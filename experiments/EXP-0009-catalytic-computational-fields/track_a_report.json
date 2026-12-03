@@ -1,0 +1,12 @@
+{
+  "all_passed": true,
+  "fixtures": [
+    {"id": "A1_BFF_KNOWN_REP", "passed": true, "detail": "All upstream cubff@f212e849 golden vectors (heads/noheads single-pair, CheckSelfRep=64, 10-epoch CPU/Metal bit-exact) + F3 2-gen daughter from a=0 (815k/gen, dR=0) passed"},
+    {"id": "A2_FUEL_EXHAUST", "passed": true, "detail": "Exact fuel=8192 exhaustion, unmatched brackets, head wrap 0<->127, and self-write passed"},
+    {"id": "A3_POISON_RECOVER", "passed": true, "detail": "Unseeded mu=0 quiescent, mu=1/4096 logs mutations, positive seeded recovery expands (>4 copies)"},
+    {"id": "A4_DISJOINT_WRITE_RACE", "passed": true, "detail": "F1 64x64/30x30 CPU=Metal bit-exact across tg_size {64,128,256}; F3 64x64 tg_size {64,128,256} bit-exact, r_micro & ops exact, 1ep_max|Metal-CPU|=2.384e-07, 20ep_max|Metal-CPU|=5.281e-05 (rms=7.538e-07), 20ep_max|FP64-FP32|=8.508e-05 (rms=7.819e-07)"},
+    {"id": "A5_CONSERVATION_LEDGER", "passed": true, "detail": "500ep 64x64 dR=0, safety=0; A5b (one-sided/both/mixed/16x-sat) exact contraction; gate-first & fixed-law masking verified; max post-FP16 bank sigma=0.49952"},
+    {"id": "A6_F3_SENSOR_ACTUATOR", "passed": true, "detail": "Open-boundary 32x32 relay: +2.0->+0.25, -2.0->-0.25 (latency 2 phases), zero=0.0, severed=0.0 on CPU & Metal"},
+    {"id": "A7_CHECKPOINT_MONITOR_PARITY", "passed": true, "detail": "Transactional CURRENT_MANIFEST checkpoint + fresh OS-process restart bit-exact (F1 & F3), crash-between-rename safe, telemetry on/off bit-identical with always-on resource conservation"}
+  ]
+}
