@@ -238,31 +238,46 @@ class OnlineDriver:
         return {"obs": obs_t, "updates": updates}
 
     def enqueue_next_gate0_episode(self) -> bool:
-        """Enqueue ops for the next Gate 0 S1 validation episode if remaining."""
+        """Advance the 3-phase Gate 0 episode scheduler (reset_containers -> reset_tokens -> body).
+
+        Evaluates entity regions live after container moves complete so zero bogus INVALID moves occur.
+        """
         ep_idx = int(self.episode_state.get("ep_idx", 0))
         num_episodes = int(self.episode_state.get("num_episodes", 0))
-        if ep_idx >= num_episodes:
+        phase = str(self.episode_state.get("phase", "reset_containers"))
+
+        if ep_idx >= num_episodes and phase == "reset_containers":
             return False
 
         ops: list[list[Any]] = []
-        if self.sim.effective_region("A0") != 0:
-            ops.append(["MOVE", "A0", 0, 0])
-        for c in ("C0", "C1"):
-            if self.sim.effective_region(c) != 0:
-                ops.append(["MOVE", "A0", 1, 0])
-                ops.append(["MOVE", c, 0, 0])
+        if phase == "reset_containers":
+            if self.sim.effective_region("A0") != 0:
                 ops.append(["MOVE", "A0", 0, 0])
-            if not self.sim.state.entities[c].open:
-                ops.append(["OPEN", c])
-        for x in ("X0", "X1"):
-            p = self.sim.state.entities[x].parent_id
-            if p is not None:
-                ops.append(["TAKE", x, p])
-            if self.sim.effective_region(x) != 0:
-                ops.append(["MOVE", "A0", 1, 0])
-                ops.append(["MOVE", x, 0, 0])
-                ops.append(["MOVE", "A0", 0, 0])
+            for c in ("C0", "C1"):
+                if self.sim.effective_region(c) != 0:
+                    ops.append(["MOVE", "A0", 1, 0])
+                    ops.append(["MOVE", c, 0, 0])
+                    ops.append(["MOVE", "A0", 0, 0])
+                if not self.sim.state.entities[c].open:
+                    ops.append(["OPEN", c])
+            self.episode_state["phase"] = "reset_tokens"
+            self.episode_state["op_queue"] = ops
+            return True
 
+        if phase == "reset_tokens":
+            for x in ("X0", "X1"):
+                p = self.sim.state.entities[x].parent_id
+                if p is not None:
+                    ops.append(["TAKE", x, p])
+                if self.sim.effective_region(x) != 0:
+                    ops.append(["MOVE", "A0", 1, 0])
+                    ops.append(["MOVE", x, 0, 0])
+                    ops.append(["MOVE", "A0", 0, 0])
+            self.episode_state["phase"] = "body"
+            self.episode_state["op_queue"] = ops
+            return True
+
+        # phase == "body"
         swap = int(self.gen_rng.integers(0, 2))
         t0, t1 = ("X1", "X0") if swap else ("X0", "X1")
         ops.append(["PUT", t0, "C0"])
@@ -277,18 +292,21 @@ class OnlineDriver:
         c1_cell = (c0_cell + 1) % 4
         ops.append(["MOVE", "C0", 1, c0_cell])
         ops.append(["MOVE", "C1", 1, c1_cell])
-        # Move A0 to R1 before delay loop so even delay=0 has A0 in R1 for OPEN
-        ops.append(["MOVE", "A0", 1, (c0_cell + 2) % 4])
 
         delay = int(self.gen_rng.integers(0, 3)) if ep_idx % 2 == 0 else int(self.gen_rng.integers(8, 13))
-        for _ in range(delay):
-            ops.append(["MOVE", "A0", 1, int(self.gen_rng.integers(0, 4))])
+        if delay == 0:
+            # Ensure A0 is in R1 for valid OPEN without inflating delay >= 1 write-to-reveal distance
+            ops.append(["MOVE", "A0", 1, (c0_cell + 2) % 4])
+        else:
+            for _ in range(delay):
+                ops.append(["MOVE", "A0", 1, int(self.gen_rng.integers(0, 4))])
 
         target_c = "C0" if (ep_idx % 4 == 3 or int(self.gen_rng.integers(0, 2)) == 0) else "C1"
         ops.append(["OPEN", target_c])
 
         self.episode_state["op_queue"] = ops
         self.episode_state["ep_idx"] = ep_idx + 1
+        self.episode_state["phase"] = "reset_containers"
         return True
 
     def step_next_gate0(
