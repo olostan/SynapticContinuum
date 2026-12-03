@@ -1,0 +1,104 @@
+experiment_id: EXP-0008
+slug: emergent-computational-dynamics
+title: "Emergent Computational Dynamics: First-Principles Substrates"
+status: DESIGN_ONLY_NOT_RUN
+created_utc: "2026-12-03"
+branch: research/exp-0008-emergent-computational-dynamics
+base_commit: c73f675bb8021cc487482783112f703f1f88f76c
+authorization:
+  design_review_complete: false
+  authorized_work_packages: []
+  recommended_first_wp: WP-00
+  auto_merge: false
+
+hardware_profiles:
+  primary_host:
+    name: apple_m5_pro_64gib
+    cpu_cores: 18
+    gpu_cores: 20
+    gpu_api: Metal 4
+    ram_gib: 64
+    ram_safety_cap_gib: 38.4
+    max_heavy_processes: 1
+    default_track_a_backend: cpu_numpy
+    default_track_b_sparse_backend: cpp20_openmp
+    gpu_use_rule: "Only if empirical active fraction f >= 0.08 or batched dense ops prove wall-clock win AND max_abs_diff <= 1e-5 vs CPU."
+  secondary_host_optional:
+    name: linux_mini_pc_16gib
+    ram_gib: 16
+    ram_safety_cap_gib: 9.6
+    max_heavy_processes: 1
+    default_backend: cpu_only_no_vulkan
+
+candidate_substrates:
+  primary:
+    id: HPF-AE-v2
+    family: predictive_local_credit
+    status: recommended_track_a
+    mandatory_pre_exec_repairs:
+      - decoupled_precision_surprise_sign_fix
+      - fast_weight_aware_feedback_V_plus_R_T
+      - explicit_fixed_or_local_U_rule
+  secondary:
+    id: SEPRS-v2
+    family: minimal_adaptive_event_driven
+    status: recommended_track_a
+    mandatory_pre_exec_repairs:
+      - closed_local_mismatch_s_eff_definition
+      - explicit_local_W_u_rule
+      - orthogonal_3d_modulation_core_and_multi_band_phasor_option
+  deferred_radical:
+    id: C3-local
+    family: catalytic_codelet_chemistry
+    status: deferred_gated_wp04
+    blocking_defects_to_resolve_before_pilot:
+      - remove_external_skill_loss_oracle_and_credit_tracer
+      - remove_hardcoded_2ary_role_packet_slots
+
+mandatory_controls:
+  - B0_oracle
+  - B1_memoryless
+  - B1_time_only
+  - B2_bayes_or_symbolic
+  - B3_ssm_or_gru_online
+  - B4_gru_replay
+  - B5_hopfield_dynamic_slot
+
+seed_pools_unaccessed:
+  # Strictly disjoint; NONE accessed in this design-only PR.
+  dev_smoke: [7, 13, 19]
+  validation_track_a: [101, 103, 107, 109, 113]
+  confirmatory_track_b_roots: [41, 53, 61, 67, 71, 73, 79, 83, 89, 97]
+  branch_lineage_rule: "Forks from a shared checkpoint are correlated trajectories and NEVER count as independent seeds."
+
+scale_ladders_planned:
+  track_a:
+    N: [16, 64, 128]
+    relation_arity_k: [1, 2, 3, 4]
+    credit_delay_d: [4, 8, 16, 32]
+    max_steps_per_run: 100000
+    wall_budget_minutes_max: 15
+  track_b:
+    N: [100, 1000, 10000, 100000]
+    N_conditional_stretch: [1000000]
+    degree_D: [4, 16, 64]
+    event_budget_E: [10000, 100000, 1000000, 10000000, 100000000]
+    event_budget_conditional_pi_only: [1000000000]
+    long_run_pi_approval_threshold_minutes: 30
+
+statistical_guardrails:
+  change_point_null_alpha_per_run: 0.01
+  grid_fdr_q: 0.05
+  right_censored_estimator: "Kaplan-Meier + Nelson-Aalen + Clopper-Pearson 95% upper bound"
+  telemetry_io_overhead_cap_pct: 10.0
+  git_limits:
+    max_file_mib: 1.0
+    max_run_mib: 5.0
+    external_artifact_root: "$SC_ARTIFACT_ROOT/EXP-0008/<run-id>/"
+
+open_decisions_for_pi:
+  - "Approve WP-00 as the first executable work package (Track A harness + B0–B5 controls)?"
+  - "Confirm executing both HPF-AE-v2 (primary) and SEPRS-v2 (secondary) in WP-01, or narrow to one?"
+  - "Confirm keeping B5_hopfield_dynamic_slot in WP-00/01 to test the 'no-slot + no-perpetual-firing + multi-relation' triangle directly?"
+  - "Confirm deferring C3-local to optional gated WP-04 rather than including it in initial Track A execution?"
+  - "Confirm whether EXP-0006 Gate 1 remains paused pending EXP-0008 WP-00/WP-01 results?"
