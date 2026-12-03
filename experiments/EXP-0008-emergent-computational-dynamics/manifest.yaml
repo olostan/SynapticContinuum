@@ -1,0 +1,139 @@
+experiment_id: EXP-0008
+slug: emergent-computational-dynamics
+title: "Emergent Computational Dynamics: First-Principles Substrates"
+status: DESIGN_ONLY_NOT_RUN
+revision: "2026-12-03-pr24-final-design"
+branch: research/exp-0008-emergent-computational-dynamics
+base_commit: c73f675bb8021cc487482783112f703f1f88f76c
+
+authorization:
+  design_review_complete: false
+  authorized_work_packages: []
+  initial_execution_package: WP-OVERNIGHT-01
+  execution_session: "NEW_SESSION_ONLY_AFTER_PR24_APPROVAL"
+  auto_merge: false
+
+target_host:
+  name: apple_m5_pro_64gib
+  verify_at_runtime: true
+  published_specs:
+    cpu_cores_total: 18
+    super_cores: 6
+    performance_cores: 12
+    gpu_cores: 20
+    gpu_api: "Metal 4"
+    unified_memory_gib: 64
+    unified_bandwidth_gbs: 307
+    l1d_super_kib: 128
+    l1i_super_kib: 192
+    l2_super_shared_mib: 16
+    l2_perf_clusters: "2 x 8 MiB"
+  safety_guardrails:
+    max_ram_fraction_of_free: 0.60
+    hard_ram_ceiling_gib: 38.4
+    max_swap_growth_mb: 256
+    min_free_disk_gib: 10
+    max_total_threads: 18
+    require_ac_power: true
+    power_assertion: "caffeinate -i -s"
+    single_supervisor_only: true
+    no_unsafe_fast_math: true
+
+overnight_budget_policy:
+  target_total_hours: 7.25
+  hard_cap_hours: 8.0
+  phase1_impl_preflight_profile_min: [60, 90]
+  phase2_unattended_campaign_min: [330, 360]
+  phase3_analysis_interventions_pr_min: [30, 40]
+  substrate_shares_pct:
+    SEPRS_core: 40
+    HPF_AE_v3: 32
+    C3_local: 28
+  profiler_worker_grid: [1, 6, 12, 18]
+  concurrency_default: "independent_trajectory_concurrency"
+
+closed_substrates:
+  SEPRS_core:
+    family: minimal_adaptive_event_driven
+    interaction_unit: "1 causally delivered impulse"
+    minimal_params:
+      N_ladder: [1000, 10000, 100000]
+      degree_D: 16
+      K_phi_core: 1
+      K_phi_variant: 4
+      u_dim_core: 3
+      pools_P: 16
+      d_min_positive: true
+      ei_ratio_default: "80/20 (configurable variant)"
+  HPF_AE_v3:
+    family: precision_weighted_predictive_field
+    interaction_unit: "1 threshold-passing active-edge update"
+    minimal_params:
+      N_ladder: [1000, 10000]
+      degree_D: 16
+      eligibility_scales_S: 4
+      m_dim: 5
+      plasticity_variants: ["V1_passive_decay", "V2_grounded_local", "V3_endogenous"]
+      lyapunov_reference_mode: "exact_gradient_flow_unit_test_only"
+  C3_local:
+    family: conservation_bounded_catalytic_codelet_chemistry
+    interaction_unit: "1 funded SSA reaction + bounded VM exec"
+    minimal_params:
+      sites_V_ladder: [16, 64, 256]
+      P_max_per_site: 64
+      tape_len_range: [4, 64]
+      packet_len_range: [1, 16]
+      vm_ops_count: 11
+      vm_fuel_T_max: 64
+      m_dim_local: 2
+      mass_conservation: "exact_integer_M_tot"
+      sensory_harvest: "local_prefix_byte_match_zero_oracle"
+
+circuit_breakers:
+  read_only_monitor: true
+  status_taxonomy:
+    terminating_reallocate:
+      - ABSORBING_EXTINCTION
+      - PROVEN_FIXED_POINT
+      - PROVEN_CYCLE
+      - INVALID_NUMERIC
+      - RESOURCE_LIMIT
+    non_terminating:
+      - QUIESCENT_WAIT
+      - SUSPECTED_STAGNATION
+    clean_completion:
+      - ADMINISTRATIVE_CENSOR
+      - COMPLETED_BUDGET
+  prohibitions:
+    - "NEVER terminate SUSPECTED_STAGNATION or flat valid trajectories"
+    - "NEVER claim PROVEN_FIXED_POINT/CYCLE from approximate float similarity or under stochastic/forced dynamics"
+    - "NEVER restart same (seed, condition) from scratch to hide extinction"
+    - "NEVER reallocate budget based on best apparent score"
+  reallocation_policy: "deterministic_fifo_next_root_seed_up_to_K15_then_next_P1_P10_cell"
+  adversarial_preflight_fixtures_required: 6
+
+seed_pools_unaccessed:
+  # Strictly disjoint; NONE accessed in PR #24 (design-only).
+  preflight_dev: [7, 13, 19]
+  campaign_roots_primary: [101, 103, 107, 109, 113, 127, 131, 137, 139, 149]
+  campaign_roots_reallocation_reserve: [151, 157, 163, 167, 173]
+  confirmatory_followup_reserved: [41, 53, 61, 67, 71, 73, 79, 83, 89, 97]
+  branch_lineage_rule: "Checkpoint forks are correlated trajectories and NEVER count as independent seeds."
+
+statistics_and_provenance:
+  tier1_surrogate_null_runs: 300
+  tier1_alpha_target: 0.01
+  tier2_dynamic_null_roots_per_arm: 5
+  multiple_testing: "Benjamini-Hochberg FDR q <= 0.05"
+  survival_estimator: "Aalen-Johansen competing-risk CIFs + root-seed cluster bootstrap 95% CIs"
+  lineage_ring_buffer_size: 10000
+  transition_trace_window_frames: "256 pre + 256 post"
+  git_limits:
+    max_file_mib: 1.0
+    max_run_mib: 5.0
+    external_artifact_root: "$SC_ARTIFACT_ROOT/EXP-0008/<run-id>/"
+
+open_decisions_for_pi:
+  - "Approve PR #24 final design and authorize launching WP-OVERNIGHT-01 in a NEW agent session?"
+  - "Confirm 40% SEPRS-core / 32% HPF-AE-v3 / 28% C³-local budget split and deterministic FIFO reallocation policy?"
+  - "Confirm keeping EXP-0006 Gate 1 paused pending WP-OVERNIGHT-01 discovery results?"
