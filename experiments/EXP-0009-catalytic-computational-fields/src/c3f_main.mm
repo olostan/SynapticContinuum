@@ -5,6 +5,7 @@
 #include "config_loader.hpp"
 #include "cpu_ref.hpp"
 #include "rng.h"
+#include "sha256.hpp"
 #include "../tests/test_track_a.hpp"
 
 #include <chrono>
@@ -287,42 +288,102 @@ int run_profile_crossover(MetalEngine& metal, const std::string& out_json, doubl
     return 0;
 }
 
-int run_segment_mode(MetalEngine& metal, int argc, char** argv) {
-    std::string substrate = get_arg(argc, argv, "--substrate", "F1");
-    std::string backend = get_arg(argc, argv, "--backend", "metal");
+std::string hash_file_sha256(const std::string& path) {
+    std::ifstream ifs(path, std::ios::binary);
+    if (!ifs) return "";
+    std::ostringstream oss;
+    oss << ifs.rdbuf();
+    return Sha256::hash_string_hex(oss.str());
+}
+
+int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::string& msl_sha, int argc, char** argv) {
+    std::string substrate = get_arg(argc, argv, "--substrate", "");
+    std::string backend = get_arg(argc, argv, "--backend", "");
     std::string ckpt_dir = get_arg(argc, argv, "--ckpt-dir", "");
     std::string resume_dir = get_arg(argc, argv, "--resume-dir", "");
     std::string summary_json = get_arg(argc, argv, "--summary-json", "");
+    std::string ts_jsonl = get_arg(argc, argv, "--timeseries-jsonl", "");
     std::string intervention = get_arg(argc, argv, "--intervention", "none");
+
+    if (substrate != "F1" && substrate != "F3") {
+        std::cerr << "Invalid --substrate (must be F1 or F3): " << substrate << "\n";
+        return 10;
+    }
+    if (backend != "metal" && backend != "cpu") {
+        std::cerr << "Invalid --backend (must be metal or cpu): " << backend << "\n";
+        return 10;
+    }
+    if (intervention != "none" && intervention != "mu_toggle" &&
+        intervention != "spatial_scramble" && intervention != "act_clamp") {
+        std::cerr << "Invalid --intervention whitelist value: " << intervention << "\n";
+        return 10;
+    }
 
     uint32_t n_cells = static_cast<uint32_t>(std::stoul(get_arg(argc, argv, "--n-cells", "65536")));
     uint64_t seed = std::stoull(get_arg(argc, argv, "--seed", "101"));
     double wall_seconds = std::stod(get_arg(argc, argv, "--wall-seconds", "10.0"));
     uint64_t max_epochs = std::stoull(get_arg(argc, argv, "--max-epochs", "0"));
     uint32_t chunk = static_cast<uint32_t>(std::stoul(get_arg(argc, argv, "--chunk", "16")));
+    uint64_t agg_interval = std::stoull(get_arg(argc, argv, "--agg-interval-epochs", "5000"));
+    uint64_t causal_interval = std::stoull(get_arg(argc, argv, "--causal-interval-epochs", "25000"));
+    uint32_t probe_k = static_cast<uint32_t>(std::stoul(get_arg(argc, argv, "--probe-k", "64")));
     int cpu_threads = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
 
     uint32_t side = static_cast<uint32_t>(std::sqrt(static_cast<double>(n_cells)));
+    if (n_cells == 0 || side * side != n_cells || (side & 1u) != 0) {
+        std::cerr << "Invalid --n-cells (must be positive even-sided square): " << n_cells << "\n";
+        return 10;
+    }
+
+    CkptProvenance prov{};
+    prov.law_config_sha256 = cfg.config_sha256;
+    prov.binary_msl_sha256 = msl_sha;
+    prov.backend_tag = backend;
+
+    std::ofstream ts_ofs;
+    if (!ts_jsonl.empty()) {
+        std::filesystem::create_directories(std::filesystem::path(ts_jsonl).parent_path());
+        ts_ofs.open(ts_jsonl, std::ios::app);
+        if (!ts_ofs) {
+            std::cerr << "Failed to open timeseries file: " << ts_jsonl << "\n";
+            return 11;
+        }
+    }
+
     auto t0 = std::chrono::steady_clock::now();
+    std::string start_ckpt_sha;
 
     if (substrate == "F1") {
         F1State st{};
+        std::string variant = get_arg(argc, argv, "--variant", "bff_heads");
+        bool spatial = has_flag(argc, argv, "--spatial");
+        double mu = std::stod(get_arg(argc, argv, "--mu", "0.000244140625"));
+        double pmig = std::stod(get_arg(argc, argv, "--pmig", "0.01"));
+        if (mu < 0.0 || mu > 1.0 || pmig < 0.0 || pmig > 1.0) {
+            std::cerr << "Out-of-range --mu or --pmig\n";
+            return 10;
+        }
+
         if (!resume_dir.empty()) {
-            if (!load_f1_checkpoint(st, resume_dir)) {
-                std::cerr << "Failed to load F1 checkpoint from " << resume_dir << "\n";
-                return 2;
+            CkptExpected exp{};
+            exp.check_shape = true; exp.n_cells = n_cells; exp.grid_w = side; exp.grid_h = side;
+            exp.check_seed = true; exp.seed = seed;
+            exp.check_law_sha = true; exp.law_config_sha256 = cfg.config_sha256;
+            exp.allowed_intervention = intervention;
+            std::string lerr;
+            if (!load_f1_checkpoint(st, resume_dir, exp, &lerr, &start_ckpt_sha)) {
+                std::cerr << "Failed to load F1 checkpoint from " << resume_dir << ": " << lerr << "\n";
+                return 12;
             }
         } else {
             st.n_cells = n_cells;
             st.grid_w = side;
-            st.grid_h = n_cells / side;
+            st.grid_h = side;
             st.seed = seed;
             st.fuel = static_cast<uint32_t>(std::stoul(get_arg(argc, argv, "--fuel", "8192")));
-            st.bff_heads = (get_arg(argc, argv, "--variant", "bff_heads") == "bff_heads");
-            st.spatial_mode = has_flag(argc, argv, "--spatial");
+            st.bff_heads = (variant == "bff_heads");
+            st.spatial_mode = spatial;
             st.randomize_orient = true;
-            double mu = std::stod(get_arg(argc, argv, "--mu", "0.000244140625"));
-            double pmig = std::stod(get_arg(argc, argv, "--pmig", "0.01"));
             st.mutation_prob_u30 = static_cast<uint32_t>(std::llround(mu * static_cast<double>(1ULL << 30)));
             st.mut_prob_u32 = static_cast<uint32_t>(std::llround(mu * 4294967296.0));
             st.mig_prob_u32 = static_cast<uint32_t>(std::llround(pmig * 4294967296.0));
@@ -337,6 +398,16 @@ int run_segment_mode(MetalEngine& metal, int argc, char** argv) {
         }
 
         uint64_t start_ep = st.epoch;
+        F1Telemetry start_t = st.telem;
+        uint64_t next_agg = (agg_interval > 0) ? ((st.epoch / agg_interval + 1) * agg_interval) : UINT64_MAX;
+        uint64_t next_causal = (causal_interval > 0) ? ((st.epoch / causal_interval + 1) * causal_interval) : UINT64_MAX;
+
+        // Always log initial epoch=0 snapshot when starting fresh
+        if (ts_ofs.is_open() && start_ep == 0) {
+            ts_ofs << f1_longitudinal_snapshot_json(st, 0.0, true, probe_k) << "\n";
+            ts_ofs.flush();
+        }
+
         while (true) {
             double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
             if (wall_seconds > 0 && elapsed >= wall_seconds) break;
@@ -345,172 +416,306 @@ int run_segment_mode(MetalEngine& metal, int argc, char** argv) {
             if (max_epochs > 0) step = static_cast<uint32_t>(std::min<uint64_t>(step, max_epochs - (st.epoch - start_ep)));
             if (backend == "metal") metal.run_f1_epochs(st, step, step);
             else { for (uint32_t s = 0; s < step; ++s) f1_step_epoch_cpu(st, cpu_threads); }
+
+            if (ts_ofs.is_open() && st.epoch >= next_agg) {
+                bool do_c = (st.epoch >= next_causal);
+                double w = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+                ts_ofs << f1_longitudinal_snapshot_json(st, w, do_c, probe_k) << "\n";
+                ts_ofs.flush();
+                while (next_agg <= st.epoch) next_agg += agg_interval;
+                if (do_c) { while (next_causal <= st.epoch) next_causal += causal_interval; }
+            }
         }
         double total_wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        if (!ckpt_dir.empty()) save_f1_checkpoint(st, ckpt_dir);
+        if (ts_ofs.is_open()) {
+            ts_ofs << f1_longitudinal_snapshot_json(st, total_wall, true, probe_k) << "\n";
+            ts_ofs.flush();
+        }
+
+        std::string end_ckpt_sha;
+        if (!ckpt_dir.empty()) {
+            if (!save_f1_checkpoint(st, ckpt_dir, prov, &end_ckpt_sha)) {
+                std::cerr << "FATAL: save_f1_checkpoint failed (fail-closed) for " << ckpt_dir << "\n";
+                return 13;
+            }
+        }
 
         if (!summary_json.empty()) {
             std::ofstream ofs(summary_json, std::ios::trunc);
+            if (!ofs) return 14;
             ofs << std::fixed << std::setprecision(6)
                 << "{\n"
                 << "  \"substrate\": \"F1\",\n"
                 << "  \"backend\": \"" << backend << "\",\n"
                 << "  \"seed\": " << st.seed << ",\n"
                 << "  \"n_cells\": " << st.n_cells << ",\n"
+                << "  \"intervention\": \"" << intervention << "\",\n"
                 << "  \"start_epoch\": " << start_ep << ",\n"
                 << "  \"end_epoch\": " << st.epoch << ",\n"
+                << "  \"delta_epochs\": " << (st.epoch - start_ep) << ",\n"
                 << "  \"segment_wall_s\": " << total_wall << ",\n"
+                << "  \"start_ckpt_sha256\": \"" << start_ckpt_sha << "\",\n"
+                << "  \"end_ckpt_sha256\": \"" << end_ckpt_sha << "\",\n"
+                << "  \"law_config_sha256\": \"" << cfg.config_sha256 << "\",\n"
                 << "  \"ops\": " << st.telem.ops << ",\n"
+                << "  \"delta_ops\": " << (st.telem.ops - start_t.ops) << ",\n"
                 << "  \"steps\": " << st.telem.steps << ",\n"
                 << "  \"bracket_scans\": " << st.telem.bracket_scans << ",\n"
                 << "  \"fuel_exhaust\": " << st.telem.fuel_exhaust << ",\n"
                 << "  \"effective_edits\": " << st.telem.effective_edits << ",\n"
+                << "  \"delta_effective_edits\": " << (st.telem.effective_edits - start_t.effective_edits) << ",\n"
                 << "  \"changed_tapes\": " << st.telem.changed_tapes << ",\n"
                 << "  \"mutations\": " << st.telem.mutations << ",\n"
+                << "  \"delta_mutations\": " << (st.telem.mutations - start_t.mutations) << ",\n"
                 << "  \"migrations\": " << st.telem.migrations << ",\n"
                 << "  \"stop_reason\": \"administrative_deadline\"\n"
                 << "}\n";
+            if (!ofs) return 14;
         }
         return 0;
-    } else if (substrate == "F3") {
+    } else {
         F3State st{};
+        bool fixed_law = has_flag(argc, argv, "--fixed-law");
+        double mu = std::stod(get_arg(argc, argv, "--mu", "0.000244140625"));
+        if (mu < 0.0 || mu > 1.0) {
+            std::cerr << "Out-of-range --mu\n";
+            return 10;
+        }
+
         if (!resume_dir.empty()) {
-            if (!load_f3_checkpoint(st, resume_dir)) {
-                std::cerr << "Failed to load F3 checkpoint from " << resume_dir << "\n";
-                return 2;
+            CkptExpected exp{};
+            exp.check_shape = true; exp.n_cells = n_cells; exp.grid_w = side; exp.grid_h = side;
+            exp.check_seed = true; exp.seed = seed;
+            exp.check_law_sha = true; exp.law_config_sha256 = cfg.config_sha256;
+            exp.allowed_intervention = intervention;
+            std::string lerr;
+            if (!load_f3_checkpoint(st, resume_dir, exp, &lerr, &start_ckpt_sha)) {
+                std::cerr << "Failed to load F3 checkpoint from " << resume_dir << ": " << lerr << "\n";
+                return 12;
+            }
+            if (f3_conservation_residual(st) != 0 || st.telem.safety_flags != 0) {
+                std::cerr << "Refusing to resume invalid F3 checkpoint (dR=" << f3_conservation_residual(st)
+                          << ", safety=" << st.telem.safety_flags << ")\n";
+                return 15;
             }
         } else {
             st.n_cells = n_cells;
             st.grid_w = side;
-            st.grid_h = n_cells / side;
+            st.grid_h = side;
             st.seed = seed;
-            st.mutable_ops = !has_flag(argc, argv, "--fixed-law");
-            double mu = std::stod(get_arg(argc, argv, "--mu", "0.000244140625"));
+            st.mutable_ops = !fixed_law;
             st.mut_prob_u32 = st.mutable_ops ? static_cast<uint32_t>(std::llround(mu * 4294967296.0)) : 0u;
             f3_init(st);
         }
 
+        std::string interv_label = intervention;
         if (intervention == "act_clamp") {
             st.act_clamp = true;
             std::fill(st.act.begin(), st.act.end(), 0.0f);
+            interv_label = "persistent_between_encounter_act_clamp";
         }
 
         uint64_t start_ep = st.epoch;
+        F3Telemetry start_t = st.telem;
+        uint64_t next_agg = (agg_interval > 0) ? ((st.epoch / agg_interval + 1) * agg_interval) : UINT64_MAX;
+        uint64_t next_causal = (causal_interval > 0) ? ((st.epoch / causal_interval + 1) * causal_interval) : UINT64_MAX;
+
+        if (ts_ofs.is_open() && start_ep == 0) {
+            ts_ofs << f3_longitudinal_snapshot_json(st, 0.0, true, probe_k) << "\n";
+            ts_ofs.flush();
+        }
+
+        bool numeric_invalid = false;
+        int64_t last_dr = 0;
         while (true) {
             double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
             if (wall_seconds > 0 && elapsed >= wall_seconds) break;
             if (max_epochs > 0 && (st.epoch - start_ep) >= max_epochs) break;
-            if (st.telem.safety_flags != 0) break;
             uint32_t step = chunk;
             if (max_epochs > 0) step = static_cast<uint32_t>(std::min<uint64_t>(step, max_epochs - (st.epoch - start_ep)));
             if (backend == "metal") metal.run_f3_epochs(st, step, step);
             else { for (uint32_t s = 0; s < step; ++s) f3_step_epoch_cpu(st, -1, cpu_threads); }
+
+            // Per-chunk independent conservation & safety check!
+            last_dr = f3_conservation_residual(st);
+            if (last_dr != 0 || st.telem.safety_flags != 0) {
+                numeric_invalid = true;
+                break;
+            }
+
+            if (ts_ofs.is_open() && st.epoch >= next_agg) {
+                bool do_p = (st.epoch >= next_causal);
+                double w = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+                ts_ofs << f3_longitudinal_snapshot_json(st, w, do_p, probe_k) << "\n";
+                ts_ofs.flush();
+                while (next_agg <= st.epoch) next_agg += agg_interval;
+                if (do_p) { while (next_causal <= st.epoch) next_causal += causal_interval; }
+            }
         }
         double total_wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        int64_t dr = f3_conservation_residual(st);
-        if (!ckpt_dir.empty()) save_f3_checkpoint(st, ckpt_dir);
+        if (ts_ofs.is_open() && !numeric_invalid) {
+            ts_ofs << f3_longitudinal_snapshot_json(st, total_wall, true, probe_k) << "\n";
+            ts_ofs.flush();
+        }
+
+        std::string end_ckpt_sha;
+        // Never publish an invalid checkpoint!
+        if (!ckpt_dir.empty() && !numeric_invalid) {
+            if (!save_f3_checkpoint(st, ckpt_dir, prov, &end_ckpt_sha)) {
+                std::cerr << "FATAL: save_f3_checkpoint failed (fail-closed) for " << ckpt_dir << "\n";
+                return 13;
+            }
+        }
 
         if (!summary_json.empty()) {
             std::ofstream ofs(summary_json, std::ios::trunc);
+            if (!ofs) return 14;
             ofs << std::fixed << std::setprecision(6)
                 << "{\n"
                 << "  \"substrate\": \"F3\",\n"
                 << "  \"backend\": \"" << backend << "\",\n"
                 << "  \"seed\": " << st.seed << ",\n"
                 << "  \"n_cells\": " << st.n_cells << ",\n"
+                << "  \"intervention\": \"" << interv_label << "\",\n"
                 << "  \"start_epoch\": " << start_ep << ",\n"
                 << "  \"end_epoch\": " << st.epoch << ",\n"
+                << "  \"delta_epochs\": " << (st.epoch - start_ep) << ",\n"
                 << "  \"segment_wall_s\": " << total_wall << ",\n"
+                << "  \"start_ckpt_sha256\": \"" << start_ckpt_sha << "\",\n"
+                << "  \"end_ckpt_sha256\": \"" << end_ckpt_sha << "\",\n"
+                << "  \"law_config_sha256\": \"" << cfg.config_sha256 << "\",\n"
                 << "  \"r_debit\": " << st.telem.r_debit << ",\n"
                 << "  \"r_dissip\": " << st.telem.r_dissip << ",\n"
                 << "  \"r_inflow\": " << st.telem.r_inflow << ",\n"
                 << "  \"r_overflow\": " << st.telem.r_overflow << ",\n"
-                << "  \"conservation_dr\": " << dr << ",\n"
+                << "  \"conservation_dr\": " << last_dr << ",\n"
                 << "  \"clip_count\": " << st.telem.clip_count << ",\n"
                 << "  \"clipped_delta_sum\": " << (static_cast<double>(st.telem.clipped_delta_micro) * 1e-6) << ",\n"
                 << "  \"write_attempts\": " << st.telem.write_attempts << ",\n"
                 << "  \"write_commits\": " << st.telem.write_commits << ",\n"
+                << "  \"delta_write_commits\": " << (st.telem.write_commits - start_t.write_commits) << ",\n"
+                << "  \"effective_slot_edits\": " << st.telem.effective_slot_edits << ",\n"
+                << "  \"delta_effective_slot_edits\": " << (st.telem.effective_slot_edits - start_t.effective_slot_edits) << ",\n"
+                << "  \"destructive_writes\": " << st.telem.destructive_writes << ",\n"
+                << "  \"constructive_writes\": " << st.telem.constructive_writes << ",\n"
                 << "  \"safety_flags\": " << st.telem.safety_flags << ",\n"
-                << "  \"stop_reason\": \"" << (st.telem.safety_flags ? "invalid_numeric" : "administrative_deadline") << "\"\n"
+                << "  \"stop_reason\": \"" << (numeric_invalid ? "invalid_numeric" : "administrative_deadline") << "\"\n"
                 << "}\n";
+            if (!ofs) return 14;
         }
-        return 0;
+        return numeric_invalid ? 15 : 0;
     }
-    return 1;
 }
 
-int run_analyze_checkpoint(int argc, char** argv) {
+int run_analyze_checkpoint(const ManifestConfig& cfg, int argc, char** argv) {
     std::string substrate = get_arg(argc, argv, "--substrate", "F1");
     std::string ckpt_dir = get_arg(argc, argv, "--ckpt-dir", "");
     std::string out_json = get_arg(argc, argv, "--out-json", "");
     uint32_t k_sample = static_cast<uint32_t>(std::stoul(get_arg(argc, argv, "--k-sample", "256")));
 
+    CkptExpected exp{};
+    exp.check_law_sha = true;
+    exp.law_config_sha256 = cfg.config_sha256;
+
     if (substrate == "F1") {
         F1State st{};
-        if (!load_f1_checkpoint(st, ckpt_dir)) return 2;
+        std::string err, ckpt_sha;
+        if (!load_f1_checkpoint(st, ckpt_dir, exp, &err, &ckpt_sha)) {
+            std::cerr << "Analyze load_f1_checkpoint failed: " << err << "\n";
+            return 2;
+        }
         uint32_t n_samp = std::min(k_sample, st.n_cells);
-        uint32_t upstream_rep_count = 0;
+        uint32_t upstream_rep_count = 0, exact_full_copy = 0;
         uint32_t causal_left = 0, causal_right = 0, causal_both = 0;
-        uint64_t zero_bytes = 0;
+        uint32_t heuristic_partial_16b = 0, zero_erasers = 0, neutral_nops = 0;
+        uint64_t zero_bytes = 0, op_bytes = 0;
         std::unordered_set<uint64_t> uniq_tapes;
 
         for (uint32_t c = 0; c < st.n_cells; ++c) {
             const uint8_t* p = st.tapes.data() + static_cast<size_t>(c) * 64;
             uniq_tapes.insert(fnv1a_64(p, 64));
-            for (int b = 0; b < 64; ++b) if (p[b] == 0) zero_bytes++;
+            for (int b = 0; b < 64; ++b) {
+                uint8_t v = p[b];
+                if (v == 0) zero_bytes++;
+                if (v == '[' || v == ']' || v == '+' || v == '-' || v == '.' ||
+                    v == ',' || v == '<' || v == '>' || v == '{' || v == '}') op_bytes++;
+            }
         }
         uint64_t ep_seed = cubff_seed_fn(st.seed, st.epoch);
         uint32_t side_s = std::max(1u, static_cast<uint32_t>(std::sqrt(static_cast<double>(n_samp))));
         for (uint32_t s = 0; s < n_samp; ++s) {
-            uint32_t cid = 0;
-            if (st.grid_w > 0 && st.grid_h > 0 && side_s * side_s == n_samp) {
-                uint32_t sx = s % side_s;
-                uint32_t sy = s / side_s;
-                cid = ((sy * st.grid_h) / side_s) * st.grid_w + ((sx * st.grid_w) / side_s);
-            } else {
-                cid = static_cast<uint32_t>((static_cast<uint64_t>(s) * 2654435761ULL) % st.n_cells);
-            }
+            uint32_t cid = (st.grid_w > 0 && st.grid_h > 0 && side_s * side_s == n_samp)
+                ? (((s / side_s) * st.grid_h) / side_s) * st.grid_w + (((s % side_s) * st.grid_w) / side_s)
+                : static_cast<uint32_t>((static_cast<uint64_t>(s) * 2654435761ULL) % st.n_cells);
             const uint8_t* p = st.tapes.data() + static_cast<size_t>(cid) * 64;
-            uint32_t csr = f1_check_selfrep_upstream(p, ep_seed, cid, st.n_cells, st.bff_heads);
-            if (csr >= 5) upstream_rep_count++;
+            if (f1_check_selfrep_upstream(p, ep_seed, cid, st.n_cells, st.bff_heads) >= 5) upstream_rep_count++;
             auto cr = f1_check_causal_selfrep(p, st.seed ^ (st.epoch + s), st.bff_heads);
+            if (cr.classification == "exact_full_copy") exact_full_copy++;
             if (cr.left_only) causal_left++;
             if (cr.right_only) causal_right++;
             if (cr.both_orientations) causal_both++;
+            if (cr.partial_16b_heuristic_left || cr.partial_16b_heuristic_right) heuristic_partial_16b++;
+            if (cr.classification == "zero_eraser") zero_erasers++;
+            if (cr.classification == "neutral_nop") neutral_nops++;
         }
 
         std::ofstream ofs(out_json, std::ios::trunc);
         ofs << std::fixed << std::setprecision(6)
             << "{\n"
             << "  \"substrate\": \"F1\",\n"
+            << "  \"checkpoint_sha256\": \"" << ckpt_sha << "\",\n"
             << "  \"epoch\": " << st.epoch << ",\n"
             << "  \"n_cells\": " << st.n_cells << ",\n"
             << "  \"unique_tape_hashes\": " << uniq_tapes.size() << ",\n"
             << "  \"zero_byte_fraction\": " << (static_cast<double>(zero_bytes) / (static_cast<double>(st.n_cells) * 64.0)) << ",\n"
+            << "  \"opcode_fraction\": " << (static_cast<double>(op_bytes) / (static_cast<double>(st.n_cells) * 64.0)) << ",\n"
             << "  \"k_sampled\": " << n_samp << ",\n"
             << "  \"upstream_checkselfrep_ge5\": " << upstream_rep_count << ",\n"
+            << "  \"causal_exact_full_copy\": " << exact_full_copy << ",\n"
             << "  \"causal_left_only\": " << causal_left << ",\n"
             << "  \"causal_right_only\": " << causal_right << ",\n"
-            << "  \"causal_both\": " << causal_both << "\n"
+            << "  \"causal_both\": " << causal_both << ",\n"
+            << "  \"heuristic_partial_16b\": " << heuristic_partial_16b << ",\n"
+            << "  \"sampled_zero_erasers\": " << zero_erasers << ",\n"
+            << "  \"sampled_neutral_nops\": " << neutral_nops << "\n"
             << "}\n";
         return 0;
     } else if (substrate == "F3") {
         F3State st{};
-        if (!load_f3_checkpoint(st, ckpt_dir)) return 2;
-        auto probe = f3_run_functional_probes(st, k_sample, 9001);
+        std::string err, ckpt_sha;
+        if (!load_f3_checkpoint(st, ckpt_dir, exp, &err, &ckpt_sha)) {
+            std::cerr << "Analyze load_f3_checkpoint failed: " << err << "\n";
+            return 2;
+        }
+        auto iso = f3_run_functional_probes(st, k_sample, 9001);
+        auto paired = f3_run_paired_encounter_probe(st, std::min(k_sample, 64u), 9007);
         std::ofstream ofs(out_json, std::ios::trunc);
         ofs << std::fixed << std::setprecision(6)
             << "{\n"
             << "  \"substrate\": \"F3\",\n"
+            << "  \"checkpoint_sha256\": \"" << ckpt_sha << "\",\n"
             << "  \"epoch\": " << st.epoch << ",\n"
             << "  \"n_cells\": " << st.n_cells << ",\n"
             << "  \"conservation_dr\": " << f3_conservation_residual(st) << ",\n"
-            << "  \"probe_n_sampled\": " << probe.n_sampled << ",\n"
-            << "  \"probe_mean_l2_delta\": " << probe.mean_l2_delta << ",\n"
-            << "  \"probe_std_l2_delta\": " << probe.std_l2_delta << ",\n"
-            << "  \"probe_unique_fingerprint_ratio\": " << probe.unique_fingerprint_ratio << ",\n"
-            << "  \"probe_mean_output_norm\": " << probe.mean_output_norm << ",\n"
-            << "  \"probe_clip_fraction\": " << probe.clip_fraction << "\n"
+            << "  \"isolated_local_transform_probe\": {\n"
+            << "    \"n_sampled\": " << iso.n_sampled << ",\n"
+            << "    \"mean_l2_delta\": " << iso.mean_l2_delta << ",\n"
+            << "    \"std_l2_delta\": " << iso.std_l2_delta << ",\n"
+            << "    \"unique_fingerprint_ratio\": " << iso.unique_fingerprint_ratio << ",\n"
+            << "    \"mean_output_norm\": " << iso.mean_output_norm << ",\n"
+            << "    \"clip_fraction\": " << iso.clip_fraction << "\n"
+            << "  },\n"
+            << "  \"paired_encounter_probe\": {\n"
+            << "    \"n_sampled\": " << paired.n_sampled << ",\n"
+            << "    \"active_vs_zero_input_l2_delta\": " << paired.active_vs_zero_input_l2_delta << ",\n"
+            << "    \"active_vs_fixed_law_l2_delta\": " << paired.active_vs_fixed_law_l2_delta << ",\n"
+            << "    \"partner_write_commit_rate\": " << paired.partner_write_commit_rate << ",\n"
+            << "    \"partner_effective_edit_rate\": " << paired.partner_effective_edit_rate << ",\n"
+            << "    \"mean_resource_debit_micro\": " << paired.mean_resource_debit_micro << ",\n"
+            << "    \"unique_code_fingerprint_ratio\": " << paired.unique_code_fingerprint_ratio << ",\n"
+            << "    \"unique_param_fingerprint_ratio\": " << paired.unique_param_fingerprint_ratio << ",\n"
+            << "    \"probe_conservation_dr\": " << paired.probe_conservation_dr << "\n"
+            << "  }\n"
             << "}\n";
         return 0;
     }
@@ -525,13 +730,22 @@ int main(int argc, char** argv) {
         std::string config_path = get_arg(argc, argv, "--config",
             "experiments/EXP-0009-catalytic-computational-fields/configs/wp01_campaign_manifest.yaml");
 
+        ManifestConfig cfg{};
+        try {
+            cfg = load_manifest_yaml(config_path);
+        } catch (const std::exception& ex) {
+            std::cerr << "Config error: " << ex.what() << "\n";
+            return 1;
+        }
+
         if (mode == "analyze_checkpoint") {
-            return run_analyze_checkpoint(argc, argv);
+            return run_analyze_checkpoint(cfg, argc, argv);
         }
 
         MetalEngine metal;
         std::string err;
         std::string metal_src = find_metal_source(argv[0]);
+        std::string msl_sha = hash_file_sha256(metal_src);
         if (!metal.initialize(metal_src, err)) {
             std::cerr << "Metal initialization failed: " << err << "\n";
             return 1;
@@ -542,14 +756,6 @@ int main(int argc, char** argv) {
             std::string substrate = get_arg(argc, argv, "--substrate", "F1");
             uint64_t steps = std::stoull(get_arg(argc, argv, "--steps", "10"));
             return run_a7_child_verify(metal, ckpt_dir, substrate, steps);
-        }
-
-        ManifestConfig cfg{};
-        try {
-            cfg = load_manifest_yaml(config_path);
-        } catch (const std::exception& ex) {
-            std::cerr << "Config error: " << ex.what() << "\n";
-            return 1;
         }
 
         if (mode == "track_a") {
@@ -564,7 +770,7 @@ int main(int argc, char** argv) {
             double s2 = std::stod(get_arg(argc, argv, "--stage2-seconds", "60.0"));
             return run_profile_crossover(metal, out_json, s1, s2);
         } else if (mode == "run_segment") {
-            return run_segment_mode(metal, argc, argv);
+            return run_segment_mode(metal, cfg, msl_sha, argc, argv);
         }
 
         std::cerr << "Unknown mode: " << mode << "\n";

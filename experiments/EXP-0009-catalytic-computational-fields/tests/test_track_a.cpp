@@ -90,7 +90,25 @@ static TestRecord run_a1(MetalEngine& metal) {
         uint32_t csr = f1_check_selfrep_upstream(rep_h, cubff_seed_fn(101, 0), 0, 1, true);
         if (csr != 64) { rec.passed = false; oss << "[FAIL CheckSelfRep heads=" << csr << "] "; }
         auto causal = f1_check_causal_selfrep(rep_h, 777, true);
-        if (!causal.left_only) { rec.passed = false; oss << "[FAIL causal heads left_only] "; }
+        if (!causal.left_only || !causal.exact_full_copy_left || causal.classification != "exact_full_copy") {
+            rec.passed = false;
+            oss << "[FAIL causal heads class=" << causal.classification << "] ";
+        }
+
+        // Negative controls for causal self-rep: all-zero eraser & neutral NOP must NEVER pass!
+        uint8_t zero_eraser[64] = {};
+        auto cz = f1_check_causal_selfrep(zero_eraser, 777, true);
+        if (cz.functional_daughter_left || cz.functional_daughter_right || cz.classification != "zero_eraser") {
+            rec.passed = false;
+            oss << "[FAIL zero_eraser negative control class=" << cz.classification << "] ";
+        }
+        uint8_t nop_tape[64];
+        std::memset(nop_tape, 'A', 64);
+        auto cn = f1_check_causal_selfrep(nop_tape, 777, true);
+        if (cn.functional_daughter_left || cn.functional_daughter_right || cn.classification != "neutral_nop") {
+            rec.passed = false;
+            oss << "[FAIL neutral_nop negative control class=" << cn.classification << "] ";
+        }
     }
 
     // 2. bff_noheads forward & reverse vs upstream golden vectors
@@ -510,11 +528,17 @@ static TestRecord run_a5(MetalEngine& metal) {
                 oss << "[FAIL bank post-quant sigma=" << s << "] ";
             }
         }
-        metal.run_f3_epochs(st, 500, 25);
+        metal.run_f3_epochs(st, 2000, 50);
         int64_t dr = f3_conservation_residual(st);
         if (dr != 0 || st.telem.safety_flags != 0) {
             rec.passed = false;
-            oss << "[FAIL 500ep conservation dr=" << dr << " safety=" << st.telem.safety_flags << "] ";
+            oss << "[FAIL 2000ep conservation dr=" << dr << " safety=" << st.telem.safety_flags << "] ";
+        }
+        // Verify read-only paired encounter probe (actual CPU F3 pair law)
+        auto pp = f3_run_paired_encounter_probe(st, 32, 9007);
+        if (pp.probe_conservation_dr != 0 || pp.n_sampled != 32) {
+            rec.passed = false;
+            oss << "[FAIL F3 paired encounter probe dr=" << pp.probe_conservation_dr << "] ";
         }
     }
 
@@ -618,7 +642,7 @@ static TestRecord run_a5(MetalEngine& metal) {
 
     if (rec.passed) {
         oss << std::fixed << std::setprecision(5)
-            << "500ep 64x64 dR=0, safety=0; A5b (one-sided/both/mixed/16x-sat) exact contraction; gate-first & fixed-law masking verified; max post-FP16 bank sigma=" << max_bank_sigma;
+            << "2000ep 64x64 dR=0, safety=0; paired F3 encounter probe dR=0; A5b (one-sided/both/mixed/16x-sat) exact contraction; gate-first, mutation-ordering, NaN recovery & fixed-law masking verified; max post-FP16 bank sigma=" << max_bank_sigma;
     }
     rec.detail = oss.str();
     return rec;
@@ -679,7 +703,7 @@ static TestRecord run_a6(MetalEngine& metal) {
     return rec;
 }
 
-static TestRecord run_a7(MetalEngine& metal, const std::string& self_exe_path) {
+static TestRecord run_a7(MetalEngine& metal, const std::string& self_exe_path, const std::string& config_path) {
     TestRecord rec{"A7_CHECKPOINT_MONITOR_PARITY", true, ""};
     std::ostringstream oss;
 
@@ -709,9 +733,31 @@ static TestRecord run_a7(MetalEngine& metal, const std::string& self_exe_path) {
         }
 
         metal.run_f1_epochs(split, 10, 5);
-        if (!save_f1_checkpoint(split, f1_dir)) {
+        CkptProvenance prov{};
+        prov.law_config_sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        prov.backend_tag = "metal";
+        std::string sha_a, sha_b;
+        if (!save_f1_checkpoint(split, f1_dir, prov, &sha_a)) {
             rec.passed = false;
             oss << "[FAIL F1 save_checkpoint] ";
+        }
+        // Same-epoch second save must create a new unique generation without overwriting prior immutable file
+        if (!save_f1_checkpoint(split, f1_dir, prov, &sha_b) || sha_a == sha_b) {
+            rec.passed = false;
+            oss << "[FAIL F1 same-epoch unique generation] ";
+        }
+
+        // Wrong expected seed / law_sha must be rejected!
+        {
+            F1State dummy{};
+            CkptExpected bad_seed{}; bad_seed.check_seed = true; bad_seed.seed = 9999;
+            if (load_f1_checkpoint(dummy, f1_dir, bad_seed)) {
+                rec.passed = false; oss << "[FAIL F1 bad_seed accepted] ";
+            }
+            CkptExpected bad_law{}; bad_law.check_law_sha = true; bad_law.law_config_sha256 = "bbbb";
+            if (load_f1_checkpoint(dummy, f1_dir, bad_law)) {
+                rec.passed = false; oss << "[FAIL F1 bad_law accepted] ";
+            }
         }
 
         // Simulate crash-between-rename: leave a corrupt CURRENT_MANIFEST.tmp behind!
@@ -720,8 +766,8 @@ static TestRecord run_a7(MetalEngine& metal, const std::string& self_exe_path) {
             corrupt << "corrupt_partial_manifest.json\n";
         }
 
-        // Fresh OS-process restart for remaining 10 epochs
-        std::string cmd = "\"" + self_exe_path + "\" --mode a7_child_verify --ckpt-dir \"" + f1_dir + "\" --substrate F1 --steps 10";
+        // Fresh OS-process restart for remaining 10 epochs (forwarding --config for CWD independence)
+        std::string cmd = "\"" + self_exe_path + "\" --mode a7_child_verify --config \"" + config_path + "\" --ckpt-dir \"" + f1_dir + "\" --substrate F1 --steps 10";
         int rc = std::system(cmd.c_str());
         if (rc != 0) {
             rec.passed = false;
@@ -734,6 +780,33 @@ static TestRecord run_a7(MetalEngine& metal, const std::string& self_exe_path) {
                 reloaded.telem.ops != full.telem.ops) {
                 rec.passed = false;
                 oss << "[FAIL F1 bit-exact restart parity] ";
+            }
+        }
+
+        // Corrupt a byte in the latest checkpoint file header and verify SHA-256 rejection!
+        {
+            std::ifstream cur(f1_dir + "/CURRENT_MANIFEST");
+            std::string mf_name; std::getline(cur, mf_name);
+            std::ifstream mf(f1_dir + "/" + mf_name);
+            std::string line, ckpt_f;
+            while (std::getline(mf, line)) {
+                auto p = line.find("\"checkpoint_file\"");
+                if (p != std::string::npos) {
+                    auto q1 = line.find('"', line.find(':', p) + 1);
+                    auto q2 = line.find('"', q1 + 1);
+                    ckpt_f = f1_dir + "/" + line.substr(q1 + 1, q2 - q1 - 1);
+                }
+            }
+            if (!ckpt_f.empty()) {
+                std::fstream fs(ckpt_f, std::ios::binary | std::ios::in | std::ios::out);
+                fs.seekp(20);
+                char b = 0; fs.read(&b, 1); b ^= 0xFF;
+                fs.seekp(20); fs.write(&b, 1); fs.flush();
+                F1State corrupted{};
+                if (load_f1_checkpoint(corrupted, f1_dir)) {
+                    rec.passed = false;
+                    oss << "[FAIL F1 corrupted header byte accepted] ";
+                }
             }
         }
     }
@@ -765,7 +838,7 @@ static TestRecord run_a7(MetalEngine& metal, const std::string& self_exe_path) {
             oss << "[FAIL F3 save_checkpoint] ";
         }
 
-        std::string cmd = "\"" + self_exe_path + "\" --mode a7_child_verify --ckpt-dir \"" + f3_dir + "\" --substrate F3 --steps 10";
+        std::string cmd = "\"" + self_exe_path + "\" --mode a7_child_verify --config \"" + config_path + "\" --ckpt-dir \"" + f3_dir + "\" --substrate F3 --steps 10";
         int rc = std::system(cmd.c_str());
         if (rc != 0) {
             rec.passed = false;
@@ -827,7 +900,7 @@ bool run_track_a_suite(MetalEngine& metal,
     results.push_back(run_a4(metal));
     results.push_back(run_a5(metal));
     results.push_back(run_a6(metal));
-    results.push_back(run_a7(metal, self_exe_path));
+    results.push_back(run_a7(metal, self_exe_path, cfg.path));
 
     bool all_pass = true;
     std::cout << "=== EXP-0009 WP-01 TRACK A MICROSCOPIC VERIFICATION ===\n";

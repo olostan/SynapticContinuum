@@ -449,6 +449,9 @@ kernel void f3_pair_phase_kernel(
     ulong l_proj = 0;
     ulong l_safety = 0;
     ulong l_cdelta = 0;
+    ulong l_eff_edits = 0;
+    ulong l_dest_w = 0;
+    ulong l_cons_w = 0;
 
     bool mutable_ops = (params.variant_flags & kFlagMutableOps) != 0;
     bool act_clamp = (params.variant_flags & kFlagActClamp) != 0;
@@ -657,8 +660,13 @@ kernel void f3_pair_phase_kernel(
             uint edits = 0;
             for (uint sl = 0; sl < kF3Slots; ++sl) {
                 if (has_write[partner][sl]) {
+                    uint old_op = P_work[s][sl] & 0x7u;
+                    uint new_op = write_P[partner][sl] & 0x7u;
                     if (P_work[s][sl] != write_P[partner][sl] || th_work[s][sl] != write_th[partner][sl]) {
                         edits++;
+                        l_eff_edits++;
+                        if (old_op != 0u && new_op == 0u) l_dest_w++;
+                        if (old_op == 0u && new_op != 0u) l_cons_w++;
                     }
                     P_work[s][sl] = write_P[partner][sl];
                     th_work[s][sl] = write_th[partner][sl];
@@ -703,8 +711,11 @@ kernel void f3_pair_phase_kernel(
         tg_reduce_add_u64(scratch, tid, tg_size, l_w_com,  &tg_counters[cbase + 6u]);
         tg_reduce_add_u64(scratch, tid, tg_size, l_mut_p,  &tg_counters[cbase + 7u]);
         tg_reduce_add_u64(scratch, tid, tg_size, l_diff,   &tg_counters[cbase + 8u]);
-        tg_reduce_add_u64(scratch, tid, tg_size, l_proj,   &tg_counters[cbase + 9u]);
-        tg_reduce_add_u64(scratch, tid, tg_size, l_cdelta, &tg_counters[cbase + 12u]);
+        tg_reduce_add_u64(scratch, tid, tg_size, l_proj,      &tg_counters[cbase + 9u]);
+        tg_reduce_add_u64(scratch, tid, tg_size, l_cdelta,    &tg_counters[cbase + 12u]);
+        tg_reduce_add_u64(scratch, tid, tg_size, l_eff_edits, &tg_counters[cbase + 13u]);
+        tg_reduce_add_u64(scratch, tid, tg_size, l_dest_w,    &tg_counters[cbase + 14u]);
+        tg_reduce_add_u64(scratch, tid, tg_size, l_cons_w,    &tg_counters[cbase + 15u]);
     }
 }
 

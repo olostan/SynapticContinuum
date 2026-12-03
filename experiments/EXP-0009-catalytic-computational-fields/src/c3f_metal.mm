@@ -343,6 +343,9 @@ void MetalEngine::run_f3_epochs(F3State& st, uint64_t num_epochs, uint32_t epoch
                     st.telem.post_mutations += row[F3C_POST_MUTATIONS];
                     st.telem.safety_flags |= row[F3C_SAFETY_FLAGS];
                     st.telem.clipped_delta_micro += row[F3C_CLIPPED_DELTA_MILLI];
+                    st.telem.effective_slot_edits += row[F3C_EFFECTIVE_SLOT_EDITS];
+                    st.telem.destructive_writes += row[F3C_DESTRUCTIVE_WRITES];
+                    st.telem.constructive_writes += row[F3C_CONSTRUCTIVE_WRITES];
                 }
                 std::memset([buf_counters[slot] contents], 0, counter_elems * sizeof(uint64_t));
                 pending_cb[slot] = nil;

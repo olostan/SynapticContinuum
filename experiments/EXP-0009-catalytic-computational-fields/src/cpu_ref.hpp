@@ -62,15 +62,30 @@ void f1_step_epoch_cpu(F1State& st, int num_threads = 1);
 // Exact upstream cubff CheckSelfRep for a single 64-byte program (common_language.h:204-277)
 uint32_t f1_check_selfrep_upstream(const uint8_t prog[64], uint64_t epoch_seed, uint64_t index, uint64_t num_programs, bool bff_heads);
 
-// Stricter orientation-specific fresh-partner causal reproduction test
+// Stricter orientation-specific fresh-partner causal reproduction test (parent-present vs parent-absent control)
 struct F1CausalRepReport {
-    bool left_only = false;
-    bool right_only = false;
-    bool both_orientations = false;
+    bool exact_full_copy_left = false;
+    bool exact_full_copy_right = false;
+    bool functional_daughter_left = false;
+    bool functional_daughter_right = false;
+    bool left_only = false;          // true iff causal functional daughter on left only
+    bool right_only = false;         // true iff causal functional daughter on right only
+    bool both_orientations = false;  // true iff causal functional daughter on both orientations
+    bool partial_16b_heuristic_left = false;  // explicitly labeled non-causal heuristic
+    bool partial_16b_heuristic_right = false;
     uint32_t left_match_bytes = 0;
     uint32_t right_match_bytes = 0;
+    uint32_t left_gen_fidelity[3] = {0, 0, 0};
+    uint32_t right_gen_fidelity[3] = {0, 0, 0};
+    uint32_t parent_absent_ctrl_bytes = 0;
+    double zero_fraction = 0.0;
+    double nop_fraction = 0.0;
+    std::string classification = "none"; // exact_full_copy | functional_daughter | zero_eraser | neutral_nop | partial_motif | none
 };
 F1CausalRepReport f1_check_causal_selfrep(const uint8_t prog[64], uint64_t test_seed, bool bff_heads);
+
+// Longitudinal read-only F1 snapshot JSON line (cheap aggregates + optional sampled causal diagnostics)
+std::string f1_longitudinal_snapshot_json(const F1State& st, double wall_s, bool run_causal, uint32_t k_sample = 64);
 
 // Apply I2_SPATIAL_SCRAMBLE (deterministic Philox Fisher-Yates permutation of cells)
 void f1_spatial_scramble(F1State& st, uint64_t scramble_seed);
@@ -117,7 +132,7 @@ void f3_step_epoch_cpu_fp64(F3State& st, std::vector<double>& act64, std::vector
 // Verify exact int64 resource conservation residual dR == 0
 int64_t f3_conservation_residual(const F3State& st);
 
-// Read-only standardized functional probe on sampled F3 cells (8 probe patterns)
+// Read-only standardized isolated local-transform probe on sampled F3 cells (8 probe patterns; does NOT run partner ops)
 struct F3FunctionalProbeSummary {
     uint32_t n_sampled = 0;
     double mean_l2_delta = 0.0;
@@ -128,11 +143,49 @@ struct F3FunctionalProbeSummary {
 };
 F3FunctionalProbeSummary f3_run_functional_probes(const F3State& st, uint32_t k_sample = 256, uint64_t probe_seed = 9001);
 
-// ---- Transactional Atomic Checkpointing ----
-bool save_f1_checkpoint(const F1State& st, const std::string& dir, const std::string& meta_json_extra = "");
-bool load_f1_checkpoint(F1State& st, const std::string& dir);
+// Read-only paired encounter probe using ACTUAL CPU F3 pair law (DIFFUSE/WRITE/MUTATE/PROJ_LR + exact debits, mu=0)
+struct F3PairedProbeSummary {
+    uint32_t n_sampled = 0;
+    double active_vs_zero_input_l2_delta = 0.0;  // causal sensitivity to partner activation stimulus
+    double active_vs_fixed_law_l2_delta = 0.0;   // difference between mutable law and fixed-law masked control
+    double partner_write_commit_rate = 0.0;      // fraction of sampled cells executing a funded partner write
+    double partner_effective_edit_rate = 0.0;    // fraction of sampled cells actually changing partner P/theta
+    double mean_resource_debit_micro = 0.0;
+    double unique_code_fingerprint_ratio = 0.0;
+    double unique_param_fingerprint_ratio = 0.0;
+    int64_t probe_conservation_dr = 0;
+};
+F3PairedProbeSummary f3_run_paired_encounter_probe(const F3State& st, uint32_t k_sample = 64, uint64_t probe_seed = 9007);
 
-bool save_f3_checkpoint(const F3State& st, const std::string& dir, const std::string& meta_json_extra = "");
-bool load_f3_checkpoint(F3State& st, const std::string& dir);
+// Longitudinal read-only F3 snapshot JSON line (cheap aggregates + optional paired encounter probe)
+std::string f3_longitudinal_snapshot_json(const F3State& st, double wall_s, bool run_paired_probe, uint32_t k_sample = 64);
+
+// ---- Hardened Versioned SHA-256 Transactional Atomic Checkpointing ----
+struct CkptProvenance {
+    std::string law_config_sha256;
+    std::string binary_msl_sha256;
+    std::string backend_tag;
+    std::string meta_json_extra;
+};
+
+struct CkptExpected {
+    bool check_shape = false;
+    uint32_t n_cells = 0;
+    uint32_t grid_w = 0;
+    uint32_t grid_h = 0;
+    bool check_seed = false;
+    uint64_t seed = 0;
+    bool check_law_sha = false;
+    std::string law_config_sha256;
+    bool check_flags = false;
+    uint32_t expected_flags = 0;
+    std::string allowed_intervention = "none"; // none | mu_toggle | spatial_scramble | act_clamp
+};
+
+bool save_f1_checkpoint(const F1State& st, const std::string& dir, const CkptProvenance& prov = {}, std::string* out_sha256 = nullptr);
+bool load_f1_checkpoint(F1State& st, const std::string& dir, const CkptExpected& expected = {}, std::string* out_err = nullptr, std::string* out_sha256 = nullptr);
+
+bool save_f3_checkpoint(const F3State& st, const std::string& dir, const CkptProvenance& prov = {}, std::string* out_sha256 = nullptr);
+bool load_f3_checkpoint(F3State& st, const std::string& dir, const CkptExpected& expected = {}, std::string* out_err = nullptr, std::string* out_sha256 = nullptr);
 
 } // namespace c3f

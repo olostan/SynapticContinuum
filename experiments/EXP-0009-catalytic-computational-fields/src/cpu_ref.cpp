@@ -1,14 +1,19 @@
 #include "cpu_ref.hpp"
 #include "rng.h"
+#include "sha256.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <sstream>
+#include <stdexcept>
 #include <thread>
 #include <unistd.h>
 #include <unordered_set>
@@ -431,14 +436,30 @@ uint32_t f1_check_selfrep_upstream(const uint8_t prog[64], uint64_t epoch_seed, 
 }
 
 F1CausalRepReport f1_check_causal_selfrep(const uint8_t prog[64], uint64_t test_seed, bool bff_heads) {
-    // Stricter fresh-partner orientation-specific causal test across 3 generations, 8 trials
     constexpr int kTrials = 8;
     constexpr int kGens = 3;
-    auto test_orient = [&](bool prog_on_left) -> uint32_t {
-        uint32_t sum_preserved = 0;
+
+    auto is_bff_op = [](uint8_t c) -> bool {
+        return c == '[' || c == ']' || c == '+' || c == '-' || c == '.' ||
+               c == ',' || c == '<' || c == '>' || c == '{' || c == '}';
+    };
+
+    F1CausalRepReport rep{};
+    uint32_t zeros = 0, nops = 0;
+    for (int b = 0; b < 64; ++b) {
+        if (prog[b] == 0) zeros++;
+        if (!is_bff_op(prog[b])) nops++;
+    }
+    rep.zero_fraction = static_cast<double>(zeros) / 64.0;
+    rep.nop_fraction = static_cast<double>(nops) / 64.0;
+
+    auto run_chain = [&](const uint8_t init_prog[64], bool prog_on_left, uint32_t gen_out[3], bool& all_exact_64) -> uint32_t {
+        uint32_t sum_gen[3] = {0, 0, 0};
+        uint32_t exact_trials = 0;
         for (int t = 0; t < kTrials; ++t) {
             uint8_t cur[64];
-            std::memcpy(cur, prog, 64);
+            std::memcpy(cur, init_prog, 64);
+            bool trial_exact = true;
             for (int g = 0; g < kGens; ++g) {
                 uint8_t partner[64];
                 for (int b = 0; b < 64; ++b) {
@@ -455,32 +476,150 @@ F1CausalRepReport f1_check_causal_selfrep(const uint8_t prog[64], uint64_t test_
                     std::memcpy(tape + 64, cur, 64);
                 }
                 f1_evaluate_tape(tape, 8192, bff_heads);
-                // Extract the daughter (partner's half!) for the next generation
-                if (prog_on_left) {
-                    std::memcpy(cur, tape + 64, 64);
-                } else {
-                    std::memcpy(cur, tape, 64);
-                }
+                if (prog_on_left) std::memcpy(cur, tape + 64, 64);
+                else std::memcpy(cur, tape, 64);
+
+                uint32_t match = 0;
+                for (int b = 0; b < 64; ++b) if (cur[b] == prog[b]) match++;
+                sum_gen[g] += match;
+                if (match != 64) trial_exact = false;
             }
-            uint32_t match = 0;
-            for (int b = 0; b < 64; ++b) {
-                if (cur[b] == prog[b]) match++;
-            }
-            sum_preserved += match;
+            if (trial_exact) exact_trials++;
         }
-        return sum_preserved / kTrials;
+        for (int g = 0; g < 3; ++g) gen_out[g] = sum_gen[g] / kTrials;
+        all_exact_64 = (exact_trials >= (kTrials / 2));
+        return gen_out[2];
     };
 
-    F1CausalRepReport rep{};
-    rep.left_match_bytes = test_orient(true);
-    rep.right_match_bytes = test_orient(false);
-    // Functional causal threshold: >= 16 bytes preserved in daughter half across 3 fresh-partner generations
-    bool l_ok = (rep.left_match_bytes >= 16);
-    bool r_ok = (rep.right_match_bytes >= 16);
-    rep.both_orientations = (l_ok && r_ok);
-    rep.left_only = (l_ok && !r_ok);
-    rep.right_only = (!l_ok && r_ok);
+    // Parent-absent matched control: random tape instead of prog paired with same fresh partners
+    uint8_t ctrl_tape[64];
+    for (int b = 0; b < 64; ++b) {
+        auto o = philox_domain(test_seed ^ 0xA5A5A5A5ULL, 999, 0, 0, PURPOSE_INIT, static_cast<uint32_t>(b));
+        ctrl_tape[b] = static_cast<uint8_t>(o.v[0] & 0xFFu);
+    }
+    uint32_t ctrl_gen[3] = {0, 0, 0};
+    bool ctrl_exact = false;
+    rep.parent_absent_ctrl_bytes = run_chain(ctrl_tape, true, ctrl_gen, ctrl_exact);
+
+    rep.left_match_bytes = run_chain(prog, true, rep.left_gen_fidelity, rep.exact_full_copy_left);
+    rep.right_match_bytes = run_chain(prog, false, rep.right_gen_fidelity, rep.exact_full_copy_right);
+
+    rep.partial_16b_heuristic_left = (rep.left_match_bytes >= 16);
+    rep.partial_16b_heuristic_right = (rep.right_match_bytes >= 16);
+
+    // Causal functional daughter: rejects all-zero erasers (>=75% zero) and neutral NOPs (<2 BFF opcodes, cannot loop),
+    // requires >= 32 bytes preserved across ALL 3 fresh-partner generations AND >= 24 bytes above parent-absent control!
+    uint32_t op_count = 64u - nops;
+    bool nontrivial = (rep.zero_fraction < 0.75 && op_count >= 2);
+    auto is_causal_daughter = [&](const uint32_t gf[3], bool exact) -> bool {
+        if (!nontrivial) return false;
+        if (exact) return true;
+        return (gf[0] >= 32 && gf[1] >= 32 && gf[2] >= 32 &&
+                gf[2] >= rep.parent_absent_ctrl_bytes + 24);
+    };
+
+    rep.functional_daughter_left = is_causal_daughter(rep.left_gen_fidelity, rep.exact_full_copy_left);
+    rep.functional_daughter_right = is_causal_daughter(rep.right_gen_fidelity, rep.exact_full_copy_right);
+    rep.both_orientations = (rep.functional_daughter_left && rep.functional_daughter_right);
+    rep.left_only = (rep.functional_daughter_left && !rep.functional_daughter_right);
+    rep.right_only = (!rep.functional_daughter_left && rep.functional_daughter_right);
+
+    if (rep.zero_fraction >= 0.75) rep.classification = "zero_eraser";
+    else if (op_count < 2) rep.classification = "neutral_nop";
+    else if (rep.exact_full_copy_left || rep.exact_full_copy_right) rep.classification = "exact_full_copy";
+    else if (rep.functional_daughter_left || rep.functional_daughter_right) rep.classification = "functional_daughter";
+    else if (rep.partial_16b_heuristic_left || rep.partial_16b_heuristic_right) rep.classification = "partial_motif";
+    else rep.classification = "none";
     return rep;
+}
+
+std::string f1_longitudinal_snapshot_json(const F1State& st, double wall_s, bool run_causal, uint32_t k_sample) {
+    auto pt0 = std::chrono::steady_clock::now();
+    std::unordered_set<uint64_t> uniq_tapes;
+    uniq_tapes.reserve(st.n_cells / 2 + 16);
+    uint64_t zero_bytes = 0, op_bytes = 0;
+    // 8x8 spatial patch diversity (if 2D)
+    uint32_t patch_uniq_sum = 0;
+    uint32_t n_patches = 0;
+    for (uint32_t c = 0; c < st.n_cells; ++c) {
+        const uint8_t* p = st.tapes.data() + static_cast<size_t>(c) * 64;
+        uniq_tapes.insert(fnv1a_64(p, 64));
+        for (int b = 0; b < 64; ++b) {
+            uint8_t v = p[b];
+            if (v == 0) zero_bytes++;
+            if (v == '[' || v == ']' || v == '+' || v == '-' || v == '.' ||
+                v == ',' || v == '<' || v == '>' || v == '{' || v == '}') op_bytes++;
+        }
+    }
+    if (st.grid_w >= 8 && st.grid_h >= 8) {
+        uint32_t pw = st.grid_w / 8, ph = st.grid_h / 8;
+        for (uint32_t py = 0; py < 8; ++py) {
+            for (uint32_t px = 0; px < 8; ++px) {
+                std::unordered_set<uint64_t> pu;
+                uint32_t x0 = px * pw, y0 = py * ph;
+                for (uint32_t dy = 0; dy < std::min(4u, ph); ++dy) {
+                    for (uint32_t dx = 0; dx < std::min(4u, pw); ++dx) {
+                        uint32_t cid = (y0 + dy) * st.grid_w + (x0 + dx);
+                        pu.insert(fnv1a_64(st.tapes.data() + static_cast<size_t>(cid) * 64, 64));
+                    }
+                }
+                patch_uniq_sum += static_cast<uint32_t>(pu.size());
+                n_patches++;
+            }
+        }
+    }
+
+    uint32_t n_samp = run_causal ? std::min(k_sample, st.n_cells) : 0;
+    uint32_t csr_ge5 = 0, exact_rep = 0, causal_left = 0, causal_right = 0, causal_both = 0;
+    uint32_t partial_16b = 0, zero_erasers = 0, neutral_nops = 0;
+    if (run_causal && n_samp > 0) {
+        uint64_t ep_seed = cubff_seed_fn(st.seed, st.epoch);
+        uint32_t side_s = std::max(1u, static_cast<uint32_t>(std::sqrt(static_cast<double>(n_samp))));
+        for (uint32_t s = 0; s < n_samp; ++s) {
+            uint32_t cid = (st.grid_w > 0 && st.grid_h > 0 && side_s * side_s == n_samp)
+                ? (((s / side_s) * st.grid_h) / side_s) * st.grid_w + (((s % side_s) * st.grid_w) / side_s)
+                : static_cast<uint32_t>((static_cast<uint64_t>(s) * 2654435761ULL) % st.n_cells);
+            const uint8_t* p = st.tapes.data() + static_cast<size_t>(cid) * 64;
+            if (f1_check_selfrep_upstream(p, ep_seed, cid, st.n_cells, st.bff_heads) >= 5) csr_ge5++;
+            auto cr = f1_check_causal_selfrep(p, st.seed ^ (st.epoch + s), st.bff_heads);
+            if (cr.classification == "exact_full_copy") exact_rep++;
+            if (cr.left_only) causal_left++;
+            if (cr.right_only) causal_right++;
+            if (cr.both_orientations) causal_both++;
+            if (cr.partial_16b_heuristic_left || cr.partial_16b_heuristic_right) partial_16b++;
+            if (cr.classification == "zero_eraser") zero_erasers++;
+            if (cr.classification == "neutral_nop") neutral_nops++;
+        }
+    }
+    double probe_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - pt0).count();
+    double total_b = std::max(1.0, static_cast<double>(st.n_cells) * 64.0);
+    std::ostringstream oss;
+    oss << std::fixed << std::setprecision(6)
+        << "{\"substrate\":\"F1\",\"epoch\":" << st.epoch
+        << ",\"wall_s\":" << wall_s
+        << ",\"probe_ms\":" << probe_ms
+        << ",\"n_cells\":" << st.n_cells
+        << ",\"unique_tapes\":" << uniq_tapes.size()
+        << ",\"zero_byte_frac\":" << (static_cast<double>(zero_bytes) / total_b)
+        << ",\"opcode_frac\":" << (static_cast<double>(op_bytes) / total_b)
+        << ",\"nop_frac\":" << (1.0 - static_cast<double>(op_bytes) / total_b)
+        << ",\"mean_patch_unique_16\":" << (n_patches > 0 ? static_cast<double>(patch_uniq_sum) / n_patches : 0.0)
+        << ",\"cum_ops\":" << st.telem.ops
+        << ",\"cum_fuel_exhaust\":" << st.telem.fuel_exhaust
+        << ",\"cum_effective_edits\":" << st.telem.effective_edits
+        << ",\"cum_mutations\":" << st.telem.mutations
+        << ",\"cum_migrations\":" << st.telem.migrations
+        << ",\"causal_k_sampled\":" << n_samp
+        << ",\"upstream_checkselfrep_ge5\":" << csr_ge5
+        << ",\"causal_exact_full_copy\":" << exact_rep
+        << ",\"causal_left_only\":" << causal_left
+        << ",\"causal_right_only\":" << causal_right
+        << ",\"causal_both\":" << causal_both
+        << ",\"heuristic_partial_16b\":" << partial_16b
+        << ",\"sampled_zero_erasers\":" << zero_erasers
+        << ",\"sampled_neutral_nops\":" << neutral_nops
+        << "}";
+    return oss.str();
 }
 
 void f1_spatial_scramble(F1State& st, uint64_t scramble_seed) {
@@ -822,8 +961,13 @@ void f3_step_epoch_cpu(F3State& st, int fixed_phase, int num_threads) {
                 uint32_t edits = 0;
                 for (uint32_t sl = 0; sl < kF3Slots; ++sl) {
                     if (has_write[partner][sl]) {
+                        uint32_t old_op = f3_op_id(P_work[s][sl]);
+                        uint32_t new_op = f3_op_id(write_P[partner][sl]);
                         if (P_work[s][sl] != write_P[partner][sl] || th_work[s][sl] != write_th[partner][sl]) {
                             edits++;
+                            lt.effective_slot_edits++;
+                            if (old_op != OP_NOP && new_op == OP_NOP) lt.destructive_writes++;
+                            if (old_op == OP_NOP && new_op != OP_NOP) lt.constructive_writes++;
                         }
                         P_work[s][sl] = write_P[partner][sl];
                         th_work[s][sl] = write_th[partner][sl];
@@ -871,6 +1015,9 @@ void f3_step_epoch_cpu(F3State& st, int fixed_phase, int num_threads) {
         st.telem.clipped_delta_micro += lt.clipped_delta_micro;
         st.telem.write_attempts += lt.write_attempts;
         st.telem.write_commits += lt.write_commits;
+        st.telem.effective_slot_edits += lt.effective_slot_edits;
+        st.telem.destructive_writes += lt.destructive_writes;
+        st.telem.constructive_writes += lt.constructive_writes;
         st.telem.mut_param_ops += lt.mut_param_ops;
         st.telem.diffuse_ops += lt.diffuse_ops;
         st.telem.proj_lr_ops += lt.proj_lr_ops;
@@ -1228,11 +1375,165 @@ F3FunctionalProbeSummary f3_run_functional_probes(const F3State& st, uint32_t k_
     return sum;
 }
 
+F3PairedProbeSummary f3_run_paired_encounter_probe(const F3State& st, uint32_t k_sample, uint64_t probe_seed) {
+    F3PairedProbeSummary sum{};
+    uint32_t n_samp = std::min(k_sample, st.n_cells);
+    sum.n_sampled = n_samp;
+    if (n_samp == 0) return sum;
+
+    std::unordered_set<uint64_t> code_fps, param_fps;
+    double sum_in_delta = 0.0, sum_fix_delta = 0.0;
+    uint64_t write_commit_cells = 0, eff_edit_cells = 0;
+    uint64_t total_debit = 0;
+    int64_t max_abs_dr = 0;
+
+    uint32_t side_s = std::max(1u, static_cast<uint32_t>(std::sqrt(static_cast<double>(n_samp))));
+    for (uint32_t s = 0; s < n_samp; ++s) {
+        uint32_t cid = (st.grid_w > 0 && st.grid_h > 0 && side_s * side_s == n_samp)
+            ? (((s / side_s) * st.grid_h) / side_s) * st.grid_w + (((s % side_s) * st.grid_w) / side_s)
+            : static_cast<uint32_t>((static_cast<uint64_t>(s) * 2654435761ULL) % st.n_cells);
+
+        code_fps.insert(fnv1a_64(st.ops.data() + static_cast<size_t>(cid) * 16, 16 * sizeof(uint32_t)));
+        param_fps.insert(fnv1a_64(st.theta.data() + static_cast<size_t>(cid) * 16, 16 * sizeof(float)));
+
+        auto run_pair = [&](bool active_partner, bool mutable_flag) -> F3State {
+            F3State mini{};
+            mini.n_cells = 2; mini.grid_w = 2; mini.grid_h = 1;
+            mini.seed = probe_seed ^ cid;
+            mini.mutable_ops = mutable_flag;
+            mini.open_boundary = true;
+            mini.mut_prob_u32 = 0; // zero exogenous mutation during read-only probe
+            mini.act.assign(32, 0.0f);
+            mini.ops.assign(32, 0u);
+            mini.theta.assign(32, 0.0f);
+            mini.meta.resize(2);
+            mini.reg.resize(2);
+            mini.bank_fp16 = st.bank_fp16;
+            mini.bank_fp32 = st.bank_fp32;
+            mini.initial_total_r = 2LL * kRInitMicro;
+
+            // Cell 0: copy of sampled cell's code & params, standardized initial activation & resource
+            std::memcpy(mini.ops.data(), st.ops.data() + static_cast<size_t>(cid) * 16, 16 * sizeof(uint32_t));
+            std::memcpy(mini.theta.data(), st.theta.data() + static_cast<size_t>(cid) * 16, 16 * sizeof(float));
+            for (int c = 0; c < 16; ++c) mini.act[c] = (c % 2 == 0) ? 0.5f : -0.5f;
+            mini.meta[0] = CellMetaF3{kRInitMicro, 0u, 1ULL, 0ULL, 0u, 0u};
+
+            // Cell 1: standardized inert partner with either active stimulus or zero stimulus
+            if (active_partner) {
+                for (int c = 0; c < 16; ++c) mini.act[16 + c] = (c < 8) ? 1.0f : -1.0f;
+            }
+            mini.meta[1] = CellMetaF3{kRInitMicro, 0u, 2ULL, 0ULL, 0u, 0u};
+
+            f3_step_epoch_cpu(mini, 0, 1);
+            return mini;
+        };
+
+        F3State m_act = run_pair(true, st.mutable_ops);
+        F3State m_zero = run_pair(false, st.mutable_ops);
+        F3State m_fix = run_pair(true, false);
+
+        int64_t dr = std::abs(f3_conservation_residual(m_act));
+        if (dr > max_abs_dr) max_abs_dr = dr;
+
+        double d_in = 0.0, d_fx = 0.0;
+        for (int c = 0; c < 16; ++c) {
+            double di = static_cast<double>(m_act.act[c]) - static_cast<double>(m_zero.act[c]);
+            double df = static_cast<double>(m_act.act[c]) - static_cast<double>(m_fix.act[c]);
+            d_in += di * di;
+            d_fx += df * df;
+        }
+        sum_in_delta += std::sqrt(d_in);
+        sum_fix_delta += std::sqrt(d_fx);
+        if (m_act.telem.write_commits > 0) write_commit_cells++;
+        if (m_act.telem.effective_slot_edits > 0) eff_edit_cells++;
+        total_debit += m_act.telem.r_debit;
+    }
+
+    sum.active_vs_zero_input_l2_delta = sum_in_delta / static_cast<double>(n_samp);
+    sum.active_vs_fixed_law_l2_delta = sum_fix_delta / static_cast<double>(n_samp);
+    sum.partner_write_commit_rate = static_cast<double>(write_commit_cells) / static_cast<double>(n_samp);
+    sum.partner_effective_edit_rate = static_cast<double>(eff_edit_cells) / static_cast<double>(n_samp);
+    sum.mean_resource_debit_micro = static_cast<double>(total_debit) / static_cast<double>(n_samp);
+    sum.unique_code_fingerprint_ratio = static_cast<double>(code_fps.size()) / static_cast<double>(n_samp);
+    sum.unique_param_fingerprint_ratio = static_cast<double>(param_fps.size()) / static_cast<double>(n_samp);
+    sum.probe_conservation_dr = max_abs_dr;
+    return sum;
+}
+
+std::string f3_longitudinal_snapshot_json(const F3State& st, double wall_s, bool run_paired_probe, uint32_t k_sample) {
+    auto pt0 = std::chrono::steady_clock::now();
+    std::unordered_set<uint64_t> uniq_progs;
+    uniq_progs.reserve(st.n_cells / 2 + 16);
+    uint64_t op_hist[8] = {};
+    int64_t r_min = kRMaxMicro, r_max = 0;
+    double r_sum = 0.0, r_sq = 0.0;
+    double act_norm_sum = 0.0;
+
+    for (uint32_t c = 0; c < st.n_cells; ++c) {
+        const uint32_t* P = st.ops.data() + static_cast<size_t>(c) * 16;
+        uniq_progs.insert(fnv1a_64(P, 16 * sizeof(uint32_t)));
+        for (int k = 0; k < 16; ++k) op_hist[f3_op_id(P[k])]++;
+        int64_t r = st.meta[c].r_micro;
+        if (r < r_min) r_min = r;
+        if (r > r_max) r_max = r;
+        r_sum += static_cast<double>(r);
+        r_sq += static_cast<double>(r) * static_cast<double>(r);
+        double a2 = 0.0;
+        for (int k = 0; k < 16; ++k) {
+            double v = st.act[static_cast<size_t>(c) * 16 + k];
+            a2 += v * v;
+        }
+        act_norm_sum += std::sqrt(a2);
+    }
+    double n = std::max(1.0, static_cast<double>(st.n_cells));
+    double r_mean = r_sum / n;
+    double r_std = std::sqrt(std::max(0.0, r_sq / n - r_mean * r_mean));
+    double total_slots = n * 16.0;
+
+    F3PairedProbeSummary pp{};
+    if (run_paired_probe) pp = f3_run_paired_encounter_probe(st, k_sample, 9007 ^ st.epoch);
+    double probe_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - pt0).count();
+
+    std::ostringstream oss;
+    oss << std::fixed << std::setprecision(6)
+        << "{\"substrate\":\"F3\",\"epoch\":" << st.epoch
+        << ",\"wall_s\":" << wall_s
+        << ",\"probe_ms\":" << probe_ms
+        << ",\"n_cells\":" << st.n_cells
+        << ",\"unique_programs\":" << uniq_progs.size()
+        << ",\"nop_slot_frac\":" << (static_cast<double>(op_hist[OP_NOP]) / total_slots)
+        << ",\"write_slot_frac\":" << (static_cast<double>(op_hist[OP_WRITE]) / total_slots)
+        << ",\"proj_slot_frac\":" << (static_cast<double>(op_hist[OP_PROJ_LR]) / total_slots)
+        << ",\"diffuse_slot_frac\":" << (static_cast<double>(op_hist[OP_DIFFUSE_NBR]) / total_slots)
+        << ",\"r_min\":" << r_min
+        << ",\"r_mean\":" << r_mean
+        << ",\"r_max\":" << r_max
+        << ",\"r_std\":" << r_std
+        << ",\"mean_act_l2\":" << (act_norm_sum / n)
+        << ",\"conservation_dr\":" << f3_conservation_residual(st)
+        << ",\"safety_flags\":" << st.telem.safety_flags
+        << ",\"cum_write_commits\":" << st.telem.write_commits
+        << ",\"cum_effective_slot_edits\":" << st.telem.effective_slot_edits
+        << ",\"cum_destructive_writes\":" << st.telem.destructive_writes
+        << ",\"cum_constructive_writes\":" << st.telem.constructive_writes
+        << ",\"cum_clip_count\":" << st.telem.clip_count
+        << ",\"paired_probe_k\":" << pp.n_sampled
+        << ",\"paired_input_l2_delta\":" << pp.active_vs_zero_input_l2_delta
+        << ",\"paired_fixed_law_l2_delta\":" << pp.active_vs_fixed_law_l2_delta
+        << ",\"paired_partner_write_rate\":" << pp.partner_write_commit_rate
+        << ",\"paired_partner_eff_edit_rate\":" << pp.partner_effective_edit_rate
+        << ",\"paired_mean_debit\":" << pp.mean_resource_debit_micro
+        << ",\"paired_code_fp_ratio\":" << pp.unique_code_fingerprint_ratio
+        << ",\"paired_param_fp_ratio\":" << pp.unique_param_fingerprint_ratio
+        << "}";
+    return oss.str();
+}
+
 // ============================================================================
-// Transactional Atomic Checkpointing (ckpt_<epoch>.bin + manifest + CURRENT_MANIFEST)
+// Hardened Versioned SHA-256 Transactional Atomic Checkpointing (v2)
 // ============================================================================
 
-struct F1CkptHeader {
+struct F1CkptHeaderV2 {
     uint32_t magic;
     uint32_t version;
     uint32_t n_cells;
@@ -1241,15 +1542,18 @@ struct F1CkptHeader {
     uint32_t fuel;
     uint64_t seed;
     uint64_t epoch;
+    uint64_t generation_id;
     uint32_t flags;
     uint32_t mutation_prob_u30;
     uint32_t mut_prob_u32;
     uint32_t mig_prob_u32;
     F1Telemetry telem;
-    uint64_t payload_fnv;
+    char law_config_sha256[65];
+    char binary_msl_sha256[65];
+    char backend_tag[16];
 };
 
-struct F3CkptHeader {
+struct F3CkptHeaderV2 {
     uint32_t magic;
     uint32_t version;
     uint32_t n_cells;
@@ -1258,93 +1562,142 @@ struct F3CkptHeader {
     uint32_t flags;
     uint64_t seed;
     uint64_t epoch;
+    uint64_t generation_id;
     uint32_t mut_prob_u32;
     uint32_t pad;
     int64_t initial_total_r;
     F3Telemetry telem;
-    uint64_t payload_fnv;
+    char law_config_sha256[65];
+    char binary_msl_sha256[65];
+    char backend_tag[16];
 };
 
 static constexpr uint32_t kF1CkptMagic = 0x43334631u; // "C3F1"
 static constexpr uint32_t kF3CkptMagic = 0x43334633u; // "C3F3"
+static constexpr uint32_t kCkptVersionV2 = 2u;
 
-static bool atomic_commit_manifest(const std::string& dir, uint64_t epoch,
-                                   const std::string& ckpt_name, uint64_t payload_fnv,
-                                   const std::string& substrate, const std::string& extra) {
-    std::string mf_name = "manifest_" + std::to_string(epoch) + ".json";
-    std::string mf_path = dir + "/" + mf_name;
+static uint64_t next_ckpt_generation() {
+    static std::atomic<uint64_t> g_seq{1};
+    uint64_t ns = static_cast<uint64_t>(
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    return (ns << 16) ^ g_seq.fetch_add(1, std::memory_order_relaxed);
+}
+
+static void copy_cstr(char* dst, size_t dst_sz, const std::string& src) {
+    std::memset(dst, 0, dst_sz);
+    size_t n = std::min(dst_sz - 1, src.size());
+    std::memcpy(dst, src.data(), n);
+}
+
+static bool write_file_atomic(const std::string& final_path, const void* data, size_t len) {
+    std::string tmp_path = final_path + ".tmp." + std::to_string(::getpid());
     {
-        std::ofstream ofs(mf_path, std::ios::binary | std::ios::trunc);
+        std::ofstream ofs(tmp_path, std::ios::binary | std::ios::trunc);
         if (!ofs) return false;
-        ofs << "{\n"
-            << "  \"substrate\": \"" << substrate << "\",\n"
-            << "  \"epoch\": " << epoch << ",\n"
-            << "  \"checkpoint_file\": \"" << ckpt_name << "\",\n"
-            << "  \"payload_fnv1a64\": \"0x" << std::hex << payload_fnv << std::dec << "\"";
-        if (!extra.empty()) {
-            ofs << ",\n  \"meta\": " << extra;
+        ofs.write(reinterpret_cast<const char*>(data), static_cast<std::streamsize>(len));
+        ofs.flush();
+        if (!ofs) {
+            std::error_code ec;
+            std::filesystem::remove(tmp_path, ec);
+            return false;
         }
-        ofs << "\n}\n";
-        ofs.flush();
-        if (!ofs) return false;
     }
-    if (!fsync_file(mf_path)) return false;
-
-    std::string cur_tmp = dir + "/CURRENT_MANIFEST.tmp";
-    std::string cur_final = dir + "/CURRENT_MANIFEST";
-    {
-        std::ofstream ofs(cur_tmp, std::ios::binary | std::ios::trunc);
-        if (!ofs) return false;
-        ofs << mf_name << "\n";
-        ofs.flush();
-        if (!ofs) return false;
+    if (!fsync_file(tmp_path)) {
+        std::error_code ec;
+        std::filesystem::remove(tmp_path, ec);
+        return false;
     }
-    if (!fsync_file(cur_tmp)) return false;
-    if (::rename(cur_tmp.c_str(), cur_final.c_str()) != 0) return false;
-    fsync_dir(dir);
+    if (::rename(tmp_path.c_str(), final_path.c_str()) != 0) {
+        std::error_code ec;
+        std::filesystem::remove(tmp_path, ec);
+        return false;
+    }
     return true;
 }
 
-static std::string read_current_ckpt_path(const std::string& dir) {
-    std::ifstream cur(dir + "/CURRENT_MANIFEST");
-    if (!cur) return "";
-    std::string mf_name;
-    std::getline(cur, mf_name);
-    if (mf_name.empty()) return "";
-    std::ifstream mf(dir + "/" + mf_name);
-    if (!mf) return "";
-    std::string line;
-    while (std::getline(mf, line)) {
-        auto pos = line.find("\"checkpoint_file\"");
-        if (pos != std::string::npos) {
-            auto colon = line.find(':', pos);
-            auto q1 = line.find('"', colon + 1);
-            auto q2 = line.find('"', q1 + 1);
-            if (q1 != std::string::npos && q2 != std::string::npos) {
-                return dir + "/" + line.substr(q1 + 1, q2 - q1 - 1);
-            }
-        }
+static bool atomic_commit_manifest_v2(const std::string& dir, uint64_t epoch, uint64_t gen_id,
+                                      const std::string& ckpt_name, const std::string& full_sha256,
+                                      const std::string& substrate, const CkptProvenance& prov) {
+    std::string mf_name = "manifest_" + std::to_string(epoch) + "_g" + std::to_string(gen_id) + ".json";
+    std::string mf_path = dir + "/" + mf_name;
+    std::ostringstream oss;
+    oss << "{\n"
+        << "  \"version\": 2,\n"
+        << "  \"substrate\": \"" << substrate << "\",\n"
+        << "  \"epoch\": " << epoch << ",\n"
+        << "  \"generation_id\": " << gen_id << ",\n"
+        << "  \"checkpoint_file\": \"" << ckpt_name << "\",\n"
+        << "  \"checkpoint_sha256\": \"" << full_sha256 << "\",\n"
+        << "  \"law_config_sha256\": \"" << prov.law_config_sha256 << "\",\n"
+        << "  \"binary_msl_sha256\": \"" << prov.binary_msl_sha256 << "\",\n"
+        << "  \"backend\": \"" << prov.backend_tag << "\"";
+    if (!prov.meta_json_extra.empty()) {
+        oss << ",\n  \"meta\": " << prov.meta_json_extra;
     }
-    return "";
+    oss << "\n}\n";
+    std::string mf_body = oss.str();
+    if (!write_file_atomic(mf_path, mf_body.data(), mf_body.size())) return false;
+
+    std::string cur_body = mf_name + "\n";
+    if (!write_file_atomic(dir + "/CURRENT_MANIFEST", cur_body.data(), cur_body.size())) return false;
+    return fsync_dir(dir);
 }
 
-bool save_f1_checkpoint(const F1State& st, const std::string& dir, const std::string& meta_json_extra) {
-    std::filesystem::create_directories(dir);
-    std::string ckpt_name = "ckpt_" + std::to_string(st.epoch) + ".bin";
+static bool read_current_manifest_v2(const std::string& dir, std::string& out_ckpt_path,
+                                     std::string& out_expected_sha256, std::string& out_err) {
+    std::ifstream cur(dir + "/CURRENT_MANIFEST");
+    if (!cur) { out_err = "Missing CURRENT_MANIFEST"; return false; }
+    std::string mf_name;
+    std::getline(cur, mf_name);
+    if (mf_name.empty()) { out_err = "Empty CURRENT_MANIFEST"; return false; }
+
+    std::ifstream mf(dir + "/" + mf_name);
+    if (!mf) { out_err = "Missing manifest file: " + mf_name; return false; }
+
+    std::string line, ckpt_file, ckpt_sha;
+    auto extract_str = [](const std::string& l, const std::string& key) -> std::string {
+        auto pos = l.find("\"" + key + "\"");
+        if (pos == std::string::npos) return "";
+        auto colon = l.find(':', pos);
+        auto q1 = l.find('"', colon + 1);
+        auto q2 = l.find('"', q1 + 1);
+        if (q1 == std::string::npos || q2 == std::string::npos) return "";
+        return l.substr(q1 + 1, q2 - q1 - 1);
+    };
+    while (std::getline(mf, line)) {
+        std::string v1 = extract_str(line, "checkpoint_file");
+        if (!v1.empty()) ckpt_file = v1;
+        std::string v2 = extract_str(line, "checkpoint_sha256");
+        if (!v2.empty()) ckpt_sha = v2;
+    }
+    if (ckpt_file.empty() || ckpt_sha.size() != 64) {
+        out_err = "Corrupt manifest JSON (missing checkpoint_file or 64-hex checkpoint_sha256)";
+        return false;
+    }
+    out_ckpt_path = dir + "/" + ckpt_file;
+    out_expected_sha256 = ckpt_sha;
+    return true;
+}
+
+bool save_f1_checkpoint(const F1State& st, const std::string& dir, const CkptProvenance& prov, std::string* out_sha256) {
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (ec) return false;
+
+    uint64_t gen_id = next_ckpt_generation();
+    std::string ckpt_name = "ckpt_" + std::to_string(st.epoch) + "_g" + std::to_string(gen_id) + ".bin";
     std::string ckpt_path = dir + "/" + ckpt_name;
 
-    uint64_t h = fnv1a_64(st.tapes.data(), st.tapes.size());
-    h ^= fnv1a_64(st.prov.data(), st.prov.size() * sizeof(F1Prov));
-
-    F1CkptHeader hdr{};
+    F1CkptHeaderV2 hdr{};
     hdr.magic = kF1CkptMagic;
-    hdr.version = 1;
+    hdr.version = kCkptVersionV2;
     hdr.n_cells = st.n_cells;
     hdr.grid_w = st.grid_w;
     hdr.grid_h = st.grid_h;
     hdr.fuel = st.fuel;
     hdr.seed = st.seed;
     hdr.epoch = st.epoch;
+    hdr.generation_id = gen_id;
     hdr.flags = (st.bff_heads ? 1u : 0u)
               | (st.spatial_mode ? 2u : 0u)
               | (st.randomize_orient ? 4u : 0u)
@@ -1353,30 +1706,78 @@ bool save_f1_checkpoint(const F1State& st, const std::string& dir, const std::st
     hdr.mut_prob_u32 = st.mut_prob_u32;
     hdr.mig_prob_u32 = st.mig_prob_u32;
     hdr.telem = st.telem;
-    hdr.payload_fnv = h;
+    copy_cstr(hdr.law_config_sha256, sizeof(hdr.law_config_sha256), prov.law_config_sha256);
+    copy_cstr(hdr.binary_msl_sha256, sizeof(hdr.binary_msl_sha256), prov.binary_msl_sha256);
+    copy_cstr(hdr.backend_tag, sizeof(hdr.backend_tag), prov.backend_tag);
 
-    {
-        std::ofstream ofs(ckpt_path, std::ios::binary | std::ios::trunc);
-        if (!ofs) return false;
-        ofs.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-        ofs.write(reinterpret_cast<const char*>(st.tapes.data()), static_cast<std::streamsize>(st.tapes.size()));
-        ofs.write(reinterpret_cast<const char*>(st.prov.data()), static_cast<std::streamsize>(st.prov.size() * sizeof(F1Prov)));
-        ofs.flush();
-        if (!ofs) return false;
-    }
-    if (!fsync_file(ckpt_path)) return false;
-    return atomic_commit_manifest(dir, st.epoch, ckpt_name, h, "F1", meta_json_extra);
+    size_t body_len = sizeof(hdr) + st.tapes.size() + st.prov.size() * sizeof(F1Prov);
+    std::vector<uint8_t> buf(body_len + 32);
+    size_t off = 0;
+    std::memcpy(buf.data() + off, &hdr, sizeof(hdr)); off += sizeof(hdr);
+    std::memcpy(buf.data() + off, st.tapes.data(), st.tapes.size()); off += st.tapes.size();
+    std::memcpy(buf.data() + off, st.prov.data(), st.prov.size() * sizeof(F1Prov)); off += st.prov.size() * sizeof(F1Prov);
+
+    Sha256 sha;
+    sha.update(buf.data(), body_len);
+    auto digest = sha.finalize();
+    std::memcpy(buf.data() + body_len, digest.data(), 32);
+    std::string hex = Sha256::to_hex(digest);
+
+    if (!write_file_atomic(ckpt_path, buf.data(), buf.size())) return false;
+    if (!atomic_commit_manifest_v2(dir, st.epoch, gen_id, ckpt_name, hex, "F1", prov)) return false;
+    if (out_sha256) *out_sha256 = hex;
+    return true;
 }
 
-bool load_f1_checkpoint(F1State& st, const std::string& dir) {
-    std::string ckpt_path = read_current_ckpt_path(dir);
-    if (ckpt_path.empty()) return false;
-    std::ifstream ifs(ckpt_path, std::ios::binary);
-    if (!ifs) return false;
+bool load_f1_checkpoint(F1State& st, const std::string& dir, const CkptExpected& expected,
+                        std::string* out_err, std::string* out_sha256) {
+    std::string err, ckpt_path, mf_sha;
+    auto fail = [&](const std::string& msg) {
+        if (out_err) *out_err = msg;
+        return false;
+    };
+    if (!read_current_manifest_v2(dir, ckpt_path, mf_sha, err)) return fail(err);
 
-    F1CkptHeader hdr{};
-    ifs.read(reinterpret_cast<char*>(&hdr), sizeof(hdr));
-    if (!ifs || hdr.magic != kF1CkptMagic || hdr.version != 1) return false;
+    std::ifstream ifs(ckpt_path, std::ios::binary | std::ios::ate);
+    if (!ifs) return fail("Cannot open checkpoint file: " + ckpt_path);
+    std::streamsize fsize = ifs.tellg();
+    if (fsize < static_cast<std::streamsize>(sizeof(F1CkptHeaderV2) + 32)) return fail("Truncated F1 checkpoint");
+    ifs.seekg(0, std::ios::beg);
+    std::vector<uint8_t> buf(static_cast<size_t>(fsize));
+    ifs.read(reinterpret_cast<char*>(buf.data()), fsize);
+    if (!ifs) return fail("Read error on F1 checkpoint");
+
+    // Verify full-file SHA-256 against embedded footer AND manifest SHA-256 before trusting any header field!
+    size_t body_len = buf.size() - 32;
+    Sha256 sha;
+    sha.update(buf.data(), body_len);
+    auto digest = sha.finalize();
+    if (std::memcmp(digest.data(), buf.data() + body_len, 32) != 0) {
+        return fail("F1 checkpoint SHA-256 footer mismatch (corrupt header or payload)");
+    }
+    std::string hex = Sha256::to_hex(digest);
+    if (hex != mf_sha) return fail("F1 checkpoint SHA-256 does not match manifest pointer");
+
+    F1CkptHeaderV2 hdr{};
+    std::memcpy(&hdr, buf.data(), sizeof(hdr));
+    if (hdr.magic != kF1CkptMagic || hdr.version != kCkptVersionV2) return fail("Invalid F1 magic/version");
+    if (hdr.n_cells == 0 || hdr.n_cells > (1u << 24)) return fail("Out-of-range F1 n_cells");
+
+    size_t exp_body = sizeof(hdr) + static_cast<size_t>(hdr.n_cells) * kTapeBytes
+                    + static_cast<size_t>(hdr.n_cells) * sizeof(F1Prov);
+    if (body_len != exp_body) return fail("F1 checkpoint length mismatch with header n_cells");
+
+    if (expected.check_shape && (hdr.n_cells != expected.n_cells || hdr.grid_w != expected.grid_w || hdr.grid_h != expected.grid_h)) {
+        return fail("F1 checkpoint shape mismatch");
+    }
+    if (expected.check_seed && hdr.seed != expected.seed) return fail("F1 checkpoint seed mismatch");
+    if (expected.check_law_sha && !expected.law_config_sha256.empty() &&
+        std::string(hdr.law_config_sha256) != expected.law_config_sha256) {
+        return fail("F1 checkpoint law_config_sha256 mismatch");
+    }
+    if (expected.check_flags && hdr.flags != expected.expected_flags) {
+        return fail("F1 checkpoint flags mismatch");
+    }
 
     st.n_cells = hdr.n_cells;
     st.grid_w = hdr.grid_w;
@@ -1395,30 +1796,25 @@ bool load_f1_checkpoint(F1State& st, const std::string& dir) {
 
     st.tapes.resize(static_cast<size_t>(st.n_cells) * kTapeBytes);
     st.prov.resize(st.n_cells);
-    ifs.read(reinterpret_cast<char*>(st.tapes.data()), static_cast<std::streamsize>(st.tapes.size()));
-    ifs.read(reinterpret_cast<char*>(st.prov.data()), static_cast<std::streamsize>(st.prov.size() * sizeof(F1Prov)));
-    if (!ifs) return false;
-
-    uint64_t h = fnv1a_64(st.tapes.data(), st.tapes.size());
-    h ^= fnv1a_64(st.prov.data(), st.prov.size() * sizeof(F1Prov));
-    return h == hdr.payload_fnv;
+    size_t off = sizeof(hdr);
+    std::memcpy(st.tapes.data(), buf.data() + off, st.tapes.size()); off += st.tapes.size();
+    std::memcpy(st.prov.data(), buf.data() + off, st.prov.size() * sizeof(F1Prov));
+    if (out_sha256) *out_sha256 = hex;
+    return true;
 }
 
-bool save_f3_checkpoint(const F3State& st, const std::string& dir, const std::string& meta_json_extra) {
-    std::filesystem::create_directories(dir);
-    std::string ckpt_name = "ckpt_" + std::to_string(st.epoch) + ".bin";
+bool save_f3_checkpoint(const F3State& st, const std::string& dir, const CkptProvenance& prov, std::string* out_sha256) {
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (ec) return false;
+
+    uint64_t gen_id = next_ckpt_generation();
+    std::string ckpt_name = "ckpt_" + std::to_string(st.epoch) + "_g" + std::to_string(gen_id) + ".bin";
     std::string ckpt_path = dir + "/" + ckpt_name;
 
-    uint64_t h = fnv1a_64(st.act.data(), st.act.size() * sizeof(float));
-    h ^= fnv1a_64(st.ops.data(), st.ops.size() * sizeof(uint32_t));
-    h ^= fnv1a_64(st.theta.data(), st.theta.size() * sizeof(float));
-    h ^= fnv1a_64(st.meta.data(), st.meta.size() * sizeof(CellMetaF3));
-    h ^= fnv1a_64(st.reg.data(), st.reg.size() * sizeof(RegionMembership));
-    h ^= fnv1a_64(st.bank_fp16.data(), st.bank_fp16.size() * sizeof(F3BankOpFP16));
-
-    F3CkptHeader hdr{};
+    F3CkptHeaderV2 hdr{};
     hdr.magic = kF3CkptMagic;
-    hdr.version = 1;
+    hdr.version = kCkptVersionV2;
     hdr.n_cells = st.n_cells;
     hdr.grid_w = st.grid_w;
     hdr.grid_h = st.grid_h;
@@ -1428,37 +1824,100 @@ bool save_f3_checkpoint(const F3State& st, const std::string& dir, const std::st
               | (st.enable_telemetry ? 8u : 0u);
     hdr.seed = st.seed;
     hdr.epoch = st.epoch;
+    hdr.generation_id = gen_id;
     hdr.mut_prob_u32 = st.mut_prob_u32;
     hdr.initial_total_r = st.initial_total_r;
     hdr.telem = st.telem;
-    hdr.payload_fnv = h;
+    copy_cstr(hdr.law_config_sha256, sizeof(hdr.law_config_sha256), prov.law_config_sha256);
+    copy_cstr(hdr.binary_msl_sha256, sizeof(hdr.binary_msl_sha256), prov.binary_msl_sha256);
+    copy_cstr(hdr.backend_tag, sizeof(hdr.backend_tag), prov.backend_tag);
 
-    {
-        std::ofstream ofs(ckpt_path, std::ios::binary | std::ios::trunc);
-        if (!ofs) return false;
-        ofs.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-        ofs.write(reinterpret_cast<const char*>(st.act.data()), static_cast<std::streamsize>(st.act.size() * sizeof(float)));
-        ofs.write(reinterpret_cast<const char*>(st.ops.data()), static_cast<std::streamsize>(st.ops.size() * sizeof(uint32_t)));
-        ofs.write(reinterpret_cast<const char*>(st.theta.data()), static_cast<std::streamsize>(st.theta.size() * sizeof(float)));
-        ofs.write(reinterpret_cast<const char*>(st.meta.data()), static_cast<std::streamsize>(st.meta.size() * sizeof(CellMetaF3)));
-        ofs.write(reinterpret_cast<const char*>(st.reg.data()), static_cast<std::streamsize>(st.reg.size() * sizeof(RegionMembership)));
-        ofs.write(reinterpret_cast<const char*>(st.bank_fp16.data()), static_cast<std::streamsize>(st.bank_fp16.size() * sizeof(F3BankOpFP16)));
-        ofs.flush();
-        if (!ofs) return false;
-    }
-    if (!fsync_file(ckpt_path)) return false;
-    return atomic_commit_manifest(dir, st.epoch, ckpt_name, h, "F3", meta_json_extra);
+    size_t body_len = sizeof(hdr)
+                    + st.act.size() * sizeof(float)
+                    + st.ops.size() * sizeof(uint32_t)
+                    + st.theta.size() * sizeof(float)
+                    + st.meta.size() * sizeof(CellMetaF3)
+                    + st.reg.size() * sizeof(RegionMembership)
+                    + st.bank_fp16.size() * sizeof(F3BankOpFP16);
+    std::vector<uint8_t> buf(body_len + 32);
+    size_t off = 0;
+    auto push = [&](const void* p, size_t n) { std::memcpy(buf.data() + off, p, n); off += n; };
+    push(&hdr, sizeof(hdr));
+    push(st.act.data(), st.act.size() * sizeof(float));
+    push(st.ops.data(), st.ops.size() * sizeof(uint32_t));
+    push(st.theta.data(), st.theta.size() * sizeof(float));
+    push(st.meta.data(), st.meta.size() * sizeof(CellMetaF3));
+    push(st.reg.data(), st.reg.size() * sizeof(RegionMembership));
+    push(st.bank_fp16.data(), st.bank_fp16.size() * sizeof(F3BankOpFP16));
+
+    Sha256 sha;
+    sha.update(buf.data(), body_len);
+    auto digest = sha.finalize();
+    std::memcpy(buf.data() + body_len, digest.data(), 32);
+    std::string hex = Sha256::to_hex(digest);
+
+    if (!write_file_atomic(ckpt_path, buf.data(), buf.size())) return false;
+    if (!atomic_commit_manifest_v2(dir, st.epoch, gen_id, ckpt_name, hex, "F3", prov)) return false;
+    if (out_sha256) *out_sha256 = hex;
+    return true;
 }
 
-bool load_f3_checkpoint(F3State& st, const std::string& dir) {
-    std::string ckpt_path = read_current_ckpt_path(dir);
-    if (ckpt_path.empty()) return false;
-    std::ifstream ifs(ckpt_path, std::ios::binary);
-    if (!ifs) return false;
+bool load_f3_checkpoint(F3State& st, const std::string& dir, const CkptExpected& expected,
+                        std::string* out_err, std::string* out_sha256) {
+    std::string err, ckpt_path, mf_sha;
+    auto fail = [&](const std::string& msg) {
+        if (out_err) *out_err = msg;
+        return false;
+    };
+    if (!read_current_manifest_v2(dir, ckpt_path, mf_sha, err)) return fail(err);
 
-    F3CkptHeader hdr{};
-    ifs.read(reinterpret_cast<char*>(&hdr), sizeof(hdr));
-    if (!ifs || hdr.magic != kF3CkptMagic || hdr.version != 1) return false;
+    std::ifstream ifs(ckpt_path, std::ios::binary | std::ios::ate);
+    if (!ifs) return fail("Cannot open F3 checkpoint: " + ckpt_path);
+    std::streamsize fsize = ifs.tellg();
+    if (fsize < static_cast<std::streamsize>(sizeof(F3CkptHeaderV2) + 32)) return fail("Truncated F3 checkpoint");
+    ifs.seekg(0, std::ios::beg);
+    std::vector<uint8_t> buf(static_cast<size_t>(fsize));
+    ifs.read(reinterpret_cast<char*>(buf.data()), fsize);
+    if (!ifs) return fail("Read error on F3 checkpoint");
+
+    size_t body_len = buf.size() - 32;
+    Sha256 sha;
+    sha.update(buf.data(), body_len);
+    auto digest = sha.finalize();
+    if (std::memcmp(digest.data(), buf.data() + body_len, 32) != 0) {
+        return fail("F3 checkpoint SHA-256 footer mismatch (corrupt header or payload)");
+    }
+    std::string hex = Sha256::to_hex(digest);
+    if (hex != mf_sha) return fail("F3 checkpoint SHA-256 does not match manifest pointer");
+
+    F3CkptHeaderV2 hdr{};
+    std::memcpy(&hdr, buf.data(), sizeof(hdr));
+    if (hdr.magic != kF3CkptMagic || hdr.version != kCkptVersionV2) return fail("Invalid F3 magic/version");
+    if (hdr.n_cells == 0 || hdr.n_cells > (1u << 24)) return fail("Out-of-range F3 n_cells");
+
+    size_t exp_body = sizeof(hdr)
+                    + static_cast<size_t>(hdr.n_cells) * kActDim * sizeof(float)
+                    + static_cast<size_t>(hdr.n_cells) * kF3Slots * sizeof(uint32_t)
+                    + static_cast<size_t>(hdr.n_cells) * kF3Slots * sizeof(float)
+                    + static_cast<size_t>(hdr.n_cells) * sizeof(CellMetaF3)
+                    + static_cast<size_t>(hdr.n_cells) * sizeof(RegionMembership)
+                    + kF3BankOps * sizeof(F3BankOpFP16);
+    if (body_len != exp_body) return fail("F3 checkpoint length mismatch with header n_cells");
+
+    if (expected.check_shape && (hdr.n_cells != expected.n_cells || hdr.grid_w != expected.grid_w || hdr.grid_h != expected.grid_h)) {
+        return fail("F3 checkpoint shape mismatch");
+    }
+    if (expected.check_seed && hdr.seed != expected.seed) return fail("F3 checkpoint seed mismatch");
+    if (expected.check_law_sha && !expected.law_config_sha256.empty() &&
+        std::string(hdr.law_config_sha256) != expected.law_config_sha256) {
+        return fail("F3 checkpoint law_config_sha256 mismatch");
+    }
+    if (expected.check_flags) {
+        uint32_t mask = (expected.allowed_intervention == "act_clamp") ? ~4u : ~0u;
+        if ((hdr.flags & mask) != (expected.expected_flags & mask)) {
+            return fail("F3 checkpoint flags mismatch");
+        }
+    }
 
     st.n_cells = hdr.n_cells;
     st.grid_w = hdr.grid_w;
@@ -1478,15 +1937,15 @@ bool load_f3_checkpoint(F3State& st, const std::string& dir) {
     st.theta.resize(static_cast<size_t>(st.n_cells) * kF3Slots);
     st.meta.resize(st.n_cells);
     st.reg.resize(st.n_cells);
-    ifs.read(reinterpret_cast<char*>(st.act.data()), static_cast<std::streamsize>(st.act.size() * sizeof(float)));
-    ifs.read(reinterpret_cast<char*>(st.ops.data()), static_cast<std::streamsize>(st.ops.size() * sizeof(uint32_t)));
-    ifs.read(reinterpret_cast<char*>(st.theta.data()), static_cast<std::streamsize>(st.theta.size() * sizeof(float)));
-    ifs.read(reinterpret_cast<char*>(st.meta.data()), static_cast<std::streamsize>(st.meta.size() * sizeof(CellMetaF3)));
-    ifs.read(reinterpret_cast<char*>(st.reg.data()), static_cast<std::streamsize>(st.reg.size() * sizeof(RegionMembership)));
-    ifs.read(reinterpret_cast<char*>(st.bank_fp16.data()), static_cast<std::streamsize>(st.bank_fp16.size() * sizeof(F3BankOpFP16)));
-    if (!ifs) return false;
+    size_t off = sizeof(hdr);
+    auto pull = [&](void* p, size_t n) { std::memcpy(p, buf.data() + off, n); off += n; };
+    pull(st.act.data(), st.act.size() * sizeof(float));
+    pull(st.ops.data(), st.ops.size() * sizeof(uint32_t));
+    pull(st.theta.data(), st.theta.size() * sizeof(float));
+    pull(st.meta.data(), st.meta.size() * sizeof(CellMetaF3));
+    pull(st.reg.data(), st.reg.size() * sizeof(RegionMembership));
+    pull(st.bank_fp16.data(), st.bank_fp16.size() * sizeof(F3BankOpFP16));
 
-    // Decode FP16 bank to FP32 deterministically
     st.bank_fp32.resize(kF3BankOps * kF3OpFloats);
     for (uint32_t b = 0; b < kF3BankOps; ++b) {
         float* dst = st.bank_fp32.data() + b * kF3OpFloats;
@@ -1494,14 +1953,8 @@ bool load_f3_checkpoint(F3State& st, const std::string& dir) {
         for (int k = 0; k < 64; ++k) dst[64 + k] = fp16_to_float32(st.bank_fp16[b].V[k]);
         for (int k = 0; k < 16; ++k) dst[128 + k] = fp16_to_float32(st.bank_fp16[b].b[k]);
     }
-
-    uint64_t h = fnv1a_64(st.act.data(), st.act.size() * sizeof(float));
-    h ^= fnv1a_64(st.ops.data(), st.ops.size() * sizeof(uint32_t));
-    h ^= fnv1a_64(st.theta.data(), st.theta.size() * sizeof(float));
-    h ^= fnv1a_64(st.meta.data(), st.meta.size() * sizeof(CellMetaF3));
-    h ^= fnv1a_64(st.reg.data(), st.reg.size() * sizeof(RegionMembership));
-    h ^= fnv1a_64(st.bank_fp16.data(), st.bank_fp16.size() * sizeof(F3BankOpFP16));
-    return h == hdr.payload_fnv;
+    if (out_sha256) *out_sha256 = hex;
+    return true;
 }
 
 } // namespace c3f

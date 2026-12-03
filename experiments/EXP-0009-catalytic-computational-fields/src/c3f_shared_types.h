@@ -164,6 +164,9 @@ enum F3CounterIdx : uint32_t {
     F3C_POST_MUTATIONS = 10,
     F3C_SAFETY_FLAGS = 11,
     F3C_CLIPPED_DELTA_MILLI = 12, // fixed-point 1e-6 sum of |v - clip(v)|
+    F3C_EFFECTIVE_SLOT_EDITS = 13,
+    F3C_DESTRUCTIVE_WRITES = 14,  // non-NOP -> NOP
+    F3C_CONSTRUCTIVE_WRITES = 15, // NOP -> non-NOP
     F3C_COUNT = 16
 };
 
@@ -190,6 +193,9 @@ struct F3Telemetry {
     uint64_t clip_count = 0;
     uint64_t write_attempts = 0;
     uint64_t write_commits = 0;
+    uint64_t effective_slot_edits = 0;
+    uint64_t destructive_writes = 0;
+    uint64_t constructive_writes = 0;
     uint64_t mut_param_ops = 0;
     uint64_t diffuse_ops = 0;
     uint64_t proj_lr_ops = 0;
