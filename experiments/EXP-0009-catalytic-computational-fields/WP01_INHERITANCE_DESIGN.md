@@ -1,82 +1,86 @@
-# EXP-0009 (C³-F) — WP-01 Developmental Knowledge Inheritance Pilot Design (K2 Priority)
+# EXP-0009 (C³-F) — WP-01 Developmental Knowledge Inheritance Pilot Design (`K2-distill` Priority)
 
-**Status:** `PROPOSED — DESIGN ONLY / NOT RUN (Rev 2 — Addressing PI Review R5)`  
-**Execution Schedule:** **Strictly independent & non-concurrent** with the GPU BFF/F3 campaign. Proposed as the **immediate independent next slot** (~2.5–3.5 h total including standalone implementation/report, or separate owner authorization; zero model downloads required).  
-**Hypothesis Tested:** **H6** (LLM-derived compact relational operators provide a transferable inductive bias beyond capacity-, spectrum-, and observation-matched controls, and can be durably revised by contradictory experience after teacher removal).
-
----
-
-## 1. Motivation, Narrowed Scope & Honest Surrogate vs. Mechanistic Classification
-
-In [EXP-0007](../EXP-0007-semantic-inheritance/REPORT.md), static high-dimensional residual-stream projections failed to beat factor-preserving random controls (`0.400` vs `0.531` on `Qwen3-0.6B`), `H4` frozen-block recurrence collapsed by $k=2..4$, and `S2_associative` reset every episode.
-
-**WP-01 Standalone Scope (Narrowed per R5):** Focus strictly on **2 well-defined physical relations** (`PUSH_MOVABLE` and `FIXED_VS_MOVABLE` + their counterfactual flip) in a deterministic 2D $5 \times 5$ physics oracle before attempting multi-step compositions or role swaps (deferred to WP-04).
-
-**Quantized Jacobian Clarification (R5 Fixed):**
-- In 4-bit MLX `AffineQuantized` models (`Qwen3.5-27B-4bit`), weights are quantized/fixed, so the linear layers remain **linear in continuous hidden activations $h$** (piecewise-smooth except at nonlinearities/routing). Autograd support through quantized matmuls is an implementation limitation, **not** a mathematical impossibility of derivatives with respect to $h$.
-- Therefore, we cleanly distinguish three extraction methods (perturbing **hidden activation $h$**, never weights):
-  1. **`K2-LRE-autograd`** (on `bf16` `Qwen/Qwen3-0.6B`): exact Jacobian $\partial h_{\text{out}} / \partial h_{\text{in}}$ at causally patched layer $L^*$.
-  2. **`K2-FD-LRE`** (on both `0.6B` and `27B-4bit`): directional finite differences $\frac{f(h + \epsilon u) - f(h - \epsilon u)}{2\epsilon}$ in continuous activation space $h$ (validated against `K2-LRE-autograd` on `bf16` `0.6B` first!).
-  3. **`K2-distill`** (on both `0.6B` and `27B-4bit`): behavior-distilled low-rank operator fitted to teacher transition outputs on `Train`.
-- Causal activation patching verifies whether extracted operators reflect internal model computation (necessity/sufficiency) vs pure input-output surrogate fitting.
+**Status:** `PROPOSED — DESIGN ONLY / NOT RUN (Rev 3 — Closing K2 Transfer Bridge After Second PI Review)`  
+**Execution Schedule:** **Explicit owner-authorized independent non-concurrent slot** (`2.5–3.5 h` bounded narrow pilot, including source/cache feasibility check and report; can execute before or after Track B, never concurrent with heavy GPU runs, never indefinitely postponed). Zero model downloads required.  
+**Hypothesis Tested:** **H6** (LLM-distilled compact relational operators provide a transferable inductive bias beyond capacity-, spectrum-, and observation-matched controls, and support durable teacher-free parameter correction under counterfactual physics).
 
 ---
 
-## 2. Symmetric Representation & Identifiability (R5 Major Fix)
+## 1. Focused Scope: `K2-distill` Priority (Mechanistic LRE Deferred to WP-04b)
 
 > [!IMPORTANT]
-> **Eliminating the Observation-Asymmetry Confound (R5):** Rev 1 gave the teacher qualitative unseen material descriptions while giving the student fixed sensory vectors — creating an unidentifiable semantic side-channel. Rev 2 enforces **100% identical input $x = E(s, a) \in \mathbb{R}^{16}$ and target $y = E(s') \in \mathbb{R}^{16}$ across ALL arms** (`K2`, `C_bridge_only`, `C_scratch`, `C_perm_align`, `C_rand_spec`, `C_handcrafted`).
+> **R5 / Second PI Review Resolution:** Entity-only PCA ($d_{\text{model}} \to 8$) does not bridge a teacher's hidden transition Jacobian ($d_{\text{model}} \times d_{\text{model}}$) into the 16D physical+entity coordinate space without an explicit learned intervention/readout bridge $(J, K)$. Rather than shipping an unbridged LRE claim or a sprawling extraction sweep, **WP-01 focuses cleanly on behavior distillation (`K2-distill`)** and **explicitly defers mechanistic LRE / FD-LRE to follow-up WP-04b** (keeping mechanistic extraction claims strictly distinct from behavioral surrogate distillation).
 
-### 2.1 Shared 16D State-Action Representation ($x = E(s,a)$, $y = E(s')$)
-- `x[0..7]` (8D): normalized physical geometry `[agent_x, agent_y, obj_x, obj_y, dx, dy, contact, barrier]` $\in [-1, 1]$ (**zero** ground-truth `movable` flag!).
-- `x[8..15]` (8D): entity/material descriptor $e(\text{material}) \in [-1, 1]^8$, shared identically across all arms.
-- `y[0..15]`: next physical state `s'[0..7]` concatenated with `x[8..15]`; evaluation scores exact next-position/contact accuracy in **world coordinates** (decoded directly from `y[0..7]`).
-
-### 2.2 Two Symmetric Sub-Arms (Separating Relational Transfer from Encoder Side-Channel)
-1. **Sub-Arm S1 (Shared Frozen Entity Encoder $E_{\text{ent}}$):** `x[8..15]` is a `Train`-only orthonormal PCA projection of the teacher's *entity-only* hidden state $h^{(L^*)}(\text{material})$ (prompt contains **only** the object/material name — zero action, zero physics, zero outcome; `Test` materials are never seen during PCA fitting). Because **`C_bridge_only`** (same $E_{\text{ent}}$ + scratch low-rank operator fitted on `Train` transitions) and `C_scratch` receive the **exact same `x[0..15]`**, any `K2 > C_bridge_only` gain cleanly isolates **relational operator transfer** from entity-encoder geometry, while `K2 > C_perm_align` (randomly permuted `x[8..15]`) isolates **semantic alignment**.
-2. **Sub-Arm S2 (Teacher-Free Noisy Physical Cues):** `x[8..15]` is a fixed random orthogonal projection of noisy physical cues ($r \approx 0.7$ with movability, zero LLM), testing scratch and counterfactual adaptation without any LLM encoder.
-
-### 2.3 Frozen Splits (Zero Test Leakage)
-- `Train`: `32` transitions on seen material set $E_{\text{train}}$ (matched across all arms; no artificial scarcity engineered to force a teacher win — if `C_scratch` or `C_handcrafted` wins, report that honestly!).
-- `Val`: `64` transitions on $E_{\text{train}}$ (layer $L^*$ and hyperparameter selection only).
-- `Test-Novel-Entities`: `20` disjoint scenarios with unseen material vocabulary $E_{\text{test}}$ (frozen SHA-256 before fitting; teacher diagnostic evaluated only after freeze).
+- **Narrow Standalone Domain (2 Mixed Physical Relations, Single Shared Operator):** Deterministic 2D $5 \times 5$ grid-world (`x, y ∈ {0..4}`) mixing `PUSH_MOVABLE` and `FIXED_VS_MOVABLE` scenarios. **One single shared rank-4 operator** handles all scenarios (zero oracle relation/movability selector!).
+- **Scenario Generator & Splits (Frozen SHA-256 Before Fitting):**
+  - Balanced 50/50 movable vs anchored objects across randomized valid `(agent, obj, action)` placements where agent attempts to step into `obj` or into an empty/barrier cell.
+  - `E_train` (8 seen materials: 4 movable e.g. `cardboard box, wooden crate, foam block, plastic bin`; 4 fixed e.g. `stone pillar, concrete wall, steel post, brick column`).
+  - `E_test` (8 strictly disjoint unseen materials: 4 movable e.g. `balsa crate, wicker basket, rubber ball, aluminum cart`; 4 fixed e.g. `iron anvil, granite statue, marble plinth, bolted safe`).
+  - `Train`: `32` grounded true transitions on `E_train` (4 per material).
+  - `D_prompt` (Distillation Prompt Set, `Train`-only!): `256` synthetic observable `(state, action, material_name)` prompts using **only `E_train` + auxiliary known materials strictly disjoint from `E_test`** — zero ground-truth next states supplied to the teacher!
+  - `Val`: `64` grounded transitions on `E_train` (hyperparameter/layer selection only).
+  - `Test-Novel-Entities`: `20` disjoint scenarios on unseen `E_test` (frozen; teacher queried on `Test` only as a post-freeze diagnostic upper bound, never for fitting or extraction).
 
 ---
 
-## 3. Single Unified K2 / F3 ABI & Pinned Local Cache Snapshots
+## 2. Exact Shared 16D Representation, Distillation Transfer Mechanism & Parser
 
-### 3.1 Pinned Local Models (Verified in `~/.cache/huggingface/hub` — ZERO Downloads)
+### 2.1 Exact 16D State-Action Vector $x = E(s, a)$ & Target $y = E(s')$ (Identical Across All S1 Arms)
+- `x[0..7]` (8D normalized physical state + action):
+  `[agent_x / 4.0, agent_y / 4.0, obj_x / 4.0, obj_y / 4.0, act_dx, act_dy, contact_01, barrier_01]` $\in [-1, 1]$, where `(act_dx, act_dy) ∈ {(-1,0), (1,0), (0,-1), (0,1)}` is the action vector (**zero** ground-truth `movable` flag!).
+- `x[8..15]` (8D entity/material embedding $e(\text{material}) \in [-1, 1]^8$):
+  - **Primary Sub-Arm S1 (Shared Frozen Entity Encoder $E_{\text{ent}}$):** Frozen `Train`-only orthonormal PCA (8D, standardized to unit variance per axis, clipped `[-1, 1]`) of the teacher's *entity-only* hidden state $h^{(L^*)}(\text{material})$ (prompt contains **only** the material name, zero physics/action/outcome). Every S1 comparator (`K2-distill`, `C_scratch_S1`, `C_scratch_matched_N`, `C_perm_align`, `C_rand_spec`) receives the **exact same `x[0..15]`**.
+  - **Non-LLM Sub-Arm S2 (No Material Names, No Privileged Teacher):** `x[8..15]` is a fixed random orthogonal projection of noisy physical cues ($r \approx 0.7$ with movability). Strictly restricted to non-LLM scratch/correction controls (zero LLM teacher).
+- `y[0..15] = [agent_x'/4, agent_y'/4, obj_x'/4, obj_y'/4, act_dx, act_dy, contact', barrier', x[8..15]]` (action channels `4..5` and material descriptor `8..15` carried unchanged).
+- **World-Coordinate Decoding & Scoring:** Round `4.0 * y_hat[0..3]` to nearest grid integer in `{0..4}`; score exact next `(agent_x', agent_y', obj_x', obj_y')` match accuracy and coordinate MSE in world coordinates.
 
-| Role | Model ID | Pinned Snapshot Hash | Arch / Quant | Hidden / Layers | License | Est. Peak RAM |
-|---|---|---|---|---|---|---:|
-| **Primary** | `mlx-community/Qwen3.5-27B-4bit` | `45797d2985a12c55e6473686e9ea91b95e959553` | `qwen3_5` / 4-bit affine (`g=64`) | `5120` / `64` | Apache-2.0 | ~15–16 GiB |
-| **bf16 LRE Contrast** | `Qwen/Qwen3-0.6B` | `c1899de289a04d12100db370d81485cdf75e47ca` | `qwen3` / `bf16` | `1024` / `28` | Apache-2.0 | ~1.3 GiB |
-
-### 3.2 Unified Shared ABI (1:1 Compatible with F3 `PROJ_LR` — Gated Variant Dropped from WP-01)
-$$y = \mathrm{clip}\!\Big(x + \alpha_+ \cdot U(V^\top x) + b,\; -4.0,\; +4.0\Big), \qquad U, V \in \mathbb{R}^{16\times 4},\; b \in \mathbb{R}^{16},\; \|U V^\top\|_2 \le 0.5$$
-- **Fitting Objective:** Minimize $\frac{1}{N}\sum \|y_{\text{pred}} - y_{\text{target}}\|_2^2 + \lambda(\|U\|_F^2 + \|V\|_F^2)$ on `Train` (or projected SVD rank-4 of directional Jacobian for LRE), followed by spectral normalization $\|U V^\top\|_2 \le 0.5$.
-- **Exact Binary ABI (`304 B/op` = `2,432 B` / `2.375 KiB` for 8 ops):** `U` (`64 half` = 128 B) + `V` (`64 half` = 128 B) + `b` (`16 half` = 32 B) + `meta` (`op_id`, `scale`, `spectral_norm`, `provenance_hash` = 16 B).
-- **Future Minority Seeding (No Global Immortal Oracle):** When integrated into F3 in WP-06, seeded cells ($p_{\text{seed}} \in \{0.05, 0.15\}$) receive **per-cell mutable copies** (or distinct lineage-owned bank slots) rather than a global read-only bank accessible to all cells at the same index, paying identical `PROJ_LR`/`WRITE_BLOCK4` costs and undergoing identical mutation/overwrite rules.
-
----
-
-## 4. Concrete Teacher-Free Durable Counterfactual Correction Protocol (R5 Fixed)
-
-This standalone pilot explicitly tests **transferable operator + local correction feasibility** (separate from F3 mutation-only evolution, which is tested later in WP-06):
-
-- **Teacher Disconnected:** `teacher_absent = true` (zero LLM/MLX calls).
-- **Explicit Local Online Update Law (Straight-Through Delta Rule on $(U, V, b)$):**
-  On each grounded transition $(x_t, x_{t+1}^{\text{obs}})$, with prediction $\hat{y}_t$, squared error $\mathcal{L}_t = \frac{1}{2}\|\hat{y}_t - x_{t+1}^{\text{obs}}\|_2^2$, error $e_t = \hat{y}_t - x_{t+1}^{\text{obs}}$ (grad-clipped to $\|g\|_2 \le 1.0$, $\eta = 0.05$):
-  $$\Delta b = -\eta e_t, \qquad \Delta U = -\eta\, e_t (V^\top x_t)^\top, \qquad \Delta V = -\eta\, x_t (U^\top e_t)^\top$$
-- **3-Phase Durable Retention & Interference Protocol (Matched Compute Across `K2`, `C_frozen_k2` ($\eta=0$), and `C_scratch` ($\eta=0.05$)):**
-  1. **Phase A (Counterfactual Exposure):** $T = 100$ grounded episodes where previously movable class $M$ is bolted (`movable = 0`). Record $t=0$ prior bias and online error curve.
-  2. **Phase B (Activation Reset + Distractor Gap):** Hard-reset all transient activations $a \leftarrow 0$, run $T_{\text{gap}} = 50$ non-counterfactual distractor episodes on unflipped class $B$, then perform a **second hard activation reset** $a \leftarrow 0$ (eliminating residual activation memory!).
-  3. **Phase C (Post-Gap Held-Out Probes):** Evaluate durable retention on held-out counterfactual class $M$ **AND** retention of unflipped prior class $B$ (measuring catastrophic forgetting).
+### 2.2 Exact `K2-distill` Transfer Pipeline (Zero Ambiguity)
+1. **Pinned Local Models (Verified in `~/.cache/huggingface/hub` — ZERO Downloads):**
+   - Feasibility / Fast Contrast: `Qwen/Qwen3-0.6B` (`bf16`, snapshot `c1899de289a04d12100db370d81485cdf75e47ca`, Apache-2.0, ~1.3 GiB RAM).
+   - Primary (if cache & 2.5–3.5 h slot budget permits after `0.6B` smoke): `mlx-community/Qwen3.5-27B-4bit` (snapshot `45797d2985a12c55e6473686e9ea91b95e959553`, Apache-2.0, ~16 GiB RAM).
+2. **Deterministic Prompt & Strict Output Parser (`D_prompt`, `Train`-only):**
+   - Fixed prompt template supplies exact integer `(agent_x, agent_y)`, `(obj_x, obj_y)`, `material_name`, `barrier` cells, and `(act_dx, act_dy)`, requesting strict JSON `{"agent_x": int, "agent_y": int, "obj_x": int, "obj_y": int}`.
+   - Fixed regex/JSON parser validates integer bounds `{0..4}`; unparseable outputs are logged (`parse_fail_rate`) and dropped (never retried with ground truth).
+   - Parsed predictions convert deterministically to target vectors $\tilde{y}_{\text{teacher}} = E(\hat{s}'_{\text{teacher}}, a, \text{material}) \in \mathbb{R}^{16}$.
+3. **Unified K2 / F3 `PROJ_LR` Operator Fitting (Fixed $\alpha = 1.0$, Exact 1:1 ABI):**
+   $$y = \mathrm{clip}\!\Big(x + U(V^\top x) + b,\; -4.0,\; +4.0\Big), \qquad U, V \in \mathbb{R}^{16\times 4},\; b \in \mathbb{R}^{16},\; \|U V^\top\|_2 \le 0.5$$
+   - Fit $(U, V, b)$ via Adam (`lr=1e-2`, `weight_decay=1e-4`, `500` steps, early stopping on `Val`) minimizing $\frac{1}{N}\sum \|y_{\text{pred}} - \tilde{y}_{\text{teacher}}\|_2^2$ on `D_prompt` + `Train`, projecting spectral norm $\|U V^\top\|_2 \le 0.5$ after each step (`fac = sqrt(0.5 / sigma_max)` when `sigma_max > 0.5`) and after FP16 binary ABI (`304 B/op`) load.
+   - **What is transferred:** Teacher's world-prior predictions across `D_prompt` distill into compact $(U, V, b)$ operating on `E_ent`. Comparing `K2-distill` against `C_scratch_S1` (`N=32` true transitions) AND `C_scratch_matched_N` (true transitions on `D_prompt` + `Train`) cleanly separates **teacher world-prior knowledge** from **distillation sample volume** and **encoder `E_ent` geometry**.
 
 ---
 
-## 5. Matched Controls & Hierarchical Evaluation (No $6 \times 20 = 120$ Conflation)
+## 3. Matched Comparators (Identical S1 Inputs, Zero Hidden Oracle)
 
-- **8 Matched Comparators:** `C_rand_unstruct`, `C_rand_spec` (exact singular values & norms matched), `C_perm_align` (permuted `x[8..15]` correspondence), `C_bridge_only` (same $E_{\text{ent}}$ + scratch operator), `C_scratch` (identical data & $\eta=0.05$), `C_handcrafted` (exact analytical physics baseline — allowed to win!), `C_frozen_k2` ($\eta=0$), and `C_teacher_upper` (offline diagnostic ceiling).
-- **Hierarchical Aggregation (R5 Fixed):** Run $N = 6$ independent extraction/alignment seeds; for each seed, average world-coordinate accuracy and MSE across the $20$ held-out disjoint-vocabulary scenarios. Report **seed-level ($N=6$) paired effect sizes ($\Delta$), bootstrap 95% CIs, and per-scenario distributions** (never treating $6 \times 20$ as $n=120$ independent samples, and never requiring multiple arbitrary $p < 0.05$ gates as the sole pass criterion).
-- **Integration Readiness Criteria (WP-06 Handoff):** Ready for F3 seeding if K2 shows positive, consistent world-coordinate transfer over `C_perm_align` and `C_rand_spec` (quantifying honestly whether it beats `C_bridge_only` and `C_scratch`) AND demonstrates durable post-reset counterfactual adaptation over `C_frozen_k2` without catastrophic forgetting on class $B$. A negative result informs revised extraction without blocking F1/F3.
+1. **`K2-distill`**: Fitted on teacher-predicted `D_prompt` + `Train`.
+2. **`C_scratch_S1`** *(merged prior identical `C_bridge_only` & `C_scratch`)*: Identical rank-4 operator on identical S1 `x[0..15]`, fitted only on the `N=32` grounded `Train` transitions (zero teacher predictions).
+3. **`C_scratch_matched_N`**: Identical operator fitted on ground-truth oracle labels for `D_prompt` + `Train` (distillation-volume upper control).
+4. **`C_perm_align`**: Exact `K2-distill` operator with randomly permuted `x[8..15]` input columns of `V` while keeping evaluation inputs `x` identical.
+5. **`C_rand_spec`**: Random orthogonal $(U, V)$ with exact singular values $\Sigma$ and $\|b\|_2$ matched to `K2-distill`.
+6. **`C_phys_nonoracle`**: Simple deterministic physics baseline using **only** observable `x[0..7]` (assumes all non-barrier objects are movable — allowed to win if material priors add no value!).
+7. **`C_oracle_privileged`** *(explicitly labeled privileged)*: Exact analytical physics with access to true hidden `movable` flag (ceiling reference only).
+8. **`C_teacher_upper`**: Offline teacher queried directly on frozen `Test` prompts (post-freeze diagnostic ceiling only).
+
+---
+
+## 4. Teacher-Free Durable Parameter Correction Protocol (Exact Update Math)
+
+*Honest framing (PI Review #2):* Because the standalone rank-4 map is stateless (activation reset is trivially memory-free), this protocol measures **durable parameter correction** of $(U, V, b)$ under counterfactual physics (NOT emergent recurrent activation memory).
+
+- **Exact Simultaneous Pre-Update Delta Rule (`teacher_absent = true`, fixed $\alpha = 1$, $\eta = 0.05$):**
+  On each grounded transition $(x_t, y_t^{\text{obs}})$ (where $y_t^{\text{obs}} = E(s'_{t})$ preserves `x_t[8..15]`), let $\hat{y}_t = \mathrm{clip}(x_t + U_t(V_t^\top x_t) + b_t, -4, 4)$, $e_t = \hat{y}_t - y_t^{\text{obs}}$:
+  $$g_b = e_t, \qquad g_U = e_t (V_t^\top x_t)^\top, \qquad g_V = x_t (U_t^\top e_t)^\top$$
+  Apply **joint L2 gradient clipping** $\|(g_U, g_V, g_b)\|_2 \le 1.0$, update $(U_{t+1}, V_{t+1}, b_{t+1}) = (U_t, V_t, b_t) - \eta\,(g_U, g_V, g_b)$ simultaneously from pre-update $(U_t, V_t)$, then re-project spectral norm $\|U_{t+1} V_{t+1}^\top\|_2 \le 0.5$.
+- **3-Phase Protocol (`K2-distill`, `C_frozen_k2` ($\eta=0$), `C_scratch_S1` ($\eta=0.05$)):**
+  1. **Phase A:** $T = 100$ randomly sampled counterfactual episodes (movable class $M$ bolted `movable=0`).
+  2. **Phase B:** $T_{\text{gap}} = 50$ distractor episodes on unflipped class $B$ (parameter interference test).
+  3. **Phase C (Frozen Evaluation — zero parameter updates during eval):** Evaluate post-gap held-out counterfactual class $M$ accuracy AND unflipped class $B$ retention accuracy.
+
+---
+
+## 5. Hierarchical Descriptive Evaluation & Integration Readiness
+
+- **Hierarchical Aggregation:** Run $N = 6$ independent extraction/fitting seeds; average world-coordinate accuracy and MSE across the $20$ held-out disjoint scenarios per seed. Report **descriptive seed-level ($N=6$) paired effect sizes ($\Delta$), bootstrap 95% CIs, and per-scenario distributions** (no conflated $n=120$; no mandatory $p < 0.05$ gate).
+- **Honest Readiness Classification (for future WP-06 F3 seeding):**
+  - *Inherited Relational Transfer Ready:* `K2-distill` beats `C_scratch_S1`, `C_perm_align`, and `C_rand_spec` by a meaningful world-coordinate margin ($\Delta \ge +10\%$ exact next-state accuracy) AND demonstrates durable post-gap parameter correction over `C_frozen_k2` without catastrophic forgetting on class $B$.
+  - *Structured Initialization Only (No Transfer Advantage):* Beats `C_rand_spec`/`C_perm_align` but does NOT beat `C_scratch_S1` — label honestly and allow only explicitly exploratory seeding.
+  - *Negative Transfer:* Log honestly to guide revised WP-04b extraction without blocking F1/F3.
