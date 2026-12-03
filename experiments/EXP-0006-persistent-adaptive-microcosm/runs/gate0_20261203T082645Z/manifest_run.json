@@ -1,0 +1,28 @@
+{
+  "cli_command": "experiments/EXP-0006-persistent-adaptive-microcosm/src/run_gate0.py --config experiments/EXP-0006-persistent-adaptive-microcosm/configs/gate0_sanity.yaml",
+  "config_path": "experiments/EXP-0006-persistent-adaptive-microcosm/configs/gate0_sanity.yaml",
+  "config_sha256": "7cc47424c5ae77898615ab06c454b75d2ff10a6b173c21179a5fe74f2e66a9fc",
+  "environment": {
+    "mlx": "0.32.4",
+    "numpy": "2.4.6",
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.11.15"
+  },
+  "external_checkpoint_sha256": {
+    "/Users/olostan/sc_artifacts/EXP-0006/gate0_20261203T082645Z/seed_101_b3_checkpoint.json": "11fdf8d8a5f76a81b53601b326f12e762b0e043eaa3ed7645d045966735ecc99",
+    "/Users/olostan/sc_artifacts/EXP-0006/gate0_20261203T082645Z/seed_103_b3_checkpoint.json": "758e57784ee88f4539c3e7a33848bc90715226b3203cb02904698e4efa7e63b2",
+    "/Users/olostan/sc_artifacts/EXP-0006/gate0_20261203T082645Z/seed_107_b3_checkpoint.json": "ab4d9798edcdd9428eb32de67c47ebf02e61b83a4e05ab8d3a0434c825ba5502"
+  },
+  "git_dirty": false,
+  "git_sha": "34a61eace445b86d622c40c4510f1cea82cbfcf3",
+  "per_seed_stream_sha256": {
+    "101": "1bd0c1095e65a597b2e5484997a36d52c36dd1e5a9cc343fe77b18be0f07047d",
+    "103": "3bebe049b569f2c02ec5f0a8ca0c46c7c03e7fe1604a7be3a8929a282c5fb7f7",
+    "107": "e1cf16cdaa58c9e01f814a0b5192299e70e05e72e9f61c905165622ceb01da66"
+  },
+  "provenance_tag": "OFFICIAL",
+  "run_id": "gate0_20261203T082645Z",
+  "schema_version": 1,
+  "split_manifest_sha256": "f45127ac0591610a0b0f82ea3491f3d73238691b2ee538b94fee15a9bbe1b4b6",
+  "timestamp_utc": "2026-12-03T08:30:47.848016+00:00"
+}
