@@ -10,7 +10,7 @@ Experiments here are **proposals**, not claims of executed research. Start with 
 - [E005 — Temporal memory ablation](E005-temporal-memory-ablation.md) — compare delayed synaptic response, shared traces and simple timestamp-aware recurrence.
 - [E006 — Live delayed feedback](E006-live-feedback.md) — test event-associated modulation and independent regression guardrails without whole-state snapshots.
 
-**New preregistered design:** [EXP-0007 — Semantic inheritance and experience-corrected latent dynamics](EXP-0007-semantic-inheritance/SPEC.md) — frozen LLM hidden-state transfer, independent recurrent learner, contradictory-world adaptation, causal interventions and strong RAG/GRU baselines. [Copy-paste Mac agent assignment](EXP-0007-semantic-inheritance/PROMPT.md). **NOT RUN; design only.** EXP-0006 is reserved by an existing unmerged proposal.
+**Executed:** [EXP-0007 — Semantic inheritance and experience-corrected latent dynamics](EXP-0007-semantic-inheritance/REPORT.md) — MLX experiments on frozen Qwen features, negative semantic-transfer results, short-lived associative interference and limited recurrent weight reuse. The report explicitly documents which long-stream tests were **NOT RUN**. **Next design:** [EXP-0006 — Persistent Adaptive Microcosm](EXP-0006-persistent-adaptive-microcosm/README.md) is an *unexecuted proposal* targeting online learning across one continuous lifetime; see [EXP-0007 handoff](EXP-0006-persistent-adaptive-microcosm/EXP-0007-HANDOFF.md).
 
 For each executed test, save the revision, model and dataset provenance, commands, training configuration, seeds, matched compute, all outcomes including failures, and environment constraints. Summaries go to [results/](../results/). Large checkpoints do not belong in Git.
 

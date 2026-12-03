@@ -1,0 +1,220 @@
+schema_version: 2
+experiment_id: EXP-0006
+name: persistent-adaptive-microcosm
+state: design_only_not_run
+original_design_date: 2026-10-24
+design_refresh_date: 2026-12-03
+governing_protocol: ../../EXPERIMENTATION.md
+handoff_context: EXP-0007-HANDOFF.md
+scientific_goal: single_lifetime_online_plasticity_and_relational_retention
+primary_phenomenon: continuous_experience_driven_parameter_and_state_adaptation
+not_goals:
+  - world_emulation_quality
+  - pretty_animations
+  - language_generation
+  - neuron_count
+  - evidence_of_consciousness
+  - short_reset_episode_benchmarks
+  - llm_inference_or_agent_orchestration
+
+reference_experiments:
+  - ../EXP-0001-temporal-memory/REPORT.md
+  - ../EXP-0002-event-driven-dynamics/REPORT.md
+  - ../EXP-0003-native-engine-scaling/REPORT.md
+  - ../EXP-0004-topology-adaptive-scheduling/REPORT.md
+  - ../EXP-0005-scientific-simulation-substrates/SPEC.md
+  - ../EXP-0007-semantic-inheritance/REPORT.md
+
+hardware:
+  primary_mac:
+    cpu: Apple_M5_Pro
+    unified_ram_gib_approx: 64
+    backend: mlx_metal
+    verify_at_runtime: true
+    max_process_rss_gib: 24
+    max_concurrent_heavy_processes: 1
+    omlx_cached_weights_available: true
+    omlx_required_for_gate0_gate1: false
+  optional_linux_reference:
+    cpu: Ryzen_5_PRO_5650GE
+    physical_cores: 6
+    ram_gib_approx: 16
+    backend: cpu_reference
+    max_incremental_rss_gib: 6
+    max_memavailable_fraction: 0.60
+    optional: true
+
+execution:
+  world_oracle_backend: deterministic_numpy_cpu
+  independent_trace_oracle_required: true
+  student_reference_backend: deterministic_numpy_cpu
+  student_accelerated_backend: mlx_metal_validated_against_cpu_ref
+  mlx_cpu_parity_max_abs_diff: 1.0e-5
+  clean_committed_sha_required_for_official_runs: true
+  gate0_sanity_wall_seconds: 300
+  gate1_smoke_wall_seconds: 180
+  gate1_screening_wall_seconds: 2700
+  gate1_stage1_core_confirmatory_wall_seconds: 5400
+  gate1_stage2_diagnostics_wall_seconds: 5400
+  long_run_requires_approval: true
+  # Strictly disjoint whole-trajectory seed sets (zero overlap)
+  tuning_validation_seeds: [101, 103, 107]
+  primary_screening_seeds: [11, 23, 37]
+  primary_confirmatory_seeds: [41, 53, 61, 67, 71]
+  sealed_heldout_world_seeds: [211, 223, 227, 229, 233]
+  experimental_unit: independent_whole_lifetime_trajectory
+  no_correlated_checkpoint_as_seed: true
+  no_heldout_label_access_for_learner_or_teacher: true
+  per_trajectory_reporting: true
+
+gate0_locked_sanity_criteria:
+  eval_subset: S1_balanced_binary_hard_paired_d_ge_8
+  min_queries_per_seed: 200
+  validation_seeds: [101, 103, 107]
+  random_chance: 0.50
+  b1_memoryless_max_per_seed: 0.55
+  b1_memoryless_max_mean: 0.53
+  b1_time_only_max_per_seed: 0.55
+  b3_gru_online_min_per_seed: 0.70
+  b3_gru_online_min_mean: 0.75
+  min_gru_minus_memoryless_gap_per_seed: 0.15
+  b2_symbolic_observable_ceiling_min: 0.85
+  os_subprocess_restart_post_steps: 50
+
+world:
+  rooms: 2
+  cells_per_room: 4
+  types: [movable, container, scripted_actor]
+  gate0_sanity_entities: 3
+  gate0_gate1_pilot_entities: 5
+  pilot_container_max_depth: 2
+  initial_rules: [put, take, move, open, close, wait]
+  rule_versions: [A_standard_carry, B_contradictory_drop_on_move]
+  observable_structural_tag: bottomless_carrier_present_in_both_regimes
+  regime_shift_schedule: blockwise_unannounced_jittered_15pct
+  primary_feedback_source: observable_consequences_only_pre_revelation
+  fixed_hidden_ground_truth: true
+  observation_partial: true
+  raw_world_tick_hidden_from_learner: true
+  five_layer_provenance_separation: true
+  student_input_language_tokens: false
+  primary_train_templates: train_only
+  validation_templates: disjoint_causal_templates_and_appearances
+  heldout_templates: disjoint_causal_templates_and_appearances
+
+gate1_lifetime_schedule:
+  # Provisional nominal counts (±15% uniform jitter per seed); committed in configs/locked_plan.yaml before WP-03.
+  from_scratch_primary: true
+  hidden_pre_lifetime_warmup_allowed: false
+  phase_a_rule_a_obs: 1000
+  phase_b_rule_b_obs: 1000
+  phase_c_interference_rule_b_obs: 5000
+  phase_d1_revisit_rule_a_obs: 1500
+  phase_d2_revisit_rule_b_transfer_obs: 1500
+  total_lifetime_obs_nominal: 10000
+  phase_jitter_fraction: 0.15
+  probe_checkpoints_obs: [0, 100, 250, 500, 1000, 1250, 1500, 2000, 3500, 5000, 7000, 8500, 10000]
+  crash_resume_checkpoints_obs: [500, 1500, 4000, 8000]
+  intervention_future_offsets_k: [1, 2, 8, 32]
+  no_hidden_episode_resets: true
+
+student:
+  state_contract: [h, m, p, E, W, theta_opt, M_ep, B_bptt, P_pending, norm_state, rng, step_meta, schema_version]
+  learner_snapshot_separate_from_runner_checkpoint: true
+  tbptt_default_window: 8
+  tbptt_validation_alternative: 16
+  param_count_match_tolerance_fraction: 0.05
+  h_dimensions_screen: [64, 128, 256]
+  pilot_reference_gru_d_h: 128
+  fast_slow_timescale_ratios: [4, 16, 64]
+  pilot_ratio: 16
+  eligibility_history_depths: [0, 8, 32]
+  variable_entity_encoder: shared_permutation_equivariant
+  fixed_capacity_id_lookup_disallowed_for_growth_claim: true
+  probe_nonmutating_verified_by_state_hash: true
+  two_mode_evaluation: [probe_live, eval_heldout_panels_isolated_clone]
+  north_star_hooks_preserved: [evolve_noop_gate0_gate1, optional_mod_signal_none]
+
+core_comparators_gate0_gate1:
+  - B0_oracle_privileged_ceiling
+  - B_bayes_obs_observable_ceiling
+  - B1_memoryless
+  - B1_time_only_shortcut_control
+  - B2_symbolic_disclosed_rules
+  - B3_gru_online_tbptt8
+  - B4_gru_replay_seqT_strong_eviction
+  - B4_episodic_topk_lru_salience
+  - B4_oracle_replay_stage2_ceiling
+  - S_persistent_fast_slow_plastic_param_matched
+  - S_fast_only_ablation
+  - S_slow_only_ablation
+  - S_no_plasticity_ablation
+  - S_frozen_weights_t0_ablation
+
+gate1_reset_and_interruption_arms:
+  - uninterrupted_lifetime
+  - reset_fast_h
+  - reset_slow_m
+  - reset_plastic_p_E
+  - reset_opt
+  - reset_W_only
+  - frozen_W
+  - full_reset
+  - exact_crash_resume_os_subprocess
+  - sim_pause_vs_hidden_world_advance
+
+deferred_gates:
+  # Independent gates: require verified foundation + independent preregistered hypothesis + PI review
+  # (not dependent on winning Gate 1; null H0 does not terminate broader research).
+  gate2_causal_retrieval_modulation:
+    status: deferred
+    trigger: verified_foundation_and_independent_hypothesis_and_pi_review
+  gate3_silent_autonomous_evolution:
+    status: deferred
+    trigger: verified_foundation_and_independent_hypothesis_and_pi_review
+    observation_gap_ticks: [0, 8, 32, 128]
+    internal_update_counts: [0, 1, 8, 32, 128]
+    controls: [freeze, analytical_decay, noise, equal_compute_replay]
+  gate4_semantic_inheritance_and_teacher:
+    status: deferred
+    trigger: verified_foundation_and_independent_hypothesis_and_pi_review
+    preferred_local_backend: omlx_qwen_or_optional_ollama
+    no_default_large_model_download: true
+    no_teacher_decides_truth: true
+    max_calls_per_primary_seed_pilot: 16
+    max_input_tokens_per_call_pilot: 4096
+    max_output_tokens_per_call_pilot: 256
+    teacher_modes: [absent, random_shuffled, fixed_curriculum, oracle_feedback, llm_curriculum, llm_validated_feedback]
+  gate5_scaling_and_growth:
+    status: deferred
+    trigger: verified_foundation_and_independent_hypothesis_and_pi_review
+    object_counts_gated: [12, 24]
+    relation_depths_gated: [3, 4]
+    observation_dropouts: [0.0, 0.25, 0.50]
+
+evidence:
+  report_status: NOT_RUN
+  measured_behavioral_transfer_required: true
+  causal_intervention_required: true
+  boundary_aligned_self_transplant_tolerance: 1.0e-5
+  independent_oracle: required
+  saved_hidden_world_state_hidden_from_student: true
+  teacher_free_heldout_evaluation: true
+  last_event_copying_diagnostic_required: true
+  all_failures_and_negative_runs: true
+  archived_checkpoints_outside_git: true
+  max_git_artifact_mib: 1.0
+  hash_state_and_world_and_splits: true
+  manifest_run_json_required: true
+
+acceptance:
+  design_review: pending
+  authorized_next_scope: gate0_wp00_wp01_only
+  gate0_review_required_before_gate1: true
+  gate0_world_and_baselines: pending
+  gate1_lifetime_online_plasticity: blocked_on_gate0_review
+  gate2_causal_retrieval_modulation: deferred
+  gate3_silent_evolution: deferred
+  gate4_teacher_and_semantic_bridge: deferred
+  gate5_scaling_and_growth: deferred
+  no_auto_merge: true
