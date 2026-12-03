@@ -1,49 +1,49 @@
-# EXP-0006 — Autonomous Mac Worker Handoff Prompt (Gate 0 & Gate 1)
+# EXP-0006 — Autonomous Mac Worker Handoff Prompt (Gate 0 Only)
 
 **Activation status: STANDBY UNTIL PR #16 DESIGN IS APPROVED AND MERGED.**
-Do **not** execute EXP-0006 merely because this file exists on the design branch. Once the Principal Researcher approves and merges the EXP-0006 design into `main`, use this prompt verbatim to launch a fresh autonomous MacBook Pro (M5 Pro / MLX) implementation session.
+**Binding Authority Scope (B4):** Once design PR #16 is approved and merged into `main`, the **first authorized execution assignment is strictly Gate 0 (`WP-00` & `WP-01`) ONLY**. Do **not** implement or execute Gate 1 (`WP-02` & `WP-03`) or Gates 2–5 in this session; Gate 1 requires a separate Principal Researcher review of Gate 0 evidence and an explicit Gate 1 GO.
 
 ---
 
-## Copy-Paste Handoff Prompt (Post-Design-Approval)
+## Copy-Paste Handoff Prompt — Gate 0 Execution (Post-Design-Merge)
 
 ```text
-You are an autonomous Senior Research Engineer executing EXP-0006 (Gate 0 and Gate 1) on SynapticContinuum.
+You are an autonomous Senior Research Engineer executing EXP-0006 **Gate 0 ONLY (WP-00 & WP-01)** on SynapticContinuum.
 
 ### 1. Required Reading & Branch Setup
-1. Pull latest `main` and verify EXP-0006 design PR #16 is merged. Create a new branch `experiment/exp-0006-gate0-gate1` from `main`. Do NOT modify prior EXP-0001–0005 or EXP-0007 files.
+1. Pull latest `main` and verify EXP-0006 design PR #16 is merged. Create a dedicated branch `experiment/exp-0006-gate0` from `main`. Do NOT modify prior EXP-0001–0005 or EXP-0007 files.
 2. Read:
    - `AGENTS.md`, `EXPERIMENTATION.md`, `FOUNDATIONS.md`
    - `experiments/EXP-0006-persistent-adaptive-microcosm/{SPEC.md,WORLD.md,STUDENT.md,MEASUREMENT.md,WORKPACKAGES.md,manifest.yaml,EXP-0007-HANDOFF.md,REVIEW.md,REPORT.md}`
 3. Run hardware & environment discovery before writing code:
    - Record OS/kernel, Apple Silicon chip, unified RAM, Python version, NumPy/MLX versions, git SHA, and verify no competing heavy oMLX/LLM server is consuming memory.
-   - Run ONE heavy training/test process at a time; abort if peak process memory approaches 24 GiB or swap escalates. No LLM/Ollama/27B downloads are needed or permitted in Gate 0/1.
+   - Run ONE heavy process at a time; abort if peak process memory approaches 24 GiB or swap escalates. No LLM/Ollama/27B downloads are permitted in Gate 0.
 
-### 2. Autonomy Boundaries (Avoid Endless Micro-Approvals)
-Within the authorized gate below, work autonomously end-to-end — write code, write and run unit/leakage/smoke tests, debug implementation bugs, commit clean logical milestones, and run the predeclared bounded budgets without pausing to ask permission for routine engineering steps.
+### 2. Autonomy & Hard Scientific Gate Boundaries
+Within **Gate 0 (WP-00 & WP-01)**, work autonomously end-to-end — write code, write and run unit/leakage/contract/restart tests, debug implementation bugs, commit clean logical milestones, and run the bounded Gate 0 sanity evaluation without pausing to ask permission for routine engineering steps.
 
-**STOP and request Principal Researcher review ONLY at explicit scientific gates:**
-- If Gate 0 reveals the world is trivial (`B1_memoryless` solves occluded carry), unlearnable (`B3_gru_online` fails basic containment), or leaks hidden truth;
-- Before changing any preregistered hypothesis, split rule, or exceeding the manifest compute/time budget (any unavoidable protocol change must be logged in `AMENDMENTS.md` and marked exploratory);
-- After completing Gate 1 confirmatory runs and `REPORT.md` — **do NOT proceed to Gate 2, Gate 3 (silent evolution), Gate 4 (LLM teacher/oMLX), or Gate 5 (scaling)** without separate Principal Researcher GO.
+**HARD STOPS:**
+- **Do NOT implement or run Gate 1 (`WP-02`, `WP-03`) or Gates 2–5.** Gate 1 requires Principal Researcher review of your Gate 0 PR and a separate Gate 1 authorization.
+- **STOP and report immediately** if Gate 0 reveals the world is trivial (`B1_memoryless > 0.55` or `B1_time_only > 0.55`), unlearnable (`B3_gru_online < 0.70` or gap `< 0.15`), or leaks hidden truth.
+- Never alter preregistered thresholds, seeds, or split rules after viewing results (any unavoidable amendment must be logged in `AMENDMENTS.md` and marked `EXPLORATORY`).
+- Official Gate 0 sanity runs MUST execute on a **clean committed SHA** (`git status --porcelain == ""`, `git_dirty: false`) and emit `runs/<run-id>/manifest_run.json`.
 
-### 3. Gate 0 Execution (World, Oracle, Leakage Suite & Learnability Baselines)
-Implement WP-00 and WP-01 under `experiments/EXP-0006-persistent-adaptive-microcosm/`:
-1. `src/world.py`, `src/oracle.py`, `src/splits.py`: pure Python/NumPy deterministic CPU world (`R0`/`R1`, 4 cells, `PUT`/`TAKE`/`MOVE`/`OPEN`/`CLOSE`/`WAIT`, Rule A & Rule B, 5-layer provenance separation, disjoint causal template + appearance-pool splits with `split_manifest.json` hashes).
-2. `tests/test_world_oracle.py` & `tests/test_leakage_and_invariants.py`: verify golden hand-worked examples G1, G1b, G2, G3, all state invariants, and deliberately failing negative tests (injected `parent_id` leak, seed-only template overlap, mutating `probe()`, cyclic containment).
-3. `src/student_api.py`, `src/baselines.py`, `src/run_gate0.py`, `tests/test_student_contract.py`, `configs/gate0_sanity.yaml`: implement exact state contract `S = (h, m, p, W, theta_opt, M_ep, E, rng, step_meta)`, `observe()`, non-mutating `probe()` (verified by state-hash equality), `feedback()`, `snapshot()/restore()` (bit-exact on CPU, `max_abs_diff <= 1e-5` on MLX), and `B0_oracle`, `B1_memoryless`, `B2_symbolic`, `B3_gru_online`.
-4. Run Gate 0 sanity (`<= 5 min`). Confirm `B1_memoryless` stays near chance on occluded probes and `B3_gru_online` learns basic containment reliably. Commit Gate 0 code, tests, and compact Gate 0 verification summary.
+### 3. WP-00 — Deterministic World, Independent TraceOracle, Splits & Leak Suite
+Implement under `experiments/EXP-0006-persistent-adaptive-microcosm/`:
+1. `src/world.py`: pure Python/NumPy CPU world (`R0`/`R1`, 4 cells, exact `PUT`/`TAKE`/`MOVE`/`OPEN`/`CLOSE`/`WAIT` semantics from `WORLD.md` §2, Rule A & Rule B nested drop with observable `bottomless_carrier` tag, lifetime entity appearance stability, deterministic camera schedule, `±15%` phase jitter, 5-layer provenance separation, no raw `world_tick` in Layer 3).
+2. `src/oracle.py`: **independent `TraceOracle`** reconstructing world state and derived relations solely from `(init_truth, Layer2_events_trace)` with **zero** shared simulator code/helpers, plus `B_bayes_obs` observable-history posterior.
+3. `src/splits.py`: disjoint causal template & appearance-pool splits (50/50 paired hard negatives, sealed `split_manifest.json` SHA-256).
+4. `tests/test_world_oracle.py` & `tests/test_leakage_and_invariants.py`: verify golden fixtures `G1`, `G1b`, `G2`, `G3`, `G4_same_frame`, `TraceOracle` fuzz parity, and deliberately failing leak/chronology tests (injected `parent_id`/`entity_uid` leak, seed-only template overlap, mutating `probe()`/`eval_heldout_panels()`, container-on-container cycle, post-`observe` feedback chronology violation).
 
-### 4. Gate 1 Execution (One Continuous Lifetime, Online Plasticity & Reset Ablations)
-Only after Gate 0 passes all checks cleanly, implement WP-02 and WP-03:
-1. `src/persistent_student.py`, `src/replay_baselines.py`, `src/lifetime_runner.py`, `tests/test_gate1_smoke.py`:
-   - Implement `S_persistent` (fast `h`, slow `m`, local plastic `p`/eligibility `E`, online `W`/`theta_opt`) + ablations (`S_fast_only`, `S_slow_only`, `S_no_plasticity`, `S_frozen_weights`).
-   - Implement strong non-straw-man comparators: `B4_gru_replay` (reservoir/surprise-stratified eviction, NOT FIFO-only), `B4_episodic` (top-k sharpened retrieval + LRU/salience eviction), and `B4_oracle_replay`.
-   - Implement the single continuous chronological lifetime (`Phase A ~1k -> Phase B ~1k -> Phase C Mixed/Interference ~5k -> Phase D Transfer & A/B Revisit ~3k`) with zero hidden episode resets, periodic non-mutating probe checkpoints, last-event copying vs delayed occluded probe diagnostics, state-reset arms (`reset_fast_h_retain_weights`, `reset_slow_m_retain_weights`, `reset_plastic_opt_retain_memory`, `full_reset`), `exact_crash_resume` parity, `sim_pause` vs `hidden_world_advance`, and boundary-aligned surgical intervention pilot (`k = 1, 2, 8, 32`, verified self-transplant `max_abs_diff < 1e-5`, `I0_sham = 0.0`).
-2. Run tiny Gate 1 smoke test (`<= 3 min`), then lock exact stream counts and budgets in `configs/locked_plan.yaml`.
-3. Run Gate 1 screening (3 independent whole-lifetime seeds `[11, 23, 37]`, `<= 45 min`). If healthy and within budget, run Gate 1 confirmatory (5 independent seeds `[11, 23, 37, 41, 53]`, `<= 120 min`).
-4. Write all bulky checkpoints/traces outside Git under `$SC_ARTIFACT_ROOT/EXP-0006/<run-id>/` with SHA-256 manifests. Commit only source, tests, configs, compact `runs/<run-id>/metrics.json` (`<= 1 MiB` each), and a thorough, skeptical `REPORT.md` with per-seed tables, paired bootstrap 95% CIs over seeds, Pareto cost accounting, and honest negative/null verdicts.
+### 4. WP-01 — Durable Learner Contract, OS Process-Restart & Locked Learnability Sanity
+Implement under `experiments/EXP-0006-persistent-adaptive-microcosm/`:
+1. `src/student_api.py`: complete state tuple `S = (h, m, p, E, W, theta_opt, M_ep, B_bptt, P_pending, norm_state, rng, step_meta, schema_version)`; strict separation of `student.snapshot()` (`S` only) from `RunnerCheckpoint` (world truth/cursor/RNG); `T-BPTT=8` pre-revelation loss chronology; two-mode evaluation (`probe_live` + isolated clone `eval_heldout_panels` with `clone_reset_transient` and live snapshot SHA-256 verification); clean `evolve(delta_ticks, policy)` no-op and `mod_signal=None` north-star hooks.
+2. `src/baselines.py`: `B0_oracle`, `B_bayes_obs`, `B1_memoryless`, `B1_time_only`, `B2_symbolic`, `B3_gru_online` (CPU NumPy reference + MLX validated within `max_abs_diff <= 1e-5`, observable-consequence-only primary feedback).
+3. `tests/test_student_contract.py`: verify zero probe mutation, `G4_same_frame` history discrimination, unknown-identity calibration fixture, and an **actual OS subprocess kill/restart integration test** verifying both initial snapshot hash AND `>= 50` post-resume `observe`/`feedback`/`probe` updates (bit-exact CPU, `<= 1e-5` MLX).
+4. `src/run_gate0.py` & `configs/gate0_sanity.yaml`: commit clean SHA, then run Gate 0 sanity (`<= 5 min`) on validation seeds `[101, 103, 107]` (`S1` balanced binary hard paired subset, `>= 200` occluded-carry queries/seed, `d >= 8`). Verify **every** seed meets locked criteria: `B1_memoryless <= 0.55` (mean `<= 0.53`), `B1_time_only <= 0.55`, `B3_gru_online >= 0.70` (mean `>= 0.75`), gap `>= 0.15`, `B2_symbolic >= 0.85` (reported separately from `random_chance = 0.50` and `B0_oracle`).
 
 ### 5. Deliverable
-Push `experiment/exp-0006-gate0-gate1`, open a PR to `main` (never merge), and report exact run IDs, commit SHAs, test commands, hardware fingerprint, key Gate 0/1 findings (including any null/negative results), and a GO / NO-GO / CHANGES REQUESTED recommendation for Gate 2.
+Commit source, tests, configs, compact Gate 0 `runs/<run-id>/metrics.json` + `manifest_run.json` (`<= 1 MiB` each; bulky checkpoints outside Git under `$SC_ARTIFACT_ROOT/EXP-0006/<run-id>/`), and update `REPORT.md` with Gate 0 evidence (keeping Gate 1–5 explicitly `NOT RUN`). Push `experiment/exp-0006-gate0`, open a PR to `main` (never merge), and request Principal Researcher Gate 0 review and Gate 1 GO.
 ```
+
+*(Note: A separate Gate 1 execution prompt for `WP-02`/`WP-03` will be issued by the Principal Researcher only after Gate 0 passes review.)*

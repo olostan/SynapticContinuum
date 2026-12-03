@@ -1,39 +1,32 @@
 # EXP-0006 — Persistent Adaptive Microcosm
 
-**Status: DESIGN ONLY / NOT RUN.** Refreshed 2026-12-03 following merged [EXP-0007](../EXP-0007-semantic-inheritance/REPORT.md) (`581d556`) and [EXP-0007-HANDOFF.md](EXP-0007-HANDOFF.md).
+**Status: DESIGN ONLY / NOT RUN.** Refreshed 2026-12-03 following merged [EXP-0007](../EXP-0007-semantic-inheritance/REPORT.md) (`581d556`), [EXP-0007-HANDOFF.md](EXP-0007-HANDOFF.md), and Principal Researcher B1–B4 review corrections.
 
-This experiment investigates **continuous, experience-driven internal learning across one chronological lifetime** — not developing a mini-game, watching attractive dynamical animations, running short reset episodes, or evaluating an LLM's conversational answers.
+### North-Star Scope Note
+EXP-0006 is a **foundational test of experience altering persistent internal organization** — not a mini-game, LLM inference optimization, or agent orchestration demo. Later SynapticContinuum work targets ongoing internally generated predictions alongside external signals, variable temporal prioritization, multidimensional reciprocal modulation, and optional offline LLM semantic/affective inheritance (never runtime LLM prioritization). Here we preserve clean interfaces (`evolve` no-op, `mod_signal=None`) without implementing those later layers prematurely, and we explicitly separate **foundation success** (leak-free world, independent `TraceOracle`, two-mode non-mutating evaluation, exact OS process restart, strong baselines) from **mechanism advantage** (`S_persistent` beating matched baselines). A null **H0** result in Gate 1 does **not** terminate broader research into spontaneous dynamics.
 
 **Primary research question:**
 > Can ONE continuously maintained learner, moving through a chronological partially observed and nonstationary world, incrementally alter its own persistent parameters/plastic state, retain and revise useful relational knowledge across thousands of experiences, and outperform or reveal different tradeoffs from serious same-information GRU/SSM, symbolic-belief, and bounded episodic/replay alternatives?
 
-### Near-Term Focus vs. Deferred Gates
-- **Near-term focus (Gate 0 + Gate 1):**
-  - **Gate 0:** Independent deterministic CPU world/oracle (`R0`/`R1` containment & occlusion), 5-layer provenance separation, golden hand-worked fixtures, deliberately failing leak tests, disjoint causal templates, and learnability baselines (`B0`–`B3`).
-  - **Gate 1 (First Scientific Milestone):** ONE continuously maintained learner over a `~10k`-observation chronological stream (`A → B → Mixed/Interference → Transfer & A/B Revisit`) with online plasticity/gradients, non-mutating periodic probes, state-reset ablations (`reset_fast_h`, `reset_slow_m`, `reset_plastic_opt`, `full_reset`), `exact_crash_resume` parity, boundary-aligned causal interventions, and serious non-straw-man `GRU+replay` / `episodic` comparators.
-- **Deferred conditional gates (not prerequisites for Gate 0/1):**
-  - **Gate 2:** Expanded causal retrieval/modulation interventions.
-  - **Gate 3:** Silent autonomous evolution (`evolve(dt)`) vs matched-compute freeze/decay/noise/replay.
-  - **Gate 4:** Optional semantic inheritance (learned bridge) and/or sparse local LLM teacher (`oMLX`/Qwen or optional Ollama).
-  - **Gate 5:** Architecture-unchanged scaling ladder (`N=12..24`, depth 3–4, longer horizons) and optional pretrained perception.
+### Phased Authority & Gates
+- **Authorized next step after design PR #16 merge: Gate 0 (`WP-00` & `WP-01`) ONLY** — deterministic CPU world, independent `TraceOracle`, 5-layer provenance, leak/chronology tests, complete learner state contract (`T-BPTT=8`), OS subprocess restart test, and locked quantitative learnability sanity (`B1_memoryless <= 0.55`, `B1_time_only <= 0.55`, `B3_gru_online >= 0.70`, gap `>= 0.15` on validation seeds `[101, 103, 107]`).
+- **Blocked on Gate 0 Review: Gate 1 (`WP-02` & `WP-03`)** — ONE continuously maintained from-scratch learner over a jittered blockwise unannounced lifetime (`A → B → C → D1 → D2`), observable-consequence-only primary feedback, two-mode evaluation (`probe_live` + isolated clone `eval_heldout_panels`), separated reset ablations (`reset_plastic_p_E`, `reset_opt`, `reset_W_only`, `frozen_W`, etc.), `|W|` matched `±5%`, disjoint screening `[11, 23, 37]` vs confirmatory `[41, 53, 61, 67, 71]` seeds, and elementary state-transplant pilot.
+- **Deferred independent gates (Gates 2–5):** Causal retrieval/vector modulation, silent evolution (`evolve(dt)`), optional offline semantic bridge / sparse local LLM teacher (`oMLX`/Qwen or Ollama), and architecture-unchanged scaling — each requires verified foundation + independent preregistered hypothesis + Principal Researcher review.
 
 ### Primary Host & Reference Hardware
-- **Primary host:** MacBook Pro M5 Pro (~64 GiB unified RAM, native MLX/Metal; runtime-verified before execution).
-- **Reference backend:** Deterministic NumPy/CPU world, oracle, and numerical reference (optional Linux Ryzen 5 PRO 5650GE / ~16 GiB CPU reference preserved).
+- **Primary host:** MacBook Pro M5 Pro (~64 GiB unified RAM, native MLX/Metal; peak RSS `< 24 GiB`, 1 heavy process at a time).
+- **Reference backend:** Deterministic NumPy/CPU world, `TraceOracle`, and CPU reference learner (optional Linux Ryzen 5 PRO 5650GE / ~16 GiB CPU reference preserved).
 
 ### Design Package
-- [SPEC.md](SPEC.md): primary question, falsification, phase gates, hypotheses (H0–H6), comparators, statistical plan, and stopping rules.
-- [WORLD.md](WORLD.md): 2-region containment/occlusion world, 5-layer provenance separation, A→B→A chronology, golden examples, and leak tests.
-- [STUDENT.md](STUDENT.md): formal state contract `S = (h, m, p, W, theta_opt, M_ep, E, rng, step_meta)`, online-update semantics, variable-entity encoding, and fair baselines.
-- [MEASUREMENT.md](MEASUREMENT.md): Gate 0/1 evaluation schedule, reset/interruption ablations, boundary-aligned interventions, and anti-shortcut diagnostics.
-- [WORKPACKAGES.md](WORKPACKAGES.md): concrete Gate 0 / Gate 1 work packages, filenames, pass/fail criteria, rerun commands, and stop rules.
-- [PROMPT.md](PROMPT.md): autonomous Mac worker handoff prompt for Gate 0 and Gate 1 (post-design-approval).
-- [manifest.yaml](manifest.yaml): hardware profiles, budgets, preregistered seeds, and gate matrix.
-- [EXP-0007-HANDOFF.md](EXP-0007-HANDOFF.md): post-EXP-0007 scientific synthesis and constraints.
+- [SPEC.md](SPEC.md): primary question, falsification, north-star scope, binding decisions, phase authority, hypotheses (H0–H6), and stopping rules.
+- [WORLD.md](WORLD.md): 2-region containment/occlusion world, independent `TraceOracle`, exact mechanics, blockwise unannounced A/B revisit, `G1`–`G4` golden fixtures, and leak tests.
+- [STUDENT.md](STUDENT.md): complete durable state tuple `S`, separated `LearnerSnapshot` vs `RunnerCheckpoint`, `T-BPTT=8` pre-revelation chronology, `±5%` parameter matching, and baselines.
+- [MEASUREMENT.md](MEASUREMENT.md): locked Gate 0 thresholds, two-mode evaluation (`probe_live` + clone rollouts), separated resets, OS restart test, transplant pilot, and disjoint seeds.
+- [WORKPACKAGES.md](WORKPACKAGES.md): Gate 0 (`WP-00`/`01`) and Gate 1 (`WP-02`/`03`) deliverables, commands, and hard stop rules.
+- [PROMPT.md](PROMPT.md): autonomous Mac worker handoff prompt scoped strictly to **Gate 0 (`WP-00` & `WP-01`)** post-design-merge.
+- [manifest.yaml](manifest.yaml): hardware profiles, locked Gate 0 criteria, disjoint seed sets, and gate matrix.
+- [EXP-0007-HANDOFF.md](EXP-0007-HANDOFF.md): post-EXP-0007 synthesis and constraints.
 - [REVIEW.md](REVIEW.md): Principal Researcher critical review checklist and misleading-positive failure modes.
-- [TEACHER.md](TEACHER.md): deferred Gate 4 sparse local LLM teacher / semantic bridge protocol (`oMLX`/Qwen or Ollama).
-- [SCALING.md](SCALING.md): deferred Gate 5 extrapolation ladder and anti-shortcuts.
-- [PRIOR_ART.md](PRIOR_ART.md): literature and prior SynapticContinuum experiments (EXP-0001–0007).
-- [REPORT.md](REPORT.md): **NOT RUN** until empirical evidence exists.
+- [TEACHER.md](TEACHER.md) (Gate 4 deferred), [SCALING.md](SCALING.md) (Gate 5 deferred), [PRIOR_ART.md](PRIOR_ART.md), [REPORT.md](REPORT.md) (**NOT RUN**).
 
 No implementation or execution is authorized until Principal Researcher design review is complete and PR #16 is merged. Source of truth: [../../EXPERIMENTATION.md](../../EXPERIMENTATION.md) and [../../FOUNDATIONS.md](../../FOUNDATIONS.md).

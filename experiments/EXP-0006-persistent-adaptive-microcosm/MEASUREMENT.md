@@ -1,79 +1,98 @@
-# EXP-0006 — Longitudinal Measurement, Reset Ablations, Interventions, and Statistical Protocol
+# EXP-0006 — Longitudinal Measurement, Evaluation Modes, Reset Ablations, and Statistical Protocol
 
-**Status: DESIGN ONLY / NOT RUN (refreshed 2026-12-03 for Gate 0 & Gate 1).**
-This experiment cannot be judged from a final-score bar chart, an activity plot, or short reset trials. Every claim requires **chronological trajectory evidence**, matched-information baselines, non-mutating held-out probes, and boundary-aligned causal interventions. No empirical data exist yet.
+**Status: DESIGN ONLY / NOT RUN (refreshed 2026-12-03; B1–B4 review corrections applied).**
+Every claim requires **chronological trajectory evidence**, matched-information baselines, exact non-mutating evaluation isolation, and boundary-aligned causal interventions. No empirical data exist yet.
 
-## 1. Gate 0 Evaluation Protocol (Sanity, Leakage, and Learnability)
+## 1. Locked Quantitative Gate 0 Pass/Fail Criteria (B4)
 
-Before any Gate 1 lifetime run is authorized, Gate 0 executes a bounded `< 5 minute` verification suite:
-1. **World & Oracle Unit Suite:** Golden examples `G1`, `G1b`, `G2`, `G3` (see [WORLD.md](WORLD.md)); exhaustive small-state invariant checks (acyclicity, conservation, no teleport, deterministic ordering); impossible-action rejection.
-2. **Deliberately Failing Leak Suite:** Confirms test harness catches and fails injected `parent_id` leaks, seed-only template collisions, mutating `probe()` implementations, and transductive normalization.
-3. **Learnability Sanity (`S0` and `S1`, 1–3 screening seeds):** Run `B0_oracle`, `B1_memoryless`, `B2_symbolic`, and `B3_gru_online` on short occluded containment streams (`N=3` and `N=5`).
-   - **Pass criterion:** `B1_memoryless` remains near chance on occluded carry probes; `B3_gru_online` reliably learns occluded containment above chance and approaches `B2_symbolic` on held-out `S1` templates; zero state-hash mutation on `probe()`.
-   - **Abort criterion:** If `B1_memoryless` solves occluded probes (leakage/trivial world) or `B3_gru_online` fails basic containment (broken observation/feedback), **STOP** and fix/amend the world before proceeding to Gate 1.
+Before Gate 0 is declared PASS (and before any Gate 1 authorization is requested), Gate 0 executes a bounded `<= 5 minute` verification suite on **validation seeds `[101, 103, 107]`**:
+1. **World, `TraceOracle` & Leak Suites:** All golden fixtures (`G1`, `G1b`, `G2`, `G3`, `G4_same_frame`), state invariants, `TraceOracle` fuzz parity, and deliberately failing leak/chronology tests pass (`0` failures).
+2. **Contract Parity:** `probe()` state-hash mutation = `0`; `snapshot()/restore()` bit-exact on CPU and `max_abs_diff <= 1e-5` on MLX (including `>= 50` post-resume updates).
+3. **Locked Quantitative Learnability Thresholds (Balanced Binary Hard Paired `S1` Validation Subset, `>= 200` occluded-carry queries/seed, 50/50 class balance, `d >= 8` distractors):**
+   - Must hold on **every** validation seed in `[101, 103, 107]` (reported per-seed and mean; thresholds locked before scoring; any adjustment requires explicit logged rationale before results):
+     - `B1_memoryless` balanced accuracy **`<= 0.55`** per seed (mean `<= 0.53`).
+     - `B1_time_only` balanced accuracy **`<= 0.55`** per seed (verifies no timestamp/schedule shortcut).
+     - `B3_gru_online` balanced accuracy **`>= 0.70`** per seed (mean `>= 0.75`).
+     - Absolute gap `B3_gru_online - B1_memoryless` **`>= 0.15`** per seed.
+   - **Separate Chance & Ceilings:** Report `random_chance = 0.50`, `B2_symbolic` observable-information ceiling (require `>= 0.85` on `S1`), and `B0_oracle` privileged hidden-state ceiling as separate rows. Never conflate `B0_oracle` with the observable ceiling.
+   - **Abort rule:** If any criterion fails, **STOP**, diagnose the world/feedback/baseline bug, and do not proceed to Gate 1.
 
-## 2. Gate 1 Chronological Lifetime Schedule
+## 2. Two-Mode Evaluation Protocol (B1 — Resolving Held-Out Underdetermination)
 
-Gate 1 tracks **ONE continuously maintained learner instance** per independent seed across a single chronological stream (provisional counts below; exact counts pre-locked in `configs/locked_plan.yaml` after Gate 0 smoke):
+Every checkpoint evaluation cleanly separates two distinct measurement outcomes — never querying a live checkpoint directly with unknown held-out world entities:
 
-| Phase | Provisional Length | World Regime | Scientific Measurement Target |
-|---|---:|---|---|
-| **Phase A** | `~1,000` obs | Rule A (standard carry), occlusion, gaps `d in {0, 8, 32}` | Initial acquisition AUC, compositional transfer on disjoint Rule A templates |
-| **Phase B** | `~1,000` obs | Unannounced shift to Rule B (tagged carrier drops contents on `MOVE`) | Adaptation lag (obs to cross `0.70` balanced acc on Rule B), resistance to anchoring vs last-event copying |
-| **Phase C** | `~5,000` obs | Interference, mixed contexts, partial cues, new entity appearances, delayed consequences, occasional hidden moves | Long-horizon stability, memory retention under interference, calibration under partial observability |
-| **Phase D** | `~3,000` obs | Disjoint novel compositions (depth 2, unseen pairs) + explicit revisit to Rule A and Rule B contexts | Catastrophic forgetting of Rule A, recovery speed on A revisit, novel compositional transfer |
+### Mode A — Live-State Retention Probes (`probe_live`)
+- Queries the live learner on entities with **known observable history in the current lifetime** (especially delayed occluded queries after `d >= 8` intervening events).
+- Oracle labels are evaluator-only; `entity_refs` uses `(appearance_vec, coarse_type)` only.
+- **Invariant:** `sha256(student.snapshot())` before and after `probe_live` MUST be identical.
 
-### Non-Mutating Periodic Probe Checkpoints
-At predeclared cumulative observation checkpoints `obs = [0, 100, 250, 500, 1000, 1250, 1500, 2000, 3500, 5000, 7000, 8500, 10000]`:
-- Snapshot state hash `H_before = sha256(student.snapshot())`.
-- Evaluate read-only `student.probe()` on three frozen held-out panels (disjoint causal templates and appearance pools, **zero** feedback applied):
-  1. `panel_A`: held-out Rule A occluded containment & direction asymmetry
-  2. `panel_B`: held-out Rule B contradictory-carry & delayed revision
-  3. `panel_transfer`: held-out unseen entity pairs, role permutations, and depth-2 nesting
-- Assert `sha256(student.snapshot()) == H_before` (strictly non-mutating).
+### Mode B — Independent Frozen Held-Out Scenario Rollouts (`eval_heldout_panels`)
+- Each held-out scenario `s` in `panel_A`, `panel_B`, and `panel_transfer` is a sealed tuple `(obs_prefix: list[ObservationEvent], query_type, entity_refs, oracle_label, bayes_obs_posterior)` containing the complete legal observation prefix (including initial appearance references) and **zero** hidden oracle initial state.
+- **Isolation & Clone Discard Protocol:** For each scenario `s`:
+  1. `snap_live = student.snapshot()`; `H_before = sha256(snap_live)`.
+  2. Instantiate an isolated clone `clone = restore(snap_live)` (in an isolated evaluator boundary with zero shared mutable state, RNG, replay buffer, or `norm_state`).
+  3. **Clone Working-State Initialization:**
+     - **Primary standardized transfer (`clone_reset_transient`):** Reset transient working buffers (`clone.h = 0, clone.E = 0, clone.B_bptt = empty, clone.P_pending = empty`) while retaining durable learned state (`m, p, W, M_ep` according to the arm).
+     - **Optional secondary transfer (`clone_carried_state`):** Retain `clone.h` from `snap_live` (logged separately to test live-working-state interference).
+  4. **Prefix Plasticity Policy (Zero `feedback()` Calls):**
+     - **Primary frozen durable-knowledge transfer:** Freeze `W`, `theta_opt`, local plastic weights `p`, `M_ep` writes, and `norm_state` during `s.obs_prefix`; permit ordinary working-state updates (`h`, `m`) across `s.obs_prefix`.
+     - **Optional zero-feedback adaptation arm:** Explicitly labeled separate arm allowing unsupervised local plasticity `p` during `s.obs_prefix` (still zero feedback labels). Any test supplying feedback labels is a separate adaptation test, never frozen transfer.
+  5. Feed `s.obs_prefix` via `clone.observe(...)`, call `clone.probe(s.query_type, s.entity_refs)`, record logits, and **discard `clone`**.
+  6. Assert `sha256(student.snapshot()) == H_before` (zero live mutation).
+- **Unknown-identity calibration fixture:** Include scenarios querying an `appearance_vec` never observed in `obs_prefix`; verify calibrated near-prior entropy rather than hallucinated relations.
 
-## 3. Primary Metrics & Anti-Shortcut Diagnostics
+## 3. Gate 1 Chronological Lifetime Schedule & Predeclared Primary Endpoints (B2, B4)
 
-For every checkpoint and independent trajectory seed, compute:
-1. **Balanced Accuracy & Probabilistic Calibration:** Balanced accuracy, cross-entropy (NLL), and Brier score on `panel_A`, `panel_B`, and `panel_transfer`, alongside chance and `B0_oracle` ceiling.
-2. **Head-to-Head Learning Curve AUC:** Area under balanced accuracy and negative log-loss curves vs. cumulative experienced observations (not wall-clock time).
-3. **Adaptation Lag (`L_adapt`):** Cumulative observations after the Phase A→B transition required to reach a predeclared held-out `panel_B` threshold (`>= 0.70` balanced accuracy, or `unreachable` if never crossed).
-4. **Catastrophic Forgetting (`F_A`) & Recovery (`R_A`):**
-   - `F_A = acc(panel_A at end of Phase A) - acc(panel_A at end of Phase B / Phase C)`.
-   - `R_A` = observations in Phase D revisit required to recover `>= 90%` of pre-shift `panel_A` accuracy.
-5. **Posterior Correction vs. Last-Event Copying Diagnostic (Lesson from EXP-0007 H6):**
-   - Explicitly separate probes where the most recent visible event directly names the target entity from **delayed occluded probes** where the target has been occluded across `d >= 8` intervening distractor events.
-   - Report accuracy on both subsets separately; a learner that only copies the last visible event/label will fail delayed occluded probes and will be flagged as a shortcut.
-6. **Resource & Cost Accounting (Pareto, Not Success):** Total FLOPs/MACs, online gradient steps, local plastic steps, replay draws, model parameter bytes, explicit episodic memory bytes (`M_ep`), wall-clock time (train and probe), and peak process RSS.
-7. **Explanatory Dynamics (Diagnostic Only, Never Success Metrics):** `h`/`m`/`p` norm, effective rank, weight/plasticity drift, update counts, and NaN/divergence flags.
+Gate 1 runs ONE continuously maintained from-scratch learner per seed across blockwise unannounced phases (jittered `±15%` per seed; exact config committed in `configs/locked_plan.yaml` before screening):
+- **Phase A (`~1,000 ± 15%` obs):** Rule A.
+- **Phase B (`~1,000 ± 15%` obs):** Unannounced shift to Rule B.
+- **Phase C (`~5,000 ± 15%` obs):** Rule B + distractors, delayed gaps, boundary entity introductions, and occasional hidden moves.
+- **Phase D (`~3,000 ± 15%` obs):** Block `D1` (`~1,500 ± 15%` obs, unannounced Rule A revisit) → Block `D2` (`~1,500 ± 15%` obs, unannounced Rule B revisit + novel compositions).
 
-## 4. Mandatory Gate 1 State-Reset, Interruption, and Replay Ablations
+**Predeclared Primary Confirmatory Endpoints (2):**
+1. **Delayed-Occluded Rule A Retention (`F_A_delayed`):** Balanced accuracy on `panel_A` delayed occluded probes (`d >= 8` distractors) at end of Phase C and during Block D1 revisit, plus forgetting delta `acc(end Phase A) - acc(end Phase C)`.
+2. **Delayed-Occluded Rule B Adaptation (`AUC_B_delayed` & `L_adapt`):** Area under the post-evidence `panel_B` delayed-occluded balanced accuracy curve across Phase B, plus observations to cross `>= 0.70` (`unreachable` recorded intact, never dropped).
 
-On the **exact same seeded chronological world streams**, run paired comparator arms:
+**Secondary / Diagnostic Metrics:**
+- `panel_transfer` unseen-appearance / depth-2 balanced accuracy, cross-entropy (NLL), and Brier calibration (including pre-evidence / irreducibly ambiguous probes scored strictly against `B_bayes_obs`).
+- Block D1 recovery speed (`R_A`).
+- **Last-event copying diagnostic:** Separate immediate-cue probes from delayed occluded probes (`d >= 8`).
+- **Full compute & memory Pareto accounting:** `|W|`, `|p|`, `bytes(h, m, p, E)`, `bytes(M_ep)`, `forward_macs_obs`, `forward_macs_bptt`, `backward_macs`, `plastic_macs`, `bptt_seq_evals`, wall time, and peak RSS.
 
-| Arm | What Is Reset / Modified | Scientific Purpose |
-|---|---|---|
-| `uninterrupted_lifetime` | Nothing reset across Phases A→D | Primary persistent-learner condition |
-| `reset_fast_h_retain_weights` | Reset `h = 0` at phase boundaries (and periodic intervals); retain `m, p, W, theta_opt, M_ep` | Isolates contribution of fast working state vs slow/plastic/weight memory |
-| `reset_slow_m_retain_weights` | Reset `m = 0` at phase boundaries; retain `h, p, W, theta_opt, M_ep` | Tests whether slow state `m` actually carries cross-phase utility |
-| `reset_plastic_opt_retain_memory` | Reset `p, E, theta_opt` at phase boundaries; retain `W` and allowed `M_ep` | Isolates local plasticity & optimizer momentum from durable weights |
-| `full_reset` | Reinitialize `h, m, p, W, theta_opt, M_ep, E` at each phase boundary | Measures whether lifetime continuity helps or hurts (negative transfer) vs fresh start |
-| `bounded_replay` vs `oracle_replay` | `B4_gru_replay` (bounded strong eviction) vs `B4_oracle_replay` (unbounded balanced replay) | Bounds how much forgetting is solvable by replay alone |
-| `exact_crash_resume` | Kill process and reload from `snapshot()` at predeclared ticks (`obs = 500, 1500, 4000, 8000`) | Verifies H6 exact state/optimizer/RNG/cursor parity vs uninterrupted run |
-| `sim_pause` vs `hidden_world_advance` | Compare wall-clock pause (sim tick halted, zero drift) against observation gap where hidden world advances unseen | Separates clock-halt engineering reliability from partial-observability inference |
+## 4. Separated Reset Ablations & OS Process-Restart Test (B3)
 
-## 5. Boundary-Aligned Causal Interventions (Gate 1 Pilot & Gate 2 Expansion)
+Every reset arm executes at the **exact pre-step boundary** immediately after phase-end `probe()` and before the first `observe()` of the next phase. **Anti-reintroduction rule:** Any reset of `h`, `m`, `p/E`, or `W` MUST simultaneously clear `B_bptt` and invalidate `P_pending` (`full_reset` also resets `norm_state`) so pre-reset states cannot leak back into `W` or `p` on the next `feedback()`.
 
-Following EXP-0007's H7 state-boundary lesson, every state intervention MUST satisfy:
-1. **Exact State-Boundary Alignment:** Capture and inject candidate state components `(h, m, p, M_ep)` at the **exact same pre-step boundary** `t_iv` (before `observe(t_iv)`). Verify **self-transplant parity** (`donor = self` yields `max_abs_diff < 1e-5` on all downstream logits).
-2. **Matched Future Stream & Sham Control:** After intervening at `t_iv`, continue both intervened and control clones through the **exact same future external observation stream** with zero hidden-world modification. Include `I0_sham` (snapshot + identical re-injection, expected delta = `0.000`).
-3. **Multi-Offset Downstream Consequences:** Measure paired prediction flip rate, mean `|delta_logit|`, and held-out NLL change at offsets **`k = 1, 2, 8, 32`** steps after `t_iv` (not merely immediate `k=0` readout sensitivity). An effect that vanishes by `k=1..2` is reported as **transient propagation only**, not durable causal memory.
+| Arm | What Is Reset | What Is Retained | Attribution Target |
+|---|---|---|---|
+| `uninterrupted_lifetime` | Nothing | Full `S` | Primary continuous learner |
+| `reset_fast_h` | `h=0`, `B_bptt`, `P_pending` | `m, p, E, W, theta_opt, M_ep, norm_state` | Fast working state vs durable state |
+| `reset_slow_m` | `m=0`, `B_bptt`, `P_pending` | `h, p, E, W, theta_opt, M_ep, norm_state` | Cross-phase utility of slow state `m` |
+| `reset_plastic_p_E` | `p=0, E=0`, `B_bptt`, `P_pending` | `h, m, W, theta_opt, M_ep, norm_state` | Local plasticity/eligibility causality (separated from optimizer!) |
+| `reset_opt` | `theta_opt` reinit, `B_bptt`, `P_pending` | `h, m, p, E, W, M_ep, norm_state` | Online optimizer momentum causality |
+| `reset_W_only` | `W, theta_opt` reinit, `B_bptt`, `P_pending` | `h, m, p, E, M_ep, norm_state` | Learned weights vs local plastic/working/episodic memory |
+| `frozen_W` (`S_frozen_weights`) | `eta_W = 0` from `t=0` (optional `S_frozen_W_postA` post-Phase A) | `h, m, p, E` active | Adaptation without weight gradients |
+| `full_reset` | Full `S` reinit (incl. `norm_state`) | Nothing | Lifetime continuity vs fresh start |
+| `exact_crash_resume` | **Actual OS subprocess exit & reload** from `RunnerCheckpoint` at `obs = [500, 1500, 4000, 8000]` | Full `RunnerCheckpoint` | Verified across `>= 50` post-resume `observe`/`feedback`/`probe` steps (CPU bit-exact; MLX `<= 1e-5` on logits & `UpdateRecord`) |
+| `sim_pause` vs `hidden_world_advance` | Wall-clock pause (sim clock halted) vs unseen exogenous world advance | Full `S` | Clock-halt reliability vs partial-observability inference |
 
-*(Gate 3 silent-evolution controls — independently varying observation gap `d in {0, 8, 32, 128}` and internal steps `k in {0, 1, 8, 32, 128}` against freeze, analytical decay, noise, and equal-compute replay — are deferred until Gate 3 is authorized.)*
+## 5. Boundary-Aligned State-Transplant Pilot (Gate 1 Elementary Pilot; B3)
 
-## 6. Statistical Protocol & Reporting Discipline
+- **Donor selection:** Capture donor and recipient at the **exact same pre-step boundary** (`before observe(t_iv)`), within the **same phase** and **matched visible frame / query context** at `t_iv`, differing strictly in **prior occluded history** (e.g., Donor observed `PUT(X0, C0)` before occlusion; Recipient observed `PUT(X1, C0)`).
+- **Arms on identical future external stream `obs_{t_iv .. t_iv+32}` (zero query-label leakage):**
+  1. `I0_sham` (donor = self; verified `max_abs_diff < 1e-5`, flip rate `0.0`).
+  2. `I1_irrelevant_donor` (donor differs only in an occluded distractor unrelated to the queried target; tests specificity).
+  3. `I2_counterfactual_donor` (donor has opposite occluded target history; component-isolated `h`-only, `m`-only, `p`-only transplants).
+- **Outcomes at `k = 1, 2, 8, 32`:** Report **directional counterfactual flip rate** (flips toward donor's occluded belief, not random breakage), `|delta_logit|`, and held-out NLL delta.
 
-- **Independent trajectories only:** Screening uses **3** independent whole-lifetime seeds `[11, 23, 37]`; confirmatory uses **5** independent whole-lifetime seeds `[11, 23, 37, 41, 53]`; tuning uses `[101, 103]` strictly on validation templates. Never pool correlated checkpoints from one trajectory as independent samples.
-- **Uncertainty quantification:** Report per-seed values, mean ± std, and paired differences (`S_persistent - B3_gru_online`, `S_persistent - B4_gru_replay`) with bootstrap 95% confidence intervals over **seeds**.
-- **Provenance:** Log git SHA, dirty flag, hardware/OS/Python/NumPy/MLX versions, exact CLI command, split hashes, world stream hashes, online update logs, and checkpoint SHA-256 digests. Store compact JSON/CSV aggregates (`<= 1 MiB` per file) in `runs/<run-id>/`; keep bulky checkpoints outside Git under `$SC_ARTIFACT_ROOT/EXP-0006/<run-id>/`.
-- **Negative results intact:** If `B3_gru_online` or `B4_gru_replay` matches or outperforms `S_persistent`, report the full paired evidence honestly without post-hoc hypothesis rewriting.
+## 6. Disjoint Seeds, Descriptive 5-Seed Framing & Provenance (B4)
+
+- **Strictly disjoint whole-trajectory seed sets (zero overlap):**
+  - Gate 0 / Tuning / Validation: `[101, 103, 107]` (validation templates only)
+  - Gate 1 Screening: `[11, 23, 37]` (3 independent lifetimes)
+  - Gate 1 Confirmatory (untouched): `[41, 53, 61, 67, 71]` (5 **strictly disjoint** independent lifetimes)
+  - Sealed held-out panel world seeds: `[211, 223, 227, 229, 233]` (generated once via `split_manifest.json` SHA-256 without inspection)
+- **Exploratory demotion rule:** Reusing screening seeds `[11, 23, 37]` in final aggregates or modifying `configs/locked_plan.yaml` after screening MUST be logged in `AMENDMENTS.md` and tagged `EXPLORATORY` in `metrics.json` and `REPORT.md`.
+- **Descriptive 5-seed framing & anti-equivalence rule:** Five trajectories constitute a **small descriptive pilot**, not a high-powered equivalence test. Report all 5 per-seed values, paired differences `Delta_i`, mean/median, min–max, sign count (e.g., `4/5`), and descriptive bootstrap 95% CI over seeds. **Never** claim equivalence from nonsignificance (state *"inconclusive / no consistent advantage observed"*).
+- **Missing/failed arms:** Every predeclared arm/seed MUST appear in `metrics.json` and `REPORT.md` with status (`COMPLETED | FAILED_DIVERGED | ABORTED_BUDGET | NOT_RUN`), failure step, and explicit denominator (`k/5`). No post-hoc selection of winning checkpoints or memory policies.
+- **Clean committed SHA requirement:** Official Gate 0 and Gate 1 runs MUST abort if `git status --porcelain != ""` (`git_dirty: false`) unless `--allow-dirty-exploratory` is passed (which forces `EXPLORATORY_DIRTY`). Every run emits `runs/<run-id>/manifest_run.json` containing the 40-char `git_sha`, exact CLI command, `locked_plan.yaml` SHA-256, `split_manifest.json` SHA-256, per-seed stream hashes, external `$SC_ARTIFACT_ROOT` checkpoint SHA-256 manifest, and hardware/OS/Python/NumPy/MLX versions.
