@@ -1,0 +1,8 @@
+build/
+*.o
+*.d
+*.bin
+*.ckpt
+*.tmp
+*.jsonl
+*.log

@@ -1,0 +1,18 @@
+{
+  "gate": "T0_HARD_PREFLIGHT",
+  "all_passed": true,
+  "elapsed_sec": 0.290848,
+  "checks": [
+    {"name":"T0.1a_SEPRS_analytic_and_pool_parity","passed":true,"detail":"hazard_clock_err=1.32421e-12 pool_O1_vs_ON_err=4.16334e-17 norm0_ok=1"},
+    {"name":"T0.1b_HPF_gradient_flow_Lyapunov","passed":true,"detail":"PI_2node_F: 0.0021908->7.50059e-05 (mono=1), rand16_F: 2.84571->0.212178 (mono=1)"},
+    {"name":"T0.1c_C3_exact_mass_and_energy_conservation","passed":true,"detail":"n_exec=100000 dM=0 E_tot=18.7139/8192 prov_ok=1"},
+    {"name":"T0.2_Fixture1_all_zero_absorbing","passed":true,"detail":"seprs=1 hpf=1 c3=1"},
+    {"name":"T0.2_Fixture2_nonzero_slow_or_future_no_false_extinction","passed":true,"detail":"hpf_E=1 hpf_noise=1 seprs_trace=1 seprs_m1=1"},
+    {"name":"T0.2_Fixture3_deterministic_static_cycle_triggers","passed":true,"detail":"period=1"},
+    {"name":"T0.2_Fixture4_visible_cycle_with_drifting_W_no_trigger","passed":true,"detail":"correctly_rejected_false_cycle=1"},
+    {"name":"T0.2_Fixture5_C3_diffusion_and_empty_Vin_future_OBS","passed":true,"detail":"neighbor_diff=1 empty_Vin_future_OBS=1"},
+    {"name":"T0.2_Fixture6_monitor_disabled_bit_exact_parity","passed":true,"detail":"seprs=1 hpf=1 c3=1"},
+    {"name":"T0.3_live_2proc_OS_atomic_restart_parity","passed":true,"detail":"seprs=1 hpf=1 c3=1"},
+    {"name":"T0.4_Tier1_surrogate_separate_fit300_test300","passed":true,"detail":"heldout_test_FP(out of 300): seprs=1 (C=10.8148,KL=0.0328175), hpf=1 (C=15.1252,KL=0.0224469), c3=1 (C=9.62439,KL=0.0424115)"}
+  ]
+}

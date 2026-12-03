@@ -1,0 +1,18 @@
+{
+  "host": "Apple_M5_Pro_18core_64GiB",
+  "per_point_sec": 8,
+  "rows": [
+    {"substrate":"seprs","N_or_V":10000,"W":1,"wall_sec":8.28509,"total_exec":23379216,"agg_exec_per_sec":2.82184e+06,"per_worker_exec_per_sec":2.82184e+06,"peak_total_rss_gib":0.0943909},
+    {"substrate":"seprs","N_or_V":10000,"W":6,"wall_sec":8.3457,"total_exec":98999547,"agg_exec_per_sec":1.18623e+07,"per_worker_exec_per_sec":1.97706e+06,"peak_total_rss_gib":0.448013},
+    {"substrate":"seprs","N_or_V":10000,"W":12,"wall_sec":8.27848,"total_exec":175400286,"agg_exec_per_sec":2.11875e+07,"per_worker_exec_per_sec":1.76562e+06,"peak_total_rss_gib":0.971451},
+    {"substrate":"seprs","N_or_V":10000,"W":18,"wall_sec":8.37135,"total_exec":247999249,"agg_exec_per_sec":2.96248e+07,"per_worker_exec_per_sec":1.64582e+06,"peak_total_rss_gib":1.35019},
+    {"substrate":"hpf","N_or_V":1000,"W":1,"wall_sec":8.18684,"total_exec":339869130,"agg_exec_per_sec":4.15141e+07,"per_worker_exec_per_sec":4.15141e+07,"peak_total_rss_gib":0.00360107},
+    {"substrate":"hpf","N_or_V":1000,"W":6,"wall_sec":8.20634,"total_exec":1909010985,"agg_exec_per_sec":2.32626e+08,"per_worker_exec_per_sec":3.8771e+07,"peak_total_rss_gib":0.0217743},
+    {"substrate":"hpf","N_or_V":1000,"W":12,"wall_sec":8.14931,"total_exec":3629950034,"agg_exec_per_sec":4.4543e+08,"per_worker_exec_per_sec":3.71192e+07,"peak_total_rss_gib":0.0436096},
+    {"substrate":"hpf","N_or_V":1000,"W":18,"wall_sec":8.19147,"total_exec":5028991882,"agg_exec_per_sec":6.1393e+08,"per_worker_exec_per_sec":3.41072e+07,"peak_total_rss_gib":0.0652008},
+    {"substrate":"c3","N_or_V":64,"W":1,"wall_sec":8.1747,"total_exec":2629561,"agg_exec_per_sec":321671,"per_worker_exec_per_sec":321671,"peak_total_rss_gib":0.00334167},
+    {"substrate":"c3","N_or_V":64,"W":6,"wall_sec":8.21637,"total_exec":13767603,"agg_exec_per_sec":1.67563e+06,"per_worker_exec_per_sec":279272,"peak_total_rss_gib":0.0204468},
+    {"substrate":"c3","N_or_V":64,"W":12,"wall_sec":8.13627,"total_exec":25998151,"agg_exec_per_sec":3.19534e+06,"per_worker_exec_per_sec":266278,"peak_total_rss_gib":0.0415955},
+    {"substrate":"c3","N_or_V":64,"W":18,"wall_sec":8.21172,"total_exec":37075110,"agg_exec_per_sec":4.5149e+06,"per_worker_exec_per_sec":250828,"peak_total_rss_gib":0.0627289}
+  ]
+}

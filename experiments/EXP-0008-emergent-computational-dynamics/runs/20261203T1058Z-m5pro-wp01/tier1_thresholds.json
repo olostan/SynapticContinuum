@@ -1,0 +1,6 @@
+{
+  "method": "separate_fit300_test300_max_over_window_2step_persistence",
+  "seprs": {"cusum_thresh":10.8148,"kl_thresh":0.0328175,"test_fp_joint":1,"n_test":300},
+  "hpf": {"cusum_thresh":15.1252,"kl_thresh":0.0224469,"test_fp_joint":1,"n_test":300},
+  "c3": {"cusum_thresh":9.62439,"kl_thresh":0.0424115,"test_fp_joint":1,"n_test":300}
+}
