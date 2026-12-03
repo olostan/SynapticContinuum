@@ -1,0 +1,24 @@
+# Evidence register — living, not a claim of EXP-0009 results
+
+## Prior work in repository
+- EXP-0008 PR #25 merged at 5dcb6fd4; [REPORT](../EXP-0008-emergent-computational-dynamics/REPORT.md), [WP-02 plan](../EXP-0008-emergent-computational-dynamics/WP_FOLLOWUP_02_PLAN.md), [PI corrective review](https://github.com/olostan/SynapticContinuum/pull/25#issuecomment-7383211388). WP-01 had early termination, ~0.56% C³ compute share, inflated interaction count from diffusion and free rho baseline, insufficiently matched controls. Preserve original provisional findings.
+- [EXP-0007 report](../EXP-0007-semantic-inheritance/REPORT.md): raw feature transfer did not demonstrate generalizable advantage; within-episode associative adaptation is not durable learning; recurrence degraded. Ground-truth-factor baseline had asymmetric inputs; larger model exploratory results improved but no established transfer benefit. Inheritance needs causal and capacity/data-matched validation.
+
+## WP-02 live reports from owner/parent conversation (2026-12-03; PROVISIONAL)
+Not checked against live source/checkpoint files by PI for this charter. Executor should reconcile with eventual final WP-02 PR rather than treating numbers as verified. At ~2h, 53 segments/52 roots, 23.81 worker-hours; shares 31.53/33.60/34.87%, zero reported numeric/drop/mass violations. C³ ecological driven mean 1.82B SSA, 27.2B VM opcodes, 749.5M rewrites; shuffled comparable, causal harvest 7.82 vs 7.58 energy, no demonstrated sensory prediction advantage. No-copy: 32 survivors and 1 unique tape in aggregate report, low VM share. Later conversational update: ~54B opcodes and 1.49B rewrites per ecological trajectory; no-copy population reportedly declined from 38 to 25, with 24 all-zero NOP tapes and one eraser. STORE_PKT with zero register A was proposed as erasing mechanism; replication-enabled population reportedly enriched copy motifs, potentially low-work high-reproduction strategies. Distinguish mean vs specific lineage snapshot when reconciling; no proof of causal mechanism from aggregate. Do not claim exact counts as final or independently reproduced. 
+Lessons/hypotheses: erasure may be favored by primitives; explicit copy may crowd out other capabilities; local spatial refuges might allow recovery; low fuel or missing self-read can prevent de novo replication. Verify the VM revision before claiming exact limitations. Continued development is important even after apparent collapse.
+
+## External research anchors (verify versions and exact claims in design)
+- Agüera y Arcas, et al., [Computational Life: How Well-formed Self-replicating Programs Emerge from Simple Interaction](https://arxiv.org/abs/2406.19108), [HTML](https://arxiv.org/html/2406.19108v2). BFF pair interactions, spontaneous replication, zero-poisoning and succession, spatial locality, alternative instruction systems/pointer starts. Reference implementation and exact license/revision must be located by executor. Millions of encounters in illustrative runs are not a universal threshold or equivalent to VM opcodes.
+- [What Is Intelligence?](https://whatisintelligence.antikythera.org/) — developmental motivation, reproduction, autocatalysis, not evidence that C³-F will develop cognition.
+- Hofstadter, I Am a Strange Loop — simmballs as conceptual inspiration; no biological equivalence claim.
+- [Growing Neural Cellular Automata](https://distill.pub/2020/growing-ca/) — learned local update rules and regenerative morphology with external training, not spontaneous evolutionary cognition.
+- Flow-Lenia: mass-conservative continuous CA with spatially varying/evolving parameters; verify paper and exact implementation before use.
+- [Discovering sensorimotor agency in cellular automata using diversity search](https://pmc.ncbi.nlm.nih.gov/articles/PMC12577699/) — relevant sensorimotor dynamics, externally optimized, not our intrinsic selection.
+- [Emergent World Representations](https://arxiv.org/abs/2210.13382) — Othello model state and intervention evidence, limited domain.
+- [Linearity of Relation Decoding in Transformer Language Models](https://arxiv.org/abs/2308.09124) — some relational computations approximable by affine maps; not all model knowledge extractable.
+- Language Models Represent Space and Time — investigate exact paper, evidence of decodability vs causal use; not a proof of general world understanding.
+- Avida / evolution of complex features — investigate multilevel selection, stepping stones and reward confounds; do not assume externally rewarded Boolean tasks map to cognition.
+
+## EXP-0009 findings
+NOT RUN. Append entries with date, version, law/config hash, seed/lifetime and evidence path, observed facts vs interpretation vs hypothesis, counterexamples, review status, decisions. Never erase negative findings. 

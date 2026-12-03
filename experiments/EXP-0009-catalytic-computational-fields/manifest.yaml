@@ -1,0 +1,46 @@
+experiment: EXP-0009
+slug: catalytic-computational-fields
+status: DESIGN_ONLY_NOT_RUN
+assignment: WP-01-design
+branch: research/exp-0009-c3f
+authorization:
+  design_documents: true
+  read_only_discovery: true
+  implementation: false
+  profiling_or_simulation: false
+  model_download_or_extraction: false
+  paid_compute: false
+  merge: false
+  interfere_with_active_exp0008: false
+host:
+  intended: Apple M5 Pro 64 GB unified memory
+  discover_actual: true
+  reference: C++20 CPU
+  primary_scaling_backend: Metal compute
+  future_cuda: deferred_owner_approval
+execution_envelope_proposal:
+  status: requires_review_and_owner_authorization
+  total_wall_hours: [6, 8]
+  allocation_of_simulation_budget_provisional:
+    broad_exploration: 0.15
+    protected_deep_lifetimes: 0.70
+    diagnostic_interventions: 0.15
+  exact_variants_seeds_quotas: WP01_CAMPAIGN_design_pending
+  stop_on_stagnation: false
+  stop_reasons: [certified_absorbing, proven_full_state_cycle, invalid_numeric, resource_limit, administrative_deadline]
+  resume_full_state: required
+  analysis_reserve: required
+evidence:
+  status: NOT_RUN
+  per_root_summaries: required
+  source_binary_config_hashes: required
+  all_outcomes_including_censored: required
+  artifact_root: "$SC_ARTIFACT_ROOT/EXP-0009/<run-id>/"
+  max_git_artifact_mib: 1
+  max_git_evidence_per_run_mib: 5
+  bulk_artifacts_in_git: false
+review:
+  first: PI_scientific_design_review
+  execution_requires_separate_owner_launch: true
+  independent_critique: required
+  auto_merge: false
