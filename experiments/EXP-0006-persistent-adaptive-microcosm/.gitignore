@@ -1,0 +1,11 @@
+# Keep bulky local artifacts outside git
+runs/
+checkpoints/
+*.npz
+*.npy
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+__pycache__/
+.pytest_cache/

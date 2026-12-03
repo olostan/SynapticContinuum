@@ -1,0 +1,32 @@
+schema_version: 1
+experiment_id: EXP-0006
+gate: gate0_sanity
+eval_subset: S1_balanced_binary_hard_paired_d_ge_8
+validation_seeds: [101, 103, 107]
+num_pairs_per_seed: 100
+min_distractors: 8
+stream_episodes: 600
+
+b3_config:
+  d_h: 128
+  d_e: 32
+  tbptt_window: 8
+  lr: 0.002
+  weight_decay: 0.0001
+  clip_norm: 5.0
+  backend: cpu
+
+thresholds:
+  random_chance: 0.50
+  b1_memoryless_max_per_seed: 0.55
+  b1_memoryless_max_mean: 0.53
+  b1_time_only_max_per_seed: 0.55
+  b3_gru_online_min_per_seed: 0.70
+  b3_gru_online_min_mean: 0.75
+  min_gru_minus_memoryless_gap_per_seed: 0.15
+  b2_symbolic_min_per_seed: 0.85
+
+limits:
+  max_wall_seconds: 300
+  max_rss_gib: 24.0
+  max_git_artifact_mib: 1.0
