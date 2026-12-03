@@ -1,0 +1,481 @@
+[
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C1_RES_c3_r3_ecological_driven_M1_N64_s331/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "driven_M1",
+    "root_seed": 331,
+    "t_sim": 15822.9,
+    "n_executed": 1944914,
+    "n_vm_opcodes": 29071753,
+    "pop": 801,
+    "funded": 545,
+    "unique_tags": 636,
+    "unique_exact_tapes": 701,
+    "opcode_pct": {"NOP":21.13,"LOAD_A":9.19,"STORE_A":6.13,"LOAD_PKT":8.26,"STORE_PKT":7.57,"ADD":5.55,"XOR":8.45,"CMP_EQ":7.83,"JNZ":5.77,"EMIT":6.29,"COPY_SPLIT":13.83},
+    "top_programs": [
+      {"rank":1,"count":4,"frac_pct":0.50,"tag":"0xa0732441","mean_energy":0.115,"hex":"3e 00 00 00 e6 e6 35 59 6a 10 34 75 14 11 1f 32","asm":"@0:CMP_EQ(r0); @2:NOP; @3:NOP; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:EMIT; @7:LOAD_A(r2); @9:ADD(0x34); @11:CMP_EQ(r0); @13:XOR(0x1f); @15:XOR(0x3e)"},
+      {"rank":2,"count":3,"frac_pct":0.37,"tag":"0xd953ed2c","mean_energy":0.047,"hex":"00 00 00 38 0a d8 14 1d 06 62 3e bc 9f 92 11 34","asm":"@0:NOP; @1:NOP; @2:NOP; @3:LOAD_A(r2); @5:CMP_EQ(r0); @7:CMP_EQ(r2); @9:COPY_SPLIT; @10:CMP_EQ(r0); @12:ADD(0x92); @14:XOR(0x34)"},
+      {"rank":3,"count":3,"frac_pct":0.37,"tag":"0x594b815f","mean_energy":0.150,"hex":"00 00 00 99 d0 41 0c 46 31 1d 0a 09 0c b7 bf a9","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:LOAD_A(r2); @8:ADD(0x1d); @10:COPY_SPLIT; @11:EMIT; @12:LOAD_A(r3); @14:STORE_PKT; @15:STORE_PKT"},
+      {"rank":4,"count":3,"frac_pct":0.37,"tag":"0x4f30ac19","mean_energy":0.113,"hex":"00 00 00 a6 d0 ba 79 53 99 e8 f1 47 9c cb 80 c9","asm":"@0:NOP; @1:NOP; @2:NOP; @3:LOAD_A(r0); @5:COPY_SPLIT; @6:NOP; @7:XOR(0x99); @9:LOAD_A(r1); @11:ADD(0x9c); @13:ADD(0x80); @15:LOAD_PKT"},
+      {"rank":5,"count":3,"frac_pct":0.37,"tag":"0xd13d614f","mean_energy":0.177,"hex":"00 00 00 00 41 85 ab 65 e8 f3 33 67 c6 42 21 0e","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:COPY_SPLIT; @5:LOAD_A(r3); @7:STORE_A(r0); @9:LOAD_A(r3); @11:STORE_PKT; @12:NOP; @13:NOP; @14:NOP; @15:LOAD_PKT"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C1_RES_c3_r3_ecological_driven_M1_N64_s337/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "driven_M1",
+    "root_seed": 337,
+    "t_sim": 15671.558,
+    "n_executed": 1923566,
+    "n_vm_opcodes": 28791306,
+    "pop": 856,
+    "funded": 572,
+    "unique_tags": 617,
+    "unique_exact_tapes": 694,
+    "opcode_pct": {"NOP":19.71,"LOAD_A":10.42,"STORE_A":3.88,"LOAD_PKT":8.10,"STORE_PKT":4.92,"ADD":7.15,"XOR":5.43,"CMP_EQ":6.21,"JNZ":7.13,"EMIT":7.51,"COPY_SPLIT":19.55},
+    "top_programs": [
+      {"rank":1,"count":8,"frac_pct":0.93,"tag":"0x8bd6bce","mean_energy":0.118,"hex":"00 01 00 6f db 8e 73 19 79 8a ab db fe 29 a2 96","asm":"@0:NOP; @1:LOAD_A(r0); @3:LOAD_A(r3); @5:COPY_SPLIT; @6:ADD(0x19); @8:NOP; @9:XOR(0xab); @11:COPY_SPLIT; @12:LOAD_A(r1); @14:JNZ(+7)"},
+      {"rank":2,"count":7,"frac_pct":0.82,"tag":"0x576caa77","mean_energy":0.168,"hex":"00 00 00 00 fc 41 e9 78 c1 8c 61 55 c2 02 8e 38","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:STORE_A(r0); @8:XOR(0x8c); @10:EMIT; @11:JNZ(+3); @13:STORE_A(r2); @15:LOAD_A(r0)"},
+      {"rank":3,"count":5,"frac_pct":0.58,"tag":"0xb37766de","mean_energy":0.260,"hex":"01 00 2d a4 a4 66 2d d4 c3 15 6c dd 98 3c df 92","asm":"@0:LOAD_A(r0); @2:LOAD_A(r0); @4:COPY_SPLIT; @5:LOAD_PKT; @6:LOAD_A(r0); @8:JNZ(+6); @10:EMIT; @11:LOAD_A(r0); @13:ADD(0xdf); @15:LOAD_PKT"},
+      {"rank":4,"count":5,"frac_pct":0.58,"tag":"0x23a76956","mean_energy":0.105,"hex":"00 00 00 00 ff 66 15 15 c2 90 6c d6 98 0f d2 c5","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:STORE_A(r2); @6:COPY_SPLIT; @7:COPY_SPLIT; @8:CMP_EQ(r0); @10:EMIT; @11:ADD(0x98); @13:STORE_PKT; @14:LOAD_A(r1)"},
+      {"rank":5,"count":4,"frac_pct":0.47,"tag":"0x8f27ce82","mean_energy":0.087,"hex":"00 00 6c 41 db 8e 60 57 0e 1e 29 f1 04 e2 04 e8","asm":"@0:NOP; @1:NOP; @2:EMIT; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:JNZ(+8); @8:LOAD_PKT; @9:JNZ(+2); @11:COPY_SPLIT; @12:STORE_PKT; @13:XOR(0x04); @15:LOAD_A(r0)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C1_RES_c3_r3_ecological_driven_M1_N64_s347/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "driven_M1",
+    "root_seed": 347,
+    "t_sim": 15452.337,
+    "n_executed": 1895890,
+    "n_vm_opcodes": 28388873,
+    "pop": 856,
+    "funded": 556,
+    "unique_tags": 706,
+    "unique_exact_tapes": 735,
+    "opcode_pct": {"NOP":17.82,"LOAD_A":7.53,"STORE_A":7.69,"LOAD_PKT":5.88,"STORE_PKT":6.41,"ADD":10.60,"XOR":7.52,"CMP_EQ":6.00,"JNZ":6.72,"EMIT":6.21,"COPY_SPLIT":17.62},
+    "top_programs": [
+      {"rank":1,"count":5,"frac_pct":0.58,"tag":"0xa4018ec5","mean_energy":0.077,"hex":"00 b4 01 b6 57 36 25 6d ee 73 7d 27 57 76 25 6a","asm":"@0:NOP; @1:STORE_PKT; @2:LOAD_A(r2); @4:COPY_SPLIT; @5:COPY_SPLIT; @6:STORE_PKT; @7:COPY_SPLIT; @8:CMP_EQ(r3); @10:STORE_PKT; @11:XOR(0x57); @13:JNZ(+6); @15:CMP_EQ(r0)"},
+      {"rank":2,"count":4,"frac_pct":0.47,"tag":"0xcd8ed4a","mean_energy":0.203,"hex":"00 ba d0 a6 3c 3c d0 6d 23 73 27 27 3a de 70 75","asm":"@0:NOP; @1:COPY_SPLIT; @2:COPY_SPLIT; @3:LOAD_A(r0); @5:ADD(0xd0); @7:COPY_SPLIT; @8:STORE_A(r3); @10:XOR(0x27); @12:LOAD_PKT; @13:STORE_A(r0); @15:CMP_EQ(r0)"},
+      {"rank":3,"count":4,"frac_pct":0.47,"tag":"0x21528596","mean_energy":0.100,"hex":"00 00 00 57 83 83 00 f8 0f 42 8a 3e b5 f4 54 66","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:NOP; @7:XOR(0x0f); @9:NOP; @10:XOR(0x3e); @12:ADD(0xf4); @14:CMP_EQ(r2)"},
+      {"rank":4,"count":4,"frac_pct":0.47,"tag":"0x1e7d1e6f","mean_energy":0.112,"hex":"00 00 00 00 62 00 62 62 6f 4e 47 2c a1 e1 46 66","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:COPY_SPLIT; @5:NOP; @6:COPY_SPLIT; @7:COPY_SPLIT; @8:LOAD_A(r2); @10:ADD(0x2c); @12:CMP_EQ(r1); @14:STORE_PKT; @15:LOAD_PKT"},
+      {"rank":5,"count":3,"frac_pct":0.35,"tag":"0x48836bd8","mean_energy":0.090,"hex":"8a 8a 8a bc 0a 8d 54 ba c0 73 b4 61 34 1e ea 2e","asm":"@0:XOR(0x8a); @2:XOR(0xbc); @4:COPY_SPLIT; @5:EMIT; @6:CMP_EQ(r2); @8:ADD(0x73); @10:STORE_PKT; @11:EMIT; @12:JNZ(+7); @14:LOAD_PKT; @15:STORE_A(r2)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C1_RES_c3_r3_ecological_driven_M1_N64_s349/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "driven_M1",
+    "root_seed": 349,
+    "t_sim": 15545.008,
+    "n_executed": 1903902,
+    "n_vm_opcodes": 28554881,
+    "pop": 835,
+    "funded": 599,
+    "unique_tags": 684,
+    "unique_exact_tapes": 729,
+    "opcode_pct": {"NOP":19.91,"LOAD_A":8.76,"STORE_A":8.23,"LOAD_PKT":7.77,"STORE_PKT":7.18,"ADD":6.00,"XOR":5.86,"CMP_EQ":8.88,"JNZ":5.88,"EMIT":6.62,"COPY_SPLIT":14.90},
+    "top_programs": [
+      {"rank":1,"count":6,"frac_pct":0.72,"tag":"0x47756fac","mean_energy":0.116,"hex":"00 00 00 47 e0 e6 2f 33 95 7c a9 dc 9c f6 67 09","asm":"@0:NOP; @1:NOP; @2:NOP; @3:ADD(0xe0); @5:COPY_SPLIT; @6:LOAD_PKT; @7:CMP_EQ(r1); @9:LOAD_PKT; @10:STORE_PKT; @11:NOP; @12:STORE_A(r2); @14:STORE_PKT; @15:EMIT"},
+      {"rank":2,"count":4,"frac_pct":0.48,"tag":"0xba8e788f","mean_energy":0.066,"hex":"00 00 a4 5c 7d d0 df d0 be 87 58 29 04 c7 d0 d7","asm":"@0:NOP; @1:NOP; @2:COPY_SPLIT; @3:STORE_PKT; @4:STORE_PKT; @5:COPY_SPLIT; @6:LOAD_PKT; @7:COPY_SPLIT; @8:LOAD_PKT; @9:LOAD_PKT; @10:NOP; @11:JNZ(+5); @13:LOAD_A(r0); @15:XOR(0x00)"},
+      {"rank":3,"count":4,"frac_pct":0.48,"tag":"0x9dcfc161","mean_energy":0.244,"hex":"00 01 00 00 57 01 b7 44 a4 c5 1b aa c5 c8 2a 54","asm":"@0:NOP; @1:LOAD_A(r0); @3:NOP; @4:COPY_SPLIT; @5:LOAD_A(r3); @7:STORE_A(r0); @9:COPY_SPLIT; @10:ADD(0xaa); @12:COPY_SPLIT; @13:STORE_A(r2); @15:CMP_EQ(r0)"},
+      {"rank":4,"count":3,"frac_pct":0.36,"tag":"0xafcccc47","mean_energy":0.123,"hex":"21 b5 b5 d0 d0 2d af 13 bf 81 95 86 18 13 71 8b","asm":"@0:NOP; @1:ADD(0xb5); @3:COPY_SPLIT; @4:COPY_SPLIT; @5:LOAD_A(r3); @7:JNZ(+8); @9:JNZ(+6); @11:STORE_A(r0); @13:JNZ(+2); @15:CMP_EQ(r1)"},
+      {"rank":5,"count":3,"frac_pct":0.36,"tag":"0x4c6a5fd6","mean_energy":0.058,"hex":"00 00 00 d0 c3 00 ba 16 89 d0 18 24 1b c3 79 bf","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:JNZ(+1); @6:COPY_SPLIT; @7:NOP; @8:ADD(0xd0); @10:STORE_A(r0); @12:ADD(0xc3); @14:NOP; @15:STORE_PKT"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C1_c3_r3_ecological_driven_M1_N64_s307_seg3/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "driven_M1",
+    "root_seed": 307,
+    "t_sim": 50000000.000,
+    "n_executed": 6107218557,
+    "n_vm_opcodes": 91340136484,
+    "pop": 833,
+    "funded": 590,
+    "unique_tags": 646,
+    "unique_exact_tapes": 714,
+    "opcode_pct": {"NOP":22.00,"LOAD_A":11.14,"STORE_A":5.73,"LOAD_PKT":6.11,"STORE_PKT":5.27,"ADD":6.14,"XOR":7.71,"CMP_EQ":8.70,"JNZ":5.98,"EMIT":5.27,"COPY_SPLIT":15.96},
+    "top_programs": [
+      {"rank":1,"count":5,"frac_pct":0.60,"tag":"0xbd5269f9","mean_energy":0.129,"hex":"00 00 00 00 ba 11 17 2a 88 f5 f8 ee 8f 6d 4d 08","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:COPY_SPLIT; @5:XOR(0x17); @7:EMIT; @8:STORE_PKT; @9:LOAD_PKT; @10:XOR(0xee); @12:NOP; @13:COPY_SPLIT; @14:NOP; @15:JNZ(+1)"},
+      {"rank":2,"count":4,"frac_pct":0.48,"tag":"0xf66a9d0b","mean_energy":0.070,"hex":"00 00 00 00 00 6d 6d 18 cb 73 75 1b 90 9d d5 a4","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:COPY_SPLIT; @6:COPY_SPLIT; @7:STORE_A(r3); @9:ADD(0x75); @11:ADD(0x90); @13:LOAD_PKT; @14:STORE_PKT; @15:COPY_SPLIT"},
+      {"rank":3,"count":4,"frac_pct":0.48,"tag":"0xbc9d7fc8","mean_energy":0.277,"hex":"00 00 00 00 d0 af 43 b1 d3 93 8b b6 c8 09 76 f5","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:LOAD_A(r1); @8:STORE_A(r3); @10:CMP_EQ(r2); @12:STORE_A(r1); @14:JNZ(+6)"},
+      {"rank":4,"count":4,"frac_pct":0.48,"tag":"0xf387c39b","mean_energy":0.248,"hex":"00 00 17 17 78 78 78 a8 fb 37 77 eb 21 7f 70 03","asm":"@0:NOP; @1:NOP; @2:LOAD_A(r3); @4:COPY_SPLIT; @5:COPY_SPLIT; @6:COPY_SPLIT; @7:LOAD_PKT; @8:EMIT; @9:NOP; @10:EMIT; @11:STORE_PKT; @12:NOP; @13:XOR(0x70); @15:LOAD_PKT"},
+      {"rank":5,"count":4,"frac_pct":0.48,"tag":"0x114e9140","mean_energy":0.119,"hex":"00 e1 00 e1 c6 a5 6d 13 61 61 7a 1e fd 18 05 7c","asm":"@0:NOP; @1:ADD(0x00); @3:ADD(0xc6); @5:NOP; @6:COPY_SPLIT; @7:JNZ(+2); @9:EMIT; @10:LOAD_A(r2); @12:NOP; @13:STORE_A(r1); @15:LOAD_PKT"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C1_c3_r3_ecological_driven_M1_N64_s311_seg3/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "driven_M1",
+    "root_seed": 311,
+    "t_sim": 49875335.212,
+    "n_executed": 6092249043,
+    "n_vm_opcodes": 91112106630,
+    "pop": 889,
+    "funded": 591,
+    "unique_tags": 662,
+    "unique_exact_tapes": 720,
+    "opcode_pct": {"NOP":19.40,"LOAD_A":11.36,"STORE_A":5.53,"LOAD_PKT":6.66,"STORE_PKT":5.78,"ADD":5.66,"XOR":8.17,"CMP_EQ":8.07,"JNZ":8.44,"EMIT":5.70,"COPY_SPLIT":15.23},
+    "top_programs": [
+      {"rank":1,"count":10,"frac_pct":1.12,"tag":"0x9f1aaf4e","mean_energy":0.078,"hex":"00 00 00 af af af c1 57 fb 54 21 43 11 d7 6e f7","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:XOR(0x57); @8:EMIT; @9:CMP_EQ(r1); @11:LOAD_A(r1); @13:XOR(0x6e); @15:ADD(0x00)"},
+      {"rank":2,"count":5,"frac_pct":0.56,"tag":"0xdc5775a","mean_energy":0.137,"hex":"57 02 41 bb af e7 41 57 3a 5e ae 43 11 ba d8 f7","asm":"@0:COPY_SPLIT; @1:STORE_A(r1); @3:NOP; @4:COPY_SPLIT; @5:NOP; @6:COPY_SPLIT; @7:COPY_SPLIT; @8:LOAD_PKT; @9:XOR(0xae); @11:LOAD_A(r1); @13:COPY_SPLIT; @14:CMP_EQ(r3)"},
+      {"rank":3,"count":5,"frac_pct":0.56,"tag":"0x65b52281","mean_energy":0.115,"hex":"00 00 00 fc 14 80 f6 ba 86 7f 64 5b 8c 4c f3 8b","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:EMIT; @5:CMP_EQ(r2); @7:COPY_SPLIT; @8:STORE_A(r3); @10:LOAD_A(r3); @12:JNZ(+5); @14:LOAD_A(r3)"},
+      {"rank":4,"count":4,"frac_pct":0.45,"tag":"0xc22e718a","mean_energy":0.080,"hex":"cc 01 00 01 83 a4 96 7e a8 1f 66 91 32 3e ee fe","asm":"@0:XOR(0x01); @2:NOP; @3:LOAD_A(r3); @5:COPY_SPLIT; @6:CMP_EQ(r2); @8:LOAD_PKT; @9:EMIT; @10:LOAD_PKT; @11:STORE_A(r2); @13:CMP_EQ(r2); @15:LOAD_A(r0)"},
+      {"rank":5,"count":4,"frac_pct":0.45,"tag":"0x962377c2","mean_energy":0.070,"hex":"41 f0 41 00 00 39 a4 6c 46 fa d5 36 18 fa 3f 49","asm":"@0:COPY_SPLIT; @1:EMIT; @2:COPY_SPLIT; @3:NOP; @4:NOP; @5:STORE_A(r0); @7:EMIT; @8:STORE_PKT; @9:JNZ(+6); @11:COPY_SPLIT; @12:STORE_A(r2); @14:JNZ(+2)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C1_c3_r3_ecological_driven_M1_N64_s313_seg3/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "driven_M1",
+    "root_seed": 313,
+    "t_sim": 49246132.921,
+    "n_executed": 6015444069,
+    "n_vm_opcodes": 89962846397,
+    "pop": 807,
+    "funded": 535,
+    "unique_tags": 654,
+    "unique_exact_tapes": 703,
+    "opcode_pct": {"NOP":23.09,"LOAD_A":9.26,"STORE_A":7.02,"LOAD_PKT":7.92,"STORE_PKT":5.55,"ADD":5.82,"XOR":6.44,"CMP_EQ":7.82,"JNZ":5.59,"EMIT":4.90,"COPY_SPLIT":16.58},
+    "top_programs": [
+      {"rank":1,"count":4,"frac_pct":0.50,"tag":"0x6b00e1fb","mean_energy":0.236,"hex":"86 c1 d1 2b c5 72 bb ed b7 01 74 f2 33 0a 3e 8a","asm":"@0:STORE_A(r1); @2:NOP; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:STORE_PKT; @6:NOP; @7:XOR(0xb7); @9:LOAD_A(r0); @11:NOP; @12:CMP_EQ(r2); @14:CMP_EQ(r2)"},
+      {"rank":2,"count":3,"frac_pct":0.37,"tag":"0x2770e441","mean_energy":0.084,"hex":"4c a7 99 00 9a 3c a0 62 88 c3 e4 97 f2 27 d3 e6","asm":"@0:COPY_SPLIT; @1:STORE_A(r1); @3:NOP; @4:NOP; @5:ADD(0xa0); @7:COPY_SPLIT; @8:STORE_PKT; @9:JNZ(+5); @11:JNZ(+3); @13:XOR(0xd3); @15:COPY_SPLIT"},
+      {"rank":3,"count":3,"frac_pct":0.37,"tag":"0x2115da03","mean_energy":0.236,"hex":"00 00 00 5c c5 36 24 df b7 01 c5 8c 64 e9 0f 8a","asm":"@0:NOP; @1:NOP; @2:NOP; @3:STORE_PKT; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:LOAD_PKT; @7:LOAD_PKT; @8:CMP_EQ(r1); @10:COPY_SPLIT; @11:JNZ(+5); @13:STORE_A(r3); @15:XOR(0x00)"},
+      {"rank":4,"count":3,"frac_pct":0.37,"tag":"0x2196208e","mean_energy":0.067,"hex":"00 00 00 99 8e 2b 9b 80 96 cc 45 f9 01 b3 de 8a","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:LOAD_A(r0); @8:CMP_EQ(r0); @10:LOAD_PKT; @11:CMP_EQ(r1); @13:LOAD_PKT; @14:STORE_A(r2)"},
+      {"rank":5,"count":3,"frac_pct":0.37,"tag":"0x1a1f0d7e","mean_energy":0.150,"hex":"00 00 00 00 00 00 2b c8 83 3d 89 8f dc 62 99 a6","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:COPY_SPLIT; @7:STORE_A(r3); @9:XOR(0x89); @11:NOP; @12:NOP; @13:COPY_SPLIT; @14:COPY_SPLIT; @15:LOAD_A(r0)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C1_c3_r3_ecological_driven_M1_N64_s317_seg3/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "driven_M1",
+    "root_seed": 317,
+    "t_sim": 47300004.904,
+    "n_executed": 5777483675,
+    "n_vm_opcodes": 86407812371,
+    "pop": 821,
+    "funded": 521,
+    "unique_tags": 617,
+    "unique_exact_tapes": 678,
+    "opcode_pct": {"NOP":20.91,"LOAD_A":10.68,"STORE_A":6.17,"LOAD_PKT":4.86,"STORE_PKT":5.36,"ADD":10.43,"XOR":6.12,"CMP_EQ":5.78,"JNZ":6.83,"EMIT":6.33,"COPY_SPLIT":16.53},
+    "top_programs": [
+      {"rank":1,"count":5,"frac_pct":0.61,"tag":"0x24df48fa","mean_energy":0.227,"hex":"01 84 84 aa b4 20 ba 52 9c 8a 1c a4 c7 a8 b8 a7","asm":"@0:LOAD_A(r0); @2:NOP; @3:ADD(0xb4); @5:COPY_SPLIT; @6:COPY_SPLIT; @7:ADD(0x9c); @9:XOR(0x1c); @11:COPY_SPLIT; @12:LOAD_A(r0); @14:JNZ(+8)"},
+      {"rank":2,"count":5,"frac_pct":0.61,"tag":"0xa6002fad","mean_energy":0.089,"hex":"00 00 e0 e6 8b db 4c f0 10 41 f1 2a 33 d5 23 85","asm":"@0:NOP; @1:NOP; @2:STORE_PKT; @3:COPY_SPLIT; @4:CMP_EQ(r3); @6:COPY_SPLIT; @7:EMIT; @8:ADD(0x41); @10:COPY_SPLIT; @11:EMIT; @12:CMP_EQ(r1); @14:STORE_A(r1)"},
+      {"rank":3,"count":5,"frac_pct":0.61,"tag":"0x6338c66b","mean_energy":0.056,"hex":"00 00 00 4c 71 01 34 3c c7 a4 bb ed 55 22 5d b8","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:LOAD_PKT; @5:LOAD_A(r0); @7:ADD(0xc7); @9:COPY_SPLIT; @10:NOP; @11:XOR(0x55); @13:LOAD_A(r1); @15:JNZ(+1)"},
+      {"rank":4,"count":4,"frac_pct":0.49,"tag":"0xd4875a94","mean_energy":0.083,"hex":"00 36 00 36 82 4c 57 c8 2e eb da 72 38 f7 a9 80","asm":"@0:NOP; @1:COPY_SPLIT; @2:NOP; @3:COPY_SPLIT; @4:EMIT; @5:COPY_SPLIT; @6:COPY_SPLIT; @7:STORE_A(r2); @9:STORE_PKT; @10:EMIT; @11:STORE_PKT; @12:LOAD_A(r3); @14:STORE_PKT; @15:CMP_EQ(r0)"},
+      {"rank":5,"count":4,"frac_pct":0.49,"tag":"0x9e102477","mean_energy":0.126,"hex":"00 00 00 8e e6 e1 8b 76 e9 d4 60 5d ae f4 1c 16","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:ADD(0x8b); @7:JNZ(+2); @9:LOAD_PKT; @10:JNZ(+6); @12:EMIT; @13:STORE_A(r0); @15:NOP"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C2_c3_r3_ecological_shuffled_M1_N64_s307_seg3/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "shuffled_M1",
+    "root_seed": 307,
+    "t_sim": 50000000.000,
+    "n_executed": 6107741761,
+    "n_vm_opcodes": 91339881329,
+    "pop": 804,
+    "funded": 576,
+    "unique_tags": 550,
+    "unique_exact_tapes": 632,
+    "opcode_pct": {"NOP":22.47,"LOAD_A":11.75,"STORE_A":4.58,"LOAD_PKT":6.26,"STORE_PKT":4.84,"ADD":4.73,"XOR":5.53,"CMP_EQ":5.20,"JNZ":5.32,"EMIT":7.52,"COPY_SPLIT":21.80},
+    "top_programs": [
+      {"rank":1,"count":9,"frac_pct":1.12,"tag":"0xbc88f5c","mean_energy":0.171,"hex":"00 00 00 2b 2b 62 e2 99 2b 26 9b e8 f1 c9 53 a6","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:XOR(0x99); @8:COPY_SPLIT; @9:ADD(0x9b); @11:LOAD_A(r1); @13:LOAD_PKT; @14:XOR(0xa6)"},
+      {"rank":2,"count":9,"frac_pct":1.12,"tag":"0x47a111cb","mean_energy":0.064,"hex":"00 a4 a4 00 00 0a 82 36 f4 d0 0a 65 3e 33 9e c3","asm":"@0:NOP; @1:COPY_SPLIT; @2:COPY_SPLIT; @3:NOP; @4:NOP; @5:COPY_SPLIT; @6:EMIT; @7:COPY_SPLIT; @8:STORE_A(r0); @10:COPY_SPLIT; @11:STORE_A(r2); @13:CMP_EQ(r2); @15:JNZ(+1)"},
+      {"rank":3,"count":7,"frac_pct":0.87,"tag":"0x47b08227","mean_energy":0.246,"hex":"00 00 2b 2b 2b 4a e2 99 2b 76 9b e8 f1 c9 53 a6","asm":"@0:NOP; @1:NOP; @2:COPY_SPLIT; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:JNZ(+3); @7:COPY_SPLIT; @8:COPY_SPLIT; @9:JNZ(+4); @11:LOAD_A(r1); @13:LOAD_PKT; @14:XOR(0xa6)"},
+      {"rank":4,"count":5,"frac_pct":0.62,"tag":"0xb1484e04","mean_energy":0.117,"hex":"00 2f 78 78 78 78 fe e6 b2 f4 2f e4 c8 75 7e 65","asm":"@0:NOP; @1:LOAD_PKT; @2:COPY_SPLIT; @3:COPY_SPLIT; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:LOAD_A(r2); @8:STORE_A(r0); @10:LOAD_PKT; @11:JNZ(+1); @13:CMP_EQ(r2); @15:STORE_A(r0)"},
+      {"rank":5,"count":4,"frac_pct":0.50,"tag":"0x8572ba2d","mean_energy":0.172,"hex":"00 a4 a4 12 19 fc 7a 77 df 39 4e c4 5f 20 ba 7e","asm":"@0:NOP; @1:COPY_SPLIT; @2:COPY_SPLIT; @3:CMP_EQ(r1); @5:COPY_SPLIT; @6:LOAD_A(r3); @8:LOAD_PKT; @9:STORE_A(r2); @11:EMIT; @12:CMP_EQ(r0); @14:COPY_SPLIT; @15:ADD(0x00)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C2_c3_r3_ecological_shuffled_M1_N64_s311_seg3/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "shuffled_M1",
+    "root_seed": 311,
+    "t_sim": 45847431.691,
+    "n_executed": 5599790944,
+    "n_vm_opcodes": 83754453233,
+    "pop": 821,
+    "funded": 581,
+    "unique_tags": 634,
+    "unique_exact_tapes": 699,
+    "opcode_pct": {"NOP":23.77,"LOAD_A":12.57,"STORE_A":7.24,"LOAD_PKT":7.18,"STORE_PKT":7.64,"ADD":4.96,"XOR":4.22,"CMP_EQ":5.71,"JNZ":5.72,"EMIT":5.06,"COPY_SPLIT":15.93},
+    "top_programs": [
+      {"rank":1,"count":7,"frac_pct":0.85,"tag":"0x77aaf184","mean_energy":0.167,"hex":"00 00 cd 00 99 00 15 50 0f 33 56 17 45 ab ba 0d","asm":"@0:NOP; @1:NOP; @2:CMP_EQ(r0); @4:COPY_SPLIT; @5:NOP; @6:COPY_SPLIT; @7:LOAD_PKT; @8:STORE_PKT; @9:CMP_EQ(r2); @11:LOAD_A(r1); @13:XOR(0xba); @15:STORE_A(r0)"},
+      {"rank":2,"count":4,"frac_pct":0.49,"tag":"0xf7abede1","mean_energy":0.164,"hex":"00 00 00 41 6e 11 15 15 00 94 60 e9 5d 8f 68 c1","asm":"@0:NOP; @1:NOP; @2:NOP; @3:COPY_SPLIT; @4:NOP; @5:XOR(0x15); @7:COPY_SPLIT; @8:NOP; @9:ADD(0x60); @11:STORE_A(r1); @13:NOP; @14:ADD(0xc1)"},
+      {"rank":3,"count":4,"frac_pct":0.49,"tag":"0xc1004ea8","mean_energy":0.122,"hex":"00 00 01 00 76 e6 8c 84 7d 0a 2b 9d ac 06 9e ad","asm":"@0:NOP; @1:NOP; @2:LOAD_A(r0); @4:JNZ(+7); @6:JNZ(+5); @8:STORE_PKT; @9:COPY_SPLIT; @10:COPY_SPLIT; @11:LOAD_PKT; @12:CMP_EQ(r2); @14:STORE_PKT; @15:JNZ(+1)"},
+      {"rank":4,"count":4,"frac_pct":0.49,"tag":"0x42a792cb","mean_energy":0.218,"hex":"00 00 e1 e1 e1 e1 15 15 29 41 cf e9 67 f5 c6 0d","asm":"@0:NOP; @1:NOP; @2:ADD(0xe1); @4:ADD(0xe1); @6:COPY_SPLIT; @7:COPY_SPLIT; @8:JNZ(+2); @10:EMIT; @11:STORE_A(r3); @13:LOAD_PKT; @14:NOP; @15:STORE_A(r0)"},
+      {"rank":5,"count":3,"frac_pct":0.37,"tag":"0x27be94fb","mean_energy":0.149,"hex":"00 01 64 00 ba 8e f1 5c 23 3c d5 d9 f3 10 27 19","asm":"@0:NOP; @1:LOAD_A(r0); @3:NOP; @4:COPY_SPLIT; @5:COPY_SPLIT; @6:COPY_SPLIT; @7:STORE_PKT; @8:STORE_A(r0); @10:STORE_PKT; @11:JNZ(+4); @13:ADD(0x27); @15:LOAD_PKT"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C2_c3_r3_ecological_shuffled_M1_N64_s313_seg3/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "shuffled_M1",
+    "root_seed": 313,
+    "t_sim": 43907382.913,
+    "n_executed": 5363034073,
+    "n_vm_opcodes": 80209796422,
+    "pop": 827,
+    "funded": 569,
+    "unique_tags": 644,
+    "unique_exact_tapes": 696,
+    "opcode_pct": {"NOP":20.44,"LOAD_A":10.19,"STORE_A":6.33,"LOAD_PKT":6.61,"STORE_PKT":5.49,"ADD":5.94,"XOR":8.35,"CMP_EQ":6.25,"JNZ":4.89,"EMIT":8.02,"COPY_SPLIT":17.49},
+    "top_programs": [
+      {"rank":1,"count":7,"frac_pct":0.85,"tag":"0x748e9eda","mean_energy":0.090,"hex":"00 00 db 00 fd d0 8e e9 e1 07 72 96 19 ab f8 64","asm":"@0:NOP; @1:NOP; @2:COPY_SPLIT; @3:NOP; @4:NOP; @5:COPY_SPLIT; @6:COPY_SPLIT; @7:STORE_A(r1); @9:CMP_EQ(r2); @11:CMP_EQ(r1); @13:XOR(0xf8); @15:LOAD_A(r0)"},
+      {"rank":2,"count":5,"frac_pct":0.60,"tag":"0xc425fcca","mean_energy":0.085,"hex":"00 00 00 c6 c6 57 16 a4 62 f7 ce 27 cf cb 2c 78","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:COPY_SPLIT; @6:NOP; @7:COPY_SPLIT; @8:COPY_SPLIT; @9:ADD(0xce); @11:XOR(0xcf); @13:ADD(0x2c); @15:COPY_SPLIT"},
+      {"rank":3,"count":4,"frac_pct":0.48,"tag":"0xfb95f573","mean_energy":0.201,"hex":"00 00 00 97 00 00 8e 0b c8 28 58 8e aa 96 ca 79","asm":"@0:NOP; @1:NOP; @2:NOP; @3:JNZ(+1); @5:NOP; @6:COPY_SPLIT; @7:NOP; @8:STORE_A(r0); @10:NOP; @11:COPY_SPLIT; @12:ADD(0x96); @14:STORE_PKT; @15:NOP"},
+      {"rank":4,"count":4,"frac_pct":0.48,"tag":"0x38c1f9e9","mean_energy":0.036,"hex":"00 00 68 41 41 af c3 98 29 f1 7c 85 df 21 19 fd","asm":"@0:NOP; @1:NOP; @2:ADD(0x41); @4:COPY_SPLIT; @5:COPY_SPLIT; @6:JNZ(+1); @8:JNZ(+2); @10:LOAD_PKT; @11:LOAD_A(r3); @13:NOP; @14:LOAD_PKT; @15:NOP"},
+      {"rank":5,"count":3,"frac_pct":0.36,"tag":"0xf06c5bd6","mean_energy":0.067,"hex":"18 00 19 00 38 00 20 7e 48 32 a7 27 5e e2 d2 0b","asm":"@0:STORE_A(r0); @2:LOAD_PKT; @3:NOP; @4:LOAD_A(r0); @6:COPY_SPLIT; @7:ADD(0x48); @9:XOR(0xa7); @11:XOR(0x5e); @13:XOR(0xd2); @15:NOP"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C2_c3_r3_ecological_shuffled_M1_N64_s317_seg3/ckpt_final.bin",
+    "variant": "r3_ecological",
+    "input_mode": "shuffled_M1",
+    "root_seed": 317,
+    "t_sim": 43075241.906,
+    "n_executed": 5261624815,
+    "n_vm_opcodes": 78689715156,
+    "pop": 808,
+    "funded": 551,
+    "unique_tags": 617,
+    "unique_exact_tapes": 670,
+    "opcode_pct": {"NOP":20.93,"LOAD_A":9.57,"STORE_A":7.55,"LOAD_PKT":6.07,"STORE_PKT":5.43,"ADD":6.49,"XOR":6.15,"CMP_EQ":8.10,"JNZ":6.33,"EMIT":7.17,"COPY_SPLIT":16.21},
+    "top_programs": [
+      {"rank":1,"count":6,"frac_pct":0.74,"tag":"0xeac9c469","mean_energy":0.289,"hex":"00 00 5b a9 79 15 e8 7e 21 d3 d5 fb 4f 33 3d 79","asm":"@0:NOP; @1:NOP; @2:LOAD_PKT; @3:STORE_PKT; @4:NOP; @5:COPY_SPLIT; @6:LOAD_A(r2); @8:NOP; @9:STORE_A(r1); @11:EMIT; @12:STORE_A(r3); @14:XOR(0x79)"},
+      {"rank":2,"count":5,"frac_pct":0.62,"tag":"0x6d23400c","mean_energy":0.120,"hex":"00 ad 00 00 b4 15 f2 15 06 75 e2 07 d7 7d 31 b6","asm":"@0:NOP; @1:JNZ(+1); @3:NOP; @4:STORE_PKT; @5:COPY_SPLIT; @6:NOP; @7:COPY_SPLIT; @8:XOR(0x75); @10:XOR(0x07); @12:XOR(0x7d); @14:ADD(0xb6)"},
+      {"rank":3,"count":4,"frac_pct":0.50,"tag":"0xf59a32f6","mean_energy":0.047,"hex":"01 00 99 a9 79 15 e8 66 21 d3 26 fb 4f 33 14 79","asm":"@0:LOAD_A(r0); @2:COPY_SPLIT; @3:STORE_PKT; @4:NOP; @5:COPY_SPLIT; @6:LOAD_A(r2); @8:NOP; @9:STORE_A(r2); @11:EMIT; @12:STORE_A(r3); @14:EMIT; @15:NOP"},
+      {"rank":4,"count":4,"frac_pct":0.50,"tag":"0xb3ed8735","mean_energy":0.233,"hex":"00 00 01 0a 15 9a a3 55 04 84 fc b4 56 00 09 40","asm":"@0:NOP; @1:NOP; @2:LOAD_A(r2); @4:COPY_SPLIT; @5:NOP; @6:EMIT; @7:JNZ(+5); @9:NOP; @10:COPY_SPLIT; @11:STORE_PKT; @12:EMIT; @13:NOP; @14:EMIT; @15:EMIT"},
+      {"rank":5,"count":4,"frac_pct":0.50,"tag":"0x4c47cd59","mean_energy":0.120,"hex":"00 00 fc 62 cd 6e 1a b1 4f 95 8e bc 07 a7 2b 17","asm":"@0:NOP; @1:NOP; @2:COPY_SPLIT; @3:COPY_SPLIT; @4:CMP_EQ(r2); @6:STORE_PKT; @7:LOAD_A(r3); @9:XOR(0x8e); @11:LOAD_A(r3); @13:STORE_A(r3); @15:LOAD_A(r0)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C3_c3_r3_pop_frozen_driven_M1_N64_s307_seg3/ckpt_final.bin",
+    "variant": "r3_pop_frozen",
+    "input_mode": "driven_M1",
+    "root_seed": 307,
+    "t_sim": 6049588.747,
+    "n_executed": 1526184642,
+    "n_vm_opcodes": 11615964839,
+    "pop": 4096,
+    "funded": 334,
+    "unique_tags": 4096,
+    "unique_exact_tapes": 4096,
+    "opcode_pct": {"NOP":9.12,"LOAD_A":9.41,"STORE_A":9.58,"LOAD_PKT":8.95,"STORE_PKT":8.87,"ADD":9.05,"XOR":9.00,"CMP_EQ":9.00,"JNZ":8.99,"EMIT":9.02,"COPY_SPLIT":9.00},
+    "top_programs": [
+      {"rank":1,"count":1,"frac_pct":0.02,"tag":"0x1dfa5627","mean_energy":0.006,"hex":"7f c2 eb b6 85 eb 26 54 b8 f6 ff 95 e2 8f 39 c9","asm":"@0:XOR(0xc2); @2:STORE_PKT; @3:XOR(0x85); @5:STORE_PKT; @6:ADD(0x54); @8:JNZ(+7); @10:STORE_A(r1); @12:XOR(0x8f); @14:STORE_A(r1)"},
+      {"rank":2,"count":1,"frac_pct":0.02,"tag":"0x749dcd2","mean_energy":0.036,"hex":"00 0f cf 7d 99 d3 79 c5 33 03 55 16 60 db ca 9a","asm":"@0:NOP; @1:STORE_PKT; @2:EMIT; @3:STORE_PKT; @4:COPY_SPLIT; @5:STORE_A(r1); @7:COPY_SPLIT; @8:CMP_EQ(r3); @10:JNZ(+7); @12:JNZ(+4); @14:STORE_PKT; @15:NOP"},
+      {"rank":3,"count":1,"frac_pct":0.02,"tag":"0x69f432a1","mean_energy":0.036,"hex":"00 11 57 ea d2 3e d2 28 35 f5 02 e7 1e 9b 8e b2","asm":"@0:NOP; @1:XOR(0x57); @3:LOAD_PKT; @4:LOAD_A(r2); @6:LOAD_A(r0); @8:EMIT; @9:LOAD_PKT; @10:STORE_A(r3); @12:JNZ(+4); @14:COPY_SPLIT; @15:STORE_A(r0)"},
+      {"rank":4,"count":1,"frac_pct":0.02,"tag":"0x3a7cfb27","mean_energy":0.016,"hex":"00 33 b2 63 fa 34 23 37 71 b0 7a 5c b6 c0 f1 87","asm":"@0:NOP; @1:CMP_EQ(r2); @3:NOP; @4:JNZ(+5); @6:STORE_A(r3); @8:LOAD_PKT; @9:NOP; @10:LOAD_A(r0); @12:XOR(0xc0); @14:COPY_SPLIT; @15:LOAD_PKT"},
+      {"rank":5,"count":1,"frac_pct":0.02,"tag":"0x1bc22575","mean_energy":0.016,"hex":"00 34 a9 f4 c9 01 7f 20 94 33 b9 d6 c1 d5 2c ff","asm":"@0:NOP; @1:JNZ(+2); @3:STORE_A(r1); @5:LOAD_A(r3); @7:COPY_SPLIT; @8:ADD(0x33); @10:EMIT; @11:ADD(0xc1); @13:STORE_PKT; @14:NOP; @15:STORE_A(r0)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C3_c3_r3_pop_frozen_driven_M1_N64_s311_seg3/ckpt_final.bin",
+    "variant": "r3_pop_frozen",
+    "input_mode": "driven_M1",
+    "root_seed": 311,
+    "t_sim": 6058560.817,
+    "n_executed": 1528427200,
+    "n_vm_opcodes": 11633188658,
+    "pop": 4096,
+    "funded": 556,
+    "unique_tags": 4096,
+    "unique_exact_tapes": 4096,
+    "opcode_pct": {"NOP":9.27,"LOAD_A":9.37,"STORE_A":9.44,"LOAD_PKT":9.10,"STORE_PKT":9.04,"ADD":8.77,"XOR":9.12,"CMP_EQ":8.99,"JNZ":8.98,"EMIT":8.89,"COPY_SPLIT":9.03},
+    "top_programs": [
+      {"rank":1,"count":1,"frac_pct":0.02,"tag":"0x37ea6352","mean_energy":0.012,"hex":"7e c0 a6 6f 0b 64 f2 e1 ca a3 c6 42 9c 8d c8 1a","asm":"@0:ADD(0xc0); @2:LOAD_A(r3); @4:NOP; @5:LOAD_A(r2); @7:ADD(0xca); @9:EMIT; @10:NOP; @11:NOP; @12:STORE_A(r1); @14:STORE_A(r2)"},
+      {"rank":2,"count":1,"frac_pct":0.02,"tag":"0x667fc3d2","mean_energy":0.052,"hex":"00 22 ba 45 b5 f7 68 70 20 8b d1 69 d1 c9 a9 d5","asm":"@0:NOP; @1:LOAD_A(r2); @3:LOAD_PKT; @4:ADD(0xf7); @6:ADD(0x70); @8:COPY_SPLIT; @9:CMP_EQ(r1); @11:XOR(0xd1); @13:LOAD_PKT; @14:STORE_PKT; @15:STORE_PKT"},
+      {"rank":3,"count":1,"frac_pct":0.02,"tag":"0x3e525f0f","mean_energy":0.022,"hex":"00 3a 14 88 c8 50 61 1b c2 34 ff 8f 66 d2 4e a7","asm":"@0:NOP; @1:LOAD_PKT; @2:EMIT; @3:STORE_PKT; @4:STORE_A(r0); @6:EMIT; @7:ADD(0xc2); @9:JNZ(+8); @11:NOP; @12:LOAD_PKT; @13:LOAD_A(r2); @15:STORE_A(r0)"},
+      {"rank":4,"count":1,"frac_pct":0.02,"tag":"0x945b4a52","mean_energy":0.012,"hex":"00 6a 87 f1 d2 9a d8 57 57 6e c6 ac 40 1f e0 94","asm":"@0:NOP; @1:CMP_EQ(r3); @3:COPY_SPLIT; @4:LOAD_A(r2); @6:CMP_EQ(r3); @8:COPY_SPLIT; @9:NOP; @10:NOP; @11:CMP_EQ(r0); @13:EMIT; @14:STORE_PKT; @15:ADD(0x00)"},
+      {"rank":5,"count":1,"frac_pct":0.02,"tag":"0xb5073fa8","mean_energy":0.022,"hex":"00 70 3a 31 8d 2a db 48 9b c4 5b 2c 31 0b c4 04","asm":"@0:NOP; @1:STORE_A(r2); @3:ADD(0x8d); @5:EMIT; @6:COPY_SPLIT; @7:XOR(0x9b); @9:EMIT; @10:LOAD_PKT; @11:NOP; @12:ADD(0x0b); @14:EMIT; @15:STORE_PKT"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C3_c3_r3_pop_frozen_driven_M1_N64_s313_seg3/ckpt_final.bin",
+    "variant": "r3_pop_frozen",
+    "input_mode": "driven_M1",
+    "root_seed": 313,
+    "t_sim": 6061951.302,
+    "n_executed": 1529283341,
+    "n_vm_opcodes": 11639699924,
+    "pop": 4096,
+    "funded": 342,
+    "unique_tags": 4096,
+    "unique_exact_tapes": 4096,
+    "opcode_pct": {"NOP":9.49,"LOAD_A":9.28,"STORE_A":9.27,"LOAD_PKT":9.03,"STORE_PKT":8.89,"ADD":8.87,"XOR":9.04,"CMP_EQ":9.16,"JNZ":9.06,"EMIT":8.89,"COPY_SPLIT":9.03},
+    "top_programs": [
+      {"rank":1,"count":1,"frac_pct":0.02,"tag":"0xbafecf62","mean_energy":0.005,"hex":"7a 7c 68 99 f9 10 39 16 a5 ed 27 3b db 0b 49 51","asm":"@0:LOAD_A(r0); @2:ADD(0x99); @4:CMP_EQ(r0); @6:STORE_A(r2); @8:NOP; @9:XOR(0x27); @11:STORE_PKT; @12:COPY_SPLIT; @13:NOP; @14:CMP_EQ(r1)"},
+      {"rank":2,"count":1,"frac_pct":0.02,"tag":"0xf434b818","mean_energy":0.045,"hex":"00 20 ac 4a c3 e6 81 39 59 b1 fd 38 61 71 97 e9","asm":"@0:NOP; @1:COPY_SPLIT; @2:CMP_EQ(r2); @4:JNZ(+7); @6:JNZ(+2); @8:LOAD_A(r1); @10:NOP; @11:LOAD_A(r1); @13:LOAD_PKT; @14:JNZ(+2)"},
+      {"rank":3,"count":1,"frac_pct":0.02,"tag":"0xce841a03","mean_energy":0.005,"hex":"00 28 74 d0 c1 c2 b4 ef 5a 55 eb 5f c8 bb b2 93","asm":"@0:NOP; @1:CMP_EQ(r0); @3:COPY_SPLIT; @4:XOR(0xc2); @6:STORE_PKT; @7:JNZ(+3); @9:JNZ(+4); @11:CMP_EQ(r0); @13:NOP; @14:STORE_A(r3)"},
+      {"rank":4,"count":1,"frac_pct":0.02,"tag":"0xf1d89f3f","mean_energy":0.005,"hex":"00 4b 61 7c 20 c0 6e c0 44 b4 3b 29 d5 e6 75 26","asm":"@0:NOP; @1:EMIT; @2:EMIT; @3:LOAD_PKT; @4:COPY_SPLIT; @5:ADD(0x6e); @7:ADD(0x44); @9:STORE_PKT; @10:STORE_PKT; @11:JNZ(+6); @13:COPY_SPLIT; @14:CMP_EQ(r2)"},
+      {"rank":5,"count":1,"frac_pct":0.02,"tag":"0x2fa1e5df","mean_energy":0.065,"hex":"00 4c a2 93 42 d0 67 ac 3f 50 a1 25 f8 1c f4 ef","asm":"@0:NOP; @1:COPY_SPLIT; @2:JNZ(+4); @4:NOP; @5:COPY_SPLIT; @6:STORE_PKT; @7:CMP_EQ(r3); @9:LOAD_PKT; @10:CMP_EQ(r1); @12:XOR(0x1c); @14:STORE_A(r3)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C4_c3_r3_no_copysplit_driven_M1_N64_s307_seg4/ckpt_final.bin",
+    "variant": "r3_no_copysplit",
+    "input_mode": "driven_M1",
+    "root_seed": 307,
+    "t_sim": 400656851.640,
+    "n_executed": 1201490717,
+    "n_vm_opcodes": 6494949069,
+    "pop": 13,
+    "funded": 13,
+    "unique_tags": 1,
+    "unique_exact_tapes": 1,
+    "opcode_pct": {"NOP":100.00,"LOAD_A":0.00,"STORE_A":0.00,"LOAD_PKT":0.00,"STORE_PKT":0.00,"ADD":0.00,"XOR":0.00,"CMP_EQ":0.00,"JNZ":0.00,"EMIT":0.00,"COPY_SPLIT":0.00},
+    "top_programs": [
+      {"rank":1,"count":13,"frac_pct":100.00,"tag":"0x9be17165","mean_energy":2520.534,"hex":"00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:NOP; @7:NOP; @8:NOP; @9:NOP; @10:NOP; @11:NOP; @12:NOP; @13:NOP; @14:NOP; @15:NOP"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C4_c3_r3_no_copysplit_driven_M1_N64_s311_seg3/ckpt_final.bin",
+    "variant": "r3_no_copysplit",
+    "input_mode": "driven_M1",
+    "root_seed": 311,
+    "t_sim": 383696908.539,
+    "n_executed": 1194142004,
+    "n_vm_opcodes": 6500286479,
+    "pop": 12,
+    "funded": 12,
+    "unique_tags": 1,
+    "unique_exact_tapes": 8,
+    "opcode_pct": {"NOP":37.50,"LOAD_A":2.60,"STORE_A":0.00,"LOAD_PKT":0.52,"STORE_PKT":0.00,"ADD":37.50,"XOR":19.79,"CMP_EQ":0.00,"JNZ":0.52,"EMIT":0.52,"COPY_SPLIT":1.04},
+    "top_programs": [
+      {"rank":1,"count":5,"frac_pct":41.67,"tag":"0x25175a45","mean_energy":1601.146,"hex":"00 00 00 00 00 00 d6 d6 d6 d6 d6 d6 d7 d7 d7 01","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:ADD(0xd6); @8:ADD(0xd6); @10:ADD(0xd6); @12:XOR(0xd7); @14:XOR(0x01)"},
+      {"rank":2,"count":1,"frac_pct":8.33,"tag":"0x25175a45","mean_energy":2183.068,"hex":"00 00 00 00 00 00 d6 d6 d6 d6 d6 d6 d7 d7 d7 1c","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:ADD(0xd6); @8:ADD(0xd6); @10:ADD(0xd6); @12:XOR(0xd7); @14:XOR(0x1c)"},
+      {"rank":3,"count":1,"frac_pct":8.33,"tag":"0x25175a45","mean_energy":3380.755,"hex":"00 00 00 00 00 00 d6 d6 d6 d6 d6 d6 d7 d7 d7 20","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:ADD(0xd6); @8:ADD(0xd6); @10:ADD(0xd6); @12:XOR(0xd7); @14:XOR(0x20)"},
+      {"rank":4,"count":1,"frac_pct":8.33,"tag":"0x25175a45","mean_energy":4239.816,"hex":"00 00 00 00 00 00 d6 d6 d6 d6 d6 d6 d7 d7 d7 36","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:ADD(0xd6); @8:ADD(0xd6); @10:ADD(0xd6); @12:XOR(0xd7); @14:XOR(0x36)"},
+      {"rank":5,"count":1,"frac_pct":8.33,"tag":"0x25175a45","mean_energy":2355.841,"hex":"00 00 00 00 00 00 d6 d6 d6 d6 d6 d6 d7 d7 d7 7c","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:ADD(0xd6); @8:ADD(0xd6); @10:ADD(0xd6); @12:XOR(0xd7); @14:XOR(0x7c)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C4_c3_r3_no_copysplit_driven_M1_N64_s313_seg3/ckpt_final.bin",
+    "variant": "r3_no_copysplit",
+    "input_mode": "driven_M1",
+    "root_seed": 313,
+    "t_sim": 223240544.154,
+    "n_executed": 893654978,
+    "n_vm_opcodes": 5360064024,
+    "pop": 18,
+    "funded": 18,
+    "unique_tags": 1,
+    "unique_exact_tapes": 18,
+    "opcode_pct": {"NOP":84.38,"LOAD_A":2.08,"STORE_A":1.39,"LOAD_PKT":1.39,"STORE_PKT":1.74,"ADD":0.35,"XOR":1.04,"CMP_EQ":2.08,"JNZ":2.08,"EMIT":1.04,"COPY_SPLIT":2.43},
+    "top_programs": [
+      {"rank":1,"count":1,"frac_pct":5.56,"tag":"0x9be17165","mean_energy":852.867,"hex":"00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:NOP; @7:NOP; @8:NOP; @9:NOP; @10:NOP; @11:NOP; @12:NOP; @13:NOP; @14:NOP; @15:NOP"},
+      {"rank":2,"count":1,"frac_pct":5.56,"tag":"0x9be17165","mean_energy":870.230,"hex":"00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 8b","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:NOP; @7:NOP; @8:NOP; @9:NOP; @10:NOP; @11:NOP; @12:NOP; @13:NOP; @14:NOP; @15:CMP_EQ(r0)"},
+      {"rank":3,"count":1,"frac_pct":5.56,"tag":"0x9be17165","mean_energy":3402.944,"hex":"00 00 00 00 00 00 00 00 00 00 00 00 00 00 3d c9","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:NOP; @7:NOP; @8:NOP; @9:NOP; @10:NOP; @11:NOP; @12:NOP; @13:NOP; @14:XOR(0xc9)"},
+      {"rank":4,"count":1,"frac_pct":5.56,"tag":"0x9be17165","mean_energy":255.510,"hex":"00 00 00 00 00 00 00 00 00 00 00 00 00 00 62 d0","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:NOP; @7:NOP; @8:NOP; @9:NOP; @10:NOP; @11:NOP; @12:NOP; @13:NOP; @14:COPY_SPLIT; @15:COPY_SPLIT"},
+      {"rank":5,"count":1,"frac_pct":5.56,"tag":"0x9be17165","mean_energy":2321.338,"hex":"00 00 00 00 00 00 00 00 00 00 00 00 00 00 7a 13","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:NOP; @6:NOP; @7:NOP; @8:NOP; @9:NOP; @10:NOP; @11:NOP; @12:NOP; @13:NOP; @14:LOAD_A(r3)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C5_c3_r3_unstructured_inflow_free_running_N64_s307_seg3/ckpt_final.bin",
+    "variant": "r3_unstructured_inflow",
+    "input_mode": "free_running",
+    "root_seed": 307,
+    "t_sim": 50000000.000,
+    "n_executed": 5841256358,
+    "n_vm_opcodes": 91386741170,
+    "pop": 865,
+    "funded": 596,
+    "unique_tags": 661,
+    "unique_exact_tapes": 735,
+    "opcode_pct": {"NOP":20.82,"LOAD_A":11.39,"STORE_A":8.59,"LOAD_PKT":8.19,"STORE_PKT":6.37,"ADD":5.04,"XOR":4.60,"CMP_EQ":6.55,"JNZ":5.91,"EMIT":6.23,"COPY_SPLIT":16.31},
+    "top_programs": [
+      {"rank":1,"count":4,"frac_pct":0.46,"tag":"0x983c90c8","mean_energy":0.186,"hex":"00 00 62 a8 c7 c0 d4 4c ce af a9 13 3c 32 f4 23","asm":"@0:NOP; @1:NOP; @2:COPY_SPLIT; @3:LOAD_PKT; @4:LOAD_A(r0); @6:LOAD_PKT; @7:COPY_SPLIT; @8:JNZ(+8); @10:STORE_PKT; @11:JNZ(+5); @13:XOR(0xf4); @15:STORE_A(r0)"},
+      {"rank":2,"count":4,"frac_pct":0.46,"tag":"0x1c81ee48","mean_energy":0.066,"hex":"00 1a 38 fb d6 f1 e6 b3 bc db 63 ad f6 2f 2b 14","asm":"@0:NOP; @1:STORE_PKT; @2:LOAD_A(r3); @4:ADD(0xf1); @6:COPY_SPLIT; @7:LOAD_PKT; @8:LOAD_A(r3); @10:NOP; @11:JNZ(+7); @13:LOAD_PKT; @14:COPY_SPLIT; @15:EMIT"},
+      {"rank":3,"count":4,"frac_pct":0.46,"tag":"0xb2ec3413","mean_energy":0.270,"hex":"01 00 01 38 a4 ad cb 62 61 57 50 b7 74 5a cc cb","asm":"@0:LOAD_A(r0); @2:LOAD_A(r0); @4:COPY_SPLIT; @5:JNZ(+4); @7:COPY_SPLIT; @8:EMIT; @9:COPY_SPLIT; @10:LOAD_PKT; @11:CMP_EQ(r0); @13:STORE_A(r0); @15:ADD(0x01)"},
+      {"rank":4,"count":3,"frac_pct":0.35,"tag":"0x8c81255d","mean_energy":0.060,"hex":"01 01 5a 5d a4 18 7d 62 61 57 0e 9e 74 5a eb 85","asm":"@0:LOAD_A(r1); @2:STORE_A(r1); @4:COPY_SPLIT; @5:STORE_A(r1); @7:COPY_SPLIT; @8:EMIT; @9:COPY_SPLIT; @10:LOAD_PKT; @11:STORE_PKT; @12:XOR(0x5a); @14:STORE_PKT; @15:LOAD_A(r1)"},
+      {"rank":5,"count":3,"frac_pct":0.35,"tag":"0x3fe1a987","mean_energy":0.264,"hex":"00 00 00 91 ee 00 e6 b3 67 db 0a b2 44 2f 2b 27","asm":"@0:NOP; @1:NOP; @2:NOP; @3:STORE_A(r2); @5:NOP; @6:COPY_SPLIT; @7:LOAD_PKT; @8:STORE_PKT; @9:COPY_SPLIT; @10:COPY_SPLIT; @11:STORE_A(r0); @13:LOAD_PKT; @14:COPY_SPLIT; @15:XOR(0x00)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C5_c3_r3_unstructured_inflow_free_running_N64_s311_seg2/ckpt_final.bin",
+    "variant": "r3_unstructured_inflow",
+    "input_mode": "free_running",
+    "root_seed": 311,
+    "t_sim": 46166471.938,
+    "n_executed": 5393479972,
+    "n_vm_opcodes": 84380049464,
+    "pop": 894,
+    "funded": 569,
+    "unique_tags": 634,
+    "unique_exact_tapes": 722,
+    "opcode_pct": {"NOP":22.87,"LOAD_A":10.05,"STORE_A":6.68,"LOAD_PKT":5.89,"STORE_PKT":6.07,"ADD":6.70,"XOR":6.95,"CMP_EQ":6.19,"JNZ":6.29,"EMIT":5.14,"COPY_SPLIT":17.18},
+    "top_programs": [
+      {"rank":1,"count":5,"frac_pct":0.56,"tag":"0xf832119a","mean_energy":0.121,"hex":"00 00 01 01 c5 e6 f1 d5 9f 15 89 33 8a 48 ac 00","asm":"@0:NOP; @1:NOP; @2:LOAD_A(r1); @4:COPY_SPLIT; @5:COPY_SPLIT; @6:COPY_SPLIT; @7:STORE_PKT; @8:ADD(0x15); @10:ADD(0x33); @12:XOR(0x48); @14:CMP_EQ(r0)"},
+      {"rank":2,"count":4,"frac_pct":0.45,"tag":"0x82878a05","mean_energy":0.088,"hex":"00 00 00 00 00 41 9c 65 59 e6 da 27 c3 99 89 6e","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:NOP; @5:COPY_SPLIT; @6:STORE_A(r1); @8:LOAD_A(r2); @10:EMIT; @11:XOR(0xc3); @13:COPY_SPLIT; @14:ADD(0x6e)"},
+      {"rank":3,"count":4,"frac_pct":0.45,"tag":"0xa7199736","mean_energy":0.146,"hex":"00 00 00 01 01 2e 6d 3a 6d a0 6d 6d db 06 ac 9c","asm":"@0:NOP; @1:NOP; @2:NOP; @3:LOAD_A(r1); @5:STORE_A(r1); @7:LOAD_PKT; @8:COPY_SPLIT; @9:XOR(0x6d); @11:COPY_SPLIT; @12:COPY_SPLIT; @13:XOR(0xac); @15:STORE_A(r0)"},
+      {"rank":4,"count":4,"frac_pct":0.45,"tag":"0xf33ac17f","mean_energy":0.104,"hex":"00 01 c3 a3 87 0a c1 79 7b c1 2d 68 d5 20 81 93","asm":"@0:NOP; @1:LOAD_A(r3); @3:EMIT; @4:LOAD_PKT; @5:COPY_SPLIT; @6:XOR(0x79); @8:STORE_A(r1); @10:LOAD_A(r0); @12:STORE_PKT; @13:COPY_SPLIT; @14:JNZ(+4)"},
+      {"rank":5,"count":4,"frac_pct":0.45,"tag":"0x64e74e22","mean_energy":0.097,"hex":"00 00 00 00 fc 48 85 62 2f c8 39 27 c3 50 29 2f","asm":"@0:NOP; @1:NOP; @2:NOP; @3:NOP; @4:COPY_SPLIT; @5:XOR(0x85); @7:COPY_SPLIT; @8:LOAD_PKT; @9:STORE_A(r1); @11:XOR(0xc3); @13:LOAD_PKT; @14:JNZ(+8)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C5_c3_r3_unstructured_inflow_free_running_N64_s313_seg2/ckpt_final.bin",
+    "variant": "r3_unstructured_inflow",
+    "input_mode": "free_running",
+    "root_seed": 313,
+    "t_sim": 46499976.899,
+    "n_executed": 5432669197,
+    "n_vm_opcodes": 84989675555,
+    "pop": 840,
+    "funded": 594,
+    "unique_tags": 668,
+    "unique_exact_tapes": 722,
+    "opcode_pct": {"NOP":18.59,"LOAD_A":10.00,"STORE_A":9.43,"LOAD_PKT":4.14,"STORE_PKT":5.89,"ADD":7.44,"XOR":5.48,"CMP_EQ":8.21,"JNZ":5.86,"EMIT":8.47,"COPY_SPLIT":16.49},
+    "top_programs": [
+      {"rank":1,"count":5,"frac_pct":0.60,"tag":"0x294a33b3","mean_energy":0.160,"hex":"00 00 9f 00 db ac a4 62 d1 ff 35 0f 08 39 83 3e","asm":"@0:NOP; @1:NOP; @2:ADD(0x00); @4:COPY_SPLIT; @5:CMP_EQ(r0); @7:COPY_SPLIT; @8:NOP; @9:STORE_A(r1); @11:STORE_PKT; @12:JNZ(+2); @14:COPY_SPLIT; @15:CMP_EQ(r0)"},
+      {"rank":2,"count":4,"frac_pct":0.48,"tag":"0xe1f138a0","mean_energy":0.199,"hex":"01 4c 00 4c 6e 58 a4 62 b7 ff 6f 14 1a 11 a9 73","asm":"@0:LOAD_A(r0); @2:NOP; @3:COPY_SPLIT; @4:NOP; @5:NOP; @6:COPY_SPLIT; @7:COPY_SPLIT; @8:CMP_EQ(r3); @10:LOAD_A(r0); @12:STORE_PKT; @13:XOR(0xa9); @15:ADD(0x01)"},
+      {"rank":3,"count":4,"frac_pct":0.48,"tag":"0x564d2452","mean_energy":0.125,"hex":"00 00 00 ae 00 99 a4 62 b7 ff 52 0f 08 39 83 3e","asm":"@0:NOP; @1:NOP; @2:NOP; @3:EMIT; @4:NOP; @5:COPY_SPLIT; @6:COPY_SPLIT; @7:COPY_SPLIT; @8:CMP_EQ(r3); @10:ADD(0x0f); @12:JNZ(+2); @14:COPY_SPLIT; @15:CMP_EQ(r0)"},
+      {"rank":4,"count":4,"frac_pct":0.48,"tag":"0x564d2452","mean_energy":0.213,"hex":"00 00 00 ae 00 99 a4 62 b7 33 35 0f 08 39 83 3e","asm":"@0:NOP; @1:NOP; @2:NOP; @3:EMIT; @4:NOP; @5:COPY_SPLIT; @6:COPY_SPLIT; @7:COPY_SPLIT; @8:CMP_EQ(r3); @10:EMIT; @11:STORE_PKT; @12:JNZ(+2); @14:COPY_SPLIT; @15:CMP_EQ(r0)"},
+      {"rank":5,"count":4,"frac_pct":0.48,"tag":"0x8f042c47","mean_energy":0.220,"hex":"01 00 00 01 c0 50 e6 e6 20 78 ec cd 30 88 bb 38","asm":"@0:LOAD_A(r0); @2:NOP; @3:LOAD_A(r0); @5:LOAD_PKT; @6:COPY_SPLIT; @7:COPY_SPLIT; @8:COPY_SPLIT; @9:COPY_SPLIT; @10:ADD(0xcd); @12:STORE_PKT; @13:STORE_PKT; @14:NOP; @15:LOAD_A(r1)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C6_c3_orig_continuity_driven_M1_N64_s307_seg3/ckpt_final.bin",
+    "variant": "orig_continuity",
+    "input_mode": "driven_M1",
+    "root_seed": 307,
+    "t_sim": 50025668.381,
+    "n_executed": 925815701,
+    "n_vm_opcodes": 9298313819,
+    "pop": 3937,
+    "funded": 0,
+    "unique_tags": 2952,
+    "unique_exact_tapes": 3262,
+    "opcode_pct": {"NOP":17.13,"LOAD_A":10.26,"STORE_A":8.16,"LOAD_PKT":7.60,"STORE_PKT":7.64,"ADD":7.26,"XOR":7.52,"CMP_EQ":7.83,"JNZ":7.60,"EMIT":7.87,"COPY_SPLIT":11.12},
+    "top_programs": [
+      {"rank":1,"count":16,"frac_pct":0.41,"tag":"0xcbea8030","mean_energy":0.004,"hex":"1f 1a 20 70 cb f0 2f d0 4f b3 b3 0a 60 d2 c4 7d","asm":"@0:EMIT; @1:STORE_PKT; @2:COPY_SPLIT; @3:STORE_A(r3); @5:EMIT; @6:LOAD_PKT; @7:COPY_SPLIT; @8:STORE_A(r3); @10:LOAD_PKT; @11:COPY_SPLIT; @12:JNZ(+3); @14:EMIT; @15:STORE_PKT"},
+      {"rank":2,"count":10,"frac_pct":0.25,"tag":"0xf2b0436d","mean_energy":0.005,"hex":"6f 00 6f 00 6f 00 ca a7 9e a4 82 80 37 07 8c 4a","asm":"@0:LOAD_A(r0); @2:LOAD_A(r0); @4:LOAD_A(r0); @6:STORE_PKT; @7:STORE_A(r2); @9:COPY_SPLIT; @10:EMIT; @11:CMP_EQ(r3); @13:CMP_EQ(r0); @15:JNZ(+8)"},
+      {"rank":3,"count":8,"frac_pct":0.20,"tag":"0x3847c330","mean_energy":0.005,"hex":"6f de 6f 00 6f 00 ca 96 9e a4 82 80 37 07 8c 4a","asm":"@0:LOAD_A(r2); @2:LOAD_A(r0); @4:LOAD_A(r0); @6:STORE_PKT; @7:CMP_EQ(r2); @9:COPY_SPLIT; @10:EMIT; @11:CMP_EQ(r3); @13:CMP_EQ(r0); @15:JNZ(+8)"},
+      {"rank":4,"count":7,"frac_pct":0.18,"tag":"0x4ba35b3a","mean_energy":0.006,"hex":"54 6f 67 a0 6f 1f 62 bf e5 33 b1 84 ba b0 ce 26","asm":"@0:CMP_EQ(r3); @2:STORE_PKT; @3:XOR(0x6f); @5:EMIT; @6:COPY_SPLIT; @7:STORE_PKT; @8:EMIT; @9:CMP_EQ(r1); @11:NOP; @12:COPY_SPLIT; @13:NOP; @14:JNZ(+7)"},
+      {"rank":5,"count":7,"frac_pct":0.18,"tag":"0xfe32422c","mean_energy":0.006,"hex":"e3 e3 e3 e3 62 25 82 ee 58 33 9c a9 cd 1a 38 6f","asm":"@0:CMP_EQ(r3); @2:CMP_EQ(r3); @4:COPY_SPLIT; @5:STORE_PKT; @6:EMIT; @7:CMP_EQ(r0); @9:CMP_EQ(r0); @11:STORE_PKT; @12:CMP_EQ(r2); @14:LOAD_A(r3)"}
+    ]
+  },
+  {
+    "checkpoint": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02/C6_c3_orig_continuity_driven_M1_N64_s311_seg3/ckpt_final.bin",
+    "variant": "orig_continuity",
+    "input_mode": "driven_M1",
+    "root_seed": 311,
+    "t_sim": 50025674.500,
+    "n_executed": 897522089,
+    "n_vm_opcodes": 9709212774,
+    "pop": 4029,
+    "funded": 0,
+    "unique_tags": 3015,
+    "unique_exact_tapes": 3368,
+    "opcode_pct": {"NOP":17.17,"LOAD_A":10.02,"STORE_A":7.90,"LOAD_PKT":8.00,"STORE_PKT":7.92,"ADD":7.60,"XOR":7.70,"CMP_EQ":7.53,"JNZ":7.72,"EMIT":7.94,"COPY_SPLIT":10.51},
+    "top_programs": [
+      {"rank":1,"count":17,"frac_pct":0.42,"tag":"0x27a0f829","mean_energy":0.005,"hex":"89 e2 ed 2f 20 7b 8d a1 f9 0c 73 88 57 77 74 1b","asm":"@0:ADD(0xe2); @2:XOR(0x2f); @4:COPY_SPLIT; @5:STORE_A(r1); @7:CMP_EQ(r1); @9:LOAD_A(r3); @11:STORE_PKT; @12:COPY_SPLIT; @13:EMIT; @14:XOR(0x1b)"},
+      {"rank":2,"count":8,"frac_pct":0.20,"tag":"0x3d2752","mean_energy":0.003,"hex":"04 09 04 29 df 5b 1d 20 ec e7 6d 67 29 e7 26 fa","asm":"@0:STORE_PKT; @1:EMIT; @2:STORE_PKT; @3:JNZ(+8); @5:LOAD_PKT; @6:CMP_EQ(r0); @8:ADD(0xe7); @10:COPY_SPLIT; @11:STORE_PKT; @12:JNZ(+8); @14:ADD(0xfa)"},
+      {"rank":3,"count":8,"frac_pct":0.20,"tag":"0x1e19f119","mean_energy":0.007,"hex":"da 1f 5c 8d 79 ca 2c c5 ab 11 2d ad 23 fa 4c 10","asm":"@0:EMIT; @1:EMIT; @2:STORE_PKT; @3:EMIT; @4:NOP; @5:STORE_PKT; @6:NOP; @7:COPY_SPLIT; @8:XOR(0x11); @10:LOAD_A(r1); @12:STORE_A(r2); @14:COPY_SPLIT; @15:ADD(0xda)"},
+      {"rank":4,"count":7,"frac_pct":0.17,"tag":"0x63d9c65e","mean_energy":0.004,"hex":"ba bf 19 6f 8d 2a c5 96 1c 01 ac 2a 59 1a d8 ce","asm":"@0:COPY_SPLIT; @1:STORE_PKT; @2:LOAD_PKT; @3:LOAD_A(r1); @5:EMIT; @6:COPY_SPLIT; @7:CMP_EQ(r0); @9:LOAD_A(r0); @11:EMIT; @12:LOAD_A(r2); @14:CMP_EQ(r2)"},
+      {"rank":5,"count":7,"frac_pct":0.17,"tag":"0xe909d828","mean_energy":0.007,"hex":"37 00 73 00 c6 25 c6 a2 6f 82 e8 2a ea 6f 3f 0a","asm":"@0:NOP; @1:NOP; @2:ADD(0x00); @4:NOP; @5:STORE_PKT; @6:NOP; @7:JNZ(+8); @9:EMIT; @10:LOAD_A(r2); @12:LOAD_PKT; @13:LOAD_A(r3); @15:COPY_SPLIT"}
+    ]
+  }
+]
