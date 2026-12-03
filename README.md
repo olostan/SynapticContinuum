@@ -20,6 +20,8 @@ This is an **idealized explanatory synthesis**, not an implementation mandate or
 
 **Additional candidate: semantic inheritance.** Pretrained LLMs and multimodal encoders may provide tentative relationship hypotheses or distributed representations to our learner through four alternative integration levels and optional distillation. **Knowing about feelings is not being functionally modulated by them.** Suggested relationships—even inaccurate ones—are possibilities to investigate, not facts to assume. Empirical experience should be able to correct or outweigh inherited assumptions; the learner may still operate independently of the source. See [THEORY.md](THEORY.md), [ATLAS.md](ATLAS.md), and [SOURCES.md](SOURCES.md).
 
+**December 2026 refinement:** We distinguish passive memory retrieval, state-dependent retrieval and *reciprocal retrieval* in which recalling experience changes what becomes accessible or important next. We also explicitly compare any claimed latent-dynamic advantage against stateful modern agentic pipelines—not merely stateless request/response software. This is a testable candidate mechanism, not proof of novelty. See [THEORY.md](THEORY.md) and [ATLAS.md](ATLAS.md).
+
 ## Read this repository in order
 
 1. **[VISION.md](VISION.md)** — the aspirational phenomenon and epistemic limits.

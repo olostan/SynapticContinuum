@@ -50,6 +50,14 @@ A candidate internal direction may carry multiple coexisting regulatory dimensio
 
 Changing internal possibilities can alter significance; significance can alter activity, resource scheduling, plasticity, interest in other possibilities, and optional outward action. Curiosity may favor expected learning progress over irreducible random noise. Fear-like control may increase *internal* study of a danger while inhibiting an unsafe *external* action. Motivation may itself adapt through experience. Rest and silence are valid outcomes.
 
+## Retrieval, context and reciprocal influence (2026-12-02 refinement)
+
+Treat three distinctions as independently testable: (a) **passive recall** adds information to a computation; (b) **state-dependent recall** changes which memories become accessible according to context and internal condition; and (c) **reciprocal recall** changes the internal context itself, thereby altering subsequent accessibility, learning or predictive dynamics. There is no claim that existing RAG, agent memory, attention or recurrent systems are incapable of cases (b) or (c). The question is whether a particular coupling has useful, measurable causal consequences beyond comparably equipped baselines.
+
+Partial-cue completion and decades-later reactivation are scientific inspirations, not a requirement that stored experiences fire continuously. Distinguish recall of an intact stored representation, reconstructive combination, and revision of the underlying memory; these are different processes with different potential errors. Retrieved content need not physically rewrite storage to modify the system's future cognitive state. See [THEORY.md](THEORY.md) and the E12 extension in [ATLAS.md](ATLAS.md).
+
+**Do not confuse event-driven scheduling with the research aim.** Conventional software systems and current agentic flows already handle external/internal events, feedback, queued jobs, handoffs, asynchronous execution and persistent memory. Our hypothesis is about *distributed, possibly unreported internal influences* changing future possibilities and learning, including those not encoded as explicit named jobs/messages. A task-based architecture that passes the same causal tests remains a legitimate explanation; avoid declaring it disqualified by definition.
+
 ## Learning and correction
 
 Distinguish ongoing state evolution, durable learning/plasticity, episodic retention/replay, selective inhibition or forgetting, adaptation of the exploration policy, and topology or capacity change. These may have independent timescales and mechanisms.

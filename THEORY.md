@@ -30,6 +30,24 @@ A forgotten-feeling autumn breeze, smell or other partial cue might retrieve dur
 
 Time may matter through world time, internal computational steps and elapsed-time dependencies, without a mandatory global tick or physically nonstop computation. Distinct subpopulations or variables may have different or adaptive timescales. Quiescence, state checkpointing, offline consolidation and event-triggered updates remain legal. Importantly, serial token emission does not imply that Transformers have one-dimensional hidden computation.
 
+### Reciprocal memory retrieval: a hypothesis about changing future computation
+
+**Retrieval is not necessarily a read-only operation.** This does not mean that ordinary RAG, key-value memory, embedding search, or recurrent networks cannot influence subsequent behavior—many already do. It means we should distinguish *how* retrieved experience affects the learner, rather than equating memory with an immutable record injected into the next prompt.
+
+Three nested, competing functional cases:
+
+1. **Passive recall:** partial cue c retrieves stored content y = Retrieve(c, M); y informs the next transition or output. The current learning/modulatory state does not importantly change the retrieval mechanism itself. Strong baseline: indexed episodic retrieval, nearest-neighbor similarity, RAG with an ordinary stateful controller.
+2. **State-dependent recall:** y = Retrieve(c, M, m, x, history). Internal condition m and evolving active state x affect what is accessible, which associations win, and the completion of an incomplete cue. Strong baselines: context-conditioned nearest-neighbor retrieval, attention/gating, recurrent associative memory, Bayesian context models.
+3. **Reciprocal recall and modulation:** retrieval changes the state that changes later retrieval: y_t = Retrieve(c_t, M_t, m_t, x_t); then (x_{t+1},m_{t+1},M_{t+1}) = Update(x_t,m_t,M_t,y_t,observation_t,consequences_t). Recalled material can shift gain, inhibition, salience, further memory accessibility, association strength, or future learning. Test against simple feedback controllers and learned RNNs—**feedback by itself is not novel**.
+
+Case 3 can operate with a read-only archival store: *non-read-only retrieval* refers to effects on the wider state, not necessarily modifying stored bytes. Separately, retrieval sometimes changes the *memory trace* itself through reconsolidation, but that biological literature is context- and paradigm-dependent. **Do not assume recall must rewrite a durable memory, or that any state change demonstrates intelligence.**
+
+The autumn cue analogy illustrates cross-context partial matching: California winter and childhood Kyiv autumn may share cool air, wet leaves, or smell while differing in geography, season and many other features. The perceptual overlap may activate long-dormant learned associations. An initially vague familiarity or affective shift might alter which memories subsequently surface. This is an *illustration*, not an asserted autobiographical episode, a verified mechanism for an individual's recollection, or a proposal to give the learner human-labeled memories.
+
+The key scientific test is **causal reciprocal influence**, not a pretty memory graph. Given matched cue, observation, memory capacity and resources, perturb or transplant the retrieved item and modulatory state *independently*; measure changes to later retrieval rankings, confidence, learning, predictions, counterfactual possibilities and behavior. Use shuffled, never-learned, misleading and partial cues; distinguish legitimate reconstruction from false memories. Ask whether context-dependent similarity search, a fixed feedback rule or a simpler recurrent system explains the same outcomes.
+
+**This theory does not require a standalone memory service or retrieval-on-every-tick.** Memory may be distributed in parameters, recurrent state, learned attractors, episodic stores, and/or external indexed retrieval. Nor does long-term dormancy require continuously active neural processes.
+
 ## 4. Modulation changes the dynamics, not merely the subject
 
 A context-sensitive **modulatory state** may alter excitation/gain, inhibition/thresholds, propagation, effective timescales, competition, plasticity, access to memories, and the allocation of finite compute. It is functionally different from an additional conscious "FEAR" or "LOVE" thought competing with dinner. It may be distributed and co-implemented with the same substrate as predictive activity; a diagrammatic separate controller is **not** mandatory.

@@ -24,6 +24,8 @@ A **modulatory condition** may change how activity spreads, competes, is inhibit
 
 The accompanying [candidate theory](THEORY.md) records one idealized organization, competing architectural realizations, causal tests and points of failure. The **research aspiration is broader than this theory**: if sparse event-driven, ordinary recurrent, explicit probabilistic or other systems explain the phenomena better, the theory must be revised.
 
+A December 2026 refinement sharpens—not replaces—this aspiration: **recalled experience may alter the conditions for future retrieval, predictions, significance and learning**, instead of merely supplying another fact. This is a claim about possible causal organization, not a requirement that memory storage itself be mutable or that conventional agents and RAG lack feedback. Likewise, an **event-driven** system is not automatically more cognitively interesting than an agent pipeline with queues, callbacks and memory. Our candidate difference concerns the causal effects of overlapping, sometimes unreported internal influences; strong explicit agent architectures remain valid competitors. See [THEORY.md](THEORY.md) and the E12 controls in [ATLAS.md](ATLAS.md).
+
 ## An imagined mature system (aspiration, not capability)
 
 Consider a world in which an unfamiliar small moving organism reaches an elevated support. No one asks the system a question. The episode may partially reactivate many past experiential patterns: objects supported above the ground, jumping, falling, safe landings, breakage, injury, balance, uncertainty, previous encounters, and sensory signals from its own activity. Its internal evolution might entertain multiple competing possibilities:
