@@ -1,0 +1,151 @@
+# SynapticContinuum — Research Vision: An Open-Ended Inner Process
+
+**Living vision · revised 2026-10-30 · exploratory, not a claim of achievement**
+
+This is the project's **north star**, not a design for a particular model. Read alongside [THEORY.md](THEORY.md) (the revisable candidate synthesis of predictive dynamics, heterogeneous time, residual influence and modulation), [FOUNDATIONS.md](FOUNDATIONS.md), the open [research map](ATLAS.md), and [prior-art sources](SOURCES.md). Older experiment specifications are historical, mechanism-specific investigations and must not define this vision by default.
+
+## Our question
+
+> Can a persistent computational system acquire its own distributed organization through experience, and continuously develop internally generated associations, possible pasts, uncertain presents, imagined futures, reinterpretations, and occasionally meaningful discoveries or actions — **without a prompt, an imposed answer target, or language generation being the operating clock**?
+>
+> Can its **priorities for what to explore** themselves develop through experience, so finite computation is allocated among a vast potential space of internal possibilities according to changing significance, uncertainty, anticipation, and learning value?
+
+We do not insist that such a system must be conscious, think like a human, exhibit human emotion, use biological neurons, be correct at every step, or outperform LLMs on language tasks. We investigate *causally consequential processes*. A person may describe consciousness as an illusion or useful self-model; this philosophical possibility motivates curiosity but is not an experimental conclusion or a proxy metric.
+
+## A revised working intuition: the evolving field, not a thought-chain
+
+Our October 2026 discussions, informed especially by Blaise Agüera y Arcas's *What Is Intelligence?*, CTM and older cognitive architecture research, suggest a candidate **explanatory lens**, not an accepted architecture. Prediction may organize much intelligent computation, but **not every computation is a prediction, nor is every predictor intelligent**. An ordinary LLM already performs rich high-dimensional internal computation; its verbalized chain-of-thought is a serialized *expression* of additional computation, not proof that human or machine thinking is one chain.
+
+An individual might sustain an evolving **field of overlapping, interacting possibilities**. Different activities may grow, combine, fade and reactivate at heterogeneous timescales. Multiple weak histories can converge to affect an outcome. A narrative explaining that outcome afterward may be one selected path through a much richer causal subgraph, and could be wrong. Real sequential reasoning can coexist with such dynamics. **Logical concurrency, asynchronous updating and hardware parallelism are not synonyms.**
+
+Distinguish active dynamics, relatively short-lived residual traces, and durable learned organization. A sensory cue might revive a decades-old memory by retrieving stored structure: **nothing had to keep firing for decades**. The resulting memory might shift the system's modulatory state, which then alters what else becomes accessible. Mood-congruent recall and odor-cued autobiographical memory are motivating psychological analogies with known failure modes, not evidence for our exact implementation.
+
+A **modulatory condition** may change how activity spreads, competes, is inhibited, persists, learns or receives resources—not simply contribute another explicitly represented "FEAR" thought. Such influence may arise through fast sensory pathways, internal/homeostatic signals, previous modulation, memory, or higher-level predictions, with feedback among them. Unexpected danger can redirect attention before a verbal explanation; sustained mood can bias later retrieval; an imagined catastrophe may shift modulation after deliberation. None of these demands literal feelings, a dedicated emotion module or a controlling scheduler.
+
+The accompanying [candidate theory](THEORY.md) records one idealized organization, competing architectural realizations, causal tests and points of failure. The **research aspiration is broader than this theory**: if sparse event-driven, ordinary recurrent, explicit probabilistic or other systems explain the phenomena better, the theory must be revised.
+
+A December 2026 refinement sharpens—not replaces—this aspiration: **recalled experience may alter the conditions for future retrieval, predictions, significance and learning**, instead of merely supplying another fact. This is a claim about possible causal organization, not a requirement that memory storage itself be mutable or that conventional agents and RAG lack feedback. Likewise, an **event-driven** system is not automatically more cognitively interesting than an agent pipeline with queues, callbacks and memory. Our candidate difference concerns the causal effects of overlapping, sometimes unreported internal influences; strong explicit agent architectures remain valid competitors. See [THEORY.md](THEORY.md) and the E12 controls in [ATLAS.md](ATLAS.md).
+
+## An imagined mature system (aspiration, not capability)
+
+Consider a world in which an unfamiliar small moving organism reaches an elevated support. No one asks the system a question. The episode may partially reactivate many past experiential patterns: objects supported above the ground, jumping, falling, safe landings, breakage, injury, balance, uncertainty, previous encounters, and sensory signals from its own activity. Its internal evolution might entertain multiple competing possibilities:
+
+- It might fall, remain still, jump elsewhere, or be safe because the support is solid.
+- Perhaps this organism has made similar jumps successfully before; perhaps it is inexperienced. Those are *retrospective hypotheses*, not observations.
+- Another recent experience about fragile supports may shift the significance of collapse; a remembered safe landing may reduce anticipated harm.
+- Possible internal continuations may activate still other histories, analogies and unresolved questions. There need not be one final thought or a stop condition.
+- It may investigate by sensing or interacting with the support, remain quiet, or communicate an unsolicited relevant observation. Communication is optional and imperfect.
+
+This scenario illustrates a **potentially branching, revisitable, lifelong flow**. It is not an instruction to build predefined CAT, BOX, PAIN or FALL nodes, and no scripted sequence of thoughts should be counted as emergence. The system may be silent, dormant or computationally sparse when additional activity is unlikely to help.
+
+## Commitments about the nature of representation
+
+1. **Experiences precede words.** Input can be sensory, motor, structured signals, arbitrary sensor ports, or eventually language. A learner should be able to acquire useful latent regularities before learning human names. Language is an optional learned sensor/actuator and an external, context-dependent *interpretation* of activity, not the internal ontology.
+2. **No mandatory one-concept–one-node mapping.** A cat, a particular jump, a hypothetical fall or 'fearlessness' might be describable only through overlapping high-dimensional trajectories and learned relations. Concepts can be stable statistical regularities yet dynamically reinterpreted. Temporary object-like bindings may also prove computationally necessary: do not ban objects, symbols or slots in advance.
+3. **Meaning as behavior and consequence.** Semantic usefulness must be grounded in what state predicts, reconstructs, differentiates, enables the system to infer, or leads it to do. A decoder producing an eloquent sentence from random high-dimensional activity is not evidence that the substrate derived a meaningful conclusion.
+4. **Memory is not merely replaying a log.** Temporal traces, evolving weights, episodic recall, learned latent transitions, associative completion, plastic connections, external memory, or other substrates may store past influence. A scientific event log can audit computation but must not silently be mistaken for the student's working memory.
+5. **History can be relational without symbolic labels.** Partial matching of event/activation histories and transferred *causal roles* may allow 'vase fell from table and broke' to inform 'small organism on table' about the possibility of falling, *without copying vase-specific fragility*. This analogy transfer must be learned and tested, not guaranteed by word-embedding similarity.
+6. **Language may arrive late.** Calling previously encountered moving creatures 'cats' later may update interpretations of those experiences but cannot retroactively turn an ambiguous creature into a confirmed cat. Keep original observation separate from later category inference.
+
+## An optional inheritance of meaning without inheriting a thinking process
+
+We do **not** require the learner to begin as an unconstrained blank slate. Existing pretrained language and multimodal models encode substantial associations among objects, motion, interpersonal behavior, emotions and possibilities. A future system might selectively borrow such structure through tentative advice, pretrained hidden representations, learned semantic bridges, limited reuse of pretrained neural machinery, or independently operating distilled components. These are possibilities to test, not mandated modules. See [THEORY.md](THEORY.md) and [ATLAS.md](ATLAS.md).
+
+The governing distinction is **"knowing is not feeling."** A system can represent how anxiety changes a person's thinking without experiencing anxiety-like dynamics itself. Conversely, a learner may develop meaningful functional modulation of attention, retrieval and plasticity without a word for it. We study the latter *causal function* without inferring artificial subjectivity.
+
+And importantly, **pretrained predictions may be useful even when wrong**. Inherited suggestions about what a creature can do may seed multiple possible trajectories. The learner should test, update, reject or eventually transcend them using its own observations, interventions and learned relationships. Unverified teacher proposals must never become observed facts merely because the pretrained model confidently suggested them. A system might be a legitimate hybrid that consults a source throughout its life, or a more independent learner that operates after distillation or disconnection; the evidence must name which.
+
+## A second illustration: dinner, an unfinished commit, and changing significance
+
+A system could simultaneously retain weak, partially overlapping influences about preparing dinner, an unfinished software commit, available time and laptop battery charge. One association may later support a useful connection: a task can be completed while potatoes boil. This need not have existed as a prewritten verbal thought-chain. If new information implies the commit could destroy a production database, the whole distribution of relevance may change abruptly: safety checks become salient and dinner-related activity recedes.
+
+This story illustrates **convergence, temporal heterogeneity and context-sensitive modulation**, not a mandate to predefine DINNER, COMMIT, FEAR or DATABASE nodes. It also admits mundane alternatives: an explicit scheduler, a Bayesian state estimator or conventional recurrent policy may implement exactly this behavior. Scientific progress requires discriminating them, not producing a convincing story.
+
+## Past, present, future and counterfactual time
+
+An observation at t0 that a creature is inside a box remains historical evidence. Five minutes later, the current situation is uncertain: it may still be inside or have left. Continued belief dynamics, action models and unseen-event rates affect those probabilities. New evidence can change both current belief and earlier interpretations without rewriting what was actually observed.
+
+We want to investigate **filtering** (current beliefs), **prediction** (possible futures), **retrospective smoothing** (possible past explanations), and **counterfactual imagination** (what if conditions differed). They may share a generative mechanism but require distinguishable provenance and calibrated uncertainty. Imagining a fall a thousand times does not make that fall a witnessed event. An unobserved possibility is not the same as a false claim.
+
+## Significance / "feelings" as computational steering, not subjective labels
+
+Many simultaneous candidate processes may be characterized by changing, interacting dimensions such as:
+
+- uncertainty, novelty, surprise, expected information gain, reducible uncertainty and learning progress;
+- relevance to enduring interests or needs, urgency, anticipated harm, potential control and future opportunities;
+- familiarity, repetition, cost of exploration, satiation/habituation, social or interaction significance.
+
+The candidate theory adds a distinction: these influences may be **modulatory dynamics**, altering gain, thresholds, timescales, plasticity, memory access and the distribution of future possibilities. They need not be separate thought streams, explicitly labeled emotions or a hand-programmed global controller. Sensory cues and internal conditions may alter modulation rapidly without a high-level verbalizable prediction; cognitive predictions, longer-lived context and stored history may also modulate it. Modulation and prediction can influence each other reciprocally. A learned "alarm" should be capable of calibration and recovery rather than dominating everything forever.
+
+Call these *appraisal, motivation or significance variables*, not proof of actual emotions. They may be distributed neural quantities rather than a hand-labeled vector attached to each 'thought'. Crucially they are **stateful and learnable**: thought modifies significance; significance changes activation, selection, plasticity, and the allocation of finite computation; experience changes both. The likelihood a hypothetical future is true differs from the value of investigating it. A low-probability catastrophic outcome may be worth exploring, while a highly likely boring outcome may not.
+
+Never reward sheer activity, endless novelty, repetitive rumination, or text emission. The system should be able to focus, wander, revisit, sleep, resume, and redirect itself. Multidimensional control need not collapse into one scalar reward. Biological fear/hunger/neuromodulation provide inspirations, not mechanisms we should claim to reproduce.
+
+## Autonomous exploration and embodied information gathering
+
+A possible internal process need not know in advance which "chain" will lead to an outcome; weaker activity might later converge with unrelated associations. Nor must a candidate thought be consciously available, linguistically named or even remain actively firing. The role of a retrospective explanation is to make a hypothesis about causal influence; only interventions on earlier state can test that hypothesis.
+
+
+
+An internal exploration may involve recalling, extending a partial temporal memory, considering an alternative, revising an interpretation, or temporarily suppressing an unproductive loop. External actions may include inspecting, touching, moving, waiting or occasionally communicating. Self-selected actions can supply information rather than merely optimize external reward. Compare active perception with passive observation: does acting help form durable useful regularities or just increase training data?
+
+We are interested in an *ongoing inner process*, not guaranteed continuous firing of every neuron or mandatory generation of a hypothesis each tick. Compute is finite, the space of possible thoughts enormous. Attention and resource allocation are research subjects.
+
+## Development and self-change
+
+Distinct forms of development must be examined rather than conflated:
+- state evolution: current activations or beliefs change;
+- persistent memory: influences outlast a stimulus and can be revisited;
+- learning: relations/transition models/plastic parameters change with experience;
+- metacognitive adaptation: the *allocation of exploration itself* changes, including what the system finds interesting or worth revisiting;
+- generative growth: unfamiliar entities, sensor patterns, rules, longer time horizons and compositions can be incorporated without rebuilding the core or explicitly programming a new node for every fact;
+- optional self-modification of architecture/connectivity, evaluated separately.
+
+One striking aspiration is that **a discovered internal possibility influences later learning and future thought even if it is never communicated**. We need to demonstrate it by controlled interventions, not narratives written by an external LLM.
+
+## External semantic criticism, elimination and reinforcement
+
+An optional local/frozen LLM may retrospectively interpret selected *past causal trajectories* and offer plausibility or contradiction hypotheses. It should not supply the student's next thoughts, hallucinate a ground truth, decide which neural units represent 'cat', or become a permanent teacher controlling the runtime. In a compact deterministic world an independent rule/observation oracle is authoritative on testable facts; LLM plausibility is fallible.
+
+Possible steering rules include temporary inhibition, gradual weakening of repeatedly contradicted pathways, bounded positive stabilization, eligibility-trace credit assignment, uncertainty-gated updating, local competition, or no external critic. **Elimination alone might produce silence**; unverified imagination must not be extinguished merely for being unusual. Judge proposed mechanisms against sham/random/sign-inverted feedback, expired credit, learned-recurrent controls, collapse and reward hacking. Differentiate the correct *past* fact from an outdated *current* belief.
+
+## Not a mandated neural architecture
+
+Competing machinery includes temporal activation histories and connection kernels, recurrent neural/state-space systems, Hopfield and associative completion, episodic/generative replay, learned sensorimotor embeddings, distributed attractor dynamics, latent world models, graph-attention/hypergraph systems, predictive processing/active inference, Copycat-like codelets/priority selection, probabilistic message passing, and hybrids. **Do not promote any family simply because it sounds psychologically plausible.**
+
+The initial version may need careful scaffolding and priors; a completely unconstrained system will not automatically discover meaningful worlds. Treat all initial inductive biases, labels, drives, world rules and reward signals as experimental interventions, disclose them and perform ablations.
+
+## How we would recognize progress (without mistaking it for consciousness)
+
+Observations could include:
+1. Novel, **unsolicited** plausible internal continuations of both future and past, beyond replay and random activation.
+2. Several alternative possibilities with measurable uncertainty, role bindings and correct distinction between observed facts and imaginations.
+3. Selective recombination of old experiences into **withheld** new causal relations without transferring irrelevant attributes.
+4. Changing, measurable allocation of computation as uncertainty, learned significance and internal history change — not just a hardcoded response policy.
+5. Internally generated trajectories exerting reproducible effects on subsequent behavior, learning, retention or novel transfer.
+6. Continued development over long individual experience, with old learning revisable but not arbitrarily destroyed; sensor/label remapping does not reset understanding.
+7. Meaningful self-directed information gathering, alongside the ability to do nothing.
+8. Cross-context delayed convergence of individually weak evidence, selective reactivation of dormant associations from partial sensory cues, and measurable **learned modulation** beyond scripted priorities or static threshold rules.
+9. Outcome-conditioned causal analysis that can expose several necessary contributors rather than presenting one decorative serialized thought-chain, with interventions that distinguish correlation from cause.
+10. Evidence for useful heterogeneous temporal dynamics under compute-matched comparisons against fixed-time recurrent, state-space, episodic-memory, event-scheduler and explicit belief-state baselines.
+11. Failure modes honestly measured: fantasy confused with evidence, neural attractor loops, runaway activity, over-suppression, language-decoder hallucination, test leakage and incremental capacity blowup.
+
+**Evidential discipline:** hold world stream and resources fixed when intervening on internal state, memory, appraisal, imagination or critic. Compare against honest symbolic/probabilistic baselines, strong GRU/SSM/world models, Copycat/NARS-like priority systems where relevant, replay and equal-compute alternatives. A decoder that can tell a coherent story is not proof of a causal mental process. Five seeds and toy benchmarks cannot establish general consciousness or open-world scalability. Null results are progress if they rule out a mechanism.
+
+## Compact worlds are scientific instruments, not destinations
+
+Start with the smallest environment that creates an *honest dilemma* between mechanisms: partial observation, compositional transfer, retrospective inference, conflicting evidence, significant or insignificant outcomes, and optional safe exploratory actions. Worlds must not feed the student symbolic answers or expose their private truth. Scale along novelty, time, concept recombination, sensory complexity and learner lifetime only when a smaller test reveals a worthwhile mechanism.
+
+The long-term route could attach pretrained visual/audio/language encoders to a separately living substrate; transferred features may bootstrap semantics but must not masquerade as internally developed learning. Existing models often have vast language-derived knowledge; a no-pretraining condition remains necessary to attribute discoveries.
+
+## Consciousness, personhood and neuroscience
+
+Our use of 'artificial mind', 'feelings' and 'thinking' is **operational shorthand**, not a claim that artificial systems experience anything. The notion that consciousness is an interpretive illusion or self-model is a legitimate philosophical starting point, not a proven explanation of human experience. No single neural statistic or behavioral test can certify subjective experience.
+
+Human development, including rich nonverbal experience and sensory exploration, provides motivations for testing nonlinguistic cognitive architectures. It is not valid to infer the hidden workings of an individual human brain from language ability, neurotype, or a small artificial simulation. Avoid making human comparisons part of the validity claim.
+
+## Research governance
+
+Keep exploratory thoughts, prior art, executable experiments and validated observations separately marked. Each proposed experiment should state **what competing mechanisms it distinguishes and why its result matters for the long-term aspiration**. Do not spend our limited compute optimizing a simulator's elegance or benchmark throughput detached from the purpose. Earlier research remains valuable historical evidence even when its local target is not our final goal. Proposals, including experimental design branches, do not silently become accepted architecture.
+
+Follow [THEORY.md](THEORY.md) for the revisable predictive-dynamics synthesis, [FOUNDATIONS.md](FOUNDATIONS.md) for compact constraints, [ATLAS.md](ATLAS.md) for the competitive research map, [SOURCES.md](SOURCES.md) for literature and [EXPERIMENTATION.md](EXPERIMENTATION.md) for evidence discipline.

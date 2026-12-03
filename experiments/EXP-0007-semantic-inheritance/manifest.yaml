@@ -1,0 +1,74 @@
+schema_version: 1
+id: EXP-0007
+name: semantic-inheritance
+status: design_only_not_run
+design_date: "2026-12-02"
+scientific_priority: distinguish_transfer_correction_reciprocal_state_from_teacher_retrieval_and_gru
+references:
+  protocol: ../../EXPERIMENTATION.md
+  vision: ../../VISION.md
+  theory: ../../THEORY.md
+  atlas: ../../ATLAS.md
+  predecessor_reports:
+    - ../EXP-0001-temporal-memory/REPORT.md
+    - ../EXP-0002-event-driven-dynamics/REPORT.md
+  related_unexecuted:
+    - ../E001-frozen-block-loops.md
+    - ../E003-feedback-adapters.md
+hardware:
+  target: macos_apple_silicon_m5_64gb_user_claim_verify
+  backend_preference: [validated_mlx, validated_pytorch_mps, cpu_fallback]
+  max_target_process_memory_gib: 24
+  one_heavy_process_at_a_time: true
+  abort_on_memory_pressure_or_swap_escalation: true
+model:
+  primary: Qwen/Qwen3-0.6B
+  source: huggingface_model_repository
+  freeze: true
+  license_check_required: true
+  revision_pin_required: true
+  optional_embedding_control: Qwen/Qwen3-Embedding-0.6B
+  exact_layer_capture_implementation_must_be_validated: true
+  generation_not_used_as_labels: true
+execution:
+  screening_seeds: [11, 23, 37]
+  confirmation_seeds: [11, 23, 37, 41, 53]
+  max_screening_wall_minutes: 120
+  max_confirmatory_additional_wall_minutes: 240
+  max_single_cell_wall_minutes: 15
+  optional_h4_max_wall_minutes: 45
+  optional_h4_iterations: [0, 1, 2, 4, 8, 16, 32]
+  smoke_before_screening: true
+  lock_plan_before_heldout: true
+  no_heldout_tuning: true
+  synthetic_world_oracle_independent_of_llm: true
+  teacher_calls_during_student_training_and_evaluation: 0
+  enforce_split_hashes: true
+  matched_event_and_elapsed_time_access: true
+  interventions_required: [sham, retrieval_replacement, modulation_ablation, history_transplant, prior_inversion, feedback_off]
+  conditions:
+    representation:
+      - scratch
+      - causal_llm_intact
+      - causal_llm_permuted
+      - norm_matched_random
+      - optional_embedding_encoder
+    student:
+      - contextual_lookup
+      - time_aware_gru_or_ssm
+      - recurrent_associative_with_learned_modulation
+      - optional_no_reciprocal_feedback_ablation
+  decision_rule: report_all_cells_including_negative_and_not_run
+data:
+  task_families: [semantic_relational_transfer, counter_prior_correction]
+  splitting_axes: [relation_composition, entity, paraphrase_family, world_rule_family, flip_assignment]
+  oracle_is_separate: true
+  teacher_must_not_see_target_rule_or_label: true
+outputs:
+  git: [src, tests, configs_locked_plan, dependency_lock, report, compact_metrics, amendments_if_needed]
+  local_only: [weights, feature_cache, raw_datasets, raw_logits, tensor_dumps, checkpoints, full_logs, profiler_traces]
+  per_run_git_evidence_mib: 5
+review:
+  independent_review_required: true
+  execution_pr_unmerged: true
+  report_negative_and_inconclusive_results: true

@@ -7,6 +7,8 @@
 ### What is observed
 A sequence of **the same student's** learning states: before learning, during training, across silent gaps, after interruption and restoration, before/after external teacher signals, when the teacher is removed, as rules and object sets change. Only *teacher-free held-out performance and interventions* can support positive claims. Retained activity or successful checkpointing alone is not cognition.
 
+**Updated context (2026-12-03):** See [EXP-0007 handoff and prioritized online-plasticity gates](EXP-0007-HANDOFF.md). EXP-0007 has now executed and merged, and it did **not** demonstrate lifelong learning; EXP-0006 should explicitly resolve that gap before adding pretrained/teacher arms.
+
 ### Design package
 - [SPEC.md](SPEC.md): hypotheses, null alternatives, controls, falsifiers and acceptance.
 - [WORLD.md](WORLD.md): tiny generative causal world, independent truth and partial observations.

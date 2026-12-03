@@ -130,3 +130,117 @@ For each new source, record title, link, authors/year, method, training/inferenc
 - [Constitutional AI](https://arxiv.org/abs/2212.08073) (2022): illustrates AI-generated feedback. In SynapticContinuum **the reference LLM is a fallible validator, not a teacher or a target to imitate**.
 
 **New comparison questions:** What changes when timestamps are injected versus when extra neural cycles occur during silence? Can compressed source-traces match per-edge temporal kernels? Is an internally emitted communication command distinguishable from observed delivery? What validated outcome provides learning signals when the LLM validator is uncertain?
+
+
+## 2026-10-24 — New vision: fluid concepts, motivated exploration and nonlinguistic meaning
+
+These are **existing mechanism and theory precedents**, not papers claiming or proving SynapticContinuum's envisioned persistent open-ended inner process. Read [VISION.md](VISION.md) and [ATLAS.md](ATLAS.md) for the distinctions.
+
+### Hofstadter / Mitchell — Copycat: fluid analogy and stochastic micro-agents
+- Original cognitive architecture account (Hofstadter & Mitchell, 1995): https://melaniemitchell.me/PapersContent/HofstadterMitchellCopycat1995.pdf
+- Historical MIT technical report (Hofstadter, 1984): https://dspace.mit.edu/entities/publication/f5c71f85-e38a-43f6-8897-8dfbb33dbd85
+- **Relevance:** slipnet, workspace, stochastic codelets, dynamic temperature, partial analogy and selective attention. **Limit:** predetermined analogy microdomain and explicit conceptual components; do not claim it demonstrates general nonverbal spontaneous lifelong cognition.
+
+### Bach — MicroPsi/Psi and Pei Wang — NARS
+- Joscha Bach, *Principles of Synthetic Intelligence: PSI* (2009): https://doi.org/10.1093/acprof:oso/9780195370676.001.0001
+- MIT Media Lab MicroPsi overview: https://www.media.mit.edu/projects/micropsi-an-architecture-for-motivated-cognition/overview/
+- Pei Wang, NARS version 4.1 overview: https://aaai.org/papers/01135-AAAI00-204-non-axiomatic-reasoning-system-version-4-1/
+- **Relevance:** internal drives, priority, context-sensitive processing, limited computation, uncertainty and autonomous behavior. **Limit:** rich prior art for functional goals; requires honest comparison, not a straw-man rule system.
+
+### Oudeyer & Kaplan — intrinsic motivation and developmental exploration
+- *What Is Intrinsic Motivation? A Typology of Computational Approaches* (2007): https://doi.org/10.3389/neuro.12.006.2007
+- Oudeyer, Kaplan & Hafner, *Intrinsic Motivation Systems for Autonomous Mental Development* (2007): https://www.pyoudeyer.com/ims.pdf
+- **Relevance:** curiosity/learning progress, reducible uncertainty, exploration without constant explicit external goals. **Risk:** seeking unpredictable noise; measuring more events does not prove better self-development.
+
+### Schacter & Addis — constructive memory / past and future
+- Schacter, Addis & Buckner, *Remembering the Past to Imagine the Future* (2007): https://doi.org/10.1038/nrn2213
+- Computational generative reconstruction and replay (2024): https://pmc.ncbi.nlm.nih.gov/articles/PMC10963272/
+- **Relevance:** possible shared machinery for imagining future and reconstructing past; **risk:** imaginative trajectories can distort apparent memories. Do not import human neuroscience as proof of an artificial implementation.
+
+### Gentner and distributed representation
+- Gentner, *Structure-mapping* (1983): https://doi.org/10.1016/S0364-0213(83)80009-3
+- Rigotti et al., *Mixed selectivity in complex cognitive tasks* (2013): https://www.nature.com/articles/nature12160
+- Locatello et al., *Challenging Common Assumptions in the Unsupervised Learning of Disentangled Representations* (2019): https://proceedings.mlr.press/v97/locatello19a
+- **Relevance:** role/relationship transfer without copying irrelevant attributes, distributed coding, and limits on discovering a privileged factorization with no inductive biases.
+
+### Associative retrieval, diverse possibility generation, temporal neural time
+- Ramsauer et al., *Hopfield Networks Is All You Need* (2020): https://arxiv.org/abs/2008.02217
+- Bengio et al., *GFlowNet Foundations* (2023): https://www.jmlr.org/papers/v24/22-0364.html
+- Sakana AI, *Continuous Thought Machines* (2025): https://arxiv.org/abs/2505.05522
+- **Relevance:** partial retrieval, probabilistic candidate exploration, time-dependent population dynamics. **Limit:** retrieving or generating many candidates is not necessarily lifelong autonomous, meaningful development.
+
+### Active inference, appraisal, epistemic action
+- Review *Active inference as a theory of sentient behavior* (2024): https://doi.org/10.1016/j.biopsycho.2023.108741
+- **Relevance:** alternative mathematical coupling of uncertain beliefs, preferred states and epistemic actions. **Limit:** often assumes generative factors and objectives, and must not be presented as uniquely resolving consciousness.
+
+**Research gaps to assign:** context-dependent nonlinguistic semantic probes; learned significance and priority updating; distinguishing observation from internal imagination; teacher/decoder contamination; persistent cross-episode endogenous influence; analogical role transfer; meaningful self-directed sensing. Cite original works, not merely broad conceptual resemblances.
+
+## 2026-10-30 — Evolving predictive dynamics, multiple timescales, modulation and causal attribution
+
+**Purpose:** sources for the revisable [THEORY.md](THEORY.md), not a novelty claim. Listed claims distinguish established demonstrations, authors' theoretical interpretations and our untested synthesis. This section supplements rather than overwrites the literature previously surveyed for CTM, Copycat, active inference, memory and developmental motivation.
+
+### Blaise Agüera y Arcas — *What Is Intelligence? Lessons from AI About Evolution, Computing, and Minds* (MIT Press / Antikythera, 2025)
+
+- [Complete openly readable author-hosted book](https://whatisintelligence.antikythera.org/) — use exact chapter headings below as navigational anchors, since the website groups multiple sections per chapter page.
+- [Survival: Being in Time, The Umwelt Within, Latent Variables, Modeling](https://whatisintelligence.antikythera.org/chapter-02/): prediction of future environmental interaction from temporal experience, observer-dependent useful variables and emergence of semantic categories.
+- [Learning: Neuromodulators, Beyond Reward](https://whatisintelligence.antikythera.org/chapter-04/): authors' account of longer-lived modulatory states, learning and drives; motivates but does not validate our gain/plasticity formulation.
+- [Other Minds: Children of Time, Matryoshka Dolls, etc.](https://whatisintelligence.antikythera.org/chapter-05/): models of other predictors and possible recursive self-modeling; distinguishes conceptual interpretation from demonstrated social-cognition algorithms.
+- [Transformers: Prediction Is All You Need, No Introspection](https://whatisintelligence.antikythera.org/chapter-08/): challenges "just next-word prediction" rhetoric and explores limitations of preserving individual computational history.
+- [Generality: As If](https://whatisintelligence.antikythera.org/chapter-09/): streaming agents and apparent continuity complicate simplistic assertions about turn-based AI.
+- **Our boundary:** many forms of predictive behavior qualify as intelligent on the author's account; we do not assert that all computation predicts or that existing AI lacks intelligence. Nor do we adopt disputed conclusions about machine consciousness as proven.
+
+### Neural time, heterogeneous pace and latent reasoning
+
+- [Darlow et al., Continuous Thought Machines (2025)](https://arxiv.org/abs/2505.05522), with [Sakana's detailed explanation](https://pub.sakana.ai/ctm/): per-neuron preactivation histories, learned temporal processing and synchrony-based representation across internal recurrent ticks independent of input sequence; concrete architectural precedent. **Limit:** task-conditioned finite internal computation is not a demonstrated indefinitely developing mind, and CTM's internal ticks should not be mistaken for independent wall-clock asynchronous processes.
+- [Neural timescales from a computational perspective (*Nature Neuroscience*, 2026)](https://www.nature.com/articles/s41593-026-02343-8): review of heterogeneous timescales across brain activity, modeling mechanisms and task networks. **Limit:** variation is observed, but the particular mechanism/functional necessity remains open.
+- [Hao et al., Training Large Language Models to Reason in a Continuous Latent Space / Coconut (2024)](https://arxiv.org/abs/2412.06769): a learned feedback route without decoding each intermediate state to a word, with some reported advantages on reasoning tasks. **Limit:** fixed latent-step schemes do not imply persistent self-directed cognition.
+- [Qiu et al., Does Latent Chain-of-Thought Actually Reason? (2026)](https://arxiv.org/abs/2610.21182): contemporary causal interventions show some apparently meaningful latent reasoning traces can have weak or inconsistent downstream roles. **Important counterevidence:** decodable structure and task accuracy alone cannot verify that latent computation caused a decision.
+- [Li et al., Dynamics Within Latent Chain-of-Thought (2026)](https://arxiv.org/abs/2602.08783): analyzes steps with interventions on latent states. **Relevance:** causal dependence and representational interpretation are separate questions, and apparent reasoning steps can have non-local roles.
+- [Hofstadter/Mitchell, The Copycat Project (1995)](https://melaniemitchell.me/PapersContent/HofstadterMitchellCopycat1995.pdf) and [Hofstadter's original 1984 MIT report](https://dspace.mit.edu/entities/publication/f5c71f85-e38a-43f6-8897-8dfbb33dbd85): competing stochastic codelets, dynamically changing top-down salience, conceptual slipnet and context-sensitive analogy. **Important prior art:** changing biases and parallel associative search are already well articulated, albeit in a designed microdomain with explicit conceptual scaffolding.
+
+### Mood, long-dormant associations and affective memory
+
+- [Faul, Ford and Kensinger, Emotion and autobiographical memory (2024 review)](https://pmc.ncbi.nlm.nih.gov/articles/PMC11725323/): reciprocal influence of affect, retrieval and reconstruction; memories can be reorganized or reinterpreted in retrieval.
+- [Mood-Congruent Memory Revisited (2023 review)](https://pmc.ncbi.nlm.nih.gov/articles/PMC10076454/): mood can influence retrieval biases, with paradigm effects, mood-repair alternatives and false-memory hazards. **Limit:** not proof of a separate emotion gate or any specific artificial network equation.
+- [Bobei et al., Is the Proust phenomenon fact or fiction? (2026 meta-analysis)](https://link.springer.com/article/10.3758/s13423-026-03025-z): odor-cued autobiographical memories were on average older, more emotional/evocative or pleasant in studied comparisons, but not uniformly more vivid, specific or rare; important study/modality limitations. **Consequence for theory:** a childhood memory returning from a breeze/odor does not imply continuously active years-long neural traces.
+- [Schacter, Addis and Buckner, Remembering the Past to Imagine the Future (2007)](https://doi.org/10.1038/nrn2213): constructive episodic processes and the overlap between remembered and imagined experience. **Limit:** shared mechanisms do not imply internal fantasy is true evidence.
+
+### Scientific boundaries / open challenges
+
+1. **Prediction is not the same as general computation:** a state transition must make a falsifiable anticipation, reconstruction or control contribution to claim predictive function.
+2. **No privileged thought-chain assumed:** a verbal trajectory may be one retrospective explanation among many. Causal subgraphs require interventions, not post-hoc narrative quality.
+3. **No mood/feeling register is established:** fast sensory, internal/homeostatic, higher-order cognitive and persistent modulatory routes are candidates. Compare separate, integrated and no-modulation systems.
+4. **Parallelism has multiple meanings:** logical overlapping activity, independent neural timescales, asynchronous scheduling, explicit branching and concurrent hardware are distinct.
+5. **Dormant is not firing:** cue-dependent retrieval may arise from changed parameters, associative weights, episodic buffers or externally addressed memory. Test them fairly.
+6. **No sex-binary hypothesis:** popular claims about fixed gender-specific pathways from sensation to feeling versus deliberation are neither necessary nor established architectural premises.
+7. **Social/self-modeling is not new:** existing active-inference, theory-of-mind, model-based RL, MicroPsi/NARS and Copycat families deserve strong comparisons before any novelty claim.
+8. **Test the simplest account:** CTM, copycat-style codelets, standard GRUs/SSMs, probabilistic graphical models, external retrieval and fixed scheduling may each reproduce part of the proposed behavior.
+
+## 2026-10-30 — Pretrained semantic inheritance, imperfect priors and grounding
+
+**New hypothesis:** a persistent learner can borrow distributed conceptual *possibilities* from pretrained LLMs, multimodal encoders, hidden states, learned bridges, or distilled students without delegating all internal activity to text decoding. **Knowing about an emotion or hazard is not an instance of actually undergoing the corresponding modulatory dynamics.** Incorrect candidate hypotheses can still be valuable if observable experience drives revision.
+
+- [Cunningham et al., *Sparse Autoencoders Find Highly Interpretable Features in Language Models* (ICLR 2024)](https://proceedings.iclr.cc/paper_files/paper/2024/hash/1fa1ab11f4bd5f94b2ec20e794dbfa3b-Abstract-Conference.html): feature decompositions of polysemantic model activations and targeted causal analysis; recovered features are not a complete, unique universal ontology.
+- [Templeton et al., *Scaling Monosemanticity* (2024)](https://www.transformer-circuits.pub/2024/scaling-monosemanticity/index.html): large-scale pretrained features spanning concepts and modalities, some steerable; authors stress major limits on faithfully capturing model computations. Having a "sadness" feature does not imply experiencing sadness.
+- [Szot et al., *Large Language Models as Generalizable Policies for Embodied Tasks* / LLaRP (ICLR 2024)](https://proceedings.iclr.cc/paper_files/paper/2024/hash/8f9461d11e8ce9b0b28b21bfc645d74e-Abstract-Conference.html): frozen LLM plus trainable, environment-interacting policy. Pretrained knowledge can be adapted to embodied tasks, but it remains a task-trained hybrid, not an autonomous lifetime of unprompted prediction.
+- [Peng et al., *Hypothesis, Verification, and Induction* / HYVIN (AAAI 2024)](https://ojs.aaai.org/index.php/AAAI/article/view/29376): LLM-suggested subgoal hypotheses are tested by interacting with an environment before skills are learned; an especially close precedent for **proposal ≠ verified fact**.
+- [Krishnamurthy et al., *Can large language models explore in-context?* (NeurIPS 2024)](https://proceedings.nips.cc/paper_files/paper/2024/hash/d951f73c521d069fefbb73396df01424-Abstract-Conference.html): strong counterexample to casually assuming pretrained semantic knowledge produces effective autonomous exploration; many tested LLM configurations were not robust explorers.
+- [*Grounding Open-Domain Knowledge from LLMs to Real-World Reinforcement Learning Tasks* (IJCAI 2025 survey)](https://ijcai.org/proceedings/2025/1198): compares ways to use pretrained LLM knowledge in embodied learning, emphasizing prior misalignment, hallucinated confidence, changing environments and the need for adaptation.
+- [Margoni, Surian and Baillargeon, *The violation-of-expectation paradigm: A conceptual overview* (*Psychological Review*, 2024)](https://pubmed.ncbi.nlm.nih.gov/37917445/): infant expectations and surprise-driven model revision; informative analogy, not evidence that infants begin without biases or that every wrong prediction yields learning.
+- [Schwarzer, *Infants' predictive minds: The role of motor experience* (2024)](https://onlinelibrary.wiley.com/doi/full/10.1111/cdep.12506): infants predict using statistical cues, prior knowledge and action/motor experience. Their prior structures are not directly analogous to LLM hidden states.
+
+**Experimental boundary:** distinguish four integration levels—(1) optional advisor, (2) frozen semantic representations, (3) learned bridge, (4) reused pretrained neural machinery—plus orthogonal distillation. Require scratch/random/shuffled prior comparisons, source-provenance tracking, contradiction tests and teacher-disconnection or source-swap evaluations. Wrong but productive candidate predictions and stubbornly retained false beliefs are different outcomes. Match knowledge access, compute and training information before claiming transfer. No inferred machine feeling, subjectivity or anthropomorphic developmental equivalence.
+
+**Status:** literature pointers verified at author-hosted or primary-publication level where possible; this is not a full method audit or independent replication. Future research scouts should identify contradictory evidence and update specific claims, not elevate the whole theory at once.
+
+## 2026-12-02 — Pattern completion, retrieval-dependent change, and strong agentic controls
+
+**Why these sources matter:** our theory separates retrieving content, context-dependent selection, and retrieved content *changing subsequent internal conditions*. These are not novel phenomena or a claim that external vector memories cannot influence behavior. The following are prior mechanisms and cautionary limits, not validation of SynapticContinuum.
+
+- [David Marr, *Simple memory: a theory for archicortex* (1971)](https://pubmed.ncbi.nlm.nih.gov/4399412/) — early formal proposal for associative storage and retrieval from partial cues in the archicortical/hippocampal system. [Historical commentary (2015)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4360131/) reviews Marr's relation to later pattern separation/completion concepts. Do **not** assert that Marr unambiguously coined the phrase "pattern completion." Nor does a partial cue by itself explain an individual's autobiographical recollection.
+- [John J. Hopfield, *Neural networks and physical systems with emergent collective computational abilities* (PNAS, 1982)](https://pmc.ncbi.nlm.nih.gov/articles/PMC346238/) — an explicit attractor / content-addressable memory model with collective dynamics; a crucial comparison for distributed recall rather than a new invention in this project.
+- [Anderson, Bjork & Bjork, *Remembering can cause forgetting: retrieval dynamics in long-term memory* (1994)](https://pubmed.ncbi.nlm.nih.gov/7931095/) — empirical evidence that retrieval can alter later access to related memories (retrieval-induced forgetting), with specific task/context limitations. This supports investigating readout–state feedback, **not** a universal rule that every recall rewrites stored memory.
+- [Nader, Schafe & Le Doux, *Fear memories require protein synthesis in the amygdala for reconsolidation after retrieval* (Nature, 2000)](https://pubmed.ncbi.nlm.nih.gov/10963596/) — reactivation-dependent lability/reconsolidation under particular fear-conditioning interventions; not direct proof that human autobiographical memories are always changed by recalling them. [Critical review of reconsolidation debates](https://www.nature.com/articles/nrn2590).
+- Existing [mood-congruent-memory and odor-triggered autobiographical memory literature](#2026-10-30--evolving-predictive-dynamics-multiple-timescales-modulation-and-causal-attribution) helps motivate context-sensitive retrieval, but odor, season and affect are not interchangeable cues or evidence for a specified neural network structure.
+
+**Experimental comparison:** passive episodic/RAG recall; context-conditioned similarity search; associative Hopfield-type completion; recurrent/SSM memory; fixed versus learned bidirectional retrieval/modulation; and a stateful event-driven multi-agent system with background events, explicit tasks, queues, memory and feedback. Treat any genuinely competitive result from conventional agentic systems as a finding about the hypothesis, not a reason to exclude them. Separate decoder explanation from causal trace ablations, and measure false completions, latency and matched information/compute.

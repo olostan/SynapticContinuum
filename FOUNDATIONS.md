@@ -1,95 +1,112 @@
-# SynapticContinuum — Living Foundations
+# SynapticContinuum — Working Foundations
 
-**Status:** research hypotheses, not an implemented architecture. **Last synthesis:** 2026-10-22.
+**Living orientation · revised 2026-10-30 · provisional hypotheses, not a settled architecture**
 
-> Thinking changes state. Experience may change connections. Feedback may change behavior. Evolution may change organization. Input and output are events in the same evolving neural dynamics—not the boundaries of an inference call.
+**Read [VISION.md](VISION.md) first, then [THEORY.md](THEORY.md) for the current candidate synthesis.** It defines the scientific aspiration and operational meaning of our terms. This file defines constraints that should persist as our engineering hypotheses change. The older concept-level atlas is archived separately; [ATLAS.md](ATLAS.md) now maps competing research avenues.
 
-This is a research question, **not** a claim about achieved intelligence or consciousness. It is possible that simpler recurrent/state-space architectures or ordinary stream processing outperform it.
+## The research object is an ongoing process, not a response
 
-## Research intent — artificial mind, not faster inference
+A candidate system persists as an individual developing dynamical process. External events, internal activity, external actions, and occasional communication are interactions with that process, not compulsory request/response boundaries. It may perform nontrivial internal work, revisit experiences or rest when no event occurs. We test whether that work has later causal consequences rather than praising activity for its own sake.
 
-The primary objective is to investigate the *possibility* of a constantly operating artificial mind: an endogenous neural process that may sustain internal activity, self-monitor or revisit its own internal states, form associations, and potentially produce novel thought-like trajectories in the absence of new external prompts. Input and output are peripheral interactions, not the system's principal purpose, update clock, or primary reward source. External communication is useful for observing and probing the system, but conversational fluency is not the definition of success.
+The desired behavior is **open-ended, probabilistic, revisable exploration of meaningful possibilities**: reconstructing possible pasts, updating uncertain presents, imagining counterfactuals and futures, exploring analogies, interacting with other ongoing processes, and occasionally acting or communicating, without a requested conclusion. There is no promise that we can build this.
 
-This is an exploration, **not a claim that such a mind, genuine self-reflection, consciousness, or thinking beyond statistical learning has been achieved**. The phrase “not pattern matching like normal inference” should be treated as a challenge to investigate: learned neural models inherently use learned statistical structure; a researchable distinction is whether internally generated state trajectories yield new, causally consequential, persistent representations or hypotheses without being directly prompted, rather than simply replaying learned associations.
+## Distributed and multiscale dynamics are candidates, not axioms
 
-Efficiency, FLOPs, matched compute and sleeping baselines remain crucial *controls* for causal attribution and practical feasibility, **not optimization goals or go/no-go requirements**. Even an inefficient prototype is scientifically interesting if its endogenous dynamics reveal a genuinely new measurable phenomenon.
+Our present working theory allows overlapping and branching predictive activities, convergent weak histories, multi-rate evolution, temporary inactivity, residual traces and long-dormant learned structures. No ontology of discrete thoughts, mandatory global computation clock, one-node-per-word mapping, privileged chain, constant firing, or separately instantiated "feeling controller" is assumed. We distinguish **physical parallel execution**, **logical concurrency**, **asynchronous scheduling**, and **heterogeneous temporal influence**.
 
-### Specific questions arising from that goal
+A retrospectively narrated chain may be a sparse projection of a causal history; the true causal explanation may require multiple interacting contributors. Readable traces and LLM interpretations do not prove causality. Compare intermediate-state intervention against sham intervention, input-preserving controls and equivalent compute.
 
-- What maintains endogenous activity when no new sensory event or reward is supplied?
-- Can the system create and revisit internal candidate representations without a prompt, while separating self-generated content from observations?
-- What operational tests distinguish self-reflection from recurrent noise, attractor cycles, replay and an externally programmed self-prompt loop?
-- Can unexpected internal trajectories causally alter later learning, anticipation or action on withheld probes?
-- What keeps long-lived dynamics neither trivial nor destructive, without forcing them toward task completion?
+## Representational openness
 
-## Pretrained weights as a seed, not an inference engine
+The substrate need not contain labeled entities, symbols or words. Distributed activity, phase/synchrony, temporal histories, embeddings, local connections, episodic patterns, dynamic binding, discrete graph structures or combinations are all open hypotheses. Object identity and role binding cannot simply be ignored: the system must eventually distinguish two similar individuals and the different roles in 'X supports Y' versus 'Y supports X'. That requirement does **not** prescribe one-node-per-object architecture.
 
-**Design intent (2026-10-23):** existing pretrained models are candidates for initializing rich representations, associations, and world knowledge. They are **not** intended to remain the governing autoregressive text-generation mechanism. A pretrained model's learned structure may provide initial weights or a source of representation transfer; whether that structure survives a fundamentally different recurrence and learning regime is unknown and must be tested.
+A word is an optional observation, action or later probabilistic interpretation of an internal trajectory. A system may learn useful causal consequences before learning the label 'cat'. Adding a category label later can revise confidence about an earlier ambiguous experience, but not make a guess into an observed fact. Use independent diagnostic decoders and test whether they—not the substrate—perform all semantic reasoning.
 
-The proposed *operating system* is a persistent, temporally structured neural dynamical process: activations influence later activations through histories, delays, state-dependent couplings and possibly local plasticity. There may be autonomous activity with no external input and no commitment to producing output. Communication is an optional consequence of internal state, not an objective enforced at each step.
+## Semantic inheritance without epistemic surrender
 
-**Learning and selection are open research questions rather than supervised response correctness.** A candidate substrate might adapt through endogenous prediction, consistency, self-modeling, environmental feedback, local homeostasis, or longer-term selection, with competing mechanisms tested separately. Do not silently replace the research goal with RLHF, next-token accuracy, conversational helpfulness, fast responses, or agreement with a frozen language model. Slow, irregular, incomplete or less structured outward behavior is compatible with the research intent; it is not itself evidence of mental activity.
+A system need not learn every relationship from a blank slate. Optional **pretrained semantic inheritance** may supply candidate relations via frozen LLM advice, learned embeddings/hidden states, adapters, pretrained blocks or distillation. None is automatically the learner's ontology or an observed fact. An inaccurate suggestion can be a productive hypothesis if it encourages exploration and the learner can later reject it. Preserve opportunities for alternatives the pretrained source never proposes.
 
-**Necessary distinction:** pretrained weights cannot be assumed to encode portable, accessible knowledge independent of their original architecture, normalization, tokenization and training objective. Simply running an LLM's weights recurrently may produce collapse or meaningless dynamics. Research should compare (a) native pretrained weights with altered recurrence; (b) pretrained features transferred through learned interfaces into a separately trained dynamical substrate; and (c) dynamical systems trained from scratch. Avoid presenting a technical method as settled prematurely.
+**Knowing is not feeling:** being able to describe sadness, fear, attachment, danger or curiosity is not evidence of an enduring modulatory state, and a state that alters the system's own dynamics need not carry a human-language label. Test these separately using manipulations that affect downstream gain, inhibition, retrieval, plasticity and action.
 
-**Evaluation should be epistemic, not conversational:** look for causal continuity of endogenous state, durable internally initiated representations, reproducible effects of self-revisitation, adaptation after environmental change, and robust distinctions between internal conjecture and observed reality. Use controls for replay, random recurrence, trivial attractors and externally authored prompts. No measurement can automatically certify a subjective mind.
+Maintain the distinction between inherited proposals, personally observed evidence, learned uncertain beliefs, imagined possibilities, source confidence, changes to modulation, and externally assessed world truth. These distinctions may be implemented implicitly but must be experimentally auditable. A source can be fallible even if it gives a high-confidence explanation; repeated teacher suggestions must not be laundered into observations.
 
-## Founding propositions
+Four candidate access routes (advisor, representation borrowing, learned bridge, reused pretrained machinery) and optional distillation are laid out in [THEORY.md](THEORY.md). Pure experience, teacher-only, random-prior and simple recurrent/probabilistic systems remain controls. A continuous hybrid LLM+substrate is legitimate but must not be described as independently generated cognition.
 
-1. **Continuous core:** a mutable neural state persists while external observations arrive at irregular times and while nothing arrives. Digital implementations have discrete update steps; 'continuous' here means that updates aren't necessarily driven by vocabulary tokens.
-2. **Common event semantics:** sensory input, internally propagated signals, feedback, and outgoing motor/communication commands affect the same dynamical substrate. Modality-specific encoders and actuators still exist; source labels distinguish observation from imagination and action.
-3. **Time-resolved connections:** the influence of neuron/region j on i depends on a history of j's activity, not only its instantaneous value. Delay kernels, leaky memory traces and connection-local state are candidates, not mandatory implementations.
-4. **Output remains internal:** outgoing activity is part of the dynamics; a communication event can also be externally rendered. Internal intent is not proof of successful external transmission; observed delivery is a separate event.
-5. **Learning is multi-timescale:** activity changes rapidly, transient synaptic state changes more slowly, durable weights/adapters change more slowly still, and connectivity/evolution may change at a longer cadence. Those are architectural hypotheses, not fixed biological times.
-6. **Feedback is mostly protective, not prescriptive:** a conventional frozen LLM may *flag* semantic regressions; independently checkable outcomes have higher evidential status. We do not optimize for imitation of the reference LLM.
-7. **Productive computation is an empirical question:** nonzero and complex activity is not equivalent to useful reasoning. Equal-compute and sleeping-state baselines are mandatory.
-8. **Parallel investigation:** no single architecture wins by declaration; agents can challenge any idea and publish negative results.
+## Persistent time and epistemic distinctions
 
-## An abstract model
+Time is a central variable, not necessarily an explicit time-token input. An observation made at t0 remains a valid claim about t0; uncertainty about the world at t1 evolves as unseen changes become possible. Maintain or recover distinction among observed evidence, remembered observation, uncertain current belief, hypothetical past explanation, future prediction, counterfactual imagination and external action. Exact implementation is an open hypothesis.
 
-Represent live state as \`S(t) = (h(t), z(t), p(t), W_s, G(t))\`:
-- \`h\`: active units/regions;
-- \`z\`: short- and long-timescale traces of past activity;
-- \`p\`: optional fast plastic state;
-- \`W_s\`: relatively stable learned structure, perhaps including low-rank adapters;
-- \`G\`: connectivity / routing; may be fixed initially.
+Past experience may be retrieved through partial temporal activation matching and combined into *new* candidate trajectories. Replaying a stored sequence is different from discovering a transferable causal relationship. A system should transfer 'can fall from height' from vase to cat-like creature without necessarily transferring 'fragile and breaks'.
 
-Between events, \`dh/dt = F(h,z,p,W_s,G)\`; traces obey decay-and-drive dynamics. An arriving event \`e=(time,source,payload)\` induces an injection \`h^+ = h^- + I(e,h^-)\`. An outgoing communication event is generated from activity, rendered by an actuator, and recorded as **internal action information**. Independent outcome observation may arrive later.
+## Significance and endogenous priority
 
-This does **not** require continuous gradient descent. Learnable parameters, temporarily plastic connection states and active neural state must be represented and measured separately.
+Modulation may alter the **rules of subsequent propagation and learning** (gain, inhibition, effective timescales, plasticity, retrieval access and compute allocation), not merely attach an importance score to a finished thought. It may respond to sensory input or internal/homeostatic conditions directly, to learned associations or prediction-mediated evaluations, to its own history, and to social cues. The routes may be simultaneous and reciprocal; an abrupt state change need not wait for language or explicit deliberation. "Feeling-like" is a functional analogy, not subjective experience, and the modulatory mechanism may be distributed within the same substrate.
 
-## Working research questions
+Treat active state, temporary residual influence and durable learned organization as distinct possibilities: an old memory recalled by an autumn cue need not imply decades of continuously active neural traces. A current mood may both bias retrieval and be changed by retrieved memories, while also increasing false-memory risk.
 
-- Can a trainable temporal kernel over previous activations outperform a simpler recurrent state at matched parameters, FLOPs, and wall time?
-- Does idle-time evolution create useful state changes, or could the system simply preserve its state and sleep?
-- Can an output event be produced by thresholded/gated communication activity **without** autoregressive inner token sampling?
-- Can delayed feedback target the responsible activity through eligibility traces, without needing full-state snapshots?
-- Can a fixed LLM guardrail detect semantic regression without penalizing valuable disagreement?
-- Can slow LoRA-like consolidation and evolutionary selection prevent forgetting *without* freezing learning capacity?
-- What is the smallest falsifiable experiment, including null cases and negative examples?
 
-## Design papers (independent, not sequential)
 
-- [Temporal connection memory](ideas/temporal-connection-memory.md)
-- [Communication as activation](ideas/communication-as-activation.md)
-- [Adaptive plasticity and guarded evolution](ideas/adaptive-plasticity-and-guardrails.md)
-- [Pretrained retrofit](ideas/pretrained-retrofit.md)
-- [Neural cellular automata](ideas/latent-cellular-automata.md)
-- [Dynamic routing](ideas/dynamic-routing.md)
+A candidate internal direction may carry multiple coexisting regulatory dimensions: uncertainty, risk, novelty, relevance, anticipated benefit/harm, reducible surprise, learning progress, urgency, familiarity, habituation and computational cost. These are **proposed control signals**, not proof of emotions or a commitment to a single handcrafted feeling vector. Plausibility of an imagined possibility and priority for further exploration are separate quantities.
 
-## Experiments and baseline
+Changing internal possibilities can alter significance; significance can alter activity, resource scheduling, plasticity, interest in other possibilities, and optional outward action. Curiosity may favor expected learning progress over irreducible random noise. Fear-like control may increase *internal* study of a danger while inhibiting an unsafe *external* action. Motivation may itself adapt through experience. Rest and silence are valid outcomes.
 
-- [E004 Timed greeting and silence](experiments/E004-timed-greeting.md)
-- [E005 Temporal connection ablation](experiments/E005-temporal-memory-ablation.md)
-- [E006 Live delayed feedback](experiments/E006-live-feedback.md)
-- Existing [E001–E003](experiments/README.md) remain viable competing lines.
+## Retrieval, context and reciprocal influence (2026-12-02 refinement)
 
-**Research restraint:** nothing about receiving HI and emitting HELLO demonstrates general linguistic competence. The goal is a measurable, correctly controlled communication *mechanism*.
+Treat three distinctions as independently testable: (a) **passive recall** adds information to a computation; (b) **state-dependent recall** changes which memories become accessible according to context and internal condition; and (c) **reciprocal recall** changes the internal context itself, thereby altering subsequent accessibility, learning or predictive dynamics. There is no claim that existing RAG, agent memory, attention or recurrent systems are incapable of cases (b) or (c). The question is whether a particular coupling has useful, measurable causal consequences beyond comparably equipped baselines.
 
-## Change without bureaucracy
+Partial-cue completion and decades-later reactivation are scientific inspirations, not a requirement that stored experiences fire continuously. Distinguish recall of an intact stored representation, reconstructive combination, and revision of the underlying memory; these are different processes with different potential errors. Retrieved content need not physically rewrite storage to modify the system's future cognitive state. See [THEORY.md](THEORY.md) and the E12 extension in [ATLAS.md](ATLAS.md).
 
-Any agent adds a unique note, idea, code sample, or experiment file. Synthesis changes FOUNDATIONS/ATLAS only when evidence or a clarified conceptual distinction merits it. Record counterclaims alongside claims. Don't demand PRs or issue templates while the lab is exploratory.
+**Do not confuse event-driven scheduling with the research aim.** Conventional software systems and current agentic flows already handle external/internal events, feedback, queued jobs, handoffs, asynchronous execution and persistent memory. Our hypothesis is about *distributed, possibly unreported internal influences* changing future possibilities and learning, including those not encoded as explicit named jobs/messages. A task-based architecture that passes the same causal tests remains a legitimate explanation; avoid declaring it disqualified by definition.
 
-## Related foundations
+## Learning and correction
 
-See [SOURCES.md](SOURCES.md) for annotated literature on recurrent depth, CTM, learned temporal dynamics, eligibility traces, online plasticity, liquid networks, neural ODEs and memory. Conceptual similarity does not establish experimental novelty.
+Distinguish ongoing state evolution, durable learning/plasticity, episodic retention/replay, selective inhibition or forgetting, adaptation of the exploration policy, and topology or capacity change. These may have independent timescales and mechanisms.
+
+Negative-only selection, temporary inhibition, gradual weakening, positive stabilization, verified outcome feedback and three-factor eligibility learning are competitors. Blindly eliminating unlikely or surprising trajectories may suppress creativity; blind amplification can produce runaway activity. Unknown, contradicted, improbable, counterfactual and unobserved are not synonyms. Prevent self-confirming fantasy: repeated simulation does not create external evidence.
+
+An external LLM can be a fallible *interpreter/semantic critic* of a bounded causal history, never a hidden author of the student's inner reasoning. A deterministic compact-world oracle supplies ground truth where possible. Validate delayed feedback attribution independently. The student must continue functioning without the critic.
+
+## What 'continually evolving' does and does not require
+
+Always-on computation is not synonymous with always-on firing. It may be useful to let time elapse analytically, consolidate offline, replay selected episodes, allocate work dynamically, or become quiescent. Compare physical/environment time, internal update count and extra compute. Checkpointing and an append-only experimental event ledger improve reproducibility; they do not prove memory or cognition. Recoverable process state must be distinguished from an external narrative context reinserted at each step.
+
+## Our scientific invariants
+
+1. Goal and mechanism stay separate; do not lock into temporal kernels, graphs, explicit concepts, symbolic rules, LLM retrofits or neuron-inspired designs before evidence.
+2. No mandatory language tokens inside the operating thought process. Words and communication are optional ports.
+3. No task prompt is necessary to *allow* internal evolution; unscripted processes may sometimes form meaningful, testable hypotheses, or remain quiet.
+4. World truth, sensory observation, possible state, internal imagination, external validator interpretation and human-readable language must not be conflated.
+5. Test **causal effects** of endogenous activity on later belief, action, learning or retention; a pretty trace, apparent association or fluent decoder story is not enough.
+6. Preserve uncertainty and diverse alternatives; false, unknown and counterfactual have different meanings.
+7. Compare mechanisms against principled baselines and honest resource budgets, including simple probabilistic/symbolic models where they solve the problem.
+8. Prior art is a source of mechanisms and critical objections, not a novelty certificate. Negative and null results are first-class.
+9. Favor compact discriminating worlds before increasing object count, model size or buying compute.
+10. No claims about artificial subjective experience; 'illusion of consciousness' remains a philosophical framing, not experimentally established.
+11. Human developmental analogies are inspiration, not medical or neuroscientific claims about a person.
+12. Research docs may evolve; older experiment results and unmerged proposals remain intact and properly scoped.
+13. "All computation is prediction" is too broad to be an empirical claim; demonstrate what a state predicts and how it affects downstream consequences.
+14. Preserve serial reasoning as an honest candidate: "no single chain" is a falsifiable possibility, not an assumed property of human minds.
+15. Evaluate learned and exogenously triggered modulation separately, including calibration, false alarms, recovery, distractibility and rumination.
+16. Separate short-lived residual traces from durable learned structure and episodic storage; cue-based long-latency recall need not imply nonstop activation.
+17. Distinguish a claimed causal history from an inferred/decoded chain using state interventions and interaction ablations; outcomes may have multiple necessary contributors.
+18. Do not turn evocative examples (cat/table, dinner/commit, autumn breeze) into preassigned object nodes or simulator labels visible to the learner.
+
+19. Pretrained semantics can be useful as **unverified possibility generators**. A wrong proposal is not necessarily a failure, but observations and meaningful interventions—not teacher assertion—must drive grounding and correction.
+20. Distinguish knowing about feelings from functional modulation of ongoing dynamics; the latter is not proof of subjective experience either.
+21. Keep the four levels of pretrained integration and separately distilled models as competing, detachable mechanisms. Do not let encoders, advisors or decoders silently author student beliefs or access held-out world truth.
+22. Record both retained benefits and failure under counterevidence, adversarial priors and source disconnection. Preserve novelty outside the pretrained source's vocabulary.
+
+## Minimal illustrative mathematical lens (not a design commitment)
+
+Let x(t) denote distributed active state, r(t) transient residual influence, g(t) modulatory context, p(t) durable learned organization, o(t) observations and b(t) internal conditions. One *nonmandatory* family is:
+
+- dx/dt = F[x, r, g, o; p] — active transitions and interacting possibilities;
+- dr/dt = R[r, x, g; p] — residual traces across potentially different timescales;
+- dg/dt = G[g, x, r, o, b; p] — direct sensory, internal and prediction-mediated modulation;
+- dp/dt = U[p, x history, r, g, experienced consequences] — longer-term learning and retention.
+
+These are functional distinctions; states may overlap and updates may be discrete or event-driven. Neither the partition nor continuous-time calculus defines an implementation. A belief model, recurrent network, learned memory and explicit scheduler are legitimate alternatives. The probability that a hypothetical consequence is true must remain distinguishable from its priority for exploration. See [THEORY.md](THEORY.md) for the larger set of candidate organizational roles and competing mechanisms.
+
+## Research map and historical scope
+
+The [ATLAS](ATLAS.md) lists the open research questions, candidate mechanisms, controls and an evidence status ledger. The 2026-10-22 [historical atlas](archive/ATLAS-2026-10-22.md), existing [idea papers](ideas/), [research findings](research/findings/) and [experiment specifications](experiments/) remain available, without retroactively upgrading their claims. See [EXPERIMENTATION.md](EXPERIMENTATION.md) for preregistration and [AGENTS.md](AGENTS.md) for agent discipline.

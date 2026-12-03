@@ -1,419 +1,202 @@
-# Research Atlas: Persistent, Dynamically Routed Neural Computation
+# SynapticContinuum — Research Atlas: Questions Before Mechanisms
 
-**Living document** · initial synthesis **2026-10-22** · exploratory, no single chosen architecture
+**Reframed 2026-10-24 · extended 2026-10-30 · living critical map · not an architecture specification.**
+The earlier 2026-10-22 neural-recurrence-focused version is preserved at [archive/ATLAS-2026-10-22.md](archive/ATLAS-2026-10-22.md). Start from [VISION.md](VISION.md), [THEORY.md](THEORY.md) (the candidate predictive-dynamics organizational lens), and [FOUNDATIONS.md](FOUNDATIONS.md). No result currently establishes the full vision.
 
-> This atlas is not a specification to implement. It is a continually revised map of possibilities, confusions, known results, predictions, and experiments. Keep interesting alternatives alive long enough to test them.
+## A. What phenomenon are we trying to demonstrate?
 
-## Latest conceptual synthesis — temporal connection memory and shared event dynamics
+A **persistent, open-ended inner process** that can generate and revisit multiple nonlinguistic possibilities, analogically recompose past experience, estimate alternative past/current/future states, and discover relevance before being externally asked a question. The process allocates finite computation through state-dependent and perhaps learnable significance signals, may investigate the world by acting, and changes its subsequent learning and exploration through experience.
 
-**2026-10-22 update:** in addition to recurrent hidden-state computation, the newer central idea is a shared, persistently evolving field of activations with **temporal response functions on connections**. Input, internal propagation, output events and delayed reinforcement all affect the same substrate. The system can retain intended outgoing communication as internal activity; actual delivery must remain separately observable.
+The revised candidate synthesis is an **evolving field of interacting, differently paced influences**, with no required pre-enumerated "thought chain": activity may converge and leave latent traces; context-sensitive modulation may change subsequent dynamics from sensory, internal or deliberative routes. Active, residual and durable memories must not be conflated. "Chain-of-thought" may be a retrospective, outcome-conditioned explanatory projection rather than the forward algorithm, and causal history may be branching. This is a **testable family of interpretations**, not an architecture requirement.
 
-Communication need not freeze/copy the complete state. Continuous output ports may emit events, and a conventional frozen LLM can act as an **occasional, fallible semantic guardrail rather than a teacher**. Positive learning signals must depend on independently checked task outcomes, not solely model agreement. Fast plasticity, slower LoRA consolidation and evolutionary routing are competing add-ons, not assumptions.
+A single correct prediction, a promptless sentence, complex oscillation, a graph walk, or a trained decoder labeling hidden features is **not sufficient**. We want to know whether one *internally initiated* development causes another and leaves a lasting, externally testable trace in how the learner learns or acts. It is valid for the system sometimes to do nothing.
 
-**Current papers:** [Foundations](FOUNDATIONS.md), [Temporal connection memory](ideas/temporal-connection-memory.md), [Communication as activation](ideas/communication-as-activation.md), [Plasticity and guardrails](ideas/adaptive-plasticity-and-guardrails.md).
+## B. Open scientific questions (do not collapse into one hypothesis)
 
-**Controlled proposals:** [E004 timed greeting](experiments/E004-timed-greeting.md), [E005 temporal ablation](experiments/E005-temporal-memory-ablation.md), [E006 live feedback](experiments/E006-live-feedback.md).
+**Q1: Representation and emergent meaning.** Are useful categories, object identities, roles and causal relations better supported by distributed temporal population codes, learned latent embeddings, dynamic object slots, explicit symbolic graphs, mixed architectures or others? How do we preserve two same-looking individuals and relation direction without imposing word nodes?
 
-Earlier references to snapshots below describe **an optional baseline**, not a commitment to snapshot-oriented communication. Preserving the older proposals helps falsify the newer preference.
+**Q2: Causal analogy and completion.** Can a partial activation history trigger several past trajectories, share *only transferable causal structure*, and create possibilities absent from any stored episode? Vase-on-table -> falling risk may generalize to animal-on-table; fragile glass -> breaking need not transfer to animal. Compare mere similarity, retrieval, generative continuation, relational composition and explicit structure mapping.
 
-## 0. Origin of the idea — preserve this accurately
+**Q3: Epistemic time.** Can one system preserve an observed past, maintain uncertainty about the present, reconstruct possible earlier causes, imagine several futures and run counterfactuals without treating imagination as new evidence? Can a later word or sensor observation revise historical interpretation without rewriting history?
 
-The motivating intuition is **not** “let an LLM generate more hidden thought tokens.” It is not merely an agent repeatedly prompting an LLM, nor a chatbot with longer context.
+**Q4: Autonomy and recursion.** What permits thought-like latent trajectories to develop after stimuli end and influence yet later trajectories, without a question, fixed output budget or scripted sequence? Distinguish productive internal exploration from attractor loops, replay, noise, self-prompting or merely giving a model more compute.
 
-A network could remain active without generating text. Its internal activations could propagate among neural regions repeatedly, potentially in a dynamic or asynchronous order. Some regions would influence or activate other regions. The activity might stabilize, oscillate, branch, reorganize, or react to new sensory inputs. A communication process could read this ongoing neural state *when triggered*, while the underlying activity continues. No spoken word, sampled vocabulary item, or decoder output is required for each state transition.
+**Q5: Significance, 'feelings' and attention.** Can multidimensional, time-varying, possibly distributed appraisal variables (interest, reducible uncertainty, expected learning progress, urgency, anticipated harm, relevance, boredom, cost) govern the *probability of exploring* a possibility separately from the *probability it is true*? Can the system learn what to care about? Do gradients toward one scalar objective destroy useful diversity?
 
-The analogy to **cellular automata, dynamical systems, complexity, and chaos** is about collective behavior emerging from local transitions—not a claim that complex behavior automatically implies intelligence or consciousness.
+**Q6: Self-directed interaction.** Do exploratory sensory actions, waiting, touching or intervening improve knowledge beyond passive observations with matched access? Can internal simulations guide actions without direct external task instructions? Distinguish value of information from physical reward.
 
-The pragmatic engineering question is whether an existing pretrained Transformer can be **reused** as a rich learned substrate, possibly with redesigned inference, feedback edges, trainable adapters, LoRA, or a separate dynamic system coupled to its representations. Fully retraining a large language model is not presumed feasible or necessary for first tests.
+**Q7: Memory, change, continuity.** What persists across long time: state, residual traces, episodic memories, learned weights, adaptive routing or learned interest? When does internal imagination change future learning without implanting false memories? Can the system expand without preallocating one node for each future fact?
 
-### Fundamental distinctions
+**Q8: Criticism and selective elimination.** Could a weak retrospective critic suppress invalid causal patterns while preserving uncertain imagination? How does delayed feedback identify eligible earlier activity? When do negative-only correction or positive reinforcement cause silence, overconfidence, drift or repetitive gaming?
 
-| Conventional token-driven LM | Target concept |
-|---|---|
-| Prompt-to-response episode | Potentially persistent state across episodes |
-| Autoregressive vocabulary sample is core outer loop | Neural-state transition is core loop |
-| Hidden activations typically recomputed for each decoding position | Mutable latent state evolves on its own clock |
-| Layer order mainly fixed | Dynamic graph / region routing is a hypothesis |
-| Cached keys/values mostly preserve past token representations | Active recurrent state is updated over time |
-| Communication is the routine product | Communication is a conditional readout |
-| More computation usually entails tokens or dedicated latent steps | More computation need not produce symbols |
+**Q9: Semantic interpretation and language.** Can meaningful prediction/action arise in a system with no words? Can a separate, fallible decoder attach, revise and later change human labels without becoming the engine that performs inference? How do we test decoder leakage and confidence?
 
-A qualification: conventional Transformers already perform rich hidden-space computation. The distinctive claim is about **persistent and controllable evolution of hidden neural states, decoupled from vocabulary generation**, not that LMs have no nonlinguistic internal representations.
+**Q10: What would make the phenomena genuinely nontrivial?** Which measurements, falsifying interventions and competitive baselines distinguish a new mechanism from established recurrent neural inference, Copycat/NARS-like stochastic search, explicit world-model simulation, probabilistic belief propagation or static episodic retrieval?
 
-## 1. Questions that precede any architecture
+**Q11: Distributed convergence versus sequential explanation.** Can jointly weak, differently sourced histories create an outcome that a fixed serial chain fails to account for under fair controls? After an outcome, can several necessary causes be identified by intervention rather than just a persuasive textual attribution? Serial and global-workspace alternatives remain valid.
 
-1. **State**: What persists? A few learned latent slots? A field of cells? Layer-residual streams? Sparse features? A graph of computational regions? A multi-timescale memory?
-2. **Time**: Is the system truly event-driven, continuously integrated, synchronously stepped, or asynchronous with a scheduler? In practice all digital prototypes use discrete execution; continuous time can be numerically approximated.
-3. **Topology**: Are neighbors spatial, learned semantic neighbors, attention-selected regions, or dynamic edges conditioned on state?
-4. **Update semantics**: Does a region update residual-incrementally, replace its state, communicate messages, or perform a block of pretrained Transformer computation?
-5. **Initialization**: How does input become a valid active state? Can a frozen pretrained model provide it? Must latent states be learned explicitly?
-6. **Readout**: How does a language decoder interpret the state? Does it need an encoder or translator? Can speaking occur without stopping the state loop?
-7. **Objective**: What trains the system to make *productive* transitions rather than useless patterns? Final-task reward, intermediate prediction, self-supervision, contrastive learning, distillation, TD learning, synthetic algorithmic tasks?
-8. **Stability**: How can it avoid fixed-point collapse, limit cycles, exploding norms, catastrophic memory drift, and degenerate activity?
-9. **Persistent memory**: Can the same state survive thousands of steps and new observations, or does it need slower and faster state tiers?
-10. **Compute**: How much actual FLOP/latency/energy overhead is introduced? Does dynamic sparsity outperform dense GPU kernels in practice?
-11. **Interpretability**: Are “regions” physically neurons, layers, sparse features, slots, or merely convenient engineering partitioning? Raw neurons may be polysemantic.
-12. **Agency**: Should it decide to run or speak? What training signal prevents noise-driven spontaneous output?
-13. **Evidence**: What results would distinguish useful autonomous latent reasoning from random recurrence plus a powerful frozen decoder?
-14. **Novelty**: What do related approaches already establish, and what exact gap remains after reading original methods and code?
-15. **Scaling**: Is the technique more compelling at toy scale, ~1B, or larger? Does additional recurrence improve or damage extrapolation?
+**Q12: Temporal heterogeneity and dormant revival.** Do multiple or adaptive timescales outperform single-rate recurrence and explicit time/episodic-memory alternatives? Can incomplete sensory cues reactivate long-dormant learned associations without requiring permanent neural firing? What are the costs and false retrievals?
 
-## 2. Competing core hypotheses
+**Q13: Multiple paths to affective-like modulation.** Are there distinct useful latency/accuracy tradeoffs between sensory-triggered, internal/homeostatic, deliberative, history-dependent and hybrid modulatory routes? Which mechanisms change gain, inhibition, retention, retrieval, plasticity or computation, and which merely rerank completed thoughts?
 
-These hypotheses need not all be true. They are deliberately formulated to conflict.
+**Q14: Learned regulation of modulation.** Can a learner reduce false alarms and rumination, habituate, recover, and adapt urgency-like responses to changed circumstances without hand-coded concept labels? When do selective inhibition and excitation silence useful possibility generation?
 
-### H1 — Computation can improve in hidden-state loops without intermediate token sampling
+**Q15: Prediction and function.** Which variables demonstrably predict environmental or internal consequences? Where does calling all transitions "predictions" become tautological? Do preexisting recurrent, Bayesian, state-space, scheduling or memory systems yield equivalent behavior? Is extra idle-time computation ever needed?
 
-**Prediction:** At a fixed input and with no sampled intermediate vocabulary tokens, selected latent recurrences improve accuracy as steps increase (at least over a bounded regime) versus an otherwise identical compute-matched nonrecurrent baseline.
+**Q16: Coupled predictive individuals.** Can learned predictions of other predictors' observations, uncertainty and responses produce advantages beyond hard-coded game-theoretic policies or a single central world model? Can useful self-modeling be measured without attributing subjective awareness?
 
-**Threats:** trivial repeated computation, hidden changes unrelated to task, extra compute rather than recurrence, decoder-only leakage, benchmark overfitting.
+**Q17: Inherited possibility versus experienced meaning.** Can frozen pretrained models provide useful *candidate* relations, counterfactuals or latent features without becoming the authority on world truth? Can personally observed contradictions revise or displace inherited hypotheses and create new relationships beyond the pretrained vocabulary? Does a flawed but diverse suggestion set sometimes help exploration more than a narrowly accurate set?
 
-**Test:** graph reachability, state tracking, modular arithmetic, small planning; step-count sweeps, shuffled feedback, random-weight feedback, and equal FLOPs.
+**Q18: Knowing is not feeling.** Can a student understand, decode or predict affective language without implementing corresponding regulation of its own activity? Conversely, can the student learn modulation of gain, memory access, thresholds, learning and resource allocation without semantic labels or subjective claims? What interventions distinguish these outcomes?
 
-### H2 — Pretrained Transformers can be retrofitted more economically than rebuilding from scratch
+**Q19: Semantic interface and knowledge transfer.** How do occasional LLM advice, pretrained embeddings/hidden states, bidirectional learned adapters, reused pretrained blocks and separately distilled students compare under matched information, compute and grounding? Which survive teacher removal or model swap, and which are legitimately hybrid?
 
-**Prediction:** Frozen reused blocks plus carefully damped feedback or a small adapter beat equally sized random dynamical modules on several tasks. Limited LoRA adaptation improves results and long-loop stability.
+**Q20: Retrieval as state-changing computation.** What difference, if any, arises between passive retrieval, state-conditioned selection and reciprocal retrieval/modulation when information, memory capacity, compute and feedback availability are matched? Can independently manipulated retrieval and modulatory state change later predictions and learning beyond the retrieved item's immediate informational content? Which outcomes are already explained by ordinary RAG plus state, recurrent models or learned feedback gates?
 
-**Threats:** out-of-distribution feedback vectors; attention causal-mask/position assumptions; context cache semantics; layer interface incompatibility.
+**Q21: Cross-context pattern completion and reconstruction.** Can partially shared sensory structure reactivate previously learned experiences across changed contexts and long delays, without pretrained human labels or timestamp leakage? Which model variants reconstruct correctly, generalize, conflate similar episodes or invent false details? Do sensory similarity, context, salience and elapsed time contribute independently?
 
-**Test:** compare (a) frozen-loop baseline; (b) frozen + trainable state adapters; (c) LoRA feedback; (d) trained-from-scratch small recurrence.
+**Q22: Beyond event-driven agent orchestration.** What observable result distinguishes a latent influence with no explicit task/message identity from multi-agent DAGs, background jobs, event loops, durable queues and ordinary agent memory? Can an intervention on a distributed weak state alter future learning or retrieval when external input, emitted messages and explicit task history are fixed? If strong conventional agentic architectures pass, revise—not redefine—the hypothesis.
 
-### H3 — Learned dynamic routing is advantageous over a fixed recurrent cycle
+## C. Mechanism families: candidates, not priorities
 
-**Prediction:** State-dependent scheduling of regions improves accuracy-per-active-compute or generalization on heterogeneous tasks, with ablations fixing the same graph and execution budget.
+| Family | Potential role | Strongest caution / baseline |
+| --- | --- | --- |
+| Temporal activation kernels, traces, spiking/synchrony, CTM | Residual history affects future transitions and delayed eligibility | GRU/SSM, clock shortcut, frozen/decay/replay, history ablation at fixed current state |
+| Distributed learned embeddings, predictive/self-supervised sensory representations | Similarity and partial pattern completion without word nodes | Cosine similarity does not guarantee causal roles, temporal order or calibration |
+| Modern Hopfield/associative memory, episodic replay, generative memory | Restore partial histories, recombine alternative trajectories | Nearest-neighbor lookup, mere replays, replay-induced false evidence |
+| Explicit probabilistic graphical models and belief-state filtering/smoothing | Truth-conditioned uncertainty in past, present and future | Hand-coded variables/relations vs learned structure; compare fair information access |
+| Recurrent generative world models, simulation-based planning | Sample alternative future and counterfactual trajectories | Fixed tasks/rewards; may only run at externally specified query times |
+| Graph/hypergraph inference, GNN attention, relational binding, analogy models | Preserve relational roles; learned contextual traversals | One-node-per-word assumptions, prescribed search, rule/ontology leakage |
+| Copycat/Metacat/NARS-style stochastic codelets, slipnets, agendas | Open-ended priority sampling, self-monitoring, fluid analogy | Existing mechanisms are strong prior art; not evidence of neural emergence |
+| Active inference, intrinsic motivation, homeostasis, affect/appraisal, empowerment | Allocate finite computation/actions based on significance and information | Hand-authored utilities, reward hacking, risk paralysis, noise attraction |
+| Online plasticity, local elimination/inhibition, three-factor learning, consolidation | Learn which causal histories to preserve or suppress | Bad credit assignment; catastrophic forgetting and activity collapse |
+| Dynamic attractors, neural CA, asynchronous/event-driven execution, LoRA retrofit | Possible computational substrates or scaling strategies | Stability/throughput is not autonomously meaningful development |
+| Global neuronal workspace / parallel spreading activation and priority competition | Models of locally interacting content and intermittent broad influence | Interpretable apparent "ignition" is not necessarily novel inference or consciousness |
+| Heterogeneous clocks, adaptive time constants, multiscale retention, differentiable traces | Effects surviving varied delays and rate-dependent convergence | Equal-compute GRU/SSM, learned elapsed time and explicit memory could dominate |
+| Sensory/interoceptive, predictive and learned neuromodulatory control | Context-sensitive reweighting of what can become active, not just a separate thought | Fixed gain control, scheduler, alarms or reward shaping could explain results |
+| Mood-congruent retrieval / partial sensory cue-based associative completion | Dormant memory revival and retrieval bias | Ordinary index-based retrieval, reconstruction artifacts and false memory |
+| Social prediction / self-modeling / nested recurrent predictors | Mutual anticipation and adaptive self-regulation | Existing theory-of-mind, Bayesian opponent modeling and explicit probabilistic belief baselines |
 
-**Threats:** sparse dispatch overhead dominates GPU gains; routing becomes a fixed schedule; unstable and hard-to-train credit assignment.
+A hybrid may combine complementary mechanisms, but complexity is a cost requiring causal justification. A small explicit symbolic system may reproduce many behaviors and must remain a respected baseline, not a straw man.
 
-**Test:** variable graph tasks, multi-subproblem tasks, routing entropy and specialization analyses, wall-clock and FLOP comparisons.
+| Frozen LLM advisor / diverse semantic proposals | Seeds alternative interpretations and hypotheses for local exploration | Teacher may perform all inference; assertions become unverified world "facts"; source-blind and shuffled proposals needed |
+| Pretrained embeddings, hidden-state interfaces, SAE features | Reuses distributed conceptual structure for partial matches without requiring words as internal units | Similarity is not reliable causal structure; context dependence, model-specific geometry and leakage |
+| Learned semantic bridge, teacher distillation, frozen/partial pretrained blocks | Transfers relational priors or neural computation into a local persistent learner | Student can merely imitate outputs, collapse under model swap, or fail to update under direct counterevidence |
 
-### H4 — Local interaction rules can produce task-relevant global computation
+## D. Candidate synthesis — a design *lens* only
 
-**Prediction:** A learned graph/neural-cellular-automaton substrate initialized from semantic vectors solves tasks that require multiple propagations, generalizing to larger graphs or more iterations than trained on.
+At time t we may think abstractly of:
+- X(t): distributed and context-dependent internal activity, multiple time scales;
+- H(t): structured or latent history and learned memory (history is not necessarily an external database);
+- B(t): uncertain and potentially branching beliefs/imagined continuations about past, present and future;
+- V(t): changing multidimensional significance influencing attention and optional actions;
+- P(t): learning/plasticity, possibly including organization and exploration policy.
 
-**Threats:** patterns may be visually interesting but semantically arbitrary; task labels may permit shortcut solutions; local models may fail long-range dependencies.
+A new observation changes X/H/B/V; partial matches can generate candidate continuations; V allocates a bounded processing budget among those candidates, including lower-probability high-information or high-consequence possibilities; candidates can influence other candidates; future observations update beliefs without turning simulated events into witnessed truth; experience may alter P and V. There is no requirement that X, H, B, V or P be separate modules, nor that the student represent 'thoughts' as discrete entities. This lens should be discarded if data favor another decomposition.
 
-**Test:** seeded graph propagation, shortest path, logical consistency propagation, perturb-and-repair, topology shifts.
+The X/H/B/V/P sketch above is a **functional decomposition only**. For the more explicit candidate lens that distinguishes active x, residual r, modulation m and durable p, plus overlapping/optional modules, see [THEORY.md](THEORY.md). There need not be an "emotion process," dedicated symbolic thought node or global time counter.
 
-### H5 — Persistent state provides gains *across* input episodes
+## E. Falsifiable phenomena, not benchmark theater
 
-**Prediction:** Carrying forward active latent state aids delayed reasoning or nontrivial memory tasks, even after controlling for explicit context storage and token count.
+**E1 Partial analogy:** separately encounter vases breaking after falls and animals landing safely. Test new animal-on-elevated-surface scenario after no direct example. Does the learner generate several warranted continuations with appropriate differences in fragility, instead of 'animal breaks'? Baseline explicit analogical/probabilistic inference, replay and recurrent world model.
 
-**Threats:** hidden information leak across episodes; ordinary KV caching or a compact text note matches it; state drift or interference.
+**E2 Temporal belief revision:** a state observed at t0 should remain historical evidence while present-location distribution spreads when no observation arrives. Later evidence should update plausible pasts, not silently rewrite old observations. Compare temporal-history and current-state models under same elapsed-time data.
 
-**Test:** segmented observation tasks, delayed cues, interruptions, checkpoint/restart, adversarial contradictory updates, retention horizon plots.
+**E3 Spontaneous multistep development:** following one observation with no task, does a novel internally generated possibility cause another later useful possibility, without a privileged decoder or required output? Clone state and surgically disrupt intermediate histories; test later held-out adaptation or action.
 
-### H6 — Communication can be an independent readout
+**E4 Learned significance:** with the same world and fixed compute budget, compare frozen, shuffled and learned appraisal signals. Do they improve *value of information and retained generalization* rather than simply increasing event count, danger avoidance or novelty seeking? Separate belief probability from exploration sampling.
 
-**Prediction:** The system can keep evolving while a frozen or adapted language decoder consumes a *snapshot* of its state, and the language output need not be fed back as cognition.
+**E5 Active sensing:** permit the same sensory budget with agent-directed actions versus passive/replayed observations. Does information-seeking emerge and improve calibrated beliefs when external reward is absent?
 
-**Threats:** untrained states are not interpretable by the LM head; apparent gains arise entirely from the reader; speech-trigger thresholds are uncalibrated.
+**E6 Delayed naming:** learn environment dynamics without labels, later present new words and instance evidence; test revisable interpretation of prior experience and unchanged nonlinguistic prediction ability with language disconnected.
 
-**Test:** read-only probe at steps t=0,4,8,...; inspect probe interference; compare output-trained state versus task-trained state; test conditional readout separately.
+**E7 Critic ablations:** where a rule oracle exists, compare no feedback, positive, negative, temporary inhibition, plausibility-only LLM, random/shuffled and delayed eligibility. Track both valid discoveries and suppressed useful alternatives.
 
-### H7 — Productive dynamics occupy a controlled regime between collapse and noise
+**E8 Lifelong retention/growth:** repeatedly introduce new motifs, sensor remaps and changing laws while preserving the same student. Does learning itself improve or is the system only accumulating a database? Measure memory/CPU per additional episode and knowledge age, forgetting, capacity and interest drift.
 
-**Prediction:** Useful performance correlates with robustness and memory capacity, possibly in a parameter range near—not necessarily at—a stability transition.
+Each of these is an experimental *question*, not an authorized new EXP campaign. First build baselines and leakage tests, then only extend if findings distinguish mechanisms.
 
-**Threats:** “edge of chaos” overgeneralization; Jacobian estimates misleading; high activity can be random.
+**E9 Convergent weak histories / outcome attribution:** In a compact world with independently uninformative cues that become informative in combination, test delayed integration with held-out compositions. Intervene on each contributing trace, paired traces, and sham states; compare single-path trace explanations, causal subgraph probes, finite-state/rule models, GRU/SSM and explicit memory. Favor interventions over post-hoc narrative quality.
 
-**Test:** gain/coupling sweeps, perturbation response, Lyapunov-like local divergence estimates, task performance surfaces, long-horizon retention.
+**E10 Heterogeneous pace:** Compare synchronized updates, independent rates, adaptive timescales and frozen/equal-budget recurrent alternatives; vary event spacing and silence while matching observations, elapsed time access, effective training capacity and compute. Look for actual downstream useful generalization rather than self-sustaining oscillation.
 
-### H0 — Skeptical null hypothesis
+**E11 Multi-route modulation:** Compare fixed control, direct sensory/internal cues, prediction-mediated modulation, learned hybrid control and ablations of each route. Measure context discrimination, action/attention latency, false alarms, recovery, beneficial inhibition versus suppression of valid alternatives, and retention under later changes.
 
-Most observed benefits come from simply spending more compute, keeping larger context, or fitting benchmarks; frozen LM activations are poorly suited for perpetual recurrence, and token-decoded or externally managed reasoning remains more effective per FLOP.
+**E12 Long-dormant cue reactivation:** Train associations, interpose large amounts of unrelated experience and quiescence, then present partial multimodal cues. Separate temporary active traces from durable memory, compare indexed retrieval/episodic memory and recurrent baselines, and measure retrieval confabulation alongside legitimate recovery. Mood/context can be manipulated independently of cue overlap.
 
-**We actively want tests capable of supporting H0.**
+**E13 Meta-modulation:** Change whether urgency-like cues predict consequential events. Does learned gain/threshold/attention regulation calibrate to altered base rates, return from high-priority states and avoid both paralysis and endless novelty seeking? Compare adaptive controller, fixed thresholds and no-controller.
 
-## 3. The architecture landscape (not a decision)
+**E14 Self/other prediction:** Partially observe two interacting learners and periodically alter their knowledge or policies. Measure calibrated higher-order belief and intervention effects against explicit Bayesian and world-model controls. Do not infer personhood or intrinsic social desires from agent-like behavior.
 
-### Family A: Frozen middle-block loops
+**E15 Open-world candidate transfer:** In a small partially observed environment, supply multiple frozen-LLM suggestions about what might happen or what objects could do. Some are correct, some wrong-but-exploratory, some confidently false; withheld combinations and changed world rules provide counterevidence. Compare scratch learner, random/shuffled suggestions, ordinary retrieval, teacher-only, and strong recurrent/belief-model baselines. Measure hypothesis diversity, information seeking, evidence-based revision, novel causal transfer and false belief persistence. Model text is *not* world truth.
 
-```
-text input -> embedding / early blocks -> h0
-                      |                 |
-                      +---- repeated middle stack with damping ---> hT
-                                                          |
-                                                 optional LM readout
-```
+**E16 Knowing versus modulation:** Control access to the same semantic descriptions (e.g. consequences of an unstable object) while independently manipulating learned or imposed modulation of propagation, inhibition, temporal retention, recall, plasticity and action. Test whether interpreting an emotion/urgency label predicts actual future dynamics and whether learned regulation emerges without labels; include direct sensory routes, fake danger, habituation, recovery and false-alarm controls.
 
-Use a fixed repeated subset of Transformer blocks, with residual scaling, normalization, or interpolation. Cheapest retrofit to inspect; closest published analog is *Training-Free Looped Transformers* (2026), where naive looping often hurt and damped strategies helped in selected benchmarks. [Source](https://arxiv.org/abs/2605.23872).
+**E17 Four-level pretrained interface + optional distillation:** Factor out L1 advisor, L2 frozen embedding/hidden-state features, L3 learned bridge and L4 reused frozen/adapted blocks, with an independently distilled small student variant. Match information availability and resource costs, evaluate under teacher disconnection/model swap and deliberately conflicting experience, and track whether the student learns its own new relations. Start with L1/L2, not all combinations at once. No result from this design implies feelings or autonomy.
 
-**Open question**: Can frozen iteration produce improvement *without sampling more tokens* or changing prompt context? Does state collapse after 10–100 iterations?
+**E12 extension — cross-context and reciprocal retrieval (do not spawn a redundant EXP):** Build on E12's existing dormant-cue test. Train several partially overlapping experiences, vary sensory overlap, delay, context and internal state, and interpose distracting experiences. Compare:
+(a) fixed similarity/index or episodic retrieval plus a downstream policy;
+(b) context-conditioned retrieval without state feedback;
+(c) state-updating retrieved content with fixed feedback;
+(d) learned reciprocal retrieval/modulation;
+(e) GRU/SSM and associative/Hopfield memory with comparable capacity, context and elapsed-time access;
+(f) memory-shuffled and modulator-transplanted ablations.
+Measure same-cue retrieval selection under changed state, *later* retrieval after a controlled first recall, predictive improvement and new generalization, confabulation, teacher/decoder leakage, cost and recovery from incorrect memory. Use interventions swapping only retrieved content while preserving immediate observation, and swapping only m while preserving cue and stored history. Pre-register a null result if (a) or (e) equals the elaborate mechanism.
 
-### Family B: Learned feedback adapters + LoRA
+**E18 latent-influence vs explicit-event control (future candidate):** Compare a distributed learner with a strong event-driven agentic controller possessing equivalent persistent memory, callbacks, scheduled/background tasks, working context, compute and tools. Keep observations and emitted messages fixed while intervening on a latent unreported trace; report whether later state/action changes require the trace or are fully reconstructible from the explicit task/event history. Do not presume the two architectures are disjoint: an agentic controller may contain learned latent state.
 
-Use frozen blocks, but learn projection, gating, and small recurrent edges among selected block interfaces. Examples:
+### Candidate order, not approved execution
 
-```
-h_i(t+1) = norm(h_i(t) + alpha_i * G_i(h_i(t), aggregate_j R_ji(h_j(t))))
-```
+1. **First:** E9 + a focused E12 variant to distinguish latent conjunction and delayed reactivation from ordinary memory (including strong classical baselines).
+2. **Second:** E10 where rate variation is actually needed; the existing EXP-0001 warning about timestamp shortcuts must shape controls.
+3. **Third:** E11 and E13 on top of the simplest substrate that passes earlier causal tests; first prove that modulation matters, then test multiple sensory/internal/prediction pathways and learned self-calibration.
+4. **Parallel exploratory branch:** E15 tests tentative inherited conceptual priors, including wrong suggestions revised by experience, while preserving experience-only comparisons; use E17 only if there is a meaningful signal.
+5. **Later:** E14 social/self prediction and E16 knowing-versus-modulation once a simple substrate supports appropriate interventions; extended lifelong development is a separate claim.
 
-with learned `G`/`R` and optional LoRA applied to reused blocks. Initialize feedback gains near zero so initialization approximates the normal pretrained computation. Distinguish **training a small recurrent controller** from training the pretrained LM itself. LoRA does not solve interface-distribution mismatch automatically.
+These are **questions**, not an EXP number, code approval, a claim about reproducibility or an instruction to run them. A single positive result does not validate the full theory; a null result may disfavor a mechanism and leave the broader goal intact. Each candidate needs its own preregistered SPEC, independent truth oracle, allocation budget, controls, leakage checks and stopping rule under [EXPERIMENTATION.md](EXPERIMENTATION.md).
 
-**Open question**: Can adapters learn stable recurrent state with far less training than end-to-end model pretraining?
+## F. Scientific observation contract
 
-### Family C: Neural cellular automata over semantic latent slots
+For a positive claim require, proportionate to claim: (1) independent world/observation truth and heldout compositions; (2) multiple independently seeded developing individuals; (3) available alternative hypotheses and uncertainty quality; (4) teacher/decoder blinded to test truth; (5) causal intervention at intermediate state with sham and compute-matched alternatives; (6) ability to distinguish replay from new inference; (7) learning/retention beyond one answer; (8) reported resource cost, total failures and ambiguous outcomes.
 
-Initialize a set of learned slots/cells from encoder/LM hidden representations. Each slot updates using local or graph-neighbor information. Local update weights may be shared, or conditioned on region type. Inputs can modify a subset while remaining slots continue evolving.
+Do not conflate simulator reality with what the learner observes; event-sourced provenance is an optional necessary laboratory discipline for debugging but not the student's thinking mechanism. An internal representation cannot be declared 'fear', 'cat', or 'consciousness' simply because a decoder found a matching phrase. Calibrated read-only probes and downstream causal effects are essential.
 
-```
-s_i(t+1) = s_i(t) + update_theta(s_i(t), messages_from_neighbors(t))
-```
+**Additional causal requirements for this theory:** distinguish active-state persistence from residual traces and durable learned memory; track physical time versus internal updates; measure effects of state ablation/transplant rather than only readout correlations; test direct versus mediated modulation with independent control of sensory channels, internal state and predictor evidence; preserve negative outcomes and false associations; compare to simple deterministic finite-state systems and compute-matched strong learned baselines.
 
-Train on propagation and memory tasks before language. Later attach pretrained encoder/readout. Neural CA prior work proves learned local state can exhibit regeneration but **not** that it yields general semantic intelligence. [Source](https://distill.pub/2020/growing-ca/).
+## G. Actual evidence so far and its limits (no inventions)
 
-**Open question**: Do spatial neighborhoods make sense for semantic representations? What inductive bias should determine the graph?
+- **EXP-0001 temporal memory:** its rerun report found strong reliance on explicit time features; trace ablation often did not alter outputs in that setup; excessive idle-time computation degraded tested performance. An instructive failed shortcut, not proof temporal history is useless.
+- **EXP-0002 event-driven dynamics:** the report found bounded history and multiscale traces distinguish some delayed-event sequences, and homeostatic dynamics can sustain activity. The limited delayed-association trace bank reached approximately 57.8% balanced accuracy versus 51.5% memoryless; far from concept or continual imagination. Activity persisted, semantic autonomy not established.
+- **EXP-0003/0004:** measured performance/representation of native execution and topology; potentially reusable engineering, no evidence of emerging meaning.
+- **EXP-0005:** validated fixture/oracle work and simulator-substrate plans, not proof of the cognitive vision.
+- **EXP-0006 design branch / PR #16:** a preregistered tiny causal world and teacher-student interpretation; **design only** and explicitly not accepted as the new project's conceptual north star. Re-evaluate its ontological and teacher assumptions before executing. Do not alter that branch as part of this vision-only revision.
+- **R01 literature study:** closest mechanisms already have substantial published precedents; the question is what causal, lifelong autonomous phenomenon remains to be demonstrated.
 
-### Family D: Dynamic asynchronous region graph
+See actual reports for exact methods, seeds, caveats and whether claims were independently reproduced.
 
-Each region has state, neighbors, update rule, and potential activation criterion. A scheduler chooses one or several regions; events/messages flow across directed edges. Crucially, no globally fixed layer order need be preserved.
+The EXP-0001 report found explicit time features could dominate temporal history and that extra silent computation degraded performance in tested regimes. EXP-0002 showed limited delayed association (~57.8% balanced accuracy for an 8-timescale trace bank vs ~51.5% memoryless), not emergent meaning. EXP-0005 documented fixture/oracle infrastructure, not completed comparative simulator validation. **No old experiment establishes multi-process cognition, adaptive feeling-like modulation, self-regulating attention, autobiographical retrieval or consciousness.**
 
-```
-ready-set <- events, surprise, state-change, priorities
-while budget remains:
-    select a region or a compatible batch
-    region_state <- update(region_state, incoming messages)
-    emit messages / activate neighbors
-```
+## H. Research strategy under limited resources
 
-This is an **operational approximation**, not literal continuous biological spiking. It may be difficult to make faster than dense GPU computation. Benchmarks must include dispatch overhead and batching.
+Do not build a comprehensive world, indefinite autonomous simulation or multigigabyte neural rig to prove that an algorithm can wander. The fastest research path uses tiny controlled sensory worlds, a handful of discriminating hypotheses, serious classical baselines and careful ablations. Simulators provide objective truth for evaluation but not student-accessible symbolic answers.
 
-**Open question**: Can meaningful routing arise from local activation rules, or is a global learned scheduler essential?
+Prototype one *mechanism comparison* per approved run. Review what it would falsify **before** coding; use simple CPU reference implementations; only reuse EXP-0003/4 kernels when a measured bottleneck actually matters. Allow the results to favor explicit probabilistic models, distributed dynamics, emergent slots or hybrids. Leave enough budget for surprise and exploratory observation but never convert surprise into an unearned cognition claim.
 
-### Family E: Continuous-time coupled dynamics
+Prioritize **causal discrimination over elaborate demonstrations**. The first new formal proposal should study converging weak histories and delayed cue reactivation with minimal semantic leakage; successive modulation experiments should only follow if simpler systems fail on meaningful behavior under matched budgets. Avoid letting synthetic labels like DINNER or FEAR leak into the student's ontology. Store hypothetical predictions separately from observed world events.
 
-Model state as an ODE or stochastic differential system:
+## I. Closest intellectual relatives and novelty boundary
 
-```
-dh/dt = F_theta(h, observations, memory)
-```
+- Hofstadter/Mitchell **Copycat** and Marshall **Metacat**: fluid analogies, stochastic competing processes, priority, metacognitive reflection.
+- Bach **MicroPsi/Psi** and Oudeyer **intrinsic motivation**: motivated cognition, internal drives, exploration and adaptive development.
+- Schacter/Addis **constructive episodic simulation** and generative memory models: overlap of memory, imagining and reinterpretation.
+- Rigotti et al. **mixed selectivity**, Smolensky **variable binding**: distributed semantic and role-bearing representations.
+- Modern Hopfield networks, **CTM**, predictive encoders/world models, active inference, GFlowNets, and probabilistic graph reasoning: mathematical and engineered components already available.
+- Blaise Agüera y Arcas, **_What Is Intelligence?_**: sophisticated philosophical/empirical synthesis around prediction, latent variables, persistent states, neuromodulation and social modeling; we adopt questions and comparisons, not his claims as experimental proof.
+- Neural timescale reviews, mood-congruent memory and Proust-like odor-cued autobiographical memory: precedents for heterogeneous pace and context-sensitive retrieval, not a proven artificial architecture.
+- Predictive processing, global workspace, spreading activation and recurrent/latent reasoning: strong related mechanisms, not something we are inventing.
 
-Use a numerical integrator, adaptive time steps, or piecewise event-driven updates. Neural ODEs supply mathematical and engineering tools, but their success on other tasks does not validate autonomous LLM cognition. [Source](https://arxiv.org/abs/1806.07366).
+Existing work makes blanket novelty claims inappropriate. The project would be interesting if it established a new **causal organization of persistent, experience-shaped, significance-steered internal exploration**, not merely if it uses familiar terms differently. The [bibliography](SOURCES.md) names primary sources; the [historical atlas](archive/ATLAS-2026-10-22.md) retains previously surveyed architecture families and open objections.
 
-**Open question**: Do continuous-time dynamics add an advantage over discrete recurrence with equivalent compute?
+## J. Continue the conversation
 
-### Family F: A two-system hybrid
-
-Use a pretrained LM to *encode observations* and *decode occasional speech*, coupled to a compact persistent latent dynamical substrate that does most intervening updates. Later allow feedback through selected pretrained blocks.
-
-```
-observations -> LM encoder/projection -> [ persistent dynamical state ]
-                                            <--> slow memory store
-                                            <--> modular processors
-                                            -> conditional readout -> LM decoder
-```
-
-This may be most realistic on consumer hardware. However, a frozen readout may not know how to interpret a novel latent representation; train a bridge or use probe labels. This architecture risks becoming merely an external agent controller unless the persistent substrate learns useful nonlinguistic neural computation.
-
-### Family G: Equilibrium/attractor dynamics
-
-Instead of endlessly traversing the state, learn a stable fixed point or family of attractors under observations. Deep Equilibrium Models are relevant; they solve for fixed points rather than necessarily maintaining autonomous ongoing cognition. [Source](https://arxiv.org/abs/1909.01377).
-
-**Open question**: Perhaps useful persistent cognition needs controlled attractors and transitions rather than perpetual activity.
-
-### Family H: Memory-first variants
-
-Retain fast and slow latent states; attention/KV cache is only one form of passive context. Learned neural memory modules (Titans), recurrent state, external retrieval, and checkpointed latent memories can be compared fairly.
-
-**Open question**: Is persistent latent *computation* essential, or is persistent latent *storage* enough?
-
-## 4. Non-obvious engineering difficulties
-
-### Existing weights assume a computation contract
-
-A pretrained decoder-only LM is not a bag of independently activatable neurons. Its attention projections, rotary position encodings, normalization, residual pathways, MLPs, and KV caches are coordinated by training on a specific causal forward computation. Reusing block `L17` after block `L24` can feed it representations unlike its training distribution. Feedback needs normalization/projection and often training.
-
-### A neural “feature” is not generally one neuron
-
-Superposition and distributed representation studies caution against interpreting individual raw neuron activations as stable semantic modules. Candidate regions include layer blocks, attention heads, learned sparse features, low-rank subspaces, token-independent latent slots, or entire tiny networks. Routing among **features** and routing among **layers** are different hypotheses. [Toy Models of Superposition](https://transformer-circuits.pub/2022/toy_model/index.html).
-
-### KV cache is not a perpetual thought store
-
-A standard autoregressive cache holds past token-position keys/values for reuse. It does not ordinarily evolve while no new tokens are being processed. A recurrent latent state is a separate object; a hybrid may retain both.
-
-### “Asynchronous” and “parallel” are not synonyms
-
-Asynchronous scheduling may permit independently triggered region updates, but updates can be sequential and hardware-unfriendly. “Many neurons active simultaneously” at a conceptual level does not guarantee hardware-concurrent kernels or efficient memory bandwidth. Measure real execution.
-
-### Stability vs capability
-
-A fixed point can be a useful working solution or premature cognitive collapse. Chaotic activity can encode rich dynamics or be mere noise. Measure the relationship of stability to *correct task performance*, not to attractive visualizations alone.
-
-### Continuous activity does not automatically mean persistent personhood or consciousness
-
-The laboratory makes no claim that ongoing state implies awareness, subjective experience, or autonomous agency. Consciousness-inspired metaphors are allowed as hypothesis-generating devices, not evidence.
-
-### Training objectives are the crux
-
-Possible objectives:
-
-- Supervised final-answer correctness after latent iteration.
-- Multi-step state transition prediction on formal environments.
-- Distillation of intermediary computations from a stronger reference, without requiring textual inner monologue at inference.
-- Contrastive losses separating correct/incorrect latent configurations.
-- Recurrent state persistence and reconstruction after perturbation.
-- Sparse routing costs / compute regularization.
-- Self-prediction of observation change; avoid optimizing for state activity itself.
-
-Each objective can introduce shortcuts. Final-answer supervision may rely entirely on the readout; state reconstruction may reward static memorization; activity/diversity regularizers may reward noise; teacher distillation may bake in token-based structure. A good experiment isolates these.
-
-## 5. Experimental principles and controls
-
-**Always distinguish** ordinary text CoT, latent tokens in a serial Transformer pass, genuinely recurrent hidden states, and an external LLM agent loop. They solve related but nonidentical problems.
-
-### Minimum baselines
-
-1. Standard pretrained forward/generation without added internal compute.
-2. Same model with equivalent extra compute using simple repeated passes or token-based reasoning.
-3. Frozen recurrence with random/shuffled/zero feedback control.
-4. Small trainable recurrent module with *no* pretrained weights, matched parameters and training data.
-5. Same model with extra context/KV memory but no continually evolving state (when evaluating persistence).
-
-### Important measures
-
-- **Task success**: exact accuracy; pass@1 when appropriate; correctness under depth shift.
-- **Compute**: effective active FLOPs, wall time, memory peak, tokens generated, energy proxy if reliable.
-- **Improvement with latent time**: curve of accuracy versus internal steps, not a single endpoint.
-- **State health**: norm histograms, NaN/Inf rate, cosine similarity through time, state-rank/diversity, convergence rates.
-- **Robustness**: behavior after random perturbation, missing inputs, stale memories, long idle iterations, checkpoint/restore.
-- **Causality**: ablate feedback edges; freeze/reinitialize gates; intervene on nodes; test whether state changes predict downstream improvements.
-- **Routing**: activated regions, event counts, entropy/concentration, fairness of compute comparisons, dispatch overhead.
-- **Readout separation**: state-evolution graph must not call an LM head or sample a token during thought updates.
-- **Uncertainty**: multiple seeds, confidence intervals or distributions, not cherry-picked traces.
-
-### Initial tasks
-
-- `T1 Graph reachability`: one-bit answer, varied graph sizes/diameters; no implicit text reasoning needed.
-- `T2 Path selection`: shortest path/maze; test depth generalization.
-- `T3 Constraint propagation`: variable assignment and contradiction detection.
-- `T4 Delayed symbol memory`: temporally segmented observations, no readout between segments.
-- `T5 Perturb-and-recover`: damage some latent slots then measure exact task recovery.
-- `T6 Novel observation after idle`: inject evidence into already evolved state and measure adaptation.
-
-Later: code reasoning / debugging could be relevant, but introduces confounds from model knowledge and tool use. Do not start there.
-
-### Failure criteria worth documenting
-
-- Performance never improves over frozen first-step baseline at matched compute.
-- Additional iterations help only when the readout is repeatedly invoked.
-- Improvement disappears under equal FLOPs or extra-context baseline.
-- Recurrent state rapidly collapses or becomes unstable on longer horizons.
-- Dynamic routing is measurably slower and no more accurate than fixed recurrence.
-- Small adaptation only memorizes training graph sizes and fails out-of-distribution tasks.
-- Apparent intelligence is attributable entirely to pretrained encoder/decoder rather than the recurrent substrate.
-
-## 6. A portfolio of first explorations
-
-These are **parallel probes**, not sequential milestones:
-
-| Probe | Core question | Smallest useful artifact | Follow-on |
-|---|---|---|---|
-| P1 Frozen reuse | Can pretrained blocks improve a fixed latent state through repeated passes? | Layer-hook script + step sweep | Damped loops, layer-subset search |
-| P2 Local dynamics | Can a neural CA solve propagation problems with persistent activations? | Recurrent graph-cell trainer | Couple to LM embeddings |
-| P3 Adaptive routing | Can a scheduler learn which regions to update next? | Sparse graph scheduler in toy model | Apply to pretrained blocks |
-| P4 Feedback adaptation | Can LoRA/gates make recurrence stable without full retraining? | Controlled adapter ablation | Train longer-horizon dynamics |
-| P5 Persistent memory | Is evolving state better than frozen memory across new observations? | Delayed-cue benchmark | Hybrid fast/slow memories |
-| P6 Optional readout | Can a language head read evolving state without shaping each step? | Read-only probes | Learned communication gate |
-| P7 Skeptical analysis | Are we merely reinventing recurrent depth / agent loops? | Comparative literature matrix and counterexperiments | Refine central claim |
-
-See `experiments/` for first proposed protocols and `ideas/` for alternatives to challenge.
-
-## 7. Data, training, and hardware tradeoffs
-
-- Target **a local Apple Silicon system with ~48 GB unified memory**. Start with NumPy or a lightweight graph/CA implementation; move to MLX or PyTorch/MPS based on actual autograd and hidden-state hook support.
-- For pretrained retrofits start with a small open-weight model around 0.5–1.7B parameters. A specific candidate is Qwen3-0.6B, pending architecture inspection and license/model access.
-- Do not assume existing `mlx-lm` generation APIs expose the hidden-state update semantics we require. A custom model forward or layer-level hooks may be necessary.
-- Start from fp16/bf16 where numerical behavior can be inspected; quantization changes norms and may confound dynamical stability.
-- Record backend + exact framework/model revision, hardware, tokenization settings, random seed, dtype and numerical precision.
-- For training through hundreds of recurrent steps, watch gradient explosion/vanishing and memory. Compare truncated BPTT, checkpointing, implicit differentiation, or short-run curricula as separate choices.
-- Dynamic sparse routing may improve theoretical FLOPs but lose on wall-clock overhead. Optimize for scientific clarity before speed.
-- Avoid large GPU checkpoint binaries in Git; retain reproducible scripts, metadata, and external artifact identifiers instead.
-
-## 8. Research tensions worth assigning to opposing agents
-
-**Tension 1:** fixed pretrained geometry vs trainable new latent representation. If the frozen decoder can read a state, are we making the latent system too text-aligned? If it cannot, how much bridge training is required?
-
-**Tension 2:** spontaneous ongoing activity vs compute-aware event-driven sleep. Is persistence a property of retained state or actual uninterrupted numerical evolution? Would sparse wake-on-input provide the same benefits?
-
-**Tension 3:** fixed stable recurrence vs unconstrained dynamical routing. Is a fixed computational circuit a useful inductive bias, or does routing unlock valuable specialization?
-
-**Tension 4:** feature-level nodes vs block-level modules. Does a learned sparse feature basis make meaningful communication graphs possible, or just add interpretability complexity?
-
-**Tension 5:** stable attractors vs long-running exploration. Do we need controlled oscillations/near-critical regimes, or simply a learned contractive recurrent computation with input-conditioned transitions?
-
-**Tension 6:** LoRA vs small standalone latent system. When does adapting pretrained blocks beat using them only for semantic encoding/readout?
-
-**Tension 7:** endogenous speaking gate vs explicit external request. How to define useful, calibrated communication without training a noisy interrupt generator?
-
-**Tension 8:** training supervision vs emergence. How much behavior can emerge from local learning, and how much requires direct task objectives?
-
-## 9. Discovery cycles (not project sprints)
-
-### Round 0 — Sharpen the questions
-
-Parallel agents review the atlas and contribute: missing related work, three best attack points, three reasons the thesis might fail, and one decisive test. The integrator maps disagreements without enforcing consensus.
-
-### Round 1 — Get falsifiable evidence cheaply
-
-Run a small recurrent CA on a formal task and a frozen pretrained loop on a formal language-friendly task. Include two strong controls for each. At this point no persistent autonomous “brain” needs to exist.
-
-### Round 2 — Cross ideas
-
-Design experiments joining the most promising fragments (e.g., pretrained block + trainable feedback, or language embeddings + neural CA). Ask whether cross-component communication is genuinely improving task performance.
-
-### Round 3 — Demonstrate a continuous-state behavior
-
-Create a live state process that takes observations at irregular times, updates when there is no output, and produces an occasional readout from a state snapshot. Prove that the hidden update path contains **zero token samples**. Evaluate it against a sleeping baseline and context-carrying baseline.
-
-### Round 4 — Reassess the thesis
-
-Are we learning a general architectural principle, a narrow engineering trick, or mostly rediscovering established recurrent models? Update claims, do not automatically expand scope.
-
-## 10. Epistemic protocol / living synthesis
-
-Every substantial claim should carry one of these in prose or notes:
-
-- **Observed** — measured locally with linked experiment, code revision, seeds, controls.
-- **Reported** — supported by linked paper; identify its setting, limits, and whether reproduced.
-- **Hypothesized** — falsifiable prediction awaiting investigation.
-- **Speculative** — useful idea, not yet operationalized.
-- **Contradicted** — evidence against a prior idea; retain why the belief changed.
-
-Cite paper versions and exact links. Do not turn abstract claims into measured conclusions. Avoid “paper X proves consciousness/AGI” or “complexity is intelligence.” Keep negative results visible.
-
-The atlas should change only when there is something worth synthesizing: new paper evidence, new experiment, clarified concept, or resolved disagreement. Its job is memory with judgement, not a status dashboard.
-
-## 11. Open questions for the next synthesis
-
-- Is there a principled way to define a latent *region* in a pretrained Transformer without assuming individual neurons correspond to concepts?
-- Does variable update order introduce harmful race-like nondeterminism, or productive diversity?
-- Can a latent state be decodable **and** remain unconstrained enough for more efficient reasoning?
-- Can we detect when extra internal computation is still productive without repeatedly decoding candidate answers?
-- What is the simplest task demonstrating multi-timescale memory that ordinary context caching cannot match under equal cost?
-- How should new observations inject energy/information into an otherwise stable state?
-- Could a frozen model plus learned adapters discover new loops that do not correspond to any original layer ordering?
-- Can we experimentally distinguish dynamic memory maintenance from autonomous cognition?
-- Are different subnetworks actually essential, or can an unexpectedly small, shared recurrent operator match them?
-- What would make us *stop* this line of research, or pivot to ordinary recurrent-depth methods?
-
-## 12. Starting bibliography
-
-This is an **entry point**, not an exhaustive review. See [SOURCES.md](SOURCES.md) for limitations and agent assignments.
-
-- Hao et al., *Training Large Language Models to Reason in a Continuous Latent Space (Coconut)* (2024/2025): https://arxiv.org/abs/2412.06769
-- Geiping et al., *Scaling up Test-Time Compute with Latent Reasoning* (Huginn, 2025): https://arxiv.org/abs/2502.05171
-- Darlow et al., *Continuous Thought Machines* (2025): https://arxiv.org/abs/2505.05522
-- Chen et al., *Training-Free Looped Transformers* (2026): https://arxiv.org/abs/2605.23872
-- Cai et al., *T²MLR: Transformer with Temporal Middle-Layer Recurrence* (2026): https://arxiv.org/abs/2607.15178
-- Fan et al., *Bridging the Gap Between Latent and Explicit Reasoning with Looped Transformers (LOTUS)* (2026): https://arxiv.org/abs/2606.31779
-- Mordvintsev et al., *Growing Neural Cellular Automata* (2020): https://distill.pub/2020/growing-ca/
-- Bai et al., *Deep Equilibrium Models* (2019): https://arxiv.org/abs/1909.01377
-- Chen et al., *Neural Ordinary Differential Equations* (2018): https://arxiv.org/abs/1806.07366
-- Dehghani et al., *Universal Transformers* (2018): https://arxiv.org/abs/1807.03819
-- Behrouz et al., *Titans: Learning to Memorize at Test Time* (2025): https://arxiv.org/abs/2501.00663
-- Elhage et al. / Transformer Circuits, *Toy Models of Superposition* (2022): https://transformer-circuits.pub/2022/toy_model/index.html
-- Özeren & Aßenmacher, *Reinforcement Learning for Latent-Space Thinking in LLMs* (2025): https://arxiv.org/abs/2512.11816
-
----
-
-**Editorial instruction to future synthesizers:** Keep the motivating intuition near the top intact. Add links to supporting and contradicting findings rather than rewriting the thesis to match whichever experiment ran last. Leave exploratory trails visible.
+Preserve uncomfortable objections and contradictory design ideas. If a new thought changes the north star, update VISION with explicit rationale and previous-history reference, then re-evaluate the active atlas. Never allow a short-term benchmarking project, a local laborant implementation or a favorite neural mechanism to redefine the aim by inertia.
