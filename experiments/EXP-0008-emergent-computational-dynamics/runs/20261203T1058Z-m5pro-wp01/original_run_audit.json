@@ -1,0 +1,27 @@
+{
+  "run_id": "20261203T1058Z-m5pro-wp01",
+  "provenance_note": "PROVISIONAL: git_commit_base in manifest_run.json was b681069b (pre-PR#25 design commit); actual execution source was committed afterward at aba5ad76; worker used compiled C++20 defaults rather than reading locked_laws.json dynamically.",
+  "total_tasks_in_supervisor": 142,
+  "total_per_root_summaries_exported": 142,
+  "missing_or_failed_tasks": 0,
+  "nominal_phase2_worker_sec": 252000.0,
+  "active_phase2_worker_sec": 122450.4,
+  "realized_worker_sec": 104315.55,
+  "realized_fraction_of_nominal_pct": 41.4,
+  "mean_occupancy_while_active_pct": 85.19,
+  "stop_witness_breakdown": {
+    "COMPLETED_BUDGET | Reached t_horizon": 103,
+    "ABSORBING_EXTINCTION | C3-local certified absorbing extinction (global Lambda_tot==0 AND no future OBS)": 1,
+    "ADMINISTRATIVE_CENSOR | Wall deadline reached": 33,
+    "ABSORBING_EXTINCTION | SEPRS-core certified full-state absorbing extinction (Q empty, no future M1, all unit/mod states invariant)": 5
+  },
+  "dropped_events_by_substrate": {
+    "c3": 0,
+    "seprs": 0,
+    "hpf": 0
+  },
+  "max_dropped_events_task": {
+    "task_id": "",
+    "dropped_events": 0
+  }
+}

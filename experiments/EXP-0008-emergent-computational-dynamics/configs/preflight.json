@@ -1,0 +1,23 @@
+{
+  "gate": "T0_HARD_PREFLIGHT",
+  "all_passed": true,
+  "elapsed_sec": 1.3237,
+  "checks": [
+    {"name":"T0.1a_SEPRS_analytic_and_pool_parity","passed":true,"detail":"hazard_clock_err=1.32421e-12 pool_O1_vs_ON_err=2.77556e-17 norm0_ok=1"},
+    {"name":"T0.1b_HPF_gradient_flow_Lyapunov","passed":true,"detail":"PI_2node_F: 0.0021908->7.50059e-05 (mono=1), rand16_F: 1.91456->0.0779249 (mono=1)"},
+    {"name":"T0.1c_C3_exact_mass_and_energy_conservation","passed":true,"detail":"n_exec=100000 dM=0 E_tot=58.1939/8192 prov_ok=1"},
+    {"name":"T0.2_Fixture1_all_zero_absorbing","passed":true,"detail":"seprs=1 hpf=1 c3=1"},
+    {"name":"T0.2_Fixture2_nonzero_slow_or_future_no_false_extinction","passed":true,"detail":"hpf_E=1 hpf_noise=1 seprs_trace=1 seprs_m1=1"},
+    {"name":"T0.2_Fixture3_deterministic_static_cycle_triggers","passed":true,"detail":"period=1"},
+    {"name":"T0.2_Fixture4_visible_cycle_with_drifting_W_no_trigger","passed":true,"detail":"correctly_rejected_false_cycle=1"},
+    {"name":"T0.2_Fixture5_C3_diffusion_and_empty_Vin_future_OBS","passed":true,"detail":"neighbor_diff=1 empty_Vin_future_OBS=1"},
+    {"name":"T0.2_Fixture6_monitor_disabled_bit_exact_parity","passed":true,"detail":"seprs=1 hpf=1 c3=1"},
+    {"name":"T0.3_live_2proc_OS_atomic_restart_full_telemetry_parity","passed":true,"detail":"seprs=1 hpf=1 c3=1"},
+    {"name":"T0.4_Tier1_surrogate_separate_fit300_test300","passed":true,"detail":"heldout_test_FP(out of 300): seprs=1 (C=10.8148,KL=0.0328175), hpf=1 (C=15.1252,KL=0.0224469), c3=1 (C=9.62439,KL=0.0424115)"},
+    {"name":"T0.5_R2_M1_paired_stream_prefix_stable_and_paired_init","passed":true,"detail":"n_ev=1897 same_times=1 same_marg=1 prefix_exact=1 paired_init(S/H)=1/1"},
+    {"name":"T0.6_R2_HPF_strict_causal_event_boundary","passed":true,"detail":"same_at_0.10=1 same_at_0.15=1 diff_after=1"},
+    {"name":"T0.7_R2_SEPRS_hard_horizon_and_Qmax_RESOURCE_LIMIT","passed":true,"detail":"hard_hor=1(t=50.000000) qmax_stop=1"},
+    {"name":"T0.8_R2_C3_per_class_counters_and_recycling_mass","passed":true,"detail":"dM=0 sum_cls==n_exec(10205==10205) recycled=536 vm_cc=1079 vm_pkt=1340 diff_p=107 diff_s=7679"},
+    {"name":"T0.9_R1_supervisor_quota_continuation_and_extinction_realloc","passed":true,"detail":"rc=0 has_continuations=1 has_ext_realloc=1"}
+  ]
+}

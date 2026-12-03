@@ -1,0 +1,1207 @@
+{
+  "artifact_root": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1058Z-m5pro-wp01",
+  "entry_count": 228,
+  "total_bytes": 1754559134,
+  "entries": [
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s101/ckpt_final.bin",
+      "bytes": 383305,
+      "sha256": "423387c5632dd240817e221a9264f27a3a664bfc4d49f0dd812d8ec2b8b2dead",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s101/ckpt_transition.bin",
+      "bytes": 383952,
+      "sha256": "1341e6a19b463b6aceaa1e11abdfc604997e789f0d71ea3aa4157c36bb0fbb9d",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s103/ckpt_final.bin",
+      "bytes": 380953,
+      "sha256": "a98f18f5c13b6a4d54772b1193578670ba3be042d5ac43527ff50685fa63723f",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s103/ckpt_transition.bin",
+      "bytes": 384984,
+      "sha256": "a8a72b90f5a519603a958625c1aeae2222940951a29a6810365e145fe93374a4",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s107/ckpt_final.bin",
+      "bytes": 385705,
+      "sha256": "5d684e12810aed73f61578d53df03a37283b6b139ee456801b4a01af465aac13",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s107/ckpt_transition.bin",
+      "bytes": 391800,
+      "sha256": "819d79ff6c801384d70624b1429760db515f341e8f6a07b77503234514287e9f",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s109/ckpt_final.bin",
+      "bytes": 386569,
+      "sha256": "8943406ce6741e363a115bf38555a698443c57eabe42ced3f838b87d9cad0b91",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s109/ckpt_transition.bin",
+      "bytes": 390520,
+      "sha256": "0a4207e97ab71b514f0510362c0e3c0cddb8d584beb2c6e03a7dfe3c982c3f7a",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s113/ckpt_final.bin",
+      "bytes": 387385,
+      "sha256": "ce2df47e00810e428a38ffa236af322606dac411e542208f147b2f0e3615bfaa",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_decoupled_mod_driven_M1_N64_s113/ckpt_transition.bin",
+      "bytes": 389288,
+      "sha256": "4743407fcbfe4caee5557dad6bc78ce6884be7b79ff26549d9c3513cbb4141d0",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s101/ckpt_final.bin",
+      "bytes": 386227,
+      "sha256": "e63d446b6257e4c8e951222be26558673f93997a26a969d8642af56873ac02b9",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s101/ckpt_transition.bin",
+      "bytes": 395906,
+      "sha256": "3a27d2364aaf98f749c79e68498550af050b33732e99905fd67fda987a9caaf6",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s103/ckpt_final.bin",
+      "bytes": 380995,
+      "sha256": "37c3330ea890afbafaa980c56dbfee45b4a7debae659ed20bf26ca2831a5c2bd",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s103/ckpt_transition.bin",
+      "bytes": 385546,
+      "sha256": "f8185edb1dbfc62871610a8ec09f8d5aaecbfe0255d4c218357e2160dff22d44",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s107/ckpt_final.bin",
+      "bytes": 380371,
+      "sha256": "ee57b0613defbf4341ae8fdbfc602d0376b409c69d79ef766fce109904b80863",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s107/ckpt_transition.bin",
+      "bytes": 396682,
+      "sha256": "a4fbe58d260d4faa84944e47287c97292302524395a3c3908b0044c00139fbdf",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s109/ckpt_final.bin",
+      "bytes": 384835,
+      "sha256": "f9ca7e2f4ad3f5b4fcb85eb0ce7e1394bd51ead26295c067c9ac1bf9d44bbddd",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s109/ckpt_transition.bin",
+      "bytes": 410954,
+      "sha256": "7dec544160fb3db1c13af5c1d957017e125862a6e74590075351437e64a9f404",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s113/ckpt_final.bin",
+      "bytes": 377794,
+      "sha256": "d37a3523bcd8bba2896c3b39eff7d11ed2020a413c3dfed581172a7df6c73881",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_default_shuffled_M1_N64_s113/ckpt_transition.bin",
+      "bytes": 396730,
+      "sha256": "0b911bec2b5d309a96cda5b7c12330d11cef400b1b0e0c1f41b4c33bda0b193c",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_frozen_tape_driven_M1_N64_s101/ckpt_final.bin",
+      "bytes": 103895,
+      "sha256": "8a7ce2528a5027289699a825f943152b3846768743c094b2eaede20d675ba7d9",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_frozen_tape_driven_M1_N64_s103/ckpt_final.bin",
+      "bytes": 103943,
+      "sha256": "67dfcbd40eea99e118dfc6f955b39c82381be07ab0ab171e85e2951ba01f4943",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_frozen_tape_driven_M1_N64_s107/ckpt_final.bin",
+      "bytes": 105239,
+      "sha256": "9f79291810856b9a00fe182ddabc52f3eb949de9271c13d3eabc312cca3ee645",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_frozen_tape_driven_M1_N64_s109/ckpt_final.bin",
+      "bytes": 104183,
+      "sha256": "a3b4503842c53279e46f93cae299b3d8eb3bb49f56a6df418674e6a6dc3ef555",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_frozen_tape_driven_M1_N64_s113/ckpt_final.bin",
+      "bytes": 103607,
+      "sha256": "3e83b456299ba7520c314a209d5089c553f974b0a4b51bc31d48aedf0763b704",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s101/ckpt_final.bin",
+      "bytes": 373755,
+      "sha256": "de24ba71d1f050d714c644cb443c8aa92b8d590de4b6445fa4b5296c32e3ac09",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s101/ckpt_transition.bin",
+      "bytes": 392282,
+      "sha256": "4f7a4da37c171c2404458cc9b588801dc4ab364ee6a3bf28fa8564329a9e5c9b",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s103/ckpt_final.bin",
+      "bytes": 374811,
+      "sha256": "d045080a51caead778f38ba9d616ad0456ece1b500894c74a777fc2d3d792468",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s103/ckpt_transition.bin",
+      "bytes": 377490,
+      "sha256": "d9a8e83f0bdaae66544de0cf7ced4f6b94c1e748e0927566e0b2cbc312c3e806",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s107/ckpt_final.bin",
+      "bytes": 363867,
+      "sha256": "7c628fbe870543c9618294e0cfae1a9ead990d8a755e9a307c382e2b43b26a18",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s107/ckpt_transition.bin",
+      "bytes": 379234,
+      "sha256": "4809e9fffdcc423c26b399b78a032faecc39b6046163fc1cb6436792dcd50428",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s109/ckpt_final.bin",
+      "bytes": 380331,
+      "sha256": "0a080fc23b65e5af2115d80f09177af7365a38c4230adbe89ee32433bd2f1bae",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s109/ckpt_transition.bin",
+      "bytes": 406050,
+      "sha256": "08b432c66e19e2e3a3a2c4c8df7fbeb43fe30c050f95c96a5e1881140aece9a3",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s113/ckpt_final.bin",
+      "bytes": 374283,
+      "sha256": "012c1ad78ec17b7380eb1c661c444d717eea0ecac8f9ded5f36dc31d3caa880b",
+      "retained": true
+    },
+    {
+      "rel_path": "P10_c3_random_mutation_driven_M1_N64_s113/ckpt_transition.bin",
+      "bytes": 381146,
+      "sha256": "08c352935cd195a56d626b86c45271061036d2788070daf1a0601cdf7bc46ca8",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N10000_s151/ckpt_final.bin",
+      "bytes": 12022799,
+      "sha256": "65e82852ba2f09e77824f19fb5d0fb0370b534cb58a4eea3226e54041fda4c54",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N10000_s151/ckpt_transition.bin",
+      "bytes": 12468398,
+      "sha256": "5f0362d78f6889e2b89f2a2f048380152d86ced37b80c472064c25754858b567",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s151/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "c4b7536873f4a1f960dbd3f808f3a6804de27249365642bc90247596e04a25eb",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s151/ckpt_transition.bin",
+      "bytes": 1677838,
+      "sha256": "4e45edef76222ffa13a3bbfc0d9d7cab6609c22ea38759264b173a227ea6c8a2",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s157/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "f2130eef3943e2f5824ad2ac745a9768ee42b664cc0ec8fcd966000b49e6cea5",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s157/ckpt_transition.bin",
+      "bytes": 1520318,
+      "sha256": "a454e7c102218048afb84f8d5836d3fcd0b8cdb543e6f5df804dd2f1e7359a80",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s163/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "2875f1f76e21a975a0e367382f6185fa32db5880b50868705991640b391991ac",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s163/ckpt_transition.bin",
+      "bytes": 1632758,
+      "sha256": "2d5f97686f077df6c2d423612088753643e356d749076bffaf661817868e5d0c",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s167/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "f0d4327e9d9e44e7f3ead3ce44316585fc113bf9cd4627265adccc9f2ed9b42b",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s167/ckpt_transition.bin",
+      "bytes": 1609758,
+      "sha256": "edf79ee4e2a8f10f3b01f006eb169b964eaa60201995f7127e5f0bcc118275f7",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s173/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "a6e7e49fd28702da9920dbf1af32f7153648d4fce3aa60e44ea45f734641ce37",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_RES_seprs_default_driven_M1_N1000_s173/ckpt_transition.bin",
+      "bytes": 1558838,
+      "sha256": "e466743d8d5be10c4beb2c47dcee37df179ecfca488e4f9d07532e857c64dcf1",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s101/ckpt_final.bin",
+      "bytes": 13687763,
+      "sha256": "bb1808f47f599152a10536d01724a92409a447696b20102359f79d6d6cb643fb",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s101/ckpt_transition.bin",
+      "bytes": 12069118,
+      "sha256": "29afa574f4119dbe8c05e3676d67c9bf219b71a213b6c3874a6505dd6b5ce020",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s103/ckpt_final.bin",
+      "bytes": 13819283,
+      "sha256": "aeac0c09d41ec2442b8a768e0c3a59becddfe54238f65e01ab969495bdbb1d2c",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s103/ckpt_transition.bin",
+      "bytes": 20560078,
+      "sha256": "73fccf19a2e998e88850e8a3a35aa94197be48139872a2b2bafe726b03a35f85",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s107/ckpt_final.bin",
+      "bytes": 13966083,
+      "sha256": "569b1276ce6f8d70a393e6d16ab607a6fafdba8328cc627e74d9a587dae902cc",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s107/ckpt_transition.bin",
+      "bytes": 12147718,
+      "sha256": "efac85f86f065261ac1cf2bdab89b5e7d1e635e9fb12f42c897cc30f80d31725",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s109/ckpt_final.bin",
+      "bytes": 13564283,
+      "sha256": "02298eff845206822b72513bbf8b2f3de1c4f0cb55ba99f65dfe67751d299f4e",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s109/ckpt_transition.bin",
+      "bytes": 12133518,
+      "sha256": "af63ed50a765cd723038b47dc867b4c4c6b76e2697d070983b4b02f27e87beb9",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s113/ckpt_final.bin",
+      "bytes": 13612483,
+      "sha256": "d7348e05e10da13829df28a84d087a13fa50d14b711b56392e8220fdb35eb8e8",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s113/ckpt_transition.bin",
+      "bytes": 12236798,
+      "sha256": "81f3e8e2c301b88b9fa2abd3a2535945b731f3a9d32c3263858910a4560a5c37",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s127/ckpt_final.bin",
+      "bytes": 13677963,
+      "sha256": "43c6519238b4d51679ba3aced22fb3ce065b444f7e4ca337a6e1abd445ab38a8",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s127/ckpt_transition.bin",
+      "bytes": 18134678,
+      "sha256": "f6db49b4aa0496c429027acd71193e85f967d34be441ac10a2f7fea04cd05b0d",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s131/ckpt_final.bin",
+      "bytes": 13221683,
+      "sha256": "a117d948e59d1b38592ffb161e8e7482475ed0a67f1ff8e97c4e9761d9f3ef94",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s131/ckpt_transition.bin",
+      "bytes": 20782038,
+      "sha256": "0f6def83868868490ab6b29bb77babcda4b5a405b5115ec4a9859fffea631b49",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s137/ckpt_final.bin",
+      "bytes": 13600323,
+      "sha256": "bc1e00e206af1083b02a4b8427f47fc30447bf5c50dca75543c7775ef9844348",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s137/ckpt_transition.bin",
+      "bytes": 12921958,
+      "sha256": "ffef6a3455f920c21ae7d516e36fd0a47c88bbce9d150fe10b1b7b2506c825bc",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s139/ckpt_final.bin",
+      "bytes": 13479683,
+      "sha256": "86a8b4979c2a5fc4d0f15a8aa7243f19d747f9bf6ee16ddf15c1096a5d6566a3",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s139/ckpt_transition.bin",
+      "bytes": 12395598,
+      "sha256": "a33820f7eb520f2932972dfdf0495ea470b93eab6c4941e4130d6a7cb81ed07d",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s149/ckpt_final.bin",
+      "bytes": 14191963,
+      "sha256": "988e8761d54a2fd4e458d6334e9c9ec322caf221f49262081d81c2a023eb5c80",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N10000_s149/ckpt_transition.bin",
+      "bytes": 13084958,
+      "sha256": "4121a9cc2ec43b8b453a6bd6425bd72f45439ed7e5edb34951b947905bde99ef",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s101/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "6449f5f57e91c2523cce3308d4fe69612b837cfa65341516f883c2c2f49f84e0",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s101/ckpt_transition.bin",
+      "bytes": 1648598,
+      "sha256": "08603744efbfb2a595d375fbd3b35ad97395ac662315498cc061e2da7635ace6",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s103/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "212b4d25da7358fd4d84dc0c2efc29877333b85752c5f1a90e50fcfb623f7c4d",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s103/ckpt_transition.bin",
+      "bytes": 1570318,
+      "sha256": "d2c53b793f7fc544a4ce2505bb06aa67bcd427cbe3de94576ee159fa4913b0d1",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s107/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "b7d4ed508a7829cbdabfe49d2d8135443702a7d3303d787cc6879c47aa93673b",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s107/ckpt_transition.bin",
+      "bytes": 1581038,
+      "sha256": "b77c2c222b341c8465d6948708853f99399e93bd6fbcc8aeee5d096862611368",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s109/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "6953851d66cf4b5693b7016703299ea6a870200ffe7dc855ec7c2a0b68cae07c",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s109/ckpt_transition.bin",
+      "bytes": 1556718,
+      "sha256": "9b1341eccb7047fba75b467d4542ce3154588688ed9052e9871b9fe0f7abc34d",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s113/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "c62564382f358610edf26ae8270f7b369471c23373b67a5356f67a7986b31786",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s113/ckpt_transition.bin",
+      "bytes": 1699878,
+      "sha256": "f0ea83eb153116c9aef06fb848db9e11eb0798a89dd78325af22e7332f772537",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s127/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "c9d5a5508bff0acac29e40e4b3390c137c80308a622edf93f8d9fbd6c78b5de7",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s127/ckpt_transition.bin",
+      "bytes": 1592398,
+      "sha256": "d8fa78c45eebd85aebb4af75da4e49b01c7da518347cb9d98133f7526015b851",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s131/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "0fbc586fb9f1be0c6eda43555953e5c738069304129d9598ed1305825f3bf625",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s131/ckpt_transition.bin",
+      "bytes": 1591038,
+      "sha256": "b215c89dd025436f6191c9b238ff940aaab4d2bc1c29bb4a8fe58011d46b197c",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s137/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "6f104116ee24ceb22f50bc753881fc9ccdca4565e6627f7eb50ff2fccac895d5",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s137/ckpt_transition.bin",
+      "bytes": 1629478,
+      "sha256": "6d87526f076a68f95c7205c380ccc0aaf7f796f34edab7b88e209b39774bd43f",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s139/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "9b525e65c42ad5def3fae62198a8f6efaa57149f8e23b830e334846ee8659e95",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s139/ckpt_transition.bin",
+      "bytes": 1622358,
+      "sha256": "4e9c6f6183bf2607a940fe45ede3701a550c3d3998757add63e8f1f5ac8222e1",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s149/ckpt_final.bin",
+      "bytes": 1204799,
+      "sha256": "386d58cf6d2c500cd5ef9c2a79d8169d903161bfab71786aaaf5cff227951422",
+      "retained": true
+    },
+    {
+      "rel_path": "P1_seprs_default_driven_M1_N1000_s149/ckpt_transition.bin",
+      "bytes": 1559438,
+      "sha256": "c2b32a85c85abadbcaa9acdd19609d8ae8af3887f6ddc92b0a72dff7febb0606",
+      "retained": true
+    },
+    {
+      "rel_path": "P2_seprs_default_driven_M1_N100000_s101/ckpt_final.bin",
+      "bytes": 154971883,
+      "sha256": "f8d3f93e2bc2e96ff2118fec8e736e21b9a93a783e301e6f875a0e0de287d291",
+      "retained": true
+    },
+    {
+      "rel_path": "P2_seprs_default_driven_M1_N100000_s103/ckpt_final.bin",
+      "bytes": 149544163,
+      "sha256": "295e0d35e7bcaee3ab11d7911f06aa6a45c241fc7caf2cc599706f23c6d7bea8",
+      "retained": true
+    },
+    {
+      "rel_path": "P2_seprs_default_driven_M1_N100000_s107/ckpt_final.bin",
+      "bytes": 120759843,
+      "sha256": "0d324ca918c5c9a4556db9be6dbdd067a07dc49f1fdc06d6f70d557deadaf0d8",
+      "retained": true
+    },
+    {
+      "rel_path": "P2_seprs_default_driven_M1_N100000_s109/ckpt_final.bin",
+      "bytes": 161385923,
+      "sha256": "addb8ae0e913e8631c7b886cb359d66173e2fae17a34766a8f041e55c834f9d1",
+      "retained": true
+    },
+    {
+      "rel_path": "P2_seprs_default_driven_M1_N100000_s113/ckpt_final.bin",
+      "bytes": 166413683,
+      "sha256": "f9217229132ea6b704f04d601e56d1cfcf4f63a9887d9cbb1cbce2ca5a89cf84",
+      "retained": true
+    },
+    {
+      "rel_path": "P3_seprs_default_driven_M1_N10000_s101/ckpt_final.bin",
+      "bytes": 13720563,
+      "sha256": "8d09d7408c2728851c46bf1843ef8829596fbf9ca1bdc8b908119742a7852b0a",
+      "retained": true
+    },
+    {
+      "rel_path": "P3_seprs_default_driven_M1_N10000_s101/ckpt_transition.bin",
+      "bytes": 12111638,
+      "sha256": "71d57631d0325cd9b6d9e8bd6b27d80d871cb83a189d15fbd0b9812fb68fd22b",
+      "retained": true
+    },
+    {
+      "rel_path": "P3_seprs_default_driven_M1_N10000_s103/ckpt_final.bin",
+      "bytes": 13890203,
+      "sha256": "919d52969c96bffe6fd315bb27a288002af352337d66979fd8f7a792045f044e",
+      "retained": true
+    },
+    {
+      "rel_path": "P3_seprs_default_driven_M1_N10000_s103/ckpt_transition.bin",
+      "bytes": 20637798,
+      "sha256": "0a270278578af604bf3752afeaec783098e98fbfcf1ff3b6a9bd5147a253e918",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s101/ckpt_final.bin",
+      "bytes": 13435087,
+      "sha256": "82580a1394f74a38644f005f5cd6c548a515adb5a61a5ec68b5e00e8bcee6bd4",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s101/ckpt_transition.bin",
+      "bytes": 20798922,
+      "sha256": "2dcd4ab1ae9d7dd6e4312e885108a190c846e52bb7b9d528048676ed94028b74",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s103/ckpt_final.bin",
+      "bytes": 13546127,
+      "sha256": "c69080e4a30c4b5b16750933edd822fdac2eedb64722d030a4840baf708c4549",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s103/ckpt_transition.bin",
+      "bytes": 12143922,
+      "sha256": "dfe99413c62dec3c99adcf3121d79b48ff7ef68eb9e9e40945772975943bf294",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s107/ckpt_final.bin",
+      "bytes": 13344007,
+      "sha256": "cb696e2d3026e2f427318c958dee3d4c5d91ffeabf4e1c8669d4ef4881466c01",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s107/ckpt_transition.bin",
+      "bytes": 12204562,
+      "sha256": "b75b06613f5363e8af5e97628e41ce0fc1cfcb3d32448f10afb7c96c20340e21",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s109/ckpt_final.bin",
+      "bytes": 13399967,
+      "sha256": "97d5eb43b32ffbd6eb3db599e9ef8bb187aa1fbee5e66a82b8154f618132b210",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s109/ckpt_transition.bin",
+      "bytes": 17025162,
+      "sha256": "e4696ae268bb49c51587137f9635b1175e6ad5f5147639885583f31cde50cdf4",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s113/ckpt_final.bin",
+      "bytes": 13996327,
+      "sha256": "9e4ff9d045e9a3a6f38b61da8398643949352ca3165677322ce11de6d91a0c9a",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_clamped_mod_driven_M1_N10000_s113/ckpt_transition.bin",
+      "bytes": 19773642,
+      "sha256": "3ce15d72979b819b09741c43f13f44996ccabbad9b4af0314129528f880cdb3e",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_free_running_N10000_s101/ckpt_final.bin",
+      "bytes": 12022889,
+      "sha256": "7eaee31b42c3e8b69574438c33d87b79b6bf1a7eb1a3d9f4b47fa46431f3c726",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_free_running_N10000_s103/ckpt_final.bin",
+      "bytes": 12022889,
+      "sha256": "25dcb2a5589cbd2273348286b7362a334d63c1dece470d88a31a55e91e97d3e7",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_free_running_N10000_s107/ckpt_final.bin",
+      "bytes": 12022889,
+      "sha256": "fdc9b1137a1233a591f19a6cc02da448d88937e03ae3d5b07e5eecd247138127",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_free_running_N10000_s109/ckpt_final.bin",
+      "bytes": 12022889,
+      "sha256": "c4a47463fba40ed6bcc95f1954eb70ba2dfa9a6c8c09e0ad42c494845467b920",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_free_running_N10000_s113/ckpt_final.bin",
+      "bytes": 12022889,
+      "sha256": "83de0fdcb6acfda967e401a304e4e89ca9c95a2683cc0e012a43485d20b91fdc",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s101/ckpt_final.bin",
+      "bytes": 13470843,
+      "sha256": "c680adb64e7fe358a1a2748aace88e9ea1fcf8bc009a7f8dd415bcc954fd5675",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s101/ckpt_transition.bin",
+      "bytes": 20296358,
+      "sha256": "f940b042ff2393f3ee4644ade2e2edb16c14ffd50ad17d8abe5f968e3288a126",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s103/ckpt_final.bin",
+      "bytes": 13657843,
+      "sha256": "0e2aeab1595e1c2b6dfeacd7460a383d8c935f317b8ece745fe6e59419b61e79",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s103/ckpt_transition.bin",
+      "bytes": 12101398,
+      "sha256": "21e2d53a576d425ae25852831b86eef0aac006b7c6775bd5415d33a7c0fdbbd8",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s107/ckpt_final.bin",
+      "bytes": 12990763,
+      "sha256": "616b8d6e9acee79f8a8ec41d822e388e94fc3dd9654c2a5e9ac9cdb9693da9fa",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s107/ckpt_transition.bin",
+      "bytes": 12113838,
+      "sha256": "ebdfc9e001cce4fbedc0b9ad53f1d91c3bf7170e48d23ffe0bf8f1572aec7850",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s109/ckpt_final.bin",
+      "bytes": 13767203,
+      "sha256": "d3f5d6044dcfb51159294afec139dbe6e564ef6e93a8fb8c896ce36aabc63ce8",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s109/ckpt_transition.bin",
+      "bytes": 12416118,
+      "sha256": "997a618bdd043a3b99ce9983f6c46aa81657b0ada259fdf62d740717c712b089",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s113/ckpt_final.bin",
+      "bytes": 13833083,
+      "sha256": "a7bf74671a69d49a96b9763683b557175b1d08cb75761f4f4c1aa6f072626508",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_default_shuffled_M1_N10000_s113/ckpt_transition.bin",
+      "bytes": 17594038,
+      "sha256": "4c35f3e1baf08d8e1021a86eaeb85db96c45e4719d8f6bc4eb195884d574c64e",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_frozen_plasticity_driven_M1_N10000_s101/ckpt_final.bin",
+      "bytes": 12022809,
+      "sha256": "90258cead1ec01d34f8fefe2bb70d237777fcfcb0a3f320ed61fa08359f43769",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_frozen_plasticity_driven_M1_N10000_s101/ckpt_transition.bin",
+      "bytes": 12022809,
+      "sha256": "042e7984de19005fd6dc01084af671de30db613542f2fa3ee9777760e61bb5ca",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_frozen_plasticity_driven_M1_N10000_s103/ckpt_final.bin",
+      "bytes": 12022809,
+      "sha256": "b859a0ff4f58a73e3773ded75da69c86f6784da5d203c29a64dddee3157361c6",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_frozen_plasticity_driven_M1_N10000_s103/ckpt_transition.bin",
+      "bytes": 12022809,
+      "sha256": "7cb4f97eebe3093962424c287ed574ca7155fb9fabb4747481901ba52d66b224",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_frozen_plasticity_driven_M1_N10000_s107/ckpt_final.bin",
+      "bytes": 12022809,
+      "sha256": "ff139bbbb3db110a2ab262fc96572cb07ea3bdcbda54b0bc8f78e0690ffd58f2",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_frozen_plasticity_driven_M1_N10000_s109/ckpt_final.bin",
+      "bytes": 12022809,
+      "sha256": "59455d0cfad7dc588207af6ac6fdcdd1b3a92c3f205888b04e9cab401d07a6df",
+      "retained": true
+    },
+    {
+      "rel_path": "P4_seprs_frozen_plasticity_driven_M1_N10000_s113/ckpt_final.bin",
+      "bytes": 12022809,
+      "sha256": "5d7c2add3b65170e6d98181be77a8744c75463bce36dacebc7547516b7e054b8",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N10000_s101/ckpt_final.bin",
+      "bytes": 11831390,
+      "sha256": "8095ee97b130eb4e554302c6e93bbe3b16f2cd4607bc313efe664ecb85f2a173",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N10000_s103/ckpt_final.bin",
+      "bytes": 11827310,
+      "sha256": "45fdab9f934d70f363da206fe33ef109642d49abed23632e204219c5615f57d7",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N10000_s107/ckpt_final.bin",
+      "bytes": 11819590,
+      "sha256": "15792250a3664a9883b36a0373a422ec17d5e9088d71eae916ae92c0bea17513",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N10000_s109/ckpt_final.bin",
+      "bytes": 11835910,
+      "sha256": "3c6eea19902fb5646d5055f183e74919812d14a42b82085b61fc79a647a796c3",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N10000_s113/ckpt_final.bin",
+      "bytes": 11828710,
+      "sha256": "52d2fcc372fab3fad32c38c5fafaedfa22e77a6dbda45dae2e9c1559676dfedf",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N10000_s127/ckpt_final.bin",
+      "bytes": 11829630,
+      "sha256": "c2a5dd9a6db174c1faf35f2fd68ebe86fe9aa8a517194b9f08bb4fd0fbf4751a",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s101/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "19d2ac1205c6ee3dac146c3739fe02c54b4a5a48c843c45d0a58cb7dbeae8537",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s103/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "db0f006be51bc1c5e038c5fe8569cef2980372214cafde12671010f97723db77",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s107/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "7ba9db1f33eb49718adb67108b3996aeb9697e9e1a653a051d9dfdbd7cf6f656",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s109/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "fd651bf34e32a1401a7d041ae989c99f2d171a13951350365f319c09e5263f43",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s113/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "49516fb6fe209f43e253383acac4c93f83fb01f593462be1204e5d74e0380484",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s127/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "a3c906d3988c1a0b7bd53e24c8abc4ecf6749d3265f25ae8e1d3c672a6fedcc0",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s131/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "101182c45b800870e49bd98dd9ab69b78e509ec298665ba51a1cb0e376f884f3",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s137/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "3a8e6fddf20624de99ea618ec480d16ac2c56c855b88a2645496a0e86e630515",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s139/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "39c0ae48da085634f91a1280ced3e96a9b2786e84f0411b799b13117df4b2b90",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V2_default_driven_M1_N1000_s149/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "ba8d38974c2c6e8d2e738cc0c7c69a62de99eff16fafa92ca673abdcceff921e",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V3_endogenous_free_running_N1000_s101/ckpt_final.bin",
+      "bytes": 1182989,
+      "sha256": "bda7040426bb1b554604d4ac8198057d5edf1f3c8161b0511bd286be7fd39fad",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V3_endogenous_free_running_N1000_s103/ckpt_final.bin",
+      "bytes": 1182989,
+      "sha256": "cc705207693a89ed69d0279b57bddd9244b4b1bc5aebaa467f6db4a3ee615d5a",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V3_endogenous_free_running_N1000_s107/ckpt_final.bin",
+      "bytes": 1182989,
+      "sha256": "19619ebdef7db6031f774ca5d1c7f0c014bcb341b34f3f3f517b897f4493c2c2",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V3_endogenous_free_running_N1000_s109/ckpt_final.bin",
+      "bytes": 1182989,
+      "sha256": "8064c68647982f3ecd5e61eecb44d7c1f78c40041889953bcf324fbf20bd78d6",
+      "retained": true
+    },
+    {
+      "rel_path": "P5_hpf_V3_endogenous_free_running_N1000_s113/ckpt_final.bin",
+      "bytes": 1182989,
+      "sha256": "33c90857e8a6f8ab968216e6bdd3f232c7e9827c0b42ab51cf83f1718fb7b096",
+      "retained": true
+    },
+    {
+      "rel_path": "P6_hpf_V2_default_driven_M1_N1000_s101/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "2d138ac77698cef3890cefaf5f9e86a6d2c25689df748d3a4ec15933422ecb10",
+      "retained": true
+    },
+    {
+      "rel_path": "P6_hpf_V2_default_driven_M1_N1000_s103/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "abda6bd405143409e8371ef48ac7a7af95f604de8cb76df4a83e93e27402b56f",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V1_passive_decay_driven_M1_N1000_s101/ckpt_final.bin",
+      "bytes": 1182992,
+      "sha256": "3582451d8f3932cb6fd6e42294a27b10d4442f472b04d2f1c816a25fba54b50c",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V1_passive_decay_driven_M1_N1000_s103/ckpt_final.bin",
+      "bytes": 1182992,
+      "sha256": "893a446bb6425ede192d02e4515d20930a7352d24268043f2edc4e0144dca5cb",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V1_passive_decay_driven_M1_N1000_s107/ckpt_final.bin",
+      "bytes": 1182992,
+      "sha256": "a04741a4d81805192744debd7e964d49738485a0b37c21f85a5781dde1af468a",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V1_passive_decay_driven_M1_N1000_s109/ckpt_final.bin",
+      "bytes": 1182992,
+      "sha256": "f7c273138c12b597b5863098adf9c77581ab32a05be5f28bfeb734526a577c51",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V1_passive_decay_driven_M1_N1000_s113/ckpt_final.bin",
+      "bytes": 1182992,
+      "sha256": "a2031d93b7bbb7257e591844c55bc58cfe1df41a3e120842d3e50d97180a2207",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V2_default_shuffled_M1_N1000_s101/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "f5eb750bae67f54d31018399a5b6eac15ca588482321e4e7d85983561cdca50b",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V2_default_shuffled_M1_N1000_s103/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "5239ef9e1e5d7b7e7d0979c8c7fdfd33e17afe10339f2699f468af8fb473cbf9",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V2_default_shuffled_M1_N1000_s107/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "1d9f223bd1bf209ef257d6baf72ff9dc596433fddb12554599c660dbf871bbff",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V2_default_shuffled_M1_N1000_s109/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "01ac931fee9c8222eeaf3cff95248dd53621e6f3023eff9969e3a844d239775d",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_V2_default_shuffled_M1_N1000_s113/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "4e7fdd7d9cb02ce7d8b0f7731d4883a4e9e3a10fc8a09ab2cb673ee881afce72",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_frozen_plasticity_driven_M1_N1000_s101/ckpt_final.bin",
+      "bytes": 1182993,
+      "sha256": "e70ec2c1020773688d4078ff2572a0149fb84f082777e28aac51a37a846345c7",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_frozen_plasticity_driven_M1_N1000_s101/ckpt_transition.bin",
+      "bytes": 1182993,
+      "sha256": "768e1b62c90388ea74472d3d42cafac79605d66866480c061a0c80eb359639e1",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_frozen_plasticity_driven_M1_N1000_s103/ckpt_final.bin",
+      "bytes": 1182993,
+      "sha256": "5be1de432b2e12ad3dd4529abb69281d34a9b3a7f4118afe6233b11706bdbcb4",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_frozen_plasticity_driven_M1_N1000_s103/ckpt_transition.bin",
+      "bytes": 1197832,
+      "sha256": "fd030c90f2d52e11b9ea87b699a060c89ab4dbb26455aae20c054f9448f8b563",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_frozen_plasticity_driven_M1_N1000_s107/ckpt_final.bin",
+      "bytes": 1182993,
+      "sha256": "8007de029aab161ffad63967e1380b5a3883f72eec7fea5984d9a355b2e7102f",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_frozen_plasticity_driven_M1_N1000_s107/ckpt_transition.bin",
+      "bytes": 1204872,
+      "sha256": "53dd171288a4ea891e17cab1e49977ad4da2404a855c01c13c65b95bcbe456e5",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_frozen_plasticity_driven_M1_N1000_s109/ckpt_final.bin",
+      "bytes": 1182993,
+      "sha256": "c4982972e2db3308d624e2de3c334e482d9988cd7dd509c13b26e2b9f4240520",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_frozen_plasticity_driven_M1_N1000_s113/ckpt_final.bin",
+      "bytes": 1182993,
+      "sha256": "9c39c7e8c1226740c6cc8d9dbe4d295a47fcb16c5f282fbca175a2e5a242387e",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_frozen_plasticity_driven_M1_N1000_s113/ckpt_transition.bin",
+      "bytes": 1200352,
+      "sha256": "b09e5a5378966d3a250cb0513ad430d24b21d90f2df25e7c28b0750e5ffd8146",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_scalar_mod_driven_M1_N1000_s101/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "53f5f695d62c2e08bbb3b20f627b1fcb6f4b8951a8b3ecddf2dc450e08cbc48a",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_scalar_mod_driven_M1_N1000_s103/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "522e26f45cf43cdd7211b2bbfcf334c384f93cf52030d2407a7d42b0a6647cac",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_scalar_mod_driven_M1_N1000_s107/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "d19ca81ea078ae4b7214043350ebc9977613b0778fe3422027b4e1ebad12f4d8",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_scalar_mod_driven_M1_N1000_s109/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "62015e8d2a661e36fb54db9f14a123f9dd7b0dfe91d07532c7afc8bc6764a142",
+      "retained": true
+    },
+    {
+      "rel_path": "P7_hpf_scalar_mod_driven_M1_N1000_s113/ckpt_final.bin",
+      "bytes": 1182986,
+      "sha256": "6ed19f8afbc6fd083182ca1aa398f843d5c5c4d3ce77d5a3f7fa0120ea1c2713",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s101/ckpt_final.bin",
+      "bytes": 99475,
+      "sha256": "9004477f3a216700a84c5ba37919bfa154490135f24ed6613f30ab3931f35a44",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s101/ckpt_transition.bin",
+      "bytes": 109682,
+      "sha256": "af1d881d948437c645067a5ae966e3f880029155866e5f2b1afc2d364292cef5",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s103/ckpt_final.bin",
+      "bytes": 101779,
+      "sha256": "7b398bc2954c53ccaf345cc33c3969773fa70b6e7e4421262e758baec1fb59bb",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s103/ckpt_transition.bin",
+      "bytes": 131658,
+      "sha256": "52ab1a35e756b762792447b62c05d92551d62a525346ec34f78aa9f3894fc6b8",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s107/ckpt_final.bin",
+      "bytes": 103939,
+      "sha256": "14c0915c13b12f90b7311632a4daaab3e5d6e2b31636de5d359916d5c89b0af6",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s107/ckpt_transition.bin",
+      "bytes": 129978,
+      "sha256": "758a9121921faeefb2a14319af9b5737ede8d3b075fa673d2a445f639a2e7999",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s109/ckpt_final.bin",
+      "bytes": 101107,
+      "sha256": "8b77ce413c6858f7ca57b6c5900082263502208834607e226b267563f208c99c",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s109/ckpt_transition.bin",
+      "bytes": 126506,
+      "sha256": "aa5b981c989799ac1faa9e3f063406bee24b0f9eb8a765ba4ddc0eed9f5fb779",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s113/ckpt_final.bin",
+      "bytes": 102883,
+      "sha256": "8b9580e8d7f20311b40cbd8c740531f4bf947fe94964aaba8381e4789dea18ce",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s113/ckpt_transition.bin",
+      "bytes": 123658,
+      "sha256": "829c265e8896b4e3f102fc983441bada85762db37ed8c1cd102facc7ab4dc328",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s127/ckpt_final.bin",
+      "bytes": 102835,
+      "sha256": "60928297471a2c07ea07a733a0d9035cc52c08c265671c4905741c4c7ccf2949",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s127/ckpt_transition.bin",
+      "bytes": 124082,
+      "sha256": "5c6db9bf664f3bff9b85ea7a65fa16f0a9f2df7e6c6a296b744e2a716f09af1c",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s131/ckpt_final.bin",
+      "bytes": 104275,
+      "sha256": "f57470f436faab68ebea0a3908a64e7041de789ca0c1c1e4c522f264502ae4e8",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s131/ckpt_transition.bin",
+      "bytes": 116810,
+      "sha256": "fa80f93300d359f3bb2415c22a30ea8e3d0cf2ddf34aef5d8db125a1549a181c",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s137/ckpt_final.bin",
+      "bytes": 102451,
+      "sha256": "5e3fdea2310362e9673eace19fd3fe4b0d79290d7385f0d355e7cb3d8f953142",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s137/ckpt_transition.bin",
+      "bytes": 105474,
+      "sha256": "056c91a6d1f098f017898f61fbb224f6116ee203d9ef5c78e38aa1aa4a51fcd7",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s139/ckpt_final.bin",
+      "bytes": 100243,
+      "sha256": "bca0f8c05f34b2f2efab552a9810125526830d4490d8c87c8b755b03a87a9193",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s139/ckpt_transition.bin",
+      "bytes": 101602,
+      "sha256": "9f20327d29b28ce5d5aa89c506bb967d8cbc9d97d882a254810fa04b0a35364f",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s149/ckpt_final.bin",
+      "bytes": 101539,
+      "sha256": "7950d98c3d748bb3fb3f180650b2ec5f6f1a1bf1601a08b78ad6f134b318b8d7",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N16_s149/ckpt_transition.bin",
+      "bytes": 123866,
+      "sha256": "de07695e0722d912a64327b85840a4b9c207d5cfe9b60beaf1ab5d81666c856b",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N256_s101/ckpt_final.bin",
+      "bytes": 1484515,
+      "sha256": "0adc60edb4c1b16453e2a98530bfffdf2c1bcc230bbff1cfe85f9d1707e46252",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N256_s101/ckpt_transition.bin",
+      "bytes": 1481570,
+      "sha256": "712f94d892bcb2d82e6dd08662b1ecd73dc7ca3b136386c4dce85c22693f8363",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N256_s103/ckpt_final.bin",
+      "bytes": 1477075,
+      "sha256": "b1223372eb8534f860d81b9674ae50c35402efbc6f545307564feb5e5b1aa5f2",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N256_s103/ckpt_transition.bin",
+      "bytes": 1475906,
+      "sha256": "06a6fe48f72a85d9e7eae0c23f4a66365ab1e222bc75cdd2cd8114bd52c94557",
+      "retained": true
+    },
+    {
+      "rel_path": "P8_c3_default_driven_M1_N256_s107/ckpt_final.bin",
+      "bytes": 1491235,
+      "sha256": "7be7014d5ff9a8182c18b83de6c14408f1c39c4a5d5e0a6437a99a96422491e4",
+      "retained": true
+    }
+  ]
+}

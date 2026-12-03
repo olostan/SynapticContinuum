@@ -1,0 +1,24 @@
+{
+  "W_opt": 12,
+  "phase2_budget_sec": 21000.0,
+  "total_planned_tasks": 136,
+  "long_reserved_tasks": 6,
+  "main_tasks": 130,
+  "reserve_tasks": 40,
+  "planned_worker_sec_by_substrate": {
+    "seprs": 92735.99999999988,
+    "hpf": 74188.79999999994,
+    "c3": 64915.20000000008
+  },
+  "planned_shares_pct": {
+    "seprs": 40.0,
+    "hpf": 32.0,
+    "c3": 28.0
+  },
+  "measured_per_worker_exec_per_sec": {
+    "seprs": 1765620.0,
+    "hpf": 37119200.0,
+    "c3": 266278
+  },
+  "tasks_tsv": "configs/locked_campaign.tsv"
+}
