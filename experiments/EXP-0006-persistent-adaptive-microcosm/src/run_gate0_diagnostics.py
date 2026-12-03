@@ -79,8 +79,6 @@ def _relabel_case(case: PairedQueryCase, mapping: dict[bytes, np.ndarray]) -> Pa
                 _relabel_vec(a, mapping) if isinstance(a, np.ndarray) else a
                 for a in va.arg_apps
             ),
-            dest_region=va.dest_region,
-            dest_cell=va.dest_cell,
         )
         new_prefix.append(
             ObservationEvent(
@@ -105,7 +103,6 @@ def _relabel_case(case: PairedQueryCase, mapping: dict[bytes, np.ndarray]) -> Pa
         bayes_obs_posterior=case.bayes_obs_posterior,
         trace_oracle_label=case.trace_oracle_label,
         canonical_signature=case.canonical_signature,
-        canonical_core_signature=case.canonical_core_signature,
     )
 
 
@@ -151,10 +148,12 @@ def _make_depth2_familiar_pairs(seed: int, num_pairs: int = 25, d: int = 8) -> l
     return cases
 
 
-def _summarize_by_qtype(results: list[dict[str, Any]]) -> dict[str, Any]:
+def _summarize_by_qtype(results: list[dict[str, Any]], cases: list[PairedQueryCase]) -> dict[str, Any]:
     out = {"overall": _eval_metrics(results)}
-    for qt in sorted({r["query_type"] for r in results}):
-        out[qt] = _eval_metrics([r for r in results if r["query_type"] == qt])
+    qtypes = sorted({c.query_type for c in cases})
+    for qt in qtypes:
+        sub = [r for r, c in zip(results, cases) if c.query_type == qt]
+        out[qt] = _eval_metrics(sub)
     return out
 
 
@@ -226,7 +225,7 @@ def _run_tbptt_comparison(seed: int = 103, num_episodes: int = 300) -> dict[str,
             "wall_seconds": round(time.time() - t0, 3),
             "bptt_bytes": b3.bptt_bytes(),
             "grad_steps": b3._step_meta["grad_steps"],
-            "metrics": _summarize_by_qtype(res),
+            "metrics": _summarize_by_qtype(res, paired),
         }
     return out
 
@@ -304,7 +303,7 @@ def main() -> int:
         payload = json.loads(ckpt_path.read_text(encoding="utf-8"))
         from src.student_api import LearnerSnapshot
 
-        b3.restore(LearnerSnapshot.from_bytes(payload["student_snapshots"]["B3_gru_online"].encode("utf-8")))
+        b3.restore(LearnerSnapshot(payload["student_snapshots"]["B3_gru_online"]["state"]))
 
         base_cases = generate_paired_s1_queries(seed=seed, num_pairs=100, min_distractors=8, split_name="validation")
         swapped_cases = [_relabel_case(c, swap_map) for c in base_cases]
@@ -318,23 +317,23 @@ def main() -> int:
         res_b2_depth2 = eval_heldout_panels(b2, depth2_cases, mode="clone_reset_transient")
 
         diag1_per_seed[str(seed)] = {
-            "familiar_app_familiar_template": _summarize_by_qtype(res_base),
+            "familiar_app_familiar_template": _summarize_by_qtype(res_base, base_cases),
             "seen_identities_swapped_roles": {
-                **_summarize_by_qtype(res_swap),
+                **_summarize_by_qtype(res_swap, swapped_cases),
                 "vs_base": _flip_rate(res_base, res_swap),
             },
             "unseen_identities_identical_template": {
-                **_summarize_by_qtype(res_unseen),
+                **_summarize_by_qtype(res_unseen, unseen_cases),
                 "vs_base": _flip_rate(res_base, res_unseen),
             },
             "unseen_depth2_template_familiar_appearances": {
-                "B3_gru_online": _summarize_by_qtype(res_depth2),
-                "B2_symbolic": _summarize_by_qtype(res_b2_depth2),
+                "B3_gru_online": _summarize_by_qtype(res_depth2, depth2_cases),
+                "B2_symbolic": _summarize_by_qtype(res_b2_depth2, depth2_cases),
             },
         }
 
-    diag2_horizon = _measure_credit_horizon(seed=103, num_episodes=100)
-    diag2_tbptt = _run_tbptt_comparison(seed=103, num_episodes=300)
+    diag2_horizon = _measure_credit_horizon(seed=107, num_episodes=100)
+    diag2_tbptt = _run_tbptt_comparison(seed=107, num_episodes=300)
     diag3_bench = _benchmark_cpu_vs_mlx(seed=101, num_episodes=40)
 
     wall = round(time.time() - t_start, 3)
@@ -351,7 +350,7 @@ def main() -> int:
         "peak_rss_gib": rss,
         "diag1_factorized_shift": diag1_per_seed,
         "diag2_credit_horizon_stream": diag2_horizon,
-        "diag2_tbptt8_vs_16_seed103_ep300": diag2_tbptt,
+        "diag2_tbptt8_vs_16_seed107_ep300": diag2_tbptt,
         "diag3_cpu_vs_mlx_pilot": diag3_bench,
     }
     manifest = {
