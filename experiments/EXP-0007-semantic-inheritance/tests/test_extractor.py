@@ -39,3 +39,19 @@ def test_qwen3_06b_extraction_and_parity(tmp_path):
         cache_dir=tmp_path,
     )
     assert res2["cache_hit"] is True
+    assert res2["provenance"]["revision"] != ""
+
+    # Verify stale/tampered cache metadata is rejected
+    import json, pytest
+    meta_path = Path(res2["cache_path"]).with_suffix(".meta.json")
+    meta = json.loads(meta_path.read_text())
+    meta["provenance"]["revision"] = "tampered_revision"
+    meta_path.write_text(json.dumps(meta))
+    with pytest.raises(ValueError, match="Stale/mismatched cache metadata"):
+        extract_features_for_descriptions(
+            model_id="Qwen/Qwen3-0.6B",
+            descriptions=descs,
+            layer_fractions=(0.25, 0.50, 0.90),
+            pooling_modes=("last_token", "mean_pool"),
+            cache_dir=tmp_path,
+        )

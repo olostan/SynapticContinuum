@@ -24,6 +24,30 @@ def default_artifact_root() -> Path:
     return Path.home() / "sc_artifacts" / "EXP-0007"
 
 
+def _resolve_model_revision(model_id: str) -> str:
+    """Resolve exact git/snapshot revision for local path or HF repo."""
+    p = Path(model_id)
+    if p.exists():
+        resolved = p.resolve()
+        if "snapshots" in resolved.parts:
+            idx = resolved.parts.index("snapshots")
+            if idx + 1 < len(resolved.parts):
+                return resolved.parts[idx + 1]
+        cfg = resolved / "config.json"
+        if cfg.exists():
+            return hashlib.sha256(cfg.read_bytes()).hexdigest()[:16]
+        return "local_unknown"
+    try:
+        from huggingface_hub import HfApi
+        return HfApi().model_info(model_id).sha or "hf_unknown"
+    except Exception:
+        return "hf_offline_unknown"
+
+
+def _extractor_code_hash() -> str:
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
+
+
 def _get_text_backbone(model):
     """Return (text_model, embed_tokens, layers, norm, is_hybrid) across Qwen3 / Qwen3.5 VLM."""
     inner = getattr(model, "language_model", None)
@@ -93,16 +117,40 @@ def extract_features_for_descriptions(
     import mlx_lm
 
     desc_hash = hashlib.sha256(json.dumps(descriptions, ensure_ascii=True).encode()).hexdigest()[:16]
+    revision = _resolve_model_revision(model_id)
+    code_hash = _extractor_code_hash()
+    spec_key = hashlib.sha256(
+        json.dumps({
+            "model_id": model_id,
+            "revision": revision,
+            "layer_fractions": list(layer_fractions),
+            "pooling_modes": list(pooling_modes),
+            "code_hash": code_hash,
+            "desc_hash": desc_hash,
+        }, sort_keys=True).encode()
+    ).hexdigest()[:16]
     safe_name = model_id.replace("/", "--")
     if cache_dir is None:
         cache_dir = default_artifact_root() / "feature_cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = cache_dir / f"{safe_name}_{desc_hash}.npz"
-    meta_path = cache_dir / f"{safe_name}_{desc_hash}.meta.json"
+    cache_path = cache_dir / f"{safe_name}_{spec_key}.npz"
+    meta_path = cache_dir / f"{safe_name}_{spec_key}.meta.json"
 
     if cache_path.exists() and meta_path.exists():
         with open(meta_path) as f:
             meta = json.load(f)
+        prov = meta.get("provenance", {})
+        expected = {
+            "model_id": model_id,
+            "revision": revision,
+            "layer_fractions": list(layer_fractions),
+            "pooling_modes": list(pooling_modes),
+            "extractor_code_sha256": code_hash,
+            "desc_sha256": desc_hash,
+        }
+        for ek, ev in expected.items():
+            if prov.get(ek) != ev:
+                raise ValueError(f"Stale/mismatched cache metadata for {ek}: {prov.get(ek)} != {ev}")
         npz = np.load(cache_path)
         features = {}
         for k in npz.files:
@@ -112,7 +160,7 @@ def extract_features_for_descriptions(
             "features": features,
             "timings": meta["timings"],
             "peak_memory_mib": meta["peak_memory_mib"],
-            "provenance": meta["provenance"],
+            "provenance": prov,
             "diagnostics": meta["diagnostics"],
             "cache_path": str(cache_path),
             "cache_hit": True,
@@ -203,10 +251,14 @@ def extract_features_for_descriptions(
 
     provenance = {
         "model_id": model_id,
+        "revision": revision,
+        "tokenizer_class": type(tokenizer).__name__,
         "num_layers": n_layers,
         "hidden_size": hidden_size,
+        "layer_fractions": list(layer_fractions),
         "layer_indices": layer_indices,
         "pooling_modes": list(pooling_modes),
+        "extractor_code_sha256": code_hash,
         "desc_sha256": desc_hash,
         "parity_max_diff": parity_max_diff,
         "num_descriptions": len(descriptions),

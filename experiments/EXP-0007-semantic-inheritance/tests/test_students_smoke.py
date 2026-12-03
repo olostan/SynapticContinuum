@@ -37,14 +37,23 @@ def test_smoke_all_students_and_sham():
     dummy_feats = {d: rng.standard_normal(64).astype(np.float32) for d in all_descs}
 
     for smode in ["S0_lookup", "S1_gru", "S2_associative", "S3_no_reciprocal"]:
-        res = run_single_cell(
-            seed=11,
-            rep_mode="R1_intact",
-            student_mode=smode,
-            desc_to_raw_feat=dummy_feats,
-            t1_steps=10,
-            t2_steps=10,
-        )
+        # Runtime teacher-call audit: block mlx_lm.load during student training/eval
+        import mlx_lm
+        orig_load = mlx_lm.load
+        def _forbid_load(*a, **kw):
+            raise RuntimeError("Teacher model load forbidden during student training/eval!")
+        mlx_lm.load = _forbid_load
+        try:
+            res = run_single_cell(
+                seed=11,
+                rep_mode="R1_intact",
+                student_mode=smode,
+                desc_to_raw_feat=dummy_feats,
+                t1_steps=10,
+                t2_steps=10,
+            )
+        finally:
+            mlx_lm.load = orig_load
         assert 0.0 <= res["t1_test_bal_acc"] <= 1.0
         assert 0.0 <= res["t2_probe_bal_acc"] <= 1.0
         if smode in ("S2_associative", "S3_no_reciprocal"):

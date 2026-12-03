@@ -1,140 +1,126 @@
 # EXP-0007 Execution Report — Semantic Inheritance and Experience-Corrected Latent Dynamics
 
 **Date:** 2026-12-03  
-**Status:** EXECUTED (Confirmatory 5-seed Primary + Exploratory 9B/35B-A3B & H4)  
+**Status:** PHASE 1 (REPAIRED) + PHASE 2 (CONFIRMATORY & EXPLORATORY) EXECUTED  
 **Branch:** `experiment/exp-0007-semantic-inheritance`  
-**Preregistered Spec:** [SPEC.md](SPEC.md) · **Manifest:** [manifest.yaml](manifest.yaml) · **Locked Plan:** [configs/locked_plan.yaml](configs/locked_plan.yaml) · **Amendments:** [AMENDMENTS.md](AMENDMENTS.md)  
+**Preregistered Spec:** [SPEC.md](SPEC.md) (immutable) · **Manifest:** [manifest.yaml](manifest.yaml) · **Phase 1 Plan:** [configs/locked_plan.yaml](configs/locked_plan.yaml) · **Phase 2 Plan:** [configs/phase2_locked_plan.yaml](configs/phase2_locked_plan.yaml) · **Amendments:** [AMENDMENTS.md](AMENDMENTS.md)  
 **Independent Review:** PENDING
 
 ---
 
-## 1. Executive Scientific Verdicts
+## 1. Executive Scientific Verdicts (H1–H7)
 
+### Phase 1 Verdicts (Preserved & Qualified After Review)
+| Hypothesis | Verdict | Key Quantitative Evidence & Qualification |
+|---|---|---|
+| **H1 (Phase 1 Transfer)** | **NOT SUPPORTED vs `R0_scratch`** | `R0_scratch` (19-dim clean sensor codes) achieved **`0.923±0.095`** (`S1_gru`), outperforming `R1_intact` (`Qwen/Qwen3-0.6B`, `0.550±0.105`). Whole-description `R2_permuted` (`0.253`) and `R3_random` (`0.262`) destroyed factor sharing, so `R1 > R2/R3` did not isolate conceptual transfer. |
+| **H2 (Phase 1 Correction)** | **QUALIFIED: Within-Episode Recall Only** | `S2_associative` reached `0.755±0.048` (`false_prior=0.047`), beating `S1_gru` (`0.436`) and `S3` (`0.503`), but state reset every 9-event episode and non-parametric `S0_lookup` scored **`1.000±0.000`**. Does not establish durable cross-episode prior revision. (`obs_to_06` indexing repaired in `src/runner.py`.) |
+| **H3 (Phase 1 Reciprocal Influence)** | **DEMOTED: Immediate Readout Sensitivity** | Phase 1 `I1`/`I2` intervened at the final probe consumed directly by `head([h,ret,m])`, and `I5`/`S3` altered whole-episode gain/training. Replaced by surgical `H7` in Phase 2. |
+| **H4 (Frozen Block Recurrence — Repaired)** | **NOT SUPPORTED** | Repaired `h4_probe.py` (`k=0` = 1 full traversal of `layers[14:18]` with exact `model(x)` parity, run `20261203T060548Z-macos-m5-phase1-repair-h4`): `damped_0.2` preserves `top1=1.0` for `k=1..2` (`norm_damped_0.2` up to `k=4`), then collapses to `top1=0.0` at `k=16, 32` (`norm_ratio=21.69` undamped; `cos_to_h0=0.400` RMS-normalized). |
+
+### Phase 2 Verdicts (New Confirmatory 5-Seed & Exploratory Evidence)
 | Hypothesis | Verdict | Key Quantitative Evidence |
 |---|---|---|
-| **H1 (Pretrained Transfer)** | **INCONCLUSIVE / PARTIAL** | `R1_intact` (`Qwen/Qwen3-0.6B` `layer_14::mean_pool`) strongly beats `R2_permuted` and `R3_random` on held-out `T1_test` (`0.550±0.105` vs `0.253±0.043` / `0.262±0.084` for `S1_gru`) and drops to chance (`0.227`) on `T1_arb`. Exploratory `9B-4bit` (`0.661`) and `35B-A3B-4bit` (`0.647`) improve further. **However**, `R0_scratch` (19-dim clean sensor codes alone) achieves `0.923±0.095` because all 8 entities and 6 surfaces appear individually in train and high-dim (1024–4096) frozen features overfit on 28 training pairs. |
-| **H2 (Experience Corrects Inherited Priors)** | **SUPPORTED (with S0 caveat)** | On `T2_probe` (4 counter-prior obs + 4 distractors + partial-cue probe), `S2_associative` achieves `0.755±0.048` (`R1_intact`, `0.6B`) with `false_prior_rate = 0.047`, outperforming `S1_gru` (`0.436±0.094`, `false_prior=0.247`) and `S3_no_reciprocal` (`0.503±0.061`), and holding under `no_dt` control (`0.777`). **Caveat:** non-parametric `S0_lookup` achieves `1.000±0.000` via explicit episodic buffering. |
-| **H3 (Persistent Reciprocal Influence)** | **SUPPORTED (causal state dependence)** | On `paired_h3` (matched Phase 3 probe & timing), `I0_sham` produces `0.000` flip / `0.000` logit delta. `I1_retrieval_replacement` (`0.527` flip, `dlogit=3.105`), `I3_history_transplant` (`0.693` flip, `dlogit=4.153`), `I2_modulation_ablation` (`0.307` flip), and `I5_feedback_off` (`0.507` flip) cause large downstream shifts, and removing reciprocal feedback (`S3_no_reciprocal`) drops `T2_probe` by `25.2%` (`0.755 -> 0.503`). |
-| **H4 (Frozen Block Recurrence — Exploratory)** | **NOT SUPPORTED** | Reapplying frozen `layers[14:18]` of `Qwen/Qwen3-0.6B` (0..32 iterations) causes `36.99×` norm explosion (undamped), `6.50×` norm drift (damped `0.2`), or `cos_to_h0 = 0.084` directional drift (RMS-normalized) with `top1_preserved = 0.0` at `k=32`. |
+| **H5 (Unseen-Entity Transfer & Factor Controls)** | **NOT SUPPORTED** | On genuinely unseen entities (`E6, E7`) and surfaces (`S4, S5`), `R0_scratch_attr` (fair 9-dim physical attributes) achieved **`0.802±0.015`** (`unseen_ent=0.911±0.010`, `S1_gru`). `Qwen/Qwen3-0.6B` `R1_intact` scored `0.400±0.021` (`S1_gru`) / `0.455±0.050` (`S2`), **failing to beat factor-preserving random `R3_factor_random`** (`0.531±0.064`, `S1_gru`), though beating `R2_factor_shuffled` (`0.291±0.054`). Validation step curves (`100/500/2000`) confirmed this is not undertraining. Exploratory `Qwen3.6-35B-A3B-4bit` MoE improved `S2` unseen-entity accuracy to `0.759±0.047` (still below `R0_scratch_attr` `0.840`). `R4_embedding` (`BAAI/bge-small-en-v1.5`) was **NOT RUN** (`torch` not installed in `.venv`). |
+| **H6 (Sustained Streaming Correction & Retention)** | **PARTIAL (Beats Bounded `S0` at `D=16..64`, Decays at `D=256..1024`)** | `S2_associative` adapted in **1 contradiction** (`0.333 -> 0.827`, vs `S1_gru` `0.273 -> 0.387`) and outperformed capacity-bounded `S0_bounded_16` at `D=16` (`0.587` vs `0.213`) and `S0_bounded_64` at `D=64` (`0.380` vs `0.200`). However, all parametric models decayed to near-chance (`0.253–0.273`) by `D=256–1024` distractors. |
+| **H7 (Surgical Earlier-Timestep Reciprocal Effect)** | **SUPPORTED (Transient `k=1..2` & Pathway Ablation; Decays by `k=4` Unless Memory Transplanted)** | Intervening **only** at `t_iv=4` with unmodified readout and identical `t=5..8` inputs: `I0_sham` gave `0.000` flip/dlogit at all offsets. `I1_early_ret` (replacing `ret` only) caused `17.3%` flip (`dlogit=0.963`) at `k=1`, decaying to `8.0%` (`k=2`) and `5.3%` (`final_probe`). `I4_early_full_with_prevy` caused `38.0%` (`k=1`), `34.7%` (`k=2`), and `58.7%` (`final_probe`). On the **same** trained `S2`, disabling `ret->h` dropped `T2` accuracy by `-12.3%` (`0.656 -> 0.533`), `ret->m` by `-8.9%` (`0.567`), `ret->readout` by `-9.7%` (`0.559`), while `mod_gain` had zero effect (`0.657`). |
 
 ---
 
-## 2. Machine Discovery & Model Inventory
+## 2. Machine Discovery, Model Inventory & Reproducibility Audits
 
-- **Host:** Apple M5 Pro, 20-core GPU, Metal 4, 64 GiB unified memory (`68,719,476,736` bytes), 432 GiB free disk.
-- **OS:** macOS 27.2.1 (Build `26B131`).
+- **Host:** Apple M5 Pro, 20-core GPU, Metal 4, 64 GiB unified memory, macOS 27.2.1 (`26B131`).
 - **Runtime:** Python 3.11.15 (`.venv`), `mlx==0.32.4`, `mlx_lm==0.32.2`, `transformers==5.21.0`, `numpy==2.4.6`, `pytest==9.2.0`, `pyyaml==6.0.3`, `huggingface_hub==2.3.0`.
-- **oMLX:** `0.8.0rc1` (`omlx-server` RSS ~945 MB, models unloaded prior to all heavy extraction/training).
+- **oMLX:** `0.8.0rc1` (`omlx-server` RSS ~903–945 MB, unloaded during all heavy runs).
 
-| Role | Model ID | Revision / Path | Architecture | Params (Total / Active) | Quant | Hidden / Layers | Peak Mem (MiB) | License |
-|---|---|---|---|---|---|---|---|---|
-| **Primary (Model A)** | `Qwen/Qwen3-0.6B` | `c1899de289a04d12100db370d81485cdf75e47ca` | Dense causal LM | 0.6B / 0.6B | bf16 | 1024 / 28 | 1,179.3 | Apache-2.0 |
-| **Exploratory (Model B)** | `mlx-community/Qwen3.5-9B-MLX-4bit` | `938d8919941c6e7efd3c7150eff7fe9d12afa631` | Hybrid linear+full attn | 9B / 9B | 4-bit | 4096 / 32 | 5,050.1 | Qwen/Apache |
-| **Exploratory (Model C)** | `mlx-community/Qwen3.6-35B-A3B-4bit` | `38740b847e4cb78f352aba30aa41c76e08e6eb46` | Hybrid MoE (256E / 8A) | 35B / 3B | 4-bit | 2048 / 40 | 18,727.9 | Qwen |
+| Role | Model ID | Revision | Arch / Quant | Hidden / Layers | Peak Mem (MiB) |
+|---|---|---|---|---|---|
+| **Primary (Model A)** | `Qwen/Qwen3-0.6B` | `c1899de289a04d12100db370d81485cdf75e47ca` | Dense / bf16 | 1024 / 28 | 1,179.3 |
+| **Exploratory (Model B)** | `mlx-community/Qwen3.5-9B-MLX-4bit` | `938d8919941c6e7efd3c7150eff7fe9d12afa631` | Hybrid / 4-bit | 4096 / 32 | 5,050.1 |
+| **Exploratory (Model C)** | `mlx-community/Qwen3.6-35B-A3B-4bit` | `38740b847e4cb78f352aba30aa41c76e08e6eb46` | MoE (256E/8A) / 4-bit | 2048 / 40 | 18,727.9 |
 
-*Other cached models inventoried (not run):* `mlx-community/embeddinggemma-2-8bit` (1.2 GB), `BAAI/bge-small-en-v1.5` (128 MB), `sentence-transformers/all-MiniLM-L6-v2` (888 MB), `mlx-community/Qwen3-Coder-Next-4bit` (42 GB, excluded by 24 GiB limit).
-
----
-
-## 3. MLX Extraction Validation & Feature Geometry
-
-- **Forward-Pass Parity:** Across all three models (`Qwen3-0.6B`, `Qwen3.5-9B-MLX-4bit`, `Qwen3.6-35B-A3B-4bit`), manual layer-by-layer extraction matched `model.model(x)` to **`max_abs_diff = 0.0`**.
-- **Anisotropy Discovery:** Raw `Qwen3-0.6B` `layer_14::mean_pool` vectors exhibited `mean_pairwise_cos = 0.9996` due to common-mode residual-stream bias, whereas **train-only standardization** (and centered cosine `0.3129`) exposed the semantic structure.
-- **Validation-Only Layer Selection (`seed=11` `S1_gru` `t1_val_bal_acc`):**
-  - `embed::mean_pool`: `0.3102`
-  - `layer_7::mean_pool` (25%): `0.6343`
-  - **`layer_14::mean_pool` (50%): `0.6713`** (locked in `configs/locked_plan.yaml`)
-  - `layer_24::mean_pool` (90%): `0.4352`
-  - `last_token` across layers: `0.2500`–`0.4074` (dominated by trailing `"."` token).
-- **Zero-Teacher-Call Audit:** `tests/test_students_smoke.py` verifies by AST inspection that `src/runner.py` and `src/students.py` never import `mlx_lm` or `src/extractor.py`.
+- **Audits Passed (`10/10` pytest):**
+  - Cache keys & load validation enforce `(model_id, revision, layer_fractions, pooling_modes, extractor_code_sha256, desc_sha256)` (`test_extractor.py` verifies stale-cache rejection).
+  - Runtime teacher-call audit blocks `mlx_lm.load` during student training/eval (`test_students_smoke.py`).
+  - Zero entity/paraphrase overlap and deliberate leak-fixture tests (`test_world_and_leakage.py`, `test_phase2.py`).
 
 ---
 
-## 4. Main Confirmatory Results (`Qwen/Qwen3-0.6B`, 5 Seeds: `[11, 23, 37, 41, 53]`)
+## 3. Phase 1 Evidence (Preserved + Repaired H4)
 
-Run ID: `20261203T053958Z-macos-m5-confirmatory-primary_qwen3_0.6b` (wall time: `80.13s`).
+- **Original Phase 1 Confirmatory (`Qwen/Qwen3-0.6B`, 5 seeds, `80.13s`):** `runs/20261203T053958Z-macos-m5-confirmatory-primary_qwen3_0.6b/metrics.json` (preserved unchanged).
+- **Exploratory 9B & 35B-A3B Screening (3 seeds):** `runs/20261203T054252Z-macos-m5-screening-exploratory_qwen3.5_9b_4bit/metrics.json` and `runs/20261203T054509Z-macos-m5-screening-exploratory_qwen3.6_35b_a3b_4bit/metrics.json`.
+- **Repaired H4 (`k=0` = 1 full traversal of `layers[14:18]`, exact `model(x)` parity):** `runs/20261203T060548Z-macos-m5-phase1-repair-h4/metrics.json` (`1.82s`). Original buggy H4 run (`20261203T054454Z-macos-m5-exploratory-h4`) retained for provenance.
 
-| Rep | Student | Params | T1 Test Bal Acc | T1 Arb Control | T2 Probe Bal Acc | T2 No-dt | T2 False Prior |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `R0_scratch` | `S0_lookup` | 0 | `0.250±0.000` | `0.250` | **`1.000±0.000`** | — | `0.000` |
-| `R0_scratch` | `S1_gru` | 27,972 | `0.923±0.095` | `0.225` | `0.491±0.043` | `0.464` | `0.200` |
-| `R0_scratch` | `S2_associative` | 56,649 | **`0.924±0.099`** | `0.218` | `0.720±0.080` | `0.749` | `0.107` |
-| `R0_scratch` | `S3_no_reciprocal` | 56,649 | `0.924±0.099` | `0.218` | `0.513±0.057` | `0.437` | `0.217` |
-| `R1_intact` | `S0_lookup` | 0 | `0.250±0.000` | `0.250` | **`1.000±0.000`** | — | `0.000` |
-| `R1_intact` | `S1_gru` | 93,508 | `0.550±0.105` | `0.227` | `0.436±0.094` | `0.400` | `0.247` |
-| `R1_intact` | `S2_associative` | 122,185 | `0.504±0.097` | `0.228` | **`0.755±0.048`** | `0.777` | **`0.047`** |
-| `R1_intact` | `S3_no_reciprocal` | 122,185 | `0.504±0.097` | `0.228` | `0.503±0.061` | `0.545` | `0.130` |
-| `R2_permuted` | `S1_gru` | 93,508 | `0.253±0.043` | `0.244` | `0.422±0.098` | `0.425` | `0.240` |
-| `R2_permuted` | `S2_associative` | 122,185 | `0.233±0.068` | `0.247` | `0.513±0.142` | `0.546` | `0.213` |
-| `R3_random` | `S1_gru` | 93,508 | `0.262±0.084` | `0.289` | `0.301±0.085` | `0.272` | `0.293` |
-| `R3_random` | `S2_associative` | 122,185 | `0.226±0.030` | `0.284` | `0.422±0.033` | `0.495` | `0.230` |
-
-### H3 Causal Interventions (`R1_intact`, `paired_h3`, 5 seeds)
-
-| Intervention | `S2_associative` Flip Rate | `S2` Logit Delta | `S2` Acc vs A -> B | `S3_no_reciprocal` Flip Rate |
-|---|---:|---:|---:|---:|
-| `I0_sham` | `0.000±0.000` | `0.000` | `0.527 -> 0.195` | `0.000±0.000` |
-| `I1_retrieval_replacement` | `0.527±0.132` | `3.105` | `0.173 -> 0.696` | `0.333±0.116` |
-| `I2_modulation_ablation` | `0.307±0.231` | `2.428` | `0.647 -> 0.211` | `0.393±0.152` |
-| `I3_history_transplant` | `0.693±0.092` | `4.153` | `0.073 -> 0.791` | `0.387±0.112` |
-| `I5_feedback_off` | `0.507±0.161` | `2.825` | `0.180 -> 0.241` | `0.000±0.000` |
+| H4 Condition | `k=0` Norm / Cos / Top1 | `k=2` Norm / Cos / Top1 | `k=4` Norm / Cos / Top1 | `k=16` Norm / Cos / Top1 | `k=32` Norm / Cos / Top1 |
+|---|---|---|---|---|---|
+| `identity_control` | `1.00 / 1.000 / 1.00` | `1.00 / 1.000 / 1.00` | `1.00 / 1.000 / 1.00` | `1.00 / 1.000 / 1.00` | `1.00 / 1.000 / 1.00` |
+| `undamped` | `1.00 / 1.000 / 1.00` | `1.90 / 0.912 / 0.50` | `2.84 / 0.819 / 0.00` | `9.88 / 0.491 / 0.00` | `21.69 / 0.361 / 0.00` |
+| `damped_0.2` | `1.00 / 1.000 / 1.00` | `1.17 / 0.991 / 1.00` | `1.34 / 0.972 / 0.75` | `2.46 / 0.838 / 0.00` | `4.16 / 0.693 / 0.00` |
+| `norm_damped_0.2` | `1.00 / 1.000 / 1.00` | `1.00 / 0.990 / 0.75` | `1.00 / 0.967 / 1.00` | `1.00 / 0.719 / 0.00` | `1.00 / 0.400 / 0.00` |
+| `random_ortho_0.2` | `1.00 / 1.000 / 1.00` | `0.70 / 0.890 / 0.00` | `0.58 / 0.674 / 0.00` | `0.40 / 0.054 / 0.00` | `0.34 / -0.001 / 0.00` |
 
 ---
 
-## 5. Exploratory Model-Size & Architecture Comparison (3 Seeds: `[11, 23, 37]`)
+## 4. Phase 2 Confirmatory Results (`seeds: [101, 203, 307, 401, 503]`, `51.45s`)
 
-| Model | Layer / Dim | Extract Time | Peak Mem (MiB) | `R1 S1_gru` T1 | `R1 S2_assoc` T1 | `R1 S1_gru` T2 | `R1 S2_assoc` T2 |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `Qwen/Qwen3-0.6B` (Dense) | `layer_14` / 1024 | `5.00s` | 1,179.3 | `0.521` | `0.463` | `0.378` | `0.747` |
-| `Qwen3.5-9B-MLX-4bit` (Dense) | `layer_16` / 4096 | `62.90s` | 5,050.1 | **`0.661`** | `0.608` | **`0.560`** | **`0.783`** |
-| `Qwen3.6-35B-A3B-4bit` (MoE) | `layer_20` / 2048 | `56.33s` | 18,727.9 | `0.647` | **`0.625`** | `0.474` | `0.739` |
+Run ID: `runs/20261203T060919Z-macos-m5-phase2-confirmatory/metrics.json`.
 
-Larger models (`9B-4bit` and `35B-A3B-4bit`) improved `T1` relational transfer by `+12–14%` over `0.6B` despite higher input dimensionality, and `35B-A3B` MoE extracted faster than `9B` dense (`56.3s` vs `62.9s`) due to sparse active parameters (3B), while still trailing `R0_scratch` (`0.964`) when clean sensor IDs are shared.
+### 4.1 H5: Unseen-Entity Generalization & Factor-Preserving Controls (`steps=500`)
+Validation step curve (`seed=101`, `S1_gru` `val_bal_acc`) was identical at `100 / 500 / 2,000` steps (`R0_scratch_attr: 0.7897`, `R1_intact: 0.3808`, `R3_factor_random: 0.5333 -> 0.6000 -> 0.6000`), ruling out undertraining.
+
+| Representation | Student | Params | Test Bal Acc | Unseen-Entity Bal Acc |
+|---|---|---:|---:|---:|
+| `R0_scratch_attr` (9-dim attrs) | `S1_gru` | 27,972 | **`0.802±0.015`** | **`0.911±0.010`** |
+| `R0_scratch_attr` (9-dim attrs) | `S2_associative` | 56,649 | `0.728±0.076` | `0.840±0.036` |
+| `R0_scratch_id` (raw IDs only) | `S1_gru` | 27,972 | `0.535±0.064` | `0.463±0.113` |
+| `R1_intact` (`Qwen3-0.6B`) | `S1_gru` | 93,508 | `0.400±0.021` | `0.401±0.029` |
+| `R1_intact` (`Qwen3-0.6B`) | `S2_associative` | 122,185 | `0.455±0.050` | `0.475±0.071` |
+| `R2_factor_shuffled` | `S1_gru` | 93,508 | `0.291±0.054` | `0.284±0.103` |
+| `R3_factor_random` | `S1_gru` | 93,508 | `0.531±0.064` | `0.516±0.050` |
+| `R3_factor_random` | `S2_associative` | 122,185 | `0.387±0.034` | `0.397±0.079` |
+
+**Exploratory 3-seed H5 (`[101, 203, 307]`):** `Qwen3.5-9B-4bit` (`4096-dim`) collapsed (`S1_gru` `test=0.223±0.021`, `unseen_ent=0.154±0.035`), while `Qwen3.6-35B-A3B-4bit` MoE (`2048-dim`) reached `0.534±0.054` (`S1_gru`, `unseen_ent=0.625±0.042`) and `0.575±0.063` (`S2_associative`, `unseen_ent=0.759±0.047`).
+
+### 4.2 H6: Contradiction Curve (`0..8`) & Long-Interference Sweep (`0..1024` Distractors)
+
+| Model | `C=0` (Prior) | `C=1` | `C=2` | `C=4` | `C=8` | `D=0` | `D=4` | `D=16` | `D=64` | `D=256` | `D=1024` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `S0_unbounded` | `0.180` | `1.000` | `1.000` | `1.000` | `1.000` | `1.000` | `1.000` | `1.000` | `0.953` | `0.460` | `0.207` |
+| `S0_bounded_16` | `0.180` | `1.000` | `1.000` | `1.000` | `1.000` | `1.000` | `1.000` | `0.213` | `0.220` | `0.240` | `0.207` |
+| `S0_bounded_64` | `0.180` | `1.000` | `1.000` | `1.000` | `1.000` | `1.000` | `1.000` | `1.000` | `0.200` | `0.233` | `0.140` |
+| `S1_gru` | `0.273` | `0.387` | `0.653` | `0.753` | `0.773` | `0.753` | `0.620` | `0.427` | `0.313` | `0.333` | `0.260` |
+| `S2_associative` | `0.333` | **`0.827`** | `0.820` | `0.787` | `0.787` | `0.787` | `0.713` | **`0.587`** | **`0.380`** | `0.273` | `0.253` |
+
+### 4.3 H7: Surgical Earlier-Timestep Interventions (`t_iv=4`) & Single-Model Pathway Toggles
+
+| Intervention at `t_iv=4` | `k=1` (`t=5`) Flip / dLogit | `k=2` (`t=6`) Flip / dLogit | `final_probe` Flip / dLogit |
+|---|---|---|---|
+| `I0_sham` | `0.000 / 0.000` | `0.000 / 0.000` | `0.000 / 0.000` |
+| `I1_early_ret` (only `ret`) | `0.173±0.083 / 0.963` | `0.080±0.061 / 0.646` | `0.053±0.038 / 0.312` |
+| `I2_early_mod` (only `m`) | `0.120±0.051 / 0.621` | `0.040±0.028 / 0.379` | `0.033±0.041 / 0.183` |
+| `I3_early_h` (only `h`) | `0.060±0.015 / 0.491` | `0.047±0.018 / 0.459` | `0.047±0.051 / 0.317` |
+| `I4_early_full_with_prevy` | `0.380±0.069 / 2.115` | `0.347±0.107 / 1.899` | `0.587±0.227 / 2.991` |
+
+**Single-model pathway toggles (`T2 test`):** `full_S2 = 0.656±0.097`, `no_mod_gain = 0.657±0.112`, `no_ret_to_h = 0.533±0.123`, `no_ret_to_m = 0.567±0.035`, `no_ret_to_readout = 0.559±0.055`.
 
 ---
 
-## 6. Exploratory H4: Frozen Pretrained Block Recurrence (`Qwen/Qwen3-0.6B`, `layers[14:18]`)
+## 5. Limitations & Prioritized Next Experiments
 
-Run ID: `20261203T054454Z-macos-m5-exploratory-h4` (wall time: `2.45s`).
-
-| Condition | `k=0` Norm / Cos / Top1 | `k=4` Norm / Cos / Top1 | `k=16` Norm / Cos / Top1 | `k=32` Norm / Cos / Top1 |
-|---|---|---|---|---|
-| `identity_control` | `1.00 / 1.000 / 1.00` | `1.00 / 1.000 / 1.00` | `1.00 / 1.000 / 1.00` | `1.00 / 1.000 / 1.00` |
-| `undamped` | `1.00 / 1.000 / 1.00` | `4.18 / 0.663 / 0.00` | `16.33 / 0.360 / 0.00` | `36.99 / 0.249 / 0.00` |
-| `damped_0.2` | `1.00 / 1.000 / 1.00` | `1.55 / 0.892 / 0.00` | `3.50 / 0.673 / 0.00` | `6.50 / 0.521 / 0.50` |
-| `norm_damped_0.2` | `1.00 / 1.000 / 1.00` | `1.00 / 0.871 / 0.00` | `1.00 / 0.392 / 0.00` | `1.00 / 0.084 / 0.00` |
-| `random_ortho_0.2` | `1.00 / 1.000 / 1.00` | `0.58 / 0.673 / 0.00` | `0.40 / 0.046 / 0.00` | `0.33 / -0.016 / 0.00` |
+1. **Frozen LLM features vs structured attributes:** High-dimensional frozen causal-LM residual states (`1024–4096`-dim) did not beat compact observable attributes (`R0_scratch_attr`) or factor-preserving random vectors (`R3_factor_random`) on unseen-entity generalization. Next: test **low-rank bottlenecked / contrastive semantic distillation** rather than direct linear projection of raw hidden states.
+2. **Long-horizon retention:** `S2_associative` beats capacity-bounded `S0` at `D=16..64` distractors, but decays to chance by `D=256..1024`. Next: test **consolidation / slow weight plasticity** (`E003`-style fast/slow weights) for 1,000+ distractor retention.
+3. **Abandon naive frozen-block looping (H4):** Confirmed negative even with exact `k=0` parity.
 
 ---
 
-## 7. Alternative Explanations, Limitations, & Next Steps
-
-1. **Why `R0_scratch` beat `R1_intact` on T1:** In T1, the 19-dim sensor vector uses consistent per-seed entity/surface codes across train and test, so a 64-dim MLP/GRU easily learns the underlying physical rule from 19 dims, whereas 1024–4096-dim frozen LLM features introduce variance that overfits on 28 training pairs. A stricter **zero-shot novel-entity** split (where test entities have *never* been seen in `sensor` codes) would isolate pure semantic transfer without `R0_scratch` shortcutting via shared entity IDs.
-2. **Why `S0_lookup` achieved `1.000` on T2:** T2 episodes have length 9 (`4 + 4 + 1`), so an explicit episodic buffer with cosine similarity trivially retrieves the Phase 1 match. Testing longer lifelong streams (100+ distractors, conflicting episodes, capacity limits) is needed to see if `S2_associative` generalizes where `S0_lookup` saturates.
-3. **Recommended Next Experiments:**
-   - **Test zero-shot novel-entity T1** (unseen sensor codes) with regularized/low-rank `L2` projection to isolate semantic transfer cleanly.
-   - **Abandon naive frozen-block looping (H4)** without learned adapters (`L3`/`E003`), as frozen blocks drift/explode rapidly.
-   - **Scale T2 to lifelong multi-episode interference** to compare `S2_associative` vs `S0_lookup` under bounded memory.
-
----
-
-## 8. Reproducibility & Artifact Manifest
+## 6. Reproducibility & External Artifact Manifest
 
 ```bash
-# 1. Run unit, leakage-audit, and smoke tests
 .venv/bin/pytest -v experiments/EXP-0007-semantic-inheritance/tests/
-
-# 2. Extract Qwen/Qwen3-0.6B features (offline, outside Git)
-.venv/bin/python -c "import sys; sys.path.insert(0,'experiments/EXP-0007-semantic-inheritance'); from src.extractor import extract_features_for_descriptions; from src.run_campaign import collect_all_descriptions; extract_features_for_descriptions('Qwen/Qwen3-0.6B', collect_all_descriptions([11,23,37,41,53]))"
-
-# 3. Run 5-seed confirmatory campaign (zero teacher calls)
-.venv/bin/python experiments/EXP-0007-semantic-inheritance/src/run_campaign.py --mode confirmatory --cache-npz ~/sc_artifacts/EXP-0007/feature_cache/Qwen--Qwen3-0.6B_731e15b3711c7e0c.npz --cache-meta ~/sc_artifacts/EXP-0007/feature_cache/Qwen--Qwen3-0.6B_731e15b3711c7e0c.meta.json --tag primary_qwen3_0.6b
-
-# 4. Run optional H4 probe
 .venv/bin/python experiments/EXP-0007-semantic-inheritance/src/h4_probe.py
+.venv/bin/python experiments/EXP-0007-semantic-inheritance/src/run_phase2_campaign.py
 ```
-
-### External Artifacts (Retained Locally Outside Git)
-- `Qwen--Qwen3-0.6B_731e15b3711c7e0c.npz` (26 MB, SHA-256: `08b9062578553f8640032710b4af365a1bf05ab55e31662044d7b73b2f5756de`)
-- `--Users--olostan--.omlx--models--mlx-community--Qwen3.5-9B-MLX-4bit_731e15b3711c7e0c.npz` (52 MB, SHA-256: `033086349627170b34de826e23e363ff850510f5d18307371a2ac0adfbfa49cc`)
-- `--Users--olostan--.omlx--models--mlx-community--Qwen3.6-35B-A3B-4bit_731e15b3711c7e0c.npz` (26 MB, SHA-256: `78a3484eb30012f3229c3c8e05916b3667a38868ab44f392b4e5832495c73145`)
+External caches (`~/sc_artifacts/EXP-0007/feature_cache/`, outside Git):
+- Phase 2 `Qwen/Qwen3-0.6B` cache: `Qwen--Qwen3-0.6B_110b3d5fa582390b.npz`
+- Phase 1 caches: `Qwen--Qwen3-0.6B_731e15b3711c7e0c.npz` (`08b906257855...`), `Qwen3.5-9B-MLX-4bit_731e15b3711c7e0c.npz` (`033086349627...`), `Qwen3.6-35B-A3B-4bit_731e15b3711c7e0c.npz` (`78a3484eb300...`).

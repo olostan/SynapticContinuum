@@ -78,17 +78,24 @@ def run_h4_probe() -> dict:
     for text in probes:
         ids = tokenizer.encode(text)
         x = mx.array([ids])
+        # Establish exact parity against full normal forward pass
+        full_ref_logits = np.array(model(x).astype(mx.float32))[0, -1]
+
         h = m.embed_tokens(x)
         mask = create_attention_mask(h, None)
         for lyr in layers[:14]:
             h = lyr(h, mask, cache=None)
-        mx.eval(h)
-        h0 = h
+        # k=0 extra iterations = 1 normal traversal of layers[14:18]
+        h0 = apply_substack(h, mask)
+        mx.eval(h0)
         h0_np = np.array(h0.astype(mx.float32))[0]
         h0_last = h0_np[-1]
         h0_norm = float(np.linalg.norm(h0_last))
 
         base_logits = np.array(finish_logits(h0, mask).astype(mx.float32))[0, -1]
+        parity_diff = float(np.max(np.abs(full_ref_logits - base_logits)))
+        if parity_diff > 1e-3:
+            raise AssertionError(f"H4 k=0 parity failed: {parity_diff}")
         base_top1 = int(np.argmax(base_logits))
 
         for cond in conditions:
@@ -145,14 +152,15 @@ def run_h4_probe() -> dict:
             }
 
     wall_s = round(time.perf_counter() - t0, 2)
-    run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-macos-m5-exploratory-h4"
+    run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-macos-m5-phase1-repair-h4"
     out_dir = EXP_DIR / "runs" / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
     payload = {
         "run_id": run_id,
         "model_id": "Qwen/Qwen3-0.6B",
         "block_slice": "layers[14:18]",
-        "iterations": iterations,
+        "k0_definition": "1_full_normal_forward_pass_exact_parity",
+        "iterations_extra": iterations,
         "wall_s": wall_s,
         "machine": collect_machine_metadata(),
         "summary": summary,

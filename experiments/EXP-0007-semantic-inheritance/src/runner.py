@@ -303,13 +303,15 @@ def run_single_cell(
     step0_probs = softmax_np(logits_te[:, 0, :])
     probe_probs = softmax_np(logits_te[:, -1, :])
 
-    # Observations to cross 0.6 confidence on flipped outcome across Phase 1
+    # Observations to cross 0.6 confidence on flipped outcome:
+    # logits_te[:, t, :] is predicted BEFORE observing outcomes[:, t], so
+    # k=1..p1_len corresponds to logits_te[:, 1:p1_len+1, :] (after k observations).
     p1_len = len(t2["test"][0]["phase1"])
-    p1_probs = softmax_np(logits_te[:, :p1_len, :])
+    post_obs_probs = softmax_np(logits_te[:, 1 : p1_len + 1, :])
     obs_to_06 = []
     for b in range(len(f2_te)):
         tgt = pt2_te[b]
-        crossed = [k for k in range(p1_len) if p1_probs[b, k, tgt] >= 0.6]
+        crossed = [k for k in range(p1_len) if post_obs_probs[b, k, tgt] >= 0.6]
         obs_to_06.append(crossed[0] + 1 if crossed else p1_len + 1)
 
     # No-dt control
