@@ -12,6 +12,7 @@ Implements:
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from dataclasses import dataclass, field
@@ -286,6 +287,20 @@ class VisibleAction:
 
 
 @dataclass(frozen=True)
+class PreActionCue:
+    """Pre-execution observable action intent emitted BEFORE step_tick.
+
+    Contains ONLY pre-execution action intent and observed_region.
+    NEVER contains action_status or post-action visible_entities.
+    """
+
+    op: str
+    actor_app: Optional[np.ndarray]
+    arg_apps: tuple[Any, ...]
+    observed_region: int
+
+
+@dataclass(frozen=True)
 class ObservationEvent:
     """Layer 3 student observation event emitted on observed ticks only."""
 
@@ -325,19 +340,33 @@ class ProbeLabel:
 
 @dataclass(frozen=True)
 class FeedbackOpportunity:
-    """Layer 5 observable-consequence feedback opportunity emitted in Layer 3."""
+    """Layer 5 observable-consequence feedback opportunity emitted strictly from Layer 3 diff."""
 
     obs_index: int
     trigger_type: str  # "OPEN" or "REOBSERVE"
     target_appearance_vec: np.ndarray
+    target_container_app: Optional[np.ndarray] = None
     revealed_child_apps: tuple[np.ndarray, ...] = ()
+    ambiguous_direct_parent: bool = False
+    semantics: str = "observable_newly_visible_on_open"
+
+    def feedback_key(self) -> tuple[int, bytes]:
+        c_bytes = (
+            self.target_container_app.astype(np.float32).tobytes()
+            if self.target_container_app is not None
+            else self.target_appearance_vec.astype(np.float32).tobytes()
+        )
+        return (int(self.obs_index), c_bytes)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "obs_index": self.obs_index,
             "trigger_type": self.trigger_type,
             "target_appearance_vec": _vec_to_list(self.target_appearance_vec),
+            "target_container_app": _vec_to_list(self.target_container_app),
             "revealed_child_apps": [_vec_to_list(x) for x in self.revealed_child_apps],
+            "ambiguous_direct_parent": bool(self.ambiguous_direct_parent),
+            "semantics": self.semantics,
         }
 
 
@@ -468,8 +497,40 @@ class WorldSimulator:
         self.layer3_observations: list[ObservationEvent] = []
         self.layer5_feedback: list[FeedbackOpportunity] = []
         self._last_obs_tick: Optional[int] = None
+        self._prev_visible_apps: set[bytes] = set()
         self._occluded_uids: set[str] = set()
         self._update_occluded_tracking(initial=True)
+
+    def export_checkpoint(self) -> dict[str, Any]:
+        """Serialize full WorldState, rng.bit_generator.state, last_obs_tick, and prev_visible_apps."""
+        return {
+            "world_state": self.state.to_dict(),
+            "rng_state": copy.deepcopy(self._rng.bit_generator.state),
+            "last_obs_tick": self._last_obs_tick,
+            "prev_visible_apps": sorted(b.hex() for b in self._prev_visible_apps),
+            "expected_uids": sorted(self._expected_uids),
+            "init_truth_dict": copy.deepcopy(self.init_truth_dict),
+        }
+
+    @classmethod
+    def from_checkpoint(cls, ckpt_dict: dict[str, Any]) -> WorldSimulator:
+        """Restore live WorldSimulator directly from checkpoint with ZERO seed replay."""
+        state = WorldState.from_dict(ckpt_dict["world_state"])
+        sim = cls.__new__(cls)
+        sim._rng = np.random.Generator(np.random.PCG64(0))
+        sim._rng.bit_generator.state = copy.deepcopy(ckpt_dict["rng_state"])
+        sim.state = state
+        sim.state.rng_state = sim._rng.bit_generator.state
+        validate_world_state(sim.state)
+        sim._expected_uids = set(ckpt_dict.get("expected_uids", state.entities.keys()))
+        sim.init_truth_dict = copy.deepcopy(ckpt_dict.get("init_truth_dict", state.to_dict()))
+        sim.layer2_events = []
+        sim.layer3_observations = []
+        sim.layer5_feedback = []
+        sim._last_obs_tick = ckpt_dict["last_obs_tick"]
+        sim._prev_visible_apps = {bytes.fromhex(h) for h in ckpt_dict.get("prev_visible_apps", ())}
+        sim._occluded_uids = set()
+        return sim
 
     @classmethod
     def create_s0(
@@ -663,8 +724,71 @@ class WorldSimulator:
             visible_action=VisibleAction("NONE", "NONE", None, ()),
         )
         self._last_obs_tick = self.state.world_tick
+        self._prev_visible_apps = {e.appearance_vec.tobytes() for e in obs.visible_entities}
         self.layer3_observations.append(obs)
         return obs
+
+    def build_pre_action_cue(
+        self,
+        ops: Sequence[dict[str, Any] | tuple[Any, ...]],
+        observed_region: Optional[int] = None,
+    ) -> Optional[PreActionCue]:
+        """Build PreActionCue BEFORE action execution iff actor is in observed_region and action is visible.
+
+        NEVER contains action_status or post-action visible_entities.
+        """
+        if len(ops) > 1:
+            raise ValueError("Gate 0 supports at most one action per tick; multi-action ticks deferred")
+        if len(ops) == 0:
+            return None
+
+        act = ops[0]
+        if isinstance(act, dict):
+            op = str(act["op"])
+            args = tuple(act.get("args", ()))
+            actor_id = str(act.get("actor_id", self.state.actor_id))
+        else:
+            op = str(act[0])
+            args = tuple(act[1:])
+            actor_id = self.state.actor_id
+
+        if op == "EXOGENOUS_MOVE":
+            return None
+
+        obs_reg = (
+            self.effective_region(self.state.actor_id)
+            if observed_region is None
+            else observed_region
+        )
+        ents = self.state.entities
+        if actor_id not in ents or self.effective_region(actor_id) != obs_reg:
+            return None
+
+        actor_app = ents[actor_id].appearance_vec.copy()
+        if op == "WAIT":
+            return PreActionCue(op="WAIT", actor_app=actor_app, arg_apps=(), observed_region=obs_reg)
+
+        if op == "MOVE" and len(args) == 3:
+            x_uid, d_reg, d_cell = str(args[0]), int(args[1]), int(args[2])
+            x_app = ents[x_uid].appearance_vec.copy() if x_uid in ents else None
+            vis_reg = d_reg if d_reg == obs_reg else None
+            vis_cell = d_cell if d_reg == obs_reg else None
+            return PreActionCue(
+                op="MOVE",
+                actor_app=actor_app,
+                arg_apps=(x_app, vis_reg, vis_cell),
+                observed_region=obs_reg,
+            )
+
+        arg_apps = tuple(
+            ents[str(a)].appearance_vec.copy() if str(a) in ents else None for a in args
+        )
+        return PreActionCue(
+            op=op,
+            actor_app=actor_app,
+            arg_apps=arg_apps,
+            observed_region=obs_reg,
+        )
 
     def step_tick(
         self,
@@ -672,7 +796,9 @@ class WorldSimulator:
         observe: bool = True,
         observed_region: Optional[int] = None,
     ) -> Optional[ObservationEvent]:
-        """Advance world_tick by 1, execute actions in strict lexicographic order, and optionally observe."""
+        """Advance world_tick by 1, execute single action (Gate 0), and optionally observe."""
+        if len(actions) > 1:
+            raise ValueError("Gate 0 supports at most one action per tick; multi-action ticks deferred")
         prev_regions = {uid: self.effective_region(uid) for uid in self.state.entities}
         self.state.world_tick += 1
         tick = self.state.world_tick
@@ -736,8 +862,9 @@ class WorldSimulator:
         self.layer3_observations.append(obs)
         self._last_obs_tick = tick
 
-        # Emit Layer 5 observable-consequence feedback opportunities
-        self._emit_layer5_feedback(obs_idx, executed_details, obs_reg)
+        # Emit Layer 5 observable-consequence feedback opportunities strictly from Layer 3 diff
+        self._emit_layer5_feedback(obs_idx, obs)
+        self._prev_visible_apps = {e.appearance_vec.tobytes() for e in obs.visible_entities}
         return obs
 
     def _execute_single(
@@ -953,54 +1080,50 @@ class WorldSimulator:
     def _emit_layer5_feedback(
         self,
         obs_idx: int,
-        executed_details: list[tuple[EnvEvent, Optional[int], Optional[int]]],
-        obs_reg: int,
+        obs: ObservationEvent,
     ) -> None:
-        ents = self.state.entities
-        opened_containers: set[str] = set()
-        for ev, _, _ in executed_details:
-            if (
-                ev.op == "OPEN"
-                and ev.status == "VALID"
-                and len(ev.args) == 1
-                and ev.actor_id in ents
-                and self.effective_region(ev.actor_id) == obs_reg
-            ):
-                c_uid = str(ev.args[0])
-                opened_containers.add(c_uid)
-                revealed = tuple(
-                    e.appearance_vec.copy()
-                    for e in sorted(ents.values(), key=lambda x: x.appearance_vec.tobytes())
-                    if e.parent_id == c_uid
-                )
-                # Always emit on every valid OPEN(c) in observed_region — even when empty
-                self.layer5_feedback.append(
-                    FeedbackOpportunity(
-                        obs_index=obs_idx,
-                        trigger_type="OPEN",
-                        target_appearance_vec=ents[c_uid].appearance_vec.copy(),
-                        revealed_child_apps=revealed,
-                    )
-                )
+        """Emit Layer 5 feedback strictly from Layer 3 observable diff (obs_t vs obs_{t-1}).
 
-        # Track occluded -> re-observed transitions
-        newly_visible: list[EntityState] = []
-        for uid, ent in ents.items():
-            is_vis_now = (self.effective_region(uid) == obs_reg) and self.accessible(uid)
-            if not self.accessible(uid):
-                self._occluded_uids.add(uid)
-            elif is_vis_now and uid in self._occluded_uids:
-                self._occluded_uids.remove(uid)
-                if ent.parent_id not in opened_containers:
-                    newly_visible.append(ent)
+        NEVER reads hidden Layer 1 e.parent_id or self.state.entities.
+        """
+        newly_revealed_entities = [
+            e for e in obs.visible_entities if e.appearance_vec.tobytes() not in self._prev_visible_apps
+        ]
+        va = obs.visible_action
+        if (
+            va.action_code == "OPEN"
+            and va.action_status == "VALID"
+            and len(va.arg_apps) >= 1
+            and va.arg_apps[0] is not None
+        ):
+            c_app = np.asarray(va.arg_apps[0], dtype=np.float32).copy()
+            revealed_apps = tuple(e.appearance_vec.copy() for e in newly_revealed_entities)
+            ambiguous = (len(newly_revealed_entities) > 1) or any(
+                e.coarse_type == "container" for e in newly_revealed_entities
+            )
+            # Always emit on every valid OPEN(c) in observed_region — even when empty
+            self.layer5_feedback.append(
+                FeedbackOpportunity(
+                    obs_index=obs_idx,
+                    trigger_type="OPEN",
+                    target_appearance_vec=c_app,
+                    target_container_app=c_app.copy(),
+                    revealed_child_apps=revealed_apps,
+                    ambiguous_direct_parent=ambiguous,
+                    semantics="observable_newly_visible_on_open",
+                )
+            )
+            return
 
-        newly_visible.sort(key=lambda e: e.appearance_vec.tobytes())
-        for ent in newly_visible:
+        for ent in newly_revealed_entities:
             self.layer5_feedback.append(
                 FeedbackOpportunity(
                     obs_index=obs_idx,
                     trigger_type="REOBSERVE",
                     target_appearance_vec=ent.appearance_vec.copy(),
+                    target_container_app=None,
+                    ambiguous_direct_parent=False,
+                    semantics="observable_reobserve",
                 )
             )
 
@@ -1065,6 +1188,8 @@ def assert_pre_revelation_chronology(trace_records: Sequence[dict[str, Any]]) ->
       - 'pred_obs_index': int (obs index at which prediction was recorded)
       - 'reveal_obs_index': int (obs index at which reveal occurred)
       - 'scored_before_observe': bool (True iff scored before observe(obs_t) ingested the reveal)
+    When instrumented with monotonic event sequences ('probe_seq', 'feedback_seq', 'observe_seq'),
+    also asserts probe_seq < feedback_seq < observe_seq.
     """
     for idx, rec in enumerate(trace_records):
         if not rec.get("scored_before_observe", False):
@@ -1077,3 +1202,12 @@ def assert_pre_revelation_chronology(trace_records: Sequence[dict[str, Any]]) ->
                 f"Pre-revelation chronology violated at record {idx}: "
                 f"pred_obs_index={rec['pred_obs_index']} >= reveal_obs_index={rec['reveal_obs_index']}"
             )
+        if all(k in rec for k in ("probe_seq", "feedback_seq", "observe_seq")):
+            p_seq = int(rec["probe_seq"])
+            f_seq = int(rec["feedback_seq"])
+            o_seq = int(rec["observe_seq"])
+            if not (p_seq < f_seq < o_seq):
+                raise AssertionError(
+                    f"Pre-revelation chronology violated at record {idx}: "
+                    f"expected probe_seq < feedback_seq < observe_seq, got ({p_seq}, {f_seq}, {o_seq})"
+                )

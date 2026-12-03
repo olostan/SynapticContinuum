@@ -15,7 +15,10 @@ if str(EXP_ROOT) not in sys.path:
 
 from src.oracle import B_bayes_obs, TraceOracle, assert_trace_oracle_parity
 from src.splits import (
+    TRAIN_TEMPLATES,
     build_split_manifest,
+    canonical_core_signature,
+    canonical_template_signature,
     generate_gate0_s1_stream,
     generate_heldout_panels,
     generate_paired_s1_queries,
@@ -216,24 +219,21 @@ def test_deterministic_stream_hashes_and_fuzz_parity() -> None:
 
         sim.observe_initial()
         for step in range(20):
-            n_acts = 2 if step % 7 == 0 else 1
-            acts = []
-            for a_idx in range(n_acts):
-                op_choice = int(rng.integers(0, 7))
-                if op_choice == 0:
-                    acts.append({"op": "PUT", "args": (rng.choice(uids), rng.choice(conts)), "sequence_ordinal": a_idx})
-                elif op_choice == 1:
-                    acts.append({"op": "TAKE", "args": (rng.choice(uids), rng.choice(conts)), "sequence_ordinal": a_idx})
-                elif op_choice == 2:
-                    acts.append({"op": "MOVE", "args": (rng.choice(uids), int(rng.integers(0, 2)), int(rng.integers(0, 4))), "sequence_ordinal": a_idx})
-                elif op_choice == 3:
-                    acts.append({"op": "OPEN", "args": (rng.choice(conts),), "sequence_ordinal": a_idx})
-                elif op_choice == 4:
-                    acts.append({"op": "CLOSE", "args": (rng.choice(conts),), "sequence_ordinal": a_idx})
-                elif op_choice == 5:
-                    acts.append({"op": "EXOGENOUS_MOVE", "args": (rng.choice(uids), int(rng.integers(0, 2)), int(rng.integers(0, 4))), "sequence_ordinal": a_idx})
-                else:
-                    acts.append({"op": "WAIT", "args": (), "sequence_ordinal": a_idx})
+            op_choice = int(rng.integers(0, 7))
+            if op_choice == 0:
+                acts = [{"op": "PUT", "args": (rng.choice(uids), rng.choice(conts)), "sequence_ordinal": 0}]
+            elif op_choice == 1:
+                acts = [{"op": "TAKE", "args": (rng.choice(uids), rng.choice(conts)), "sequence_ordinal": 0}]
+            elif op_choice == 2:
+                acts = [{"op": "MOVE", "args": (rng.choice(uids), int(rng.integers(0, 2)), int(rng.integers(0, 4))), "sequence_ordinal": 0}]
+            elif op_choice == 3:
+                acts = [{"op": "OPEN", "args": (rng.choice(conts),), "sequence_ordinal": 0}]
+            elif op_choice == 4:
+                acts = [{"op": "CLOSE", "args": (rng.choice(conts),), "sequence_ordinal": 0}]
+            elif op_choice == 5:
+                acts = [{"op": "EXOGENOUS_MOVE", "args": (rng.choice(uids), int(rng.integers(0, 2)), int(rng.integers(0, 4))), "sequence_ordinal": 0}]
+            else:
+                acts = [{"op": "WAIT", "args": (), "sequence_ordinal": 0}]
             observe = bool(step % 4 != 2)
             sim.step_tick(acts, observe=observe)
 
@@ -316,3 +316,96 @@ def test_paired_s1_queries_audit_and_heldout_panels() -> None:
     stream = generate_gate0_s1_stream(seed=101, num_episodes=10)
     delays = [p["delay"] for p in stream["probe_points"]]
     assert any(d < 8 for d in delays) and any(d >= 8 for d in delays)
+
+
+# ---------------------------------------------------------------------------
+# 6. R1/R2 Edge Cases: Multi-Action Rejection, Layer 5 Observable Diff & Splits
+# ---------------------------------------------------------------------------
+
+
+def test_gate0_rejects_multi_action_tick() -> None:
+    sim = WorldSimulator.create_s0(seed=1)
+    sim.observe_initial()
+    with pytest.raises(ValueError, match="at most one action per tick"):
+        sim.step_tick([("WAIT",), ("WAIT",)], observe=True)
+    with pytest.raises(ValueError, match="at most one action per tick"):
+        sim.build_pre_action_cue([("WAIT",), ("WAIT",)])
+
+
+def test_layer5_observable_diff_feedback_edge_cases() -> None:
+    # 1. Co-located uncontained object X1 must NOT appear in revealed_child_apps on OPEN(C0)
+    sim = WorldSimulator.create_s1(seed=31)
+    sim.observe_initial()
+    sim.step_tick([("PUT", "X0", "C0")], observe=True)
+    sim.step_tick([("CLOSE", "C0")], observe=True)
+    # Move X1 to same cell as C0 (cell 1) while C0 is closed
+    sim.step_tick([("MOVE", "X1", 0, 1)], observe=True)
+    cue = sim.build_pre_action_cue([("OPEN", "C0")])
+    assert cue is not None and cue.op == "OPEN"
+    sim.step_tick([("OPEN", "C0")], observe=True)
+    open_fbs = [fb for fb in sim.layer5_feedback if fb.trigger_type == "OPEN"]
+    assert len(open_fbs) == 1
+    fb = open_fbs[0]
+    assert fb.target_container_app is not None
+    assert fb.target_container_app.tobytes() == sim.state.entities["C0"].appearance_vec.tobytes()
+    assert fb.ambiguous_direct_parent is False
+    assert fb.semantics == "observable_newly_visible_on_open"
+    revealed_bytes = {a.tobytes() for a in fb.revealed_child_apps}
+    assert sim.state.entities["X0"].appearance_vec.tobytes() in revealed_bytes
+    assert sim.state.entities["X1"].appearance_vec.tobytes() not in revealed_bytes
+
+    # 2. Nested open-inner-container descendant on OPEN(C1) sets ambiguous_direct_parent=True
+    sim2 = WorldSimulator.create_s1(seed=32)
+    sim2.observe_initial()
+    sim2.step_tick([("PUT", "X0", "C0")], observe=True)
+    sim2.step_tick([("PUT", "C0", "C1")], observe=True)  # C0 is open inside C1
+    sim2.step_tick([("CLOSE", "C1")], observe=True)
+    sim2.step_tick([("OPEN", "C1")], observe=True)
+    fb2 = [f for f in sim2.layer5_feedback if f.trigger_type == "OPEN"][0]
+    assert fb2.ambiguous_direct_parent is True
+    assert len(fb2.revealed_child_apps) == 2
+
+    # 3. Empty OPEN emits empty revealed_child_apps and ambiguous_direct_parent=False
+    sim3 = WorldSimulator.create_s1(seed=33)
+    sim3.observe_initial()
+    sim3.step_tick([("CLOSE", "C0")], observe=True)
+    sim3.step_tick([("OPEN", "C0")], observe=True)
+    fb3 = [f for f in sim3.layer5_feedback if f.trigger_type == "OPEN"][0]
+    assert fb3.revealed_child_apps == ()
+    assert fb3.ambiguous_direct_parent is False
+
+    # 4. Off-camera OPEN: build_pre_action_cue returns None and no OPEN FeedbackOpportunity emitted
+    sim4 = WorldSimulator.create_s1(seed=34)
+    sim4.observe_initial(observed_region=1)
+    sim4.step_tick([("CLOSE", "C0")], observe=True, observed_region=1)
+    assert sim4.build_pre_action_cue([("OPEN", "C0")], observed_region=1) is None
+    sim4.step_tick([("OPEN", "C0")], observe=True, observed_region=1)
+    assert [f for f in sim4.layer5_feedback if f.trigger_type == "OPEN"] == []
+
+    # 5. INVALID OPEN (C0 already open): no OPEN FeedbackOpportunity emitted
+    sim5 = WorldSimulator.create_s1(seed=35)
+    sim5.observe_initial()
+    assert sim5.build_pre_action_cue([("OPEN", "C0")]) is not None
+    obs_inv = sim5.step_tick([("OPEN", "C0")], observe=True)
+    assert obs_inv is not None and obs_inv.visible_action.action_status == "INVALID"
+    assert [f for f in sim5.layer5_feedback if f.trigger_type == "OPEN"] == []
+
+
+def test_splits_train_mapping_trace_oracle_and_canonical_signature() -> None:
+    train_cases = generate_paired_s1_queries(seed=55, num_pairs=4, min_distractors=8, split_name="train")
+    assert all(c.template_id in TRAIN_TEMPLATES for c in train_cases)
+    assert all(c.trace_oracle_label is c.label for c in train_cases)
+    assert all(c.canonical_signature.startswith("core=[") for c in train_cases)
+
+    with pytest.raises(ValueError, match="Unknown split_name"):
+        generate_paired_s1_queries(seed=55, num_pairs=2, min_distractors=8, split_name="unknown_split")
+
+    # Identical causal structure with different appearance pools must yield identical canonical signature
+    val_cases = generate_paired_s1_queries(seed=55, num_pairs=4, min_distractors=8, split_name="validation")
+    assert canonical_core_signature(train_cases[0].obs_prefix) == canonical_core_signature(val_cases[0].obs_prefix)
+    assert canonical_template_signature(train_cases[0].obs_prefix) == canonical_template_signature(val_cases[0].obs_prefix)
+
+    # Different causal structure must yield different canonical signature
+    assert canonical_core_signature(train_cases[0].obs_prefix) != canonical_core_signature(train_cases[2].obs_prefix)
+    manifest = build_split_manifest(paired_eval_items={"train": train_cases, "validation": val_cases})
+    assert "train" in manifest["paired_eval_hashes"] and "validation" in manifest["paired_eval_hashes"]

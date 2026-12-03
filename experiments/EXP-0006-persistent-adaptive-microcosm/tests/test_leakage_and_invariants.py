@@ -12,7 +12,9 @@ EXP_ROOT = Path(__file__).resolve().parents[1]
 if str(EXP_ROOT) not in sys.path:
     sys.path.insert(0, str(EXP_ROOT))
 
+from src.baselines import B3GRUOnlineLearner
 from src.oracle import TraceOracle, assert_trace_oracle_parity
+from src.runner import OnlineDriver
 from src.splits import (
     assert_disjoint_splits,
     build_split_manifest,
@@ -172,3 +174,38 @@ def test_generator_streams_have_no_truth_leakage() -> None:
                 entity_refs=it.entity_refs,
                 forbidden_uids={"X0", "X1", "C0", "C1", "A0"},
             )
+
+
+def test_online_driver_chronology_and_reversed_injection() -> None:
+    # Normal OnlineDriver chronology must pass assert_pre_revelation_chronology with probe_seq < feedback_seq < observe_seq
+    sim = WorldSimulator.create_s1(seed=101)
+    driver = OnlineDriver(sim=sim, gen_seed=101)
+    learners = {"b3": B3GRUOnlineLearner(seed=101, d_h=32, d_e=16, backend="cpu")}
+    driver.initialize(learners)
+    for op in [("PUT", "X0", "C0"), ("CLOSE", "C0"), ("OPEN", "C0")]:
+        driver.step(learners, op, observe=True)
+
+    assert len(driver.chronology_log) == 2
+    assert_pre_revelation_chronology(driver.chronology_log)
+    for rec in driver.chronology_log:
+        assert rec["probe_seq"] < rec["feedback_seq"] < rec["observe_seq"]
+        assert rec["scored_before_observe"] is True
+        assert rec["recomputed_train_logit"] is not None
+
+    # INVALID OPEN must cancel P_pending without calling feedback()
+    prev_fb_calls = driver.feedback_calls
+    driver.step(learners, ("OPEN", "C0"), observe=True)  # C0 is already open -> INVALID
+    assert driver.cancelled_pending_count == 2
+    assert driver.feedback_calls == prev_fb_calls
+    assert len(learners["b3"]._pending) == 0
+
+    # Reversed chronology injection must be caught by assert_pre_revelation_chronology
+    sim_bad = WorldSimulator.create_s1(seed=101)
+    driver_bad = OnlineDriver(sim=sim_bad, gen_seed=101)
+    learners_bad = {"b3": B3GRUOnlineLearner(seed=101, d_h=32, d_e=16, backend="cpu")}
+    driver_bad.initialize(learners_bad)
+    for op in [("PUT", "X0", "C0"), ("CLOSE", "C0")]:
+        driver_bad.step(learners_bad, op, observe=True)
+    driver_bad.step(learners_bad, ("OPEN", "C0"), observe=True, inject_reversed_chronology=True)
+    with pytest.raises(AssertionError, match="Pre-revelation chronology violated"):
+        assert_pre_revelation_chronology(driver_bad.chronology_log)

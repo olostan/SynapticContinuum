@@ -178,7 +178,7 @@ def _adamw_step_np(
     weight_decay: float = 1e-4,
     clip_norm: float = 5.0,
 ) -> tuple[float, float]:
-    sq_sum = sum(float(np.sum(g.astype(np.float64) ** 2)) for g in grads.values())
+    sq_sum = sum(float(np.sum(grads[k].astype(np.float64) ** 2)) for k in sorted(grads))
     grad_norm = float(np.sqrt(sq_sum))
     scale = 1.0
     if grad_norm > clip_norm:
@@ -190,7 +190,8 @@ def _adamw_step_np(
     b2_corr = float(1.0 - beta2**step)
 
     delta_sq = 0.0
-    for k, w in params.items():
+    for k in sorted(params):
+        w = params[k]
         g = grads[k] * np.float32(scale)
         m = opt_state["m"][k]
         v = opt_state["v"][k]
@@ -242,9 +243,14 @@ class B0OracleComparator:
 
 
 class BBayesObsComparator(StudentLearner):
-    """Observable-history Bayes ceiling wrapping src.oracle.B_bayes_obs."""
+    """Observable-history Bayes ceiling wrapping src.oracle.B_bayes_obs.
+
+    Scope (Gate 0): B_bayes_obs_ruleA_constrained — conditioned on known Rule A prior
+    ({"A": 1.0, "B": 0.0}) and without hidden EXOGENOUS_MOVE marginalization.
+    """
 
     name = "B_bayes_obs"
+    scope_label = "B_bayes_obs_ruleA_constrained"
 
     def __init__(self, prior_rule_probs: Optional[dict[str, float]] = None, p_switch: float = 0.0) -> None:
         self._prior_rule_probs = dict(prior_rule_probs) if prior_rule_probs is not None else {"A": 0.5, "B": 0.5}
@@ -641,6 +647,7 @@ class B1MemorylessLearner(StudentLearner):
             replay_draws=0,
             macs_breakdown={"forward_macs_obs": 0, "forward_macs_bptt": fwd_macs, "backward_macs": bwd_macs, "plastic_macs": 0},
             feedback_source=src,
+            recomputed_train_logits=tuple(float(x) for x in logits.tolist()),
         )
 
     def reset_transient(self) -> None:
@@ -743,7 +750,17 @@ class B1TimeOnlyLearner(StudentLearner):
         gnorm, dwnorm = _adamw_step_np(self.W, grads, self.theta_opt, lr=self.lr)
         self._step_meta["student_update_count"] += 1
         self._step_meta["grad_steps"] += 1
-        return UpdateRecord(loss, gnorm, dwnorm, 0.0, 1, 0, {"forward_macs_obs": 0, "forward_macs_bptt": 64, "backward_macs": 128, "plastic_macs": 0}, src)
+        return UpdateRecord(
+            loss,
+            gnorm,
+            dwnorm,
+            0.0,
+            1,
+            0,
+            {"forward_macs_obs": 0, "forward_macs_bptt": 64, "backward_macs": 128, "plastic_macs": 0},
+            src,
+            recomputed_train_logits=tuple(float(x) for x in logits.tolist()),
+        )
 
     def reset_transient(self) -> None:
         self._last_time_feat = np.zeros(1 + NUM_REGIONS, dtype=np.float32)
@@ -1018,6 +1035,7 @@ class B3GRUOnlineLearner(StudentLearner):
         ys = np.array([float(y) for _, _, y in queries], dtype=np.float32)
         ro_h1 = np.tanh(ro_in @ self.W["ro_w1"] + self.W["ro_b1"])
         logits = (ro_h1 @ self.W["ro_w2"] + self.W["ro_b2"])[:, 0]
+        self._last_recomputed_logits = tuple(float(x) for x in logits.tolist())
         probs = self._sigmoid_np(logits)
         loss = float(np.mean(np.maximum(logits, 0.0) - logits * ys + np.log1p(np.exp(-np.abs(logits)))))
         fwd_macs += self._readout_macs(len(queries))
@@ -1133,7 +1151,7 @@ class B3GRUOnlineLearner(StudentLearner):
         param_keys = list(self.W.keys())
         W_mx = {k: mx.array(self.W[k], dtype=mx.float32) for k in param_keys}
 
-        def loss_fn(params: dict[str, Any]) -> Any:
+        def _forward_logits(params: dict[str, Any]) -> Any:
             h_cur = h0_mx
             for ent_mx, act_mx in step_inputs:
                 if ent_mx is not None:
@@ -1152,12 +1170,17 @@ class B3GRUOnlineLearner(StudentLearner):
             ro_rows = [mx.concatenate([q_ab, h_cur, qt_vec], axis=0) for q_ab, qt_vec in q_fixed]
             ro_in = mx.stack(ro_rows, axis=0)
             ro_h1 = mx.tanh(self._mm_fp32_mlx(ro_in, params["ro_w1"]) + params["ro_b1"])
-            logits = (self._mm_fp32_mlx(ro_h1, params["ro_w2"]) + params["ro_b2"])[:, 0]
+            return (self._mm_fp32_mlx(ro_h1, params["ro_w2"]) + params["ro_b2"])[:, 0]
+
+        def loss_fn(params: dict[str, Any]) -> Any:
+            logits = _forward_logits(params)
             bce = mx.maximum(logits, 0.0) - logits * ys_mx + mx.log1p(mx.exp(-mx.abs(logits)))
             return mx.mean(bce)
 
         loss_val, grads_mx = mx.value_and_grad(loss_fn)(W_mx)
-        mx.eval(loss_val, grads_mx)
+        logits_mx = _forward_logits(W_mx)
+        mx.eval(loss_val, grads_mx, logits_mx)
+        self._last_recomputed_logits = tuple(float(x) for x in np.array(logits_mx, dtype=np.float32).tolist())
         grads_np = {k: np.array(grads_mx[k], dtype=np.float32) for k in param_keys}
         return float(np.array(loss_val)), grads_np, fwd_macs
 
@@ -1210,6 +1233,7 @@ class B3GRUOnlineLearner(StudentLearner):
                 "plastic_macs": 0,
             },
             feedback_source=src,
+            recomputed_train_logits=tuple(getattr(self, "_last_recomputed_logits", ())),
         )
 
     def reset_transient(self) -> None:

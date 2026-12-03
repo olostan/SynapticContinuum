@@ -29,6 +29,8 @@ from .world import (
     make_appearance_vec,
 )
 
+UNIT_TEST_FIXTURE_ONLY_GATE1_PANELS_PENDING = True
+
 TRAIN_TEMPLATES = (
     "TR_DIRECT_CARRY",
     "TR_SWAP_CONTAINERS",
@@ -107,6 +109,8 @@ class PairedQueryCase:
     entity_refs: tuple[tuple[np.ndarray, str] | int, ...]
     distractor_count: int
     bayes_obs_posterior: float
+    trace_oracle_label: Optional[bool] = None
+    canonical_signature: str = ""
 
 
 @dataclass(frozen=True)
@@ -161,6 +165,105 @@ def _run_distractors_in_r1(
         sim.step_tick([("MOVE", "A0", 1, cell)], observe=True)
 
 
+def _extract_canonical_steps(obs_prefix: Sequence[ObservationEvent]) -> tuple[list[str], list[str]]:
+    """Extract (full_steps, core_steps) with canonical role tokens and relative cell/region abstraction."""
+    role_map: dict[bytes, str] = {}
+    type_counts: dict[str, int] = {"movable": 0, "container": 0, "scripted_actor": 0}
+    prefix_map = {"movable": "M", "container": "C", "scripted_actor": "A"}
+
+    def _assign_role(app_vec: np.ndarray, ctype_hint: Optional[str] = None) -> str:
+        arr = np.asarray(app_vec, dtype=np.float32)
+        key = arr.tobytes()
+        if key in role_map:
+            return role_map[key]
+        if ctype_hint is None:
+            # Infer coarse type from dims 0..2 one-hot encoding
+            idx = int(np.argmax(arr[:3]))
+            ctype_hint = ("movable", "container", "scripted_actor")[idx]
+        idx_num = type_counts[ctype_hint]
+        type_counts[ctype_hint] += 1
+        role = f"{prefix_map[ctype_hint]}{idx_num}"
+        role_map[key] = role
+        return role
+
+    full_steps: list[str] = []
+    core_steps: list[str] = []
+    prev_reg = obs_prefix[0].observed_region if obs_prefix else 0
+
+    # Assign canonical roles first in order of action appearance (independent of random surface_id sort order)
+    for obs in obs_prefix:
+        va = obs.visible_action
+        if va.action_code == "NONE":
+            continue
+        if va.actor_app is not None:
+            _assign_role(va.actor_app)
+        for a in va.arg_apps:
+            if isinstance(a, np.ndarray):
+                _assign_role(a)
+
+    for obs in obs_prefix:
+        cell_by_role: dict[str, int] = {}
+        for e in obs.visible_entities:
+            r = _assign_role(e.appearance_vec, e.coarse_type)
+            cell_by_role[r] = int(np.argmax(np.asarray(e.cell_vec, dtype=np.float32)))
+
+        va = obs.visible_action
+        reg_delta = int(obs.observed_region) - int(prev_reg)
+        prev_reg = int(obs.observed_region)
+
+        if va.action_code == "NONE":
+            continue
+
+        actor_role = _assign_role(va.actor_app) if va.actor_app is not None else "NONE"
+        arg_roles: list[str] = []
+        if va.action_code == "MOVE" and len(va.arg_apps) == 3:
+            target_role = _assign_role(va.arg_apps[0]) if isinstance(va.arg_apps[0], np.ndarray) else "?"
+            vis_reg = va.arg_apps[1]
+            vis_cell = va.arg_apps[2]
+            reg_tok = "reg_eq_obs" if vis_reg is not None else "reg_other"
+            if vis_cell is None:
+                cell_tok = "cell_other"
+            elif actor_role in cell_by_role and int(vis_cell) == cell_by_role[actor_role]:
+                cell_tok = "cell_eq_actor"
+            else:
+                cell_tok = "cell_neq_actor"
+            arg_roles.extend([target_role, reg_tok, cell_tok])
+        else:
+            for a in va.arg_apps:
+                if isinstance(a, np.ndarray):
+                    arg_roles.append(_assign_role(a))
+                elif a is None:
+                    arg_roles.append("?")
+                else:
+                    arg_roles.append(str(a))
+
+        step_str = f"{va.action_code}:{va.action_status}({actor_role};[{','.join(arg_roles)}];dreg={reg_delta})"
+        full_steps.append(step_str)
+        # Core causal signature excludes pure MOVE(A0) distractor padding
+        is_actor_move_distractor = (
+            va.action_code == "MOVE"
+            and len(arg_roles) >= 1
+            and arg_roles[0] == actor_role
+            and actor_role.startswith("A")
+        )
+        if not is_actor_move_distractor:
+            core_steps.append(step_str)
+
+    return full_steps, core_steps
+
+
+def canonical_core_signature(obs_prefix: Sequence[ObservationEvent]) -> str:
+    """Return canonical structural signature excluding pure MOVE(A*) distractor padding."""
+    _, core_steps = _extract_canonical_steps(obs_prefix)
+    return ";".join(core_steps)
+
+
+def canonical_template_signature(obs_prefix: Sequence[ObservationEvent]) -> str:
+    """Canonical structural template signature (full + core causal sequence) with role renaming."""
+    full_steps, core_steps = _extract_canonical_steps(obs_prefix)
+    return f"core=[{';'.join(core_steps)}]|full=[{';'.join(full_steps)}]"
+
+
 def generate_paired_s1_queries(
     seed: int,
     num_pairs: int = 100,
@@ -173,12 +276,21 @@ def generate_paired_s1_queries(
       - Bit-identical final ObservationEvent (visible_entities, visible_action, dt, region).
       - Identical query_type and entity_refs (type-valid only: never container-in-movable).
       - Identical dt sequence length and distractor count d >= min_distractors.
-      - Opposite legal histories and opposite oracle labels.
+      - Opposite legal histories and opposite oracle labels (verified by independent TraceOracle).
     """
     if min_distractors < 8:
         raise ValueError("min_distractors must be >= 8")
+    split_templates_map = {
+        "train": TRAIN_TEMPLATES,
+        "validation": VAL_TEMPLATES,
+        "heldout": HELDOUT_TEMPLATES,
+    }
+    if split_name not in split_templates_map:
+        raise ValueError(
+            f"Unknown split_name {split_name!r}; expected one of {tuple(split_templates_map)}"
+        )
     rng = np.random.Generator(np.random.PCG64(seed))
-    templates = VAL_TEMPLATES if split_name == "validation" else HELDOUT_TEMPLATES
+    templates = split_templates_map[split_name]
     cases: list[PairedQueryCase] = []
 
     for pair_idx in range(num_pairs):
@@ -262,12 +374,21 @@ def generate_paired_s1_queries(
                 )
                 oracle_val = sim.at_region(str(query_uids[0]), int(query_uids[1]))
 
+            oracle = TraceOracle(sim.init_truth_dict, [ev.to_dict() for ev in sim.layer2_events])
+            assert_trace_oracle_parity(sim, oracle)
+            if query_type == "direct_inside":
+                trace_oracle_val = oracle.direct_inside(str(query_uids[0]), str(query_uids[1]))
+            else:
+                trace_oracle_val = oracle.at_region(str(query_uids[0]), int(query_uids[1]))
+
             assert oracle_val is label, f"Expected {label}, got {oracle_val}"
+            assert trace_oracle_val is label, f"TraceOracle expected {label}, got {trace_oracle_val}"
 
             bayes = B_bayes_obs(prior_rule_probs={"A": 1.0, "B": 0.0})
             for obs in sim.layer3_observations:
                 bayes.observe(obs)
             post_p = bayes.query(query_type, entity_refs)
+            canon_sig = canonical_template_signature(sim.layer3_observations)
 
             cases.append(
                 PairedQueryCase(
@@ -279,6 +400,8 @@ def generate_paired_s1_queries(
                     entity_refs=entity_refs,
                     distractor_count=d,
                     bayes_obs_posterior=post_p,
+                    trace_oracle_label=trace_oracle_val,
+                    canonical_signature=canon_sig,
                 )
             )
 
@@ -362,7 +485,11 @@ def generate_gate0_s1_stream(
 def generate_heldout_panels(
     seeds: Sequence[int] = (211, 223, 227, 229, 233),
 ) -> dict[str, list[HeldoutPanelItem]]:
-    """Generate sealed held-out panels (panel_A, panel_B, panel_transfer, unknown_identity)."""
+    """UNIT_TEST_FIXTURE_ONLY_GATE1_PANELS_PENDING.
+
+    Generates small Gate 0 unit-test fixture panels (panel_A, panel_B, panel_transfer,
+    unknown_identity). These are NOT the balanced/delayed Gate 1 sealed campaign panels.
+    """
     panels: dict[str, list[HeldoutPanelItem]] = {
         "panel_A": [],
         "panel_B": [],
@@ -481,10 +608,21 @@ def generate_heldout_panels(
     return panels
 
 
+def _serialize_entity_refs(refs: Sequence[Any]) -> list[Any]:
+    out: list[Any] = []
+    for r in refs:
+        if isinstance(r, (tuple, list)) and len(r) == 2 and isinstance(r[0], np.ndarray):
+            out.append([[float(x) for x in r[0].tolist()], str(r[1])])
+        else:
+            out.append(r)
+    return out
+
+
 def build_split_manifest(
     panels: Optional[dict[str, list[HeldoutPanelItem]]] = None,
+    paired_eval_items: Optional[dict[str, Sequence[PairedQueryCase]]] = None,
 ) -> dict[str, Any]:
-    """Build split_manifest.json dict with SHA-256 hashes of templates, pools, and panels."""
+    """Build split_manifest.json dict with SHA-256 hashes of templates, pools, panels, and paired eval items."""
     splits_data = {
         "train": {
             "templates": list(TRAIN_TEMPLATES),
@@ -540,11 +678,37 @@ def build_split_manifest(
             ]
             panel_hashes[pname] = _sha256_json(serialized)
 
+    paired_eval_hashes: dict[str, str] = {}
+    if paired_eval_items is not None:
+        for sname, cases in paired_eval_items.items():
+            serialized_cases = [
+                {
+                    "pair_id": c.pair_id,
+                    "template_id": c.template_id,
+                    "obs_prefix": [o.to_dict() for o in c.obs_prefix],
+                    "query_type": c.query_type,
+                    "entity_refs": _serialize_entity_refs(c.entity_refs),
+                    "oracle_label": c.label,
+                    "trace_oracle_label": c.trace_oracle_label,
+                    "canonical_signature": c.canonical_signature or canonical_template_signature(c.obs_prefix),
+                }
+                for c in cases
+            ]
+            paired_eval_hashes[sname] = _sha256_json(serialized_cases)
+
     manifest = {
         "schema_version": 1,
+        "unit_test_fixture_only_gate1_panels_pending": UNIT_TEST_FIXTURE_ONLY_GATE1_PANELS_PENDING,
         "splits": splits_data,
         "panel_hashes": panel_hashes,
-        "manifest_sha256": _sha256_json({"splits": splits_data, "panel_hashes": panel_hashes}),
+        "paired_eval_hashes": paired_eval_hashes,
+        "manifest_sha256": _sha256_json(
+            {
+                "splits": splits_data,
+                "panel_hashes": panel_hashes,
+                "paired_eval_hashes": paired_eval_hashes,
+            }
+        ),
     }
     assert_disjoint_splits(manifest)
     return manifest

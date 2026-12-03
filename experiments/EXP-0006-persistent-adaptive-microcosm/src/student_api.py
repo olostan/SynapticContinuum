@@ -26,7 +26,7 @@ from typing import Any, Callable, Optional, Sequence
 
 import numpy as np
 
-from .world import EntityObs, ObservationEvent, VisibleAction
+from .world import EntityObs, ObservationEvent, PreActionCue, VisibleAction
 
 SCHEMA_VERSION = 1
 
@@ -259,6 +259,7 @@ class PendingPrediction:
     query_type: str
     entity_refs: tuple[Any, ...]
     pred_logits: float
+    probe_seq: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -267,6 +268,7 @@ class PendingPrediction:
             "query_type": str(self.query_type),
             "entity_refs": _serialize_tree(self.entity_refs),
             "pred_logits": float(self.pred_logits),
+            "probe_seq": int(self.probe_seq),
         }
 
     @classmethod
@@ -285,6 +287,7 @@ class PendingPrediction:
             query_type=str(data["query_type"]),
             entity_refs=tuple(refs),
             pred_logits=float(data["pred_logits"]),
+            probe_seq=int(data.get("probe_seq", 0)),
         )
 
 
@@ -305,6 +308,7 @@ class PendingPredictionsTable:
         query_type: str,
         entity_refs: tuple[Any, ...],
         pred_logits: float,
+        probe_seq: int = 0,
     ) -> PendingPrediction:
         if len(self._items) >= self.max_pending:
             self._items.popleft()
@@ -315,6 +319,7 @@ class PendingPredictionsTable:
             query_type=str(query_type),
             entity_refs=entity_refs,
             pred_logits=float(pred_logits),
+            probe_seq=int(probe_seq),
         )
         self._next_id += 1
         self._items.append(item)
@@ -324,6 +329,26 @@ class PendingPredictionsTable:
         out = list(self._items)
         self._items.clear()
         return out
+
+    def pop_matching_container(
+        self, c_app_bytes: bytes
+    ) -> tuple[list[PendingPrediction], list[PendingPrediction]]:
+        """Pop all pending predictions, partitioning into (matching_container, non_matching)."""
+        matched: list[PendingPrediction] = []
+        unmatched: list[PendingPrediction] = []
+        for item in self._items:
+            if (
+                len(item.entity_refs) >= 2
+                and isinstance(item.entity_refs[1], (tuple, list))
+                and len(item.entity_refs[1]) >= 1
+                and isinstance(item.entity_refs[1][0], np.ndarray)
+                and item.entity_refs[1][0].astype(np.float32).tobytes() == c_app_bytes
+            ):
+                matched.append(item)
+            else:
+                unmatched.append(item)
+        self._items.clear()
+        return matched, unmatched
 
     def clear(self) -> None:
         self._items.clear()
@@ -367,6 +392,7 @@ class UpdateRecord:
     macs_breakdown: dict[str, int]
     feedback_source: str
     mod_signal: Optional[np.ndarray] = None
+    recomputed_train_logits: tuple[float, ...] = ()
 
 
 class LearnerSnapshot(dict):
@@ -599,21 +625,26 @@ def eval_heldout_panels(
 
 
 def extract_pre_revelation_queries(
-    obs_t: ObservationEvent,
+    cue: Optional[PreActionCue],
     known_entities: Sequence[tuple[np.ndarray, str]],
 ) -> list[tuple[str, tuple[tuple[np.ndarray, str], tuple[np.ndarray, str]]]]:
-    """Select pre-revelation candidate queries strictly from obs_t.visible_action.
+    """Select pre-revelation candidate queries strictly from PreActionCue.
 
-    NEVER inspects obs_t.visible_entities or whether the container is empty/non-empty.
-    Whenever visible_action is VALID OPEN(c), emits symmetric direct_inside(x, c)
-    candidate queries for every known movable entity x in known_entities.
+    NEVER inspects obs_t.visible_action.action_status or obs_t.visible_entities.
+    Whenever cue.op == "OPEN" with a valid container appearance, emits symmetric
+    direct_inside(x, c) candidate queries for every known movable entity x.
     """
-    va = obs_t.visible_action
-    if va.action_code != "OPEN" or va.action_status != "VALID":
+    if cue is None:
         return []
-    if not va.arg_apps or va.arg_apps[0] is None:
+    if not isinstance(cue, PreActionCue):
+        raise TypeError(
+            "extract_pre_revelation_queries requires PreActionCue (never ObservationEvent)"
+        )
+    if cue.op != "OPEN":
         return []
-    c_app = np.asarray(va.arg_apps[0], dtype=np.float32)
+    if not cue.arg_apps or cue.arg_apps[0] is None:
+        return []
+    c_app = np.asarray(cue.arg_apps[0], dtype=np.float32)
 
     movables = [
         (np.asarray(app, dtype=np.float32), ctype)
