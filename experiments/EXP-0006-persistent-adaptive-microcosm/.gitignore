@@ -1,5 +1,4 @@
-# Keep bulky local artifacts outside git
-runs/
+# Keep bulky local artifacts outside git (compact runs/<run-id>/{metrics,manifest_run}.json <= 1 MiB are committed)
 checkpoints/
 *.npz
 *.npy
@@ -7,5 +6,6 @@ checkpoints/
 *.pth
 *.ckpt
 *.safetensors
+*.log
 __pycache__/
 .pytest_cache/
