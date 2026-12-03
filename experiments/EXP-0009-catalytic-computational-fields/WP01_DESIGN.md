@@ -1,176 +1,139 @@
 # EXP-0009 (C³-F) — WP-01 Mathematical Physics & Substrate Design
 
-**Status:** `PROPOSED — DESIGN ONLY / NOT RUN`  
+**Status:** `PROPOSED — DESIGN ONLY / NOT RUN (Rev 2 — Addressing PI Review R1–R6)`  
 **Branch:** `research/exp-0009-c3f`  
 **Date:** 2026-12-03  
-**Charter preserved:** This document extends (and does not overwrite) [SPEC.md](SPEC.md), [FOUNDATIONS.md](FOUNDATIONS.md), [EVOLUTION.md](EVOLUTION.md), and [EXPERIMENTATION.md](EXPERIMENTATION.md). Explicit scope rulings and challenges to PI/owner assumptions are logged in [DECISIONS.md](DECISIONS.md).
+**Charter preserved:** This document extends (and does not overwrite) [SPEC.md](SPEC.md), [FOUNDATIONS.md](FOUNDATIONS.md), [EVOLUTION.md](EVOLUTION.md), and [EXPERIMENTATION.md](EXPERIMENTATION.md). All design decisions and PI-review corrections are logged in [DECISIONS.md](DECISIONS.md).
 
 ---
 
 ## 1. Scientific Scope & Explicit Boundaries
 
-### 1.1 Hypotheses Tested in WP-01 (and What WP-01 Does NOT Test)
-
-| Hypothesis (from `SPEC.md`) | Tested in WP-01? | Exact Operational Test & Falsifier |
+| Hypothesis (`SPEC.md`) | Tested in WP-01? | Exact Operational Test & Honest Qualification |
 |---|---|---|
-| **H1 (De novo replicators without clone opcode)** | **YES (Primary — F1)** | Reproduce upstream `cubff` BFF (`F1-WM` / `F1-SP`) from uniform random bytes with zero built-in clone opcode. Falsified if `0/6` roots produce verified causal-copy witnesses with functional persistence beyond hash coincidence (reported as right-censored with Clopper-Pearson upper bound $0.393$ at $N=6$). |
-| **H2 (Locality + bounded migration enables succession/recovery)** | **YES (Primary — F1)** | Compare `D2_F1_SP` (2D Moore + bounded migration) vs `D1_F1_WM` (well-mixed) AND checkpoint spatial-scramble intervention (`I2_SPATIAL_SCRAMBLE`). Falsified if spatial locality merely delays global takeover with no paired survival/recovery advantage over scrambled checkpoints. |
-| **H3 (Mutable local activation operators beat fixed-law controls)** | **YES (Bounded Feasibility — F3)** | Compare `D4_F3_ACT` (mutable 16-slot operator chemistry) against `B2_F3_FIXED` (fixed NCA/diffusion control) and `I3_F3_ACT_CLAMP` (activation clamp / sensor disconnect). Falsified if activation is epiphenomenal, saturates (`clip_rate > 5%`), or fails to separate from fixed-law controls on functional fingerprints. |
-| **H4 (Overlapping regions & asynchronous rhythms)** | **DATA LAYOUT & TRACK A ONLY** | WP-01 specifies and verifies static overlap ownership/conservation invariants (`A4`, `A5`) and data layout; dynamic region adaptation and heterogeneous beat clocks are deferred to **WP-03**. |
-| **H5 (Closed sensorimotor selection)** | **POSITIVE CONTROL ONLY** | WP-01 verifies a synthetic F3 sensor→operator→actuator positive control vs disconnected negative control (`A6`) to prove channel expressibility; open-ended sensorimotor evolution is deferred to **WP-05**. |
-| **H6 (LLM-derived compact operator inheritance & correction)** | **INDEPENDENT PILOT (K2)** | Specified in [WP01_INHERITANCE_DESIGN.md](WP01_INHERITANCE_DESIGN.md); executes in a **decoupled non-concurrent slot** (zero interference with Metal BFF/F3 runs) and is gated on standalone $d=16$ validation before F3 integration. |
-| **H7 (Metal-native execution preserves scientific law at scale)** | **YES (Primary — F1 & F3)** | Verify exact bit-parity (`CPU-parallel` $\leftrightarrow$ `Metal` for F1), FP32/FP64 statistical parity (F3), monitor-on/off parity, and sustained developmental throughput vs 12-core C++20 CPU. Falsified if divergence, communication, or precision drift breaks law fidelity or fails the $\ge 3\times$ crossover threshold. |
+| **H1 (De novo replicators without clone opcode)** | **YES (Primary — F1)** | Reproduce upstream `cubff` BFF (`D1_F1_CUBFF_REF`) and 2D spatial/migration derivatives (`D2_F1_SP`, `B3_F1_MU0`, `B4_F1_NOMIG`) from uniform random bytes with zero built-in clone opcode. Note: `0/N` transitions at finite exposure is a **right-censored null** with exact Clopper-Pearson upper bound at the common observed horizon, **not** a proof of non-existence. |
+| **H2 (Locality + bounded migration enables succession/recovery)** | **YES (Primary — F1)** | Compare `D2_F1_SP` (2D Moore + migration) vs `D1_F1_CUBFF_REF` (well-mixed upstream), `B4_F1_NOMIG` (spatial, $p_{\text{mig}}=0$), and checkpoint `I2_SPATIAL_SCRAMBLE` (paired against sham clone) at **equalized encounter-epochs**. |
+| **H3 (Mutable local activation operators beat fixed-law controls)** | **BOUNDED FEASIBILITY (F3)** | Compare free-running `D4_F3_ACT` against exposure- and init-matched `B2_F3_FIXED` plus read-only functional probes on identical novel inputs/histories and `I3_F3_ACT_CLAMP` vs sham. Note: edit-count shifts under activation clamp are expected because `WRITE_BLOCK4` is activation-gated and are **not** by themselves H3 proof; WP-01 tests evolving-operator feasibility and functional diversity, not full adaptive cognition. |
+| **H4 (Overlapping regions & asynchronous rhythms)** | **CANDIDATE LAYOUT & TRACK A ONLY** | WP-01 verifies static unique-ownership / non-duplication invariants (`A4`, `A5`) on one candidate layout ($M_{\max}=4$ overlapping windows, not a permanent schema cap). Dynamic region adaptation, independent beat clocks, and exchange hazards are deferred to **WP-03**. |
+| **H5 (Closed sensorimotor selection)** | **EXPRESSIBILITY CONTROL ONLY (`A6`)** | `A6` verifies a synthetic F3 sensor→relay→actuator positive control vs zero-input and severed-relay negative controls. Open-ended sensorimotor ecology is deferred to **WP-05**. |
+| **H6 (LLM-derived compact operator inheritance & correction)** | **INDEPENDENT PILOT (K2)** | Specified in [WP01_INHERITANCE_DESIGN.md](WP01_INHERITANCE_DESIGN.md); runs in a **decoupled non-concurrent slot** (~2.5–3.5 h) with symmetric observations, shared ABI, and explicit teacher-free online correction protocol. |
+| **H7 (Metal-native execution preserves scientific law at scale)** | **YES (Primary — F1 & F3)** | Verify exact bit-parity (`CPU` $\leftrightarrow$ `Metal` for F1), exact fixed-point resource conservation (`dR == 0` for F3), FP32/FP64 short-horizon parity, and sustained developmental throughput vs C++20 CPU. |
 
-**Explicit WP-01 Narrowing Ruling ([DECISIONS.md](DECISIONS.md) D1):** WP-01 **executes** `F1` (BFF reference + spatial/migration) and `F3` (bounded operator chemistry) in the 6–8h Metal/CPU campaign, keeping **$N \ge 6$ independent root seeds per inferential arm**. `F2` (Register Chemistry) is **fully specified below** so its law is locked for **WP-02**, but is **not executed** in WP-01 to prevent starving Track B deep lifetimes across three competing substrates.
+**WP-01 Scope Ruling ([DECISIONS.md](DECISIONS.md) D1):** Execute **F1 + F3** in the WP-01 GPU/CPU campaign. **F2** (Register Chemistry) remains a **provisional future candidate** (not mathematically locked) deferred to WP-02.
 
 ---
 
 ## 2. Prior-Art Pinning & Provenance
 
-| Artifact / Paper | Pinned Revision / Identifier | License | Role in WP-01 |
+| Artifact / Paper | Pinned Revision / Identifier | License / Attribution | Role in WP-01 |
 |---|---|---|---|
-| Agüera y Arcas et al., *Computational Life* (arXiv:2406.19108v2) | Upstream repo `paradigms-of-intelligence/cubff`, commit `f212e849027c98fcf4b242eccfb5fed435223e23` (`2025-08-17T08:58:17Z`) | **Apache-2.0** | Exact reference for `F1` opcodes (`bff.inc.h`), `kSingleTapeSize=64`, `mutation_prob=1<<18 / 1<<30`, `bff.cu` vs `bff_noheads.cu`. |
-| EXP-0007 (`experiments/EXP-0007-semantic-inheritance/REPORT.md`) | Branch `experiment/exp-0007-semantic-inheritance` (PR #22) | Repo license | Prior negative/qualified evidence against raw residual-stream feature transfer (`0.400` on `Qwen3-0.6B` vs `0.531` factor-random) and non-durable within-episode recall. |
-| EXP-0008 (`experiments/EXP-0008-emergent-computational-dynamics/REPORT.md`, `WP_FOLLOWUP_02_PLAN.md`) | PR #25 merged at `5dcb6fd4`; WP-02 live runs **provisional/unverified** | Repo license | Mechanistic lessons: built-in `COPY_SPLIT` saturates `P_max` with zero mortality; zero-register `STORE_PKT` + `0=NOP` creates erasure attractors; passive diffusion inflates raw event counts. |
-| Hernandez et al., *Linearity of Relation Decoding in Transformer LMs* (arXiv:2308.09124) | Published reference | Academic | Motivates K2 low-rank affine/gated operator extraction (`K2-LRE` vs `K2-distill`). |
+| Agüera y Arcas et al., *Computational Life* (arXiv:2406.19108v2) | `paradigms-of-intelligence/cubff` commit `f212e849027c98fcf4b242eccfb5fed435223e23` (`2025-08-17T08:58:17Z`), inspected `bff.inc.h`, `common.h`, `common_language.h` | **Apache-2.0** (Google LLC; retain copyright/license notice if any source is adapted) | Exact upstream reference for `F1` (`InitPrograms`, Fisher-Yates `do_shuffle`, `SplitMix64`, `MutateAndRunPrograms`, `CheckSelfRep`). |
+| EXP-0007 (`experiments/EXP-0007-semantic-inheritance/REPORT.md`) | PR #22 (`experiment/exp-0007-semantic-inheritance`) | Repo license | Prior negative/qualified evidence on raw residual-stream projections and non-durable within-episode recall. |
+| EXP-0008 (`experiments/EXP-0008-emergent-computational-dynamics/REPORT.md`, `WP_FOLLOWUP_02_PLAN.md`) | PR #25 (`5dcb6fd4`); WP-02 live runs **PROVISIONAL / UNVERIFIED** (no final WP-02 PR merged as of 2026-12-03) | Repo license | Mechanistic warnings: built-in `COPY_SPLIT` saturation, zero-register erasure attractors, diffusion counter inflation. |
+| Hernandez et al., *Linearity of Relation Decoding in Transformer LMs* (arXiv:2308.09124) | Published reference | Academic | Motivates K2 affine/low-rank operator extraction (`K2-LRE` vs `K2-distill`). |
 
 ---
 
-## 3. Substrate Family F1 — Tape Chemistry (BFF Reference + Spatial Derivatives)
+## 3. Substrate Family F1 — Tape Chemistry (Exact Upstream BFF Reference + Spatial Derivatives)
 
-### 3.1 Exact Local State & Transition Law (`cubff@f212e849`)
-
-- **Population:** $N$ cells indexed $i \in \{0, \dots, N-1\}$. Each cell owns a mutable 64-byte tape $T_i \in \{0, \dots, 255\}^{64}$ (`kSingleTapeSize = 64`), plus read-only provenance metadata `(lineage_id: u64, parent_id: u64, birth_epoch: u32, last_edit_epoch: u32)` that **never** enters VM execution (verified by monitor-on/off parity).
-- **Initialization:** Uniform i.i.d. bytes $T_i[b] \sim \text{Uniform}(\{0, \dots, 255\})$ from counter-based Philox-4x32-10 keyed by `(root_seed, 0, i, b)`.
-- **Pair Encounter $(i, j)$:**
-  1. Concatenate into local 128-byte scratch tape: $M = T_i \mathbin{\Vert} T_j \in \{0, \dots, 255\}^{128}$.
-  2. **Exogenous mutation (pre-execution, matching `cubff`):** For each byte $b \in \{0, \dots, 127\}$, with probability $p_{\text{mut}} \in \{0,\; 2^{18}/2^{30} = 1/4096\}$, replace $M[b] \sim \text{Uniform}(\{0,\dots,255\})$ using deterministic Philox counter `(epoch, pair_id, b)`.
-  3. **Pointer initialization (two explicit variants):**
-     - `bff_heads` (`bff.cu`): $h_0 = M[0] \bmod 128$, $h_1 = M[1] \bmod 128$, $\text{pc} = 2$.
-     - `bff_noheads` (`bff_noheads.cu`): $h_0 = 0$, $h_1 = 0$, $\text{pc} = 0$.
-  4. **Execution loop** for step $s = 0, \dots, F_{\max}-1$ ($F_{\max} = 8192$):
-     - Enforce wrap: $h_0 \leftarrow h_0 \mathbin{\&} 127$, $h_1 \leftarrow h_1 \mathbin{\&} 127$.
-     - Decode `op = GetOpKind(M[pc])`:
-       - `<` (`0x3C`): $h_0 \leftarrow h_0 - 1$
-       - `>` (`0x3E`): $h_0 \leftarrow h_0 + 1$
-       - `{` (`0x7B`): $h_1 \leftarrow h_1 - 1$
-       - `}` (`0x7D`): $h_1 \leftarrow h_1 + 1$
-       - `+` (`0x2B`): $M[h_0] \leftarrow (M[h_0] + 1) \bmod 256$
-       - `-` (`0x2D`): $M[h_0] \leftarrow (M[h_0] - 1) \bmod 256$
-       - `.` (`0x2E`): $M[h_1] \leftarrow M[h_0]$ (`kCopy01`)
-       - `,` (`0x2C`): $M[h_0] \leftarrow M[h_1]$ (`kCopy10`)
-       - `[` (`0x5B`): if $M[h_0] == 0$, scan forward $\text{pc} \in [\text{pc}+1, 127]$ tracking nesting depth until matching `]`; if unmatched, set $\text{pc} = 128$ (halt).
-       - `]` (`0x5D`): if $M[h_0] \neq 0$, scan backward $\text{pc} \in [\text{pc}-1, 0]$ tracking nesting depth until matching `[`; if unmatched, set $\text{pc} = -1$ (halt).
-       - `0x00` (`kNull`) and all other 245 bytes (`kNoop`): no-op (still consumes 1 step of $s$, excluded from `effective_ops = s - nskip`).
-     - If $\text{pc} < 0$, halt. Otherwise $\text{pc} \leftarrow \text{pc} + 1$; if $\text{pc} \ge 128$, halt.
-  5. **Commit split:** $T_i' = M[0..63]$, $T_j' = M[64..127]$.
-  6. **Causal Write Provenance (Read-Only Telemetry):** Track per-half byte masks `written_by_A_to_B` and `written_by_B_to_A` during `.` and `,` execution. If cell $j$ receives $\ge 48/64$ bytes causally copied from cell $i$'s initial tape (and not all-zero), tag $j$'s telemetry `parent_id = lineage_id[i]` and assign a new `lineage_id` (or inherit family ID with incremented `gen_depth`).
-
-### 3.2 Exact Minimal Self-Replicator Witness (Track A Positive Control `A1`)
-
-To verify primitive copy reachability with **zero built-in clone opcode** under $F_{\max} = 8192$:
-
-- **`bff_heads` 64-byte witness:**
-  ```text
-  T_rep = [0x80, 0x40, '.', '[', '}', '>', '.', ']', 0x01 x 55, 0x00]
-  ```
-  - Trace on $M = T_{\text{rep}} \mathbin{\Vert} T_{\text{any}}$:
-    - $M[0] = 128 \Rightarrow h_0 = 0$; $M[1] = 64 \Rightarrow h_1 = 64$; $\text{pc} = 2$.
-    - $\text{pc}=2$: `.` copies $M[0] \to M[64]$ (`1` step).
-    - $\text{pc}=3$: `[` enters because $M[0] = 128 \neq 0$ (`1` step).
-    - Loop `}>.]` executes $63$ times ($h_0 = 1, \dots, 63$; $h_1 = 65, \dots, 127$), copying $M[1..63] \to M[65..127]$ (`252` steps). At $h_0 = 63$, $M[63] = 0$, so `]` exits cleanly.
-    - $\text{pc}$ traverses $55$ `0x01` no-ops + `0x00` (`56` steps), enters the newly copied $T_j'$ at $\text{pc}=64$, executes `.` ($M[63]=0 \to M[127]=0$, `1` step), `[` skips to `]` since $M[63]=0$ (`1` step), traverses $56$ no-ops (`56` steps), halts at $\text{pc}=128$.
-    - **Total:** **368 steps** ($256$ active ops $\ll 8192$). Produces an exact 64-byte daughter copy $T_j' = T_{\text{rep}}$ in **1 encounter** for any $T_{\text{any}}$.
-- **`bff_noheads` 64-byte witness:**
-  `++++++++[}}}}}}}}-]+.[}>.]` followed by `0x01` padding and trailing `0x00` (~450 steps $\ll 8192$, sets $h_1 = 64$ via $8 \times 8$ loop, restores $M[0]=1$, then copies $M[0..63] \to M[64..127]$).
-
-### 3.3 Pair-Selection Laws & Explicit Law Distinction
+### 3.1 Exact Upstream `cubff@f212e849` Semantics (`common_language.h` & `bff.inc.h`)
 
 > [!IMPORTANT]
-> **Scientific Law Distinction (Challenge to `METAL.md`):** Upstream `cubff` well-mixed execution draws $N/2$ pairs **sequentially** (allowing intra-epoch causal chaining $(i,j)$ then $(j,k)$ and $\text{Poisson}(1)$ encounter degree per epoch). GPU-native **parallel disjoint matching** (4-round Feistel bijection $\pi$ pairing $(\pi(2m), \pi(2m+1))$, or 2D color-phase checkerboard) enforces **exact degree $= 1$** and **zero intra-phase chaining**. These are **distinct stochastic laws**! WP-01 validates bit-exact parity between `CPU-parallel` and `Metal-parallel`, and separately measures the distributional delta between `CPU-sequential (cubff)` and `CPU-parallel` in preflight.
+> **R1 Correction to D2:** Inspection of `common_language.h:407–493` confirms that upstream `cubff` **already executes parallel disjoint pair matching** (NOT sequential Poisson-degree draws): each epoch resets `s[i] = i`, runs Fisher-Yates `do_shuffle` via `SplitMix64`, and launches `MutateAndRunPrograms` on `N/2` disjoint pairs `(s[2k], s[2k+1])` with ordered orientation (`p1` = first half `0..63`, `p2` = second half `64..127`). Serial CPU evaluation of a precomputed disjoint matching is **mathematically identical** to GPU execution, enabling an exact upstream port on Metal.
 
-- **`F1-WM` (Well-Mixed Parallel Disjoint):** At epoch $e$, apply 4-round Feistel cycle-walking permutation $\pi_e$ over $\{0, \dots, N-1\}$ keyed by `(root_seed, e)`; run $N/2$ disjoint pairs $(\pi_e(2m), \pi_e(2m+1))$ simultaneously.
-- **`F1-SP` (2D Spatial Moore + Bounded Migration):** $W \times H$ torus ($256 \times 256 = 65{,}536$ cells). Each epoch executes **1 randomly ordered cycle of 8 vertex-disjoint color phases** (4 von Neumann: Even-X, Odd-X, Even-Y, Odd-Y; 4 diagonal: NE/SW even/odd, NW/SE even/odd), with phase permutation drawn from Philox `(root_seed, e, 0xFFFF)` to eliminate directional anisotropy. After each phase, bounded local migration swaps $(T_i, T_j)$ along a disjoint neighbor matching with probability $p_{\text{mig}} = 0.01$ per cell/epoch (and $p_{\text{mig}} = 0$ ablation in WP-02 if needed).
+- **Population & Scale:** Upstream default is $N = 131{,}072$ (`128 * 1024`) tapes of `kSingleTapeSize = 64` bytes. WP-01 uses $N = 65{,}536$ (`256 × 256` torus, explicitly labeled **half-scale reproduction** vs upstream `131,072`, or `131,072` if preflight confirms affordable sustained depth).
+- **Exact Upstream Initialization (`InitPrograms`, `common_language.h:145–155`):**
+  For `zero_init = false`, tape `index` byte `i` is `SplitMix64(64 * N * seed + 64 * index + i) % 256`.
+- **Exact Upstream Pairing (`common_language.h:418–493`):**
+  - Default well-mixed (`permute_programs = true, fixed_shuffle = false`): each epoch $e$ resets `s[0..N-1] = 0..N-1`, then for `i = N-1` down to `0` swaps `s[i]` with `s[SplitMix64(seed_fn(e * N + i)) % (i + 1)]`. Disjoint pairs are `(s[2k], s[2k+1])` for $k \in [0, N/2)$.
+  - Upstream spatial (`allowed_interactions` non-empty): shuffles `shuffle_tmp_buf` and greedily matches unused cells `(i, neigh)`; unmatched cells still undergo the mutation pass (`ops = 0`).
+  - **Derivative Variants (explicitly labeled non-upstream):**
+    - *Philox/Feistel permutation:* optional GPU-only derivative (zero host shuffle upload) benchmarked against upstream Fisher-Yates in preflight.
+    - *2D Spatial Moore Color Phases + Migration (`D2_F1_SP`, `B3_F1_MU0`, `B4_F1_NOMIG`):* $256 \times 256$ torus. **Normalized encounter-epoch:** 1 encounter-epoch executes **1 of the 8 vertex-disjoint Moore color phases** (cycling through a Philox-permuted 8-phase order), delivering **$N/2$ encounters and 1 mutation pass per encounter-epoch — exact 1:1 exposure parity with `D1_F1_CUBFF_REF`** (fixing the prior 8× mismatch!). Migration swaps $(T_i, T_j)$ along a disjoint neighbor matching with hazard $p_{\text{mig}} \in \{0.0,\; 0.01\}$ **per encounter-epoch**.
+- **Exact Upstream Pre-Execution Mutation (`common_language.h:172–180`):**
+  For each byte $i \in \{0, \dots, 127\}$ of pair `index` at epoch $e$: `rng = SplitMix64((N * seed_fn(e) + index) * 128 + i)`; `repl = rng & 0xFF`; `prob_rng = (rng >> 8) & ((1ULL << 30) - 1)`; if `prob_rng < mutation_prob` (`1 << 18`, i.e. `1/4096`), set `tape[i] = repl`.
+- **Exact VM Execution (`bff.inc.h:274–335`, `stepcount = 8192`):**
+  - `bff_heads` (`bff.cu`): `h0 = tape[0] & 127`, `h1 = tape[1] & 127`, `pc = 2`.
+  - `bff_noheads` (`bff_noheads.cu`): `h0 = 0`, `h1 = 0`, `pc = 0`.
+  - 10 active opcodes (`[ ] + - . , < > { }`), `0x00 = kNull`, 245 `kNoop`s. `h0, h1` wrap `& 127` each step; `pc < 0` or `pc >= 128` halts immediately; `.` is `tape[h1] = tape[h0]`, `,` is `tape[h0] = tape[h1]`.
+
+### 3.2 Exact Verified Track A Witnesses (R1 Corrected)
+
+1. **`A1_heads` (`bff_heads`, exact trace = 370 steps $\ll 8192$):**
+   `T_i = [0x80, 0x40, '.', '[', '}', '>', '.', ']', 0x01 x 55, 0x00]` (64 B).
+   - Trace: `M[0]=128 -> h0=0`, `M[1]=64 -> h1=64`, `pc=2`. `pc=2` (`.`: 1) + `pc=3` (`[`: 1) + `}>.]` × 63 (`252`, exiting at `h0=63, M[63]=0`) + `pc=8..63` no-ops (`56`) + `T_j'` header `0x80, 0x40` (`2`) + `pc=66` (`.`: 1) + `pc=67` (`[` skips to `pc=72`: 1) + `pc=72..127` no-ops (`56`) = **370 steps**. Produces exact $T_j' = T_i$.
+2. **`A1_noheads` (`bff_noheads`, exact trace = 508 steps $\ll 8192$, zero self-clobbering):**
+   `T_i = [0x00, '+', '+', '+', '+', '+', '+', '+', '+', '[', '}', '}', '}', '}', '}', '}', '}', '}', '-', ']', '.', '>', '}', '[', '.', '}', '>', ']', '.', 0x01 x 34, 0x00]` (64 B: `1+8+11+3+5+1+34+1`).
+   - Trace: `M[0]=0x00` (1) $\to$ `++++++++` sets `M[0]=8` (8) $\to$ `[` (1) $\to$ `}}}}}}}}-]` × 8 sets `h1=64` and restores `M[0]=0` (80) $\to$ `.>}` copies `M[0]->M[64]`, `h0=1, h1=65` (3) $\to$ `[` enters (`M[1]='+'=43 != 0`: 1) $\to$ `.}>]` × 62 copies `M[1..62]->M[65..126]`, exits at `M[63]==0` (248) $\to$ `.` copies `M[63]=0->M[127]` (1) $\to$ 35 no-ops (35) = `378`. On `T_j'` (`pc=64..127`, `h0=63, h1=127, M[63]=0`): `M[64]=0` (1) $\to$ `++++++++` sets `M[63]=8` (8) $\to$ `[` (1) $\to$ `}}}}}}}}-]` × 8 sets `h1=63` and restores `M[63]=0` (80) $\to$ `.>}` sets `h0=64, h1=64` (3) $\to$ `[` skips (`M[64]==0`: 1) $\to$ `.` (1) $\to$ 35 no-ops (35) = `130`. **Total = 508 steps**; $T_i' = T_j' = T_i$.
+3. **`A2` Fuel-Exhaustion Fixture (stable nonzero tested byte, unmodified loop):**
+   - `bff_noheads`: `T_i = ['+', '[', '>', '<', ']', 0x00 x 59]`, `T_j = [0x00 x 64]` (`M[0]=44 != 0`, `h0` toggles `0 <-> 1`, halts at exact `s = 8192`).
+   - `bff_heads`: `T_i = [0x02, 0x40, '[', '>', '<', ']', 0x00 x 58]`, `T_j = [0x00 x 64]` (`h0=2`, `M[2]='['=91 != 0`, `h0` toggles `2 <-> 3`, halts at exact `s = 8192`).
+   - Additional `A2` sub-checks: unmatched `[` / `]` halt, `h0`/`h1` wrap at `0 <-> 127`, self-write, and exact `SplitMix64` mutation test vectors against upstream `cubff`.
+4. **`A3` Poison & Recovery Fixture:** Clearly separates (a) **positive recovery control** (all-zero poisoned soup + 1% seeded `T_rep`) from (b) **unseeded spontaneous controls** ($\mu=0$ vs $\mu=1/4096$).
+
+### 3.3 Replication & Lineage Verification (Replacing Naïve Write Masks)
+
+- **Upstream `CheckSelfRep` Comparator (`common_language.h:204–275`):** At checkpoints, evaluate sampled candidates ($K=256$ cells, reporting sampling sensitivity) in **both orientations** (`T_cand || T_noise` and `T_noise || T_cand`) over `kNumIters = 13` randomized noise partners and `1 + kNumExtraGens = 5` generations (daughter replaces parent each generation).
+- **Sampled Value-Provenance Tracing:** Rather than inferring replication from raw `48/64` write masks or excluding zeros by fiat, trace actual byte-value provenance (including chained reads, overwrites, and exogenous mutations) on a bounded sampled cohort, separating **exact/full self-replication**, **partial/motif propagation**, **zero-poisoning**, and **convergent hash identity**. Record per-root **first verified functional-replication epoch** alongside `blake3` diversity.
 
 ---
 
-## 4. Substrate Family F3 — Operator Chemistry (WP-01 Bounded Feasibility Arm)
+## 4. Substrate Family F3 — Operator Chemistry (R2 Mathematically Closed)
 
-`F3` provides a **branchless, SIMD-uniform** continuous activation field with mutable local operator programs and direct ABI compatibility with K2 knowledge inheritance ([WP01_INHERITANCE_DESIGN.md](WP01_INHERITANCE_DESIGN.md)).
+`F3` is a branchless, SIMD-uniform continuous activation field with mutable 16-slot operator programs and an exact shared ABI with K2 ([WP01_INHERITANCE_DESIGN.md](WP01_INHERITANCE_DESIGN.md)).
 
-### 4.1 Local Cell State (224 Bytes/Cell Hot State)
+### 4.1 Local Cell State (256 Bytes/Cell Total — Outbox Eliminated via Direct Pair Commit)
 
-At each cell $i$ on a $W \times H$ torus ($d = 16$ activation channels, $K = 16$ operator slots):
-1. **Fast activation vector:** $a_i \in [-A_{\max}, A_{\max}]^{16}$ (FP32, $A_{\max} = 4.0$, **64 B**). Standardized with K2 ($d=16, A_{\max}=4.0$).
-2. **Mutable operator sequence:** $P_i = (o_{i,0}, \dots, o_{i,15})$, 16 packed 32-bit slots (**64 B**):
-   - `op_id` (3 bits, 8 ops), `src` (4 bits, channel $0..15$), `dst` (4 bits, channel $0..15$), `param_idx` (8 bits, bank/local index), `gain_q` (8 bits, signed fixed-point $\alpha = (\text{gain\_q} - 128)/64 \in [-2, +1.984]$), `gate` (5 bits: 4-bit channel + 1-bit sign).
-3. **Mutable local parameters:** $\theta_i \in [-2, 2]^{16}$ (FP32 local biases/gains, **64 B**).
-4. **Metadata & conservation state (`CellMetaF3`, 32 B):**
-   - `resource` $r_i \in [0, R_{\max}]$ (FP32, $R_{\max} = 10.0$), `flags` (`uint8`), `pad` (`uint8[3]`), `lineage_id` (`uint64`), `parent_id` (`uint64`), `birth_epoch` (`uint32`), `edit_count` (`uint32`).
-5. **Read-only shared coefficient bank (`coeff_bank`):** Optional $M=8$ low-rank operators $(U_b, V_b, b_b, g_b)$ with $d=16, r=4$ ($\|U_b V_b^\top\|_2 \le 1.0$). In spontaneous `D4_F3_ACT`, initialized with spectrum-bounded random orthogonal factors (zero LLM knowledge); in WP-04/WP-06 K2 integration, populated by extracted operators with **no privileged resource/survival rights**.
-6. **Base C forward-compatible region table (`RegionMembership`, 32 B cold buffer):** `region_id[4]` (`uint32`), `q[4]` (`float` $\in [0,1]$). Static in WP-01, verified in Track A conservation fixture `A5`.
+At each cell $i$ on a $W \times H$ torus ($d = 16$, $K = 16$):
+1. **Fast activation vector:** $a_i \in [-4.0, +4.0]^{16}$ (FP32, **64 B**). Init: $a_i \sim \mathcal{U}(-0.5, 0.5)^{16}$.
+2. **Mutable operator sequence:** $P_i = (o_{i,0}, \dots, o_{i,15})$, 16 packed `uint32_t` slots (**64 B**). Init: uniform random `uint32_t` via Philox. Exact bit-fields:
+   - `[2:0]` `op_id` (`0..7`), `[6:3]` `src` (`0..15`), `[10:7]` `dst` (`0..15`), `[18:11]` `param_idx` (`0..255`, bank index `param_idx & 7`), `[26:19]` `gain_q` (`0..255`; signed $\alpha_s = (\text{gain\_q} - 128)/128 \in [-1, +0.992]$; unsigned $\alpha_+ = \text{gain\_q}/255 \in [0, 1]$), `[30:27]` `gate_ch` (`0..15`), `[31]` `mode_flag` (for `op_id=6`: `0 = WRITE_BLOCK4`, `1 = WRITE_SLOT`; reserved `0` for other ops).
+3. **Mutable local parameters:** $\theta_i \in [-2.0, +2.0]^{16}$ (FP32, **64 B**). Init: $\theta_i \sim \mathcal{U}(-0.25, 0.25)^{16}$.
+4. **Metadata & Exact Fixed-Point Resource (`alignas(16) CellMetaF3`, 32 B):**
+   - `r_micro` (`int32_t`, fixed-point micro-units where `1.0 = 1_000_000`, $r_{\text{init}} = 1{,}000{,}000$, $R_{\max} = 4{,}000{,}000$), `flags` (`uint32_t`), `lineage_id` (`uint64_t`), `parent_id` (`uint64_t`), `birth_epoch` (`uint32_t`), `edit_count` (`uint32_t`). Exact integer accounting eliminates FP32 drift in conservation verification!
+5. **Candidate Base C cold table (`alignas(16) RegionMembership`, 32 B):** `region_id[4]` (`uint32_t`), `q[4]` (`float`). Static in WP-01 (`M_max=4` is one candidate hypothesis, not a permanent cap).
+6. **Shared Read-Only Operator Bank (`coeff_bank`):** $M=8$ low-rank operators $(U_b, V_b, b_b)$ with $U_b, V_b \in \mathbb{R}^{16 \times 4}$, $b_b \in \mathbb{R}^{16}$, $\|U_b V_b^\top\|_2 \le 0.5$ (`304 B/op` = `2,432 B` FP16 binary ABI, decoded to FP32 at load). In spontaneous `D4_F3_ACT`, initialized with spectrum-bounded random orthogonal factors (zero LLM knowledge).
 
-### 4.2 Bounded 8-Operator Set (No Built-In Whole-Sequence Clone)
+### 4.2 Symmetric Pre-Phase Snapshot, Direct Pair Commit & Exact 8-Op Table
 
-During a disjoint pair encounter $(i, j)$ in color phase $\phi$, cell $i$ executes its 16 slots $k = 0 \dots 15$ in order (branchless predicated evaluation), followed symmetrically by $j$ reading $i$'s **pre-phase snapshot** (eliminating order asymmetry within the pair):
+Because each 2D color phase pairs **strictly vertex-disjoint** cells $(i, j)$, WP-01 uses **symmetric pre-phase snapshots + direct pair commit** (eliminating the 256 B/cell outbox and second dispatch; outboxes are reserved for future inter-tile messaging in WP-03):
+1. **Snapshot:** Read $(a_i^{\text{pre}}, P_i^{\text{pre}}, \theta_i^{\text{pre}}, r_i^{\text{pre}})$ and $(a_j^{\text{pre}}, P_j^{\text{pre}}, \theta_j^{\text{pre}}, r_j^{\text{pre}})$ into registers.
+2. **Independent Evaluation:** Evaluate $P_i^{\text{pre}}$ (`k=0..15`) producing self activation delta $\Delta a_i^{\text{self}}$, partner diffusion flux $\Delta a_{i\to j}$, local $\theta_i$ edits, and bounded partner code-write intents $W_{i\to j}$; symmetrically evaluate $P_j^{\text{pre}}$ against $i$'s **unmodified snapshot**. Neither cell sees code edits made during the current encounter.
+   - **Affordability:** Track `r_rem = r_pre` across `k=0..15`; if `r_rem < cost(op)`, skip slot (`skipped_unaffordable++`), else deduct `cost` and execute.
+3. **Deterministic Commit & Conflict Priority:**
+   - *Activations:* Check `isfinite` **before** clamping (`!isfinite` triggers immediate `INVALID_NUMERIC` halt). Sum `a_new = a_pre + delta_self + delta_from_partner`, then clamp to `[-4.0, +4.0]` while accumulating `clipped_delta_sum += |a_new - clip(a_new)|` and `clip_count`.
+   - *Code/Params:* Incoming partner `WRITE_BLOCK4`/`WRITE_SLOT` intent overrides self `MUTATE_PARAM` on the same slot index $s$; within one cell's pass, higher slot index $k$ wins.
+   - *Resource Ledger (exact integer micro-units per encounter-epoch):*
+     $$r_i(t+1) = \min\!\Big(R_{\max},\; r_i(t) - C_{\text{exec},i}(t) - \lfloor 0.005\,r_i(t) \rfloor + I_0\Big)$$
+     with $I_0 = 20{,}000$ (`0.02`), logging exact integer `overflow_i` whenever capped at $R_{\max}$ so `sum(r(t+1)) == sum(r(t)) + sum(I_0) - sum(dissip) - sum(C_exec) - sum(overflow)` holds with **exact integer residual `0`**!
 
-| `op_id` | Mnemonic | Exact Transition | Resource Cost | Notes |
+| `op_id` | Mnemonic | Exact Transition | Cost (micro) | Notes |
 |---:|---|---|---:|---|
-| `0` | `NOP` | No state change | `0` | Decoupled from `0x00` erasure; `WRITE_BLOCK4` never defaults to zero-fill. |
-| `1` | `MIX` | $a_i[\text{dst}] \leftarrow \text{clip}((1 - |\tilde\alpha|) a_i[\text{dst}] + \tilde\alpha a_i[\text{src}] + \theta_i[\text{dst}])$ where $\tilde\alpha = \text{clip}(\alpha, -0.5, 0.5)$ | `0` | Bounded convex/signed mix. |
-| `2` | `GATE` | $a_i[\text{dst}] \leftarrow \text{clip}(a_i[\text{dst}] \cdot \sigma(\alpha \cdot a_i[\text{src}]))$ | `0` | Multiplicative contextual gating. |
-| `3` | `PROJ_LR` | $a_i \leftarrow \text{clip}(a_i + \beta \cdot \text{clip}(U_b (V_b^\top a_i) + b_b, -2, 2))$ with $\beta = \text{clip}(\alpha, -0.5, 0.5)$ | `c_proj = 0.01` | K2-compatible rank-4 transform ($b = \text{param\_idx} \bmod M$). |
-| `4` | `DIFFUSE_NBR` | $\Delta = \text{clip}(0.25\,\alpha\,(a_i[\text{src}] - a_j^{\text{snap}}[\text{dst}]), -1, 1)$; emits $-\Delta$ to $j$'s outbox, adds $+\Delta$ to $a_i[\text{src}]$ | `c_emit = 0.005` | Antisymmetric exchange; deterministic fixed-order `(N,E,S,W)` outbox reduction. |
-| `5` | `SUPPRESS` | $a_i[\text{dst}] \leftarrow a_i[\text{dst}] \cdot (1 - 0.5\,\sigma(\alpha \cdot a_i[\text{src}]))$ | `0` | Bounded inhibitory damping. |
-| `6` | `WRITE_BLOCK4` | Let `blk = (dst >> 2) & 3` (4-slot block $0..3$). If $r_i \ge 4 c_w$ AND $\text{sign}(\text{gate})\cdot a_i[\text{gate\_ch}] > 0.25$: copy 4 contiguous slots $P_j[4\text{blk}..4\text{blk}+3] \leftarrow P_i[4\text{blk}..4\text{blk}+3]$ and $\theta_j[4\text{blk}..4\text{blk}+3] \leftarrow \theta_i[4\text{blk}..4\text{blk}+3]$, $r_i \leftarrow r_i - 4 c_w$ | `4*c_w = 0.20` | **Bounded 4-slot primitive (swarm cross-critique fix D9):** avoids cross-neighbor cursor spraying; requires 4 `WRITE_BLOCK4` slots for full 16-slot copy (not a 1-op whole clone!), leaving 12 slots for signal processing. |
-| `7` | `MUTATE_PARAM` | If $r_i \ge c_m$: $\theta_i[\text{dst}] \leftarrow \text{clip}(\theta_i[\text{dst}] + 0.1\,\eta, -2, 2)$, $r_i \leftarrow r_i - c_m$ ($\eta \sim \mathcal{U}(-1,1)$ via Philox) | `c_m = 0.01` | Local continuous parameter plasticity. |
+| `0` | `NOP` | No-op | `0` | Decoupled from erasure. |
+| `1` | `MIX` | $a[\text{dst}] \mathrel{+}= 0.5\,\alpha_s\,(a[\text{src}] - a[\text{dst}]) + 0.1\,\theta[\text{dst}]$ | `0` | Bounded linear mixing. |
+| `2` | `GATE` | $a[\text{dst}] \leftarrow a[\text{dst}] \cdot \sigma(2\,\alpha_s\,a[\text{src}])$ | `0` | Multiplicative gating. |
+| `3` | `PROJ_LR` | $a \leftarrow a + \alpha_+\,U_b(V_b^\top a) + b_b$ (harmonized 1:1 with K2 ABI!) | `10,000` (`0.01`) | $b = \text{param\_idx} \bmod 8$; shared K2/F3 equation. |
+| `4` | `DIFFUSE_NBR` | **True diffusion (R2 fix):** $\Delta = 0.25\,\alpha_+\,(a_j^{\text{pre}}[\text{src}] - a_i^{\text{pre}}[\text{src}])$; adds $+\Delta$ to $i$ and $-\Delta$ to $j$ | `5,000` (`0.005`) | Attenuates differences; exact sum conservation before clamp. |
+| `5` | `SUPPRESS` | $a[\text{dst}] \leftarrow a[\text{dst}] \cdot (1 - 0.5\,\sigma(2\,\alpha_s\,a[\text{src}]))$ | `0` | Bounded inhibition. |
+| `6` | `WRITE_BLOCK4` | Let `blk = (dst >> 2) & 3`. If `r_rem >= 200,000` AND $a_i[\text{gate\_ch}] > 0.0$: emit write intent copying 4 slots `4*blk..4*blk+3` of $(P_i^{\text{pre}}, \theta_i^{\text{pre}})$ to $j$ (`mode_flag=1`: 1-slot `WRITE_SLOT`, cost `50,000`) | `200,000` (`0.20`) | **Designed block-copy primitive** (explicitly NOT BFF-like de novo full-tape copy). |
+| `7` | `MUTATE_PARAM` | If `r_rem >= 10,000`: $\theta_i[\text{dst}] \leftarrow \text{clip}(\theta_i[\text{dst}] + 0.1\,\eta, -2, 2)$, $\eta \sim \mathcal{U}(-1,1)$ | `10,000` (`0.01`) | Local continuous parameter plasticity. |
 
-### 4.3 Strict Resource Conservation & Decoupling from Activation
+### 4.3 Verified `WRITE_BLOCK4` Copying Witness & `A6` Relay Trace (R2)
 
-- **Exact Conservation Law (verified in Track A `A5`):**
-  $$\sum_{i=0}^{N-1} r_i(t+1) = \sum_{i=0}^{N-1} r_i(t) + \sum_{i=0}^{N-1} I_i(t) - \sum_{i=0}^{N-1} D_i(t) - \sum_{i=0}^{N-1} C_{\text{exec},i}(t)$$
-  where $I_i(t) = I_0 = 0.02$ is uniform baseline inflow (capped so $r_i \le R_{\max}$, excess logged as `overflow_dissipated`), $D_i(t) = \gamma_r r_i(t)$ ($\gamma_r = 0.005$) is passive dissipation, and $C_{\text{exec},i}(t)$ is the exact sum of funded `PROJ_LR`/`DIFFUSE_NBR`/`WRITE_BLOCK4`/`MUTATE_PARAM` costs.
-- **Strict Decoupling:** Activation magnitude $\|a_i\|$ **never** manufactures resource $r_i$. Every `clip` event and every non-finite guard (`!isfinite(x)`) increments atomic telemetry counters (`clip_count`, `nan_count`); any `nan_count > 0` triggers immediate `INVALID_NUMERIC` halt, and `clip_rate > 5%` flags an instability warning.
-- **Exogenous Mutation:** Independent per-slot mutation $p_{\text{mut}} = 1/4096$ flips a random field of $o_{i,k}$ or perturbs $\theta_{i,k}$; disabled in fixed-law control `B2_F3_FIXED` (where `WRITE_BLOCK4` and `MUTATE_PARAM` are also disabled).
-
----
-
-## 5. Substrate Family F2 — Register Chemistry (Designed in WP-01, Execution Deferred to WP-02)
-
-To preserve architectural diversity without overloading WP-01's 6–8h budget, `F2` is locked mathematically here for WP-02 execution:
-
-- **Local State (192 B/cell):** 64-byte executable tape $P_i \in \{0..255\}^{64}$, activation vector $a_i \in [-4, 4]^{16}$ (64 B), `CellMetaF2` (32 B: `resource`, `lineage_id`, `regs[4]`, `pc/h0/h1/flags`), and `RegionMembership` (32 B).
-- **Ephemeral Encounter Registers (reset per encounter):** $h_0, h_1 \in \{0..127\}$, $\text{pc} \in \mathbb{Z}$, byte register $R_0 \in \{0..255\}$ (initialized to `0xFF`, **not `0x00`**, to prevent EXP-0008 zero-register erasure!), float registers $F_0, F_1 \in [-4, 4]$.
-- **16-Op Core (uniformly tiled over 256 byte values with 50% `NOP` density, `0x00` is `NULL` terminator not `STORE`):**
-  `INC_H0`, `DEC_H0`, `INC_H1`, `DEC_H1`, `JZ`, `JNZ`, `LOAD_B` ($R_0 \leftarrow M[h_0]$), `STORE_B` ($M[h_1] \leftarrow R_0$, cost $c_w = 0.02$, **requires prior `LOAD_B` flag** to prevent uninitialized erasure), `INC_B`, `DEC_B`, `LOAD_A` ($F_0 \leftarrow a_{\text{pair}}[h_0 \bmod 16]$), `STORE_A` ($a_{\text{pair}}[h_1 \bmod 16] \leftarrow \text{clip}(F_0)$), `FMA_A` ($F_0 \leftarrow \text{clip}(F_0 + 0.25\,F_1)$), `MOD_GATE`, `EMIT_A` (cost $c_e = 0.005$), `NOP`.
-- **Fuel Reachability Proof ($F_{\max} = 2048$):** Minimal byte-copy loop (`LOAD_B, STORE_B, INC_H0, INC_H1, JNZ`) takes $5$ ops/byte $\times 64$ bytes $= 320$ ops (+ setup $\approx 330 \ll 2048$), proving primitive self-replication is reachable without a clone opcode.
+- **Verified 4-Block Copying Witness (`A1_F3_REP`):** With $r_i = 1.0$ (`1,000,000` micro) and $a_i[0] = 1.0 > 0.0$:
+  - Slots `0..11`: `[PROJ_LR(b=0), DIFFUSE_NBR(src=0, gain_q=255), NOP x 10]` (cost `15,000`).
+  - Slots `12..15`: `WRITE_BLOCK4(dst=0, gate_ch=0)`, `(dst=4, gate_ch=0)`, `(dst=8, gate_ch=0)`, `(dst=12, gate_ch=0)` (cost `4 × 200,000 = 800,000`).
+  - Total cost `815,000 <= 1,000,000`. Copies all 16 slots and $\theta_i$ to $j$ in 1 encounter; daughter $j$ is verified 100% functional on a second partner.
+- **Exact `A6` Sensor→Relay→Actuator Trace (4-Phase von Neumann, No Torus Bypass):**
+  - $32 \times 32$ grid with open-boundary mask on column $x=31$ (prevents torus wraparound bypass). Relay chain `(0,0) -> (1,0) -> (2,0)` runs `DIFFUSE_NBR(src=0, gain_q=255)` ($\alpha_+ = 1.0$).
+  - Balanced held-out binary stimulus $s \in \{-2.0, +2.0\}$ injected at `(0,0)` channel 0 (`t=0`, cleared elsewhere):
+    - Phase `E-even`: $a_{(1,0)}[0] = 0.25 \cdot s = \pm 0.50$.
+    - Phase `E-odd`: $a_{(2,0)}[0] = 0.25 \cdot (\pm 0.50) = \pm 0.125$, exceeding actuator threshold $|\theta_{\text{act}}| = 0.05$ at exact causal latency **2 phases** (exact attenuation `1/16`, `100%` sign match).
+  - **Negative Controls (R2 fix):** (a) **Zero-input ($s=0$):** verify `false_activation_rate == 0%` (`|a_(2,0)[0]| < 0.05`, NOT "50% accuracy vs zero"); (b) **Severed relay (`NOP` at `(1,0)`):** verify `|a_(2,0)[0]| == 0.0` (`0%` stimulus-linked activation).
 
 ---
 
-## 6. Base C — Overlapping Rhythmic Fields (Forward-Compatible WP-01 Layout)
+## 5. Provisional Future Candidates (Not Locked in WP-01)
 
-WP-01 does **not** run adaptive overlapping rhythms (deferred to WP-03), but enforces **unique physical ownership** from day one so WP-03 requires zero state-schema rewrite:
-
-- Each cell $i$ has **one authoritative physical owner** (`CellState[i]`).
-- Up to $M_{\max} = 4$ logical regions may overlap cell $i$ via static `region_id[4]` and membership weights $q_{ir} \in [0, 1]$ (e.g., overlapping $8 \times 8$ windows with stride $4$ on the $256 \times 256$ torus).
-- Logical overlap between regions $r, s$ is precomputed over sparse adjacency ($\deg \le 8$):
-  $$O_{rs} = \begin{cases} \dfrac{\sum_i \min(q_{ir}, q_{is})}{\sum_i \max(q_{ir}, q_{is})} & \text{if } \sum_i \max(q_{ir}, q_{is}) > 0, \\ 0 & \text{otherwise.} \end{cases}$$
-- **Strict Non-Duplication Invariant (verified in `A5`):** Overlapping membership $q_{ir}$ grants **read views only**; resource inflow $I_i(t)$, execution fuel, and write commits belong exclusively to cell $i$'s physical owner. In WP-03, each region $r$ carries a local beat clock $\phi_r(t)$ distinct from pairwise exchange hazard $\lambda_{rs} = \text{clip}(\lambda_0 + k O_{rs}, 0, \lambda_{\max}) \cdot f_{\text{mod}}(m_r, m_s)$.
-
----
-
-## 7. Minimal Activation / Sensorimotor Positive Control Fixture (`A6`)
-
-To verify that F3's activation and operator machinery can express causal sensor→operator→actuator mapping (without claiming spontaneous emergence):
-
-- **Fixture `A6_F3_SENSOR_ACTUATOR` (Track A):** A $32 \times 32$ F3 grid with a 4-cell sensor strip ($x=0$, injected stimulus $s_t \in \{-1, +1\}$ on channel $0$) and a 4-cell actuator strip ($x=3$, reading channel $1$ sign as binary action $y_t \in \{-1, +1\}$).
-- **Positive Control:** Seed a hand-constructed 3-op relay program (`DIFFUSE_NBR` along $+x$ + `MIX` channel $0 \to 1$) across $x \in \{0,1,2,3\}$. Pass criterion: actuator matches delayed stimulus $y_{t+4} = s_t$ with $> 95\%$ accuracy over 200 steps.
-- **Negative Controls:** (a) Disconnected actuator (`DIFFUSE_NBR` severed at $x=2$), (b) zero-input stimulus ($s_t = 0$). Pass criterion: both stay at chance ($50\% \pm 5\%$), proving zero hidden sensor→actuator leakage.
-
----
-
-## 8. Observability: Separating Erasure, Hashing, Copying, and Function
-
-1. **Lineage IDs vs. Tape/Program Hashes:** Hash equality (`blake3(T_i)`) is **not** causal replication (identical all-zero tapes share one hash). Every `WRITE_OP` / BFF `.` `,` commit tracks causal byte/slot transfer provenance (`bytes_copied_from_partner`, `nonzero_bytes_copied`). A **causal copy witness** requires $\ge 75\%$ non-zero byte/slot transfer from partner $i$ into $j$ in a single encounter (F1) or across tracked cursor cycles (F3).
-2. **Effective Edit Decomposition:** Decompose every changed byte/slot into `erase_to_zero`, `copy_motif`, and `other_mutation` so zero-poisoning cannot masquerade as high evolutionary activity.
-3. **Isolated Functional Fingerprints (Read-Only):** At checkpoints, sample $K=256$ cells and evaluate each program in an isolated sandbox (zero effect on live soup) on $M=8$ standardized orthogonal probe tapes (F1) or probe vectors $x^{(1..8)} \in \mathbb{R}^{16}$ (F3). Measure output displacement $\|\Delta a\|_2$, effective rank, and input-conditional variance to separate inert replicators from nontrivial signal processors.
+- **F2 (Register Chemistry):** Deferred to WP-02 as a **provisional candidate** (jump targets, register-load/store funding, and opcode alphabet remain open for WP-02 design rather than locked here).
+- **Base C (Overlapping Rhythmic Fields):** Static overlap conservation (`A5`) tests unique physical ownership on one candidate layout ($M_{\max}=4$ windows); dynamic membership $q_{ir}$, independent beat clocks $\phi_r(t)$, pairwise exchange hazards $\lambda_{rs}$, and sparse adjacency remain open hypotheses for WP-03.

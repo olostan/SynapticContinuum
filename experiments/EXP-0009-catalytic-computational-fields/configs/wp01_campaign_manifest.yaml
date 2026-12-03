@@ -1,5 +1,5 @@
-# EXP-0009 (C3-F) WP-01 Proposed Campaign Manifest (DESIGN ONLY — NOT AUTHORIZED TO RUN)
-schema_version: 1
+# EXP-0009 (C3-F) WP-01 Proposed Campaign Manifest (Rev 2 — DESIGN ONLY / NOT AUTHORIZED TO RUN)
+schema_version: 2
 experiment: EXP-0009
 work_package: WP-01
 status: DESIGN_ONLY_NOT_RUN
@@ -20,8 +20,7 @@ host:
   metal_toolchain_mode: runtime_objc_newLibraryWithSource
   metal_math_mode: MTLMathModeSafe
   metal_fp_functions: MTLMathFloatingPointFunctionsPrecise
-  cpu_crossover_min_n: 65536
-  cpu_crossover_min_speedup: 3.0
+  backend_selection_policy: fastest_correct_sustained_retain_metal_metrics
 
 shared_abi:
   tape_bytes: 64
@@ -30,183 +29,239 @@ shared_abi:
   f3_slots: 16
   f3_rank: 4
   f3_bank_ops: 8
+  f3_op_bytes_fp16: 304
+  f3_resource_units: int32_micro_1e6
+  f3_r_init_micro: 1000000
+  f3_r_max_micro: 4000000
+  f3_inflow_micro: 20000
+  f3_dissipation_permille: 5
+  f3_write_block4_cost_micro: 200000
+  f3_write_slot_cost_micro: 50000
+  f3_proj_lr_cost_micro: 10000
+  f3_diffuse_cost_micro: 5000
+  f3_mutate_param_cost_micro: 10000
   clip_rate_warning_threshold: 0.05
-  conservation_tol_fp32_vs_fp64: 1.0e-5
+  conservation_exact_int64_residual: 0
 
 seeds:
-  primary_root_seeds: [101, 103, 107, 109, 113, 127]
+  primary_deep_seeds: [101, 103]
+  primary_replicate_seeds: [107, 109, 113, 127]
+  broad_init_disjoint_seeds: [201, 203, 207, 209, 213, 227]
   reserve_root_seeds: [131, 137, 139, 149, 151, 157]
-  rng_algorithm: philox_4x32_10
+  rng_upstream_ref: splitmix64_cubff_exact
+  rng_derivatives: philox_4x32_10_domain_separated
 
 budget:
-  nominal_wall_hours: 7.0
-  hard_cap_wall_hours: 8.0
-  preflight_track_a_minutes: 30
-  simulation_minutes: 360
-  analysis_reserve_minutes: 30
+  implementation_and_track_a: separate_pre_campaign_authorization
+  track_b_nominal_wall_hours: 7.0
+  track_b_hard_cap_wall_hours: 8.0
+  track_b_simulation_minutes: 360
+  track_b_analysis_reserve_minutes: 60
   simulation_shares:
-    broad_exploration: 0.15
+    broad_and_controls: 0.15
     protected_deep_lifetimes: 0.70
     diagnostic_interventions: 0.15
   cmdbuf_target_ms: [50, 150]
   max_inflight_cmdbufs: 2
 
+exposure_normalization:
+  unit: normalized_encounter_epoch   # 1 disjoint pair per cell (N/2 encounters, 1 mutation pass)
+  f1_spatial_phases_per_encounter_epoch: 1
+  f1_migration_hazard_unit: per_encounter_epoch
+
 stop_policy:
   stop_on_stagnation: false
   valid_stop_reasons:
-    - certified_absorbing_core   # mu == 0 only
-    - proven_physical_cycle      # mu == 0, deterministic schedule only
-    - invalid_numeric
+    - certified_absorbing_core   # requires mu==0, p_mig==0, input==0, scheduler closure
+    - proven_physical_cycle      # requires mu==0, p_mig==0, deterministic schedule, full causal-state equality
+    - invalid_numeric            # separate from biological extinction
     - resource_limit
     - administrative_deadline
 
 track_a_fixtures:
   - id: A1_BFF_KNOWN_REP
     required_pass: true
-    parity: bit_exact
+    heads_steps: 370
+    noheads_steps: 508
+    f3_write_block4_cost_micro: 815000
   - id: A2_FUEL_EXHAUST
     required_pass: true
-    parity: bit_exact
+    fuel: 8192
   - id: A3_POISON_RECOVER
     required_pass: true
-    parity: bit_exact
+    include_unseeded_controls: true
   - id: A4_DISJOINT_WRITE_RACE
     required_pass: true
     tile_sizes: [64, 128, 256]
   - id: A5_CONSERVATION_LEDGER
     required_pass: true
-    max_abs_residual: 1.0e-5
+    exact_int64_residual: 0
   - id: A6_F3_SENSOR_ACTUATOR
     required_pass: true
-    min_positive_acc: 0.95
+    open_boundary_no_torus_bypass: true
+    expected_latency_phases: 2
+    zero_input_false_activation_max: 0.0
   - id: A7_CHECKPOINT_MONITOR_PARITY
     required_pass: true
+    same_backend_restart_parity: bit_exact
 
 track_b_arms:
   - id: B1_F1_INIT
-    phase: broad_exploration
+    phase: broad_and_controls
     substrate: F1
     variants: [bff_heads, bff_noheads]
-    topology: well_mixed_feistel
+    pairing: cubff_fisher_yates_splitmix64
     n_cells: 65536
+    scale_label: half_scale_vs_cubff_131072
     fuel: 8192
-    mutation_prob: 0.000244140625   # 1/4096
-    n_seeds: 6
-    wall_minutes: 27
+    mutation_prob: 0.000244140625
+    seeds: [201, 203, 207, 209, 213, 227]
+    wall_minutes: 18
 
   - id: B2_F3_FIXED
-    phase: broad_exploration
+    phase: broad_and_controls
     substrate: F3
     mutable_ops: false
-    topology: torus_2d_256x256
+    topology: torus_2d_vn_256x256
     n_cells: 65536
     mutation_prob: 0.0
-    n_seeds: 6
-    wall_minutes: 27
+    seeds: [101, 103, 107, 109, 113, 127]
+    matched_encounter_epochs_to: D4_F3_ACT
+    wall_minutes: 12
 
-  - id: D1_F1_WM
-    phase: protected_deep_lifetimes
+  - id: B3_F1_MU0
+    phase: broad_and_controls
     substrate: F1
     variant: bff_heads
-    topology: well_mixed_feistel
+    topology: torus_2d_moore_256x256
+    migration_prob_per_encounter_epoch: 0.01
+    n_cells: 65536
+    fuel: 8192
+    mutation_prob: 0.0
+    seeds: [101, 103, 107, 109, 113, 127]
+    wall_minutes: 12
+
+  - id: B4_F1_NOMIG
+    phase: broad_and_controls
+    substrate: F1
+    variant: bff_heads
+    topology: torus_2d_moore_256x256
+    migration_prob_per_encounter_epoch: 0.0
     n_cells: 65536
     fuel: 8192
     mutation_prob: 0.000244140625
-    n_seeds: 6
-    wall_minutes: 63
+    seeds: [101, 103, 107, 109, 113, 127]
+    wall_minutes: 12
+
+  - id: D1_F1_CUBFF_REF
+    phase: protected_deep_lifetimes
+    substrate: F1
+    variant: bff_heads
+    pairing: cubff_fisher_yates_splitmix64
+    n_cells: 65536
+    scale_label: half_scale_vs_cubff_131072
+    fuel: 8192
+    mutation_prob: 0.000244140625
+    deep_seeds: [101, 103]
+    deep_minutes_per_root: 45
+    wall_minutes: 90
 
   - id: D2_F1_SP
     phase: protected_deep_lifetimes
     substrate: F1
     variant: bff_heads
     topology: torus_2d_moore_256x256
-    migration_prob: 0.01
+    migration_prob_per_encounter_epoch: 0.01
     n_cells: 65536
     fuel: 8192
     mutation_prob: 0.000244140625
-    n_seeds: 6
-    wall_minutes: 63
-
-  - id: D3_F1_MU0
-    phase: protected_deep_lifetimes
-    substrate: F1
-    variant: bff_heads
-    topology: torus_2d_moore_256x256
-    migration_prob: 0.01
-    n_cells: 65536
-    fuel: 8192
-    mutation_prob: 0.0
-    n_seeds: 6
-    wall_minutes: 63
+    deep_seeds: [101, 103]
+    deep_minutes_per_root: 45
+    wall_minutes: 90
 
   - id: D4_F3_ACT
     phase: protected_deep_lifetimes
     substrate: F3
     mutable_ops: true
     copy_primitive: WRITE_BLOCK4
+    commit_mode: symmetric_snapshot_direct_pair_commit
     topology: torus_2d_vn_256x256
     n_cells: 65536
     mutation_prob: 0.000244140625
-    inflow_i0: 0.02
-    dissipation_gamma: 0.005
-    write_block4_cost: 0.20
-    proj_lr_cost: 0.01
-    emit_cost: 0.005
-    n_seeds: 6
-    wall_minutes: 63
+    deep_seeds: [101]
+    deep_minutes_per_root: 45
+    replicate_seeds: [103, 107, 109]
+    replicate_minutes_per_root: 9
+    wall_minutes: 72
 
   - id: I1_MU_TOGGLE
     phase: diagnostic_interventions
-    source_arms: [D2_F1_SP, D3_F1_MU0]
-    n_paired_checkpoints: 6
+    source_arm: D2_F1_SP
+    fixed_checkpoint_minutes: 22.5
+    include_sham_clone: true
+    fallback_if_no_takeover: run_at_fixed_checkpoint
     wall_minutes: 18
 
   - id: I2_SPATIAL_SCRAMBLE
     phase: diagnostic_interventions
-    source_arms: [D2_F1_SP]
-    n_paired_checkpoints: 6
+    source_arm: D2_F1_SP
+    fixed_checkpoint_minutes: 22.5
+    include_sham_clone: true
+    fallback_if_no_takeover: run_at_fixed_checkpoint
     wall_minutes: 18
 
   - id: I3_F3_ACT_CLAMP
     phase: diagnostic_interventions
-    source_arms: [D4_F3_ACT]
-    n_paired_checkpoints: 6
+    source_arm: D4_F3_ACT
+    fixed_checkpoint_minutes: 22.5
+    include_sham_clone: true
+    include_readonly_functional_probes: true
     wall_minutes: 18
 
 k2_inheritance_pilot:
   concurrent_with_gpu_campaign: false
+  schedule_priority: immediate_independent_next_slot
   estimated_wall_hours: [2.5, 3.5]
   allow_model_downloads: false
+  relations_wp01: [PUSH_MOVABLE, FIXED_VS_MOVABLE]
   models:
     primary:
       id: mlx-community/Qwen3.5-27B-4bit
+      snapshot_hash: 45797d2985a12c55e6473686e9ea91b95e959553
       extraction_modes: [K2-distill, K2-FD-LRE]
       candidate_layers: [32, 42, 48, 54]
     bf16_contrast:
       id: Qwen/Qwen3-0.6B
-      extraction_modes: [K2-LRE, K2-distill]
+      snapshot_hash: c1899de289a04d12100db370d81485cdf75e47ca
+      extraction_modes: [K2-LRE-autograd, K2-FD-LRE, K2-distill]
       candidate_layers: [14, 18, 21, 24]
-  world:
-    grid: [5, 5]
-    train_shots: [16, 32]
-    val_transitions: 64
-    test_novel_entity_scenarios_min: 20
-    counterfactual_retention_gap_steps: 200
+  representation:
+    symmetric_across_all_arms: true
+    input_dim: 16
+    sub_arms: [S1_frozen_entity_encoder, S2_noisy_physical_cues]
+    unified_f3_abi_equation: "y = clip(x + alpha_pos * U(V^T x) + b, -4.0, 4.0)"
+  online_correction:
+    teacher_absent: true
+    update_rule: straight_through_delta_rule
+    learning_rate: 0.05
+    grad_clip_l2: 1.0
+    counterfactual_episodes_T: 100
+    distractor_gap_episodes: 50
+    hard_activation_resets: 2
   controls:
     - C_rand_unstruct
     - C_rand_spec
     - C_perm_align
+    - C_bridge_only
     - C_scratch
     - C_handcrafted
     - C_frozen_k2
     - C_teacher_upper
-  pre_integration_gate:
-    min_seeds: 6
-    min_scenarios: 20
-    alpha: 0.05
-    test: paired_wilcoxon
-    must_beat: [C_perm_align, C_rand_spec, C_scratch]
-    must_beat_counterfactual: C_frozen_k2
+  evaluation:
+    extraction_seeds: 6
+    held_out_scenarios: 20
+    aggregation: hierarchical_seed_level_mean_over_scenarios
+    report: effect_sizes_bootstrap_95ci_per_scenario_distribution
 
 artifacts:
   external_root: "$SC_ARTIFACT_ROOT/EXP-0009/<run-id>/"
