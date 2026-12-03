@@ -1,7 +1,7 @@
 {
   "gate": "T0_HARD_PREFLIGHT",
   "all_passed": true,
-  "elapsed_sec": 4.79573,
+  "elapsed_sec": 4.53777,
   "checks": [
     {"name":"T0.1a_SEPRS_analytic_and_pool_parity","passed":true,"detail":"hazard_clock_err=1.32421e-12 pool_O1_vs_ON_err=2.77556e-17 norm0_ok=1"},
     {"name":"T0.1b_HPF_gradient_flow_Lyapunov","passed":true,"detail":"PI_2node_F: 0.0021908->7.50059e-05 (mono=1), rand16_F: 1.91456->0.0779249 (mono=1)"},

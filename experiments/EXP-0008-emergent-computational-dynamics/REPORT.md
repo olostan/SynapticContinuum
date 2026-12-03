@@ -1,6 +1,8 @@
 # EXP-0008 — `WP-OVERNIGHT-01` Execution Report (Revised After PI Execution Review)
 
-**Status:** `EXECUTED (INITIAL EXPLORATORY RUN PRESERVED) — READY FOR SCIENTIFIC REVIEW`  
+> **Follow-Up Executed (`2026-12-03`):** The authorized 6.20h `WP-FOLLOWUP-02` campaign (`20261203T1615Z-m5pro-wp02`, `74.389` w-h, `33.05% / 33.03% / 33.92%` shares, `0` errors) is reported in **[WP_FOLLOWUP_02_REPORT.md](WP_FOLLOWUP_02_REPORT.md)**. All `WP-OVERNIGHT-01` evidence below is preserved untouched.
+
+**Status:** `EXECUTED (INITIAL EXPLORATORY RUN PRESERVED) — FOLLOW-UP WP-FOLLOWUP-02 COMPLETE`  
 **Run ID:** `20261203T1058Z-m5pro-wp01`  
 **Branch:** `experiment/exp-0008-overnight-native`  
 **Base Commit:** `b681069bc8e05925aaaa8451bf4c47f320c6d648` (`main`, PR #24 merged)  
