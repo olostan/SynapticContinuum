@@ -74,6 +74,12 @@ When proposing the semantic inheritance branch in [THEORY.md](THEORY.md), separa
 
 Compare scratch learning, teacher-only consultation, shuffled/random/capacity-matched representations, baseline retrieval, ordinary recurrent or explicit belief models, and (when relevant) teacher removal/model swap and distillation-only evaluation. Measure acquired novel relations, counterevidence update, belief calibration, bias toward offered hypotheses, false associations and computational cost. Test *semantic description of feelings* separately from *causal modulation of actual student dynamics*. Neither decodability nor adaptation alone proves feeling, consciousness, or a new general learning substrate.
 
+## Retrieval / agentic baseline design checks (2026-12-02)
+
+For the E12 extension in [ATLAS.md](ATLAS.md), preregister passive, state-dependent and reciprocal-retrieval conditions with *equal access* to cue data, memory capacity, elapsed time and compute. Independently manipulate (1) partial cue overlap, (2) retrieval outcome or stored episode, (3) modulatory/context state, and (4) feedback/learning gates. Measure not just immediate recall but downstream retrieval, predictions, behavior, retention, calibration, false completion and cost. Include context-conditioned similarity retrieval, memory/RAG + learned controller, associative memory, ordinary recurrent/SSM models and explicit event-driven agents as strong baselines. Report cases where a simpler system captures the effect.
+
+A purported new latent-influence mechanism must have observable counterfactual dependence: an intermediate-state ablation or transplant, matched/sham control, fixed external events/explicit messages and nontrivial downstream effect. A readable retrospective chain, a successful RAG answer, or a continuously looping task manager alone does not demonstrate the candidate theory. Do not promote this alignment to an authorized experiment or alter earlier findings.
+
 ## Candidate-theory experimental safeguards (2026-10-30)
 
 The new [THEORY.md](THEORY.md) is **not** an experiment specification. If evaluating parallel/convergent prediction, heterogeneous tempo, retrospective attribution, modulation or dormant-memory reactivation, preregister:

@@ -51,7 +51,13 @@ A single correct prediction, a promptless sentence, complex oscillation, a graph
 
 **Q19: Semantic interface and knowledge transfer.** How do occasional LLM advice, pretrained embeddings/hidden states, bidirectional learned adapters, reused pretrained blocks and separately distilled students compare under matched information, compute and grounding? Which survive teacher removal or model swap, and which are legitimately hybrid?
 
-## C. Mechanism families: candidates, not priorities## C. Mechanism families: candidates, not priorities
+**Q20: Retrieval as state-changing computation.** What difference, if any, arises between passive retrieval, state-conditioned selection and reciprocal retrieval/modulation when information, memory capacity, compute and feedback availability are matched? Can independently manipulated retrieval and modulatory state change later predictions and learning beyond the retrieved item's immediate informational content? Which outcomes are already explained by ordinary RAG plus state, recurrent models or learned feedback gates?
+
+**Q21: Cross-context pattern completion and reconstruction.** Can partially shared sensory structure reactivate previously learned experiences across changed contexts and long delays, without pretrained human labels or timestamp leakage? Which model variants reconstruct correctly, generalize, conflate similar episodes or invent false details? Do sensory similarity, context, salience and elapsed time contribute independently?
+
+**Q22: Beyond event-driven agent orchestration.** What observable result distinguishes a latent influence with no explicit task/message identity from multi-agent DAGs, background jobs, event loops, durable queues and ordinary agent memory? Can an intervention on a distributed weak state alter future learning or retrieval when external input, emitted messages and explicit task history are fixed? If strong conventional agentic architectures pass, revise—not redefine—the hypothesis.
+
+## C. Mechanism families: candidates, not priorities
 
 | Family | Potential role | Strongest caution / baseline |
 | --- | --- | --- |
@@ -77,7 +83,7 @@ A hybrid may combine complementary mechanisms, but complexity is a cost requirin
 | Pretrained embeddings, hidden-state interfaces, SAE features | Reuses distributed conceptual structure for partial matches without requiring words as internal units | Similarity is not reliable causal structure; context dependence, model-specific geometry and leakage |
 | Learned semantic bridge, teacher distillation, frozen/partial pretrained blocks | Transfers relational priors or neural computation into a local persistent learner | Student can merely imitate outputs, collapse under model swap, or fail to update under direct counterevidence |
 
-## D. Candidate synthesis — a design *lens* only## D. Candidate synthesis — a design *lens* only
+## D. Candidate synthesis — a design *lens* only
 
 At time t we may think abstractly of:
 - X(t): distributed and context-dependent internal activity, multiple time scales;
@@ -127,6 +133,17 @@ Each of these is an experimental *question*, not an authorized new EXP campaign.
 **E16 Knowing versus modulation:** Control access to the same semantic descriptions (e.g. consequences of an unstable object) while independently manipulating learned or imposed modulation of propagation, inhibition, temporal retention, recall, plasticity and action. Test whether interpreting an emotion/urgency label predicts actual future dynamics and whether learned regulation emerges without labels; include direct sensory routes, fake danger, habituation, recovery and false-alarm controls.
 
 **E17 Four-level pretrained interface + optional distillation:** Factor out L1 advisor, L2 frozen embedding/hidden-state features, L3 learned bridge and L4 reused frozen/adapted blocks, with an independently distilled small student variant. Match information availability and resource costs, evaluate under teacher disconnection/model swap and deliberately conflicting experience, and track whether the student learns its own new relations. Start with L1/L2, not all combinations at once. No result from this design implies feelings or autonomy.
+
+**E12 extension — cross-context and reciprocal retrieval (do not spawn a redundant EXP):** Build on E12's existing dormant-cue test. Train several partially overlapping experiences, vary sensory overlap, delay, context and internal state, and interpose distracting experiences. Compare:
+(a) fixed similarity/index or episodic retrieval plus a downstream policy;
+(b) context-conditioned retrieval without state feedback;
+(c) state-updating retrieved content with fixed feedback;
+(d) learned reciprocal retrieval/modulation;
+(e) GRU/SSM and associative/Hopfield memory with comparable capacity, context and elapsed-time access;
+(f) memory-shuffled and modulator-transplanted ablations.
+Measure same-cue retrieval selection under changed state, *later* retrieval after a controlled first recall, predictive improvement and new generalization, confabulation, teacher/decoder leakage, cost and recovery from incorrect memory. Use interventions swapping only retrieved content while preserving immediate observation, and swapping only m while preserving cue and stored history. Pre-register a null result if (a) or (e) equals the elaborate mechanism.
+
+**E18 latent-influence vs explicit-event control (future candidate):** Compare a distributed learner with a strong event-driven agentic controller possessing equivalent persistent memory, callbacks, scheduled/background tasks, working context, compute and tools. Keep observations and emitted messages fixed while intervening on a latent unreported trace; report whether later state/action changes require the trace or are fully reconstructible from the explicit task/event history. Do not presume the two architectures are disjoint: an agentic controller may contain learned latent state.
 
 ### Candidate order, not approved execution
 
