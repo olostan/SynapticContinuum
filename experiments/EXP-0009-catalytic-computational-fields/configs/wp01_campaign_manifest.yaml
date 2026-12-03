@@ -1,0 +1,214 @@
+# EXP-0009 (C3-F) WP-01 Proposed Campaign Manifest (DESIGN ONLY — NOT AUTHORIZED TO RUN)
+schema_version: 1
+experiment: EXP-0009
+work_package: WP-01
+status: DESIGN_ONLY_NOT_RUN
+branch: research/exp-0009-c3f
+
+provenance:
+  cubff_repo: paradigms-of-intelligence/cubff
+  cubff_commit: f212e849027c98fcf4b242eccfb5fed435223e23
+  cubff_license: Apache-2.0
+  require_clean_git_before_run: true
+
+host:
+  discovered_device: Apple M5 Pro
+  gpu_architecture: applegpu_g17s
+  gpu_cores: 20
+  cpu_cores: 18
+  unified_memory_gib: 64
+  metal_toolchain_mode: runtime_objc_newLibraryWithSource
+  metal_math_mode: MTLMathModeSafe
+  metal_fp_functions: MTLMathFloatingPointFunctionsPrecise
+  cpu_crossover_min_n: 65536
+  cpu_crossover_min_speedup: 3.0
+
+shared_abi:
+  tape_bytes: 64
+  act_dim: 16
+  act_bound: 4.0
+  f3_slots: 16
+  f3_rank: 4
+  f3_bank_ops: 8
+  clip_rate_warning_threshold: 0.05
+  conservation_tol_fp32_vs_fp64: 1.0e-5
+
+seeds:
+  primary_root_seeds: [101, 103, 107, 109, 113, 127]
+  reserve_root_seeds: [131, 137, 139, 149, 151, 157]
+  rng_algorithm: philox_4x32_10
+
+budget:
+  nominal_wall_hours: 7.0
+  hard_cap_wall_hours: 8.0
+  preflight_track_a_minutes: 30
+  simulation_minutes: 360
+  analysis_reserve_minutes: 30
+  simulation_shares:
+    broad_exploration: 0.15
+    protected_deep_lifetimes: 0.70
+    diagnostic_interventions: 0.15
+  cmdbuf_target_ms: [50, 150]
+  max_inflight_cmdbufs: 2
+
+stop_policy:
+  stop_on_stagnation: false
+  valid_stop_reasons:
+    - certified_absorbing_core   # mu == 0 only
+    - proven_physical_cycle      # mu == 0, deterministic schedule only
+    - invalid_numeric
+    - resource_limit
+    - administrative_deadline
+
+track_a_fixtures:
+  - id: A1_BFF_KNOWN_REP
+    required_pass: true
+    parity: bit_exact
+  - id: A2_FUEL_EXHAUST
+    required_pass: true
+    parity: bit_exact
+  - id: A3_POISON_RECOVER
+    required_pass: true
+    parity: bit_exact
+  - id: A4_DISJOINT_WRITE_RACE
+    required_pass: true
+    tile_sizes: [64, 128, 256]
+  - id: A5_CONSERVATION_LEDGER
+    required_pass: true
+    max_abs_residual: 1.0e-5
+  - id: A6_F3_SENSOR_ACTUATOR
+    required_pass: true
+    min_positive_acc: 0.95
+  - id: A7_CHECKPOINT_MONITOR_PARITY
+    required_pass: true
+
+track_b_arms:
+  - id: B1_F1_INIT
+    phase: broad_exploration
+    substrate: F1
+    variants: [bff_heads, bff_noheads]
+    topology: well_mixed_feistel
+    n_cells: 65536
+    fuel: 8192
+    mutation_prob: 0.000244140625   # 1/4096
+    n_seeds: 6
+    wall_minutes: 27
+
+  - id: B2_F3_FIXED
+    phase: broad_exploration
+    substrate: F3
+    mutable_ops: false
+    topology: torus_2d_256x256
+    n_cells: 65536
+    mutation_prob: 0.0
+    n_seeds: 6
+    wall_minutes: 27
+
+  - id: D1_F1_WM
+    phase: protected_deep_lifetimes
+    substrate: F1
+    variant: bff_heads
+    topology: well_mixed_feistel
+    n_cells: 65536
+    fuel: 8192
+    mutation_prob: 0.000244140625
+    n_seeds: 6
+    wall_minutes: 63
+
+  - id: D2_F1_SP
+    phase: protected_deep_lifetimes
+    substrate: F1
+    variant: bff_heads
+    topology: torus_2d_moore_256x256
+    migration_prob: 0.01
+    n_cells: 65536
+    fuel: 8192
+    mutation_prob: 0.000244140625
+    n_seeds: 6
+    wall_minutes: 63
+
+  - id: D3_F1_MU0
+    phase: protected_deep_lifetimes
+    substrate: F1
+    variant: bff_heads
+    topology: torus_2d_moore_256x256
+    migration_prob: 0.01
+    n_cells: 65536
+    fuel: 8192
+    mutation_prob: 0.0
+    n_seeds: 6
+    wall_minutes: 63
+
+  - id: D4_F3_ACT
+    phase: protected_deep_lifetimes
+    substrate: F3
+    mutable_ops: true
+    copy_primitive: WRITE_BLOCK4
+    topology: torus_2d_vn_256x256
+    n_cells: 65536
+    mutation_prob: 0.000244140625
+    inflow_i0: 0.02
+    dissipation_gamma: 0.005
+    write_block4_cost: 0.20
+    proj_lr_cost: 0.01
+    emit_cost: 0.005
+    n_seeds: 6
+    wall_minutes: 63
+
+  - id: I1_MU_TOGGLE
+    phase: diagnostic_interventions
+    source_arms: [D2_F1_SP, D3_F1_MU0]
+    n_paired_checkpoints: 6
+    wall_minutes: 18
+
+  - id: I2_SPATIAL_SCRAMBLE
+    phase: diagnostic_interventions
+    source_arms: [D2_F1_SP]
+    n_paired_checkpoints: 6
+    wall_minutes: 18
+
+  - id: I3_F3_ACT_CLAMP
+    phase: diagnostic_interventions
+    source_arms: [D4_F3_ACT]
+    n_paired_checkpoints: 6
+    wall_minutes: 18
+
+k2_inheritance_pilot:
+  concurrent_with_gpu_campaign: false
+  estimated_wall_hours: [2.5, 3.5]
+  allow_model_downloads: false
+  models:
+    primary:
+      id: mlx-community/Qwen3.5-27B-4bit
+      extraction_modes: [K2-distill, K2-FD-LRE]
+      candidate_layers: [32, 42, 48, 54]
+    bf16_contrast:
+      id: Qwen/Qwen3-0.6B
+      extraction_modes: [K2-LRE, K2-distill]
+      candidate_layers: [14, 18, 21, 24]
+  world:
+    grid: [5, 5]
+    train_shots: [16, 32]
+    val_transitions: 64
+    test_novel_entity_scenarios_min: 20
+    counterfactual_retention_gap_steps: 200
+  controls:
+    - C_rand_unstruct
+    - C_rand_spec
+    - C_perm_align
+    - C_scratch
+    - C_handcrafted
+    - C_frozen_k2
+    - C_teacher_upper
+  pre_integration_gate:
+    min_seeds: 6
+    min_scenarios: 20
+    alpha: 0.05
+    test: paired_wilcoxon
+    must_beat: [C_perm_align, C_rand_spec, C_scratch]
+    must_beat_counterfactual: C_frozen_k2
+
+artifacts:
+  external_root: "$SC_ARTIFACT_ROOT/EXP-0009/<run-id>/"
+  max_git_file_mib: 1.0
+  max_git_run_mib: 5.0
