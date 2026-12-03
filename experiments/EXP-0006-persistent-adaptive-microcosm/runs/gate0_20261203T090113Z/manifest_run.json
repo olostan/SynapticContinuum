@@ -1,0 +1,41 @@
+{
+  "cli_command": "experiments/EXP-0006-persistent-adaptive-microcosm/src/run_gate0.py --config experiments/EXP-0006-persistent-adaptive-microcosm/configs/gate0_sanity.yaml",
+  "config_path": "experiments/EXP-0006-persistent-adaptive-microcosm/configs/gate0_sanity.yaml",
+  "config_sha256": "7cc47424c5ae77898615ab06c454b75d2ff10a6b173c21179a5fe74f2e66a9fc",
+  "environment": {
+    "mlx": "0.32.4",
+    "numpy": "2.4.6",
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.11.15"
+  },
+  "external_checkpoint_sha256": {
+    "/Users/olostan/sc_artifacts/EXP-0006/gate0_20261203T090113Z/seed_101_runner_checkpoint.json": "f34231caa12bf8680354e69f3413c23e5477bfaf7fa1d9af6cd98079a82d62df",
+    "/Users/olostan/sc_artifacts/EXP-0006/gate0_20261203T090113Z/seed_103_runner_checkpoint.json": "7bc41603f2b54d48ce79c3350cff0f564740cd5bf67e2a338e8dad4ae577d8bf",
+    "/Users/olostan/sc_artifacts/EXP-0006/gate0_20261203T090113Z/seed_107_runner_checkpoint.json": "8f2ba360daec3e35e5ce36ceb5ca7c50e06777adede9c6cd2337a1c30ed1807f"
+  },
+  "git_dirty": false,
+  "git_sha": "fc2ac0cf188fb9e2425afe5459a2f5cfd1cf72de",
+  "paired_eval_hashes": {
+    "train_unseen_seed_101": "fb8b841f9c279dd5b61f1d7bb06c1063339e31de05255f17438b05def65511ee",
+    "train_unseen_seed_103": "c258fea65b3d2d112027c1eb1374ff6ca4e68a03885958fabf2a42c3a785461c",
+    "train_unseen_seed_107": "43b0ccfa5a1ba9444aee8b42ce0c410bf3dac38e3f3e940bd90367fcacc35404",
+    "validation_seed_101": "892f606264e6a92bb84c5b02043cf447308f7eea1503fd354e8bb59773e5d284",
+    "validation_seed_103": "a4220367b8c995138564d0adc8ff060a9cd4d153c0c9de787d86dc86030e80df",
+    "validation_seed_107": "e0169192f4414462f12a13d16290266ed9098cb5734a805b34ffcee9e30177a0"
+  },
+  "per_seed_layer3_obs_sha256": {
+    "101": "2b19e70c952bf2cd4f78a7bc130fe3f587815891d07262464f31deb01449909e",
+    "103": "32a1fda9e8d460824530cd4bd8983bbc36f4fcd316e2e1b4d145588d38c2fa30",
+    "107": "fbb3c5b6123956a597f463378912ab618a27415e732c37a808b61589a709a554"
+  },
+  "per_seed_layer5_feedback_sha256": {
+    "101": "826c563392374aaa0628d3b6ed087a658e1f122b858026ac292e95863a6394ea",
+    "103": "ff965299089fac9238c3280b5e6a45a00ec4e0fa1fa0689852aa7ccf2072d17c",
+    "107": "bee4d9a265b4eff8f5d0986e9b50d96dfcb22d0a542b2995be8d7fa565e1a6af"
+  },
+  "provenance_tag": "OFFICIAL",
+  "run_id": "gate0_20261203T090113Z",
+  "schema_version": 2,
+  "split_manifest_sha256": "fae0551050ce8cbd8cbc43f0c9c41802456d12f0856465d580a7c6ad683e5db0",
+  "timestamp_utc": "2026-12-03T09:05:18.785088+00:00"
+}

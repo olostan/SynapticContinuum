@@ -1,139 +1,104 @@
-# EXP-0006 — Longitudinal Scientific Report (Gate 0 Evidence & Independent Review)
+# EXP-0006 — Longitudinal Scientific Report (Gate 0 R1–R3 Corrected Evidence & Independent Analysis)
 
 **Date:** 2026-12-03  
-**Status:** **GATE 0 (`WP-00` & `WP-01`) EXECUTED — READY FOR PRINCIPAL RESEARCHER REVIEW** · **GATES 1–5: NOT RUN**  
-**Branch:** `experiment/exp-0006-gate0` (branched from merged PR #16 `main` at `e60e710a02a1bc9b519d3ef29dab278881f519ff`)  
-**Official Clean-SHA Run:** `runs/gate0_20261203T082645Z/` (`git_sha: 34a61eace445b86d622c40c4510f1cea82cbfcf3`, `git_dirty: false`, `provenance_tag: OFFICIAL`)  
-**Independent Scientific Verdict (Gate 0):** **PASS (Foundation & Instrument Validated, with 3 Concrete Pre-Gate-1 Caveats)**
+**Status:** **GATE 0 (`WP-00` & `WP-01`) R1–R3 REPAIRED & RE-EXECUTED — READY FOR SCIENTIFIC REVIEW** · **GATES 1–5: NOT RUN**  
+**Branch:** `experiment/exp-0006-gate0` (PR #23 → `main`, not merged)  
+**Independent Scientific Verdict (Gate 0):**
+- **R1–R3 Instrument & Engineering Validity:** **PASS** (`29/29` tests, strictly Layer-3-diff observable feedback, `PreActionCue` + wired `P_pending`, instrumented chronology, independent `TraceOracle` scoring, CPU/MLX parity `5.66e-7`, live full-causal OS subprocess restart across 110 post-resume steps).
+- **Gate 0 Locked Learnability Criterion (`B3_gru_online >= 0.70` on every validation seed `[101, 103, 107]`):** **FAIL (Authentic Negative Finding — Do Not Waive).** On the corrected clean-SHA run `gate0_20261203T090113Z` (`fc2ac0c`), `B3_gru_online` scored **`1.000` (101), `0.800` (103), `0.500` (107)** (mean `0.767 >= 0.75`, but seed `107` failed `>= 0.70` and gap `>= 0.15`), while `B1_memoryless = B1_time_only = 0.500` and `B2_symbolic = B_bayes_obs_ruleA_constrained = B0_oracle = 1.000`.
 
 ---
 
-## 1. Provenance, Hardware & Environment
+## 1. Run Provenance Registry (All Runs Preserved Intact)
 
-| Field | Verified Value |
-|---|---|
-| Official Run ID | `gate0_20261203T082645Z` |
-| Official Clean Git SHA | `34a61eace445b86d622c40c4510f1cea82cbfcf3` (`git_dirty: false`) |
-| Exact Command | `.venv/bin/python experiments/EXP-0006-persistent-adaptive-microcosm/src/run_gate0.py --config experiments/EXP-0006-persistent-adaptive-microcosm/configs/gate0_sanity.yaml` |
-| Config SHA-256 | `7cc47424c5ae77898615ab06c454b75d2ff10a6b173c21179a5fe74f2e66a9fc` (`configs/gate0_sanity.yaml`) |
-| Split Manifest SHA-256 | `f45127ac0591610a0b0f82ea3491f3d73238691b2ee538b94fee15a9bbe1b4b6` |
-| Host Hardware | Apple M5 Pro, 64 GiB unified RAM (`Darwin 27.2.0 arm64`, `macOS-27.2.1-arm64-arm-64bit`) |
-| Runtime Versions | Python `3.11.15`, NumPy `2.4.6`, MLX `0.32.4` (`Device(gpu, 0)`), PyTest `9.2.0` |
-| Competing Heavy Processes | None (`omlx-server` idle at `~900 MiB` RSS; zero LLM downloads or calls) |
-| Wall Time / Peak RSS | `242.48s` (budget `<= 300s`) / `0.4084 GiB` (cap `<= 24.0 GiB`) |
-| Evidence Artifacts (Git) | `runs/gate0_20261203T082645Z/metrics.json` (`13 KiB`), `manifest_run.json` (`1.6 KiB`) — both `<= 1 MiB` |
-| External Checkpoints | `~/sc_artifacts/EXP-0006/gate0_20261203T082645Z/seed_{101,103,107}_b3_checkpoint.json` (SHA-256 logged in `manifest_run.json`; retained locally outside Git) |
+All prior runs—including provisional and failed runs—are preserved untouched under `runs/`:
 
-Per-seed Layer 3 stream SHA-256 hashes (`manifest_run.json`):
-- Seed `101`: `1bd0c1095e65a597b2e5484997a36d52c36dd1e5a9cc343fe77b18be0f07047d`
-- Seed `103`: `3bebe049b569f2c02ec5f0a8ca0c46c7c03e7fe1604a7be3a8929a282c5fb7f7`
-- Seed `107`: `e1cf16cdaa58c9e01f814a0b5192299e70e05e72e9f61c905165622ceb01da66`
+| Run ID | Provenance / SHA | Status | B3 Per-Seed (`101 / 103 / 107`) | Mean B3 | Wall / Peak RSS | Scientific Scope & Qualification |
+|---|---|---|---|---:|---:|---|
+| `runs/gate0_20261203T082645Z/` | `OFFICIAL` (`34a61ea`, `git_dirty: false`) | **PROVISIONAL / SUPERSEDED** | `0.935 / 0.750 / 0.990` | `0.892` | `242.5s` / `0.408 GiB` | **Qualified invalid for observable-only claim (R1–R3):** used hidden `e.parent_id` in Layer 5, post-action `action_status`, bypassed `P_pending`, hardcoded `B0_oracle=1.0`. Preserved intact. |
+| `runs/gate0_20261203T085255Z/` | `OFFICIAL` (`433932e`, `git_dirty: false`) | **FAIL (R1–R3, stale-reset bug)** | `0.780 / 0.500 / 1.000` | `0.760` | `298.5s` / `0.493 GiB` | R1–R3 repaired, but `enqueue_next_gate0_episode` checked `effective_region(x)` before container moves (44 bogus `INVALID` moves / 30 eps; `16.5k` obs). Preserved intact. |
+| **`runs/gate0_20261203T090113Z/`** | **`OFFICIAL` (`fc2ac0c`, `git_dirty: false`)** | **FAIL (R1–R3 Corrected)** | **`1.000 / 0.800 / 0.500`** | **`0.767`** | **`244.9s` / `0.485 GiB`** | **Primary corrected Gate 0 run:** `0` invalid ops, `13.3k` obs, Layer-3-diff feedback, `PreActionCue` + `P_pending` (`11,990` resolved), `TraceOracle` `B0_oracle`, CPU/MLX parity `5.66e-7`. Fails seed `107`. |
+| **`runs/gate0_diag_20261203T090945Z/`** | **`EXPLORATORY` (`33bc4cd`, `git_dirty: false`)** | **DIAGNOSTIC** | — | — | `9.64s` / `0.417 GiB` | Bounded exploratory diagnostics on `[101, 103, 107]` checkpoints from `gate0_20261203T090113Z` (factorized shift, credit horizon, `T=8` vs `T=16`, CPU vs MLX timing). |
+
+Host hardware verified at runtime: Apple M5 Pro, 64 GiB unified RAM (`macOS-27.2.1-arm64`), Python `3.11.15`, NumPy `2.4.6`, MLX `0.32.4` (`Device(gpu, 0)`), PyTest `9.2.0`. Confirmatory seeds `[41, 53, 61, 67, 71]` and screening seeds `[11, 23, 37]` were **never accessed**.
 
 ---
 
-## 2. What Was Observed (Gate 0 Verification & Quantitative Sanity)
+## 2. R1–R3 Blocking Repair Resolution Matrix
 
-### 2.1 Deterministic Unit, Oracle, Leakage & Contract Suites (`24/24` PASS in `2.06s`)
-Command: `.venv/bin/pytest -v experiments/EXP-0006-persistent-adaptive-microcosm/tests/`
-
-- **WP-00 World & Independent `TraceOracle` (`tests/test_world_oracle.py`, 9/9 PASS):**
-  - AST-verified zero imports/shared helpers between `src/oracle.py` and `src/world.py`.
-  - Golden hand-worked fixtures `G1`, `G1b`, `G2`, `G3` (Rule B nested drop + delayed reveal), and `G4_same_frame` (bit-identical final `ObservationEvent`, opposite histories/labels) match 100% between `WorldSimulator` and independent `TraceOracle`.
-  - 220-trajectory randomized fuzz parity across Rule A & Rule B (`N=3` and `N=5`) passed with 0 mismatches.
-  - `B_bayes_obs` verified exact against brute-force enumeration on tiny worlds, properly uncertain under pre-evidence ambiguity, and `0.500` on `unknown_identity` fixtures.
-  - Paired `S1` hard-negative audit verified 50/50 class balance, `d >= 8` distractors, bit-identical final `ObservationEvent`, and matched `dt`/sequence lengths.
-- **WP-00 Deliberately Failing Leak & Invariant Suite (`tests/test_leakage_and_invariants.py`, 6/6 PASS):**
-  - All 5 mandatory negative-injection audits (`WORLD.md` §6) caught and failed injected faults: (1) hidden `parent_id`/`entity_uid` leak, (2) seed-only template/appearance split overlap, (3) mutating `probe()`/`eval_heldout_panels()`, (4) container-on-container cycle & simulator/oracle mismatch, and (5) post-`observe` feedback chronology violation.
-- **WP-01 Durable Learner Contract, Parity & OS Restart (`tests/test_student_contract.py`, 9/9 PASS):**
-  - Zero live-state mutation verified by `sha256(student.snapshot())` across `probe_live` and Mode B `eval_heldout_panels` (`clone_reset_transient` & `clone_carried_state`).
-  - `G4_same_frame` discrimination: `B1_memoryless` outputs bit-identical logits on both histories; `B2_symbolic` and `B_bayes_obs` separate them cleanly.
-  - Nonzero pre-revelation gradient + finite-difference numerical gradient verification (`< 5e-4`) on `B3GRUOnlineLearner(backend="cpu")`.
-  - **CPU vs. MLX numerical parity (`metrics.json` & pytest):** `max_abs_diff = 2.384e-7` (`max_logit_diff = 1.490e-7`, `max_grad_diff = 8.941e-8`, `max_w_diff = 2.384e-7`, `max_h_diff = 2.012e-7`) — well within `<= 1.0e-5`.
-  - **Bounded `B_bptt` & `P_pending`:** `B_bptt` stores detached pre-state tensors (`7,536` bytes constant over 100+ steps, no nested snapshots); `P_pending` enforces `max_pending=64` with explicit FIFO overflow drop counting.
-  - **Actual OS Subprocess Kill/Restart Parity:** Multi-process child execution (`subprocess.run`) saving `RunnerCheckpoint`, exiting, reloading in a fresh OS process, and running `55` (`>= 50`) subsequent `observe`/`feedback`/`probe` updates matches uninterrupted execution **bit-exact (`0.0`) on CPU** and within **`<= 1e-5` on MLX**.
-
-### 2.2 Locked Gate 0 Quantitative Sanity (`S1` Hard Paired, `200` Queries/Seed, `d >= 8`)
-
-All validation runs used locked validation seeds `[101, 103, 107]` (`100` positive + `100` negative paired hard queries per seed, `~13,214` live observations and `1,199` observable-consequence `OPEN(c)` gradient steps per seed, `B3_gru_online` `|W| = 114,081`, `T-BPTT = 8`, `bptt_bytes = 7,536`). Confirmatory seeds `[41, 53, 61, 67, 71]` and screening seeds `[11, 23, 37]` were **never accessed**.
-
-| Comparator | Role | Seed 101 | Seed 103 | Seed 107 | Mean | Locked Threshold | Status |
-|---|---|---:|---:|---:|---:|---|---|
-| `random_chance` | Reference | `0.500` | `0.500` | `0.500` | `0.500` | `0.500` (separate) | Reference |
-| `B0_oracle` | Privileged ceiling | `1.000` | `1.000` | `1.000` | `1.000` | Reported separately | Ceiling |
-| `B_bayes_obs` | Observable Bayes ceiling | `1.000` (`NLL 1e-6`) | `1.000` (`NLL 1e-6`) | `1.000` (`NLL 1e-6`) | `1.000` | Reported separately | Ceiling |
-| `B2_symbolic` | Disclosed Rule A tracker | `1.000` (`NLL 0.0003`) | `1.000` (`NLL 0.0003`) | `1.000` (`NLL 0.0003`) | `1.000` | `>= 0.85` / seed | **PASS** |
-| `B1_memoryless` | Current-frame MLP (`|W|=9,089`) | `0.500` (`NLL 0.775`) | `0.500` (`NLL 0.759`) | `0.500` (`NLL 0.777`) | `0.500` | `<= 0.55` / seed, mean `<= 0.53` | **PASS** |
-| `B1_time_only` | Schedule shortcut control | `0.500` (`NLL 0.739`) | `0.500` (`NLL 0.740`) | `0.500` (`NLL 0.740`) | `0.500` | `<= 0.55` / seed | **PASS** |
-| `B3_gru_online` | Online GRU (`T-BPTT=8`, `|W|=114,081`) | `0.935` (`NLL 0.161`, `Brier 0.037`) | `0.750` (`NLL 1.329`, `Brier 0.253`) | `0.990` (`NLL 0.177`, `Brier 0.038`) | **`0.892`** | `>= 0.70` / seed, mean `>= 0.75` | **PASS** |
-| `B3 - B1_mem` gap | Non-triviality gap | `+0.435` | `+0.250` | `+0.490` | **`+0.392`** | `>= 0.15` / seed | **PASS** |
-
-**Training & Resource Diagnostics (`B3_gru_online`):**
-- Loss trajectory (`first 10 -> last 10` online `OPEN` feedbacks): seed `101`: `0.679 -> 0.036`; seed `103`: `0.702 -> 0.107`; seed `107`: `0.683 -> 0.062`.
-- Compute per seed: `1,199` `grad_steps` / `bptt_seq_evals`, `~4.395e9` total MACs (`1.358e9` obs forward + `1.012e9` BPTT forward + `2.025e9` backward), `78.0s – 83.0s` CPU wall time per seed.
-- **Disjoint Unseen-Appearance Diagnostic** (50 paired queries using disjoint `train` appearance pool, keeping `heldout` sealed):
-  - `B2_symbolic`: `1.000` (all seeds) · `B_bayes_obs`: `1.000` (all seeds)
-  - `B3_gru_online`: **`0.500` (seed 101, NLL `1.300`) · `0.500` (seed 103, NLL `2.256`) · `0.580` (seed 107, NLL `1.634`) — mean `0.527`** (chance!).
+| Item | Blocking Issue Raised (PR #23 Review) | Concrete Resolution & Exact Files | Verification Evidence |
+|---|---|---|---|
+| **R1** | `_emit_layer5_feedback` read hidden `e.parent_id`; `extract_pre_revelation_queries` read post-action `action_status`; `P_pending` bypassed; dummy `chronology_records`; multi-action overwrite | Rewrote `_emit_layer5_feedback` strictly from Layer 3 diff (`obs_t - prev_visible_apps`, zero `e.parent_id`), keyed by `(obs_index, target_container_app_bytes)`, flagging `ambiguous_direct_parent` (masked from `direct_inside` supervision when nested container or `>1` entity revealed). Enforced single-action-per-tick in `world.py` (`step_tick`, `build_pre_action_cue`). Added `PreActionCue` + common production `OnlineDriver` (`src/runner.py`) wiring `PreActionCue -> probe -> P_pending -> step_tick -> feedback (scored vs recomputed_train_logits) -> observe -> known_entities` with monotonic `probe_seq < feedback_seq < observe_seq` logging. | `test_gate0_rejects_multi_action_tick`, `test_layer5_observable_diff_feedback_edge_cases` (co-located, nested open-inner, empty, off-camera, invalid `OPEN`), `test_online_driver_chronology_and_reversed_injection` (`inject_reversed_chronology=True` caught); `gate0_20261203T090113Z` logged `11,990` resolved `P_pending` entries per seed. |
+| **R2** | String-only split disjointness; `split_name="train"` fell through to `HELDOUT_TEMPLATES`; `B0_oracle` hardcoded `1.0`; `B_bayes_obs` over-claimed; Gate 1 panels unbalanced | Fixed explicit split dict mapping in `src/splits.py` (raises `ValueError` on unknown split). Added `canonical_template_signature()` / `canonical_core_signature()` and logged actual stream-vs-eval structural overlap in `metrics.json` (`exact_full_overlap=0`, `core_substring_overlap=1/3` — explicitly labeled **Familiar-Appearance / Shared-Structure Online Sanity**). Hashed actual Layer 3 obs, Layer 5 feedback, and paired eval items in `manifest_run.json`. Scored `B0_oracle` via independent `TraceOracle` on every eval case (`run_gate0.py`). Relabeled `BBayesObsComparator` to `B_bayes_obs_ruleA_constrained` and flagged `generate_heldout_panels()` as `UNIT_TEST_FIXTURE_ONLY_GATE1_PANELS_PENDING = True`. | `test_splits_train_mapping_trace_oracle_and_canonical_signature`; `manifest_run.json` (`gate0_20261203T090113Z`) contains `per_seed_layer3_obs_sha256`, `per_seed_layer5_feedback_sha256`, `paired_eval_hashes`, and `split_manifest_sha256`; `B0_oracle` reports `scored_by: "TraceOracle"`. |
+| **R3** | Replay-based restart test regenerated tape & reconstructed `known`; only checked final `h`/logit; MLX skip returned `passed: True` | Added `WorldSimulator.export_checkpoint()`/`from_checkpoint()` (full `WorldState` + `rng.bit_generator.state`) and atomic `OnlineDriver.save_checkpoint()`/`load_checkpoint()` (`tmp` + `os.replace`, `sha256`, `schema_version`, `config_hash`). Replaced restart test in `tests/test_student_contract.py` with live 2-process `OnlineDriver` OS subprocess restart at a **non-empty `B_bptt=8` and `P_pending > 0` boundary**, verifying **per-step** parity across `110` post-resume steps (`>= 6` nonzero grad updates, pending resolutions, probes): CPU `0.0` exact digest match, MLX `<= 1e-5` floats + exact discrete state. Fixed `_check_cpu_mlx_parity` to emit `skipped: true, passed: null` when MLX absent. | `test_os_subprocess_restart_cpu`, `test_os_subprocess_restart_mlx`, `test_corrupt_checkpoint_and_schema_mismatch_raise_value_error` — all passing (`29/29` total in `17.48s`). |
 
 ---
 
-## 3. Executed vs. NOT RUN Matrix
+## 3. Corrected Official Gate 0 Sanity Results (`gate0_20261203T090113Z`, `fc2ac0c`)
 
-| Scope / Gate | Status | Evidence / Reason |
-|---|---|---|
-| Gate 0 (`WP-00`): World, Independent `TraceOracle`, `B_bayes_obs`, Splits, Leak Suite | **EXECUTED (PASS)** | `15/15` tests in `test_world_oracle.py` & `test_leakage_and_invariants.py` |
-| Gate 0 (`WP-01`): Student Contract, `B0–B3`, CPU/MLX Parity, OS Restart, Locked Sanity | **EXECUTED (PASS)** | `9/9` tests in `test_student_contract.py`; official run `runs/gate0_20261203T082645Z/` |
-| Gate 1 (`WP-02` & `WP-03`): `S_persistent`, `B4_gru_replay`, `B4_episodic`, `A→B→C→D1→D2`, Resets, Transplants | **NOT RUN** | Unauthorized until Principal Researcher Gate 0 review & explicit Gate 1 GO |
-| Gates 2–5: Modulation, Silent Evolution (`evolve`), Teacher/Semantic Bridge, Scaling | **NOT RUN** | Deferred independent gates |
+Locked validation seeds `[101, 103, 107]`, `200` balanced paired hard queries/seed (`150` `direct_inside` + `50` `at_region`, `d >= 8`), `~13,313` live obs and `1,199` valid `OPEN` gradient steps per seed (`0` invalid ops), `wall = 244.95s <= 300s`, `peak_rss = 0.485 GiB <= 24 GiB`, CPU vs MLX parity `max_abs_diff = 5.662e-7 <= 1e-5`:
 
----
+| Comparator | Seed 101 | Seed 103 | Seed 107 | Mean | Threshold | Status |
+|---|---:|---:|---:|---:|---|---|
+| `random_chance` | `0.500` | `0.500` | `0.500` | `0.500` | Reference | — |
+| `B0_oracle` (`TraceOracle`) | `1.000` | `1.000` | `1.000` | `1.000` | Ceiling | Ceiling |
+| `B_bayes_obs_ruleA_constrained` | `1.000` (`NLL 1e-6`) | `1.000` (`NLL 1e-6`) | `1.000` (`NLL 1e-6`) | `1.000` | Constrained ceiling | Ceiling |
+| `B2_symbolic` | `1.000` (`NLL 0.0003`) | `1.000` (`NLL 0.0003`) | `1.000` (`NLL 0.0003`) | `1.000` | `>= 0.85` / seed | **PASS** |
+| `B1_memoryless` | `0.500` | `0.500` | `0.500` | `0.500` | `<= 0.55` / seed, mean `<= 0.53` | **PASS** |
+| `B1_time_only` | `0.500` | `0.500` | `0.500` | `0.500` | `<= 0.55` / seed | **PASS** |
+| `B3_gru_online` (`T-BPTT=8`) | **`1.000`** (`NLL 0.186`) | **`0.800`** (`NLL 0.621`) | **`0.500`** (`NLL 0.587`) | `0.767` | `>= 0.70` / seed, mean `>= 0.75` | **FAIL (seed 107)** |
+| `B3 - B1_mem` gap | `+0.500` | `+0.300` | **`+0.000`** | `+0.267` | `>= 0.15` / seed | **FAIL (seed 107)** |
 
-## 4. Strongest Alternative Explanations, Confounds & Design Critiques
-
-Exercising independent scientific judgment (and synthesizing our two independent `/swarm` audits: `design-critic` pre-implementation and blind `gate0-critic` post-run), we flag **five concrete limitations and potential flaws in the current Gate 0/1 setup**:
-
-1. **CRITICAL CONFOUND — Appearance Memorization vs. Relational Generalization (`0.892` vs `0.527`):**
-   - In `run_gate0.py`, both the online validation stream and `S1` paired evaluation used the 5 fixed entities from `SPLIT_SURFACE_POOLS["validation"]`. When we evaluated the exact same trained `B3_gru_online` clones on **disjoint unseen appearances** (`train` surface pool, keeping `heldout` sealed), balanced accuracy collapsed to **`0.527`** with severe overconfidence (**NLL `1.300–2.256`**).
-   - *Why:* Over 13,200 observations with only 2 fixed tokens (`X0, X1`) and 2 fixed containers (`C0, C1`), a standard GRU with concatenation readout `[q(e_a), q(e_b), h]` memorizes those 4 surface vectors instead of learning appearance-invariant variable binding.
-   - *Implication for Gate 1 (`H1` / `panel_transfer`):* Unless Gate 1 introduces appearance rotation/diversity across the lifetime OR tests architectures with content-addressable/bilinear key matching, `B3_gru_online` (and likely any concatenation-readout learner) will fail `panel_transfer` at `~0.50` even if it masters within-lifetime retention.
-2. **Design Tension — `T-BPTT=8` Credit-Assignment Blind Spot on `d >= 8` Revelations:**
-   - As flagged by `design-critic`, when `d >= 8` distractors intervene between `PUT/CLOSE/MOVE` and `OPEN(c)`, the causal write events sit at `<= t-9`, strictly outside `[t-8 .. t-1]`. Consequently, `W` receives **zero** write-path gradient from `d >= 8` revelations—only retention/readout gradients.
-   - `B3_gru_online` succeeded on `S1` (`d >= 8`) in Gate 0 *because* `_make_gate0_online_stream` mixed short-delay (`d in 0..2`) and long-delay (`d in 8..12`) episodes so `T-BPTT=8` could learn write-path encoding on short delays and generalize retention to `d >= 8`. Gate 1's `configs/locked_plan.yaml` must explicitly specify the short-vs-long delay mixture; otherwise, a pure `d >= 8` regime would artificially starve all `T-BPTT=8` learners of write-path gradients.
-3. **Seed-to-Seed Miscalibration & Variance (`seed=103`):**
-   - While all seeds exceeded `0.70`, seed `103` scored `0.750` with **NLL `1.329`** and **Brier `0.253`** (worse than uniform `0.693 / 0.250` on calibration despite `0.750` accuracy!), compared to `0.935 / NLL 0.161` (seed `101`) and `0.990 / NLL 0.177` (seed `107`). Online single-sample `T-BPTT=8` without replay exhibits noticeable optimization variance and overconfident errors, reinforcing the need for NLL/Brier reporting alongside balanced accuracy in Gate 1.
-4. **Known Implementation Gaps Before Gate 1 (Not Blocking Gate 0):**
-   - `B_bayes_obs` (`src/oracle.py`) does not yet marginalize unobserved `EXOGENOUS_MOVE` transitions in the unobserved region; in Gate 1 Phase C, re-observing an exogenously moved entity will collapse the current exact-filter posterior to zero unless extended with an explicit exogenous-transition prior.
-   - `_make_gate0_online_stream` (`src/run_gate0.py:126-131`) has a minor quirk where `delay == 0` leaves `A0` in `R0` while `C0, C1` are in `R1`, making that `OPEN` `INVALID` (skipped by feedback; the container is then `OPEN`ed on the next cycle, yielding `1,199` valid `OPEN`s with zero leakage).
-   - `P_pending` is implemented and unit-tested (`test_student_contract.py`), but `run_gate0.py` resolves `OPEN(c)` pre-revelation queries directly at tick `t` rather than round-tripping through `P_pending`.
-5. **Compute Headroom:**
-   - Pure-CPU `B3_gru_online` took `242.48s` (`81%` of the `300s` Gate 0 budget) for 3 seeds × `13,200` obs. Gate 1 (`5` confirmatory seeds × `10,000` obs × `10+` arms) will require executing on the validated MLX backend (`max_abs_diff = 2.38e-7 <= 1e-5`) and benchmarking MLX wall-time before locking `configs/locked_plan.yaml`.
+Per-query-type breakdown for `B3_gru_online`:
+- **Seed 101:** `direct_inside = 1.000` (`n=150`, NLL `0.185`), `at_region = 1.000` (`n=50`, NLL `0.189`).
+- **Seed 103:** `direct_inside = 0.867` (`n=150`, NLL `0.429`), `at_region = 0.600` (`n=50`, NLL `1.197`).
+- **Seed 107:** `direct_inside = 0.500` (`n=150`, NLL `0.605`), `at_region = 0.500` (`n=50`, NLL `0.531`); `b3_loss_end = 0.247` vs `0.114` (101) / `0.078` (103).
 
 ---
 
-## 5. Independent Verdict, What Would Change Our Mind & Pre-Gate-1 Recommendations
+## 4. Bounded Exploratory Diagnostics (`runs/gate0_diag_20261203T090945Z/`, `EXPLORATORY`)
 
-- **Independent Verdict:** **PASS (Gate 0 Instrument Validated).** The world simulator, genuinely independent `TraceOracle`, `B_bayes_obs`, 5-layer provenance isolation, leak/chronology audit suite, durable learner state contract, CPU/MLX parity (`2.38e-7`), and OS subprocess kill/restart parity (`0.0` CPU / `<= 1e-5` MLX across `55` post-resume steps) all work as specified, and the `S1` hard paired task is verified non-trivial (`B1_memoryless = B1_time_only = 0.500`, `B3_gru_online = 0.892`, `B2_symbolic = B_bayes_obs = 1.000`).
-- **What would change our mind:** If switching `S1` to disjoint unseen appearances were required *inside* Gate 0 (rather than Gate 1 `panel_transfer`), our current `B3_gru_online` (`0.527` unseen-appearance) would FAIL Gate 0—demonstrating that either the lifetime stream lacks appearance diversity or the baseline architecture needs content-addressable binding.
-- **3 Targeted Recommendations Before Authorizing Gate 1 (`WP-02` / `WP-03`):**
-  1. **Extend `B_bayes_obs` for unobserved `EXOGENOUS_MOVE` transitions** before Phase C so pre-evidence calibration against `B_bayes_obs` never collapses when hidden moves occur.
-  2. **Explicitly decide the Gate 1 appearance-diversity & delay-mix contract** in `configs/locked_plan.yaml`: (a) specify the short-delay (`d < 8`) vs. long-delay (`d >= 8`) mix so `T-BPTT=8` has well-posed write-path gradients, and (b) decide whether `panel_transfer` tests zero-shot novel appearances after rotating `train`-pool appearances during Phase A–C (recommended) or within-pool novel compositions.
-  3. **Benchmark `run_gate0.py --backend mlx` wall-time** (and wire `P_pending` logging into the runner) at the start of WP-02 so Gate 1 Stage 1/2 stays safely inside the `90 min` budget.
+### 4.1 Diagnostic 1 — Factorized Appearance vs. Structural Shift (Identical Underlying Scenarios)
+Evaluated on the exact saved `B3_gru_online` checkpoints from `gate0_20261203T090113Z`:
+
+| Condition (Same Underlying `S1` Scenarios, `n=200`/seed) | Seed 101 (`direct_inside` / `at_region`) | Seed 103 (`direct_inside` / `at_region`) | Seed 107 (`direct_inside` / `at_region`) | Paired Flip Rate vs Base (`101 / 103 / 107`) |
+|---|---|---|---|---|
+| (a) Familiar app / familiar template | `1.000` / `1.000` | `0.867` / `0.600` | `0.500` / `0.500` | — |
+| (b) **Seen identities, swapped roles (`X0↔X1`, `C0↔C1`)** | **`0.227`** / `1.000` | **`0.173`** / `0.500` | `0.500` / `0.500` | **`0.580 / 0.545 / 0.000`** |
+| (c) **Unseen identities, identical template** (`val→train` pool) | **`0.500` / `0.500`** | **`0.500` / `0.500`** | **`0.500` / `0.500`** | `0.500 / 0.300 / 0.000` |
+| (d) Unseen depth-2 nested template, familiar apps (`n=50`) | `1.000` (`B2=1.000`) | `0.500` (`B2=1.000`) | `0.500` (`B2=1.000`) | — |
+
+**Key scientific takeaway (smoking gun):** Swapping `X0↔X1` and `C0↔C1` on the **exact same seen entities** inverted `B3_gru_online`'s `direct_inside` predictions **below chance (`1.000 → 0.227` on seed 101; `0.867 → 0.173` on seed 103)**! Even when `B3_gru_online` reaches `1.000` on familiar `S1`, it is **not** durable relational knowledge or thought—it is a brittle surface-vector-to-role memorization exploiting stream asymmetries (`C0` emptied/opened more often than `C1`). Moreover, `at_region` was completely unsupervised by `OPEN` feedback (any `at_region` accuracy above `0.50` is accidental readout spillover).
+
+### 4.2 Diagnostic 2 — Actual Credit Horizon & `T=8` vs. `T=16`
+- Across 100 episodes (`2,219` obs, `199` valid `OPEN`s, `0` invalid ops): `write_to_OPEN_distance` has `min = 6`, `median = 14.0`, `max = 28`; only **`25.1%` (`50/199`)** fall within `<= 8`, whereas **`67.3%` (`134/199`)** fall within `<= 16` (`42.2%` in `9..16`, `32.7%` `> 16`).
+- Thus **~75% of all online `T-BPTT=8` updates have zero write-path gradient** back to `PUT`/`TAKE`, explaining why 1/3 seeds collapses to `0.500` across both independent R1-repaired runs (`seed 103` in `085255Z`, `seed 107` in `090113Z`).
+- On `seed 107` at 300 episodes (`599` grad steps), both `T=8` (`bacc=0.500`, `NLL=1.054`, `Brier=0.326`) and `T=16` (`bacc=0.500`, `NLL=0.644`, `Brier=0.240`) remained at `0.500` accuracy, though `T=16` materially improved calibration (`NLL 0.644` vs `1.054`).
+
+### 4.3 Diagnostic 3 — Matched CPU vs. MLX Wall-Time Pilot (`40` Episodes, `877` Obs, `79` Grad Steps)
+- **CPU (`backend="cpu"`):** `0.141s` (**`6,213 obs/sec`**)
+- **MLX (`backend="mlx"`):** `0.543s` (**`1,616 obs/sec`** — **3.85× slower** than NumPy CPU at batch=1 `d_h=128` due to Metal dispatch overhead; end-of-pilot parity `max_w_diff = 1.155e-6`, `max_h_diff = 9.090e-7`).
+- **Bottleneck revelation:** Because CPU `B3_gru_online` runs `13,300` obs in `~2.1s`, **`~96%` of the `245s` Gate 0 wall time was `B_bayes_obs_ruleA_constrained` exact brute-force filtering**, NOT the neural GRU! Defaulting to CPU for batch=1 `d_h=128` online runs avoids premature MLX overhead.
 
 ---
 
-## 6. Implementation & Independent Swarm Review Summary
+## 5. Independent Interpretation, Challenges & Shared Identity-Binding Proposal for Gate 1
 
-### Committed Files (`experiment/exp-0006-gate0`)
-- `src/world.py` — Deterministic CPU `WorldSimulator`, 5-layer provenance, `validate_world_state()`, `assert_no_truth_leakage()`, `assert_probe_nonmutating()`, `assert_pre_revelation_chronology()`.
-- `src/oracle.py` — Zero-shared-code `TraceOracle`, `assert_trace_oracle_parity()`, exact `B_bayes_obs`.
-- `src/splits.py` — Disjoint template & appearance pools, `generate_paired_s1_queries()`, `generate_heldout_panels()`, `build_split_manifest()`, `assert_disjoint_splits()`.
-- `src/student_api.py` — Full `S` contract, `LearnerSnapshot` vs `RunnerCheckpoint`, bounded `BPTTBuffer` & `PendingPredictionsTable`, `probe_live()`, `eval_heldout_panels()`, `extract_pre_revelation_queries()`.
-- `src/baselines.py` — `B0OracleComparator`, `BBayesObsComparator`, `B1MemorylessLearner`, `B1TimeOnlyLearner`, `B2SymbolicLearner`, `B3GRUOnlineLearner` (CPU NumPy reference + MLX Metal).
-- `src/run_gate0.py` & `configs/gate0_sanity.yaml` — Clean-SHA Gate 0 sanity runner and locked config.
-- `tests/test_world_oracle.py`, `tests/test_leakage_and_invariants.py`, `tests/test_student_contract.py` — `24/24` passing.
-- `runs/gate0_20261203T082645Z/{metrics.json,manifest_run.json}` — Official clean-SHA evidence (`<= 15 KiB` total).
+1. **Challenging Both Our Original Verdict and Gate 0 Assumptions:**
+   - Our original `PASS` was premature (and masked by R1's `e.parent_id` shortcut and extra reset steps). Under clean Layer-3-only feedback, **plain concatenation-readout `B3_gru_online` with `T-BPTT=8` fails Gate 0's per-seed `>= 0.70` bar on 1/3 seeds** and fails role-swap (`0.227`) and unseen-identity (`0.500`) tests even when it passes familiar `S1`.
+   - Crucially, `B1_memoryless = B1_time_only = 0.500` and `B2_symbolic = B_bayes_obs_ruleA_constrained = B0_oracle = 1.000` prove the **world and observation contract are valid, non-trivial, and solvable from Layer 3**—the bottleneck is the **unfactored concatenation readout + 75%-truncated `T-BPTT=8` credit horizon**, not a broken world.
+2. **Recommended Shared Identity-Binding Front-End/Readout for Gate 1 (Proposal Only — Not Implemented):**
+   - Give **all** neural arms (`B3_gru_online`, `B4_gru_replay`, `S_persistent`) the **exact same `SharedEntityBinder` front-end/readout** so no candidate receives privileged binding:
+     1. Project each entity appearance to a normalized key `k(e) = norm(W_k @ app_e)` and update a small bounded set of entity-keyed latent slots `(k_j, s_j)` via key-matched attention on `obs_t` and `visible_action` arguments `(k(arg_0), k(arg_1))`.
+     2. Read out queries `(q_type, (a, b))` **strictly from key-retrieved slot states `[s_a, s_b, s_a * s_b, h_global, q_type]`** — **never** feeding raw `app_a, app_b` into `ro_w1`, enforcing equivariance under identity relabeling (`seen_identities_swapped_roles` and `unseen_identities_identical_template` by construction!).
+     3. Supervise `at_region` legally via observable re-observation/region-entry events (or restrict Gate 0/1 scoring to supervised relations) and benchmark against deterministic same-information episodic/state trackers.
+   - **Does this change EXP-0006's scientific question?** **No—it isolates it.** EXP-0006 asks whether persistent/plastic/multi-timescale dynamics (`S_persistent`) improve lifelong retention and Rule A→B adaptation over matched `GRU`/`GRU+replay`/`episodic` baselines; equalizing identity binding removes the surface-memorization confound across all neural arms.
 
-### Independent `/swarm` Criticism Synthesis
-- **`design-critic` (pre-implementation):** Identified the `T-BPTT=8` vs. `d >= 8` write-path blind spot, the `direct_inside(C, X)` type-shortcut trap in `WORLD.md` §4, `P_pending` pre-revelation recomputation semantics, and explicit `B_bayes_obs` prior declarations — all incorporated into WP-00/WP-01 before running official sanity.
-- **`gate0-critic` (post-run blind review, no preferred verdict):** Independently audited all source, tests, and raw `metrics.json`/`manifest_run.json`; confirmed `TraceOracle` independence, `24/24` tests, `2.38e-7` CPU/MLX parity, and OS restart parity; independently flagged the `0.527` unseen-appearance collapse, `B_bayes_obs`'s Phase C `EXOGENOUS_MOVE` gap, seed 103's `1.329` NLL miscalibration, the `delay==0` `INVALID` `OPEN` quirk, and CPU wall-time headroom; rendered an independent **PASS (with 2 critical pre-Gate-1 caveats)**.
+---
 
-**Gate 0 deliverable status:** **READY FOR GATE 0 SCIENTIFIC REVIEW.** Gate 1 (`WP-02`/`WP-03`) has NOT been implemented or executed.
+## 6. Independent `/swarm` Criticism Synthesis
+
+- **`pi-challenger`:** Independently evaluated our saved `082645Z` checkpoints by query type, discovering that `at_region` was 100% unsupervised by `OPEN` feedback (accounting for 100% of seed `101`/`107` errors and half of seed `103`'s drop), flagged the `newly_visible_on_open` vs `direct_inside` nested-container distinction (leading directly to masking `ambiguous_direct_parent=True`), and proposed the key-matched `SharedEntityBinder`.
+- **`r123-critic` (blind post-repair audit):** Independently verified `29/29` tests, confirmed R1–R3 completeness (flagging minor code duplication between `world.py` and `runner.py` and catching the `seed103`/`seed107` JSON label mismatch in `run_gate0_diagnostics.py`, which was fixed and re-run cleanly at `33bc4cd`), and independently rendered **Verdict: `FAIL` on Gate 0 learnability (`seed 107 = 0.500`), `PASS` on R1–R3 infrastructure**—recommending NOT waiving the failure and upgrading the shared neural binding/credit-assignment inductive bias before Gate 1.
+
+**Deliverable status:** **READY FOR SCIENTIFIC REVIEW** on PR #23. Gate 1 (`WP-02`/`WP-03`) has NOT been started.
