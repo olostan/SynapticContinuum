@@ -49,14 +49,16 @@ static void run_seprs_interventions(const std::string& ckpt_path, const std::str
     auto i0 = clone_and_run([](SeprsEngine&) {}, dE, dT);
     double i0_sham_diff = l2_diff(ref.a, i0.a) + l2_diff(ref.w, i0.w);
 
-    // I_reset_cue: zero fast state a, f, z while preserving slow weights w & traces r; inject partial cue
+    // I_reset_cue: clear transient fast state (a, f, z, pq) while preserving durable slow weights w & traces r; inject partial cue
+    // Matched naive comparator uses IDENTICAL initial topology, t_novel, and FREE_RUNNING cue-only stream (zero M1 suffix confound!)
     auto i_reset = clone_and_run([](SeprsEngine& e) {
+        e.pq.init(e.cfg.Q_max);
+        e.stream.init(InputMode::FREE_RUNNING, e.root_seed, 0ULL, 0.0, e.cfg.t_novel);
         std::fill(e.a.begin(), e.a.end(), 0.0);
         std::fill(e.f.begin(), e.f.end(), 0.0);
         std::fill(e.z_re.begin(), e.z_re.end(), 0.0);
         std::fill(e.z_im.begin(), e.z_im.end(), 0.0);
         e.A_pool.fill(0.0);
-        // Inject partial cue on channel 0
         for (uint32_t nid : e.channel_nodes[0]) {
             SeprsEvent ev;
             ev.t_arr = e.t_now + 0.1;
@@ -64,17 +66,17 @@ static void run_seprs_interventions(const std::string& ckpt_path, const std::str
             ev.dst = static_cast<int32_t>(nid);
             ev.src = -1;
             ev.seq_id = e.next_seq_id++;
+            ev.gen_depth = 0;
             ev.ext_val = 0.8f;
             e.pq.push(ev);
         }
     }, dE, dT);
 
-    // Naive/frozen-weight reset-and-cue comparator for Delta_plastic
     auto i_reset_naive = clone_and_run([dT](SeprsEngine& e) {
         SeprsConfig c = e.cfg;
         c.freeze_plasticity = true;
-        e.init(c, e.root_seed, e.cond_id, e.stream.mode);
-        e.cfg.t_horizon = dT;
+        c.t_horizon = dT;
+        e.init(c, e.root_seed, 0ULL, InputMode::FREE_RUNNING);
         for (uint32_t nid : e.channel_nodes[0]) {
             SeprsEvent ev;
             ev.t_arr = 0.1;
@@ -82,6 +84,7 @@ static void run_seprs_interventions(const std::string& ckpt_path, const std::str
             ev.dst = static_cast<int32_t>(nid);
             ev.src = -1;
             ev.seq_id = e.next_seq_id++;
+            ev.gen_depth = 0;
             ev.ext_val = 0.8f;
             e.pq.push(ev);
         }
@@ -95,11 +98,17 @@ static void run_seprs_interventions(const std::string& ckpt_path, const std::str
     auto i6b = clone_and_run([](SeprsEngine& e) { e.cfg.clamp_tau_mod = true; }, dE, dT);
     auto i7 = clone_and_run([](SeprsEngine& e) { e.cfg.freeze_plasticity = true; }, dE, dT);
 
-    // I8_silence_vs_freeze: silence external input, compare endogenous evolution vs frozen state on a later probe cue
-    auto i8_endo = clone_and_run([](SeprsEngine& e) {
-        e.stream.init(InputMode::FREE_RUNNING, e.root_seed, e.cond_id, 0.0);
-    }, dE / 2, 50.0);
-    auto i8_freeze = base;
+    // R2 Split I8: I8a_natural_silence (retains in-flight pq, reports initial_pq_size & max_gen_depth_delta)
+    // vs I8b_queue_cleared_silence (explicitly clears pq before silence!)
+    size_t init_pq_sz = base.pq.size();
+    uint32_t init_max_depth = base.max_gen_depth;
+    auto i8a_nat = clone_and_run([](SeprsEngine& e) {
+        e.stream.init(InputMode::FREE_RUNNING, e.root_seed, 0ULL, 0.0, e.cfg.t_novel);
+    }, dE, 50.0);
+    auto i8b_clr = clone_and_run([](SeprsEngine& e) {
+        e.pq.init(e.cfg.Q_max);
+        e.stream.init(InputMode::FREE_RUNNING, e.root_seed, 0ULL, 0.0, e.cfg.t_novel);
+    }, dE, 50.0);
 
     std::ostringstream js;
     js << "{\n"
@@ -115,8 +124,11 @@ static void run_seprs_interventions(const std::string& ckpt_path, const std::str
        << "  \"I6b_clamp_tau_mod_a_diff\": " << safe_num(l2_diff(ref.a, i6b.a)) << ",\n"
        << "  \"I7_frozen_plast_a_diff\": " << safe_num(l2_diff(ref.a, i7.a)) << ",\n"
        << "  \"I7_frozen_plast_w_diff\": " << safe_num(l2_diff(ref.w, i7.w)) << ",\n"
-       << "  \"I8_silence_endo_exec\": " << (i8_endo.counters.n_executed - base.counters.n_executed) << ",\n"
-       << "  \"I8_silence_vs_freeze_a_diff\": " << safe_num(l2_diff(i8_endo.a, i8_freeze.a)) << "\n"
+       << "  \"I8_initial_pq_size\": " << init_pq_sz << ",\n"
+       << "  \"I8a_natural_silence_exec\": " << (i8a_nat.counters.n_executed - base.counters.n_executed) << ",\n"
+       << "  \"I8a_max_gen_depth_delta\": " << (i8a_nat.max_gen_depth - init_max_depth) << ",\n"
+       << "  \"I8a_natural_vs_freeze_a_diff\": " << safe_num(l2_diff(i8a_nat.a, base.a)) << ",\n"
+       << "  \"I8b_queue_cleared_silence_exec\": " << (i8b_clr.counters.n_executed - base.counters.n_executed) << "\n"
        << "}\n";
     std::string s = js.str();
     atomic_write_bytes(out_json, s.data(), s.size());

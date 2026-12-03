@@ -425,7 +425,7 @@ static void test_os_restart_parity(const std::string& worker_bin) {
                                " --seed 13 --cond-id 99 --e-target " + std::to_string(e2) + " --t-horizon " + std::to_string(thor) +
                                " --artifact-dir " + tmp_dir + " --task-id " + sub + "_full --no-milestones";
         run_cmd_wait(cmd_full);
-        std::string d_full = extract_json_field(tmp_dir + "/" + sub + "_full/summary.json", "state_digest");
+        std::string d_full = extract_json_field(tmp_dir + "/" + sub + "_full/summary.json", "full_digest_with_telemetry");
 
         // Process 1: run to e1, save checkpoint
         std::string ckpt1 = tmp_dir + "/" + sub + "_mid.bin";
@@ -439,7 +439,7 @@ static void test_os_restart_parity(const std::string& worker_bin) {
                              " --seed 13 --cond-id 99 --e-target " + std::to_string(e2) + " --t-horizon " + std::to_string(thor) +
                              " --artifact-dir " + tmp_dir + " --task-id " + sub + "_p2 --resume-ckpt " + ckpt1 + " --no-milestones";
         run_cmd_wait(cmd_p2);
-        std::string d_res = extract_json_field(tmp_dir + "/" + sub + "_p2/summary.json", "state_digest");
+        std::string d_res = extract_json_field(tmp_dir + "/" + sub + "_p2/summary.json", "full_digest_with_telemetry");
 
         return !d_full.empty() && (d_full == d_res);
     };
@@ -449,8 +449,159 @@ static void test_os_restart_parity(const std::string& worker_bin) {
     bool ok_c = check_sub("c3", 16, 64, 2500, 5000, 100.0);
     std::filesystem::remove_all(tmp_dir);
 
-    record_check("T0.3_live_2proc_OS_atomic_restart_parity", ok_s && ok_h && ok_c,
+    record_check("T0.3_live_2proc_OS_atomic_restart_full_telemetry_parity", ok_s && ok_h && ok_c,
                  "seprs=" + std::to_string(ok_s) + " hpf=" + std::to_string(ok_h) + " c3=" + std::to_string(ok_c));
+}
+
+// 5. R2 M1 paired DRIVEN/SHUFFLED exact timestamps+marginals & horizon-extension prefix stability & paired topology init
+static void test_r2_m1_pairing_and_prefix() {
+    M1Stream s_drv, s_shuf, s_short, s_ext;
+    s_drv.init(InputMode::DRIVEN_M1, 101, 0, 1200.0, 600.0);
+    s_shuf.init(InputMode::SHUFFLED_M1, 101, 0, 1200.0, 600.0);
+
+    std::vector<M1Event> ev_d, ev_s;
+    M1Event e;
+    while (s_drv.pop_next(e)) ev_d.push_back(e);
+    while (s_shuf.pop_next(e)) ev_s.push_back(e);
+
+    bool same_cnt = (ev_d.size() == ev_s.size()) && (ev_d.size() > 100);
+    bool same_times = same_cnt;
+    std::vector<int> ch_d, ch_s;
+    int ch_diffs = 0;
+    if (same_cnt) {
+        for (size_t i = 0; i < ev_d.size(); ++i) {
+            if (ev_d[i].t != ev_s[i].t) same_times = false;
+            ch_d.push_back(ev_d[i].channel);
+            ch_s.push_back(ev_s[i].channel);
+            if (ev_d[i].channel != ev_s[i].channel) ch_diffs++;
+        }
+        std::sort(ch_d.begin(), ch_d.end());
+        std::sort(ch_s.begin(), ch_s.end());
+    }
+    bool same_marg = same_cnt && (ch_d == ch_s) && (ch_diffs > 0);
+
+    // Horizon-extension prefix stability: [0, 1000] must be bit-exact identical whether t_horizon=1000 or 5000!
+    s_short.init(InputMode::DRIVEN_M1, 101, 0, 1000.0, 600.0);
+    s_ext.init(InputMode::DRIVEN_M1, 101, 0, 5000.0, 600.0);
+    std::vector<M1Event> p_short, p_ext;
+    while (s_short.pop_next(e)) p_short.push_back(e);
+    while (s_ext.peek_next(e) && e.t <= 1000.0) { s_ext.pop_next(e); p_ext.push_back(e); }
+    bool prefix_exact = (p_short.size() == p_ext.size()) && !p_short.empty();
+    if (prefix_exact) {
+        for (size_t i = 0; i < p_short.size(); ++i) {
+            if (p_short[i].t != p_ext[i].t || p_short[i].channel != p_ext[i].channel || p_short[i].value != p_ext[i].value) {
+                prefix_exact = false; break;
+            }
+        }
+    }
+
+    // Paired initial topology & weights across different cond_id
+    SeprsEngine s1, s2; SeprsConfig sc; sc.N = 32; sc.D = 4;
+    s1.init(sc, 101, 1, InputMode::DRIVEN_M1);
+    s2.init(sc, 101, 99, InputMode::SHUFFLED_M1);
+    bool paired_init_seprs = (s1.col_idx == s2.col_idx) && (s1.w == s2.w);
+
+    HpfEngine h1, h2; HpfConfig hc; hc.N = 32; hc.D = 4;
+    h1.init(hc, 101, 1, InputMode::DRIVEN_M1);
+    h2.init(hc, 101, 99, InputMode::SHUFFLED_M1);
+    bool paired_init_hpf = (h1.in_src == h2.in_src) && (h1.W == h2.W) && (h1.tau_0 == h2.tau_0);
+
+    bool ok = same_cnt && same_times && same_marg && prefix_exact && paired_init_seprs && paired_init_hpf;
+    std::ostringstream oss;
+    oss << "n_ev=" << ev_d.size() << " same_times=" << same_times << " same_marg=" << same_marg
+        << " prefix_exact=" << prefix_exact << " paired_init(S/H)=" << paired_init_seprs << "/" << paired_init_hpf;
+    record_check("T0.5_R2_M1_paired_stream_prefix_stable_and_paired_init", ok, oss.str());
+}
+
+// 6. R2 HPF strict causal event boundary: future perturbation at t_ev in (t_now, t_now+dt] cannot affect state at t_now!
+static void test_r2_hpf_causal_boundary() {
+    HpfEngine a, b;
+    HpfConfig c; c.N = 16; c.D = 4; c.dt = 0.05; c.sigma_0 = 0.0; c.t_horizon = 2.0;
+    a.init(c, 7, 0, InputMode::FREE_RUNNING);
+    b.init(c, 7, 0, InputMode::FREE_RUNNING);
+    // Inject identical event at t=0.05, and a DIFFERENT event at t=0.12 (strictly > t_now=0.10)
+    a.stream.mode = InputMode::DRIVEN_M1;
+    b.stream.mode = InputMode::DRIVEN_M1;
+    a.stream.buffer = {M1Event{0.05, 0, 0.8, 0, 0, 0}, M1Event{0.12, 1, 0.9, 1, 0, 0}};
+    b.stream.buffer = {M1Event{0.05, 0, 0.8, 0, 0, 0}, M1Event{0.12, 1, -0.9, 1, 0, 0}};
+    a.stream.gen_cursor_t = 2.0;
+    b.stream.gen_cursor_t = 2.0;
+
+    // Step 3 times: t_now = 0.00 -> 0.05 -> 0.10 -> 0.15; at t_now=0.10 (after step 2), event at 0.12 MUST NOT have fired!
+    a.step_macro(); b.step_macro(); // t_now = 0.05
+    a.step_macro(); b.step_macro(); // t_now = 0.10 (consumes t=0.05, NOT t=0.12)
+    bool same_at_010 = (a.x == b.x);
+    a.step_macro(); b.step_macro(); // t_now = 0.15 (still t_now=0.10 < 0.12 -> NOT consumed yet!)
+    bool same_at_015_pre = (a.x == b.x);
+    a.step_macro(); b.step_macro(); // t_now = 0.20 (at step start t_now=0.15 >= 0.12 -> NOW consumed!)
+    bool diff_after_012 = (a.x != b.x);
+
+    bool ok = same_at_010 && same_at_015_pre && diff_after_012;
+    record_check("T0.6_R2_HPF_strict_causal_event_boundary", ok,
+                 "same_at_0.10=" + std::to_string(same_at_010) + " same_at_0.15=" + std::to_string(same_at_015_pre) +
+                 " diff_after=" + std::to_string(diff_after_012));
+}
+
+// 7. R2 SEPRS hard t_horizon & Q_max overflow -> RESOURCE_LIMIT
+static void test_r2_seprs_horizon_and_qmax() {
+    SeprsEngine e1; SeprsConfig c1; c1.N = 64; c1.D = 8; c1.t_horizon = 50.0;
+    e1.init(c1, 7, 0, InputMode::DRIVEN_M1);
+    e1.run(10000000, monotonic_now_sec() + 5.0);
+    bool hard_hor_ok = (e1.t_now <= 50.0 + 1e-9) && (e1.status == StatusCode::COMPLETED_BUDGET);
+
+    SeprsEngine e2; SeprsConfig c2; c2.N = 64; c2.D = 8; c2.Q_max = 8; c2.t_horizon = 50.0;
+    e2.init(c2, 7, 0, InputMode::DRIVEN_M1);
+    e2.run(100000, monotonic_now_sec() + 5.0);
+    bool qmax_ok = (e2.status == StatusCode::RESOURCE_LIMIT) && (e2.counters.dropped_events > 0);
+
+    record_check("T0.7_R2_SEPRS_hard_horizon_and_Qmax_RESOURCE_LIMIT", hard_hor_ok && qmax_ok,
+                 "hard_hor=" + std::to_string(hard_hor_ok) + "(t=" + std::to_string(e1.t_now) + ") qmax_stop=" + std::to_string(qmax_ok));
+}
+
+// 8. R2/R3 C3-local causal INT->OBS, per-class SSA counter sum, and recycling mass conservation
+static void test_r2_c3_causal_and_recycling() {
+    C3Engine e; C3Config c; c.V_sites = 16; c.P_max = 32; c.enable_recycling = true; c.max_unfunded_age = 10.0; c.t_horizon = 2000.0;
+    e.init(c, 7, 0, InputMode::DRIVEN_M1);
+    uint64_t m0 = e.M_tot_initial;
+    e.run(50000, monotonic_now_sec() + 10.0);
+    uint64_t m1 = e.compute_total_mass();
+    uint64_t sum_cls = e.n_vm_cc + e.n_vm_pkt + e.n_diff_p + e.n_diff_s;
+    bool ok = (m1 == m0) && (sum_cls == e.counters.n_executed) && (e.recycled_count > 0);
+    std::ostringstream oss;
+    oss << "dM=" << int64_t(m1 - m0) << " sum_cls==n_exec(" << sum_cls << "==" << e.counters.n_executed
+        << ") recycled=" << e.recycled_count << " vm_cc=" << e.n_vm_cc << " vm_pkt=" << e.n_vm_pkt
+        << " diff_p=" << e.n_diff_p << " diff_s=" << e.n_diff_s;
+    record_check("T0.8_R2_C3_per_class_counters_and_recycling_mass", ok, oss.str());
+}
+
+// 9. R1 Budget-aware supervisor regression test: early normal completion -> lawful continuation, extinction -> FIFO reserve, short-arm quota replenishment
+static void test_r1_supervisor_regression(const std::string& worker_bin, const std::string& sup_bin) {
+    std::string tmp_dir = "/tmp/exp0008_t0_sup_" + std::to_string(::getpid());
+    std::filesystem::create_directories(tmp_dir);
+    std::string tsv = tmp_dir + "/tasks.tsv";
+    {
+        std::ofstream ofs(tsv);
+        ofs << "# task_id pg sub var mode N D seed cid E thor wall cth kth long res\n";
+        ofs << "T_c3_fast P8 c3 default driven_M1 16 64 7 1 500000 50.0 10.0 10.0 0.5 0 0\n";
+        ofs << "T_seprs_ext P4 seprs default free_running 16 4 7 2 500000 50.0 10.0 10.0 0.5 0 0\n";
+        ofs << "T_hpf_fast P5 hpf V2_default driven_M1 16 4 7 4 500000 5.0 10.0 10.0 0.5 0 0\n";
+        ofs << "T_seprs_res1 P1 seprs default driven_M1 32 4 13 3 500000 50.0 10.0 10.0 0.5 0 1\n";
+        ofs << "T_seprs_res2 P1 seprs default driven_M1 32 4 19 3 500000 50.0 10.0 10.0 0.5 0 1\n";
+    }
+    std::string cmd = sup_bin + " --tasks " + tsv + " --worker-bin " + worker_bin +
+                      " --artifact-dir " + tmp_dir + "/art --workers 2 --deadline-seconds 3 --max-extensions 3 --poll-ms 100";
+    int rc = run_cmd_wait(cmd);
+    std::string sum_path = tmp_dir + "/art/campaign_summary.json";
+    std::ifstream ifs(sum_path);
+    std::stringstream ss; ss << ifs.rdbuf();
+    std::string body = ss.str();
+    bool has_cont = (body.find("\"continuation_count\": 0") == std::string::npos) && (body.find("\"continuation_count\":") != std::string::npos);
+    bool has_ext = (body.find("\"extinction_realloc_count\": 0") == std::string::npos) && (body.find("\"extinction_realloc_count\":") != std::string::npos);
+    std::filesystem::remove_all(tmp_dir);
+
+    bool ok = (rc == 0) && has_cont && has_ext;
+    record_check("T0.9_R1_supervisor_quota_continuation_and_extinction_realloc", ok,
+                 "rc=" + std::to_string(rc) + " has_continuations=" + std::to_string(has_cont) + " has_ext_realloc=" + std::to_string(has_ext));
 }
 
 // 4. Tier-1 Surrogate Null Calibration with SEPARATE fit (n=300) and held-out test (n=300) streams (PI #4 compliant!)
@@ -568,12 +719,14 @@ static void test_tier1_surrogate_calibration(const std::string& out_thresh_json)
 
 int main(int argc, char** argv) {
     std::string worker_bin = "./build/exp0008_worker";
+    std::string sup_bin = "./build/exp0008_supervisor";
     std::string out_preflight = "configs/preflight.json";
     std::string out_thresh = "configs/tier1_thresholds.json";
 
     for (int i = 1; i < argc; ++i) {
         std::string k = argv[i];
         if (k == "--worker-bin" && i + 1 < argc) worker_bin = argv[++i];
+        else if (k == "--sup-bin" && i + 1 < argc) sup_bin = argv[++i];
         else if (k == "--out-preflight" && i + 1 < argc) out_preflight = argv[++i];
         else if (k == "--out-thresh" && i + 1 < argc) out_thresh = argv[++i];
     }
@@ -585,6 +738,11 @@ int main(int argc, char** argv) {
     test_adversarial_circuit_breakers();
     test_os_restart_parity(worker_bin);
     test_tier1_surrogate_calibration(out_thresh);
+    test_r2_m1_pairing_and_prefix();
+    test_r2_hpf_causal_boundary();
+    test_r2_seprs_horizon_and_qmax();
+    test_r2_c3_causal_and_recycling();
+    test_r1_supervisor_regression(worker_bin, sup_bin);
     double elapsed = monotonic_now_sec() - t0;
 
     bool all_pass = true;

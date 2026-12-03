@@ -353,6 +353,33 @@ struct LineageRingBuffer {
         unique_ratio = double(unique_cnt) / double(lookback);
         top1_dominance = double(max_run) / double(lookback);
     }
+
+    template <typename W>
+    void serialize(W& w) const {
+        w.pod(total_logged);
+        w.pod(head);
+        size_t n = size();
+        uint64_t n64 = n;
+        w.pod(n64);
+        if (n > 0) w.bytes(buf.data(), n * sizeof(LineageEvent));
+    }
+
+    template <typename R>
+    void deserialize(R& r) {
+        r.pod(total_logged);
+        r.pod(head);
+        uint64_t n64 = 0;
+        r.pod(n64);
+        if (n64 > CAPACITY) throw std::runtime_error("Corrupt lineage ring size");
+        if (n64 > 0) r.bytes(buf.data(), static_cast<size_t>(n64) * sizeof(LineageEvent));
+    }
+
+    void hash_state(SHA256& h) const noexcept {
+        h.update_pod(total_logged);
+        h.update_pod(head);
+        size_t n = size();
+        if (n > 0) h.update(buf.data(), n * sizeof(LineageEvent));
+    }
 };
 
 // ============================================================================
@@ -474,6 +501,55 @@ struct OnlineDetector {
         }
         ++n_windows;
     }
+
+    template <typename W>
+    void serialize(W& w) const {
+        w.pod(cusum_threshold); w.pod(kl_threshold); w.pod(cusum_drift_k);
+        w.pod(ewma_mean); w.pod(ewma_var); w.pod(cusum_pos); w.pod(cusum_neg);
+        w.pod(n_windows); w.pod(consecutive_above);
+        uint8_t fl = (transition_detected ? 1u : 0u) | (suspected_stagnation ? 2u : 0u) | (has_prev_occ ? 4u : 0u);
+        w.pod(fl);
+        w.pod(first_transition_exec); w.pod(first_transition_t);
+        w.pod(max_cusum_seen); w.pod(max_kl_seen); w.pod(stagnation_windows);
+        w.pod(prev_occ);
+        w.pod(pre_head); w.pod(pre_count);
+        size_t np = static_cast<size_t>(std::min<uint64_t>(pre_count, FRAME_RING));
+        uint64_t np64 = np;
+        w.pod(np64);
+        if (np > 0) w.bytes(pre_ring.data(), np * sizeof(TelemetryFrame));
+        w.vec(post_frames);
+    }
+
+    template <typename R>
+    void deserialize(R& r) {
+        r.pod(cusum_threshold); r.pod(kl_threshold); r.pod(cusum_drift_k);
+        r.pod(ewma_mean); r.pod(ewma_var); r.pod(cusum_pos); r.pod(cusum_neg);
+        r.pod(n_windows); r.pod(consecutive_above);
+        uint8_t fl = 0;
+        r.pod(fl);
+        transition_detected = (fl & 1u) != 0;
+        suspected_stagnation = (fl & 2u) != 0;
+        has_prev_occ = (fl & 4u) != 0;
+        r.pod(first_transition_exec); r.pod(first_transition_t);
+        r.pod(max_cusum_seen); r.pod(max_kl_seen); r.pod(stagnation_windows);
+        r.pod(prev_occ);
+        r.pod(pre_head); r.pod(pre_count);
+        uint64_t np64 = 0;
+        r.pod(np64);
+        if (np64 > FRAME_RING) throw std::runtime_error("Corrupt detector pre_ring size");
+        if (np64 > 0) r.bytes(pre_ring.data(), static_cast<size_t>(np64) * sizeof(TelemetryFrame));
+        r.vec(post_frames);
+    }
+
+    void hash_state(SHA256& h) const noexcept {
+        h.update_pod(ewma_mean); h.update_pod(ewma_var); h.update_pod(cusum_pos); h.update_pod(cusum_neg);
+        h.update_pod(n_windows); h.update_pod(consecutive_above);
+        uint8_t fl = (transition_detected ? 1u : 0u) | (suspected_stagnation ? 2u : 0u) | (has_prev_occ ? 4u : 0u);
+        h.update_pod(fl);
+        h.update_pod(first_transition_exec); h.update_pod(first_transition_t);
+        h.update_pod(max_cusum_seen); h.update_pod(max_kl_seen);
+        h.update_pod(prev_occ);
+    }
 };
 
 // ============================================================================
@@ -546,7 +622,7 @@ struct BinaryReader {
 };
 
 static constexpr uint64_t CKPT_MAGIC = 0x4558503030303843ULL; // "EXP0008C"
-static constexpr uint32_t CKPT_VERSION = 1;
+static constexpr uint32_t CKPT_VERSION = 2;
 
 inline bool atomic_write_bytes(const std::string& path, const void* data, size_t len) {
     std::filesystem::path p(path);

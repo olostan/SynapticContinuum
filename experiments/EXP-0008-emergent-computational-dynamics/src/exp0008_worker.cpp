@@ -33,11 +33,13 @@ struct WorkerArgs {
     uint64_t cond_id{0};
     uint64_t E_target{1000000};
     double t_horizon{5000.0};
+    double t_novel{3000.0};
     double max_wall_sec{3600.0};
     double cusum_thresh{8.0};
     double kl_thresh{0.45};
     bool monitor_enabled{true};
     bool enable_milestones{true};
+    bool enable_recycling{false};
 };
 
 static WorkerArgs parse_args(int argc, char** argv) {
@@ -63,11 +65,13 @@ static WorkerArgs parse_args(int argc, char** argv) {
         else if (k == "--cond-id") a.cond_id = std::stoull(next());
         else if (k == "--e-target") a.E_target = std::stoull(next());
         else if (k == "--t-horizon") a.t_horizon = std::stod(next());
+        else if (k == "--t-novel") a.t_novel = std::stod(next());
         else if (k == "--max-wall-sec") a.max_wall_sec = std::stod(next());
         else if (k == "--cusum-thresh") a.cusum_thresh = std::stod(next());
         else if (k == "--kl-thresh") a.kl_thresh = std::stod(next());
         else if (k == "--monitor-disabled") a.monitor_enabled = false;
         else if (k == "--no-milestones") a.enable_milestones = false;
+        else if (k == "--enable-recycling") a.enable_recycling = true;
     }
     return a;
 }
@@ -127,6 +131,7 @@ static void run_with_milestones(EngineT& eng, const WorkerArgs& args, const std:
     milestones.push_back(args.E_target);
 
     bool saved_transition_ckpt = false;
+    uint64_t transition_ckpt_lag_exec = 0;
     for (uint64_t m_target : milestones) {
         if (g_stop_requested) {
             eng.status = StatusCode::ADMINISTRATIVE_CENSOR;
@@ -136,13 +141,13 @@ static void run_with_milestones(EngineT& eng, const WorkerArgs& args, const std:
         eng.run(m_target, hard_deadline);
         if (eng.detector.transition_detected && !saved_transition_ckpt && args.enable_milestones) {
             double tc0 = monotonic_now_sec();
+            transition_ckpt_lag_exec = eng.counters.n_executed - eng.detector.first_transition_exec;
             auto bytes = eng.serialize_checkpoint(cfg_hash, args.git_sha);
             write_verified_checkpoint(task_dir + "/ckpt_transition.bin", bytes);
             eng.counters.t_ckpt_io_sec += monotonic_now_sec() - tc0;
             saved_transition_ckpt = true;
         }
         if (eng.status == StatusCode::COMPLETED_BUDGET && m_target < args.E_target && eng.t_now < eng.cfg.t_horizon) {
-            // Reached intermediate logarithmic milestone cleanly; save checkpoint and continue
             if (args.enable_milestones) {
                 double tc0 = monotonic_now_sec();
                 auto bytes = eng.serialize_checkpoint(cfg_hash, args.git_sha);
@@ -155,7 +160,6 @@ static void run_with_milestones(EngineT& eng, const WorkerArgs& args, const std:
         }
     }
 
-    // Save final/terminal checkpoint
     std::string final_ckpt_path = args.save_ckpt.empty() ? (task_dir + "/ckpt_final.bin") : args.save_ckpt;
     std::string ckpt_sha;
     {
@@ -167,13 +171,17 @@ static void run_with_milestones(EngineT& eng, const WorkerArgs& args, const std:
 
     write_telemetry_jsonl(task_dir + "/telemetry.jsonl", eng.detector);
 
-    // Extra substrate-specific fields
     std::ostringstream extra;
     if constexpr (std::is_same_v<EngineT, C3Engine>) {
         extra << ",\"mass_initial\":" << eng.M_tot_initial
               << ",\"mass_final\":" << eng.compute_total_mass()
               << ",\"energy_final\":" << safe_num(eng.compute_total_energy())
               << ",\"energy_cap\":" << safe_num(eng.E_cap)
+              << ",\"n_vm_cc\":" << eng.n_vm_cc
+              << ",\"n_vm_pkt\":" << eng.n_vm_pkt
+              << ",\"n_diff_p\":" << eng.n_diff_p
+              << ",\"n_diff_s\":" << eng.n_diff_s
+              << ",\"recycled_count\":" << eng.recycled_count
               << ",\"copy_split_count\":" << eng.copy_split_count
               << ",\"rewrite_op_count\":" << eng.rewrite_op_count
               << ",\"emit_op_count\":" << eng.emit_op_count
@@ -183,9 +191,11 @@ static void run_with_milestones(EngineT& eng, const WorkerArgs& args, const std:
     } else if constexpr (std::is_same_v<EngineT, SeprsEngine>) {
         extra << ",\"proven_cycle_period\":" << eng.proven_cycle_period
               << ",\"final_pq_size\":" << eng.pq.size()
+              << ",\"max_gen_depth\":" << eng.max_gen_depth
               << ",\"u_final\":[" << safe_num(eng.u[0]) << "," << safe_num(eng.u[1]) << "," << safe_num(eng.u[2]) << "]";
     } else if constexpr (std::is_same_v<EngineT, HpfEngine>) {
         extra << ",\"proven_cycle_period\":" << eng.proven_cycle_period
+              << ",\"n_edges_evaluated\":" << eng.n_edges_evaluated
               << ",\"m_final\":[" << safe_num(eng.m[0]) << "," << safe_num(eng.m[1]) << ","
               << safe_num(eng.m[2]) << "," << safe_num(eng.m[3]) << "," << safe_num(eng.m[4]) << "]";
     }
@@ -205,13 +215,17 @@ static void run_with_milestones(EngineT& eng, const WorkerArgs& args, const std:
        << "  \"root_seed\": " << args.seed << ",\n"
        << "  \"cond_id\": " << args.cond_id << ",\n"
        << "  \"E_target\": " << args.E_target << ",\n"
-       << "  \"t_horizon\": " << args.t_horizon << ",\n"
+       << "  \"t_horizon\": " << eng.cfg.t_horizon << ",\n"
        << "  \"status\": \"" << status_to_string(eng.status) << "\",\n"
        << "  \"stop_witness\": \"" << json_escape(eng.stop_witness) << "\",\n"
        << "  \"config_hash\": \"" << cfg_hash << "\",\n"
        << "  \"stream_hash\": \"" << eng.stream.stream_hash_hex << "\",\n"
+       << "  \"emitted_obs_count\": " << eng.stream.emitted_count << ",\n"
+       << "  \"emitted_stream_fnv64\": " << eng.stream.emitted_fnv64 << ",\n"
        << "  \"state_digest\": \"" << eng.state_digest() << "\",\n"
+       << "  \"full_digest_with_telemetry\": \"" << eng.full_digest_with_telemetry() << "\",\n"
        << "  \"final_ckpt_sha256\": \"" << ckpt_sha << "\",\n"
+       << "  \"transition_ckpt_lag_exec\": " << transition_ckpt_lag_exec << ",\n"
        << "  \"n_executed\": " << eng.counters.n_executed << ",\n"
        << "  \"n_ticks\": " << eng.counters.n_ticks << ",\n"
        << "  \"n_attempted\": " << eng.counters.n_attempted << ",\n"
@@ -253,12 +267,17 @@ int main(int argc, char** argv) {
             if (!args.resume_ckpt.empty()) {
                 auto bytes = read_verified_checkpoint(args.resume_ckpt);
                 eng.deserialize_checkpoint(bytes);
+                if (args.t_horizon > eng.cfg.t_horizon) {
+                    eng.cfg.t_horizon = args.t_horizon;
+                    eng.stream.extend_horizon(args.t_horizon);
+                }
                 eng.status = StatusCode::RUNNING;
             } else {
                 SeprsConfig c;
                 c.N = args.N_or_V;
                 c.D = args.D_or_Pmax;
                 c.t_horizon = args.t_horizon;
+                c.t_novel = args.t_novel;
                 c.monitor_enabled = args.monitor_enabled;
                 c.variant_name = args.variant;
                 if (args.variant == "frozen_plasticity") c.freeze_plasticity = true;
@@ -276,12 +295,17 @@ int main(int argc, char** argv) {
             if (!args.resume_ckpt.empty()) {
                 auto bytes = read_verified_checkpoint(args.resume_ckpt);
                 eng.deserialize_checkpoint(bytes);
+                if (args.t_horizon > eng.cfg.t_horizon) {
+                    eng.cfg.t_horizon = args.t_horizon;
+                    eng.stream.extend_horizon(args.t_horizon);
+                }
                 eng.status = StatusCode::RUNNING;
             } else {
                 HpfConfig c;
                 c.N = args.N_or_V;
                 c.D = args.D_or_Pmax;
                 c.t_horizon = args.t_horizon;
+                c.t_novel = args.t_novel;
                 c.monitor_enabled = args.monitor_enabled;
                 c.variant_name = args.variant;
                 if (args.variant == "V1_passive_decay") c.plasticity_variant = HpfPlasticityVariant::V1_PASSIVE_DECAY;
@@ -300,12 +324,18 @@ int main(int argc, char** argv) {
             if (!args.resume_ckpt.empty()) {
                 auto bytes = read_verified_checkpoint(args.resume_ckpt);
                 eng.deserialize_checkpoint(bytes);
+                if (args.t_horizon > eng.cfg.t_horizon) {
+                    eng.cfg.t_horizon = args.t_horizon;
+                    eng.stream.extend_horizon(args.t_horizon);
+                }
                 eng.status = StatusCode::RUNNING;
             } else {
                 C3Config c;
                 c.V_sites = args.N_or_V;
                 c.P_max = args.D_or_Pmax;
                 c.t_horizon = args.t_horizon;
+                c.t_novel = args.t_novel;
+                c.enable_recycling = args.enable_recycling;
                 c.monitor_enabled = args.monitor_enabled;
                 c.variant_name = args.variant;
                 if (args.variant == "frozen_tape") c.frozen_tape = true;

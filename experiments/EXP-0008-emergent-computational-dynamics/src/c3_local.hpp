@@ -22,6 +22,7 @@ struct C3Codelet {
     std::array<uint8_t, 64> kappa{};
     uint8_t len{16};
     uint32_t tag{0};
+    uint64_t lineage_id{0}; // unique persistent lineage ID (distinct from content hash tag!)
     std::array<uint8_t, 4> rho{0, 0, 0, 0};
     double energy{0.0};
     double age{0.0};
@@ -38,7 +39,8 @@ struct C3Packet {
     PacketProvenance prov{PacketProvenance::INT};
     double t_stamp{0.0};
     double energy{0.0};
-    uint32_t emitter_tag{0}; // read-only metadata for local harvest attribution
+    uint32_t emitter_tag{0};
+    uint64_t emitter_lineage_id{0}; // exact lineage attribution (prevents unrelated copies sharing credit)
 };
 
 struct C3Site {
@@ -84,8 +86,11 @@ struct C3Config {
     bool frozen_tape{false};
     bool random_mutation{false};
     bool decoupled_mod{false};
+    bool enable_recycling{false}; // R3 optional bounded turnover of depleted/old codelets (exact M_tot!)
+    double max_unfunded_age{50.0};
     bool monitor_enabled{true};
     double t_horizon{5000.0};
+    double t_novel{3000.0}; // independent of t_horizon (R2 prefix stability)
     std::string variant_name{"default"};
 };
 
@@ -110,7 +115,13 @@ public:
     double t_now{0.0};
     double next_diff_tick{0.5};
 
-    // Counters distinguishing COPY_SPLIT vs non-COPY_SPLIT tape rewrites & sensory harvests
+    // Per-class SSA counters & operator telemetry (R3: never conflate diffusion with VM executions!)
+    uint64_t next_lineage_id{1};
+    uint64_t n_vm_cc{0};
+    uint64_t n_vm_pkt{0};
+    uint64_t n_diff_p{0};
+    uint64_t n_diff_s{0};
+    uint64_t recycled_count{0};
     uint64_t copy_split_count{0};
     uint64_t rewrite_op_count{0};
     uint64_t emit_op_count{0};
@@ -162,8 +173,9 @@ public:
             cfg.V_sites = grid_side * grid_side;
         }
 
-        rng.seed(derive_seed(seed, cid, 0x43334C4FULL));
-        stream.init(imode, seed, cid, cfg.t_horizon);
+        // R2 paired initialization: initial codelets depend ONLY on (root_seed, 0), NOT cond_id!
+        rng.seed(derive_seed(seed, 0ULL, 0x43334C4FULL));
+        stream.init(imode, seed, 0ULL, cfg.t_horizon, cfg.t_novel);
         counters = WorkCounters{};
         lineage = LineageRingBuffer{};
         detector = OnlineDetector{};
@@ -173,6 +185,8 @@ public:
         E_cap = cfg.E_cap_per_slot * double(cfg.V_sites) * double(cfg.P_max);
         sites.assign(cfg.V_sites, C3Site{});
         E_tot = 0.0;
+        next_lineage_id = 1;
+        n_vm_cc = n_vm_pkt = n_diff_p = n_diff_s = recycled_count = 0;
 
         for (uint32_t v = 0; v < cfg.V_sites; ++v) {
             sites[v].u_monomers = cfg.u_init_per_site;
@@ -186,6 +200,7 @@ public:
                     p.kappa[b] = static_cast<uint8_t>(rng.next_u64() & 0xffu);
                 }
                 p.recompute_tag();
+                p.lineage_id = next_lineage_id++;
                 p.energy = cfg.init_codelet_energy;
                 p.age = 0.0;
                 E_tot += p.energy;
@@ -302,6 +317,7 @@ public:
                         pkt.t_stamp = t_now;
                         pkt.energy = pkt_e;
                         pkt.emitter_tag = p.tag;
+                        pkt.emitter_lineage_id = p.lineage_id;
                         st.packets.push_back(pkt);
                         out_len = 0;
                         emit_op_count++;
@@ -314,6 +330,7 @@ public:
                         st.u_monomers -= len;
                         C3Codelet child = p;
                         child.age = 0.0;
+                        child.lineage_id = next_lineage_id++;
                         child.rho = {0, 0, 0, 0};
                         double e_child = 0.45 * p.energy;
                         double e_diss = 0.10 * p.energy;
@@ -392,6 +409,24 @@ public:
 
         for (uint32_t v = 0; v < V; ++v) {
             auto& st = sites[v];
+            // Age codelets & optional bounded recycling of depleted/old codelets (exact mass return to u_monomers!)
+            if (cfg.enable_recycling) {
+                size_t wp = 0;
+                for (size_t i = 0; i < st.codelets.size(); ++i) {
+                    st.codelets[i].age += cfg.dt_diff;
+                    if (st.codelets[i].energy < cfg.c_min && st.codelets[i].age > cfg.max_unfunded_age && st.codelets.size() > 2) {
+                        st.u_monomers += st.codelets[i].len;
+                        E_tot -= st.codelets[i].energy;
+                        recycled_count++;
+                    } else {
+                        if (wp != i) st.codelets[wp] = st.codelets[i];
+                        wp++;
+                    }
+                }
+                st.codelets.resize(wp);
+            } else {
+                for (auto& p : st.codelets) p.age += cfg.dt_diff;
+            }
             // Expire old packets returning exact byte mass to u_monomers
             size_t write_i = 0;
             for (size_t i = 0; i < st.packets.size(); ++i) {
@@ -507,20 +542,24 @@ public:
             st.codelets[i].recompute_tag();
 
             st.exec_count++;
+            n_vm_cc++;
             counters.n_executed++;
         } else if (channel_kind == 1) {
-            // Codelet-packet reaction + purely local OBS prefix-byte energy harvest
+            // Codelet-packet reaction + purely local CAUSAL OBS prefix-byte energy harvest
             if (st.codelets.empty() || st.packets.empty()) return;
             size_t p_idx = static_cast<size_t>(rng.next_bounded(st.codelets.size()));
             size_t s_idx = static_cast<size_t>(rng.next_bounded(st.packets.size()));
 
             if (st.packets[s_idx].prov == PacketProvenance::OBS) {
-                // Purely local sensory energy harvest (zero external oracle!)
+                // R3 Causal fix: accept ONLY INT packets emitted STRICTLY BEFORE/AT s_obs (sp.t_stamp <= s_obs.t_stamp)
+                // and attributed by unique emitter_lineage_id!
                 auto& s_obs = st.packets[s_idx];
                 double best_match = prefix_match(st.codelets[p_idx].rho.data(), 4, s_obs.payload.data(), s_obs.len) * 0.25;
                 for (const auto& sp : st.packets) {
-                    if (sp.prov == PacketProvenance::INT && std::abs(s_obs.t_stamp - sp.t_stamp) <= cfg.delta_match &&
-                        sp.emitter_tag == st.codelets[p_idx].tag) {
+                    if (sp.prov == PacketProvenance::INT &&
+                        sp.t_stamp <= s_obs.t_stamp &&
+                        (s_obs.t_stamp - sp.t_stamp) <= cfg.delta_match &&
+                        sp.emitter_lineage_id == st.codelets[p_idx].lineage_id) {
                         double m_val = prefix_match(sp.payload.data(), sp.len, s_obs.payload.data(), s_obs.len);
                         if (m_val > best_match) best_match = m_val;
                     }
@@ -539,6 +578,7 @@ public:
                 uint8_t plen = st.packets[s_idx].len;
                 run_vm(v, p_idx, pbuf.data(), plen, false, cfg.T_max_fuel, mut_rate);
                 st.exec_count++;
+                n_vm_pkt++;
                 counters.n_executed++;
             }
         } else if (channel_kind == 2) {
@@ -555,6 +595,7 @@ public:
             st.codelets[idx] = st.codelets.back();
             st.codelets.pop_back();
             st.exec_count++;
+            n_diff_p++;
             counters.n_executed++;
         } else {
             // Packet diffusion to random 4-neighbor
@@ -570,16 +611,24 @@ public:
             st.packets[idx] = st.packets.back();
             st.packets.pop_back();
             st.exec_count++;
+            n_diff_s++;
             counters.n_executed++;
         }
     }
 
-    // Exact conservative ABSORBING_EXTINCTION check (PI #1 compliant: AND, never OR!)
-    bool check_absorbing_extinction(double lambda_tot) const noexcept {
+    // Strict full-developmental-closure ABSORBING_EXTINCTION check (R3: also checks packets, m_v, and monomer uniformity!)
+    bool check_absorbing_extinction(double lambda_tot) noexcept {
         if (!cfg.monitor_enabled) return false;
         if (lambda_tot > 0.0) return false;
         if (stream.has_future_events_after(t_now)) return false;
-        // Zero background energy influx + zero funded reactions/diffusion globally + no future OBS => permanently dead!
+        uint64_t u_min = UINT64_MAX, u_max = 0;
+        for (const auto& st : sites) {
+            if (!st.packets.empty()) return false; // pending packet expiry can change monomers
+            if (std::abs(st.m[0] - cfg.m_base[0]) > 1e-12 || std::abs(st.m[1] - cfg.m_base[1]) > 1e-12) return false;
+            if (st.u_monomers < u_min) u_min = st.u_monomers;
+            if (st.u_monomers > u_max) u_max = st.u_monomers;
+        }
+        if (u_max > u_min + 7) return false; // monomer diffusion flux > 0 still active!
         return true;
     }
 
@@ -780,6 +829,20 @@ public:
         return h.hex_digest();
     }
 
+    std::string full_digest_with_telemetry() const {
+        SHA256 h;
+        std::string sd = state_digest();
+        h.update(sd.data(), sd.size());
+        lineage.hash_state(h);
+        detector.hash_state(h);
+        h.update_pod(counters.n_executed);
+        h.update_pod(counters.n_ticks);
+        h.update_pod(n_vm_cc); h.update_pod(n_vm_pkt);
+        h.update_pod(n_diff_p); h.update_pod(n_diff_s);
+        h.update_pod(recycled_count);
+        return h.hex_digest();
+    }
+
     std::vector<uint8_t> serialize_checkpoint(const std::string& config_hash, const std::string& git_sha) const {
         BinaryWriter wtr;
         wtr.str("C3_LOCAL");
@@ -793,12 +856,16 @@ public:
         wtr.pod(cfg.k_cc); wtr.pod(cfg.k_pkt); wtr.pod(cfg.D_p); wtr.pod(cfg.D_s);
         wtr.pod(cfg.dt_diff); wtr.pod(cfg.gamma_m); wtr.pod(cfg.D_m); wtr.pod(cfg.m_base);
         wtr.pod(cfg.frozen_tape); wtr.pod(cfg.random_mutation); wtr.pod(cfg.decoupled_mod);
-        wtr.pod(cfg.monitor_enabled); wtr.pod(cfg.t_horizon); wtr.str(cfg.variant_name);
+        wtr.pod(cfg.enable_recycling); wtr.pod(cfg.max_unfunded_age);
+        wtr.pod(cfg.monitor_enabled); wtr.pod(cfg.t_horizon); wtr.pod(cfg.t_novel); wtr.str(cfg.variant_name);
 
         wtr.pod(grid_side); wtr.pod(root_seed); wtr.pod(cond_id); wtr.pod(rng.s);
         stream.serialize(wtr);
-        wtr.pod(counters); wtr.pod(status); wtr.str(stop_witness);
+        wtr.pod(counters); lineage.serialize(wtr); detector.serialize(wtr);
+        wtr.pod(status); wtr.str(stop_witness);
         wtr.pod(M_tot_initial); wtr.pod(E_cap); wtr.pod(E_tot); wtr.pod(t_now); wtr.pod(next_diff_tick);
+        wtr.pod(next_lineage_id); wtr.pod(n_vm_cc); wtr.pod(n_vm_pkt);
+        wtr.pod(n_diff_p); wtr.pod(n_diff_s); wtr.pod(recycled_count);
         wtr.pod(copy_split_count); wtr.pod(rewrite_op_count); wtr.pod(emit_op_count);
         wtr.pod(sensory_harvest_count); wtr.pod(sensory_harvest_energy); wtr.pod(monoculture_flagged);
         wtr.pod(win_mutations); wtr.pod(next_tel_exec);
@@ -829,12 +896,16 @@ public:
         rdr.pod(cfg.k_cc); rdr.pod(cfg.k_pkt); rdr.pod(cfg.D_p); rdr.pod(cfg.D_s);
         rdr.pod(cfg.dt_diff); rdr.pod(cfg.gamma_m); rdr.pod(cfg.D_m); rdr.pod(cfg.m_base);
         rdr.pod(cfg.frozen_tape); rdr.pod(cfg.random_mutation); rdr.pod(cfg.decoupled_mod);
-        rdr.pod(cfg.monitor_enabled); rdr.pod(cfg.t_horizon); rdr.str(cfg.variant_name);
+        rdr.pod(cfg.enable_recycling); rdr.pod(cfg.max_unfunded_age);
+        rdr.pod(cfg.monitor_enabled); rdr.pod(cfg.t_horizon); rdr.pod(cfg.t_novel); rdr.str(cfg.variant_name);
 
         rdr.pod(grid_side); rdr.pod(root_seed); rdr.pod(cond_id); rdr.pod(rng.s);
         stream.deserialize(rdr);
-        rdr.pod(counters); rdr.pod(status); rdr.str(stop_witness);
+        rdr.pod(counters); lineage.deserialize(rdr); detector.deserialize(rdr);
+        rdr.pod(status); rdr.str(stop_witness);
         rdr.pod(M_tot_initial); rdr.pod(E_cap); rdr.pod(E_tot); rdr.pod(t_now); rdr.pod(next_diff_tick);
+        rdr.pod(next_lineage_id); rdr.pod(n_vm_cc); rdr.pod(n_vm_pkt);
+        rdr.pod(n_diff_p); rdr.pod(n_diff_s); rdr.pod(recycled_count);
         rdr.pod(copy_split_count); rdr.pod(rewrite_op_count); rdr.pod(emit_op_count);
         rdr.pod(sensory_harvest_count); rdr.pod(sensory_harvest_energy); rdr.pod(monoculture_flagged);
         rdr.pod(win_mutations); rdr.pod(next_tel_exec);

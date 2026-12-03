@@ -31,8 +31,8 @@ $(BUILD_DIR)/test_preflight: tests/test_preflight.cpp $(HEADERS) | $(BUILD_DIR)
 $(BUILD_DIR)/bench_m5pro: tests/bench_m5pro.cpp $(HEADERS) | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
 
-test: $(BUILD_DIR)/test_preflight $(BUILD_DIR)/exp0008_worker
-	$(BUILD_DIR)/test_preflight --worker-bin $(BUILD_DIR)/exp0008_worker
+test: $(BUILD_DIR)/test_preflight $(BUILD_DIR)/exp0008_worker $(BUILD_DIR)/exp0008_supervisor
+	$(BUILD_DIR)/test_preflight --worker-bin $(BUILD_DIR)/exp0008_worker --sup-bin $(BUILD_DIR)/exp0008_supervisor
 
 clean:
 	rm -rf $(BUILD_DIR)

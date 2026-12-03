@@ -88,6 +88,7 @@ struct HpfConfig {
     bool monitor_enabled{true};
     bool enable_cycle_detector{false}; // OFF by default per PI #1
     double t_horizon{5000.0};
+    double t_novel{3000.0}; // independent of t_horizon (R2 prefix stability)
     std::string variant_name{"V2_default"};
 };
 
@@ -140,6 +141,7 @@ public:
     // Telemetry accumulators (read-only)
     double win_dw_sq{0.0};
     uint64_t next_tel_ticks{20};
+    uint64_t n_edges_evaluated{0}; // distinct from threshold-passing n_executed (R3)
 
     // Optional exact cycle detector ring (OFF by default)
     struct CycleSnap {
@@ -162,14 +164,16 @@ public:
         cfg = c;
         root_seed = seed;
         cond_id = cid;
-        rng.seed(derive_seed(seed, cid, 0x48504633ULL));
-        stream.init(imode, seed, cid, cfg.t_horizon);
+        // R2 paired initialization: topology & initial W,V,tau_0 depend ONLY on (root_seed, 0), NOT cond_id!
+        rng.seed(derive_seed(seed, 0ULL, 0x48504633ULL));
+        stream.init(imode, seed, 0ULL, cfg.t_horizon, cfg.t_novel);
         counters = WorkCounters{};
         lineage = LineageRingBuffer{};
         detector = OnlineDetector{};
         status = StatusCode::RUNNING;
         stop_witness.clear();
         proven_cycle_period = 0;
+        n_edges_evaluated = 0;
         cycle_ring.clear();
         cycle_step = 0;
         t_now = 0.0;
@@ -345,9 +349,9 @@ public:
         const double dt = cfg.dt;
         const double inv_Bx = 1.0 / cfg.B_x;
 
-        // Pull M1 events arriving in [t_now, t_now + dt]
+        // R2 Causal event boundary: consume ONLY events with ev.t <= t_now (NEVER future events in (t_now, t_now + dt]!)
         M1Event ev;
-        while (stream.peek_next(ev) && ev.t <= t_now + dt) {
+        while (stream.peek_next(ev) && ev.t <= t_now) {
             stream.pop_next(ev);
             const auto& nodes = channel_nodes[ev.channel % 12];
             for (uint32_t nid : nodes) {
@@ -454,6 +458,7 @@ public:
                     double sech2 = 1.0 - th * th;
                     double contrib = sech2 * (V[e] + cfg.gamma_R * R[e]) * pi_k_eff * e_vec[k];
                     drive += contrib;
+                    n_edges_evaluated++;
                     if (std::abs(contrib) >= cfg.active_edge_eps) {
                         counters.n_executed++;
                         node_active_count[i]++;
@@ -573,7 +578,7 @@ public:
     }
 
     // Strict full-developmental-state ABSORBING_EXTINCTION check (PI #1 compliant!)
-    bool check_absorbing_extinction() const noexcept {
+    bool check_absorbing_extinction() noexcept {
         if (!cfg.monitor_enabled) return false;
         if (cfg.sigma_0 != 0.0) return false;
         if (stream.has_future_events_after(t_now)) return false;
@@ -719,6 +724,20 @@ public:
         return h.hex_digest();
     }
 
+    std::string full_digest_with_telemetry() const {
+        SHA256 h;
+        std::string sd = state_digest();
+        h.update(sd.data(), sd.size());
+        lineage.hash_state(h);
+        detector.hash_state(h);
+        h.update_pod(counters.n_executed);
+        h.update_pod(counters.n_ticks);
+        h.update_pod(counters.n_attempted);
+        h.update_pod(counters.n_plasticity_updates);
+        h.update_pod(n_edges_evaluated);
+        return h.hex_digest();
+    }
+
     std::vector<uint8_t> serialize_checkpoint(const std::string& config_hash, const std::string& git_sha) const {
         BinaryWriter wtr;
         wtr.str("HPF_AE_V3");
@@ -739,11 +758,12 @@ public:
         wtr.pod(cfg.freeze_plasticity); wtr.pod(cfg.clamp_mod); wtr.pod(cfg.scalar_mod);
         wtr.pod(cfg.shuffle_mod); wtr.pod(cfg.sever_mod_feedback); wtr.pod(cfg.homogenize_tau);
         wtr.pod(cfg.clamp_tau_mod); wtr.pod(cfg.monitor_enabled); wtr.pod(cfg.enable_cycle_detector);
-        wtr.pod(cfg.t_horizon); wtr.str(cfg.variant_name);
+        wtr.pod(cfg.t_horizon); wtr.pod(cfg.t_novel); wtr.str(cfg.variant_name);
 
         wtr.pod(root_seed); wtr.pod(cond_id); wtr.pod(rng.s);
         stream.serialize(wtr);
-        wtr.pod(counters); wtr.pod(status); wtr.str(stop_witness); wtr.pod(proven_cycle_period);
+        wtr.pod(counters); lineage.serialize(wtr); detector.serialize(wtr);
+        wtr.pod(status); wtr.str(stop_witness); wtr.pod(proven_cycle_period); wtr.pod(n_edges_evaluated);
         wtr.pod(t_now); wtr.pod(m);
         wtr.vec(x); wtr.vec(x_pre); wtr.vec(log_pi); wtr.vec(pi); wtr.vec(tau_0);
         wtr.vec(a_slow); wtr.vec(delta_tilde); wtr.vec(delta_loc);
@@ -780,11 +800,12 @@ public:
         rdr.pod(cfg.freeze_plasticity); rdr.pod(cfg.clamp_mod); rdr.pod(cfg.scalar_mod);
         rdr.pod(cfg.shuffle_mod); rdr.pod(cfg.sever_mod_feedback); rdr.pod(cfg.homogenize_tau);
         rdr.pod(cfg.clamp_tau_mod); rdr.pod(cfg.monitor_enabled); rdr.pod(cfg.enable_cycle_detector);
-        rdr.pod(cfg.t_horizon); rdr.str(cfg.variant_name);
+        rdr.pod(cfg.t_horizon); rdr.pod(cfg.t_novel); rdr.str(cfg.variant_name);
 
         rdr.pod(root_seed); rdr.pod(cond_id); rdr.pod(rng.s);
         stream.deserialize(rdr);
-        rdr.pod(counters); rdr.pod(status); rdr.str(stop_witness); rdr.pod(proven_cycle_period);
+        rdr.pod(counters); lineage.deserialize(rdr); detector.deserialize(rdr);
+        rdr.pod(status); rdr.str(stop_witness); rdr.pod(proven_cycle_period); rdr.pod(n_edges_evaluated);
         rdr.pod(t_now); rdr.pod(m);
         rdr.vec(x); rdr.vec(x_pre); rdr.vec(log_pi); rdr.vec(pi); rdr.vec(tau_0);
         rdr.vec(a_slow); rdr.vec(delta_tilde); rdr.vec(delta_loc);

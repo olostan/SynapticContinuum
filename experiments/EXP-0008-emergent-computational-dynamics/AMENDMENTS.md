@@ -1,17 +1,21 @@
-# EXP-0008 — `WP-OVERNIGHT-01` Pre-Campaign Amendments & Implementation Closures
+# EXP-0008 — Amendments & Corrective Revision Log
 
-**Date:** 2026-12-03  
-**Scope:** Binding preflight/implementation resolutions from PR #24 Final PI Verdict (`#7375468751`) locked **prior** to launching `20261203T1058Z-m5pro-wp01`.
+## Revision 1 (Pre-Campaign Lock — 2026-12-03, `WP-OVERNIGHT-01`)
+Binding preflight/implementation resolutions from PR #24 Final PI Verdict (`#7375468751`) locked prior to launching `20261203T1058Z-m5pro-wp01`:
+1. **Conservative Circuit Breakers (PI #1):** Full developmental invariance required for `ABSORBING_EXTINCTION` in `HPF-AE-v3` (analytical fast-forward disabled), `SEPRS-core`, and `C³-local` (`AND`, never `OR`); `PROVEN_CYCLE` OFF by default for driven/stochastic runs.
+2. **Minimal Closed Numerical Laws (`configs/locked_laws.json`, PI #2):** `SEPRS-core` 3-band `r_snap[3]` exact payload decay & $O(1)$ fan-in cap; `C³-local` exact integer mass-conserving monomer diffusion (`floor((u_v - u_nb)/8)` on `dt_diff=0.5`) after `T0.1c` caught monomer pumping out of sensory sites.
+3. **Reserved Long-Lifetime Slots (PI #3):** `P3, P6, P9` launched immediately at `t=0`.
+4. **Tier-1 Surrogate Calibration (PI #4):** Disjoint `n_fit=300` / `n_test=300` synthetic AR(1) streams (later found insufficient for real `M1` nonstationarity; reclassified as synthetic-scope only).
 
-1. **Conservative Circuit Breakers (PI #1):**
-   - `HPF-AE-v3`: `ABSORBING_EXTINCTION` requires full developmental invariance (`x==0`, `sigma_0==0`, `!has_future_obs`, `R==0`, `x_pre==0`, `delta_tilde==0`, `a_slow==0`, `E==0/eta_W==0`, `W==0/lambda_W==0`, `V==W/eta_V==0`, `log_pi==log_pi_0`, `m==m_eq`). Analytical fast-forward is **disabled** (ordinary discrete integrator retained).
-   - `SEPRS-core`: `ABSORBING_EXTINCTION` requires empty `Q`, `!has_future_events`, all `(a,f,r,z,s_eff)==0`, `W_u==0`, and `u==u_base`. `QUIESCENT_WAIT` jumps strictly to `min(t_next_ext, next_mod_tick)` updating `(H_a, H_r, Theta)` including final partial intervals.
-   - `C³-local`: `ABSORBING_EXTINCTION` requires global `Lambda_tot == 0.0` **AND** `!has_future_obs` **AND** zero background energy influx (never `OR`, never empty `V_in` alone). SSA uses exact piecewise-constant competing-time resampling bounded by `min(t_next_obs, next_diff_tick)`.
-   - `PROVEN_CYCLE` / `PROVEN_FIXED_POINT`: **OFF by default** for all driven/stochastic campaign runs; enabled only in autonomous deterministic unit-test fixtures with bit-exact `memcmp == 0`.
-2. **Minimal Closed Numerical Laws (`configs/locked_laws.json`, PI #2):**
-   - `SEPRS-core`: Event payload snapshots all 3 eligibility bands `r_snap[3]` (exact per-band decay, eliminating max-of-three decay approximation). Excitatory fan-in cap (`W_fanin_max=4.0`) maintained in exact $O(1)$.
-   - `C³-local`: Added exact integer mass-conserving monomer diffusion (`floor((u_v - u_nb)/8)` across 4-neighbor torus edges on `dt_diff=0.5` ticks) after `T0.1c` caught irreversible monomer pumping out of sensory sites `0..11`. Preserves `Delta M_tot == 0` exactly.
-3. **Reserved Long-Lifetime Slots (PI #3):**
-   - Supervisor launches all `6` long-lifetime roots (`P3, P6, P9`) immediately at `t=0` alongside `6` interleaved `P1/P2/P4/P5/P7/P8/P10` workers (`W_opt=12`) so FIFO never starves long-horizon runs.
-4. **Tier-1 Surrogate Calibration (PI #4):**
-   - Evaluated on strictly disjoint `n_fit=300` and `n_test=300` surrogate streams with 2-window persistence statistic. Post-run audit showed synthetic AR(1) surrogates still under-estimated real `M1` burst/silence nonstationarity; documented transparently in `REPORT.md`.
+## Revision 2 (Post-PI Execution Review Corrective Fixes — PR #25 `#7382612157`)
+All 142 original runs in `20261203T1058Z-m5pro-wp01` are preserved untouched; no second large campaign has been launched yet.
+1. **Original Run Evidence & Provenance (R1/R2):** Exported all 142 individual root summaries (`per_root_summaries.jsonl`), exact stop-witness/occupancy/drop accounting (`original_run_audit.json`), and direct read-only checkpoint diagnostics (`checkpoint_state_diagnostics.jsonl`). Disclosed provisional provenance for `20261203T1058Z-m5pro-wp01` (`b681069b` base SHA vs `aba5ad76` execution commit) and relabeled prior BH-FDR comparisons as descriptive unmatched exploratory.
+2. **Budget-Aware Supervisor (R1):** Upgraded `exp0008_supervisor.cpp` to track realized worker-seconds per arm against predeclared fair quotas (`--arm-shares`), perform lawful same-state continuation (`--resume-ckpt`, doubling `t_horizon`/`E_target`, zero score-selection) on ordinary `COMPLETED_BUDGET`, and pull FIFO reserves on certified extinction/cycle (`T0.9` verified).
+3. **Paired Streams, Causality & Full Telemetry Restart Parity (R2):**
+   - `M1Stream`: Separated `gen_rng(seed, regime_id)` from `shuf_rng`, made `t_novel` horizon-independent, preserved motif suffixes across chunk cuts via `pending_suffixes`, fixed `peek_next` across empty silence chunks, and added running emitted-stream hash (`T0.5` verified).
+   - Paired initial topology/weights/codelets across variants by seeding from `(root_seed, 0)` instead of `cond_id` (`T0.5` verified).
+   - `HPF-AE-v3`: Fixed causal event delivery (`ev.t <= t_now`, `T0.6` verified) and separated `n_edges_evaluated` from `n_executed`.
+   - `SEPRS-core`: Enforced hard `t_horizon`, enforced `RESOURCE_LIMIT` on `Q_max` overflow (`T0.7` verified), and added `gen_depth` causal ancestry tracking + split `I8a`/`I8b` and matched `I_reset_cue` in `exp0008_interventions.cpp`.
+   - `C³-local`: Enforced strict causal `INT <= OBS` match with unique `lineage_id`, separated per-class SSA counters (`n_vm_cc, n_vm_pkt, n_diff_p, n_diff_s`), tightened `ABSORBING_EXTINCTION` closure, and added optional mass-conserving `enable_recycling` (`T0.8` verified).
+   - Checkpoints (`CKPT_VERSION = 2`): Serialized `lineage` and `detector`, eliminated struct-padding bytes from state digests, and verified bit-exact `full_digest_with_telemetry` OS restart parity (`T0.2 Fixture 6` & `T0.3` verified).
+4. **R3 Follow-Up Plan:** Added [WP_FOLLOWUP_02_PLAN.md](WP_FOLLOWUP_02_PLAN.md) incorporating `/swarm` R3 discoveries for PI review.

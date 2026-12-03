@@ -59,6 +59,7 @@ struct SeprsConfig {
     bool monitor_enabled{true};
     bool enable_cycle_detector{false}; // OFF by default per PI #1
     double t_horizon{5000.0};
+    double t_novel{3000.0}; // independent of t_horizon (R2 prefix stability)
     std::string variant_name{"default"};
 };
 
@@ -69,6 +70,7 @@ struct SeprsEvent {
     int32_t src{-1}; // -1 for external
     uint64_t seq_id{0};
     uint32_t edge_idx{0};
+    uint32_t gen_depth{0}; // 0=external, +1 per firing (causal ancestry depth)
     // Immutable payload snapshots (PDES race fix + exact 3-band r_snap)
     float z_re{0.0f};
     float z_im{0.0f};
@@ -243,6 +245,8 @@ public:
     uint64_t win_impulses{0};
     uint64_t next_tel_exec{5000};
     double last_t_tel{0.0};
+    uint32_t max_gen_depth{0};
+    uint64_t transition_ckpt_lag_exec{0};
 
     // Optional exact cycle detector ring (OFF by default)
     struct CycleSnap {
@@ -299,14 +303,17 @@ public:
         cfg = c;
         root_seed = seed;
         cond_id = cid;
-        rng.seed(derive_seed(seed, cid, 0x53455052ULL));
-        stream.init(imode, seed, cid, cfg.t_horizon);
+        // R2 paired initialization: topology & initial weights depend ONLY on (root_seed, 0), NOT cond_id!
+        rng.seed(derive_seed(seed, 0ULL, 0x53455052ULL));
+        stream.init(imode, seed, 0ULL, cfg.t_horizon, cfg.t_novel);
         counters = WorkCounters{};
         lineage = LineageRingBuffer{};
         detector = OnlineDetector{};
         status = StatusCode::RUNNING;
         stop_witness.clear();
         proven_cycle_period = 0;
+        max_gen_depth = 0;
+        transition_ckpt_lag_exec = 0;
         cycle_ring.clear();
         cycle_step = 0;
 
@@ -515,7 +522,7 @@ public:
     }
 
     // Fire unit j if above threshold
-    void maybe_fire(uint32_t j, double t) {
+    void maybe_fire(uint32_t j, double t, uint32_t incoming_depth) {
         double thresh = cfg.theta_base + cfg.alpha_f * f[j];
         if (a[j] < thresh) return;
 
@@ -531,6 +538,9 @@ public:
         double zrn = z_re[j], zin = z_im[j];
         norm0(zrn, zin);
 
+        uint32_t next_depth = incoming_depth + 1;
+        if (next_depth > max_gen_depth) max_gen_depth = next_depth;
+
         win_fires++;
         uint32_t beg = row_ptr[j];
         uint32_t end = row_ptr[j + 1];
@@ -543,6 +553,7 @@ public:
             ev.src = static_cast<int32_t>(j);
             ev.seq_id = next_seq_id++;
             ev.edge_idx = e;
+            ev.gen_depth = next_depth;
             ev.z_re = static_cast<float>(zrn);
             ev.z_im = static_cast<float>(zin);
             ev.r_snap[0] = static_cast<float>(r0[j]);
@@ -552,6 +563,9 @@ public:
             ev.H_r_snap = H_r;
             if (!pq.push(ev)) {
                 counters.dropped_events++;
+                status = StatusCode::RESOURCE_LIMIT;
+                stop_witness = "SEPRS-core PQ overflow (> Q_max=" + std::to_string(cfg.Q_max) + ")";
+                return;
             }
         }
     }
@@ -687,11 +701,11 @@ public:
         node_exec_count[j]++;
         win_impulses++;
 
-        maybe_fire(j, t_now);
+        maybe_fire(j, t_now, ev.gen_depth);
     }
 
     // Exact conservative ABSORBING_EXTINCTION check (PI #1 compliant: full developmental invariance)
-    bool check_absorbing_extinction() const noexcept {
+    bool check_absorbing_extinction() noexcept {
         if (!cfg.monitor_enabled) return false;
         if (!pq.empty()) return false;
         if (stream.has_future_events_after(t_now)) return false;
@@ -838,7 +852,8 @@ public:
             double t_ext = has_ext ? next_ext.t : std::numeric_limits<double>::infinity();
             double t_next = std::min({t_pq, t_ext, next_mod_tick});
 
-            if (t_next > cfg.t_horizon && !has_pq) {
+            // Hard t_horizon boundary (R2: enforce consistent matched exposure even if PQ active!)
+            if (t_next > cfg.t_horizon) {
                 advance_clocks_to(cfg.t_horizon);
                 t_now = cfg.t_horizon;
                 counters.t_sim = t_now;
@@ -862,8 +877,14 @@ public:
                     ev.dst = static_cast<int32_t>(nid);
                     ev.src = -1;
                     ev.seq_id = next_seq_id++;
+                    ev.gen_depth = 0;
                     ev.ext_val = static_cast<float>(next_ext.value);
-                    if (!pq.push(ev)) counters.dropped_events++;
+                    if (!pq.push(ev)) {
+                        counters.dropped_events++;
+                        status = StatusCode::RESOURCE_LIMIT;
+                        stop_witness = "SEPRS-core PQ overflow on external event";
+                        break;
+                    }
                 }
             } else {
                 SeprsEvent ev = pq.pop();
@@ -939,8 +960,29 @@ public:
         auto evs = pq.snapshot_sorted();
         uint64_t qsz = evs.size();
         h.update_pod(qsz);
-        if (qsz > 0) h.update(evs.data(), static_cast<size_t>(qsz) * sizeof(SeprsEvent));
+        for (const auto& ev : evs) {
+            h.update_pod(ev.t_arr); h.update_pod(ev.kind_rank); h.update_pod(ev.dst);
+            h.update_pod(ev.src); h.update_pod(ev.seq_id); h.update_pod(ev.edge_idx);
+            h.update_pod(ev.gen_depth); h.update_pod(ev.z_re); h.update_pod(ev.z_im);
+            h.update_pod(ev.r_snap); h.update_pod(ev.s_snap); h.update_pod(ev.H_r_snap);
+            h.update_pod(ev.ext_val);
+        }
         stream.hash_state(h);
+        return h.hex_digest();
+    }
+
+    // Full digest INCLUDING measurement/telemetry state (for OS restart parity including detector & lineage!)
+    std::string full_digest_with_telemetry() const {
+        SHA256 h;
+        std::string sd = state_digest();
+        h.update(sd.data(), sd.size());
+        lineage.hash_state(h);
+        detector.hash_state(h);
+        h.update_pod(counters.n_executed);
+        h.update_pod(counters.n_ticks);
+        h.update_pod(counters.n_attempted);
+        h.update_pod(counters.n_plasticity_updates);
+        h.update_pod(max_gen_depth);
         return h.hex_digest();
     }
 
@@ -960,15 +1002,18 @@ public:
         wtr.pod(cfg.lambda_u); wtr.pod(cfg.u_base); wtr.pod(cfg.M_err);
         wtr.pod(cfg.freeze_plasticity); wtr.pod(cfg.clamp_mod); wtr.pod(cfg.sever_mod_feedback);
         wtr.pod(cfg.scalar_mod); wtr.pod(cfg.shuffle_mod); wtr.pod(cfg.clamp_tau_mod);
-        wtr.pod(cfg.monitor_enabled); wtr.pod(cfg.enable_cycle_detector); wtr.pod(cfg.t_horizon);
+        wtr.pod(cfg.monitor_enabled); wtr.pod(cfg.enable_cycle_detector); wtr.pod(cfg.t_horizon); wtr.pod(cfg.t_novel);
         wtr.str(cfg.variant_name);
 
         wtr.pod(root_seed); wtr.pod(cond_id); wtr.pod(rng.s);
         stream.serialize(wtr);
         wtr.pod(counters);
+        lineage.serialize(wtr);
+        detector.serialize(wtr);
         wtr.pod(status);
         wtr.str(stop_witness);
         wtr.pod(proven_cycle_period);
+        wtr.pod(max_gen_depth);
 
         wtr.vec(sign); wtr.vec(pool_id); wtr.vec(a); wtr.vec(f);
         wtr.vec(r0); wtr.vec(r1); wtr.vec(r2); wtr.vec(z_re); wtr.vec(z_im);
@@ -1009,15 +1054,18 @@ public:
         rdr.pod(cfg.lambda_u); rdr.pod(cfg.u_base); rdr.pod(cfg.M_err);
         rdr.pod(cfg.freeze_plasticity); rdr.pod(cfg.clamp_mod); rdr.pod(cfg.sever_mod_feedback);
         rdr.pod(cfg.scalar_mod); rdr.pod(cfg.shuffle_mod); rdr.pod(cfg.clamp_tau_mod);
-        rdr.pod(cfg.monitor_enabled); rdr.pod(cfg.enable_cycle_detector); rdr.pod(cfg.t_horizon);
+        rdr.pod(cfg.monitor_enabled); rdr.pod(cfg.enable_cycle_detector); rdr.pod(cfg.t_horizon); rdr.pod(cfg.t_novel);
         rdr.str(cfg.variant_name);
 
         rdr.pod(root_seed); rdr.pod(cond_id); rdr.pod(rng.s);
         stream.deserialize(rdr);
         rdr.pod(counters);
+        lineage.deserialize(rdr);
+        detector.deserialize(rdr);
         rdr.pod(status);
         rdr.str(stop_witness);
         rdr.pod(proven_cycle_period);
+        rdr.pod(max_gen_depth);
 
         rdr.vec(sign); rdr.vec(pool_id); rdr.vec(a); rdr.vec(f);
         rdr.vec(r0); rdr.vec(r1); rdr.vec(r2); rdr.vec(z_re); rdr.vec(z_im);
