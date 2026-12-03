@@ -59,6 +59,7 @@ struct M1Stream {
     uint64_t regime_id{0}; // paired across variants!
     double t_horizon{5000.0};
     double t_novel{3000.0}; // independent of t_horizon!
+    double t_silence{-1.0}; // if >= 0, deliver no events with t > t_silence (seeded_silence arm)
     double t_epoch{200.0};
     double lambda_motif{0.5};
     double lambda_bg_low{0.15};
@@ -88,12 +89,13 @@ struct M1Stream {
     uint64_t emitted_fnv64{14695981039346656037ULL};
     std::string stream_hash_hex{};
 
-    void init(InputMode m, uint64_t sd, uint64_t reg_id, double horizon, double novel_onset = 3000.0) {
+    void init(InputMode m, uint64_t sd, uint64_t reg_id, double horizon, double novel_onset = 3000.0, double silence_onset = -1.0) {
         mode = m;
         seed = sd;
         regime_id = reg_id;
         t_horizon = horizon;
         t_novel = novel_onset;
+        t_silence = silence_onset;
         t_epoch = 200.0;
 
         // gen_rng depends ONLY on (seed, regime_id) so DRIVEN_M1 and SHUFFLED_M1 share exact underlying events!
@@ -133,51 +135,42 @@ struct M1Stream {
         stream_hash_hex = h.hex_digest();
     }
 
+    inline double delivery_limit() const noexcept {
+        return (t_silence >= 0.0) ? std::min(t_horizon, t_silence) : t_horizon;
+    }
+
     // Lawful horizon extension: extends t_horizon without changing any prior state or prefix!
     void extend_horizon(double new_horizon) {
         if (new_horizon > t_horizon) t_horizon = new_horizon;
     }
 
+    // PI #2 horizon-safe chunking: ALWAYS generate complete fixed-width CHUNK_WIDTH chunks
+    // independent of t_horizon! Only limit delivery at delivery_limit().
+    // Guarantees bit-identical prefixes across arbitrary (even non-aligned) horizons for BOTH
+    // DRIVEN_M1 and SHUFFLED_M1, and never flushes pending_suffixes unshuffled.
     void refill_if_needed() {
         if (mode == InputMode::FREE_RUNNING) return;
-        while (read_idx >= buffer.size() && (gen_cursor_t < t_horizon || !pending_suffixes.empty())) {
-            double next_end = std::min(t_horizon, gen_cursor_t + CHUNK_WIDTH);
-            if (next_end <= gen_cursor_t) {
-                // Flush any remaining pending_suffixes <= t_horizon
-                if (!pending_suffixes.empty()) {
-                    std::vector<M1Event> keep;
-                    for (const auto& ev : pending_suffixes) {
-                        if (ev.t <= t_horizon) buffer.push_back(ev);
-                        else keep.push_back(ev);
-                    }
-                    pending_suffixes.swap(keep);
-                    std::sort(buffer.begin() + static_cast<ptrdiff_t>(read_idx), buffer.end(),
-                              [](const M1Event& a, const M1Event& b) {
-                                  return (a.t != b.t) ? (a.t < b.t) : (a.seq < b.seq);
-                              });
-                }
-                break;
-            }
-            generate_chunk(next_end);
+        const double dlim = delivery_limit();
+        while (read_idx >= buffer.size() && gen_cursor_t <= dlim) {
+            generate_chunk(gen_cursor_t + CHUNK_WIDTH);
         }
     }
 
     bool has_future_events_after(double t) const noexcept {
         if (mode == InputMode::FREE_RUNNING) return false;
+        const double dlim = delivery_limit();
+        if (t > dlim) return false;
         for (size_t i = read_idx; i < buffer.size(); ++i) {
-            if (buffer[i].t >= t && buffer[i].t <= t_horizon) return true;
+            if (buffer[i].t >= t && buffer[i].t <= dlim) return true;
         }
-        for (const auto& ev : pending_suffixes) {
-            if (ev.t >= t && ev.t <= t_horizon) return true;
-        }
-        return gen_cursor_t < t_horizon;
+        return gen_cursor_t <= dlim;
     }
 
     bool peek_next(M1Event& out) {
         if (mode == InputMode::FREE_RUNNING) return false;
         refill_if_needed();
         if (read_idx >= buffer.size()) return false;
-        if (buffer[read_idx].t > t_horizon) return false;
+        if (buffer[read_idx].t > delivery_limit()) return false;
         out = buffer[read_idx];
         return true;
     }
@@ -198,7 +191,7 @@ struct M1Stream {
 
     void serialize(BinaryWriter& w) const {
         w.pod(mode); w.pod(seed); w.pod(regime_id);
-        w.pod(t_horizon); w.pod(t_novel); w.pod(t_epoch);
+        w.pod(t_horizon); w.pod(t_novel); w.pod(t_silence); w.pod(t_epoch);
         w.pod(gen_rng.s); w.pod(shuf_rng.s);
         w.pod(gen_cursor_t); w.pod(gen_t);
         w.pod(next_burst_end); w.pod(next_epoch_t);
@@ -215,7 +208,7 @@ struct M1Stream {
 
     void deserialize(BinaryReader& r) {
         r.pod(mode); r.pod(seed); r.pod(regime_id);
-        r.pod(t_horizon); r.pod(t_novel); r.pod(t_epoch);
+        r.pod(t_horizon); r.pod(t_novel); r.pod(t_silence); r.pod(t_epoch);
         r.pod(gen_rng.s); r.pod(shuf_rng.s);
         r.pod(gen_cursor_t); r.pod(gen_t);
         r.pod(next_burst_end); r.pod(next_epoch_t);

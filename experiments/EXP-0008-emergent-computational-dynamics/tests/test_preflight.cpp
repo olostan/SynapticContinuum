@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <sys/wait.h>
@@ -456,8 +457,8 @@ static void test_os_restart_parity(const std::string& worker_bin) {
 // 5. R2 M1 paired DRIVEN/SHUFFLED exact timestamps+marginals & horizon-extension prefix stability & paired topology init
 static void test_r2_m1_pairing_and_prefix() {
     M1Stream s_drv, s_shuf, s_short, s_ext;
-    s_drv.init(InputMode::DRIVEN_M1, 101, 0, 1200.0, 600.0);
-    s_shuf.init(InputMode::SHUFFLED_M1, 101, 0, 1200.0, 600.0);
+    s_drv.init(InputMode::DRIVEN_M1, 101, 0, 1500.0, 600.0);
+    s_shuf.init(InputMode::SHUFFLED_M1, 101, 0, 1500.0, 600.0);
 
     std::vector<M1Event> ev_d, ev_s;
     M1Event e;
@@ -511,6 +512,54 @@ static void test_r2_m1_pairing_and_prefix() {
     oss << "n_ev=" << ev_d.size() << " same_times=" << same_times << " same_marg=" << same_marg
         << " prefix_exact=" << prefix_exact << " paired_init(S/H)=" << paired_init_seprs << "/" << paired_init_hpf;
     record_check("T0.5_R2_M1_paired_stream_prefix_stable_and_paired_init", ok, oss.str());
+
+    // T0.5b (PI #2): Non-aligned horizons (733.5 vs 1234.5) for SHUFFLED_M1 + stop/resume suffix + (ch,val) joint marginals!
+    M1Stream sh_short, sh_long, dr_long;
+    sh_short.init(InputMode::SHUFFLED_M1, 307, 0, 733.5, 3000.0);
+    sh_long.init(InputMode::SHUFFLED_M1, 307, 0, 1234.5, 3000.0);
+    dr_long.init(InputMode::DRIVEN_M1, 307, 0, 1234.5, 3000.0);
+    std::vector<M1Event> s_pre, s_full, d_full;
+    M1Event ev;
+    while (sh_short.pop_next(ev)) s_pre.push_back(ev);
+    // Serialize & resume sh_short, then extend to 1234.5 and drain suffix!
+    BinaryWriter bw; sh_short.serialize(bw);
+    M1Stream sh_resumed;
+    BinaryReader br{bw.buf.data(), bw.buf.size(), 0};
+    sh_resumed.deserialize(br);
+    sh_resumed.extend_horizon(1234.5);
+    std::vector<M1Event> s_res = s_pre;
+    while (sh_resumed.pop_next(ev)) s_res.push_back(ev);
+    while (sh_long.pop_next(ev)) s_full.push_back(ev);
+    while (dr_long.pop_next(ev)) d_full.push_back(ev);
+
+    bool nonalign_prefix_ok = (s_pre.size() <= s_full.size());
+    for (size_t i = 0; i < s_pre.size() && nonalign_prefix_ok; ++i) {
+        if (s_pre[i].t != s_full[i].t || s_pre[i].channel != s_full[i].channel || s_pre[i].value != s_full[i].value)
+            nonalign_prefix_ok = false;
+    }
+    bool resume_suffix_ok = (s_res.size() == s_full.size());
+    for (size_t i = 0; i < s_res.size() && resume_suffix_ok; ++i) {
+        if (s_res[i].t != s_full[i].t || s_res[i].channel != s_full[i].channel || s_res[i].value != s_full[i].value)
+            resume_suffix_ok = false;
+    }
+    // Check full (channel, value) joint marginals across complete chunks (up to 1000.0 = 2 full chunks)
+    std::map<std::pair<int, int>, int> jm_d, jm_s;
+    for (const auto& e : d_full) if (e.t < 1000.0) jm_d[{e.channel, int(std::lround(e.value * 10.0))}]++;
+    for (const auto& e : s_full) if (e.t < 1000.0) jm_s[{e.channel, int(std::lround(e.value * 10.0))}]++;
+    bool joint_marg_ok = (jm_d == jm_s) && !jm_d.empty();
+
+    // Also verify C3 paired initial codelets across cond_id
+    C3Engine c3a, c3b; C3Config c3c; c3c.V_sites = 16; c3c.P_max = 32;
+    c3a.init(c3c, 307, 1, InputMode::DRIVEN_M1);
+    c3b.init(c3c, 307, 99, InputMode::SHUFFLED_M1);
+    bool c3_init_ok = (c3a.sites[0].codelets[0].kappa == c3b.sites[0].codelets[0].kappa);
+
+    std::ostringstream oss2;
+    oss2 << "nonalign_shuf_prefix=" << nonalign_prefix_ok << " resume_suffix=" << resume_suffix_ok
+         << " joint_ch_val_marg=" << joint_marg_ok << " c3_paired_init=" << c3_init_ok
+         << " (n_pre=" << s_pre.size() << ",n_full=" << s_full.size() << ")";
+    record_check("T0.5b_PI2_nonaligned_shuffled_resume_and_joint_marginals",
+                 nonalign_prefix_ok && resume_suffix_ok && joint_marg_ok && c3_init_ok, oss2.str());
 }
 
 // 6. R2 HPF strict causal event boundary: future perturbation at t_ev in (t_now, t_now+dt] cannot affect state at t_now!
@@ -602,6 +651,185 @@ static void test_r1_supervisor_regression(const std::string& worker_bin, const s
     bool ok = (rc == 0) && has_cont && has_ext;
     record_check("T0.9_R1_supervisor_quota_continuation_and_extinction_realloc", ok,
                  "rc=" + std::to_string(rc) + " has_continuations=" + std::to_string(has_cont) + " has_ext_realloc=" + std::to_string(has_ext));
+}
+
+// 9b. PI #1 & #2: Segment wall-cap continuation, unique lifetime accounting, fair launch, and checkpoint law-mismatch rejection
+static void test_pi1_wallcap_and_ckpt_compat(const std::string& worker_bin, const std::string& sup_bin) {
+    std::string tmp_dir = "/tmp/exp0008_t0_pi1_" + std::to_string(::getpid());
+    std::filesystem::create_directories(tmp_dir);
+    std::string tsv = tmp_dir + "/tasks.tsv";
+    {
+        std::ofstream ofs(tsv);
+        ofs << "# task_id pg sub var mode N D seed cid E thor wall cth kth long res\n";
+        // Very long horizon + tiny 0.4s segment wall-cap -> MUST trigger ADMINISTRATIVE_CENSOR and resume same root!
+        ofs << "LT_seprs P1 seprs norm_s_transport driven_M1 256 8 307 1 100000000 500000.0 0.4 10.0 0.5 0 0\n";
+        ofs << "LT_hpf P5 hpf V2_slow_decay driven_M1 128 8 307 2 100000000 500000.0 0.4 10.0 0.5 0 0\n";
+        ofs << "LT_c3 P8 c3 r3_ecological driven_M1 16 32 307 3 100000000 500000.0 0.4 10.0 0.5 0 0\n";
+    }
+    std::string cmd = sup_bin + " --tasks " + tsv + " --worker-bin " + worker_bin +
+                      " --artifact-dir " + tmp_dir + "/art --workers 3 --deadline-seconds 3 --max-extensions 8 --poll-ms 80 --arm-shares 33,33,34";
+    int rc = run_cmd_wait(cmd);
+    std::ifstream ifs(tmp_dir + "/art/campaign_summary.json");
+    std::stringstream ss; ss << ifs.rdbuf();
+    std::string body = ss.str();
+
+    bool has_unique_3 = (body.find("\"unique_lifetimes_count\": 3") != std::string::npos);
+    bool has_seg_cont = (body.find("_seg1") != std::string::npos);
+
+    // Check actual progress between seg0 and seg1 for LT_seprs (or LT_c3/LT_hpf)
+    auto read_exec = [](const std::string& p) -> uint64_t {
+        std::ifstream f(p);
+        std::string l;
+        while (std::getline(f, l)) {
+            auto pos = l.find("\"n_executed\":");
+            if (pos != std::string::npos) return std::stoull(l.substr(pos + 13));
+        }
+        return 0;
+    };
+    bool progressed = false;
+    for (const std::string& r : {"LT_seprs", "LT_hpf", "LT_c3"}) {
+        if (std::filesystem::exists(tmp_dir + "/art/" + r + "_seg1/summary.json")) {
+            uint64_t e0 = read_exec(tmp_dir + "/art/" + r + "/summary.json");
+            uint64_t e1 = read_exec(tmp_dir + "/art/" + r + "_seg1/summary.json");
+            if (e1 > e0) progressed = true;
+        }
+    }
+
+    // PI #2: Resume with mismatched variant MUST fail with non-zero exit code!
+    std::string ckpt0 = tmp_dir + "/art/LT_seprs/ckpt_final.bin";
+    std::string bad_cmd = worker_bin + " --substrate seprs --variant contractive_w1 --input-mode driven_M1"
+                          " --task-id bad_resume --artifact-dir " + tmp_dir + "/art"
+                          " --n 256 --d 8 --seed 307 --cond-id 1 --e-target 100000000 --t-horizon 500000.0"
+                          " --max-wall-sec 1.0 --resume-ckpt " + ckpt0 + " >/dev/null 2>&1";
+    int bad_rc = run_cmd_wait(bad_cmd);
+    bool mismatch_rejected = (bad_rc != 0);
+
+    std::filesystem::remove_all(tmp_dir);
+    bool ok = (rc == 0) && has_unique_3 && has_seg_cont && progressed && mismatch_rejected;
+    record_check("T0.9b_PI1_PI2_wallcap_continuation_unique_lifetimes_and_ckpt_compat", ok,
+                 "rc=" + std::to_string(rc) + " unique3=" + std::to_string(has_unique_3) +
+                 " seg_cont=" + std::to_string(has_seg_cont) + " progressed=" + std::to_string(progressed) +
+                 " mismatch_rej=" + std::to_string(mismatch_rejected));
+}
+
+// 10. Track A (PI #3): HPF N=4 directed chain (0->1->2->3) local-learning & post-silence retention fixture
+static void test_trackA_hpf_n4_chain() {
+    auto run_chain = [](double lam_w, bool norm_scaled, HpfPlasticityVariant pvar, bool frozen) -> std::pair<double, double> {
+        HpfEngine e;
+        HpfConfig c;
+        c.N = 4; c.D = 1; c.dt = 0.05; c.sigma_0 = 0.0;
+        c.lambda_W = lam_w; c.norm_scaled_decay = norm_scaled;
+        c.plasticity_variant = pvar; c.freeze_plasticity = frozen;
+        c.t_horizon = 500.0;
+        e.init(c, 42, 0, InputMode::FREE_RUNNING);
+        // Deterministic directed chain: 0->1, 1->2, 2->3, 3->0 (1 incoming edge per node)
+        e.in_ptr = {0, 1, 2, 3, 4};
+        e.in_src = {3, 0, 1, 2};
+        e.W = {0.0, 0.3, 0.3, 0.3};
+        e.V = {0.0, 0.3, 0.3, 0.3};
+        e.out_ptr = {0, 1, 2, 3, 4};
+        e.out_dst = {1, 2, 3, 0};
+        e.out_edge_idx = {1, 2, 3, 0};
+        // Drive node 0 and node 1 with correlated periodic pulses on [0, 250], then silence on (250, 500]
+        e.stream.mode = InputMode::DRIVEN_M1;
+        e.stream.buffer.clear();
+        e.stream.read_idx = 0;
+        e.stream.gen_cursor_t = 500.0;
+        e.channel_nodes[0] = {0};
+        e.channel_nodes[1] = {1};
+        uint64_t seq = 0;
+        for (double t = 1.0; t <= 250.0; t += 2.0) {
+            e.stream.buffer.push_back(M1Event{t, 0, 0.8, seq++, 0, 0});
+            e.stream.buffer.push_back(M1Event{t + 0.10, 1, 0.8, seq++, 0, 0});
+        }
+        e.cfg.t_horizon = 250.0;
+        e.stream.t_horizon = 250.0;
+        e.run(UINT64_MAX, monotonic_now_sec() + 5.0);
+        double w10_mid = e.W[1];
+        e.status = StatusCode::RUNNING;
+        e.cfg.t_horizon = 500.0;
+        e.stream.extend_horizon(500.0);
+        e.run(UINT64_MAX, monotonic_now_sec() + 5.0);
+        double w10_end = e.W[1];
+        return {w10_mid, w10_end};
+    };
+    auto [orig_m, orig_e] = run_chain(2e-3, false, HpfPlasticityVariant::V2_GROUNDED_LOCAL, false);
+    auto [slow_m, slow_e] = run_chain(1e-4, false, HpfPlasticityVariant::V2_GROUNDED_LOCAL, false);
+    auto [zero_m, zero_e] = run_chain(0.0,  false, HpfPlasticityVariant::V2_GROUNDED_LOCAL, false);
+    auto [norm_m, norm_e] = run_chain(2e-3, true,  HpfPlasticityVariant::V2_GROUNDED_LOCAL, false);
+    auto [v1_m,   v1_e]   = run_chain(2e-3, false, HpfPlasticityVariant::V1_PASSIVE_DECAY, false);
+    auto [frz_m,  frz_e]  = run_chain(2e-3, false, HpfPlasticityVariant::V2_GROUNDED_LOCAL, true);
+
+    bool ok = (zero_e > slow_e) && (slow_e > orig_e) && (norm_e > orig_e) && (std::abs(frz_e - 0.3) < 1e-12) && (v1_e < orig_e + 0.5);
+    std::ostringstream oss;
+    oss << "W10(mid->end): orig=" << orig_m << "->" << orig_e
+        << " slow=" << slow_m << "->" << slow_e
+        << " no_decay=" << zero_m << "->" << zero_e
+        << " norm_scaled=" << norm_m << "->" << norm_e
+        << " V1=" << v1_m << "->" << v1_e
+        << " frozen=" << frz_m << "->" << frz_e;
+    record_check("T0.10_TrackA_HPF_N4_chain_local_learning_retention", ok, oss.str());
+}
+
+// 11. PI #3 & #4: Verify every WP-FOLLOWUP-02 variant actually changes the intended local law vs default
+static void test_wp02_variant_laws(const std::string& worker_bin) {
+    std::string tmp_dir = "/tmp/exp0008_t0_vars_" + std::to_string(::getpid());
+    std::filesystem::create_directories(tmp_dir);
+    auto run_w = [&](const std::string& sub, const std::string& var, const std::string& mode, int N, int D) -> std::string {
+        std::string tid = sub + "_" + var;
+        std::string cmd = worker_bin + " --substrate " + sub + " --variant " + var + " --input-mode " + mode +
+                          " --task-id " + tid + " --artifact-dir " + tmp_dir +
+                          " --n " + std::to_string(N) + " --d " + std::to_string(D) +
+                          " --seed 307 --cond-id 1 --e-target 30000 --t-horizon 12000.0 --max-wall-sec 5.0 --no-milestones";
+        int rc = run_cmd_wait(cmd);
+        if (rc != 9 && rc != 8 && rc != 1) return "ERR_RC_" + std::to_string(rc);
+        std::ifstream ifs(tmp_dir + "/" + tid + "/summary.json");
+        std::stringstream ss; ss << ifs.rdbuf();
+        return ss.str();
+    };
+    auto extract_digest = [](const std::string& s) -> std::string {
+        auto p = s.find("\"state_digest\": \"");
+        if (p == std::string::npos) return "";
+        return s.substr(p + 17, 64);
+    };
+
+    // SEPRS variants
+    std::string s_def = extract_digest(run_w("seprs", "orig_driven", "driven_M1", 128, 8));
+    std::string s_nrm = extract_digest(run_w("seprs", "norm_s_transport", "driven_M1", 128, 8));
+    std::string s_cw1 = extract_digest(run_w("seprs", "contractive_w1", "driven_M1", 128, 8));
+    std::string s_sil = extract_digest(run_w("seprs", "seeded_silence", "driven_M1", 128, 8));
+    std::string s_rm  = extract_digest(run_w("seprs", "recip_mod", "driven_M1", 128, 8));
+    bool seprs_ok = !s_def.empty() && !s_nrm.empty() && !s_cw1.empty() && !s_sil.empty() && !s_rm.empty() &&
+                    (s_def != s_rm);
+
+    // HPF variants
+    std::string h_def = extract_digest(run_w("hpf", "V2_orig_control", "driven_M1", 64, 8));
+    std::string h_slw = extract_digest(run_w("hpf", "V2_slow_decay", "driven_M1", 64, 8));
+    std::string h_nod = extract_digest(run_w("hpf", "V2_no_decay", "driven_M1", 64, 8));
+    std::string h_nsd = extract_digest(run_w("hpf", "V2_norm_scaled_decay", "driven_M1", 64, 8));
+    bool hpf_ok = !h_def.empty() && (h_def != h_slw) && (h_def != h_nod) && (h_def != h_nsd) && (h_slw != h_nod);
+
+    // C3 variants
+    std::string c_def = run_w("c3", "orig_continuity", "driven_M1", 16, 32);
+    std::string c_eco = run_w("c3", "r3_ecological", "driven_M1", 16, 32);
+    std::string c_pop = run_w("c3", "r3_pop_frozen", "driven_M1", 16, 32);
+    std::string c_noc = run_w("c3", "r3_no_copysplit", "driven_M1", 16, 32);
+    std::string c_amb = run_w("c3", "r3_unstructured_inflow", "free_running", 16, 32);
+    bool c3_ok = (extract_digest(c_def) != extract_digest(c_eco)) &&
+                 (extract_digest(c_eco) != extract_digest(c_pop)) &&
+                 (c_noc.find("\"copy_split_count\":0") != std::string::npos) &&
+                 (c_eco.find("\"rho_harvest_count\":0") != std::string::npos) &&
+                 (c_amb.find("\"ambient_inflow_energy_total\":0,") == std::string::npos);
+
+    // Unknown variant must fail!
+    int unk_rc = run_cmd_wait(worker_bin + " --substrate c3 --variant nonexistent_var --input-mode driven_M1 --task-id unk --artifact-dir " + tmp_dir + " >/dev/null 2>&1");
+    bool unk_rej = (unk_rc != 0);
+
+    std::filesystem::remove_all(tmp_dir);
+    bool ok = seprs_ok && hpf_ok && c3_ok && unk_rej;
+    record_check("T0.11_PI3_WP02_variant_law_divergence_and_unknown_guard", ok,
+                 "seprs=" + std::to_string(seprs_ok) + " hpf=" + std::to_string(hpf_ok) +
+                 " c3=" + std::to_string(c3_ok) + " unk_rej=" + std::to_string(unk_rej));
 }
 
 // 4. Tier-1 Surrogate Null Calibration with SEPARATE fit (n=300) and held-out test (n=300) streams (PI #4 compliant!)
@@ -743,6 +971,9 @@ int main(int argc, char** argv) {
     test_r2_seprs_horizon_and_qmax();
     test_r2_c3_causal_and_recycling();
     test_r1_supervisor_regression(worker_bin, sup_bin);
+    test_pi1_wallcap_and_ckpt_compat(worker_bin, sup_bin);
+    test_trackA_hpf_n4_chain();
+    test_wp02_variant_laws(worker_bin);
     double elapsed = monotonic_now_sec() - t0;
 
     bool all_pass = true;

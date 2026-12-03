@@ -22,6 +22,7 @@ static void on_sup_sig(int) { g_sup_stop = 1; }
 
 struct TaskSpec {
     std::string task_id;
+    std::string root_task_id;
     std::string priority_group;
     std::string substrate;
     std::string variant;
@@ -37,9 +38,10 @@ struct TaskSpec {
     double kl_thresh{0.45};
     bool is_long_reserved{false};
     bool is_reallocation_reserve{false};
-    // R1 Lawful continuation fields (same state, extended horizon/E_target)
+    // R1/PI#1 Lawful continuation fields (same state, same root_task_id)
     std::string resume_ckpt{};
     int extension_idx{0};
+    int segment_idx{0};
 };
 
 static std::vector<TaskSpec> load_task_list(const std::string& path) {
@@ -58,6 +60,7 @@ static std::vector<TaskSpec> load_task_list(const std::string& path) {
                   >> long_f >> res_f)) {
             continue;
         }
+        t.root_task_id = t.task_id;
         t.is_long_reserved = (long_f != 0);
         t.is_reallocation_reserve = (res_f != 0);
         out.push_back(t);
@@ -147,8 +150,8 @@ int main(int argc, char** argv) {
     double min_free_disk_gib = 10.0;
     int64_t deadline_epoch = 0;
     double deadline_seconds = 0.0;
-    int max_extensions = 6; // lawful same-state continuation rounds per arm while quota remains
-    double share_seprs = 0.36, share_hpf = 0.32, share_c3 = 0.32;
+    int max_extensions = 12; // lawful same-state continuation rounds per arm while quota remains
+    double share_seprs = 0.33, share_hpf = 0.33, share_c3 = 0.34;
     int poll_ms = 500;
 
     for (int i = 1; i < argc; ++i) {
@@ -251,6 +254,8 @@ int main(int argc, char** argv) {
                 "--variant", t.variant,
                 "--input-mode", t.input_mode,
                 "--task-id", t.task_id,
+                "--root-task-id", t.root_task_id,
+                "--segment-idx", std::to_string(t.segment_idx),
                 "--priority-group", t.priority_group,
                 "--artifact-dir", artifact_dir,
                 "--git-sha", git_sha,
@@ -280,22 +285,31 @@ int main(int argc, char** argv) {
         }
     };
 
-    // Helper: pick next arm with largest remaining quota shortfall that has queued work
+    // Helper: pick next arm with largest remaining fractional quota shortfall, accounting for
+    // planned duration of active slots so no single arm oversubscribes at launch (PI #1).
     auto pick_next_arm_task = [&](TaskSpec& out) -> bool {
         if (long_idx < long_q.size()) {
             out = long_q[long_idx++];
             return true;
         }
-        // Compute inflight estimated worker-sec per arm
-        std::map<std::string, double> inflight{{"seprs", 0.0}, {"hpf", 0.0}, {"c3", 0.0}};
         double now = monotonic_now_sec();
-        for (const auto& w : active) inflight[w.spec.substrate] += (now - w.start_mono);
+        double rem_deadline = std::max(5.0, hard_deadline_mono - now);
+        std::map<std::string, double> committed{
+            {"seprs", arm_realized_wsec["seprs"]},
+            {"hpf", arm_realized_wsec["hpf"]},
+            {"c3", arm_realized_wsec["c3"]}
+        };
+        for (const auto& w : active) {
+            double elapsed = now - w.start_mono;
+            double planned = std::min(w.spec.max_wall_sec, rem_deadline);
+            committed[w.spec.substrate] += std::max(elapsed, planned);
+        }
 
         std::vector<std::string> arms{"seprs", "hpf", "c3"};
         std::sort(arms.begin(), arms.end(), [&](const std::string& a, const std::string& b) {
-            double rem_a = arm_quota_wsec[a] - (arm_realized_wsec[a] + inflight[a]);
-            double rem_b = arm_quota_wsec[b] - (arm_realized_wsec[b] + inflight[b]);
-            return rem_a > rem_b;
+            double frac_a = (arm_quota_wsec[a] - committed[a]) / std::max(1.0, arm_quota_wsec[a]);
+            double frac_b = (arm_quota_wsec[b] - committed[b]) / std::max(1.0, arm_quota_wsec[b]);
+            return frac_a > frac_b;
         });
 
         for (const auto& sub : arms) {
@@ -339,22 +353,40 @@ int main(int argc, char** argv) {
                             extinction_realloc_count++;
                             log_event("FIFO_EXTINCTION_REALLOC", finished.substrate + " pulled reserve seed after " + st_str);
                         }
+                    } else if (st_str == "ADMINISTRATIVE_CENSOR" &&
+                               arm_realized_wsec[finished.substrate] < arm_quota_wsec[finished.substrate] &&
+                               finished.segment_idx < max_extensions &&
+                               std::filesystem::exists(ckpt_path)) {
+                        // PI #1 Segment wall-cap continuation: NOT lifetime termination!
+                        // Resume exact full state with same root_task_id, same t_horizon & E_target.
+                        TaskSpec cont = finished;
+                        cont.segment_idx = finished.segment_idx + 1;
+                        cont.task_id = finished.root_task_id + "_seg" + std::to_string(cont.segment_idx);
+                        cont.resume_ckpt = ckpt_path;
+                        cont.is_long_reserved = false;
+                        arm_main_q[finished.substrate].push_back(cont);
+                        continuation_count++;
+                        log_event("SEGMENT_WALLCAP_CONTINUATION", cont.task_id + " root=" + cont.root_task_id +
+                                  " seg=" + std::to_string(cont.segment_idx));
                     } else if (st_str == "COMPLETED_BUDGET" &&
+                               finished.variant.find("seeded_silence") == std::string::npos &&
                                arm_realized_wsec[finished.substrate] < arm_quota_wsec[finished.substrate] &&
                                finished.extension_idx < max_extensions &&
                                std::filesystem::exists(ckpt_path)) {
-                        // R1 Lawful same-state continuation: arm finished early with remaining quota!
+                        // R1/PI#1 Lawful same-state horizon continuation: arm finished early with remaining quota!
                         // Extend horizon & E_target deterministically without resetting state or selecting by score.
                         TaskSpec cont = finished;
                         cont.extension_idx = finished.extension_idx + 1;
-                        cont.task_id = finished.task_id + "_ext" + std::to_string(cont.extension_idx);
+                        cont.segment_idx = finished.segment_idx + 1;
+                        cont.task_id = finished.root_task_id + "_seg" + std::to_string(cont.segment_idx);
                         cont.resume_ckpt = ckpt_path;
                         cont.t_horizon = finished.t_horizon * 2.0;
                         cont.E_target = finished.E_target * 2ULL;
                         cont.is_long_reserved = false;
                         arm_main_q[finished.substrate].push_back(cont);
                         continuation_count++;
-                        log_event("QUOTA_LAWFUL_CONTINUATION", cont.task_id + " new_horizon=" + std::to_string(cont.t_horizon));
+                        log_event("QUOTA_LAWFUL_CONTINUATION", cont.task_id + " root=" + cont.root_task_id +
+                                  " new_horizon=" + std::to_string(cont.t_horizon));
                     }
                 }
                 active.erase(active.begin() + static_cast<ptrdiff_t>(i));
@@ -415,26 +447,66 @@ int main(int argc, char** argv) {
         ::usleep(static_cast<useconds_t>(poll_ms * 1000));
     }
 
+    // Aggregate unique lifetimes by root_task_id (PI #1: extensions/segments are NOT independent replicates!)
+    struct LifetimeAgg {
+        std::string root_task_id;
+        std::string latest_task_id;
+        std::string substrate;
+        std::string variant;
+        int segments{0};
+        double total_wall_sec{0.0};
+        std::string final_status;
+    };
+    std::map<std::string, LifetimeAgg> lifetimes;
+    for (const auto& c : completed) {
+        auto& lt = lifetimes[c.spec.root_task_id];
+        lt.root_task_id = c.spec.root_task_id;
+        lt.latest_task_id = c.spec.task_id;
+        lt.substrate = c.spec.substrate;
+        lt.variant = c.spec.variant;
+        lt.segments++;
+        lt.total_wall_sec += c.wall_sec;
+        lt.final_status = c.status_str;
+    }
+
     double total_wall = monotonic_now_sec() - sup_start_mono;
     std::ostringstream js;
     js << "{\n"
        << "  \"total_wall_sec\": " << safe_num(total_wall) << ",\n"
        << "  \"max_workers\": " << max_workers << ",\n"
-       << "  \"completed_count\": " << completed.size() << ",\n"
+       << "  \"completed_segments\": " << completed.size() << ",\n"
+       << "  \"unique_lifetimes_count\": " << lifetimes.size() << ",\n"
        << "  \"continuation_count\": " << continuation_count << ",\n"
        << "  \"extinction_realloc_count\": " << extinction_realloc_count << ",\n"
        << "  \"arm_quota_wsec\": {\"seprs\":" << arm_quota_wsec["seprs"]
        << ",\"hpf\":" << arm_quota_wsec["hpf"] << ",\"c3\":" << arm_quota_wsec["c3"] << "},\n"
        << "  \"arm_realized_wsec\": {\"seprs\":" << arm_realized_wsec["seprs"]
        << ",\"hpf\":" << arm_realized_wsec["hpf"] << ",\"c3\":" << arm_realized_wsec["c3"] << "},\n"
+       << "  \"unique_lifetimes\": [\n";
+    {
+        size_t idx_l = 0;
+        for (const auto& [k, lt] : lifetimes) {
+            js << "    {\"root_task_id\":\"" << json_escape(lt.root_task_id)
+               << "\",\"latest_task_id\":\"" << json_escape(lt.latest_task_id)
+               << "\",\"substrate\":\"" << json_escape(lt.substrate)
+               << "\",\"variant\":\"" << json_escape(lt.variant)
+               << "\",\"segments\":" << lt.segments
+               << ",\"total_wall_sec\":" << safe_num(lt.total_wall_sec)
+               << ",\"final_status\":\"" << json_escape(lt.final_status) << "\"}"
+               << (++idx_l < lifetimes.size() ? "," : "") << "\n";
+        }
+    }
+    js << "  ],\n"
        << "  \"tasks\": [\n";
     for (size_t i = 0; i < completed.size(); ++i) {
         const auto& c = completed[i];
         js << "    {\"task_id\":\"" << json_escape(c.spec.task_id)
+           << "\",\"root_task_id\":\"" << json_escape(c.spec.root_task_id)
            << "\",\"priority_group\":\"" << json_escape(c.spec.priority_group)
            << "\",\"substrate\":\"" << json_escape(c.spec.substrate)
            << "\",\"variant\":\"" << json_escape(c.spec.variant)
-           << "\",\"extension_idx\":" << c.spec.extension_idx
+           << "\",\"segment_idx\":" << c.spec.segment_idx
+           << ",\"extension_idx\":" << c.spec.extension_idx
            << ",\"exit_code\":" << c.exit_code
            << ",\"status\":\"" << json_escape(c.status_str)
            << "\",\"wall_sec\":" << safe_num(c.wall_sec)

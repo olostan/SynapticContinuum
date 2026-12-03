@@ -56,10 +56,12 @@ struct SeprsConfig {
     bool scalar_mod{false};
     bool shuffle_mod{false};
     bool clamp_tau_mod{false};
+    bool clamp_s_transport{false}; // PI #3: isolate w_eff=min(w,1) in s_eff diffusion while holding w_max fixed
     bool monitor_enabled{true};
     bool enable_cycle_detector{false}; // OFF by default per PI #1
     double t_horizon{5000.0};
     double t_novel{3000.0}; // independent of t_horizon (R2 prefix stability)
+    double t_silence{-1.0}; // if >= 0, cease M1 arrivals after t_silence (seeded_silence arm)
     std::string variant_name{"default"};
 };
 
@@ -246,6 +248,12 @@ public:
     uint64_t next_tel_exec{5000};
     double last_t_tel{0.0};
     uint32_t max_gen_depth{0};
+    uint64_t post_silence_exec{0};
+    uint32_t post_silence_max_gen_depth{0};
+    std::array<double, 3> u_min{1.0, 1.0, 1.0};
+    std::array<double, 3> u_max{0.0, 0.0, 0.0};
+    std::array<double, 3> u_sum{0.0, 0.0, 0.0};
+    uint64_t u_samples{0};
     uint64_t transition_ckpt_lag_exec{0};
 
     // Optional exact cycle detector ring (OFF by default)
@@ -305,7 +313,7 @@ public:
         cond_id = cid;
         // R2 paired initialization: topology & initial weights depend ONLY on (root_seed, 0), NOT cond_id!
         rng.seed(derive_seed(seed, 0ULL, 0x53455052ULL));
-        stream.init(imode, seed, 0ULL, cfg.t_horizon, cfg.t_novel);
+        stream.init(imode, seed, 0ULL, cfg.t_horizon, cfg.t_novel, cfg.t_silence);
         counters = WorkCounters{};
         lineage = LineageRingBuffer{};
         detector = OnlineDetector{};
@@ -313,6 +321,12 @@ public:
         stop_witness.clear();
         proven_cycle_period = 0;
         max_gen_depth = 0;
+        post_silence_exec = 0;
+        post_silence_max_gen_depth = 0;
+        u_min = {1.0, 1.0, 1.0};
+        u_max = {0.0, 0.0, 0.0};
+        u_sum = {0.0, 0.0, 0.0};
+        u_samples = 0;
         transition_ckpt_lag_exec = 0;
         cycle_ring.clear();
         cycle_step = 0;
@@ -518,6 +532,12 @@ public:
             }
         }
         prev_bar_s = bar_s;
+        for (int k = 0; k < 3; ++k) {
+            if (u[k] < u_min[k]) u_min[k] = u[k];
+            if (u[k] > u_max[k]) u_max[k] = u[k];
+            u_sum[k] += u[k];
+        }
+        u_samples++;
         next_mod_tick += cfg.dt_mod;
     }
 
@@ -644,7 +664,8 @@ public:
 
             // Diffuse local mismatch (strictly 0 if no prior external event occurred)
             double s_old = s_eff[j];
-            double s_new = std::clamp((1.0 - cfg.alpha_s) * s_old + cfg.alpha_s * w[e] * double(ev.s_snap), -1.0, 1.0);
+            double w_s_eff = cfg.clamp_s_transport ? std::min(w[e], 1.0) : w[e];
+            double s_new = std::clamp((1.0 - cfg.alpha_s) * s_old + cfg.alpha_s * w_s_eff * double(ev.s_snap), -1.0, 1.0);
             s_eff[j] = s_new;
             sum_s += (s_new - s_old);
 
@@ -698,10 +719,38 @@ public:
 
         counters.n_executed++;
         counters.t_sim = t_now;
+        if (cfg.t_silence >= 0.0 && t_now > cfg.t_silence) {
+            post_silence_exec++;
+            if (ev.gen_depth > post_silence_max_gen_depth) post_silence_max_gen_depth = ev.gen_depth;
+        }
         node_exec_count[j]++;
         win_impulses++;
 
         maybe_fire(j, t_now, ev.gen_depth);
+    }
+
+    double compute_wu_fro() const noexcept {
+        double s = 0.0;
+        for (int k = 0; k < 3; ++k) {
+            for (uint32_t p = 0; p < cfg.P_pools; ++p) s += W_u[k][p] * W_u[k][p];
+        }
+        return std::sqrt(s);
+    }
+
+    void compute_w_stats(double& mean_w, double& std_w, double& sat_frac) const noexcept {
+        if (w.empty()) { mean_w = std_w = sat_frac = 0.0; return; }
+        double s1 = 0.0, s2 = 0.0;
+        size_t sat = 0;
+        double thr = 0.99 * cfg.w_max;
+        for (double x : w) {
+            s1 += x;
+            s2 += x * x;
+            if (x >= thr) sat++;
+        }
+        double inv = 1.0 / double(w.size());
+        mean_w = s1 * inv;
+        std_w = std::sqrt(std::max(0.0, s2 * inv - mean_w * mean_w));
+        sat_frac = double(sat) * inv;
     }
 
     // Exact conservative ABSORBING_EXTINCTION check (PI #1 compliant: full developmental invariance)
@@ -818,9 +867,9 @@ public:
 
         while (status == StatusCode::RUNNING && counters.n_executed < E_target) {
             if ((++loop_iter & 1023u) == 0u) {
-                if (monotonic_now_sec() >= wall_deadline_sec) {
+                if (g_exp0008_stop_flag || monotonic_now_sec() >= wall_deadline_sec) {
                     status = StatusCode::ADMINISTRATIVE_CENSOR;
-                    stop_witness = "Wall deadline reached";
+                    stop_witness = g_exp0008_stop_flag ? "SIGTERM received; clean checkpoint saved" : "Wall deadline reached";
                     break;
                 }
             }
@@ -1002,7 +1051,9 @@ public:
         wtr.pod(cfg.lambda_u); wtr.pod(cfg.u_base); wtr.pod(cfg.M_err);
         wtr.pod(cfg.freeze_plasticity); wtr.pod(cfg.clamp_mod); wtr.pod(cfg.sever_mod_feedback);
         wtr.pod(cfg.scalar_mod); wtr.pod(cfg.shuffle_mod); wtr.pod(cfg.clamp_tau_mod);
+        wtr.pod(cfg.clamp_s_transport);
         wtr.pod(cfg.monitor_enabled); wtr.pod(cfg.enable_cycle_detector); wtr.pod(cfg.t_horizon); wtr.pod(cfg.t_novel);
+        wtr.pod(cfg.t_silence);
         wtr.str(cfg.variant_name);
 
         wtr.pod(root_seed); wtr.pod(cond_id); wtr.pod(rng.s);
@@ -1014,6 +1065,9 @@ public:
         wtr.str(stop_witness);
         wtr.pod(proven_cycle_period);
         wtr.pod(max_gen_depth);
+        wtr.pod(post_silence_exec);
+        wtr.pod(post_silence_max_gen_depth);
+        wtr.pod(u_min); wtr.pod(u_max); wtr.pod(u_sum); wtr.pod(u_samples);
 
         wtr.vec(sign); wtr.vec(pool_id); wtr.vec(a); wtr.vec(f);
         wtr.vec(r0); wtr.vec(r1); wtr.vec(r2); wtr.vec(z_re); wtr.vec(z_im);
@@ -1054,7 +1108,9 @@ public:
         rdr.pod(cfg.lambda_u); rdr.pod(cfg.u_base); rdr.pod(cfg.M_err);
         rdr.pod(cfg.freeze_plasticity); rdr.pod(cfg.clamp_mod); rdr.pod(cfg.sever_mod_feedback);
         rdr.pod(cfg.scalar_mod); rdr.pod(cfg.shuffle_mod); rdr.pod(cfg.clamp_tau_mod);
+        rdr.pod(cfg.clamp_s_transport);
         rdr.pod(cfg.monitor_enabled); rdr.pod(cfg.enable_cycle_detector); rdr.pod(cfg.t_horizon); rdr.pod(cfg.t_novel);
+        rdr.pod(cfg.t_silence);
         rdr.str(cfg.variant_name);
 
         rdr.pod(root_seed); rdr.pod(cond_id); rdr.pod(rng.s);
@@ -1066,6 +1122,9 @@ public:
         rdr.str(stop_witness);
         rdr.pod(proven_cycle_period);
         rdr.pod(max_gen_depth);
+        rdr.pod(post_silence_exec);
+        rdr.pod(post_silence_max_gen_depth);
+        rdr.pod(u_min); rdr.pod(u_max); rdr.pod(u_sum); rdr.pod(u_samples);
 
         rdr.vec(sign); rdr.vec(pool_id); rdr.vec(a); rdr.vec(f);
         rdr.vec(r0); rdr.vec(r1); rdr.vec(r2); rdr.vec(z_re); rdr.vec(z_im);
