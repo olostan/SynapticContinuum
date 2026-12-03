@@ -39,3 +39,5 @@ def test_h7_surgical_sham_zero():
     for k_lbl, metrics in res["surgical_interventions"]["I0_sham"].items():
         assert metrics["flip_rate"] == 0.0
         assert metrics["mean_abs_logit_diff"] == 0.0
+    for smode, mdiff in res["self_transplant_max_diff"].items():
+        assert mdiff < 1e-5, f"Self-transplant boundary mismatch for {smode}: {mdiff}"

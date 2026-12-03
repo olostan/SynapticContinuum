@@ -156,8 +156,15 @@ def main():
         dc_keys = list(h6_per_seed[0]["results"][mod_name]["distractor_curve"].keys())
         cc = {k: round(float(np.mean([s["results"][mod_name]["contradiction_curve"][k] for s in h6_per_seed])), 4) for k in cc_keys}
         dc = {k: round(float(np.mean([s["results"][mod_name]["distractor_curve"][k] for s in h6_per_seed])), 4) for k in dc_keys}
-        h6_summary[mod_name] = {"contradiction_curve": cc, "distractor_curve": dc}
-        print(f"  {mod_name:15s} | C(0->8): {cc} | D(0->1024): {dc}")
+        c0_nat_acc = round(float(np.mean([s["results"][mod_name]["c0_natural_acc"] for s in h6_per_seed])), 4)
+        c0_nat_prob = round(float(np.mean([s["results"][mod_name]["c0_natural_prob"] for s in h6_per_seed])), 4)
+        h6_summary[mod_name] = {
+            "c0_natural_acc": c0_nat_acc,
+            "c0_natural_prob": c0_nat_prob,
+            "contradiction_curve": cc,
+            "distractor_curve": dc,
+        }
+        print(f"  {mod_name:20s} | C0_nat={c0_nat_acc:.3f} (p={c0_nat_prob:.3f}) | C(0->8): {cc} | D(0->1024): {dc}")
 
     # 5. Confirmatory 5-seed H7 (surgical earlier-timestep & pathway toggles)
     print("\n--- Phase 2 Confirmatory H7 (5 seeds, surgical t_iv=4 + pathway toggles) ---")
@@ -186,7 +193,7 @@ def main():
     print("  Pathway toggles T2 test:", h7_toggle_summary)
 
     total_wall = round(time.perf_counter() - t0, 2)
-    run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-macos-m5-phase2-confirmatory"
+    run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-macos-m5-phase2-repaired"
     out_dir = EXP_DIR / "runs" / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
     payload = {

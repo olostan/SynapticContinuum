@@ -238,12 +238,17 @@ def run_h6_streaming_eval(
     np_rng = np.random.default_rng(seed)
 
     # Train S1_gru and S2_associative on T2 training episodes (with R1_intact features)
+    # Standardize using t2["train"] descriptions ONLY (no transductive test leakage)
     t2 = build_t2_episodes(seed=seed)
-    all_descs = sorted(desc_to_feat.keys())
-    raw_mat = np.stack([desc_to_feat[d] for d in all_descs], axis=0)
-    mean = raw_mat.mean(axis=0, keepdims=True)
-    std = raw_mat.std(axis=0, keepdims=True) + 1e-5
-    feat_lookup = {d: ((desc_to_feat[d] - mean[0]) / std[0]).astype(np.float32) for d in all_descs}
+    tr_descs = sorted({
+        st["description"]
+        for ep in t2["train"]
+        for st in (ep["phase1"] + ep["phase2"] + [ep["probe"]])
+    })
+    tr_mat = np.stack([desc_to_feat[d] for d in tr_descs], axis=0)
+    mean = tr_mat.mean(axis=0, keepdims=True)
+    std = tr_mat.std(axis=0, keepdims=True) + 1e-5
+    feat_lookup = {d: ((v - mean[0]) / std[0]).astype(np.float32) for d, v in desc_to_feat.items()}
     feat_dim = len(next(iter(feat_lookup.values())))
 
     f2_tr, s2_tr, d2_tr, o2_tr, pt2_tr, _ = _encode_t2_episodes(t2["train"], feat_lookup, np_rng)
@@ -279,18 +284,27 @@ def run_h6_streaming_eval(
         s = make_id_vector(st["ei"], st["si"], st["ci"], st["ri"], mask_surface=st["mask_surface"])
         return f, s
 
-    # Evaluate S0 variants (unbounded, M=16, M=64)
+    # Evaluate S0 variants (unbounded, M=16, M=64, plus no-decay retention control)
     results = {}
-    for name, cap in [("S0_unbounded", None), ("S0_bounded_16", 16), ("S0_bounded_64", 64)]:
+    for name, cap, rdec in [
+        ("S0_unbounded", None, 0.02),
+        ("S0_unbounded_nodecay", None, 0.0),
+        ("S0_bounded_16", 16, 0.02),
+        ("S0_bounded_64", 64, 0.02),
+    ]:
         c_curve = {c: [] for c in contradiction_counts}
         d_curve = {d: [] for d in distractor_counts}
+        c0_nat_acc = []
+        c0_nat_prob = []
         for tr in trials:
-            s0 = BoundedLookupS0(max_capacity=cap)
+            s0 = BoundedLookupS0(max_capacity=cap, recency_decay=rdec)
             pf, ps = feat_for_step(tr["probe"])
             pin = np.concatenate([pf, ps])
-            # 0 contradictions
+            # 0 contradictions (pre-evidence prior check)
             p0 = s0.predict(pin, tr["probe"]["dt"])
             c_curve[0].append(int(np.argmax(p0) == tr["flipped_outcome"]))
+            c0_nat_acc.append(int(np.argmax(p0) == tr["natural_outcome"]))
+            c0_nat_prob.append(float(p0[tr["natural_outcome"]]))
             for k, st in enumerate(tr["c_steps"], start=1):
                 sf, ss = feat_for_step(st)
                 s0.observe(np.concatenate([sf, ss]), st["outcome"])
@@ -311,6 +325,8 @@ def run_h6_streaming_eval(
                     pd = s0.predict(pin, tr["probe"]["dt"])
                     d_curve[d_idx].append(int(np.argmax(pd) == tr["flipped_outcome"]))
         results[name] = {
+            "c0_natural_acc": round(float(np.mean(c0_nat_acc)), 4),
+            "c0_natural_prob": round(float(np.mean(c0_nat_prob)), 4),
             "contradiction_curve": {str(c): round(float(np.mean(v)), 4) for c, v in c_curve.items()},
             "distractor_curve": {str(d): round(float(np.mean(v)), 4) for d, v in d_curve.items()},
         }
@@ -319,6 +335,8 @@ def run_h6_streaming_eval(
     for sm, mod in models.items():
         c_curve = {c: [] for c in contradiction_counts}
         d_curve = {d: [] for d in distractor_counts}
+        c0_nat_acc = 0.0
+        c0_nat_prob = 0.0
         for c_cnt in contradiction_counts:
             # Build batch of length c_cnt + 1 (c_cnt obs + probe)
             B = len(trials)
@@ -328,6 +346,7 @@ def run_h6_streaming_eval(
             D = np.zeros((B, T), dtype=np.float32)
             O = np.zeros((B, max(1, T - 1)), dtype=np.int32)
             Y = np.array([tr["flipped_outcome"] for tr in trials], dtype=np.int32)
+            YNAT = np.array([tr["natural_outcome"] for tr in trials], dtype=np.int32)
             for b, tr in enumerate(trials):
                 steps = tr["c_steps"][:c_cnt] + [tr["probe"]]
                 for t, st in enumerate(steps):
@@ -338,6 +357,10 @@ def run_h6_streaming_eval(
             out = mod.forward_t2_episode(mx.array(F), mx.array(S), mx.array(D), mx.array(O[:, : T - 1]))
             logits = np.array(out[0] if isinstance(out, tuple) else out)[:, -1, :]
             c_curve[c_cnt] = round(float(np.mean(logits.argmax(axis=1) == Y)), 4)
+            if c_cnt == 0:
+                probs0 = softmax_np(logits)
+                c0_nat_acc = round(float(np.mean(logits.argmax(axis=1) == YNAT)), 4)
+                c0_nat_prob = round(float(np.mean(probs0[np.arange(B), YNAT])), 4)
 
         for d_cnt in distractor_counts:
             # 4 contradictions + d_cnt distractors + 1 probe
@@ -360,6 +383,8 @@ def run_h6_streaming_eval(
             d_curve[d_cnt] = round(float(np.mean(logits.argmax(axis=1) == Y)), 4)
 
         results[sm] = {
+            "c0_natural_acc": c0_nat_acc,
+            "c0_natural_prob": c0_nat_prob,
             "contradiction_curve": {str(k): v for k, v in c_curve.items()},
             "distractor_curve": {str(k): v for k, v in d_curve.items()},
         }
@@ -371,12 +396,17 @@ def run_h7_surgical_eval(seed: int, desc_to_feat: Dict[str, np.ndarray]) -> dict
     mx.random.seed(seed)
     np_rng = np.random.default_rng(seed)
 
+    # Standardize using t2["train"] descriptions ONLY (no transductive test leakage)
     t2 = build_t2_episodes(seed=seed)
-    all_descs = sorted(desc_to_feat.keys())
-    raw_mat = np.stack([desc_to_feat[d] for d in all_descs], axis=0)
-    mean = raw_mat.mean(axis=0, keepdims=True)
-    std = raw_mat.std(axis=0, keepdims=True) + 1e-5
-    feat_lookup = {d: ((desc_to_feat[d] - mean[0]) / std[0]).astype(np.float32) for d in all_descs}
+    tr_descs = sorted({
+        st["description"]
+        for ep in t2["train"]
+        for st in (ep["phase1"] + ep["phase2"] + [ep["probe"]])
+    })
+    tr_mat = np.stack([desc_to_feat[d] for d in tr_descs], axis=0)
+    mean = tr_mat.mean(axis=0, keepdims=True)
+    std = tr_mat.std(axis=0, keepdims=True) + 1e-5
+    feat_lookup = {d: ((v - mean[0]) / std[0]).astype(np.float32) for d, v in desc_to_feat.items()}
     feat_dim = len(next(iter(feat_lookup.values())))
 
     f2_tr, s2_tr, d2_tr, o2_tr, pt2_tr, _ = _encode_t2_episodes(t2["train"], feat_lookup, np_rng)
@@ -428,6 +458,13 @@ def run_h7_surgical_eval(seed: int, desc_to_feat: Dict[str, np.ndarray]) -> dict
         captured_at_iv = {}
 
         for t in range(T):
+            # Capture pre-step state at exact boundary t == 4 (before t=4 trace/ret/h/m updates)
+            if t == 4:
+                pre_step_state = {
+                    "h": h, "r_fast": r_fast, "r_slow": r_slow, "m": m,
+                    "mem_keys": list(mem_keys), "mem_vals": list(mem_vals),
+                    "prev_y": prev_y,
+                }
             if iv_step is not None and t == iv_step and donor_state is not None:
                 if iv_mode == "I0_sham":
                     h = mx.array(h)
@@ -453,18 +490,13 @@ def run_h7_surgical_eval(seed: int, desc_to_feat: Dict[str, np.ndarray]) -> dict
             r_slow = a_slow * r_slow + (1.0 - a_slow) * z
 
             ret = m2._retrieve(z, mem_keys, mem_vals, m)
+            if t == 4:
+                captured_at_iv = {**pre_step_state, "ret": ret}
             if iv_step is not None and t == iv_step and iv_mode == "I1_early_ret" and donor_state is not None:
                 dret = donor_state["ret"]
                 on = mx.linalg.norm(ret, axis=-1, keepdims=True) + 1e-6
                 dn = mx.linalg.norm(dret, axis=-1, keepdims=True) + 1e-6
                 ret = dret * (on / dn)
-
-            if t == 4:
-                captured_at_iv = {
-                    "h": h, "r_fast": r_fast, "r_slow": r_slow, "m": m,
-                    "mem_keys": list(mem_keys), "mem_vals": list(mem_vals),
-                    "prev_y": prev_y, "ret": ret,
-                }
 
             ret_h = ret if ret_to_h else mx.zeros_like(ret)
             ret_m = ret if ret_to_m else mx.zeros_like(ret)
@@ -489,8 +521,16 @@ def run_h7_surgical_eval(seed: int, desc_to_feat: Dict[str, np.ndarray]) -> dict
 
         return np.array(mx.stack(logits_list, axis=1)), captured_at_iv
 
-    base_a, _ = step_episode_surgical(fa_mx, sa_mx, da_mx, oa_mx)
+    base_a, state_a_4 = step_episode_surgical(fa_mx, sa_mx, da_mx, oa_mx)
     _, state_b_4 = step_episode_surgical(fb_mx, sb_mx, db_mx, ob_mx)
+
+    # Self-transplant boundary parity check: donor=state_a_4 into ep_a must be exact 0.0
+    self_tp_max_diff = {}
+    for smode in ["I0_sham", "I1_early_ret", "I2_early_mod", "I3_early_h", "I4_early_full_with_prevy"]:
+        st_logits, _ = step_episode_surgical(
+            fa_mx, sa_mx, da_mx, oa_mx, iv_step=4, iv_mode=smode, donor_state=state_a_4
+        )
+        self_tp_max_diff[smode] = round(float(np.max(np.abs(st_logits - base_a))), 8)
 
     iv_results = {}
     for mode in ["I0_sham", "I1_early_ret", "I2_early_mod", "I3_early_h", "I4_early_full_with_prevy"]:
@@ -527,4 +567,8 @@ def run_h7_surgical_eval(seed: int, desc_to_feat: Dict[str, np.ndarray]) -> dict
         acc = balanced_accuracy(pt2_te, lg[:, -1, :].argmax(axis=1))
         toggle_results[tname] = round(acc, 4)
 
-    return {"surgical_interventions": iv_results, "pathway_toggles_t2_test": toggle_results}
+    return {
+        "surgical_interventions": iv_results,
+        "self_transplant_max_diff": self_tp_max_diff,
+        "pathway_toggles_t2_test": toggle_results,
+    }
