@@ -149,11 +149,6 @@ def _check_cpu_mlx_parity(b3_cfg: dict[str, Any]) -> dict[str, Any]:
     max_h_diff = 0.0
     known, seen = [], set()
     for idx, obs in enumerate(obs_list):
-        for e in obs.visible_entities:
-            k = e.appearance_vec.tobytes()
-            if k not in seen:
-                seen.add(k)
-                known.append((e.appearance_vec.copy(), e.coarse_type))
         if idx > 0:
             qs = extract_pre_revelation_queries(obs, known)
             if qs:
@@ -171,6 +166,11 @@ def _check_cpu_mlx_parity(b3_cfg: dict[str, Any]) -> dict[str, Any]:
                     max_w_diff = max(max_w_diff, float(np.max(np.abs(cpu.W[k] - mlx_b.W[k]))))
         cpu.observe(obs, obs.dt_since_last_obs)
         mlx_b.observe(obs, obs.dt_since_last_obs)
+        for e in obs.visible_entities:
+            k = e.appearance_vec.tobytes()
+            if k not in seen:
+                seen.add(k)
+                known.append((e.appearance_vec.copy(), e.coarse_type))
         max_h_diff = max(max_h_diff, float(np.max(np.abs(cpu.h - mlx_b.h))))
 
     max_diff = max(max_logit_diff, max_grad_diff, max_w_diff, max_h_diff)
@@ -185,11 +185,19 @@ def _check_cpu_mlx_parity(b3_cfg: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _balanced_accuracy(results: list[dict[str, Any]]) -> tuple[float, int, int]:
+def _eval_metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
     pos_ok, pos_tot, neg_ok, neg_tot = 0, 0, 0, 0
+    nlls: list[float] = []
+    briers: list[float] = []
     for r in results:
-        pred = r["logit"] >= 0.0
+        logit = float(r["logit"])
+        prob = 1.0 / (1.0 + float(np.exp(-np.clip(logit, -30.0, 30.0))))
+        pred = logit >= 0.0
         lbl = bool(r["oracle_label"])
+        y = 1.0 if lbl else 0.0
+        p_clip = min(max(prob, 1e-7), 1.0 - 1e-7)
+        nlls.append(-(y * float(np.log(p_clip)) + (1.0 - y) * float(np.log(1.0 - p_clip))))
+        briers.append((prob - y) ** 2)
         if lbl:
             pos_tot += 1
             if pred:
@@ -200,7 +208,13 @@ def _balanced_accuracy(results: list[dict[str, Any]]) -> tuple[float, int, int]:
                 neg_ok += 1
     tpr = pos_ok / max(1, pos_tot)
     tnr = neg_ok / max(1, neg_tot)
-    return 0.5 * (tpr + tnr), pos_tot, neg_tot
+    return {
+        "balanced_accuracy": round(0.5 * (tpr + tnr), 6),
+        "nll": round(float(np.mean(nlls)) if nlls else 0.0, 6),
+        "brier": round(float(np.mean(briers)) if briers else 0.0, 6),
+        "pos_count": pos_tot,
+        "neg_count": neg_tot,
+    }
 
 
 def main() -> int:
@@ -283,11 +297,6 @@ def main() -> int:
         b3_losses: list[float] = []
 
         for idx, obs in enumerate(obs_list):
-            for e in obs.visible_entities:
-                k = e.appearance_vec.tobytes()
-                if k not in seen:
-                    seen.add(k)
-                    known.append((e.appearance_vec.copy(), e.coarse_type))
             if idx > 0:
                 qs = extract_pre_revelation_queries(obs, known)
                 if qs:
@@ -301,6 +310,11 @@ def main() -> int:
                             b3_losses.append(rec.loss)
             for learner in learners.values():
                 learner.observe(obs, obs.dt_since_last_obs)
+            for e in obs.visible_entities:
+                k = e.appearance_vec.tobytes()
+                if k not in seen:
+                    seen.add(k)
+                    known.append((e.appearance_vec.copy(), e.coarse_type))
 
         assert_pre_revelation_chronology(chronology_records)
 
@@ -316,14 +330,24 @@ def main() -> int:
         )
         ckpt_manifest[str(ckpt_path)] = ckpt.save(ckpt_path)
 
+        # Diagnostic: unseen-appearance generalization check (disjoint train surface pool; keeps heldout sealed)
+        paired_unseen = generate_paired_s1_queries(
+            seed=seed + 10000,
+            num_pairs=25,
+            min_distractors=int(cfg["min_distractors"]),
+            split_name="train",
+        )
+
         seed_metrics: dict[str, Any] = {"seed": seed, "stream_obs_count": len(obs_list)}
         for lname, learner in learners.items():
             res = eval_heldout_panels(learner, paired, mode="clone_reset_transient")
-            bacc, pos_n, neg_n = _balanced_accuracy(res)
+            em = _eval_metrics(res)
+            unseen_res = eval_heldout_panels(learner, paired_unseen, mode="clone_reset_transient")
+            unseen_em = _eval_metrics(unseen_res)
             seed_metrics[lname] = {
-                "balanced_accuracy": round(bacc, 6),
-                "pos_count": pos_n,
-                "neg_count": neg_n,
+                **em,
+                "unseen_appearance_bacc": unseen_em["balanced_accuracy"],
+                "unseen_appearance_nll": unseen_em["nll"],
                 "param_count": learner.parameter_count(),
                 "bptt_bytes": learner.bptt_bytes(),
                 "step_meta": learner._step_meta,  # type: ignore[attr-defined]
