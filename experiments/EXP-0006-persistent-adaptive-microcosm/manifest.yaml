@@ -1,102 +1,177 @@
-schema_version: 1
+schema_version: 2
 experiment_id: EXP-0006
 name: persistent-adaptive-microcosm
 state: design_only_not_run
-design_date: 2026-10-24
+original_design_date: 2026-10-24
+design_refresh_date: 2026-12-03
 governing_protocol: ../../EXPERIMENTATION.md
-scientific_goal: persistent_adaptive_internal_representation_and_teacher_free_transfer
-primary_phenomenon: autonomous_experience_dependent_state_development
-not_goals: [world_emulation_quality, pretty_animations, language_generation, neuron_count, evidence_of_consciousness]
+handoff_context: EXP-0007-HANDOFF.md
+scientific_goal: single_lifetime_online_plasticity_and_relational_retention
+primary_phenomenon: continuous_experience_driven_parameter_and_state_adaptation
+not_goals:
+  - world_emulation_quality
+  - pretty_animations
+  - language_generation
+  - neuron_count
+  - evidence_of_consciousness
+  - short_reset_episode_benchmarks
+
 reference_experiments:
   - ../EXP-0001-temporal-memory/REPORT.md
   - ../EXP-0002-event-driven-dynamics/REPORT.md
   - ../EXP-0003-native-engine-scaling/REPORT.md
   - ../EXP-0004-topology-adaptive-scheduling/REPORT.md
   - ../EXP-0005-scientific-simulation-substrates/SPEC.md
+  - ../EXP-0007-semantic-inheritance/REPORT.md
+
 hardware:
-  linux: {cpu: Ryzen_5_PRO_5650GE, physical_cores: 6, ram_gib_approx: 16, max_incremental_rss_gib: 6, max_memavailable_fraction: 0.60}
-  mac: {cpu: Apple_M4_Pro, unified_ram_gib_approx: 48, optional: true}
-  ollama: {installed_reported_by_owner: true, model_tag_and_digest_must_be_discovered: true, inference_sequential_default: true}
+  primary_mac:
+    cpu: Apple_M5_Pro
+    unified_ram_gib_approx: 64
+    backend: mlx_metal
+    verify_at_runtime: true
+    max_process_rss_gib: 24
+    max_concurrent_heavy_processes: 1
+    omlx_cached_weights_available: true
+    omlx_required_for_gate0_gate1: false
+  optional_linux_reference:
+    cpu: Ryzen_5_PRO_5650GE
+    physical_cores: 6
+    ram_gib_approx: 16
+    backend: cpu_reference
+    max_incremental_rss_gib: 6
+    max_memavailable_fraction: 0.60
+    optional: true
+
 execution:
-  initial_pilot_wall_seconds: 300
+  world_oracle_backend: deterministic_numpy_cpu
+  student_reference_backend: deterministic_numpy_cpu
+  student_accelerated_backend: mlx_metal_validated_against_cpu_ref
+  mlx_cpu_parity_max_abs_diff: 1.0e-5
+  gate0_sanity_wall_seconds: 300
+  gate1_smoke_wall_seconds: 180
+  gate1_screening_wall_seconds: 2700
+  gate1_confirmatory_wall_seconds: 7200
   long_run_requires_approval: true
-  initial_student_backend: cpu_reference
-  hardware_acceleration: optional_only_after_validation
-  primary_student_seeds: [11, 23, 37, 41, 53]
-  tuning_student_seeds: [101, 103]
+  primary_screening_seeds: [11, 23, 37]
+  primary_confirmatory_seeds: [11, 23, 37, 41, 53]
+  tuning_validation_seeds: [101, 103]
   heldout_world_seeds: [211, 223, 227, 229, 233]
-  no_heldout_label_access_for_teacher: true
+  experimental_unit: independent_whole_lifetime_trajectory
+  no_correlated_checkpoint_as_seed: true
+  no_heldout_label_access_for_learner_or_teacher: true
   per_trajectory_reporting: true
+
 world:
   rooms: 2
   cells_per_room: 4
   types: [movable, container, scripted_actor]
-  pilot_entities: 5
+  gate0_sanity_entities: 3
+  gate0_gate1_pilot_entities: 5
   pilot_container_max_depth: 2
   initial_rules: [put, take, move, open, close, wait]
+  rule_versions: [A_standard_carry, B_contradictory_drop_on_move]
   fixed_hidden_ground_truth: true
   observation_partial: true
+  five_layer_provenance_separation: true
   student_input_language_tokens: false
   primary_train_templates: train_only
-  validation_templates: disjoint_from_train
-  heldout_templates: disjoint_from_train_and_validation
+  validation_templates: disjoint_causal_templates_and_appearances
+  heldout_templates: disjoint_causal_templates_and_appearances
+
+gate1_lifetime_schedule:
+  # Provisional screening counts; pre-locked in configs/locked_plan.yaml after Gate 0 smoke.
+  phase_a_rule_a_obs: 1000
+  phase_b_rule_b_obs: 1000
+  phase_c_interference_mixed_obs: 5000
+  phase_d_transfer_and_ab_revisit_obs: 3000
+  total_lifetime_obs: 10000
+  probe_checkpoints_obs: [0, 100, 250, 500, 1000, 1250, 1500, 2000, 3500, 5000, 7000, 8500, 10000]
+  crash_resume_checkpoints_obs: [500, 1500, 4000, 8000]
+  intervention_future_offsets_k: [1, 2, 8, 32]
+  no_hidden_episode_resets: true
+
 student:
+  state_contract: [h, m, p, W, theta_opt, M_ep, E, rng, step_meta, schema_version]
   h_dimensions_screen: [64, 128, 256]
   pilot_h_dimensions: 128
   fast_slow_timescale_ratios: [4, 16, 64]
   pilot_ratio: 16
   eligibility_history_depths: [0, 8, 32]
-  adaptive_learning: tested_separately
+  variable_entity_encoder: shared_permutation_equivariant
   fixed_capacity_id_lookup_disallowed_for_growth_claim: true
-comparison_modes:
-  - memoryless
-  - honest_symbolic_belief_tracker
-  - time_aware_gru_or_ssm
-  - persistent_student_no_teacher
-  - persistent_student_oracle_feedback
-  - persistent_student_llm_feedback
-  - frozen_noise_replay_equal_compute_controls
-matrix:
-  episodes_screen: [100, 500, 2000]
-  learning_curve_checkpoints: [0, 10, 25, 50, 100, 250, 500, 1000, 2000]
-  observation_gap_ticks: [0, 8, 32, 128]
-  internal_update_counts: [0, 1, 8, 32, 128]
-  student_update_modes: [event_only, every_tick, every_4_ticks]
-  object_counts_pilot: [3, 5, 8]
-  object_counts_gated: [12, 24]
-  relation_depths_pilot: [1, 2]
-  relation_depths_gated: [3, 4]
-  observation_dropouts: [0.0, 0.25, 0.50]
-  teacher_modes: [absent, random_shuffled, fixed_curriculum, oracle_feedback, llm_curriculum, llm_validated_feedback]
-  teacher_calls_per_1000_episodes: [0, 4, 8]
-  teacher_withdrawal_fraction: [0.25, 0.50, 0.75]
-  delayed_feedback_ticks: [0, 8, 32]
-  checkpoint_intervals_episodes: [1, 10, 50]
-  scan_rule: sequential_factor_screen_not_full_cartesian
-teacher:
-  optional_not_initial: true
-  endpoint: local_ollama
-  max_calls_per_primary_seed_pilot: 16
-  max_input_tokens_per_call_pilot: 4096
-  max_output_tokens_per_call_pilot: 256
-  fixed_prompt_and_model_digest: required
-  cache_raw_responses: true
-  human_review_of_training_feedback_sample: required
-  no_source_or_arbitrary_weight_editing: true
+  probe_nonmutating_verified_by_state_hash: true
+
+core_comparators_gate0_gate1:
+  - B0_oracle_privileged_ceiling
+  - B1_memoryless
+  - B2_symbolic_disclosed_rules
+  - B3_gru_online
+  - B4_gru_replay_strong_eviction
+  - B4_episodic_topk_lru_salience
+  - B4_oracle_replay_upper_bound
+  - S_persistent_fast_slow_plastic
+  - S_fast_only_ablation
+  - S_slow_only_ablation
+  - S_no_plasticity_ablation
+  - S_frozen_weights_ablation
+
+gate1_reset_and_interruption_arms:
+  - uninterrupted_lifetime
+  - reset_fast_h_retain_weights
+  - reset_slow_m_retain_weights
+  - reset_plastic_opt_retain_memory
+  - full_reset
+  - exact_crash_resume
+  - sim_pause_vs_hidden_world_advance
+
+deferred_gates:
+  gate2_causal_retrieval_modulation:
+    status: deferred
+    trigger: gate1_shows_genuine_online_learning_and_retention
+  gate3_silent_autonomous_evolution:
+    status: deferred
+    trigger: gate1_gate2_pass_and_explicit_idle_compute_hypothesis
+    observation_gap_ticks: [0, 8, 32, 128]
+    internal_update_counts: [0, 1, 8, 32, 128]
+    controls: [freeze, analytical_decay, noise, equal_compute_replay]
+  gate4_semantic_inheritance_and_teacher:
+    status: deferred
+    trigger: gate1_teacher_free_learning_succeeds
+    preferred_local_backend: omlx_qwen_or_optional_ollama
+    no_default_large_model_download: true
+    no_teacher_decides_truth: true
+    max_calls_per_primary_seed_pilot: 16
+    max_input_tokens_per_call_pilot: 4096
+    max_output_tokens_per_call_pilot: 256
+    teacher_modes: [absent, random_shuffled, fixed_curriculum, oracle_feedback, llm_curriculum, llm_validated_feedback]
+  gate5_scaling_and_growth:
+    status: deferred
+    trigger: earlier_gates_show_bounded_resource_advantage
+    object_counts_gated: [12, 24]
+    relation_depths_gated: [3, 4]
+    observation_dropouts: [0.0, 0.25, 0.50]
+
 evidence:
   report_status: NOT_RUN
   measured_behavioral_transfer_required: true
   causal_intervention_required: true
+  boundary_aligned_self_transplant_tolerance: 1.0e-5
   independent_oracle: required
   saved_hidden_world_state_hidden_from_student: true
   teacher_free_heldout_evaluation: true
+  last_event_copying_diagnostic_required: true
   all_failures_and_negative_runs: true
   archived_checkpoints_outside_git: true
-  hash_state_and_world_and_teacher_io: true
+  max_git_artifact_mib: 1.0
+  hash_state_and_world_and_splits: true
+
 acceptance:
-  G0_design_review: pending
-  G1_world_correctness_and_baselines: pending
-  G2_student_dynamics_and_interruption: pending
-  G3_teacher_eval_and_ablation: pending
-  G4_growth_and_independent_synthesis: pending
+  design_review: pending
+  gate0_world_and_baselines: pending
+  gate1_lifetime_online_plasticity: pending
+  gate2_causal_retrieval_modulation: deferred
+  gate3_silent_evolution: deferred
+  gate4_teacher_and_semantic_bridge: deferred
+  gate5_scaling_and_growth: deferred
   no_auto_merge: true

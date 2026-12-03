@@ -1,43 +1,40 @@
-# EXP-0006 — Local LLM teacher protocol (non-authoritative, sparse, paused)
+# EXP-0006 — Deferred Gate 4 Protocol: Optional Local LLM Teacher & Semantic Bridge
 
-**First pilot requires NO LLM** until WORLD + conventional student baseline are scientifically accepted. Teacher is an experimental variable, never ground truth, simulator, student memory or language model inside runtime.
+**Status: DEFERRED TO GATE 4 / NOT AUTHORIZED FOR GATE 0 OR GATE 1 (refreshed 2026-12-03).**
+Gate 0 and Gate 1 require **ZERO** LLM calls, **ZERO** pretrained checkpoints, and **ZERO** teacher involvement. This document preserves the non-authoritative sparse-teacher and semantic-inheritance protocol for a conditional later gate — triggered **only** if Gate 1 establishes genuine teacher-free online learning and retention.
 
-## Who can see what
-- World oracle: complete causal state/rules and held-out truth, used for objective automated scoring.
-- Student: observation stream, its own history/state and occasional numeric/structured teaching signal, NOT the world oracle, teacher prompt or generated language.
-- Ollama teacher: only *training episodes*, authorized diagnostic probe summaries, intervention comparison, trainee uncertainty, known public world rules, active learning constraints; it must NOT see reserved held-out evaluation labels, future transitions, full simulator truth for blind test, or privileged states presented as student-visible evidence.
-- Researcher: may inspect all only after frozen tests; no retuning test protocol after seeing heldout results.
+## 1. Constraints Inherited from EXP-0007
+- In [EXP-0007](../EXP-0007-semantic-inheritance/REPORT.md), raw frozen Qwen causal-LM residual features (`0.6B`, `9B`, `27B` dense, `35B-A3B` MoE) did **not** outperform structured observable factors on unseen-entity transfer.
+- Therefore, Gate 4 must **not** assume raw frozen LLM features automatically help. If pretrained representations are revisited, test a **learned low-rank/contrastive semantic bridge** against equal-information observable-factor controls and matched student capacity, with zero default large-model downloads.
+- No LLM teacher ever determines ground truth, grades blind held-out probes, rewrites student weights/code directly, or participates in the student's autonomous inference loop.
 
-## Teacher phases
-T0 deterministic oracle feedback and uniform scripted curriculum (golden baseline).
-T1 same reward/curriculum budget with random/shuffled feedback; negative control.
-T2 local LLM suggests curriculum family and factual tests, but deterministic simulator supplies reward; isolates curriculum benefit.
-T3 local LLM additionally supplies validated bounded reinforcement or critique mapped onto pre-existing supported feedback channels; compare to oracle-only and same curriculum. No direct freeform neural weight edits.
-T4 only later: investigate learned internal self-evaluator, with teacher removed for independent assessment.
+## 2. Information Boundaries (Who Can See What)
+- **World oracle:** Complete hidden truth and held-out labels for automated scoring only.
+- **Student:** Masked observation stream, its own persistent state `S`, and bounded numeric/structured feedback — **never** oracle truth, teacher prompts, or generated text.
+- **Local LLM teacher (Gate 4 only):** Train-only diagnostic summaries, permitted public world rules, and active learning constraints. **Strictly blinded** to held-out evaluation templates, held-out appearance pools, and future world transitions.
 
-## Exact feedback API (candidate JSON schema v0)
-A teacher proposal is parsed, checked, and converted into validated structured data with fields:
-schema_version="sc06-teacher-v0"; reviewed_train_run_id; curriculum_family one of {identity,containment,composition,occlusion,rule_shift,temporal_gap}; optional episode_recipe_seed; claim list entries {probe_id,expected_relation_type,expected_boolean,confidence in [0,1]}; feedback targets {named_probe_id,score in [-1,1],source}; explanation is for the *human lab record only* and is NEVER injected to student. If teacher is uncertain or schema fails, abstain, record and choose deterministic fallback; no fabricated correction.
-The deterministic simulator checks every claim/test precondition; rejects contradictory/impossible rule proposals. Teacher can select but not modify core simulator physics. A claim can be validated *only on training world snapshots*. Reward is applied through a predetermined learning rule with clipping and trace eligibility; the source tag is recorded.
+## 3. Teacher Comparison Arms (Gate 4 Only)
+- `T0` — Deterministic simulator oracle feedback + uniform scripted curriculum (golden deterministic baseline).
+- `T1` — Matched feedback/curriculum budget with random/shuffled feedback (negative control).
+- `T2` — Local LLM selects train-only curriculum family; deterministic simulator supplies feedback (isolates curriculum value).
+- `T3` — Local LLM supplies bounded, simulator-validated feedback on train-only probes; compare directly against `T0` and `T1` under identical budgets and **withdrawn teacher** at held-out evaluation.
 
-## Controlled checkpoint protocol
-- At designated student simulated tick t and after a complete event transaction, write a **complete** versioned checkpoint: h/m/p/W, optimizer and eligibility E, RNG states, queued student events and their timestamps, student world-observation cursor; plus independent world truth state, world event queue, rule version, seed; separately teacher policy state and teacher interaction index. Hash files.
-- **Pause simulation time** entirely. External wall-clock time may elapse while teacher uses CPU/RAM; do not advance decay, environment physics, hidden student work, or reward eligibility by wall-clock seconds.
-- Generate a immutable teacher request from bounded train-only data and a versioned rubric. Include hashes for student checkpoint, world/observation tape, prompt template, model tag+digest and sampling options. Cache response exact bytes, latency, retries, errors.
-- Validate response; if accepted apply bounded reinforcement to the saved student with a declared simulated event timestamp. The resumed model state differs from an uninterrupted model **only because of valid recorded feedback**.
-- Resume with a distinct branch of the same checkpoint for each comparison (same student/world RNG) and record any non-equivalence from stochastic implementation.
+## 4. Structured Feedback Schema (`sc06-teacher-v0`)
+Every teacher output is parsed against a strict JSON schema:
+- `schema_version`: `"sc06-teacher-v0"`
+- `reviewed_train_run_id`: immutable train checkpoint ID
+- `curriculum_family`: one of `{identity, containment, composition, occlusion, rule_shift, temporal_gap}`
+- `claim_list`: `[{probe_id, expected_relation_type, expected_boolean, confidence in [0,1]}]`
+- `feedback_targets`: `[{named_probe_id, score in [-1,1], source}]`
+- `explanation`: logged for human audit **only**, never injected into student inputs.
 
-## Teacher outages and other interruption experiments
-A. Paused teacher latency 0/30 seconds or as observed: simulation state must not move; compare no-feedback pause with continuous uninterrupted run bitwise on deterministic CPU when supported.
-B. Actual crash/restart from checkpoint: must restore student + world + training/optimizer/eligibility + random streams, not just final neuron vectors.
-C. Teacher unavailable: predeclared fallback NO TEACHER signal or deterministic oracle feedback (different experimental groups); never silently substitute another model/updated prompt.
-D. Stop teacher at 25/50/75% of learning sequence and evaluate teacher-free trajectories before/after withdrawal with same world schedule; distinguish direct teacher dependence from learned autonomous capability.
-E. Delay feedback by 0/8/32 simulated ticks with eligibility trace depth fixed/swept; determine whether assignment survives delay, replay or missing traces.
+Invalid JSON, schema violations, or simulator-contradicted claims are rejected/abstained and fall back to a predeclared deterministic policy.
 
-## Local resource policy and budget
-- Discover installed Ollama and models via 'ollama --version' and 'ollama list'; do not assume a given quantization fits 16GB. Pin actual model digest and exact prompt version.
-- Linux lab 16GB *shared* with student. Prefer **sequential** student/checkpoint/teacher calls; unload local model after use when Ollama API supports it; measure actual RSS, MemAvailable and swap before both phases. Stop if memory headroom uncertain. No cloud API required or authorized by default. Mac M4 Pro ~48GB is an optional separately validated runner.
-- Pilot budget (proposal): <=16 teacher consultations per independent seed; <=4096 input tokens and <=256 output tokens per consultation; <=2 retries per malformed response; deterministic small curated train-only episodes. Cache first, compare fixed teacher-feedback trace to random/shuffled feedback on replay. Teacher token/time budget recorded, not hidden.
-- Teacher version, context sampling temperature and seed pinned where backend supports; zero temperature is NOT proof of deterministic output. Do not conflate model output variability with learning randomness.
-- Report valid response %, abstain %, contradiction/error %, reward overrides, per-call wall latency, peak memory, token counts if supported, student learning effects and all missing-response episodes.
-- Avoid LLM judging 'quality of neural thoughts' from raw activation arrays. Critique observable predictions, interventions and independently verified training facts. Never reward resemblance to a predefined hidden neuron pattern.
+## 5. Paused-Simulation Checkpointing & Withdrawal Controls
+- At designated train checkpoints, serialize full student + world state (`snapshot()`), **halt simulated time completely** (wall-clock teacher latency must never advance world ticks, decay, or eligibility), cache raw teacher bytes/latency/digest, validate response, and apply bounded feedback at the exact recorded tick.
+- **Withdrawal & outage tests:** Stop teacher at `25% / 50% / 75%` of training and evaluate teacher-free held-out trajectories; test delayed feedback (`0 / 8 / 32` ticks) and teacher outage fallback.
+
+## 6. Local Backend & Resource Policy (Updated for M5 Pro / oMLX)
+- **Primary local backend (MacBook Pro M5 Pro, 64 GiB):** Local **`oMLX`** cached Qwen weights (discovered and pinned by exact model ID, revision/digest, quantization, and prompt hash before running). Run **sequentially** with student training/evaluation so the inference server never competes with MLX training memory (`< 24 GiB` peak process target; unload model between phases). No default 27B/35B download.
+- **Optional Linux CPU/small reference:** Local `ollama` (`ollama --version`, `ollama list`) sequentially within `16 GiB` RAM (`<= 6 GiB` incremental RSS).
+- **Pilot budget (if Gate 4 is authorized):** `<= 16` teacher consultations per independent seed, `<= 4096` input tokens, `<= 256` output tokens, `<= 2` retries per malformed response; log valid %, abstain %, contradiction %, latency, RSS, and cached replay parity.

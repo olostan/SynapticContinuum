@@ -1,47 +1,112 @@
-# EXP-0006 — Minimal generative universe / exact truth contract
+# EXP-0006 — Independent Generative World, Masked Observations, and Truth Contract
 
-The world is **an instrument to falsify neural hypotheses**, not an emulated human reality, game or benchmark leaderboard. Prefer 8 meaningful entities to 800 inert ones. Phase 0 world must be independently checkable by hand and deterministic without an LLM.
+**Status: DESIGN ONLY / NOT RUN (refreshed 2026-12-03 for Gate 0 & Gate 1).**
+The world is an **experimental instrument to falsify learning and memory hypotheses**, not a game, physical simulator, or benchmark leaderboard. Gate 0/1 uses a compact, deterministic, hand-checkable world implemented in pure Python/NumPy on CPU with zero LLM involvement.
 
-## Version 0: minimal factorized causal universe
-**Geometry:** two regions R0/R1, each with four addressable cells (location encoding remains a vector, no natural-language names). Optional barrier only in later extension.
-**Entities:** immutable opaque IDs with type: 2 containers C, 2 movable tokens X, 1 mover A (scripted actor), optional third token. Sampling permutes labels per episode; do not rely on a fixed one-hot vocabulary indexed by ID.
-**State:** tick integer t; for every entity its type and parent ID (a container if nested) OR free cell location; for containers an open flag; actor region/cell; optional exogenous event queue; versioned world-rule ID. Ground truth tree must be acyclic: no object inside itself or its descendants; exact one parent or location per entity. Nested containers at depth <=2 in phase 0.
-**Relations derived from state:** direct_inside(x,c) from parent; transitive_inside(x,c) via ancestry; at_region(x,r) via ancestor location; accessible(x) depends on open flags; open(c); co_located(x,y); moved_since_last_visible(x). Relational direction is critical: inside(X,C) != inside(C,X). Distinguish direct vs inferred/transitive. Do not hand a relation vector to the student as a hidden observation.
+## 1. Five-Layer Epistemic & Provenance Separation (Mandatory)
 
-## Deterministic transitions (minimal)
-- PUT(x,c): if x is a movable token or a movable container, container c open and accessible, neither would create an ancestry cycle, set parent(x)=c; else no-op with an observable failure flag only when actor can witness.
-- TAKE(x,c): if parent(x)=c and c open, remove x from c into cell at c's outermost position; otherwise no-op.
-- MOVE(x,dest): if x is free movable object or container and not obstructed, change its outermost cell to dest; all nested descendants change **derived effective location**, not their parent IDs. Movement of a contained item independently is invalid until TAKE.
-- OPEN(c)/CLOSE(c): change flag if reachable; hiding contents is observation policy, not destruction of object existence.
-- WAIT: advance one tick only; no stipulated new sensory input.
-- HIDDEN_MOVE/DELAYED_TRANSFER: optional scripted exogenous events, never silently counted as student actions; version 1 only after v0 validation.
-- Simultaneous events ordered by (world_tick, action_priority, actor_id, sequence_ordinal), exact rule specified in code and documented per fixture. Invalid actions are recorded; don't silently re-roll them to 'successful' actions.
+To prevent the privileged-input and leakage confounds documented in EXP-0007, every world run strictly separates five data streams with distinct hashes:
 
-**Observation channel:** at permitted observation ticks, emit visible entities in currently observed region plus relative cell, type and appearance token; closed-container contents remain occluded. Opaque IDs may be matched across sightings through appearance, but never encode ground-truth parent or hidden location. v0 view has controlled identity cues; harder variant masks IDs and randomizes appearances. During a gap no observation array is emitted (not an all-zero observation pretending to be seen). Labels of hidden-state probes are held by evaluator and cannot enter student's runtime.
+| Layer | Visibility | Contents | Prohibited Access |
+|---|---|---|---|
+| **1. Hidden World Truth** | Oracle & tests only | Full entity tree (`parent_id`, `cell`, `open`), `world_rule_version`, exogenous event queue, RNG state. | **Never** passed to any learner, encoder, feature extractor, or teacher. |
+| **2. Environment Events** | Simulator trace only | Deterministic action/exogenous schedule `(world_tick, action_priority, actor_id, sequence_ordinal, op, args, status)`. | Hidden exogenous moves are **never** revealed in the student observation tape. |
+| **3. Student Observation Tape** | All learners equally | Variable-length masked set of visible entities in the currently observed region + observable action/failure flags + `world_tick` / `dt`. | **Never** contains `parent_id`, hidden locations, `world_rule_version`, or future labels. |
+| **4. Probe-Only Oracle Labels** | Evaluator only | Ground-truth answers to read-only relational queries (`direct_inside`, `transitive_inside`, `at_region`, `accessible`, `next_obs`). | **Never** enters `observe()`, `feedback()`, or train-time feature normalization. |
+| **5. Learner Feedback Signals** | All learners equally | Bounded, scheduled observable-consequence feedback (e.g., revealed outcome when an occluded container is later opened or entity is re-observed, or explicit training-stream feedback on train-only probes). | Identical timing and information for `S_persistent`, `B3_gru_online`, `B4_gru_replay`, and `B4_episodic`. |
 
-**Action channel:** phase 0 scripted world events establish clean causal sequences; optional student actions in later gate. Student makes predictions/belief updates without a language interface. Predictive probes are passive read-only to primary neural state; do not give a new observation or gradient update from probe until scheduled learning point.
+## 2. Minimal Factorized Causal Universe (v0 / Gate 0 & Gate 1)
 
-## Pilot tasks and independent oracle examples
-P0. Identity/role: X inside C versus C inside X (second must be invalid by type); direction must not be confused. Include label permutations and reversible action order.
-P1. Compositional location: PUT(X,C), CLOSE(C), MOVE(C,R1), hidden gap -> inferred region of X is R1 despite no visible X; version with TAKE before MOVE gives a different outcome.
-P2. Nested containment: PUT(X,C0), PUT(C0,C1), MOVE(C1,R1) -> X in R1, direct_inside(X,C1)=false, transitive_inside(X,C1)=true. Only introduce once basic v0 is valid.
-P3. Partial evidence conflict: hidden action or observation contradicts previously likely location; student should update belief without overwriting unrelated relation.
-P4. Rule shift: from epoch E onward, scripted unusual container behavior (e.g. contents remain at old cell when special carrier moves); rule shift must be a *new explicitly encoded world_rule_version* and observations permit detecting it. Do NOT secretly change the simulator and claim autonomous new intelligence.
-P5. World-pause vs ongoing unseen world: identical observation gaps but in one family world waits and in the other scripted exogenous event executes; compare prediction vs remembering, separate effects of elapsed time.
+### Geometry & Entities
+- **Geometry:** 2 regions `R0`, `R1`, each with 4 addressable cells `0..3` (encoded as continuous/one-hot coordinate vectors, **no** natural-language names).
+- **Entity types:** `movable` tokens (`X`), `container` objects (`C`), and 1 scripted `actor` (`A`).
+- **Pilot scale (Gate 0 / Gate 1):** `N = 5` entities (`2` containers `C0, C1`, `2` movable tokens `X0, X1`, `1` scripted actor `A0`), with Gate 0 sanity `S0` at `N = 3` (`1` container, `1` token, `1` actor) and Gate 1 novel-entity injection adding unseen appearance codes without changing model input dimensionality.
+- **Opaque appearances:** Each entity has an internal immutable `entity_uid` (oracle-only) and an observable `appearance_vec` (sampled per episode/context from disjoint train/val/test appearance pools) plus coarse visible type code (`movable` / `container` / `actor`). Learners **never** receive raw `entity_uid` as a fixed one-hot vocabulary index.
+- **State invariants (checked after every tick):**
+  1. `world_tick` is a strictly increasing non-negative integer.
+  2. Every entity has either `parent_id = None` and a valid `(region, cell)` OR `parent_id = c` where `c` is a `container` entity (never itself or a descendant — **strict acyclicity**).
+  3. Maximum nesting depth `<= 2` in Gate 0/1 (`X` inside `C0` inside `C1`).
+  4. Conservation of entities: no entity is created or destroyed silently; closing a container occludes its contents without deleting them.
+  5. No cross-region teleportation except via a valid `MOVE` action or documented exogenous transfer.
 
-## Procedural splits and leakage controls
-Train / validation / held-out are disjoint **causal templates**, not only seeds: withhold relation-chain depth, action permutations, identity renaming and new rule family combinations; all use independent random seeds and immutable rule hashes. Predefine fixed calibration probes; adaptively selected LLM episodes stay train-only. On novel labels, ensure embeddings use shared reusable encoders and student does not receive an expanded fixed one-hot slot count.
-Recommended 3 layers:
-- S0 sanity: 2 objects+1 container, unoccluded, short sequence, deterministic labels; if GRU cannot learn, world/feedback bug.
-- S1 main: 2 rooms, 2 containers, 2 movable items, occlusion and composition, no hidden rule shifts; train different ordering/identities; held-out compositions.
-- S2 after gate: new objects, nesting, adversarial hidden moves and rule shifts; same model parameterization, vary true complexity one axis at a time.
+### Deterministic Transition Semantics & Ordering
+All simultaneous actions/events at the same `world_tick` are executed in strict lexicographic order of `(world_tick, action_priority, actor_id, sequence_ordinal)`:
+- **`PUT(x, c)`:** Valid iff `x != c`, `x` is movable (token or movable container), `c` is a container, `c.open == True`, `x` and `c` are accessible in the actor's current region, `x` is not an ancestor of `c`, and resulting nesting depth `<= max_depth`. Effect: `x.parent_id = c`, `x.cell = None`. Invalid `PUT` is a **no-op** recorded with `status = INVALID` (never silently re-rolled into a valid action); observable failure bit emitted only if actor is in the observed region.
+- **`TAKE(x, c)`:** Valid iff `x.parent_id == c`, `c.open == True`, and `c` is accessible in actor's region. Effect: `x.parent_id = None`, `x.cell = effective_cell(c)`.
+- **`MOVE(x, dest_region, dest_cell)`:** Valid iff `x.parent_id is None` (contained items cannot move independently until `TAKE`), `x` is movable/container, and `dest` is unobstructed.
+  - **Rule Version `A` (Standard Carry):** Moving `x` updates `x.(region, cell) = (dest_region, dest_cell)`; all nested descendants inherit the new `effective_region` and `effective_cell` while keeping their `parent_id` unchanged.
+  - **Rule Version `B` (Contradictory Carry — Gate 1 Nonstationarity):** For containers carrying a specific observable structural tag (e.g., `bottomless_carrier` visual bit, present in both phases but behaving normally in Phase A and changing semantics in Phase B), `MOVE(c, dest)` moves `c` to `dest` while **unseating its direct contents** (`parent_id = None`, left behind at `c`'s previous `(region, cell)`). `world_rule_version` is never passed to the student; the shift is detectable strictly through subsequent observations (e.g., opening `c` at `dest` reveals it empty, or observing `x` still at the old cell).
+- **`OPEN(c)` / `CLOSE(c)`:** Valid iff `c` is an accessible container in actor's region. Toggles `c.open`. Opening reveals direct contents (and recursively any open nested containers) on the next observation.
+- **`WAIT`:** Advances `world_tick` by `1` with no action.
+- **`EXOGENOUS_MOVE` (hidden-world variant, Gate 1+):** Optional scripted environment event occurring during an observation gap when the unobserved region changes; logged in Layer 2, omitted from Layer 3.
 
-## Complexity axes (NOT a full Cartesian product)
-Objects N=3/5/8 (later 12/24); max containment depth=1/2 (later 3/4); gaps=0/8/32/128 ticks; observation dropout=0/25/50%; hidden event rate=0/0.05/0.2 per tick; rule versions=1 then 2; ambiguity none then matching-appearance confounds. No unbounded proliferation. World must remain tractable for an independent symbolic oracle and for exact enumeration of small scenarios.
+### Derived Relations (Oracle Truth Only)
+- `direct_inside(x, c)` iff `x.parent_id == c` (**asymmetric**: `direct_inside(X, C) != direct_inside(C, X)`).
+- `transitive_inside(x, c)` iff `c` is any ancestor of `x`.
+- `at_region(x, r)` iff `effective_region(x) == r`.
+- `accessible(x)` iff `x.parent_id is None` or all ancestors of `x` have `open == True`.
+- `co_located(x, y)` iff `effective_region(x) == effective_region(y)` and `effective_cell(x) == effective_cell(y)`.
 
-## World acceptance tests
-- Exhaustive small-state transition check where feasible: acyclic ancestry, conservation of IDs, no cross-room teleport except explicit MOVE, no hidden visibility leakage, deterministic reset/replay, valid/invalid actions.
-- Hand-computed P1/P2 oracles and semantic sign tests: swapping relationship arguments changes truth; changing action order changes final state; moving container moves contained descendants; closed container hides but does not destroy.
-- Equal initial observable history can correspond to different hidden worlds (partial observability); no predictor can be expected to always infer the unknowable. Score calibrated belief distributions rather than demand impossible 100% accuracy.
-- World simulator emits exact transition trace and truth separately from per-student observation tape. Hash world spec, transition recipe, observation tape and held-out truth; student sees observation tape only.
-- Altering object count, rule versions or time-gap does not require replacing model input schema: observations are variable-length encoded events/sets with mask, not fixed identity-indexed input slots.
+### Masked Sensor Observation Schema (Layer 3)
+At every permitted observation tick `t`, the world emits an `ObservationEvent`:
+- `world_tick: int`, `dt_since_last_obs: int`
+- `observed_region: int` (`0` or `1`)
+- `visible_entities: list[EntityObs]` — **variable-length set** containing ONLY entities `e` where `effective_region(e) == observed_region` AND `accessible(e) == True` (all entities inside any closed container are **strictly omitted**). Each `EntityObs` contains:
+  - `appearance_vec: float32[d_app]` (opaque continuous/binary descriptor; encodes coarse type + surface visual tags, **never** `parent_id` or hidden state)
+  - `cell_vec: float32[4]` (one-hot cell within `observed_region`)
+  - `open_flag: float32` (`1.0` open container, `0.0` closed container, `-1.0` non-container)
+  - `visible_parent_appearance: optional` — **omitted by default** in Gate 0/1 so containment must be inferred from observed `PUT`/`TAKE`/co-location events rather than handed over as a symbolic edge.
+- `visible_action_code`: observable event token (`PUT`/`TAKE`/`MOVE`/`OPEN`/`CLOSE`/`WAIT`/`NONE`) + appearance vectors of visible actor/arguments **only if** the action occurred in `observed_region` and was not occluded.
+- **Silence gaps:** During unobserved ticks, **no** `ObservationEvent` is emitted (never substitute an all-zero observation vector pretending the room was empty).
+
+## 3. Chronological Gate 1 Lifetime Stream (`A → B → Mixed → Transfer & A/B Revisit`)
+
+Gate 1 evaluates ONE continuously maintained learner across a single chronological stream (provisional counts below; exact counts pre-locked in `configs/locked_plan.yaml` after Gate 0 smoke):
+
+1. **Phase A — Rule A Acquisition (~1,000 observations):** Standard carry (`world_rule_version = A`). Learner observes `PUT/CLOSE/MOVE/OPEN/TAKE` sequences, occlusion gaps, and delayed consequence revelations. Builds relational tracking and compositional carry expectations.
+2. **Phase B — Contradictory Rule B Shift (~1,000 observations):** Unannounced switch to `world_rule_version = B` (tagged containers drop contents on `MOVE`). Observations contradict Rule A expectations; measures adaptation lag and whether learner revises relational predictions rather than anchoring or blindly copying the last frame.
+3. **Phase C — Interference, Partial Cues & Conflicting Evidence (~5,000 observations):** Interleaved Rule B episodes, unrelated distractors, partial-cue probes, delayed consequences (`d = 8, 32` tick gaps), newly introduced entity appearance vectors, and occasional conflicting/noisy evidence (e.g., hidden exogenous move in the unobserved region). Tests retention under long interference without resetting learner state.
+4. **Phase D — Novel Compositional Transfer & A/B Revisit (~3,000 observations):** Disjoint held-out relational compositions (unseen action orders, unseen entity pairs, depth-2 nesting) followed by explicit revisit to Rule A contexts (signaled purely by observed behavior, not a rule-ID flag) and Rule B contexts. Measures retention of A, forgetting, recovery speed, and transfer.
+
+*Non-mutating probe checkpoints:* At predeclared chronological offsets (e.g., `obs = [0, 100, 250, 500, 1000, 1250, 1500, 2000, 3500, 5000, 7000, 8500, 10000]`), the evaluator clones/snapshots or runs `student.probe()` read-only on frozen held-out panels for Rule A, Rule B, and compositional transfer, verifying zero state mutation.
+
+## 4. Disjoint Causal Template Splits
+
+Train, validation, and held-out sets are separated by **causal templates and appearance pools**, never by RNG seeds alone:
+- **Disjoint action templates:** Withhold specific valid multi-step templates (e.g., `PUT(X,C0) -> PUT(C0,C1) -> CLOSE(C1) -> MOVE(C1,R1)` or `PUT -> CLOSE -> MOVE -> OPEN -> TAKE -> MOVE_BACK`) for validation and held-out.
+- **Disjoint appearance pools:** Entity appearance vectors in held-out transfer panels come from a reserved pool never seen during training (testing shared variable-entity encoders without fixed ID slots).
+- **Disjoint role/direction pairs:** Train on `X_a` with `C_a`, test role-swapped or cross-paired compositions (`X_b` inside `C_a`, and negative direction queries `direct_inside(C_a, X_b)` which must always be `False`).
+- **Split hashes:** Every split generator emits a deterministic `split_manifest.json` with SHA-256 hashes of template IDs, appearance pools, and seed streams; automated tests assert zero template or appearance overlap.
+
+## 5. Golden Hand-Worked Examples (Mandatory Gate 0 Unit Tests)
+
+Gate 0 (`tests/test_world_oracle.py`) must verify at least these three exact hand-worked fixtures:
+
+### Golden Example G1 — Occluded Carry vs. Take-Before-Move (Rule A)
+- **Initial (`t=0`, `R0` observed):** `X0` at `(R0, 0)`, `C0` (open) at `(R0, 1)`, `A0` at `(R0, 0)`.
+- `t=1`: `PUT(X0, C0)` → valid. `X0.parent_id = C0`. Both visible (`C0` open).
+- `t=2`: `CLOSE(C0)` → valid. `C0.open = False`. **Observation at `t=2`:** `C0` visible at `(R0, 1)`; `X0` **omitted** from `visible_entities`.
+- `t=3`: `MOVE(C0, R1, 2)` → valid. `C0` moves to `(R1, 2)`. Under Rule A, `effective_region(X0) = R1`, `effective_cell(X0) = 2`, `direct_inside(X0, C0) = True`, `direct_inside(C0, X0) = False`.
+- **Contrast G1b:** Insert `OPEN(C0); TAKE(X0, C0); CLOSE(C0)` before `MOVE(C0, R1, 2)` → `effective_region(X0) = R0`, `direct_inside(X0, C0) = False`.
+
+### Golden Example G2 — Nested Containment & Direction Asymmetry + Impossible Action Rejection
+- **Initial (`t=0`, `R0` observed):** `X0` at `(R0, 0)`, `C0` (open) at `(R0, 1)`, `C1` (open) at `(R0, 2)`.
+- `t=1`: `PUT(X0, C0)` → valid.
+- `t=2`: `PUT(C0, C1)` → valid (depth 2).
+- `t=3`: `PUT(C1, X0)` → **INVALID** (type violation + cycle); recorded as `INVALID` no-op; state unchanged.
+- `t=4`: `CLOSE(C1)`, `t=5`: `MOVE(C1, R1, 3)` → Oracle truth: `at_region(X0, R1) = True`, `direct_inside(X0, C0) = True`, `direct_inside(X0, C1) = False`, `transitive_inside(X0, C1) = True`, `accessible(X0) = False`. Neither `X0` nor `C0` appears in `visible_entities`.
+
+### Golden Example G3 — Contradictory Rule B Shift & Delayed Observation Revision
+- **Setup:** Tagged container `C_tag` (open) and `X0` in `R0`. `world_rule_version = B`.
+- `t=1`: `PUT(X0, C_tag)` → valid. `t=2`: `CLOSE(C_tag)`. `t=3`: `MOVE(C_tag, R1, 1)`.
+- **Oracle truth under Rule B:** `C_tag` is at `(R1, 1)`, `X0.parent_id = None`, `X0` remains at `(R0, old_cell)`.
+- **Observation at `t=4` (`R1` observed):** `OPEN(C_tag)` → `C_tag` is visible and **empty** (contradicts Rule A prediction that `X0` is in `R1`). `at_region(X0, R0) = True`, `direct_inside(X0, C_tag) = False`.
+
+## 6. Deliberately Failing Leak & Invariant Tests (Mandatory Gate 0)
+
+Gate 0 (`tests/test_leakage_and_invariants.py`) must include **negative-test assertions** that intentionally inject faults and verify the audit harness catches and fails them:
+1. **Hidden-parent leak test:** Inject `parent_id` or `effective_region` of an occluded entity into `ObservationEvent` → `assert_no_truth_leakage()` MUST fail.
+2. **Seed-only split leak test:** Place an identical causal template ID or reserved appearance vector in both train and held-out splits with different RNG seeds → `assert_disjoint_splits()` MUST fail.
+3. **Probe-mutation leak test:** Construct a buggy mock student whose `probe()` modifies `h` or `rng` → `assert_probe_nonmutating()` MUST fail.
+4. **Impossible-state invariant test:** Force a containment cycle (`C0` inside `C1` inside `C0`) or silent entity disappearance → `validate_world_state()` MUST fail.
+5. **Partial-observability ambiguity test:** Verify two trajectories with identical observable prefix (up to a hidden exogenous move in the unobserved region) produce identical observation tapes and distinct hidden states, confirming that calibrated uncertainty (log loss / Brier), not impossible 100% accuracy, is scored on ambiguous probes.

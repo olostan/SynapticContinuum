@@ -1,19 +1,16 @@
-# EXP-0006 — Longitudinal scientific report
+# EXP-0006 — Longitudinal Scientific Report
 
-**NOT RUN. DESIGN ONLY. 2026-10-24.**
+**Status: NOT RUN — DESIGN ONLY.** Original design 2026-10-24; refreshed 2026-12-03 following [EXP-0007](../EXP-0007-semantic-inheritance/REPORT.md) (`581d556`) and [EXP-0007-HANDOFF.md](EXP-0007-HANDOFF.md).
 
-No world runtime, neural student, Ollama teaching session, checkpoint experiment, parameter sweep, teacher-free score, qualitative cognition finding or proof of real-world extrapolation has been executed or validated by this design PR.
+No world runtime, neural learner, online-plasticity lifetime, state-reset ablation, crash/resume parity test, causal intervention, or deferred Gate 2–5 workload has been executed or validated by this design PR.
 
-Report future results with:
-1. Exact approved design revision and amendments.
-2. World validity and hand-calculated oracle tests, split integrity, no-leak tests.
-3. Conventional baselines and whether tasks are actually discriminating.
-4. Student source/version, independent reproducibility and computational budgets.
-5. Per-seed chronological learning plots and error calibration, retention and transfer.
-6. Simulated silence versus wall-clock pause versus process restart versus teacher withdrawal; evidence of identical state where expected.
-7. Causal interventions and negative controls; function, not neural visualization.
-8. Teacher reliability, budget, validated feedback, counterfactual ablations, zero-teacher heldout evaluation.
-9. Scaling along object count, rule depth, observation ambiguity and temporal horizon *without hidden architecture changes*.
-10. Separate observed data vs inference vs unknown; limitations, failures, source/checkpoint hashes; GO / NO-GO / CHANGES REQUESTED and next falsifiable scientific question.
-
-**Acceptance:** A statistically credible held-out teacher-free improvement tied causally to endogenous computation or continual plastic memory would merit further work; it would still not demonstrate subjective cognition or novel real-world intelligence. Null result is fully reportable and can justify stopping substrate development.
+## Required Sections Once Gate 0 & Gate 1 Execute
+1. Exact approved design commit SHA, runtime hardware fingerprint (M5 Pro 64 GiB / MLX and/or CPU reference), and any logged `AMENDMENTS.md`.
+2. **Gate 0 verification:** Golden hand-worked oracle tests (`G1`, `G1b`, `G2`, `G3`), deliberately failing leak tests, disjoint template split hashes, and learnability sanity (`B0`–`B3`).
+3. **Gate 1 longitudinal curves:** Per-seed chronological trajectories (`A → B → Mixed → Transfer & A/B Revisit`) for `S_persistent` (+ ablations) vs `B1_memoryless`, `B2_symbolic`, `B3_gru_online`, `B4_gru_replay`, `B4_episodic`, and `B4_oracle_replay`.
+4. **Anti-shortcut & forgetting diagnostics:** Adaptation lag `L_adapt`, catastrophic forgetting `F_A`, Phase D recovery `R_A`, and delayed occluded probes (`d >= 8`) vs last-event copying.
+5. **State-reset & interruption arms:** `uninterrupted_lifetime`, `reset_fast_h`, `reset_slow_m`, `reset_plastic_opt`, `full_reset`, `exact_crash_resume` parity, and `sim_pause` vs `hidden_world_advance`.
+6. **Boundary-aligned causal interventions:** Self-transplant parity (`< 1e-5`), `I0_sham`, and paired downstream effects at `k = 1, 2, 8, 32`.
+7. **Resource & Pareto accounting:** Parameter bytes, explicit episodic memory bytes, FLOPs/MACs, online update counts, wall-clock time, and peak RSS.
+8. **Statistical verdicts & explicit NOT RUN matrix:** Paired bootstrap 95% CIs over independent whole-trajectory seeds (`[11, 23, 37, 41, 53]`), all failures/negative results intact, and explicit NOT RUN status for deferred Gates 2–5.
+9. **Decision:** Independent Principal Researcher GO / CHANGES REQUESTED / NO-GO for Gate 2.
