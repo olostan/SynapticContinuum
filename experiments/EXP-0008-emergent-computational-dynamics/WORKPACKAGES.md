@@ -1,78 +1,65 @@
-# EXP-0008 — Bounded Executable Work Packages & Decision Gates
+# EXP-0008 — Autonomous 6–8h Native C++20 Execution Plan & Technical Gates
 
-**Status:** `DESIGN ONLY — NO WORK PACKAGE AUTHORIZED FOR EXECUTION YET`  
-Every work package below is strictly bounded, separately authorized by the Principal Researcher, and gated on explicit mechanistic, provenance, and falsification criteria. **Never proceed past a decision gate without recorded evidence and PI approval.**
+**Status:** `DESIGN ONLY — NOT AUTHORIZED FOR EXECUTION IN PR #24`  
+*(Upon PI acceptance of PR #24, the owner will launch a **NEW agent session** executing `WP-OVERNIGHT-01` via [PROMPT.md](PROMPT.md) and submitting **one** implementation + evidence PR against `main`. No human interaction or PI waiting is required between internal phases once authorized; automatic merge remains prohibited.)*
 
 ---
 
-## Summary Roadmap & Gating
+## 1. Unified Initial Assignment: `WP-OVERNIGHT-01` (Target: `6–8h` Total Wall Time, Hard Cap `<= 8.0h`)
 
 ```text
-[WP-00: Track A Harness & Controls]
-         │  Gate G0: Instruments, leakage, restart parity, B0–B5 verified
-         ▼
-[WP-01: Track A Mechanism Falsifiers (N <= 128)]  ──(HPF-AE-v2 & SEPRS-v2)──
-         │  Gate G1: Local invariants + >=1 of H1–H4 survives controls
-         ▼
-[WP-02: Native C++20 Sparse Engine & Track B Calibration (N = 10^2..10^4)]
-         │  Gate G2: Bit-exact parity, calibrated throughput, null alpha <= 0.01
-         ▼
-[WP-03: Track B Longitudinal Scale/Duration Campaign (N <= 10^5, E <= 10^8+)]  ◄── Explicit PI Approval Required
-         
-[WP-04: Optional Gated Radical Micro-Pilot (C³-local, |V| <= 32, E <= 10^6)]  ◄── Separate PI Approval Required
+Phase 1: Native C++20 Build + Hard Preflight Gate + 5-min M5 Pro Profiling (60–90 min)
+   │  Automatic Technical Gate T0 (Engineering Validity ONLY — NOT task accuracy!):
+   │   • Closed local laws, Lyapunov reference (HPF-AE-v3), exact M_tot (C³-local)
+   │   • 6 adversarial circuit-breaker fixtures + monitor-disabled bit-exact parity
+   │   • Atomic OS subprocess restart parity + M1 generator determinism
+   │   • W in {1, 6, 12, 18} micro-profiler -> lock W_opt & calibrated E_target
+   │   (If a single variant fails T0 within budget, isolate/log & skip it; valid arms proceed!)
+   ▼
+Phase 2: Unattended Overnight Discovery Campaign on M5 Pro 64 GiB (~5.5–6.0h)
+   │  • Single caffeinate -i -s supervisor, <= 60% free RAM, swap/thermal/disk guards
+   │  • 40% SEPRS-core / 32% HPF-AE-v3 / 28% C³-local + matched nulls + long lifetimes
+   │  • Sound circuit breakers (ABSORBING_EXTINCTION, PROVEN_FIXED_POINT/CYCLE, INVALID_NUMERIC,
+   │    RESOURCE_LIMIT) release slots -> deterministic FIFO reallocation queue
+   │  • Flat valid trajectories & SUSPECTED_STAGNATION NEVER terminated early!
+   ▼
+Phase 3: Post-Run Competing-Risk Analysis, Cloned Interventions & Single PR (30–40 min)
+   │  • Aalen-Johansen CIFs, BH-FDR (q <= 0.05), Tier-1/2 null bounds, lineage audits
+   │  • Cloned-checkpoint causal interventions (I0–I8) & read-only retrospective probes
+   │  • Commit C++20 src/tests/configs/compact metrics + REPORT.md -> open ONE PR (no merge)
 ```
 
 ---
 
-## `WP-00` — Track A Testbench, Measurement Harness & Strong Controls *(Recommended First Executable WP)*
+## 2. Automatic Technical Gate `T0` (Engineering Validity — Never Task Performance)
 
-- **Objective:** Build the strictly observable (Layer-3-only), continuous-time irregular-event testbench (`Regimes M1–M3` from [MEASUREMENT.md](MEASUREMENT.md)), non-mutating measurement/intervention suite (`I0–I8`), atomic OS subprocess restart harness, and equal-information conventional baselines (`B0_oracle`, `B1_memoryless`, `B1_time_only`, `B2_bayes_or_symbolic`, `B3_ssm_or_gru_online`, `B4_gru_replay`, `B5_hopfield_dynamic_slot`).
-- **Scope:** Python/NumPy CPU reference (`N <= 128`, batch=1); no first-principles candidate substrates yet; no EXP-0006 source modifications.
-- **Estimated Budget:** `< 5 min` wall time, `< 1 GiB` peak RSS on M5 Pro or Linux 16 GiB; validation seeds `[101, 103, 107]` only (confirmatory seeds untouched).
-- **Acceptance Criteria (Gate G0):**
-  1. `100%` deterministic unit/leakage tests pass: zero hidden-truth leakage, monotonic `probe_seq < feedback_seq < observe_seq` chronology, `I0_sham == 0.0` (`< 1e-5` float), `sha256(S_before) == sha256(S_after)` non-mutating probe parity, and live 2-process OS subprocess restart parity at an active pending-cue boundary.
-  2. `B1_memoryless` and `B1_time_only` score at chance (`<= 0.55`) on delayed relational queries (`M2`), while `B0_oracle` and `B2_bayes_or_symbolic` (where applicable) verify solvability.
-  3. `B3–B5` Pareto resource tables (params, `n_executed`, wall time, peak RSS) and Regime `M3` identifiability check (confirming volatility vs noise vs cost require distinct responses) are logged cleanly.
-- **Decision Gate:** If `B1_time_only > 0.55` or `I0_sham != 0`, instrument is **INVALID** — fix before any substrate work.
-
----
-
-## `WP-01` — Track A Microscopic Mechanistic Validation (`HPF-AE-v2` & `SEPRS-v2`, $N \le 128$)
-
-- **Objective:** Implement pure Python/NumPy reference versions of **`HPF-AE-v2`** (primary) and **`SEPRS-v2`** (secondary) per [ARCHITECTURES.md](ARCHITECTURES.md), and execute decisive Track A falsifiers for `H1` (delayed credit $d \in [4, 32]$ with distractors), `H2` (role-swap, unseen IDs, and multi-relation capacity $k \in \{1..4\}$), `H3` (vector vs rank-1 scalar modulation on `M3`, with OOD-norm-matched transplants), and `H4` (quiescence + post-cue endogenous evolution vs silence/noise/replay).
-- **Estimated Budget:** `< 15 min` total wall time on M5 Pro CPU (`< 2 GiB` peak RSS), validation seeds `[101, 103, 107, 109, 113]` (`K=5`).
-- **Acceptance Criteria (Gate G1):**
-  1. **Local Mathematical Invariants (Mandatory Pass):** Analytical decay parity `< 1e-6`, strict boundedness under silence & burst drive (zero NaN/Inf, zero precision explosion in `HPF-AE-v2`, zero runaway cascade in `SEPRS-v2`), Lyapunov descent in `HPF-AE-v2` symmetric limit, and live OS subprocess restart parity.
-  2. **Mechanism Discrimination:** Report exact curves for `H1–H4` vs `B3_ssm`, `B4_gru_replay`, and `B5_hopfield_dynamic_slot`, including explicit failure modes (e.g., exact $k$ where slot-free superposition degrades).
-- **Decision Gate:**
-  - **Advance to `WP-02`:** At least one substrate passes all local invariants AND either (a) demonstrates a causal mechanism advantage on $\ge 1$ of `H1–H4`, OR (b) isolates a mathematically verified finite-$N$ capacity bottleneck where scaling $N$ is predicted to lift interference.
-  - **Pause / Revise:** If both substrates collapse at $k=2$ while `B5_hopfield_dynamic_slot` succeeds, or if rank-1 scalar matches vector modulation across `M3`, trigger a PI design review before any Track B investment.
+Before the unattended Phase 2 supervisor starts, the execution agent **must** verify all six automatic technical checks (logging exact exit codes and digests):
+1. **Analytic & Conservation Parity (`< 1e-6`):**
+   - `SEPRS-core`: exact accumulated-hazard lazy decay $(H_a, H_r, \Theta_b)$ vs fine-step numerical reference under time-varying $\mathbf{u}(t)$; `norm_0(0)=0` zero-NaN check; $O(1)$ pool accumulator $A_p$ parity vs explicit $O(N)$ scan.
+   - `HPF-AE-v3`: exact gradient-flow reference mode proves $\mathcal{F}(t+dt) \le \mathcal{F}(t)$ on PI's 2-node counterexample ($W=[[0,2],[2,0]], x=(0.9,0.9)$) and random symmetric graphs; box projection bounds respected under noise.
+   - `C³-local`: exact integer mass conservation $\Delta M_{\text{tot}} == 0$ across $10^5$ SSA steps; global energy $E_{\text{tot}} \le E_{\text{cap}}$; non-forgeable `OBS`/`INT`/`ACT` provenance invariant.
+2. **Adversarial Circuit-Breaker Suite (`6/6` must pass):** All six fixtures in [ARCHITECTURES.md](ARCHITECTURES.md) §5.2 (all-zero absorbing; zero-act + nonzero trace/pending/future-`M1`/noise non-trigger; deterministic static cycle trigger; visible cycle + drifting weights non-trigger; `C³-local` neighbor-diffusion/future-`OBS` non-trigger; monitor-disabled bit-exact parity `0.0`).
+3. **Causal Chronology & Atomic Restart Parity:** Monotonic `(t_arr, kind_rank, dst, src, seq_id)` ordering; zero backward-time events; live 2-process OS subprocess atomic checkpoint/resume parity across an active non-empty queue / pending-trace boundary.
+4. **Tier-1 Surrogate Null Calibration:** Generate `n >= 300` cheap surrogate/window nulls per substrate to lock primary `M1` transition-detector thresholds at empirical $\alpha_{\text{cal}} \le 0.01$.
+5. **M5 Pro Micro-Profiler (`<= 5 min`):** Measure actual sustained `n_executed/s`, peak RSS, and L2/DRAM scaling across `W in {1, 6, 12, 18}` workers; lock `W_opt` and calibrate `E_target` for `P1–P10` so Phase 2 finishes cleanly inside the `<= 8.0h` aggregate deadline.
+6. **Isolation Rule:** If one substrate fails `T0` and cannot be fixed within Phase 1's `90 min` budget, log the exact failure certificate, skip that arm, and reallocate its Phase 2 budget proportionally across the valid arms. **Never** run an unverified substrate overnight.
 
 ---
 
-## `WP-02` — Native C++20 Sparse Engine & Track B Calibration ($N \in \{10^2, 10^3, 10^4\}$)
+## 3. Circuit-Breaker Operational Summary & Budget Reallocation Policy
 
-- **Objective:** Port the surviving substrate(s) from `WP-01` to native C++20 (`-O3`, `binary_heap_2ary`, `csr_direct_flat`, `openmp_epoch` + `metis_kway`), reusing validated EXP-0003/0004 architectural patterns without copying unverified claims.
-- **Estimated Budget:** `< 20 min` build + calibration wall time; `< 4 GiB` peak RSS.
-- **Acceptance Criteria (Gate G2):**
-  1. **Reference Parity:** Bit-exact (or `<= 1e-6` float) trajectory parity against the `WP-01` Python/NumPy reference at $N = 128$, plus `W=1` serial vs `W=K` parallel PDES parity ($d_{\min} > 0$) and node-ID/CSR-order permutation invariance.
-  2. **Measured Throughput & RAM:** Replace all `PREDICTION` entries in [SCALE_AND_TIME.md](SCALE_AND_TIME.md) with measured host throughput (`n_executed/s`), peak RSS, checkpoint size, and telemetry I/O (`< 10%` wall time).
-  3. **Null Detector Calibration:** Calibrate the predeclared change-point detector $(\theta_1, \theta_2, W_{\text{persist}})$ on frozen, noise, shuffled, and random-graph nulls so empirical false-alarm rate $\alpha \le 0.01$ per run-horizon (with Benjamini-Hochberg FDR $q \le 0.05$).
-- **Decision Gate:** Only proceed to `WP-03` with **explicit PI approval** of the calibrated `WP-03` budget and confirmatory seed schedule.
+- **Certified Terminators (Preserve Certificate + Checkpoint + Reallocate Slot):**
+  - `ABSORBING_EXTINCTION`, `PROVEN_FIXED_POINT` / `PROVEN_CYCLE` (autonomous deterministic only, `memcmp == 0`), `INVALID_NUMERIC`, `RESOURCE_LIMIT`.
+- **Non-Terminating States:**
+  - `QUIESCENT_WAIT` (safe lazy jump to next scheduled event), `SUSPECTED_STAGNATION` (diagnostic log/checkpoint only — **NEVER** stops a run).
+- **Deterministic FIFO Reallocation Queue:** Released worker slots pull (1) next unstarted independent root seed in the active cell (up to `K_max = 15`), else (2) next planned cell in `P1–P10` ([SCALE_AND_TIME.md](SCALE_AND_TIME.md) §3.1). **Never** restart the same seed from scratch; **never** reallocate based on best apparent score.
 
 ---
 
-## `WP-03` — Track B Longitudinal Scale & Duration Campaign ($N \in \{10^3..10^5\}$, $E \in \{10^6..10^8+\}$)
+## 4. Conditional Follow-Up (`WP-FOLLOWUP-02` — Separate Future Authorization Only)
 
-- **Authorization:** **Requires separate explicit PI approval** after `WP-02` calibration. Single heavy process only.
-- **Objective:** Execute multi-seed (`K = 10` independent root seeds from confirmatory pool) persistent checkpointed runs across the logarithmic $(N, D, E)$ ladder on `Regimes M1–M4`, with matched frozen/continued checkpoint forks, right-censored Kaplan-Meier / Nelson-Aalen survival analysis, Clopper-Pearson upper bounds if zero transitions occur, and causal ablations/transplants on any detected transition.
-- **Estimated Budget:** Staged — Stage 1 ($E \le 10^7$, `< 15 min`), Stage 2 ($E = 10^8$, `< 60 min` M5 Pro), Stage 3 ($E = 10^9$ only if Stage 2 shows rising hazard and PI re-authorizes). Peak RSS strictly `< 60%` available RAM (`<= 38.4 GiB` M5 Pro; `<= 6.8–9.6 GiB` Linux).
-- **Acceptance Criteria (Gate G3):** Complete right-censored survival report, FDR-adjusted change-point ledger, causal disambiguation (phase transition vs finite-size crossover vs waiting-time vs artifact), and full Pareto comparison against `B3–B5`.
-
----
-
-## `WP-04` — Optional Gated Radical Micro-Pilot (`C³-local`, $|V| \le 32$, $E \le 10^6$)
-
-- **Authorization:** **Independent PI approval required** (not on the critical path of `WP-00..03`).
-- **Objective:** Test whether a redesigned, strictly local-energy, slot-free `C³-local` (with zero external `skill()` oracle and zero hardcoded `(role_A, z_1, role_B, z_2)` packet slots) achieves `> 5×10^5` interactions/s in C++20 and spontaneously discovers a transferable relational operator within $10^6$ interactions, beating random-mutation and persistence nulls.
-- **Stop / Rejection Criterion:** Reject `C³-local` for Track B if throughput `< 5×10^5` int/s, if parasite/replicator monoculture dominates without world-grounded skill, or if it fails to beat random-mutation null within $10^6$ interactions across `K=5` seeds.
+After PI review of `WP-OVERNIGHT-01`'s evidence PR:
+- Deeper cloned-checkpoint `M2`/`M3` comparative studies (including optional `SSM`/`GRU`/`Modern Hopfield` controls where they disambiguate an observed phenomenon);
+- Continuing saved high-value checkpoints to ultra-long horizons ($E \ge 10^{10}$) or scaling `SEPRS-core` to $N = 10^6$;
+- Independent confirmatory replication of any exploratory `M1` discoveries on fresh unaccessed seeds.
+- `EXP-0006` Gate 1 remains **paused** throughout.
