@@ -85,10 +85,12 @@ struct HpfConfig {
     bool sever_mod_feedback{false};
     bool homogenize_tau{false};
     bool clamp_tau_mod{false};
+    bool norm_scaled_decay{false}; // PI #3: -lambda_W * (||W_i||^2 / C_W^2) * w_old (slows decay at small norm; not restoring homeostasis)
     bool monitor_enabled{true};
     bool enable_cycle_detector{false}; // OFF by default per PI #1
     double t_horizon{5000.0};
     double t_novel{3000.0}; // independent of t_horizon (R2 prefix stability)
+    double t_silence{-1.0}; // optional silence cutoff for Track A / seeded-silence fixtures
     std::string variant_name{"V2_default"};
 };
 
@@ -166,7 +168,7 @@ public:
         cond_id = cid;
         // R2 paired initialization: topology & initial W,V,tau_0 depend ONLY on (root_seed, 0), NOT cond_id!
         rng.seed(derive_seed(seed, 0ULL, 0x48504633ULL));
-        stream.init(imode, seed, 0ULL, cfg.t_horizon, cfg.t_novel);
+        stream.init(imode, seed, 0ULL, cfg.t_horizon, cfg.t_novel, cfg.t_silence);
         counters = WorkCounters{};
         lineage = LineageRingBuffer{};
         detector = OnlineDetector{};
@@ -542,15 +544,21 @@ public:
             for (uint32_t i = 0; i < N; ++i) {
                 const uint32_t beg = in_ptr[i];
                 const uint32_t end = in_ptr[i + 1];
+                double decay_scale = 1.0;
+                if (cfg.norm_scaled_decay) {
+                    double rn2_old = 0.0;
+                    for (uint32_t e = beg; e < end; ++e) rn2_old += W[e] * W[e];
+                    decay_scale = rn2_old / std::max(1e-12, cfg.C_W * cfg.C_W);
+                }
                 double row_n2 = 0.0;
                 for (uint32_t e = beg; e < end; ++e) {
                     double w_old = W[e];
                     double w_new = w_old;
                     if (cfg.plasticity_variant == HpfPlasticityVariant::V1_PASSIVE_DECAY) {
-                        w_new = (1.0 - dt * cfg.lambda_W) * w_old;
+                        w_new = (1.0 - dt * cfg.lambda_W * decay_scale) * w_old;
                     } else {
                         double e_comb = cfg.w_E[0] * E0[e] + cfg.w_E[1] * E1[e] + cfg.w_E[2] * E2[e] + cfg.w_E[3] * E3[e];
-                        w_new = w_old + dt * (cfg.eta_W * g_plast * delta_loc[i] * e_comb - cfg.lambda_W * w_old);
+                        w_new = w_old + dt * (cfg.eta_W * g_plast * delta_loc[i] * e_comb - cfg.lambda_W * decay_scale * w_old);
                     }
                     W[e] = w_new;
                     row_n2 += w_new * w_new;
@@ -575,6 +583,22 @@ public:
         t_now += dt;
         counters.n_ticks++;
         counters.t_sim = t_now;
+    }
+
+    void compute_weight_norms(double& W_fro, double& V_fro, double& R_fro, double& mean_abs_W, double& wv_cos) const noexcept {
+        double sw = 0.0, sv = 0.0, sr = 0.0, sabsw = 0.0, dot = 0.0;
+        for (size_t e = 0; e < W.size(); ++e) {
+            sw += W[e] * W[e];
+            sv += V[e] * V[e];
+            sr += R[e] * R[e];
+            sabsw += std::abs(W[e]);
+            dot += W[e] * V[e];
+        }
+        W_fro = std::sqrt(sw);
+        V_fro = std::sqrt(sv);
+        R_fro = std::sqrt(sr);
+        mean_abs_W = W.empty() ? 0.0 : (sabsw / double(W.size()));
+        wv_cos = (W_fro > 1e-18 && V_fro > 1e-18) ? (dot / (W_fro * V_fro)) : 0.0;
     }
 
     // Strict full-developmental-state ABSORBING_EXTINCTION check (PI #1 compliant!)
@@ -663,9 +687,9 @@ public:
         uint64_t iter = 0;
         while (status == StatusCode::RUNNING && counters.n_executed < E_target && t_now < cfg.t_horizon) {
             if ((++iter & 15u) == 0u) {
-                if (monotonic_now_sec() >= wall_deadline_sec) {
+                if (g_exp0008_stop_flag || monotonic_now_sec() >= wall_deadline_sec) {
                     status = StatusCode::ADMINISTRATIVE_CENSOR;
-                    stop_witness = "Wall deadline reached";
+                    stop_witness = g_exp0008_stop_flag ? "SIGTERM received; clean checkpoint saved" : "Wall deadline reached";
                     break;
                 }
             }
@@ -757,8 +781,9 @@ public:
         wtr.pod(cfg.b_m); wtr.pod(cfg.U); wtr.pod(cfg.clamp_duration); wtr.pod(cfg.active_edge_eps);
         wtr.pod(cfg.freeze_plasticity); wtr.pod(cfg.clamp_mod); wtr.pod(cfg.scalar_mod);
         wtr.pod(cfg.shuffle_mod); wtr.pod(cfg.sever_mod_feedback); wtr.pod(cfg.homogenize_tau);
-        wtr.pod(cfg.clamp_tau_mod); wtr.pod(cfg.monitor_enabled); wtr.pod(cfg.enable_cycle_detector);
-        wtr.pod(cfg.t_horizon); wtr.pod(cfg.t_novel); wtr.str(cfg.variant_name);
+        wtr.pod(cfg.clamp_tau_mod); wtr.pod(cfg.norm_scaled_decay);
+        wtr.pod(cfg.monitor_enabled); wtr.pod(cfg.enable_cycle_detector);
+        wtr.pod(cfg.t_horizon); wtr.pod(cfg.t_novel); wtr.pod(cfg.t_silence); wtr.str(cfg.variant_name);
 
         wtr.pod(root_seed); wtr.pod(cond_id); wtr.pod(rng.s);
         stream.serialize(wtr);
@@ -799,8 +824,9 @@ public:
         rdr.pod(cfg.b_m); rdr.pod(cfg.U); rdr.pod(cfg.clamp_duration); rdr.pod(cfg.active_edge_eps);
         rdr.pod(cfg.freeze_plasticity); rdr.pod(cfg.clamp_mod); rdr.pod(cfg.scalar_mod);
         rdr.pod(cfg.shuffle_mod); rdr.pod(cfg.sever_mod_feedback); rdr.pod(cfg.homogenize_tau);
-        rdr.pod(cfg.clamp_tau_mod); rdr.pod(cfg.monitor_enabled); rdr.pod(cfg.enable_cycle_detector);
-        rdr.pod(cfg.t_horizon); rdr.pod(cfg.t_novel); rdr.str(cfg.variant_name);
+        rdr.pod(cfg.clamp_tau_mod); rdr.pod(cfg.norm_scaled_decay);
+        rdr.pod(cfg.monitor_enabled); rdr.pod(cfg.enable_cycle_detector);
+        rdr.pod(cfg.t_horizon); rdr.pod(cfg.t_novel); rdr.pod(cfg.t_silence); rdr.str(cfg.variant_name);
 
         rdr.pod(root_seed); rdr.pod(cond_id); rdr.pod(rng.s);
         stream.deserialize(rdr);

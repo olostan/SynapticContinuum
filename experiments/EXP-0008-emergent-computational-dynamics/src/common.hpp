@@ -5,6 +5,7 @@
 #include <bit>
 #include <chrono>
 #include <cmath>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -622,7 +623,7 @@ struct BinaryReader {
 };
 
 static constexpr uint64_t CKPT_MAGIC = 0x4558503030303843ULL; // "EXP0008C"
-static constexpr uint32_t CKPT_VERSION = 2;
+static constexpr uint32_t CKPT_VERSION = 3;
 
 inline bool atomic_write_bytes(const std::string& path, const void* data, size_t len) {
     std::filesystem::path p(path);
@@ -747,5 +748,7 @@ inline std::string json_escape(const std::string& s) {
 inline double safe_num(double x) noexcept {
     return std::isfinite(x) ? x : 0.0;
 }
+
+inline volatile sig_atomic_t g_exp0008_stop_flag = 0;
 
 } // namespace exp0008

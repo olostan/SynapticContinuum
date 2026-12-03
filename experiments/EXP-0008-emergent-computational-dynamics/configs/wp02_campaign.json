@@ -1,0 +1,47 @@
+{
+  "campaign_id": "WP-FOLLOWUP-02",
+  "W_opt": 12,
+  "phase2_budget_sec": 22320.0,
+  "segment_wall_sec": 1800.0,
+  "primary_seeds": [
+    307,
+    311,
+    313,
+    317
+  ],
+  "reserve_seeds": [
+    331,
+    337,
+    347,
+    349
+  ],
+  "null_calibration_seeds": [
+    211,
+    223,
+    227
+  ],
+  "unique_primary_lifetimes_total": 64,
+  "unique_primary_lifetimes_by_substrate": {
+    "seprs": 23,
+    "hpf": 22,
+    "c3": 19
+  },
+  "long_reserved_launch_slots": 12,
+  "reserve_tasks": 12,
+  "target_arm_shares_pct": {
+    "seprs": 33.0,
+    "hpf": 33.0,
+    "c3": 34.0
+  },
+  "target_quota_worker_sec": {
+    "seprs": 81316.2,
+    "hpf": 81316.2,
+    "c3": 83780.4
+  },
+  "expected_avg_wall_min_per_lifetime": {
+    "seprs": 58.92,
+    "hpf": 61.6,
+    "c3": 73.49
+  },
+  "tasks_tsv": "configs/wp02_campaign.tsv"
+}

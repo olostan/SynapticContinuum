@@ -1,0 +1,589 @@
+{
+  "artifact_root": "/Users/olostan/sc_artifacts/EXP-0008/20261203T1615Z-m5pro-wp02",
+  "unique_final_checkpoints_indexed": 72,
+  "total_bytes_final_ckpts": 389266088,
+  "entries": [
+    {
+      "rel_path": "campaign_summary.json",
+      "bytes": 88439,
+      "sha256": "21f6b038a7840a80f74275a35f3727435aeaa6a4323fb0c7b726d9812c3158f5",
+      "retained": true
+    },
+    {
+      "rel_path": "A1_seprs_orig_driven_driven_M1_N10000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "A1_seprs_orig_driven_driven_M1_N10000_s307",
+      "n_segments": 3,
+      "bytes": 13843633,
+      "sha256": "f8546309903ca60644468ee20de77e73cfc98328f98ccf5d03ab17946a05c928",
+      "retained": true
+    },
+    {
+      "rel_path": "A1_seprs_orig_driven_driven_M1_N10000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "A1_seprs_orig_driven_driven_M1_N10000_s311",
+      "n_segments": 3,
+      "bytes": 13941057,
+      "sha256": "089761605ff4aa12083510706232e372db7cc5b72f8a54762466ffdc049b681e",
+      "retained": true
+    },
+    {
+      "rel_path": "A1_seprs_orig_driven_driven_M1_N10000_s313_seg2/ckpt_final.bin",
+      "root_task_id": "A1_seprs_orig_driven_driven_M1_N10000_s313",
+      "n_segments": 3,
+      "bytes": 13856817,
+      "sha256": "940f53133c81004fac2a2257521e2b55b631be89a93810cb354df4c495d54d2e",
+      "retained": true
+    },
+    {
+      "rel_path": "A2_seprs_norm_s_transport_driven_M1_N10000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "A2_seprs_norm_s_transport_driven_M1_N10000_s307",
+      "n_segments": 3,
+      "bytes": 13377038,
+      "sha256": "5fe14908fc793b4c65145eef83e603d879aa138955d5457298c7b53471aca102",
+      "retained": true
+    },
+    {
+      "rel_path": "A2_seprs_norm_s_transport_driven_M1_N10000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "A2_seprs_norm_s_transport_driven_M1_N10000_s311",
+      "n_segments": 3,
+      "bytes": 13425878,
+      "sha256": "0bd2cb9b113147a122bef8f165c441d689d5ba69253fbf9284b7f7b2416c867b",
+      "retained": true
+    },
+    {
+      "rel_path": "A2_seprs_norm_s_transport_driven_M1_N10000_s313_seg2/ckpt_final.bin",
+      "root_task_id": "A2_seprs_norm_s_transport_driven_M1_N10000_s313",
+      "n_segments": 3,
+      "bytes": 13246878,
+      "sha256": "0b47d25b252530cf98b8005574ce9b5c545d9c96d019b85bfeb0408369fb1a79",
+      "retained": true
+    },
+    {
+      "rel_path": "A2_seprs_norm_s_transport_driven_M1_N10000_s317_seg2/ckpt_final.bin",
+      "root_task_id": "A2_seprs_norm_s_transport_driven_M1_N10000_s317",
+      "n_segments": 3,
+      "bytes": 13330478,
+      "sha256": "6899e8515ef4dfbfb15fbd81349b81b0e715d35b76fc8c86860a272e3133ff9f",
+      "retained": true
+    },
+    {
+      "rel_path": "A3_seprs_contractive_w1_driven_M1_N10000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "A3_seprs_contractive_w1_driven_M1_N10000_s307",
+      "n_segments": 3,
+      "bytes": 13755916,
+      "sha256": "0aff958a3605d60a82b021726fe27ad93747549484748aa40ce29a552c11b808",
+      "retained": true
+    },
+    {
+      "rel_path": "A3_seprs_contractive_w1_driven_M1_N10000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "A3_seprs_contractive_w1_driven_M1_N10000_s311",
+      "n_segments": 3,
+      "bytes": 13466436,
+      "sha256": "52d1907fd8c498778a0822811b8691bb181a26b9eb3a779f199113ee535798de",
+      "retained": true
+    },
+    {
+      "rel_path": "A4_seprs_seeded_silence_driven_M1_N10000_s307/ckpt_final.bin",
+      "root_task_id": "A4_seprs_seeded_silence_driven_M1_N10000_s307",
+      "n_segments": 1,
+      "bytes": 12077992,
+      "sha256": "53dbb14f3a34baf472939d08b1de8213f6ed4cf695d6435df3057bc1b07cb4f0",
+      "retained": true
+    },
+    {
+      "rel_path": "A4_seprs_seeded_silence_driven_M1_N10000_s311/ckpt_final.bin",
+      "root_task_id": "A4_seprs_seeded_silence_driven_M1_N10000_s311",
+      "n_segments": 1,
+      "bytes": 12079976,
+      "sha256": "8c3577dc85b580876645188d891bc4f70c53567faa27c96912269bbb14f79f1d",
+      "retained": true
+    },
+    {
+      "rel_path": "A4n_seprs_seeded_silence_norm_driven_M1_N10000_s307/ckpt_final.bin",
+      "root_task_id": "A4n_seprs_seeded_silence_norm_driven_M1_N10000_s307",
+      "n_segments": 1,
+      "bytes": 12077757,
+      "sha256": "723127bacce923f2bfbabad37cb51cbbc9934a3d4f7f2260c7571d8c10b9ec82",
+      "retained": true
+    },
+    {
+      "rel_path": "A4n_seprs_seeded_silence_norm_driven_M1_N10000_s311/ckpt_final.bin",
+      "root_task_id": "A4n_seprs_seeded_silence_norm_driven_M1_N10000_s311",
+      "n_segments": 1,
+      "bytes": 12079357,
+      "sha256": "1059d5068fc1e88d8956869d44f98eea2d2e9519e068b9905607f5839da7f01c",
+      "retained": true
+    },
+    {
+      "rel_path": "A5_seprs_recip_mod_driven_M1_N10000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "A5_seprs_recip_mod_driven_M1_N10000_s307",
+      "n_segments": 3,
+      "bytes": 13977031,
+      "sha256": "09b44f10c8b2ca8f752306a9892ab33737f035085e11b7d8c789bcd7a1c2c722",
+      "retained": true
+    },
+    {
+      "rel_path": "A5_seprs_recip_mod_driven_M1_N10000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "A5_seprs_recip_mod_driven_M1_N10000_s311",
+      "n_segments": 3,
+      "bytes": 14248111,
+      "sha256": "70a1ea82ff127104ea00faf19bbdaaca248d3e88d184956dfbd7f5d809546208",
+      "retained": true
+    },
+    {
+      "rel_path": "A5c_seprs_recip_mod_clamped_driven_M1_N10000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "A5c_seprs_recip_mod_clamped_driven_M1_N10000_s307",
+      "n_segments": 3,
+      "bytes": 13874746,
+      "sha256": "6e9dacac2a6e5b41e1390c00767b76a40ac1acfb2bb2db3b01e107e56e0b296e",
+      "retained": true
+    },
+    {
+      "rel_path": "A5s_seprs_recip_mod_severed_driven_M1_N10000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "A5s_seprs_recip_mod_severed_driven_M1_N10000_s307",
+      "n_segments": 3,
+      "bytes": 13873551,
+      "sha256": "acf02b5ebff24b61b6f25f31dc8a41586e2f4436557a6ec4651317d937f3fed9",
+      "retained": true
+    },
+    {
+      "rel_path": "A5s_seprs_recip_mod_severed_driven_M1_N10000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "A5s_seprs_recip_mod_severed_driven_M1_N10000_s311",
+      "n_segments": 3,
+      "bytes": 14022234,
+      "sha256": "e58b7705e5a0266f57553f18491c6840763e113bd9545949e8cdee80f32c8f02",
+      "retained": true
+    },
+    {
+      "rel_path": "A6f_seprs_frozen_plasticity_driven_M1_N10000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "A6f_seprs_frozen_plasticity_driven_M1_N10000_s307",
+      "n_segments": 3,
+      "bytes": 12147399,
+      "sha256": "4f47a5402921b5ff8984174c188abf6dc4eda0645acd63fe0cb8a5c6edae9920",
+      "retained": true
+    },
+    {
+      "rel_path": "A6f_seprs_frozen_plasticity_driven_M1_N10000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "A6f_seprs_frozen_plasticity_driven_M1_N10000_s311",
+      "n_segments": 3,
+      "bytes": 12153698,
+      "sha256": "fabe89388f455c62d9feb2f1585e35dbda013691477e920b02c977763b8febf1",
+      "retained": true
+    },
+    {
+      "rel_path": "A6o_seprs_orig_driven_shuffled_M1_N10000_s307_seg1/ckpt_final.bin",
+      "root_task_id": "A6o_seprs_orig_driven_shuffled_M1_N10000_s307",
+      "n_segments": 2,
+      "bytes": 14312065,
+      "sha256": "ab38e6215a081d4e39ca8f4001e069802e01f8c9cb00f656193c7fa066cd901b",
+      "retained": true
+    },
+    {
+      "rel_path": "A6s_seprs_norm_s_transport_shuffled_M1_N10000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "A6s_seprs_norm_s_transport_shuffled_M1_N10000_s307",
+      "n_segments": 3,
+      "bytes": 13361617,
+      "sha256": "c64e0d7e9606a05adabfc90ef9183ca203194f87a3fe4c2e5cad66c05d0b2838",
+      "retained": true
+    },
+    {
+      "rel_path": "A6s_seprs_norm_s_transport_shuffled_M1_N10000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "A6s_seprs_norm_s_transport_shuffled_M1_N10000_s311",
+      "n_segments": 3,
+      "bytes": 13915697,
+      "sha256": "b019d76c0e8af6ee9e3af00f08453efcdf8f311bca28b92e25b081f78f2b3f17",
+      "retained": true
+    },
+    {
+      "rel_path": "B1_RES_hpf_V2_slow_decay_driven_M1_N1000_s331/ckpt_final.bin",
+      "root_task_id": "B1_RES_hpf_V2_slow_decay_driven_M1_N1000_s331",
+      "n_segments": 1,
+      "bytes": 1217526,
+      "sha256": "10e0f92f5b8c2ab3e02df94d076b15f9be3dfa87073ef2847db53826da797374",
+      "retained": true
+    },
+    {
+      "rel_path": "B1_RES_hpf_V2_slow_decay_driven_M1_N1000_s337/ckpt_final.bin",
+      "root_task_id": "B1_RES_hpf_V2_slow_decay_driven_M1_N1000_s337",
+      "n_segments": 1,
+      "bytes": 1220038,
+      "sha256": "5656a8563857e038a0598b9adf43ebf0ac6f4dc310dd16675361782a28e17c92",
+      "retained": true
+    },
+    {
+      "rel_path": "B1_RES_hpf_V2_slow_decay_driven_M1_N1000_s347/ckpt_final.bin",
+      "root_task_id": "B1_RES_hpf_V2_slow_decay_driven_M1_N1000_s347",
+      "n_segments": 1,
+      "bytes": 1223262,
+      "sha256": "1cba5e02d5fa4650d4f7a72e648d3a5efaa55d0d5b93d4175d01f4ba43e2ff3a",
+      "retained": true
+    },
+    {
+      "rel_path": "B1_RES_hpf_V2_slow_decay_driven_M1_N1000_s349/ckpt_final.bin",
+      "root_task_id": "B1_RES_hpf_V2_slow_decay_driven_M1_N1000_s349",
+      "n_segments": 1,
+      "bytes": 1218014,
+      "sha256": "5f1e43973b83b258d48b425e773b044f30e897efa8a27768673fbac841a0f089",
+      "retained": true
+    },
+    {
+      "rel_path": "B1_hpf_V2_slow_decay_driven_M1_N1000_s307_seg3/ckpt_final.bin",
+      "root_task_id": "B1_hpf_V2_slow_decay_driven_M1_N1000_s307",
+      "n_segments": 4,
+      "bytes": 1223451,
+      "sha256": "7f51ce7f46c7538ce1b2ef350f04d7483709fe73b2db1f2ca38a6ad007dae608",
+      "retained": true
+    },
+    {
+      "rel_path": "B1_hpf_V2_slow_decay_driven_M1_N1000_s311_seg3/ckpt_final.bin",
+      "root_task_id": "B1_hpf_V2_slow_decay_driven_M1_N1000_s311",
+      "n_segments": 4,
+      "bytes": 1221211,
+      "sha256": "b31622e4945900e466faf8aa8e0c3c6963a4785dc674a35bdba4cf0085b826f1",
+      "retained": true
+    },
+    {
+      "rel_path": "B1_hpf_V2_slow_decay_driven_M1_N1000_s313_seg3/ckpt_final.bin",
+      "root_task_id": "B1_hpf_V2_slow_decay_driven_M1_N1000_s313",
+      "n_segments": 4,
+      "bytes": 1228910,
+      "sha256": "91ebacb7c2ebae585b0fb066f19b968323e01b4d41d33a84b6618a5c02af47e4",
+      "retained": true
+    },
+    {
+      "rel_path": "B1_hpf_V2_slow_decay_driven_M1_N1000_s317_seg3/ckpt_final.bin",
+      "root_task_id": "B1_hpf_V2_slow_decay_driven_M1_N1000_s317",
+      "n_segments": 4,
+      "bytes": 1229070,
+      "sha256": "499d9ab6661d838a56c5630ac3c7bc88a6b92f3cc9e93c893e9e244575724391",
+      "retained": true
+    },
+    {
+      "rel_path": "B2_hpf_V2_no_decay_driven_M1_N1000_s307_seg3/ckpt_final.bin",
+      "root_task_id": "B2_hpf_V2_no_decay_driven_M1_N1000_s307",
+      "n_segments": 4,
+      "bytes": 1228809,
+      "sha256": "cb8acb0f011bb3f7a2b19f0d1aad71d3ba3b9f37539612b104b83d78603410c7",
+      "retained": true
+    },
+    {
+      "rel_path": "B2_hpf_V2_no_decay_driven_M1_N1000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "B2_hpf_V2_no_decay_driven_M1_N1000_s311",
+      "n_segments": 3,
+      "bytes": 1237645,
+      "sha256": "631812302308f92af880731ed9f52a0118a5781e6ecf373518d64e5f88844548",
+      "retained": true
+    },
+    {
+      "rel_path": "B3_hpf_V2_norm_scaled_decay_driven_M1_N1000_s307_seg3/ckpt_final.bin",
+      "root_task_id": "B3_hpf_V2_norm_scaled_decay_driven_M1_N1000_s307",
+      "n_segments": 4,
+      "bytes": 1227498,
+      "sha256": "b486fa80b064bc476b234a785a2193b14c80abf95f1cdbd34bf8d7848a25d484",
+      "retained": true
+    },
+    {
+      "rel_path": "B3_hpf_V2_norm_scaled_decay_driven_M1_N1000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "B3_hpf_V2_norm_scaled_decay_driven_M1_N1000_s311",
+      "n_segments": 3,
+      "bytes": 1237654,
+      "sha256": "5a782ee2a9a928639759f754bb496497e62e3e57c8f5c2cc96088d3508004e24",
+      "retained": true
+    },
+    {
+      "rel_path": "B3_hpf_V2_norm_scaled_decay_driven_M1_N1000_s313_seg2/ckpt_final.bin",
+      "root_task_id": "B3_hpf_V2_norm_scaled_decay_driven_M1_N1000_s313",
+      "n_segments": 3,
+      "bytes": 1236774,
+      "sha256": "d1282316338f7df6d9079b3e08e47bc7fee83cc2219ea7accb87b417002ebeda",
+      "retained": true
+    },
+    {
+      "rel_path": "B3_hpf_V2_norm_scaled_decay_driven_M1_N1000_s317_seg2/ckpt_final.bin",
+      "root_task_id": "B3_hpf_V2_norm_scaled_decay_driven_M1_N1000_s317",
+      "n_segments": 3,
+      "bytes": 1226098,
+      "sha256": "dbfb3098904ecc41a6d86bfdc2682d59e31aa013b158fdef6f710cb172316b74",
+      "retained": true
+    },
+    {
+      "rel_path": "B4_hpf_V2_orig_control_driven_M1_N1000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "B4_hpf_V2_orig_control_driven_M1_N1000_s307",
+      "n_segments": 3,
+      "bytes": 1215133,
+      "sha256": "6a6d0f0f4dc2b0b397b5e148daba80e388f58faa80c0da6a455477fa720d1e27",
+      "retained": true
+    },
+    {
+      "rel_path": "B4_hpf_V2_orig_control_driven_M1_N1000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "B4_hpf_V2_orig_control_driven_M1_N1000_s311",
+      "n_segments": 3,
+      "bytes": 1212493,
+      "sha256": "09daf74cc1d4b6951f0e0f907a86a5f45ad9349a6dc15c176a1a34d4c5ba6108",
+      "retained": true
+    },
+    {
+      "rel_path": "B5f_hpf_frozen_plasticity_driven_M1_N1000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "B5f_hpf_frozen_plasticity_driven_M1_N1000_s307",
+      "n_segments": 3,
+      "bytes": 1215775,
+      "sha256": "41f56ebf34afd41a3d5152c8d81f95e7e3f62a510de14f03fa398254ba164f85",
+      "retained": true
+    },
+    {
+      "rel_path": "B5f_hpf_frozen_plasticity_driven_M1_N1000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "B5f_hpf_frozen_plasticity_driven_M1_N1000_s311",
+      "n_segments": 3,
+      "bytes": 1230055,
+      "sha256": "6bde2f46d95dd368715fc4b9a881cc11e4e40ce7b4f554c2fd0223c5ea88db31",
+      "retained": true
+    },
+    {
+      "rel_path": "B5n_hpf_V2_norm_scaled_decay_shuffled_M1_N1000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "B5n_hpf_V2_norm_scaled_decay_shuffled_M1_N1000_s307",
+      "n_segments": 3,
+      "bytes": 1224218,
+      "sha256": "8ac75b70594fdd0a42133f7547f0e2fce6e644bffa4ac1a3b40e371062f7c321",
+      "retained": true
+    },
+    {
+      "rel_path": "B5n_hpf_V2_norm_scaled_decay_shuffled_M1_N1000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "B5n_hpf_V2_norm_scaled_decay_shuffled_M1_N1000_s311",
+      "n_segments": 3,
+      "bytes": 1238018,
+      "sha256": "605410de48ef9f62766adb525ca659b7d95dde4749f5d775ac8e5c68419f83d1",
+      "retained": true
+    },
+    {
+      "rel_path": "B5s_hpf_V2_slow_decay_shuffled_M1_N1000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "B5s_hpf_V2_slow_decay_shuffled_M1_N1000_s307",
+      "n_segments": 3,
+      "bytes": 1221011,
+      "sha256": "b8f0d49d4667beb2fe59552a3cd58bfa5d2c996334433e9430abb3363bf635c7",
+      "retained": true
+    },
+    {
+      "rel_path": "B5s_hpf_V2_slow_decay_shuffled_M1_N1000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "B5s_hpf_V2_slow_decay_shuffled_M1_N1000_s311",
+      "n_segments": 3,
+      "bytes": 1234411,
+      "sha256": "ebf4cfce61b6657605a33c74b312222509498d5626b4f306da5a4ab6d4bd85b9",
+      "retained": true
+    },
+    {
+      "rel_path": "B6_hpf_V2_slow_decay_driven_M1_N10000_s307_seg3/ckpt_final.bin",
+      "root_task_id": "B6_hpf_V2_slow_decay_driven_M1_N10000_s307",
+      "n_segments": 4,
+      "bytes": 11852950,
+      "sha256": "51993a1d1c3da7eee473f4038aa495a4faf19e798b9d194cf422caa21415befe",
+      "retained": true
+    },
+    {
+      "rel_path": "B6_hpf_V2_slow_decay_driven_M1_N10000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "B6_hpf_V2_slow_decay_driven_M1_N10000_s311",
+      "n_segments": 3,
+      "bytes": 11854531,
+      "sha256": "b88a1c1ed65a6f94e58940dcadc14855d590d0533e55b76c731a5068ee7b139e",
+      "retained": true
+    },
+    {
+      "rel_path": "B7_hpf_V2_norm_scaled_decay_driven_M1_N10000_s307_seg2/ckpt_final.bin",
+      "root_task_id": "B7_hpf_V2_norm_scaled_decay_driven_M1_N10000_s307",
+      "n_segments": 3,
+      "bytes": 11842178,
+      "sha256": "c2ce9c629d35c0452b8eda15b8e2c5602263387ea4be1deff3cfbf407035fbab",
+      "retained": true
+    },
+    {
+      "rel_path": "B7_hpf_V2_norm_scaled_decay_driven_M1_N10000_s311_seg2/ckpt_final.bin",
+      "root_task_id": "B7_hpf_V2_norm_scaled_decay_driven_M1_N10000_s311",
+      "n_segments": 3,
+      "bytes": 11859578,
+      "sha256": "e748bcc7427b82d7563ce2512cf9664a4c11c8037eef8ee0f1f46335f390d29f",
+      "retained": true
+    },
+    {
+      "rel_path": "C1_RES_c3_r3_ecological_driven_M1_N64_s331/ckpt_final.bin",
+      "root_task_id": "C1_RES_c3_r3_ecological_driven_M1_N64_s331",
+      "n_segments": 1,
+      "bytes": 367153,
+      "sha256": "f50d665c7dc2a0541e2ffa09ba87dd70b4b351d71240c208d79f9c289bb302a7",
+      "retained": true
+    },
+    {
+      "rel_path": "C1_RES_c3_r3_ecological_driven_M1_N64_s337/ckpt_final.bin",
+      "root_task_id": "C1_RES_c3_r3_ecological_driven_M1_N64_s337",
+      "n_segments": 1,
+      "bytes": 378465,
+      "sha256": "0ae673c32cbe3cfdfd7edc1a97041a7b7fe8e44a2ac4112cb9c44ec64d5f14af",
+      "retained": true
+    },
+    {
+      "rel_path": "C1_RES_c3_r3_ecological_driven_M1_N64_s347/ckpt_final.bin",
+      "root_task_id": "C1_RES_c3_r3_ecological_driven_M1_N64_s347",
+      "n_segments": 1,
+      "bytes": 364457,
+      "sha256": "b53c6c70c26efdfa1373a4777fc251f8a6c0369cc9709ef2cc874cc173376b7e",
+      "retained": true
+    },
+    {
+      "rel_path": "C1_RES_c3_r3_ecological_driven_M1_N64_s349/ckpt_final.bin",
+      "root_task_id": "C1_RES_c3_r3_ecological_driven_M1_N64_s349",
+      "n_segments": 1,
+      "bytes": 385617,
+      "sha256": "4f55e2ed3ab264501f489f0b335010128e55067893a247d1cedb86a142f0fa46",
+      "retained": true
+    },
+    {
+      "rel_path": "C1_c3_r3_ecological_driven_M1_N64_s307_seg3/ckpt_final.bin",
+      "root_task_id": "C1_c3_r3_ecological_driven_M1_N64_s307",
+      "n_segments": 4,
+      "bytes": 383605,
+      "sha256": "3395ff99f77acd53502aeeb521af75898f1cf2d50633856d58a832b123e81f85",
+      "retained": true
+    },
+    {
+      "rel_path": "C1_c3_r3_ecological_driven_M1_N64_s311_seg3/ckpt_final.bin",
+      "root_task_id": "C1_c3_r3_ecological_driven_M1_N64_s311",
+      "n_segments": 4,
+      "bytes": 375577,
+      "sha256": "d0ff320e794c962982e26c4e1542b8b68ac4312ca1dee524a5a6891ca2e98ae6",
+      "retained": true
+    },
+    {
+      "rel_path": "C1_c3_r3_ecological_driven_M1_N64_s313_seg3/ckpt_final.bin",
+      "root_task_id": "C1_c3_r3_ecological_driven_M1_N64_s313",
+      "n_segments": 4,
+      "bytes": 376969,
+      "sha256": "29212649de4cda770b8ab8d43241036689c20ed5b36d0df7fe0be94e7ba9407f",
+      "retained": true
+    },
+    {
+      "rel_path": "C1_c3_r3_ecological_driven_M1_N64_s317_seg3/ckpt_final.bin",
+      "root_task_id": "C1_c3_r3_ecological_driven_M1_N64_s317",
+      "n_segments": 4,
+      "bytes": 387545,
+      "sha256": "6990f1928d26015a8dac51936489552e65c05ea26173ca4595d38db4da0e44c4",
+      "retained": true
+    },
+    {
+      "rel_path": "C2_c3_r3_ecological_shuffled_M1_N64_s307_seg3/ckpt_final.bin",
+      "root_task_id": "C2_c3_r3_ecological_shuffled_M1_N64_s307",
+      "n_segments": 4,
+      "bytes": 405333,
+      "sha256": "60cee829ca251b741dc9f997cac7fc14941130e121ed1db190bf85647aa033c8",
+      "retained": true
+    },
+    {
+      "rel_path": "C2_c3_r3_ecological_shuffled_M1_N64_s311_seg3/ckpt_final.bin",
+      "root_task_id": "C2_c3_r3_ecological_shuffled_M1_N64_s311",
+      "n_segments": 4,
+      "bytes": 363297,
+      "sha256": "1a858e8e186653bf0e2fe7e9433c87929b237ccd5f5f5320c838bb5ea0d9289b",
+      "retained": true
+    },
+    {
+      "rel_path": "C2_c3_r3_ecological_shuffled_M1_N64_s313_seg3/ckpt_final.bin",
+      "root_task_id": "C2_c3_r3_ecological_shuffled_M1_N64_s313",
+      "n_segments": 4,
+      "bytes": 361921,
+      "sha256": "77f54bb1628c7dcde53c2df941476752964b359bee4c02531e26aad50c16a946",
+      "retained": true
+    },
+    {
+      "rel_path": "C2_c3_r3_ecological_shuffled_M1_N64_s317_seg3/ckpt_final.bin",
+      "root_task_id": "C2_c3_r3_ecological_shuffled_M1_N64_s317",
+      "n_segments": 4,
+      "bytes": 396737,
+      "sha256": "f50595de34b2405f0fd5c1edda300f0d858f464694c77e6c379b37b5a016a502",
+      "retained": true
+    },
+    {
+      "rel_path": "C3_c3_r3_pop_frozen_driven_M1_N64_s307_seg3/ckpt_final.bin",
+      "root_task_id": "C3_c3_r3_pop_frozen_driven_M1_N64_s307",
+      "n_segments": 4,
+      "bytes": 480137,
+      "sha256": "d2c7fec1dbf78ba3cb24e12fad78cfe68bdde56d40ad2381fc19ad3199f7b9b0",
+      "retained": true
+    },
+    {
+      "rel_path": "C3_c3_r3_pop_frozen_driven_M1_N64_s311_seg3/ckpt_final.bin",
+      "root_task_id": "C3_c3_r3_pop_frozen_driven_M1_N64_s311",
+      "n_segments": 4,
+      "bytes": 484873,
+      "sha256": "8ea1effbc7e390dd27c46d6eb44ab1fc89a0bcac38a1d69497da469d761498c9",
+      "retained": true
+    },
+    {
+      "rel_path": "C3_c3_r3_pop_frozen_driven_M1_N64_s313_seg3/ckpt_final.bin",
+      "root_task_id": "C3_c3_r3_pop_frozen_driven_M1_N64_s313",
+      "n_segments": 4,
+      "bytes": 460745,
+      "sha256": "280f088c8975a33648b46cd07866274093a7711df59381ae7e7f9641996537c0",
+      "retained": true
+    },
+    {
+      "rel_path": "C4_c3_r3_no_copysplit_driven_M1_N64_s307_seg4/ckpt_final.bin",
+      "root_task_id": "C4_c3_r3_no_copysplit_driven_M1_N64_s307",
+      "n_segments": 5,
+      "bytes": 39867,
+      "sha256": "2ee9cf54a3e815213b09397cfc2fdd19c5a91c7c15f89bb337857c7c3b9d0b09",
+      "retained": true
+    },
+    {
+      "rel_path": "C4_c3_r3_no_copysplit_driven_M1_N64_s311_seg3/ckpt_final.bin",
+      "root_task_id": "C4_c3_r3_no_copysplit_driven_M1_N64_s311",
+      "n_segments": 4,
+      "bytes": 60411,
+      "sha256": "88144c5e76fb01a5d8b8394d973604aebd7875a6e4e29d685ba46bd80aed38bf",
+      "retained": true
+    },
+    {
+      "rel_path": "C4_c3_r3_no_copysplit_driven_M1_N64_s313_seg3/ckpt_final.bin",
+      "root_task_id": "C4_c3_r3_no_copysplit_driven_M1_N64_s313",
+      "n_segments": 4,
+      "bytes": 57883,
+      "sha256": "b1f4ba52c7f9f74ca17f621ce50ba842d78a3207ea266f643fea3aa3f088b79e",
+      "retained": true
+    },
+    {
+      "rel_path": "C5_c3_r3_unstructured_inflow_free_running_N64_s307_seg3/ckpt_final.bin",
+      "root_task_id": "C5_c3_r3_unstructured_inflow_free_running_N64_s307",
+      "n_segments": 4,
+      "bytes": 359174,
+      "sha256": "0366dded19ab9b8f0a58bb918e911af26018a5ff560e4fb2519657f5fb85a10c",
+      "retained": true
+    },
+    {
+      "rel_path": "C5_c3_r3_unstructured_inflow_free_running_N64_s311_seg2/ckpt_final.bin",
+      "root_task_id": "C5_c3_r3_unstructured_inflow_free_running_N64_s311",
+      "n_segments": 3,
+      "bytes": 362194,
+      "sha256": "add8babac58e2ce2ce46c3dddad011e89b2091362c3a93b8a238c6c6304d78fe",
+      "retained": true
+    },
+    {
+      "rel_path": "C5_c3_r3_unstructured_inflow_free_running_N64_s313_seg2/ckpt_final.bin",
+      "root_task_id": "C5_c3_r3_unstructured_inflow_free_running_N64_s313",
+      "n_segments": 3,
+      "bytes": 381154,
+      "sha256": "8b4ec6e6e1da5890ec1e75ce1e33a0213a59d543b160cffaa9a195d1a7d8436c",
+      "retained": true
+    },
+    {
+      "rel_path": "C6_c3_orig_continuity_driven_M1_N64_s307_seg3/ckpt_final.bin",
+      "root_task_id": "C6_c3_orig_continuity_driven_M1_N64_s307",
+      "n_segments": 4,
+      "bytes": 556371,
+      "sha256": "483b2cc4a060bc2dc5f7c51cf5a48a4ac49070903b4088d91814d776c83e341a",
+      "retained": true
+    },
+    {
+      "rel_path": "C6_c3_orig_continuity_driven_M1_N64_s311_seg3/ckpt_final.bin",
+      "root_task_id": "C6_c3_orig_continuity_driven_M1_N64_s311",
+      "n_segments": 4,
+      "bytes": 566491,
+      "sha256": "f02d71bad39b2cde89ae8ac2e1b077542780fb07e839e5d9e9071530b1ac28e1",
+      "retained": true
+    }
+  ]
+}

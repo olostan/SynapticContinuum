@@ -8,6 +8,7 @@ HEADERS := src/common.hpp src/m1_stream.hpp src/seprs_core.hpp src/hpf_ae_v3.hpp
 TARGETS := $(BUILD_DIR)/exp0008_worker \
            $(BUILD_DIR)/exp0008_supervisor \
            $(BUILD_DIR)/exp0008_interventions \
+           $(BUILD_DIR)/exp0008_c3_disasm \
            $(BUILD_DIR)/test_preflight \
            $(BUILD_DIR)/bench_m5pro
 
@@ -23,6 +24,9 @@ $(BUILD_DIR)/exp0008_supervisor: src/exp0008_supervisor.cpp src/common.hpp | $(B
 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
 
 $(BUILD_DIR)/exp0008_interventions: src/exp0008_interventions.cpp $(HEADERS) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
+
+$(BUILD_DIR)/exp0008_c3_disasm: src/exp0008_c3_disasm.cpp $(HEADERS) | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
 
 $(BUILD_DIR)/test_preflight: tests/test_preflight.cpp $(HEADERS) | $(BUILD_DIR)
