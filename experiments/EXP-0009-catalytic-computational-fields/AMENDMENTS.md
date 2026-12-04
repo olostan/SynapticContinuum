@@ -58,3 +58,19 @@ This document records the exact mathematical and engineering clarifications reso
    - An additional read-only diagnostic `C_scratch_matched_N_unbounded` (no `0.5` spectral norm cap) is logged to test whether the `0.5` bound limits expressibility of discontinuous grid transitions, without relaxing K2's locked `0.5` bound.
    - All 6 seeds (`[42..47]`) share the exact frozen data splits and deterministic (`temp=0`) teacher extraction; they are explicitly reported as **fitting seeds**, not independent teacher draws.
    - Prior-retention threshold in Phase C: class B accuracy drop `<= 10%` relative to pre-correction class B accuracy.
+
+---
+
+## 4. Engineering Amendment — Objective-C++ ARC Metal Ownership Fix (2026-12-03)
+
+- **Incident:** During initial WP-02 launch at commit `fe0b585f7d96cdb75d957f43815f106b5af8ac7b` (run directory `wp01_20261204_015644`, preserved untouched), `c3f_sim` grew to ~14–49 GiB physical footprint over ~10 min (`D_R2_PLAST_s101` OOM-killed before completing segment 0; `D_R3_STRUCT_SLOW_s101` safely stopped before OOM; zero checkpoints committed).
+- **Root Cause:** `c3f_metal.mm` and `c3f_main.mm` were written in Objective-C++ ARC style (`newBufferWithBytes:`/`newBufferWithLength:` without manual `release`), but the ad-hoc `clang++ -ObjC++` build command omitted `-fobjc-arc` (defaulting to MRC), leaking ~5.25 MiB of Metal buffers per `run_wp02_world_ticks` invocation (~185 MiB/s).
+- **Fix (Zero Scientific Law Changes):**
+  1. Added hard compile-time guards `#if !__has_feature(objc_arc) #error ... #endif` in `src/c3f_metal.mm` and `src/c3f_main.mm`.
+  2. Added canonical `build.sh` enforcing `-fobjc-arc -fno-fast-math -ffp-contract=off`.
+  3. Added per-tick `@autoreleasepool` draining inside `run_wp02_world_ticks` and `MetalEngine::current_allocated_bytes()` (`MTLDevice.currentAllocatedSize`) telemetry in `summary_json`.
+- **Verification:**
+  - WP-02 Track A (`W0–W4`) and WP-01 Track A (`A1–A7`): `100% PASS` under `-fobjc-arc`.
+  - Sustained 120 s production-size (`N = 16,384`, `1,080,576` epochs = `67,536` world ticks) `R3` soak test: flat RSS plateau **`35.64 -> 36.17 MiB`**, `metal_allocated_bytes = 720,896 B` (`0.69 MiB`), `observer_overhead_frac = 0.47%`, `9,034 ep/s`, `dR = 0`, `safety_flags = 0`.
+  - 20 s `F3` (`N = 65,536`) soak test: `RSS = 49.20 MiB`, `1,381 ep/s`, `dR = 0`.
+  - Fresh official campaign relaunched cleanly in a new timestamped run directory while preserving `wp01_20261204_015644` untouched.

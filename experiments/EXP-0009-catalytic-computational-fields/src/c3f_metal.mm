@@ -1,3 +1,7 @@
+#if !__has_feature(objc_arc)
+#error "c3f_metal.mm MUST be compiled with -fobjc-arc to prevent Metal buffer ownership leaks!"
+#endif
+
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 
@@ -114,6 +118,11 @@ bool MetalEngine::initialize(const std::string& metal_source_path, std::string& 
 
 MetalDeviceInfo MetalEngine::device_info() const {
     return impl_->info;
+}
+
+uint64_t MetalEngine::current_allocated_bytes() const {
+    if (!impl_ || !impl_->device) return 0;
+    return static_cast<uint64_t>([impl_->device currentAllocatedSize]);
 }
 
 void MetalEngine::run_f1_epochs(F1State& st, uint64_t num_epochs, uint32_t epochs_per_cmdbuf, uint32_t tg_size_req) {
@@ -565,67 +574,69 @@ void MetalEngine::run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, 
                 }
             }
 
-            // 4. Encode K_world field epochs in ONE Metal command buffer
-            id<MTLCommandBuffer> cb = [impl_->queue commandBuffer];
-            id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+            // 4. Encode K_world field epochs in ONE Metal command buffer (bounded per-tick autoreleasepool)
+            @autoreleasepool {
+                id<MTLCommandBuffer> cb = [impl_->queue commandBuffer];
+                id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
 
-            for (uint32_t k = 0; k < st.epochs_per_world_tick; ++k) {
-                uint64_t cur_ep = f3.epoch;
-                uint32_t phase = select_permuted_phase(f3.seed, cur_ep, 4);
-                uint32_t np = vn_np[phase];
-                uint32_t ntgs_pair = (np + tg_size - 1) / tg_size;
+                for (uint32_t k = 0; k < st.epochs_per_world_tick; ++k) {
+                    uint64_t cur_ep = f3.epoch;
+                    uint32_t phase = select_permuted_phase(f3.seed, cur_ep, 4);
+                    uint32_t np = vn_np[phase];
+                    uint32_t ntgs_pair = (np + tg_size - 1) / tg_size;
 
-                Wp02ParamsGPU gp{};
-                gp.n_cells = n_cells;
-                gp.grid_w = f3.grid_w;
-                gp.grid_h = f3.grid_h;
-                gp.num_pairs = np;
-                gp.epoch_lo = static_cast<uint32_t>(cur_ep & 0xFFFFFFFFULL);
-                gp.epoch_hi = static_cast<uint32_t>(cur_ep >> 32);
-                gp.phase = phase;
-                gp.law = static_cast<uint32_t>(st.law);
-                gp.seed_lo = static_cast<uint32_t>(f3.seed & 0xFFFFFFFFULL);
-                gp.seed_hi = static_cast<uint32_t>(f3.seed >> 32);
-                gp.ablation_flags = st.ablation_flags;
-                gp.r3_base_mut_u32 = st.r3_base_mut_u32;
-                for (int c = 0; c < 4; ++c) gp.ext_err_receptor[c] = st.ext_err_receptor[c];
+                    Wp02ParamsGPU gp{};
+                    gp.n_cells = n_cells;
+                    gp.grid_w = f3.grid_w;
+                    gp.grid_h = f3.grid_h;
+                    gp.num_pairs = np;
+                    gp.epoch_lo = static_cast<uint32_t>(cur_ep & 0xFFFFFFFFULL);
+                    gp.epoch_hi = static_cast<uint32_t>(cur_ep >> 32);
+                    gp.phase = phase;
+                    gp.law = static_cast<uint32_t>(st.law);
+                    gp.seed_lo = static_cast<uint32_t>(f3.seed & 0xFFFFFFFFULL);
+                    gp.seed_hi = static_cast<uint32_t>(f3.seed >> 32);
+                    gp.ablation_flags = st.ablation_flags;
+                    gp.r3_base_mut_u32 = st.r3_base_mut_u32;
+                    for (int c = 0; c < 4; ++c) gp.ext_err_receptor[c] = st.ext_err_receptor[c];
 
-                if (np > 0) {
-                    [enc setComputePipelineState:impl_->pso_wp02_pair];
+                    if (np > 0) {
+                        [enc setComputePipelineState:impl_->pso_wp02_pair];
+                        [enc setBuffer:buf_act offset:0 atIndex:0];
+                        [enc setBuffer:buf_ops offset:0 atIndex:1];
+                        [enc setBuffer:buf_theta offset:0 atIndex:2];
+                        [enc setBuffer:buf_meta offset:0 atIndex:3];
+                        [enc setBuffer:buf_bank offset:0 atIndex:4];
+                        [enc setBuffer:buf_m offset:0 atIndex:5];
+                        [enc setBuffer:buf_vn[phase] offset:0 atIndex:6];
+                        [enc setBytes:&gp length:sizeof(gp) atIndex:7];
+                        [enc setBuffer:buf_cnt offset:0 atIndex:8];
+                        [enc dispatchThreadgroups:MTLSizeMake(ntgs_pair, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+                    }
+
+                    [enc setComputePipelineState:impl_->pso_wp02_cell];
                     [enc setBuffer:buf_act offset:0 atIndex:0];
                     [enc setBuffer:buf_ops offset:0 atIndex:1];
                     [enc setBuffer:buf_theta offset:0 atIndex:2];
                     [enc setBuffer:buf_meta offset:0 atIndex:3];
-                    [enc setBuffer:buf_bank offset:0 atIndex:4];
+                    [enc setBuffer:buf_h offset:0 atIndex:4];
                     [enc setBuffer:buf_m offset:0 atIndex:5];
-                    [enc setBuffer:buf_vn[phase] offset:0 atIndex:6];
+                    [enc setBuffer:buf_pred offset:0 atIndex:6];
                     [enc setBytes:&gp length:sizeof(gp) atIndex:7];
                     [enc setBuffer:buf_cnt offset:0 atIndex:8];
-                    [enc dispatchThreadgroups:MTLSizeMake(ntgs_pair, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+                    [enc dispatchThreadgroups:MTLSizeMake(num_tgs_cell, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+
+                    f3.telem.epochs++;
+                    f3.telem.encounters += np;
+                    f3.epoch++;
                 }
 
-                [enc setComputePipelineState:impl_->pso_wp02_cell];
-                [enc setBuffer:buf_act offset:0 atIndex:0];
-                [enc setBuffer:buf_ops offset:0 atIndex:1];
-                [enc setBuffer:buf_theta offset:0 atIndex:2];
-                [enc setBuffer:buf_meta offset:0 atIndex:3];
-                [enc setBuffer:buf_h offset:0 atIndex:4];
-                [enc setBuffer:buf_m offset:0 atIndex:5];
-                [enc setBuffer:buf_pred offset:0 atIndex:6];
-                [enc setBytes:&gp length:sizeof(gp) atIndex:7];
-                [enc setBuffer:buf_cnt offset:0 atIndex:8];
-                [enc dispatchThreadgroups:MTLSizeMake(num_tgs_cell, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-
-                f3.telem.epochs++;
-                f3.telem.encounters += np;
-                f3.epoch++;
-            }
-
-            [enc endEncoding];
-            [cb commit];
-            [cb waitUntilCompleted];
-            if ([cb status] != MTLCommandBufferStatusCompleted) {
-                throw std::runtime_error("Metal WP-02 command buffer failed");
+                [enc endEncoding];
+                [cb commit];
+                [cb waitUntilCompleted];
+                if ([cb status] != MTLCommandBufferStatusCompleted) {
+                    throw std::runtime_error("Metal WP-02 command buffer failed");
+                }
             }
             st.wp02_telem.world_ticks++;
         }

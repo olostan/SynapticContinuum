@@ -30,6 +30,7 @@ public:
     // Compile kernels.metal at runtime with MTLMathModeSafe + MTLMathFloatingPointFunctionsPrecise
     bool initialize(const std::string& metal_source_path, std::string& err_out);
     MetalDeviceInfo device_info() const;
+    uint64_t current_allocated_bytes() const;
 
     // Step F1 state by num_epochs on Metal GPU (chunked into command buffers with double-buffered counters)
     void run_f1_epochs(F1State& st, uint64_t num_epochs, uint32_t epochs_per_cmdbuf = 16, uint32_t tg_size = 256);

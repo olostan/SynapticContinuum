@@ -1,3 +1,7 @@
+#if !__has_feature(objc_arc)
+#error "c3f_main.mm MUST be compiled with -fobjc-arc!"
+#endif
+
 #import <Foundation/Foundation.h>
 
 #include "c3f_metal.hpp"
@@ -770,6 +774,7 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
                 << "  \"observer_wall_s\": " << observer_wall_s << ",\n"
                 << "  \"checkpoint_wall_s\": " << checkpoint_wall_s << ",\n"
                 << "  \"observer_overhead_frac\": " << obs_frac << ",\n"
+                << "  \"metal_allocated_bytes\": " << metal.current_allocated_bytes() << ",\n"
                 << "  \"start_ckpt_sha256\": \"" << start_ckpt_sha << "\",\n"
                 << "  \"end_ckpt_sha256\": \"" << end_ckpt_sha << "\",\n"
                 << "  \"conservation_dr\": " << last_dr << ",\n"
