@@ -1,8 +1,9 @@
-# EXP-0009 (C³-F) WP-01 — Pre-Execution Code Review & Preflight Report
+# EXP-0009 (C³-F) WP-01 & WP-02 — Final Scientific & Experimental Report
 
-**Status:** `READY FOR PRE-EXECUTION CODE REVIEW` (Track A 100% PASS + Staged Preflight Complete; **Track B and K2-distill NOT YET LAUNCHED** per owner authorization amendment; full simulation budgets preserved).  
+**Status:** `COMPLETED — READY FOR SCIENTIFIC REVIEW` (Full 26-root WP-02 campaign `21,682.12 s / 6.02 h` + independent non-concurrent K2-distill pilot `663.4 s / 11.1 min` completed cleanly; independent `/swarm` scientific review complete; **PR #28 NOT merged**).  
 **Branch:** `experiment/exp-0009-c3f-wp01`  
-**Date:** 2026-12-03  
+**Launch Commit:** `52fb73a239546c75886de305d14de5317909e568` (clean tree, `-fobjc-arc` verified)  
+**Date:** 2026-12-03 – 2026-12-04  
 **Host:** Apple M5 Pro (`applegpu_g17s`, 20 GPU cores, 18 CPU cores, 64 GiB unified memory, macOS 27.2.1 / Build 26B131, Apple clang 21.0.0, AC Power).
 
 ---
@@ -109,6 +110,71 @@ Per the refined research brief ([WP02_ACTIVITY_FIELD.md](WP02_ACTIVITY_FIELD.md)
 
 ---
 
-## 7. Next Step
+## 7. Official WP-02 26-Root Campaign Results (`wp01_20261204_022158`, `6.02 h`, `26/26` Clean)
 
-Awaiting Principal Researcher pre-execution code review approval and explicit owner release before launching the proposed WP-02 (`7.0–8.0 h`) or independent `K2-distill` (`2.5–3.5 h`) campaign.
+Compact machine-readable artifacts committed in [results/wp02_run_manifest.json](results/wp02_run_manifest.json) and [results/wp02_per_root_summaries.jsonl](results/wp02_per_root_summaries.jsonl); full v3 SHA-256 checkpoints and longitudinal timeseries preserved at `/Users/olostan/c3f_artifacts/exp0009_wp02_official/wp01_20261204_022158/` (prior aborted MRC prefix `wp01_20261204_015644` also preserved untouched per [AMENDMENTS.md](AMENDMENTS.md) §4).
+
+### 7.1 Operational Integrity (100% Pass)
+- **Completion:** `26 / 26` roots completed cleanly to `administrative_deadline` in `21,682.12 s` (`360.0 min` simulation + offline analysis), `0` errors, `0` timeouts, `0` missing snapshots.
+- **Total Exposure:** **`158,202,112` WP-02 epochs** (`9.89M` world ticks across 24 WP-02 roots at `128x128`) + **`2,149,328` original F3 epochs** (`256x256`) + **`116,416` upstream BFF F1 epochs** (`256x256`).
+- **Conservation, Safety & Memory:** Exact **`conservation_dr = 0`** and **`safety_flags = 0`** across every segment of every root; constant **`metal_allocated_bytes = 720,896 B` (`0.69 MiB`)** on every WP-02 root; `observer_overhead_frac = 0.22–0.44%` (well below `<= 10%`); system memory stayed `91–92%` free throughout.
+
+### 7.2 Preserved WP-01 Reference Roots
+1. **`D_F1_CUBFF_REF_s101` (`45 m`, `116,416` ep, CPU) — [REPRODUCED] BFF Self-Replication Phase Transition:**
+   - Between `ep = 5,008` (`unique_tapes = 65,535`, `zero_byte_frac = 0.0119`) and `ep = 10,000` (`unique_tapes = 5,919`, **91% diversity collapse**, `zero_byte_frac = 0.0000`), self-replicators took over.
+   - At the first causal probe (`ep = 25,008`), **`62/64` (`96.9%`)** passed strict causal `exact_full_copy` (`64/64` `upstream_checkselfrep_ge5` and `causal_left_only`). Replicator saturation persisted through `ep = 116,416` (`unique_tapes = 7,944`, **`56/64 = 87.5%`** `exact_full_copy`, `63/64` `upstream_checkselfrep_ge5`, `3.63B` fuel exhaustions).
+2. **`D_R0_F3_ORIG_s101` (`27 m`, `2,149,328` ep, Metal `256x256`) — [NEGATIVE] No Replicator Convergence:**
+   - `unique_programs = 65,530 / 65,536` (`99.99%` unique at end), `mean_act_l2 = 12.15`, `995.74B` clip events, `5.68B` write commits (`1.11B` effective edits split 50/50: `25.62M` destructive vs `25.72M` constructive), `paired_fixed_law_l2_delta = 0.000171` — symmetric high-rate perturbation without an amplification fixed point.
+
+### 7.3 WP-02 Activity-Dependent Field Arms (Full Horizon & Matched `<= 8.0M` Epochs)
+
+| Arm (`seed`, `pol`) | Epochs | Mean `hit` | Mean `FA` | Mean `hit-FA` | Mean Score/Trial | `extMSE` (`zero` / `persist`) | `actL2` | `opD` / `thD` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `B_R1_FROZEN` (`101, +1`) | `11,058,688` | `0.898` | `0.895` | `+0.0035` | `-0.624` | `0.2811` (`0.116`/`0.049`) | `10.13` | `0.000` / `0.000` |
+| `B_R1_FROZEN` (`103, -1`) | `3,680,000` | `0.000` | `0.000` | `+0.0002` | `-1.348` | `0.1900` (`0.162`/`0.095`) | `9.74` | `0.000` / `0.000` |
+| `B_R3_YOKED` (`101, +1`) | `9,774,592` | `0.466` | `0.466` | `-0.0004` | `-0.978` | `0.2560` (`0.138`/`0.071`) | `9.87` | `1.000` / `1.765` |
+| `B_R0_WORLD` (`101, +1`) | `1,710,336` | `0.286` | `0.303` | `-0.0166` | `-1.174` | `0.3246` (`0.148`/`0.080`) | `12.14` | `1.000` / `1.033` |
+| `B_A2_YOKED_WORLD` (`101, +1`) | `3,252,224` | `0.185` | `0.182` | `+0.0038` | `-1.247` | `0.2839` (`0.162`/`0.095`) | `9.70` | `1.000` / `1.757` |
+| `D_R2_PLAST` (`101, +1`) | `25,069,568` | `0.995` | `0.994` | `+0.0003` | `-0.553` | `0.1905` (`0.111`/`0.044`) | `10.16` | `0.000` / `1.683` |
+| `D_R2_PLAST` (`103, -1`) | `10,025,728` | `0.000` | `0.000` | `-0.0002` | `-1.349` | `0.3556` (`0.162`/`0.095`) | `9.83` | `0.000` / `1.707` |
+| `D_R2_PLAST` (`107, -1`) | `10,023,168` | `0.002` | `0.002` | `+0.0001` | `-1.350` | `0.1788` (`0.161`/`0.094`) | `10.32` | `0.000` / `1.699` |
+| `D_R3_STRUCT_SLOW` (`101, +1`) | `24,552,448` | `0.229` | `0.229` | `+0.0006` | `-1.169` | `0.2639` (`0.150`/`0.083`) | `9.55` | `1.000` / `1.758` |
+| `D_R3_STRUCT_SLOW` (`103, -1`) | `9,672,192` | `0.292` | `0.284` | `+0.0071` | `-1.114` | `0.2463` (`0.147`/`0.080`) | `9.20` | `1.000` / `1.772` |
+| `D_R3_STRUCT_SLOW` (`107, -1`) | `9,817,088` | `0.318` | `0.319` | `-0.0012` | `-1.093` | `0.2426` (`0.145`/`0.078`) | `9.81` | `1.000` / `1.781` |
+| `D_R3_STRUCT_FAST` (`101, +1`) | `9,799,936` | `0.268` | `0.275` | `-0.0069` | `-1.157` | `0.2478` (`0.148`/`0.081`) | `9.44` | `1.000` / `1.676` |
+
+- **Observed Negative Result (Cue Selectivity & Sensory Prediction):** Across all 12 non-intervention WP-02 arms (`+1` and `-1` polarities, up to `25.07M` epochs), **`|mean(hit - FA)| <= 0.017`** and **`extMSE > zeroMSE > persistMSE`** everywhere. `D_R2_PLAST_s101`'s `99.5%` withdrawal vs `s103`'s `0.0%` withdrawal is **initial frozen topology** (`B_R1_FROZEN_s101 = 89.8%`, `B_R1_FROZEN_s103 = 0.0%`), not learned behavior.
+- **Mechanistic Root Cause (Observed):** Across all non-`R0` arms, `quiet_cell_frac = 0.000` (`actL2 ≈ 9.2–10.3`) and `m_mean` saturates immediately near `[-0.23..-0.38, +0.96..+0.98, +0.70..+0.80, +0.93..+0.96]`, eliminating neuromodulatory dynamic range, pushing `R3_SLOW` into spatially uniform drift (`~100.6k/col` near receptor vs `~101.1k/col` interior by `8M` ep; ~`2.4–3.1×` above `B_R3_YOKED`), and locking `R2` `theta_l1_drift` at `~1.70`.
+
+### 7.4 Equal-Epoch Stability & Causal Modulation Interventions (`I1–I3`, Exact Equal `delta_epochs`)
+- **`I1_RESET_VS_SHAM` (`reset_act`, `R2` `d=2,502,656`, `R3` `d=2,462,720`):** Zeroing `(a, h)` snaps back to pre-reset `actL2` (`10.16` in `R2`, `9.53` in `R3`) within the first window, confirming the macro attractor resides in `(ops, theta, m)`, not transient `a`.
+- **`I2_TARGETED_LESION` (`lesion_corridor`, `R2` `d=2,508,544`, `R3` `d=2,454,272`):** Mild withdrawal drop in `R2` (`0.994 -> 0.921`) and transient dip in `R3` (`0.035/0.000` at first window -> `0.382/0.371`), with no selective function to lose (`gap ≈ 0`).
+- **`I3_MOD_ABLATION` (Separated `A -> M` vs `M -> A`):**
+  - **`sever_a_to_m` on `R2` (`d=2,501,376`):** **Null** (`hit/fa = 0.972/0.987` vs sham `0.994/0.996`, `actL2 = 10.17 vs 10.16`), directly confirming `a -> m` carries negligible live signal once `m` is saturated.
+  - **`sever_m_to_a` on `R3` (`d=2,453,504`):** **Strong, persistent causal effect** — `actL2` jumps **`9.53 -> 10.57`**, post-fork structural effective edits drop **2.65×** (`3,969,075 -> 1,500,104`), and withdrawal drops `0.243 -> 0.104` (`0.000` on offline frozen probe), proving `m -> a` causally regulates activity, edit rate, and motor gain even without cue selectivity.
+
+---
+
+## 8. Official Independent K2-Distill Pilot Results (`k2_20261204_082405`, Non-Concurrent Slot, `11.1 min`)
+
+Committed in [results/k2_pilot_summary.json](results/k2_pilot_summary.json); full raw teacher outputs, frozen PCA `.npz`, and 304-byte FP16 operators preserved at `/Users/olostan/c3f_artifacts/exp0009_k2_official/k2_20261204_082405/`. Both cached local models achieved **`100%` (`256/256`) strict integer JSON parse success** with zero downloads:
+
+| Model (Wall) | Teacher `D_prompt` / `Test` (Push) | `K2_distill` | `C_scratch_S1` | `C_scratch_matched_N` | `Unbounded_diag` | `C_perm_align` | `C_rand_spec` | `C_phys` / `Oracle` | Readiness Gate |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `Qwen3-0.6B` (`55.2 s`) | `34.4%` / `45.0%` (`50.0%`) | `41.7%` | `46.7%` (`-5.0%`) | `50.0%` (`-8.3%`) | `49.2%` | `38.3%` | `25.0%` | `70%` / `100%` | **Negative Transfer** |
+| `Qwen3.5-27B-4bit` (`608.3 s`) | `66.0%` / `65.0%` (`83.3%`) | `42.5%` | `37.5%` (`+5.0%`, CI `[-10,+18]`) | `50.8%` (`-8.3%`) | `50.8%` | `44.2%` | `47.5%` | `70%` / `100%` | **Negative Transfer** |
+
+- **Key Mechanistic Finding:** Scaling the teacher **45×** (`0.6B -> 27B`, pushing teacher accuracy from `45% -> 65%` and push accuracy to `83.3%`) produced **zero improvement** in behavioral K2 distillation (`41.7% -> 42.5%`, still beaten by `C_scratch_matched_N = 50.8%`, `C_rand_spec = 47.5%`, and `C_perm_align = 44.2%`).
+- **Diagnostic Proof (`Unbounded_diag == Bounded`):** `C_scratch_matched_N_unbounded_diag` (`50.83%`, `mse = 0.1111`) equals `C_scratch_matched_N` (`50.83%`, `mse = 0.1111`), proving the **`0.5` spectral norm bound is NOT the bottleneck**; the bottleneck is **single-step rank-4 affine expressibility** for conditional multi-factor physics (`contact && movable && !barrier`). Counterfactual correction retained `100%` pass fraction on both models (`+48.3%` over frozen K2 on `0.6B`; `+5.0%` on `27B`).
+
+---
+
+## 9. Independent `/swarm` Scientific Critique & Recommended Next Experiments
+
+An independent `/swarm` scientific analyst (`wp02-sci-analyst`, Gemini 4 Hydrogen Medium) audited all 26 WP-02 roots and both K2 models from raw disk artifacts and confirmed all findings above. Grounded directly in these observed negative and causal results, four concrete falsifiable next directions are recommended:
+1. **Unpin WP-02 Neuromodulators (`m`) + Homeostatic Sparsity:** Add `m` centering/decay and homeostatic activation threshold so `|m| < 0.5` and `quiet_cell_frac > 0.2`; falsified if `|hit - FA|` remains `< 0.05` and `sever_a_to_m` remains null.
+2. **Outcome-Gated 3-Factor Credit Assignment in `R2`/`R3`:** Couple `theta` updates and `R3` structural proposals to signed, outcome-gated `m` transients rather than saturated continuous drift; falsified if `win_ext_pred_mse` fails to beat `win_zero_pred_mse` within `3.2M` epochs.
+3. **F3 Anti-Clipping & Asymmetric Write-Gate (for `R0`):** Reduce F3 step/gain so `clip_count / attempt < 0.05` and break 50/50 destructive/constructive write symmetry; falsified if `unique_programs` remains `> 0.99 * N` after `2M` epochs.
+4. **WP-04b Nonlinear Mechanistic Extraction (vs `C_rand_spec` & `C_scratch_matched_N`):** Replace single-step affine K2 distillation with a minimal 2-layer/bilinear/gated operator extracted mechanistically from `Qwen3.5-27B-4bit` latents; falsified if it fails to beat `C_scratch_matched_N` (`50.8%`) and `C_rand_spec` (`47.5%`).
+
+**Status:** `READY FOR SCIENTIFIC REVIEW` (PR #28 preserved unmerged).
