@@ -1,0 +1,10 @@
+{
+  "all_passed": true,
+  "fixtures": [
+    {"id": "W0_A0_ACTIVITY_MOD_PARITY", "passed": true, "detail": "Dormant theta preserved; 48-ep eligibility=0.617; channel-aligned R2 verified; R1/R2/R3/R3_YOKED full CPU=Metal parity (act/theta/h/m/pred/ops/r/counts), max_diff=3.496e-05; NaN guard verified"},
+    {"id": "W1_A1_REFLEX_AND_A2_CUE_RELAY", "passed": true, "detail": "A1 physical contact reflex hit=1.000/fa=1.000; A2 cue-selective relay hit=1.000/fa=0.000 (net=2.000); disconnected sensor/actuator = 0.0"},
+    {"id": "W2_A2_BASELINES_EXT_PRED_FROZEN_PROBE", "passed": true, "detail": "Polarity +/-1 baselines verified (neg_lin=15.000 > neg_direct=-79.000); frozen_probe zero-mutation OK (ext_mse=0.393, zero_mse=0.104, persist_mse=0.033); R3_slow eff_edits=144, R3_yoked eff_edits=44 (all dR=0)"},
+    {"id": "W3_DYNAMIC_STABILITY_PROBES", "passed": true, "detail": "Positive stability fixture verified: sham_hit=1.000 (mot=0.917), reset_recovery hit=1.000/fa=0.000, corridor_lesion mot=0.690 (70 ops), zero_hit=0.000; separate sever_a_to_m & sever_m_to_a verified"},
+    {"id": "W4_WORLD_FIELD_CHECKPOINT_PARITY", "passed": true, "detail": "v3 WP-02 SHA-256 checkpoint + fresh OS-process restart + sham 100% bit-exact, dR=0; rejected wrong law/shape/seed/world_mode and corrupted payload"}
+  ]
+}

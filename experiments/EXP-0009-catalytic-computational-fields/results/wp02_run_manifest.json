@@ -1,0 +1,31 @@
+{
+  "run_id": "wp01_20261204_022158",
+  "e2e_smoke": false,
+  "started_utc": "2026-12-04T02:21:58Z",
+  "git_head": "52fb73a239546c75886de305d14de5317909e568",
+  "git_dirty": false,
+  "manifest_path": "experiments/EXP-0009-catalytic-computational-fields/configs/wp02_campaign_manifest.yaml",
+  "manifest_sha256": "8fae66177e1b56f23dcbc69631ff07f1c9a398d7560057f7926fccc0ded5d311",
+  "binary_path": "experiments/EXP-0009-catalytic-computational-fields/build/c3f_sim",
+  "binary_sha256": "81bd755fa521ac2ac1e42cc4c31d44c2580330ea17fe7deac0e0f93bf7fde014",
+  "agg_interval_epochs": 5000,
+  "causal_interval_epochs": 25000,
+  "plan_info": {
+    "total_simulation_minutes": 360.0,
+    "by_phase_minutes": {
+      "broad_and_controls": 54.0,
+      "protected_deep_lifetimes": 252.0,
+      "diagnostic_interventions": 54.0
+    },
+    "num_root_tasks": 26,
+    "snapshots_produced": [
+      "D_R2_PLAST_s101_22.5m",
+      "D_R3_STRUCT_SLOW_s101_22.5m"
+    ],
+    "missing_snapshots": [],
+    "expected_simulation_minutes": 360.0
+  },
+  "completed_utc": "2026-12-04T08:23:20Z",
+  "total_wall_s": 21682.124,
+  "summary_jsonl_sha256": "167f9b8155c418a857083a250ff843c7b018eadd532892a37b4de645e8192e70"
+}

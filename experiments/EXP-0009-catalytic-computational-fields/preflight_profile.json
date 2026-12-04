@@ -1,0 +1,29 @@
+{
+  "device_name": "Apple M5 Pro",
+  "recommended_max_working_set_bytes": 55662788608,
+  "max_buffer_length": 41747087360,
+  "max_threads_per_threadgroup": 1024,
+  "max_threadgroup_memory_bytes": 32768,
+  "thread_execution_width": 32,
+  "cpu_threads": 18,
+  "measurements": [
+    {"stage": "stage1", "workload": "f1_upstream_inert", "backend": "metal", "n_cells": 16384, "epochs": 672, "wall_s": 3.021880, "epochs_per_s": 222.378156, "encounters_per_s": 1821721.853399, "mops_per_s": 254.149350, "fuel_exhaust_rate": 0.087223, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage1", "workload": "f1_spatial_mixed_div", "backend": "metal", "n_cells": 16384, "epochs": 652, "wall_s": 3.002072, "epochs_per_s": 217.183368, "encounters_per_s": 1779166.152438, "mops_per_s": 302.597688, "fuel_exhaust_rate": 0.090707, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage1", "workload": "f3_active", "backend": "metal", "n_cells": 16384, "epochs": 16768, "wall_s": 3.001723, "epochs_per_s": 5586.125733, "encounters_per_s": 45761542.007900, "mops_per_s": 0.000000, "fuel_exhaust_rate": 0.000000, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage1", "workload": "f1_upstream_inert", "backend": "metal", "n_cells": 65536, "epochs": 304, "wall_s": 3.131973, "epochs_per_s": 97.063426, "encounters_per_s": 3180574.330854, "mops_per_s": 406.191869, "fuel_exhaust_rate": 0.087511, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage1", "workload": "f1_spatial_mixed_div", "backend": "metal", "n_cells": 65536, "epochs": 300, "wall_s": 3.024528, "epochs_per_s": 99.189028, "encounters_per_s": 3250226.061796, "mops_per_s": 583.439908, "fuel_exhaust_rate": 0.087986, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage1", "workload": "f3_active", "backend": "metal", "n_cells": 65536, "epochs": 4512, "wall_s": 3.018133, "epochs_per_s": 1494.963837, "encounters_per_s": 48986974.997692, "mops_per_s": 0.000000, "fuel_exhaust_rate": 0.000000, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage1", "workload": "f1_upstream_inert", "backend": "metal", "n_cells": 131072, "epochs": 192, "wall_s": 3.274795, "epochs_per_s": 58.629632, "encounters_per_s": 3842351.585304, "mops_per_s": 438.950909, "fuel_exhaust_rate": 0.085497, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage1", "workload": "f1_spatial_mixed_div", "backend": "metal", "n_cells": 131072, "epochs": 176, "wall_s": 3.060258, "epochs_per_s": 57.511492, "encounters_per_s": 3768268.007643, "mops_per_s": 684.020238, "fuel_exhaust_rate": 0.085678, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage1", "workload": "f3_active", "backend": "metal", "n_cells": 131072, "epochs": 2432, "wall_s": 3.006388, "epochs_per_s": 808.944110, "encounters_per_s": 53003635.991561, "mops_per_s": 0.000000, "fuel_exhaust_rate": 0.000000, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage1", "workload": "f1_evol_snapshot_200ep", "backend": "metal", "n_cells": 65536, "epochs": 320, "wall_s": 3.122387, "epochs_per_s": 102.485708, "encounters_per_s": 3358251.683853, "mops_per_s": 412.955955, "fuel_exhaust_rate": 0.086320, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage2_sustained", "workload": "f1_upstream_random", "backend": "metal", "n_cells": 65536, "epochs": 1472, "wall_s": 15.159696, "epochs_per_s": 97.099571, "encounters_per_s": 3181758.728600, "mops_per_s": 522.175857, "fuel_exhaust_rate": 0.085976, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage2_sustained", "workload": "f1_upstream_random", "backend": "cpu", "n_cells": 65536, "epochs": 4022, "wall_s": 15.000577, "epochs_per_s": 268.123018, "encounters_per_s": 8785855.054908, "mops_per_s": 2055.214986, "fuel_exhaust_rate": 0.101521, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage2_sustained", "workload": "f1_spatial_random", "backend": "metal", "n_cells": 65536, "epochs": 1520, "wall_s": 15.040768, "epochs_per_s": 101.058667, "encounters_per_s": 3311490.385492, "mops_per_s": 437.004500, "fuel_exhaust_rate": 0.086475, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage2_sustained", "workload": "f1_spatial_random", "backend": "cpu", "n_cells": 65536, "epochs": 3066, "wall_s": 15.001276, "epochs_per_s": 204.382610, "encounters_per_s": 6697209.360798, "mops_per_s": 997.577747, "fuel_exhaust_rate": 0.087864, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage2_sustained", "workload": "f1_spatial_mixed_div", "backend": "metal", "n_cells": 65536, "epochs": 1440, "wall_s": 15.020166, "epochs_per_s": 95.871111, "encounters_per_s": 3141504.561268, "mops_per_s": 532.961971, "fuel_exhaust_rate": 0.090463, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage2_sustained", "workload": "f1_spatial_mixed_div", "backend": "cpu", "n_cells": 65536, "epochs": 3052, "wall_s": 15.000968, "epochs_per_s": 203.453541, "encounters_per_s": 6666765.634504, "mops_per_s": 1102.531735, "fuel_exhaust_rate": 0.088209, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage2_sustained", "workload": "f3_active", "backend": "metal", "n_cells": 65536, "epochs": 21376, "wall_s": 15.019765, "epochs_per_s": 1423.191399, "encounters_per_s": 46635135.746717, "mops_per_s": 0.000000, "fuel_exhaust_rate": 0.000000, "safety_flags": 0, "conservation_dr": 0},
+    {"stage": "stage2_sustained", "workload": "f3_active", "backend": "cpu", "n_cells": 65536, "epochs": 2580, "wall_s": 15.005158, "epochs_per_s": 171.940872, "encounters_per_s": 5634158.491397, "mops_per_s": 0.000000, "fuel_exhaust_rate": 0.000000, "safety_flags": 0, "conservation_dr": 0}
+  ]
+}
