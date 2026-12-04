@@ -1,6 +1,6 @@
 # EXP-0009 (C³-F) — WP-02 Activity-Dependent Computational Fields Design & Campaign
 
-**Status:** `IMPLEMENTED & BOUNDED-VALIDATED — READY FOR PRE-EXECUTION CODE REVIEW` (Long campaign **NOT YET LAUNCHED**; awaiting Principal Researcher review and explicit owner release).  
+**Status:** `COMPLETED — HISTORICAL DESIGN RECORD` (Official 26-root WP-02 campaign completed in `6.02 h` at commit `52fb73a239546c75886de305d14de5317909e568`; see [REPORT.md](REPORT.md) §§7–9 for final results).  
 **Law Version:** `wp02_v2` (revised per Principal Researcher WP-02 review [PR #28 comment 7397635090](https://github.com/olostan/SynapticContinuum/pull/28#issuecomment-7397635090))  
 **Branch:** `experiment/exp-0009-c3f-wp01` (PR #28)  
 **Date:** 2026-12-03  

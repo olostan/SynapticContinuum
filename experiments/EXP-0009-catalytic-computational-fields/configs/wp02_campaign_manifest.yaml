@@ -1,10 +1,10 @@
 # EXP-0009 (C3-F) WP-02 Campaign Manifest — Activity-Dependent Computational Fields
-# STATUS: CONDITIONALLY APPROVED BY PI (comment 7398212308) & AUTHORIZED BY OWNER FOR LAUNCH
+# STATUS: COMPLETED (Run wp01_20261204_022158, 26/26 roots clean; preserved as historical record)
 schema_version: 6
 experiment: EXP-0009
 work_package: WP-02
 law_version: wp02_v2_launch
-status: AUTHORIZED_LAUNCH
+status: COMPLETED
 branch: experiment/exp-0009-c3f-wp01
 
 provenance:
