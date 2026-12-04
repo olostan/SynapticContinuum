@@ -165,6 +165,7 @@ class InstrumentedMLXModel:
         captures: Sequence[CaptureSpec] = (),
         interventions: Sequence[InterventionSpec] = (),
         return_last_logits_only: bool = True,
+        enforce_batch_size_one: bool = False,
     ) -> Tuple[mx.array, Dict[Tuple[int, str, int], np.ndarray]]:
         """Execute instrumented forward pass with bounded capture and interventions.
 
@@ -172,6 +173,18 @@ class InstrumentedMLXModel:
             logits: (B, V) if return_last_logits_only else (B, S, V)
             captured: dict mapping (layer_idx, site, orig_pos) -> float32 numpy array (B, D)
         """
+        if input_ids.ndim != 2:
+            raise ValueError(f"Expected 2D input_ids (B, S), got shape {input_ids.shape}")
+        if enforce_batch_size_one and input_ids.shape[0] != 1:
+            raise ValueError(f"Strict B=1 enforced, got batch size {input_ids.shape[0]}")
+
+        for c in captures:
+            if not (0 <= c.layer_idx < self.num_layers):
+                raise IndexError(f"Capture layer_idx {c.layer_idx} out of range [0, {self.num_layers})")
+        for iv in interventions:
+            if not (0 <= iv.layer_idx < self.num_layers):
+                raise IndexError(f"Intervention layer_idx {iv.layer_idx} out of range [0, {self.num_layers})")
+
         h = self.backbone.embed_tokens(input_ids)
         B, S, _ = h.shape
 
@@ -235,6 +248,9 @@ class InstrumentedMLXModel:
         # Evaluate logits and captured slices in a single graph eval
         to_eval = [logits] + list(captured_mx.values())
         mx.eval(*to_eval)
+
+        if not bool(mx.all(mx.isfinite(logits)).item()):
+            raise FloatingPointError(f"Non-finite logits detected in {self.alias}")
 
         captured_np = {k: np.array(v, dtype=np.float32) for k, v in captured_mx.items()}
         return logits, captured_np

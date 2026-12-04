@@ -11,7 +11,6 @@ import subprocess
 import sys
 from collections import Counter
 from dataclasses import asdict, dataclass
-from pathlib import Path
 from typing import Dict, List, Optional
 
 
@@ -41,6 +40,8 @@ class ModelProvenance:
     total_size_bytes: int
     config_sha256: str
     tokenizer_config_sha256: Optional[str]
+    tokenizer_json_sha256: Optional[str]
+    weights_index_sha256: Optional[str]
     weight_files_count: int
 
 
@@ -93,7 +94,19 @@ def resolve_cached_model(alias: str, hub_dir: str = DEFAULT_HF_HUB) -> ModelProv
                 weight_files += 1
 
     tok_cfg_path = os.path.join(snap_path, "tokenizer_config.json")
-    tok_sha = sha256_file(tok_cfg_path) if os.path.isfile(tok_cfg_path) else None
+    tok_json_path = os.path.join(snap_path, "tokenizer.json")
+    idx_path = os.path.join(snap_path, "model.safetensors.index.json")
+    single_wt = os.path.join(snap_path, "model.safetensors")
+
+    weights_index_sha: Optional[str] = None
+    if os.path.isfile(idx_path):
+        weights_index_sha = sha256_file(idx_path)
+    elif os.path.isfile(single_wt):
+        # Single-shard model (e.g. Qwen3-0.6B): hash its safetensors header (first 64 KiB)
+        h = hashlib.sha256()
+        with open(single_wt, "rb") as f:
+            h.update(f.read(65536))
+        weights_index_sha = f"header64k:{h.hexdigest()}"
 
     return ModelProvenance(
         alias=alias,
@@ -109,7 +122,9 @@ def resolve_cached_model(alias: str, hub_dir: str = DEFAULT_HF_HUB) -> ModelProv
         quantization_bits=q_bits,
         total_size_bytes=total_bytes,
         config_sha256=sha256_file(cfg_path),
-        tokenizer_config_sha256=tok_sha,
+        tokenizer_config_sha256=sha256_file(tok_cfg_path) if os.path.isfile(tok_cfg_path) else None,
+        tokenizer_json_sha256=sha256_file(tok_json_path) if os.path.isfile(tok_json_path) else None,
+        weights_index_sha256=weights_index_sha,
         weight_files_count=weight_files,
     )
 
@@ -121,8 +136,20 @@ def collect_host_provenance() -> Dict[str, object]:
         except Exception:
             return "unknown"
 
+    def _git(args: List[str]) -> str:
+        try:
+            return subprocess.check_output(["git"] + args, text=True).strip()
+        except Exception:
+            return "unknown"
+
     versions: Dict[str, str] = {"python": sys.version.split()[0]}
-    for pkg in ("mlx", "mlx_lm", "transformers", "numpy", "yaml"):
+    try:
+        import mlx.core as mx  # type: ignore
+
+        versions["mlx"] = str(getattr(mx, "__version__", "unknown"))
+    except Exception:
+        versions["mlx"] = "missing"
+    for pkg in ("mlx_lm", "transformers", "numpy", "yaml"):
         try:
             m = __import__(pkg)
             versions[pkg] = str(getattr(m, "__version__", "installed"))
@@ -135,6 +162,8 @@ def collect_host_provenance() -> Dict[str, object]:
         "cpu_brand": _sysctl("machdep.cpu.brand_string"),
         "cpu_cores": int(_sysctl("hw.ncpu")) if _sysctl("hw.ncpu").isdigit() else None,
         "mem_bytes": int(_sysctl("hw.memsize")) if _sysctl("hw.memsize").isdigit() else None,
+        "git_sha": _git(["rev-parse", "HEAD"]),
+        "git_dirty": bool(_git(["status", "--porcelain"])),
         "packages": versions,
     }
 
