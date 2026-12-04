@@ -21,6 +21,8 @@ struct MetalEngine::Impl {
     id<MTLComputePipelineState> pso_f1_mig = nil;
     id<MTLComputePipelineState> pso_f3_pair = nil;
     id<MTLComputePipelineState> pso_f3_post_mut = nil;
+    id<MTLComputePipelineState> pso_wp02_pair = nil;
+    id<MTLComputePipelineState> pso_wp02_cell = nil;
     MetalDeviceInfo info{};
 };
 
@@ -93,6 +95,10 @@ bool MetalEngine::initialize(const std::string& metal_source_path, std::string& 
         if (!impl_->pso_f3_pair) return false;
         impl_->pso_f3_post_mut = make_pso(@"f3_post_mutate_kernel");
         if (!impl_->pso_f3_post_mut) return false;
+        impl_->pso_wp02_pair = make_pso(@"wp02_pair_phase_kernel");
+        if (!impl_->pso_wp02_pair) return false;
+        impl_->pso_wp02_cell = make_pso(@"wp02_cell_step_kernel");
+        if (!impl_->pso_wp02_cell) return false;
 
         impl_->info.name = std::string([[impl_->device name] UTF8String]);
         impl_->info.recommended_max_working_set_bytes = [impl_->device recommendedMaxWorkingSetSize];
@@ -432,6 +438,195 @@ void MetalEngine::run_f3_epochs(F3State& st, uint64_t num_epochs, uint32_t epoch
         std::memcpy(st.ops.data(), [buf_ops contents], st.ops.size() * sizeof(uint32_t));
         std::memcpy(st.theta.data(), [buf_theta contents], st.theta.size() * sizeof(float));
         std::memcpy(st.meta.data(), [buf_meta contents], st.meta.size() * sizeof(CellMetaF3));
+    }
+}
+
+struct alignas(16) Wp02ParamsGPU {
+    uint32_t n_cells;
+    uint32_t grid_w;
+    uint32_t grid_h;
+    uint32_t num_pairs;
+    uint32_t epoch_lo;
+    uint32_t epoch_hi;
+    uint32_t phase;
+    uint32_t law;
+    uint32_t seed_lo;
+    uint32_t seed_hi;
+    uint32_t ablation_flags;
+    uint32_t r3_base_mut_u32;
+};
+
+void MetalEngine::run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, uint32_t tg_size_req) {
+    if (num_world_ticks == 0) return;
+    if (st.law == LAW_R0_ORIG_F3) {
+        // R0 uses exact WP-01 F3 kernel + world ticks
+        for (uint64_t t = 0; t < num_world_ticks; ++t) {
+            wp02_commit_predictions(st);
+            float motor = wp02_read_motor_patch(st);
+            float rec[4] = {};
+            touch_world_step(st.world, motor, st.world_mode, rec);
+            wp02_inject_receptor_patch(st, rec);
+            run_f3_epochs(st.f3, st.epochs_per_world_tick, st.epochs_per_world_tick, -1, tg_size_req);
+            st.wp02_telem.world_ticks++;
+        }
+        return;
+    }
+
+    @autoreleasepool {
+        F3State& f3 = st.f3;
+        const uint32_t n_cells = f3.n_cells;
+        const uint32_t max_tg = std::min<uint32_t>(256u, static_cast<uint32_t>([impl_->pso_wp02_cell maxTotalThreadsPerThreadgroup]));
+        const uint32_t tg_size = std::clamp<uint32_t>(tg_size_req, 1u, max_tg);
+        const uint32_t num_tgs_cell = (n_cells + tg_size - 1) / tg_size;
+        const size_t counter_elems = static_cast<size_t>(num_tgs_cell) * 16u;
+
+        // Keep ALL WP-02 state resident in unified shared buffers across the entire num_world_ticks call!
+        id<MTLBuffer> buf_act = [impl_->device newBufferWithBytes:f3.act.data() length:f3.act.size() * sizeof(float) options:MTLResourceStorageModeShared];
+        id<MTLBuffer> buf_ops = [impl_->device newBufferWithBytes:f3.ops.data() length:f3.ops.size() * sizeof(uint32_t) options:MTLResourceStorageModeShared];
+        id<MTLBuffer> buf_theta = [impl_->device newBufferWithBytes:f3.theta.data() length:f3.theta.size() * sizeof(float) options:MTLResourceStorageModeShared];
+        id<MTLBuffer> buf_meta = [impl_->device newBufferWithBytes:f3.meta.data() length:f3.meta.size() * sizeof(CellMetaF3) options:MTLResourceStorageModeShared];
+        id<MTLBuffer> buf_bank = [impl_->device newBufferWithBytes:f3.bank_fp32.data() length:f3.bank_fp32.size() * sizeof(float) options:MTLResourceStorageModeShared];
+        id<MTLBuffer> buf_h = [impl_->device newBufferWithBytes:st.h.data() length:st.h.size() * sizeof(float) options:MTLResourceStorageModeShared];
+        id<MTLBuffer> buf_m = [impl_->device newBufferWithBytes:st.m.data() length:st.m.size() * sizeof(float) options:MTLResourceStorageModeShared];
+        id<MTLBuffer> buf_pred = [impl_->device newBufferWithBytes:st.pred_prev.data() length:st.pred_prev.size() * sizeof(float) options:MTLResourceStorageModeShared];
+        id<MTLBuffer> buf_cnt = [impl_->device newBufferWithLength:counter_elems * sizeof(uint64_t) options:MTLResourceStorageModeShared];
+
+        id<MTLBuffer> buf_vn[4];
+        uint32_t vn_np[4];
+        for (uint32_t p = 0; p < 4; ++p) {
+            std::vector<uint32_t> pairs;
+            f3_build_vn_pairs(f3.grid_w, f3.grid_h, p, f3.open_boundary, pairs);
+            vn_np[p] = static_cast<uint32_t>(pairs.size() / 2);
+            buf_vn[p] = [impl_->device newBufferWithBytes:pairs.data() length:std::max<size_t>(pairs.size() * sizeof(uint32_t), 16) options:MTLResourceStorageModeShared];
+        }
+
+        float* act_ptr = static_cast<float*>([buf_act contents]);
+        float* pred_ptr = static_cast<float*>([buf_pred contents]);
+        uint64_t* cnt_ptr = static_cast<uint64_t*>([buf_cnt contents]);
+        std::memset(cnt_ptr, 0, counter_elems * sizeof(uint64_t));
+
+        uint32_t y0 = f3.grid_h / 4;
+        uint32_t y1 = y0 + std::max(1u, f3.grid_h / 2);
+        uint32_t mx = std::min(st.motor_col_x, f3.grid_w - 1);
+
+        for (uint64_t wt = 0; wt < num_world_ticks; ++wt) {
+            // 1. Commit predictions pred_prev = a[8..11] directly in shared memory BEFORE world observation
+            for (uint32_t c = 0; c < n_cells; ++c) {
+                pred_ptr[c * 4 + 0] = act_ptr[c * 16 + 8];
+                pred_ptr[c * 4 + 1] = act_ptr[c * 16 + 9];
+                pred_ptr[c * 4 + 2] = act_ptr[c * 16 + 10];
+                pred_ptr[c * 4 + 3] = act_ptr[c * 16 + 11];
+            }
+
+            // 2. Read motor patch & step isolated TouchWorld
+            double msum = 0.0;
+            uint32_t mcnt = 0;
+            for (uint32_t y = y0; y < y1; ++y) {
+                msum += static_cast<double>(act_ptr[(y * f3.grid_w + mx) * 16 + 4]);
+                mcnt++;
+            }
+            float motor = mcnt > 0 ? static_cast<float>(msum / mcnt) : 0.0f;
+            float rec[4] = {};
+            touch_world_step(st.world, motor, st.world_mode, rec);
+
+            // 3. Additive bounded receptor injection at x=0
+            for (uint32_t y = y0; y < y1; ++y) {
+                float* a = act_ptr + (y * f3.grid_w) * 16;
+                for (int c = 0; c < 4; ++c) {
+                    float v = a[c] + rec[c];
+                    a[c] = (v < -kActBound) ? -kActBound : ((v > kActBound) ? kActBound : v);
+                }
+            }
+
+            // 4. Encode K_world field epochs in ONE Metal command buffer
+            id<MTLCommandBuffer> cb = [impl_->queue commandBuffer];
+            id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+
+            for (uint32_t k = 0; k < st.epochs_per_world_tick; ++k) {
+                uint64_t cur_ep = f3.epoch;
+                uint32_t phase = select_permuted_phase(f3.seed, cur_ep, 4);
+                uint32_t np = vn_np[phase];
+                uint32_t ntgs_pair = (np + tg_size - 1) / tg_size;
+
+                Wp02ParamsGPU gp{};
+                gp.n_cells = n_cells;
+                gp.grid_w = f3.grid_w;
+                gp.grid_h = f3.grid_h;
+                gp.num_pairs = np;
+                gp.epoch_lo = static_cast<uint32_t>(cur_ep & 0xFFFFFFFFULL);
+                gp.epoch_hi = static_cast<uint32_t>(cur_ep >> 32);
+                gp.phase = phase;
+                gp.law = static_cast<uint32_t>(st.law);
+                gp.seed_lo = static_cast<uint32_t>(f3.seed & 0xFFFFFFFFULL);
+                gp.seed_hi = static_cast<uint32_t>(f3.seed >> 32);
+                gp.ablation_flags = st.ablation_flags;
+                gp.r3_base_mut_u32 = st.r3_base_mut_u32;
+
+                if (np > 0) {
+                    [enc setComputePipelineState:impl_->pso_wp02_pair];
+                    [enc setBuffer:buf_act offset:0 atIndex:0];
+                    [enc setBuffer:buf_ops offset:0 atIndex:1];
+                    [enc setBuffer:buf_theta offset:0 atIndex:2];
+                    [enc setBuffer:buf_meta offset:0 atIndex:3];
+                    [enc setBuffer:buf_bank offset:0 atIndex:4];
+                    [enc setBuffer:buf_m offset:0 atIndex:5];
+                    [enc setBuffer:buf_vn[phase] offset:0 atIndex:6];
+                    [enc setBytes:&gp length:sizeof(gp) atIndex:7];
+                    [enc setBuffer:buf_cnt offset:0 atIndex:8];
+                    [enc dispatchThreadgroups:MTLSizeMake(ntgs_pair, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+                }
+
+                [enc setComputePipelineState:impl_->pso_wp02_cell];
+                [enc setBuffer:buf_act offset:0 atIndex:0];
+                [enc setBuffer:buf_ops offset:0 atIndex:1];
+                [enc setBuffer:buf_theta offset:0 atIndex:2];
+                [enc setBuffer:buf_meta offset:0 atIndex:3];
+                [enc setBuffer:buf_h offset:0 atIndex:4];
+                [enc setBuffer:buf_m offset:0 atIndex:5];
+                [enc setBuffer:buf_pred offset:0 atIndex:6];
+                [enc setBytes:&gp length:sizeof(gp) atIndex:7];
+                [enc setBuffer:buf_cnt offset:0 atIndex:8];
+                [enc dispatchThreadgroups:MTLSizeMake(num_tgs_cell, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+
+                f3.telem.epochs++;
+                f3.telem.encounters += np;
+                f3.epoch++;
+            }
+
+            [enc endEncoding];
+            [cb commit];
+            [cb waitUntilCompleted];
+            if ([cb status] != MTLCommandBufferStatusCompleted) {
+                throw std::runtime_error("Metal WP-02 command buffer failed");
+            }
+            st.wp02_telem.world_ticks++;
+        }
+
+        // Reduce 64-bit TG counters once at end of multi-tick batch
+        for (uint32_t tg = 0; tg < num_tgs_cell; ++tg) {
+            const uint64_t* row = cnt_ptr + static_cast<size_t>(tg) * 16u;
+            f3.telem.r_debit += row[0];
+            f3.telem.r_dissip += row[1];
+            f3.telem.r_inflow += row[2];
+            f3.telem.r_overflow += row[3];
+            f3.telem.clip_count += row[4];
+            f3.telem.diffuse_ops += row[5];
+            f3.telem.proj_lr_ops += row[6];
+            f3.telem.safety_flags |= row[7];
+            st.wp02_telem.param_updates += row[8];
+            st.wp02_telem.struct_edits += row[9];
+            st.wp02_telem.plast_debit_micro += row[10];
+            st.wp02_telem.pred_err_micro_sum += row[11];
+            st.wp02_telem.quiet_cell_samples += row[12];
+        }
+
+        std::memcpy(f3.act.data(), [buf_act contents], f3.act.size() * sizeof(float));
+        std::memcpy(f3.ops.data(), [buf_ops contents], f3.ops.size() * sizeof(uint32_t));
+        std::memcpy(f3.theta.data(), [buf_theta contents], f3.theta.size() * sizeof(float));
+        std::memcpy(f3.meta.data(), [buf_meta contents], f3.meta.size() * sizeof(CellMetaF3));
+        std::memcpy(st.h.data(), [buf_h contents], st.h.size() * sizeof(float));
+        std::memcpy(st.m.data(), [buf_m contents], st.m.size() * sizeof(float));
+        std::memcpy(st.pred_prev.data(), [buf_pred contents], st.pred_prev.size() * sizeof(float));
     }
 }
 

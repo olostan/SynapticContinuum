@@ -1,0 +1,9 @@
+{
+  "measurements": [
+    {"name": "R2_plast_128x128", "backend": "metal", "n_cells": 16384, "epochs_per_s": 9216.4973, "world_ticks_per_s": 576.0311, "conservation_dr": 0},
+    {"name": "R2_plast_128x128", "backend": "cpu", "n_cells": 16384, "epochs_per_s": 921.8884, "world_ticks_per_s": 57.6180, "conservation_dr": 0},
+    {"name": "R3_struct_128x128", "backend": "metal", "n_cells": 16384, "epochs_per_s": 8906.9425, "world_ticks_per_s": 556.6839, "conservation_dr": 0},
+    {"name": "R3_struct_128x128", "backend": "cpu", "n_cells": 16384, "epochs_per_s": 517.8279, "world_ticks_per_s": 32.3642, "conservation_dr": 0},
+    {"name": "R3_struct_64x64", "backend": "metal", "n_cells": 4096, "epochs_per_s": 14270.8137, "world_ticks_per_s": 891.9259, "conservation_dr": 0}
+  ]
+}

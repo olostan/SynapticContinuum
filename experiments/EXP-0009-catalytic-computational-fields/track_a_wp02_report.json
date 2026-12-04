@@ -1,0 +1,10 @@
+{
+  "all_passed": true,
+  "fixtures": [
+    {"id": "W0_A0_ACTIVITY_MOD_PARITY", "passed": true, "detail": "Dormant theta preserved (0 erasure); clampM/severAtoM verified; R1/R2/R3/R3_YOKED CPU=Metal exact r_micro, ops, dR=0, max|Metal-CPU|=2.873e-05"},
+    {"id": "W1_A1_TOUCH_WITHDRAWAL_REFLEX", "passed": true, "detail": "Engineered cue-relay positive control hit=1.000 fa=0.000 (net=7.000); disconnected sensor hit=0.0, disconnected actuator hit=0.0"},
+    {"id": "W2_A2_CUE_DISCRIMINATION_BASELINES", "passed": true, "detail": "Baselines cleanly separated: oracle=6.0 > local_linear=-2.0 > always=-10.0 & never=-82.0; R2 param_upd=1310577, R3 struct_ed=8731 (all dR=0)"},
+    {"id": "W3_DYNAMIC_STABILITY_PROBES", "passed": true, "detail": "Perturbations verified (reset_act=0, corridor_lesion=70 ops): sham_net=1.0, reset_net=1.0, lesion_net=1.0 (all dR=0)"},
+    {"id": "W4_WORLD_FIELD_CHECKPOINT_PARITY", "passed": true, "detail": "Full-state WP-02 (F3 + h + m + pred_prev + TouchWorldState) SHA-256 checkpoint + fresh OS-process restart 100% bit-exact, dR=0"}
+  ]
+}

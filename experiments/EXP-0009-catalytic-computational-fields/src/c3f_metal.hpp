@@ -4,6 +4,7 @@
 #include <string>
 
 #include "cpu_ref.hpp"
+#include "wp02_field.hpp"
 
 namespace c3f {
 
@@ -35,6 +36,9 @@ public:
 
     // Step F3 state by num_epochs on Metal GPU (fixed_phase >= 0 overrides Philox phase permutation for fixtures)
     void run_f3_epochs(F3State& st, uint64_t num_epochs, uint32_t epochs_per_cmdbuf = 16, int fixed_phase = -1, uint32_t tg_size = 256);
+
+    // Step WP-02 activity-dependent field + Touch/Withdrawal world by num_world_ticks on Metal GPU
+    void run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, uint32_t tg_size = 256);
 
 private:
     struct Impl;

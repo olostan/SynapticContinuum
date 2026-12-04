@@ -89,6 +89,21 @@ All five blocker groups were addressed in one consolidated revision and independ
 
 ---
 
-## 6. Next Step
+## 6. WP-02 Activity-Dependent Computational Fields Extension (`wp02_v1`, Commit `871f389`)
 
-Awaiting Principal Researcher pre-execution code review approval before launching Track B (`7.0–8.0 h`) and independent `K2-distill` (`2.5–3.5 h`).
+Per the refined research brief ([WP02_ACTIVITY_FIELD.md](WP02_ACTIVITY_FIELD.md), [WP02_EXECUTION_PROMPT.md](WP02_EXECUTION_PROMPT.md)) and narrow WP-01 PI checklist ([PR #28 comment 7395624754](https://github.com/olostan/SynapticContinuum/pull/28#issuecomment-7395624754)):
+- **Narrow WP-01 PI Checklist Closed:** Orientation-matched identical-partner parent-absent control in `f1_check_causal_selfrep` (separating exact copying from `partial_multigen_candidate`), binary+MSL combined SHA-256 + `7.0 h` simulation cap (leaving `1.0 h` analysis reserve inside `8.0 h` hard cap) + clean-git enforcement on official runs, and hardened `k2_pilot.py` readiness gate (requiring counterfactual gain over `C_frozen_k2`, beating `C_perm_align`/`C_rand_spec`, and reporting `vs C_scratch_matched_N` separately, verified via synthetic unit test).
+- **WP-02 Implementation & Validation ([WP02_DESIGN.md](WP02_DESIGN.md), [configs/wp02_campaign_manifest.yaml](configs/wp02_campaign_manifest.yaml)):**
+  - New modules: `src/touch_world.hpp`, `src/wp02_field.{hpp,cpp}`, `wp02_pair_phase_kernel` & `wp02_cell_step_kernel` in `src/kernels.metal`, `MetalEngine::run_wp02_world_ticks`, `tests/test_wp02.{hpp,cpp}`. All WP-01 F1/F3 (`R0`) laws preserved unchanged.
+  - **WP-01 Track A (`A1–A7`):** `100% PASS` (zero regression).
+  - **WP-02 Track A (`W0–W4`, [track_a_wp02_report.json](track_a_wp02_report.json)):** `100% PASS` (dormant `theta` preserved with 0 erasure; `clampM`/`severAtoM` verified; `R1`/`R2`/`R3`/`R3_YOKED` CPU=Metal exact `r_micro`, `ops`, `dR=0`, `max|Metal-CPU|=2.873e-05`; engineered cue-relay `hit=1.000, fa=0.000` vs disconnected sensor/actuator `0.0`; world baselines `oracle=6.0 > local_linear=-2.0 > always=-10.0 & never=-82.0`; dynamic stability perturbations `reset_act` & `lesion_corridor`; full-state `TouchWorldState + h/m/pred_prev + F3` SHA-256 fresh OS-process restart 100% bit-exact).
+  - **WP-02 Preflight Profile ([preflight_wp02_profile.json](preflight_wp02_profile.json), `128x128`, `dR=0`):**
+    - `R2_plast_128x128`: Metal **`9,216.50 ep/s`** (`576.03 world_ticks/s`) vs CPU `921.89 ep/s` (**10.00× speedup**).
+    - `R3_struct_128x128`: Metal **`8,906.94 ep/s`** (`556.68 world_ticks/s`) vs CPU `517.83 ep/s` (**17.20× speedup**).
+  - **29-Task End-to-End WP-02 Supervisor Smoke (`--e2e-smoke`, `45.27s`):** 29/29 tasks clean (`administrative_deadline`), multi-segment continuation (`segs=2`), longitudinal JSONL snapshots (`1,055–2,512` pts), and exact equal-epoch parity across all 6 perturbation pairs (`I1_RESET_VS_SHAM`, `I2_TARGETED_LESION`, `I3_MOD_SEVER` on `R2` & `R3`).
+
+---
+
+## 7. Next Step
+
+Awaiting Principal Researcher pre-execution code review approval and explicit owner release before launching the proposed WP-02 (`7.0–8.0 h`) or independent `K2-distill` (`2.5–3.5 h`) campaign.

@@ -6,7 +6,9 @@
 #include "cpu_ref.hpp"
 #include "rng.h"
 #include "sha256.hpp"
+#include "wp02_field.hpp"
 #include "../tests/test_track_a.hpp"
+#include "../tests/test_wp02.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -305,8 +307,8 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
     std::string ts_jsonl = get_arg(argc, argv, "--timeseries-jsonl", "");
     std::string intervention = get_arg(argc, argv, "--intervention", "none");
 
-    if (substrate != "F1" && substrate != "F3") {
-        std::cerr << "Invalid --substrate (must be F1 or F3): " << substrate << "\n";
+    if (substrate != "F1" && substrate != "F3" && substrate != "WP02") {
+        std::cerr << "Invalid --substrate (must be F1, F3, or WP02): " << substrate << "\n";
         return 10;
     }
     if (backend != "metal" && backend != "cpu") {
@@ -314,7 +316,10 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
         return 10;
     }
     if (intervention != "none" && intervention != "mu_toggle" &&
-        intervention != "spatial_scramble" && intervention != "act_clamp") {
+        intervention != "spatial_scramble" && intervention != "act_clamp" &&
+        intervention != "reset_act" && intervention != "damage_random_10pct" &&
+        intervention != "lesion_corridor" && intervention != "freeze_plast" &&
+        intervention != "sever_mod") {
         std::cerr << "Invalid --intervention whitelist value: " << intervention << "\n";
         return 10;
     }
@@ -473,7 +478,7 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
             if (!ofs) return 14;
         }
         return 0;
-    } else {
+    } else if (substrate == "F3") {
         F3State st{};
         bool fixed_law = has_flag(argc, argv, "--fixed-law");
         double mu = std::stod(get_arg(argc, argv, "--mu", "0.000244140625"));
@@ -604,7 +609,123 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
             if (!ofs) return 14;
         }
         return numeric_invalid ? 15 : 0;
+    } else if (substrate == "WP02") {
+        Wp02State st{};
+        std::string law_s = get_arg(argc, argv, "--law", "R2");
+        Wp02Law law = LAW_R2_PLAST;
+        if (law_s == "R0") law = LAW_R0_ORIG_F3;
+        else if (law_s == "R1") law = LAW_R1_FROZEN;
+        else if (law_s == "R2") law = LAW_R2_PLAST;
+        else if (law_s == "R3") law = LAW_R3_STRUCT;
+        else if (law_s == "R3_YOKED") law = LAW_R3_YOKED;
+        else { std::cerr << "Invalid --law: " << law_s << "\n"; return 10; }
+
+        std::string wm_s = get_arg(argc, argv, "--world-mode", "normal");
+        TouchWorldMode wm = TW_NORMAL;
+        if (wm_s == "yoked") wm = TW_YOKED_OUTCOME;
+        else if (wm_s == "no_act") wm = TW_DISCONNECTED_ACTUATOR;
+        else if (wm_s == "no_sens") wm = TW_DISCONNECTED_SENSOR;
+
+        uint32_t ab_flags = static_cast<uint32_t>(std::stoul(get_arg(argc, argv, "--ablation-flags", "0")));
+        uint64_t world_seed = std::stoull(get_arg(argc, argv, "--world-seed", std::to_string(seed + 2000)));
+
+        if (!resume_dir.empty()) {
+            CkptExpected exp{};
+            exp.check_seed = true; exp.seed = seed;
+            exp.check_law_sha = true; exp.law_config_sha256 = cfg.config_sha256;
+            std::string lerr;
+            if (!load_wp02_checkpoint(st, resume_dir, exp, &lerr, &start_ckpt_sha)) {
+                std::cerr << "Failed to load WP02 checkpoint from " << resume_dir << ": " << lerr << "\n";
+                return 12;
+            }
+            if (wp02_conservation_residual(st) != 0 || st.f3.telem.safety_flags != 0) return 15;
+        } else {
+            wp02_init(st, side, side, seed, world_seed, law, wm, ab_flags);
+        }
+
+        if (intervention != "none") {
+            wp02_apply_perturbation(st, intervention, st.f3.seed ^ 0x7F4A7C15ULL);
+        }
+
+        std::vector<uint32_t> ref_ops = st.f3.ops;
+        std::vector<float> ref_theta = st.f3.theta;
+        uint64_t start_ep = st.f3.epoch;
+        uint64_t start_wt = st.world.tick;
+        uint64_t next_agg = (agg_interval > 0) ? ((st.f3.epoch / agg_interval + 1) * agg_interval) : UINT64_MAX;
+
+        if (ts_ofs.is_open() && start_ep == 0) {
+            ts_ofs << wp02_longitudinal_snapshot_json(st, 0.0, &ref_ops, &ref_theta) << "\n";
+            ts_ofs.flush();
+        }
+
+        bool numeric_invalid = false;
+        int64_t last_dr = 0;
+        while (true) {
+            double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            if (wall_seconds > 0 && elapsed >= wall_seconds) break;
+            if (max_epochs > 0 && (st.f3.epoch - start_ep) >= max_epochs) break;
+            uint64_t ticks_batch = 4;
+            if (max_epochs > 0) {
+                uint64_t rem_ep = max_epochs - (st.f3.epoch - start_ep);
+                ticks_batch = std::max<uint64_t>(1, std::min<uint64_t>(ticks_batch, rem_ep / std::max(1u, st.epochs_per_world_tick)));
+            }
+            if (backend == "metal") metal.run_wp02_world_ticks(st, ticks_batch);
+            else { for (uint64_t k = 0; k < ticks_batch; ++k) wp02_step_world_tick_cpu(st, cpu_threads); }
+
+            last_dr = wp02_conservation_residual(st);
+            if (last_dr != 0 || st.f3.telem.safety_flags != 0) { numeric_invalid = true; break; }
+
+            if (ts_ofs.is_open() && st.f3.epoch >= next_agg) {
+                double w = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+                ts_ofs << wp02_longitudinal_snapshot_json(st, w, &ref_ops, &ref_theta) << "\n";
+                ts_ofs.flush();
+                while (next_agg <= st.f3.epoch) next_agg += agg_interval;
+            }
+        }
+        double total_wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (ts_ofs.is_open() && !numeric_invalid) {
+            ts_ofs << wp02_longitudinal_snapshot_json(st, total_wall, &ref_ops, &ref_theta) << "\n";
+            ts_ofs.flush();
+        }
+
+        std::string end_ckpt_sha;
+        if (!ckpt_dir.empty() && !numeric_invalid) {
+            if (!save_wp02_checkpoint(st, ckpt_dir, prov, &end_ckpt_sha)) {
+                std::cerr << "FATAL: save_wp02_checkpoint failed\n";
+                return 13;
+            }
+        }
+        if (!summary_json.empty()) {
+            std::ofstream ofs(summary_json, std::ios::trunc);
+            if (!ofs) return 14;
+            ofs << std::fixed << std::setprecision(6)
+                << "{\n"
+                << "  \"substrate\": \"WP02\",\n"
+                << "  \"law\": \"" << law_s << "\",\n"
+                << "  \"backend\": \"" << backend << "\",\n"
+                << "  \"seed\": " << st.f3.seed << ",\n"
+                << "  \"n_cells\": " << st.f3.n_cells << ",\n"
+                << "  \"intervention\": \"" << intervention << "\",\n"
+                << "  \"start_epoch\": " << start_ep << ",\n"
+                << "  \"end_epoch\": " << st.f3.epoch << ",\n"
+                << "  \"delta_epochs\": " << (st.f3.epoch - start_ep) << ",\n"
+                << "  \"start_world_tick\": " << start_wt << ",\n"
+                << "  \"end_world_tick\": " << st.world.tick << ",\n"
+                << "  \"segment_wall_s\": " << total_wall << ",\n"
+                << "  \"start_ckpt_sha256\": \"" << start_ckpt_sha << "\",\n"
+                << "  \"end_ckpt_sha256\": \"" << end_ckpt_sha << "\",\n"
+                << "  \"conservation_dr\": " << last_dr << ",\n"
+                << "  \"safety_flags\": " << st.f3.telem.safety_flags << ",\n"
+                << "  \"param_updates\": " << st.wp02_telem.param_updates << ",\n"
+                << "  \"struct_edits\": " << st.wp02_telem.struct_edits << ",\n"
+                << "  \"net_world_score\": " << touch_world_net_score(st.world) << ",\n"
+                << "  \"stop_reason\": \"" << (numeric_invalid ? "invalid_numeric" : "administrative_deadline") << "\"\n"
+                << "}\n";
+            if (!ofs) return 14;
+        }
+        return numeric_invalid ? 15 : 0;
     }
+    return 1;
 }
 
 int run_analyze_checkpoint(const ManifestConfig& cfg, int argc, char** argv) {
@@ -718,6 +839,34 @@ int run_analyze_checkpoint(const ManifestConfig& cfg, int argc, char** argv) {
             << "  }\n"
             << "}\n";
         return 0;
+    } else if (substrate == "WP02") {
+        Wp02State st{};
+        std::string err, ckpt_sha;
+        if (!load_wp02_checkpoint(st, ckpt_dir, exp, &err, &ckpt_sha)) {
+            std::cerr << "Analyze load_wp02_checkpoint failed: " << err << "\n";
+            return 2;
+        }
+        auto paired = f3_run_paired_encounter_probe(st.f3, std::min(k_sample, 64u), 9007);
+        std::ofstream ofs(out_json, std::ios::trunc);
+        ofs << std::fixed << std::setprecision(6)
+            << "{\n"
+            << "  \"substrate\": \"WP02\",\n"
+            << "  \"checkpoint_sha256\": \"" << ckpt_sha << "\",\n"
+            << "  \"epoch\": " << st.f3.epoch << ",\n"
+            << "  \"world_tick\": " << st.world.tick << ",\n"
+            << "  \"conservation_dr\": " << wp02_conservation_residual(st) << ",\n"
+            << "  \"net_world_score\": " << touch_world_net_score(st.world) << ",\n"
+            << "  \"trials_harmful\": " << st.world.trials_harmful << ",\n"
+            << "  \"trials_harmless\": " << st.world.trials_harmless << ",\n"
+            << "  \"withdraw_on_harmful\": " << st.world.withdraw_on_harmful << ",\n"
+            << "  \"withdraw_on_harmless\": " << st.world.withdraw_on_harmless << ",\n"
+            << "  \"param_updates\": " << st.wp02_telem.param_updates << ",\n"
+            << "  \"struct_edits\": " << st.wp02_telem.struct_edits << ",\n"
+            << "  \"paired_input_l2_delta\": " << paired.active_vs_zero_input_l2_delta << ",\n"
+            << "  \"paired_code_fp_ratio\": " << paired.unique_code_fingerprint_ratio << ",\n"
+            << "  \"paired_param_fp_ratio\": " << paired.unique_param_fingerprint_ratio << "\n"
+            << "}\n";
+        return 0;
     }
     return 1;
 }
@@ -745,7 +894,7 @@ int main(int argc, char** argv) {
         MetalEngine metal;
         std::string err;
         std::string metal_src = find_metal_source(argv[0]);
-        std::string msl_sha = hash_file_sha256(metal_src);
+        std::string msl_sha = Sha256::hash_string_hex(hash_file_sha256(argv[0]) + ":" + hash_file_sha256(metal_src));
         if (!metal.initialize(metal_src, err)) {
             std::cerr << "Metal initialization failed: " << err << "\n";
             return 1;
@@ -756,6 +905,10 @@ int main(int argc, char** argv) {
             std::string substrate = get_arg(argc, argv, "--substrate", "F1");
             uint64_t steps = std::stoull(get_arg(argc, argv, "--steps", "10"));
             return run_a7_child_verify(metal, ckpt_dir, substrate, steps);
+        } else if (mode == "wp02_child_verify") {
+            std::string ckpt_dir = get_arg(argc, argv, "--ckpt-dir", "");
+            uint64_t steps = std::stoull(get_arg(argc, argv, "--steps", "5"));
+            return run_wp02_child_verify(metal, ckpt_dir, steps);
         }
 
         if (mode == "track_a") {
@@ -763,6 +916,55 @@ int main(int argc, char** argv) {
                 "experiments/EXP-0009-catalytic-computational-fields/track_a_report.json");
             bool ok = run_track_a_suite(metal, cfg, argv[0], out_json);
             return ok ? 0 : 1;
+        } else if (mode == "track_a_wp02") {
+            std::string out_json = get_arg(argc, argv, "--out-json",
+                "experiments/EXP-0009-catalytic-computational-fields/track_a_wp02_report.json");
+            bool ok = run_track_a_wp02_suite(metal, cfg, argv[0], out_json);
+            return ok ? 0 : 1;
+        } else if (mode == "profile_wp02") {
+            std::string out_json = get_arg(argc, argv, "--out-json",
+                "experiments/EXP-0009-catalytic-computational-fields/preflight_wp02_profile.json");
+            double dur = std::stod(get_arg(argc, argv, "--seconds", "10.0"));
+            int cpu_threads = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+            std::ofstream ofs(out_json, std::ios::trunc);
+            ofs << std::fixed << std::setprecision(4) << "{\n  \"measurements\": [\n";
+            struct Wp02ProfCfg { const char* name; Wp02Law law; uint32_t side; const char* be; };
+            Wp02ProfCfg cfgs[] = {
+                {"R2_plast_128x128",  LAW_R2_PLAST,  128, "metal"},
+                {"R2_plast_128x128",  LAW_R2_PLAST,  128, "cpu"},
+                {"R3_struct_128x128", LAW_R3_STRUCT, 128, "metal"},
+                {"R3_struct_128x128", LAW_R3_STRUCT, 128, "cpu"},
+                {"R3_struct_64x64",   LAW_R3_STRUCT, 64,  "metal"},
+            };
+            std::cout << "=== EXP-0009 WP-02 BRIEF PREFLIGHT PROFILING ===\n";
+            for (size_t i = 0; i < 5; ++i) {
+                Wp02State st{};
+                wp02_init(st, cfgs[i].side, cfgs[i].side, 101, 2026, cfgs[i].law, TW_NORMAL, 0);
+                // Warmup 2 ticks
+                if (std::string(cfgs[i].be) == "metal") metal.run_wp02_world_ticks(st, 2);
+                else { wp02_step_world_tick_cpu(st, cpu_threads); wp02_step_world_tick_cpu(st, cpu_threads); }
+                uint64_t ep0 = st.f3.epoch, wt0 = st.world.tick;
+                auto t0 = std::chrono::steady_clock::now();
+                double el = 0.0;
+                while (el < dur) {
+                    if (std::string(cfgs[i].be) == "metal") metal.run_wp02_world_ticks(st, 8);
+                    else wp02_step_world_tick_cpu(st, cpu_threads);
+                    el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+                }
+                double eps = static_cast<double>(st.f3.epoch - ep0) / el;
+                double wts = static_cast<double>(st.world.tick - wt0) / el;
+                int64_t dr = wp02_conservation_residual(st);
+                std::cout << "  " << std::left << std::setw(20) << cfgs[i].name
+                          << " be=" << std::setw(5) << cfgs[i].be
+                          << " ep/s=" << std::fixed << std::setprecision(2) << eps
+                          << " world_ticks/s=" << wts << " dR=" << dr << "\n";
+                ofs << "    {\"name\": \"" << cfgs[i].name << "\", \"backend\": \"" << cfgs[i].be
+                    << "\", \"n_cells\": " << (cfgs[i].side * cfgs[i].side)
+                    << ", \"epochs_per_s\": " << eps << ", \"world_ticks_per_s\": " << wts
+                    << ", \"conservation_dr\": " << dr << "}" << (i + 1 < 5 ? "," : "") << "\n";
+            }
+            ofs << "  ]\n}\n";
+            return 0;
         } else if (mode == "profile_crossover") {
             std::string out_json = get_arg(argc, argv, "--out-json",
                 "experiments/EXP-0009-catalytic-computational-fields/preflight_profile.json");

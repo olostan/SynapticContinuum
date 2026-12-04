@@ -1,0 +1,197 @@
+# EXP-0009 (C3-F) WP-02 Proposed Campaign Manifest — Activity-Dependent Computational Fields
+# STATUS: PROPOSED FOR PRE-EXECUTION CODE REVIEW (DO NOT LAUNCH WITHOUT EXPLICIT OWNER RELEASE)
+schema_version: 4
+experiment: EXP-0009
+work_package: WP-02
+law_version: wp02_v1
+status: PROPOSED_AWAITING_REVIEW
+branch: experiment/exp-0009-c3f-wp01
+
+provenance:
+  cubff_repo: paradigms-of-intelligence/cubff
+  cubff_commit: f212e849027c98fcf4b242eccfb5fed435223e23
+  cubff_license: Apache-2.0
+  require_clean_git_before_run: true
+  wp01_preserved_manifest: experiments/EXP-0009-catalytic-computational-fields/configs/wp01_expanded_manifest.yaml
+  wp02_track_a_report: experiments/EXP-0009-catalytic-computational-fields/track_a_wp02_report.json
+  wp02_preflight_profile: experiments/EXP-0009-catalytic-computational-fields/preflight_wp02_profile.json
+
+wp01_retention_and_deferral:
+  retained_in_wp02_budget:
+    - D_F1_CUBFF_REF (seed 101 x 45m, exact upstream BFF reference on 18-thread CPU)
+    - D_R0_F3_ORIG (seed 101 x 45m, exact original WP-01 F3 law on Metal)
+  deferred_to_separate_slot_if_needed:
+    - D2_F1_SP (2D spatial BFF), B1_F1_INIT, B3_F1_MU0, B4_F1_NOMIG, WP-01 I1..I3, multi-seed D1/R0
+  claims_available_from_wp02:
+    - Activity-dependent parametric (R2) and structural (R3) plasticity vs R0, frozen R1, fixed-gain R1, band-matched R3_YOKED, and yoked-outcome world controls
+    - Dynamic functional stability under sham, activity reset, targeted corridor lesion, and modulation/plasticity ablations
+    - Single-seed 45m reference comparison to upstream BFF and original F3
+  claims_unavailable_without_separate_wp01_run:
+    - Spatial vs non-spatial F1 (D2_F1_SP), F1 migration/mutation ablations, multi-seed variance of D1/R0
+
+selected_backends:
+  F1: cpu
+  F3: metal
+  WP02: metal
+
+shared_abi:
+  tape_bytes: 64
+  act_dim: 16
+  act_bound: 4.0
+  f3_slots: 16
+  f3_rank: 4
+  f3_bank_ops: 8
+  f3_op_bytes_fp16: 304
+  f3_proj_lr_alpha: 1.0
+  f3_diffuse_channel_weight_cap: 0.5
+  f3_r_init_micro: 1000000
+  f3_r_max_micro: 4000000
+  f3_inflow_micro: 20000
+  f3_dissipation_int_divisor: 200
+  f3_write_block4_cost_micro: 200000
+  f3_write_slot_cost_micro: 50000
+  f3_proj_lr_cost_micro: 10000
+  f3_diffuse_cost_micro: 5000
+  f3_mutate_param_cost_micro: 10000
+  f3_write_gate_first_no_fail_debit: true
+  wp02_plast_cost_micro: 500
+  wp02_epochs_per_world_tick: 16
+  wp02_field_grid: 128x128
+
+seeds:
+  wp02_paired_seeds: [101, 103, 107]
+  reserve_root_seeds: [131, 137, 139, 149, 151, 157]
+
+budget:
+  track_b_nominal_wall_hours: 7.0
+  track_b_hard_cap_wall_hours: 8.0
+  track_b_simulation_minutes: 360
+  track_b_analysis_reserve_minutes: 60
+  simulation_shares:
+    broad_and_controls: 0.15        # 54 min
+    protected_deep_lifetimes: 0.70  # 252 min
+    diagnostic_interventions: 0.15  # 54 min
+
+track_b_arms:
+  # ---- Broad & Matched Controls (54 min / 15%) ----
+  - id: B_R1_FROZEN
+    phase: broad_and_controls
+    substrate: WP02
+    law: R1
+    world_mode: normal
+    ablation_flags: 0
+    n_cells: 16384
+    seeds: [101, 103, 107]
+    minutes_per_root: 6.0
+    wall_minutes: 18
+
+  - id: B_R3_YOKED
+    phase: broad_and_controls
+    substrate: WP02
+    law: R3_YOKED
+    world_mode: normal
+    ablation_flags: 0
+    n_cells: 16384
+    seeds: [101, 103, 107]
+    minutes_per_root: 6.0
+    wall_minutes: 18
+
+  - id: B_A2_YOKED_WORLD
+    phase: broad_and_controls
+    substrate: WP02
+    law: R3
+    world_mode: yoked
+    ablation_flags: 0
+    n_cells: 16384
+    seeds: [101, 103]
+    minutes_per_root: 6.0
+    wall_minutes: 12
+
+  - id: B_R1_FIXED_GAIN
+    phase: broad_and_controls
+    substrate: WP02
+    law: R2
+    world_mode: normal
+    ablation_flags: 1   # kWp02ClampM (fixed neutral modulation)
+    n_cells: 16384
+    seeds: [101]
+    minutes_per_root: 6.0
+    wall_minutes: 6
+
+  # ---- Protected Deep Lifetimes (252 min / 70%) ----
+  - id: D_F1_CUBFF_REF
+    phase: protected_deep_lifetimes
+    substrate: F1
+    variant: bff_heads
+    n_cells: 65536
+    fuel: 8192
+    mutation_prob: 0.000244140625
+    deep_seeds: [101]
+    deep_minutes_per_root: 45.0
+    wall_minutes: 45
+
+  - id: D_R0_F3_ORIG
+    phase: protected_deep_lifetimes
+    substrate: F3
+    mutable_ops: true
+    n_cells: 65536
+    mutation_prob: 0.000244140625
+    deep_seeds: [101]
+    deep_minutes_per_root: 45.0
+    wall_minutes: 45
+
+  - id: D_R2_PLAST
+    phase: protected_deep_lifetimes
+    substrate: WP02
+    law: R2
+    world_mode: normal
+    ablation_flags: 0
+    n_cells: 16384
+    deep_seeds: [101]
+    deep_minutes_per_root: 45.0
+    snapshot_at_minutes: 22.5
+    replicate_seeds: [103, 107]
+    replicate_minutes_per_root: 18.0
+    wall_minutes: 81
+
+  - id: D_R3_STRUCT
+    phase: protected_deep_lifetimes
+    substrate: WP02
+    law: R3
+    world_mode: normal
+    ablation_flags: 0
+    n_cells: 16384
+    deep_seeds: [101]
+    deep_minutes_per_root: 45.0
+    snapshot_at_minutes: 22.5
+    replicate_seeds: [103, 107]
+    replicate_minutes_per_root: 18.0
+    wall_minutes: 81
+
+  # ---- Dynamic Functional Stability Perturbations & Causal Modulation Ablations (54 min / 15%) ----
+  - id: I1_RESET_VS_SHAM
+    phase: diagnostic_interventions
+    substrate: WP02
+    n_cells: 16384
+    branches:
+      - {source_arm: D_R2_PLAST,  law: R2, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: reset_act, sham_minutes: 4.5, interv_minutes: 4.5}
+      - {source_arm: D_R3_STRUCT, law: R3, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: reset_act, sham_minutes: 4.5, interv_minutes: 4.5}
+    wall_minutes: 18
+
+  - id: I2_TARGETED_LESION
+    phase: diagnostic_interventions
+    substrate: WP02
+    n_cells: 16384
+    branches:
+      - {source_arm: D_R2_PLAST,  law: R2, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: lesion_corridor, sham_minutes: 4.5, interv_minutes: 4.5}
+      - {source_arm: D_R3_STRUCT, law: R3, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: lesion_corridor, sham_minutes: 4.5, interv_minutes: 4.5}
+    wall_minutes: 18
+
+  - id: I3_MOD_SEVER
+    phase: diagnostic_interventions
+    substrate: WP02
+    n_cells: 16384
+    branches:
+      - {source_arm: D_R2_PLAST,  law: R2, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: sever_mod, sham_minutes: 4.5, interv_minutes: 4.5}
+      - {source_arm: D_R3_STRUCT, law: R3, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: sever_mod, sham_minutes: 4.5, interv_minutes: 4.5}
+    wall_minutes: 18

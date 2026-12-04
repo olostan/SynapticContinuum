@@ -461,10 +461,11 @@ F1CausalRepReport f1_check_causal_selfrep(const uint8_t prog[64], uint64_t test_
             std::memcpy(cur, init_prog, 64);
             bool trial_exact = true;
             for (int g = 0; g < kGens; ++g) {
+                // Use identical partner RNG stream across both orientations & parent-absent control
                 uint8_t partner[64];
                 for (int b = 0; b < 64; ++b) {
                     auto o = philox_domain(test_seed, static_cast<uint64_t>(t), static_cast<uint32_t>(g),
-                                           prog_on_left ? 0u : 1u, PURPOSE_INIT, static_cast<uint32_t>(b));
+                                           0u, PURPOSE_INIT, static_cast<uint32_t>(b));
                     partner[b] = static_cast<uint8_t>(o.v[0] & 0xFFu);
                 }
                 uint8_t tape[128];
@@ -491,15 +492,17 @@ F1CausalRepReport f1_check_causal_selfrep(const uint8_t prog[64], uint64_t test_
         return gen_out[2];
     };
 
-    // Parent-absent matched control: random tape instead of prog paired with same fresh partners
+    // Orientation-matched parent-absent controls using IDENTICAL fresh partners
     uint8_t ctrl_tape[64];
     for (int b = 0; b < 64; ++b) {
         auto o = philox_domain(test_seed ^ 0xA5A5A5A5ULL, 999, 0, 0, PURPOSE_INIT, static_cast<uint32_t>(b));
         ctrl_tape[b] = static_cast<uint8_t>(o.v[0] & 0xFFu);
     }
-    uint32_t ctrl_gen[3] = {0, 0, 0};
-    bool ctrl_exact = false;
-    rep.parent_absent_ctrl_bytes = run_chain(ctrl_tape, true, ctrl_gen, ctrl_exact);
+    uint32_t ctrl_gen_l[3] = {0, 0, 0}, ctrl_gen_r[3] = {0, 0, 0};
+    bool ctrl_exact_l = false, ctrl_exact_r = false;
+    uint32_t ctrl_l = run_chain(ctrl_tape, true, ctrl_gen_l, ctrl_exact_l);
+    uint32_t ctrl_r = run_chain(ctrl_tape, false, ctrl_gen_r, ctrl_exact_r);
+    rep.parent_absent_ctrl_bytes = std::max(ctrl_l, ctrl_r);
 
     rep.left_match_bytes = run_chain(prog, true, rep.left_gen_fidelity, rep.exact_full_copy_left);
     rep.right_match_bytes = run_chain(prog, false, rep.right_gen_fidelity, rep.exact_full_copy_right);
@@ -507,27 +510,25 @@ F1CausalRepReport f1_check_causal_selfrep(const uint8_t prog[64], uint64_t test_
     rep.partial_16b_heuristic_left = (rep.left_match_bytes >= 16);
     rep.partial_16b_heuristic_right = (rep.right_match_bytes >= 16);
 
-    // Causal functional daughter: rejects all-zero erasers (>=75% zero) and neutral NOPs (<2 BFF opcodes, cannot loop),
-    // requires >= 32 bytes preserved across ALL 3 fresh-partner generations AND >= 24 bytes above parent-absent control!
+    // Exact copying is counted regardless of zero content; partial multi-gen heuristic requires nontriviality + >=24B over orientation-matched control
     uint32_t op_count = 64u - nops;
     bool nontrivial = (rep.zero_fraction < 0.75 && op_count >= 2);
-    auto is_causal_daughter = [&](const uint32_t gf[3], bool exact) -> bool {
+    auto is_causal_daughter = [&](const uint32_t gf[3], bool exact, uint32_t ctrl_b) -> bool {
+        if (exact && !ctrl_exact_l && !ctrl_exact_r) return true;
         if (!nontrivial) return false;
-        if (exact) return true;
-        return (gf[0] >= 32 && gf[1] >= 32 && gf[2] >= 32 &&
-                gf[2] >= rep.parent_absent_ctrl_bytes + 24);
+        return (gf[0] >= 32 && gf[1] >= 32 && gf[2] >= 32 && gf[2] >= ctrl_b + 24);
     };
 
-    rep.functional_daughter_left = is_causal_daughter(rep.left_gen_fidelity, rep.exact_full_copy_left);
-    rep.functional_daughter_right = is_causal_daughter(rep.right_gen_fidelity, rep.exact_full_copy_right);
+    rep.functional_daughter_left = is_causal_daughter(rep.left_gen_fidelity, rep.exact_full_copy_left, ctrl_l);
+    rep.functional_daughter_right = is_causal_daughter(rep.right_gen_fidelity, rep.exact_full_copy_right, ctrl_r);
     rep.both_orientations = (rep.functional_daughter_left && rep.functional_daughter_right);
     rep.left_only = (rep.functional_daughter_left && !rep.functional_daughter_right);
     rep.right_only = (!rep.functional_daughter_left && rep.functional_daughter_right);
 
-    if (rep.zero_fraction >= 0.75) rep.classification = "zero_eraser";
+    if (rep.exact_full_copy_left || rep.exact_full_copy_right) rep.classification = "exact_full_copy";
+    else if (rep.zero_fraction >= 0.75) rep.classification = "zero_eraser";
     else if (op_count < 2) rep.classification = "neutral_nop";
-    else if (rep.exact_full_copy_left || rep.exact_full_copy_right) rep.classification = "exact_full_copy";
-    else if (rep.functional_daughter_left || rep.functional_daughter_right) rep.classification = "functional_daughter";
+    else if (rep.functional_daughter_left || rep.functional_daughter_right) rep.classification = "partial_multigen_candidate";
     else if (rep.partial_16b_heuristic_left || rep.partial_16b_heuristic_right) rep.classification = "partial_motif";
     else rep.classification = "none";
     return rep;

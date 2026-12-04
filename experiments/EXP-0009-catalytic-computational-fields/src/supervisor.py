@@ -51,6 +51,9 @@ class RootTask:
     mu: float = 1.0 / 4096.0
     pmig: float = 0.01
     fuel: int = 8192
+    law: str = "R2"
+    world_mode: str = "normal"
+    ablation_flags: int = 0
     intervention: str = "none"
     depends_on_snapshot: Optional[str] = None
     depends_on_sham_task: Optional[str] = None  # interv waits for paired sham to lock exact equal-epoch horizon
@@ -120,7 +123,7 @@ def build_task_list(manifest: Dict, scale_factor: float = 1.0, override_n_cells:
         arm_id = arm["id"]
         phase = arm["phase"]
         substrate = arm.get("substrate", "F1")
-        if phase == "diagnostic_interventions":
+        if phase == "diagnostic_interventions" and "substrate" not in arm:
             substrate = "F3" if arm_id == "I3_F3_ACT_CLAMP" else "F1"
 
         backend = backend_map.get(arm_id, backend_map.get(substrate, "metal"))
@@ -230,6 +233,55 @@ def build_task_list(manifest: Dict, scale_factor: float = 1.0, override_n_cells:
                     intervention="act_clamp", depends_on_snapshot=snap_tag,
                     depends_on_sham_task=sham_id,
                 ))
+        elif substrate == "WP02" or arm_id.startswith(("B_R", "B_A2", "D_F1_", "D_R", "I1_RESET", "I2_TARGETED", "I3_MOD")):
+            # Generic WP-02 declarative arm loader (supports broad, deep + replicate, and paired sham/intervention forks)
+            law = str(arm.get("law", "R2"))
+            wmode = str(arm.get("world_mode", "normal"))
+            ab_flags = int(arm.get("ablation_flags", 0))
+            if phase == "diagnostic_interventions":
+                for br in arm["branches"]:
+                    s = int(br["seed"])
+                    src_arm = str(br["source_arm"])
+                    cm = float(br["fixed_checkpoint_minutes"])
+                    snap_tag = f"{src_arm}_s{s}_{cm:g}m"
+                    iv_name = str(br["intervention"])
+                    br_law = str(br.get("law", law))
+                    sham_id = f"{arm_id}_{src_arm}_s{s}_sham"
+                    tasks.append(RootTask(
+                        task_id=sham_id, arm_id=arm_id, phase=phase, substrate="WP02", backend=backend,
+                        seed=s, n_cells=n_cells, quota_minutes=float(br["sham_minutes"]) * scale_factor,
+                        law=br_law, world_mode=wmode, ablation_flags=ab_flags,
+                        intervention="none", depends_on_snapshot=snap_tag,
+                    ))
+                    tasks.append(RootTask(
+                        task_id=f"{arm_id}_{src_arm}_s{s}_{iv_name}", arm_id=arm_id, phase=phase, substrate="WP02", backend=backend,
+                        seed=s, n_cells=n_cells, quota_minutes=float(br["interv_minutes"]) * scale_factor,
+                        law=br_law, world_mode=wmode, ablation_flags=ab_flags,
+                        intervention=iv_name, depends_on_snapshot=snap_tag, depends_on_sham_task=sham_id,
+                    ))
+            else:
+                for s in arm.get("deep_seeds", []):
+                    snap_m = float(arm["snapshot_at_minutes"]) * scale_factor if "snapshot_at_minutes" in arm else None
+                    snap_tag = f"{arm_id}_s{int(s)}_{float(arm['snapshot_at_minutes']):g}m" if "snapshot_at_minutes" in arm else None
+                    tasks.append(RootTask(
+                        task_id=f"{arm_id}_s{int(s)}", arm_id=arm_id, phase=phase, substrate=substrate, backend=backend,
+                        seed=int(s), n_cells=n_cells, quota_minutes=float(arm["deep_minutes_per_root"]) * scale_factor,
+                        variant=arm.get("variant", "bff_heads"), spatial=spatial, fixed_law=fixed_law,
+                        mu=mu, pmig=pmig, fuel=fuel, law=law, world_mode=wmode, ablation_flags=ab_flags,
+                        snapshot_at_minutes=snap_m, snapshot_tag=snap_tag,
+                    ))
+                for s in arm.get("replicate_seeds", []):
+                    tasks.append(RootTask(
+                        task_id=f"{arm_id}_s{int(s)}", arm_id=arm_id, phase=phase, substrate=substrate, backend=backend,
+                        seed=int(s), n_cells=n_cells, quota_minutes=float(arm["replicate_minutes_per_root"]) * scale_factor,
+                        law=law, world_mode=wmode, ablation_flags=ab_flags,
+                    ))
+                for s in arm.get("seeds", []):
+                    tasks.append(RootTask(
+                        task_id=f"{arm_id}_s{int(s)}", arm_id=arm_id, phase=phase, substrate=substrate, backend=backend,
+                        seed=int(s), n_cells=n_cells, quota_minutes=float(arm["minutes_per_root"]) * scale_factor,
+                        law=law, world_mode=wmode, ablation_flags=ab_flags,
+                    ))
     return tasks
 
 
@@ -299,9 +351,12 @@ def main() -> int:
     for d in (ckpt_root, snap_root, ts_root, analysis_dir):
         d.mkdir(parents=True, exist_ok=True)
 
-    # Persist run provenance BEFORE launching any segment
+    # Persist run provenance BEFORE launching any segment (refuse dirty git on official non-smoke runs)
     git_head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     git_dirty = bool(subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip())
+    if not args.e2e_smoke and git_dirty and manifest.get("provenance", {}).get("require_clean_git_before_run", True):
+        print("ERROR: Refusing official non-smoke campaign on dirty git working tree.", file=sys.stderr)
+        return 3
     prov_manifest = {
         "run_id": run_id,
         "e2e_smoke": args.e2e_smoke,
@@ -320,9 +375,10 @@ def main() -> int:
 
     reserve_seeds = list(manifest["seeds"]["reserve_root_seeds"])
     hard_cap_s = 180.0 if args.e2e_smoke else float(manifest["budget"]["track_b_hard_cap_wall_hours"]) * 3600.0
+    # Use full approved 7.0h simulation cap (leaving 1.0h analysis reserve inside 8.0h hard cap)
+    # so 360m nominal quotas + overhead + equal-epoch forks never starve protected deep roots!
     sim_cap_s = 120.0 if args.e2e_smoke else (
-        float(manifest["budget"]["track_b_nominal_wall_hours"]) * 3600.0
-        - float(manifest["budget"]["track_b_analysis_reserve_minutes"]) * 60.0
+        hard_cap_s - float(manifest["budget"]["track_b_analysis_reserve_minutes"]) * 60.0
     )
     t_start = time.monotonic()
 
@@ -420,6 +476,12 @@ def main() -> int:
             cmd.append("--spatial")
         if task.fixed_law:
             cmd.append("--fixed-law")
+        if task.substrate == "WP02":
+            cmd.extend([
+                "--law", task.law,
+                "--world-mode", task.world_mode,
+                "--ablation-flags", str(task.ablation_flags),
+            ])
 
         # Equal-epoch intervention enforcement: run exact remaining delta epochs!
         if task.target_delta_epochs > 0:
@@ -477,7 +539,7 @@ def main() -> int:
                 task.done = True
                 task.stop_reason = "launch_or_io_error"
                 task.failure_detail = f"Epoch discontinuity: expected start {prev_ep}, got {s_ep}->{e_ep}"
-            elif task.substrate == "F3" and (int(sdata.get("conservation_dr", 0)) != 0 or int(sdata.get("safety_flags", 0)) != 0):
+            elif task.substrate in ("F3", "WP02") and (int(sdata.get("conservation_dr", 0)) != 0 or int(sdata.get("safety_flags", 0)) != 0):
                 task.done = True
                 task.stop_reason = "invalid_numeric"
                 task.failure_detail = f"dR={sdata.get('conservation_dr')} safety={sdata.get('safety_flags')}"
@@ -500,6 +562,7 @@ def main() -> int:
                                 quota_minutes=unused_m, variant=task.variant,
                                 spatial=task.spatial, fixed_law=task.fixed_law,
                                 mu=task.mu, pmig=task.pmig, fuel=task.fuel,
+                                law=task.law, world_mode=task.world_mode, ablation_flags=task.ablation_flags,
                             )
                             tasks.append(rt)
                             task_by_id[rt.task_id] = rt

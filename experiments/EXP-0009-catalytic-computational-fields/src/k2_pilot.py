@@ -485,6 +485,45 @@ def bootstrap_paired_ci(diffs: List[float], n_boot: int = 2000, seed: int = 77) 
     return float(np.mean(arr)), float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
+def classify_k2_readiness(seed_results: List[Dict]) -> Dict:
+    """Honest readiness classification requiring:
+    - label-efficiency gain vs C_scratch_S1 (>= +0.10)
+    - beats C_perm_align and C_rand_spec (>= +0.05 each)
+    - actual post-gap counterfactual improvement vs C_frozen_k2 (>= +0.10)
+    - prior retention on unaffected movable (B_mov) & fixed (B_fix) (>= 50% of seeds)
+    Separately reports delta vs C_scratch_matched_N!
+    """
+    d_vs_s1 = [r["K2_distill"]["exact_acc"] - r["C_scratch_S1"]["exact_acc"] for r in seed_results]
+    d_vs_mn = [r["K2_distill"]["exact_acc"] - r["C_scratch_matched_N"]["exact_acc"] for r in seed_results]
+    d_vs_pa = [r["K2_distill"]["exact_acc"] - r["C_perm_align"]["exact_acc"] for r in seed_results]
+    d_vs_rs = [r["K2_distill"]["exact_acc"] - r["C_rand_spec"]["exact_acc"] for r in seed_results]
+    d_cf_frz = [r["correction_K2"]["post_M_cf_acc"] - r["correction_frozen_K2"]["post_M_cf_acc"] for r in seed_results]
+
+    m_s1, lo_s1, hi_s1 = bootstrap_paired_ci(d_vs_s1)
+    m_mn, lo_mn, hi_mn = bootstrap_paired_ci(d_vs_mn)
+    m_pa, lo_pa, hi_pa = bootstrap_paired_ci(d_vs_pa)
+    m_rs, lo_rs, hi_rs = bootstrap_paired_ci(d_vs_rs)
+    m_cf, lo_cf, hi_cf = bootstrap_paired_ci(d_cf_frz)
+    retain_frac = sum(1 for r in seed_results if r["correction_K2"]["retain_ok"]) / max(1, len(seed_results))
+
+    if m_s1 >= 0.10 and m_pa >= 0.05 and m_rs >= 0.05 and m_cf >= 0.10 and retain_frac >= 0.5:
+        readiness = "Inherited Relational Transfer Ready"
+    elif m_pa >= 0.05 and m_rs >= 0.05:
+        readiness = "Structured Initialization Only (No Transfer/Correction Advantage)"
+    else:
+        readiness = "Negative Transfer"
+
+    return {
+        "delta_K2_vs_scratch_S1_label_efficiency": {"mean": m_s1, "ci95": [lo_s1, hi_s1]},
+        "delta_K2_vs_scratch_matched_N": {"mean": m_mn, "ci95": [lo_mn, hi_mn]},
+        "delta_K2_vs_perm_align": {"mean": m_pa, "ci95": [lo_pa, hi_pa]},
+        "delta_K2_vs_rand_spec": {"mean": m_rs, "ci95": [lo_rs, hi_rs]},
+        "delta_correction_vs_frozen_K2": {"mean": m_cf, "ci95": [lo_cf, hi_cf]},
+        "correction_retention_pass_frac": retain_frac,
+        "readiness_classification": readiness,
+    }
+
+
 def run_unit_test() -> int:
     all_train_mats = set(E_TRAIN_MOVABLE + E_TRAIN_FIXED + E_AUX_TRAIN_MOVABLE + E_AUX_TRAIN_FIXED)
     all_test_mats = set(E_TEST_MOVABLE + E_TEST_FIXED)
@@ -529,9 +568,20 @@ def run_unit_test() -> int:
     U2, V2, b2 = online_delta_step(Uf, Vf, bf, X_tr[0], Y_tr[0], eta=0.05)
     assert spectral_norm_uvt(U2, V2) <= 0.5001 and np.all(np.isfinite(U2))
 
+    # Synthetic readiness check: identical frozen & corrected must NEVER be classified Ready!
+    synth = [{
+        "K2_distill": {"exact_acc": 0.90}, "C_scratch_S1": {"exact_acc": 0.50},
+        "C_scratch_matched_N": {"exact_acc": 0.85}, "C_perm_align": {"exact_acc": 0.50},
+        "C_rand_spec": {"exact_acc": 0.50},
+        "correction_K2": {"post_M_cf_acc": 0.40, "retain_ok": True},
+        "correction_frozen_K2": {"post_M_cf_acc": 0.40, "retain_ok": True},
+    } for _ in range(6)]
+    r_synth = classify_k2_readiness(synth)
+    assert r_synth["readiness_classification"] != "Inherited Relational Transfer Ready", "Identical frozen/corrected wrongly marked Ready!"
+
     verify_snapshot_cache("Qwen/Qwen3-0.6B", "c1899de289a04d12100db370d81485cdf75e47ca")
     verify_snapshot_cache("mlx-community/Qwen3.5-27B-4bit", "45797d2985a12c55e6473686e9ea91b95e959553")
-    print("[PASS] k2_pilot.py hardened unit tests passed (strict parser, 0 duplicate keys across 9 splits, B_mov+B_fix retention, rank-8 PCA, 304B FP16 ABI, snapshot file integrity).")
+    print("[PASS] k2_pilot.py hardened unit tests passed (strict parser, 0 duplicate keys across 9 splits, B_mov+B_fix retention, readiness gate, rank-8 PCA, 304B FP16 ABI, snapshot file integrity).")
     return 0
 
 
@@ -611,8 +661,9 @@ def run_pilot_for_model(
 
     if smoke_only:
         smoke_res = query_set(splits["d_prompt"][:4], "smoke_d_prompt", raw_log)
+        smoke_status = "smoke_ok" if smoke_res["coverage"] >= min_accepted_coverage else "smoke_insufficient_coverage"
         out = {
-            "status": "smoke_ok",
+            "status": smoke_status,
             "model_id": model_id,
             "snapshot_info": snap_info,
             "backbone_path": backbone_tag,
@@ -774,20 +825,7 @@ def run_pilot_for_model(
     test_q = query_set(splits["test"], "test_post_freeze", raw_log)
 
     # Hierarchical seed-level summary + readiness classification
-    d_vs_s1 = [r["K2_distill"]["exact_acc"] - r["C_scratch_S1"]["exact_acc"] for r in seed_results]
-    d_vs_mn = [r["K2_distill"]["exact_acc"] - r["C_scratch_matched_N"]["exact_acc"] for r in seed_results]
-    d_vs_pa = [r["K2_distill"]["exact_acc"] - r["C_perm_align"]["exact_acc"] for r in seed_results]
-    m_s1, lo_s1, hi_s1 = bootstrap_paired_ci(d_vs_s1)
-    m_mn, lo_mn, hi_mn = bootstrap_paired_ci(d_vs_mn)
-    m_pa, lo_pa, hi_pa = bootstrap_paired_ci(d_vs_pa)
-    retain_frac = sum(1 for r in seed_results if r["correction_K2"]["retain_ok"]) / len(seed_results)
-
-    if m_s1 >= 0.10 and m_pa > 0.0 and retain_frac >= 0.5:
-        readiness = "Inherited Relational Transfer Ready"
-    elif m_pa > 0.0:
-        readiness = "Structured Initialization Only (No Transfer Advantage)"
-    else:
-        readiness = "Negative Transfer"
+    hier_sum = classify_k2_readiness(seed_results)
 
     out = {
         "status": "completed",
@@ -807,13 +845,7 @@ def run_pilot_for_model(
         "total_wall_s": round(time.monotonic() - t0, 3),
         "fitting_seeds_note": "Deterministic temp=0 teacher; 6 seeds are operator fitting seeds, not independent teacher draws.",
         "s2_non_llm_status": "explicitly_deferred_not_executed",
-        "hierarchical_summary": {
-            "delta_K2_vs_scratch_S1": {"mean": m_s1, "ci95": [lo_s1, hi_s1]},
-            "delta_K2_vs_scratch_matched_N": {"mean": m_mn, "ci95": [lo_mn, hi_mn]},
-            "delta_K2_vs_perm_align": {"mean": m_pa, "ci95": [lo_pa, hi_pa]},
-            "correction_retention_pass_frac": retain_frac,
-            "readiness_classification": readiness,
-        },
+        "hierarchical_summary": hier_sum,
         "seed_results": seed_results,
     }
     write_json_atomic(model_dir / "model_summary.json", out)

@@ -764,3 +764,312 @@ kernel void f3_post_mutate_kernel(
         tg_reduce_add_u64(scratch, tid, tg_size, l_post_muts, &tg_counters[tg_id * 16u + 10u]);
     }
 }
+
+// ============================================================================
+// WP-02 Activity-Dependent Computational Field Kernels (R1 / R2 / R3 / R3_YOKED)
+// Leaves WP-01 F1 and F3 (R0) kernels 100% untouched.
+// ============================================================================
+
+struct Wp02ParamsGPU {
+    uint n_cells;
+    uint grid_w;
+    uint grid_h;
+    uint num_pairs;
+
+    uint epoch_lo;
+    uint epoch_hi;
+    uint phase;
+    uint law;            // 1=R1, 2=R2, 3=R3, 4=R3_YOKED
+
+    uint seed_lo;
+    uint seed_hi;
+    uint ablation_flags; // bit0=clampM, bit1=severAtoM, bit2=severMtoA, bit3=freezePlast
+    uint r3_base_mut_u32;
+};
+
+constant int kCostWp02Plast = 500;
+
+kernel void wp02_pair_phase_kernel(
+    device float* act                [[buffer(0)]],
+    device const uint* ops           [[buffer(1)]],
+    device const float* theta        [[buffer(2)]],
+    device CellMetaF3* meta          [[buffer(3)]],
+    device const float* bank_fp32    [[buffer(4)]],
+    device const float* mod_m        [[buffer(5)]],
+    device const uint* pair_idx      [[buffer(6)]],
+    constant Wp02ParamsGPU& params   [[buffer(7)]],
+    device ulong* tg_counters        [[buffer(8)]],
+    uint gid                         [[thread_position_in_grid]],
+    uint tid                         [[thread_position_in_threadgroup]],
+    uint tg_id                       [[threadgroup_position_in_grid]],
+    uint tg_size                     [[threads_per_threadgroup]]
+) {
+    threadgroup ulong scratch[256];
+    ulong l_debit = 0, l_dissip = 0, l_inflow = 0, l_overflow = 0;
+    ulong l_clip = 0, l_diff = 0, l_proj = 0, l_safety = 0;
+
+    bool use_m_to_a = ((params.ablation_flags & 1u) == 0u && (params.ablation_flags & 4u) == 0u);
+
+    if (gid < params.num_pairs) {
+        uint c_id[2] = {pair_idx[2u * gid], pair_idx[2u * gid + 1u]};
+        float a_pre[2][16], a_work[2][16];
+        uint P_pre[2][16];
+        float th_pre[2][16];
+        int r_rem[2];
+        float W[2][16];
+
+        for (int s = 0; s < 2; ++s) {
+            uint cid = c_id[s];
+            uint base = cid * 16u;
+            for (int c = 0; c < 16; ++c) {
+                a_pre[s][c] = act[base + uint(c)];
+                a_work[s][c] = a_pre[s][c];
+                P_pre[s][c] = ops[base + uint(c)];
+                th_pre[s][c] = theta[base + uint(c)];
+                W[s][c] = 0.0f;
+            }
+            r_rem[s] = meta[cid].r_micro;
+        }
+
+        for (int s = 0; s < 2; ++s) {
+            uint cid = c_id[s];
+            float m0 = use_m_to_a ? mod_m[cid * 4u + 0u] : 0.0f;
+            float proj_scale = 0.5f + 0.5f * sigmoid_f32(2.0f * m0);
+
+            for (uint k = 0; k < kF3Slots; ++k) {
+                uint w = P_pre[s][k];
+                uint op = w & 0x7u;
+                if (op == 6u || op == 7u) op = 0u;
+                uint src = (w >> 3) & 0xFu;
+                uint dst = (w >> 7) & 0xFu;
+                uint param_idx = (w >> 11) & 0xFFu;
+                uint gain_q = (w >> 19) & 0xFFu;
+                float alpha_s = (float(gain_q) - 128.0f) * (1.0f / 128.0f);
+                float alpha_pos = float(gain_q) * (1.0f / 255.0f);
+
+                if (op == 1u) {
+                    float val = a_work[s][dst] + 0.5f * alpha_s * (a_work[s][src] - a_work[s][dst]) + 0.1f * th_pre[s][dst];
+                    if (!isfinite(val)) { l_safety |= kSafetyNonFinite; val = 0.0f; }
+                    if (val < -kActBound) { l_clip++; val = -kActBound; }
+                    else if (val > kActBound) { l_clip++; val = kActBound; }
+                    a_work[s][dst] = val;
+                } else if (op == 2u) {
+                    float val = a_work[s][dst] * sigmoid_f32(2.0f * alpha_s * a_work[s][src]);
+                    if (!isfinite(val)) { l_safety |= kSafetyNonFinite; val = 0.0f; }
+                    a_work[s][dst] = val;
+                } else if (op == 3u) {
+                    if (r_rem[s] >= kCostProjLR) {
+                        r_rem[s] -= kCostProjLR;
+                        l_debit += ulong(kCostProjLR);
+                        l_proj++;
+                        uint bbase = (param_idx & 7u) * kF3OpFloats;
+                        float proj[4];
+                        for (int r = 0; r < 4; ++r) {
+                            float acc = 0.0f;
+                            for (int i = 0; i < 16; ++i) acc += bank_fp32[bbase + 64u + uint(i * 4 + r)] * a_work[s][i];
+                            if (!isfinite(acc)) { l_safety |= kSafetyNonFinite; acc = 0.0f; }
+                            proj[r] = acc;
+                        }
+                        float next_a[16];
+                        for (int i = 0; i < 16; ++i) {
+                            float uv = 0.0f;
+                            for (int r = 0; r < 4; ++r) uv += bank_fp32[bbase + uint(i * 4 + r)] * proj[r];
+                            float val = a_work[s][i] + proj_scale * (uv + bank_fp32[bbase + 128u + uint(i)]);
+                            if (!isfinite(val)) { l_safety |= kSafetyNonFinite; val = 0.0f; }
+                            if (val < -kActBound) { l_clip++; val = -kActBound; }
+                            else if (val > kActBound) { l_clip++; val = kActBound; }
+                            next_a[i] = val;
+                        }
+                        for (int i = 0; i < 16; ++i) a_work[s][i] = next_a[i];
+                    }
+                } else if (op == 4u) {
+                    if (r_rem[s] >= kCostDiffuse) {
+                        r_rem[s] -= kCostDiffuse;
+                        l_debit += ulong(kCostDiffuse);
+                        l_diff++;
+                        W[s][src] += 0.25f * alpha_pos;
+                    }
+                } else if (op == 5u) {
+                    float val = a_work[s][dst] * (1.0f - 0.5f * sigmoid_f32(2.0f * alpha_s * a_work[s][src]));
+                    if (!isfinite(val)) { l_safety |= kSafetyNonFinite; val = 0.0f; }
+                    a_work[s][dst] = val;
+                }
+            }
+        }
+
+        for (int c = 0; c < 16; ++c) {
+            float w_pair = W[0][c] + W[1][c];
+            float w_eff = (w_pair > kDiffuseCap) ? kDiffuseCap : w_pair;
+            float delta = w_eff * (a_pre[1][c] - a_pre[0][c]);
+            float v0 = a_work[0][c] + delta;
+            float v1 = a_work[1][c] - delta;
+            if (!isfinite(v0)) { l_safety |= kSafetyNonFinite; v0 = 0.0f; }
+            if (!isfinite(v1)) { l_safety |= kSafetyNonFinite; v1 = 0.0f; }
+            a_work[0][c] = clamp(v0, -kActBound, kActBound);
+            a_work[1][c] = clamp(v1, -kActBound, kActBound);
+        }
+
+        for (int s = 0; s < 2; ++s) {
+            uint cid = c_id[s];
+            int dissip = r_rem[s] / kRDissipDivisor;
+            int cand = r_rem[s] - dissip + kRInflowMicro;
+            int overflow = (cand > kRMaxMicro) ? (cand - kRMaxMicro) : 0;
+            int r_new = (cand > kRMaxMicro) ? kRMaxMicro : cand;
+            if (r_new < 0) l_safety |= kSafetyUnderflow;
+            l_dissip += ulong(dissip);
+            l_inflow += ulong(kRInflowMicro);
+            l_overflow += ulong(overflow);
+            meta[cid].r_micro = r_new;
+            uint base = cid * 16u;
+            for (int c = 0; c < 16; ++c) act[base + uint(c)] = a_work[s][c];
+        }
+    }
+
+    uint cbase = tg_id * 16u;
+    tg_reduce_add_u64(scratch, tid, tg_size, l_debit,    &tg_counters[cbase + 0u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_dissip,   &tg_counters[cbase + 1u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_inflow,   &tg_counters[cbase + 2u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_overflow, &tg_counters[cbase + 3u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_clip,     &tg_counters[cbase + 4u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_diff,     &tg_counters[cbase + 5u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_proj,     &tg_counters[cbase + 6u]);
+    tg_reduce_or_u64 (scratch, tid, tg_size, l_safety,   &tg_counters[cbase + 7u]);
+}
+
+kernel void wp02_cell_step_kernel(
+    device float* act                [[buffer(0)]],
+    device uint* ops                 [[buffer(1)]],
+    device float* theta              [[buffer(2)]],
+    device CellMetaF3* meta          [[buffer(3)]],
+    device float* trace_h            [[buffer(4)]],
+    device float* mod_m              [[buffer(5)]],
+    device const float* pred_prev    [[buffer(6)]],
+    constant Wp02ParamsGPU& params   [[buffer(7)]],
+    device ulong* tg_counters        [[buffer(8)]],
+    uint gid                         [[thread_position_in_grid]],
+    uint tid                         [[thread_position_in_threadgroup]],
+    uint tg_id                       [[threadgroup_position_in_grid]],
+    uint tg_size                     [[threads_per_threadgroup]]
+) {
+    threadgroup ulong scratch[256];
+    ulong l_p_upd = 0, l_s_ed = 0, l_p_deb = 0, l_perr = 0, l_quiet = 0;
+
+    bool clamp_m = (params.ablation_flags & 1u) != 0u;
+    bool sever_a_to_m = (params.ablation_flags & 2u) != 0u;
+    bool use_m_to_a = (!clamp_m && (params.ablation_flags & 4u) == 0u);
+    bool freeze_plast = (params.ablation_flags & 8u) != 0u;
+
+    if (gid < params.n_cells) {
+        uint base16 = gid * 16u;
+        uint base4 = gid * 4u;
+
+        float m0 = mod_m[base4 + 0u];
+        float m1 = mod_m[base4 + 1u];
+        float m2 = mod_m[base4 + 2u];
+        float m3 = mod_m[base4 + 3u];
+
+        float leak = 0.05f * sigmoid_f32(2.0f * (use_m_to_a ? m2 : 0.0f));
+        float a_loc[16];
+        float a_abs_sum = 0.0f;
+        for (int c = 0; c < 16; ++c) {
+            float v = act[base16 + uint(c)] * (1.0f - leak);
+            a_loc[c] = v;
+            act[base16 + uint(c)] = v;
+            a_abs_sum += fabs(v);
+        }
+        if (a_abs_sum < 0.05f) l_quiet = 1UL;
+
+        float h_loc[16];
+        for (int c = 0; c < 4; ++c)  h_loc[c] = 0.5f * trace_h[base16 + uint(c)] + 0.5f * a_loc[c];
+        for (int c = 4; c < 8; ++c)  h_loc[c] = 0.85f * trace_h[base16 + uint(c)] + 0.15f * a_loc[c];
+        for (int c = 0; c < 8; ++c)  h_loc[8 + c] = 0.85f * trace_h[base16 + uint(8 + c)] + 0.15f * fabs(a_loc[c]);
+        for (int c = 0; c < 16; ++c) trace_h[base16 + uint(c)] = h_loc[c];
+
+        float err_sq = 0.0f, err_signed = 0.0f;
+        for (int c = 0; c < 4; ++c) {
+            float e = a_loc[c] - pred_prev[base4 + uint(c)];
+            err_sq += e * e;
+            err_signed += e;
+        }
+        float pred_err = sqrt(err_sq) * 0.5f;
+        l_perr = ulong(rint(pred_err * 1000000.0f));
+
+        if (clamp_m) {
+            m0 = m1 = m2 = m3 = 0.0f;
+        } else if (!sever_a_to_m) {
+            float ext_sal = fabs(a_loc[2]) + fabs(a_loc[3]);
+            float surprise_in = tanh(0.5f * pred_err + 0.5f * ext_sal);
+            m3 = clamp(0.9f * m3 + 0.1f * surprise_in, -1.0f, 1.0f);
+            float mean_mag = 0.125f * (h_loc[8] + h_loc[9] + h_loc[10] + h_loc[11] + h_loc[12] + h_loc[13] + h_loc[14] + h_loc[15]);
+            m0 = clamp(0.95f * m0 + 0.05f * (0.5f * m3 - 0.5f * (mean_mag - 0.5f)), -1.0f, 1.0f);
+            m1 = clamp(0.9f * m1 + 0.1f * (2.0f * m3 - 0.25f), -1.0f, 1.0f);
+            m2 = clamp(0.95f * m2 + 0.05f * (mean_mag - 0.5f - 0.3f * m3), -1.0f, 1.0f);
+        }
+        mod_m[base4 + 0u] = m0;
+        mod_m[base4 + 1u] = m1;
+        mod_m[base4 + 2u] = m2;
+        mod_m[base4 + 3u] = m3;
+
+        if (!freeze_plast && (params.law == 2u || params.law == 3u || params.law == 4u)) {
+            if (meta[gid].r_micro >= kCostWp02Plast) {
+                float p_gate = use_m_to_a ? sigmoid_f32(2.0f * m1) : 0.5f;
+                float drive = clamp(err_signed * 0.25f, -1.0f, 1.0f);
+                bool any_active = false;
+                for (int k = 0; k < 16; ++k) {
+                    float hk = h_loc[k];
+                    if (fabs(hk) > 1e-5f) {
+                        any_active = true;
+                        float th_k = theta[base16 + uint(k)];
+                        float dth = p_gate * (0.02f * drive * hk - 0.002f * fabs(hk) * th_k);
+                        theta[base16 + uint(k)] = clamp(th_k + dth, -kThetaBound, kThetaBound);
+                    }
+                }
+                if (any_active) {
+                    meta[gid].r_micro -= kCostWp02Plast;
+                    l_p_deb = ulong(kCostWp02Plast);
+                    l_p_upd = 1UL;
+                }
+            }
+        }
+
+        if (!freeze_plast && (params.law == 3u || params.law == 4u) && params.r3_base_mut_u32 > 0u) {
+            float mult = 1.0f;
+            if (params.law == 3u) {
+                float p_gate = use_m_to_a ? sigmoid_f32(2.0f * m1) : 0.5f;
+                float surp = use_m_to_a ? max(0.0f, m3) : 0.0f;
+                mult = 0.2f + 1.8f * p_gate * (0.5f + 0.5f * surp);
+            } else {
+                uint x = gid % params.grid_w;
+                mult = (x < 8u) ? 1.0f : 0.5f;
+            }
+            float eff_f = min(float(params.r3_base_mut_u32) * mult, 4294967040.0f);
+            uint eff_prob = uint(eff_f);
+
+            for (uint k = 0; k < kF3Slots; ++k) {
+                uint4 o = philox_domain(params.seed_lo, params.seed_hi,
+                                        params.epoch_lo, params.epoch_hi,
+                                        params.phase, gid, PURPOSE_F3_POST_MUT, k);
+                if (o.x < eff_prob) {
+                    uint field = o.y % 6u;
+                    uint w = ops[base16 + k];
+                    uint draw = o.z;
+                    if (field == 0u)      w = (w & ~0x7u) | (draw % 6u);
+                    else if (field == 1u) w = (w & ~(0xFu << 3)) | ((draw & 0xFu) << 3);
+                    else if (field == 2u) w = (w & ~(0xFu << 7)) | ((draw & 0xFu) << 7);
+                    else if (field == 3u) w = (w & ~(0xFFu << 11)) | ((draw & 0xFFu) << 11);
+                    else if (field == 4u) w = (w & ~(0xFFu << 19)) | ((draw & 0xFFu) << 19);
+                    else                  w = (w & ~(0xFu << 27)) | ((draw & 0xFu) << 27);
+                    ops[base16 + k] = w;
+                    l_s_ed++;
+                }
+            }
+        }
+    }
+
+    uint cbase = tg_id * 16u;
+    tg_reduce_add_u64(scratch, tid, tg_size, l_p_upd, &tg_counters[cbase + 8u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_s_ed,  &tg_counters[cbase + 9u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_p_deb, &tg_counters[cbase + 10u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_perr,  &tg_counters[cbase + 11u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_quiet, &tg_counters[cbase + 12u]);
+}
