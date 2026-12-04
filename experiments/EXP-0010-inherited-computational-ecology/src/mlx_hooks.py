@@ -39,21 +39,38 @@ class CaptureSpec:
 
 @dataclass(frozen=True)
 class InterventionSpec:
-    """Declarative causal intervention applied at (layer_idx, site, pos)."""
+    """Declarative causal intervention applied at (layer_idx, site, pos) or span (pos..end_pos)."""
 
     layer_idx: int
     site: str
     pos: int
     mode: str  # "noop" | "replace" | "subspace_patch" | "add_delta"
-    vec: Optional[mx.array] = None  # shape (D,) or (B, D)
+    vec: Optional[mx.array] = None  # shape (D,), (B, D), or (span_len, D) when end_pos is set
     basis_u: Optional[mx.array] = None  # orthonormal columns (D, k) for subspace_patch
     alpha: float = 1.0
+    end_pos: Optional[int] = None  # inclusive end_pos for multi-token span patching
 
     def __post_init__(self) -> None:
         if self.site not in VALID_SITES:
             raise ValueError(f"Invalid site {self.site!r}; expected one of {VALID_SITES}")
         if self.mode not in ("noop", "replace", "subspace_patch", "add_delta"):
             raise ValueError(f"Invalid intervention mode {self.mode!r}")
+
+
+@dataclass(frozen=True)
+class SpanCaptureSpec:
+    """Bounded multi-token span capture: slices h[:, start_pos:end_pos+1, :]."""
+
+    layer_idx: int
+    site: str
+    start_pos: int
+    end_pos: int  # inclusive
+
+    def __post_init__(self) -> None:
+        if self.site not in VALID_SITES:
+            raise ValueError(f"Invalid site {self.site!r}; expected one of {VALID_SITES}")
+        if self.end_pos < self.start_pos:
+            raise ValueError(f"end_pos {self.end_pos} < start_pos {self.start_pos}")
 
 
 def _resolve_pos(pos: int, seq_len: int) -> int:
@@ -64,51 +81,87 @@ def _resolve_pos(pos: int, seq_len: int) -> int:
 
 
 def _apply_intervention(h: mx.array, spec: InterventionSpec) -> mx.array:
-    """Apply a single intervention at h[:, pos, :] without mutating other positions."""
+    """Apply a single-token or multi-token span intervention without mutating other positions."""
     if spec.mode == "noop":
         return h
 
     B, S, D = h.shape
-    p = _resolve_pos(spec.pos, S)
+    p_start = _resolve_pos(spec.pos, S)
+    p_end = _resolve_pos(spec.end_pos, S) if spec.end_pos is not None else p_start
+    if p_end < p_start:
+        raise ValueError(f"Resolved end_pos {p_end} < start_pos {p_start}")
+    span_len = p_end - p_start + 1
     orig_dtype = h.dtype
-    cur = h[:, p, :]  # (B, D)
+    cur = h[:, p_start : p_end + 1, :]  # (B, span_len, D)
+
+    def _align_tensor(t: mx.array) -> mx.array:
+        if t.ndim == 1:
+            if span_len != 1:
+                raise ValueError(f"1D vec cannot match span_len={span_len}")
+            return mx.broadcast_to(t[None, None, :], (B, 1, D))
+        if t.ndim == 2:
+            if t.shape == (span_len, D):
+                return mx.broadcast_to(t[None, :, :], (B, span_len, D))
+            if span_len == 1 and t.shape == (B, D):
+                return t[:, None, :]
+        if t.ndim == 3 and t.shape == (B, span_len, D):
+            return t
+        raise ValueError(f"Cannot align intervention tensor shape {t.shape} to ({B}, {span_len}, {D})")
 
     if spec.mode == "replace":
         assert spec.vec is not None, "replace mode requires vec"
-        target = spec.vec.astype(orig_dtype)
-        if target.ndim == 1:
-            target = mx.broadcast_to(target[None, :], (B, D))
+        target = _align_tensor(spec.vec.astype(orig_dtype))
         new_slice = (1.0 - spec.alpha) * cur + spec.alpha * target
     elif spec.mode == "add_delta":
         assert spec.vec is not None, "add_delta mode requires vec"
-        delta = spec.vec.astype(orig_dtype)
-        if delta.ndim == 1:
-            delta = mx.broadcast_to(delta[None, :], (B, D))
+        delta = _align_tensor(spec.vec.astype(orig_dtype))
         new_slice = cur + spec.alpha * delta
     elif spec.mode == "subspace_patch":
         assert spec.vec is not None and spec.basis_u is not None, (
             "subspace_patch requires vec (donor) and basis_u (D, k)"
         )
-        # Perform projection in float32 for numerical stability, then cast back
         cur_f = cur.astype(mx.float32)
-        donor_f = spec.vec.astype(mx.float32)
-        if donor_f.ndim == 1:
-            donor_f = mx.broadcast_to(donor_f[None, :], (B, D))
+        donor_f = _align_tensor(spec.vec.astype(mx.float32))
         u_f = spec.basis_u.astype(mx.float32)  # (D, k)
-        diff = donor_f - cur_f  # (B, D)
-        proj = (diff @ u_f) @ u_f.T  # (B, D)
+        diff = donor_f - cur_f  # (B, span_len, D)
+        proj = (diff @ u_f) @ u_f.T  # (B, span_len, D)
         new_slice = (cur_f + spec.alpha * proj).astype(orig_dtype)
     else:
         raise ValueError(f"Unsupported mode: {spec.mode}")
 
-    # Reassemble sequence cleanly without in-place mutation issues
     parts: List[mx.array] = []
-    if p > 0:
-        parts.append(h[:, :p, :])
-    parts.append(new_slice[:, None, :])
-    if p + 1 < S:
-        parts.append(h[:, p + 1 :, :])
+    if p_start > 0:
+        parts.append(h[:, :p_start, :])
+    parts.append(new_slice)
+    if p_end + 1 < S:
+        parts.append(h[:, p_end + 1 :, :])
     return mx.concatenate(parts, axis=1)
+
+
+def compute_realized_delta_norm(
+    base_vec: np.ndarray,
+    donor_vec: np.ndarray,
+    mode: str,
+    basis_u: Optional[np.ndarray] = None,
+    alpha: float = 1.0,
+    cast_dtype=mx.bfloat16,
+) -> float:
+    """Compute exact realized L2 norm of the post-cast intervention delta."""
+    h_b = mx.array(base_vec[None, None, :] if base_vec.ndim == 1 else base_vec[None, :, :], dtype=cast_dtype)
+    iv = InterventionSpec(
+        layer_idx=0,
+        site="resid_post",
+        pos=0,
+        end_pos=(0 if base_vec.ndim == 1 else base_vec.shape[0] - 1),
+        mode=mode,
+        vec=mx.array(donor_vec, dtype=mx.float32),
+        basis_u=mx.array(basis_u, dtype=mx.float32) if basis_u is not None else None,
+        alpha=alpha,
+    )
+    h_p = _apply_intervention(h_b, iv)
+    mx.eval(h_p)
+    diff = np.array(h_p.astype(mx.float32)) - np.array(h_b.astype(mx.float32))
+    return float(np.linalg.norm(diff))
 
 
 class InstrumentedMLXModel:
@@ -163,15 +216,17 @@ class InstrumentedMLXModel:
         self,
         input_ids: mx.array,
         captures: Sequence[CaptureSpec] = (),
+        span_captures: Sequence[SpanCaptureSpec] = (),
         interventions: Sequence[InterventionSpec] = (),
         return_last_logits_only: bool = True,
         enforce_batch_size_one: bool = False,
-    ) -> Tuple[mx.array, Dict[Tuple[int, str, int], np.ndarray]]:
+    ) -> Tuple[mx.array, Dict[Tuple, np.ndarray]]:
         """Execute instrumented forward pass with bounded capture and interventions.
 
         Returns:
             logits: (B, V) if return_last_logits_only else (B, S, V)
-            captured: dict mapping (layer_idx, site, orig_pos) -> float32 numpy array (B, D)
+            captured: dict mapping (layer_idx, site, pos) -> (B, D) or
+                      (layer_idx, site, start_pos, end_pos) -> (B, span_len, D)
         """
         if input_ids.ndim != 2:
             raise ValueError(f"Expected 2D input_ids (B, S), got shape {input_ids.shape}")
@@ -181,6 +236,9 @@ class InstrumentedMLXModel:
         for c in captures:
             if not (0 <= c.layer_idx < self.num_layers):
                 raise IndexError(f"Capture layer_idx {c.layer_idx} out of range [0, {self.num_layers})")
+        for sc in span_captures:
+            if not (0 <= sc.layer_idx < self.num_layers):
+                raise IndexError(f"SpanCapture layer_idx {sc.layer_idx} out of range [0, {self.num_layers})")
         for iv in interventions:
             if not (0 <= iv.layer_idx < self.num_layers):
                 raise IndexError(f"Intervention layer_idx {iv.layer_idx} out of range [0, {self.num_layers})")
@@ -197,11 +255,15 @@ class InstrumentedMLXModel:
         for c in captures:
             cap_map.setdefault((c.layer_idx, c.site), []).append(c)
 
+        span_cap_map: Dict[Tuple[int, str], List[SpanCaptureSpec]] = {}
+        for sc in span_captures:
+            span_cap_map.setdefault((sc.layer_idx, sc.site), []).append(sc)
+
         int_map: Dict[Tuple[int, str], List[InterventionSpec]] = {}
         for iv in interventions:
             int_map.setdefault((iv.layer_idx, iv.site), []).append(iv)
 
-        captured_mx: Dict[Tuple[int, str, int], mx.array] = {}
+        captured_mx: Dict[Tuple, mx.array] = {}
 
         def _hook(layer_idx: int, site: str, tensor: mx.array) -> mx.array:
             key = (layer_idx, site)
@@ -212,6 +274,11 @@ class InstrumentedMLXModel:
                 for cs in cap_map[key]:
                     p = _resolve_pos(cs.pos, S)
                     captured_mx[(cs.layer_idx, cs.site, cs.pos)] = tensor[:, p, :].astype(mx.float32)
+            if key in span_cap_map:
+                for sc in span_cap_map[key]:
+                    ps = _resolve_pos(sc.start_pos, S)
+                    pe = _resolve_pos(sc.end_pos, S)
+                    captured_mx[(sc.layer_idx, sc.site, sc.start_pos, sc.end_pos)] = tensor[:, ps : pe + 1, :].astype(mx.float32)
             return tensor
 
         for l_idx, layer in enumerate(self.layers):
