@@ -1,7 +1,7 @@
 schema_version: 1
 experiment: EXP-0010
 work_package: WP01-A
-status: design_review_ready_a0_verified
+status: completed_ready_to_merge_mixed_primary_plus_l46_lead
 scope:
   - A0_instrumentation
   - A1_causal_mechanism
