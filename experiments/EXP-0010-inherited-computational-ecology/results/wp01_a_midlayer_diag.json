@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "type": "exploratory_posthoc_diagnostic",
+  "model": "qwen3_5_27b_4bit",
+  "wall_s": 156.68,
+  "answer_remap_layer_sweep": [
+    {
+      "layer": 36,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0417,
+      "mean_shift_toward_alt_ld": 1.5938,
+      "n_patches": 24
+    },
+    {
+      "layer": 40,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0417,
+      "mean_shift_toward_alt_ld": 1.7865,
+      "n_patches": 24
+    },
+    {
+      "layer": 44,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.125,
+      "mean_shift_toward_alt_ld": 1.75,
+      "n_patches": 24
+    },
+    {
+      "layer": 46,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.4583,
+      "mean_shift_toward_alt_ld": 2.3177,
+      "n_patches": 24
+    },
+    {
+      "layer": 48,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0,
+      "mean_shift_toward_alt_ld": 0.4375,
+      "n_patches": 24
+    },
+    {
+      "layer": 50,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0,
+      "mean_shift_toward_alt_ld": 0.5625,
+      "n_patches": 24
+    },
+    {
+      "layer": 52,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0,
+      "mean_shift_toward_alt_ld": 0.125,
+      "n_patches": 24
+    },
+    {
+      "layer": 54,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0,
+      "mean_shift_toward_alt_ld": 0.1198,
+      "n_patches": 24
+    },
+    {
+      "layer": 56,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0,
+      "mean_shift_toward_alt_ld": 0.0677,
+      "n_patches": 24
+    },
+    {
+      "layer": 58,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0,
+      "mean_shift_toward_alt_ld": 0.0885,
+      "n_patches": 24
+    },
+    {
+      "layer": 60,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0,
+      "mean_shift_toward_alt_ld": 0.0677,
+      "n_patches": 24
+    },
+    {
+      "layer": 62,
+      "kind": "linear_attention",
+      "relational_flip_rate": 0.0,
+      "mean_shift_toward_alt_ld": 0.0417,
+      "n_patches": 24
+    }
+  ],
+  "transition_zone_sublayers": {
+    "target_swap": [
+      {
+        "layer": 39,
+        "kind": "full_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0312,
+          "cond_norm_recovery": -0.0051
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0508,
+          "cond_norm_recovery": -0.0085
+        }
+      },
+      {
+        "layer": 40,
+        "kind": "linear_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0078,
+          "cond_norm_recovery": -0.0012
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0273,
+          "cond_norm_recovery": -0.0042
+        }
+      },
+      {
+        "layer": 43,
+        "kind": "full_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.2969,
+          "cond_norm_recovery": 0.0474
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.043,
+          "cond_norm_recovery": -0.0068
+        }
+      },
+      {
+        "layer": 44,
+        "kind": "linear_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.2656,
+          "cond_norm_recovery": 0.0435
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.207,
+          "cond_norm_recovery": -0.0326
+        }
+      },
+      {
+        "layer": 47,
+        "kind": "full_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.8203,
+          "cond_norm_recovery": 0.1271
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0391,
+          "cond_norm_recovery": -0.006
+        }
+      },
+      {
+        "layer": 48,
+        "kind": "linear_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.1641,
+          "cond_norm_recovery": 0.0256
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0547,
+          "cond_norm_recovery": -0.0076
+        }
+      },
+      {
+        "layer": 50,
+        "kind": "linear_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.0469,
+          "cond_norm_recovery": 0.0069
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0156,
+          "cond_norm_recovery": -0.0001
+        }
+      },
+      {
+        "layer": 51,
+        "kind": "full_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 1.2188,
+          "cond_norm_recovery": 0.1912
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.0078,
+          "cond_norm_recovery": 0.0006
+        }
+      }
+    ],
+    "constraint_flip": [
+      {
+        "layer": 39,
+        "kind": "full_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.0156,
+          "cond_norm_recovery": 0.0027
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0234,
+          "cond_norm_recovery": -0.0033
+        }
+      },
+      {
+        "layer": 40,
+        "kind": "linear_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.0312,
+          "cond_norm_recovery": 0.0046
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.0,
+          "cond_norm_recovery": 0.0007
+        }
+      },
+      {
+        "layer": 43,
+        "kind": "full_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.4219,
+          "cond_norm_recovery": 0.0634
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0312,
+          "cond_norm_recovery": -0.0052
+        }
+      },
+      {
+        "layer": 44,
+        "kind": "linear_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.3594,
+          "cond_norm_recovery": 0.0559
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.125,
+          "cond_norm_recovery": -0.0183
+        }
+      },
+      {
+        "layer": 47,
+        "kind": "full_attention",
+        "attn_out": {
+          "flip_rate": 0.0625,
+          "raw_signed_delta_ld": 1.1953,
+          "cond_norm_recovery": 0.1749
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0234,
+          "cond_norm_recovery": -0.0027
+        }
+      },
+      {
+        "layer": 48,
+        "kind": "linear_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.1406,
+          "cond_norm_recovery": 0.0205
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0859,
+          "cond_norm_recovery": -0.0113
+        }
+      },
+      {
+        "layer": 50,
+        "kind": "linear_attention",
+        "attn_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": 0.0625,
+          "cond_norm_recovery": 0.009
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0234,
+          "cond_norm_recovery": -0.0008
+        }
+      },
+      {
+        "layer": 51,
+        "kind": "full_attention",
+        "attn_out": {
+          "flip_rate": 0.0625,
+          "raw_signed_delta_ld": 1.2656,
+          "cond_norm_recovery": 0.1844
+        },
+        "mlp_out": {
+          "flip_rate": 0.0,
+          "raw_signed_delta_ld": -0.0078,
+          "cond_norm_recovery": -0.0016
+        }
+      }
+    ]
+  }
+}
