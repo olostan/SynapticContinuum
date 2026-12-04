@@ -1,10 +1,10 @@
-# EXP-0009 (C3-F) WP-02 Proposed Campaign Manifest — Activity-Dependent Computational Fields
-# STATUS: PROPOSED FOR PRE-EXECUTION CODE REVIEW (DO NOT LAUNCH WITHOUT EXPLICIT OWNER RELEASE)
-schema_version: 5
+# EXP-0009 (C3-F) WP-02 Campaign Manifest — Activity-Dependent Computational Fields
+# STATUS: CONDITIONALLY APPROVED BY PI (comment 7398212308) & AUTHORIZED BY OWNER FOR LAUNCH
+schema_version: 6
 experiment: EXP-0009
 work_package: WP-02
-law_version: wp02_v2
-status: PROPOSED_AWAITING_REVIEW
+law_version: wp02_v2_launch
+status: AUTHORIZED_LAUNCH
 branch: experiment/exp-0009-c3f-wp01
 
 provenance:
@@ -59,9 +59,12 @@ shared_abi:
   wp02_plast_cost_micro: 500
   wp02_epochs_per_world_tick: 16
   wp02_field_grid: 128x128
+  wp02_agg_interval_epochs: 160000
+  wp02_causal_interval_epochs: 800000
 
 seeds:
   wp02_paired_seeds: [101, 103, 107]
+  wp02_world_seed_map: {101: 2101, 103: 2102, 107: 2106} # +1, -1, -1 harmful_polarity
   reserve_root_seeds: [131, 137, 139, 149, 151, 157]
 
 budget:
@@ -117,7 +120,7 @@ track_b_arms:
     phase: broad_and_controls
     substrate: WP02
     law: R3
-    world_mode: yoked                   # Incidence-matched (45% dmg / 45% gain / 10% silent) cue-decoupled control
+    world_mode: yoked                   # Randomized feedback control (45% dmg / 45% gain / 10% silent, motor-independent; not exact delivered-outcome yoking)
     ablation_flags: 0
     r3_mut_prob: 0.000003814697265625   # 1/262144 per epoch
     n_cells: 16384

@@ -663,16 +663,28 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
             wp02_apply_perturbation(st, intervention, st.f3.seed ^ 0x7F4A7C15ULL);
         }
 
+        // Initialize window baseline from actual starting checkpoint (prevents mislabeling cumulative history as first window!)
         Wp02WindowPrev win_prev{};
+        wp02_init_window_prev(win_prev, st);
+
+        const uint64_t fixed_probe_seed = st.world.world_seed ^ 0x55AA55AAULL;
+        MetalEngine* probe_metal = (backend == "metal") ? &metal : nullptr;
+        double live_sim_wall_s = 0.0;
+        double observer_wall_s = 0.0;
+        double checkpoint_wall_s = 0.0;
+
         uint64_t start_ep = st.f3.epoch;
         uint64_t start_wt = st.world.tick;
         uint64_t next_agg = (agg_interval > 0) ? ((st.f3.epoch / agg_interval + 1) * agg_interval) : UINT64_MAX;
         uint64_t next_causal = (causal_interval > 0) ? ((st.f3.epoch / causal_interval + 1) * causal_interval) : UINT64_MAX;
 
-        if (ts_ofs.is_open() && start_ep == 0) {
-            auto fe0 = wp02_run_frozen_eval_probe(st, st.world.world_seed ^ 0x55AA55AAULL, 120, std::min(4, cpu_threads));
-            ts_ofs << wp02_longitudinal_snapshot_json(st, 0.0, &win_prev, &fe0) << "\n";
+        if (ts_ofs.is_open() && (start_ep == 0 || (intervention != "none" && intervention != "sham"))) {
+            auto tp0 = std::chrono::steady_clock::now();
+            auto fe0 = wp02_run_frozen_eval_probe(st, fixed_probe_seed, 120, probe_metal, true, std::min(4, cpu_threads));
+            double w0 = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            ts_ofs << wp02_longitudinal_snapshot_json(st, w0, &win_prev, &fe0) << "\n";
             ts_ofs.flush();
+            observer_wall_s += std::chrono::duration<double>(std::chrono::steady_clock::now() - tp0).count();
         }
 
         bool numeric_invalid = false;
@@ -681,45 +693,55 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
             double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
             if (wall_seconds > 0 && elapsed >= wall_seconds) break;
             if (max_epochs > 0 && (st.f3.epoch - start_ep) >= max_epochs) break;
-            uint64_t ticks_batch = 4;
+            uint64_t ticks_batch = 16;
             if (max_epochs > 0) {
                 uint64_t rem_ep = max_epochs - (st.f3.epoch - start_ep);
                 ticks_batch = std::max<uint64_t>(1, std::min<uint64_t>(ticks_batch, rem_ep / std::max(1u, st.epochs_per_world_tick)));
             }
+            auto ts0 = std::chrono::steady_clock::now();
             if (backend == "metal") metal.run_wp02_world_ticks(st, ticks_batch);
             else { for (uint64_t k = 0; k < ticks_batch; ++k) wp02_step_world_tick_cpu(st, cpu_threads); }
+            live_sim_wall_s += std::chrono::duration<double>(std::chrono::steady_clock::now() - ts0).count();
 
             last_dr = wp02_conservation_residual(st);
             if (last_dr != 0 || st.f3.telem.safety_flags != 0) { numeric_invalid = true; break; }
 
             if (ts_ofs.is_open() && st.f3.epoch >= next_agg) {
+                auto tp0 = std::chrono::steady_clock::now();
                 bool do_fe = (st.f3.epoch >= next_causal);
                 double w = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                 if (do_fe) {
-                    auto fe = wp02_run_frozen_eval_probe(st, st.world.world_seed ^ 0x55AA55AAULL ^ (st.f3.epoch & 0xFFFFULL), 120, std::min(4, cpu_threads));
+                    auto fe = wp02_run_frozen_eval_probe(st, fixed_probe_seed, 120, probe_metal, true, std::min(4, cpu_threads));
                     ts_ofs << wp02_longitudinal_snapshot_json(st, w, &win_prev, &fe) << "\n";
                     while (next_causal <= st.f3.epoch) next_causal += causal_interval;
                 } else {
                     ts_ofs << wp02_longitudinal_snapshot_json(st, w, &win_prev, nullptr) << "\n";
                 }
                 ts_ofs.flush();
+                observer_wall_s += std::chrono::duration<double>(std::chrono::steady_clock::now() - tp0).count();
                 while (next_agg <= st.f3.epoch) next_agg += agg_interval;
             }
         }
-        double total_wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         if (ts_ofs.is_open() && !numeric_invalid) {
-            auto fe_end = wp02_run_frozen_eval_probe(st, st.world.world_seed ^ 0x55AA55AAULL ^ (st.f3.epoch & 0xFFFFULL), 120, std::min(4, cpu_threads));
-            ts_ofs << wp02_longitudinal_snapshot_json(st, total_wall, &win_prev, &fe_end) << "\n";
+            auto tp0 = std::chrono::steady_clock::now();
+            double w_end = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            auto fe_end = wp02_run_frozen_eval_probe(st, fixed_probe_seed, 120, probe_metal, true, std::min(4, cpu_threads));
+            ts_ofs << wp02_longitudinal_snapshot_json(st, w_end, &win_prev, &fe_end) << "\n";
             ts_ofs.flush();
+            observer_wall_s += std::chrono::duration<double>(std::chrono::steady_clock::now() - tp0).count();
         }
 
         std::string end_ckpt_sha;
         if (!ckpt_dir.empty() && !numeric_invalid) {
+            auto tc0 = std::chrono::steady_clock::now();
             if (!save_wp02_checkpoint(st, ckpt_dir, prov, &end_ckpt_sha)) {
                 std::cerr << "FATAL: save_wp02_checkpoint failed\n";
                 return 13;
             }
+            checkpoint_wall_s += std::chrono::duration<double>(std::chrono::steady_clock::now() - tc0).count();
         }
+        double total_wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        double obs_frac = (total_wall > 1e-9) ? (observer_wall_s / total_wall) : 0.0;
         if (!summary_json.empty()) {
             std::ofstream ofs(summary_json, std::ios::trunc);
             if (!ofs) return 14;
@@ -733,6 +755,8 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
                 << "  \"backend\": \"" << backend << "\",\n"
                 << "  \"seed\": " << st.f3.seed << ",\n"
                 << "  \"world_seed\": " << st.world.world_seed << ",\n"
+                << "  \"harmful_polarity\": " << static_cast<int>(st.world.harmful_polarity) << ",\n"
+                << "  \"ablation_flags\": " << st.ablation_flags << ",\n"
                 << "  \"r3_base_mut_u32\": " << st.r3_base_mut_u32 << ",\n"
                 << "  \"n_cells\": " << st.f3.n_cells << ",\n"
                 << "  \"intervention\": \"" << intervention << "\",\n"
@@ -742,6 +766,10 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
                 << "  \"start_world_tick\": " << start_wt << ",\n"
                 << "  \"end_world_tick\": " << st.world.tick << ",\n"
                 << "  \"segment_wall_s\": " << total_wall << ",\n"
+                << "  \"live_sim_wall_s\": " << live_sim_wall_s << ",\n"
+                << "  \"observer_wall_s\": " << observer_wall_s << ",\n"
+                << "  \"checkpoint_wall_s\": " << checkpoint_wall_s << ",\n"
+                << "  \"observer_overhead_frac\": " << obs_frac << ",\n"
                 << "  \"start_ckpt_sha256\": \"" << start_ckpt_sha << "\",\n"
                 << "  \"end_ckpt_sha256\": \"" << end_ckpt_sha << "\",\n"
                 << "  \"conservation_dr\": " << last_dr << ",\n"
@@ -752,6 +780,8 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
                 << "  \"struct_noop_edits\": " << st.wp02_telem.struct_noop_edits << ",\n"
                 << "  \"struct_eff_near_rec\": " << st.wp02_telem.struct_eff_near_rec << ",\n"
                 << "  \"struct_eff_interior\": " << st.wp02_telem.struct_eff_interior << ",\n"
+                << "  \"yoked_dmg_pulses\": " << st.world.yoked_dmg_pulses << ",\n"
+                << "  \"yoked_gain_pulses\": " << st.world.yoked_gain_pulses << ",\n"
                 << "  \"hit_rate\": " << hit_r << ",\n"
                 << "  \"fa_rate\": " << fa_r << ",\n"
                 << "  \"catch_fa_rate\": " << cfa_r << ",\n"
@@ -887,7 +917,7 @@ int run_analyze_checkpoint(const ManifestConfig& cfg, int argc, char** argv) {
             return 2;
         }
         auto paired = f3_run_paired_encounter_probe(st.f3, std::min(k_sample, 64u), 9007);
-        auto fe = wp02_run_frozen_eval_probe(st, st.world.world_seed ^ 0x9E3779B9ULL, 120, 4);
+        auto fe = wp02_run_frozen_eval_probe(st, st.world.world_seed ^ 0x55AA55AAULL, 120, nullptr, true, 4);
         std::ofstream ofs(out_json, std::ios::trunc);
         ofs << std::fixed << std::setprecision(6)
             << "{\n"
@@ -895,6 +925,8 @@ int run_analyze_checkpoint(const ManifestConfig& cfg, int argc, char** argv) {
             << "  \"checkpoint_sha256\": \"" << ckpt_sha << "\",\n"
             << "  \"epoch\": " << st.f3.epoch << ",\n"
             << "  \"world_tick\": " << st.world.tick << ",\n"
+            << "  \"world_seed\": " << st.world.world_seed << ",\n"
+            << "  \"harmful_polarity\": " << static_cast<int>(st.world.harmful_polarity) << ",\n"
             << "  \"conservation_dr\": " << wp02_conservation_residual(st) << ",\n"
             << "  \"net_world_score\": " << touch_world_net_score(st.world) << ",\n"
             << "  \"net_score_per_trial\": " << touch_world_score_per_trial(st.world) << ",\n"
@@ -904,6 +936,8 @@ int run_analyze_checkpoint(const ManifestConfig& cfg, int argc, char** argv) {
             << "  \"withdraw_on_harmful\": " << st.world.withdraw_on_harmful << ",\n"
             << "  \"withdraw_on_harmless\": " << st.world.withdraw_on_harmless << ",\n"
             << "  \"withdraw_on_catch\": " << st.world.withdraw_on_catch << ",\n"
+            << "  \"yoked_dmg_pulses\": " << st.world.yoked_dmg_pulses << ",\n"
+            << "  \"yoked_gain_pulses\": " << st.world.yoked_gain_pulses << ",\n"
             << "  \"param_updates\": " << st.wp02_telem.param_updates << ",\n"
             << "  \"struct_proposals\": " << st.wp02_telem.struct_proposals << ",\n"
             << "  \"struct_effective_edits\": " << st.wp02_telem.struct_effective_edits << ",\n"
@@ -913,6 +947,12 @@ int run_analyze_checkpoint(const ManifestConfig& cfg, int argc, char** argv) {
             << "  \"frozen_eval\": {\n"
             << "    \"probe_seed\": " << fe.probe_seed << ",\n"
             << "    \"n_ticks\": " << fe.n_ticks << ",\n"
+            << "    \"probe_valid\": " << (fe.probe_valid ? "true" : "false") << ",\n"
+            << "    \"probe_r0_masked_frozen\": " << (fe.probe_r0_masked_frozen ? "true" : "false") << ",\n"
+            << "    \"probe_conservation_dr\": " << fe.probe_conservation_dr << ",\n"
+            << "    \"trials_harmful\": " << fe.trials_harmful << ",\n"
+            << "    \"trials_harmless\": " << fe.trials_harmless << ",\n"
+            << "    \"trials_catch\": " << fe.trials_catch << ",\n"
             << "    \"hit_rate\": " << fe.hit_rate << ",\n"
             << "    \"fa_rate\": " << fe.fa_rate << ",\n"
             << "    \"catch_fa_rate\": " << fe.catch_fa_rate << ",\n"

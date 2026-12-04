@@ -9,6 +9,8 @@
 
 namespace c3f {
 
+class MetalEngine;
+
 enum Wp02Law : uint32_t {
     LAW_R0_ORIG_F3 = 0,   // Exact WP-01 original F3
     LAW_R1_FROZEN = 1,    // Frozen compute rules (h/m active, no online learning)
@@ -69,9 +71,16 @@ struct Wp02State {
 struct Wp02FrozenEvalResult {
     uint64_t probe_seed = 0;
     uint32_t n_ticks = 0;
+    bool probe_valid = false;
+    bool probe_r0_masked_frozen = false;
+    bool reset_dyn_state = true;
+    int64_t probe_conservation_dr = 0;
+    uint64_t probe_safety_flags = 0;
     uint64_t trials_harmful = 0;
     uint64_t trials_harmless = 0;
     uint64_t trials_catch = 0;
+    uint64_t ext_pred_ticks = 0;
+    uint64_t event_ticks = 0;
     double hit_rate = 0.0;
     double fa_rate = 0.0;
     double catch_fa_rate = 0.0;
@@ -81,6 +90,7 @@ struct Wp02FrozenEvalResult {
     double persist_pred_mse = 0.0;
     double event_pred_mse = 0.0;
     double event_zero_mse = 0.0;
+    double ext_pred_mse_ch[4] = {};
     double motor_harmful_mean = 0.0;
     double motor_harmless_mean = 0.0;
 };
@@ -157,9 +167,13 @@ void wp02_step_world_tick_cpu(Wp02State& st, int num_threads = 1);
 // Apply a single-shot dynamic functional stability perturbation at a checkpoint fork
 void wp02_apply_perturbation(Wp02State& st, const std::string& kind, uint64_t pert_seed);
 
-// Read-only cloned frozen-plasticity held-out evaluation probe (zero live-state mutation, zero probe-time learning)
+// Initialize window delta baseline from current state (required on segment resume / fork!)
+void wp02_init_window_prev(Wp02WindowPrev& prev, const Wp02State& st);
+
+// Read-only cloned frozen-plasticity held-out evaluation probe (zero live-state mutation, runs on Metal if provided)
 Wp02FrozenEvalResult wp02_run_frozen_eval_probe(const Wp02State& st, uint64_t probe_seed,
-                                                uint32_t n_ticks = 120, int num_threads = 4);
+                                                uint32_t n_ticks = 120, MetalEngine* metal = nullptr,
+                                                bool reset_dyn_state = true, int num_threads = 4);
 
 // Longitudinal read-only JSON snapshot (windowed deltas, cumulative stats, m_mean[0..3], whole-root drift, optional frozen probe)
 std::string wp02_longitudinal_snapshot_json(const Wp02State& st, double wall_s,

@@ -53,6 +53,7 @@ class RootTask:
     fuel: int = 8192
     law: str = "R2"
     world_mode: str = "normal"
+    world_seed: int = 2101
     ablation_flags: int = 0
     r3_mut_prob: float = 1.0 / 262144.0
     intervention: str = "none"
@@ -70,6 +71,32 @@ class RootTask:
     segments_run: int = 0
     segments: List[Dict] = field(default_factory=list)
     timeseries_path: str = ""
+
+
+def default_world_seed_for_root(seed: int) -> int:
+    """Explicit matched world_seed mapping ensuring BOTH +1 (odd) and -1 (even) polarities across paired roots."""
+    explicit = {
+        101: 2101,  # +1 polarity
+        103: 2102,  # -1 polarity
+        107: 2106,  # -1 polarity
+        131: 2131,  # +1 polarity
+        137: 2136,  # -1 polarity
+        139: 2139,  # +1 polarity
+        149: 2148,  # -1 polarity
+    }
+    return explicit.get(int(seed), int(seed) + 2000)
+
+
+def effective_ablation_flags(base_flags: int, intervention: str) -> int:
+    """Compute persistent ablation_flags stored in checkpoint after applying a fork intervention."""
+    flag_map = {
+        "clamp_m": 1,
+        "sever_a_to_m": 2,
+        "sever_m_to_a": 4,
+        "sever_mod": 6,
+        "freeze_plast": 8,
+    }
+    return int(base_flags) | flag_map.get(intervention, 0)
 
 
 def sha256_file(path: Path) -> str:
@@ -253,13 +280,15 @@ def build_task_list(manifest: Dict, scale_factor: float = 1.0, override_n_cells:
                     tasks.append(RootTask(
                         task_id=sham_id, arm_id=arm_id, phase=phase, substrate="WP02", backend=backend,
                         seed=s, n_cells=n_cells, quota_minutes=float(br["sham_minutes"]) * scale_factor,
-                        law=br_law, world_mode=wmode, ablation_flags=ab_flags, r3_mut_prob=br_r3_mut,
+                        law=br_law, world_mode=wmode, world_seed=int(br.get("world_seed", default_world_seed_for_root(s))),
+                        ablation_flags=ab_flags, r3_mut_prob=br_r3_mut,
                         intervention="none", depends_on_snapshot=snap_tag,
                     ))
                     tasks.append(RootTask(
                         task_id=f"{arm_id}_{src_arm}_s{s}_{iv_name}", arm_id=arm_id, phase=phase, substrate="WP02", backend=backend,
                         seed=s, n_cells=n_cells, quota_minutes=float(br["interv_minutes"]) * scale_factor,
-                        law=br_law, world_mode=wmode, ablation_flags=ab_flags, r3_mut_prob=br_r3_mut,
+                        law=br_law, world_mode=wmode, world_seed=int(br.get("world_seed", default_world_seed_for_root(s))),
+                        ablation_flags=ab_flags, r3_mut_prob=br_r3_mut,
                         intervention=iv_name, depends_on_snapshot=snap_tag, depends_on_sham_task=sham_id,
                     ))
             else:
@@ -270,20 +299,23 @@ def build_task_list(manifest: Dict, scale_factor: float = 1.0, override_n_cells:
                         task_id=f"{arm_id}_s{int(s)}", arm_id=arm_id, phase=phase, substrate=substrate, backend=backend,
                         seed=int(s), n_cells=n_cells, quota_minutes=float(arm["deep_minutes_per_root"]) * scale_factor,
                         variant=arm.get("variant", "bff_heads"), spatial=spatial, fixed_law=fixed_law,
-                        mu=mu, pmig=pmig, fuel=fuel, law=law, world_mode=wmode, ablation_flags=ab_flags,
+                        mu=mu, pmig=pmig, fuel=fuel, law=law, world_mode=wmode,
+                        world_seed=default_world_seed_for_root(int(s)), ablation_flags=ab_flags,
                         r3_mut_prob=r3_mut_prob, snapshot_at_minutes=snap_m, snapshot_tag=snap_tag,
                     ))
                 for s in arm.get("replicate_seeds", []):
                     tasks.append(RootTask(
                         task_id=f"{arm_id}_s{int(s)}", arm_id=arm_id, phase=phase, substrate=substrate, backend=backend,
                         seed=int(s), n_cells=n_cells, quota_minutes=float(arm["replicate_minutes_per_root"]) * scale_factor,
-                        law=law, world_mode=wmode, ablation_flags=ab_flags, r3_mut_prob=r3_mut_prob,
+                        law=law, world_mode=wmode, world_seed=default_world_seed_for_root(int(s)),
+                        ablation_flags=ab_flags, r3_mut_prob=r3_mut_prob,
                     ))
                 for s in arm.get("seeds", []):
                     tasks.append(RootTask(
                         task_id=f"{arm_id}_s{int(s)}", arm_id=arm_id, phase=phase, substrate=substrate, backend=backend,
                         seed=int(s), n_cells=n_cells, quota_minutes=float(arm["minutes_per_root"]) * scale_factor,
-                        law=law, world_mode=wmode, ablation_flags=ab_flags, r3_mut_prob=r3_mut_prob,
+                        law=law, world_mode=wmode, world_seed=default_world_seed_for_root(int(s)),
+                        ablation_flags=ab_flags, r3_mut_prob=r3_mut_prob,
                     ))
     return tasks
 
@@ -455,6 +487,11 @@ def main() -> int:
         ts_path = ts_root / f"timeseries_{task.task_id}.jsonl"
         task.timeseries_path = str(ts_path)
 
+        is_resume_own = (task_ckpt / "CURRENT_MANIFEST").exists()
+        # Use explicit production-size WP-02 cadences (<=1% observer overhead at N=16384!)
+        task_agg_int = (160000 if not args.e2e_smoke else agg_int) if task.substrate == "WP02" else agg_int
+        task_causal_int = (800000 if not args.e2e_smoke else causal_int) if task.substrate == "WP02" else causal_int
+
         cmd = [
             args.binary,
             "--mode", "run_segment",
@@ -467,8 +504,8 @@ def main() -> int:
             "--ckpt-dir", str(task_ckpt),
             "--summary-json", str(seg_summary),
             "--timeseries-jsonl", str(ts_path),
-            "--agg-interval-epochs", str(agg_int),
-            "--causal-interval-epochs", str(causal_int),
+            "--agg-interval-epochs", str(task_agg_int),
+            "--causal-interval-epochs", str(task_causal_int),
             "--probe-k", str(probe_k),
             "--variant", task.variant,
             "--mu", f"{task.mu:.12g}",
@@ -480,10 +517,14 @@ def main() -> int:
         if task.fixed_law:
             cmd.append("--fixed-law")
         if task.substrate == "WP02":
+            # On own resume of a persistently ablated fork (sever_a_to_m/sever_m_to_a/clamp_m/freeze_plast),
+            # pass the effective persistent flags stored in the checkpoint while keeping intervention="none"!
+            passed_ab_flags = effective_ablation_flags(task.ablation_flags, task.intervention) if is_resume_own else task.ablation_flags
             cmd.extend([
                 "--law", task.law,
                 "--world-mode", task.world_mode,
-                "--ablation-flags", str(task.ablation_flags),
+                "--world-seed", str(task.world_seed),
+                "--ablation-flags", str(passed_ab_flags),
                 "--r3-mut-prob", f"{task.r3_mut_prob:.12g}",
             ])
 
@@ -498,7 +539,6 @@ def main() -> int:
             # Give generous wall cap (2x quota) so equal-epoch completes rather than truncating early
             cmd[cmd.index("--wall-seconds") + 1] = f"{max(1.0, seg_min * 120.0):.3f}"
 
-        is_resume_own = (task_ckpt / "CURRENT_MANIFEST").exists()
         if is_resume_own:
             cmd.extend(["--resume-dir", str(task_ckpt)])
         elif task.depends_on_snapshot is not None:
@@ -506,8 +546,9 @@ def main() -> int:
             if task.intervention != "none":
                 cmd.extend(["--intervention", task.intervention])
 
+        rem_sim_s = sim_cap_s - (time.monotonic() - t_start)
         rem_hard_s = hard_cap_s - (time.monotonic() - t_start)
-        seg_timeout_s = min(rem_hard_s, max(30.0, seg_min * 180.0 + 30.0))
+        seg_timeout_s = min(rem_sim_s, rem_hard_s, max(30.0, seg_min * 180.0 + 30.0))
 
         t_seg0 = time.monotonic()
         rc, stderr_txt, timed_out = run_bounded_subprocess(cmd, seg_timeout_s)
@@ -566,7 +607,10 @@ def main() -> int:
                                 quota_minutes=unused_m, variant=task.variant,
                                 spatial=task.spatial, fixed_law=task.fixed_law,
                                 mu=task.mu, pmig=task.pmig, fuel=task.fuel,
-                                law=task.law, world_mode=task.world_mode, ablation_flags=task.ablation_flags,
+                                law=task.law, world_mode=task.world_mode,
+                                world_seed=default_world_seed_for_root(int(rseed)),
+                                ablation_flags=task.ablation_flags,
+                                r3_mut_prob=task.r3_mut_prob,
                             )
                             tasks.append(rt)
                             task_by_id[rt.task_id] = rt

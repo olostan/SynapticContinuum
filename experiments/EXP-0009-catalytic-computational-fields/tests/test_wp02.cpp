@@ -216,8 +216,29 @@ static Wp02TestRec run_w0(MetalEngine& metal) {
         }
     }
 
-    // 5. Explicit NaN injection recovery guard on CPU and Metal
+    // 5. Explicit NaN injection recovery guard on CPU and Metal + unclipped raw MSE vs clipped plasticity signal
     {
+        Wp02State sc{};
+        wp02_init(sc, 16, 16, 101, 2026, LAW_R2_PLAST, TW_NORMAL, 0);
+        float pred_v[4] = {-4.0f, 0.0f, 0.0f, 0.0f};
+        float rec_v[4]  = {+2.0f, 0.0f, 0.0f, 0.0f};
+        float prev_v[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        wp02_score_external_prediction(sc, pred_v, rec_v, prev_v);
+        // Raw squared error = (2 - (-4))^2 = 36.0; plasticity signal clipped to +4.0!
+        if (std::abs(sc.wp02_telem.ext_pred_sq_err[0] - 36.0) > 1e-6 ||
+            std::abs(sc.ext_err_receptor[0] - 4.0f) > 1e-6f ||
+            sc.f3.telem.safety_flags != 0) {
+            rec.passed = false;
+            oss << "[FAIL unclipped MSE vs clipped signal sq=" << sc.wp02_telem.ext_pred_sq_err[0]
+                << " sig=" << sc.ext_err_receptor[0] << "] ";
+        }
+        float nan_pred[4] = {std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 0.0f};
+        wp02_score_external_prediction(sc, nan_pred, rec_v, prev_v);
+        if ((sc.f3.telem.safety_flags & kSafetyNonFinite) == 0) {
+            rec.passed = false;
+            oss << "[FAIL nonfinite forecast not flagged] ";
+        }
+
         Wp02State cpu_nan{}, gpu_nan{};
         wp02_init(cpu_nan, 16, 16, 101, 2026, LAW_R2_PLAST, TW_NORMAL, 0);
         cpu_nan.f3.act[0] = std::numeric_limits<float>::quiet_NaN();
@@ -325,20 +346,27 @@ static Wp02TestRec run_w2(MetalEngine& metal) {
     metal.run_wp02_world_ticks(s_r3, 80);
     metal.run_wp02_world_ticks(s_yoked, 80);
 
-    // Cloned frozen-plasticity probe must NOT mutate live state!
+    // Cloned frozen-plasticity probe (on Metal!) must NOT mutate live state and must preserve dR=0!
     Wp02State s_r2_before = s_r2;
-    auto fe = wp02_run_frozen_eval_probe(s_r2, 9999, 60, 4);
+    auto fe = wp02_run_frozen_eval_probe(s_r2, 9999, 60, &metal, true, 4);
     bool no_live_mut = (s_r2.f3.epoch == s_r2_before.f3.epoch && s_r2.f3.theta == s_r2_before.f3.theta &&
                         s_r2.world.tick == s_r2_before.world.tick);
+
+    // Also verify R0 masked frozen probe
+    Wp02State s_r0{};
+    wp02_init(s_r0, 16, 16, 101, 4001, LAW_R0_ORIG_F3, TW_NORMAL, 0);
+    auto fe_r0 = wp02_run_frozen_eval_probe(s_r0, 9999, 20, &metal, true, 4);
 
     double zero_mse = 0.0;
     for (int c = 0; c < 4; ++c) zero_mse += s_r2.wp02_telem.zero_pred_sq_err[c];
     if (wp02_conservation_residual(s_r2) != 0 || wp02_conservation_residual(s_r3) != 0 ||
         wp02_conservation_residual(s_yoked) != 0 || s_r2.wp02_telem.param_updates == 0 ||
         s_r2.wp02_telem.ext_pred_ticks != 80 || zero_mse <= 0.0 ||
-        !no_live_mut || fe.n_ticks != 60 || fe.zero_pred_mse <= 0.0) {
+        !no_live_mut || !fe.probe_valid || fe.probe_conservation_dr != 0 ||
+        !fe_r0.probe_valid || !fe_r0.probe_r0_masked_frozen || fe.n_ticks != 60 || fe.zero_pred_mse <= 0.0) {
         rec.passed = false;
-        oss << "[FAIL W2 ext_pred or frozen_probe no_mut=" << no_live_mut << " ticks=" << s_r2.wp02_telem.ext_pred_ticks << "] ";
+        oss << "[FAIL W2 ext_pred or frozen_probe no_mut=" << no_live_mut << " valid=" << fe.probe_valid
+            << " r0_mask=" << fe_r0.probe_r0_masked_frozen << "] ";
     }
 
     if (rec.passed) {
@@ -385,10 +413,10 @@ static Wp02TestRec run_w3(MetalEngine& metal) {
     for (size_t i = 0; i < base.f3.ops.size(); ++i) if (base.f3.ops[i] != lesion_st.f3.ops[i]) les_diff++;
 
     // Run frozen-plasticity held-out eval probe after perturbations (positive recovery check!)
-    auto fe_sham = wp02_run_frozen_eval_probe(sham, 5500, 240, 4);
-    auto fe_reset = wp02_run_frozen_eval_probe(reset_st, 5500, 240, 4);
-    auto fe_lesion = wp02_run_frozen_eval_probe(lesion_st, 5500, 240, 4);
-    auto fe_zero = wp02_run_frozen_eval_probe(zero_st, 5500, 240, 4);
+    auto fe_sham = wp02_run_frozen_eval_probe(sham, 5500, 240, nullptr, false, 4);
+    auto fe_reset = wp02_run_frozen_eval_probe(reset_st, 5500, 240, nullptr, false, 4);
+    auto fe_lesion = wp02_run_frozen_eval_probe(lesion_st, 5500, 240, nullptr, false, 4);
+    auto fe_zero = wp02_run_frozen_eval_probe(zero_st, 5500, 240, nullptr, false, 4);
 
     // Also verify separate sever_a_to_m and sever_m_to_a perturbation flags
     Wp02State s_am = base, s_ma = base;

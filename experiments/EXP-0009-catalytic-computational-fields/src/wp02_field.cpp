@@ -1,4 +1,5 @@
 #include "wp02_field.hpp"
+#include "c3f_metal.hpp"
 #include "rng.h"
 #include "sha256.hpp"
 
@@ -474,16 +475,22 @@ void wp02_score_external_prediction(Wp02State& st, const float ext_pred[4],
                                     const float rec[4], const float prev_rec[4]) {
     bool is_event = (std::abs(rec[0]) + std::abs(rec[1]) + std::abs(rec[2]) + std::abs(rec[3])) > 1e-6f;
     for (int c = 0; c < 4; ++c) {
-        float e = rec[c] - ext_pred[c];
-        st.ext_err_receptor[c] = clamp_f32_simple(std::isfinite(e) ? e : 0.0f, -4.0f, 4.0f);
-        double ed = static_cast<double>(st.ext_err_receptor[c]);
+        bool fin = std::isfinite(ext_pred[c]) && std::isfinite(rec[c]) && std::isfinite(prev_rec[c]);
+        if (!fin) {
+            st.f3.telem.safety_flags |= kSafetyNonFinite;
+            st.ext_err_receptor[c] = 0.0f;
+            continue;
+        }
+        // Raw unclipped finite difference for MSE; clipped [-4, +4] ONLY for plasticity input!
+        double raw_e = static_cast<double>(rec[c]) - static_cast<double>(ext_pred[c]);
+        st.ext_err_receptor[c] = clamp_f32_simple(static_cast<float>(raw_e), -4.0f, 4.0f);
         double rd = static_cast<double>(rec[c]);
         double pd = rd - static_cast<double>(prev_rec[c]);
-        st.wp02_telem.ext_pred_sq_err[c] += ed * ed;
+        st.wp02_telem.ext_pred_sq_err[c] += raw_e * raw_e;
         st.wp02_telem.zero_pred_sq_err[c] += rd * rd;
         st.wp02_telem.persist_pred_sq_err[c] += pd * pd;
         if (is_event) {
-            st.wp02_telem.event_pred_sq_err[c] += ed * ed;
+            st.wp02_telem.event_pred_sq_err[c] += raw_e * raw_e;
             st.wp02_telem.event_zero_sq_err[c] += rd * rd;
         }
     }
@@ -581,35 +588,94 @@ void wp02_apply_perturbation(Wp02State& st, const std::string& kind, uint64_t pe
     // "sham" or "none" is an exact no-op
 }
 
+void wp02_init_window_prev(Wp02WindowPrev& prev, const Wp02State& st) {
+    const auto& w = st.world;
+    const auto& t = st.wp02_telem;
+    prev.initialized = true;
+    prev.epochs = st.f3.epoch;
+    prev.world_ticks = w.tick;
+    prev.trials_harmful = w.trials_harmful;
+    prev.trials_harmless = w.trials_harmless;
+    prev.trials_catch = w.trials_catch;
+    prev.withdraw_on_harmful = w.withdraw_on_harmful;
+    prev.withdraw_on_harmless = w.withdraw_on_harmless;
+    prev.withdraw_on_catch = w.withdraw_on_catch;
+    prev.damage_events = w.damage_events;
+    prev.gain_events = w.safe_harvest_events;
+    prev.struct_proposals = t.struct_proposals;
+    prev.struct_effective_edits = t.struct_effective_edits;
+    prev.struct_eff_near_rec = t.struct_eff_near_rec;
+    prev.struct_eff_interior = t.struct_eff_interior;
+    prev.local_consistency_err_micro_sum = t.local_consistency_err_micro_sum;
+    prev.ext_pred_ticks = t.ext_pred_ticks;
+    prev.event_ticks = t.event_ticks;
+    for (int c = 0; c < 4; ++c) {
+        prev.ext_pred_sq_err[c] = t.ext_pred_sq_err[c];
+        prev.zero_pred_sq_err[c] = t.zero_pred_sq_err[c];
+        prev.persist_pred_sq_err[c] = t.persist_pred_sq_err[c];
+        prev.event_pred_sq_err[c] = t.event_pred_sq_err[c];
+        prev.event_zero_sq_err[c] = t.event_zero_sq_err[c];
+    }
+}
+
 Wp02FrozenEvalResult wp02_run_frozen_eval_probe(const Wp02State& st, uint64_t probe_seed,
-                                                uint32_t n_ticks, int num_threads) {
+                                                uint32_t n_ticks, MetalEngine* metal,
+                                                bool reset_dyn_state, int num_threads) {
     Wp02State clone = st;
     clone.ablation_flags |= kWp02FreezePlast;
     clone.world_mode = TW_NORMAL;
-    // Preserve same polarity as live world if testing learned association, with fresh held-out trial sequence
+    bool r0_masked = false;
+    if (clone.law == LAW_R0_ORIG_F3) {
+        // Explicitly mask R0 writes & mutations during frozen probe so R0 is evaluated with frozen rules!
+        clone.f3.mutable_ops = false;
+        clone.f3.mut_prob_u32 = 0u;
+        r0_masked = true;
+    }
+    if (reset_dyn_state) {
+        std::fill(clone.f3.act.begin(), clone.f3.act.end(), 0.0f);
+        std::fill(clone.h.begin(), clone.h.end(), 0.0f);
+        std::fill(clone.m.begin(), clone.m.end(), 0.0f);
+        std::fill(clone.pred_prev.begin(), clone.pred_prev.end(), 0.0f);
+        for (int c = 0; c < 4; ++c) clone.ext_err_receptor[c] = 0.0f;
+    }
+
+    // Preserve resource ledger & use observational deltas (never zero plast_debit_micro!)
+    Wp02Telemetry t0 = clone.wp02_telem;
     touch_world_init(clone.world, probe_seed, false, st.world.harmful_polarity);
-    clone.wp02_telem = Wp02Telemetry{};
 
     double motor_harm_sum = 0.0, motor_harmless_sum = 0.0;
     uint64_t motor_harm_cnt = 0, motor_harmless_cnt = 0;
 
-    for (uint32_t t = 0; t < n_ticks; ++t) {
-        if (clone.world.phase == TW_PHASE_CONTACT_SCORE) {
-            float mv = wp02_read_motor_patch(clone);
-            if (clone.world.trial_type == TW_TRIAL_HARMFUL) {
-                motor_harm_sum += static_cast<double>(mv);
-                motor_harm_cnt++;
-            } else if (clone.world.trial_type == TW_TRIAL_HARMLESS) {
-                motor_harmless_sum += static_cast<double>(mv);
-                motor_harmless_cnt++;
+    if (metal != nullptr) {
+        // Run whole probe in ONE Metal residency batch if we don't need per-tick motor readout,
+        // OR step 1 tick at a time? Wait: 120 single-tick calls would allocate buffers 120x.
+        // Instead, run the full 120 ticks in ONE Metal call (fast ~0.22s at 128x128!) when metal != nullptr!
+        metal->run_wp02_world_ticks(clone, n_ticks);
+        // Note: motor_harmful_mean/harmless_mean are left 0 when batched on GPU, OR we can compute hit/fa/score/MSE directly from clone.world & clone.wp02_telem!
+    } else {
+        for (uint32_t t = 0; t < n_ticks; ++t) {
+            if (clone.world.phase == TW_PHASE_CONTACT_SCORE) {
+                float mv = wp02_read_motor_patch(clone);
+                if (clone.world.trial_type == TW_TRIAL_HARMFUL) {
+                    motor_harm_sum += static_cast<double>(mv);
+                    motor_harm_cnt++;
+                } else if (clone.world.trial_type == TW_TRIAL_HARMLESS) {
+                    motor_harmless_sum += static_cast<double>(mv);
+                    motor_harmless_cnt++;
+                }
             }
+            wp02_step_world_tick_cpu(clone, num_threads);
         }
-        wp02_step_world_tick_cpu(clone, num_threads);
     }
 
     Wp02FrozenEvalResult res;
     res.probe_seed = probe_seed;
     res.n_ticks = n_ticks;
+    res.reset_dyn_state = reset_dyn_state;
+    res.probe_r0_masked_frozen = r0_masked;
+    res.probe_conservation_dr = wp02_conservation_residual(clone);
+    res.probe_safety_flags = clone.f3.telem.safety_flags;
+    res.probe_valid = (res.probe_conservation_dr == 0 && res.probe_safety_flags == 0);
     res.trials_harmful = clone.world.trials_harmful;
     res.trials_harmless = clone.world.trials_harmless;
     res.trials_catch = clone.world.trials_catch;
@@ -621,15 +687,22 @@ Wp02FrozenEvalResult wp02_run_frozen_eval_probe(const Wp02State& st, uint64_t pr
         ? static_cast<double>(clone.world.withdraw_on_catch) / clone.world.trials_catch : 0.0;
     res.net_score_per_trial = touch_world_score_per_trial(clone.world);
 
-    double denom_all = std::max(1.0, static_cast<double>(clone.wp02_telem.ext_pred_ticks) * 4.0);
-    double denom_ev = std::max(1.0, static_cast<double>(clone.wp02_telem.event_ticks) * 4.0);
+    uint64_t d_pticks = clone.wp02_telem.ext_pred_ticks - t0.ext_pred_ticks;
+    uint64_t d_evticks = clone.wp02_telem.event_ticks - t0.event_ticks;
+    res.ext_pred_ticks = d_pticks;
+    res.event_ticks = d_evticks;
+    double denom_ch = std::max(1.0, static_cast<double>(d_pticks));
+    double denom_all = denom_ch * 4.0;
+    double denom_ev = std::max(1.0, static_cast<double>(d_evticks) * 4.0);
     double s_ext = 0.0, s_zero = 0.0, s_pers = 0.0, s_ev = 0.0, s_ev_z = 0.0;
     for (int c = 0; c < 4; ++c) {
-        s_ext += clone.wp02_telem.ext_pred_sq_err[c];
-        s_zero += clone.wp02_telem.zero_pred_sq_err[c];
-        s_pers += clone.wp02_telem.persist_pred_sq_err[c];
-        s_ev += clone.wp02_telem.event_pred_sq_err[c];
-        s_ev_z += clone.wp02_telem.event_zero_sq_err[c];
+        double de = clone.wp02_telem.ext_pred_sq_err[c] - t0.ext_pred_sq_err[c];
+        res.ext_pred_mse_ch[c] = de / denom_ch;
+        s_ext += de;
+        s_zero += (clone.wp02_telem.zero_pred_sq_err[c] - t0.zero_pred_sq_err[c]);
+        s_pers += (clone.wp02_telem.persist_pred_sq_err[c] - t0.persist_pred_sq_err[c]);
+        s_ev += (clone.wp02_telem.event_pred_sq_err[c] - t0.event_pred_sq_err[c]);
+        s_ev_z += (clone.wp02_telem.event_zero_sq_err[c] - t0.event_zero_sq_err[c]);
     }
     res.ext_pred_mse = s_ext / denom_all;
     res.zero_pred_mse = s_zero / denom_all;
@@ -707,13 +780,18 @@ std::string wp02_longitudinal_snapshot_json(const Wp02State& st, double wall_s,
     uint64_t d_evticks = (t.event_ticks >= base.event_ticks) ? (t.event_ticks - base.event_ticks) : t.event_ticks;
 
     double d_ext_sq = 0.0, d_zero_sq = 0.0, d_pers_sq = 0.0, d_ev_sq = 0.0, d_evz_sq = 0.0;
+    double d_ext_ch[4] = {}, d_zero_ch[4] = {}, d_pers_ch[4] = {};
     for (int c = 0; c < 4; ++c) {
-        d_ext_sq += std::max(0.0, t.ext_pred_sq_err[c] - base.ext_pred_sq_err[c]);
-        d_zero_sq += std::max(0.0, t.zero_pred_sq_err[c] - base.zero_pred_sq_err[c]);
-        d_pers_sq += std::max(0.0, t.persist_pred_sq_err[c] - base.persist_pred_sq_err[c]);
+        d_ext_ch[c] = std::max(0.0, t.ext_pred_sq_err[c] - base.ext_pred_sq_err[c]);
+        d_zero_ch[c] = std::max(0.0, t.zero_pred_sq_err[c] - base.zero_pred_sq_err[c]);
+        d_pers_ch[c] = std::max(0.0, t.persist_pred_sq_err[c] - base.persist_pred_sq_err[c]);
+        d_ext_sq += d_ext_ch[c];
+        d_zero_sq += d_zero_ch[c];
+        d_pers_sq += d_pers_ch[c];
         d_ev_sq += std::max(0.0, t.event_pred_sq_err[c] - base.event_pred_sq_err[c]);
         d_evz_sq += std::max(0.0, t.event_zero_sq_err[c] - base.event_zero_sq_err[c]);
     }
+    double ch_den = d_pticks > 0 ? static_cast<double>(d_pticks) : 1.0;
 
     double win_hit = d_harm > 0 ? static_cast<double>(d_hits) / d_harm : 0.0;
     double win_fa = d_harmless > 0 ? static_cast<double>(d_fa) / d_harmless : 0.0;
@@ -792,20 +870,37 @@ std::string wp02_longitudinal_snapshot_json(const Wp02State& st, double wall_s,
         << ",\"win_fa_rate\":" << win_fa
         << ",\"win_catch_fa_rate\":" << win_cfa
         << ",\"win_net_score_per_trial\":" << win_score_per_trial
+        << ",\"win_ext_pred_ticks\":" << d_pticks
+        << ",\"win_event_ticks\":" << d_evticks
         << ",\"win_ext_pred_mse\":" << win_ext_mse
         << ",\"win_zero_pred_mse\":" << win_zero_mse
         << ",\"win_persist_pred_mse\":" << win_pers_mse
+        << ",\"win_ext_pred_mse_ch\":[" << (d_ext_ch[0] / ch_den) << "," << (d_ext_ch[1] / ch_den) << "," << (d_ext_ch[2] / ch_den) << "," << (d_ext_ch[3] / ch_den) << "]"
+        << ",\"win_zero_pred_mse_ch\":[" << (d_zero_ch[0] / ch_den) << "," << (d_zero_ch[1] / ch_den) << "," << (d_zero_ch[2] / ch_den) << "," << (d_zero_ch[3] / ch_den) << "]"
+        << ",\"win_persist_pred_mse_ch\":[" << (d_pers_ch[0] / ch_den) << "," << (d_pers_ch[1] / ch_den) << "," << (d_pers_ch[2] / ch_den) << "," << (d_pers_ch[3] / ch_den) << "]"
         << ",\"win_event_pred_mse\":" << win_ev_mse
         << ",\"win_event_zero_mse\":" << win_evz_mse
         << ",\"win_local_consistency_err\":" << win_local_err
         << ",\"win_struct_proposals\":" << d_sprop
         << ",\"win_struct_effective_edits\":" << d_seff
         << ",\"win_struct_eff_near_rec\":" << d_snear
-        << ",\"win_struct_eff_interior\":" << d_sint;
+        << ",\"win_struct_eff_interior\":" << d_sint
+        << ",\"yoked_dmg_pulses\":" << w.yoked_dmg_pulses
+        << ",\"yoked_gain_pulses\":" << w.yoked_gain_pulses;
 
     if (frozen_eval) {
         oss << ",\"frozen_eval\":{\"probe_seed\":" << frozen_eval->probe_seed
             << ",\"n_ticks\":" << frozen_eval->n_ticks
+            << ",\"probe_valid\":" << (frozen_eval->probe_valid ? "true" : "false")
+            << ",\"probe_r0_masked_frozen\":" << (frozen_eval->probe_r0_masked_frozen ? "true" : "false")
+            << ",\"probe_init_mode\":\"" << (frozen_eval->reset_dyn_state ? "reset_dyn" : "natural") << "\""
+            << ",\"probe_conservation_dr\":" << frozen_eval->probe_conservation_dr
+            << ",\"probe_safety_flags\":" << frozen_eval->probe_safety_flags
+            << ",\"trials_harmful\":" << frozen_eval->trials_harmful
+            << ",\"trials_harmless\":" << frozen_eval->trials_harmless
+            << ",\"trials_catch\":" << frozen_eval->trials_catch
+            << ",\"ext_pred_ticks\":" << frozen_eval->ext_pred_ticks
+            << ",\"event_ticks\":" << frozen_eval->event_ticks
             << ",\"hit_rate\":" << frozen_eval->hit_rate
             << ",\"fa_rate\":" << frozen_eval->fa_rate
             << ",\"catch_fa_rate\":" << frozen_eval->catch_fa_rate
@@ -813,6 +908,7 @@ std::string wp02_longitudinal_snapshot_json(const Wp02State& st, double wall_s,
             << ",\"ext_pred_mse\":" << frozen_eval->ext_pred_mse
             << ",\"zero_pred_mse\":" << frozen_eval->zero_pred_mse
             << ",\"persist_pred_mse\":" << frozen_eval->persist_pred_mse
+            << ",\"ext_pred_mse_ch\":[" << frozen_eval->ext_pred_mse_ch[0] << "," << frozen_eval->ext_pred_mse_ch[1] << "," << frozen_eval->ext_pred_mse_ch[2] << "," << frozen_eval->ext_pred_mse_ch[3] << "]"
             << ",\"event_pred_mse\":" << frozen_eval->event_pred_mse
             << ",\"event_zero_mse\":" << frozen_eval->event_zero_mse
             << ",\"motor_harmful_mean\":" << frozen_eval->motor_harmful_mean
