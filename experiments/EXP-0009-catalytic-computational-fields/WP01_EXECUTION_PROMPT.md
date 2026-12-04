@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **2026-12-03 owner-directed development amendment:** [WP02_ACTIVITY_FIELD.md](WP02_ACTIVITY_FIELD.md) and [WP02_EXECUTION_PROMPT.md](WP02_EXECUTION_PROMPT.md) now govern the next implementation and review on PR #28. Do not launch either lengthy WP-01 or WP-02 campaign or the full K2 pilot until the new pre-execution review and explicit owner release. The Rev 3 WP-01 laws, tests and manifest below remain historical/reference contracts, not instructions to overwrite or discard. Prior conditional launch approval is superseded for this assignment.
+
 # WP-01 Autonomous Execution Prompt (FUTURE — REQUIRES SEPARATE OWNER AUTHORIZATION)
 
 > [!CAUTION]
