@@ -1,0 +1,134 @@
+schema_version: 1
+experiment: EXP-0010
+work_package: WP01-A
+status: completed_ready_to_merge_mixed_primary_plus_l46_lead
+scope:
+  - A0_instrumentation
+  - A1_causal_mechanism
+charter_commit_basis: 03509a6
+main_commit_basis: 5124dd9
+
+host:
+  platform: Apple_M5_Pro_64GB
+  cpu_cores: 18
+  gpu_cores: 20
+  mem_bytes: 68719476736
+  mlx_version: "0.32.4"
+  mlx_lm_version: "0.32.2"
+  batch_size: 1  # Locked to 1: eliminates BF16 GEMM/GEMV batch drift and padding contamination
+  concurrent_heavy_workloads_max: 1
+  cached_models_only: true
+  downloads_allowed: false
+
+models:
+  small_baseline:
+    alias: qwen3_0.6b
+    cache_dir: models--Qwen--Qwen3-0.6B
+    snapshot_id: c1899de289a04d12100db370d81485cdf75e47ca
+    architecture: qwen3_pure
+    layers: 28
+    hidden_dim: 1024
+    quantized: false
+    role: instrumentation_baseline_and_low_competence_comparator
+  primary_hybrid:
+    alias: qwen3_5_9b_4bit
+    cache_dir: models--mlx-community--Qwen3.5-9B-MLX-4bit
+    snapshot_id: 938d8919941c6e7efd3c7150eff7fe9d12afa631
+    architecture: qwen3_5_hybrid
+    layers: 32
+    layer_types:
+      linear_attention: 24
+      full_attention: 8
+    hidden_dim: 4096
+    quantized: true
+    quantization_bits: 4
+    role: primary_causal_extraction_target
+  escalation_large:
+    alias: qwen3_5_27b_4bit
+    cache_dir: models--mlx-community--Qwen3.5-27B-4bit
+    snapshot_id: 45797d2985a12c55e6473686e9ea91b95e959553
+    architecture: qwen3_5_hybrid
+    layers: 64
+    layer_types:
+      linear_attention: 48
+      full_attention: 16
+    hidden_dim: 5120
+    quantized: true
+    quantization_bits: 4
+    role: conditional_scale_confirmation_if_budget_permits
+
+relation_family:
+  name: context_dependent_push_affordance
+  format: chat_template_enable_thinking_false
+  answer_tokens:
+    positive: "move"
+    negative: "stay"
+  dataset_seed: 20261204
+  splits:
+    discovery:
+      entities_movable: 8
+      entities_fixed: 8
+      templates: 4
+      pairs_target_swap: 64
+      pairs_constraint_flip: 64
+      total_pairs: 128
+    dev:
+      entities_movable: 4
+      entities_fixed: 4
+      templates: 2
+      pairs_target_swap: 32
+      pairs_constraint_flip: 32
+      total_pairs: 64
+    confirmation:
+      entities_movable: 6
+      entities_fixed: 6
+      templates: 3
+      pairs_target_swap: 48
+      pairs_constraint_flip: 48
+      pairs_compositional_negation: 24
+      total_pairs: 120
+    unrelated_specificity:
+      prompts: 32
+
+a1_protocol:
+  teacher_competence_gate:
+    min_dev_accuracy: 0.80
+    min_mean_target_mass: 0.70
+    chance_rate: 0.50
+    action_on_fail: report_as_low_competence_comparator_do_not_condition_confirmation_on_success
+  sites_swept_in_discovery:
+    - resid_post
+    - attn_out
+    - mlp_out
+  token_positions_swept:
+    - final_decision_pos  # -1
+    - target_entity_end_pos
+    - constraint_clause_end_pos
+  subspace_ranks_swept_on_dev: [1, 2, 4, 8, 16, 32, full]
+  dose_response_alphas: [-1.0, 0.0, 0.5, 1.0, 2.0]
+  required_controls:
+    - noop_hook
+    - teacher_competence
+    - matched_minimal_pairs
+    - random_norm_site
+    - shuffled_donor
+    - unrelated_behavior
+    - heldout_confirmation
+  confirmation_practical_thresholds:
+    min_normalized_recovery: 0.30
+    min_flip_margin_over_controls: 0.25
+    ci_level: 0.95
+    ci_method: paired_cluster_bootstrap_2000_resamples_by_entity_pair
+    max_unrelated_accuracy_drop: 0.05
+    max_unrelated_target_token_prob_shift: 0.05
+
+budget_proposed:
+  total_wall_minutes_max: 120
+  compute_minutes_max: 90
+  a0_instrumentation_minutes_actual: 0.2
+  a1_planned_compute_breakdown_minutes:
+    qwen3_0.6b_full_a1: 4
+    qwen3_5_9b_4bit_discovery_dev_confirmation: 35
+    qwen3_5_27b_4bit_conditional_confirmation: 30
+    analysis_and_reporting_reserve: 30
+  external_artifact_root: "~/c3f_artifacts/exp0010_wp01_a/"

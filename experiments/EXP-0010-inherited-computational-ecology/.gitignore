@@ -1,0 +1,12 @@
+# EXP-0010 local bulk artifacts (never commit)
+__pycache__/
+*.pyc
+*.pyo
+*.npz
+*.npy
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.log
+.DS_Store

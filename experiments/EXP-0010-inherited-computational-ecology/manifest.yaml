@@ -1,0 +1,46 @@
+schema_version: 1
+experiment: EXP-0010
+title: Inherited Computational Ecology
+status: charter_draft_awaiting_owner
+predecessor:
+  pr: 28
+  reviewed_sha: 3a87def4b4c3d0ecfe14407789e66bc8e0c29a52
+tracks:
+  A:
+    priority: first
+    objective: causal_mechanistic_inheritance
+    independent_of: B
+  B:
+    priority: parallel_design_sequential_compute
+    objective: adaptive_computational_law_and_ecology_discovery
+    independent_of: A
+  C:
+    priority: conditional_integration
+    depends_on_evidence_from: [A, B]
+wp01_a:
+  status: proposed_not_released
+  scope: [A0_instrumentation, A1_causal_mechanism]
+  primary_relation_families: 1
+  wall_hours_max_proposed: 2
+  compute_minutes_max_proposed: 90
+  instrumentation_minutes_target: 15
+  release_requires: [owner_authorization, focused_design_review]
+  required_controls: [noop_hook, teacher_competence, matched_minimal_pairs, random_norm_site, shuffled_donor, unrelated_behavior, heldout_confirmation]
+  deliverable: reproducible_causal_test_positive_or_negative
+host:
+  primary: Apple_M5_Pro_64GB
+  actual_inventory_required: true
+  cached_models_only: true
+  heavy_workloads_concurrent_max: 1
+  paid_cloud_allowed: false
+  downloads_allowed: false
+principles:
+  runtime_llm_in_field: false
+  global_external_field_optimizer: false
+  external_law_explorer_between_trials: true
+  fixed_law_within_trial_except_declared_mutable_state: true
+  negative_results_retained: true
+  discovery_confirmation_separate: true
+  long_campaign_requires_owner_release: true
+  merge_requires_owner_or_pi_release: true
+  no_claim_of_subjective_experience: true
