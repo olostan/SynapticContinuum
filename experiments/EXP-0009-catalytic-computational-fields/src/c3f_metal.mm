@@ -454,17 +454,25 @@ struct alignas(16) Wp02ParamsGPU {
     uint32_t seed_hi;
     uint32_t ablation_flags;
     uint32_t r3_base_mut_u32;
+    float ext_err_receptor[4];
 };
+
+static constexpr uint32_t kWp02CntStride = 20u;
 
 void MetalEngine::run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, uint32_t tg_size_req) {
     if (num_world_ticks == 0) return;
     if (st.law == LAW_R0_ORIG_F3) {
-        // R0 uses exact WP-01 F3 kernel + world ticks
+        // R0 uses exact WP-01 F3 kernel + world ticks + external sensory forecast scoring
         for (uint64_t t = 0; t < num_world_ticks; ++t) {
+            float ext_pred[4] = {};
+            wp02_read_receptor_pred_patch(st, ext_pred);
             wp02_commit_predictions(st);
+            float prev_rec[4];
+            for (int c = 0; c < 4; ++c) prev_rec[c] = st.world.last_rec[c];
             float motor = wp02_read_motor_patch(st);
             float rec[4] = {};
             touch_world_step(st.world, motor, st.world_mode, rec);
+            wp02_score_external_prediction(st, ext_pred, rec, prev_rec);
             wp02_inject_receptor_patch(st, rec);
             run_f3_epochs(st.f3, st.epochs_per_world_tick, st.epochs_per_world_tick, -1, tg_size_req);
             st.wp02_telem.world_ticks++;
@@ -478,7 +486,7 @@ void MetalEngine::run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, 
         const uint32_t max_tg = std::min<uint32_t>(256u, static_cast<uint32_t>([impl_->pso_wp02_cell maxTotalThreadsPerThreadgroup]));
         const uint32_t tg_size = std::clamp<uint32_t>(tg_size_req, 1u, max_tg);
         const uint32_t num_tgs_cell = (n_cells + tg_size - 1) / tg_size;
-        const size_t counter_elems = static_cast<size_t>(num_tgs_cell) * 16u;
+        const size_t counter_elems = static_cast<size_t>(num_tgs_cell) * kWp02CntStride;
 
         // Keep ALL WP-02 state resident in unified shared buffers across the entire num_world_ticks call!
         id<MTLBuffer> buf_act = [impl_->device newBufferWithBytes:f3.act.data() length:f3.act.size() * sizeof(float) options:MTLResourceStorageModeShared];
@@ -510,7 +518,19 @@ void MetalEngine::run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, 
         uint32_t mx = std::min(st.motor_col_x, f3.grid_w - 1);
 
         for (uint64_t wt = 0; wt < num_world_ticks; ++wt) {
-            // 1. Commit predictions pred_prev = a[8..11] directly in shared memory BEFORE world observation
+            // 1. Commit receptor external forecast + interior pred_prev BEFORE world observation
+            double ep_sum[4] = {};
+            uint32_t ep_cnt = 0;
+            for (uint32_t y = y0; y < y1; ++y) {
+                const float* a = act_ptr + (y * f3.grid_w) * 16;
+                for (int c = 0; c < 4; ++c) {
+                    if (std::isfinite(a[8 + c])) ep_sum[c] += static_cast<double>(a[8 + c]);
+                }
+                ep_cnt++;
+            }
+            float ext_pred[4] = {};
+            for (int c = 0; c < 4; ++c) ext_pred[c] = ep_cnt > 0 ? static_cast<float>(ep_sum[c] / ep_cnt) : 0.0f;
+
             for (uint32_t c = 0; c < n_cells; ++c) {
                 pred_ptr[c * 4 + 0] = act_ptr[c * 16 + 8];
                 pred_ptr[c * 4 + 1] = act_ptr[c * 16 + 9];
@@ -519,15 +539,22 @@ void MetalEngine::run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, 
             }
 
             // 2. Read motor patch & step isolated TouchWorld
+            float prev_rec[4];
+            for (int c = 0; c < 4; ++c) prev_rec[c] = st.world.last_rec[c];
+
             double msum = 0.0;
             uint32_t mcnt = 0;
             for (uint32_t y = y0; y < y1; ++y) {
-                msum += static_cast<double>(act_ptr[(y * f3.grid_w + mx) * 16 + 4]);
+                float mv = act_ptr[(y * f3.grid_w + mx) * 16 + 4];
+                if (std::isfinite(mv)) msum += static_cast<double>(mv);
                 mcnt++;
             }
             float motor = mcnt > 0 ? static_cast<float>(msum / mcnt) : 0.0f;
             float rec[4] = {};
             touch_world_step(st.world, motor, st.world_mode, rec);
+
+            // 2b. Score actual external sensory forecast against raw transducer rec[0..3]
+            wp02_score_external_prediction(st, ext_pred, rec, prev_rec);
 
             // 3. Additive bounded receptor injection at x=0
             for (uint32_t y = y0; y < y1; ++y) {
@@ -561,6 +588,7 @@ void MetalEngine::run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, 
                 gp.seed_hi = static_cast<uint32_t>(f3.seed >> 32);
                 gp.ablation_flags = st.ablation_flags;
                 gp.r3_base_mut_u32 = st.r3_base_mut_u32;
+                for (int c = 0; c < 4; ++c) gp.ext_err_receptor[c] = st.ext_err_receptor[c];
 
                 if (np > 0) {
                     [enc setComputePipelineState:impl_->pso_wp02_pair];
@@ -604,7 +632,7 @@ void MetalEngine::run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, 
 
         // Reduce 64-bit TG counters once at end of multi-tick batch
         for (uint32_t tg = 0; tg < num_tgs_cell; ++tg) {
-            const uint64_t* row = cnt_ptr + static_cast<size_t>(tg) * 16u;
+            const uint64_t* row = cnt_ptr + static_cast<size_t>(tg) * kWp02CntStride;
             f3.telem.r_debit += row[0];
             f3.telem.r_dissip += row[1];
             f3.telem.r_inflow += row[2];
@@ -614,10 +642,15 @@ void MetalEngine::run_wp02_world_ticks(Wp02State& st, uint64_t num_world_ticks, 
             f3.telem.proj_lr_ops += row[6];
             f3.telem.safety_flags |= row[7];
             st.wp02_telem.param_updates += row[8];
-            st.wp02_telem.struct_edits += row[9];
+            st.wp02_telem.struct_proposals += row[9];
             st.wp02_telem.plast_debit_micro += row[10];
-            st.wp02_telem.pred_err_micro_sum += row[11];
+            st.wp02_telem.local_consistency_err_micro_sum += row[11];
             st.wp02_telem.quiet_cell_samples += row[12];
+            st.wp02_telem.struct_effective_edits += row[13];
+            st.wp02_telem.struct_noop_edits += row[14];
+            st.wp02_telem.struct_eff_near_rec += row[15];
+            st.wp02_telem.struct_eff_interior += row[16];
+            f3.telem.safety_flags |= row[17];
         }
 
         std::memcpy(f3.act.data(), [buf_act contents], f3.act.size() * sizeof(float));

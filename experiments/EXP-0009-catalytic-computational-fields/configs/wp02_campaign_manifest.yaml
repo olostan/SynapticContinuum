@@ -1,9 +1,9 @@
 # EXP-0009 (C3-F) WP-02 Proposed Campaign Manifest — Activity-Dependent Computational Fields
 # STATUS: PROPOSED FOR PRE-EXECUTION CODE REVIEW (DO NOT LAUNCH WITHOUT EXPLICIT OWNER RELEASE)
-schema_version: 4
+schema_version: 5
 experiment: EXP-0009
 work_package: WP-02
-law_version: wp02_v1
+law_version: wp02_v2
 status: PROPOSED_AWAITING_REVIEW
 branch: experiment/exp-0009-c3f-wp01
 
@@ -19,13 +19,15 @@ provenance:
 wp01_retention_and_deferral:
   retained_in_wp02_budget:
     - D_F1_CUBFF_REF (seed 101 x 45m, exact upstream BFF reference on 18-thread CPU)
-    - D_R0_F3_ORIG (seed 101 x 45m, exact original WP-01 F3 law on Metal)
+    - D_R0_F3_ORIG (seed 101 x 27m, exact original WP-01 F3 law on Metal, 256x256)
+    - B_R0_WORLD (seed 101 x 6m, exact original F3 law coupled to TouchWorld at matched 128x128)
   deferred_to_separate_slot_if_needed:
     - D2_F1_SP (2D spatial BFF), B1_F1_INIT, B3_F1_MU0, B4_F1_NOMIG, WP-01 I1..I3, multi-seed D1/R0
   claims_available_from_wp02:
-    - Activity-dependent parametric (R2) and structural (R3) plasticity vs R0, frozen R1, fixed-gain R1, band-matched R3_YOKED, and yoked-outcome world controls
-    - Dynamic functional stability under sham, activity reset, targeted corridor lesion, and modulation/plasticity ablations
-    - Single-seed 45m reference comparison to upstream BFF and original F3
+    - Activity-dependent channel-aligned parametric plasticity (R2) and slow/fast structural edits (R3_SLOW vs R3_FAST) vs frozen R1, matched embodied R0_WORLD, approximate band-calibrated R3_YOKED, and incidence-matched yoked-outcome world controls
+    - Actual external sensory forecast MSE vs zero-forecast and persistence baselines, plus cloned frozen-plasticity held-out eval probes
+    - Dynamic functional stability under sham, activity reset, targeted corridor lesion, and separated A->M vs M->A modulation ablations
+    - Single-seed reference comparison to upstream BFF (45m) and original F3 (27m)
   claims_unavailable_without_separate_wp01_run:
     - Spatial vs non-spatial F1 (D2_F1_SP), F1 migration/mutation ablations, multi-seed variance of D1/R0
 
@@ -74,6 +76,7 @@ budget:
 
 track_b_arms:
   # ---- Broad & Matched Controls (54 min / 15%) ----
+  # Longer horizons (18m on s101) match the primary comparison window; includes matched 128x128 embodied R0_WORLD!
   - id: B_R1_FROZEN
     phase: broad_and_controls
     substrate: WP02
@@ -81,9 +84,11 @@ track_b_arms:
     world_mode: normal
     ablation_flags: 0
     n_cells: 16384
-    seeds: [101, 103, 107]
-    minutes_per_root: 6.0
-    wall_minutes: 18
+    deep_seeds: [101]
+    deep_minutes_per_root: 18.0
+    replicate_seeds: [103]
+    replicate_minutes_per_root: 6.0
+    wall_minutes: 24
 
   - id: B_R3_YOKED
     phase: broad_and_controls
@@ -91,28 +96,30 @@ track_b_arms:
     law: R3_YOKED
     world_mode: normal
     ablation_flags: 0
+    r3_mut_prob: 0.000003814697265625   # 1/262144 per epoch (matches D_R3_STRUCT_SLOW)
     n_cells: 16384
-    seeds: [101, 103, 107]
-    minutes_per_root: 6.0
+    seeds: [101]
+    minutes_per_root: 18.0
     wall_minutes: 18
+
+  - id: B_R0_WORLD
+    phase: broad_and_controls
+    substrate: WP02
+    law: R0
+    world_mode: normal
+    ablation_flags: 0
+    n_cells: 16384                      # Matched 128x128 embodied R0 comparator
+    seeds: [101]
+    minutes_per_root: 6.0
+    wall_minutes: 6
 
   - id: B_A2_YOKED_WORLD
     phase: broad_and_controls
     substrate: WP02
     law: R3
-    world_mode: yoked
+    world_mode: yoked                   # Incidence-matched (45% dmg / 45% gain / 10% silent) cue-decoupled control
     ablation_flags: 0
-    n_cells: 16384
-    seeds: [101, 103]
-    minutes_per_root: 6.0
-    wall_minutes: 12
-
-  - id: B_R1_FIXED_GAIN
-    phase: broad_and_controls
-    substrate: WP02
-    law: R2
-    world_mode: normal
-    ablation_flags: 1   # kWp02ClampM (fixed neutral modulation)
+    r3_mut_prob: 0.000003814697265625   # 1/262144 per epoch
     n_cells: 16384
     seeds: [101]
     minutes_per_root: 6.0
@@ -137,8 +144,8 @@ track_b_arms:
     n_cells: 65536
     mutation_prob: 0.000244140625
     deep_seeds: [101]
-    deep_minutes_per_root: 45.0
-    wall_minutes: 45
+    deep_minutes_per_root: 27.0
+    wall_minutes: 27
 
   - id: D_R2_PLAST
     phase: protected_deep_lifetimes
@@ -154,12 +161,13 @@ track_b_arms:
     replicate_minutes_per_root: 18.0
     wall_minutes: 81
 
-  - id: D_R3_STRUCT
+  - id: D_R3_STRUCT_SLOW
     phase: protected_deep_lifetimes
     substrate: WP02
     law: R3
     world_mode: normal
     ablation_flags: 0
+    r3_mut_prob: 0.000003814697265625   # 1/262144 per epoch (~1/16384 per world tick; slow consolidation timescale)
     n_cells: 16384
     deep_seeds: [101]
     deep_minutes_per_root: 45.0
@@ -168,14 +176,26 @@ track_b_arms:
     replicate_minutes_per_root: 18.0
     wall_minutes: 81
 
-  # ---- Dynamic Functional Stability Perturbations & Causal Modulation Ablations (54 min / 15%) ----
+  - id: D_R3_STRUCT_FAST
+    phase: protected_deep_lifetimes
+    substrate: WP02
+    law: R3
+    world_mode: normal
+    ablation_flags: 0
+    r3_mut_prob: 0.000244140625         # 1/4096 per epoch (fast timescale comparator)
+    n_cells: 16384
+    deep_seeds: [101]
+    deep_minutes_per_root: 18.0
+    wall_minutes: 18
+
+  # ---- Dynamic Functional Stability Perturbations & Separated Causal Modulation Ablations (54 min / 15%) ----
   - id: I1_RESET_VS_SHAM
     phase: diagnostic_interventions
     substrate: WP02
     n_cells: 16384
     branches:
-      - {source_arm: D_R2_PLAST,  law: R2, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: reset_act, sham_minutes: 4.5, interv_minutes: 4.5}
-      - {source_arm: D_R3_STRUCT, law: R3, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: reset_act, sham_minutes: 4.5, interv_minutes: 4.5}
+      - {source_arm: D_R2_PLAST,       law: R2, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: reset_act, sham_minutes: 4.5, interv_minutes: 4.5}
+      - {source_arm: D_R3_STRUCT_SLOW, law: R3, seed: 101, fixed_checkpoint_minutes: 22.5, r3_mut_prob: 0.000003814697265625, intervention: reset_act, sham_minutes: 4.5, interv_minutes: 4.5}
     wall_minutes: 18
 
   - id: I2_TARGETED_LESION
@@ -183,15 +203,15 @@ track_b_arms:
     substrate: WP02
     n_cells: 16384
     branches:
-      - {source_arm: D_R2_PLAST,  law: R2, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: lesion_corridor, sham_minutes: 4.5, interv_minutes: 4.5}
-      - {source_arm: D_R3_STRUCT, law: R3, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: lesion_corridor, sham_minutes: 4.5, interv_minutes: 4.5}
+      - {source_arm: D_R2_PLAST,       law: R2, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: lesion_corridor, sham_minutes: 4.5, interv_minutes: 4.5}
+      - {source_arm: D_R3_STRUCT_SLOW, law: R3, seed: 101, fixed_checkpoint_minutes: 22.5, r3_mut_prob: 0.000003814697265625, intervention: lesion_corridor, sham_minutes: 4.5, interv_minutes: 4.5}
     wall_minutes: 18
 
-  - id: I3_MOD_SEVER
+  - id: I3_MOD_ABLATION
     phase: diagnostic_interventions
     substrate: WP02
     n_cells: 16384
     branches:
-      - {source_arm: D_R2_PLAST,  law: R2, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: sever_mod, sham_minutes: 4.5, interv_minutes: 4.5}
-      - {source_arm: D_R3_STRUCT, law: R3, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: sever_mod, sham_minutes: 4.5, interv_minutes: 4.5}
+      - {source_arm: D_R2_PLAST,       law: R2, seed: 101, fixed_checkpoint_minutes: 22.5, intervention: sever_a_to_m, sham_minutes: 4.5, interv_minutes: 4.5}
+      - {source_arm: D_R3_STRUCT_SLOW, law: R3, seed: 101, fixed_checkpoint_minutes: 22.5, r3_mut_prob: 0.000003814697265625, intervention: sever_m_to_a, sham_minutes: 4.5, interv_minutes: 4.5}
     wall_minutes: 18

@@ -315,11 +315,12 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
         std::cerr << "Invalid --backend (must be metal or cpu): " << backend << "\n";
         return 10;
     }
-    if (intervention != "none" && intervention != "mu_toggle" &&
+    if (intervention != "none" && intervention != "sham" && intervention != "mu_toggle" &&
         intervention != "spatial_scramble" && intervention != "act_clamp" &&
         intervention != "reset_act" && intervention != "damage_random_10pct" &&
         intervention != "lesion_corridor" && intervention != "freeze_plast" &&
-        intervention != "sever_mod") {
+        intervention != "sever_mod" && intervention != "sever_a_to_m" &&
+        intervention != "sever_m_to_a" && intervention != "clamp_m") {
         std::cerr << "Invalid --intervention whitelist value: " << intervention << "\n";
         return 10;
     }
@@ -628,11 +629,26 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
 
         uint32_t ab_flags = static_cast<uint32_t>(std::stoul(get_arg(argc, argv, "--ablation-flags", "0")));
         uint64_t world_seed = std::stoull(get_arg(argc, argv, "--world-seed", std::to_string(seed + 2000)));
+        double r3_mut_prob = std::stod(get_arg(argc, argv, "--r3-mut-prob", "0.000003814697265625")); // 1/262144 default
+        if (r3_mut_prob < 0.0 || r3_mut_prob > 1.0) {
+            std::cerr << "Out-of-range --r3-mut-prob: " << r3_mut_prob << "\n";
+            return 10;
+        }
+        uint32_t r3_mut_u32 = static_cast<uint32_t>(std::min<double>(std::llround(r3_mut_prob * 4294967296.0), 4294967295.0));
 
         if (!resume_dir.empty()) {
-            CkptExpected exp{};
-            exp.check_seed = true; exp.seed = seed;
-            exp.check_law_sha = true; exp.law_config_sha256 = cfg.config_sha256;
+            Wp02CkptExpected exp{};
+            exp.base.check_shape = true; exp.base.n_cells = n_cells; exp.base.grid_w = side; exp.base.grid_h = side;
+            exp.base.check_seed = true; exp.base.seed = seed;
+            exp.base.check_law_sha = true; exp.base.law_config_sha256 = cfg.config_sha256;
+            exp.check_binary_sha = true; exp.binary_msl_sha256 = msl_sha;
+            exp.check_law = true; exp.law = law;
+            exp.check_world_mode = true; exp.world_mode = wm;
+            exp.check_world_seed = true; exp.world_seed = world_seed;
+            exp.check_r3_mut = true; exp.r3_base_mut_u32 = r3_mut_u32;
+            if (intervention == "none" || intervention == "sham") {
+                exp.check_ablation_flags = true; exp.ablation_flags = ab_flags;
+            }
             std::string lerr;
             if (!load_wp02_checkpoint(st, resume_dir, exp, &lerr, &start_ckpt_sha)) {
                 std::cerr << "Failed to load WP02 checkpoint from " << resume_dir << ": " << lerr << "\n";
@@ -640,21 +656,22 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
             }
             if (wp02_conservation_residual(st) != 0 || st.f3.telem.safety_flags != 0) return 15;
         } else {
-            wp02_init(st, side, side, seed, world_seed, law, wm, ab_flags);
+            wp02_init(st, side, side, seed, world_seed, law, wm, ab_flags, r3_mut_u32);
         }
 
-        if (intervention != "none") {
+        if (intervention != "none" && intervention != "sham") {
             wp02_apply_perturbation(st, intervention, st.f3.seed ^ 0x7F4A7C15ULL);
         }
 
-        std::vector<uint32_t> ref_ops = st.f3.ops;
-        std::vector<float> ref_theta = st.f3.theta;
+        Wp02WindowPrev win_prev{};
         uint64_t start_ep = st.f3.epoch;
         uint64_t start_wt = st.world.tick;
         uint64_t next_agg = (agg_interval > 0) ? ((st.f3.epoch / agg_interval + 1) * agg_interval) : UINT64_MAX;
+        uint64_t next_causal = (causal_interval > 0) ? ((st.f3.epoch / causal_interval + 1) * causal_interval) : UINT64_MAX;
 
         if (ts_ofs.is_open() && start_ep == 0) {
-            ts_ofs << wp02_longitudinal_snapshot_json(st, 0.0, &ref_ops, &ref_theta) << "\n";
+            auto fe0 = wp02_run_frozen_eval_probe(st, st.world.world_seed ^ 0x55AA55AAULL, 120, std::min(4, cpu_threads));
+            ts_ofs << wp02_longitudinal_snapshot_json(st, 0.0, &win_prev, &fe0) << "\n";
             ts_ofs.flush();
         }
 
@@ -676,15 +693,23 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
             if (last_dr != 0 || st.f3.telem.safety_flags != 0) { numeric_invalid = true; break; }
 
             if (ts_ofs.is_open() && st.f3.epoch >= next_agg) {
+                bool do_fe = (st.f3.epoch >= next_causal);
                 double w = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-                ts_ofs << wp02_longitudinal_snapshot_json(st, w, &ref_ops, &ref_theta) << "\n";
+                if (do_fe) {
+                    auto fe = wp02_run_frozen_eval_probe(st, st.world.world_seed ^ 0x55AA55AAULL ^ (st.f3.epoch & 0xFFFFULL), 120, std::min(4, cpu_threads));
+                    ts_ofs << wp02_longitudinal_snapshot_json(st, w, &win_prev, &fe) << "\n";
+                    while (next_causal <= st.f3.epoch) next_causal += causal_interval;
+                } else {
+                    ts_ofs << wp02_longitudinal_snapshot_json(st, w, &win_prev, nullptr) << "\n";
+                }
                 ts_ofs.flush();
                 while (next_agg <= st.f3.epoch) next_agg += agg_interval;
             }
         }
         double total_wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         if (ts_ofs.is_open() && !numeric_invalid) {
-            ts_ofs << wp02_longitudinal_snapshot_json(st, total_wall, &ref_ops, &ref_theta) << "\n";
+            auto fe_end = wp02_run_frozen_eval_probe(st, st.world.world_seed ^ 0x55AA55AAULL ^ (st.f3.epoch & 0xFFFFULL), 120, std::min(4, cpu_threads));
+            ts_ofs << wp02_longitudinal_snapshot_json(st, total_wall, &win_prev, &fe_end) << "\n";
             ts_ofs.flush();
         }
 
@@ -698,12 +723,17 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
         if (!summary_json.empty()) {
             std::ofstream ofs(summary_json, std::ios::trunc);
             if (!ofs) return 14;
+            double hit_r = st.world.trials_harmful > 0 ? static_cast<double>(st.world.withdraw_on_harmful) / st.world.trials_harmful : 0.0;
+            double fa_r = st.world.trials_harmless > 0 ? static_cast<double>(st.world.withdraw_on_harmless) / st.world.trials_harmless : 0.0;
+            double cfa_r = st.world.trials_catch > 0 ? static_cast<double>(st.world.withdraw_on_catch) / st.world.trials_catch : 0.0;
             ofs << std::fixed << std::setprecision(6)
                 << "{\n"
                 << "  \"substrate\": \"WP02\",\n"
                 << "  \"law\": \"" << law_s << "\",\n"
                 << "  \"backend\": \"" << backend << "\",\n"
                 << "  \"seed\": " << st.f3.seed << ",\n"
+                << "  \"world_seed\": " << st.world.world_seed << ",\n"
+                << "  \"r3_base_mut_u32\": " << st.r3_base_mut_u32 << ",\n"
                 << "  \"n_cells\": " << st.f3.n_cells << ",\n"
                 << "  \"intervention\": \"" << intervention << "\",\n"
                 << "  \"start_epoch\": " << start_ep << ",\n"
@@ -717,8 +747,16 @@ int run_segment_mode(MetalEngine& metal, const ManifestConfig& cfg, const std::s
                 << "  \"conservation_dr\": " << last_dr << ",\n"
                 << "  \"safety_flags\": " << st.f3.telem.safety_flags << ",\n"
                 << "  \"param_updates\": " << st.wp02_telem.param_updates << ",\n"
-                << "  \"struct_edits\": " << st.wp02_telem.struct_edits << ",\n"
+                << "  \"struct_proposals\": " << st.wp02_telem.struct_proposals << ",\n"
+                << "  \"struct_effective_edits\": " << st.wp02_telem.struct_effective_edits << ",\n"
+                << "  \"struct_noop_edits\": " << st.wp02_telem.struct_noop_edits << ",\n"
+                << "  \"struct_eff_near_rec\": " << st.wp02_telem.struct_eff_near_rec << ",\n"
+                << "  \"struct_eff_interior\": " << st.wp02_telem.struct_eff_interior << ",\n"
+                << "  \"hit_rate\": " << hit_r << ",\n"
+                << "  \"fa_rate\": " << fa_r << ",\n"
+                << "  \"catch_fa_rate\": " << cfa_r << ",\n"
                 << "  \"net_world_score\": " << touch_world_net_score(st.world) << ",\n"
+                << "  \"net_score_per_trial\": " << touch_world_score_per_trial(st.world) << ",\n"
                 << "  \"stop_reason\": \"" << (numeric_invalid ? "invalid_numeric" : "administrative_deadline") << "\"\n"
                 << "}\n";
             if (!ofs) return 14;
@@ -841,12 +879,15 @@ int run_analyze_checkpoint(const ManifestConfig& cfg, int argc, char** argv) {
         return 0;
     } else if (substrate == "WP02") {
         Wp02State st{};
+        Wp02CkptExpected wexp{};
+        wexp.base = exp;
         std::string err, ckpt_sha;
-        if (!load_wp02_checkpoint(st, ckpt_dir, exp, &err, &ckpt_sha)) {
+        if (!load_wp02_checkpoint(st, ckpt_dir, wexp, &err, &ckpt_sha)) {
             std::cerr << "Analyze load_wp02_checkpoint failed: " << err << "\n";
             return 2;
         }
         auto paired = f3_run_paired_encounter_probe(st.f3, std::min(k_sample, 64u), 9007);
+        auto fe = wp02_run_frozen_eval_probe(st, st.world.world_seed ^ 0x9E3779B9ULL, 120, 4);
         std::ofstream ofs(out_json, std::ios::trunc);
         ofs << std::fixed << std::setprecision(6)
             << "{\n"
@@ -856,12 +897,34 @@ int run_analyze_checkpoint(const ManifestConfig& cfg, int argc, char** argv) {
             << "  \"world_tick\": " << st.world.tick << ",\n"
             << "  \"conservation_dr\": " << wp02_conservation_residual(st) << ",\n"
             << "  \"net_world_score\": " << touch_world_net_score(st.world) << ",\n"
+            << "  \"net_score_per_trial\": " << touch_world_score_per_trial(st.world) << ",\n"
             << "  \"trials_harmful\": " << st.world.trials_harmful << ",\n"
             << "  \"trials_harmless\": " << st.world.trials_harmless << ",\n"
+            << "  \"trials_catch\": " << st.world.trials_catch << ",\n"
             << "  \"withdraw_on_harmful\": " << st.world.withdraw_on_harmful << ",\n"
             << "  \"withdraw_on_harmless\": " << st.world.withdraw_on_harmless << ",\n"
+            << "  \"withdraw_on_catch\": " << st.world.withdraw_on_catch << ",\n"
             << "  \"param_updates\": " << st.wp02_telem.param_updates << ",\n"
-            << "  \"struct_edits\": " << st.wp02_telem.struct_edits << ",\n"
+            << "  \"struct_proposals\": " << st.wp02_telem.struct_proposals << ",\n"
+            << "  \"struct_effective_edits\": " << st.wp02_telem.struct_effective_edits << ",\n"
+            << "  \"struct_noop_edits\": " << st.wp02_telem.struct_noop_edits << ",\n"
+            << "  \"struct_eff_near_rec\": " << st.wp02_telem.struct_eff_near_rec << ",\n"
+            << "  \"struct_eff_interior\": " << st.wp02_telem.struct_eff_interior << ",\n"
+            << "  \"frozen_eval\": {\n"
+            << "    \"probe_seed\": " << fe.probe_seed << ",\n"
+            << "    \"n_ticks\": " << fe.n_ticks << ",\n"
+            << "    \"hit_rate\": " << fe.hit_rate << ",\n"
+            << "    \"fa_rate\": " << fe.fa_rate << ",\n"
+            << "    \"catch_fa_rate\": " << fe.catch_fa_rate << ",\n"
+            << "    \"net_score_per_trial\": " << fe.net_score_per_trial << ",\n"
+            << "    \"ext_pred_mse\": " << fe.ext_pred_mse << ",\n"
+            << "    \"zero_pred_mse\": " << fe.zero_pred_mse << ",\n"
+            << "    \"persist_pred_mse\": " << fe.persist_pred_mse << ",\n"
+            << "    \"event_pred_mse\": " << fe.event_pred_mse << ",\n"
+            << "    \"event_zero_mse\": " << fe.event_zero_mse << ",\n"
+            << "    \"motor_harmful_mean\": " << fe.motor_harmful_mean << ",\n"
+            << "    \"motor_harmless_mean\": " << fe.motor_harmless_mean << "\n"
+            << "  },\n"
             << "  \"paired_input_l2_delta\": " << paired.active_vs_zero_input_l2_delta << ",\n"
             << "  \"paired_code_fp_ratio\": " << paired.unique_code_fingerprint_ratio << ",\n"
             << "  \"paired_param_fp_ratio\": " << paired.unique_param_fingerprint_ratio << "\n"

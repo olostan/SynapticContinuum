@@ -54,6 +54,7 @@ class RootTask:
     law: str = "R2"
     world_mode: str = "normal"
     ablation_flags: int = 0
+    r3_mut_prob: float = 1.0 / 262144.0
     intervention: str = "none"
     depends_on_snapshot: Optional[str] = None
     depends_on_sham_task: Optional[str] = None  # interv waits for paired sham to lock exact equal-epoch horizon
@@ -238,6 +239,7 @@ def build_task_list(manifest: Dict, scale_factor: float = 1.0, override_n_cells:
             law = str(arm.get("law", "R2"))
             wmode = str(arm.get("world_mode", "normal"))
             ab_flags = int(arm.get("ablation_flags", 0))
+            r3_mut_prob = float(arm.get("r3_mut_prob", 1.0 / 262144.0))
             if phase == "diagnostic_interventions":
                 for br in arm["branches"]:
                     s = int(br["seed"])
@@ -246,17 +248,18 @@ def build_task_list(manifest: Dict, scale_factor: float = 1.0, override_n_cells:
                     snap_tag = f"{src_arm}_s{s}_{cm:g}m"
                     iv_name = str(br["intervention"])
                     br_law = str(br.get("law", law))
+                    br_r3_mut = float(br.get("r3_mut_prob", r3_mut_prob))
                     sham_id = f"{arm_id}_{src_arm}_s{s}_sham"
                     tasks.append(RootTask(
                         task_id=sham_id, arm_id=arm_id, phase=phase, substrate="WP02", backend=backend,
                         seed=s, n_cells=n_cells, quota_minutes=float(br["sham_minutes"]) * scale_factor,
-                        law=br_law, world_mode=wmode, ablation_flags=ab_flags,
+                        law=br_law, world_mode=wmode, ablation_flags=ab_flags, r3_mut_prob=br_r3_mut,
                         intervention="none", depends_on_snapshot=snap_tag,
                     ))
                     tasks.append(RootTask(
                         task_id=f"{arm_id}_{src_arm}_s{s}_{iv_name}", arm_id=arm_id, phase=phase, substrate="WP02", backend=backend,
                         seed=s, n_cells=n_cells, quota_minutes=float(br["interv_minutes"]) * scale_factor,
-                        law=br_law, world_mode=wmode, ablation_flags=ab_flags,
+                        law=br_law, world_mode=wmode, ablation_flags=ab_flags, r3_mut_prob=br_r3_mut,
                         intervention=iv_name, depends_on_snapshot=snap_tag, depends_on_sham_task=sham_id,
                     ))
             else:
@@ -268,19 +271,19 @@ def build_task_list(manifest: Dict, scale_factor: float = 1.0, override_n_cells:
                         seed=int(s), n_cells=n_cells, quota_minutes=float(arm["deep_minutes_per_root"]) * scale_factor,
                         variant=arm.get("variant", "bff_heads"), spatial=spatial, fixed_law=fixed_law,
                         mu=mu, pmig=pmig, fuel=fuel, law=law, world_mode=wmode, ablation_flags=ab_flags,
-                        snapshot_at_minutes=snap_m, snapshot_tag=snap_tag,
+                        r3_mut_prob=r3_mut_prob, snapshot_at_minutes=snap_m, snapshot_tag=snap_tag,
                     ))
                 for s in arm.get("replicate_seeds", []):
                     tasks.append(RootTask(
                         task_id=f"{arm_id}_s{int(s)}", arm_id=arm_id, phase=phase, substrate=substrate, backend=backend,
                         seed=int(s), n_cells=n_cells, quota_minutes=float(arm["replicate_minutes_per_root"]) * scale_factor,
-                        law=law, world_mode=wmode, ablation_flags=ab_flags,
+                        law=law, world_mode=wmode, ablation_flags=ab_flags, r3_mut_prob=r3_mut_prob,
                     ))
                 for s in arm.get("seeds", []):
                     tasks.append(RootTask(
                         task_id=f"{arm_id}_s{int(s)}", arm_id=arm_id, phase=phase, substrate=substrate, backend=backend,
                         seed=int(s), n_cells=n_cells, quota_minutes=float(arm["minutes_per_root"]) * scale_factor,
-                        law=law, world_mode=wmode, ablation_flags=ab_flags,
+                        law=law, world_mode=wmode, ablation_flags=ab_flags, r3_mut_prob=r3_mut_prob,
                     ))
     return tasks
 
@@ -481,6 +484,7 @@ def main() -> int:
                 "--law", task.law,
                 "--world-mode", task.world_mode,
                 "--ablation-flags", str(task.ablation_flags),
+                "--r3-mut-prob", f"{task.r3_mut_prob:.12g}",
             ])
 
         # Equal-epoch intervention enforcement: run exact remaining delta epochs!

@@ -785,9 +785,20 @@ struct Wp02ParamsGPU {
     uint seed_hi;
     uint ablation_flags; // bit0=clampM, bit1=severAtoM, bit2=severMtoA, bit3=freezePlast
     uint r3_base_mut_u32;
+
+    float ext_err_receptor[4]; // receptor-local external sensory prediction error (x=0 patch only)
 };
 
 constant int kCostWp02Plast = 500;
+constant uint kWp02CntStride = 20u;
+
+inline float sanitize_f32_gpu(float v, thread ulong& l_safety) {
+    if (!isfinite(v)) {
+        l_safety |= kSafetyNonFinite;
+        return 0.0f;
+    }
+    return v;
+}
 
 kernel void wp02_pair_phase_kernel(
     device float* act                [[buffer(0)]],
@@ -822,10 +833,10 @@ kernel void wp02_pair_phase_kernel(
             uint cid = c_id[s];
             uint base = cid * 16u;
             for (int c = 0; c < 16; ++c) {
-                a_pre[s][c] = act[base + uint(c)];
+                a_pre[s][c] = sanitize_f32_gpu(act[base + uint(c)], l_safety);
                 a_work[s][c] = a_pre[s][c];
                 P_pre[s][c] = ops[base + uint(c)];
-                th_pre[s][c] = theta[base + uint(c)];
+                th_pre[s][c] = sanitize_f32_gpu(theta[base + uint(c)], l_safety);
                 W[s][c] = 0.0f;
             }
             r_rem[s] = meta[cid].r_micro;
@@ -833,7 +844,7 @@ kernel void wp02_pair_phase_kernel(
 
         for (int s = 0; s < 2; ++s) {
             uint cid = c_id[s];
-            float m0 = use_m_to_a ? mod_m[cid * 4u + 0u] : 0.0f;
+            float m0 = use_m_to_a ? sanitize_f32_gpu(mod_m[cid * 4u + 0u], l_safety) : 0.0f;
             float proj_scale = 0.5f + 0.5f * sigmoid_f32(2.0f * m0);
 
             for (uint k = 0; k < kF3Slots; ++k) {
@@ -848,14 +859,12 @@ kernel void wp02_pair_phase_kernel(
                 float alpha_pos = float(gain_q) * (1.0f / 255.0f);
 
                 if (op == 1u) {
-                    float val = a_work[s][dst] + 0.5f * alpha_s * (a_work[s][src] - a_work[s][dst]) + 0.1f * th_pre[s][dst];
-                    if (!isfinite(val)) { l_safety |= kSafetyNonFinite; val = 0.0f; }
+                    float val = sanitize_f32_gpu(a_work[s][dst] + 0.5f * alpha_s * (a_work[s][src] - a_work[s][dst]) + 0.1f * th_pre[s][dst], l_safety);
                     if (val < -kActBound) { l_clip++; val = -kActBound; }
                     else if (val > kActBound) { l_clip++; val = kActBound; }
                     a_work[s][dst] = val;
                 } else if (op == 2u) {
-                    float val = a_work[s][dst] * sigmoid_f32(2.0f * alpha_s * a_work[s][src]);
-                    if (!isfinite(val)) { l_safety |= kSafetyNonFinite; val = 0.0f; }
+                    float val = sanitize_f32_gpu(a_work[s][dst] * sigmoid_f32(2.0f * alpha_s * a_work[s][src]), l_safety);
                     a_work[s][dst] = val;
                 } else if (op == 3u) {
                     if (r_rem[s] >= kCostProjLR) {
@@ -867,15 +876,13 @@ kernel void wp02_pair_phase_kernel(
                         for (int r = 0; r < 4; ++r) {
                             float acc = 0.0f;
                             for (int i = 0; i < 16; ++i) acc += bank_fp32[bbase + 64u + uint(i * 4 + r)] * a_work[s][i];
-                            if (!isfinite(acc)) { l_safety |= kSafetyNonFinite; acc = 0.0f; }
-                            proj[r] = acc;
+                            proj[r] = sanitize_f32_gpu(acc, l_safety);
                         }
                         float next_a[16];
                         for (int i = 0; i < 16; ++i) {
                             float uv = 0.0f;
                             for (int r = 0; r < 4; ++r) uv += bank_fp32[bbase + uint(i * 4 + r)] * proj[r];
-                            float val = a_work[s][i] + proj_scale * (uv + bank_fp32[bbase + 128u + uint(i)]);
-                            if (!isfinite(val)) { l_safety |= kSafetyNonFinite; val = 0.0f; }
+                            float val = sanitize_f32_gpu(a_work[s][i] + proj_scale * (uv + bank_fp32[bbase + 128u + uint(i)]), l_safety);
                             if (val < -kActBound) { l_clip++; val = -kActBound; }
                             else if (val > kActBound) { l_clip++; val = kActBound; }
                             next_a[i] = val;
@@ -890,8 +897,7 @@ kernel void wp02_pair_phase_kernel(
                         W[s][src] += 0.25f * alpha_pos;
                     }
                 } else if (op == 5u) {
-                    float val = a_work[s][dst] * (1.0f - 0.5f * sigmoid_f32(2.0f * alpha_s * a_work[s][src]));
-                    if (!isfinite(val)) { l_safety |= kSafetyNonFinite; val = 0.0f; }
+                    float val = sanitize_f32_gpu(a_work[s][dst] * (1.0f - 0.5f * sigmoid_f32(2.0f * alpha_s * a_work[s][src])), l_safety);
                     a_work[s][dst] = val;
                 }
             }
@@ -901,10 +907,8 @@ kernel void wp02_pair_phase_kernel(
             float w_pair = W[0][c] + W[1][c];
             float w_eff = (w_pair > kDiffuseCap) ? kDiffuseCap : w_pair;
             float delta = w_eff * (a_pre[1][c] - a_pre[0][c]);
-            float v0 = a_work[0][c] + delta;
-            float v1 = a_work[1][c] - delta;
-            if (!isfinite(v0)) { l_safety |= kSafetyNonFinite; v0 = 0.0f; }
-            if (!isfinite(v1)) { l_safety |= kSafetyNonFinite; v1 = 0.0f; }
+            float v0 = sanitize_f32_gpu(a_work[0][c] + delta, l_safety);
+            float v1 = sanitize_f32_gpu(a_work[1][c] - delta, l_safety);
             a_work[0][c] = clamp(v0, -kActBound, kActBound);
             a_work[1][c] = clamp(v1, -kActBound, kActBound);
         }
@@ -925,7 +929,7 @@ kernel void wp02_pair_phase_kernel(
         }
     }
 
-    uint cbase = tg_id * 16u;
+    uint cbase = tg_id * kWp02CntStride;
     tg_reduce_add_u64(scratch, tid, tg_size, l_debit,    &tg_counters[cbase + 0u]);
     tg_reduce_add_u64(scratch, tid, tg_size, l_dissip,   &tg_counters[cbase + 1u]);
     tg_reduce_add_u64(scratch, tid, tg_size, l_inflow,   &tg_counters[cbase + 2u]);
@@ -952,76 +956,105 @@ kernel void wp02_cell_step_kernel(
     uint tg_size                     [[threads_per_threadgroup]]
 ) {
     threadgroup ulong scratch[256];
-    ulong l_p_upd = 0, l_s_ed = 0, l_p_deb = 0, l_perr = 0, l_quiet = 0;
+    ulong l_p_upd = 0, l_s_prop = 0, l_p_deb = 0, l_perr = 0, l_quiet = 0;
+    ulong l_s_eff = 0, l_s_noop = 0, l_s_near = 0, l_s_int = 0, l_safety = 0;
 
     bool clamp_m = (params.ablation_flags & 1u) != 0u;
     bool sever_a_to_m = (params.ablation_flags & 2u) != 0u;
     bool use_m_to_a = (!clamp_m && (params.ablation_flags & 4u) == 0u);
     bool freeze_plast = (params.ablation_flags & 8u) != 0u;
 
+    uint rec_y0 = params.grid_h / 4u;
+    uint rec_y1 = rec_y0 + max(1u, params.grid_h / 2u);
+
     if (gid < params.n_cells) {
         uint base16 = gid * 16u;
         uint base4 = gid * 4u;
+        uint x = gid % params.grid_w;
+        uint y = gid / params.grid_w;
+        bool is_receptor = (x == 0u && y >= rec_y0 && y < rec_y1);
 
-        float m0 = mod_m[base4 + 0u];
-        float m1 = mod_m[base4 + 1u];
-        float m2 = mod_m[base4 + 2u];
-        float m3 = mod_m[base4 + 3u];
+        float m0 = sanitize_f32_gpu(mod_m[base4 + 0u], l_safety);
+        float m1 = sanitize_f32_gpu(mod_m[base4 + 1u], l_safety);
+        float m2 = sanitize_f32_gpu(mod_m[base4 + 2u], l_safety);
+        float m3 = sanitize_f32_gpu(mod_m[base4 + 3u], l_safety);
 
         float leak = 0.05f * sigmoid_f32(2.0f * (use_m_to_a ? m2 : 0.0f));
         float a_loc[16];
         float a_abs_sum = 0.0f;
         for (int c = 0; c < 16; ++c) {
-            float v = act[base16 + uint(c)] * (1.0f - leak);
+            float a_in = sanitize_f32_gpu(act[base16 + uint(c)], l_safety);
+            float v = sanitize_f32_gpu(a_in * (1.0f - leak), l_safety);
             a_loc[c] = v;
             act[base16 + uint(c)] = v;
             a_abs_sum += fabs(v);
         }
         if (a_abs_sum < 0.05f) l_quiet = 1UL;
 
+        // Multi-timescale eligibility traces matching CPU wp02_field.cpp exactly
         float h_loc[16];
-        for (int c = 0; c < 4; ++c)  h_loc[c] = 0.5f * trace_h[base16 + uint(c)] + 0.5f * a_loc[c];
-        for (int c = 4; c < 8; ++c)  h_loc[c] = 0.85f * trace_h[base16 + uint(c)] + 0.15f * a_loc[c];
-        for (int c = 0; c < 8; ++c)  h_loc[8 + c] = 0.85f * trace_h[base16 + uint(8 + c)] + 0.15f * fabs(a_loc[c]);
+        for (int c = 0; c < 4; ++c) {
+            float h0 = sanitize_f32_gpu(trace_h[base16 + uint(c)], l_safety);
+            float h4 = sanitize_f32_gpu(trace_h[base16 + uint(4 + c)], l_safety);
+            float h8 = sanitize_f32_gpu(trace_h[base16 + uint(8 + c)], l_safety);
+            float h12 = sanitize_f32_gpu(trace_h[base16 + uint(12 + c)], l_safety);
+            h_loc[c]      = sanitize_f32_gpu(0.50f * h0 + 0.50f * a_loc[c], l_safety);
+            h_loc[4 + c]  = sanitize_f32_gpu(0.99f * h4 + 0.01f * a_loc[c], l_safety);
+            h_loc[8 + c]  = sanitize_f32_gpu(0.99f * h8 + 0.01f * a_loc[4 + c], l_safety);
+            h_loc[12 + c] = sanitize_f32_gpu(0.95f * h12 + 0.05f * 0.5f * (fabs(a_loc[c]) + fabs(a_loc[4 + c])), l_safety);
+        }
         for (int c = 0; c < 16; ++c) trace_h[base16 + uint(c)] = h_loc[c];
 
-        float err_sq = 0.0f, err_signed = 0.0f;
+        // Local self-consistency error + receptor-local external sensory error (never broadcast!)
+        float err_sq = 0.0f;
+        float err_vec[4];
         for (int c = 0; c < 4; ++c) {
-            float e = a_loc[c] - pred_prev[base4 + uint(c)];
-            err_sq += e * e;
-            err_signed += e;
+            float p_c = sanitize_f32_gpu(pred_prev[base4 + uint(c)], l_safety);
+            float e_local = sanitize_f32_gpu(a_loc[c] - p_c, l_safety);
+            err_sq += e_local * e_local;
+            if (is_receptor) {
+                err_vec[c] = clamp(sanitize_f32_gpu(params.ext_err_receptor[c], l_safety), -1.0f, 1.0f);
+            } else {
+                err_vec[c] = clamp(e_local, -1.0f, 1.0f);
+            }
         }
-        float pred_err = sqrt(err_sq) * 0.5f;
-        l_perr = ulong(rint(pred_err * 1000000.0f));
+        float local_err = sanitize_f32_gpu(sqrt(err_sq) * 0.5f, l_safety);
+        l_perr = ulong(rint(clamp(local_err, 0.0f, 100.0f) * 1000000.0f));
 
         if (clamp_m) {
             m0 = m1 = m2 = m3 = 0.0f;
         } else if (!sever_a_to_m) {
             float ext_sal = fabs(a_loc[2]) + fabs(a_loc[3]);
-            float surprise_in = tanh(0.5f * pred_err + 0.5f * ext_sal);
-            m3 = clamp(0.9f * m3 + 0.1f * surprise_in, -1.0f, 1.0f);
-            float mean_mag = 0.125f * (h_loc[8] + h_loc[9] + h_loc[10] + h_loc[11] + h_loc[12] + h_loc[13] + h_loc[14] + h_loc[15]);
-            m0 = clamp(0.95f * m0 + 0.05f * (0.5f * m3 - 0.5f * (mean_mag - 0.5f)), -1.0f, 1.0f);
-            m1 = clamp(0.9f * m1 + 0.1f * (2.0f * m3 - 0.25f), -1.0f, 1.0f);
-            m2 = clamp(0.95f * m2 + 0.05f * (mean_mag - 0.5f - 0.3f * m3), -1.0f, 1.0f);
+            float err_mag = is_receptor
+                ? 0.25f * (fabs(err_vec[0]) + fabs(err_vec[1]) + fabs(err_vec[2]) + fabs(err_vec[3]))
+                : local_err;
+            float surprise_in = tanh(0.5f * err_mag + 0.5f * ext_sal);
+            m3 = clamp(sanitize_f32_gpu(0.9f * m3 + 0.1f * surprise_in, l_safety), -1.0f, 1.0f);
+            float mean_mag = 0.25f * (h_loc[12] + h_loc[13] + h_loc[14] + h_loc[15]);
+            m0 = clamp(sanitize_f32_gpu(0.95f * m0 + 0.05f * (0.5f * m3 - 0.5f * (mean_mag - 0.5f)), l_safety), -1.0f, 1.0f);
+            m1 = clamp(sanitize_f32_gpu(0.9f * m1 + 0.1f * (2.0f * m3 - 0.25f), l_safety), -1.0f, 1.0f);
+            m2 = clamp(sanitize_f32_gpu(0.95f * m2 + 0.05f * (mean_mag - 0.5f - 0.3f * m3), l_safety), -1.0f, 1.0f);
         }
         mod_m[base4 + 0u] = m0;
         mod_m[base4 + 1u] = m1;
         mod_m[base4 + 2u] = m2;
         mod_m[base4 + 3u] = m3;
 
+        // Channel-aligned R2 parametric plasticity
         if (!freeze_plast && (params.law == 2u || params.law == 3u || params.law == 4u)) {
             if (meta[gid].r_micro >= kCostWp02Plast) {
                 float p_gate = use_m_to_a ? sigmoid_f32(2.0f * m1) : 0.5f;
-                float drive = clamp(err_signed * 0.25f, -1.0f, 1.0f);
                 bool any_active = false;
                 for (int k = 0; k < 16; ++k) {
                     float hk = h_loc[k];
+                    float th_k = sanitize_f32_gpu(theta[base16 + uint(k)], l_safety);
                     if (fabs(hk) > 1e-5f) {
                         any_active = true;
-                        float th_k = theta[base16 + uint(k)];
+                        float drive = err_vec[k & 3];
                         float dth = p_gate * (0.02f * drive * hk - 0.002f * fabs(hk) * th_k);
-                        theta[base16 + uint(k)] = clamp(th_k + dth, -kThetaBound, kThetaBound);
+                        theta[base16 + uint(k)] = clamp(sanitize_f32_gpu(th_k + dth, l_safety), -kThetaBound, kThetaBound);
+                    } else {
+                        theta[base16 + uint(k)] = th_k;
                     }
                 }
                 if (any_active) {
@@ -1032,6 +1065,7 @@ kernel void wp02_cell_step_kernel(
             }
         }
 
+        // R3 (activity/modulation-modulated random single-field edits) vs R3_YOKED (approximate band-calibrated control)
         if (!freeze_plast && (params.law == 3u || params.law == 4u) && params.r3_base_mut_u32 > 0u) {
             float mult = 1.0f;
             if (params.law == 3u) {
@@ -1039,8 +1073,7 @@ kernel void wp02_cell_step_kernel(
                 float surp = use_m_to_a ? max(0.0f, m3) : 0.0f;
                 mult = 0.2f + 1.8f * p_gate * (0.5f + 0.5f * surp);
             } else {
-                uint x = gid % params.grid_w;
-                mult = (x < 8u) ? 1.0f : 0.5f;
+                mult = (x < 8u) ? 0.70f : 0.55f;
             }
             float eff_f = min(float(params.r3_base_mut_u32) * mult, 4294967040.0f);
             uint eff_prob = uint(eff_f);
@@ -1051,7 +1084,8 @@ kernel void wp02_cell_step_kernel(
                                         params.phase, gid, PURPOSE_F3_POST_MUT, k);
                 if (o.x < eff_prob) {
                     uint field = o.y % 6u;
-                    uint w = ops[base16 + k];
+                    uint old_w = ops[base16 + k];
+                    uint w = old_w;
                     uint draw = o.z;
                     if (field == 0u)      w = (w & ~0x7u) | (draw % 6u);
                     else if (field == 1u) w = (w & ~(0xFu << 3)) | ((draw & 0xFu) << 3);
@@ -1060,16 +1094,28 @@ kernel void wp02_cell_step_kernel(
                     else if (field == 4u) w = (w & ~(0xFFu << 19)) | ((draw & 0xFFu) << 19);
                     else                  w = (w & ~(0xFu << 27)) | ((draw & 0xFu) << 27);
                     ops[base16 + k] = w;
-                    l_s_ed++;
+                    l_s_prop++;
+                    if (w != old_w) {
+                        l_s_eff++;
+                        if (x < 8u) l_s_near++;
+                        else l_s_int++;
+                    } else {
+                        l_s_noop++;
+                    }
                 }
             }
         }
     }
 
-    uint cbase = tg_id * 16u;
-    tg_reduce_add_u64(scratch, tid, tg_size, l_p_upd, &tg_counters[cbase + 8u]);
-    tg_reduce_add_u64(scratch, tid, tg_size, l_s_ed,  &tg_counters[cbase + 9u]);
-    tg_reduce_add_u64(scratch, tid, tg_size, l_p_deb, &tg_counters[cbase + 10u]);
-    tg_reduce_add_u64(scratch, tid, tg_size, l_perr,  &tg_counters[cbase + 11u]);
-    tg_reduce_add_u64(scratch, tid, tg_size, l_quiet, &tg_counters[cbase + 12u]);
+    uint cbase = tg_id * kWp02CntStride;
+    tg_reduce_add_u64(scratch, tid, tg_size, l_p_upd,  &tg_counters[cbase + 8u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_s_prop, &tg_counters[cbase + 9u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_p_deb,  &tg_counters[cbase + 10u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_perr,   &tg_counters[cbase + 11u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_quiet,  &tg_counters[cbase + 12u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_s_eff,  &tg_counters[cbase + 13u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_s_noop, &tg_counters[cbase + 14u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_s_near, &tg_counters[cbase + 15u]);
+    tg_reduce_add_u64(scratch, tid, tg_size, l_s_int,  &tg_counters[cbase + 16u]);
+    tg_reduce_or_u64 (scratch, tid, tg_size, l_safety, &tg_counters[cbase + 17u]);
 }

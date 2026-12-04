@@ -39,6 +39,10 @@ struct ManifestConfig {
     int32_t f3_diffuse_cost = 0;
     int32_t f3_mutate_param_cost = 0;
     bool f3_write_gate_first = false;
+    bool has_wp02_plast_cost = false;
+    int32_t wp02_plast_cost_micro = 500;
+    bool has_wp02_epochs_per_tick = false;
+    uint32_t wp02_epochs_per_world_tick = 16;
     std::vector<uint64_t> f1_paired_deep_seeds;
     std::vector<uint64_t> f3_paired_seeds;
     std::vector<uint64_t> reserve_root_seeds;
@@ -120,6 +124,8 @@ inline ManifestConfig load_manifest_yaml(const std::string& path) {
             else if (key == "f3_diffuse_cost_micro") cfg.f3_diffuse_cost = std::stoi(val);
             else if (key == "f3_mutate_param_cost_micro") cfg.f3_mutate_param_cost = std::stoi(val);
             else if (key == "f3_write_gate_first_no_fail_debit") cfg.f3_write_gate_first = (val == "true");
+            else if (key == "wp02_plast_cost_micro") { cfg.has_wp02_plast_cost = true; cfg.wp02_plast_cost_micro = std::stoi(val); }
+            else if (key == "wp02_epochs_per_world_tick") { cfg.has_wp02_epochs_per_tick = true; cfg.wp02_epochs_per_world_tick = static_cast<uint32_t>(std::stoul(val)); }
         } else if (current_section == "seeds") {
             if (key == "f1_paired_deep_seeds") cfg.f1_paired_deep_seeds = parse_u64_list(val);
             else if (key == "f3_paired_seeds") cfg.f3_paired_seeds = parse_u64_list(val);
@@ -152,6 +158,8 @@ inline ManifestConfig load_manifest_yaml(const std::string& path) {
     require_eq(cfg.f3_diffuse_cost == kCostDiffuse, "f3_diffuse_cost_micro");
     require_eq(cfg.f3_mutate_param_cost == kCostMutateParam, "f3_mutate_param_cost_micro");
     require_eq(cfg.f3_write_gate_first, "f3_write_gate_first_no_fail_debit");
+    if (cfg.has_wp02_plast_cost) require_eq(cfg.wp02_plast_cost_micro == 500, "wp02_plast_cost_micro");
+    if (cfg.has_wp02_epochs_per_tick) require_eq(cfg.wp02_epochs_per_world_tick == 16u, "wp02_epochs_per_world_tick");
 
     cfg.loaded = true;
     return cfg;
