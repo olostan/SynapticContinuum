@@ -345,8 +345,8 @@ def build_grounded_task_splits(
         perm = rng.permutation(len(gids))
         gids = [gids[int(i)] for i in perm]
         n_ood = max(2, len(gids) // 3)
-        ood_gids = set(gids[:n_ood])
-        train_gids = set(gids[n_ood:])
+        ood_gids = sorted(gids[:n_ood])
+        train_gids = sorted(gids[n_ood:])
         for g in train_gids:
             train_pool[cls].extend(by_cls_groups[cls][g])
         for g in ood_gids:

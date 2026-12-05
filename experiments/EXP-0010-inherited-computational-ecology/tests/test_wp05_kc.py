@@ -210,6 +210,24 @@ def test_grounded_v2_zero_canonical_overlap_and_reversal():
         assert len(h1) == 64
 
 
+def test_grounded_v2_deterministic_across_pythonhashseed_subprocesses():
+    import os, subprocess, sys
+    exp_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = (
+        f"import sys; sys.path.insert(0, {exp_root!r}); "
+        "from src.wp05_kc_grounded_tasks import build_grounded_task_splits, grounded_splits_sha256; "
+        "s = build_grounded_task_splits('B3_ETBC', include_locked_holdout=True); "
+        "print(grounded_splits_sha256(s))"
+    )
+    hashes = []
+    for hseed in ("1", "2", "42"):
+        env = dict(os.environ)
+        env["PYTHONHASHSEED"] = hseed
+        out = subprocess.check_output([sys.executable, "-c", code], env=env, text=True).strip()
+        hashes.append(out)
+    assert len(set(hashes)) == 1, f"Cross-PYTHONHASHSEED nondeterminism detected: {hashes}"
+
+
 def test_internal_only_keeps_readout_byte_exact_and_cli_cert():
     splits = generate_cdmr_panel(include_locked_confirmation=False)
     ep = splits["compile_train"][0]

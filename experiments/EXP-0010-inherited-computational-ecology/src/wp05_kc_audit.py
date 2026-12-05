@@ -192,7 +192,7 @@ def main() -> None:
             a_lesions[arm][les] = _paired_hierarchical_bootstrap(base_ood, lr, "combo_key")
 
     # -------------------------------------------------------------------------
-    # 2. PA-XOR Secondary Diagnostic Audit
+    # 2. PA-XOR Secondary Diagnostic Audit (Corrected 81.25% delay-conditioned ceiling)
     # -------------------------------------------------------------------------
     pa_rows = by_part["PA_XOR"]
     pa_table: Dict[str, Any] = {}
@@ -203,9 +203,18 @@ def main() -> None:
         pa_table[arm] = {
             "test_acc_mean": round(float(np.mean(seed_accs)), 2),
             "test_acc_sd": round(float(np.std(seed_accs)), 2),
-            "seeds_gt_75pct_analytical_ceiling": int(sum(1 for x in seed_accs if x > 75.0)),
+            "seeds_gt_81_25pct_delay_conditioned_ceiling": int(sum(1 for x in seed_accs if x > 81.25)),
+            "seeds_gt_75pct_unconditional_ceiling": int(sum(1 for x in seed_accs if x > 75.0)),
             "n_seeds": len(seeds),
             "per_seed_acc": [round(x, 2) for x in seed_accs],
+        }
+    pa_delay_quad_counts: Dict[str, Dict[str, int]] = {}
+    s0_pa = [r for r in pa_rows if r["arm"] == "L2_PA_REC_ON" and r["seed"] == 201 and r["split"] == "test"]
+    for d in sorted(set(r["idle_steps"] for r in s0_pa)):
+        sub_d = [r for r in s0_pa if r["idle_steps"] == d]
+        pa_delay_quad_counts[f"idle_{d}"] = {
+            f"{xa}{xb}": int(sum(1 for r in sub_d if r["x_a"] == xa and r["x_b"] == xb))
+            for xa in (0, 1) for xb in (0, 1)
         }
     def pa_test(arm):
         return [r for r in pa_rows if r["arm"] == arm and r["split"] == "test"]
@@ -213,6 +222,47 @@ def main() -> None:
         "L2_REC_ON_vs_OFF": _paired_hierarchical_bootstrap(pa_test("L2_PA_REC_ON"), pa_test("L2_PA_REC_OFF"), "family_id"),
         "L2_REC_ON_vs_SHUF_PACKET": _paired_hierarchical_bootstrap(pa_test("L2_PA_REC_ON"), pa_test("L2_PA_SHUF_PACKET"), "family_id"),
         "L0_REC_ON_vs_OFF": _paired_hierarchical_bootstrap(pa_test("L0_PA_REC_ON"), pa_test("L0_PA_REC_OFF"), "family_id"),
+    }
+
+    # CDMR locked_conf_ood combo x idle confound audit
+    cdmr_combo_idle: Dict[str, Dict[str, int]] = {}
+    for r in [x for x in a_rows if x["arm"] == "A0_ANALYTIC_ORACLE" and x["split"] == "locked_conf_ood"]:
+        cdmr_combo_idle.setdefault(r["combo_key"], defaultdict(int))[str(r["idle_steps"])] += 1
+    cdmr_combo_idle = {k: dict(v) for k, v in sorted(cdmr_combo_idle.items())}
+
+    # Cross-process evidence alignment forensic audit on C_B3_ETBC
+    b3_rows = by_part.get("C_B3_ETBC", [])
+    b3_job_maps: Dict[Tuple[str, int], Dict[str, Tuple[str, str, int, int]]] = defaultdict(dict)
+    for r in b3_rows:
+        b3_job_maps[(r["arm"], int(r["seed"]))][r["episode_id"]] = (
+            r["canonical_group_id"], r["combo_key"], int(r["oracle_y"]), int(r["idle_steps"])
+        )
+    b3_keys = sorted(b3_job_maps.keys())
+    sig_counts: Dict[Any, int] = defaultdict(int)
+    ood_gid_sets = set()
+    y_mismatches = 0
+    if b3_keys:
+        ref_map = b3_job_maps[b3_keys[0]]
+        for k in b3_keys:
+            sig_counts[tuple(sorted(b3_job_maps[k].items()))] += 1
+            ood_gid_sets.add(frozenset(v[0] for e, v in b3_job_maps[k].items() if e.startswith("locked_holdout_ood")))
+            for e, v in b3_job_maps[k].items():
+                if v[2] != ref_map[e][2]:
+                    y_mismatches += 1
+    b3_alignment_forensics = {
+        "total_jobs": len(b3_keys),
+        "distinct_worker_episode_mappings": len(sig_counts),
+        "mapping_multiplicity_across_jobs": sorted(sig_counts.values(), reverse=True),
+        "distinct_ood_canonical_group_sets": len(ood_gid_sets),
+        "oracle_y_positional_mismatches": y_mismatches,
+        "root_cause": (
+            "In launch commit 9549da2, build_grounded_task_splits iterated Python sets train_gids/ood_gids "
+            "without sorted() under macOS spawn ProcessPoolExecutor without fixed PYTHONHASHSEED. "
+            "Positional episode_id preserved oracle_y (0 mismatches) and teacher class alignment, "
+            "but caused within-class episode-to-combo reordering across the 10 worker processes, "
+            "invalidating CKA episode-to-trajectory alignment for H2/H3."
+        ),
+        "h2_h3_scientific_classification": "exploratory_inconclusive_alignment_invalidated",
     }
 
     # -------------------------------------------------------------------------
@@ -265,23 +315,26 @@ def main() -> None:
                 lr = [r for r in c_les_rows if r["arm"] == arm and r["lesion"] == les]
                 c_lesions[arm][les] = _paired_hierarchical_bootstrap(ood_r(arm), lr, "canonical_group_id")
 
-        # Online Reversal Audit (B3_ETBC)
+        # Online Reversal Audit (B3_ETBC): compare each adapted mode vs FROZEN on identical post test episodes!
         rev_test = by_part.get(f"C_{task_id}_REV_TEST", [])
         rev_summary: Dict[str, Any] = {}
         for arm in sorted(set(r["arm"] for r in rev_test)):
             rev_summary[arm] = {}
+            frz_post_aff = [r for r in rev_test if r["arm"] == arm and r["mode"] == "frozen" and r["test_tag"] == "post" and r["affected"] == 1]
+            frz_post_unaff = [r for r in rev_test if r["arm"] == arm and r["mode"] == "frozen" and r["test_tag"] == "post" and r["affected"] == 0]
             for mode in ("frozen", "readout_only", "internal_only", "full_local"):
                 sub = [r for r in rev_test if r["arm"] == arm and r["mode"] == mode]
                 post_aff = [r for r in sub if r["test_tag"] == "post" and r["affected"] == 1]
                 post_unaff = [r for r in sub if r["test_tag"] == "post" and r["affected"] == 0]
                 pre_aff = [r for r in sub if r["test_tag"] == "pre" and r["affected"] == 1]
-                pre_unaff = [r for r in sub if r["test_tag"] == "pre" and r["affected"] == 0]
+                gain_aff_vs_frozen = _paired_hierarchical_bootstrap(post_aff, frz_post_aff, "family_id") if mode != "frozen" else None
+                drop_unaff_vs_frozen = _paired_hierarchical_bootstrap(frz_post_unaff, post_unaff, "family_id") if mode != "frozen" else None
                 rev_summary[arm][mode] = {
-                    "pre_affected_acc": round(float(np.mean([x["correct"] for x in pre_aff])) * 100.0, 2),
+                    "orig_rule_affected_post_adapt_acc": round(float(np.mean([x["correct"] for x in pre_aff])) * 100.0, 2),
                     "post_affected_acc": round(float(np.mean([x["correct"] for x in post_aff])) * 100.0, 2),
-                    "pre_unaffected_acc": round(float(np.mean([x["correct"] for x in pre_unaff])) * 100.0, 2),
                     "post_unaffected_acc": round(float(np.mean([x["correct"] for x in post_unaff])) * 100.0, 2),
-                    "unaffected_drop_pp": round((float(np.mean([x["correct"] for x in pre_unaff])) - float(np.mean([x["correct"] for x in post_unaff]))) * 100.0, 2),
+                    "paired_affected_gain_vs_frozen_pp": gain_aff_vs_frozen,
+                    "paired_unaffected_drop_vs_frozen_pp": drop_unaff_vs_frozen,
                     "all_readout_byte_exact": bool(all(x["readout_byte_exact"] for x in sub)),
                     "mean_cum_postclip_upd_norm": round(float(np.mean([x["cum_postclip_upd_norm"] for x in sub])), 4),
                 }
@@ -294,23 +347,42 @@ def main() -> None:
             "online_reversal": rev_summary,
         }
 
+    # Saved artifact inventory audit on host-local run_dir
+    run_dir = os.path.dirname(jsonl_path)
+    art_root = os.path.join(run_dir, "artifacts")
+    art_counts = {}
+    if os.path.isdir(art_root):
+        for sub in sorted(os.listdir(art_root)):
+            sp = os.path.join(art_root, sub)
+            if os.path.isdir(sp):
+                art_counts[sub] = sum(1 for d in os.listdir(sp) if os.path.isfile(os.path.join(sp, d, "artifact_manifest.json")))
+
     audit_out = {
-        "schema": "wp05_kc_raw_audit_v1",
+        "schema": "wp05_kc_raw_audit_v2",
         "run_id": summary["run_id"],
         "launch_commit": summary["launch_commit"],
         "launch_git_dirty": summary["launch_git_dirty"],
         "raw_jsonl_sha256_verified": True,
         "raw_jsonl_rows": len(rows),
         "all_seed_certification": summary["all_seed_certification"],
+        "saved_artifact_inventory": {
+            "counts_by_part": art_counts,
+            "excluded_from_serialization_and_cert": ["50 PA-XOR seeds", "A7_GRU", "A8_NONLINEAR_POOLED", "A9_LEARNED_FULLSEQ_MLP"],
+            "trained_lesion_cert_scope": "Part A trained-lesion artifacts (L0/L1/L2_NO_REC, L0_NO_SLOW) certified under intact default law reload.",
+        },
+        "cross_process_alignment_forensics_B3_ETBC": b3_alignment_forensics,
         "part_a_cdmr": {
             "accuracy_table": a_table,
+            "ood_combo_delay_confound_counts": cdmr_combo_idle,
             "contrasts": a_contrasts,
             "frozen_lesions": a_lesions,
         },
         "secondary_pa_xor": {
             "accuracy_table": pa_table,
+            "test_delay_x_quadrant_counts": pa_delay_quad_counts,
             "contrasts": pa_contrasts,
-            "analytical_additive_ceiling_pct": 75.0,
+            "analytical_unconditional_ceiling_pct": 75.0,
+            "analytical_delay_conditioned_ceiling_pct": 81.25,
         },
         "part_c_primary_B3_ETBC": audit_part_c("B3_ETBC"),
         "part_c_secondary_B1_PCSO": audit_part_c("B1_PCSO"),

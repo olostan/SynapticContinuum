@@ -1,13 +1,13 @@
 """EXP-0010 WP05-KC — Full Locked Pilot Runner (Parts A, PA-XOR, B/C B3_ETBC & Secondary B1_PCSO).
 
-Enforces all PI design review gates (Checklist A–E):
-  - Clean launch provenance (git commit, dirty flag, dataset/bundle/artifact SHA-256).
-  - Hard budget watchdog (60 min compute / 90 min wall) + per-job checkpoint/resume.
-  - Hard stop on Teacher Competence Gate failure (full locked dev >= 80%, min_class >= 70%,
+Note on operational scope:
+  - Saves completed-job JSON checkpoints under run_id/checkpoints/ (not mid-job optimizer/RNG resume).
+  - Enforces optional B1_PCSO cutoff at elapsed < 55 min (not a hard mid-stage wall-clock kill).
+  - Enforces hard stop on Teacher Competence Gate failure (full locked dev >= 80%, min_class >= 70%,
     global_top1 >= 0.98, exact paired real-vs-anon delta >= 20 pp).
   - Raw JSONL logging for intact evals, frozen lesions, PA-XOR, and per-step online reversal.
   - All-seed sc_compiled_artifact_v2 serialization + isolated teacher-free & C++20 CLI
-    shared-episode certification.
+    shared-episode certification for native-law Part A & Part C arms (PA-XOR & baselines excluded).
   - Single coordinated heavy workload; zero model downloads/deletions.
 
 Usage:
@@ -331,8 +331,10 @@ def _worker_part_c(args: Tuple[str, str, int, int, str, str]) -> Dict[str, Any]:
     tr_eps = splits["compile_train"]
     n_tr = len(tr_eps)
 
-    # Extract compile_train slice from bundle (strictly verified order)
+    # Verify exact dataset hash + episode content alignment (not just positional IDs!)
+    assert grounded_splits_sha256(splits) == bundle.dataset_sha256, "Cross-process dataset_sha256 mismatch!"
     assert bundle.episode_ids[:n_tr] == [e.episode_id for e in tr_eps]
+    assert np.array_equal(bundle.oracle_y[:n_tr], np.array([e.oracle_y for e in tr_eps], dtype=np.int32))
     t_probs = bundle.teacher_probs[:n_tr]
     t_preds = bundle.teacher_pred[:n_tr]
     t_traj_aligned = bundle.internal_traj[:n_tr].reshape(n_tr, -1)
