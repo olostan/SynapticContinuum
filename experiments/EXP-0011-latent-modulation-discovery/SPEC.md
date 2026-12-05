@@ -1,6 +1,6 @@
 # EXP-0011 — LMD-01: Latent Modulation Discovery
 
-**Status:** `DESIGN_AND_BOUNDED_PREFLIGHT_ONLY` — **Full pilot NOT authorized / NOT RUN** (awaiting PI & Owner design review).
+**Status:** `FULL_PILOT_COMPLETED_READY_FOR_SCIENTIFIC_REVIEW` — Locked full pilot executed from clean launch `ea6f296` (see [REPORT.md](REPORT.md) and [manifest.yaml](manifest.yaml)). Do not merge or scale without PI & Owner scientific review.
 **Linked Issue:** [#35 — Latent Modulation Discovery (LMD)](https://github.com/olostan/SynapticContinuum/issues/35) · PI Brief: [`#issuecomment-7432647138`](https://github.com/olostan/SynapticContinuum/issues/35#issuecomment-7432647138)
 **Basis:** Merged `main` (`f9d6e30`). Preserves all EXP-0010 (`WP01-A`, `WP03-A0/A1`, `WP04-KC`, `WP05-KC`) findings and Track B untouched.
 
@@ -96,7 +96,7 @@ We construct a deterministic, programmatically audited corpus of everyday event 
 ### 4.1 Cached Model & Adapter Portability
 - **Teacher (cached only, zero downloads/deletions):** `Qwen3.5-27B-4bit` (`models--mlx-community--Qwen3.5-27B-4bit`, snapshot `45797d2985a12c55e6473686e9ea91b95e959553`, 64 layers: 48 GDN + 16 Full Attention, `D=5120`, `Hq=24`, `Hkv=4`, `Dh=256`, GDN `Hv=48`, `Hk=16`, `Dv=128`).
 - **Adapter Seam (`LMDTeacherAdapter` Protocol + `Qwen35LMDAdapter`):** Reuses EXP-0010's zero-monkey-patch `mlx_hooks.py` and `wp03_a1_mechanistic.py` patterns. All downstream factorization, nuisance regression, and native compilation operate **exclusively** on model-agnostic `LMDEvidenceRecord` portable arrays — never on Qwen-specific layer objects.
-- **Parity Requirement:** Strict `B=1` execution (no padding contamination). Before any extraction, verify exact `0.0` max-abs logit diff for `full_seq_noop` and `last_only_noop`, plus FA per-head reconstruction parity (`rel_l2 < 1e-4`) and GDN split-vs-native parity (`max_abs < 1e-3`). Profile `B=1` latency before considering any batching (default: keep `B=1`).
+- **Parity Requirement:** Strict `B=1` execution (no padding contamination). Before any extraction, verify exact `0.0` max-abs logit diff for `inline_full_seq_noop` and `sham_intervention`, bfloat16 1-ULP GEMV/GEMM floor (`<= 0.125`) for `last_only_vs_native` and `pctx_prefix_only`, calibrated 4-bit FA per-head reconstruction floor (`rel_l2 <= 5e-3`, empirical `~1.6e-3`), and GDN split-vs-native parity (`0.0`). Profile `B=1` latency before considering any batching (keep `B=1`).
 
 ### 4.2 Stratified Multi-Layer, Multi-Position Signals
 We probe **4 paired depth bands** (4 Full Attention + 4 adjacent GatedDeltaNet layers):

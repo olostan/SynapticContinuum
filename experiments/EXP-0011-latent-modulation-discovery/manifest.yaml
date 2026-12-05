@@ -1,14 +1,18 @@
-schema_version: 1
+schema_version: 2
 experiment: EXP-0011
 work_package: LMD-01
 title: Latent Modulation Discovery — Meaningful Context-Dependent Computational Influence
-status: ready_for_design_review_preflight_only
+status: full_pilot_completed_ready_for_scientific_review
 linked_issue: 35
-pi_brief_comment: "https://github.com/olostan/SynapticContinuum/issues/35#issuecomment-7432647138"
+pr_number: 36
+pi_review_comment: "https://github.com/olostan/SynapticContinuum/pull/36#issuecomment-7432905259"
+pi_perf_comment: "https://github.com/olostan/SynapticContinuum/pull/36#issuecomment-7433006707"
 branch: experiment/exp-0011-lmd-01-design
 main_commit_basis: f9d6e302f00e2e7fe0c992b243862f401fb554dc
-full_pilot_authorized: false
-full_pilot_executed: false
+launch_commit: ea6f296a7ab096a13de958960dd76a0762ec88fd
+launch_git_dirty: false
+full_pilot_authorized: true
+full_pilot_executed: true
 exp0010_preserved: true
 track_b_preserved: true
 
@@ -34,65 +38,63 @@ teacher_model:
   gdn_probe_layers: [16, 32, 48, 56]
   causal_src_layer: 15
   causal_dst_layers: [47, 55]
+  intervention_layers: [31, 47]
   jl_dim: 32
   jl_seed: 20261205
   prompt_template: "apply_chat_template(enable_thinking=False)"
 
-corpus:
+corpus_v2:
   generator: src/lmd01_scenarios.py:generate_lmd01_corpus
-  total_pairs: 180
+  total_pairs: 288
+  independent_base_situations: 52
   split_counts:
-    discovery: 96
-    heldout_domain: 48
-    paraphrase: 36
+    discovery: 144
+    heldout_domain: 96
+    crossed_eval: 12
+    paraphrase_discovery: 24
+    paraphrase_heldout: 12
   discovery_domains: [household_kitchen, software_workspace, travel_commute, workshop_maintenance]
-  heldout_domains: [community_event, garden_animals]
-  circumstance_families:
-    - time_resource_constraint
-    - interruption_and_resumption
-    - anticipated_consequence
-    - unexpected_observation
-    - new_opportunity_alternative
-    - lexical_nuisance_control
+  heldout_domains: [community_event, garden_animals, maritime_outdoor, medical_clinic_admin]
   hashes:
-    full_corpus_sha256: "15848a781dd084ee5fe21bda66b7d99a2f0cbd4cc640cd5fc1f78c94c75e7977"
-    discovery_sha256: "161f4a36636d1d4a82764ef69233aa2576e0043b0e32119fc2b6fab15bc379be"
-    heldout_domain_sha256: "5d08be36747e1a4a0eaacffde5030997bf32ce32af0a60f00290767d809b1a82"
-    paraphrase_sha256: "00e4069de14d7812bce501a8b2c91c8c0e904a17a805e5a5f74f62e14f62b63d"
+    full_corpus_sha256: "cd64e7fb78406fee7a125e920731854ea1935fd15c12bc2a903d909d5cbe01ea"
+    discovery_sha256: "45127f281618d1bc5718b3875ee24c61250b0d185ff6f6ea3c8feaef3c7628fb"
+    heldout_domain_sha256: "d866a162d15ded468248db6dde9c44ca9e6641c5261358cd268cccd252d3cb6c"
+    crossed_eval_sha256: "248bff21b1bc88c85742ebf2baf83a423e4f6927a2b8c427e2577c21f5a0efb4"
+    paraphrase_discovery_sha256: "eaf73be252a641d36b53a4f0b8342b33bf5269c1e4bb1bceea33e77f94eef46c"
+    paraphrase_heldout_sha256: "2b58c9103eae85f9a0b143daca45514a03ecb115298b30ec07a0d31b5a9cdee1"
   audit_passed: true
   emotion_blocklist_hits: 0
   duplicate_pairs: 0
   domain_overlap: 0
 
-bounded_preflight:
-  run_id: lmd01_preflight_20261205_054245
-  summary_artifact: results/lmd01_preflight_summary.json
-  external_artifact_dir: "/Users/olostan/sc_artifacts/EXP-0011/lmd01_preflight_20261205_054245"
-  preflight_subset_pairs: 24
-  preflight_subset_sha256: "5c4f947397619aab1669a46446aa187faa857dc0d49fa78a31ea5dfe007449ed"
-  wall_minutes: 1.01
-  wall_cap_minutes: 10.0
-  peak_metal_gb: 14.55
-  parity_passed: true
-  full_seq_noop_max_abs: 0.0
-  last_only_same_path_max_abs: 0.0
-  last_only_vs_native_gemv_max_abs: 0.0625
-  gdn_split_max_abs: 0.0
-  prefix_invariance_max_abs: 0.0
-  fact_base_acc: 1.0
-  fact_shift_acc: 1.0
-  global_top1_in_options_rate: 1.0
-  mean_options_vocab_mass: 0.998
-  evidence_npz_bytes: 280984
-  evidence_bytes_per_pair: 11707.7
-  evidence_npz_sha256: "2f017c8ef77d6aea7fe174bdd5a03da223048f2fe9b915aaba78e4862cf88ee0"
-  unit_tests_passing: "6/6 (incl. cross-PYTHONHASHSEED determinism test)"
-
-proposed_full_pilot_budget:
+full_pilot_run:
+  run_id: lmd01_pilot_20261205_061620
+  summary_artifact: results/lmd01_full_pilot_summary.json
+  report_artifact: REPORT.md
+  external_artifact_dir: "/Users/olostan/sc_artifacts/EXP-0011/lmd01_pilot_20261205_061620"
+  wall_minutes: 25.30
   compute_cap_minutes: 60.0
   wall_cap_minutes: 90.0
-  projected_stage1a_minutes: 9.48
-  projected_stage1b_minutes: 4.60
-  projected_total_minutes: 14.10
-  within_budget: true
+  peak_metal_gb: 14.608
+  parity_passed: true
+  inline_full_seq_noop_max_abs: 0.0
+  sham_intervention_max_abs: 0.0
+  pctx_prefix_only_max_abs: 0.06257
+  prefix_invariance_max_abs: 0.0
+  fact_q1_acc: 1.0000
+  fact_q2_acc: 0.9983
+  global_top1_in_options_rate: 1.0000
+  mean_options_vocab_mass: 0.9972
+  evidence_npz_bytes: 3819602
+  evidence_npz_sha256: "84ece773d3d0d897fc7305264b633d5f97775d605bc80d3a910761499fb1870f"
+  interventions_jsonl_rows: 480
+  interventions_jsonl_sha256: "77a4278efb848bc783564c0c8c8bb5cb9b9843a61e2109584912de919e4823ac"
+  unit_tests_passing: "7/7 (incl. cross-PYTHONHASHSEED determinism & locked-discovery control)"
+
+pilot_verdicts:
+  F1_observational_incremental_pctx: "FAIL (heldout 4-domain pctx_controls +0.1903 -> combined +0.1362, delta_R2=-0.0540 [-0.2089,+0.0732]; static_jl +0.2657, option_text_overlap +0.3589)"
+  F3_causal_L47_pctx: "FAIL (aligned_1.0 proj_frac=+0.0049 vs rand +0.0040, diff=+0.0009 [-0.0065,+0.0087]; 100% fact Q1/Q2 preserved; 0pp rubric gain)"
+  L31_pctx_exploratory: "SMALL_DIRECTIONAL_SIGNAL_NO_PRACTICAL_FLIP (aligned_1.0 dst_l55_cos=+0.2194 vs rand -0.0025; proj_frac=+0.0233 vs rand +0.0028, sign_rev -0.0106; ablate +0.0122; 0pp rubric flip)"
+  native_compilation_from_qwen_lmd01: "NOT_RECOMMENDED"
   scale_to_thousands_authorized: false
+  next_recommended_track: "Independent native persistent-field positive control (LMD02_BRIDGE_DESIGN.md Track 1, decoupled from Qwen extraction)"

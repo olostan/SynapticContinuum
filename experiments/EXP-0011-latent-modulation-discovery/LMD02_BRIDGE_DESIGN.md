@@ -4,9 +4,11 @@
 
 ---
 
-## 1. Purpose & Non-Negotiable Grounding Rule
+## 1. Purpose & Non-Negotiable Grounding Rule (Decoupled Two-Track Structure)
 
-This document specifies how validated, model-agnostic modulation evidence from LMD-01 can be compiled into a **native, teacher-free SynapticContinuum persistent field** (`C++20` computational engine) to test whether context-dependent modulation yields **measurable practical utility** beyond static knowledge, gain-only scaling, or conventional baselines.
+Per PI review (`PR #36 #7432905259 §6`), **native SynapticContinuum progress must NOT depend entirely on Qwen LMD-01 success**. We explicitly split native work into two independent tracks:
+1. **Track 1 — Independent Native Positive Control (Decoupled from Qwen):** Establish a small, meaningful, seeded persistent field (`C++20`) with known grounded relations and engineered local prospective-selection modulation, compared under shared sensory apertures and compute budgets against a static priority scheduler and trained GRU.
+2. **Track 2 — Compiled Teacher Effects (Gated on Validated Teacher Mechanism Only):** Compile external teacher modulation evidence *only* if a teacher discovery study passes its observational and causal specificity gates (never force compilation after a null/weak result like LMD-01).
 
 **Hard guardrails:**
 - **Compile validated causal influence effects only** — never static final-token CKA geometry.
