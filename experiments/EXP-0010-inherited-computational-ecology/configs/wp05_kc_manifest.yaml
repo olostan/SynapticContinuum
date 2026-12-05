@@ -1,0 +1,93 @@
+schema_version: 1
+experiment: EXP-0010
+work_package: WP05-KC
+title: Context-Dependent Computational Laws and Knowledge Inheritance
+status: ready_for_wp05_kc_design_review
+branch: experiment/exp-0010-wp05-kc
+main_commit_basis: cf344b3e13d6ad4adef0217d6937be51adc2257c
+full_pilot_executed: false
+holdout_touched: false
+locked_confirmation_touched: false
+track_b_preserved: true
+wp04_results_frozen: true
+
+host:
+  platform: Apple_M5_Pro_64GB
+  batch_size: 1
+  concurrent_heavy_workloads_max: 1
+  cached_models_only: true
+  downloads_allowed: false
+  deletions_allowed: false
+
+teacher_compile_only:
+  adapter: src/wp04_kc_evidence.py:MLXTeacherAdapter
+  alias: qwen3_5_27b_4bit
+  cache_dir: models--mlx-community--Qwen3.5-27B-4bit
+  snapshot_id: 45797d2985a12c55e6473686e9ea91b95e959553
+  depth_quantiles: [0.25, 0.50, 0.75, 0.90]
+  resolved_layer_indices: [16, 32, 47, 57]
+  compile_only_pca_proj_dim: 16
+  pca_means_bases_persisted: true
+  runtime_teacher_allowed: false
+  enforced_dev_gate_acc: 0.80
+  target_dev_acc: 0.90
+  enforced_min_class_acc: 0.70
+  enforced_global_top1: 0.98
+  enforced_anon_delta_pp: 20.0
+  hard_stop_on_gate_failure: true
+
+native_laws:
+  implementation_cpp20: src/native/wp05_kc_laws.hpp
+  implementation_ref: src/wp05_kc_laws.py
+  bridge: src/wp05_kc_cpp_bridge.py
+  artifact_schema: sc_compiled_artifact_v2
+  cli_verifier: build/wp05_kc_cli
+  synchronous_proxy_disclosed: true
+  variants:
+    L0_ARF_ADD: {law_type: 0, num_units: 16, param_count: 4116, role: baseline}
+    L1_ARF_DYN_REC: {law_type: 1, num_units: 14, dyn_rec_rank: 2, param_count: 4288, role: selected_for_locked_confirmation}
+    L2_ARF_BILINEAR: {law_type: 2, num_units: 13, bilinear_rank: 2, param_count: 4073, role: selected_primary_for_locked_confirmation}
+    L3_ARF_HYBRID: {law_type: 3, num_units: 12, dyn_rec_rank: 2, bilinear_rank: 2, param_count: 4348, role: pruned_in_discovery}
+  baselines:
+    A7_GRU: {hidden_dim: 29, param_count: 4122}
+    A8_NONLINEAR_POOLED: {feat_dim: 64, hidden_dim: 60, param_count: 4144}
+
+discovery_preflight:
+  script: src/wp05_kc_preflight.py
+  summary_artifact: results/wp05_kc_preflight_summary.json
+  unit_tests_passing: "16/16"
+  total_wall_s: 94.32
+  peak_metal_gb: 14.45
+  cdmr_discovery_sha256: "65115e6283dd550c258e21eb37b08fcd666d9b78e2e4ad3c31923f367a5fcce9"
+  parity_max_probs_diff: 2.98e-8
+  cli_shared_episode_max_probs_diff: 1.08e-7
+  part_a_disc_ood_acc:
+    L2_ARF_BILINEAR: 0.2188
+    L0_NO_REC_TRAINED: 0.1979
+    L1_ARF_DYN_REC: 0.1719
+    A7_GRU: 0.1562
+    L0_ARF_ADD: 0.1250
+    L3_ARF_HYBRID: 0.0625
+    A8_NONLINEAR_POOLED: 0.0208
+  part_b_teacher_screen:
+    B3_ETBC: {real_acc: 1.000, min_class_acc: 1.000, anon_acc: 0.5625, delta_pp: 43.75, global_top1: 1.000, gate_passed: true, selected: primary}
+    B1_PCSO: {real_acc: 0.9583, min_class_acc: 0.8333, anon_acc: 0.3750, delta_pp: 58.33, global_top1: 1.000, gate_passed: true, selected: backup}
+    B2_EMTA: {real_acc: 0.8750, min_class_acc: 0.6667, anon_acc: 0.2500, delta_pp: 62.50, global_top1: 1.000, gate_passed: false, selected: rejected}
+
+proposed_full_pilot:
+  compute_minutes_cap: 60
+  wall_minutes_cap: 90
+  projected_wall_minutes: 13.6
+  conservative_wall_minutes: 18.0
+  paired_seeds: [201, 202, 203, 204, 205, 206, 207, 208, 209, 210]
+  independent_holdout_groups: 8
+  generations: 400
+  pop_size: 24
+  watchdog_minutes: 80
+  checkpoint_resume_enabled: true
+  all_seeds_certified: true
+  raw_jsonl_logging: [intact_eval, frozen_lesions, per_step_online_reversal]
+  primary_endpoints:
+    H1_law_vs_additive_pp: 5.0
+    H2_aligned_cka_vs_none_and_shuf_pp: 3.5
+  automatic_overnight_escalation: false

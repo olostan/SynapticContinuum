@@ -1,0 +1,324 @@
+{
+  "schema": "wp05_kc_preflight_v1",
+  "holdout_touched": false,
+  "locked_confirmation_touched": false,
+  "cdmr_discovery_sha256": "beef254705b7e15ea1bd940d868d5e6f76279e24d2b7b5914bd078a17fdb99f3",
+  "total_wall_s": 94.31893820804544,
+  "stage1_parity": {
+    "all_passed": true,
+    "laws": {
+      "L0_ARF_ADD": {
+        "num_units": 16,
+        "param_count": 4116,
+        "probs_max_abs_diff": 2.9802322387695312e-08,
+        "state_max_abs_diff": 8.940696716308594e-08,
+        "passed": true
+      },
+      "L1_ARF_DYN_REC": {
+        "num_units": 14,
+        "param_count": 4288,
+        "probs_max_abs_diff": 2.9802322387695312e-08,
+        "state_max_abs_diff": 8.940696716308594e-08,
+        "passed": true
+      },
+      "L2_ARF_BILINEAR": {
+        "num_units": 13,
+        "param_count": 4073,
+        "probs_max_abs_diff": 2.9802322387695312e-08,
+        "state_max_abs_diff": 1.0058283805847168e-07,
+        "passed": true
+      },
+      "L3_ARF_HYBRID": {
+        "num_units": 12,
+        "param_count": 4348,
+        "probs_max_abs_diff": 1.4901161193847656e-08,
+        "state_max_abs_diff": 8.940696716308594e-08,
+        "passed": true
+      }
+    }
+  },
+  "stage2_part_a_discovery": {
+    "total_wall_s": 47.704821709077805,
+    "generations": 250,
+    "pop_size": 24,
+    "seeds": [
+      101,
+      102,
+      103
+    ],
+    "max_workers": 7,
+    "arms": {
+      "L0_ARF_ADD": {
+        "param_count": 4116,
+        "dev_acc_mean": 0.703125,
+        "disc_ood_acc_mean": 0.125,
+        "disc_ood_acc_per_seed": [
+          0.2031,
+          0.1406,
+          0.0312
+        ],
+        "disc_ood_nll_mean": 2.947556591518012,
+        "mean_job_wall_s": 14.955344263541823,
+        "mean_sec_per_gen": 0.05982137705416729,
+        "lesions_drop_pp_mean": {
+          "no_reception": -8.854166666666666,
+          "no_slow_trace": -6.770833333333333,
+          "no_modulation": -0.5208333333333334
+        }
+      },
+      "L1_ARF_DYN_REC": {
+        "param_count": 4288,
+        "dev_acc_mean": 0.6666666666666666,
+        "disc_ood_acc_mean": 0.171875,
+        "disc_ood_acc_per_seed": [
+          0.2188,
+          0.2031,
+          0.0938
+        ],
+        "disc_ood_nll_mean": 2.924595295979182,
+        "mean_job_wall_s": 22.47012186073698,
+        "mean_sec_per_gen": 0.08988048744294792,
+        "lesions_drop_pp_mean": {
+          "no_reception": 8.333333333333334,
+          "no_slow_trace": -6.770833333333333,
+          "no_modulation": 10.416666666666666
+        }
+      },
+      "L2_ARF_BILINEAR": {
+        "param_count": 4073,
+        "dev_acc_mean": 0.6927083333333334,
+        "disc_ood_acc_mean": 0.21875,
+        "disc_ood_acc_per_seed": [
+          0.125,
+          0.3438,
+          0.1875
+        ],
+        "disc_ood_nll_mean": 2.689125099342269,
+        "mean_job_wall_s": 18.88128300042202,
+        "mean_sec_per_gen": 0.07552513200168808,
+        "lesions_drop_pp_mean": {
+          "no_reception": 3.125,
+          "no_slow_trace": -4.166666666666667,
+          "no_modulation": 1.5625
+        }
+      },
+      "L3_ARF_HYBRID": {
+        "param_count": 4348,
+        "dev_acc_mean": 0.6979166666666666,
+        "disc_ood_acc_mean": 0.0625,
+        "disc_ood_acc_per_seed": [
+          0.0469,
+          0.0625,
+          0.0781
+        ],
+        "disc_ood_nll_mean": 3.250828798302072,
+        "mean_job_wall_s": 25.00033766667669,
+        "mean_sec_per_gen": 0.10000135066670678,
+        "lesions_drop_pp_mean": {
+          "no_reception": -13.541666666666666,
+          "no_slow_trace": -6.770833333333333,
+          "no_modulation": 1.5625
+        }
+      },
+      "L0_NO_REC_TRAINED": {
+        "param_count": 4116,
+        "dev_acc_mean": 0.7604166666666666,
+        "disc_ood_acc_mean": 0.19791666666666666,
+        "disc_ood_acc_per_seed": [
+          0.125,
+          0.2031,
+          0.2656
+        ],
+        "disc_ood_nll_mean": 3.059001381126683,
+        "mean_job_wall_s": 9.314580930319304,
+        "mean_sec_per_gen": 0.03725832372127722
+      },
+      "A7_GRU": {
+        "param_count": 4122,
+        "dev_acc_mean": 0.8697916666666666,
+        "disc_ood_acc_mean": 0.15625,
+        "disc_ood_acc_per_seed": [
+          0.2656,
+          0.1406,
+          0.0625
+        ],
+        "disc_ood_nll_mean": 4.901515032146478,
+        "mean_job_wall_s": 5.184821375257646,
+        "mean_sec_per_gen": 0.020739285501030585
+      },
+      "A8_NONLINEAR_POOLED": {
+        "param_count": 4144,
+        "dev_acc_mean": 0.7135416666666666,
+        "disc_ood_acc_mean": 0.020833333333333332,
+        "disc_ood_acc_per_seed": [
+          0.0312,
+          0.0,
+          0.0312
+        ],
+        "disc_ood_nll_mean": 4.772000616345887,
+        "mean_job_wall_s": 1.358338305260986,
+        "mean_sec_per_gen": 0.005433353221043945
+      }
+    }
+  },
+  "stage3_part_b_teacher_screen": {
+    "total_wall_s": 45.61737654102035,
+    "model_provenance": {
+      "alias": "qwen3_5_27b_4bit",
+      "cache_dir_name": "models--mlx-community--Qwen3.5-27B-4bit",
+      "snapshot_id": "45797d2985a12c55e6473686e9ea91b95e959553",
+      "snapshot_path": "/Users/olostan/.cache/huggingface/hub/models--mlx-community--Qwen3.5-27B-4bit/snapshots/45797d2985a12c55e6473686e9ea91b95e959553",
+      "model_type": "qwen3_5",
+      "architectures": [
+        "Qwen3_5ForConditionalGeneration"
+      ],
+      "num_layers": 64,
+      "hidden_size": 5120,
+      "layer_types": {
+        "linear_attention": 48,
+        "full_attention": 16
+      },
+      "quantized": true,
+      "quantization_bits": 4,
+      "total_size_bytes": 16081492155,
+      "config_sha256": "49273fc4415541a0b888f295205c3073f6b3fa06fef08fb97276953feb86968f",
+      "tokenizer_config_sha256": "e98f1901ac6f0adff67b1d540bfa0c36ac1a0cf59eb72ed78146ef89aafa1182",
+      "tokenizer_json_sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4",
+      "weights_index_sha256": "314e4183f56e960f5935e677f3b1f50e867a3802abe3494d7e6b3faca5acf2bd",
+      "weight_files_count": 3
+    },
+    "resolved_layer_indices": [
+      16,
+      32,
+      47,
+      57
+    ],
+    "peak_metal_gb": 14.44792695902288,
+    "candidates": {
+      "B1_PCSO": {
+        "n_disc": 24,
+        "real_acc": 0.9583333333333334,
+        "per_class_acc": {
+          "A": 0.8333333333333334,
+          "B": 1.0,
+          "C": 1.0,
+          "D": 1.0
+        },
+        "min_class_acc": 0.8333333333333334,
+        "global_top1_match_rate": 1.0,
+        "mean_restricted_mass": 0.998705210785071,
+        "mean_entropy": 0.38046639668755233,
+        "mean_fwd_ms": 405.731968775702,
+        "anon_ablation_n": 16,
+        "anon_ablation_acc": 0.375,
+        "pretrained_knowledge_delta_pp": 58.333333333333336,
+        "discovery_gate_passed": true
+      },
+      "B2_EMTA": {
+        "n_disc": 24,
+        "real_acc": 0.875,
+        "per_class_acc": {
+          "A": 0.8333333333333334,
+          "B": 0.6666666666666666,
+          "C": 1.0,
+          "D": 1.0
+        },
+        "min_class_acc": 0.6666666666666666,
+        "global_top1_match_rate": 1.0,
+        "mean_restricted_mass": 0.9965036883950233,
+        "mean_entropy": 0.2239484359549048,
+        "mean_fwd_ms": 355.7971180901707,
+        "anon_ablation_n": 16,
+        "anon_ablation_acc": 0.25,
+        "pretrained_knowledge_delta_pp": 62.5,
+        "discovery_gate_passed": false
+      },
+      "B3_ETBC": {
+        "n_disc": 24,
+        "real_acc": 1.0,
+        "per_class_acc": {
+          "A": 1.0,
+          "B": 1.0,
+          "C": 1.0,
+          "D": 1.0
+        },
+        "min_class_acc": 1.0,
+        "global_top1_match_rate": 1.0,
+        "mean_restricted_mass": 0.9993410880366961,
+        "mean_entropy": 0.19915421237237751,
+        "mean_fwd_ms": 418.65836290526204,
+        "anon_ablation_n": 16,
+        "anon_ablation_acc": 0.5625,
+        "pretrained_knowledge_delta_pp": 43.75,
+        "discovery_gate_passed": true
+      }
+    },
+    "top_candidate_task": "B3_ETBC",
+    "evidence_bundle_v2_check": {
+      "task_id": "B3_ETBC",
+      "bundle_tensors_bytes": 1283050,
+      "pca_means_shape": [
+        4,
+        5120
+      ],
+      "pca_bases_shape": [
+        4,
+        5120,
+        16
+      ],
+      "pca_recon_rel_l2": 0.0946149355599359,
+      "gram_norm_orig": 30755.78236178717,
+      "gram_norm_shuf_diff": 0.0,
+      "gram_norm_within_class_shuf_diff": 3.637978807091713e-12
+    }
+  },
+  "stage4_runtime_certification": {
+    "all_certified": true,
+    "laws": {
+      "L0_ARF_ADD": {
+        "weights_bin_bytes": 16464,
+        "weights_npz_bytes": 15486,
+        "teacher_free_certified": true,
+        "shared_episode_probs_max_abs_diff": 2.5737228392941347e-07,
+        "shared_episode_state_l2_diff": 4.248046892030288e-08,
+        "adapt_norm_readout_only": 0.1704916554210069,
+        "adapt_norm_internal_only": 0.0376988356184135,
+        "adapt_norm_full_local": 0.17449998672063116,
+        "parity_passed": true
+      },
+      "L1_ARF_DYN_REC": {
+        "weights_bin_bytes": 17152,
+        "weights_npz_bytes": 16192,
+        "teacher_free_certified": true,
+        "shared_episode_probs_max_abs_diff": 3.611984256135514e-08,
+        "shared_episode_state_l2_diff": 5.099822999454773e-07,
+        "adapt_norm_readout_only": 0.17908455404975301,
+        "adapt_norm_internal_only": 0.05155563509733287,
+        "adapt_norm_full_local": 0.18620070434391975,
+        "parity_passed": true
+      },
+      "L2_ARF_BILINEAR": {
+        "weights_bin_bytes": 16292,
+        "weights_npz_bytes": 15330,
+        "teacher_free_certified": true,
+        "shared_episode_probs_max_abs_diff": 1.0355982780346773e-07,
+        "shared_episode_state_l2_diff": 1.0107421566374342e-08,
+        "adapt_norm_readout_only": 0.16166861489521442,
+        "adapt_norm_internal_only": 0.03473840990053966,
+        "adapt_norm_full_local": 0.16528773336808752,
+        "parity_passed": true
+      },
+      "L3_ARF_HYBRID": {
+        "weights_bin_bytes": 17392,
+        "weights_npz_bytes": 16395,
+        "teacher_free_certified": true,
+        "shared_episode_probs_max_abs_diff": 1.4702224732099367e-07,
+        "shared_episode_state_l2_diff": 2.642089844684392e-07,
+        "adapt_norm_readout_only": 0.14003884489715568,
+        "adapt_norm_internal_only": 0.026676578646912585,
+        "adapt_norm_full_local": 0.14246656381943404,
+        "parity_passed": true
+      }
+    }
+  }
+}
