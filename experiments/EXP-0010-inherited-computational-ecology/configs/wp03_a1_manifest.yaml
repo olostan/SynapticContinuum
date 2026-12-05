@@ -1,0 +1,100 @@
+schema_version: 1
+experiment: EXP-0010
+work_package: WP03-A1
+title: Source- and Weight-Driven Mechanistic Reverse Engineering of L47-48 (Qwen3.5-27B)
+status: completed_audited_ready_to_merge_mixed_negative_single_layer_export
+launch_commit: 02b39b93
+run_id: wp03_a1_20261205_014711
+raw_jsonl_sha256: b4e654914bed1baa62b04b1fc6a93855d046cdb6a5a71d028a3ea17512a424c7
+raw_jsonl_rows: 5296
+offline_audit_script: src/wp03_a1_audit.py
+offline_audit_artifact: results/wp03_a1_raw_audit.json
+actual_compute_minutes: 31.70
+actual_wall_minutes: 31.73
+actual_peak_metal_gb: 16.00
+main_commit_basis: 66c26e7
+
+host:
+  platform: Apple_M5_Pro_64GB
+  mlx_version: "0.32.4"
+  mlx_lm_version: "0.32.2"
+  batch_size: 1
+  concurrent_heavy_workloads_max: 1
+  cached_models_only: true
+  downloads_allowed: false
+  qwen4_downloaded: false
+
+primary_model:
+  alias: qwen3_5_27b_4bit
+  cache_dir: models--mlx-community--Qwen3.5-27B-4bit
+  snapshot_id: 45797d2985a12c55e6473686e9ea91b95e959553
+  architecture: qwen3_5_hybrid
+  layers: 64
+  hidden_dim: 5120
+  quantization_bits: 4
+  quantization_group_size: 64
+  head_quant_group_aligned_L47_L48_L51: true
+  quantization_caveat: "4-bit MLX affine quantization; null/noisy fine-grained effects do not rule out full-precision mechanisms"
+
+source_hashes:
+  qwen3_5_py: "851449fd9989d6bf4b3c4fed92ddc3be5f1e781eb2246f89c54d7eff2518d9c6"
+  qwen3_next_py: "67ca08a4d08cb7be124965e95399735e556f1eaeb21a16bc23cb88d1ac035e11"
+  gated_delta_py: "f69e837ea68641dbb06fdb5dcc024a9a7e1d9353f08ae58c05275253a0c39428"
+
+dataset:
+  generator: src/wp03_a1_dataset.py
+  sha256_v1_preflight: "2154fa4c3285b7d901745607bd135f2ae95626bb3595d2d40e993c09b9d55700"
+  sha256_v2_launch: "d8c4f8afbb12544ef02a5d904b7ef0823426367577667028191e9567fb5e4bc3"
+  amendment_note: "v2 tightened ambiguous barrier phrasing across all splits via semantic review before confirmation"
+  frozen_selections:
+    H_F_L47: [17, 3, 4, 5, 0, 16, 12, 14]
+    H_F_L48: [2, 23, 8, 1]
+    H_M_L51: [16, 22, 18, 12]
+    corrupt_heads_L47: all_24_pos_minus_1_uninformative_144_of_144
+  disjoint_from_prior_wps: [WP01-A, WP03-A0]
+  base_cells: all_9_F_by_M
+  donor_directions: both_admissible_same_token
+  permutations: [cyclic_A3, noncyclic_S3_minus_A3]
+  realizations: [barrier_opposite, open_or_clamped, distractor_role_rev]
+  still_push_directions: [left, right]
+  option_orders: 3_balanced_rotations
+  encodings: [ABC, 123, XYZ, ABC_NC]
+  cross_encoding_directions: [ABC_to_123, 123_to_ABC, ABC_to_XYZ]
+  unrelated_3way_fresh: 32
+
+mechanistic_targets:
+  primary_layers: [47, 48]
+  secondary_mapping_layer: 51
+  L47_decomposition: [head_gated, head_raw, head_gate_sig, span_v_evidence, span_v_mapping, mlp_out]
+  L48_decomposition: [state_S_pre_last, y_prior_read, y_instant_write, value_heads, mlp_out]
+  mediation: L47_to_L48_frozen_attn_state_mlp
+  standalone_replay_positive_control: [L47, L48]
+
+controls:
+  - native_full_seq_noop
+  - same_path_last_only_noop
+  - standalone_whole_module_replay_L47_L48
+  - sham_head_patch
+  - own_postcast_norm_matched_random_per_arm_L47_and_L48
+  - same_meaning_different_evidence
+  - wrong_relation_donor
+  - structured_mapping_readout_L51_UM_L63
+  - effective_unrelated_3way_specificity_32
+  - mapping_preservation_readout_32
+  - effective_site_corruption_and_actual_restoration
+
+logging:
+  per_intervention_raw_jsonl: true
+  includes_donor_base_patched_logits: true
+  includes_global_top1_and_realized_norms: true
+  aggregate_only_controls_allowed: false
+  external_artifact_root: "~/c3f_artifacts/exp0010_wp03_a1/"
+
+budget_proposed:
+  compute_minutes_max: 60
+  total_wall_minutes_max: 90
+  preflight_actual_s: 33.61
+  preflight_peak_metal_gb: 14.437
+  profiled_mean_fwd_ms: 283.63
+  profiled_3layer_trace_ms: 325.09
+  projected_compute_minutes: 35.01
