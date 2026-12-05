@@ -2,7 +2,16 @@ schema_version: 1
 experiment: EXP-0010
 work_package: WP04-KC
 title: Knowledge Compilation into Native SynapticContinuum Computational Structures
-status: ready_for_design_review_preflight_complete
+status: completed_audited_ready_for_scientific_review_mixed_negative_primary_gate
+launch_commit: ffb6267ee1f57c4ca39b4725479da731e513e0bf
+launch_git_dirty: false
+run_id: wp04_kc_20261205_032626
+actual_wall_minutes: 4.74
+actual_peak_metal_gb: 14.611
+raw_jsonl_rows: 15360
+offline_audit_artifact: results/wp04_kc_raw_audit.json
+pilot_summary_artifact: results/wp04_kc_pilot_summary.json
+selected_backend: CPP_10jobs_1t (native C++20 libwp04_kc_arf.dylib) + CPP_8t (A7 GRU)
 branch: experiment/exp-0010-wp04-kc
 main_commit_basis: af214c8021f01d79dfe1df11c5233b91371f1410
 track_b_preserved: true
