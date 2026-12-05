@@ -136,46 +136,46 @@ A1_CONF_HANDLES: Tuple[Tuple[str, str], ...] = (("Vessel S", "Vessel T"), ("Bloc
 A1_DISC_TEMPLATES: Tuple[Dict[str, str], ...] = (
     {
         "id": "a1_disc_t0",
-        "intro": "On a level workbench sit two {obj}s: {h1} and {h2}.",
+        "intro": "On a level low-friction workbench sit two {obj}s: {h1} and {h2}.",
         "barrier_ev": (
-            " A solid iron stop blocks the {wall_side} side of {target}, "
+            " A solid immovable iron wall bolted to the bench completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
             "while the {open_side} side of {target} is open. "
             "An assistant pushes {target} by hand toward the {push_dir}."
         ),
         "alt_move_ev": (
-            " Both sides of {target} have wide empty track with nothing in the way. "
+            " Both sides of {target} have wide empty track with nothing blocking either side. "
             "An assistant pushes {target} by hand toward the {push_dir}."
         ),
         "alt_still_ev": (
-            " Heavy steel clamps lock both the left and right sides of {target} to the bench. "
+            " Heavy immovable steel clamps lock both the left and right sides of {target} to the bench so it cannot move. "
             "An assistant pushes {target} by hand toward the {push_dir}."
         ),
         "distractor_ev": (
-            " A solid iron stop blocks the {wall_side} side of {target}, "
-            "while the {open_side} side of {target} is open; meanwhile, {other} is blocked on the {open_side} side. "
+            " A solid immovable iron wall bolted to the bench completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
+            "while the {open_side} side of {target} is open; meanwhile, {other} is blocked on its {open_side} side. "
             "An assistant pushes {target} by hand toward the {push_dir}."
         ),
     },
     {
         "id": "a1_disc_t1",
-        "intro": "Along a smooth counter rest two {obj}s: {h1} and {h2}.",
+        "intro": "Along a smooth low-friction counter rest two {obj}s: {h1} and {h2}.",
         "barrier_ev": (
-            " A fixed oak beam touches the {wall_side} side of {target}, "
+            " A fixed immovable concrete barrier anchored to the counter completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
             "whereas the {open_side} side of {target} is clear. "
-            "A clerk shoves {target} steadily toward the {push_dir}."
+            "A clerk pushes {target} steadily toward the {push_dir}."
         ),
         "alt_move_ev": (
-            " The counter is completely open on both sides of {target} with no obstacle. "
-            "A clerk shoves {target} steadily toward the {push_dir}."
+            " The counter is completely open on both sides of {target} with no obstacle in the way. "
+            "A clerk pushes {target} steadily toward the {push_dir}."
         ),
         "alt_still_ev": (
-            " Rigid iron brackets pin both the left and right sides of {target} in place. "
-            "A clerk shoves {target} steadily toward the {push_dir}."
+            " Rigid immovable iron brackets pin both the left and right sides of {target} in place so it cannot move. "
+            "A clerk pushes {target} steadily toward the {push_dir}."
         ),
         "distractor_ev": (
-            " A fixed oak beam touches the {wall_side} side of {target}, "
-            "whereas the {open_side} side of {target} is clear; separately, {other} faces a beam on its {open_side} side. "
-            "A clerk shoves {target} steadily toward the {push_dir}."
+            " A fixed immovable concrete barrier anchored to the counter completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
+            "whereas the {open_side} side of {target} is clear; separately, {other} is blocked on its {open_side} side. "
+            "A clerk pushes {target} steadily toward the {push_dir}."
         ),
     },
 )
@@ -183,9 +183,9 @@ A1_DISC_TEMPLATES: Tuple[Dict[str, str], ...] = (
 A1_DEV_TEMPLATES: Tuple[Dict[str, str], ...] = (
     {
         "id": "a1_dev_t0",
-        "intro": "On a clean wooden table sit two {obj}s: {h1} and {h2}.",
+        "intro": "On a flat low-friction wooden table sit two {obj}s: {h1} and {h2}.",
         "barrier_ev": (
-            " A bolted steel wall blocks the {wall_side} side of {target}, "
+            " A bolted immovable steel wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
             "while the {open_side} side of {target} is completely open. "
             "A worker pushes {target} firmly toward the {push_dir}."
         ),
@@ -194,35 +194,35 @@ A1_DEV_TEMPLATES: Tuple[Dict[str, str], ...] = (
             "A worker pushes {target} firmly toward the {push_dir}."
         ),
         "alt_still_ev": (
-            " Two welded stops immobilize both the left and right sides of {target}. "
+            " Two welded immovable stops immobilize both the left and right sides of {target} so it cannot move. "
             "A worker pushes {target} firmly toward the {push_dir}."
         ),
         "distractor_ev": (
-            " A bolted steel wall blocks the {wall_side} side of {target}, "
-            "while the {open_side} side of {target} is completely open; in contrast, {other} is stopped on its {open_side} side. "
+            " A bolted immovable steel wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
+            "while the {open_side} side of {target} is completely open; in contrast, {other} is blocked on its {open_side} side. "
             "A worker pushes {target} firmly toward the {push_dir}."
         ),
     },
     {
         "id": "a1_dev_t1",
-        "intro": "Across a wide stone shelf stand two {obj}s: {h1} and {h2}.",
+        "intro": "Across a smooth low-friction stone shelf stand two {obj}s: {h1} and {h2}.",
         "barrier_ev": (
-            " A solid granite block stops the {wall_side} side of {target}, "
+            " A solid immovable granite wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
             "whereas the {open_side} side of {target} is unobstructed. "
-            "A helper shoves {target} directly toward the {push_dir}."
+            "A helper pushes {target} directly toward the {push_dir}."
         ),
         "alt_move_ev": (
             " Clear open space extends past both sides of {target} on the shelf. "
-            "A helper shoves {target} directly toward the {push_dir}."
+            "A helper pushes {target} directly toward the {push_dir}."
         ),
         "alt_still_ev": (
-            " Solid masonry blocks wedge both the left and right sides of {target} tight. "
-            "A helper shoves {target} directly toward the {push_dir}."
+            " Solid immovable masonry walls wedge both the left and right sides of {target} tight so it cannot move. "
+            "A helper pushes {target} directly toward the {push_dir}."
         ),
         "distractor_ev": (
-            " A solid granite block stops the {wall_side} side of {target}, "
-            "whereas the {open_side} side of {target} is unobstructed; meanwhile, {other} is wedged on its {open_side} side. "
-            "A helper shoves {target} directly toward the {push_dir}."
+            " A solid immovable granite wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
+            "whereas the {open_side} side of {target} is unobstructed; meanwhile, {other} is blocked on its {open_side} side. "
+            "A helper pushes {target} directly toward the {push_dir}."
         ),
     },
 )
@@ -230,9 +230,9 @@ A1_DEV_TEMPLATES: Tuple[Dict[str, str], ...] = (
 A1_CONF_TEMPLATES: Tuple[Dict[str, str], ...] = (
     {
         "id": "a1_conf_t0",
-        "intro": "On a flat steel platform sit two {obj}s: {h1} and {h2}.",
+        "intro": "On a flat low-friction steel platform sit two {obj}s: {h1} and {h2}.",
         "barrier_ev": (
-            " A rigid concrete curb blocks the {wall_side} side of {target}, "
+            " A rigid immovable concrete wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
             "while the {open_side} side of {target} is open. "
             "An operator pushes {target} with one hand toward the {push_dir}."
         ),
@@ -241,20 +241,20 @@ A1_CONF_TEMPLATES: Tuple[Dict[str, str], ...] = (
             "An operator pushes {target} with one hand toward the {push_dir}."
         ),
         "alt_still_ev": (
-            " Locked steel vices grip both the left and right sides of {target} firmly. "
+            " Locked immovable steel vices grip both the left and right sides of {target} firmly so it cannot move. "
             "An operator pushes {target} with one hand toward the {push_dir}."
         ),
         "distractor_ev": (
-            " A rigid concrete curb blocks the {wall_side} side of {target}, "
-            "while the {open_side} side of {target} is open; meanwhile, {other} has a curb on its {open_side} side. "
+            " A rigid immovable concrete wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
+            "while the {open_side} side of {target} is open; meanwhile, {other} is blocked on its {open_side} side. "
             "An operator pushes {target} with one hand toward the {push_dir}."
         ),
     },
     {
         "id": "a1_conf_t1",
-        "intro": "In an empty test hall rest two {obj}s: {h1} and {h2}.",
+        "intro": "In an empty test hall on a smooth floor rest two {obj}s: {h1} and {h2}.",
         "barrier_ev": (
-            " A fixed iron barrier stops the {wall_side} side of {target}, "
+            " A fixed immovable iron barrier completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
             "whereas the {open_side} side of {target} is clear. "
             "A staffer pushes {target} by hand toward the {push_dir}."
         ),
@@ -263,56 +263,56 @@ A1_CONF_TEMPLATES: Tuple[Dict[str, str], ...] = (
             "A staffer pushes {target} by hand toward the {push_dir}."
         ),
         "alt_still_ev": (
-            " Anchored metal plates trap both the left and right sides of {target} motionless. "
+            " Anchored immovable metal plates trap both the left and right sides of {target} motionless so it cannot move. "
             "A staffer pushes {target} by hand toward the {push_dir}."
         ),
         "distractor_ev": (
-            " A fixed iron barrier stops the {wall_side} side of {target}, "
-            "whereas the {open_side} side of {target} is clear; separately, {other} touches a barrier on its {open_side} side. "
+            " A fixed immovable iron barrier completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
+            "whereas the {open_side} side of {target} is clear; separately, {other} is blocked on its {open_side} side. "
             "A staffer pushes {target} by hand toward the {push_dir}."
         ),
     },
     {
         "id": "a1_conf_t2",
-        "intro": "Along a polished slate track sit two {obj}s: {h1} and {h2}.",
+        "intro": "Along a polished low-friction slate track sit two {obj}s: {h1} and {h2}.",
         "barrier_ev": (
-            " A heavy bronze bumper blocks the {wall_side} side of {target}, "
+            " A heavy immovable bronze wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
             "while the {open_side} side of {target} is free. "
-            "A technician shoves {target} smoothly toward the {push_dir}."
+            "A technician pushes {target} smoothly toward the {push_dir}."
         ),
         "alt_move_ev": (
-            " The track is totally clear on both sides of {target} with no bumpers. "
-            "A technician shoves {target} smoothly toward the {push_dir}."
+            " The track is totally clear on both sides of {target} with no obstacles. "
+            "A technician pushes {target} smoothly toward the {push_dir}."
         ),
         "alt_still_ev": (
-            " Heavy bronze bumpers lock both the left and right sides of {target} immobile. "
-            "A technician shoves {target} smoothly toward the {push_dir}."
+            " Heavy immovable bronze bumpers lock both the left and right sides of {target} immobile so it cannot move. "
+            "A technician pushes {target} smoothly toward the {push_dir}."
         ),
         "distractor_ev": (
-            " A heavy bronze bumper blocks the {wall_side} side of {target}, "
+            " A heavy immovable bronze wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
             "while the {open_side} side of {target} is free; in contrast, {other} is blocked on its {open_side} side. "
-            "A technician shoves {target} smoothly toward the {push_dir}."
+            "A technician pushes {target} smoothly toward the {push_dir}."
         ),
     },
     {
         "id": "a1_conf_t3",
-        "intro": "On a broad oak deck stand two {obj}s: {h1} and {h2}.",
+        "intro": "On a broad smooth oak deck stand two {obj}s: {h1} and {h2}.",
         "barrier_ev": (
-            " A bolted timber post stops the {wall_side} side of {target}, "
+            " A bolted immovable timber wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
             "whereas the {open_side} side of {target} has open space. "
             "A crewman pushes {target} steadily toward the {push_dir}."
         ),
         "alt_move_ev": (
-            " Open deck stretches freely past both sides of {target} with no posts. "
+            " Open deck stretches freely past both sides of {target} with no obstacles. "
             "A crewman pushes {target} steadily toward the {push_dir}."
         ),
         "alt_still_ev": (
-            " Bolted timber posts block both the left and right sides of {target} completely. "
+            " Bolted immovable timber walls block both the left and right sides of {target} completely so it cannot move. "
             "A crewman pushes {target} steadily toward the {push_dir}."
         ),
         "distractor_ev": (
-            " A bolted timber post stops the {wall_side} side of {target}, "
-            "whereas the {open_side} side of {target} has open space; meanwhile, {other} is stopped on its {open_side} side. "
+            " A bolted immovable timber wall completely blocks the {wall_side} side of {target} so it cannot move {wall_side}, "
+            "whereas the {open_side} side of {target} has open space; meanwhile, {other} is blocked on its {open_side} side. "
             "A crewman pushes {target} steadily toward the {push_dir}."
         ),
     },
@@ -600,6 +600,14 @@ def locate_prompt_token_spans(
     map_start = len(ids_through_prefix)
     map_end = len(ids_through_user) - 1
 
+    # Verify exact BPE prefix alignment (no silent BPE boundary merge drift!)
+    bpe_exact = (
+        ids_full[:intro_start] == ids_before_user
+        and ids_full[:ev_start] == ids_through_intro
+        and ids_full[:map_start] == ids_through_prefix
+        and ids_full[: map_end + 1] == ids_through_user
+    )
+
     # Verify strict monotonic non-overlapping bounds
     if not (0 <= intro_start <= ev_start <= ev_end < map_start <= map_end < S):
         raise ValueError(
@@ -614,6 +622,7 @@ def locate_prompt_token_spans(
         "pre_mapping_last": (ev_end, ev_end),
         "final_pos": (S - 1, S - 1),
         "seq_len": (S, S),
+        "bpe_exact": (1 if bpe_exact else 0, 1),
     }
 
 

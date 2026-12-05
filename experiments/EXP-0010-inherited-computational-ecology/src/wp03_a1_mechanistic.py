@@ -1,22 +1,24 @@
 """Source- and weight-driven mechanistic instrumentation for Qwen3.5-27B (EXP-0010 WP03-A1).
 
-Maps and executes the EXACT inference equations of installed `mlx_lm` (`qwen3_5.py`,
-`qwen3_next.py`, `gated_delta.py`) around:
-- L=47 (`full_attention`, `Qwen3NextAttention` + `Qwen3NextMLP`):
-  24 Q heads, 4 KV heads (6:1 GQA), head_dim=256, partial RoPE (64 dims),
-  per-head sigmoid output gate from `q_proj`, `q_norm`/`k_norm`, 4-bit `o_proj`.
-- L=48 (`linear_attention`, `GatedDeltaNet` + `Qwen3NextMLP`):
-  16 K heads (dim 128), 48 V heads (dim 128, 3:1), causal depthwise `conv1d` (k=4),
-  L2-normalized Q/K, exact gated delta-rule recurrence with `A_log`/`dt_bias` decay `g`
-  and write rate `beta = sigmoid(b)`, `RMSNormGated(out, z)`, 4-bit `out_proj`.
-- L=51 (`full_attention`, secondary mapping candidate).
-
-Design invariants:
-- Zero monkey-patching of model weights or module methods.
-- Exact additive head decomposition verified against native module output.
-- Exact standalone whole-module replay positive control on captured `resid_pre`.
-- Exact split-recurrence (t=0..S-2 -> S_{S-2}, then single step t=S-1) for L=48,
-  separating prior-memory readout (g * S_{S-2} q) from instantaneous delta-rule write-read.
+Addresses PI design review checklist (PR #32 comment 7429459752 §§2, 3, 5):
+1. Minimal architecture-adapter seam (`ModelAdapter` / `Qwen35Adapter`) separating
+   Qwen3.5-specific source inspection, head/quant/cache layout, trace/replay, and
+   interventions from model-agnostic dataset, metrics, statistics, and raw logging.
+2. Native-dtype (`bfloat16`) exact head/gate products in `L=47`/`L=51` and exact
+   `RMSNormGated` outputs in `L=48`: untouched heads are preserved bit-for-bit,
+   and `realized_delta_norm` is computed in `float32` from the exact full-sequence `S`
+   output (`out_patched[0, -1] - out_base_full[0, -1]`), giving bit-exact `0.0` sham.
+3. Scoped donor payload capture:
+   - `L=47`/`L=51`: `head_raw_native_last`, `head_gate_sig_native_last`,
+     `head_gated_native_last`, and `span_weighted_v_last` (exact `(Hq, Dh)` per-span
+     weighted-V contribution at `pos=-1`).
+   - `L=48`: optional `state_pre_last` `(48, 128, 128)`, `normed_head_out_last`
+     `(48, 128)`, `q_last`, `k_last`, `v_last`, `g_last`, `beta_last`, `z_last`.
+4. Explicit mechanistic distinction between:
+   - `fa_final_span_v_patch`: targeted final-query-only (`pos=-1`) weighted-V span
+     contribution replacement (keeps Q/K and all earlier query positions `0..S-2` fixed!).
+   - `fa_span_v_patch`: global source-span V patch (affects all queries sharing KV group).
+5. Strict validation of `HeadPathIntervention.kind` (rejects unsupported kinds).
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ import importlib.metadata
 import inspect
 import pathlib
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple
 
 import mlx.core as mx
 import mlx.nn as nn
@@ -34,7 +36,49 @@ import numpy as np
 from mlx_lm.models import gated_delta as gd_mod
 from mlx_lm.models import qwen3_5 as q35_mod
 from mlx_lm.models import qwen3_next as q3n_mod
-from mlx_lm.models.base import create_attention_mask, create_ssm_mask
+from mlx_lm.models.base import (
+    create_attention_mask,
+    create_ssm_mask,
+    scaled_dot_product_attention,
+)
+
+
+VALID_INTERVENTION_KINDS = frozenset(
+    {
+        "fa_head_gated_patch",
+        "fa_head_raw_patch",
+        "fa_head_gate_patch",
+        "fa_head_ablate_zero",
+        "fa_head_add_delta",
+        "fa_final_span_v_patch",  # targeted pos=-1 weighted-V span replacement (Q/K & t<S-1 fixed)
+        "fa_span_v_patch",        # global source-span V replacement (affects all queries in KV group)
+        "gdn_state_patch",
+        "gdn_head_patch",
+        "gdn_head_ablate_zero",
+        "gdn_head_add_delta",
+        "sublayer_replace_last",
+        "resid_subspace_patch",
+        "resid_add_delta",
+    }
+)
+
+
+class ModelAdapter(Protocol):
+    """Minimal architecture-adapter seam for future model portability (no generic framework)."""
+
+    alias: str
+    num_layers: int
+    layer_kinds: List[str]
+
+    def inspect_source_and_weights(self, layers: Sequence[int]) -> Dict[str, Any]: ...
+    def forward(
+        self,
+        input_ids: mx.array,
+        capture_resid_pre_layers: Sequence[int] = (),
+        capture_resid_post_layers: Sequence[int] = (),
+        interventions: Sequence["HeadPathIntervention"] = (),
+        return_last_logits_only: bool = True,
+    ) -> Tuple[mx.array, Dict[str, Any]]: ...
 
 
 def dequantize_linear_weight(linear: nn.Module) -> mx.array:
@@ -78,6 +122,7 @@ def inspect_qwen35_source_and_weights(
         }
         if not is_lin:
             sa = layer.self_attn
+            gs = int(getattr(sa.o_proj, "group_size", 0))
             info["attention"] = {
                 "num_attention_heads": int(sa.num_attention_heads),
                 "num_key_value_heads": int(sa.num_key_value_heads),
@@ -87,16 +132,14 @@ def inspect_qwen35_source_and_weights(
                 "rope_dims": int(sa.rope.dims),
                 "rope_base": float(sa.rope.base),
                 "o_proj_bits": int(getattr(sa.o_proj, "bits", 16)),
-                "o_proj_group_size": int(getattr(sa.o_proj, "group_size", 0)),
-                "head_quant_group_aligned": (
-                    int(sa.head_dim) % int(getattr(sa.o_proj, "group_size", 64)) == 0
-                ),
+                "o_proj_group_size": gs,
+                "head_quant_group_aligned": (gs == 0 or int(sa.head_dim) % gs == 0),
             }
         else:
             la = layer.linear_attn
+            gs = int(getattr(la.out_proj, "group_size", 0))
             a_log_np = np.array(la.A_log.astype(mx.float32))
             dt_bias_np = np.array(la.dt_bias.astype(mx.float32))
-            # Baseline decay at a=0: g0 = exp(-exp(A_log) * softplus(dt_bias))
             sp_dt = np.log1p(np.exp(np.clip(dt_bias_np, -20.0, 20.0)))
             rate0 = np.exp(a_log_np) * sp_dt
             g0 = np.exp(-rate0)
@@ -109,10 +152,8 @@ def inspect_qwen35_source_and_weights(
                 "head_v_dim": int(la.head_v_dim),
                 "conv_kernel_size": int(la.conv_kernel_size),
                 "out_proj_bits": int(getattr(la.out_proj, "bits", 16)),
-                "out_proj_group_size": int(getattr(la.out_proj, "group_size", 0)),
-                "head_quant_group_aligned": (
-                    int(la.head_v_dim) % int(getattr(la.out_proj, "group_size", 64)) == 0
-                ),
+                "out_proj_group_size": gs,
+                "head_quant_group_aligned": (gs == 0 or int(la.head_v_dim) % gs == 0),
                 "A_log_min_median_max": [
                     float(np.min(a_log_np)),
                     float(np.median(a_log_np)),
@@ -167,25 +208,15 @@ def _explicit_causal_attention_last(
     values: mx.array,
     scale: float,
 ) -> Tuple[mx.array, mx.array]:
-    """Exact attention weights & raw head outputs at the FINAL token (pos=-1).
-
-    Args:
-        queries: (B, Hq, S, Dh)
-        keys:    (B, Hkv, S, Dh)
-        values:  (B, Hkv, S, Dh)
-    Returns:
-        attn_w_last:   (B, Hq, S) float32 softmax weights from pos=-1 to all source tokens 0..S-1
-        head_raw_last: (B, Hq, Dh) float32 weighted value sum at pos=-1
-    """
+    """Exact attention weights & raw head outputs at the FINAL token (pos=-1)."""
     B, Hq, S, Dh = queries.shape
     Hkv = keys.shape[1]
     rep = Hq // Hkv
     k_rep = mx.repeat(keys, rep, axis=1) if rep > 1 else keys
     v_rep = mx.repeat(values, rep, axis=1) if rep > 1 else values
 
-    q_last = queries[:, :, -1:, :].astype(mx.float32)  # (B, Hq, 1, Dh)
-    scores = (q_last @ k_rep.astype(mx.float32).transpose(0, 1, 3, 2)) * scale  # (B, Hq, 1, S)
-    # At pos=-1, all 0..S-1 are causally visible (no future tokens to mask).
+    q_last = queries[:, :, -1:, :].astype(mx.float32)
+    scores = (q_last @ k_rep.astype(mx.float32).transpose(0, 1, 3, 2)) * scale
     attn_w = mx.softmax(scores, axis=-1)[:, :, 0, :]  # (B, Hq, S)
     head_raw = (attn_w[:, :, None, :] @ v_rep.astype(mx.float32))[:, :, 0, :]  # (B, Hq, Dh)
     return attn_w, head_raw
@@ -196,23 +227,19 @@ def trace_full_attention_layer(
     resid_pre: mx.array,
     fa_mask: Optional[mx.array],
     token_spans: Optional[Dict[str, Tuple[int, int]]] = None,
+    return_v_seq: bool = False,
 ) -> Dict[str, Any]:
-    """Trace exact intermediate tensors & additive per-head/per-span decomposition of full_attention.
-
-    Supports B=1. Verifies exact reconstruction against native `layer.self_attn` and `layer(...)`.
-    """
+    """Trace exact intermediate tensors, native-dtype donor payloads & additive head/span contributions."""
     sa = layer.self_attn
     B, S, D = resid_pre.shape
     assert B == 1, f"Expected B=1, got B={B}"
 
     normed_in = layer.input_layernorm(resid_pre)
-    # Native reference
     attn_out_native = sa(normed_in, fa_mask, None)
     resid_mid_native = resid_pre + attn_out_native
     mlp_out_native = layer.mlp(layer.post_attention_layernorm(resid_mid_native))
     resid_post_native = resid_mid_native + mlp_out_native
 
-    # Exact step-by-step reconstruction (matching Qwen3NextAttention.__call__)
     q_proj_out = sa.q_proj(normed_in)
     queries, gate = mx.split(
         q_proj_out.reshape(B, S, sa.num_attention_heads, -1), 2, axis=-1
@@ -220,60 +247,65 @@ def trace_full_attention_layer(
     keys = sa.k_proj(normed_in)
     values = sa.v_proj(normed_in)
 
-    queries = sa.q_norm(queries).transpose(0, 2, 1, 3)  # (1, Hq, S, Dh)
+    queries = sa.q_norm(queries).transpose(0, 2, 1, 3)
     keys = sa.k_norm(keys.reshape(B, S, sa.num_key_value_heads, -1)).transpose(0, 2, 1, 3)
     values = values.reshape(B, S, sa.num_key_value_heads, -1).transpose(0, 2, 1, 3)
 
     queries = sa.rope(queries)
     keys = sa.rope(keys)
 
-    attn_w_last, head_raw_last = _explicit_causal_attention_last(
+    # Native-dtype SDPA path (exact match to Qwen3NextAttention.__call__)
+    sdpa_out_all = scaled_dot_product_attention(
+        queries, keys, values, cache=None, scale=sa.scale, mask=fa_mask
+    ).transpose(0, 2, 1, 3)  # (1, S, Hq, Dh) in native dtype
+    gate_sig_all = mx.sigmoid(gate)  # (1, S, Hq, Dh) in native dtype
+    head_raw_native_last = sdpa_out_all[0, -1, :, :]  # (Hq, Dh) native dtype
+    head_gate_sig_native_last = gate_sig_all[0, -1, :, :]  # (Hq, Dh) native dtype
+    head_gated_native_last = head_raw_native_last * head_gate_sig_native_last  # (Hq, Dh) native dtype
+
+    # Explicit softmax weights at pos=-1 for span decomposition & analysis
+    attn_w_last, head_raw_exp_last = _explicit_causal_attention_last(
         queries, keys, values, scale=sa.scale
-    )  # (1, 24, S), (1, 24, 256)
-    from mlx_lm.models.base import scaled_dot_product_attention
-
-    sdpa_raw_last = (
-        scaled_dot_product_attention(queries, keys, values, cache=None, scale=sa.scale, mask=fa_mask)
-        .transpose(0, 2, 1, 3)[:, -1, :, :]
-        .astype(mx.float32)
     )
-    gate_sig_last = mx.sigmoid(gate[:, -1, :, :].astype(mx.float32))  # (1, 24, 256)
-    head_gated_last = head_raw_last * gate_sig_last  # (1, 24, 256)
-    head_gated_sdpa_last = sdpa_raw_last * gate_sig_last  # (1, 24, 256) exact match to SDPA path
 
-    # Exact additive per-head residual contribution via dequantized o_proj slices
-    W_o = dequantize_linear_weight(sa.o_proj).astype(mx.float32)  # (5120, 6144)
-    W_o_heads = W_o.reshape(D, sa.num_attention_heads, sa.head_dim)  # (5120, 24, 256)
-    # head_resid[h] = head_gated_last[0, h] @ W_o_heads[:, h, :].T -> (24, 5120)
-    head_resid_last = mx.einsum("hd,ohd->ho", head_gated_last[0], W_o_heads)
-    attn_out_recon_last = head_resid_last.sum(axis=0)  # (5120,)
+    # Additive per-head residual contribution via dequantized o_proj slices
+    W_o = dequantize_linear_weight(sa.o_proj).astype(mx.float32)
+    W_o_heads = W_o.reshape(D, sa.num_attention_heads, sa.head_dim)
+    head_resid_last = mx.einsum(
+        "hd,ohd->ho", head_gated_native_last.astype(mx.float32), W_o_heads
+    )
+    attn_out_recon_last = head_resid_last.sum(axis=0)
 
     native_last = attn_out_native[0, -1, :].astype(mx.float32)
     diff = attn_out_recon_last - native_last
     parity_max_abs = mx.max(mx.abs(diff))
     parity_rel_l2 = mx.linalg.norm(diff) / (mx.linalg.norm(native_last) + 1e-8)
 
-    # Optional source-token span additive decomposition at pos=-1
     span_head_resid_mx: Dict[str, mx.array] = {}
+    span_weighted_v_mx: Dict[str, mx.array] = {}
     span_attn_mass_mx: Dict[str, mx.array] = {}
     if token_spans:
         rep = sa.num_attention_heads // sa.num_key_value_heads
-        v_rep = mx.repeat(values, rep, axis=1).astype(mx.float32)  # (1, 24, S, 256)
+        v_rep = mx.repeat(values, rep, axis=1).astype(mx.float32)
         covered = np.zeros(S, dtype=bool)
         for sname, (s0, s1) in token_spans.items():
             if sname in ("evidence_span", "mapping_span", "intro_span"):
                 covered[s0 : s1 + 1] = True
-                w_sub = attn_w_last[0, :, s0 : s1 + 1]  # (24, Lspan)
-                v_sub = v_rep[0, :, s0 : s1 + 1, :]  # (24, Lspan, 256)
-                raw_sub = mx.einsum("hs,hsd->hd", w_sub, v_sub) * gate_sig_last[0]
+                w_sub = attn_w_last[0, :, s0 : s1 + 1]
+                v_sub = v_rep[0, :, s0 : s1 + 1, :]
+                wv_sub = mx.einsum("hs,hsd->hd", w_sub, v_sub)  # (Hq, Dh) ungated weighted V!
+                span_weighted_v_mx[sname] = wv_sub
+                raw_sub = wv_sub * head_gate_sig_native_last.astype(mx.float32)
                 span_head_resid_mx[sname] = mx.einsum("hd,ohd->ho", raw_sub, W_o_heads)
-                span_attn_mass_mx[sname] = w_sub.sum(axis=-1)  # (24,)
+                span_attn_mass_mx[sname] = w_sub.sum(axis=-1)
         other_idx = np.where(~covered)[0]
         if len(other_idx) > 0:
             idx_mx = mx.array(other_idx, dtype=mx.int32)
             w_oth = mx.take(attn_w_last[0], idx_mx, axis=1)
             v_oth = mx.take(v_rep[0], idx_mx, axis=1)
-            raw_oth = mx.einsum("hs,hsd->hd", w_oth, v_oth) * gate_sig_last[0]
+            wv_oth = mx.einsum("hs,hsd->hd", w_oth, v_oth)
+            span_weighted_v_mx["other_span"] = wv_oth
+            raw_oth = wv_oth * head_gate_sig_native_last.astype(mx.float32)
             span_head_resid_mx["other_span"] = mx.einsum("hd,ohd->ho", raw_oth, W_o_heads)
             span_attn_mass_mx["other_span"] = w_oth.sum(axis=-1)
 
@@ -282,66 +314,72 @@ def trace_full_attention_layer(
         mlp_out_native,
         resid_post_native,
         attn_w_last,
-        head_raw_last,
-        gate_sig_last,
-        head_gated_last,
-        head_gated_sdpa_last,
+        head_raw_native_last,
+        head_gate_sig_native_last,
+        head_gated_native_last,
         head_resid_last,
         parity_max_abs,
         parity_rel_l2,
         *span_head_resid_mx.values(),
+        *span_weighted_v_mx.values(),
         *span_attn_mass_mx.values(),
     ]
+    if return_v_seq:
+        eval_list.append(values)
     mx.eval(*eval_list)
 
-    return {
+    out: Dict[str, Any] = {
         "parity_max_abs_diff": float(parity_max_abs.item()),
         "parity_rel_l2_err": float(parity_rel_l2.item()),
-        "attn_weights_last": np.array(attn_w_last[0], dtype=np.float32),  # (24, S)
-        "head_raw_last": np.array(head_raw_last[0], dtype=np.float32),  # (24, 256)
-        "head_gate_sig_last": np.array(gate_sig_last[0], dtype=np.float32),  # (24, 256)
-        "head_gated_last": np.array(head_gated_last[0], dtype=np.float32),  # (24, 256)
-        "head_gated_sdpa_last": np.array(head_gated_sdpa_last[0], dtype=np.float32),  # (24, 256)
-        "head_resid_last": np.array(head_resid_last, dtype=np.float32),  # (24, 5120)
-        "attn_out_last": np.array(native_last, dtype=np.float32),  # (5120,)
+        "attn_weights_last": np.array(attn_w_last[0], dtype=np.float32),
+        # Native MLX arrays preserved for bit-exact sham & native-dtype donor patching
+        "head_raw_native_last": head_raw_native_last,
+        "head_gate_sig_native_last": head_gate_sig_native_last,
+        "head_gated_native_last": head_gated_native_last,
+        # Float32 numpy copies for analysis/SVD
+        "head_raw_last": np.array(head_raw_native_last.astype(mx.float32), dtype=np.float32),
+        "head_gate_sig_last": np.array(head_gate_sig_native_last.astype(mx.float32), dtype=np.float32),
+        "head_gated_last": np.array(head_gated_native_last.astype(mx.float32), dtype=np.float32),
+        "head_resid_last": np.array(head_resid_last, dtype=np.float32),
+        "attn_out_last": np.array(native_last, dtype=np.float32),
         "mlp_out_last": np.array(mlp_out_native[0, -1, :].astype(mx.float32), dtype=np.float32),
         "resid_post_last": np.array(resid_post_native[0, -1, :].astype(mx.float32), dtype=np.float32),
         "span_head_resid_last": {
             k: np.array(v, dtype=np.float32) for k, v in span_head_resid_mx.items()
         },
+        "span_weighted_v_last": {
+            k: np.array(v, dtype=np.float32) for k, v in span_weighted_v_mx.items()
+        },
         "span_attn_mass_last": {
             k: np.array(v, dtype=np.float32) for k, v in span_attn_mass_mx.items()
         },
     }
+    if return_v_seq:
+        out["v_seq_native"] = values
+    return out
 
 
 def trace_gated_delta_layer(
     layer,
     resid_pre: mx.array,
     ssm_mask: Optional[mx.array],
+    return_state: bool = False,
 ) -> Dict[str, Any]:
-    """Trace exact L=48 GatedDeltaNet recurrent state read/write/decay & per-head output.
+    """Trace exact L=48 GatedDeltaNet recurrent state, gates, native head outputs & split parity.
 
-    Splits recurrence into:
-      1. Prefix t = 0..S-2 -> exact pre-final-token recurrent state S_{S-2} (48, 128, 128)
-      2. Final step t = S-1 -> exact algebraic decomposition into:
-           - y_prior_read  = g_{S-1} * (S_{S-2} @ q_{S-1})
-           - y_instant_wr  = beta_{S-1} * (k_{S-1}^T q_{S-1}) * (v_{S-1} - g_{S-1} * S_{S-2} @ k_{S-1})
-      3. RMSNormGated(y_prior_read + y_instant_wr, z_{S-1}) -> exact per-head `out_proj` slices.
-    Verifies exact parity against native `layer.linear_attn(normed_in, ssm_mask, None)`.
+    Note (PI checklist §3): `y_prior_read` and `y_instant_write` are additive BEFORE nonlinear
+    `RMSNormGated(y, z)` (not independent additive residual contributions).
     """
     la = layer.linear_attn
     B, S, D = resid_pre.shape
     assert B == 1 and S >= 2, f"Expected B=1, S>=2, got {(B, S)}"
 
     normed_in = layer.input_layernorm(resid_pre)
-    # Native reference
     attn_out_native = la(normed_in, ssm_mask, None)
     resid_mid_native = resid_pre + attn_out_native
     mlp_out_native = layer.mlp(layer.post_attention_layernorm(resid_mid_native))
     resid_post_native = resid_mid_native + mlp_out_native
 
-    # Exact step-by-step GatedDeltaNet (matching qwen3_5.GatedDeltaNet.__call__)
     qkv = la.in_proj_qkv(normed_in)
     z = la.in_proj_z(normed_in).reshape(B, S, la.num_v_heads, la.head_v_dim)
     b = la.in_proj_b(normed_in)
@@ -362,11 +400,11 @@ def trace_gated_delta_layer(
         )
     ]
     q, k = gd_mod.normalize_qk(q, k, inv_scale=la.head_k_dim**-0.5, eps=1e-6)
-    beta = mx.sigmoid(b)  # (1, S, 48)
-    g = gd_mod.compute_g(la.A_log, a, la.dt_bias)  # (1, S, 48) float32
+    beta = mx.sigmoid(b)
+    g = gd_mod.compute_g(la.A_log, a, la.dt_bias)
 
-    # 1) Prefix t = 0..S-2 via native gated_delta_update -> exact S_{S-2}
-    _, state_pre_last = gd_mod.gated_delta_update(
+    # 1) Exact prefix recurrence 0..S-2 -> S_{S-2}
+    out_pre, state_pre_last = gd_mod.gated_delta_update(
         q[:, :-1],
         k[:, :-1],
         v[:, :-1],
@@ -377,33 +415,52 @@ def trace_gated_delta_layer(
         state=None,
         mask=None if ssm_mask is None else ssm_mask[:, :-1],
         use_kernel=True,
-    )  # (1, 48, 128, 128) float32
+    )
 
-    # 2) Exact final step t = S-1 algebraic decomposition
-    rep = la.num_v_heads // la.num_k_heads  # 3
-    q_last = mx.repeat(q[:, -1], rep, axis=1).astype(mx.float32)  # (1, 48, 128)
-    k_last = mx.repeat(k[:, -1], rep, axis=1).astype(mx.float32)  # (1, 48, 128)
-    v_last = v[:, -1].astype(mx.float32)  # (1, 48, 128)
-    g_last = g[:, -1].astype(mx.float32)  # (1, 48)
-    beta_last = beta[:, -1].astype(mx.float32)  # (1, 48)
+    # 2) Exact kernel single final step S-1 (for native-dtype normed head output & split parity)
+    out_last_kernel, _ = gd_mod.gated_delta_update(
+        q[:, -1:],
+        k[:, -1:],
+        v[:, -1:],
+        a[:, -1:],
+        b[:, -1:],
+        la.A_log,
+        la.dt_bias,
+        state=state_pre_last,
+        mask=None if ssm_mask is None else ssm_mask[:, -1:],
+        use_kernel=True,
+    )
+    normed_pre = la.norm(out_pre, z[:, :-1])
+    normed_last_native = la.norm(out_last_kernel, z[:, -1:])  # (1, 1, 48, 128) native dtype
+    split_attn_out_all = la.out_proj(
+        mx.concatenate([normed_pre, normed_last_native], axis=1).reshape(B, S, -1)
+    )
+    split_vs_native_max_abs = mx.max(
+        mx.abs((split_attn_out_all[0, -1] - attn_out_native[0, -1]).astype(mx.float32))
+    )
 
-    decayed_state = state_pre_last * g_last[:, :, None, None]  # (1, 48, 128, 128)
-    kv_mem = (decayed_state * k_last[:, :, None, :]).sum(axis=-1)  # (1, 48, 128)
-    delta_w = (v_last - kv_mem) * beta_last[:, :, None]  # (1, 48, 128)
+    # 3) Exact pre-RMSNormGated algebraic decomposition at t=S-1
+    rep = la.num_v_heads // la.num_k_heads
+    q_last_f = mx.repeat(q[:, -1], rep, axis=1).astype(mx.float32)
+    k_last_f = mx.repeat(k[:, -1], rep, axis=1).astype(mx.float32)
+    v_last_f = v[:, -1].astype(mx.float32)
+    g_last_f = g[:, -1].astype(mx.float32)
+    beta_last_f = beta[:, -1].astype(mx.float32)
 
-    y_prior_read = (decayed_state * q_last[:, :, None, :]).sum(axis=-1)  # (1, 48, 128)
-    kq_dot = (k_last * q_last).sum(axis=-1, keepdims=True)  # (1, 48, 1)
-    y_instant_write = delta_w * kq_dot  # (1, 48, 128)
-    y_total = (y_prior_read + y_instant_write).astype(q.dtype)  # (1, 48, 128)
+    decayed_state = state_pre_last * g_last_f[:, :, None, None]
+    kv_mem = (decayed_state * k_last_f[:, :, None, :]).sum(axis=-1)
+    delta_w = (v_last_f - kv_mem) * beta_last_f[:, :, None]
+    y_prior_read = (decayed_state * q_last_f[:, :, None, :]).sum(axis=-1)
+    kq_dot = (k_last_f * q_last_f).sum(axis=-1, keepdims=True)
+    y_instant_write = delta_w * kq_dot
 
-    # 3) RMSNormGated + exact additive per-head out_proj slices
-    z_last = z[:, -1]  # (1, 48, 128)
-    normed_y = la.norm(y_total, z_last).astype(mx.float32)  # (1, 48, 128)
-    W_out = dequantize_linear_weight(la.out_proj).astype(mx.float32)  # (5120, 6144)
-    W_out_heads = W_out.reshape(D, la.num_v_heads, la.head_v_dim)  # (5120, 48, 128)
-    head_resid_last = mx.einsum("hd,ohd->ho", normed_y[0], W_out_heads)  # (48, 5120)
+    # 4) Additive per-head residual contribution via dequantized out_proj
+    W_out = dequantize_linear_weight(la.out_proj).astype(mx.float32)
+    W_out_heads = W_out.reshape(D, la.num_v_heads, la.head_v_dim)
+    head_resid_last = mx.einsum(
+        "hd,ohd->ho", normed_last_native[0, 0].astype(mx.float32), W_out_heads
+    )
     attn_out_recon_last = head_resid_last.sum(axis=0)
-
     native_last = attn_out_native[0, -1, :].astype(mx.float32)
     diff = attn_out_recon_last - native_last
     parity_max_abs = mx.max(mx.abs(diff))
@@ -414,6 +471,8 @@ def trace_gated_delta_layer(
         mlp_out_native,
         resid_post_native,
         state_pre_last,
+        normed_last_native,
+        split_vs_native_max_abs,
         g,
         beta,
         y_prior_read,
@@ -423,16 +482,20 @@ def trace_gated_delta_layer(
         parity_rel_l2,
     )
 
-    return {
+    out: Dict[str, Any] = {
         "parity_max_abs_diff": float(parity_max_abs.item()),
         "parity_rel_l2_err": float(parity_rel_l2.item()),
-        "g_last": np.array(g_last[0].astype(mx.float32), dtype=np.float32),  # (48,)
-        "beta_last": np.array(beta_last[0].astype(mx.float32), dtype=np.float32),  # (48,)
-        "g_mean_seq": np.array(g[0].astype(mx.float32).mean(axis=0), dtype=np.float32),  # (48,)
-        "beta_mean_seq": np.array(beta[0].astype(mx.float32).mean(axis=0), dtype=np.float32),  # (48,)
-        "y_prior_read_last": np.array(y_prior_read[0], dtype=np.float32),  # (48, 128)
-        "y_instant_write_last": np.array(y_instant_write[0], dtype=np.float32),  # (48, 128)
-        "head_resid_last": np.array(head_resid_last, dtype=np.float32),  # (48, 5120)
+        "split_vs_native_max_abs_diff": float(split_vs_native_max_abs.item()),
+        # Native donor payloads
+        "normed_head_out_native_last": normed_last_native[0, 0],  # (48, 128) native dtype
+        "normed_head_out_last": np.array(normed_last_native[0, 0].astype(mx.float32), dtype=np.float32),
+        "g_last": np.array(g_last_f[0], dtype=np.float32),
+        "beta_last": np.array(beta_last_f[0], dtype=np.float32),
+        "g_mean_seq": np.array(g[0].astype(mx.float32).mean(axis=0), dtype=np.float32),
+        "beta_mean_seq": np.array(beta[0].astype(mx.float32).mean(axis=0), dtype=np.float32),
+        "y_prior_read_last": np.array(y_prior_read[0], dtype=np.float32),
+        "y_instant_write_last": np.array(y_instant_write[0], dtype=np.float32),
+        "head_resid_last": np.array(head_resid_last, dtype=np.float32),
         "state_pre_last_fro_norms": np.linalg.norm(
             np.array(state_pre_last[0], dtype=np.float32).reshape(la.num_v_heads, -1), axis=1
         ),
@@ -440,6 +503,9 @@ def trace_gated_delta_layer(
         "mlp_out_last": np.array(mlp_out_native[0, -1, :].astype(mx.float32), dtype=np.float32),
         "resid_post_last": np.array(resid_post_native[0, -1, :].astype(mx.float32), dtype=np.float32),
     }
+    if return_state:
+        out["state_pre_last"] = state_pre_last  # (1, 48, 128, 128) float32 mx.array
+    return out
 
 
 def replay_decoder_layer_standalone(
@@ -447,10 +513,8 @@ def replay_decoder_layer_standalone(
     resid_pre: mx.array,
     mask: Optional[mx.array],
 ) -> Tuple[mx.array, Dict[str, float]]:
-    """Whole-module replay positive control: execute extracted layer ops standalone on resid_pre."""
-    # Native call
+    """Whole-module replay positive control on teacher resid_pre (in-memory layer reference)."""
     out_native = layer(resid_pre, mask=mask, cache=None)
-    # Explicit standalone op-by-op replay using layer weights
     normed = layer.input_layernorm(resid_pre)
     if getattr(layer, "is_linear", False):
         r = layer.linear_attn(normed, mask, None)
@@ -474,24 +538,19 @@ class HeadPathIntervention:
 
     layer_idx: int
     kind: str
-    # Supported kinds:
-    # - "fa_head_gated_patch": replace selected full-attn heads' gated output at pos=-1
-    # - "fa_head_raw_patch": replace selected full-attn heads' ungated output at pos=-1 (keeps base gate)
-    # - "fa_head_gate_patch": replace selected full-attn heads' sigmoid gate at pos=-1 (keeps base raw)
-    # - "fa_head_ablate_zero": zero selected full-attn heads at pos=-1
-    # - "fa_head_add_delta": add explicit delta (len(heads), head_dim) to selected heads at pos=-1
-    # - "fa_span_v_patch": replace V at source span [span_start..span_end] inside full_attn
-    # - "gdn_state_patch": replace pre-final-token recurrent state S_{S-2} (all or selected v-heads)
-    # - "gdn_head_patch": replace selected GatedDeltaNet value heads' normed output at pos=-1
-    # - "gdn_head_ablate_zero": zero selected GatedDeltaNet value heads at pos=-1
-    # - "gdn_head_add_delta": add explicit delta (len(heads), head_v_dim) to selected v-heads at pos=-1
-    # - "sublayer_replace_last": replace attn_out or mlp_out or resid_post at pos=-1 (e.g., mediation freeze)
     heads: Tuple[int, ...] = ()
-    payload: Optional[mx.array] = None  # donor tensor matching kind
-    site: str = "attn_out"  # used for sublayer_replace_last ("attn_out" | "mlp_out" | "resid_post")
+    payload: Optional[mx.array] = None
+    aux_payload: Optional[mx.array] = None  # e.g., base span weighted_v for fa_final_span_v_patch or basis_u
+    site: str = "attn_out"  # for sublayer_replace_last / resid_*
     span_start: Optional[int] = None
     span_end: Optional[int] = None
     alpha: float = 1.0
+
+    def __post_init__(self) -> None:
+        if self.kind not in VALID_INTERVENTION_KINDS:
+            raise ValueError(
+                f"Unsupported intervention kind {self.kind!r}; expected one of {sorted(VALID_INTERVENTION_KINDS)}"
+            )
 
 
 def _run_full_attn_with_interventions(
@@ -499,13 +558,8 @@ def _run_full_attn_with_interventions(
     normed_in: mx.array,
     fa_mask: Optional[mx.array],
     ivs: Sequence[HeadPathIntervention],
-) -> Tuple[mx.array, float]:
-    """Execute Qwen3NextAttention with fine-grained head/gate/span interventions at pos=-1.
-
-    Returns:
-        attn_out: (1, S, D)
-        realized_delta_norm: exact post-cast L2 norm of (patched_attn_out[-1] - base_attn_out[-1])
-    """
+) -> Tuple[mx.array, Dict[str, float]]:
+    """Execute Qwen3NextAttention preserving untouched heads bit-for-bit in native dtype."""
     B, S, D = normed_in.shape
     orig_dtype = normed_in.dtype
 
@@ -523,90 +577,134 @@ def _run_full_attn_with_interventions(
     queries = sa.rope(queries)
     keys = sa.rope(keys)
 
-    # Apply any source-span V patch before SDPA
-    for iv in ivs:
-        if iv.kind == "fa_span_v_patch":
-            assert iv.payload is not None and iv.span_start is not None and iv.span_end is not None
-            s0, s1 = iv.span_start, iv.span_end
-            v_donor = iv.payload.astype(values.dtype)  # (1, Hkv, Lspan, Dh)
-            parts = []
-            if s0 > 0:
-                parts.append(values[:, :, :s0, :])
-            parts.append((1.0 - iv.alpha) * values[:, :, s0 : s1 + 1, :] + iv.alpha * v_donor)
-            if s1 + 1 < S:
-                parts.append(values[:, :, s1 + 1 :, :])
-            values = mx.concatenate(parts, axis=2)
-
-    from mlx_lm.models.base import scaled_dot_product_attention
-
-    raw_out = scaled_dot_product_attention(
+    # Native unmodified baseline for exact full-sequence S realized delta measurement
+    raw_base = scaled_dot_product_attention(
         queries, keys, values, cache=None, scale=sa.scale, mask=fa_mask
-    )  # (1, Hq, S, Dh)
-    raw_out = raw_out.transpose(0, 2, 1, 3)  # (1, S, Hq, Dh)
-    gate_sig = mx.sigmoid(gate)  # (1, S, Hq, Dh)
-    gated_base = raw_out * gate_sig  # (1, S, Hq, Dh)
+    ).transpose(0, 2, 1, 3)  # (1, S, Hq, Dh) native dtype
+    gate_sig_base = mx.sigmoid(gate)  # (1, S, Hq, Dh) native dtype
+    gated_base = raw_base * gate_sig_base
+    out_base_full = sa.o_proj(gated_base.reshape(B, S, -1))
 
-    # Check if any pos=-1 head-level intervention is requested
-    head_ivs = [iv for iv in ivs if iv.kind.startswith("fa_head_")]
-    if not head_ivs:
-        out_patched = sa.o_proj(gated_base.reshape(B, S, -1))
-        # Compute realized delta vs unmodified native if span_v_patch was used
-        if any(iv.kind == "fa_span_v_patch" for iv in ivs):
-            out_base = sa(normed_in, fa_mask, None)
-            dnorm = float(
-                mx.linalg.norm(
-                    (out_patched[0, -1] - out_base[0, -1]).astype(mx.float32)
-                ).item()
-            )
-            return out_patched, dnorm
-        return out_patched, 0.0
+    # Optional global source-span V patch (explicitly affects all queries sharing KV group)
+    has_global_v = any(iv.kind == "fa_span_v_patch" for iv in ivs)
+    if has_global_v:
+        v_mod = values
+        for iv in ivs:
+            if iv.kind == "fa_span_v_patch":
+                assert iv.payload is not None and iv.span_start is not None and iv.span_end is not None
+                s0, s1 = iv.span_start, iv.span_end
+                if iv.payload.shape != v_mod[:, :, s0 : s1 + 1, :].shape:
+                    raise ValueError(
+                        f"fa_span_v_patch payload shape {iv.payload.shape} != {v_mod[:, :, s0:s1+1, :].shape}"
+                    )
+                v_donor = iv.payload.astype(v_mod.dtype)
+                parts = []
+                if s0 > 0:
+                    parts.append(v_mod[:, :, :s0, :])
+                parts.append(
+                    v_donor
+                    if iv.alpha == 1.0
+                    else ((1.0 - iv.alpha) * v_mod[:, :, s0 : s1 + 1, :].astype(mx.float32)
+                          + iv.alpha * v_donor.astype(mx.float32)).astype(v_mod.dtype)
+                )
+                if s1 + 1 < S:
+                    parts.append(v_mod[:, :, s1 + 1 :, :])
+                v_mod = mx.concatenate(parts, axis=2)
+        raw_cur = scaled_dot_product_attention(
+            queries, keys, v_mod, cache=None, scale=sa.scale, mask=fa_mask
+        ).transpose(0, 2, 1, 3)
+        gated_cur = raw_cur * gate_sig_base
+    else:
+        raw_cur = raw_base
+        gated_cur = gated_base
 
-    # Apply pos=-1 head-level interventions cleanly in float32, then cast back to orig_dtype
-    raw_last = raw_out[:, -1, :, :].astype(mx.float32)  # (1, Hq, Dh)
-    gate_last = gate_sig[:, -1, :, :].astype(mx.float32)  # (1, Hq, Dh)
-    gated_last = (raw_last * gate_last)  # (1, Hq, Dh)
+    # Pos=-1 targeted head/gate/final-span interventions (untouched heads kept bit-exact!)
+    pos_ivs = [
+        iv for iv in ivs if iv.kind.startswith("fa_head_") or iv.kind == "fa_final_span_v_patch"
+    ]
+    site_dnorm = 0.0
+    if pos_ivs:
+        raw_last = raw_cur[:, -1, :, :]  # (1, Hq, Dh) native dtype
+        gate_last = gate_sig_base[:, -1, :, :]  # (1, Hq, Dh) native dtype
+        gated_last = gated_cur[:, -1, :, :]  # (1, Hq, Dh) native dtype
 
-    # Build per-head updated slice
-    head_list = [gated_last[:, h : h + 1, :] for h in range(sa.num_attention_heads)]
-    for iv in head_ivs:
-        for idx_in_iv, h in enumerate(iv.heads):
-            if iv.kind == "fa_head_ablate_zero":
-                head_list[h] = mx.zeros_like(head_list[h])
-            elif iv.kind == "fa_head_gated_patch":
-                assert iv.payload is not None
-                donor_h = iv.payload[idx_in_iv][None, None, :].astype(mx.float32)
-                head_list[h] = (1.0 - iv.alpha) * head_list[h] + iv.alpha * donor_h
-            elif iv.kind == "fa_head_raw_patch":
-                assert iv.payload is not None
-                donor_raw_h = iv.payload[idx_in_iv][None, None, :].astype(mx.float32)
-                new_raw_h = (1.0 - iv.alpha) * raw_last[:, h : h + 1, :] + iv.alpha * donor_raw_h
-                head_list[h] = new_raw_h * gate_last[:, h : h + 1, :]
-            elif iv.kind == "fa_head_gate_patch":
-                assert iv.payload is not None
-                donor_gate_h = iv.payload[idx_in_iv][None, None, :].astype(mx.float32)
-                new_gate_h = (1.0 - iv.alpha) * gate_last[:, h : h + 1, :] + iv.alpha * donor_gate_h
-                head_list[h] = raw_last[:, h : h + 1, :] * new_gate_h
-            elif iv.kind == "fa_head_add_delta":
-                assert iv.payload is not None
-                delta_h = iv.payload[idx_in_iv][None, None, :].astype(mx.float32)
-                head_list[h] = head_list[h] + iv.alpha * delta_h
-            else:
-                raise ValueError(f"Unknown full_attn head intervention kind: {iv.kind}")
+        # Keep untouched heads in exact native dtype!
+        head_list = [gated_last[:, h : h + 1, :] for h in range(sa.num_attention_heads)]
+        for iv in pos_ivs:
+            if iv.alpha == 0.0:
+                continue
+            for idx_in_iv, h in enumerate(iv.heads):
+                if iv.kind == "fa_head_ablate_zero":
+                    head_list[h] = mx.zeros_like(head_list[h])
+                elif iv.kind == "fa_head_gated_patch":
+                    assert iv.payload is not None
+                    if iv.payload.ndim != 2 or iv.payload.shape[1] != sa.head_dim:
+                        raise ValueError(f"Bad fa_head_gated_patch payload shape {iv.payload.shape}")
+                    d_h = iv.payload[idx_in_iv][None, None, :]
+                    if iv.alpha == 1.0:
+                        head_list[h] = d_h.astype(orig_dtype)
+                    else:
+                        head_list[h] = (
+                            (1.0 - iv.alpha) * head_list[h].astype(mx.float32)
+                            + iv.alpha * d_h.astype(mx.float32)
+                        ).astype(orig_dtype)
+                elif iv.kind == "fa_head_raw_patch":
+                    assert iv.payload is not None
+                    d_raw = iv.payload[idx_in_iv][None, None, :]
+                    if iv.alpha == 1.0:
+                        new_raw = d_raw.astype(orig_dtype)
+                    else:
+                        new_raw = (
+                            (1.0 - iv.alpha) * raw_last[:, h : h + 1, :].astype(mx.float32)
+                            + iv.alpha * d_raw.astype(mx.float32)
+                        ).astype(orig_dtype)
+                    head_list[h] = new_raw * gate_last[:, h : h + 1, :]
+                elif iv.kind == "fa_head_gate_patch":
+                    assert iv.payload is not None
+                    d_gate = iv.payload[idx_in_iv][None, None, :]
+                    if iv.alpha == 1.0:
+                        new_gate = d_gate.astype(orig_dtype)
+                    else:
+                        new_gate = (
+                            (1.0 - iv.alpha) * gate_last[:, h : h + 1, :].astype(mx.float32)
+                            + iv.alpha * d_gate.astype(mx.float32)
+                        ).astype(orig_dtype)
+                    head_list[h] = raw_last[:, h : h + 1, :] * new_gate
+                elif iv.kind == "fa_head_add_delta":
+                    assert iv.payload is not None
+                    if iv.payload.ndim != 2 or iv.payload.shape[1] != sa.head_dim:
+                        raise ValueError(f"Bad fa_head_add_delta payload shape {iv.payload.shape}")
+                    delta_h = iv.payload[idx_in_iv][None, None, :].astype(mx.float32)
+                    head_list[h] = (head_list[h].astype(mx.float32) + iv.alpha * delta_h).astype(orig_dtype)
+                elif iv.kind == "fa_final_span_v_patch":
+                    # Targeted final-query-only weighted-V span replacement:
+                    # new_raw = base_raw + alpha * (donor_span_wv - base_span_wv), keeping Q/K & t<S-1 fixed!
+                    assert iv.payload is not None and iv.aux_payload is not None
+                    d_wv = iv.payload[idx_in_iv][None, None, :].astype(mx.float32)
+                    b_wv = iv.aux_payload[idx_in_iv][None, None, :].astype(mx.float32)
+                    new_raw = (raw_last[:, h : h + 1, :].astype(mx.float32) + iv.alpha * (d_wv - b_wv)).astype(orig_dtype)
+                    head_list[h] = new_raw * gate_last[:, h : h + 1, :]
+                else:
+                    raise ValueError(f"Unhandled full_attn intervention kind: {iv.kind}")
 
-    patched_last = mx.concatenate(head_list, axis=1).astype(orig_dtype)  # (1, Hq, Dh)
-    gated_patched = mx.concatenate(
-        [gated_base[:, :-1, :, :], patched_last[:, None, :, :]], axis=1
-    )
+        patched_last = mx.concatenate(head_list, axis=1)  # (1, Hq, Dh) native dtype
+        site_dnorm = float(
+            mx.linalg.norm((patched_last - gated_base[:, -1, :, :]).astype(mx.float32)).item()
+        )
+        gated_patched = mx.concatenate(
+            [gated_cur[:, :-1, :, :], patched_last[:, None, :, :]], axis=1
+        )
+    else:
+        gated_patched = gated_cur
+
     out_patched = sa.o_proj(gated_patched.reshape(B, S, -1))
-    # Compare both in identical S=1 shape to avoid GEMM-vs-GEMV rounding noise
-    out_patched_last = sa.o_proj(patched_last.reshape(B, 1, -1))
-    out_base_last = sa.o_proj(gated_base[:, -1:, :, :].reshape(B, 1, -1))
-    dnorm = float(
+    # Exact full-sequence S realized residual delta norm in float32!
+    resid_dnorm = float(
         mx.linalg.norm(
-            (out_patched_last[0, 0] - out_base_last[0, 0]).astype(mx.float32)
+            (out_patched[0, -1].astype(mx.float32) - out_base_full[0, -1].astype(mx.float32))
         ).item()
     )
-    return out_patched, dnorm
+    return out_patched, {"site_dnorm": site_dnorm, "resid_dnorm": resid_dnorm}
 
 
 def _run_gdn_with_interventions(
@@ -614,7 +712,7 @@ def _run_gdn_with_interventions(
     normed_in: mx.array,
     ssm_mask: Optional[mx.array],
     ivs: Sequence[HeadPathIntervention],
-) -> Tuple[mx.array, float]:
+) -> Tuple[mx.array, Dict[str, float]]:
     """Execute GatedDeltaNet with recurrent-state S_{S-2} or value-head interventions at pos=-1."""
     B, S, D = normed_in.shape
     orig_dtype = normed_in.dtype
@@ -640,7 +738,7 @@ def _run_gdn_with_interventions(
     ]
     q, k = gd_mod.normalize_qk(q, k, inv_scale=la.head_k_dim**-0.5, eps=1e-6)
 
-    # Prefix 0..S-2
+    # Split recurrence 0..S-2 + step S-1
     out_pre, state_pre_last = gd_mod.gated_delta_update(
         q[:, :-1],
         k[:, :-1],
@@ -653,8 +751,6 @@ def _run_gdn_with_interventions(
         mask=None if ssm_mask is None else ssm_mask[:, :-1],
         use_kernel=True,
     )
-
-    # Compute base final step for realized delta norm reference
     out_last_base, _ = gd_mod.gated_delta_update(
         q[:, -1:],
         k[:, -1:],
@@ -667,77 +763,103 @@ def _run_gdn_with_interventions(
         mask=None if ssm_mask is None else ssm_mask[:, -1:],
         use_kernel=True,
     )
+    normed_pre = la.norm(out_pre, z[:, :-1])
     normed_last_base = la.norm(out_last_base, z[:, -1:])
-    proj_last_base = la.out_proj(normed_last_base.reshape(B, 1, -1))
+    out_base_full = la.out_proj(
+        mx.concatenate([normed_pre, normed_last_base], axis=1).reshape(B, S, -1)
+    )
 
-    # Apply any state_pre_last intervention
     state_eff = state_pre_last
+    state_dnorm = 0.0
     for iv in ivs:
-        if iv.kind == "gdn_state_patch":
+        if iv.kind == "gdn_state_patch" and iv.alpha != 0.0:
             assert iv.payload is not None
-            donor_st = iv.payload.astype(mx.float32)  # (1, Hv, Dv, Dk) or (Hv, Dv, Dk)
+            donor_st = iv.payload.astype(mx.float32)
             if donor_st.ndim == 3:
                 donor_st = donor_st[None, ...]
+            if donor_st.shape[2:] != state_eff.shape[2:]:
+                raise ValueError(f"Bad gdn_state_patch shape {donor_st.shape} vs {state_eff.shape}")
             if not iv.heads:
-                state_eff = (1.0 - iv.alpha) * state_eff + iv.alpha * donor_st
+                state_eff = donor_st if iv.alpha == 1.0 else (1.0 - iv.alpha) * state_eff + iv.alpha * donor_st
             else:
                 st_list = [state_eff[:, h : h + 1] for h in range(la.num_v_heads)]
                 for idx_in_iv, h in enumerate(iv.heads):
-                    d_h = donor_st[:, h : h + 1] if donor_st.shape[1] == la.num_v_heads else donor_st[:, idx_in_iv : idx_in_iv + 1]
-                    st_list[h] = (1.0 - iv.alpha) * st_list[h] + iv.alpha * d_h
+                    d_h = (
+                        donor_st[:, h : h + 1]
+                        if donor_st.shape[1] == la.num_v_heads
+                        else donor_st[:, idx_in_iv : idx_in_iv + 1]
+                    )
+                    st_list[h] = d_h if iv.alpha == 1.0 else (1.0 - iv.alpha) * st_list[h] + iv.alpha * d_h
                 state_eff = mx.concatenate(st_list, axis=1)
+            state_dnorm = float(mx.linalg.norm((state_eff - state_pre_last).astype(mx.float32)).item())
 
-    out_last, _ = gd_mod.gated_delta_update(
-        q[:, -1:],
-        k[:, -1:],
-        v[:, -1:],
-        a[:, -1:],
-        b[:, -1:],
-        la.A_log,
-        la.dt_bias,
-        state=state_eff,
-        mask=None if ssm_mask is None else ssm_mask[:, -1:],
-        use_kernel=True,
-    )
-    normed_last = la.norm(out_last, z[:, -1:])  # (1, 1, Hv, Dv)
+    if state_dnorm > 0.0:
+        out_last, _ = gd_mod.gated_delta_update(
+            q[:, -1:],
+            k[:, -1:],
+            v[:, -1:],
+            a[:, -1:],
+            b[:, -1:],
+            la.A_log,
+            la.dt_bias,
+            state=state_eff,
+            mask=None if ssm_mask is None else ssm_mask[:, -1:],
+            use_kernel=True,
+        )
+        normed_last = la.norm(out_last, z[:, -1:])
+    else:
+        normed_last = normed_last_base
 
-    # Apply any value-head output interventions at pos=-1
     head_ivs = [iv for iv in ivs if iv.kind.startswith("gdn_head_")]
+    site_dnorm = state_dnorm
     if head_ivs:
-        nl_f = normed_last[:, 0, :, :].astype(mx.float32)  # (1, Hv, Dv)
-        h_list = [nl_f[:, h : h + 1, :] for h in range(la.num_v_heads)]
+        # Preserve untouched heads bit-for-bit in native dtype!
+        nl_cur = normed_last[:, 0, :, :]  # (1, Hv, Dv)
+        h_list = [nl_cur[:, h : h + 1, :] for h in range(la.num_v_heads)]
         for iv in head_ivs:
+            if iv.alpha == 0.0:
+                continue
             for idx_in_iv, h in enumerate(iv.heads):
                 if iv.kind == "gdn_head_ablate_zero":
                     h_list[h] = mx.zeros_like(h_list[h])
                 elif iv.kind == "gdn_head_patch":
                     assert iv.payload is not None
-                    d_h = iv.payload[idx_in_iv][None, None, :].astype(mx.float32)
-                    h_list[h] = (1.0 - iv.alpha) * h_list[h] + iv.alpha * d_h
+                    if iv.payload.ndim != 2 or iv.payload.shape[1] != la.head_v_dim:
+                        raise ValueError(f"Bad gdn_head_patch payload shape {iv.payload.shape}")
+                    d_h = iv.payload[idx_in_iv][None, None, :]
+                    if iv.alpha == 1.0:
+                        h_list[h] = d_h.astype(orig_dtype)
+                    else:
+                        h_list[h] = (
+                            (1.0 - iv.alpha) * h_list[h].astype(mx.float32)
+                            + iv.alpha * d_h.astype(mx.float32)
+                        ).astype(orig_dtype)
                 elif iv.kind == "gdn_head_add_delta":
                     assert iv.payload is not None
+                    if iv.payload.ndim != 2 or iv.payload.shape[1] != la.head_v_dim:
+                        raise ValueError(f"Bad gdn_head_add_delta payload shape {iv.payload.shape}")
                     delta_h = iv.payload[idx_in_iv][None, None, :].astype(mx.float32)
-                    h_list[h] = h_list[h] + iv.alpha * delta_h
+                    h_list[h] = (h_list[h].astype(mx.float32) + iv.alpha * delta_h).astype(orig_dtype)
                 else:
-                    raise ValueError(f"Unknown GDN head intervention kind: {iv.kind}")
-        normed_last = mx.concatenate(h_list, axis=1)[:, None, :, :].astype(orig_dtype)
+                    raise ValueError(f"Unhandled GDN head intervention kind: {iv.kind}")
+        normed_last = mx.concatenate(h_list, axis=1)[:, None, :, :]
+        site_dnorm = float(
+            mx.linalg.norm((normed_last - normed_last_base).astype(mx.float32)).item()
+        )
 
-    normed_pre = la.norm(out_pre, z[:, :-1])
-    normed_all = mx.concatenate([normed_pre, normed_last], axis=1)
-    out_proj_all = la.out_proj(normed_all.reshape(B, S, -1))
-
-    # Compare both in identical S=1 shape to avoid GEMM-vs-GEMV rounding noise
-    proj_last_patched = la.out_proj(normed_last.reshape(B, 1, -1))
-    dnorm = float(
+    out_proj_all = la.out_proj(
+        mx.concatenate([normed_pre, normed_last], axis=1).reshape(B, S, -1)
+    )
+    resid_dnorm = float(
         mx.linalg.norm(
-            (proj_last_patched[0, 0] - proj_last_base[0, 0]).astype(mx.float32)
+            (out_proj_all[0, -1].astype(mx.float32) - out_base_full[0, -1].astype(mx.float32))
         ).item()
     )
-    return out_proj_all, dnorm
+    return out_proj_all, {"site_dnorm": site_dnorm, "state_dnorm": state_dnorm, "resid_dnorm": resid_dnorm}
 
 
-class WP03A1MechanisticRunner:
-    """Zero-monkey-patching forward runner supporting fine-grained L47/L48/L51 interventions."""
+class Qwen35Adapter:
+    """Minimal Qwen3.5 architecture adapter implementing zero-monkey-patching tracing & interventions."""
 
     def __init__(self, model, alias: str = "qwen3_5_27b_4bit") -> None:
         self.raw_model = model
@@ -747,15 +869,23 @@ class WP03A1MechanisticRunner:
         self.layers = self.backbone.layers
         self.num_layers = len(self.layers)
         self.tie_word_embeddings = bool(self.lm.args.tie_word_embeddings)
+        self.layer_kinds = [
+            "linear_attention" if getattr(l, "is_linear", False) else "full_attention"
+            for l in self.layers
+        ]
+
+    def inspect_source_and_weights(self, layers: Sequence[int] = (47, 48, 51)) -> Dict[str, Any]:
+        return inspect_qwen35_source_and_weights(self.raw_model, layers=layers)
 
     def forward(
         self,
         input_ids: mx.array,
         capture_resid_pre_layers: Sequence[int] = (),
+        capture_resid_post_layers: Sequence[int] = (),
         interventions: Sequence[HeadPathIntervention] = (),
         return_last_logits_only: bool = True,
     ) -> Tuple[mx.array, Dict[str, Any]]:
-        """Run forward pass with optional full-sequence resid_pre capture & fine-grained interventions."""
+        """Run forward pass with optional resid_pre/resid_post capture & fine-grained interventions."""
         assert input_ids.ndim == 2 and input_ids.shape[0] == 1, "Strict B=1 required"
         h = self.backbone.embed_tokens(input_ids)
         fa_mask = create_attention_mask(h, None)
@@ -766,6 +896,7 @@ class WP03A1MechanisticRunner:
             iv_by_layer.setdefault(iv.layer_idx, []).append(iv)
 
         captured_resid_pre: Dict[int, mx.array] = {}
+        captured_resid_post: Dict[int, mx.array] = {}
         realized_norms: Dict[str, float] = {}
 
         for l_idx, layer in enumerate(self.layers):
@@ -778,6 +909,8 @@ class WP03A1MechanisticRunner:
 
             if not l_ivs:
                 h = layer(h, mask=mask, cache=None)
+                if l_idx in capture_resid_post_layers:
+                    captured_resid_post[l_idx] = h[:, -1, :].astype(mx.float32)
                 continue
 
             normed_in = layer.input_layernorm(h)
@@ -785,17 +918,21 @@ class WP03A1MechanisticRunner:
                 iv for iv in l_ivs if iv.kind.startswith("fa_") or iv.kind.startswith("gdn_")
             ]
             sub_ivs = [iv for iv in l_ivs if iv.kind == "sublayer_replace_last"]
+            res_ivs = [iv for iv in l_ivs if iv.kind.startswith("resid_")]
 
             if attn_ivs:
                 if is_lin:
-                    r_attn, dnorm = _run_gdn_with_interventions(
+                    r_attn, norms = _run_gdn_with_interventions(
                         layer.linear_attn, normed_in, mask, attn_ivs
                     )
                 else:
-                    r_attn, dnorm = _run_full_attn_with_interventions(
+                    r_attn, norms = _run_full_attn_with_interventions(
                         layer.self_attn, normed_in, mask, attn_ivs
                     )
-                realized_norms[f"L{l_idx}_attn_mech"] = dnorm
+                realized_norms[f"L{l_idx}_site_dnorm"] = norms["site_dnorm"]
+                realized_norms[f"L{l_idx}_resid_dnorm"] = norms["resid_dnorm"]
+                if "state_dnorm" in norms:
+                    realized_norms[f"L{l_idx}_state_dnorm"] = norms["state_dnorm"]
             else:
                 r_attn = (
                     layer.linear_attn(normed_in, mask, None)
@@ -803,15 +940,18 @@ class WP03A1MechanisticRunner:
                     else layer.self_attn(normed_in, mask, None)
                 )
 
-            # Optional sublayer_replace_last on attn_out
             for iv in sub_ivs:
-                if iv.site == "attn_out":
+                if iv.site == "attn_out" and iv.alpha != 0.0:
                     assert iv.payload is not None
                     orig = r_attn[:, -1:, :]
                     tgt = iv.payload.astype(r_attn.dtype).reshape(1, 1, -1)
-                    new_last = (1.0 - iv.alpha) * orig + iv.alpha * tgt
-                    realized_norms[f"L{l_idx}_attn_out_sub"] = float(
-                        mx.linalg.norm((new_last - orig).astype(mx.float32)).item()
+                    new_last = (
+                        tgt
+                        if iv.alpha == 1.0
+                        else ((1.0 - iv.alpha) * orig.astype(mx.float32) + iv.alpha * tgt.astype(mx.float32)).astype(r_attn.dtype)
+                    )
+                    realized_norms[f"L{l_idx}_attn_out_dnorm"] = float(
+                        mx.linalg.norm((new_last.astype(mx.float32) - orig.astype(mx.float32))).item()
                     )
                     r_attn = mx.concatenate([r_attn[:, :-1, :], new_last], axis=1)
 
@@ -819,28 +959,61 @@ class WP03A1MechanisticRunner:
             r_mlp = layer.mlp(layer.post_attention_layernorm(h_mid))
 
             for iv in sub_ivs:
-                if iv.site == "mlp_out":
+                if iv.site == "mlp_out" and iv.alpha != 0.0:
                     assert iv.payload is not None
                     orig = r_mlp[:, -1:, :]
                     tgt = iv.payload.astype(r_mlp.dtype).reshape(1, 1, -1)
-                    new_last = (1.0 - iv.alpha) * orig + iv.alpha * tgt
-                    realized_norms[f"L{l_idx}_mlp_out_sub"] = float(
-                        mx.linalg.norm((new_last - orig).astype(mx.float32)).item()
+                    new_last = (
+                        tgt
+                        if iv.alpha == 1.0
+                        else ((1.0 - iv.alpha) * orig.astype(mx.float32) + iv.alpha * tgt.astype(mx.float32)).astype(r_mlp.dtype)
+                    )
+                    realized_norms[f"L{l_idx}_mlp_out_dnorm"] = float(
+                        mx.linalg.norm((new_last.astype(mx.float32) - orig.astype(mx.float32))).item()
                     )
                     r_mlp = mx.concatenate([r_mlp[:, :-1, :], new_last], axis=1)
 
             h = h_mid + r_mlp
 
             for iv in sub_ivs:
-                if iv.site == "resid_post":
+                if iv.site == "resid_post" and iv.alpha != 0.0:
                     assert iv.payload is not None
                     orig = h[:, -1:, :]
                     tgt = iv.payload.astype(h.dtype).reshape(1, 1, -1)
-                    new_last = (1.0 - iv.alpha) * orig + iv.alpha * tgt
-                    realized_norms[f"L{l_idx}_resid_post_sub"] = float(
-                        mx.linalg.norm((new_last - orig).astype(mx.float32)).item()
+                    new_last = (
+                        tgt
+                        if iv.alpha == 1.0
+                        else ((1.0 - iv.alpha) * orig.astype(mx.float32) + iv.alpha * tgt.astype(mx.float32)).astype(h.dtype)
+                    )
+                    realized_norms[f"L{l_idx}_resid_post_dnorm"] = float(
+                        mx.linalg.norm((new_last.astype(mx.float32) - orig.astype(mx.float32))).item()
                     )
                     h = mx.concatenate([h[:, :-1, :], new_last], axis=1)
+
+            for iv in res_ivs:
+                if iv.alpha == 0.0:
+                    continue
+                orig = h[:, -1:, :]
+                orig_f = orig.astype(mx.float32)
+                if iv.kind == "resid_subspace_patch":
+                    assert iv.payload is not None and iv.aux_payload is not None
+                    donor_f = iv.payload.astype(mx.float32).reshape(1, 1, -1)
+                    u_f = iv.aux_payload.astype(mx.float32)  # (D, k)
+                    proj = ((donor_f - orig_f) @ u_f) @ u_f.T
+                    new_last = (orig_f + iv.alpha * proj).astype(h.dtype)
+                elif iv.kind == "resid_add_delta":
+                    assert iv.payload is not None
+                    delta_f = iv.payload.astype(mx.float32).reshape(1, 1, -1)
+                    new_last = (orig_f + iv.alpha * delta_f).astype(h.dtype)
+                else:
+                    raise ValueError(f"Unhandled resid intervention kind: {iv.kind}")
+                realized_norms[f"L{l_idx}_resid_dnorm"] = float(
+                    mx.linalg.norm((new_last.astype(mx.float32) - orig_f)).item()
+                )
+                h = mx.concatenate([h[:, :-1, :], new_last], axis=1)
+
+            if l_idx in capture_resid_post_layers:
+                captured_resid_post[l_idx] = h[:, -1, :].astype(mx.float32)
 
         h = self.backbone.norm(h)
         h_out = h[:, -1, :] if return_last_logits_only else h
@@ -849,14 +1022,19 @@ class WP03A1MechanisticRunner:
         else:
             logits = self.lm.lm_head(h_out)
 
-        to_eval = [logits] + list(captured_resid_pre.values())
+        to_eval = [logits] + list(captured_resid_pre.values()) + list(captured_resid_post.values())
         mx.eval(*to_eval)
         if not bool(mx.all(mx.isfinite(logits)).item()):
             raise FloatingPointError(f"Non-finite logits detected in {self.alias}")
 
         return logits, {
             "resid_pre": captured_resid_pre,
+            "resid_post": {k: np.array(v[0], dtype=np.float32) for k, v in captured_resid_post.items()},
             "realized_norms": realized_norms,
             "fa_mask": fa_mask,
             "ssm_mask": ssm_mask,
         }
+
+
+# Backward-compatible alias
+WP03A1MechanisticRunner = Qwen35Adapter

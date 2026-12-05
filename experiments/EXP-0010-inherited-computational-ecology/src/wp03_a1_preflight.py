@@ -175,8 +175,8 @@ def main() -> None:
         runner.layers[48], info_full["resid_pre"][48], info_full["ssm_mask"]
     )
 
-    # Exact sham head-patch parity at L47 (patch base head_gated_sdpa[0..3] into base!)
-    sham_payload = mx.array(l47_trace["head_gated_sdpa_last"][:4], dtype=mx.float32)
+    # Exact sham head-patch parity at L47 (patch native base head_gated[0..3] into base!)
+    sham_payload = l47_trace["head_gated_native_last"][:4]
     logits_sham, info_sham = runner.forward(
         sample_ids,
         interventions=[
@@ -193,7 +193,7 @@ def main() -> None:
     sham_head_logit_diff = float(
         mx.max(mx.abs((logits_sham - logits_runner_last).astype(mx.float32))).item()
     )
-    sham_head_dnorm = float(info_sham["realized_norms"].get("L47_attn_mech", -1.0))
+    sham_head_dnorm = float(info_sham["realized_norms"].get("L47_resid_dnorm", -1.0))
 
     parity = {
         "full_seq_noop_max_abs_diff": full_seq_noop_diff,
