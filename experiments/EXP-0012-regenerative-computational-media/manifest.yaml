@@ -1,0 +1,100 @@
+schema_version: 2
+experiment_id: EXP-0012
+slug: regenerative-computational-media
+issue: "https://github.com/olostan/SynapticContinuum/issues/38"
+status: READY_FOR_REGENERATIVE_MEDIA_DESIGN_REVIEW
+full_campaign_authorized: false
+wp00_scout_authorized_wall_min: 30
+
+provenance:
+  branch: experiment/exp-0012-regenerative-computational-media
+  base_commit: 03a3b58
+  date_utc: "2026-12-05"
+
+host:
+  machine: Apple M5 Pro
+  cpu_cores: 18
+  gpu_model: Apple M5 Pro (20-core Metal 4)
+  unified_ram_bytes: 68719476736
+  os: macOS
+  compiler: clang++ (Apple Clang, -std=c++20 -O3 -fno-fast-math -ffp-contract=off)
+  hard_rss_cap_gib: 40
+  heavy_workloads_concurrent_max: 1
+  network_downloads_allowed: false
+
+portfolio:
+  anchors:
+    - A1_Barkley2D
+    - A2_Hopfield
+  topologies:
+    - T0_LATTICE_2D
+    - T1_RAND_REG
+    - T2_SMALL_WORLD
+    - T3_MODULAR
+    - T4_DEGREE_HET
+    - T5_RECEPTIVE
+  law_families:
+    - F0_DIFFUSE
+    - F1_RD_GRAPH
+    - F2_EXCITABLE_AUT
+    - F3_OSC_PHASE_AMP
+    - F4_RECEPTIVE_ATTR
+    - F5_MODULATORY
+    - F6_PROGRAM_VM
+    - F7_CONSERVATIVE_CHEM
+    - F8_PRED_RESIDUAL
+  f6_arms:
+    - F6a_FROZEN_MIX
+    - F6b_OUTER_EVO
+    - F6c_LOCAL_REINF
+    - F6d_SUPERVISED_BOOT
+    - F6_CTL_NO_COPY
+    - F6_CTL_UNCOND_COPY
+    - F6_CTL_YOKED_REINF
+    - F6_CTL_RANDOM_BANK
+  warm_inits:
+    - W0_COLD
+    - W1_NOISE_MATCHED
+    - W2_DORMANT_ORG
+    - W3_SINGLE_REGEN
+    - W4_MULTI_INTERACT
+    - W5_NATURALLY_WARMED
+
+wp00_scout_summary:
+  total_scout_wall_sec: 8.42
+  tests_failures: 0
+  metal_2d_parity_max_abs_diff: 5.96e-08
+  metal_csr_parity_max_abs_diff: 5.96e-08
+  peak_rss_profile_mib: 6367.69
+  peak_rss_1m_smoke_mib: 385.36
+  scale_15m_d16_feasible: true
+  scale_15m_d32_feasible: true
+  artifacts:
+    - runs/wp00_scout/tests.json
+    - runs/wp00_scout/smoke.json
+    - runs/wp00_scout/profile.json
+    - runs/wp00_scout/large_smoke.json
+
+proposed_wave1_campaign:
+  recommended_wall_min: 75
+  hard_wall_cap_min: 90
+  blocks:
+    block1_screen_16k_64k_min: 20
+    block2_medium_64k_256k_min: 20
+    block3_protected_large_1m_4m_min: 20
+    block4_revision_and_locked_heldout_min: 15
+  inconclusive_small_scale_reserve_frac_of_block3: 0.40
+  random_sampling_baseline_frac_of_block1: 0.15
+  discovery_vs_heldout_split:
+    discovery_root_seeds: [10001, 10002, 10003, 10004, 10005, 10006]
+    heldout_root_seeds: [90001, 90002, 90003, 90004, 90005, 90006]
+    heldout_horizon_multiplier: 2
+  checkpoint_dir_template: "$SC_ARTIFACT_ROOT/EXP-0012/<run-id>/"
+  small_git_max_file_mib: 1
+
+proposed_wave2_ultrascale:
+  requires_separate_owner_release: true
+  target_nodes: 15000000
+  target_degrees: [16, 32]
+  estimated_rss_gib: "3.5-11.0"
+  estimated_metal_steps_per_sec: "34.9-69.8"
