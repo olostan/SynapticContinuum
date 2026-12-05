@@ -32,10 +32,12 @@ inline const char* law_name(LawFamily f) {
     return "UNKNOWN";
 }
 
-// Versioned, mutable runtime law parameters + structural formula variants (PI #1 & #5)
-// formula_variant: 0 = standard, 1 = coincidence/multiplicative-gated, 2 = divisive-inhibition/adaptive-threshold
+// Versioned, mutable runtime law parameters + structural formula variants (v4: Wave 1B adaptive revision)
+// formula_variant: 0 = standard, 1 = coincidence/multiplicative-gated, 2 = divisive-inhibition/adaptive-threshold,
+//                  3 = Wave 1B structural revision (graph-excitable F1, degree-scaled F2, subcritical Hopf F3,
+//                      Michaelis-Menten F7, multi-timescale F8)
 struct LawParams {
-    uint32_t version = 3;
+    uint32_t version = 4;
     uint32_t formula_variant = 0;
     float p0 = 0.0f;
     float p1 = 0.0f;
@@ -52,15 +54,15 @@ struct LawParams {
 
 inline LawParams default_law_params(LawFamily fam, uint32_t fv = 0) {
     switch (fam) {
-        case LawFamily::F0_DIFFUSE:       return {3, fv % 3, 0.94f, 0.18f, 0.95f, 0.00f};
-        case LawFamily::F1_RD_GRAPH:      return {3, fv % 3, 14.0f, 0.07f, 0.85f, 0.45f};
-        case LawFamily::F2_EXCITABLE_AUT: return {3, fv % 3, 0.10f, 0.18f, 0.65f, 0.75f};
-        case LawFamily::F3_OSC_PHASE_AMP: return {3, fv % 3, 0.35f, 0.45f, 0.55f, 0.10f};
-        case LawFamily::F4_RECEPTIVE_ATTR:return {3, fv % 3, 0.75f, 0.18f, 0.62f, 0.45f};
-        case LawFamily::F5_MODULATORY:    return {3, fv % 3, 2.20f, 0.12f, 0.58f, 1.60f};
-        case LawFamily::F7_SIMPLEX_CHEM:  return {3, fv % 3, 1.55f, 0.20f, 0.12f, 0.22f};
-        case LawFamily::F8_PRED_RESIDUAL: return {3, fv % 3, 2.40f, 0.035f, 0.92f, 0.22f};
-        default:                          return {3, fv % 3, 1.0f, 0.1f, 0.5f, 0.2f};
+        case LawFamily::F0_DIFFUSE:       return {4, fv % 4, 0.94f, 0.18f, 0.95f, 0.00f};
+        case LawFamily::F1_RD_GRAPH:      return {4, fv % 4, 14.0f, 0.07f, 0.85f, 0.45f};
+        case LawFamily::F2_EXCITABLE_AUT: return {4, fv % 4, 0.10f, 0.18f, 0.65f, 0.75f};
+        case LawFamily::F3_OSC_PHASE_AMP: return {4, fv % 4, 0.35f, 0.45f, 0.55f, 0.10f};
+        case LawFamily::F4_RECEPTIVE_ATTR:return {4, fv % 4, 0.75f, 0.18f, 0.62f, 0.45f};
+        case LawFamily::F5_MODULATORY:    return {4, fv % 4, 2.20f, 0.12f, 0.58f, 1.60f};
+        case LawFamily::F7_SIMPLEX_CHEM:  return {4, fv % 4, 1.55f, 0.20f, 0.12f, 0.22f};
+        case LawFamily::F8_PRED_RESIDUAL: return {4, fv % 4, 2.40f, 0.035f, 0.92f, 0.22f};
+        default:                          return {4, fv % 4, 1.0f, 0.1f, 0.5f, 0.2f};
     }
 }
 
@@ -119,7 +121,7 @@ inline LawParams clamp_law_params(LawFamily fam, LawParams p) {
 }
 
 inline LawParams sample_random_law_params(LawFamily fam, Rng& rng) {
-    LawParams base = default_law_params(fam, rng.randint(3));
+    LawParams base = default_law_params(fam, rng.randint(4));
     base.p0 *= rng.uniform_f(0.55f, 1.55f);
     base.p1 *= rng.uniform_f(0.45f, 1.80f);
     base.p2 *= rng.uniform_f(0.65f, 1.35f);
@@ -128,7 +130,7 @@ inline LawParams sample_random_law_params(LawFamily fam, Rng& rng) {
 }
 
 inline LawParams mutate_law_params(LawFamily fam, LawParams p, Rng& rng, float scale = 0.20f) {
-    if (rng.uniform01_f() < 0.25f) p.formula_variant = rng.randint(3); // Structural formula mutation!
+    if (rng.uniform01_f() < 0.30f) p.formula_variant = rng.randint(4); // Structural formula mutation incl. Wave 1B fv=3!
     p.p0 *= (1.0f + rng.uniform_f(-scale, scale));
     p.p1 *= (1.0f + rng.uniform_f(-scale, scale));
     p.p2 *= (1.0f + rng.uniform_f(-scale, scale));
@@ -473,16 +475,26 @@ inline bool step_law(const CSRGraph& g, FieldState& st, LawFamily fam, const Law
                     if (eg > 0.0f && sj > nbr_max) nbr_max = sj;
                 }
                 float u = st.a[i], v = st.r[i];
-                // Structural formula variants (PI #1): 0=standard Laplacian, 1=coincidence-boosted, 2=divisive-normalized
-                float eff_nbr = (lp.formula_variant == 1) ? (0.70f * nbr_avg + 0.30f * nbr_avg * nbr_max)
-                              : (lp.formula_variant == 2) ? (nbr_avg / (0.35f + v + nbr_avg))
-                              : nbr_avg;
-                float lap = eff_nbr - u;
-                float uth = (v + lp.p1) / 0.78f;
-                float du = lp.p0 * u * (1.0f - u) * (u - uth) + lp.p2 * lap;
-                float dv = lp.p3 * (u - 0.85f * v);
-                float un = std::clamp(u + 0.04f * du, 0.0f, 1.0f);
-                float vn = std::clamp(v + 0.04f * dv, 0.0f, 1.0f);
+                // Structural formula variants: 0=standard, 1=coincidence-boosted, 2=divisive-normalized,
+                // 3=Wave 1B graph-excitable (asymmetric excitatory boost + slow recovery preventing sparse dilution)
+                float un = 0.0f, vn = 0.0f;
+                if (lp.formula_variant == 3) {
+                    float drive = 1.85f * nbr_avg + 0.35f * nbr_max - 1.15f * v;
+                    float uth = 0.22f + 0.65f * v;
+                    float fire = (drive > uth) ? std::tanh(3.5f * (drive - uth)) : 0.0f;
+                    un = std::clamp(0.45f * u + 0.55f * fire, 0.0f, 1.0f);
+                    vn = std::clamp(0.86f * v + 0.28f * u, 0.0f, 1.0f);
+                } else {
+                    float eff_nbr = (lp.formula_variant == 1) ? (0.70f * nbr_avg + 0.30f * nbr_avg * nbr_max)
+                                  : (lp.formula_variant == 2) ? (nbr_avg / (0.35f + v + nbr_avg))
+                                  : nbr_avg;
+                    float lap = eff_nbr - u;
+                    float uth = (v + lp.p1) / 0.78f;
+                    float du = lp.p0 * u * (1.0f - u) * (u - uth) + lp.p2 * lap;
+                    float dv = lp.p3 * (u - 0.85f * v);
+                    un = std::clamp(u + 0.04f * du, 0.0f, 1.0f);
+                    vn = std::clamp(v + 0.04f * dv, 0.0f, 1.0f);
+                }
                 if (!std::isfinite(un) || !std::isfinite(vn)) local_ok = false;
                 st.a_next[i] = un;
                 st.r_next[i] = vn;
@@ -493,7 +505,7 @@ inline bool step_law(const CSRGraph& g, FieldState& st, LawFamily fam, const Law
                     uint32_t j = g.src[e];
                     float eg = edge_gate(j);
                     float s_a = st.a[j];
-                    if (s_a > 0.5f && eg > 0.0f) ++active_nbrs;
+                    if (s_a > 0.35f && eg > 0.0f) ++active_nbrs;
                     float w = (uw ? inv_d : g.weight[e]) * eg;
                     if (w >= 0.0f) exc_in += w * s_a;
                     else inh_in += (-w) * s_a;
@@ -504,9 +516,12 @@ inline bool step_law(const CSRGraph& g, FieldState& st, LawFamily fam, const Law
                 if (a_cur > 0.5f) {
                     a_new = 0.25f * a_cur;
                     r_new = 1.0f;
-                } else if (r_cur < 0.20f) {
+                } else if (r_cur < 0.22f) {
                     float net = exc_in - lp.p2 * inh_in;
-                    if (active_nbrs >= 2 && net > lp.p0) {
+                    // Wave 1B fv=3: degree-scaled coincidence gate (prevents 43/43 sparse extinction!)
+                    int min_k = (lp.formula_variant == 3) ? std::max(1, static_cast<int>(deg / 10)) : 2;
+                    float eff_th = (lp.formula_variant == 3) ? (0.35f * lp.p0) : lp.p0;
+                    if (active_nbrs >= min_k && net > eff_th) {
                         a_new = std::min(1.0f, lp.p3 + 0.5f * net);
                     } else {
                         a_new = 0.60f * a_cur + 0.35f * std::max(0.0f, net);
@@ -531,8 +546,10 @@ inline bool step_law(const CSRGraph& g, FieldState& st, LawFamily fam, const Law
                 float cy = -sa * sx + ca * sy;
                 float r2 = x * x + y * y;
                 float om = st.omega[i];
-                float dx = (lp.p0 - r2) * x - om * y + lp.p2 * cx;
-                float dy = om * x + (lp.p0 - r2) * y + lp.p2 * cy;
+                // Wave 1B fv=3: Subcritical Hopf bistable oscillator (quiet rest |z|=0 + active limit cycle |z|~0.75)
+                float rad = (lp.formula_variant == 3) ? (-0.18f + 1.15f * r2 - 1.25f * r2 * r2) : (lp.p0 - r2);
+                float dx = rad * x - om * y + lp.p2 * cx;
+                float dy = om * x + rad * y + lp.p2 * cy;
                 float xn = std::clamp(x + lp.p3 * dx, -2.0f, 2.0f);
                 float yn = std::clamp(y + lp.p3 * dy, -2.0f, 2.0f);
                 if (!std::isfinite(xn) || !std::isfinite(yn)) local_ok = false;
@@ -622,7 +639,10 @@ inline bool step_law(const CSRGraph& g, FieldState& st, LawFamily fam, const Law
                 float x0 = st.a[i], x1 = st.r[i], x2 = st.m[i], x3 = st.q[i];
                 float flux_x1 = lp.p3 * (nbr_x1 - x1);
                 float flux_x0 = 0.45f * lp.p3 * (nbr_x0 - x0);
-                float r_auto = std::min(x0, lp.p0 * x0 * (x1 * x1 + 0.20f * nbr_x1));
+                // Wave 1B fv=3: Michaelis-Menten saturating autocatalysis + waste inhibition (avoids 0/1 flip)
+                float r_auto = (lp.formula_variant == 3)
+                    ? std::min(x0, lp.p0 * x0 * ((x1 * x1 + 0.15f * nbr_x1) / (0.12f + x1 * x1)) / (1.0f + 3.5f * x2))
+                    : std::min(x0, lp.p0 * x0 * (x1 * x1 + 0.20f * nbr_x1));
                 float r_decay = std::min(x1, lp.p1 * x1);
                 float r_regen = std::min(x2, lp.p2 * x2);
 

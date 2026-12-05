@@ -1,0 +1,13 @@
+{
+  "frozen_at_elapsed_sec": 307.25328,
+  "finalists": [
+    {"rank":1,"family":"F5_MODULATORY","topology":"T1_RAND_REG","warm":"W2_DORMANT_ORG","relevant_N":32768,"deg":16,"formula_variant":2,"p0":2.2,"p1":0.12,"p2":0.57999998,"p3":1.6,"config_hash":18323857936088750813,"discovery_score":3.2,"from_b3_large":false},
+    {"rank":2,"family":"F6_PROGRAM_VM","topology":"T4_DEGREE_HET","warm":"W4_MULTI_INTERACT","relevant_N":65536,"deg":8,"formula_variant":0,"p0":0,"p1":0,"p2":0,"p3":0,"config_hash":7056495192203445962,"discovery_score":0.93056417,"from_b3_large":false},
+    {"rank":3,"family":"F8_PRED_RESIDUAL","topology":"T0_LATTICE_2D","warm":"W2_DORMANT_ORG","relevant_N":65536,"deg":8,"formula_variant":2,"p0":1.6294013,"p1":0.037494309,"p2":0.91872567,"p3":0.23225988,"config_hash":8748284397366841598,"discovery_score":0.64269463,"from_b3_large":false},
+    {"rank":4,"family":"F1_RD_GRAPH","topology":"T2_SMALL_WORLD","warm":"W2_DORMANT_ORG","relevant_N":65536,"deg":32,"formula_variant":2,"p0":14.953903,"p1":0.059585344,"p2":1.4310844,"p3":0.50491583,"config_hash":16669638574981621798,"discovery_score":0.57354461,"from_b3_large":false},
+    {"rank":5,"family":"F3_OSC_PHASE_AMP","topology":"T1_RAND_REG","warm":"W2_DORMANT_ORG","relevant_N":1048576,"deg":16,"formula_variant":1,"p0":0.38394821,"p1":0.5370996,"p2":0.45177141,"p3":0.10899945,"config_hash":5868826716529747943,"discovery_score":0.25349218,"from_b3_large":true},
+    {"rank":6,"family":"F2_EXCITABLE_AUT","topology":"T1_RAND_REG","warm":"W2_DORMANT_ORG","relevant_N":1048576,"deg":16,"formula_variant":0,"p0":0.10530581,"p1":0.16394129,"p2":0.61877847,"p3":0.66920739,"config_hash":4493457609281315104,"discovery_score":0.20016445,"from_b3_large":true},
+    {"rank":7,"family":"F4_RECEPTIVE_ATTR","topology":"T4_DEGREE_HET","warm":"W2_DORMANT_ORG","relevant_N":32768,"deg":16,"formula_variant":0,"p0":0.75,"p1":0.18000001,"p2":0.62,"p3":0.44999999,"config_hash":14979539741770634579,"discovery_score":0.2,"from_b3_large":false},
+    {"rank":8,"family":"F7_SIMPLEX_CHEM","topology":"T5_RECEPTIVE","warm":"W1_SHUFFLED_WARM","relevant_N":32768,"deg":32,"formula_variant":2,"p0":1.55,"p1":0.2,"p2":0.12,"p3":0.22,"config_hash":9602025848108039884,"discovery_score":0.03,"from_b3_large":false}
+  ]
+}

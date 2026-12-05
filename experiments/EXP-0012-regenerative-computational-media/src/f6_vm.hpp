@@ -720,6 +720,47 @@ inline F6Metrics run_f6_protocol(const CSRGraph& g, F6Arm arm, uint32_t steps,
                                       std::max(1e-6, 0.5 * (res.pheno.realized_dose_A + res.pheno.realized_dose_B));
             res.pheno.dose_balanced = (res.pheno.dose_rel_diff <= kDoseRelTolerance) && (res.pheno.realized_dose_A > 1e-4);
             res.pheno.selectivity_eligible = res.pheno.valid_dynamics() && res.pheno.probe_finite_ok && res.pheno.dose_balanced;
+
+            // Matched causal lesion for F6 (count/activity/degree-matched target vs nontarget; Wave 1B upgrade!)
+            if (res.pheno.selectivity_eligible) {
+                std::vector<uint8_t> excl(N, 0);
+                for (uint32_t i : pm.port_in) excl[i] = 1;
+                for (uint32_t i : pm.port_out) excl[i] = 1;
+                uint32_t K = std::max(8u, std::min(256u, N / 64));
+                struct Cand { uint32_t id; float mag; uint32_t deg; };
+                std::vector<Cand> cands;
+                for (uint32_t i = 0; i < N; ++i) {
+                    if (excl[i]) continue;
+                    float mag = std::abs(ckpt.a[i]);
+                    if (mag > 0.10f) cands.push_back({i, mag, static_cast<uint32_t>(g.row_ptr[i + 1] - g.row_ptr[i])});
+                }
+                std::sort(cands.begin(), cands.end(), [](const Cand& x, const Cand& y) {
+                    if (std::abs(x.mag - y.mag) > 0.02f) return x.mag > y.mag;
+                    return x.deg > y.deg;
+                });
+                uint32_t pairs = std::min(K, static_cast<uint32_t>(cands.size() / 2));
+                res.pheno.lesion_matched_count = pairs;
+                if (pairs > 0) {
+                    auto run_les = [&](bool is_target, int cue_mode, std::vector<float>& out_a) -> bool {
+                        F6State cur = ckpt;
+                        for (uint32_t k = 0; k < pairs; ++k) cur.a[cands[2 * k + (is_target ? 0 : 1)].id] = 0.0f;
+                        uint32_t psteps = 24;
+                        for (uint32_t t = 0; t < psteps; ++t) {
+                            if ((cue_mode == 1 && (t == 0 || t == 1)) || (cue_mode == 2 && (t == 0 || t == 3))) {
+                                for (uint32_t idx : pm.port_in) cur.a[idx] = std::clamp(cur.a[idx] + 0.28f, -1.0f, 1.0f);
+                            }
+                            if (!step_f6_one(g, cur, F6Arm::F6a_FROZEN_MIX, t, num_threads, res, nullptr, true)) return false;
+                        }
+                        out_a = std::move(cur.a);
+                        return true;
+                    };
+                    std::vector<float> tA, tB, ntA, ntB;
+                    if (run_les(true, 1, tA) && run_les(true, 2, tB) && run_les(false, 1, ntA) && run_les(false, 2, ntB)) {
+                        res.pheno.lesion_target_signed_loss = res.pheno.cueAB_out_l2_t30 - mask_rms(tA, tB);
+                        res.pheno.lesion_nontarget_signed_loss = res.pheno.cueAB_out_l2_t30 - mask_rms(ntA, ntB);
+                    }
+                }
+            }
         }
     }
 

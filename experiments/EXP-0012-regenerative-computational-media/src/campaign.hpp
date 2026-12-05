@@ -376,7 +376,7 @@ inline int run_adaptive_campaign(const CampaignConfig& cfg) {
                 ArchiveEntry e;
                 e.family = fam; e.topology = tk; e.warm = w;
                 e.mean_deg = deg; e.topo_param = tp; e.relevant_N = N_b1;
-                e.params = default_law_params(fam, static_cast<uint32_t>((ti + r) % 3));
+                e.params = default_law_params(fam, static_cast<uint32_t>((ti + r) % 4));
                 uint64_t seed = 10001ULL + fi * 1000 + ti * 31 + r * 7;
                 if (!eval_entry("B1_SCREEN", e, N_b1, steps_b1, seed, seed + 17, false)) goto finish_campaign;
                 ++b1_exec;
