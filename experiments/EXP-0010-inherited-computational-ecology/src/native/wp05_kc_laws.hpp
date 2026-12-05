@@ -33,6 +33,7 @@ struct LawConfigC {
     int32_t top_k_receptive;  // K (e.g. 4)
     int32_t dyn_rec_rank;     // r_q (e.g. 2) for L1/L3
     int32_t bilinear_rank;    // r_b (e.g. 2) for L2/L3
+    int32_t aperture_mode;    // 0=full observation, 1=split_half_AB (units 0..N/2-1 see obs[0:do/2], N/2..N-1 see obs[do/2:do])
     float affinity_threshold; // 0.05
     float state_bound;        // 4.0
     float param_bound;        // 3.0
@@ -320,7 +321,7 @@ inline void precompute_static_tables(
 }
 
 // Run a single episode of length T from clean state.
-// lesion: 0=none, 1=no_reception, 2=no_slow_trace, 3=no_modulation
+// lesion: 0=none, 1=no_reception, 2=no_slow_trace, 3=no_modulation, 4=shuffled_packet
 inline void run_episode_kernel(
     const LawParamView& v,
     const LawConfigC& c,
@@ -361,17 +362,30 @@ inline void run_episode_kernel(
         const float* obs_t = obs_seq + t * do_;
         int32_t n_emit = 0;
 
-        // 1 & 2. Sensory drive + thresholded sparse emission
+        // 1 & 2. Sensory drive (with optional partial sensory aperture mask BEFORE U_sens) + thresholded sparse emission
+        int32_t half_N = N / 2;
+        int32_t half_do = do_ / 2;
         for (int32_t i = 0; i < N; ++i) {
             const float* Ui = v.U_sens + i * d * do_;
             float* sd = ws.sens_drive.data() + i * d;
             float s_sq = 0.0f;
             float a_sq = 0.0f;
             const float* ai = ws.a.data() + i * d;
+            int32_t p_lo = 0;
+            int32_t p_hi = do_;
+            if (c.aperture_mode == 1) {
+                if (i < half_N) {
+                    p_lo = 0;
+                    p_hi = half_do;
+                } else {
+                    p_lo = half_do;
+                    p_hi = do_;
+                }
+            }
             for (int32_t r_dim = 0; r_dim < d; ++r_dim) {
                 const float* Urow = Ui + r_dim * do_;
                 float acc = 0.0f;
-                for (int32_t p = 0; p < do_; ++p) {
+                for (int32_t p = p_lo; p < p_hi; ++p) {
                     acc += Urow[p] * obs_t[p];
                 }
                 sd[r_dim] = acc;
@@ -506,7 +520,19 @@ inline void run_episode_kernel(
                     float* uj = ws.u_rec.data() + j * d;
                     for (int32_t u = 0; u < top_cnt; ++u) {
                         float w = top_vals[u] * inv_norm;
-                        const float* p_src = ws.payloads.data() + top_ids[u] * d;
+                        int32_t src_id = top_ids[u];
+                        if (lesion == 4 && n_emit > 1) {
+                            // Deterministic mismatched-packet control: shift emitter index within active emitters
+                            int32_t pos_e = 0;
+                            for (int32_t e = 0; e < n_emit; ++e) {
+                                if (ws.emit_idx[e] == src_id) {
+                                    pos_e = e;
+                                    break;
+                                }
+                            }
+                            src_id = ws.emit_idx[(pos_e + 1) % n_emit];
+                        }
+                        const float* p_src = ws.payloads.data() + src_id * d;
                         for (int32_t k_dim = 0; k_dim < d; ++k_dim) {
                             uj[k_dim] += w * p_src[k_dim];
                         }

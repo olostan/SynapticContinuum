@@ -78,6 +78,7 @@ class LawConfig:
     top_k_receptive: int = 4
     dyn_rec_rank: int = 2
     bilinear_rank: int = 2
+    aperture_mode: int = 0  # 0=full observation, 1=split_half_AB (units 0..N/2-1 see obs[0:do/2], N/2..N-1 see obs[do/2:do])
     affinity_threshold: float = 0.05
     state_bound: float = 4.0
     param_bound: float = 3.0
@@ -95,12 +96,18 @@ class LawConfig:
         return LAW_NAMES[self.law_type]
 
 
-def make_matched_law_config(law_type: int, obs_dim: int = 16, num_classes: int = 4) -> LawConfig:
+def make_matched_law_config(
+    law_type: int,
+    obs_dim: int = 16,
+    num_classes: int = 4,
+    aperture_mode: int = 0,
+) -> LawConfig:
     return LawConfig(
         law_type=law_type,
         num_units=MATCHED_NUM_UNITS[law_type],
         obs_dim=obs_dim,
         num_classes=num_classes,
+        aperture_mode=aperture_mode,
     )
 
 
@@ -262,7 +269,18 @@ class NativeLawField:
         dyn_rec = has_dyn_rec(cfg.law_type)
         bilinear = has_bilinear(cfg.law_type)
 
-        sens_drive = np.einsum("ndp,p->nd", self.U_sens, obs_t).astype(np.float32)
+        if cfg.aperture_mode == 1:
+            half_N = N // 2
+            half_do = cfg.obs_dim // 2
+            obs_a = np.zeros_like(obs_t)
+            obs_a[:half_do] = obs_t[:half_do]
+            obs_b = np.zeros_like(obs_t)
+            obs_b[half_do:] = obs_t[half_do:]
+            sd_a = np.einsum("ndp,p->nd", self.U_sens[:half_N], obs_a)
+            sd_b = np.einsum("ndp,p->nd", self.U_sens[half_N:], obs_b)
+            sens_drive = np.concatenate([sd_a, sd_b], axis=0).astype(np.float32)
+        else:
+            sens_drive = np.einsum("ndp,p->nd", self.U_sens, obs_t).astype(np.float32)
         m_eff = np.zeros_like(self.m) if lesion == "no_modulation" else self.m
         eff_thresh = self.thresh * np.exp(-0.5 * m_eff[:, 0])
         excitation = np.linalg.norm(self.a, axis=1) + 0.5 * np.linalg.norm(sens_drive, axis=1)
@@ -307,7 +325,11 @@ class NativeLawField:
 
             aff_sum = masked_aff.sum(axis=1, keepdims=True)
             norm_aff = masked_aff / np.maximum(1.0, aff_sum)
-            u_rec = (norm_aff @ payloads).astype(np.float32)
+            if lesion == "shuffled_packet" and num_emissions > 1:
+                shifted_payloads = np.roll(payloads, -1, axis=0)
+                u_rec = (norm_aff @ shifted_payloads).astype(np.float32)
+            else:
+                u_rec = (norm_aff @ payloads).astype(np.float32)
 
             if dyn_rec:
                 ctx = np.tanh(r_eff + 0.5 * self.a).astype(np.float32)
@@ -413,26 +435,31 @@ class NativeLawField:
 
         norm_sq = 0.0
         if mode in ("readout_only", "full_local"):
+            old_V = self.V_out.copy()
+            old_b = self.b_out.copy()
             dV = self.config.local_lr_readout * plastic_gate[:, None, :] * delta[None, :, None] * self.z[:, None, :]
             db_out = self.config.local_lr_readout * delta
             self.V_out = np.clip(self.V_out + dV, -self.config.param_bound, self.config.param_bound).astype(np.float32)
             self.b_out = np.clip(self.b_out + db_out, -self.config.param_bound, self.config.param_bound).astype(np.float32)
-            norm_sq += float(np.sum(dV * dV) + np.sum(db_out * db_out))
+            norm_sq += float(np.sum((self.V_out - old_V) ** 2) + np.sum((self.b_out - old_b) ** 2))
 
         if mode in ("internal_only", "full_local"):
-            # Local projection of outcome discrepancy onto unit state via own V_out (unit-local only!)
+            # Local projection of outcome discrepancy onto unit state via own V_out (global delta, unit-local update)
             local_sig = np.einsum("c,ncd->nd", delta, self.V_out)
+            old_bl = self.b_loc.copy()
             db_loc = self.config.local_lr_bias * plastic_gate * local_sig * np.tanh(self.z)
             self.b_loc = np.clip(self.b_loc + db_loc, -self.config.param_bound, self.config.param_bound).astype(np.float32)
-            norm_sq += float(np.sum(db_loc * db_loc))
+            norm_sq += float(np.sum((self.b_loc - old_bl) ** 2))
             if has_dyn_rec(self.config.law_type) and self.g_rec_b is not None:
+                old_gb = self.g_rec_b.copy()
                 dg = 0.5 * self.config.local_lr_bias * plastic_gate * local_sig * np.tanh(self.r)
                 self.g_rec_b = np.clip(self.g_rec_b + dg, -self.config.param_bound, self.config.param_bound).astype(np.float32)
-                norm_sq += float(np.sum(dg * dg))
+                norm_sq += float(np.sum((self.g_rec_b - old_gb) ** 2))
             if has_bilinear(self.config.law_type) and self.w_had is not None:
+                old_wh = self.w_had.copy()
                 dw = 0.5 * self.config.local_lr_bias * plastic_gate * local_sig * np.tanh(self.r)
                 self.w_had = np.clip(self.w_had + dw, -self.config.param_bound, self.config.param_bound).astype(np.float32)
-                norm_sq += float(np.sum(dw * dw))
+                norm_sq += float(np.sum((self.w_had - old_wh) ** 2))
 
         return float(np.sqrt(norm_sq))
 

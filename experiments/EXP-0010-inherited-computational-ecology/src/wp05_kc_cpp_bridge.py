@@ -36,6 +36,7 @@ LESION_MAP = {
     "no_reception": 1,
     "no_slow_trace": 2,
     "no_modulation": 3,
+    "shuffled_packet": 4,
 }
 
 
@@ -50,6 +51,7 @@ class LawConfigC(ctypes.Structure):
         ("top_k_receptive", ctypes.c_int32),
         ("dyn_rec_rank", ctypes.c_int32),
         ("bilinear_rank", ctypes.c_int32),
+        ("aperture_mode", ctypes.c_int32),
         ("affinity_threshold", ctypes.c_float),
         ("state_bound", ctypes.c_float),
         ("param_bound", ctypes.c_float),
@@ -169,6 +171,7 @@ def to_law_config_c(cfg: LawConfig) -> LawConfigC:
         top_k_receptive=cfg.top_k_receptive,
         dyn_rec_rank=cfg.dyn_rec_rank,
         bilinear_rank=cfg.bilinear_rank,
+        aperture_mode=cfg.aperture_mode,
         affinity_threshold=cfg.affinity_threshold,
         state_bound=cfg.state_bound,
         param_bound=cfg.param_bound,

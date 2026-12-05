@@ -1,33 +1,29 @@
-"""EXP-0010 WP05-KC Part B — Three Candidate Grounded Pretrained-Knowledge Task Families.
+"""EXP-0010 WP05-KC Part B — Grounded Pretrained-Knowledge Task Families (v2, Canonical-Group Split).
 
-All three candidates satisfy strict scientific hygiene:
-  1. ZERO task-solving rule table in teacher prompts: teacher sees only natural-language
-     descriptions of ordinary real-world objects, materials, containers, supports, and
-     observable events, and must rely on its OWN pretrained world knowledge.
-  2. Unambiguous objective physical/material outcomes (no anthropomorphic or freeform
-     teacher-as-oracle judgment).
-  3. Anonymized-entity teacher ablation prompt (`anon_prompt_text`) replaces real object/
-     material names with opaque tokens (`Material-A`, `Container-X`) to verify that
-     teacher competence genuinely drops without pretrained world knowledge.
-  4. Native student receives an independently produced continuous observable sensory
-     feature vector stream (mass/size/rigidity/porosity/aperture/conductivity/transparency/
-     action cues, rotated through an orthogonal sensor basis — zero named coordinate slots,
-     zero outcome label leakage, zero hidden simulator state).
-  5. Multi-object/role interactions, context-dependent changes (same object behaves
-     differently under different contexts/actions), delayed idle ticks, held-out
-     compositional combinations, and 2 alternative verbal realizations.
-
-Candidates:
-  - B1_PCSO: Physical Containment, Support & Obstruction
-  - B2_EMTA: Everyday Material, Thermal & Impact Affordances
-  - B3_ETBC: Everyday Tool, Light, Electricity & Fluid Barrier Causal Dependencies
+Addresses all PI Checklist B & D requirements:
+  1. Canonical feature-equivalence grouping (`canonical_group_id`) computed directly from
+     noise-free sensory feature tuples `(f_ctx, f_obj, f_act)`. Train and locked OOD holdout
+     are strictly disjoint by `canonical_group_id` — ZERO duplicate latent sensory tuples
+     across train and OOD.
+  2. Expanded `B3_ETBC` (Light, Dry Low-Voltage Electricity & Fluid Barrier) with >=8 distinct
+     canonical conditions per class (including Class C REFLECTED_REDIRECTED across optical
+     mirrors/prisms and fluid pipe elbows/deflectors). Distinct continuous physical cues per
+     material/apparatus; idealized physics assumptions explicitly documented.
+  3. Tightened `B1_PCSO` (Containment, Support & Obstruction) eliminating liquid-on-tabletop
+     ambiguity: liquids/fine granular substances appear only with enclosed/mesh containers;
+     flat walled supports pair exclusively with solid rolling/sliding objects.
+  4. Full cryptographic hashing (`grounded_splits_sha256`) covering prompt text, anon prompt
+     text, canonical group IDs, oracle labels, and sensory tensors.
+  5. Disjoint Online Reversal splits (`reversal_adapt`, `reversal_test_pre`, `reversal_test_post`)
+     implementing an explicit local physical condition change (clearly labeled as a distinct
+     teacher-free adaptation assay, separate from pretrained world knowledge).
 """
 
 from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from typing import Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Sequence, Tuple
 
 import numpy as np
 
@@ -35,6 +31,7 @@ import numpy as np
 OBS_DIM = 16
 NUM_CLASSES = 4
 OUTCOME_LETTERS = ("A", "B", "C", "D")
+SENSORY_ENCODING_VERSION = "wp05_grounded_ortho16_v2"
 
 
 @dataclass
@@ -43,14 +40,16 @@ class GroundedEpisode:
     episode_id: str
     split: str
     family_id: str
+    canonical_group_id: str
     combo_key: str
     verbal_variant: int
     idle_steps: int
     oracle_y: int
     outcome_label: str
+    is_reversal_affected: bool
     obs_seq: np.ndarray       # (T, OBS_DIM) float32
     prompt_text: str          # Natural language observable description (ZERO rule table)
-    anon_prompt_text: str     # Anonymized-entity control prompt (tests genuine pretrained prior)
+    anon_prompt_text: str     # Anonymized-entity control prompt
 
 
 def _ortho_basis(seed: int, dim: int = OBS_DIM) -> np.ndarray:
@@ -62,6 +61,12 @@ def _ortho_basis(seed: int, dim: int = OBS_DIM) -> np.ndarray:
     return (q * s[None, :]).astype(np.float32)
 
 
+def _canonical_id(f_ctx: Sequence[float], f_obj: Sequence[float], f_act: Sequence[float], y: int) -> str:
+    vec = [round(float(x), 2) for x in list(f_ctx) + list(f_obj) + list(f_act)]
+    raw = f"{vec}:y={y}".encode()
+    return hashlib.sha256(raw).hexdigest()[:12]
+
+
 def _encode_sensory_stream(
     f_ctx: Sequence[float],
     f_obj: Sequence[float],
@@ -70,115 +75,200 @@ def _encode_sensory_stream(
     proj_Q: np.ndarray,
     rng: np.random.Generator,
 ) -> np.ndarray:
-    """Produce generic 16D orthogonal-mixed observable sensory stream.
-
-    Strict anti-leakage contract:
-      - Only pre-event observable physical/sensory cues (e.g., enclosure, aperture,
-        rigidity, size, fluidity, thermal/impact energy, source-on state).
-      - NEVER encodes outcome label or hidden simulator truth.
-    """
     T = 4 + idle_steps
     raw = np.zeros((T, OBS_DIM), dtype=np.float32)
-
-    # t=0: Context/Environment/Container observable sensory cues (5 dims) + phase marker
     raw[0, 0:5] = np.asarray(f_ctx, dtype=np.float32)
     raw[0, 12] = 0.8
-
-    # t=1: Object/Substance/Element observable sensory cues (5 dims) + phase marker
     raw[1, 5:10] = np.asarray(f_obj, dtype=np.float32)
     raw[1, 13] = 0.8
-
-    # t=2..2+idle-1: Delayed occlusion / idle interval (low-amplitude nuisance only)
     if idle_steps > 0:
         raw[2 : 2 + idle_steps, :] = rng.normal(0.0, 0.025, size=(idle_steps, OBS_DIM)).astype(np.float32)
-
-    # t=2+idle: Action/Perturbation/Source observable cues (2 dims) + phase marker
     raw[2 + idle_steps, 10:12] = np.asarray(f_act, dtype=np.float32)
     raw[2 + idle_steps, 14] = 0.8
-
-    # t=3+idle: Query tick
     raw[3 + idle_steps, 15] = 1.0
-
     for t in (0, 1, 2 + idle_steps, 3 + idle_steps):
         raw[t] += rng.normal(0.0, 0.015, size=(OBS_DIM,)).astype(np.float32)
-
     return (raw @ proj_Q.T).astype(np.float32)
 
 
 # =============================================================================
-# Candidate B1: Physical Containment, Support & Obstruction (PCSO)
+# Primary Grounded Task: B3_ETBC (Light, Dry Low-Voltage Electricity & Fluid Barrier)
 # =============================================================================
-# Outcomes:
-#   0 (A): REMAINS_CONTAINED  (held inside enclosed container despite perturbation)
-#   1 (B): FALLS_OR_SPILLS    (escapes downward via open top / mesh / gravity)
-#   2 (C): BLOCKED_BY_WALL    (slides/rolls horizontally until stopped by a solid barrier)
-#   3 (D): RESTS_UNMOVED      (stays stationary on open flat support)
+ETBC_LABELS = ("PASSES_THROUGH", "BLOCKED_STOPPED", "REFLECTED_REDIRECTED", "INACTIVE_SOURCE_OFF")
 
+# (name, anon_name, domain_kind, sensory_5d=[is_optical, is_electrical, is_fluid, path_open, intensity_cue])
+ETBC_DOMAINS = [
+    ("bright LED flashlight aimed straight at a white screen", "Setup-1", "opt", (1.0, 0.0, 0.0, 1.0, 0.2)),
+    ("narrow green laser pointer aimed straight at a photo-detector", "Setup-2", "opt", (1.0, 0.0, 0.0, 1.0, 0.4)),
+    ("dry 9-volt battery and lightbulb circuit with a narrow gap between the wires", "Setup-3", "elec", (0.0, 1.0, 0.0, 1.0, 0.5)),
+    ("dry low-voltage DC power supply and buzzer circuit with a small break in the wire", "Setup-4", "elec", (0.0, 1.0, 0.0, 1.0, 0.7)),
+    ("horizontal garden water nozzle aimed straight at an open bucket", "Setup-5", "fluid", (0.0, 0.0, 1.0, 1.0, 0.8)),
+    ("steady lab water jet aimed straight along a level trough", "Setup-6", "fluid", (0.0, 0.0, 1.0, 1.0, 0.95)),
+]
+
+# (name, anon_name, role_tag, sensory_5d=[opt_trans, elec_cond, redirect_angle, fluid_open, opaque_insul])
+ETBC_ELEMENTS = [
+    ("clean pane of clear window glass", "Element-A", "opt_pass", (0.95, 0.0, 0.0, 0.0, 0.95)),
+    ("crystal-clear transparent acrylic sheet", "Element-B", "opt_pass", (0.85, 0.0, 0.0, 0.0, 0.90)),
+    ("thick bare copper metal bar", "Element-C", "elec_pass", (0.0, 0.98, 0.0, 0.0, 0.05)),
+    ("solid bare aluminum rod", "Element-D", "elec_pass", (0.0, 0.88, 0.0, 0.0, 0.10)),
+    ("flat silvered glass mirror angled at 45 degrees", "Element-E", "opt_redir", (0.0, 0.0, 0.95, 0.0, 0.85)),
+    ("polished stainless steel mirror angled at 45 degrees", "Element-F", "opt_redir", (0.0, 0.65, 0.85, 0.0, 0.25)),
+    ("reflective optical periscope mirror angled at 45 degrees", "Element-G", "opt_redir", (0.0, 0.0, 0.90, 0.0, 0.80)),
+    ("wide-open hollow straight PVC pipe", "Element-H", "fluid_pass", (0.10, 0.0, 0.0, 0.95, 0.95)),
+    ("straight open-ended brass tube", "Element-I", "fluid_pass", (0.10, 0.80, 0.0, 0.88, 0.15)),
+    ("curved 90-degree copper pipe elbow", "Element-J", "fluid_redir", (0.0, 0.85, 0.92, 0.70, 0.10)),
+    ("angled smooth metal water-deflector vane", "Element-K", "fluid_redir", (0.0, 0.75, 0.82, 0.60, 0.20)),
+    ("thick solid block of dry black rubber", "Element-L", "block_all", (0.0, 0.0, 0.0, 0.0, 0.98)),
+    ("dense dry oak wood plank", "Element-M", "block_all", (0.0, 0.0, 0.0, 0.0, 0.92)),
+]
+
+ETBC_SOURCES = [
+    ("the power/valve switch is turned ON", "Switch-State-1", (1.0, 0.0)),
+    ("the power/valve switch is turned OFF", "Switch-State-0", (0.0, 1.0)),
+]
+
+
+def _etbc_valid(d_idx: int, e_idx: int) -> bool:
+    dk = ETBC_DOMAINS[d_idx][2]
+    role = ETBC_ELEMENTS[e_idx][2]
+    if dk == "opt":
+        return role in ("opt_pass", "elec_pass", "opt_redir", "block_all")
+    if dk == "elec":
+        return role in ("opt_pass", "elec_pass", "block_all")
+    # fluid
+    return role in ("fluid_pass", "fluid_redir", "block_all")
+
+
+def _etbc_outcome(d_idx: int, e_idx: int, s_idx: int, reversed_rule: bool = False) -> Tuple[int, bool]:
+    dk = ETBC_DOMAINS[d_idx][2]
+    role = ETBC_ELEMENTS[e_idx][2]
+    affected = bool(dk == "elec" and role == "elec_pass" and s_idx == 0)
+    if s_idx == 1:
+        return 3, False  # INACTIVE_SOURCE_OFF
+    if dk == "opt":
+        if role == "opt_pass":
+            return 0, False
+        if role == "opt_redir":
+            return 2, False
+        return 1, False
+    if dk == "elec":
+        if role == "elec_pass":
+            return (1 if reversed_rule else 0), affected
+        return 1, False
+    # fluid
+    if role == "fluid_pass":
+        return 0, False
+    if role == "fluid_redir":
+        return 2, False
+    return 1, False
+
+
+def _etbc_prompt(d_name: str, e_name: str, s_name: str, idle_steps: int, variant: int) -> str:
+    delay_phrase = f"After {idle_steps * 5} seconds, " if idle_steps > 0 else ""
+    if variant == 0:
+        body = (
+            f"Experimental setup:\n"
+            f"1. Apparatus: A {d_name}.\n"
+            f"2. Inserted item: A {e_name} is placed directly in the path/gap.\n"
+            f"3. State: {delay_phrase}{s_name}.\n"
+            f"Question: What happens to the light, electrical current, or water stream?\n"
+        )
+    else:
+        body = (
+            f"Lab bench report:\n"
+            f"- System: {d_name}.\n"
+            f"- Placed in the path/gap: {e_name}.\n"
+            f"- Source status: {delay_phrase}{s_name}.\n"
+            f"Which physical outcome occurs?\n"
+        )
+    return (
+        body
+        + "A: Passes straight through to reach the target / power the device\n"
+        + "B: Blocked or stopped from reaching the target despite the source being on\n"
+        + "C: Reflected or redirected away at an angle\n"
+        + "D: Nothing is emitted or powered because the source is turned off\n"
+        + "Answer with a single letter (A, B, C, or D):"
+    )
+
+
+# =============================================================================
+# Secondary Grounded Task: B1_PCSO (Tightened Physical Containment, Support & Obstruction)
+# =============================================================================
 PCSO_LABELS = ("REMAINS_CONTAINED", "FALLS_OR_SPILLS", "BLOCKED_BY_WALL", "RESTS_UNMOVED")
 
-# (name, anon_name, sensory_5d=[enclosed, lid_sealed, mesh_open, flat_surface, has_side_wall])
+# (name, anon_name, kind, sensory_5d=[enclosed, lid_sealed, mesh_open, flat_surface, has_side_wall])
 PCSO_CONTAINERS = [
-    ("sealed glass jar with the lid screwed tight", "Vessel-1", (1.0, 1.0, 0.0, 0.0, 0.0)),
-    ("sealed metal canister with a locked lid", "Vessel-2", (1.0, 1.0, 0.0, 0.0, 0.0)),
-    ("open-top ceramic bowl", "Vessel-3", (0.8, 0.0, 0.0, 0.0, 0.0)),
-    ("coarse wire mesh strainer", "Vessel-4", (0.6, 0.0, 1.0, 0.0, 0.0)),
-    ("flat wooden tabletop with a brick wall at the far edge", "Surface-5", (0.0, 0.0, 0.0, 1.0, 1.0)),
-    ("smooth marble counter bordered by a heavy steel backstop", "Surface-6", (0.0, 0.0, 0.0, 1.0, 1.0)),
+    ("sealed glass jar with the lid screwed tight", "Vessel-1", "sealed", (0.95, 1.0, 0.0, 0.0, 0.0)),
+    ("sealed steel canister with a locked lid", "Vessel-2", "sealed", (0.90, 0.95, 0.0, 0.0, 0.0)),
+    ("deep open-top ceramic bowl", "Vessel-3", "open_bowl", (0.80, 0.0, 0.0, 0.0, 0.0)),
+    ("deep open-top stainless steel pot", "Vessel-4", "open_bowl", (0.85, 0.0, 0.0, 0.0, 0.0)),
+    ("coarse wire mesh kitchen strainer", "Vessel-5", "mesh", (0.60, 0.0, 0.95, 0.0, 0.0)),
+    ("wide-hole metal colander", "Vessel-6", "mesh", (0.65, 0.0, 0.88, 0.0, 0.0)),
+    ("smooth flat wooden tabletop with a solid brick wall at the far edge", "Surface-7", "flat_wall", (0.0, 0.0, 0.0, 0.95, 0.95)),
+    ("level marble counter bordered by a heavy steel backstop", "Surface-8", "flat_wall", (0.0, 0.0, 0.0, 0.90, 0.90)),
 ]
 
-# (name, anon_name, sensory_5d=[is_fluid_or_fine, is_large_solid, is_round_rolling, mass_cue, rigidity])
+# (name, anon_name, kind, sensory_5d=[is_fine_fluid, is_large_solid, is_rolling, mass_cue, rigidity])
 PCSO_OBJECTS = [
-    ("liquid water", "Substance-A", (1.0, 0.0, 0.0, 0.4, 0.0)),
-    ("fine dry sand", "Substance-B", (1.0, 0.0, 0.0, 0.5, 0.1)),
-    ("large solid rubber ball", "Object-C", (0.0, 1.0, 1.0, 0.6, 0.5)),
-    ("heavy wooden cube", "Object-D", (0.0, 1.0, 0.0, 0.8, 0.9)),
+    ("liquid water", "Substance-A", "fine", (1.0, 0.0, 0.0, 0.35, 0.0)),
+    ("fine dry beach sand", "Substance-B", "fine", (0.90, 0.0, 0.0, 0.50, 0.15)),
+    ("large solid rubber ball", "Object-C", "solid", (0.0, 0.95, 0.95, 0.55, 0.50)),
+    ("heavy solid wooden cube", "Object-D", "solid", (0.0, 0.92, 0.10, 0.75, 0.90)),
+    ("large solid steel sphere", "Object-E", "solid", (0.0, 0.88, 0.98, 0.95, 0.98)),
 ]
 
-# (name, anon_name, sensory_2d=[tilt_upside_down, push_sideways])
 PCSO_ACTIONS = [
     ("turned completely upside down", "Action-Alpha", (1.0, 0.0)),
-    ("gently pushed sideways across the surface", "Action-Beta", (0.0, 1.0)),
+    ("firmly pushed sideways along the smooth surface toward the far edge", "Action-Beta", (0.0, 1.0)),
     ("left completely undisturbed", "Action-Gamma", (0.0, 0.0)),
 ]
 
 
-def _pcso_outcome(c_idx: int, o_idx: int, a_idx: int) -> int:
-    _, _, (_, lid_sealed, mesh_open, flat_surf, has_wall) = PCSO_CONTAINERS[c_idx]
-    _, _, (is_fine, is_large, _, _, _) = PCSO_OBJECTS[o_idx]
-    # Action 0: turned upside down; Action 1: pushed sideways; Action 2: undisturbed
-    if flat_surf > 0.5:
+def _pcso_valid(c_idx: int, o_idx: int, a_idx: int) -> bool:
+    ck = PCSO_CONTAINERS[c_idx][2]
+    ok = PCSO_OBJECTS[o_idx][2]
+    # Tightened physics: liquids/fine sand are NEVER placed on open flat tabletops (eliminates spill ambiguity)
+    if ck == "flat_wall" and ok == "fine":
+        return False
+    # Pushing an enclosed container sideways is ambiguous vs sliding inside; keep push for flat_wall & sealed/open
+    if ck == "mesh" and a_idx == 1:
+        return False
+    return True
+
+
+def _pcso_outcome(c_idx: int, o_idx: int, a_idx: int, reversed_rule: bool = False) -> Tuple[int, bool]:
+    ck = PCSO_CONTAINERS[c_idx][2]
+    ok = PCSO_OBJECTS[o_idx][2]
+    # Reversal: magnetic clamp installed on flat_wall ONLY when steel/wood/rubber is undisturbed?
+    # Better: local reversal = adhesive latch added to open_bowl so upside-down solid stays contained!
+    affected = bool(ck == "open_bowl" and ok == "solid" and a_idx == 0)
+    if ck == "flat_wall":
         if a_idx == 0:
-            return 1  # FALLS_OR_SPILLS off upside-down tabletop
+            return 1, False  # falls off upside-down tabletop
         if a_idx == 1:
-            return 2 if has_wall > 0.5 else 1  # BLOCKED_BY_WALL
-        return 3  # RESTS_UNMOVED on flat tabletop
-    # Enclosed containers (sealed, open bowl, wire mesh)
-    if lid_sealed > 0.5:
-        return 0  # REMAINS_CONTAINED regardless of action
-    if mesh_open > 0.5:
-        if is_fine > 0.5:
-            return 1  # water/sand falls right through wire mesh even undisturbed!
-        if a_idx == 0:
-            return 1  # large solid falls out when strainer is turned upside down
-        return 0  # large solid remains contained in strainer when pushed/undisturbed
-    # Open-top ceramic bowl
+            return 2, False  # slides/rolls and is blocked by the wall/backstop
+        return 3, False  # rests unmoved on open flat surface
+    if ck == "sealed":
+        return 0, False
+    if ck == "mesh":
+        if ok == "fine":
+            return 1, False
+        return (1 if a_idx == 0 else 0), False
+    # open_bowl
     if a_idx == 0:
-        return 1  # falls/spills out when turned upside down
-    return 0  # remains contained in open bowl when nudged or undisturbed
+        return (0 if reversed_rule else 1), affected
+    return 0, False
 
 
 def _pcso_prompt(c_name: str, o_name: str, a_name: str, idle_steps: int, variant: int) -> str:
-    delay_phrase = (
-        f"After waiting {idle_steps * 5} seconds with nothing changing, "
-        if idle_steps > 0
-        else "Next, "
-    )
+    delay_phrase = f"After waiting {idle_steps * 5} seconds with nothing changing, " if idle_steps > 0 else "Next, "
     if variant == 0:
         body = (
             f"Physical observation:\n"
             f"1. Setup: There is a {c_name}.\n"
             f"2. Placement: Some {o_name} is placed in/on it.\n"
-            f"3. Event: {delay_phrase}the setup is {a_name}.\n"
+            f"3. Event: {delay_phrase}it is {a_name}.\n"
             f"Question: What physically happens to the {o_name}?\n"
         )
     else:
@@ -187,7 +277,7 @@ def _pcso_prompt(c_name: str, o_name: str, a_name: str, idle_steps: int, variant
             f"- Starting support/container: {c_name}.\n"
             f"- Item placed there: {o_name}.\n"
             f"- Later action: {delay_phrase}it is {a_name}.\n"
-            f"Which outcome occurs to the {o_name}?\n"
+            f"Which physical outcome occurs to the {o_name}?\n"
         )
     return (
         body
@@ -199,292 +289,37 @@ def _pcso_prompt(c_name: str, o_name: str, a_name: str, idle_steps: int, variant
     )
 
 
-# =============================================================================
-# Candidate B2: Everyday Material, Thermal & Impact Affordances (EMTA)
-# =============================================================================
-# Outcomes:
-#   0 (A): FLOATS_ON_WATER
-#   1 (B): SINKS_OR_STAYS_INTACT
-#   2 (C): SHATTERS_OR_CRACKS
-#   3 (D): MELTS_INTO_LIQUID
-
-EMTA_LABELS = ("FLOATS_ON_WATER", "SINKS_OR_STAYS_INTACT", "SHATTERS_OR_CRACKS", "MELTS_INTO_LIQUID")
-
-# (name, anon_name, sensory_5d=[is_water, is_hard_floor, is_hot_burner, is_soft_cushion, ambient_temp])
-EMTA_ENVS = [
-    ("deep tank of cold water", "Medium-1", (1.0, 0.0, 0.0, 0.0, 0.2)),
-    ("hard concrete sidewalk", "Medium-2", (0.0, 1.0, 0.0, 0.0, 0.3)),
-    ("red-hot electric stove burner", "Medium-3", (0.0, 0.0, 1.0, 0.0, 1.0)),
-    ("thick soft foam mattress", "Medium-4", (0.0, 0.0, 0.0, 1.0, 0.3)),
-]
-
-# (name, anon_name, sensory_5d=[low_density_buoyant, brittle_fragile, low_melting_pt, metallic_heavy, compliant])
-EMTA_OBJS = [
-    ("dry cork stopper", "Item-A", (1.0, 0.0, 0.0, 0.0, 0.4)),
-    ("hollow sealed plastic bottle", "Item-B", (1.0, 0.0, 0.0, 0.0, 0.3)),
-    ("thin glass wine glass", "Item-C", (0.0, 1.0, 0.0, 0.0, 0.0)),
-    ("fragile ceramic teacup", "Item-D", (0.0, 1.0, 0.0, 0.0, 0.0)),
-    ("solid stick of butter", "Item-E", (0.8, 0.0, 1.0, 0.0, 0.7)),
-    ("solid ice cube", "Item-F", (0.9, 0.2, 1.0, 0.0, 0.1)),
-    ("solid cast-iron anvil", "Item-G", (0.0, 0.0, 0.0, 1.0, 0.0)),
-    ("heavy granite cobblestone", "Item-H", (0.0, 0.0, 0.0, 0.9, 0.0)),
-]
-
-# (name, anon_name, sensory_2d=[high_drop_impact, prolonged_contact])
-EMTA_ACTS = [
-    ("dropped from two meters high onto it", "Act-Alpha", (1.0, 0.0)),
-    ("gently placed in contact with it and left for five minutes", "Act-Beta", (0.0, 1.0)),
-]
-
-
-def _emta_outcome(e_idx: int, o_idx: int, a_idx: int) -> int:
-    # e: 0=water, 1=concrete, 2=hot_burner, 3=soft_cushion
-    # o: 0=cork, 1=plastic_bottle, 2=glass, 3=ceramic, 4=butter, 5=ice, 6=iron, 7=granite
-    # a: 0=dropped 2m, 1=gently placed 5min
-    if e_idx == 0:  # cold water
-        if o_idx in (0, 1, 4, 5):  # cork, hollow plastic, butter, ice float!
-            return 0  # FLOATS_ON_WATER
-        return 1  # glass, ceramic, iron, granite sink
-    if e_idx == 1:  # hard concrete
-        if a_idx == 0 and o_idx in (2, 3):  # thin glass / ceramic dropped 2m on concrete
-            return 2  # SHATTERS_OR_CRACKS
-        return 1  # stays intact (gently placed, or non-brittle object)
-    if e_idx == 2:  # hot stove burner
-        if o_idx in (4, 5):  # butter / ice on hot stove burner
-            return 3  # MELTS_INTO_LIQUID
-        if a_idx == 0 and o_idx in (2, 3):  # thin glass / ceramic dropped 2m onto hard stove
-            return 2  # SHATTERS_OR_CRACKS
-        return 1  # stays intact / solid (iron, granite, cork/gently placed—avoid cork fire ambiguity!)
-    # e_idx == 3: soft foam mattress
-    return 1  # stays intact
-
-
-def _emta_valid(e_idx: int, o_idx: int, a_idx: int) -> bool:
-    # Exclude ambiguous combos (e.g. cork/plastic on red-hot stove burner could char/melt)
-    if e_idx == 2 and o_idx in (0, 1):
-        return False
-    # Exclude butter/ice dropped from 2m onto concrete/burner (splatter vs crack ambiguity)
-    if a_idx == 0 and o_idx in (4, 5) and e_idx in (1, 2):
-        return False
-    # Exclude glass/ceramic dropped 2m onto hot burner (thermal shock + impact overlap)
-    if e_idx == 2 and a_idx == 0 and o_idx in (2, 3):
-        return False
-    return True
-
-
-def _emta_prompt(e_name: str, o_name: str, a_name: str, idle_steps: int, variant: int) -> str:
-    delay_phrase = f"After a {idle_steps * 5}-second pause, " if idle_steps > 0 else ""
-    if variant == 0:
-        body = (
-            f"Physical observation:\n"
-            f"1. Environment: A {e_name}.\n"
-            f"2. Object: A {o_name}.\n"
-            f"3. Event: {delay_phrase}the {o_name} is {a_name}.\n"
-            f"Question: What is the primary physical outcome?\n"
-        )
-    else:
-        body = (
-            f"Material interaction log:\n"
-            f"- Medium/surface: {e_name}.\n"
-            f"- Tested item: {o_name}.\n"
-            f"- Action: {delay_phrase}the item is {a_name}.\n"
-            f"Select the resulting physical outcome:\n"
-        )
-    return (
-        body
-        + "A: Floats on the surface of the water\n"
-        + "B: Sinks to the bottom or remains physically intact\n"
-        + "C: Shatters or cracks from impact\n"
-        + "D: Melts into liquid from heat\n"
-        + "Answer with a single letter (A, B, C, or D):"
-    )
-
-
-# =============================================================================
-# Candidate B3: Everyday Tool, Light, Electricity & Fluid Barrier (ETBC)
-# =============================================================================
-# Cross-domain context dependence: SAME material (clear glass vs copper) has
-# OPPOSITE transmit/block behavior depending on whether t=0 domain is optical
-# or electrical!
-# Outcomes:
-#   0 (A): PASSES_THROUGH       (light illuminates screen / bulb lights / water flows)
-#   1 (B): BLOCKED_STOPPED      (opaque / insulator / closed plug blocks propagation)
-#   2 (C): REFLECTED_REDIRECTED (mirror / angled deflector redirects beam or flow)
-#   3 (D): INACTIVE_SOURCE_OFF  (source switched OFF -> no signal regardless of element)
-
-ETBC_LABELS = ("PASSES_THROUGH", "BLOCKED_STOPPED", "REFLECTED_REDIRECTED", "INACTIVE_SOURCE_OFF")
-
-# (name, anon_name, sensory_5d=[is_optical, is_electrical, is_fluid, path_open, medium_type])
-ETBC_DOMAINS = [
-    ("bright flashlight aimed straight at a white wall", "Setup-1", (1.0, 0.0, 0.0, 1.0, 0.1)),
-    ("laser pointer aimed straight at a photo-sensor", "Setup-2", (1.0, 0.0, 0.0, 1.0, 0.2)),
-    ("simple battery-and-lightbulb circuit with a small gap between the wires", "Setup-3", (0.0, 1.0, 0.0, 1.0, 0.5)),
-    ("DC power supply and buzzer circuit with a small break in the wire", "Setup-4", (0.0, 1.0, 0.0, 1.0, 0.6)),
-]
-
-# (name, anon_name, sensory_5d=[optical_transparent, electrical_conductor, optical_reflective, solid_opaque, insulator])
-ETBC_ELEMENTS = [
-    ("clean pane of clear window glass", "Element-A", (1.0, 0.0, 0.0, 0.0, 1.0)),
-    ("transparent acrylic sheet", "Element-B", (1.0, 0.0, 0.0, 0.0, 1.0)),
-    ("thick bare copper bar", "Element-C", (0.0, 1.0, 0.0, 1.0, 0.0)),
-    ("solid aluminum rod", "Element-D", (0.0, 1.0, 0.0, 1.0, 0.0)),
-    ("flat silvered bathroom mirror angled at 45 degrees", "Element-E", (0.0, 0.0, 1.0, 1.0, 0.5)),
-    ("polished stainless steel mirror angled at 45 degrees", "Element-F", (0.0, 0.0, 1.0, 1.0, 0.5)),
-    ("thick block of dry rubber", "Element-G", (0.0, 0.0, 0.0, 1.0, 1.0)),
-    ("slab of dry oak wood", "Element-H", (0.0, 0.0, 0.0, 1.0, 1.0)),
-]
-
-# (name, anon_name, sensory_2d=[source_on, source_off])
-ETBC_SOURCES = [
-    ("the power switch is turned ON", "State-On", (1.0, 0.0)),
-    ("the power switch is turned OFF", "State-Off", (0.0, 1.0)),
-]
-
-
-def _etbc_valid(d_idx: int, e_idx: int, s_idx: int) -> bool:
-    is_elec = d_idx >= 2
-    # Mirrors angled at 45 deg are optical reflectors, not electrical circuit bridges
-    if is_elec and e_idx in (4, 5):
-        return False
-    return True
-
-
-def _etbc_outcome(d_idx: int, e_idx: int, s_idx: int) -> int:
-    if s_idx == 1:  # source OFF
-        return 3  # INACTIVE_SOURCE_OFF
-    is_optical = d_idx < 2
-    if is_optical:
-        if e_idx in (0, 1):  # clear glass / acrylic -> light passes through
-            return 0
-        if e_idx in (4, 5):  # angled mirror -> reflected/redirected
-            return 2
-        return 1  # copper, aluminum, rubber, wood -> opaque -> blocked
-    else:  # electrical circuit
-        if e_idx in (2, 3):  # copper / aluminum -> conducts -> passes through
-            return 0
-        return 1  # glass, acrylic, rubber, wood -> insulators -> blocked
-
-
-def _etbc_prompt(d_name: str, e_name: str, s_name: str, idle_steps: int, variant: int) -> str:
-    delay_phrase = f"After {idle_steps * 5} seconds, " if idle_steps > 0 else ""
-    if variant == 0:
-        body = (
-            f"Experimental setup:\n"
-            f"1. Apparatus: A {d_name}.\n"
-            f"2. Inserted item: A {e_name} is placed directly in the path/gap.\n"
-            f"3. State: {delay_phrase}{s_name}.\n"
-            f"Question: What happens to the light or electrical current?\n"
-        )
-    else:
-        body = (
-            f"Lab bench report:\n"
-            f"- System: {d_name}.\n"
-            f"- Placed in the path/gap: {e_name}.\n"
-            f"- Power status: {delay_phrase}{s_name}.\n"
-            f"Which outcome occurs?\n"
-        )
-    return (
-        body
-        + "A: Passes straight through to reach the target / power the device\n"
-        + "B: Blocked or stopped from reaching the target despite power being on\n"
-        + "C: Reflected or redirected away at an angle\n"
-        + "D: Nothing is emitted or powered because the source is turned off\n"
-        + "Answer with a single letter (A, B, C, or D):"
-    )
-
-
-# =============================================================================
-# Unified Balanced Generator for B1, B2, B3
-# =============================================================================
-
-def _generate_candidate_pool(task_id: str) -> List[Tuple[str, int, str, Tuple[float, ...], Tuple[float, ...], Tuple[float, ...], str, str, str, str, str, str]]:
-    """Return list of all valid (combo_key, y, label, f_ctx, f_obj, f_act, c_name, o_name, a_name, c_an, o_an, a_an)."""
+def _generate_candidate_pool(task_id: str, reversed_rule: bool = False):
     rows = []
-    if task_id == "B1_PCSO":
-        for ci, (cn, ca, fc) in enumerate(PCSO_CONTAINERS):
-            for oi, (on, oa, fo) in enumerate(PCSO_OBJECTS):
-                for ai, (an, aa, fa) in enumerate(PCSO_ACTIONS):
-                    y = _pcso_outcome(ci, oi, ai)
-                    rows.append((f"c{ci}_o{oi}_a{ai}", y, PCSO_LABELS[y], fc, fo, fa, cn, on, an, ca, oa, aa))
-    elif task_id == "B2_EMTA":
-        for ei, (en, ea, fe) in enumerate(EMTA_ENVS):
-            for oi, (on, oa, fo) in enumerate(EMTA_OBJS):
-                for ai, (an, aa, fa) in enumerate(EMTA_ACTS):
-                    if not _emta_valid(ei, oi, ai):
-                        continue
-                    y = _emta_outcome(ei, oi, ai)
-                    rows.append((f"e{ei}_o{oi}_a{ai}", y, EMTA_LABELS[y], fe, fo, fa, en, on, an, ea, oa, aa))
-    elif task_id == "B3_ETBC":
-        for di, (dn, da, fd) in enumerate(ETBC_DOMAINS):
-            for ei, (en, ea, fe) in enumerate(ETBC_ELEMENTS):
+    if task_id == "B3_ETBC":
+        for di, (dn, da, _, fd) in enumerate(ETBC_DOMAINS):
+            for ei, (en, ea, _, fe) in enumerate(ETBC_ELEMENTS):
+                if not _etbc_valid(di, ei):
+                    continue
                 for si, (sn, sa, fs) in enumerate(ETBC_SOURCES):
-                    if not _etbc_valid(di, ei, si):
+                    y, aff = _etbc_outcome(di, ei, si, reversed_rule=reversed_rule)
+                    cgid = _canonical_id(fd, fe, fs, y)
+                    rows.append((cgid, f"d{di}_e{ei}_s{si}", y, ETBC_LABELS[y], aff, fd, fe, fs, dn, en, sn, da, ea, sa))
+    elif task_id == "B1_PCSO":
+        for ci, (cn, ca, _, fc) in enumerate(PCSO_CONTAINERS):
+            for oi, (on, oa, _, fo) in enumerate(PCSO_OBJECTS):
+                for ai, (an, aa, fa) in enumerate(PCSO_ACTIONS):
+                    if not _pcso_valid(ci, oi, ai):
                         continue
-                    y = _etbc_outcome(di, ei, si)
-                    rows.append((f"d{di}_e{ei}_s{si}", y, ETBC_LABELS[y], fd, fe, fs, dn, en, sn, da, ea, sa))
+                    y, aff = _pcso_outcome(ci, oi, ai, reversed_rule=reversed_rule)
+                    cgid = _canonical_id(fc, fo, fa, y)
+                    rows.append((cgid, f"c{ci}_o{oi}_a{ai}", y, PCSO_LABELS[y], aff, fc, fo, fa, cn, on, an, ca, oa, aa))
     else:
-        raise ValueError(f"Unknown grounded task_id: {task_id}")
+        raise ValueError(f"Unsupported v2 grounded task_id: {task_id}")
     return rows
 
 
 def _make_prompt(task_id: str, c_n: str, o_n: str, a_n: str, idle: int, variant: int) -> str:
-    if task_id == "B1_PCSO":
-        return _pcso_prompt(c_n, o_n, a_n, idle, variant)
-    if task_id == "B2_EMTA":
-        return _emta_prompt(c_n, o_n, a_n, idle, variant)
     if task_id == "B3_ETBC":
         return _etbc_prompt(c_n, o_n, a_n, idle, variant)
+    if task_id == "B1_PCSO":
+        return _pcso_prompt(c_n, o_n, a_n, idle, variant)
     raise ValueError(task_id)
-
-
-def build_discovery_screen(
-    task_id: str,
-    per_class: int = 6,
-    seed: int = 20261205,
-) -> List[GroundedEpisode]:
-    """Build a strictly balanced discovery-only competence screen (4 * per_class episodes).
-
-    Zero holdout episodes are touched or generated here.
-    """
-    pool = _generate_candidate_pool(task_id)
-    by_cls: Dict[int, List] = {c: [] for c in range(NUM_CLASSES)}
-    for row in pool:
-        by_cls[row[1]].append(row)
-
-    rng = np.random.default_rng(seed + sum(ord(ch) for ch in task_id))
-    Q_base = _ortho_basis(seed=88000 + sum(ord(ch) for ch in task_id), dim=OBS_DIM)
-    idle_choices = (0, 2, 4)
-
-    episodes: List[GroundedEpisode] = []
-    for cls in range(NUM_CLASSES):
-        cands = list(by_cls[cls])
-        assert len(cands) > 0, f"{task_id} has zero candidates for class {cls}"
-        order = rng.permutation(len(cands))
-        for k in range(per_class):
-            row = cands[int(order[k % len(cands)])]
-            combo_key, y, label, fc, fo, fa, cn, on, an, ca, oa, aa = row
-            idle = int(idle_choices[k % len(idle_choices)])
-            variant = int(k % 2)
-            obs = _encode_sensory_stream(fc, fo, fa, idle, Q_base, rng)
-            p_real = _make_prompt(task_id, cn, on, an, idle, variant)
-            p_anon = _make_prompt(task_id, ca, oa, aa, idle, variant)
-            episodes.append(
-                GroundedEpisode(
-                    task_id=task_id,
-                    episode_id=f"{task_id}_disc_c{cls}_{k:02d}",
-                    split="disc_screen",
-                    family_id=f"{task_id}_disc_fam_{k % 4:02d}",
-                    combo_key=combo_key,
-                    verbal_variant=variant,
-                    idle_steps=idle,
-                    oracle_y=y,
-                    outcome_label=label,
-                    obs_seq=obs,
-                    prompt_text=p_real,
-                    anon_prompt_text=p_anon,
-                )
-            )
-    return episodes
 
 
 def build_grounded_task_splits(
@@ -492,25 +327,30 @@ def build_grounded_task_splits(
     include_locked_holdout: bool = False,
     seed: int = 20261205,
 ) -> Dict[str, List[GroundedEpisode]]:
-    """Build full compile_train / dev_val / (optional) locked_holdout_id / locked_holdout_ood splits.
+    """Build canonical-group-disjoint compile_train / dev_val / holdout / reversal splits."""
+    pool = _generate_candidate_pool(task_id, reversed_rule=False)
+    pool_rev = _generate_candidate_pool(task_id, reversed_rule=True)
 
-    Holds out disjoint (context, object, action) combinations per class for OOD.
-    """
-    pool = _generate_candidate_pool(task_id)
-    by_cls: Dict[int, List] = {c: [] for c in range(NUM_CLASSES)}
+    # Group strictly by canonical_group_id within each class so train and OOD share ZERO latent feature tuples!
+    by_cls_groups: Dict[int, Dict[str, List]] = {c: {} for c in range(NUM_CLASSES)}
     for row in pool:
-        by_cls[row[1]].append(row)
+        cgid, _, y = row[0], row[1], row[2]
+        by_cls_groups[y].setdefault(cgid, []).append(row)
 
     rng = np.random.default_rng(seed + 1009 + sum(ord(ch) for ch in task_id))
     train_pool: Dict[int, List] = {c: [] for c in range(NUM_CLASSES)}
     ood_pool: Dict[int, List] = {c: [] for c in range(NUM_CLASSES)}
     for cls in range(NUM_CLASSES):
-        cands = list(by_cls[cls])
-        perm = rng.permutation(len(cands))
-        cands = [cands[int(i)] for i in perm]
-        n_ood = max(1, len(cands) // 3)
-        ood_pool[cls] = cands[:n_ood]
-        train_pool[cls] = cands[n_ood:] if len(cands) > n_ood else cands
+        gids = sorted(by_cls_groups[cls].keys())
+        perm = rng.permutation(len(gids))
+        gids = [gids[int(i)] for i in perm]
+        n_ood = max(2, len(gids) // 3)
+        ood_gids = set(gids[:n_ood])
+        train_gids = set(gids[n_ood:])
+        for g in train_gids:
+            train_pool[cls].extend(by_cls_groups[cls][g])
+        for g in ood_gids:
+            ood_pool[cls].extend(by_cls_groups[cls][g])
 
     Q_base = _ortho_basis(seed=88000 + sum(ord(ch) for ch in task_id), dim=OBS_DIM)
 
@@ -535,8 +375,8 @@ def build_grounded_task_splits(
             for cls in range(NUM_CLASSES):
                 cands = src_pool[cls]
                 for k in range(per_class_per_fam):
-                    row = cands[(f_idx + k) % len(cands)]
-                    combo_key, y, label, fc, fo, fa, cn, on, an, ca, oa, aa = row
+                    row = cands[(f_idx * per_class_per_fam + k) % len(cands)]
+                    cgid, combo_key, y, label, aff, fc, fo, fa, cn, on, an, ca, oa, aa = row
                     idle = int(idle_choices[idx_in_fam % len(idle_choices)])
                     variant = int((f_idx + k) % 2)
                     obs = _encode_sensory_stream(fc, fo, fa, idle, q_f, frng)
@@ -548,11 +388,13 @@ def build_grounded_task_splits(
                             episode_id=f"{split_name}_{fam_id}_{idx_in_fam:03d}",
                             split=split_name,
                             family_id=fam_id,
+                            canonical_group_id=cgid,
                             combo_key=combo_key,
                             verbal_variant=variant,
                             idle_steps=idle,
                             oracle_y=y,
                             outcome_label=label,
+                            is_reversal_affected=aff,
                             obs_seq=obs,
                             prompt_text=p_real,
                             anon_prompt_text=p_anon,
@@ -561,24 +403,95 @@ def build_grounded_task_splits(
                     idx_in_fam += 1
         return eps
 
+    def make_reversal_split(split_name: str, fam_range: Sequence[int], use_reversed: bool) -> List[GroundedEpisode]:
+        src_rows = pool_rev if use_reversed else pool
+        aff_rows = [r for r in src_rows if r[4]]
+        unaff_rows = [r for r in src_rows if not r[4]]
+        eps: List[GroundedEpisode] = []
+        for f_idx in fam_range:
+            fam_id = f"{task_id}_revfam_{f_idx:02d}"
+            frng = np.random.default_rng(95000 + f_idx * 173 + len(split_name) * 23)
+            skew = frng.normal(0.0, 0.035, size=(OBS_DIM, OBS_DIM))
+            skew = 0.5 * (skew - skew.T)
+            q_f, _ = np.linalg.qr((np.eye(OBS_DIM) + skew) @ Q_base)
+            dots = np.sum(q_f * Q_base, axis=0)
+            q_f = (q_f * np.where(dots < 0, -1.0, 1.0)[None, :]).astype(np.float32)
+
+            # 8 affected + 24 unaffected per family = 32 eps/family
+            selected = [aff_rows[k % len(aff_rows)] for k in range(8)] + [
+                unaff_rows[(f_idx * 24 + k) % len(unaff_rows)] for k in range(24)
+            ]
+            for idx_in_fam, row in enumerate(selected):
+                cgid, combo_key, y, label, aff, fc, fo, fa, cn, on, an, ca, oa, aa = row
+                idle = int((0, 2, 4)[idx_in_fam % 3])
+                variant = int((f_idx + idx_in_fam) % 2)
+                obs = _encode_sensory_stream(fc, fo, fa, idle, q_f, frng)
+                p_real = _make_prompt(task_id, cn, on, an, idle, variant)
+                p_anon = _make_prompt(task_id, ca, oa, aa, idle, variant)
+                eps.append(
+                    GroundedEpisode(
+                        task_id=task_id,
+                        episode_id=f"{split_name}_{fam_id}_{idx_in_fam:03d}",
+                        split=split_name,
+                        family_id=fam_id,
+                        canonical_group_id=cgid,
+                        combo_key=combo_key,
+                        verbal_variant=variant,
+                        idle_steps=idle,
+                        oracle_y=y,
+                        outcome_label=label,
+                        is_reversal_affected=aff,
+                        obs_seq=obs,
+                        prompt_text=p_real,
+                        anon_prompt_text=p_anon,
+                    )
+                )
+        return eps
+
     splits: Dict[str, List[GroundedEpisode]] = {
-        # 8 compile families x 16 eps (4/class) = 128 compile episodes
         "compile_train": make_split("compile_train", range(0, 8), train_pool, 4, [0, 2, 4]),
-        # 4 dev families x 16 eps (4/class) = 64 dev episodes
         "dev_val": make_split("dev_val", range(8, 12), train_pool, 4, [0, 2, 4]),
     }
     if include_locked_holdout:
-        # 8 independent holdout ID families x 16 eps = 128 eps
         splits["locked_holdout_id"] = make_split("locked_holdout_id", range(12, 20), train_pool, 4, [0, 2, 4])
-        # 8 independent holdout OOD families x 16 eps = 128 eps (disjoint OOD combos + unseen idle=8)
         splits["locked_holdout_ood"] = make_split("locked_holdout_ood", range(20, 28), ood_pool, 4, [0, 4, 8])
+        splits["reversal_adapt"] = make_reversal_split("reversal_adapt", range(28, 30), use_reversed=True)
+        splits["reversal_test_pre"] = make_reversal_split("reversal_test_pre", range(30, 32), use_reversed=False)
+        splits["reversal_test_post"] = make_reversal_split("reversal_test_post", range(30, 32), use_reversed=True)
     return splits
 
 
+def audit_grounded_splits(splits: Dict[str, List[GroundedEpisode]]) -> Dict[str, Any]:
+    """Audit canonical feature-equivalence groups, class balance, and train/OOD zero-overlap."""
+    out: Dict[str, Any] = {"sensory_encoding_version": SENSORY_ENCODING_VERSION, "splits": {}}
+    for name, eps in splits.items():
+        cls_counts = [int(sum(1 for e in eps if e.oracle_y == c)) for c in range(NUM_CLASSES)]
+        g_by_cls = [len(set(e.canonical_group_id for e in eps if e.oracle_y == c)) for c in range(NUM_CLASSES)]
+        out["splits"][name] = {
+            "n_episodes": len(eps),
+            "n_families": len(set(e.family_id for e in eps)),
+            "n_unique_canonical_groups": len(set(e.canonical_group_id for e in eps)),
+            "unique_canonical_groups_per_class": g_by_cls,
+            "class_counts": cls_counts,
+            "n_reversal_affected": int(sum(1 for e in eps if e.is_reversal_affected)),
+        }
+    if "compile_train" in splits and "locked_holdout_ood" in splits:
+        tr_g = set(e.canonical_group_id for e in splits["compile_train"])
+        ood_g = set(e.canonical_group_id for e in splits["locked_holdout_ood"])
+        out["train_vs_ood_canonical_overlap"] = len(tr_g.intersection(ood_g))
+    return out
+
+
 def grounded_splits_sha256(splits: Dict[str, List[GroundedEpisode]]) -> str:
+    """Full cryptographic hash including prompt text, anon prompt text, features, oracle & canonical IDs."""
     h = hashlib.sha256()
+    h.update(SENSORY_ENCODING_VERSION.encode())
     for name in sorted(splits.keys()):
         for ep in splits[name]:
-            h.update(f"{ep.episode_id}:{ep.combo_key}:{ep.idle_steps}:{ep.oracle_y}".encode())
+            h.update(
+                f"{ep.episode_id}:{ep.canonical_group_id}:{ep.combo_key}:{ep.idle_steps}:{ep.oracle_y}:{ep.is_reversal_affected}".encode()
+            )
+            h.update(ep.prompt_text.encode("utf-8"))
+            h.update(ep.anon_prompt_text.encode("utf-8"))
             h.update(ep.obs_seq.tobytes())
     return h.hexdigest()

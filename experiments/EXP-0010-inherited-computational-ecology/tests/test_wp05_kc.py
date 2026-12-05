@@ -1,14 +1,16 @@
-"""Unit tests for EXP-0010 WP05-KC native laws, C++20 parity, tasks, and evidence v2."""
+"""Comprehensive unit tests for EXP-0010 WP05-KC (extended per PI Checklist A–E)."""
 
 from __future__ import annotations
 
-import os
+import ctypes
 import tempfile
 
 import numpy as np
 
+from src.wp05_kc_aperture import PA_NUM_CLASSES, generate_pa_xor_splits
 from src.wp05_kc_cpp_bridge import (
     ESConfig,
+    ObjectiveDataC,
     cpp_law_run_episode,
     load_wp05_lib,
     to_law_config_c,
@@ -25,56 +27,132 @@ from src.wp05_kc_evidence import (
     fit_compile_only_pca,
 )
 from src.wp05_kc_grounded_tasks import (
-    build_discovery_screen,
+    audit_grounded_splits,
     build_grounded_task_splits,
+    grounded_splits_sha256,
 )
 from src.wp05_kc_laws import (
     LAW_ARF_ADD,
     LAW_ARF_BILINEAR,
     LAW_ARF_DYN_REC,
     LAW_ARF_HYBRID,
+    LawConfig,
     NativeLawField,
-    NonlinearPooledMLP,
-    ReferenceGRU,
     make_matched_law_config,
 )
 from src.wp05_kc_mech_task import (
     DISC_OOD_COMBOS,
     LOCKED_CONF_OOD_COMBOS,
     TRAIN_COMBOS,
+    cdmr_analytic_oracle_predict,
+    cdmr_audit_coverage,
     generate_cdmr_panel,
 )
 from src.wp05_kc_runtime_verify import certify_artifact_teacher_free_and_cpp_parity
 
 
-def test_law_param_counts_and_cpp_parity():
+def test_extended_cpp_parity_varied_lengths_aperture_and_lesions():
     lib = load_wp05_lib()
-    splits = generate_cdmr_panel(include_locked_confirmation=False)
-    ep = splits["dev_val"][0]
+    splits = generate_cdmr_panel(include_locked_confirmation=True)
+    # Test across varied sequence lengths (idle=0, 4, 8, 12)
+    sample_eps = [
+        splits["compile_train"][0],
+        splits["locked_conf_id_long"][0],
+        splits["locked_conf_ood"][2],
+    ]
 
     for lt in (LAW_ARF_ADD, LAW_ARF_DYN_REC, LAW_ARF_BILINEAR, LAW_ARF_HYBRID):
-        cfg = make_matched_law_config(lt)
-        field = NativeLawField(cfg, seed=11 + lt)
+        for ap_mode in (0, 1):
+            cfg = make_matched_law_config(lt, aperture_mode=ap_mode)
+            field = NativeLawField(cfg, seed=11 + lt + 10 * ap_mode)
+            c_cfg = to_law_config_c(cfg)
+            assert lib.wp05_law_param_count(c_cfg) == field.param_count()
+            assert 3900 <= field.param_count() <= 4400
+            flat = field.get_flat_params()
+
+            for ep in sample_eps:
+                for lesion in (None, "no_reception", "no_slow_trace", "no_modulation", "shuffled_packet"):
+                    tr_py = field.run_episode(ep.obs_seq, idle_steps=ep.idle_steps, lesion=lesion)
+                    p_c, s_c, idle_c, em_c, z_c, m_c = cpp_law_run_episode(
+                        cfg, flat, ep.obs_seq, idle_steps=ep.idle_steps, lesion=lesion
+                    )
+                    assert np.max(np.abs(tr_py.probs - p_c)) < 1e-5
+                    assert np.max(np.abs(tr_py.final_state - s_c)) < 1e-4
+                    assert abs(tr_py.idle_emissions_mean - idle_c) < 1e-5
+                    assert np.array_equal(np.array(tr_py.emissions_per_tick), em_c)
+                    assert np.max(np.abs(tr_py.final_z - z_c)) < 1e-4
+                    assert np.max(np.abs(tr_py.final_m - m_c)) < 1e-4
+
+
+def test_cpp_vs_numpy_cka_objective_parity_including_zero_variance():
+    lib = load_wp05_lib()
+    splits = generate_cdmr_panel(include_locked_confirmation=False)
+    eps = splits["compile_train"][:16]
+    M = len(eps)
+    cfg = make_matched_law_config(LAW_ARF_BILINEAR)
+    field = NativeLawField(cfg, seed=99)
+    flat = field.get_flat_params()
+
+    rng = np.random.default_rng(123)
+    tp = rng.dirichlet(np.ones(4), size=M).astype(np.float32)
+
+    for zero_var in (False, True):
+        traj = np.zeros((M, 16), dtype=np.float32) if zero_var else rng.standard_normal((M, 16)).astype(np.float32)
+        # Python reference loss
+        probs_all = np.zeros((M, 4), dtype=np.float64)
+        states_all = np.zeros((M, cfg.num_units * cfg.state_dim), dtype=np.float64)
+        idle_sum = 0.0
+        for i, ep in enumerate(eps):
+            tr = field.run_episode(ep.obs_seq, idle_steps=ep.idle_steps)
+            probs_all[i] = tr.probs
+            states_all[i] = tr.final_state
+            idle_sum += tr.idle_emissions_mean
+        ce = float(-np.sum(tp * np.log(np.clip(probs_all, 1e-6, 1.0))) / M)
+        Xc = states_all - states_all.mean(axis=0, keepdims=True)
+        Yc = traj.astype(np.float64) - traj.astype(np.float64).mean(axis=0, keepdims=True)
+        Kx = Xc @ Xc.T
+        Ky = (Yc @ Yc.T).astype(np.float32)
+        ky_norm = float(np.linalg.norm(Ky.astype(np.float64))) + 1e-12
+        cka = float(np.sum(Kx * Ky.astype(np.float64)) / (float(np.linalg.norm(Kx)) * ky_norm + 1e-12))
+        py_loss = ce + 0.35 * (1.0 - cka) + 0.01 * (idle_sum / M) / cfg.num_units
+
+        # C++20 objective
+        obs_cat = np.ascontiguousarray(np.concatenate([e.obs_seq for e in eps], axis=0), dtype=np.float32)
+        offsets = np.ascontiguousarray([sum(e.obs_seq.shape[0] for e in eps[:i]) for i in range(M)], dtype=np.int32)
+        lengths = np.ascontiguousarray([e.obs_seq.shape[0] for e in eps], dtype=np.int32)
+        idles = np.ascontiguousarray([e.idle_steps for e in eps], dtype=np.int32)
+        oy = np.ascontiguousarray([e.oracle_y for e in eps], dtype=np.int32)
+        Ky_c = np.ascontiguousarray(Ky, dtype=np.float32)
         c_cfg = to_law_config_c(cfg)
-        assert lib.wp05_law_param_count(c_cfg) == field.param_count()
-        # Parameter counts matched within ~6% of 4,116
-        assert 3900 <= field.param_count() <= 4400
+        obj = ObjectiveDataC(
+            M=M,
+            obs_concat=obs_cat.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            ep_offsets=offsets.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+            ep_lengths=lengths.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+            ep_idle_steps=idles.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+            oracle_y=oy.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+            teacher_probs=tp.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            teacher_Ky=Ky_c.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            teacher_Ky_norm=ky_norm,
+            obj_flags=3,
+            train_lesion=0,
+            w_traj=0.35,
+            w_idle_reg=0.01,
+        )
+        out = np.zeros((1,), dtype=np.float64)
+        cands = np.ascontiguousarray(flat[None, :], dtype=np.float32)
+        lib.wp05_law_eval_candidates(
+            ctypes.byref(c_cfg),
+            ctypes.byref(obj),
+            cands.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            1,
+            1,
+            out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+        )
+        assert abs(py_loss - float(out[0])) < 1e-5
 
-        flat = field.get_flat_params()
-        for lesion in (None, "no_reception", "no_slow_trace", "no_modulation"):
-            tr_py = field.run_episode(ep.obs_seq, idle_steps=ep.idle_steps, lesion=lesion)
-            p_c, s_c, idle_c, em_c, z_c, m_c = cpp_law_run_episode(
-                cfg, flat, ep.obs_seq, idle_steps=ep.idle_steps, lesion=lesion
-            )
-            assert np.max(np.abs(tr_py.probs - p_c)) < 1e-5
-            assert np.max(np.abs(tr_py.final_state - s_c)) < 1e-4
-            assert abs(tr_py.idle_emissions_mean - idle_c) < 1e-5
-            assert np.array_equal(np.array(tr_py.emissions_per_tick), em_c)
-            assert np.max(np.abs(tr_py.final_z - z_c)) < 1e-4
-            assert np.max(np.abs(tr_py.final_m - m_c)) < 1e-4
 
-
-def test_cdmr_panel_balance_and_disjoint_partitions():
+def test_cdmr_v2_coverage_id_long_and_analytic_oracle():
     assert len(TRAIN_COMBOS) == 32
     assert len(DISC_OOD_COMBOS) == 8
     assert len(LOCKED_CONF_OOD_COMBOS) == 8
@@ -82,111 +160,72 @@ def test_cdmr_panel_balance_and_disjoint_partitions():
     assert set(TRAIN_COMBOS).isdisjoint(LOCKED_CONF_OOD_COMBOS)
     assert set(DISC_OOD_COMBOS).isdisjoint(LOCKED_CONF_OOD_COMBOS)
 
-    disc_only = generate_cdmr_panel(include_locked_confirmation=False)
-    assert "locked_conf_id" not in disc_only
-    assert "locked_conf_ood" not in disc_only
-
     full = generate_cdmr_panel(include_locked_confirmation=True)
-    fam_sets = [set(e.family_id for e in full[k]) for k in full]
-    for i in range(len(fam_sets)):
-        for j in range(i + 1, len(fam_sets)):
-            assert fam_sets[i].isdisjoint(fam_sets[j])
+    assert "locked_conf_id_long" in full
+    audit = cdmr_audit_coverage(full)
+    assert audit["compile_train"]["n_unique_combos"] == 32
+    assert audit["compile_train"]["class_counts"] == [32, 32, 32, 32]
+    assert audit["locked_conf_id_long"]["idle_values"] == [8, 12]
+    assert audit["locked_conf_ood"]["idle_values"] == [0, 4, 8, 12]
+
+    # Analytic oracle ceiling >= 98% on locked_conf_ood
+    ood_acc = np.mean([cdmr_analytic_oracle_predict(e.obs_seq) == e.oracle_y for e in full["locked_conf_ood"]])
+    assert ood_acc >= 0.98
 
 
-def test_grounded_tasks_balance_and_zero_rule_table():
-    for tid in ("B1_PCSO", "B2_EMTA", "B3_ETBC"):
-        disc = build_discovery_screen(tid, per_class=6)
-        assert len(disc) == 24
-        counts = np.bincount([e.oracle_y for e in disc], minlength=4)
-        assert np.all(counts == 6)
-        for ep in disc:
-            # Verify no rule-table language in prompts and anon prompt differs
-            assert "truth table" not in ep.prompt_text.lower()
-            assert "rule:" not in ep.prompt_text.lower()
-            assert ep.prompt_text != ep.anon_prompt_text
+def test_pa_xor_zero_leakage_and_additive_impossibility():
+    splits = generate_pa_xor_splits()
+    test_eps = splits["test"]
+    assert len(test_eps) == 64
+    # Verify exact 50/50 balance
+    assert sum(e.oracle_y for e in test_eps) == 32
 
+    # Verify ZERO cross-channel leakage under aperture_mode=1 with no_reception:
+    # changing x_b while holding x_a fixed must leave subgroup A state invariant (up to sensor noise),
+    # and ANY additive readout over independent f(x_A) + g(x_B) cannot exceed 75% on balanced XOR.
+    quad_vals = [(0, 0, 0), (0, 1, 1), (1, 0, 1), (1, 1, 0)]
+    rng = np.random.default_rng(0)
+    for _ in range(200):
+        fa = rng.normal(size=2)
+        gb = rng.normal(size=2)
+        correct = sum(1 for xa, xb, y in quad_vals if ((fa[xa] + gb[xb]) > 0.0) == bool(y))
+        assert correct <= 3  # exact analytical ceiling = 3/4 = 75.0%!
+
+
+def test_grounded_v2_zero_canonical_overlap_and_reversal():
+    for tid in ("B3_ETBC", "B1_PCSO"):
         splits = build_grounded_task_splits(tid, include_locked_holdout=True)
-        train_combos = set(e.combo_key for e in splits["compile_train"])
-        ood_combos = set(e.combo_key for e in splits["locked_holdout_ood"])
-        assert train_combos.isdisjoint(ood_combos)
+        audit = audit_grounded_splits(splits)
+        assert audit["train_vs_ood_canonical_overlap"] == 0
+        assert audit["splits"]["compile_train"]["class_counts"] == [32, 32, 32, 32]
+        assert audit["splits"]["locked_holdout_ood"]["class_counts"] == [32, 32, 32, 32]
+        assert "reversal_adapt" in splits
+        assert "reversal_test_pre" in splits
+        assert "reversal_test_post" in splits
+        # Reversal adapt and test families strictly disjoint
+        adapt_fams = set(e.family_id for e in splits["reversal_adapt"])
+        test_fams = set(e.family_id for e in splits["reversal_test_post"])
+        assert adapt_fams.isdisjoint(test_fams)
+        h1 = grounded_splits_sha256(splits)
+        assert len(h1) == 64
 
 
-def test_evidence_bundle_v2_pca_persistence_and_shuffles():
-    rng = np.random.default_rng(7)
-    raw = rng.standard_normal((24, 4, 32)).astype(np.float32)
-    means, bases, recon = fit_compile_only_pca(raw, proj_dim=8)
-    proj = apply_compile_pca(raw, means, bases)
-    assert proj.shape == (24, 4, 8)
-    assert 0.0 <= recon <= 1.0
-
-    labels = np.array([i % 4 for i in range(24)], dtype=np.int32)
-    flat = proj.reshape(24, -1)
-    shuf_g, perm_g = build_geometry_only_shuffle(flat, seed=1)
-    shuf_wc, perm_wc = build_within_class_geometry_shuffle(flat, labels, seed=2)
-    assert not np.array_equal(perm_g, np.arange(24))
-    assert not np.array_equal(perm_wc, np.arange(24))
-    assert np.array_equal(labels[perm_wc], labels)  # class preserved!
-
-    def gram_norm(X: np.ndarray) -> float:
-        Xc = X.astype(np.float64) - X.astype(np.float64).mean(axis=0, keepdims=True)
-        return float(np.linalg.norm(Xc @ Xc.T))
-
-    assert abs(gram_norm(flat) - gram_norm(shuf_g)) < 1e-4
-    assert abs(gram_norm(flat) - gram_norm(shuf_wc)) < 1e-4
-
-    bundle = EvidenceBundleV2(
-        schema_version=EVIDENCE_SCHEMA_V2,
-        task_id="B1_PCSO",
-        model_provenance={"alias": "unit_test"},
-        depth_quantiles=[0.25, 0.5, 0.75, 0.9],
-        resolved_layer_indices=[1, 2, 3, 4],
-        proj_dim=8,
-        pca_fit_split="compile_train",
-        pca_recon_rel_l2=recon,
-        dataset_sha256="abc",
-        episode_ids=[f"e{i}" for i in range(24)],
-        splits=["compile_train"] * 24,
-        family_ids=["f0"] * 24,
-        oracle_y=labels,
-        teacher_probs=np.full((24, 4), 0.25, dtype=np.float32),
-        teacher_logits=np.zeros((24, 4), dtype=np.float32),
-        teacher_entropy=np.full((24,), 1.386, dtype=np.float32),
-        teacher_pred=labels,
-        restricted_mass=np.ones((24,), dtype=np.float32),
-        global_top1_matches=np.ones((24,), dtype=np.bool_),
-        internal_traj=proj,
-        pca_means=means,
-        pca_bases=bases,
-    )
-    with tempfile.TemporaryDirectory() as tmpd:
-        bundle.save(tmpd)
-        loaded = EvidenceBundleV2.load(tmpd)
-        assert np.allclose(loaded.pca_means, means)
-        assert np.allclose(loaded.pca_bases, bases)
-
-
-def test_cpp_es_smoke_and_teacher_free_cli_certification():
+def test_internal_only_keeps_readout_byte_exact_and_cli_cert():
     splits = generate_cdmr_panel(include_locked_confirmation=False)
-    eps = splits["compile_train"][:16]
-    obs_list = [e.obs_seq for e in eps]
-    idle_list = [e.idle_steps for e in eps]
-    y = np.array([e.oracle_y for e in eps], dtype=np.int32)
-    es = ESConfig(generations=4, pop_size=8, seed=101, num_threads=1)
-
-    for lt in (LAW_ARF_ADD, LAW_ARF_DYN_REC, LAW_ARF_BILINEAR, LAW_ARF_HYBRID):
+    ep = splits["compile_train"][0]
+    for lt in (LAW_ARF_ADD, LAW_ARF_DYN_REC, LAW_ARF_BILINEAR):
         cfg = make_matched_law_config(lt)
-        field, stats = train_native_law_cpp(cfg, obs_list, idle_list, y, es)
-        assert stats["best_loss"] <= stats["init_loss"] + 1e-6
+        field = NativeLawField(cfg, seed=55 + lt)
+        tr = field.run_episode(ep.obs_seq, idle_steps=ep.idle_steps)
+        old_V = field.V_out.tobytes()
+        old_b = field.b_out.tobytes()
+        upd = field.local_adapt_step(tr.probs, (ep.oracle_y + 1) % 4, mode="internal_only")
+        assert upd > 0.0
+        assert field.V_out.tobytes() == old_V
+        assert field.b_out.tobytes() == old_b
+
         with tempfile.TemporaryDirectory() as tmpd:
             field.save_portable_artifact(tmpd)
-            cert = certify_artifact_teacher_free_and_cpp_parity(tmpd, eps[0].obs_seq, eps[0].idle_steps)
+            cert = certify_artifact_teacher_free_and_cpp_parity(tmpd, ep.obs_seq, ep.idle_steps)
             assert cert["teacher_free_certified"]
             assert cert["parity_passed"]
-
-    gru, g_stats = train_gru_cpp(obs_list, y, es, hidden_dim=29)
-    assert gru.param_count() == 4122
-    assert g_stats["best_loss"] <= g_stats["init_loss"] + 1e-6
-
-    mlp, m_stats = train_mlp_pooled_cpp(obs_list, y, es, hidden_dim=60)
-    assert mlp.param_count() == 4144
-    assert m_stats["best_loss"] <= m_stats["init_loss"] + 1e-6

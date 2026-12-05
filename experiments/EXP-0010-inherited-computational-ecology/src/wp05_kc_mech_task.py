@@ -1,30 +1,21 @@
-"""EXP-0010 WP05-KC Part A — Fresh Compositional Mechanism Panel (CDMR).
+"""EXP-0010 WP05-KC Part A — Fresh Compositional Mechanism Panel (CDMR v2).
 
 Conditional Dual-Stage Modulated Relay (`CDMR`):
   - Distinct from WP04 HMCR (WP04 holdout is frozen and never reused as confirmation).
-  - Identifiable, factorized context-dependent compositional law across temporal delays
-    with overlapping sensory channels (defeating non-recurrent time-pooling shortcuts):
-      t=0:           Domain D in {0, 1, 2, 3} + Context C in {0, 1} (never repeated)
-      t=1:           Coupler R in {0: pass, 1: invert, 2: cross-clamp} (never repeated)
-      t=2..2+idle-1: Idle/background ticks (low-amplitude nuisance only)
-      t=2+idle:      Exogenous Signal P in {0, 1} (arrives on overlapping sensory channels!)
-      t=3+idle:      Query tick -> 4-way outcome Y in {0, 1, 2, 3}
-  - Exact factorized composition (48 states, exact 12/12/12/12 class balance):
-      dom_bit = D % 2, dom_grp = D // 2, p_eff = P ^ C
-      R=0 (pass):        2*dom_bit + p_eff
-      R=1 (invert):      2*dom_bit + (1 - p_eff)
-      R=2 (cross-clamp): 2*(1 - dom_bit) + (C ^ dom_grp)
-  - Strictly partitioned (67% train -> 100% algebraically identifiable):
-      * TRAIN_COMBOS (32 states, 8/class, full marginal & pairwise coverage)
-      * DISC_OOD_COMBOS (8 states, 2/class) — discovery selection ONLY
-      * LOCKED_CONF_OOD_COMBOS (8 states, 2/class) — strictly reserved & untouched in discovery
+  - Crosses ID long delay (`locked_conf_id_long`: TRAIN_COMBOS, idle in {8, 12}) against
+    OOD short (`idle in {0, 4}`) and OOD long (`idle in {8, 12}`) to deconfound
+    compositional OOD from delay extrapolation.
+  - Includes explicit factorized analytic oracle (`cdmr_analytic_oracle_predict`, ceiling)
+    and full-sequence active-tick feature extractor (`extract_cdmr_fullseq_features`) for
+    learned nonlinear baseline `A9_LEARNED_FULLSEQ_MLP`.
+  - Audits actual sampled per-class counts, combo coverage, and pairwise factor coverage.
 """
 
 from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from typing import Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Sequence, Tuple
 
 import numpy as np
 
@@ -42,7 +33,6 @@ def cdmr_oracle(D: int, C: int, R: int, P: int) -> int:
         return 2 * dom_bit + p_eff
     if R == 1:
         return 2 * dom_bit + (1 - p_eff)
-    # R == 2: cross-channel clamp conditioned on context and domain group
     return 2 * (1 - dom_bit) + (C ^ dom_grp)
 
 
@@ -88,6 +78,10 @@ class CDMREpisode:
     oracle_y: int
     obs_seq: np.ndarray  # (T, OBS_DIM) float32
 
+    @property
+    def combo_key(self) -> str:
+        return f"D{self.D}_C{self.C}_R{self.R}_P{self.P}"
+
 
 def _make_orthogonal_basis(seed: int, dim: int = OBS_DIM) -> np.ndarray:
     rng = np.random.default_rng(seed)
@@ -96,6 +90,9 @@ def _make_orthogonal_basis(seed: int, dim: int = OBS_DIM) -> np.ndarray:
     signs = np.sign(np.diag(r))
     signs[signs == 0] = 1.0
     return (q * signs[None, :]).astype(np.float32)
+
+
+CDMR_Q_BASE = _make_orthogonal_basis(seed=55001, dim=OBS_DIM)
 
 
 def _encode_episode(
@@ -111,25 +108,19 @@ def _encode_episode(
     T = 4 + idle_steps
     raw = np.zeros((T, OBS_DIM), dtype=np.float32)
 
-    # t=0: Context C (shared polarity channels 0:2) + Domain D features (channels 2:6) + phase
     raw[0, C] = 1.2
     raw[0, 2 + (D % 2)] = 1.0
     raw[0, 4 + (D // 2)] = 1.0
     raw[0, 12] = 0.8
 
-    # t=1: Coupler R (channels 6:9) + phase
     raw[1, 6 + R] = 1.2
     raw[1, 13] = 0.8
 
-    # t=2..2+idle-1: low-amplitude background nuisance only
     if idle_steps > 0:
         raw[2 : 2 + idle_steps, :] = rng.normal(0.0, 0.03, size=(idle_steps, OBS_DIM)).astype(np.float32)
 
-    # t=2+idle: Exogenous Signal P arrives on the SAME polarity channels 0:2 as C!
     raw[2 + idle_steps, P] = 1.2
     raw[2 + idle_steps, 14] = 0.8
-
-    # t=3+idle: Query tick
     raw[3 + idle_steps, 15] = 1.0
 
     for t in (0, 1, 2 + idle_steps, 3 + idle_steps):
@@ -138,15 +129,34 @@ def _encode_episode(
     return (raw @ proj_Q.T).astype(np.float32)
 
 
+def cdmr_analytic_oracle_predict(obs_seq: np.ndarray) -> int:
+    """Explicit factorized analytic oracle ceiling (inverts CDMR_Q_BASE on t=0, t=1, t=-2)."""
+    r0 = obs_seq[0] @ CDMR_Q_BASE
+    r1 = obs_seq[1] @ CDMR_Q_BASE
+    rp = obs_seq[-2] @ CDMR_Q_BASE
+    C = int(np.argmax(r0[0:2]))
+    dom_bit = int(np.argmax(r0[2:4]))
+    dom_grp = int(np.argmax(r0[4:6]))
+    D = 2 * dom_grp + dom_bit
+    R = int(np.argmax(r1[6:9]))
+    P = int(np.argmax(rp[0:2]))
+    return cdmr_oracle(D, C, R, P)
+
+
+def extract_cdmr_fullseq_features(obs_seq: np.ndarray) -> np.ndarray:
+    """Learned full-sequence nonlinear baseline feature vector: [obs[0], obs[1], obs[-2], obs[-1]] (64D)."""
+    return np.concatenate([obs_seq[0], obs_seq[1], obs_seq[-2], obs_seq[-1]], axis=0).astype(np.float32)
+
+
 def generate_cdmr_panel(
     include_locked_confirmation: bool = False,
 ) -> Dict[str, List[CDMREpisode]]:
     """Generate fresh CDMR panel.
 
     Discovery mode (`include_locked_confirmation=False`) NEVER instantiates or
-    exposes `locked_conf_id` or `locked_conf_ood`.
+    exposes `locked_conf_id`, `locked_conf_id_long`, or `locked_conf_ood`.
     """
-    Q_base = _make_orthogonal_basis(seed=55001, dim=OBS_DIM)
+    Q_base = CDMR_Q_BASE
 
     def make_split(
         split_name: str,
@@ -156,7 +166,7 @@ def generate_cdmr_panel(
         eps_per_fam: int,
     ) -> List[CDMREpisode]:
         eps: List[CDMREpisode] = []
-        for f_idx in fam_indices:
+        for idx_f, f_idx in enumerate(fam_indices):
             fam_id = f"cdmr_fam_{f_idx:02d}"
             rng = np.random.default_rng(70000 + f_idx * 97 + len(split_name) * 13)
             skew = rng.normal(0.0, 0.04, size=(OBS_DIM, OBS_DIM))
@@ -165,8 +175,9 @@ def generate_cdmr_panel(
             dots = np.sum(q_f * Q_base, axis=0)
             q_f = (q_f * np.where(dots < 0, -1.0, 1.0)[None, :]).astype(np.float32)
 
-            order = rng.permutation(len(combos))
-            chosen = [combos[int(order[k % len(combos)])] for k in range(eps_per_fam)]
+            # Cycle deterministically through all combos across families so 100% of combos are covered evenly
+            start = (idx_f * eps_per_fam) % len(combos)
+            chosen = [combos[(start + k) % len(combos)] for k in range(eps_per_fam)]
             for k, (D, C, R, P) in enumerate(chosen):
                 idle = int(idle_choices[k % len(idle_choices)])
                 y = cdmr_oracle(D, C, R, P)
@@ -188,21 +199,44 @@ def generate_cdmr_panel(
         return eps
 
     splits: Dict[str, List[CDMREpisode]] = {
-        # 8 compile families x 16 eps = 128 compile episodes (covers all 32 train combos)
+        # 8 compile families x 16 eps = 128 compile eps (exact 4x coverage of all 32 TRAIN_COMBOS)
         "compile_train": make_split("compile_train", range(0, 8), TRAIN_COMBOS, [0, 2, 4], 16),
-        # 4 dev families x 16 eps = 64 dev episodes (seen train combos only)
+        # 4 dev families x 16 eps = 64 dev eps (exact 2x coverage of all 32 TRAIN_COMBOS)
         "dev_val": make_split("dev_val", range(8, 12), TRAIN_COMBOS, [0, 2, 4], 16),
-        # 4 discovery OOD families x 16 eps = 64 disc_ood episodes (DISC_OOD_COMBOS + unseen idle=8)
+        # 4 discovery OOD families x 16 eps = 64 disc_ood eps (DISC_OOD_COMBOS + unseen idle=8)
         "disc_ood": make_split("disc_ood", range(12, 16), DISC_OOD_COMBOS, [0, 4, 8], 16),
     }
 
     if include_locked_confirmation:
-        # 8 independent confirmation ID families (untouched in discovery)
+        # 8 independent confirmation ID short-delay families (TRAIN_COMBOS, idle in {0, 2, 4})
         splits["locked_conf_id"] = make_split("locked_conf_id", range(16, 24), TRAIN_COMBOS, [0, 2, 4], 16)
-        # 8 independent confirmation OOD families (LOCKED_CONF_OOD_COMBOS + unseen idle=8,12)
-        splits["locked_conf_ood"] = make_split("locked_conf_ood", range(24, 32), LOCKED_CONF_OOD_COMBOS, [0, 4, 8, 12], 16)
+        # 8 independent confirmation ID LONG-delay families (TRAIN_COMBOS, idle in {8, 12}) -> deconfounds delay!
+        splits["locked_conf_id_long"] = make_split("locked_conf_id_long", range(24, 32), TRAIN_COMBOS, [8, 12], 16)
+        # 8 independent confirmation OOD families (LOCKED_CONF_OOD_COMBOS, balanced short {0,4} vs long {8,12})
+        splits["locked_conf_ood"] = make_split("locked_conf_ood", range(32, 40), LOCKED_CONF_OOD_COMBOS, [0, 4, 8, 12], 16)
 
     return splits
+
+
+def cdmr_audit_coverage(splits: Dict[str, List[CDMREpisode]]) -> Dict[str, Any]:
+    """Audit actual sampled per-class counts, unique combos, and pairwise factor coverage."""
+    audit: Dict[str, Any] = {}
+    for name, eps in splits.items():
+        cls_counts = [int(sum(1 for e in eps if e.oracle_y == c)) for c in range(NUM_CLASSES)]
+        uniq_combos = sorted(set((e.D, e.C, e.R, e.P) for e in eps))
+        dc_pairs = len(set((e.D, e.C) for e in eps))
+        cr_pairs = len(set((e.C, e.R) for e in eps))
+        rp_pairs = len(set((e.R, e.P) for e in eps))
+        cp_pairs = len(set((e.C, e.P) for e in eps))
+        audit[name] = {
+            "n_episodes": len(eps),
+            "n_families": len(set(e.family_id for e in eps)),
+            "n_unique_combos": len(uniq_combos),
+            "class_counts": cls_counts,
+            "pairwise_coverage": {"DC": dc_pairs, "CR": cr_pairs, "RP": rp_pairs, "CP": cp_pairs},
+            "idle_values": sorted(set(e.idle_steps for e in eps)),
+        }
+    return audit
 
 
 def cdmr_panel_sha256(splits: Dict[str, List[CDMREpisode]]) -> str:

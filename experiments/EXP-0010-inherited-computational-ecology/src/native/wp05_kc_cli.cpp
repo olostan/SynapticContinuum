@@ -24,6 +24,7 @@ int main(int argc, char** argv) {
     const char* weights_path = argv[3];
     const char* obs_path = argv[4];
     int32_t idle_steps = (argc >= 6) ? std::atoi(argv[5]) : 0;
+    int32_t aperture_mode = (argc >= 7) ? std::atoi(argv[6]) : 0;
 
     LawConfigC cfg{};
     cfg.law_type = law_type;
@@ -35,6 +36,7 @@ int main(int argc, char** argv) {
     cfg.top_k_receptive = 4;
     cfg.dyn_rec_rank = 2;
     cfg.bilinear_rank = 2;
+    cfg.aperture_mode = aperture_mode;
     cfg.affinity_threshold = 0.05f;
     cfg.state_bound = 4.0f;
     cfg.param_bound = 3.0f;
