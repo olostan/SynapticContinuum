@@ -1,0 +1,95 @@
+schema_version: 1
+experiment: EXP-0010
+work_package: WP03-A0
+title: Causal Confirmation of Meaning Independent of Linguistic Expression
+status: completed_audited_ready_to_merge_failed_l46_strong_l47_l48_lead
+main_commit_basis: 5bb5045260d9a67c381ec82b73f9e830b81a33b9
+
+host:
+  platform: Apple_M5_Pro_64GB
+  cpu_cores: 18
+  gpu_cores: 20
+  mem_bytes: 68719476736
+  mlx_version: "0.32.4"
+  mlx_lm_version: "0.32.2"
+  batch_size: 1
+  concurrent_heavy_workloads_max: 1
+  cached_models_only: true
+  downloads_allowed: false
+
+primary_model:
+  alias: qwen3_5_27b_4bit
+  cache_dir: models--mlx-community--Qwen3.5-27B-4bit
+  snapshot_id: 45797d2985a12c55e6473686e9ea91b95e959553
+  architecture: qwen3_5_hybrid
+  layers: 64
+  layer_types:
+    linear_attention: 48
+    full_attention: 16
+  hidden_dim: 5120
+  quantization_bits: 4
+  quantization_caveat: "4-bit MLX quantization; null/noisy fine-grained effects do not rule out full-precision mechanisms"
+
+dataset:
+  generator: src/wp03_a0_dataset.py
+  seed: 20261204
+  outcomes_F: [left, right, still]
+  mappings_M: [M0, M1, M2]
+  primary_encoding: [A, B, C]
+  alternate_encoding: [1, 2, 3]
+  splits:
+    discovery_families_abc: 16       # 144 prompts (disjoint objects, handles, templates)
+    dev_families_abc: 16             # 144 prompts (disjoint objects, handles, templates)
+    confirmation_families_abc: 32    # 288 prompts (disjoint objects, handles, templates, disjoint from WP01-A)
+    confirmation_families_123: 16    # 144 prompts (alternate encoding {1, 2, 3})
+    unrelated_3way_abc: 32           # same {A, B, C} output space for effective-intervention specificity
+    mapping_check_queries: 32        # independent mapping-preservation readout
+
+protocol:
+  locked_primary_layers_final: [46]
+  comparison_layers_final: [44, 47, 48, 63]
+  secondary_sublayers:
+    layers: [46, 47, 48, 51]
+    sites: [attn_out, mlp_out]
+  pre_mapping_sites:
+    - evidence_span     # aligned multi-token physical evidence span strictly before mapping suffix
+    - pre_mapping_last  # final token of physical_prefix before mapping suffix
+  subspace_fit:
+    F_subspace: "contrast F at fixed M on discovery only (canceling M); evaluate across held-out M"
+    M_subspace: "contrast M at fixed F on discovery only (separate mapping contrast + principal angles)"
+    ranks_dev_sweep: [1, 2, 4, 8, 16, 32, full]
+    dose_response_dev_only: [-1.0, 0.0, 0.5, 1.0, 2.0]
+  donor_arms_per_base_cell:
+    - both_change_same_token  # (F_d, M_d) with M_d(F_d) == M_b(F_b) == T -> uniquely separates T_F vs T_M vs T vs disruption
+    - F_only_donor            # (F_d, M_b) -> within-mapping F transfer
+    - M_only_donor            # (F_b, M_d) -> within-relation M transfer
+    - same_state_sham         # (F_b, M_b) -> exact 0.0 sham control
+  required_controls:
+    - native_full_seq_noop
+    - same_path_last_only_noop
+    - identical_prefix_negative_fixture
+    - realized_postcast_norm_matched_random
+    - same_relation_novel_identity
+    - mismatched_unrelated_relation
+    - corrupt_then_restore_rescue
+    - unrelated_3way_effective_intervention  # exact locked rank-k/full intervention, NOT 1D probe proxy
+    - mapping_preservation_readout
+  proposed_confirmation_thresholds:
+    primary_F_hit_margin_over_controls_min: 0.25
+    F_over_M_signed_margin_ci95_excludes_zero: true
+    unrelated_acc_drop_max: 0.05
+    mapping_readout_acc_drop_max: 0.05
+    bootstrap_resamples: 2000
+    bootstrap_unit: independent_scenario_family
+    sensitivity_checks: [leave_one_object_out, leave_one_template_out]
+
+logging:
+  per_intervention_raw_jsonl: true
+  external_artifact_root: "~/c3f_artifacts/exp0010_wp03_a0/"
+
+budget_proposed:
+  compute_minutes_max: 60
+  total_wall_minutes_max: 90
+  preflight_actual_s: 17.03
+  projected_full_compute_minutes: 31.9
+  projected_total_fwds: 6500
