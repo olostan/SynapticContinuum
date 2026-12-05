@@ -1,0 +1,21 @@
+{
+  "total_wall_sec": 1.91008,
+  "peak_rss_mib": 6367.69,
+  "cpu_threads": 18,
+  "rows": [
+    {"kind": "lattice_2d", "N": 65536, "W": 256, "cpu_steps_per_sec": 8457.25, "metal_steps_per_sec": 30457.6, "metal_m_node_steps_per_sec": 1996.07, "gpu_over_cpu": 3.60136, "rss_mib": 14.4688},
+    {"kind": "lattice_2d", "N": 1048576, "W": 1024, "cpu_steps_per_sec": 551.079, "metal_steps_per_sec": 7870.66, "metal_m_node_steps_per_sec": 8252.98, "gpu_over_cpu": 14.2823, "rss_mib": 38.1094},
+    {"kind": "lattice_2d", "N": 4194304, "W": 2048, "cpu_steps_per_sec": 1432.9, "metal_steps_per_sec": 3557.18, "metal_m_node_steps_per_sec": 14919.9, "gpu_over_cpu": 2.4825, "rss_mib": 126.219},
+    {"kind": "lattice_2d", "N": 14992384, "W": 3872, "cpu_steps_per_sec": 354.418, "metal_steps_per_sec": 870.114, "metal_m_node_steps_per_sec": 13045.1, "gpu_over_cpu": 2.45505, "rss_mib": 437.5},
+    {"kind": "csr_graph", "N": 16384, "deg": 16, "E": 262144, "unit_weights": false, "build_sec": 0.000306333, "csr_mib": 2.12501, "rss_mib": 384.406, "cpu_f1_steps_per_sec": 6906.75, "cpu_f1_medge_per_sec": 1810.56, "metal_f1_steps_per_sec": 76630.8, "metal_f1_medge_per_sec": 20088.3, "cpu_f6_steps_per_sec": 2564.23, "cpu_f6_mvmop_per_sec": 322.103},
+    {"kind": "csr_graph", "N": 65536, "deg": 16, "E": 1048576, "unit_weights": false, "build_sec": 0.000590417, "csr_mib": 8.50001, "rss_mib": 334.344, "cpu_f1_steps_per_sec": 5862.41, "cpu_f1_medge_per_sec": 6147.18, "metal_f1_steps_per_sec": 33624.7, "metal_f1_medge_per_sec": 35258.1, "cpu_f6_steps_per_sec": 1413.03, "cpu_f6_mvmop_per_sec": 709.972},
+    {"kind": "csr_graph", "N": 262144, "deg": 16, "E": 4194304, "unit_weights": false, "build_sec": 0.00166896, "csr_mib": 34, "rss_mib": 368.688, "cpu_f1_steps_per_sec": 3230.7, "cpu_f1_medge_per_sec": 13550.6, "metal_f1_steps_per_sec": 12440.6, "metal_f1_medge_per_sec": 52179.9, "cpu_f6_steps_per_sec": 534.69, "cpu_f6_mvmop_per_sec": 1074.61},
+    {"kind": "csr_graph", "N": 262144, "deg": 32, "E": 8388608, "unit_weights": false, "build_sec": 0.00328325, "csr_mib": 66, "rss_mib": 384.922, "cpu_f1_steps_per_sec": 2190.13, "cpu_f1_medge_per_sec": 18372.2, "metal_f1_steps_per_sec": 5950.96, "metal_f1_medge_per_sec": 49920.3, "cpu_f6_steps_per_sec": 0, "cpu_f6_mvmop_per_sec": 0},
+    {"kind": "csr_graph", "N": 1048576, "deg": 16, "E": 16777216, "unit_weights": true, "build_sec": 0.00654283, "csr_mib": 72, "rss_mib": 573.266, "cpu_f1_steps_per_sec": 1232.22, "cpu_f1_medge_per_sec": 20673.3, "metal_f1_steps_per_sec": 2412.65, "metal_f1_medge_per_sec": 40477.6, "cpu_f6_steps_per_sec": 143.948, "cpu_f6_mvmop_per_sec": 1157.21},
+    {"kind": "csr_graph", "N": 1048576, "deg": 32, "E": 33554432, "unit_weights": true, "build_sec": 0.0125571, "csr_mib": 136, "rss_mib": 765.297, "cpu_f1_steps_per_sec": 821.53, "cpu_f1_medge_per_sec": 27566, "metal_f1_steps_per_sec": 1450.99, "metal_f1_medge_per_sec": 48687.2, "cpu_f6_steps_per_sec": 0, "cpu_f6_mvmop_per_sec": 0},
+    {"kind": "csr_graph", "N": 4194304, "deg": 16, "E": 67108864, "unit_weights": true, "build_sec": 0.0251559, "csr_mib": 288, "rss_mib": 1197.31, "cpu_f1_steps_per_sec": 150.032, "cpu_f1_medge_per_sec": 10068.4, "metal_f1_steps_per_sec": 437.178, "metal_f1_medge_per_sec": 29338.5, "cpu_f6_steps_per_sec": 0, "cpu_f6_mvmop_per_sec": 0},
+    {"kind": "csr_graph", "N": 4194304, "deg": 32, "E": 134217728, "unit_weights": true, "build_sec": 0.0473527, "csr_mib": 544, "rss_mib": 1965.33, "cpu_f1_steps_per_sec": 85.0417, "cpu_f1_medge_per_sec": 11414.1, "metal_f1_steps_per_sec": 240.463, "metal_f1_medge_per_sec": 32274.4, "cpu_f6_steps_per_sec": 0, "cpu_f6_mvmop_per_sec": 0},
+    {"kind": "csr_graph", "N": 15000000, "deg": 16, "E": 240000000, "unit_weights": true, "build_sec": 0.0894362, "csr_mib": 1029.97, "rss_mib": 3621.06, "cpu_f1_steps_per_sec": 27.2402, "cpu_f1_medge_per_sec": 6537.65, "metal_f1_steps_per_sec": 69.8228, "metal_f1_medge_per_sec": 16757.5, "cpu_f6_steps_per_sec": 0, "cpu_f6_mvmop_per_sec": 0},
+    {"kind": "csr_graph", "N": 15000000, "deg": 32, "E": 480000000, "unit_weights": true, "build_sec": 0.170679, "csr_mib": 1945.5, "rss_mib": 6367.67, "cpu_f1_steps_per_sec": 16.107, "cpu_f1_medge_per_sec": 7731.35, "metal_f1_steps_per_sec": 34.9455, "metal_f1_medge_per_sec": 16773.8, "cpu_f6_steps_per_sec": 0, "cpu_f6_mvmop_per_sec": 0}
+  ]
+}

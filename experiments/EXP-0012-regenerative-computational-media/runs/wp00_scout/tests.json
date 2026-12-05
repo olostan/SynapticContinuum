@@ -1,0 +1,7 @@
+{
+  "failures": 0,
+  "anchor_a1": {"pass": true, "cfl": 0.04, "planar_peak_right": 0.999061, "spiral_active_mid": 0.208333, "spiral_active_end": 0.244032, "spiral_temporal_delta": 0.00479855},
+  "anchor_a2": {"pass": true, "partial_cue_overlap": 1, "wrong_cue_max_overlap": 0.120313, "partial_cue_energy": -0.499268, "wrong_cue_energy": 0.00192261},
+  "metal_2d_parity": {"pass": true, "device": "Apple M5 Pro", "max_abs_diff": 5.96046e-08},
+  "metal_csr_parity": {"pass": true, "max_abs_diff": 5.96046e-08}
+}
