@@ -38,8 +38,6 @@ struct MetalCtx {
             init_error = "Failed to create Metal command queue";
             return false;
         }
-
-        // Load metal_kernels.metal from src/ relative to cwd or executable
         std::ifstream ifs("src/metal_kernels.metal");
         if (!ifs) {
             init_error = "Cannot open src/metal_kernels.metal";
@@ -73,7 +71,6 @@ struct MetalCtx {
             init_error = "Missing Metal kernel functions";
             return false;
         }
-
         pso_2d = [device newComputePipelineStateWithFunction:fn2d error:&err];
         if (!pso_2d) {
             init_error = err ? [[err localizedDescription] UTF8String] : "PSO 2D failed";
@@ -93,14 +90,27 @@ MetalCtx& get_metal_ctx() {
     return ctx;
 }
 
-struct RD2DParams {
-    uint32_t W;
-    uint32_t H;
-};
+struct RD2DParams { uint32_t W; uint32_t H; };
+struct CSRParams { uint32_t N; };
 
-struct CSRParams {
-    uint32_t N;
-};
+bool validate_gpu_output(const float* buf, uint64_t N, uint64_t& cksum) {
+    bool ok = true;
+    uint64_t h = 14695981039346656037ULL;
+    // Check finiteness on all elements; sample-hash stride for fast checksum at 15M
+    uint64_t stride = (N > 2000000) ? 16 : 1;
+    for (uint64_t i = 0; i < N; ++i) {
+        float v = buf[i];
+        if (!std::isfinite(v)) ok = false;
+        if (i % stride == 0) {
+            uint32_t bits = 0;
+            std::memcpy(&bits, &v, sizeof(bits));
+            h ^= bits;
+            h *= 1099511628211ULL;
+        }
+    }
+    cksum = h;
+    return ok;
+}
 
 } // namespace
 
@@ -136,7 +146,6 @@ MetalBenchResult run_metal_2d_bench(uint32_t W, uint32_t H, uint32_t steps, bool
         float* vp = static_cast<float*>([v0 contents]);
         std::memset(up, 0, buf_bytes);
         std::memset(vp, 0, buf_bytes);
-        // Seed quarter-plane spiral init
         for (uint32_t y = H / 2; y < H; ++y)
             for (uint32_t x = W / 2; x < W; ++x) up[static_cast<uint64_t>(y) * W + x] = 0.85f;
         for (uint32_t y = 0; y < H / 2; ++y)
@@ -173,6 +182,21 @@ MetalBenchResult run_metal_2d_bench(uint32_t W, uint32_t H, uint32_t steps, bool
         [cmd waitUntilCompleted];
         double dt = now_sec() - t0;
 
+        // Propagate Metal command status & error (PI §5)
+        if ([cmd status] != MTLCommandBufferStatusCompleted) {
+            NSError* cerr = [cmd error];
+            res.command_ok = false;
+            res.error = cerr ? [[cerr localizedDescription] UTF8String] : "Metal command buffer did not complete";
+            return res;
+        }
+        res.command_ok = true;
+
+        const float* gpu_u = static_cast<const float*>([cur_u contents]);
+        res.output_finite_ok = validate_gpu_output(gpu_u, N, res.output_checksum);
+        if (!res.output_finite_ok) {
+            res.error = "Non-finite value detected in Metal 2D output";
+        }
+
         res.wall_sec = dt;
         res.steps_per_sec = steps / std::max(1e-9, dt);
         res.m_node_steps_per_sec = (static_cast<double>(N) * steps) / std::max(1e-9, dt) / 1e6;
@@ -202,7 +226,6 @@ MetalBenchResult run_metal_2d_bench(uint32_t W, uint32_t H, uint32_t steps, bool
                 cpu_u.swap(un);
                 cpu_v.swap(vn);
             }
-            const float* gpu_u = static_cast<const float*>([cur_u contents]);
             double max_diff = 0.0;
             for (uint64_t i = 0; i < N; ++i) {
                 double d = std::abs(static_cast<double>(gpu_u[i]) - static_cast<double>(cpu_u[i]));
@@ -287,6 +310,20 @@ MetalBenchResult run_metal_csr_bench(uint32_t N, const uint64_t* row_ptr, const 
         [cmd waitUntilCompleted];
         double dt = now_sec() - t0;
 
+        if ([cmd status] != MTLCommandBufferStatusCompleted) {
+            NSError* cerr = [cmd error];
+            res.command_ok = false;
+            res.error = cerr ? [[cerr localizedDescription] UTF8String] : "Metal CSR command buffer did not complete";
+            return res;
+        }
+        res.command_ok = true;
+
+        const float* gpu_u = static_cast<const float*>([cur_u contents]);
+        res.output_finite_ok = validate_gpu_output(gpu_u, N, res.output_checksum);
+        if (!res.output_finite_ok) {
+            res.error = "Non-finite value detected in Metal CSR output";
+        }
+
         res.wall_sec = dt;
         res.steps_per_sec = steps / std::max(1e-9, dt);
         res.m_node_steps_per_sec = (static_cast<double>(N) * steps) / std::max(1e-9, dt) / 1e6;
@@ -312,7 +349,6 @@ MetalBenchResult run_metal_csr_bench(uint32_t N, const uint64_t* row_ptr, const 
                 cpu_u.swap(un);
                 cpu_v.swap(vn);
             }
-            const float* gpu_u = static_cast<const float*>([cur_u contents]);
             double max_diff = 0.0;
             for (uint32_t i = 0; i < N; ++i) {
                 double d = std::abs(static_cast<double>(gpu_u[i]) - static_cast<double>(cpu_u[i]));

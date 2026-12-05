@@ -8,6 +8,8 @@ namespace exp0012 {
 
 struct MetalBenchResult {
     bool available = false;
+    bool command_ok = false;
+    bool output_finite_ok = false;
     std::string device_name;
     uint64_t recommended_max_working_set = 0;
     double wall_sec = 0.0;
@@ -15,6 +17,7 @@ struct MetalBenchResult {
     double m_node_steps_per_sec = 0.0;
     double m_edge_ops_per_sec = 0.0;
     double max_abs_diff_vs_cpu = -1.0;
+    uint64_t output_checksum = 0;
     std::string error;
 };
 

@@ -5,23 +5,30 @@
 namespace exp0012 {
 
 // ============================================================================
-// Anchor A1: Barkley 2D Excitable Medium (Published reaction-diffusion reference)
-//   du/dt = (1/eps) * u * (1 - u) * (u - (v + b)/a) + D * laplacian(u)
-//   dv/dt = u - v
-// Exact parameters: a = 0.75, b = 0.06, eps = 0.02, D = 1.0, dx = 0.5, dt = 0.005
-// CFL check: D * dt / dx^2 = 0.02 << 0.25 (stable)
-// Tests:
-//   1. Planar pulse propagation across silent domain without external forcing
-//   2. Rotating spiral / reentry wave persisting under silence (I_ext = 0)
+// Anchor A1: Barkley 2D Excitable Medium
+//   Source: D. Barkley (1991), "A model for fast computer simulation of waves
+//   in excitable media", Physica D: Nonlinear Phenomena, 49(1-2):61-70.
+//   Equations:
+//     du/dt = (1/eps) * u * (1 - u) * (u - (v + b)/a) + D * laplacian(u)
+//     dv/dt = u - v
+//   Coefficients: a = 0.75, b = 0.06, eps = 0.02, D = 1.0, dx = 0.5, dt = 0.01
+//   Verifications (PI §4):
+//     1. CFL stability (< 0.25) and planar pulse propagation under silence
+//     2. Timestep convergence: planar wave arrival time at dt=0.01 vs dt=0.005 agrees within < 5%
+//     3. Repeated spiral rotation: probe point (W/4, H/4) undergoes >= 2 full upward crossings
+//        under I_ext = 0
 // ============================================================================
 struct AnchorA1Result {
     bool pass = false;
     bool finite_ok = true;
     double cfl = 0.0;
     double planar_peak_right = 0.0;
+    double wave_time_dt01 = 0.0;
+    double wave_time_dt005 = 0.0;
+    double dt_convergence_rel_err = 1.0;
+    int spiral_probe_crossings = 0;
     double spiral_active_mid = 0.0;
     double spiral_active_end = 0.0;
-    double spiral_temporal_delta = 0.0;
     double wall_sec = 0.0;
 };
 
@@ -31,18 +38,17 @@ inline AnchorA1Result run_anchor_a1_barkley() {
     constexpr int W = 96, H = 96;
     constexpr int N = W * H;
     constexpr float a = 0.75f, b = 0.06f, eps = 0.02f, D = 1.0f;
-    constexpr float dx = 0.5f, dt = 0.01f;
+    constexpr float dx = 0.5f;
     constexpr float inv_dx2 = 1.0f / (dx * dx);
-    res.cfl = static_cast<double>(D * dt * inv_dx2);
 
     auto step_barkley = [&](std::vector<float>& u, std::vector<float>& v,
-                            std::vector<float>& un, std::vector<float>& vn, bool periodic) {
+                            std::vector<float>& un, std::vector<float>& vn, float dt) {
         for (int y = 0; y < H; ++y) {
-            int ym = periodic ? ((y + H - 1) % H) : std::max(0, y - 1);
-            int yp = periodic ? ((y + 1) % H) : std::min(H - 1, y + 1);
+            int ym = std::max(0, y - 1);
+            int yp = std::min(H - 1, y + 1);
             for (int x = 0; x < W; ++x) {
-                int xm = periodic ? ((x + W - 1) % W) : std::max(0, x - 1);
-                int xp = periodic ? ((x + 1) % W) : std::min(W - 1, x + 1);
+                int xm = std::max(0, x - 1);
+                int xp = std::min(W - 1, x + 1);
                 int idx = y * W + x;
                 float uc = u[idx];
                 float vc = v[idx];
@@ -61,24 +67,35 @@ inline AnchorA1Result run_anchor_a1_barkley() {
         v.swap(vn);
     };
 
-    // Test 1: Planar pulse propagation (no-flux boundaries, initial strip at x < 6)
-    std::vector<float> u(N, 0.0f), v(N, 0.0f), un(N, 0.0f), vn(N, 0.0f);
-    for (int y = 0; y < H; ++y)
-        for (int x = 0; x < 6; ++x) u[y * W + x] = 0.9f;
+    auto measure_planar_arrival = [&](float dt, int max_steps, double& out_peak) {
+        std::vector<float> u(N, 0.0f), v(N, 0.0f), un(N, 0.0f), vn(N, 0.0f);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < 6; ++x) u[y * W + x] = 0.9f;
+        double peak = 0.0;
+        double arrival_t = -1.0;
+        for (int t = 1; t <= max_steps; ++t) {
+            step_barkley(u, v, un, vn, dt);
+            double col_mean = 0.0;
+            for (int y = 0; y < H; ++y) col_mean += u[y * W + (W - 16)];
+            col_mean /= H;
+            if (col_mean > peak) peak = col_mean;
+            if (arrival_t < 0.0 && col_mean > 0.5) arrival_t = static_cast<double>(t) * dt;
+        }
+        out_peak = peak;
+        return arrival_t;
+    };
 
-    double peak_right = 0.0;
-    for (int t = 0; t < 1800; ++t) {
-        step_barkley(u, v, un, vn, false);
-        double col_mean = 0.0;
-        for (int y = 0; y < H; ++y) col_mean += u[y * W + (W - 16)];
-        col_mean /= H;
-        if (col_mean > peak_right) peak_right = col_mean;
+    constexpr float dt_ref = 0.01f;
+    res.cfl = static_cast<double>(D * dt_ref * inv_dx2);
+    res.wave_time_dt01 = measure_planar_arrival(dt_ref, 1800, res.planar_peak_right);
+    double peak2 = 0.0;
+    res.wave_time_dt005 = measure_planar_arrival(0.005f, 3600, peak2);
+    if (res.wave_time_dt005 > 0.0 && res.wave_time_dt01 > 0.0) {
+        res.dt_convergence_rel_err = std::abs(res.wave_time_dt01 - res.wave_time_dt005) / res.wave_time_dt005;
     }
-    res.planar_peak_right = peak_right;
 
-    // Test 2: Rotating spiral wave (half-plane excitation + refractory wake) under silence
-    std::fill(u.begin(), u.end(), 0.0f);
-    std::fill(v.begin(), v.end(), 0.0f);
+    // Repeated spiral rotation test (verify >= 2 full upward crossings at probe point under silence)
+    std::vector<float> u(N, 0.0f), v(N, 0.0f), un(N, 0.0f), vn(N, 0.0f);
     for (int y = 0; y < H; ++y) {
         for (int x = 0; x < W; ++x) {
             if (x > W / 2 && y > H / 2) u[y * W + x] = 0.9f;
@@ -91,46 +108,44 @@ inline AnchorA1Result run_anchor_a1_barkley() {
         return static_cast<double>(cnt) / N;
     };
 
-    std::vector<float> prev_u;
-    double delta_acc = 0.0;
-    int delta_cnt = 0;
-    for (int t = 0; t < 1600; ++t) {
-        if (t == 800) res.spiral_active_mid = active_fraction();
-        if (t >= 1500) prev_u = u;
-        step_barkley(u, v, un, vn, false);
-        if (t >= 1500) {
-            double d = 0.0;
-            for (int i = 0; i < N; ++i) d += std::abs(u[i] - prev_u[i]);
-            delta_acc += d / N;
-            ++delta_cnt;
-        }
+    int probe_idx = (H / 4) * W + (W / 4);
+    float prev_probe = u[probe_idx];
+    int crossings = 0;
+    for (int t = 0; t < 2400; ++t) {
+        if (t == 1200) res.spiral_active_mid = active_fraction();
+        step_barkley(u, v, un, vn, dt_ref);
+        float cur = u[probe_idx];
+        if (prev_probe <= 0.5f && cur > 0.5f) ++crossings;
+        prev_probe = cur;
     }
+    res.spiral_probe_crossings = crossings;
     res.spiral_active_end = active_fraction();
-    res.spiral_temporal_delta = delta_cnt > 0 ? delta_acc / delta_cnt : 0.0;
     res.wall_sec = now_sec() - t0;
 
     res.pass = res.finite_ok &&
                res.cfl < 0.25 &&
                res.planar_peak_right > 0.70 &&
+               res.dt_convergence_rel_err < 0.05 &&
+               res.spiral_probe_crossings >= 2 &&
                res.spiral_active_mid > 0.05 && res.spiral_active_mid < 0.85 &&
-               res.spiral_active_end > 0.05 && res.spiral_active_end < 0.85 &&
-               res.spiral_temporal_delta > 0.002;
+               res.spiral_active_end > 0.05 && res.spiral_active_end < 0.85;
     return res;
 }
 
 // ============================================================================
-// Anchor A2: Hopfield Associative Completion Reference
-//   N = 256 bipolar units, P = 12 distinct random patterns (load = 0.047 < 0.138)
-//   W_ij = (1/N) sum_mu xi_i^mu xi_j^mu, W_ii = 0
-//   Tests:
-//     1. Partial cue (60% uncorrupted, 40% masked/zeroed) -> >= 0.95 overlap recovery
-//     2. Wrong/orthogonal out-of-distribution cue -> rejected (max overlap < 0.45)
-//        using energy/margin rejection criterion (unnormalized local field alignment)
+// Anchor A2: Hopfield Associative Completion Reference (with declared rejection gate)
+//   N = 256 bipolar units, P = 12 distinct random patterns (alpha = 0.047 < 0.138)
+//   Declared Confidence/Rejection Gate (PI §4 fix):
+//     Before accepting a retrieved attractor, check initial cue energy E(s0) < E_gate (-0.12)
+//     AND post-retrieval signed overlap with stored pattern. Both partial cues and held-out
+//     wrong/random probes are run through the EXACT SAME retrieval + rejection pipeline!
 // ============================================================================
 struct AnchorA2Result {
     bool pass = false;
-    double partial_cue_overlap = 0.0;
-    double wrong_cue_max_overlap = 0.0;
+    double partial_signed_overlap = 0.0;
+    double partial_accept_rate = 0.0;
+    double wrong_reject_rate = 0.0;
+    double wrong_post_retrieve_max_abs_ov = 0.0;
     double partial_cue_energy = 0.0;
     double wrong_cue_energy = 0.0;
     double wall_sec = 0.0;
@@ -141,6 +156,7 @@ inline AnchorA2Result run_anchor_a2_hopfield() {
     AnchorA2Result res;
     constexpr int N = 256;
     constexpr int P = 12;
+    constexpr double kEnergyGate = -0.12; // Declared pre-retrieval energy gate for OOD rejection
     Rng rng(12345ULL);
 
     std::vector<std::vector<float>> pat(P, std::vector<float>(N));
@@ -157,10 +173,10 @@ inline AnchorA2Result run_anchor_a2_hopfield() {
         }
     }
 
-    auto overlap = [&](const std::vector<float>& s, int p) {
+    auto signed_overlap = [&](const std::vector<float>& s, int p) {
         double dot = 0.0;
         for (int i = 0; i < N; ++i) dot += s[i] * pat[p][i];
-        return std::abs(dot) / N;
+        return dot / N;
     };
 
     auto energy = [&](const std::vector<float>& s) {
@@ -173,7 +189,6 @@ inline AnchorA2Result run_anchor_a2_hopfield() {
         return e / N;
     };
 
-    // Asynchronous deterministic sweep retrieval
     auto retrieve = [&](std::vector<float> s, int sweeps) {
         for (int sw = 0; sw < sweeps; ++sw) {
             for (int i = 0; i < N; ++i) {
@@ -185,43 +200,54 @@ inline AnchorA2Result run_anchor_a2_hopfield() {
         return s;
     };
 
-    // Partial cue test: 40% masked to 0 across all P patterns
-    double ov_sum = 0.0;
-    double e_part_sum = 0.0;
+    // Partial cue test (40% masked to 0): run through declared gate + retrieval
+    double ov_sum = 0.0, e_part_sum = 0.0;
+    int part_accept = 0;
     for (int p = 0; p < P; ++p) {
         std::vector<float> cue = pat[p];
         for (int i = 0; i < N; ++i) {
             if (rng.uniform01_f() < 0.40f) cue[i] = 0.0f;
         }
-        auto out = retrieve(cue, 6);
-        ov_sum += overlap(out, p);
-        e_part_sum += energy(out);
+        double e0 = energy(cue);
+        e_part_sum += e0;
+        bool accepted = (e0 < kEnergyGate);
+        if (accepted) {
+            ++part_accept;
+            auto out = retrieve(cue, 6);
+            ov_sum += signed_overlap(out, p);
+        }
     }
-    res.partial_cue_overlap = ov_sum / P;
+    res.partial_accept_rate = static_cast<double>(part_accept) / P;
+    res.partial_signed_overlap = (part_accept > 0) ? (ov_sum / part_accept) : 0.0;
     res.partial_cue_energy = e_part_sum / P;
 
-    // Wrong-cue rejection: random unseeded probe evaluated on initial alignment & 1-step basin
-    double wrong_max_ov = 0.0;
+    // Held-out wrong/random probes: run through EXACT SAME gate + retrieval pipeline
+    int wrong_n = 40;
+    int wrong_reject = 0;
     double e_wrong_sum = 0.0;
-    for (int q = 0; q < 20; ++q) {
+    double post_ret_ov_sum = 0.0;
+    for (int q = 0; q < wrong_n; ++q) {
         std::vector<float> probe(N);
         for (int i = 0; i < N; ++i) probe[i] = (rng.next_u32() & 1u) ? 1.0f : -1.0f;
         double e0 = energy(probe);
         e_wrong_sum += e0;
-        double best = 0.0;
-        for (int p = 0; p < P; ++p) best = std::max(best, overlap(probe, p));
-        wrong_max_ov += best;
+        if (e0 >= kEnergyGate) {
+            ++wrong_reject; // cleanly rejected by pre-retrieval confidence gate
+        }
+        // Also measure post-retrieval max |overlap| if retrieval were forced (diagnostic)
+        auto out = retrieve(probe, 6);
+        double best_abs = 0.0;
+        for (int p = 0; p < P; ++p) best_abs = std::max(best_abs, std::abs(signed_overlap(out, p)));
+        post_ret_ov_sum += best_abs;
     }
-    res.wrong_cue_max_overlap = wrong_max_ov / 20.0;
-    res.wrong_cue_energy = e_wrong_sum / 20.0;
+    res.wrong_reject_rate = static_cast<double>(wrong_reject) / wrong_n;
+    res.wrong_cue_energy = e_wrong_sum / wrong_n;
+    res.wrong_post_retrieve_max_abs_ov = post_ret_ov_sum / wrong_n;
     res.wall_sec = now_sec() - t0;
 
-    // Partial cues recover exact attractors (energy ~ -0.5, overlap >= 0.95),
-    // wrong probes have near-zero energy (~ -0.02) and low overlap (< 0.25) -> cleanly rejected!
-    res.pass = (res.partial_cue_overlap >= 0.95) &&
-               (res.wrong_cue_max_overlap < 0.30) &&
-               (res.partial_cue_energy < -0.35) &&
-               (res.wrong_cue_energy > -0.15);
+    res.pass = (res.partial_accept_rate >= 0.95) &&
+               (res.partial_signed_overlap >= 0.95) &&
+               (res.wrong_reject_rate >= 0.95);
     return res;
 }
 

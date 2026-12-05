@@ -16,7 +16,7 @@ $(BUILD_DIR):
 $(BUILD_DIR)/metal_bench.o: $(SRC_DIR)/metal_bench.mm $(SRC_DIR)/metal_bench.hpp $(SRC_DIR)/metal_kernels.metal | $(BUILD_DIR)
 	$(CXX) $(OBJCXXFLAGS) -I$(SRC_DIR) -c $(SRC_DIR)/metal_bench.mm -o $@
 
-$(BUILD_DIR)/exp0012_scout.o: $(SRC_DIR)/exp0012_scout.cpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/anchors.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/metal_bench.hpp | $(BUILD_DIR)
+$(BUILD_DIR)/exp0012_scout.o: $(SRC_DIR)/exp0012_scout.cpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/anchors.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp $(SRC_DIR)/metal_bench.hpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) -c $(SRC_DIR)/exp0012_scout.cpp -o $@
 
 $(BUILD_DIR)/exp0012_scout: $(BUILD_DIR)/exp0012_scout.o $(BUILD_DIR)/metal_bench.o

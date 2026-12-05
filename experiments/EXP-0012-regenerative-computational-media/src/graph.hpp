@@ -8,11 +8,11 @@ namespace exp0012 {
 
 enum class TopologyKind {
     T0_LATTICE_2D,
-    T1_RAND_REG,
-    T2_SMALL_WORLD,
-    T3_MODULAR,
-    T4_DEGREE_HET,
-    T5_RECEPTIVE
+    T1_RAND_REG,     // Fixed uniform in-degree random directed graph (Poisson out-degree)
+    T2_SMALL_WORLD,  // Local ring +/- d/2 + nonlocal rewiring p
+    T3_MODULAR,      // Modular directed graph with strictly cross-module inter edges
+    T4_DEGREE_HET,   // Heavy-tailed bounded in-degree (documented out-degree & matched null)
+    T5_RECEPTIVE     // Bounded candidate pool with dynamic content-gated edge transport
 };
 
 inline const char* topology_name(TopologyKind k) {
@@ -30,30 +30,35 @@ inline const char* topology_name(TopologyKind k) {
 struct GraphStats {
     uint32_t N = 0;
     uint64_t E = 0;
-    double mean_deg = 0.0;
-    uint32_t p50_deg = 0;
-    uint32_t p95_deg = 0;
-    uint32_t max_deg = 0;
+    double mean_in_deg = 0.0;
+    uint32_t p50_in_deg = 0;
+    uint32_t p95_in_deg = 0;
+    uint32_t max_in_deg = 0;
+    uint32_t p95_out_deg = 0;
+    uint32_t max_out_deg = 0;
+    uint64_t self_loops = 0;
+    uint64_t duplicate_edges = 0;
+    double realized_inter_mod_frac = -1.0; // -1 if not modular
     double sampled_clustering = 0.0;
-    double sampled_mean_path = 0.0;
-    uint32_t largest_wcc = 0;
+    double sampled_mean_path = -1.0;       // -1 = unavailable (BFS skipped at huge N)
+    int64_t sampled_directed_reach = -1;   // -1 = unavailable (never fabricated as N)
     double build_sec = 0.0;
     uint64_t csr_bytes = 0;
 };
 
-// Compact directed CSR graph storing incoming edges per node i:
-// For node i, incoming neighbors are src[row_ptr[i] .. row_ptr[i+1]-1]
-// with weights w[e] (and optional compact delay in uint8_t, 0 = 1-step).
-// Storing incoming edges makes pull-based parallel node updates lock-free and cache-friendly!
 struct CSRGraph {
     TopologyKind kind = TopologyKind::T1_RAND_REG;
     uint32_t N = 0;
     uint32_t grid_w = 0;
     uint32_t grid_h = 0;
     uint32_t num_modules = 1;
-    std::vector<uint64_t> row_ptr; // size N + 1
+    std::vector<uint64_t> row_ptr; // size N + 1 (incoming edges)
     std::vector<uint32_t> src;     // size E
-    std::vector<float> weight;     // size E (empty if unit_weights == true for huge scale)
+    std::vector<float> weight;     // size E (empty if unit_weights == true)
+    // For T5_RECEPTIVE: static receptor key per node (2D unit vector) so candidate edges are
+    // dynamically gated by receptor-state compatibility during propagation
+    std::vector<float> receptor_x;
+    std::vector<float> receptor_y;
     bool unit_weights = false;
 
     uint64_t num_edges() const { return src.size(); }
@@ -61,7 +66,9 @@ struct CSRGraph {
     uint64_t memory_bytes() const {
         return row_ptr.capacity() * sizeof(uint64_t) +
                src.capacity() * sizeof(uint32_t) +
-               weight.capacity() * sizeof(float);
+               weight.capacity() * sizeof(float) +
+               receptor_x.capacity() * sizeof(float) +
+               receptor_y.capacity() * sizeof(float);
     }
 };
 
@@ -69,30 +76,29 @@ struct GraphConfig {
     TopologyKind kind = TopologyKind::T1_RAND_REG;
     uint32_t N = 16384;
     uint32_t mean_deg = 16;
-    float rewiring_p = 0.15f;     // for T2_SMALL_WORLD
-    uint32_t num_modules = 16;    // for T3_MODULAR
-    float inter_mod_frac = 0.12f; // for T3_MODULAR
-    float het_alpha = 2.2f;       // for T4_DEGREE_HET
-    uint32_t max_deg_cap = 128;   // for T4_DEGREE_HET
-    float inh_frac = 0.20f;       // fraction of inhibitory (negative) weights
-    bool unit_weights = false;    // omit weight vector to save 4B/edge at extreme scale
+    float rewiring_p = 0.15f;     // T2_SMALL_WORLD
+    uint32_t num_modules = 16;    // T3_MODULAR
+    float inter_mod_frac = 0.12f; // T3_MODULAR (strictly cross-module)
+    float het_alpha = 2.2f;       // T4_DEGREE_HET
+    uint32_t max_deg_cap = 128;   // T4_DEGREE_HET
+    float inh_frac = 0.20f;
+    bool unit_weights = false;
     uint64_t seed = 42;
 };
 
-inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = nullptr) {
+inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = nullptr,
+                            uint64_t rss_cap = kDefaultRssCapBytes) {
     double t0 = now_sec();
     CSRGraph g;
     g.kind = cfg.kind;
     g.N = cfg.N;
     g.unit_weights = cfg.unit_weights;
-    g.num_modules = (cfg.kind == TopologyKind::T3_MODULAR) ? std::max(1u, cfg.num_modules) : 1u;
+    g.num_modules = (cfg.kind == TopologyKind::T3_MODULAR) ? std::max(2u, cfg.num_modules) : 1u;
 
     uint32_t N = cfg.N;
     uint32_t D = std::max(1u, std::min(cfg.mean_deg, N > 1 ? N - 1 : 1u));
-
     g.row_ptr.resize(N + 1, 0);
 
-    // Determine in-degree per node
     std::vector<uint32_t> deg(N, D);
     if (cfg.kind == TopologyKind::T0_LATTICE_2D) {
         uint32_t w = static_cast<uint32_t>(std::round(std::sqrt(static_cast<double>(N))));
@@ -100,7 +106,6 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
         uint32_t h = N / w;
         g.grid_w = w;
         g.grid_h = h;
-        // For T0, use 8-neighbor Moore if D >= 8 else 4-neighbor von Neumann
         uint32_t lat_d = (D >= 8) ? 8u : 4u;
         std::fill(deg.begin(), deg.end(), lat_d);
     } else if (cfg.kind == TopologyKind::T4_DEGREE_HET) {
@@ -108,7 +113,6 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
         uint32_t kmin = std::max(2u, D / 2);
         uint32_t kmax = std::min(cfg.max_deg_cap, N > 1 ? N - 1 : 1u);
         if (kmax <= kmin) kmax = kmin + 1;
-        // Truncated Pareto / power-law then rescale mean to ~D
         double sum = 0.0;
         std::vector<double> raw(N);
         double inv_a = 1.0 / std::max(0.5, static_cast<double>(cfg.het_alpha - 1.0));
@@ -133,22 +137,55 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
     g.row_ptr[N] = total_E;
 
     uint64_t planned_bytes = total_E * sizeof(uint32_t) +
-                             (cfg.unit_weights ? 0ULL : total_E * sizeof(float));
-    if (!check_memory_safe(planned_bytes)) {
-        throw std::runtime_error("Graph allocation would exceed 40 GiB RSS safety cap");
+                             (cfg.unit_weights ? 0ULL : total_E * sizeof(float)) +
+                             (cfg.kind == TopologyKind::T5_RECEPTIVE ? 2ULL * N * sizeof(float) : 0ULL);
+    if (!check_memory_safe(planned_bytes, rss_cap)) {
+        throw std::runtime_error("Graph allocation would exceed RSS safety cap");
     }
 
     g.src.resize(total_E);
     if (!cfg.unit_weights) g.weight.resize(total_E);
+    if (cfg.kind == TopologyKind::T5_RECEPTIVE) {
+        g.receptor_x.resize(N);
+        g.receptor_y.resize(N);
+        Rng rrng(cfg.seed ^ 0x55551234ULL);
+        for (uint32_t i = 0; i < N; ++i) {
+            float ang = rrng.uniform_f(0.0f, 6.2831853f);
+            g.receptor_x[i] = std::cos(ang);
+            g.receptor_y[i] = std::sin(ang);
+        }
+    }
 
     uint32_t num_threads = default_num_threads();
+    std::atomic<uint64_t> inter_mod_cnt{0};
 
     parallel_for(N, num_threads, [&](uint32_t lo, uint32_t hi, uint32_t /*tid*/) {
+        uint64_t local_inter = 0;
+        std::vector<uint32_t> picked;
+        picked.reserve(128);
+
         for (uint32_t i = lo; i < hi; ++i) {
             uint64_t r0 = g.row_ptr[i];
             uint32_t d = static_cast<uint32_t>(g.row_ptr[i + 1] - r0);
             uint64_t node_seed = splitmix64(cfg.seed ^ (static_cast<uint64_t>(i) * 0x9e3779b97f4a7c15ULL));
             Rng lrng(node_seed);
+            picked.clear();
+
+            auto add_unique = [&](uint32_t cand, uint32_t fallback_lo, uint32_t fallback_hi) {
+                if (cand == i) cand = (cand + 1 < fallback_hi) ? cand + 1 : fallback_lo;
+                // Deduplicate small in-degree lists cleanly
+                for (int tries = 0; tries < 8; ++tries) {
+                    bool dup = false;
+                    for (uint32_t p : picked) {
+                        if (p == cand) { dup = true; break; }
+                    }
+                    if (!dup && cand != i) break;
+                    uint32_t span = std::max(1u, fallback_hi - fallback_lo);
+                    cand = fallback_lo + lrng.randint(span);
+                }
+                picked.push_back(cand);
+                return cand;
+            };
 
             if (cfg.kind == TopologyKind::T0_LATTICE_2D) {
                 uint32_t w = g.grid_w;
@@ -168,22 +205,21 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
                 for (uint32_t e = 0; e < d; ++e) {
                     uint32_t s = lrng.randint(N - 1);
                     if (s >= i) ++s;
-                    g.src[r0 + e] = s;
+                    g.src[r0 + e] = add_unique(s, 0, N);
                 }
             } else if (cfg.kind == TopologyKind::T2_SMALL_WORLD) {
-                // Local ring neighborhood +/- d/2 with rewiring probability p
                 int half = static_cast<int>(d / 2);
                 for (uint32_t e = 0; e < d; ++e) {
                     if (lrng.uniform01_f() < cfg.rewiring_p) {
                         uint32_t s = lrng.randint(N - 1);
                         if (s >= i) ++s;
-                        g.src[r0 + e] = s;
+                        g.src[r0 + e] = add_unique(s, 0, N);
                     } else {
                         int offset = static_cast<int>(e) - half;
                         if (offset >= 0) offset += 1;
                         int s = (static_cast<int>(i) + offset) % static_cast<int>(N);
                         if (s < 0) s += static_cast<int>(N);
-                        g.src[r0 + e] = static_cast<uint32_t>(s);
+                        g.src[r0 + e] = add_unique(static_cast<uint32_t>(s), 0, N);
                     }
                 }
             } else if (cfg.kind == TopologyKind::T3_MODULAR) {
@@ -194,15 +230,20 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
                 uint32_t m_hi = std::min(N, m_lo + mod_size);
                 uint32_t m_len = m_hi - m_lo;
                 for (uint32_t e = 0; e < d; ++e) {
-                    if (m_len > 2 && lrng.uniform01_f() >= cfg.inter_mod_frac) {
+                    if (m_len > d + 1 && lrng.uniform01_f() >= cfg.inter_mod_frac) {
                         uint32_t s = m_lo + lrng.randint(m_len - 1);
                         if (s >= i && s + 1 < m_hi) ++s;
-                        else if (s == i) s = (s > m_lo) ? s - 1 : m_lo + 1;
-                        g.src[r0 + e] = s;
+                        g.src[r0 + e] = add_unique(s, m_lo, m_hi);
                     } else {
-                        uint32_t s = lrng.randint(N - 1);
-                        if (s >= i) ++s;
-                        g.src[r0 + e] = s;
+                        // Strictly sample from a DIFFERENT module (PI §4 fix)
+                        uint32_t other_mod = lrng.randint(M - 1);
+                        if (other_mod >= my_mod) ++other_mod;
+                        uint32_t o_lo = other_mod * mod_size;
+                        uint32_t o_hi = std::min(N, o_lo + mod_size);
+                        uint32_t o_len = std::max(1u, o_hi - o_lo);
+                        uint32_t s = o_lo + lrng.randint(o_len);
+                        g.src[r0 + e] = add_unique(s, o_lo, o_hi);
+                        ++local_inter;
                     }
                 }
             }
@@ -216,6 +257,7 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
                 }
             }
         }
+        inter_mod_cnt.fetch_add(local_inter, std::memory_order_relaxed);
     });
 
     double build_sec = now_sec() - t0;
@@ -223,11 +265,14 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
     if (out_stats) {
         out_stats->N = N;
         out_stats->E = total_E;
-        out_stats->mean_deg = static_cast<double>(total_E) / std::max(1u, N);
+        out_stats->mean_in_deg = static_cast<double>(total_E) / std::max(1u, N);
         out_stats->build_sec = build_sec;
         out_stats->csr_bytes = g.memory_bytes();
+        if (cfg.kind == TopologyKind::T3_MODULAR && total_E > 0) {
+            out_stats->realized_inter_mod_frac = static_cast<double>(inter_mod_cnt.load()) / static_cast<double>(total_E);
+        }
 
-        // Degree percentiles (sampled if N > 200k to stay fast)
+        // In-degree stats
         uint32_t stride = (N > 200000) ? (N / 100000) : 1;
         std::vector<uint32_t> deg_sample;
         deg_sample.reserve((N + stride - 1) / stride);
@@ -238,11 +283,33 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
             if (d > maxd) maxd = d;
         }
         std::sort(deg_sample.begin(), deg_sample.end());
-        out_stats->p50_deg = deg_sample[deg_sample.size() / 2];
-        out_stats->p95_deg = deg_sample[(deg_sample.size() * 95) / 100];
-        out_stats->max_deg = maxd;
+        out_stats->p50_in_deg = deg_sample[deg_sample.size() / 2];
+        out_stats->p95_in_deg = deg_sample[(deg_sample.size() * 95) / 100];
+        out_stats->max_in_deg = maxd;
 
-        // Sampled local clustering & path length (fast, bounded to small sample)
+        // Out-degree stats + self-loop & duplicate check (exact for N <= 300k)
+        if (N <= 300000) {
+            std::vector<uint32_t> out_deg(N, 0);
+            uint64_t sl = 0, dups = 0;
+            for (uint32_t i = 0; i < N; ++i) {
+                uint64_t e0 = g.row_ptr[i], e1 = g.row_ptr[i + 1];
+                for (uint64_t e = e0; e < e1; ++e) {
+                    uint32_t s = g.src[e];
+                    if (s == i) ++sl;
+                    if (s < N) out_deg[s]++;
+                    for (uint64_t e2 = e0; e2 < e; ++e2) {
+                        if (g.src[e2] == s) { ++dups; break; }
+                    }
+                }
+            }
+            out_stats->self_loops = sl;
+            out_stats->duplicate_edges = dups;
+            std::sort(out_deg.begin(), out_deg.end());
+            out_stats->p95_out_deg = out_deg[(N * 95) / 100];
+            out_stats->max_out_deg = out_deg.back();
+        }
+
+        // Sampled local clustering
         Rng srng(cfg.seed ^ 0xbeefULL);
         uint32_t clust_samples = std::min(N, 256u);
         double clust_sum = 0.0;
@@ -254,8 +321,7 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
             std::unordered_set<uint32_t> nbrs;
             nbrs.reserve(du * 2);
             for (uint64_t e = a0; e < a1; ++e) nbrs.insert(g.src[e]);
-            uint32_t tri = 0;
-            uint32_t pairs = 0;
+            uint32_t tri = 0, pairs = 0;
             uint32_t check_cap = std::min(du, 16u);
             for (uint32_t j = 0; j < check_cap; ++j) {
                 uint32_t v = g.src[a0 + j];
@@ -269,7 +335,7 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
         }
         out_stats->sampled_clustering = clust_sum / std::max(1u, clust_samples);
 
-        // Sampled BFS path length & approximate WCC (only for N <= 300000 to keep scout fast)
+        // Sampled directed reachability & mean path length (explicitly unavailable = -1 for N > 300k; never fabricated!)
         if (N <= 300000) {
             std::vector<int32_t> dist(N, -1);
             uint32_t bfs_roots = 4;
@@ -303,11 +369,11 @@ inline CSRGraph build_graph(const GraphConfig& cfg, GraphStats* out_stats = null
                 }
                 if (vis > max_vis) max_vis = vis;
             }
-            out_stats->sampled_mean_path = path_cnt > 0 ? (path_sum / path_cnt) : 0.0;
-            out_stats->largest_wcc = max_vis;
+            out_stats->sampled_mean_path = path_cnt > 0 ? (path_sum / path_cnt) : -1.0;
+            out_stats->sampled_directed_reach = static_cast<int64_t>(max_vis);
         } else {
-            out_stats->sampled_mean_path = -1.0; // skipped for huge N in scout
-            out_stats->largest_wcc = N;
+            out_stats->sampled_mean_path = -1.0;
+            out_stats->sampled_directed_reach = -1;
         }
     }
 

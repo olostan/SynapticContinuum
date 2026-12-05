@@ -2,7 +2,8 @@ schema_version: 2
 experiment_id: EXP-0012
 slug: regenerative-computational-media
 issue: "https://github.com/olostan/SynapticContinuum/issues/38"
-status: READY_FOR_REGENERATIVE_MEDIA_DESIGN_REVIEW
+pr: "https://github.com/olostan/SynapticContinuum/pull/39"
+status: READY_FOR_REGENERATIVE_MEDIA_PRE_EXECUTION_REVIEW
 full_campaign_authorized: false
 wp00_scout_authorized_wall_min: 30
 
@@ -16,78 +17,73 @@ host:
   cpu_cores: 18
   gpu_model: Apple M5 Pro (20-core Metal 4)
   unified_ram_bytes: 68719476736
-  os: macOS
-  compiler: clang++ (Apple Clang, -std=c++20 -O3 -fno-fast-math -ffp-contract=off)
+  os: macOS 27.2.1 (26B131)
+  compiler: Apple Clang 21.0.0 (-std=c++20 -O3 -fno-fast-math -ffp-contract=off)
   hard_rss_cap_gib: 40
   heavy_workloads_concurrent_max: 1
   network_downloads_allowed: false
 
-portfolio:
-  anchors:
-    - A1_Barkley2D
-    - A2_Hopfield
-  topologies:
-    - T0_LATTICE_2D
-    - T1_RAND_REG
-    - T2_SMALL_WORLD
-    - T3_MODULAR
-    - T4_DEGREE_HET
-    - T5_RECEPTIVE
-  law_families:
-    - F0_DIFFUSE
+backend_support:
+  metal_supported_families:
+    - F1_RD_2D
     - F1_RD_GRAPH
+  cpu_fallback_families:
+    - F0_DIFFUSE
     - F2_EXCITABLE_AUT
     - F3_OSC_PHASE_AMP
     - F4_RECEPTIVE_ATTR
     - F5_MODULATORY
     - F6_PROGRAM_VM
-    - F7_CONSERVATIVE_CHEM
+    - F7_SIMPLEX_CHEM
     - F8_PRED_RESIDUAL
-  f6_arms:
-    - F6a_FROZEN_MIX
-    - F6b_OUTER_EVO
-    - F6c_LOCAL_REINF
-    - F6d_SUPERVISED_BOOT
-    - F6_CTL_NO_COPY
-    - F6_CTL_UNCOND_COPY
-    - F6_CTL_YOKED_REINF
-    - F6_CTL_RANDOM_BANK
-  warm_inits:
-    - W0_COLD
-    - W1_NOISE_MATCHED
-    - W2_DORMANT_ORG
-    - W3_SINGLE_REGEN
-    - W4_MULTI_INTERACT
-    - W5_NATURALLY_WARMED
+  deferred_variants:
+    - name: F6d_SUPERVISED_BOOT
+      reason: "Explicitly deferred rather than aliased to F6c; requires independent external regional observer harness in Wave 2 if warranted."
+    - name: Metal_ports_F0_F2_F3_F4_F5_F7_F8
+      reason: "CPU 18-core throughput is sufficient for Wave 1; Metal kept focused on verified F1 2D/CSR kernels."
 
-wp00_scout_summary:
-  total_scout_wall_sec: 8.42
-  tests_failures: 0
-  metal_2d_parity_max_abs_diff: 5.96e-08
-  metal_csr_parity_max_abs_diff: 5.96e-08
-  peak_rss_profile_mib: 6367.69
-  peak_rss_1m_smoke_mib: 385.36
-  scale_15m_d16_feasible: true
-  scale_15m_d32_feasible: true
+preflight_verification:
+  total_assertions: 17
+  passed_assertions: 17
+  failed_assertions: 0
+  metal_2d_parity_max_abs_diff: 5.9604645e-08
+  metal_csr_parity_max_abs_diff: 5.9604645e-08
+  ckpt_field_resume_bit_exact: true
+  ckpt_f6vm_resume_bit_exact: true
+  f6_yoked_effective_copy_match: "118 vs 118"
+  sustained_15m_d16_metal_steps_per_sec: 79.4
+  sustained_15m_d16_rss_mib: 2903
+  sustained_15m_d16_ckpt_write_sec: 0.12
+  sustained_15m_d32_metal_steps_per_sec: 40.6
+  sustained_15m_d32_rss_mib: 5649
+  swap_delta_mib: 0
+  campaign_preflight_roots: 41
+  campaign_preflight_wall_sec: 1.91
+  campaign_preflight_peak_rss_mib: 89.72
   artifacts:
-    - runs/wp00_scout/tests.json
-    - runs/wp00_scout/smoke.json
-    - runs/wp00_scout/profile.json
-    - runs/wp00_scout/large_smoke.json
+    - path: runs/wp00_preflight/tests.json
+      sha256: 4b3616d118202b2df962f345d6f74888260df6118e75d954a96ba821f027e0d6
+    - path: runs/wp00_preflight/scale_contrast.json
+      sha256: 03c20d2be78e245ae164a5cae3c0e67039ed171b13b94d11a602571678a0c417
+    - path: runs/wp00_preflight/profile.json
+      sha256: 3450e28b5e43dc2910969e1384820e09e0fec0c29746ba840c854d45916d1782
+    - path: runs/wp00_preflight/campaign_summary.json
+      sha256: d3de1095d83d17a9aa408cd19b93b7dcb69e9ab39c6e8c3e6494fcbc89372669
+    - path: runs/wp00_preflight/campaign_trace.jsonl
+      sha256: ebd39f0673f6ce2143ef726cfd6064eb0ce5d199b4c8b88234fb0af596be0e3c
 
 proposed_wave1_campaign:
   recommended_wall_min: 75
   hard_wall_cap_min: 90
   blocks:
-    block1_screen_16k_64k_min: 20
-    block2_medium_64k_256k_min: 20
+    block1_screen_32k_min: 20
+    block2_adaptive_vs_equal_random_64k_min: 20
     block3_protected_large_1m_4m_min: 20
-    block4_revision_and_locked_heldout_min: 15
+    block4_locked_holdout_2x_horizon_min: 15
   inconclusive_small_scale_reserve_frac_of_block3: 0.40
-  random_sampling_baseline_frac_of_block1: 0.15
   discovery_vs_heldout_split:
-    discovery_root_seeds: [10001, 10002, 10003, 10004, 10005, 10006]
-    heldout_root_seeds: [90001, 90002, 90003, 90004, 90005, 90006]
+    discovery_root_seeds: [10001, 20001, 30001, 40001]
+    heldout_root_seeds: [90001, 90102, 90203]
     heldout_horizon_multiplier: 2
   checkpoint_dir_template: "$SC_ARTIFACT_ROOT/EXP-0012/<run-id>/"
   small_git_max_file_mib: 1
@@ -96,5 +92,4 @@ proposed_wave2_ultrascale:
   requires_separate_owner_release: true
   target_nodes: 15000000
   target_degrees: [16, 32]
-  estimated_rss_gib: "3.5-11.0"
-  estimated_metal_steps_per_sec: "34.9-69.8"
+  include_exploratory_representatives: true

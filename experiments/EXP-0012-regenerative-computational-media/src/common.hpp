@@ -14,6 +14,7 @@
 #include <limits>
 #include <numeric>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -26,7 +27,6 @@
 
 namespace exp0012 {
 
-// Hard resident memory safety cap: 40 GiB (configurable, never exceeded)
 constexpr uint64_t kDefaultRssCapBytes = 40ULL * 1024ULL * 1024ULL * 1024ULL;
 
 struct Rng {
@@ -109,6 +109,7 @@ inline double now_sec() {
 struct MemoryInfo {
     uint64_t current_rss_bytes = 0;
     uint64_t peak_rss_bytes = 0;
+    uint64_t swap_used_bytes = 0;
 };
 
 inline MemoryInfo query_memory() {
@@ -123,9 +124,13 @@ inline MemoryInfo query_memory() {
     }
     struct rusage ru;
     if (getrusage(RUSAGE_SELF, &ru) == 0) {
-        // On macOS ru_maxrss is in bytes
         uint64_t r = static_cast<uint64_t>(ru.ru_maxrss);
         if (r > info.peak_rss_bytes) info.peak_rss_bytes = r;
+    }
+    struct xsw_usage sw;
+    size_t sw_len = sizeof(sw);
+    if (sysctlbyname("vm.swapusage", &sw, &sw_len, nullptr, 0) == 0) {
+        info.swap_used_bytes = static_cast<uint64_t>(sw.xsu_used);
     }
 #endif
     return info;
@@ -162,12 +167,14 @@ inline void parallel_for(uint32_t n, uint32_t num_threads, Fn&& fn) {
     for (auto& w : workers) w.join();
 }
 
+// Screening proxy regime classes (honestly named; CONFIRMED_STRUCTURED requires
+// passing matched-marginal shuffle / downstream selectivity checks)
 enum class RegimeClass {
     DORMANT,
     EXTINCTION,
     FIXED_POINT,
     OSCILLATOR,
-    PROPAGATING_STRUCTURED,
+    ACTIVE_DYNAMIC,       // Cheap proxy: non-trivial active fraction + temporal change
     SATURATION,
     NOISE,
     LONG_TRANSIENT,
@@ -180,7 +187,7 @@ inline const char* regime_name(RegimeClass r) {
         case RegimeClass::EXTINCTION: return "EXTINCTION";
         case RegimeClass::FIXED_POINT: return "FIXED_POINT";
         case RegimeClass::OSCILLATOR: return "OSCILLATOR";
-        case RegimeClass::PROPAGATING_STRUCTURED: return "PROPAGATING_STRUCTURED";
+        case RegimeClass::ACTIVE_DYNAMIC: return "ACTIVE_DYNAMIC";
         case RegimeClass::SATURATION: return "SATURATION";
         case RegimeClass::NOISE: return "NOISE";
         case RegimeClass::LONG_TRANSIENT: return "LONG_TRANSIENT";
@@ -189,46 +196,12 @@ inline const char* regime_name(RegimeClass r) {
     return "UNKNOWN";
 }
 
-struct PhenotypeSummary {
-    bool finite_ok = true;
-    RegimeClass regime = RegimeClass::DORMANT;
-    double mean_act = 0.0;
-    double std_act = 0.0;
-    double active_frac = 0.0;       // fraction with |a| > 0.1
-    double quiet_frac = 0.0;        // fraction with |a| < 0.05
-    double temporal_delta = 0.0;    // mean |a(t) - a(t-1)| over late window
-    double persistence_ratio = 0.0; // late active_frac / mid active_frac
-    double cue_sep_l2 = 0.0;        // cloned checkpoint ||a_A - a_B||_2 / sqrt(N) after stimulus removal
-    double cue_vs_nocue_l2 = 0.0;   // ||a_A - a_0||_2 / sqrt(N)
-    double lesion_delta_l2 = 0.0;   // ||a_lesion - a_intact||_2 / sqrt(N)
-    double sham_delta_l2 = 0.0;     // ||a_sham - a_intact||_2 / sqrt(N)
-    double dormancy_awaken = 0.0;   // post-cue response from dormant W2 state
-    double wall_sec = 0.0;
-    uint64_t effective_edge_ops = 0;
-};
-
-inline RegimeClass classify_regime(bool finite_ok, double active_frac, double mean_act,
-                                   double std_act, double temporal_delta, double persistence_ratio) {
-    if (!finite_ok) return RegimeClass::NUMERIC_FAIL;
-    if (active_frac < 0.002 && temporal_delta < 1e-4) {
-        return mean_act < 1e-4 ? RegimeClass::EXTINCTION : RegimeClass::DORMANT;
-    }
-    if (active_frac > 0.92 && std_act < 0.08 && temporal_delta < 0.02) {
-        return RegimeClass::SATURATION;
-    }
-    if (temporal_delta < 2e-4) {
-        return RegimeClass::FIXED_POINT;
-    }
-    if (persistence_ratio < 0.35 && active_frac < 0.05) {
-        return RegimeClass::LONG_TRANSIENT;
-    }
-    if (active_frac > 0.005 && active_frac < 0.90 && std_act > 0.04 && temporal_delta >= 2e-4) {
-        // Distinguish coherent propagating/structured vs unstructured noise by std/temporal structure
-        if (temporal_delta > 0.45 && active_frac > 0.85) return RegimeClass::NOISE;
-        if (std_act < 0.12 && active_frac > 0.65) return RegimeClass::OSCILLATOR;
-        return RegimeClass::PROPAGATING_STRUCTURED;
-    }
-    return RegimeClass::NOISE;
+// Safe finite JSON number formatting (never emits NaN or Inf)
+inline std::string json_num(double v) {
+    if (!std::isfinite(v)) return "null";
+    std::ostringstream os;
+    os << std::setprecision(8) << v;
+    return os.str();
 }
 
 inline std::string json_escape(const std::string& s) {
@@ -241,6 +214,69 @@ inline std::string json_escape(const std::string& s) {
         else out += c;
     }
     return out;
+}
+
+struct PhenotypeSummary {
+    bool finite_ok = true;
+    bool probe_finite_ok = true;
+    RegimeClass regime = RegimeClass::DORMANT;
+    double mean_act = 0.0;
+    double std_act = 0.0;
+    double active_frac = 0.0;       // fraction with observable magnitude > 0.10
+    double quiet_frac = 0.0;        // fraction with observable magnitude < 0.05
+    double temporal_delta = 0.0;    // mean |obs(t) - obs(t-1)| over late window
+    double persistence_ratio = 0.0; // late active_frac / mid active_frac
+
+    // Same-port, energy-matched, disjoint-downstream evaluation protocol (PI §2)
+    double realized_dose_A = 0.0;
+    double realized_dose_B = 0.0;
+    double dose_rel_diff = 0.0;
+    double cueAB_out_l2_t15 = 0.0;  // Cue A vs Cue B on disjoint port_out at t+15
+    double cueAB_out_l2_t30 = 0.0;  // Cue A vs Cue B on disjoint port_out at t+30
+    double cue0_out_l2_t30 = 0.0;   // Cue A vs no-cue on disjoint port_out at t+30
+    double direct_residual_baseline = 0.0; // Linear/direct residual decay reference on port_out
+    double heldout_decoder_acc = 0.0;      // Frozen centroid decoder on disjoint held-out cue jitter trials
+
+    // Matched causal lesion protocol (PI §2): target vs count/activity/degree-matched non-target + exact clone sham
+    double lesion_target_cue_delta = 0.0;    // |cueAB_out(lesion_target) - cueAB_out(intact)|
+    double lesion_nontarget_cue_delta = 0.0; // |cueAB_out(lesion_nontarget) - cueAB_out(intact)|
+    double lesion_target_act_delta = 0.0;
+    double lesion_nontarget_act_delta = 0.0;
+    double sham_clone_diff = 0.0;            // Exact clone diff (must be 0.0)
+
+    // Dormancy awakening / pattern reconstruction (disjoint downstream)
+    double dormancy_awaken_out = 0.0;
+    double wall_sec = 0.0;
+    uint64_t effective_edge_ops = 0;
+
+    bool valid_for_archive() const {
+        return finite_ok && probe_finite_ok &&
+               std::isfinite(active_frac) && std::isfinite(cueAB_out_l2_t30) &&
+               std::isfinite(temporal_delta);
+    }
+};
+
+inline RegimeClass classify_regime(bool finite_ok, double active_frac, double mean_act,
+                                   double std_act, double temporal_delta, double persistence_ratio) {
+    if (!finite_ok) return RegimeClass::NUMERIC_FAIL;
+    if (active_frac < 0.002 && temporal_delta < 1e-4) {
+        return std::abs(mean_act) < 1e-4 ? RegimeClass::EXTINCTION : RegimeClass::DORMANT;
+    }
+    if (active_frac > 0.92 && std_act < 0.08 && temporal_delta < 0.02) {
+        return RegimeClass::SATURATION;
+    }
+    if (temporal_delta < 2e-4) {
+        return RegimeClass::FIXED_POINT;
+    }
+    if (persistence_ratio < 0.35 && active_frac < 0.05) {
+        return RegimeClass::LONG_TRANSIENT;
+    }
+    if (active_frac > 0.005 && active_frac < 0.90 && std_act > 0.04 && temporal_delta >= 2e-4) {
+        if (temporal_delta > 0.45 && active_frac > 0.85) return RegimeClass::NOISE;
+        if (std_act < 0.12 && active_frac > 0.65) return RegimeClass::OSCILLATOR;
+        return RegimeClass::ACTIVE_DYNAMIC;
+    }
+    return RegimeClass::NOISE;
 }
 
 } // namespace exp0012

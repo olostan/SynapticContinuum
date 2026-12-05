@@ -1,0 +1,15 @@
+{
+  "total_wall_sec": 6.8202964,
+  "peak_rss_mib": 5649.1406,
+  "swap_used_mib": 2556.3125,
+  "metal_supported_families": ["F1_RD_2D", "F1_RD_GRAPH"],
+  "cpu_fallback_families": ["F0_DIFFUSE", "F2_EXCITABLE_AUT", "F3_OSC_PHASE_AMP", "F4_RECEPTIVE_ATTR", "F5_MODULATORY", "F6_PROGRAM_VM", "F7_SIMPLEX_CHEM", "F8_PRED_RESIDUAL"],
+  "rows": [
+    {"N":65536,"deg":16,"E":1048576,"matched_unit_weights":true,"metal_steps":100,"cpu_f1_steps_per_sec":5484.1976,"metal_f1_steps_per_sec":8933.1904,"metal_wall_sec":0.011194209,"metal_cmd_ok":true,"metal_finite_ok":true,"metal_checksum":2358693807856952107,"gpu_over_cpu":1.6288965,"rss_mib":31,"swap_mib":2556.3125,"ckpt_write_sec":null,"cpu_f6_steps_per_sec":596.04968},
+    {"N":262144,"deg":16,"E":4194304,"matched_unit_weights":true,"metal_steps":50,"cpu_f1_steps_per_sec":3129.4334,"metal_f1_steps_per_sec":7756.4475,"metal_wall_sec":0.00644625,"metal_cmd_ok":true,"metal_finite_ok":true,"metal_checksum":3403356315523844438,"gpu_over_cpu":2.4785469,"rss_mib":87.6875,"swap_mib":2556.3125,"ckpt_write_sec":null,"cpu_f6_steps_per_sec":258.54073},
+    {"N":1048576,"deg":16,"E":16777216,"matched_unit_weights":true,"metal_steps":30,"cpu_f1_steps_per_sec":951.97046,"metal_f1_steps_per_sec":1579.1205,"metal_wall_sec":0.018997917,"metal_cmd_ok":true,"metal_finite_ok":true,"metal_checksum":2533610281941435995,"gpu_over_cpu":1.6587915,"rss_mib":252.20312,"swap_mib":2556.3125,"ckpt_write_sec":null,"cpu_f6_steps_per_sec":71.467645},
+    {"N":4194304,"deg":16,"E":67108864,"matched_unit_weights":true,"metal_steps":20,"cpu_f1_steps_per_sec":112.39591,"metal_f1_steps_per_sec":395.45458,"metal_wall_sec":0.050574708,"metal_cmd_ok":true,"metal_finite_ok":true,"metal_checksum":14018662600035000452,"gpu_over_cpu":3.5184072,"rss_mib":876.29688,"swap_mib":2556.3125,"ckpt_write_sec":null,"cpu_f6_steps_per_sec":0},
+    {"N":15000000,"deg":16,"E":240000000,"matched_unit_weights":true,"metal_steps":150,"cpu_f1_steps_per_sec":22.111996,"metal_f1_steps_per_sec":79.38188,"metal_wall_sec":1.8896,"metal_cmd_ok":true,"metal_finite_ok":true,"metal_checksum":15028256784922280500,"gpu_over_cpu":3.5899916,"rss_mib":2902.5156,"swap_mib":2556.3125,"ckpt_write_sec":0.12072729,"cpu_f6_steps_per_sec":0},
+    {"N":15000000,"deg":32,"E":480000000,"matched_unit_weights":true,"metal_steps":80,"cpu_f1_steps_per_sec":11.835909,"metal_f1_steps_per_sec":40.642252,"metal_wall_sec":1.9683949,"metal_cmd_ok":true,"metal_finite_ok":true,"metal_checksum":2108903892865797512,"gpu_over_cpu":3.433809,"rss_mib":5649.1094,"swap_mib":2556.3125,"ckpt_write_sec":null,"cpu_f6_steps_per_sec":0}
+  ]
+}
