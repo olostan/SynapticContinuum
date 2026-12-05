@@ -1,0 +1,24 @@
+{
+  "total_assertions": 17,
+  "passed_assertions": 17,
+  "failed_assertions": 0,
+  "tests": [
+    {"name": "A1_Barkley2D_Full", "pass": true, "detail": "cfl=0.04 planar_peak=0.999061 dt_err=0.01786 spiral_crossings=5 mid=0.2439 end=0.2465"},
+    {"name": "A2_Hopfield_Gate", "pass": true, "detail": "part_acc=1 part_signed_ov=1 wrong_rej=1 E_part=-0.187955 E_wrong=0.000994873"},
+    {"name": "Topo_T0_LATTICE_2D", "pass": true, "detail": "E=32768 in_p95=8 out_p95=8 sl=0 dup=0 clust=0.4286 reach=4096"},
+    {"name": "Topo_T1_RAND_REG", "pass": true, "detail": "E=65536 in_p95=16 out_p95=23 sl=0 dup=0 clust=0.0041 reach=4096"},
+    {"name": "Topo_T2_SMALL_WORLD", "pass": true, "detail": "E=65536 in_p95=16 out_p95=19 sl=0 dup=0 clust=0.4398 reach=4096"},
+    {"name": "Topo_T3_MODULAR", "pass": true, "detail": "E=65536 in_p95=16 out_p95=23 sl=0 dup=0 clust=0.0434 reach=4096 inter_frac=0.1191"},
+    {"name": "Topo_T4_DEGREE_HET", "pass": true, "detail": "E=65555 in_p95=62 out_p95=23 sl=0 dup=0 clust=0.0050 reach=4096"},
+    {"name": "Topo_T5_RECEPTIVE", "pass": true, "detail": "E=65536 in_p95=16 out_p95=23 sl=0 dup=0 clust=0.0041 reach=4096"},
+    {"name": "T5_DynamicEdgeGating", "pass": true, "detail": "mean_abs_diff_T5_vs_T1=0.039459048"},
+    {"name": "F7_SimplexChem_Ledger", "pass": true, "detail": "post_err=8.940697e-08 pre_proj_max_drift=2.210289e-04 pre_global_mass=4095.996648"},
+    {"name": "F5_PostWarm_Causal", "pass": true, "detail": "none_mean=0.244 clamp_mean=1.392e-07 dose_rel_diff=0.001698 sham_diff=0"},
+    {"name": "F6_VM_Determ_YokedMatch", "pass": true, "detail": "eff_ops=5294808 disp_slots=10616832 fb_eff_copies=118 yoked_eff_copies=118"},
+    {"name": "F6_RecipientFB_vs_Distract", "pass": true, "detail": "good_pop=1024 bad_pop=1023"},
+    {"name": "Ckpt_Field_ResumeParity", "pass": true, "detail": "checksum_match=true"},
+    {"name": "Ckpt_F6VM_ResumeParity", "pass": true, "detail": "checksum_match=true"},
+    {"name": "Metal_2D_Parity_Status", "pass": true, "detail": "dev=Apple M5 Pro diff=5.9604645e-08 cksum=14176230737884770389"},
+    {"name": "Metal_CSR_Parity_Status", "pass": true, "detail": "diff=5.9604645e-08 cksum=16455529130323443582"}
+  ]
+}

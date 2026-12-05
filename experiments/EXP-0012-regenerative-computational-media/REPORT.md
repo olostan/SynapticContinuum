@@ -1,75 +1,90 @@
-# EXP-0012 — Wave 1 Adaptive Substrate Discovery Scientific Report
+# EXP-0012 — Wave 1 Adaptive Substrate Discovery & Closeout Audit Report
 
-**Status:** `READY FOR SCIENTIFIC REVIEW` (Wave 1A + Wave 1B complete; **NOT** merged; Wave 2 `15M`-node campaign pending separate authorization)  
+**Status:** `READY TO MERGE` (Wave 1A + Wave 1B preserved intact; offline raw-trace audit + compact discriminating closeout follow-up complete; **NOT** merged; Wave 2 `15M`-node campaign pending separate authorization)  
 **Date:** 2026-12-05 · **Branch:** `experiment/exp-0012-regenerative-computational-media` · **PR:** [#39](https://github.com/olostan/SynapticContinuum/pull/39)  
-**Authorized Budget:** 75 min nominal / 90 min hard cap · **Actual Total Wave 1 Wall Time:** **10.81 min** (`327.70 s` Wave 1A + `320.64 s` Wave 1B) · **Peak RSS:** **2.12 GiB** (vs. 40 GiB cap) · **Swap Delta:** **0.0 MiB**
+**Host:** Apple M5 Pro (18 CPU cores, 20-core Metal 4 GPU, 64 GiB unified RAM, macOS 27.2.1; all benchmark & simulation numbers are executor-reported)  
+**Total Wall Time:** Wave 1A `327.70 s` + Wave 1B `320.64 s` (`10.81 min`, fixed schedule exhausted within 75 min nominal / 90 min hard cap) + Closeout Follow-Up `32.52 s` (within 10 min closeout budget). Peak RSS: `2.12 GiB`, `swap_delta = 0.0 MiB`.
 
 ---
 
-## 1. Executive Verdict & Scientific Claim Ledger
+## 1. Executive Summary & Corrected Claim Ledger
 
-Across **1,104 executed roots** (`552` Wave 1A from commit `557d047` + `552` Wave 1B after versioned structural revision `v4 / fv=3` at commit `a8e4867`), spanning all **9 law families (`F0–F8`)**, **6 topologies (`T0–T5`)**, degrees `{8, 16, 32}`, warm initial conditions (`W0–W5`), scales **`32k → 64k → 1M → 4M`**, and **48 locked held-out validation runs (`2×` horizon)**, all pre-execution release checks passed (`17/17 PASS`, zero invalid/NaN archive entries, strict `<= 5%` realized-dose balance gating).
+All Wave 1A (`552` roots, launch `557d047`) and Wave 1B (`552` roots, launch `a8e4867`) results are preserved intact and their complete raw per-root JSONL traces are now checked into the repository as compact gzipped files (`runs/wave1a/campaign_trace.jsonl.gz` `59 KiB`, `runs/wave1b/campaign_trace.jsonl.gz` `63 KiB`) alongside a reproducible offline audit script (`scripts/audit_wave1.py` → `runs/wave1_closeout/audit_summary.json`).
 
-| Claim / Phenomenon | Status | Quantitative Evidence (Wave 1A + 1B, Executor-Reported) | Explicit Caveats / Non-Claims |
+### Corrected Scientific Interpretation (Post-Closeout Audit & Discriminating Follow-Up)
+
+| Phenomenon / Candidate | Audited Status | Quantitative Evidence | Honest Caveats & Mechanistic Explanation |
 | :--- | :---: | :--- | :--- |
-| **Adaptive search beats equal-budget random comparator** | **Observed (B2-only)** | Wave 1B `B2_ADAPTIVE` (`n=200`, `51.2 s`): `139/200` `ACTIVE_DYNAMIC`, **`mean_score = 0.6696`**, `best_cue = 0.9702` vs. `B2_RANDOM_MATCHED` (`n=200`, `37.4 s`): `26/200` `ACTIVE_DYNAMIC`, `mean_score = 0.1784` (**3.75×** mean score ratio), `best_cue = 0.5930`. | Screening proxy score; does not by itself prove learning or cognition. |
-| **Outer-loop program evolution (`F6b_OUTER_EVO`) outperforms random & frozen banks** | **Observed (B1–B4)** | `F6b_OUTER_EVO` (`n=120`): `119/120` `ACTIVE_DYNAMIC`, **`mean_cue = 0.0506`**, `best_cue = 0.0998` (**84×** `F6_CTL_RANDOM_BANK` `0.0006`; **8.3×** `F6a_FROZEN_MIX` `0.0061`). Scales to **`1M` nodes** (`act=0.759`, `bal=True`, `cue=0.0958`) and reproduces across 3 B4 held-out roots (`cue=0.0938–0.1049`). | Matched causal lesion (`les = -0.0023/0.0020`, `-0.0020/-0.0034`, `0.0007/-0.0038`) showed **no localized selective degradation** (propagation is distributed/redundant). |
-| **Endogenous local recipient-feedback (`F6c`) outperforms yoked/shuffled/frozen controls** | **Negative (Null)** | `F6c_RECIPIENT_FEEDBACK` (`mean_cue = 0.0057`) ≈ `F6_CTL_YOKED_REINF` (`0.0062`) ≈ `F6_CTL_SHUFFLED_FB` (`0.0060`) ≈ `F6a_FROZEN_MIX` (`0.0061`). | Gain in `F6` came from outer-loop bank evolution (`F6b`), **not** endogenous local credit assignment. |
-| **Dormant temporal pulse-code ignition (`F5 fv=2`, `F2 fv=3`)** | **Observed (B1–B4)** | Quiet under silence (`act=0.000`), selectively ignited by dose-balanced (`bal=True`) contiguous vs. split same-port pulses: `F5_MODULATORY fv=2` (`T1_RAND_REG`, `W2`): **`cue = 0.9602` at `1M`**, **`0.9544–0.9577`** across 3 B4 roots; `F2_EXCITABLE_AUT fv=3` (`T4_DEGREE_HET`): **`0.4197` at `1M`**, **`0.3899–0.4538`** across 3 B4 roots. | Dormant threshold ignition (no active background dynamics, so active-node lesion is `NA`). `within_root_sep_proxy` is within-root only, not cross-root generalization. |
-| **Subcritical Hopf sparse oscillation (`F3 fv=3`)** | **Partial (G1 pass / G2 fail)** | Wave 1B `fv=3` lifted `F3` from `0/36` to **`13/15 ACTIVE_DYNAMIC`** (`act=0.176` at `1M`, `0.222–0.245` across 3 B4 roots). | Downstream cue separation remained near zero (`cue = 0.0005`). |
-| **Simplex-projected chemistry (`F7_SIMPLEX_CHEM`)** | **Negative (Null)** | Even with Wave 1B Michaelis–Menten `fv=3`, `F7` remained bimodal (`27 SATURATION`, `11 EXTINCTION`, `cue = 0.0000`, mostly dose-unbalanced). | Ruled out in current 4-species parameter range without richer spatial/inhibitory coupling. |
-| **Protected B3 large-scale inconclusive reserve (`1M` & `4M`)** | **Executed (Right-Censored Null)** | `12/20` (Wave 1A) and `12/20` (Wave 1B) nontrivial inconclusive reserve roots ran at `1M` & `4M` across `F1–F8` (excluding `F0`). All remained `EXTINCTION` at `300` steps. | Right-censored at `T=300` steps; does not rule out transitions at longer horizons or alternative warm seeding. |
+| **F6 Strictly Frozen Persisted Bank (`F6a_FROZEN_MIX`, NO reoptimization)** | **Verified Active-Dynamic Sensitivity (Chaotic / Non-Shift-Invariant)** | Dedicated discovery bank (`hash=4840355618860697114`, bytecode persisted in `runs/wave1_closeout/f6_frozen_bank.json`) tested strictly frozen on 4 fresh unseen roots (`77001–77004`) at `N=65k` (`H=500` & doubled `H=1000`) and 2 fresh unseen roots (`77101–77102`) at `N=1M` (`H=300`): `act = 0.676–0.679`, `bal=Y`, **`cueAB_l2(24) = 0.172–0.185`** vs. `F6_HAND_MOTIFS` (`0.053–0.060`, **3.1×**), `F6_PERTURBED_BANK` (`0.114–0.121`, **1.55×**), `F6_RANDOM_BANK` (`0.0001`). Aggregate `gmean_diff = 0.0014–0.0049` (fine-grained node-level divergence, not global mean shift). | **Crucial nuisance finding:** Shifted-interval nuisance `nuisAC(24) = 0.170–0.183 ≈ cueAB(24)` and `F6_SHUFFLED_WARM = 0.155–0.175`. Thus the frozen evolved bank is a **chaotic / high-sensitivity active-dynamic propagator** (high sensitivity to *any* timing/phase perturbation), **not** a shift-invariant temporal-interval classifier. Historical Wave 1A/1B B3/B4 F6 runs are relabeled **reoptimized** (not frozen-bank transfer). |
+| **`F5_MODULATORY` (`fv=2`, `T1_RAND_REG`)** | **Mechanistically Explained: Global Bistable Latch (Reciprocal `a↔m` Gain Required)** | Exact Wave 1B manifest config on 3 fresh unseen roots (`88001–88003`, `N=65k`, equal time after last pulse `15..240`): `W2_DORMANT_ORG`, `W0_COLD`, and `W2_SHUFFLED_M` are **identical** (`act_A = 0.992, act_B = 0.000, cueAB = 0.9575, gmean_diff = 0.9473, nuisAC = 0.0000`). Causal interventions: `NONE` & `GAIN_ONLY` latch permanently (`t=15..240`), while `CUT_M_TO_A`, `CUT_A_TO_M`, and `CLAMP_M_ZERO` ignite transiently at `t=15` then extinguish (`act=0.000`) by `t=30..240`. | **Not dormant organization retrieval** (`W2` decayed during silent baseline; `W0_COLD` is identical). **99% explained by a global on/off saturation latch** (`gmean_diff = 0.9473` vs `cueAB = 0.9575`). Reciprocal `a↔m` positive gain feedback is causally necessary for latch persistence (`GAIN_ONLY` is sufficient). |
+| **`F2_EXCITABLE_AUT` (`fv=3`, `T4_DEGREE_HET`)** | **Mechanistically Explained: Phase-Shifted Global Network Oscillation** | Exact Wave 1B manifest config on 3 fresh unseen roots (`88001–88003`, `N=65k`, `t_after=15..240`): `W0_COLD` and `W2_DORMANT` are identical; both Cue A and Cue B ignite a global oscillation (period ~`105–120` steps, `act = 0.05..0.76`) that stays phase-shifted (`t=30, 240: cueAB = 0.4353, gmean_diff = 0.2947, nuisAC = 0.0000`). Under active `W4_MULTI`, `nuisAC = 0.5257 ≈ cueAB = 0.5276`. | Useful controlled oscillatory primitive, not structured warm cognition. |
+| **`F3_OSC_PHASE_AMP` (`fv=3`)** | **Activity Generator Only** | Wave 1B `fv=3` subcritical Hopf: `13/15 ACTIVE_DYNAMIC` (`act=0.176` at `1M`, `0.222–0.245` across B4 roots), tiny `cue = 0.0005`. | Possible warm activity carrier; no proven indefinite G1 or selective G2. |
+| **B2 Adaptive vs. Matched-Root Random** | **Search-Policy Observation** | Wave 1B B2-only (`n=200` roots each): `B2_ADAPTIVE` (`51.2 s` wall, `196/200` eligible, `139/200` `ACTIVE_DYNAMIC`, `mean_score = 0.6696`) vs. `B2_RANDOM_MATCHED` (`37.4 s` wall, `166/200` eligible, `26/200` `ACTIVE_DYNAMIC`, `mean_score = 0.1784`). | Matched **root count** (not strictly equal wall-time/compute because `F6b` performs 3×24-step inner trials and degrees vary); both hit `max_score = 3.20`. |
+| **Endogenous `F6c_RECIPIENT_FEEDBACK` & Matched Lesions** | **Negative / No Selective Effect Detected** | `F6c` (`mean_cue = 0.0057`, `n=3`) showed no observed advantage over `F6_CTL_YOKED` (`0.0062`), `F6_CTL_SHUFFLED_FB` (`0.0060`), or `F6a_FROZEN_MIX` (`0.0061`). Matched lesions showed **no selective effect detected** (not interpreted as distributed redundancy). | F6 lesion comparator fixed to deterministic lexicographic strict weak order in `src/f6_vm.hpp`. |
+| **`F4`, `F7`, `F8`, G2–G4** | **Negative / Secondary / Unmet** | `F4` failed heldout (`0.0000`); `F7` negative (`27 SAT, 11 EXT`); `F8` secondary (`act=0.87, cue=0.035`). | **No evidence of durable adaptation, semantic computation, cross-root generalization, or complete G2–G4 phenotype.** |
 
 ---
 
-## 2. Adaptive Structural Revision Impact (Wave 1A `v3` → Wave 1B `v4 / fv=3`)
+## 2. Raw-Trace Evidence Audit & Discrepancy Reconciliation (`scripts/audit_wave1.py`)
 
-Between Wave 1A (`557d047`) and Wave 1B (`a8e4867`), intermediate analysis of the 552 Wave 1A roots identified high sparse-graph extinction/saturation in `F1, F2, F3, F7` and missing matched-lesion instrumentation in `F6`. We introduced versioned structural formula variant `fv=3` (and F6 matched lesions), verified `17/17 PASS`, and executed Wave 1B:
+Audited directly from the checked-in compressed raw traces (`runs/wave1a/campaign_trace.jsonl.gz` and `runs/wave1b/campaign_trace.jsonl.gz`; full output in `runs/wave1_closeout/audit_summary.json`):
 
-| Family | Wave 1A (`v3`, `n=528` disc) | Wave 1B (`v4 / fv=3`, `n=528` disc) | Observed Structural Revision Effect |
-| :--- | :--- | :--- | :--- |
-| `F0_DIFFUSE` | `best_cue=0.0003` (`40 EXT, 2 DORM`) | `best_cue=0.0002` (`30 EXT, 1 DORM`) | Passive negative control behaved as expected. |
-| `F1_RD_GRAPH` | `best_cue=0.0126` (`0 ACT_DYN`) | **`best_cue=0.3726` (`2 ACT_DYN`)** | Graph-excitable revision unlocked active dynamics & 30× higher cue separation. |
-| `F2_EXCITABLE_AUT` | `best_cue=0.0000` (`43/43 EXT`) | **`best_cue=0.4789` (`1M: 0.4197`)** | Degree-scaled coincidence gate broke 100% extinction; reached B4 finalist. |
-| `F3_OSC_PHASE_AMP` | `0/36 ACT_DYN` (`11 NOISE, 10 SAT`) | **`14/46 ACT_DYN` (`13/15` in `fv=3`)** | Subcritical Hopf bistability produced clean sparse `0.18–0.24` active regime at `65k` & `1M`. |
-| `F4_RECEPTIVE_ATTR` | `best_cue=0.2495` | **`best_cue=0.5930`** (`best_sc=3.200`) | Strong dormant awakening in discovery; B4 finalist underperformed (`0.0000`) on unseen `T4` seed. |
-| `F5_MODULATORY` | `best_cue=0.9700` (`fv=2`) | **`best_cue=0.9702` (`1M: 0.9602`)** | Divisive inhibition (`fv=2`) reproducibly discriminated same-port temporal pulses. |
-| `F6_PROGRAM_VM` | `151/190 ACT_DYN`, `best_cue=0.1087` | **`143/182 ACT_DYN`, `best_cue=0.0998`** | Sustained across `65k` & `1M`; Wave 1B added matched causal lesion telemetry. |
-| `F7_SIMPLEX_CHEM` | `25 SAT, 13 EXT`, `cue=0.0004` | `27 SAT, 11 EXT`, `cue=0.0000` | Negative result: Michaelis–Menten `fv=3` still collapsed to saturation/extinction. |
-| `F8_PRED_RESIDUAL` | `19 ACT_DYN`, `best_cue=0.0091` | `16 ACT_DYN`, **`best_cue=0.0482`** | Sustained `ACTIVE_DYNAMIC` on `T0_LATTICE_2D` (`act=0.87`, `cue=0.033–0.038` in B4). |
-
----
-
-## 3. Wave 1B Locked Holdout Validation (`B4_LOCKED_HOLDOUT`, 3 Disjoint Roots × `2×` Horizon)
-
-| Finalist Family | Topology & Warm Init | Val $N$ | `fv` | Regime | Active Frac | Dose Bal | `cueAB_out` (3 roots) | Matched Lesion Signed Loss (`T / NT`) |
-| :--- | :--- | ---: | :---: | :--- | :---: | :---: | :---: | :---: |
-| **`F5_MODULATORY`** | `T1_RAND_REG` / `W2_DORMANT` | 32,768 | 2 | `EXTINCTION` (dormant) | `0.000` | `True` | **`0.9544, 0.9554, 0.9577`** | `NA` (dormant baseline) |
-| **`F2_EXCITABLE_AUT`** | `T4_DEGREE_HET` / `W0_COLD` | 65,536 | 3 | `EXTINCTION` (dormant) | `0.000` | `True` | **`0.3899, 0.4383, 0.4538`** | `NA` (dormant baseline) |
-| **`F6_PROGRAM_VM`** | `T4_DEGREE_HET` / `W4_MULTI` | 65,536 | 0 | **`ACTIVE_DYNAMIC`** | `0.755–0.761` | `True` | **`0.0938, 0.0967, 0.1049`** | `-0.0023/0.0020`, `-0.0020/-0.0034`, `0.0007/-0.0038` |
-| **`F8_PRED_RESIDUAL`** | `T0_LATTICE_2D` / `W2_DORMANT` | 65,536 | 2 | **`ACTIVE_DYNAMIC`** | `0.866–0.871` | `True` | `0.0333, 0.0353, 0.0380` | `-0.0042/-0.0056`, `0.0001/-0.0002`, `0.0008/-0.0012` |
-| **`F3_OSC_PHASE_AMP`** | `T0_LATTICE_2D` / `W1_SHUFFLED` | 65,536 | 3 | **`ACTIVE_DYNAMIC`** | `0.222–0.245` | `True` | `0.0005, 0.0005, 0.0005` | `0.0000/0.0000` |
-| `F1_RD_GRAPH` | `T2_SMALL_WORLD` / `W2_DORMANT` | 65,536 | 2 | `EXTINCTION` | `0.000` | `True` | `0.0046, 0.0046, 0.0046` | `NA` |
-| `F4_RECEPTIVE_ATTR` | `T4_DEGREE_HET` / `W2_DORMANT` | 32,768 | 0 | `EXTINCTION` | `0.000` | `True` | `0.0000, 0.0000, 0.0000` | `NA` |
-| `F7_SIMPLEX_CHEM` | `T5_RECEPTIVE` / `W1_SHUFFLED` | 32,768 | 1 | `EXTINCTION` | `0.000` | `False` | `0.0000, 0.0000, 0.0000` | `NA` |
+1. **B3 Preassigned Reserve vs. Summary Post-Eval Counter Discrepancy Reconciled:**
+   - In `campaign.hpp`, `eval_entry` overwrote `e.small_scale_inconclusive` with the post-eval classification *before* incrementing `b3_inconcl_exec`, causing `campaign_summary.json` to report `18/20` (Wave 1A) and `17/20` (Wave 1B).
+   - Direct trace audit on the preassigned block tags (`B3_*_INCONCLUSIVE_RESERVE`) confirms the true preassigned reserve allocation was **exactly `12/20` (`60% >= 40%` floor) in BOTH Wave 1A and Wave 1B**.
+2. **Scale, Weight & Horizon Clarifications:**
+   - **B4 validation scales:** Wave 1A B4 validated `{32k: 9, 65k: 9, 1M: 6}`; Wave 1B B4 validated `{32k: 9, 65k: 15}` (all 8 Wave 1B manifest finalists had `from_b3_large = false` and validated at `32k/65k`, **not** `1M`). Wave 1B `1M` results were single exploratory B3 runs, not 3-root replicated holdouts.
+   - **4M runs:** All `B3_4M_*` runs used `unit_weights = true` and **half horizon (`150` steps, NOT `300` steps)** — explicitly not a clean fixed-horizon size comparison against `1M`.
+   - **Probe horizons:** `F6` historical probes ran `24` steps vs. `30` steps for continuous families (now explicitly separated; closeout follow-up uses equal time after last pulse `15/24/48` for `F6` and `15/30/60/120/240` for `F5/F2`).
+   - **Repeated B4 seed IDs:** Wave 1A and Wave 1B reused the same `90001+` B4 seed schedule after revision, so Wave 1B B4 is relabeled **exploratory replication**, while the closeout follow-up used genuinely fresh unseen roots (`77001–77004`, `77101–77102`, `88001–88003`).
+   - **Resume semantics:** `--resume` skips already-emitted trace rows without rebuilding in-memory archive state (marked as restart-only, not deterministic mid-campaign archive recovery). Neither Wave 1A nor Wave 1B used `--resume`; both ran uninterrupted to completion.
+   - **Dose-balance denominators:** Wave 1A had `51/552` dose-unbalanced runs (`501` eligible); Wave 1B had `60/552` dose-unbalanced runs (`492` eligible). All reported eligible cue means in `audit_summary.json` use eligible denominators only.
 
 ---
 
-## 4. Artifact & Provenance Manifest
+## 3. Closeout Discriminating Follow-Up Tables (`runs/wave1_closeout/followup_results.json`)
 
-| Artifact | Location | Status | SHA-256 |
-| :--- | :--- | :--- | :--- |
-| Wave 1A summary & B4 manifest | `runs/wave1a/{campaign_summary,b4_frozen_manifest}.json` | Checked in | Committed at `a8e4867` |
-| Wave 1B tests (`17/17 PASS`) | `runs/wave1b_tests.json` | Checked in | Committed at `a8e4867` |
-| Wave 1B summary | `runs/wave1b/campaign_summary.json` | Checked in | `7178e550558c28963e294d2c7c4f15e74fc95e800e6d4d34129bcd422a8d58be` |
-| Wave 1B B4 frozen manifest | `runs/wave1b/b4_frozen_manifest.json` | Checked in | `13aab668d6b745291711dc56524e5a55fc0138539dee4f16ac6887310e7a12df` |
-| Wave 1A raw 552-root JSONL | `/tmp/sc_artifacts/EXP-0012/wave1a_20261205/campaign_trace.jsonl` | Local external | `68c405282a514484d4f413cad90e0738a91641ab03cfb87559e9429244add9b8` |
-| Wave 1B raw 552-root JSONL | `/tmp/sc_artifacts/EXP-0012/wave1b_20261205/campaign_trace.jsonl` | Local external | `907574977b8d37863078e70934e9337de311ec5cbfcd7d2338acd8472800a27b` |
+### 3A. Pristine Frozen F6 Program-Bank Validation (`F6a_FROZEN_MIX`, `hash=4840355618860697114`, `T4_DEGREE_HET`, `d=8`, Equal Time After Last Pulse)
+
+| Scale & Horizon (Fresh Roots) | Arm (`F6a_FROZEN_MIX`, zero reopt) | `act` | `bal` | `cueAB(15)` | `cueAB(24)` | `cueAB(48)` | Shifted Nuisance `nuisAC(24)` | Aggregate `gmean(24)` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `N=65k, H=500` (`4` roots mean) | **`F6_FROZEN_EVOLVED`** | `0.678` | `4/4` | `0.1811` | **`0.1778`** | `0.1742` | `0.1759` | `0.0026` |
+| `N=65k, H=500` (`4` roots mean) | `F6_HAND_MOTIFS` | `0.190` | `4/4` | `0.0577` | `0.0571` | `0.0556` | `0.0529` | `0.0005` |
+| `N=65k, H=500` (`4` roots mean) | `F6_PERTURBED_BANK` (1-mut) | `0.646` | `4/4` | `0.1162` | `0.1163` | `0.1149` | `0.1153` | `0.0015` |
+| `N=65k, H=500` (`4` roots mean) | `F6_RANDOM_BANK` | `0.501` | `4/4` | `0.0001` | `0.0001` | `0.0000` | `0.0000` | `0.0000` |
+| `N=65k, H=500` (`4` roots mean) | `F6_SHUFFLED_WARM` | `0.678` | `4/4` | `0.1744` | `0.1648` | `0.1671` | `0.1630` | `0.0011` |
+| `N=65k, H=1000` (`2` roots mean) | **`F6_FROZEN_EVOLVED`** | `0.677` | `2/2` | `0.1787` | **`0.1785`** | `0.1797` | `0.1756` | `0.0023` |
+| `N=1M, H=300` (`2` roots mean) | **`F6_FROZEN_EVOLVED`** | `0.676` | `2/2` | `0.1783` | **`0.1767`** | `0.1738` | `0.1736` | `0.0017` |
+| `N=1M, H=300` (`2` roots mean) | `F6_HAND_MOTIFS` | `0.190` | `2/2` | `0.0577` | `0.0559` | `0.0560` | `0.0527` | `0.0002` |
+
+### 3B. `F5 fv=2` & `F2 fv=3` Frozen Manifest Trajectories (`N=65k`, Fresh Roots `88001–88003`, Equal Time After Last Pulse)
+
+| Condition | `t=15` (`act 0/A/B`, `cueAB`, `gmean`) | `t=30` (`act 0/A/B`, `cueAB`, `gmean`) | `t=240` (`act 0/A/B`, `cueAB`, `gmean`) | `nuisAC(30)` | Interpretation |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `F5_fv2_W2_NONE` | `0/0.991/0`, `0.9485`, `0.9394` | `0/0.992/0`, `0.9573`, `0.9473` | `0/0.992/0`, `0.9575`, `0.9473` | `0.0000` | Global bistable on/off latch |
+| `F5_fv2_W0_COLD` | `0/0.991/0`, `0.9485`, `0.9394` | `0/0.992/0`, `0.9573`, `0.9473` | `0/0.992/0`, `0.9575`, `0.9473` | `0.0000` | Identical to `W2` (no dormant memory) |
+| `F5_fv2_W2_SHUFFLED_M` | `0/0.991/0`, `0.9485`, `0.9394` | `0/0.992/0`, `0.9573`, `0.9473` | `0/0.992/0`, `0.9575`, `0.9473` | `0.0000` | Identical to `W2` |
+| `F5_fv2_GAIN_ONLY` | `0/0.989/0`, `0.9450`, `0.9322` | `0/0.991/0`, `0.9460`, `0.9326` | `0/0.991/0`, `0.9460`, `0.9327` | `0.0000` | Gain modulation alone is sufficient |
+| `F5_fv2_CUT_M_TO_A` / `CLAMP_M_ZERO` | `0/0.979/0`, `0.7687`, `0.7237` | `0/0.000/0`, `0.0012`, `0.0010` | `0/0.000/0`, `0.0000`, `0.0000` | `0.0000` | Transient only; fails to latch |
+| `F5_fv2_CUT_A_TO_M` | `0/0.956/0`, `0.5528`, `0.4917` | `0/0.000/0`, `0.0000`, `0.0000` | `0/0.000/0`, `0.0000`, `0.0000` | `0.0000` | Reciprocal `a→m` necessary for latch |
+| `F2_fv3_W0_COLD` / `W2_DORMANT` | `0/0.607/0.404`, `0.4297`, `0.2280` | `0/0.760/0.094`, `0.4353`, `0.2947` | `0/0.760/0.094`, `0.4353`, `0.2945` | `0.0000` | Phase-shifted global oscillation |
+| `F2_fv3_W4_MULTI` | `0.10/0.10/0.74`, `0.5276`, `0.3262` | `0.36/0.35/0.60`, `0.4595`, `0.0034` | `0.36/0.35/0.60`, `0.4595`, `0.0034` | `0.4605` | Phase shift of oscillating background |
 
 ---
 
-## 5. Next Smallest Discriminating Experiments (Post-Wave 1 Recommendations)
+## 4. Checked-In Artifact Manifest (All Small-Git Compliant, `<= 65 KiB`)
 
-1. **Cross-Root Frozen Decoder & Spatial/Modular Localization on `F6b_OUTER_EVO` + `F5 fv=2` + `F2 fv=3`:** Wave 1 established strong dose-balanced disjoint-downstream separation (`0.095–0.960`), but matched lesions on `F6` showed distributed redundancy rather than localized causal bottlenecks. Testing modular graphs (`T3_MODULAR`) with bridge lesions and cross-root invariant feature decoders will directly test G2/G3 selective routing.
-2. **Endogenous Credit Assignment Upgrade for `F6c`:** Since `F6b_OUTER_EVO` achieved `84×` over random bank while `F6c_RECIPIENT_FEEDBACK` tied `YOKED`/`SHUFFLED`, the next `F6c` step should test **multi-step predictive-error recipient feedback** (rewarding senders whose messages reduce recipient surprise on recurring temporal motifs) rather than instantaneous sign-alignment heuristics.
-3. **Optional Wave 2 Ultra-Scale (`15M` nodes, separate owner release):** Run exploratory `15M`-node lifetimes (`d=16/32`) for the four preserved regime archetypes (`F5 fv=2`, `F2 fv=3`, `F6b_OUTER_EVO`, `F3 fv=3`) plus small-scale-inconclusive representatives.
+| Artifact | Size | SHA-256 |
+| :--- | ---: | :--- |
+| `runs/wave1a/campaign_trace.jsonl.gz` | 59 KiB | `d77765f277fd47bb303d45376b9347bab45ac0abb36638c2960dc79541544a6e` |
+| `runs/wave1b/campaign_trace.jsonl.gz` | 63 KiB | `0fb3bc057a4dc839371e6dca3df6ce638d94da35281f6614e798ea4f4ad532e0` |
+| `runs/wave1_closeout/audit_summary.json` | 10 KiB | `2b735848e5ddc385a6793eb55991a82e6bc6c0ffbb749b8e76ca65817de5db91` |
+| `runs/wave1_closeout/f6_frozen_bank.json` | 1.6 KiB | `87d281416c00d0a1749ae3740bd869fe881e4a185a2652dd12c470d5cc9ff69b` |
+| `runs/wave1_closeout/followup_results.json` | 58 KiB | `4e6d0448fe3f9b6e3194cfdf6896df8423667faac3c92d3c9eb603cd2f2c001d` |
+| `runs/wave1_closeout/tests.json` | 2.1 KiB | `74f86801102a52f53ef0cf5670d2911449bd499698c9760fdab9a7a7916cb96b` |
+
+---
+
+## 5. Next Scientific Direction (Post-Merge)
+1. **Shift-invariant selectivity in frozen `F6` banks:** Optimize outer-loop program evolution explicitly for `cueAB_out - nuisAC_out` (suppressing chaotic timing/phase sensitivity while preserving active background + stimulus-specific downstream patterns).
+2. **Controlled mechanism composition:** Pair `F3 fv=3` sparse warm activity carrier or `F6` active dynamics with `F5`/`F2` controlled receptive/regenerative primitives one change at a time, before re-testing endogenous predictive-error local credit (`F6c`) or protected `15M`-node exploration.

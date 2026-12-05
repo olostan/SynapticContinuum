@@ -734,9 +734,13 @@ inline F6Metrics run_f6_protocol(const CSRGraph& g, F6Arm arm, uint32_t steps,
                     float mag = std::abs(ckpt.a[i]);
                     if (mag > 0.10f) cands.push_back({i, mag, static_cast<uint32_t>(g.row_ptr[i + 1] - g.row_ptr[i])});
                 }
+                // Deterministic strict weak order using quantized magnitude bins (PI Blocker 3 fix)
                 std::sort(cands.begin(), cands.end(), [](const Cand& x, const Cand& y) {
-                    if (std::abs(x.mag - y.mag) > 0.02f) return x.mag > y.mag;
-                    return x.deg > y.deg;
+                    int bx = static_cast<int>(x.mag * 50.0f);
+                    int by = static_cast<int>(y.mag * 50.0f);
+                    if (bx != by) return bx > by;
+                    if (x.deg != y.deg) return x.deg > y.deg;
+                    return x.id < y.id;
                 });
                 uint32_t pairs = std::min(K, static_cast<uint32_t>(cands.size() / 2));
                 res.pheno.lesion_matched_count = pairs;

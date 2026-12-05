@@ -3,9 +3,10 @@ experiment_id: EXP-0012
 slug: regenerative-computational-media
 issue: "https://github.com/olostan/SynapticContinuum/issues/38"
 pr: "https://github.com/olostan/SynapticContinuum/pull/39"
-status: READY_FOR_SCIENTIFIC_REVIEW
+status: READY_TO_MERGE
 full_campaign_authorized: true
 wave1_completed: true
+closeout_audit_completed: true
 
 provenance:
   branch: experiment/exp-0012-regenerative-computational-media
@@ -29,6 +30,9 @@ wave1_execution:
   authorized_nominal_min: 75
   authorized_hard_cap_min: 90
   total_wall_min: 10.81
+  schedule_exhausted_uninterrupted: true
+  resume_used: false
+  resume_limitation_note: "CLI --resume skips completed trace lines without rebuilding archive state; neither Wave 1A nor Wave 1B used --resume."
   total_roots_executed: 1104
   peak_rss_mib: 2167.2
   swap_delta_mib: 0.0
@@ -36,40 +40,51 @@ wave1_execution:
     launch_commit: 557d047267194458c5b23ee69332ca9ba7fbf2a4
     roots: 552
     wall_sec: 327.70
-    b1_exec: 108
-    b2_adaptive_exec: 200
-    b2_random_matched_exec: 200
-    b3_large_exec: 20
-    b3_inconclusive_reserved: 18
-    b3_4m_exec: 4
-    b4_holdout_exec: 24
-    external_trace: /tmp/sc_artifacts/EXP-0012/wave1a_20261205/campaign_trace.jsonl
-    external_trace_sha256: 68c405282a514484d4f413cad90e0738a91641ab03cfb87559e9429244add9b8
+    b3_preassigned_inconclusive_reserve: "12/20"
+    b3_4m_steps: 150
+    b3_4m_unit_weights: true
+    dose_unbalanced_roots: 51
+    checked_in_trace_gz: runs/wave1a/campaign_trace.jsonl.gz
+    checked_in_trace_gz_sha256: d77765f277fd47bb303d45376b9347bab45ac0abb36638c2960dc79541544a6e
   wave1b:
     launch_commit: a8e4867f62741ea1f423520fca08af5d7d7c1bee
     structural_revision: "v4/fv=3 (F1 graph-excitable, F2 degree-scaled coincidence, F3 subcritical Hopf, F7 Michaelis-Menten, F6 matched causal lesion)"
-    tests_passed: "17/17"
     roots: 552
     wall_sec: 320.64
-    b2_adaptive_only_mean_score: 0.6696
-    b2_random_matched_only_mean_score: 0.1784
-    b2_adaptive_active_dynamic_count: 139
-    b2_random_active_dynamic_count: 26
-    f6b_outer_evo_mean_cue: 0.0506
-    f6_random_bank_mean_cue: 0.0006
-    f6c_recipient_fb_mean_cue: 0.0057
-    f6_yoked_mean_cue: 0.0062
-    b4_best_dose_balanced_cue: 0.9577
-    external_trace: /tmp/sc_artifacts/EXP-0012/wave1b_20261205/campaign_trace.jsonl
-    external_trace_sha256: 907574977b8d37863078e70934e9337de311ec5cbfcd7d2338acd8472800a27b
-    checked_in_artifacts:
-      - path: runs/wave1b/campaign_summary.json
-        sha256: 7178e550558c28963e294d2c7c4f15e74fc95e800e6d4d34129bcd422a8d58be
-      - path: runs/wave1b/b4_frozen_manifest.json
-        sha256: 13aab668d6b745291711dc56524e5a55fc0138539dee4f16ac6887310e7a12df
+    b3_preassigned_inconclusive_reserve: "12/20"
+    b3_4m_steps: 150
+    b3_4m_unit_weights: true
+    b4_reoptimized_f6_caveat: "Historical Wave 1A/1B B3/B4 F6 runs reoptimized per graph via F6b_OUTER_EVO; pristine frozen-bank validation performed in closeout_followup."
+    b4_scales: {32768: 9, 65536: 15}
+    dose_unbalanced_roots: 60
+    checked_in_trace_gz: runs/wave1b/campaign_trace.jsonl.gz
+    checked_in_trace_gz_sha256: 0fb3bc057a4dc839371e6dca3df6ce638d94da35281f6614e798ea4f4ad532e0
+
+closeout_followup:
+  authorized_wall_min: 10
+  actual_wall_sec: 32.52
+  peak_rss_mib: 171.77
+  tests_passed: "17/17"
+  f6_frozen_bank_hash: 4840355618860697114
+  f6_frozen_65k_mean_cueAB_24: 0.1778
+  f6_frozen_65k_mean_nuisAC_24: 0.1759
+  f6_frozen_1m_mean_cueAB_24: 0.1767
+  f6_frozen_1m_mean_nuisAC_24: 0.1736
+  f6_verdict: "High-sensitivity chaotic active-dynamic propagator (3.1x hand motifs, 75x global-mean diff, scales cleanly to 1M), NOT shift-invariant temporal classifier (nuisAC ≈ cueAB)."
+  f5_fv2_verdict: "Global on/off bistable saturation latch (W0_COLD == W2_DORMANT == W2_SHUFFLED_M, gmean_diff=0.9473 vs cueAB=0.9575); reciprocal a<->m gain feedback causally necessary for latch persistence (GAIN_ONLY sufficient)."
+  f2_fv3_verdict: "Phase-shifted global network oscillation (period ~105-120 steps, W0_COLD == W2_DORMANT)."
+  artifacts:
+    - path: scripts/audit_wave1.py
+    - path: runs/wave1_closeout/audit_summary.json
+      sha256: 2b735848e5ddc385a6793eb55991a82e6bc6c0ffbb749b8e76ca65817de5db91
+    - path: runs/wave1_closeout/f6_frozen_bank.json
+      sha256: 87d281416c00d0a1749ae3740bd869fe881e4a185a2652dd12c470d5cc9ff69b
+    - path: runs/wave1_closeout/followup_results.json
+      sha256: 4e6d0448fe3f9b6e3194cfdf6896df8423667faac3c92d3c9eb603cd2f2c001d
+    - path: runs/wave1_closeout/tests.json
+      sha256: 74f86801102a52f53ef0cf5670d2911449bd499698c9760fdab9a7a7916cb96b
 
 wave2_ultrascale:
   requires_separate_owner_release: true
   target_nodes: 15000000
   target_degrees: [16, 32]
-  include_exploratory_representatives: true

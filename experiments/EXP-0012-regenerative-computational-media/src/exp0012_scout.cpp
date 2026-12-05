@@ -4,6 +4,7 @@
 #include "laws.hpp"
 #include "f6_vm.hpp"
 #include "campaign.hpp"
+#include "closeout.hpp"
 #include "metal_bench.hpp"
 
 #include <iostream>
@@ -478,6 +479,7 @@ int main(int argc, char** argv) {
     if (mode == "tests") return run_tests(num_threads, out_json);
     if (mode == "scale_contrast") return run_scale_contrast(num_threads, out_json);
     if (mode == "profile") return run_profile(num_threads, out_json);
+    if (mode == "closeout_followup") return run_closeout_followup(num_threads, out_json.empty() ? "runs/wave1_closeout" : out_json);
     if (mode == "campaign") {
         CampaignConfig cc;
         cc.preflight_mode = preflight;
