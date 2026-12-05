@@ -2,16 +2,23 @@ schema_version: 1
 experiment: EXP-0010
 work_package: WP04-KC
 title: Knowledge Compilation into Native SynapticContinuum Computational Structures
-status: completed_audited_ready_for_scientific_review_mixed_negative_primary_gate
+status: completed_audited_ready_to_merge_mixed_inconclusive_competence_and_primary_gates_failed
 launch_commit: ffb6267ee1f57c4ca39b4725479da731e513e0bf
 launch_git_dirty: false
 run_id: wp04_kc_20261205_032626
 actual_wall_minutes: 4.74
 actual_peak_metal_gb: 14.611
+arf_compile_episode_evals: 44804480
+gru_compile_episode_evals: 6400640
 raw_jsonl_rows: 15360
+raw_jsonl_sha256: "08be3afeb8a6ee3d05f2d33c88e6516cb3aa4ea51554905bbd9f683f0575ae6a"
+raw_jsonl_scope: "15,360 intact eval rows only; lesion & reversal raw rows not logged"
+offline_audit_script: src/wp04_kc_audit.py
 offline_audit_artifact: results/wp04_kc_raw_audit.json
 pilot_summary_artifact: results/wp04_kc_pilot_summary.json
-selected_backend: CPP_10jobs_1t (native C++20 libwp04_kc_arf.dylib) + CPP_8t (A7 GRU)
+cpp_benchmark_artifact: results/wp04_kc_cpp_benchmark.json
+selected_backend: "CPP_10jobs_1t (native C++20 libwp04_kc_arf.dylib) + CPP_8t (A7 GRU)"
+unit_tests_passing: "33/33"
 branch: experiment/exp-0010-wp04-kc
 main_commit_basis: af214c8021f01d79dfe1df11c5233b91371f1410
 track_b_preserved: true
@@ -35,83 +42,80 @@ teacher_compile_only:
   resolved_layer_indices: [16, 32, 47, 57]
   compile_only_pca_proj_dim: 16
   runtime_teacher_allowed: false
-  model_switch_path: "Replace TeacherAdapter to regenerate kc_evidence_bundle_v1; compiler and native runtime remain unchanged."
+  actual_compile_128_acc: 0.796875
+  actual_dev_64_acc: 0.765625
+  prespecified_dev_gate: 0.80
+  teacher_competence_gate_passed: false
+  protocol_deviation: "Runner proceeded despite 49/64 (76.5625%) < 80% dev gate; teacher-inheritance comparisons classified exploratory/inconclusive."
+  matched_32ep_no_rules_ablation:
+    compile_32_with_rules: 0.8438
+    compile_32_no_rules: 0.5000
+    dev_32_with_rules: 0.8438
+    dev_32_no_rules: 0.5000
+    paired_delta_pp: 34.38
 
 evidence_contract:
   schema_version: kc_evidence_bundle_v1
   epistemic_tags:
     - observed_environment_offline_eval_only
     - teacher_behavioral_association
-    - teacher_internal_trajectory_compile_only_pca
-    - observational_counterfactual_contrast
-  preflight_bundle_bytes: 26606
-  preflight_bundle_sha256: "9773590d39c0c5ea2921f456ee8659e43c2fa6a2f08f66a3e66999cd134406fe"
-  preflight_recon_rel_l2: 0.12981
-  projected_pilot_bundle_bytes_max: 250000
+    - teacher_depth_profile_compile_only_pca
+    - input_counterfactual_contrast
+  pilot_bundle_total_bytes: 114390
+  pilot_tensors_bytes: 97814
+  pilot_tensors_sha256: "3c27ac7cfbb388d971e5b76e5f05d2059d813f076fc0282f4f784d4f9d5c5cec"
+  pilot_manifest_bytes: 16576
+  pilot_manifest_sha256: "166673fc66eabc7a6f5da3a5170382b706dfe4a9b6fb9a5df334c9a2b05a5b19"
+  pilot_recon_rel_l2: 0.24042
+  pca_basis_means_persisted: false
 
 native_substrate:
-  name: AsynchronousReceptiveField
-  implementation: src/wp04_kc_substrate.py
+  name: AsynchronousReceptiveField_DiscreteTimeProxy
+  implementation_ref: src/wp04_kc_substrate.py
+  implementation_cpp20: src/native/wp04_kc_arf.hpp
   artifact_schema: sc_compiled_artifact_v1
-  capacity_grid:
-    primary: {num_units: 16, state_dim: 8, sig_dim: 8, top_k_receptive: 4, param_count: 4116}
-    secondary_optional: {num_units: 24, state_dim: 8, sig_dim: 8, top_k_receptive: 4, param_count: 6172}
-  online_adaptation: unit_local_three_factor_eligibility_zero_backprop_zero_teacher
-  teacher_free_verifier: src/wp04_kc_runtime_verify.py
-  preflight_artifact_bytes: 17758
-  preflight_artifact_sha256: "5d35aac3ec78343b163a7481082bc905f6d8f8b0e50c44238c767ab282e09c38"
+  capacity: {num_units: 16, state_dim: 8, sig_dim: 8, top_k_receptive: 4, param_count: 4116}
+  gru_capacity: {hidden_dim: 29, param_count: 4122}
+  online_adaptation: global_discrepancy_plus_unit_local_eligibility_zero_backprop_zero_teacher
+  teacher_free_verifiers: [src/wp04_kc_runtime_verify.py, build/wp04_kc_cli]
+  certified_artifacts_scope: "7 seed101 ARF directories (~35.5 KB each); 28 other ARF seeds & 5 GRU models not serialized/certified; C++ CLI checks fixed config, binary size & synthetic probe twice (not full runtime conformance)."
 
 task:
   name: HiddenMechanismCausalRelay_HMCR
   generator: src/wp04_kc_task.py
-  dataset_sha256: "5b9e06d0c17dfa7dbf19ee47975c7a4da80e6090e0f131c96ac8dc44b87867a6"
+  dataset_sha256: "18b5d25296fc65766b32f24f64fccc0ee65c014b9840604eb2bcbf2f1c94ab60"
   num_classes: 4
   exact_class_balance: [0.25, 0.25, 0.25, 0.25]
   sensory_encoding: generic_orthogonal_16d_shared_all_arms
   splits:
-    compile_train: {families: 8, episodes: 128, idle_steps: [0, 2, 4]}
-    dev_val: {families: 4, episodes: 96, idle_steps: [0, 2, 4]}
-    holdout_id: {families: 4, episodes: 64, idle_steps: [0, 2, 4]}
-    holdout_comp_ood: {families: 4, episodes: 96, idle_steps: [0, 4, 8], disjoint_combinations: 8}
-    holdout_reversal: {families: 4, episodes: 96, flipped_states: 2, invariant_states: 22}
+    compile_train: {families: 8, episodes: 128, combinations: 16, idle_steps: [0, 2, 4]}
+    dev_val: {families: 4, episodes: 64, combinations: 16, ood_combinations: 0, idle_steps: [0, 2, 4]}
+    holdout_id: {families: 4, episodes: 64, combinations: 16, idle_steps: [0, 2, 4]}
+    holdout_id_long: {families: 4, episodes: 64, combinations: 16, idle_steps: [8]}
+    holdout_comp_ood: {families: 4, episodes: 96, disjoint_combinations: 8, idle_steps: [0, 4, 8]}
+    reversal_adapt: {families: 2, episodes: 144, passes: 3, feedback_steps_per_seed: 432}
+    reversal_test_pre: {families: 2, episodes: 144, reversed: false}
+    reversal_test_post: {families: 2, episodes: 144, reversed: true, affected: 12, unaffected: 132}
 
 arms:
   - A0_analytic_oracle_fsm
   - A1_native_scratch
   - A2_distill_behavior
-  - A3_compile_trajectory
-  - A4_compile_causal_only
-  - A5_compile_full
-  - A6_shuffled_teacher_control
-  - A7_conventional_gru_baseline
+  - A3_compile_depth_geometry
+  - A4_compile_counterfactual
+  - A5_compile_combined
+  - A6b_aligned_beh_shuf_aux
+  - A6a_full_shuffle
+  - A7_trained_gru
+  - A8_pooled_shortcut
 
-stage_gates:
-  preflight:
-    cap_minutes: 10
-    actual_wall_seconds: 40.38
-    actual_peak_metal_gb: 14.565
-    holdout_touched: false
-    teacher_disc_compile_acc: 0.8438
-    teacher_disc_dev_acc: 0.8750
-    teacher_global_top1_match_rate: 1.000
-    teacher_mean_restricted_mass: 0.999
-    teacher_free_runtime_certified: true
-    determinism_max_abs_diff: 0.0
-  pilot_proposed:
-    compute_minutes_max: 60
-    wall_minutes_max: 90
-    projected_compute_minutes_scalar_P0: 50.86
-    projected_compute_minutes_cpu_parallel_P3: 3.11
-    projected_compute_minutes_mlx_gpu_P4: 2.76
-    recommended_compile_backend: P3_vec_parallel_jobs_10w_exact_cpu_or_P4_mlx_gpu_for_larger_budget
-    teacher_batch_size_decision: 1  # B=2 gave only 1.09x speedup with 0.125 logit / 1.0 resid diff
-    perf_profile_artifact: results/wp04_kc_perf_profile.json
-    seeds: [101, 102, 103, 104, 105]
-    external_artifact_root: "~/c3f_artifacts/exp0010_wp04_kc/"
-    teacher_competence_gate_dev_min: 0.80
-    positive_signal_gate_pp_min: 5.0
-    unaffected_retention_drop_pp_max: 5.0
-  scale_up_conditional:
-    wall_hours_range: [6, 8]
-    requires_pilot_gate_pass: true
-    requires_owner_pi_approval: true
+pilot_execution:
+  generations: 400
+  pop_size: 24
+  seeds: [101, 102, 103, 104, 105]
+  compute_minutes_cap: 60
+  wall_minutes_cap: 90
+  watchdog_enforced: false
+  midrun_checkpoint_resume: false
+  primary_gate_passed: false
+  scale_up_authorized: false
