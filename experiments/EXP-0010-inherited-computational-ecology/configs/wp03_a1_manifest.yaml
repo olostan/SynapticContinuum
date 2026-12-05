@@ -44,7 +44,7 @@ source_hashes:
 dataset:
   generator: src/wp03_a1_dataset.py
   sha256_v1_preflight: "2154fa4c3285b7d901745607bd135f2ae95626bb3595d2d40e993c09b9d55700"
-  sha256_v2_launch: "d8c4f8afbb12544ef02a5d904b7ef0823426367577667028191e9567fb5e4bc3"
+  sha256_v2_launch: "d8c4f8afbb12544e7de897578e048efe8592badbe5838a5e4f95de9400508225"
   amendment_note: "v2 tightened ambiguous barrier phrasing across all splits via semantic review before confirmation"
   frozen_selections:
     H_F_L47: [17, 3, 4, 5, 0, 16, 12, 14]
