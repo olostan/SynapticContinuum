@@ -1,0 +1,103 @@
+schema_version: 1
+experiment: EXP-0010
+work_package: WP04-KC
+title: Knowledge Compilation into Native SynapticContinuum Computational Structures
+status: ready_for_design_review_preflight_complete
+branch: experiment/exp-0010-wp04-kc
+main_commit_basis: af214c8021f01d79dfe1df11c5233b91371f1410
+track_b_preserved: true
+
+host:
+  platform: Apple_M5_Pro_64GB
+  mlx_version: "0.32.4"
+  mlx_lm_version: "0.32.2"
+  batch_size: 1
+  concurrent_heavy_workloads_max: 1
+  cached_models_only: true
+  downloads_allowed: false
+  deletions_allowed: false
+
+teacher_compile_only:
+  adapter: src/wp04_kc_evidence.py:MLXTeacherAdapter
+  alias: qwen3_5_27b_4bit
+  cache_dir: models--mlx-community--Qwen3.5-27B-4bit
+  snapshot_id: 45797d2985a12c55e6473686e9ea91b95e959553
+  depth_quantiles: [0.25, 0.50, 0.75, 0.90]
+  resolved_layer_indices: [16, 32, 47, 57]
+  compile_only_pca_proj_dim: 16
+  runtime_teacher_allowed: false
+  model_switch_path: "Replace TeacherAdapter to regenerate kc_evidence_bundle_v1; compiler and native runtime remain unchanged."
+
+evidence_contract:
+  schema_version: kc_evidence_bundle_v1
+  epistemic_tags:
+    - observed_environment_offline_eval_only
+    - teacher_behavioral_association
+    - teacher_internal_trajectory_compile_only_pca
+    - observational_counterfactual_contrast
+  preflight_bundle_bytes: 26606
+  preflight_bundle_sha256: "9773590d39c0c5ea2921f456ee8659e43c2fa6a2f08f66a3e66999cd134406fe"
+  preflight_recon_rel_l2: 0.12981
+  projected_pilot_bundle_bytes_max: 250000
+
+native_substrate:
+  name: AsynchronousReceptiveField
+  implementation: src/wp04_kc_substrate.py
+  artifact_schema: sc_compiled_artifact_v1
+  capacity_grid:
+    primary: {num_units: 16, state_dim: 8, sig_dim: 8, top_k_receptive: 4, param_count: 4116}
+    secondary_optional: {num_units: 24, state_dim: 8, sig_dim: 8, top_k_receptive: 4, param_count: 6172}
+  online_adaptation: unit_local_three_factor_eligibility_zero_backprop_zero_teacher
+  teacher_free_verifier: src/wp04_kc_runtime_verify.py
+  preflight_artifact_bytes: 17758
+  preflight_artifact_sha256: "5d35aac3ec78343b163a7481082bc905f6d8f8b0e50c44238c767ab282e09c38"
+
+task:
+  name: HiddenMechanismCausalRelay_HMCR
+  generator: src/wp04_kc_task.py
+  dataset_sha256: "5b9e06d0c17dfa7dbf19ee47975c7a4da80e6090e0f131c96ac8dc44b87867a6"
+  num_classes: 4
+  exact_class_balance: [0.25, 0.25, 0.25, 0.25]
+  sensory_encoding: generic_orthogonal_16d_shared_all_arms
+  splits:
+    compile_train: {families: 8, episodes: 128, idle_steps: [0, 2, 4]}
+    dev_val: {families: 4, episodes: 96, idle_steps: [0, 2, 4]}
+    holdout_id: {families: 4, episodes: 64, idle_steps: [0, 2, 4]}
+    holdout_comp_ood: {families: 4, episodes: 96, idle_steps: [0, 4, 8], disjoint_combinations: 8}
+    holdout_reversal: {families: 4, episodes: 96, flipped_states: 2, invariant_states: 22}
+
+arms:
+  - A0_analytic_oracle_fsm
+  - A1_native_scratch
+  - A2_distill_behavior
+  - A3_compile_trajectory
+  - A4_compile_causal_only
+  - A5_compile_full
+  - A6_shuffled_teacher_control
+  - A7_conventional_gru_baseline
+
+stage_gates:
+  preflight:
+    cap_minutes: 10
+    actual_wall_seconds: 40.38
+    actual_peak_metal_gb: 14.565
+    holdout_touched: false
+    teacher_disc_compile_acc: 0.8438
+    teacher_disc_dev_acc: 0.8750
+    teacher_global_top1_match_rate: 1.000
+    teacher_mean_restricted_mass: 0.999
+    teacher_free_runtime_certified: true
+    determinism_max_abs_diff: 0.0
+  pilot_proposed:
+    compute_minutes_max: 60
+    wall_minutes_max: 90
+    projected_compute_minutes: 50.86
+    seeds: [101, 102, 103, 104, 105]
+    external_artifact_root: "~/c3f_artifacts/exp0010_wp04_kc/"
+    teacher_competence_gate_dev_min: 0.80
+    positive_signal_gate_pp_min: 5.0
+    unaffected_retention_drop_pp_max: 5.0
+  scale_up_conditional:
+    wall_hours_range: [6, 8]
+    requires_pilot_gate_pass: true
+    requires_owner_pi_approval: true
