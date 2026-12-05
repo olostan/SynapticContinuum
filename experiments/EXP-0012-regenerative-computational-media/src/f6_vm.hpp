@@ -573,12 +573,15 @@ inline bool step_f6_one(const CSRGraph& g, F6State& st, F6Arm arm, uint32_t step
 
 inline F6Metrics run_f6_protocol(const CSRGraph& g, F6Arm arm, uint32_t steps,
                                  uint64_t seed, uint32_t num_threads,
-                                 const YokedSchedule* yoked_sched = nullptr) {
+                                 const YokedSchedule* yoked_sched = nullptr,
+                                 const std::vector<Program>* initial_bank = nullptr,
+                                 std::vector<Program>* out_final_bank = nullptr,
+                                 Watchdog* wd = nullptr) {
     double t0 = now_sec();
     F6Metrics res;
     const uint32_t N = g.N;
     F6State st;
-    init_f6_state(st, N, arm, seed);
+    init_f6_state(st, N, arm, seed, initial_bank);
 
     // F6b_OUTER_EVO: FULL state reset per candidate bank + evaluation on DISJOINT validation root (PI §3 fix)
     if (arm == F6Arm::F6b_OUTER_EVO) {
@@ -621,6 +624,12 @@ inline F6Metrics run_f6_protocol(const CSRGraph& g, F6Arm arm, uint32_t steps,
     F6State ckpt;
 
     for (uint32_t t = 0; t < steps; ++t) {
+        if (wd && (t % 8 == 0) && !wd->check()) {
+            res.pheno.aborted_watchdog = true;
+            res.pheno.exit_reason = wd->tripped_rss ? "RSS_CAP_ABORT" : "WALL_CAP_ABORT";
+            res.pheno.wall_sec = now_sec() - t0;
+            return res;
+        }
         if (t == mid_step) {
             uint32_t act = 0;
             for (float v : st.a) if (std::abs(v) > 0.10f) ++act;
@@ -632,6 +641,7 @@ inline F6Metrics run_f6_protocol(const CSRGraph& g, F6Arm arm, uint32_t steps,
         bool ok = step_f6_one(g, st, arm, t, num_threads, res, yoked_sched, frozen);
         if (!ok) {
             res.pheno.finite_ok = false;
+            res.pheno.exit_reason = "NUMERIC_FAIL";
             break;
         }
         if (t >= steps - 10) {
@@ -641,6 +651,7 @@ inline F6Metrics run_f6_protocol(const CSRGraph& g, F6Arm arm, uint32_t steps,
             ++delta_cnt;
         }
     }
+    if (out_final_bank) *out_final_bank = st.bank;
 
     double sum = 0.0, sum2 = 0.0;
     uint32_t act = 0, quiet = 0;
@@ -671,9 +682,14 @@ inline F6Metrics run_f6_protocol(const CSRGraph& g, F6Arm arm, uint32_t steps,
                 if ((cue_mode == 1 && (t == 0 || t == 1)) || (cue_mode == 2 && (t == 0 || t == 3))) {
                     for (uint32_t idx : pm.port_in) {
                         float before = cur.a[idx];
-                        cur.a[idx] = std::clamp(cur.a[idx] + 0.45f, -1.0f, 1.0f);
+                        cur.a[idx] = std::clamp(cur.a[idx] + 0.28f, -1.0f, 1.0f);
                         dose_out += std::abs(cur.a[idx] - before);
                     }
+                }
+                if (wd && (t % 8 == 0) && !wd->check()) {
+                    res.pheno.aborted_watchdog = true;
+                    res.pheno.exit_reason = wd->tripped_rss ? "RSS_CAP_ABORT" : "WALL_CAP_ABORT";
+                    return false;
                 }
                 if (!step_f6_one(g, cur, F6Arm::F6a_FROZEN_MIX, t, num_threads, res, nullptr, true)) {
                     return false;
@@ -687,9 +703,9 @@ inline F6Metrics run_f6_protocol(const CSRGraph& g, F6Arm arm, uint32_t steps,
         bool okp = run_f6_branch(0, d0, a0) &&
                    run_f6_branch(1, res.pheno.realized_dose_A, aA) &&
                    run_f6_branch(2, res.pheno.realized_dose_B, aB);
-        if (!okp) {
+        if (!okp && !res.pheno.aborted_watchdog) {
             res.pheno.probe_finite_ok = false;
-        } else {
+        } else if (okp) {
             auto mask_rms = [&](const std::vector<float>& x, const std::vector<float>& y) {
                 double acc = 0.0;
                 for (uint32_t idx : pm.port_out) {
@@ -702,6 +718,8 @@ inline F6Metrics run_f6_protocol(const CSRGraph& g, F6Arm arm, uint32_t steps,
             res.pheno.cue0_out_l2_t30 = mask_rms(aA, a0);
             res.pheno.dose_rel_diff = std::abs(res.pheno.realized_dose_A - res.pheno.realized_dose_B) /
                                       std::max(1e-6, 0.5 * (res.pheno.realized_dose_A + res.pheno.realized_dose_B));
+            res.pheno.dose_balanced = (res.pheno.dose_rel_diff <= kDoseRelTolerance) && (res.pheno.realized_dose_A > 1e-4);
+            res.pheno.selectivity_eligible = res.pheno.valid_dynamics() && res.pheno.probe_finite_ok && res.pheno.dose_balanced;
         }
     }
 

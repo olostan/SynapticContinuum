@@ -450,21 +450,29 @@ int run_profile(uint32_t num_threads, const std::string& out_json) {
 int main(int argc, char** argv) {
     std::string mode = "tests";
     std::string out_json = "";
-    std::string trace_jsonl = "runs/wp00_preflight/campaign_trace.jsonl";
+    std::string trace_jsonl = "runs/wp00_release_check/campaign_trace.jsonl";
+    std::string b4_manifest = "runs/wp00_release_check/b4_frozen_manifest.json";
+    std::string artifact_dir = "";
     uint32_t num_threads = default_num_threads();
-    double wall_cap = 120.0;
+    double nominal_wall = -1.0;
+    double hard_wall = -1.0;
     double rss_cap_gib = 40.0;
     bool preflight = true;
+    bool resume = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--mode" && i + 1 < argc) mode = argv[++i];
         else if (arg == "--out" && i + 1 < argc) out_json = argv[++i];
         else if (arg == "--trace" && i + 1 < argc) trace_jsonl = argv[++i];
+        else if (arg == "--b4_manifest" && i + 1 < argc) b4_manifest = argv[++i];
+        else if (arg == "--artifact_dir" && i + 1 < argc) artifact_dir = argv[++i];
         else if (arg == "--threads" && i + 1 < argc) num_threads = static_cast<uint32_t>(std::stoi(argv[++i]));
-        else if (arg == "--wall_cap_sec" && i + 1 < argc) wall_cap = std::stod(argv[++i]);
+        else if (arg == "--wall_cap_sec" && i + 1 < argc) nominal_wall = std::stod(argv[++i]);
+        else if (arg == "--hard_cap_sec" && i + 1 < argc) hard_wall = std::stod(argv[++i]);
         else if (arg == "--rss_cap_gib" && i + 1 < argc) rss_cap_gib = std::stod(argv[++i]);
         else if (arg == "--full_wave1") preflight = false;
+        else if (arg == "--resume") resume = true;
     }
 
     if (mode == "tests") return run_tests(num_threads, out_json);
@@ -473,11 +481,16 @@ int main(int argc, char** argv) {
     if (mode == "campaign") {
         CampaignConfig cc;
         cc.preflight_mode = preflight;
-        cc.wall_cap_sec = wall_cap;
+        // Fix --full_wave1 default wall_cap to 4500s nominal / 5400s hard cap (PI #3)
+        cc.nominal_wall_sec = (nominal_wall > 0.0) ? nominal_wall : (preflight ? 45.0 : 4500.0);
+        cc.hard_wall_sec = (hard_wall > 0.0) ? hard_wall : (preflight ? 60.0 : 5400.0);
         cc.rss_cap_bytes = static_cast<uint64_t>(rss_cap_gib * 1024.0 * 1024.0 * 1024.0);
         cc.num_threads = num_threads;
         cc.trace_jsonl_path = trace_jsonl;
-        cc.summary_json_path = out_json.empty() ? "runs/wp00_preflight/campaign_summary.json" : out_json;
+        cc.summary_json_path = out_json.empty() ? "runs/wp00_release_check/campaign_summary.json" : out_json;
+        cc.b4_manifest_path = b4_manifest;
+        cc.artifact_dir = artifact_dir;
+        cc.resume = resume;
         return run_adaptive_campaign(cc);
     }
 

@@ -1,0 +1,9 @@
+{
+  "frozen_at_elapsed_sec": 0.93721358,
+  "finalists": [
+    {"rank":1,"family":"F6_PROGRAM_VM","topology":"T4_DEGREE_HET","warm":"W4_MULTI_INTERACT","relevant_N":65536,"deg":8,"formula_variant":0,"p0":0,"p1":0,"p2":0,"p3":0,"config_hash":4636180066817604712,"discovery_score":0.88901361,"from_b3_large":true},
+    {"rank":2,"family":"F3_OSC_PHASE_AMP","topology":"T3_MODULAR","warm":"W4_MULTI_INTERACT","relevant_N":65536,"deg":8,"formula_variant":0,"p0":0.3920345,"p1":0.37969595,"p2":0.63597894,"p3":0.077552222,"config_hash":11899851933646890902,"discovery_score":0.59005443,"from_b3_large":true},
+    {"rank":3,"family":"F4_RECEPTIVE_ATTR","topology":"T4_DEGREE_HET","warm":"W2_DORMANT_ORG","relevant_N":4096,"deg":16,"formula_variant":0,"p0":0.75,"p1":0.18000001,"p2":0.62,"p3":0.44999999,"config_hash":14979539741770634579,"discovery_score":0.2,"from_b3_large":false},
+    {"rank":4,"family":"F2_EXCITABLE_AUT","topology":"T3_MODULAR","warm":"W4_MULTI_INTERACT","relevant_N":65536,"deg":8,"formula_variant":1,"p0":0.1,"p1":0.18000001,"p2":0.64999998,"p3":0.75,"config_hash":2564796618233596952,"discovery_score":0.030066081,"from_b3_large":true}
+  ]
+}

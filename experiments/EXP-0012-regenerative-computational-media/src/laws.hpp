@@ -32,33 +32,35 @@ inline const char* law_name(LawFamily f) {
     return "UNKNOWN";
 }
 
-// Versioned, mutable runtime law parameters (PI §5: real searchable parameter space)
+// Versioned, mutable runtime law parameters + structural formula variants (PI #1 & #5)
+// formula_variant: 0 = standard, 1 = coincidence/multiplicative-gated, 2 = divisive-inhibition/adaptive-threshold
 struct LawParams {
-    uint32_t version = 2;
-    float p0 = 0.0f; // primary gain / reaction rate / coupling
-    float p1 = 0.0f; // threshold / decay / phase lag
-    float p2 = 0.0f; // recovery / diffusion / retention
-    float p3 = 0.0f; // inhibition / modulation scale / sparsity tau
+    uint32_t version = 3;
+    uint32_t formula_variant = 0;
+    float p0 = 0.0f;
+    float p1 = 0.0f;
+    float p2 = 0.0f;
+    float p3 = 0.0f;
 
     uint64_t config_hash(LawFamily fam) const {
-        struct Key { uint32_t f; uint32_t v; float a, b, c, d; } k{
-            static_cast<uint32_t>(fam), version, p0, p1, p2, p3
+        struct Key { uint32_t f; uint32_t v; uint32_t fv; float a, b, c, d; } k{
+            static_cast<uint32_t>(fam), version, formula_variant, p0, p1, p2, p3
         };
         return fnv1a_64(&k, sizeof(k));
     }
 };
 
-inline LawParams default_law_params(LawFamily fam) {
+inline LawParams default_law_params(LawFamily fam, uint32_t fv = 0) {
     switch (fam) {
-        case LawFamily::F0_DIFFUSE:       return {2, 0.94f, 0.18f, 0.95f, 0.00f}; // decay, diff, r_decay, unused
-        case LawFamily::F1_RD_GRAPH:      return {2, 14.0f, 0.07f, 0.85f, 0.45f}; // k_exc, b_th, D_lap, k_rec
-        case LawFamily::F2_EXCITABLE_AUT: return {2, 0.10f, 0.18f, 0.65f, 0.75f}; // net_th, r_dec, inh_w, base_amp
-        case LawFamily::F3_OSC_PHASE_AMP: return {2, 0.35f, 0.45f, 0.55f, 0.10f}; // mu, alpha_lag, K_coup, dt
-        case LawFamily::F4_RECEPTIVE_ATTR:return {2, 0.75f, 0.18f, 0.62f, 0.45f}; // in_gain, match_th, retain, r_inh
-        case LawFamily::F5_MODULATORY:    return {2, 2.20f, 0.12f, 0.58f, 1.60f}; // base_gain, base_th, retain, mod_gain
-        case LawFamily::F7_SIMPLEX_CHEM:  return {2, 1.55f, 0.20f, 0.12f, 0.22f}; // k_auto, k_decay, k_regen, flux_x1
-        case LawFamily::F8_PRED_RESIDUAL: return {2, 2.40f, 0.035f, 0.92f, 0.22f}; // gain, tau, z_retain, z_lr
-        default:                          return {2, 1.0f, 0.1f, 0.5f, 0.2f};
+        case LawFamily::F0_DIFFUSE:       return {3, fv % 3, 0.94f, 0.18f, 0.95f, 0.00f};
+        case LawFamily::F1_RD_GRAPH:      return {3, fv % 3, 14.0f, 0.07f, 0.85f, 0.45f};
+        case LawFamily::F2_EXCITABLE_AUT: return {3, fv % 3, 0.10f, 0.18f, 0.65f, 0.75f};
+        case LawFamily::F3_OSC_PHASE_AMP: return {3, fv % 3, 0.35f, 0.45f, 0.55f, 0.10f};
+        case LawFamily::F4_RECEPTIVE_ATTR:return {3, fv % 3, 0.75f, 0.18f, 0.62f, 0.45f};
+        case LawFamily::F5_MODULATORY:    return {3, fv % 3, 2.20f, 0.12f, 0.58f, 1.60f};
+        case LawFamily::F7_SIMPLEX_CHEM:  return {3, fv % 3, 1.55f, 0.20f, 0.12f, 0.22f};
+        case LawFamily::F8_PRED_RESIDUAL: return {3, fv % 3, 2.40f, 0.035f, 0.92f, 0.22f};
+        default:                          return {3, fv % 3, 1.0f, 0.1f, 0.5f, 0.2f};
     }
 }
 
@@ -117,7 +119,7 @@ inline LawParams clamp_law_params(LawFamily fam, LawParams p) {
 }
 
 inline LawParams sample_random_law_params(LawFamily fam, Rng& rng) {
-    LawParams base = default_law_params(fam);
+    LawParams base = default_law_params(fam, rng.randint(3));
     base.p0 *= rng.uniform_f(0.55f, 1.55f);
     base.p1 *= rng.uniform_f(0.45f, 1.80f);
     base.p2 *= rng.uniform_f(0.65f, 1.35f);
@@ -126,6 +128,7 @@ inline LawParams sample_random_law_params(LawFamily fam, Rng& rng) {
 }
 
 inline LawParams mutate_law_params(LawFamily fam, LawParams p, Rng& rng, float scale = 0.20f) {
+    if (rng.uniform01_f() < 0.25f) p.formula_variant = rng.randint(3); // Structural formula mutation!
     p.p0 *= (1.0f + rng.uniform_f(-scale, scale));
     p.p1 *= (1.0f + rng.uniform_f(-scale, scale));
     p.p2 *= (1.0f + rng.uniform_f(-scale, scale));
@@ -161,7 +164,7 @@ enum class F5Intervention {
     CLAMP_M_ZERO,
     SHUFFLE_M,
     GAIN_ONLY,
-    REPLAY_M      // Replays frozen intact m vector without a->m feedback
+    FROZEN_M_SNAPSHOT // Fixed post-warm snapshot clamp (not trajectory replay; PI #2)
 };
 
 inline const char* f5_iv_name(F5Intervention iv) {
@@ -172,7 +175,7 @@ inline const char* f5_iv_name(F5Intervention iv) {
         case F5Intervention::CLAMP_M_ZERO: return "CLAMP_M_ZERO";
         case F5Intervention::SHUFFLE_M: return "SHUFFLE_M";
         case F5Intervention::GAIN_ONLY: return "GAIN_ONLY";
-        case F5Intervention::REPLAY_M: return "REPLAY_M";
+        case F5Intervention::FROZEN_M_SNAPSHOT: return "FROZEN_M_SNAPSHOT";
     }
     return "UNKNOWN";
 }
@@ -460,14 +463,21 @@ inline bool step_law(const CSRGraph& g, FieldState& st, LawFamily fam, const Law
                 st.a_next[i] = an;
                 st.r_next[i] = rn;
             } else if (fam == LawFamily::F1_RD_GRAPH) {
-                float nbr_avg = 0.0f;
+                float nbr_avg = 0.0f, nbr_max = 0.0f;
                 for (uint64_t e = e0; e < e1; ++e) {
                     uint32_t j = g.src[e];
-                    float w = (uw ? inv_d : std::max(0.0f, g.weight[e]) * 1.25f) * edge_gate(j);
-                    nbr_avg += w * st.a[j];
+                    float eg = edge_gate(j);
+                    float w = (uw ? inv_d : std::max(0.0f, g.weight[e]) * 1.25f) * eg;
+                    float sj = st.a[j];
+                    nbr_avg += w * sj;
+                    if (eg > 0.0f && sj > nbr_max) nbr_max = sj;
                 }
                 float u = st.a[i], v = st.r[i];
-                float lap = nbr_avg - u;
+                // Structural formula variants (PI #1): 0=standard Laplacian, 1=coincidence-boosted, 2=divisive-normalized
+                float eff_nbr = (lp.formula_variant == 1) ? (0.70f * nbr_avg + 0.30f * nbr_avg * nbr_max)
+                              : (lp.formula_variant == 2) ? (nbr_avg / (0.35f + v + nbr_avg))
+                              : nbr_avg;
+                float lap = eff_nbr - u;
                 float uth = (v + lp.p1) / 0.78f;
                 float du = lp.p0 * u * (1.0f - u) * (u - uth) + lp.p2 * lap;
                 float dv = lp.p3 * (u - 0.85f * v);
@@ -575,20 +585,21 @@ inline bool step_law(const CSRGraph& g, FieldState& st, LawFamily fam, const Law
                 float m_eff = st.m[i];
                 if (f5_iv == F5Intervention::CLAMP_M_ZERO || f5_iv == F5Intervention::CUT_M_TO_A) m_eff = 0.0f;
                 else if (f5_iv == F5Intervention::SHUFFLE_M) m_eff = st.m[st.perm[i]];
-                else if (f5_iv == F5Intervention::REPLAY_M && replay_m && replay_m->size() == N) m_eff = (*replay_m)[i];
+                else if (f5_iv == F5Intervention::FROZEN_M_SNAPSHOT && replay_m && replay_m->size() == N) m_eff = (*replay_m)[i];
 
                 float gain = lp.p0 + lp.p3 * m_eff;
                 float thresh = (f5_iv == F5Intervention::GAIN_ONLY) ? lp.p1 : std::clamp(lp.p1 - 0.08f * m_eff, 0.03f, 0.25f);
                 float retention = (f5_iv == F5Intervention::GAIN_ONLY) ? lp.p2 : std::clamp(lp.p2 + 0.20f * m_eff, 0.30f, 0.85f);
 
                 float u = st.a[i], v = st.r[i];
-                float drive = gain * a_in - 0.55f * v;
+                float drive = (lp.formula_variant == 2) ? ((gain * a_in) / (0.4f + v) - 0.35f * v)
+                                                        : (gain * a_in - 0.55f * v);
                 float act_nl = (drive > thresh) ? std::tanh(3.2f * (drive - thresh)) : 0.0f;
                 float un = std::clamp(retention * u + (1.0f - retention) * act_nl, 0.0f, 1.0f);
                 float vn = std::clamp(0.84f * v + 0.26f * u, 0.0f, 1.0f);
 
                 float mn = 0.0f;
-                if (f5_iv == F5Intervention::REPLAY_M && replay_m && replay_m->size() == N) {
+                if (f5_iv == F5Intervention::FROZEN_M_SNAPSHOT && replay_m && replay_m->size() == N) {
                     mn = (*replay_m)[i];
                 } else if (f5_iv != F5Intervention::CLAMP_M_ZERO) {
                     float a_drive = (f5_iv == F5Intervention::CUT_A_TO_M) ? 0.0f : (0.28f * std::max(0.0f, u - 0.20f));
@@ -645,12 +656,13 @@ inline bool step_law(const CSRGraph& g, FieldState& st, LawFamily fam, const Law
                 }
                 float z = st.r[i], pred = st.q[i];
                 float err = drive - pred;
-                float tau = lp.p1;
+                float tau = lp.p1 * ((lp.formula_variant == 2) ? (1.0f + 1.2f * st.m[i]) : 1.0f);
                 float mag = std::abs(err);
                 float res_out = 0.0f;
                 if (mag > tau) {
                     float sign = (err >= 0.0f) ? 1.0f : -1.0f;
-                    res_out = sign * std::tanh(lp.p0 * (mag - tau) * (1.0f + 0.5f * st.m[i]));
+                    float g_eff = lp.p0 * ((lp.formula_variant == 1) ? (1.0f / (1.0f + std::abs(z))) : (1.0f + 0.5f * st.m[i]));
+                    res_out = sign * std::tanh(g_eff * (mag - tau));
                 }
                 float zn = std::clamp(lp.p2 * z + lp.p3 * res_out, -1.5f, 1.5f);
                 float pred_n = std::clamp(0.82f * pred + 0.18f * drive + 0.08f * zn, -1.5f, 1.5f);
@@ -843,40 +855,51 @@ inline PhenotypeSummary evaluate_law_protocol(const CSRGraph& g, LawFamily fam, 
                                               uint32_t num_threads,
                                               F5Intervention f5_iv = F5Intervention::NONE,
                                               uint32_t fixed_warm_nodes = 0,
-                                              bool run_decoder = false) {
+                                              bool run_within_root_proxy = false,
+                                              Watchdog* wd = nullptr) {
     double t0 = now_sec();
     PhenotypeSummary out;
+    if (wd && !wd->check(static_cast<uint64_t>(g.N) * 64ULL)) {
+        out.aborted_watchdog = true;
+        out.exit_reason = wd->tripped_rss ? "RSS_CAP_ABORT" : "WALL_CAP_ABORT";
+        return out;
+    }
     FieldState st;
-    st.allocate(g.N, fam, seed);
+    st.allocate(g.N, fam, seed, wd ? wd->rss_cap_bytes : kDefaultRssCapBytes);
     init_warm_state(st, g, fam, lp, warm, seed, num_threads, fixed_warm_nodes);
 
-    // For F5 post-warm intervention: record intact m trajectory if REPLAY_M requested
     uint32_t mid_step = steps / 2;
     double mid_active = 0.0;
     double delta_acc = 0.0;
     uint32_t delta_cnt = 0;
     std::vector<float> prev_a, prev_r;
     FieldState checkpoint;
-    std::vector<float> frozen_m_replay;
+    std::vector<float> frozen_m_snapshot;
 
     for (uint32_t t = 0; t < steps; ++t) {
+        if (wd && (t % 16 == 0) && !wd->check()) {
+            out.aborted_watchdog = true;
+            out.exit_reason = wd->tripped_rss ? "RSS_CAP_ABORT" : "WALL_CAP_ABORT";
+            out.wall_sec = now_sec() - t0;
+            return out;
+        }
         if (t == mid_step) {
             uint32_t act = 0;
             for (uint32_t i = 0; i < g.N; ++i) if (obs_magnitude(st, fam, i) > 0.10) ++act;
             mid_active = static_cast<double>(act) / g.N;
             checkpoint = st;
-            if (fam == LawFamily::F5_MODULATORY) frozen_m_replay = st.m;
+            if (fam == LawFamily::F5_MODULATORY) frozen_m_snapshot = st.m;
         }
         if (t >= steps - 10) {
             prev_a = st.a;
             prev_r = st.r;
         }
-        // Apply F5 intervention strictly POST-WARM (after mid_step) when comparing from shared warm state
         F5Intervention step_iv = (t >= mid_step) ? f5_iv : F5Intervention::NONE;
         bool ok = step_law(g, st, fam, lp, num_threads, step_iv,
-                           (step_iv == F5Intervention::REPLAY_M) ? &frozen_m_replay : nullptr);
+                           (step_iv == F5Intervention::FROZEN_M_SNAPSHOT) ? &frozen_m_snapshot : nullptr);
         if (!ok) {
             out.finite_ok = false;
+            out.exit_reason = "NUMERIC_FAIL";
             break;
         }
         if (t >= steps - 10) {
@@ -909,12 +932,19 @@ inline PhenotypeSummary evaluate_law_protocol(const CSRGraph& g, LawFamily fam, 
     out.regime = classify_regime(out.finite_ok, out.active_frac, out.mean_act,
                                  out.std_act, out.temporal_delta, out.persistence_ratio);
 
-    // Same-port, balanced, energy-matched temporal cue protocol on disjoint port_out (PI §2)
     uint32_t probe_steps = 30;
     uint64_t probe_edge_ops = 0;
     if (out.finite_ok && checkpoint.N == g.N) {
+        // Memory admission check including clone buffers (PI #3)
+        if (wd && !wd->check(static_cast<uint64_t>(g.N) * 96ULL)) {
+            out.aborted_watchdog = true;
+            out.exit_reason = wd->tripped_rss ? "RSS_CAP_ABORT" : "WALL_CAP_ABORT";
+            out.wall_sec = now_sec() - t0;
+            return out;
+        }
         PortMasks pm = build_port_masks(g.N, seed ^ 0xCAFEULL);
 
+        // Use moderate non-clipping pulse amplitude (0.28) to maximize realized dose balance
         auto run_cue_branch = [&](const FieldState& base_ckpt, int cue_mode, double& dose_out,
                                   FieldState* out_t15, FieldState& out_t30,
                                   float jitter = 0.0f, uint64_t jseed = 0) -> bool {
@@ -922,14 +952,18 @@ inline PhenotypeSummary evaluate_law_protocol(const CSRGraph& g, LawFamily fam, 
             dose_out = 0.0;
             bool ok = true;
             for (uint32_t t = 0; t < probe_steps; ++t) {
-                // Same port_in! Cue A = burst at t=0,1; Cue B = split burst at t=0,3
+                if (wd && (t % 10 == 0) && !wd->check()) {
+                    out.aborted_watchdog = true;
+                    out.exit_reason = wd->tripped_rss ? "RSS_CAP_ABORT" : "WALL_CAP_ABORT";
+                    return false;
+                }
                 if (cue_mode == 1 && (t == 0 || t == 1)) {
-                    dose_out += apply_port_pulse(cur, fam, pm.port_in, 0.45f, jitter, jseed + t);
+                    dose_out += apply_port_pulse(cur, fam, pm.port_in, 0.28f, jitter, jseed + t);
                 } else if (cue_mode == 2 && (t == 0 || t == 3)) {
-                    dose_out += apply_port_pulse(cur, fam, pm.port_in, 0.45f, jitter, jseed + t);
+                    dose_out += apply_port_pulse(cur, fam, pm.port_in, 0.28f, jitter, jseed + t);
                 }
                 if (!step_law(g, cur, fam, lp, num_threads, f5_iv,
-                              (f5_iv == F5Intervention::REPLAY_M) ? &frozen_m_replay : nullptr)) {
+                              (f5_iv == F5Intervention::FROZEN_M_SNAPSHOT) ? &frozen_m_snapshot : nullptr)) {
                     ok = false;
                     break;
                 }
@@ -943,27 +977,44 @@ inline PhenotypeSummary evaluate_law_protocol(const CSRGraph& g, LawFamily fam, 
         FieldState s0_15, s0_30, s0_clone, sA_15, sA_30, sB_15, sB_30;
         double d0 = 0.0, d0c = 0.0;
         bool ok0 = run_cue_branch(checkpoint, 0, d0, &s0_15, s0_30);
-        bool ok0c = run_cue_branch(checkpoint, 0, d0c, nullptr, s0_clone);
-        bool okA = run_cue_branch(checkpoint, 1, out.realized_dose_A, &sA_15, sA_30);
-        bool okB = run_cue_branch(checkpoint, 2, out.realized_dose_B, &sB_15, sB_30);
+        bool ok0c = !out.aborted_watchdog && run_cue_branch(checkpoint, 0, d0c, nullptr, s0_clone);
+        bool okA = !out.aborted_watchdog && run_cue_branch(checkpoint, 1, out.realized_dose_A, &sA_15, sA_30);
+        bool okB = !out.aborted_watchdog && run_cue_branch(checkpoint, 2, out.realized_dose_B, &sB_15, sB_30);
 
+        if (out.aborted_watchdog) {
+            out.wall_sec = now_sec() - t0;
+            return out;
+        }
         if (!ok0 || !ok0c || !okA || !okB) {
             out.probe_finite_ok = false;
+            out.exit_reason = "PROBE_NUMERIC_FAIL";
         } else {
             out.sham_clone_diff = masked_l2_rms(s0_30, s0_clone, fam, pm.port_out);
-            out.dose_rel_diff = std::abs(out.realized_dose_A - out.realized_dose_B) /
-                                std::max(1e-6, 0.5 * (out.realized_dose_A + out.realized_dose_B));
+            double denom = std::max(1e-6, 0.5 * (out.realized_dose_A + out.realized_dose_B));
+            out.dose_rel_diff = std::abs(out.realized_dose_A - out.realized_dose_B) / denom;
+            // Strict predeclared 5% realized-dose balance gate (PI #2)
+            out.dose_balanced = (out.dose_rel_diff <= kDoseRelTolerance) && (out.realized_dose_A > 1e-4);
+            out.selectivity_eligible = out.valid_dynamics() && out.probe_finite_ok && out.dose_balanced;
+
             out.cueAB_out_l2_t15 = masked_l2_rms(sA_15, sB_15, fam, pm.port_out);
             out.cueAB_out_l2_t30 = masked_l2_rms(sA_30, sB_30, fam, pm.port_out);
             out.cue0_out_l2_t30 = masked_l2_rms(sA_30, s0_30, fam, pm.port_out);
-            if (warm == WarmInitKind::W2_DORMANT_ORG) out.dormancy_awaken_out = out.cue0_out_l2_t30;
+            if (warm == WarmInitKind::W2_DORMANT_ORG && out.dose_balanced) {
+                out.dormancy_awaken_out = out.cue0_out_l2_t30;
+            }
 
-            // Matched causal lesion: target vs count/activity/degree-matched non-target
+            // Matched causal lesion with logged counts, mean activity, and SIGNED selective loss (PI #2)
             std::vector<uint32_t> t_set, nt_set;
             select_matched_lesion_sets(g, checkpoint, fam, pm, t_set, nt_set);
-            if (!t_set.empty() && !nt_set.empty()) {
-                FieldState ck_t = checkpoint;
-                FieldState ck_nt = checkpoint;
+            out.lesion_matched_count = static_cast<uint32_t>(std::min(t_set.size(), nt_set.size()));
+            if (out.lesion_matched_count > 0 && out.selectivity_eligible) {
+                double mt = 0.0, mnt = 0.0;
+                for (uint32_t id : t_set) mt += obs_magnitude(checkpoint, fam, id);
+                for (uint32_t id : nt_set) mnt += obs_magnitude(checkpoint, fam, id);
+                out.lesion_target_mean_act = mt / t_set.size();
+                out.lesion_nontarget_mean_act = mnt / nt_set.size();
+
+                FieldState ck_t = checkpoint, ck_nt = checkpoint;
                 zero_node_subset(ck_t, fam, t_set);
                 zero_node_subset(ck_nt, fam, nt_set);
 
@@ -973,27 +1024,26 @@ inline PhenotypeSummary evaluate_law_protocol(const CSRGraph& g, LawFamily fam, 
                            run_cue_branch(ck_t, 2, dtB, nullptr, tB) &&
                            run_cue_branch(ck_nt, 1, dntA, nullptr, ntA) &&
                            run_cue_branch(ck_nt, 2, dntB, nullptr, ntB);
-                if (!okL) {
+                if (!okL && !out.aborted_watchdog) {
                     out.probe_finite_ok = false;
-                } else {
+                } else if (okL) {
                     double sep_t = masked_l2_rms(tA, tB, fam, pm.port_out);
                     double sep_nt = masked_l2_rms(ntA, ntB, fam, pm.port_out);
-                    out.lesion_target_cue_delta = std::abs(sep_t - out.cueAB_out_l2_t30);
-                    out.lesion_nontarget_cue_delta = std::abs(sep_nt - out.cueAB_out_l2_t30);
-                    out.lesion_target_act_delta = masked_l2_rms(tA, sA_30, fam, pm.port_out);
-                    out.lesion_nontarget_act_delta = masked_l2_rms(ntA, sA_30, fam, pm.port_out);
+                    // Signed selective loss: positive = lesion degraded cue separation
+                    out.lesion_target_signed_loss = out.cueAB_out_l2_t30 - sep_t;
+                    out.lesion_nontarget_signed_loss = out.cueAB_out_l2_t30 - sep_nt;
                 }
             }
 
-            // Optional frozen nearest-centroid decoder on disjoint held-out jittered cue trials
-            if (run_decoder && out.probe_finite_ok) {
+            // Within-root separability proxy (explicitly NOT cross-root generalization; gated on dose_balanced!)
+            if (run_within_root_proxy && out.selectivity_eligible && !out.aborted_watchdog) {
                 int correct = 0, total = 6;
                 for (int trial = 0; trial < total; ++trial) {
                     int true_c = (trial % 2 == 0) ? 1 : 2;
                     FieldState st_tr;
                     double dtr = 0.0;
-                    if (!run_cue_branch(checkpoint, true_c, dtr, nullptr, st_tr, 0.08f, seed + 50000ULL + trial * 17)) {
-                        out.probe_finite_ok = false;
+                    if (!run_cue_branch(checkpoint, true_c, dtr, nullptr, st_tr, 0.05f, seed + 50000ULL + trial * 17)) {
+                        if (!out.aborted_watchdog) out.probe_finite_ok = false;
                         break;
                     }
                     double dA = masked_l2_rms(st_tr, sA_30, fam, pm.port_out);
@@ -1001,7 +1051,9 @@ inline PhenotypeSummary evaluate_law_protocol(const CSRGraph& g, LawFamily fam, 
                     int pred = (dA <= dB) ? 1 : 2;
                     if (pred == true_c) ++correct;
                 }
-                out.heldout_decoder_acc = static_cast<double>(correct) / total;
+                if (out.probe_finite_ok && !out.aborted_watchdog) {
+                    out.within_root_sep_proxy = static_cast<double>(correct) / total;
+                }
             }
         }
     }
