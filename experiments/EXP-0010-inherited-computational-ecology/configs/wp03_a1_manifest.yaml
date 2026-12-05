@@ -2,7 +2,14 @@ schema_version: 1
 experiment: EXP-0010
 work_package: WP03-A1
 title: Source- and Weight-Driven Mechanistic Reverse Engineering of L47-48 (Qwen3.5-27B)
-status: ready_for_design_review
+status: completed_ready_for_scientific_review_mixed_negative_single_layer_export
+launch_commit: 02b39b93
+run_id: wp03_a1_20261205_014711
+raw_jsonl_sha256: b4e654914bed1baa62b04b1fc6a93855d046cdb6a5a71d028a3ea17512a424c7
+raw_jsonl_rows: 5296
+actual_compute_minutes: 31.70
+actual_wall_minutes: 31.73
+actual_peak_metal_gb: 16.00
 main_commit_basis: 66c26e7
 
 host:
