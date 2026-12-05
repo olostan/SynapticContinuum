@@ -56,13 +56,15 @@ class ARFConfig:
 
 @dataclass
 class ARFTrace:
-    """Bounded per-episode diagnostic trace from native ARF execution."""
+    """Bounded per-episode diagnostic trace from discrete-time ARF proxy execution."""
 
     probs: np.ndarray  # (C,)
     logits: np.ndarray  # (C,)
-    pooled_states: np.ndarray  # (T, N * d) compact trajectory over episode ticks
+    pooled_states: np.ndarray  # (T, N * d) compact state history over episode ticks
     emissions_per_tick: List[int]
-    idle_emissions_mean: float
+    idle_emissions_mean: Optional[float]  # None when idle_steps == 0 (no idle ticks)
+    total_affinity_comparisons: int
+    total_unit_updates: int
     active_norm_mean: float
     residual_norm_mean: float
     mod_norm_mean: float
@@ -178,11 +180,15 @@ class AsynchronousReceptiveField:
         copy_obj.set_flat_params(self.get_flat_params())
         return copy_obj
 
-    def step(self, obs_t: np.ndarray) -> Tuple[int, np.ndarray]:
-        """Execute one causal tick of the Asynchronous Receptive Field.
+    def step(self, obs_t: np.ndarray, lesion: Optional[str] = None) -> Tuple[int, int, np.ndarray]:
+        """Execute one synchronous discrete-time tick of the ARF proxy.
+
+        Args:
+            obs_t: generic sensory input vector (obs_dim,)
+            lesion: optional frozen-artifact ablation ("no_reception", "no_slow_trace", "no_modulation")
 
         Returns:
-            (num_emissions, combined_state_snapshot)
+            (num_emissions, affinity_comparisons, combined_state_snapshot)
         """
         cfg = self.config
         N = cfg.num_units
@@ -192,21 +198,20 @@ class AsynchronousReceptiveField:
         sens_drive = np.einsum("ndp,p->nd", self.U_sens, obs_t)
 
         # 2. Thresholded sparse emission into indirect signal medium
-        #    Effective threshold modulated by local m[:, 0]
-        eff_thresh = self.thresh * np.exp(-0.5 * self.m[:, 0])
+        m_eff = np.zeros_like(self.m) if lesion == "no_modulation" else self.m
+        eff_thresh = self.thresh * np.exp(-0.5 * m_eff[:, 0])
         excitation = np.linalg.norm(self.a, axis=1) + 0.5 * np.linalg.norm(sens_drive, axis=1)
         emit_mask = excitation > eff_thresh
         emit_idx = np.flatnonzero(emit_mask)
         num_emissions = int(emit_idx.size)
+        affinity_comparisons = N * num_emissions if lesion != "no_reception" else 0
 
-        # 3. Indirect receptive matching (bounded top-K candidate match, zero explicit addressing)
+        # 3. Indirect receptive matching (dense N x E scan -> bounded top-K accepted reception)
         u_rec = np.zeros_like(self.a)
-        if num_emissions > 0:
-            # Payloads from emitting units: p_i = tanh(W_i a_i + b_i)
+        if num_emissions > 0 and lesion != "no_reception":
             Wa = np.einsum("nde,ne->nd", self.W_loc[emit_idx], self.a[emit_idx])
             payloads = np.tanh(Wa + self.b_loc[emit_idx])  # (E, d)
 
-            # Unit-normalized ligand signatures s_i and receptor descriptors q_j
             s_norm = self.s_emit[emit_idx] / (
                 np.linalg.norm(self.s_emit[emit_idx], axis=1, keepdims=True) + 1e-6
             )  # (E, ds)
@@ -214,13 +219,11 @@ class AsynchronousReceptiveField:
                 np.linalg.norm(self.q_rec, axis=1, keepdims=True) + 1e-6
             )  # (N, ds)
 
-            # Affinity matrix (N, E), self-reception masked out
             aff = q_norm @ s_norm.T  # (N, E)
             for col, src_u in enumerate(emit_idx):
                 aff[src_u, col] = -1e9
             aff = np.maximum(0.0, aff - cfg.affinity_threshold)
 
-            # Bounded top-K receptive match per receiver (never dense global broadcast)
             K = min(cfg.top_k_receptive, num_emissions)
             if K < num_emissions:
                 topk_idx = np.argpartition(-aff, K - 1, axis=1)[:, :K]
@@ -230,7 +233,6 @@ class AsynchronousReceptiveField:
             else:
                 masked_aff = aff
 
-            # Normalize received weights locally if total > 1 to preserve boundedness
             aff_sum = masked_aff.sum(axis=1, keepdims=True)
             norm_aff = masked_aff / np.maximum(1.0, aff_sum)
             u_rec = norm_aff @ payloads  # (N, d)
@@ -238,28 +240,34 @@ class AsynchronousReceptiveField:
         # 4. Heterogeneous-timescale local state update
         lam_a = np.exp(-1.0 / np.exp(self.log_tau_a))[:, None]  # (N, 1)
         lam_r = np.exp(-1.0 / np.exp(self.log_tau_r))[:, None]  # (N, 1)
-        gain = (1.0 + 0.4 * self.m[:, 0])[:, None]
+        gain = (1.0 + 0.4 * m_eff[:, 0])[:, None]
 
-        # Local conditional nonlinear transition (driven by active + received + slow residual)
-        combined_in = self.a + u_rec + 0.5 * self.r
+        r_eff = np.zeros_like(self.r) if lesion == "no_slow_trace" else self.r
+        combined_in = self.a + u_rec + 0.5 * r_eff
         local_drive = np.einsum("nde,ne->nd", self.W_loc, combined_in) + sens_drive + self.b_loc
         a_next = np.clip(lam_a * self.a + (1.0 - lam_a) * gain * np.tanh(local_drive), -B, B)
 
         # Slow residual trace integrates active state at heterogeneous timescales
-        r_next = np.clip(lam_r * self.r + (1.0 - lam_r) * a_next, -B, B)
+        r_next = (
+            np.zeros_like(self.r)
+            if lesion == "no_slow_trace"
+            else np.clip(lam_r * self.r + (1.0 - lam_r) * a_next, -B, B)
+        )
 
-        # 5. Local modulation update (driven by local activity, reception, & predictive discrepancy)
-        act_mag = np.linalg.norm(a_next, axis=1)
-        rec_mag = np.linalg.norm(u_rec, axis=1)
-        disc_mag = np.linalg.norm(a_next - self.r, axis=1)  # local surprise relative to residual
-        mod_feats = np.stack([act_mag, rec_mag, disc_mag], axis=1)  # (N, 3)
-        lam_m = float(np.exp(-1.0 / cfg.tau_m))
-        mod_drive = np.tanh(np.einsum("nmf,nf->nm", self.M_mod, mod_feats))
-        m_next = np.clip(lam_m * self.m + (1.0 - lam_m) * mod_drive, -1.0, 1.0)
+        # 5. Local modulation update (driven by activity, reception, & activity-vs-residual proxy)
+        if lesion == "no_modulation":
+            m_next = np.zeros_like(self.m)
+        else:
+            act_mag = np.linalg.norm(a_next, axis=1)
+            rec_mag = np.linalg.norm(u_rec, axis=1)
+            disc_mag = np.linalg.norm(a_next - self.r, axis=1)
+            mod_feats = np.stack([act_mag, rec_mag, disc_mag], axis=1)
+            lam_m = float(np.exp(-1.0 / cfg.tau_m))
+            mod_drive = np.tanh(np.einsum("nmf,nf->nm", self.M_mod, mod_feats))
+            m_next = np.clip(lam_m * self.m + (1.0 - lam_m) * mod_drive, -1.0, 1.0)
 
-        # 6. Local eligibility trace (for teacher-free online local adaptation)
+        # 6. Local eligibility trace (for online adaptation)
         lam_z = float(np.exp(-1.0 / cfg.tau_z))
-        # Modulate eligibility retention by m[:, 1]
         z_next = np.clip(lam_z * self.z + (1.0 - lam_z) * (a_next + 0.5 * r_next), -B, B)
 
         self.a = a_next.astype(np.float32)
@@ -267,7 +275,7 @@ class AsynchronousReceptiveField:
         self.m = m_next.astype(np.float32)
         self.z = z_next.astype(np.float32)
 
-        return num_emissions, (0.5 * self.a + 0.5 * self.r).ravel().copy()
+        return num_emissions, affinity_comparisons, (0.5 * self.a + 0.5 * self.r).ravel().copy()
 
     def readout_logits(self) -> np.ndarray:
         """Shared readout interface from current active + residual field state."""
@@ -281,19 +289,26 @@ class AsynchronousReceptiveField:
         ex = np.exp(shifted)
         return (ex / (np.sum(ex) + 1e-12)).astype(np.float32)
 
-    def run_episode(self, obs_seq: np.ndarray, idle_steps: int = 0) -> ARFTrace:
+    def run_episode(
+        self,
+        obs_seq: np.ndarray,
+        idle_steps: int = 0,
+        lesion: Optional[str] = None,
+    ) -> ARFTrace:
         """Run a full episode from clean state and return compact diagnostic trace."""
         self.reset_state()
         T = obs_seq.shape[0]
         pooled = np.zeros((T, self.config.num_units * self.config.state_dim), dtype=np.float32)
         emissions: List[int] = []
+        total_aff_cmp = 0
         act_norms: List[float] = []
         res_norms: List[float] = []
         mod_norms: List[float] = []
 
         for t in range(T):
-            n_emit, snap = self.step(obs_seq[t])
+            n_emit, aff_cmp, snap = self.step(obs_seq[t], lesion=lesion)
             emissions.append(n_emit)
+            total_aff_cmp += aff_cmp
             pooled[t] = snap
             act_norms.append(float(np.linalg.norm(self.a)))
             res_norms.append(float(np.linalg.norm(self.r)))
@@ -303,9 +318,9 @@ class AsynchronousReceptiveField:
         probs = self._softmax(logits)
 
         if idle_steps > 0 and T >= 2 + idle_steps:
-            idle_em = float(np.mean(emissions[2 : 2 + idle_steps]))
+            idle_em: Optional[float] = float(np.mean(emissions[2 : 2 + idle_steps]))
         else:
-            idle_em = 0.0
+            idle_em = None
 
         return ARFTrace(
             probs=probs,
@@ -313,6 +328,8 @@ class AsynchronousReceptiveField:
             pooled_states=pooled,
             emissions_per_tick=emissions,
             idle_emissions_mean=idle_em,
+            total_affinity_comparisons=total_aff_cmp,
+            total_unit_updates=T * self.config.num_units,
             active_norm_mean=float(np.mean(act_norms)),
             residual_norm_mean=float(np.mean(res_norms)),
             mod_norm_mean=float(np.mean(mod_norms)),
@@ -441,34 +458,45 @@ class AsynchronousReceptiveField:
         idle_em_mean = (idle_em_accum / np.float32(idle_steps)) if idle_steps > 0 else np.zeros((B_ep,), dtype=np.float32)
         return probs, final_states, idle_em_mean
 
-    def local_adapt_step(self, target_y: int, probs: np.ndarray) -> float:
-        """Teacher-free, backprop-free, unit-local three-factor online adaptation.
+    def local_adapt_step(
+        self,
+        target_y: int,
+        probs: np.ndarray,
+        mode: str = "full_local",
+    ) -> float:
+        """Teacher-free, backprop-free online adaptation driven by global outcome discrepancy
+        delta = one_hot(y) - probs plus unit-local eligibility traces z_j gated by sigmoid(m[j, 1]).
 
-        Each unit j updates ONLY its own local V_out[j] and b_loc[j] using the
-        environment outcome discrepancy delta = one_hot(y) - probs, its own
-        eligibility trace z_j, and its own modulation gate sigmoid(m[j, 1]).
-        Returns L2 norm of the applied local parameter update.
+        Modes:
+        - "frozen": zero parameter updates (control)
+        - "readout_only": updates V_out and b_out only (isolates classifier adaptation)
+        - "full_local": updates V_out, b_out, AND unit-local b_loc (no cross-unit backprop chain)
         """
+        if mode == "frozen":
+            return 0.0
+        if mode not in ("readout_only", "full_local"):
+            raise ValueError(f"Unknown local_adapt_step mode: {mode!r}")
+
         cfg = self.config
         one_hot = np.zeros(cfg.num_classes, dtype=np.float32)
         one_hot[target_y] = 1.0
         delta = one_hot - probs  # (C,)
 
-        # Unit-local plasticity gate from local modulator m[:, 1]
         plast_gate = 1.0 / (1.0 + np.exp(-self.m[:, 1]))  # (N,)
 
-        # Local eligibility-weighted readout update: dV[j, c, d] = lr * gate_j * delta_c * z[j, d]
         dv = cfg.local_lr_readout * np.einsum("n,c,nd->ncd", plast_gate, delta, self.z)
         self.V_out = self.V_out + dv
-        self.b_out = self.b_out + (0.25 * cfg.local_lr_readout) * delta
+        db_out = (0.25 * cfg.local_lr_readout) * delta
+        self.b_out = self.b_out + db_out
 
-        # Unit-local bias update driven by local readout discrepancy projection (no cross-unit chain)
-        local_err_proj = np.einsum("ncd,c->nd", self.V_out, delta)
-        db = cfg.local_lr_bias * plast_gate[:, None] * local_err_proj * np.tanh(self.z)
-        self.b_loc = self.b_loc + db
+        db = np.zeros_like(self.b_loc)
+        if mode == "full_local":
+            local_err_proj = np.einsum("ncd,c->nd", self.V_out, delta)
+            db = cfg.local_lr_bias * plast_gate[:, None] * local_err_proj * np.tanh(self.z)
+            self.b_loc = self.b_loc + db
 
         self.clip_parameters_()
-        return float(np.sqrt(np.sum(dv * dv) + np.sum(db * db)))
+        return float(np.sqrt(np.sum(dv * dv) + np.sum(db_out * db_out) + np.sum(db * db)))
 
     def save_portable_artifact(
         self,
@@ -478,6 +506,7 @@ class AsynchronousReceptiveField:
         """Save compact portable knowledge artifact (`sc_compiled_artifact_v1`)."""
         os.makedirs(out_dir, exist_ok=True)
         npz_path = os.path.join(out_dir, "arf_weights.npz")
+        bin_path = os.path.join(out_dir, "arf_weights.bin")
         meta_path = os.path.join(out_dir, "artifact_manifest.json")
 
         np.savez_compressed(
@@ -494,6 +523,11 @@ class AsynchronousReceptiveField:
             V_out=self.V_out,
             b_out=self.b_out,
         )
+        flat_f32 = np.ascontiguousarray(self.get_flat_params(), dtype=np.float32)
+        with open(bin_path, "wb") as fb:
+            fb.write(flat_f32.tobytes())
+        bin_sha = hashlib.sha256(flat_f32.tobytes()).hexdigest()
+
         with open(npz_path, "rb") as f:
             weights_bytes = f.read()
         weights_sha = hashlib.sha256(weights_bytes).hexdigest()
@@ -506,6 +540,14 @@ class AsynchronousReceptiveField:
             "weights_file": "arf_weights.npz",
             "weights_bytes": len(weights_bytes),
             "weights_sha256": weights_sha,
+            "flat_bin_file": "arf_weights.bin",
+            "flat_bin_bytes": int(flat_f32.nbytes),
+            "flat_bin_sha256": bin_sha,
+            "sensory_contract": {
+                "obs_dim": self.config.obs_dim,
+                "adapter": "GenericSensoryAdapter(seed=20261204, orthogonal_16d)",
+                "readout": "linear_sum_over_0.5*(a+r)_plus_b_out_to_4_classes",
+            },
             "teacher_required_at_runtime": False,
             "metadata": metadata,
         }

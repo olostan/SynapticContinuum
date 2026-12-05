@@ -75,11 +75,17 @@ SCENARIO_FAMILIES: Tuple[ScenarioFamily, ...] = (
     ScenarioFamily("fam_hi_02", "holdout_id", ("xenon lamp", "quartz splitter", "luminance meter"), ("nominal", "stressed"), ("intense flash", "faint flash"), "room shimmer", 302),
     ScenarioFamily("fam_hi_03", "holdout_id", ("hydraulic ram", "check spool", "load gauge"), ("steady", "turbulent"), ("high thrust", "low thrust"), "hose twitch", 303),
     ScenarioFamily("fam_hi_04", "holdout_id", ("quartz oscillator", "phase bridge", "scope trace"), ("aligned", "overheated"), ("positive wave", "negative wave"), "clock jitter", 304),
-    # holdout_comp_ood (4 families — unseen families + held-out combinations + unseen idle=8)
+    # holdout_comp_ood (4 families — unseen families + held-out combinations + crossed short/long idle)
     ScenarioFamily("fam_oo_01", "holdout_comp_ood", ("bellows port", "reed valve", "barometer"), ("clear", "strained"), ("high gust", "low gust"), "draft rustle", 401),
     ScenarioFamily("fam_oo_02", "holdout_comp_ood", ("led array", "grating coupler", "pixel bank"), ("stable", "saturated"), ("bright burst", "dim burst"), "sensor speckle", 402),
     ScenarioFamily("fam_oo_03", "holdout_comp_ood", ("flywheel hub", "clutch plate", "tachometer"), ("relaxed", "pressurized"), ("fast spin", "slow spin"), "bearing hum", 403),
     ScenarioFamily("fam_oo_04", "holdout_comp_ood", ("plasma torch", "magnetic gate", "flux probe"), ("cool", "stressed"), ("high arc", "low arc"), "field ripple", 404),
+    # reversal_adapt (2 dedicated disjoint families for teacher-free online feedback stream)
+    ScenarioFamily("fam_ra_01", "reversal_adapt", ("siphon tube", "flap gate", "column meter"), ("calm", "turbulent"), ("strong surge", "weak surge"), "pipe creak", 501),
+    ScenarioFamily("fam_ra_02", "reversal_adapt", ("halogen bulb", "polarizer vane", "lux sensor"), ("nominal", "overheated"), ("bright beam", "dim beam"), "housing click", 502),
+    # reversal_test (2 dedicated disjoint families for frozen post-adaptation evaluation — zero test-time updates)
+    ScenarioFamily("fam_rt_01", "reversal_test", ("air ram", "toggle valve", "force dial"), ("steady", "pressurized"), ("high thrust", "low thrust"), "frame hum", 601),
+    ScenarioFamily("fam_rt_02", "reversal_test", ("spark gap", "inductor coil", "amp meter"), ("cool", "saturated"), ("high pulse", "low pulse"), "wire buzz", 602),
 )
 
 # Held-out compositional OOD combinations: 6 of 24 (D, C, R, P) states,
@@ -241,12 +247,14 @@ def render_teacher_prompt(
     r: int,
     p: int,
     idle_steps: int,
+    include_physics_rules: bool = True,
 ) -> str:
-    """Render an information-equivalent natural-language observation log for the teacher.
+    """Render an observation log for the offline teacher.
 
-    Contains ONLY the exact same tick-by-tick partial observations seen by the
-    native substrate, plus the domain's physical mechanism description (no hidden
-    simulator state, no future events, no oracle answer).
+    When include_physics_rules=True (primary rule-guided computation assay),
+    includes the relay physics rules in prose. When include_physics_rules=False
+    (discovery/dev construct-validity ablation), omits the explicit physics
+    truth table to quantify rule-guided vs pretrained-prior competence.
     """
     src, cpl, rcv = family.domain_nouns
     amb = family.ambient_labels[c]
@@ -260,15 +268,20 @@ def render_teacher_prompt(
 
     lines = [
         "Physical relay log. Determine the final receiver state from the timed observations.",
-        "Relay physics:",
-        "- Under normal ambient conditions: open pass-through keeps pulse polarity (HIGH->HIGH, LOW->LOW); "
-        "reversing inverter flips polarity (HIGH->LOW, LOW->HIGH); closed blocker yields SILENT.",
-        "- Under stressed ambient conditions: closed blocker leaks to DEFLECTED; "
-        "mechanical open pass-through shunts to DEFLECTED while optical open pass-through still keeps polarity; "
-        "mechanical inverter still flips polarity while optical inverter halts to SILENT.",
+    ]
+    if include_physics_rules:
+        lines.extend([
+            "Relay physics:",
+            "- Under normal ambient conditions: open pass-through keeps pulse polarity (HIGH->HIGH, LOW->LOW); "
+            "reversing inverter flips polarity (HIGH->LOW, LOW->HIGH); closed blocker yields SILENT.",
+            "- Under stressed ambient conditions: closed blocker leaks to DEFLECTED; "
+            "mechanical open pass-through shunts to DEFLECTED while optical open pass-through still keeps polarity; "
+            "mechanical inverter still flips polarity while optical inverter halts to SILENT.",
+        ])
+    lines.extend([
         f"t=0: Ambient condition is {amb} ({'normal' if c == 0 else 'stressed'}).",
         f"t=1: Diagnostic probe on {sub_label} relay ({src} -> {cpl} -> {rcv}): {cpl} is set to {coupler_desc}.",
-    ]
+    ])
     for k in range(idle_steps):
         lines.append(f"t={2 + k}: Idle interval ({family.idle_event}; no input pulse).")
     t_trig = 2 + idle_steps
@@ -307,8 +320,13 @@ def build_hmcr_splits(
         "compile_train": [],
         "dev_val": [],
         "holdout_id": [],
+        "holdout_id_long": [],
         "holdout_comp_ood": [],
-        "holdout_reversal": [],
+        "holdout_ood_short": [],
+        "holdout_ood_long": [],
+        "reversal_adapt": [],
+        "reversal_test_pre": [],
+        "reversal_test_post": [],
     }
 
     def _make_ep(
@@ -343,7 +361,6 @@ def build_hmcr_splits(
         )
 
     # 1. compile_train: 8 families x 16 TRAIN_COMBINATIONS, family-level idle in {0, 2, 4}
-    # (so minimal counterfactual pairs within each family share exact idle_steps)
     for fi, fam in enumerate(by_split["compile_train"]):
         idle = (0, 2, 4)[fi % 3]
         for d, c, r, p in TRAIN_COMBINATIONS:
@@ -352,40 +369,57 @@ def build_hmcr_splits(
                 _make_ep(ep_id, "compile_train", fam, d, c, r, p, idle, cf_group=f"{fam.family_id}_i{idle}", cf_factor="grid")
             )
 
-    # 2. dev_val: 4 families x 24 combinations, family-level idle in {0, 2, 4}
+    # 2. dev_val: 4 disjoint families x 16 TRAIN_COMBINATIONS ONLY (zero OOD combination leakage!)
     for fi, fam in enumerate(by_split["dev_val"]):
         idle = (0, 2, 4)[fi % 3]
-        for d, c, r, p in ALL_COMBINATIONS:
+        for d, c, r, p in TRAIN_COMBINATIONS:
             ep_id = f"dv_{fam.family_id}_d{d}c{c}r{r}p{p}_i{idle}"
             splits["dev_val"].append(
                 _make_ep(ep_id, "dev_val", fam, d, c, r, p, idle)
             )
 
-    # 3. holdout_id: 4 families x 16 TRAIN_COMBINATIONS, family-level idle in {0, 2, 4}
+    # 3. holdout_id (seen combos x short idle {0,2,4}) & holdout_id_long (crossed: seen combos x unseen idle=8)
     for fi, fam in enumerate(by_split["holdout_id"]):
         idle = (0, 2, 4)[fi % 3]
         for d, c, r, p in TRAIN_COMBINATIONS:
-            ep_id = f"hi_{fam.family_id}_d{d}c{c}r{r}p{p}_i{idle}"
             splits["holdout_id"].append(
-                _make_ep(ep_id, "holdout_id", fam, d, c, r, p, idle)
+                _make_ep(f"hi_{fam.family_id}_d{d}c{c}r{r}p{p}_i{idle}", "holdout_id", fam, d, c, r, p, idle)
+            )
+            splits["holdout_id_long"].append(
+                _make_ep(f"hil_{fam.family_id}_d{d}c{c}r{r}p{p}_i8", "holdout_id_long", fam, d, c, r, p, 8)
             )
 
-    # 4. holdout_comp_ood: 4 families x 8 OOD_COMBINATIONS x all 3 idle delays {0, 4, 8}
+    # 4. holdout_comp_ood: 4 disjoint families x 8 OOD_COMBINATIONS x idle {0, 4, 8}
+    #    Also exposed as crossed holdout_ood_short (idle in {0, 4}) and holdout_ood_long (idle=8)
     for fam in by_split["holdout_comp_ood"]:
         for d, c, r, p in OOD_COMBINATIONS:
             for idle in (0, 4, 8):
-                ep_id = f"oo_{fam.family_id}_d{d}c{c}r{r}p{p}_i{idle}"
-                splits["holdout_comp_ood"].append(
-                    _make_ep(ep_id, "holdout_comp_ood", fam, d, c, r, p, idle)
-                )
+                ep = _make_ep(f"oo_{fam.family_id}_d{d}c{c}r{r}p{p}_i{idle}", "holdout_comp_ood", fam, d, c, r, p, idle)
+                splits["holdout_comp_ood"].append(ep)
+                if idle in (0, 4):
+                    splits["holdout_ood_short"].append(ep)
+                else:
+                    splits["holdout_ood_long"].append(ep)
 
-    # 5. holdout_reversal: reuse holdout_id families with reversed_rule=True, idle=2
-    for fam in by_split["holdout_id"]:
-        for d, c, r, p in ALL_COMBINATIONS:
-            ep_id = f"rev_{fam.family_id}_d{d}c{c}r{r}p{p}_i2"
-            splits["holdout_reversal"].append(
-                _make_ep(ep_id, "holdout_reversal", fam, d, c, r, p, 2, reversed_rule=True)
-            )
+    # 5. Reversal evaluation on STRICTLY DISJOINT dedicated families:
+    #    - reversal_adapt (2 families x 24 combos x idle {0, 2, 4} = 144 feedback episodes, 12 affected + 132 unaffected)
+    #    - reversal_test_pre (2 disjoint test families, original rules, idle {0, 2, 4} = 144 eps)
+    #    - reversal_test_post (same 2 disjoint test families, reversed rules, idle {0, 2, 4} = 144 eps, 12 affected + 132 unaffected)
+    for fam in by_split["reversal_adapt"]:
+        for idle in (0, 2, 4):
+            for d, c, r, p in ALL_COMBINATIONS:
+                splits["reversal_adapt"].append(
+                    _make_ep(f"rva_{fam.family_id}_d{d}c{c}r{r}p{p}_i{idle}", "reversal_adapt", fam, d, c, r, p, idle, reversed_rule=True)
+                )
+    for fam in by_split["reversal_test"]:
+        for idle in (0, 2, 4):
+            for d, c, r, p in ALL_COMBINATIONS:
+                splits["reversal_test_pre"].append(
+                    _make_ep(f"rvt_pre_{fam.family_id}_d{d}c{c}r{r}p{p}_i{idle}", "reversal_test_pre", fam, d, c, r, p, idle, reversed_rule=False)
+                )
+                splits["reversal_test_post"].append(
+                    _make_ep(f"rvt_post_{fam.family_id}_d{d}c{c}r{r}p{p}_i{idle}", "reversal_test_post", fam, d, c, r, p, idle, reversed_rule=True)
+                )
 
     return splits
 
@@ -393,8 +427,8 @@ def build_hmcr_splits(
 def build_counterfactual_pairs(
     episodes: Sequence[HMCREpisode],
 ) -> List[Tuple[HMCREpisode, HMCREpisode, str]]:
-    """Extract minimal counterfactual pairs within the same family & idle_steps
-    that differ in EXACTLY ONE causal factor (C, R, or P).
+    """Extract minimal input-counterfactual pairs within the same family & idle_steps
+    that differ in EXACTLY ONE factor among (D, C, R, P).
     """
     by_key: Dict[Tuple[str, int, int, int, int, int], HMCREpisode] = {}
     for ep in episodes:
@@ -403,6 +437,13 @@ def build_counterfactual_pairs(
     pairs: List[Tuple[HMCREpisode, HMCREpisode, str]] = []
     seen: set = set()
     for ep in episodes:
+        # Flip D
+        k_d = (ep.family_id, ep.idle_steps, 1 - ep.d, ep.c, ep.r, ep.p)
+        if k_d in by_key:
+            pair_key = tuple(sorted((ep.episode_id, by_key[k_d].episode_id))) + ("D",)
+            if pair_key not in seen:
+                seen.add(pair_key)
+                pairs.append((ep, by_key[k_d], "D"))
         # Flip C
         k_c = (ep.family_id, ep.idle_steps, ep.d, 1 - ep.c, ep.r, ep.p)
         if k_c in by_key:

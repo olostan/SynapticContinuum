@@ -21,7 +21,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import mlx.core as mx
 import numpy as np
 
-from .wp04_kc_compiler import CompilerConfig
+from .wp04_kc_compiler import CF_ARMS, TRAJ_ARMS, CompilerConfig
 from .wp04_kc_substrate import ARFConfig
 
 
@@ -270,7 +270,7 @@ class MLXPopulationEvaluator:
                 axis=1,
             )
 
-        if cfg.arm in ("A3_compile_trajectory", "A5_compile_full", "A6_shuffled_teacher_control"):
+        if cfg.arm in TRAJ_ARMS:
             assert self.Ky_mx is not None
             Xc = states_all - mx.mean(states_all, axis=1, keepdims=True)
             Kx = mx.matmul(Xc, mx.swapaxes(Xc, -1, -2))  # (P, M, M)
@@ -279,7 +279,7 @@ class MLXPopulationEvaluator:
             cka = num / denom
             loss = loss + float(cfg.w_traj) * (1.0 - cka)
 
-        if cfg.arm in ("A4_compile_causal_only", "A5_compile_full", "A6_shuffled_teacher_control"):
+        if cfg.arm in CF_ARMS:
             if self.cf_ia_mx is not None and self.cf_ib_mx is not None and self.cf_dp_mx is not None:
                 arf_dp = probs_all[:, self.cf_ib_mx, :] - probs_all[:, self.cf_ia_mx, :]
                 loss_cf_p = mx.mean((arf_dp - self.cf_dp_mx[None, :, :]) ** 2, axis=(1, 2))

@@ -1,0 +1,137 @@
+{
+  "experiment": "EXP-0010",
+  "holdout_touched": false,
+  "num_cf_pairs": 168,
+  "num_episodes": 128,
+  "phase": "cpp20_vs_python_vs_mlx_benchmark",
+  "results": {
+    "A1_native_scratch": {
+      "CPP_10jobs_1t": {
+        "eff_sec_per_job_gen": 0.00569,
+        "projected_35jobs_300gen_min": 1.0,
+        "seed101_param_diff_vs_CPP1": 0.0,
+        "wall_10jobs_15gen_s": 0.853
+      },
+      "CPP_1t": {
+        "best_loss_diff_vs_P1": 1.2542598026854535e-07,
+        "init_loss_diff_vs_P1": 3.291042882658246e-08,
+        "param_max_diff_vs_P1": 3.0621886253356934e-06,
+        "sec_per_gen": 0.0429,
+        "wall_15gen_s": 0.644
+      },
+      "CPP_8t_cand": {
+        "param_max_diff_vs_CPP1": 0.0,
+        "projected_35jobs_300gen_min": 1.56,
+        "sec_per_gen": 0.0089,
+        "wall_15gen_s": 0.134
+      },
+      "P1_vec_1w": {
+        "best_loss": 1.008707,
+        "init_loss": 1.387317,
+        "sec_per_gen": 0.1183,
+        "wall_15gen_s": 1.775
+      },
+      "P3_py_vec_10jobs": {
+        "eff_sec_per_job_gen": 0.01479,
+        "projected_35jobs_300gen_min": 2.59,
+        "seed101_param_diff_vs_P1": 0.0,
+        "wall_10jobs_15gen_s": 2.219
+      },
+      "P4_mlx_gpu": {
+        "best_loss_diff_vs_P1": 0.0014739561080931995,
+        "init_loss_diff_vs_P1": 7.877349853524507e-06,
+        "projected_35jobs_300gen_min": 1.58,
+        "sec_per_gen": 0.009,
+        "wall_15gen_s": 0.135
+      }
+    },
+    "A5_compile_combined": {
+      "CPP_10jobs_1t": {
+        "eff_sec_per_job_gen": 0.00672,
+        "projected_35jobs_300gen_min": 1.18,
+        "seed101_param_diff_vs_CPP1": 0.0,
+        "wall_10jobs_15gen_s": 1.009
+      },
+      "CPP_1t": {
+        "best_loss_diff_vs_P1": 1.640926967638734e-07,
+        "init_loss_diff_vs_P1": 3.624657085588012e-08,
+        "param_max_diff_vs_P1": 2.168118953704834e-05,
+        "sec_per_gen": 0.0511,
+        "wall_15gen_s": 0.766
+      },
+      "CPP_8t_cand": {
+        "param_max_diff_vs_CPP1": 0.0,
+        "projected_35jobs_300gen_min": 1.8,
+        "sec_per_gen": 0.0103,
+        "wall_15gen_s": 0.154
+      },
+      "P1_vec_1w": {
+        "best_loss": 1.517877,
+        "init_loss": 1.810072,
+        "sec_per_gen": 0.1209,
+        "wall_15gen_s": 1.813
+      },
+      "P3_py_vec_10jobs": {
+        "eff_sec_per_job_gen": 0.01518,
+        "projected_35jobs_300gen_min": 2.66,
+        "seed101_param_diff_vs_P1": 0.0,
+        "wall_10jobs_15gen_s": 2.276
+      },
+      "P4_mlx_gpu": {
+        "best_loss_diff_vs_P1": 0.004690112234247534,
+        "init_loss_diff_vs_P1": 4.173552706188133e-05,
+        "projected_35jobs_300gen_min": 1.76,
+        "sec_per_gen": 0.01,
+        "wall_15gen_s": 0.151
+      }
+    },
+    "A6b_aligned_beh_shuf_aux": {
+      "CPP_10jobs_1t": {
+        "eff_sec_per_job_gen": 0.00671,
+        "projected_35jobs_300gen_min": 1.17,
+        "seed101_param_diff_vs_CPP1": 0.0,
+        "wall_10jobs_15gen_s": 1.007
+      },
+      "CPP_1t": {
+        "best_loss_diff_vs_P1": 4.884266782134716e-07,
+        "init_loss_diff_vs_P1": 3.130266845730034e-08,
+        "param_max_diff_vs_P1": 9.796023368835449e-05,
+        "sec_per_gen": 0.0509,
+        "wall_15gen_s": 0.763
+      },
+      "CPP_8t_cand": {
+        "param_max_diff_vs_CPP1": 0.0,
+        "projected_35jobs_300gen_min": 1.81,
+        "sec_per_gen": 0.0104,
+        "wall_15gen_s": 0.156
+      },
+      "P1_vec_1w": {
+        "best_loss": 1.529601,
+        "init_loss": 1.807645,
+        "sec_per_gen": 0.1211,
+        "wall_15gen_s": 1.817
+      },
+      "P3_py_vec_10jobs": {
+        "eff_sec_per_job_gen": 0.01504,
+        "projected_35jobs_300gen_min": 2.63,
+        "seed101_param_diff_vs_P1": 0.0,
+        "wall_10jobs_15gen_s": 2.256
+      },
+      "P4_mlx_gpu": {
+        "best_loss_diff_vs_P1": 0.0017070467232405129,
+        "init_loss_diff_vs_P1": 4.4518382348091023e-05,
+        "projected_35jobs_300gen_min": 1.61,
+        "sec_per_gen": 0.0092,
+        "wall_15gen_s": 0.138
+      }
+    },
+    "A7_trained_gru": {
+      "cpp_8t_15gen_s": 0.054,
+      "init_loss_diff": 1.3677478305496038e-07,
+      "projected_5seeds_300gen_cpp8t_min": 0.09,
+      "py_15gen_s": 0.163
+    }
+  },
+  "total_bench_wall_s": 19.65,
+  "work_package": "WP04-KC"
+}

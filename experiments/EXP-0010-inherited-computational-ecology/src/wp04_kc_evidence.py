@@ -300,9 +300,9 @@ class PortableEvidenceBundle:
             "epistemic_tags": {
                 "oracle_y": "observed_environment_offline_eval_only",
                 "teacher_probs": "teacher_behavioral_association",
-                "internal_traj": "teacher_internal_trajectory_compile_only_pca",
-                "cf_delta_probs": "observational_counterfactual_contrast",
-                "cf_delta_traj": "observational_counterfactual_contrast",
+                "internal_traj": "teacher_depth_profile_compile_only_pca",
+                "cf_delta_probs": "input_counterfactual_contrast",
+                "cf_delta_traj": "input_counterfactual_contrast",
             },
         }
         with open(meta_path, "w", encoding="utf-8") as f:
@@ -425,35 +425,118 @@ def build_evidence_bundle(
     )
 
 
+def _derangement(n: int, rng: np.random.Generator) -> np.ndarray:
+    """Return a deterministic permutation of 0..n-1 with zero fixed points (for n > 1)."""
+    if n <= 1:
+        return np.arange(n, dtype=np.int32)
+    for _ in range(100):
+        p = rng.permutation(n).astype(np.int32)
+        if not np.any(p == np.arange(n)):
+            return p
+    return np.roll(np.arange(n, dtype=np.int32), 1)
+
+
+def make_aligned_behavior_shuffled_aux_bundle(
+    bundle: PortableEvidenceBundle,
+    seed: int = 998,
+) -> PortableEvidenceBundle:
+    """Arm A6b (PRIMARY AUXILIARY CONTROL): aligned A2 behavior probabilities +
+    independently shuffled auxiliary depth-profile rows and pair-contrast targets.
+
+    Preserves:
+    - Exact aligned teacher_probs / teacher_logits / teacher_correct (identical to A2),
+    - Exact marginal distribution & covariance spectrum of internal depth-profile rows,
+    - Exact pair support (cf_pair_indices) and exact marginal distribution of
+      cf_delta_probs and cf_delta_traj (via zero-fixed-point pair permutation).
+    """
+    rng = np.random.default_rng(seed)
+    M = len(bundle.episode_ids)
+    row_perm = np.arange(M, dtype=np.int32)
+    row_fixed_points = 0
+    for sp in sorted(set(bundle.splits)):
+        idx = np.array([i for i, s in enumerate(bundle.splits) if s == sp], dtype=np.int32)
+        if idx.size > 1:
+            der = _derangement(idx.size, rng)
+            row_perm[idx] = idx[der]
+        else:
+            row_fixed_points += int(idx.size)
+
+    shuf_traj = bundle.internal_traj[row_perm].copy()
+
+    P = bundle.cf_pair_indices.shape[0]
+    pair_fixed_points = 0
+    if P > 1:
+        p_der = _derangement(P, rng)
+        shuf_dp = bundle.cf_delta_probs[p_der].copy()
+        shuf_dt = bundle.cf_delta_traj[p_der].copy()
+    else:
+        pair_fixed_points = P
+        shuf_dp = bundle.cf_delta_probs.copy()
+        shuf_dt = bundle.cf_delta_traj.copy()
+
+    audit = {
+        "control": "A6b_aligned_behavior_shuffled_aux",
+        "behavior_aligned_exact": True,
+        "row_fixed_points": int(row_fixed_points),
+        "pair_fixed_points": int(pair_fixed_points),
+        "cf_delta_probs_norm_mean_orig": float(np.mean(np.linalg.norm(bundle.cf_delta_probs, axis=1))) if P > 0 else 0.0,
+        "cf_delta_probs_norm_mean_shuf": float(np.mean(np.linalg.norm(shuf_dp, axis=1))) if P > 0 else 0.0,
+    }
+    return PortableEvidenceBundle(
+        schema_version=bundle.schema_version,
+        model_provenance={**bundle.model_provenance, "shuffle_audit": audit},
+        depth_quantiles=list(bundle.depth_quantiles),
+        resolved_layer_indices=list(bundle.resolved_layer_indices),
+        proj_dim=bundle.proj_dim,
+        compressor_recon_rel_l2=bundle.compressor_recon_rel_l2,
+        dataset_sha256=bundle.dataset_sha256,
+        episode_ids=list(bundle.episode_ids),
+        splits=list(bundle.splits),
+        family_ids=list(bundle.family_ids),
+        oracle_y=bundle.oracle_y.copy(),
+        teacher_probs=bundle.teacher_probs.copy(),  # ALIGNED with A2!
+        teacher_logits=bundle.teacher_logits.copy(),
+        teacher_entropy=bundle.teacher_entropy.copy(),
+        teacher_correct=bundle.teacher_correct.copy(),
+        restricted_mass=bundle.restricted_mass.copy(),
+        global_top1_matches=bundle.global_top1_matches.copy(),
+        internal_traj=shuf_traj,
+        cf_pair_indices=bundle.cf_pair_indices.copy(),
+        cf_pair_factors=list(bundle.cf_pair_factors),
+        cf_delta_probs=shuf_dp.astype(np.float32),
+        cf_delta_traj=shuf_dt.astype(np.float32),
+    )
+
+
 def make_shuffled_teacher_bundle(
     bundle: PortableEvidenceBundle,
     seed: int = 999,
 ) -> PortableEvidenceBundle:
-    """Arm A6 negative control: permute teacher evidence across compile_train episodes.
+    """Arm A6a (diagnostic full-shuffle control): permutes BOTH teacher behavior
+    and depth profiles across episodes (zero-fixed-point derangement within split).
 
-    Preserves exact marginal class distribution, exact per-episode probability
-    entropies, exact trajectory vector norms and covariance spectrum, and exact
-    counterfactual shift distribution — while breaking episode-to-teacher alignment.
+    Preserves exact marginal episode probability and depth-profile distributions;
+    recomputed pair differences do NOT preserve original pair-contrast distribution
+    (audited explicitly in shuffle_audit) and teacher_correct is recomputed.
     """
     rng = np.random.default_rng(seed)
     M = len(bundle.episode_ids)
-    perm = np.arange(M)
+    perm = np.arange(M, dtype=np.int32)
+    row_fixed_points = 0
 
-    # Permute independently within each split so marginals & geometry are preserved exactly
     for sp in sorted(set(bundle.splits)):
         idx = np.array([i for i, s in enumerate(bundle.splits) if s == sp], dtype=np.int32)
         if idx.size > 1:
-            shuffled = rng.permutation(idx)
-            # Guarantee non-identity derangement when possible
-            if np.array_equal(shuffled, idx):
-                shuffled = np.roll(idx, 1)
-            perm[idx] = shuffled
+            der = _derangement(idx.size, rng)
+            perm[idx] = idx[der]
+        else:
+            row_fixed_points += int(idx.size)
 
     shuf_probs = bundle.teacher_probs[perm].copy()
     shuf_logits = bundle.teacher_logits[perm].copy()
     shuf_traj = bundle.internal_traj[perm].copy()
+    shuf_correct = (np.argmax(shuf_probs, axis=1) == bundle.oracle_y)
 
-    # Recompute counterfactual deltas from the shuffled alignment (preserves geometry, breaks causality)
     P = bundle.cf_pair_indices.shape[0]
     if P > 0:
         ia = bundle.cf_pair_indices[:, 0]
@@ -464,9 +547,16 @@ def make_shuffled_teacher_bundle(
         shuf_dp = bundle.cf_delta_probs.copy()
         shuf_dt = bundle.cf_delta_traj.copy()
 
+    audit = {
+        "control": "A6a_full_shuffle_diagnostic",
+        "row_fixed_points": int(row_fixed_points),
+        "recomputed_teacher_acc": float(np.mean(shuf_correct)),
+        "cf_delta_probs_norm_mean_orig": float(np.mean(np.linalg.norm(bundle.cf_delta_probs, axis=1))) if P > 0 else 0.0,
+        "cf_delta_probs_norm_mean_shuf": float(np.mean(np.linalg.norm(shuf_dp, axis=1))) if P > 0 else 0.0,
+    }
     return PortableEvidenceBundle(
         schema_version=bundle.schema_version,
-        model_provenance={**bundle.model_provenance, "control": "shuffled_geometry_marginal_preserving"},
+        model_provenance={**bundle.model_provenance, "shuffle_audit": audit},
         depth_quantiles=list(bundle.depth_quantiles),
         resolved_layer_indices=list(bundle.resolved_layer_indices),
         proj_dim=bundle.proj_dim,
@@ -479,7 +569,7 @@ def make_shuffled_teacher_bundle(
         teacher_probs=shuf_probs,
         teacher_logits=shuf_logits,
         teacher_entropy=bundle.teacher_entropy[perm].copy(),
-        teacher_correct=bundle.teacher_correct[perm].copy(),
+        teacher_correct=shuf_correct,
         restricted_mass=bundle.restricted_mass[perm].copy(),
         global_top1_matches=bundle.global_top1_matches[perm].copy(),
         internal_traj=shuf_traj,
