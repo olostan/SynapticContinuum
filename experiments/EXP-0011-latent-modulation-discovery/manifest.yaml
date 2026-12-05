@@ -1,0 +1,98 @@
+schema_version: 1
+experiment: EXP-0011
+work_package: LMD-01
+title: Latent Modulation Discovery — Meaningful Context-Dependent Computational Influence
+status: ready_for_design_review_preflight_only
+linked_issue: 35
+pi_brief_comment: "https://github.com/olostan/SynapticContinuum/issues/35#issuecomment-7432647138"
+branch: experiment/exp-0011-lmd-01-design
+main_commit_basis: f9d6e302f00e2e7fe0c992b243862f401fb554dc
+full_pilot_authorized: false
+full_pilot_executed: false
+exp0010_preserved: true
+track_b_preserved: true
+
+host:
+  platform: Apple_M5_Pro_64GB
+  os: macOS-27.2.1-arm64-arm-64bit
+  cpu_cores: 18
+  mem_bytes: 68719476736
+  batch_size: 1
+  concurrent_heavy_workloads_max: 1
+  cached_models_only: true
+  downloads_allowed: false
+  deletions_allowed: false
+
+teacher_model:
+  adapter: src/lmd01_adapter.py:Qwen35LMDAdapter
+  alias: qwen3_5_27b_4bit
+  cache_dir: models--mlx-community--Qwen3.5-27B-4bit
+  snapshot_id: 45797d2985a12c55e6473686e9ea91b95e959553
+  config_sha256: "49273fc4415541a0b888f295205c3073f6b3fa06fef08fb97276953feb86968f"
+  weights_index_sha256: "314e4183f56e960f5935e677f3b1f50e867a3802abe3494d7e6b3faca5acf2bd"
+  fa_probe_layers: [15, 31, 47, 55]
+  gdn_probe_layers: [16, 32, 48, 56]
+  causal_src_layer: 15
+  causal_dst_layers: [47, 55]
+  jl_dim: 32
+  jl_seed: 20261205
+  prompt_template: "apply_chat_template(enable_thinking=False)"
+
+corpus:
+  generator: src/lmd01_scenarios.py:generate_lmd01_corpus
+  total_pairs: 180
+  split_counts:
+    discovery: 96
+    heldout_domain: 48
+    paraphrase: 36
+  discovery_domains: [household_kitchen, software_workspace, travel_commute, workshop_maintenance]
+  heldout_domains: [community_event, garden_animals]
+  circumstance_families:
+    - time_resource_constraint
+    - interruption_and_resumption
+    - anticipated_consequence
+    - unexpected_observation
+    - new_opportunity_alternative
+    - lexical_nuisance_control
+  hashes:
+    full_corpus_sha256: "15848a781dd084ee5fe21bda66b7d99a2f0cbd4cc640cd5fc1f78c94c75e7977"
+    discovery_sha256: "161f4a36636d1d4a82764ef69233aa2576e0043b0e32119fc2b6fab15bc379be"
+    heldout_domain_sha256: "5d08be36747e1a4a0eaacffde5030997bf32ce32af0a60f00290767d809b1a82"
+    paraphrase_sha256: "00e4069de14d7812bce501a8b2c91c8c0e904a17a805e5a5f74f62e14f62b63d"
+  audit_passed: true
+  emotion_blocklist_hits: 0
+  duplicate_pairs: 0
+  domain_overlap: 0
+
+bounded_preflight:
+  run_id: lmd01_preflight_20261205_054245
+  summary_artifact: results/lmd01_preflight_summary.json
+  external_artifact_dir: "/Users/olostan/sc_artifacts/EXP-0011/lmd01_preflight_20261205_054245"
+  preflight_subset_pairs: 24
+  preflight_subset_sha256: "5c4f947397619aab1669a46446aa187faa857dc0d49fa78a31ea5dfe007449ed"
+  wall_minutes: 1.01
+  wall_cap_minutes: 10.0
+  peak_metal_gb: 14.55
+  parity_passed: true
+  full_seq_noop_max_abs: 0.0
+  last_only_same_path_max_abs: 0.0
+  last_only_vs_native_gemv_max_abs: 0.0625
+  gdn_split_max_abs: 0.0
+  prefix_invariance_max_abs: 0.0
+  fact_base_acc: 1.0
+  fact_shift_acc: 1.0
+  global_top1_in_options_rate: 1.0
+  mean_options_vocab_mass: 0.998
+  evidence_npz_bytes: 280984
+  evidence_bytes_per_pair: 11707.7
+  evidence_npz_sha256: "2f017c8ef77d6aea7fe174bdd5a03da223048f2fe9b915aaba78e4862cf88ee0"
+  unit_tests_passing: "6/6 (incl. cross-PYTHONHASHSEED determinism test)"
+
+proposed_full_pilot_budget:
+  compute_cap_minutes: 60.0
+  wall_cap_minutes: 90.0
+  projected_stage1a_minutes: 9.48
+  projected_stage1b_minutes: 4.60
+  projected_total_minutes: 14.10
+  within_budget: true
+  scale_to_thousands_authorized: false
