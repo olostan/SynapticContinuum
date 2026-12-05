@@ -1,0 +1,81 @@
+schema_version: 1
+experiment: EXP-0010
+work_package: WP05-KC
+title: Context-Dependent Computational Laws and Knowledge Inheritance
+status: ready_to_merge_closeout_h1_null_paxor_positive_h2_h3_exploratory_alignment_bug
+branch: experiment/exp-0010-wp05-kc
+main_commit_basis: cf344b3e13d6ad4adef0217d6937be51adc2257c
+launch_commit: 9549da26ff5d53fbd84bbd9117460b47d174d49e
+launch_git_dirty: false
+run_id: wp05_kc_20261205_044648
+full_pilot_executed: true
+actual_wall_minutes: 13.55
+actual_peak_metal_gb: 14.48
+raw_jsonl_rows: 166528
+raw_jsonl_sha256: "d6f804e35c50cc657f80f7b0fe3daa1a26c2807e29639ea0cf15deedb29c9662"
+pilot_summary_artifact: results/wp05_kc_pilot_summary.json
+offline_audit_artifact: results/wp05_kc_raw_audit.json
+report_artifact: WP05_KC_REPORT.md
+unit_tests_passing: "18/18 (incl. cross-PYTHONHASHSEED determinism regression test)"
+all_seed_certification: "170/170 saved native-law seeds certified (70 Part A + 100 Part C B3_ETBC; max_cli_probs_diff=1.42e-6; excludes 50 PA-XOR seeds & A7/A8/A9 baselines; Part A trained-lesion artifacts certified under default intact reload)"
+operational_scope_disclosure: "Completed-job JSON checkpoints under run_id/checkpoints/ (not mid-job optimizer/RNG resume); optional B1_PCSO cutoff at elapsed<55m (not hard mid-stage wall kill)."
+track_b_preserved: true
+wp04_results_frozen: true
+
+host:
+  platform: Apple_M5_Pro_64GB
+  batch_size: 1
+  concurrent_heavy_workloads_max: 1
+  cached_models_only: true
+  downloads_allowed: false
+  deletions_allowed: false
+
+teacher_compile_only:
+  adapter: src/wp04_kc_evidence.py:MLXTeacherAdapter
+  alias: qwen3_5_27b_4bit
+  cache_dir: models--mlx-community--Qwen3.5-27B-4bit
+  snapshot_id: 45797d2985a12c55e6473686e9ea91b95e959553
+  depth_quantiles: [0.25, 0.50, 0.75, 0.90]
+  resolved_layer_indices: [16, 32, 47, 57]
+  compile_only_pca_proj_dim: 16
+  pca_means_bases_persisted: true
+  runtime_teacher_allowed: false
+  hard_stop_on_gate_failure: true
+  B3_ETBC_gate:
+    passed: true
+    compile_128_acc: 1.000
+    dev_64_acc: 1.000
+    dev_min_class_acc: 1.000
+    dev_global_top1: 1.000
+    dev_paired_real_minus_anon_pp: 48.4375
+    post_lock_ood_128_acc: 0.9453125
+    evidence_tensors_bytes: 1319138
+    evidence_tensors_sha256: "8b02671bd5687051681db0ff945188627528abc6c17585d026da1d9cfaebf63d"
+  B1_PCSO_gate:
+    passed: false
+    compile_128_acc: 0.8828125
+    dev_64_acc: 0.890625
+    dev_min_class_acc: 0.6875
+    action: "Hard-stopped and skipped B1_PCSO compilation per prespecified min_class >= 70% gate."
+
+historical_launch_dataset_hashes_9549da2:
+  note: "Preserved from launch commit 9549da2; post-audit sorted() determinism fix in wp05_kc_grounded_tasks.py alters future grounded hashes."
+  cdmr_sha256: "265f560c590f2e052e71832972d92caa8a77b89908821ca7bd72d2780c183685"
+  pa_xor_sha256: "13a46aa198ea5a9baf3b7c034b6b21047728516c0c93f0296d17231071b05081"
+  b3_etbc_sha256: "4c181940a1e2355ed9609eaaa50b4951f34908db34fb8635a5461d19c29fef73"
+  b1_pcso_sha256: "542621931dcf8eb23a8ed9a01af79cab4a14143e59e0287841f06c35ef626d9d"
+
+cross_process_alignment_forensics:
+  b3_etbc_distinct_worker_mappings: 10
+  b3_etbc_mapping_multiplicity: [13, 13, 13, 12, 12, 12, 12, 11, 11, 11]
+  b3_etbc_oracle_y_mismatches: 0
+  b3_etbc_distinct_ood_canonical_group_sets: 1
+  impact: "Within-class set-iteration nondeterminism across 10 spawn workers broke CKA episode-to-trajectory alignment; H2/H3 reclassified as exploratory/inconclusive."
+  future_fix_committed: "sorted(train_gids)/sorted(ood_gids) + dataset_sha256 worker assertion + cross-PYTHONHASHSEED subprocess test."
+
+pilot_verdicts:
+  H1_native_laws_cdmr: "NEGATIVE/NULL (L2 41.88% vs L0 42.50%, -0.63pp [-14.53,+13.28]; L0_NO_REC 48.36%; ood_short vs ood_long confounded by gcd(8,4)=4 combo-delay pairing)"
+  PA_XOR_aperture_diagnostic: "POSITIVE_COMMUNICATION_NECESSITY_ABOVE_81_25_CEILING (L2_ON 98.44% [10/10>81.25%] vs L2_OFF 58.59% [0/10>81.25%], +39.84pp [+36.41,+43.28]; L0_ON 95.00% [9/10>81.25%]; caveat: fixed cyclic SHUF_PACKET 98.12%)"
+  H2_H3_B3_ETBC: "EXPLORATORY_INCONCLUSIVE_ALIGNMENT_INVALIDATED (within-class CKA misalignment across 10 spawn workers; original results preserved, not a clean null)"
+  online_reversal_vs_frozen: "READOUT_DOMINATED (readout_only +52.5..+73.8pp vs frozen on affected, unaff drop -0.2..+2.5pp; internal_only -6.3..+3.8pp on affected with byte-exact frozen readout, unaff drop +6.0..+15.4pp vs frozen)"
+  scale_up_authorized: false
