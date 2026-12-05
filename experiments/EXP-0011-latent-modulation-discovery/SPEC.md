@@ -1,6 +1,6 @@
 # EXP-0011 — LMD-01: Latent Modulation Discovery
 
-**Status:** `FULL_PILOT_COMPLETED_READY_FOR_SCIENTIFIC_REVIEW` — Locked full pilot executed from clean launch `ea6f296` (see [REPORT.md](REPORT.md) and [manifest.yaml](manifest.yaml)). Do not merge or scale without PI & Owner scientific review.
+**Status:** `READY_TO_MERGE_CLOSEOUT_SCOPED_NEGATIVE_L31_EXPLORATORY` — Locked full pilot executed from clean launch `ea6f296` and offline-audited (see [REPORT.md](REPORT.md), [manifest.yaml](manifest.yaml), and [results/lmd01_raw_audit.json](results/lmd01_raw_audit.json)). Do not rerun, compile Qwen factors, or scale.
 **Linked Issue:** [#35 — Latent Modulation Discovery (LMD)](https://github.com/olostan/SynapticContinuum/issues/35) · PI Brief: [`#issuecomment-7432647138`](https://github.com/olostan/SynapticContinuum/issues/35#issuecomment-7432647138)
 **Basis:** Merged `main` (`f9d6e30`). Preserves all EXP-0010 (`WP01-A`, `WP03-A0/A1`, `WP04-KC`, `WP05-KC`) findings and Track B untouched.
 
@@ -87,7 +87,7 @@ We construct a deterministic, programmatically audited corpus of everyday event 
 - Every scenario record receives a canonical content fingerprint: `scenario_id = sha256(canonical_json(domain, template_id, variant, facts_text, context_base, context_shift, options, fact_qa))[:16]`.
 - All iterations use `sorted()` keys; zero `set` iteration order dependence.
 - Every split publishes an exact `sha256` in `manifest.yaml`; every extraction/analysis worker asserts `dataset_sha256` and per-scenario `scenario_id` alignment before writing or reading evidence (verified by an automated cross-`PYTHONHASHSEED` subprocess unit test).
-- Automated corpus audit verifies: (a) 0 duplicate canonical texts, (b) 0 emotion-label leakage tokens (blocklist audit: `fear`, `anxious`, `happy`, `sad`, `angry`, `mood`, `emotion`, `excited`, `stressed`, `worried`, `calm`, etc.), (c) exact character-to-token span alignment under Qwen3.5's tokenizer, and (d) bounded token-length delta $|\text{len}(c_{\text{shift}}) - \text{len}(c_{\text{base}})| \le 4$ tokens.
+- Automated corpus audit verifies: (a) 0 duplicate canonical texts, (b) 0 emotion-label leakage tokens (blocklist audit), (c) exact character-to-token span alignment under Qwen3.5's tokenizer, and (d) reported token-length delta distribution (original target `<= 4`; actual expanded 288-pair corpus `mean = 3.212`, `max = 10`, controlled explicitly via `nuisance_len_pctx`).
 
 ---
 

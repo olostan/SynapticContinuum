@@ -808,16 +808,28 @@ def fit_locked_discovery_and_evaluate(
             yt, pred_inf_c[mask], pred_norm_c[mask], s_cl, seed=seed + 2
         )
 
-        # Domain-equal estimand & per-domain breakdown
+        # Domain-equal estimand & per-domain breakdown (guard singleton / zero-variance domains!)
         per_dom: Dict[str, Any] = {}
         dom_r2_inf, dom_r2_ctrl, dom_r2_comb = [], [], []
         for d in u_doms:
             dm = mask & (domains == d)
+            n_d = int(np.sum(dm))
+            ss_tot_d = float(np.sum((Y_clr[dm] - np.mean(Y_clr[dm], axis=0, keepdims=True)) ** 2))
+            if n_d < 2 or ss_tot_d < 1e-9:
+                per_dom[d] = {
+                    "n_pairs": n_d,
+                    "pctx_influence_r2": None,
+                    "pctx_controls_r2": None,
+                    "pctx_combined_r2": None,
+                    "incremental_delta_r2": None,
+                    "r2_status": "undefined_singleton_or_zero_variance",
+                }
+                continue
             r_inf = _r2_cos_mse(Y_clr[dm], pred_inf_c[dm])["r2"]
             r_ctrl = _r2_cos_mse(Y_clr[dm], pred_ctrl_c[dm])["r2"]
             r_comb = _r2_cos_mse(Y_clr[dm], pred_combined_c[dm])["r2"]
             per_dom[d] = {
-                "n_pairs": int(np.sum(dm)),
+                "n_pairs": n_d,
                 "pctx_influence_r2": r_inf,
                 "pctx_controls_r2": r_ctrl,
                 "pctx_combined_r2": r_comb,
@@ -826,6 +838,18 @@ def fit_locked_discovery_and_evaluate(
             dom_r2_inf.append(r_inf)
             dom_r2_ctrl.append(r_ctrl)
             dom_r2_comb.append(r_comb)
+
+        domain_equal_summary = (
+            {
+                "pctx_influence": round(float(np.mean(dom_r2_inf)), 4),
+                "pctx_controls": round(float(np.mean(dom_r2_ctrl)), 4),
+                "pctx_combined": round(float(np.mean(dom_r2_comb)), 4),
+                "incremental_delta_r2": round(float(np.mean(dom_r2_comb) - np.mean(dom_r2_ctrl)), 4),
+                "n_valid_domains": len(dom_r2_inf),
+            }
+            if len(dom_r2_inf) == len(u_doms) and len(dom_r2_inf) > 0
+            else None
+        )
 
         # Grounded practical utility rubric accuracy (teacher shift + predicted shift)
         rub = arrays["rubric_idx"][mask]
@@ -844,12 +868,7 @@ def fit_locked_discovery_and_evaluate(
             "n_situations": len(set(s_cl)),
             "domains": u_doms,
             "models": metrics,
-            "domain_equal_mean_r2": {
-                "pctx_influence": round(float(np.mean(dom_r2_inf)), 4),
-                "pctx_controls": round(float(np.mean(dom_r2_ctrl)), 4),
-                "pctx_combined": round(float(np.mean(dom_r2_comb)), 4),
-                "incremental_delta_r2": round(float(np.mean(dom_r2_comb) - np.mean(dom_r2_ctrl)), 4),
-            },
+            "domain_equal_mean_r2": domain_equal_summary,
             "per_domain": per_dom,
             "paired_cluster_ci_combined_vs_controls": ci_inc,
             "paired_cluster_ci_influence_vs_static_jl": ci_vs_static,

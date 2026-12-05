@@ -1,121 +1,71 @@
-# EXP-0011 — LMD-01 Full Pilot Scientific Report
+# EXP-0011 — LMD-01 Full Pilot Scientific Report (Audited Closeout)
 
-**Status:** `FULL_PILOT_COMPLETE_READY_FOR_SCIENTIFIC_REVIEW` — **Do NOT merge, do NOT launch native compilation, do NOT scale to thousands.**
-**Linked Issue & PR:** [#35](https://github.com/olostan/SynapticContinuum/issues/35) · [PR #36](https://github.com/olostan/SynapticContinuum/pull/36) (PI Review `#7432905259` & Performance Follow-up `#7433006707`)
-**Summary Artifact:** [results/lmd01_full_pilot_summary.json](results/lmd01_full_pilot_summary.json) (preflight preserved at [results/lmd01_preflight_summary.json](results/lmd01_preflight_summary.json))
-**Note:** No CI/Mac verification has been performed independently by PI yet.
-
----
-
-## 1. Executive Verdict
-
-**Clean negative on primary observational (`F1 = FAIL`) and primary `L47` causal (`F3 = FAIL`) gates; small statistically reliable cross-domain directional signal at mid-depth `L31` (`~2.3%` of natural shift, `0 pp` practical rubric flips).**
-
-1. **Prospective `p_ctx` influence coordinates fail to beat content/surface baselines across 4 unseen domains:** On `96` held-out pairs (`16` independent situations across `community_event`, `garden_animals`, `maritime_outdoor`, `medical_clinic_admin`), inexpensive `option_text_overlap` (`R² = +0.3589`), static `p_ctx` residual content `pctx_static_jl` (`R² = +0.2657`), and combined controls (`R² = +0.1903`) all decisively beat prospective `p_ctx` FA+GDN influence SVD (`R² = +0.0474`; paired `influence - static_jl = -0.2183 [-0.4469, -0.0482]`). Adding residualized `p_ctx` influence to controls **degraded** held-out prediction (`R² = +0.1362`, incremental $\Delta R^2 = -0.0540$ `[-0.2089, +0.0732]`, domain-equal `-0.0662`).
-2. **Post-decision `p_probe` confirms PI #2's leakage critique:** At `p_probe` (after the option list), `pprobe_influence_svd` jumped to `R² = +0.3334` (vs `pprobe_controls = +0.2212`), proving that late-token influence features primarily decode an already-selected decision rather than prospective pre-option modulation.
-3. **Auxiliary independent targets & fixed-space cross-pathway transfer are null:** Forecasting `causal_diff_clr` (`R² = -0.1049`), `no_list_continuation` (`R² = -0.3697`), and fixed-space `FA <-> GDN` transfer (`R² = -0.0117` / `-0.0004`) from `p_ctx` influence all failed.
-4. **Causal interventions at `p_ctx` (`40` held-out functional pairs, `100%` factual preservation on Q1 & Q2):**
-   - **Primary `L47` 8-arm suite FAILED `F3`:** `aligned_dose_1.0` shifted behavioral log-odds by only `+0.0049 [-0.0021, +0.0133]` (`0.5%` of natural shift), `rubric_hit = 0.375` (identical to `norm_matched_random = 0.375` and `norm_matched_orthogonal = 0.375`), `aligned - random = +0.0009 [-0.0065, +0.0087]`, `ablate_shift` null (`+0.0032`), and `no_list_16pair` null (`+0.0174 [-0.0207, +0.0473]`).
-   - **Secondary `L31` 4-arm suite showed a genuine but practically tiny directional effect:** Frozen discovery-only `L31` `p_ctx` prototypes steered downstream `L55` representations (`dst_l55_cos = +0.2194 [+0.1484, +0.2704]` vs random `-0.0025`, paired `+0.2219 [+0.1450, +0.2929]`) and behavioral direction (`signed_align_cos = +0.3591` vs `sign_reversed = -0.2313` vs `random = +0.0373`; `ablate_shift` attenuated `+0.1858 [+0.0356, +0.3337]`), with `100%` `fact_q1` preservation — **but magnitude was only `2.33%` of natural shift (`+0.0233 [+0.0116, +0.0372]`) and produced `0` practical rubric flips (`rubric_hit_diff = -0.025 [-0.075, 0.000]`)**.
-5. **Recommendation:** Do **not** compile Qwen LMD-01 factors into native SC and do **not** scale to thousands of scenarios. Instead, proceed via the **independent native positive-control track** in [LMD02_BRIDGE_DESIGN.md](LMD02_BRIDGE_DESIGN.md) (seeded persistent field with local prospective-selection modulation vs. static scheduler & GRU).
+**Status:** `READY_TO_MERGE_CLOSEOUT_SCOPED_NEGATIVE_L31_EXPLORATORY` — Bounded offline forensic audit completed (zero new teacher inference). Do **not** compile Qwen factors into native SC or scale to thousands.
+**Linked Issue & PR:** [#35](https://github.com/olostan/SynapticContinuum/issues/35) · [PR #36](https://github.com/olostan/SynapticContinuum/pull/36) (PI Design Review `#7432905259`, Perf Follow-up `#7433006707`, Scientific Review `#7433842849`)
+**Committed Compact Evidence:** [results/lmd01_full_pilot_summary.json](results/lmd01_full_pilot_summary.json), [results/lmd01_raw_audit.json](results/lmd01_raw_audit.json) (preflight preserved at [results/lmd01_preflight_summary.json](results/lmd01_preflight_summary.json))
+**Independent Verification Disclosure:** No CI checks are registered on this repo and PI has not independently executed tests or inspected Mac-local raw files.
 
 ---
 
-## 2. Provenance, Parity & Resource Efficiency Profile
+## 1. Executive Verdict & Causal Construct Correction
 
-- **Clean Launch Commit:** `ea6f296a7ab096a13de958960dd76a0762ec88fd` (`git_dirty = false`)
-- **Run ID:** `lmd01_pilot_20261205_061620`
-- **Host & Model:** Apple M5 Pro (`18` cores, `64 GiB` RAM, `macOS-27.2.1-arm64`), cached `qwen3_5_27b_4bit` (`snapshot 45797d2985a12c55e6473686e9ea91b95e959553`, zero downloads/deletions, `B=1` strict, `mlx 0.32.4`, `mlx-lm 0.32.2`).
-- **Budget & Memory:** **`25.30 min`** total wall (`14.48 min` Stage 1A + `10.40 min` Stage 1B + `0.80 s` vectorized discovery/200 cluster permutations), **`14.61 GB`** peak Metal (well inside `60 min` compute / `90 min` wall).
-- **External Artifacts (outside Git, `/Users/olostan/sc_artifacts/EXP-0011/lmd01_pilot_20261205_061620/`):**
-  - `lmd01_evidence.npz`: `3,819,602 B` (`13.3 KB/pair`), SHA-256 `84ece773d3d0d897fc7305264b633d5f97775d605bc80d3a910761499fb1870f` (reload-verified).
-  - `stage1a_records.jsonl`: `288` per-pair checkpoint/fingerprint rows.
-  - `discovery_selection_artifact.json`: frozen discovery-only selection saved before Stage 1B interventions.
-  - `stage1b_interventions.jsonl`: `480` raw intervention rows, SHA-256 `77a4278efb848bc783564c0c8c8bb5cb9b9843a61e2109584912de919e4823ac`.
-- **Unit Tests:** `7/7` passed (`0.41 s`), incl. cross-`PYTHONHASHSEED` determinism and locked-discovery positive control.
+**Scoped negative on primary observational (`F1 = FAIL`) and `L47` prototype steering (`F3 = FAIL`) gates; small exploratory context-conditioned steering lead at mid-depth `L31` (`2.33%` mean signed projection fraction, no net practical rubric improvement).** This is a scoped negative for the tested linear observational-feature & residual-prototype methods, **not** a claim of universal absence of modulation in LLMs.
 
-### Parity & Stage 1A Hard Gate Table
+### Prominent Causal Construct Clarification (PI Review `#7433842849 §1`)
+In `src/lmd01_discovery.py` (`fit_locked_discovery_and_evaluate`), the Stage 1B intervention vectors were **NOT** an unlabeled observational-influence-to-state map. Instead, the code performed SVD of raw discovery `p_ctx` residual differences `H_disc` (`c_shift - c_base`) and projected **circumstance-family mean residual vectors** onto the top-8 subspace `U_mod`, and `_run_layer_interventions` selected the donor prototype using each held-out pair's known circumstance family. Consequently:
+- Stage 1B tested **discovery-derived, supervised-by-family residual prototypes**, **not** unlabeled latent modulation axes or causal validity of discovered FA/GDN influence coordinates.
+- `ablate_shift` removed the absolute `U_mod` projection from `c_shift` (not specifically the `c_shift - c_base` delta) without a norm-matched ablation or rescue arm; it is scoped as **exploratory attenuation only**, not proof of necessity.
+- `L31` lacked its own `sham_zero`, `norm_matched_orthogonal`, dose sweep, `fact_q2`, no-list probe, direct semantic-content patch, and unrelated-family control; it is preserved as a **small exploratory context-conditioned steering lead**, not content-independent modulation or practically useful inherited steering.
 
-| Check | Measured | Status |
-|---|---|---|
-| `inline_full_seq_noop_max_abs` (inline FA+GDN capture vs native) | **`0.0`** | **PASS** |
-| `sham_intervention_max_abs` | **`0.0`** | **PASS** |
-| `last_only_vs_native_gemv_max_abs` (bfloat16 1-ULP GEMV/GEMM floor) | `0.0625` | **PASS** |
-| `pctx_prefix_only_max_abs` (bfloat16 seq-length GEMM floor, `S=147` vs `p_ctx`) | `0.06257` | **PASS** |
-| `prefix_invariance_max_abs` (`p_facts` across all `288` pairs $\times$ `8` layers) | **`0.0`** | **PASS** |
-| `fact_q1_acc` / `fact_q2_acc` (`576` passes each, 2 independent invariant QAs) | **`1.0000`** / **`0.9983`** | **PASS** |
-| `global_top1_in_options_rate` / `mean_options_vocab_mass` | **`1.0000`** / **`0.9972`** | **PASS** |
-| Re-ordered option robustness (`24` held-out pairs) | `clr_cos = 0.8523`, `role_agree = 83.33%` | **PASS** |
-
-### Performance Optimization Profile (PI Follow-up `#7433006707`)
-- **Cached `W_o_jl` projection init:** `0.0215 s` once (eliminated per-condition 4-bit `o_proj` dequantization across `576` observational calls).
-- **Single-pass inline FA+GDN capture + batched `mx.eval`:** `mean_obs_sec = 0.4074 s` (down from `0.4401 s` preflight despite capturing BOTH `p_ctx` & `p_probe` + raw `L31/L47` residuals + `span_jl`).
-- **Split-isolated exact input cache:** `369` factual cache hits (`369/1152 = 32.0%` saved, effective `mean_fact_sec = 0.2398 s` vs `0.2992 s` preflight) + `27` obs hits (`396` total passes saved).
-- **Vectorized fold SVD + Ridge + 200 cluster permutations:** **`0.80 s`** total for full nested discovery grid + all 5 split evaluations + 200 batched cluster permutations.
+### Core Findings
+1. **Primary Observational Gate (`F1 = FAIL`):** Across `96` held-out pairs (`16` independent situations across `4` fixed unseen domains) at prospective **`p_ctx` (before options)**, `option_text_overlap` (`R² = +0.3589`), `pctx_static_jl` (`R² = +0.2657`), and `pctx_controls_combined` (`R² = +0.1903`) all outperformed `pctx_influence_svd` (`R² = +0.0474`; paired `influence - static_jl = -0.2183 [-0.4469, -0.0482]`). Adding residualized `p_ctx` influence to controls degraded held-out `R²` (`+0.1362`, $\Delta R^2 = -0.0540$ `[-0.2089, +0.0732]`, domain-equal `-0.0662`).
+2. **Post-option-list `p_probe` decoding:** `pprobe_influence_svd` reached `R² = +0.3334` (vs `pprobe_controls = +0.2212`), which is **consistent with** an answer-selection confound (not proof of an already-selected decision).
+3. **Auxiliary & Cross-Pathway Forecasts:** `causal_diff_clr` (`-0.1049`), `no_list_continuation` (`-0.3697`, also affected by the BPE boundary defect below), fixed-space `FA <-> GDN` (`-0.0117` / `-0.0004`), and `paraphrase_heldout` (`-0.0980`) all failed.
+4. **Causal Prototype Steering (`40` held-out functional pairs, `8` situation clusters):**
+   - **`L47` 8-arm suite (`F3 = FAIL`):** `aligned_dose_1.0` mean signed projection fraction was `+0.0049 [-0.0021, +0.0133]` (`aligned - rand = +0.0009 [-0.0065, +0.0087]`), with `100%` preservation on `fact_q1` and `fact_q2` (simple binary QA probes only). Individual paired rubric transitions vs matched `L47 sham_zero`: `0` `incorrect -> correct`, `1` `correct -> incorrect` (`net = -1`) across all non-sham arms. `L47` no-list (`16` pairs, `2` domains only) was null (`+0.0174 [-0.0207, +0.0473]`) and does not test `L31`.
+   - **`L31` 4-arm suite (Small Exploratory Lead):** `aligned_dose_1.0` yielded **`+0.0233 [+0.0116, +0.0372]`** mean signed projection fraction (i.e., `2.33%` of natural `delta_role_clr` projection, NOT behavioral accuracy) vs `norm_matched_random` `+0.0028 [+0.0003, +0.0052]` (paired `+0.0205 [+0.0076, +0.0354]`) and `sign_reversed` `-0.0106 [-0.0160, -0.0056]`, plus downstream `L55` cosine `+0.2194` vs random `-0.0025` (paired `+0.2219 [+0.1450, +0.2929]`), with `100%` `fact_q1` preservation (`fact_q2` not run on `L31`). Individual paired rubric transitions vs unperturbed Stage 1A `c_base`: `0` `incorrect -> correct`, `2` `correct -> incorrect` (`net = -2`, vs `rand` `0` / `1`, `net = -1`) — **no net practical rubric improvement**.
 
 ---
 
-## 3. Stage 1B Observational Results (Locked Discovery $\to$ Unseen Splits)
+## 2. Offline Forensic Audit & Reproducibility Disclosures (`results/lmd01_raw_audit.json`)
 
-Frozen discovery selection (`144` pairs, `24` independent situations across `4` domains): `pctx_influence` selected `rank=12, alpha=200` (discovery LODO `R² = 0.1676`), `pctx_controls` selected `rank=12, alpha=1` (`R² = 0.2153`), `pctx_residualized_influence` selected `rank=12, alpha=200` (`R² = 0.1044`).
+Executed offline via `src/lmd01_audit.py` with **zero model loading / zero teacher inference**:
 
-### 3.1 Primary Held-Out 4-Domain Split (`96` pairs, `16` independent situations)
+### Host-Local Artifact Inventory (`/Users/olostan/sc_artifacts/EXP-0011/lmd01_pilot_20261205_061620/`)
 
-| Model (All Fit Strictly on Discovery Split) | Held-Out `R²` | Row Cosine | MSE | Notes |
-|---|---:|---:|---:|---|
-| `option_text_overlap` (lexical surface overlap) | **`+0.3589`** | `0.5837` | `1.8353` | Strongest single predictor |
-| `pctx_static_jl` (static `resid_post` content at `p_ctx`) | **`+0.2657`** | `0.5470` | `2.1021` | Beats `pctx_influence` by `+0.2183` |
-| `pctx_controls_combined` (len + norm + static + BoW + overlap) | **`+0.1903`** | `0.5107` | `2.3179` | Primary control baseline |
-| `pctx_controls_plus_influence` (incremental test) | `+0.1362` | `0.4712` | `2.4726` | **$\Delta R^2 = -0.0540$ `[-0.2089, +0.0732]` (FAIL F1)** |
-| `pctx_gdn_only_svd` | `+0.1058` | `0.4613` | `2.5596` | |
-| `pctx_fa_only_svd` | `+0.0848` | `0.4449` | `2.6198` | |
-| `pctx_influence_plus_sjl` | `+0.0684` | `0.4521` | `2.6668` | Explicit `span_jl` adds `+0.021` |
-| `pctx_influence_svd` (`FA+GDN` at `p_ctx`) | `+0.0474` | `0.4415` | `2.7269` | Beats perm null (`-0.1071`, `p95=-0.0118`) only |
-| `pctx_nuisance_norm` | `+0.0282` | `0.4334` | `2.7817` | `inf - norm = +0.0192 [-0.1803, +0.2234]` |
-| `pctx_nuisance_len` / `lexical_bow_diff` | `-0.0297` / `-0.0517` | `0.407` / `0.411` | `2.95` / `3.01` | |
-| *Secondary `pprobe_influence_svd` (post-option-list)* | *`+0.3334`* | *`0.5853`* | *`1.9081`* | *Post-decision leakage (vs `pprobe_ctrl +0.2212`)* |
+| File | Bytes | SHA-256 | Verification |
+|---|---:|---|---|
+| `lmd01_evidence.npz` | `3,819,602` | `84ece773d3d0d897fc7305264b633d5f97775d605bc80d3a910761499fb1870f` | Matches summary, `288` canonical IDs & `dataset_sha256` exact, all arrays finite |
+| `lmd01_evidence_meta.json` | `103,476` | `e3cde43a902bf584f44e6e0280a976e5de81afcdf621c358fa3363e1925d6db2` | Exact schema v2 & split hashes |
+| `stage1a_records.jsonl` | `171,905` | `a5ccfac4eae264e99c7c2e57453e37c94da0eb4769d60f8ff81d86aebe09c06d` | `288/288` exact coverage, `max_prefix_abs = 0.0` |
+| `discovery_selection_artifact.json` | `490` | `4a75c32cb4f5fa6b100567498c6282318c324569e132f6cb6eed050fd7eac2b3` | Hyperparameters only (written after held-out observational eval, before interventions) |
+| `stage1b_interventions.jsonl` | `180,329` | `77a4278efb848bc783564c0c8c8bb5cb9b9843a61e2109584912de919e4823ac` | `480/480` unique `(layer, arm, scenario_id)` rows; `0.0` diff on recomputed `L47`/`L31` paired means |
 
-- **Per-Domain Held-Out Breakdown (`pctx_controls` $\to$ `pctx_combined`, $\Delta R^2$):**
-  - `community_event` (`n=24`): `+0.2865 -> +0.3510` (`+0.0645`)
-  - `garden_animals` (`n=24`): `+0.2240 -> +0.1027` (`-0.1213`)
-  - `maritime_outdoor` (`n=24`): `-0.0665 -> -0.1158` (`-0.0493`)
-  - `medical_clinic_admin` (`n=24`): `+0.1322 -> -0.0264` (`-0.1586`)
-  - **Domain-equal mean $\Delta R^2$:** **`-0.0662`** (`+0.1440 -> +0.0779`).
-- **Grounded Rubric & Behavioral Separation:** Teacher grounded rubric accuracy rose from `33.33%` (`c_base`) to `67.71%` (`c_shift`); functional vs. lexical-nuisance JS divergence `0.2057` vs `0.0024` (abs diff `+0.2033`).
-
-### 3.2 Crossed-Circumstance (`n=12`) & Paraphrase Robustness (`n=24` disc / `n=12` held-out)
-- **`paraphrase_discovery` (`4` training-domain situations):** `controls +0.2626 -> combined +0.3855` (`+0.1230 [+0.0317, +0.2329]`).
-- **`paraphrase_heldout` (`2` unseen-domain situations):** `controls +0.2108 -> combined +0.1128` (`-0.0980 [-0.1859, -0.0419]`; `static_jl +0.3212`). Confirms in-domain paraphrase transfer does **not** carry to unseen domains.
-- **`crossed_eval` (`12` pairs across 8 domains):** Pooled `R²` negative for all models (`pctx_influence -0.1423`, `controls -0.1663`, `option_overlap -0.0376`; note per-domain $R^2$ is undefined on single-pair domains where `n_pairs=1`). Notably, Qwen's grounded rubric accuracy on `crossed_eval` was `66.67%` (down from `75.0%` base) and `noop_resolved_constraint` elicited `beh_js = 0.1810` (larger than functional crossed pairs `0.0639`), revealing that the teacher itself is partially distracted by already-resolved deadline cues.
+### Explicit Non-Persisted Artifact & Scoring Disclosures
+1. **Non-reconstructable intervention vectors:** Raw `L31`/`L47` `p_ctx` residual differences `H_disc`, orthonormal `U_mod`, and family prototypes existed only in memory during the run and were **not** serialized in `lmd01_evidence.npz` or `discovery_selection_artifact.json`. Nor were full per-condition activations/probabilities or the `64` no-list intervention arm rows persisted. Future artifact contracts must serialize actual directions, bases, normalizers, predictor weights, per-condition scores, and no-list rows.
+2. **Factual-query intervention prefix check (`40/40` PASS):** Offline tokenizer verification confirmed exact token-ID prefix identity up to `p_ctx` for `40/40` intervened pairs across all four factual prompts (`q1_base`, `q1_shift`, `q2_base`, `q2_shift`).
+3. **No-list BPE prefix boundary defect (`648/648` mismatch):** Offline tokenizer check revealed that `no_list_prefix` ended with a trailing space (`"Next, the person decides to "`), causing Qwen3.5's BPE tokenizer to merge the trailing space with the first continuation token on `648/648` (`100%`) prefix+continuation pairs; `len(prefix_ids)` therefore skipped the first merged token in `score_continuations_no_list`. All secondary no-list numbers should be treated as boundary-affected and exploratory only.
+4. **No-list 16-pair intervention subset (`iv_pairs[:16]`) domain imbalance:** Covered only `2` of `4` held-out domains (`community_event: 10`, `garden_animals: 6`; `0` in `maritime_outdoor` and `medical_clinic_admin`) across `4` situation clusters (`ce_banner_and_cashbox: 5`, `ce_chairs_and_mic: 5`, `ga_compost_and_cover: 5`, `ga_hedge_and_coop: 1`).
+5. **Exact paired individual rubric transitions (`40` held-out pairs):**
+   - `L47 sham_zero` matched Stage 1A unperturbed `c_base` on `40/40` pairs (`16` correct, `24` incorrect).
+   - Every non-sham `L47` arm (`aligned_0.5/1.0/1.5`, `rand`, `orth`, `sign_rev`): `0` `incorrect -> correct`, `1` `correct -> incorrect` (`net = -1`).
+   - `L31 aligned_dose_1.0` & `sign_reversed` (vs Stage 1A unperturbed `c_base`): `0` `incorrect -> correct`, `2` `correct -> incorrect` (`net = -2`); `L31 norm_matched_random`: `0` `incorrect -> correct`, `1` `correct -> incorrect` (`net = -1`).
+   - `L47` & `L31` `ablate_shift` (vs Stage 1A unperturbed `c_shift`): `0` `correct -> incorrect`, `0` `incorrect -> correct` (`32` stay correct, `8` stay incorrect).
 
 ---
 
-## 4. Stage 1B Real Model-Space Causal Interventions (`p_ctx`, `40` Held-Out Functional Pairs)
+## 3. Protocol, Statistical & Operational Scope Disclosures (PI Review §§3–4)
 
-| Layer & Arm | `signed_proj_frac` [95% CI] | `signed_align_cos` [95% CI] | `dst_l55_cos` [95% CI] | Rubric Hit | Fact Q1 / Q2 | Realized L2 |
-|---|---:|---:|---:|---:|---:|---:|
-| **L47 `sham_zero`** | `0.0000` | `0.0000` | `0.0000` | `0.400` | `1.00 / 1.00` | `0.00` |
-| **L47 `aligned_0.5`** | `+0.0039 [-0.0034, +0.0122]` | `+0.0072` | `+0.0716 [+0.001, +0.129]` | `0.375` | `1.00 / 1.00` | `18.79` |
-| **L47 `aligned_1.0`** | `+0.0049 [-0.0021, +0.0133]` | `+0.0480` | `+0.0608 [+0.025, +0.093]` | `0.375` | `1.00 / 1.00` | `37.57` |
-| **L47 `aligned_1.5`** | `+0.0003 [-0.0063, +0.0061]` | `-0.0236` | `+0.1220 [+0.077, +0.159]` | `0.375` | `1.00 / 1.00` | `56.36` |
-| **L47 `sign_reversed`** | `+0.0008 [-0.0032, +0.0046]` | `-0.0426` | `+0.0816 [+0.027, +0.125]` | `0.375` | `1.00 / 1.00` | `37.57` |
-| **L47 `norm_rand`** | `+0.0040 [-0.0002, +0.0073]` | `+0.0397` | `+0.0423 [-0.018, +0.108]` | `0.375` | `1.00 / 1.00` | `37.57` |
-| **L47 `norm_orth`** | `+0.0022 [-0.0042, +0.0107]` | `-0.0304` | `+0.0520 [+0.005, +0.092]` | `0.375` | `1.00 / 1.00` | `37.58` |
-| **L47 `ablate_shift`** | `+0.0032 [-0.0017, +0.0072]` | `+0.0651` | `+0.0147 [-0.047, +0.072]` | `0.800` | `1.00 / 1.00` | `25.47` |
-| **L31 `aligned_1.0`** | **`+0.0233 [+0.0116, +0.0372]`** | **`+0.3591 [+0.180, +0.524]`** | **`+0.2194 [+0.148, +0.270]`** | `0.350` | `1.00 / —` | `22.85` |
-| **L31 `sign_reversed`** | **`-0.0106 [-0.0160, -0.0056]`** | **`-0.2313 [-0.368, -0.113]`** | `-0.0361 [-0.120, +0.047]` | `0.350` | `1.00 / —` | `22.85` |
-| **L31 `norm_rand`** | `+0.0028 [+0.0003, +0.0052]` | `+0.0373 [-0.056, +0.145]` | `-0.0025 [-0.052, +0.065]` | `0.375` | `1.00 / —` | `22.85` |
-| **L31 `ablate_shift`** | **`+0.0122 [+0.0021, +0.0237]`** | **`+0.1858 [+0.036, +0.334]`** | **`+0.1312 [+0.020, +0.244]`** | `0.800` | `1.00 / —` | `18.54` |
-
-- **Primary `L47` paired contrasts:** `aligned - rand = +0.0009 [-0.0065, +0.0087]` (FAIL `F3`), `aligned - orth = +0.0026 [+0.0001, +0.0057]`, `aligned - sign_rev = +0.0040 [-0.0015, +0.0117]`.
-- **Secondary `L31` paired contrasts:** `aligned - rand = +0.0205 [+0.0076, +0.0354]` (`dst_l55_cos_diff = +0.2219 [+0.1450, +0.2929]`), `aligned - sign_rev = +0.0339 [+0.0174, +0.0517]` — clean directional/pathway steering at mid-depth `p_ctx`, **but `2.3%` magnitude yields `0 pp` practical rubric improvement** (`rubric_hit_diff = -0.025 [-0.075, 0.000]`).
-- **No-candidate-list causal probe (`L47`, `16` held-out pairs):** `aligned_1.0 = -0.0054 [-0.0436, +0.0529]` vs `norm_orth = -0.0228 [-0.0509, +0.0091]` (`diff = +0.0174 [-0.0207, +0.0473]`, null).
+- **Retrospective Manifest:** Clean launch commit `ea6f296` executed the 288-pair runner while `manifest.yaml` still reflected the 180-pair preflight (`full_pilot_authorized: false`); the updated `manifest.yaml` is retrospective to the executed `ea6f296` run.
+- **Discovery & Statistical Caveats:** Hyperparameter selection used LODO within discovery (not nested outer CV); BoW vocabulary was fit on all discovery text prior to LODO (zero held-out leakage, but fold vocabularies were not fold-independent); residualized search predicted `Y` while the final incremental model fit `Y - pred_ctrl` using in-sample `pred_ctrl[disc]`; `discovery_selection_artifact.json` was written after held-out observational evaluation inside the same script (before Stage 1B interventions), so it is not a persisted pre-holdout lock.
+- **`crossed_eval` Singleton-Domain Correction:** In the original `lmd01_full_pilot_summary.json` (preserved untouched for provenance), `4` of `8` domains in `crossed_eval` had `n_pairs = 1` (zero target variance), producing `-1e12` per-domain `R²` and corrupting `domain_equal_mean_r2`. `lmd01_raw_audit.json` records corrected pooled `crossed_eval` MSE/R² (`pctx_influence -0.1423`, `controls -0.1663`, `option_overlap -0.0376`) with singleton domains marked `undefined_singleton_zero_variance` and `domain_equal_mean_r2 = null`, and `src/lmd01_discovery.py` now guards singleton/zero-variance domains for future runs.
+- **Parity & Tolerance Reconciliation:** Original `SPEC.md` listed `FA rel_l2 < 1e-4` and `abs_token_len_diff <= 4`; actual measured values were 4-bit FA `rel_l2 = 1.64e-3 / 1.66e-3` (preflight), `abs_token_len_diff_max = 10` (`mean = 3.212`), `inline_full_seq_noop = 0.0`, `sham = 0.0`, and `pctx_prefix_only = 0.06257` (checked on the first prompt only, bfloat16 GEMM-length floor).
+- **Operational Scope:** Watchdog checks elapsed time between scenarios (`58 min` compute / `85 min` wall, not a hard async process kill); `stage1a_records.jsonl` stores compact scalar checkpoints (not resumable full features); `396` avoided passes (`369` fact + `27` obs) are exact split-isolated input cache hits (no prefix KV/GDN cache reuse); preflight vs full-pilot per-pass timings are not a matched equal-work speedup claim because instrumentation differed.
 
 ---
 
-## 5. Limitations & Next Scientific Direction
+## 4. Next Research Direction (After Merge)
 
-- **Scope:** Single quantized model (`Qwen3.5-27B-4bit`), single-position `p_ctx` residual prototype interventions (multi-token context-span / head-gate interventions were not tested at `L31`), and linear SVD factorization.
-- **Decision:** Both primary gates (`F1_obs` and `F3_causal`) **FAILED**. Per `SPEC.md` §5.4 and PI #6, we report a credible **negative / tiny-L31-exploratory** outcome, do **not** compile Qwen factors into native SC, and recommend advancing native SynapticContinuum via the **independent seeded persistent-field feasibility positive control** ([LMD02_BRIDGE_DESIGN.md](LMD02_BRIDGE_DESIGN.md)).
+Preserve the `L31` exploratory directional lead in Issue #35, stop further Qwen static/prototype extraction campaigns for now, and proceed to **LMD-02 Track 1 (independent meaningful native seeded persistent-field feasibility in C++20)** — decoupled from Qwen extraction, with an independently verified small knowledge seed, asynchronous concurrent activities, unfinished intentions, blockers, anticipated consequences, partial sensory apertures, and comparisons against strong rule-scheduler and GRU baselines.
 
-**READY FOR SCIENTIFIC REVIEW.**
+**READY TO MERGE.**
