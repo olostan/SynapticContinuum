@@ -2,12 +2,22 @@ schema_version: 1
 experiment: EXP-0010
 work_package: WP05-KC
 title: Context-Dependent Computational Laws and Knowledge Inheritance
-status: ready_for_wp05_kc_design_review
+status: completed_audited_ready_for_scientific_review_h1_h2_h3_null_paxor_positive
 branch: experiment/exp-0010-wp05-kc
 main_commit_basis: cf344b3e13d6ad4adef0217d6937be51adc2257c
-full_pilot_executed: false
-holdout_touched: false
-locked_confirmation_touched: false
+launch_commit: 9549da26ff5d53fbd84bbd9117460b47d174d49e
+launch_git_dirty: false
+run_id: wp05_kc_20261205_044648
+full_pilot_executed: true
+actual_wall_minutes: 13.55
+actual_peak_metal_gb: 14.48
+raw_jsonl_rows: 166528
+raw_jsonl_sha256: "d6f804e35c50cc657f80f7b0fe3daa1a26c2807e29639ea0cf15deedb29c9662"
+pilot_summary_artifact: results/wp05_kc_pilot_summary.json
+offline_audit_artifact: results/wp05_kc_raw_audit.json
+report_artifact: WP05_KC_REPORT.md
+unit_tests_passing: "17/17"
+all_seed_certification: "170/170 passed (max_cli_probs_diff=1.42e-6, max_cli_state_l2_diff=1.43e-6)"
 track_b_preserved: true
 wp04_results_frozen: true
 
@@ -29,65 +39,34 @@ teacher_compile_only:
   compile_only_pca_proj_dim: 16
   pca_means_bases_persisted: true
   runtime_teacher_allowed: false
-  enforced_dev_gate_acc: 0.80
-  target_dev_acc: 0.90
-  enforced_min_class_acc: 0.70
-  enforced_global_top1: 0.98
-  enforced_anon_delta_pp: 20.0
   hard_stop_on_gate_failure: true
+  B3_ETBC_gate:
+    passed: true
+    compile_128_acc: 1.000
+    dev_64_acc: 1.000
+    dev_min_class_acc: 1.000
+    dev_global_top1: 1.000
+    dev_paired_real_minus_anon_pp: 48.4375
+    post_lock_ood_128_acc: 0.9453125
+    evidence_tensors_bytes: 1319138
+    evidence_tensors_sha256: "8b02671bd5687051681db0ff945188627528abc6c17585d026da1d9cfaebf63d"
+  B1_PCSO_gate:
+    passed: false
+    compile_128_acc: 0.8828125
+    dev_64_acc: 0.890625
+    dev_min_class_acc: 0.6875
+    action: "Hard-stopped and skipped B1_PCSO compilation per prespecified min_class >= 70% gate."
 
-native_laws:
-  implementation_cpp20: src/native/wp05_kc_laws.hpp
-  implementation_ref: src/wp05_kc_laws.py
-  bridge: src/wp05_kc_cpp_bridge.py
-  artifact_schema: sc_compiled_artifact_v2
-  cli_verifier: build/wp05_kc_cli
-  synchronous_proxy_disclosed: true
-  variants:
-    L0_ARF_ADD: {law_type: 0, num_units: 16, param_count: 4116, role: baseline}
-    L1_ARF_DYN_REC: {law_type: 1, num_units: 14, dyn_rec_rank: 2, param_count: 4288, role: selected_for_locked_confirmation}
-    L2_ARF_BILINEAR: {law_type: 2, num_units: 13, bilinear_rank: 2, param_count: 4073, role: selected_primary_for_locked_confirmation}
-    L3_ARF_HYBRID: {law_type: 3, num_units: 12, dyn_rec_rank: 2, bilinear_rank: 2, param_count: 4348, role: pruned_in_discovery}
-  baselines:
-    A7_GRU: {hidden_dim: 29, param_count: 4122}
-    A8_NONLINEAR_POOLED: {feat_dim: 64, hidden_dim: 60, param_count: 4144}
+dataset_hashes:
+  cdmr_sha256: "265f560c590f2e052e71832972d92caa8a77b89908821ca7bd72d2780c183685"
+  pa_xor_sha256: "13a46aa198ea5a9baf3b7c034b6b21047728516c0c93f0296d17231071b05081"
+  b3_etbc_sha256: "4c181940a1e2355ed9609eaaa50b4951f34908db34fb8635a5461d19c29fef73"
+  b1_pcso_sha256: "542621931dcf8eb23a8ed9a01af79cab4a14143e59e0287841f06c35ef626d9d"
 
-discovery_preflight:
-  script: src/wp05_kc_preflight.py
-  summary_artifact: results/wp05_kc_preflight_summary.json
-  unit_tests_passing: "16/16"
-  total_wall_s: 94.32
-  peak_metal_gb: 14.45
-  cdmr_discovery_sha256: "65115e6283dd550c258e21eb37b08fcd666d9b78e2e4ad3c31923f367a5fcce9"
-  parity_max_probs_diff: 2.98e-8
-  cli_shared_episode_max_probs_diff: 1.08e-7
-  part_a_disc_ood_acc:
-    L2_ARF_BILINEAR: 0.2188
-    L0_NO_REC_TRAINED: 0.1979
-    L1_ARF_DYN_REC: 0.1719
-    A7_GRU: 0.1562
-    L0_ARF_ADD: 0.1250
-    L3_ARF_HYBRID: 0.0625
-    A8_NONLINEAR_POOLED: 0.0208
-  part_b_teacher_screen:
-    B3_ETBC: {real_acc: 1.000, min_class_acc: 1.000, anon_acc: 0.5625, delta_pp: 43.75, global_top1: 1.000, gate_passed: true, selected: primary}
-    B1_PCSO: {real_acc: 0.9583, min_class_acc: 0.8333, anon_acc: 0.3750, delta_pp: 58.33, global_top1: 1.000, gate_passed: true, selected: backup}
-    B2_EMTA: {real_acc: 0.8750, min_class_acc: 0.6667, anon_acc: 0.2500, delta_pp: 62.50, global_top1: 1.000, gate_passed: false, selected: rejected}
-
-proposed_full_pilot:
-  compute_minutes_cap: 60
-  wall_minutes_cap: 90
-  projected_wall_minutes: 13.6
-  conservative_wall_minutes: 18.0
-  paired_seeds: [201, 202, 203, 204, 205, 206, 207, 208, 209, 210]
-  independent_holdout_groups: 8
-  generations: 400
-  pop_size: 24
-  watchdog_minutes: 80
-  checkpoint_resume_enabled: true
-  all_seeds_certified: true
-  raw_jsonl_logging: [intact_eval, frozen_lesions, per_step_online_reversal]
-  primary_endpoints:
-    H1_law_vs_additive_pp: 5.0
-    H2_aligned_cka_vs_none_and_shuf_pp: 3.5
-  automatic_overnight_escalation: false
+pilot_verdicts:
+  H1_native_laws_cdmr: "NEGATIVE/NULL (L2 41.88% vs L0 42.50%, -0.63pp [-14.53,+13.28]; L0_NO_REC 48.36%; long-delay decay dominant)"
+  PA_XOR_aperture_diagnostic: "POSITIVE_COMMUNICATION_NECESSITY (L2_ON 98.44% [10/10>75%] vs L2_OFF 58.59% [0/10>75%], +39.84pp [+36.41,+43.28]; caveat: SHUF_PACKET 98.12%)"
+  H2_geometry_cka_B3_ETBC: "NEGATIVE/NULL (L2_TAligned 89.77% vs TNone 89.69% [+0.18pp] vs TShuf 88.28% [+1.91pp] vs ClassShuf 91.33% [-1.87pp]; Oracle Aligned 91.88% vs Shuf 92.73% [-2.09pp])"
+  H3_interaction_DiD: "NULL (-0.45pp [-7.31,+6.26])"
+  online_reversal_internal_only: "NEGATIVE (internal_only 4.4-8.8% with byte-exact frozen readout vs readout_only 55.0-81.2%)"
+  scale_up_authorized: false
