@@ -2,7 +2,7 @@ schema_version: 1
 experiment: EXP-0010
 work_package: WP03-A0
 title: Causal Confirmation of Meaning Independent of Linguistic Expression
-status: completed_ready_for_scientific_review
+status: completed_audited_ready_to_merge_failed_l46_strong_l47_l48_lead
 main_commit_basis: 5bb5045260d9a67c381ec82b73f9e830b81a33b9
 
 host:
