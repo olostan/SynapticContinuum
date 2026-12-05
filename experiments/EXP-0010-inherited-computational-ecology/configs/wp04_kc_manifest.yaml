@@ -91,7 +91,12 @@ stage_gates:
   pilot_proposed:
     compute_minutes_max: 60
     wall_minutes_max: 90
-    projected_compute_minutes: 50.86
+    projected_compute_minutes_scalar_P0: 50.86
+    projected_compute_minutes_cpu_parallel_P3: 3.11
+    projected_compute_minutes_mlx_gpu_P4: 2.76
+    recommended_compile_backend: P3_vec_parallel_jobs_10w_exact_cpu_or_P4_mlx_gpu_for_larger_budget
+    teacher_batch_size_decision: 1  # B=2 gave only 1.09x speedup with 0.125 logit / 1.0 resid diff
+    perf_profile_artifact: results/wp04_kc_perf_profile.json
     seeds: [101, 102, 103, 104, 105]
     external_artifact_root: "~/c3f_artifacts/exp0010_wp04_kc/"
     teacher_competence_gate_dev_min: 0.80

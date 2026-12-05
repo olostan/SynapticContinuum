@@ -123,9 +123,15 @@ Recorded in [results/wp04_kc_preflight_summary.json](results/wp04_kc_preflight_s
   - `teacher_free_certified = true` with `["mlx", "mlx_lm", "torch", "transformers", "huggingface_hub"]` blocked via `sys.meta_path`.
   - Portable artifact `sc_compiled_artifact_v1`: `17,758 bytes` (`17.3 KB`), `determinism_max_abs_diff = 0.0`, `max_state_abs = 0.679`, `local_adapt_update_norm = 0.0342`.
 - **Audited Pilot Budget Projection (`<= 60 min` compute / `<= 90 min` wall):**
-  - Teacher extraction (`224` forwards on `compile_train` + `dev_val`): **`2.22 min`**.
-  - Compilation (`6` ARF arms $\times$ `5` seeds $\times$ `120` gens $\times$ `24` pop on `128` eps at `0.2638 ms/ep-eval`): **`48.64 min`** (+ `< 2 min` for `A7` GRU + evaluation).
-  - **Total projected pilot compute: `50.86 min`** (cleanly under `60 min` compute / `90 min` wall).
+  - Teacher extraction (`224` forwards on `compile_train` + `dev_val`, strict `B=1`): **`2.22 min`**.
+  - Unoptimized scalar baseline (`P0`): `48.64 min` (`50.86 min` total).
+  - **Optimized execution (profiled in [results/wp04_kc_perf_profile.json](results/wp04_kc_perf_profile.json), `21.61 s`, zero holdout access):**
+    - **`P1` Vectorized batch episodes (`run_episodes_batch`, 1 CPU worker):** **`7.96x` speedup** (`36.58 ms -> 4.60 ms` / 128 eps; exact parity: `probs_max_abs_diff = 5.96e-8`, `states_max_abs_diff = 1.49e-7`, `idle_emissions_diff = 0.0`). Projects **`6.96 min`** for 30 jobs × 120 gens.
+    - **`P2` Vectorized + Parallel ES Candidates (`8` CPU workers, 1-thread BLAS pinning):** **`28.06x` speedup**, **bit-exact** `0.0` param diff vs `P1`. Projects **`1.94 min`**.
+    - **`P3` Vectorized + Parallel Independent `(arm, seed)` Jobs (`10` CPU workers, 1-thread BLAS pinning):** **`61.15x` speedup**, **bit-exact** `0.0` param diff vs `P1`, zero per-generation IPC overhead, zero model duplication. Projects **`0.89 min` (`53 s`)** for 30 jobs × 120 gens (`~3.1 min` total pilot including teacher extraction!).
+    - **`P4` Compile-Time-Only MLX / Metal GPU Batched Population (`(P, B, N, d)` via `mx.compile` in [src/wp04_kc_mlx_accel.py](src/wp04_kc_mlx_accel.py)):** **`100.59x` speedup** (`0.909 s/gen -> 0.0090 s/gen`, `0.213 GB` peak Metal, single-pass `init_loss_diff = 7.88e-6`; 15-gen discrete-threshold trajectory `best_loss_diff = 0.00147`). Projects **`0.54 min` (`32 s`)** for 30 jobs × 120 gens (`~2.8 min` total pilot!). Strictly compile-time only; runtime remains 100% pure-NumPy and MLX-free.
+    - **Teacher Batching Check (`Qwen3.5-27B-4bit`, `B=1` vs equal-length `B=2`):** Equal-length `B=2` yields only `1.09x` speedup (`561.4 -> 514.5 ms/ep`) across `12` distinct prompt lengths while introducing `0.125` logit / `1.0` `resid_post` 4-bit GEMM-vs-GEMV discrepancy and `+0.26 GB` Metal. **Decision: keep strict `B=1`** for teacher extraction (`2.22 min` total).
+  - **Recommended Pilot Execution Mode:** **`P3` (`10` CPU workers, bit-exact `0.0` parity, `~3.1 min` total)** for exact deterministic reproducibility, with **`P4` (MLX/Metal GPU, `100.6x` speedup)** available for higher-budget search (`300–500` generations, `N=16/24` capacity grid, and `25%/50%/100%` data-efficiency curve — all fitting comfortably under `10–15 min` total!).
 
 ---
 

@@ -319,6 +319,128 @@ class AsynchronousReceptiveField:
             final_eligibility=self.z.copy(),
         )
 
+    def run_episodes_batch(
+        self,
+        obs_batch: np.ndarray,
+        idle_steps: int = 0,
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Exact vectorized execution of B equal-length episodes simultaneously.
+
+        Preserves identical ARF computational laws (thresholded sparse emission,
+        no self-reception, bounded top-K receptive matching, heterogeneous
+        timescales, local modulation, and readout).
+
+        Args:
+            obs_batch: shape (B, T, obs_dim) float32
+            idle_steps: number of idle ticks (starting at t=2) for this length group
+
+        Returns:
+            probs: (B, C) float32
+            final_states: (B, N * d) float32
+            idle_emissions_mean: (B,) float32
+        """
+        cfg = self.config
+        B_ep, T, _ = obs_batch.shape
+        N = cfg.num_units
+        d = cfg.state_dim
+        B_state = cfg.state_bound
+
+        a = np.zeros((B_ep, N, d), dtype=np.float32)
+        r = np.zeros((B_ep, N, d), dtype=np.float32)
+        m = np.zeros((B_ep, N, 2), dtype=np.float32)
+
+        # Precompute episode-invariant unit constants
+        lam_a = np.exp(-1.0 / np.exp(self.log_tau_a))[None, :, None].astype(np.float32)  # (1, N, 1)
+        lam_r = np.exp(-1.0 / np.exp(self.log_tau_r))[None, :, None].astype(np.float32)  # (1, N, 1)
+        lam_m = np.float32(np.exp(-1.0 / cfg.tau_m))
+
+        # Precompute static unit-normalized receptor/emitter affinity matrix (N, N)
+        # Note: q_rec and s_emit are fixed within an episode (no mid-episode plasticity)
+        s_norm = self.s_emit / (np.linalg.norm(self.s_emit, axis=1, keepdims=True) + np.float32(1e-6))
+        q_norm = self.q_rec / (np.linalg.norm(self.q_rec, axis=1, keepdims=True) + np.float32(1e-6))
+        base_aff = q_norm @ s_norm.T  # (N, N): row=receiver j, col=emitter i
+        np.fill_diagonal(base_aff, -1e9)
+        base_aff = np.maximum(np.float32(0.0), base_aff - np.float32(cfg.affinity_threshold))  # (N, N)
+
+        # Precompute sensory drive for all (B_ep, T, N, d) in one matmul/einsum
+        # obs_batch: (B_ep, T, do), U_sens: (N, d, do) -> sens_all: (B_ep, T, N, d)
+        U_flat = self.U_sens.reshape(N * d, cfg.obs_dim)  # (N*d, do)
+        sens_all = (obs_batch @ U_flat.T).reshape(B_ep, T, N, d)  # (B_ep, T, N, d)
+        sens_norms_all = np.linalg.norm(sens_all, axis=3)  # (B_ep, T, N)
+
+        idle_em_accum = np.zeros((B_ep,), dtype=np.float32)
+        K = cfg.top_k_receptive
+
+        for t in range(T):
+            sens_drive = sens_all[:, t, :, :]  # (B_ep, N, d)
+            eff_thresh = self.thresh[None, :] * np.exp(np.float32(-0.5) * m[:, :, 0])  # (B_ep, N)
+            excitation = np.linalg.norm(a, axis=2) + np.float32(0.5) * sens_norms_all[:, t, :]  # (B_ep, N)
+            emit_mask = excitation > eff_thresh  # (B_ep, N) bool
+
+            if idle_steps > 0 and 2 <= t < 2 + idle_steps:
+                idle_em_accum += emit_mask.sum(axis=1).astype(np.float32)
+
+            # Payloads for all units (zeroed out for non-emitters via masked_aff): (B_ep, N, d)
+            # Only compute if at least one unit emits in the batch
+            if np.any(emit_mask):
+                Wa = np.einsum("nde,bne->bnd", self.W_loc, a)
+                payloads = np.tanh(Wa + self.b_loc[None, :, :])  # (B_ep, N, d)
+
+                # Mask columns by emit_mask: (B_ep, N_recv, N_emit)
+                aff = np.where(emit_mask[:, None, :], base_aff[None, :, :], np.float32(0.0))
+
+                # Bounded top-K receptive match per (episode, receiver)
+                if K < N:
+                    # argpartition along emitter axis=2 to keep top-K
+                    topk_idx = np.argpartition(-aff, K - 1, axis=2)[:, :, :K]  # (B_ep, N, K)
+                    # Gather top-K affinities directly
+                    b_idx = np.arange(B_ep)[:, None, None]
+                    n_idx = np.arange(N)[None, :, None]
+                    topk_aff = aff[b_idx, n_idx, topk_idx]  # (B_ep, N, K)
+                    aff_sum = topk_aff.sum(axis=2, keepdims=True)  # (B_ep, N, 1)
+                    norm_topk_aff = topk_aff / np.maximum(np.float32(1.0), aff_sum)  # (B_ep, N, K)
+                    # Gather top-K emitter payloads: payloads[b, topk_idx[b, j, k], d] -> (B_ep, N, K, d)
+                    topk_payloads = payloads[b_idx, topk_idx]  # (B_ep, N, K, d)
+                    u_rec = np.einsum("bnk,bnkd->bnd", norm_topk_aff, topk_payloads)
+                else:
+                    aff_sum = aff.sum(axis=2, keepdims=True)
+                    norm_aff = aff / np.maximum(np.float32(1.0), aff_sum)
+                    u_rec = np.einsum("bni,bid->bnd", norm_aff, payloads)
+            else:
+                u_rec = np.zeros_like(a)
+
+            # Heterogeneous-timescale local state update
+            gain = (np.float32(1.0) + np.float32(0.4) * m[:, :, 0])[:, :, None]
+            combined_in = a + u_rec + np.float32(0.5) * r
+            local_drive = np.einsum("nde,bne->bnd", self.W_loc, combined_in) + sens_drive + self.b_loc[None, :, :]
+            a_next = np.clip(
+                lam_a * a + (np.float32(1.0) - lam_a) * gain * np.tanh(local_drive),
+                -B_state,
+                B_state,
+            )
+            r_next = np.clip(lam_r * r + (np.float32(1.0) - lam_r) * a_next, -B_state, B_state)
+
+            # Local modulation update
+            act_mag = np.linalg.norm(a_next, axis=2)
+            rec_mag = np.linalg.norm(u_rec, axis=2)
+            disc_mag = np.linalg.norm(a_next - r, axis=2)
+            mod_feats = np.stack([act_mag, rec_mag, disc_mag], axis=2)  # (B_ep, N, 3)
+            mod_drive = np.tanh(np.einsum("nmf,bnf->bnm", self.M_mod, mod_feats))
+            m_next = np.clip(lam_m * m + (np.float32(1.0) - lam_m) * mod_drive, -1.0, 1.0)
+
+            a = a_next.astype(np.float32)
+            r = r_next.astype(np.float32)
+            m = m_next.astype(np.float32)
+
+        feat = np.float32(0.5) * a + np.float32(0.5) * r  # (B_ep, N, d)
+        logits = np.einsum("ncd,bnd->bc", self.V_out, feat) + self.b_out[None, :]  # (B_ep, C)
+        shifted = logits - np.max(logits, axis=1, keepdims=True)
+        ex = np.exp(shifted)
+        probs = (ex / (np.sum(ex, axis=1, keepdims=True) + np.float32(1e-12))).astype(np.float32)
+        final_states = feat.reshape(B_ep, N * d).astype(np.float32)
+        idle_em_mean = (idle_em_accum / np.float32(idle_steps)) if idle_steps > 0 else np.zeros((B_ep,), dtype=np.float32)
+        return probs, final_states, idle_em_mean
+
     def local_adapt_step(self, target_y: int, probs: np.ndarray) -> float:
         """Teacher-free, backprop-free, unit-local three-factor online adaptation.
 

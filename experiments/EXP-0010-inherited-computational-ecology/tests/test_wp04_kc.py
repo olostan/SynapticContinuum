@@ -298,3 +298,37 @@ def test_micro_compiler_all_arms_and_teacher_free_subprocess(tmp_path):
     p_gru = gru.run_episode(np.array(eps[0].obs_seq, dtype=np.float32))
     assert p_gru.shape == (4,)
     assert np.isclose(np.sum(p_gru), 1.0, atol=1e-5)
+
+
+def test_vectorized_parallel_and_mlx_gpu_equivalence():
+    from src.wp04_kc_compiler import compile_arf_jobs_parallel
+
+    splits = build_hmcr_splits()
+    eps = splits["compile_train"][:32]
+    cfg = ARFConfig(num_units=12, state_dim=6, sig_dim=6, top_k_receptive=4)
+    arf = AsynchronousReceptiveField(cfg, seed=19)
+
+    # 1. Exact scalar vs vectorized batch equivalence
+    idle0_eps = [ep for ep in eps if ep.idle_steps == 0]
+    batch = np.stack([np.array(ep.obs_seq, dtype=np.float32) for ep in idle0_eps], axis=0)
+    v_probs, v_states, v_idle = arf.run_episodes_batch(batch, idle_steps=0)
+    for i, ep in enumerate(idle0_eps):
+        tr = arf.run_episode(np.array(ep.obs_seq, dtype=np.float32), idle_steps=0)
+        assert np.allclose(tr.probs, v_probs[i], atol=1e-5)
+        assert np.allclose(tr.pooled_states[-1], v_states[i], atol=1e-5)
+        assert tr.idle_emissions_mean == float(v_idle[i])
+
+    # 2. Bit-exact determinism: sequential P1 vs parallel candidates P2 vs parallel jobs P3
+    c1 = CompilerConfig(arm="A1_native_scratch", generations=4, pop_size=6, seed=7, use_vectorized=True, num_workers=1)
+    c2 = CompilerConfig(arm="A1_native_scratch", generations=4, pop_size=6, seed=7, use_vectorized=True, num_workers=2)
+    arf1, st1 = compile_arf(cfg, eps, None, c1)
+    arf2, _ = compile_arf(cfg, eps, None, c2)
+    assert np.array_equal(arf1.get_flat_params(), arf2.get_flat_params())
+
+    out_jobs = compile_arf_jobs_parallel([(cfg, eps, None, c1)], max_workers=2)
+    assert np.array_equal(arf1.get_flat_params(), out_jobs[0][0].get_flat_params())
+
+    # 3. Compile-time MLX/Metal GPU single-pass loss parity with CPU vectorized
+    c4 = CompilerConfig(arm="A1_native_scratch", generations=1, pop_size=6, seed=7, use_vectorized=True, use_mlx_gpu=True)
+    _, st4 = compile_arf(cfg, eps, None, c4)
+    assert abs(float(st1["init_loss"]) - float(st4["init_loss"])) < 1e-4

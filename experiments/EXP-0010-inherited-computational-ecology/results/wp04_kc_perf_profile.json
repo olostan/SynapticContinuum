@@ -1,0 +1,87 @@
+{
+  "arf_and_es": {
+    "es_compilation_strategies": {
+      "P0_scalar_1w": {
+        "measured_3gen_s": 2.728,
+        "projected_30jobs_120gen_min": 54.56,
+        "sec_per_gen": 0.9094
+      },
+      "P1_vec_1w": {
+        "measured_15gen_s": 1.741,
+        "projected_30jobs_120gen_min": 6.96,
+        "sec_per_gen": 0.1161,
+        "speedup_vs_P0_x": 7.84
+      },
+      "P2_vec_cand_4w": {
+        "measured_15gen_s": 0.626,
+        "param_max_abs_diff_vs_P1": 0.0,
+        "projected_30jobs_120gen_min": 2.5,
+        "sec_per_gen": 0.0417,
+        "speedup_vs_P0_x": 21.79
+      },
+      "P2_vec_cand_8w": {
+        "measured_15gen_s": 0.486,
+        "param_max_abs_diff_vs_P1": 0.0,
+        "projected_30jobs_120gen_min": 1.94,
+        "sec_per_gen": 0.0324,
+        "speedup_vs_P0_x": 28.06
+      },
+      "P3_vec_parallel_jobs_10j_10w": {
+        "effective_sec_per_job_15gen": 0.223,
+        "measured_wall_s": 2.231,
+        "projected_30jobs_120gen_min": 0.89,
+        "seed101_param_max_abs_diff_vs_P1": 0.0,
+        "speedup_vs_P0_x": 61.15
+      },
+      "P3_vec_parallel_jobs_5j_5w": {
+        "effective_sec_per_job_15gen": 0.404,
+        "measured_wall_s": 2.021,
+        "projected_30jobs_120gen_min": 1.62,
+        "seed101_param_max_abs_diff_vs_P1": 0.0,
+        "speedup_vs_P0_x": 33.75
+      },
+      "P4_mlx_metal_gpu_batched_pop": {
+        "best_loss_abs_diff_vs_P1": 0.0014739561080931995,
+        "init_loss_abs_diff_vs_P1": 7.877349853524507e-06,
+        "measured_15gen_s": 0.136,
+        "param_max_abs_diff_vs_P1": 0.10096454620361328,
+        "peak_metal_gb": 0.2133,
+        "projected_30jobs_120gen_min": 0.54,
+        "sec_per_gen": 0.009,
+        "speedup_vs_P0_x": 100.59
+      }
+    },
+    "vectorization_equivalence": {
+      "idle_emissions_max_abs_diff": 0.0,
+      "probs_max_abs_diff": 5.960464477539063e-08,
+      "scalar_128eps_ms": 36.58,
+      "states_max_abs_diff": 1.4901161193847656e-07,
+      "vectorized_128eps_ms": 4.595,
+      "vectorized_speedup_x": 7.96
+    }
+  },
+  "experiment": "EXP-0010",
+  "holdout_touched": false,
+  "phase": "bounded_performance_profiling",
+  "profile_wall_s": 21.61,
+  "teacher_batching": {
+    "B1_ms_per_ep": 561.35,
+    "B1_peak_metal_gb": 14.494,
+    "batched_checks": {
+      "B2_equal_len": {
+        "logits_4_max_abs_diff": 0.125,
+        "ms_per_ep": 514.49,
+        "peak_metal_gb": 14.752,
+        "resid_slices_max_abs_diff": 1.0,
+        "speedup_vs_B1_x": 1.09
+      }
+    },
+    "largest_equal_len_bucket": {
+      "count": 3,
+      "seq_len": 241,
+      "tested": 3
+    },
+    "n_unique_lengths_in_32_disc": 12
+  },
+  "work_package": "WP04-KC"
+}

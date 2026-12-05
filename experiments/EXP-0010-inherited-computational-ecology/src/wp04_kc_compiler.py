@@ -18,9 +18,11 @@ search budget:
 
 from __future__ import annotations
 
+import os
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -57,6 +59,77 @@ class CompilerConfig:
     w_cf: float = 0.50
     w_idle_reg: float = 0.01  # gentle quiescence encouragement (not mandatory zero)
     seed: int = 0
+    use_vectorized: bool = True
+    num_workers: int = 1  # >1 enables parallel candidate evaluation with 1-thread BLAS pinning
+    use_mlx_gpu: bool = False  # True enables compile-time-only Metal GPU batched population eval
+
+
+def _group_episodes_by_length(
+    obs_list: Sequence[np.ndarray],
+    idle_list: Sequence[int],
+) -> List[Tuple[int, np.ndarray, np.ndarray]]:
+    """Group episodes by (seq_len, idle_steps) for exact zero-padding vectorized execution.
+
+    Returns list of (idle_steps, orig_indices [B], obs_batch [B, T, obs_dim]).
+    """
+    groups: Dict[Tuple[int, int], List[int]] = {}
+    for i, (obs, idle) in enumerate(zip(obs_list, idle_list)):
+        groups.setdefault((obs.shape[0], int(idle)), []).append(i)
+    packed: List[Tuple[int, np.ndarray, np.ndarray]] = []
+    for (_, idle), idxs in sorted(groups.items()):
+        idx_arr = np.array(idxs, dtype=np.int32)
+        batch = np.stack([obs_list[i] for i in idxs], axis=0).astype(np.float32)
+        packed.append((idle, idx_arr, batch))
+    return packed
+
+
+# Global worker context for fork/spawn ProcessPoolExecutor (read-only per compile call)
+_WORKER_CTX: Dict[str, Any] = {}
+
+
+def _init_es_worker(ctx: Dict[str, Any]) -> None:
+    """Initialize worker with pinned single-thread BLAS to avoid thread oversubscription."""
+    for env_var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+        os.environ[env_var] = "1"
+    global _WORKER_CTX
+    _WORKER_CTX = ctx
+    _WORKER_CTX["arf"] = AsynchronousReceptiveField(ctx["arf_config"], seed=ctx["seed"])
+
+
+def _eval_antithetic_pair_worker(args: Tuple[np.ndarray, np.ndarray]) -> Tuple[float, float]:
+    """Evaluate one antithetic candidate pair (cand_pos, cand_neg) in a worker process."""
+    cand_pos, cand_neg = args
+    ctx = _WORKER_CTX
+    arf: AsynchronousReceptiveField = ctx["arf"]
+
+    arf.set_flat_params(cand_pos)
+    loss_pos = _evaluate_compile_objective_fast(
+        arf,
+        ctx["length_groups"],
+        ctx["M"],
+        ctx["oracle_y"],
+        ctx["teacher_probs"],
+        ctx["teacher_traj_flat"],
+        ctx["cf_pairs"],
+        ctx["cf_delta_probs"],
+        ctx["cf_delta_traj_norms"],
+        ctx["compiler_cfg"],
+    )
+
+    arf.set_flat_params(cand_neg)
+    loss_neg = _evaluate_compile_objective_fast(
+        arf,
+        ctx["length_groups"],
+        ctx["M"],
+        ctx["oracle_y"],
+        ctx["teacher_probs"],
+        ctx["teacher_traj_flat"],
+        ctx["cf_pairs"],
+        ctx["cf_delta_probs"],
+        ctx["cf_delta_traj_norms"],
+        ctx["compiler_cfg"],
+    )
+    return loss_pos, loss_neg
 
 
 def _centered_gram_cosine(X: np.ndarray, Y: np.ndarray) -> float:
@@ -95,25 +168,90 @@ def _evaluate_compile_objective(
         final_states[i] = tr.pooled_states[-1]
         idle_em_sum += tr.idle_emissions_mean
 
+    return _compute_loss_from_rollout(
+        probs_all,
+        final_states,
+        idle_em_sum,
+        M,
+        arf.config.num_units,
+        oracle_y,
+        teacher_probs,
+        teacher_traj_flat,
+        cf_pairs,
+        cf_delta_probs,
+        cf_delta_traj_norms,
+        cfg,
+    )
+
+
+def _evaluate_compile_objective_fast(
+    arf: AsynchronousReceptiveField,
+    length_groups: Sequence[Tuple[int, np.ndarray, np.ndarray]],
+    M: int,
+    oracle_y: np.ndarray,
+    teacher_probs: Optional[np.ndarray],
+    teacher_traj_flat: Optional[np.ndarray],
+    cf_pairs: Optional[np.ndarray],
+    cf_delta_probs: Optional[np.ndarray],
+    cf_delta_traj_norms: Optional[np.ndarray],
+    cfg: CompilerConfig,
+) -> float:
+    """Vectorized batch evaluation of exact unsmoothed ARF dynamics (lower is better)."""
+    probs_all = np.zeros((M, NUM_CLASSES), dtype=np.float32)
+    final_states = np.zeros((M, arf.config.num_units * arf.config.state_dim), dtype=np.float32)
+    idle_em_sum = 0.0
+
+    for idle_steps, idxs, obs_batch in length_groups:
+        p_b, fs_b, idle_b = arf.run_episodes_batch(obs_batch, idle_steps=idle_steps)
+        probs_all[idxs] = p_b
+        final_states[idxs] = fs_b
+        idle_em_sum += float(np.sum(idle_b))
+
+    return _compute_loss_from_rollout(
+        probs_all,
+        final_states,
+        idle_em_sum,
+        M,
+        arf.config.num_units,
+        oracle_y,
+        teacher_probs,
+        teacher_traj_flat,
+        cf_pairs,
+        cf_delta_probs,
+        cf_delta_traj_norms,
+        cfg,
+    )
+
+
+def _compute_loss_from_rollout(
+    probs_all: np.ndarray,
+    final_states: np.ndarray,
+    idle_em_sum: float,
+    M: int,
+    num_units: int,
+    oracle_y: np.ndarray,
+    teacher_probs: Optional[np.ndarray],
+    teacher_traj_flat: Optional[np.ndarray],
+    cf_pairs: Optional[np.ndarray],
+    cf_delta_probs: Optional[np.ndarray],
+    cf_delta_traj_norms: Optional[np.ndarray],
+    cfg: CompilerConfig,
+) -> float:
     eps = 1e-6
     if cfg.arm == "A1_native_scratch":
-        # Environment oracle cross-entropy only (zero teacher)
         p_true = np.clip(probs_all[np.arange(M), oracle_y], eps, 1.0)
         loss_beh = float(-np.mean(np.log(p_true)))
     else:
         assert teacher_probs is not None
-        # Cross-entropy H(p_teacher, p_arf)
         loss_beh = float(-np.mean(np.sum(teacher_probs * np.log(np.clip(probs_all, eps, 1.0)), axis=1)))
 
     loss = loss_beh
 
-    # Internal trajectory relational geometry alignment (coordinate-free linear CKA)
     if cfg.arm in ("A3_compile_trajectory", "A5_compile_full", "A6_shuffled_teacher_control"):
         assert teacher_traj_flat is not None
         cka = _centered_gram_cosine(final_states, teacher_traj_flat)
         loss += cfg.w_traj * (1.0 - cka)
 
-    # Counterfactual intervention-consistency objective
     if cfg.arm in ("A4_compile_causal_only", "A5_compile_full", "A6_shuffled_teacher_control"):
         if cf_pairs is not None and cf_pairs.shape[0] > 0:
             assert cf_delta_probs is not None
@@ -124,14 +262,13 @@ def _evaluate_compile_objective(
             loss += cfg.w_cf * loss_cf_p
 
             if cf_delta_traj_norms is not None:
-                # Match relative sensitivity magnitude across counterfactual pairs
                 arf_ds = np.linalg.norm(final_states[ib] - final_states[ia], axis=1)
                 arf_ds_norm = arf_ds / (float(np.mean(arf_ds)) + 1e-6)
                 loss_cf_s = float(np.mean((arf_ds_norm - cf_delta_traj_norms) ** 2))
                 loss += (0.25 * cfg.w_cf) * loss_cf_s
 
     if cfg.w_idle_reg > 0.0:
-        loss += cfg.w_idle_reg * (idle_em_sum / max(1, M)) / float(arf.config.num_units)
+        loss += cfg.w_idle_reg * (idle_em_sum / max(1, M)) / float(num_units)
 
     return float(loss)
 
@@ -193,59 +330,134 @@ def compile_arf(
     beta1, beta2, eps_adam = 0.9, 0.999, 1e-8
 
     half_pop = max(1, compiler_cfg.pop_size // 2)
-    best_loss = _evaluate_compile_objective(
-        arf, obs_list, idle_list, oracle_y, teacher_probs, teacher_traj_flat,
-        cf_pairs, cf_delta_probs, cf_delta_traj_norms, compiler_cfg
+    M = len(obs_list)
+    length_groups = _group_episodes_by_length(obs_list, idle_list)
+
+    def _eval_one(model: AsynchronousReceptiveField) -> float:
+        if compiler_cfg.use_vectorized:
+            return _evaluate_compile_objective_fast(
+                model, length_groups, M, oracle_y, teacher_probs, teacher_traj_flat,
+                cf_pairs, cf_delta_probs, cf_delta_traj_norms, compiler_cfg
+            )
+        return _evaluate_compile_objective(
+            model, obs_list, idle_list, oracle_y, teacher_probs, teacher_traj_flat,
+            cf_pairs, cf_delta_probs, cf_delta_traj_norms, compiler_cfg
+        )
+
+    mlx_eval = None
+    if compiler_cfg.use_mlx_gpu:
+        from .wp04_kc_mlx_accel import MLXPopulationEvaluator
+
+        mlx_eval = MLXPopulationEvaluator(
+            arf_config,
+            length_groups,
+            M,
+            oracle_y,
+            teacher_probs,
+            teacher_traj_flat,
+            cf_pairs,
+            cf_delta_probs,
+            cf_delta_traj_norms,
+            compiler_cfg,
+        )
+
+    best_loss = (
+        float(mlx_eval.eval_population(theta.astype(np.float32)[None, :])[0])
+        if mlx_eval is not None
+        else _eval_one(arf)
     )
     init_loss = best_loss
     best_theta = theta.copy()
     loss_history: List[float] = [best_loss]
     total_evals = 1
 
-    for gen in range(1, compiler_cfg.generations + 1):
-        eps_noise = rng.standard_normal((half_pop, P))
-        losses_pos = np.zeros(half_pop, dtype=np.float64)
-        losses_neg = np.zeros(half_pop, dtype=np.float64)
-
-        for k in range(half_pop):
-            cand_pos = theta + compiler_cfg.sigma * eps_noise[k]
-            arf.set_flat_params(cand_pos.astype(np.float32))
-            losses_pos[k] = _evaluate_compile_objective(
-                arf, obs_list, idle_list, oracle_y, teacher_probs, teacher_traj_flat,
-                cf_pairs, cf_delta_probs, cf_delta_traj_norms, compiler_cfg
-            )
-
-            cand_neg = theta - compiler_cfg.sigma * eps_noise[k]
-            arf.set_flat_params(cand_neg.astype(np.float32))
-            losses_neg[k] = _evaluate_compile_objective(
-                arf, obs_list, idle_list, oracle_y, teacher_probs, teacher_traj_flat,
-                cf_pairs, cf_delta_probs, cf_delta_traj_norms, compiler_cfg
-            )
-            total_evals += 2
-
-        # Rank/z-score normalized antithetic ES gradient estimate
-        all_l = np.concatenate([losses_pos, losses_neg])
-        std_l = float(np.std(all_l)) + 1e-8
-        diff = (losses_pos - losses_neg) / (2.0 * compiler_cfg.sigma * std_l)
-        grad = (diff[:, None] * eps_noise).mean(axis=0)
-
-        m_adam = beta1 * m_adam + (1.0 - beta1) * grad
-        v_adam = beta2 * v_adam + (1.0 - beta2) * (grad * grad)
-        m_hat = m_adam / (1.0 - beta1 ** gen)
-        v_hat = v_adam / (1.0 - beta2 ** gen)
-        theta = theta - compiler_cfg.lr * m_hat / (np.sqrt(v_hat) + eps_adam)
-
-        arf.set_flat_params(theta.astype(np.float32))
-        theta = arf.get_flat_params().astype(np.float64)  # reflect parameter bounds
-        cur_loss = _evaluate_compile_objective(
-            arf, obs_list, idle_list, oracle_y, teacher_probs, teacher_traj_flat,
-            cf_pairs, cf_delta_probs, cf_delta_traj_norms, compiler_cfg
+    use_pool = (mlx_eval is None) and compiler_cfg.num_workers > 1 and compiler_cfg.use_vectorized
+    pool: Optional[ProcessPoolExecutor] = None
+    if use_pool:
+        worker_ctx = {
+            "arf_config": arf_config,
+            "seed": compiler_cfg.seed,
+            "length_groups": length_groups,
+            "M": M,
+            "oracle_y": oracle_y,
+            "teacher_probs": teacher_probs,
+            "teacher_traj_flat": teacher_traj_flat,
+            "cf_pairs": cf_pairs,
+            "cf_delta_probs": cf_delta_probs,
+            "cf_delta_traj_norms": cf_delta_traj_norms,
+            "compiler_cfg": compiler_cfg,
+        }
+        pool = ProcessPoolExecutor(
+            max_workers=min(compiler_cfg.num_workers, half_pop),
+            initializer=_init_es_worker,
+            initargs=(worker_ctx,),
         )
-        total_evals += 1
-        loss_history.append(cur_loss)
-        if cur_loss < best_loss:
-            best_loss = cur_loss
-            best_theta = theta.copy()
+
+    try:
+        for gen in range(1, compiler_cfg.generations + 1):
+            eps_noise = rng.standard_normal((half_pop, P))
+            losses_pos = np.zeros(half_pop, dtype=np.float64)
+            losses_neg = np.zeros(half_pop, dtype=np.float64)
+
+            if mlx_eval is not None:
+                cands_pos = (theta[None, :] + compiler_cfg.sigma * eps_noise).astype(np.float32)
+                cands_neg = (theta[None, :] - compiler_cfg.sigma * eps_noise).astype(np.float32)
+                pop_all = np.concatenate([cands_pos, cands_neg], axis=0)  # (2*half_pop, P)
+                losses_all = mlx_eval.eval_population(pop_all)
+                losses_pos = losses_all[:half_pop]
+                losses_neg = losses_all[half_pop:]
+                total_evals += 2 * half_pop
+            elif pool is not None:
+                pair_tasks = [
+                    (
+                        (theta + compiler_cfg.sigma * eps_noise[k]).astype(np.float32),
+                        (theta - compiler_cfg.sigma * eps_noise[k]).astype(np.float32),
+                    )
+                    for k in range(half_pop)
+                ]
+                # Executor.map preserves exact deterministic index order k = 0..half_pop-1
+                for k, (lp, ln) in enumerate(pool.map(_eval_antithetic_pair_worker, pair_tasks)):
+                    losses_pos[k] = lp
+                    losses_neg[k] = ln
+                total_evals += 2 * half_pop
+            else:
+                for k in range(half_pop):
+                    cand_pos = theta + compiler_cfg.sigma * eps_noise[k]
+                    arf.set_flat_params(cand_pos.astype(np.float32))
+                    losses_pos[k] = _eval_one(arf)
+
+                    cand_neg = theta - compiler_cfg.sigma * eps_noise[k]
+                    arf.set_flat_params(cand_neg.astype(np.float32))
+                    losses_neg[k] = _eval_one(arf)
+                    total_evals += 2
+
+            # Rank/z-score normalized antithetic ES gradient estimate
+            all_l = np.concatenate([losses_pos, losses_neg])
+            std_l = float(np.std(all_l)) + 1e-8
+            diff = (losses_pos - losses_neg) / (2.0 * compiler_cfg.sigma * std_l)
+            grad = (diff[:, None] * eps_noise).mean(axis=0)
+
+            m_adam = beta1 * m_adam + (1.0 - beta1) * grad
+            v_adam = beta2 * v_adam + (1.0 - beta2) * (grad * grad)
+            m_hat = m_adam / (1.0 - beta1 ** gen)
+            v_hat = v_adam / (1.0 - beta2 ** gen)
+            theta = theta - compiler_cfg.lr * m_hat / (np.sqrt(v_hat) + eps_adam)
+
+            arf.set_flat_params(theta.astype(np.float32))
+            theta = arf.get_flat_params().astype(np.float64)  # reflect parameter bounds
+            cur_loss = (
+                float(mlx_eval.eval_population(theta.astype(np.float32)[None, :])[0])
+                if mlx_eval is not None
+                else _eval_one(arf)
+            )
+            total_evals += 1
+            loss_history.append(cur_loss)
+            if cur_loss < best_loss:
+                best_loss = cur_loss
+                best_theta = theta.copy()
+    finally:
+        if pool is not None:
+            pool.shutdown(wait=True)
 
     arf.set_flat_params(best_theta.astype(np.float32))
     wall_s = time.perf_counter() - t0
@@ -255,6 +467,9 @@ def compile_arf(
         "param_count": int(P),
         "generations": compiler_cfg.generations,
         "pop_size": compiler_cfg.pop_size,
+        "use_vectorized": compiler_cfg.use_vectorized,
+        "num_workers": compiler_cfg.num_workers,
+        "use_mlx_gpu": compiler_cfg.use_mlx_gpu,
         "total_episode_evals": int(total_evals * len(obs_list)),
         "init_loss": float(init_loss),
         "best_loss": float(best_loss),
@@ -262,6 +477,44 @@ def compile_arf(
         "compile_wall_s": float(wall_s),
     }
     return arf, stats
+
+
+def _init_job_worker() -> None:
+    """Pin single-thread BLAS inside independent-job worker processes."""
+    for env_var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+        os.environ[env_var] = "1"
+
+
+def _run_single_compile_job(
+    args: Tuple[ARFConfig, Sequence[HMCREpisode], Optional[PortableEvidenceBundle], CompilerConfig],
+) -> Tuple[np.ndarray, Dict[str, object]]:
+    arf_cfg, eps, bundle, ccfg = args
+    arf, stats = compile_arf(arf_cfg, eps, bundle, ccfg)
+    return arf.get_flat_params(), stats
+
+
+def compile_arf_jobs_parallel(
+    jobs: Sequence[Tuple[ARFConfig, Sequence[HMCREpisode], Optional[PortableEvidenceBundle], CompilerConfig]],
+    max_workers: int = 8,
+) -> List[Tuple[AsynchronousReceptiveField, Dict[str, object]]]:
+    """Execute independent (arm, seed) compilation jobs across M5 Pro CPU cores.
+
+    Avoids per-generation IPC overhead and thread oversubscription while
+    preserving exact deterministic per-seed equivalence with sequential runs.
+    """
+    n_workers = max(1, min(int(max_workers), len(jobs)))
+    if n_workers == 1:
+        return [compile_arf(*job) for job in jobs]
+
+    results: List[Tuple[AsynchronousReceptiveField, Dict[str, object]]] = []
+    with ProcessPoolExecutor(max_workers=n_workers, initializer=_init_job_worker) as ex:
+        for (arf_cfg, _, _, ccfg), (flat_params, stats) in zip(
+            jobs, ex.map(_run_single_compile_job, jobs)
+        ):
+            arf = AsynchronousReceptiveField(arf_cfg, seed=ccfg.seed)
+            arf.set_flat_params(flat_params)
+            results.append((arf, stats))
+    return results
 
 
 def evaluate_arf_on_episodes(
