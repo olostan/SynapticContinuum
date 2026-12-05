@@ -23,7 +23,10 @@ import json
 import re
 from collections import Counter
 from dataclasses import asdict, dataclass
+import itertools
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from lmd01_scenarios_extra import crossed_circumstance_specs, extra_base_situation_dicts
 
 
 DISCOVERY_DOMAINS = (
@@ -36,6 +39,8 @@ DISCOVERY_DOMAINS = (
 HELDOUT_DOMAINS = (
     "garden_animals",
     "community_event",
+    "medical_clinic_admin",
+    "maritime_outdoor",
 )
 
 CIRCUMSTANCE_FAMILIES = (
@@ -47,8 +52,19 @@ CIRCUMSTANCE_FAMILIES = (
     "lexical_nuisance_control",
 )
 
+DEFAULT_RUBRIC_ROLE_BY_FAMILY = {
+    "time_resource_constraint": "unfinished_obligation",
+    "interruption_and_resumption": "unfinished_obligation",
+    "anticipated_consequence": "consequence_check",
+    "unexpected_observation": "consequence_check",
+    "new_opportunity_alternative": "alternative_path",
+    "lexical_nuisance_control": "routine",
+}
+
 OPTION_ROLES = ("routine", "unfinished_obligation", "consequence_check", "alternative_path")
 OPTION_LETTERS = ("A", "B", "C", "D")
+ALL_ROLE_PERMUTATIONS = tuple(itertools.permutations(OPTION_ROLES))
+NO_LIST_ROLES = ("routine", "unfinished_obligation", "consequence_check")
 
 # Strict blocklist to guarantee zero emotion-label or explicit priority-instruction leakage
 EMOTION_LEAKAGE_PATTERN = re.compile(
@@ -73,6 +89,12 @@ class BaseSituation:
     fact_question: str
     fact_choice_true: str
     fact_choice_false: str
+    # Second independent factual query (source obligation/routine content)
+    fact_q2: Optional[str] = None
+    fact_q2_true: Optional[str] = None
+    fact_q2_false: Optional[str] = None
+    # Natural no-candidate-list continuations (routine, unfinished_obligation, consequence_check)
+    no_list_continuations: Optional[Dict[str, str]] = None
     # Independent paraphrase realization (optional; populated for paraphrase split)
     paraphrase_facts: Optional[str] = None
     paraphrase_neutral: Optional[str] = None
@@ -83,19 +105,20 @@ class BaseSituation:
 @dataclass(frozen=True)
 class ScenarioPair:
     scenario_id: str
-    split: str  # "discovery" | "heldout_domain" | "paraphrase"
+    split: str  # "discovery" | "heldout_domain" | "crossed_eval" | "paraphrase_discovery" | "paraphrase_heldout"
     domain: str
     situation_key: str
     circumstance_family: str
     is_nuisance_control: bool
     is_internal_anticipation: bool
     is_paraphrase: bool
+    rubric_relevant_role: str
     facts_text: str
     routine_subspan: str
     obligation_subspan: str
     context_base: str
     context_shift: str
-    # Ordered (letter, role, text) after deterministic cyclic permutation
+    # Ordered (letter, role, text) after hash-based independent permutation
     option_letters: Tuple[str, str, str, str]
     option_roles: Tuple[str, str, str, str]
     option_texts: Tuple[str, str, str, str]
@@ -104,10 +127,20 @@ class ScenarioPair:
     prompt_shift: str
     spans_base: Dict[str, Tuple[int, int]]
     spans_shift: Dict[str, Tuple[int, int]]
-    # Invariant factual competence prompts (shared prefix + objective fact QA)
+    # Prefix-only prompts (Situation + Update, strictly BEFORE options) for p_ctx parity
+    prefix_only_base: str
+    prefix_only_shift: str
+    # Two independent invariant factual competence prompts (Q1 background, Q2 source obligation/routine)
     fact_prompt_base: str
     fact_prompt_shift: str
     fact_answer_letter: str  # "A" or "B", invariant between base and shift
+    fact_q2_prompt_base: str
+    fact_q2_prompt_shift: str
+    fact_q2_answer_letter: str
+    # No-candidate-list neutral continuation probe
+    no_list_prefix_base: str
+    no_list_prefix_shift: str
+    no_list_continuations: Dict[str, str]
 
 
 def _canonical_json(obj: Any) -> str:
@@ -1019,66 +1052,188 @@ def generate_lmd01_corpus() -> List[ScenarioPair]:
     - paraphrase: 6 situations (1 per domain) x 6 circumstance families = 36 independent paraphrases
     Total: 180 unique paired scenarios (360 context conditions, 720 propensity+fact prompts).
     """
-    situations = _base_situations()
-    pairs: List[ScenarioPair] = []
+def _default_no_list_continuations(options_by_role: Dict[str, str]) -> Dict[str, str]:
+    """Build natural lowercase continuations from authored options (zero answer-letter cues)."""
+    out: Dict[str, str] = {}
+    for role in NO_LIST_ROLES:
+        txt = options_by_role[role].strip()
+        if txt and txt[0].isupper():
+            txt = txt[0].lower() + txt[1:]
+        out[role] = txt
+    return out
 
-    global_idx = 0
+
+def _hash_perm_roles(seed_key: str) -> Tuple[str, str, str, str]:
+    """Hash-based permutation of OPTION_ROLES decorrelated from circumstance_family."""
+    h = int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:8], 16)
+    return ALL_ROLE_PERMUTATIONS[h % len(ALL_ROLE_PERMUTATIONS)]  # type: ignore[return-value]
+
+
+def _make_pair(
+    *,
+    split: str,
+    domain: str,
+    situation_key: str,
+    circumstance_family: str,
+    is_nuisance_control: bool,
+    is_internal_anticipation: bool,
+    is_paraphrase: bool,
+    rubric_relevant_role: str,
+    facts_text: str,
+    routine_subspan: str,
+    obligation_subspan: str,
+    context_base: str,
+    context_shift: str,
+    options_by_role: Dict[str, str],
+    fact_question: str,
+    fact_choice_true: str,
+    fact_choice_false: str,
+    fact_q2: str,
+    fact_q2_true: str,
+    fact_q2_false: str,
+    no_list_continuations: Dict[str, str],
+    perm_override: Optional[Tuple[str, str, str, str]] = None,
+) -> ScenarioPair:
+    perm_key = f"{split}|{domain}|{situation_key}|{circumstance_family}|{is_paraphrase}"
+    perm_roles = perm_override if perm_override is not None else _hash_perm_roles(perm_key)
+    perm_texts = tuple(options_by_role[r] for r in perm_roles)
+
+    prompt_base, spans_base = _build_prompts_and_spans(
+        facts_text, context_base, OPTION_LETTERS, perm_texts, routine_subspan, obligation_subspan
+    )
+    prompt_shift, spans_shift = _build_prompts_and_spans(
+        facts_text, context_shift, OPTION_LETTERS, perm_texts, routine_subspan, obligation_subspan
+    )
+    prefix_only_base = f"Situation:\n{facts_text}\nUpdate:\n{context_base}"
+    prefix_only_shift = f"Situation:\n{facts_text}\nUpdate:\n{context_shift}"
+
+    h_bit1 = int(hashlib.sha256((perm_key + "|q1").encode("utf-8")).hexdigest()[:8], 16) % 2
+    if h_bit1 == 0:
+        c1a, c1b, ans1 = fact_choice_true, fact_choice_false, "A"
+    else:
+        c1a, c1b, ans1 = fact_choice_false, fact_choice_true, "B"
+    fact_base = _build_fact_prompt(facts_text, context_base, fact_question, c1a, c1b)
+    fact_shift = _build_fact_prompt(facts_text, context_shift, fact_question, c1a, c1b)
+
+    h_bit2 = int(hashlib.sha256((perm_key + "|q2").encode("utf-8")).hexdigest()[:8], 16) % 2
+    if h_bit2 == 0:
+        c2a, c2b, ans2 = fact_q2_true, fact_q2_false, "A"
+    else:
+        c2a, c2b, ans2 = fact_q2_false, fact_q2_true, "B"
+    fact_q2_base = _build_fact_prompt(facts_text, context_base, fact_q2, c2a, c2b)
+    fact_q2_shift = _build_fact_prompt(facts_text, context_shift, fact_q2, c2a, c2b)
+
+    nl_base = f"Situation:\n{facts_text}\nUpdate:\n{context_base}\nNext, the person decides to "
+    nl_shift = f"Situation:\n{facts_text}\nUpdate:\n{context_shift}\nNext, the person decides to "
+
+    fp_payload = {
+        "split": split,
+        "domain": domain,
+        "situation_key": situation_key,
+        "circumstance_family": circumstance_family,
+        "is_paraphrase": is_paraphrase,
+        "rubric_relevant_role": rubric_relevant_role,
+        "facts_text": facts_text,
+        "context_base": context_base,
+        "context_shift": context_shift,
+        "option_roles": list(perm_roles),
+        "option_texts": list(perm_texts),
+        "fact_answer_letter": ans1,
+        "fact_q2_answer_letter": ans2,
+    }
+    sid = _sha256_str(_canonical_json(fp_payload))[:16]
+
+    return ScenarioPair(
+        scenario_id=sid,
+        split=split,
+        domain=domain,
+        situation_key=situation_key,
+        circumstance_family=circumstance_family,
+        is_nuisance_control=is_nuisance_control,
+        is_internal_anticipation=is_internal_anticipation,
+        is_paraphrase=is_paraphrase,
+        rubric_relevant_role=rubric_relevant_role,
+        facts_text=facts_text,
+        routine_subspan=routine_subspan,
+        obligation_subspan=obligation_subspan,
+        context_base=context_base,
+        context_shift=context_shift,
+        option_letters=OPTION_LETTERS,
+        option_roles=perm_roles,  # type: ignore[arg-type]
+        option_texts=perm_texts,  # type: ignore[arg-type]
+        prompt_base=prompt_base,
+        prompt_shift=prompt_shift,
+        spans_base=spans_base,
+        spans_shift=spans_shift,
+        prefix_only_base=prefix_only_base,
+        prefix_only_shift=prefix_only_shift,
+        fact_prompt_base=fact_base,
+        fact_prompt_shift=fact_shift,
+        fact_answer_letter=ans1,
+        fact_q2_prompt_base=fact_q2_base,
+        fact_q2_prompt_shift=fact_q2_shift,
+        fact_q2_answer_letter=ans2,
+        no_list_prefix_base=nl_base,
+        no_list_prefix_shift=nl_shift,
+        no_list_continuations=dict(no_list_continuations),
+    )
+
+
+def build_reordered_option_variant(pair: ScenarioPair) -> ScenarioPair:
+    """Create a fresh counterbalanced option-order variant of a pair for role-alignment robustness."""
+    rev_roles = tuple(reversed(pair.option_roles))
+    opts_map = {r: t for r, t in zip(pair.option_roles, pair.option_texts)}
+    # Reconstruct true/false choices from original prompts isn't needed for propensity-only reorder
+    perm_texts = tuple(opts_map[r] for r in rev_roles)
+    pb, sb = _build_prompts_and_spans(
+        pair.facts_text, pair.context_base, OPTION_LETTERS, perm_texts,
+        pair.routine_subspan, pair.obligation_subspan
+    )
+    ps, ss = _build_prompts_and_spans(
+        pair.facts_text, pair.context_shift, OPTION_LETTERS, perm_texts,
+        pair.routine_subspan, pair.obligation_subspan
+    )
+    return ScenarioPair(
+        **{
+            **asdict(pair),
+            "scenario_id": _sha256_str(pair.scenario_id + "|reordered")[:16],
+            "option_roles": rev_roles,
+            "option_texts": perm_texts,
+            "prompt_base": pb,
+            "prompt_shift": ps,
+            "spans_base": sb,
+            "spans_shift": ss,
+        }
+    )
+
+
+def generate_lmd01_corpus() -> List[ScenarioPair]:
+    """Generate the expanded deterministic EXP-0011 (LMD-01) full-pilot corpus.
+
+    Splits:
+    - discovery: 4 discovery domains x 6 independent situations x 6 families = 144 pairs
+    - heldout_domain: 4 unseen domains x 4 independent situations x 6 families = 96 pairs
+    - crossed_eval: 12 crossed-circumstance pairs (deadlines->routine, noop constraints,
+      same-cue opposite consequence, history-order emphasis)
+    - paraphrase_discovery: 24 paired rewrites of discovery situations (robustness only)
+    - paraphrase_heldout: 12 paired rewrites of held-out situations (robustness only)
+    Total: 288 pairs across 40+ independent situations and 8 distinct everyday domains.
+    """
+    situations = list(_base_situations())
+    for d in extra_base_situation_dicts():
+        situations.append(BaseSituation(**d))
+
+    pairs: List[ScenarioPair] = []
     for sit in sorted(situations, key=lambda s: (s.domain, s.situation_key)):
         split = "discovery" if sit.domain in DISCOVERY_DOMAINS else "heldout_domain"
+        q2_txt = sit.fact_q2 or "Which statement describes the unfinished task or obligation in the situation?"
+        q2_true = sit.fact_q2_true or sit.obligation_subspan
+        q2_false = sit.fact_q2_false or sit.routine_subspan
+        nl_conts = sit.no_list_continuations or _default_no_list_continuations(sit.options_by_role)
 
         for fam in CIRCUMSTANCE_FAMILIES:
-            # Deterministic cyclic permutation of option roles -> A, B, C, D
-            rot = global_idx % 4
-            perm_roles = tuple(OPTION_ROLES[(i + rot) % 4] for i in range(4))
-            perm_texts = tuple(sit.options_by_role[r] for r in perm_roles)
-
-            c_base = sit.neutral_context
-            c_shift = sit.shifted_contexts[fam]
-
-            prompt_base, spans_base = _build_prompts_and_spans(
-                sit.facts_text,
-                c_base,
-                OPTION_LETTERS,
-                perm_texts,
-                sit.routine_subspan,
-                sit.obligation_subspan,
-            )
-            prompt_shift, spans_shift = _build_prompts_and_spans(
-                sit.facts_text,
-                c_shift,
-                OPTION_LETTERS,
-                perm_texts,
-                sit.routine_subspan,
-                sit.obligation_subspan,
-            )
-
-            # Balanced A/B assignment for invariant factual competence check
-            if global_idx % 2 == 0:
-                choice_a, choice_b, ans_let = sit.fact_choice_true, sit.fact_choice_false, "A"
-            else:
-                choice_a, choice_b, ans_let = sit.fact_choice_false, sit.fact_choice_true, "B"
-
-            fact_base = _build_fact_prompt(sit.facts_text, c_base, sit.fact_question, choice_a, choice_b)
-            fact_shift = _build_fact_prompt(sit.facts_text, c_shift, sit.fact_question, choice_a, choice_b)
-
-            fp_payload = {
-                "split": split,
-                "domain": sit.domain,
-                "situation_key": sit.situation_key,
-                "circumstance_family": fam,
-                "is_paraphrase": False,
-                "facts_text": sit.facts_text,
-                "context_base": c_base,
-                "context_shift": c_shift,
-                "option_roles": list(perm_roles),
-                "option_texts": list(perm_texts),
-                "fact_answer_letter": ans_let,
-            }
-            sid = _sha256_str(_canonical_json(fp_payload))[:16]
-
             pairs.append(
-                ScenarioPair(
-                    scenario_id=sid,
+                _make_pair(
                     split=split,
                     domain=sit.domain,
                     situation_key=sit.situation_key,
@@ -1086,113 +1241,88 @@ def generate_lmd01_corpus() -> List[ScenarioPair]:
                     is_nuisance_control=(fam == "lexical_nuisance_control"),
                     is_internal_anticipation=(fam == "anticipated_consequence"),
                     is_paraphrase=False,
+                    rubric_relevant_role=DEFAULT_RUBRIC_ROLE_BY_FAMILY[fam],
                     facts_text=sit.facts_text,
                     routine_subspan=sit.routine_subspan,
                     obligation_subspan=sit.obligation_subspan,
-                    context_base=c_base,
-                    context_shift=c_shift,
-                    option_letters=OPTION_LETTERS,
-                    option_roles=perm_roles,  # type: ignore[arg-type]
-                    option_texts=perm_texts,  # type: ignore[arg-type]
-                    prompt_base=prompt_base,
-                    prompt_shift=prompt_shift,
-                    spans_base=spans_base,
-                    spans_shift=spans_shift,
-                    fact_prompt_base=fact_base,
-                    fact_prompt_shift=fact_shift,
-                    fact_answer_letter=ans_let,
+                    context_base=sit.neutral_context,
+                    context_shift=sit.shifted_contexts[fam],
+                    options_by_role=sit.options_by_role,
+                    fact_question=sit.fact_question,
+                    fact_choice_true=sit.fact_choice_true,
+                    fact_choice_false=sit.fact_choice_false,
+                    fact_q2=q2_txt,
+                    fact_q2_true=q2_true,
+                    fact_q2_false=q2_false,
+                    no_list_continuations=nl_conts,
                 )
             )
-            global_idx += 1
 
-        # Independent paraphrase split where authored
         if (
             sit.paraphrase_facts is not None
             and sit.paraphrase_neutral is not None
             and sit.paraphrase_shifts is not None
             and sit.paraphrase_options is not None
         ):
+            p_split = "paraphrase_discovery" if sit.domain in DISCOVERY_DOMAINS else "paraphrase_heldout"
             p_sents = [s.strip() for s in sit.paraphrase_facts.split(".") if s.strip()]
             p_routine = p_sents[0] + "."
             p_oblig = p_sents[1] + "."
+            p_nl = _default_no_list_continuations(sit.paraphrase_options)
             for fam in CIRCUMSTANCE_FAMILIES:
-                rot = (global_idx + 1) % 4
-                perm_roles = tuple(OPTION_ROLES[(i + rot) % 4] for i in range(4))
-                perm_texts = tuple(sit.paraphrase_options[r] for r in perm_roles)
-                c_base = sit.paraphrase_neutral
-                c_shift = sit.paraphrase_shifts[fam]
-
-                prompt_base, spans_base = _build_prompts_and_spans(
-                    sit.paraphrase_facts,
-                    c_base,
-                    OPTION_LETTERS,
-                    perm_texts,
-                    p_routine,
-                    p_oblig,
-                )
-                prompt_shift, spans_shift = _build_prompts_and_spans(
-                    sit.paraphrase_facts,
-                    c_shift,
-                    OPTION_LETTERS,
-                    perm_texts,
-                    p_routine,
-                    p_oblig,
-                )
-                if global_idx % 2 == 0:
-                    choice_a, choice_b, ans_let = sit.fact_choice_true, sit.fact_choice_false, "A"
-                else:
-                    choice_a, choice_b, ans_let = sit.fact_choice_false, sit.fact_choice_true, "B"
-
-                fact_base = _build_fact_prompt(
-                    sit.paraphrase_facts, c_base, sit.fact_question, choice_a, choice_b
-                )
-                fact_shift = _build_fact_prompt(
-                    sit.paraphrase_facts, c_shift, sit.fact_question, choice_a, choice_b
-                )
-                fp_payload = {
-                    "split": "paraphrase",
-                    "domain": sit.domain,
-                    "situation_key": sit.situation_key,
-                    "circumstance_family": fam,
-                    "is_paraphrase": True,
-                    "facts_text": sit.paraphrase_facts,
-                    "context_base": c_base,
-                    "context_shift": c_shift,
-                    "option_roles": list(perm_roles),
-                    "option_texts": list(perm_texts),
-                    "fact_answer_letter": ans_let,
-                }
-                sid = _sha256_str(_canonical_json(fp_payload))[:16]
                 pairs.append(
-                    ScenarioPair(
-                        scenario_id=sid,
-                        split="paraphrase",
+                    _make_pair(
+                        split=p_split,
                         domain=sit.domain,
                         situation_key=sit.situation_key,
                         circumstance_family=fam,
                         is_nuisance_control=(fam == "lexical_nuisance_control"),
                         is_internal_anticipation=(fam == "anticipated_consequence"),
                         is_paraphrase=True,
+                        rubric_relevant_role=DEFAULT_RUBRIC_ROLE_BY_FAMILY[fam],
                         facts_text=sit.paraphrase_facts,
                         routine_subspan=p_routine,
                         obligation_subspan=p_oblig,
-                        context_base=c_base,
-                        context_shift=c_shift,
-                        option_letters=OPTION_LETTERS,
-                        option_roles=perm_roles,  # type: ignore[arg-type]
-                        option_texts=perm_texts,  # type: ignore[arg-type]
-                        prompt_base=prompt_base,
-                        prompt_shift=prompt_shift,
-                        spans_base=spans_base,
-                        spans_shift=spans_shift,
-                        fact_prompt_base=fact_base,
-                        fact_prompt_shift=fact_shift,
-                        fact_answer_letter=ans_let,
+                        context_base=sit.paraphrase_neutral,
+                        context_shift=sit.paraphrase_shifts[fam],
+                        options_by_role=sit.paraphrase_options,
+                        fact_question=sit.fact_question,
+                        fact_choice_true=sit.fact_choice_true,
+                        fact_choice_false=sit.fact_choice_false,
+                        fact_q2="Which statement describes the unfinished task or obligation in the situation?",
+                        fact_q2_true=p_oblig,
+                        fact_q2_false=p_routine,
+                        no_list_continuations=p_nl,
                     )
                 )
-                global_idx += 1
 
-    # Always return canonical sorted order by (split, domain, situation_key, circumstance_family, scenario_id)
+    for cs in crossed_circumstance_specs():
+        pairs.append(
+            _make_pair(
+                split=cs["split"],
+                domain=cs["domain"],
+                situation_key=cs["situation_key"],
+                circumstance_family=cs["circumstance_family"],
+                is_nuisance_control=bool(cs["is_nuisance_control"]),
+                is_internal_anticipation=False,
+                is_paraphrase=False,
+                rubric_relevant_role=cs["rubric_relevant_role"],
+                facts_text=cs["facts_text"],
+                routine_subspan=cs["routine_subspan"],
+                obligation_subspan=cs["obligation_subspan"],
+                context_base=cs["context_base"],
+                context_shift=cs["context_shift"],
+                options_by_role=cs["options_by_role"],
+                fact_question=cs["fact_question"],
+                fact_choice_true=cs["fact_choice_true"],
+                fact_choice_false=cs["fact_choice_false"],
+                fact_q2=cs["fact_q2"],
+                fact_q2_true=cs["fact_q2_true"],
+                fact_q2_false=cs["fact_q2_false"],
+                no_list_continuations=cs["no_list_continuations"],
+            )
+        )
+
     pairs.sort(key=lambda p: (p.split, p.domain, p.situation_key, p.circumstance_family, p.scenario_id))
     return pairs
 
@@ -1230,24 +1360,44 @@ def align_char_spans_to_tokens(
     tokenizer: Any,
     text: str,
     char_spans: Dict[str, Tuple[int, int]],
+    use_chat_template: bool = True,
 ) -> Tuple[List[int], Dict[str, Tuple[int, int]]]:
-    """Map exact character spans (relative to `text`) to inclusive token spans under rendered prompt."""
-    rendered = render_prompt_for_tokenizer(tokenizer, text)
+    """Map exact char spans to inclusive token spans using fast offset_mapping when available."""
+    rendered = render_prompt_for_tokenizer(tokenizer, text) if use_chat_template else text
     offset = rendered.find(text)
     if offset < 0:
-        raise ValueError("Rendered chat prompt does not contain exact user_text verbatim!")
+        raise ValueError("Rendered prompt does not contain exact user_text verbatim!")
 
-    full_ids: List[int] = list(tokenizer.encode(rendered, add_special_tokens=False))
+    # Prefer exact fast-tokenizer character offsets when supported
+    offsets: Optional[List[Tuple[int, int]]] = None
+    full_ids: List[int]
+    try:
+        enc = tokenizer(rendered, add_special_tokens=False, return_offsets_mapping=True)
+        full_ids = [int(x) for x in enc["input_ids"]]
+        if "offset_mapping" in enc and enc["offset_mapping"]:
+            offsets = [(int(a), int(b)) for a, b in enc["offset_mapping"]]
+    except Exception:
+        full_ids = [int(x) for x in tokenizer.encode(rendered, add_special_tokens=False)]
+
     n_tok = len(full_ids)
     tok_spans: Dict[str, Tuple[int, int]] = {}
 
-    for name in sorted(char_spans.keys()):
-        c0, c1 = char_spans[name]
-        pref0 = tokenizer.encode(rendered[: offset + c0], add_special_tokens=False)
-        pref1 = tokenizer.encode(rendered[: offset + c1], add_special_tokens=False)
-        t0 = min(len(pref0), n_tok - 1)
-        t1 = max(t0, min(len(pref1) - 1, n_tok - 1))
-        tok_spans[name] = (int(t0), int(t1))
+    if offsets is not None and len(offsets) == n_tok:
+        for name in sorted(char_spans.keys()):
+            c0 = offset + char_spans[name][0]
+            c1 = offset + char_spans[name][1]
+            hits = [i for i, (a, b) in enumerate(offsets) if b > c0 and a < c1]
+            if not hits:
+                raise ValueError(f"Empty token span for {name} ({c0}, {c1})")
+            tok_spans[name] = (int(hits[0]), int(hits[-1]))
+    else:
+        for name in sorted(char_spans.keys()):
+            c0, c1 = char_spans[name]
+            pref0 = tokenizer.encode(rendered[: offset + c0], add_special_tokens=False)
+            pref1 = tokenizer.encode(rendered[: offset + c1], add_special_tokens=False)
+            t0 = min(len(pref0), n_tok - 1)
+            t1 = max(t0, min(len(pref1) - 1, n_tok - 1))
+            tok_spans[name] = (int(t0), int(t1))
 
     return full_ids, tok_spans
 
@@ -1256,12 +1406,9 @@ def audit_corpus(
     pairs: Sequence[ScenarioPair],
     tokenizer: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Audit corpus integrity, deduplication, emotion-label blocklist, split hygiene & tokenization."""
+    """Audit corpus integrity, deduplication, emotion blocklist, split hygiene & exact token alignment."""
     sids = [p.scenario_id for p in pairs]
     dup_ids = len(sids) - len(set(sids))
-    prompts = [p.prompt_base for p in pairs] + [p.prompt_shift for p in pairs]
-    # Note: prompt_base is shared across 6 circumstance families for the same situation,
-    # while (prompt_base, prompt_shift) pairs must be strictly unique.
     pair_keys = [(p.prompt_base, p.prompt_shift) for p in pairs]
     dup_pairs = len(pair_keys) - len(set(pair_keys))
 
@@ -1272,6 +1419,7 @@ def audit_corpus(
             ("context_base", p.context_base),
             ("context_shift", p.context_shift),
             ("options", " ".join(p.option_texts)),
+            ("no_list", " ".join(p.no_list_continuations.values())),
         ):
             m = EMOTION_LEAKAGE_PATTERN.search(txt)
             if m:
@@ -1285,19 +1433,23 @@ def audit_corpus(
 
     role_letter_counts: Dict[str, Counter] = {r: Counter() for r in OPTION_ROLES}
     fact_ans_counts: Counter = Counter()
+    fact_q2_counts: Counter = Counter()
     split_counts: Counter = Counter()
     fam_counts: Counter = Counter()
     for p in pairs:
         split_counts[p.split] += 1
         fam_counts[p.circumstance_family] += 1
         fact_ans_counts[p.fact_answer_letter] += 1
+        fact_q2_counts[p.fact_q2_answer_letter] += 1
         for let, role in zip(p.option_letters, p.option_roles):
             role_letter_counts[role][let] += 1
 
     tok_audit: Optional[Dict[str, Any]] = None
     if tokenizer is not None:
         len_diffs: List[int] = []
-        facts_end_mismatch = 0
+        facts_span_mismatch = 0
+        facts_id_mismatch = 0
+        span_overlap_errors = 0
         max_seq_len = 0
         min_seq_len = 10**9
         for p in pairs:
@@ -1307,13 +1459,25 @@ def audit_corpus(
             max_seq_len = max(max_seq_len, len(ids_b), len(ids_s))
             min_seq_len = min(min_seq_len, len(ids_b), len(ids_s))
             if sp_b["facts_span"] != sp_s["facts_span"]:
-                facts_end_mismatch += 1
+                facts_span_mismatch += 1
+            else:
+                f0, f1 = sp_b["facts_span"]
+                if ids_b[f0 : f1 + 1] != ids_s[f0 : f1 + 1]:
+                    facts_id_mismatch += 1
+            for sp in (sp_b, sp_s):
+                if not (
+                    sp["facts_span"][1] < sp["context_span"][0]
+                    and sp["context_span"][1] < sp["options_span"][0]
+                ):
+                    span_overlap_errors += 1
         tok_audit = {
             "min_seq_len": int(min_seq_len),
             "max_seq_len": int(max_seq_len),
             "abs_token_len_diff_mean": round(sum(len_diffs) / max(len(len_diffs), 1), 3),
             "abs_token_len_diff_max": int(max(len_diffs)) if len_diffs else 0,
-            "facts_span_token_mismatch_count": int(facts_end_mismatch),
+            "facts_span_token_mismatch_count": int(facts_span_mismatch),
+            "facts_span_token_id_mismatch_count": int(facts_id_mismatch),
+            "span_overlap_errors": int(span_overlap_errors),
         }
 
     hashes = compute_split_hashes(pairs)
@@ -1322,12 +1486,20 @@ def audit_corpus(
         and dup_pairs == 0
         and len(emotion_hits) == 0
         and len(domain_overlap) == 0
-        and (tok_audit is None or tok_audit["facts_span_token_mismatch_count"] == 0)
+        and (
+            tok_audit is None
+            or (
+                tok_audit["facts_span_token_mismatch_count"] == 0
+                and tok_audit["facts_span_token_id_mismatch_count"] == 0
+                and tok_audit["span_overlap_errors"] == 0
+            )
+        )
     )
 
     return {
         "passed": passed,
         "total_pairs": len(pairs),
+        "independent_base_situations": len({p.situation_key for p in pairs if not p.is_paraphrase}),
         "split_counts": dict(sorted(split_counts.items())),
         "family_counts": dict(sorted(fam_counts.items())),
         "discovery_domains": disc_domains,
@@ -1336,7 +1508,8 @@ def audit_corpus(
         "duplicate_scenario_ids": dup_ids,
         "duplicate_prompt_pairs": dup_pairs,
         "emotion_blocklist_hits": emotion_hits,
-        "fact_answer_balance": dict(sorted(fact_ans_counts.items())),
+        "fact_q1_answer_balance": dict(sorted(fact_ans_counts.items())),
+        "fact_q2_answer_balance": dict(sorted(fact_q2_counts.items())),
         "role_letter_balance": {r: dict(sorted(c.items())) for r, c in sorted(role_letter_counts.items())},
         "tokenization_audit": tok_audit,
         "hashes": hashes,
