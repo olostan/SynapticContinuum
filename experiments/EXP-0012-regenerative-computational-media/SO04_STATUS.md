@@ -5,41 +5,53 @@
 - **Accepted Base Main SHA:** `48882e29574d7bde1bcf38d4aa5ef133875ff454` (merged SO-03 PR #49; all SO-01/02/03 files preserved strictly immutable)
 - **Campaign Start:** `2026-12-06T10:14:34-08:00` (`2026-12-06T18:14:34Z`)
 - **Soft Horizon / Heavy-Compute Cutoff:** `6h 00m` (`360 min`) → `2026-12-06T16:14:34-08:00` (+15m non-compute closeout cap `16:29:34-08:00`)
-- **Elapsed / Remaining:** `~32 min` elapsed / `~328 min` remaining (`Epoch 1: Multi-Family Discovery — F12 & Fluid breakthroughs; F3 & runner finishing`)
-- **Hardware & Health:** Apple M5 Pro (`18` CPU cores, `64 GiB` RAM); `2` active CPU jobs (`exp0012_so04_runner --mode disc16k`, `exp0012_so04_screen_f3`), `< 0.3 GiB` RSS, `0` swaps.
+- **Elapsed / Remaining:** `~63 min` elapsed / `~297 min` remaining (`Epoch 2: Unified Integration, 65k Discovery & Pre-Freeze Audit`)
+- **Hardware & Health:** Apple M5 Pro (`18` CPU cores, `64 GiB` RAM); `1` active CPU job (`exp0012_so04_screen_f3` finishing), `< 0.2 GiB` RSS, `0` swaps. Independent skeptical audit (`fluid-analyst`) = **`CLEAN GO` (0 blockers)**.
 
 ---
 
-## 1. Major Epoch 1 Breakthroughs (Discovery Seeds `4001, 4002`, `N=16k`)
+## 1. Landmark Epoch 1–2A Breakthroughs (Discovery Seeds `4001..4004`, `N=16k`)
 
-1. **Family F12 (`F12_slow_bga`, `runs/so04_disc/screen_f12.json`) — Breakthrough Unified Candidate (ZERO `sens_gate`, ZERO global `ek==8` STP):**
-   - **`Aged_INTACT`:** **`0.812 / 1.000`** (mean **`0.906`**, **`rival = 0/0`**, `self = 3/0`, `late = 0/0`), beating `F12_no_dend` (`0.750 / 0.375`, `rival = 2/6`) — proving dendritic plateau buffer `d_i` + mismatch lateral yielding `v_vip` eliminates rival preemption completely and cuts self-refractoriness in half!
-   - **True Endogenous Factorial G2 (ZERO artificial boost, `Rec_B < 0.05` settle):** **`intact_ctx = 0.477 / 0.479`** vs **`cut_bgb_ctx = 0.0071 / 0.0079`** (**`60×–67×` collapse**!), proving timescale-separated `bg_b_base_rate = 0.0012` preserves full G2 context reception while reducing Track D `faW`!
-   - **100% Full-Law G4 (`NONE` ITI, ZERO `CUT_BG_TO_A`):** `use_nov_gate_fast = true` **rescued `w_xz > w_xw`** (`0.270 > 0.228` on `4001`, **`0.390 > 0.136`** on `4002`), whereas `F12_no_nov_fast` inverted (`w_xz < w_xw`). Remaining gap: `w_xw` (`0.136–0.228`) still crept up during `3500`-step silence, keeping `int_ua` near zero (`0.078 / 0.005`). **Immediate Epoch 1B target:** raise `inter_slow_th` (`0.12 -> 0.22–0.30`) + `eta_ltd_base` to keep `w_xw < 0.05` and unlock strong positive **100% full-law `U_A` AND `U_B`**, plus refine `bg_b_base_rate`/readout to push `Track D` `first_move_z > false_alarm_w`!
-2. **Causal Fluid Ecology (`M_F4_ShortBurst_A` & `B`, `runs/so04_disc/fluid_epoch1.json`):**
-   - Cut `max_burst_dur` nearly in half (`224–228` → **`116–137`** steps, `latch=0`, `cutBG=0/0`), preserved **`1.000 / 1.000` continuous no-reset `IntAcc`**, **`2.10×–2.54×` isolated `Pool_B` Oja gain** (over `Oja_OFF` with `Pool_A` plast ON), **`-33% to -57.5%` selective emergent-assembly perturbation** (vs Sham `-2.7% to -14.4%`), and **`78×–5332×` exact matched-dose `tf(S/F)`** (`dose_ratio = 1.000`).
-   - **First-ever True Endogenous Fluid G2:** `ctxDiff = 0.00304 / 0.00207` → `cutBGB = 0.00007 / 0.00004` (**`43×–52×` collapse** under `CUT_BG_B_TO_B`). Next target: boost Fluid G2 amplitude to `>= 0.05` and `max_burst_dur < 80` steps.
-3. **In Flight:** `lit-theorist` (`screen_f3`, Winnerless Competition `M_F3_WLC_Heteroclinic`) and `apparatus-builder` (`so04_runner --mode disc16k`) finishing shortly.
+1. **Unified Adaptive Medium (`SO04_F12d_s14_g62` / `g68`, `runs/so04_disc/screen_f12d.json`) — Shatters SO-03's P1 vs. P2 Tradeoff in ONE Intact Medium (ZERO `sens_gate`, ZERO global `ek==8` STP):**
+   - **`Aged_INTACT`:** **`1.000`** with **positive worst-case `min_a = +0.102 / +0.155`** (`self = 0/0`, `rival = 0/0`) — solving BOTH self-refractoriness (via local dendritic plateau buffer `d_i`) and rival preemption (via mismatch-gated lateral yielding `v_vip`) without depleting silent replay!
+   - **100% Full-Law G4 (`NONE` ITI, ZERO `CUT_BG_TO_A`):** `w_xz = 0.41 >> w_xw = 0.10` (`4.1×` selectivity), `za = 0.34–0.42 >> wa = 0.17`; `4002 s14_g68` achieved **`int_ua = +0.288 (dir = +0.358)` vs `cut = -0.428`** (`+0.716` contrast over CUT!). Identified high no-probe baseline `zan = 0.35` at `16k` as the sole remaining drag on `4001`; testing `65k` + `SO04_F12_QUIET` (`endo_charge_rate = 0.0052`) next.
+   - **True Endogenous Factorial G2 (ZERO artificial boost, `Rec_B < 0.05` settle):** **`intact_ctx = 0.449 / 0.480`** vs **`cut_bgb_ctx = 0.0075 / 0.0078`** (**`60×` collapse**!).
+   - **Non-Cycling Zero-Oracle Track D (100% Full-Law ITI!):**
+     - `4001 s14_g62`: **`harv = 0.69` vs `sham = 0.12` (`+0.57`), `cut = 0.19`, `fmZ = 0.38 > faW = 0.12`**!
+     - `4002 s14_g68`: **`harv = 0.75` vs `sham = 0.31` (`+0.44`), `cut = 0.12`, `fmZ = 0.50 > faW = 0.31`**!
+   - **`G3 H_shuf` Dynamical Diversity:** **`|D| = 0.02–0.10`, `H_trans = 1.60–2.00`**!
+2. **Causal Fluid Ecology (`SO04_Fluid_Unified`, `runs/so04_disc/fluid_unified_disc.json`, `4/4` Discovery Seeds `4001..4004`):**
+   - Passes **ALL 7 causal criteria simultaneously on 4/4 seeds** (`finite_ok=1, sw_ok=1, dose_ok=1`):
+     - Isolated `Pool_B` Oja gain: **`6.61×, 5.10×, 3.65×, 4.49×`** (mean **`4.96×`** over `Oja_OFF` with `Pool_A` plast ON!).
+     - Continuous 2500-step no-reset lifetime: `latch = 0`, `cutBGA = 0`, `maxDur = 105–142`, **`IntAcc_arb = 1.000`** (`4/4`).
+     - Selective emergent-assembly perturbation (`M=256`): **`-27.0%, -36.3%, -34.3%, -41.3%`** (mean **`-34.7%`**) vs Sham **`-3.1%`**.
+     - Exact matched-dose `tf(S/F)` (`dose_ratio = 0.998–1.002`): **`11.0×, 108.3×, 295.4×, 129.6×`**.
+     - True endogenous Fluid G2: **`ctxDiff = 0.329, 0.568, 0.568, 0.571`** (mean **`0.509`**) → `cutBGB = 0.00024–0.00055` (**`594×–2346×` collapse**!).
+3. **Apparatus, Disjointness & Skeptical Audit:**
+   - `so04_tests`: **`9/9 PASS`** (`20/20` NaN injections caught, `m5_diff=0`, `pool_diff=0`).
+   - `so04_analyze.py --check-disjoint`: **`6/6 PASS`** proving fresh holdout permutations (`V_M..V_P`) & cycles (`SetR1, SetR2`) have zero overlap and zero cyclic equivalence with all SO-01/02/03 permutations/cycles.
+   - Independent skeptical audit (`fluid-analyst`): **`CLEAN GO` (0 blockers)**.
 
 ---
 
-## 2. Candidate Portfolio (6 References + SO-04 Discovery)
+## 2. Candidate Portfolio (6 Preserved References + SO-04 Candidates)
 
-| Candidate | Status | Scope / Key Discovery Evidence (`16k`, `4001..4002`) |
+| Candidate | Status | Scope / Key Discovery Evidence |
 |---|---|---|
-| `M5_REF`, `SO03_P1`, `SO03_P2`, `P2_no_bg_adapt`, `SO03_P3` | Immutable References | All 5 fail 100% full-law G4 (`NONE` ITI); `P1` fails self-refractoriness; `M5`/`P2_no_bg_adapt` suffer `+61°..+99°` Track D `faW` rotation |
-| `SO03_C_Fluid` (`C2_v4`) | Immutable Reference | `maxDur=224–228`, `Oja=1.98×`, `tf_matched=1.29–2.14×`, `Fluid G2=0.0001` |
-| **`SO04_F12_slow_bga`** | Discovery (`16k`) | `Aged=0.906` (`rival=0/0`), `G2=0.478` (`60–67×` cut collapse), `TD=0.69/1.00` vs `sham 0.62/0.50`, `w_xz>w_xw` in 100% full-law G4; needs `w_xw<0.05` for positive `U_A`/`U_B` |
-| **`SO04_M_F4_ShortBurst_A/B`** | Discovery (`16k`) | `maxDur=116–137`, `IntAcc=1.000` (no reset), `Oja=2.1–2.5×`, `Pert=-33..-58%`, `tf_matched=78–5332×`, `Fluid G2=43–52×` collapse |
-| `SO04_F3_WLC_*` | Running (`16k`) | Competing heteroclinic/WLC family |
+| `M5_REF`, `SO03_P1`, `SO03_P2`, `P2_no_bg_adapt`, `SO03_P3` | Preserved References | Verified in `disc16k_seed4001.json`: all 5 fail 100% full-law G4 (`UA <= 0` except P3 `+0.250` with `Aged=0.500`) |
+| `SO03_C_Fluid` (`C2_v4`) | Preserved Reference | `Oja=1.98×`, `tf_matched=1.29–2.14×`, `Fluid G2=0.0001` |
+| **`SO04_F12_DUALCOMP`** (`F12d_s14_g68`) | Discovery (`16k` → `65k` next) | `Aged=1.000 (min +0.155)`, `G2=0.45–0.48 (60×)`, `w_xz=0.41>>0.10`, `G4_full UA=+0.288`, `TD=0.75 vs sham 0.31 (fmZ 0.50 > faW 0.31)`, `Hs |D|=0.02, Ht=2.00` |
+| **`SO04_F12_QUIET`** | Integrating for `65k` | Same as `SO04_F12_DUALCOMP` with `endo_charge_rate=0.0052` to reduce no-probe `zan` |
+| **`SO04_Fluid_Unified`** | Ready for Freeze (`4/4` disc) | `Oja=4.96×`, `latch=0`, `IntAcc=1.000`, `Pert=-34.7% vs -3.1%`, `tf=11–295×`, `Fluid G2=0.509 (594–2346×)` |
+| `SO04_F3_WLC_*` | Finishing (`16k`) | Competing WLC heteroclinic family |
 
 ---
 
-## 3. Immediate Next Choice & Rolling Queue
+## 3. Immediate Choice & Rolling Next-Opportunity Queue
 
-- **Immediate (`10:47–11:15`):**
-  - `diag-forensics` -> `F12b` surgical refinement (`inter_slow_th=0.22..0.30` + `eta_ltd_base` + dendritic `g_d` for 100% `Aged_INTACT` + positive 100% full-law G4 `U_A`/`U_B` + `fmZ > faW`).
-  - `fluid-analyst` -> `M_F4_v2` (`maxDur < 80` + Fluid G2 `ctxDiff >= 0.05` with `>= 20×` `CUT_BG_B` collapse).
-- **Next (`11:15–12:30`):** Synthesize `F12b` + `F3` winners into `so04_apparatus.hpp`, run `65k` discovery (`4001, 4002`) + `50k` continuity & `50k` mature responsiveness, then prepare Checkpoint Freeze #1 (`SO04_SPEC.md`, fresh untouched seeds `>= 99701`).
-- **Last Safe Checkpoint:** Commit `38d9e91`.
+- **Immediate (`11:18–11:55`):**
+  1. `apparatus-builder`: Integrate `SO04_F12_DUALCOMP`, `SO04_F12_QUIET`, and causal ablations (`no_dend`, `no_vip`, `no_nov_fast`, `no_bga`) natively into `so04_apparatus.hpp` & `so04_runner.cpp`; verify `so04_tests` passes `9/9` including NaN checks on `d_dend`/`v_vip`.
+  2. Run `disc65k` (`seeds 4001, 4002`) + `long50k` discovery (`seed 4001`, checking BOTH 50k continuity AND 50k mature responsiveness!) on `SO04_F12_DUALCOMP` & `SO04_F12_QUIET`.
+- **Next (`12:00–13:30`):** Freeze Checkpoint #1 (`SO04_SPEC.md`, fresh untouched seeds `99701..99704` at `65k`/`16k`, `99801..99802` at `256k`, `99701..99702` at `50k`), execute sealed holdouts + ablations, and reserve Epoch 4 (`13:30–15:30`) to push the strongest unresolved frontier (e.g., `50k` mature responsiveness, fluid `65k`/long-lifetime, or second unified freeze on `>= 99901`).
+- **Last Safe Checkpoint:** Commit `edc2439` (pushing 1h checkpoint now).
 - **Resume Command:** `git checkout experiment/exp-0012-so04-integrated-medium && cat experiments/EXP-0012-regenerative-computational-media/SO04_STATUS.md`
