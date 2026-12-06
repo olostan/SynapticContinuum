@@ -51,3 +51,20 @@
   - **Cross-Regime (`PARTIAL`):** `4/4` `65k` roots run `20,380` uninterrupted steps (`Sil1 D=+1.000` → `NovExp(H_rev)` → `Sil2 ev=109, D=0.000, sw=0`, `bgA/bgB<=0.827`, quiescence-settled `aged_A_mar=0.43, aged_B_mar=0.49`).
 - **Final Skeptical Audit (`skeptic-audit`):** Independently verified all invariants, hashes, and per-goal caveats; all caveats incorporated verbatim into `SO02_REPORT.md` and `so02_manifest.yaml`.
 - **Conclusion:** `PARTIAL PROGRESS` — `READY FOR SCIENTIFIC OBJECTIVE REVIEW`.
+
+
+---
+
+## Phase 2 Continuation Ledger (`2026-12-05T22:54-08:00` → `2026-12-05T23:45-08:00`)
+
+| Time (PST) | Event / Experiment | Result & Scientific Decision |
+|---|---|---|
+| `22:54` | Phase 2 Continuation authorized (60 min budget, inside 180-min absolute cap) | Preserved frozen Phase 1 `928f90d` (`so02_medium.hpp`, `so02_runner.cpp`, `runs/so02_disc/*`, `runs/so02_holdout/*`) strictly untouched. |
+| `22:58` | 16k Head-to-Head (`M1` vs `M4_TWO_STAGE_TAG_CAPTURE` vs `M5_SYNAPTIC_SCALING`) | `M4` suffered unbounded runaway saturation (`1.465` on all 4 edges) without incoming normalization — **rejected**. `M5` (local postsynaptic L1 budget `<= 0.85`) achieved first G4 consolidation (`w_xz/w_xw = 13.5×`, `U_raw = +0.439`) and Cross-Regime reversal (`Sil2 = -0.671`). |
+| `23:01–23:14` | 16k `M5` ablations (`4001..4004`): `sens_salience=2.10` (failed), `rexc_gate` (too weak), `sens_ff_inh` on `sens_v` (too long), `sa`-only local sensory gate (worked) | Settled on `SO02_M5_SynapticScaling`: `sens_salience = 1.00f` (guaranteed `G0 nuis == 0`), `m5_w_budget = 0.85f`, strictly local sensory-arrival gating (`sens_gate` / `sens_ff_inh` strictly `0.0` in silence). Achieved 4/4 G4 consolidation (`+0.379..+0.509`) and 4/4 Cross-Regime reversal (`-0.961..-1.000`). |
+| `23:17–23:20` | Built fail-closed `so02_p2_runner.cpp` + posted Progress Report #3 on PR #47 (`#issuecomment-7453603062`) + `@skeptic-audit` pre-freeze code audit | `@skeptic-audit` verified strict locality & PI fixes and caught 1 critical bug (`U_B` indexing `Z/W` instead of `(Z+3)%4/(W+3)%4`) — fixed immediately before discovery completion. |
+| `23:21–23:22` | `@so02-tests` wrote & ran `src/so02_p2_tests.cpp` | **4/4 unit tests passed in 182.6 ms** (contiguous detector, L1 budget `<= 0.85`, silence invariance `max_diff == 0`, sham determinism `0`). |
+| `23:21–23:28` | `65k × 4` Phase-2 Discovery (`4001..4004`, `436.98s`, `138.0 MiB` peak RSS) | `G1_12k` 102–121 ev (`lat=0`), `G4 INTACT_SILENCE UA_sub = +0.454` (`11.6× w_xz/w_xw`) vs all controls `<= -0.084` (4/4 roots), `CrossRegime Sil2 = -1.000` (4/4). Committed & froze `1ceda428` prior to holdout. |
+| `23:28–23:37` | **Fresh Phase-2 Sealed Holdout** (`65k × 4`: `99001..99004`, `SetP1_0213`/`SetP2_2031`, `V_E..V_H`, `492.66s`, `140.3 MiB` peak RSS, external `780s` OS alarm) | **G1 ACHIEVED (`12k` uninterrupted)**; **G4 Org A Offline Utility ACHIEVED (`UA_sub = +0.540`, `10.6× w_xz/w_xw` vs all controls `<= +0.092` on 16/16 fresh pairs, `<= 4.75%` dose-matched)**; **Cross-Regime `Sil2 = -1.000` (4/4)**; G0/G2/G3/G4-OrgB/Aged-Intact honest partial limitations documented. |
+| `23:38` | `@skeptic-audit` Final Phase-2 Sealed Holdout Audit | Confirmed 0-byte diff on Phase-1 frozen artifacts, `sham_diff == 0`, `sw == cw == 0`, `latched == 0`, `16/16` `shuf_dose_ratio <= 5%`, and signed off on honest goal-by-goal verdicts. |
+| `23:41` | Final Phase-2 closeout commit, push to PR #47, and final summary comment | `SUBSTANTIAL PARTIAL PROGRESS` — `READY FOR SCIENTIFIC OBJECTIVE REVIEW`. |

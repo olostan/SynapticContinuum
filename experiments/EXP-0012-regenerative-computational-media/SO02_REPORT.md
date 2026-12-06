@@ -98,3 +98,65 @@ python3 -c 'import subprocess,sys; sys.exit(subprocess.run(["/usr/bin/time","-l"
 ```
 
 **Completion Status:** `PARTIAL PROGRESS` — `READY FOR SCIENTIFIC OBJECTIVE REVIEW`
+
+
+---
+
+# Phase 2 Continuation Addendum (`2026-12-05T22:54-08:00` → `2026-12-05T23:45-08:00`)
+
+## 1. Phase 1 Preservation & Phase 2 Hypothesis Formulation
+
+Following the PI scientific review (`PR #47#issuecomment-7453278255`) and amended methodology (`Issue #46#issuecomment-7453280199`), **Phase 1 frozen candidate `SO02_M1_PlasticRecurrentBG` (`928f90d`) and all Phase 1 artifacts (`src/so02_medium.hpp`, `src/so02_runner.cpp`, `runs/so02_disc/*`, `runs/so02_holdout/*`) were preserved strictly untouched** (verified `0` bytes diff).
+
+To resolve the Phase 1 **stability–consolidation tradeoff** (where global `w_decay` erased offline transitive traces in G4 `INTACT_SILENCE = 0.000` and blocked Cross-Regime reversal `Sil2 = 0.000`), we implemented and compared two materially distinct strictly local plasticity mechanisms in [so02_p2_medium.hpp](file:///Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/src/so02_p2_medium.hpp) against `M1_FROZEN_REF` on `16k` discovery screens (`4001..4004`):
+1. **`M4_TWO_STAGE_TAG_CAPTURE`** (fast labile `w_fast` + local `tag` + slow captured `w_cons` without incoming budget): **Rejected** — without local incoming normalization, `w_fast + w_cons` saturated all four incoming edges to `1.465` during silence, destroying both G3 (`D_dir = 0.000`) and G4 (`U_raw = 0.000`).
+2. **`SO02_M5_SynapticScaling`** (strictly local per-node postsynaptic L1 incoming weight budget `sum_e w_e <= m5_w_budget = 0.85f` across node `i`'s 3 incoming `ek == 8` edges, plus strictly local sensory-arrival endogenous gating `sens_gate`/`sens_ff_inh` active *only* on external sensory drive `s_pres > 0.04f` and identically `1.0f`/`0.0f` in silence): **Selected and frozen at commit `1ceda428d28d49d75d37db35e05b3f9f8cddf833`** before touching any Phase-2 holdout root.
+
+## 2. Phase 2 Methodological Upgrades & Unit Verification
+
+Implemented in [so02_p2_runner.cpp](file:///Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/src/so02_p2_runner.cpp) and verified by [so02_p2_tests.cpp](file:///Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/src/so02_p2_tests.cpp) (**4/4 passed in 182.6 ms**, zero warnings) plus independent `@skeptic-audit` pre-freeze and post-holdout audits:
+- **100% fail-closed return propagation** on every `safe_p2` / `cue_p2` call.
+- **`ContiguousEventDetector`:** requires `>= 8` strictly contiguous qualifying steps, `early >= 200`, tracks `recovered < 0.05` and `terminal_open` separately.
+- **G1:** single **`12,000`-step uninterrupted silent run** (`Cold_12k`, `Seeded_12k`; Early `[200..4000)`, Mid `[4000..8000)`, Late `[8000..12000)`).
+- **G2:** added **tuned nonlinear 1-state leaky integrator + threshold** (`nl1`) comparator alongside static linear relay.
+- **G3:** 100% intact (`NONE`) training, common-age `H_none` (`2,100` elapsed steps), strictly transition-balanced `H_shuf`, exported `4×4` transition matrices (`tmat`) and conditional entropy (`H_cond`), and **fresh held-out cycles `SetP1_0213` and `SetP2_2031`** on holdout.
+- **G4:** 100% intact (`NONE`) 3-phase probe (no `PROBE_NO_ENDO_RAMP`), `NO_IDLE` with no settle, `PASSIVE_ELAPSED` (`CUT_BG_TO_A`), `CUT_SILENCE`, **iteratively dose-matched `SHUFFLED` (`<= 5%` actual `pdose` error on 16/16 discovery and 16/16 holdout pairs)**, synthetic periodic `RESCUE`, reporting both `U_A` and `U_B` (with `+90°` cyclic Org B mapping `(Z+3)%4`), and **fresh held-out permutations `V_E..V_H`** on holdout. *(Disclosure: the 550-step inter-pair ITIs during G4 experience training still use `CUT_BG_TO_A` to isolate `(X->Y)`, `(Y->Z)`, and `(W)` before the 100% `NONE` silence and probe.)*
+- **Cross-Regime:** 100% intact (`NONE`) throughout, including Phase-5 aged sensory probe (no `CUT_BG_TO_A`).
+
+## 3. Fresh Phase-2 Sealed Holdout Results (`65k × 4`: `99001..99004`, Commit `1ceda428`)
+
+Executed under `/usr/bin/time -l` with external OS timeout (`780s`): **`492.66s` real**, **`147.1 MiB` peak RSS**, `0` swaps, `0` NaNs, `0` watchdog aborts, `sham_diff == 0`, `sw == cw == 0` in all silent windows.
+
+### 3.1 G4 Offline Functional Utility (16 Fresh Held-Out Pairs: `99001..99004 × V_E..V_H`)
+
+| Arm (`100% NONE` Probe) | `U_A_raw` (mean) | `U_A_sub` (mean) | `U_B_raw` / `U_B_sub` | `w(X->Z)` | `w(X->W)` | Selectivity `w_xz / w_xw` |
+|---|---:|---:|---:|---:|---:|---:|
+| **`INTACT_SILENCE`** | **`+0.455`** | **`+0.540`** | `+0.012 / +0.042` | **`0.251`** | **`0.024`** | **`10.6×`** |
+| `NO_IDLE` (no settle) | `+0.202` | `-0.008` | `+0.172 / +0.035` | `0.036` | `0.027` | `1.3×` |
+| `CUT_SILENCE` (`CUT_INTER_A`) | `+0.053` | `+0.092` | `+0.016 / +0.067` | `0.118` | `0.098` | `1.2×` |
+| `PASSIVE_ELAPSED` (`CUT_BG_TO_A`) | `+0.011` | `-0.066` | `-0.020 / -0.103` | `0.025` | `0.022` | `1.1×` |
+| `SHUFFLED` (`<= 4.75%` dose-matched) | `+0.050` | `+0.088` | `-0.051 / -0.018` | `0.269` | `0.299` | `0.9×` |
+| `RESCUE` (periodic `X->Y->Z` drive) | `-0.045` | `-0.005` | `-0.026 / -0.046` | `0.243` | `0.348` | `0.7×` |
+
+- **Every single fresh sealed root (`4/4`)** delivered strong positive offline consolidation (`INTACT_SILENCE U_A_raw = +0.436..+0.465`, `U_A_sub = +0.448..+0.595`), beating `NO_IDLE`, `CUT_SILENCE`, `PASSIVE_ELAPSED`, and dose-matched `SHUFFLED` (`shuf_dose_ratio = 0.9525..1.0275`) by **`+0.448..+0.606` (`U_A_sub`)**.
+- **Discovery consistency (`4001..4004 × V_A..V_D`, 16 pairs):** `INTACT_SILENCE U_A_raw = +0.347` (`U_A_sub = +0.454`, `w_xz = 0.244` vs `w_xw = 0.021`, `11.6×`) vs `NO_IDLE (+0.089 / -0.084)`, `CUT (+0.006 / -0.093)`, `PASSIVE (-0.115 / -0.149)`, `SHUFFLED (-0.018 / -0.092, <= 4.86% dose err)`.
+- **Honest G4 Limitations:** (a) Synthetic periodic `RESCUE` failed (`U_A_sub = -0.005`, non-selective `w_xw = 0.348 > w_xz = 0.243`); (b) downstream Org B `U_B_sub` (`+0.042`) showed no transitive advantage over `CUT` (`+0.067`) or `NO_IDLE` (`+0.035`), indicating that static Org B index readouts do not reflect Org A's offline transitive shortcut across context-rotated `E_A -> Org B` dynamics.
+
+### 3.2 G0, G1 (12k), G2, G3, and Cross-Regime Summary (`99001..99004`)
+
+| Goal | Phase 1 (`928f90d`, `98001..98004`) | Phase 2 (`1ceda428`, `99001..99004`) | Phase 2 Verdict & Honest Caveats |
+|---|---|---|---|
+| **G0** | `PARTIAL` (`A=0.425, B=0.400, r2b2r < 0`) | `A=0.510, B=0.514, nuis <= 3.7e-5, reg=16/16 (100%), recov=0, bgA/B <= 0.468, R <= 0.020`, `r2b2r = -0.0004` | **PARTIAL** (`r2b2r_del` remains ~0 vs `>= +0.05` target). |
+| **G1** | `ACHIEVED` (scoped 6k; 256k `<5`) | **Single `12,000`-step silence:** `Cold = 90–115 [E>=21, M>=28, L>=41]`, `Seeded = 99–124 [E>=20, M>=34, L>=43]`, `100% b_rec`, `lat = 0`, `sw=cw=0`, `cut_bg = 0`, `rescue_bg = 54`, `cut_a2b b_rec = 0` | **ACHIEVED** (strictly contiguous `>= 8` detector over single `12,000`-step uninterrupted silence). |
+| **G2** | `ACHIEVED` (`tf=0.516/0.000`, `interact=0.168`) | Non-relay `tf = 0.516/0.000` beats static linear (`0.420/0.798`) AND tuned nonlinear 1-state leaky integrator (`0.438/0.008`); replay `rx_diff = 0.000`, `cut_bgb/a2b <= 0.0016`, but `interact = 0.000` (replay window started after `t=100` where Org B was silent) | **PARTIAL** in Phase 2 runner (non-relay **ACHIEVED** vs `nl1`; context-interaction replay unexercised in Phase 2 script, already demonstrated at `0.168` in Phase 1 on identical Org B law). |
+| **G3** | `PARTIAL` (`CUT_BG` training, `H_none` drift) | `SetP2_2031`: `H_fwd=+0.661`, `H_rev=-0.661..-1.000`, `Tx=+0.596..-0.975`, **but** `H_shuf=-0.912..-1.000`; `SetP1_0213`: `H_fwd=+0.026..+0.088`, `H_rev=0..-0.661`; `H_none` up to `±0.652` | **PARTIAL** (100% `NONE` 5-cycle training + L1 competition exhibits cycle/order lock-in and `H_shuf` symmetry breaking). |
+| **G4** | `NOT ACHIEVED` (`0.0000`) | **Org A `INTACT_SILENCE`: `UA_sub = +0.540` (`UA_raw = +0.455`, `10.6× w_xz/w_xw`) vs all controls `<= +0.092` (4/4 roots, 16/16 pairs `<= 4.75%` dose-matched);** `RESCUE = -0.005`, `UB_sub = +0.042` | **PARTIAL** (**Org A offline transitive utility ACHIEVED** on fresh held-out permutations; `RESCUE` and Org B `U_B` not achieved). |
+| **Cross-Regime** | `PARTIAL` (`Sil2 = 0.000`, `CUT_BG` aged probe) | **`Sil2 = -1.000` on 4/4 fresh roots** (`99001, 99003, 99004`: `+1.000 -> -1.000`; `99002`: `-0.059 -> -1.000`); **`Aged_INTACT` (`100% NONE`) failed (`A = -0.501`, `B = 0.013`, `reg = 0/4`)** | **PARTIAL** (full reversal **ACHIEVED** 4/4; intact un-cut aged sensory probe still defeated by 1-step `t=0` `plastic_in` ignition on locked `w ~ 0.80` cycle). |
+
+## 4. Phase 2 Stop Rationale
+
+Stopping at `23:45-08:00` (~51 min of the 60-min Phase 2 continuation budget; ~147 min cumulative, well inside the 180-min absolute cap) after completing a full fresh sealed holdout (`99001..99004`) and independent audit:
+- **Substantial scientific advances achieved and sealed:** (1) Local postsynaptic L1 synaptic scaling (`SO02_M5_SynapticScaling`) broke the Phase-1 stability–consolidation deadlock, demonstrating reproducible, selective (`10.6×` `w_xz/w_xw`), causal **Org A offline transitive utility (`U_A_sub = +0.540` vs all controls `<= +0.092`)** across 16 fresh held-out pairs under 100% intact `NONE` probes; (2) **full Cross-Regime reversal (`Sil2 = -1.000` on 4/4 fresh roots)** under 100% intact `NONE`; (3) **single `12,000`-step uninterrupted G1 silence** under a strictly contiguous detector; and (4) **G2 non-relay separation beating a tuned nonlinear 1-state leaky-integrator+threshold comparator**.
+- **Clear substantiated remaining bottlenecks for any future work:** (1) preventing `H_shuf`/`H_none` 3-node limit-cycle symmetry breaking under L1 competition; (2) resolving the 1-step `t=0` `plastic_in` preemption during un-cut `Aged_INTACT` probes on a locked `w ~ 0.80` cycle; (3) propagating Org A's offline transitive shortcut cleanly into Org B (`U_B`) and `R_A -> BG_A -> R_A` (`r2b2r_del`). Further parameter tweaks within the remaining 9 minutes cannot justify re-opening and re-sealing another holdout.
+
+**Phase 2 Completion Status:** `SUBSTANTIAL PARTIAL PROGRESS (G1 ACHIEVED; G4 Org A Offline Utility & Cross-Regime Reversal ACHIEVED; G0/G2/G3/G4-OrgB/Aged-Intact PARTIAL)` — `READY FOR SCIENTIFIC OBJECTIVE REVIEW`

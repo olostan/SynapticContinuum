@@ -97,3 +97,67 @@ reproduce_commands:
   - "./build/exp0012_so02_tests --out runs/so02_disc"
   - "python3 -c 'import subprocess,sys; sys.exit(subprocess.run([\"/usr/bin/time\",\"-l\",\"./build/exp0012_so02_runner\",\"--mode\",\"discovery\",\"--out\",\"runs/so02_disc\",\"--decoders\",\"runs/so02_disc/so02_frozen_decoders.json\",\"--max_wall\",\"840\"],timeout=900).returncode)'"
   - "python3 -c 'import subprocess,sys; sys.exit(subprocess.run([\"/usr/bin/time\",\"-l\",\"./build/exp0012_so02_runner\",\"--mode\",\"holdout\",\"--out\",\"runs/so02_holdout\",\"--decoders\",\"runs/so02_disc/so02_frozen_decoders.json\",\"--max_wall\",\"1140\"],timeout=1200).returncode)'"
+
+
+# ============================================================================
+# Phase 2 Continuation (Preserves Phase 1 frozen candidate 928f90d untouched)
+# ============================================================================
+phase2_continuation:
+  start_iso: "2026-12-05T22:54:24-08:00"
+  authorized_additional_minutes: 60
+  candidate_freeze_commit: 1ceda428d28d49d75d37db35e05b3f9f8cddf833
+  candidate_version: SO02_M5_SynapticScaling
+  law_summary: "Strictly local per-node postsynaptic L1 incoming weight budget (sum_e w_e <= 0.85 across 3 ek==8 edges) + strictly local sensory-arrival endogenous gating (sens_gate/sens_ff_inh active only during external s_pres > 0.04, identically 1.0/0.0 in silence)."
+  parameters:
+    m5_w_budget: 0.85
+    m5_eta_fast: 0.095
+    m5_eta_slow: 0.055
+    m5_w_decay: 0.00032
+    m5_efast_thresh: 0.00
+    sens_salience: 1.00
+    w_drive_gain: 0.48
+    endo_charge_rate: 0.0065
+    e_fast_decay: 0.976
+    e_slow_decay: 0.994
+    e_slow_floor: 0.14
+  goal_outcomes:
+    G0: PARTIAL_PROGRESS
+    G1: ACHIEVED_12K_UNINTERRUPTED
+    G2: PARTIAL_NONRELAY_ACHIEVED_VS_NL1
+    G3: PARTIAL_PROGRESS
+    G4: PARTIAL_ORG_A_OFFLINE_UTILITY_ACHIEVED
+    cross_regime: PARTIAL_FULL_REVERSAL_ACHIEVED
+  resource_accounting:
+    discovery_65k_wall_sec: 436.98
+    discovery_65k_peak_rss_mib: 138.0
+    holdout_65k_wall_sec: 492.66
+    holdout_65k_peak_rss_mib: 140.3
+    swaps: 0
+    watchdog_aborts: 0
+    nans: 0
+    phase2_unit_tests_passed: "4/4 (182.6 ms)"
+    external_deadline_wrapper: "perl -e 'alarm 780; exec @ARGV'"
+  seeds:
+    discovery_65k: [4001, 4002, 4003, 4004]
+    fresh_sealed_holdout_65k: [99001, 99002, 99003, 99004]
+    fresh_holdout_g3_cycles: [SetP1_0213, SetP2_2031]
+    fresh_holdout_g4_variants: [V_E, V_F, V_G, V_H]
+  artifacts_sha256:
+    src/so02_p2_medium.hpp: db7e7b880003d1f523325613d8510e63c0e1bd0ef35d7c4b1a9ec3f09336c1bd
+    src/so02_p2_runner.cpp: c70fbb5d7dcca6792dfd8330917a5b0c4f817bc04a6be9f30f36992634eff5db
+    src/so02_p2_disc.cpp: c58557bb0e3c4059774e8e4eb53487162f433e5c5c81566364be2dab811fce07
+    src/so02_p2_tests.cpp: 0e66ca6044c891e1199fbc91f4bc0619e15e1d284cb6899b584b25ab5c387eea
+    runs/so02_p2_disc/so02_p2_frozen_decoders.json: ec5a0957148d7fca7144e735f76dfecd2a0780f4e4f4298efa852059105d195e
+    runs/so02_p2_disc/disc_seed4001.json: c1a141998575f35247fbd27daaa556819d8c540dbd7aa6c49fc700351c8b75fb
+    runs/so02_p2_disc/disc_seed4002.json: 0c394a6cbd4863874d66f470272e5c9cfdd2b692f337aeb4e0dd9cbb4590086b
+    runs/so02_p2_disc/disc_seed4003.json: bb0c63469abc05abf029e3ba1d60ddc92a45291c1a9c42f53f722bb7bc86ace7
+    runs/so02_p2_disc/disc_seed4004.json: cb11ce2054f9ab339891236e5e445a8679b8c007bda12aafa177c1725feedbcb
+    runs/so02_p2_holdout/holdout_seed99001.json: 3dba220dad4e97b6324e9090fee50f4aecaf24819bb6ae6c394622ed5b935c8a
+    runs/so02_p2_holdout/holdout_seed99002.json: a99d92c6ba30bf5e0b319b307a6baed08e5d4173a765106dd60fd9858a597e8f
+    runs/so02_p2_holdout/holdout_seed99003.json: 37c93034db8cf86761b6a4d11be81984901817ba1d975862056854d7dc99abd7
+    runs/so02_p2_holdout/holdout_seed99004.json: 864504047e1b1ec5f9f699edf7da4c05d82ea44f5bd83a54344fbdf74b25ff73
+  reproduce_commands:
+    - "make build/exp0012_so02_p2_tests build/exp0012_so02_p2_disc build/exp0012_so02_p2_runner"
+    - "./build/exp0012_so02_p2_tests"
+    - "/usr/bin/time -l ./build/exp0012_so02_p2_runner --mode discovery --N 65536 --out runs/so02_p2_disc --decoders runs/so02_p2_disc/so02_p2_frozen_decoders.json --max-wall 720"
+    - "/usr/bin/time -l perl -e 'alarm 780; exec @ARGV' ./build/exp0012_so02_p2_runner --mode holdout --N 65536 --out runs/so02_p2_holdout --decoders runs/so02_p2_disc/so02_p2_frozen_decoders.json --max-wall 750"
