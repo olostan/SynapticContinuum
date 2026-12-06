@@ -46,3 +46,11 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - **`apparatus-builder` (`so04_analyze.py`, `disc16k_seed4001.json`):** Built programmatic Markdown/SHA256 generator; proved 6/6 zero overlap & zero cyclic equivalence for fresh holdout permutations (`V_M..V_P`) & cycles (`SetR1, SetR2`); verified all 5 SO-03 references in `disc16k_seed4001.json`.
 - **Independent Skeptical Audit (`fluid-analyst`):** `CLEAN GO` (zero blockers) across `so04_apparatus.hpp`, `so04_runner.cpp`, `so04_family_f12.hpp`, `so04_fluid_apparatus.hpp`, and `so04_fluid_runner.cpp`.
 - **Decision:** Integrate `SO04_F12_DUALCOMP` (`F12d_s14_g68`) and `SO04_F12_QUIET` (`endo_charge_rate=0.0052`) + causal ablations natively into `so04_apparatus.hpp` & `so04_runner.cpp`, then run `65k` discovery (`4001, 4002`) and `50k` discovery (`4001`).
+
+---
+
+## Entry 005 — `2026-12-06T11:45-08:00` — Epoch 2B (`disc65k`, `F3_WLC`, `r_inter`/`e_sens` Disentanglement) -> Testing `SO04_DualComp_P2`
+- **`disc65k` (`4001, 4002`, `764.5s`, `295 MiB`, `0` swaps):** `SO04_F12_Quiet` (`endo=0.0052`) outperformed `SO04_F12_DualComp` on 2/2 roots (`Aged=0.875/0.875`, `G2=0.500/0.471`, `65k Track D` beat ALL 6 controls on 2/2 seeds under 100% full-law ITIs: `0.750 vs 0.312`, `0.375 vs 0.312`; `4001` `w_xz=0.253 >> w_xw=0.046`).
+- **`lit-theorist` (`runs/so04_disc/screen_f3.json`):** `F3_WLC_StrongDend` hit `Aged=1.000/1.000` (`min=+0.013/+0.127`) and `H_trans=1.23–1.29` (causal ablation `NoSaddleNoise` drops `H_trans` to `0.60–0.83`); `F3_WLC_Base` hit `G4_UA=+0.155/+0.071` (`5× P2`).
+- **`diag-forensics` (`screen_rinter.json`, `screen_esens.json`, `screen_esens2.json`):** Pinpointed spontaneous `X` firing during 550-step `NONE` ITIs seeding `w_xw` via `e_fast[X]` when `cue(W)` arrives; presynaptic `e_sens` completely eliminated `no_wxw` (`0.021–0.025`) and lifted `G3 H_trans` to `2.71–3.01`, while revealing an explicit 105-step sensory decay tradeoff.
+- **Decision:** Add `SO04_DualComp_P2` (decoupling `d_dend` + `v_vip` + slow `bg_b_base_rate=0.0012` from `use_nov_gate_fast`, preserving exact `P2_no_bg_adapt` plasticity) to test full P1+P2+G2+TrackD+50k unification at `65k` and `50k` alongside `SO04_F12_Quiet` (100% full-law ITI Pareto lead) and `SO04_Fluid_Unified`.
