@@ -1,0 +1,60 @@
+schema_version: 2
+experiment_id: EXP-0012-WP02
+slug: controlled-organization-warm-medium
+issue: "https://github.com/olostan/SynapticContinuum/issues/40"
+status: READY_FOR_CONTROLLED_ORGANIZATION_DESIGN_REVIEW
+full_wp02_campaign_authorized: false
+wp02_preflight_authorized_wall_min: 15
+
+provenance:
+  branch: experiment/exp-0012-wp02-controlled-organization
+  base_commit: 1bf0084af19bce070531dc6be9364c4e53af6f63
+  date_utc: "2026-12-05"
+
+host:
+  machine: Apple M5 Pro
+  cpu_cores: 18
+  gpu_model: Apple M5 Pro (20-core Metal 4)
+  unified_ram_bytes: 68719476736
+  os: macOS 27.2.1 (26B131)
+  hard_rss_cap_gib: 40
+  heavy_workloads_concurrent_max: 1
+
+wp02_preflight_summary:
+  total_wall_sec: 39.66
+  peak_rss_mib: 227.31
+  w1_f6_bank_loader_pass: true
+  w1_f6_bank_loaded_hash: 4840355618860697114
+  f6_wp02_evo_heldout_margin: 0.0113
+  f6_w1_baseline_heldout_margin: 0.0057
+  f6_hand_baseline_heldout_margin: 0.0009
+  f6_rand_baseline_heldout_margin: 0.0
+  c1_ref_coupled_64k_bg_act: 0.452
+  c1_ref_coupled_64k_reg_acc: 1.0
+  c1_ref_coupled_64k_hist_bg: 0.0171
+  c1_ref_decoupled_64k_hist_bg: 0.0
+  c1_ref_rand_bridge_64k_reg_acc: 0.3333
+  c1_ref_1m_bg_act: 0.450
+  c1_ref_1m_hist_bg: 0.0171
+  c1_ref_1m_wall_sec: 3.35
+  artifacts:
+    - path: runs/wp02_preflight/wp02_preflight.json
+      sha256: eaf0d1ff8c0e1c21ccedc0249ff9375345bf39fd6cbdf1a1c42724f3327368c8
+    - path: runs/wp02_preflight/f6_wp02_bank.json
+      sha256: 3453f0d1ff8add220deee9d5d2d0ccae2bf7130e082ca7d94b47e3d68975bd8d
+
+proposed_wp02_campaign:
+  recommended_wall_min: 45
+  hard_wall_cap_min: 60
+  stages:
+    stage1_ref_calib_and_c2_min: 10
+    stage2_c3_relax_and_f6_search_min: 15
+    stage3_scale_256k_1m_min: 12
+    stage4_locked_holdout_2x_min: 8
+  discovery_seeds: [2001, 2002, 2003, 2004, 2005]
+  heldout_seeds: [60001, 60002, 60003, 60004, 60005]
+  predeclared_targets:
+    c1_ref_heldout_reg_acc_min: 0.85
+    c1_ref_excess_over_agg_pp_min: 25
+    c1_ref_selectivity_margin_min: 0.05
+    c1_ref_hist_bg_coupled_over_decoupled_ratio_min: 5.0
