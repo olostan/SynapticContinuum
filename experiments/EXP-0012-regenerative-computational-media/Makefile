@@ -8,7 +8,25 @@ SRC_DIR := src
 
 .PHONY: all clean test smoke profile
 
-all: $(BUILD_DIR)/exp0012_scout $(BUILD_DIR)/exp0012_wp02 $(BUILD_DIR)/exp0012_wp03 $(BUILD_DIR)/exp0012_so01_g0 $(BUILD_DIR)/exp0012_so01 $(BUILD_DIR)/exp0012_so01_audit $(BUILD_DIR)/exp0012_so01_closeout
+all: $(BUILD_DIR)/exp0012_scout $(BUILD_DIR)/exp0012_wp02 $(BUILD_DIR)/exp0012_wp03 $(BUILD_DIR)/exp0012_so01_g0 $(BUILD_DIR)/exp0012_so01 $(BUILD_DIR)/exp0012_so01_audit $(BUILD_DIR)/exp0012_so01_closeout $(BUILD_DIR)/exp0012_so02_disc $(BUILD_DIR)/exp0012_so02_tests $(BUILD_DIR)/exp0012_so02_runner $(BUILD_DIR)/exp0012_so02_p2_disc $(BUILD_DIR)/exp0012_so02_p2_runner $(BUILD_DIR)/exp0012_so02_p2_tests
+
+$(BUILD_DIR)/exp0012_so02_p2_tests: $(SRC_DIR)/so02_p2_tests.cpp $(SRC_DIR)/so02_p2_medium.hpp $(SRC_DIR)/so02_medium.hpp $(SRC_DIR)/so01_medium.hpp $(SRC_DIR)/so01_g0.hpp $(SRC_DIR)/wp03_medium.hpp $(SRC_DIR)/wp02_org.hpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) $(SRC_DIR)/so02_p2_tests.cpp -o $@
+
+$(BUILD_DIR)/exp0012_so02_p2_runner: $(SRC_DIR)/so02_p2_runner.cpp $(SRC_DIR)/so02_p2_medium.hpp $(SRC_DIR)/so02_medium.hpp $(SRC_DIR)/so01_medium.hpp $(SRC_DIR)/so01_g0.hpp $(SRC_DIR)/wp03_medium.hpp $(SRC_DIR)/wp02_org.hpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) $(SRC_DIR)/so02_p2_runner.cpp -o $@
+
+$(BUILD_DIR)/exp0012_so02_p2_disc: $(SRC_DIR)/so02_p2_disc.cpp $(SRC_DIR)/so02_p2_medium.hpp $(SRC_DIR)/so02_medium.hpp $(SRC_DIR)/so01_medium.hpp $(SRC_DIR)/so01_g0.hpp $(SRC_DIR)/wp03_medium.hpp $(SRC_DIR)/wp02_org.hpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) $(SRC_DIR)/so02_p2_disc.cpp -o $@
+
+$(BUILD_DIR)/exp0012_so02_runner: $(SRC_DIR)/so02_runner.cpp $(SRC_DIR)/so02_medium.hpp $(SRC_DIR)/so01_medium.hpp $(SRC_DIR)/so01_g0.hpp $(SRC_DIR)/wp03_medium.hpp $(SRC_DIR)/wp02_org.hpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) $(SRC_DIR)/so02_runner.cpp -o $@
+
+$(BUILD_DIR)/exp0012_so02_disc: $(SRC_DIR)/so02_disc.cpp $(SRC_DIR)/so02_medium.hpp $(SRC_DIR)/so01_medium.hpp $(SRC_DIR)/so01_g0.hpp $(SRC_DIR)/wp03_medium.hpp $(SRC_DIR)/wp02_org.hpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) $(SRC_DIR)/so02_disc.cpp -o $@
+
+$(BUILD_DIR)/exp0012_so02_tests: $(SRC_DIR)/so02_tests.cpp $(SRC_DIR)/so02_medium.hpp $(SRC_DIR)/so01_medium.hpp $(SRC_DIR)/so01_g0.hpp $(SRC_DIR)/wp03_medium.hpp $(SRC_DIR)/wp02_org.hpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) $(SRC_DIR)/so02_tests.cpp -o $@
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
