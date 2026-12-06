@@ -861,6 +861,437 @@ int run_wp02_waveb(uint32_t num_threads, double hard_wall, double rss_cap_gib,
     return (wd.tripped_wall || wd.tripped_rss) ? 2 : 0;
 }
 
+// ============================================================================
+// WP02 Focused Scientific Closeout (PI Scientific Review on PR #41):
+//  1. Deterministic replay of Wave A Stage 1 calibration to recover bit-exact
+//     5-parameter best_lp (including rec_inh) + both calibration roots (2001/2002)
+//     + exact verification against Wave A Stage 4 seed 60001.
+//  2. Persist discovery-only frozen decoders BEFORE evaluating holdout roots.
+//  3. Matched-A-config 65k (80001..80002) & 1M (80101..80102) confirmation of
+//     intact + directional cuts + static gain with full auditable per-root traces.
+//  4. Multi-period (2000-step, ~3-5 cycles) intrinsic oscillator observation on
+//     frozen bit-exact C1 reference (NO_CUE + C0/C1/C2).
+// ============================================================================
+struct FrozenDecoderModel {
+    std::array<double, 21> r_mu{}, r_sd{}, r_cent[3]{};
+    std::array<double, 4> a_mu{}, a_sd{}, a_cent[3]{};
+    double W[3][5] = {};
+
+    void fit(const std::vector<Wp02EvalResult>& disc_roots, int horizon_idx) {
+        int n_disc = 0;
+        for (const auto& r : disc_roots) {
+            if (!r.finite_ok || !r.all_dose_balanced) continue;
+            for (int c = 0; c < 3; ++c) {
+                for (size_t k = 0; k < 21; ++k) r_mu[k] += r.f_h[horizon_idx][c].reg[k];
+                for (size_t k = 0; k < 4; ++k)  a_mu[k] += r.f_h[horizon_idx][c].agg[k];
+                ++n_disc;
+            }
+        }
+        if (n_disc == 0) return;
+        for (size_t k = 0; k < 21; ++k) r_mu[k] /= n_disc;
+        for (size_t k = 0; k < 4; ++k)  a_mu[k] /= n_disc;
+        for (const auto& r : disc_roots) {
+            if (!r.finite_ok || !r.all_dose_balanced) continue;
+            for (int c = 0; c < 3; ++c) {
+                for (size_t k = 0; k < 21; ++k) { double d = r.f_h[horizon_idx][c].reg[k] - r_mu[k]; r_sd[k] += d * d; }
+                for (size_t k = 0; k < 4; ++k)  { double d = r.f_h[horizon_idx][c].agg[k] - a_mu[k]; a_sd[k] += d * d; }
+            }
+        }
+        for (size_t k = 0; k < 21; ++k) r_sd[k] = std::sqrt(r_sd[k] / n_disc + 1e-6);
+        for (size_t k = 0; k < 4; ++k)  a_sd[k] = std::sqrt(a_sd[k] / n_disc + 1e-6);
+        int cls_cnt = 0;
+        for (const auto& r : disc_roots) {
+            if (!r.finite_ok || !r.all_dose_balanced) continue;
+            for (int c = 0; c < 3; ++c) {
+                for (size_t k = 0; k < 21; ++k) r_cent[c][k] += (r.f_h[horizon_idx][c].reg[k] - r_mu[k]) / r_sd[k];
+                for (size_t k = 0; k < 4; ++k)  a_cent[c][k] += (r.f_h[horizon_idx][c].agg[k] - a_mu[k]) / a_sd[k];
+            }
+            ++cls_cnt;
+        }
+        for (int c = 0; c < 3; ++c) {
+            for (size_t k = 0; k < 21; ++k) r_cent[c][k] /= cls_cnt;
+            for (size_t k = 0; k < 4; ++k)  a_cent[c][k] /= cls_cnt;
+        }
+        for (int ep = 0; ep < 120; ++ep) {
+            double gW[3][5] = {};
+            for (const auto& r : disc_roots) {
+                if (!r.finite_ok || !r.all_dose_balanced) continue;
+                for (int c = 0; c < 3; ++c) {
+                    double x[5] = {
+                        (r.f_h[horizon_idx][c].agg[0] - a_mu[0]) / a_sd[0],
+                        (r.f_h[horizon_idx][c].agg[1] - a_mu[1]) / a_sd[1],
+                        (r.f_h[horizon_idx][c].agg[2] - a_mu[2]) / a_sd[2],
+                        (r.f_h[horizon_idx][c].agg[3] - a_mu[3]) / a_sd[3],
+                        1.0
+                    };
+                    for (int k = 0; k < 3; ++k) {
+                        double pred = 0.0;
+                        for (int j = 0; j < 5; ++j) pred += W[k][j] * x[j];
+                        double err = pred - (k == c ? 1.0 : 0.0);
+                        for (int j = 0; j < 5; ++j) gW[k][j] += err * x[j];
+                    }
+                }
+            }
+            for (int k = 0; k < 3; ++k)
+                for (int j = 0; j < 5; ++j)
+                    W[k][j] -= 0.05 * (gW[k][j] / n_disc + 0.05 * W[k][j]);
+        }
+    }
+
+    void predict(const InvariantFeatures& f, int& pr, int& pac, int& pal) const {
+        std::array<double, 21> xr{}; std::array<double, 4> xa{};
+        for (size_t k = 0; k < 21; ++k) xr[k] = (f.reg[k] - r_mu[k]) / r_sd[k];
+        for (size_t k = 0; k < 4; ++k)  xa[k] = (f.agg[k] - a_mu[k]) / a_sd[k];
+        pr = 0; pac = 0; pal = 0;
+        double br = 1e9, bac = 1e9, bal = -1e9;
+        for (int k = 0; k < 3; ++k) {
+            double dr = feat_dist(xr, r_cent[k]);
+            double da = feat_dist(xa, a_cent[k]);
+            double lin = W[k][4] + W[k][0]*xa[0] + W[k][1]*xa[1] + W[k][2]*xa[2] + W[k][3]*xa[3];
+            if (dr < br) { br = dr; pr = k; }
+            if (da < bac) { bac = da; pac = k; }
+            if (lin > bal) { bal = lin; pal = k; }
+        }
+    }
+};
+
+template <size_t D>
+std::string arr_to_json(const std::array<double, D>& a) {
+    std::ostringstream os; os << "[";
+    for (size_t i = 0; i < D; ++i) os << (i ? "," : "") << json_num(a[i]);
+    os << "]"; return os.str();
+}
+
+int run_wp02_closeout(uint32_t num_threads, double hard_wall, double rss_cap_gib,
+                      const std::string& out_dir, const std::string& trace_path) {
+    double t_start = now_sec();
+    auto mem0 = query_memory();
+    Watchdog wd;
+    wd.start_sec = t_start;
+    wd.deadline_sec = t_start + hard_wall;
+    wd.rss_cap_bytes = static_cast<uint64_t>(rss_cap_gib * 1024.0 * 1024.0 * 1024.0);
+    wd.baseline_swap_bytes = mem0.swap_used_bytes;
+
+    std::cout << "=== EXP-0012 WP02 Focused Scientific Closeout ===\n";
+
+    // 1. Exact replay of Wave A Stage 1 calibration (Rng(20260201ULL), seeds 2001 & 2002)
+    Wp02Params best_lp;
+    double best_s1_obj = -1e9;
+    int best_iter = 0;
+    Rng s1_rng(20260201ULL);
+    std::vector<std::string> calib_rows;
+
+    for (int iter = 0; iter < 18 && wd.check(); ++iter) {
+        Wp02Params cand = best_lp;
+        if (iter > 0) {
+            cand.rec_gain    = std::clamp(cand.rec_gain * s1_rng.uniform_f(0.82f, 1.22f), 1.40f, 3.20f);
+            cand.rec_inh     = std::clamp(cand.rec_inh * s1_rng.uniform_f(0.80f, 1.25f), 0.30f, 1.10f);
+            cand.lat_inh     = std::clamp(cand.lat_inh * s1_rng.uniform_f(0.80f, 1.25f), 0.50f, 2.20f);
+            cand.div_norm    = std::clamp(cand.div_norm * s1_rng.uniform_f(0.80f, 1.25f), 0.80f, 3.00f);
+            cand.coinc_scale = std::clamp(cand.coinc_scale * s1_rng.uniform_f(0.80f, 1.25f), 0.50f, 2.00f);
+        }
+        auto r1 = run_wp02_eval(16384, 8, 16, Wp02Arm::C1_REF_COUPLED, cand, 0.0f, 2001, num_threads, PostWarmCut::NONE, 120, &wd);
+        auto r2 = run_wp02_eval(16384, 8, 16, Wp02Arm::C1_REF_COUPLED, cand, 0.0f, 2002, num_threads, PostWarmCut::NONE, 120, &wd);
+        double obj = (r1.finite_ok && r2.finite_ok && r1.all_dose_balanced && r2.all_dose_balanced && r1.pre_bg_act > 0.30)
+                         ? (0.5 * (r1.margin_30 + r2.margin_30) + 0.5 * (r1.margin_60 + r2.margin_60) + 0.5 * (r1.hist_2x2_bg + r2.hist_2x2_bg))
+                         : -10.0;
+        bool accepted = (obj > best_s1_obj);
+        if (accepted) { best_s1_obj = obj; best_lp = cand; best_iter = iter; }
+        std::ostringstream os;
+        os << std::setprecision(9)
+           << "    {\"iter\":" << iter << ",\"accepted\":" << (accepted ? "true" : "false")
+           << ",\"obj\":" << json_num(obj)
+           << ",\"rec_gain\":" << cand.rec_gain << ",\"rec_inh\":" << cand.rec_inh
+           << ",\"lat_inh\":" << cand.lat_inh << ",\"div_norm\":" << cand.div_norm
+           << ",\"coinc_scale\":" << cand.coinc_scale
+           << ",\"s2001_mar30\":" << json_num(r1.margin_30) << ",\"s2001_mar60\":" << json_num(r1.margin_60)
+           << ",\"s2001_2x2_bg\":" << json_num(r1.hist_2x2_bg) << ",\"s2001_bg\":" << json_num(r1.pre_bg_act)
+           << ",\"s2002_mar30\":" << json_num(r2.margin_30) << ",\"s2002_mar60\":" << json_num(r2.margin_60)
+           << ",\"s2002_2x2_bg\":" << json_num(r2.hist_2x2_bg) << ",\"s2002_bg\":" << json_num(r2.pre_bg_act) << "}";
+        calib_rows.push_back(os.str());
+    }
+
+    // Verify recovered bit-exact best_lp against Wave A Stage 4 seed 60001
+    auto r_ver = run_wp02_eval(65536, 8, 16, Wp02Arm::C1_REF_COUPLED, best_lp, 0.0f, 60001ULL, num_threads, PostWarmCut::NONE, 240, &wd);
+    std::cout << std::setprecision(9)
+              << "  [Recovered Wave A best_lp (iter=" << best_iter << ")] rec_gain=" << best_lp.rec_gain
+              << " rec_inh=" << best_lp.rec_inh << " lat_inh=" << best_lp.lat_inh
+              << " div_norm=" << best_lp.div_norm << " coinc_scale=" << best_lp.coinc_scale << "\n"
+              << "  [Verify seed=60001 vs Wave A] mar30=" << r_ver.margin_30 << " mar60=" << r_ver.margin_60
+              << " btw240=" << r_ver.btw_240 << " 2x2_all=" << r_ver.hist_2x2_all << " 2x2_bg=" << r_ver.hist_2x2_bg << "\n";
+
+    {
+        std::ofstream pf(out_dir + "/c1_recovered_params.json");
+        pf << std::setprecision(9)
+           << "{\n"
+           << "  \"recovery_method\": \"deterministic_replay_waveA_stage1_Rng20260201_seeds_2001_2002\",\n"
+           << "  \"best_iter\": " << best_iter << ",\n"
+           << "  \"best_obj\": " << json_num(best_s1_obj) << ",\n"
+           << "  \"recovered_waveA_params\": {\n"
+           << "    \"rec_gain\": " << best_lp.rec_gain << ",\n"
+           << "    \"rec_inh\": " << best_lp.rec_inh << ",\n"
+           << "    \"lat_inh\": " << best_lp.lat_inh << ",\n"
+           << "    \"div_norm\": " << best_lp.div_norm << ",\n"
+           << "    \"coinc_scale\": " << best_lp.coinc_scale << ",\n"
+           << "    \"bg_diff\": " << best_lp.bg_diff << ",\n"
+           << "    \"bg_to_rec\": " << best_lp.bg_to_rec << ",\n"
+           << "    \"rec_to_bg\": " << best_lp.rec_to_bg << "\n"
+           << "  },\n"
+           << "  \"waveB_hardcoded_params_for_disclosure\": {\n"
+           << "    \"rec_gain\": 2.5269,\n"
+           << "    \"rec_inh\": 0.6,\n"
+           << "    \"lat_inh\": 1.2416,\n"
+           << "    \"div_norm\": 1.814,\n"
+           << "    \"coinc_scale\": 0.807\n"
+           << "  },\n"
+           << "  \"verify_waveA_seed_60001\": {\n"
+           << "    \"mar30\": " << json_num(r_ver.margin_30) << ",\n"
+           << "    \"mar60\": " << json_num(r_ver.margin_60) << ",\n"
+           << "    \"btw240\": " << json_num(r_ver.btw_240) << ",\n"
+           << "    \"hist_2x2_all\": " << json_num(r_ver.hist_2x2_all) << ",\n"
+           << "    \"hist_2x2_bg\": " << json_num(r_ver.hist_2x2_bg) << ",\n"
+           << "    \"hist_neut_bg\": " << json_num(r_ver.hist_neut_bg) << ",\n"
+           << "    \"hist_dose_diff\": " << json_num(r_ver.hist_dose_diff) << "\n"
+           << "  },\n"
+           << "  \"selection_trace_18_iters\": [\n";
+        for (size_t i = 0; i < calib_rows.size(); ++i) pf << calib_rows[i] << (i + 1 < calib_rows.size() ? ",\n" : "\n");
+        pf << "  ]\n}\n";
+    }
+
+    // 2. Fit & PERSIST discovery-only frozen decoders BEFORE evaluating holdout roots
+    std::vector<Wp02EvalResult> disc_roots;
+    for (uint64_t ds : {2001ULL, 2002ULL, 2003ULL}) {
+        disc_roots.push_back(run_wp02_eval(65536, 8, 16, Wp02Arm::C1_REF_COUPLED, best_lp, 0.0f, ds, num_threads, PostWarmCut::NONE, 120, &wd));
+    }
+    FrozenDecoderModel dec30, dec60;
+    dec30.fit(disc_roots, 0);
+    dec60.fit(disc_roots, 1);
+
+    auto write_dec_json = [](std::ofstream& os, const FrozenDecoderModel& dm) {
+        os << "{\n"
+           << "    \"r_mu\": " << arr_to_json(dm.r_mu) << ",\n"
+           << "    \"r_sd\": " << arr_to_json(dm.r_sd) << ",\n"
+           << "    \"r_cent\": [" << arr_to_json(dm.r_cent[0]) << "," << arr_to_json(dm.r_cent[1]) << "," << arr_to_json(dm.r_cent[2]) << "],\n"
+           << "    \"a_mu\": " << arr_to_json(dm.a_mu) << ",\n"
+           << "    \"a_sd\": " << arr_to_json(dm.a_sd) << ",\n"
+           << "    \"a_cent\": [" << arr_to_json(dm.a_cent[0]) << "," << arr_to_json(dm.a_cent[1]) << "," << arr_to_json(dm.a_cent[2]) << "],\n"
+           << "    \"W_agg_lin\": [";
+        for (int k = 0; k < 3; ++k) {
+            os << (k ? "," : "") << "[";
+            for (int j = 0; j < 5; ++j) os << (j ? "," : "") << json_num(dm.W[k][j]);
+            os << "]";
+        }
+        os << "]\n  }";
+    };
+    {
+        std::ofstream df(out_dir + "/c1_frozen_decoder.json");
+        df << "{\n  \"fit_seeds\": [2001, 2002, 2003],\n  \"fit_N\": 65536,\n  \"persisted_before_holdout_eval\": true,\n  \"horizon_30\": ";
+        write_dec_json(df, dec30);
+        df << ",\n  \"horizon_60\": ";
+        write_dec_json(df, dec60);
+        df << "\n}\n";
+    }
+
+    // 3. Matched-A-config 65k (80001..80002) & 1M (80101..80102) confirmation with FULL auditable trace
+    std::ofstream trace(trace_path);
+    if (!trace) { std::cerr << "Cannot open closeout trace: " << trace_path << "\n"; return 1; }
+    uint64_t row_id = 0;
+    std::vector<std::string> sum_rows;
+
+    struct CloseArm { const char* name; PostWarmCut cut; };
+    std::vector<CloseArm> carms = {
+        {"C1_REF_COUPLED",    PostWarmCut::NONE},
+        {"C1_CUT_BG_TO_REC",  PostWarmCut::CUT_BG_TO_REC},
+        {"C1_CUT_REC_TO_BG",  PostWarmCut::CUT_REC_TO_BG},
+        {"C1_STATIC_BG_GAIN", PostWarmCut::STATIC_BG_GAIN},
+    };
+
+    for (auto scale_spec : std::vector<std::pair<uint32_t, std::vector<uint64_t>>>{
+             {65536u,   {80001ULL, 80002ULL}},
+             {1048576u, {80101ULL, 80102ULL}}}) {
+        uint32_t N = scale_spec.first;
+        std::cout << "\n--- Matched-WaveA-Config Confirmation (N=" << N << ", Horizon +240) ---\n";
+        for (const auto& ca : carms) {
+            if (!wd.check()) break;
+            double m30 = 0, m60 = 0, b240 = 0, h_all = 0, h_bg = 0, h_neut = 0, h_dd = 0, bg = 0;
+            int reg30_ok = 0, aggC30_ok = 0, aggL30_ok = 0, reg60_ok = 0, n_trials = 0, bal = 0, cnt = 0;
+            for (uint64_t hs : scale_spec.second) {
+                if (!wd.check()) break;
+                auto r = run_wp02_eval(N, 8, 16, Wp02Arm::C1_REF_COUPLED, best_lp, 0.0f, hs, num_threads, ca.cut, 240, &wd);
+                auto mem = query_memory();
+                int p_r30[3], p_ac30[3], p_al30[3], p_r60[3], p_ac60[3], p_al60[3];
+                for (int c = 0; c < 3; ++c) {
+                    dec30.predict(r.f_h[0][c], p_r30[c], p_ac30[c], p_al30[c]);
+                    dec60.predict(r.f_h[1][c], p_r60[c], p_ac60[c], p_al60[c]);
+                    if (p_r30[c] == c) ++reg30_ok;
+                    if (p_ac30[c] == c) ++aggC30_ok;
+                    if (p_al30[c] == c) ++aggL30_ok;
+                    if (p_r60[c] == c) ++reg60_ok;
+                    ++n_trials;
+                }
+                double jc0 = feat_dist(r.f_h[0][0].reg, r.f_h[0][3].reg);
+                double jc1 = feat_dist(r.f_h[0][1].reg, r.f_h[0][4].reg);
+                double jc2 = feat_dist(r.f_h[0][2].reg, r.f_h[0][5].reg);
+                double n_alt = feat_dist(r.f_h[0][6].reg, r.f_h[0][8].reg);
+                double n_pol = feat_dist(r.f_h[0][7].reg, r.f_h[0][8].reg);
+
+                trace << "{\"row_id\":" << (++row_id) << ",\"arm\":\"" << ca.name << "\",\"N\":" << N
+                      << ",\"cut\":\"" << post_warm_cut_name(ca.cut) << "\",\"seed\":" << hs
+                      << ",\"finite\":" << (r.finite_ok ? "true" : "false")
+                      << ",\"dose_bal\":" << (r.all_dose_balanced ? "true" : "false")
+                      << ",\"max_dose_diff\":" << json_num(r.max_all_branch_dose_diff)
+                      << ",\"branch_doses\":[";
+                for (int b = 0; b < 8; ++b) trace << (b ? "," : "") << json_num(r.branch_doses[b]);
+                trace << "],\"hist_probe_doses\":[" << json_num(r.hist_probe_doses[0]) << ","
+                      << json_num(r.hist_probe_doses[1]) << "," << json_num(r.hist_probe_doses[2])
+                      << "],\"hist_dose_diff\":" << json_num(r.hist_dose_diff)
+                      << ",\"bg_act\":" << json_num(r.pre_bg_act) << ",\"bg_delta\":" << json_num(r.pre_bg_delta)
+                      << ",\"bg_quad_a\":" << json_num(r.bg_quad_mean_a) << ",\"bg_quad_r\":" << json_num(r.bg_quad_mean_r)
+                      << ",\"btw30\":" << json_num(r.btw_30) << ",\"jit30_c0\":" << json_num(jc0)
+                      << ",\"jit30_c1\":" << json_num(jc1) << ",\"jit30_c2\":" << json_num(jc2)
+                      << ",\"nuis30_alt\":" << json_num(n_alt) << ",\"nuis30_pol\":" << json_num(n_pol)
+                      << ",\"mar30\":" << json_num(r.margin_30) << ",\"mar60\":" << json_num(r.margin_60)
+                      << ",\"btw120\":" << json_num(r.btw_120) << ",\"btw240\":" << json_num(r.btw_240)
+                      << ",\"hist_2x2_all\":" << json_num(r.hist_2x2_all) << ",\"hist_2x2_bg\":" << json_num(r.hist_2x2_bg)
+                      << ",\"hist_neut_bg\":" << json_num(r.hist_neut_bg) << ",\"hist_sham\":" << json_num(r.hist_2x2_sham)
+                      << ",\"hist_signed_bg_h0\":" << json_num(r.hist_signed_bg_h0)
+                      << ",\"hist_signed_bg_h2\":" << json_num(r.hist_signed_bg_h2)
+                      << ",\"hist_signed_bg_hn\":" << json_num(r.hist_signed_bg_hn)
+                      << ",\"pred_reg30\":[" << p_r30[0] << "," << p_r30[1] << "," << p_r30[2] << "]"
+                      << ",\"pred_aggC30\":[" << p_ac30[0] << "," << p_ac30[1] << "," << p_ac30[2] << "]"
+                      << ",\"pred_aggL30\":[" << p_al30[0] << "," << p_al30[1] << "," << p_al30[2] << "]"
+                      << ",\"pred_reg60\":[" << p_r60[0] << "," << p_r60[1] << "," << p_r60[2] << "]"
+                      << ",\"reg30_c0\":" << arr_to_json(r.f_h[0][0].reg)
+                      << ",\"reg30_c1\":" << arr_to_json(r.f_h[0][1].reg)
+                      << ",\"reg30_c2\":" << arr_to_json(r.f_h[0][2].reg)
+                      << ",\"agg30_c0\":" << arr_to_json(r.f_h[0][0].agg)
+                      << ",\"agg30_c1\":" << arr_to_json(r.f_h[0][1].agg)
+                      << ",\"agg30_c2\":" << arr_to_json(r.f_h[0][2].agg)
+                      << ",\"wall_sec\":" << json_num(r.wall_sec)
+                      << ",\"rss_mib\":" << json_num(mem.peak_rss_bytes / (1024.0 * 1024.0)) << "}\n";
+                trace.flush();
+
+                m30 += r.margin_30; m60 += r.margin_60; b240 += r.btw_240;
+                h_all += r.hist_2x2_all; h_bg += r.hist_2x2_bg; h_neut += r.hist_neut_bg;
+                h_dd += r.hist_dose_diff; bg += r.pre_bg_act;
+                if (r.all_dose_balanced) ++bal;
+                ++cnt;
+            }
+            if (cnt > 0) { m30 /= cnt; m60 /= cnt; b240 /= cnt; h_all /= cnt; h_bg /= cnt; h_neut /= cnt; h_dd /= cnt; bg /= cnt; }
+            std::cout << "  [N=" << std::setw(7) << N << " " << std::left << std::setw(18) << ca.name << "] acc30(r/aC/aL)="
+                      << reg30_ok << "/" << aggC30_ok << "/" << aggL30_ok << " of " << n_trials
+                      << " mar30=" << std::fixed << std::setprecision(4) << m30 << " mar60=" << m60
+                      << " b240=" << b240 << " 2x2(all/bg/neut)=" << h_all << "/" << h_bg << "/" << h_neut
+                      << " h_dd=" << std::setprecision(2) << std::scientific << h_dd << std::fixed << "\n";
+            std::ostringstream os;
+            os << "    {\"N\":" << N << ",\"arm\":\"" << ca.name << "\",\"bal\":\"" << bal << "/" << cnt << "\""
+               << ",\"reg30_ok\":" << reg30_ok << ",\"aggC30_ok\":" << aggC30_ok << ",\"aggL30_ok\":" << aggL30_ok
+               << ",\"reg60_ok\":" << reg60_ok << ",\"n_trials\":" << n_trials
+               << ",\"bg_act\":" << json_num(bg) << ",\"mar30\":" << json_num(m30) << ",\"mar60\":" << json_num(m60)
+               << ",\"btw240\":" << json_num(b240) << ",\"hist_2x2_all\":" << json_num(h_all)
+               << ",\"hist_2x2_bg\":" << json_num(h_bg) << ",\"hist_neut_bg\":" << json_num(h_neut)
+               << ",\"hist_dose_diff\":" << json_num(h_dd) << "}";
+            sum_rows.push_back(os.str());
+        }
+    }
+
+    // 4. Multi-period intrinsic background observation (2000 steps = ~3-5 cycles, N=65536, seed=80201)
+    std::cout << "\n--- Multi-Period Background Observation (2000 steps, N=65536, seed=80201) ---\n";
+    {
+        auto g = build_wp02_graph(65536, 8, 16, Wp02Arm::C1_REF_COUPLED, 0.0f, 80201ULL);
+        Wp02State base; base.init(g, 80201ULL);
+        for (uint32_t t = 0; t < 80; ++t) step_wp02(g, base, best_lp, num_threads, PostWarmCut::NONE);
+
+        // 4 branches: 0=NO_CUE, 1=C0, 2=C1, 3=C2
+        const int br_id[4] = {8, 0, 1, 2};
+        Wp02State st[4] = {base, base, base, base};
+        std::vector<double> prev_ph(65536, 0.0), cum_ph(65536, 0.0);
+        for (uint32_t i = 0; i < 65536; ++i) {
+            if (g.role[i] == 4) prev_ph[i] = std::atan2(st[0].r[i], st[0].a[i]);
+        }
+
+        std::ofstream mf(out_dir + "/wp02_multiperiod_traj.json");
+        mf << "{\n  \"N\": 65536,\n  \"seed\": 80201,\n  \"warm_steps\": 80,\n  \"post_warm_steps\": 2000,\n  \"sample_every\": 25,\n  \"checkpoints\": [\n";
+        bool first_cp = true;
+        double final_cycles = 0.0, final_bg_amp = 0.0, final_btw = 0.0;
+
+        for (uint32_t t = 0; t <= 2000 && wd.check(); ++t) {
+            if (t <= 8) {
+                for (int b = 0; b < 4; ++b) inject_wp02_cue(g, st[b], br_id[b], t);
+            }
+            // Track unwrapped phase advance on NO_CUE active oscillators
+            if (t > 0) {
+                for (uint32_t i = 0; i < 65536; ++i) {
+                    if (g.role[i] == 4) {
+                        double mag = std::hypot(st[0].a[i], st[0].r[i]);
+                        double ph = std::atan2(st[0].r[i], st[0].a[i]);
+                        if (mag > 0.12) {
+                            double dph = ph - prev_ph[i];
+                            while (dph >  3.141592653589793) dph -= 6.283185307179586;
+                            while (dph < -3.141592653589793) dph += 6.283185307179586;
+                            cum_ph[i] += dph;
+                        }
+                        prev_ph[i] = ph;
+                    }
+                }
+            }
+            if (t % 25 == 0) {
+                double bg_amp = 0, bg_a = 0, bg_r = 0, bg_m_no = 0, bg_m_c0 = 0, cph_sum = 0;
+                uint32_t bg_cnt = 0, bg_act = 0;
+                for (uint32_t i = 0; i < 65536; ++i) {
+                    if (g.role[i] == 4) {
+                        double mag = std::hypot(st[0].a[i], st[0].r[i]);
+                        bg_amp += mag; bg_a += st[0].a[i]; bg_r += st[0].r[i];
+                        bg_m_no += st[0].m[i]; bg_m_c0 += st[1].m[i];
+                        if (mag > 0.12) { ++bg_act; cph_sum += cum_ph[i]; }
+                        ++bg_cnt;
+                    }
+                }
+                auto f0 = extract_wp02_features(g, st[1]);
+                auto f1 = extract_wp02_features(g, st[2]);
+                auto f2 = extract_wp02_features(g, st[3]);
+                double btw = std::min({feat_dist(f0.reg, f1.reg), feat_dist(f0.reg, f2.reg), feat_dist(f1.reg, f2.reg)});
+                double mean_cycles = (bg_act > 0) ? (cph_sum / bg_act) / 6.283185307179586 : 0.0;
+                final_cycles = mean_cycles; final_bg_amp = bg_amp / std::max(1u, bg_cnt); final_btw = btw;
+                if (!first_cp) mf << ",\n";
+                first_cp = false;
+                mf << "    {\"t\":" << t
+                   << ",\"no_cue_bg_act\":" << json_num(static_cast<double>(bg_act) / std::max(1u, bg_cnt))
+                   << ",\"no_cue_bg_amp\":" << json_num(final_bg_amp)
+                   << ",\"no_cue_bg_a\":" << json_num(bg_a / std::max(1u, bg_cnt))
+                   << ",\"no_cue_bg_r\":" << json_num(bg_r / std::max(1u, bg_cnt))
+                   << ",\"no_cue_mean_cycles\":" << json_num(mean_cycles)
+                   << ",\"no_cue_bg_m\":" << json_num(bg_m_no / std::max(1u, bg_cnt))
+                   << ",\"c0_bg_m\":" << json_num(bg_m_c0 / std::max(1u, bg_cnt))
+                   << ",\"c0_r0\":" << json_num(f0.reg[0]) << ",\"c1_r1\":" << json_num(f1.reg[3])
+                   << ",\"c2_r2\":" << json_num(f2.reg[6]) << ",\"btw_reg\":" << json_num(btw) << "}";
+            }
+            if (t < 2000) {
+                for (int b = 0; b < 4; ++b) step_wp02(g, st[b], best_lp, num_threads, PostWarmCut::NONE);
+            }
+        }
+        mf << "\n  ]\n}\n";
+        std::cout << "  [Multi-Period t=2000] mean_osc_cycles=" << std::fixed << std::setprecision(3) << final_cycles
+                  << " no_cue_bg_amp=" << final_bg_amp << " btw_reg_t2000=" << std::setprecision(5) << final_btw << "\n";
+    }
+
+    double total_wall = now_sec() - t_start;
+    auto mem = query_memory();
+    std::ofstream sf(out_dir + "/wp02_closeout_summary.json");
+    sf << "{\n  \"total_wall_sec\": " << json_num(total_wall)
+       << ",\n  \"peak_rss_mib\": " << json_num(mem.peak_rss_bytes / (1024.0 * 1024.0))
+       << ",\n  \"swap_delta_mib\": " << json_num(wd.swap_delta_mib())
+       << ",\n  \"total_trace_rows\": " << row_id
+       << ",\n  \"matched_scale_results\": [\n";
+    for (size_t i = 0; i < sum_rows.size(); ++i) sf << sum_rows[i] << (i + 1 < sum_rows.size() ? ",\n" : "\n");
+    sf << "  ]\n}\n";
+
+    std::cout << "\n=== WP02 Closeout complete in " << std::fixed << std::setprecision(2) << total_wall
+              << "s | rows=" << row_id << " | Peak RSS=" << (mem.peak_rss_bytes / (1024.0 * 1024.0))
+              << " MiB | swap_delta=" << wd.swap_delta_mib() << " MiB ===\n";
+    return (wd.tripped_wall || wd.tripped_rss) ? 2 : 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -886,7 +1317,8 @@ int main(int argc, char** argv) {
     if (mode == "wp02_tests") return run_wp02_tests(num_threads, out_dir + "/wp02_tests.json");
     if (mode == "wp02_campaign") return run_wp02_campaign(num_threads, nominal_wall, hard_wall, rss_cap_gib, out_dir, trace_path);
     if (mode == "wp02_waveb") return run_wp02_waveb(num_threads, hard_wall, rss_cap_gib, out_dir, trace_path);
+    if (mode == "wp02_closeout") return run_wp02_closeout(num_threads, hard_wall, rss_cap_gib, out_dir, trace_path);
 
-    std::cerr << "Unknown mode: " << mode << " (expected wp02_tests|wp02_campaign|wp02_waveb)\n";
+    std::cerr << "Unknown mode: " << mode << " (expected wp02_tests|wp02_campaign|wp02_waveb|wp02_closeout)\n";
     return 2;
 }

@@ -564,8 +564,11 @@ struct Wp02EvalResult {
     double realized_bridge_rewire = 0.0;
 
     // All-branch dose balance (PI #2: includes classes, all 3 jitters, both nuisances!)
+    double branch_doses[8] = {};
     double max_all_branch_dose_diff = 0.0;
     bool all_dose_balanced = false;
+    double bg_quad_mean_a = 0.0;
+    double bg_quad_mean_r = 0.0;
 
     // Multi-horizon features at t_end + {30, 60, 120, 240} for all 9 branches
     // Horizons idx: 0=+30, 1=+60, 2=+120, 3=+240
@@ -578,8 +581,11 @@ struct Wp02EvalResult {
     // Interaction vector = (F(H0,P) - F(H0,0)) - (F(H2,P) - F(H2,0))
     double hist_2x2_all = 0.0;
     double hist_2x2_bg = 0.0;
+    double hist_neut_bg = 0.0;
     double hist_2x2_sham = 0.0; // Exact clone sham (must be 0.0)
     double hist_dose_diff = 0.0;
+    double hist_probe_doses[3] = {}; // H0, H2, H_NEUT
+    double hist_signed_bg_h0 = 0.0, hist_signed_bg_h2 = 0.0, hist_signed_bg_hn = 0.0;
     double wall_sec = 0.0;
 };
 
@@ -619,17 +625,21 @@ inline Wp02EvalResult run_wp02_eval(uint32_t N, uint32_t M, uint32_t deg, Wp02Ar
         }
     }
     uint32_t bg_act = 0, bg_cnt = 0;
-    double bg_mag_sum = 0.0;
+    double bg_mag_sum = 0.0, bg_a_sum = 0.0, bg_r_sum = 0.0;
     for (uint32_t i = 0; i < N; ++i) {
         if (g.role[i] == 4) {
             ++bg_cnt;
             double mag = std::hypot(base.a[i], base.r[i]);
             bg_mag_sum += mag;
+            bg_a_sum += base.a[i];
+            bg_r_sum += base.r[i];
             if (mag > 0.12) ++bg_act;
         }
     }
     res.pre_bg_act = static_cast<double>(bg_act) / std::max(1u, bg_cnt);
     res.pre_bg_delta = d_acc / 10.0;
+    res.bg_quad_mean_a = bg_a_sum / std::max(1u, bg_cnt);
+    res.bg_quad_mean_r = bg_r_sum / std::max(1u, bg_cnt);
     float mean_bg_tonic = static_cast<float>(bg_mag_sum / std::max(1u, bg_cnt));
 
     // 2. Cloned 9-branch common-final-pulse evaluation at t_end + {30, 60, 120, 240}
@@ -652,7 +662,7 @@ inline Wp02EvalResult run_wp02_eval(uint32_t N, uint32_t M, uint32_t deg, Wp02Ar
                 res.finite_ok = false; res.exit_reason = "NUMERIC_FAIL"; return res;
             }
         }
-        if (br < 8) doses[br] = dtot;
+        if (br < 8) { doses[br] = dtot; res.branch_doses[br] = dtot; }
     }
 
     double dmin = doses[0], dmax = doses[0];
@@ -703,24 +713,42 @@ inline Wp02EvalResult run_wp02_eval(uint32_t N, uint32_t M, uint32_t deg, Wp02Ar
         }
         return extract_wp02_features(g, st);
     };
-    double d_h0p = 0, d_h00 = 0, d_h2p = 0, d_h20 = 0, d_sh = 0;
+    double d_h0p = 0, d_h00 = 0, d_h2p = 0, d_h20 = 0, d_sh = 0, d_hnp = 0, d_hn0 = 0;
     auto f_h0p = run_fact(0, true,  d_h0p);
     auto f_h00 = run_fact(0, false, d_h00);
     auto f_h2p = run_fact(2, true,  d_h2p);
     auto f_h20 = run_fact(2, false, d_h20);
     auto f_h0p_sham = run_fact(0, true, d_sh);
+    auto f_hnp = run_fact(8, true,  d_hnp);
+    auto f_hn0 = run_fact(8, false, d_hn0);
 
+    res.hist_probe_doses[0] = d_h0p;
+    res.hist_probe_doses[1] = d_h2p;
+    res.hist_probe_doses[2] = d_hnp;
     res.hist_dose_diff = std::abs(d_h0p - d_h2p) / std::max(1e-6, 0.5 * (d_h0p + d_h2p));
-    double all_acc = 0.0, bg_acc = 0.0, sham_acc = 0.0;
+    double all_acc = 0.0, bg_acc = 0.0, neut_bg_acc = 0.0, sham_acc = 0.0;
+    double s_h0 = 0.0, s_h2 = 0.0, s_hn = 0.0;
     for (size_t k = 0; k < 21; ++k) {
-        double v_int = (f_h0p.reg[k] - f_h00.reg[k]) - (f_h2p.reg[k] - f_h20.reg[k]);
+        double d0 = f_h0p.reg[k] - f_h00.reg[k];
+        double d2 = f_h2p.reg[k] - f_h20.reg[k];
+        double dn = f_hnp.reg[k] - f_hn0.reg[k];
+        double v_int = d0 - d2;
         all_acc += v_int * v_int;
-        if (k >= 9) bg_acc += v_int * v_int; // modules 4..7 (warm bg)
+        if (k >= 9) {
+            bg_acc += v_int * v_int; // modules 4..7 (warm bg)
+            double vn = d0 - dn;
+            neut_bg_acc += vn * vn;
+            s_h0 += d0; s_h2 += d2; s_hn += dn;
+        }
         double sh = f_h0p.reg[k] - f_h0p_sham.reg[k];
         sham_acc += sh * sh;
     }
     res.hist_2x2_all = std::sqrt(all_acc / 21.0);
     res.hist_2x2_bg = std::sqrt(bg_acc / 12.0);
+    res.hist_neut_bg = std::sqrt(neut_bg_acc / 12.0);
+    res.hist_signed_bg_h0 = s_h0 / 12.0;
+    res.hist_signed_bg_h2 = s_h2 / 12.0;
+    res.hist_signed_bg_hn = s_hn / 12.0;
     res.hist_2x2_sham = std::sqrt(sham_acc / 21.0);
     res.wall_sec = now_sec() - t0;
     return res;
