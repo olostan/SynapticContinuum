@@ -1,9 +1,55 @@
 experiment_id: EXP-0012-SO-02
 issue: https://github.com/olostan/SynapticContinuum/issues/46
+pr: https://github.com/olostan/SynapticContinuum/pull/47
 base_commit: dee88408478e280c58ec78db9108516e84d88706
+candidate_freeze_commit: 928f90d3cd64c1e2f7f877edb4a2edc2dc157291
 branch: experiment/exp-0012-so02-endogenous-continuity
-status: ACTIVE_INVESTIGATION
+status: PARTIAL_PROGRESS_READY_FOR_SCIENTIFIC_OBJECTIVE_REVIEW
 campaign_start_iso: "2026-12-05T21:17:39-08:00"
+
+frozen_candidate:
+  version: SO02_M1_PlasticRecurrentBG
+  law_summary: "17-module-per-group 4-assembly symmetric medium; uniform fixed b_local_tonic=0.35f; 100% deterministic strictly per-node local BG_A-patch excitability r_exc (zero module-level shared noise); symmetric sparse plastic ek==8 inter-assembly edges (w_init=0.02, zero hardwired ring); local two-timescale asymmetric eligibility + uncorrelated heterosynaptic LTD; non-relay coherence-persistence Org B temporal gate p_coinc."
+  parameters:
+    b_local_tonic: 0.35
+    b_rec_to_bg: 0.24
+    b_bg_m_rate: 0.022
+    b_ctx_rot_gain: 4.80
+    endo_bg_gain: 0.36
+    endo_charge_rate: 0.007
+    endo_disch_decay: 0.65
+    w_init: 0.02
+    w_max: 0.90
+    w_drive_gain: 0.46
+    eta_fast: 0.055
+    eta_slow: 0.038
+    eta_ltd: 0.042
+    w_decay: 0.00028
+    e_fast_decay: 0.978
+    e_slow_decay: 0.994
+    e_fast_rate: 0.14
+    e_slow_rate: 0.050
+    e_act_thresh: 0.20
+    e_slow_floor: 0.16
+    post_plast_thresh: 0.22
+    b_pcoinc_rate: 0.048
+    b_pcoinc_em_th: 0.22
+    b_pcoinc_decay: 0.58
+    b_pcoinc_scale: 8.5
+    b_pcoinc_th: 0.24
+    b_base_angle_off: 1.5707963
+    a_fatigue_rate: 0.052
+    a_fatigue_recov: 0.022
+    b_fatigue_rate: 0.052
+    b_fatigue_recov: 0.022
+
+goal_outcomes:
+  G0: PARTIAL_PROGRESS
+  G1: ACHIEVED
+  G2: ACHIEVED
+  G3: ACHIEVED_65K_PARTIAL_256K
+  G4: NOT_ACHIEVED_WITHIN_SEARCHED_SCOPE
+  cross_regime: PARTIAL_PROGRESS
 
 immutable_references:
   - so01_g0d1_unified_closeout_b_local_tonic_0.35
@@ -14,7 +60,20 @@ budget:
   nominal_wall_minutes: 120
   absolute_wall_minutes: 180
   max_rss_gib: 40
+
+resource_accounting:
   machine: Apple M5 Pro (18 CPU cores, 64 GiB unified RAM, macOS)
+  compiler: "clang++ -std=c++20 -O3 -mcpu=native -fno-fast-math -ffp-contract=off -Wall -Wextra -Wno-unused-parameter -pthread"
+  cumulative_campaign_wall_minutes: 92
+  discovery_final_wall_sec: 238.69
+  discovery_final_peak_rss_mib: 96.7
+  holdout_compute_wall_sec: 1105.11
+  holdout_peak_rss_mib: 377.4
+  swaps: 0
+  watchdog_aborts: 0
+  nans: 0
+  unit_tests_passed: "7/7"
+  external_deadline_wrapper: "python3 subprocess.run(..., timeout=1200)"
 
 seeds:
   so01_regression_only: [97001, 97002]
@@ -22,3 +81,19 @@ seeds:
   discovery_65k: [4001, 4002, 4003, 4004]
   sealed_holdout_65k: [98001, 98002, 98003, 98004]
   sealed_holdout_256k: [98101, 98102]
+
+artifacts_sha256:
+  runs/so02_disc/so02_frozen_decoders.json: af11baff92650a167977fb03db5641f6a091e1839586ca5b1b585842f686c777
+  runs/so02_disc/so02_tests.json: 2fd44e3eed795b6fc9c395ca78a95f5e69adb858ba6f9a60d59af935c8922740
+  runs/so02_holdout/so02_g0.jsonl: ea8de6d386b5c554e828a4fcea6cfec92cb51e0902ce601133cf59a0a12966e6
+  runs/so02_holdout/so02_g1.jsonl: caeb5d5e23b0ee6d55aee3bdce9b0a550c162d83945e8592071370be557fdb9a
+  runs/so02_holdout/so02_g2.jsonl: 1c43e913b258a81d423874c252513f6165b0a3d6593e2bb29cd5c07660081122
+  runs/so02_holdout/so02_g3.jsonl: b844388805f048f923c65571792a5fab161a609d90b0dc41c44a2612fbd4a8cc
+  runs/so02_holdout/so02_g4.jsonl: bfd6b5f76207ffedf0082e11a3c54408ebccc14ff577e891a648c3ab9c541be9
+  runs/so02_holdout/so02_cross_regime.jsonl: 3f86e51333951a6a8f10eb813fed86617c79ab5803ee9568f707a74322018037
+
+reproduce_commands:
+  - "make build/exp0012_so02_tests build/exp0012_so02_disc build/exp0012_so02_runner"
+  - "./build/exp0012_so02_tests --out runs/so02_disc"
+  - "python3 -c 'import subprocess,sys; sys.exit(subprocess.run([\"/usr/bin/time\",\"-l\",\"./build/exp0012_so02_runner\",\"--mode\",\"discovery\",\"--out\",\"runs/so02_disc\",\"--decoders\",\"runs/so02_disc/so02_frozen_decoders.json\",\"--max_wall\",\"840\"],timeout=900).returncode)'"
+  - "python3 -c 'import subprocess,sys; sys.exit(subprocess.run([\"/usr/bin/time\",\"-l\",\"./build/exp0012_so02_runner\",\"--mode\",\"holdout\",\"--out\",\"runs/so02_holdout\",\"--decoders\",\"runs/so02_disc/so02_frozen_decoders.json\",\"--max_wall\",\"1140\"],timeout=1200).returncode)'"
