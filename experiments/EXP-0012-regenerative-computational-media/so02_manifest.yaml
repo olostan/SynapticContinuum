@@ -1,0 +1,24 @@
+experiment_id: EXP-0012-SO-02
+issue: https://github.com/olostan/SynapticContinuum/issues/46
+base_commit: dee88408478e280c58ec78db9108516e84d88706
+branch: experiment/exp-0012-so02-endogenous-continuity
+status: ACTIVE_INVESTIGATION
+campaign_start_iso: "2026-12-05T21:17:39-08:00"
+
+immutable_references:
+  - so01_g0d1_unified_closeout_b_local_tonic_0.35
+  - wp03_H1_clean_m990
+  - wp03_H2_balanced
+
+budget:
+  nominal_wall_minutes: 120
+  absolute_wall_minutes: 180
+  max_rss_gib: 40
+  machine: Apple M5 Pro (18 CPU cores, 64 GiB unified RAM, macOS)
+
+seeds:
+  so01_regression_only: [97001, 97002]
+  discovery_16k: [4001, 4002]
+  discovery_65k: [4001, 4002, 4003, 4004]
+  sealed_holdout_65k: [98001, 98002, 98003, 98004]
+  sealed_holdout_256k: [98101, 98102]
