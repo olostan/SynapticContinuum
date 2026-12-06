@@ -1,0 +1,6 @@
+{"check":"g0_nocue_3k","seed":96001,"a_bg_act":0.4609375,"a_bg_R":0.0061485391,"b_bg_act":0.4619751,"b_bg_R":0.013063221,"a2d":0.0049479167,"d2a":0.0059285482,"a_max_r":0,"b_max_r":0}
+{"check":"g0_nocue_3k","seed":96002,"a_bg_act":0.46264648,"a_bg_R":0.0090580018,"b_bg_act":0.46600342,"b_bg_R":0.0044077021,"a2d":0.0051005046,"d2a":0.0059448242,"a_max_r":0,"b_max_r":0}
+{"check":"g0_del180_r2b2r","seed":96001,"pre_r":1.9375296e-06,"intact":0.25970597,"cut_b2r_probe":0.018401079,"cut_r2b_thru":0.018093123,"static_bg_probe":0.017956748,"passive_m_probe":0.13669342}
+{"check":"g0_del180_r2b2r","seed":96002,"pre_r":1.8366663e-06,"intact":0.27673049,"cut_b2r_probe":0.016424337,"cut_r2b_thru":0.01612148,"static_bg_probe":0.01615424,"passive_m_probe":0.13671383}
+{"check":"g2_inthist_full_local_ton","seed":96001,"n7_emit_dose":0.058432247,"emit_dd":0.013380576,"interact":0.30216024,"cut_bgb":0.0010701373,"stat_bgb":0.0010693929,"pass_m":0.23704955,"cut_a2b":0}
+{"check":"g2_inthist_full_local_ton","seed":96002,"n7_emit_dose":0.055910672,"emit_dd":0.011850912,"interact":0.30448759,"cut_bgb":0.0010044466,"stat_bgb":0.0010043335,"pass_m":0.23803295,"cut_a2b":0}

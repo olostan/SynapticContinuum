@@ -1,0 +1,110 @@
+experiment_id: EXP-0012-SO-01
+issue: https://github.com/olostan/SynapticContinuum/issues/44
+pr: https://github.com/olostan/SynapticContinuum/pull/45
+base_commit: cc72064bf38b8740eea7619fa382c34a8736bb2e
+candidate_freeze_commit: 14621a31845491083151c6f3c79329e575d48e89
+initial_holdout_commit: cb954dae30c4b45c86739c983297d973626decb9
+branch: experiment/exp-0012-so01-selective-internal-comp
+status: READY_FOR_SCIENTIFIC_OBJECTIVE_REVIEW
+
+frozen_candidate:
+  version: SO01_G0D1_unified
+  amendment_closeout: "Prospective closeout amendment: b_local_tonic=0.35f fixed uniformly in config across parent, clones, probes, controls, tests, and replay (eliminating checkpoint-derived ton_b); explicit ek==7 skip on CUT_G4_FEEDBACK; all other law equations/parameters identical to freeze 14621a3."
+  parameters:
+    rec_gain: 2.52693963
+    rec_inh: 0.732210755
+    lat_inh: 1.24159658
+    div_norm: 1.81398022
+    coinc_scale: 0.807009101
+    bg_diff: 0.05
+    bg_to_rec: 0.35
+    rec_to_bg: 0.40
+    bg_fatigue_rate: 0.0065
+    bg_fatigue_recov: 0.005
+    bg_fatigue_th: 0.35
+    bg_fatigue_gain: 0.23
+    bg_amp_inh: 0.11
+    bg_amp_inh_quad: 0.24
+    bg_phase_frust: 1.45
+    bg_sparse_boost: 0.04
+    bg_sparse_target: 0.40
+    rec_to_bg_rad_scale: 0.65
+    rec_fatigue_rate: 0.022
+    rec_fatigue_recov: 0.011
+    rec_fatigue_th: 0.23
+    rec_fatigue_gain: 3.90
+    bg_m_decay: 0.990
+    emit_gain: 1.65
+    emit_decay: 0.72
+    emit_slow_decay: 0.94
+    emit_slow_rate: 0.055
+    emit_thresh: 0.10
+    b_in_gain: 3.40
+    b_in_coinc_th: 0.24
+    b_receptive_sharp: 2.0
+    b_base_angle_off: 2.0943951
+    b_ctx_rot_gain: 6.00
+    b_ctx_amp_weight: 0.12
+    b_local_tonic: 0.35
+    b_bg_to_rec: 0.35
+    b_rec_to_bg: 0.40
+    b_rec_fatigue_rate: 0.022
+    b_bg_m_decay: 0.994
+    b_bg_m_rate: 0.014
+
+budget:
+  nominal_wall_minutes: 120
+  absolute_wall_minutes: 180
+  closeout_authorized_minutes: 30
+  max_rss_gib: 40
+
+resource_accounting:
+  machine: Apple M5 Pro (18 CPU cores, 64 GiB unified RAM, macOS)
+  compiler: "clang++ -std=c++20 -O3 -mcpu=native -fno-fast-math -ffp-contract=off -pthread"
+  initial_campaign_wall_minutes: 33
+  closeout_wall_minutes: 8
+  cumulative_wall_minutes: 41
+  holdout_compute_wall_sec: 162.65
+  holdout_peak_rss_mib: 733.5
+  closeout_compute_wall_sec: 62.57
+  closeout_peak_rss_mib: 67.1
+  swaps: 0
+  watchdog_aborts: 0
+  external_deadline_wrapper: "python3 subprocess.run(..., timeout=900)"
+
+immutable_references:
+  - v0_wp02_baseline
+  - wp03_H1_clean_m990
+  - wp03_H2_balanced
+
+seeds:
+  regression_only: [60001, 90001, 95001, 95002]
+  discovery_16k: [3001, 3002]
+  discovery_65k: [3001, 3002, 3003, 3004]
+  sealed_holdout_65k: [96001, 96002, 96003, 96004]
+  sealed_holdout_256k: [96101, 96102]
+  sealed_holdout_1m: [96201]
+  closeout_fresh_65k: [97001, 97002, 97003, 97004]
+
+artifacts_sha256:
+  runs/so01_closeout/so01_closeout_tests.json: 191b2f0aacd59021dbbc9d20b8a99874dc352e0a6f9fcb158c071336fcc2ffaf
+  runs/so01_closeout/so01_closeout_decoders.json: bfbd448c8e9d5a309d7c62cb1326e0a7f959d427f0fa7d423e0d1df29800cd47
+  runs/so01_closeout/so01_closeout_g0_12k.jsonl: b2699b53430d583434488e7d3c5cfb3c79a8f22f2f354b3c6bd728542884afc3
+  runs/so01_closeout/so01_closeout_g0_r2b2r_unified.jsonl: a2a434330d42d7b398d9bef9fe59b5da0b9ab3ad6526c45ee2f2951a8de9939d
+  runs/so01_closeout/so01_closeout_g1_transform.jsonl: 1075e96e0b88153a23b7df0304c8160c6d8cd46a17bcd01122597cc816ef65e5
+  runs/so01_closeout/so01_closeout_g2_unconfounded.jsonl: 627ec2e2a7f37cc78b2540f38142008df53f4ecfbfb3c2aaa4cb39ec13265434
+  runs/so01_closeout/so01_closeout_g4_fixed.jsonl: 43d020d4a48cff060e9b9c04fbdc44e08902812ac1783095ee2fb34ba8358609
+  runs/so01_holdout/fit_disc_65k_g1_g2_g3_g4.jsonl: 3c9710a0ff9429620aa4130f35fe03dcd032094a08743b657c32bbf1dc52614b
+  runs/so01_holdout/holdout_65k_g1_g2_g3_g4.jsonl: 307537c14adaba66cdcbbbbc9948007fb4e20165300880b8077546cd08cc98c
+  runs/so01_holdout/holdout_65k_g0_stress_12k.jsonl: 875a039c008fc115cf357383fcf7ae720be7f295a41391ef5e4df8b614d44e89
+  runs/so01_holdout/holdout_256k_g1_g2_g3_g4.jsonl: a3e52fa6785d8722280de5240d37b13c744aaea41ef5237db31f448afc1b8028
+  runs/so01_holdout/holdout_1m_g1_g2_g3_g4.jsonl: 4eba7fee644b3d0a5ccfea51d09c2491e4ea1131067aa2e8d0fbfbfe1b786615
+  runs/so01_holdout/so01_frozen_decoders.json: c0f78887f6f69816edb5f108ca0c05518378d5675ff9d5ded67a826bb6b0f264
+  runs/so01_holdout/so01_audit_addendum.jsonl: efcbc652bf176a4d473ff0c3e7ad1cd1a22242446599d609cc1e9f184b472167
+
+reproduce_commands:
+  - "make build/exp0012_so01 build/exp0012_so01_g0 build/exp0012_so01_audit build/exp0012_so01_closeout"
+  - "./build/exp0012_so01 --mode tests --out runs/so01"
+  - "./build/exp0012_so01 --mode holdout --out runs/so01_holdout"
+  - "./build/exp0012_so01_audit --out runs/so01_holdout"
+  - "python3 -c 'import subprocess,sys; sys.exit(subprocess.run([\"/usr/bin/time\",\"-l\",\"./build/exp0012_so01_closeout\",\"--out\",\"runs/so01_closeout\",\"--max_wall\",\"840\"],timeout=900).returncode)'"
