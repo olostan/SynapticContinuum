@@ -1,0 +1,77 @@
+experiment_id: EXP-0012-WP03
+title: Autonomous Computational Medium Refinement (Local Homeostasis & Longitudinal Responsiveness)
+status: READY_TO_MERGE
+issue: https://github.com/olostan/SynapticContinuum/issues/42
+pr: https://github.com/olostan/SynapticContinuum/pull/43
+base_commit: f29ff2c39f295f12a09bca6444a708d796b7151d
+initial_wp03_commit: e8ed14e
+branch: experiment/exp-0012-wp03-medium-refinement
+date_utc: "2026-12-06"
+hardware:
+  machine: Apple M5 Pro
+  cpu_cores: 18
+  ram_gib: 64
+  compiler: Apple clang 21.0.0 (-std=c++20 -O3 -mcpu=native -fno-fast-math -ffp-contract=off)
+budget:
+  nominal_wall_min: 45
+  hard_cap_wall_min: 60
+  actual_compute_wall_sec: 887
+  validation_wall_sec: 485.88
+  closeout_wall_sec: 146.95
+  peak_rss_mib: 405.28
+  closeout_peak_rss_mib: 254.41
+  swap_delta_mib: 0.0
+  watchdog_aborts: 0
+tests:
+  wp02_regression_suite: "8/8 PASS"
+  wp03_parity_and_unit_suite: "6/6 PASS"
+  wp02_c1_seed60001_parity_diff: 1.5198202e-09
+panels:
+  regression_fixture: [60001]
+  discovery_16k: [2001, 2002]
+  discovery_65k: [2001, 2002, 2003, 2004]
+  sealed_holdout_65k: [90001, 90002, 90003, 90004]
+  sealed_holdout_256k: [90101, 90102]
+  sealed_holdout_1M: [90201, 90202]
+  closeout_stress_and_causal_65k: [95001, 95002]
+  closeout_1M_3000_steps: [95101]
+primary_winner:
+  version: wp03_H1_clean_m990
+  config_file: runs/wp03/wp03_winner_config.json
+  frozen_decoder_file: runs/wp03/wp03_frozen_decoder.json
+  full_closeout_decoders_file: runs/wp03_closeout/wp03_closeout_decoders.json
+commands:
+  build: make build/exp0012_wp03
+  tests: ./build/exp0012_wp03 --mode tests --out runs/wp03_closeout
+  cycle0_diagnose: ./build/exp0012_wp03 --mode diagnose --out runs/wp03
+  cycle1_bg_homeo: ./build/exp0012_wp03 --mode cycle1 --out runs/wp03
+  cycle2_turnover_recov: ./build/exp0012_wp03 --mode cycle2 --out runs/wp03
+  cycle3_mod_bridge: ./build/exp0012_wp03 --mode cycle3 --out runs/wp03
+  cycle4_refined: ./build/exp0012_wp03 --mode cycle4 --out runs/wp03
+  cycle5_pareto: ./build/exp0012_wp03 --mode cycle5 --out runs/wp03
+  cycle6_hybrid: ./build/exp0012_wp03 --mode cycle6 --out runs/wp03
+  sealed_validation: ./build/exp0012_wp03 --mode validate --out runs/wp03
+  focused_closeout: ./build/exp0012_wp03 --mode closeout --out runs/wp03_closeout
+artifacts_sha256:
+  WP03_SPEC.md: 16edf73cee4d2471bf9685d1c91b5903ab512815cb16fd7b21f7867245f76d24
+  WP03_REPORT.md: 26889e41d85db647af2bda68188f342562f3c491e312846b0bc0a135f5e8a1b1
+  src/wp03_medium.hpp: 43ff3747addbc383fd82efa480448b479e94a5f4827b1f4e4ef9aa83b28f1823
+  src/wp03_main.cpp: 88d0d8aacd8736f031748b5b103127b87f57af11487017b60ea1affa5be4e7d3
+  runs/wp03_closeout/wp03_closeout_1m_3k.json: e9ed0a2f9b5112f79c9f310ca56f700befa924c841365617940fd4711d1dacc1
+  runs/wp03_closeout/wp03_closeout_causal.jsonl: 0712bf8cf37d87d4f045ef7cbb9e6bac1fea6f3f2f710f5a7b421ce92c5929b5
+  runs/wp03_closeout/wp03_closeout_decoders.json: 2f6bce659dc2802321157eef80dbc3b695db754cdf97256c4506f1980a11839d
+  runs/wp03_closeout/wp03_closeout_stress_12k.jsonl: 30aceea955e4c17acb211c3131f8d6bc2aa11d1c572ad6c8adf9f6f9953ac91c
+  runs/wp03_closeout/wp03_tests.json: 0c1da5eaefbfdf8a81d0977fd442cfdd3827367842d6c19fec2cc4906e595fcd
+  runs/wp03/cycle0_baseline_diag.json: 15ab1644cefd94b2dbd4a9f6521156918ff85a9e8989aa5f3776a0b0f07480ab
+  runs/wp03/cycle1_bg_homeo.jsonl: ea76abded031ed452163b337657e1c680d297dd834698a5bf923c2da867540f1
+  runs/wp03/cycle2_turnover_recov.jsonl: 4b7af835c99bb9d50d4344b8576ec2edf1042385362004931b55f587702bcea3
+  runs/wp03/cycle3_mod_bridge.jsonl: 1704b766af33ef2842fdd5286d3c39592cecf3d29948013a715741732e52c2b1
+  runs/wp03/cycle4_refined.jsonl: 72b89698638bf6889ccca216c19ea152e22eb6530f49a1fb8a6e146275930f99
+  runs/wp03/cycle5_pareto.jsonl: 3b2508528abef0efa6a5c2468567fdb7aa12aa26370b5a4d51ecd2db8c3b6a98
+  runs/wp03/cycle6_hybrid.jsonl: 6b63386cbb4ee967c1677e6204202ffb812a382e875d271b6e5a3284bcdc3c2a
+  runs/wp03/wp03_final_validation_summary.json: 3b20d6878f4fa7432f2bb1594ce731bc58639f3f9d36acbc792acc47bc6beedc
+  runs/wp03/wp03_final_validation_trace.jsonl: c8ed6f19ccb501d61bfdf6263d36cdb83965eea70d861d5f6e08e1e6771ac03e
+  runs/wp03/wp03_frozen_decoder.json: ebfd78ae8386394a9726cd1c7310a8315fd2889f1aa92e310f9f9310564155d9
+  runs/wp03/wp03_holdout_traj_90001.json: beddd75dd4e92e680145367dcffb340fcb7c1dbc712737bfaafd82b7690149de
+  runs/wp03/wp03_tests.json: b38393a011219f7a2a2b99fc5568d722bde2b16e29755b4f2c5d20de4cea0047
+  runs/wp03/wp03_winner_config.json: bf3d0056f645228c2bdc390c41db45666b469b546d9aac3a7be347bbd1f48176

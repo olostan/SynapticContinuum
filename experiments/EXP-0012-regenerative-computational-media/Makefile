@@ -8,10 +8,13 @@ SRC_DIR := src
 
 .PHONY: all clean test smoke profile
 
-all: $(BUILD_DIR)/exp0012_scout $(BUILD_DIR)/exp0012_wp02
+all: $(BUILD_DIR)/exp0012_scout $(BUILD_DIR)/exp0012_wp02 $(BUILD_DIR)/exp0012_wp03
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
+
+$(BUILD_DIR)/exp0012_wp03: $(SRC_DIR)/wp03_main.cpp $(SRC_DIR)/wp03_medium.hpp $(SRC_DIR)/wp02_org.hpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) $(SRC_DIR)/wp03_main.cpp -o $@
 
 $(BUILD_DIR)/exp0012_wp02: $(SRC_DIR)/wp02_main.cpp $(SRC_DIR)/wp02_org.hpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) $(SRC_DIR)/wp02_main.cpp -o $@

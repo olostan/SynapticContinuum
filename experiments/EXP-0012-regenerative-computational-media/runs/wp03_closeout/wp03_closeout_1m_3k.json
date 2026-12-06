@@ -1,0 +1,9 @@
+{
+  "N": 1048576,
+  "seed": 95101,
+  "long_steps": 3000,
+  "arms": [
+    {"arm":"WP02_BASELINE_1M_3K","valid":true,"mar30":0.10988576,"late_mar30":0.12691096,"late_reg_ok":2,"late_tot":6,"bg_act_0":0.45103836,"bg_act_3000":0.952034,"R_3000":0.35859634,"cyc_3000":4.3942019},
+    {"arm":"WP03_WINNER_H1_1M_3K","valid":true,"mar30":0.11115585,"late_mar30":0.11274208,"late_reg_ok":6,"late_tot":6,"bg_act_0":0.45035934,"bg_act_3000":0.48276138,"R_3000":0.0041212034,"cyc_3000":3.7507413}
+  ]
+}
