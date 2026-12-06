@@ -1,0 +1,65 @@
+{
+  "mode": "ablation65k",
+  "N": 65536,
+  "seed": 99501,
+  "models": [
+    {
+      "name": "P1_intact",
+      "sw_ok": true,
+      "wall_sec": 8.23954,
+      "g0": {"min_a":0.50505,"min_b":0.51470,"nuis":0.05169,"bgA_act":0.45660,"bgB_act":0.46174,"bgA_R":0.00609,"bgB_R":0.01722},
+      "g1": {"cold":{"ev":30,"e_early":9,"e_mid":10,"e_late":11,"latched":0,"H":1.9968,"D_dir":0.2759,"b_rec":1.0000},"seeded":{"ev":31,"e_early":10,"e_mid":11,"e_late":10,"latched":0,"H":1.9919,"D_dir":0.1667,"b_rec":1.0000},"cut_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_ev_before":0,"rescue_ev_after":0,"rescue_ok":true,"cut_a2b_max_b":0.00000},
+      "g2": {"tf_slow":0.51631,"tf_fast":0.00000,"lin_slow":0.42000,"lin_fast":0.79800,"nl1_slow":0.43823,"nl1_fast":0.00751,"rx_diff":0.00000,"interact":0.51518,"cut_bgb":0.51635,"cut_a2b":0.00000,"shuf_e":0.50991},
+      "aged_intact": {"min_a":-0.28040,"mean_a":0.24844,"min_b":0.48187,"acc_a":0.62500,"phase_4of4":0}
+    },
+    {
+      "name": "P1_no_stp",
+      "sw_ok": true,
+      "wall_sec": 7.46126,
+      "g0": {"min_a":0.50505,"min_b":0.51470,"nuis":0.05169,"bgA_act":0.45660,"bgB_act":0.46174,"bgA_R":0.00609,"bgB_R":0.01722},
+      "g1": {"cold":{"ev":39,"e_early":9,"e_mid":13,"e_late":17,"latched":0,"H":1.9907,"D_dir":0.1053,"b_rec":1.0000},"seeded":{"ev":48,"e_early":10,"e_mid":15,"e_late":23,"latched":0,"H":1.9975,"D_dir":0.0426,"b_rec":1.0000},"cut_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_ev_before":0,"rescue_ev_after":0,"rescue_ok":true,"cut_a2b_max_b":0.00000},
+      "g2": {"tf_slow":0.51631,"tf_fast":0.00000,"lin_slow":0.42000,"lin_fast":0.79800,"nl1_slow":0.43823,"nl1_fast":0.00751,"rx_diff":0.00000,"interact":0.51518,"cut_bgb":0.51635,"cut_a2b":0.00000,"shuf_e":0.50991},
+      "aged_intact": {"min_a":-0.44432,"mean_a":0.19582,"min_b":0.39370,"acc_a":0.62500,"phase_4of4":1}
+    },
+    {
+      "name": "P1_no_bore",
+      "sw_ok": true,
+      "wall_sec": 8.12434,
+      "g0": {"min_a":0.50505,"min_b":0.51470,"nuis":0.05169,"bgA_act":0.45660,"bgB_act":0.46174,"bgA_R":0.00609,"bgB_R":0.01722},
+      "g1": {"cold":{"ev":30,"e_early":9,"e_mid":10,"e_late":11,"latched":0,"H":1.9968,"D_dir":0.0690,"b_rec":1.0000},"seeded":{"ev":31,"e_early":10,"e_mid":11,"e_late":10,"latched":0,"H":1.9852,"D_dir":0.2333,"b_rec":1.0000},"cut_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_ev_before":0,"rescue_ev_after":0,"rescue_ok":true,"cut_a2b_max_b":0.00000},
+      "g2": {"tf_slow":0.51631,"tf_fast":0.00000,"lin_slow":0.42000,"lin_fast":0.79800,"nl1_slow":0.43823,"nl1_fast":0.00751,"rx_diff":0.00000,"interact":0.51518,"cut_bgb":0.51635,"cut_a2b":0.00000,"shuf_e":0.50991},
+      "aged_intact": {"min_a":-0.28042,"mean_a":0.24900,"min_b":0.48051,"acc_a":0.62500,"phase_4of4":0}
+    },
+    {
+      "name": "P1_no_nov",
+      "sw_ok": true,
+      "wall_sec": 8.30966,
+      "g0": {"min_a":0.51032,"min_b":0.51501,"nuis":0.03096,"bgA_act":0.45660,"bgB_act":0.46174,"bgA_R":0.00609,"bgB_R":0.01722},
+      "g1": {"cold":{"ev":30,"e_early":9,"e_mid":10,"e_late":11,"latched":0,"H":1.9968,"D_dir":0.2759,"b_rec":1.0000},"seeded":{"ev":31,"e_early":10,"e_mid":11,"e_late":10,"latched":0,"H":1.9852,"D_dir":0.3667,"b_rec":1.0000},"cut_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_ev_before":0,"rescue_ev_after":0,"rescue_ok":true,"cut_a2b_max_b":0.00000},
+      "g2": {"tf_slow":0.51631,"tf_fast":0.00000,"lin_slow":0.42000,"lin_fast":0.79800,"nl1_slow":0.43823,"nl1_fast":0.00751,"rx_diff":0.00000,"interact":0.51518,"cut_bgb":0.51635,"cut_a2b":0.00000,"shuf_e":0.50710},
+      "aged_intact": {"min_a":0.51138,"mean_a":0.51390,"min_b":0.47488,"acc_a":1.00000,"phase_4of4":4}
+    },
+    {
+      "name": "P2_intact",
+      "sw_ok": true,
+      "wall_sec": 73.59561,
+      "g0": {"min_a":0.50505,"min_b":0.51470,"nuis":0.05169,"bgA_act":0.45660,"bgB_act":0.46174,"bgA_R":0.00609,"bgB_R":0.01722},
+      "g1": {"cold":{"ev":39,"e_early":9,"e_mid":13,"e_late":17,"latched":0,"H":1.9907,"D_dir":0.1053,"b_rec":1.0000},"seeded":{"ev":48,"e_early":10,"e_mid":15,"e_late":23,"latched":0,"H":1.9975,"D_dir":0.0426,"b_rec":1.0000},"cut_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_ev_before":0,"rescue_ev_after":0,"rescue_ok":true,"cut_a2b_max_b":0.00000},
+      "g2": {"tf_slow":0.51631,"tf_fast":0.00000,"lin_slow":0.42000,"lin_fast":0.79800,"nl1_slow":0.43823,"nl1_fast":0.00751,"rx_diff":0.00000,"interact":0.51518,"cut_bgb":0.51635,"cut_a2b":0.00000,"shuf_e":0.50991},
+      "g4": {"no_idle":{"ua_sub":0.12993,"ub_sub":0.10265,"w_xz":0.05200,"w_xw":0.04445},"intact":{"ua_sub":0.18280,"ub_sub":0.15393,"w_xz":0.17047,"w_xw":0.03169},"cut":{"ua_sub":-0.16752,"ub_sub":-0.12156,"w_xz":0.13449,"w_xw":0.20119},"passive":{"ua_sub":-0.00341,"ub_sub":-0.06989,"w_xz":0.03044,"w_xw":0.02798},"shuf":{"ua_sub":0.01558,"ub_sub":-0.01171,"w_xz":0.11055,"w_xw":0.03716},"shuf_dose_ratio":0.98902,"shuf_dose_ok":true,"xz_xw_ratio":7.02030},
+      "aged_intact": {"min_a":-0.44174,"mean_a":0.21107,"min_b":0.19323,"acc_a":0.62500,"phase_4of4":1},
+      "track_d": {"intact":{"harvest":0.0000,"first_z":0.0000,"false_w":0.2500,"lat_z":0.0000,"sa_energy":0.0000},"open_loop":{"harvest":0.0000,"first_z":0.0000,"false_w":0.0000,"lat_z":0.0000,"sa_energy":0.0000},"sham":{"harvest":0.2500,"first_z":0.2500,"false_w":0.0000,"lat_z":23.7500,"sa_energy":202.4400},"cut_a2b":{"harvest":0.0000,"first_z":0.0000,"false_w":0.0000,"lat_z":0.0000,"sa_energy":0.0000},"cut_inter":{"harvest":0.1250,"first_z":0.2500,"false_w":0.4375,"lat_z":18.0000,"sa_energy":101.2200},"passive":{"harvest":0.1875,"first_z":0.1250,"false_w":0.2500,"lat_z":93.0000,"sa_energy":126.5250},"no_idle":{"harvest":0.1875,"first_z":0.0625,"false_w":0.1250,"lat_z":110.0000,"sa_energy":101.2200}}
+    },
+    {
+      "name": "P2_no_bg_adapt",
+      "sw_ok": true,
+      "wall_sec": 74.73556,
+      "g0": {"min_a":0.50505,"min_b":0.51466,"nuis":0.05169,"bgA_act":0.45660,"bgB_act":0.46174,"bgA_R":0.00609,"bgB_R":0.01722},
+      "g1": {"cold":{"ev":39,"e_early":9,"e_mid":13,"e_late":17,"latched":0,"H":1.9907,"D_dir":0.1053,"b_rec":1.0000},"seeded":{"ev":48,"e_early":10,"e_mid":15,"e_late":23,"latched":0,"H":1.9975,"D_dir":0.0426,"b_rec":1.0000},"cut_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_bg":{"ev":0,"e_early":0,"e_mid":0,"e_late":0,"latched":0,"H":0.0000,"D_dir":0.0000,"b_rec":0.0000},"rescue_ev_before":0,"rescue_ev_after":0,"rescue_ok":true,"cut_a2b_max_b":0.00000},
+      "g2": {"tf_slow":0.51631,"tf_fast":0.00000,"lin_slow":0.42000,"lin_fast":0.79800,"nl1_slow":0.43823,"nl1_fast":0.00751,"rx_diff":0.00000,"interact":0.51609,"cut_bgb":0.51635,"cut_a2b":0.00000,"shuf_e":0.50985},
+      "g4": {"no_idle":{"ua_sub":0.12993,"ub_sub":-0.02792,"w_xz":0.05200,"w_xw":0.04445},"intact":{"ua_sub":0.18280,"ub_sub":0.34055,"w_xz":0.17047,"w_xw":0.03169},"cut":{"ua_sub":-0.16752,"ub_sub":0.01377,"w_xz":0.13449,"w_xw":0.20119},"passive":{"ua_sub":-0.00341,"ub_sub":-0.09455,"w_xz":0.03044,"w_xw":0.02798},"shuf":{"ua_sub":0.01558,"ub_sub":0.06703,"w_xz":0.11055,"w_xw":0.03716},"shuf_dose_ratio":0.98902,"shuf_dose_ok":true,"xz_xw_ratio":7.02030},
+      "aged_intact": {"min_a":-0.44174,"mean_a":0.21107,"min_b":0.00907,"acc_a":0.62500,"phase_4of4":1},
+      "track_d": {"intact":{"harvest":0.8125,"first_z":0.3125,"false_w":0.3750,"lat_z":71.9750,"sa_energy":657.9300},"open_loop":{"harvest":0.0000,"first_z":0.0000,"false_w":0.0000,"lat_z":0.0000,"sa_energy":0.0000},"sham":{"harvest":0.3750,"first_z":0.2500,"false_w":0.8125,"lat_z":51.4167,"sa_energy":253.0500},"cut_a2b":{"harvest":0.0000,"first_z":0.0000,"false_w":0.0625,"lat_z":0.0000,"sa_energy":0.0000},"cut_inter":{"harvest":0.5000,"first_z":0.4375,"false_w":0.1250,"lat_z":52.2667,"sa_energy":404.8800},"passive":{"harvest":0.2500,"first_z":0.1875,"false_w":0.1875,"lat_z":93.5000,"sa_energy":177.1350},"no_idle":{"harvest":0.4375,"first_z":0.2500,"false_w":0.1250,"lat_z":65.4167,"sa_energy":354.2700}}
+    }
+  ]
+}

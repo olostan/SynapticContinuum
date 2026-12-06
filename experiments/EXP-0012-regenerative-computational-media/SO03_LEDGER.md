@@ -92,3 +92,15 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - Metal 4 GPU (`MTLMathModeSafe`): `5.96e-08` 1-step parity at `65k`/`262k`, `2.78x` (`8,431 steps/s`) at `65k`, `3.02x` (`2,194 steps/s`) at `262k`, `50k` uninterrupted silent steps in `6.37s` (`677` events, `0` latched, `0` NaNs, `W0..W4=[98,145,145,144,145]`).
 - Independent Pre-Freeze Audit (`diag-auditor`) caught 5 blockers & 3 warnings; all resolved and re-verified on `disc_65k_seed4001.json` (`SO03_P2_BGAdapt`: `G4 UA=+0.819, UB=+0.539 [vs M5 -0.343], 11.60x, shufR=0.976`, `TD int=0.500 vs sham=0.250`, `sw_ok=true`, `G0 minA=0.502..0.510`). Verdict: **GO**.
 - Committed predeclared `SO03_SPEC.md` and frozen candidate SHA prior to touching any holdout root (`99501..99504`, `99601..99602`).
+
+---
+
+## Entry 010 — `2026-12-06T03:35-08:00` — All 5 Sealed Holdout Suites Complete, Post-Holdout Audit Verified, & Campaign Closeout
+- Executed all 5 fresh untouched sealed holdout suites from frozen SHA `1b0f718c22ecc6754fea024d3b7fcdfd49adb95a` under `/usr/bin/time -l` + external OS timeouts (`5,837.6 s` total, `1.03 GiB` peak RSS, `0` swaps, `0` NaNs, `0` aborts):
+  - Suite A (`long50k`, `87.52s`, `174.2 MiB`): `50,000` silent steps on `99501..99502`, `0` latched, `100% b_rec`, `sw_ok=true`.
+  - Suite B (`fluid_holdout`, `48.32s`, `82.3 MiB`): `C2_v4` `Jacc=0.255, Oja=4.15x, tf=6.52x, IntAcc=1.000`; `Hybrid` `AccB=1.000, Oja=2.2x, tf=2589–3476x`.
+  - Suite C (`ablation65k`, `773.56s`, `283.6 MiB`): Proved `x_stp` & `nu_nov` causal necessity on `P1`; proved `P2_no_bg_adapt` beats `P2_intact` on `65k` Track D (`0.656` vs `0.141`).
+  - Suite D (`holdout65k`, `2875.18s`, `279.6 MiB`): `P1` cleared Claim 1 means (`acc=0.781, mnA=+0.343`, `Hs|D|=0.036`, `CR +0.52->-0.95`); `P2` `UA=+0.424, UB=+0.174 (11.11x)`; `G2 interact=0.515–0.516`.
+  - Suite E (`holdout256k`, `2052.95s`, `1.03 GiB`): `P1 Aged acc=0.875, mnA=+0.317, minA=+0.001`; `P2 G4 UA=+0.310, UB=+0.160 (10.54x)`; `M5_REF TrackD=0.812 (fZ=0.438 > fW=0.406)`.
+- Independent Post-Holdout Audit (`diag-auditor`) verified freeze integrity (`0` diff on `src/` & `SO03_SPEC.md`), SO-01/SO-02 immutability, all invariants, and claim-by-claim verdicts.
+- Committed `SO03_REPORT.md`, `so03_manifest.yaml`, final `SO03_STATUS.md`, `SO03_LEDGER.md`, and all 13 sealed holdout JSONs to PR #49. Status: `READY FOR SCIENTIFIC OBJECTIVE REVIEW`.
