@@ -1,0 +1,95 @@
+campaign_id: EXP-0012-SO-03
+title: Adaptive Computational Ecology
+objective_issue: olostan/SynapticContinuum#48
+research_pr: olostan/SynapticContinuum#49
+branch: experiment/exp-0012-so03-adaptive-computational-ecology
+base_main_sha: 8244ed964dc8a07d6c0a19ece420bf2802ceb6ca
+frozen_candidate_sha: 1b0f718c22ecc6754fea024d3b7fcdfd49adb95a
+status: READY FOR SCIENTIFIC OBJECTIVE REVIEW
+verdict: SUBSTANTIAL_SCOPED_PARTIAL_PROGRESS
+
+hardware:
+  host: Apple M5 Pro MacBook Pro
+  cpu_cores: 18 (6 super + 12 performance)
+  gpu_cores: 20 (Metal 4, MTLMathModeSafe runtime compilation)
+  unified_ram_gib: 64
+  compiler: Apple Clang 21.0.0 (-std=c++20 -O3 -mcpu=native -fno-fast-math -ffp-contract=off)
+
+resource_accounting:
+  campaign_start: "2026-12-06T00:03:10-08:00"
+  campaign_end: "2026-12-06T03:38:00-08:00"
+  cumulative_wall_min: 215
+  soft_horizon_min: 600
+  sealed_holdout_wall_sec: 5837.6
+  peak_rss_mib: 1053.0
+  swap_events: 0
+  nan_events: 0
+  watchdog_aborts: 0
+
+pareto_portfolio:
+  - id: M5_REF
+    source: src/so02_p2_medium.hpp (immutable ref, commit 1ceda428)
+    role: Immutable SO-02 Phase 2 incumbent baseline
+  - id: SO03_P1_ModSTP
+    source: src/so03_apparatus.hpp (A3_v2_strong, ZERO sens_gate)
+    role: Arbitrary-phase Aged_INTACT responsiveness & G3 specificity peak (65k acc=0.781, 256k acc=0.875, Hs|D|=0.036, 23x better than M5)
+  - id: SO03_P2_BGAdapt
+    source: src/so03_apparatus.hpp (A4_v2_hiTh, ZERO sens_gate)
+    role: Offline consolidation & Org B U_B peak (65k UA=+0.424, UB=+0.174, 11.11x; 256k UA=+0.310, UB=+0.160, 10.54x; 50k steps 0 latched)
+  - id: SO03_P2_NoBGAdapt_Ablation
+    source: src/so03_apparatus.hpp (P2 with no_bg_adapt=true, ZERO sens_gate)
+    role: 65k Track D closed-loop foraging peak (ablation65k: harvest=0.656 beating all 6 controls; G4 UA=+0.486, UB=+0.187)
+  - id: SO03_P3_TwoPoolGen
+    source: src/so03_apparatus.hpp (A5_v4_bal, ZERO sens_gate)
+    role: Unified generalist (65k Aged acc=0.766, Hs|D|=0.033, G1 12k=84.5/85.0, G4 xz/xw=7.18x)
+  - id: SO03_C_Fluid
+    source: src/so03_family_c2.hpp + src/so03_hybrid_oja_b.hpp (ZERO A0..A3/B0..B3 IDs, ZERO kCos4/b_base_ang, ZERO sens_gate)
+    role: Non-hardwired fluid ecology (4/4 fresh roots: Jaccard=0.255, Oja_mB=4.15x, tf(S/F)=6.52x/3476x, IntAcc=1.000)
+
+reusable_apparatus:
+  - src/so03_pool.hpp
+  - src/so03_apparatus.hpp
+  - src/so03_tests.cpp
+  - src/so03_runner.cpp
+  - src/so03_fluid_runner.cpp
+  - src/so03_metal_verify.mm
+
+discovery_artifacts:
+  - runs/so03_disc/so03_tests.json
+  - runs/so03_disc/disc_65k_seed4001.json
+  - runs/so03_disc/so03_fluid_report.json
+
+sealed_holdout_artifacts:
+  suite_a_long50k:
+    wall_sec: 87.52
+    peak_rss_mib: 174.2
+    files:
+      - runs/so03_holdout/long50k_seed99501.json
+      - runs/so03_holdout/long50k_seed99502.json
+  suite_b_fluid:
+    wall_sec: 48.32
+    peak_rss_mib: 82.3
+    files:
+      - runs/so03_holdout/so03_fluid_report.json
+  suite_c_ablation65k:
+    wall_sec: 773.56
+    peak_rss_mib: 283.6
+    files:
+      - runs/so03_holdout/ablation65k_seed99501.json
+      - runs/so03_holdout/ablation65k_seed99502.json
+      - runs/so03_holdout/ablation65k_seed99503.json
+      - runs/so03_holdout/ablation65k_seed99504.json
+  suite_d_holdout65k:
+    wall_sec: 2875.18
+    peak_rss_mib: 279.6
+    files:
+      - runs/so03_holdout/holdout65k_seed99501.json
+      - runs/so03_holdout/holdout65k_seed99502.json
+      - runs/so03_holdout/holdout65k_seed99503.json
+      - runs/so03_holdout/holdout65k_seed99504.json
+  suite_e_holdout256k:
+    wall_sec: 2052.95
+    peak_rss_mib: 1053.0
+    files:
+      - runs/so03_holdout/holdout256k_seed99601.json
+      - runs/so03_holdout/holdout256k_seed99602.json

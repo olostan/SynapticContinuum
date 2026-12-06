@@ -1,0 +1,38 @@
+{
+  "mode": "holdout",
+  "n_seeds": 4,
+  "elapsed_sec": 48.1499,
+  "C2_v4_bore_inh": {
+    "jaccard": 0.254522,
+    "oja_mb": 0.0436908,
+    "noplast_mb": 0.0105309,
+    "tf_sf": 6.51914,
+    "int_acc": 1,
+    "bursts": 2,
+    "bursts_cut_bga": 0,
+    "cut_ab_mb": 0
+  },
+  "TrackC_Hybrid_070": {
+    "oja_mb": 0.0652681,
+    "noplast_mb": 0.0292191,
+    "acc_b": 1,
+    "tf_sf": 2589.34
+  },
+  "TrackC_Hybrid_050": {
+    "oja_mb": 0.0725941,
+    "noplast_mb": 0.0331766,
+    "acc_b": 1,
+    "tf_sf": 3476.3,
+    "ub_int": 0.361017,
+    "ub_cut_inter": 0.387391,
+    "ub_pas": 0.36057,
+    "ub_cut_ab": 0.466914,
+    "harv_int": 0.75,
+    "harv_sham": 0,
+    "harv_cut_ab": 0,
+    "harv_cut_inter": 0.625,
+    "harv_pas": 1,
+    "firstz_int": 0.625,
+    "falsew_int": 0
+  }
+}

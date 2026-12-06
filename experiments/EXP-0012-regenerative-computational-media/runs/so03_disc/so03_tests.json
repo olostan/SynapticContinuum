@@ -1,0 +1,16 @@
+{
+  "all_pass": true,
+  "tests": {
+    "1_graph_zero_leakage": true,
+    "2_zero_sens_gate_silence": true,
+    "3_pool_t18_vs_t1_bit_exact": true,
+    "4_determinism_sham_diff": true,
+    "5_nan_inf_fail_closed": true,
+    "6_causal_ablation_hooks": true,
+    "7_track_d_zero_oracle_actuator": true,
+    "8_m5_ref_exact_parity": true
+  },
+  "max_pool_diff": 0,
+  "sham_diff": 0,
+  "m5_ref_diff": 0
+}
