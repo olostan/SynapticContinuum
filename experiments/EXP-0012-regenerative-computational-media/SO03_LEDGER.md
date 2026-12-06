@@ -47,3 +47,14 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - **`SO03_A2` (`src/so03_family_a2.hpp`):** Confirmed novelty-boosted LTD (`T5_S2=-0.875`), `G2 interact=0.504`, `Hs|D|=0.143–0.269`, and confirmed naive fast STP recovery weakens `T1_minA`.
 - **`SO03_C2` (`src/so03_family_c2.hpp`):** Achieved `IntAcc=1.000` (zero `sens_gate`), Oja `Pool_B` `4.2–10.7x`, `tf(S/F)=3.0–4.1x`; diagnosed `BG_A` 550-step wave latching (`u ~ 0.08..0.13 < r_exc discharge 0.14`).
 - **Decision:** Launch Phase 3 with 4 parallel Hydrogen medium workers: `AB2` (`exp-family-b`), `A3` + ablations (`exp-family-a`), `C3` warm async `BG_A` (`exp-family-c`), and Track D closed-loop action grounding design (`substrate-theorist`).
+
+---
+
+## Entry 005 — `2026-12-06T00:53-08:00` — Phase 3 Breakthroughs (100% Zero-`sens_gate` `Aged_INTACT` + First Positive Org B `U_B_sub = +0.377`) -> Launching Phase 4
+- **`SO03_A3` (`src/so03_family_a3.hpp`, `N=16k`, seeds `4001, 4002`):**
+  - `A3_v2_strong` achieved **`T1_minA = +0.511`, `T1_acc = 1.000`, `4/4 = 4.000`** with ZERO `sens_gate`/`sens_ff_inh`. Causal necessity of all 3 local components proven by ablation (`NoSTP -> -0.484`, `NoBore -> -0.257`, `NoNov -> +0.097`).
+  - `A3_v2_NoSTP` (with `BG_B` baseline adaptation + `w_drive_gain=0.58`) achieved **`S_InUA = +0.555` (`11.65x`) AND FIRST POSITIVE ORG B `S_InUB = +0.377` vs `S_CuUB = -0.172`**, plus positive 100% `NONE` 200-step ITI G4 (`N_InUA=+0.189` vs `Cut=+0.008`, `Pas=-0.294`, `4.99x`).
+- **`SO03_Unified_AB2` (`src/so03_unified_ab2.hpp`):** Achieved `42.54x w_xz/w_xw`, `H_shuf D=+0.068`, `G1_6k=55 (lat=0)`, `G2_int=0.515`, `CR_minA=+0.059 (0.844)`.
+- **`SO03_C3` (`src/so03_family_c3.hpp`):** Achieved `20.3x` Oja `Pool_B` amplification over `NoPlast` and identified the uniform-BG bifurcation in unpartitioned `Pool_A`.
+- **`substrate-theorist`:** Designed Track D (zero-oracle 4-state Active Predictive Foraging closed-loop sensorimotor protocol).
+- **Decision:** Launch Phase 4 in parallel: `A4_SlowRep` (`exp-family-a`) to unify `Aged_INTACT 100%` + `U_A/U_B` via thresholded slow edge habituation `rep_e[e]`; Track D closed-loop foraging (`exp-family-b`); and `C4` subthreshold-BG clustered WTA nucleation (`exp-family-c`).
