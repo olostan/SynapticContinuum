@@ -1,0 +1,16 @@
+{
+  "total_wall_sec": 100.41883,
+  "peak_rss_mib": 204.73438,
+  "swap_delta_mib": 0,
+  "total_trace_rows": 16,
+  "matched_scale_results": [
+    {"N":65536,"arm":"C1_REF_COUPLED","bal":"2/2","reg30_ok":6,"aggC30_ok":4,"aggL30_ok":4,"reg60_ok":6,"n_trials":6,"bg_act":0.44993591,"mar30":0.10899658,"mar60":0.10286959,"btw240":0.044085233,"hist_2x2_all":0.78053093,"hist_2x2_bg":0.53374081,"hist_neut_bg":0.44137579,"hist_dose_diff":4.1576902e-10},
+    {"N":65536,"arm":"C1_CUT_BG_TO_REC","bal":"2/2","reg30_ok":6,"aggC30_ok":5,"aggL30_ok":4,"reg60_ok":6,"n_trials":6,"bg_act":0.44993591,"mar30":0.089462259,"mar60":0.08192301,"btw240":0.037072383,"hist_2x2_all":0.78253043,"hist_2x2_bg":0.53458084,"hist_neut_bg":0.44175959,"hist_dose_diff":4.1576902e-10},
+    {"N":65536,"arm":"C1_CUT_REC_TO_BG","bal":"2/2","reg30_ok":4,"aggC30_ok":2,"aggL30_ok":2,"reg60_ok":4,"n_trials":6,"bg_act":0.44993591,"mar30":0.02749693,"mar60":0.016956067,"btw240":0.0026146617,"hist_2x2_all":0.66909458,"hist_2x2_bg":0,"hist_neut_bg":0,"hist_dose_diff":4.1576902e-10},
+    {"N":65536,"arm":"C1_STATIC_BG_GAIN","bal":"2/2","reg30_ok":6,"aggC30_ok":4,"aggL30_ok":4,"reg60_ok":6,"n_trials":6,"bg_act":0.44993591,"mar30":0.09758925,"mar60":0.090834087,"btw240":0.03977437,"hist_2x2_all":0.78139262,"hist_2x2_bg":0.53403555,"hist_neut_bg":0.44142689,"hist_dose_diff":4.1576902e-10},
+    {"N":1048576,"arm":"C1_REF_COUPLED","bal":"2/2","reg30_ok":6,"aggC30_ok":6,"aggL30_ok":4,"reg60_ok":6,"n_trials":6,"bg_act":0.45149708,"mar30":0.11066041,"mar60":0.10441168,"btw240":0.043871495,"hist_2x2_all":0.78069979,"hist_2x2_bg":0.53419983,"hist_neut_bg":0.44117794,"hist_dose_diff":4.7098834e-11},
+    {"N":1048576,"arm":"C1_CUT_BG_TO_REC","bal":"2/2","reg30_ok":6,"aggC30_ok":6,"aggL30_ok":4,"reg60_ok":6,"n_trials":6,"bg_act":0.45149708,"mar30":0.091066096,"mar60":0.083437333,"btw240":0.037173116,"hist_2x2_all":0.78273843,"hist_2x2_bg":0.53514895,"hist_neut_bg":0.44162709,"hist_dose_diff":4.7098834e-11},
+    {"N":1048576,"arm":"C1_CUT_REC_TO_BG","bal":"2/2","reg30_ok":4,"aggC30_ok":2,"aggL30_ok":2,"reg60_ok":4,"n_trials":6,"bg_act":0.45149708,"mar30":0.027967625,"mar60":0.017240249,"btw240":0.0026450056,"hist_2x2_all":0.6690622,"hist_2x2_bg":0,"hist_neut_bg":0,"hist_dose_diff":4.7098834e-11},
+    {"N":1048576,"arm":"C1_STATIC_BG_GAIN","bal":"2/2","reg30_ok":6,"aggC30_ok":6,"aggL30_ok":4,"reg60_ok":6,"n_trials":6,"bg_act":0.45149708,"mar30":0.099228334,"mar60":0.092331714,"btw240":0.039801445,"hist_2x2_all":0.78159441,"hist_2x2_bg":0.53459508,"hist_neut_bg":0.44128353,"hist_dose_diff":4.7098834e-11}
+  ]
+}

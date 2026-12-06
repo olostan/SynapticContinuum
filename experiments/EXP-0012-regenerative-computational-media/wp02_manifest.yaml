@@ -1,6 +1,6 @@
 experiment_id: EXP-0012-WP02
 title: "Controlled Organization in a Warm Computational Medium"
-status: READY_FOR_SCIENTIFIC_REVIEW
+status: READY_TO_MERGE
 issue: "https://github.com/olostan/SynapticContinuum/issues/40"
 pr: "https://github.com/olostan/SynapticContinuum/pull/41"
 branch: experiment/exp-0012-wp02-controlled-organization
@@ -9,6 +9,7 @@ date_completed: "2026-12-05"
 launch_commits:
   wave_a_freeze: "63d56f082baf21e5c768dbb14ca33c11f014cd5a"
   wave_b_freeze: "f94b8c88615085b71d4b9f3bae1b37927c38264c"
+  closeout_freeze: "fad21a8560886766dd8ef38ac8058a94410f5440"
 
 hardware:
   host: "Apple M5 Pro"
@@ -19,28 +20,53 @@ hardware:
   compiler: "Apple Clang 21.0.0 (-std=c++20 -O3 -mcpu=native -fno-fast-math -ffp-contract=off)"
 
 budget_and_resources:
-  authorized_nominal_sec: 2700
-  authorized_hard_sec: 3600
+  campaign_authorized_nominal_sec: 2700
+  campaign_authorized_hard_sec: 3600
+  closeout_authorized_hard_sec: 600
   rss_cap_gib: 40
   wave_a_wall_sec: 146.44
   wave_b_wall_sec: 306.11
-  total_wall_sec: 452.55
+  closeout_wall_sec: 100.42
+  total_wall_sec: 552.97
   peak_rss_mib: 224.47
   swap_delta_mib: 0.0
-  total_trace_rows: 181
+  logged_trace_rows:
+    wave_a: 141
+    wave_b: 40
+    closeout: 16
+    note: "Logged trace rows only; Wave A F6 search/holdout per-root rows were not written to wp02_trace.jsonl.gz."
   watchdog_aborts: 0
 
 release_gate_tests:
   passed: 8
   total: 8
-  artifact: "runs/wp02_campaign/wp02_tests.json"
+  artifact: "runs/wp02_closeout/wp02_tests.json"
   sha256: "8a7ce774a1f13a019f77332efa9be42d869fbab4a81fe7fd0efe1d1cee5cab3f"
 
+recovered_waveA_c1_params:
+  best_iter: 14
+  rec_gain: 2.52693963
+  rec_inh: 0.732210755
+  lat_inh: 1.24159658
+  div_norm: 1.81398022
+  coinc_scale: 0.807009101
+  bg_diff: 0.05
+  bg_to_rec: 0.45
+  rec_to_bg: 0.65
+  verified_seed_60001_max_abs_diff: 0.0
+  wave_b1_disclosure: "Wave B1 used rounded 4 params + default rec_inh=0.60 and is relabeled exploratory; exact Wave A scale confirmation is in runs/wp02_closeout/."
+
 seed_discipline:
-  wave_a_discovery: [10001, 10002, 20001, 20002, 30001, 30101, 40201, 40202, 40203]
+  wave_a_stage1_calib: [2001, 2002]
+  wave_a_discovery_cuts_and_decoder: [2001, 2002, 2003]
+  wave_a_stage2a_c3_relax: [2001, 2002]
+  wave_a_stage3_scale: [30001, 30101]
+  wave_a_stage2b_f6_disc: [40201, 40202, 40203]
   wave_a_locked_holdout: [60001, 60002, 60003, 60004, 60101, 60102, 60103, 60104, 60201, 60202]
-  wave_b_discovery: [40301, 40302, 40401, 40402]
+  wave_b_f6_disc: [40301, 40302, 40401, 40402]
   wave_b_locked_holdout: [70101, 70102, 70103, 70104, 70201, 70202, 70301, 70302, 70401, 70402, 70403, 70404, 70501, 70502]
+  closeout_matched_scale_holdout: [80001, 80002, 80101, 80102]
+  closeout_multiperiod_traj: [80201]
 
 artifacts:
   wave_a:
@@ -75,6 +101,19 @@ artifacts:
     - path: "runs/wp02_waveb/f6_waveb_T3_MOD_rand.json"
       sha256: "08f6145cb026525c1b21749ebf4f62eb33af766703da581dbebff649ffc14f06"
       bank_hash: 11089513312812515763
+  closeout:
+    - path: "runs/wp02_closeout/wp02_tests.json"
+      sha256: "8a7ce774a1f13a019f77332efa9be42d869fbab4a81fe7fd0efe1d1cee5cab3f"
+    - path: "runs/wp02_closeout/c1_recovered_params.json"
+      sha256: "08f4bfe88f1894495baf908345e630d38f4c80da50f4a5b546320acf492d17b3"
+    - path: "runs/wp02_closeout/c1_frozen_decoder.json"
+      sha256: "1be1d4c8cc65f44518bc7702d7eef7ac85613d034453001fe0a1a1968f34b950"
+    - path: "runs/wp02_closeout/wp02_closeout_summary.json"
+      sha256: "54a3a245fe0a527a7338632a8a1abb3e32104d0ef4e89f3bec5ff065c440021c"
+    - path: "runs/wp02_closeout/wp02_closeout_trace.jsonl.gz"
+      sha256: "64357de43414eb639fac73e26fb8ab9facc4774f8d4bf5848b1803354b220380"
+    - path: "runs/wp02_closeout/wp02_multiperiod_traj.json"
+      sha256: "3a9ff6b45c75996c5c51e44edd74e0e7c5844445fa77ac6c41537198eadf097b"
 
 preserved_wave1_artifacts:
   f6_frozen_bank_hash: 4840355618860697114
