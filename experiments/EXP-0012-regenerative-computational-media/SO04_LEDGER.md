@@ -54,3 +54,16 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - **`lit-theorist` (`runs/so04_disc/screen_f3.json`):** `F3_WLC_StrongDend` hit `Aged=1.000/1.000` (`min=+0.013/+0.127`) and `H_trans=1.23–1.29` (causal ablation `NoSaddleNoise` drops `H_trans` to `0.60–0.83`); `F3_WLC_Base` hit `G4_UA=+0.155/+0.071` (`5× P2`).
 - **`diag-forensics` (`screen_rinter.json`, `screen_esens.json`, `screen_esens2.json`):** Pinpointed spontaneous `X` firing during 550-step `NONE` ITIs seeding `w_xw` via `e_fast[X]` when `cue(W)` arrives; presynaptic `e_sens` completely eliminated `no_wxw` (`0.021–0.025`) and lifted `G3 H_trans` to `2.71–3.01`, while revealing an explicit 105-step sensory decay tradeoff.
 - **Decision:** Add `SO04_DualComp_P2` (decoupling `d_dend` + `v_vip` + slow `bg_b_base_rate=0.0012` from `use_nov_gate_fast`, preserving exact `P2_no_bg_adapt` plasticity) to test full P1+P2+G2+TrackD+50k unification at `65k` and `50k` alongside `SO04_F12_Quiet` (100% full-law ITI Pareto lead) and `SO04_Fluid_Unified`.
+
+---
+
+## Entry 006 — `2026-12-06T11:54-08:00` — Checkpoint Freeze #1 (`SO04_DualComp_P2` + `SO04_F12_Quiet` + `SO04_Fluid_Unified`) Prior to Fresh Untouched Sealed Holdouts
+- **`disc65k` + `long50k` Discovery (`4001, 4002`, `runs/so04_disc_dcp2_std/`, `364.3s`, `284 MiB`, `0` swaps):**
+  - **`SO04_DualComp_P2`** shattered SO-03's persistence–responsiveness–consolidation barrier in ONE intact medium (ZERO `sens_gate`, ZERO global `ek==8` STP):
+    - `Aged_INTACT`: `0.938 / 0.938` (`mean_a = +0.389 / +0.413`, `3/4` all-4 phases on both roots — beating `SO03_P1`, `SO03_P2`, `M5_REF`).
+    - `G4`: `UA = +0.761 / +0.796`, `UB = +0.072 / +0.468`, beating ALL 4 controls (`no_idle, cut, passive, shuf`) on both roots (`w_xz/w_xw = 4.3× / 4.8×`).
+    - `Track D`: `0.812 vs sham 0.062` (`fmZ 0.188 > faW 0.062`) on `4001`, `0.562 vs 0.500` on `4002` (beating ALL 6 controls on both roots).
+    - `G2` (zero artificial boost): `intact_ctx = 0.514 / 0.515`; after adding +45-step `CUT_A_TO_E` H1 settle, `cut_bgb_ctx` collapsed `~49,200×` (`1.05e-5`) in `so04_tests`.
+    - `long50k` (`4001`, `35.4s`): `746` completed events, `0` latches, `0` terminal_open, `100% b_rec`, AND **`aged50k = 0.8125` (`mean_a = +0.363`, `phase_4of4 = 1`)**!
+- **Pre-Freeze Checks:** `so04_tests` `9/9 PASS` (`22/22` NaN/Inf fail-closed, `m5_diff=0`, `pool_diff=0`, `G2 deliv_diff=0`, `dose_ratio=1.0026`), `so04_analyze.py --check-disjoint` `6/6 PASS`, independent skeptical audit (`fluid-analyst`) `CLEAN GO`.
+- **Decision:** Commit immutable Checkpoint Freeze #1 (`SO04_SPEC.md` + all SO-04 sources) and execute all 6 fresh untouched sealed holdout suites (`99701..99704`, `99801..99802`, `V_M..V_P`, `SetR1..R2`).

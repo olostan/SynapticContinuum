@@ -13,10 +13,10 @@
   },
   "m5_ref_diff": 0.000000,
   "pool_diff": 0.000000,
-  "nan_caught": 20,
-  "nan_total": 20,
+  "nan_caught": 22,
+  "nan_total": 22,
   "g2_bgb_m_H0": 0.000000,
-  "g2_bgb_m_H1": 0.276886,
+  "g2_bgb_m_H1": 0.234609,
   "g2_max_delivered_ea_diff": 0.000000,
-  "g2_dose_ratio": 0.997999
+  "g2_dose_ratio": 1.002604
 }
