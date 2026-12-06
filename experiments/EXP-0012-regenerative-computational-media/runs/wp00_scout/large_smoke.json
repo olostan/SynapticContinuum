@@ -1,0 +1,16 @@
+{
+  "total_wall_sec": 3.13627,
+  "peak_rss_mib": 385.359,
+  "rows": [
+    {"topology": "T2_SMALL_WORLD", "law": "F1_RD_GRAPH", "N": 1048576, "E": 16777216, "regime": "PROPAGATING_STRUCTURED", "active_frac": 0.131424, "quiet_frac": 0.831481, "cue_sep_l2": 0.196255, "lesion_delta_l2": 0.151639, "sham_delta_l2": 7.6862e-06, "wall_sec": 0.183387},
+    {"topology": "T2_SMALL_WORLD", "law": "F3_OSC_PHASE_AMP", "N": 1048576, "E": 16777216, "regime": "PROPAGATING_STRUCTURED", "active_frac": 0.239388, "quiet_frac": 0.602119, "cue_sep_l2": 0.0640869, "lesion_delta_l2": 0.0822845, "sham_delta_l2": 0.00175734, "wall_sec": 0.28148},
+    {"topology": "T2_SMALL_WORLD", "law": "F5_MODULATORY", "N": 1048576, "E": 16777216, "regime": "NOISE", "active_frac": 0.987659, "quiet_frac": 0.0099926, "cue_sep_l2": 0.0675718, "lesion_delta_l2": 0.263938, "sham_delta_l2": 0.00502521, "wall_sec": 0.364133},
+    {"topology": "T2_SMALL_WORLD", "law": "F8_PRED_RESIDUAL", "N": 1048576, "E": 16777216, "regime": "PROPAGATING_STRUCTURED", "active_frac": 0.663314, "quiet_frac": 0.264168, "cue_sep_l2": 0.038913, "lesion_delta_l2": 0.112725, "sham_delta_l2": 0.000632909, "wall_sec": 0.284859},
+    {"topology": "T2_SMALL_WORLD", "law": "F6c_LOCAL_REINF", "N": 1048576, "E": 16777216, "regime": "FIXED_POINT", "active_frac": 0.831552, "unique_programs": 58, "copy_events": 5965, "total_vm_ops": 321314496, "wall_sec": 0.271933},
+    {"topology": "T4_DEGREE_HET", "law": "F1_RD_GRAPH", "N": 1048576, "E": 16773301, "regime": "PROPAGATING_STRUCTURED", "active_frac": 0.575981, "quiet_frac": 0.211799, "cue_sep_l2": 0.176124, "lesion_delta_l2": 0.11442, "sham_delta_l2": 0.000202704, "wall_sec": 0.207962},
+    {"topology": "T4_DEGREE_HET", "law": "F3_OSC_PHASE_AMP", "N": 1048576, "E": 16773301, "regime": "PROPAGATING_STRUCTURED", "active_frac": 0.496002, "quiet_frac": 0.280499, "cue_sep_l2": 0.0665367, "lesion_delta_l2": 0.055897, "sham_delta_l2": 0.00421506, "wall_sec": 0.415576},
+    {"topology": "T4_DEGREE_HET", "law": "F5_MODULATORY", "N": 1048576, "E": 16773301, "regime": "FIXED_POINT", "active_frac": 0.951751, "quiet_frac": 0.0423393, "cue_sep_l2": 0.00957356, "lesion_delta_l2": 0.0176787, "sham_delta_l2": 0.00048662, "wall_sec": 0.48222},
+    {"topology": "T4_DEGREE_HET", "law": "F8_PRED_RESIDUAL", "N": 1048576, "E": 16773301, "regime": "PROPAGATING_STRUCTURED", "active_frac": 0.835176, "quiet_frac": 0.120499, "cue_sep_l2": 0.0120918, "lesion_delta_l2": 0.00552948, "sham_delta_l2": 0.000145054, "wall_sec": 0.297507},
+    {"topology": "T4_DEGREE_HET", "law": "F6c_LOCAL_REINF", "N": 1048576, "E": 16773301, "regime": "FIXED_POINT", "active_frac": 0.835362, "unique_programs": 57, "copy_events": 11765, "total_vm_ops": 321652792, "wall_sec": 0.321229}
+  ]
+}

@@ -1,0 +1,35 @@
+CXX := clang++
+CXXFLAGS := -std=c++20 -O3 -mcpu=native -fno-fast-math -ffp-contract=off -Wall -Wextra -Wno-unused-parameter -pthread
+OBJCXXFLAGS := -std=c++20 -O3 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wno-unused-parameter -fobjc-arc -ObjC++
+METAL_FRAMEWORKS := -framework Metal -framework Foundation
+
+BUILD_DIR := build
+SRC_DIR := src
+
+.PHONY: all clean test smoke profile
+
+all: $(BUILD_DIR)/exp0012_scout
+
+$(BUILD_DIR):
+	mkdir -p $(BUILD_DIR)
+
+$(BUILD_DIR)/metal_bench.o: $(SRC_DIR)/metal_bench.mm $(SRC_DIR)/metal_bench.hpp $(SRC_DIR)/metal_kernels.metal | $(BUILD_DIR)
+	$(CXX) $(OBJCXXFLAGS) -I$(SRC_DIR) -c $(SRC_DIR)/metal_bench.mm -o $@
+
+$(BUILD_DIR)/exp0012_scout.o: $(SRC_DIR)/exp0012_scout.cpp $(SRC_DIR)/common.hpp $(SRC_DIR)/graph.hpp $(SRC_DIR)/anchors.hpp $(SRC_DIR)/laws.hpp $(SRC_DIR)/f6_vm.hpp $(SRC_DIR)/campaign.hpp $(SRC_DIR)/closeout.hpp $(SRC_DIR)/metal_bench.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -I$(SRC_DIR) -c $(SRC_DIR)/exp0012_scout.cpp -o $@
+
+$(BUILD_DIR)/exp0012_scout: $(BUILD_DIR)/exp0012_scout.o $(BUILD_DIR)/metal_bench.o
+	$(CXX) $(CXXFLAGS) $(BUILD_DIR)/exp0012_scout.o $(BUILD_DIR)/metal_bench.o $(METAL_FRAMEWORKS) -o $@
+
+test: $(BUILD_DIR)/exp0012_scout
+	./$(BUILD_DIR)/exp0012_scout --mode tests
+
+smoke: $(BUILD_DIR)/exp0012_scout
+	./$(BUILD_DIR)/exp0012_scout --mode smoke
+
+profile: $(BUILD_DIR)/exp0012_scout
+	./$(BUILD_DIR)/exp0012_scout --mode profile
+
+clean:
+	rm -rf $(BUILD_DIR)

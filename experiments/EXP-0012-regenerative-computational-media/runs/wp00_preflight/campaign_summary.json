@@ -1,0 +1,21 @@
+{
+  "mode": "preflight",
+  "exit_reason": "COMPLETED",
+  "watchdog_triggered": false,
+  "total_roots_executed": 41,
+  "total_wall_sec": 1.9075688,
+  "peak_rss_mib": 89.71875,
+  "swap_used_mib": 2556.3125,
+  "b1_screen_runs": 17,
+  "b2_adaptive_trials": 8,
+  "b2_random_matched_trials": 8,
+  "b3_large_runs": 5,
+  "b3_inconclusive_reserved_runs": 2,
+  "b4_locked_holdout_runs": 3,
+  "adaptive_archive_cells": 4,
+  "random_archive_cells": 4,
+  "rejected_invalid_runs": 0,
+  "adaptive_best_proxy_score": 0.52491047,
+  "random_matched_best_proxy_score": 1.9855868,
+  "holdout_best_cueAB_out_l2": 0.011301645
+}
