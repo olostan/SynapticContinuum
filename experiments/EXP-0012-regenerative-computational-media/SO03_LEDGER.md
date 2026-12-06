@@ -38,3 +38,12 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
   - **Breakthrough:** Unpartitioned `Pool_A -> E_A(R^4) -> Pool_B` (ZERO pre-assigned `A0..A3`/`B0..B3` IDs or angles) produced overlapping non-blob assemblies (`Jaccard=0.23`, `PR/N=0.44`), Oja `Pool_B` `6.7–7.6x` amplification, non-relay `tf(S/F)=12.1–13.6x`, `CUT_BG_A=0`, `CUT_A_TO_B=0`.
   - **Limitations:** `3/5` silent bursts latched; G4 null due to sparse `K_rec=32` random wiring.
 - **Decision:** Launch Phase 2 across 3 parallel tracks (`SO03_A2`, `SO03_AB_Hybrid`, `SO03_C2`).
+
+---
+
+## Entry 004 — `2026-12-06T00:43-08:00` — Phase 2 Synthesis & Core Physical Discovery (`e_slow`-Gated STP) -> Launching Phase 3
+- **`SO03_AB_Hybrid` (`src/so03_hybrid_ab.hpp`):** Eliminating `z_slow` smearing & `e_fast` cliff restored `P1_fwd=+1.000`, `H_none=-0.056 (H=1.99)`, Cross-Regime `+0.950 -> -0.892`, `G1_6k=39–46.5 (lat=0)`, `G2 interact=0.515`, and achieved **`19.58x w_xz/w_xw`** in 100% `NONE` 550-step ITI G4 (`7.61x` at 200-step ITI).
+- **Root-Cause Physical Discovery:** Raw `a[j]`-depleting STP depleted `x_stp` during the single `25`-step `X` probe itself, suppressing `w_xz` expression (`U_A_sub`). Replacing this with **strictly local frequency/repetition-dependent `e_slow`-gated STP** (`U_stp * x_stp * max(0, e_slow[j] - e_stp_th) * max(0, a[j] - th_pre)`) leaves rested probes at `x_stp ~ 1.0` while strongly depressing repetitive limit cycles (`e_slow[j] > e_stp_th`).
+- **`SO03_A2` (`src/so03_family_a2.hpp`):** Confirmed novelty-boosted LTD (`T5_S2=-0.875`), `G2 interact=0.504`, `Hs|D|=0.143–0.269`, and confirmed naive fast STP recovery weakens `T1_minA`.
+- **`SO03_C2` (`src/so03_family_c2.hpp`):** Achieved `IntAcc=1.000` (zero `sens_gate`), Oja `Pool_B` `4.2–10.7x`, `tf(S/F)=3.0–4.1x`; diagnosed `BG_A` 550-step wave latching (`u ~ 0.08..0.13 < r_exc discharge 0.14`).
+- **Decision:** Launch Phase 3 with 4 parallel Hydrogen medium workers: `AB2` (`exp-family-b`), `A3` + ablations (`exp-family-a`), `C3` warm async `BG_A` (`exp-family-c`), and Track D closed-loop action grounding design (`substrate-theorist`).
