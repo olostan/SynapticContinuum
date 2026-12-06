@@ -1,0 +1,22 @@
+{
+  "all_pass": true,
+  "tests": {
+    "1_graph_zero_leakage": true,
+    "2_portfolio_and_m5_ref_parity": true,
+    "3_full_state_isfinite_fail_closed": true,
+    "4_sw_cw_fail_closed_audit": true,
+    "5_continuous_detector_boundary_and_rich": true,
+    "6_g2_endogenous_factorial": true,
+    "7_g2_matched_dose_pulse": true,
+    "8_full_law_g4_and_not_executed": true,
+    "9_hardened_track_d_and_ext_hook": true
+  },
+  "m5_ref_diff": 0.000000,
+  "pool_diff": 0.000000,
+  "nan_caught": 22,
+  "nan_total": 22,
+  "g2_bgb_m_H0": 0.000000,
+  "g2_bgb_m_H1": 0.234609,
+  "g2_max_delivered_ea_diff": 0.000000,
+  "g2_dose_ratio": 1.002604
+}

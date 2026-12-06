@@ -3,51 +3,37 @@
 - **Campaign Charter:** `olostan/SynapticContinuum#50` (Operating Agreement v3: `issues/38#issuecomment-7461850877`)
 - **Research Branch / PR:** `experiment/exp-0012-so04-integrated-medium` / `olostan/SynapticContinuum#51` (Draft)
 - **Accepted Base Main SHA:** `48882e29574d7bde1bcf38d4aa5ef133875ff454` (merged SO-03 PR #49; all SO-01/02/03 files preserved strictly immutable)
+- **Frozen Checkpoint #1 SHA:** `7a94312801e604016275dedf802e1b8f9f5c06b5` (`0` bytes diff on `src/` & `SO04_SPEC.md`)
 - **Campaign Start:** `2026-12-06T10:14:34-08:00` (`2026-12-06T18:14:34Z`)
 - **Soft Horizon / Heavy-Compute Cutoff:** `6h 00m` (`360 min`) → `2026-12-06T16:14:34-08:00` (+15m non-compute closeout cap `16:29:34-08:00`)
-- **Elapsed / Remaining:** `~90 min` elapsed / `~270 min` remaining (`Epoch 2B: 65k Discovery, Plasticity-Disentanglement & Pre-Freeze Preparation`)
-- **Hardware & Health:** Apple M5 Pro (`18` CPU cores, `64 GiB` RAM); `0` heavy jobs running (adding `SO04_DualComp_P2`), peak RSS `295 MiB`, `0` swaps.
+- **Elapsed / Remaining:** `~135 min` (`2h 15m`) elapsed / `~225 min` (`3h 45m`) remaining (`Epoch 3: Checkpoint #1 Sealed Holdout Validation`)
+- **Hardware & Health:** Apple M5 Pro (`18` CPU cores, `64 GiB` RAM); `1` active coordinated workload (`task-307`: `ablation65k s=99704` + `holdout65k 99701..99704`), peak RSS `308 MiB`, `0` swaps.
 
 ---
 
-## 1. Epoch 2A–2B Scientific Findings (`65k` Discovery & Mechanism Disentanglement)
+## 1. Completed Sealed Holdout Evidence (Freeze `7a943128`, Fresh Untouched Roots `99701..99704`)
 
-1. **`disc65k` (`4001, 4002`, `runs/so04_disc/disc65k_seed4001.json`, `disc65k_seed4002.json`, `764.5s`, `295 MiB`):**
-   - `SO04_F12_Quiet` (`endo=0.0052`) beat `SO04_F12_DualComp` (`endo=0.0065`) on 2/2 `65k` roots:
-     - **`Aged_INTACT`:** `acc = 0.875 / 0.875` (`mean_a = +0.379`, vs `M5_REF 0.563`, `P2 0.563–0.688`, `P1 0.688–0.750`), ZERO `sens_gate` / ZERO global `x_stp`.
-     - **True Endogenous Factorial G2 (ZERO artificial boost):** `ctx = 0.500 / 0.471`, `cut = 0.062 / 0.011`, `dr = 0.9980`.
-     - **Track D (100% Full-Law `NONE` ITI):** Beat ALL 6 controls on 2/2 `65k` seeds (`4001`: `0.750` vs `sham 0.312`, `cut 0.250`, `pas 0.125`, `no_idle 0.625`; `4002`: `0.375` vs `sham 0.312`, `cut 0.125`, `pas 0.062`, `no_idle 0.250`).
-     - **100% Full-Law G4 (`NONE` ITI):** `4001` achieved `w_xz = 0.253 >> w_xw = 0.046` (`5.45×`) and `int_ua = +0.000` vs `cut = -0.335, shuf = -0.343, no_idle = -0.511`, but `no_idle` still had ITI-leaked `w_xw = 0.113–0.142`.
-2. **Mechanism Disentanglement (`screen_rinter.json` & `screen_esens2.json` — Why 100% Full-Law `NONE` ITIs Are Fundamentally Hard):**
-   - Pinpointed exact biophysical cause of `no_idle w_xw`: during 550-step `NONE` ITIs, spontaneous `X` firing leaves `e_fast[X] > 0` when `cue(W)` arrives, so novelty-gated `eta_fast` directly writes `w_xw`.
-   - Presynaptic sensory-tagged eligibility `e_sens` (`ESens_r08`) **completely eliminated `no_wxw` (`0.021–0.025`)** and boosted `G3 H_shuf` to `|D|=0.05, H_trans=2.71–3.01`, while showing a genuine timescale tradeoff with 105-step `cue(X)->cue(Y)` decay.
-3. **Competing Heteroclinic Family (`screen_f3.json`):**
-   - `F3_WLC_StrongDend` hit `Aged = 1.000/1.000` (`min = +0.013/+0.127`) and `H_trans = 1.23–1.29` (causal ablation `NoSaddleNoise` drops `H_trans` to `0.60–0.83`), confirming WLC saddle asymmetry causally drives dynamical diversity, though weaker than `F12` on `G2` and `Track D`.
-4. **High-Leverage Hypothesis Being Tested Next (`SO04_DualComp_P2`):**
-   - Decouple the two breakthroughs! Combine **exact `P2_no_bg_adapt` plasticity** (`use_nov_gate_fast = false`) + our **3 silence-zero SO-04 mechanisms** (`d_dend` + `v_vip` + slow `bg_b_base_rate = 0.0012`) to test whether ONE single intact medium simultaneously achieves:
-     - `Aged_INTACT >= 0.875` (ZERO `sens_gate`, ZERO global `x_stp`, beating `P1`!),
-     - `G4 UA >= +0.40, UB >= +0.18` (matching/beating `P2_no_bg_adapt` & `M5_REF`!),
-     - True Endogenous Factorial `G2 >= 0.45` (`>= 40×` collapse, ZERO artificial boost!),
-     - Non-cycling `Track D` (`intact >> sham`, `fmZ > faW`),
-     - `50k` uninterrupted continuity (`0` latches) + strong `50k` mature responsiveness!
+1. **Suite B (`fluid_holdout`, `27.72s`, `76 MiB`, `4/4` fresh roots `99701..99704`) — CLAIM 5 FULL PASS:**
+   - `SO04_Fluid_Unified` cleared **ALL 5 predeclared floors** (`fin=sw=dose=1` on `4/4`, `dose_ratio=0.9994..1.0017`):
+     - Isolated `Pool_B` Oja gain (`>= 3.0×`): **`5.06×, 6.06×, 4.03×, 5.53×`** (mean **`5.17×`** vs `C2_v4 2.05×`).
+     - Continuous 2500-step no-reset lifetime: **`latch=0, cutBG=0, maxDur=110–151, IntAcc_arb=1.000`** (`4/4`).
+     - Selective emergent-assembly perturbation (`M=256`): **`-16.6%, -21.8%, -31.3%, -15.3%`** (mean **`-21.25%`**) vs Sham **`-4.95%`** (`16.30pp >= 15pp`).
+     - Exact matched-dose `tf(S/F)` (`>= 5.0×`): **`92.7×, 63.7×, 356.8×, 69.2×`** (mean **`145.6×`** vs `C2_v4 1.56×`).
+     - True endogenous Fluid G2 (`>= 0.25`, `>= 100×` collapse): **`ctxDiff = 0.387, 0.292, 0.572, 0.559`** (mean **`0.452`**) → `cutBGB = 0.00024–0.00109` (**`761×, 267×, 2,375×, 2,335×` collapse** vs `C2_v4 0.6–1.0×`!).
+2. **Suite A (`long50k`, `215.47s`, `184 MiB`, `99701..99702`) — CLAIM 3 (50k) PASS:**
+   - `SO04_DualComp_P2`: `sw_ok=true`, `723/746` events, `0` latches, `0` unrecovered, `100% b_rec`, AND **`aged50k = 0.8125 / 0.9375`** (mean **`0.8750`**, `mean_a = +0.412`, `phase_4of4 = 1/3`) — crushing `SO03_P2_BGAdapt` (`0.5313`, `+0.127`). `SO03_P1_ModSTP` remains a Pareto specialist on `50k H_trans` (`0.412–0.702`) and `aged50k minA (+0.511)`.
+3. **Suite C (`ablation65k`, `99701..99703` complete; `99704` running now) — DOUBLE CAUSAL NECESSITY PROVEN:**
+   - `DCP2_intact`: `Aged = 1.000 (min +0.164), 0.812, 0.938` (mean **`0.917`, `mnA = +0.426`**); `G2 = 0.510, 0.507, 0.510` (`8.3×–11.8×` cut collapse); `G4 UB = +0.332, +0.303, +0.113` (mean **`+0.249`**).
+   - **`DCP2_no_dend`** collapses on `3/3` roots: `Aged acc 0.917 -> 0.500` (`mnA +0.426 -> +0.206`, `4of4 8 -> 0`)!
+   - **`DCP2_no_vip`** collapses on `3/3` roots: `Aged mnA +0.426 -> +0.279` (`minA` crashes to `-0.337, -0.492, -0.491`)!
+   - *Note:* `G4 UA` on `V_M, V_N` was `+0.179 / -0.172 / -0.084` while `G4 UB` was strongly positive (`+0.332 / +0.303 / +0.113`) — monitoring full 4-perm `holdout65k` (`Suite D`) closely to diagnose whether `V_M..V_P` reveals a `G4 UA` gap for Epoch 4!
 
 ---
 
-## 2. Candidate Portfolio (6 References + SO-04 Candidates)
+## 2. Active & Remaining Validation Queue
 
-| Candidate | Status | Scope / Key Discovery Evidence |
-|---|---|---|
-| `M5_REF`, `SO03_P1`, `SO03_P2`, `P2_no_bg_adapt`, `SO03_P3`, `SO03_C_Fluid` | Preserved References | Verified bit-exact in `so04_tests` (`9/9 PASS`) |
-| **`SO04_DualComp_P2`** | Integrating now (`65k` + `50k` next) | Pure P1+P2+G2+TrackD unification (`P2` plasticity + `d_dend` + `v_vip` + slow `bg_b_base_rate=0.0012`) |
-| **`SO04_F12_Quiet`** | Discovery (`65k` `4001..4002`) | Best 100% Full-Law (`NONE` ITI) specialist (`Aged=0.875`, `G2=0.47–0.50`, `65k TD` beats all 6 controls on 2/2 seeds, `5.45×` `w_xz/w_xw`) |
-| **`SO04_Fluid_Unified`** | Ready for Freeze (`4/4` disc) | Passes all 7 fluid causal criteria on `4/4` seeds (`Oja=4.96×`, `latch=0`, `IntAcc=1.000`, `Pert=-34.7%`, `tf=11–295×`, `Fluid G2=0.509`, `594–2346×` collapse) |
-| `SO04_F3_WLC` | Discovery comparator (`16k`) | Proves WLC saddle asymmetry causally boosts `H_trans` (`1.23–1.29` vs `0.60–0.83` ablated) |
-
----
-
-## 3. Immediate Next Steps & Checkpoint
-
-- **Immediate (`11:45–12:10`):** Run `disc65k` (`4001, 4002`, `--full_law_iti 0` and `1`) + `long50k` discovery (`4001`) on `SO04_DualComp_P2` (~8 min).
-- **Next (`12:15–13:45`):** Freeze Checkpoint #1 (`SO04_SPEC.md`, fresh untouched seeds `99701..99704` at `65k`/`16k`, `99701..99702` at `50k`, `99801..99802` at `256k`, disjoint `V_M..V_P` & `SetR1..R2`) and execute sealed holdouts + ablations (~60–75 min), leaving ~2h for Epoch 4 follow-up discovery/refinement + closeout!
-- **Last Safe Checkpoint:** Commit `22b928e` (pushing 1.5h snapshot now).
+- **Running now (`task-307`, ~45 min):** Suite C4 (`ablation65k s=99704`) + Suite D (`holdout65k 99701..99704`, 5 models).
+- **Next (~13:15–13:55):** Suite E (`holdout65k_fulllaw`, `--full_law_iti 1`) + Suite F (`holdout256k`, `99801..99802`).
+- **Epoch 4 (~14:00–15:40, ~100 min reserved):** Reassess Checkpoint #1 holdouts! If `holdout65k` reveals any remaining gap (e.g., `G4 UA` on Class-3 perms `V_M..V_P`, `Track D` cycling, or `SO04_F12_Quiet` 100% full-law G4), reopen discovery on exposed roots and validate Checkpoint #2 on fresh untouched roots `>= 99901`!
+- **Last Safe Checkpoint:** Freeze `7a943128` (pushing Suites A, B, C1–3 now).
 - **Resume Command:** `git checkout experiment/exp-0012-so04-integrated-medium && cat experiments/EXP-0012-regenerative-computational-media/SO04_STATUS.md`
