@@ -14,3 +14,16 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - Verified runtime hardware: Apple M5 Pro (`18` CPU cores, `64 GiB` unified RAM, Metal 4 GPU).
 - Recorded independent scientific assessment in `SO04_STATUS.md`, challenging the SO-03/PI framing of the persistence–responsiveness–consolidation tradeoff as solely an `ek==8` STP amplitude tradeoff (hypothesizing a conflation of rival preemption vs. self-refractoriness, and proposing orthogonal mismatch-gated local competition + heterogeneous fast/slow populations / dendritic cue buffering alongside hardened measurement validity).
 - Launching Epoch 0 parallel 4-worker Hydrogen medium swarm (`diag-forensics`, `lit-theorist`, `apparatus-builder`, `fluid-analyst`).
+
+---
+
+## Entry 002 — `2026-12-06T10:25-08:00` — Epoch 0 Complete (4 Root Causes Pinpointed + 9/9 Apparatus Tests PASS) -> Launching Epoch 1 Multi-Family Discovery
+- **`apparatus-builder`:** Delivered fail-closed `src/so04_apparatus.hpp` and `src/so04_tests.cpp` (`9/9 PASS`, `-Wall -Wextra -Werror`, `20/20` NaN/Inf injections caught, `m5_diff=0`, `pool_diff=0`, true endogenous factorial G2 `intact_ctx=0.515, cut_bgb_ctx=1.1e-5, deliv_diff=0`, matched-dose pulse `ratio=0.9980`, continuous boundary-spanning detector with `H_visit/H_trans/rep`).
+- **`diag-forensics` (`runs/so04_disc/forensics_epoch0.json`):**
+  1. `Aged_INTACT`: `late_arrival = 0` across all 4 models; `P1` failures (`4/4` on `4001`) are **100% self-refractoriness** (`br==k_last`, `fat_q=0.28–0.45`), while `P2` is 50% self-refractoriness + 50% rival preemption.
+  2. **100% Full-Law G4 (`NONE` ITI):** Breaks ALL 4 SO-03 models (`26–61` spontaneous ITI events overwrite `X->Y->Z` with `Z->W->X`, collapsing `P2 U_A` to `-0.011..+0.023`).
+  3. **Endogenous G2:** Natural 2-cycle priming drives `BG_B m` from `0.000` to `0.207–0.319` (`intact_ctx=0.515`), needing `Rec_B a < 0.05` settle gate for universal `cut_bgb_ctx` collapse.
+  4. **Track D:** Without `bg_b_base`, tonic `BG_B m=0.20–0.34` rotates `psi` by `+61°..+99°`, mapping `X` cue onto `b_Z` -> immediate false-alarm move to `W`.
+- **`lit-theorist` (`SO04_LITERATURE.md`):** Synthesized 4 peer-reviewed strictly local mechanism families (`M_F1_DualCompHet`, `M_F2_PredMismatchVIP`, `M_F3_WLC_Heteroclinic`, `M_F4_FluidBCM_Oja`).
+- **`fluid-analyst` (`runs/so04_disc/fluid_epoch0.json`):** Hardened `src/so04_fluid_apparatus.hpp` (`NaN` fail-closed PASS); verified `C2_v4` isolated Oja (`1.98×/1.99×` over `Oja_OFF`), continuous 2500-step no-reset lifetime (`bursts=5/5, latch=0, IntAcc_arb=1.000`), selective emergent-assembly perturbation (`PB -15.5%/-33.9%` vs Sham `+1.4%/-1.6%`), and raised matched-dose `tf(S/F)` from `2.14×/1.29×` to `4.80×/3.02×` with `SO04_NovYield_OjaDecorr`.
+- **Decision:** Launch Epoch 1 parallel discovery across `F12` (DualCompHet + PredMismatchVIP + Nov-Gated 1-Hop + slow `bg_b_base`), `F3` (WLC Heteroclinic), `Fluid M_F4`, and `so04_runner.cpp`.
