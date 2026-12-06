@@ -58,3 +58,13 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - **`SO03_C3` (`src/so03_family_c3.hpp`):** Achieved `20.3x` Oja `Pool_B` amplification over `NoPlast` and identified the uniform-BG bifurcation in unpartitioned `Pool_A`.
 - **`substrate-theorist`:** Designed Track D (zero-oracle 4-state Active Predictive Foraging closed-loop sensorimotor protocol).
 - **Decision:** Launch Phase 4 in parallel: `A4_SlowRep` (`exp-family-a`) to unify `Aged_INTACT 100%` + `U_A/U_B` via thresholded slow edge habituation `rep_e[e]`; Track D closed-loop foraging (`exp-family-b`); and `C4` subthreshold-BG clustered WTA nucleation (`exp-family-c`).
+
+---
+
+## Entry 006 — `2026-12-06T01:00-08:00` — Phase 4 Breakthrough (First Zero-Oracle Closed-Loop Grounding Track D) -> Launching Phase 5 (`A5_TwoPoolSTP` + `C5_SpatialSheet`)
+- **Track D (`src/so03_track_d.hpp`, `src/so03_screen_d.cpp`, `N=16k`, seeds `4001, 4002 × V_A..V_D`):**
+  - `A3_v2_NoSTP INTACT_SILENCE` achieved **`harvest_rate = 0.594`, `first_move_Z = 0.422`, `false_alarm_W = 0.172`, `SA_contact_energy = 96.48`**, beating all 6 matched controls (`OPEN_LOOP=0.000`, `SHAM_ACTUATOR=0.172` [`6.8x` higher `firstZ`], `CUT_A_TO_B=0.125`, `PASSIVE=0.109`, `CUT_INTER_A=0.391`, `NO_IDLE=0.422`).
+  - `M5_ref` failed Track D (`INTACT=0.266 < SHAM=0.422`, `falseW=0.422`), confirming adaptive `BG_B` baseline + consolidation is causally required for grounded predictive action.
+- **`SO03_A4_SlowRep` (`src/so03_a4_slowrep.hpp`):** Preserved full G4 `U_A=+0.554` & `U_B=+0.378` (`11.65x`) and `None200` (`+0.142`, `5.25x`), and eliminated `H_shuf` lock-in (`0.076` in `v3`), while revealing that slow `rep_e` alone lacks burst-by-burst `t_wait=0` depression.
+- **`SO03_C4` (`src/so03_family_c4.hpp`):** Mapped first-order percolation transition at `endo_bg_gain=0.34` in uniform-random `Pool_A` (Oja `Pool_B` `22.0x`), proving spatial locality (Mexican-hat sheet) is required for discrete bumps.
+- **Decision:** Launch Phase 5: `A5_TwoPoolSTP` (reserve-pool `rep_e` gating fast RRP `x_stp`) and `C5_SpatialSheet` (unpartitioned 2D torus Mexican-hat neural field).

@@ -1,9 +1,9 @@
 # EXP-0012 SO-03 — Live Scientific Status (`Adaptive Computational Ecology`)
 
-- **Last Updated:** `2026-12-06T00:53:00-08:00`
+- **Last Updated:** `2026-12-06T01:00:00-08:00`
 - **Campaign Start:** `2026-12-06T00:03:10-08:00`
 - **Soft Horizon / Hard Heavy-Execution Deadline:** `10h` (`2026-12-06T10:03:10-08:00`; +15m non-compute closeout cap `10:18:10-08:00`)
-- **Elapsed / Remaining:** `~0h 50m` / `~9h 10m`
+- **Elapsed / Remaining:** `~0h 57m` / `~9h 03m`
 - **Charter:** `olostan/SynapticContinuum#48` (PI Release `#issuecomment-7454078467`, Handoff `#issuecomment-7454057183`)
 - **Accepted Main Baseline SHA:** `8244ed964dc8a07d6c0a19ece420bf2802ceb6ca` (merged PR #47 / SO-02 Phase 1 & Phase 2)
 - **Research Branch:** `experiment/exp-0012-so03-adaptive-computational-ecology`
@@ -12,34 +12,32 @@
 ---
 
 ## Current Activity & Run State
-- **Phase:** Phase 4 — Grand-Slam Unification (`A4_SlowRep`), First Closed-Loop Sensorimotor Grounding (`Track D: Active Predictive Foraging`), and Fluid Clustered Nucleation (`C4`).
-- **Active Workers (3 parallel Hydrogen Medium):**
-  - `exp-family-a` (`SO03_A4_SlowRep`): Thresholded slow-timescale edge habituation `rep_e[e]` (`tau ~ 500–830`) + `A3_v2`'s `(nu_nov, h_bore, nu_nbr)` + `BG_B` baseline adaptation (ZERO `sens_gate`) — unifying `A3_v2`'s **100% `Aged_INTACT` (`+0.511`)** with `NoSTP`'s **`U_A_sub=+0.555` & `U_B_sub=+0.377`**!
-  - `exp-family-b` (`Track D: Active Predictive Foraging`): First zero-oracle closed-loop sensorimotor experiment (`S_A <-> Org B` effector `pos(t)` harvesting transient `Z` via offline consolidation, vs `OPEN_LOOP`, `SHAM_ACTUATOR`, `CUT_A_TO_B`, `CUT_INTER_A`, `PASSIVE`, `NO_IDLE`).
-  - `exp-family-c` (`SO03_C4`): Subthreshold warm async `BG_A` + emergent Hebbian clustered recurrence (`K_rec=64`) + broad WTA lateral inhibition (`K_inh=24`) to unlock zero-latch discrete bursts in unpartitioned `Pool_A`.
+- **Phase:** Phase 5 — Biophysical Two-Pool STP (`SO03_A5_TwoPoolSTP`) & 2D Spatial Mexican-Hat Fluid Sheet (`SO03_C5_SpatialSheet`).
+- **Active Workers (2 parallel Hydrogen Medium):**
+  - `exp-family-a` (`SO03_A5_TwoPoolSTP`): Reserve-pool (`rep_e`) gating readily-releasable-pool (`x_stp`) — strictly local two-pool STP + 3D modulation `(nu_nov, h_bore, nu_nbr)` + adaptive `BG_B` baseline (ZERO `sens_gate`) — unifying `A4`'s full G4 (`U_A=+0.554, U_B=+0.378`) with `A3`'s `100% Aged_INTACT (+0.511)`!
+  - `exp-family-c` (`SO03_C5_SpatialSheet`): Unpartitioned 2D Torus (`64×64 = 4096`) Mexican-Hat Neural Field (short-range exc `sigma_E`, longer-range inh `sigma_I`, sparse long-range plastic `K_long=16`, Oja `Pool_B`, ZERO module IDs/angles) to break `C4`'s uniform-random percolation bifurcation.
 - **Host Health & Resources:** Apple M5 Pro (`18` CPU cores, `20`-core Metal 4 GPU, `64 GiB` RAM, `448 GiB` free disk), healthy, `0` swap pressure.
 
 ---
 
-## Phase 3 Completed Breakthroughs (`N=16,384`, Seeds `4001, 4002`)
-1. **100% Arbitrary-Phase `Aged_INTACT` (`16/16`, `4/4` Phases) Without `sens_gate` + Proven Causal Ablations (`SO03_A3`, `src/so03_family_a3.hpp`):**
-   - `A3_v2_strong`: **`T1_minA = +0.511`**, **`T1_acc = 1.000`**, **`4/4 = 4.000`**, `G1_ev=31 (lat=0, H=2.89)`, `G2_int=0.504`.
-   - **All 3 local mechanisms proven causally necessary by ablation:** `NoSTP` collapses `T1_minA -> -0.484` & `H_shuf |D|=0.829`; `NoBore` collapses `T1_minA -> -0.257`; `NoNov` drops `T1_minA -> +0.097`.
-2. **FIRST POSITIVE DOWNSTREAM ORG B OFFLINE UTILITY (`U_B_sub = +0.377`!) (`A3_v2_NoSTP`):**
-   - With `BG_B` baseline adaptation + `w_drive_gain=0.58`: **`S_InUA = +0.555` (`11.65× w_xz/w_xw`) AND `S_InUB = +0.377` vs `S_CuUB = -0.172` (`+0.549` causal Org B advantage!)** — AND positive even on 100% `NONE` 200-step ITI G4 (`N_InUA=+0.189` vs `Cut=+0.008`, `Pas=-0.294`, `4.99×`)!
-   - **Key Unification Insight:** `h_bore` + `nu_nov` did NOT hurt G4 at all; only fast-depleting `x_stp` depressed sparse G4 replay! Replacing fast `x_stp` with **thresholded slow-timescale edge habituation `rep_e[e]` (`tau ~ 500–830`)** leaves sparse G4 replay undepressed (`rep_e < rep_th`) while strongly breaking repetitive locked cycles (`rep_e > rep_th`)!
-3. **`SO03_Unified_AB2` (`src/so03_unified_ab2.hpp`):** Achieved **`42.54× w_xz/w_xw`** in Std-ITI G4, `H_shuf D=+0.068 (H=2.00)`, `P1_fwd=+0.979`, `G1_6k=55 (lat=0)`, `G2_int=0.511–0.515`, `CR_minA=+0.059 (0.844)`.
-4. **`SO03_C3` (`src/so03_family_c3.hpp`):** Achieved **`20.3×` Oja `Pool_B` amplification** over `NoPlast` (`0.1239 vs 0.0061`) and diagnosed the uniform-BG bifurcation in unpartitioned `Pool_A` (motivating `C4`'s subthreshold `BG_A` + clustered WTA nucleation).
-5. **Track D Designed (`substrate-theorist`):** Complete zero-oracle 4-state Active Predictive Foraging closed-loop protocol with 6 matched controls (`OPEN_LOOP`, `SHAM_ACTUATOR`, `CUT_A_TO_B`, `CUT_INTER_A`, `PASSIVE`, `NO_IDLE`).
+## Phase 4 Completed Breakthroughs (`N=16,384`, Seeds `4001, 4002`)
+1. **FIRST ZERO-ORACLE CLOSED-LOOP SENSORIMOTOR GROUNDING (`Track D: Active Predictive Foraging`, `src/so03_track_d.hpp`):**
+   - `A3_v2_NoSTP` `INTACT_SILENCE`: **`harvest_rate = 0.594`**, **`first_move_Z = 0.422`**, **`false_alarm_W = 0.172`**, **`SA_contact_energy = 96.48`** — defeating ALL 6 matched controls:
+     - `OPEN_LOOP` (`0.000`, `+0.594`), `SHAM_ACTUATOR` (`0.172`, `firstZ=0.062`, `+0.422`, **`6.8×` higher `firstZ`**), `CUT_A_TO_B` (`0.125`, `+0.469`), `PASSIVE_ELAPSED` (`0.109`, `+0.485`), `CUT_INTER_A` (`0.391`, `+0.203`), `NO_IDLE` (`0.422`, `+0.172`).
+   - `M5_ref` **FAILS** Track D (`INTACT=0.266 < SHAM=0.422, CUT_INTER=0.312`, `falseW=0.422`) because `BG_B` drifts `+90°` during silence. Adaptive `BG_B` baseline + offline consolidation is causally necessary for grounded predictive action!
+2. **`SO03_A4_SlowRep` (`src/so03_a4_slowrep.hpp`):**
+   - Thresholded slow edge habituation `rep_e[e]` (`A4_v2_hiTh`/`A4_v4_bal`) preserved full G4 (`S_InUA=+0.477..+0.554`, `11.65×`, `S_InUB=+0.335..+0.378` vs `Cut=-0.172, Shuf=-0.094..+0.012`; 100% `NONE` 200-step ITI `N_InUA=+0.131..+0.142`, `5.25×`), while `A4_v3_strong` eliminated `H_shuf` lock-in (`Hs|D|=0.076`) and achieved `T5_minA=+0.074 (0.812)`.
+   - Identified exact unification: gate fast burst-by-burst `x_stp` by slow reserve-pool `rep_e > rep_th` (`SO03_A5_TwoPoolSTP`)!
+3. **`SO03_C4` (`src/so03_family_c4.hpp`):** Mapped sharp first-order percolation bifurcation at `endo_bg_gain = 0.34` in uniformly random `Pool_A` (while Oja `Pool_B` hit `20.0–22.0×` over `NoPlast`), proving spatial locality (2D Mexican-hat sheet, `C5`) is required for discrete bounded bumps in an unpartitioned pool.
 
 ---
 
 ## Next Decision & Rationale
-- If `A4_SlowRep` achieves the Grand Slam (simultaneous `Aged_INTACT 100%` + `U_A_sub >= +0.45` + `U_B_sub >= +0.25` + `Cross-Regime reversal` + `G3 specificity` + `G1/G2`), immediately couple it to **Track D** closed-loop foraging, promote it to `65k` + `256k` discovery & Metal GPU speed verification, run a full skeptical adversarial audit, and freeze for fresh untouched multi-root sealed holdout!
-- In parallel, advance `C4` as our Pareto non-hardwired fluid-organization track.
+- Verify `A5_TwoPoolSTP` on `16k` -> if it unifies `Aged_INTACT`, `U_A`, `U_B`, `Cross-Regime`, and `G3`, run **Track D** on `A5`, then scale to `65k` + `256k` discovery, Metal GPU acceleration, and full independent skeptical audit before freezing for fresh untouched multi-root sealed holdout!
+- Verify `C5_SpatialSheet` for zero-latch fluid bumps + fluid G3/G4 as our Pareto non-hardwired ecology candidate.
 
 ---
 
 ## Last Safe Checkpoint & Resume Procedure
-- **Last Safe Commit:** `66bc5e6` (pushing Phase 3 code + Phase 4 launch snapshot now).
+- **Last Safe Commit:** `9b2611b` (pushing Phase 4 code + Phase 5 launch snapshot now).
 - **Resume Command:** Checkout `experiment/exp-0012-so03-adaptive-computational-ecology`, inspect `SO03_STATUS.md`, `SO03_LEDGER.md`, `SO03_NAV_GRAPH.md`.
