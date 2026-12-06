@@ -1,0 +1,17 @@
+{
+  "n": 4096,
+  "num_groups": 1,
+  "all_passed": true,
+  "passed": 7,
+  "total": 7,
+  "elapsed_ms": 714.45,
+  "tests": [
+    {"name": "T1_ZeroLeakageAudit", "passed": true, "elapsed_ms": 0.40, "detail": "ext_to_B=0 ext_to_E=0 S_A_to_E=0 S_A_to_B=0 A_to_B=0 A_to_E=1928 E_to_B=2892 inter_A=2892 port_ok=1 w_init_ok=1"},
+    {"name": "T2_ExactShamClone", "passed": true, "elapsed_ms": 40.79, "detail": "max_abs_diff=0 step_count=150"},
+    {"name": "T3_ZeroSensoryWritesInSilence", "passed": true, "elapsed_ms": 24.57, "detail": "sensory_writes=0 ctx_writes=0 max_sa_act=0"},
+    {"name": "T4_MatchedExternalDose4Way", "passed": true, "elapsed_ms": 10.09, "detail": "doses=[50.399998,50.399998,50.399998,50.399998] rel_diff=0.000000"},
+    {"name": "T5_CutBGCollapsesEndo", "passed": true, "elapsed_ms": 136.35, "detail": "intact_peak_a=0.514889 cut_peak_a=0.000000"},
+    {"name": "T6_FiniteBounded", "passed": true, "elapsed_ms": 48.32, "detail": "400 steps finite and bounded"},
+    {"name": "T7_CutInterABlocksChaining", "passed": true, "elapsed_ms": 453.94, "detail": "tr=(0.5152,0.5155) w01=0.7310 intact_a0=0.5152 intact_a1=0.5157 cut_a0=0.5152 cut_a1=0.0056"}
+  ]
+}
