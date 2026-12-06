@@ -84,3 +84,11 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - **`SO03_A6_VIPDisinh` (`src/so03_a6_vip.hpp`):** `A6_v3_ltd` eliminated `H_shuf` lock-in (`Hs|D|=0.037`) and hit `T5_S2=-0.986`, `S_InUB=+0.193`; `A6_v4_A5VIP` hit `T1_minA=+0.005 (87.5%)`.
 - **`Track C-Hybrid` (`src/so03_hybrid_oja_b.hpp`):** Self-organizing Oja `Pool_B` (zero `B0..B3` IDs / `b_base_ang`) hit `AccB=1.000`, `2.54–3.7x` Oja gain, `3,409x tf(S/F)`, and `U_B=+0.0692` vs `-0.0749` on `4002`.
 - **Decision:** Advance to Phase 7: build unified reusable `src/so03_apparatus.hpp` + `src/so03_tests.cpp` + `src/so03_runner.cpp` + `src/so03_fluid_runner.cpp` + `src/so03_metal_verify.mm`, followed by independent pre-freeze skeptical audit and fresh untouched sealed holdouts (`65k × 4`, `256k × 2`, `50k × 2`, `ablation65k × 4`, `fluid × 4`).
+
+---
+
+## Entry 009 — `2026-12-06T01:49-08:00` — Pre-Freeze Audit GO & Candidate Freeze Prior to Fresh Sealed Holdouts
+- Built unified `src/so03_apparatus.hpp`, `src/so03_tests.cpp` (`8/8 PASS`), `src/so03_runner.cpp`, `src/so03_fluid_runner.cpp`, and `src/so03_metal_verify.mm`.
+- Metal 4 GPU (`MTLMathModeSafe`): `5.96e-08` 1-step parity at `65k`/`262k`, `2.78x` (`8,431 steps/s`) at `65k`, `3.02x` (`2,194 steps/s`) at `262k`, `50k` uninterrupted silent steps in `6.37s` (`677` events, `0` latched, `0` NaNs, `W0..W4=[98,145,145,144,145]`).
+- Independent Pre-Freeze Audit (`diag-auditor`) caught 5 blockers & 3 warnings; all resolved and re-verified on `disc_65k_seed4001.json` (`SO03_P2_BGAdapt`: `G4 UA=+0.819, UB=+0.539 [vs M5 -0.343], 11.60x, shufR=0.976`, `TD int=0.500 vs sham=0.250`, `sw_ok=true`, `G0 minA=0.502..0.510`). Verdict: **GO**.
+- Committed predeclared `SO03_SPEC.md` and frozen candidate SHA prior to touching any holdout root (`99501..99504`, `99601..99602`).
