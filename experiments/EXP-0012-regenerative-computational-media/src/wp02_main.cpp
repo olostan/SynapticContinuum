@@ -14,336 +14,674 @@ using namespace exp0012;
 
 namespace {
 
-// Evaluate a frozen nearest-centroid 3-class decoder fit STRICTLY on discovery roots
-// and tested WITHOUT refitting on genuinely fresh held-out roots!
+// Discovery-normalized frozen 3-class decoder (PI #2):
+// Computes feature mean/std STRICTLY on discovery roots, normalizes, fits:
+//   (1) Frozen normalized nearest-centroid on 21-dim regional features
+//   (2) Frozen normalized nearest-centroid on 4-dim aggregate features
+//   (3) Frozen L2-regularized linear (ridge-like) classifier on 4-dim aggregate features
 struct DecoderReport {
     double reg_acc = 0.0;
-    double agg_acc = 0.0;
+    double agg_cent_acc = 0.0;
+    double agg_lin_acc = 0.0;
     int confusion[3][3] = {};
+    int n_eval_trials = 0;
 };
 
-DecoderReport eval_frozen_3class_decoder(const std::vector<Wp02EvalResult>& disc_roots,
-                                         const std::vector<Wp02EvalResult>& hold_roots) {
+DecoderReport eval_frozen_decoders(const std::vector<Wp02EvalResult>& disc_roots,
+                                   const std::vector<Wp02EvalResult>& hold_roots,
+                                   int horizon_idx = 0) {
     DecoderReport rep;
-    std::array<double, 21> reg_cent[3] = {};
-    std::array<double, 4> agg_cent[3] = {};
+    std::array<double, 21> r_mu{}, r_sd{}, r_cent[3]{};
+    std::array<double, 4> a_mu{}, a_sd{}, a_cent[3]{};
+
+    int n_disc = 0;
     for (const auto& r : disc_roots) {
+        if (!r.finite_ok || !r.all_dose_balanced) continue;
         for (int c = 0; c < 3; ++c) {
-            for (size_t k = 0; k < 21; ++k) reg_cent[c][k] += r.f_cls[c].reg[k] / disc_roots.size();
-            for (size_t k = 0; k < 4; ++k)  agg_cent[c][k] += r.f_cls[c].agg[k] / disc_roots.size();
+            for (size_t k = 0; k < 21; ++k) r_mu[k] += r.f_h[horizon_idx][c].reg[k];
+            for (size_t k = 0; k < 4; ++k)  a_mu[k] += r.f_h[horizon_idx][c].agg[k];
+            ++n_disc;
         }
     }
-    int reg_ok = 0, agg_ok = 0, tot = 0;
-    for (const auto& r : hold_roots) {
+    if (n_disc == 0) return rep;
+    for (size_t k = 0; k < 21; ++k) r_mu[k] /= n_disc;
+    for (size_t k = 0; k < 4; ++k)  a_mu[k] /= n_disc;
+
+    for (const auto& r : disc_roots) {
+        if (!r.finite_ok || !r.all_dose_balanced) continue;
         for (int c = 0; c < 3; ++c) {
-            int pr = 0, pa = 0;
-            double br = 1e9, ba = 1e9;
+            for (size_t k = 0; k < 21; ++k) { double d = r.f_h[horizon_idx][c].reg[k] - r_mu[k]; r_sd[k] += d * d; }
+            for (size_t k = 0; k < 4; ++k)  { double d = r.f_h[horizon_idx][c].agg[k] - a_mu[k]; a_sd[k] += d * d; }
+        }
+    }
+    for (size_t k = 0; k < 21; ++k) r_sd[k] = std::sqrt(r_sd[k] / n_disc + 1e-6);
+    for (size_t k = 0; k < 4; ++k)  a_sd[k] = std::sqrt(a_sd[k] / n_disc + 1e-6);
+
+    int cls_cnt = 0;
+    for (const auto& r : disc_roots) {
+        if (!r.finite_ok || !r.all_dose_balanced) continue;
+        for (int c = 0; c < 3; ++c) {
+            for (size_t k = 0; k < 21; ++k) r_cent[c][k] += (r.f_h[horizon_idx][c].reg[k] - r_mu[k]) / r_sd[k];
+            for (size_t k = 0; k < 4; ++k)  a_cent[c][k] += (r.f_h[horizon_idx][c].agg[k] - a_mu[k]) / a_sd[k];
+        }
+        ++cls_cnt;
+    }
+    for (int c = 0; c < 3; ++c) {
+        for (size_t k = 0; k < 21; ++k) r_cent[c][k] /= cls_cnt;
+        for (size_t k = 0; k < 4; ++k)  a_cent[c][k] /= cls_cnt;
+    }
+
+    // Fit simple L2-regularized linear softmax/MSE weights on normalized 4-dim agg features (gradient descent on discovery only)
+    double W[3][5] = {}; // 4 features + bias
+    for (int ep = 0; ep < 120; ++ep) {
+        double gW[3][5] = {};
+        for (const auto& r : disc_roots) {
+            if (!r.finite_ok || !r.all_dose_balanced) continue;
+            for (int c = 0; c < 3; ++c) {
+                double x[5] = {
+                    (r.f_h[horizon_idx][c].agg[0] - a_mu[0]) / a_sd[0],
+                    (r.f_h[horizon_idx][c].agg[1] - a_mu[1]) / a_sd[1],
+                    (r.f_h[horizon_idx][c].agg[2] - a_mu[2]) / a_sd[2],
+                    (r.f_h[horizon_idx][c].agg[3] - a_mu[3]) / a_sd[3],
+                    1.0
+                };
+                for (int k = 0; k < 3; ++k) {
+                    double pred = 0.0;
+                    for (int j = 0; j < 5; ++j) pred += W[k][j] * x[j];
+                    double err = pred - (k == c ? 1.0 : 0.0);
+                    for (int j = 0; j < 5; ++j) gW[k][j] += err * x[j];
+                }
+            }
+        }
+        for (int k = 0; k < 3; ++k)
+            for (int j = 0; j < 5; ++j)
+                W[k][j] -= 0.05 * (gW[k][j] / n_disc + 0.05 * W[k][j]);
+    }
+
+    int reg_ok = 0, agg_c_ok = 0, agg_l_ok = 0;
+    for (const auto& r : hold_roots) {
+        if (!r.finite_ok || !r.all_dose_balanced) continue;
+        for (int c = 0; c < 3; ++c) {
+            std::array<double, 21> xr{};
+            std::array<double, 4> xa{};
+            for (size_t k = 0; k < 21; ++k) xr[k] = (r.f_h[horizon_idx][c].reg[k] - r_mu[k]) / r_sd[k];
+            for (size_t k = 0; k < 4; ++k)  xa[k] = (r.f_h[horizon_idx][c].agg[k] - a_mu[k]) / a_sd[k];
+
+            int pr = 0, pac = 0, pal = 0;
+            double br = 1e9, bac = 1e9, bal_sc = -1e9;
             for (int k = 0; k < 3; ++k) {
-                double dr = feat_dist(r.f_cls[c].reg, reg_cent[k]);
-                double da = feat_dist(r.f_cls[c].agg, agg_cent[k]);
+                double dr = feat_dist(xr, r_cent[k]);
+                double da = feat_dist(xa, a_cent[k]);
+                double lin = W[k][4] + W[k][0]*xa[0] + W[k][1]*xa[1] + W[k][2]*xa[2] + W[k][3]*xa[3];
                 if (dr < br) { br = dr; pr = k; }
-                if (da < ba) { ba = da; pa = k; }
+                if (da < bac) { bac = da; pac = k; }
+                if (lin > bal_sc) { bal_sc = lin; pal = k; }
             }
             rep.confusion[c][pr]++;
             if (pr == c) ++reg_ok;
-            if (pa == c) ++agg_ok;
-            ++tot;
+            if (pac == c) ++agg_c_ok;
+            if (pal == c) ++agg_l_ok;
+            ++rep.n_eval_trials;
         }
     }
-    rep.reg_acc = tot > 0 ? static_cast<double>(reg_ok) / tot : 0.0;
-    rep.agg_acc = tot > 0 ? static_cast<double>(agg_ok) / tot : 0.0;
+    if (rep.n_eval_trials > 0) {
+        rep.reg_acc = static_cast<double>(reg_ok) / rep.n_eval_trials;
+        rep.agg_cent_acc = static_cast<double>(agg_c_ok) / rep.n_eval_trials;
+        rep.agg_lin_acc = static_cast<double>(agg_l_ok) / rep.n_eval_trials;
+    }
     return rep;
 }
 
-// Evaluate an F6 bank strictly frozen (F6a_FROZEN_MIX) on the 3-class common-final-pulse protocol
-struct F6Wp02Eval {
+// ============================================================================
+// Genuine Robust F6 Evaluation (PI #4):
+// - Common init/ports across candidates (no lucky seed drift!)
+// - All 3 classes + ALL 3 class jitters + 2 distinct nuisances (NUIS_ALT_PORT & NUIS_TEMP_POL) + NO_CUE
+// - Explicit finite + all-branch dose balance + occupancy gate + long-horizon (t+24 & t+60)
+// ============================================================================
+struct F6RobustEval {
+    bool finite_ok = true;
+    bool all_dose_balanced = false;
     double act = 0.0;
-    bool dose_balanced = false;
-    double between_dist = 0.0;
-    double jitter_dist = 0.0;
-    double nuisance_dist = 0.0;
-    double robust_margin = 0.0;
+    double btw_24 = 0.0, max_jit_24 = 0.0, max_nuis_24 = 0.0, margin_24 = -1.0;
+    double btw_60 = 0.0, margin_60 = -1.0;
+    double gmean_diff_24 = 0.0;
+    uint64_t vm_ops = 0;
     double wall_sec = 0.0;
 };
 
-F6Wp02Eval eval_f6_wp02_frozen(const CSRGraph& g, const std::vector<Program>& bank,
-                               uint32_t warm_steps, uint64_t seed, uint32_t num_threads) {
+F6RobustEval eval_f6_robust(const CSRGraph& g, const std::vector<Program>& bank,
+                            uint32_t warm_steps, uint64_t fixed_init_seed, uint32_t num_threads,
+                            bool eval_h60 = false, Watchdog* wd = nullptr) {
     double t0 = now_sec();
-    F6Wp02Eval out;
+    F6RobustEval out;
     F6State base;
-    init_f6_state(base, g.N, F6Arm::F6a_FROZEN_MIX, seed, &bank);
+    init_f6_state(base, g.N, F6Arm::F6a_FROZEN_MIX, fixed_init_seed, &bank);
     F6Metrics dm;
     for (uint32_t t = 0; t < warm_steps; ++t) {
-        step_f6_one(g, base, F6Arm::F6a_FROZEN_MIX, t, num_threads, dm, nullptr, true);
+        if (!step_f6_one(g, base, F6Arm::F6a_FROZEN_MIX, t, num_threads, dm, nullptr, true)) {
+            out.finite_ok = false; return out;
+        }
     }
     uint32_t ac = 0;
     for (float v : base.a) if (std::abs(v) > 0.10f) ++ac;
     out.act = static_cast<double>(ac) / g.N;
 
-    PortMasks pm = build_port_masks(g.N, seed ^ 0xCAFEULL);
-    int codes[6] = {0, 1, 2, 3, 4, -1};
-    std::vector<float> snap[6];
-    double doses[5] = {};
+    PortMasks pm = build_port_masks(g.N, fixed_init_seed ^ 0xCAFEULL);
+    uint32_t end_t = eval_h60 ? 68u : 32u;
+    std::vector<float> s24[9], s60[9];
+    double doses[8] = {};
 
-    for (int ci = 0; ci < 6; ++ci) {
+    for (int br = 0; br < 9; ++br) {
         F6State cur = base;
         double dtot = 0.0;
-        for (uint32_t t = 0; t <= 32; ++t) {
-            bool fire = (codes[ci] == 0 && (t == 7 || t == 8)) ||
-                        (codes[ci] == 1 && (t == 4 || t == 8)) ||
-                        (codes[ci] == 2 && (t == 0 || t == 8)) ||
-                        (codes[ci] == 3 && (t == 6 || t == 8)) ||
-                        (codes[ci] == 4 && (t == 4 || t == 8));
+        for (uint32_t t = 0; t <= end_t; ++t) {
+            if (wd && (t % 20 == 0) && !wd->check()) { out.finite_ok = false; return out; }
+            bool fire = (br == 0 && (t == 7 || t == 8)) || (br == 1 && (t == 4 || t == 8)) ||
+                        (br == 2 && (t == 0 || t == 8)) || (br == 3 && (t == 6 || t == 8)) ||
+                        (br == 4 && (t == 5 || t == 8)) || (br == 5 && (t == 1 || t == 8)) ||
+                        (br == 6 && (t == 4 || t == 8)) || (br == 7 && (t == 4 || t == 8));
             if (fire) {
                 for (size_t k = 0; k < pm.port_in.size(); ++k) {
                     uint32_t idx = pm.port_in[k];
-                    float sgn = (codes[ci] == 4 && (k % 2 == 1)) ? -1.0f : 1.0f;
+                    float sgn = 1.0f;
+                    if (br == 6 && (k % 2 == 1)) sgn = -1.0f;
+                    else if (br == 7 && t == 8) sgn = -1.0f;
                     float b = cur.a[idx];
                     cur.a[idx] = std::clamp(cur.a[idx] + sgn * 0.28f, -1.0f, 1.0f);
                     dtot += std::abs(cur.a[idx] - b);
                 }
             }
             if (t == 32) {
-                snap[ci].resize(pm.port_out.size());
-                for (size_t k = 0; k < pm.port_out.size(); ++k) snap[ci][k] = cur.a[pm.port_out[k]];
-            } else {
-                step_f6_one(g, cur, F6Arm::F6a_FROZEN_MIX, t, num_threads, dm, nullptr, true);
+                s24[br].resize(pm.port_out.size());
+                for (size_t k = 0; k < pm.port_out.size(); ++k) s24[br][k] = cur.a[pm.port_out[k]];
+            }
+            if (eval_h60 && t == 68) {
+                s60[br].resize(pm.port_out.size());
+                for (size_t k = 0; k < pm.port_out.size(); ++k) s60[br][k] = cur.a[pm.port_out[k]];
+            }
+            if (t < end_t) {
+                if (!step_f6_one(g, cur, F6Arm::F6a_FROZEN_MIX, t, num_threads, dm, nullptr, true)) {
+                    out.finite_ok = false; return out;
+                }
             }
         }
-        if (ci < 5) doses[ci] = dtot;
+        if (br < 8) doses[br] = dtot;
     }
 
     auto rms = [](const std::vector<float>& x, const std::vector<float>& y) {
         double s = 0; for (size_t i = 0; i < x.size(); ++i) { double d = x[i] - y[i]; s += d * d; }
         return x.empty() ? 0.0 : std::sqrt(s / x.size());
     };
-    double dmin = std::min({doses[0], doses[1], doses[2]});
-    double dmax = std::max({doses[0], doses[1], doses[2]});
-    out.dose_balanced = ((dmax - dmin) / std::max(1e-6, 0.5 * (dmax + dmin)) <= kDoseRelTolerance) && (dmin > 1e-4);
-    out.between_dist = std::min({rms(snap[0], snap[1]), rms(snap[0], snap[2]), rms(snap[1], snap[2])});
-    out.jitter_dist = rms(snap[0], snap[3]);
-    out.nuisance_dist = rms(snap[4], snap[5]);
-    out.robust_margin = out.between_dist - std::max(out.jitter_dist, out.nuisance_dist);
+    auto mean_v = [](const std::vector<float>& x) {
+        double s = 0; for (float v : x) s += v; return x.empty() ? 0.0 : s / x.size();
+    };
+
+    double dmin = doses[0], dmax = doses[0];
+    for (int b = 1; b < 8; ++b) { dmin = std::min(dmin, doses[b]); dmax = std::max(dmax, doses[b]); }
+    out.all_dose_balanced = ((dmax - dmin) / std::max(1e-6, 0.5 * (dmax + dmin)) <= kDoseRelTolerance) && (dmin > 1e-4);
+
+    out.btw_24 = std::min({rms(s24[0], s24[1]), rms(s24[0], s24[2]), rms(s24[1], s24[2])});
+    out.max_jit_24 = std::max({rms(s24[0], s24[3]), rms(s24[1], s24[4]), rms(s24[2], s24[5])});
+    out.max_nuis_24 = std::max(rms(s24[6], s24[8]), rms(s24[7], s24[8]));
+    out.margin_24 = out.btw_24 - std::max(out.max_jit_24, out.max_nuis_24);
+    out.gmean_diff_24 = std::max({std::abs(mean_v(s24[0]) - mean_v(s24[1])),
+                                  std::abs(mean_v(s24[0]) - mean_v(s24[2])),
+                                  std::abs(mean_v(s24[1]) - mean_v(s24[2]))});
+    if (eval_h60) {
+        out.btw_60 = std::min({rms(s60[0], s60[1]), rms(s60[0], s60[2]), rms(s60[1], s60[2])});
+        double j60 = std::max({rms(s60[0], s60[3]), rms(s60[1], s60[4]), rms(s60[2], s60[5])});
+        double n60 = std::max(rms(s60[6], s60[8]), rms(s60[7], s60[8]));
+        out.margin_60 = out.btw_60 - std::max(j60, n60);
+    }
+    out.vm_ops = dm.effective_vm_ops;
     out.wall_sec = now_sec() - t0;
     return out;
+}
+
+// ============================================================================
+// WP02 Regression & Release-Gate Test Suite (PI #5)
+// ============================================================================
+int run_wp02_tests(uint32_t num_threads, const std::string& out_json) {
+    std::cout << "=== EXP-0012 WP02 Release-Gate Regression Suite ===\n";
+    int pass_cnt = 0, fail_cnt = 0;
+    std::vector<std::string> jrows;
+    auto check = [&](const std::string& name, bool ok, const std::string& detail) {
+        if (ok) ++pass_cnt; else ++fail_cnt;
+        std::cout << "[" << std::left << std::setw(28) << name << "] " << (ok ? "PASS" : "FAIL") << " | " << detail << "\n";
+        jrows.push_back("    {\"name\":\"" + name + "\",\"pass\":" + (ok ? "true" : "false") + ",\"detail\":\"" + json_escape(detail) + "\"}");
+    };
+
+    // 1. Persisted Wave 1 F6 bytecode loader + exact hash
+    std::vector<Program> w1_bank; uint64_t w1_hash = 0;
+    bool b_ok = load_f6_bank_json("runs/wave1_closeout/f6_frozen_bank.json", w1_bank, w1_hash);
+    check("F6_BankLoader_ExactHash", b_ok && w1_hash == 4840355618860697114ULL,
+          "progs=" + std::to_string(w1_bank.size()) + " hash=" + std::to_string(w1_hash));
+
+    // 2. C1 common-time all-9-branch dose balance + 2x2 factorial history & sham == 0
+    Wp02Params lp;
+    auto r_intact = run_wp02_eval(8192, 8, 16, Wp02Arm::C1_REF_COUPLED, lp, 0.0f, 1001, num_threads, PostWarmCut::NONE, 120);
+    check("C1_AllBranch_Dose_Finite", r_intact.finite_ok && r_intact.all_dose_balanced && r_intact.pre_bg_act > 0.30,
+          "bg=" + json_num(r_intact.pre_bg_act) + " max_dose_diff=" + json_num(r_intact.max_all_branch_dose_diff));
+    check("C1_History2x2_ShamZero", r_intact.hist_2x2_sham == 0.0 && r_intact.hist_2x2_all > 1e-4,
+          "2x2_all=" + json_num(r_intact.hist_2x2_all) + " 2x2_bg=" + json_num(r_intact.hist_2x2_bg) + " sham=" + json_num(r_intact.hist_2x2_sham));
+
+    // 3. Post-warm directional cuts (CUT_BG_TO_REC, CUT_REC_TO_BG, CUT_BOTH, STATIC_BG_GAIN)
+    auto r_cut_both = run_wp02_eval(8192, 8, 16, Wp02Arm::C1_REF_COUPLED, lp, 0.0f, 1001, num_threads, PostWarmCut::CUT_BOTH, 120);
+    auto r_cut_r2b  = run_wp02_eval(8192, 8, 16, Wp02Arm::C1_REF_COUPLED, lp, 0.0f, 1001, num_threads, PostWarmCut::CUT_REC_TO_BG, 120);
+    auto r_static   = run_wp02_eval(8192, 8, 16, Wp02Arm::C1_REF_COUPLED, lp, 0.0f, 1001, num_threads, PostWarmCut::STATIC_BG_GAIN, 120);
+    check("C1_PostWarm_DirectionalCuts",
+          r_cut_both.hist_2x2_bg < 1e-6 && r_cut_r2b.hist_2x2_bg < 1e-6 && r_static.finite_ok,
+          "intact_bg=" + json_num(r_intact.hist_2x2_bg) + " cut_both_bg=" + json_num(r_cut_both.hist_2x2_bg) +
+          " cut_r2b_bg=" + json_num(r_cut_r2b.hist_2x2_bg) + " static_bg=" + json_num(r_static.hist_2x2_bg));
+
+    // 4. Endpoint-only rewiring preserves edge_kind counts; role swap preserves exact role counts
+    auto g_ref = build_wp02_graph(4096, 8, 16, Wp02Arm::C1_REF_COUPLED, 0.0f, 1001);
+    auto g_ep  = build_wp02_graph(4096, 8, 16, Wp02Arm::C1_ENDPOINT_REWIRE_NULL, 0.0f, 1001);
+    auto g_rs  = build_wp02_graph(4096, 8, 16, Wp02Arm::C3_ROLE_ONLY, 0.25f, 1001);
+    int ek_ref[5] = {}, ek_ep[5] = {}, rl_ref[8] = {}, rl_rs[8] = {};
+    for (int8_t ek : g_ref.edge_kind) ek_ref[ek]++;
+    for (int8_t ek : g_ep.edge_kind)  ek_ep[ek]++;
+    for (uint8_t r : g_ref.role) rl_ref[r]++;
+    for (uint8_t r : g_rs.role)  rl_rs[r]++;
+    bool ek_same = true, rl_same = true;
+    for (int k = 0; k < 5; ++k) if (ek_ref[k] != ek_ep[k]) ek_same = false;
+    for (int k = 0; k < 8; ++k) if (rl_ref[k] != rl_rs[k]) rl_same = false;
+    check("C3_EndpointRewire_PreservesEK", ek_same && g_ep.realized_bridge_rewire_frac > 0.9,
+          "rewire_frac=" + json_num(g_ep.realized_bridge_rewire_frac));
+    check("C3_RoleSwap_PreservesCounts", rl_same && g_rs.realized_role_swap_frac > 0.10,
+          "realized_swap_frac=" + json_num(g_rs.realized_role_swap_frac));
+
+    // 5. M=32 shared stimulation stimulates all 4 groups equally (constant 1/32 total node fraction, 128 per group)
+    auto g_m32 = build_wp02_graph(16384, 32, 16, Wp02Arm::C1_REF_COUPLED, 0.0f, 1001);
+    int grp_hits[4] = {};
+    for (uint32_t u : g_m32.port_in) { uint32_t gr = g_m32.mod_id[u] / 8; if (gr < 4) grp_hits[gr]++; }
+    bool all4 = (grp_hits[0] > 0 && grp_hits[1] > 0 && grp_hits[2] > 0 && grp_hits[3] > 0);
+    check("M32_SharedInput_MultiGroup", all4 && g_m32.port_in.size() == 512,
+          "port_in=" + std::to_string(g_m32.port_in.size()) + " per_group=" +
+          std::to_string(grp_hits[0]) + "/" + std::to_string(grp_hits[1]) + "/" +
+          std::to_string(grp_hits[2]) + "/" + std::to_string(grp_hits[3]));
+
+    // 6. Cooperative wall-cap watchdog aborts cleanly
+    Watchdog wd; wd.start_sec = now_sec(); wd.deadline_sec = wd.start_sec - 1.0;
+    auto r_wd = run_wp02_eval(4096, 8, 16, Wp02Arm::C1_REF_COUPLED, lp, 0.0f, 1001, num_threads, PostWarmCut::NONE, 120, &wd);
+    check("Watchdog_CooperativeAbort", r_wd.aborted_watchdog && r_wd.exit_reason == "WALL_CAP_ABORT",
+          "exit=" + r_wd.exit_reason);
+
+    if (!out_json.empty()) {
+        std::ofstream ofs(out_json);
+        ofs << "{\n  \"total\": " << (pass_cnt + fail_cnt) << ",\n  \"passed\": " << pass_cnt
+            << ",\n  \"failed\": " << fail_cnt << ",\n  \"tests\": [\n";
+        for (size_t i = 0; i < jrows.size(); ++i) ofs << jrows[i] << (i + 1 < jrows.size() ? ",\n" : "\n");
+        ofs << "  ]\n}\n";
+    }
+    std::cout << "=== WP02 Tests: " << pass_cnt << "/" << (pass_cnt + fail_cnt) << " PASS ===\n";
+    return fail_cnt == 0 ? 0 : 1;
+}
+
+// ============================================================================
+// WP02 Adaptive Stage 1-4 Campaign Runner (45 min nominal / 60 min hard cap)
+// ============================================================================
+int run_wp02_campaign(uint32_t num_threads, double nominal_wall, double hard_wall,
+                      double rss_cap_gib, const std::string& out_dir, const std::string& trace_path) {
+    double t_start = now_sec();
+    auto mem0 = query_memory();
+    Watchdog wd;
+    wd.start_sec = t_start;
+    wd.deadline_sec = t_start + hard_wall;
+    wd.rss_cap_bytes = static_cast<uint64_t>(rss_cap_gib * 1024.0 * 1024.0 * 1024.0);
+    wd.baseline_swap_bytes = mem0.swap_used_bytes;
+
+    const double d_s1 = t_start + nominal_wall * 0.22;
+    const double d_s2 = t_start + nominal_wall * 0.62;
+    const double d_s3 = t_start + nominal_wall * 0.84;
+    const double d_s4 = t_start + nominal_wall * 1.00;
+
+    std::ofstream trace(trace_path);
+    if (!trace) { std::cerr << "Cannot open trace: " << trace_path << "\n"; return 1; }
+
+    uint64_t row_id = 0;
+    auto emit_wp02_row = [&](const std::string& stage, const std::string& arm_label, uint32_t N, uint32_t M,
+                             float rho, PostWarmCut cut, uint64_t seed, const Wp02EvalResult& r) {
+        auto m = query_memory();
+        trace << "{\"row_id\":" << (++row_id) << ",\"stage\":\"" << stage << "\",\"arm\":\"" << arm_label
+              << "\",\"N\":" << N << ",\"M\":" << M << ",\"rho\":" << json_num(rho)
+              << ",\"cut\":\"" << post_warm_cut_name(cut) << "\",\"seed\":" << seed
+              << ",\"finite\":" << (r.finite_ok ? "true" : "false")
+              << ",\"dose_bal\":" << (r.all_dose_balanced ? "true" : "false")
+              << ",\"max_dose_diff\":" << json_num(r.max_all_branch_dose_diff)
+              << ",\"bg_act\":" << json_num(r.pre_bg_act) << ",\"bg_delta\":" << json_num(r.pre_bg_delta)
+              << ",\"btw30\":" << json_num(r.btw_30) << ",\"jit30\":" << json_num(r.max_jit_30)
+              << ",\"nuis30\":" << json_num(r.max_nuis_30) << ",\"mar30\":" << json_num(r.margin_30)
+              << ",\"btw60\":" << json_num(r.btw_60) << ",\"mar60\":" << json_num(r.margin_60)
+              << ",\"btw120\":" << json_num(r.btw_120) << ",\"btw240\":" << json_num(r.btw_240)
+              << ",\"hist_2x2_all\":" << json_num(r.hist_2x2_all) << ",\"hist_2x2_bg\":" << json_num(r.hist_2x2_bg)
+              << ",\"hist_sham\":" << json_num(r.hist_2x2_sham)
+              << ",\"role_swap\":" << json_num(r.realized_role_swap)
+              << ",\"bridge_rewire\":" << json_num(r.realized_bridge_rewire)
+              << ",\"wall_sec\":" << json_num(r.wall_sec)
+              << ",\"rss_mib\":" << json_num(m.current_rss_bytes / (1024.0 * 1024.0))
+              << ",\"swap_delta_mib\":" << json_num(wd.swap_delta_mib()) << "}\n";
+        trace.flush();
+    };
+
+    std::cout << "=== EXP-0012 WP02 Adaptive Campaign (nominal=" << nominal_wall << "s hard=" << hard_wall << "s) ===\n";
+
+    // ========================================================================
+    // STAGE 1: Adaptive Reference Calibration (C1) + Post-Warm Directional Cuts + C2a/C2b
+    // ========================================================================
+    Wp02Params best_lp;
+    double best_s1_obj = -1e9;
+    std::vector<uint64_t> disc_seeds = {2001, 2002, 2003};
+    Rng s1_rng(20260201ULL);
+
+    for (int iter = 0; iter < 18 && now_sec() < d_s1 && wd.check(); ++iter) {
+        Wp02Params cand = best_lp;
+        if (iter > 0) {
+            cand.rec_gain    = std::clamp(cand.rec_gain * s1_rng.uniform_f(0.82f, 1.22f), 1.40f, 3.20f);
+            cand.rec_inh     = std::clamp(cand.rec_inh * s1_rng.uniform_f(0.80f, 1.25f), 0.30f, 1.10f);
+            cand.lat_inh     = std::clamp(cand.lat_inh * s1_rng.uniform_f(0.80f, 1.25f), 0.50f, 2.20f);
+            cand.div_norm    = std::clamp(cand.div_norm * s1_rng.uniform_f(0.80f, 1.25f), 0.80f, 3.00f);
+            cand.coinc_scale = std::clamp(cand.coinc_scale * s1_rng.uniform_f(0.80f, 1.25f), 0.50f, 2.00f);
+        }
+        auto r1 = run_wp02_eval(16384, 8, 16, Wp02Arm::C1_REF_COUPLED, cand, 0.0f, 2001, num_threads, PostWarmCut::NONE, 120, &wd);
+        auto r2 = run_wp02_eval(16384, 8, 16, Wp02Arm::C1_REF_COUPLED, cand, 0.0f, 2002, num_threads, PostWarmCut::NONE, 120, &wd);
+        emit_wp02_row("S1_CALIB", "C1_REF_COUPLED", 16384, 8, 0.0f, PostWarmCut::NONE, 2001, r1);
+        double obj = (r1.finite_ok && r2.finite_ok && r1.all_dose_balanced && r2.all_dose_balanced && r1.pre_bg_act > 0.30)
+                         ? (0.5 * (r1.margin_30 + r2.margin_30) + 0.5 * (r1.margin_60 + r2.margin_60) + 0.5 * (r1.hist_2x2_bg + r2.hist_2x2_bg))
+                         : -10.0;
+        if (obj > best_s1_obj) { best_s1_obj = obj; best_lp = cand; }
+    }
+    std::cout << "  [S1 Calib] best_obj=" << std::fixed << std::setprecision(4) << best_s1_obj
+              << " rec_gain=" << best_lp.rec_gain << " div_norm=" << best_lp.div_norm
+              << " lat_inh=" << best_lp.lat_inh << " coinc_scale=" << best_lp.coinc_scale << "\n";
+
+    // Stage 1 Directional Post-Warm Cuts & Baselines at N=65,536 (discovery roots 2001..2003)
+    for (PostWarmCut cut : {PostWarmCut::NONE, PostWarmCut::CUT_BG_TO_REC, PostWarmCut::CUT_REC_TO_BG,
+                            PostWarmCut::CUT_BOTH, PostWarmCut::STATIC_BG_GAIN,
+                            PostWarmCut::ARCH_ABLATION_R0, PostWarmCut::ARCH_ABLATION_R1}) {
+        if (now_sec() >= d_s1 || !wd.check()) break;
+        double m30 = 0, h_all = 0, h_bg = 0;
+        for (uint64_t s : disc_seeds) {
+            auto r = run_wp02_eval(65536, 8, 16, Wp02Arm::C1_REF_COUPLED, best_lp, 0.0f, s, num_threads, cut, 120, &wd);
+            emit_wp02_row("S1_CUTS", "C1_REF_COUPLED", 65536, 8, 0.0f, cut, s, r);
+            m30 += r.margin_30 / disc_seeds.size();
+            h_all += r.hist_2x2_all / disc_seeds.size();
+            h_bg += r.hist_2x2_bg / disc_seeds.size();
+        }
+        std::cout << "  [S1 Cut " << std::left << std::setw(17) << post_warm_cut_name(cut) << "] mar30="
+                  << std::setprecision(4) << m30 << " 2x2_all=" << h_all << " 2x2_bg=" << h_bg << "\n";
+    }
+
+    for (Wp02Arm arm : {Wp02Arm::C1_ENDPOINT_REWIRE_NULL, Wp02Arm::C1_FULL_RAND_BRIDGE,
+                        Wp02Arm::C2a_F3_PLUS_F5_LOCAL, Wp02Arm::C2b_F3_PLUS_F2_TIME}) {
+        if (now_sec() >= d_s1 || !wd.check()) break;
+        for (uint64_t s : disc_seeds) {
+            auto r = run_wp02_eval(65536, 8, 16, arm, best_lp, 0.0f, s, num_threads, PostWarmCut::NONE, 120, &wd);
+            emit_wp02_row("S1_ARMS", wp02_arm_name(arm), 65536, 8, 0.0f, PostWarmCut::NONE, s, r);
+        }
+    }
+
+    // ========================================================================
+    // STAGE 2A: One-Axis-at-a-Time C3 Progressive Relaxation (N=65,536, fine rho ladder)
+    // ========================================================================
+    std::cout << "\n--- Stage 2A: C3 Single-Axis Progressive Relaxation (N=65,536) ---\n";
+    for (Wp02Arm arm : {Wp02Arm::C3_ROLE_ONLY, Wp02Arm::C3_BRIDGE_ONLY, Wp02Arm::C3_COEFF_ONLY, Wp02Arm::C3_COMBINED}) {
+        for (float rho : {0.01f, 0.025f, 0.05f, 0.10f, 0.25f, 0.50f}) {
+            if (now_sec() >= d_s2 * 0.72 || !wd.check()) break;
+            double m30 = 0, hbg = 0;
+            for (uint64_t s : {2001ULL, 2002ULL}) {
+                auto r = run_wp02_eval(65536, 8, 16, arm, best_lp, rho, s, num_threads, PostWarmCut::NONE, 120, &wd);
+                emit_wp02_row("S2_C3_RELAX", wp02_arm_name(arm), 65536, 8, rho, PostWarmCut::NONE, s, r);
+                m30 += 0.5 * r.margin_30; hbg += 0.5 * r.hist_2x2_bg;
+            }
+            std::cout << "  [" << std::left << std::setw(15) << wp02_arm_name(arm) << " rho=" << std::fixed << std::setprecision(3) << rho
+                      << "] mar30=" << std::setprecision(4) << m30 << " 2x2_bg=" << hbg << "\n";
+        }
+    }
+
+    // ========================================================================
+    // STAGE 2B: Independent Parallel F6 External Robust-Selectivity Search (PI #4)
+    //   - 2 fixed discovery graphs with COMMON init/ports across ALL candidates!
+    //   - Separate discovery validation graph (seed 40203)
+    //   - Equal-VM-work random search from the EXACT SAME motif/mutation space!
+    //   - Persists BOTH winner banks BEFORE Stage 4 locked holdout!
+    // ========================================================================
+    std::cout << "\n--- Stage 2B: Independent F6 Robust-Selectivity Evolution vs Matched-Space Random ---\n";
+    std::vector<Program> hand_bank = build_seeded_motifs();
+    std::vector<Program> evo_parent = hand_bank;
+    std::vector<Program> evo_best_bank = hand_bank;
+    std::vector<Program> rand_motif_best_bank = hand_bank;
+    std::vector<Program> full_rand_bank;
+    Rng f6_rng(40201ULL);
+    uint64_t next_lid = 8000;
+    for (int i = 0; i < 6; ++i) full_rand_bank.push_back(random_program(f6_rng, next_lid));
+
+    double evo_best_val = -1e9, rand_motif_best_val = -1e9;
+    uint64_t evo_evals = 0, rand_evals = 0, evo_ops = 0, rand_ops = 0;
+    {
+        GraphConfig g1c{TopologyKind::T4_DEGREE_HET, 16384, 8, 0.15f, 16, 0.12f, 2.2f, 128, 0.20f, false, 40201};
+        GraphConfig g2c{TopologyKind::T4_DEGREE_HET, 16384, 8, 0.15f, 16, 0.12f, 2.2f, 128, 0.20f, false, 40202};
+        GraphConfig gvc{TopologyKind::T4_DEGREE_HET, 16384, 8, 0.15f, 16, 0.12f, 2.2f, 128, 0.20f, false, 40203};
+        auto dg1 = build_graph(g1c), dg2 = build_graph(g2c), dgv = build_graph(gvc);
+
+        auto score_bank = [&](const std::vector<Program>& b, uint64_t& ops_acc) -> double {
+            // FIXED common init seeds (40201, 40202) across ALL candidates — zero lucky-seed drift!
+            auto e1 = eval_f6_robust(dg1, b, 100, 40201ULL, num_threads, false, &wd);
+            auto e2 = eval_f6_robust(dg2, b, 100, 40202ULL, num_threads, false, &wd);
+            ops_acc += (e1.vm_ops + e2.vm_ops);
+            if (!e1.finite_ok || !e2.finite_ok || !e1.all_dose_balanced || !e2.all_dose_balanced) return -10.0;
+            if (e1.act < 0.05 || e1.act > 0.85 || e2.act < 0.05 || e2.act > 0.85) return -5.0;
+            return 0.5 * (e1.margin_24 + e2.margin_24);
+        };
+
+        double evo_parent_sc = score_bank(evo_parent, evo_ops);
+        evo_best_val = evo_parent_sc;
+        rand_motif_best_val = evo_parent_sc;
+
+        for (int iter = 0; iter < 80 && now_sec() < d_s2 && wd.check(); ++iter) {
+            // Evo candidate: 1-2 mutations from current best parent
+            std::vector<Program> ecand = evo_parent;
+            int nm = 1 + static_cast<int>(f6_rng.randint(2));
+            for (int m = 0; m < nm; ++m) {
+                size_t sl = f6_rng.randint(static_cast<uint32_t>(ecand.size()));
+                ecand[sl] = mutate_program(ecand[sl], f6_rng, next_lid);
+            }
+            double esc = score_bank(ecand, evo_ops);
+            ++evo_evals;
+            if (esc >= evo_parent_sc) {
+                evo_parent = ecand;
+                evo_parent_sc = esc;
+                if (esc > evo_best_val) { evo_best_val = esc; evo_best_bank = ecand; }
+            }
+
+            // Equal-work random comparator from EXACT SAME motif/mutation space (2-4 mutations from hand_bank)
+            std::vector<Program> rcand = hand_bank;
+            int rnm = 2 + static_cast<int>(f6_rng.randint(3));
+            for (int m = 0; m < rnm; ++m) {
+                size_t sl = f6_rng.randint(static_cast<uint32_t>(rcand.size()));
+                rcand[sl] = mutate_program(rcand[sl], f6_rng, next_lid);
+            }
+            double rsc = score_bank(rcand, rand_ops);
+            ++rand_evals;
+            if (rsc > rand_motif_best_val) { rand_motif_best_val = rsc; rand_motif_best_bank = rcand; }
+        }
+
+        // Separate discovery validation check on dgv (40203)
+        auto ev_val = eval_f6_robust(dgv, evo_best_bank, 100, 40203ULL, num_threads, true, &wd);
+        auto rm_val = eval_f6_robust(dgv, rand_motif_best_bank, 100, 40203ULL, num_threads, true, &wd);
+        std::cout << "  [S2B F6 Evo vs MatchedRand] evals=" << evo_evals << "v" << rand_evals
+                  << " | Evo disc_val mar24=" << std::setprecision(4) << ev_val.margin_24 << " mar60=" << ev_val.margin_60
+                  << " | RandMotif disc_val mar24=" << rm_val.margin_24 << " mar60=" << rm_val.margin_60 << "\n";
+    }
+    save_f6_bank_wp02(out_dir + "/f6_evo_winner.json", evo_best_bank, "wp02_evo_winner", evo_best_val);
+    save_f6_bank_wp02(out_dir + "/f6_rand_motif_winner.json", rand_motif_best_bank, "wp02_rand_motif_winner", rand_motif_best_val);
+
+    // ========================================================================
+    // STAGE 3: Honest Scaling (256k M=8 vs M=32 shared connected + Protected 1M Roots)
+    // ========================================================================
+    std::cout << "\n--- Stage 3: Clean Scale Contrasts (256k M=8 vs M=32 shared + Protected 1M) ---\n";
+    if (now_sec() < d_s3 && wd.check()) {
+        for (uint32_t M : {8u, 32u}) {
+            auto r = run_wp02_eval(262144, M, 16, Wp02Arm::C1_REF_COUPLED, best_lp, 0.0f, 30001ULL, num_threads, PostWarmCut::NONE, 120, &wd);
+            emit_wp02_row("S3_SCALE_256K", (M == 8 ? "C1_256K_M8" : "C1_256K_M32_SHARED"), 262144, M, 0.0f, PostWarmCut::NONE, 30001ULL, r);
+            std::cout << "  [256k M=" << std::setw(2) << M << "] bg=" << std::setprecision(3) << r.pre_bg_act
+                      << " mar30=" << std::setprecision(4) << r.margin_30 << " 2x2_bg=" << r.hist_2x2_bg << " (" << std::setprecision(2) << r.wall_sec << "s)\n";
+        }
+        // Protected 1M roots: C1, C2b, C2a (small-scale inconclusive!), C3_COEFF_ONLY(0.10)
+        for (auto pair : std::vector<std::pair<Wp02Arm, float>>{
+                 {Wp02Arm::C1_REF_COUPLED, 0.0f}, {Wp02Arm::C2b_F3_PLUS_F2_TIME, 0.0f},
+                 {Wp02Arm::C2a_F3_PLUS_F5_LOCAL, 0.0f}, {Wp02Arm::C3_COEFF_ONLY, 0.10f}}) {
+            if (now_sec() >= d_s3 || !wd.check()) break;
+            auto r = run_wp02_eval(1048576, 8, 16, pair.first, best_lp, pair.second, 30101ULL, num_threads, PostWarmCut::NONE, 120, &wd);
+            emit_wp02_row("S3_PROTECTED_1M", wp02_arm_name(pair.first), 1048576, 8, pair.second, PostWarmCut::NONE, 30101ULL, r);
+            std::cout << "  [1M " << std::left << std::setw(20) << wp02_arm_name(pair.first) << "] bg=" << std::setprecision(3) << r.pre_bg_act
+                      << " mar30=" << std::setprecision(4) << r.margin_30 << " 2x2_bg=" << r.hist_2x2_bg << " (" << std::setprecision(2) << r.wall_sec << "s)\n";
+        }
+    }
+
+    // ========================================================================
+    // STAGE 4: Immutable Locked Holdout Validation (Fresh Roots 60001..60004, Horizon +240)
+    // ========================================================================
+    std::cout << "\n--- Stage 4: Locked Fresh Held-Out Validation (Seeds 60001..60004, Horizon +240) ---\n";
+    std::vector<uint64_t> fresh_hold = {60001, 60002, 60003, 60004};
+    std::vector<std::string> s4_json;
+
+    // Evaluate C1_REF_COUPLED, C1_CUT_BOTH, C1_STATIC_BG_GAIN, C1_ENDPOINT_REWIRE, C2b, C3_COEFF(0.10), C3_ROLE(0.05)
+    struct S4Spec { const char* name; Wp02Arm arm; float rho; PostWarmCut cut; };
+    std::vector<S4Spec> s4_specs = {
+        {"C1_REF_COUPLED",        Wp02Arm::C1_REF_COUPLED,          0.00f, PostWarmCut::NONE},
+        {"C1_CUT_BG_TO_REC",      Wp02Arm::C1_REF_COUPLED,          0.00f, PostWarmCut::CUT_BG_TO_REC},
+        {"C1_CUT_REC_TO_BG",      Wp02Arm::C1_REF_COUPLED,          0.00f, PostWarmCut::CUT_REC_TO_BG},
+        {"C1_STATIC_BG_GAIN",     Wp02Arm::C1_REF_COUPLED,          0.00f, PostWarmCut::STATIC_BG_GAIN},
+        {"C1_ENDPOINT_REWIRE",    Wp02Arm::C1_ENDPOINT_REWIRE_NULL, 0.00f, PostWarmCut::NONE},
+        {"C2b_F3_PLUS_F2_TIME",   Wp02Arm::C2b_F3_PLUS_F2_TIME,     0.00f, PostWarmCut::NONE},
+        {"C3_COEFF_010",          Wp02Arm::C3_COEFF_ONLY,           0.10f, PostWarmCut::NONE},
+        {"C3_ROLE_005",           Wp02Arm::C3_ROLE_ONLY,            0.05f, PostWarmCut::NONE},
+        {"C3_BRIDGE_005",         Wp02Arm::C3_BRIDGE_ONLY,          0.05f, PostWarmCut::NONE}
+    };
+
+    for (const auto& sp : s4_specs) {
+        if (now_sec() >= d_s4 || !wd.check()) break;
+        std::vector<Wp02EvalResult> d_vec, h_vec;
+        for (uint64_t s : disc_seeds) d_vec.push_back(run_wp02_eval(65536, 8, 16, sp.arm, best_lp, sp.rho, s, num_threads, sp.cut, 60, &wd));
+        for (uint64_t s : fresh_hold) {
+            auto r = run_wp02_eval(65536, 8, 16, sp.arm, best_lp, sp.rho, s, num_threads, sp.cut, 240, &wd);
+            emit_wp02_row("S4_HOLDOUT", sp.name, 65536, 8, sp.rho, sp.cut, s, r);
+            h_vec.push_back(r);
+        }
+        auto dec30 = eval_frozen_decoders(d_vec, h_vec, 0);
+        auto dec60 = eval_frozen_decoders(d_vec, h_vec, 1);
+        double m30 = 0, m60 = 0, b240 = 0, h_all = 0, h_bg = 0;
+        int bal = 0;
+        for (const auto& r : h_vec) {
+            m30 += r.margin_30 / h_vec.size(); m60 += r.margin_60 / h_vec.size();
+            b240 += r.btw_240 / h_vec.size(); h_all += r.hist_2x2_all / h_vec.size(); h_bg += r.hist_2x2_bg / h_vec.size();
+            if (r.all_dose_balanced) ++bal;
+        }
+        std::cout << "  [S4 " << std::left << std::setw(19) << sp.name << "] acc30(reg/aggC/aggL)="
+                  << std::fixed << std::setprecision(1) << (dec30.reg_acc*100) << "/" << (dec30.agg_cent_acc*100)
+                  << "/" << (dec30.agg_lin_acc*100) << "% mar30=" << std::setprecision(4) << m30
+                  << " b240=" << b240 << " 2x2(all/bg)=" << h_all << "/" << h_bg << " bal=" << bal << "/" << h_vec.size() << "\n";
+        std::ostringstream os;
+        os << "    {\"arm\":\"" << sp.name << "\",\"reg_acc_30\":" << json_num(dec30.reg_acc)
+           << ",\"agg_cent_acc_30\":" << json_num(dec30.agg_cent_acc)
+           << ",\"agg_lin_acc_30\":" << json_num(dec30.agg_lin_acc)
+           << ",\"reg_acc_60\":" << json_num(dec60.reg_acc)
+           << ",\"mar30\":" << json_num(m30) << ",\"mar60\":" << json_num(m60)
+           << ",\"btw240\":" << json_num(b240)
+           << ",\"hist_2x2_all\":" << json_num(h_all) << ",\"hist_2x2_bg\":" << json_num(h_bg)
+           << ",\"bal\":\"" << bal << "/" << h_vec.size() << "\"}";
+        s4_json.push_back(os.str());
+    }
+
+    // Stage 4 Locked Holdout for Frozen F6 Banks (4 fresh 65k + 2 fresh 1M, ZERO reoptimization!)
+    std::vector<Program> w1_bank; uint64_t w1_h = 0;
+    load_f6_bank_json("runs/wave1_closeout/f6_frozen_bank.json", w1_bank, w1_h);
+    std::cout << "\n--- Stage 4 Locked Holdout: Strictly Frozen F6 Banks (65k x 4 & 1M x 2, Fresh Seeds) ---\n";
+    struct F6H { const char* name; const std::vector<Program>* bank; };
+    for (const auto& fh : std::vector<F6H>{{"F6_EVO_WINNER", &evo_best_bank},
+                                           {"F6_RAND_MOTIF_WINNER", &rand_motif_best_bank},
+                                           {"F6_WAVE1_BANK", &w1_bank},
+                                           {"F6_HAND_MOTIFS", &hand_bank},
+                                           {"F6_FULL_RANDOM", &full_rand_bank}}) {
+        if (now_sec() >= d_s4 || !wd.check()) break;
+        double m24_65 = 0, m60_65 = 0, act_65 = 0; int bal65 = 0;
+        for (uint64_t hs : {60101ULL, 60102ULL, 60103ULL, 60104ULL}) {
+            GraphConfig gc{TopologyKind::T4_DEGREE_HET, 65536, 8, 0.15f, 16, 0.12f, 2.2f, 128, 0.20f, false, hs};
+            auto hg = build_graph(gc);
+            auto ev = eval_f6_robust(hg, *fh.bank, 150, hs, num_threads, true, &wd);
+            if (ev.finite_ok && ev.all_dose_balanced) {
+                m24_65 += ev.margin_24; m60_65 += ev.margin_60; act_65 += ev.act; ++bal65;
+            }
+        }
+        if (bal65 > 0) { m24_65 /= bal65; m60_65 /= bal65; act_65 /= bal65; }
+
+        double m24_1m = 0, act_1m = 0; int bal1m = 0;
+        for (uint64_t hs : {60201ULL, 60202ULL}) {
+            GraphConfig gc{TopologyKind::T4_DEGREE_HET, 1048576, 8, 0.15f, 16, 0.12f, 2.2f, 128, 0.20f, false, hs};
+            auto hg = build_graph(gc);
+            auto ev = eval_f6_robust(hg, *fh.bank, 150, hs, num_threads, false, &wd);
+            if (ev.finite_ok && ev.all_dose_balanced) { m24_1m += ev.margin_24; act_1m += ev.act; ++bal1m; }
+        }
+        if (bal1m > 0) { m24_1m /= bal1m; act_1m /= bal1m; }
+
+        std::cout << "  [S4 " << std::left << std::setw(21) << fh.name << "] 65k(bal=" << bal65 << "/4): act="
+                  << std::setprecision(3) << act_65 << " mar24=" << std::setprecision(4) << m24_65
+                  << " mar60=" << m60_65 << " | 1M(bal=" << bal1m << "/2): act=" << std::setprecision(3) << act_1m
+                  << " mar24=" << std::setprecision(4) << m24_1m << "\n";
+        std::ostringstream os;
+        os << "    {\"arm\":\"" << fh.name << "\",\"bank_hash\":" << hash_f6_bank(*fh.bank)
+           << ",\"act_65k\":" << json_num(act_65) << ",\"mar24_65k\":" << json_num(m24_65)
+           << ",\"mar60_65k\":" << json_num(m60_65) << ",\"bal_65k\":" << bal65
+           << ",\"act_1m\":" << json_num(act_1m) << ",\"mar24_1m\":" << json_num(m24_1m)
+           << ",\"bal_1m\":" << bal1m << "}";
+        s4_json.push_back(os.str());
+    }
+
+    double total_wall = now_sec() - t_start;
+    auto mem = query_memory();
+    std::ofstream sum(out_dir + "/wp02_campaign_summary.json");
+    sum << "{\n  \"total_wall_sec\": " << json_num(total_wall)
+        << ",\n  \"peak_rss_mib\": " << json_num(mem.peak_rss_bytes / (1024.0 * 1024.0))
+        << ",\n  \"swap_delta_mib\": " << json_num(wd.swap_delta_mib())
+        << ",\n  \"total_trace_rows\": " << row_id
+        << ",\n  \"f6_evo_evals\": " << evo_evals << ",\n  \"f6_rand_motif_evals\": " << rand_evals
+        << ",\n  \"f6_evo_vm_ops\": " << evo_ops << ",\n  \"f6_rand_motif_vm_ops\": " << rand_ops
+        << ",\n  \"stage4_results\": [\n";
+    for (size_t i = 0; i < s4_json.size(); ++i) sum << s4_json[i] << (i + 1 < s4_json.size() ? ",\n" : "\n");
+    sum << "  ]\n}\n";
+
+    std::cout << "\n=== WP02 Adaptive Campaign complete in " << std::fixed << std::setprecision(2) << total_wall
+              << "s | rows=" << row_id << " | Peak RSS=" << (mem.peak_rss_bytes / (1024.0 * 1024.0))
+              << " MiB | swap_delta=" << wd.swap_delta_mib() << " MiB ===\n";
+    return (wd.tripped_wall || wd.tripped_rss) ? 2 : 0;
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
-    std::string out_dir = "runs/wp02_preflight";
+    std::string mode = "wp02_tests";
+    std::string out_dir = "runs/wp02_campaign";
+    std::string trace_path = "/tmp/sc_artifacts/EXP-0012/wp02_campaign/wp02_trace.jsonl";
     uint32_t num_threads = default_num_threads();
+    double nominal_wall = 2700.0; // 45 min nominal
+    double hard_wall = 3600.0;    // 60 min absolute hard cap
+    double rss_cap_gib = 40.0;
+
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
-        if (a == "--out" && i + 1 < argc) out_dir = argv[++i];
+        if (a == "--mode" && i + 1 < argc) mode = argv[++i];
+        else if (a == "--out" && i + 1 < argc) out_dir = argv[++i];
+        else if (a == "--trace" && i + 1 < argc) trace_path = argv[++i];
         else if (a == "--threads" && i + 1 < argc) num_threads = static_cast<uint32_t>(std::stoi(argv[++i]));
+        else if (a == "--wall_cap_sec" && i + 1 < argc) nominal_wall = std::stod(argv[++i]);
+        else if (a == "--hard_cap_sec" && i + 1 < argc) hard_wall = std::stod(argv[++i]);
+        else if (a == "--rss_cap_gib" && i + 1 < argc) rss_cap_gib = std::stod(argv[++i]);
     }
 
-    double t_start = now_sec();
-    std::cout << "=== EXP-0012 WP02 Preflight — Controlled Organization in a Warm Computational Medium ===\n";
+    if (mode == "wp02_tests") return run_wp02_tests(num_threads, out_dir + "/wp02_tests.json");
+    if (mode == "wp02_campaign") return run_wp02_campaign(num_threads, nominal_wall, hard_wall, rss_cap_gib, out_dir, trace_path);
 
-    // 1. Verify persisted Wave 1 F6 bank bytecode loader (exact hash 4840355618860697114)
-    std::vector<Program> w1_f6_bank;
-    uint64_t loaded_hash = 0;
-    bool loaded_ok = load_f6_bank_json("runs/wave1_closeout/f6_frozen_bank.json", w1_f6_bank, loaded_hash);
-    bool hash_match = loaded_ok && (loaded_hash == 4840355618860697114ULL);
-    std::cout << "[C0 Bank Loader] " << (hash_match ? "PASS" : "FAIL")
-              << " loaded_progs=" << w1_f6_bank.size() << " hash=" << loaded_hash << "\n";
-    if (!hash_match) return 1;
-
-    std::vector<std::string> arm_rows;
-
-    // 2. C0 Baseline: Wave 1 frozen F6 bank vs Hand motifs vs Random bank on 3-class common-final-pulse
-    std::cout << "\n--- C0: Wave 1 F6 Frozen Bank & Lightweight Robust-Selectivity Search (N=16,384 -> Heldout N=65,536) ---\n";
-    std::vector<Program> hand_bank = build_seeded_motifs();
-    Rng f6rng(40201ULL);
-    uint64_t next_lid = 5000;
-    std::vector<Program> rand_bank;
-    for (int i = 0; i < 6; ++i) rand_bank.push_back(random_program(f6rng, next_lid));
-
-    // Lightweight external F6 search optimizing robust_margin = between - max(jitter, nuisance)
-    // across 2 discovery training graphs (seeds 40201, 40202) vs equal-work random search!
-    std::vector<Program> best_evo_bank = hand_bank;
-    std::vector<Program> best_rand_bank = rand_bank;
-    double best_evo_m = -1e9, best_rand_m = -1e9;
-    {
-        GraphConfig g1{TopologyKind::T4_DEGREE_HET, 16384, 8, 0.15f, 16, 0.12f, 2.2f, 128, 0.20f, false, 40201};
-        GraphConfig g2{TopologyKind::T4_DEGREE_HET, 16384, 8, 0.15f, 16, 0.12f, 2.2f, 128, 0.20f, false, 40202};
-        auto dg1 = build_graph(g1), dg2 = build_graph(g2);
-
-        for (int iter = 0; iter < 16; ++iter) {
-            std::vector<Program> cand = best_evo_bank;
-            if (iter > 0) {
-                size_t sl = f6rng.randint(static_cast<uint32_t>(cand.size()));
-                cand[sl] = mutate_program(cand[sl], f6rng, next_lid);
-            }
-            auto e1 = eval_f6_wp02_frozen(dg1, cand, 100, 40201 + iter, num_threads);
-            auto e2 = eval_f6_wp02_frozen(dg2, cand, 100, 40202 + iter, num_threads);
-            double m = (e1.dose_balanced && e2.dose_balanced && e1.act > 0.05 && e1.act < 0.85)
-                           ? 0.5 * (e1.robust_margin + e2.robust_margin) : -1.0;
-            if (m > best_evo_m) { best_evo_m = m; best_evo_bank = cand; }
-
-            // Equal-work random search baseline
-            std::vector<Program> rcand;
-            for (int k = 0; k < 6; ++k) rcand.push_back(random_program(f6rng, next_lid));
-            auto r1 = eval_f6_wp02_frozen(dg1, rcand, 100, 40201 + iter, num_threads);
-            auto r2 = eval_f6_wp02_frozen(dg2, rcand, 100, 40202 + iter, num_threads);
-            double rm = (r1.dose_balanced && r2.dose_balanced && r1.act > 0.05 && r1.act < 0.85)
-                            ? 0.5 * (r1.robust_margin + r2.robust_margin) : -1.0;
-            if (rm > best_rand_m) { best_rand_m = rm; best_rand_bank = rcand; }
-        }
-        // Persist the evolved F6 bank bytecode BEFORE held-out evaluation!
-        std::ofstream bfs(out_dir + "/f6_wp02_bank.json");
-        bfs << "{\n  \"bank_hash\": " << hash_f6_bank(best_evo_bank)
-            << ",\n  \"discovery_robust_margin\": " << json_num(best_evo_m)
-            << ",\n  \"programs\": [\n";
-        for (size_t i = 0; i < best_evo_bank.size(); ++i) {
-            bfs << "    {\"slot\":" << i << ",\"hash\":" << best_evo_bank[i].hash << ",\"code\":[";
-            for (size_t k = 0; k < kProgramLen; ++k) {
-                bfs << "[" << static_cast<int>(best_evo_bank[i].code[k].op) << ","
-                    << static_cast<int>(best_evo_bank[i].code[k].dst) << ","
-                    << static_cast<int>(best_evo_bank[i].code[k].a) << ","
-                    << static_cast<int>(best_evo_bank[i].code[k].b) << "]" << (k + 1 < kProgramLen ? "," : "");
-            }
-            bfs << "]}" << (i + 1 < best_evo_bank.size() ? ",\n" : "\n");
-        }
-        bfs << "  ]\n}\n";
-    }
-
-    // Evaluate all 4 frozen F6 banks on 3 genuinely fresh unseen heldout graphs (N=65,536, seeds 50101..50103)
-    struct F6Spec { const char* name; const std::vector<Program>* bank; };
-    std::vector<F6Spec> f6_specs = {
-        {"C0_F6_WAVE1_BANK",  &w1_f6_bank},
-        {"C0_F6_HAND_BANK",   &hand_bank},
-        {"F6_WP02_EVO_FROZEN",&best_evo_bank},
-        {"F6_WP02_RAND_BEST", &best_rand_bank}
-    };
-    for (const auto& sp : f6_specs) {
-        double act = 0, btw = 0, jit = 0, nui = 0, mar = 0;
-        for (uint64_t hs : {50101ULL, 50102ULL, 50103ULL}) {
-            GraphConfig gc{TopologyKind::T4_DEGREE_HET, 65536, 8, 0.15f, 16, 0.12f, 2.2f, 128, 0.20f, false, hs};
-            auto hg = build_graph(gc);
-            auto ev = eval_f6_wp02_frozen(hg, *sp.bank, 150, hs, num_threads);
-            act += ev.act / 3.0; btw += ev.between_dist / 3.0; jit += ev.jitter_dist / 3.0;
-            nui += ev.nuisance_dist / 3.0; mar += ev.robust_margin / 3.0;
-        }
-        std::cout << "  " << std::left << std::setw(20) << sp.name
-                  << " act=" << std::fixed << std::setprecision(3) << act
-                  << " btw=" << std::setprecision(4) << btw
-                  << " jit=" << jit << " nuis=" << nui << " margin=" << mar << "\n";
-        std::ostringstream os;
-        os << "    {\"arm\":\"" << sp.name << "\",\"N\":65536,\"n_heldout\":3,\"bank_hash\":" << hash_f6_bank(*sp.bank)
-           << ",\"pre_bg_act\":" << json_num(act) << ",\"between_dist\":" << json_num(btw)
-           << ",\"jitter_dist\":" << json_num(jit) << ",\"nuisance_dist\":" << json_num(nui)
-           << ",\"selectivity_margin\":" << json_num(mar) << "}";
-        arm_rows.push_back(os.str());
-    }
-
-    // 3. C1 Engineered Reference + Controls + C2 Heterogeneous + C3 Progressive Relaxation
-    std::cout << "\n--- C1 Reference, C2 Single-Mechanism & C3 Relaxation Ladder (Discovery 2001..2003 -> Heldout 50001..50004) ---\n";
-    struct ArmCase { const char* label; Wp02Arm arm; float rho; uint32_t N; uint32_t M; };
-    std::vector<ArmCase> cases = {
-        {"C1_REF_COUPLED_16k",      Wp02Arm::C1_REF_COUPLED,       0.00f,  16384,  8},
-        {"C1_REF_COUPLED_64k",      Wp02Arm::C1_REF_COUPLED,       0.00f,  65536,  8},
-        {"C1_REF_COUPLED_256k_M8",  Wp02Arm::C1_REF_COUPLED,       0.00f, 262144,  8},
-        {"C1_REF_COUPLED_256k_M32", Wp02Arm::C1_REF_COUPLED,       0.00f, 262144, 32},
-        {"C1_REF_DECOUPLED_64k",    Wp02Arm::C1_REF_DECOUPLED,     0.00f,  65536,  8},
-        {"C1_REF_RAND_BRIDGE_64k",  Wp02Arm::C1_REF_RAND_BRIDGE,   0.00f,  65536,  8},
-        {"C1_REF_LESION_R0_64k",    Wp02Arm::C1_REF_LESION_R0,     0.00f,  65536,  8},
-        {"C1_REF_LESION_R1_64k",    Wp02Arm::C1_REF_LESION_R1,     0.00f,  65536,  8},
-        {"C2a_F3_PLUS_F5_LOCAL",    Wp02Arm::C2a_F3_PLUS_F5_LOCAL, 0.00f,  65536,  8},
-        {"C2b_F3_PLUS_F2_TIME",     Wp02Arm::C2b_F3_PLUS_F2_TIME,  0.00f,  65536,  8},
-        {"C3_RELAX_rho025",         Wp02Arm::C3_RELAX,             0.25f,  65536,  8},
-        {"C3_RELAX_rho050",         Wp02Arm::C3_RELAX,             0.50f,  65536,  8},
-        {"C3_RELAX_rho075",         Wp02Arm::C3_RELAX,             0.75f,  65536,  8},
-        {"C3_RELAX_rho100",         Wp02Arm::C3_RELAX,             1.00f,  65536,  8}
-    };
-
-    for (const auto& cs : cases) {
-        std::vector<uint64_t> disc_seeds = {2001, 2002, 2003};
-        std::vector<uint64_t> hold_seeds = (cs.N >= 262144) ? std::vector<uint64_t>{50001, 50002}
-                                                            : std::vector<uint64_t>{50001, 50002, 50003, 50004};
-        std::vector<Wp02EvalResult> disc_res, hold_res;
-        for (uint64_t s : disc_seeds) disc_res.push_back(run_wp02_arm_root(cs.N, cs.M, 16, cs.arm, cs.rho, s, num_threads));
-        for (uint64_t s : hold_seeds) hold_res.push_back(run_wp02_arm_root(cs.N, cs.M, 16, cs.arm, cs.rho, s, num_threads));
-
-        auto dec = eval_frozen_3class_decoder(disc_res, hold_res);
-        double bg_act = 0, bg_dt = 0, btw = 0, jit = 0, nui = 0, mar = 0, hist = 0, hbg = 0, p120 = 0, wall = 0;
-        int bal_cnt = 0;
-        for (const auto& r : hold_res) {
-            bg_act += r.pre_bg_act; bg_dt += r.pre_bg_delta;
-            btw += r.between_class_dist; jit += r.within_jitter_dist; nui += r.nuisance_dist_from_nocue;
-            mar += r.selectivity_margin; hist += r.history_interaction_dist; hbg += r.history_bg_delta;
-            p120 += r.post120_between_dist; wall += r.wall_sec;
-            if (r.dose_balanced) ++bal_cnt;
-        }
-        double nh = hold_res.size();
-        bg_act /= nh; bg_dt /= nh; btw /= nh; jit /= nh; nui /= nh; mar /= nh; hist /= nh; hbg /= nh; p120 /= nh; wall /= nh;
-
-        std::cout << "  " << std::left << std::setw(24) << cs.label
-                  << " bg=" << std::fixed << std::setprecision(3) << bg_act
-                  << " acc(reg/agg)=" << std::setprecision(2) << (dec.reg_acc * 100.0) << "%/" << (dec.agg_acc * 100.0) << "%"
-                  << " mar=" << std::setprecision(4) << mar
-                  << " p120=" << p120
-                  << " hist(all/bg)=" << hist << "/" << hbg
-                  << " bal=" << bal_cnt << "/" << hold_res.size()
-                  << " (" << std::setprecision(2) << wall << "s)\n";
-
-        std::ostringstream os;
-        os << "    {\"arm\":\"" << cs.label << "\",\"N\":" << cs.N << ",\"M\":" << cs.M
-           << ",\"relax_rho\":" << json_num(cs.rho) << ",\"n_heldout\":" << hold_res.size()
-           << ",\"dose_balanced_count\":" << bal_cnt
-           << ",\"pre_bg_act\":" << json_num(bg_act)
-           << ",\"pre_bg_delta\":" << json_num(bg_dt)
-           << ",\"heldout_frozen_reg_acc\":" << json_num(dec.reg_acc)
-           << ",\"heldout_frozen_agg_acc\":" << json_num(dec.agg_acc)
-           << ",\"between_dist\":" << json_num(btw)
-           << ",\"jitter_dist\":" << json_num(jit)
-           << ",\"nuisance_dist\":" << json_num(nui)
-           << ",\"selectivity_margin\":" << json_num(mar)
-           << ",\"post120_between_dist\":" << json_num(p120)
-           << ",\"history_interaction_dist\":" << json_num(hist)
-           << ",\"history_bg_delta\":" << json_num(hbg)
-           << ",\"mean_wall_sec\":" << json_num(wall) << "}";
-        arm_rows.push_back(os.str());
-    }
-
-    // 4. Protected 1M-node smoke check of C1_REF_COUPLED (2 fresh roots: 50901, 50902)
-    std::cout << "\n--- Protected 1M-Node Reference Smoke (N=1,048,576, M=8, 2 fresh roots) ---\n";
-    for (uint64_t s : {50901ULL, 50902ULL}) {
-        auto r = run_wp02_arm_root(1048576, 8, 16, Wp02Arm::C1_REF_COUPLED, 0.0f, s, num_threads);
-        std::cout << "  [1M s=" << s << "] bg=" << std::fixed << std::setprecision(3) << r.pre_bg_act
-                  << " btw=" << std::setprecision(4) << r.between_class_dist
-                  << " jit=" << r.within_jitter_dist << " nuis=" << r.nuisance_dist_from_nocue
-                  << " mar=" << r.selectivity_margin << " hist_bg=" << r.history_bg_delta
-                  << " bal=" << (r.dose_balanced ? "Y" : "N") << " (" << std::setprecision(2) << r.wall_sec << "s)\n";
-        std::ostringstream os;
-        os << "    {\"arm\":\"C1_REF_COUPLED_1M\",\"N\":1048576,\"M\":8,\"seed\":" << s
-           << ",\"dose_balanced\":" << (r.dose_balanced ? "true" : "false")
-           << ",\"pre_bg_act\":" << json_num(r.pre_bg_act)
-           << ",\"between_dist\":" << json_num(r.between_class_dist)
-           << ",\"jitter_dist\":" << json_num(r.within_jitter_dist)
-           << ",\"nuisance_dist\":" << json_num(r.nuisance_dist_from_nocue)
-           << ",\"selectivity_margin\":" << json_num(r.selectivity_margin)
-           << ",\"history_interaction_dist\":" << json_num(r.history_interaction_dist)
-           << ",\"history_bg_delta\":" << json_num(r.history_bg_delta)
-           << ",\"mean_wall_sec\":" << json_num(r.wall_sec) << "}";
-        arm_rows.push_back(os.str());
-    }
-
-    double total_wall = now_sec() - t_start;
-    auto mem = query_memory();
-    std::ofstream ofs(out_dir + "/wp02_preflight.json");
-    ofs << "{\n"
-        << "  \"total_wall_sec\": " << json_num(total_wall) << ",\n"
-        << "  \"peak_rss_mib\": " << json_num(mem.peak_rss_bytes / (1024.0 * 1024.0)) << ",\n"
-        << "  \"swap_used_mib\": " << json_num(mem.swap_used_bytes / (1024.0 * 1024.0)) << ",\n"
-        << "  \"w1_f6_bank_loaded_hash\": " << loaded_hash << ",\n"
-        << "  \"arms\": [\n";
-    for (size_t i = 0; i < arm_rows.size(); ++i) ofs << arm_rows[i] << (i + 1 < arm_rows.size() ? ",\n" : "\n");
-    ofs << "  ]\n}\n";
-
-    std::cout << "\n=== WP02 Preflight complete in " << std::fixed << std::setprecision(2) << total_wall
-              << "s | Peak RSS: " << (mem.peak_rss_bytes / (1024.0 * 1024.0)) << " MiB ===\n";
-    return 0;
+    std::cerr << "Unknown mode: " << mode << " (expected wp02_tests|wp02_campaign)\n";
+    return 2;
 }

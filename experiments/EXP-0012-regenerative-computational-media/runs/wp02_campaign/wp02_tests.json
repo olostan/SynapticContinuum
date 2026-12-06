@@ -1,0 +1,15 @@
+{
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "tests": [
+    {"name":"F6_BankLoader_ExactHash","pass":true,"detail":"progs=6 hash=4840355618860697114"},
+    {"name":"C1_AllBranch_Dose_Finite","pass":true,"detail":"bg=0.4543457 max_dose_diff=3.7419212e-09"},
+    {"name":"C1_History2x2_ShamZero","pass":true,"detail":"2x2_all=0.78693943 2x2_bg=0.53526805 sham=0"},
+    {"name":"C1_PostWarm_DirectionalCuts","pass":true,"detail":"intact_bg=0.53526805 cut_both_bg=0 cut_r2b_bg=0 static_bg=0.5353383"},
+    {"name":"C3_EndpointRewire_PreservesEK","pass":true,"detail":"rewire_frac=1"},
+    {"name":"C3_RoleSwap_PreservesCounts","pass":true,"detail":"realized_swap_frac=0.18098958"},
+    {"name":"M32_SharedInput_MultiGroup","pass":true,"detail":"port_in=512 per_group=128/128/128/128"},
+    {"name":"Watchdog_CooperativeAbort","pass":true,"detail":"exit=WALL_CAP_ABORT"}
+  ]
+}
