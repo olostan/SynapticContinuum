@@ -1,60 +1,81 @@
-schema_version: 2
 experiment_id: EXP-0012-WP02
-slug: controlled-organization-warm-medium
+title: "Controlled Organization in a Warm Computational Medium"
+status: READY_FOR_SCIENTIFIC_REVIEW
 issue: "https://github.com/olostan/SynapticContinuum/issues/40"
-status: READY_FOR_CONTROLLED_ORGANIZATION_DESIGN_REVIEW
-full_wp02_campaign_authorized: false
-wp02_preflight_authorized_wall_min: 15
+pr: "https://github.com/olostan/SynapticContinuum/pull/41"
+branch: experiment/exp-0012-wp02-controlled-organization
+date_completed: "2026-12-05"
 
-provenance:
-  branch: experiment/exp-0012-wp02-controlled-organization
-  base_commit: 1bf0084af19bce070531dc6be9364c4e53af6f63
-  date_utc: "2026-12-05"
+launch_commits:
+  wave_a_freeze: "63d56f082baf21e5c768dbb14ca33c11f014cd5a"
+  wave_b_freeze: "f94b8c88615085b71d4b9f3bae1b37927c38264c"
 
-host:
-  machine: Apple M5 Pro
+hardware:
+  host: "Apple M5 Pro"
   cpu_cores: 18
-  gpu_model: Apple M5 Pro (20-core Metal 4)
-  unified_ram_bytes: 68719476736
-  os: macOS 27.2.1 (26B131)
-  hard_rss_cap_gib: 40
-  heavy_workloads_concurrent_max: 1
+  gpu_cores: 20
+  ram_gib: 64
+  os: "macOS 27.2.1 (26B131)"
+  compiler: "Apple Clang 21.0.0 (-std=c++20 -O3 -mcpu=native -fno-fast-math -ffp-contract=off)"
 
-wp02_preflight_summary:
-  total_wall_sec: 39.66
-  peak_rss_mib: 227.31
-  w1_f6_bank_loader_pass: true
-  w1_f6_bank_loaded_hash: 4840355618860697114
-  f6_wp02_evo_heldout_margin: 0.0113
-  f6_w1_baseline_heldout_margin: 0.0057
-  f6_hand_baseline_heldout_margin: 0.0009
-  f6_rand_baseline_heldout_margin: 0.0
-  c1_ref_coupled_64k_bg_act: 0.452
-  c1_ref_coupled_64k_reg_acc: 1.0
-  c1_ref_coupled_64k_hist_bg: 0.0171
-  c1_ref_decoupled_64k_hist_bg: 0.0
-  c1_ref_rand_bridge_64k_reg_acc: 0.3333
-  c1_ref_1m_bg_act: 0.450
-  c1_ref_1m_hist_bg: 0.0171
-  c1_ref_1m_wall_sec: 3.35
-  artifacts:
-    - path: runs/wp02_preflight/wp02_preflight.json
-      sha256: eaf0d1ff8c0e1c21ccedc0249ff9375345bf39fd6cbdf1a1c42724f3327368c8
-    - path: runs/wp02_preflight/f6_wp02_bank.json
-      sha256: 3453f0d1ff8add220deee9d5d2d0ccae2bf7130e082ca7d94b47e3d68975bd8d
+budget_and_resources:
+  authorized_nominal_sec: 2700
+  authorized_hard_sec: 3600
+  rss_cap_gib: 40
+  wave_a_wall_sec: 146.44
+  wave_b_wall_sec: 306.11
+  total_wall_sec: 452.55
+  peak_rss_mib: 224.47
+  swap_delta_mib: 0.0
+  total_trace_rows: 181
+  watchdog_aborts: 0
 
-proposed_wp02_campaign:
-  recommended_wall_min: 45
-  hard_wall_cap_min: 60
-  stages:
-    stage1_ref_calib_and_c2_min: 10
-    stage2_c3_relax_and_f6_search_min: 15
-    stage3_scale_256k_1m_min: 12
-    stage4_locked_holdout_2x_min: 8
-  discovery_seeds: [2001, 2002, 2003, 2004, 2005]
-  heldout_seeds: [60001, 60002, 60003, 60004, 60005]
-  predeclared_targets:
-    c1_ref_heldout_reg_acc_min: 0.85
-    c1_ref_excess_over_agg_pp_min: 25
-    c1_ref_selectivity_margin_min: 0.05
-    c1_ref_hist_bg_coupled_over_decoupled_ratio_min: 5.0
+release_gate_tests:
+  passed: 8
+  total: 8
+  artifact: "runs/wp02_campaign/wp02_tests.json"
+  sha256: "8a7ce774a1f13a019f77332efa9be42d869fbab4a81fe7fd0efe1d1cee5cab3f"
+
+seed_discipline:
+  wave_a_discovery: [10001, 10002, 20001, 20002, 30001, 30101, 40201, 40202, 40203]
+  wave_a_locked_holdout: [60001, 60002, 60003, 60004, 60101, 60102, 60103, 60104, 60201, 60202]
+  wave_b_discovery: [40301, 40302, 40401, 40402]
+  wave_b_locked_holdout: [70101, 70102, 70103, 70104, 70201, 70202, 70301, 70302, 70401, 70402, 70403, 70404, 70501, 70502]
+
+artifacts:
+  wave_a:
+    - path: "runs/wp02_campaign/wp02_tests.json"
+      sha256: "8a7ce774a1f13a019f77332efa9be42d869fbab4a81fe7fd0efe1d1cee5cab3f"
+    - path: "runs/wp02_campaign/wp02_campaign_summary.json"
+      sha256: "45315fd37dab3caa511b0e9239fcb3c4108ff2129196e146abd8ed4762440c24"
+    - path: "runs/wp02_campaign/wp02_trace.jsonl.gz"
+      sha256: "af4995c36effbba8a62cb4d638716210b632d42e42dbe49f4c2adf1b1fbc07cf"
+    - path: "runs/wp02_campaign/f6_evo_winner.json"
+      sha256: "9ff7e838efd3b73e5cba5e38ee2c31a91af88394041bf3e368e8e76655aa77b5"
+      bank_hash: 16355196122381026715
+    - path: "runs/wp02_campaign/f6_rand_motif_winner.json"
+      sha256: "25bbb87f2bbff53c3290782efcf510e2f880e5a427738b36f8c671b6a566ff5c"
+      bank_hash: 13116128506898496498
+  wave_b:
+    - path: "runs/wp02_waveb/wp02_tests.json"
+      sha256: "8a7ce774a1f13a019f77332efa9be42d869fbab4a81fe7fd0efe1d1cee5cab3f"
+    - path: "runs/wp02_waveb/wp02_waveb_summary.json"
+      sha256: "71ce5acf6ebaed26b45cdd82e17a61e8cea1464d28de529d49e2272cdcdada7d"
+    - path: "runs/wp02_waveb/wp02_waveb_trace.jsonl.gz"
+      sha256: "50ffa44f0b34b303bee541324d4189d7c2f31c320b83a2235391147192d1cfc9"
+    - path: "runs/wp02_waveb/f6_waveb_T4_HET_evo.json"
+      sha256: "ba34d13f2733ed355fdcae0d5e703e9377c1ef1dc078a863841ee13bcc10b8c8"
+      bank_hash: 3394532776798524386
+    - path: "runs/wp02_waveb/f6_waveb_T4_HET_rand.json"
+      sha256: "de38736477cc904826692e875a3a667398ab94bd03ce456c129d376d1892cd49"
+      bank_hash: 13764513553597480657
+    - path: "runs/wp02_waveb/f6_waveb_T3_MOD_evo.json"
+      sha256: "b07a38684a2798ecbfc6796f697d166dee04ae959bf9c7cc86fd75baca4eb066"
+      bank_hash: 6004439409851351764
+    - path: "runs/wp02_waveb/f6_waveb_T3_MOD_rand.json"
+      sha256: "08f6145cb026525c1b21749ebf4f62eb33af766703da581dbebff649ffc14f06"
+      bank_hash: 11089513312812515763
+
+preserved_wave1_artifacts:
+  f6_frozen_bank_hash: 4840355618860697114
+  status: untouched
