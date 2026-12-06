@@ -75,8 +75,9 @@ enum class Wp03Intervention {
     CUT_REC_TO_BG,
     CUT_BOTH,
     STATIC_BG_GAIN,
-    PASSIVE_M_ONLY,    // Replaces dynamic bg_in/bg_osc with static tonic, keeps dynamic bg_m
-    PHASE_SHUFFLED_BG  // Permutes (a,r) phases among bg nodes at intervention onset
+    PASSIVE_M_ONLY,     // Replaces dynamic bg_in/bg_osc with static tonic, keeps dynamic bg_m
+    PHASE_SHUFFLED_BG,  // Quadrature/state shuffle: permutes whole (a,r) pairs among bg nodes
+    PHASE_ONLY_SHUFFLE  // Amplitude-preserving phase-only shuffle: randomizes phase, keeps exact amp & active/dormant placement
 };
 
 inline const char* wp03_intervention_name(Wp03Intervention iv) {
@@ -87,7 +88,8 @@ inline const char* wp03_intervention_name(Wp03Intervention iv) {
         case Wp03Intervention::CUT_BOTH: return "CUT_BOTH";
         case Wp03Intervention::STATIC_BG_GAIN: return "STATIC_BG_GAIN";
         case Wp03Intervention::PASSIVE_M_ONLY: return "PASSIVE_M_ONLY";
-        case Wp03Intervention::PHASE_SHUFFLED_BG: return "PHASE_SHUFFLED_BG";
+        case Wp03Intervention::PHASE_SHUFFLED_BG: return "QUADRATURE_SHUFFLE_BG";
+        case Wp03Intervention::PHASE_ONLY_SHUFFLE: return "PHASE_ONLY_SHUFFLE_BG";
     }
     return "UNKNOWN";
 }
@@ -104,6 +106,20 @@ inline void shuffle_bg_phases(const Wp02Graph& g, Wp02State& st, uint64_t seed) 
         uint32_t u = bg_idx[k - 1], v = bg_idx[j];
         std::swap(st.a[u], st.a[v]);
         std::swap(st.r[u], st.r[v]);
+    }
+}
+
+// Amplitude-preserving, placement-preserving phase-only randomization on bg oscillators
+inline void shuffle_bg_phase_only(const Wp02Graph& g, Wp02State& st, uint64_t seed) {
+    Rng rng(seed ^ 0x7171A5A5ULL);
+    for (uint32_t i = 0; i < g.N; ++i) {
+        if (g.role[i] != 4) continue;
+        float amp = std::hypot(st.a[i], st.r[i]);
+        if (amp > 1e-6f) {
+            float ph = rng.uniform_f(0.0f, 6.2831853f);
+            st.a[i] = amp * std::cos(ph);
+            st.r[i] = amp * std::sin(ph);
+        }
     }
 }
 
@@ -194,7 +210,7 @@ inline bool step_wp03(const Wp02Graph& g, Wp02State& st, const Wp03LawConfig& cf
                 float bg_m_eff = 0.0f;
                 float bg_osc_eff = 0.0f;
                 if (iv == Wp03Intervention::NONE || iv == Wp03Intervention::CUT_REC_TO_BG ||
-                    iv == Wp03Intervention::PHASE_SHUFFLED_BG) {
+                    iv == Wp03Intervention::PHASE_SHUFFLED_BG || iv == Wp03Intervention::PHASE_ONLY_SHUFFLE) {
                     bg_in_eff = bg_in;
                     bg_m_eff = bg_m;
                     bg_osc_eff = bg_coh;
@@ -417,6 +433,8 @@ struct CueEvalBlock {
     bool all_dose_balanced = false;
     double max_dose_diff = 0.0;
     double branch_doses[8] = {};
+    double amp_lo_doses[3] = {};
+    double amp_hi_doses[3] = {};
     InvariantFeatures f_h[4][9]; // horizons: 0=+30, 1=+60, 2=+120, 3=+240
     InvariantFeatures f_amp_lo[3]; // +30 for 0.80x amplitude variants of C0,C1,C2
     InvariantFeatures f_amp_hi[3]; // +30 for 1.20x amplitude variants of C0,C1,C2
@@ -457,11 +475,12 @@ inline CueEvalBlock eval_cues_from_checkpoint(const Wp02Graph& g, const Wp02Stat
             for (int av = 0; av < 2; ++av) {
                 float asc = (av == 0) ? 0.80f : 1.20f;
                 Wp02State st = base;
+                double adose = 0.0;
                 for (uint32_t t = 0; t <= 38; ++t) {
-                    if (t <= 8) inject_wp03_cue(g, st, c, t, asc);
+                    if (t <= 8) adose += inject_wp03_cue(g, st, c, t, asc);
                     if (t == 38) {
-                        if (av == 0) out.f_amp_lo[c] = extract_wp02_features(g, st);
-                        else out.f_amp_hi[c] = extract_wp02_features(g, st);
+                        if (av == 0) { out.f_amp_lo[c] = extract_wp02_features(g, st); out.amp_lo_doses[c] = adose; }
+                        else { out.f_amp_hi[c] = extract_wp02_features(g, st); out.amp_hi_doses[c] = adose; }
                     }
                     if (t < 38 && !step_wp03(g, st, cfg, num_threads, iv, mean_bg_tonic)) {
                         out.finite_ok = false; return out;
@@ -513,8 +532,12 @@ struct HistoryEvalBlock {
     double hist_2x2_all = 0.0;
     double hist_2x2_bg = 0.0;
     double hist_2x2_rec = 0.0;   // Downstream R0..R2 interaction at t_probe=50
-    double hist_del_rec = 0.0;   // Delayed downstream R0..R2 interaction at t_probe=180 (post-recovery!)
+    double hist_del_rec = 0.0;   // Delayed downstream R0..R2 interaction at t_probe=del_t_probe
     double hist_del_bg = 0.0;
+    double del_dose_diff = 0.0;
+    double del_probe_doses[2] = {};
+    double del_pre_max_r = 0.0;  // Measured max recipient activity right before delayed probe!
+    double del_signed_rec_h0 = 0.0, del_signed_rec_h2 = 0.0;
     double hist_neut_bg = 0.0;
     double hist_neut_rec = 0.0;
     double hist_sham = 0.0;
@@ -527,18 +550,29 @@ struct HistoryEvalBlock {
 inline HistoryEvalBlock eval_history_2x2(const Wp02Graph& g, const Wp02State& base,
                                          const Wp03LawConfig& cfg, uint32_t num_threads,
                                          Wp03Intervention iv, float mean_bg_tonic,
-                                         uint64_t seed, bool run_delayed = false) {
+                                         uint64_t seed, bool run_delayed = false,
+                                         uint32_t del_t_probe = 180, bool probe_only_iv = false) {
     HistoryEvalBlock out;
-    auto run_fact = [&](int prior_br, bool with_probe, uint32_t t_probe, uint32_t t_end, double& p_dose) -> InvariantFeatures {
+    auto run_fact = [&](int prior_br, bool with_probe, uint32_t t_probe, uint32_t t_end,
+                        double& p_dose, double* pre_max_r = nullptr) -> InvariantFeatures {
         Wp02State st = base;
         p_dose = 0.0;
         for (uint32_t t = 0; t <= t_end; ++t) {
             if (t <= 8) inject_wp03_cue(g, st, prior_br, t);
-            if (iv == Wp03Intervention::PHASE_SHUFFLED_BG && t == t_probe - 1) {
-                shuffle_bg_phases(g, st, seed + static_cast<uint64_t>(prior_br) * 17);
+            if (t == t_probe - 1) {
+                if (pre_max_r) {
+                    auto fp = extract_wp02_features(g, st);
+                    *pre_max_r = std::max({*pre_max_r, fp.reg[0], fp.reg[3], fp.reg[6]});
+                }
+                if (iv == Wp03Intervention::PHASE_SHUFFLED_BG) {
+                    shuffle_bg_phases(g, st, seed + static_cast<uint64_t>(prior_br) * 17);
+                } else if (iv == Wp03Intervention::PHASE_ONLY_SHUFFLE) {
+                    shuffle_bg_phase_only(g, st, seed + static_cast<uint64_t>(prior_br) * 17);
+                }
             }
             if (with_probe && t >= t_probe && t <= t_probe + 8) p_dose += inject_wp03_cue(g, st, 1, t - t_probe);
-            if (t < t_end && !step_wp03(g, st, cfg, num_threads, iv, mean_bg_tonic)) {
+            Wp03Intervention step_iv = (probe_only_iv && t < t_probe - 1) ? Wp03Intervention::NONE : iv;
+            if (t < t_end && !step_wp03(g, st, cfg, num_threads, step_iv, mean_bg_tonic)) {
                 out.finite_ok = false; break;
             }
         }
@@ -587,18 +621,26 @@ inline HistoryEvalBlock eval_history_2x2(const Wp02Graph& g, const Wp02State& ba
     out.signed_rec_h0 = sr0 / 9.0; out.signed_rec_h2 = sr2 / 9.0; out.signed_rec_hn = srn / 9.0;
 
     if (run_delayed) {
-        double dd0p = 0, dd00 = 0, dd2p = 0, dd20 = 0;
-        auto fd0p = run_fact(0, true,  180, 228, dd0p);
-        auto fd00 = run_fact(0, false, 180, 228, dd00);
-        auto fd2p = run_fact(2, true,  180, 228, dd2p);
-        auto fd20 = run_fact(2, false, 180, 228, dd20);
-        double drec = 0, dbg = 0;
+        double dd0p = 0, dd00 = 0, dd2p = 0, dd20 = 0, pre_mr = 0.0;
+        uint32_t t_end = del_t_probe + 48;
+        auto fd0p = run_fact(0, true,  del_t_probe, t_end, dd0p, &pre_mr);
+        auto fd00 = run_fact(0, false, del_t_probe, t_end, dd00, &pre_mr);
+        auto fd2p = run_fact(2, true,  del_t_probe, t_end, dd2p, &pre_mr);
+        auto fd20 = run_fact(2, false, del_t_probe, t_end, dd20, &pre_mr);
+        out.del_pre_max_r = pre_mr;
+        out.del_probe_doses[0] = dd0p; out.del_probe_doses[1] = dd2p;
+        out.del_dose_diff = std::abs(dd0p - dd2p) / std::max(1e-6, 0.5 * (dd0p + dd2p));
+        double drec = 0, dbg = 0, dsr0 = 0, dsr2 = 0;
         for (size_t k = 0; k < 21; ++k) {
-            double v = (fd0p.reg[k] - fd00.reg[k]) - (fd2p.reg[k] - fd20.reg[k]);
-            if (k < 9) drec += v * v; else dbg += v * v;
+            double d0 = fd0p.reg[k] - fd00.reg[k];
+            double d2 = fd2p.reg[k] - fd20.reg[k];
+            double v = d0 - d2;
+            if (k < 9) { drec += v * v; dsr0 += d0; dsr2 += d2; } else dbg += v * v;
         }
         out.hist_del_rec = std::sqrt(drec / 9.0);
         out.hist_del_bg  = std::sqrt(dbg / 12.0);
+        out.del_signed_rec_h0 = dsr0 / 9.0;
+        out.del_signed_rec_h2 = dsr2 / 9.0;
     }
     return out;
 }
@@ -623,9 +665,11 @@ struct LongitudinalResult {
     double recov_max_r = 0;
     double recov_btw_500 = 0;
     // Alternating stimulus test: prior C2 -> 250 steps -> probe C0/C1/C2/jit/nuis/nocue
-    double alt_mar30 = 0, alt_btw30 = 0;
+    double alt_mar30 = 0, alt_btw30 = 0, alt_max_dd = 0;
+    bool alt_ok = true;
     // Burst (3 cues at t=0,60,120) + silence (400 steps) -> probe
-    double burst_recov_mar30 = 0;
+    double burst_recov_mar30 = 0, burst_max_dd = 0;
+    bool burst_ok = true;
     double burst_recov_bg_act = 0;
     double burst_recov_max_r = 0;
     // History 2x2 (intact + cuts)
@@ -755,6 +799,9 @@ inline LongitudinalResult run_wp03_longitudinal(uint32_t N, uint32_t M, uint32_t
         auto alt_cues = eval_cues_from_checkpoint(g, st_alt, cfg, num_threads, Wp03Intervention::NONE, tonic0, 30, false, wd);
         res.alt_mar30 = alt_cues.mar_30;
         res.alt_btw30 = alt_cues.btw_30;
+        res.alt_max_dd = alt_cues.max_dose_diff;
+        res.alt_ok = alt_cues.finite_ok && alt_cues.all_dose_balanced;
+        if (!alt_cues.finite_ok) res.finite_ok = false;
 
         // 7. Burst (C0 @ 0, C1 @ 60, C2 @ 120) + silence (400 steps) -> probe selectivity
         Wp02State st_burst = base;
@@ -773,6 +820,9 @@ inline LongitudinalResult run_wp03_longitudinal(uint32_t N, uint32_t M, uint32_t
         auto burst_cues = eval_cues_from_checkpoint(g, st_burst, cfg, num_threads, Wp03Intervention::NONE,
                                                     static_cast<float>(bg_b.mean_amp), 30, false, wd);
         res.burst_recov_mar30 = burst_cues.mar_30;
+        res.burst_max_dd = burst_cues.max_dose_diff;
+        res.burst_ok = burst_cues.finite_ok && burst_cues.all_dose_balanced;
+        if (!burst_cues.finite_ok) res.finite_ok = false;
     }
 
     res.wall_sec = now_sec() - t0;

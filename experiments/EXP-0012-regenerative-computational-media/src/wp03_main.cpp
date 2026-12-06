@@ -217,6 +217,27 @@ int run_wp03_tests(uint32_t num_threads, const std::string& out_json) {
     check("WP03_Homeostasis_FiniteBounded", fin_h && bg_h.act_frac > 0.0 && bg_h.act_frac < 1.0,
           "act=" + json_num(bg_h.act_frac) + " R=" + json_num(bg_h.kuramoto_R) + " v=" + json_num(bg_h.mean_v));
 
+    // 5. Amplitude-preserving phase-only shuffle preserves exact per-node amp and active/dormant placement
+    Wp02State st_ps = st_h;
+    shuffle_bg_phase_only(g_small, st_ps, 999ULL);
+    double max_amp_diff = 0.0; int mask_diff = 0, ph_changed = 0;
+    for (uint32_t i = 0; i < g_small.N; ++i) {
+        if (g_small.role[i] != 4) continue;
+        double a0 = std::hypot(st_h.a[i], st_h.r[i]);
+        double a1 = std::hypot(st_ps.a[i], st_ps.r[i]);
+        max_amp_diff = std::max(max_amp_diff, std::abs(a0 - a1));
+        if ((a0 > 0.12) != (a1 > 0.12)) ++mask_diff;
+        if (a0 > 0.12 && std::abs(st_h.a[i] - st_ps.a[i]) > 1e-3) ++ph_changed;
+    }
+    check("WP03_PhaseOnlyShuffle_ExactAmp", max_amp_diff < 1e-5 && mask_diff == 0 && ph_changed > 100,
+          "max_amp_diff=" + json_num(max_amp_diff) + " mask_diff=" + std::to_string(mask_diff) + " ph_changed=" + std::to_string(ph_changed));
+
+    // 6. Expired watchdog aborts cleanly without empty-cps crash
+    Watchdog wd_exp; wd_exp.start_sec = now_sec(); wd_exp.deadline_sec = wd_exp.start_sec - 1.0;
+    auto lr_ab = run_wp03_longitudinal(4096, 8, 16, cfg0, 1001ULL, num_threads, 200, 100, true, &wd_exp);
+    check("WP03_Watchdog_AbortSafe", !lr_ab.finite_ok && lr_ab.cps.empty(),
+          "finite_ok=" + std::string(lr_ab.finite_ok ? "true" : "false") + " cps=" + std::to_string(lr_ab.cps.size()));
+
     if (!out_json.empty()) {
         std::ofstream ofs(out_json);
         ofs << "{\n  \"total\": " << (pass_cnt + fail_cnt) << ",\n  \"passed\": " << pass_cnt
@@ -1284,6 +1305,347 @@ int run_sealed_final_validation(uint32_t num_threads, const std::string& out_dir
     return (wd.tripped_wall || wd.tripped_rss) ? 2 : 0;
 }
 
+// ============================================================================
+// WP03 Focused Closeout (PI Scientific Review on PR #43):
+//  1. Full auditable frozen decoders (with W_agg_lin for Baseline, H1, H2)
+//  2. Continuously stimulated long-lifetime stress test (65k, 2 fresh roots
+//     95001..95002, 12,000 steps ~15 cycles, uninterrupted mixed cues/bursts/
+//     amp-variants/silence, cloned common-time diagnostics at 5 ages, exact
+//     per-branch predictions/confusion/doses, clipping, local vs phase-only shuf)
+//  3. Compact causal clarification on frozen H1 (same fresh 65k roots):
+//     delayed t_probe=180 & post-recovery t_probe=320, throughout-history vs
+//     probe-only interventions (CUT_BG_TO_REC, CUT_REC_TO_BG, CUT_BOTH,
+//     STATIC_BG_GAIN, PASSIVE_M_ONLY, PHASE_ONLY_SHUFFLE, QUADRATURE_SHUFFLE)
+//  4. 1M 3,000-step paired check on 1 fresh root (95101) if within wall cap
+// ============================================================================
+int run_wp03_closeout(uint32_t num_threads, const std::string& out_dir) {
+    double t_start = now_sec();
+    auto mem0 = query_memory();
+    Watchdog wd;
+    wd.start_sec = t_start;
+    wd.deadline_sec = t_start + 450.0; // strict 7.5-min cap inside 10-min closeout budget
+    wd.rss_cap_bytes = 40ULL * 1024ULL * 1024ULL * 1024ULL;
+    wd.baseline_swap_bytes = mem0.swap_used_bytes;
+
+    auto base = wp02_exact_baseline_config();
+    auto win  = wp03_winner_H1();
+    auto par2 = wp03_pareto_H2();
+
+    auto write_full_dec = [](std::ofstream& os, const Wp03Decoder& d) {
+        os << "{\"r_mu\":" << arr_json(d.r_mu) << ",\"r_sd\":" << arr_json(d.r_sd)
+           << ",\"r_cent\":[" << arr_json(d.r_cent[0]) << "," << arr_json(d.r_cent[1]) << "," << arr_json(d.r_cent[2]) << "]"
+           << ",\"a_mu\":" << arr_json(d.a_mu) << ",\"a_sd\":" << arr_json(d.a_sd)
+           << ",\"a_cent\":[" << arr_json(d.a_cent[0]) << "," << arr_json(d.a_cent[1]) << "," << arr_json(d.a_cent[2]) << "]"
+           << ",\"W_agg_lin\":[";
+        for (int k = 0; k < 3; ++k) {
+            os << (k ? "," : "") << "[";
+            for (int j = 0; j < 5; ++j) os << (j ? "," : "") << json_num(d.W[k][j]);
+            os << "]";
+        }
+        os << "]}";
+    };
+
+    auto fit_disc = [&](const Wp03LawConfig& cfg) {
+        std::vector<CueEvalBlock> blks;
+        for (uint64_t ds : {2001ULL, 2002ULL, 2003ULL, 2004ULL}) {
+            auto g = build_wp02_graph(65536, 8, 16, Wp02Arm::C1_REF_COUPLED, 0.0f, ds);
+            Wp02State st; st.init(g, ds);
+            for (uint32_t t = 0; t < 80; ++t) step_wp03(g, st, cfg, num_threads);
+            float tonic = static_cast<float>(compute_bg_stats(g, st).mean_amp);
+            blks.push_back(eval_cues_from_checkpoint(g, st, cfg, num_threads, Wp03Intervention::NONE, tonic, 60, false, &wd));
+        }
+        Wp03Decoder dec; dec.fit(blks, 0);
+        return dec;
+    };
+
+    std::cout << "=== Closeout 1: Fitting & persisting full frozen decoders (with W_agg_lin, Baseline/H1/H2) ===\n";
+    auto dec_base = fit_disc(base);
+    auto dec_win  = fit_disc(win);
+    auto dec_par2 = fit_disc(par2);
+    {
+        std::ofstream df(out_dir + "/wp03_closeout_decoders.json");
+        df << "{\n  \"fit_seeds\": [2001, 2002, 2003, 2004],\n  \"fit_N\": 65536,\n  \"persisted_before_eval\": true,\n"
+           << "  \"baseline_dec30\": "; write_full_dec(df, dec_base); df << ",\n"
+           << "  \"winner_H1_dec30\": "; write_full_dec(df, dec_win); df << ",\n"
+           << "  \"pareto_H2_dec30\": "; write_full_dec(df, dec_par2); df << "\n}\n";
+    }
+
+    // Helper: state distribution diagnostics (all-recipient recovery, fatigue, clipping, phase-only shuf corr)
+    auto measure_state_diag = [&](const Wp02Graph& g, const Wp02State& st, uint64_t shuf_seed,
+                                  double& rec_max_r, double& rec_q_mean, double& bg_v_mean,
+                                  double& rec_clip_frac, double& bg_clip_frac, double& corr_shuf) {
+        auto f = extract_wp02_features(g, st);
+        rec_max_r = std::max({f.reg[0], f.reg[3], f.reg[6]});
+        double rq = 0, bv = 0; uint32_t rc = 0, bc = 0, rclip = 0, bclip = 0;
+        for (uint32_t i = 0; i < g.N; ++i) {
+            if (g.role[i] >= 1 && g.role[i] <= 3) {
+                rq += st.q[i]; if (st.a[i] >= 0.549f) ++rclip; ++rc;
+            } else if (g.role[i] == 4) {
+                bv += st.v[i]; if (std::abs(st.a[i]) >= 1.49f || std::abs(st.r[i]) >= 1.49f) ++bclip; ++bc;
+            }
+        }
+        rec_q_mean = rc ? rq / rc : 0.0;
+        bg_v_mean  = bc ? bv / bc : 0.0;
+        rec_clip_frac = rc ? static_cast<double>(rclip) / rc : 0.0;
+        bg_clip_frac  = bc ? static_cast<double>(bclip) / bc : 0.0;
+        Wp02State st_sh = st;
+        shuffle_bg_phase_only(g, st_sh, shuf_seed);
+        corr_shuf = compute_bg_stats(g, st_sh).local_corr;
+    };
+
+    // 2. Continuously Stimulated Long-Lifetime Stress Test (65k, seeds 95001..95002, 12,000 steps)
+    // Uninterrupted schedule on main trajectory (repeated every 3000 steps = 4 epochs):
+    //   epoch_t = t % 3000:
+    //     +100: C0 (1.0x), +450: C1 (0.80x), +800: C2 (1.20x)
+    //     +1200, +1260, +1320: burst (C0, C1, C2 at 1.0x)
+    //     +1800: C1 (1.0x), +2200: C0 (1.20x), then 800-step silence until next diagnostic age!
+    std::cout << "\n=== Closeout 2: Continuously Stimulated Long-Lifetime Stress Test (65k, 12,000 steps ~15 cycles, seeds 95001..95002) ===\n";
+    std::ofstream stress_out(out_dir + "/wp03_closeout_stress_12k.jsonl");
+    const uint32_t diag_ages[5] = {0, 3000, 6000, 9000, 12000};
+    bool any_invalid = false;
+
+    for (auto spec : std::vector<std::pair<std::string, std::pair<Wp03LawConfig, const Wp03Decoder*>>>{
+             {"WP02_BASELINE", {base, &dec_base}},
+             {"WP03_WINNER_H1", {win, &dec_win}}}) {
+        const std::string& label = spec.first;
+        const Wp03LawConfig& cfg = spec.second.first;
+        const Wp03Decoder& dec = *spec.second.second;
+
+        for (uint64_t sd : {95001ULL, 95002ULL}) {
+            if (!wd.check()) break;
+            auto g = build_wp02_graph(65536, 8, 16, Wp02Arm::C1_REF_COUPLED, 0.0f, sd);
+            Wp02State st; st.init(g, sd);
+            bool fin_ok = true;
+            for (uint32_t t = 0; t < 80; ++t) {
+                if (!step_wp03(g, st, cfg, num_threads)) { fin_ok = false; break; }
+            }
+            std::vector<double> prev_ph(g.N, 0.0), cum_ph(g.N, 0.0);
+            std::vector<uint8_t> prev_act(g.N, 0);
+            for (uint32_t i = 0; i < g.N; ++i) {
+                if (g.role[i] == 4) {
+                    double amp = std::hypot(st.a[i], st.r[i]);
+                    prev_ph[i] = std::atan2(st.r[i], st.a[i]);
+                    prev_act[i] = (amp > 0.12) ? 1 : 0;
+                }
+            }
+
+            double a2d_acc = 0.0, d2a_acc = 0.0; int win_cnt = 0;
+            for (uint32_t t = 0; t <= 12000 && fin_ok && wd.check(); ++t) {
+                // Diagnostic checkpoint BEFORE applying new main-trajectory cue at t
+                for (uint32_t age : diag_ages) {
+                    if (t == age) {
+                        auto bg = compute_bg_stats(g, st);
+                        double cph_sum = 0.0; uint32_t act_cnt = 0;
+                        for (uint32_t i = 0; i < g.N; ++i) {
+                            if (g.role[i] == 4 && std::hypot(st.a[i], st.r[i]) > 0.12) { ++act_cnt; cph_sum += cum_ph[i]; }
+                        }
+                        double cyc = act_cnt ? (cph_sum / act_cnt) / 6.283185307179586 : 0.0;
+                        double rec_mr = 0, rq_m = 0, bv_m = 0, rclip = 0, bclip = 0, c_shuf = 0;
+                        measure_state_diag(g, st, sd + t, rec_mr, rq_m, bv_m, rclip, bclip, c_shuf);
+
+                        // Cloned common-time diagnostic branches (main trajectory st untouched!)
+                        auto cb = eval_cues_from_checkpoint(g, st, cfg, num_threads, Wp03Intervention::NONE,
+                                                            static_cast<float>(bg.mean_amp), 60, true, &wd);
+                        int rok = 0, acok = 0, alok = 0, tot = 0;
+                        int conf[3][3] = {};
+                        std::vector<int> preds_reg;
+                        for (int c = 0; c < 3; ++c) {
+                            int pr, pac, pal;
+                            dec.predict(cb.f_h[0][c], pr, pac, pal); conf[c][pr]++; preds_reg.push_back(pr);
+                            if (pr == c) ++rok; if (pac == c) ++acok; if (pal == c) ++alok; ++tot;
+                            dec.predict(cb.f_h[0][c + 3], pr, pac, pal); conf[c][pr]++; preds_reg.push_back(pr);
+                            if (pr == c) ++rok; if (pac == c) ++acok; if (pal == c) ++alok; ++tot;
+                            dec.predict(cb.f_amp_lo[c], pr, pac, pal); conf[c][pr]++; preds_reg.push_back(pr);
+                            if (pr == c) ++rok; if (pac == c) ++acok; if (pal == c) ++alok; ++tot;
+                            dec.predict(cb.f_amp_hi[c], pr, pac, pal); conf[c][pr]++; preds_reg.push_back(pr);
+                            if (pr == c) ++rok; if (pac == c) ++acok; if (pal == c) ++alok; ++tot;
+                        }
+                        bool valid_row = fin_ok && cb.finite_ok && cb.all_dose_balanced;
+                        if (!valid_row) any_invalid = true;
+
+                        double m_a2d = win_cnt ? a2d_acc / win_cnt : 0.0;
+                        double m_d2a = win_cnt ? d2a_acc / win_cnt : 0.0;
+                        a2d_acc = 0.0; d2a_acc = 0.0; win_cnt = 0;
+
+                        std::cout << "  [" << std::left << std::setw(14) << label << " sd=" << sd
+                                  << " age=" << std::setw(5) << age << "] ok=" << (valid_row ? "Y" : "N")
+                                  << " mar30=" << std::fixed << std::setprecision(4) << cb.mar_30
+                                  << " acc(r/aC/aL)=" << rok << "/" << acok << "/" << alok << " of " << tot
+                                  << " act=" << bg.act_frac << " R=" << bg.kuramoto_R << " cyc=" << std::setprecision(2) << cyc << std::setprecision(4)
+                                  << " rec_r=" << rec_mr << " corr/shuf=" << bg.local_corr << "/" << c_shuf << "\n";
+
+                        stress_out << "{\"label\":\"" << label << "\",\"N\":65536,\"seed\":" << sd << ",\"age\":" << age
+                                   << ",\"valid\":" << (valid_row ? "true" : "false")
+                                   << ",\"mar30\":" << json_num(cb.mar_30) << ",\"mar60\":" << json_num(cb.mar_60)
+                                   << ",\"max_dose_diff\":" << json_num(cb.max_dose_diff)
+                                   << ",\"branch_doses\":[" << json_num(cb.branch_doses[0]) << "," << json_num(cb.branch_doses[1]) << ","
+                                   << json_num(cb.branch_doses[2]) << "," << json_num(cb.branch_doses[3]) << ","
+                                   << json_num(cb.branch_doses[4]) << "," << json_num(cb.branch_doses[5]) << ","
+                                   << json_num(cb.branch_doses[6]) << "," << json_num(cb.branch_doses[7]) << "]"
+                                   << ",\"amp_lo_doses\":[" << json_num(cb.amp_lo_doses[0]) << "," << json_num(cb.amp_lo_doses[1]) << "," << json_num(cb.amp_lo_doses[2]) << "]"
+                                   << ",\"amp_hi_doses\":[" << json_num(cb.amp_hi_doses[0]) << "," << json_num(cb.amp_hi_doses[1]) << "," << json_num(cb.amp_hi_doses[2]) << "]"
+                                   << ",\"reg_ok\":" << rok << ",\"aggC_ok\":" << acok << ",\"aggL_ok\":" << alok << ",\"tot\":" << tot
+                                   << ",\"preds_reg\":[";
+                        for (size_t pi = 0; pi < preds_reg.size(); ++pi) stress_out << (pi ? "," : "") << preds_reg[pi];
+                        stress_out << "],\"confusion\":[[" << conf[0][0] << "," << conf[0][1] << "," << conf[0][2] << "],["
+                                   << conf[1][0] << "," << conf[1][1] << "," << conf[1][2] << "],["
+                                   << conf[2][0] << "," << conf[2][1] << "," << conf[2][2] << "]]"
+                                   << ",\"bg_act\":" << json_num(bg.act_frac) << ",\"bg_amp\":" << json_num(bg.mean_amp)
+                                   << ",\"bg_std\":" << json_num(bg.std_amp) << ",\"R\":" << json_num(bg.kuramoto_R)
+                                   << ",\"cyc\":" << json_num(cyc) << ",\"a2d\":" << json_num(m_a2d) << ",\"d2a\":" << json_num(m_d2a)
+                                   << ",\"corr\":" << json_num(bg.local_corr) << ",\"corr_phase_shuf\":" << json_num(c_shuf)
+                                   << ",\"rec_max_r\":" << json_num(rec_mr) << ",\"rec_q_mean\":" << json_num(rq_m)
+                                   << ",\"bg_v_mean\":" << json_num(bv_m) << ",\"rec_clip\":" << json_num(rclip)
+                                   << ",\"bg_clip\":" << json_num(bclip) << "}\n";
+                        stress_out.flush();
+                    }
+                }
+                if (t == 12000) break;
+
+                // Continuous mixed external stimulation schedule on main trajectory (NO resets!)
+                uint32_t et = t % 3000;
+                if (et >= 100 && et <= 108)       inject_wp03_cue(g, st, 0, et - 100, 1.0f);
+                else if (et >= 450 && et <= 458)  inject_wp03_cue(g, st, 1, et - 450, 0.80f);
+                else if (et >= 800 && et <= 808)  inject_wp03_cue(g, st, 2, et - 800, 1.20f);
+                else if (et >= 1200 && et <= 1208) inject_wp03_cue(g, st, 0, et - 1200, 1.0f);
+                else if (et >= 1260 && et <= 1268) inject_wp03_cue(g, st, 1, et - 1260, 1.0f);
+                else if (et >= 1320 && et <= 1328) inject_wp03_cue(g, st, 2, et - 1320, 1.0f);
+                else if (et >= 1800 && et <= 1808) inject_wp03_cue(g, st, 1, et - 1800, 1.0f);
+                else if (et >= 2200 && et <= 2208) inject_wp03_cue(g, st, 0, et - 2200, 1.20f);
+
+                if (!step_wp03(g, st, cfg, num_threads)) { fin_ok = false; any_invalid = true; break; }
+
+                // Track unwrapped phase & 200-step turnover
+                for (uint32_t i = 0; i < g.N; ++i) {
+                    if (g.role[i] == 4) {
+                        double amp = std::hypot(st.a[i], st.r[i]);
+                        double ph = std::atan2(st.r[i], st.a[i]);
+                        if (amp > 0.12) {
+                            double dph = ph - prev_ph[i];
+                            while (dph >  3.141592653589793) dph -= 6.283185307179586;
+                            while (dph < -3.141592653589793) dph += 6.283185307179586;
+                            cum_ph[i] += dph;
+                        }
+                        prev_ph[i] = ph;
+                    }
+                }
+                if ((t + 1) % 200 == 0) {
+                    uint32_t bgc = 0, a2d = 0, d2a = 0;
+                    for (uint32_t i = 0; i < g.N; ++i) {
+                        if (g.role[i] == 4) {
+                            ++bgc;
+                            uint8_t ca = (std::hypot(st.a[i], st.r[i]) > 0.12) ? 1 : 0;
+                            if (prev_act[i] && !ca) ++a2d;
+                            if (!prev_act[i] && ca) ++d2a;
+                            prev_act[i] = ca;
+                        }
+                    }
+                    if (bgc > 0) { a2d_acc += static_cast<double>(a2d) / bgc; d2a_acc += static_cast<double>(d2a) / bgc; ++win_cnt; }
+                }
+            }
+        }
+    }
+
+    // 3. Compact Causal Clarification on Frozen H1 (65k, seeds 95001..95002):
+    //    t_probe = 180 AND measured post-recovery t_probe = 320, throughout vs probe-only!
+    std::cout << "\n=== Closeout 3: Causal Clarification on Frozen H1 (65k, seeds 95001..95002, t_probe=180 & 320) ===\n";
+    std::ofstream caus_out(out_dir + "/wp03_closeout_causal.jsonl");
+    struct CausSpec { const char* name; Wp03Intervention iv; bool probe_only; };
+    std::vector<CausSpec> cspecs = {
+        {"INTACT",                   Wp03Intervention::NONE,              false},
+        {"CUT_BG_TO_REC_THRU",       Wp03Intervention::CUT_BG_TO_REC,     false},
+        {"CUT_BG_TO_REC_PROBE_ONLY", Wp03Intervention::CUT_BG_TO_REC,     true},
+        {"CUT_REC_TO_BG_THRU",       Wp03Intervention::CUT_REC_TO_BG,     false},
+        {"CUT_BOTH_THRU",            Wp03Intervention::CUT_BOTH,          false},
+        {"STATIC_BG_THRU",           Wp03Intervention::STATIC_BG_GAIN,    false},
+        {"STATIC_BG_PROBE_ONLY",     Wp03Intervention::STATIC_BG_GAIN,    true},
+        {"PASSIVE_M_THRU",           Wp03Intervention::PASSIVE_M_ONLY,    false},
+        {"PASSIVE_M_PROBE_ONLY",     Wp03Intervention::PASSIVE_M_ONLY,    true},
+        {"PHASE_ONLY_SHUFFLE",       Wp03Intervention::PHASE_ONLY_SHUFFLE,true},
+        {"QUADRATURE_SHUFFLE",       Wp03Intervention::PHASE_SHUFFLED_BG, true},
+    };
+    for (uint32_t tp : {180u, 320u}) {
+        std::cout << "  --- Delayed t_probe = " << tp << " ---\n";
+        for (const auto& cs : cspecs) {
+            double drec = 0, dbg = 0, pre_r = 0, ddd = 0, sh0 = 0, sh2 = 0; int cnt = 0;
+            for (uint64_t sd : {95001ULL, 95002ULL}) {
+                if (!wd.check()) break;
+                auto g = build_wp02_graph(65536, 8, 16, Wp02Arm::C1_REF_COUPLED, 0.0f, sd);
+                Wp02State st0; st0.init(g, sd);
+                for (uint32_t t = 0; t < 80; ++t) step_wp03(g, st0, win, num_threads);
+                float tonic = static_cast<float>(compute_bg_stats(g, st0).mean_amp);
+                auto h = eval_history_2x2(g, st0, win, num_threads, cs.iv, tonic, sd, true, tp, cs.probe_only);
+                bool ok = h.finite_ok && h.del_dose_diff <= kDoseRelTolerance;
+                if (!ok) any_invalid = true;
+                caus_out << "{\"t_probe\":" << tp << ",\"arm\":\"" << cs.name << "\",\"probe_only\":" << (cs.probe_only ? "true" : "false")
+                         << ",\"seed\":" << sd << ",\"valid\":" << (ok ? "true" : "false")
+                         << ",\"pre_max_r\":" << json_num(h.del_pre_max_r)
+                         << ",\"del_rec\":" << json_num(h.hist_del_rec) << ",\"del_bg\":" << json_num(h.hist_del_bg)
+                         << ",\"del_dose_diff\":" << json_num(h.del_dose_diff)
+                         << ",\"del_doses\":[" << json_num(h.del_probe_doses[0]) << "," << json_num(h.del_probe_doses[1]) << "]"
+                         << ",\"signed_rec_h0\":" << json_num(h.del_signed_rec_h0) << ",\"signed_rec_h2\":" << json_num(h.del_signed_rec_h2) << "}\n";
+                if (ok) {
+                    drec += h.hist_del_rec; dbg += h.hist_del_bg; pre_r += h.del_pre_max_r;
+                    ddd += h.del_dose_diff; sh0 += h.del_signed_rec_h0; sh2 += h.del_signed_rec_h2; ++cnt;
+                }
+            }
+            if (cnt > 0) {
+                std::cout << "    " << std::left << std::setw(26) << cs.name
+                          << " pre_r=" << std::fixed << std::setprecision(5) << (pre_r / cnt)
+                          << " del_rec=" << std::setprecision(4) << (drec / cnt)
+                          << " del_bg=" << (dbg / cnt)
+                          << " dd=" << std::scientific << std::setprecision(2) << (ddd / cnt) << std::fixed << "\n";
+            }
+        }
+    }
+
+    // 4. Optional 1M 3,000-step paired check on 1 fresh root (95101) if remaining time permits
+    double elapsed = now_sec() - t_start;
+    std::string m1_status = "SKIPPED_BUDGET";
+    if (elapsed < 220.0 && wd.check()) {
+        std::cout << "\n=== Closeout 4: 1M 3,000-Step Paired Check (seed 95101, elapsed=" << std::fixed << std::setprecision(1) << elapsed << "s) ===\n";
+        std::ofstream m1_out(out_dir + "/wp03_closeout_1m_3k.json");
+        m1_out << "{\n  \"N\": 1048576,\n  \"seed\": 95101,\n  \"long_steps\": 3000,\n  \"arms\": [\n";
+        bool first = true;
+        for (auto spec : std::vector<std::pair<std::string, std::pair<Wp03LawConfig, const Wp03Decoder*>>>{
+                 {"WP02_BASELINE_1M_3K", {base, &dec_base}},
+                 {"WP03_WINNER_H1_1M_3K", {win, &dec_win}}}) {
+            if (!wd.check()) break;
+            auto lr = run_wp03_longitudinal(1048576, 8, 16, spec.second.first, 95101ULL, num_threads, 3000, 300, false, &wd);
+            bool ok = lr.finite_ok && lr.early_cue.all_dose_balanced && lr.late_cue.all_dose_balanced && !lr.cps.empty();
+            if (!ok) any_invalid = true;
+            int rok = 0, acok = 0, alok = 0, tot = 0;
+            if (ok) spec.second.second->eval_variants(lr.late_cue, 0, false, rok, acok, alok, tot);
+            if (!first) m1_out << ",\n";
+            first = false;
+            if (ok) {
+                std::cout << "  [" << spec.first << "] ok=Y mar30=" << std::setprecision(4) << lr.early_cue.mar_30
+                          << " late_mar30=" << lr.late_cue.mar_30 << " LateAcc=" << rok << "/" << tot
+                          << " act=" << lr.cps.back().bg.act_frac << " R=" << lr.cps.back().bg.kuramoto_R
+                          << " cyc=" << std::setprecision(2) << lr.cps.back().mean_cycles << "\n";
+                m1_out << "    {\"arm\":\"" << spec.first << "\",\"valid\":true,\"mar30\":" << json_num(lr.early_cue.mar_30)
+                       << ",\"late_mar30\":" << json_num(lr.late_cue.mar_30)
+                       << ",\"late_reg_ok\":" << rok << ",\"late_tot\":" << tot
+                       << ",\"bg_act_0\":" << json_num(lr.cps.front().bg.act_frac)
+                       << ",\"bg_act_3000\":" << json_num(lr.cps.back().bg.act_frac)
+                       << ",\"R_3000\":" << json_num(lr.cps.back().bg.kuramoto_R)
+                       << ",\"cyc_3000\":" << json_num(lr.cps.back().mean_cycles) << "}";
+            } else {
+                m1_out << "    {\"arm\":\"" << spec.first << "\",\"valid\":false}";
+            }
+        }
+        m1_out << "\n  ]\n}\n";
+        m1_status = "COMPLETED";
+    }
+
+    double total_wall = now_sec() - t_start;
+    auto mem = query_memory();
+    std::cout << "\n=== WP03 Closeout Complete in " << std::fixed << std::setprecision(2) << total_wall
+              << "s | 1M_3k=" << m1_status << " | Peak RSS=" << (mem.peak_rss_bytes / (1024.0 * 1024.0))
+              << " MiB | swap_delta=" << wd.swap_delta_mib() << " MiB | any_invalid=" << (any_invalid ? "YES" : "NO") << " ===\n";
+    return (wd.tripped_wall || wd.tripped_rss || any_invalid) ? 2 : 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1307,6 +1669,7 @@ int main(int argc, char** argv) {
     if (mode == "cycle5") return run_cycle5_pareto_discovery(num_threads, out_dir);
     if (mode == "cycle6") return run_cycle6_hybrid_selection(num_threads, out_dir);
     if (mode == "validate") return run_sealed_final_validation(num_threads, out_dir);
+    if (mode == "closeout") return run_wp03_closeout(num_threads, out_dir);
 
     std::cerr << "Unknown mode: " << mode << "\n";
     return 2;
