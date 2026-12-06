@@ -1,0 +1,92 @@
+campaign_id: EXP-0012-SO-03
+title: Adaptive Computational Ecology
+objective_issue: olostan/SynapticContinuum#48
+research_pr: olostan/SynapticContinuum#49
+pi_review_comment: https://github.com/olostan/SynapticContinuum/pull/49#issuecomment-7461583546
+branch: experiment/exp-0012-so03-adaptive-computational-ecology
+base_main_sha: 8244ed964dc8a07d6c0a19ece420bf2802ceb6ca
+frozen_candidate_sha: 1b0f718c22ecc6754fea024d3b7fcdfd49adb95a
+status: READY_TO_MERGE
+verdict: SUBSTANTIAL_SCOPED_PARTIAL_PROGRESS
+
+hardware:
+  host: Apple M5 Pro MacBook Pro
+  cpu_cores: 18 (6 super + 12 performance)
+  gpu_cores: 20 (Metal 4, MTLMathModeSafe runtime compilation; engineering benchmark only, CPU is sole scientific holdout backend)
+  unified_ram_gib: 64
+  compiler: Apple Clang 21.0.0 (-std=c++20 -O3 -mcpu=native -fno-fast-math -ffp-contract=off)
+
+resource_accounting:
+  campaign_start: "2026-12-06T00:03:10-08:00"
+  overnight_stop: "2026-12-06T03:31:00-08:00"
+  cumulative_wall_min: 208
+  soft_horizon_min: 600
+  sealed_holdout_wall_sec: 5837.6
+  peak_rss_mib: 1053.0
+  swap_events: 0
+  external_os_timeouts_passed: true
+  pi_note_stop_rationale: "Stopped at ~3h30m of 10h without quota/hardware blocker; preserved frozen evidence and reconciled stop critique per PI review without automatic resumption."
+
+pareto_portfolio:
+  - id: M5_REF
+    source: src/so02_p2_medium.hpp (immutable ref, commit 1ceda428)
+    role: Immutable SO-02 Phase 2 baseline (65k G4 UA=+0.393, UB=+0.157; Track D 0.688 at 65k, 0.812 at 256k)
+  - id: SO03_P1_ModSTP
+    source: src/so03_apparatus.hpp (A3_v2_strong, ZERO sens_gate)
+    role: Strong partial responsiveness peak (65k Aged acc=0.781, mnA=+0.343, 3/4 neg min_a; 256k acc=0.875, min_a=[-0.254,+0.255]; Hs|D|=0.036; fails no_bore necessity; G4 null)
+  - id: SO03_P2_BGAdapt
+    source: src/so03_apparatus.hpp (A4_v2_hiTh, ZERO sens_gate)
+    role: Narrower G4 utility without sens_gate (65k UA=+0.424, UB=+0.174; 256k UA=+0.310, UB=+0.160; 50k silent 0 latched; Claim 2 BG_B attribution & Claim 3 Track D falsified)
+  - id: P2_no_bg_adapt
+    source: src/so03_apparatus.hpp (P2 with no_bg_adapt=true, ZERO sens_gate)
+    role: Key ablation Pareto lead (ablation65k V_I/V_J: G4 UA=+0.486, UB=+0.187; Track D harvest=0.65625 vs sham 0.53125 [+0.125 < +0.15], fZ=0.234 < fW=0.531)
+  - id: SO03_P3_TwoPoolGen
+    source: src/so03_apparatus.hpp (A5_v4_bal, ZERO sens_gate)
+    role: Generalist compromise (65k Aged acc=0.766, Hs|D|=0.033, G1 12k=84.5/85.0, G4 xz/xw=7.18x; weaker than specialists on G4/CR)
+  - id: SO03_C_Fluid
+    source: src/so03_family_c2.hpp + src/so03_hybrid_oja_b.hpp (ZERO A0..A3/B0..B3 IDs, ZERO kCos4/b_base_ang, ZERO sens_gate)
+    role: Partial exploratory non-hardwired ecology (4/4 fresh roots: C2_v4 Jacc=0.255, Oja=4.15x coupled NoPlast, tf=6.52x, IntAcc=1.000 conditioned; TrackC_Hybrid AccB=1.000, Oja=2.19-2.23x)
+
+unexecuted_and_unavailable:
+  - "holdout256k & ablation65k G1 cut_bg / rescue_bg: NOT EXECUTED (full_g1_12k=false; JSON 0/true defaults are not evidence)"
+  - "G4 per-variant rows (V_I..V_L): not exported to JSON (only per-root means persisted)"
+  - "G3 transition/coverage/repeat matrices: not exported to JSON"
+  - "Phase 1-6 16k discovery screen raw stdout (28+ variants) & so03_perf_bench/so03_metal_verify raw stdout: not persisted to disk (summarized in SO03_LEDGER.md)"
+  - "G2 history-conditioned factorial replay & matched-dose temporal transform: NOT ESTABLISHED (current run_g2 is artificial +0.35 boost positive control & unequal-dose waveform test only)"
+
+sha256_digests:
+  frozen_spec_pre_addendum_1b0f718c: "2fea2e74d9cab6958b779623aceeecea3946f4cb4e172214f86d90b950681879"
+  frozen_core_sources:
+    src/so03_pool.hpp: "a9a118cc6baf7094f34b8a0bf09afddc2f5a1b29fe469e3babb1f3c5f4e37c2f"
+    src/so03_apparatus.hpp: "f1e25474d24cef818feae604668f437333e29b4fe7a88990053dccaf9784083a"
+    src/so03_tests.cpp: "50934dd8edd313da0864acf12e8bad73802afbf5f14c622fe14cc6a3f894e795"
+    src/so03_runner.cpp: "7fb53d409e902882ae85749025888be61cab5e9048fe1b4bef91d3a39b149af3"
+    src/so03_fluid_runner.cpp: "c89515bb10fc665028a1ca8fe7247d85c3bfd83170e3ebe4d96dcc6ea84b7d55"
+    src/so03_metal_verify.mm: "249dd3cc03d1b6ae32985b321fcb10e02687cc1b0e772d8698333721ec6e6ca3"
+    src/so03_family_c2.hpp: "cc2beebc259dfbde54934b97d131784cf25560994b4f5cee1d8191f669bf581a"
+    src/so03_hybrid_oja_b.hpp: "b938e896ff469ef9046f30b85a5f9221ede151896655250dc7ed93bc36f0209e"
+    src/so03_a4_slowrep.hpp: "1b27e8c29d9301405c184bc64fc4cff15eaba6dbb2ce21c2ee04a916e284f620"
+  discovery_artifacts:
+    runs/so03_disc/so03_tests.json: "3402430727fd0cb91dbc3b9fdf41721eb07eadf310c988f9b73211d5a567a2e8"
+    runs/so03_disc/disc_65k_seed4001.json: "513a47d216211638ef6985fd47ef47128f382f603b5be86cb79f9ae2641ea551"
+    runs/so03_disc/so03_fluid_report.json: "abb2636fa93bde8d71ed60812c6999185b2fce10541125e1340228d6cc62cddc"
+  sealed_holdout_artifacts:
+    runs/so03_holdout/long50k_seed99501.json: "ed06fc37f1159b7b11315ecc44e91304fce5f02b4ecd1f6bc34602a89ea29344"
+    runs/so03_holdout/long50k_seed99502.json: "22f4aa6bb948609e0855b873073bd97665c69b431a30cb6b99708063b3c965fa"
+    runs/so03_holdout/so03_fluid_report.json: "7bd04f89ac3da7c980c663908d9df9b278dcc865ddae9d38d5e880c63478ae4d"
+    runs/so03_holdout/ablation65k_seed99501.json: "e87f4fedd81a7d70dbeac01bd8d7218251f627c6bdd38f83608c85235b33a58b"
+    runs/so03_holdout/ablation65k_seed99502.json: "c5dd7752044fcb4544d04d3586c7515c8c0aadbe68be58c2c29f322ec0685f90"
+    runs/so03_holdout/ablation65k_seed99503.json: "53ff92609ba4bdc2d51be933ed1feca6f31520a2889e1299751a9fd54ff12409"
+    runs/so03_holdout/ablation65k_seed99504.json: "f3c7ee36a4cc2340c97f13951943c0d401b7ce923e18f492a3112fa8d7553bc0"
+    runs/so03_holdout/holdout65k_seed99501.json: "8db8ea9cf1bc4631ac179fc00578b8d7bf50dd7bec4bc8befd9265117e0593d5"
+    runs/so03_holdout/holdout65k_seed99502.json: "3edad227641c9be6a13083e9636506b72d5c8617d4d0177395c0e2841d2769ff"
+    runs/so03_holdout/holdout65k_seed99503.json: "7fc96fcdfee674fc0499a0e76855f74abd6a192c82588edba7c51e684235e20c"
+    runs/so03_holdout/holdout65k_seed99504.json: "c65cb653c13e08717fb9fdf8414a815d76a87c60531b95c31fc4a44fb582b8c9"
+    runs/so03_holdout/holdout256k_seed99601.json: "c905c8ccefd45e20ac5974215a8e7c41342989cdd14e45b724da35c15fe942d8"
+    runs/so03_holdout/holdout256k_seed99602.json: "30da91c3a07fe758041ff957eac14eccbc1327ddd7f65a48d4d6ea80649e056e"
+  recovered_holdout_logs:
+    runs/so03_holdout/logs/suite_a_long50k.log: "b1a510de5882d9ae8278476139f2a93df29228e4d15ba56e542bc513eb9f530e"
+    runs/so03_holdout/logs/suite_b_fluid.log: "daa4bd1ded4e2e419c05b1ef1650e4fe117e22567031e0b415ceff8b0b08ba1e"
+    runs/so03_holdout/logs/suite_c_ablation65k.log: "547bbf729fa6ec4aebee1af4af041a718852f459e7cea9bd65e1c3ccedeafcd5"
+    runs/so03_holdout/logs/suite_d_holdout65k.log: "3f200d9c7186e0833c74cc85e010ec6ed0a4313029fb870688ecf6f9c95aeca2"
+    runs/so03_holdout/logs/suite_e_holdout256k.log: "a403f13db6537c65346ccad2b10a3d4b35b528c31e94dae75fab2689457a5040"
