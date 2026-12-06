@@ -8,15 +8,15 @@
 
 ---
 
-## Status Dashboard (Discovery Complete; Entering Sealed Holdout)
+## Status Dashboard (COMPLETE — READY FOR SCIENTIFIC OBJECTIVE REVIEW)
 
-| Goal | Discovery Status | Best Discovery Evidence (`65k`, `3001..3004`) | Holdout Plan |
-| :--- | :---: | :--- | :--- |
-| **G0** (Life & capacity under continuous stim) | `STRONG PASS (disc)` | 12k-step continuous stim (Org A + Org B, 32 mixed cues, no resets): `bgA act=0.588, R=0.006–0.013`; `bgB act=0.580, R=0.004–0.025`; `turn=0.050/0.050`; `rec(A/B)=0.0000/0.0000`; `earlyB=12/12 (100%)` at every age; `del180=0.122 vs cutB2R=0.005 (24.4×)` | Sealed `65k` (`96001..96004`, 12k stim), `256k` (`96101..96102`), `1M` (`96201`) |
-| **G1** (Internal activation → downstream Org B) | `STRONG PASS (disc)` | `zero_leak=0` (`ext_to_B=0, S_A_to_B=0, A_dir_B=0`), `B_mar=+0.510`, `win=[2,0,1]` (cyclic non-identity), `B_reg=48/48 (100%)` vs `B_agg=25/48 (52.1%)` (`+47.9pp`), `emit_dd=1.15%`, `cutA2B=0.0000`, `shufE=-0.020`, `rescue=+0.505 (99.1%)`, `recov(A/B)=0.0000/0.0000` | Sealed `65k × 4`, `256k × 2`, `1M × 1` with frozen discovery-only readouts |
-| **G2** (Context-sensitive internal computation) | `STRONG PASS (disc)` | **G2a (orthogonal `BG_B` ctx, `pre_B=0, emit_dd=0`):** `interact=+0.515`, full cyclic switch `win0=[2,0,1]→win1=[1,2,0]`, `cutBGb=0.0000` (reverts to `[2,0,1]`), `statBGb=0.0000`, `cutA2B=0.0000`. **G2b (purely internal-history ctx, 0 ext input ever touches Org B):** `pre_B=0`, `interact=+0.322`, `cutBGb=0.0011` (`~300×` drop) | Sealed `65k × 4`, `256k × 2`, `1M × 1` |
-| **G3** (Indirect, less address-dependent comm) | `STRONG PASS (disc)` | Shared untyped carrier (`0` direct `A→B` edges) vs `FIXED_TYPED_BRIDGE`: `G2_interact=0.515 vs 0.0003` (`~1,700×`); `±20°` angle jitter: `B_mar=+0.509, G2_interact=+0.503` | Sealed `65k × 4`, `256k × 2`, `1M × 1` |
-| **G4** (Composition / closed-loop feedback) | `MODEST / REAL (disc)` | `Org A → E_A → Org B → BG_A → Org A`: `bga_m(int/cut)=0.709/0.460`, `delA(int/cut)=0.0034/0.0004` (`8.5×` causal drop, `pre(A/B)=0.0000/0.0000`) | Sealed `65k × 4`, `256k × 2`, `1M × 1` |
+| Goal | Final Outcome | Sealed Holdout Evidence (`65k: 96001..96004`, `256k: 96101..96102`, `1M: 96201`) |
+| :--- | :---: | :--- |
+| **G0** (Life & capacity under continuous stim) | **ACHIEVED** | 12k-step continuous stim (`96001..96002`): `bgA act=0.588, R=0.005–0.014`; `bgB act=0.585, R=0.002–0.021`; `turn=0.043/0.043`; `rec(A/B)=0/0`; `earlyB=12/12 (100%)` at all ages. No-cue 3k: `act=0.461–0.466, R<0.014`. Delayed `R→B→R` (`del180`): `0.260–0.277` vs `cutB2R=0.016–0.018` (`14–17×`, `~50%` dynamic amp). |
+| **G1** (Internal activation → downstream Org B) | **ACHIEVED** | 7/7 roots (`65k/256k/1M`): `zero_leak=0`, `B_mar=+0.5085..+0.5102`, `win=[2,0,1]`, `B_reg=84/84 (100%)` vs `B_agg=46/84 (54.8%)` (`+45.2pp`), `emit_dd=0.66–1.26%`, `cutA2B=0.0000`, `shufE=-0.216..-0.058`, `rescue=+0.504..+0.506 (99.1%)`, `recov(A/B)=0/0`. |
+| **G2** (Context-sensitive internal computation) | **ACHIEVED** | G2a (`pre_B=0, emit_dd=0`): `interact=+0.515`, `win0=[2,0,1]→win1=[1,2,0]` (7/7 roots), `cutBGb=0.0000` (reverts to `[2,0,1]`). G2b (0 ext input to Org B): `pre_B=0`, `emit_dd=1.19–1.34%`, `interact=+0.302..+0.305`, `cutBGb=0.0010–0.0012` (`~280×`), `passM=0.237–0.238` (`~22%` dynamic carrier). |
+| **G3** (Indirect, less address-dependent comm) | **PARTIAL PROGRESS** | Shared untyped carrier vs `FIXED_TYPED_BRIDGE`: `0.515 vs 0.0002` (`~2,000×`); `±20°` jitter: `B_mar=+0.509, G2=+0.509`. Engineered 2D geometry & single Org B multi-assembly routing disclosed. |
+| **G4** (Composition / closed-loop feedback) | **PARTIAL PROGRESS** | `Org A → E_A → Org B → BG_A → Org A`: `bga_m 0.709 vs 0.460`, `delA 0.0033–0.0036 vs 0.0003–0.0004` (`~9×`), `pre(A/B)=0/0`; modest amplitude & structural cut disclosed. |
 
 ---
 
