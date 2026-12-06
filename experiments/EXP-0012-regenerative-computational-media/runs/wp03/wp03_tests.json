@@ -1,0 +1,11 @@
+{
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "tests": [
+    {"name":"WP02_C1_ExactBaselineParity","pass":true,"detail":"mar30=0.11091886 (diff=1.5198202e-09) btw240=0.04364768 2x2_bg=0.53377161 2x2_rec=1.0207885"},
+    {"name":"WP03_CloneSham_DoseBal","pass":true,"detail":"sham=0 max_dd=1.3339256e-09 h_dd=2.2520822e-10"},
+    {"name":"WP03_Interventions_Valid","pass":true,"detail":"cut_r2b_bg=0 passive_m_rec=1.0207556 shuf_rec=1.0206375"},
+    {"name":"WP03_Homeostasis_FiniteBounded","pass":true,"detail":"act=0.44287109 R=0.064874542 v=0.21501472"}
+  ]
+}
