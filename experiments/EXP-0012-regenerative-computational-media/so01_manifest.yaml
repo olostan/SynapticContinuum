@@ -1,0 +1,38 @@
+experiment_id: EXP-0012-SO-01
+issue: https://github.com/olostan/SynapticContinuum/issues/44
+base_commit: cc72064bf38b8740eea7619fa382c34a8736bb2e
+branch: experiment/exp-0012-so01-selective-internal-comp
+status: active
+
+budget:
+  nominal_wall_minutes: 120
+  absolute_wall_minutes: 180
+  reserve_validation_minutes: 25
+  max_rss_gib: 40
+  progress_interval_minutes: 25
+
+hardware_expected:
+  machine: Apple M5 Pro
+  cpu_cores: 18
+  ram_gib: 64
+  backend: C++20 native pthreads (-O3 -mcpu=native -fno-fast-math -ffp-contract=off)
+
+immutable_references:
+  - v0_wp02_baseline
+  - wp03_H1_clean_m990
+  - wp03_H2_balanced
+
+seeds:
+  regression_only: [60001, 90001, 95001, 95002]
+  discovery_16k: [3001, 3002]
+  discovery_65k: [3001, 3002, 3003, 3004]
+  sealed_holdout_65k: [96001, 96002, 96003, 96004]
+  sealed_holdout_256k: [96101, 96102]
+  sealed_holdout_1m: [96201]
+
+goals:
+  G0: Preserve computational life & capacity (incl. 12k-step continuous stimulation)
+  G1: Internal activation becomes a stimulus (Org A -> Org B, causal + selective + non-copy)
+  G2: Context-sensitive internal computation (Source x Context factorial + probe-only cuts)
+  G3: Indirect, less address-dependent communication (stretch)
+  G4: Composition / multi-hop or feedback (exploratory)
