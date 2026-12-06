@@ -104,3 +104,11 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
   - Suite E (`holdout256k`, `2052.95s`, `1.03 GiB`): `P1 Aged acc=0.875, mnA=+0.317, minA=+0.001`; `P2 G4 UA=+0.310, UB=+0.160 (10.54x)`; `M5_REF TrackD=0.812 (fZ=0.438 > fW=0.406)`.
 - Independent Post-Holdout Audit (`diag-auditor`) verified freeze integrity (`0` diff on `src/` & `SO03_SPEC.md`), SO-01/SO-02 immutability, all invariants, and claim-by-claim verdicts.
 - Committed `SO03_REPORT.md`, `so03_manifest.yaml`, final `SO03_STATUS.md`, `SO03_LEDGER.md`, and all 13 sealed holdout JSONs to PR #49. Status: `READY FOR SCIENTIFIC OBJECTIVE REVIEW`.
+
+---
+
+## Entry 011 — `2026-12-06T09:33-08:00` — Focused PI Scientific Review Closeout (`#issuecomment-7461583546`)
+- Completed focused non-compute scientific closeout requested by PI without modifying frozen `src/` (`1b0f718c`), original holdout JSONs, or predeclared `SO03_SPEC.md` §1–§4, and without rerunning the experimental battery.
+- Appended `SO03_SPEC.md` §5 PI Review Addendum and reconciled `SO03_REPORT.md` across all 8 PI review points (per-root tables, `no_bore` & `bg_b_base` falsifications, `G2` artificial-boost/unequal-dose audit blocker, `256k`/`ablation65k` `NOT EXECUTED` G1 arms, `G1 CUT_A_TO_B` residual `B`, Track D `P2_no_bg_adapt` caveats, Fluid Ecology partial exploratory scope, workload-specific CPU/Metal engineering caveats, audited vs unmeasured invariants, and candid `~3h30m` stop-decision self-critique).
+- Recovered all 5 raw holdout task logs into `runs/so03_holdout/logs/suite_a..e.log` (including per-seed fluid stdout for `99501..99504`), added full SHA256 digests and `unexecuted_and_unavailable` disclosures to `so03_manifest.yaml`, committed `SO03_LITERATURE.md`, and updated `SO03_NAV_GRAPH.md` & `SO03_STATUS.md` with concise successor handoff including `P2_no_bg_adapt`.
+- Status: `READY TO MERGE` (awaiting owner authorization).

@@ -1,0 +1,28 @@
+=== EXP-0012 SO-03 Fluid Ecology Runner (mode=holdout, N=16384, 18T, 4 seeds) ===
+Seed 99501 | C2_v4: Jacc=0.251 Oja=0.0409(NP=0.0130) tf=2.16x IntAcc=1.000 b=2(cutBG=0) cutAB=0.00000 | Hyb070: Oja=0.0732(NP=0.0396) AccB=1.000 tf=11.6x | Hyb050: Oja=0.0801(NP=0.0449) AccB=1.000 tf=10.02x UB(Int/Cut/Pas)=+0.429/+0.339/+0.358 Harv(Int/Sham/CutAB/CutInt)=0.50/0.00/0.00/0.50
+Seed 99502 | C2_v4: Jacc=0.251 Oja=0.0285(NP=0.0070) tf=11.82x IntAcc=1.000 b=2(cutBG=0) cutAB=0.00000 | Hyb070: Oja=0.0650(NP=0.0206) AccB=1.000 tf=5748.2x | Hyb050: Oja=0.0728(NP=0.0241) AccB=1.000 tf=7600.86x UB(Int/Cut/Pas)=+0.443/+0.440/+0.331 Harv(Int/Sham/CutAB/CutInt)=0.50/0.00/0.00/1.00
+Seed 99503 | C2_v4: Jacc=0.254 Oja=0.0590(NP=0.0119) tf=5.84x IntAcc=1.000 b=2(cutBG=0) cutAB=0.00000 | Hyb070: Oja=0.0592(NP=0.0214) AccB=1.000 tf=16.6x | Hyb050: Oja=0.0662(NP=0.0247) AccB=1.000 tf=16.50x UB(Int/Cut/Pas)=+0.084/+0.384/+0.417 Harv(Int/Sham/CutAB/CutInt)=1.00/0.00/0.00/0.50
+Seed 99504 | C2_v4: Jacc=0.262 Oja=0.0464(NP=0.0103) tf=6.26x IntAcc=1.000 b=2(cutBG=0) cutAB=0.00000 | Hyb070: Oja=0.0637(NP=0.0352) AccB=1.000 tf=4580.9x | Hyb050: Oja=0.0713(NP=0.0391) AccB=1.000 tf=6277.82x UB(Int/Cut/Pas)=+0.487/+0.387/+0.337 Harv(Int/Sham/CutAB/CutInt)=1.00/0.00/0.00/0.50
+
+Mean (4 seeds, 48.15s) -> wrote runs/so03_holdout/so03_fluid_report.json
+  C2_v4_bore_inh : Jacc=0.255 Oja=0.0437(NP=0.0105) tf=6.52x IntAcc=1.000 bursts=2.0(cutBG=0.0)
+  Hybrid_070     : Oja=0.0653(NP=0.0292) AccB=1.000 tf=2589.34x
+  Hybrid_050     : Oja=0.0726(NP=0.0332) AccB=1.000 tf=3476.30x | UB(Int/Cut/Pas)=+0.3610/+0.3874/+0.3606 | TrackD Harv(Int/Sham/CutAB/CutInt/Pas)=0.750/0.000/0.000/0.625/1.000
+       48.32 real       537.14 user       309.05 sys
+            86261760  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                5742  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+             2998409  involuntary context switches
+       8094151141528  instructions retired
+       3608904414133  cycles elapsed
+            82133520  peak memory footprint
