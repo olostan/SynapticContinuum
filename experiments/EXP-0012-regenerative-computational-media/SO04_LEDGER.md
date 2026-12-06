@@ -27,3 +27,13 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - **`lit-theorist` (`SO04_LITERATURE.md`):** Synthesized 4 peer-reviewed strictly local mechanism families (`M_F1_DualCompHet`, `M_F2_PredMismatchVIP`, `M_F3_WLC_Heteroclinic`, `M_F4_FluidBCM_Oja`).
 - **`fluid-analyst` (`runs/so04_disc/fluid_epoch0.json`):** Hardened `src/so04_fluid_apparatus.hpp` (`NaN` fail-closed PASS); verified `C2_v4` isolated Oja (`1.98×/1.99×` over `Oja_OFF`), continuous 2500-step no-reset lifetime (`bursts=5/5, latch=0, IntAcc_arb=1.000`), selective emergent-assembly perturbation (`PB -15.5%/-33.9%` vs Sham `+1.4%/-1.6%`), and raised matched-dose `tf(S/F)` from `2.14×/1.29×` to `4.80×/3.02×` with `SO04_NovYield_OjaDecorr`.
 - **Decision:** Launch Epoch 1 parallel discovery across `F12` (DualCompHet + PredMismatchVIP + Nov-Gated 1-Hop + slow `bg_b_base`), `F3` (WLC Heteroclinic), `Fluid M_F4`, and `so04_runner.cpp`.
+
+---
+
+## Entry 003 — `2026-12-06T10:47-08:00` — Epoch 1 Major Breakthroughs (`F12_slow_bga` & `M_F4_ShortBurst`) -> Launching Epoch 1B Surgical Refinements
+- **`diag-forensics` (`runs/so04_disc/screen_f12.json`, `N=16k`, `4001..4002`):**
+  - `F12_slow_bga` (ZERO `sens_gate`, ZERO global `ek==8` STP) hit `Aged_INTACT = 0.812 / 1.000` (mean `0.906`, **`rival=0/0`**, `self=3/0`), true endogenous factorial G2 `intact_ctx = 0.477 / 0.479` vs `cut_bgb_ctx = 0.0071 / 0.0079` (`60–67×` collapse), `Track D = 0.69 / 1.00` vs `sham 0.62 / 0.50`, and rescued `w_xz > w_xw` (`0.270 > 0.228`, `0.390 > 0.136`) in **100% full-law G4 (`NONE` ITI)** via `use_nov_gate_fast=true`.
+  - Diagnosed why `int_ua` remained near zero (`0.078 / 0.005`): `w_xw` crept up during `3500`-step silence under low `inter_slow_th=0.12`.
+- **`fluid-analyst` (`runs/so04_disc/fluid_epoch1.json`, `N=16k`, `4001..4002`):**
+  - `M_F4_ShortBurst_A/B` cut `maxDur` from `224–228` to `116–137` (`latch=0`, `cutBG=0/0`), kept `1.000` no-reset `IntAcc`, `2.10–2.54×` isolated Oja gain, `-33%..-57.5%` selective emergent-assembly perturbation (vs Sham `-2.7%..-14.4%`), `78×–5332×` matched-dose `tf(S/F)`, and achieved first-ever **true endogenous Fluid G2** (`43–52×` `CUT_BG_B` collapse, `ctxDiff=0.002–0.003`).
+- **Decision:** Launch surgical Epoch 1B refinements (`F12b` to unlock strong positive 100% full-law G4 `U_A`/`U_B` + `fmZ > faW` + `Aged_INTACT` positive `min_a`, and `Fluid M_F4_v2` for `maxDur < 80` + Fluid G2 `>= 0.05`) while `screen_f3` and `so04_runner` finish.
