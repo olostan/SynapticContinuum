@@ -1,9 +1,9 @@
 # EXP-0012 SO-03 — Live Scientific Status (`Adaptive Computational Ecology`)
 
-- **Last Updated:** `2026-12-06T01:06:00-08:00`
+- **Last Updated:** `2026-12-06T01:16:00-08:00`
 - **Campaign Start:** `2026-12-06T00:03:10-08:00`
 - **Soft Horizon / Hard Heavy-Execution Deadline:** `10h` (`2026-12-06T10:03:10-08:00`; +15m non-compute closeout cap `10:18:10-08:00`)
-- **Elapsed / Remaining:** `~1h 03m` / `~8h 57m`
+- **Elapsed / Remaining:** `~1h 13m` / `~8h 47m`
 - **Charter:** `olostan/SynapticContinuum#48` (PI Release `#issuecomment-7454078467`, Handoff `#issuecomment-7454057183`)
 - **Accepted Main Baseline SHA:** `8244ed964dc8a07d6c0a19ece420bf2802ceb6ca` (merged PR #47 / SO-02 Phase 1 & Phase 2)
 - **Research Branch:** `experiment/exp-0012-so03-adaptive-computational-ecology`
@@ -12,44 +12,41 @@
 ---
 
 ## Current Activity & Run State
-- **Phase:** Phase 6 — VIP-SST-PV Predictive Disinhibition (`A6`), `65k` Discovery & `A5` Track D Verification (`6B`), and Hybrid Self-Organizing Oja `Pool_B` (`6C`).
+- **Phase:** Phase 7 — Constructing Unified Reusable SO-03 Experimental Apparatus (`src/so03_apparatus.hpp`), Fail-Closed Unit Tests (`src/so03_tests.cpp`), Fluid Ecology Runner (`src/so03_fluid_runner.cpp`), and Metal 4 GPU Benchmark (`src/so03_metal_verify.mm`) prior to Pre-Freeze Skeptical Audit and Fresh Sealed Holdouts (`99501..99504` at `65k`, `99601..99602` at `256k`, and `50k`-step uninterrupted lifetime).
 - **Active Workers (3 parallel Hydrogen Medium):**
-  - `exp-family-a` (`SO03_A6_VIPDisinh`): Local novelty-triggered disinhibition trace `v_vip[i]` (`tau ~ 15–20`, strictly `0.0` in silence!) over `ek==2` lateral edges on top of `A4_v2_hiTh` (ZERO `sens_gate`) — testing if we can achieve **BOTH `T1_minA >= +0.40 (100%)` AND `S_InUA >= +0.50, S_InUB >= +0.35`** simultaneously without STP depressing G4!
-  - `exp-family-b` (`65k` Discovery + `A5` Track D): Run Track D closed-loop foraging on `A5_v4_bal` AND run first `N=65,536` discovery comparison (`A5_v4_bal`, `A3_v2_strong`, `A4_v2_hiTh`, `M5_ref`).
-  - `exp-family-c` (`Track C-Hybrid`): Couple `A4_v2_hiTh` Org A to unpartitioned self-organizing Oja `Pool_B` (ZERO `B0..B3` IDs, ZERO `b_base_ang`) to test emergent downstream G4 `U_B` + `tf(S/F)` without hardcoded Org B!
+  - `exp-family-a`: Build `src/so03_apparatus.hpp` (clean unified Pareto candidates `M5_REF`, `SO03_P1_ModSTP`, `SO03_P2_BGAdapt`, `SO03_P3_TwoPoolVIP` + causal ablation flags + Track D closed-loop engine) & `src/so03_tests.cpp` (8 fail-closed invariant unit tests).
+  - `exp-family-c`: Build `src/so03_fluid_runner.cpp` (reproducible discovery + fresh sealed 4-root holdout runner for `SO03_C_Fluid`: `C2_v4_bore_inh` + `Track C-Hybrid` Oja `Pool_B`).
+  - `perf-architect`: Build `src/so03_metal_verify.mm` (Metal 4 GPU fused kernel parity & throughput for `SO03_P2_BGAdapt` at `65k` and `262k` + `50k`-step lifetime throughput benchmark).
 - **Host Health & Resources:** Apple M5 Pro (`18` CPU cores, `20`-core Metal 4 GPU, `64 GiB` RAM, `448 GiB` free disk), healthy, `0` swap pressure.
 
 ---
 
-## Phase 5 Completed Findings (`N=16,384`, Seeds `4001, 4002`)
-1. **`SO03_A5_TwoPoolSTP` (`A5_v4_bal`, `src/so03_a5_twopool.hpp`, ZERO `sens_gate`):**
-   - **First Unified Generalist positive across EVERY SO-02 failure axis simultaneously:**
-     - `Aged_INTACT`: `T1_minA = +0.071`, `T1_mnA = 0.393`, `T1_acc = 0.812`, `4/4 = 2.0/2` (vs M5 `-0.494/-0.505`).
-     - Cross-Regime `Aged_INTACT`: `T5_minA = +0.014`, `T5_acc = 0.844`.
-     - G4 Org A & Org B: `S_InUA = +0.257` (`7.24×`, vs `Cut=+0.085, Pas=-0.182, Shuf=0.000`), `S_InUB = +0.058` (vs `Cut=-0.168, Shuf=-0.173`).
-     - G1 `Cold_6k`: `ev = 38.0 (10/14/14)`, `lat = 0`, `H = 2.477`; G2 replay: `interact = 0.504`; `Hn|D| = 0.320`.
-   - `A5_v3_hiTh` hit `T5_S2 = -0.962` + `9.52×` `S_xz/w`.
-2. **`SO03_C5_SpatialSheet` (`src/so03_family_c5.hpp`):**
-   - `64×64` 2D torus Mexican-hat sheet achieved `IntAcc = 1.000` (zero `sens_gate`) and Oja `Pool_B` `8.5–9.5×` over `NoPlast`; localized bumps wandered asynchronously so global `mean(pa_a)` stayed `> 0.010` (`latched=1.0` under global detector). Mapped exact boundary across 17 fluid variants (`C1..C5`).
+## Phase 6 Completed Findings (`N=16,384` & `N=65,536` Discovery)
+1. **`N=65,536` Discovery Scaling (`src/so03_screen_65k.cpp`, `seed=4001`):**
+   - **`A4_v2_hiTh_65k` (`SO03_P2_BGAdapt`):** Preserves BOTH **`UA_int = +0.305`** (vs `cut=-0.127, pas=-0.001, shuf=-0.003`) AND **`UB_int = +0.299`** (vs `M5_ref_65k UB_int = -0.127`), `xz/w = 6.49×`, `G1_6k = 44 (lat=0)`, `G2 = 0.513`!
+   - **`A5_v4_bal_65k` (`SO03_P3`):** Fixes `M5_ref`'s `65k` G3 3-node collapse (`Hn D=0.000`, `Hs D=+0.176`, `P1_fwd=+0.833`, `H=1.99`), `CR Sil2=-0.750`, `G1=41`, `G2=0.513`.
+2. **`SO03_A6_VIPDisinh` (`src/so03_a6_vip.hpp`, `N=16k`):**
+   - `A6_v3_ltd` eliminates `H_shuf` lock-in (`Hs|D|=0.037, H=1.997`), achieves `T5_S2=-0.986`, and keeps `S_InUB=+0.193`; `A6_v4_A5VIP` hits `T1_minA=+0.005 (87.5%, 4/4=2.50)`.
+   - Identified exact physical cause of `A6`'s G4 drop (`+0.554 -> +0.078`): `v_vip` turns on during G4 training cues (`X->Y`) and suppresses `X` during `Y`.
+3. **`Track C-Hybrid` (`src/so03_hybrid_oja_b.hpp`, `N=16k`, ZERO `B0..B3` IDs / ZERO `b_base_ang`):**
+   - Unpartitioned Oja `Pool_B` driven by `A4_v2_hiTh` Org A achieves **`AccB = 1.000`**, **`2.54×–3.7×` Oja amplification**, **`3,409×` non-relay `tf(S/F)`**, and positive `U_B = +0.0692` vs `CutInter = -0.0749` on seed `4002`!
 
 ---
 
-## Current Pareto Portfolio (Discovery `16k`)
-| Candidate | Role | Key Verified Discovery Strengths (ZERO `sens_gate`) |
-|---|---|---|
-| **`A5_v4_bal`** | Unified Adaptive Generalist | Positive simultaneously on `Aged_INTACT (+0.071, 81%)`, `CR_Aged (+0.014, 84%)`, `G4 U_A (+0.257, 7.2x)`, `G4 U_B (+0.058 vs -0.17)`, `G1 (38, lat=0)`, `G2 (0.504)` |
-| **`A3_v2_strong`** | Responsiveness Peak | `Aged_INTACT T1_minA=+0.511 (100%, 4/4=4.0)`, all 3 local mechanisms proven necessary by ablation, `G1=31 (H=2.89)`, `G2=0.504` |
-| **`A4_v2_hiTh` / `A3_v2_NoSTP`** | Consolidation & Grounding Peak | `G4 U_A=+0.554 (11.4x)`, `G4 U_B=+0.378 (vs -0.17)`, `None200 U_A=+0.142–0.189`, **Track D closed-loop foraging `harvest=0.594` vs `SHAM=0.172` (`6.8x firstZ`) & `M5=0.266`** |
-| **`C2_v4` / `C5_v1`** | Non-Hardwired Fluid Ecology | Zero `A0..A3`/`B0..B3` IDs or `kCos4`/`b_base_ang`; Oja `Pool_B` `7.6–22x`, overlapping assemblies (`Jaccard=0.25–0.31`), `tf(S/F)=3.0–13.6x`, `IntAcc=1.000` |
+## Frozen Pareto Candidate Portfolio (Preparing for Pre-Freeze Audit -> Sealed Holdout)
+1. **`SO03_P1_ModSTP`** (`A3_v2_strong`, ZERO `sens_gate`): Arbitrary-phase responsiveness & specificity peak (`T1_minA=+0.511, 100%, 4/4=4.0`, all 3 local components proven necessary by ablation).
+2. **`SO03_P2_BGAdapt`** (`A4_v2_hiTh`, ZERO `sens_gate`): Offline consolidation, downstream Org B `U_B`, & Track D zero-oracle closed-loop foraging peak (`16k: UA=+0.554, UB=+0.378, Track D harvest=0.594 vs SHAM=0.172`; `65k: UA=+0.305, UB=+0.299 vs M5 -0.127`).
+3. **`SO03_P3_TwoPoolVIP`** (`A5_v4_bal` / `A6_v3_ltd` family, ZERO `sens_gate`): Unified generalist bridging responsiveness (`T1_minA=+0.071`, `T5_minA=+0.014`), `65k` G3 specificity (`Hn=0.000, Hs=+0.176, P1=+0.833`), and `G4 U_A/U_B`.
+4. **`SO03_C_Fluid`** (`C2_v4_bore_inh` + `Track C-Hybrid` Oja `Pool_B`, ZERO `A0..A3`/`B0..B3` IDs, ZERO `kCos4`/`b_base_ang`, ZERO `sens_gate`): Non-hardwired fluid ecology reference.
+5. **Immutable Incumbent Reference:** `M5_REF` (`1ceda428`) preserved untouched.
 
 ---
 
 ## Next Decision & Rationale
-- Test `A6_VIPDisinh` (local VIP-SST-PV novelty-disinhibition trace) to see if we can beat `A5_v4_bal` and hit the peak of BOTH `A3` AND `A4` simultaneously!
-- Run `65k` discovery + `A5` Track D + `Track C-Hybrid` (Oja `Pool_B`) to select our final 1–2 flagship candidates + Pareto references for `256k` / `50k`-step Metal/CPU validation, skeptical audit, and fresh untouched sealed holdout!
+- Complete `so03_apparatus.hpp` + `so03_tests.cpp` + `so03_runner.cpp` + `so03_fluid_runner.cpp` + `so03_metal_verify.mm`, run `discovery` + `tests`, conduct adversarial pre-freeze audit with `@diag-auditor`, freeze commit SHA, and execute full fresh sealed holdouts (`65k × 4`, `256k × 2`, `50k × 2`, `ablation65k × 4`, `fluid × 4`).
 
 ---
 
 ## Last Safe Checkpoint & Resume Procedure
-- **Last Safe Commit:** `f424dd4` (pushing Phase 5 code + Phase 6 launch snapshot now).
+- **Last Safe Commit:** `9c556f0` (pushing Phase 6 code + Phase 7 launch snapshot now).
 - **Resume Command:** Checkout `experiment/exp-0012-so03-adaptive-computational-ecology`, inspect `SO03_STATUS.md`, `SO03_LEDGER.md`, `SO03_NAV_GRAPH.md`.

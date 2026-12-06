@@ -76,3 +76,11 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
   - `A5_v4_bal` achieved simultaneous positive performance across `Aged_INTACT` (`+0.071`, `81.2%`, `2/2` 4/4, ZERO `sens_gate`), `CR_Aged` (`+0.014`, `84.4%`), `G4 U_A` (`+0.257`, `7.24x` vs `Cut=+0.085, Pas=-0.182, Shuf=0.000`), `G4 U_B` (`+0.058` vs `Cut=-0.168, Shuf=-0.173`), `G1_6k` (`38.0, lat=0`), and `G2` (`0.504`).
 - **`SO03_C5_SpatialSheet` (`src/so03_family_c5.hpp`):** `64x64` torus achieved `IntAcc=1.000` and Oja `Pool_B` `8.5–9.5x`; asynchronous traveling bumps kept global `mean(pa_a) > 0.010`. Completed 17-variant fluid mapping (`C1..C5`).
 - **Decision:** Launch Phase 6: (6A) `A6_VIPDisinh` (local VIP-SST-PV novelty-disinhibition trace `v_vip` strictly `0` in silence, on top of `A4_v2_hiTh`); (6B) Track D on `A5_v4_bal` + first `65k` discovery screen (`A5`, `A3`, `A4`, `M5`); (6C) `Track C-Hybrid` (coupling `A4_v2_hiTh` Org A to self-organizing Oja `Pool_B` with zero `b_base_ang`).
+
+---
+
+## Entry 008 — `2026-12-06T01:16-08:00` — Phase 6 Complete (`65k` Scaling Verified + `A6_VIP` + `Oja Pool_B`) -> Launching Phase 7 Unified Validation Apparatus
+- **`65k` Discovery (`src/so03_screen_65k.cpp`, `seed=4001`):** `A4_v2_hiTh_65k` preserved BOTH `UA_int=+0.305` and `UB_int=+0.299` (vs `M5_ref_65k UB_int=-0.127`), `6.49x`, `G1=44`, `G2=0.513`. `A5_v4_bal_65k` fixed `M5_ref`'s `65k` G3 3-node collapse (`Hn=0.000, Hs=+0.176, P1=+0.833, H=1.99`, `CR Sil2=-0.750`).
+- **`SO03_A6_VIPDisinh` (`src/so03_a6_vip.hpp`):** `A6_v3_ltd` eliminated `H_shuf` lock-in (`Hs|D|=0.037`) and hit `T5_S2=-0.986`, `S_InUB=+0.193`; `A6_v4_A5VIP` hit `T1_minA=+0.005 (87.5%)`.
+- **`Track C-Hybrid` (`src/so03_hybrid_oja_b.hpp`):** Self-organizing Oja `Pool_B` (zero `B0..B3` IDs / `b_base_ang`) hit `AccB=1.000`, `2.54–3.7x` Oja gain, `3,409x tf(S/F)`, and `U_B=+0.0692` vs `-0.0749` on `4002`.
+- **Decision:** Advance to Phase 7: build unified reusable `src/so03_apparatus.hpp` + `src/so03_tests.cpp` + `src/so03_runner.cpp` + `src/so03_fluid_runner.cpp` + `src/so03_metal_verify.mm`, followed by independent pre-freeze skeptical audit and fresh untouched sealed holdouts (`65k × 4`, `256k × 2`, `50k × 2`, `ablation65k × 4`, `fluid × 4`).
