@@ -24,3 +24,17 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - **`diag-auditor` pinpointed exact root causes** of M5's 4 bottlenecks: (1) `Aged_INTACT` 6–10 step gap + `e_fast=0.80` -> `plastic_in=0.33` ignites before `t=16` cue peak; (2) `m5_eta_fast=0.095` + L1 `0.85` -> 1-event overwrite (`dw~0.70`), recency lock-in on `H_shuf`, 3-node collapse on `SetP2`; (3) G2 replay bug (`t=100..260` after `A0` ended at `t=65`) and G4 `U_B` lag + `BG_B` rotation off hardcoded `(Z+3)%4`; (4) `r2b2r_del` clipped by `tanh` saturation at `amp=0.85`.
 - **`lit-scout` & `substrate-theorist` synthesized 3 competing mechanism families** (`Family A`: STP + 3D boredom/novelty modulation; `Family B`: dual-timescale `z_slow` + locally normalized Tag-Capture; `Family C`: fluid unpartitioned `Pool_A -> E_A(R^D) -> Pool_B` with local Oja receptivity).
 - **Decision:** Launch 3 parallel Hydrogen medium implementation/screening workers (`exp-family-a`, `exp-family-b`, `exp-family-c`) on isolated files at `N=16k` (`~5-20s` per screen) to discriminate mechanisms rapidly before investing in `65k`/`256k` runs.
+
+---
+
+## Entry 003 — `2026-12-06T00:31-08:00` — Phase 1 Competing Family Results -> Launching Phase 2 Synthesis
+- **Family A (`src/so03_family_a.hpp`, `src/so03_screen_a.cpp`, `N=16k`, seeds `4001, 4002`):**
+  - **Breakthrough:** Strictly local STP `x_stp[e]` + 3D modulation `(nu_nov, h_bore, nu_nbr)` with **ZERO `sens_gate`/`sens_ff_inh`** solved arbitrary-phase `Aged_INTACT` (`FamA_v4_bal`: `T1_minA=+0.126`, `T1_acc=0.875`, `4/4` phases on `2/2` seeds vs M5 `-0.494/-0.505`; `T5_minA=+0.117`, `0.812`), fixed G3 `SetP1` (`+0.923/-0.808`) and `SetP2` 3-node collapse (`H=2.354` vs M5 `1.584`), and raised `G1_H=3.002` (`Lat=0`).
+  - **Tradeoff:** STP + `h_bore` on `eta_eff` lowered Std-ITI G4 (`+0.127`, `1.75x`) and `T5_S2_D` (`-0.156`).
+- **Family B (`src/so03_family_b.hpp`, `src/so03_screen_b.cpp`, `N=16k`, seeds `4001, 4002`):**
+  - Verified G2 replay window fix (`interact=0.510–0.516`, `rx=0.000`).
+  - Joint L1 normalization (`B_cons=0.70, B_tot=0.85`) fixed M4 saturation and beat M4/M5 on 100% `NONE` G4 (`wxz/wxw=1.51x`, `2.17x` on `4001`, `UB_orig=+0.094 vs cut=+0.024`), **but** `z_slow` smearing + hard `e_fast` cliff inverted G3 (`P1_fwd=0, P1_rev=+1`). **Rejected raw `z_slow` + hard `e_fast` cliff.**
+- **Family C (`src/so03_family_c.hpp`, `src/so03_screen_c.cpp`, `N=16k`, seeds `4001, 4002`):**
+  - **Breakthrough:** Unpartitioned `Pool_A -> E_A(R^4) -> Pool_B` (ZERO pre-assigned `A0..A3`/`B0..B3` IDs or angles) produced overlapping non-blob assemblies (`Jaccard=0.23`, `PR/N=0.44`), Oja `Pool_B` `6.7–7.6x` amplification, non-relay `tf(S/F)=12.1–13.6x`, `CUT_BG_A=0`, `CUT_A_TO_B=0`.
+  - **Limitations:** `3/5` silent bursts latched; G4 null due to sparse `K_rec=32` random wiring.
+- **Decision:** Launch Phase 2 across 3 parallel tracks (`SO03_A2`, `SO03_AB_Hybrid`, `SO03_C2`).
