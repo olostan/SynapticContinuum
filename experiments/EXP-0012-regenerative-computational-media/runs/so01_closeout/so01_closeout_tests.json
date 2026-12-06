@@ -1,0 +1,1 @@
+{"all_pass":true,"T1_ZeroLeakageInclA2B":true,"T2_ExactShamClone":true,"T3_DoseBalance5pct":true,"ext_dose_diff":2.6332038e-09,"rx_dose_diff_c012":0.0089903257,"T4_ProbeCutCollapses":true,"T5_FiniteBounded":true,"T6_WatchdogFailClosed":true,"T7_G4CutNoFallthrough":true}

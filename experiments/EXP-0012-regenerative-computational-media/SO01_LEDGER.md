@@ -8,15 +8,15 @@
 
 ---
 
-## Status Dashboard (COMPLETE — READY FOR SCIENTIFIC OBJECTIVE REVIEW)
+## Status Dashboard (FOCUSED PI CLOSEOUT COMPLETE — READY FOR SCIENTIFIC OBJECTIVE REVIEW)
 
-| Goal | Final Outcome | Sealed Holdout Evidence (`65k: 96001..96004`, `256k: 96101..96102`, `1M: 96201`) |
+| Goal | Final Outcome | Closeout Evidence (`65k: 97001..97004`, uniform `b_local_tonic=0.35f`, early & aged `12k`) |
 | :--- | :---: | :--- |
-| **G0** (Life & capacity under continuous stim) | **ACHIEVED** | 12k-step continuous stim (`96001..96002`): `bgA act=0.588, R=0.005–0.014`; `bgB act=0.585, R=0.002–0.021`; `turn=0.043/0.043`; `rec(A/B)=0/0`; `earlyB=12/12 (100%)` at all ages. No-cue 3k: `act=0.461–0.466, R<0.014`. Delayed `R→B→R` (`del180`): `0.260–0.277` vs `cutB2R=0.016–0.018` (`14–17×`, `~50%` dynamic amp). |
-| **G1** (Internal activation → downstream Org B) | **ACHIEVED** | 7/7 roots (`65k/256k/1M`): `zero_leak=0`, `B_mar=+0.5085..+0.5102`, `win=[2,0,1]`, `B_reg=84/84 (100%)` vs `B_agg=46/84 (54.8%)` (`+45.2pp`), `emit_dd=0.66–1.26%`, `cutA2B=0.0000`, `shufE=-0.216..-0.058`, `rescue=+0.504..+0.506 (99.1%)`, `recov(A/B)=0/0`. |
-| **G2** (Context-sensitive internal computation) | **ACHIEVED** | G2a (`pre_B=0, emit_dd=0`): `interact=+0.515`, `win0=[2,0,1]→win1=[1,2,0]` (7/7 roots), `cutBGb=0.0000` (reverts to `[2,0,1]`). G2b (0 ext input to Org B): `pre_B=0`, `emit_dd=1.19–1.34%`, `interact=+0.302..+0.305`, `cutBGb=0.0010–0.0012` (`~280×`), `passM=0.237–0.238` (`~22%` dynamic carrier). |
-| **G3** (Indirect, less address-dependent comm) | **PARTIAL PROGRESS** | Shared untyped carrier vs `FIXED_TYPED_BRIDGE`: `0.515 vs 0.0002` (`~2,000×`); `±20°` jitter: `B_mar=+0.509, G2=+0.509`. Engineered 2D geometry & single Org B multi-assembly routing disclosed. |
-| **G4** (Composition / closed-loop feedback) | **PARTIAL PROGRESS** | `Org A → E_A → Org B → BG_A → Org A`: `bga_m 0.709 vs 0.460`, `delA 0.0033–0.0036 vs 0.0003–0.0004` (`~9×`), `pre(A/B)=0/0`; modest amplitude & structural cut disclosed. |
+| **G0** (Life & capacity under continuous stim) | **PARTIAL PROGRESS** | 12k-step continuous stim (`4/4` roots, `20/20` valid): `bgA act=0.588–0.591, R<0.016, turnA=0.048/0.048`; `bgB act=0.577–0.582, R<0.027, turnB=0.048–0.053`; `rec=0/0`; `240/240 (100%)` frozen Org B acc. Unified Org A `R→B→R` (`del180`) is `0.0029–0.0032` (`3.1–3.5×`), below `>=0.05/5×` floor (honestly scoped partial). |
+| **G1** (Internal activation → downstream Org B) | **PARTIAL PROGRESS** | Engineered selective transmission ACHIEVED at `age=0 & 12k`: `zero_leak=0` (incl. `A_dir_B=0`), `B_mar=+0.509`, `100%` reg vs `56%` agg, `rx_dd<=1.2%`, `cutA2B=0`, `shuf_btw=0.056–0.112` (`4.6–9.3×` drop), 0-lag exact per-node replay `max_err=0.000000`. Transformation criterion PARTIAL: Sustained vs Fragmented matched-dose (`15.12`) ignited identically (`0.5162` vs `0.5155`). |
+| **G2** (Context-sensitive internal computation) | **ACHIEVED** | Unconfounded `G2b_intHist` with bit-identical per-node replay (`rxDiff=0.000000`, `preB=0`, 0 ext input to Org B) at BOTH `age=0` AND `age=12k`: `interact=+0.302–0.305`, `b_mar_ctx0/1=+0.514/+0.408` (`>>0.06`), `cutBGb=0.0002` (`~1,500×`), `passM=0.237`, `cutA2B=0`. `G2a_orth` positive control passes (`+0.515`, `[2,0,1]→[1,2,0]`). |
+| **G3** (Indirect, less address-dependent comm) | **PARTIAL PROGRESS** | Shared untyped carrier + `±20°` per-node angle jitter; engineered 2D geometry & designed difference vs `FIXED_TYPED_BRIDGE` disclosed. |
+| **G4** (Composition / closed-loop feedback) | **PARTIAL PROGRESS** | Fixed `ek==7` non-fallthrough (`T7 PASS`); `97001..97004`: `bga_m 0.709 vs 0.460`, `delA 0.00344–0.00352 vs 0.00036–0.00038` (`~9.3×`, structural cut, exploratory). |
 
 ---
 

@@ -72,6 +72,7 @@ struct So01LawConfig {
     // Slower BG_B integration prevents self-rotation mid-episode while preserving post-recovery context!
     float b_ctx_rot_gain   = 6.00f;  // ~2.1 rad (~120 deg) cyclic shift when bg_m_B ~ 0.35!
     float b_ctx_amp_weight = 0.12f;  // Dynamic BG_B amplitude contribution to context shift
+    float b_local_tonic    = 0.35f;  // Fixed local tonic baseline (uniform across parent, clones, probes, replay!)
     float b_bg_to_rec      = 0.35f;  // BG_B -> B0..B2 excitability coupling
     float b_rec_to_bg      = 0.40f;  // B0..B2 -> BG_B reciprocal coupling
     float b_rec_fatigue_rate = 0.022f; // Org B local fatigue rate (clean plateau at t=52, full recovery < t=220)
@@ -108,9 +109,13 @@ enum class So01Intervention {
     SHUFFLE_E_DIRECTION,    // Energy-matched unstructured control: randomizes E_A 2D direction, exact same ||(a,r)||!
     RESCUE_E_REPLAY,        // Severs A -> E_A and injects recorded (ex, ey, em) trajectory into E_A!
     CUT_BG_B_TO_REC_B,      // Severs BG_B -> B0..B2 (context modulation cut!)
-    STATIC_BG_B_GAIN,       // Replaces BG_B -> B0..B2 with static tonic (no context m_B, no dynamic amp)
-    PASSIVE_M_B_ONLY,       // Keeps dynamic bg_m_B, replaces dynamic bg_in_B with static tonic
-    CUT_G4_FEEDBACK         // Severs B -> BG_A feedback (for G4)
+    STATIC_BG_B_GAIN,       // Replaces BG_B -> B0..B2 with fixed local tonic (no context m_B, no dynamic amp)
+    PASSIVE_M_B_ONLY,       // Keeps dynamic bg_m_B, replaces dynamic bg_in_B with fixed local tonic
+    CUT_G4_FEEDBACK,        // Severs B -> BG_A feedback (for G4, explicit ek==7 skip, zero fallthrough!)
+    CUT_BG_A_TO_REC_A,      // Unified G0 Gate 6: severs BG_A -> A0..A2
+    CUT_REC_A_TO_BG_A,      // Unified G0 Gate 6: severs A0..A2 -> BG_A
+    STATIC_BG_A_GAIN,       // Unified G0 Gate 6: static local tonic for BG_A -> A0..A2
+    PASSIVE_M_A_ONLY        // Unified G0 Gate 6: dynamic bg_m_A + static local tonic bg_in_A -> A0..A2
 };
 
 inline const char* so01_iv_name(So01Intervention iv) {
@@ -124,6 +129,10 @@ inline const char* so01_iv_name(So01Intervention iv) {
         case So01Intervention::STATIC_BG_B_GAIN:    return "STATIC_BG_B_GAIN";
         case So01Intervention::PASSIVE_M_B_ONLY:    return "PASSIVE_M_B_ONLY";
         case So01Intervention::CUT_G4_FEEDBACK:     return "CUT_G4_FEEDBACK";
+        case So01Intervention::CUT_BG_A_TO_REC_A:   return "CUT_BG_A_TO_REC_A";
+        case So01Intervention::CUT_REC_A_TO_BG_A:   return "CUT_REC_A_TO_BG_A";
+        case So01Intervention::STATIC_BG_A_GAIN:    return "STATIC_BG_A_GAIN";
+        case So01Intervention::PASSIVE_M_A_ONLY:    return "PASSIVE_M_A_ONLY";
     }
     return "UNKNOWN";
 }
@@ -446,10 +455,66 @@ inline EmissionSample measure_emission(const So01Graph& g, const So01State& st) 
     return {static_cast<float>(sx / cnt), static_cast<float>(sy / cnt), static_cast<float>(sm / cnt)};
 }
 
+// Capture exact per-node E_A (role==5) state for zero-lag, spatially exact causal replay!
+inline std::vector<EmissionSample> capture_e_nodes(const So01Graph& g, const So01State& st) {
+    std::vector<EmissionSample> out;
+    out.reserve(g.N / 16);
+    for (uint32_t i = 0; i < g.N; ++i) {
+        if (g.role[i] == 5) out.push_back({st.a[i], st.r[i], st.m[i]});
+    }
+    return out;
+}
+
+// Overwrite E_A (role==5) nodes with exact recorded per-node state (aligned before step_so01 -> 0-step lag!)
+inline void apply_e_nodes(const So01Graph& g, So01State& st, const std::vector<EmissionSample>& snap) {
+    size_t k = 0;
+    for (uint32_t i = 0; i < g.N && k < snap.size(); ++i) {
+        if (g.role[i] == 5) {
+            st.a[i] = snap[k].ex;
+            st.r[i] = snap[k].ey;
+            st.m[i] = snap[k].em;
+            ++k;
+        }
+    }
+}
+
+// Actual delivered receiver-edge input to Org B (B0..B2) over real ek==5 incoming edges!
+struct ReceivedBInput {
+    double rx_ex = 0.0;   // mean incoming ex across all B0..B2 nodes
+    double rx_ey = 0.0;   // mean incoming ey across all B0..B2 nodes
+    double rx_mag = 0.0;  // mean incoming ||(ex, ey)|| across all B0..B2 nodes (actual delivered edge dose!)
+    double rx_em = 0.0;   // mean incoming slow envelope em across all B0..B2 nodes
+};
+
+inline ReceivedBInput measure_received_b_input(const So01Graph& g, const So01State& st) {
+    ReceivedBInput r;
+    uint32_t b_cnt = 0;
+    for (uint32_t i = 0; i < g.N; ++i) {
+        if (g.role[i] < 6 || g.role[i] > 8) continue;
+        double ex = 0, ey = 0, em = 0; int ce = 0;
+        for (uint64_t e = g.row_ptr[i]; e < g.row_ptr[i + 1]; ++e) {
+            if (g.edge_kind[e] == 5) {
+                uint32_t j = g.src[e];
+                ex += st.a[j]; ey += st.r[j]; em += st.m[j]; ++ce;
+            }
+        }
+        if (ce > 0) {
+            ex /= ce; ey /= ce; em /= ce;
+            r.rx_ex += ex; r.rx_ey += ey; r.rx_mag += std::hypot(ex, ey); r.rx_em += em;
+            ++b_cnt;
+        }
+    }
+    if (b_cnt > 0) {
+        r.rx_ex /= b_cnt; r.rx_ey /= b_cnt; r.rx_mag /= b_cnt; r.rx_em /= b_cnt;
+    }
+    return r;
+}
+
 inline bool step_so01(const So01Graph& g, So01State& st, const So01LawConfig& scfg,
                       uint32_t num_threads, So01Intervention iv = So01Intervention::NONE,
-                      float static_bg_tonic = 0.45f, uint64_t step_rng_seed = 0,
+                      float static_bg_tonic = -1.0f, uint64_t step_rng_seed = 0,
                       const EmissionSample* replay_e = nullptr) {
+    const float local_tonic = (static_bg_tonic >= 0.0f) ? static_bg_tonic : scfg.b_local_tonic;
     const So01G0Config& g0 = scfg.g0;
     const Wp03LawConfig& cfg = g0.wp03;
     const uint32_t N = g.N;
@@ -520,7 +585,15 @@ inline bool step_so01(const So01Graph& g, So01State& st, const So01LawConfig& sc
                 else if (role == 3) coinc = sa * sens_q * std::max(0.0f, 1.0f - 1.8f * sens_m) * 48.0f;
                 coinc = (coinc > 0.22f) ? (cfg.coinc_scale * (coinc - 0.22f)) : 0.0f;
 
-                float bg_eff = cfg.bg_to_rec * (0.4f * bg_in + 1.4f * bg_m);
+                float bg_in_a = bg_in, bg_m_a = bg_m;
+                if (iv == So01Intervention::CUT_BG_A_TO_REC_A) {
+                    bg_in_a = 0.0f; bg_m_a = 0.0f;
+                } else if (iv == So01Intervention::STATIC_BG_A_GAIN) {
+                    bg_in_a = local_tonic; bg_m_a = 0.0f;
+                } else if (iv == So01Intervention::PASSIVE_M_A_ONLY) {
+                    bg_in_a = local_tonic; bg_m_a = bg_m;
+                }
+                float bg_eff = cfg.bg_to_rec * (0.4f * bg_in_a + 1.4f * bg_m_a);
                 float u = st.a[i], rec = st.v[i], mod_g = st.m[i], fat_q = st.q[i];
                 float fat_term = cfg.rec_fatigue_gain * fat_q * fat_q;
                 float drive = jit * (coinc + (cfg.rec_gain + 0.70f * mod_g + bg_eff) * intra_a
@@ -595,9 +668,9 @@ inline bool step_so01(const So01Graph& g, So01State& st, const So01LawConfig& sc
                 if (iv == So01Intervention::CUT_BG_B_TO_REC_B) {
                     bg_in_eff = 0.0f; bg_m_eff = 0.0f;
                 } else if (iv == So01Intervention::STATIC_BG_B_GAIN) {
-                    bg_in_eff = static_bg_tonic; bg_m_eff = 0.0f;
+                    bg_in_eff = local_tonic; bg_m_eff = 0.0f;
                 } else if (iv == So01Intervention::PASSIVE_M_B_ONLY) {
-                    bg_in_eff = static_bg_tonic; bg_m_eff = bg_m;
+                    bg_in_eff = local_tonic; bg_m_eff = bg_m;
                 }
 
                 // Energy-matched unstructured shuffle on E_A -> B
@@ -608,13 +681,12 @@ inline bool step_so01(const So01Graph& g, So01State& st, const So01LawConfig& sc
                 }
 
                 // Local receptive matching + context-modulated angle rotation!
+                // Uses strictly fixed local constant scfg.b_local_tonic (zero global checkpoint summary!)
                 float ext_in = 0.0f;
                 if (c_e > 0) {
                     int b_idx = static_cast<int>(role) - 6;
-                    float ctx_sig = bg_m_eff + scfg.b_ctx_amp_weight * std::max(0.0f, bg_in_eff - static_bg_tonic);
+                    float ctx_sig = bg_m_eff + scfg.b_ctx_amp_weight * std::max(0.0f, bg_in_eff - local_tonic);
                     float psi = b_base_ang[b_idx] + g.angle_jitter[i] + scfg.b_ctx_rot_gain * ctx_sig;
-                    // Also subtract b_base_angle_off? No: b_base_ang has +30 deg offset relative to A's 0/120/240,
-                    // wait: cos(30 deg) = 0.866, cos(90 deg) = 0, cos(150 deg) = -0.866 -> still sharp & selective!
                     float emag = std::hypot(ex, ey);
                     if (emag > 1e-4f) {
                         float proj = (ex * std::cos(psi) + ey * std::sin(psi)) / emag;
@@ -652,9 +724,17 @@ inline bool step_so01(const So01Graph& g, So01State& st, const So01LawConfig& sc
                 for (uint64_t e = e0; e < e1; ++e) {
                     uint32_t j = g.src[e];
                     int8_t ek = g.edge_kind[e];
-                    if (ek == 3) { rec_mod += st.a[j] + 0.7f * st.m[j]; ++c_rm; }
-                    else if (ek == 7 && iv != So01Intervention::CUT_G4_FEEDBACK) {
-                        fb_mod += st.a[j] + 0.7f * st.m[j]; ++c_fb;
+                    if (ek == 3) {
+                        if (!(role == 4 && iv == So01Intervention::CUT_REC_A_TO_BG_A)) {
+                            rec_mod += st.a[j] + 0.7f * st.m[j];
+                        }
+                        ++c_rm;
+                    } else if (ek == 7) {
+                        // Explicit kind-7 branch: NEVER falls through to generic oscillator diffusion on cut!
+                        if (iv != So01Intervention::CUT_G4_FEEDBACK) {
+                            fb_mod += st.a[j] + 0.7f * st.m[j];
+                        }
+                        ++c_fb;
                     } else {
                         float xj = st.a[j], yj = st.r[j];
                         sx += (xj - x); sy += (yj - y);
