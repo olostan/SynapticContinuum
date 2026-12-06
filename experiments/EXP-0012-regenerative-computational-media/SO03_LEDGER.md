@@ -68,3 +68,11 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
 - **`SO03_A4_SlowRep` (`src/so03_a4_slowrep.hpp`):** Preserved full G4 `U_A=+0.554` & `U_B=+0.378` (`11.65x`) and `None200` (`+0.142`, `5.25x`), and eliminated `H_shuf` lock-in (`0.076` in `v3`), while revealing that slow `rep_e` alone lacks burst-by-burst `t_wait=0` depression.
 - **`SO03_C4` (`src/so03_family_c4.hpp`):** Mapped first-order percolation transition at `endo_bg_gain=0.34` in uniform-random `Pool_A` (Oja `Pool_B` `22.0x`), proving spatial locality (Mexican-hat sheet) is required for discrete bumps.
 - **Decision:** Launch Phase 5: `A5_TwoPoolSTP` (reserve-pool `rep_e` gating fast RRP `x_stp`) and `C5_SpatialSheet` (unpartitioned 2D torus Mexican-hat neural field).
+
+---
+
+## Entry 007 — `2026-12-06T01:06-08:00` — Phase 5 Complete (`A5_v4_bal` Unified Generalist + `C5` 2D Sheet) -> Launching Phase 6 (`A6_VIPDisinh`, `65k` Discovery, `Track C-Hybrid`)
+- **`SO03_A5_TwoPoolSTP` (`src/so03_a5_twopool.hpp`, `N=16k`, seeds `4001, 4002`):**
+  - `A5_v4_bal` achieved simultaneous positive performance across `Aged_INTACT` (`+0.071`, `81.2%`, `2/2` 4/4, ZERO `sens_gate`), `CR_Aged` (`+0.014`, `84.4%`), `G4 U_A` (`+0.257`, `7.24x` vs `Cut=+0.085, Pas=-0.182, Shuf=0.000`), `G4 U_B` (`+0.058` vs `Cut=-0.168, Shuf=-0.173`), `G1_6k` (`38.0, lat=0`), and `G2` (`0.504`).
+- **`SO03_C5_SpatialSheet` (`src/so03_family_c5.hpp`):** `64x64` torus achieved `IntAcc=1.000` and Oja `Pool_B` `8.5–9.5x`; asynchronous traveling bumps kept global `mean(pa_a) > 0.010`. Completed 17-variant fluid mapping (`C1..C5`).
+- **Decision:** Launch Phase 6: (6A) `A6_VIPDisinh` (local VIP-SST-PV novelty-disinhibition trace `v_vip` strictly `0` in silence, on top of `A4_v2_hiTh`); (6B) Track D on `A5_v4_bal` + first `65k` discovery screen (`A5`, `A3`, `A4`, `M5`); (6C) `Track C-Hybrid` (coupling `A4_v2_hiTh` Org A to self-organizing Oja `Pool_B` with zero `b_base_ang`).
