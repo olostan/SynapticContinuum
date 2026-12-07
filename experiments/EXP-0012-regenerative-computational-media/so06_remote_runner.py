@@ -62,9 +62,9 @@ def ssh_run(ssh_host: str, script: str, check: bool = True, timeout: int = 30) -
         "-o", "BatchMode=yes",
         "-o", "ConnectTimeout=10",
         ssh_host,
-        "bash", "-lc", shlex.quote(script),
+        "bash", "-l", "-s",
     ]
-    return subprocess.run(cmd, capture_output=True, text=True, check=check, timeout=timeout)
+    return subprocess.run(cmd, input=script, capture_output=True, text=True, check=check, timeout=timeout)
 
 
 def git_provenance() -> dict:
@@ -85,6 +85,51 @@ def resolve_remote_root(ssh_host: str, remote_root: str) -> str:
 
 def cmd_preflight(worker: dict, worker_name: str) -> dict:
     ssh_host = worker["ssh_host"]
+    backend = worker.get("backend", "cuda")
+    if backend == "cpu":
+        script = r"""
+set -e
+CPU_CORES=$(nproc)
+GPP_VER=$(g++ --version | head -n 1)
+RAM_FREE_MB=$(free -m | awk '/^Mem:/ {print $7}')
+DISK_FREE_MB=$(df -Pm ~ | awk 'NR==2 {print $4}')
+TOOLS_OK=1
+for t in g++ python3 rsync setsid; do
+  command -v "$t" >/dev/null 2>&1 || TOOLS_OK=0
+done
+echo "CPU_CORES=$CPU_CORES"
+echo "GPP_VER=$GPP_VER"
+echo "RAM_FREE_MB=$RAM_FREE_MB"
+echo "DISK_FREE_MB=$DISK_FREE_MB"
+echo "TOOLS_OK=$TOOLS_OK"
+"""
+        r = ssh_run(ssh_host, script)
+        kv = {}
+        for line in r.stdout.strip().splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                kv[k.strip()] = v.strip()
+        ram_free_mb = int(kv.get("RAM_FREE_MB", "0"))
+        disk_free_mb = int(kv.get("DISK_FREE_MB", "0"))
+        tools_ok = kv.get("TOOLS_OK", "0") == "1"
+        ram_ok = ram_free_mb >= min(2048, worker.get("ram_cap_mb", 4096))
+        return {
+            "worker": worker_name,
+            "ssh_host": ssh_host,
+            "backend": "cpu",
+            "cpu_cores": int(kv.get("CPU_CORES", "0")),
+            "gpp": kv.get("GPP_VER", "unknown"),
+            "threads_cap": worker.get("threads_cap", 8),
+            "gpu_name": "cpu-only",
+            "driver_version": "none",
+            "nvcc": "none",
+            "ram_free_mb": ram_free_mb,
+            "disk_free_mb": disk_free_mb,
+            "tools_ok": tools_ok,
+            "preflight_ok": bool(tools_ok and ram_ok),
+            "checked_at_utc": utc_now(),
+        }
+
     script = r"""
 set -e
 GPU_INFO=$(nvidia-smi --query-gpu=name,driver_version,memory.total,memory.free,temperature.gpu --format=csv,noheader | head -n 1)
@@ -124,7 +169,9 @@ echo "TOOLS_OK=$TOOLS_OK"
     return {
         "worker": worker_name,
         "ssh_host": ssh_host,
-        "cuda_arch": worker.get("cuda_arch", "sm_89"),
+        "backend": "cuda",
+        "backend": worker.get("backend", "cuda"),
+        "cuda_arch": worker.get("cuda_arch", "none"),
         "gpu_name": gpu_name,
         "driver_version": driver,
         "nvcc": kv.get("NVCC", "unknown"),
@@ -270,7 +317,8 @@ def cmd_submit(args: argparse.Namespace, worker: dict, run_cmd: list[str]) -> di
         "worker": args.worker,
         "ssh_host": ssh_host,
         "run_dir": run_dir,
-        "cuda_arch": worker.get("cuda_arch", "sm_89"),
+        "backend": worker.get("backend", "cuda"),
+        "cuda_arch": worker.get("cuda_arch", "none"),
         "gpu_name": pf["gpu_name"],
         "driver_version": pf["driver_version"],
         "nvcc": pf["nvcc"],
