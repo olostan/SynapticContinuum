@@ -1,0 +1,158 @@
+campaign: EXP-0012 SO-07
+generated_utc: 2026-12-07T20:01:47Z
+base_main_sha: 6591541472bd5110da6a97c9283ba452f7cc7c98
+head_sha: c7c5d838486525fc84064417e396bc4c2ecb7f35
+artifacts:
+  - path: SO07_AGENDA.md
+    bytes: 5669
+    sha256: 11d5c390b5a833801a5c3d373aa7a3f5e08106e51142d8b3798df0869be0587e
+  - path: SO07_HANDOFF.md
+    bytes: 18685
+    sha256: 56dfc5ffdc3059fbe747651dae79e4e06f08b4a50b22f540ad0ad0349bb21d2d
+  - path: SO07_LITERATURE_AUDIT.md
+    bytes: 8105
+    sha256: 708f240fe5efa9f46e981771edeab3cf492f50b217b896d8d3a10d8b97e207a6
+  - path: SO07_REPORT.md
+    bytes: 18391
+    sha256: 8a32d42f2850ba5448952ab768b11cd1de95531beb57ff96d1f9b627c370544e
+  - path: SO07_SPEC_ALT_V2.md
+    bytes: 4605
+    sha256: dec32cbe3cdda54c6030dc754925fa591c05994681bbc667e0f34eea61bd8939
+  - path: SO07_SPEC_C1_V2.md
+    bytes: 4189
+    sha256: dfc691e2996099d45d945bdb3318a6319f809bf160c9a036cd6645757a44018e
+  - path: SO07_SPEC_LATENT_EXPRESS.md
+    bytes: 5862
+    sha256: 6b74e2813346ac378bd9fc13eb99daac66c6fb3f8c9827d10d3303ca4081af61
+  - path: SO07_SPEC_MM_TRAJ.md
+    bytes: 5236
+    sha256: a81d407ed542a50925be5daf75fe96276f49892097bbe2fd7e6decffadb47e3f
+  - path: SO07_SPEC_MOD_CONTEXT.md
+    bytes: 4047
+    sha256: 9b71d84a756493c74d3977540eef473dd6e1f3407d18814178de394cb73cd18e
+  - path: SO07_SPEC_MOD_OJA.md
+    bytes: 3382
+    sha256: 0702aad354f4c4796245dda1a32b056295734e6ce73625d34f6c63029bb6295a
+  - path: runs/so07_discovery/so07_alt_v2_mod_s3.json
+    bytes: 5612
+    sha256: a564ba2ff4e5389436e79a335403bd44776538ffb0d57f3e671c56610fcca5f6
+  - path: runs/so07_discovery/so07_c1v2_mod_disc.json
+    bytes: 4020
+    sha256: ed52c3b0e26a2fe3383920adeb98a7cd84de04fdb7a410549ed5b9da3e380072
+  - path: runs/so07_discovery/so07_latent_express.json
+    bytes: 32554
+    sha256: 3594846d6a04a9c32ae87dc9077716fb77adb3b51f52541148bc5e773189e2d3
+  - path: runs/so07_discovery/so07_latent_express_l22.json
+    bytes: 32581
+    sha256: 79428a7e5e0b6974b46c958ee643b70f665adcf33e0ce1f33c667600cd698e24
+  - path: runs/so07_discovery/so07_latent_express_post_prompt.json
+    bytes: 32574
+    sha256: 401ab13fd922fbafc0d8cdebc6e435a9129938605930520ed1f7858bfdb15336
+  - path: runs/so07_discovery/so07_le3_compositional.json
+    bytes: 8567
+    sha256: 8b18a7b7e5047b18f45271bea1ec6e73747250e1706c809db1103b7c4e09ff37
+  - path: runs/so07_discovery/so07_le3_unitnorm.json
+    bytes: 8067
+    sha256: be4be954f935227d80287f592c5a23c3b7d58f38bf2756e15e14e5a26fbbdb15
+  - path: runs/so07_discovery/so07_mod_kwta_disc.json
+    bytes: 8487
+    sha256: adc6e92c793ab167fb8f166080be4ca61e6d25486392f5e7e5e0a1d350ff6706
+  - path: runs/so07_holdout/so07_alt_v2_holdout.json
+    bytes: 32741
+    sha256: c90b42ccec50dd3c36f2f9868d49e08e2093bb5e2e2db10070e1ac2de0069edf
+  - path: runs/so07_holdout/so07_c1_v2_holdout.json
+    bytes: 37378
+    sha256: 8f293ebbcbc704faac0cab81521ccae152c1a4309846c48a7ed467e89ab8d814
+  - path: runs/so07_holdout/so07_latent_express_l0.json
+    bytes: 53224
+    sha256: 2c62081d3a6932c61d47a80cc8119488daf040e2eaee183336ff0f26a7ec0595
+  - path: runs/so07_holdout/so07_latent_express_l14.json
+    bytes: 53171
+    sha256: 81afe1a8278b2b4589eea5626d9462d4d1963ff72352ee327d895efb8898f4a7
+  - path: runs/so07_holdout/so07_latent_express_l22.json
+    bytes: 52975
+    sha256: d6bb9684749ccd79909b1f23a136b09f5891e6091321cc1c0090c0e95062902a
+  - path: runs/so07_holdout/so07_le2_alt_v2.json
+    bytes: 52779
+    sha256: 1bdd220d972a509e30c4b2e55f2c4592184fff6c9ea12018d64130065370b9d0
+  - path: runs/so07_holdout/so07_le2_c1_v2.json
+    bytes: 58060
+    sha256: e6bab6e1a48ceb6108e39637899cccc71da0c1ea307392e9cf8f381098fb5bdb
+  - path: runs/so07_holdout/so07_mm1_high_snr.json
+    bytes: 9396
+    sha256: 2329c1429814804a5d1ec250950eef25e8d3a023af2c7202b33ff89a55427a36
+  - path: runs/so07_holdout/so07_mm2_text_snr.json
+    bytes: 9418
+    sha256: aae3b0acbff12d2c41dc39adb88a6b84d0fec1468f355a262c8b69186b1bd91e
+  - path: runs/so07_holdout/so07_mod_context_holdout.json
+    bytes: 16495
+    sha256: 8ef6d39094b02a9bd4323e9e5f4694c106b5ff91387e721516ffcca3249f9b11
+  - path: runs/so07_holdout/so07_mod_oja_holdout.json
+    bytes: 16485
+    sha256: 007b48e0b0e95bcb9fb0e18661490237c612e700d531d3bdcd4e649028662d00
+  - path: runs/so07_holdout/so07_tables_generated.md
+    bytes: 18250
+    sha256: e38cdff6c8db5453f9ae0df94efeba98f6282cdbe62d40e18f4c6416481f8a5a
+  - path: runs/so07_holdout/so07_traj_inherit.json
+    bytes: 5369
+    sha256: c703448354526ee68d29e93692bd01dd5981284761a54758ad19a907e36d7e08
+  - path: so07_analyze.py
+    bytes: 42902
+    sha256: 0b755f908d922ece9ef100068148fec7fbfa8d7ea3add76b54436185d9839e4a
+  - path: so07_lease.py
+    bytes: 12449
+    sha256: 47b30421abf2c6a207779014621ad4a1de254695a53968815cbf9b49e2c59340
+  - path: so07_node_telemetry.py
+    bytes: 6058
+    sha256: 9c24e738d30cd8d5e1f89d2a3624c6833621d509b8d0896a963cf4120dd37e66
+  - path: so07_remote_runner.py
+    bytes: 23996
+    sha256: de850e906533fa16fa41eb1e7899d17138e9ba3e7da3360333fdce6f340c291a
+  - path: so07_watchdog.py
+    bytes: 13159
+    sha256: a1d8305a02efc4176e93b8c36aafc32dd7817d41364ff88fe1d4655ecd8c4d6f
+  - path: src/so07_alt_v2_mod.cpp
+    bytes: 90132
+    sha256: c2a0e27e785f799551fb667bb0d5f082e2813c5c4faf58c65880e92a20b09e85
+  - path: src/so07_c1_v2_mod.cpp
+    bytes: 52082
+    sha256: 830d5052bd48c84a6d904c8f6e0f161a501fc6ec4fcd3de4dfab77c89b7b7edf
+  - path: src/so07_continuum1_v2.cpp
+    bytes: 92156
+    sha256: 22d49ae1745c90340e23e138cbcb111ed107eecba981696447e5cf5fe609cc6e
+  - path: src/so07_continuum_alt_v2.cpp
+    bytes: 79627
+    sha256: 5c7efc40cfa30295a71ff23f0e81be4ed9ea4bf2daaabd628494342e14406ada
+  - path: src/so07_dynamical_inherit.cpp
+    bytes: 21840
+    sha256: 4ebea3f9a6d156a97850ceb9f4270f47585a25d2582462bad9295602c8506546
+  - path: src/so07_dynamical_inherit_extract.py
+    bytes: 9423
+    sha256: b23042d01933494d04488763b0a669f7102a57ce2a70e9b2c6df457bdf5d46ba
+  - path: src/so07_latent_express.py
+    bytes: 28022
+    sha256: ba854186ddb809b1df738948b7ab6bfa023ad5d446c27d05f53185b4bd9df130
+  - path: src/so07_le2_convert_states.py
+    bytes: 5612
+    sha256: fce12d5cafd3a1087e896e6d5f22ff7aa1d296b97e2bb61118e56ee853d731e1
+  - path: src/so07_le3_compositional.py
+    bytes: 19355
+    sha256: c6eb083708b338fce14fc9d4d11d50d0346e92dcd5ef1198b92277fc45daf534
+  - path: src/so07_mod_kwta_ablation.cpp
+    bytes: 41730
+    sha256: b228d665d415a418d88723bf1aed509cb4f6d7fd9d8d562256bcf8171e72df41
+  - path: src/so07_multidim_mod.cpp
+    bytes: 38641
+    sha256: 586d49e26fa182fae4c691c2b6a5f05b8a9d894a4b596b890aaf9203031cd000
+  - path: src/so07_multidim_mod_oja.cpp
+    bytes: 41334
+    sha256: 2943d0697ee1b1043b108873c4b885e498bdf14cbff8289fb1be9c28083dc2b3
+  - path: src/so07_multimodal_continuum.cpp
+    bytes: 52375
+    sha256: 91c663cab703660710a5aa08c871e8a47e026000bdd1593b8b882fa83479f4b2
+  - path: src/so07_multimodal_extract.py
+    bytes: 16425
+    sha256: 6273d858bf5780bebcacd0d299c9e5986ccc9e0da8bd889f2e56bc3947158e30
+  - path: src/so07_state_capture.cpp
+    bytes: 39996
+    sha256: 2fc6065457c99a3b59e2a654550a4339e74daa2bdf7d95dfb4b0f69695d62637

@@ -1,0 +1,96 @@
+{
+  "experiment": "SO07_PHASE1_MULTIMODAL",
+  "per_seed": [
+    {
+      "seed": 107001,
+      "arms": {
+        "C1_TORUS_INTACT": {"vis_only_acc": 0.4722, "aud_only_acc": 0.5000, "joint_acc": 0.3333, "conflict_consist": 0.7778, "mean_margin": 0.0011, "idle_sw": 300, "finite_audit": true},
+        "ALT_SPARSE_INTACT": {"vis_only_acc": 0.3333, "aud_only_acc": 0.1944, "joint_acc": 0.3333, "conflict_consist": 0.6667, "mean_margin": -0.0004, "idle_sw": 300, "finite_audit": true},
+        "NO_IDLE_MATCHED": {"vis_only_acc": 0.4722, "aud_only_acc": 0.3611, "joint_acc": 0.4167, "conflict_consist": 0.6111, "mean_margin": 0.0007, "idle_sw": 0, "finite_audit": true},
+        "SHAM_IDLE": {"vis_only_acc": 0.3611, "aud_only_acc": 0.5556, "joint_acc": 0.5556, "conflict_consist": 0.6944, "mean_margin": 0.0006, "idle_sw": 300, "finite_audit": true},
+        "FREEZE_PLAST_SILENT": {"vis_only_acc": 0.3611, "aud_only_acc": 0.9167, "joint_acc": 0.5833, "conflict_consist": 0.9167, "mean_margin": 0.0013, "idle_sw": 0, "finite_audit": true},
+        "STATIC_CONCAT_LINEAR": {"vis_only_acc": 1.0000, "aud_only_acc": 1.0000, "joint_acc": 1.0000, "conflict_consist": 1.0000, "idle_sw": 0, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107002,
+      "arms": {
+        "C1_TORUS_INTACT": {"vis_only_acc": 0.6111, "aud_only_acc": 0.1944, "joint_acc": 0.4444, "conflict_consist": 0.5000, "mean_margin": 0.0003, "idle_sw": 300, "finite_audit": true},
+        "ALT_SPARSE_INTACT": {"vis_only_acc": 0.1944, "aud_only_acc": 0.1944, "joint_acc": 0.1667, "conflict_consist": 0.5000, "mean_margin": -0.0004, "idle_sw": 300, "finite_audit": true},
+        "NO_IDLE_MATCHED": {"vis_only_acc": 0.6944, "aud_only_acc": 0.2222, "joint_acc": 0.4167, "conflict_consist": 0.4167, "mean_margin": 0.0008, "idle_sw": 0, "finite_audit": true},
+        "SHAM_IDLE": {"vis_only_acc": 0.2500, "aud_only_acc": 0.6944, "joint_acc": 0.4167, "conflict_consist": 0.5833, "mean_margin": 0.0007, "idle_sw": 300, "finite_audit": true},
+        "FREEZE_PLAST_SILENT": {"vis_only_acc": 0.1944, "aud_only_acc": 0.3611, "joint_acc": 0.4167, "conflict_consist": 0.6389, "mean_margin": -0.0036, "idle_sw": 0, "finite_audit": true},
+        "STATIC_CONCAT_LINEAR": {"vis_only_acc": 1.0000, "aud_only_acc": 1.0000, "joint_acc": 1.0000, "conflict_consist": 1.0000, "idle_sw": 0, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107003,
+      "arms": {
+        "C1_TORUS_INTACT": {"vis_only_acc": 0.5833, "aud_only_acc": 0.5556, "joint_acc": 0.4444, "conflict_consist": 0.7222, "mean_margin": 0.0023, "idle_sw": 300, "finite_audit": true},
+        "ALT_SPARSE_INTACT": {"vis_only_acc": 0.0278, "aud_only_acc": 0.3056, "joint_acc": 0.1944, "conflict_consist": 0.5833, "mean_margin": -0.0019, "idle_sw": 300, "finite_audit": true},
+        "NO_IDLE_MATCHED": {"vis_only_acc": 0.7778, "aud_only_acc": 0.5556, "joint_acc": 0.3889, "conflict_consist": 0.6667, "mean_margin": 0.0020, "idle_sw": 0, "finite_audit": true},
+        "SHAM_IDLE": {"vis_only_acc": 0.6667, "aud_only_acc": 0.6667, "joint_acc": 0.5000, "conflict_consist": 0.6667, "mean_margin": 0.0019, "idle_sw": 300, "finite_audit": true},
+        "FREEZE_PLAST_SILENT": {"vis_only_acc": 0.0833, "aud_only_acc": 0.8056, "joint_acc": 0.6944, "conflict_consist": 0.9722, "mean_margin": 0.0012, "idle_sw": 0, "finite_audit": true},
+        "STATIC_CONCAT_LINEAR": {"vis_only_acc": 1.0000, "aud_only_acc": 1.0000, "joint_acc": 1.0000, "conflict_consist": 1.0000, "idle_sw": 0, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107004,
+      "arms": {
+        "C1_TORUS_INTACT": {"vis_only_acc": 0.6111, "aud_only_acc": 0.3611, "joint_acc": 0.3056, "conflict_consist": 0.9722, "mean_margin": 0.0004, "idle_sw": 300, "finite_audit": true},
+        "ALT_SPARSE_INTACT": {"vis_only_acc": 0.2778, "aud_only_acc": 0.5278, "joint_acc": 0.3611, "conflict_consist": 0.6667, "mean_margin": 0.0014, "idle_sw": 300, "finite_audit": true},
+        "NO_IDLE_MATCHED": {"vis_only_acc": 1.0000, "aud_only_acc": 0.4722, "joint_acc": 0.3611, "conflict_consist": 0.9722, "mean_margin": 0.0007, "idle_sw": 0, "finite_audit": true},
+        "SHAM_IDLE": {"vis_only_acc": 0.5556, "aud_only_acc": 0.6944, "joint_acc": 0.4722, "conflict_consist": 0.9444, "mean_margin": 0.0008, "idle_sw": 300, "finite_audit": true},
+        "FREEZE_PLAST_SILENT": {"vis_only_acc": 0.7222, "aud_only_acc": 0.9167, "joint_acc": 0.3333, "conflict_consist": 0.9722, "mean_margin": 0.0035, "idle_sw": 0, "finite_audit": true},
+        "STATIC_CONCAT_LINEAR": {"vis_only_acc": 1.0000, "aud_only_acc": 1.0000, "joint_acc": 1.0000, "conflict_consist": 1.0000, "idle_sw": 0, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107005,
+      "arms": {
+        "C1_TORUS_INTACT": {"vis_only_acc": 0.2778, "aud_only_acc": 0.3333, "joint_acc": 0.2222, "conflict_consist": 0.6944, "mean_margin": 0.0004, "idle_sw": 300, "finite_audit": true},
+        "ALT_SPARSE_INTACT": {"vis_only_acc": 0.0556, "aud_only_acc": 0.1111, "joint_acc": 0.2778, "conflict_consist": 0.7778, "mean_margin": -0.0019, "idle_sw": 300, "finite_audit": true},
+        "NO_IDLE_MATCHED": {"vis_only_acc": 0.3056, "aud_only_acc": 0.3333, "joint_acc": 0.3333, "conflict_consist": 0.6944, "mean_margin": 0.0003, "idle_sw": 0, "finite_audit": true},
+        "SHAM_IDLE": {"vis_only_acc": 0.2778, "aud_only_acc": 0.3611, "joint_acc": 0.3333, "conflict_consist": 0.6944, "mean_margin": 0.0008, "idle_sw": 300, "finite_audit": true},
+        "FREEZE_PLAST_SILENT": {"vis_only_acc": 0.3333, "aud_only_acc": 0.6111, "joint_acc": 0.2500, "conflict_consist": 0.6944, "mean_margin": -0.0004, "idle_sw": 0, "finite_audit": true},
+        "STATIC_CONCAT_LINEAR": {"vis_only_acc": 1.0000, "aud_only_acc": 1.0000, "joint_acc": 1.0000, "conflict_consist": 1.0000, "idle_sw": 0, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107006,
+      "arms": {
+        "C1_TORUS_INTACT": {"vis_only_acc": 0.5000, "aud_only_acc": 0.5556, "joint_acc": 0.4444, "conflict_consist": 0.8056, "mean_margin": 0.0011, "idle_sw": 300, "finite_audit": true},
+        "ALT_SPARSE_INTACT": {"vis_only_acc": 0.2778, "aud_only_acc": 0.5556, "joint_acc": 0.3889, "conflict_consist": 0.5000, "mean_margin": -0.0003, "idle_sw": 300, "finite_audit": true},
+        "NO_IDLE_MATCHED": {"vis_only_acc": 0.5833, "aud_only_acc": 0.5278, "joint_acc": 0.4167, "conflict_consist": 0.7222, "mean_margin": 0.0012, "idle_sw": 0, "finite_audit": true},
+        "SHAM_IDLE": {"vis_only_acc": 0.4167, "aud_only_acc": 0.6111, "joint_acc": 0.5556, "conflict_consist": 0.8333, "mean_margin": 0.0014, "idle_sw": 300, "finite_audit": true},
+        "FREEZE_PLAST_SILENT": {"vis_only_acc": 0.3611, "aud_only_acc": 0.8333, "joint_acc": 0.6389, "conflict_consist": 0.8889, "mean_margin": 0.0031, "idle_sw": 0, "finite_audit": true},
+        "STATIC_CONCAT_LINEAR": {"vis_only_acc": 1.0000, "aud_only_acc": 1.0000, "joint_acc": 1.0000, "conflict_consist": 1.0000, "idle_sw": 0, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107007,
+      "arms": {
+        "C1_TORUS_INTACT": {"vis_only_acc": 0.4167, "aud_only_acc": 0.7222, "joint_acc": 0.7222, "conflict_consist": 0.7222, "mean_margin": 0.0016, "idle_sw": 300, "finite_audit": true},
+        "ALT_SPARSE_INTACT": {"vis_only_acc": 0.3611, "aud_only_acc": 0.3056, "joint_acc": 0.3056, "conflict_consist": 0.6667, "mean_margin": 0.0007, "idle_sw": 300, "finite_audit": true},
+        "NO_IDLE_MATCHED": {"vis_only_acc": 0.3611, "aud_only_acc": 0.6111, "joint_acc": 0.6111, "conflict_consist": 0.7500, "mean_margin": 0.0022, "idle_sw": 0, "finite_audit": true},
+        "SHAM_IDLE": {"vis_only_acc": 0.3889, "aud_only_acc": 0.7778, "joint_acc": 0.7500, "conflict_consist": 0.8889, "mean_margin": 0.0031, "idle_sw": 300, "finite_audit": true},
+        "FREEZE_PLAST_SILENT": {"vis_only_acc": 0.3333, "aud_only_acc": 0.9444, "joint_acc": 0.6944, "conflict_consist": 0.9722, "mean_margin": -0.0010, "idle_sw": 0, "finite_audit": true},
+        "STATIC_CONCAT_LINEAR": {"vis_only_acc": 1.0000, "aud_only_acc": 1.0000, "joint_acc": 1.0000, "conflict_consist": 1.0000, "idle_sw": 0, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107008,
+      "arms": {
+        "C1_TORUS_INTACT": {"vis_only_acc": 0.3333, "aud_only_acc": 0.5833, "joint_acc": 0.3333, "conflict_consist": 0.7778, "mean_margin": 0.0025, "idle_sw": 300, "finite_audit": true},
+        "ALT_SPARSE_INTACT": {"vis_only_acc": 0.3333, "aud_only_acc": 0.3056, "joint_acc": 0.3056, "conflict_consist": 0.6667, "mean_margin": -0.0003, "idle_sw": 300, "finite_audit": true},
+        "NO_IDLE_MATCHED": {"vis_only_acc": 0.3611, "aud_only_acc": 0.6667, "joint_acc": 0.3889, "conflict_consist": 0.7500, "mean_margin": 0.0024, "idle_sw": 0, "finite_audit": true},
+        "SHAM_IDLE": {"vis_only_acc": 0.3611, "aud_only_acc": 0.6111, "joint_acc": 0.3611, "conflict_consist": 0.7222, "mean_margin": 0.0031, "idle_sw": 300, "finite_audit": true},
+        "FREEZE_PLAST_SILENT": {"vis_only_acc": 0.0833, "aud_only_acc": 0.2222, "joint_acc": 0.3056, "conflict_consist": 0.6389, "mean_margin": 0.0007, "idle_sw": 0, "finite_audit": true},
+        "STATIC_CONCAT_LINEAR": {"vis_only_acc": 1.0000, "aud_only_acc": 1.0000, "joint_acc": 1.0000, "conflict_consist": 1.0000, "idle_sw": 0, "finite_audit": true}
+      }
+    }
+  ],
+  "finite_audit": true,
+  "commit_sha": "worktree",
+  "wall_s": 328.6562
+}

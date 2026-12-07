@@ -1,0 +1,333 @@
+{
+  "probe": "LE-3_compositional_zero_shot",
+  "unit_norm_spatial": true,
+  "mid_layer": 22,
+  "finite_audit": true,
+  "sensory_writes_during_expression": 0,
+  "feedback_to_continuum": false,
+  "prompt_leak_audit": true,
+  "commit_sha": "unknown",
+  "summary": {
+    "ACQ_INTACT": {
+      "init_recall": 1.0,
+      "init_recall_std": 0.0,
+      "precursor_acc": 0.9028,
+      "precursor_acc_std": 0.1137,
+      "consequence_acc": 0.8055,
+      "consequence_acc_std": 0.1145,
+      "exact_acc": 0.8055,
+      "exact_acc_std": 0.1145
+    },
+    "QUIET_INTACT": {
+      "quiet_acc": 0.8958,
+      "quiet_acc_std": 0.1083
+    },
+    "SILENT_A1_C1_INTACT": {
+      "init_recall": 0.0,
+      "init_recall_std": 0.0,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.0,
+      "consequence_acc_std": 0.0,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "SILENT_A1_C1_DECODER_ONLY": {
+      "init_recall": 1.0,
+      "init_recall_std": 0.0,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.0,
+      "consequence_acc_std": 0.0,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "SILENT_A1_C1_SHUFFLED": {
+      "init_recall": 0.8333,
+      "init_recall_std": 0.2357,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.2778,
+      "consequence_acc_std": 0.2079,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "SILENT_A1_C1_FACTORED_LINEAR": {
+      "init_recall": 0.0,
+      "init_recall_std": 0.0,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.0,
+      "consequence_acc_std": 0.0,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "COUNTERFACTUAL_A1C1_SWAP_A2C2": {
+      "init_recall": 0.5,
+      "init_recall_std": 0.0,
+      "precursor_acc": 0.4167,
+      "precursor_acc_std": 0.1179,
+      "consequence_acc": 0.4167,
+      "consequence_acc_std": 0.1179,
+      "exact_acc": 0.4167,
+      "exact_acc_std": 0.1179
+    }
+  },
+  "per_seed": [
+    {
+      "seed": 17001,
+      "n_sil_a1c1": 3,
+      "conditions": {
+        "ACQ_INTACT": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 1.0,
+          "consequence_acc": 1.0,
+          "exact_acc": 1.0
+        },
+        "QUIET_INTACT": {
+          "n": 12,
+          "n_quiet": 12,
+          "quiet_acc": 1.0
+        },
+        "SILENT_A1_C1_INTACT": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SILENT_A1_C1_DECODER_ONLY": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SILENT_A1_C1_SHUFFLED": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.3333,
+          "exact_acc": 0.0
+        },
+        "SILENT_A1_C1_FACTORED_LINEAR": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1C1_SWAP_A2C2": {
+          "n": 6,
+          "n_alert": 6,
+          "init_recall": 0.5,
+          "precursor_acc": 0.5,
+          "consequence_acc": 0.5,
+          "exact_acc": 0.5
+        }
+      },
+      "exemplars": {
+        "silent_a1_c1": [
+          {
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "gen": "SILENT link B1.1.1.1",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    },
+    {
+      "seed": 17002,
+      "n_sil_a1c1": 0,
+      "conditions": {
+        "ACQ_INTACT": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 1.0,
+          "consequence_acc": 0.7222,
+          "exact_acc": 0.7222
+        },
+        "QUIET_INTACT": {
+          "n": 12,
+          "n_quiet": 12,
+          "quiet_acc": 0.75
+        },
+        "SILENT_A1_C1_INTACT": {
+          "n": 0
+        },
+        "SILENT_A1_C1_DECODER_ONLY": {
+          "n": 0
+        },
+        "SILENT_A1_C1_SHUFFLED": {
+          "n": 0
+        },
+        "SILENT_A1_C1_FACTORED_LINEAR": {
+          "n": 0
+        },
+        "COUNTERFACTUAL_A1C1_SWAP_A2C2": {
+          "n": 0
+        }
+      },
+      "exemplars": {
+        "silent_a1_c1": []
+      }
+    },
+    {
+      "seed": 17003,
+      "n_sil_a1c1": 2,
+      "conditions": {
+        "ACQ_INTACT": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 0.8889,
+          "consequence_acc": 0.7778,
+          "exact_acc": 0.7778
+        },
+        "QUIET_INTACT": {
+          "n": 12,
+          "n_quiet": 12,
+          "quiet_acc": 1.0
+        },
+        "SILENT_A1_C1_INTACT": {
+          "n": 2,
+          "n_alert": 2,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SILENT_A1_C1_DECODER_ONLY": {
+          "n": 2,
+          "n_alert": 2,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SILENT_A1_C1_SHUFFLED": {
+          "n": 2,
+          "n_alert": 2,
+          "init_recall": 0.5,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SILENT_A1_C1_FACTORED_LINEAR": {
+          "n": 2,
+          "n_alert": 2,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1C1_SWAP_A2C2": {
+          "n": 4,
+          "n_alert": 4,
+          "init_recall": 0.5,
+          "precursor_acc": 0.5,
+          "consequence_acc": 0.5,
+          "exact_acc": 0.5
+        }
+      },
+      "exemplars": {
+        "silent_a1_c1": [
+          {
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    },
+    {
+      "seed": 17004,
+      "n_sil_a1c1": 2,
+      "conditions": {
+        "ACQ_INTACT": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 0.7222,
+          "consequence_acc": 0.7222,
+          "exact_acc": 0.7222
+        },
+        "QUIET_INTACT": {
+          "n": 12,
+          "n_quiet": 12,
+          "quiet_acc": 0.8333
+        },
+        "SILENT_A1_C1_INTACT": {
+          "n": 2,
+          "n_alert": 2,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SILENT_A1_C1_DECODER_ONLY": {
+          "n": 2,
+          "n_alert": 2,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SILENT_A1_C1_SHUFFLED": {
+          "n": 2,
+          "n_alert": 2,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.5,
+          "exact_acc": 0.0
+        },
+        "SILENT_A1_C1_FACTORED_LINEAR": {
+          "n": 2,
+          "n_alert": 2,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1C1_SWAP_A2C2": {
+          "n": 4,
+          "n_alert": 4,
+          "init_recall": 0.5,
+          "precursor_acc": 0.25,
+          "consequence_acc": 0.25,
+          "exact_acc": 0.25
+        }
+      },
+      "exemplars": {
+        "silent_a1_c1": [
+          {
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    }
+  ],
+  "wall_s": 170.92
+}
