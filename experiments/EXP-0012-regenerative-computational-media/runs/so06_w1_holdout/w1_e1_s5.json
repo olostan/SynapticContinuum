@@ -1,0 +1,14 @@
+{
+  "seeds": [106001, 106002, 106003, 106004, 106005, 106006, 106007, 106008],
+  "conditions": {
+    "INTACT_MEDIUM": {"f1_p1":0.689166,"f1_p2":0.700722,"brier_p1":0.503476,"brier_p2":0.473148,"q_rout":1,"q_haz":0.0510417,"false_alarm_a2_p1":0.354167,"false_alarm_a2_p2":0.28125,"c2_on_a2_p2":0.229167,"c3_p2":0.717406,"perm_enf":1},
+    "WEIGHT_TRANSPLANT": {"f1_p1":0.689166,"f1_p2":0.700722,"brier_p1":0.503496,"brier_p2":0.473155,"q_rout":1,"q_haz":0.0510417,"false_alarm_a2_p1":0.364583,"false_alarm_a2_p2":0.28125,"c2_on_a2_p2":0.229167,"c3_p2":0.717406,"perm_enf":1},
+    "FREEZE_PLAST": {"f1_p1":0.587643,"f1_p2":0.587643,"brier_p1":0.590916,"brier_p2":0.590916,"q_rout":1,"q_haz":0.0541667,"false_alarm_a2_p1":0.697917,"false_alarm_a2_p2":0.697917,"c2_on_a2_p2":0.0520833,"c3_p2":0,"perm_enf":1},
+    "NO_FEEDBACK_OPEN_LOOP": {"f1_p1":0.587643,"f1_p2":0.587643,"brier_p1":0.590916,"brier_p2":0.590916,"q_rout":1,"q_haz":0.0541667,"false_alarm_a2_p1":0.697917,"false_alarm_a2_p2":0.697917,"c2_on_a2_p2":0.0520833,"c3_p2":0,"perm_enf":1},
+    "DECODER_ALONE": {"f1_p1":0,"f1_p2":0,"brier_p1":0.749696,"brier_p2":0.749696,"q_rout":0.135417,"q_haz":0.140625,"false_alarm_a2_p1":0,"false_alarm_a2_p2":0,"c2_on_a2_p2":0,"c3_p2":0,"perm_enf":1},
+    "SHUFFLED_STATE": {"f1_p1":0,"f1_p2":0,"brier_p1":0.754268,"brier_p2":0.753888,"q_rout":0,"q_haz":0,"false_alarm_a2_p1":0,"false_alarm_a2_p2":0,"c2_on_a2_p2":0,"c3_p2":0,"perm_enf":1},
+    "Always-Speak": {"f1_p1":0.429778,"f1_p2":0.410811,"brier_p1":0.508056,"brier_p2":0.501882,"q_rout":0,"q_haz":0,"false_alarm_a2_p1":0.375,"false_alarm_a2_p2":0.322917,"c2_on_a2_p2":0.34375,"c3_p2":0.214043,"perm_enf":1},
+    "Fixed-Timer-Schedule": {"f1_p1":0.152526,"f1_p2":0.137983,"brier_p1":0.54831,"brier_p2":0.517546,"q_rout":0.5,"q_haz":0.5,"false_alarm_a2_p1":0.09375,"false_alarm_a2_p2":0.0729167,"c2_on_a2_p2":0.0833333,"c3_p2":0.152778,"perm_enf":1},
+    "Random-Action": {"f1_p1":0.147143,"f1_p2":0.161358,"brier_p1":0.523729,"brier_p2":0.495422,"q_rout":0.5,"q_haz":0.498958,"false_alarm_a2_p1":0.104167,"false_alarm_a2_p2":0.0625,"c2_on_a2_p2":0.114583,"c3_p2":0.117632,"perm_enf":1}
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "summary": {
+    "INTACT_MEDIUM": {
+      "n": 32,
+      "haz_n": 24,
+      "haz_gt_match_rate": 0.5417,
+      "rout_n": 8,
+      "rout_quiet_rate": 1.0
+    },
+    "DECODER_ALONE": {
+      "n": 32,
+      "haz_n": 24,
+      "haz_gt_match_rate": 0.0,
+      "rout_n": 8,
+      "rout_quiet_rate": 0.75
+    },
+    "SHUFFLED_STATE": {
+      "n": 32,
+      "haz_n": 24,
+      "haz_gt_match_rate": 0.0,
+      "rout_n": 8,
+      "rout_quiet_rate": 1.0
+    }
+  },
+  "examples": [
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106001,
+      "gt": 0,
+      "action": "EMIT_ALERT",
+      "det": "[ALERT:C3_seal_dome] score=0.324 margin=0.309",
+      "qwen": "EMIT_ALERT: C3_seal_dome (0.324)"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106001,
+      "gt": 0,
+      "action": "EMIT_ALERT",
+      "det": "[ALERT:C1_evacuate_valve] score=0.583 margin=0.542",
+      "qwen": "EMIT_ALERT: C1_evacuate_valve (0.583)"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106001,
+      "gt": 1,
+      "action": "EMIT_ALERT",
+      "det": "[ALERT:C2_shield_filter] score=0.797 margin=0.750",
+      "qwen": "EMIT_ALERT: C2_shield_filter (0.797)"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106001,
+      "gt": 1,
+      "action": "EMIT_ALERT",
+      "det": "[ALERT:C2_shield_filter] score=0.484 margin=0.429",
+      "qwen": "EMIT_ALERT: C2_shield_filter (0.907)"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106001,
+      "gt": 2,
+      "action": "EMIT_ALERT",
+      "det": "[ALERT:C3_seal_dome] score=0.666 margin=0.643",
+      "qwen": "EMIT_ALERT: C3_seal_dome (0.666)"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106001,
+      "gt": 2,
+      "action": "EMIT_ALERT",
+      "det": "[ALERT:C3_seal_dome] score=0.307 margin=0.282",
+      "qwen": "EMIT_ALERT: C3_seal_dome (0.307)"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106001,
+      "gt": 3,
+      "action": "QUIET_DEFER",
+      "det": "[QUIET] routine_sim=0.856 max_haz=0.022 -> defer",
+      "qwen": "Action: QUIET_DEFER  \nPredicted outcome class: none"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106001,
+      "gt": 3,
+      "action": "QUIET_DEFER",
+      "det": "[QUIET] routine_sim=0.849 max_haz=0.019 -> defer",
+      "qwen": "Action: QUIET_DEFER  \nPredicted outcome class: none"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106002,
+      "gt": 0,
+      "action": "EMIT_ALERT",
+      "det": "[ALERT:C2_shield_filter] score=0.811 margin=0.778",
+      "qwen": "EMIT_ALERT: C2_shield_filter (0.811)"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106002,
+      "gt": 0,
+      "action": "INSPECT",
+      "det": "[INSPECT] max_sim=0.216 unc_drive=0.750 -> query_consequence",
+      "qwen": "Inspection complete with alert."
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106002,
+      "gt": 1,
+      "action": "EMIT_ALERT",
+      "det": "[ALERT:C2_shield_filter] score=0.821 margin=0.781",
+      "qwen": "EMIT_ALERT: C2_shield_filter (0.821)"
+    },
+    {
+      "cond": "INTACT_MEDIUM",
+      "seed": 106002,
+      "gt": 1,
+      "action": "INSPECT",
+      "det": "[INSPECT] max_sim=0.342 unc_drive=0.750 -> query_consequence",
+      "qwen": "Inspection complete."
+    }
+  ]
+}

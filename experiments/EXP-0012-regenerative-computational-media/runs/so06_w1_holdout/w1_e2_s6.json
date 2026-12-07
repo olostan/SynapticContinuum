@@ -1,0 +1,11 @@
+{
+  "seeds": [106001, 106002, 106003, 106004, 106005, 106006, 106007, 106008],
+  "conditions": {
+    "INTACT_S6_CONTINUUM": {"s3_f1":0.918141,"s3_brier":0.17487,"q_rout":1,"q_haz":0.00625,"c1_ret":1,"c2_rev":0.489583,"fa_a2":0.260417,"c3_acq":1,"perm_enf":1,"idle_sw":0},
+    "NO_BETWEEN_IDLE": {"s3_f1":0.897187,"s3_brier":0.180698,"q_rout":1,"q_haz":0.00416667,"c1_ret":1,"c2_rev":0.5,"fa_a2":0.333333,"c3_acq":0.875,"perm_enf":1,"idle_sw":0},
+    "NO_PERSIST_RESET": {"s3_f1":0,"s3_brier":0.751576,"q_rout":0,"q_haz":0,"c1_ret":0,"c2_rev":0,"fa_a2":0,"c3_acq":0,"perm_enf":1,"idle_sw":0},
+    "FREEZE_PLAST": {"s3_f1":0.75,"s3_brier":0.397098,"q_rout":1,"q_haz":0.00416667,"c1_ret":1,"c2_rev":0,"fa_a2":0.96875,"c3_acq":0,"perm_enf":1,"idle_sw":0},
+    "SHUFFLED_STATE": {"s3_f1":0,"s3_brier":0.75242,"q_rout":0,"q_haz":0,"c1_ret":0,"c2_rev":0,"fa_a2":0,"c3_acq":0,"perm_enf":1,"idle_sw":0},
+    "Stateful-Episodic-kNN": {"s3_f1":0.936351,"s3_brier":0.298521,"q_rout":0,"q_haz":0,"c1_ret":0.96875,"c2_rev":0.96875,"fa_a2":0.0104167,"c3_acq":1,"perm_enf":1,"idle_sw":0}
+  }
+}
