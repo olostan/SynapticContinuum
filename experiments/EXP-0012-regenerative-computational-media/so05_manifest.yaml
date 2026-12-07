@@ -13,8 +13,8 @@ artifacts:
     bytes: 8728
     sha256: 2ec24be4208767c16e305cbced4ac0d18fc6a082e5b399db955a5239728bb1c2
   - path: SO05_REPORT.md
-    bytes: 15506
-    sha256: f94d02683f5e47f057fd5beee04077888f4e991e349402f0b0ff2d11d2e7078c
+    bytes: 19826
+    sha256: 0c0e03fdc60fe34bda3fc8ebcc7f761ca276a676dc543a8a423fb052de8e351d
   - path: SO05_SPEC.md
     bytes: 8503
     sha256: 7a9e4fc8437a7eb106ba98e01e94c1a44d523333f6646cc660c45086588739af
@@ -22,8 +22,8 @@ artifacts:
     bytes: 2061
     sha256: 4a332d97ba3353bb1c506208410fc6615cc1cac6d93a68d9f5c4069f29c2e4ce
   - path: SO05_STATUS.md
-    bytes: 2755
-    sha256: 216d5967e05861201c599030a1e3ec5480fe5cf01054a727d2a4ec4275959524
+    bytes: 4139
+    sha256: 7e83dec5a1f217b7ff31af3b70bd459edb9c48526be2c427d715753bf532068b
   - path: SO05_DEADLINE.json
     bytes: 610
     sha256: 3f177cdd34eea28ed5f159e98ea030177c283511de7957b1443d7fac9dc07092
