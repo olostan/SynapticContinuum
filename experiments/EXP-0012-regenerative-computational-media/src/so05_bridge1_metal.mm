@@ -153,7 +153,7 @@ struct Bridge1State {
         return dx * dx + dy * dy;
     }
 
-    void init(const Bridge1Config& c, uint64_t seed) {
+    void init(const Bridge1Config& c, uint64_t seed, bool nonadj_perm = false) {
         cfg = c;
         Rng rng(seed);
         step_count = 0;
@@ -167,14 +167,16 @@ struct Bridge1State {
             for (uint32_t i = lo; i < hi; ++i) pat_masks[p][i] = 1.0f;
         }
 
+        static constexpr int kNonAdjTiles[K] = {7, 2, 5, 0, 4, 8, 1, 6, 3};
         std::array<float, K> cx{}, cy{};
         float step_x = (c.w_pa == 128) ? 42.6f : (static_cast<float>(c.w_pa) / 3.0f);
         float off_x  = (c.w_pa == 128) ? 21.3f : (step_x * 0.5f);
         float step_y = (c.h_pa == 64)  ? 21.3f : (static_cast<float>(c.h_pa) / 3.0f);
         float off_y  = (c.h_pa == 64)  ? 10.6f : (step_y * 0.5f);
         for (int p = 0; p < K; ++p) {
-            cx[p] = std::fmod((p % 3) * step_x + off_x + rng.uniform_f(-4.0f, 4.0f) + c.w_pa, static_cast<float>(c.w_pa));
-            cy[p] = std::fmod((p / 3) * step_y + off_y + rng.uniform_f(-2.0f, 2.0f) + c.h_pa, static_cast<float>(c.h_pa));
+            int tile = nonadj_perm ? kNonAdjTiles[p] : p;
+            cx[p] = std::fmod((tile % 3) * step_x + off_x + rng.uniform_f(-4.0f, 4.0f) + c.w_pa, static_cast<float>(c.w_pa));
+            cy[p] = std::fmod((tile / 3) * step_y + off_y + rng.uniform_f(-2.0f, 2.0f) + c.h_pa, static_cast<float>(c.h_pa));
         }
 
         sa_a.assign(c.n_sa, 0.0f); sa_a_n.assign(c.n_sa, 0.0f);
@@ -996,13 +998,31 @@ static B1ArmResult eval_probes_cpu_from_state(const Bridge1State& st, Persistent
 int main(int argc, char** argv) {
     using namespace exp0012;
     std::string out_path = "runs/so05_disc/bridge1_metal_disc.json";
-    for (int a = 1; a + 1 < argc; ++a) {
-        if (std::string(argv[a]) == "--out") out_path = argv[++a];
+    std::vector<uint64_t> disc_seeds = {4001ULL, 4002ULL, 4003ULL, 4004ULL};
+    uint32_t opt_n = 0;
+    uint32_t opt_t_idle = 0;
+    bool cpu_spotcheck = false;
+    bool nonadj_perm = false;
+
+    for (int a = 1; a < argc; ++a) {
+        std::string arg = argv[a];
+        if (arg == "--out" && a + 1 < argc) out_path = argv[++a];
+        else if (arg == "--n" && a + 1 < argc) opt_n = static_cast<uint32_t>(std::stoul(argv[++a]));
+        else if (arg == "--t-idle" && a + 1 < argc) opt_t_idle = static_cast<uint32_t>(std::stoul(argv[++a]));
+        else if (arg == "--cpu-spotcheck") cpu_spotcheck = true;
+        else if (arg == "--nonadj-perm") nonadj_perm = true;
+        else if (arg == "--seeds" && a + 1 < argc) {
+            disc_seeds.clear();
+            std::stringstream ss(argv[++a]);
+            std::string tok;
+            while (std::getline(ss, tok, ',')) {
+                if (!tok.empty()) disc_seeds.push_back(std::stoull(tok));
+            }
+        }
     }
     std::filesystem::create_directories(std::filesystem::path(out_path).parent_path());
 
     PersistentPool pool(default_num_threads(), true);
-    const std::vector<uint64_t> disc_seeds = {4001ULL, 4002ULL, 4003ULL, 4004ULL};
     const std::array<std::pair<int, int>, 6> premises = {{
         {0, 1}, {3, 5}, {6, 7}, {1, 2}, {4, 5}, {6, 8}
     }};
@@ -1016,9 +1036,14 @@ int main(int argc, char** argv) {
     std::ostringstream js;
     js << std::fixed << std::setprecision(4);
     js << "{\n  \"experiment\": \"EXP-0012 SO-05 Bridge 1 Metal\",\n"
-       << "  \"git_sha\": \"5d388b0_plus_metal\",\n"
+       << "  \"git_sha\": \"50d0d0b_plus_cli\",\n"
        << "  \"cli_args\": \"" << cli_args << "\",\n"
-       << "  \"seeds\": [4001, 4002, 4003, 4004],\n";
+       << "  \"nonadj_perm\": " << (nonadj_perm ? "true" : "false") << ",\n"
+       << "  \"seeds\": [";
+    for (size_t i = 0; i < disc_seeds.size(); ++i) {
+        js << disc_seeds[i] << (i + 1 < disc_seeds.size() ? ", " : "");
+    }
+    js << "],\n";
 
     // ------------------------------------------------------------------------
     // 1. Strict 1-step deterministic parity & Gate 3 (B=4 vs B=1 + isolation)
@@ -1110,9 +1135,10 @@ int main(int argc, char** argv) {
         js << "  \"" << label << "\": {\n    \"N\": " << N << ", \"t_idle\": " << t_idle << ", \"arms\": [\n";
         bool first_a = true;
 
-        for (uint64_t s : disc_seeds) {
+        for (size_t si_idx = 0; si_idx < disc_seeds.size(); ++si_idx) {
+            uint64_t s = disc_seeds[si_idx];
             Bridge1State st;
-            st.init(cfg, s);
+            st.init(cfg, s, nonadj_perm);
 
             // Train on GPU (B=1)
             So05Bridge1Metal eng_tr(st, 1);
@@ -1177,6 +1203,32 @@ int main(int argc, char** argv) {
             std::printf("  [seed=%llu sham_dose_ratio=%.3f (sham_pa=%.4f / intact_pa=%.4f)]\n",
                         (unsigned long long)s, sham_dose_ratio, r_shm.idle_mean_pa, r_int.idle_mean_pa);
 
+            if (cpu_spotcheck && si_idx < 2) {
+                Bridge1State cpu_st;
+                cpu_st.init(cfg, s, nonadj_perm);
+                for (int ep = 0; ep < 6; ++ep) {
+                    for (const auto& pr : premises) {
+                        for (uint32_t t = 0; t < 12; ++t) cpu_st.step_cpu(pool, pr.first, 1.0f);
+                        for (uint32_t t = 0; t < 4; ++t)  cpu_st.step_cpu(pool, -1, 0.0f);
+                        for (uint32_t t = 0; t < 12; ++t) cpu_st.step_cpu(pool, pr.second, 1.0f);
+                        for (uint32_t t = 0; t < 300; ++t) cpu_st.step_cpu(pool, -1, 0.0f, Bridge1Intervention::ELAPSED_PASSIVE);
+                    }
+                }
+                std::vector<B1StepSample> cpu_samps(t_idle);
+                for (uint32_t t = 0; t < t_idle; ++t) {
+                    const auto& inp = id_in[t * 3 + 2];
+                    cpu_st.step_cpu(pool, -1, 0.0f, Bridge1Intervention::NONE, inp.has_bump != 0, inp.bump_cx, inp.bump_cy);
+                    for (int p = 0; p < 9; ++p) cpu_samps[t].ens_act[p] = static_cast<float>(cpu_st.ens_act(p));
+                    double pa_m = 0.0; for (uint32_t i = 0; i < cfg.n_pa; ++i) pa_m += cpu_st.pa_a[i];
+                    cpu_samps[t].mean_pa = static_cast<float>(pa_m / cfg.n_pa);
+                }
+                B1ArmResult r_cpu = eval_probes_cpu_from_state(cpu_st, pool, "CPU_INTACT_SPOTCHECK", cpu_samps.data(), 1, 0, t_idle);
+                std::printf("  [CPU_SPOTCHECK seed=%llu] cpu_cutB=%.4f vs gpu_cutB=%.4f (diff=%.4f) | cpu_nt=%.4f vs gpu_nt=%.4f | cpu_ABC=%d vs gpu_ABC=%d\n",
+                            (unsigned long long)s, r_cpu.trans_cut_b, r_int.trans_cut_b,
+                            std::abs(r_cpu.trans_cut_b - r_int.trans_cut_b),
+                            r_cpu.nontrans_margin_cut_b, r_int.nontrans_margin_cut_b, r_cpu.n_abc, r_int.n_abc);
+            }
+
             for (const auto& r : {r_no, r_pas, r_shm, r_int}) {
                 std::printf("  seed=%llu %-15s | 1hop=%.4f trans=%.4f cutB=%.4f | conv=%.4f div=%.4f rev=%.4f nt=%.4f | wAA=%.4f wAB=%.4f wAC=%.4f wF=%.4f | bursts=%d(ABC=%d) wta=%.2f pa=%.4f nan=%llu\n",
                             (unsigned long long)s, r.arm.c_str(),
@@ -1221,9 +1273,16 @@ int main(int argc, char** argv) {
            << ", \"idle_speedup\": " << idle_speedup << "\n  }";
     };
 
-    run_b1_gpu_suite(16384, 2400, "N16384_T2400_match", true);  js << ",\n";
-    run_b1_gpu_suite(16384, 4000, "N16384_T4000",       false); js << ",\n";
-    run_b1_gpu_suite(65536, 4000, "N65536_T4000",       true);  js << "\n";
+    if (opt_n != 0) {
+        uint32_t tid = (opt_t_idle != 0) ? opt_t_idle : ((opt_n == 65536) ? 4000u : 2400u);
+        std::string lbl = "N" + std::to_string(opt_n) + "_T" + std::to_string(tid) + (nonadj_perm ? "_nonadj" : "");
+        run_b1_gpu_suite(opt_n, tid, lbl, false);
+        js << "\n";
+    } else {
+        run_b1_gpu_suite(16384, (opt_t_idle != 0) ? opt_t_idle : 2400, "N16384_T2400_match", true);  js << ",\n";
+        run_b1_gpu_suite(16384, (opt_t_idle != 0) ? opt_t_idle : 4000, "N16384_T4000",       false); js << ",\n";
+        run_b1_gpu_suite(65536, (opt_t_idle != 0) ? opt_t_idle : 4000, "N65536_T4000",       true);  js << "\n";
+    }
 
     js << "}\n";
     std::ofstream ofs(out_path);

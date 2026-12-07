@@ -623,33 +623,94 @@ inline double run_cpu_expA_bench(uint32_t N, So04Family fam, uint64_t seed, Pers
 
 int main(int argc, char** argv) {
     std::string out_path = "runs/so05_disc/bridge2_metal_disc.json";
-    for (int a = 1; a + 1 < argc; ++a) {
-        if (std::string(argv[a]) == "--out") out_path = argv[++a];
+    std::vector<uint64_t> disc_seeds = {4001ULL, 4002ULL, 4003ULL, 4004ULL};
+    uint32_t opt_n = 0;
+    bool cpu_spotcheck = false;
+
+    for (int a = 1; a < argc; ++a) {
+        std::string arg = argv[a];
+        if (arg == "--out" && a + 1 < argc) out_path = argv[++a];
+        else if (arg == "--n" && a + 1 < argc) opt_n = static_cast<uint32_t>(std::stoul(argv[++a]));
+        else if (arg == "--cpu-spotcheck") cpu_spotcheck = true;
+        else if (arg == "--seeds" && a + 1 < argc) {
+            disc_seeds.clear();
+            std::stringstream ss(argv[++a]);
+            std::string tok;
+            while (std::getline(ss, tok, ',')) {
+                if (!tok.empty()) disc_seeds.push_back(std::stoull(tok));
+            }
+        }
     }
     std::filesystem::create_directories(std::filesystem::path(out_path).parent_path());
 
+    std::string cli_args;
+    for (int a = 0; a < argc; ++a) {
+        if (a > 0) cli_args += " ";
+        cli_args += argv[a];
+    }
+
     const uint32_t hw_threads = default_num_threads();
     PersistentPool pool(hw_threads, true);
-    const std::vector<uint64_t> disc_seeds = {4001ULL, 4002ULL, 4003ULL, 4004ULL};
 
     auto t_all0 = std::chrono::steady_clock::now();
-    std::cout << "=== EXP-0012 SO-05 Bridge 2 Metal (Discovery Seeds 4001..4004) ===\n";
+    std::cout << "=== EXP-0012 SO-05 Bridge 2 Metal ===\n";
 
-    // CPU vs GPU single-seed ExpA timing comparison at N=16384 and N=65536
-    double cpu_16k_1seed = run_cpu_expA_bench(16384, So04Family::SO04_DUALCOMP_P2, 4001ULL, pool);
-    double cpu_65k_1seed = run_cpu_expA_bench(65536, So04Family::SO04_DUALCOMP_P2, 4001ULL, pool);
+    double cpu_16k_1seed = 0.0, cpu_65k_1seed = 0.0;
+    if (opt_n == 0 || opt_n == 16384) cpu_16k_1seed = run_cpu_expA_bench(16384, So04Family::SO04_DUALCOMP_P2, disc_seeds[0], pool);
+    if (opt_n == 0 || opt_n == 65536) cpu_65k_1seed = run_cpu_expA_bench(65536, So04Family::SO04_DUALCOMP_P2, disc_seeds[0], pool);
+
+    if (cpu_spotcheck) {
+        uint32_t sc_n = (opt_n != 0) ? opt_n : 16384u;
+        size_t sc_cnt = std::min<size_t>(2, disc_seeds.size());
+        std::cout << "\n[CPU_SPOTCHECK N=" << sc_n << " LP_Hab ExpA on " << sc_cnt << " seeds]\n";
+        for (size_t i = 0; i < sc_cnt; ++i) {
+            uint64_t sd = disc_seeds[i];
+            So04Config cfg = make_so04_config(So04Family::SO04_DUALCOMP_P2);
+            So02Graph g = build_so02_graph(sc_n, std::max(1u, sc_n / 65536u), sd, cfg.s3.p2.base.b_angle_jitter);
+            So04State st; st.init(g, cfg, sd);
+            PortDynConfig pc_lp; PortDynStateK<3> ps; WorldPortSpec spec;
+            Rng ar(sd ^ 0x11112222ULL), wr(sd ^ 0x99998888ULL);
+            uint64_t ss = sd * 1000ULL;
+            for (int e = 0; e < 20; ++e) {
+                float nov = run_port_episode_cpu(g, st, cfg, pool, 0, spec, wr, ss);
+                update_port_traces_cont(ps, pc_lp, 0, nov);
+            }
+            ps.fat_rest = 0.0f;
+            int p1_c = 0, p2_c = 0, p3_c = 0;
+            for (int ep = 0; ep < 40; ++ep) {
+                int p = pick_port_policy<3>(BaselinePolicy::EMERGENT, ps, pc_lp, ar, ep, 3);
+                float nov = run_port_episode_cpu(g, st, cfg, pool, p, spec, wr, ss);
+                update_port_traces_cont(ps, pc_lp, p, nov);
+                if (ep < 16 && p == 1) p1_c++;
+                if (ep >= 16 && p == 2) p2_c++;
+                if (ep >= 16 && p == 3) p3_c++;
+            }
+            double w23 = mean_edge_w_cpu(g, st, 2, 3);
+            std::printf("  seed=%llu CPU LP_Hab | L0..15 P1=%.4f | P16..39[P2=%.4f P3=%.4f] | w23=%.4f\n",
+                        (unsigned long long)sd, p1_c / 16.0, p2_c / 24.0, p3_c / 24.0, w23);
+        }
+    }
 
     std::ostringstream js;
     js << std::fixed << std::setprecision(4);
     js << "{\n  \"experiment\": \"EXP-0012 SO-05 Bridge 2 Metal\",\n"
-       << "  \"seeds\": [4001, 4002, 4003, 4004],\n"
+       << "  \"git_sha\": \"287b892_plus_cli\",\n"
+       << "  \"cli_args\": \"" << cli_args << "\",\n"
+       << "  \"seeds\": [";
+    for (size_t i = 0; i < disc_seeds.size(); ++i) js << disc_seeds[i] << (i + 1 < disc_seeds.size() ? ", " : "");
+    js << "],\n"
        << "  \"cpu_18t_expA_1seed_sec\": {\"N16384\": " << cpu_16k_1seed << ", \"N65536\": " << cpu_65k_1seed << "},\n"
        << "  \"runs\": {\n";
 
-    run_gpu_suite_for_N(16384, "SO04_DualComp_P2", So04Family::SO04_DUALCOMP_P2, disc_seeds, js, false);
-    run_gpu_suite_for_N(16384, "SO04_F12_Quiet",   So04Family::SO04_F12_QUIET,   disc_seeds, js, false);
-    run_gpu_suite_for_N(65536, "SO04_DualComp_P2", So04Family::SO04_DUALCOMP_P2, disc_seeds, js, false);
-    run_gpu_suite_for_N(65536, "SO04_F12_Quiet",   So04Family::SO04_F12_QUIET,   disc_seeds, js, true);
+    if (opt_n != 0) {
+        run_gpu_suite_for_N(opt_n, "SO04_DualComp_P2", So04Family::SO04_DUALCOMP_P2, disc_seeds, js, false);
+        run_gpu_suite_for_N(opt_n, "SO04_F12_Quiet",   So04Family::SO04_F12_QUIET,   disc_seeds, js, true);
+    } else {
+        run_gpu_suite_for_N(16384, "SO04_DualComp_P2", So04Family::SO04_DUALCOMP_P2, disc_seeds, js, false);
+        run_gpu_suite_for_N(16384, "SO04_F12_Quiet",   So04Family::SO04_F12_QUIET,   disc_seeds, js, false);
+        run_gpu_suite_for_N(65536, "SO04_DualComp_P2", So04Family::SO04_DUALCOMP_P2, disc_seeds, js, false);
+        run_gpu_suite_for_N(65536, "SO04_F12_Quiet",   So04Family::SO04_F12_QUIET,   disc_seeds, js, true);
+    }
 
     double total_wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_all0).count();
     js << "  },\n  \"total_wall_sec\": " << total_wall << "\n}\n";
