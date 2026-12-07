@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""
+SO-07 Global Absolute-Deadline Watchdog & Admission Controller.
+
+Preserves so06_watchdog.py untouched. Improvements for SO-07 preflight:
+  1. Defaults to SO07_DEADLINE.json in ~/.cache/synaptic-continuum/SO07/so07-20261207/.
+  2. Supports --absolute-cutoff-unix <epoch> alongside --override-cutoff-sec so
+     remote launches enforce the exact global deadline without pre-build drift,
+     while still tracking elapsed time with time.monotonic().
+  3. Process-group isolation (os.setsid), guaranteed descendant termination on
+     timeout/interrupt/normal exit, fail-closed invalidation, and JSONL audit log.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+_CACHE_DEADLINE = Path.home() / ".cache/synaptic-continuum/SO07/so07-20261207/SO07_DEADLINE.json"
+_LOCAL_DEADLINE = Path(__file__).resolve().parent / "SO07_DEADLINE.json"
+
+
+def resolve_default_deadline_file() -> Path:
+    env_p = os.environ.get("SO07_DEADLINE_FILE")
+    if env_p:
+        return Path(env_p)
+    if _CACHE_DEADLINE.exists():
+        return _CACHE_DEADLINE
+    return _LOCAL_DEADLINE
+
+
+def utc_now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def load_deadline(path: Path) -> dict:
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def get_heavy_cutoff_unix(cfg: dict) -> float:
+    if "heavy_cutoff_unix" in cfg:
+        return float(cfg["heavy_cutoff_unix"])
+    if "heavy_cutoff_epoch" in cfg:
+        return float(cfg["heavy_cutoff_epoch"])
+    raise KeyError("Deadline config missing heavy_cutoff_unix / heavy_cutoff_epoch")
+
+
+def kill_process_group(pgid: int, proc: subprocess.Popen | None = None, grace_sec: float = 3.0) -> None:
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        return
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < grace_sec:
+        if proc is not None and proc.poll() is not None:
+            break
+        try:
+            os.killpg(pgid, 0)
+        except (ProcessLookupError, PermissionError):
+            return
+        time.sleep(0.05)
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def write_audit_log(audit_log: str | None, meta: dict) -> None:
+    if not audit_log:
+        return
+    ap = Path(audit_log)
+    ap.parent.mkdir(parents=True, exist_ok=True)
+    with open(ap, "a", encoding="utf-8") as f:
+        f.write(json.dumps(meta) + "\n")
+
+
+def mark_invalid_outputs(
+    outputs: list[str],
+    reason: str,
+    meta: dict,
+    *,
+    suffix: str = ".INVALID_PARTIAL",
+    marker_suffix: str = ".INVALID_TIMEOUT.json",
+) -> None:
+    for out in outputs:
+        p = Path(out)
+        if p.exists():
+            invalid_p = p.with_name(p.name + suffix)
+            try:
+                p.rename(invalid_p)
+            except OSError:
+                pass
+        marker = p.with_name(p.name + marker_suffix)
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        payload = dict(meta)
+        payload["invalidated_output"] = str(p)
+        payload["reason"] = reason
+        payload["invalidated_at_utc"] = utc_now()
+        with open(marker, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+
+
+def validate_json_outputs(outputs: list[str], required_keys: list[str]) -> tuple[bool, str]:
+    if not outputs:
+        return False, "REQUIRE_JSON_WITHOUT_OUTPUT_PATH"
+    for out in outputs:
+        p = Path(out)
+        if not p.exists() or not p.is_file():
+            return False, f"MISSING_OUTPUT:{p}"
+        if p.stat().st_size == 0:
+            return False, f"EMPTY_OUTPUT:{p}"
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as exc:
+            return False, f"INVALID_JSON:{p}:{exc}"
+        if not isinstance(data, dict):
+            return False, f"JSON_NOT_OBJECT:{p}"
+        for k in required_keys:
+            if k not in data:
+                return False, f"MISSING_KEY:{p}:{k}"
+    return True, "OK"
+
+
+def run_guarded(args: argparse.Namespace, cmd: list[str]) -> int:
+    now_wall = time.time()
+    now_mono = time.monotonic()
+
+    if args.absolute_cutoff_unix is not None:
+        global_cutoff_wall = float(args.absolute_cutoff_unix)
+        cfg = {}
+    elif args.override_cutoff_sec is not None:
+        global_cutoff_wall = now_wall + float(args.override_cutoff_sec)
+        cfg = {}
+    else:
+        cfg = load_deadline(Path(args.deadline_file))
+        global_cutoff_wall = get_heavy_cutoff_unix(cfg)
+
+    remaining_global = global_cutoff_wall - now_wall
+    if args.override_cutoff_sec is not None and args.absolute_cutoff_unix is not None:
+        # Take the stricter of both (guards against remote clock skew)
+        remaining_global = min(remaining_global, float(args.override_cutoff_sec))
+
+    reserve = float(args.reserve_sec if args.reserve_sec is not None else cfg.get("default_reserve_sec", 300))
+    admissible = remaining_global - reserve
+
+    meta = {
+        "campaign": "SO-07",
+        "job_name": args.name,
+        "cmd": cmd,
+        "launched_at_utc": utc_now(),
+        "remaining_global_sec_at_launch": round(remaining_global, 3),
+        "reserve_sec": reserve,
+        "estimated_sec": args.est_sec,
+        "max_wall_sec": args.max_wall,
+    }
+
+    if remaining_global <= 0:
+        meta["status"] = "ADMISSION_DENIED_PAST_CUTOFF"
+        meta["finished_at_utc"] = utc_now()
+        print(json.dumps(meta), file=sys.stderr)
+        mark_invalid_outputs(args.output, "ADMISSION_DENIED_PAST_CUTOFF", meta)
+        write_audit_log(args.audit_log, meta)
+        return 125
+
+    if args.est_sec > admissible:
+        meta["status"] = "ADMISSION_DENIED_INSUFFICIENT_BUDGET"
+        meta["admissible_sec"] = round(admissible, 3)
+        meta["finished_at_utc"] = utc_now()
+        print(json.dumps(meta), file=sys.stderr)
+        mark_invalid_outputs(args.output, "ADMISSION_DENIED_INSUFFICIENT_BUDGET", meta)
+        write_audit_log(args.audit_log, meta)
+        return 125
+
+    effective_budget = remaining_global
+    if args.max_wall is not None and args.max_wall > 0:
+        effective_budget = min(effective_budget, float(args.max_wall))
+
+    mono_deadline = now_mono + effective_budget
+
+    proc = subprocess.Popen(cmd, start_new_session=True)
+    pgid = os.getpgid(proc.pid)
+
+    timed_out_reason = None
+    sigterm_received = False
+
+    def _on_sigterm(_signum, _frame):
+        nonlocal sigterm_received
+        sigterm_received = True
+        raise KeyboardInterrupt()
+
+    prev_sigterm = signal.signal(signal.SIGTERM, _on_sigterm)
+    try:
+        while True:
+            rc = proc.poll()
+            if rc is not None:
+                break
+            rem = mono_deadline - time.monotonic()
+            if rem <= 0:
+                if args.max_wall is not None and effective_budget == float(args.max_wall) and (global_cutoff_wall - time.time()) > 1.0:
+                    timed_out_reason = "PER_JOB_MAX_WALL_EXCEEDED"
+                else:
+                    timed_out_reason = "GLOBAL_ABSOLUTE_DEADLINE_EXCEEDED"
+                kill_process_group(pgid, proc=proc, grace_sec=args.grace_sec)
+                try:
+                    proc.wait(timeout=5.0)
+                except subprocess.TimeoutExpired:
+                    pass
+                break
+            time.sleep(min(0.25, max(0.02, rem)))
+    except KeyboardInterrupt:
+        timed_out_reason = "SIGTERM_CANCELLED" if sigterm_received else "INTERRUPTED"
+        kill_process_group(pgid, proc=proc, grace_sec=1.0)
+        try:
+            proc.wait(timeout=5.0)
+        except subprocess.TimeoutExpired:
+            pass
+    finally:
+        signal.signal(signal.SIGTERM, prev_sigterm)
+
+    if timed_out_reason is None:
+        kill_process_group(pgid, proc=proc, grace_sec=min(args.grace_sec, 0.25))
+
+    elapsed = time.monotonic() - now_mono
+    meta["elapsed_sec"] = round(elapsed, 3)
+    meta["finished_at_utc"] = utc_now()
+    meta["remaining_global_sec_at_finish"] = round(global_cutoff_wall - time.time(), 3)
+
+    if timed_out_reason is not None:
+        meta["status"] = timed_out_reason
+        mark_invalid_outputs(args.output, timed_out_reason, meta, suffix=".INVALID_PARTIAL", marker_suffix=".INVALID_TIMEOUT.json")
+        write_audit_log(args.audit_log, meta)
+        print(json.dumps(meta), file=sys.stderr)
+        return 124
+
+    rc = proc.returncode
+    meta["returncode"] = rc
+    if rc != 0:
+        meta["status"] = f"EXIT_{rc}"
+        mark_invalid_outputs(args.output, f"NONZERO_EXIT_{rc}", meta, suffix=".INVALID_NONZERO", marker_suffix=".INVALID_EXIT.json")
+        write_audit_log(args.audit_log, meta)
+        return rc
+
+    if args.require_json:
+        req_keys = [k.strip() for k in args.require_json_keys.split(",") if k.strip()] if args.require_json_keys else []
+        ok, reason = validate_json_outputs(args.output, req_keys)
+        if not ok:
+            meta["status"] = "SCHEMA_INVALID"
+            meta["schema_error"] = reason
+            mark_invalid_outputs(args.output, reason, meta, suffix=".INVALID_SCHEMA", marker_suffix=".INVALID_EXIT.json")
+            write_audit_log(args.audit_log, meta)
+            print(json.dumps(meta), file=sys.stderr)
+            return 126
+
+    meta["status"] = "OK"
+    write_audit_log(args.audit_log, meta)
+    return 0
+
+
+def self_test() -> int:
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="so07_wd_test_") as td:
+        td_path = Path(td)
+        audit_log = td_path / "audit.jsonl"
+        out1 = td_path / "partial.json"
+        pid1 = td_path / "child1.pid"
+        script1 = (
+            f"python3 -c \"import subprocess, time; "
+            f"open('{out1}', 'w').write('{{\\\"p\\\": 1}}'); "
+            f"c = subprocess.Popen(['sleep', '30']); "
+            f"open('{pid1}', 'w').write(str(c.pid)); time.sleep(30)\""
+        )
+        r1 = subprocess.run(
+            [
+                sys.executable, __file__,
+                "--name", "st_abs_cutoff",
+                "--absolute-cutoff-unix", f"{time.time() + 1.2:.3f}",
+                "--reserve-sec", "0", "--est-sec", "0.5", "--grace-sec", "0.3",
+                "--output", str(out1), "--audit-log", str(audit_log),
+                "--", "bash", "-c", script1,
+            ],
+            capture_output=True, text=True,
+        )
+        assert r1.returncode == 124, f"Expected 124, got {r1.returncode}: {r1.stderr}"
+        cpid = int(pid1.read_text().strip())
+        time.sleep(0.15)
+        try:
+            os.kill(cpid, 0)
+            raise AssertionError(f"Child {cpid} survived!")
+        except ProcessLookupError:
+            pass
+        assert (td_path / "partial.json.INVALID_PARTIAL").exists()
+        print(json.dumps({"self_test": "PASS", "campaign": "SO-07", "verified_at_utc": utc_now()}, indent=2))
+        return 0
+
+
+def status_cmd(deadline_file: Path) -> int:
+    cfg = load_deadline(deadline_file)
+    now = time.time()
+    t0 = float(cfg.get("t0_unix", now))
+    heavy_cutoff = get_heavy_cutoff_unix(cfg)
+    close_cutoff = float(cfg.get("closeout_cutoff_unix", heavy_cutoff + 900))
+    out = {
+        "campaign": cfg.get("campaign", "SO-07"),
+        "now_utc": utc_now(),
+        "elapsed_min": round((now - t0) / 60.0, 2),
+        "remaining_heavy_min": round((heavy_cutoff - now) / 60.0, 2),
+        "remaining_closeout_min": round((close_cutoff - now) / 60.0, 2),
+        "heavy_cutoff_utc": cfg.get("heavy_cutoff_utc"),
+        "closeout_cutoff_utc": cfg.get("closeout_cutoff_utc"),
+    }
+    print(json.dumps(out, indent=2))
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="SO-07 Global Absolute-Deadline Watchdog")
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--status", action="store_true")
+    parser.add_argument("--deadline-file", default=str(resolve_default_deadline_file()))
+    parser.add_argument("--name", default="unnamed_job")
+    parser.add_argument("--est-sec", type=float, default=60.0)
+    parser.add_argument("--max-wall", type=float, default=None)
+    parser.add_argument("--reserve-sec", type=float, default=None)
+    parser.add_argument("--grace-sec", type=float, default=3.0)
+    parser.add_argument("--override-cutoff-sec", type=float, default=None)
+    parser.add_argument("--absolute-cutoff-unix", type=float, default=None)
+    parser.add_argument("--output", action="append", default=[])
+    parser.add_argument("--require-json", action="store_true")
+    parser.add_argument("--require-json-keys", default="")
+    parser.add_argument("--audit-log", default=None)
+    parser.add_argument("cmd", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+
+    if args.self_test:
+        return self_test()
+    if args.status:
+        return status_cmd(Path(args.deadline_file))
+    cmd = args.cmd
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if not cmd:
+        parser.error("Command required after --")
+    return run_guarded(args, cmd)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
