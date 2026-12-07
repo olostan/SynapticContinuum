@@ -89,3 +89,19 @@ Every equivalence gate verifies **all 16 mutable node fields** and **all edge we
 - If Gate 1 fails (`max_abs_diff > 1e-6`): halt Gate 2–4 certification; report exact field, node/edge index, role, and CPU vs GPU values to `@metal-arch` for kernel fix.
 - If Gate 3 fails (`max_abs_diff != 0.0`): halt; treat as a buffer-stride or cross-arm indexing bug.
 - If Gate 2 exceeds tight trajectory bounds at `T = 1000..5000` solely due to 1-ULP transcendental drift in chaotic BG oscillators, report exact drift curve and evaluate Gate 4 behavioral equivalence before deciding pass/fail.
+
+---
+
+## 5. Gate 4b Addendum — Distributional & Behavioral Equivalence on Chaotic `T = 5000` Trajectories (Prospective)
+
+Because `T >= 1000` free-running Kuramoto-Hopf BG oscillators exhibit Lyapunov amplification of 1-ULP IEEE-754 transcendental rounding differences, single-step snapshots (`t = 5000`) are phase-shifted between CPU and GPU. Gate 4b defines **prospective distributional and time-averaged behavioral equivalence** over `n = 4` independent roots (`101, 202, 303, 404`) at `N = 16,384` for both `SO04_DualComp_P2` and `SO04_F12_Quiet` (`T = 5,000` steps: 500-step baseline, 3 cue blocks, ITI consolidation, and 500-step evaluation window `t = 4500..5000` with recall probe at `t = 4900..4916`), across `NONE`, `CUT_BG_TO_A`, `CUT_A_TO_E`, and `CUT_BG_B_TO_REC_B`:
+
+1. **Event Rate / Burst Count Distribution (`t = 1000..5000`, `A` or `B` population mean `> 0.05`):**
+   - `|mean_bursts_gpu - mean_bursts_cpu| / max(1.0, mean_bursts_cpu) <= 0.05` (aggregate across `n = 4` roots).
+2. **Mean Burst Dwell Time (`t = 1000..5000`):**
+   - `|mean_dwell_gpu - mean_dwell_cpu| / max(1.0, mean_dwell_cpu) <= 0.05`.
+3. **Time-Averaged Activity & Weight Distributions (`t = 1000..5000` and `t = 5000` `w_e`):**
+   - `|mean_a_gpu - mean_a_cpu| <= 0.02`, `|mean_b_gpu - mean_b_cpu| <= 0.02`, `|mean_w_ek8_gpu - mean_w_ek8_cpu| <= 0.02` (aggregate across `n = 4` roots).
+4. **Causal Intervention Contrast Direction & Magnitude (500-step window `t = 4500..5000`):**
+   - `100%` sign agreement on aggregate causal contrasts (`NONE - CUT_BG_TO_A`, `NONE - CUT_A_TO_E`, `NONE - CUT_BG_B_TO_REC_B`) where `|contrast| > 1e-3`, AND `|contrast_gpu - contrast_cpu| <= 0.05`.
+
