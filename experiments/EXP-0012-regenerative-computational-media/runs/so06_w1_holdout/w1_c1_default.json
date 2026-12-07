@@ -1,0 +1,709 @@
+{
+  "seed_start": 106001,
+  "n_seeds": 8,
+  "perm_rev": false,
+  "test_noise": 0.0,
+  "text_bge_small": {
+    "roots": [
+      {
+        "seed": 106001,
+        "idle_sw": 0,
+        "idle_act": 0.020458,
+        "sham_act": 0.009969,
+        "finite_audit": true,
+        "NO_IDLE": [
+          0.805556,
+          0.888889
+        ],
+        "INTACT_IDLE": [
+          0.652778,
+          0.694444
+        ],
+        "ELAPSED_PASSIVE": [
+          0.805556,
+          0.888889
+        ],
+        "SHAM_IDLE": [
+          0.805556,
+          0.888889
+        ],
+        "WEIGHT_TRANSPLANT": [
+          0.652778,
+          0.694444
+        ],
+        "FAST_STATE_ONLY": [
+          0.152778,
+          0.194444
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.388889,
+          0.444444
+        ]
+      },
+      {
+        "seed": 106002,
+        "idle_sw": 0,
+        "idle_act": 0.017851,
+        "sham_act": 0.010023,
+        "finite_audit": true,
+        "NO_IDLE": [
+          0.736111,
+          0.777778
+        ],
+        "INTACT_IDLE": [
+          0.708333,
+          0.694444
+        ],
+        "ELAPSED_PASSIVE": [
+          0.736111,
+          0.777778
+        ],
+        "SHAM_IDLE": [
+          0.736111,
+          0.777778
+        ],
+        "WEIGHT_TRANSPLANT": [
+          0.708333,
+          0.694444
+        ],
+        "FAST_STATE_ONLY": [
+          0.180556,
+          0.222222
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.375,
+          0.333333
+        ]
+      },
+      {
+        "seed": 106003,
+        "idle_sw": 0,
+        "idle_act": 0.016807,
+        "sham_act": 0.009846,
+        "finite_audit": true,
+        "NO_IDLE": [
+          0.736111,
+          0.611111
+        ],
+        "INTACT_IDLE": [
+          0.791667,
+          0.527778
+        ],
+        "ELAPSED_PASSIVE": [
+          0.736111,
+          0.611111
+        ],
+        "SHAM_IDLE": [
+          0.736111,
+          0.611111
+        ],
+        "WEIGHT_TRANSPLANT": [
+          0.791667,
+          0.527778
+        ],
+        "FAST_STATE_ONLY": [
+          0.166667,
+          0.166667
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.458333,
+          0.388889
+        ]
+      },
+      {
+        "seed": 106004,
+        "idle_sw": 0,
+        "idle_act": 0.02065,
+        "sham_act": 0.010025,
+        "finite_audit": true,
+        "NO_IDLE": [
+          0.791667,
+          0.583333
+        ],
+        "INTACT_IDLE": [
+          0.736111,
+          0.555556
+        ],
+        "ELAPSED_PASSIVE": [
+          0.791667,
+          0.583333
+        ],
+        "SHAM_IDLE": [
+          0.791667,
+          0.583333
+        ],
+        "WEIGHT_TRANSPLANT": [
+          0.736111,
+          0.555556
+        ],
+        "FAST_STATE_ONLY": [
+          0.152778,
+          0.194444
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.166667,
+          0.277778
+        ]
+      },
+      {
+        "seed": 106005,
+        "idle_sw": 0,
+        "idle_act": 0.020237,
+        "sham_act": 0.009961,
+        "finite_audit": true,
+        "NO_IDLE": [
+          0.763889,
+          0.777778
+        ],
+        "INTACT_IDLE": [
+          0.638889,
+          0.527778
+        ],
+        "ELAPSED_PASSIVE": [
+          0.763889,
+          0.777778
+        ],
+        "SHAM_IDLE": [
+          0.763889,
+          0.777778
+        ],
+        "WEIGHT_TRANSPLANT": [
+          0.638889,
+          0.527778
+        ],
+        "FAST_STATE_ONLY": [
+          0.152778,
+          0.194444
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.375,
+          0.222222
+        ]
+      },
+      {
+        "seed": 106006,
+        "idle_sw": 0,
+        "idle_act": 0.021983,
+        "sham_act": 0.009811,
+        "finite_audit": true,
+        "NO_IDLE": [
+          0.791667,
+          0.861111
+        ],
+        "INTACT_IDLE": [
+          0.763889,
+          0.861111
+        ],
+        "ELAPSED_PASSIVE": [
+          0.791667,
+          0.861111
+        ],
+        "SHAM_IDLE": [
+          0.791667,
+          0.861111
+        ],
+        "WEIGHT_TRANSPLANT": [
+          0.763889,
+          0.861111
+        ],
+        "FAST_STATE_ONLY": [
+          0.180556,
+          0.166667
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.333333,
+          0.583333
+        ]
+      },
+      {
+        "seed": 106007,
+        "idle_sw": 0,
+        "idle_act": 0.018647,
+        "sham_act": 0.009938,
+        "finite_audit": true,
+        "NO_IDLE": [
+          0.777778,
+          0.833333
+        ],
+        "INTACT_IDLE": [
+          0.625,
+          0.527778
+        ],
+        "ELAPSED_PASSIVE": [
+          0.777778,
+          0.833333
+        ],
+        "SHAM_IDLE": [
+          0.777778,
+          0.833333
+        ],
+        "WEIGHT_TRANSPLANT": [
+          0.625,
+          0.527778
+        ],
+        "FAST_STATE_ONLY": [
+          0.152778,
+          0.166667
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.208333,
+          0.777778
+        ]
+      },
+      {
+        "seed": 106008,
+        "idle_sw": 0,
+        "idle_act": 0.018045,
+        "sham_act": 0.009918,
+        "finite_audit": true,
+        "NO_IDLE": [
+          0.777778,
+          0.75
+        ],
+        "INTACT_IDLE": [
+          0.708333,
+          0.611111
+        ],
+        "ELAPSED_PASSIVE": [
+          0.777778,
+          0.75
+        ],
+        "SHAM_IDLE": [
+          0.777778,
+          0.75
+        ],
+        "WEIGHT_TRANSPLANT": [
+          0.708333,
+          0.611111
+        ],
+        "FAST_STATE_ONLY": [
+          0.152778,
+          0.166667
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.305556,
+          0.138889
+        ]
+      }
+    ],
+    "summary": {
+      "total_idle_sw": 0,
+      "finite_audit": true,
+      "mean_idle_act": 0.019335,
+      "mean_sham_act": 0.009936,
+      "NO_IDLE": {
+        "1hop": 0.772569,
+        "2hop": 0.760417
+      },
+      "INTACT_IDLE": {
+        "1hop": 0.703125,
+        "2hop": 0.625
+      },
+      "ELAPSED_PASSIVE": {
+        "1hop": 0.772569,
+        "2hop": 0.760417
+      },
+      "SHAM_IDLE": {
+        "1hop": 0.772569,
+        "2hop": 0.760417
+      },
+      "WEIGHT_TRANSPLANT": {
+        "1hop": 0.703125,
+        "2hop": 0.625
+      },
+      "FAST_STATE_ONLY": {
+        "1hop": 0.161458,
+        "2hop": 0.184028
+      },
+      "TEMPORALLY_SCRAMBLED": {
+        "1hop": 0.326389,
+        "2hop": 0.395833
+      }
+    }
+  },
+  "vision_clip_crossmodal": {
+    "roots": [
+      {
+        "seed": 106001,
+        "idle_sw": 0,
+        "idle_act": 0.017276,
+        "sham_act": 0.009993,
+        "finite_audit": true,
+        "NO_IDLE": [
+          1.0,
+          1.0
+        ],
+        "INTACT_IDLE": [
+          1.0,
+          1.0
+        ],
+        "ELAPSED_PASSIVE": [
+          1.0,
+          1.0
+        ],
+        "SHAM_IDLE": [
+          1.0,
+          1.0
+        ],
+        "WEIGHT_TRANSPLANT": [
+          1.0,
+          1.0
+        ],
+        "FAST_STATE_ONLY": [
+          0.472222,
+          0.333333
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.5,
+          0.333333
+        ]
+      },
+      {
+        "seed": 106002,
+        "idle_sw": 0,
+        "idle_act": 0.019781,
+        "sham_act": 0.009995,
+        "finite_audit": true,
+        "NO_IDLE": [
+          1.0,
+          1.0
+        ],
+        "INTACT_IDLE": [
+          1.0,
+          1.0
+        ],
+        "ELAPSED_PASSIVE": [
+          1.0,
+          1.0
+        ],
+        "SHAM_IDLE": [
+          1.0,
+          1.0
+        ],
+        "WEIGHT_TRANSPLANT": [
+          1.0,
+          1.0
+        ],
+        "FAST_STATE_ONLY": [
+          0.333333,
+          0.5
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "seed": 106003,
+        "idle_sw": 0,
+        "idle_act": 0.017047,
+        "sham_act": 0.009987,
+        "finite_audit": true,
+        "NO_IDLE": [
+          1.0,
+          1.0
+        ],
+        "INTACT_IDLE": [
+          1.0,
+          1.0
+        ],
+        "ELAPSED_PASSIVE": [
+          1.0,
+          1.0
+        ],
+        "SHAM_IDLE": [
+          1.0,
+          1.0
+        ],
+        "WEIGHT_TRANSPLANT": [
+          1.0,
+          1.0
+        ],
+        "FAST_STATE_ONLY": [
+          0.277778,
+          0.333333
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.0,
+          0.5
+        ]
+      },
+      {
+        "seed": 106004,
+        "idle_sw": 0,
+        "idle_act": 0.018447,
+        "sham_act": 0.01,
+        "finite_audit": true,
+        "NO_IDLE": [
+          1.0,
+          1.0
+        ],
+        "INTACT_IDLE": [
+          1.0,
+          1.0
+        ],
+        "ELAPSED_PASSIVE": [
+          1.0,
+          1.0
+        ],
+        "SHAM_IDLE": [
+          1.0,
+          1.0
+        ],
+        "WEIGHT_TRANSPLANT": [
+          1.0,
+          1.0
+        ],
+        "FAST_STATE_ONLY": [
+          0.166667,
+          0.333333
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.333333,
+          0.333333
+        ]
+      },
+      {
+        "seed": 106005,
+        "idle_sw": 0,
+        "idle_act": 0.018471,
+        "sham_act": 0.009994,
+        "finite_audit": true,
+        "NO_IDLE": [
+          1.0,
+          1.0
+        ],
+        "INTACT_IDLE": [
+          1.0,
+          1.0
+        ],
+        "ELAPSED_PASSIVE": [
+          1.0,
+          1.0
+        ],
+        "SHAM_IDLE": [
+          1.0,
+          1.0
+        ],
+        "WEIGHT_TRANSPLANT": [
+          1.0,
+          1.0
+        ],
+        "FAST_STATE_ONLY": [
+          0.333333,
+          0.472222
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.194444,
+          0.333333
+        ]
+      },
+      {
+        "seed": 106006,
+        "idle_sw": 0,
+        "idle_act": 0.018812,
+        "sham_act": 0.00998,
+        "finite_audit": true,
+        "NO_IDLE": [
+          1.0,
+          1.0
+        ],
+        "INTACT_IDLE": [
+          1.0,
+          1.0
+        ],
+        "ELAPSED_PASSIVE": [
+          1.0,
+          1.0
+        ],
+        "SHAM_IDLE": [
+          1.0,
+          1.0
+        ],
+        "WEIGHT_TRANSPLANT": [
+          1.0,
+          1.0
+        ],
+        "FAST_STATE_ONLY": [
+          0.166667,
+          0.333333
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.0,
+          0.333333
+        ]
+      },
+      {
+        "seed": 106007,
+        "idle_sw": 0,
+        "idle_act": 0.018736,
+        "sham_act": 0.00999,
+        "finite_audit": true,
+        "NO_IDLE": [
+          1.0,
+          1.0
+        ],
+        "INTACT_IDLE": [
+          1.0,
+          1.0
+        ],
+        "ELAPSED_PASSIVE": [
+          1.0,
+          1.0
+        ],
+        "SHAM_IDLE": [
+          1.0,
+          1.0
+        ],
+        "WEIGHT_TRANSPLANT": [
+          1.0,
+          1.0
+        ],
+        "FAST_STATE_ONLY": [
+          0.333333,
+          0.333333
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.333333,
+          0.166667
+        ]
+      },
+      {
+        "seed": 106008,
+        "idle_sw": 0,
+        "idle_act": 0.017653,
+        "sham_act": 0.009986,
+        "finite_audit": true,
+        "NO_IDLE": [
+          1.0,
+          1.0
+        ],
+        "INTACT_IDLE": [
+          1.0,
+          1.0
+        ],
+        "ELAPSED_PASSIVE": [
+          1.0,
+          1.0
+        ],
+        "SHAM_IDLE": [
+          1.0,
+          1.0
+        ],
+        "WEIGHT_TRANSPLANT": [
+          1.0,
+          1.0
+        ],
+        "FAST_STATE_ONLY": [
+          0.333333,
+          0.222222
+        ],
+        "TEMPORALLY_SCRAMBLED": [
+          0.444444,
+          0.5
+        ]
+      }
+    ],
+    "summary": {
+      "total_idle_sw": 0,
+      "finite_audit": true,
+      "mean_idle_act": 0.018278,
+      "mean_sham_act": 0.009991,
+      "NO_IDLE": {
+        "1hop": 1.0,
+        "2hop": 1.0
+      },
+      "INTACT_IDLE": {
+        "1hop": 1.0,
+        "2hop": 1.0
+      },
+      "ELAPSED_PASSIVE": {
+        "1hop": 1.0,
+        "2hop": 1.0
+      },
+      "SHAM_IDLE": {
+        "1hop": 1.0,
+        "2hop": 1.0
+      },
+      "WEIGHT_TRANSPLANT": {
+        "1hop": 1.0,
+        "2hop": 1.0
+      },
+      "FAST_STATE_ONLY": {
+        "1hop": 0.302083,
+        "2hop": 0.357639
+      },
+      "TEMPORALLY_SCRAMBLED": {
+        "1hop": 0.225694,
+        "2hop": 0.3125
+      }
+    }
+  },
+  "vision_pool_g_bridge": {
+    "roots": [
+      {
+        "seed": 106001,
+        "SHAM_P0_minus_P1": 0.117778,
+        "WE_ONLY_SWAP_P0_minus_P1": 0.0,
+        "FAST_ONLY_P0_minus_P1": 0.053333,
+        "finite_audit": true
+      },
+      {
+        "seed": 106002,
+        "SHAM_P0_minus_P1": 0.071667,
+        "WE_ONLY_SWAP_P0_minus_P1": -0.037778,
+        "FAST_ONLY_P0_minus_P1": 0.082778,
+        "finite_audit": true
+      },
+      {
+        "seed": 106003,
+        "SHAM_P0_minus_P1": 0.021111,
+        "WE_ONLY_SWAP_P0_minus_P1": -0.095,
+        "FAST_ONLY_P0_minus_P1": 0.026667,
+        "finite_audit": true
+      },
+      {
+        "seed": 106004,
+        "SHAM_P0_minus_P1": 0.062778,
+        "WE_ONLY_SWAP_P0_minus_P1": -0.007222,
+        "FAST_ONLY_P0_minus_P1": 0.016111,
+        "finite_audit": true
+      },
+      {
+        "seed": 106005,
+        "SHAM_P0_minus_P1": 0.063333,
+        "WE_ONLY_SWAP_P0_minus_P1": -0.050556,
+        "FAST_ONLY_P0_minus_P1": 0.085556,
+        "finite_audit": true
+      },
+      {
+        "seed": 106006,
+        "SHAM_P0_minus_P1": 0.038889,
+        "WE_ONLY_SWAP_P0_minus_P1": -0.038889,
+        "FAST_ONLY_P0_minus_P1": 0.072222,
+        "finite_audit": true
+      },
+      {
+        "seed": 106007,
+        "SHAM_P0_minus_P1": 0.030556,
+        "WE_ONLY_SWAP_P0_minus_P1": -0.018333,
+        "FAST_ONLY_P0_minus_P1": -0.082222,
+        "finite_audit": true
+      },
+      {
+        "seed": 106008,
+        "SHAM_P0_minus_P1": -0.002778,
+        "WE_ONLY_SWAP_P0_minus_P1": -0.030556,
+        "FAST_ONLY_P0_minus_P1": -0.036111,
+        "finite_audit": true
+      }
+    ],
+    "summary": {
+      "SHAM_mean": 0.050417,
+      "WE_ONLY_SWAP_mean": -0.034792,
+      "FAST_ONLY_mean": 0.027292,
+      "causal_swing": -0.085208,
+      "finite_audit": true
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "workers": {
+    "example-cuda-worker": {
+      "ssh_host": "your-ssh-alias-or-user@host",
+      "remote_root": "~/sc_so06",
+      "backend": "cuda",
+      "cuda_arch": "sm_89",
+      "vram_headroom_mb": 1024,
+      "ram_cap_mb": 4096
+    },
+    "example-cpu-worker": {
+      "ssh_host": "your-cpu-ssh-alias-or-user@host",
+      "remote_root": "~/sc_so06",
+      "backend": "cpu",
+      "threads_cap": 10,
+      "ram_cap_mb": 20480
+    }
+  }
+}

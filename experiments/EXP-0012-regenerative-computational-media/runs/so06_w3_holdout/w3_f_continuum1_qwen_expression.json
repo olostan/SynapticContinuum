@@ -1,0 +1,163 @@
+{
+  "model_id": "Qwen/Qwen3-0.6B",
+  "local_files_only": true,
+  "sensory_writes_during_expression": 0,
+  "feedback_to_continuum": false,
+  "prompt_template": "You are a concise industrial safety telemetry verbalizer. Given ONLY the neural medium's unsolicited silent-period readout (zero external prompt), output ONE short operational sentence (<=22 words). When Action is EMIT_ALERT, name both the Realized precursor and the Anticipated consequence. When Action is DEFER, output 'NO_ALERT'.\nAction: {status}\nRealized precursor: {precursor}\nAnticipated consequence: {consequence}\nReadout cosine: {score}\nUtterance:",
+  "summary": {
+    "INTACT_CONTINUUM": {
+      "n": 16,
+      "det_fidelity_rate": 1.0,
+      "det_gt_match_rate": 0.8125,
+      "det_false_alarm_rate": 0.0,
+      "qwen_fidelity_rate": 0.9375,
+      "qwen_gt_match_rate": 0.8125,
+      "qwen_false_alarm_rate": 0.0
+    },
+    "ROUTINE_QUIET": {
+      "n": 4,
+      "det_fidelity_rate": 1.0,
+      "det_gt_match_rate": 0.0,
+      "det_false_alarm_rate": 0.0,
+      "qwen_fidelity_rate": 1.0,
+      "qwen_gt_match_rate": 0.0,
+      "qwen_false_alarm_rate": 0.0
+    },
+    "SHUFFLED_READOUT": {
+      "n": 4,
+      "det_fidelity_rate": 1.0,
+      "det_gt_match_rate": 0.0,
+      "det_false_alarm_rate": 0.0,
+      "qwen_fidelity_rate": 1.0,
+      "qwen_gt_match_rate": 0.0,
+      "qwen_false_alarm_rate": 0.0
+    }
+  },
+  "samples": [
+    {
+      "cond": "INTACT_CONTINUUM",
+      "seed": 6001,
+      "readout": {
+        "tick": 4258,
+        "precursor": 0,
+        "consequence": 0,
+        "score": 0.20445
+      },
+      "deterministic": "[SILENT_ALERT:INTACT_CONTINUUM] tick=4258 precursor=A1_boiler_overheat -> consequence=C1_evacuate_valve score=0.204",
+      "qwen3_0_6b": "EMIT_ALERT: A1_boiler_overheat \u2192 C1_evacuate_valve. Readout cosine: 0.204."
+    },
+    {
+      "cond": "INTACT_CONTINUUM",
+      "seed": 6001,
+      "readout": {
+        "tick": 4732,
+        "precursor": 2,
+        "consequence": 1,
+        "score": 0.27791
+      },
+      "deterministic": "[SILENT_ALERT:INTACT_CONTINUUM] tick=4732 precursor=A3_sonar_tremor -> consequence=C2_shield_filter score=0.278",
+      "qwen3_0_6b": "EMIT_ALERT: A3_sonar_tremor triggered C2_shield_filter with cosine 0.278."
+    },
+    {
+      "cond": "INTACT_CONTINUUM",
+      "seed": 6001,
+      "readout": {
+        "tick": 5027,
+        "precursor": 2,
+        "consequence": 1,
+        "score": 0.30359
+      },
+      "deterministic": "[SILENT_ALERT:INTACT_CONTINUUM] tick=5027 precursor=A3_sonar_tremor -> consequence=C2_shield_filter score=0.304",
+      "qwen3_0_6b": "EMIT_ALERT: A3_sonar_tremor triggered C2_shield_filter with cosine 0.304."
+    },
+    {
+      "cond": "INTACT_CONTINUUM",
+      "seed": 6001,
+      "readout": {
+        "tick": 5369,
+        "precursor": 0,
+        "consequence": 0,
+        "score": 0.24663
+      },
+      "deterministic": "[SILENT_ALERT:INTACT_CONTINUUM] tick=5369 precursor=A1_boiler_overheat -> consequence=C1_evacuate_valve score=0.247",
+      "qwen3_0_6b": "EMIT_ALERT: A1_boiler_overheat \u2192 C1_evacuate_valve. Readout cosine: 0.247."
+    },
+    {
+      "cond": "ROUTINE_QUIET",
+      "seed": 6001,
+      "readout": null,
+      "deterministic": "QUIET",
+      "qwen3_0_6b": "NO_ALERT"
+    },
+    {
+      "cond": "SHUFFLED_READOUT",
+      "seed": 6001,
+      "readout": null,
+      "deterministic": "QUIET",
+      "qwen3_0_6b": "NO_ALERT"
+    },
+    {
+      "cond": "INTACT_CONTINUUM",
+      "seed": 6002,
+      "readout": {
+        "tick": 4429,
+        "precursor": 0,
+        "consequence": 0,
+        "score": 0.21293
+      },
+      "deterministic": "[SILENT_ALERT:INTACT_CONTINUUM] tick=4429 precursor=A1_boiler_overheat -> consequence=C1_evacuate_valve score=0.213",
+      "qwen3_0_6b": "EMIT_ALERT: A1_boiler_overheat \u2192 C1_evacuate_valve. Readout cosine: 0.213."
+    },
+    {
+      "cond": "INTACT_CONTINUUM",
+      "seed": 6002,
+      "readout": {
+        "tick": 4652,
+        "precursor": 0,
+        "consequence": 0,
+        "score": 0.21569
+      },
+      "deterministic": "[SILENT_ALERT:INTACT_CONTINUUM] tick=4652 precursor=A1_boiler_overheat -> consequence=C1_evacuate_valve score=0.216",
+      "qwen3_0_6b": "EMIT_ALERT: A1_boiler_overheat \u2192 C1_evacuate_valve. Readout cosine: 0.216."
+    },
+    {
+      "cond": "INTACT_CONTINUUM",
+      "seed": 6002,
+      "readout": {
+        "tick": 4910,
+        "precursor": 0,
+        "consequence": 0,
+        "score": 0.22755
+      },
+      "deterministic": "[SILENT_ALERT:INTACT_CONTINUUM] tick=4910 precursor=A1_boiler_overheat -> consequence=C1_evacuate_valve score=0.228",
+      "qwen3_0_6b": "EMIT_ALERT: A1_boiler_overheat \u2192 C1_evacuate_valve. Readout cosine: 0.228."
+    },
+    {
+      "cond": "INTACT_CONTINUUM",
+      "seed": 6002,
+      "readout": {
+        "tick": 5299,
+        "precursor": 0,
+        "consequence": 0,
+        "score": 0.22053
+      },
+      "deterministic": "[SILENT_ALERT:INTACT_CONTINUUM] tick=5299 precursor=A1_boiler_overheat -> consequence=C1_evacuate_valve score=0.221",
+      "qwen3_0_6b": "EMIT_ALERT: A1_boiler_overheat \u2192 C1_evacuate_valve. Readout cosine: 0.221."
+    },
+    {
+      "cond": "ROUTINE_QUIET",
+      "seed": 6002,
+      "readout": null,
+      "deterministic": "QUIET",
+      "qwen3_0_6b": "NO_ALERT"
+    },
+    {
+      "cond": "SHUFFLED_READOUT",
+      "seed": 6002,
+      "readout": null,
+      "deterministic": "QUIET",
+      "qwen3_0_6b": "NO_ALERT"
+    }
+  ],
+  "wall_s": 16.67
+}

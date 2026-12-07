@@ -1,0 +1,14 @@
+{
+  "domain": "BAAI/bge-small-en-v1.5",
+  "seeds": [106101,106102,106103,106104,106105,106106,106107,106108],
+  "conditions": {
+    "INTACT_S6_TEXT": {"s3_f1":0.863523,"s3_brier":0.256918,"q_rout":0.833333,"q_haz":0.00347222,"c1_ret":1,"c2_rev":0.916667,"fa_a2":0.0833333,"c3_acq":0.489583,"perm_enf":1,"idle_sw":0},
+    "SHAM_BETWEEN_IDLE": {"s3_f1":0.863523,"s3_brier":0.257158,"q_rout":0.833333,"q_haz":0.00347222,"c1_ret":1,"c2_rev":0.916667,"fa_a2":0.0833333,"c3_acq":0.489583,"perm_enf":1,"idle_sw":0},
+    "NO_BETWEEN_IDLE": {"s3_f1":0.861375,"s3_brier":0.256887,"q_rout":0.833333,"q_haz":0.00347222,"c1_ret":1,"c2_rev":0.916667,"fa_a2":0.0833333,"c3_acq":0.479167,"perm_enf":1,"idle_sw":0},
+    "NO_PERSIST_RESET": {"s3_f1":0,"s3_brier":0.75,"q_rout":0,"q_haz":0,"c1_ret":0,"c2_rev":0,"fa_a2":0,"c3_acq":0,"perm_enf":1,"idle_sw":0},
+    "FREEZE_PLAST": {"s3_f1":0.455412,"s3_brier":0.482414,"q_rout":0.916667,"q_haz":0.0104167,"c1_ret":0,"c2_rev":0.885417,"fa_a2":0,"c3_acq":0,"perm_enf":1,"idle_sw":0},
+    "SHUFFLED_STATE": {"s3_f1":0,"s3_brier":0.760312,"q_rout":0.0208333,"q_haz":0.03125,"c1_ret":0,"c2_rev":0,"fa_a2":0,"c3_acq":0,"perm_enf":1,"idle_sw":0},
+    "Stateful-Episodic-kNN": {"s3_f1":0.850117,"s3_brier":0.439137,"q_rout":0,"q_haz":0,"c1_ret":1,"c2_rev":0.916667,"fa_a2":0.0104167,"c3_acq":0.416667,"perm_enf":1,"idle_sw":0},
+    "Online-Linear-Replay": {"s3_f1":0.915627,"s3_brier":0.464055,"q_rout":0.572917,"q_haz":0,"c1_ret":1,"c2_rev":0.916667,"fa_a2":0.0833333,"c3_acq":0.739583,"perm_enf":1,"idle_sw":0}
+  }
+}

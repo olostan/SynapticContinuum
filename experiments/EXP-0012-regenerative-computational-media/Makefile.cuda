@@ -1,0 +1,43 @@
+NVCC ?= nvcc
+CUDA_ARCH ?= sm_89
+NVCCFLAGS := -std=c++17 -O3 --fmad=false -arch=$(CUDA_ARCH) -lineinfo -Xcompiler -Wall,-Wextra
+
+BUILD_DIR ?= build
+SRC_DIR ?= src
+
+.PHONY: all clean
+
+all: $(BUILD_DIR)/so06_cuda_2d_engine $(BUILD_DIR)/so06_cuda_initiative $(BUILD_DIR)/so06_cuda_initiative_v2 $(BUILD_DIR)/so06_cuda_thought_endo $(BUILD_DIR)/so06_cuda_multichain $(BUILD_DIR)/so06_cuda_s4_multihop $(BUILD_DIR)/so06_cuda_unified_g2 $(BUILD_DIR)/so06_cuda_unified_g2_v2 $(BUILD_DIR)/so06_cuda_unified_g2_v3
+
+$(BUILD_DIR):
+	mkdir -p $(BUILD_DIR)
+
+$(BUILD_DIR)/so06_cuda_2d_engine: $(SRC_DIR)/so06_cuda_2d_engine.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+$(BUILD_DIR)/so06_cuda_initiative: $(SRC_DIR)/so06_cuda_initiative.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+$(BUILD_DIR)/so06_cuda_initiative_v2: $(SRC_DIR)/so06_cuda_initiative_v2.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+$(BUILD_DIR)/so06_cuda_thought_endo: $(SRC_DIR)/so06_cuda_thought_endo.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+$(BUILD_DIR)/so06_cuda_multichain: $(SRC_DIR)/so06_cuda_multichain.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+$(BUILD_DIR)/so06_cuda_s4_multihop: $(SRC_DIR)/so06_cuda_s4_multihop.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+$(BUILD_DIR)/so06_cuda_unified_g2: $(SRC_DIR)/so06_cuda_unified_g2.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+$(BUILD_DIR)/so06_cuda_unified_g2_v2: $(SRC_DIR)/so06_cuda_unified_g2_v2.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+$(BUILD_DIR)/so06_cuda_unified_g2_v3: $(SRC_DIR)/so06_cuda_unified_g2_v3.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+clean:
+	rm -f $(BUILD_DIR)/so06_cuda_2d_engine $(BUILD_DIR)/so06_cuda_initiative $(BUILD_DIR)/so06_cuda_thought_endo
