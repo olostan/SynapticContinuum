@@ -1,0 +1,10 @@
+{
+  "experiment": "EXP-0012 SO-05 Wave 2B S2->S3 Pilot (Real Char-Trigram D=64 Streams)",
+  "law": "SO04_F12_Quiet", "N": 16384, "seeds": [4001, 4002, 4003, 4004],
+  "lp_hab": {"l_p1": 0.1875, "l_p2": 0.2344, "post_p2": 0.1042, "post_p3": 0.6667},
+  "nu_nov_only": {"l_p1": 0.0000, "l_p2": 0.0000, "post_p2": 0.2396, "post_p3": 0.1146},
+  "uniform_random": {"l_p1": 0.2812, "l_p2": 0.2656, "post_p2": 0.2500, "post_p3": 0.2500},
+  "iv_freeze_plast": {"intact_p1": 0.1700, "freeze_p1": 0.1600, "intact_p3": 0.3200, "freeze_p3": 0.3700},
+  "iv_mem_swap": {"std_p0": 0.2250, "std_p1": 0.2125, "swap_p0": 0.2125, "swap_p1": 0.2500},
+  "wall_sec": 54.6345
+}

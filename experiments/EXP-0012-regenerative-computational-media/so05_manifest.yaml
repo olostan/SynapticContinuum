@@ -1,0 +1,311 @@
+campaign: EXP-0012 SO-05
+base_main_sha: 7e96869900451dccf29eedc8a541c62ef244f00a
+freeze_checkpoint_1_sha: d33a8af10364531cedc34fcea0084f7a4fbf0232
+freeze_checkpoint_2_sha: b9046d8
+artifacts:
+  - path: SO05_BRIDGE1_DESIGN.md
+    bytes: 9400
+    sha256: 2c27f411e06269e707ddea39f76eba00103146114cf1e120b7dd2b2e974a39c8
+  - path: SO05_BRIDGE2_DESIGN.md
+    bytes: 8119
+    sha256: ee6085cb9533581bb06fb910000b349ad06b991bc9a77ec86428b5a417191d96
+  - path: SO05_METAL_EQUIV_SPEC.md
+    bytes: 8728
+    sha256: 2ec24be4208767c16e305cbced4ac0d18fc6a082e5b399db955a5239728bb1c2
+  - path: SO05_REPORT.md
+    bytes: 19826
+    sha256: 0c0e03fdc60fe34bda3fc8ebcc7f761ca276a676dc543a8a423fb052de8e351d
+  - path: SO05_SPEC.md
+    bytes: 8503
+    sha256: 7a9e4fc8437a7eb106ba98e01e94c1a44d523333f6646cc660c45086588739af
+  - path: SO05_SPEC_W2.md
+    bytes: 2061
+    sha256: 4a332d97ba3353bb1c506208410fc6615cc1cac6d93a68d9f5c4069f29c2e4ce
+  - path: SO05_STATUS.md
+    bytes: 4139
+    sha256: 7e83dec5a1f217b7ff31af3b70bd459edb9c48526be2c427d715753bf532068b
+  - path: SO05_DEADLINE.json
+    bytes: 610
+    sha256: 3f177cdd34eea28ed5f159e98ea030177c283511de7957b1443d7fac9dc07092
+  - path: so05_watchdog.py
+    bytes: 11499
+    sha256: e3de7b0d65fb9154ffbeb46f562364160be87331efccde39ae795d6dcd228caa
+  - path: so05_analyze.py
+    bytes: 10569
+    sha256: 52e3eab8956c6049ad4db1456f432ee04592188dc0feed207f0d08e7c4ccb630
+  - path: src/so05_bridge1_metal.mm
+    bytes: 58780
+    sha256: 61850af670472ba69150f7187544b437316866feb0feaaae3eb5ae58d0ad2c37
+  - path: src/so05_bridge1_probe.cpp
+    bytes: 42250
+    sha256: 34fe16e162ce89c368947f854f79399efb6611614ab6aebeaad6289562981b67
+  - path: src/so05_bridge1_v10_2d.cpp
+    bytes: 22714
+    sha256: 3f50033d84ad94a21c32f9bf2bb94af308ab48669616b302091f6d47679f097d
+  - path: src/so05_bridge1_v11_2d.cpp
+    bytes: 25207
+    sha256: 2208f247692c27aa7f6e8c69e8ce7b86d45f7d2955f78e01b0268d7b2550e4cb
+  - path: src/so05_bridge1_v11_metal.mm
+    bytes: 60883
+    sha256: 3b6d5a1a5305ec650febbedadbc2340df9622608c109062f18bd72764e78b445
+  - path: src/so05_bridge1_v2.cpp
+    bytes: 26693
+    sha256: be7534b0cb86b8c2156e99168005e714f42f8d2bfb9c11cddf860df04d022f3a
+  - path: src/so05_bridge1_v3.cpp
+    bytes: 24184
+    sha256: 82ea6e2711e252991c764506ec40d23d2e23649edfef980045429567bbd21bf7
+  - path: src/so05_bridge1_v4.cpp
+    bytes: 24278
+    sha256: 8679b37152230b566d7c2e27d375b6a9499da4f2a36446696a5ae0ff39c61569
+  - path: src/so05_bridge1_v5.cpp
+    bytes: 24422
+    sha256: 32e68f76b392423a1d93a8a3c39ea5fbf9cbbc14d184816a4b41a9a702e9a621
+  - path: src/so05_bridge1_v6.cpp
+    bytes: 24546
+    sha256: 4c7bcf1005a2fda26982f0dd23fd5fd51b3013c1dce493e1194ec289443107d2
+  - path: src/so05_bridge1_v7.cpp
+    bytes: 24861
+    sha256: dd3cb9a57852fd7db071394bc884c3600929749ab0c2ed5b129e8d77f4fe6e40
+  - path: src/so05_bridge1_v8_2d.cpp
+    bytes: 22678
+    sha256: 52beaeca4cebbb26e9700d93377193872114e9dc2e6d0388e4edf051ea990cc5
+  - path: src/so05_bridge1_v9_2d.cpp
+    bytes: 22675
+    sha256: 5adcd9d6e047d5de8453b2820332a022045e4a8ac11d390021c4927b74020f4a
+  - path: src/so05_bridge2_metal.mm
+    bytes: 33322
+    sha256: 3434e253fb5aaf141d19087d5eae48a998bf7ebb2e201d85cd6d3468083c829c
+  - path: src/so05_bridge2_probe.cpp
+    bytes: 22973
+    sha256: f4f0b05da839c31c8fbf5997ab3b210b2ea5c9e67f7c294f56249ee0013bf2c5
+  - path: src/so05_bridge2_v2.cpp
+    bytes: 21637
+    sha256: be91b28fb722be86c180aff8d6f703da2eae07c4c51a4724a0218a2d69e982e1
+  - path: src/so05_bridge2_v3.cpp
+    bytes: 21680
+    sha256: ead54094bc764c85634d5ddd77e2585299dcee9e23502f285abee5abfd9cdf90
+  - path: src/so05_cpu_profile.cpp
+    bytes: 34012
+    sha256: f4151dbcbe98469caec46ef0fd63f5133af8a7c607568aad32e322f0e5cb1c04
+  - path: src/so05_integrated_s2.cpp
+    bytes: 31046
+    sha256: b7649dc770ba969ab0cbffd9a169bcd7abe7355ca030facbc4e69fc5e85c8b29
+  - path: src/so05_integrated_s2_v2.cpp
+    bytes: 31973
+    sha256: 3dd57201f6c3181047e44cb709baabdf9102f9879d171cf4cc167f0e603885b1
+  - path: src/so05_metal_bench.mm
+    bytes: 14514
+    sha256: 3e951bbae92cefbaca427b8e8732685969323e1b9f322f8e7cfaa6ac7cecd67b
+  - path: src/so05_metal_engine.hpp
+    bytes: 3639
+    sha256: b4e482ab1c15e852c5a3738f6e84cb650d0c8c3f5ed72782e7e4bdca11ea59d5
+  - path: src/so05_metal_engine.mm
+    bytes: 59565
+    sha256: a1ac30f322c633d4ba05f222ab7c8be15fccffcd67851a347ca8a57203398409
+  - path: src/so05_metal_equiv.mm
+    bytes: 37736
+    sha256: 24f9a7e5da7cc09e42b3645ceebfee395acfe11802e36c55338a85e11762edfb
+  - path: src/so05_metal_equiv_4b.mm
+    bytes: 20011
+    sha256: 243195998076e2a366f0264e173332f3ce1c0933e99ce62817314eb3087112c3
+  - path: src/so05_s3_pilot.cpp
+    bytes: 19384
+    sha256: 5abc8f75af9f95b32aaca0c49ebbd831e239a49b765d3b80b57c069da7a1a91c
+  - path: src/so05_s3_pilot_v2.cpp
+    bytes: 20122
+    sha256: 7e7b97a97bb7f4cec08e0833091be0ce7b8b07bdb1c005f720f98069f3e3c482
+  - path: runs/so05_disc/bridge1_baseline.json
+    bytes: 5986
+    sha256: c46d31c5d64024e3987e450c1683be5c7b18cfc7ef38e941c3d16f44bd9d44cc
+  - path: runs/so05_disc/bridge1_final.json
+    bytes: 13810
+    sha256: 05166faa939d7c74e557ad169466af14163e4560aa922f9b51e82be13ae3e299
+  - path: runs/so05_disc/bridge1_metal_disc.json
+    bytes: 20353
+    sha256: a24d8b305b516eb57ab44ac340f91639d35b91df5236fc38b4702c2b9eda89ad
+  - path: runs/so05_disc/bridge1_v10_disc.json
+    bytes: 6880
+    sha256: f71e46506210fd89a63455d060f4bda9e5800b3e34143d55fec193daf6475151
+  - path: runs/so05_disc/bridge1_v11_disc.json
+    bytes: 7164
+    sha256: 088670468fcdc8351e0ffb5e37cd583bd3062c07748858cba1dcc5a48c23827a
+  - path: runs/so05_disc/bridge1_v11_metal_disc.json
+    bytes: 7163
+    sha256: c244da320ca45939008fdf3cce95342b58febe7958178ef134a897a9d6afaac4
+  - path: runs/so05_disc/bridge1_v11_nonadj_disc.json
+    bytes: 7147
+    sha256: a649cd6e095d263d5c041ba4f145ee7ca48a4a497ec24bcb6936cef36366c9b1
+  - path: runs/so05_disc/bridge1_v2_disc.json
+    bytes: 6519
+    sha256: 7d7e02e8189bbdcfe763c7c4853f3e8fd268f56b309fa8b06045e0f2462e83d3
+  - path: runs/so05_disc/bridge1_v3_disc.json
+    bytes: 6850
+    sha256: b06dfc34c9937f30212ca460bcfa9200ef9aa16f7bdc520957405fad909395f1
+  - path: runs/so05_disc/bridge1_v4_disc.json
+    bytes: 6828
+    sha256: 6c1e788e5cb1973242eec41f0895e52342d24f88ddf351992f7f1f3cc3bb0960
+  - path: runs/so05_disc/bridge1_v5_disc.json
+    bytes: 6798
+    sha256: 0385651c2cd26d50ba9d8da2c9aa6a0a14774882c7baca38ad68bb2aa9467a31
+  - path: runs/so05_disc/bridge1_v6_disc.json
+    bytes: 7106
+    sha256: b6a70d18e1ae6840c900c0aa144a7840cd64385211b5a2ec0d8627e6d551148c
+  - path: runs/so05_disc/bridge1_v7_disc.json
+    bytes: 7016
+    sha256: de2c5e5af0b7ce8525f75e8bed1dc76c4cc1d94b06824d28c657c9416a1f2dc6
+  - path: runs/so05_disc/bridge1_v8_disc.json
+    bytes: 7077
+    sha256: db454af8c06cb78ba07f71fcfc12d591c17ae39b4b6092bdd0b9790d242cc35f
+  - path: runs/so05_disc/bridge1_v9_disc.json
+    bytes: 6926
+    sha256: c0a049799c1a0c896ca890c61e72ab0616bc64b01654385aaeb3dce2db7194f1
+  - path: runs/so05_disc/bridge2_metal_disc.json
+    bytes: 7077
+    sha256: f15450ae70a3054902e88ce5f7d3b3daa9d4a202752f3a480acbb55dfa516690
+  - path: runs/so05_disc/bridge2_results.json
+    bytes: 2177
+    sha256: 4820ecc06c2bbb82342cce71e42b8dcd41eb908c461b1c5312550763bf179b60
+  - path: runs/so05_disc/bridge2_v2_results.json
+    bytes: 3415
+    sha256: e5032c645122457e7f00c80b4d9e2f69b4800dc70f404801ff997a9ae29f2312
+  - path: runs/so05_disc/bridge2_v3_results.json
+    bytes: 3415
+    sha256: 473316338594cd70739294b26ec89434bdcae4c361553028f4651cbca445bfb0
+  - path: runs/so05_disc/integrated_s2_disc.json
+    bytes: 10986
+    sha256: ae94de623ca0af95f6da56d892bfb6a8888522004e242c963f4ebe46135aeda3
+  - path: runs/so05_disc/integrated_s2_v2_disc.json
+    bytes: 10811
+    sha256: 102e7c11f6feb985919a22c20d4a38b9ca74c188d1c41de717267a5afd56b863
+  - path: runs/so05_disc/metal_bench.json
+    bytes: 4638
+    sha256: 90d207b9093c61b9c906256a15c14404a5c043ae6f9a996cf4636b1ac0655740
+  - path: runs/so05_disc/metal_equiv_4b.json
+    bytes: 13973
+    sha256: 70ac15c5c8d79c853ea5cf6651015469c61b4af3a1ed0d7cdb26b0e2911f606a
+  - path: runs/so05_disc/metal_equiv_gates1_4.json
+    bytes: 7910
+    sha256: 4512d8452986cb6e3d1823ffb4cd12e0d25ea191d0e542e48d28f670ce4be259
+  - path: runs/so05_disc/s3_pilot_results.json
+    bytes: 653
+    sha256: 8f4464b33633ff24deda72e7b453ee063447fdbcd36930069578731703fd61a7
+  - path: runs/so05_disc/s3_pilot_v2_results.json
+    bytes: 624
+    sha256: d32f449a270d5d5a41be8093e988f2dda0ac052bdee97db1b6a1b0c6bff559a1
+  - path: runs/so05_disc/watchdog_audit.jsonl
+    bytes: 7356
+    sha256: 66af9edf51b1f265939262944cf209a955a96c5991be2ef62dd968e634fc563d
+  - path: runs/so05_disc/watchdog_audit_b1v10.jsonl
+    bytes: 2135
+    sha256: 5b22ef60a7ee78c9b49bd0343eade472fc1c2c4d04cc5860c5c016e4f912b398
+  - path: runs/so05_disc/watchdog_audit_b1v11.jsonl
+    bytes: 872
+    sha256: 9cec5d3005ff09c5487e3a13a8b75822f1e1923126fdfd90d193843d132bfa27
+  - path: runs/so05_disc/watchdog_audit_b1v11_nonadj.jsonl
+    bytes: 465
+    sha256: 272063766ec985853d935fe0446b3f3c911165650698425ab904a21975b93da7
+  - path: runs/so05_disc/watchdog_audit_b1v5.jsonl
+    bytes: 842
+    sha256: d5be41bdcc968901aa025d74d893e4ebbf9380a4ac76603a0e44368397b36826
+  - path: runs/so05_disc/watchdog_audit_b1v6.jsonl
+    bytes: 421
+    sha256: 381f920649d78a29c23c824dbfc5258e381593ccfb04a316e29e4c4d2a162bb2
+  - path: runs/so05_disc/watchdog_audit_b1v7.jsonl
+    bytes: 842
+    sha256: 2cf8e850fe05da9a351dedaf56b1432fbb5df26146d469051c5cd444485b8366
+  - path: runs/so05_disc/watchdog_audit_b1v8.jsonl
+    bytes: 424
+    sha256: b1e1ec657b85584a98d70d91049d01b89b8db79d39e537eebb71e9fca974d09a
+  - path: runs/so05_disc/watchdog_audit_b1v9.jsonl
+    bytes: 1694
+    sha256: 7d461b2bf60bd71bd7a0ffd9cee6ee9edd2ee193ecd4fdd10333f08d9b8952ae
+  - path: runs/so05_disc/watchdog_audit_b2v3.jsonl
+    bytes: 431
+    sha256: deb76eacdf80a1c65db8231f90de4264f20fb95b0803e01cd496a7a7bd5dff9b
+  - path: runs/so05_disc/watchdog_audit_int_s2.jsonl
+    bytes: 1728
+    sha256: 30eb074a8e3a22b1ead94afbd46ee45f8db2a2bd4b70e5135a376d4e6bcad27e
+  - path: runs/so05_disc/watchdog_audit_int_s2_v2.jsonl
+    bytes: 1451
+    sha256: 6aea735880897bf8f0af588acb289ae5850ced3a7847df2b9f36ce1c73749354
+  - path: runs/so05_disc/watchdog_audit_metal_b1.jsonl
+    bytes: 1331
+    sha256: 8c78646a5eefea827d7d2b9761c9f67d44337d22c4e98162b0819d963358f060
+  - path: runs/so05_disc/watchdog_audit_metal_b1v11.jsonl
+    bytes: 500
+    sha256: ab847a8bf08f12e94718946597127e78161c071ef6d59ceea1ea4e5cec15c34d
+  - path: runs/so05_disc/watchdog_audit_metal_b2.jsonl
+    bytes: 440
+    sha256: d2553ffdc5c96094f0e9439c468276d6d7a41866310f957b5da55df21e25faa3
+  - path: runs/so05_disc/watchdog_audit_s3pilot.jsonl
+    bytes: 423
+    sha256: b0bee9edf384eeef2f3f2db5275754ff3909b0115f51922c72119dd0220bbfda
+  - path: runs/so05_disc/watchdog_audit_s3pilot_v2.jsonl
+    bytes: 431
+    sha256: 672b7fbc0f2c4ac2342fdee3827a3a8a4949b7b57e67e881863781388502e1e1
+  - path: runs/so05_disc/watchdog_selftest.json
+    bytes: 249
+    sha256: dfa2e914ff899e9369b319c8a00906af0012e8e17fa8c8d6c206ba1e432759b3
+  - path: runs/so05_holdout/suite_a1_b1_16k_n8.json
+    bytes: 13753
+    sha256: 3b3c6bd548faa7f1453038d855c57ad6e42fe02f3f8d6fb32f608a91ef5e5875
+  - path: runs/so05_holdout/suite_a2_b1_16k_perm.json
+    bytes: 7254
+    sha256: 02b2af716e6835a245f059127420878a4c72e97ef237c3298f77a5cb1bf227bd
+  - path: runs/so05_holdout/suite_a3_b1_65k_n4.json
+    bytes: 7208
+    sha256: 80a0e9353d39e20ef6d2b0aabd80fdf1c35b116d3cfd7a84f906fef319bbae59
+  - path: runs/so05_holdout/suite_b1_b2_16k_n8.json
+    bytes: 3899
+    sha256: 91301be12390693bb76565371b358572768487e93224a43be95d59d10edd28b1
+  - path: runs/so05_holdout/suite_b2_b2_65k_n4.json
+    bytes: 3829
+    sha256: fe5b4078c26c596e154bafc58133fa4264f9bf599c573acc630453f6bafa9937
+  - path: runs/so05_holdout/suite_c_integrated_s2_n4.json
+    bytes: 11151
+    sha256: e679574eb6e526f41fb92619726cd62f9fcb9f721be83e36a2ba61bc3a1af569
+  - path: runs/so05_holdout/suite_w2_a1_b1v11_16k_n8.json
+    bytes: 13773
+    sha256: 76e774e5bb9f8cb2cc709ce931f8ce8c2f2ded7c953d84f5e5c733de423d4e27
+  - path: runs/so05_holdout/suite_w2_a2_b1v11_16k_perm.json
+    bytes: 7266
+    sha256: bbdc1dd0f3a12ffb7419192b1a673f0dd11837991d1a8faf287ae2b3c1c77980
+  - path: runs/so05_holdout/suite_w2_a3_b1v11_65k_n4.json
+    bytes: 7227
+    sha256: b78288d9b2863d454c91f66567c7de3efc6fe8f97a040392269c4b79ad5eeed8
+  - path: runs/so05_holdout/watchdog_audit_holdout.jsonl
+    bytes: 3277
+    sha256: 38f4051d9249780a3e4f44f09a45e27c74771dced23dd89728d01fe40a5c9942
+  - path: runs/so05_holdout/watchdog_audit_holdout_w2.jsonl
+    bytes: 1731
+    sha256: 56718039053b56607b521ba340f902855ee10f5397a5328d114ac5bc8ce2acd2
+  - path: runs/so05_holdout/so05_tables_generated.md
+    bytes: 10914
+    sha256: f0f76cd8d12538a9f51787480740d8c11319755aa6fe0bd9b2c889120acc98d2
+  - path: runs/so05_holdout/logs/suite_a1.log
+    bytes: 8706
+    sha256: 86c4a070b93ba13625215d041c2a29e3e91b9e2cfb62ab2b3ebd6694f0ca7fc7
+  - path: runs/so05_holdout/logs/suite_a2.log
+    bytes: 5165
+    sha256: b60c3471c5403228f7afd7fc4b3ec7acbfbdbfa679b641c31eb8c47692d699f8
+  - path: runs/so05_holdout/logs/suite_a3.log
+    bytes: 4859
+    sha256: 1e2e476d51c1d675bfae6f8ea5fe4d3bf2ad9d6fd60cb83c1cb73089ec3b1c3f
+  - path: runs/so05_holdout/logs/suite_b1.log
+    bytes: 3574
+    sha256: 4bd78f9f9e235bb02ece1b22ceb48a0a11f6444ae623ca29461b62b63db033ba
+  - path: runs/so05_holdout/logs/suite_b2.log
+    bytes: 3356
+    sha256: e800ea288b704fd186230735044a2a518a6cb6359222bed642ec2587d06e0d8e
+  - path: runs/so05_holdout/logs/suite_c.log
+    bytes: 5934
+    sha256: 32bb483ef4a2aa9e0ab69c5215376f15f021a90d978ec7cdbb9ab0e92b37189b
+  - path: runs/so05_holdout/logs/suite_w2_a1.log
+    bytes: 8712
+    sha256: 8c409c5c91c2ecf25c755002ac0fc3d442cc3e735e0e1654beac831eb14ca842
+  - path: runs/so05_holdout/logs/suite_w2_a2.log
+    bytes: 5155
+    sha256: 82ebc6f0d1d91bbb28ef54138adea4748c331ead061dafe0e53bd9c02ea68727
+  - path: runs/so05_holdout/logs/suite_w2_a3.log
+    bytes: 4864
+    sha256: 374070de3dbe549a794ece91a3b86fc658b7c9e76bde35e71c6aea149dcd9196

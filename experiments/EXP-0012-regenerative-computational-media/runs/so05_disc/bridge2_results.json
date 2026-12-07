@@ -1,0 +1,23 @@
+{
+  "experiment": "EXP-0012 SO-05 Bridge 2 Discovery",
+  "N": 16384,
+  "seeds": [99701, 99702, 99703, 99704],
+  "exp1_main": [
+    {"arm": "LP_Hab", "p0_fam": 0.0000, "p1_learn": 0.2000, "p2_noisytv": 0.1125, "p3_rest": 0.6875, "learn_win_p1": 0.4844, "learn_win_p2": 0.2344, "post_win_p2": 0.0312, "post_win_p3": 0.9583, "w_23": 0.3692, "lp_p1": 0.0024, "lp_p2": 0.0005},
+    {"arm": "nu_nov_only", "p0_fam": 0.0000, "p1_learn": 0.3938, "p2_noisytv": 0.5687, "p3_rest": 0.0375, "learn_win_p1": 0.0000, "learn_win_p2": 1.0000, "post_win_p2": 0.2812, "post_win_p3": 0.0625, "w_23": 0.3287, "lp_p1": 0.0005, "lp_p2": 0.0050},
+    {"arm": "ArgmaxNovelty", "p0_fam": 0.0250, "p1_learn": 0.8813, "p2_noisytv": 0.0938, "p3_rest": 0.0000, "learn_win_p1": 0.7188, "learn_win_p2": 0.2188, "post_win_p2": 0.0104, "post_win_p3": 0.0000, "w_23": 0.4336, "lp_p1": 0.0025, "lp_p2": 0.0045},
+    {"arm": "UniformRandom", "p0_fam": 0.2687, "p1_learn": 0.2125, "p2_noisytv": 0.2875, "p3_rest": 0.2313, "learn_win_p1": 0.2344, "learn_win_p2": 0.2500, "post_win_p2": 0.3125, "post_win_p3": 0.2292, "w_23": 0.2344, "lp_p1": 0.0038, "lp_p2": 0.0034},
+    {"arm": "FixedCyclic", "p0_fam": 0.2500, "p1_learn": 0.2500, "p2_noisytv": 0.2500, "p3_rest": 0.2500, "learn_win_p1": 0.2500, "learn_win_p2": 0.2500, "post_win_p2": 0.2500, "post_win_p3": 0.2500, "w_23": 0.2398, "lp_p1": 0.0017, "lp_p2": 0.0025},
+    {"arm": "FixedSwitch_NoRest", "p0_fam": 0.3500, "p1_learn": 0.3250, "p2_noisytv": 0.3250, "p3_rest": 0.0000, "learn_win_p1": 0.3125, "learn_win_p2": 0.3125, "post_win_p2": 0.3333, "post_win_p3": 0.0000, "w_23": 0.1768, "lp_p1": 0.0015, "lp_p2": 0.0029}
+  ],
+  "exp2_dynamic_shift": {
+    "B1_new_learnable_p0": {"p0": 0.0000, "p1": 0.2417, "p2_noisytv": 0.0083, "p3_rest": 0.7500, "w_13": 0.4233},
+    "B2_no_learnable_left": {"p0": 0.0000, "p1": 0.0750, "p2_noisytv": 0.0083, "p3_rest": 0.9167}
+  },
+  "exp3_causal_intervention": {
+    "intact": {"p0": 0.0000, "p1": 0.1625, "p2": 0.0875, "p3": 0.7500},
+    "iv_satiate_p1": {"p0": 0.0000, "p1": 0.0000, "p2": 0.0875, "p3": 0.9125},
+    "iv_swap_p0_p1": {"p0": 0.6875, "p1": 0.0000, "p2": 0.0500, "p3": 0.2625}
+  },
+  "wall_sec": 175.6116
+}

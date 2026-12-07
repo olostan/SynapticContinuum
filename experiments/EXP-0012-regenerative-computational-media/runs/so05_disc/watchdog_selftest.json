@@ -1,0 +1,9 @@
+{
+  "self_test": "PASS",
+  "descendant_pid": 39755,
+  "descendant_killed": true,
+  "partial_output_invalidated": true,
+  "admission_control_verified": true,
+  "tree_kill_elapsed_sec": 1.539,
+  "verified_at_utc": "2026-12-07T02:03:49.229480+00:00"
+}

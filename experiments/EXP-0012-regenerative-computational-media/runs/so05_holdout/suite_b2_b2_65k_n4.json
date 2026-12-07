@@ -1,0 +1,54 @@
+{
+  "experiment": "EXP-0012 SO-05 Bridge 2 Metal",
+  "git_sha": "287b892_plus_cli",
+  "cli_args": "./build/exp0012_so05_bridge2_metal --n 65536 --seeds 105001,105002,105003,105004 --out runs/so05_holdout/suite_b2_b2_65k_n4.json",
+  "seeds": [105001, 105002, 105003, 105004],
+  "cpu_18t_expA_1seed_sec": {"N16384": 0.0000, "N65536": 29.2183},
+  "runs": {
+    "SO04_DualComp_P2_N65536": {
+      "N": 65536, "num_seeds": 4,
+      "gpu_wall_sec": {"expA": 24.9271, "expB": 21.0021, "expC": 17.1727},
+      "expA": [
+        {"arm": "LP_Hab", "l_p1": 0.4531, "l_p2": 0.1250, "post_p2": 0.1458, "post_p3": 0.6562, "w23": 0.2043},
+        {"arm": "nu_nov_only", "l_p1": 0.0000, "l_p2": 0.0000, "post_p2": 0.2083, "post_p3": 0.0312, "w23": 0.4271},
+        {"arm": "ArgmaxNovelty", "l_p1": 0.8750, "l_p2": 0.0625, "post_p2": 0.0000, "post_p3": 0.0000, "w23": 0.4136},
+        {"arm": "UniformRandom", "l_p1": 0.2969, "l_p2": 0.2344, "post_p2": 0.3125, "post_p3": 0.2500, "w23": 0.3472},
+        {"arm": "FixedCyclic", "l_p1": 0.2500, "l_p2": 0.2500, "post_p2": 0.2500, "post_p3": 0.2500, "w23": 0.2358}
+      ],
+      "expB": {
+        "intact": {"p0": 0.3100, "p1": 0.3200, "p2": 0.2300, "p3": 0.1400, "w23": 0.2378},
+        "iv_freeze_plast": {"p0": 0.2900, "p1": 0.2000, "p2": 0.2100, "p3": 0.3000, "w23": 0.0009},
+        "mem_std_w01": {"p0": 0.3125, "p1": 0.3000, "p2": 0.2500, "p3": 0.1375},
+        "mem_swap_w23": {"p0": 0.7250, "p1": 0.1000, "p2": 0.1125, "p3": 0.0625}
+      },
+      "expC_dynamic_shift": [
+        {"arm": "LP_Hab", "phA_p1": 0.3000, "phA_p2": 0.1800, "phA_rest": 0.2100, "phB_p3": 0.2800, "phB_p2": 0.0400, "phB_rest": 0.6600, "w23_endA": 0.3098, "w13_endB": 0.2462},
+        {"arm": "nu_nov_only", "phA_p1": 0.1400, "phA_p2": 0.0500, "phA_rest": 0.0100, "phB_p3": 0.0000, "phB_p2": 0.2300, "phB_rest": 0.1200, "w23_endA": 0.4209, "w13_endB": 0.3034},
+        {"arm": "UniformRandom", "phA_p1": 0.2200, "phA_p2": 0.2400, "phA_rest": 0.2500, "phB_p3": 0.1400, "phB_p2": 0.2500, "phB_rest": 0.1500, "w23_endA": 0.2364, "w13_endB": 0.2812}
+      ]
+    },
+    "SO04_F12_Quiet_N65536": {
+      "N": 65536, "num_seeds": 4,
+      "gpu_wall_sec": {"expA": 24.9317, "expB": 20.8956, "expC": 17.1212},
+      "expA": [
+        {"arm": "LP_Hab", "l_p1": 0.3750, "l_p2": 0.2969, "post_p2": 0.0521, "post_p3": 0.7500, "w23": 0.3343},
+        {"arm": "nu_nov_only", "l_p1": 0.0000, "l_p2": 0.0000, "post_p2": 0.2292, "post_p3": 0.0833, "w23": 0.2901},
+        {"arm": "ArgmaxNovelty", "l_p1": 0.8750, "l_p2": 0.0625, "post_p2": 0.0000, "post_p3": 0.0000, "w23": 0.3944},
+        {"arm": "UniformRandom", "l_p1": 0.2969, "l_p2": 0.2344, "post_p2": 0.3125, "post_p3": 0.2500, "w23": 0.3394},
+        {"arm": "FixedCyclic", "l_p1": 0.2500, "l_p2": 0.2500, "post_p2": 0.2500, "post_p3": 0.2500, "w23": 0.2268}
+      ],
+      "expB": {
+        "intact": {"p0": 0.2000, "p1": 0.2700, "p2": 0.2200, "p3": 0.3100, "w23": 0.2919},
+        "iv_freeze_plast": {"p0": 0.2600, "p1": 0.1900, "p2": 0.2200, "p3": 0.3300, "w23": 0.0008},
+        "mem_std_w01": {"p0": 0.2375, "p1": 0.3375, "p2": 0.2500, "p3": 0.1750},
+        "mem_swap_w23": {"p0": 0.6000, "p1": 0.1875, "p2": 0.1375, "p3": 0.0750}
+      },
+      "expC_dynamic_shift": [
+        {"arm": "LP_Hab", "phA_p1": 0.2800, "phA_p2": 0.2100, "phA_rest": 0.3100, "phB_p3": 0.2500, "phB_p2": 0.0300, "phB_rest": 0.7100, "w23_endA": 0.3081, "w13_endB": 0.3794},
+        {"arm": "nu_nov_only", "phA_p1": 0.0800, "phA_p2": 0.2300, "phA_rest": 0.0000, "phB_p3": 0.0000, "phB_p2": 0.7400, "phB_rest": 0.0700, "w23_endA": 0.2781, "w13_endB": 0.4142},
+        {"arm": "UniformRandom", "phA_p1": 0.2200, "phA_p2": 0.2400, "phA_rest": 0.2500, "phB_p3": 0.1400, "phB_p2": 0.2500, "phB_rest": 0.1500, "w23_endA": 0.2405, "w13_endB": 0.3032}
+      ]
+    }
+  },
+  "total_wall_sec": 155.3171
+}

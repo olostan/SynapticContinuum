@@ -1,0 +1,68 @@
+=== 1. Bridge 1 Metal Parity & Cross-Arm Isolation (N=16384, N=65536) ===
+  N=16384 | max_node_diff=1.192e-07 | max_w_diff=1.490e-08 | B4_vs_B1_isolation=0.000e+00 | nans=0
+  N=65536 | max_node_diff=1.937e-07 | max_w_diff=1.490e-08 | B4_vs_B1_isolation=0.000e+00 | nans=0
+
+=== N16384_T4000 (N=16384, T_idle=4000, B=4 batched) ===
+  [seed=105101 sham_dose_ratio=0.905 (sham_pa=0.0089 / intact_pa=0.0099)]
+  [CPU_SPOTCHECK seed=105101] cpu_cutB=0.1034 vs gpu_cutB=0.1077 (diff=0.0043) | cpu_nt=0.0759 vs gpu_nt=0.0878 | cpu_ABC=0 vs gpu_ABC=1
+  seed=105101 NO_IDLE         | 1hop=0.4013 trans=0.4749 cutB=0.0000 | conv=0.0000 div=0.1324 rev=0.0000 nt=-0.1324 | wAA=0.0595 wAB=0.0522 wAC=0.0035 wF=0.0004 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105101 ELAPSED_PASSIVE | 1hop=0.4013 trans=0.4749 cutB=0.0000 | conv=0.0000 div=0.1361 rev=0.0000 nt=-0.1361 | wAA=0.0595 wAB=0.0522 wAC=0.0035 wF=0.0004 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105101 SHAM_IDLE       | 1hop=0.0237 trans=-0.0091 cutB=-0.0074 | conv=0.0022 div=0.0169 rev=0.0012 nt=-0.0167 | wAA=0.0286 wAB=0.0145 wAC=0.0107 wF=0.0117 | bursts=40(ABC=0) wta=0.47 pa=0.0089 nan=0
+  seed=105101 INTACT_IDLE     | 1hop=0.1786 trans=0.1182 cutB=0.1077 | conv=0.0206 div=0.0190 rev=0.0113 nt=0.0878 | wAA=0.0330 wAB=0.0319 wAC=0.0266 wF=0.0056 | bursts=31(ABC=1) wta=0.54 pa=0.0099 nan=0
+  [seed=105102 sham_dose_ratio=0.997 (sham_pa=0.0089 / intact_pa=0.0090)]
+  [CPU_SPOTCHECK seed=105102] cpu_cutB=0.1205 vs gpu_cutB=0.1110 (diff=0.0095) | cpu_nt=0.1053 vs gpu_nt=0.0964 | cpu_ABC=1 vs gpu_ABC=1
+  seed=105102 NO_IDLE         | 1hop=0.2696 trans=0.3044 cutB=0.0000 | conv=0.0000 div=0.1298 rev=0.0000 nt=-0.1298 | wAA=0.0571 wAB=0.0484 wAC=0.0083 wF=0.0004 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105102 ELAPSED_PASSIVE | 1hop=0.2696 trans=0.3044 cutB=0.0000 | conv=0.0000 div=0.1329 rev=0.0000 nt=-0.1329 | wAA=0.0571 wAB=0.0484 wAC=0.0083 wF=0.0004 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105102 SHAM_IDLE       | 1hop=0.0147 trans=-0.0040 cutB=-0.0037 | conv=0.0005 div=0.0042 rev=0.0000 nt=-0.0042 | wAA=0.0308 wAB=0.0151 wAC=0.0067 wF=0.0098 | bursts=39(ABC=0) wta=0.34 pa=0.0089 nan=0
+  seed=105102 INTACT_IDLE     | 1hop=0.1214 trans=0.1109 cutB=0.1110 | conv=0.0272 div=0.0026 rev=0.0004 nt=0.0964 | wAA=0.0450 wAB=0.0409 wAC=0.0253 wF=0.0040 | bursts=35(ABC=1) wta=0.53 pa=0.0090 nan=0
+  [seed=105103 sham_dose_ratio=0.975 (sham_pa=0.0089 / intact_pa=0.0092)]
+  seed=105103 NO_IDLE         | 1hop=0.2274 trans=0.2388 cutB=0.0000 | conv=0.0000 div=0.1489 rev=0.0000 nt=-0.1489 | wAA=0.0515 wAB=0.0454 wAC=0.0096 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105103 ELAPSED_PASSIVE | 1hop=0.2274 trans=0.2388 cutB=0.0000 | conv=0.0000 div=0.1524 rev=0.0000 nt=-0.1524 | wAA=0.0515 wAB=0.0454 wAC=0.0096 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105103 SHAM_IDLE       | 1hop=-0.0071 trans=-0.0097 cutB=-0.0061 | conv=0.0007 div=0.0118 rev=0.0001 nt=-0.0118 | wAA=0.0228 wAB=0.0091 wAC=0.0050 wF=0.0121 | bursts=40(ABC=0) wta=0.32 pa=0.0089 nan=0
+  seed=105103 INTACT_IDLE     | 1hop=0.0117 trans=0.0026 cutB=0.0050 | conv=0.0225 div=0.0380 rev=0.0009 nt=0.0183 | wAA=0.0442 wAB=0.0269 wAC=0.0153 wF=0.0171 | bursts=24(ABC=0) wta=0.72 pa=0.0092 nan=0
+  [seed=105104 sham_dose_ratio=0.949 (sham_pa=0.0089 / intact_pa=0.0094)]
+  seed=105104 NO_IDLE         | 1hop=0.3665 trans=0.4095 cutB=0.0000 | conv=0.0000 div=0.1439 rev=0.0000 nt=-0.1439 | wAA=0.0587 wAB=0.0512 wAC=0.0061 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105104 ELAPSED_PASSIVE | 1hop=0.3665 trans=0.4095 cutB=0.0000 | conv=0.0000 div=0.1476 rev=0.0000 nt=-0.1476 | wAA=0.0587 wAB=0.0512 wAC=0.0061 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105104 SHAM_IDLE       | 1hop=0.0040 trans=-0.0033 cutB=-0.0017 | conv=0.0000 div=0.0061 rev=0.0015 nt=-0.0020 | wAA=0.0343 wAB=0.0088 wAC=0.0154 wF=0.0102 | bursts=39(ABC=0) wta=0.35 pa=0.0089 nan=0
+  seed=105104 INTACT_IDLE     | 1hop=0.0563 trans=0.0447 cutB=0.0049 | conv=0.0327 div=0.0185 rev=0.0000 nt=-0.0042 | wAA=0.0439 wAB=0.0279 wAC=0.0095 wF=0.0137 | bursts=35(ABC=1) wta=0.66 pa=0.0094 nan=0
+  [seed=105105 sham_dose_ratio=0.930 (sham_pa=0.0089 / intact_pa=0.0096)]
+  seed=105105 NO_IDLE         | 1hop=0.3888 trans=0.4512 cutB=0.0000 | conv=0.0000 div=0.1566 rev=0.0000 nt=-0.1566 | wAA=0.0583 wAB=0.0500 wAC=0.0031 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105105 ELAPSED_PASSIVE | 1hop=0.3888 trans=0.4512 cutB=0.0000 | conv=0.0000 div=0.1603 rev=0.0000 nt=-0.1603 | wAA=0.0583 wAB=0.0500 wAC=0.0031 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105105 SHAM_IDLE       | 1hop=0.0040 trans=-0.0057 cutB=-0.0042 | conv=0.0000 div=0.0002 rev=0.0006 nt=-0.0006 | wAA=0.0274 wAB=0.0094 wAC=0.0058 wF=0.0083 | bursts=36(ABC=0) wta=0.44 pa=0.0089 nan=0
+  seed=105105 INTACT_IDLE     | 1hop=0.1209 trans=0.1035 cutB=0.0857 | conv=0.0017 div=0.0281 rev=0.0034 nt=0.0687 | wAA=0.0387 wAB=0.0358 wAC=0.0302 wF=0.0100 | bursts=36(ABC=0) wta=0.57 pa=0.0096 nan=0
+  [seed=105106 sham_dose_ratio=1.118 (sham_pa=0.0089 / intact_pa=0.0080)]
+  seed=105106 NO_IDLE         | 1hop=0.3103 trans=0.3534 cutB=0.0000 | conv=0.0000 div=0.1334 rev=0.0000 nt=-0.1333 | wAA=0.0642 wAB=0.0510 wAC=0.0104 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105106 ELAPSED_PASSIVE | 1hop=0.3103 trans=0.3534 cutB=0.0000 | conv=0.0000 div=0.1366 rev=0.0000 nt=-0.1365 | wAA=0.0642 wAB=0.0510 wAC=0.0104 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105106 SHAM_IDLE       | 1hop=0.0161 trans=-0.0033 cutB=-0.0030 | conv=0.0006 div=0.0043 rev=0.0005 nt=-0.0041 | wAA=0.0375 wAB=0.0132 wAC=0.0114 wF=0.0095 | bursts=36(ABC=0) wta=0.31 pa=0.0089 nan=0
+  seed=105106 INTACT_IDLE     | 1hop=0.0590 trans=-0.0076 cutB=-0.0075 | conv=0.0248 div=0.0077 rev=0.0090 nt=0.0044 | wAA=0.0570 wAB=0.0403 wAC=0.0116 wF=0.0137 | bursts=28(ABC=0) wta=0.73 pa=0.0080 nan=0
+  [seed=105107 sham_dose_ratio=0.923 (sham_pa=0.0089 / intact_pa=0.0097)]
+  seed=105107 NO_IDLE         | 1hop=0.2381 trans=0.2688 cutB=0.0001 | conv=0.0000 div=0.1665 rev=0.0000 nt=-0.1664 | wAA=0.0529 wAB=0.0455 wAC=0.0109 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105107 ELAPSED_PASSIVE | 1hop=0.2381 trans=0.2688 cutB=0.0001 | conv=0.0000 div=0.1704 rev=0.0000 nt=-0.1703 | wAA=0.0529 wAB=0.0455 wAC=0.0109 wF=0.0003 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105107 SHAM_IDLE       | 1hop=0.0100 trans=-0.0042 cutB=-0.0040 | conv=0.0003 div=0.0200 rev=0.0002 nt=-0.0194 | wAA=0.0238 wAB=0.0083 wAC=0.0099 wF=0.0104 | bursts=41(ABC=0) wta=0.39 pa=0.0089 nan=0
+  seed=105107 INTACT_IDLE     | 1hop=0.1844 trans=0.2075 cutB=0.1985 | conv=0.0576 div=0.0719 rev=0.0010 nt=0.1354 | wAA=0.0346 wAB=0.0483 wAC=0.0468 wF=0.0049 | bursts=31(ABC=0) wta=0.56 pa=0.0097 nan=0
+  [seed=105108 sham_dose_ratio=0.988 (sham_pa=0.0089 / intact_pa=0.0090)]
+  seed=105108 NO_IDLE         | 1hop=0.3332 trans=0.3902 cutB=0.0000 | conv=0.0000 div=0.1247 rev=0.0000 nt=-0.1247 | wAA=0.0492 wAB=0.0506 wAC=0.0071 wF=0.0004 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105108 ELAPSED_PASSIVE | 1hop=0.3332 trans=0.3902 cutB=0.0000 | conv=0.0000 div=0.1278 rev=0.0000 nt=-0.1278 | wAA=0.0492 wAB=0.0506 wAC=0.0071 wF=0.0004 | bursts=0(ABC=0) wta=0.00 pa=0.0000 nan=0
+  seed=105108 SHAM_IDLE       | 1hop=-0.0069 trans=-0.0054 cutB=-0.0031 | conv=0.0003 div=0.0057 rev=0.0007 nt=-0.0043 | wAA=0.0247 wAB=0.0083 wAC=0.0079 wF=0.0105 | bursts=40(ABC=0) wta=0.41 pa=0.0089 nan=0
+  seed=105108 INTACT_IDLE     | 1hop=0.1035 trans=0.1796 cutB=0.1847 | conv=0.0022 div=0.0296 rev=0.0052 nt=0.2003 | wAA=0.0380 wAB=0.0438 wAC=0.0483 wF=0.0075 | bursts=28(ABC=0) wta=0.74 pa=0.0090 nan=0
+  [Timing N16384_T4000] GPU total(4 seeds)=77.42s | GPU idle/seed=3.16s | CPU 18T idle/seed=0.00s | Idle Speedup=0.00x
+
+Saved JSON to runs/so05_holdout/suite_w2_a1_b1v11_16k_n8.json
+       77.83 real       731.80 user       589.83 sys
+           616300544  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               75221  page reclaims
+                   4  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+             4664555  involuntary context switches
+       7445874548369  instructions retired
+       5578350760098  cycles elapsed
+           671057000  peak memory footprint

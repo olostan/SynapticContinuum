@@ -1,0 +1,10 @@
+{
+  "experiment": "EXP-0012 SO-05 Wave 2B S3 Pilot v2 (Distributed Pool_A N=8192)",
+  "N_pa": 8192, "seeds": [4001, 4002, 4003, 4004],
+  "lp_hab": {"l_p1": 0.2500, "l_p2": 0.2500, "post_p2": 0.0625, "post_p3": 0.8125},
+  "nu_nov_only": {"l_p1": 0.5312, "l_p2": 0.4688, "post_p2": 0.2604, "post_p3": 0.1979},
+  "uniform_random": {"l_p1": 0.2812, "l_p2": 0.2656, "post_p2": 0.2500, "post_p3": 0.2500},
+  "iv_freeze_plast": {"intact_p1": 0.1800, "freeze_p1": 0.1800, "intact_p3": 0.6600, "freeze_p3": 0.6600},
+  "iv_mem_swap": {"std_p0": 0.2125, "std_p1": 0.2250, "swap_p0": 0.2000, "swap_p1": 0.2250},
+  "wall_sec": 42.6020
+}
