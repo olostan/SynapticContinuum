@@ -79,6 +79,8 @@ def read_lease(node: str) -> dict | None:
 
 def try_acquire(node: str, worker: str, job: str, holder_pid: int) -> bool:
     LEASE_DIR.mkdir(parents=True, exist_ok=True)
+    if (LEASE_DIR / f"{node}.PAUSED").exists():
+        return False
     # Trigger stale reap check first
     read_lease(node)
     p = lock_path(node)
