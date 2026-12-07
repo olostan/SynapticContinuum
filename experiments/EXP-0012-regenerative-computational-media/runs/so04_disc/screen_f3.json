@@ -1,0 +1,118 @@
+{
+  "N": 16384,
+  "wall_s": 3188,
+  "results": [
+    {
+      "variant": "M5_REF", "seed": 4001, "ok": true,
+      "aged_acc": 1, "aged_min": 0.131388,
+      "g4_ua": 0.0408384, "g4_ub": -0.0337343, "g4_cut_a": 0.0380055, "g4_pas_a": -0.143869, "g4_shuf_a": -0.529804, "g4_sw_ok": true, "g4_shuf_dose_ok": true,
+      "g2_intact_ctx": 0.23757, "g2_cut_bgb_ctx": 0.118654, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0606452, "g2_bgb_m_H1": 0.212222,
+      "td_harvest": 1, "td_fmZ": 0.625, "td_faW": 0.375, "td_sham": 0.375,
+      "hshuf_ev": 24, "hshuf_H_visit": 1.67877, "hshuf_H_trans": 0.544753, "hshuf_D_dir": -0.434783, "hshuf_dwell_mean": 58.75, "hshuf_dwell_sd": 13.2295, "hshuf_dwell_cv": 0.225184, "hshuf_repeat_rate": 0.347826, "hshuf_latched": 0
+    },
+    {
+      "variant": "SO03_P2_BGAdapt", "seed": 4001, "ok": true,
+      "aged_acc": 0.875, "aged_min": -0.0142127,
+      "g4_ua": 0.0247128, "g4_ub": -0.0400834, "g4_cut_a": 0.0450295, "g4_pas_a": -0.0642741, "g4_shuf_a": -0.121142, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.140235, "g2_cut_bgb_ctx": 0.118581, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0602839, "g2_bgb_m_H1": 0.231279,
+      "td_harvest": 0.75, "td_fmZ": 0.125, "td_faW": 0.5, "td_sham": 0.5,
+      "hshuf_ev": 13, "hshuf_H_visit": 1.92202, "hshuf_H_trans": 0.896241, "hshuf_D_dir": 0.416667, "hshuf_dwell_mean": 60.5385, "hshuf_dwell_sd": 23.7183, "hshuf_dwell_cv": 0.391788, "hshuf_repeat_rate": 0.0833333, "hshuf_latched": 0
+    },
+    {
+      "variant": "F3_WLC_Base", "seed": 4001, "ok": true,
+      "aged_acc": 1, "aged_min": 0.122158,
+      "g4_ua": 0.155327, "g4_ub": 0.0634817, "g4_cut_a": 0.0485321, "g4_pas_a": -0.062824, "g4_shuf_a": 0.153431, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.146576, "g2_cut_bgb_ctx": 0.112954, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0592816, "g2_bgb_m_H1": 0.453143,
+      "td_harvest": 0.875, "td_fmZ": 0.375, "td_faW": 0.5, "td_sham": 0.5,
+      "hshuf_ev": 22, "hshuf_H_visit": 1.85665, "hshuf_H_trans": 1.09231, "hshuf_D_dir": -0.380952, "hshuf_dwell_mean": 64.2273, "hshuf_dwell_sd": 19.8195, "hshuf_dwell_cv": 0.308584, "hshuf_repeat_rate": 0.285714, "hshuf_latched": 0
+    },
+    {
+      "variant": "F3_WLC_NoSaddleNoise", "seed": 4001, "ok": true,
+      "aged_acc": 0.8125, "aged_min": -0.0472357,
+      "g4_ua": -0.0169143, "g4_ub": -0.0218231, "g4_cut_a": -0.144131, "g4_pas_a": -0.00750667, "g4_shuf_a": -0.0100508, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.250597, "g2_cut_bgb_ctx": 0.124835, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0604721, "g2_bgb_m_H1": 0.498361,
+      "td_harvest": 0.5, "td_fmZ": 0.25, "td_faW": 0.875, "td_sham": 0.875,
+      "hshuf_ev": 11, "hshuf_H_visit": 1.93626, "hshuf_H_trans": 0.6, "hshuf_D_dir": 0.2, "hshuf_dwell_mean": 59.3636, "hshuf_dwell_sd": 16.3944, "hshuf_dwell_cv": 0.276169, "hshuf_repeat_rate": 0.2, "hshuf_latched": 0
+    },
+    {
+      "variant": "F3_WLC_HighAsymYield", "seed": 4001, "ok": true,
+      "aged_acc": 1, "aged_min": 0.0357426,
+      "g4_ua": 0.0979344, "g4_ub": -0.0911408, "g4_cut_a": 0.0736825, "g4_pas_a": -0.00813308, "g4_shuf_a": 0.0901542, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.12775, "g2_cut_bgb_ctx": 0.0605349, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.05902, "g2_bgb_m_H1": 0.483368,
+      "td_harvest": 0.375, "td_fmZ": 0, "td_faW": 0.75, "td_sham": 0.75,
+      "hshuf_ev": 13, "hshuf_H_visit": 1.35203, "hshuf_H_trans": 1.03253, "hshuf_D_dir": -0.0833333, "hshuf_dwell_mean": 82.3077, "hshuf_dwell_sd": 34.5974, "hshuf_dwell_cv": 0.420343, "hshuf_repeat_rate": 0.666667, "hshuf_latched": 0
+    },
+    {
+      "variant": "F3_WLC_StrongDend", "seed": 4001, "ok": true,
+      "aged_acc": 1, "aged_min": 0.0125947,
+      "g4_ua": 0.0233734, "g4_ub": 0.000471223, "g4_cut_a": 0.231624, "g4_pas_a": -0.0581674, "g4_shuf_a": 0.101396, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.127806, "g2_cut_bgb_ctx": 0.0448597, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0592816, "g2_bgb_m_H1": 0.480905,
+      "td_harvest": 0.125, "td_fmZ": 0, "td_faW": 1, "td_sham": 1,
+      "hshuf_ev": 22, "hshuf_H_visit": 1.87789, "hshuf_H_trans": 1.29263, "hshuf_D_dir": -0.238095, "hshuf_dwell_mean": 66.1818, "hshuf_dwell_sd": 19.9651, "hshuf_dwell_cv": 0.30167, "hshuf_repeat_rate": 0.333333, "hshuf_latched": 0
+    },
+    {
+      "variant": "F3_WLC_LowBaseNov", "seed": 4001, "ok": true,
+      "aged_acc": 1, "aged_min": 0.0235981,
+      "g4_ua": 0.0168653, "g4_ub": -0.0422614, "g4_cut_a": 0.0247362, "g4_pas_a": -0.034539, "g4_shuf_a": 0.0927154, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.227447, "g2_cut_bgb_ctx": 0.114154, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0597147, "g2_bgb_m_H1": 0.428488,
+      "td_harvest": 0.625, "td_fmZ": 0.5, "td_faW": 0.25, "td_sham": 0.125,
+      "hshuf_ev": 22, "hshuf_H_visit": 1.58202, "hshuf_H_trans": 0.768653, "hshuf_D_dir": -0.380952, "hshuf_dwell_mean": 67.5455, "hshuf_dwell_sd": 17.2462, "hshuf_dwell_cv": 0.255327, "hshuf_repeat_rate": 0.285714, "hshuf_latched": 0
+    },
+    {
+      "variant": "M5_REF", "seed": 4002, "ok": true,
+      "aged_acc": 1, "aged_min": 0.119357,
+      "g4_ua": -0.0192517, "g4_ub": -0.0723683, "g4_cut_a": 0.0645073, "g4_pas_a": -0.0625681, "g4_shuf_a": 0.0894341, "g4_sw_ok": true, "g4_shuf_dose_ok": true,
+      "g2_intact_ctx": 0.322699, "g2_cut_bgb_ctx": 0.110703, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0685185, "g2_bgb_m_H1": 0.267611,
+      "td_harvest": 0.5, "td_fmZ": 0.25, "td_faW": 0.875, "td_sham": 0.875,
+      "hshuf_ev": 21, "hshuf_H_visit": 1.57235, "hshuf_H_trans": 0.868403, "hshuf_D_dir": 0.15, "hshuf_dwell_mean": 58.2857, "hshuf_dwell_sd": 23.4605, "hshuf_dwell_cv": 0.402508, "hshuf_repeat_rate": 0.6, "hshuf_latched": 1
+    },
+    {
+      "variant": "SO03_P2_BGAdapt", "seed": 4002, "ok": true,
+      "aged_acc": 1, "aged_min": 0.129323,
+      "g4_ua": 0.0187141, "g4_ub": 0.00821829, "g4_cut_a": -0.000695767, "g4_pas_a": 0.0990061, "g4_shuf_a": 0.161045, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.227389, "g2_cut_bgb_ctx": 0.169806, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0677305, "g2_bgb_m_H1": 0.174889,
+      "td_harvest": 0.875, "td_fmZ": 0.125, "td_faW": 0.875, "td_sham": 0.875,
+      "hshuf_ev": 12, "hshuf_H_visit": 1.88792, "hshuf_H_trans": 1.12405, "hshuf_D_dir": 0.0909091, "hshuf_dwell_mean": 55.25, "hshuf_dwell_sd": 12.7222, "hshuf_dwell_cv": 0.230266, "hshuf_repeat_rate": 0.363636, "hshuf_latched": 0
+    },
+    {
+      "variant": "F3_WLC_Base", "seed": 4002, "ok": true,
+      "aged_acc": 0.875, "aged_min": -0.192313,
+      "g4_ua": 0.0713057, "g4_ub": -0.0621602, "g4_cut_a": -0.0880809, "g4_pas_a": -0.0240677, "g4_shuf_a": 0.104151, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.332085, "g2_cut_bgb_ctx": 0.225409, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0645784, "g2_bgb_m_H1": 0.446235,
+      "td_harvest": 0.75, "td_fmZ": 0.25, "td_faW": 0.75, "td_sham": 0.625,
+      "hshuf_ev": 20, "hshuf_H_visit": 1.98548, "hshuf_H_trans": 0.82156, "hshuf_D_dir": -0.157895, "hshuf_dwell_mean": 69.3, "hshuf_dwell_sd": 24.3189, "hshuf_dwell_cv": 0.350922, "hshuf_repeat_rate": 0.210526, "hshuf_latched": 1
+    },
+    {
+      "variant": "F3_WLC_NoSaddleNoise", "seed": 4002, "ok": true,
+      "aged_acc": 0.9375, "aged_min": -0.117351,
+      "g4_ua": 0.0177168, "g4_ub": -0.00708213, "g4_cut_a": 0.0838633, "g4_pas_a": -0.0372461, "g4_shuf_a": 0.137251, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.16041, "g2_cut_bgb_ctx": 0.114512, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.068151, "g2_bgb_m_H1": 0.405682,
+      "td_harvest": 0.625, "td_fmZ": 0, "td_faW": 0.75, "td_sham": 0.75,
+      "hshuf_ev": 10, "hshuf_H_visit": 1.97095, "hshuf_H_trans": 0.834419, "hshuf_D_dir": 0, "hshuf_dwell_mean": 56.7, "hshuf_dwell_sd": 15.4211, "hshuf_dwell_cv": 0.271977, "hshuf_repeat_rate": 0.222222, "hshuf_latched": 0
+    },
+    {
+      "variant": "F3_WLC_HighAsymYield", "seed": 4002, "ok": true,
+      "aged_acc": 0.875, "aged_min": -0.128421,
+      "g4_ua": 0.0174538, "g4_ub": -0.0660197, "g4_cut_a": -0.0232905, "g4_pas_a": -0.0207384, "g4_shuf_a": -0.127862, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.333638, "g2_cut_bgb_ctx": 0.225409, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0643448, "g2_bgb_m_H1": 0.409745,
+      "td_harvest": 0.5, "td_fmZ": 0.125, "td_faW": 0.625, "td_sham": 0.625,
+      "hshuf_ev": 18, "hshuf_H_visit": 1.80164, "hshuf_H_trans": 0.654083, "hshuf_D_dir": -0.588235, "hshuf_dwell_mean": 73.4444, "hshuf_dwell_sd": 26.5104, "hshuf_dwell_cv": 0.360959, "hshuf_repeat_rate": 0.117647, "hshuf_latched": 1
+    },
+    {
+      "variant": "F3_WLC_StrongDend", "seed": 4002, "ok": true,
+      "aged_acc": 1, "aged_min": 0.127344,
+      "g4_ua": 0.0158611, "g4_ub": 0.0378565, "g4_cut_a": -0.0286601, "g4_pas_a": 0.0594722, "g4_shuf_a": 0.222276, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.330596, "g2_cut_bgb_ctx": 0.225409, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0645784, "g2_bgb_m_H1": 0.405018,
+      "td_harvest": 0.5, "td_fmZ": 0.5, "td_faW": 0.25, "td_sham": 0.25,
+      "hshuf_ev": 21, "hshuf_H_visit": 1.93871, "hshuf_H_trans": 1.23146, "hshuf_D_dir": -0.3, "hshuf_dwell_mean": 62.2381, "hshuf_dwell_sd": 18.3742, "hshuf_dwell_cv": 0.295224, "hshuf_repeat_rate": 0.25, "hshuf_latched": 0
+    },
+    {
+      "variant": "F3_WLC_LowBaseNov", "seed": 4002, "ok": true,
+      "aged_acc": 0.9375, "aged_min": -0.0167418,
+      "g4_ua": 0.0364922, "g4_ub": 0.000399488, "g4_cut_a": -0.0355105, "g4_pas_a": 0.0654519, "g4_shuf_a": 0.0448397, "g4_sw_ok": true, "g4_shuf_dose_ok": false,
+      "g2_intact_ctx": 0.335162, "g2_cut_bgb_ctx": 0.31992, "g2_deliv_diff": 0, "g2_bgb_m_H0": 0.0643242, "g2_bgb_m_H1": 0.371307,
+      "td_harvest": 0.875, "td_fmZ": 0, "td_faW": 0.625, "td_sham": 0.375,
+      "hshuf_ev": 16, "hshuf_H_visit": 1.93628, "hshuf_H_trans": 1.30065, "hshuf_D_dir": 0, "hshuf_dwell_mean": 70.875, "hshuf_dwell_sd": 26.3436, "hshuf_dwell_cv": 0.371691, "hshuf_repeat_rate": 0.333333, "hshuf_latched": 0
+    }
+  ]
+}

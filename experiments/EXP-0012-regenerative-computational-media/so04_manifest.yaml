@@ -1,0 +1,244 @@
+experiment: EXP-0012_SO04
+base_main_sha: 48882e29574d7bde1bcf38d4aa5ef133875ff454
+freeze_1_sha: 7a94312801e604016275dedf802e1b8f9f5c06b5
+artifacts:
+  - path: SO04_LEDGER.md
+    bytes: 14609
+    sha256: fa3a975d485f8c3698fac6028da770ab8432a27d6614fc83ab4f0d2584ea6454
+  - path: SO04_LITERATURE.md
+    bytes: 20620
+    sha256: e7e25129a9bf2c59d951927b6c6af34b7251fa4213cba6a79f4d51dd0b1dcbd1
+  - path: SO04_NAV_GRAPH.md
+    bytes: 4233
+    sha256: b3791a0b65bd11e375c6ca68ad081da224c788ecc0ecac65ee3aad0029174902
+  - path: SO04_REPORT.md
+    bytes: 22105
+    sha256: 830672725d94f01acccf90fd90d5d7304ee13fbf3fe536b3f482a46f88bf3689
+  - path: SO04_SPEC.md
+    bytes: 9780
+    sha256: 2d0a3f0d236c2c3f969a3a040184dc7d1c734c691245a65d1ca9da1f16c09cdd
+  - path: SO04_STATUS.md
+    bytes: 3227
+    sha256: 049ff0cc4f107dd42f409f0fc01b9952e518fb88772c87447c640e3e42e96db8
+  - path: runs/so04_disc/disc16k_seed4001.json
+    bytes: 43235
+    sha256: 2001f709b3b61714da17f731b48a77022c3e7766a4bffb16964f9324edfd152d
+  - path: runs/so04_disc/disc65k_seed4001.json
+    bytes: 18953
+    sha256: f542fad1e9c24accc709c7be099dc87f3ebb5c175824ba6f5f241afe3119d7d4
+  - path: runs/so04_disc/disc65k_seed4002.json
+    bytes: 18943
+    sha256: aef7cc0698742b40fadf71da093344a2ec1c54afd91b6f6aae66a04baa2208ba
+  - path: runs/so04_disc/fluid_epoch0.json
+    bytes: 5726
+    sha256: 4e393bd5d6253b6502e21fb19ab1a96dcd5054fb3f3732454055dd63c1ecda31
+  - path: runs/so04_disc/fluid_epoch1.json
+    bytes: 5903
+    sha256: 4aef75ced5c02fbdc4531520b301c3e88f8dec5c759131a17ffed8406e6ab731
+  - path: runs/so04_disc/fluid_epoch1b.json
+    bytes: 6038
+    sha256: ded0519343644584cf1a93773d5fb01743cc87f7add92d22faabe7195808c74c
+  - path: runs/so04_disc/fluid_unified_disc.json
+    bytes: 8871
+    sha256: 437348f71d1e0d6330c7c3bfd6e440b08d2454dc83d914371ff2fbe43781c357
+  - path: runs/so04_disc/forensics_epoch0.json
+    bytes: 57081
+    sha256: 6824b2e03f9e61addcb8ced00854a6936f0dc674e8b6844dd1300062dd023fc5
+  - path: runs/so04_disc/screen_esens.json
+    bytes: 4005
+    sha256: 160b9886b9ce2f181eb66153e99eda76412a734797d2e8728bcc3c93b45637dd
+  - path: runs/so04_disc/screen_esens2.json
+    bytes: 4015
+    sha256: 101d84426f69b95b4986e16e6b6212455201452005e7f712d3677836e24926fb
+  - path: runs/so04_disc/screen_f12.json
+    bytes: 7697
+    sha256: 6954f239111e2eec52eb1109c8b492943ae6b65ad389c4e870ce0515001c91d9
+  - path: runs/so04_disc/screen_f12b.json
+    bytes: 5233
+    sha256: 186dd031ec502da01fbbfeb4f06114cade0514e0396b48acda11314ef6c5fb64
+  - path: runs/so04_disc/screen_f12c.json
+    bytes: 11155
+    sha256: c2439d2fab6fa074fd928c5b26258a8df68b197c4882eb6c95b5cf1ab1f573d8
+  - path: runs/so04_disc/screen_f12d.json
+    bytes: 11705
+    sha256: 82c1b02d73c0e257cba4e9fdd94def24d574198a821510ddd824b7aba1794ef6
+  - path: runs/so04_disc/screen_f3.json
+    bytes: 10121
+    sha256: 6ea0aae2c331e49a9e66d95917f36b5090732f4981b712a6ad596cc82987a070
+  - path: runs/so04_disc/screen_rinter.json
+    bytes: 4014
+    sha256: 8bf16576a06d64bf9d781f3c0cdad519117f81d79c0351e6767a49022d2cb3de
+  - path: runs/so04_disc/so04_tests.json
+    bytes: 635
+    sha256: 848fdc3d7f5617fe599f089c9e0dec4632b5076d60888ef312d3487873662a57
+  - path: runs/so04_disc_dcp2_std/disc65k_seed4001.json
+    bytes: 9492
+    sha256: ce1085b4a198536fa1ee9ba327dc8eeb853eca1af090a5174c93c1b6d79c5bcc
+  - path: runs/so04_disc_dcp2_std/disc65k_seed4002.json
+    bytes: 9491
+    sha256: ebf1dc16bf7618c91da97cf884a480594636b3c244235e0a966f6b803e5a71bf
+  - path: runs/so04_disc_dcp2_std/long50k_seed4001.json
+    bytes: 2334
+    sha256: a908087aa84ff743c577a78b568bbee3eeb0c5321e2da29308f79909f14207d9
+  - path: runs/so04_holdout/ablation65k_seed99701.json
+    bytes: 26721
+    sha256: 539c731661440e92306ae4888d9a7009dbeef7abf42b56b17e4e0c767270aac5
+  - path: runs/so04_holdout/ablation65k_seed99702.json
+    bytes: 26718
+    sha256: 4be42e14254356f37d76029a47019169077c378eebbe7a663dedbae6a697395a
+  - path: runs/so04_holdout/ablation65k_seed99703.json
+    bytes: 26712
+    sha256: a649ce01da016c54301eee754646a01929d96a302c698302a4b45d6d919bb089
+  - path: runs/so04_holdout/ablation65k_seed99704.json
+    bytes: 26714
+    sha256: d6de71a9a570cf517fac7b1db42ba8c045bc0c16657261388790c1679c1de111
+  - path: runs/so04_holdout/fluid_unified_holdout.json
+    bytes: 8895
+    sha256: 0e5512e692fe71f6780b2640ef24498949130ddfa9e8fc48873035b017f7a325
+  - path: runs/so04_holdout/holdout256k_seed99801.json
+    bytes: 20059
+    sha256: f3587e6f4741a954d6407234062fd5788fd47f99a3a1c0c87f9639e7843d525b
+  - path: runs/so04_holdout/holdout256k_seed99802.json
+    bytes: 20064
+    sha256: 9f5aa1e07d6c3381ddaa60b649c834767488b4b710ed1597b133118983c78c96
+  - path: runs/so04_holdout/holdout65k_seed99701.json
+    bytes: 61315
+    sha256: d532cf9fd2fe066a38a47fbfb0c142e82049d039eb8cfcc5e653d351c4aa3dcf
+  - path: runs/so04_holdout/holdout65k_seed99702.json
+    bytes: 61307
+    sha256: 139497dad5e8f971235ae7f03ff8ba3f9aac1bc59335e6d50b8ba471a59917c7
+  - path: runs/so04_holdout/holdout65k_seed99703.json
+    bytes: 61325
+    sha256: 2862f4c9ebc642fc9282958122c5d72891e0a3579f069e1c973bf9a80e6adeee
+  - path: runs/so04_holdout/holdout65k_seed99704.json
+    bytes: 61350
+    sha256: db56649a0294a68fb4f746cce47a9737313514766da184a96cc4f52da21fb09a
+  - path: runs/so04_holdout/logs/suite_a_long50k.log
+    bytes: 777
+    sha256: 6767dd09df3bd116abdda76e4cea8e4ef3c1ed2e2cd9ebb19de8913cde65e1fa
+  - path: runs/so04_holdout/logs/suite_b_fluid.log
+    bytes: 3266
+    sha256: 16a6950daffa487c515cf48e4e0bd7c3d772c3361d7926a141995359bb671c2d
+  - path: runs/so04_holdout/logs/suite_c_ablation65k.log
+    bytes: 777
+    sha256: e970b60c0447967850baa0e4c28a1621173d26c4aaff8694e9494166daace336
+  - path: runs/so04_holdout/logs/suite_c_ablation65k_99704.log
+    bytes: 777
+    sha256: f3afcd5ca9d21c89262c92ce8db215d61137ad6b4c345327f499602ae11e16b4
+  - path: runs/so04_holdout/logs/suite_d1_holdout65k.log
+    bytes: 777
+    sha256: 9c71b66357f0852f00a23e874ab997e81dd5afe487f920b41ed96374d1911eb6
+  - path: runs/so04_holdout/logs/suite_d_holdout65k_99702.log
+    bytes: 777
+    sha256: 813acf772c0e06080d7a6f5640fce037f4d0be48edaac50cb986e1d07cdbbf32
+  - path: runs/so04_holdout/logs/suite_d_holdout65k_99703.log
+    bytes: 777
+    sha256: 1d507dd39ba777551baf542be44ad4e8b97c76e4f2c078484026e4eedf7d5b8d
+  - path: runs/so04_holdout/logs/suite_d_holdout65k_99704.log
+    bytes: 777
+    sha256: ae36bde889fae31b7d86b6595dd7553a336d039194ec89df06afa53569b3da0f
+  - path: runs/so04_holdout/logs/suite_e_fulllaw_99701.log
+    bytes: 777
+    sha256: fefa90ff090bd1d8e2351781a29acee05e405c11a79bc6f2e919217655f351bf
+  - path: runs/so04_holdout/logs/suite_e_fulllaw_99702.log
+    bytes: 777
+    sha256: 42ef8ce27aa79ef17206107090d28be280e42a7b2d65905b8db109af3e357360
+  - path: runs/so04_holdout/logs/suite_e_fulllaw_99703.log
+    bytes: 777
+    sha256: 69203a6d86cf831a4b17d4bf752bd64d5b71a100121b2a3618daecee9e54f398
+  - path: runs/so04_holdout/logs/suite_e_fulllaw_99704.log
+    bytes: 777
+    sha256: c3024851045ce4814d87464f6f9b41346be408cf070b99a026d5ea8f2d61be3c
+  - path: runs/so04_holdout/logs/suite_f_256k_99801.log
+    bytes: 777
+    sha256: fe87de732b4cb7b52b20dae62e51494244d23a23250066d8d6bc917f25a69a28
+  - path: runs/so04_holdout/logs/suite_f_256k_99802.log
+    bytes: 777
+    sha256: f37c2b130a2b1349b0e24c6caa9a6ed5a2e89febde4ec74be3b2a04ee238cf9a
+  - path: runs/so04_holdout/logs/tests.log
+    bytes: 804
+    sha256: a1cd784b3c98e90d85e459c2ba77f98747f3008d46d943e6ccb8f916e670d08a
+  - path: runs/so04_holdout/long50k_seed99701.json
+    bytes: 6865
+    sha256: 6b873d6a3c2f06156b5c67352798b3169c7b2a9346add2e10b157e406c392410
+  - path: runs/so04_holdout/long50k_seed99702.json
+    bytes: 6865
+    sha256: 7586bf24d82881f4390ca309e834ad7ef60355d5919394feda84b8a4582c90f5
+  - path: runs/so04_holdout/so04_tables_generated.md
+    bytes: 22580
+    sha256: b4884c0541244c380af18de0e6d63c7d8478a5fc86105006f8c8405de14f6cce
+  - path: runs/so04_holdout/so04_tests.json
+    bytes: 635
+    sha256: 848fdc3d7f5617fe599f089c9e0dec4632b5076d60888ef312d3487873662a57
+  - path: runs/so04_holdout_fulllaw/holdout65k_seed99701.json
+    bytes: 39460
+    sha256: cf309b6846bfc72d561d6822cccfbf440f32029d89340e018cdd2bb0bd53d8b5
+  - path: runs/so04_holdout_fulllaw/holdout65k_seed99702.json
+    bytes: 39399
+    sha256: 13061c013c7a68fecf3b010a4bb58f0abb384be14012b5a7615792d681012e4e
+  - path: runs/so04_holdout_fulllaw/holdout65k_seed99703.json
+    bytes: 39474
+    sha256: 9232cff359a19e270a06074ef7b87d50fb9776bbd44445cd6e2f3163bc63f495
+  - path: runs/so04_holdout_fulllaw/holdout65k_seed99704.json
+    bytes: 39445
+    sha256: ff49dc1672e271500041482629947e856761cea5792bbd10cc072945b5f5a776
+  - path: so04_analyze.py
+    bytes: 21158
+    sha256: d36a42b84a81217e1c8607233570c11ebe522cbf5c2e77db0efe3e48d92058e7
+  - path: src/so04_apparatus.hpp
+    bytes: 87703
+    sha256: c903c6502191e6402739989c60a8725de36bf22b4c40cc53236eeae4b1719d2d
+  - path: src/so04_family_f12.hpp
+    bytes: 30324
+    sha256: f7e0559850120f5d3c891d3550cfcacea91be34b7b0ecad6ce72e69168d8a205
+  - path: src/so04_family_f3.hpp
+    bytes: 29435
+    sha256: bbe7de83076a97e2b5c1fe0f2fc629cb703a81c3d1ffdfced2a81448aef2447e
+  - path: src/so04_fluid_apparatus.hpp
+    bytes: 41863
+    sha256: 071964050ba1df5b78f4066b1680ff7ac4332bc07d872732e4bfab16fdefd5ef
+  - path: src/so04_fluid_probe.cpp
+    bytes: 31283
+    sha256: fbe9086856973db989e8687a46af59aa9129f0de5fadcc9fecfbd63a89af7f26
+  - path: src/so04_fluid_runner.cpp
+    bytes: 28252
+    sha256: a610465f5e8aa0f0b7e1b9038ea7fb8a07c0e5fa03bc2e084abaad4ff736d6e7
+  - path: src/so04_fluid_screen.cpp
+    bytes: 26807
+    sha256: cc1c012512b623cafd65613ce0d6db1e03e75c95b5bcb339eb25f4d6b1592a08
+  - path: src/so04_fluid_screen2.cpp
+    bytes: 26676
+    sha256: eb915f27364657e99d377af31e9a3e13461e0ad062b6799ec39fb938b46a8c47
+  - path: src/so04_forensics.cpp
+    bytes: 39142
+    sha256: 4ae11c7fed01fc230d02a450994feea6d5794fcccf9c3167fa151b4fbdd63f6e
+  - path: src/so04_runner.cpp
+    bytes: 34821
+    sha256: 026625903c40a2a22bbab3fad9c75af1a93ba3558776c17a4ad36435115e5da0
+  - path: src/so04_screen_esens.cpp
+    bytes: 27374
+    sha256: c04e74d194103b11e318f01ad2392750846248d69481edd0f561120f42c24907
+  - path: src/so04_screen_esens2.cpp
+    bytes: 27766
+    sha256: 0e377516a2d97c2c302f5ac71a82fb16daaa7ddc7c4cb4992b0a5399ef9f68a8
+  - path: src/so04_screen_f12.cpp
+    bytes: 27078
+    sha256: 0d6a410254c80f102ffd10deb1d7e4cdf4eb5ca1a83239c74420669cb07d5032
+  - path: src/so04_screen_f12b.cpp
+    bytes: 24722
+    sha256: 1d6dc17ed2b27d02ce6e67a5c81316c6639c7d6125a27a2a2bfbd06053745e2b
+  - path: src/so04_screen_f12c.cpp
+    bytes: 23197
+    sha256: 45a82add12e54ac7847633d403ef3d5812d3a52ad7d7ca84e10f8e86c14e3e00
+  - path: src/so04_screen_f12d.cpp
+    bytes: 27389
+    sha256: 143408de5395c2af41b9e7139b5b244481a28251935ded208d3eb925adae308d
+  - path: src/so04_screen_f3.cpp
+    bytes: 10407
+    sha256: 8dc00c0fb00aca82d11019f5aaadebac0029ce8e7753d95d8c613b541d543d64
+  - path: src/so04_screen_rinter.cpp
+    bytes: 27356
+    sha256: dc97e1c9c425bdefdf1b82ebf80273da04ca88b6b01f02c7413f2bc2fedff89f
+  - path: src/so04_tests.cpp
+    bytes: 18740
+    sha256: c8916e91d7a57eea87e138edcd28ae944a42618c7b9b9c6c0d81b630dd30d8ba

@@ -1,0 +1,10 @@
+[TEST 1] Graph zero-leakage (65k & 256k): PASS
+[TEST 2] 5-portfolio + M5_REF parity (m5_diff=0, pool_diff=0): PASS
+[TEST 3] Full-state isfinite fail-closed (22/22 caught): PASS
+[TEST 4] sw_ok & cw_ok fail-closed audit: PASS
+[TEST 5] Continuous detector boundary-spanning & rich metrics (ev=5, bspan=1, dwell_mean=36, H_visit=1.37095, H_trans=1.18872, rep=0.5): PASS
+[TEST 6] G2 endogenous factorial (bgb_m H0=0 H1=0.234609, intact_ctx=0.514985, cut_bgb_ctx=1.0468e-05, deliv_diff=0): PASS
+[TEST 7] G2 matched-dose pulse (tf_slow=0, tf_fast=0.514083, dose_slow=9.00088, dose_fast=8.9775, ratio=1.0026): PASS
+[TEST 8] Full-law G4 & G1 NOT_EXECUTED markers (G4 UA=-0.0296414, UB=-0.000240634, shuf_ok=0): PASS
+[TEST 9] Hardened Track D & extensible SO-04 hook (TD int=0.5, sw_cnt=4): PASS
+SUMMARY: 9/9 PASS

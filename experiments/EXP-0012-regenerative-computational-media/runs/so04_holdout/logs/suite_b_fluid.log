@@ -1,0 +1,33 @@
+=== EXP-0012 SO-04 Fluid Runner (mode=holdout, N=16384, 4 seeds) ===
+
+--- Variant: C2_v4_baseline ---
+Seed 99701 | fin=1 sw=1 dose=1(1.0013) | Oja=2.05x(Off=0.0171->Int=0.0350,cutAB=0.00000) Jacc=0.243 | Cont2500: b=5(cutBG=0) maxDur=229 meanDur=219.6 latch=0 IntAcc=1.000/1.000 | Pert(TopK=-33.4% Sham=-6.8%) | tf=1.09x | G2: bgm(0.0023->0.0302) ctxDiff=0.00007 cutBGB=0.00012 (0.6x)
+Seed 99702 | fin=1 sw=1 dose=1(0.9996) | Oja=2.25x(Off=0.0169->Int=0.0380,cutAB=0.00000) Jacc=0.238 | Cont2500: b=5(cutBG=0) maxDur=227 meanDur=212.8 latch=0 IntAcc=1.000/1.000 | Pert(TopK=-43.3% Sham=-11.0%) | tf=1.34x | G2: bgm(0.0022->0.0436) ctxDiff=0.00018 cutBGB=0.00028 (0.7x)
+Seed 99703 | fin=1 sw=1 dose=1(0.9991) | Oja=1.89x(Off=0.0155->Int=0.0294,cutAB=0.00000) Jacc=0.252 | Cont2500: b=5(cutBG=0) maxDur=227 meanDur=219.0 latch=0 IntAcc=1.000/1.000 | Pert(TopK=-39.8% Sham=+1.6%) | tf=1.97x | G2: bgm(0.0031->0.0179) ctxDiff=0.00005 cutBGB=0.00005 (1.0x)
+Seed 99704 | fin=1 sw=1 dose=1(1.0003) | Oja=2.01x(Off=0.0116->Int=0.0234,cutAB=0.00000) Jacc=0.253 | Cont2500: b=5(cutBG=0) maxDur=224 meanDur=213.0 latch=0 IntAcc=1.000/1.000 | Pert(TopK=-31.7% Sham=-4.1%) | tf=1.84x | G2: bgm(0.0021->0.0212) ctxDiff=0.00003 cutBGB=0.00005 (0.7x)
+
+--- Variant: SO04_Fluid_Unified ---
+Seed 99701 | fin=1 sw=1 dose=1(0.9994) | Oja=5.06x(Off=0.0616->Int=0.3117,cutAB=0.00000) Jacc=0.227 | Cont2500: b=7(cutBG=0) maxDur=151 meanDur=111.6 latch=0 IntAcc=1.000/1.000 | Pert(TopK=-16.6% Sham=-0.3%) | tf=92.71x | G2: bgm(0.3497->0.7118) ctxDiff=0.38680 cutBGB=0.00051 (761.2x)
+Seed 99702 | fin=1 sw=1 dose=1(1.0003) | Oja=6.06x(Off=0.0564->Int=0.3419,cutAB=0.00000) Jacc=0.221 | Cont2500: b=6(cutBG=0) maxDur=110 meanDur=104.2 latch=0 IntAcc=1.000/1.000 | Pert(TopK=-21.8% Sham=-7.7%) | tf=63.70x | G2: bgm(0.3507->0.7058) ctxDiff=0.29176 cutBGB=0.00109 (267.3x)
+Seed 99703 | fin=1 sw=1 dose=1(1.0017) | Oja=4.03x(Off=0.0471->Int=0.1900,cutAB=0.00000) Jacc=0.234 | Cont2500: b=5(cutBG=0) maxDur=122 meanDur=113.0 latch=0 IntAcc=1.000/1.000 | Pert(TopK=-31.3% Sham=-7.7%) | tf=356.76x | G2: bgm(0.3508->0.6815) ctxDiff=0.57195 cutBGB=0.00024 (2374.5x)
+Seed 99704 | fin=1 sw=1 dose=1(1.0009) | Oja=5.53x(Off=0.0259->Int=0.1433,cutAB=0.00000) Jacc=0.232 | Cont2500: b=5(cutBG=0) maxDur=133 meanDur=121.0 latch=0 IntAcc=1.000/1.000 | Pert(TopK=-15.3% Sham=-4.1%) | tf=69.22x | G2: bgm(0.3538->0.6975) ctxDiff=0.55931 cutBGB=0.00024 (2334.5x)
+
+Done in 27.72s -> wrote runs/so04_holdout/fluid_unified_holdout.json
+       27.72 real       276.72 user       209.36 sys
+            79577088  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                5077  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+             1820992  involuntary context switches
+       4839196023794  instructions retired
+       1968566499750  cycles elapsed
+            78316024  peak memory footprint
