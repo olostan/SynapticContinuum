@@ -149,3 +149,7 @@ Human development, including rich nonverbal experience and sensory exploration, 
 Keep exploratory thoughts, prior art, executable experiments and validated observations separately marked. Each proposed experiment should state **what competing mechanisms it distinguishes and why its result matters for the long-term aspiration**. Do not spend our limited compute optimizing a simulator's elegance or benchmark throughput detached from the purpose. Earlier research remains valuable historical evidence even when its local target is not our final goal. Proposals, including experimental design branches, do not silently become accepted architecture.
 
 Follow [THEORY.md](THEORY.md) for the revisable predictive-dynamics synthesis, [FOUNDATIONS.md](FOUNDATIONS.md) for compact constraints, [ATLAS.md](ATLAS.md) for the competitive research map, [SOURCES.md](SOURCES.md) for literature and [EXPERIMENTATION.md](EXPERIMENTATION.md) for evidence discipline.
+
+## Practical roadmap and sufficient-capability exit gates (December 2026)
+
+[ROADMAP.md](ROADMAP.md) operationalizes this north star without prescribing an architecture. It defines functional autonomy, exploration and play, a feasible route through pretrained sensory organs and teacher-guided education, expression/action interfaces, and evidence-based exit gates. Progress means becoming able to investigate the next practical capability, not perfecting the current substrate. See it for current gate status and future campaign alignment.
