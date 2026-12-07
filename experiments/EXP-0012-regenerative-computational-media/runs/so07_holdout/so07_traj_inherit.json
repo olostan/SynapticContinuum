@@ -1,0 +1,88 @@
+{
+  "experiment": "SO07_PHASE2_DYNAMICAL_INHERIT",
+  "per_seed": [
+    {
+      "seed": 107001,
+      "arms": {
+        "ORDERED_TEACHER_TRAJ": {"novel_synth_acc": 0.3333, "novel_c_cos": 0.4402, "idle_sw": 540, "finite_audit": true},
+        "SHUFFLED_TEACHER_TRAJ": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4211, "idle_sw": 540, "finite_audit": true},
+        "STATIC_GEOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4670, "idle_sw": 540, "finite_audit": true},
+        "SC_INNATE_SELF_STAB": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4566, "idle_sw": 540, "finite_audit": true},
+        "MATCHED_RANDOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4492, "idle_sw": 540, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107002,
+      "arms": {
+        "ORDERED_TEACHER_TRAJ": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4730, "idle_sw": 540, "finite_audit": true},
+        "SHUFFLED_TEACHER_TRAJ": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4666, "idle_sw": 540, "finite_audit": true},
+        "STATIC_GEOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.5050, "idle_sw": 540, "finite_audit": true},
+        "SC_INNATE_SELF_STAB": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4949, "idle_sw": 540, "finite_audit": true},
+        "MATCHED_RANDOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4900, "idle_sw": 540, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107003,
+      "arms": {
+        "ORDERED_TEACHER_TRAJ": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4636, "idle_sw": 540, "finite_audit": true},
+        "SHUFFLED_TEACHER_TRAJ": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4625, "idle_sw": 540, "finite_audit": true},
+        "STATIC_GEOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4890, "idle_sw": 540, "finite_audit": true},
+        "SC_INNATE_SELF_STAB": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4823, "idle_sw": 540, "finite_audit": true},
+        "MATCHED_RANDOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4770, "idle_sw": 540, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107004,
+      "arms": {
+        "ORDERED_TEACHER_TRAJ": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4272, "idle_sw": 540, "finite_audit": true},
+        "SHUFFLED_TEACHER_TRAJ": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4181, "idle_sw": 540, "finite_audit": true},
+        "STATIC_GEOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4543, "idle_sw": 540, "finite_audit": true},
+        "SC_INNATE_SELF_STAB": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4382, "idle_sw": 540, "finite_audit": true},
+        "MATCHED_RANDOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4405, "idle_sw": 540, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107005,
+      "arms": {
+        "ORDERED_TEACHER_TRAJ": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4566, "idle_sw": 540, "finite_audit": true},
+        "SHUFFLED_TEACHER_TRAJ": {"novel_synth_acc": 0.3333, "novel_c_cos": 0.4361, "idle_sw": 540, "finite_audit": true},
+        "STATIC_GEOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4915, "idle_sw": 540, "finite_audit": true},
+        "SC_INNATE_SELF_STAB": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4765, "idle_sw": 540, "finite_audit": true},
+        "MATCHED_RANDOM": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4752, "idle_sw": 540, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107006,
+      "arms": {
+        "ORDERED_TEACHER_TRAJ": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4496, "idle_sw": 540, "finite_audit": true},
+        "SHUFFLED_TEACHER_TRAJ": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4322, "idle_sw": 540, "finite_audit": true},
+        "STATIC_GEOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4757, "idle_sw": 540, "finite_audit": true},
+        "SC_INNATE_SELF_STAB": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4664, "idle_sw": 540, "finite_audit": true},
+        "MATCHED_RANDOM": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4642, "idle_sw": 540, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107007,
+      "arms": {
+        "ORDERED_TEACHER_TRAJ": {"novel_synth_acc": 0.3333, "novel_c_cos": 0.4555, "idle_sw": 540, "finite_audit": true},
+        "SHUFFLED_TEACHER_TRAJ": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4441, "idle_sw": 540, "finite_audit": true},
+        "STATIC_GEOM": {"novel_synth_acc": 0.3333, "novel_c_cos": 0.4869, "idle_sw": 540, "finite_audit": true},
+        "SC_INNATE_SELF_STAB": {"novel_synth_acc": 0.3333, "novel_c_cos": 0.4712, "idle_sw": 540, "finite_audit": true},
+        "MATCHED_RANDOM": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4658, "idle_sw": 540, "finite_audit": true}
+      }
+    },
+    {
+      "seed": 107008,
+      "arms": {
+        "ORDERED_TEACHER_TRAJ": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4550, "idle_sw": 540, "finite_audit": true},
+        "SHUFFLED_TEACHER_TRAJ": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4385, "idle_sw": 540, "finite_audit": true},
+        "STATIC_GEOM": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4917, "idle_sw": 540, "finite_audit": true},
+        "SC_INNATE_SELF_STAB": {"novel_synth_acc": 0.1667, "novel_c_cos": 0.4692, "idle_sw": 540, "finite_audit": true},
+        "MATCHED_RANDOM": {"novel_synth_acc": 0.0000, "novel_c_cos": 0.4787, "idle_sw": 540, "finite_audit": true}
+      }
+    }
+  ],
+  "finite_audit": true,
+  "commit_sha": "worktree",
+  "wall_s": 17.2926
+}

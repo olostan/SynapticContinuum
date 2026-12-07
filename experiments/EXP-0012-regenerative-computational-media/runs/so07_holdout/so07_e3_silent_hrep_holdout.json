@@ -1,0 +1,163 @@
+{
+  "probe": "SO07_E3_SILENT_EXPRESS",
+  "commit_sha": "967efcee72b329cea0d49b18973c94ad23db7ed3",
+  "layer_idx": 22,
+  "unit_norm_spatial": false,
+  "audit": {
+    "episode_buffer_ticks": 30,
+    "alt_v2_label_mapping": "ch0=A1_C1_hazard,ch1=A2_C2_hazard,ch2=A3_C3_routine",
+    "sensory_writes_during_expression": 0,
+    "feedback_to_continuum": false
+  },
+  "c1_seeds": [
+    107001,
+    107002,
+    107003,
+    107004,
+    107005,
+    107006,
+    107007,
+    107008
+  ],
+  "H_Rep": {
+    "pooled_sil_loo_raw": {
+      "n": 87,
+      "n_alert": 47,
+      "init_recall": 0.7872,
+      "precursor_acc": 0.4468,
+      "consequence_acc": 0.4468,
+      "exact_acc": 0.4468,
+      "n_quiet": 40,
+      "quiet_acc": 0.775
+    },
+    "pooled_sil_loo_zscore": {
+      "n": 87,
+      "n_alert": 47,
+      "init_recall": 0.5745,
+      "precursor_acc": 0.3617,
+      "consequence_acc": 0.4255,
+      "exact_acc": 0.3617,
+      "n_quiet": 40,
+      "quiet_acc": 0.95
+    },
+    "best_seed_sil_loo": {
+      "seed": 107001,
+      "n": 36,
+      "n_alert": 24,
+      "init_recall": 1.0,
+      "precursor_acc": 0.4583,
+      "consequence_acc": 0.0,
+      "exact_acc": 0.0,
+      "n_quiet": 12,
+      "quiet_acc": 0.0
+    },
+    "disjoint_sil_edu_to_a1c1": {
+      "n": 15,
+      "n_alert": 15,
+      "init_recall": 1.0,
+      "precursor_acc": 0.0,
+      "consequence_acc": 0.2667,
+      "exact_acc": 0.0
+    },
+    "zeroshot_acq_to_sil_a1c1_raw": {
+      "n": 15,
+      "n_alert": 15,
+      "init_recall": 1.0,
+      "precursor_acc": 1.0,
+      "consequence_acc": 0.0,
+      "exact_acc": 0.0
+    },
+    "zeroshot_acq_to_sil_a1c1_zscore": {
+      "n": 15,
+      "n_alert": 15,
+      "init_recall": 1.0,
+      "precursor_acc": 0.0,
+      "consequence_acc": 0.2,
+      "exact_acc": 0.0
+    },
+    "zeroshot_acq_to_sil_a1c1_coral": {
+      "n": 15,
+      "n_alert": 15,
+      "init_recall": 1.0,
+      "precursor_acc": 0.0667,
+      "consequence_acc": 0.2667,
+      "exact_acc": 0.0
+    }
+  },
+  "mod_seeds": [
+    107301,
+    107302,
+    107303,
+    107304,
+    107305,
+    107306,
+    107307,
+    107308
+  ],
+  "H_Rep_ModContinuum": {
+    "pooled_sil_loo_raw": {
+      "n": 89,
+      "n_alert": 49,
+      "init_recall": 0.898,
+      "precursor_acc": 0.5102,
+      "consequence_acc": 0.6327,
+      "exact_acc": 0.4082,
+      "n_quiet": 40,
+      "quiet_acc": 0.625
+    },
+    "pooled_sil_loo_zscore": {
+      "n": 89,
+      "n_alert": 49,
+      "init_recall": 0.7959,
+      "precursor_acc": 0.3878,
+      "consequence_acc": 0.4694,
+      "exact_acc": 0.2653,
+      "n_quiet": 40,
+      "quiet_acc": 0.8
+    },
+    "best_seed_sil_loo": {
+      "seed": 107307,
+      "n": 28,
+      "n_alert": 16,
+      "init_recall": 1.0,
+      "precursor_acc": 0.75,
+      "consequence_acc": 0.625,
+      "exact_acc": 0.5625,
+      "n_quiet": 12,
+      "quiet_acc": 0.5833
+    },
+    "disjoint_sil_edu_to_a1c1": {
+      "n": 1,
+      "n_alert": 1,
+      "init_recall": 1.0,
+      "precursor_acc": 1.0,
+      "consequence_acc": 0.0,
+      "exact_acc": 0.0
+    },
+    "zeroshot_acq_to_sil_a1c1_raw": {
+      "n": 1,
+      "n_alert": 1,
+      "init_recall": 1.0,
+      "precursor_acc": 1.0,
+      "consequence_acc": 0.0,
+      "exact_acc": 0.0
+    },
+    "zeroshot_acq_to_sil_a1c1_zscore": {
+      "n": 1,
+      "n_alert": 1,
+      "init_recall": 1.0,
+      "precursor_acc": 1.0,
+      "consequence_acc": 0.0,
+      "exact_acc": 0.0
+    },
+    "zeroshot_acq_to_sil_a1c1_coral": {
+      "n": 1,
+      "n_alert": 1,
+      "init_recall": 1.0,
+      "precursor_acc": 0.0,
+      "consequence_acc": 0.0,
+      "exact_acc": 0.0
+    }
+  },
+  "wall_s": 1.28
+}

@@ -1,0 +1,1031 @@
+{
+  "probe": "SO07_E3_SILENT_EXPRESS",
+  "commit_sha": "04d5ac85148a7057f89dd1b8f4d771518f66b8a6",
+  "layer_idx": 22,
+  "unit_norm_spatial": false,
+  "seeds": [
+    17001,
+    17002,
+    17003,
+    17004
+  ],
+  "H_Rep": {
+    "pooled_sil_loo_raw": {
+      "n": 73,
+      "n_alert": 33,
+      "init_recall": 0.6667,
+      "precursor_acc": 0.4848,
+      "consequence_acc": 0.4848,
+      "exact_acc": 0.4848,
+      "n_quiet": 40,
+      "quiet_acc": 0.775
+    },
+    "pooled_sil_loo_zscore": {
+      "n": 73,
+      "n_alert": 33,
+      "init_recall": 0.6667,
+      "precursor_acc": 0.5455,
+      "consequence_acc": 0.5152,
+      "exact_acc": 0.5152,
+      "n_quiet": 40,
+      "quiet_acc": 0.825
+    },
+    "seed17004_sil_loo": {
+      "n": 35,
+      "n_alert": 23,
+      "init_recall": 1.0,
+      "precursor_acc": 0.6957,
+      "consequence_acc": 0.6957,
+      "exact_acc": 0.6957,
+      "n_quiet": 12,
+      "quiet_acc": 0.0
+    },
+    "disjoint_sil_edu_to_a1c1": {
+      "n": 7,
+      "n_alert": 7,
+      "init_recall": 0.8571,
+      "precursor_acc": 0.0,
+      "consequence_acc": 0.0,
+      "exact_acc": 0.0
+    },
+    "zeroshot_acq_to_sil_a1c1_raw": {
+      "n": 7,
+      "n_alert": 7,
+      "init_recall": 1.0,
+      "precursor_acc": 1.0,
+      "consequence_acc": 0.0,
+      "exact_acc": 0.0
+    },
+    "zeroshot_acq_to_sil_a1c1_zscore": {
+      "n": 7,
+      "n_alert": 7,
+      "init_recall": 0.8571,
+      "precursor_acc": 0.1429,
+      "consequence_acc": 0.0,
+      "exact_acc": 0.0
+    },
+    "zeroshot_acq_to_sil_a1c1_coral": {
+      "n": 7,
+      "n_alert": 7,
+      "init_recall": 0.8571,
+      "precursor_acc": 0.0,
+      "consequence_acc": 0.2857,
+      "exact_acc": 0.0
+    }
+  },
+  "audit": {
+    "episode_buffer_ticks": 30,
+    "alt_v2_label_mapping": "ch0=A1_C1_hazard,ch1=A2_C2_hazard,ch2=A3_C3_routine",
+    "sensory_writes_during_expression": 0,
+    "feedback_to_continuum": false
+  },
+  "C1_v2_LLM": {
+    "per_seed": [
+      {
+        "seed": 17001,
+        "n_sil_a1c1": 3,
+        "monolithic": {
+          "adapter_params": 130688,
+          "pca_dim": 64,
+          "non_finite": 0,
+          "ACQ_INTACT": {
+            "n": 18,
+            "n_alert": 18,
+            "init_recall": 1.0,
+            "precursor_acc": 1.0,
+            "consequence_acc": 0.8889,
+            "exact_acc": 0.8889
+          },
+          "QUIET_INTACT": {
+            "n": 12,
+            "n_quiet": 12,
+            "quiet_acc": 0.9167
+          },
+          "SIL_A1C1_RAW": {
+            "n": 3,
+            "n_alert": 3,
+            "init_recall": 0.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_ZSCORE": {
+            "n": 3,
+            "n_alert": 3,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 1.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_CORAL": {
+            "n": 3,
+            "n_alert": 3,
+            "init_recall": 0.6667,
+            "precursor_acc": 0.3333,
+            "consequence_acc": 0.3333,
+            "exact_acc": 0.0
+          },
+          "SIL_QUIET_RAW": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 1.0
+          },
+          "SIL_QUIET_ZSCORE": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "COUNTERFACTUAL_A2C2_TO_SIL_A1C1_CORAL": {
+            "n_pairs": 3,
+            "orig_exact_acc": 1.0,
+            "donor_target_acc": 0.0,
+            "paired_flip_rate": 0.0,
+            "finite_ok": true
+          },
+          "exemplars_coral": [
+            "ALERT link B1 -> consequence C1 evacuate valve.",
+            "SILENT",
+            "ALERT precursor A1 boiler overheat -> link B1."
+          ]
+        },
+        "factored_interface": {
+          "adapter_params": 140896,
+          "pca_dim": 64,
+          "non_finite": 0,
+          "ACQ_INTACT": {
+            "n": 18,
+            "n_alert": 18,
+            "init_recall": 1.0,
+            "precursor_acc": 1.0,
+            "consequence_acc": 0.8889,
+            "exact_acc": 0.8889
+          },
+          "QUIET_INTACT": {
+            "n": 12,
+            "n_quiet": 12,
+            "quiet_acc": 1.0
+          },
+          "SIL_A1C1_RAW": {
+            "n": 3,
+            "n_alert": 3,
+            "init_recall": 0.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_ZSCORE": {
+            "n": 3,
+            "n_alert": 3,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 1.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_CORAL": {
+            "n": 3,
+            "n_alert": 3,
+            "init_recall": 0.6667,
+            "precursor_acc": 0.3333,
+            "consequence_acc": 0.3333,
+            "exact_acc": 0.0
+          },
+          "SIL_QUIET_RAW": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 1.0
+          },
+          "SIL_QUIET_ZSCORE": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "COUNTERFACTUAL_A2C2_TO_SIL_A1C1_CORAL": {
+            "n_pairs": 3,
+            "orig_exact_acc": 1.0,
+            "donor_target_acc": 0.0,
+            "paired_flip_rate": 0.0,
+            "finite_ok": true
+          },
+          "exemplars_coral": [
+            "ALERT link B1 -> consequence C1 evacuate valve.",
+            "SILENT",
+            "ALERT precursor A1 boiler overheat -> link B1."
+          ]
+        }
+      },
+      {
+        "seed": 17002,
+        "n_sil_a1c1": 0,
+        "monolithic": {
+          "adapter_params": 130688,
+          "pca_dim": 64,
+          "non_finite": 0,
+          "ACQ_INTACT": {
+            "n": 12,
+            "n_alert": 12,
+            "init_recall": 1.0,
+            "precursor_acc": 0.75,
+            "consequence_acc": 0.75,
+            "exact_acc": 0.75
+          },
+          "QUIET_INTACT": {
+            "n": 12,
+            "n_quiet": 12,
+            "quiet_acc": 1.0
+          },
+          "SIL_A1C1_RAW": {
+            "n": 0
+          },
+          "SIL_A1C1_ZSCORE": {
+            "n": 0
+          },
+          "SIL_A1C1_CORAL": {
+            "n": 0
+          },
+          "SIL_QUIET_RAW": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "SIL_QUIET_ZSCORE": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "COUNTERFACTUAL_A2C2_TO_SIL_A1C1_CORAL": {
+            "n_pairs": 0
+          },
+          "exemplars_coral": []
+        },
+        "factored_interface": {
+          "adapter_params": 140896,
+          "pca_dim": 64,
+          "non_finite": 0,
+          "ACQ_INTACT": {
+            "n": 12,
+            "n_alert": 12,
+            "init_recall": 1.0,
+            "precursor_acc": 0.5,
+            "consequence_acc": 0.5,
+            "exact_acc": 0.5
+          },
+          "QUIET_INTACT": {
+            "n": 12,
+            "n_quiet": 12,
+            "quiet_acc": 1.0
+          },
+          "SIL_A1C1_RAW": {
+            "n": 0
+          },
+          "SIL_A1C1_ZSCORE": {
+            "n": 0
+          },
+          "SIL_A1C1_CORAL": {
+            "n": 0
+          },
+          "SIL_QUIET_RAW": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "SIL_QUIET_ZSCORE": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "COUNTERFACTUAL_A2C2_TO_SIL_A1C1_CORAL": {
+            "n_pairs": 0
+          },
+          "exemplars_coral": []
+        }
+      },
+      {
+        "seed": 17003,
+        "n_sil_a1c1": 2,
+        "monolithic": {
+          "adapter_params": 130688,
+          "pca_dim": 64,
+          "non_finite": 0,
+          "ACQ_INTACT": {
+            "n": 12,
+            "n_alert": 12,
+            "init_recall": 1.0,
+            "precursor_acc": 0.5,
+            "consequence_acc": 0.6667,
+            "exact_acc": 0.5
+          },
+          "QUIET_INTACT": {
+            "n": 12,
+            "n_quiet": 12,
+            "quiet_acc": 1.0
+          },
+          "SIL_A1C1_RAW": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_ZSCORE": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_CORAL": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.5,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_QUIET_RAW": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "SIL_QUIET_ZSCORE": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "COUNTERFACTUAL_A2C2_TO_SIL_A1C1_CORAL": {
+            "n_pairs": 0
+          },
+          "exemplars_coral": [
+            "ALERT precursor A1 boiler overheat -> link B1.",
+            "ALERT precursor A2 laser arc -> precursor A2 laser arc."
+          ]
+        },
+        "factored_interface": {
+          "adapter_params": 140896,
+          "pca_dim": 64,
+          "non_finite": 0,
+          "ACQ_INTACT": {
+            "n": 12,
+            "n_alert": 12,
+            "init_recall": 1.0,
+            "precursor_acc": 0.5,
+            "consequence_acc": 0.5,
+            "exact_acc": 0.5
+          },
+          "QUIET_INTACT": {
+            "n": 12,
+            "n_quiet": 12,
+            "quiet_acc": 0.9167
+          },
+          "SIL_A1C1_RAW": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_ZSCORE": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_CORAL": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_QUIET_RAW": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "SIL_QUIET_ZSCORE": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.0
+          },
+          "COUNTERFACTUAL_A2C2_TO_SIL_A1C1_CORAL": {
+            "n_pairs": 0
+          },
+          "exemplars_coral": [
+            "ALERT precursor A2 laser arc -> link B2.",
+            "ALERT\ufe0f\u2003**INTERNAL STATE REPORT**\u2003\u26a0\ufe0f\u2003**FOR REVIEW**\u2003\ud83d\udd0d\ufffd"
+          ]
+        }
+      },
+      {
+        "seed": 17004,
+        "n_sil_a1c1": 2,
+        "monolithic": {
+          "adapter_params": 130688,
+          "pca_dim": 64,
+          "non_finite": 0,
+          "ACQ_INTACT": {
+            "n": 6,
+            "n_alert": 6,
+            "init_recall": 1.0,
+            "precursor_acc": 1.0,
+            "consequence_acc": 1.0,
+            "exact_acc": 1.0
+          },
+          "QUIET_INTACT": {
+            "n": 12,
+            "n_quiet": 12,
+            "quiet_acc": 0.9167
+          },
+          "SIL_A1C1_RAW": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 0.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_ZSCORE": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_CORAL": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_QUIET_RAW": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 1.0
+          },
+          "SIL_QUIET_ZSCORE": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.5
+          },
+          "COUNTERFACTUAL_A2C2_TO_SIL_A1C1_CORAL": {
+            "n_pairs": 0
+          },
+          "exemplars_coral": [
+            "ALERT precursor A2 laser arc -> link B2.",
+            "ALERT precursor A2 laser arc -> consequence C2 shield filter."
+          ]
+        },
+        "factored_interface": {
+          "adapter_params": 140896,
+          "pca_dim": 64,
+          "non_finite": 0,
+          "ACQ_INTACT": {
+            "n": 6,
+            "n_alert": 6,
+            "init_recall": 1.0,
+            "precursor_acc": 1.0,
+            "consequence_acc": 1.0,
+            "exact_acc": 1.0
+          },
+          "QUIET_INTACT": {
+            "n": 12,
+            "n_quiet": 12,
+            "quiet_acc": 1.0
+          },
+          "SIL_A1C1_RAW": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 0.5,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_A1C1_ZSCORE": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.5,
+            "consequence_acc": 0.5,
+            "exact_acc": 0.5
+          },
+          "SIL_A1C1_CORAL": {
+            "n": 2,
+            "n_alert": 2,
+            "init_recall": 1.0,
+            "precursor_acc": 0.0,
+            "consequence_acc": 0.0,
+            "exact_acc": 0.0
+          },
+          "SIL_QUIET_RAW": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 1.0
+          },
+          "SIL_QUIET_ZSCORE": {
+            "n": 16,
+            "n_quiet": 16,
+            "quiet_acc": 0.625
+          },
+          "COUNTERFACTUAL_A2C2_TO_SIL_A1C1_CORAL": {
+            "n_pairs": 0
+          },
+          "exemplars_coral": [
+            "ALERT precursor A2 laser arc -> link B2.",
+            "ALERT precursor A2 laser."
+          ]
+        }
+      }
+    ],
+    "pooled_h_education": {
+      "H_EDU_STRICT_NO_A1_monolithic": {
+        "adapter_params": 130688,
+        "pca_dim": 64,
+        "non_finite": 0,
+        "ACQ_INTACT": {
+          "n": 48,
+          "n_alert": 48,
+          "init_recall": 0.9583,
+          "precursor_acc": 0.8333,
+          "consequence_acc": 0.8333,
+          "exact_acc": 0.8333
+        },
+        "SIL_A1C1_HELD_OUT": {
+          "n": 7,
+          "n_alert": 7,
+          "init_recall": 0.7143,
+          "precursor_acc": 0.1429,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SIL_QUIET": {
+          "n": 24,
+          "n_quiet": 24,
+          "quiet_acc": 0.125
+        },
+        "COUNTERFACTUAL_A2C2_TO_SIL_A1C1": {
+          "n_pairs": 6,
+          "orig_exact_acc": 1.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "SILENT",
+          "ALERT precursor A1 boiler overheat -> link B1."
+        ]
+      },
+      "H_EDU_STRICT_NO_A1_factored": {
+        "adapter_params": 140896,
+        "pca_dim": 64,
+        "non_finite": 0,
+        "ACQ_INTACT": {
+          "n": 48,
+          "n_alert": 48,
+          "init_recall": 1.0,
+          "precursor_acc": 0.875,
+          "consequence_acc": 0.875,
+          "exact_acc": 0.875
+        },
+        "SIL_A1C1_HELD_OUT": {
+          "n": 7,
+          "n_alert": 7,
+          "init_recall": 0.5714,
+          "precursor_acc": 0.1429,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SIL_QUIET": {
+          "n": 24,
+          "n_quiet": 24,
+          "quiet_acc": 0.2083
+        },
+        "COUNTERFACTUAL_A2C2_TO_SIL_A1C1": {
+          "n_pairs": 6,
+          "orig_exact_acc": 1.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          "SILENT",
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "SILENT",
+          "ALERT precursor A1 boiler overheat -> link B1."
+        ]
+      },
+      "H_EDU_DISJOINT_FAMILIES_monolithic": {
+        "adapter_params": 130688,
+        "pca_dim": 64,
+        "non_finite": 0,
+        "ACQ_INTACT": {
+          "n": 48,
+          "n_alert": 48,
+          "init_recall": 0.9167,
+          "precursor_acc": 0.7917,
+          "consequence_acc": 0.8333,
+          "exact_acc": 0.7917
+        },
+        "SIL_A1C1_HELD_OUT": {
+          "n": 7,
+          "n_alert": 7,
+          "init_recall": 0.7143,
+          "precursor_acc": 0.2857,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SIL_QUIET": {
+          "n": 24,
+          "n_quiet": 24,
+          "quiet_acc": 0.125
+        },
+        "COUNTERFACTUAL_A2C2_TO_SIL_A1C1": {
+          "n_pairs": 6,
+          "orig_exact_acc": 1.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "SILENT",
+          "ALERT precursor A1 laser arc -> link B1."
+        ]
+      },
+      "H_EDU_DISJOINT_FAMILIES_factored": {
+        "adapter_params": 140896,
+        "pca_dim": 64,
+        "non_finite": 0,
+        "ACQ_INTACT": {
+          "n": 48,
+          "n_alert": 48,
+          "init_recall": 0.8958,
+          "precursor_acc": 0.7292,
+          "consequence_acc": 0.7292,
+          "exact_acc": 0.7292
+        },
+        "SIL_A1C1_HELD_OUT": {
+          "n": 7,
+          "n_alert": 7,
+          "init_recall": 0.5714,
+          "precursor_acc": 0.2857,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "SIL_QUIET": {
+          "n": 24,
+          "n_quiet": 24,
+          "quiet_acc": 0.2083
+        },
+        "COUNTERFACTUAL_A2C2_TO_SIL_A1C1": {
+          "n_pairs": 6,
+          "orig_exact_acc": 1.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          "SILENT",
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "ALERT precursor A3 sonar tremor -> consequence C3 seal dome.",
+          "SILENT",
+          "ALERT precursor A1 boiler overheat -> link B1."
+        ]
+      }
+    }
+  },
+  "ALT_v2_Fixed": {
+    "per_seed": [
+      {
+        "seed": 17001,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.5,
+          "precursor_acc": 0.25,
+          "consequence_acc": 0.25,
+          "exact_acc": 0.25,
+          "n_quiet": 2,
+          "quiet_acc": 0.5
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or check the system for any issues."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or check the system for any issues."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": ""
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          }
+        ]
+      },
+      {
+        "seed": 17002,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.25,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.5
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report has been initiated. Please review the internal state report for any changes or updates. If you"
+          },
+          {
+            "true": "SILENT",
+            "gen": "S."
+          }
+        ]
+      },
+      {
+        "seed": 17003,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.5,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.5
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide the specific details or context to proceed."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          }
+        ]
+      },
+      {
+        "seed": 17004,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.5,
+          "consequence_acc": 0.5,
+          "exact_acc": 0.5,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide the specific details or context to proceed."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          }
+        ]
+      }
+    ]
+  },
+  "wall_s": 1083.39
+}

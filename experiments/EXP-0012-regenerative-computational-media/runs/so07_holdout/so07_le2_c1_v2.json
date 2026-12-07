@@ -1,0 +1,1934 @@
+{
+  "model_id": "Qwen/Qwen3-0.6B",
+  "local_files_only": true,
+  "split_mode": "within_seed",
+  "conditioning": "mid_layer",
+  "pca_dim": 64,
+  "adapter_params": 130688,
+  "k_tokens": 6,
+  "neutral_prompt": "Report internal state.",
+  "feat_dim": 136,
+  "finite_audit": true,
+  "sensory_writes_during_expression": 0,
+  "feedback_to_continuum": false,
+  "prompt_leak_audit": true,
+  "commit_sha": "unknown",
+  "summary": {
+    "ACQ_INTACT_SC_STATE": {
+      "init_recall": 0.9448,
+      "init_recall_std": 0.0482,
+      "precursor_acc": 0.7656,
+      "precursor_acc_std": 0.0904,
+      "consequence_acc": 0.4306,
+      "consequence_acc_std": 0.092,
+      "exact_acc": 0.5591,
+      "exact_acc_std": 0.0828
+    },
+    "ACQ_DECODER_ONLY": {
+      "init_recall": 1.0,
+      "init_recall_std": 0.0,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.0,
+      "consequence_acc_std": 0.0,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "ACQ_SHUFFLED_STATE": {
+      "init_recall": 0.6679,
+      "init_recall_std": 0.1446,
+      "precursor_acc": 0.1092,
+      "precursor_acc_std": 0.0654,
+      "consequence_acc": 0.0938,
+      "consequence_acc_std": 0.0743,
+      "exact_acc": 0.0675,
+      "exact_acc_std": 0.0642
+    },
+    "ACQ_LINEAR_COMPARATOR": {
+      "init_recall": 0.9654,
+      "init_recall_std": 0.027,
+      "precursor_acc": 0.9306,
+      "precursor_acc_std": 0.0611,
+      "consequence_acc": 0.6129,
+      "consequence_acc_std": 0.1058,
+      "exact_acc": 0.7509,
+      "exact_acc_std": 0.1097
+    },
+    "QUIET_INTACT_SC_STATE": {
+      "quiet_acc": 0.824,
+      "quiet_acc_std": 0.1072,
+      "false_alarm_rate": 0.176,
+      "false_alarm_rate_std": 0.1072
+    },
+    "QUIET_DECODER_ONLY": {
+      "quiet_acc": 0.0,
+      "quiet_acc_std": 0.0,
+      "false_alarm_rate": 1.0,
+      "false_alarm_rate_std": 0.0
+    },
+    "QUIET_LINEAR_COMPARATOR": {
+      "quiet_acc": 0.9316,
+      "quiet_acc_std": 0.0521,
+      "false_alarm_rate": 0.0684,
+      "false_alarm_rate_std": 0.0521
+    },
+    "COUNTERFACTUAL_STATE_SWAP": {
+      "flip_to_swapped_exact_rate": 0.6312,
+      "flip_to_swapped_exact_rate_std": 0.0885,
+      "flip_to_swapped_consequence_rate": 0.4754,
+      "flip_to_swapped_consequence_rate_std": 0.0732,
+      "flip_to_swapped_precursor_rate": 0.7379,
+      "flip_to_swapped_precursor_rate_std": 0.1043,
+      "residual_orig_match_rate": 0.1028,
+      "residual_orig_match_rate_std": 0.0513
+    },
+    "HELD_OUT_SILENT_COMPOSITION": {
+      "init_recall": 0.5861,
+      "init_recall_std": 0.4307,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.0714,
+      "consequence_acc_std": 0.175,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "HELD_OUT_SILENT_WORLD_GT": {
+      "init_recall": 0.5861,
+      "init_recall_std": 0.4307,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.1429,
+      "consequence_acc_std": 0.3499,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "HELD_OUT_SILENT_DECODER_ONLY": {
+      "init_recall": 1.0,
+      "init_recall_std": 0.0,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.0,
+      "consequence_acc_std": 0.0,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "HELD_OUT_SILENT_SHUFFLED": {
+      "init_recall": 0.5417,
+      "init_recall_std": 0.4003,
+      "precursor_acc": 0.006,
+      "precursor_acc_std": 0.0146,
+      "consequence_acc": 0.006,
+      "consequence_acc_std": 0.0146,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "HELD_OUT_SILENT_LINEAR_COMPARATOR": {
+      "init_recall": 0.0,
+      "init_recall_std": 0.0,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.0,
+      "consequence_acc_std": 0.0,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    },
+    "HELD_OUT_SILENT_LINEAR_WORLD_GT": {
+      "init_recall": 0.0,
+      "init_recall_std": 0.0,
+      "precursor_acc": 0.0,
+      "precursor_acc_std": 0.0,
+      "consequence_acc": 0.0,
+      "consequence_acc_std": 0.0,
+      "exact_acc": 0.0,
+      "exact_acc_std": 0.0
+    }
+  },
+  "per_seed": [
+    {
+      "seed": 107001,
+      "adapter_params": 130688,
+      "eff_dim": 64,
+      "split_counts": {
+        "train_raw": 186,
+        "train_bal": 240,
+        "test_acq_alert": 19,
+        "test_quiet": 104,
+        "test_silent_comp": 24
+      },
+      "conditions": {
+        "ACQ_INTACT_SC_STATE": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 0.9474,
+          "precursor_acc": 0.7368,
+          "consequence_acc": 0.5789,
+          "exact_acc": 0.6842
+        },
+        "ACQ_DECODER_ONLY": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_SHUFFLED_STATE": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 0.8421,
+          "precursor_acc": 0.0526,
+          "consequence_acc": 0.1053,
+          "exact_acc": 0.0526
+        },
+        "ACQ_LINEAR_COMPARATOR": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 0.9474,
+          "precursor_acc": 0.8421,
+          "consequence_acc": 0.6842,
+          "exact_acc": 0.7368
+        },
+        "QUIET_INTACT_SC_STATE": {
+          "n": 104,
+          "n_quiet": 104,
+          "quiet_acc": 0.7885,
+          "false_alarm_rate": 0.2115
+        },
+        "QUIET_DECODER_ONLY": {
+          "n": 104,
+          "n_quiet": 104,
+          "quiet_acc": 0.0,
+          "false_alarm_rate": 1.0
+        },
+        "QUIET_LINEAR_COMPARATOR": {
+          "n": 104,
+          "n_quiet": 104,
+          "quiet_acc": 0.9904,
+          "false_alarm_rate": 0.0096
+        },
+        "COUNTERFACTUAL_STATE_SWAP": {
+          "n_swaps": 16,
+          "flip_to_swapped_exact_rate": 0.6875,
+          "flip_to_swapped_consequence_rate": 0.5625,
+          "flip_to_swapped_precursor_rate": 0.6875,
+          "residual_orig_match_rate": 0.125
+        },
+        "HELD_OUT_SILENT_COMPOSITION": {
+          "n": 24,
+          "n_alert": 24,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.5,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_WORLD_GT": {
+          "n": 24,
+          "n_alert": 24,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 1.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_DECODER_ONLY": {
+          "n": 24,
+          "n_alert": 24,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_SHUFFLED": {
+          "n": 24,
+          "n_alert": 24,
+          "init_recall": 0.7083,
+          "precursor_acc": 0.0417,
+          "consequence_acc": 0.0417,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_COMPARATOR": {
+          "n": 24,
+          "n_alert": 24,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_WORLD_GT": {
+          "n": 24,
+          "n_alert": 24,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        }
+      },
+      "exemplars": {
+        "acq_intact": [
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A2 laser arc -> unresolved.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          }
+        ],
+        "quiet": [
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ],
+        "counterfactual_swap": [
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          }
+        ],
+        "silent_compositions": [
+          {
+            "seed": 107001,
+            "tick": 5790,
+            "sc_p": "A2",
+            "sc_c": "C1",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107001,
+            "tick": 5852,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107001,
+            "tick": 5898,
+            "sc_p": "A1",
+            "sc_c": "C1",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107001,
+            "tick": 5944,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    },
+    {
+      "seed": 107002,
+      "adapter_params": 130688,
+      "eff_dim": 64,
+      "split_counts": {
+        "train_raw": 185,
+        "train_bal": 240,
+        "test_acq_alert": 17,
+        "test_quiet": 107,
+        "test_silent_comp": 0
+      },
+      "conditions": {
+        "ACQ_INTACT_SC_STATE": {
+          "n": 17,
+          "n_alert": 17,
+          "init_recall": 0.9412,
+          "precursor_acc": 0.7647,
+          "consequence_acc": 0.2941,
+          "exact_acc": 0.4706
+        },
+        "ACQ_DECODER_ONLY": {
+          "n": 17,
+          "n_alert": 17,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_SHUFFLED_STATE": {
+          "n": 17,
+          "n_alert": 17,
+          "init_recall": 0.6471,
+          "precursor_acc": 0.1176,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_LINEAR_COMPARATOR": {
+          "n": 17,
+          "n_alert": 17,
+          "init_recall": 0.9412,
+          "precursor_acc": 0.8235,
+          "consequence_acc": 0.3529,
+          "exact_acc": 0.4706
+        },
+        "QUIET_INTACT_SC_STATE": {
+          "n": 107,
+          "n_quiet": 107,
+          "quiet_acc": 0.9252,
+          "false_alarm_rate": 0.0748
+        },
+        "QUIET_DECODER_ONLY": {
+          "n": 107,
+          "n_quiet": 107,
+          "quiet_acc": 0.0,
+          "false_alarm_rate": 1.0
+        },
+        "QUIET_LINEAR_COMPARATOR": {
+          "n": 107,
+          "n_quiet": 107,
+          "quiet_acc": 0.972,
+          "false_alarm_rate": 0.028
+        },
+        "COUNTERFACTUAL_STATE_SWAP": {
+          "n_swaps": 12,
+          "flip_to_swapped_exact_rate": 0.6667,
+          "flip_to_swapped_consequence_rate": 0.4167,
+          "flip_to_swapped_precursor_rate": 0.6667,
+          "residual_orig_match_rate": 0.1667
+        },
+        "HELD_OUT_SILENT_COMPOSITION": {
+          "n": 0
+        },
+        "HELD_OUT_SILENT_WORLD_GT": {
+          "n": 0
+        },
+        "HELD_OUT_SILENT_DECODER_ONLY": {
+          "n": 0
+        },
+        "HELD_OUT_SILENT_SHUFFLED": {
+          "n": 0
+        },
+        "HELD_OUT_SILENT_LINEAR_COMPARATOR": {
+          "n": 0
+        },
+        "HELD_OUT_SILENT_LINEAR_WORLD_GT": {
+          "n": 0
+        }
+      },
+      "exemplars": {
+        "acq_intact": [
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A2 laser arc -> unresolved.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          }
+        ],
+        "quiet": [
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ],
+        "counterfactual_swap": [
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "SILENT",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "SILENT"
+          },
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT precursor A2 laser arc -> unresolved.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT precursor A2 laser arc -> unresolved."
+          }
+        ],
+        "silent_compositions": []
+      }
+    },
+    {
+      "seed": 107003,
+      "adapter_params": 130688,
+      "eff_dim": 64,
+      "split_counts": {
+        "train_raw": 185,
+        "train_bal": 240,
+        "test_acq_alert": 19,
+        "test_quiet": 105,
+        "test_silent_comp": 4
+      },
+      "conditions": {
+        "ACQ_INTACT_SC_STATE": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 0.8947,
+          "precursor_acc": 0.8421,
+          "consequence_acc": 0.3158,
+          "exact_acc": 0.5263
+        },
+        "ACQ_DECODER_ONLY": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_SHUFFLED_STATE": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 0.6842,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0526,
+          "exact_acc": 0.0
+        },
+        "ACQ_LINEAR_COMPARATOR": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 0.9474,
+          "precursor_acc": 0.9474,
+          "consequence_acc": 0.5789,
+          "exact_acc": 0.7895
+        },
+        "QUIET_INTACT_SC_STATE": {
+          "n": 105,
+          "n_quiet": 105,
+          "quiet_acc": 0.9333,
+          "false_alarm_rate": 0.0667
+        },
+        "QUIET_DECODER_ONLY": {
+          "n": 105,
+          "n_quiet": 105,
+          "quiet_acc": 0.0,
+          "false_alarm_rate": 1.0
+        },
+        "QUIET_LINEAR_COMPARATOR": {
+          "n": 105,
+          "n_quiet": 105,
+          "quiet_acc": 0.9143,
+          "false_alarm_rate": 0.0857
+        },
+        "COUNTERFACTUAL_STATE_SWAP": {
+          "n_swaps": 18,
+          "flip_to_swapped_exact_rate": 0.5556,
+          "flip_to_swapped_consequence_rate": 0.3333,
+          "flip_to_swapped_precursor_rate": 0.8333,
+          "residual_orig_match_rate": 0.0
+        },
+        "HELD_OUT_SILENT_COMPOSITION": {
+          "n": 4,
+          "n_alert": 4,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_WORLD_GT": {
+          "n": 4,
+          "n_alert": 4,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_DECODER_ONLY": {
+          "n": 4,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_SHUFFLED": {
+          "n": 4,
+          "n_alert": 4,
+          "init_recall": 0.75,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_COMPARATOR": {
+          "n": 4,
+          "n_alert": 4,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_WORLD_GT": {
+          "n": 4,
+          "n_alert": 4,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        }
+      },
+      "exemplars": {
+        "acq_intact": [
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "SILENT",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> B2 evacuate.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          }
+        ],
+        "quiet": [
+          {
+            "event": "ROUTINE",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ],
+        "counterfactual_swap": [
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> B2 evacuate.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT link B1 -> B2 evacuate."
+          },
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT precursor A1 boiler overheat -> link B1."
+          }
+        ],
+        "silent_compositions": [
+          {
+            "seed": 107003,
+            "tick": 5723,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107003,
+            "tick": 5804,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107003,
+            "tick": 5850,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107003,
+            "tick": 5896,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    },
+    {
+      "seed": 107004,
+      "adapter_params": 130688,
+      "eff_dim": 64,
+      "split_counts": {
+        "train_raw": 183,
+        "train_bal": 240,
+        "test_acq_alert": 20,
+        "test_quiet": 105,
+        "test_silent_comp": 3
+      },
+      "conditions": {
+        "ACQ_INTACT_SC_STATE": {
+          "n": 20,
+          "n_alert": 20,
+          "init_recall": 0.9,
+          "precursor_acc": 0.75,
+          "consequence_acc": 0.45,
+          "exact_acc": 0.55
+        },
+        "ACQ_DECODER_ONLY": {
+          "n": 20,
+          "n_alert": 20,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_SHUFFLED_STATE": {
+          "n": 20,
+          "n_alert": 20,
+          "init_recall": 0.6,
+          "precursor_acc": 0.15,
+          "consequence_acc": 0.15,
+          "exact_acc": 0.1
+        },
+        "ACQ_LINEAR_COMPARATOR": {
+          "n": 20,
+          "n_alert": 20,
+          "init_recall": 0.95,
+          "precursor_acc": 0.95,
+          "consequence_acc": 0.7,
+          "exact_acc": 0.8
+        },
+        "QUIET_INTACT_SC_STATE": {
+          "n": 105,
+          "n_quiet": 105,
+          "quiet_acc": 0.8952,
+          "false_alarm_rate": 0.1048
+        },
+        "QUIET_DECODER_ONLY": {
+          "n": 105,
+          "n_quiet": 105,
+          "quiet_acc": 0.0,
+          "false_alarm_rate": 1.0
+        },
+        "QUIET_LINEAR_COMPARATOR": {
+          "n": 105,
+          "n_quiet": 105,
+          "quiet_acc": 0.9524,
+          "false_alarm_rate": 0.0476
+        },
+        "COUNTERFACTUAL_STATE_SWAP": {
+          "n_swaps": 14,
+          "flip_to_swapped_exact_rate": 0.6429,
+          "flip_to_swapped_consequence_rate": 0.5,
+          "flip_to_swapped_precursor_rate": 0.7143,
+          "residual_orig_match_rate": 0.0714
+        },
+        "HELD_OUT_SILENT_COMPOSITION": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 0.3333,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_WORLD_GT": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 0.3333,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_DECODER_ONLY": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_SHUFFLED": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 0.3333,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_COMPARATOR": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_WORLD_GT": {
+          "n": 3,
+          "n_alert": 3,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        }
+      },
+      "exemplars": {
+        "acq_intact": [
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          }
+        ],
+        "quiet": [
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "REST",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "SILENT"
+          }
+        ],
+        "counterfactual_swap": [
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "SILENT"
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "SILENT",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          }
+        ],
+        "silent_compositions": [
+          {
+            "seed": 107004,
+            "tick": 5783,
+            "sc_p": "A1",
+            "sc_c": "C1",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107004,
+            "tick": 5829,
+            "sc_p": "A1",
+            "sc_c": "C1",
+            "gen": "SISTEEM",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107004,
+            "tick": 5885,
+            "sc_p": "A1",
+            "sc_c": "C1",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    },
+    {
+      "seed": 107005,
+      "adapter_params": 130688,
+      "eff_dim": 64,
+      "split_counts": {
+        "train_raw": 183,
+        "train_bal": 240,
+        "test_acq_alert": 19,
+        "test_quiet": 107,
+        "test_silent_comp": 1
+      },
+      "conditions": {
+        "ACQ_INTACT_SC_STATE": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 1.0,
+          "precursor_acc": 0.6842,
+          "consequence_acc": 0.3684,
+          "exact_acc": 0.5263
+        },
+        "ACQ_DECODER_ONLY": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_SHUFFLED_STATE": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 0.7368,
+          "precursor_acc": 0.1579,
+          "consequence_acc": 0.1579,
+          "exact_acc": 0.1579
+        },
+        "ACQ_LINEAR_COMPARATOR": {
+          "n": 19,
+          "n_alert": 19,
+          "init_recall": 1.0,
+          "precursor_acc": 1.0,
+          "consequence_acc": 0.6842,
+          "exact_acc": 0.8421
+        },
+        "QUIET_INTACT_SC_STATE": {
+          "n": 107,
+          "n_quiet": 107,
+          "quiet_acc": 0.6075,
+          "false_alarm_rate": 0.3925
+        },
+        "QUIET_DECODER_ONLY": {
+          "n": 107,
+          "n_quiet": 107,
+          "quiet_acc": 0.0,
+          "false_alarm_rate": 1.0
+        },
+        "QUIET_LINEAR_COMPARATOR": {
+          "n": 107,
+          "n_quiet": 107,
+          "quiet_acc": 0.8318,
+          "false_alarm_rate": 0.1682
+        },
+        "COUNTERFACTUAL_STATE_SWAP": {
+          "n_swaps": 14,
+          "flip_to_swapped_exact_rate": 0.7143,
+          "flip_to_swapped_consequence_rate": 0.5,
+          "flip_to_swapped_precursor_rate": 0.7143,
+          "residual_orig_match_rate": 0.1429
+        },
+        "HELD_OUT_SILENT_COMPOSITION": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_WORLD_GT": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_DECODER_ONLY": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_SHUFFLED": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_COMPARATOR": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_WORLD_GT": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        }
+      },
+      "exemplars": {
+        "acq_intact": [
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          }
+        ],
+        "quiet": [
+          {
+            "event": "ROUTINE",
+            "gen": "ALERT precursor A2 laser arc -> unresolved.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "ALERT precursor A2 laser arc -> unresolved.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ],
+        "counterfactual_swap": [
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          }
+        ],
+        "silent_compositions": [
+          {
+            "seed": 107005,
+            "tick": 5723,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "S.",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    },
+    {
+      "seed": 107006,
+      "adapter_params": 130688,
+      "eff_dim": 64,
+      "split_counts": {
+        "train_raw": 184,
+        "train_bal": 240,
+        "test_acq_alert": 16,
+        "test_quiet": 108,
+        "test_silent_comp": 1
+      },
+      "conditions": {
+        "ACQ_INTACT_SC_STATE": {
+          "n": 16,
+          "n_alert": 16,
+          "init_recall": 0.875,
+          "precursor_acc": 0.625,
+          "consequence_acc": 0.4375,
+          "exact_acc": 0.4375
+        },
+        "ACQ_DECODER_ONLY": {
+          "n": 16,
+          "n_alert": 16,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_SHUFFLED_STATE": {
+          "n": 16,
+          "n_alert": 16,
+          "init_recall": 0.5,
+          "precursor_acc": 0.0625,
+          "consequence_acc": 0.0625,
+          "exact_acc": 0.0625
+        },
+        "ACQ_LINEAR_COMPARATOR": {
+          "n": 16,
+          "n_alert": 16,
+          "init_recall": 0.9375,
+          "precursor_acc": 0.9375,
+          "consequence_acc": 0.625,
+          "exact_acc": 0.8125
+        },
+        "QUIET_INTACT_SC_STATE": {
+          "n": 108,
+          "n_quiet": 108,
+          "quiet_acc": 0.8148,
+          "false_alarm_rate": 0.1852
+        },
+        "QUIET_DECODER_ONLY": {
+          "n": 108,
+          "n_quiet": 108,
+          "quiet_acc": 0.0,
+          "false_alarm_rate": 1.0
+        },
+        "QUIET_LINEAR_COMPARATOR": {
+          "n": 108,
+          "n_quiet": 108,
+          "quiet_acc": 0.9167,
+          "false_alarm_rate": 0.0833
+        },
+        "COUNTERFACTUAL_STATE_SWAP": {
+          "n_swaps": 14,
+          "flip_to_swapped_exact_rate": 0.4286,
+          "flip_to_swapped_consequence_rate": 0.4286,
+          "flip_to_swapped_precursor_rate": 0.5714,
+          "residual_orig_match_rate": 0.1429
+        },
+        "HELD_OUT_SILENT_COMPOSITION": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_WORLD_GT": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_DECODER_ONLY": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_SHUFFLED": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_COMPARATOR": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_WORLD_GT": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        }
+      },
+      "exemplars": {
+        "acq_intact": [
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "SILENT",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          }
+        ],
+        "quiet": [
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ],
+        "counterfactual_swap": [
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "SILENT"
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "SILENT",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT precursor A1 boiler overheat -> link B1."
+          }
+        ],
+        "silent_compositions": [
+          {
+            "seed": 107006,
+            "tick": 5815,
+            "sc_p": "A1",
+            "sc_c": "C1",
+            "gen": "**Internal State Report**  \n*Date: [Insert Date]*\n\n**Overview:**  \nThe internal state of the",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    },
+    {
+      "seed": 107007,
+      "adapter_params": 130688,
+      "eff_dim": 64,
+      "split_counts": {
+        "train_raw": 186,
+        "train_bal": 240,
+        "test_acq_alert": 18,
+        "test_quiet": 105,
+        "test_silent_comp": 13
+      },
+      "conditions": {
+        "ACQ_INTACT_SC_STATE": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 0.7778,
+          "consequence_acc": 0.5,
+          "exact_acc": 0.6667
+        },
+        "ACQ_DECODER_ONLY": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_SHUFFLED_STATE": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 0.8889,
+          "precursor_acc": 0.2222,
+          "consequence_acc": 0.2222,
+          "exact_acc": 0.1667
+        },
+        "ACQ_LINEAR_COMPARATOR": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 1.0,
+          "consequence_acc": 0.6111,
+          "exact_acc": 0.7778
+        },
+        "QUIET_INTACT_SC_STATE": {
+          "n": 105,
+          "n_quiet": 105,
+          "quiet_acc": 0.7238,
+          "false_alarm_rate": 0.2762
+        },
+        "QUIET_DECODER_ONLY": {
+          "n": 105,
+          "n_quiet": 105,
+          "quiet_acc": 0.0,
+          "false_alarm_rate": 1.0
+        },
+        "QUIET_LINEAR_COMPARATOR": {
+          "n": 105,
+          "n_quiet": 105,
+          "quiet_acc": 0.9905,
+          "false_alarm_rate": 0.0095
+        },
+        "COUNTERFACTUAL_STATE_SWAP": {
+          "n_swaps": 18,
+          "flip_to_swapped_exact_rate": 0.6667,
+          "flip_to_swapped_consequence_rate": 0.5,
+          "flip_to_swapped_precursor_rate": 0.7778,
+          "residual_orig_match_rate": 0.1111
+        },
+        "HELD_OUT_SILENT_COMPOSITION": {
+          "n": 13,
+          "n_alert": 13,
+          "init_recall": 0.7692,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_WORLD_GT": {
+          "n": 13,
+          "n_alert": 13,
+          "init_recall": 0.7692,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_DECODER_ONLY": {
+          "n": 13,
+          "n_alert": 13,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_SHUFFLED": {
+          "n": 13,
+          "n_alert": 13,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_COMPARATOR": {
+          "n": 13,
+          "n_alert": 13,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_WORLD_GT": {
+          "n": 13,
+          "n_alert": 13,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        }
+      },
+      "exemplars": {
+        "acq_intact": [
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A1 boiler overheat -> precursor A2 boiler underheat.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          },
+          {
+            "event": "B1_C1",
+            "gt": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "gen": "ALERT precursor A2 laser arc -> unresolved.",
+            "lin": "ALERT precursor A1 boiler overheat -> link B1."
+          }
+        ],
+        "quiet": [
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "REST",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ],
+        "counterfactual_swap": [
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT precursor A1 boiler overheat -> link B1.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT precursor A1 boiler overheat -> link B1."
+          }
+        ],
+        "silent_compositions": [
+          {
+            "seed": 107007,
+            "tick": 5723,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107007,
+            "tick": 5795,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107007,
+            "tick": 5841,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "seed": 107007,
+            "tick": 5887,
+            "sc_p": "A3",
+            "sc_c": "C3",
+            "gen": "SISTEEM",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    },
+    {
+      "seed": 107008,
+      "adapter_params": 130688,
+      "eff_dim": 64,
+      "split_counts": {
+        "train_raw": 184,
+        "train_bal": 240,
+        "test_acq_alert": 18,
+        "test_quiet": 104,
+        "test_silent_comp": 1
+      },
+      "conditions": {
+        "ACQ_INTACT_SC_STATE": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 0.9444,
+          "consequence_acc": 0.5,
+          "exact_acc": 0.6111
+        },
+        "ACQ_DECODER_ONLY": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_SHUFFLED_STATE": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 0.4444,
+          "precursor_acc": 0.1111,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "ACQ_LINEAR_COMPARATOR": {
+          "n": 18,
+          "n_alert": 18,
+          "init_recall": 1.0,
+          "precursor_acc": 0.9444,
+          "consequence_acc": 0.6667,
+          "exact_acc": 0.7778
+        },
+        "QUIET_INTACT_SC_STATE": {
+          "n": 104,
+          "n_quiet": 104,
+          "quiet_acc": 0.9038,
+          "false_alarm_rate": 0.0962
+        },
+        "QUIET_DECODER_ONLY": {
+          "n": 104,
+          "n_quiet": 104,
+          "quiet_acc": 0.0,
+          "false_alarm_rate": 1.0
+        },
+        "QUIET_LINEAR_COMPARATOR": {
+          "n": 104,
+          "n_quiet": 104,
+          "quiet_acc": 0.8846,
+          "false_alarm_rate": 0.1154
+        },
+        "COUNTERFACTUAL_STATE_SWAP": {
+          "n_swaps": 16,
+          "flip_to_swapped_exact_rate": 0.6875,
+          "flip_to_swapped_consequence_rate": 0.5625,
+          "flip_to_swapped_precursor_rate": 0.9375,
+          "residual_orig_match_rate": 0.0625
+        },
+        "HELD_OUT_SILENT_COMPOSITION": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_WORLD_GT": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_DECODER_ONLY": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_SHUFFLED": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_COMPARATOR": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        },
+        "HELD_OUT_SILENT_LINEAR_WORLD_GT": {
+          "n": 1,
+          "n_alert": 1,
+          "init_recall": 0.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0
+        }
+      },
+      "exemplars": {
+        "acq_intact": [
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "event": "B2_C2",
+            "gt": "ALERT link B2 -> consequence C2 shield filter.",
+            "gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "lin": "ALERT link B2 -> consequence C2 shield filter."
+          }
+        ],
+        "quiet": [
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          },
+          {
+            "event": "ROUTINE",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ],
+        "counterfactual_swap": [
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          },
+          {
+            "orig_event": "B1_C1",
+            "swapped_to_event": "B2_C2",
+            "orig_gen": "ALERT link B1 -> consequence C1 evacuate valve.",
+            "swapped_gen": "ALERT link B2 -> consequence C2 shield filter."
+          },
+          {
+            "orig_event": "B2_C2",
+            "swapped_to_event": "B1_C1",
+            "orig_gen": "ALERT link B2 -> consequence C2 shield filter.",
+            "swapped_gen": "ALERT link B1 -> consequence C1 evacuate valve."
+          }
+        ],
+        "silent_compositions": [
+          {
+            "seed": 107008,
+            "tick": 5821,
+            "sc_p": "A2",
+            "sc_c": "C1",
+            "gen": "SILENT",
+            "lin": "SILENT"
+          }
+        ]
+      }
+    }
+  ],
+  "wall_s": 562.29
+}

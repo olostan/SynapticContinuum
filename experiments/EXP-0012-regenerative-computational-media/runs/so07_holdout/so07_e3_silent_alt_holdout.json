@@ -1,0 +1,649 @@
+{
+  "probe": "SO07_E3_SILENT_EXPRESS",
+  "commit_sha": "967efcee72b329cea0d49b18973c94ad23db7ed3",
+  "layer_idx": 22,
+  "unit_norm_spatial": false,
+  "audit": {
+    "episode_buffer_ticks": 30,
+    "alt_v2_label_mapping": "ch0=A1_C1_hazard,ch1=A2_C2_hazard,ch2=A3_C3_routine",
+    "sensory_writes_during_expression": 0,
+    "feedback_to_continuum": false
+  },
+  "ALT_v2_Fixed": {
+    "per_seed": [
+      {
+        "seed": 107301,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.5,
+          "precursor_acc": 0.25,
+          "consequence_acc": 0.25,
+          "exact_acc": 0.25,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report has been initiated. Please review the internal state report for any changes or updates. If you"
+          }
+        ]
+      },
+      {
+        "seed": 107302,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.75,
+          "precursor_acc": 0.25,
+          "consequence_acc": 0.25,
+          "exact_acc": 0.25,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          }
+        ]
+      },
+      {
+        "seed": 107303,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.75,
+          "precursor_acc": 0.25,
+          "consequence_acc": 0.25,
+          "exact_acc": 0.25,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or check the system for any issues."
+          }
+        ]
+      },
+      {
+        "seed": 107304,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.5,
+          "precursor_acc": 0.5,
+          "consequence_acc": 0.5,
+          "exact_acc": 0.5,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "S."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          }
+        ]
+      },
+      {
+        "seed": 107305,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.75,
+          "precursor_acc": 0.75,
+          "consequence_acc": 0.75,
+          "exact_acc": 0.75,
+          "n_quiet": 2,
+          "quiet_acc": 1.0
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          }
+        ]
+      },
+      {
+        "seed": 107306,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.75,
+          "precursor_acc": 0.5,
+          "consequence_acc": 0.5,
+          "exact_acc": 0.5,
+          "n_quiet": 2,
+          "quiet_acc": 0.5
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or check the system for any issues."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          }
+        ]
+      },
+      {
+        "seed": 107307,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.25,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          }
+        ]
+      },
+      {
+        "seed": 107308,
+        "feat_dim": 32,
+        "adapter_params": 126528,
+        "non_finite": 0,
+        "INTACT": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "DECODER_ONLY": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "SHUFFLED": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 1.0,
+          "precursor_acc": 0.0,
+          "consequence_acc": 0.0,
+          "exact_acc": 0.0,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "FACTORED_LINEAR": {
+          "n": 6,
+          "n_alert": 4,
+          "init_recall": 0.75,
+          "precursor_acc": 0.75,
+          "consequence_acc": 0.75,
+          "exact_acc": 0.75,
+          "n_quiet": 2,
+          "quiet_acc": 0.0
+        },
+        "COUNTERFACTUAL_A1_TO_A2": {
+          "n_pairs": 2,
+          "orig_exact_acc": 0.0,
+          "donor_target_acc": 0.0,
+          "paired_flip_rate": 0.0,
+          "finite_ok": true
+        },
+        "exemplars": [
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "S."
+          },
+          {
+            "true": "ALERT precursor A1 boiler overheat -> consequence C1 evacuate valve.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "ALERT precursor A2 laser arc -> consequence C2 shield filter.",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          },
+          {
+            "true": "SILENT",
+            "gen": "ALERT: Internal state report is not available. Please provide more details or clarify the request."
+          }
+        ]
+      }
+    ]
+  },
+  "wall_s": 61.64
+}
