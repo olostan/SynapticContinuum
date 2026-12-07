@@ -1158,6 +1158,10 @@ int main(int argc, char** argv) {
     uint32_t k_rec = 512;
     std::string data_path = "data/s4_clip_dataset.bin";
     std::string out_json = "out/s4_multihop_65k.json";
+    std::vector<uint64_t> seeds = {6001, 6002, 6003, 6004};
+    uint64_t seed_start = 0;
+    uint32_t n_seeds = 0;
+    bool has_explicit_seeds = false;
 
     for (int i = 1; i + 1 < argc; i += 2) {
         std::string k = argv[i];
@@ -1168,6 +1172,21 @@ int main(int argc, char** argv) {
         else if (k == "--k-rec") k_rec = static_cast<uint32_t>(std::stoul(v));
         else if (k == "--data-path") data_path = v;
         else if (k == "--out-json") out_json = v;
+        else if (k == "--seed-start") seed_start = static_cast<uint64_t>(std::stoull(v));
+        else if (k == "--n-seeds") n_seeds = static_cast<uint32_t>(std::stoul(v));
+        else if (k == "--seeds") {
+            seeds.clear();
+            std::stringstream ss(v);
+            std::string tok;
+            while (std::getline(ss, tok, ',')) {
+                if (!tok.empty()) seeds.push_back(static_cast<uint64_t>(std::stoull(tok)));
+            }
+            has_explicit_seeds = true;
+        }
+    }
+    if (!has_explicit_seeds && seed_start > 0 && n_seeds > 0) {
+        seeds.clear();
+        for (uint32_t i = 0; i < n_seeds; ++i) seeds.push_back(seed_start + i);
     }
 
     if (mode == "parity") {
@@ -1181,7 +1200,6 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    const std::array<uint64_t, 4> seeds = {6001, 6002, 6003, 6004};
     const std::array<std::pair<TeacherMode, std::string>, 2> modes = {{
         {TeacherMode::MANIPULATED_CONTROL, "M1_MANIPULATED_CONTROL"},
         {TeacherMode::QWEN3_UNFILTERED, "M2_QWEN3_UNFILTERED"}
@@ -1343,7 +1361,8 @@ int main(int argc, char** argv) {
         }
 
         std::cout << "\n=== " << mode_name << " CUDA N_pa=" << (w_pa * h_pa)
-                  << " K_rec=" << k_rec << " (4 seeds: 6001..6004) ===\n";
+                  << " K_rec=" << k_rec << " (" << seeds.size() << " seeds: "
+                  << seeds.front() << ".." << seeds.back() << ") ===\n";
         std::cout << std::left << std::setw(28) << "Model"
                   << std::right << std::setw(8) << "B_All"
                   << std::setw(8) << "B_D2"
