@@ -67,3 +67,16 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
     - `long50k` (`4001`, `35.4s`): `746` completed events, `0` latches, `0` terminal_open, `100% b_rec`, AND **`aged50k = 0.8125` (`mean_a = +0.363`, `phase_4of4 = 1`)**!
 - **Pre-Freeze Checks:** `so04_tests` `9/9 PASS` (`22/22` NaN/Inf fail-closed, `m5_diff=0`, `pool_diff=0`, `G2 deliv_diff=0`, `dose_ratio=1.0026`), `so04_analyze.py --check-disjoint` `6/6 PASS`, independent skeptical audit (`fluid-analyst`) `CLEAN GO`.
 - **Decision:** Commit immutable Checkpoint Freeze #1 (`SO04_SPEC.md` + all SO-04 sources) and execute all 6 fresh untouched sealed holdout suites (`99701..99704`, `99801..99802`, `V_M..V_P`, `SetR1..R2`).
+
+---
+
+## Entry 007 — `2026-12-06T16:32-08:00` — All 6 Sealed Holdout Suites Complete (Freeze `7a943128`), Programmatic Tables & SHA256 Manifest Generated -> Campaign Closeout
+- Completed all 6 fresh untouched sealed holdout suites (`99701..99704`, `99801..99802`, `V_M..V_P`, `SetR1..R2`) from immutable Freeze #1 SHA `7a943128` (`0` bytes diff on `src/` & `SO04_SPEC.md`, `0` bytes diff on all SO-01/02/03 files): **`16,529.61 s` total compute**, peak RSS **`1,036.9 MiB` (`1.01 GiB`)**, **`0` swaps**, all suites exited `0`:
+  - Suite A (`long50k`, `215.5s`): `SO04_DualComp_P2` `0` latches, `100% b_rec`, `aged50k = 0.8750 (+0.411)` vs `SO03_P2 0.531 (+0.127)`.
+  - Suite B (`fluid_holdout`, `27.7s`): **Claim 5 FULL PASS** (`SO04_Fluid_Unified` cleared all 5 floors on `4/4`: isolated Oja `5.17×`, no-reset `latch=0 / IntAcc=1.000`, selective perturb `-21.2% vs -4.9%`, matched-dose `tf=145.6×`, endogenous Fluid G2 `0.4525`, `267×–2,375×` collapse).
+  - Suite C (`ablation65k`, `2,287.1s`): Double causal necessity proven on `4/4` roots (`no_dend: 0.938 -> 0.531`; `no_vip: mnA +0.441 -> +0.287`).
+  - Suite D (`holdout65k`, `6,566.9s`): `SO04_DualComp_P2` `Aged = 0.922 (+18.8pp over P1)`, `G2 = 0.510 (cut 0.0533, 9.55×)`, `G4 UA = +0.276 / UB = +0.188` (disclosed `w_xz < w_xw` 2-hop retention mechanism per PI steering), `Track D = 0.500 vs sham 0.281 (+0.219)`.
+  - Suite E (`holdout65k_fulllaw`, `4,210.6s`, 100% full-law `NONE` ITI): `SO04_F12_Quiet` achieved first positive 4-root full-law mean (`UA = +0.152, UB = +0.053`, `Aged = 0.906`, `Track D = 0.648 vs sham 0.445 [+0.203]`) while `M5_REF` (`-0.004`) and `SO03_P2` (`-0.014`) collapsed.
+  - Suite F (`holdout256k`, `3,221.7s`): `SO04_DualComp_P2` hit **`Aged = 1.000 / 1.000` (`minA = +0.257 / +0.136`, `4/4` phases on `2/2`!)**, `G2 = 0.507 (12.0×)`, `G4 UA = +0.278 / UB = +0.095`, `Track D = 0.656 vs sham 0.312 (+0.344)`.
+- Generated verified programmatic Markdown tables (`runs/so04_holdout/so04_tables_generated.md`), `so04_manifest.yaml` (full SHA256 digests), `SO04_NAV_GRAPH.md`, and final `SO04_REPORT.md` & `SO04_STATUS.md`.
+- Authorized 6h soft horizon reached; stopping cleanly with zero further heavy compute. Status: `READY FOR SCIENTIFIC OBJECTIVE REVIEW`.
