@@ -716,12 +716,32 @@ int main(int argc, char** argv) {
     std::string out_json = "/tmp/so06_s6_text/s6_text_summary.json";
     uint32_t n_threads = 6;
     bool debug = false;
+    uint64_t seed_start = 6001;
+    size_t n_seeds = 4;
+    std::vector<uint64_t> seeds;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--cache" && i + 1 < argc) cache_path = argv[++i];
         else if (a == "--out" && i + 1 < argc) out_json = argv[++i];
         else if (a == "--threads" && i + 1 < argc) n_threads = static_cast<uint32_t>(std::stoul(argv[++i]));
         else if (a == "--debug") debug = true;
+        else if (a == "--seed-start" && i + 1 < argc) seed_start = std::stoull(argv[++i]);
+        else if (a == "--n-seeds" && i + 1 < argc) n_seeds = static_cast<size_t>(std::stoull(argv[++i]));
+        else if (a == "--seeds" && i + 1 < argc) {
+            seeds.clear();
+            std::string s = argv[++i];
+            size_t pos = 0;
+            while (pos < s.size()) {
+                size_t comma = s.find(',', pos);
+                std::string tok = (comma == std::string::npos) ? s.substr(pos) : s.substr(pos, comma - pos);
+                if (!tok.empty()) seeds.push_back(std::stoull(tok));
+                if (comma == std::string::npos) break;
+                pos = comma + 1;
+            }
+        }
+    }
+    if (seeds.empty()) {
+        for (size_t k = 0; k < n_seeds; ++k) seeds.push_back(seed_start + k);
     }
 
     TextLatentDataset ds;
@@ -734,10 +754,9 @@ int main(int argc, char** argv) {
     PersistentPool pool(n_threads);
 
     if (debug) {
-        run_s6_text_seed(S6TextCond::INTACT_S6_TEXT, ds, pool, 6001, true);
+        run_s6_text_seed(S6TextCond::INTACT_S6_TEXT, ds, pool, seeds[0], true);
         return 0;
     }
-    const std::array<uint64_t, 4> seeds = {6001, 6002, 6003, 6004};
     const std::vector<S6TextCond> conds = {
         S6TextCond::INTACT_S6_TEXT,
         S6TextCond::SHAM_BETWEEN_IDLE,
@@ -757,7 +776,7 @@ int main(int argc, char** argv) {
         std::cout << "Completed S6 Text Domain seed " << seed << "\n" << std::flush;
     }
 
-    std::cout << "\n=== SO-06 S6 Domain #2 (BAAI/bge-small-en-v1.5 Text, seeds 6001..6004) ===\n";
+    std::cout << "\n=== SO-06 S6 Domain #2 (BAAI/bge-small-en-v1.5 Text, n=" << seeds.size() << " seeds) ===\n";
     std::cout << std::left << std::setw(24) << "Condition"
               << std::setw(8) << "S3_F1" << std::setw(8) << "S3_Bri"
               << std::setw(8) << "Q_Rout" << std::setw(8) << "Q_Haz"
@@ -765,8 +784,11 @@ int main(int argc, char** argv) {
               << std::setw(8) << "FA_A2" << std::setw(8) << "C3_Acq"
               << std::setw(8) << "Perm" << std::setw(8) << "IdleSW" << "\n";
 
+    if (auto p = std::filesystem::path(out_json).parent_path(); !p.empty()) std::filesystem::create_directories(p);
     std::ofstream jf(out_json);
-    jf << "{\n  \"domain\": \"BAAI/bge-small-en-v1.5\",\n  \"seeds\": [6001, 6002, 6003, 6004],\n  \"conditions\": {\n";
+    jf << "{\n  \"domain\": \"BAAI/bge-small-en-v1.5\",\n  \"seeds\": [";
+    for (size_t i = 0; i < seeds.size(); ++i) jf << seeds[i] << (i + 1 < seeds.size() ? "," : "");
+    jf << "],\n  \"conditions\": {\n";
     for (size_t ci = 0; ci < conds.size(); ++ci) {
         S6TextCond c = conds[ci];
         const auto& v = results[c];
