@@ -1,0 +1,95 @@
+{
+  "mode": "causal",
+  "n_pa": 65536,
+  "pre_steps": 720,
+  "finite_audit": true,
+  "elapsed_sec": 131.058,
+  "mean": {
+    "SHAM_ZEROED": {"early900": [0.292917,0.427222,0.278194,0.00166667], "early_p0_minus_p1": -0.134306, "full2400": [0.233542,0.267135,0.307969,0.191354], "full_p0_minus_p1": -0.0335938},
+    "WE_ONLY_SWAP": {"early900": [0.322639,0.353611,0.317917,0.00583333], "early_p0_minus_p1": -0.0309722, "full2400": [0.244427,0.266667,0.303698,0.185208], "full_p0_minus_p1": -0.0222396},
+    "FAST_ONLY_SWAP": {"early900": [0.296389,0.401944,0.301528,0.000138889], "early_p0_minus_p1": -0.105556, "full2400": [0.237604,0.267292,0.295104,0.2], "full_p0_minus_p1": -0.0296875},
+    "FREEZE_PLAST": {"early900": [0.395556,0.300694,0.301806,0.00194444], "early_p0_minus_p1": 0.0948611, "full2400": [0.168437,0.583438,0.245729,0.00239583], "full_p0_minus_p1": -0.415}
+  },
+  "per_seed": [
+  {
+  "seed": 106101,
+  "n_pa": 65536,
+  "arms": {
+    "SHAM_ZEROED": {"early900": [0.244444,0.348889,0.405556,0.00111111], "early_p0_minus_p1": -0.104444, "full2400": [0.175,0.190833,0.445833,0.188333], "full_p0_minus_p1": -0.0158333, "finite_audit": true},
+    "WE_ONLY_SWAP": {"early900": [0.34,0.328889,0.312222,0.0188889], "early_p0_minus_p1": 0.0111111, "full2400": [0.20875,0.310417,0.21125,0.269583], "full_p0_minus_p1": -0.101667, "finite_audit": true},
+    "FAST_ONLY_SWAP": {"early900": [0.243333,0.335556,0.42,0.00111111], "early_p0_minus_p1": -0.0922222, "full2400": [0.20375,0.202917,0.452083,0.14125], "full_p0_minus_p1": 0.000833333, "finite_audit": true},
+    "FREEZE_PLAST": {"early900": [0.375556,0.458889,0.165556,0], "early_p0_minus_p1": -0.0833333, "full2400": [0.140833,0.389167,0.47,0], "full_p0_minus_p1": -0.248333, "finite_audit": true}
+  }
+},
+  {
+  "seed": 106102,
+  "n_pa": 65536,
+  "arms": {
+    "SHAM_ZEROED": {"early900": [0.22,0.544444,0.235556,0], "early_p0_minus_p1": -0.324444, "full2400": [0.191667,0.30875,0.4075,0.0920833], "full_p0_minus_p1": -0.117083, "finite_audit": true},
+    "WE_ONLY_SWAP": {"early900": [0.113333,0.568889,0.317778,0], "early_p0_minus_p1": -0.455556, "full2400": [0.165,0.343333,0.442917,0.04875], "full_p0_minus_p1": -0.178333, "finite_audit": true},
+    "FAST_ONLY_SWAP": {"early900": [0.166667,0.532222,0.301111,0], "early_p0_minus_p1": -0.365556, "full2400": [0.20125,0.309583,0.3875,0.101667], "full_p0_minus_p1": -0.108333, "finite_audit": true},
+    "FREEZE_PLAST": {"early900": [0.342222,0.34,0.307778,0.01], "early_p0_minus_p1": 0.00222222, "full2400": [0.128333,0.6575,0.210417,0.00375], "full_p0_minus_p1": -0.529167, "finite_audit": true}
+  }
+},
+  {
+  "seed": 106103,
+  "n_pa": 65536,
+  "arms": {
+    "SHAM_ZEROED": {"early900": [0.304444,0.531111,0.164444,0], "early_p0_minus_p1": -0.226667, "full2400": [0.199167,0.30125,0.259583,0.24], "full_p0_minus_p1": -0.102083, "finite_audit": true},
+    "WE_ONLY_SWAP": {"early900": [0.301111,0.535556,0.163333,0], "early_p0_minus_p1": -0.234444, "full2400": [0.199167,0.369583,0.259583,0.171667], "full_p0_minus_p1": -0.170417, "finite_audit": true},
+    "FAST_ONLY_SWAP": {"early900": [0.238889,0.602222,0.158889,0], "early_p0_minus_p1": -0.363333, "full2400": [0.232917,0.325417,0.21625,0.225417], "full_p0_minus_p1": -0.0925, "finite_audit": true},
+    "FREEZE_PLAST": {"early900": [0.347778,0.231111,0.417778,0.00333333], "early_p0_minus_p1": 0.116667, "full2400": [0.130417,0.711667,0.156667,0.00125], "full_p0_minus_p1": -0.58125, "finite_audit": true}
+  }
+},
+  {
+  "seed": 106104,
+  "n_pa": 65536,
+  "arms": {
+    "SHAM_ZEROED": {"early900": [0.224444,0.564444,0.211111,0], "early_p0_minus_p1": -0.34, "full2400": [0.22875,0.352917,0.237083,0.18125], "full_p0_minus_p1": -0.124167, "finite_audit": true},
+    "WE_ONLY_SWAP": {"early900": [0.246667,0.205556,0.547778,0], "early_p0_minus_p1": 0.0411111, "full2400": [0.20625,0.24625,0.479583,0.0679167], "full_p0_minus_p1": -0.04, "finite_audit": true},
+    "FAST_ONLY_SWAP": {"early900": [0.192222,0.547778,0.26,0], "early_p0_minus_p1": -0.355556, "full2400": [0.224167,0.317083,0.231667,0.227083], "full_p0_minus_p1": -0.0929167, "finite_audit": true},
+    "FREEZE_PLAST": {"early900": [0.532222,0.23,0.235556,0.00222222], "early_p0_minus_p1": 0.302222, "full2400": [0.199583,0.441667,0.357917,0.000833333], "full_p0_minus_p1": -0.242083, "finite_audit": true}
+  }
+},
+  {
+  "seed": 106105,
+  "n_pa": 65536,
+  "arms": {
+    "SHAM_ZEROED": {"early900": [0.257778,0.401111,0.341111,0], "early_p0_minus_p1": -0.143333, "full2400": [0.2125,0.2625,0.27625,0.24875], "full_p0_minus_p1": -0.05, "finite_audit": true},
+    "WE_ONLY_SWAP": {"early900": [0.446667,0.206667,0.346667,0], "early_p0_minus_p1": 0.24, "full2400": [0.2725,0.195417,0.385833,0.14625], "full_p0_minus_p1": 0.0770833, "finite_audit": true},
+    "FAST_ONLY_SWAP": {"early900": [0.486667,0.164444,0.348889,0], "early_p0_minus_p1": 0.322222, "full2400": [0.259167,0.192917,0.359167,0.18875], "full_p0_minus_p1": 0.06625, "finite_audit": true},
+    "FREEZE_PLAST": {"early900": [0.468889,0.231111,0.3,0], "early_p0_minus_p1": 0.237778, "full2400": [0.175833,0.711667,0.1125,0], "full_p0_minus_p1": -0.535833, "finite_audit": true}
+  }
+},
+  {
+  "seed": 106106,
+  "n_pa": 65536,
+  "arms": {
+    "SHAM_ZEROED": {"early900": [0.324444,0.257778,0.417778,0], "early_p0_minus_p1": 0.0666667, "full2400": [0.2275,0.219583,0.3225,0.230417], "full_p0_minus_p1": 0.00791667, "finite_audit": true},
+    "WE_ONLY_SWAP": {"early900": [0.326667,0.326667,0.318889,0.0277778], "early_p0_minus_p1": 0, "full2400": [0.220833,0.213333,0.23625,0.329583], "full_p0_minus_p1": 0.0075, "finite_audit": true},
+    "FAST_ONLY_SWAP": {"early900": [0.293333,0.281111,0.425556,0], "early_p0_minus_p1": 0.0122222, "full2400": [0.225417,0.222917,0.2825,0.269167], "full_p0_minus_p1": 0.0025, "finite_audit": true},
+    "FREEZE_PLAST": {"early900": [0.403333,0.223333,0.373333,0], "early_p0_minus_p1": 0.18, "full2400": [0.15125,0.699583,0.149167,0], "full_p0_minus_p1": -0.548333, "finite_audit": true}
+  }
+},
+  {
+  "seed": 106107,
+  "n_pa": 65536,
+  "arms": {
+    "SHAM_ZEROED": {"early900": [0.42,0.426667,0.153333,0], "early_p0_minus_p1": -0.00666667, "full2400": [0.350833,0.29,0.269167,0.09], "full_p0_minus_p1": 0.0608333, "finite_audit": true},
+    "WE_ONLY_SWAP": {"early900": [0.326667,0.451111,0.222222,0], "early_p0_minus_p1": -0.124444, "full2400": [0.400417,0.267083,0.1875,0.145], "full_p0_minus_p1": 0.133333, "finite_audit": true},
+    "FAST_ONLY_SWAP": {"early900": [0.43,0.37,0.2,0], "early_p0_minus_p1": 0.06, "full2400": [0.32625,0.273333,0.22125,0.179167], "full_p0_minus_p1": 0.0529167, "finite_audit": true},
+    "FREEZE_PLAST": {"early900": [0.403333,0.21,0.386667,0], "early_p0_minus_p1": 0.193333, "full2400": [0.312083,0.463333,0.21125,0.0133333], "full_p0_minus_p1": -0.15125, "finite_audit": true}
+  }
+},
+  {
+  "seed": 106108,
+  "n_pa": 65536,
+  "arms": {
+    "SHAM_ZEROED": {"early900": [0.347778,0.343333,0.296667,0.0122222], "early_p0_minus_p1": 0.00444444, "full2400": [0.282917,0.21125,0.245833,0.26], "full_p0_minus_p1": 0.0716667, "finite_audit": true},
+    "WE_ONLY_SWAP": {"early900": [0.48,0.205556,0.314444,0], "early_p0_minus_p1": 0.274444, "full2400": [0.2825,0.187917,0.226667,0.302917], "full_p0_minus_p1": 0.0945833, "finite_audit": true},
+    "FAST_ONLY_SWAP": {"early900": [0.32,0.382222,0.297778,0], "early_p0_minus_p1": -0.0622222, "full2400": [0.227917,0.294167,0.210417,0.2675], "full_p0_minus_p1": -0.06625, "finite_audit": true},
+    "FREEZE_PLAST": {"early900": [0.291111,0.481111,0.227778,0], "early_p0_minus_p1": -0.19, "full2400": [0.109167,0.592917,0.297917,0], "full_p0_minus_p1": -0.48375, "finite_audit": true}
+  }
+}
+]
+}

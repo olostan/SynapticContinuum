@@ -1,0 +1,58 @@
+{
+  "n_pa": 65536,
+  "seeds": [
+    106101,
+    106102,
+    106103,
+    106104,
+    106105,
+    106106,
+    106107,
+    106108
+  ],
+  "part1": {
+    "Endo_Substrate": {
+      "frac": [
+        0.192917,
+        0.224505,
+        0.233203,
+        0.349375
+      ],
+      "w23": 0.202754,
+      "p1_recall": 0.530377,
+      "util_per_1k_sw": 0.30525,
+      "mean_dwell": 74.2107,
+      "mean_sw": 1746.25,
+      "finite_audit": true
+    },
+    "UniformRandom": {
+      "frac": [
+        0.238125,
+        0.2475,
+        0.240625,
+        0.27375
+      ],
+      "w23": 0.150292,
+      "p1_recall": 0.376018,
+      "util_per_1k_sw": 0.194183,
+      "mean_dwell": 91.6139,
+      "mean_sw": 1938.75,
+      "finite_audit": true
+    },
+    "ArgmaxNovelty": {
+      "frac": [
+        0.214375,
+        0.31625,
+        0.469375,
+        0
+      ],
+      "w23": 0.201716,
+      "p1_recall": 0.479839,
+      "util_per_1k_sw": 0.179715,
+      "mean_dwell": 743.095,
+      "mean_sw": 2670,
+      "finite_audit": true
+    }
+  },
+  "elapsed_sec": 391.141
+}
