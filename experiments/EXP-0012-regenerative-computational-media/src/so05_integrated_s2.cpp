@@ -639,12 +639,30 @@ int main(int argc, char** argv) {
     using namespace exp0012;
     auto t0 = std::chrono::steady_clock::now();
     std::string out_path = "runs/so05_disc/integrated_s2_disc.json";
-    if (argc > 1) out_path = argv[1];
+    std::vector<uint64_t> seeds = {4001, 4002, 4003, 4004};
+    for (int i = 1; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "--out" && i + 1 < argc) {
+            out_path = argv[++i];
+        } else if (a == "--seeds" && i + 1 < argc) {
+            seeds.clear();
+            std::string s = argv[++i];
+            size_t pos = 0;
+            while (pos < s.size()) {
+                size_t comma = s.find(',', pos);
+                std::string tok = (comma == std::string::npos) ? s.substr(pos) : s.substr(pos, comma - pos);
+                if (!tok.empty()) seeds.push_back(std::stoull(tok));
+                if (comma == std::string::npos) break;
+                pos = comma + 1;
+            }
+        } else if (a.rfind("--", 0) != 0 && i == 1) {
+            out_path = a;
+        }
+    }
     std::string cli_args;
     for (int i = 0; i < argc; ++i) { if (i > 0) cli_args += " "; cli_args += argv[i]; }
 
     PersistentPool pool(8);
-    std::vector<uint64_t> seeds = {4001, 4002, 4003, 4004};
     So052dStpConfig cfg;
 
     std::ofstream jf(out_path);
