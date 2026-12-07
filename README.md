@@ -65,3 +65,7 @@ The next *candidate* tests concern (i) delayed convergence and cue-revival under
 Explore openly; look for nearest prior research; articulate strong alternatives and falsifiers; use the smallest meaningful controlled world and ablations; collect per-seed evidence and causal interventions; analyze whether insights can extend beyond a toy environment. Spend limited local compute on discriminating hypotheses rather than performance engineering detached from the scientific goal.
 
 Project license: [Apache-2.0](LICENSE).
+
+## Practical research roadmap
+
+[ROADMAP.md](ROADMAP.md) defines the six capability stages, exit gates, current readiness, and the path from viable substrate to primitive cognition, real-world perception, education, expression and functional autonomy. The aim is to move forward when the medium is sufficient for the next investigation, not to optimize an academic proxy indefinitely.
