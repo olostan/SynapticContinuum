@@ -10,10 +10,13 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <sstream>
 #include <string>
+#include <sys/utsname.h>
 #include <vector>
 
 #if !__has_feature(objc_arc)
@@ -24,6 +27,19 @@ namespace {
 
 using namespace exp0012;
 using Clock = std::chrono::steady_clock;
+
+struct JsonRecords {
+    std::vector<std::string> g1, g2, g3, g4;
+    std::string device_name;
+} g_json;
+
+std::string get_host_os() {
+    struct utsname u {};
+    if (uname(&u) == 0) {
+        return std::string(u.sysname) + " " + u.release + " " + u.machine;
+    }
+    return "unknown";
+}
 
 So04F12Config make_f12_cfg(So04Family fam) {
     auto full = make_so04_config(fam);
@@ -193,6 +209,7 @@ bool run_gate1(PersistentPool& pool) {
 
                 So05MetalEngine eng(g, cfg, 1);
                 if (!eng.is_ready()) { std::cerr << "Engine err: " << eng.last_error() << "\n"; return false; }
+                if (g_json.device_name.empty()) g_json.device_name = eng.stats().device_name;
                 eng.upload_arm_state(0, st_gpu);
                 eng.step_one();
                 eng.download_arm_state(0, st_gpu);
@@ -201,6 +218,13 @@ bool run_gate1(PersistentPool& pool) {
                 DiffReport dr = compare_states(g, st_cpu, st_gpu);
                 bool ok = (dr.nan_count == 0 && dr.max_node_diff <= 1e-6 && dr.max_w_diff <= 1e-6 && dr.max_non_ek8_w_diff == 0.0);
                 all_ok &= ok;
+                {
+                    std::ostringstream os;
+                    os << "{\"N\":" << N << ",\"family\":\"" << cfg.name << "\",\"B\":1,\"case\":\"active_cue\",\"pass\":" << (ok ? "true" : "false")
+                       << ",\"max_node_diff\":" << std::scientific << dr.max_node_diff << ",\"worst_field\":\"" << dr.worst_field << "\""
+                       << ",\"max_w_diff\":" << dr.max_w_diff << ",\"non_ek8_w_diff\":" << dr.max_non_ek8_w_diff << ",\"nan_count\":" << dr.nan_count << "}";
+                    g_json.g1.push_back(os.str());
+                }
                 std::cout << "  [N=" << N << " " << cfg.name << " B=1 active_cue] "
                           << (ok ? "PASS" : "FAIL")
                           << " | max_node=" << std::scientific << std::setprecision(3) << dr.max_node_diff
@@ -232,6 +256,12 @@ bool run_gate1(PersistentPool& pool) {
                     DiffReport dr = compare_states(g, cpus[arm], st_gpu);
                     bool ok = (dr.nan_count == 0 && dr.max_node_diff <= 1e-6 && dr.max_w_diff <= 1e-6 && dr.max_non_ek8_w_diff == 0.0);
                     all_ok &= ok;
+                    {
+                        std::ostringstream os;
+                        os << "{\"N\":" << N << ",\"family\":\"" << cfg.name << "\",\"B\":4,\"arm\":" << arm << ",\"pass\":" << (ok ? "true" : "false")
+                           << ",\"max_node_diff\":" << std::scientific << dr.max_node_diff << ",\"max_w_diff\":" << dr.max_w_diff << ",\"nan_count\":" << dr.nan_count << "}";
+                        g_json.g1.push_back(os.str());
+                    }
                     std::cout << "  [N=" << N << " " << cfg.name << " B=4 arm=" << arm << "] "
                               << (ok ? "PASS" : "FAIL")
                               << " | max_node=" << std::scientific << std::setprecision(3) << dr.max_node_diff
@@ -330,6 +360,15 @@ bool run_gate2(PersistentPool& pool) {
                   && (dr.mean_node_diff <= cs.mean_node_lim)
                   && (dr.max_w_diff <= cs.max_w_lim);
         all_ok &= ok;
+        {
+            std::ostringstream os;
+            os << "{\"N\":" << cs.N << ",\"family\":\"" << cfg.name << "\",\"T\":" << cs.T << ",\"regime\":\"" << cs.regime
+               << "\",\"pass\":" << (ok ? "true" : "false") << ",\"max_node_diff\":" << std::scientific << dr.max_node_diff
+               << ",\"worst_field\":\"" << dr.worst_field << "\",\"mean_node_diff\":" << dr.mean_node_diff
+               << ",\"max_w_diff\":" << dr.max_w_diff << ",\"sw_ok\":" << (sw_ok ? "true" : "false")
+               << ",\"nan_count\":" << dr.nan_count << "}";
+            g_json.g2.push_back(os.str());
+        }
         std::cout << "  [N=" << cs.N << " " << cfg.name << " T=" << cs.T << " " << cs.regime << "] "
                   << (ok ? "PASS" : "FAIL")
                   << " | max_node=" << std::scientific << std::setprecision(3) << dr.max_node_diff
@@ -374,6 +413,13 @@ bool run_gate2(PersistentPool& pool) {
 
         bool ok = (dr_pre.nan_count == 0 && dr_post.nan_count == 0 && dr_post.max_node_diff <= 5e-4 && dr_post.max_w_diff <= 1e-4);
         all_ok &= ok;
+        {
+            std::ostringstream os;
+            os << "{\"N\":16384,\"family\":\"SO04_DualComp_P2\",\"T\":1000,\"regime\":\"checkpoint_fork\",\"pass\":" << (ok ? "true" : "false")
+               << ",\"pre_max_node_diff\":" << std::scientific << dr_pre.max_node_diff
+               << ",\"post_max_node_diff\":" << dr_post.max_node_diff << ",\"post_max_w_diff\":" << dr_post.max_w_diff << "}";
+            g_json.g2.push_back(os.str());
+        }
         std::cout << "  [N=16384 checkpoint/fork T=500+500] " << (ok ? "PASS" : "FAIL")
                   << " | pre_max_node=" << std::scientific << std::setprecision(3) << dr_pre.max_node_diff
                   << " | post_max_node=" << dr_post.max_node_diff
@@ -427,6 +473,12 @@ bool run_gate3() {
             }
             bool ok = (worst_node == 0.0 && worst_w == 0.0);
             all_ok &= ok;
+            {
+                std::ostringstream os;
+                os << "{\"N\":" << N << ",\"case\":\"B" << B << "_vs_B1\",\"T\":1000,\"pass\":" << (ok ? "true" : "false")
+                   << ",\"max_node_diff\":" << std::scientific << worst_node << ",\"max_w_diff\":" << worst_w << "}";
+                g_json.g3.push_back(os.str());
+            }
             std::cout << "  [N=" << N << " B=" << B << " vs B=1 T=1000] " << (ok ? "PASS" : "FAIL")
                       << " | max_node=" << std::scientific << std::setprecision(3) << worst_node
                       << " | max_w=" << worst_w << "\n";
@@ -463,6 +515,12 @@ bool run_gate3() {
             }
             bool ok = (worst_contam_node == 0.0 && worst_contam_w == 0.0);
             all_ok &= ok;
+            {
+                std::ostringstream os;
+                os << "{\"N\":" << N << ",\"case\":\"B8_cross_arm_contam\",\"T\":1000,\"pass\":" << (ok ? "true" : "false")
+                   << ",\"max_node_diff\":" << std::scientific << worst_contam_node << ",\"max_w_diff\":" << worst_contam_w << "}";
+                g_json.g3.push_back(os.str());
+            }
             std::cout << "  [N=" << N << " B=8 cross-arm contamination T=1000] " << (ok ? "PASS" : "FAIL")
                       << " | arms[1..7]_max_node=" << std::scientific << std::setprecision(3) << worst_contam_node
                       << " | arms[1..7]_max_w=" << worst_contam_w << "\n";
@@ -672,6 +730,14 @@ bool run_gate4(PersistentPool& pool) {
         }
         bool ok = (max_mean_err <= 1e-3 && max_tail_err <= 1e-2 && contrast_sign_ok);
         all_ok &= ok;
+        {
+            std::ostringstream os;
+            os << "{\"N\":" << N << ",\"T\":" << T << ",\"n_roots\":4,\"pass\":" << (ok ? "true" : "false")
+               << ",\"max_mean_err\":" << std::scientific << max_mean_err
+               << ",\"max_tail_err\":" << max_tail_err
+               << ",\"contrast_sign_ok\":" << (contrast_sign_ok ? "true" : "false") << "}";
+            g_json.g4.push_back(os.str());
+        }
         std::cout << "  [N=" << N << " summary n=4 roots T=" << T << "] " << (ok ? "PASS" : "FAIL")
                   << " | max_mean_err=" << std::scientific << std::setprecision(3) << max_mean_err
                   << " | max_tail_err=" << max_tail_err
@@ -682,7 +748,17 @@ bool run_gate4(PersistentPool& pool) {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    std::string json_out = "runs/so05_disc/metal_equiv_gates1_4.json";
+    std::string git_sha = "unknown";
+    std::ostringstream cli;
+    for (int i = 0; i < argc; ++i) {
+        if (i > 0) cli << " ";
+        cli << argv[i];
+        if (std::string(argv[i]) == "--json-out" && i + 1 < argc) json_out = argv[++i];
+        else if (std::string(argv[i]) == "--git-sha" && i + 1 < argc) git_sha = argv[++i];
+    }
+
     PersistentPool pool(std::thread::hardware_concurrency());
     auto t0 = Clock::now();
     bool g1 = run_gate1(pool);
@@ -691,6 +767,37 @@ int main() {
     bool g4 = run_gate4(pool);
     auto t1 = Clock::now();
     double sec = std::chrono::duration<double>(t1 - t0).count();
+
+    if (!json_out.empty()) {
+        std::ofstream f(json_out);
+        if (f) {
+            auto write_arr = [&](const char* k, const std::vector<std::string>& v) {
+                f << "  \"" << k << "\": [\n";
+                for (size_t i = 0; i < v.size(); ++i) {
+                    f << "    " << v[i] << (i + 1 < v.size() ? "," : "") << "\n";
+                }
+                f << "  ]";
+            };
+            f << "{\n";
+            f << "  \"experiment\": \"EXP-0012 SO-05 Metal Equivalence Gates 1-4\",\n";
+            f << "  \"git_sha\": \"" << git_sha << "\",\n";
+            f << "  \"cli_args\": \"" << cli.str() << "\",\n";
+            f << "  \"host_os\": \"" << get_host_os() << "\",\n";
+            f << "  \"device_name\": \"" << g_json.device_name << "\",\n";
+            f << "  \"elapsed_sec\": " << std::fixed << std::setprecision(3) << sec << ",\n";
+            f << "  \"gate1_pass\": " << (g1 ? "true" : "false") << ",\n";
+            f << "  \"gate2_pass\": " << (g2 ? "true" : "false") << ",\n";
+            f << "  \"gate3_pass\": " << (g3 ? "true" : "false") << ",\n";
+            f << "  \"gate4_pass\": " << (g4 ? "true" : "false") << ",\n";
+            f << "  \"overall_pass\": " << ((g1 && g2 && g3 && g4) ? "true" : "false") << ",\n";
+            write_arr("gate1", g_json.g1); f << ",\n";
+            write_arr("gate2", g_json.g2); f << ",\n";
+            write_arr("gate3", g_json.g3); f << ",\n";
+            write_arr("gate4", g_json.g4); f << "\n";
+            f << "}\n";
+            std::cout << "Wrote JSON: " << json_out << "\n";
+        }
+    }
 
     std::cout << "\n========================================\n";
     std::cout << "SO-05 METAL EQUIV SUMMARY (" << std::fixed << std::setprecision(2) << sec << " s)\n";
