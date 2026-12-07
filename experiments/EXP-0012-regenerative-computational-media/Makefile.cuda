@@ -7,7 +7,7 @@ SRC_DIR ?= src
 
 .PHONY: all clean
 
-all: $(BUILD_DIR)/so06_cuda_2d_engine $(BUILD_DIR)/so06_cuda_initiative
+all: $(BUILD_DIR)/so06_cuda_2d_engine $(BUILD_DIR)/so06_cuda_initiative $(BUILD_DIR)/so06_cuda_thought_endo
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
@@ -18,5 +18,8 @@ $(BUILD_DIR)/so06_cuda_2d_engine: $(SRC_DIR)/so06_cuda_2d_engine.cu | $(BUILD_DI
 $(BUILD_DIR)/so06_cuda_initiative: $(SRC_DIR)/so06_cuda_initiative.cu | $(BUILD_DIR)
 	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
 
+$(BUILD_DIR)/so06_cuda_thought_endo: $(SRC_DIR)/so06_cuda_thought_endo.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
 clean:
-	rm -f $(BUILD_DIR)/so06_cuda_2d_engine $(BUILD_DIR)/so06_cuda_initiative
+	rm -f $(BUILD_DIR)/so06_cuda_2d_engine $(BUILD_DIR)/so06_cuda_initiative $(BUILD_DIR)/so06_cuda_thought_endo

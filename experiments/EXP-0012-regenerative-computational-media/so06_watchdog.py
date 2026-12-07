@@ -189,6 +189,14 @@ def run_guarded(args: argparse.Namespace, cmd: list[str]) -> int:
     pgid = os.getpgid(proc.pid)
 
     timed_out_reason = None
+    sigterm_received = False
+
+    def _on_sigterm(_signum, _frame):
+        nonlocal sigterm_received
+        sigterm_received = True
+        raise KeyboardInterrupt()
+
+    prev_sigterm = signal.signal(signal.SIGTERM, _on_sigterm)
     try:
         while True:
             rc = proc.poll()
@@ -208,12 +216,14 @@ def run_guarded(args: argparse.Namespace, cmd: list[str]) -> int:
                 break
             time.sleep(min(0.25, max(0.02, rem)))
     except KeyboardInterrupt:
-        timed_out_reason = "INTERRUPTED"
+        timed_out_reason = "SIGTERM_CANCELLED" if sigterm_received else "INTERRUPTED"
         kill_process_group(pgid, proc=proc, grace_sec=1.0)
         try:
             proc.wait(timeout=5.0)
         except subprocess.TimeoutExpired:
             pass
+    finally:
+        signal.signal(signal.SIGTERM, prev_sigterm)
 
     # Clean up any lingering descendants even on normal parent exit
     if timed_out_reason is None:

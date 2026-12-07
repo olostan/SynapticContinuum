@@ -93,26 +93,26 @@ struct EndoConfig {
     float a_nu = 0.45f;
 
     uint32_t n_g_per_pop = 64;
-    float g_nu_scale = 15.0f;
-    float g_alpha_fast = 0.025f;
-    float g_alpha_slow = 0.0040f;
-    float g_lp_deadzone = 0.015f;
-    float g_eta_hab = 0.0075f;
+    float g_nu_scale = 14.0f;
+    float g_alpha_fast = 0.045f;
+    float g_alpha_slow = 0.0065f;
+    float g_lp_deadzone = 0.012f;
+    float g_eta_hab = 0.013f;
     float g_hab_lp_supp = 18.0f;
     float g_dishab_gain = 2.00f;
     float g_gamma_hab = 0.00025f;
     float g_hab_cap = 1.0f;
 
-    float g_eta_fat = 0.0018f;
-    float g_gamma_fat = 0.010f;
+    float g_eta_fat = 0.0022f;
+    float g_gamma_fat = 0.011f;
 
-    float g_I_base = 0.16f;
-    float g_I_rest = 0.22f;
+    float g_I_base = 0.14f;
+    float g_I_rest = 0.24f;
     float g_w_self = 0.40f;
-    float g_w_lp = 3.20f;
+    float g_w_lp = 3.40f;
     float g_w_nov = 0.65f;
-    float g_w_hab = 0.65f;
-    float g_w_fat = 0.32f;
+    float g_w_hab = 0.85f;
+    float g_w_fat = 0.36f;
     float g_w_lat = 0.50f;
     float g_noise = 0.016f;
     float g_act_th = 0.18f;
@@ -498,6 +498,27 @@ struct EndoCudaState {
         last_sens_active = false;
     }
 
+    void copy_fast_slow_from(const EndoCudaState& src) {
+        CUDA_CHECK(cudaMemcpy(d_sa_cur, src.d_sa_cur, cfg.n_sa * sizeof(float), cudaMemcpyDeviceToDevice));
+        CUDA_CHECK(cudaMemcpy(d_sa_nxt, src.d_sa_nxt, cfg.n_sa * sizeof(float), cudaMemcpyDeviceToDevice));
+        CUDA_CHECK(cudaMemcpy(d_pa_a_cur, src.d_pa_a_cur, cfg.n_pa * sizeof(float), cudaMemcpyDeviceToDevice));
+        CUDA_CHECK(cudaMemcpy(d_pa_q_cur, src.d_pa_q_cur, cfg.n_pa * sizeof(float), cudaMemcpyDeviceToDevice));
+        CUDA_CHECK(cudaMemcpy(d_pa_efast_cur, src.d_pa_efast_cur, cfg.n_pa * sizeof(float), cudaMemcpyDeviceToDevice));
+        CUDA_CHECK(cudaMemcpy(d_pa_eslow_cur, src.d_pa_eslow_cur, cfg.n_pa * sizeof(float), cudaMemcpyDeviceToDevice));
+        CUDA_CHECK(cudaMemcpy(d_pa_xstp_cur, src.d_pa_xstp_cur, cfg.n_pa * sizeof(float), cudaMemcpyDeviceToDevice));
+        CUDA_CHECK(cudaMemcpy(d_pa_nu_cur, src.d_pa_nu_cur, cfg.n_pa * sizeof(float), cudaMemcpyDeviceToDevice));
+        g_a = src.g_a; g_exp_f = src.g_exp_f; g_sum_f = src.g_sum_f;
+        g_exp_s = src.g_exp_s; g_sum_s = src.g_sum_s;
+        g_hab = src.g_hab; g_fat = src.g_fat; g_mean_a = src.g_mean_a;
+        last_mean_err = src.last_mean_err;
+        last_sens_active = src.last_sens_active;
+    }
+
+    void copy_weights_from(const EndoCudaState& src) {
+        size_t w_sz = static_cast<size_t>(cfg.k_rec_a) * cfg.n_pa;
+        CUDA_CHECK(cudaMemcpy(d_pa_rec_w, src.d_pa_rec_w, w_sz * sizeof(float), cudaMemcpyDeviceToDevice));
+    }
+
     void step_pool_a(const std::vector<float>* custom_mask, float sens_weight, bool freeze_plast) {
         bool has_sens = (custom_mask != nullptr && sens_weight != 0.0f);
         if (has_sens) {
@@ -545,6 +566,7 @@ struct EndoCudaState {
         const auto& c = cfg;
         const int rest_idx = n_ports - 1;
         float nu_obs = clampf(static_cast<float>(last_mean_err) * c.g_nu_scale, 0.0f, 1.0f);
+        float sens_gate = last_sens_active ? 1.0f : 0.0f;
 
         float sum_sens = 0.0f;
         for (int p = 0; p < rest_idx; ++p) sum_sens += g_mean_a[p];
@@ -564,25 +586,25 @@ struct EndoCudaState {
                 float noise = rng.uniform_f(-c.g_noise, c.g_noise);
                 float drive = 0.0f;
                 if (p < rest_idx) {
-                    float wf = g * c.g_alpha_fast;
-                    float ws = g * c.g_alpha_slow;
+                    float wf = g * sens_gate * c.g_alpha_fast;
+                    float ws = g * sens_gate * c.g_alpha_slow;
                     g_exp_f[idx] = clampf((1.0f - wf) * g_exp_f[idx] + wf, 0.0f, 1.0f);
                     g_sum_f[idx] = clampf((1.0f - wf) * g_sum_f[idx] + wf * nu_obs, 0.0f, 1.0f);
                     g_exp_s[idx] = clampf((1.0f - ws) * g_exp_s[idx] + ws, 0.0f, 1.0f);
                     g_sum_s[idx] = clampf((1.0f - ws) * g_sum_s[idx] + ws * nu_obs, 0.0f, 1.0f);
 
-                    float ef = (g_exp_f[idx] > 1e-4f) ? (g_sum_f[idx] / g_exp_f[idx]) : 0.35f;
-                    float es = (g_exp_s[idx] > 1e-4f) ? (g_sum_s[idx] / g_exp_s[idx]) : 0.35f;
+                    float ef = (g_exp_f[idx] > 1e-4f) ? (g_sum_f[idx] / g_exp_f[idx]) : 0.40f;
+                    float es = (g_exp_s[idx] > 1e-4f) ? (g_sum_s[idx] / g_exp_s[idx]) : 0.40f;
                     float lp_gate = clampf((g_exp_f[idx] - 0.15f) / 0.15f, 0.0f, 1.0f);
                     float lp = lp_gate * std::max(0.0f, es - ef - c.g_lp_deadzone);
 
-                    float up_surp = lp_gate * g * std::max(0.0f, ef - es - 0.10f);
+                    float up_surp = lp_gate * g * std::max(0.0f, ef - es - 0.14f);
                     float hab_cur = g_hab[idx];
                     if (up_surp > 0.0f) {
                         hab_cur *= std::max(0.20f, 1.0f - c.g_dishab_gain * up_surp);
                     }
                     float suppress = std::min(1.0f, c.g_hab_lp_supp * lp + 10.0f * up_surp);
-                    float hab = hab_cur + g * c.g_eta_hab * (1.0f - suppress) * (0.15f + nu_obs)
+                    float hab = hab_cur + g * sens_gate * c.g_eta_hab * (1.0f - suppress) * (0.15f + nu_obs)
                                         - (1.0f - g) * c.g_gamma_hab * hab_cur;
                     g_hab[idx] = clampf(hab, 0.0f, c.g_hab_cap);
 
@@ -998,6 +1020,7 @@ int main(int argc, char** argv) {
     std::string mode = "certify";
     uint32_t n_pa = 65536;
     std::string out_json = "";
+    std::string out_dir = "";
     std::vector<uint64_t> seeds = {6001, 6002, 6003, 6004};
 
     for (int i = 1; i < argc; ++i) {
@@ -1005,6 +1028,7 @@ int main(int argc, char** argv) {
         if (a == "--mode" && i + 1 < argc) mode = argv[++i];
         else if (a == "--npa" && i + 1 < argc) n_pa = static_cast<uint32_t>(std::stoul(argv[++i]));
         else if (a == "--out" && i + 1 < argc) out_json = argv[++i];
+        else if (a == "--out-dir" && i + 1 < argc) out_dir = argv[++i];
         else if (a == "--seeds" && i + 1 < argc) {
             seeds.clear();
             std::stringstream ss(argv[++i]);
@@ -1014,6 +1038,97 @@ int main(int argc, char** argv) {
     }
 
     if (mode == "certify") return run_certify();
+
+    if (mode == "causal") {
+        EndoConfig cfg;
+        cfg.n_pa = n_pa;
+        if (n_pa == 4096) { cfg.w_pa = 64; cfg.h_pa = 64; cfg.n_sa = 2048; }
+        else if (n_pa == 16384) { cfg.w_pa = 128; cfg.h_pa = 128; cfg.n_sa = 4096; }
+        else if (n_pa == 65536) { cfg.w_pa = 256; cfg.h_pa = 256; cfg.n_sa = 4096; }
+
+        const int PRE_STEPS = 720, T_EARLY = 900, T_FULL = 2400;
+        const char* names[4] = {"SHAM_ZEROED", "WE_ONLY_SWAP", "FAST_ONLY_SWAP", "FREEZE_PLAST"};
+        double agg_e[4][4]{}, agg_f[4][4]{};
+        bool all_finite = true;
+        auto t0 = std::chrono::steady_clock::now();
+
+        std::ostringstream per_seed_json;
+        per_seed_json << "[\n";
+        for (size_t si = 0; si < seeds.size(); ++si) {
+            uint64_t sd = seeds[si];
+            EndoCudaState p0, p1;
+            p0.init(cfg, sd, 4); pre_expose_port(p0, sd, 0, PRE_STEPS);
+            p1.init(cfg, sd, 4); pre_expose_port(p1, sd, 1, PRE_STEPS);
+
+            EndoCudaState arm;
+            arm.init(cfg, sd, 4);
+
+            std::ostringstream s_os;
+            s_os << "{\n  \"seed\": " << sd << ",\n  \"n_pa\": " << n_pa << ",\n  \"arms\": {\n";
+            for (int ci = 0; ci < 4; ++ci) {
+                arm.copy_weights_from((ci == 1) ? p1 : p0);
+                if (ci == 2) arm.copy_fast_slow_from(p1);
+                else arm.zero_fast_slow_state();
+
+                Rng ar(sd ^ 0x123456789abcdef0ULL), wr(sd ^ 0xfedcba9876543210ULL);
+                ContinuousWorld w;
+                w.init(cfg.n_sa, wr);
+                int ce[4]{0,0,0,0}, cf[4]{0,0,0,0};
+                for (int t = 0; t < T_FULL; ++t) {
+                    int port = arm.step_pool_g(ar, true);
+                    const auto* m = w.step_port(arm, port, wr);
+                    arm.step_pool_a(m, m ? 1.0f : 0.0f, ci == 3);
+                    cf[port]++;
+                    if (t < T_EARLY) ce[port]++;
+                }
+                bool fin = arm.full_state_finite_audit();
+                all_finite = all_finite && fin;
+                double fe[4], ff[4];
+                for (int p = 0; p < 4; ++p) {
+                    fe[p] = ce[p] / static_cast<double>(T_EARLY);
+                    ff[p] = cf[p] / static_cast<double>(T_FULL);
+                    agg_e[ci][p] += fe[p] / seeds.size();
+                    agg_f[ci][p] += ff[p] / seeds.size();
+                }
+                s_os << "    \"" << names[ci] << "\": {"
+                     << "\"early900\": [" << fe[0] << "," << fe[1] << "," << fe[2] << "," << fe[3] << "], "
+                     << "\"early_p0_minus_p1\": " << (fe[0] - fe[1]) << ", "
+                     << "\"full2400\": [" << ff[0] << "," << ff[1] << "," << ff[2] << "," << ff[3] << "], "
+                     << "\"full_p0_minus_p1\": " << (ff[0] - ff[1]) << ", "
+                     << "\"finite_audit\": " << (fin ? "true" : "false") << "}"
+                     << (ci < 3 ? ",\n" : "\n");
+            }
+            s_os << "  }\n}";
+            if (!out_dir.empty()) {
+                std::ofstream sf(out_dir + "/seed_" + std::to_string(sd) + ".json");
+                sf << s_os.str() << "\n";
+            }
+            per_seed_json << "  " << s_os.str() << (si + 1 < seeds.size() ? ",\n" : "\n");
+        }
+        per_seed_json << "]";
+
+        double elapsed_sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        std::ostringstream os;
+        os << "{\n  \"mode\": \"causal\",\n  \"n_pa\": " << n_pa << ",\n  \"pre_steps\": " << PRE_STEPS
+           << ",\n  \"finite_audit\": " << (all_finite ? "true" : "false")
+           << ",\n  \"elapsed_sec\": " << elapsed_sec << ",\n  \"mean\": {\n";
+        for (int ci = 0; ci < 4; ++ci) {
+            os << "    \"" << names[ci] << "\": {"
+               << "\"early900\": [" << agg_e[ci][0] << "," << agg_e[ci][1] << "," << agg_e[ci][2] << "," << agg_e[ci][3] << "], "
+               << "\"early_p0_minus_p1\": " << (agg_e[ci][0] - agg_e[ci][1]) << ", "
+               << "\"full2400\": [" << agg_f[ci][0] << "," << agg_f[ci][1] << "," << agg_f[ci][2] << "," << agg_f[ci][3] << "], "
+               << "\"full_p0_minus_p1\": " << (agg_f[ci][0] - agg_f[ci][1]) << "}"
+               << (ci < 3 ? ",\n" : "\n");
+        }
+        os << "  },\n  \"per_seed\": " << per_seed_json.str() << "\n}\n";
+        std::string res = os.str();
+        std::printf("%s", res.c_str());
+        if (!out_json.empty()) {
+            std::ofstream ofs(out_json);
+            ofs << res;
+        }
+        return all_finite ? 0 : 1;
+    }
 
     if (mode == "scale") {
         EndoConfig cfg;

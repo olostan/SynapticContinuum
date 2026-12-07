@@ -19,7 +19,17 @@ import time
 from pathlib import Path
 
 LEASE_DIR = Path.home() / ".cache" / "synaptic-continuum" / "SO06" / "leases"
+LEDGER_PATH = Path.home() / ".cache" / "synaptic-continuum" / "SO06" / "so06-20261207" / "node_utilization_ledger.jsonl"
 VALID_NODES = ("m5_heavy", "gamian_cuda", "lenobox_cpu")
+
+
+def append_ledger(event: dict) -> None:
+    try:
+        LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(LEDGER_PATH, "a", encoding="utf-8") as f:
+            f.write(json.dumps(event) + "\n")
+    except OSError:
+        pass
 
 
 def utc_now() -> str:
@@ -88,25 +98,39 @@ def try_acquire(node: str, worker: str, job: str, holder_pid: int) -> bool:
         os.write(fd, json.dumps(payload, indent=2).encode("utf-8"))
     finally:
         os.close(fd)
+    append_ledger({"event": "ACQUIRE", **payload})
     return True
 
 
-def release_node(node: str, worker: str | None = None, force: bool = False) -> bool:
+def release_node(node: str, worker: str | None = None, force: bool = False, exit_code: int | None = None) -> bool:
     p = lock_path(node)
     if not p.exists():
         return True
+    data = read_lease(node)
     if not force and worker:
-        data = read_lease(node)
         if data and data.get("worker") != worker:
             print(
                 f"Refusing to release {node}: held by {data.get('worker')}, not {worker}",
                 file=sys.stderr,
             )
             return False
+    elapsed = None
+    if data and data.get("acquired_unix"):
+        elapsed = round(time.time() - float(data["acquired_unix"]), 3)
     try:
         p.unlink()
     except FileNotFoundError:
         pass
+    append_ledger({
+        "event": "RELEASE",
+        "node": node,
+        "worker": (data or {}).get("worker", worker),
+        "job": (data or {}).get("job", ""),
+        "elapsed_sec": elapsed,
+        "exit_code": exit_code,
+        "released_unix": time.time(),
+        "released_utc": utc_now(),
+    })
     return True
 
 
@@ -161,13 +185,14 @@ def cmd_run(prefer: list[str], worker: str, job: str, wait: bool, poll: float, c
                 print(f"All preferred nodes busy: {prefer}", file=sys.stderr)
                 return 75
             time.sleep(poll)
+    rc = 1
     try:
         env = os.environ.copy()
         env["SO06_LEASE_NODE"] = acquired
         rc = subprocess.call(cmd, env=env)
         return rc
     finally:
-        release_node(acquired, worker=worker, force=True)
+        release_node(acquired, worker=worker, force=True, exit_code=rc)
 
 
 def main() -> int:

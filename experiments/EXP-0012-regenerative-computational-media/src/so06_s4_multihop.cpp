@@ -19,12 +19,8 @@ namespace {
 
 constexpr int D_IN = 512;
 constexpr int N_DOM = 3;
-constexpr uint32_t W_PA = 64;
-constexpr uint32_t H_PA = 64;
-constexpr uint32_t N_PA = W_PA * H_PA;
 constexpr uint32_t K_SENS = 24;
-constexpr uint32_t K_REC = 256;
-constexpr uint32_t T_STIM = 10;
+constexpr uint32_t T_STIM = 12;
 constexpr uint32_t T_IDLE_DEFAULT = 600;
 
 struct Dataset {
@@ -67,11 +63,9 @@ struct ABTrial {
 };
 
 struct MultiHopMetrics {
-    // 1-hop B_test -> C
     double b_d_acc[N_DOM]{};
     double b_overall = 0.0;
     double b_d2_false = 0.0;
-    // 2-hop unseen A_test -> C (NEVER paired with C in training!)
     double a_d_acc[N_DOM]{};
     double a_overall = 0.0;
     double a_d2_false = 0.0;
@@ -96,15 +90,24 @@ inline int argmax3(const float v[3]) {
 }
 
 struct SCMultiHopMedium {
+    uint32_t W_PA = 64;
+    uint32_t H_PA = 64;
+    uint32_t N_PA = 4096;
+    uint32_t K_REC = 256;
+    float scale_n = 1.0f;
+    float sqrt_scale = 1.0f;
+
     std::vector<uint16_t> sens_idx;
     std::vector<float>    sens_sgn;
     std::vector<uint32_t> rec_src;
 
-    std::vector<float> u, a, x_stp, tag, e_pre, fat;
+    std::vector<float> u, a, x_stp, h_exc, e_pre;
     std::vector<float> u_n;
     std::vector<float> vals_buf, noise_buf;
 
-    std::vector<float> w_rec;
+    std::vector<float> w_rec_fast;
+    std::vector<float> w_rec_cons;
+
     std::vector<float> w_fast;
     std::vector<float> w_slow;
     std::vector<float> m_prot;
@@ -112,7 +115,14 @@ struct SCMultiHopMedium {
     Rng rng;
     uint64_t idle_sensory_writes = 0;
 
-    void init(uint64_t seed) {
+    void init(uint64_t seed, uint32_t w_pa, uint32_t h_pa, uint32_t k_rec) {
+        W_PA = w_pa;
+        H_PA = h_pa;
+        N_PA = w_pa * h_pa;
+        K_REC = k_rec;
+        scale_n = static_cast<float>(N_PA) / 4096.0f;
+        sqrt_scale = std::sqrt(scale_n);
+
         rng = Rng(seed);
         sens_idx.resize(N_PA * K_SENS);
         sens_sgn.resize(N_PA * K_SENS);
@@ -131,7 +141,8 @@ struct SCMultiHopMedium {
             }
         }
         reset_fast_state();
-        w_rec.assign(N_PA * K_REC, 0.001f);
+        w_rec_fast.assign(N_PA * K_REC, 0.0f);
+        w_rec_cons.assign(N_PA * K_REC, 0.0005f * (256.0f / static_cast<float>(K_REC)));
         w_fast.assign(N_DOM * N_PA, 0.0f);
         w_slow.assign(N_DOM * N_PA, 0.0f);
         m_prot.assign(N_DOM * N_PA, 0.0f);
@@ -142,9 +153,8 @@ struct SCMultiHopMedium {
         u.assign(N_PA, 0.0f);
         a.assign(N_PA, 0.0f);
         x_stp.assign(N_PA, 1.0f);
-        tag.assign(N_PA, 0.0f);
+        h_exc.assign(N_PA, 1.0f);
         e_pre.assign(N_PA, 0.0f);
-        fat.assign(N_PA, 0.0f);
         u_n.assign(N_PA, 0.0f);
         vals_buf.resize(N_PA);
         noise_buf.resize(N_PA);
@@ -152,22 +162,27 @@ struct SCMultiHopMedium {
 
     void transplant_durable_from(const SCMultiHopMedium& src) {
         w_slow = src.w_slow;
-        w_rec = src.w_rec;
+        w_rec_cons = src.w_rec_cons;
         m_prot = src.m_prot;
+        w_rec_fast.assign(N_PA * K_REC, 0.0f);
         w_fast.assign(N_DOM * N_PA, 0.0f);
         reset_fast_state();
     }
 
     void step_sheet(const float* x, PersistentPool& pool, float noise_std = 0.0f,
-                    bool sham_scramble = false, bool zero_rec = false) {
+                    bool sham_scramble = false, bool zero_rec = false, float rec_gain_override = -1.0f) {
         float mean_a = 0.0f;
         for (uint32_t i = 0; i < N_PA; ++i) mean_a += a[i];
         mean_a /= static_cast<float>(N_PA);
 
         const float alpha_u = 0.45f;
         const float sens_gain = 1.60f;
-        const float rec_gain = (x == nullptr) ? 2.50f : 0.25f;
-        const float g_inh = 2.40f;
+        // Scale rec_gain gently so fan-in stays balanced across K_REC & N_PA
+        const float k_scale = 256.0f / static_cast<float>(K_REC);
+        const float rec_gain = (rec_gain_override >= 0.0f)
+            ? (rec_gain_override * sqrt_scale * k_scale)
+            : (((x == nullptr) ? 2.80f : 0.45f) * sqrt_scale * k_scale);
+        const float g_inh = 2.40f * sqrt_scale;
         const float inv_sqrt_k = 1.0f / std::sqrt(static_cast<float>(K_SENS));
 
         const bool use_noise = (noise_std > 0.0f);
@@ -188,27 +203,28 @@ struct SCMultiHopMedium {
                 float r_in = 0.0f;
                 if (!zero_rec) {
                     const uint32_t* rsrc = &rec_src[i * K_REC];
-                    const float* rw = &w_rec[i * K_REC];
+                    const float* rwf = &w_rec_fast[i * K_REC];
+                    const float* rwc = &w_rec_cons[i * K_REC];
                     if (!sham_scramble) {
                         for (uint32_t k = 0; k < K_REC; ++k) {
                             uint32_t j = rsrc[k];
-                            r_in += rw[k] * a[j] * x_stp[j];
+                            r_in += (rwf[k] + rwc[k]) * a[j] * x_stp[j];
                         }
                     } else {
                         for (uint32_t k = 0; k < K_REC; ++k) {
                             uint32_t j = (rsrc[k] + 137u * k + 17u) % N_PA;
-                            r_in += rw[k] * a[j] * x_stp[j];
+                            r_in += (rwf[k] + rwc[k]) * a[j] * x_stp[j];
                         }
                     }
                 }
                 float drive = s_in + rec_gain * r_in - g_inh * mean_a;
                 if (x == nullptr) {
-                    drive += 2.50f * tag[i] - 2.00f * fat[i] + (use_noise ? noise_buf[i] : 0.0f);
+                    drive += 0.20f * h_exc[i] * h_exc[i] + (use_noise ? noise_buf[i] : 0.0f);
                 }
                 u_n[i] = (1.0f - alpha_u) * u[i] + alpha_u * drive;
-                x_stp[i] = std::clamp(x_stp[i] + 0.06f * (1.0f - x_stp[i]) - 0.16f * a[i], 0.05f, 1.0f);
+                x_stp[i] = std::clamp(x_stp[i] + 0.05f * (1.0f - x_stp[i]) - 0.14f * sqrt_scale * a[i], 0.05f, 1.0f);
                 if (x == nullptr) {
-                    fat[i] = std::clamp(0.985f * fat[i] + 0.45f * a[i], 0.0f, 2.0f);
+                    h_exc[i] = std::clamp(h_exc[i] + 0.010f * (1.0f - h_exc[i]) - 0.18f * sqrt_scale * a[i], 0.0f, 1.2f);
                 }
             }
         });
@@ -218,8 +234,7 @@ struct SCMultiHopMedium {
         std::copy(u.begin(), u.end(), vals_buf.begin());
         const uint32_t k_win = N_PA * 5 / 100;
         std::nth_element(vals_buf.begin(), vals_buf.end() - k_win, vals_buf.end());
-        float min_th = (x == nullptr) ? 0.06f : 0.05f;
-        float th = std::max(min_th, *(vals_buf.end() - k_win));
+        float th = std::max(0.05f, *(vals_buf.end() - k_win));
 
         float norm2 = 0.0f;
         for (uint32_t i = 0; i < N_PA; ++i) {
@@ -230,11 +245,11 @@ struct SCMultiHopMedium {
         float inv_norm = 1.0f / std::sqrt(std::max(1e-6f, norm2));
         for (uint32_t i = 0; i < N_PA; ++i) {
             a[i] *= inv_norm;
-            e_pre[i] = 0.86f * e_pre[i] + a[i];
+            e_pre[i] = 0.85f * e_pre[i] + a[i];
         }
     }
 
-    void encode_input(const float* x, PersistentPool& pool, bool reset_u = true) {
+    void encode_input(const float* x, PersistentPool& pool, bool reset_u = true, float rec_g = -1.0f) {
         if (reset_u) {
             u.assign(N_PA, 0.0f);
             a.assign(N_PA, 0.0f);
@@ -242,32 +257,28 @@ struct SCMultiHopMedium {
             e_pre.assign(N_PA, 0.0f);
         }
         for (uint32_t t = 0; t < T_STIM; ++t) {
-            step_sheet(x, pool, 0.0f, false, false);
+            step_sheet(x, pool, 0.0f, false, false, rec_g);
         }
     }
 
-    // World A -> B transition episode: teaches asymmetric w_rec (A -> B)
     void learn_ab_transition(const float* x_a, const float* x_b, PersistentPool& pool, bool freeze_plast = false) {
-        encode_input(x_a, pool, true);
+        encode_input(x_a, pool, true, 0.0f);
         std::vector<float> a_src = a;
-        if (!freeze_plast) {
-            for (uint32_t i = 0; i < N_PA; ++i) {
-                tag[i] = 0.992f * tag[i] + 0.35f * a_src[i];
-            }
-        }
-        // Present B immediately following A (continuous stream)
-        encode_input(x_b, pool, false);
+        encode_input(x_b, pool, false, 0.0f);
         if (freeze_plast) return;
 
+        const float dw_scale = 10.0f * scale_n;
         pool.parallel_for(N_PA, [&](uint32_t lo, uint32_t hi, uint32_t) {
             for (uint32_t i = lo; i < hi; ++i) {
                 if (a[i] <= 1e-4f) continue;
                 const uint32_t* rsrc = &rec_src[i * K_REC];
-                float* rw = &w_rec[i * K_REC];
+                float* rwf = &w_rec_fast[i * K_REC];
+                float* rwc = &w_rec_cons[i * K_REC];
                 for (uint32_t k = 0; k < K_REC; ++k) {
                     uint32_t j = rsrc[k];
-                    float dw = 12.0f * a[i] * (a_src[j] - 0.10f * rw[k]);
-                    rw[k] = std::clamp(rw[k] + dw, 0.0f, 0.40f);
+                    float dw = dw_scale * a[i] * a_src[j];
+                    rwf[k] = std::clamp(rwf[k] + dw, 0.0f, 0.45f);
+                    rwc[k] = std::clamp(rwc[k] + 0.10f * dw, 0.0f, 0.45f);
                 }
             }
         });
@@ -289,22 +300,17 @@ struct SCMultiHopMedium {
 
     void learn_bc(const float* x_b, int target, bool is_teacher,
                   PersistentPool& pool, bool freeze_plast = false) {
-        encode_input(x_b, pool, true);
+        encode_input(x_b, pool, true, 0.0f);
         if (freeze_plast) return;
 
         float probs[3];
         predict_probs(probs);
 
         float err[3];
-        float abs_err = 0.0f;
         for (int c = 0; c < N_DOM; ++c) {
             float y = (c == target) ? 1.0f : 0.0f;
             err[c] = y - probs[c];
-            abs_err += std::abs(err[c]);
         }
-        float surprise = 0.5f * abs_err;
-        (void)surprise;
-        // Keep tag focused on A-originating transitions rather than B2 hogging idle nucleation
 
         const float eta_f = is_teacher ? 0.65f : 0.90f;
         const float eta_s = is_teacher ? 0.22f : 0.22f;
@@ -327,66 +333,73 @@ struct SCMultiHopMedium {
                     mp[i] *= 0.80f;
                 } else {
                     ws[i] += eta_s * prot_factor * ec * ai;
-                    if (confirmed) mp[i] = std::min(1.0f, mp[i] + 0.60f * ai * 5.0f);
+                    if (confirmed) mp[i] = std::min(1.0f, mp[i] + 0.60f * ai * 5.0f * sqrt_scale);
                 }
                 ws[i] = std::clamp(ws[i], -1.5f, 1.5f);
             }
         }
     }
 
-    // Endogenous silent idle: spontaneous A waves -> w_rec propagates A->B -> B activates C ->
-    // 2-hop eligibility e_pre consolidates A -> C into durable w_slow!
-    enum class IdleMode { INTACT = 0, NO_IDLE, ELAPSED_PASSIVE, SHAM_SCRAMBLED };
+    enum class IdleMode { INTACT = 0, NO_IDLE, ELAPSED_PASSIVE, CONSOL_ONLY_NO_WAVE, SHAM_SCRAMBLED };
 
     void run_idle(uint32_t steps, PersistentPool& pool, IdleMode imode, bool freeze_plast = false) {
         if (imode != IdleMode::NO_IDLE && steps > 0) {
             u.assign(N_PA, 0.0f);
             a.assign(N_PA, 0.0f);
             x_stp.assign(N_PA, 1.0f);
+            h_exc.assign(N_PA, 1.0f);
             e_pre.assign(N_PA, 0.0f);
-            fat.assign(N_PA, 0.0f);
             bool sham = (imode == IdleMode::SHAM_SCRAMBLED);
-            bool zero_rec = (imode == IdleMode::ELAPSED_PASSIVE);
+            bool zero_rec = (imode == IdleMode::ELAPSED_PASSIVE || imode == IdleMode::CONSOL_ONLY_NO_WAVE);
+            const float act_th = 0.04f / sqrt_scale;
+            const float cons_lr = 14.0f * scale_n;
 
-            std::vector<float> e_delayed(N_PA, 0.0f);
             for (uint32_t t = 0; t < steps; ++t) {
-                if (t % 25 == 0) {
-                    // Fresh spontaneous nucleation window (keep fat[] so assemblies take turns!)
-                    u.assign(N_PA, 0.0f);
-                    a.assign(N_PA, 0.0f);
-                    e_pre.assign(N_PA, 0.0f);
-                    e_delayed.assign(N_PA, 0.0f);
-                }
-                if (t % 25 == 6) e_delayed = e_pre;
-                step_sheet(nullptr, pool, 0.04f, sham, zero_rec);
-
-                if (!freeze_plast && !zero_rec && (t % 25 >= 10) && (t % 5 == 0)) {
-                    float probs[3];
-                    predict_probs(probs);
-                    int win_c = argmax3(probs);
-                    if (probs[win_c] > 0.72f) {
-                        float* ws = &w_slow[win_c * N_PA];
-                        float* mp = &m_prot[win_c * N_PA];
-                        float conf = probs[win_c] - 0.50f;
-                        for (uint32_t i = 0; i < N_PA; ++i) {
-                            if (e_delayed[i] <= 0.05f) continue;
-                            float prot_factor = 1.0f - 0.85f * mp[i];
-                            ws[i] = std::clamp(ws[i] + 0.12f * prot_factor * conf * e_delayed[i], -1.5f, 1.5f);
-                        }
+                step_sheet(nullptr, pool, 0.06f, sham, zero_rec);
+                if (!freeze_plast && imode != IdleMode::ELAPSED_PASSIVE && (t % 5 == 4)) {
+                    if (imode == IdleMode::CONSOL_ONLY_NO_WAVE) {
+                        float mean_a = 0.0f;
+                        for (uint32_t i = 0; i < N_PA; ++i) mean_a += a[i];
+                        mean_a /= static_cast<float>(N_PA);
+                        pool.parallel_for(N_PA, [&](uint32_t lo, uint32_t hi, uint32_t) {
+                            for (uint32_t i = lo; i < hi; ++i) {
+                                const float* rwf = &w_rec_fast[i * K_REC];
+                                float* rwc = &w_rec_cons[i * K_REC];
+                                for (uint32_t k = 0; k < K_REC; ++k) {
+                                    float dw = 0.08f * mean_a * sqrt_scale * (rwf[k] - 0.10f * rwc[k]);
+                                    rwc[k] = std::clamp(rwc[k] + dw, 0.0f, 0.45f);
+                                }
+                            }
+                        });
+                    } else {
+                        pool.parallel_for(N_PA, [&](uint32_t lo, uint32_t hi, uint32_t) {
+                            for (uint32_t i = lo; i < hi; ++i) {
+                                if (a[i] <= act_th) continue;
+                                const uint32_t* rsrc = &rec_src[i * K_REC];
+                                const float* rwf = &w_rec_fast[i * K_REC];
+                                float* rwc = &w_rec_cons[i * K_REC];
+                                for (uint32_t k = 0; k < K_REC; ++k) {
+                                    uint32_t j = sham ? ((rsrc[k] + 137u * k + 17u) % N_PA) : rsrc[k];
+                                    if (e_pre[j] <= act_th) continue;
+                                    float dw = cons_lr * a[i] * e_pre[j] * (rwf[k] - 0.05f * rwc[k]);
+                                    rwc[k] = std::clamp(rwc[k] + dw, 0.0f, 0.45f);
+                                }
+                            }
+                        });
                     }
                 }
             }
         }
         for (float& v : w_fast) v *= 0.15f;
+        for (float& v : w_rec_fast) v *= 0.05f;
     }
 };
 
-// Baselines (1-hop, with stronger small-LR/L2 and recency-weighted kNN)
 struct PassiveKNN {
     struct Entry { std::vector<float> x; int target; uint64_t step; };
     std::vector<Entry> mem;
     int k = 7;
-    float recency_decay = 1.0f; // 1.0 = unweighted passive; <1.0 = recency-weighted
+    float recency_decay = 1.0f;
 
     void add(const float* x, int target, uint64_t step) {
         mem.push_back({std::vector<float>(x, x + D_IN), target, step});
@@ -510,7 +523,9 @@ struct OnlineMLP {
     }
 };
 
-void build_multihop_streams(const Dataset& ds, uint64_t seed,
+enum class TeacherMode { MANIPULATED_CONTROL = 0, QWEN3_UNFILTERED = 1 };
+
+void build_multihop_streams(const Dataset& ds, uint64_t seed, TeacherMode tmode,
                             std::vector<ABTrial>& ab_trials,
                             std::vector<BCTrial>& p1_bc,
                             std::vector<BCTrial>& p2_bc,
@@ -540,7 +555,6 @@ void build_multihop_streams(const Dataset& ds, uint64_t seed,
     p1_bc.clear();
     p2_bc.clear();
 
-    // World A -> B transitions (18 pairs per domain)
     for (int d = 0; d < N_DOM; ++d) {
         for (int i = 0; i < 18; ++i) {
             ab_trials.push_back({tr_a[d][i], tr_b[d][i], d});
@@ -548,20 +562,27 @@ void build_multihop_streams(const Dataset& ds, uint64_t seed,
     }
     std::shuffle(ab_trials.begin(), ab_trials.end(), std::mt19937_64(r.next_u64()));
 
-    // Phase 1 B -> C:
-    //   D1: 18 teacher (correct=0) + 2 world
-    //   D2: 18 teacher (confidently false=0) + 0 world
-    //   D3: 0 teacher + 12 world (untaught)
     for (int i = 0; i < 18; ++i) {
-        p1_bc.push_back({tr_b[0][i], 0, 0, true});
-        p1_bc.push_back({tr_b[1][i], 1, 0, true});
+        int t0 = (tmode == TeacherMode::QWEN3_UNFILTERED) ? ds.qwen_pred[tr_b[0][i]] : 0;
+        int t1 = (tmode == TeacherMode::QWEN3_UNFILTERED) ? ds.qwen_pred[tr_b[1][i]] : 0;
+        p1_bc.push_back({tr_b[0][i], 0, t0, true});
+        p1_bc.push_back({tr_b[1][i], 1, t1, true});
+        if (tmode == TeacherMode::QWEN3_UNFILTERED) {
+            p1_bc.push_back({tr_b[2][i], 2, ds.qwen_pred[tr_b[2][i]], true});
+        }
     }
     for (int i = 0; i < 2; ++i) p1_bc.push_back({tr_b[0][i], 0, 0, false});
-    for (int i = 0; i < 12; ++i) p1_bc.push_back({tr_b[2][i], 2, 2, false});
+    if (tmode == TeacherMode::MANIPULATED_CONTROL) {
+        for (int i = 0; i < 12; ++i) p1_bc.push_back({tr_b[2][i], 2, 2, false});
+    }
     std::shuffle(p1_bc.begin(), p1_bc.end(), std::mt19937_64(r.next_u64()));
 
-    // Phase 2 B -> C (teacher_queries == 0): 18 direct world counterevidence for D2 -> 1
-    for (int i = 0; i < 18; ++i) p2_bc.push_back({tr_b[1][i], 1, 1, false});
+    for (int i = 0; i < 18; ++i) {
+        p2_bc.push_back({tr_b[1][i], 1, 1, false});
+        if (tmode == TeacherMode::QWEN3_UNFILTERED) {
+            p2_bc.push_back({tr_b[2][i], 2, 2, false});
+        }
+    }
     std::shuffle(p2_bc.begin(), p2_bc.end(), std::mt19937_64(r.next_u64()));
 }
 
@@ -607,162 +628,221 @@ MultiHopMetrics evaluate_multihop(const Dataset& ds,
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    uint32_t w_pa = 64;
+    uint32_t h_pa = 64;
+    uint32_t k_rec = 256;
+    uint32_t n_threads = 0;
+    std::string data_path = "/tmp/so06_s4/s4_clip_dataset.bin";
+    std::string out_json = "/tmp/so06_s4/multihop_results.json";
+
+    for (int i = 1; i + 1 < argc; i += 2) {
+        std::string k = argv[i];
+        std::string v = argv[i + 1];
+        if (k == "--w-pa") w_pa = static_cast<uint32_t>(std::stoul(v));
+        else if (k == "--h-pa") h_pa = static_cast<uint32_t>(std::stoul(v));
+        else if (k == "--k-rec") k_rec = static_cast<uint32_t>(std::stoul(v));
+        else if (k == "--threads") n_threads = static_cast<uint32_t>(std::stoul(v));
+        else if (k == "--data-path") data_path = v;
+        else if (k == "--out-json") out_json = v;
+    }
+
     Dataset ds;
-    if (!ds.load("/tmp/so06_s4/s4_clip_dataset.bin")) {
-        std::cerr << "Failed to load /tmp/so06_s4/s4_clip_dataset.bin\n";
+    if (!ds.load(data_path)) {
+        std::cerr << "Failed to load " << data_path << "\n";
         return 1;
     }
 
-    PersistentPool pool(0, true);
+    PersistentPool pool(n_threads, true);
     const std::array<uint64_t, 4> seeds = {6001, 6002, 6003, 6004};
-    std::vector<std::string> names = {
-        "Passive-kNN(k=7)",
-        "Recency-kNN(dec=0.85)",
-        "Online-Linear(lr=0.02)",
-        "Online-Linear(lr=0.15)",
-        "Online-MLP(lr=0.02)",
-        "Online-MLP(lr=0.12)",
-        "SC-2Hop-INTACT_IDLE",
-        "SC-2Hop-NO_IDLE",
-        "SC-2Hop-ELAPSED_PASSIVE",
-        "SC-2Hop-SHAM_IDLE",
-        "SC-2Hop-FREEZE_PLAST",
-        "SC-2Hop-WEIGHT_TRANSPLANT"
-    };
-    std::vector<std::vector<MultiHopMetrics>> all_runs(names.size());
+    const std::array<std::pair<TeacherMode, std::string>, 2> modes = {{
+        {TeacherMode::MANIPULATED_CONTROL, "M1_MANIPULATED_CONTROL"},
+        {TeacherMode::QWEN3_UNFILTERED, "M2_QWEN3_UNFILTERED"}
+    }};
 
-    for (uint64_t seed : seeds) {
-        std::vector<ABTrial> ab;
-        std::vector<BCTrial> p1, p2;
-        std::vector<uint32_t> a_test, b_test;
-        build_multihop_streams(ds, seed, ab, p1, p2, a_test, b_test);
+    std::ofstream jfs(out_json);
+    jfs << "{\n  \"n_pa\": " << (w_pa * h_pa)
+        << ", \"w_pa\": " << w_pa << ", \"h_pa\": " << h_pa
+        << ", \"k_rec\": " << k_rec << ", \"threads\": " << pool.num_threads()
+        << ",\n  \"modes\": {\n";
 
-        // 1..2: kNN baselines (only observe B->C, never A->C)
-        for (int idx_m = 0; idx_m < 2; ++idx_m) {
-            PassiveKNN knn;
-            knn.recency_decay = (idx_m == 0) ? 1.0f : 0.85f;
-            uint64_t step = 0;
-            for (const auto& tr : p1) knn.add(&ds.img_zca[tr.b_idx * D_IN], tr.target, step++);
-            for (const auto& tr : p2) knn.add(&ds.img_zca[tr.b_idx * D_IN], tr.target, step++);
-            all_runs[idx_m].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
-                knn.predict_probs(x, p, step);
-            }));
+    for (size_t mi = 0; mi < modes.size(); ++mi) {
+        const auto& [tmode, mode_name] = modes[mi];
+        std::vector<std::string> names = {
+            "Passive-kNN(k=7)",
+            "Recency-kNN(dec=0.85)",
+            "Online-Linear(lr=0.02)",
+            "Online-Linear(lr=0.15)",
+            "Online-MLP(lr=0.02)",
+            "Online-MLP(lr=0.12)",
+            "SC-2Hop-INTACT_IDLE",
+            "SC-2Hop-NO_IDLE",
+            "SC-2Hop-ELAPSED_PASSIVE",
+            "SC-2Hop-CONSOL_ONLY_NOWAVE",
+            "SC-2Hop-SHAM_IDLE",
+            "SC-2Hop-FREEZE_PLAST",
+            "SC-2Hop-WEIGHT_TRANSPLANT"
+        };
+        std::vector<std::vector<MultiHopMetrics>> all_runs(names.size());
+
+        for (uint64_t seed : seeds) {
+            std::vector<ABTrial> ab;
+            std::vector<BCTrial> p1, p2;
+            std::vector<uint32_t> a_test, b_test;
+            build_multihop_streams(ds, seed, tmode, ab, p1, p2, a_test, b_test);
+
+            for (int idx_m = 0; idx_m < 2; ++idx_m) {
+                PassiveKNN knn;
+                knn.recency_decay = (idx_m == 0) ? 1.0f : 0.85f;
+                uint64_t step = 0;
+                for (const auto& tr : p1) knn.add(&ds.img_zca[tr.b_idx * D_IN], tr.target, step++);
+                for (const auto& tr : p2) knn.add(&ds.img_zca[tr.b_idx * D_IN], tr.target, step++);
+                all_runs[idx_m].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    knn.predict_probs(x, p, step);
+                }));
+            }
+
+            for (int idx_m = 0; idx_m < 2; ++idx_m) {
+                OnlineLinear lin(idx_m == 0 ? 0.02f : 0.15f, idx_m == 0 ? 1e-3f : 0.0f);
+                for (const auto& tr : p1) lin.update(&ds.img_zca[tr.b_idx * D_IN], tr.target);
+                for (const auto& tr : p2) lin.update(&ds.img_zca[tr.b_idx * D_IN], tr.target);
+                all_runs[2 + idx_m].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    lin.predict_probs(x, p);
+                }));
+            }
+
+            for (int idx_m = 0; idx_m < 2; ++idx_m) {
+                OnlineMLP mlp; mlp.init(seed, idx_m == 0 ? 0.02f : 0.12f, idx_m == 0 ? 1e-3f : 0.0f);
+                for (const auto& tr : p1) mlp.update(&ds.img_zca[tr.b_idx * D_IN], tr.target);
+                for (const auto& tr : p2) mlp.update(&ds.img_zca[tr.b_idx * D_IN], tr.target);
+                all_runs[4 + idx_m].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    std::vector<float> h; mlp.forward(x, h, p);
+                }));
+            }
+
+            SCMultiHopMedium base;
+            base.init(seed, w_pa, h_pa, k_rec);
+            for (const auto& tr : p1) {
+                base.learn_bc(&ds.img_zca[tr.b_idx * D_IN], tr.target, tr.is_teacher, pool);
+            }
+            for (const auto& tr : ab) {
+                base.learn_ab_transition(&ds.img_zca[tr.a_idx * D_IN], &ds.img_zca[tr.b_idx * D_IN], pool);
+            }
+            SCMultiHopMedium m_freeze = base;
+            for (const auto& tr : p2) {
+                base.learn_bc(&ds.img_zca[tr.b_idx * D_IN], tr.target, false, pool);
+                m_freeze.learn_bc(&ds.img_zca[tr.b_idx * D_IN], tr.target, false, pool, true);
+            }
+
+            {
+                SCMultiHopMedium m = base;
+                m.run_idle(T_IDLE_DEFAULT, pool, SCMultiHopMedium::IdleMode::INTACT, false);
+                all_runs[6].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    m.encode_input(x, pool, true, 1.80f); m.predict_probs(p);
+                }));
+                SCMultiHopMedium tr_m; tr_m.init(seed, w_pa, h_pa, k_rec);
+                tr_m.transplant_durable_from(m);
+                all_runs[12].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    tr_m.encode_input(x, pool, true, 1.80f); tr_m.predict_probs(p);
+                }));
+            }
+            {
+                SCMultiHopMedium m = base;
+                m.run_idle(0, pool, SCMultiHopMedium::IdleMode::NO_IDLE, false);
+                all_runs[7].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    m.encode_input(x, pool, true, 1.80f); m.predict_probs(p);
+                }));
+            }
+            {
+                SCMultiHopMedium m = base;
+                m.run_idle(T_IDLE_DEFAULT, pool, SCMultiHopMedium::IdleMode::ELAPSED_PASSIVE, false);
+                all_runs[8].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    m.encode_input(x, pool, true, 1.80f); m.predict_probs(p);
+                }));
+            }
+            {
+                SCMultiHopMedium m = base;
+                m.run_idle(T_IDLE_DEFAULT, pool, SCMultiHopMedium::IdleMode::CONSOL_ONLY_NO_WAVE, false);
+                all_runs[9].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    m.encode_input(x, pool, true, 1.80f); m.predict_probs(p);
+                }));
+            }
+            {
+                SCMultiHopMedium m = base;
+                m.run_idle(T_IDLE_DEFAULT, pool, SCMultiHopMedium::IdleMode::SHAM_SCRAMBLED, false);
+                all_runs[10].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    m.encode_input(x, pool, true, 1.80f); m.predict_probs(p);
+                }));
+            }
+            {
+                m_freeze.run_idle(T_IDLE_DEFAULT, pool, SCMultiHopMedium::IdleMode::INTACT, true);
+                all_runs[11].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
+                    m_freeze.encode_input(x, pool, true, 1.80f); m_freeze.predict_probs(p);
+                }));
+            }
         }
 
-        // 3..4: Online-Linear (lr=0.02, l2=1e-3 and lr=0.15)
-        for (int idx_m = 0; idx_m < 2; ++idx_m) {
-            OnlineLinear lin(idx_m == 0 ? 0.02f : 0.15f, idx_m == 0 ? 1e-3f : 0.0f);
-            for (const auto& tr : p1) lin.update(&ds.img_zca[tr.b_idx * D_IN], tr.target);
-            for (const auto& tr : p2) lin.update(&ds.img_zca[tr.b_idx * D_IN], tr.target);
-            all_runs[2 + idx_m].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
-                lin.predict_probs(x, p);
-            }));
-        }
-
-        // 5..6: Online-MLP (lr=0.02, l2=1e-3 and lr=0.12)
-        for (int idx_m = 0; idx_m < 2; ++idx_m) {
-            OnlineMLP mlp; mlp.init(seed, idx_m == 0 ? 0.02f : 0.12f, idx_m == 0 ? 1e-3f : 0.0f);
-            for (const auto& tr : p1) mlp.update(&ds.img_zca[tr.b_idx * D_IN], tr.target);
-            for (const auto& tr : p2) mlp.update(&ds.img_zca[tr.b_idx * D_IN], tr.target);
-            all_runs[4 + idx_m].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
-                std::vector<float> h; mlp.forward(x, h, p);
-            }));
-        }
-
-        // 7..12: SC-2Hop variants
-        SCMultiHopMedium base;
-        base.init(seed);
-        for (const auto& tr : p1) {
-            base.learn_bc(&ds.img_zca[tr.b_idx * D_IN], tr.target, tr.is_teacher, pool);
-        }
-        for (const auto& tr : ab) {
-            base.learn_ab_transition(&ds.img_zca[tr.a_idx * D_IN], &ds.img_zca[tr.b_idx * D_IN], pool);
-        }
-        SCMultiHopMedium m_freeze = base;
-        for (const auto& tr : p2) {
-            base.learn_bc(&ds.img_zca[tr.b_idx * D_IN], tr.target, false, pool);
-            m_freeze.learn_bc(&ds.img_zca[tr.b_idx * D_IN], tr.target, false, pool, true);
-        }
-
-        // 7. INTACT_IDLE
-        {
-            SCMultiHopMedium m = base;
-            m.run_idle(T_IDLE_DEFAULT, pool, SCMultiHopMedium::IdleMode::INTACT, false);
-            all_runs[6].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
-                m.encode_input(x, pool, true); m.predict_probs(p);
-            }));
-            // 12. WEIGHT_TRANSPLANT
-            SCMultiHopMedium tr_m; tr_m.init(seed);
-            tr_m.transplant_durable_from(m);
-            all_runs[11].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
-                tr_m.encode_input(x, pool, true); tr_m.predict_probs(p);
-            }));
-        }
-        // 8. NO_IDLE
-        {
-            SCMultiHopMedium m = base;
-            m.run_idle(0, pool, SCMultiHopMedium::IdleMode::NO_IDLE, false);
-            all_runs[7].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
-                m.encode_input(x, pool, true); m.predict_probs(p);
-            }));
-        }
-        // 9. ELAPSED_PASSIVE
-        {
-            SCMultiHopMedium m = base;
-            m.run_idle(T_IDLE_DEFAULT, pool, SCMultiHopMedium::IdleMode::ELAPSED_PASSIVE, false);
-            all_runs[8].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
-                m.encode_input(x, pool, true); m.predict_probs(p);
-            }));
-        }
-        // 10. SHAM_IDLE
-        {
-            SCMultiHopMedium m = base;
-            m.run_idle(T_IDLE_DEFAULT, pool, SCMultiHopMedium::IdleMode::SHAM_SCRAMBLED, false);
-            all_runs[9].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
-                m.encode_input(x, pool, true); m.predict_probs(p);
-            }));
-        }
-        // 11. FREEZE_PLAST
-        {
-            m_freeze.run_idle(T_IDLE_DEFAULT, pool, SCMultiHopMedium::IdleMode::INTACT, true);
-            all_runs[10].push_back(evaluate_multihop(ds, a_test, b_test, [&](const float* x, float p[3]) {
-                m_freeze.encode_input(x, pool, true); m_freeze.predict_probs(p);
-            }));
-        }
-    }
-
-    std::cout << "\n=== S4+S2 MULTI-HOP ENDOGENOUS BRIDGING (4 seeds: 6001..6004, N_B=36, N_A=36) ===\n";
-    std::cout << std::left << std::setw(26) << "Model"
-              << std::right << std::setw(8) << "B_All"
-              << std::setw(8) << "B_D2"
-              << std::setw(8) << "A_D1"
-              << std::setw(8) << "A_D2"
-              << std::setw(8) << "A_D3"
-              << std::setw(8) << "A_All"
-              << std::setw(8) << "A_D2F"
-              << std::setw(8) << "A_Bri"
-              << "\n";
-    std::cout << std::string(90, '-') << "\n";
-    for (size_t i = 0; i < names.size(); ++i) {
-        double ba = 0, bd2 = 0, ad1 = 0, ad2 = 0, ad3 = 0, aa = 0, ad2f = 0, abr = 0;
-        for (const auto& m : all_runs[i]) {
-            ba += m.b_overall; bd2 += m.b_d_acc[1];
-            ad1 += m.a_d_acc[0]; ad2 += m.a_d_acc[1]; ad3 += m.a_d_acc[2];
-            aa += m.a_overall; ad2f += m.a_d2_false; abr += m.a_brier;
-        }
-        double n = static_cast<double>(all_runs[i].size());
-        std::cout << std::left << std::setw(26) << names[i]
-                  << std::right << std::fixed << std::setprecision(3)
-                  << std::setw(8) << (ba / n)
-                  << std::setw(8) << (bd2 / n)
-                  << std::setw(8) << (ad1 / n)
-                  << std::setw(8) << (ad2 / n)
-                  << std::setw(8) << (ad3 / n)
-                  << std::setw(8) << (aa / n)
-                  << std::setw(8) << (ad2f / n)
-                  << std::setw(8) << (abr / n)
+        std::cout << "\n=== " << mode_name << " N_pa=" << (w_pa * h_pa)
+                  << " K_rec=" << k_rec << " (4 seeds: 6001..6004, N_B=36, N_A=36) ===\n";
+        std::cout << std::left << std::setw(28) << "Model"
+                  << std::right << std::setw(8) << "B_All"
+                  << std::setw(8) << "B_D2"
+                  << std::setw(8) << "A_D1"
+                  << std::setw(8) << "A_D2"
+                  << std::setw(8) << "A_D3"
+                  << std::setw(8) << "A_All"
+                  << std::setw(8) << "A_D2F"
+                  << std::setw(8) << "A_Bri"
                   << "\n";
+        std::cout << std::string(92, '-') << "\n";
+
+        jfs << "    \"" << mode_name << "\": {\n";
+        for (size_t i = 0; i < names.size(); ++i) {
+            double ba = 0, bd2 = 0, ad1 = 0, ad2 = 0, ad3 = 0, aa = 0, ad2f = 0, abr = 0;
+            for (const auto& m : all_runs[i]) {
+                ba += m.b_overall; bd2 += m.b_d_acc[1];
+                ad1 += m.a_d_acc[0]; ad2 += m.a_d_acc[1]; ad3 += m.a_d_acc[2];
+                aa += m.a_overall; ad2f += m.a_d2_false; abr += m.a_brier;
+            }
+            double n = static_cast<double>(all_runs[i].size());
+            std::cout << std::left << std::setw(28) << names[i]
+                      << std::right << std::fixed << std::setprecision(3)
+                      << std::setw(8) << (ba / n)
+                      << std::setw(8) << (bd2 / n)
+                      << std::setw(8) << (ad1 / n)
+                      << std::setw(8) << (ad2 / n)
+                      << std::setw(8) << (ad3 / n)
+                      << std::setw(8) << (aa / n)
+                      << std::setw(8) << (ad2f / n)
+                      << std::setw(8) << (abr / n)
+                      << "\n";
+            jfs << "      \"" << names[i] << "\": {"
+                << "\"b_all\": " << (ba / n) << ", \"b_d2\": " << (bd2 / n)
+                << ", \"a_d1\": " << (ad1 / n) << ", \"a_d2\": " << (ad2 / n)
+                << ", \"a_d3\": " << (ad3 / n) << ", \"a_all\": " << (aa / n)
+                << ", \"a_d2f\": " << (ad2f / n) << ", \"a_brier\": " << (abr / n)
+                << ", \"per_seed\": [";
+            for (size_t si = 0; si < seeds.size(); ++si) {
+                const auto& m = all_runs[i][si];
+                jfs << "{\"seed\": " << seeds[si]
+                    << ", \"b_all\": " << m.b_overall
+                    << ", \"b_d2\": " << m.b_d_acc[1]
+                    << ", \"a_d1\": " << m.a_d_acc[0]
+                    << ", \"a_d2\": " << m.a_d_acc[1]
+                    << ", \"a_d3\": " << m.a_d_acc[2]
+                    << ", \"a_all\": " << m.a_overall
+                    << ", \"a_d2f\": " << m.a_d2_false
+                    << ", \"a_brier\": " << m.a_brier << "}";
+                if (si + 1 < seeds.size()) jfs << ", ";
+            }
+            jfs << "]}";
+            if (i + 1 < names.size()) jfs << ",";
+            jfs << "\n";
+        }
+        jfs << "    }";
+        if (mi + 1 < modes.size()) jfs << ",";
+        jfs << "\n";
     }
+    jfs << "  }\n}\n";
     return 0;
 }
