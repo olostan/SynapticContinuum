@@ -383,6 +383,8 @@ struct SampleOut {
     atomic_uint bgA_cnt;
     atomic_uint bgB_cnt;
     atomic_uint nan_cnt;
+    atomic_uint nu_nov_sum_q;
+    atomic_uint nu_nov_cnt;
 };
 
 struct F12Params {
@@ -1001,8 +1003,8 @@ kernel void f12_sample_step(
     float lb[4] = {0, 0, 0, 0};
     uint lca[4] = {0, 0, 0, 0};
     uint lcb[4] = {0, 0, 0, 0};
-    float lbgA = 0.0f, lbgB = 0.0f;
-    uint lcbgA = 0, lcbgB = 0;
+    float lbgA = 0.0f, lbgB = 0.0f, lnov = 0.0f;
+    uint lcbgA = 0, lcbgB = 0, lcnov = 0;
     uint lnan = 0;
 
     for (uint i = gid; i < N; i += stride) {
@@ -1017,6 +1019,8 @@ kernel void f12_sample_step(
             uint k = role - 1;
             la[k] += s.a;
             lca[k]++;
+            lnov += s.nu_nov;
+            lcnov++;
         } else if (role >= 8 && role <= 11) {
             uint k = role - 8;
             lb[k] += s.a;
@@ -1039,6 +1043,8 @@ kernel void f12_sample_step(
     threadgroup uint  tg_cbgA[256];
     threadgroup uint  tg_cbgB[256];
     threadgroup uint  tg_nan[256];
+    threadgroup float tg_nov[256];
+    threadgroup uint  tg_cnov[256];
 
     for (int k = 0; k < 4; ++k) {
         tg_a[k][tid] = la[k];
@@ -1051,6 +1057,8 @@ kernel void f12_sample_step(
     tg_cbgA[tid] = lcbgA;
     tg_cbgB[tid] = lcbgB;
     tg_nan[tid] = lnan;
+    tg_nov[tid] = lnov;
+    tg_cnov[tid] = lcnov;
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
     for (uint off = tg_size >> 1; off > 0; off >>= 1) {
@@ -1066,6 +1074,8 @@ kernel void f12_sample_step(
             tg_cbgA[tid] += tg_cbgA[tid + off];
             tg_cbgB[tid] += tg_cbgB[tid + off];
             tg_nan[tid] += tg_nan[tid + off];
+            tg_nov[tid] += tg_nov[tid + off];
+            tg_cnov[tid] += tg_cnov[tid + off];
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
@@ -1092,6 +1102,10 @@ kernel void f12_sample_step(
         }
         if (tg_nan[0] > 0) {
             atomic_fetch_add_explicit(&dst.nan_cnt, tg_nan[0], memory_order_relaxed);
+        }
+        if (tg_cnov[0] > 0) {
+            atomic_fetch_add_explicit(&dst.nu_nov_sum_q, (uint)max(0.0f, tg_nov[0] * 10000.0f), memory_order_relaxed);
+            atomic_fetch_add_explicit(&dst.nu_nov_cnt, tg_cnov[0], memory_order_relaxed);
         }
     }
 }

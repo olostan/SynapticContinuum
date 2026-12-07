@@ -43,6 +43,8 @@ struct So05SampleOut {
     uint32_t bgA_cnt;
     uint32_t bgB_cnt;
     uint32_t nan_cnt;
+    uint32_t nu_nov_sum_q;
+    uint32_t nu_nov_cnt;
 };
 
 struct So05EngineStats {
