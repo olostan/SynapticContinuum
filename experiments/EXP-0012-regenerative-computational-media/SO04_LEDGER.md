@@ -80,3 +80,15 @@ Immutable chronological record of hypotheses, experiments, decisions, negative r
   - Suite F (`holdout256k`, `3,221.7s`): `SO04_DualComp_P2` hit **`Aged = 1.000 / 1.000` (`minA = +0.257 / +0.136`, `4/4` phases on `2/2`!)**, `G2 = 0.507 (12.0×)`, `G4 UA = +0.278 / UB = +0.095`, `Track D = 0.656 vs sham 0.312 (+0.344)`.
 - Generated verified programmatic Markdown tables (`runs/so04_holdout/so04_tables_generated.md`), `so04_manifest.yaml` (full SHA256 digests), `SO04_NAV_GRAPH.md`, and final `SO04_REPORT.md` & `SO04_STATUS.md`.
 - Authorized 6h soft horizon reached; stopping cleanly with zero further heavy compute. Status: `READY FOR SCIENTIFIC OBJECTIVE REVIEW`.
+
+---
+
+## Entry 008 — `2026-12-06T17:15-08:00` — Final PI Scientific Review Closeout (`PR #51#issuecomment-7468558029`)
+- Completed focused documentation and resource-accounting closeout without modifying frozen `src/` (`7a943128`), `SO04_SPEC.md`, or any original raw JSON/log artifacts, and without running any new simulations or campaign extension.
+- Reconciled all 6 PI review points across `SO04_REPORT.md`, `SO04_STATUS.md`, `SO04_NAV_GRAPH.md`, and `so04_manifest.yaml`:
+  1. Disclosed `shuf_dose_ok=false` (`0/4` `F12_Quiet`, `0/4` `P2`, `3/4` `M5`) in Suite E (`holdout65k_fulllaw`), `no_bga` mixed ablation evidence, `no_vip` `99702` accuracy tie, `2-hop retention` as plausible hypothesis (not proven by path ablation), and `SetR2 = reverse(SetR1)` as one novel undirected cycle class.
+  2. Reconciled Claim 2 control limitations (`H0`/`H1` age & `CUT_A_TO_E` settle, carrier-level pulse proxy, signed comparator direction) and Claim 3 (`SO03_P1` beating `DCP2` on same-root `aged50k 1.000 vs 0.875`, `terminal_open=1`, low `H_trans=0.034`, `256k UA +0.278 < +0.30`).
+  3. Corrected Claim 5 wording to "all five aggregate floors across four roots" (`99701`/`99704` TopK `< 20%`), corrected `SO04_Fluid_Unified` carrier doses (`38.7–45.0` vs `C2_v4` `57.4–64.6`), and disclosed engineered-pool & random-sham scope.
+  4. Added exact per-suite sequential start/end timestamps from log mtimes and candidly disclosed the **`15m 51s` heavy-compute overrun** (`holdout256k s=99802` `16:03:27 → 16:30:25` past `16:14:34` cutoff) and `3m 20s` closeout overrun due to lacking a global absolute-deadline watchdog.
+  5. Separated discovery vs. validated holdouts in `SO04_NAV_GRAPH.md`, replaced `file:///` links with relative repo paths, and updated `so04_manifest.yaml` to include `runs/so04_disc_dcp2_std/` and final closeout document hashes.
+- Status: `READY TO MERGE` (awaiting owner authorization).

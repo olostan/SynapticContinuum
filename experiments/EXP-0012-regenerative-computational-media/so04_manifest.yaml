@@ -1,24 +1,25 @@
+experiment: EXP-0012_SO04
 base_main_sha: 48882e29574d7bde1bcf38d4aa5ef133875ff454
 freeze_1_sha: 7a94312801e604016275dedf802e1b8f9f5c06b5
 artifacts:
   - path: SO04_LEDGER.md
-    bytes: 12696
-    sha256: 145856bd1c260936ec5f5f20f1a998d225110a0c8bb08c9fc0fef6a753597313
+    bytes: 14609
+    sha256: fa3a975d485f8c3698fac6028da770ab8432a27d6614fc83ab4f0d2584ea6454
   - path: SO04_LITERATURE.md
     bytes: 20620
     sha256: e7e25129a9bf2c59d951927b6c6af34b7251fa4213cba6a79f4d51dd0b1dcbd1
   - path: SO04_NAV_GRAPH.md
-    bytes: 8490
-    sha256: db86ec7601ac4059af906cce48cbd41df07c73574cbdaad7adeca93c62cba545
+    bytes: 4233
+    sha256: b3791a0b65bd11e375c6ca68ad081da224c788ecc0ecac65ee3aad0029174902
   - path: SO04_REPORT.md
-    bytes: 19538
-    sha256: 673ad548a99170ee06114cf392aca7950a7a990898f5ac86012e230e61ff51ee
+    bytes: 22105
+    sha256: 830672725d94f01acccf90fd90d5d7304ee13fbf3fe536b3f482a46f88bf3689
   - path: SO04_SPEC.md
     bytes: 9780
     sha256: 2d0a3f0d236c2c3f969a3a040184dc7d1c734c691245a65d1ca9da1f16c09cdd
   - path: SO04_STATUS.md
-    bytes: 2858
-    sha256: 060ac60707cda47d5e9e7bffb313f4cfbe61de8ee96cc4aa364918d8c6b79eaa
+    bytes: 3227
+    sha256: 049ff0cc4f107dd42f409f0fc01b9952e518fb88772c87447c640e3e42e96db8
   - path: runs/so04_disc/disc16k_seed4001.json
     bytes: 43235
     sha256: 2001f709b3b61714da17f731b48a77022c3e7766a4bffb16964f9324edfd152d
@@ -70,6 +71,15 @@ artifacts:
   - path: runs/so04_disc/so04_tests.json
     bytes: 635
     sha256: 848fdc3d7f5617fe599f089c9e0dec4632b5076d60888ef312d3487873662a57
+  - path: runs/so04_disc_dcp2_std/disc65k_seed4001.json
+    bytes: 9492
+    sha256: ce1085b4a198536fa1ee9ba327dc8eeb853eca1af090a5174c93c1b6d79c5bcc
+  - path: runs/so04_disc_dcp2_std/disc65k_seed4002.json
+    bytes: 9491
+    sha256: ebf1dc16bf7618c91da97cf884a480594636b3c244235e0a966f6b803e5a71bf
+  - path: runs/so04_disc_dcp2_std/long50k_seed4001.json
+    bytes: 2334
+    sha256: a908087aa84ff743c577a78b568bbee3eeb0c5321e2da29308f79909f14207d9
   - path: runs/so04_holdout/ablation65k_seed99701.json
     bytes: 26721
     sha256: 539c731661440e92306ae4888d9a7009dbeef7abf42b56b17e4e0c767270aac5
@@ -154,6 +164,9 @@ artifacts:
   - path: runs/so04_holdout/long50k_seed99702.json
     bytes: 6865
     sha256: 7586bf24d82881f4390ca309e834ad7ef60355d5919394feda84b8a4582c90f5
+  - path: runs/so04_holdout/so04_tables_generated.md
+    bytes: 22580
+    sha256: b4884c0541244c380af18de0e6d63c7d8478a5fc86105006f8c8405de14f6cce
   - path: runs/so04_holdout/so04_tests.json
     bytes: 635
     sha256: 848fdc3d7f5617fe599f089c9e0dec4632b5076d60888ef312d3487873662a57
