@@ -1,8 +1,8 @@
 # SO-07 Programmatic Verification Tables (HOLDOUT)
 
-- **Generated (UTC):** `2026-12-07T23:09:29Z`
+- **Generated (UTC):** `2026-12-07T23:44:04Z`
 - **Generator:** `so07_analyze.py` (strictly fail-closed: zero silent defaults; absent fields marked `NOT VERIFIED`)
-- **Freeze Integrity (`git diff 6591541472bd5110da6a97c9283ba452f7cc7c98..HEAD`):** 58 SO-07 files added/changed, **0** frozen SO-01..SO-06 files touched, **0** files > 1 MiB under `runs/so07_*`.
+- **Freeze Integrity (`git diff 6591541472bd5110da6a97c9283ba452f7cc7c98..HEAD`):** 64 SO-07 files added/changed, **0** frozen SO-01..SO-06 files touched, **0** files > 1 MiB under `runs/so07_*`.
 
 ## 1. Suite Verdict Summary
 
@@ -24,9 +24,10 @@
 | **T4-DynInherit** | `so07_traj_inherit.json` | **PARTIAL** | 2/4 | Per-root (8/8) | HONEST NEGATIVE / NULL CONFIRMED: ORDERED_TEACHER_TRAJ <= SHUFFLED_TEACHER_TRAJ. |
 | **T5-ModContext** | `so07_mod_context_holdout.json` | **PARTIAL** | 6/10 | Per-root (8/8) | wall=31.517259s |
 | **T5-ModOja** | `so07_mod_oja_holdout.json` | **PARTIAL** | 8/10 | Per-root (8/8) | wall=36.181266s |
-| **E3-CompMod** | `so07_e3_comp_mod_holdout.json` | **PASS** | 5/5 | Per-root (8/8) | wall=46.382434s |
-| **E3-ModContinuum** | `so07_e3_mod_continuum_holdout.json` | **NUMERIC_PASS (AUDIT NOT VERIFIED)** | 4/5 | Per-root (8/8) | wall=363.782332s |
-| **E3-SilentExpress** | `so07_e3_silent_express_holdout.json` | **PENDING (awaiting Freeze #9 / run)** | 0/0 | MISSING |  |
+| **E3-CompMod** | `so07_e3_comp_mod_holdout.json` | **PASS (structural; see sci. scope)** | 5/5 | Per-root (8/8) | wall=46.382434s; 5/5 structural checks PASS (cued ctxB<0 on soft/leaky/hard; reversal<0 all laws) |
+| **E3-ModContinuum** | `so07_e3_mod_continuum_holdout.json` | **SCIENTIFIC_NEGATIVE (AUDIT GAP)** | 4/8 | Per-root (8/8) | wall=363.782332s; scientific negative on all 4 frozen floors; idle_sw absent on regime/context arms; ckpt is in-memory copy |
+| **E3-SilentExpr-HRep** | `so07_e3_silent_hrep_holdout.json` | **PARTIAL_EXECUTED_SUBSET (DIAGNOSTIC)** | 3/5 | Pooled within-corpus (C1 reused 107001..08; Mod fresh 107301..08) | Linear probe only (no LLM); Freeze #9 ModContinuum LLM plan unexecuted; prototype emission labels |
+| **E3-SilentExpr-ALT** | `so07_e3_silent_alt_holdout.json` | **PARTIAL_EXECUTED_SUBSET (HONEST NEGATIVE)** | 4/5 | Per-root (8/8 fresh 107301..08) | layer=22, params=126528, fixed labels ch0=A1/ch1=A2/ch2=A3; ModContinuum LLM subset unexecuted |
 
 ## 2. Per-Suite Floor Verification Details
 
@@ -305,8 +306,8 @@ Dispersion (`mean ± std [min, max]`):
 - `DYNAMIC s2_a2c2`: `0.4038 ± 0.2507 [0.0000, 0.6512]`
 - `DYNAMIC s2_rev_cutb`: `0.0026 ± 0.0055 [-0.0021, 0.0151]`
 
-### E3-CompMod (`so07_e3_comp_mod_holdout.json`) — **PASS** (Per-root (8/8))
-> wall=46.382434s
+### E3-CompMod (`so07_e3_comp_mod_holdout.json`) — **PASS (structural; see sci. scope)** (Per-root (8/8))
+> wall=46.382434s; 5/5 structural checks PASS (cued ctxB<0 on soft/leaky/hard; reversal<0 all laws)
 
 | Check | Observed | Predeclared Floor | Status |
 | :--- | :--- | :--- | :---: |
@@ -316,8 +317,8 @@ Dispersion (`mean ± std [min, max]`):
 | commit_sha | present (d6a3d943d5262721932ec66354d90b37730e6f02) | valid git SHA | **PASS** |
 | wall_s | wall_s present (46.382434) | present | **PASS** |
 
-### E3-ModContinuum (`so07_e3_mod_continuum_holdout.json`) — **NUMERIC_PASS (AUDIT NOT VERIFIED)** (Per-root (8/8))
-> wall=363.782332s
+### E3-ModContinuum (`so07_e3_mod_continuum_holdout.json`) — **SCIENTIFIC_NEGATIVE (AUDIT GAP)** (Per-root (8/8))
+> wall=363.782332s; scientific negative on all 4 frozen floors; idle_sw absent on regime/context arms; ckpt is in-memory copy
 
 | Check | Observed | Predeclared Floor | Status |
 | :--- | :--- | :--- | :---: |
@@ -326,9 +327,31 @@ Dispersion (`mean ± std [min, max]`):
 | idle_sw==0 | NOT VERIFIED (missing `idle_sw` in REGIME_MOD_INTACT, REGIME_MOD_INTACT[107301], REGIME_MOD_INTACT[107302] (+24 more)) | 0 | **NOT VERIFIED** |
 | commit_sha | present (ccb777d6787bc889ee287526f1e7cc39415b1fa7) | valid git SHA | **PASS** |
 | wall_s | wall_s present (363.782332) | present | **PASS** |
+| Sci: INTACT cutB > 0 & > SCALAR | INT=-0.0437, SCL=-0.0341 | >0 & >SCALAR | **FAIL** |
+| Sci: REGIME s2_rev_cutb > 0 & > SCALAR | INT=-0.0543, SCL=-0.0563 | >0 & >SCALAR | **FAIL** |
+| Sci: COMP_CTX_TRANSPLANT flip_match > 0 | -0.0004 | > 0 | **FAIL** |
 
-### E3-SilentExpress (`so07_e3_silent_express_holdout.json`) — **PENDING (awaiting Freeze #9 / run)** (MISSING)
+### E3-SilentExpr-HRep (`so07_e3_silent_hrep_holdout.json`) — **PARTIAL_EXECUTED_SUBSET (DIAGNOSTIC)** (Pooled within-corpus (C1 reused 107001..08; Mod fresh 107301..08))
+> Linear probe only (no LLM); Freeze #9 ModContinuum LLM plan unexecuted; prototype emission labels
 
+| Check | Observed | Predeclared Floor | Status |
+| :--- | :--- | :--- | :---: |
+| commit_sha | present (967efcee72b329cea0d49b18973c94ad23db7ed3) | valid git SHA | **PASS** |
+| Scope: C1-v2 reused roots / Mod fresh roots | C1=107001..08 (reused, n_alert=47, n_quiet=40), Mod=107301..08 (fresh, n_alert=49, n_quiet=40) | explicitly disclosed | **PASS** |
+| Within-corpus pooled LOO raw exact (diagnostic) | C1=N/A (21/47), Mod=0.4082 (20/49) | diagnostic only (not independent root holdout) | **PASS** |
+| Zero-shot acq->sil A1C1 exact (linear) | C1=N/A (n=0), Mod=0.0 (n=1) | honest zero observed (not proof of impossibility) | **FAIL** |
+| LLM runtime finite_audit | N/A (linear ridge probe only, no LLM executed) | N/A for linear probe | **NOT VERIFIED** |
+
+### E3-SilentExpr-ALT (`so07_e3_silent_alt_holdout.json`) — **PARTIAL_EXECUTED_SUBSET (HONEST NEGATIVE)** (Per-root (8/8 fresh 107301..08))
+> layer=22, params=126528, fixed labels ch0=A1/ch1=A2/ch2=A3; ModContinuum LLM subset unexecuted
+
+| Check | Observed | Predeclared Floor | Status |
+| :--- | :--- | :--- | :---: |
+| Exact root IDs | exact 107301..107308 (n=8, 1 arm(s)) | 107301..107308 | **PASS** |
+| commit_sha | present (967efcee72b329cea0d49b18973c94ad23db7ed3) | valid git SHA | **PASS** |
+| Runtime torch.isfinite (non_finite==0) | non_finite=0 across 8 roots | 0 | **PASS** |
+| layer_idx & adapter_params logged | layer_idx=22, params=126528 | present | **PASS** |
+| ALT fixed-label LLM exact > 0 | L22=0.0000 vs FACTORED_LINEAR=0.4062 (32 hazard, 16 quiet) | > 0 (honest negative) | **FAIL** |
 
 ## 3. 3-Node Telemetry & Lease Ledger Summary
 

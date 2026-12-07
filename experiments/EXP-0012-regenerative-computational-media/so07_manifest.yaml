@@ -1,7 +1,7 @@
 campaign: EXP-0012 SO-07
-generated_utc: 2026-12-07T23:09:29Z
+generated_utc: 2026-12-07T23:44:04Z
 base_main_sha: 6591541472bd5110da6a97c9283ba452f7cc7c98
-head_sha: 967efcee72b329cea0d49b18973c94ad23db7ed3
+head_sha: 26e0c661f4a2829528b33ec4fdd67cfad7ac0885
 artifacts:
   - path: SO07_AGENDA.md
     bytes: 5669
@@ -13,11 +13,11 @@ artifacts:
     bytes: 8105
     sha256: 708f240fe5efa9f46e981771edeab3cf492f50b217b896d8d3a10d8b97e207a6
   - path: SO07_PI_RECONCILIATION.md
-    bytes: 9133
-    sha256: 5395f403c2fc281f6d98b983b6348b123be5413d8cf8b6577bd9f443d86765e2
+    bytes: 11983
+    sha256: b406ffbc9f68004fa198e29be082ef2a5db95861aeb1fa1efc86922de67df8b1
   - path: SO07_REPORT.md
-    bytes: 17240
-    sha256: 4f7e84776cf56026c7ff879d38c698df1669e9ae0bff2ce3e1f156479dbef4d2
+    bytes: 15077
+    sha256: 90e9480d2fb0cb04938c7805a15c64bc109c6824b313abd671169e6759ef77cd
   - path: SO07_SPEC_ALT_V2.md
     bytes: 4605
     sha256: dec32cbe3cdda54c6030dc754925fa591c05994681bbc667e0f34eea61bd8939
@@ -118,14 +118,14 @@ artifacts:
     bytes: 16485
     sha256: 007b48e0b0e95bcb9fb0e18661490237c612e700d531d3bdcd4e649028662d00
   - path: runs/so07_holdout/so07_tables_generated.md
-    bytes: 23034
-    sha256: 148fd5b6871056ef8a5860d91b5038fe4179f77332ec9c918b4e317b4c0cd10d
+    bytes: 25854
+    sha256: b31f762ac4f621daefff8a05b35147834b4552b541be1537f74e88847237260a
   - path: runs/so07_holdout/so07_traj_inherit.json
     bytes: 5369
     sha256: c703448354526ee68d29e93692bd01dd5981284761a54758ad19a907e36d7e08
   - path: so07_analyze.py
-    bytes: 64697
-    sha256: b3fd035599987cf9c4f5bda03aadd7f8640727b6a05bcdd00a6103289e4016b1
+    bytes: 73578
+    sha256: efa59a6f894f11dfe3a277be3814bc55e9223b2f71384abf21aa7c4f59c60d26
   - path: so07_lease.py
     bytes: 12449
     sha256: 47b30421abf2c6a207779014621ad4a1de254695a53968815cbf9b49e2c59340
