@@ -1,0 +1,28 @@
+{
+  "seeds": [
+    106101,
+    106102,
+    106103,
+    106104
+  ],
+  "summary": {
+    "INTACT_S6_CONTINUUM": {
+      "n": 32,
+      "haz_n": 24,
+      "haz_gt_match": 22,
+      "rout_n": 8,
+      "rout_quiet": 8,
+      "haz_gt_match_rate": 0.9167,
+      "rout_quiet_rate": 1.0
+    },
+    "SHUFFLED_STATE": {
+      "n": 32,
+      "haz_n": 24,
+      "haz_gt_match": 0,
+      "rout_n": 8,
+      "rout_quiet": 7,
+      "haz_gt_match_rate": 0.0,
+      "rout_quiet_rate": 0.875
+    }
+  }
+}

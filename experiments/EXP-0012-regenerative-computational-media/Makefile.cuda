@@ -7,7 +7,7 @@ SRC_DIR ?= src
 
 .PHONY: all clean
 
-all: $(BUILD_DIR)/so06_cuda_2d_engine $(BUILD_DIR)/so06_cuda_initiative $(BUILD_DIR)/so06_cuda_initiative_v2 $(BUILD_DIR)/so06_cuda_thought_endo $(BUILD_DIR)/so06_cuda_multichain $(BUILD_DIR)/so06_cuda_s4_multihop
+all: $(BUILD_DIR)/so06_cuda_2d_engine $(BUILD_DIR)/so06_cuda_initiative $(BUILD_DIR)/so06_cuda_initiative_v2 $(BUILD_DIR)/so06_cuda_thought_endo $(BUILD_DIR)/so06_cuda_multichain $(BUILD_DIR)/so06_cuda_s4_multihop $(BUILD_DIR)/so06_cuda_unified_g2
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
@@ -28,6 +28,9 @@ $(BUILD_DIR)/so06_cuda_multichain: $(SRC_DIR)/so06_cuda_multichain.cu | $(BUILD_
 	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
 
 $(BUILD_DIR)/so06_cuda_s4_multihop: $(SRC_DIR)/so06_cuda_s4_multihop.cu | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
+
+$(BUILD_DIR)/so06_cuda_unified_g2: $(SRC_DIR)/so06_cuda_unified_g2.cu | $(BUILD_DIR)
 	$(NVCC) $(NVCCFLAGS) -I$(SRC_DIR) $< -o $@
 
 clean:
