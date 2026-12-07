@@ -1,7 +1,7 @@
 campaign: EXP-0012 SO-06
-generated_utc: 2026-12-07T15:17:54Z
+generated_utc: 2026-12-07T17:04:23Z
 base_main_sha: c7fcd7aab3acbcbfb04f6b04b391a95bac3132e1
-head_sha: 3fd91acb4f36cb51aa84a575b3f892ba09ad3045
+head_sha: b92dc7e660a99505de60969c7b0cebac67fe33ed
 artifacts:
   - path: Makefile.cuda
     bytes: 1852
@@ -13,8 +13,8 @@ artifacts:
     bytes: 8846
     sha256: 7e46f663251713585e5dcd080014ed054c76c48d967bf311aee011470b76535d
   - path: SO06_REPORT.md
-    bytes: 16020
-    sha256: 92e1d5c63bd0d3b37cfe4558aafc1a0aba8b343687f02a53f13ff9ef0c2498e5
+    bytes: 24458
+    sha256: ae0e3546cb98d08802555b11a1965fc996435ae0f3af97dcca5f956d83c5f06e
   - path: SO06_SPEC_W1.md
     bytes: 6955
     sha256: affe5477026d6067145507f694a72729ddfb080a65e30fb5d00ab6e90dc09855
@@ -36,6 +36,9 @@ artifacts:
   - path: SO06_SPEC_W2_CUDA.md
     bytes: 3257
     sha256: 05cffcdfa73830c8081ce0ff64da8fb5d9d09afb275d6ecf66d33842dfd816b7
+  - path: SO06_SPEC_W3_CONTINUUM.md
+    bytes: 4637
+    sha256: ba320b2bb74aea20ed6d6c6bf44d7d1584602f61b1f806cd7e16d316384a6b7f
   - path: runs/so06_w1_holdout/w1_a1_16k.json
     bytes: 9050
     sha256: aa47bba4fc047d089320a6c634ce44c3ca26a80f1d6978376e3c83ba4e279047
@@ -76,8 +79,8 @@ artifacts:
     bytes: 1078
     sha256: 70317d360cebf4515398d75a6dc5c7dee33277d277cf50197240caa9c1001999
   - path: runs/so06_w2_holdout/so06_tables_generated.md
-    bytes: 31928
-    sha256: cb7af0da56143b29f1aad9ba311cc33420acecff3ce1e52d8899aae1b7b78ea3
+    bytes: 42113
+    sha256: fcaafe52c158b0c3fcbf34112281f43362894da797623e93bb52895aca77782e
   - path: runs/so06_w2_holdout/w2_a1_multichain65k.json
     bytes: 9247
     sha256: c9c6e84c91178f42b9e31465468aa4402a9d5563eebcb1e1e770f9ce0410237c
@@ -114,9 +117,33 @@ artifacts:
   - path: runs/so06_w2_holdout/w2_h_metal_262k.json
     bytes: 6347
     sha256: 4af253050262e178b40da5708d440322e3733f92bda0e9d7c562947cb146f21f
+  - path: runs/so06_w3_holdout/w3_a_continuum1_8k.json
+    bytes: 39668
+    sha256: 03c382647456feb24672c37fdc1346239c94f5515da1d81dcadc5ba7c64c2faa
+  - path: runs/so06_w3_holdout/w3_b_continuum1_cuda16k.json
+    bytes: 29988
+    sha256: af1049f2c37e43e78227209949d4e350d236ee63ec42acda479a879b517f00db
+  - path: runs/so06_w3_holdout/w3_c_continuum1_cuda65k.json
+    bytes: 16530
+    sha256: 2f74822425c44ef9e70f7b3dcc2e37457575c43492cf9b9edcb755ebb3abaa6c
+  - path: runs/so06_w3_holdout/w3_d_continuum_alt_4k.json
+    bytes: 34149
+    sha256: 0052c3d3cbcda209fbd1dcef6338883ea8e78855e33ed788cce2467320796a2a
+  - path: runs/so06_w3_holdout/w3_e_continuum1_persist.json
+    bytes: 7473
+    sha256: 974ce0ee6849ea0bd928d23dcbd675154bc9c897812325b2d4a14ca65b605073
+  - path: runs/so06_w3_holdout/w3_f_continuum1_qwen_expression.json
+    bytes: 5502
+    sha256: 82eb1f4ef18032bed60a2c3e91ee0e4e02776fc351f18b4e8a2118c2a3460af2
+  - path: runs/so06_w3_holdout/w3_g_continuum1_lifelong_disc.json
+    bytes: 10830
+    sha256: 742f89f04a34888621362c69ee7fb5bcd5fe1bcb9d77539f25cd4ed92ef5e3f3
+  - path: runs/so06_w3_holdout/w3_h_continuum_alt_lifelong_disc.json
+    bytes: 5092
+    sha256: 057842537924b4b43cb9e28ba91ccf079920382ed5c1973e861334a16d3f3353
   - path: so06_analyze.py
-    bytes: 63270
-    sha256: 66dc42d4e1204cb2f5356023a7a643ae507edc2f737609a67f9b6cce4c6f6bbc
+    bytes: 76548
+    sha256: 42482f85c810b07d865493ac1de4a36f21e72d405510e4a8f0e682ac580d4489
   - path: so06_lease.py
     bytes: 8512
     sha256: eeb9918c4b9b26689a1c8ef6eda334e443b0758e8018187253ae6c6db40f10bd
@@ -129,9 +156,33 @@ artifacts:
   - path: so06_watchdog.py
     bytes: 19905
     sha256: 2ce5560c77963f9dfa8380b11db1190ff4af1c8cd3ebccea80a41d4301e39253
+  - path: src/so06_continuum1.cpp
+    bytes: 57536
+    sha256: 7c15a2cebd69fc88a18a3fe60eba2238c979ae87920c1d12c9a9b9c1394ee907
+  - path: src/so06_continuum1_lifelong.cpp
+    bytes: 47234
+    sha256: d7682c124c28632ed53c7330c2e56cb27878eb7f2e77f157b6418f29a1967ddc
+  - path: src/so06_continuum1_persist.cpp
+    bytes: 68640
+    sha256: dae310d3f82d0854de7c220809b846ae090ae0aa432c8e7360f9ffbc83c962bd
+  - path: src/so06_continuum1_qwen_bridge.py
+    bytes: 7224
+    sha256: 2b65917404115fd44a7bfd50a6d996185d87fa098b3679966de2492ac0e5de3e
+  - path: src/so06_continuum_alt.cpp
+    bytes: 51029
+    sha256: 5a335877ec668081aef680337f721b75c511db4b78a75b881e4a5ead1ef11b12
+  - path: src/so06_continuum_alt_lifelong.cpp
+    bytes: 27180
+    sha256: a6371d7fffdf9dd7a1b7fb88af882be203c0acbc3a2c00af417059eb6dc2f976
   - path: src/so06_cuda_2d_engine.cu
     bytes: 43453
     sha256: 44b0a4dd6f7b0c92dd5023840dd79d8e711a09228e13434cc96799b93331c0ac
+  - path: src/so06_cuda_continuum1.cu
+    bytes: 75550
+    sha256: 859eb8b144d590b5213beb43b2e55920f14de167f8e3fa4773b4dd9e9fd7af7b
+  - path: src/so06_cuda_continuum_pilot.cu
+    bytes: 74187
+    sha256: 61d1a0be01961703db0c61f2b7b9854ba6745b6a13adf58597d1fb14e52d3133
   - path: src/so06_cuda_initiative.cu
     bytes: 55263
     sha256: 47dc9670ff519fa0fb61d4495250ffa93a8321b256c1531b178ca982ce10f187

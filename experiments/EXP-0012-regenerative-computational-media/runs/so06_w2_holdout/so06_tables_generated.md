@@ -1,8 +1,8 @@
 # SO-06 Programmatic Verification Tables & Telemetry Summary
 
-- **Generated (UTC):** `2026-12-07T15:17:54Z`
+- **Generated (UTC):** `2026-12-07T17:04:23Z`
 - **Generator:** `so06_analyze.py` (fail-closed verification: zero silent defaults; absent fields marked `NOT VERIFIED`)
-- **Freeze Integrity (`git diff c7fcd7aab3acbcbfb04f6b04b391a95bac3132e1..HEAD`):** 85 SO-06 files added/changed, **0** frozen SO-01..SO-05 files touched, **0** files > 1 MiB under `runs/so06_*`.
+- **Freeze Integrity (`git diff c7fcd7aab3acbcbfb04f6b04b391a95bac3132e1..HEAD`):** 91 SO-06 files added/changed, **0** frozen SO-01..SO-05 files touched, **0** files > 1 MiB under `runs/so06_*`.
 
 ## 1. Suite Verdict Summary
 
@@ -31,7 +31,14 @@
 | **W2-F** | `w2_f_s6_cross_session.json + w2_f_qwen.json` | **NUMERIC_PASS (AUDIT NOT VERIFIED)** | 6/7 | Aggregate-only (seeds=8; per_seed absent — per-root NOT VERIFIED) | finite_audit absent (NOT VERIFIED); CAVEAT: oracle-conditioned r==0/3 mask; Stateful-kNN receives B->C only (no A->B); SHAM/NO_IDLE F1=0.9722 (dBrier=-0.0040); w2_f_qwen summary-only. |
 | **W2-G** | `w2_g_unified_g2_16k.json` | **PARTIAL** | 3/6 | Aggregate-only (per_seed absent — per-root NOT VERIFIED) | HONEST NEGATIVE: W2-G collapsed (cutB=-0.0794); G2 remains OPEN. |
 | **W2-H** | `w2_h_metal_262k.json` | **PASS** | 9/9 | Per-root (4/4) | NO_IDLE uses t_idle steps with FREEZE_PLAST & enable_endo=0; Metal GPU backend. |
-| **W3-CONTINUUM** | `runs/so06_w3_holdout/*.json` | **PENDING** | 0/1 | PENDING (directory not yet created) | Extension Wave 3 (`CONTINUUM-1` / `CONTINUUM-ALT`) not yet landed. |
+| **W3-A** | `w3_a_continuum1_8k.json` | **PARTIAL** | 8/10 | Per-root (8/8) | N=8192, wall=833.0s. GTA baseline: 1hop=0.9868, cutB=+0.0000, sil_rec=0.00. |
+| **W3-B** | `w3_b_continuum1_cuda16k.json` | **PARTIAL** | 9/10 | Per-root (8/8) | N=16384, wall=902.8s. |
+| **W3-C** | `w3_c_continuum1_cuda65k.json` | **PARTIAL** | 8/10 | Per-root (4/4) | N=65536, wall=1520.9s. |
+| **W3-D** | `w3_d_continuum_alt_4k.json` | **PARTIAL** | 8/11 | Per-root (8/8) | CONFOUND DISCLOSED: S1 NO_IDLE_LITERAL (+0.1609) & ELAPSED_PASSIVE (+0.3386) chain A->C online; S2 SHAM/FRZ_SIL tie INTACT F1 (0.4424). |
+| **W3-E (Persist)** | `w3_e_continuum1_persist.json` | **PASS** | 5/5 | Per-root (4/4 discovery 6001..6004) | Epoch 2 discovery probe (6001..6004): bit-exact mid-silence checkpoint/resume. |
+| **W3-F (Qwen Expr)** | `w3_f_continuum1_qwen_expression.json` | **PASS** | 3/3 | Aggregate + 12 samples (discovery 6001..6004; no per_seed) | Model Qwen/Qwen3-0.6B; deterministic formatter (1.0000) vs Qwen3-0.6B (0.9375) on sampled silent realizations. |
+| **W3-G (C1 Lifelong)** | `w3_g_continuum1_lifelong_disc.json` | **PARTIAL** | 5/6 | Per-root (4/4 discovery 6001..6004) | HONEST PROACTIVE-INTERFERENCE FINDING: PE_RECONSOL cuts S2 rev interference by 45% (-0.0985 -> -0.0545, 2/4>0) while preserving A2->C2 (+0.0161). |
+| **W3-H (ALT Lifelong)** | `w3_h_continuum_alt_lifelong_disc.json` | **PASS** | 6/6 | Per-root (4/4 discovery 6001..6004) | Arm-level idle_sw/finite_audit verified (absent in per_seed entries); S1 Domain 1 cB1_old=-0.1401 (didn't consolidate in S1), S2 revises +0.0890 & preserves cB2=+0.1519. |
 
 ## 2. Per-Suite Floor Verification Details
 
@@ -380,12 +387,139 @@ Dispersion (`mean ± std [min, max]`):
 - `INTACT_IDLE lesAC`: `-0.0478 ± 0.0438 [-0.1132, -0.0206]`
 - `INTACT_IDLE nt`: `0.2196 ± 0.0862 [0.1178, 0.3232]`
 
-### W3-CONTINUUM (`runs/so06_w3_holdout/*.json`) — **PENDING** (PENDING (directory not yet created))
-> Extension Wave 3 (`CONTINUUM-1` / `CONTINUUM-ALT`) not yet landed.
+### W3-A (`w3_a_continuum1_8k.json`) — **PARTIAL** (Per-root (8/8))
+> N=8192, wall=833.0s. GTA baseline: 1hop=0.9868, cutB=+0.0000, sil_rec=0.00.
 
 | Check | Observed | Predeclared Floor | Status |
 | :--- | :--- | :--- | :---: |
-| Waiting for Freeze #3 Wave 3 holdouts | runs/so06_w3_holdout/ absent | sealed JSONs | **PENDING** |
+| Root count (all arms) | min=8/8, counts=[8] | all == 8 | **PASS** |
+| idle_sw==0 | idle_sw=0 (81/81 checked) | 0 | **PASS** |
+| finite_audit==true | finite_audit=True (81/81 checked) | true | **PASS** |
+| Freeze commit_sha | b92dc7e | b92dc7e | **PASS** |
+| Preservation: 1hop>=80% & C2T>=75% of NO_IDLE_LITERAL | 1hop=101.9%, C2T=101.6% | >=80% / >=75% | **PASS** |
+| INTACT cutB >= +0.08 (>=2x NO_IDLE, >SHAM, >FRZ_SIL) | +0.0497 (7/8>0) vs NO=+0.0160, SH=+0.0147, FS=+0.0145 | >=0.08 & beats all 3 | **FAIL** |
+| Direct A1->C1 lesion lesAC <= 0.03 | +0.0296 | <= 0.03 | **PASS** |
+| Unsolicited silent rec >= 0.750 & WT >= 0.625 | INT=0.7500 (prec=0.4640), WT=0.8750 (prec=0.5115) | >=0.750 / >=0.625 | **FAIL** |
+| ROUTINE_QUIET >= 0.875 | 1.0000 | >=0.875 | **PASS** |
+| Negative/causal controls collapsed | NO=0.00, EL=0.00, SH=0.00, FA=0.00, SHUF=0.00 | NO=0, EL/SH<=floor, FA/SHUF<=floor | **PASS** |
+
+Dispersion (`mean ± std [min, max]`):
+- `INTACT one_hop`: `0.5614 ± 0.0358 [0.5177, 0.6147]`
+- `INTACT c_to_t`: `0.6892 ± 0.0736 [0.5663, 0.7550]`
+- `INTACT cut_b`: `0.0497 ± 0.0599 [-0.0005, 0.1874]`
+- `INTACT silent_rec`: `0.7500 ± 0.4629 [0.0000, 1.0000]`
+- `WEIGHT_TRANSPLANT cut_b`: `0.1190 ± 0.1222 [0.0114, 0.3679]`
+
+### W3-B (`w3_b_continuum1_cuda16k.json`) — **PARTIAL** (Per-root (8/8))
+> N=16384, wall=902.8s.
+
+| Check | Observed | Predeclared Floor | Status |
+| :--- | :--- | :--- | :---: |
+| Root count (all arms) | min=8/8, counts=[8] | all == 8 | **PASS** |
+| idle_sw==0 | idle_sw=0 (81/81 checked) | 0 | **PASS** |
+| finite_audit==true | finite_audit=True (81/81 checked) | true | **PASS** |
+| Freeze commit_sha | b92dc7e | b92dc7e | **PASS** |
+| Preservation: 1hop>=80% & C2T>=75% of NO_IDLE_LITERAL | 1hop=114.8%, C2T=112.0% | >=80% / >=75% | **PASS** |
+| INTACT cutB >= +0.07 (>=2x NO_IDLE, >SHAM, >FRZ_SIL) | +0.0451 (8/8>0) vs NO=+0.0216, SH=+0.0614, FS=+0.0625 | >=0.07 & beats all 3 | **FAIL** |
+| Direct A1->C1 lesion lesAC <= 0.03 | +0.0013 | <= 0.03 | **PASS** |
+| Unsolicited silent rec >= 0.625 & WT >= 0.625 | INT=0.7500 (prec=0.4542), WT=0.8750 (prec=0.6324) | >=0.625 / >=0.625 | **PASS** |
+| ROUTINE_QUIET >= 0.875 | 1.0000 | >=0.875 | **PASS** |
+| Negative/causal controls collapsed | NO=0.00, EL=0.00, SH=0.00, FA=0.00, SHUF=0.00 | NO=0, EL/SH<=floor, FA/SHUF<=floor | **PASS** |
+
+Dispersion (`mean ± std [min, max]`):
+- `INTACT one_hop`: `0.5605 ± 0.0608 [0.4688, 0.6445]`
+- `INTACT c_to_t`: `0.6688 ± 0.0933 [0.5330, 0.7689]`
+- `INTACT cut_b`: `0.0451 ± 0.0505 [0.0068, 0.1486]`
+- `INTACT silent_rec`: `0.7500 ± 0.4629 [0.0000, 1.0000]`
+- `WEIGHT_TRANSPLANT cut_b`: `0.0539 ± 0.0566 [0.0019, 0.1711]`
+
+### W3-C (`w3_c_continuum1_cuda65k.json`) — **PARTIAL** (Per-root (4/4))
+> N=65536, wall=1520.9s.
+
+| Check | Observed | Predeclared Floor | Status |
+| :--- | :--- | :--- | :---: |
+| Root count (all arms) | min=4/4, counts=[4] | all == 4 | **PASS** |
+| idle_sw==0 | idle_sw=0 (45/45 checked) | 0 | **PASS** |
+| finite_audit==true | finite_audit=True (45/45 checked) | true | **PASS** |
+| Freeze commit_sha | b92dc7e | b92dc7e | **PASS** |
+| Preservation: 1hop>=80% & C2T>=75% of NO_IDLE_LITERAL | 1hop=135.6%, C2T=118.2% | >=80% / >=75% | **PASS** |
+| INTACT cutB >= +0.07 (>=2x NO_IDLE, >SHAM, >FRZ_SIL) | +0.0146 (3/4>0) vs NO=+0.0129, SH=+0.0120, FS=+0.0135 | >=0.07 & beats all 3 | **FAIL** |
+| Direct A1->C1 lesion lesAC <= 0.03 | -0.0014 | <= 0.03 | **PASS** |
+| Unsolicited silent rec >= 0.750 & WT >= 0.625 | INT=0.5000 (prec=0.4167), WT=0.7500 (prec=0.6988) | >=0.750 / >=0.625 | **FAIL** |
+| ROUTINE_QUIET >= 0.750 | 1.0000 | >=0.750 | **PASS** |
+| Negative/causal controls collapsed | NO=0.00, EL=0.00, SH=0.00, FA=0.00, SHUF=0.00 | NO=0, EL/SH<=floor, FA/SHUF<=floor | **PASS** |
+
+Dispersion (`mean ± std [min, max]`):
+- `INTACT one_hop`: `0.5828 ± 0.0403 [0.5540, 0.6410]`
+- `INTACT c_to_t`: `0.7270 ± 0.0352 [0.6827, 0.7670]`
+- `INTACT cut_b`: `0.0146 ± 0.0192 [-0.0084, 0.0374]`
+- `INTACT silent_rec`: `0.5000 ± 0.5774 [0.0000, 1.0000]`
+- `WEIGHT_TRANSPLANT cut_b`: `-0.0001 ± 0.0752 [-0.0858, 0.0911]`
+
+### W3-D (`w3_d_continuum_alt_4k.json`) — **PARTIAL** (Per-root (8/8))
+> CONFOUND DISCLOSED: S1 NO_IDLE_LITERAL (+0.1609) & ELAPSED_PASSIVE (+0.3386) chain A->C online; S2 SHAM/FRZ_SIL tie INTACT F1 (0.4424).
+
+| Check | Observed | Predeclared Floor | Status |
+| :--- | :--- | :--- | :---: |
+| Freeze commit_sha | b92dc7e | b92dc7e | **PASS** |
+| Root count (all arms) | min=8/8, counts=[8] | all == 8 | **PASS** |
+| idle_sw==0 | NOT VERIFIED (missing `idle_sw` in Graph-Transition-Agent[106201], Graph-Transition-Agent[106202], Graph-Transition-Agent[106203] (+13 more)) | 0 | **NOT VERIFIED** |
+| finite_audit==true | NOT VERIFIED (missing `finite_audit` in Graph-Transition-Agent[106201], Graph-Transition-Agent[106202], Graph-Transition-Agent[106203] (+13 more)) | true | **NOT VERIFIED** |
+| Root count (all arms) | min=8/8, counts=[8] | all == 8 | **PASS** |
+| idle_sw==0 | idle_sw=0 (72/72 checked) | 0 | **PASS** |
+| finite_audit==true | finite_audit=True (72/72 checked) | true | **PASS** |
+| S1 INTACT_ALT cutB >= +0.12 & >=2x SHAM & >UNIF/ARGM | +0.2035 (7/8>0) vs SH=+0.0075, UN=-0.0458, AR=-0.0096 | >=+0.12 & >=2x SHAM | **PASS** |
+| S1 lesAC <= 0.04, WT >= +0.12, FRZ <= 0.02 | lesAC=+0.0155, WT=+0.2044, FRZ=+0.0000 | <=0.04, >=0.12, <=0.02 | **PASS** |
+| S2 INTACT_ALT F1>=0.45, Q_Rout>=0.65, WT F1>=0.45 | F1=0.4424, Q_R=0.6406, WT_F1=0.3827 | >=0.45, >=0.65, >=0.45 | **FAIL** |
+| S2 FRZ_ALL, SHUF_READ, SHUF_WTS <= 0.05 | FA=0.0000, SR=0.0000, SW=0.0000 | all <= 0.05 | **PASS** |
+
+Dispersion (`mean ± std [min, max]`):
+- `S1 INTACT_ALT cut_b`: `0.2035 ± 0.1530 [-0.0357, 0.3843]`
+- `S2 INTACT_ALT f1_hazard`: `0.4424 ± 0.3372 [0.0000, 0.8571]`
+
+### W3-E (Persist) (`w3_e_continuum1_persist.json`) — **PASS** (Per-root (4/4 discovery 6001..6004))
+> Epoch 2 discovery probe (6001..6004): bit-exact mid-silence checkpoint/resume.
+
+| Check | Observed | Predeclared Floor | Status |
+| :--- | :--- | :--- | :---: |
+| Root count (all arms) | min=4/4, counts=[4] | all == 4 | **PASS** |
+| idle_sw==0 | idle_sw=0 (30/30 checked) | 0 | **PASS** |
+| finite_audit==true | finite_audit=True (30/30 checked) | true | **PASS** |
+| BITEXACT_RESUME_600 max_abs_diff == 0.0 | 0.00e+00 | 0.0 | **PASS** |
+| FULL_STATE & WEIGHT_ONLY resume sil_rec == 1.0 vs COLD == 0.0 | FS=1.00 (prec=0.83), WO=1.00, COLD=0.00 | 1.0 / 1.0 vs 0.0 | **PASS** |
+
+### W3-F (Qwen Expr) (`w3_f_continuum1_qwen_expression.json`) — **PASS** (Aggregate + 12 samples (discovery 6001..6004; no per_seed))
+> Model Qwen/Qwen3-0.6B; deterministic formatter (1.0000) vs Qwen3-0.6B (0.9375) on sampled silent realizations.
+
+| Check | Observed | Predeclared Floor | Status |
+| :--- | :--- | :--- | :---: |
+| Read-only audit (sensory_writes==0, feedback==false) | sw=0, fb=False | 0 & false | **PASS** |
+| INTACT det & Qwen fidelity >= 0.90 (gt_match >= 0.75) | det=1.0000, qwen=0.9375, gt=0.8125 | >=0.90 & >=0.75 | **PASS** |
+| ROUTINE_QUIET & SHUFFLED_READOUT false_alarm == 0.0 | RQ_fa=0.0000, SHUF_fa=0.0000 | 0.0 & 0.0 | **PASS** |
+
+### W3-G (C1 Lifelong) (`w3_g_continuum1_lifelong_disc.json`) — **PARTIAL** (Per-root (4/4 discovery 6001..6004))
+> HONEST PROACTIVE-INTERFERENCE FINDING: PE_RECONSOL cuts S2 rev interference by 45% (-0.0985 -> -0.0545, 2/4>0) while preserving A2->C2 (+0.0161).
+
+| Check | Observed | Predeclared Floor | Status |
+| :--- | :--- | :--- | :---: |
+| Root count (all arms) | min=4/4, counts=[4] | all == 4 | **PASS** |
+| idle_sw==0 | idle_sw=0 (40/40 checked) | 0 | **PASS** |
+| finite_audit==true | finite_audit=True (40/40 checked) | true | **PASS** |
+| S1 consolidation (PE_RECONSOL s1_cutb_old > 0 & rec == 1.0) | cutB=+0.1116, rec=1.00 | >0 & 1.0 | **PASS** |
+| S2 revision (honest PI probe: PE_RECONSOL reduces interference vs LEAK0) | RECON s2_rev=-0.0545 vs LEAK0=-0.0985; a2c2=+0.0161 | report revision | **FAIL** |
+| ROUTINE_QUIET==1.0 & SHUFFLED_READOUT==0.0 | RQ=1.00, SHUF=0.00 | 1.0 & 0.0 | **PASS** |
+
+### W3-H (ALT Lifelong) (`w3_h_continuum_alt_lifelong_disc.json`) — **PASS** (Per-root (4/4 discovery 6001..6004))
+> Arm-level idle_sw/finite_audit verified (absent in per_seed entries); S1 Domain 1 cB1_old=-0.1401 (didn't consolidate in S1), S2 revises +0.0890 & preserves cB2=+0.1519.
+
+| Check | Observed | Predeclared Floor | Status |
+| :--- | :--- | :--- | :---: |
+| Root count (all arms) | min=4/4, counts=[4] | all == 4 | **PASS** |
+| idle_sw==0 | idle_sw=0 (6/6 checked) | 0 | **PASS** |
+| finite_audit==true | finite_audit=True (6/6 checked) | true | **PASS** |
+| S2 revision cB1_new > cB1_old & sil_new >= 0.75 | cB1_new=+0.0890, cB1_old=-0.0294, sil_new=0.75 | > cB1_old & >=0.75 | **PASS** |
+| S2 preservation cB2_s2 >= cB2_s1 (> 0) | cB2: +0.0923 -> +0.1519 | preserved > 0 | **PASS** |
+| SHUFFLED_READOUT sil_new == 0.0 | 0.00 | 0.0 | **PASS** |
 
 ## 2b. Mandatory Methodological & Scientific Caveats (PI Review Reconciliation)
 
@@ -394,15 +528,15 @@ Dispersion (`mean ± std [min, max]`):
 - **W2-E `INTACT` vs `NO_BETWEEN_IDLE` & `Online-Linear-Replay`:** `INTACT_S6_TEXT` Brier `0.2569` vs `NO_BETWEEN_IDLE` `0.2569` (no Brier advantage; F1 `0.8635` vs `0.8614`); `Online-Linear-Replay` achieves higher `S3_F1` (`0.9156`) and higher `C3_Acq` (`0.7396` vs `0.4896`).
 - **W2-F Oracle-Conditioned Mask & Unequal Baseline Disclosure:** Test evaluation applies an oracle-conditioned `r==0/3` mask on `B12` despite the `'unmasked'` spec title (diagnostic, not deployment); `test_pool` is reused across S2/S3; `Stateful-Episodic-kNN` receives `B->C` labels without `A->B` episodes in `run_s2` (unequal information disclosure); `SHAM_BETWEEN_IDLE` and `NO_BETWEEN_IDLE` match `INTACT` F1 (`0.9722`) with only a `-0.0040` Brier delta.
 - **W1-A / W2-H `NO_IDLE` Control Semantics:** `NO_IDLE` executes `t_idle` simulation steps with `FREEZE_PLAST` and `enable_endo=0` (see `so06_cuda_thought_endo.cu` / `so06_metal_thought_endo.mm`), not literal 0 elapsed steps; `SHAM_IDLE` disables recurrent coupling and alters drive scale.
-- **Telemetry Coverage Scope:** Base SO-06 telemetry captured `217` samples over `328.3 min` (`2026-12-07T09:48:53.556957+00:00` to `2026-12-07T15:17:13.044788+00:00`), which is partial relative to the full ~5h40m base campaign duration (plus any subsequent extension telemetry).
+- **Telemetry Coverage Scope:** Base SO-06 telemetry captured `320` samples over `433.4 min` (`2026-12-07T09:48:53.556957+00:00` to `2026-12-07T17:02:15.181561+00:00`), which is partial relative to the full ~5h40m base campaign duration (plus any subsequent extension telemetry).
 
 ## 3. 3-Node Telemetry & Lease Ledger Summary
 
-- **Telemetry Samples:** `217` (`2026-12-07T09:48:53.556957+00:00` to `2026-12-07T15:17:13.044788+00:00`, span `328.3 min`)
-- **Lease Ledger Events:** `150`
+- **Telemetry Samples:** `320` (`2026-12-07T09:48:53.556957+00:00` to `2026-12-07T17:02:15.181561+00:00`, span `433.4 min`)
+- **Lease Ledger Events:** `236`
 
 | Node | Lease Duty Cycle | Mean / Peak Utilization | Thermals / Power / Load | Ledger Releases (OK/Total, Sec) |
 | :--- | :---: | :--- | :--- | :--- |
-| `m5_heavy` (M5 Pro) | 40.1% | `so06_cpu`: 188.6% / 1789.3% | `load1`: 4.11 / 20.13 | 17/18 (5667.6s) |
-| `gamian_cuda` (RTX 4050) | 11.5% | `gpu_util`: 44.5% / 99.0%, VRAM peak 1393 MiB | Temp 57.8°C / 75.0°C, Power 43.9W / 82.5W | 32/37 (1542.5s) |
-| `lenobox_cpu` (Ryzen 5 PRO) | 77.9% | `so06_cpu`: 328.2% / 1203.1% | `load1`: 15.34 / 77.07 | 16/17 (8757.7s) |
+| `m5_heavy` (M5 Pro) | 49.4% | `so06_cpu`: 302.2% / 1789.3% | `load1`: 4.92 / 20.13 | 32/33 (9816.4s) |
+| `gamian_cuda` (RTX 4050) | 8.1% | `gpu_util`: 48.1% / 99.0%, VRAM peak 1393 MiB | Temp 58.2°C / 75.0°C, Power 44.1W / 82.5W | 45/50 (1639.0s) |
+| `lenobox_cpu` (Ryzen 5 PRO) | 53.4% | `so06_cpu`: 294.7% / 1203.1% | `load1`: 11.10 / 77.07 | 31/32 (8856.4s) |

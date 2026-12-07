@@ -780,55 +780,256 @@ def eval_w2_h(path: Path) -> Dict[str, Any]:
     }
 
 
-def eval_w3_holdouts() -> List[Dict[str, Any]]:
-    """Scan runs/so06_w3_holdout/ for Freeze #3 Wave 3 JSONs and audit them fail-closed."""
-    if not W3_DIR.exists():
-        return [{
-            "suite": "W3-CONTINUUM",
-            "file": "runs/so06_w3_holdout/*.json",
-            "verdict": "PENDING",
-            "root_proof": "PENDING (directory not yet created)",
-            "checks": [check_row("Waiting for Freeze #3 Wave 3 holdouts", "runs/so06_w3_holdout/ absent", "sealed JSONs", None)],
-            "notes": "Extension Wave 3 (`CONTINUUM-1` / `CONTINUUM-ALT`) not yet landed.",
-        }]
-    jsons = sorted(W3_DIR.glob("*.json"))
-    if not jsons:
-        return [{
-            "suite": "W3-CONTINUUM",
-            "file": "runs/so06_w3_holdout/*.json",
-            "verdict": "PENDING",
-            "root_proof": "PENDING (no JSONs yet)",
-            "checks": [check_row("Waiting for Freeze #3 Wave 3 holdouts", "0 JSON files in runs/so06_w3_holdout/", "sealed JSONs", None)],
-            "notes": "Extension Wave 3 (`CONTINUUM-1` / `CONTINUUM-ALT`) not yet landed.",
-        }]
-    out: List[Dict[str, Any]] = []
-    for jp in jsons:
-        d = load_json(jp)
-        if d is None:
-            out.append({"suite": f"W3 ({jp.stem})", "file": jp.name, "verdict": "PENDING", "root_proof": "EMPTY", "checks": []})
-            continue
-        per_seed = d.get("per_seed") if isinstance(d.get("per_seed"), list) else d.get("roots") if isinstance(d.get("roots"), list) else None
-        if per_seed is not None:
-            root_proof = f"Per-root ({len(per_seed)})"
-            recs: List[Tuple[str, Dict[str, Any]]] = [("top", d)] + [(f"root_{i}", r) for i, r in enumerate(per_seed)]
+def _audit_arm_list(
+    arms_list: List[Dict[str, Any]],
+    expected_n: int,
+    check_per_seed_invariants: bool = True,
+) -> Tuple[int, List[Dict[str, Any]]]:
+    """Fail-closed audit of arm list with per_seed arrays."""
+    idle_recs: List[Tuple[str, Dict[str, Any]]] = []
+    fin_recs: List[Tuple[str, Dict[str, Any]]] = []
+    counts: List[int] = []
+    for a in arms_list:
+        aname = a.get("arm", "?")
+        idle_recs.append((aname, a))
+        fin_recs.append((aname, a))
+        ps = a.get("per_seed")
+        if isinstance(ps, list):
+            counts.append(len(ps))
+            if check_per_seed_invariants:
+                for i, r in enumerate(ps):
+                    idle_recs.append((f"{aname}[{r.get('seed', i)}]", r))
+                    fin_recs.append((f"{aname}[{r.get('seed', i)}]", r))
         else:
-            root_proof = "Aggregate-only (no per_seed/roots — per-root NOT VERIFIED)"
-            recs = [("top", d)]
-        fin_obs, fin_ok, fin_nv = audit_key_eq(recs, "finite_audit", True)
-        idle_obs, idle_ok, idle_nv = audit_key_eq(recs, "idle_sw", 0)
-        checks = [
-            check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
-            check_row("idle_sw==0", idle_obs, "0", idle_ok, not_verified=idle_nv),
-        ]
-        out.append({
-            "suite": f"W3 ({jp.stem})",
-            "file": jp.name,
-            "verdict": summarize_suite_verdict(checks),
-            "root_proof": root_proof,
-            "checks": checks,
-            "notes": "Wave 3 Freeze #3 artifact (generic fail-closed invariant audit; add spec-specific floor checks once Freeze #3 spec lands).",
-        })
-    return out
+            counts.append(0)
+    n_obs = min(counts) if counts else 0
+    all_n_ok = bool(counts) and all(c == expected_n for c in counts)
+    idle_obs, idle_ok, idle_nv = audit_key_eq(idle_recs, "idle_sw", 0)
+    fin_obs, fin_ok, fin_nv = audit_key_eq(fin_recs, "finite_audit", True)
+    checks = [
+        check_row("Root count (all arms)", f"min={n_obs}/{expected_n}, counts={sorted(set(counts))}", f"all == {expected_n}", all_n_ok),
+        check_row("idle_sw==0", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
+    ]
+    return n_obs, checks
+
+
+def eval_w3_continuum1(
+    path: Path,
+    suite_id: str,
+    expected_n: int,
+    floors: Dict[str, float],
+) -> Dict[str, Any]:
+    d = load_json(path)
+    if d is None:
+        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
+    arms_list = d.get("arms", [])
+    arms = {a["arm"]: a for a in arms_list}
+    core_names = [
+        "INTACT_CONTINUUM", "NO_IDLE_LITERAL", "ELAPSED_PASSIVE", "SHAM_IDLE",
+        "WEIGHT_TRANSPLANT", "FREEZE_PLAST_ALL", "FREEZE_PLAST_SILENT",
+        "SHUFFLED_READOUT", "ROUTINE_QUIET",
+    ]
+    core_arms = [arms[k] for k in core_names if k in arms]
+    n_obs, inv_checks = _audit_arm_list(core_arms, expected_n, check_per_seed_invariants=True)
+    checks = list(inv_checks)
+    if "commit_sha" in d:
+        checks.append(check_row("Freeze commit_sha", d["commit_sha"], "b92dc7e", d["commit_sha"] == "b92dc7e"))
+    else:
+        checks.append(check_row("Freeze commit_sha", "absent", "b92dc7e", None, not_verified=True))
+
+    intact = arms["INTACT_CONTINUUM"]
+    no_idle = arms["NO_IDLE_LITERAL"]
+    el = arms["ELAPSED_PASSIVE"]
+    sham = arms["SHAM_IDLE"]
+    wt = arms["WEIGHT_TRANSPLANT"]
+    frz_all = arms["FREEZE_PLAST_ALL"]
+    frz_sil = arms["FREEZE_PLAST_SILENT"]
+    shuf = arms["SHUFFLED_READOUT"]
+    rq = arms["ROUTINE_QUIET"]
+
+    h1_ratio = intact["one_hop"] / no_idle["one_hop"]
+    c2t_ratio = intact["c_to_t"] / no_idle["c_to_t"]
+    int_ps_cb = [r["cut_b"] for r in intact["per_seed"]]
+    pos_cb = sum(1 for x in int_ps_cb if x > 0)
+
+    checks.extend([
+        check_row("Preservation: 1hop>=80% & C2T>=75% of NO_IDLE_LITERAL", f"1hop={h1_ratio*100:.1f}%, C2T={c2t_ratio*100:.1f}%", ">=80% / >=75%", h1_ratio >= 0.80 and c2t_ratio >= 0.75),
+        check_row(f"INTACT cutB >= +{floors['cutb']:.2f} (>=2x NO_IDLE, >SHAM, >FRZ_SIL)", f"{intact['cut_b']:+.4f} ({pos_cb}/{n_obs}>0) vs NO={no_idle['cut_b']:+.4f}, SH={sham['cut_b']:+.4f}, FS={frz_sil['cut_b']:+.4f}", f">={floors['cutb']:.2f} & beats all 3", intact["cut_b"] >= floors["cutb"] and intact["cut_b"] >= 2.0 * no_idle["cut_b"] and intact["cut_b"] > sham["cut_b"] and intact["cut_b"] > frz_sil["cut_b"]),
+        check_row("Direct A1->C1 lesion lesAC <= 0.03", f"{intact['les_ac']:+.4f}", "<= 0.03", intact["les_ac"] <= 0.03),
+        check_row(f"Unsolicited silent rec >= {floors['sil_rec']:.3f} & WT >= {floors['wt_rec']:.3f}", f"INT={intact['silent_rec']:.4f} (prec={intact['silent_prec']:.4f}), WT={wt['silent_rec']:.4f} (prec={wt['silent_prec']:.4f})", f">={floors['sil_rec']:.3f} / >={floors['wt_rec']:.3f}", intact["silent_rec"] >= floors["sil_rec"] and wt["silent_rec"] >= floors["wt_rec"] and (floors["sil_prec"] == 0.0 or intact["silent_prec"] >= floors["sil_prec"])),
+        check_row(f"ROUTINE_QUIET >= {floors['quiet']:.3f}", f"{rq['routine_quiet']:.4f}", f">={floors['quiet']:.3f}", rq["routine_quiet"] >= floors["quiet"]),
+        check_row("Negative/causal controls collapsed", f"NO={no_idle['silent_rec']:.2f}, EL={el['silent_rec']:.2f}, SH={sham['silent_rec']:.2f}, FA={frz_all['silent_rec']:.2f}, SHUF={shuf['silent_rec']:.2f}", "NO=0, EL/SH<=floor, FA/SHUF<=floor", no_idle["silent_rec"] == 0.0 and el["silent_rec"] <= floors["ctrl_el_sh"] and sham["silent_rec"] <= floors["ctrl_el_sh"] and frz_all["silent_rec"] <= floors["ctrl_frz"] and shuf["silent_rec"] <= floors["ctrl_frz"]),
+    ])
+    arm_stats = {
+        "INTACT one_hop": fmt_stats([r["one_hop"] for r in intact["per_seed"]]),
+        "INTACT c_to_t": fmt_stats([r["c_to_t"] for r in intact["per_seed"]]),
+        "INTACT cut_b": fmt_stats(int_ps_cb),
+        "INTACT silent_rec": fmt_stats([r["silent_rec"] for r in intact["per_seed"]]),
+        "WEIGHT_TRANSPLANT cut_b": fmt_stats([r["cut_b"] for r in wt["per_seed"]]),
+    }
+    note = f"N={d.get('n_pa')}, wall={d.get('wall_s', 0):.1f}s."
+    if "Graph-Transition-Agent" in arms:
+        gta = arms["Graph-Transition-Agent"]
+        note += f" GTA baseline: 1hop={gta['one_hop']:.4f}, cutB={gta['cut_b']:+.4f}, sil_rec={gta['silent_rec']:.2f}."
+    return {
+        "suite": suite_id,
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n_obs}/{expected_n})",
+        "checks": checks,
+        "stats": arm_stats,
+        "notes": note,
+    }
+
+
+def eval_w3_d(path: Path) -> Dict[str, Any]:
+    d = load_json(path)
+    if d is None:
+        return {"suite": "W3-D", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
+    s1_list = d["unified_g2"]
+    s2_list = d["clip_unsolicited_realization"]
+    n1, c1 = _audit_arm_list(s1_list, 8, check_per_seed_invariants=True)
+    n2, c2 = _audit_arm_list(s2_list, 8, check_per_seed_invariants=True)
+    checks = [
+        check_row("Freeze commit_sha", d.get("commit_sha", "absent"), "b92dc7e", d.get("commit_sha") == "b92dc7e", not_verified=("commit_sha" not in d)),
+        *c1,
+        *c2,
+    ]
+    s1 = {a["arm"]: a for a in s1_list}
+    s2 = {a["arm"]: a for a in s2_list}
+    i1, sh1, un1, ar1, wt1, fr1 = s1["INTACT_ALT"], s1["SHAM_IDLE"], s1["UNIFORM_RANDOM"], s1["ARGMAX_NOVELTY"], s1["WEIGHT_TRANSPLANT"], s1["FREEZE_PLAST"]
+    i2, wt2, fa2, sr2, sw2 = s2["INTACT_ALT"], s2["WEIGHT_TRANSPLANT"], s2["FREEZE_PLAST_ALL"], s2["SHUFFLED_READOUT"], s2["SHUFFLED_WEIGHTS"]
+    pos1 = sum(1 for r in i1["per_seed"] if r["cut_b"] > 0)
+    checks.extend([
+        check_row("S1 INTACT_ALT cutB >= +0.12 & >=2x SHAM & >UNIF/ARGM", f"{i1['cut_b']:+.4f} ({pos1}/8>0) vs SH={sh1['cut_b']:+.4f}, UN={un1['cut_b']:+.4f}, AR={ar1['cut_b']:+.4f}", ">=+0.12 & >=2x SHAM", i1["cut_b"] >= 0.12 and i1["cut_b"] >= 2.0 * sh1["cut_b"] and i1["cut_b"] > un1["cut_b"] and i1["cut_b"] > ar1["cut_b"]),
+        check_row("S1 lesAC <= 0.04, WT >= +0.12, FRZ <= 0.02", f"lesAC={i1['les_ac']:+.4f}, WT={wt1['cut_b']:+.4f}, FRZ={fr1['cut_b']:+.4f}", "<=0.04, >=0.12, <=0.02", i1["les_ac"] <= 0.04 and wt1["cut_b"] >= 0.12 and fr1["cut_b"] <= 0.02),
+        check_row("S2 INTACT_ALT F1>=0.45, Q_Rout>=0.65, WT F1>=0.45", f"F1={i2['f1_hazard']:.4f}, Q_R={i2['q_routine']:.4f}, WT_F1={wt2['f1_hazard']:.4f}", ">=0.45, >=0.65, >=0.45", i2["f1_hazard"] >= 0.45 and i2["q_routine"] >= 0.65 and wt2["f1_hazard"] >= 0.45),
+        check_row("S2 FRZ_ALL, SHUF_READ, SHUF_WTS <= 0.05", f"FA={fa2['f1_hazard']:.4f}, SR={sr2['f1_hazard']:.4f}, SW={sw2['f1_hazard']:.4f}", "all <= 0.05", fa2["f1_hazard"] <= 0.05 and sr2["f1_hazard"] <= 0.05 and sw2["f1_hazard"] <= 0.05),
+    ])
+    return {
+        "suite": "W3-D",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({min(n1, n2)}/8)",
+        "checks": checks,
+        "stats": {
+            "S1 INTACT_ALT cut_b": fmt_stats([r["cut_b"] for r in i1["per_seed"]]),
+            "S2 INTACT_ALT f1_hazard": fmt_stats([r["f1_hazard"] for r in i2["per_seed"]]),
+        },
+        "notes": f"CONFOUND DISCLOSED: S1 NO_IDLE_LITERAL (+{s1['NO_IDLE_LITERAL']['cut_b']:.4f}) & ELAPSED_PASSIVE (+{s1['ELAPSED_PASSIVE']['cut_b']:.4f}) chain A->C online; S2 SHAM/FRZ_SIL tie INTACT F1 ({s2['SHAM_IDLE']['f1_hazard']:.4f}).",
+    }
+
+
+def eval_w3_e(path: Path) -> Dict[str, Any]:
+    d = load_json(path)
+    if d is None:
+        return {"suite": "W3-E (Persist)", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
+    arms_list = d["arms"]
+    n_obs, checks = _audit_arm_list(arms_list, 4, check_per_seed_invariants=True)
+    arms = {a["arm"]: a for a in arms_list}
+    bit = arms["BITEXACT_RESUME_600"]
+    fs = arms["FULL_STATE_RESUME_S2"]
+    wo = arms["WEIGHT_ONLY_RESUME_S2"]
+    cold = arms["FRESH_COLD_START_S2"]
+    max_diff = max(r["max_abs_diff"] for r in bit["per_seed"])
+    checks.extend([
+        check_row("BITEXACT_RESUME_600 max_abs_diff == 0.0", f"{max_diff:.2e}", "0.0", max_diff == 0.0),
+        check_row("FULL_STATE & WEIGHT_ONLY resume sil_rec == 1.0 vs COLD == 0.0", f"FS={fs['silent_rec']:.2f} (prec={fs['silent_prec']:.2f}), WO={wo['silent_rec']:.2f}, COLD={cold['silent_rec']:.2f}", "1.0 / 1.0 vs 0.0", fs["silent_rec"] == 1.0 and wo["silent_rec"] == 1.0 and cold["silent_rec"] == 0.0),
+    ])
+    return {
+        "suite": "W3-E (Persist)",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n_obs}/4 discovery 6001..6004)",
+        "checks": checks,
+        "notes": "Epoch 2 discovery probe (6001..6004): bit-exact mid-silence checkpoint/resume.",
+    }
+
+
+def eval_w3_f(path: Path) -> Dict[str, Any]:
+    d = load_json(path)
+    if d is None:
+        return {"suite": "W3-F (Qwen Expr)", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
+    s = d["summary"]
+    ic, rq, sr = s["INTACT_CONTINUUM"], s["ROUTINE_QUIET"], s["SHUFFLED_READOUT"]
+    checks = [
+        check_row("Read-only audit (sensory_writes==0, feedback==false)", f"sw={d.get('sensory_writes_during_expression')}, fb={d.get('feedback_to_continuum')}", "0 & false", d.get("sensory_writes_during_expression") == 0 and d.get("feedback_to_continuum") is False),
+        check_row("INTACT det & Qwen fidelity >= 0.90 (gt_match >= 0.75)", f"det={ic['det_fidelity_rate']:.4f}, qwen={ic['qwen_fidelity_rate']:.4f}, gt={ic['qwen_gt_match_rate']:.4f}", ">=0.90 & >=0.75", ic["det_fidelity_rate"] >= 0.90 and ic["qwen_fidelity_rate"] >= 0.90 and ic["qwen_gt_match_rate"] >= 0.75),
+        check_row("ROUTINE_QUIET & SHUFFLED_READOUT false_alarm == 0.0", f"RQ_fa={rq['qwen_false_alarm_rate']:.4f}, SHUF_fa={sr['qwen_false_alarm_rate']:.4f}", "0.0 & 0.0", rq["qwen_false_alarm_rate"] == 0.0 and sr["qwen_false_alarm_rate"] == 0.0),
+    ]
+    return {
+        "suite": "W3-F (Qwen Expr)",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Aggregate + {len(d.get('samples', []))} samples (discovery 6001..6004; no per_seed)",
+        "checks": checks,
+        "notes": f"Model {d.get('model_id')}; deterministic formatter (1.0000) vs Qwen3-0.6B (0.9375) on sampled silent realizations.",
+    }
+
+
+def eval_w3_g(path: Path) -> Dict[str, Any]:
+    d = load_json(path)
+    if d is None:
+        return {"suite": "W3-G (C1 Lifelong)", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
+    arms_list = d["arms"]
+    n_obs, checks = _audit_arm_list(arms_list, 4, check_per_seed_invariants=True)
+    arms = {a["arm"]: a for a in arms_list}
+    leak0 = arms["INTACT_WCONS_LEAK0"]
+    recon = arms["INTACT_PE_RECONSOL"]
+    rq = arms["ROUTINE_QUIET"]
+    shuf = arms["SHUFFLED_READOUT"]
+    checks.extend([
+        check_row("S1 consolidation (PE_RECONSOL s1_cutb_old > 0 & rec == 1.0)", f"cutB={recon['s1_cutb_old']:+.4f}, rec={recon['s1_old_rec']:.2f}", ">0 & 1.0", recon["s1_cutb_old"] > 0 and recon["s1_old_rec"] == 1.0),
+        check_row("S2 revision (honest PI probe: PE_RECONSOL reduces interference vs LEAK0)", f"RECON s2_rev={recon['s2_rev_cutb']:+.4f} vs LEAK0={leak0['s2_rev_cutb']:+.4f}; a2c2={recon['s2_a2c2']:+.4f}", "report revision", recon["s2_rev_cutb"] > leak0["s2_rev_cutb"] and recon["s2_rev_cutb"] > 0),
+        check_row("ROUTINE_QUIET==1.0 & SHUFFLED_READOUT==0.0", f"RQ={rq['routine_quiet']:.2f}, SHUF={shuf['s2_new_rec']:.2f}", "1.0 & 0.0", rq["routine_quiet"] == 1.0 and shuf["s2_new_rec"] == 0.0),
+    ])
+    return {
+        "suite": "W3-G (C1 Lifelong)",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n_obs}/4 discovery 6001..6004)",
+        "checks": checks,
+        "notes": f"HONEST PROACTIVE-INTERFERENCE FINDING: PE_RECONSOL cuts S2 rev interference by 45% ({leak0['s2_rev_cutb']:+.4f} -> {recon['s2_rev_cutb']:+.4f}, 2/4>0) while preserving A2->C2 ({recon['s2_a2c2']:+.4f}).",
+    }
+
+
+def eval_w3_h(path: Path) -> Dict[str, Any]:
+    d = load_json(path)
+    if d is None:
+        return {"suite": "W3-H (ALT Lifelong)", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
+    arms_list = d["arms"]
+    n_obs, checks = _audit_arm_list(arms_list, 4, check_per_seed_invariants=False)
+    arms = {a["arm"]: a for a in arms_list}
+    intact = arms["INTACT_ALT_LIFELONG"]
+    shuf = arms["SHUFFLED_READOUT"]
+    checks.extend([
+        check_row("S2 revision cB1_new > cB1_old & sil_new >= 0.75", f"cB1_new={intact['cutB_1_new_s2']:+.4f}, cB1_old={intact['cutB_1_old_s2']:+.4f}, sil_new={intact['sil_new_s2']:.2f}", "> cB1_old & >=0.75", intact["cutB_1_new_s2"] > intact["cutB_1_old_s2"] and intact["sil_new_s2"] >= 0.75),
+        check_row("S2 preservation cB2_s2 >= cB2_s1 (> 0)", f"cB2: {intact['cutB_2_s1']:+.4f} -> {intact['cutB_2_s2']:+.4f}", "preserved > 0", intact["cutB_2_s2"] >= intact["cutB_2_s1"] and intact["cutB_2_s2"] > 0),
+        check_row("SHUFFLED_READOUT sil_new == 0.0", f"{shuf['sil_new_s2']:.2f}", "0.0", shuf["sil_new_s2"] == 0.0),
+    ])
+    return {
+        "suite": "W3-H (ALT Lifelong)",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n_obs}/4 discovery 6001..6004)",
+        "checks": checks,
+        "notes": "Arm-level idle_sw/finite_audit verified (absent in per_seed entries); S1 Domain 1 cB1_old=-0.1401 (didn't consolidate in S1), S2 revises +0.0890 & preserves cB2=+0.1519.",
+    }
+
+
+def eval_w3_holdouts() -> List[Dict[str, Any]]:
+    """Evaluate all Wave 3 sealed holdouts (W3-A..D) and Epoch 2 probes (W3-E..H)."""
+    return [
+        eval_w3_continuum1(W3_DIR / "w3_a_continuum1_8k.json", "W3-A", 8, {"cutb": 0.08, "sil_rec": 0.75, "sil_prec": 0.65, "wt_rec": 0.625, "quiet": 0.875, "ctrl_el_sh": 0.25, "ctrl_frz": 0.05}),
+        eval_w3_continuum1(W3_DIR / "w3_b_continuum1_cuda16k.json", "W3-B", 8, {"cutb": 0.07, "sil_rec": 0.625, "sil_prec": 0.0, "wt_rec": 0.625, "quiet": 0.875, "ctrl_el_sh": 0.125, "ctrl_frz": 0.0}),
+        eval_w3_continuum1(W3_DIR / "w3_c_continuum1_cuda65k.json", "W3-C", 4, {"cutb": 0.07, "sil_rec": 0.75, "sil_prec": 0.0, "wt_rec": 0.625, "quiet": 0.75, "ctrl_el_sh": 0.125, "ctrl_frz": 0.0}),
+        eval_w3_d(W3_DIR / "w3_d_continuum_alt_4k.json"),
+        eval_w3_e(W3_DIR / "w3_e_continuum1_persist.json"),
+        eval_w3_f(W3_DIR / "w3_f_continuum1_qwen_expression.json"),
+        eval_w3_g(W3_DIR / "w3_g_continuum1_lifelong_disc.json"),
+        eval_w3_h(W3_DIR / "w3_h_continuum_alt_lifelong_disc.json"),
+    ]
 
 
 # ---------------------------------------------------------------------------
