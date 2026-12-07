@@ -2,12 +2,15 @@
 """
 SO-06 Independent Programmatic Verification, Telemetry Summary & Manifest Generator.
 
-Reads all raw sealed JSONs in runs/so06_w1_holdout/ and runs/so06_w2_holdout/,
-recomputes means, dispersion (std, min, max), per-root counts, invariant audits
-(idle_sw/rest_sw, finite_audit, PermEnf), and exact PASS / PARTIAL / FAIL / PENDING
-verdicts against every predeclared floor in SO06_SPEC_W1.md and SO06_SPEC_W2*.md.
+Reads all raw sealed JSONs in runs/so06_w1_holdout/, runs/so06_w2_holdout/, and
+(when present) runs/so06_w3_holdout/, recomputes means, dispersion (std, min, max),
+per-root counts, strict fail-closed invariant audits (idle_sw/rest_sw, finite_audit,
+PermEnf — NEVER defaulting missing fields to 0 or True; absent fields are marked
+NOT VERIFIED), and exact PASS / PARTIAL / NUMERIC_PASS (AUDIT NOT VERIFIED) / FAIL /
+PENDING verdicts against predeclared floors in SO06_SPEC_W1.md and SO06_SPEC_W2*.md.
 
-Also summarizes the 3-node telemetry log and lease ledger, and generates:
+Also summarizes the 3-node telemetry log and lease ledger (including extension
+telemetry if present), surfaces all PI-review methodological caveats, and generates:
   - runs/so06_w2_holdout/so06_tables_generated.md
   - so06_manifest.yaml
 """
@@ -17,7 +20,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import os
 import subprocess
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -27,6 +29,7 @@ from typing import Any, Dict, List, Optional, Tuple
 ROOT = Path(__file__).resolve().parent
 W1_DIR = ROOT / "runs" / "so06_w1_holdout"
 W2_DIR = ROOT / "runs" / "so06_w2_holdout"
+W3_DIR = ROOT / "runs" / "so06_w3_holdout"
 OUT_MD = W2_DIR / "so06_tables_generated.md"
 OUT_MANIFEST = ROOT / "so06_manifest.yaml"
 
@@ -76,8 +79,19 @@ def fmt_stats(vals: List[float], digits: int = 4) -> str:
     return f"{st['mean']:.{digits}f} ± {st['std']:.{digits}f} [{st['min']:.{digits}f}, {st['max']:.{digits}f}]"
 
 
-def check_row(name: str, observed: str, floor_desc: str, passed: Optional[bool]) -> Dict[str, Any]:
-    status = "PENDING" if passed is None else ("PASS" if passed else "FAIL")
+def check_row(
+    name: str,
+    observed: str,
+    floor_desc: str,
+    passed: Optional[bool],
+    not_verified: bool = False,
+) -> Dict[str, Any]:
+    if not_verified:
+        status = "NOT VERIFIED"
+    elif passed is None:
+        status = "PENDING"
+    else:
+        status = "PASS" if passed else "FAIL"
     return {"check": name, "observed": observed, "floor": floor_desc, "status": status}
 
 
@@ -85,11 +99,32 @@ def summarize_suite_verdict(checks: List[Dict[str, Any]], pending: bool = False)
     if pending:
         return "PENDING"
     n_pass = sum(1 for c in checks if c["status"] == "PASS")
+    n_fail = sum(1 for c in checks if c["status"] == "FAIL")
+    n_nv = sum(1 for c in checks if c["status"] == "NOT VERIFIED")
+    if n_fail > 0:
+        return "FAIL" if n_pass == 0 else "PARTIAL"
+    if n_nv > 0:
+        return "NUMERIC_PASS (AUDIT NOT VERIFIED)" if n_pass > 0 else "NOT VERIFIED"
     if n_pass == len(checks):
         return "PASS"
-    if n_pass == 0:
-        return "FAIL"
-    return "PARTIAL"
+    return "PENDING"
+
+
+def audit_key_eq(
+    records: List[Tuple[str, Dict[str, Any]]],
+    key: str,
+    expected_val: Any,
+) -> Tuple[str, Optional[bool], bool]:
+    """Fail-closed invariant check: never defaults missing keys."""
+    missing = [lbl for lbl, obj in records if key not in obj]
+    if missing:
+        sample = ", ".join(missing[:3])
+        suffix = f" (+{len(missing)-3} more)" if len(missing) > 3 else ""
+        return f"NOT VERIFIED (missing `{key}` in {sample}{suffix})", None, True
+    vals = [obj[key] for _, obj in records]
+    ok = all(v == expected_val for v in vals)
+    uniq = sorted({repr(v) for v in vals})
+    return f"{key}={','.join(uniq)} ({len(records)}/{len(records)} checked)", ok, False
 
 
 # ---------------------------------------------------------------------------
@@ -99,11 +134,24 @@ def summarize_suite_verdict(checks: List[Dict[str, Any]], pending: bool = False)
 def eval_w1_a(path: Path, suite_id: str, expected_n: int) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "checks": [], "notes": "Missing/empty"}
-    per_seed = d["per_seed"]
+        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": [], "notes": "Missing/empty"}
+    per_seed = d.get("per_seed")
+    if not isinstance(per_seed, list):
+        return {"suite": suite_id, "file": path.name, "verdict": "NOT VERIFIED", "root_proof": "Aggregate-only (no per_seed)", "checks": [check_row("per_seed present", "absent", f"n={expected_n}", None, not_verified=True)]}
     n = len(per_seed)
-    finite_ok = bool(d.get("finite_audit", False)) and all(bool(r.get("finite_audit", False)) for r in per_seed)
-    idle_sw_max = max(r["arms"]["INTACT_IDLE"].get("idle_sw", 0) for r in per_seed)
+
+    finite_recs: List[Tuple[str, Dict[str, Any]]] = [("top", d)] + [(f"seed_{r.get('seed', i)}", r) for i, r in enumerate(per_seed)]
+    fin_obs, fin_ok, fin_nv = audit_key_eq(finite_recs, "finite_audit", True)
+
+    intended_arms = ["NO_IDLE", "ELAPSED_PASSIVE", "SHAM_IDLE", "INTACT_IDLE"]
+    idle_recs: List[Tuple[str, Dict[str, Any]]] = []
+    for i, r in enumerate(per_seed):
+        for arm in intended_arms:
+            if arm in r.get("arms", {}):
+                idle_recs.append((f"seed_{r.get('seed', i)}.{arm}", r["arms"][arm]))
+            else:
+                idle_recs.append((f"seed_{r.get('seed', i)}.{arm}", {}))
+    idle_obs, idle_ok, idle_nv = audit_key_eq(idle_recs, "idle_sw", 0)
 
     intact_cutB = [r["arms"]["INTACT_IDLE"]["cutB"] for r in per_seed]
     no_cutB = [r["arms"]["NO_IDLE"]["cutB"] for r in per_seed]
@@ -125,7 +173,9 @@ def eval_w1_a(path: Path, suite_id: str, expected_n: int) -> Dict[str, Any]:
     pos_roots = sum(1 for x in intact_cutB if x > 0)
 
     checks = [
-        check_row("idle_sw & finite_audit", f"idle_sw={idle_sw_max}, finite={finite_ok}, n={n}/{expected_n}", "idle_sw==0, finite==true", idle_sw_max == 0 and finite_ok and n == expected_n),
+        check_row("Root count", f"n={n}/{expected_n}", f"n=={expected_n}", n == expected_n),
+        check_row("idle_sw==0 (all 4 arms)", idle_obs, "idle_sw==0", idle_ok, not_verified=idle_nv),
+        check_row("finite_audit==true", fin_obs, "finite_audit==true", fin_ok, not_verified=fin_nv),
         check_row("INTACT cutB - NO_IDLE cutB", f"{m_icb:.4f} - {m_ncb:.4f} = {m_icb - m_ncb:+.4f} ({pos_roots}/{n} >0)", ">= +0.10", (m_icb - m_ncb) >= 0.10),
         check_row("INTACT cutB >= 1.5x SHAM cutB", f"{m_icb:.4f} vs 1.5*{m_scb:.4f}={1.5*m_scb:.4f} ({m_icb/m_scb:.2f}x)", ">= 1.5x SHAM_IDLE", m_icb >= 1.5 * m_scb),
         check_row("Direct A->C lesion (lesAC)", f"{m_les:.4f}", "<= 0.02", m_les <= 0.02),
@@ -140,37 +190,60 @@ def eval_w1_a(path: Path, suite_id: str, expected_n: int) -> Dict[str, Any]:
         "INTACT_IDLE nt": fmt_stats(intact_nt),
         "NO_IDLE nt": fmt_stats(no_nt),
     }
-    return {"suite": suite_id, "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks, "stats": arm_table}
+    return {
+        "suite": suite_id,
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n}/{expected_n})",
+        "checks": checks,
+        "stats": arm_table,
+        "notes": "NO_IDLE runs t_idle steps with FREEZE_PLAST & enable_endo=0 (not 0-step literal no-idle); SHAM_IDLE alters drive scale.",
+    }
 
 
 def eval_w1_b1(path: Path, suite_id: str, spec_mode: str = "W1") -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "checks": []}
+        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
     p = d["part1"]
     endo = p["Endo_Substrate"]
     unif = p["UniformRandom"]
     argm = p["ArgmaxNovelty"]
-    finite_ok = all(bool(p[k].get("finite_audit", False)) for k in p)
-    # Port indices in frac: [P0, P1, NoisyTV(P2), Rest(P3)]
+    fin_obs, fin_ok, fin_nv = audit_key_eq([(k, p[k]) for k in p], "finite_audit", True)
     endo_ntv = endo["frac"][2]
     unif_ntv = unif["frac"][2]
+    n_seeds = len(d.get("seeds", []))
     checks = [
-        check_row("finite_audit", str(finite_ok), "true", finite_ok),
+        check_row("finite_audit (aggregate arms)", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row("Endo util_per_1k_sw > Uniform & Argmax", f"{endo['util_per_1k_sw']:.4f} vs Unif={unif['util_per_1k_sw']:.4f}, Argmax={argm['util_per_1k_sw']:.4f}", "> Uniform & > Argmax", endo["util_per_1k_sw"] > unif["util_per_1k_sw"] and endo["util_per_1k_sw"] > argm["util_per_1k_sw"]),
         check_row("Endo NoisyTV < UniformRandom", f"{endo_ntv:.4f} vs {unif_ntv:.4f}", "< UniformRandom", endo_ntv < unif_ntv),
     ]
     if spec_mode == "W2":
         checks.append(check_row("Endo p1_recall >= UniformRandom", f"{endo['p1_recall']:.4f} vs {unif['p1_recall']:.4f}", ">= UniformRandom", endo["p1_recall"] >= unif["p1_recall"]))
-    return {"suite": suite_id, "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks, "notes": "No per_seed array in JSON (aggregated means only)"}
+    return {
+        "suite": suite_id,
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Aggregate-only (seeds={n_seeds}; per_seed absent — per-root NOT VERIFIED)",
+        "checks": checks,
+        "notes": "Aggregate-only JSON (no per_seed array; per-root dispersion/robustness NOT VERIFIED).",
+    }
 
 
-def eval_w1_b2(path: Path, suite_id: str) -> Dict[str, Any]:
+def eval_w1_b2(path: Path, suite_id: str, expected_n: int = 8) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "checks": []}
-    per_seed = d["per_seed"]
-    finite_ok = bool(d.get("finite_audit", False))
+        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
+    per_seed = d.get("per_seed")
+    if not isinstance(per_seed, list):
+        return {"suite": suite_id, "file": path.name, "verdict": "NOT VERIFIED", "root_proof": "Aggregate-only (no per_seed)", "checks": [check_row("per_seed present", "absent", f"n={expected_n}", None, not_verified=True)]}
+    n = len(per_seed)
+    fin_recs: List[Tuple[str, Dict[str, Any]]] = [("top", d)]
+    for i, r in enumerate(per_seed):
+        for arm in ["SHAM_ZEROED", "WE_ONLY_SWAP", "FAST_ONLY_SWAP", "FREEZE_PLAST"]:
+            fin_recs.append((f"seed_{r.get('seed', i)}.{arm}", r.get("arms", {}).get(arm, {})))
+    fin_obs, fin_ok, fin_nv = audit_key_eq(fin_recs, "finite_audit", True)
+
     sham = [r["arms"]["SHAM_ZEROED"]["early_p0_minus_p1"] for r in per_seed]
     we = [r["arms"]["WE_ONLY_SWAP"]["early_p0_minus_p1"] for r in per_seed]
     fast = [r["arms"]["FAST_ONLY_SWAP"]["early_p0_minus_p1"] for r in per_seed]
@@ -180,79 +253,120 @@ def eval_w1_b2(path: Path, suite_id: str) -> Dict[str, Any]:
     swing = m_we - m_sham
     we_pos = sum(1 for x in we if x > 0)
     checks = [
-        check_row("finite_audit", str(finite_ok), "true", finite_ok),
+        check_row("Root count", f"n={n}/{expected_n}", f"n=={expected_n}", n == expected_n),
+        check_row("finite_audit (top & all arms)", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row("SHAM_ZEROED Early900 (P0-P1) < 0", fmt_stats(sham), "< 0", m_sham < 0),
         check_row("WE_ONLY_SWAP Early900 (P0-P1) > 0", f"{fmt_stats(we)} ({we_pos}/{len(we)} >0)", "> 0", m_we > 0),
         check_row("Pure weight-swap swing >= +0.15", f"{swing:+.4f}", ">= +0.15", swing >= 0.15),
         check_row("FAST_ONLY_SWAP does NOT reverse (< 0)", fmt_stats(fast), "< 0", m_fast < 0),
     ]
-    return {"suite": suite_id, "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks}
+    return {
+        "suite": suite_id,
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n}/{expected_n})",
+        "checks": checks,
+    }
 
 
 def eval_w1_b3(path: Path, suite_id: str, spec_mode: str = "W1") -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "checks": []}
+        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
     e = d["exp_c_midlife_4th_port"]
     endo = e["Endo_Substrate"]
     unif = e["UniformRandom"]
-    finite_ok = bool(endo.get("finite_audit", False)) and bool(unif.get("finite_audit", False))
+    fin_obs, fin_ok, fin_nv = audit_key_eq([("Endo_Substrate", endo), ("UniformRandom", unif)], "finite_audit", True)
     rest_post = endo["post3200"][4]
+    n_seeds = len(d.get("seeds", []))
     checks = [
-        check_row("finite_audit", str(finite_ok), "true", finite_ok),
+        check_row("finite_audit (aggregate arms)", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row("Endo p3_recall >= UniformRandom", f"{endo['p3_recall']:.4f} vs {unif['p3_recall']:.4f}", ">= UniformRandom", endo["p3_recall"] >= unif["p3_recall"]),
     ]
     if spec_mode == "W1":
         checks.append(check_row("Endo Rest >= 0.40", f"{rest_post:.4f}", ">= 0.40", rest_post >= 0.40))
     else:
         rel_adv = (endo["p3_recall"] - unif["p3_recall"]) / unif["p3_recall"]
-        # post3200 = [P0, P1, P2(NoisyTV), P3, Rest]
         p3_share = endo["post3200"][3]
         max_sens_share = max(endo["post3200"][:4])
         checks.append(check_row("Endo p3_recall >= +15% rel adv", f"{rel_adv*100:+.1f}%", ">= +15%", rel_adv >= 0.15))
         checks.append(check_row("P3 is #1 sensory port post-3200 & Rest >= 0.30", f"P3={p3_share:.4f} (max_sens={max_sens_share:.4f}), Rest={rest_post:.4f}", "P3 #1 & Rest >= 0.30", p3_share >= max_sens_share and rest_post >= 0.30))
-    return {"suite": suite_id, "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks, "notes": "No per_seed array in JSON (aggregated means only)"}
+    return {
+        "suite": suite_id,
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Aggregate-only (seeds={n_seeds}; per_seed absent — per-root NOT VERIFIED)",
+        "checks": checks,
+        "notes": "Aggregate-only JSON (no per_seed array; per-root dispersion/robustness NOT VERIFIED).",
+    }
 
 
-def eval_w1_c(path: Path, suite_id: str, is_c2: bool = False) -> Dict[str, Any]:
+def eval_w1_c(path: Path, suite_id: str, expected_n: int, is_c2: bool = False) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "checks": []}
+        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
     txt = d["text_bge_small"]
     vis = d["vision_clip_crossmodal"]
     pg = d["vision_pool_g_bridge"]
     n = d["n_seeds"]
 
-    idle_sw_ok = txt["summary"]["total_idle_sw"] == 0 and vis["summary"]["total_idle_sw"] == 0
-    finite_ok = txt["summary"]["finite_audit"] and vis["summary"]["finite_audit"] and pg["summary"]["finite_audit"]
+    txt_n = len(txt.get("roots", []))
+    vis_n = len(vis.get("roots", []))
+    pg_roots = pg.get("roots", [])
+    pg_n = len(pg_roots)
 
-    pg_roots = pg["roots"]
+    idle_obs, idle_ok, idle_nv = audit_key_eq([("text_summary", txt["summary"]), ("vision_summary", vis["summary"])], "total_idle_sw", 0)
+    fin_obs, fin_ok, fin_nv = audit_key_eq([("text_summary", txt["summary"]), ("vision_summary", vis["summary"]), ("pg_summary", pg["summary"])], "finite_audit", True)
+
     rev_count = sum(1 for r in pg_roots if r["WE_ONLY_SWAP_P0_minus_P1"] < 0 and r["SHAM_P0_minus_P1"] > 0)
     rev_floor = 3 if is_c2 else 6
 
     checks = [
-        check_row("total_idle_sw==0 & finite_audit", f"idle_sw=({txt['summary']['total_idle_sw']},{vis['summary']['total_idle_sw']}), finite={finite_ok}", "0 & true", idle_sw_ok and finite_ok),
+        check_row("Root counts (txt/vis/pg)", f"n_seeds={n}/{expected_n}, roots=({txt_n},{vis_n},{pg_n})", f"all == {expected_n}", n == expected_n and txt_n == expected_n and vis_n == expected_n and pg_n == expected_n),
+        check_row("total_idle_sw==0", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
     ]
+    caveat_notes = ""
     if not is_c2:
         t_int = txt["summary"]["INTACT_IDLE"]["2hop"]
+        t_no = txt["summary"]["NO_IDLE"]["2hop"]
+        t1_int = txt["summary"]["INTACT_IDLE"]["1hop"]
+        t1_no = txt["summary"]["NO_IDLE"]["1hop"]
         v_int = vis["summary"]["INTACT_IDLE"]["2hop"]
         v_wt = vis["summary"]["WEIGHT_TRANSPLANT"]["2hop"]
         v_fast = vis["summary"]["FAST_STATE_ONLY"]["2hop"]
         v_scr = vis["summary"]["TEMPORALLY_SCRAMBLED"]["2hop"]
         checks.extend([
-            check_row("text_bge_small INTACT 2hop >= 0.50", f"{t_int:.4f}", ">= 0.50", t_int >= 0.50),
+            check_row("text_bge_small INTACT 2hop >= 0.50", f"{t_int:.4f} (vs NO_IDLE={t_no:.4f}; 1hop {t1_int:.4f} vs {t1_no:.4f})", ">= 0.50", t_int >= 0.50),
             check_row("vision_clip INTACT 2hop >= 0.85", f"{v_int:.4f}", ">= 0.85", v_int >= 0.85),
             check_row("vision WEIGHT_TRANSPLANT parity & >= +0.20 vs FAST/SCRAMBLED", f"WT={v_wt:.4f}, FAST={v_fast:.4f}, SCR={v_scr:.4f}", "|WT-INT|<=0.05 & >=+0.20", abs(v_wt - v_int) <= 0.05 and (v_wt - v_fast) >= 0.20 and (v_wt - v_scr) >= 0.20),
         ])
+        caveat_notes = f"CAVEAT: text_bge_small INTACT 2hop ({t_int:.4f}) < NO_IDLE ({t_no:.4f}), 1hop ({t1_int:.4f} < {t1_no:.4f}); synthetic/curated roles."
+    else:
+        caveat_notes = "Synthetic/curated 9-role scenes & task text examples."
     checks.append(check_row(f"vision_pool_g_bridge WE_ONLY_SWAP sign-reversal >= {rev_floor}/{n}", f"{rev_count}/{n} roots (WE_mean={pg['summary']['WE_ONLY_SWAP_mean']:.4f}, SHAM_mean={pg['summary']['SHAM_mean']:.4f})", f">= {rev_floor}/{n}", rev_count >= rev_floor))
-    return {"suite": suite_id, "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks}
+    return {
+        "suite": suite_id,
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({pg_n}/{expected_n})",
+        "checks": checks,
+        "notes": caveat_notes,
+    }
 
 
-def eval_s4_multihop(path: Path, suite_id: str, floors: Dict[str, float]) -> Dict[str, Any]:
+def eval_s4_multihop(path: Path, suite_id: str, expected_n: int, floors: Dict[str, float]) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "checks": []}
-    checks = []
+        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
+    idle_obs, idle_ok, idle_nv = audit_key_eq([("top", d)], "idle_sw", 0)
+    fin_obs, fin_ok, fin_nv = audit_key_eq([("top", d)], "finite_audit", True)
+
+    checks = [
+        check_row("idle_sw==0", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
+    ]
+    n_obs = 0
     for mode_name in ["M1_MANIPULATED_CONTROL", "M2_QWEN3_UNFILTERED"]:
         m = d["modes"][mode_name]
         intact = m["SC-2Hop-INTACT_IDLE"]
@@ -264,27 +378,39 @@ def eval_s4_multihop(path: Path, suite_id: str, floors: Dict[str, float]) -> Dic
         cl_baselines = [m[k]["a_all"] for k in m if not k.startswith("SC-2Hop-")]
         best_cl = max(cl_baselines)
 
-        per_seed_a = [r["a_all"] for r in intact.get("per_seed", [])]
+        per_seed = intact.get("per_seed")
+        if not isinstance(per_seed, list):
+            checks.append(check_row(f"{mode_name} per_seed", "absent", f"n={expected_n}", None, not_verified=True))
+            a_obs = f"{intact['a_all']:.4f}"
+        else:
+            n_obs = len(per_seed)
+            per_seed_a = [r["a_all"] for r in per_seed]
+            a_obs = fmt_stats(per_seed_a)
+            checks.append(check_row(f"{mode_name} root count", f"n={n_obs}/{expected_n}", f"n=={expected_n}", n_obs == expected_n))
+
         tag = "M1" if mode_name.startswith("M1") else "M2"
-        a_obs = fmt_stats(per_seed_a) if per_seed_a else f"{intact['a_all']:.4f}"
         checks.extend([
             check_row(f"{tag} 1-hop B_All & B_D2 >= {floors['b']}", f"B_All={intact['b_all']:.4f}, B_D2={intact['b_d2']:.4f}", f">= {floors['b']}", intact["b_all"] >= floors["b"] and intact["b_d2"] >= floors["b"]),
             check_row(f"{tag} INTACT A_All >= {floors['a']}", a_obs, f">= {floors['a']}", intact["a_all"] >= floors["a"]),
             check_row(f"{tag} vs NO_IDLE / NOWAVE / SHAM", f"+{(intact['a_all']-no_idle['a_all'])*100:.1f}pp / +{(intact['a_all']-nowave['a_all'])*100:.1f}pp / +{(intact['a_all']-sham['a_all'])*100:.1f}pp", f">={floors['d_no']*100:.0f} / >={floors['d_nw']*100:.0f} / >={floors['d_sh']*100:.0f} pp", (intact["a_all"] - no_idle["a_all"]) >= floors["d_no"] and (intact["a_all"] - nowave["a_all"]) >= floors["d_nw"] and (intact["a_all"] - sham["a_all"]) >= floors["d_sh"]),
             check_row(f"{tag} vs best CL baseline", f"{intact['a_all']:.4f} vs {best_cl:.4f} (+{(intact['a_all']-best_cl)*100:.1f}pp)", f">= +{floors['d_cl']*100:.0f} pp", (intact["a_all"] - best_cl) >= floors["d_cl"]),
-            check_row(f"{tag} WEIGHT_TRANSPLANT & FREEZE_PLAST", f"WT={wt['a_all']:.4f}, FRZ={frz['a_all']:.4f}", f"WT>=0.60, FRZ<=0.40", wt["a_all"] >= 0.60 and frz["a_all"] <= 0.40),
+            check_row(f"{tag} WEIGHT_TRANSPLANT & FREEZE_PLAST", f"WT={wt['a_all']:.4f}, FRZ={frz['a_all']:.4f}", "WT>=0.60, FRZ<=0.40", wt["a_all"] >= 0.60 and frz["a_all"] <= 0.40),
         ])
-    if "finite_audit" in d or "idle_sw" in d:
-        ok = d.get("finite_audit", True) and d.get("idle_sw", 0) == 0
-        checks.insert(0, check_row("idle_sw==0 & finite_audit", f"idle_sw={d.get('idle_sw', 'N/A')}, finite={d.get('finite_audit', 'N/A')}", "0 & true", ok))
-    return {"suite": suite_id, "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks}
+    return {
+        "suite": suite_id,
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n_obs}/{expected_n})" if n_obs else "Aggregate-only",
+        "checks": checks,
+        "notes": "CAVEAT: CL baselines consume p1/p2 B->C only (not A->B); supervised softmax & explicit phase resets in learn_bc/run_idle.",
+    }
 
 
 def eval_w1_e1(s5_path: Path, qwen_path: Path) -> Dict[str, Any]:
     d = load_json(s5_path)
     q = load_json(qwen_path)
     if d is None:
-        return {"suite": "W1-E1", "file": s5_path.name, "verdict": "PENDING", "checks": []}
+        return {"suite": "W1-E1", "file": s5_path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
     c = d["conditions"]
     intact = c["INTACT_MEDIUM"]
     wt = c["WEIGHT_TRANSPLANT"]
@@ -293,25 +419,39 @@ def eval_w1_e1(s5_path: Path, qwen_path: Path) -> Dict[str, Any]:
     dec = c["DECODER_ALONE"]
     shuf = c["SHUFFLED_STATE"]
 
+    idle_obs, idle_ok, idle_nv = audit_key_eq([(k, c[k]) for k in c], "idle_sw", 0)
+    fin_obs, fin_ok, fin_nv = audit_key_eq([(k, c[k]) for k in c], "finite_audit", True)
+    perm_obs, perm_ok, perm_nv = audit_key_eq([("INTACT_MEDIUM", intact)], "perm_enf", 1.0)
+    n_seeds = len(d.get("seeds", []))
+
     checks = [
+        check_row("idle_sw==0", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
+        check_row("PermEnf == 1.000", perm_obs, "1.000", perm_ok, not_verified=perm_nv),
         check_row("INTACT F1_P2 >= 0.65", f"{intact['f1_p2']:.4f}", ">= 0.65", intact["f1_p2"] >= 0.65),
         check_row("F1_P2 - FREEZE_PLAST >= +0.05", f"{intact['f1_p2'] - frz['f1_p2']:+.4f}", ">= +0.05", (intact["f1_p2"] - frz["f1_p2"]) >= 0.05),
         check_row("Brier_P2 <= FREEZE_PLAST - 0.05", f"{intact['brier_p2']:.4f} vs {frz['brier_p2']:.4f} ({intact['brier_p2']-frz['brier_p2']:+.4f})", "<= -0.05", intact["brier_p2"] <= frz["brier_p2"] - 0.05),
         check_row("C3_P2 >= 0.55 (vs 0.00 FRZ/OL)", f"INT={intact['c3_p2']:.4f}, FRZ={frz['c3_p2']:.4f}, OL={ol['c3_p2']:.4f}", ">= 0.55 vs 0.00", intact["c3_p2"] >= 0.55 and frz["c3_p2"] == 0.0 and ol["c3_p2"] == 0.0),
         check_row("DECODER_ALONE & SHUFFLED_STATE F1 <= 0.05", f"DEC={dec['f1_p2']:.4f}, SHUF={shuf['f1_p2']:.4f}", "<= 0.05", dec["f1_p2"] <= 0.05 and shuf["f1_p2"] <= 0.05),
         check_row("WEIGHT_TRANSPLANT matches INTACT (<=0.03)", f"|{wt['f1_p2']:.4f} - {intact['f1_p2']:.4f}| = {abs(wt['f1_p2']-intact['f1_p2']):.4f}", "<= 0.03", abs(wt["f1_p2"] - intact["f1_p2"]) <= 0.03),
-        check_row("PermEnf == 1.000", f"{intact['perm_enf']:.4f}", "1.000", intact["perm_enf"] == 1.0),
     ]
     if q is not None:
         qs = q["summary"]
         checks.append(check_row("Qwen3-0.6B haz_gt_match >= 0.50 vs 0.00", f"INT={qs['INTACT_MEDIUM']['haz_gt_match_rate']:.4f}, DEC={qs['DECODER_ALONE']['haz_gt_match_rate']:.4f}, SHUF={qs['SHUFFLED_STATE']['haz_gt_match_rate']:.4f}", ">= 0.50 vs 0.00", qs["INTACT_MEDIUM"]["haz_gt_match_rate"] >= 0.50 and qs["DECODER_ALONE"]["haz_gt_match_rate"] == 0.0 and qs["SHUFFLED_STATE"]["haz_gt_match_rate"] == 0.0))
-    return {"suite": "W1-E1", "file": f"{s5_path.name} + {qwen_path.name}", "verdict": summarize_suite_verdict(checks), "checks": checks, "notes": "w1_e1_s5.json has aggregated means only (no per_seed)"}
+    return {
+        "suite": "W1-E1",
+        "file": f"{s5_path.name} + {qwen_path.name}",
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Aggregate-only (seeds={n_seeds}; per_seed absent — per-root NOT VERIFIED)",
+        "checks": checks,
+        "notes": "idle_sw & finite_audit absent in w1_e1_s5.json (NOT VERIFIED); aggregate-only JSON; Qwen verbalizer fed selected action + predicted outcome class.",
+    }
 
 
 def eval_w1_e2(path: Path) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": "W1-E2", "file": path.name, "verdict": "PENDING", "checks": []}
+        return {"suite": "W1-E2", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
     c = d["conditions"]
     intact = c["INTACT_S6_CONTINUUM"]
     nb = c["NO_BETWEEN_IDLE"]
@@ -319,24 +459,48 @@ def eval_w1_e2(path: Path) -> Dict[str, Any]:
     np_rst = c["NO_PERSIST_RESET"]
     shuf = c["SHUFFLED_STATE"]
 
+    idle_obs, idle_ok, idle_nv = audit_key_eq([(k, c[k]) for k in c], "idle_sw", 0)
+    perm_obs, perm_ok, perm_nv = audit_key_eq([(k, c[k]) for k in c], "perm_enf", 1.0)
+    fin_obs, fin_ok, fin_nv = audit_key_eq([("top", d)] + [(k, c[k]) for k in c], "finite_audit", True)
+    n_seeds = len(d.get("seeds", []))
+
     beats_nb = (intact["s3_f1"] - nb["s3_f1"] >= 0.03) or (intact["s3_brier"] - nb["s3_brier"] <= -0.05)
     checks = [
-        check_row("IdleSW==0 & PermEnf==1.000", f"IdleSW={intact['idle_sw']}, PermEnf={intact['perm_enf']}", "0 & 1.000", intact["idle_sw"] == 0 and intact["perm_enf"] == 1.0),
+        check_row("IdleSW==0 (all conditions)", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        check_row("PermEnf==1.000 (all conditions)", perm_obs, "1.000", perm_ok, not_verified=perm_nv),
+        check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row("INTACT S3_F1 >= 0.85", f"{intact['s3_f1']:.4f}", ">= 0.85", intact["s3_f1"] >= 0.85),
         check_row("Beats NO_BETWEEN_IDLE (>=+0.03 F1 OR <=-0.05 Brier)", f"dF1={intact['s3_f1']-nb['s3_f1']:+.4f}, dBrier={intact['s3_brier']-nb['s3_brier']:+.4f}", ">=+0.03 F1 OR <=-0.05 Brier", beats_nb),
         check_row("Beats Stateful-Episodic-kNN on S3_Brier & Q_Rout", f"Brier {intact['s3_brier']:.4f} vs {knn['s3_brier']:.4f}; Q_Rout {intact['q_rout']:.4f} vs {knn['q_rout']:.4f}", "lower Brier & higher Q_Rout", intact["s3_brier"] < knn["s3_brier"] and intact["q_rout"] > knn["q_rout"]),
         check_row("NO_PERSIST_RESET==0 & SHUFFLED_STATE==0", f"NPR={np_rst['s3_f1']:.4f}, SHUF={shuf['s3_f1']:.4f}", "0.000 & 0.000", np_rst["s3_f1"] == 0.0 and shuf["s3_f1"] == 0.0),
     ]
-    return {"suite": "W1-E2", "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks, "notes": "w1_e2_s6.json has aggregated means only (no per_seed)"}
+    return {
+        "suite": "W1-E2",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Aggregate-only (seeds={n_seeds}; per_seed absent — per-root NOT VERIFIED)",
+        "checks": checks,
+        "notes": "finite_audit absent in w1_e2_s6.json (NOT VERIFIED); aggregate-only JSON.",
+    }
 
 
-def eval_w2_a(path: Path, suite_id: str, is_perm: bool = False) -> Dict[str, Any]:
+def eval_w2_a(path: Path, suite_id: str, expected_n: int, is_perm: bool = False) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "checks": []}
-    per_seed = d["per_seed"]
-    finite_ok = bool(d.get("finite_audit", False)) and all(bool(r.get("finite_audit", False)) for r in per_seed)
-    idle_sw_max = max(r["arms"]["INTACT_IDLE"].get("idle_sw", 0) for r in per_seed)
+        return {"suite": suite_id, "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
+    per_seed = d.get("per_seed")
+    if not isinstance(per_seed, list):
+        return {"suite": suite_id, "file": path.name, "verdict": "NOT VERIFIED", "root_proof": "Aggregate-only (no per_seed)", "checks": [check_row("per_seed present", "absent", f"n={expected_n}", None, not_verified=True)]}
+    n = len(per_seed)
+    fin_recs: List[Tuple[str, Dict[str, Any]]] = [("top", d)] + [(f"seed_{r.get('seed', i)}", r) for i, r in enumerate(per_seed)]
+    fin_obs, fin_ok, fin_nv = audit_key_eq(fin_recs, "finite_audit", True)
+
+    intended_arms = ["NO_IDLE", "ELAPSED_PASSIVE", "SHAM_IDLE", "INTACT_IDLE"]
+    idle_recs: List[Tuple[str, Dict[str, Any]]] = []
+    for i, r in enumerate(per_seed):
+        for arm in intended_arms:
+            idle_recs.append((f"seed_{r.get('seed', i)}.{arm}", r.get("arms", {}).get(arm, {})))
+    idle_obs, idle_ok, idle_nv = audit_key_eq(idle_recs, "idle_sw", 0)
 
     icb = [r["arms"]["INTACT_IDLE"]["cutB_mean"] for r in per_seed]
     ncb = [r["arms"]["NO_IDLE"]["cutB_mean"] for r in per_seed]
@@ -364,7 +528,9 @@ def eval_w2_a(path: Path, suite_id: str, is_perm: bool = False) -> Dict[str, Any
     ch_floor = 10 if is_perm else 20
 
     checks = [
-        check_row("idle_sw==0 & finite_audit", f"idle_sw={idle_sw_max}, finite={finite_ok}", "0 & true", idle_sw_max == 0 and finite_ok),
+        check_row("Root count", f"n={n}/{expected_n}", f"n=={expected_n}", n == expected_n),
+        check_row("idle_sw==0 (all 4 arms)", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row(f"INTACT cutB_mean >= {cb_floor}", fmt_stats(icb), f">= {cb_floor}", m_icb >= cb_floor),
         check_row(f"INTACT >= {no_mult}x NO_IDLE & >= 1.8x SHAM_IDLE", f"{m_icb/m_ncb:.2f}x NO_IDLE, {m_icb/m_scb:.2f}x SHAM_IDLE", f">= {no_mult}x / >= 1.8x", m_icb >= no_mult * m_ncb and m_icb >= 1.8 * m_scb),
         check_row("lesAC_mean <= 0.02", fmt_stats(les), "<= 0.02", m_les <= 0.02),
@@ -374,19 +540,33 @@ def eval_w2_a(path: Path, suite_id: str, is_perm: bool = False) -> Dict[str, Any
     if not is_perm:
         checks.append(check_row("nt_mean > NO_IDLE nt_mean", f"{m_int_nt:.4f} vs {m_no_nt:.4f}", "> NO_IDLE nt", m_int_nt > m_no_nt))
         checks.append(check_row("1hop >= 70% NO_IDLE", f"{h1_ratio*100:.1f}%", ">= 70%", h1_ratio >= 0.70))
-    return {"suite": suite_id, "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks}
+    return {
+        "suite": suite_id,
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n}/{expected_n})",
+        "checks": checks,
+        "notes": "Chains are nested within roots (24 within 8 / 12 within 4); NO_IDLE uses t_idle steps with FREEZE_PLAST & enable_endo=0.",
+    }
 
 
 def eval_w2_c(path: Path) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": "W2-C", "file": path.name, "verdict": "PENDING", "checks": []}
+        return {"suite": "W2-C", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
     s = d["summary"]
-    roots = d["roots"]
+    roots = d.get("roots", [])
     n = len(roots)
     int_vals = [r["INTACT_IDLE"] for r in roots]
     no_vals = [r["NO_IDLE"] for r in roots]
     wt_vals = [r["WEIGHT_TRANSPLANT"] for r in roots]
+    c_to_t_vals = [r["INTACT_C_to_T"] for r in roots]
+    min_c_to_t_root = min(roots, key=lambda r: r["INTACT_C_to_T"])
+
+    idle_recs: List[Tuple[str, Dict[str, Any]]] = [(f"seed_{r.get('seed', i)}", r) for i, r in enumerate(roots)]
+    idle_obs, idle_ok, idle_nv = audit_key_eq(idle_recs, "idle_sw", 0)
+    fin_obs, fin_ok, fin_nv = audit_key_eq([("summary", s)] + idle_recs, "finite_audit", True)
+    sum_idle_ok = "total_idle_sw" in s and s["total_idle_sw"] == 0
 
     m_int = s["INTACT_IDLE"]["A_to_T"]
     m_no = s["NO_IDLE"]["A_to_T"]
@@ -395,53 +575,89 @@ def eval_w2_c(path: Path) -> Dict[str, Any]:
     m_np = s["NO_PRELINGUISTIC"]["A_to_T"]
     m_scr = s["TEMPORALLY_SCRAMBLED"]["A_to_T"]
     m_fast = s["FAST_STATE_ONLY"]["A_to_T"]
+    m_ct_int = s["INTACT_IDLE"]["C_to_T"]
+    m_ct_no = s["NO_IDLE"]["C_to_T"]
 
     checks = [
-        check_row("total_idle_sw==0 & finite_audit (8/8)", f"idle_sw={s['total_idle_sw']}, finite={s['finite_audit']}, n={n}", "0 & true", s["total_idle_sw"] == 0 and s["finite_audit"] and n == 8),
+        check_row("Root count", f"n={n}/8", "n==8", n == 8),
+        check_row("idle_sw==0 (summary & 8/8 roots)", f"sum={s.get('total_idle_sw', 'MISSING')}; {idle_obs}", "0", sum_idle_ok and (idle_ok is True), not_verified=idle_nv or ("total_idle_sw" not in s)),
+        check_row("finite_audit==true (summary & 8/8 roots)", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row("INTACT Img_A'->Txt_C' >= 0.90", fmt_stats(int_vals), ">= 0.90", m_int >= 0.90),
         check_row("INTACT > NO_IDLE (>=+3pp) & > SHAM (>=+3pp)", f"+{(m_int-m_no)*100:.2f}pp vs NO ({fmt_stats(no_vals)}), +{(m_int-m_sham)*100:.2f}pp vs SHAM", ">= +3 pp", (m_int - m_no) >= 0.03 and (m_int - m_sham) >= 0.03),
         check_row("WEIGHT_TRANSPLANT >= 0.90 & within 0.05", fmt_stats(wt_vals), ">= 0.90 & |diff|<=0.05", m_wt >= 0.90 and abs(m_wt - m_int) <= 0.05),
         check_row("NO_PRELING <=0.45, SCRAMBLED <=0.45, FAST <=0.50 (+40pp)", f"NP={m_np:.4f}, SCR={m_scr:.4f}, FAST={m_fast:.4f}", "<=0.45/0.45/0.50 & +40pp", m_np <= 0.45 and m_scr <= 0.45 and m_fast <= 0.50 and (m_int - m_np) >= 0.40 and (m_int - m_scr) >= 0.40 and (m_int - m_fast) >= 0.40),
     ]
-    return {"suite": "W2-C", "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks}
+    return {
+        "suite": "W2-C",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n}/8)",
+        "checks": checks,
+        "stats": {"INTACT_IDLE A_to_T": fmt_stats(int_vals), "INTACT_IDLE C_to_T": fmt_stats(c_to_t_vals)},
+        "notes": f"CAVEAT: Direct C_to_T drops {m_ct_no:.4f} (NO_IDLE) -> {m_ct_int:.4f} (INTACT_IDLE), min root {min_c_to_t_root['seed']}={min_c_to_t_root['INTACT_C_to_T']:.4f}; 3-way forced-choice probe.",
+    }
 
 
 def eval_w2_e(path: Path) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": "W2-E", "file": path.name, "verdict": "PENDING", "checks": []}
+        return {"suite": "W2-E", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
     c = d["conditions"]
     intact = c["INTACT_S6_TEXT"]
+    nb = c["NO_BETWEEN_IDLE"]
     knn = c["Stateful-Episodic-kNN"]
     olr = c["Online-Linear-Replay"]
     npr = c["NO_PERSIST_RESET"]
     shuf = c["SHUFFLED_STATE"]
     frz = c["FREEZE_PLAST"]
 
+    idle_obs, idle_ok, idle_nv = audit_key_eq([(k, c[k]) for k in c], "idle_sw", 0)
+    perm_obs, perm_ok, perm_nv = audit_key_eq([(k, c[k]) for k in c], "perm_enf", 1.0)
+    fin_obs, fin_ok, fin_nv = audit_key_eq([("top", d)] + [(k, c[k]) for k in c], "finite_audit", True)
+    n_seeds = len(d.get("seeds", []))
+
     checks = [
-        check_row("IdleSW==0 & PermEnf==1.000", f"IdleSW={intact['idle_sw']}, PermEnf={intact['perm_enf']}", "0 & 1.000", intact["idle_sw"] == 0 and intact["perm_enf"] == 1.0),
+        check_row("IdleSW==0 (all conditions)", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        check_row("PermEnf==1.000 (all conditions)", perm_obs, "1.000", perm_ok, not_verified=perm_nv),
+        check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row("INTACT S3_F1>=0.80, S3_Brier<=0.30, Q_Rout>=0.75, Q_Haz<=0.05", f"F1={intact['s3_f1']:.4f}, Brier={intact['s3_brier']:.4f}, QR={intact['q_rout']:.4f}, QH={intact['q_haz']:.4f}", ">=0.80, <=0.30, >=0.75, <=0.05", intact["s3_f1"] >= 0.80 and intact["s3_brier"] <= 0.30 and intact["q_rout"] >= 0.75 and intact["q_haz"] <= 0.05),
         check_row("INTACT C1_Ret>=0.90, C2_Rev>=0.80", f"C1={intact['c1_ret']:.4f}, C2={intact['c2_rev']:.4f}", ">=0.90, >=0.80", intact["c1_ret"] >= 0.90 and intact["c2_rev"] >= 0.80),
         check_row("Beats kNN (Brier<=-0.10, Q_Rout>=+0.50) & OLR (Brier<=-0.10)", f"dBrier_kNN={intact['s3_brier']-knn['s3_brier']:+.4f}, dQR_kNN={intact['q_rout']-knn['q_rout']:+.4f}, dBrier_OLR={intact['s3_brier']-olr['s3_brier']:+.4f}", "<=-0.10, >=+0.50, <=-0.10", (intact["s3_brier"] - knn["s3_brier"]) <= -0.10 and (intact["q_rout"] - knn["q_rout"]) >= 0.50 and (intact["s3_brier"] - olr["s3_brier"]) <= -0.10),
         check_row("NO_PERSIST==0, SHUFFLED<=0.05, FREEZE<=0.50", f"NPR={npr['s3_f1']:.4f}, SHUF={shuf['s3_f1']:.4f}, FRZ={frz['s3_f1']:.4f}", "0, <=0.05, <=0.50", npr["s3_f1"] == 0.0 and shuf["s3_f1"] <= 0.05 and frz["s3_f1"] <= 0.50),
     ]
-    return {"suite": "W2-E", "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks, "notes": "w2_e_s6_text.json has aggregated means only (no per_seed)"}
+    return {
+        "suite": "W2-E",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Aggregate-only (seeds={n_seeds}; per_seed absent — per-root NOT VERIFIED)",
+        "checks": checks,
+        "notes": f"finite_audit absent (NOT VERIFIED); CAVEAT: INTACT vs NO_BETWEEN_IDLE Brier {intact['s3_brier']:.4f} vs {nb['s3_brier']:.4f}; Online-Linear-Replay F1={olr['s3_f1']:.4f}, C3={olr['c3_acq']:.4f} (vs INTACT {intact['c3_acq']:.4f}).",
+    }
 
 
 def eval_w2_f(s6_path: Path, qwen_path: Path) -> Dict[str, Any]:
     d = load_json(s6_path)
     q = load_json(qwen_path)
     if d is None:
-        return {"suite": "W2-F", "file": s6_path.name, "verdict": "PENDING", "checks": []}
+        return {"suite": "W2-F", "file": s6_path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
     c = d["conditions"]
     intact = c["INTACT_S6_CONTINUUM"]
+    nb = c["NO_BETWEEN_IDLE"]
+    sham = c["SHAM_BETWEEN_IDLE"]
     knn = c["Stateful-Episodic-kNN"]
     npr = c["NO_PERSIST_RESET"]
     shuf = c["SHUFFLED_STATE"]
     frz = c["FREEZE_PLAST"]
 
+    idle_obs, idle_ok, idle_nv = audit_key_eq([(k, c[k]) for k in c], "idle_sw", 0)
+    perm_obs, perm_ok, perm_nv = audit_key_eq([(k, c[k]) for k in c], "perm_enf", 1.0)
+    fin_obs, fin_ok, fin_nv = audit_key_eq([("top", d)] + [(k, c[k]) for k in c], "finite_audit", True)
+    n_seeds = len(d.get("seeds", []))
+
     checks = [
-        check_row("IdleSW==0 & PermEnf==1.000", f"IdleSW={intact['idle_sw']}, PermEnf={intact['perm_enf']}", "0 & 1.000", intact["idle_sw"] == 0 and intact["perm_enf"] == 1.0),
+        check_row("IdleSW==0 (all conditions)", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        check_row("PermEnf==1.000 (all conditions)", perm_obs, "1.000", perm_ok, not_verified=perm_nv),
+        check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row("INTACT S3_F1>=0.90, A_F1>=0.85, S3_Brier<=0.15, Q_Rout>=0.95, FA_A2<=0.10, A3_Acq>=0.90", f"F1={intact['s3_f1_all']:.4f}, A_F1={intact['s3_a_f1']:.4f}, Brier={intact['s3_brier_all']:.4f}, QR={intact['q_rout']:.4f}, FA={intact['fa_a2']:.4f}, A3={intact['a3_acq']:.4f}", "all >=/<= floors", intact["s3_f1_all"] >= 0.90 and intact["s3_a_f1"] >= 0.85 and intact["s3_brier_all"] <= 0.15 and intact["q_rout"] >= 0.95 and intact["fa_a2"] <= 0.10 and intact["a3_acq"] >= 0.90),
         check_row("Beats kNN on A_F1 (>=+0.50) & S3_Brier (<=-0.30)", f"dA_F1={intact['s3_a_f1']-knn['s3_a_f1']:+.4f}, dBrier={intact['s3_brier_all']-knn['s3_brier_all']:+.4f}", ">=+0.50, <=-0.30", (intact["s3_a_f1"] - knn["s3_a_f1"]) >= 0.50 and (intact["s3_brier_all"] - knn["s3_brier_all"]) <= -0.30),
         check_row("NO_PERSIST==0, SHUFFLED==0, FREEZE A_F1<=0.10", f"NPR={npr['s3_f1_all']:.4f}, SHUF={shuf['s3_f1_all']:.4f}, FRZ_A={frz['s3_a_f1']:.4f}", "0, 0, <=0.10", npr["s3_f1_all"] == 0.0 and shuf["s3_f1_all"] == 0.0 and frz["s3_a_f1"] <= 0.10),
@@ -449,36 +665,52 @@ def eval_w2_f(s6_path: Path, qwen_path: Path) -> Dict[str, Any]:
     if q is not None:
         qs = q["summary"]
         checks.append(check_row("Qwen3-0.6B haz_gt_match >= 0.70 vs SHUFFLED <= 0.05", f"INT={qs['INTACT_S6_CONTINUUM']['haz_gt_match_rate']:.4f}, SHUF={qs['SHUFFLED_STATE']['haz_gt_match_rate']:.4f}", ">=0.70 vs <=0.05", qs["INTACT_S6_CONTINUUM"]["haz_gt_match_rate"] >= 0.70 and qs["SHUFFLED_STATE"]["haz_gt_match_rate"] <= 0.05))
-    return {"suite": "W2-F", "file": f"{s6_path.name} + {qwen_path.name}", "verdict": summarize_suite_verdict(checks), "checks": checks, "notes": "w2_f_s6_cross_session.json has aggregated means only (no per_seed)"}
+    return {
+        "suite": "W2-F",
+        "file": f"{s6_path.name} + {qwen_path.name}",
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Aggregate-only (seeds={n_seeds}; per_seed absent — per-root NOT VERIFIED)",
+        "checks": checks,
+        "notes": f"finite_audit absent (NOT VERIFIED); CAVEAT: oracle-conditioned r==0/3 mask; Stateful-kNN receives B->C only (no A->B); SHAM/NO_IDLE F1={nb['s3_f1_all']:.4f} (dBrier={intact['s3_brier_all']-sham['s3_brier_all']:+.4f}); w2_f_qwen summary-only.",
+    }
 
 
 def eval_w2_g(path: Path) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": "W2-G", "file": path.name, "verdict": "PENDING", "checks": []}
+        return {"suite": "W2-G", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": []}
     arms = {a["arm"]: a for a in d["arms"]}
     intact = arms["INTACT_UNIFIED"]
     no_idle = arms["NO_IDLE_PASSIVE"]
     sham = arms["SHAM_IDLE"]
     unif = arms["UNIFORM_RANDOM"]
     argm = arms["ARGMAX_NOVELTY"]
-    rest_sw_ok = all(a.get("rest_sw", -1) == 0 for a in d["arms"])
-    finite_ok = bool(d.get("finite_audit", False))
+
+    rest_obs, rest_ok, rest_nv = audit_key_eq([(a["arm"], a) for a in d["arms"]], "rest_sw", 0)
+    fin_obs, fin_ok, fin_nv = audit_key_eq([("top", d)], "finite_audit", True)
 
     checks = [
-        check_row("rest_sw==0 & finite_audit", f"rest_sw_all_zero={rest_sw_ok}, finite={finite_ok}", "0 & true", rest_sw_ok and finite_ok),
+        check_row("rest_sw==0 (all arms)", rest_obs, "0", rest_ok, not_verified=rest_nv),
+        check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row("INTACT_UNIFIED cutB >= +0.18", f"{intact['cut_b']:+.4f}", ">= +0.18", intact["cut_b"] >= 0.18),
         check_row("Beats NO_IDLE(+0.15), SHAM(+0.08), UNIF(+0.20), ARGMAX(+0.15)", f"NO={no_idle['cut_b']:+.4f}, SHAM={sham['cut_b']:+.4f}, UNIF={unif['cut_b']:+.4f}, ARGM={argm['cut_b']:+.4f}", "exceed all 4 floors", (intact["cut_b"] - no_idle["cut_b"]) >= 0.15 and (intact["cut_b"] - sham["cut_b"]) >= 0.08 and (intact["cut_b"] - unif["cut_b"]) >= 0.20 and (intact["cut_b"] - argm["cut_b"]) >= 0.15),
         check_row("Direct A->C lesion lesAC <= 0.08", f"{intact['les_ac']:+.4f}", "<= 0.08", intact["les_ac"] <= 0.08),
         check_row("Uncut trans >= 90% NO_IDLE (or >= 0.25)", f"{intact['trans_intact']:.4f} vs NO_IDLE={no_idle['trans_intact']:.4f}", ">= 90% or >= 0.25", intact["trans_intact"] >= 0.25 or intact["trans_intact"] >= 0.90 * no_idle["trans_intact"]),
     ]
-    return {"suite": "W2-G", "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks, "notes": "HONEST NEGATIVE: W2-G collapsed (cutB=-0.0794); aggregated means only"}
+    return {
+        "suite": "W2-G",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": "Aggregate-only (per_seed absent — per-root NOT VERIFIED)",
+        "checks": checks,
+        "notes": "HONEST NEGATIVE: W2-G collapsed (cutB=-0.0794); G2 remains OPEN.",
+    }
 
 
 def eval_w2_h(path: Path) -> Dict[str, Any]:
     d = load_json(path)
     if d is None:
-        return {"suite": "W2-H", "file": path.name, "verdict": "PENDING", "checks": [check_row("Waiting for w2_h_metal_262k.json", "0 bytes / not yet landed", "4/4 roots", None)]}
+        return {"suite": "W2-H", "file": path.name, "verdict": "PENDING", "root_proof": "MISSING", "checks": [check_row("Waiting for w2_h_metal_262k.json", "0 bytes / not yet landed", "4/4 roots", None)]}
     rows = d["results"]
     by_arm: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for r in rows:
@@ -487,8 +719,10 @@ def eval_w2_h(path: Path) -> Dict[str, Any]:
     no_rows = by_arm["NO_IDLE"]
     sham_rows = by_arm["SHAM_IDLE"]
     n = len(intact_rows)
-    finite_ok = all(bool(r.get("finite_audit", False)) for r in rows)
-    idle_sw_max = max(r.get("idle_sw", 0) for r in rows)
+
+    row_recs = [(f"{r.get('arm','?')}_{r.get('seed', i)}", r) for i, r in enumerate(rows)]
+    fin_obs, fin_ok, fin_nv = audit_key_eq(row_recs, "finite_audit", True)
+    idle_obs, idle_ok, idle_nv = audit_key_eq(row_recs, "idle_sw", 0)
 
     icb = [r["trans_cut_b"] for r in intact_rows]
     ncb = [r["trans_cut_b"] for r in no_rows]
@@ -518,7 +752,9 @@ def eval_w2_h(path: Path) -> Dict[str, Any]:
     pos_roots = sum(1 for x in icb if x > 0)
 
     checks = [
-        check_row("idle_sw==0 & finite_audit (4/4)", f"idle_sw={idle_sw_max}, finite={finite_ok}, n={n}", "0 & true & n=4", idle_sw_max == 0 and finite_ok and n == 4),
+        check_row("Root count (all 4 arms)", f"INT={len(intact_rows)}/4, NO={len(no_rows)}/4, SHAM={len(sham_rows)}/4, total_rows={len(rows)}/16", "4/4 per arm", n == 4 and len(no_rows) == 4 and len(sham_rows) == 4 and len(rows) == 16),
+        check_row("idle_sw==0 (all 16 rows)", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        check_row("finite_audit==true (all 16 rows)", fin_obs, "true", fin_ok, not_verified=fin_nv),
         check_row("INTACT cutB >= +0.25 (4/4 positive)", f"{fmt_stats(icb)} ({pos_roots}/{n} >0)", ">= +0.25 & 4/4", m_icb >= 0.25 and pos_roots == n),
         check_row("INTACT >= 1.8x NO_IDLE & >= 2.0x SHAM_IDLE", f"{m_icb/m_ncb:.2f}x NO_IDLE, {m_icb/m_scb:.2f}x SHAM_IDLE", ">= 1.8x / >= 2.0x", m_icb >= 1.8 * m_ncb and m_icb >= 2.0 * m_scb),
         check_row("Direct A->C lesion lesAC <= 0.02", fmt_stats(les), "<= 0.02", m_les <= 0.02),
@@ -533,7 +769,66 @@ def eval_w2_h(path: Path) -> Dict[str, Any]:
         "INTACT_IDLE lesAC": fmt_stats(les),
         "INTACT_IDLE nt": fmt_stats(int_nt),
     }
-    return {"suite": "W2-H", "file": path.name, "verdict": summarize_suite_verdict(checks), "checks": checks, "stats": arm_table}
+    return {
+        "suite": "W2-H",
+        "file": path.name,
+        "verdict": summarize_suite_verdict(checks),
+        "root_proof": f"Per-root ({n}/4)",
+        "checks": checks,
+        "stats": arm_table,
+        "notes": "NO_IDLE uses t_idle steps with FREEZE_PLAST & enable_endo=0; Metal GPU backend.",
+    }
+
+
+def eval_w3_holdouts() -> List[Dict[str, Any]]:
+    """Scan runs/so06_w3_holdout/ for Freeze #3 Wave 3 JSONs and audit them fail-closed."""
+    if not W3_DIR.exists():
+        return [{
+            "suite": "W3-CONTINUUM",
+            "file": "runs/so06_w3_holdout/*.json",
+            "verdict": "PENDING",
+            "root_proof": "PENDING (directory not yet created)",
+            "checks": [check_row("Waiting for Freeze #3 Wave 3 holdouts", "runs/so06_w3_holdout/ absent", "sealed JSONs", None)],
+            "notes": "Extension Wave 3 (`CONTINUUM-1` / `CONTINUUM-ALT`) not yet landed.",
+        }]
+    jsons = sorted(W3_DIR.glob("*.json"))
+    if not jsons:
+        return [{
+            "suite": "W3-CONTINUUM",
+            "file": "runs/so06_w3_holdout/*.json",
+            "verdict": "PENDING",
+            "root_proof": "PENDING (no JSONs yet)",
+            "checks": [check_row("Waiting for Freeze #3 Wave 3 holdouts", "0 JSON files in runs/so06_w3_holdout/", "sealed JSONs", None)],
+            "notes": "Extension Wave 3 (`CONTINUUM-1` / `CONTINUUM-ALT`) not yet landed.",
+        }]
+    out: List[Dict[str, Any]] = []
+    for jp in jsons:
+        d = load_json(jp)
+        if d is None:
+            out.append({"suite": f"W3 ({jp.stem})", "file": jp.name, "verdict": "PENDING", "root_proof": "EMPTY", "checks": []})
+            continue
+        per_seed = d.get("per_seed") if isinstance(d.get("per_seed"), list) else d.get("roots") if isinstance(d.get("roots"), list) else None
+        if per_seed is not None:
+            root_proof = f"Per-root ({len(per_seed)})"
+            recs: List[Tuple[str, Dict[str, Any]]] = [("top", d)] + [(f"root_{i}", r) for i, r in enumerate(per_seed)]
+        else:
+            root_proof = "Aggregate-only (no per_seed/roots — per-root NOT VERIFIED)"
+            recs = [("top", d)]
+        fin_obs, fin_ok, fin_nv = audit_key_eq(recs, "finite_audit", True)
+        idle_obs, idle_ok, idle_nv = audit_key_eq(recs, "idle_sw", 0)
+        checks = [
+            check_row("finite_audit==true", fin_obs, "true", fin_ok, not_verified=fin_nv),
+            check_row("idle_sw==0", idle_obs, "0", idle_ok, not_verified=idle_nv),
+        ]
+        out.append({
+            "suite": f"W3 ({jp.stem})",
+            "file": jp.name,
+            "verdict": summarize_suite_verdict(checks),
+            "root_proof": root_proof,
+            "checks": checks,
+            "notes": "Wave 3 Freeze #3 artifact (generic fail-closed invariant audit; add spec-specific floor checks once Freeze #3 spec lands).",
+        })
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -550,7 +845,6 @@ def summarize_telemetry() -> Dict[str, Any]:
             out["t_end_utc"] = rows[-1]["ts_utc"]
             out["span_min"] = (rows[-1]["ts_unix"] - rows[0]["ts_unix"]) / 60.0
 
-            # Lease duty cycles from telemetry
             for lk in ["m5_heavy", "gamian_cuda", "lenobox_cpu"]:
                 active = sum(1 for r in rows if r.get("leases", {}).get(lk, "FREE") != "FREE")
                 out[f"{lk}_lease_duty_pct"] = 100.0 * active / len(rows)
@@ -612,7 +906,7 @@ def check_freeze_integrity() -> Dict[str, Any]:
         )
     ]
     oversized = []
-    for d in [W1_DIR, W2_DIR]:
+    for d in [W1_DIR, W2_DIR, W3_DIR]:
         if d.exists():
             for p in d.rglob("*"):
                 if p.is_file() and p.stat().st_size > 1048576:
@@ -630,6 +924,7 @@ def generate_manifest() -> Path:
         "runs/so06_w1_holdout/*.json",
         "runs/so06_w2_holdout/*.json",
         "runs/so06_w2_holdout/so06_tables_generated.md",
+        "runs/so06_w3_holdout/*.json",
     ]
     files: List[Path] = []
     for pat in patterns:
@@ -662,6 +957,47 @@ def generate_manifest() -> Path:
 # Main Report Writer
 # ---------------------------------------------------------------------------
 
+def build_caveats_section(telem: Dict[str, Any]) -> List[str]:
+    w2c = load_json(W2_DIR / "w2_c_late_naming.json")
+    w1c1 = load_json(W1_DIR / "w1_c1_default.json")
+    w2e = load_json(W2_DIR / "w2_e_s6_text.json")
+    w2f = load_json(W2_DIR / "w2_f_s6_cross_session.json")
+
+    lines = [
+        "## 2b. Mandatory Methodological & Scientific Caveats (PI Review Reconciliation)",
+        "",
+    ]
+    if w2c:
+        s = w2c["summary"]
+        min_r = min(w2c["roots"], key=lambda r: r["INTACT_C_to_T"])
+        lines.append(
+            f"- **W2-C Direct `C_to_T` Drop:** `C_to_T` drops from `{s['NO_IDLE']['C_to_T']:.4f}` (`NO_IDLE`) to `{s['INTACT_IDLE']['C_to_T']:.4f}` (`INTACT_IDLE`), with root `{min_r['seed']}` at `{min_r['INTACT_C_to_T']:.4f}`; late-naming gain (`A_to_T` `{s['INTACT_IDLE']['A_to_T']:.4f}` vs `{s['NO_IDLE']['A_to_T']:.4f}`) exhibits a direct-association retention tradeoff. Probes use a 3-way forced-choice task over preselected target/distractor patterns."
+        )
+    if w1c1:
+        t = w1c1["text_bge_small"]["summary"]
+        lines.append(
+            f"- **W1-C1 `text_bge_small` Underperforms `NO_IDLE`:** `INTACT_IDLE` 2-hop `{t['INTACT_IDLE']['2hop']:.4f}` < `NO_IDLE` `{t['NO_IDLE']['2hop']:.4f}` (and 1-hop `{t['INTACT_IDLE']['1hop']:.4f}` < `{t['NO_IDLE']['1hop']:.4f}`); `W1-C1` numeric pass reflects meeting the `>=0.50` floor, not beating `NO_IDLE` on text."
+        )
+    if w2e:
+        c = w2e["conditions"]
+        lines.append(
+            f"- **W2-E `INTACT` vs `NO_BETWEEN_IDLE` & `Online-Linear-Replay`:** `INTACT_S6_TEXT` Brier `{c['INTACT_S6_TEXT']['s3_brier']:.4f}` vs `NO_BETWEEN_IDLE` `{c['NO_BETWEEN_IDLE']['s3_brier']:.4f}` (no Brier advantage; F1 `{c['INTACT_S6_TEXT']['s3_f1']:.4f}` vs `{c['NO_BETWEEN_IDLE']['s3_f1']:.4f}`); `Online-Linear-Replay` achieves higher `S3_F1` (`{c['Online-Linear-Replay']['s3_f1']:.4f}`) and higher `C3_Acq` (`{c['Online-Linear-Replay']['c3_acq']:.4f}` vs `{c['INTACT_S6_TEXT']['c3_acq']:.4f}`)."
+        )
+    if w2f:
+        c = w2f["conditions"]
+        lines.append(
+            f"- **W2-F Oracle-Conditioned Mask & Unequal Baseline Disclosure:** Test evaluation applies an oracle-conditioned `r==0/3` mask on `B12` despite the `'unmasked'` spec title (diagnostic, not deployment); `test_pool` is reused across S2/S3; `Stateful-Episodic-kNN` receives `B->C` labels without `A->B` episodes in `run_s2` (unequal information disclosure); `SHAM_BETWEEN_IDLE` and `NO_BETWEEN_IDLE` match `INTACT` F1 (`{c['INTACT_S6_CONTINUUM']['s3_f1_all']:.4f}`) with only a `{c['INTACT_S6_CONTINUUM']['s3_brier_all'] - c['SHAM_BETWEEN_IDLE']['s3_brier_all']:+.4f}` Brier delta."
+        )
+    lines.append(
+        "- **W1-A / W2-H `NO_IDLE` Control Semantics:** `NO_IDLE` executes `t_idle` simulation steps with `FREEZE_PLAST` and `enable_endo=0` (see `so06_cuda_thought_endo.cu` / `so06_metal_thought_endo.mm`), not literal 0 elapsed steps; `SHAM_IDLE` disables recurrent coupling and alters drive scale."
+    )
+    lines.append(
+        f"- **Telemetry Coverage Scope:** Base SO-06 telemetry captured `{telem.get('telemetry_samples', 0)}` samples over `{telem.get('span_min', 0.0):.1f} min` (`{telem.get('t_start_utc', 'N/A')}` to `{telem.get('t_end_utc', 'N/A')}`), which is partial relative to the full ~5h40m base campaign duration (plus any subsequent extension telemetry)."
+    )
+    lines.append("")
+    return lines
+
+
 def main() -> None:
     freeze = check_freeze_integrity()
     telem = summarize_telemetry()
@@ -671,49 +1007,51 @@ def main() -> None:
         eval_w1_a(W1_DIR / "w1_a2_perm.json", "W1-A2", 4),
         eval_w1_a(W1_DIR / "w1_a3_65k.json", "W1-A3", 4),
         eval_w1_b1(W1_DIR / "w1_b1_65k_part1.json", "W1-B1", "W1"),
-        eval_w1_b2(W1_DIR / "w1_b2_65k_causal.json", "W1-B2"),
+        eval_w1_b2(W1_DIR / "w1_b2_65k_causal.json", "W1-B2", 8),
         eval_w1_b3(W1_DIR / "w1_b3_65k_expc.json", "W1-B3", "W1"),
-        eval_w1_c(W1_DIR / "w1_c1_default.json", "W1-C1", is_c2=False),
-        eval_w1_c(W1_DIR / "w1_c2_permrev_noisy.json", "W1-C2", is_c2=True),
-        eval_s4_multihop(W1_DIR / "w1_d1_8k.json", "W1-D1", {"b": 0.90, "a": 0.65, "d_no": 0.12, "d_nw": 0.10, "d_sh": 0.03, "d_cl": 0.20}),
-        eval_s4_multihop(W1_DIR / "w1_d2_16k.json", "W1-D2", {"b": 0.90, "a": 0.65, "d_no": 0.12, "d_nw": 0.10, "d_sh": 0.03, "d_cl": 0.20}),
+        eval_w1_c(W1_DIR / "w1_c1_default.json", "W1-C1", 8, is_c2=False),
+        eval_w1_c(W1_DIR / "w1_c2_permrev_noisy.json", "W1-C2", 4, is_c2=True),
+        eval_s4_multihop(W1_DIR / "w1_d1_8k.json", "W1-D1", 8, {"b": 0.90, "a": 0.65, "d_no": 0.12, "d_nw": 0.10, "d_sh": 0.03, "d_cl": 0.20}),
+        eval_s4_multihop(W1_DIR / "w1_d2_16k.json", "W1-D2", 4, {"b": 0.90, "a": 0.65, "d_no": 0.12, "d_nw": 0.10, "d_sh": 0.03, "d_cl": 0.20}),
         eval_w1_e1(W1_DIR / "w1_e1_s5.json", W1_DIR / "w1_e1_qwen.json"),
         eval_w1_e2(W1_DIR / "w1_e2_s6.json"),
-        eval_w2_a(W2_DIR / "w2_a1_multichain65k.json", "W2-A1", is_perm=False),
-        eval_w2_a(W2_DIR / "w2_a2_multichain65k_perm.json", "W2-A2", is_perm=True),
+        eval_w2_a(W2_DIR / "w2_a1_multichain65k.json", "W2-A1", 8, is_perm=False),
+        eval_w2_a(W2_DIR / "w2_a2_multichain65k_perm.json", "W2-A2", 4, is_perm=True),
         eval_w1_b1(W2_DIR / "w2_b1_65k_part1.json", "W2-B1", "W2"),
-        eval_w1_b2(W2_DIR / "w2_b2_65k_causal.json", "W2-B2"),
+        eval_w1_b2(W2_DIR / "w2_b2_65k_causal.json", "W2-B2", 8),
         eval_w1_b3(W2_DIR / "w2_b3_65k_expc.json", "W2-B3", "W2"),
         eval_w2_c(W2_DIR / "w2_c_late_naming.json"),
-        eval_s4_multihop(W2_DIR / "w2_d_s4_65k.json", "W2-D", {"b": 0.95, "a": 0.70, "d_no": 0.20, "d_nw": 0.15, "d_sh": 0.03, "d_cl": 0.25}),
+        eval_s4_multihop(W2_DIR / "w2_d_s4_65k.json", "W2-D", 8, {"b": 0.95, "a": 0.70, "d_no": 0.20, "d_nw": 0.15, "d_sh": 0.03, "d_cl": 0.25}),
         eval_w2_e(W2_DIR / "w2_e_s6_text.json"),
         eval_w2_f(W2_DIR / "w2_f_s6_cross_session.json", W2_DIR / "w2_f_qwen.json"),
         eval_w2_g(W2_DIR / "w2_g_unified_g2_16k.json"),
         eval_w2_h(W2_DIR / "w2_h_metal_262k.json"),
     ]
+    suites.extend(eval_w3_holdouts())
 
     md: List[str] = [
         "# SO-06 Programmatic Verification Tables & Telemetry Summary",
         "",
         f"- **Generated (UTC):** `{datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}`",
-        f"- **Generator:** `so06_analyze.py` (reads raw sealed JSONs directly; no hardcoded numbers)",
+        "- **Generator:** `so06_analyze.py` (fail-closed verification: zero silent defaults; absent fields marked `NOT VERIFIED`)",
         f"- **Freeze Integrity (`git diff {BASE_MAIN_SHA}..HEAD`):** {freeze['total_changed_vs_base']} SO-06 files added/changed, **{len(freeze['non_so06_changed'])}** frozen SO-01..SO-05 files touched, **{len(freeze['oversized_runs_files'])}** files > 1 MiB under `runs/so06_*`.",
         "",
         "## 1. Suite Verdict Summary",
         "",
-        "| Suite | File(s) | Verdict | Passed / Total Checks | Notes |",
-        "| :--- | :--- | :--- | :---: | :--- |",
+        "| Suite | File(s) | Verdict | Passed / Total Checks | Root Proof | Notes |",
+        "| :--- | :--- | :--- | :---: | :--- | :--- |",
     ]
 
     for s in suites:
         n_ok = sum(1 for c in s["checks"] if c["status"] == "PASS")
         n_tot = len(s["checks"])
         note = s.get("notes", "")
-        md.append(f"| **{s['suite']}** | `{s['file']}` | **{s['verdict']}** | {n_ok}/{n_tot} | {note} |")
+        rp = s.get("root_proof", "UNKNOWN")
+        md.append(f"| **{s['suite']}** | `{s['file']}` | **{s['verdict']}** | {n_ok}/{n_tot} | {rp} | {note} |")
 
     md.extend(["", "## 2. Per-Suite Floor Verification Details", ""])
     for s in suites:
-        md.append(f"### {s['suite']} (`{s['file']}`) — **{s['verdict']}**")
+        md.append(f"### {s['suite']} (`{s['file']}`) — **{s['verdict']}** ({s.get('root_proof', 'UNKNOWN')})")
         if s.get("notes"):
             md.append(f"> {s['notes']}")
         md.append("")
@@ -727,6 +1065,8 @@ def main() -> None:
             for k, v in s["stats"].items():
                 md.append(f"- `{k}`: `{v}`")
         md.append("")
+
+    md.extend(build_caveats_section(telem))
 
     md.extend([
         "## 3. 3-Node Telemetry & Lease Ledger Summary",
@@ -751,7 +1091,8 @@ def main() -> None:
     print(f"Wrote {manifest_path}")
     for s in suites:
         n_ok = sum(1 for c in s["checks"] if c["status"] == "PASS")
-        print(f"  {s['suite']:8s}: {s['verdict']:8s} ({n_ok}/{len(s['checks'])})")
+        n_nv = sum(1 for c in s["checks"] if c["status"] == "NOT VERIFIED")
+        print(f"  {s['suite']:12s}: {s['verdict']:34s} ({n_ok}/{len(s['checks'])} PASS, {n_nv} NOT VERIFIED)")
 
 
 if __name__ == "__main__":

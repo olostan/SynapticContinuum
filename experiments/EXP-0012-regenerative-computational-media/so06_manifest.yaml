@@ -1,7 +1,7 @@
 campaign: EXP-0012 SO-06
-generated_utc: 2026-12-07T13:52:15Z
+generated_utc: 2026-12-07T15:17:54Z
 base_main_sha: c7fcd7aab3acbcbfb04f6b04b391a95bac3132e1
-head_sha: 105b809653dcc82c2da465dd511de56d86d76c52
+head_sha: 3fd91acb4f36cb51aa84a575b3f892ba09ad3045
 artifacts:
   - path: Makefile.cuda
     bytes: 1852
@@ -9,6 +9,9 @@ artifacts:
   - path: SO06_AGENDA.md
     bytes: 4109
     sha256: 570a08c2b61067e844154f1ffa7c362799b505e391e265aa96c09e52a3f97517
+  - path: SO06_PROVENANCE_ADDENDUM.md
+    bytes: 8846
+    sha256: 7e46f663251713585e5dcd080014ed054c76c48d967bf311aee011470b76535d
   - path: SO06_REPORT.md
     bytes: 16020
     sha256: 92e1d5c63bd0d3b37cfe4558aafc1a0aba8b343687f02a53f13ff9ef0c2498e5
@@ -73,8 +76,8 @@ artifacts:
     bytes: 1078
     sha256: 70317d360cebf4515398d75a6dc5c7dee33277d277cf50197240caa9c1001999
   - path: runs/so06_w2_holdout/so06_tables_generated.md
-    bytes: 20299
-    sha256: a4fe4f08f853166b19d6e5dbf895854f11a05cacbc0bdd8df1aaf4226f324dbd
+    bytes: 31928
+    sha256: cb7af0da56143b29f1aad9ba311cc33420acecff3ce1e52d8899aae1b7b78ea3
   - path: runs/so06_w2_holdout/w2_a1_multichain65k.json
     bytes: 9247
     sha256: c9c6e84c91178f42b9e31465468aa4402a9d5563eebcb1e1e770f9ce0410237c
@@ -112,8 +115,8 @@ artifacts:
     bytes: 6347
     sha256: 4af253050262e178b40da5708d440322e3733f92bda0e9d7c562947cb146f21f
   - path: so06_analyze.py
-    bytes: 45216
-    sha256: 32274740737aafbbb28272c81ba4bdadb31b2572170dd9feddad2a158a444b8e
+    bytes: 63270
+    sha256: 66dc42d4e1204cb2f5356023a7a643ae507edc2f737609a67f9b6cce4c6f6bbc
   - path: so06_lease.py
     bytes: 8512
     sha256: eeb9918c4b9b26689a1c8ef6eda334e443b0758e8018187253ae6c6db40f10bd
