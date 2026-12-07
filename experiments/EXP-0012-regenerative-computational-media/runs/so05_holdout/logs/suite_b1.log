@@ -1,0 +1,56 @@
+=== EXP-0012 SO-05 Bridge 2 Metal ===
+
+[CPU_SPOTCHECK N=16384 LP_Hab ExpA on 2 seeds]
+  seed=105001 CPU LP_Hab | L0..15 P1=0.5625 | P16..39[P2=0.2083 P3=0.7083] | w23=0.2515
+  seed=105002 CPU LP_Hab | L0..15 P1=0.5000 | P16..39[P2=0.2083 P3=0.1667] | w23=0.2786
+
+=== GPU SO04_DualComp_P2 (N=16384, seeds=8) ===
+Wall: ExpA=10.21s, ExpB=8.99s, ExpC=7.04s
+  ExpA         LP_Hab | L0..15[P1=0.4922 P2=0.0234] | P16..39[P2=0.2552 P3=0.5833] | w23=0.2450
+  ExpA    nu_nov_only | L0..15[P1=0.0000 P2=0.0000] | P16..39[P2=0.4792 P3=0.0156] | w23=0.4080
+  ExpA  ArgmaxNovelty | L0..15[P1=0.8281 P2=0.1094] | P16..39[P2=0.0000 P3=0.0000] | w23=0.4330
+  ExpA  UniformRandom | L0..15[P1=0.2578 P2=0.2422] | P16..39[P2=0.2604 P3=0.2396] | w23=0.2306
+  ExpA    FixedCyclic | L0..15[P1=0.2500 P2=0.2500] | P16..39[P2=0.2500 P3=0.2500] | w23=0.2131
+  ExpB INTACT:        P0=0.3500 P1=0.3200 P2=0.2400 P3=0.0900 w23=0.2770
+  ExpB FREEZE_PLAST:  P0=0.3300 P1=0.1950 P2=0.2450 P3=0.2300 w23=0.0009
+  ExpB MEM_STD(w01):  P0=0.2750 P1=0.3437 P2=0.2500 P3=0.1313
+  ExpB MEM_SWAP(w23): P0=0.7812 P1=0.0687 P2=0.1375 P3=0.0125
+  ExpC         LP_Hab | PhA[P1=0.3150 P2=0.1750 Rest=0.1600] | PhB[P3(C1->C3)=0.2750 P2=0.0500 Rest=0.6550] | w13=0.4134
+  ExpC    nu_nov_only | PhA[P1=0.0900 P2=0.0450 Rest=0.0250] | PhB[P3(C1->C3)=0.0000 P2=0.3750 Rest=0.0900] | w13=0.2578
+  ExpC  UniformRandom | PhA[P1=0.2550 P2=0.2350 Rest=0.2250] | PhB[P3(C1->C3)=0.1300 P2=0.2300 Rest=0.1850] | w13=0.3120
+
+=== GPU SO04_F12_Quiet (N=16384, seeds=8) ===
+Wall: ExpA=10.11s, ExpB=9.00s, ExpC=7.07s
+  ExpA         LP_Hab | L0..15[P1=0.3047 P2=0.3281] | P16..39[P2=0.1250 P3=0.6927] | w23=0.3374
+  ExpA    nu_nov_only | L0..15[P1=0.0000 P2=0.0000] | P16..39[P2=0.3385 P3=0.0677] | w23=0.3068
+  ExpA  ArgmaxNovelty | L0..15[P1=0.8281 P2=0.1094] | P16..39[P2=0.0000 P3=0.0000] | w23=0.3949
+  ExpA  UniformRandom | L0..15[P1=0.2578 P2=0.2422] | P16..39[P2=0.2604 P3=0.2396] | w23=0.2936
+  ExpA    FixedCyclic | L0..15[P1=0.2500 P2=0.2500] | P16..39[P2=0.2500 P3=0.2500] | w23=0.2784
+  ExpB INTACT:        P0=0.2350 P1=0.2400 P2=0.2600 P3=0.2650 w23=0.3208
+  ExpB FREEZE_PLAST:  P0=0.2300 P1=0.1900 P2=0.2500 P3=0.3300 w23=0.0008
+  ExpB MEM_STD(w01):  P0=0.2125 P1=0.3062 P2=0.2688 P3=0.2125
+  ExpB MEM_SWAP(w23): P0=0.7625 P1=0.0938 P2=0.1125 P3=0.0312
+  ExpC         LP_Hab | PhA[P1=0.2750 P2=0.2150 Rest=0.3000] | PhB[P3(C1->C3)=0.2100 P2=0.0850 Rest=0.7000] | w13=0.3356
+  ExpC    nu_nov_only | PhA[P1=0.1350 P2=0.1650 Rest=0.0100] | PhB[P3(C1->C3)=0.0100 P2=0.4650 Rest=0.1350] | w13=0.3706
+  ExpC  UniformRandom | PhA[P1=0.2550 P2=0.2350 Rest=0.2250] | PhB[P3(C1->C3)=0.1300 P2=0.2300 Rest=0.1850] | w13=0.3698
+
+CPU 18T 1-seed ExpA: N=16384 -> 6.66s | N=65536 -> 0.00s
+Total wall: 61.87 s | Saved: runs/so05_holdout/suite_b1_b2_16k_n8.json
+       62.04 real       329.36 user       704.83 sys
+            89063424  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               62267  page reclaims
+                   6  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+             4325839  involuntary context switches
+       5878249572367  instructions retired
+       4394153467735  cycles elapsed
+           129155816  peak memory footprint

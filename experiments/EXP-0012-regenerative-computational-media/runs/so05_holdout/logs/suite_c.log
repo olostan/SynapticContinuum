@@ -1,0 +1,44 @@
+=== SO-05 Epoch 11 GRAND S2 INTEGRATION (SO05_2D_STP, T_idle=4000, N=16384, seeds 4001..4004) ===
+  seed=105001 NO_IDLE         | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.1235 trans=0.1060 cutB=0.0037 rev=0.3495 | wAB=0.0335 wBC=0.0955 wAC=0.0165 wCA=0.0639 wF=0.0009 | bursts=0(ABC=0) pa=0.0000 sw=0
+  seed=105001 ELAPSED_PASSIVE | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.1236 trans=0.1060 cutB=0.0037 rev=0.3495 | wAB=0.0335 wBC=0.0955 wAC=0.0165 wCA=0.0639 wF=0.0009 | bursts=0(ABC=0) pa=0.0000 sw=0
+  seed=105001 SHAM_IDLE       | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=-0.0429 trans=-0.0246 cutB=-0.0153 rev=0.0380 | wAB=0.0102 wBC=0.0048 wAC=0.0113 wCA=0.0236 wF=0.0128 | bursts=50(ABC=0) pa=0.0099 sw=0
+  seed=105001 INTACT          | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=-0.0061 trans=0.0502 cutB=0.0417 rev=0.0078 | wAB=0.0186 wBC=0.0215 wAC=0.0251 wCA=0.0090 wF=0.0061 | bursts=30(ABC=0) pa=0.0089 sw=0
+  seed=105001 IV_FREEZE_PLAST | ep=10(fam=1,AB=2,BC=3,TV=4,rest=1) | 1hop=-0.0009 trans=0.0142 cutB=0.0141 rev=0.0027 | wAB=0.0070 wBC=0.0056 wAC=0.0127 wCA=0.0049 wF=0.0064 | bursts=19(ABC=0) pa=0.0069 sw=0
+  seed=105001 NU_NOV_ONLY     | ep=24(fam=2,AB=2,BC=4,TV=16,rest=0) | 1hop=-0.0079 trans=0.0368 cutB=0.0317 rev=0.0159 | wAB=0.0163 wBC=0.0207 wAC=0.0191 wCA=0.0144 wF=0.0057 | bursts=29(ABC=1) pa=0.0087 sw=0
+  seed=105002 NO_IDLE         | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.1035 trans=0.0884 cutB=0.0017 rev=0.3963 | wAB=0.0314 wBC=0.1041 wAC=0.0131 wCA=0.0679 wF=0.0009 | bursts=0(ABC=0) pa=0.0000 sw=0
+  seed=105002 ELAPSED_PASSIVE | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.1035 trans=0.0884 cutB=0.0017 rev=0.3963 | wAB=0.0314 wBC=0.1041 wAC=0.0131 wCA=0.0679 wF=0.0009 | bursts=0(ABC=0) pa=0.0000 sw=0
+  seed=105002 SHAM_IDLE       | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=-0.0792 trans=0.0022 cutB=-0.0037 rev=0.0672 | wAB=0.0062 wBC=0.0082 wAC=0.0062 wCA=0.0254 wF=0.0087 | bursts=53(ABC=0) pa=0.0099 sw=0
+  seed=105002 INTACT          | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.0015 trans=0.0071 cutB=0.0047 rev=0.1598 | wAB=0.0125 wBC=0.0179 wAC=0.0158 wCA=0.0207 wF=0.0073 | bursts=36(ABC=0) pa=0.0093 sw=0
+  seed=105002 IV_FREEZE_PLAST | ep= 9(fam=1,AB=2,BC=2,TV=4,rest=1) | 1hop=-0.0001 trans=-0.0004 cutB=-0.0002 rev=0.1708 | wAB=0.0058 wBC=0.0027 wAC=0.0091 wCA=0.0106 wF=0.0036 | bursts=28(ABC=0) pa=0.0074 sw=0
+  seed=105002 NU_NOV_ONLY     | ep=24(fam=6,AB=3,BC=3,TV=12,rest=0) | 1hop=0.0681 trans=0.0459 cutB=0.0361 rev=0.0936 | wAB=0.0202 wBC=0.0189 wAC=0.0095 wCA=0.0210 wF=0.0087 | bursts=39(ABC=0) pa=0.0096 sw=0
+  seed=105003 NO_IDLE         | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.1205 trans=0.1040 cutB=0.0014 rev=0.3749 | wAB=0.0317 wBC=0.1013 wAC=0.0136 wCA=0.0660 wF=0.0009 | bursts=0(ABC=0) pa=0.0000 sw=0
+  seed=105003 ELAPSED_PASSIVE | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.1205 trans=0.1040 cutB=0.0014 rev=0.3749 | wAB=0.0317 wBC=0.1013 wAC=0.0136 wCA=0.0660 wF=0.0009 | bursts=0(ABC=0) pa=0.0000 sw=0
+  seed=105003 SHAM_IDLE       | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=-0.0035 trans=-0.0287 cutB=-0.0260 rev=0.0448 | wAB=0.0235 wBC=0.0076 wAC=0.0087 wCA=0.0082 wF=0.0167 | bursts=53(ABC=0) pa=0.0099 sw=0
+  seed=105003 INTACT          | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=-0.0051 trans=0.0029 cutB=-0.0023 rev=0.0066 | wAB=0.0129 wBC=0.0264 wAC=0.0147 wCA=0.0093 wF=0.0065 | bursts=31(ABC=0) pa=0.0100 sw=0
+  seed=105003 IV_FREEZE_PLAST | ep=10(fam=1,AB=3,BC=2,TV=4,rest=1) | 1hop=-0.0144 trans=-0.0071 cutB=-0.0057 rev=0.0004 | wAB=0.0074 wBC=0.0019 wAC=0.0076 wCA=0.0047 wF=0.0084 | bursts=22(ABC=0) pa=0.0080 sw=0
+  seed=105003 NU_NOV_ONLY     | ep=24(fam=0,AB=2,BC=17,TV=5,rest=0) | 1hop=-0.0160 trans=0.0001 cutB=-0.0015 rev=0.0000 | wAB=0.0076 wBC=0.0203 wAC=0.0140 wCA=0.0037 wF=0.0087 | bursts=31(ABC=0) pa=0.0112 sw=0
+  seed=105004 NO_IDLE         | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.0964 trans=0.0000 cutB=0.0000 rev=0.0000 | wAB=0.0347 wBC=0.1153 wAC=0.0015 wCA=0.0144 wF=0.0009 | bursts=0(ABC=0) pa=0.0000 sw=0
+  seed=105004 ELAPSED_PASSIVE | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.0964 trans=0.0000 cutB=0.0000 rev=0.0000 | wAB=0.0347 wBC=0.1153 wAC=0.0015 wCA=0.0144 wF=0.0009 | bursts=0(ABC=0) pa=0.0000 sw=0
+  seed=105004 SHAM_IDLE       | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.0927 trans=-0.0710 cutB=-0.0416 rev=0.0011 | wAB=0.0075 wBC=0.0158 wAC=0.0053 wCA=0.0050 wF=0.0196 | bursts=47(ABC=0) pa=0.0099 sw=0
+  seed=105004 INTACT          | ep=15(fam=0,AB=5,BC=5,TV=5,rest=1) | 1hop=0.0443 trans=-0.0093 cutB=-0.0089 rev=0.0144 | wAB=0.0129 wBC=0.0302 wAC=0.0040 wCA=0.0117 wF=0.0073 | bursts=28(ABC=0) pa=0.0090 sw=0
+  seed=105004 IV_FREEZE_PLAST | ep= 9(fam=1,AB=2,BC=2,TV=4,rest=1) | 1hop=0.0018 trans=-0.0029 cutB=-0.0023 rev=0.0266 | wAB=0.0101 wBC=0.0086 wAC=0.0065 wCA=0.0127 wF=0.0082 | bursts=11(ABC=0) pa=0.0067 sw=0
+  seed=105004 NU_NOV_ONLY     | ep=24(fam=9,AB=3,BC=2,TV=10,rest=0) | 1hop=0.0682 trans=0.0611 cutB=0.0608 rev=0.0134 | wAB=0.0268 wBC=0.0190 wAC=0.0269 wCA=0.0149 wF=0.0061 | bursts=32(ABC=1) pa=0.0087 sw=0
+Done in 146.19 s -> runs/so05_holdout/suite_c_integrated_s2_n4.json
+      146.36 real       860.74 user        18.81 sys
+            75333632  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                4796  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+             4572612  involuntary context switches
+      20912231927450  instructions retired
+       3634850828281  cycles elapsed
+            74777056  peak memory footprint
