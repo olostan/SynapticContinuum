@@ -1,0 +1,29 @@
+{
+  "epoch": "epoch_c",
+  "expected_roots": [
+    109201,
+    109202,
+    109203,
+    109204,
+    109205,
+    109206,
+    109207,
+    109208
+  ],
+  "freeze_sha": "0341f89b9ece676bc15d28433c0cb8509e8e4e68",
+  "clip_bin_sha256": "b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f",
+  "world_json_sha256_by_family": {
+    "common": [
+      "97578b328a51e288062c6e70a3f939911858e95c7f810218ea654c075ee83d18"
+    ],
+    "live": [
+      "123e1263e6ec5a5e7b178d33521e1cf13b68411f95af6a0075be026d01690e28"
+    ]
+  },
+  "audited_files": 6,
+  "resume_parity_checks": 2,
+  "warnings_count": 0,
+  "errors": [],
+  "status": "PASS",
+  "out_md": "runs/so09_epoch_c_holdout/so09_epoch_c_tables_generated.md"
+}
