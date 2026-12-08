@@ -1,27 +1,28 @@
 campaign: EXP-0012-SO09
-generated_utc: '2026-12-08T09:21:00Z'
+generated_utc: '2026-12-08T09:33:14Z'
 base_main_sha: 21e1aaa0d5e4ee5e9b9f6308ea0a91adc8e67e4a
+synced_main_sha: a46b9c0d2fb34132e724676d7723a5b7f631f850
 epoch_a_freeze_sha: c21f6cc90a04e7ead6e602edfe81338b4c621ecf
 epoch_b_freeze_sha: 2190f5d62de6be8dc44d6433e3e3efe48a05d807
 epoch_c_freeze_sha: 0341f89b9ece676bc15d28433c0cb8509e8e4e68
 epoch_d_freeze_sha: 35d002697f362d946ca90aac141dc81ef41ba571
-artifact_count: 157
+artifact_count: 158
 artifacts:
 - path: SO09_AGENDA.md
   bytes: 9568
   sha256: 62aecfc2994e9b56777c11f7abac13e80aa504dbc85c1544eaf20bd282c9c21b
 - path: SO09_DISCOVERY_LOG.md
-  bytes: 20203
-  sha256: 2518d076537ffbf9569d8e30d20ed9718b90a8189e5b4c78cc0e04eb4ed4c942
+  bytes: 21156
+  sha256: e61ce25cab9e3b81187def828ad99610e6cbb162222ae9a40cc9f226b390fb10
 - path: SO09_HANDOFF.md
   bytes: 5905
   sha256: a5445ede8240b70debebbf08fa32f78b057126e93fadfc56b697ab8665a826ca
 - path: SO09_REPORT.md
-  bytes: 16009
-  sha256: b5b3e8adbbb70eabb81f1dae5f1e3cfc130c653ebf821aaebc2c88f1962462cc
+  bytes: 14397
+  sha256: ca6fd2638c30ddae29d41415df15effe28830a01b67ce3d0060e7b7f9a7fa223
 - path: SO09_REPRODUCE.md
-  bytes: 17417
-  sha256: db81c32155fb2814c2c2d470c7b3e4b9acbd3f73ef4ff5dca3d7934671c689c3
+  bytes: 14454
+  sha256: 0a7b06915e16aa4697c6f207706f84e2eceae0335348b7da5293a07e619580ba
 - path: SO09_SPEC_EPOCH_A.md
   bytes: 6080
   sha256: e561e696d8a724b19b24b0b6fdda732eb902b53e744c60f6a449982ea1e8271f
@@ -35,8 +36,8 @@ artifacts:
   bytes: 3745
   sha256: c7c7c1d311b0c1bb764f84dd334e70c09bc8648bbdd8cfc089777436cf6ac967
 - path: SO10_HANDOFF.md
-  bytes: 3371
-  sha256: 34710095c39c354645b8e744f76500bee9fc4256cf1cdba5afef27fff02cc29e
+  bytes: 4194
+  sha256: 08165f27ffd90ae2e22a1eca81cf44b01f34c5597fa7cc53d797675da251f3ed
 - path: configs/datasets/ds_so09_common_world_disc.yaml
   bytes: 1605
   sha256: 153c20cd847df0fdedec0a30c1dd7ca0e7789add9952be3e42b5ebe770d65948
@@ -166,6 +167,9 @@ artifacts:
 - path: configs/so09_discovery/real_education_val_trace.json
   bytes: 4756
   sha256: 078455fc6a001cb201214957a7e1e0952f90415fcc4873ea3cf13f77058a51e7
+- path: configs/so09_discovery/so09_repro_smoke_verify.json
+  bytes: 4155
+  sha256: 639d0bbc1e4aa7328b60521eabab48cef901acdeeb0e55c6f02f58836c07d594
 - path: configs/so09_discovery/unsolicited_live_disc_trace.json
   bytes: 3189
   sha256: 94bab132c20b81860df08d2d5fa2ea66fe2c63c1ac6af046a97636498aca9b85
