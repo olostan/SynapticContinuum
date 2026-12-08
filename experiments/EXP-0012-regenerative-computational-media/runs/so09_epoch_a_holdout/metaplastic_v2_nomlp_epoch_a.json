@@ -1,0 +1,128 @@
+{
+  "substrate": "MetaPlasticMLP",
+  "ablation": "intact",
+  "used_clip": true,
+  "clip_bin_sha256": "b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f",
+  "world_json_sha256": "fdfc72270cc69deaaa6e38ab66bf1d8adccdbcbceb1f56aa7b06d19d6bc12b17",
+  "roots": [
+    109001,
+    109002,
+    109003,
+    109004,
+    109005,
+    109006,
+    109007,
+    109008
+  ],
+  "per_root": [
+    {
+      "root": 109001,
+      "pre_shift_b1c1_disc": 0.3249744474887848,
+      "post_shift_b1_rev_disc": 0.2395799607038498,
+      "paired_pref_reversal": 1.0,
+      "2hop_settled": 0.3069089651107788,
+      "disc_ctx_min": -0.11432608962059021,
+      "untouched_1hop_pre": 0.23834219574928284,
+      "untouched_1hop_post": 0.2025199979543686,
+      "idle_sw_calls": 0,
+      "is_finite_all": true
+    },
+    {
+      "root": 109002,
+      "pre_shift_b1c1_disc": 0.344522625207901,
+      "post_shift_b1_rev_disc": 0.25158238410949707,
+      "paired_pref_reversal": 1.0,
+      "2hop_settled": -0.34429556131362915,
+      "disc_ctx_min": -0.23878931999206543,
+      "untouched_1hop_pre": 0.14715676009655,
+      "untouched_1hop_post": 0.19024638831615448,
+      "idle_sw_calls": 0,
+      "is_finite_all": true
+    },
+    {
+      "root": 109003,
+      "pre_shift_b1c1_disc": 0.18181341886520386,
+      "post_shift_b1_rev_disc": 0.12917572259902954,
+      "paired_pref_reversal": 1.0,
+      "2hop_settled": 0.3508780598640442,
+      "disc_ctx_min": -0.19938597083091736,
+      "untouched_1hop_pre": 0.23406942188739777,
+      "untouched_1hop_post": 0.23019132018089294,
+      "idle_sw_calls": 0,
+      "is_finite_all": true
+    },
+    {
+      "root": 109004,
+      "pre_shift_b1c1_disc": 0.26285338401794434,
+      "post_shift_b1_rev_disc": 0.1469644010066986,
+      "paired_pref_reversal": 1.0,
+      "2hop_settled": 0.2874266505241394,
+      "disc_ctx_min": -0.16575945913791656,
+      "untouched_1hop_pre": 0.13334864377975464,
+      "untouched_1hop_post": 0.07099393755197525,
+      "idle_sw_calls": 0,
+      "is_finite_all": true
+    },
+    {
+      "root": 109005,
+      "pre_shift_b1c1_disc": 0.30362987518310547,
+      "post_shift_b1_rev_disc": 0.2667578458786011,
+      "paired_pref_reversal": 1.0,
+      "2hop_settled": 0.32779431343078613,
+      "disc_ctx_min": -0.18609198927879333,
+      "untouched_1hop_pre": 0.06757649779319763,
+      "untouched_1hop_post": -0.07775953412055969,
+      "idle_sw_calls": 0,
+      "is_finite_all": true
+    },
+    {
+      "root": 109006,
+      "pre_shift_b1c1_disc": 0.2535878121852875,
+      "post_shift_b1_rev_disc": 0.13014072179794312,
+      "paired_pref_reversal": 1.0,
+      "2hop_settled": 0.3203473687171936,
+      "disc_ctx_min": -0.14840561151504517,
+      "untouched_1hop_pre": 0.3702811002731323,
+      "untouched_1hop_post": 0.25570210814476013,
+      "idle_sw_calls": 0,
+      "is_finite_all": true
+    },
+    {
+      "root": 109007,
+      "pre_shift_b1c1_disc": 0.376954048871994,
+      "post_shift_b1_rev_disc": 0.20432879030704498,
+      "paired_pref_reversal": 1.0,
+      "2hop_settled": 0.39990290999412537,
+      "disc_ctx_min": -0.11696702241897583,
+      "untouched_1hop_pre": 0.3153102993965149,
+      "untouched_1hop_post": 0.23640500009059906,
+      "idle_sw_calls": 0,
+      "is_finite_all": true
+    },
+    {
+      "root": 109008,
+      "pre_shift_b1c1_disc": 0.3351629078388214,
+      "post_shift_b1_rev_disc": 0.182205468416214,
+      "paired_pref_reversal": 1.0,
+      "2hop_settled": 0.271121084690094,
+      "disc_ctx_min": -0.13593484461307526,
+      "untouched_1hop_pre": 0.3477553427219391,
+      "untouched_1hop_post": 0.3046393096446991,
+      "idle_sw_calls": 0,
+      "is_finite_all": true
+    }
+  ],
+  "mean": {
+    "pre_shift_b1c1_disc": 0.2979373149573803,
+    "post_shift_b1_rev_disc": 0.19384191185235977,
+    "paired_pref_reversal": 1.0,
+    "2hop_settled": 0.24001047387719154,
+    "disc_ctx_min": -0.1632075384259224,
+    "untouched_1hop_pre": 0.23173003271222115,
+    "untouched_1hop_post": 0.17661731597036123,
+    "is_finite_all": true,
+    "idle_sw_calls": 0
+  },
+  "is_finite_all": true,
+  "idle_sw_calls": 0
+}

@@ -1,0 +1,85 @@
+{
+  "out_dir": "/var/folders/24/mr58s8kj74s9wc0bqqg3pcwr0000gn/T/sc-so09-wt-smoke-fbugg109",
+  "clip_bin_exists": true,
+  "qwen_snap_exists": true,
+  "checks": [
+    {
+      "name": "worktree_add_c",
+      "ok": true,
+      "rc": 0,
+      "sec": 0.14,
+      "tail": "HEAD is now at 0341f89 SO-09 Prospective Freeze C: Autonomous C++ Priority Replay, 120-Rel Lifelong Smart Eviction, Every-Tick Event Speech & Fresh CLIP Regen (pre-109201..109208)\nPreparing worktree (detached HEAD 0341f89)"
+    },
+    {
+      "name": "worktree_add_d",
+      "ok": true,
+      "rc": 0,
+      "sec": 0.13,
+      "tail": "HEAD is now at 35d0026 SO-09 Prospective Freeze D: Integrated Quiet->Decision World, PredictiveCodingField Alt & Every-Tick L22 v2 (pre-109301..109308)\nPreparing worktree (detached HEAD 35d0026)"
+    },
+    {
+      "name": "build_c2_from_freeze_c",
+      "ok": true,
+      "rc": 0,
+      "sec": 0.89,
+      "tail": ""
+    },
+    {
+      "name": "gen_smoke_world",
+      "ok": true,
+      "rc": 0,
+      "sec": 0.24,
+      "tail": "ef6e2d2ba2c95da0a6ccd0059b1735df57278e01a5b4362a547023aff04b\",\n  \"clip_bin_sha256\": \"b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f\",\n  \"used_clip\": true,\n  \"roots\": [\n    19601,\n    19602\n  ],\n  \"max_world1_world2_cosine\": [\n    0.05835,\n    0.062802\n  ],\n  \"dataset_yaml\": null\n}"
+    },
+    {
+      "name": "c2_ablation_and_dump_stream",
+      "ok": true,
+      "rc": 0,
+      "sec": 0.55,
+      "tail": "\": -0.004632, \"s12_dormant_separation\": 0.371375, \"s12_nondormant_ret_mean\": 0.237777, \"active_slots\": 64, \"max_slots\": 64, \"smart_evictions\": 60, \"consolidated_insertions\": 4, \"resume_max_abs_diff\": 0.000000, \"resume_20tick_traj_max_diff\": 0.000000, \"idle_sw_calls\": 0, \"is_finite_all\": true}\n  ]\n}"
+    },
+    {
+      "name": "c2_lifelong_baselines_corrected_cli",
+      "ok": true,
+      "rc": 0,
+      "sec": 0.43,
+      "tail": "\": -0.244312,\n    \"s4_3hop_settled\": 0.623768,\n    \"s6_rev_pre\": 0.845491,\n    \"s6_rev_post\": 0.75176,\n    \"s7_ctx_min\": -0.143159,\n    \"s12_dormant_revival\": 0.031871,\n    \"s12_untrained_false_memory\": -0.121772,\n    \"s12_dormant_separation\": 0.153642,\n    \"s12_nondormant_ret_mean\": 0.522542\n  }\n}"
+    },
+    {
+      "name": "c2_education_v2_corrected_cli",
+      "ok": true,
+      "rc": 0,
+      "sec": 2.63,
+      "tail": "\"w2_paired_pref_reversal\": 1.0,\n    \"w2_no_shift_b1c1\": 0.37247,\n    \"w2_untouched_1hop_post\": 0.230395,\n    \"w2_untouched_1hop_delta\": -0.009318,\n    \"w2_2hop_1step\": 0.315758,\n    \"w2_2hop_settled\": 0.27865,\n    \"w2_disc_ctx_min\": -0.195798,\n    \"used_clip\": 1.0,\n    \"is_finite_all\": 1.0\n  }\n}"
+    },
+    {
+      "name": "c3_parser_check",
+      "ok": true,
+      "rc": 0,
+      "sec": 0.95,
+      "tail": "--theta-json THETA_JSON\n  --train-roots TRAIN_ROOTS\n  --test-roots TEST_ROOTS\n  --model-id MODEL_ID\n  --mid-layer MID_LAYER\n  --k-tokens K_TOKENS\n  --epochs EPOCHS\n  --tick-hz TICK_HZ\n  --refractory-ticks REFRACTORY_TICKS\n  --ckpt-out CKPT_OUT\n  --out OUT\n  --discovery-trace-out DISCOVERY_TRACE_OUT"
+    },
+    {
+      "name": "d3_parser_check",
+      "ok": true,
+      "rc": 0,
+      "sec": 0.94,
+      "tail": "--train-roots TRAIN_ROOTS\n  --test-roots TEST_ROOTS\n  --model-id MODEL_ID\n  --mid-layer MID_LAYER\n  --k-tokens K_TOKENS\n  --epochs EPOCHS\n  --tick-hz TICK_HZ\n  --refractory-ticks REFRACTORY_TICKS\n  --commit-sha COMMIT_SHA\n  --ckpt-out CKPT_OUT\n  --out OUT\n  --discovery-trace-out DISCOVERY_TRACE_OUT"
+    },
+    {
+      "name": "d2_parser_check",
+      "ok": true,
+      "rc": 0,
+      "sec": 0.46,
+      "tail": "[--commit-sha COMMIT_SHA]\n                                    [--device DEVICE]\n\noptions:\n  -h, --help            show this help message and exit\n  --world-json WORLD_JSON\n  --out-json OUT_JSON\n  --ckpt-out CKPT_OUT\n  --hfc-bin HFC_BIN\n  --commit-sha COMMIT_SHA\n  --device DEVICE"
+    },
+    {
+      "name": "qwen_local_snapshot_access",
+      "ok": true,
+      "rc": 0,
+      "sec": 1.07,
+      "tail": "OK vocab: 151669"
+    }
+  ],
+  "all_passed": true
+}

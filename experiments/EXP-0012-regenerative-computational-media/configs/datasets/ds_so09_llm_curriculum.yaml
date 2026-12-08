@@ -1,0 +1,23 @@
+recipe_id: DS-SO09-LLM-CURRICULUM
+recorded_utc: "2026-12-08T05:47:51Z"
+commit_sha: 21e1aaa
+upstream_cache_ref: DS-SO06-SO07-CLIP-MM
+upstream_clip_bin_sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
+llm_curriculum:
+  schema: so09_llm_curriculum_v1
+  generator_path: experiments/EXP-0012-regenerative-computational-media/src/so09_llm_curriculum.py
+  model_id: Qwen/Qwen3-0.6B
+  hf_sha: c1899de289a04d12100db370d81485cdf75e47ca
+  generator_seed: 9001
+  do_sample: false
+  train_only: true
+  test_items_queried: 0
+  n_stages: 6
+  n_episodes: 24
+  dim: 512
+  dtype: float32_l2_normalized
+  serialized_artifact_in_git:
+    path: experiments/EXP-0012-regenerative-computational-media/configs/datasets/so09_llm_curriculum_episodes.json
+    bytes: 148618
+    sha256: 726dbc460904c4c3202869e76ccfdfc862aeffef157f18754a094884952cbc68
+  exact_invocation: "python3 experiments/EXP-0012-regenerative-computational-media/src/so09_llm_curriculum.py --clip-bin /Users/olostan/.cache/synaptic-continuum/SO07/multimodal_cache/vision_clip_zca.bin --seed 9001 --episodes-per-stage 4 --out-json experiments/EXP-0012-regenerative-computational-media/configs/datasets/so09_llm_curriculum_episodes.json --out-yaml experiments/EXP-0012-regenerative-computational-media/configs/datasets/ds_so09_llm_curriculum.yaml"

@@ -1,0 +1,33 @@
+{
+  "substrate": "MultimodalHFC",
+  "ablation": "fixed_replay",
+  "used_multimodal_cache": true,
+  "vision_bin_sha256": "b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f",
+  "audio_bin_sha256": "0570608abfa0966b6cd336dca16a8407de217af0db429e8e94f93de00784afbd",
+  "text_bin_sha256": "985427a85e6eae29a69c998f92ab67f7e8e2eca0cb6aa0d8fb8fe22fb3b12c23",
+  "world_json_sha256": "94c893dc6b878885cbef8850311d58b60c515ec10c6e9e8042c3807576b093cf",
+  "is_finite_all": true,
+  "idle_sw_calls": 0,
+  "roots": [109001, 109002, 109003, 109004, 109005, 109006, 109007, 109008],
+  "mean": {
+    "xmodal_2hop_1step": 0.007281,
+    "xmodal_2hop_settled": 0.403652,
+    "xmodal_u1v1_post": 0.475383,
+    "xmodal_rev_pre": 0.455300,
+    "xmodal_rev_post": 0.443756,
+    "xmodal_paired_rev": 1.000000,
+    "xmodal_ctx_min": 0.434251,
+    "late_naming_1step": 0.013676,
+    "late_naming_settled": 0.393979
+  },
+  "per_root": [
+    {"root": 109001, "xmodal_2hop_1step": 0.008061, "xmodal_2hop_settled": 0.419846, "xmodal_u1v1_post": 0.367540, "xmodal_paired_rev": 1.000000, "xmodal_ctx_min": 0.498033, "late_naming_1step": 0.004846, "late_naming_settled": 0.339147, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 109002, "xmodal_2hop_1step": 0.098833, "xmodal_2hop_settled": 0.367375, "xmodal_u1v1_post": 0.485593, "xmodal_paired_rev": 1.000000, "xmodal_ctx_min": 0.387821, "late_naming_1step": 0.036733, "late_naming_settled": 0.462819, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 109003, "xmodal_2hop_1step": -0.067234, "xmodal_2hop_settled": 0.455995, "xmodal_u1v1_post": 0.954648, "xmodal_paired_rev": 1.000000, "xmodal_ctx_min": 0.507177, "late_naming_1step": -0.045268, "late_naming_settled": 0.371822, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 109004, "xmodal_2hop_1step": 0.028416, "xmodal_2hop_settled": 0.411209, "xmodal_u1v1_post": 0.509120, "xmodal_paired_rev": 1.000000, "xmodal_ctx_min": 0.453697, "late_naming_1step": 0.066316, "late_naming_settled": 0.435684, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 109005, "xmodal_2hop_1step": -0.148686, "xmodal_2hop_settled": 0.355161, "xmodal_u1v1_post": 0.159980, "xmodal_paired_rev": 1.000000, "xmodal_ctx_min": 0.449041, "late_naming_1step": -0.040833, "late_naming_settled": 0.367905, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 109006, "xmodal_2hop_1step": 0.012617, "xmodal_2hop_settled": 0.469278, "xmodal_u1v1_post": 0.512944, "xmodal_paired_rev": 1.000000, "xmodal_ctx_min": 0.485302, "late_naming_1step": 0.033240, "late_naming_settled": 0.476324, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 109007, "xmodal_2hop_1step": 0.034087, "xmodal_2hop_settled": 0.362200, "xmodal_u1v1_post": 0.445097, "xmodal_paired_rev": 1.000000, "xmodal_ctx_min": 0.341407, "late_naming_1step": 0.036524, "late_naming_settled": 0.329844, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 109008, "xmodal_2hop_1step": 0.092156, "xmodal_2hop_settled": 0.388148, "xmodal_u1v1_post": 0.368141, "xmodal_paired_rev": 1.000000, "xmodal_ctx_min": 0.351530, "late_naming_1step": 0.017851, "late_naming_settled": 0.368286, "idle_sw_calls": 0, "is_finite_all": true}
+  ]
+}

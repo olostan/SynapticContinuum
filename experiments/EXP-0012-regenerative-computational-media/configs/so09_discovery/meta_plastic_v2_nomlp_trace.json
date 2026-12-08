@@ -1,0 +1,81 @@
+{
+  "schema": "so09_discovery_trace_v1",
+  "script": "src/so09_meta_plastic_mlp.py",
+  "mode": "train",
+  "device": "cuda",
+  "precision": "float32",
+  "torch_version": "2.11.0+cu128",
+  "resolved_config": {
+    "arch": "v2_no_mlp",
+    "seed": 19501,
+    "d_hid": 64,
+    "mlp_hid": 24,
+    "steps": 200,
+    "batch_size": 4,
+    "lr": 0.003
+  },
+  "learned_scalars": {
+    "alpha_s": 0.8831222057342529,
+    "alpha_c": 0.16448737680912018,
+    "alpha_e": 0.19781611859798431,
+    "lr_fast": 0.45766666531562805,
+    "lr_slow": 0.14846527576446533
+  },
+  "history": [
+    {
+      "step": 1,
+      "loss": 0.5456,
+      "elapsed_s": 2.15,
+      "2hop": 0.3359,
+      "1hop_ret": 0.314,
+      "ctx_a": -0.0285,
+      "ctx_b": 0.0658,
+      "rev_post": -0.0635,
+      "ret_post": 0.2493
+    },
+    {
+      "step": 50,
+      "loss": 0.4946,
+      "elapsed_s": 58.15,
+      "2hop": 0.3043,
+      "1hop_ret": 0.3679,
+      "ctx_a": -0.0761,
+      "ctx_b": 0.1063,
+      "rev_post": 0.086,
+      "ret_post": 0.3487
+    },
+    {
+      "step": 100,
+      "loss": 0.4774,
+      "elapsed_s": 118.63,
+      "2hop": 0.3457,
+      "1hop_ret": 0.3138,
+      "ctx_a": -0.1178,
+      "ctx_b": 0.1387,
+      "rev_post": 0.1842,
+      "ret_post": 0.3562
+    },
+    {
+      "step": 150,
+      "loss": 0.4762,
+      "elapsed_s": 179.85,
+      "2hop": 0.3796,
+      "1hop_ret": 0.3343,
+      "ctx_a": -0.1048,
+      "ctx_b": 0.1306,
+      "rev_post": 0.1909,
+      "ret_post": 0.278
+    },
+    {
+      "step": 200,
+      "loss": 0.4766,
+      "elapsed_s": 243.19,
+      "2hop": 0.3217,
+      "1hop_ret": 0.3266,
+      "ctx_a": -0.118,
+      "ctx_b": 0.1451,
+      "rev_post": 0.2114,
+      "ret_post": 0.333
+    }
+  ]
+}

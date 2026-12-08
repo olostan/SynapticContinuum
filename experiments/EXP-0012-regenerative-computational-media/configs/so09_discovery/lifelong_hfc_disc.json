@@ -1,0 +1,31 @@
+{
+  "substrate": "LifelongHFC",
+  "ablation": "intact",
+  "used_clip": true,
+  "clip_bin_sha256": "b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f",
+  "world_json_sha256": "135fc126bc81b23d1665bf655ca631ed7a75ca4a39705fb1136b77506d6eea55",
+  "is_finite_all": true,
+  "idle_sw_calls": 0,
+  "resume_max_abs_diff": 0.000000,
+  "roots": [19505, 19506, 19507, 19508],
+  "mean": {
+    "s2_2hop_1step": 0.221063,
+    "s3_3hop_1step": 0.111191,
+    "s3_3hop_settled": 0.356350,
+    "s4_rev1_pre": 0.315067,
+    "s4_rev1_post": 0.449922,
+    "s4_rev2_post": 0.452672,
+    "s4_ctx_min": 0.455662,
+    "s5_dormant_revival": 0.388939,
+    "s5_false_memory_ctrl": 0.009688,
+    "s5_u1v1_ret": 0.423600,
+    "s5_u2v2_ret": 0.232699,
+    "active_slots": 8.000000
+  },
+  "per_root": [
+    {"root": 19505, "s2_2hop_1step": 0.126206, "s3_3hop_1step": 0.000541, "s3_3hop_settled": 0.319048, "s4_rev1_post": 0.443678, "s4_rev2_post": 0.335684, "s4_ctx_min": 0.387327, "s5_dormant_revival": 0.284514, "s5_false_memory_ctrl": 0.116449, "s5_u1v1_ret": 0.455990, "s5_u2v2_ret": 0.349590, "active_slots": 8, "resume_max_abs_diff": 0.000000, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 19506, "s2_2hop_1step": 0.270847, "s3_3hop_1step": 0.143237, "s3_3hop_settled": 0.349406, "s4_rev1_post": 0.382162, "s4_rev2_post": 0.498769, "s4_ctx_min": 0.421145, "s5_dormant_revival": 0.430185, "s5_false_memory_ctrl": -0.005145, "s5_u1v1_ret": 0.513361, "s5_u2v2_ret": 0.341978, "active_slots": 8, "resume_max_abs_diff": 0.000000, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 19507, "s2_2hop_1step": 0.221024, "s3_3hop_1step": 0.129317, "s3_3hop_settled": 0.311875, "s4_rev1_post": 0.480746, "s4_rev2_post": 0.452024, "s4_ctx_min": 0.513748, "s5_dormant_revival": 0.394681, "s5_false_memory_ctrl": -0.100864, "s5_u1v1_ret": 0.371196, "s5_u2v2_ret": -0.158595, "active_slots": 8, "resume_max_abs_diff": 0.000000, "idle_sw_calls": 0, "is_finite_all": true},
+    {"root": 19508, "s2_2hop_1step": 0.266175, "s3_3hop_1step": 0.171670, "s3_3hop_settled": 0.445072, "s4_rev1_post": 0.493100, "s4_rev2_post": 0.524211, "s4_ctx_min": 0.500429, "s5_dormant_revival": 0.446374, "s5_false_memory_ctrl": 0.028310, "s5_u1v1_ret": 0.353853, "s5_u2v2_ret": 0.397822, "active_slots": 8, "resume_max_abs_diff": 0.000000, "idle_sw_calls": 0, "is_finite_all": true}
+  ]
+}

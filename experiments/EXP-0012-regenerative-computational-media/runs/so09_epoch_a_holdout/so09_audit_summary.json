@@ -1,0 +1,32 @@
+{
+  "epoch": "epoch_a",
+  "expected_roots": [
+    109001,
+    109002,
+    109003,
+    109004,
+    109005,
+    109006,
+    109007,
+    109008
+  ],
+  "freeze_sha": "c21f6cc90a04e7ead6e602edfe81338b4c621ecf",
+  "clip_bin_sha256": "b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f",
+  "world_json_sha256_by_family": {
+    "common": [
+      "fdfc72270cc69deaaa6e38ab66bf1d8adccdbcbceb1f56aa7b06d19d6bc12b17"
+    ],
+    "multimodal": [
+      "94c893dc6b878885cbef8850311d58b60c515ec10c6e9e8042c3807576b093cf"
+    ],
+    "live": [
+      "5480c8d6543cdd2c25e2699ae494c9c5e6d961c6baea397439a6b6a5988fa510"
+    ]
+  },
+  "audited_files": 37,
+  "resume_parity_checks": 12,
+  "warnings_count": 37,
+  "errors": [],
+  "status": "PASS",
+  "out_md": "experiments/EXP-0012-regenerative-computational-media/runs/so09_epoch_a_holdout/so09_epoch_a_tables_generated.md"
+}

@@ -1,0 +1,22 @@
+recipe_id: DS-SO09-COMMON-WORLD-DISC
+recorded_utc: "2026-12-08T08:46:35Z"
+commit_sha: 0341f89b9ece676bc15d28433c0cb8509e8e4e68
+upstream_cache_ref: DS-SO06-SO07-CLIP-MM
+upstream_clip_bin_sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
+common_serialized_world:
+  schema: so09_common_world_v1
+  generator_path: experiments/EXP-0012-regenerative-computational-media/src/so09_common_world.py
+  fail_closed_clip_load: true
+  used_clip: true
+  discovery_roots: [109201, 109202, 109203, 109204, 109205, 109206, 109207, 109208]
+  roles: [A1, B1, C1, C1_NEW, A2, B2, C2, CTX_A, CTX_B, X, QUIET, U1, V1, BENIGN_UNFAM, HAZARD_FAM]
+  dim: 512
+  dtype: float32_l2_normalized
+  w1_w2_orthogonalization: "Gram-Schmidt projection subtraction against W1 basis; verified max_world1_world2_cosine per root = [0.076063, 0.084154, 0.150122, 0.079794, 0.181105, 0.077789, 0.075645, 0.199401] (all <= 0.30)."
+  sandbox_actions: [REST_ABSTAIN, INSPECT, QUERY_PREDICT, EXPRESS_ALERT]
+  retained_local_artifact_outside_git:
+    path: /Users/olostan/.cache/synaptic-continuum/SO09/epoch_c_live_world/common_world_v1.json
+    bytes: 11528107
+    sha256: 123e1263e6ec5a5e7b178d33521e1cf13b68411f95af6a0075be026d01690e28
+    retention: retained_locally_outside_git_and_deterministically_regenerable
+  exact_invocation: "python3 experiments/EXP-0012-regenerative-computational-media/src/so09_common_world.py --clip-bin /Users/olostan/.cache/synaptic-continuum/SO07/multimodal_cache/vision_clip_zca.bin --roots 109201,109202,109203,109204,109205,109206,109207,109208 --out-world-dir /Users/olostan/.cache/synaptic-continuum/SO09/epoch_c_live_world --emit-dataset-yaml experiments/EXP-0012-regenerative-computational-media/configs/datasets/ds_so09_epoch_c_live_grounded.yaml"
