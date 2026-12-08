@@ -574,6 +574,7 @@ def main() -> int:
     parser.add_argument("--lineage-jsonl", default="runs/so08_evo_lineage.jsonl")
     parser.add_argument("--best-theta-out", default="runs/so08_best_theta.json")
     parser.add_argument("--out", default="runs/so08_evo_summary.json")
+    parser.add_argument("--init-theta", default="")
     parser.add_argument("--commit-sha", default="")
     args = parser.parse_args()
 
@@ -581,12 +582,18 @@ def main() -> int:
     if not commit_sha or commit_sha == "unknown":
         raise RuntimeError("PROVENANCE_GAP: missing commit_sha")
     roots = [int(x.strip()) for x in args.roots.split(",") if x.strip()]
+    init_theta = None
+    if args.init_theta:
+        with open(args.init_theta) as f:
+            td = json.load(f)
+        init_theta = np.array([float(td.get(k, DEFAULT_THETA[i])) for i, k in enumerate(THETA_KEYS)], dtype=np.float64)
     t0 = time.time()
 
     if args.algo == "cmaes":
         summary = run_cmaes(
             args.bin, roots, args.alpha, args.generations, args.lambda_pop,
-            args.sigma0, args.seed, args.workers, args.lineage_jsonl, commit_sha
+            args.sigma0, args.seed, args.workers, args.lineage_jsonl, commit_sha,
+            init_theta=init_theta
         )
     elif args.algo == "map_elites":
         summary = run_map_elites(
