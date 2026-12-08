@@ -1,0 +1,61 @@
+campaign: EXP-0012-SO10
+issue: https://github.com/olostan/SynapticContinuum/issues/65
+base_main_sha: b03607add3381e6bd71dd43401347b322379d91b
+branch: experiment/exp-0012-so10-continuing-life
+clock:
+  t0_utc: "2026-12-08T16:13:00Z"
+  t0_local: "2026-12-08T08:13:00-08:00"
+  cutoff_utc: "2026-12-08T22:13:00Z"
+  envelope_minutes: 360
+  cloud_spend_usd: 0.0
+fleet:
+  m5_pro:
+    status: USED
+    arch: arm64-macos
+    compiler: clang++ -O3 -std=c++20
+  lenobox:
+    status: USED_AND_CLEANED
+    arch: x86_64-linux
+    compiler: g++ 15.2.0 -O3 -std=c++20
+  gamian:
+    status: UNAVAILABLE
+    reason: SSH connect to 192.168.86.53:2222 timed out at T0 preflight
+epochs:
+  epoch_1:
+    freeze_sha: bb3c44f021fbd3354acc52b1c081e3673ec8a1df
+    spec: SO10_SPEC_EPOCH_1.md
+    seeds: "110001..110008"
+    n_roots: 8
+    artifacts:
+      - runs/so10_epoch_1_holdout/b1_closed_loop_m5.json
+      - runs/so10_epoch_1_holdout/b1_closed_loop_lenobox.json
+  epoch_2:
+    freeze_sha: d228fa8375b44c4e31b4115986fe0eef1f3b0254
+    spec: SO10_SPEC_EPOCH_2.md
+    dataset_recipe: configs/datasets/ds_so10_epoch2_clip_async.yaml
+    seeds: "110101..110108"
+    n_roots: 8
+    artifacts:
+      - runs/so10_epoch_2_holdout/b2_async_clip_m5.json
+      - runs/so10_epoch_2_holdout/b2_async_clip_lenobox.json
+      - runs/so10_epoch_2_holdout/b3_lifelong_m5.json
+      - runs/so10_epoch_2_holdout/b3_lifelong_lenobox.json
+      - runs/so10_epoch_2_holdout/b4_relational_port_m5.json
+      - runs/so10_epoch_2_holdout/b4_relational_port_lenobox.json
+  epoch_3:
+    freeze_sha: 35551e8c1b9e95df4e567792c140d72de01b0ca8
+    spec: SO10_SPEC_EPOCH_3.md
+    seeds: "110201..110208"
+    n_roots: 8
+    artifacts:
+      - runs/so10_epoch_3_holdout/b5_wback_retro_m5.json
+      - runs/so10_epoch_3_holdout/b5_wback_retro_lenobox.json
+      - runs/so10_epoch_3_holdout/b6_scarce_priority_m5.json
+      - runs/so10_epoch_3_holdout/b6_scarce_priority_lenobox.json
+  epoch_3b_ckpt:
+    freeze_sha: 19b753d
+    seeds: "110301..110304"
+    n_roots: 4
+    artifacts:
+      - runs/so10_epoch_3b_ckpt/b6_ckpt_verify_m5.json
+      - runs/so10_epoch_3b_ckpt/b6_ckpt_verify_lenobox.json

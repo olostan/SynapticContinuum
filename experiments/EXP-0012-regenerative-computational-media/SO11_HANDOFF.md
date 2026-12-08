@@ -1,0 +1,21 @@
+# SO-11 Handoff — Evidence-Driven Next-Stage Opportunities
+
+- **From:** EXP-0012 SO-10 (`experiment/exp-0012-so10-continuing-life`, Epochs 1–3b reconciled)
+- **Frozen Evidence Preserved:**
+  - Epoch 1 (`bb3c44f`, `110001..110008`, `n=8` M5 + Lenobox): `runs/so10_epoch_1_holdout/`
+  - Epoch 2 (`d228fa8`, `110101..110108`, `n=8` M5 + Lenobox): `runs/so10_epoch_2_holdout/`
+  - Epoch 3 (`35551e8`, `110201..110208`, `n=8` M5 + Lenobox): `runs/so10_epoch_3_holdout/`
+  - Epoch 3b (`19b753d`, `110301..110304`, `n=4` M5 + Lenobox): `runs/so10_epoch_3b_ckpt/`
+- **Suggested Fresh Seed Ranges for SO-11:** Discovery `19901..19999`, Sealed Holdouts `111001..111008`, `111101..111108`, `111201..111208`.
+
+## 1. What SO-10 Enabled (Zero Spin)
+- **G1 (`PASS` within stated C++20 lifecycle scope):** Both `AutonomousHFC` and non-Hopfield `PredictiveCodingField` (`PC_FIELD`) verified `0.00000000` separate-OS-process bit-exact lifecycle checkpoint/resume (all weights + bank + valence port + RNG + tick + 20-step downstream trajectory) on BOTH ARM64 macOS and x86_64 Linux (`19b753d`).
+- **G2 (`PASS` for `AutonomousHFC` & `PC_FIELD` in closed-loop worlds):** Moved from SO-09 evaluator cosine readouts to **executed closed-loop actions** (`APPROACH`, `AVOID`, `INSPECT`) with real returned consequences, airtight Counterfactual Twin-Fork Causal Knife (`THAZ=1.00, TSAF=1.00, TCLM=0.94-1.00`), consequence-driven mid-life reversal (`SHUF_CONSEQ` drops `HFC` by `-0.391 to -0.484`), and unbiased scarce-silence priority crushing `ROUND_ROBIN_REST` (`1.000` vs `0.312-0.438`).
+- **G3 (`PROVISIONAL PASS` upgraded from `PARTIAL`):** Non-Hopfield `PC_FIELD_ASYNC` (`0.995/0.922/0.938` M5; `0.901/0.818/0.969` Lenobox) and `AUTONOMOUS_HFC_ASYNC` (`0.927/0.818/0.875` M5; `0.844/0.802/0.938` Lenobox) conquered variable-lag asynchronous public CIFAR-10 CLIP streams, **crushed fair centroid-clustered `EXPLICIT_GRAPH_ASYNC` on unseen compositional multi-object scenes (`0.818-0.922` vs `0.047-0.099`)**, and enabled delayed linguistic naming (`0.875-0.969`) via an independent text port.
+- **G4 (`PROVISIONAL / PARTIAL` — upgraded from `OPEN` with honest limits):** Solved the SO-09 `C2` `FRESH_INIT` interference gap (`S6_NEW = 0.979-1.000` matching `FRESH_INIT_S6` with `S1_3RET > 0.90`), confirmed **metaplastic perseveration** (`META_NO_SOFTEN = 0.000-0.125`), and discovered **I21 (`W_back` Continuous Backward-Associative Retrograde Reconsolidation)** which lifted evicted-predecessor revision from `0.000-0.167` to `0.458-0.625` (strong causal gain, below the `0.70` prospective floor).
+- **I18/I19 Stage-A (`SCOPED POSITIVE` on nonlinguistic anchor-relative oracle):** Proved zero-text 12-anchor relative packets across an independently rotated latent space improve online utility with sparse querying (`Q_RATE=0.141`), drop learned trust `W_PORT -> 0.070-0.127` under a systematically wrong oracle, and retain post-withdrawal autonomy (`WD_NEW=1.000`), while revealing a residual approach-avoidance trap (`WD_RET=0.531-0.594`) when a wrong oracle falsely flags safe stimuli as hazardous.
+
+## 2. Recommended Next Investments for SO-11
+1. **Unify `PC_FIELD` + `W_back` (I21) + Asynchronous Sensory Streams into One Single Continuing Agent in a Live Interactive Environment (G3 -> G5 Bridge):** `PC_FIELD` (zero Hopfield K/V bank!) outperformed `AutonomousHFC` on real CLIP compositional scenes AND on `W_back` evicted-predecessor revision. Put one single unified `PC_FIELD + W_back` medium into a **continuous multi-room / raw-video-or-audio interactive world** with unsolicited expression/action initiation (closing G5).
+2. **Stage-B Real Open-Weight Model Nonlinguistic Inquiry (I19 — Once Gamian RTX 4050 is Online):** Test whether a real dense 4B/8B frozen open-weight model (`inputs_embeds`, zero runtime text) actually supports anchor-relative relational packets on grounded visual/action concepts, compared strictly against our Stage-A oracle and `NO_PORT_NATIVE`.
+3. **Breaking the Hopfield Capacity Wall for List-Free `CEF` (I20):** Investigate sparse nonlinear/Kanerva associative energy dynamics so a purely continuous field without an explicit `h2` cause list can scale past 15+ multi-context transitions.
