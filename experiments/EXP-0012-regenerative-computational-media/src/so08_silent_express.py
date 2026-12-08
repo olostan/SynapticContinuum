@@ -70,20 +70,14 @@ C_TXT = {
 
 
 class AbstentionGate(nn.Module):
-    """Head 1: Binary classifier deciding whether to invoke frozen Qwen at all."""
+    """Head 1: L2-regularized linear-logistic classifier deciding whether to invoke frozen Qwen."""
 
-    def __init__(self, in_dim: int, hidden_dim: int = 64):
+    def __init__(self, in_dim: int):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.LayerNorm(in_dim),
-            nn.Linear(in_dim, hidden_dim),
-            nn.GELU(),
-            nn.Dropout(0.1),
-            nn.Linear(hidden_dim, 1),
-        )
+        self.linear = nn.Linear(in_dim, 1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.net(x).squeeze(-1)
+        return self.linear(x).squeeze(-1)
 
 
 class L22TemporalPrefixAdapter(nn.Module):
@@ -472,29 +466,68 @@ def train_two_head_adapter(
     embed_layer = model.get_input_embeddings()
     p_emb_base = embed_layer(prompt_ids).detach()
 
-    torch.manual_seed(seed)
-    in_dim = X_tr.shape[1]
-    gate = AbstentionGate(in_dim).to(device)
-    adapter = L22TemporalPrefixAdapter(in_dim, k_tokens, model.config.hidden_size).to(device)
-
     X_tr_t = torch.tensor(X_tr, dtype=torch.float32, device=device)
     y_speak = torch.tensor([1.0 if s["is_alert"] else 0.0 for s in tr_samples], dtype=torch.float32, device=device)
 
-    # 1. Train Abstention Gate (Head 1)
-    gate_opt = torch.optim.AdamW(gate.parameters(), lr=3e-3, weight_decay=1e-2)
-    bce = nn.BCEWithLogitsLoss()
-    non_finite = 0
-    gate.train()
-    for _ in range(max(40, epochs)):
-        logits = gate(X_tr_t)
-        loss = bce(logits, y_speak)
-        if not torch.isfinite(loss).item():
-            non_finite += 1
-        gate_opt.zero_grad()
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(gate.parameters(), 1.0)
-        gate_opt.step()
-    gate.eval()
+    # 1. Train Abstention Gate (Head 1) with class-balanced weighting + train-only LOO-root max-margin tau selection
+    in_dim = X_tr.shape[1]
+    n_al = sum(1 for s in tr_samples if s["is_alert"])
+    n_qt = len(tr_samples) - n_al
+    pos_w = torch.tensor([max(1e-3, 0.30 * (n_qt / max(1, n_al)))], dtype=torch.float32, device=device)
+    bce = nn.BCEWithLogitsLoss(pos_weight=pos_w)
+
+    def _fit_gate(X_g: torch.Tensor, y_g: torch.Tensor, n_steps: int = 150) -> tuple[AbstentionGate, int]:
+        torch.manual_seed(seed)
+        g = AbstentionGate(in_dim).to(device)
+        g_opt = torch.optim.AdamW(g.parameters(), lr=2e-2, weight_decay=3.0)
+        nf = 0
+        g.train()
+        for _ in range(n_steps):
+            logits = g(X_g)
+            loss = bce(logits, y_g)
+            if not torch.isfinite(loss).item():
+                nf += 1
+            g_opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(g.parameters(), 1.0)
+            g_opt.step()
+        g.eval()
+        return g, nf
+
+    # Select tau strictly via train-only leave-one-root-out CV (never peeking at test roots)
+    tr_roots_unique = sorted({s["root"] for s in tr_samples})
+    auto_tau = 0.5
+    if len(tr_roots_unique) >= 2:
+        oof_p, oof_y = [], []
+        for val_root in tr_roots_unique:
+            in_idx = [i for i, s in enumerate(tr_samples) if s["root"] != val_root]
+            va_idx = [i for i, s in enumerate(tr_samples) if s["root"] == val_root]
+            if in_idx and va_idx:
+                g_tmp, _ = _fit_gate(X_tr_t[in_idx], y_speak[in_idx], n_steps=150)
+                with torch.no_grad():
+                    oof_p.append(torch.sigmoid(g_tmp(X_tr_t[va_idx])).cpu().numpy())
+                    oof_y.append(y_speak[va_idx].cpu().numpy())
+        if oof_p:
+            p_va = np.concatenate(oof_p)
+            y_va = np.concatenate(oof_y)
+            cand_taus = np.linspace(0.50, 0.80, 13)
+            scores = []
+            for cand_tau in cand_taus:
+                pred_speak = p_va >= cand_tau
+                al_mask = y_va > 0.5
+                qt_mask = ~al_mask
+                al_rec = float(np.mean(pred_speak[al_mask])) if np.any(al_mask) else 1.0
+                qt_abs = float(np.mean(~pred_speak[qt_mask])) if np.any(qt_mask) else 1.0
+                bal = 0.5 * (al_rec + qt_abs) + (0.05 if qt_abs >= 0.80 else 0.0)
+                scores.append(bal)
+            best_score = max(scores)
+            # Pick max-margin midpoint among taus within 0.01 of best_score (biases toward safer quiet abstention)
+            near_best = [float(t) for t, sc in zip(cand_taus, scores) if sc >= best_score - 0.01]
+            auto_tau = float(round(0.5 * (min(near_best) + max(near_best)), 4))
+
+    gate, non_finite = _fit_gate(X_tr_t, y_speak, n_steps=150)
+    torch.manual_seed(seed)
+    adapter = L22TemporalPrefixAdapter(in_dim, k_tokens, model.config.hidden_size).to(device)
 
     # 2. Train L22 Prefix Adapter (Head 2) on alert samples ONLY
     al_idx = [i for i, s in enumerate(tr_samples) if s["is_alert"]]
@@ -558,6 +591,7 @@ def train_two_head_adapter(
     meta = {
         "gate_params": sum(p.numel() for p in gate.parameters()),
         "adapter_params": sum(p.numel() for p in adapter.parameters()),
+        "auto_tau_train_only": auto_tau,
         "train_non_finite_count": non_finite,
         "train_finite_ok": non_finite == 0,
     }
@@ -692,7 +726,7 @@ def main():
     ap.add_argument("--holdout-families", default="", help="Optional comma-separated families held out from training")
     ap.add_argument("--mid-layer", type=int, default=22)
     ap.add_argument("--epochs", type=int, default=30)
-    ap.add_argument("--tau", type=float, default=0.5)
+    ap.add_argument("--tau", type=float, default=-1.0, help="Abstention threshold (<0 => auto-select on train-only internal split)")
     ap.add_argument("--seed", type=int, default=18001)
     ap.add_argument("--device", default="auto")
     ap.add_argument("--dtype", default="auto")
@@ -732,31 +766,33 @@ def main():
         model, tok, prompt_ids, X_tr, tr_samples, args.mid_layer, args.seed, epochs=args.epochs
     )
 
+    tau = args.tau if args.tau >= 0.0 else train_meta["auto_tau_train_only"]
+
     maj_res = eval_majority_baseline(tr_samples, te_samples)
     lin_res = eval_factored_linear_baseline(X_tr, tr_samples, X_te, te_samples)
 
     ab_intact, tx_intact, p_intact, f_intact = predict_with_gate_and_qwen(
-        model, tok, gate, adapter, prompt_ids, X_te, args.mid_layer, tau=args.tau, mode="intact"
+        model, tok, gate, adapter, prompt_ids, X_te, args.mid_layer, tau=tau, mode="intact"
     )
     intact_res = summarize_eval(te_samples, ab_intact, tx_intact)
 
     ab_dec, tx_dec, _, f_dec = predict_with_gate_and_qwen(
-        model, tok, gate, adapter, prompt_ids, X_te, args.mid_layer, tau=args.tau, mode="decoder_only"
+        model, tok, gate, adapter, prompt_ids, X_te, args.mid_layer, tau=tau, mode="decoder_only"
     )
     dec_res = summarize_eval(te_samples, ab_dec, tx_dec)
 
     ab_decf, tx_decf, _, f_decf = predict_with_gate_and_qwen(
-        model, tok, gate, adapter, prompt_ids, X_te, args.mid_layer, tau=args.tau, mode="decoder_only_forced"
+        model, tok, gate, adapter, prompt_ids, X_te, args.mid_layer, tau=tau, mode="decoder_only_forced"
     )
     decf_res = summarize_eval(te_samples, ab_decf, tx_decf)
 
     shuf_perm = build_cross_episode_shuffle(te_samples, seed=args.seed + 99)
     ab_shuf, tx_shuf, _, f_shuf = predict_with_gate_and_qwen(
-        model, tok, gate, adapter, prompt_ids, X_te[shuf_perm], args.mid_layer, tau=args.tau, mode="intact"
+        model, tok, gate, adapter, prompt_ids, X_te[shuf_perm], args.mid_layer, tau=tau, mode="intact"
     )
     shuf_res = summarize_eval(te_samples, ab_shuf, tx_shuf)
 
-    swap_res = run_paired_swap(model, tok, gate, adapter, prompt_ids, te_samples, X_te, args.mid_layer, tau=args.tau)
+    swap_res = run_paired_swap(model, tok, gate, adapter, prompt_ids, te_samples, X_te, args.mid_layer, tau=tau)
 
     all_finite = bool(
         train_meta["train_finite_ok"] and f_intact and f_dec and f_decf and f_shuf and swap_res.get("finite_ok", True)
@@ -771,7 +807,7 @@ def main():
                 "adapter_state": adapter.state_dict(),
                 "scaler_mean": scaler_mean,
                 "scaler_std": scaler_std,
-                "tau": args.tau,
+                "tau": tau,
                 "mid_layer": args.mid_layer,
                 "feat_dim": X_tr.shape[1],
                 "k_tokens": adapter.k_tokens,
@@ -797,7 +833,7 @@ def main():
         "dtype": str(dtype),
         "layer_idx": args.mid_layer,
         "feat_dim": int(X_tr.shape[1]),
-        "tau": args.tau,
+        "tau": tau,
         "normalization_mode": "train_only_zscore",
         "transductive": False,
         "torch_isfinite": int(all_finite),

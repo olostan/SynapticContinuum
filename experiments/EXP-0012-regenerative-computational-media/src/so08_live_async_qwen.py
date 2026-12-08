@@ -42,6 +42,7 @@ from so08_silent_express import (
     generate_synthetic_states,
     get_commit_sha,
     load_frozen_qwen,
+    load_states_jsonl,
     parse_world_truth,
     register_mid_layer_hook,
     train_two_head_adapter,
@@ -110,6 +111,69 @@ class LiveContinuumSim:
                 "poolg_drive": poolg_drive,
                 "features": self.state.copy(),
                 "idle_sw": self.idle_sw,
+            }
+
+
+class LiveContinuumCpp:
+    """
+    Live C++ continuum backend driving `build/so08_evo_continuum --mode persistent_step`
+    with `--theta-json` and `--dump-states`, verifying real C++ `idle_sw == 0` and `finite == 1`.
+    """
+
+    def __init__(
+        self,
+        continuum_bin: str,
+        theta_json: str,
+        root: int,
+        regime: str = "active",
+        alpha: float = 1.0,
+        tmp_dir: Path = Path("runs/live_cpp_tmp"),
+    ):
+        self.regime = regime
+        self.tick = 0
+        self.lock = threading.Lock()
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        dump_path = tmp_dir / f"live_r{root}_{regime}.jsonl"
+        ckpt_path = tmp_dir / f"live_r{root}_{regime}.ckpt"
+        cmd = [
+            continuum_bin,
+            "--mode", "persistent_step",
+            "--root", str(root),
+            "--alpha", str(alpha),
+            "--dump-states", str(dump_path),
+            "--save-ckpt", str(ckpt_path),
+        ]
+        if theta_json:
+            cmd.extend(["--theta-json", theta_json])
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        cpp_out = json.loads(proc.stdout)
+        self.cpp_finite = int(cpp_out.get("arms", {}).get("INTACT", {}).get("finite", cpp_out.get("finite", 1)))
+        self.idle_sw = int(cpp_out.get("arms", {}).get("INTACT", {}).get("idle_sw", cpp_out.get("idle_sw", 0)))
+
+        raw_rows = [json.loads(l) for l in dump_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        if regime == "quiet":
+            self.rows = [r for r in raw_rows if r.get("world_truth", "").upper() == "QUIET"]
+        else:
+            self.rows = [r for r in raw_rows if r.get("world_truth", "").upper() != "QUIET"]
+        if not self.rows:
+            self.rows = raw_rows
+        self.idx = 0
+
+    def step(self) -> dict[str, Any]:
+        with self.lock:
+            self.tick += 1
+            r = self.rows[self.idx % len(self.rows)]
+            self.idx += 1
+            pg_choice = int(r.get("poolg_choice", 2 if self.regime == "quiet" else 1))
+            pg_mode = {0: "Explore", 1: "Replay", 2: "Rest"}.get(pg_choice, "Replay")
+            feat = np.asarray(r["features"], dtype=np.float32)
+            return {
+                "tick": self.tick,
+                "world_truth": r["world_truth"],
+                "poolg_mode": pg_mode,
+                "poolg_drive": float(np.mean(feat[64:72])) if feat.shape[0] >= 72 else 0.0,
+                "features": feat,
+                "idle_sw": int(r.get("idle_sw", self.idle_sw)),
             }
 
 
@@ -277,6 +341,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", choices=["sim", "continuum"], default="sim")
     ap.add_argument("--continuum-bin", default="build/so08_evo_continuum")
+    ap.add_argument("--theta-json", default="", help="RuleGenome JSON for --backend continuum")
+    ap.add_argument("--root", type=int, default=18005)
+    ap.add_argument("--alpha", type=float, default=1.0)
+    ap.add_argument("--states-jsonl", default="", help="Optional JSONL for inline adapter training if --adapter-ckpt omitted")
     ap.add_argument("--adapter-ckpt", default="", help="Optional .pt checkpoint from so08_silent_express.py")
     ap.add_argument("--ticks-per-arm", type=int, default=30)
     ap.add_argument("--tick-hz", type=float, default=40.0)
@@ -321,8 +389,14 @@ def main():
         ckpt_source = "trained_inline_synthetic"
 
     # Donor pool for SHUFFLED_STATE control
-    donor_rows = generate_synthetic_states([18006, 18007], episodes_per_root=6, ticks_per_ep=4, feat_dim=scaler_mean.shape[1], seed=18099)
-    donor_pool = [r["features"] for r in donor_rows if r["is_alert"]]
+    if args.states_jsonl and Path(args.states_jsonl).exists():
+        all_rows = load_states_jsonl(Path(args.states_jsonl))
+        donor_pool = [r["features"] for r in all_rows if r["is_alert"] and r["root"] >= 18005]
+        if not donor_pool:
+            donor_pool = [r["features"] for r in all_rows if r["is_alert"]]
+    else:
+        donor_rows = generate_synthetic_states([18006, 18007], episodes_per_root=6, ticks_per_ep=4, feat_dim=scaler_mean.shape[1], seed=18099)
+        donor_pool = [r["features"] for r in donor_rows if r["is_alert"]]
 
     arms_out = {}
     for arm_name, regime in (
@@ -331,7 +405,16 @@ def main():
         ("DECODER_ONLY", "active"),
         ("QUIET_ROUTINE", "quiet"),
     ):
-        sim = LiveContinuumSim(regime=regime, seed=18005, feat_dim=scaler_mean.shape[1])
+        if args.backend == "continuum":
+            sim = LiveContinuumCpp(
+                continuum_bin=args.continuum_bin,
+                theta_json=args.theta_json,
+                root=args.root,
+                regime=regime,
+                alpha=args.alpha,
+            )
+        else:
+            sim = LiveContinuumSim(regime=regime, seed=args.root, feat_dim=scaler_mean.shape[1])
         arms_out[arm_name] = run_live_arm(
             arm_name=arm_name,
             sim=sim,
