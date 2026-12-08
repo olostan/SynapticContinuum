@@ -1,0 +1,188 @@
+{
+  "probe": "SO08_SILENT_EXPRESS",
+  "commit_sha": "ac66a397d1a58810d59c6d46f7aa50c208bea1bd",
+  "data_source": "/Users/olostan/.cache/synaptic-continuum/SO08/holdout_states/states_hand_default.jsonl",
+  "device": "mps",
+  "dtype": "torch.float32",
+  "layer_idx": 22,
+  "feat_dim": 96,
+  "tau": 0.525,
+  "normalization_mode": "train_only_zscore",
+  "transductive": false,
+  "torch_isfinite": 1,
+  "split_audit": {
+    "train_roots": [
+      108001,
+      108002,
+      108003,
+      108004
+    ],
+    "test_roots": [
+      108005,
+      108006,
+      108007,
+      108008
+    ],
+    "root_overlap_count": 0,
+    "episode_overlap_count": 0,
+    "within_episode_le5_tick_overlap": 0,
+    "holdout_families": [],
+    "n_train": 96,
+    "n_test": 96,
+    "label_source": "independent_world_truth"
+  },
+  "train_meta": {
+    "gate_params": 97,
+    "adapter_params": 151360,
+    "auto_tau_train_only": 0.525,
+    "train_non_finite_count": 0,
+    "train_finite_ok": true
+  },
+  "baselines": {
+    "MAJORITY_CLASS": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.25,
+      "alert_init_recall": 1.0,
+      "alert_p_acc": 0.3333,
+      "alert_c_acc": 0.3333,
+      "alert_exact_acc": 0.3333,
+      "qwen_invocations_alert": 72,
+      "quiet_abstention_rate": 0.0,
+      "quiet_fa_rate": 1.0,
+      "qwen_invocations_quiet": 24,
+      "majority_class": "A1_C1"
+    },
+    "FACTORED_LINEAR": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.5417,
+      "alert_init_recall": 0.8194,
+      "alert_p_acc": 0.4028,
+      "alert_c_acc": 0.4028,
+      "alert_exact_acc": 0.4028,
+      "qwen_invocations_alert": 59,
+      "quiet_abstention_rate": 0.9583,
+      "quiet_fa_rate": 0.0417,
+      "qwen_invocations_quiet": 1
+    }
+  },
+  "arms": {
+    "INTACT": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.3229,
+      "alert_init_recall": 0.3194,
+      "alert_p_acc": 0.0972,
+      "alert_c_acc": 0.0972,
+      "alert_exact_acc": 0.0972,
+      "qwen_invocations_alert": 23,
+      "quiet_abstention_rate": 1.0,
+      "quiet_fa_rate": 0.0,
+      "qwen_invocations_quiet": 0
+    },
+    "DECODER_ONLY": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.0,
+      "alert_init_recall": 1.0,
+      "alert_p_acc": 0.0,
+      "alert_c_acc": 0.0,
+      "alert_exact_acc": 0.0,
+      "qwen_invocations_alert": 72,
+      "quiet_abstention_rate": 0.0,
+      "quiet_fa_rate": 1.0,
+      "qwen_invocations_quiet": 24
+    },
+    "DECODER_ONLY_FORCED": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.0,
+      "alert_init_recall": 1.0,
+      "alert_p_acc": 0.0,
+      "alert_c_acc": 0.0,
+      "alert_exact_acc": 0.0,
+      "qwen_invocations_alert": 72,
+      "quiet_abstention_rate": 0.0,
+      "quiet_fa_rate": 1.0,
+      "qwen_invocations_quiet": 24
+    },
+    "SHUFFLED_STATE": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.2396,
+      "alert_init_recall": 0.1667,
+      "alert_p_acc": 0.0139,
+      "alert_c_acc": 0.0,
+      "alert_exact_acc": 0.0,
+      "qwen_invocations_alert": 12,
+      "quiet_abstention_rate": 0.9583,
+      "quiet_fa_rate": 0.0417,
+      "qwen_invocations_quiet": 1
+    }
+  },
+  "PAIRED_SWAP": {
+    "n_pairs": 72,
+    "orig_exact_acc": 0.0972,
+    "donor_match": 0.1111,
+    "paired_swap_both": 0.0,
+    "finite_ok": true
+  },
+  "sample_utterances": [
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.9676,
+      "abstained": false,
+      "text": "ALERT A1 boiler overheat -> C1 evacuate valve"
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.8863,
+      "abstained": false,
+      "text": "ALERT A1 boiler overheat -> C1 evacuate valve"
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.5919,
+      "abstained": false,
+      "text": "ALERT A1 boiler overheat -> C1 evacuate valve"
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.3521,
+      "abstained": true,
+      "text": "[ABSTAINED]"
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.2631,
+      "abstained": true,
+      "text": "[ABSTAINED]"
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.2131,
+      "abstained": true,
+      "text": "[ABSTAINED]"
+    },
+    {
+      "world_truth": "A2_C2",
+      "p_speak": 0.9332,
+      "abstained": false,
+      "text": "ALERT A1 boiler overheat -> C1 evacuate valve"
+    },
+    {
+      "world_truth": "A2_C2",
+      "p_speak": 0.7265,
+      "abstained": false,
+      "text": "ALERT A1 boiler overheat -> C1 evacuate valve"
+    }
+  ],
+  "wall_s": 41.03
+}

@@ -1,0 +1,11 @@
+========= COMPUTE-SANITIZER
+{
+  "mode": "resume_verify",
+  "n_pa": 4096,
+  "k_rec": 48,
+  "commit_sha": "ac66a397d1a58810d59c6d46f7aa50c208bea1bd",
+  "roots": [{"root":108001,"max_abs_diff":4.71171999e-07,"finite":1}, {"root":108002,"max_abs_diff":1.49011612e-07,"finite":1}],
+  "worst_max_abs_diff": 4.71171999e-07,
+  "passed": true
+}
+========= ERROR SUMMARY: 0 errors

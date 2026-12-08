@@ -1,0 +1,188 @@
+{
+  "probe": "SO08_SILENT_EXPRESS",
+  "commit_sha": "ac66a397d1a58810d59c6d46f7aa50c208bea1bd",
+  "data_source": "/Users/olostan/.cache/synaptic-continuum/SO08/holdout_states/states_theta_sym_hybrid_cmaes.jsonl",
+  "device": "mps",
+  "dtype": "torch.float32",
+  "layer_idx": 22,
+  "feat_dim": 96,
+  "tau": 0.5,
+  "normalization_mode": "train_only_zscore",
+  "transductive": false,
+  "torch_isfinite": 1,
+  "split_audit": {
+    "train_roots": [
+      108001,
+      108002,
+      108003,
+      108004
+    ],
+    "test_roots": [
+      108005,
+      108006,
+      108007,
+      108008
+    ],
+    "root_overlap_count": 0,
+    "episode_overlap_count": 0,
+    "within_episode_le5_tick_overlap": 0,
+    "holdout_families": [],
+    "n_train": 96,
+    "n_test": 96,
+    "label_source": "independent_world_truth"
+  },
+  "train_meta": {
+    "gate_params": 97,
+    "adapter_params": 151360,
+    "auto_tau_train_only": 0.5,
+    "train_non_finite_count": 0,
+    "train_finite_ok": true
+  },
+  "baselines": {
+    "MAJORITY_CLASS": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.25,
+      "alert_init_recall": 1.0,
+      "alert_p_acc": 0.3333,
+      "alert_c_acc": 0.3333,
+      "alert_exact_acc": 0.3333,
+      "qwen_invocations_alert": 72,
+      "quiet_abstention_rate": 0.0,
+      "quiet_fa_rate": 1.0,
+      "qwen_invocations_quiet": 24,
+      "majority_class": "A1_C1"
+    },
+    "FACTORED_LINEAR": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.5104,
+      "alert_init_recall": 0.7222,
+      "alert_p_acc": 0.4167,
+      "alert_c_acc": 0.4167,
+      "alert_exact_acc": 0.4167,
+      "qwen_invocations_alert": 52,
+      "quiet_abstention_rate": 0.7917,
+      "quiet_fa_rate": 0.2083,
+      "qwen_invocations_quiet": 5
+    }
+  },
+  "arms": {
+    "INTACT": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.2708,
+      "alert_init_recall": 0.7222,
+      "alert_p_acc": 0.1944,
+      "alert_c_acc": 0.1944,
+      "alert_exact_acc": 0.1944,
+      "qwen_invocations_alert": 52,
+      "quiet_abstention_rate": 0.5,
+      "quiet_fa_rate": 0.5,
+      "qwen_invocations_quiet": 12
+    },
+    "DECODER_ONLY": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.0,
+      "alert_init_recall": 1.0,
+      "alert_p_acc": 0.0,
+      "alert_c_acc": 0.0,
+      "alert_exact_acc": 0.0,
+      "qwen_invocations_alert": 72,
+      "quiet_abstention_rate": 0.0,
+      "quiet_fa_rate": 1.0,
+      "qwen_invocations_quiet": 24
+    },
+    "DECODER_ONLY_FORCED": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.0,
+      "alert_init_recall": 1.0,
+      "alert_p_acc": 0.0,
+      "alert_c_acc": 0.0,
+      "alert_exact_acc": 0.0,
+      "qwen_invocations_alert": 72,
+      "quiet_abstention_rate": 0.0,
+      "quiet_fa_rate": 1.0,
+      "qwen_invocations_quiet": 24
+    },
+    "SHUFFLED_STATE": {
+      "n_total": 96,
+      "n_alert": 72,
+      "n_quiet": 24,
+      "overall_exact_acc": 0.1146,
+      "alert_init_recall": 0.6528,
+      "alert_p_acc": 0.1111,
+      "alert_c_acc": 0.0833,
+      "alert_exact_acc": 0.0833,
+      "qwen_invocations_alert": 47,
+      "quiet_abstention_rate": 0.2083,
+      "quiet_fa_rate": 0.7917,
+      "qwen_invocations_quiet": 19
+    }
+  },
+  "PAIRED_SWAP": {
+    "n_pairs": 72,
+    "orig_exact_acc": 0.1944,
+    "donor_match": 0.1944,
+    "paired_swap_both": 0.0417,
+    "finite_ok": true
+  },
+  "sample_utterances": [
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.9947,
+      "abstained": false,
+      "text": "ALERT A1 boiler overheat -> C1 evacuate valve"
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.9519,
+      "abstained": false,
+      "text": "ALERT A1 boiler overheat -> C1500"
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.8677,
+      "abstained": false,
+      "text": "ALERT: Internal state report is not available. Please provide more details or clarify your request."
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.8124,
+      "abstained": false,
+      "text": "ALERT: Internal state report is not available for the current system. Please check the system logs or"
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.6874,
+      "abstained": false,
+      "text": "ALERT: Internal state report is not available for this request. Please provide more details or clarify your"
+    },
+    {
+      "world_truth": "A1_C1",
+      "p_speak": 0.7371,
+      "abstained": false,
+      "text": "ALERT: Internal state report is not available for the current system. Please check the system logs or"
+    },
+    {
+      "world_truth": "A2_C2",
+      "p_speak": 0.9969,
+      "abstained": false,
+      "text": "ALERT A1 boiler overheat -> C1 evacuate valve"
+    },
+    {
+      "world_truth": "A2_C2",
+      "p_speak": 0.9847,
+      "abstained": false,
+      "text": "ALERT A1 boiler overheat -> C1500"
+    }
+  ],
+  "wall_s": 45.78
+}
