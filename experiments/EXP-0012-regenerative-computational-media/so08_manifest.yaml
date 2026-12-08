@@ -1,0 +1,217 @@
+campaign: EXP-0012 SO-08
+generated_utc: 2026-12-08T01:49:10Z
+base_main_sha: 19ce9f21a56e375a5e363db7ba01670730511d28
+head_sha: ac66a397d1a58810d59c6d46f7aa50c208bea1bd
+frozen_so01_to_so07_touched: 0
+oversized_so08_runs_files: 0
+artifacts:
+  - path: SO08_AGENDA.md
+    bytes: 7711
+    sha256: ff80481fc6cb075bb95809912c62400e1088857d8f7b69d0f16a38a147568138
+  - path: SO08_HANDOFF.md
+    bytes: 5071
+    sha256: 75b82f99ff6593f52e75a736de89abf42bf813031fd4ac54ff0b762ecc8c6d44
+  - path: SO08_LITERATURE_SYNTHESIS.md
+    bytes: 14773
+    sha256: 4413e50c17e5fe995cd532a7e1d3b10d49010ed32b3b2e6907c36c4f9169b1d4
+  - path: SO08_REPORT.md
+    bytes: 13079
+    sha256: 32f3589ffdef972adf6d2dd98b816c4dcad9997cc5d5c1dab792789976c08af6
+  - path: SO08_SPEC_E3_HOLDOUT_RULES.md
+    bytes: 3423
+    sha256: 4c86be2389093a52ac4abf2fc183feba022524cc19830a1d57ddfd28fb2d9504
+  - path: SO08_SPEC_E3_HOLDOUT_SCALE_EDU_EXPRESS.md
+    bytes: 3890
+    sha256: c540fd61172066797658776a2f44f767385ea47c2e693cb60721850d1c35c647
+  - path: runs/so08_holdout/so08_holdout_cuda_16k_hand_default.json
+    bytes: 15755
+    sha256: 22bbf39f7eceb2e6bd770146a1cfd94d4a507a52b427572cdd371c09a23b4424
+  - path: runs/so08_holdout/so08_holdout_cuda_16k_theta_diff_v2.json
+    bytes: 15743
+    sha256: c6cc134894c1e531eb391ee014983fdb933dc119bb78edfc82c0fa6841a9efe0
+  - path: runs/so08_holdout/so08_holdout_cuda_16k_theta_sym_cold_cmaes.json
+    bytes: 15740
+    sha256: ca41304c74843c33bb486c0803ebc27b83a99eef7fda477e6b35eaee0703f106
+  - path: runs/so08_holdout/so08_holdout_cuda_16k_theta_sym_homotopy_cmaes.json
+    bytes: 15756
+    sha256: 59dfd2e11f7641ef99cffb9b0da43a2aa171e8362b676fc2ffa877098dc084ef
+  - path: runs/so08_holdout/so08_holdout_cuda_16k_theta_sym_hybrid_cmaes.json
+    bytes: 15758
+    sha256: 60aeccf5bc3fe147586f39c817849475df244302761e1a968d8aaa1bbd1b19a6
+  - path: runs/so08_holdout/so08_holdout_cuda_4k_hand_default.json
+    bytes: 15751
+    sha256: a52e75f7b8c06125951da3e1bc9ba55bed9aebe4dfc256216ae5784e559c0a83
+  - path: runs/so08_holdout/so08_holdout_cuda_4k_theta_diff_v2.json
+    bytes: 15745
+    sha256: 4583851ea6d20945a62d5cc4a1d4ca2c58abe9fd35a4aa720fe4229d13464f0f
+  - path: runs/so08_holdout/so08_holdout_cuda_4k_theta_sym_cold_cmaes.json
+    bytes: 15742
+    sha256: 2896ce71bc12905631ca5db34988f990034b78afc55d3e8531c13437e8be106e
+  - path: runs/so08_holdout/so08_holdout_cuda_4k_theta_sym_homotopy_cmaes.json
+    bytes: 15767
+    sha256: 7b9df51fac5062b0cdfa1b2faf7664e9bbe7f67d29ecaf6531d43c25ca0b202a
+  - path: runs/so08_holdout/so08_holdout_cuda_4k_theta_sym_hybrid_cmaes.json
+    bytes: 15769
+    sha256: 4f267b09b29d702c5ccce08310a9b80058630b155b4745d1bb75f599e8cdb644
+  - path: runs/so08_holdout/so08_holdout_cuda_8k_hand_default.json
+    bytes: 15750
+    sha256: 3a4bdcde2f5005431a5267b09428dcc79a3f2522eaa7d9e81fa7e711e332cd62
+  - path: runs/so08_holdout/so08_holdout_cuda_8k_theta_diff_v2.json
+    bytes: 15745
+    sha256: af7284952749dca67a2dae24aaa9c688876b12e402ddec025937b189921047ad
+  - path: runs/so08_holdout/so08_holdout_cuda_8k_theta_sym_cold_cmaes.json
+    bytes: 15741
+    sha256: b4640aa1a3304ca465686e85cd493a2839156c5fc49218a71230f3309196a4a0
+  - path: runs/so08_holdout/so08_holdout_cuda_8k_theta_sym_homotopy_cmaes.json
+    bytes: 15755
+    sha256: 4fe655622d1e23b89c2ccd048278d913ffd93c75232d62ab86e2607183c62432
+  - path: runs/so08_holdout/so08_holdout_cuda_8k_theta_sym_hybrid_cmaes.json
+    bytes: 15761
+    sha256: 886818107f385ec905e97b6f57d9ce62b8c0866bc2fa1a3afa20434cf9afb042
+  - path: runs/so08_holdout/so08_holdout_cuda_sanitizer.txt
+    bytes: 370
+    sha256: 8b93613e74408b744f6d6208019e801eec13b7984c8b8cbd8c705fc2b597c1e6
+  - path: runs/so08_holdout/so08_holdout_edu_hand_default.json
+    bytes: 40573
+    sha256: 31661c057a776a3e21fbbbff5193f34c03823755178990f3b565b2613dce1097
+  - path: runs/so08_holdout/so08_holdout_edu_theta_sym_cold_cmaes.json
+    bytes: 40846
+    sha256: 6ff7d8c33c9ed01d20219ff355647651d9e093ac34879ae85eb628b10c2b934f
+  - path: runs/so08_holdout/so08_holdout_edu_theta_sym_hybrid_cmaes.json
+    bytes: 40882
+    sha256: 8a4fb79eb80b20b1115b3375a8a2c661aee1ab51d3982d71538b5b46f1496f65
+  - path: runs/so08_holdout/so08_holdout_live_async_theta_diff_v2.json
+    bytes: 9875
+    sha256: 85b1d7021101958d740f93783b738bdd0e30fc03282d72f1fe4e5eacf4d31d0e
+  - path: runs/so08_holdout/so08_holdout_live_async_theta_sym_cold_cmaes.json
+    bytes: 9875
+    sha256: 0da7902788166551e42ecbdf6d5207c601ed988d267023543da1d71cfef2fba7
+  - path: runs/so08_holdout/so08_holdout_live_async_theta_sym_hybrid_cmaes.json
+    bytes: 9874
+    sha256: 450820e6512b7bfa9b61cba2d61841c6b3a24673755e0361311dfd8244ffb909
+  - path: runs/so08_holdout/so08_holdout_live_async_trained_theta_diff_v2.json
+    bytes: 9873
+    sha256: 1fd6a2088d3f2fa87494627a17ad5259ce62d54351f15e48c05261152f6148bf
+  - path: runs/so08_holdout/so08_holdout_live_async_trained_theta_sym_cold_cmaes.json
+    bytes: 9874
+    sha256: ca6836b76aa95b4fb0c000bfbb975679748115cf0e62baf31d92bcbbff4cadcf
+  - path: runs/so08_holdout/so08_holdout_live_async_trained_theta_sym_hybrid_cmaes.json
+    bytes: 9875
+    sha256: b08b6c231a35ad679b0533d0b14f20e293afc8956cb27ea87995b03b38ceb8fc
+  - path: runs/so08_holdout/so08_holdout_resume_verify.json
+    bytes: 393
+    sha256: 2b66d48a63091576237673b63a8ff5c4880d4534ec80a6430d1f7c6da616bf11
+  - path: runs/so08_holdout/so08_holdout_rules_hand_default.json
+    bytes: 15723
+    sha256: d0d6033e0c275be3a58a43b64ff131879c433aeeb7fc692bc3c4851b56026d50
+  - path: runs/so08_holdout/so08_holdout_rules_random.json
+    bytes: 15731
+    sha256: 5849c77f1819b64ef8071c86e5d894ba690b9be261d8835df58d5bf462ae203f
+  - path: runs/so08_holdout/so08_holdout_rules_theta_diff_v2.json
+    bytes: 15699
+    sha256: 324afe97a4008a825585f66845737207074dcf344cd5359876cc580d8c84abb2
+  - path: runs/so08_holdout/so08_holdout_rules_theta_sym_cold_cmaes.json
+    bytes: 15708
+    sha256: 1db906cef4f890bba30db5b8101cb7a3f58066b2b1a5eb94591d5a7247453de1
+  - path: runs/so08_holdout/so08_holdout_rules_theta_sym_homotopy_cmaes.json
+    bytes: 15730
+    sha256: 5fd0c71c5d7e241755e8060ce31c12db22ff44d19f2b3e9f48c9a0400ad26659
+  - path: runs/so08_holdout/so08_holdout_rules_theta_sym_hybrid_cmaes.json
+    bytes: 15727
+    sha256: dfd26dd3de02b6f1275b0d63ffb5c6aa7f368d14106e046c6e81b0bf3590dac8
+  - path: runs/so08_holdout/so08_holdout_rules_theta_sym_hybrid_viable.json
+    bytes: 15720
+    sha256: bce34a7c8800ac2843325553d38ebd4e3ef16f1668bc65e6cc47fd0414b7068b
+  - path: runs/so08_holdout/so08_holdout_rules_theta_sym_mapelites.json
+    bytes: 15738
+    sha256: 81e790efd4d95d6bcd9fa45b76ff536ef014770e9f2d62ab1d14008201b25cfb
+  - path: runs/so08_holdout/so08_holdout_rules_theta_sym_spsa_pbt.json
+    bytes: 15700
+    sha256: 7396ba4c0e91f5bd0fbce82fb26ff98a5099ad1fa36a3001d3db9aa5bbf0ceaf
+  - path: runs/so08_holdout/so08_holdout_silent_hand_default.json
+    bytes: 4686
+    sha256: 38841fdbe048c2c77b52742e84f259e37a8507329fc6f7a444c81c25be45b547
+  - path: runs/so08_holdout/so08_holdout_silent_theta_diff_v2.json
+    bytes: 4766
+    sha256: 179d851afd2b94b0ccd307424afd9ad401750754472d93427e89006aac8ac9b0
+  - path: runs/so08_holdout/so08_holdout_silent_theta_sym_cold_cmaes.json
+    bytes: 4723
+    sha256: b91f57f19bf3edef43cac56ea41014cce5baf5055b4d5e2657b46efdc1d7586a
+  - path: runs/so08_holdout/so08_holdout_silent_theta_sym_hybrid_cmaes.json
+    bytes: 5012
+    sha256: 90388828faf6be52b14fa74577c8e3c826d25e31f603810d7be4cc2afbff6220
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt.json
+    bytes: 2964
+    sha256: 50be5336dbb30df72ae8e246de5f2ddb60cdef809186cd41577d2da4b4e274a1
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_lineage.jsonl
+    bytes: 8967
+    sha256: 00d323ed50cfc93235e1e98290fcb3c7ea8f79dbcd3e81bfb6d96cb76626cab3
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_r108002.json
+    bytes: 2916
+    sha256: 6a87e6c00180f8775f7210d8830a6fb2b25356783dfc8efa2fb40726e1ad312a
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_r108002_lineage.jsonl
+    bytes: 8875
+    sha256: cb6dc07a7a22018245e48cc7f25cf1ebafaa25f0c6f915993a201f6494f966fe
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_r108002_theta.json
+    bytes: 664
+    sha256: ec09048fdbde58be023768c3789620081347e41817aadc31a9450b3d563f418d
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_r108003.json
+    bytes: 2947
+    sha256: 8fbe3d71759f1840cdd181a8ad1a84ab0c7e000705258b101a1d6894910632d7
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_r108003_lineage.jsonl
+    bytes: 8947
+    sha256: 62810af1e0274a464bfa7d09b3c1dcac2bdcae7efa721d69cdb4fc4e71c781fa
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_r108003_theta.json
+    bytes: 677
+    sha256: 048f0b1258da8b457ae1eb34e1e45edf8f1312ff0a90c0016203f7a2f7589d1b
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_r108004.json
+    bytes: 2935
+    sha256: d2a96d7cd4439d4ec2ccf2c9aac9a2d425ae51d08e860a72e6780c8253a4f560
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_r108004_lineage.jsonl
+    bytes: 8821
+    sha256: 9382683454dbc93a14896ec0bf7a180a49213a129e82af9fcc338dde20614fc9
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_r108004_theta.json
+    bytes: 667
+    sha256: 3e097f6795015bfc5d61e2bb8db90989957924c097c3ea6ebd7e4a451e23ccde
+  - path: runs/so08_holdout/so08_holdout_spsa_pbt_theta.json
+    bytes: 680
+    sha256: 6ac575905ee829597ce14a99c83338d6a74eb7f266ad916cfc1625cfe7d6266c
+  - path: runs/so08_holdout/so08_tables_generated.md
+    bytes: 21946
+    sha256: 3f8134973c8b8b588c81f25ef0fc3976ef80eef7c75b454069be2a91f6205e4e
+  - path: so08_analyze.py
+    bytes: 58804
+    sha256: 0a9f725f5025ee1ab64fefd2c6ef7e3a56c7140ca8cac6760e2a70cca42c7c98
+  - path: so08_lease.py
+    bytes: 12562
+    sha256: af6b29d93edbd1e746e7f2a1a97dcb75824730a417b0cd15aa7543c88cfc7984
+  - path: so08_node_telemetry.py
+    bytes: 6338
+    sha256: 2621e9c3d27b4bd957b973c669cb7f4285a638fc7093c974669082a0b0b3e9f3
+  - path: so08_remote_runner.py
+    bytes: 25365
+    sha256: 89488ca5b290ed76996e38dca63af7640cf9858717fbdd9626cf2bec83c00456
+  - path: so08_watchdog.py
+    bytes: 13176
+    sha256: d062caf25066c08043f7eacfa49d9bbaf69a6b8130dea62de136d8c3a735a25a
+  - path: src/so08_cuda_evo_continuum.cu
+    bytes: 99092
+    sha256: a0a9691c37920c56636fca3b232ae5d32317f1fdcf4f26ef1abae236e30fb114
+  - path: src/so08_diff_surrogate.py
+    bytes: 30462
+    sha256: 80b6d49cbabb5114fbdadf9e665e88f740e7b9918f1113e82f29fcf4f7796df6
+  - path: src/so08_edu_world.py
+    bytes: 52588
+    sha256: f61605dde4d2b53dc2a1bb1b3d077f0dda2540489bc615476cd046922df2b6be
+  - path: src/so08_evo_continuum.cpp
+    bytes: 73988
+    sha256: 4c5176a93579cfca2d33b8d00c8c319bb02f112a2c0b00aec73e1b6bb2e1d764
+  - path: src/so08_evo_driver.py
+    bytes: 23857
+    sha256: b2ea6f9d59e05dae8501d3c7710742292e302b08bf89218aae6761c2e9a18f1b
+  - path: src/so08_live_async_qwen.py
+    bytes: 18554
+    sha256: 68b4e5b0b4747fbf00a80ea55eab78dc0ada3d9f2c1d4bc61fc17fe6a38cbf70
+  - path: src/so08_silent_express.py
+    bytes: 34065
+    sha256: 5f636652f412fdc01dca6eb640e7f5176af8815ee135a22b38ae9f35c554eac6

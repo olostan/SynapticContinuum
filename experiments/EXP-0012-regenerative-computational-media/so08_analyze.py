@@ -31,6 +31,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import subprocess
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -57,14 +58,43 @@ CORE_ARMS_5 = ("INTACT", "NO_IDLE", "SCALAR_MOD", "SHUFFLED_HIST", "POOLG_LESION
 ALL_KNOWN_ARMS = (*CORE_ARMS_5, "QUIET_ROUTINE")
 
 TABLE1_CANDIDATES: List[Tuple[str, List[str]]] = [
-    ("hand_default", ["so08_holdout_hand_default.json", "holdout_hand_default.json", "val_hand_default.json", "hand_default.json"]),
-    ("random", ["so08_holdout_random.json", "holdout_random.json", "val_random.json", "random.json"]),
-    ("theta_diff_v2", ["so08_holdout_theta_diff_v2.json", "so08_holdout_diff_v2.json", "holdout_diff_v2.json", "val_diff_v2.json", "theta_diff_v2.json"]),
-    ("theta_sym_hybrid_cmaes", ["so08_holdout_theta_sym_hybrid_cmaes.json", "so08_holdout_sym_hybrid_cmaes.json", "so08_holdout_hybrid_cmaes.json", "theta_sym_hybrid_cmaes.json"]),
-    ("theta_sym_mapelites", ["so08_holdout_theta_sym_mapelites.json", "so08_holdout_sym_mapelites.json", "so08_holdout_mapelites.json", "theta_sym_mapelites.json"]),
-    ("theta_sym_homotopy_cmaes", ["so08_holdout_theta_sym_homotopy_cmaes.json", "so08_holdout_sym_homotopy_cmaes.json", "so08_holdout_homotopy_cmaes.json", "theta_sym_homotopy_cmaes.json"]),
-    ("theta_sym_cold_cmaes", ["so08_holdout_theta_sym_cold_cmaes.json", "so08_holdout_sym_cold_cmaes.json", "so08_holdout_cold_cmaes.json", "theta_sym_cold_cmaes.json"]),
-    ("theta_sym_spsa_pbt", ["so08_holdout_theta_sym_spsa_pbt.json", "so08_holdout_sym_spsa_pbt.json", "so08_holdout_spsa_pbt.json", "theta_sym_spsa_pbt.json"]),
+    ("hand_default", ["so08_holdout_rules_hand_default.json", "so08_holdout_hand_default.json", "holdout_hand_default.json", "val_hand_default.json", "hand_default.json"]),
+    ("random", ["so08_holdout_rules_random.json", "so08_holdout_random.json", "holdout_random.json", "val_random.json", "random.json"]),
+    ("theta_diff_v2", ["so08_holdout_rules_theta_diff_v2.json", "so08_holdout_theta_diff_v2.json", "so08_holdout_diff_v2.json", "holdout_diff_v2.json", "val_diff_v2.json", "theta_diff_v2.json"]),
+    ("theta_sym_hybrid_cmaes", ["so08_holdout_rules_theta_sym_hybrid_cmaes.json", "so08_holdout_theta_sym_hybrid_cmaes.json", "so08_holdout_sym_hybrid_cmaes.json", "so08_holdout_hybrid_cmaes.json", "theta_sym_hybrid_cmaes.json"]),
+    ("theta_sym_hybrid_viable", ["so08_holdout_rules_theta_sym_hybrid_viable.json", "so08_holdout_theta_sym_hybrid_viable.json"]),
+    ("theta_sym_homotopy_cmaes", ["so08_holdout_rules_theta_sym_homotopy_cmaes.json", "so08_holdout_theta_sym_homotopy_cmaes.json", "so08_holdout_sym_homotopy_cmaes.json", "so08_holdout_homotopy_cmaes.json", "theta_sym_homotopy_cmaes.json"]),
+    ("theta_sym_mapelites", ["so08_holdout_rules_theta_sym_mapelites.json", "so08_holdout_theta_sym_mapelites.json", "so08_holdout_sym_mapelites.json", "so08_holdout_mapelites.json", "theta_sym_mapelites.json"]),
+    ("theta_sym_spsa_pbt", ["so08_holdout_rules_theta_sym_spsa_pbt.json", "so08_holdout_theta_sym_spsa_pbt.json", "so08_holdout_sym_spsa_pbt.json", "theta_sym_spsa_pbt.json"]),
+    ("theta_sym_cold_cmaes", ["so08_holdout_rules_theta_sym_cold_cmaes.json", "so08_holdout_theta_sym_cold_cmaes.json", "so08_holdout_sym_cold_cmaes.json", "so08_holdout_cold_cmaes.json", "theta_sym_cold_cmaes.json"]),
+]
+
+CUDA_GENOMES: List[str] = [
+    "hand_default",
+    "theta_diff_v2",
+    "theta_sym_hybrid_cmaes",
+    "theta_sym_cold_cmaes",
+    "theta_sym_homotopy_cmaes",
+]
+CUDA_SCALES: List[str] = ["4k", "8k", "16k"]
+
+EDU_GENOMES: List[str] = [
+    "hand_default",
+    "theta_sym_hybrid_cmaes",
+    "theta_sym_cold_cmaes",
+]
+
+SILENT_GENOMES: List[str] = [
+    "hand_default",
+    "theta_diff_v2",
+    "theta_sym_hybrid_cmaes",
+    "theta_sym_cold_cmaes",
+]
+
+LIVE_ASYNC_GENOMES: List[str] = [
+    "theta_diff_v2",
+    "theta_sym_cold_cmaes",
+    "theta_sym_hybrid_cmaes",
 ]
 
 
@@ -450,13 +480,104 @@ def eval_continuum_candidate(
     }
 
 
-def eval_table2_lineage(holdout_dir: Path) -> Dict[str, Any]:
-    spsa_p = find_existing_file(holdout_dir, ["so08_holdout_theta_sym_spsa_pbt.json", "so08_holdout_spsa_pbt.json", "so08_holdout_lineage_spsa_pbt.json"])
-    sib_p = find_existing_file(holdout_dir, ["so08_holdout_control_sibling.json", "so08_holdout_disk_fork_control.json", "control_sibling.json"])
-    res_p = find_existing_file(holdout_dir, ["so08_holdout_resume_verify.json", "resume_verify.json"])
+def _eval_spsa_pbt_file(path: Path) -> Dict[str, Any]:
+    d = load_json(path)
+    if d is None:
+        return {
+            "file": path.name,
+            "present": False,
+            "verdict": "PENDING / NOT VERIFIED",
+            "checks": [],
+            "data": None,
+        }
 
-    spsa_res = eval_continuum_candidate("spsa_pbt", spsa_p)
-    sib_res = eval_continuum_candidate("control_sibling", sib_p)
+    checks: List[Dict[str, Any]] = [audit_commit_sha(d)]
+    root_val = d.get("root")
+    evo = d.get("evo_final")
+    ctrl = d.get("ctrl_final")
+    roots_to_check: List[Tuple[str, List[Any]]] = []
+    if root_val is not None:
+        roots_to_check.append(("top.root", [root_val]))
+    if isinstance(evo, dict) and "root" in evo:
+        roots_to_check.append(("evo_final.root", [evo["root"]]))
+    if isinstance(ctrl, dict) and "root" in ctrl:
+        roots_to_check.append(("ctrl_final.root", [ctrl["root"]]))
+
+    if not roots_to_check:
+        checks.append(check_row("Holdout root", "NOT VERIFIED (missing root)", "in 108001..108008", None, not_verified=True))
+    else:
+        contaminated: List[int] = []
+        non_holdout: List[Any] = []
+        for _, rlist in roots_to_check:
+            contaminated.extend(_check_contamination(rlist))
+            for r in rlist:
+                try:
+                    ri = int(r)
+                    if ri not in HOLDOUT_ROOTS:
+                        non_holdout.append(ri)
+                except (TypeError, ValueError):
+                    non_holdout.append(r)
+        if contaminated:
+            checks.append(check_row("Holdout root", f"CONTAMINATION_FAIL ({contaminated})", "in 108001..108008", False))
+        elif non_holdout:
+            checks.append(check_row("Holdout root", f"MISMATCH ({non_holdout})", "in 108001..108008", False))
+        else:
+            checks.append(check_row("Holdout root", f"{root_val}", "in 108001..108008", True))
+
+    for lbl, blk in (("evo_final", evo), ("ctrl_final", ctrl)):
+        if not isinstance(blk, dict):
+            checks.append(check_row(f"{lbl} present", "missing", "dict", False))
+            continue
+        checks.append(audit_commit_sha(blk))
+        f_ok = _is_finite_ok(blk)
+        if f_ok is None:
+            checks.append(check_row(f"{lbl} finite==1", "NOT VERIFIED (missing)", "1", None, not_verified=True))
+        else:
+            checks.append(check_row(f"{lbl} finite==1", f"{int(bool(f_ok))}", "1", bool(f_ok)))
+        if "idle_sw" not in blk or blk["idle_sw"] is None:
+            checks.append(check_row(f"{lbl} idle_sw==0", "NOT VERIFIED (missing)", "0", None, not_verified=True))
+        else:
+            checks.append(check_row(f"{lbl} idle_sw==0", f"{blk['idle_sw']}", "0", blk["idle_sw"] == 0))
+
+    evo_score = d.get("evo_score")
+    ctrl_score = d.get("ctrl_score")
+    delta = (float(evo_score) - float(ctrl_score)) if (evo_score is not None and ctrl_score is not None) else None
+    if delta is None:
+        checks.append(check_row("evo_score & ctrl_score", "missing", "present", None, not_verified=True))
+    else:
+        checks.append(check_row("evo_score vs ctrl_score", f"delta={delta:+.4f}", "finite scores", True))
+
+    return {
+        "file": path.name,
+        "present": True,
+        "verdict": summarize_verdict(checks),
+        "checks": checks,
+        "root": root_val,
+        "generations": d.get("generations"),
+        "evo_score": evo_score,
+        "ctrl_score": ctrl_score,
+        "delta": delta,
+        "evo_final": evo if isinstance(evo, dict) else {},
+        "ctrl_final": ctrl if isinstance(ctrl, dict) else {},
+    }
+
+
+def eval_table2_lineage(holdout_dir: Path) -> Dict[str, Any]:
+    spsa_files: List[Path] = []
+    primary = holdout_dir / "so08_holdout_spsa_pbt.json"
+    if primary.exists() and primary.is_file():
+        spsa_files.append(primary)
+    for extra in sorted(holdout_dir.glob("so08_holdout_spsa_pbt_r*.json")):
+        if extra.name.endswith("_theta.json"):
+            continue
+        if extra.is_file() and extra not in spsa_files:
+            spsa_files.append(extra)
+    if not spsa_files:
+        spsa_files = [primary]
+
+    spsa_runs = [_eval_spsa_pbt_file(p) for p in spsa_files]
+
+    res_p = find_existing_file(holdout_dir, ["so08_holdout_resume_verify.json", "resume_verify.json"])
     res_d = load_json(res_p)
 
     res_checks: List[Dict[str, Any]] = []
@@ -479,8 +600,7 @@ def eval_table2_lineage(holdout_dir: Path) -> Dict[str, Any]:
         res_verdict = summarize_verdict(res_checks)
 
     return {
-        "spsa_pbt": spsa_res,
-        "control_sibling": sib_res,
+        "spsa_runs": spsa_runs,
         "resume_verify": {
             "file": res_p.name,
             "present": res_d is not None,
@@ -491,52 +611,107 @@ def eval_table2_lineage(holdout_dir: Path) -> Dict[str, Any]:
     }
 
 
-def eval_table3_cuda(holdout_dir: Path) -> Dict[str, Any]:
-    specs = [
-        ("cpu_4k", ["so08_holdout_cpu_4k.json", "cpu_4k.json"]),
-        ("cuda_4k", ["so08_holdout_cuda_4k.json", "cuda_4k.json"]),
-        ("cuda_8k", ["so08_holdout_cuda_8k.json", "cuda_8k.json"]),
-        ("cuda_16k", ["so08_holdout_cuda_16k.json", "cuda_16k.json"]),
-    ]
-    results: Dict[str, Dict[str, Any]] = {}
-    for label, cands in specs:
-        p = find_existing_file(holdout_dir, cands)
-        results[label] = eval_continuum_candidate(label, p)
+def _parse_cuda_sanitizer_txt(path: Path) -> Dict[str, Any]:
+    if not path.exists() or not path.is_file():
+        return {"file": path.name, "present": False, "verdict": "PENDING / NOT VERIFIED", "checks": [], "errors": None, "worst_max_abs_diff": None, "passed": None}
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    checks: List[Dict[str, Any]] = []
 
-    san_p = find_existing_file(holdout_dir, ["so08_holdout_compute_sanitizer.json", "compute_sanitizer.json", "so08_cuda_sanitizer.json"])
-    san_d = load_json(san_p)
-    san_checks: List[Dict[str, Any]] = []
-    if san_d is None:
-        san_status = "PENDING / NOT VERIFIED"
+    m_err = re.search(r"ERROR SUMMARY:\s*(\d+)\s*errors?", txt)
+    errs = int(m_err.group(1)) if m_err else None
+    if errs is None:
+        checks.append(check_row("ERROR SUMMARY", "NOT VERIFIED (missing)", "0 errors", None, not_verified=True))
     else:
-        errs = san_d.get("errors", san_d.get("error_count"))
-        if errs is None:
-            san_checks.append(check_row("compute-sanitizer errors", "NOT VERIFIED (missing errors field)", "0", None, not_verified=True))
-        else:
-            san_checks.append(check_row("compute-sanitizer errors", f"{errs}", "0", int(errs) == 0))
-        san_status = summarize_verdict(san_checks)
+        checks.append(check_row("ERROR SUMMARY", f"{errs} errors", "0 errors", errs == 0))
 
-    # 4k CPU vs 4k CUDA parity
-    parity_info: Dict[str, Any] = {"present": False, "verdict": "PENDING / NOT VERIFIED", "max_diff": None}
-    if results["cpu_4k"]["present"] and results["cuda_4k"]["present"]:
-        c_int = results["cpu_4k"]["arms"].get("INTACT", {})
-        g_int = results["cuda_4k"]["arms"].get("INTACT", {})
-        diffs = []
-        for k in ("cutB", "pre_shift_b1_c1", "s2_rev", "s2_a2c2", "endo_ctxA", "endo_ctxB", "transplant_nat", "routine_quiet", "hazard_speak_rate", "cont_f1"):
-            if k in c_int and k in g_int and c_int[k] is not None and g_int[k] is not None:
-                diffs.append(abs(float(c_int[k]) - float(g_int[k])))
+    m_json = re.search(r"\{.*\}", txt, re.DOTALL)
+    jdata: Optional[Dict[str, Any]] = None
+    if m_json:
+        try:
+            jdata = json.loads(m_json.group(0))
+        except json.JSONDecodeError:
+            jdata = None
+
+    worst: Optional[float] = None
+    passed: Optional[bool] = None
+    if jdata is None:
+        checks.append(check_row("embedded JSON", "NOT VERIFIED (unparseable)", "valid JSON", None, not_verified=True))
+    else:
+        checks.append(audit_commit_sha(jdata))
+        worst = jdata.get("worst_max_abs_diff")
+        passed = jdata.get("passed")
+        r_list = jdata.get("roots", [])
+        fin_ok = all(_is_finite_ok(r) is True for r in r_list) if isinstance(r_list, list) and r_list else False
+        checks.append(check_row("sanitizer roots finite", f"{fin_ok} ({len(r_list)} roots)", "all == 1", fin_ok))
+        if worst is not None and passed is not None:
+            checks.append(check_row("worst_max_abs_diff < 1e-4", f"{float(worst):.3e} (passed={passed})", "< 1e-4", bool(passed) and float(worst) < 1e-4))
+        else:
+            checks.append(check_row("worst_max_abs_diff", "missing", "< 1e-4", None, not_verified=True))
+
+    return {
+        "file": path.name,
+        "present": True,
+        "verdict": summarize_verdict(checks),
+        "checks": checks,
+        "errors": errs,
+        "worst_max_abs_diff": worst,
+        "passed": passed,
+        "data": jdata,
+    }
+
+
+def eval_table3_cuda(holdout_dir: Path) -> Dict[str, Any]:
+    runs: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for g in CUDA_GENOMES:
+        for sc in CUDA_SCALES:
+            p = holdout_dir / f"so08_holdout_cuda_{sc}_{g}.json"
+            runs[(g, sc)] = eval_continuum_candidate(f"{g}@{sc}", p)
+
+    san_p = find_existing_file(holdout_dir, ["so08_holdout_cuda_sanitizer.txt", "so08_cuda_sanitizer.txt"])
+    san_info = _parse_cuda_sanitizer_txt(san_p)
+
+    parity_metrics = ("cutB", "pre_shift_b1_c1", "s2_rev", "s2_a2c2", "endo_ctxA", "endo_ctxB", "transplant_nat", "routine_quiet", "hazard_speak_rate", "cont_f1")
+    parity_by_genome: Dict[str, Dict[str, Any]] = {}
+    all_diffs: List[float] = []
+    for g in CUDA_GENOMES:
+        cpu_p = holdout_dir / f"so08_holdout_rules_{g}.json"
+        cpu_res = eval_continuum_candidate(f"{g}@cpu_4k", cpu_p)
+        cuda_res = runs[(g, "4k")]
+        if not (cpu_res["present"] and cuda_res["present"]):
+            parity_by_genome[g] = {"present": False, "verdict": "PENDING / NOT VERIFIED", "max_diff": None}
+            continue
+        diffs: List[float] = []
+        for arm_name in CORE_ARMS_5:
+            c_arm = cpu_res["arms"].get(arm_name, {})
+            g_arm = cuda_res["arms"].get(arm_name, {})
+            for k in parity_metrics:
+                if k in c_arm and k in g_arm and c_arm[k] is not None and g_arm[k] is not None:
+                    diffs.append(abs(float(c_arm[k]) - float(g_arm[k])))
         if diffs:
             mx = max(diffs)
-            parity_info = {"present": True, "max_diff": mx, "verdict": "PASS" if mx < 1e-4 else "WARN / CHECK"}
+            all_diffs.append(mx)
+            parity_by_genome[g] = {"present": True, "max_diff": mx, "verdict": "PASS" if mx < 1e-4 else "WARN / CHECK"}
+        else:
+            parity_by_genome[g] = {"present": False, "verdict": "NOT VERIFIED", "max_diff": None}
 
-    return {"runs": results, "sanitizer": {"file": san_p.name, "present": san_d is not None, "verdict": san_status, "data": san_d}, "parity_4k": parity_info}
+    if all_diffs and len(all_diffs) == len(CUDA_GENOMES):
+        overall_mx = max(all_diffs)
+        parity_overall = {"present": True, "max_diff": overall_mx, "verdict": "PASS" if overall_mx < 1e-4 else "WARN / CHECK"}
+    else:
+        parity_overall = {"present": False, "max_diff": max(all_diffs) if all_diffs else None, "verdict": "PENDING / NOT VERIFIED"}
+
+    return {
+        "runs": runs,
+        "sanitizer": san_info,
+        "parity_by_genome": parity_by_genome,
+        "parity_4k": parity_overall,
+    }
 
 
-def eval_table4_edu(holdout_dir: Path) -> Dict[str, Any]:
-    p = find_existing_file(holdout_dir, ["so08_holdout_edu_world.json", "so08_edu_world_holdout.json", "edu_world_holdout.json"])
+def _eval_edu_single(genome: str, p: Path) -> Dict[str, Any]:
     d = load_json(p)
     if d is None:
-        return {"file": p.name, "present": False, "verdict": "PENDING / NOT VERIFIED", "checks": [], "summary": {}, "per_root": []}
+        return {"genome": genome, "file": p.name, "present": False, "verdict": "PENDING / NOT VERIFIED", "checks": [], "summary": {}, "per_root": []}
 
     checks: List[Dict[str, Any]] = [audit_commit_sha(d)]
     roots_top = d.get("roots", [])
@@ -558,10 +733,11 @@ def eval_table4_edu(holdout_dir: Path) -> Dict[str, Any]:
     fin_miss: List[str] = []
     for a in edu_arms:
         blk = summary.get(a, {})
-        if "total_teacher_calls_test" not in blk:
+        tc_key = "total_teacher_calls_test" if "total_teacher_calls_test" in blk else "teacher_calls_test_total"
+        if tc_key not in blk:
             tc_miss.append(a)
-        elif blk["total_teacher_calls_test"] != 0:
-            tc_bad.append(f"{a}={blk['total_teacher_calls_test']}")
+        elif blk[tc_key] != 0:
+            tc_bad.append(f"{a}={blk[tc_key]}")
         if "all_finite" not in blk:
             fin_miss.append(a)
         elif not blk["all_finite"]:
@@ -582,6 +758,7 @@ def eval_table4_edu(holdout_dir: Path) -> Dict[str, Any]:
         checks.append(check_row("all_finite == true", "true across all 6 arms", "true", True))
 
     return {
+        "genome": genome,
         "file": p.name,
         "present": True,
         "verdict": summarize_verdict(checks),
@@ -592,13 +769,20 @@ def eval_table4_edu(holdout_dir: Path) -> Dict[str, Any]:
     }
 
 
-def eval_table5_silent_and_qwen(holdout_dir: Path) -> Dict[str, Any]:
-    se_p = find_existing_file(holdout_dir, ["so08_holdout_silent_express.json", "so08_silent_express_holdout.json", "silent_express_holdout.json"])
-    qa_p = find_existing_file(holdout_dir, ["so08_holdout_live_async_qwen.json", "so08_live_async_qwen_holdout.json", "live_async_qwen_holdout.json"])
+def eval_table4_edu(holdout_dir: Path) -> Dict[str, Any]:
+    runs = [_eval_edu_single(g, holdout_dir / f"so08_holdout_edu_{g}.json") for g in EDU_GENOMES]
+    verdicts = [r["verdict"] for r in runs]
+    if all(v == "PASS" for v in verdicts):
+        overall = "PASS"
+    elif any("FAIL" in v for v in verdicts):
+        overall = "PARTIAL_FAIL"
+    else:
+        overall = "PENDING / NOT VERIFIED"
+    return {"runs": runs, "verdict": overall}
 
+
+def _eval_silent_single(genome: str, se_p: Path) -> Dict[str, Any]:
     se_d = load_json(se_p)
-    qa_d = load_json(qa_p)
-
     se_checks: List[Dict[str, Any]] = []
     if se_d is None:
         se_verdict = "PENDING / NOT VERIFIED"
@@ -620,7 +804,11 @@ def eval_table5_silent_and_qwen(holdout_dir: Path) -> Dict[str, Any]:
         lbl_ok = sa.get("label_source") == "independent_world_truth" and sa.get("root_overlap_count") == 0
         se_checks.append(check_row("world_truth labels & 0 overlap", f"src={sa.get('label_source')}, overlap={sa.get('root_overlap_count')}", "independent_world_truth & 0", lbl_ok))
         se_verdict = summarize_verdict(se_checks)
+    return {"genome": genome, "file": se_p.name, "present": se_d is not None, "verdict": se_verdict, "data": se_d, "checks": se_checks}
 
+
+def _eval_live_async_single(genome: str, qa_p: Path) -> Dict[str, Any]:
+    qa_d = load_json(qa_p)
     qa_checks: List[Dict[str, Any]] = []
     if qa_d is None:
         qa_verdict = "PENDING / NOT VERIFIED"
@@ -634,10 +822,15 @@ def eval_table5_silent_and_qwen(holdout_dir: Path) -> Dict[str, Any]:
         else:
             qa_checks.append(check_row("idle_sw_quiet == 0", "NOT VERIFIED (missing)", "0", None, not_verified=True))
         qa_verdict = summarize_verdict(qa_checks)
+    return {"genome": genome, "file": qa_p.name, "present": qa_d is not None, "verdict": qa_verdict, "data": qa_d, "checks": qa_checks}
 
+
+def eval_table5_silent_and_qwen(holdout_dir: Path) -> Dict[str, Any]:
+    silent_runs = [_eval_silent_single(g, holdout_dir / f"so08_holdout_silent_{g}.json") for g in SILENT_GENOMES]
+    live_async_runs = [_eval_live_async_single(g, holdout_dir / f"so08_holdout_live_async_trained_{g}.json") for g in LIVE_ASYNC_GENOMES]
     return {
-        "silent_express": {"file": se_p.name, "present": se_d is not None, "verdict": se_verdict, "data": se_d, "checks": se_checks},
-        "live_async_qwen": {"file": qa_p.name, "present": qa_d is not None, "verdict": qa_verdict, "data": qa_d, "checks": qa_checks},
+        "silent_runs": silent_runs,
+        "live_async_runs": live_async_runs,
     }
 
 
@@ -737,6 +930,7 @@ def check_freeze_integrity() -> Dict[str, Any]:
 
 
 def generate_manifest(out_manifest: Path, holdout_dir: Path) -> Path:
+    holdout_dir = holdout_dir.resolve()
     patterns = [
         "SO08_*.md",
         "so08_*.py",
@@ -746,7 +940,8 @@ def generate_manifest(out_manifest: Path, holdout_dir: Path) -> Path:
     for pat in patterns:
         files.extend(sorted(ROOT.glob(pat)))
     if holdout_dir.exists():
-        files.extend(sorted(holdout_dir.glob("*.json")))
+        for ext in ("*.json", "*.txt", "*.jsonl"):
+            files.extend(sorted(holdout_dir.glob(ext)))
         md_file = holdout_dir / "so08_tables_generated.md"
         if md_file.exists():
             files.append(md_file)
@@ -754,9 +949,10 @@ def generate_manifest(out_manifest: Path, holdout_dir: Path) -> Path:
     seen = set()
     unique_files: List[Path] = []
     for f in sorted(files):
-        if f.is_file() and f not in seen:
-            seen.add(f)
-            unique_files.append(f)
+        f_res = f.resolve()
+        if f_res.is_file() and f_res not in seen:
+            seen.add(f_res)
+            unique_files.append(f_res)
 
     try:
         head_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -833,30 +1029,37 @@ def _render_table1(t1_results: List[Dict[str, Any]]) -> List[str]:
 
 def _render_table2(t2: Dict[str, Any]) -> List[str]:
     md: List[str] = [
-        "## Table 2: Persistent Online Lineage (`spsa_pbt` vs Unmodified Disk-Forked Control Sibling) & Disk Resume Parity",
+        "## Table 2: Persistent Online Lineage (`spsa_pbt` vs Unmodified Control Sibling) & Disk Resume Parity",
         "",
-        "| Lineage / Check | File | Verdict | `INTACT cutB` | `s2_rev` | `s2_a2c2` | `endo_ctxA` / `endo_ctxB` | `transplant_nat` | `quiet` | `cont_f1` |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Root | File | Verdict | `evo_score` | `ctrl_score` | `delta` | Branch | `cutB` | `s2_rev` | `s2_a2c2` | `endo_ctxA` / `endo_ctxB` | `transplant_nat` | `quiet` | `cont_f1` |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    for key in ("spsa_pbt", "control_sibling"):
-        r = t2[key]
+    for r in t2["spsa_runs"]:
         if not r["present"]:
-            md.append(f"| **{key}** | `{r['file']}` | **PENDING / NOT VERIFIED** | — | — | — | — | — | — | — |")
-        else:
-            a = r["arms"].get("INTACT", {})
-            jp, jt = endo_joint_count(a, thresh=0.0)
+            md.append(f"| — | `{r['file']}` | **PENDING / NOT VERIFIED** | — | — | — | — | — | — | — | — | — | — | — |")
+            continue
+        root_s = f"`{r['root']}`"
+        file_s = f"`{r['file']}`"
+        verd_s = f"**{r['verdict']}**"
+        evo_sc = fmt_num(r["evo_score"])
+        ctrl_sc = fmt_num(r["ctrl_score"])
+        delta_s = fmt_num(r["delta"], signed=True)
+        for idx, (bname, bobj) in enumerate((("evo_final", r["evo_final"]), ("ctrl_final", r["ctrl_final"]))):
             md.append(
-                f"| **{key}** | `{r['file']}` | **{r['verdict']}** | "
-                f"{fmt_num(a.get('cutB'), signed=True)} | {fmt_num(a.get('s2_rev'), signed=True)} | "
-                f"{fmt_num(a.get('s2_a2c2'))} | {fmt_num(a.get('endo_ctxA'), signed=True)} / {fmt_num(a.get('endo_ctxB'), signed=True)} ({jp}/{jt}) | "
-                f"{fmt_num(a.get('transplant_nat'), signed=True)} | {fmt_num(a.get('routine_quiet'))} | {fmt_num(a.get('cont_f1'))} |"
+                f"| {root_s if idx == 0 else ''} | {file_s if idx == 0 else ''} | {verd_s if idx == 0 else ''} | "
+                f"{evo_sc if idx == 0 else ''} | {ctrl_sc if idx == 0 else ''} | {delta_s if idx == 0 else ''} | "
+                f"`{bname}` | {fmt_num(bobj.get('cutB'), signed=True)} | {fmt_num(bobj.get('s2_rev'), signed=True)} | "
+                f"{fmt_num(bobj.get('s2_a2c2'))} | {fmt_num(bobj.get('endo_ctxA'), signed=True)} / {fmt_num(bobj.get('endo_ctxB'), signed=True)} | "
+                f"{fmt_num(bobj.get('transplant_nat'), signed=True)} | {fmt_num(bobj.get('routine_quiet'))} | {fmt_num(bobj.get('cont_f1'))} |"
             )
     rv = t2["resume_verify"]
     if not rv["present"]:
         md.append(f"\n- **Verified Disk Resume Parity (`{rv['file']}`):** **PENDING / NOT VERIFIED**")
     else:
         worst = rv["data"].get("worst_max_abs_diff")
-        md.append(f"\n- **Verified Disk Resume Parity (`{rv['file']}`):** **{rv['verdict']}** (`worst_max_abs_diff = {worst}`)")
+        passed = rv["data"].get("passed")
+        r_ids = [x.get("root") for x in rv["data"].get("roots", []) if isinstance(x, dict)]
+        md.append(f"\n- **Verified Disk Resume Parity (`{rv['file']}`):** **{rv['verdict']}** (roots={r_ids}, `worst_max_abs_diff = {worst}`, `passed = {passed}`)")
     md.append("")
     return md
 
@@ -865,87 +1068,113 @@ def _render_table3(t3: Dict[str, Any]) -> List[str]:
     md: List[str] = [
         "## Table 3: Zero-Shot Cross-Scale CUDA Generalization (RTX 4050 + `compute-sanitizer`)",
         "",
-        "| Scale / Check | File | Verdict | `INTACT cutB` | `s2_rev` | `s2_a2c2` | `endo_ctxA` / `endo_ctxB` | `transplant_nat` | `quiet` | `cont_f1` |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Genome | Scale | File | Verdict | `INTACT cutB` | `s2_rev` | `s2_a2c2` | `endo_ctxA` / `endo_ctxB` (`joint>0`) | `transplant_nat` | `quiet` | `cont_f1` | `4k CPU vs CUDA max_diff` |",
+        "| :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    for lbl in ("cpu_4k", "cuda_4k", "cuda_8k", "cuda_16k"):
-        r = t3["runs"][lbl]
-        if not r["present"]:
-            md.append(f"| **{lbl}** | `{r['file']}` | **PENDING / NOT VERIFIED** | — | — | — | — | — | — | — |")
-        else:
-            a = r["arms"].get("INTACT", {})
-            md.append(
-                f"| **{lbl}** | `{r['file']}` | **{r['verdict']}** | "
-                f"{fmt_num(a.get('cutB'), signed=True)} | {fmt_num(a.get('s2_rev'), signed=True)} | "
-                f"{fmt_num(a.get('s2_a2c2'))} | {fmt_num(a.get('endo_ctxA'), signed=True)} / {fmt_num(a.get('endo_ctxB'), signed=True)} | "
-                f"{fmt_num(a.get('transplant_nat'), signed=True)} | {fmt_num(a.get('routine_quiet'))} | {fmt_num(a.get('cont_f1'))} |"
-            )
+    for g in CUDA_GENOMES:
+        p_info = t3["parity_by_genome"].get(g, {})
+        p_str = f"{p_info['verdict']} ({p_info['max_diff']:.3e})" if p_info.get("present") else p_info.get("verdict", "PENDING")
+        for idx, sc in enumerate(CUDA_SCALES):
+            r = t3["runs"][(g, sc)]
+            p_col = p_str if sc == "4k" else "—"
+            if not r["present"]:
+                md.append(f"| **{g if idx == 0 else ''}** | `{sc}` | `{r['file']}` | **PENDING / NOT VERIFIED** | — | — | — | — | — | — | — | {p_col} |")
+            else:
+                a = r["arms"].get("INTACT", {})
+                jp, jt = endo_joint_count(a, thresh=0.0)
+                md.append(
+                    f"| **{g if idx == 0 else ''}** | `{sc}` | `{r['file']}` | **{r['verdict']}** | "
+                    f"{fmt_num(a.get('cutB'), signed=True)} | {fmt_num(a.get('s2_rev'), signed=True)} | "
+                    f"{fmt_num(a.get('s2_a2c2'))} | {fmt_num(a.get('endo_ctxA'), signed=True)} / {fmt_num(a.get('endo_ctxB'), signed=True)} ({jp}/{jt}) | "
+                    f"{fmt_num(a.get('transplant_nat'), signed=True)} | {fmt_num(a.get('routine_quiet'))} | {fmt_num(a.get('cont_f1'))} | {p_col} |"
+                )
     p4 = t3["parity_4k"]
     san = t3["sanitizer"]
     md.append("")
-    md.append(f"- **4k CPU vs 4k CUDA Parity:** **{p4['verdict']}** (max_abs_diff={p4['max_diff'] if p4['present'] else 'N/A'})")
-    md.append(f"- **CUDA `compute-sanitizer` (`{san['file']}`):** **{san['verdict']}**")
+    md.append(f"- **4k CPU vs 4k CUDA Behavioral Parity (all 5 genomes, all 5 arms):** **{p4['verdict']}** (`max_abs_diff = {p4['max_diff']:.3e}`)" if p4["present"] else f"- **4k CPU vs 4k CUDA Behavioral Parity:** **{p4['verdict']}**")
+    if san["present"]:
+        md.append(f"- **CUDA `compute-sanitizer` (`{san['file']}`):** **{san['verdict']}** (`ERROR SUMMARY: {san['errors']} errors`, `worst_max_abs_diff = {san['worst_max_abs_diff']}`, `passed = {san['passed']}`)")
+    else:
+        md.append(f"- **CUDA `compute-sanitizer` (`{san['file']}`):** **{san['verdict']}**")
     md.append("")
     return md
 
 
 def _render_table4(t4: Dict[str, Any]) -> List[str]:
     md: List[str] = [
-        f"## Table 4: Track 3 Adaptive Education & Post-Withdrawal Generalization (`{t4['file']}` — **{t4['verdict']}**)",
+        f"## Table 4: Track 3 Adaptive Education & Post-Withdrawal Generalization (`108001..108008` — **{t4['verdict']}**)",
         "",
-        "| Arm | `edu_retention_acc` | `post_new_acc` | `post_new_adapt_delta` | `wrong_prior_correction_acc` | `teacher_calls_test` | `all_finite` |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Genome | Verdict | Arm | `edu_retention_acc` | `post_new_acc` | `post_2hop_acc` | `post_rev_acc` | `wrong_prior_corr_acc` | `teacher_calls_test` | `all_finite` |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    if not t4["present"]:
-        md.append("| *(awaiting holdout run)* | PENDING | PENDING | PENDING | PENDING | NOT VERIFIED | NOT VERIFIED |")
-    else:
-        for arm in ("EDU_TSCL", "EDU_FIXED", "EDU_RANDOM", "EDU_SHUFFLED_FB", "TEACHER_FREE", "PASSIVE_STORE"):
-            b = t4["summary"].get(arm, {})
+    for r in t4["runs"]:
+        if not r["present"]:
+            md.append(f"| **{r['genome']}** (`{r['file']}`) | **PENDING / NOT VERIFIED** | — | — | — | — | — | — | — | — |")
+            continue
+        for idx, arm in enumerate(("EDU_TSCL", "EDU_FIXED", "EDU_RANDOM", "EDU_SHUFFLED_FB", "TEACHER_FREE", "PASSIVE_STORE")):
+            b = r["summary"].get(arm, {})
             post_new = b.get("post_new_acc_mean", b.get("post_withdrawal_new_post_acc_mean"))
-            delta = b.get("post_new_adapt_delta_mean", b.get("post_withdrawal_adapt_delta_mean"))
+            tc = b.get("total_teacher_calls_test", b.get("teacher_calls_test_total", "NOT VERIFIED"))
             md.append(
-                f"| `{arm}` | {fmt_num(b.get('edu_retention_acc_mean'))} | {fmt_num(post_new)} | "
-                f"{fmt_num(delta, signed=True)} | {fmt_num(b.get('wrong_prior_correction_acc_mean'))} | "
-                f"{b.get('total_teacher_calls_test', 'NOT VERIFIED')} | {b.get('all_finite', 'NOT VERIFIED')} |"
+                f"| **{r['genome'] if idx == 0 else ''}** | **{r['verdict'] if idx == 0 else ''}** | `{arm}` | "
+                f"{fmt_num(b.get('edu_retention_acc_mean'))} | {fmt_num(post_new)} | "
+                f"{fmt_num(b.get('post_2hop_acc_mean'))} | {fmt_num(b.get('post_rev_acc_mean'))} | "
+                f"{fmt_num(b.get('wrong_prior_correction_acc_mean'))} | {tc} | {b.get('all_finite', 'NOT VERIFIED')} |"
             )
     md.append("")
     return md
 
 
 def _render_table5(t5: Dict[str, Any]) -> List[str]:
-    se = t5["silent_express"]
-    qa = t5["live_async_qwen"]
     md: List[str] = [
-        f"## Table 5: Track 4 Honest Silent Expression (`{se['file']}` — **{se['verdict']}**) & Live Async Frozen `Qwen3-0.6B` L22 (`{qa['file']}` — **{qa['verdict']}**)",
+        "## Table 5: Track 4 Honest Silent Expression & Live Async Frozen `Qwen3-0.6B` L22",
         "",
-        "| Source / Arm | `overall_exact_acc` | `alert_exact_acc` | `quiet_abstention_rate` | `quiet_fa_rate` | Notes / Audit |",
-        "| :--- | :---: | :---: | :---: | :---: | :--- |",
+        "### 5a. Silent Expression (`108001..108004 -> 108005..108008`)",
+        "",
+        "| Genome | Verdict | `torch_isfinite` | Source / Arm | `overall_exact_acc` | `alert_exact_acc` | `quiet_abstention_rate` | `quiet_fa_rate` | Notes / `PAIRED_SWAP` |",
+        "| :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :--- |",
     ]
-    if not se["present"]:
-        md.append("| *(Silent Express awaiting holdout run)* | PENDING | PENDING | PENDING | PENDING | `108001..108004 -> 108005..108008` |")
-    else:
-        d = se["data"]
+    for r in t5["silent_runs"]:
+        if not r["present"]:
+            md.append(f"| **{r['genome']}** (`{r['file']}`) | **PENDING / NOT VERIFIED** | — | — | — | — | — | — | — |")
+            continue
+        d = r["data"]
+        fin_s = f"{d.get('torch_isfinite', 'N/A')}"
+        rows: List[Tuple[str, Dict[str, Any], str]] = []
         for src, blk in list(d.get("baselines", {}).items()) + list(d.get("arms", {}).items()):
+            rows.append((src, blk, f"`n_total={blk.get('n_total', 'N/A')}`"))
+        for idx, (src, blk, note) in enumerate(rows):
             md.append(
-                f"| `{src}` | {fmt_num(blk.get('overall_exact_acc'))} | {fmt_num(blk.get('alert_exact_acc'))} | "
-                f"{fmt_num(blk.get('quiet_abstention_rate'))} | {fmt_num(blk.get('quiet_fa_rate'))} | `n_total={blk.get('n_total', 'N/A')}` |"
+                f"| **{r['genome'] if idx == 0 else ''}** | **{r['verdict'] if idx == 0 else ''}** | {fin_s if idx == 0 else ''} | "
+                f"`{src}` | {fmt_num(blk.get('overall_exact_acc'))} | {fmt_num(blk.get('alert_exact_acc'))} | "
+                f"{fmt_num(blk.get('quiet_abstention_rate'))} | {fmt_num(blk.get('quiet_fa_rate'))} | {note} |"
             )
         ps = d.get("PAIRED_SWAP")
         if isinstance(ps, dict):
-            md.append(f"| `PAIRED_SWAP` | {fmt_num(ps.get('paired_swap_both'))} | orig={fmt_num(ps.get('orig_exact_acc'))} | donor={fmt_num(ps.get('donor_match'))} | — | `n_pairs={ps.get('n_pairs', 'N/A')}` |")
-
-    md.append("")
-    if not qa["present"]:
-        md.append("- **Live Async Frozen `Qwen3-0.6B` L22:** **PENDING / NOT VERIFIED**")
-    else:
-        arms = qa["data"].get("arms", {})
-        for aname in ("INTACT", "SHUFFLED_STATE"):
-            a = arms.get(aname, {})
             md.append(
-                f"- **Live Async Qwen `{aname}`:** `exact_acc={fmt_num(a.get('exact_acc'))}`, "
-                f"`abstention_rate={fmt_num(a.get('abstention_rate'))}`, "
-                f"`max_ticks_elapsed={a.get('max_ticks_elapsed_during_gen', 'N/A')}`, "
-                f"`idle_sw={a.get('idle_sw', 'NOT VERIFIED')}`, `torch_isfinite={a.get('torch_isfinite', 'NOT VERIFIED')}`"
+                f"| | | | `PAIRED_SWAP` | `paired_swap_both={fmt_num(ps.get('paired_swap_both'))}` | "
+                f"`orig={fmt_num(ps.get('orig_exact_acc'))}` | `donor_match={fmt_num(ps.get('donor_match'))}` | — | `n_pairs={ps.get('n_pairs', 'N/A')}` |"
+            )
+
+    md.extend([
+        "",
+        "### 5b. Live Async Frozen `Qwen3-0.6B` L22 (Trained Adapter, Uncued Live Stepping)",
+        "",
+        "| Genome | File | Verdict | Arm | `exact_acc` | `abstention_rate` | `idle_sw` | `torch_isfinite` | `max_ticks_elapsed` |",
+        "| :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+    ])
+    for r in t5["live_async_runs"]:
+        if not r["present"]:
+            md.append(f"| **{r['genome']}** | `{r['file']}` | **PENDING / NOT VERIFIED** | — | — | — | — | — | — |")
+            continue
+        arms = r["data"].get("arms", {})
+        arm_names = [a for a in ("INTACT", "SHUFFLED_STATE", "DECODER_ONLY", "QUIET_ROUTINE") if a in arms]
+        for idx, aname in enumerate(arm_names):
+            a = arms[aname]
+            md.append(
+                f"| **{r['genome'] if idx == 0 else ''}** | `{r['file'] if idx == 0 else ''}` | **{r['verdict'] if idx == 0 else ''}** | "
+                f"`{aname}` | {fmt_num(a.get('exact_acc'))} | {fmt_num(a.get('abstention_rate'))} | "
+                f"{a.get('idle_sw', 'NOT VERIFIED')} | {a.get('torch_isfinite', 'NOT VERIFIED')} | {a.get('max_ticks_elapsed_during_gen', 'N/A')} |"
             )
     md.append("")
     return md
@@ -982,7 +1211,7 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Run all audits without writing markdown or manifest files")
     args = parser.parse_args()
 
-    holdout_dir: Path = args.holdout_dir
+    holdout_dir: Path = args.holdout_dir.resolve()
     out_md: Path = args.out_md or (holdout_dir / "so08_tables_generated.md")
 
     freeze = check_freeze_integrity()
@@ -1014,21 +1243,27 @@ def main() -> None:
         print(f"[DRY-RUN] Holdout dir: {holdout_dir} (exists={holdout_dir.exists()})")
         for r in t1:
             print(f"  Table 1 {r['name']:24s}: {r['verdict']}")
-        print(f"  Table 2 spsa_pbt                : {t2['spsa_pbt']['verdict']}")
-        print(f"  Table 2 control_sibling         : {t2['control_sibling']['verdict']}")
+        for r in t2["spsa_runs"]:
+            print(f"  Table 2 {r['file']:24s}: {r['verdict']}")
         print(f"  Table 2 resume_verify           : {t2['resume_verify']['verdict']}")
+        for g in CUDA_GENOMES:
+            for sc in CUDA_SCALES:
+                print(f"  Table 3 {g}@{sc:4s}         : {t3['runs'][(g, sc)]['verdict']}")
         print(f"  Table 3 parity_4k               : {t3['parity_4k']['verdict']}")
         print(f"  Table 3 sanitizer               : {t3['sanitizer']['verdict']}")
-        print(f"  Table 4 edu_world               : {t4['verdict']}")
-        print(f"  Table 5 silent_express          : {t5['silent_express']['verdict']}")
-        print(f"  Table 5 live_async_qwen         : {t5['live_async_qwen']['verdict']}")
+        for r in t4["runs"]:
+            print(f"  Table 4 edu_{r['genome']:20s}: {r['verdict']}")
+        for r in t5["silent_runs"]:
+            print(f"  Table 5 silent_{r['genome']:17s}: {r['verdict']}")
+        for r in t5["live_async_runs"]:
+            print(f"  Table 5 live_{r['genome']:19s}: {r['verdict']}")
         print(f"  Table 6 telemetry               : samples={telem['telemetry_samples']}, ledger={telem['ledger_events']}, spend=${telem['cloud_spend_usd']:.2f}")
     else:
         out_md.parent.mkdir(parents=True, exist_ok=True)
         out_md.write_text("\n".join(md), encoding="utf-8")
         print(f"Wrote {out_md}")
         if args.write_manifest is not None:
-            m_path = args.write_manifest if args.write_manifest.is_absolute() else (ROOT / args.write_manifest)
+            m_path = args.write_manifest.resolve()
             generate_manifest(m_path, holdout_dir)
             print(f"Wrote {m_path}")
 
