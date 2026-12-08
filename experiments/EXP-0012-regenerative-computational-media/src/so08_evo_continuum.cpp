@@ -1405,7 +1405,7 @@ static ArmMetrics evaluate_arm(const Medium& base, ArmType arm, const std::strin
                     ofs << "{\"root\":" << base.root
                         << ",\"episode\":" << cls
                         << ",\"tick\":" << t
-                        << ",\"label\":\"" << labels[cls] << "\""
+                        << ",\"world_truth\":\"" << labels[cls] << "\""
                         << ",\"poolg_choice\":" << md.poolg.last_choice
                         << ",\"idle_sw\":" << md.sensory_writes
                         << ",\"features\":[";
