@@ -1,20 +1,33 @@
 # SO-11 Handoff — Evidence-Driven Next-Stage Opportunities
 
-- **From:** EXP-0012 SO-10 (`experiment/exp-0012-so10-continuing-life`, Epochs 1–59 Complete; closed 12:59 PST at coordinator quota boundary)
-- **Frozen Evidence Preserved:**
-  - Epochs 1–6 (`bb3c44f..eca8ace`, `110001..110616`, 27 sealed JSONs): `runs/so10_epoch_1_holdout/` .. `runs/so10_epoch_6_holdout/`
-  - Epochs 7–59 (`6b6ad68..474a16a`, `110701..115916`, 53 sealed JSONs): `runs/so10_epoch_7_holdout/` .. `runs/so10_epoch_59_holdout/`
-- **Suggested Fresh Seed Ranges for SO-11:** Discovery `19901..19999`, Sealed Holdouts `116001..116016+`.
+- **From:** EXP-0012 SO-10 (`experiment/exp-0012-so10-continuing-life`, Epochs 1–59; `T0 = 08:13 PST`, original cutoff `14:13 PST`, owner-authorized 4h extension at `12:18 PST` [`16:18 PST` cutoff] unused after `12:59 PST` due to coordinator quota boundary [`15%` remaining on `gemini-4-neon-medium`]; actual push `13:03 PST`; `$0.00` cloud spend).
+- **Governance & Clarification Links:** [Owner Clarification PR #67](https://github.com/olostan/SynapticContinuum/pull/67) · [Owner Comment #7526620429](https://github.com/olostan/SynapticContinuum/pull/67#issuecomment-7526620429) · [PI Interim Review #7524079613](https://github.com/olostan/SynapticContinuum/pull/66#issuecomment-7524079613) · [PI Scope Review #7526207343](https://github.com/olostan/SynapticContinuum/pull/66#issuecomment-7526207343) · [PI Final Review #7533928053](https://github.com/olostan/SynapticContinuum/pull/66#issuecomment-7533928053).
+- **Frozen & Snapshot Evidence Preserved (`83` Committed Sealed JSONs under `runs/so10_epoch_*`):**
+  - **Epochs 1–6 (`bb3c44f..eca8ace`, `110001..110616`):** Genuine pre-run prospective freezes (`27` holdout/ckpt JSONs + `3` E4/E5 discovery JSONs): `runs/so10_epoch_1_holdout/` .. `runs/so10_epoch_6_holdout/`
+  - **Epochs 7–59 (`6b6ad68..474a16a`, `110701..115916`; smoke roots `21<EE>01..21<EE>04`):** Reproducible historical result snapshots / fresh-root exploratory evaluations with unverified prospective pre-run freeze (`53` holdout JSONs): `runs/so10_epoch_7_holdout/` .. `runs/so10_epoch_59_holdout/`
+- **Suggested Fresh Seed Ranges for SO-11:** Discovery `19901..19999` (or `216001+`), Sealed Holdouts `116001..116016+`.
 
-## 1. What SO-10 Enabled (Zero Spin)
-- **G1 (`PROVISIONAL PASS` within C++20 scope):** Byte-exact multi-root OS checkpoint/resume across M5, Lenobox, and Gamian (`32/32` in E4A, `0.0` diff in E18/E34/E40, `t=25k` in E49, Day-3 `t=1750` in E55) and bounded `T=50,000`-tick SOC operation (`E49`, `0.0%` seizure). CUDA parity remains open.
-- **G2 (`PASS` within simulated/continuous worlds):** `DUAL_STREAM_SC_v4_FULL` (`E40`, `COMP=0.8478`, `RWD=+117.53`), DG-whitened active-dendrite `CEF` (`E32`, `0.9141` at $\rho=0.40$, `0.8867` clustered), repulsive 2D cognitive maps (`E33`, `+9.57`), unsolicited broadcasts (`E47`, `F1=0.7973`), silent dialogue (`E52`, `15/16`), VTE mental rehearsal (`E57`, `100%` Trial-1 cliff avoidance), and silent analogical abstraction (`E59`, `96.88%`).
-- **G3 (`PROVISIONAL PASS` on 64x64 pixel-CLIP CIFAR-10 & CIFAR-100):** `UNIFIED_PC_FIELD` (`E6`), IT-cortex 3-hop insight (`E24`), active foveal saccades (`E27`), CIFAR-100 20-superclass OOD (`E35`), and 15-day 30-individual visual autobiography (`E58`, `DiscF1_30=0.9730`, `FP=0%`). Raw streaming video/audio remains open.
-- **G4 (`PARTIAL / SCOPED PASS`):** `INFER_BEFORE_UNLOCK` (`E21`, `0.9982`), native relational packets (`E4B`, `PKT_AC=1.000`, `WD_RET=0.969-1.000`), 5-gen culture (`E20`), and Day-3 episodic updates (`E58`, `0.9115`).
-- **G5 (`SCOPED PRECURSOR / OPEN`):** Unsolicited broadcasts (`E47`), silent dialogue (`E52`), and live introspection (`E55`, `100%` decode, `+19.50` util) in simulation; bounded real-domain external expression/tool adapter remains open.
+## 1. Synchronized Gate Baseline (`ROADMAP.md` & `SO10_REPORT.md`)
+> **Non-Pooling Rule:** `E40` (`DUAL_STREAM_SC_v4_FULL`) is **NOT** the same implementation as `E41/E47/E49/E58/E59`. SO-10 did not yet combine these separate per-epoch C++ harnesses into one persistent reusable medium.
 
-## 2. Recommended Next Investments for SO-11
-1. **Bounded Real-World Expression & Tool Adapter (Closing G5):** Connect `DUAL_STREAM_SC_v4` + SOC global-workspace broadcast gating (`E47`/`E55`) to a real sandboxed external expression/action interface (e.g., local file/code/user-message port) with causal ablation controls.
-2. **Stage-B Open-Weight LLM Teacher Bridge (`I19`):** Test nonlinguistic anchor-relative relational packets (`E4B`) against a real frozen 4B/8B model on Gamian RTX 4050.
-3. **Targeted Neurogenesis & Structural Plasticity Routing (`E51/E53` Follow-Up):** Solve the fixed-sheet plasticity trade-off (`E51`) and neurogenesis weight-dilution null (`E53`) via surprise-gated neurogenic allocation rather than uniform dilution.
-4. **Raw Streaming Perception (`G3` Full):** Move beyond pre-extracted `64x64` CLIP frames to live temporal video/audio streams.
+- **G1 (`PROVISIONAL`, C++20/C++17 scope):** `UNIFIED_PC_FIELD` (`95c36b6`), `DUAL_STREAM_SC_v4` (`b775046`), `SOC_MORPH_50K` (`565f5b6`): `8/8` PC & `8/8` HFC OS ckpt per run across 4 E4A JSONs (`32` PC + `32` HFC checks), `t=800`/`t=25k`/`t=1750` OS ckpts, `T=50k` bounded run (`E49`). Gaps: CUDA parity, longer mixed histories, full 59-epoch clean-checkout reproduction.
+- **G2 (`SCOPED / PROVISIONAL`, simulated/continuous worlds):** Highest-mean `DUAL_STREAM_SC_v4_FULL` (`E40`, `COMP=0.8478`, `RWD=+117.53`), `UNIFIED_PC_FIELD` (`E4A/E5`), `CEF_DG_WHITENED_META` (`E32` clustered `0.8867`), `CEF_REPULSIVE_COGMAP` (`E33`), `GW_UNSOLICITED_CEF` (`E47`), `VTE_CRITICAL_CEF` (`E57`), `SILENT_ANALOGY_CEF` (`E59`, `0.9688` signed transfer). Gaps: unifying into one persistent reusable medium, longer mixed histories, causal interventions, strong alternative baselines, fixed-sheet scaling (`E51/E53`).
+- **G3 (`PROVISIONAL`, cached `64x64` pixel-CLIP):** `UNIFIED_PC_FIELD` (`E6`), `IT_CEF` (`E24`), `ACTIVE_FOVEAL_IT` (`E27`), `CEF_IT_DG_MULTISEG` (`E35`), `AUTOBIO_15DAY_D1024` (`E58`, `TP_30=0.9479`, custom `DiscF1_30=0.9730`, single-exemplar eval). Gaps: raw streaming video/audio, multi-view/multi-photo entity identity.
+- **G4 (`PARTIAL`):** `INFER_BEFORE_UNLOCK` (`E21`), `E4B` native packets (mixed Gamian margin `+0.355` vs `+0.405`), `E20` 5-gen culture, `E58` Day-3 update (`0.9115`). Gaps: real open-weight LLM teacher bridge (`I19` Stage B), strong alternative baselines.
+- **G5 (`OPEN`, promising native packet precursor):** `GW_UNSOLICITED_CEF` (`E47`), `SILENT_DIALOGUE` (`E52`), `VIS_INNER_LIFE` (`E55`) in simulation; bounded real-domain external adapter with causal & permission controls remains open.
+- **G6 (`NOT ASSESSED`):** `E49/E55/E58` provide scoped precursors only.
+
+## 2. Preserved Experimental Negatives & Scope Limits (Do Not Erase)
+- **E19:** Reverse ripples alone without IT-cortex expansion failed 3-hop visual insight (`0.5208` vs forward `0.5964`).
+- **E25 / E33:** Positive value-wave diffusion caused a ghost-attractor reversal trap (`0.3497` vs `2.1547`), cured by repulsive wavefronts (`E33`).
+- **E30 / E32:** Unwhitened `CEF` collapsed at $\rho \ge 0.40$; in `E32`, **simpler `CEF_MEAN_SUB_ONLY` beat `CEF_DG_WHITENED_META` on the isotropic sweep** (`0.9753..0.7773` vs `0.9622..0.7148`), while DG won clustered zero-mean (`0.8867` vs `0.6875`) with dead-neuron fraction `0.069–0.147`.
+- **E40:** `DUAL_STREAM_SC_v4_FULL` had highest mean composite/reward, NOT universal superiority (`UNIFIED_PC` led `HARVEST_ACC` `0.7645` vs `0.5866`; `ONLINE_MLP_EWC` led `SILENT_2HOP_ACC` `0.90625` vs `0.78125`, `REV_Z0` `0.7005` vs `0.6589`, `CANARY` `0.9375` vs `0.9119`).
+- **E51 / E53:** Spine consolidation suppressed late Era-3 plasticity (`0.0736` vs `0.3492`); adult neurogenesis was an honest null (`0.0733` vs static `0.0771`).
+- **E54 / E47 / E59 / E58:** `E54` `SOC_SELF_TUNED` (`0.2266`) trailed fixed `GAIN_1.00` (`0.5547`); `E47` `98.125%` conditional introspection was identical across all 5 arms (including frozen & never-emit); `E59` `9.76x` ratio is not proof of separation (frozen control `11.31x`); `E58` `DiscF1_30` is a custom score (ignoring misassigned known IDs in precision) on single-exemplar-per-individual tests.
+- **E4A–E6:** `E4A/E5` forced cyclic movement & unused twin clamp (`ExplicitGraphUnified::check_finite_runtime()` literal `true` at `so10_e4_integrated_life.cpp:1162`); `E4B` mixed reliable-port margin & residual `W_prov`; `E6` scheduled rest & separate harness.
+
+## 3. Main Scientific Direction for SO-11 (Per PR #67 / #7526620429)
+SO-11 is **NOT** "adding an LLM decoder to an already solved mind." The primary scientific opportunity is to build and test **one persistent reusable medium where native activity during silence produces meaningful, history-dependent changes and evolving significance/organization, optional expression, and future experience**:
+1. **Unified Persistent Reusable Medium:** Integrate `E40`-style dual-stream ecology with silent-phase reorganization (`E41–E59`) in **one** implementation (no per-epoch specialist silos), tested over longer mixed histories with causal interventions and against the **simplest credible alternatives** (e.g., mean-subtraction baselines, `ONLINE_MLP_EWC`, `UNIFIED_PC`, and fixed task policies) to distinguish **organic endogenous modulation** from fixed task policies.
+2. **Targeted Plasticity & Scaling Beyond Fixed Sheets (`E51/E53` Follow-Up):** Solve the stability–plasticity trade-off without weight-dilution collapse.
+3. **Optional External Organs (Not Required Next Assignments):** External LLM, vision, speech, or motor models are optional organs/adapters (e.g., `I19` Stage-B teacher packets or a sandboxed G5 expression port), only to be attached where causal ablations prove the medium itself drives content and initiative.

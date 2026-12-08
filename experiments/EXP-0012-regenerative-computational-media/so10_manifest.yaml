@@ -6,13 +6,28 @@ branch: experiment/exp-0012-so10-continuing-life
 clock:
   t0_utc: "2026-12-08T16:13:00Z"
   t0_local: "2026-12-08T08:13:00-08:00"
-  cutoff_utc: "2026-12-08T22:13:00Z"
-  envelope_minutes: 360
+  original_cutoff_utc: "2026-12-08T22:13:00Z"
+  original_cutoff_local: "2026-12-08T14:13:00-08:00"
+  original_envelope_minutes: 360
+  extension_authorized_local: "2026-12-08T12:18:00-08:00"
+  extended_cutoff_utc: "2026-12-09T00:18:00Z"
+  extended_cutoff_local: "2026-12-08T16:18:00-08:00"
+  extension_used_after_1259: false
+  heavy_work_stop_utc: "2026-12-08T20:59:00Z"
+  heavy_work_stop_local: "2026-12-08T12:59:00-08:00"
+  actual_push_utc: "2026-12-08T21:03:00Z"
+  actual_push_local: "2026-12-08T13:03:00-08:00"
+  closeout_reason: "Coordinator quota boundary at 12:59 PST (15% remaining on gemini-4-neon-medium); owner-authorized 4h extension (12:18 PST -> 16:18 PST cutoff) unused after 12:59 PST; actual push 13:03 PST"
   cloud_spend_usd: 0.0
+evidence_counts:
+  total_committed_sealed_jsons: 83
+  epochs_1_to_6_holdout_and_ckpt: 27
+  epochs_4_to_5_discovery: 3
+  epochs_7_to_59_holdout: 53
 fleet:
-  m5_pro: {status: USED, arch: arm64-macos, compiler: "clang++ -O3 -std=c++20"}
-  lenobox: {status: USED_AND_CLEANED, arch: x86_64-linux, compiler: "g++ 15.2.0 -O3 -std=c++20"}
-  gamian: {status: USED_AND_CLEANED, arch: x86_64-wsl2-linux, gpu: "RTX 4050 Laptop 6GB", compiler: "g++ 15.2.0 -O3 -std=c++20", note: "Unavailable at T0; online & used for Epochs 4A, 4B, 5, 6"}
+  m5_pro: {status: USED, arch: arm64-macos, compiler: "clang++ (-O3 -std=c++20 in Makefile E1-E6; -O3 -std=c++17 -Wall -Wextra -Werror in E7-E59)"}
+  lenobox: {status: USED_AND_CLEANED, arch: x86_64-linux, compiler: "g++ 15.2.0 (-O3 -std=c++20 in Makefile E1-E6; -O3 -std=c++17 -Wall -Wextra -Werror [-fopenmp|-pthread] in E7-E59)"}
+  gamian: {status: USED_AND_CLEANED, arch: x86_64-wsl2-linux, gpu: "RTX 4050 Laptop 6GB", compiler: "g++ 15.2.0 (-O3 -std=c++20 in Makefile E1-E6; -O3 -std=c++17 -Wall -Wextra -Werror [-fopenmp|-pthread] in E7-E59)", note: "Unavailable at T0; online & used for Epochs 4A..58"}
 epochs:
   epoch_1:
     freeze_sha: bb3c44f021fbd3354acc52b1c081e3673ec8a1df
@@ -79,9 +94,11 @@ epochs:
       - runs/so10_epoch_6_holdout/e6_pixel_clip_lenobox.json
       - runs/so10_epoch_6_holdout/e6_pixel_clip_gamian.json
   epochs_7_to_59_continuing_evolution:
-    status: SEALED_COMPLETE
+    provenance_status: RESULT_SNAPSHOTS_UNVERIFIED_PRE_RUN_FREEZE
+    provenance_note: "Each E7-E59 commit contains both source and output JSON; no separate pre-run freeze log/hash was committed (irrecoverable pre-run history). Reproducible as historical result snapshots / fresh-root exploratory evaluations."
     closeout_local: "2026-12-08T12:59:00-08:00"
-    closeout_reason: "Coordinator quota boundary at 12:59 PST after Epoch 59 sealed holdout"
+    closeout_reason: "Coordinator quota boundary at 12:59 PST (15% remaining on gemini-4-neon-medium); 4h extension authorized at 12:18 PST unused after 12:59 PST; actual push 13:03 PST"
+    smoke_seed_range: "21<EE>01..21<EE>04 (e.g. 214101..214104; not 19801..19899)"
     seed_range: "110701..115916 (disjoint per epoch; n=8..16)"
     pinned_clip_rev: "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
     arcs:
