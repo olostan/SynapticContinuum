@@ -6,6 +6,7 @@
   - **Epoch A Freeze:** `c21f6cc90a04e7ead6e602edfe81338b4c621ecf` (sealed `109001..109008`, evidence commit `54abdc20`)
   - **Epoch B Freeze:** `2190f5d62de6be8dc44d6433e3e3efe48a05d807` (sealed `109101..109108`)
   - **Epoch C Freeze:** `0341f89b9ece676bc15d28433c0cb8509e8e4e68` (sealed `109201..109208`)
+  - **Epoch D Freeze:** `35d002697f362d946ca90aac141dc81ef41ba571` (sealed `109301..109308`)
   - **Freeze A -> Freeze B Source Delta (`git diff c21f6cc9..2190f5d6 -- experiments/EXP-0012-regenerative-computational-media/src/`):** Zero edits to Epoch A frozen files; strictly additive (`so09_active_world.py`, `so09_lifelong_hfc.cpp`, `so09_unsolicited_live.py`, and `_forward_episode_v3` + `2hop_1step` in `so09_meta_plastic_mlp.py`).
 - **Declared Public Dependencies:**
   - C++17 compiler (`g++` or `clang++`, `-O3 -std=c++17`)
@@ -256,7 +257,55 @@ python3 "$EXP/src/so09_analyze.py" --epoch epoch_c --freeze-sha 0341f89b9ece676b
 
 ---
 
-## 6. Verification Status Table (Actual vs Smoke vs Unverified)
+## 6. Epoch D Sealed Holdout Reproduction (`109301..109308`, Freeze `35d00269`)
+
+```bash
+g++ -O3 -std=c++17 -Wall -Wextra -o "$EXP/build/so09_d1_integrated_world" "$EXP/src/so09_d1_integrated_world.cpp"
+
+python3 "$EXP/src/so09_common_world.py" --clip-bin "$SO09_CLIP_BIN" \
+  --roots 109301,109302,109303,109304,109305,109306,109307,109308 \
+  --out-world-dir "$OUT_DIR/epoch_d_world"
+python3 "$EXP/src/so09_common_world.py" --clip-bin "$SO09_CLIP_BIN" --semantic-grounded \
+  --roots 109301,109302,109303,109304,109305,109306,109307,109308 \
+  --train-roots 109301,109302,109303,109304 \
+  --out-world-dir "$OUT_DIR/epoch_d_live_world"
+mkdir -p "$OUT_DIR/epoch_d_runs"
+
+# Track D1: Integrated Inner World (self-chosen rest -> novel consequence action)
+"$EXP/build/so09_d1_integrated_world" \
+  --world "$OUT_DIR/epoch_d_world/common_world_v1.json" \
+  --theta "$EXP/configs/so09_frozen/hfc_evolved_theta.json" \
+  --mode run --commit-sha 35d002697f362d946ca90aac141dc81ef41ba571 \
+  --out "$OUT_DIR/epoch_d_runs/d1_integrated_epoch_d.json"
+
+# Track D2: Hierarchical PredictiveCodingField vs AutonomousHFC
+python3 "$EXP/src/so09_d2_predictive_coding.py" \
+  --world-json "$OUT_DIR/epoch_d_world/common_world_v1.json" \
+  --hfc-bin "$EXP/build/so09_c1_autonomous_hfc" \
+  --ckpt-out "$OUT_DIR/so09_d2_pcfield_epoch_d.pt" \
+  --commit-sha 35d002697f362d946ca90aac141dc81ef41ba571 \
+  --out-json "$OUT_DIR/epoch_d_runs/d2_pcfield_epoch_d.json"
+
+# Track D3: Every-tick event-driven Qwen3-0.6B with LOO-CV linear->prefix bridge
+python3 "$EXP/src/so09_d3_event_live_v2.py" \
+  --continuum-bin "$EXP/build/so09_c3_stream_server" \
+  --world-json "$OUT_DIR/epoch_d_live_world/common_world_v1.json" \
+  --theta-json "$EXP/configs/so09_frozen/hfc_evolved_theta.json" \
+  --train-roots 109301,109302,109303,109304 \
+  --test-roots 109305,109306,109307,109308 \
+  --ckpt-out "$OUT_DIR/so09_d3_event_live_v2_epoch_d.pt" \
+  --commit-sha 35d002697f362d946ca90aac141dc81ef41ba571 \
+  --out "$OUT_DIR/epoch_d_runs/d3_event_live_v2_epoch_d.json"
+
+python3 "$EXP/src/so09_analyze.py" --epoch epoch_d \
+  --freeze-sha 35d002697f362d946ca90aac141dc81ef41ba571 \
+  --run-dir "$OUT_DIR/epoch_d_runs" \
+  --out-md "$OUT_DIR/epoch_d_runs/so09_epoch_d_tables_generated.md"
+```
+
+---
+
+## 7. Verification Status Table (Actual vs Smoke vs Unverified)
 
 | Path | Status | Verification Scope |
 |---|---|---|
