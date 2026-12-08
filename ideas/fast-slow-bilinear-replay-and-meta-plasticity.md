@@ -1,7 +1,7 @@
 # Fast/Slow Delta-Rule Replay, Multiplicative Context Binding, and Differentiable Local Plasticity MLPs (`I14–I16`)
 
 - **Provenance:** Derived during EXP-0012 SO-09 kickoff (`2026-12-07`, `experiment/exp-0012-so09-inner-world`, charter [`#62`](https://github.com/olostan/SynapticContinuum/issues/62)) from code-level diagnosis of `SO08_FluidField` E5 failures (`2hop=-0.158`, `ctx_min=-0.129`, `a2c2_pre=-0.036`, silent replay null) and literature synthesis.
-- **Status:** `PROPOSED` (entering SO-09 Epoch 1 discovery on `19501..19599`; untested on sealed holdouts `109001..109008`).
+- **Status:** `TESTED IN SO-09` (Epoch A sealed `c21f6cc9` on `109001..109008`; Epoch B sealed `2190f5d6` on `109101..109108`). `I14` and `I15` are **positive** across all 5 silent & context controls; `I16` is **positive** for LP+habituation initiative and **mixed/honest null** on `MetaPlasticMLP` silent 1-step replay & MLP residual over analytical delta-rule.
 - **Scope Warning:** Mechanisms below are competing architectural hypotheses, not claims of cognition or consciousness.
 
 ---
@@ -23,3 +23,17 @@
 - **Hypothesis:** Replacing 4 handcrafted scalar Hebbian primitives with a shared compact local plasticity MLP `dw_ij = phi_theta(pre_j, post_i, w_ij, e_ij, pe_i, m_ctx)` (meta-learned via Backpropamine / TBPTT on randomized synthetic topologies and then **frozen at test time**) allows the substrate to discover error-corrective, context-aware local update rules that generalize zero-gradient to unseen CLIP worlds. Pairing fast-vs-slow prediction discrepancy with per-basin Learning Progress (`LP = PE_slow - PE_fast`) and habituation enables history-sensitive exploratory actions and selective rest without hardcoded alert timers.
 - **Nearest Antecedents:** Miconi et al. (2019/2023) Backpropamine; Najarro & Risi (2020) / Pedersen & Risi (2021) evolved Hebbian MLPs; Confavreux et al. (2025) learned plasticity rules; Oudeyer et al. (2007) / Schmidhuber (2010) Learning Progress intrinsic motivation.
 - **Falsifier:** Frozen `MetaPlasticMLP` fails to outperform native untuned rules or `ADAPTIVE_LINEAR_W2` / `ADAPTIVE_GRU` on unseen CLIP topologies, or `LP`-driven exploration fails to beat `RANDOM/PERIODIC_ACTION` or fails to change under state-swap/lesion controls.
+
+---
+
+## §4. Evidence & Scope Update (SO-09 Epoch A `c21f6cc9` & Epoch B `2190f5d6`)
+
+- **`I14` (Positive — Epoch A `109001..109008` & Epoch B `109101..109108`):**
+  - `HFC` (`109001..109008`): `paired_rev=1.000`, `w2=1.000`, `u1v1_post=+0.3618`, `a2c2_post=+0.4582`, **`2hop_1step=+0.0805`** (beating `no_idle`, `elapsed_passive`, `freeze_plast_silent` all `-0.0017`, `shuffled_silent_state=+0.0373`, `fixed_replay=+0.0327`, and all 4 baselines `<= -0.0210`).
+  - `LifelongHFC` (`109101..109108`, 5 sessions, `resume_max_abs_diff=0.0`): `s2_2hop_1step=+0.2441`, **`s3_3hop_1step=+0.0967`** (beating all 5 silent controls `<= +0.0051`), `s5_dormant_revival=+0.3865` vs `s5_false_memory_ctrl=+0.2338`. (`fixed_64_cap` matched `intact` since `<64` active slots.)
+  - `MultimodalHFC` (`109001..109008`): `xmodal_2hop_1step=+0.2626` (vs `no_idle=-0.0234`, `MODALITY_CONCAT_LINEAR=0.0`, `CROSSMODAL_GRAPH=0.0`), `late_naming_1step=+0.1439`.
+- **`I15` (Positive — Epoch A & B):**
+  - `HFC` `disc_ctx_min=+0.4489` vs `no_mult_ctx=-0.4175` (`109001..109008`); `MultimodalHFC` `xmodal_ctx_min=+0.4351` vs `-0.4202`; `LifelongHFC` `s4_ctx_min=+0.4415` vs `-0.4201` (`109101..109108`). `ADAPTIVE_GRU` (`+1.0020`) remains stronger in raw magnitude.
+- **`I16` (Mixed — Epoch B `109101..109108`):**
+  - *LP+habituation initiative (Positive):* `ACTIVE_LP_HFC` escaped noisy-TV (`0.0306` vs `0.9361` pure novelty) and beat passive/random/pure-novelty on `2hop_1step` (`+0.0982` vs `-0.0460`/`-0.0209`/`-0.0591`) with `state_swap_flip=0.8750`.
+  - *`MetaPlasticMLP` (Partial / Honest Nulls):* `v1_scratch` struggled (`0.25` rev); `v3_context_replay` reached `paired_rev=1.000`, `disc_ctx_min=+0.3083`, `2hop_settled=+0.3658` on `109101..109108`, **but** `2hop_1step` was null (`+0.0036` vs `v3_no_replay +0.0039`) and `v3_no_mlp` was close (`ctx_min=+0.2824`).
