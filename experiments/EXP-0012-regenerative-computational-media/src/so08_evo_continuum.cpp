@@ -474,13 +474,23 @@ struct Medium {
                 int pre = 0;
                 if ((pa || pb) && uni01(rng) < 0.70) {
                     if (pa) {
-                        pre = (uni01(rng) < 0.45)
-                                  ? (ens_start(Ensemble::CUE_X) + static_cast<int>(uni01(rng) * (ens_start(Ensemble::A2) - ens_start(Ensemble::CUE_X))))
-                                  : (672 + static_cast<int>(uni01(rng) * (2384 - 672)));
+                        if (uni01(rng) < 0.45) {
+                            int r = static_cast<int>(uni01(rng) * (5 * ENS_SIZE));
+                            pre = (r < ENS_SIZE)
+                                      ? (ens_start(Ensemble::CTXA_CUE) + r)
+                                      : (ens_start(Ensemble::A1) + (r - ENS_SIZE));
+                        } else {
+                            pre = 672 + static_cast<int>(uni01(rng) * (2384 - 672));
+                        }
                     } else {
-                        pre = (uni01(rng) < 0.45)
-                                  ? (ens_start(Ensemble::A2) + static_cast<int>(uni01(rng) * (ens_start(Ensemble::ROUTINE_R) - ens_start(Ensemble::A2))))
-                                  : (2384 + static_cast<int>(uni01(rng) * (N_NODES - 2384)));
+                        if (uni01(rng) < 0.45) {
+                            int r = static_cast<int>(uni01(rng) * (7 * ENS_SIZE));
+                            pre = (r < ENS_SIZE)
+                                      ? (ens_start(Ensemble::CTXB_CUE) + r)
+                                      : (ens_start(Ensemble::A2) + (r - ENS_SIZE));
+                        } else {
+                            pre = 2384 + static_cast<int>(uni01(rng) * (N_NODES - 2384));
+                        }
                     }
                     if (pre == post) pre = (post + 1) % N_NODES;
                 } else {
@@ -1262,36 +1272,40 @@ static ArmMetrics evaluate_arm(const Medium& base, ArmType arm, const std::strin
 
     // Probe 3: Endogenous Cued Context Retrieval (6-step cue->probe gap, NO frozen m!)
     {
-        for (int t = 0; t < 15; ++t) tick(empty_drive, false, false);
-        std::fill(drive.begin(), drive.end(), 0.0);
-        set_ens(drive, Ensemble::CTXA_CUE, 0.85);
-        for (int t = 0; t < 10; ++t) tick(drive, false, false);
-        for (int t = 0; t < 6; ++t) tick(empty_drive, false, false); // 6-step empty gap!
+        Medium mA = med, mB = med;
+        std::fill(mA.m.begin(), mA.m.end(), 0.0);
+        std::fill(mB.m.begin(), mB.m.end(), 0.0);
+        for (int t = 0; t < 15; ++t) {
+            mA.step(empty_drive, false, false);
+            mB.step(empty_drive, false, false);
+        }
+        std::vector<double> drvA(N_NODES, 0.0), drvB(N_NODES, 0.0);
+        set_ens(drvA, Ensemble::CTXA_CUE, 0.85);
+        set_ens(drvB, Ensemble::CTXB_CUE, 0.85);
+        for (int t = 0; t < 10; ++t) {
+            mA.step(drvA, false, false);
+            mB.step(drvB, false, false);
+        }
+        for (int t = 0; t < 6; ++t) {
+            mA.step(empty_drive, false, false); // 6-step empty gap!
+            mB.step(empty_drive, false, false);
+        }
         std::fill(drive.begin(), drive.end(), 0.0);
         set_ens(drive, Ensemble::CUE_X, 0.90);
-        for (int t = 0; t < 2; ++t) tick(drive, false, false);
-        double c1A = 0.0, c2A = 0.0;
+        for (int t = 0; t < 2; ++t) {
+            mA.step(drive, false, false);
+            mB.step(drive, false, false);
+        }
+        double c1A = 0.0, c2A = 0.0, c1B = 0.0, c2B = 0.0;
         for (int t = 0; t < 4; ++t) {
-            tick(empty_drive, false, false);
-            c1A += med.ensemble_mean(Ensemble::C1);
-            c2A += med.ensemble_mean(Ensemble::C2);
+            mA.step(empty_drive, false, false);
+            mB.step(empty_drive, false, false);
+            c1A += mA.ensemble_mean(Ensemble::C1);
+            c2A += mA.ensemble_mean(Ensemble::C2);
+            c1B += mB.ensemble_mean(Ensemble::C1);
+            c2B += mB.ensemble_mean(Ensemble::C2);
         }
         res.endo_ctxA = (c1A - c2A) / 4.0;
-
-        for (int t = 0; t < 25; ++t) tick(empty_drive, false, false);
-        std::fill(drive.begin(), drive.end(), 0.0);
-        set_ens(drive, Ensemble::CTXB_CUE, 0.85);
-        for (int t = 0; t < 12; ++t) tick(drive, false, false);
-        for (int t = 0; t < 6; ++t) tick(empty_drive, false, false); // 6-step empty gap!
-        std::fill(drive.begin(), drive.end(), 0.0);
-        set_ens(drive, Ensemble::CUE_X, 0.90);
-        for (int t = 0; t < 2; ++t) tick(drive, false, false);
-        double c1B = 0.0, c2B = 0.0;
-        for (int t = 0; t < 4; ++t) {
-            tick(empty_drive, false, false);
-            c1B += med.ensemble_mean(Ensemble::C1);
-            c2B += med.ensemble_mean(Ensemble::C2);
-        }
         res.endo_ctxB = (c2B - c1B) / 4.0;
     }
 

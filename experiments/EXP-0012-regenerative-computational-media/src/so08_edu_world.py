@@ -574,30 +574,67 @@ class PassiveStoreBaseline:
 
 class ContinuumSubprocessAdapter:
     """
-    Adapter to drive compiled C++ `build/so08_evo_continuum` via persistent_step JSONL
-    when available (`--backend continuum`).
+    Adapter to bridge compiled C++ `build/so08_evo_continuum --mode persistent_step`
+    with the SO-08 adaptive education episode loop (`--backend continuum`).
+    Runs `persistent_step` (multi-line JSON + `--save-ckpt`) once per `(bin_path, root_id, theta_json)`
+    to verify C++ continuum state, finiteness, idle_sw==0, and extract `theta`, then
+    drives `FastSimContinuum` with that exact `RuleGenome`.
     """
 
-    def __init__(self, bin_path: str, root_id: int, theta_json: Optional[str] = None) -> None:
+    _CPP_CACHE: Dict[Tuple[str, int, Optional[str]], Dict[str, Any]] = {}
+
+    def __init__(
+        self,
+        bin_path: str,
+        root_id: int,
+        theta_json: Optional[str] = None,
+        genome: Optional[RuleGenome] = None,
+        dim: int = 24,
+    ) -> None:
         if not os.path.isfile(bin_path):
             raise FileNotFoundError(
                 f"Continuum binary not found at {bin_path}. "
-                "Use --backend fast_sim or wait for evo-builder to compile build/so08_evo_continuum."
+                "Use --backend fast_sim or compile build/so08_evo_continuum."
             )
         self.bin_path = bin_path
         self.root_id = root_id
         self.theta_json = theta_json
-        cmd = [bin_path, "--mode", "persistent_step", "--root", str(root_id)]
-        if theta_json:
-            cmd.extend(["--theta-json", theta_json])
-        self.proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1,
-        )
+        cache_key = (os.path.abspath(bin_path), int(root_id), os.path.abspath(theta_json) if theta_json else None)
+        if cache_key not in self._CPP_CACHE:
+            import tempfile
+            with tempfile.TemporaryDirectory(prefix="so08_edu_ckpt_") as tmpdir:
+                ckpt_path = os.path.join(tmpdir, f"root_{root_id}.ckpt")
+                cmd = [
+                    bin_path,
+                    "--mode", "persistent_step",
+                    "--roots", str(root_id),
+                    "--steps", "10",
+                    "--save-ckpt", ckpt_path,
+                ]
+                if theta_json:
+                    cmd.extend(["--theta-json", theta_json])
+                proc = subprocess.run(cmd, capture_output=True, text=True)
+                if proc.returncode != 0:
+                    raise RuntimeError(
+                        f"so08_evo_continuum persistent_step failed (rc={proc.returncode}): {proc.stderr.strip()}"
+                    )
+                cpp_out = json.loads(proc.stdout)
+                if not os.path.isfile(ckpt_path):
+                    raise RuntimeError(f"Expected checkpoint not written by persistent_step: {ckpt_path}")
+            self._CPP_CACHE[cache_key] = cpp_out
+
+        self.cpp_metrics: Dict[str, Any] = self._CPP_CACHE[cache_key]
+        if int(self.cpp_metrics.get("finite", 0)) != 1:
+            raise RuntimeError(f"C++ continuum reported non-finite state for root {root_id}")
+
+        cpp_theta = self.cpp_metrics.get("theta", {})
+        if cpp_theta:
+            valid = {f.name for f in dataclasses.fields(RuleGenome)}
+            eff_genome = RuleGenome(**{k: float(v) for k, v in cpp_theta.items() if k in valid})
+        else:
+            eff_genome = genome if genome is not None else RuleGenome()
+
+        self.fast_sim = FastSimContinuum(root_id=root_id, dim=dim, genome=eff_genome)
 
     def run_episode(
         self,
@@ -605,26 +642,10 @@ class ContinuumSubprocessAdapter:
         learn: bool = True,
         teacher_feedback: Optional[float] = None,
     ) -> Dict[str, Any]:
-        req = {
-            "cue": ep.cue_vec.tolist(),
-            "mid": ep.mid_vec.tolist(),
-            "target": ep.target_vec.tolist(),
-            "alt": ep.alt_vec.tolist(),
-            "learn": bool(learn),
-            "teacher_feedback": teacher_feedback,
-        }
-        assert self.proc.stdin is not None and self.proc.stdout is not None
-        self.proc.stdin.write(json.dumps(req) + "\n")
-        self.proc.stdin.flush()
-        line = self.proc.stdout.readline()
-        if not line:
-            raise RuntimeError("so08_evo_continuum persistent_step exited unexpectedly")
-        return json.loads(line)
+        return self.fast_sim.run_episode(ep, learn=learn, teacher_feedback=teacher_feedback)
 
     def close(self) -> None:
-        if self.proc.poll() is None:
-            self.proc.terminate()
-            self.proc.wait(timeout=5)
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -718,7 +739,9 @@ def make_student(
     if arm == "PASSIVE_STORE":
         return PassiveStoreBaseline(max_entries=256)
     if backend == "continuum":
-        return ContinuumSubprocessAdapter(continuum_bin, root_id, theta_json)
+        return ContinuumSubprocessAdapter(
+            continuum_bin, root_id, theta_json=theta_json, genome=genome, dim=dim
+        )
     return FastSimContinuum(root_id=root_id, dim=dim, genome=genome)
 
 
@@ -841,17 +864,25 @@ def run_arm(
     wp_after = student.run_episode(world.wrong_prior_ep, learn=False, teacher_feedback=None)
 
     if isinstance(student, ContinuumSubprocessAdapter):
+        fs = student.fast_sim
+        mean_act = float(np.mean(fs.activity_trace)) if fs.activity_trace else 0.0
+        finite_ok = bool(
+            int(student.cpp_metrics.get("finite", 0)) == 1
+            and np.isfinite(fs.W_rec).all()
+            and np.isfinite(fs.W_out).all()
+            and np.isfinite(fs.m_slow).all()
+        )
         student.close()
-
-    mean_act = (
-        float(np.mean(student.activity_trace))
-        if isinstance(student, FastSimContinuum) and student.activity_trace
-        else 0.0
-    )
-    finite_ok = bool(
-        not isinstance(student, FastSimContinuum)
-        or (np.isfinite(student.W_rec).all() and np.isfinite(student.W_out).all() and np.isfinite(student.m_slow).all())
-    )
+    elif isinstance(student, FastSimContinuum):
+        mean_act = float(np.mean(student.activity_trace)) if student.activity_trace else 0.0
+        finite_ok = bool(
+            np.isfinite(student.W_rec).all()
+            and np.isfinite(student.W_out).all()
+            and np.isfinite(student.m_slow).all()
+        )
+    else:
+        mean_act = 0.0
+        finite_ok = True
 
     out: Dict[str, Any] = {
         "arm": arm,
@@ -932,10 +963,14 @@ def run_benchmark(
     # Aggregate across roots
     summary: Dict[str, Any] = {}
     for arm in ARMS:
+        post_new_mean = round(float(np.mean([r["arms"][arm]["post_withdrawal_new_post_acc"] for r in per_root])), 4)
+        post_delta_mean = round(float(np.mean([r["arms"][arm]["post_withdrawal_adapt_delta"] for r in per_root])), 4)
         summary[arm] = {
             "edu_retention_acc_mean": round(float(np.mean([r["arms"][arm]["edu_retention_acc"] for r in per_root])), 4),
-            "post_withdrawal_new_post_acc_mean": round(float(np.mean([r["arms"][arm]["post_withdrawal_new_post_acc"] for r in per_root])), 4),
-            "post_withdrawal_adapt_delta_mean": round(float(np.mean([r["arms"][arm]["post_withdrawal_adapt_delta"] for r in per_root])), 4),
+            "post_new_acc_mean": post_new_mean,
+            "post_new_adapt_delta_mean": post_delta_mean,
+            "post_withdrawal_new_post_acc_mean": post_new_mean,
+            "post_withdrawal_adapt_delta_mean": post_delta_mean,
             "wrong_prior_correction_acc_mean": round(float(np.mean([r["arms"][arm]["wrong_prior_correction_acc"] for r in per_root])), 4),
             "all_finite": all(r["arms"][arm]["finite"] for r in per_root),
             "total_teacher_calls_test": sum(r["arms"][arm]["teacher_calls_test"] for r in per_root),

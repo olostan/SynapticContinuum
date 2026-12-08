@@ -1131,13 +1131,23 @@ struct GpuMedium {
                 int pre = 0;
                 if ((pa || pb) && uni01(rng) < 0.70) {
                     if (pa) {
-                        pre = (uni01(rng) < 0.45)
-                                  ? (ens_start(Ensemble::CUE_X, ens_size) + static_cast<int>(uni01(rng) * (ens_start(Ensemble::A2, ens_size) - ens_start(Ensemble::CUE_X, ens_size))))
-                                  : (bg_start + static_cast<int>(uni01(rng) * (bg_mid - bg_start)));
+                        if (uni01(rng) < 0.45) {
+                            int r = static_cast<int>(uni01(rng) * (5 * ens_size));
+                            pre = (r < ens_size)
+                                      ? (ens_start(Ensemble::CTXA_CUE, ens_size) + r)
+                                      : (ens_start(Ensemble::A1, ens_size) + (r - ens_size));
+                        } else {
+                            pre = bg_start + static_cast<int>(uni01(rng) * (bg_mid - bg_start));
+                        }
                     } else {
-                        pre = (uni01(rng) < 0.45)
-                                  ? (ens_start(Ensemble::A2, ens_size) + static_cast<int>(uni01(rng) * (ens_start(Ensemble::ROUTINE_R, ens_size) - ens_start(Ensemble::A2, ens_size))))
-                                  : (bg_mid + static_cast<int>(uni01(rng) * (n_pa - bg_mid)));
+                        if (uni01(rng) < 0.45) {
+                            int r = static_cast<int>(uni01(rng) * (7 * ens_size));
+                            pre = (r < ens_size)
+                                      ? (ens_start(Ensemble::CTXB_CUE, ens_size) + r)
+                                      : (ens_start(Ensemble::A2, ens_size) + (r - ens_size));
+                        } else {
+                            pre = bg_mid + static_cast<int>(uni01(rng) * (n_pa - bg_mid));
+                        }
                     }
                     if (pre == post) pre = (post + 1) % n_pa;
                 } else {
@@ -1826,40 +1836,50 @@ static ArmMetrics evaluate_arm(const GpuMedium& base, GpuMedium& med, GpuMedium&
         res.transplant_nat = ((c1A - c2A) + (c2B - c1B)) / 4.0;
     }
 
-    // Probe 3: Endogenous Cued Context Retrieval
+    // Probe 3: Endogenous Cued Context Retrieval (6-step cue->probe gap, NO frozen m!)
     {
-        med.set_empty_drive();
-        for (int t = 0; t < 15; ++t) tick(false, false);
-        med.set_ens_drive(Ensemble::CTXA_CUE, 0.85f);
-        for (int t = 0; t < 10; ++t) tick(false, false);
-        med.set_empty_drive();
-        for (int t = 0; t < 6; ++t) tick(false, false);
-        med.set_ens_drive(Ensemble::CUE_X, 0.90f);
-        for (int t = 0; t < 2; ++t) tick(false, false);
-        med.set_empty_drive();
-        double c1A = 0.0, c2A = 0.0;
+        scratchA.copy_from(med);
+        scratchB.copy_from(med);
+        std::fill(scratchA.m.begin(), scratchA.m.end(), 0.0);
+        std::fill(scratchB.m.begin(), scratchB.m.end(), 0.0);
+        scratchA.m_frozen = false;
+        scratchB.m_frozen = false;
+        scratchA.set_empty_drive();
+        scratchB.set_empty_drive();
+        for (int t = 0; t < 15; ++t) {
+            scratchA.step(false, false);
+            scratchB.step(false, false);
+        }
+        scratchA.set_ens_drive(Ensemble::CTXA_CUE, 0.85f);
+        scratchB.set_ens_drive(Ensemble::CTXB_CUE, 0.85f);
+        for (int t = 0; t < 10; ++t) {
+            scratchA.step(false, false);
+            scratchB.step(false, false);
+        }
+        scratchA.set_empty_drive();
+        scratchB.set_empty_drive();
+        for (int t = 0; t < 6; ++t) {
+            scratchA.step(false, false);
+            scratchB.step(false, false);
+        }
+        scratchA.set_ens_drive(Ensemble::CUE_X, 0.90f);
+        scratchB.set_ens_drive(Ensemble::CUE_X, 0.90f);
+        for (int t = 0; t < 2; ++t) {
+            scratchA.step(false, false);
+            scratchB.step(false, false);
+        }
+        scratchA.set_empty_drive();
+        scratchB.set_empty_drive();
+        double c1A = 0.0, c2A = 0.0, c1B = 0.0, c2B = 0.0;
         for (int t = 0; t < 4; ++t) {
-            tick(false, false);
-            c1A += med.ensemble_mean(Ensemble::C1);
-            c2A += med.ensemble_mean(Ensemble::C2);
+            scratchA.step(false, false);
+            scratchB.step(false, false);
+            c1A += scratchA.ensemble_mean(Ensemble::C1);
+            c2A += scratchA.ensemble_mean(Ensemble::C2);
+            c1B += scratchB.ensemble_mean(Ensemble::C1);
+            c2B += scratchB.ensemble_mean(Ensemble::C2);
         }
         res.endo_ctxA = (c1A - c2A) / 4.0;
-
-        med.set_empty_drive();
-        for (int t = 0; t < 25; ++t) tick(false, false);
-        med.set_ens_drive(Ensemble::CTXB_CUE, 0.85f);
-        for (int t = 0; t < 12; ++t) tick(false, false);
-        med.set_empty_drive();
-        for (int t = 0; t < 6; ++t) tick(false, false);
-        med.set_ens_drive(Ensemble::CUE_X, 0.90f);
-        for (int t = 0; t < 2; ++t) tick(false, false);
-        med.set_empty_drive();
-        double c1B = 0.0, c2B = 0.0;
-        for (int t = 0; t < 4; ++t) {
-            tick(false, false);
-            c1B += med.ensemble_mean(Ensemble::C1);
-            c2B += med.ensemble_mean(Ensemble::C2);
-        }
         res.endo_ctxB = (c2B - c1B) / 4.0;
     }
 
