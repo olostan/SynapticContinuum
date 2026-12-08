@@ -1,0 +1,65 @@
+{
+  "experiment": "SO10_B2_ASYNC_CLIP_PERCEPTION",
+  "seed_start": 110101,
+  "n_roots": 8,
+  "clip_img_sha256": "b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f",
+  "clip_txt_sha256": "985427a85e6eae29a69c998f92ab67f7e8e2eca0cb6aa0d8fb8fe22fb3b12c23",
+  "arms": {
+    "AUTONOMOUS_HFC_ASYNC": {
+      "async_2hop_acc": 0.8438,
+      "comp_scene_acc": 0.8021,
+      "late_naming_txt_acc": 0.9375,
+      "is_finite_all": true,
+      "per_root": [{"seed":110101,"async_2h":0.7083,"comp_scn":0.7083,"late_txt":1.0000},{"seed":110102,"async_2h":0.5833,"comp_scn":0.5833,"late_txt":0.7500},{"seed":110103,"async_2h":1.0000,"comp_scn":0.9583,"late_txt":1.0000},{"seed":110104,"async_2h":0.6667,"comp_scn":0.6250,"late_txt":1.0000},{"seed":110105,"async_2h":0.9583,"comp_scn":0.8750,"late_txt":1.0000},{"seed":110106,"async_2h":1.0000,"comp_scn":0.9167,"late_txt":1.0000},{"seed":110107,"async_2h":0.9583,"comp_scn":0.7917,"late_txt":1.0000},{"seed":110108,"async_2h":0.8750,"comp_scn":0.9583,"late_txt":0.7500}]
+    },
+    "AUTONOMOUS_HFC_NO_REST": {
+      "async_2hop_acc": 0.2083,
+      "comp_scene_acc": 0.1719,
+      "late_naming_txt_acc": 0.1250,
+      "is_finite_all": true,
+      "per_root": [{"seed":110101,"async_2h":0.0000,"comp_scn":0.0417,"late_txt":0.0000},{"seed":110102,"async_2h":0.0833,"comp_scn":0.2083,"late_txt":0.0000},{"seed":110103,"async_2h":0.5000,"comp_scn":0.4583,"late_txt":0.5000},{"seed":110104,"async_2h":0.5000,"comp_scn":0.2917,"late_txt":0.5000},{"seed":110105,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110106,"async_2h":0.1250,"comp_scn":0.0833,"late_txt":0.0000},{"seed":110107,"async_2h":0.4583,"comp_scn":0.1667,"late_txt":0.0000},{"seed":110108,"async_2h":0.0000,"comp_scn":0.1250,"late_txt":0.0000}]
+    },
+    "AUTONOMOUS_HFC_NO_TRACE": {
+      "async_2hop_acc": 0.4635,
+      "comp_scene_acc": 0.4583,
+      "late_naming_txt_acc": 0.5312,
+      "is_finite_all": true,
+      "per_root": [{"seed":110101,"async_2h":0.5000,"comp_scn":0.5417,"late_txt":0.5000},{"seed":110102,"async_2h":0.1667,"comp_scn":0.3333,"late_txt":0.2500},{"seed":110103,"async_2h":0.6667,"comp_scn":0.5833,"late_txt":0.5000},{"seed":110104,"async_2h":0.6667,"comp_scn":0.5000,"late_txt":0.5000},{"seed":110105,"async_2h":0.3333,"comp_scn":0.3750,"late_txt":0.7500},{"seed":110106,"async_2h":0.5000,"comp_scn":0.5417,"late_txt":0.7500},{"seed":110107,"async_2h":0.5000,"comp_scn":0.4583,"late_txt":0.5000},{"seed":110108,"async_2h":0.3750,"comp_scn":0.3333,"late_txt":0.5000}]
+    },
+    "AUTONOMOUS_HFC_SHUF_LAG": {
+      "async_2hop_acc": 0.0000,
+      "comp_scene_acc": 0.0000,
+      "late_naming_txt_acc": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110101,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110102,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110103,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110104,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110105,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110106,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110107,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110108,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000}]
+    },
+    "PC_FIELD_ASYNC": {
+      "async_2hop_acc": 0.9010,
+      "comp_scene_acc": 0.8177,
+      "late_naming_txt_acc": 0.9688,
+      "is_finite_all": true,
+      "per_root": [{"seed":110101,"async_2h":0.8333,"comp_scn":0.7917,"late_txt":1.0000},{"seed":110102,"async_2h":0.7500,"comp_scn":0.5417,"late_txt":1.0000},{"seed":110103,"async_2h":1.0000,"comp_scn":1.0000,"late_txt":1.0000},{"seed":110104,"async_2h":0.7083,"comp_scn":0.6667,"late_txt":1.0000},{"seed":110105,"async_2h":1.0000,"comp_scn":1.0000,"late_txt":1.0000},{"seed":110106,"async_2h":0.9583,"comp_scn":0.7500,"late_txt":1.0000},{"seed":110107,"async_2h":0.9583,"comp_scn":0.7917,"late_txt":1.0000},{"seed":110108,"async_2h":1.0000,"comp_scn":1.0000,"late_txt":0.7500}]
+    },
+    "PC_FIELD_NO_REST": {
+      "async_2hop_acc": 0.2083,
+      "comp_scene_acc": 0.1719,
+      "late_naming_txt_acc": 0.1250,
+      "is_finite_all": true,
+      "per_root": [{"seed":110101,"async_2h":0.0000,"comp_scn":0.0417,"late_txt":0.0000},{"seed":110102,"async_2h":0.0833,"comp_scn":0.2083,"late_txt":0.0000},{"seed":110103,"async_2h":0.5000,"comp_scn":0.4583,"late_txt":0.5000},{"seed":110104,"async_2h":0.5000,"comp_scn":0.2917,"late_txt":0.5000},{"seed":110105,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110106,"async_2h":0.1250,"comp_scn":0.0833,"late_txt":0.0000},{"seed":110107,"async_2h":0.4583,"comp_scn":0.1667,"late_txt":0.0000},{"seed":110108,"async_2h":0.0000,"comp_scn":0.1250,"late_txt":0.0000}]
+    },
+    "EXPLICIT_GRAPH_ASYNC": {
+      "async_2hop_acc": 0.6146,
+      "comp_scene_acc": 0.0469,
+      "late_naming_txt_acc": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110101,"async_2h":0.4583,"comp_scn":0.1250,"late_txt":0.0000},{"seed":110102,"async_2h":0.5833,"comp_scn":0.0417,"late_txt":0.0000},{"seed":110103,"async_2h":0.7083,"comp_scn":0.1250,"late_txt":0.0000},{"seed":110104,"async_2h":0.3750,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110105,"async_2h":0.8333,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110106,"async_2h":0.7083,"comp_scn":0.0833,"late_txt":0.0000},{"seed":110107,"async_2h":0.5000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110108,"async_2h":0.7500,"comp_scn":0.0000,"late_txt":0.0000}]
+    },
+    "ENCODER_ONLY_NN": {
+      "async_2hop_acc": 0.2031,
+      "comp_scene_acc": 0.1198,
+      "late_naming_txt_acc": 0.1250,
+      "is_finite_all": true,
+      "per_root": [{"seed":110101,"async_2h":0.5417,"comp_scn":0.2500,"late_txt":0.2500},{"seed":110102,"async_2h":0.0417,"comp_scn":0.0833,"late_txt":0.0000},{"seed":110103,"async_2h":0.2917,"comp_scn":0.2083,"late_txt":0.2500},{"seed":110104,"async_2h":0.3333,"comp_scn":0.1667,"late_txt":0.5000},{"seed":110105,"async_2h":0.1667,"comp_scn":0.1250,"late_txt":0.0000},{"seed":110106,"async_2h":0.0000,"comp_scn":0.0000,"late_txt":0.0000},{"seed":110107,"async_2h":0.0417,"comp_scn":0.0833,"late_txt":0.0000},{"seed":110108,"async_2h":0.2083,"comp_scn":0.0417,"late_txt":0.0000}]
+    }
+  }
+}
