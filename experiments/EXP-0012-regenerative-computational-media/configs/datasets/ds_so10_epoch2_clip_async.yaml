@@ -1,0 +1,32 @@
+dataset_id: ds_so10_epoch2_clip_async
+campaign: EXP-0012-SO10
+created_utc: "2026-12-08T16:31:00Z"
+description: >
+  Public CIFAR-10 images + pinned HuggingFace openai/clip-vit-base-patch32 ZCA-whitened
+  image and text latents used fail-closed in SO-10 Branch 2 (so10_b2_async_clip_world.cpp).
+  No private cache dependency: regenerable bit-exact from public sources via so06_s3_vision_extract.py.
+upstream_model:
+  hf_repo: openai/clip-vit-base-patch32
+  hf_commit_sha: 3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268
+upstream_dataset:
+  name: CIFAR-10 (public torchvision / HuggingFace)
+  roles: 9
+  samples_per_role: 30
+  train_per_role: 18
+  test_per_role: 12
+regeneration_command: >
+  python3 src/so06_s3_vision_extract.py --seed 6001 --out-dir $OUT_DIR
+  --model-id openai/clip-vit-base-patch32 --revision 3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268
+expected_artifacts:
+  clip_image_zca_latents.bin:
+    bytes: 554318
+    sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
+    fail_closed_verified_in_binary: true
+  clip_text_zca_latents.bin:
+    bytes: 554318
+    sha256: 985427a85e6eae29a69c998f92ab67f7e8e2eca0cb6aa0d8fb8fe22fb3b12c23
+    fail_closed_verified_in_binary: true
+splits:
+  discovery_roots: "19801..19804"
+  sealed_holdout_roots: "110101..110108"
+  role_assignment: "Per-root random permutation of the 9 CIFAR-10 CLIP roles to eliminate role-specific bias"
