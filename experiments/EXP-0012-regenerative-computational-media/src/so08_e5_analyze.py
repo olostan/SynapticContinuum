@@ -89,13 +89,17 @@ def main() -> None:
         if not csha or not csha.startswith(sha_prefix):
             errors.append(f"{name}: commit_sha '{csha}' != '{sha_prefix}'")
 
-        if d.get("used_clip") is not True and d.get("used_clip") != 1:
-            errors.append(f"{name}: used_clip not True/1 ({d.get('used_clip')})")
+        is_live = ("train_roots" in d and "test_roots" in d)
+        if is_live:
+            if d.get("world") != "clip":
+                errors.append(f"{name}: world != 'clip' ({d.get('world')})")
+        else:
+            if d.get("used_clip") is not True and d.get("used_clip") != 1:
+                errors.append(f"{name}: used_clip not True/1 ({d.get('used_clip')})")
         cclip = str(d.get("clip_bin_sha256", ""))
         if len(cclip) != 64:
             errors.append(f"{name}: invalid clip_bin_sha256 '{cclip}'")
 
-        is_live = ("train_roots" in d and "test_roots" in d)
         if is_live:
             tr = {int(r) for r in d.get("train_roots", [])}
             te = {int(r) for r in d.get("test_roots", [])}

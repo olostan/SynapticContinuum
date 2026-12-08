@@ -1,10 +1,13 @@
-campaign: EXP-0012 SO-08 (Epochs 1-4)
-generated_utc: 2026-12-08T03:49:29Z
+campaign: EXP-0012 SO-08 (Epochs 1-5 Reconciled)
+generated_utc: 2026-12-08T04:13:31Z
 base_main_sha: 19ce9f21a56e375a5e363db7ba01670730511d28
 e1_e3_freeze_sha: ac66a397d1a58810d59c6d46f7aa50c208bea1bd
 e4_freeze_sha: e67ef3569544f2c0091cf7bbd0aa054830605101
+e5_freeze_sha: 612a9b747669d67231fa10466419ee78c338f166
+clip_bin_sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
 frozen_so01_to_so07_touched: 0
 frozen_e1_e3_holdout_touched: 0
+frozen_e4_holdout_touched: 0
 oversized_so08_runs_files: 0
 artifacts:
   - path: SO08_AGENDA.md
@@ -20,8 +23,8 @@ artifacts:
     bytes: 14773
     sha256: 4413e50c17e5fe995cd532a7e1d3b10d49010ed32b3b2e6907c36c4f9169b1d4
   - path: SO08_REPORT.md
-    bytes: 19448
-    sha256: e478b61c6fb1e75f84012caa49beb250b4eda55872b4988f6527fd2eba03337c
+    bytes: 17771
+    sha256: 5ae93e4faa4f635fc22c2e48c7e46d98821e4d4ac2cf320a5806b1e38d676e38
   - path: SO08_SPEC_E3_HOLDOUT_RULES.md
     bytes: 3423
     sha256: 4c86be2389093a52ac4abf2fc183feba022524cc19830a1d57ddfd28fb2d9504
@@ -31,9 +34,12 @@ artifacts:
   - path: SO08_SPEC_E4_SENSORY_FLUID_LIVE.md
     bytes: 8203
     sha256: a7b6c5657af579086a931feee100a24c4786ae95a27b17e178d96d41af7a0682
+  - path: SO08_SPEC_E5_DIAGNOSTIC.md
+    bytes: 3852
+    sha256: 75863e42ab149468ce7f38f46a3b5cf7aba6c14ec13736a784194468a1b4c630
   - path: SO09_HANDOFF.md
-    bytes: 5282
-    sha256: 341bab41557ef3192de8355a85e6f797ff0ac256729a5d2a31379ab6d04c171d
+    bytes: 5729
+    sha256: 06b302e7b5614c98128b3eae15c10b498eaed47cfc451756750709ff809d8c51
   - path: configs/so08_frozen_genomes/theta_diff_v2.json
     bytes: 682
     sha256: 0d85bede6faabe3d69c0bdf14ed8fee3db63f157f06aec5022e4833336320d29
@@ -319,3 +325,30 @@ artifacts:
   - path: runs/so08_e4_holdout/so08_e4_tables_generated.md
     bytes: 24992
     sha256: 7005eeb1c3394ae26c4f9c555a168eebf6e6a72021733dadc286b148c893e042
+  - path: runs/so08_e5_diagnostic/baselines_common_e5.json
+    bytes: 24784
+    sha256: c4db9c76b48daef834fd07d4d9ae3ba1262b985b13476419fa098bcb882ce3b4
+  - path: runs/so08_e5_diagnostic/fluid_cmaes_intact_e5.json
+    bytes: 6094
+    sha256: b0ff3a95505efeb5758a0d242d45b0729406d805d8e3c88f38fdd245c32665cc
+  - path: runs/so08_e5_diagnostic/fluid_cmaes_no_proto_e5.json
+    bytes: 6103
+    sha256: 855d6b8989a1d740eaa47e40b62ddd04489616ae24b375000f144c94006073e3
+  - path: runs/so08_e5_diagnostic/fluid_cmaes_readout_only_e5.json
+    bytes: 6126
+    sha256: 61a3005d0ed596428f157de6e76af4a8f1c849012c36427f792381dd78319e99
+  - path: runs/so08_e5_diagnostic/fluid_native_default_e5.json
+    bytes: 5999
+    sha256: 22eb6482ef8ab8736d670000a9e5a3e06e992719582b8421ce84eba7fa1b76bb
+  - path: runs/so08_e5_diagnostic/hetero_cmaes_intact_e5.json
+    bytes: 6131
+    sha256: dd5d8215335ec1efc6302049b103d7d859a37855d79406089a77fdb1faa61331
+  - path: runs/so08_e5_diagnostic/live_audit_fluid_cmaes_e5.json
+    bytes: 14231
+    sha256: 351d3a8a701b93fa09356276b34c3b783302128ab67565a1a5d1e1e046e301ee
+  - path: runs/so08_e5_diagnostic/so08_e5_audit_summary.json
+    bytes: 242
+    sha256: bff5b3b40cf0ec7c828b62a4fad3806b589499fe550d5074a1a8f7cc398f79d3
+  - path: runs/so08_e5_diagnostic/so08_e5_tables_generated.md
+    bytes: 2706
+    sha256: 793cc83b67e7dd2010689dda2b0b848da0321d79de8b1c811c4cb9b791620afb
