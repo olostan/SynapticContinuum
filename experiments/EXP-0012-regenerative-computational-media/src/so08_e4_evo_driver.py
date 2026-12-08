@@ -140,7 +140,8 @@ def score_intact(res: Dict) -> Tuple[float, Dict]:
         1.5 * disc_2hop
         + 1.5 * disc_ctx_min
         + 1.2 * disc_rev
-        + 1.2 * disc_ret
+        + 1.8 * disc_ret
+        - 2.0 * max(0.0, -disc_ret)
         + 0.8 * (quiet_abst + hazard_emit)
         + 0.25 * min(swap_flip, 0.25)
     )

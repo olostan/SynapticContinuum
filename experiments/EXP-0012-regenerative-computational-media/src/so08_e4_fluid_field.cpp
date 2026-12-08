@@ -384,10 +384,11 @@ struct FluidField {
     std::vector<float> proto_sim_raw; // K_REG (unnormalized [0,1])
 
     // Regional modulation m_r: K_REG x D_MOD, plus global m_glob: D_MOD
-    // For GLOBAL_MOD_MATCHED: m_matched: K_REG * D_MOD = 48
+    // For GLOBAL_MOD_MATCHED: m_matched (48-d global vector) + fixed 48->4 per-region projection P_match
     std::vector<float> m_reg;
     std::array<float, D_MOD> m_glob{};
     std::vector<float> m_matched;
+    std::vector<float> P_match; // (K_REG * D_MOD) x (K_REG * D_MOD) fixed deterministic projection
 
     // Region diagnostics (local, no global oracle)
     std::array<float, K_REG> reg_act{};
@@ -482,6 +483,14 @@ struct FluidField {
         m_reg.assign(K_REG * D_MOD, 0.0f);
         m_glob.fill(0.0f);
         m_matched.assign(K_REG * D_MOD, 0.0f);
+        {
+            constexpr int M_DIM = K_REG * D_MOD;
+            P_match.resize(M_DIM * M_DIM);
+            for (int r = 0; r < M_DIM; ++r) {
+                for (int c = 0; c < M_DIM; ++c) P_match[r * M_DIM + c] = n01(rng);
+                l2_normalize(&P_match[r * M_DIM], M_DIM);
+            }
+        }
 
         reg_act.fill(0.05f);
         reg_pe.fill(0.0f);
@@ -606,10 +615,10 @@ struct FluidField {
                 if (ablation == AblationMode::GLOBAL_MOD_D) {
                     eff_m[r][d] = m_glob[d];
                 } else if (ablation == AblationMode::GLOBAL_MOD_MATCHED) {
-                    // Capacity-matched single global 48-d vector projected equally to all regions
-                    float s = 0.0f;
-                    for (int k = 0; k < K_REG; ++k) s += m_matched[k * D_MOD + d];
-                    eff_m[r][d] = s / static_cast<float>(K_REG);
+                    // Capacity-matched single global 48-d vector projected via fixed 48->4 per-region map
+                    constexpr int M_DIM = K_REG * D_MOD;
+                    const int row = r * D_MOD + d;
+                    eff_m[r][d] = dot_vec(&P_match[row * M_DIM], m_matched.data(), M_DIM);
                 } else if (ablation == AblationMode::NO_FEEDBACK_M) {
                     eff_m[r][d] = 0.0f;
                 } else {
@@ -988,10 +997,8 @@ static EvalMetrics run_world_lifetime_on_field(FluidField& ff, AblationMode abl,
 
         FluidField p_orig = ff;
         present_cue_probe(p_orig, world.concepts[SensoryWorld::X_AMBIG].data(), 6);
-        std::vector<float> x_orig, x_swap;
-        p_orig.decode_x_hat(x_orig);
-
         FluidField p_swap = p_orig;
+
         int top_u = ent[0].second;
         int r0 = 0, r1 = 1;
         float best0 = -1.0f, best1 = -1.0f;
@@ -1003,12 +1010,16 @@ static EvalMetrics run_world_lifetime_on_field(FluidField& ff, AblationMode abl,
         for (int d = 0; d < D_MOD; ++d) {
             std::swap(p_swap.m_reg[r0 * D_MOD + d], p_swap.m_reg[r1 * D_MOD + d]);
         }
-        // Step 4 ticks with shared unit activation held fixed
-        float fixed_a = p_swap.a[top_u];
+        // Step identical 4 ticks on BOTH p_orig (sham) and p_swap (swapped m_reg) with a[top_u] held fixed
+        float fixed_a = p_orig.a[top_u];
         for (int t = 0; t < 4; ++t) {
+            p_orig.step(world.concepts[SensoryWorld::X_AMBIG].data(), true, true, false);
+            p_orig.a[top_u] = fixed_a;
             p_swap.step(world.concepts[SensoryWorld::X_AMBIG].data(), true, true, false);
             p_swap.a[top_u] = fixed_a;
         }
+        std::vector<float> x_orig, x_swap;
+        p_orig.decode_x_hat(x_orig);
         p_swap.decode_x_hat(x_swap);
         double diff2 = 0.0;
         for (int j = 0; j < D_IN; ++j) {
