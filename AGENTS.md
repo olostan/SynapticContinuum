@@ -74,3 +74,7 @@ Read [ROADMAP.md](ROADMAP.md) alongside VISION before proposing or reviewing any
 ## Durable idea capture (2026-12-07)
 
 Read the [living idea commons](ideas/README.md) at campaign planning and review. Capture each material new research seed in a versioned file under `ideas/` and link it in the index; discussion comments and chat alone are insufficient. Preserve original provenance, hypotheses, falsifiers and evidence scope. In the agenda record which seeds were considered, selected, deferred or superseded, with rationale; in closeout update scoped evidence pointers and carry unresolved seeds forward. This does not require executing every idea or expand an authorized budget. Preserve all frozen experimental artifacts.
+
+### Dataset provenance at generation time
+
+Follow the [dataset and derived-feature reproduction contract](EXPERIMENTATION.md#dataset-and-derived-feature-reproduction-contract-2026-12-07). Commit resolved generator configs/seeds, split rules, upstream model/cache identities, hashes and portable regeneration instructions as small versioned artifacts, referenced from run manifests. Record actual inputs during execution; never infer missing provenance as fact. Account for all claimed datasets at closeout without modifying frozen evidence.
