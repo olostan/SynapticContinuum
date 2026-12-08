@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <mutex>
 #include <numeric>
 #include <random>
 #include <sstream>
@@ -1385,6 +1386,8 @@ static ArmMetrics evaluate_arm(const Medium& base, ArmType arm, const std::strin
 
     // Optional: dump balanced silent states with independent world-truth labels for Track 4
     if (is_intact && !dump_states_path.empty()) {
+        static std::mutex dump_mtx;
+        std::lock_guard<std::mutex> dump_lk(dump_mtx);
         std::ofstream ofs(dump_states_path, std::ios::app);
         if (ofs) {
             const char* labels[4] = {"A1_C1", "A2_C2", "A3_C3", "QUIET"};
