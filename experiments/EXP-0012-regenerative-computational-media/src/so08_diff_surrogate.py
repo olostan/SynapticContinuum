@@ -44,25 +44,25 @@ GENOME_KEYS: List[str] = [
     "speak_margin",
 ]
 
-# Exact safe bounds (lo, hi, default_init) matching C++ RuleGenome
+# Exact safe bounds (lo, hi, default_init) calibrated to C++ RuleGenome
 PARAM_SPECS: Dict[str, Tuple[float, float, float]] = {
     "alpha_efast": (0.02, 0.50, 0.16),
     "alpha_eslow": (0.005, 0.15, 0.03),
     "alpha_m_fast": (0.05, 0.60, 0.25),
     "alpha_m_slow": (0.005, 0.18, 0.04),
-    "m_slow_self": (0.00, 1.50, 0.85),
+    "m_slow_self": (0.00, 1.35, 0.85),
     "mod_gain_scale": (0.10, 2.50, 1.15),
     "eta_p_ctx": (0.001, 0.10, 0.030),
     "eta_r_adapt": (0.001, 0.08, 0.020),
-    "eta_hebb": (0.00, 0.60, 0.18),
-    "eta_oja": (0.01, 2.00, 0.55),
+    "eta_hebb": (0.00, 0.14, 0.08),
+    "eta_oja": (0.45, 2.00, 0.85),
     "eta_mod_fast": (0.00, 2.00, 0.45),
     "eta_mod_slow": (0.00, 1.50, 0.35),
-    "eta_reconsol": (0.00, 2.00, 0.50),
-    "pe_reconsol_th": (0.005, 0.25, 0.030),
+    "eta_reconsol": (0.00, 2.00, 0.60),
+    "pe_reconsol_th": (0.005, 0.25, 0.025),
     "homeo_rate": (0.00, 0.20, 0.020),
-    "comp_leak": (0.05, 2.00, 0.45),
-    "poolg_hab": (0.005, 0.25, 0.05),
+    "comp_leak": (0.15, 0.80, 0.45),
+    "poolg_hab": (0.005, 0.08, 0.045),
     "speak_margin": (0.005, 0.15, 0.035),
 }
 
@@ -249,15 +249,15 @@ def continuum_step(
     dot_gain = torch.bmm(st.r_gain, m_total.unsqueeze(-1)).squeeze(-1)
     g = torch.exp(soft_clamp(theta["mod_gain_scale"] * dot_gain, -2.5, 2.5))
 
-    # Fast activation with soft divisive normalization (comp_leak)
-    global_inh = 8.0 * a_prev.mean(dim=-1, keepdim=True)
-    raw_drive = g * (sens_in + 1.8 * rec_in + endo_in) - global_inh
+    # Fast activation with soft divisive normalization (comp_leak) calibrated to [0.012, 0.030]
+    global_inh = 11.0 * a_prev.mean(dim=-1, keepdim=True)
+    raw_drive = g * (0.55 * sens_in + 1.5 * rec_in + endo_in) - global_inh
     if is_routine:
         # Familiar routine suppression modulated by Pool_G habituation
         raw_drive = raw_drive - 2.2 * st.routine_hab.unsqueeze(-1) * sens_in
 
-    pos_drive = F.softplus(raw_drive - 0.16, beta=25.0)
-    denom = theta["comp_leak"] + 6.0 * pos_drive.mean(dim=-1, keepdim=True) + pos_drive
+    pos_drive = F.softplus(raw_drive - 0.18, beta=25.0)
+    denom = theta["comp_leak"] + 12.0 * pos_drive.mean(dim=-1, keepdim=True) + pos_drive
     a = pos_drive / (denom + 1e-4)
 
     # Prediction error & coherence
@@ -322,7 +322,7 @@ def continuum_step(
             * F.relu(e_reconsol - 0.02)
         )
         st.W_fast = torch.clamp((st.W_fast + dW_fast - reconsol_factor * st.W_fast) * (1.0 - eye), 0.0, 0.25)
-        dW_homeo = theta["homeo_rate"] * (0.06 - st.a_bar).unsqueeze(1) * st.W_cons
+        dW_homeo = theta["homeo_rate"] * (0.022 - st.a_bar).unsqueeze(1) * st.W_cons
         st.W_cons = torch.clamp((st.W_cons + dW_cons - reconsol_factor * st.W_cons + dW_homeo) * (1.0 - eye), 0.0, 0.25)
 
         # Sanger-Oja P_ctx & receptor adaptation
@@ -396,7 +396,14 @@ def run_lifetime_losses(
     a_probe_2hop, _ = continuum_step(st1, theta, zero_in, is_quiet_phase=True, plastic=False)
     c1_old_2hop = ens_act(a_probe_2hop, world, 2)
     c2_dist_2hop = ens_act(a_probe_2hop, world, 6)
-    loss_2hop = 5.0 * F.softplus((c2_dist_2hop + theta["speak_margin"]) - c1_old_2hop, beta=20.0).mean()
+    loss_2hop = 6.0 * F.softplus((c2_dist_2hop + theta["speak_margin"]) - c1_old_2hop, beta=25.0).mean()
+
+    # Probe pre-shift B1 -> C1_OLD before regime shift (proves consolidated link exists prior to shift)
+    continuum_step(st1, theta, cue(world, [1], amp=0.95), plastic=False)
+    a_pre_shift, _ = continuum_step(st1, theta, zero_in, is_quiet_phase=True, plastic=False)
+    c1_old_pre = ens_act(a_pre_shift, world, 2)
+    c1_new_pre = ens_act(a_pre_shift, world, 3)
+    loss_pre_shift = 2.0 * F.softplus((c1_new_pre + theta["speak_margin"]) - c1_old_pre, beta=25.0).mean()
 
     if tbptt_detach:
         st1.detach_()
@@ -413,7 +420,7 @@ def run_lifetime_losses(
     a_probe_rev, _ = continuum_step(st1, theta, zero_in, is_quiet_phase=True, plastic=False)
     c1_new_rev = ens_act(a_probe_rev, world, 3)
     c1_old_rev = ens_act(a_probe_rev, world, 2)
-    loss_rev = 5.0 * F.softplus((c1_old_rev + theta["speak_margin"]) - c1_new_rev, beta=20.0).mean()
+    loss_rev = 6.0 * F.softplus((c1_old_rev + theta["speak_margin"]) - c1_new_rev, beta=25.0).mean()
 
     # Probe untouched retention A2 -> (B2) -> C2 (vs C1_NEW)
     continuum_step(st1, theta, cue(world, [4], amp=0.95), plastic=False)
@@ -421,7 +428,11 @@ def run_lifetime_losses(
     a_probe_ret, _ = continuum_step(st1, theta, zero_in, is_quiet_phase=True, plastic=False)
     c2_ret = ens_act(a_probe_ret, world, 6)
     c1_new_dist = ens_act(a_probe_ret, world, 3)
-    loss_ret = 5.0 * F.softplus((c1_new_dist + theta["speak_margin"]) - c2_ret, beta=20.0).mean()
+    loss_ret = 5.0 * F.softplus((c1_new_dist + theta["speak_margin"]) - c2_ret, beta=25.0).mean()
+
+    # Hazard speak margin: ensure hazard probes exceed speak_margin (prevents speak_margin inflation)
+    haz_margin = 0.5 * ((c1_old_2hop - c2_dist_2hop) + (c2_ret - c1_new_dist))
+    loss_haz_speak = 3.0 * F.softplus(theta["speak_margin"] - haz_margin, beta=25.0).mean()
 
     # ------------------------------------------------------------------
     # Sub-world 3: Endogenous Cued Context Disambiguation (6-step gap, m NOT frozen!)
@@ -490,20 +501,25 @@ def run_lifetime_losses(
     ens_scores = torch.stack([ens_act(a_q, world, i) for i in range(world.n_ens)], dim=-1)
     top2, _ = torch.topk(ens_scores, k=2, dim=-1)
     margin_q = top2[:, 0] - top2[:, 1]
-    loss_quiet = 4.0 * F.softplus(margin_q - theta["speak_margin"], beta=20.0).mean()
+    loss_quiet = 6.0 * F.softplus(margin_q - theta["speak_margin"], beta=25.0).mean()
 
     mean_act = torch.stack(activities).mean()
-    loss_viab = 12.0 * (F.relu(0.015 - mean_act) ** 2 + F.relu(mean_act - 0.22) ** 2)
+    loss_viab = (
+        60.0 * (F.relu(0.012 - mean_act) ** 2 + F.relu(mean_act - 0.030) ** 2)
+        + 12.0 * F.relu(mean_act - 0.032)
+    )
 
     # L1 parsimony on plasticity coefficients
     loss_l1 = 0.015 * sum(torch.abs(theta[k]) for k in PLASTICITY_L1_KEYS)
 
     total_loss = (
-        1.5 * loss_2hop
-        + 1.5 * loss_rev
-        + 1.2 * loss_ret
+        2.0 * loss_2hop
+        + loss_pre_shift
+        + 2.0 * loss_rev
+        + 1.5 * loss_ret
         + 1.5 * loss_ctx
-        + 1.0 * loss_quiet
+        + 1.5 * loss_quiet
+        + loss_haz_speak
         + loss_viab
         + loss_l1
     )
@@ -511,18 +527,22 @@ def run_lifetime_losses(
     metrics = {
         "loss_total": float(total_loss.item()),
         "loss_2hop": float(loss_2hop.item()),
+        "loss_pre_shift": float(loss_pre_shift.item()),
         "loss_rev": float(loss_rev.item()),
         "loss_ret": float(loss_ret.item()),
         "loss_ctx": float(loss_ctx.item()),
         "loss_quiet": float(loss_quiet.item()),
+        "loss_haz_speak": float(loss_haz_speak.item()),
         "loss_viab": float(loss_viab.item()),
         "loss_l1": float(loss_l1.item()),
         "cutB_margin": float((c1_old_2hop - c2_dist_2hop).mean().item()),
+        "pre_shift_b1_c1": float((c1_old_pre - c1_new_pre).mean().item()),
         "s2_rev_margin": float((c1_new_rev - c1_old_rev).mean().item()),
         "s2_a2c2_margin": float((c2_ret - c1_new_dist).mean().item()),
         "endo_ctxA_margin": float((ca_A - cb_A).mean().item()),
         "endo_ctxB_margin": float((cb_B - ca_B).mean().item()),
         "routine_quiet_rate": float((margin_q < theta["speak_margin"]).float().mean().item()),
+        "hazard_speak_rate": float((haz_margin >= theta["speak_margin"]).float().mean().item()),
         "mean_activity": float(mean_act.item()),
     }
     return total_loss, metrics
@@ -580,6 +600,7 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=0.04)
     ap.add_argument("--device", type=str, default="auto", choices=["auto", "cpu", "mps"])
     ap.add_argument("--seeds", type=str, default="18101,18102")
+    ap.add_argument("--tag", type=str, default="", help="Optional suffix tag e.g. v2")
     ap.add_argument(
         "--out-dir",
         type=str,
@@ -589,9 +610,10 @@ def main() -> None:
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    trace_path = out_dir / "diff_meta_trace.jsonl"
-    theta_out_path = out_dir / "theta_diff.json"
-    theta_init_path = out_dir / "theta_diff_init.json"
+    suffix = f"_{args.tag}" if args.tag else ""
+    trace_path = out_dir / f"diff_meta{suffix}_trace.jsonl"
+    theta_out_path = out_dir / f"theta_diff{suffix}.json"
+    theta_init_path = out_dir / f"theta_diff{suffix}_init.json"
 
     commit_sha = get_commit_sha()
     device, dev_timings = select_device(args.device)
