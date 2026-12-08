@@ -9,19 +9,18 @@
   "envelope_minutes": 360,
   "cutoff_utc": "2026-12-08T22:13:00Z",
   "cutoff_local": "2026-12-08T14:13:00-08:00",
-  "heavy_work_stop_utc": "2026-12-08T21:15:00Z",
-  "heavy_work_stop_local": "2026-12-08T13:15:00-08:00",
-  "reserved_closeout_minutes": 58,
+  "heavy_work_stop_utc": "2026-12-08T20:59:00Z",
+  "heavy_work_stop_local": "2026-12-08T12:59:00-08:00",
+  "closeout_reason": "Coordinator quota boundary at 12:59 PST after Epoch 59 sealed holdout",
   "cloud_spend_usd_cap": 0.0,
   "fleet_preflight_t0": {
     "m5_pro": {"status": "AVAILABLE", "cores": 18, "ram_gb": 64, "heavy_cap_gb": 40},
     "lenobox": {"status": "AVAILABLE", "cores": 12, "ram_gb": 30, "available_gb": 28, "backend": "x86_64_cpu_gcc15"},
-    "gamian": {"status": "UNAVAILABLE", "reason": "SSH connect to 192.168.86.53:2222 timed out at T0 preflight"}
+    "gamian": {"status": "UNAVAILABLE_AT_T0_ONLINE_FROM_E4A", "note": "Online and used for E4A..E58"}
   },
   "seed_allocations": {
     "discovery": "19801..19899",
-    "sealed_epoch_1": "110001..110008",
-    "sealed_epoch_2": "110101..110108",
-    "sealed_epoch_3_reserve": "110201..110208"
+    "sealed_epoch_1_to_6": "110001..110616",
+    "sealed_epoch_7_to_59": "110701..115916"
   }
 }

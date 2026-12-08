@@ -78,3 +78,18 @@ epochs:
       - runs/so10_epoch_6_holdout/e6_pixel_clip_m5.json
       - runs/so10_epoch_6_holdout/e6_pixel_clip_lenobox.json
       - runs/so10_epoch_6_holdout/e6_pixel_clip_gamian.json
+  epochs_7_to_59_continuing_evolution:
+    status: SEALED_COMPLETE
+    closeout_local: "2026-12-08T12:59:00-08:00"
+    closeout_reason: "Coordinator quota boundary at 12:59 PST after Epoch 59 sealed holdout"
+    seed_range: "110701..115916 (disjoint per epoch; n=8..16)"
+    pinned_clip_rev: "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
+    arcs:
+      arc2_active_dendrites_and_scaling: {epochs: [7, 12, 29, 30, 32], key_shas: [6b6ad68, d0cd9b4, c39e181, 737a1da, 89f3951]}
+      arc3_endogenous_pomdp_curriculum_niche: {epochs: [8, 10, 13, 14, 16, 28, 31], key_shas: [515306a, add7535, 8efbd56, 36154f5, 4ce4936, 50c0e3b, d34a0de]}
+      arc4_unification_dual_stream_v4: {epochs: [9, 18, 21, 23, 26, 34, 36, 37, 39, 40], key_shas: [1d6cbe6, 9b53c01, 27d6451, 46628e2, 630187a, b7bce29, 8046458, 302b988, fb307a2, b775046]}
+      arc5_real_vision_it_foveal_cifar100: {epochs: [11, 17, 19, 24, 27, 35], key_shas: [8c6aad0, 4386956, ddf5f8c, db9e24d, fec33eb, a965e00]}
+      arc6_multimind_culture_2d_redqueen: {epochs: [15, 20, 22, 25, 33, 38], key_shas: [58eac57, a4f3934, 99b00ad, b73d7e6, eb7df1d, 7dcdc81]}
+      arc7_inner_life_soc_autobiography: {epochs: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59], key_shas: [3b65847, 9f95398, 09847c1, f02433a, 99f54aa, af42a0d, 13ed9e3, 7f255cd, 565f5b6, 2eac516, d770e43, 07c6458, 1c8beae, bf9da2b, 38d8a14, 2049b6c, 797ac29, df7c3fb, 474a16a]}
+    honest_nulls_and_falsifications: [E19_reverse_ripple_3hop, E25_ghost_attractor_trap, E30_rho_ge_040_cliff, E51_spine_plasticity_tradeoff, E53_adult_neurogenesis_null]
+    reproduce_index: SO10_REPRODUCE.md
