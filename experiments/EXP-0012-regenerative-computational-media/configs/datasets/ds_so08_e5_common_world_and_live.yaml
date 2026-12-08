@@ -1,0 +1,36 @@
+recipe_id: DS-SO08-E5-COMMON-LIVE
+recorded_utc: "2026-12-07T20:32:00-08:00"
+freeze_sha: 612a9b747669d67231fa10466419ee78c338f166
+upstream_cache_ref: DS-SO06-SO07-CLIP-MM
+upstream_clip_bin_sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
+common_serialized_world:
+  generator_path: experiments/EXP-0012-regenerative-computational-media/src/so08_e5_common_world.py
+  evaluator_cpp_path: experiments/EXP-0012-regenerative-computational-media/src/so08_e5_common_eval.cpp
+  fail_closed_clip_load: true
+  used_clip: true
+  sealed_roots: [108201, 108202, 108203, 108204, 108205, 108206, 108207, 108208]
+  roles: [A1, B1, C1, C1_NEW, A2, B2, C2, CTX_A, CTX_B, X, QUIET]
+  dim: 512
+  dtype: float32_l2_normalized
+  w1_w2_orthogonalization: "Gram-Schmidt projection subtraction against W1 basis; verified max_world1_world2_cosine per root = [0.050975, 0.044580, 0.050323, 0.050231, 0.040510, 0.060696, 0.042165, 0.057264] (all <= 0.30)."
+  episode_schedule: [acquire_base, never_old_base, silent_ticks, acquire_ctx, shift_b1_new, no_shift_b1_old, quiet_ticks]
+  retained_local_artifact_outside_git:
+    path: ~/.cache/synaptic-continuum/SO08/e5_sealed_world/common_world.json
+    bytes: 8447241
+    sha256: 6ab51641830d1dad9c9f0a2548fbe5d437dd47d5689fd6c5161d926b847f7fe4
+    retention: retained_locally_outside_git_and_deterministically_regenerable
+  exact_invocation: "python3 experiments/EXP-0012-regenerative-computational-media/src/so08_e5_common_world.py --clip-bin $CLIP --roots 108201,108202,108203,108204,108205,108206,108207,108208 --out-world-dir $WDIR --commit-sha 612a9b747669d67231fa10466419ee78c338f166"
+live_async_audit:
+  generator_path: experiments/EXP-0012-regenerative-computational-media/src/so08_e5_live_audit.py
+  world_constructor_note: "Uses frozen E4 build/so08_e4_fluid_field --mode live_server world constructor (NOT E5 common_world.json); so08_e5_live_audit.py fail-closed verified clip_bin_sha256 before launch."
+  model_id: Qwen/Qwen3-0.6B
+  model_hf_commit_sha: c1899de289a04d12100db370d81485cdf75e47ca
+  mid_layer: 22
+  train_roots: [108201, 108202, 108203, 108204]
+  test_roots: [108205, 108206, 108207, 108208]
+  transductive: false
+  retained_local_artifact_outside_git:
+    path: ~/.cache/synaptic-continuum/SO08/e5_ckpts/e5_fluid_l22_adapter.pt
+    bytes: 598387
+    sha256: 556af850d377e20b37f3c5150a8d0eb191310cc9f34d2db3e9999d8b9a371347
+    retention: retained_locally_outside_git

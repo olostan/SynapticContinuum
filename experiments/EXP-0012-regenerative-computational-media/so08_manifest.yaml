@@ -1,13 +1,17 @@
-campaign: EXP-0012 SO-08 (Epochs 1-5 Reconciled)
-generated_utc: 2026-12-08T04:13:31Z
+campaign: EXP-0012 SO-08 (Epochs 1-5 Accepted + Dataset Provenance Complete)
+generated_utc: 2026-12-08T04:33:03Z
 base_main_sha: 19ce9f21a56e375a5e363db7ba01670730511d28
 e1_e3_freeze_sha: ac66a397d1a58810d59c6d46f7aa50c208bea1bd
 e4_freeze_sha: e67ef3569544f2c0091cf7bbd0aa054830605101
 e5_freeze_sha: 612a9b747669d67231fa10466419ee78c338f166
-clip_bin_sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
+dataset_provenance_index: configs/datasets/README.md
+upstream_clip_bin_sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
+e5_common_world_json_sha256: 6ab51641830d1dad9c9f0a2548fbe5d437dd47d5689fd6c5161d926b847f7fe4
+e5_common_world_json_bytes: 8447241
 frozen_so01_to_so07_touched: 0
 frozen_e1_e3_holdout_touched: 0
 frozen_e4_holdout_touched: 0
+frozen_e5_diagnostic_touched: 0
 oversized_so08_runs_files: 0
 artifacts:
   - path: SO08_AGENDA.md
@@ -23,8 +27,8 @@ artifacts:
     bytes: 14773
     sha256: 4413e50c17e5fe995cd532a7e1d3b10d49010ed32b3b2e6907c36c4f9169b1d4
   - path: SO08_REPORT.md
-    bytes: 17771
-    sha256: 5ae93e4faa4f635fc22c2e48c7e46d98821e4d4ac2cf320a5806b1e38d676e38
+    bytes: 18181
+    sha256: 704bd72fda900c1dc96b4d231b58a7072424bd1cbdbbc0a8cfc8377cabea4649
   - path: SO08_SPEC_E3_HOLDOUT_RULES.md
     bytes: 3423
     sha256: 4c86be2389093a52ac4abf2fc183feba022524cc19830a1d57ddfd28fb2d9504
@@ -38,8 +42,23 @@ artifacts:
     bytes: 3852
     sha256: 75863e42ab149468ce7f38f46a3b5cf7aba6c14ec13736a784194468a1b4c630
   - path: SO09_HANDOFF.md
-    bytes: 5729
-    sha256: 06b302e7b5614c98128b3eae15c10b498eaed47cfc451756750709ff809d8c51
+    bytes: 5905
+    sha256: a5445ede8240b70debebbf08fa32f78b057126e93fadfc56b697ab8665a826ca
+  - path: configs/datasets/README.md
+    bytes: 5663
+    sha256: b6a1df2d3ded50f58012f1b0daa7d05a20dcc01be1bd549f5de0457407bd0c5c
+  - path: configs/datasets/ds_so06_so07_clip_multimodal.yaml
+    bytes: 4927
+    sha256: e623f5b5213639ef6d8abefb0ff00848b7cab1a81fc091abddcc3d284b395fc0
+  - path: configs/datasets/ds_so08_e1_e3_worlds_and_edu.yaml
+    bytes: 1992
+    sha256: 2ce4b7dba9aaae4874e08af99da4bc4a6695880eab310d7bd6594f5f8e8122bf
+  - path: configs/datasets/ds_so08_e4_sensory_and_live.yaml
+    bytes: 3145
+    sha256: 7dc58a9378304f26fa355c887a8c84c76cb4749843b7da8a00d268c9c908e8b5
+  - path: configs/datasets/ds_so08_e5_common_world_and_live.yaml
+    bytes: 2435
+    sha256: bd991f90909e4dadc9f25b049d5745841949e5326c64eba06b9afa3e73487732
   - path: configs/so08_frozen_genomes/theta_diff_v2.json
     bytes: 682
     sha256: 0d85bede6faabe3d69c0bdf14ed8fee3db63f157f06aec5022e4833336320d29
