@@ -1,0 +1,37 @@
+dataset_id: ds_so10_e6_pixel_composed_clip
+campaign: EXP-0012-SO10
+created_utc: "2026-12-08T17:24:00Z"
+description: >
+  Real 64x64 RGB pixel-composed multi-object collages ([Obj_A | BG_Distractor]) from public CIFAR-10
+  encoded through pinned frozen openai/clip-vit-base-patch32 (ZCA fitted strictly on TRAIN split).
+  Directly addresses PI #7524079613 Critique #2 (no sum-of-embeddings shortcut).
+upstream_model:
+  hf_repo: openai/clip-vit-base-patch32
+  hf_commit_sha: 3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268
+upstream_dataset:
+  name: CIFAR-10 (public torchvision)
+  classes: ["airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship"]
+  n_single: 288
+  n_comp_pixel_collages: 288
+  n_text: 270
+  comp_fg_centroid_cos: 0.0662
+  comp_bg_centroid_cos: 0.0787
+regeneration_command: >
+  SSL_CERT_FILE=$(python3 -c 'import certifi; print(certifi.where())')
+  python3 src/so10_e4_pixel_clip_extract.py --seed 10401 --out-dir $OUT_DIR
+expected_artifacts:
+  pixel_single_zca.bin:
+    bytes: 591272
+    sha256: 40ebb7ae40cc41b713d3fe29afe0ff57b83201746b14effbb098c59171c0cebb
+    fail_closed_verified_in_binary: true
+  pixel_comp_zca.bin:
+    bytes: 592136
+    sha256: 68701f33b19bd050d3d3845e5b69bba443a8f4f02f76ac33b3914cc026f70f3e
+    fail_closed_verified_in_binary: true
+  pixel_text_zca.bin:
+    bytes: 554318
+    sha256: 7c1ad0c8369d31a93aa0838178228722d379402b9da4af619a5a530e144ffdf6
+    fail_closed_verified_in_binary: true
+splits:
+  discovery_roots: "19811..19814"
+  sealed_holdout_roots: "110601..110616"

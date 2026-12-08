@@ -1,0 +1,153 @@
+{
+  "experiment": "SO10_E4_UNIFIED_CONTINUING_LIFE",
+  "topology": "DIAMOND",
+  "seed_start": 110401,
+  "n_roots": 8,
+  "pc_full_trajectory_os_ckpt_exact_roots": 8,
+  "hfc_full_trajectory_os_ckpt_exact_roots": 8,
+  "arms": {
+    "UNIFIED_PC_FIELD": {
+      "pre_rev_action_acc": 0.7820,
+      "post_rev_action_acc": 0.7693,
+      "post_ret_action_acc": 0.8312,
+      "total_survival_util": 0.3055,
+      "noisy_tv_dwell_frac": 0.2476,
+      "mean_rest_ticks": 92.3750,
+      "twin_fork_div": 0.6250,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.6111,"rev":0.3333,"ret":0.8462,"util":0.2036,"tv":0.2476,"rest":91,"twin":1.0000,"fin":true},{"seed":110402,"pre":0.8571,"rev":0.9167,"ret":1.0000,"util":0.2951,"tv":0.2476,"rest":91,"twin":0.0000,"fin":true},{"seed":110403,"pre":0.8889,"rev":0.6667,"ret":0.8182,"util":0.2746,"tv":0.2476,"rest":92,"twin":1.0000,"fin":true},{"seed":110404,"pre":0.6364,"rev":0.6667,"ret":1.0000,"util":0.5615,"tv":0.2476,"rest":94,"twin":1.0000,"fin":true},{"seed":110405,"pre":0.9167,"rev":1.0000,"ret":0.8571,"util":0.2258,"tv":0.2476,"rest":91,"twin":1.0000,"fin":true},{"seed":110406,"pre":0.8889,"rev":0.7143,"ret":0.6667,"util":0.1760,"tv":0.2476,"rest":93,"twin":1.0000,"fin":true},{"seed":110407,"pre":0.7647,"rev":1.0000,"ret":0.6923,"util":0.2130,"tv":0.2476,"rest":93,"twin":0.0000,"fin":true},{"seed":110408,"pre":0.6923,"rev":0.8571,"ret":0.7692,"util":0.4941,"tv":0.2476,"rest":94,"twin":0.0000,"fin":true}]
+    },
+    "UNIFIED_PC_SHAM_IDLE": {
+      "pre_rev_action_acc": 0.5074,
+      "post_rev_action_acc": 0.6865,
+      "post_ret_action_acc": 0.4772,
+      "total_survival_util": 0.2204,
+      "noisy_tv_dwell_frac": 0.2476,
+      "mean_rest_ticks": 92.3750,
+      "twin_fork_div": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.3846,"rev":0.4000,"ret":0.3000,"util":-0.0568,"tv":0.2476,"rest":91,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.8421,"rev":1.0000,"ret":0.8000,"util":0.5174,"tv":0.2476,"rest":91,"twin":0.0000,"fin":true},{"seed":110403,"pre":0.1333,"rev":0.6667,"ret":0.7500,"util":0.0790,"tv":0.2476,"rest":92,"twin":0.0000,"fin":true},{"seed":110404,"pre":0.2667,"rev":0.5000,"ret":0.5455,"util":0.2767,"tv":0.2476,"rest":94,"twin":0.0000,"fin":true},{"seed":110405,"pre":0.3846,"rev":0.8333,"ret":0.3333,"util":0.1829,"tv":0.2476,"rest":91,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.8125,"rev":0.8000,"ret":0.2000,"util":0.2330,"tv":0.2476,"rest":93,"twin":0.0000,"fin":true},{"seed":110407,"pre":0.5294,"rev":0.6667,"ret":0.8889,"util":0.3471,"tv":0.2476,"rest":93,"twin":0.0000,"fin":true},{"seed":110408,"pre":0.7059,"rev":0.6250,"ret":0.0000,"util":0.1844,"tv":0.2476,"rest":94,"twin":0.0000,"fin":true}]
+    },
+    "UNIFIED_PC_FIXED_REST": {
+      "pre_rev_action_acc": 0.8342,
+      "post_rev_action_acc": 0.7976,
+      "post_ret_action_acc": 0.7240,
+      "total_survival_util": 0.2258,
+      "noisy_tv_dwell_frac": 0.2500,
+      "mean_rest_ticks": 59.0000,
+      "twin_fork_div": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.7778,"rev":1.0000,"ret":0.7500,"util":-0.0907,"tv":0.2500,"rest":59,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.8462,"rev":0.7143,"ret":0.6667,"util":0.0800,"tv":0.2500,"rest":59,"twin":0.0000,"fin":true},{"seed":110403,"pre":1.0000,"rev":0.6667,"ret":0.8462,"util":0.5678,"tv":0.2500,"rest":59,"twin":0.0000,"fin":true},{"seed":110404,"pre":0.8889,"rev":0.5000,"ret":0.7000,"util":0.3700,"tv":0.2500,"rest":59,"twin":0.0000,"fin":true},{"seed":110405,"pre":0.7857,"rev":0.8000,"ret":1.0000,"util":0.2000,"tv":0.2500,"rest":59,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.9231,"rev":0.8000,"ret":0.7500,"util":0.2889,"tv":0.2500,"rest":59,"twin":0.0000,"fin":true},{"seed":110407,"pre":0.7857,"rev":1.0000,"ret":0.5455,"util":0.1863,"tv":0.2500,"rest":59,"twin":0.0000,"fin":true},{"seed":110408,"pre":0.6667,"rev":0.9000,"ret":0.5333,"util":0.2040,"tv":0.2500,"rest":59,"twin":0.0000,"fin":true}]
+    },
+    "UNIFIED_PC_NO_REST": {
+      "pre_rev_action_acc": 0.3539,
+      "post_rev_action_acc": 0.8424,
+      "post_ret_action_acc": 0.4635,
+      "total_survival_util": 0.1190,
+      "noisy_tv_dwell_frac": 0.2381,
+      "mean_rest_ticks": 0.0000,
+      "twin_fork_div": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.0000,"rev":0.8889,"ret":0.5294,"util":-0.1419,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.5000,"rev":1.0000,"ret":0.3636,"util":0.1988,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110403,"pre":0.1667,"rev":0.6250,"ret":0.8571,"util":0.0787,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110404,"pre":0.4706,"rev":0.6250,"ret":0.3000,"util":0.3270,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110405,"pre":0.3125,"rev":1.0000,"ret":0.2000,"util":0.1034,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.5909,"rev":0.6000,"ret":0.6000,"util":0.0800,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110407,"pre":0.6000,"rev":1.0000,"ret":0.6471,"util":0.2543,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110408,"pre":0.1905,"rev":1.0000,"ret":0.2105,"util":0.0516,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true}]
+    },
+    "UNIFIED_PC_GREEDY_NO_INSPECT": {
+      "pre_rev_action_acc": 0.9340,
+      "post_rev_action_acc": 0.5417,
+      "post_ret_action_acc": 0.5401,
+      "total_survival_util": 0.2285,
+      "noisy_tv_dwell_frac": 0.2464,
+      "mean_rest_ticks": 75.0000,
+      "twin_fork_div": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.8889,"rev":0.0000,"ret":0.0000,"util":0.2500,"tv":0.2476,"rest":44,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.9167,"rev":0.6667,"ret":0.8462,"util":-0.0526,"tv":0.2476,"rest":93,"twin":0.0000,"fin":true},{"seed":110403,"pre":0.9333,"rev":0.8333,"ret":1.0000,"util":0.3235,"tv":0.2476,"rest":93,"twin":0.0000,"fin":true},{"seed":110404,"pre":1.0000,"rev":0.8333,"ret":1.0000,"util":0.3571,"tv":0.2476,"rest":92,"twin":0.0000,"fin":true},{"seed":110405,"pre":0.9000,"rev":1.0000,"ret":0.6000,"util":0.1154,"tv":0.2476,"rest":91,"twin":0.0000,"fin":true},{"seed":110406,"pre":1.0000,"rev":1.0000,"ret":0.8750,"util":0.2000,"tv":0.2476,"rest":91,"twin":0.0000,"fin":true},{"seed":110407,"pre":0.8333,"rev":0.0000,"ret":0.0000,"util":0.2000,"tv":0.2405,"rest":44,"twin":0.0000,"fin":true},{"seed":110408,"pre":1.0000,"rev":0.0000,"ret":0.0000,"util":0.4348,"tv":0.2452,"rest":52,"twin":0.0000,"fin":true}]
+    },
+    "UNIFIED_HFC": {
+      "pre_rev_action_acc": 0.7654,
+      "post_rev_action_acc": 0.6250,
+      "post_ret_action_acc": 0.5451,
+      "total_survival_util": 0.4042,
+      "noisy_tv_dwell_frac": 0.2446,
+      "mean_rest_ticks": 68.6250,
+      "twin_fork_div": 0.5000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":1.0000,"rev":0.0000,"ret":0.0000,"util":0.2400,"tv":0.2405,"rest":40,"twin":1.0000,"fin":true},{"seed":110402,"pre":1.0000,"rev":1.0000,"ret":1.0000,"util":0.3241,"tv":0.2476,"rest":91,"twin":0.0000,"fin":true},{"seed":110403,"pre":0.0000,"rev":0.0000,"ret":0.0000,"util":0.9400,"tv":0.2429,"rest":10,"twin":0.0000,"fin":true},{"seed":110404,"pre":0.6667,"rev":1.0000,"ret":0.7500,"util":0.4193,"tv":0.2452,"rest":92,"twin":1.0000,"fin":true},{"seed":110405,"pre":0.9167,"rev":0.0000,"ret":0.0000,"util":0.3754,"tv":0.2381,"rest":43,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.9091,"rev":1.0000,"ret":0.7778,"util":0.3906,"tv":0.2476,"rest":92,"twin":1.0000,"fin":true},{"seed":110407,"pre":0.7143,"rev":1.0000,"ret":1.0000,"util":0.1829,"tv":0.2476,"rest":89,"twin":1.0000,"fin":true},{"seed":110408,"pre":0.9167,"rev":1.0000,"ret":0.8333,"util":0.3611,"tv":0.2476,"rest":92,"twin":0.0000,"fin":true}]
+    },
+    "UNIFIED_HFC_SHAM_IDLE": {
+      "pre_rev_action_acc": 0.4742,
+      "post_rev_action_acc": 0.8292,
+      "post_ret_action_acc": 0.5966,
+      "total_survival_util": 0.2307,
+      "noisy_tv_dwell_frac": 0.2443,
+      "mean_rest_ticks": 68.6250,
+      "twin_fork_div": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.4545,"rev":1.0000,"ret":0.7895,"util":0.2318,"tv":0.2381,"rest":40,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.6364,"rev":1.0000,"ret":0.8000,"util":0.2553,"tv":0.2476,"rest":91,"twin":0.0000,"fin":true},{"seed":110403,"pre":0.6667,"rev":0.7000,"ret":0.7000,"util":0.4293,"tv":0.2429,"rest":10,"twin":0.0000,"fin":true},{"seed":110404,"pre":0.3333,"rev":0.8000,"ret":0.3333,"util":0.1200,"tv":0.2452,"rest":92,"twin":0.0000,"fin":true},{"seed":110405,"pre":0.5714,"rev":0.8333,"ret":0.6875,"util":0.4018,"tv":0.2381,"rest":43,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.4167,"rev":0.8000,"ret":0.1667,"util":0.1785,"tv":0.2476,"rest":92,"twin":0.0000,"fin":true},{"seed":110407,"pre":0.6429,"rev":0.5000,"ret":0.7500,"util":0.1171,"tv":0.2476,"rest":89,"twin":0.0000,"fin":true},{"seed":110408,"pre":0.0714,"rev":1.0000,"ret":0.5455,"util":0.1120,"tv":0.2476,"rest":92,"twin":0.0000,"fin":true}]
+    },
+    "UNIFIED_HFC_NO_REST": {
+      "pre_rev_action_acc": 0.4931,
+      "post_rev_action_acc": 0.9375,
+      "post_ret_action_acc": 0.6075,
+      "total_survival_util": 0.2075,
+      "noisy_tv_dwell_frac": 0.2381,
+      "mean_rest_ticks": 0.0000,
+      "twin_fork_div": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.7857,"rev":0.9000,"ret":0.8000,"util":0.2458,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.6667,"rev":1.0000,"ret":1.0000,"util":0.3610,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110403,"pre":0.4286,"rev":1.0000,"ret":0.3846,"util":0.2869,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110404,"pre":0.5000,"rev":1.0000,"ret":0.1250,"util":0.1000,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110405,"pre":0.1875,"rev":1.0000,"ret":0.7500,"util":0.3980,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.3500,"rev":0.6000,"ret":0.4000,"util":-0.1486,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110407,"pre":0.5263,"rev":1.0000,"ret":0.5000,"util":0.0772,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110408,"pre":0.5000,"rev":1.0000,"ret":0.9000,"util":0.3400,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true}]
+    },
+    "UNIFIED_CEF_SPARSE": {
+      "pre_rev_action_acc": 0.7728,
+      "post_rev_action_acc": 0.4635,
+      "post_ret_action_acc": 0.4407,
+      "total_survival_util": 0.2064,
+      "noisy_tv_dwell_frac": 0.2446,
+      "mean_rest_ticks": 66.1250,
+      "twin_fork_div": 0.6250,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.6667,"rev":0.0000,"ret":0.0000,"util":0.2640,"tv":0.2381,"rest":18,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.9412,"rev":0.5000,"ret":0.5714,"util":0.2544,"tv":0.2476,"rest":92,"twin":1.0000,"fin":true},{"seed":110403,"pre":0.9231,"rev":0.8750,"ret":0.4545,"util":0.0009,"tv":0.2476,"rest":93,"twin":1.0000,"fin":true},{"seed":110404,"pre":0.5000,"rev":0.3333,"ret":0.7000,"util":0.2310,"tv":0.2476,"rest":93,"twin":1.0000,"fin":true},{"seed":110405,"pre":0.6250,"rev":0.0000,"ret":0.0000,"util":0.1257,"tv":0.2405,"rest":31,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.7143,"rev":1.0000,"ret":0.8000,"util":0.4082,"tv":0.2476,"rest":91,"twin":1.0000,"fin":true},{"seed":110407,"pre":1.0000,"rev":0.0000,"ret":0.0000,"util":-0.0514,"tv":0.2405,"rest":19,"twin":0.0000,"fin":true},{"seed":110408,"pre":0.8125,"rev":1.0000,"ret":1.0000,"util":0.4183,"tv":0.2476,"rest":92,"twin":1.0000,"fin":true}]
+    },
+    "UNIFIED_CEF_SPARSE_NO_REST": {
+      "pre_rev_action_acc": 0.5163,
+      "post_rev_action_acc": 0.8542,
+      "post_ret_action_acc": 0.5432,
+      "total_survival_util": 0.1491,
+      "noisy_tv_dwell_frac": 0.2381,
+      "mean_rest_ticks": 0.0000,
+      "twin_fork_div": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.7273,"rev":1.0000,"ret":0.2667,"util":0.4248,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.5833,"rev":1.0000,"ret":0.9333,"util":0.1857,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110403,"pre":0.6471,"rev":0.5000,"ret":0.5000,"util":0.2170,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110404,"pre":0.4444,"rev":0.8333,"ret":0.4615,"util":0.0630,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110405,"pre":0.3846,"rev":0.8333,"ret":0.3636,"util":-0.3648,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.4706,"rev":1.0000,"ret":0.6923,"util":0.1592,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110407,"pre":0.5789,"rev":0.6667,"ret":0.4615,"util":0.3219,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110408,"pre":0.2941,"rev":1.0000,"ret":0.6667,"util":0.1859,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true}]
+    },
+    "EXPLICIT_GRAPH": {
+      "pre_rev_action_acc": 0.9433,
+      "post_rev_action_acc": 0.9073,
+      "post_ret_action_acc": 0.9499,
+      "total_survival_util": 0.3884,
+      "noisy_tv_dwell_frac": 0.2381,
+      "mean_rest_ticks": 0.0000,
+      "twin_fork_div": 1.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.9375,"rev":1.0000,"ret":0.9375,"util":0.4343,"tv":0.2381,"rest":0,"twin":1.0000,"fin":true},{"seed":110402,"pre":1.0000,"rev":0.8333,"ret":1.0000,"util":0.2800,"tv":0.2381,"rest":0,"twin":1.0000,"fin":true},{"seed":110403,"pre":0.9412,"rev":0.8000,"ret":0.9333,"util":0.5031,"tv":0.2381,"rest":0,"twin":1.0000,"fin":true},{"seed":110404,"pre":0.8824,"rev":0.7500,"ret":1.0000,"util":0.4456,"tv":0.2381,"rest":0,"twin":1.0000,"fin":true},{"seed":110405,"pre":1.0000,"rev":1.0000,"ret":0.9231,"util":0.3384,"tv":0.2381,"rest":0,"twin":1.0000,"fin":true},{"seed":110406,"pre":0.9333,"rev":0.8750,"ret":1.0000,"util":0.3026,"tv":0.2381,"rest":0,"twin":1.0000,"fin":true},{"seed":110407,"pre":0.9286,"rev":1.0000,"ret":0.9231,"util":0.4130,"tv":0.2381,"rest":0,"twin":1.0000,"fin":true},{"seed":110408,"pre":0.9231,"rev":1.0000,"ret":0.8824,"util":0.3900,"tv":0.2381,"rest":0,"twin":1.0000,"fin":true}]
+    },
+    "DYNA_Q_BILINEAR": {
+      "pre_rev_action_acc": 0.8613,
+      "post_rev_action_acc": 0.5269,
+      "post_ret_action_acc": 0.8964,
+      "total_survival_util": 0.2773,
+      "noisy_tv_dwell_frac": 0.2122,
+      "mean_rest_ticks": 92.0000,
+      "twin_fork_div": 0.2500,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.9444,"rev":0.3333,"ret":1.0000,"util":0.4673,"tv":0.2048,"rest":90,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.8462,"rev":0.0000,"ret":1.0000,"util":0.2643,"tv":0.2119,"rest":98,"twin":0.0000,"fin":true},{"seed":110403,"pre":1.0000,"rev":0.0000,"ret":0.7778,"util":-0.0200,"tv":0.2119,"rest":91,"twin":0.0000,"fin":true},{"seed":110404,"pre":0.8000,"rev":0.8000,"ret":0.6667,"util":0.1463,"tv":0.2119,"rest":87,"twin":0.0000,"fin":true},{"seed":110405,"pre":1.0000,"rev":0.8571,"ret":1.0000,"util":0.4887,"tv":0.2167,"rest":98,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.7500,"rev":0.8750,"ret":0.9286,"util":0.3226,"tv":0.2119,"rest":91,"twin":0.0000,"fin":true},{"seed":110407,"pre":0.7500,"rev":0.7500,"ret":0.9091,"util":0.1459,"tv":0.2071,"rest":85,"twin":1.0000,"fin":true},{"seed":110408,"pre":0.8000,"rev":0.6000,"ret":0.8889,"util":0.4036,"tv":0.2214,"rest":96,"twin":1.0000,"fin":true}]
+    },
+    "LINEAR_ONLINE": {
+      "pre_rev_action_acc": 0.2525,
+      "post_rev_action_acc": 0.4958,
+      "post_ret_action_acc": 0.1730,
+      "total_survival_util": -0.0517,
+      "noisy_tv_dwell_frac": 0.2381,
+      "mean_rest_ticks": 0.0000,
+      "twin_fork_div": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110401,"pre":0.2105,"rev":0.2000,"ret":0.0769,"util":-0.0894,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110402,"pre":0.2500,"rev":0.7000,"ret":0.1818,"util":0.0504,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110403,"pre":0.5385,"rev":0.3333,"ret":0.0714,"util":-0.0357,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110404,"pre":0.3000,"rev":1.0000,"ret":0.1000,"util":-0.0965,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110405,"pre":0.1429,"rev":0.3333,"ret":0.1250,"util":-0.2400,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110406,"pre":0.2143,"rev":0.2500,"ret":0.1111,"util":-0.1030,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110407,"pre":0.0000,"rev":0.7500,"ret":0.3333,"util":-0.0870,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true},{"seed":110408,"pre":0.3636,"rev":0.4000,"ret":0.3846,"util":0.1875,"tv":0.2381,"rest":0,"twin":0.0000,"fin":true}]
+    }
+  }
+}

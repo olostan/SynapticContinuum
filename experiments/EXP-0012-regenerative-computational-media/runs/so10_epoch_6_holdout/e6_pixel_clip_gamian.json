@@ -1,0 +1,73 @@
+{
+  "experiment": "SO10_E4_PIXEL_CLIP_LIFE",
+  "seed_start": 110609,
+  "n_roots": 8,
+  "pixel_single_sha256": "40ebb7ae40cc41b713d3fe29afe0ff57b83201746b14effbb098c59171c0cebb",
+  "pixel_comp_sha256": "68701f33b19bd050d3d3845e5b69bba443a8f4f02f76ac33b3914cc026f70f3e",
+  "pixel_text_sha256": "7c1ad0c8369d31a93aa0838178228722d379402b9da4af619a5a530e144ffdf6",
+  "arms": {
+    "UNIFIED_PC_FIELD": {
+      "async_2hop_acc": 0.6719,
+      "pixel_comp_scene_acc": 0.5156,
+      "late_naming_txt_acc": 0.8698,
+      "is_finite_all": true,
+      "per_root": [{"seed":110609,"async_2h":0.6250,"pix_comp":0.5417,"late_txt":0.8333,"finite":true},{"seed":110610,"async_2h":0.4583,"pix_comp":0.5833,"late_txt":0.8333,"finite":true},{"seed":110611,"async_2h":0.7083,"pix_comp":0.4167,"late_txt":0.8750,"finite":true},{"seed":110612,"async_2h":0.6250,"pix_comp":0.5417,"late_txt":0.9583,"finite":true},{"seed":110613,"async_2h":0.6250,"pix_comp":0.4167,"late_txt":0.9167,"finite":true},{"seed":110614,"async_2h":0.9167,"pix_comp":0.5833,"late_txt":0.9583,"finite":true},{"seed":110615,"async_2h":0.9167,"pix_comp":0.5417,"late_txt":0.9167,"finite":true},{"seed":110616,"async_2h":0.5000,"pix_comp":0.5000,"late_txt":0.6667,"finite":true}]
+    },
+    "UNIFIED_PC_FIELD_NO_REST": {
+      "async_2hop_acc": 0.1198,
+      "pixel_comp_scene_acc": 0.0833,
+      "late_naming_txt_acc": 0.0833,
+      "is_finite_all": true,
+      "per_root": [{"seed":110609,"async_2h":0.0417,"pix_comp":0.2083,"late_txt":0.0000,"finite":true},{"seed":110610,"async_2h":0.1250,"pix_comp":0.2083,"late_txt":0.4167,"finite":true},{"seed":110611,"async_2h":0.2083,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110612,"async_2h":0.0000,"pix_comp":0.1250,"late_txt":0.0833,"finite":true},{"seed":110613,"async_2h":0.0417,"pix_comp":0.0417,"late_txt":0.0000,"finite":true},{"seed":110614,"async_2h":0.1667,"pix_comp":0.0833,"late_txt":0.1250,"finite":true},{"seed":110615,"async_2h":0.3333,"pix_comp":0.0000,"late_txt":0.0417,"finite":true},{"seed":110616,"async_2h":0.0417,"pix_comp":0.0000,"late_txt":0.0000,"finite":true}]
+    },
+    "UNIFIED_HFC": {
+      "async_2hop_acc": 0.5312,
+      "pixel_comp_scene_acc": 0.4375,
+      "late_naming_txt_acc": 0.7240,
+      "is_finite_all": true,
+      "per_root": [{"seed":110609,"async_2h":0.7083,"pix_comp":0.5417,"late_txt":0.8750,"finite":true},{"seed":110610,"async_2h":0.4167,"pix_comp":0.5417,"late_txt":0.5000,"finite":true},{"seed":110611,"async_2h":0.5833,"pix_comp":0.4167,"late_txt":0.9167,"finite":true},{"seed":110612,"async_2h":0.4167,"pix_comp":0.3333,"late_txt":0.7083,"finite":true},{"seed":110613,"async_2h":0.6667,"pix_comp":0.4583,"late_txt":0.8750,"finite":true},{"seed":110614,"async_2h":0.5417,"pix_comp":0.4167,"late_txt":0.7083,"finite":true},{"seed":110615,"async_2h":0.6667,"pix_comp":0.5417,"late_txt":0.5833,"finite":true},{"seed":110616,"async_2h":0.2500,"pix_comp":0.2500,"late_txt":0.6250,"finite":true}]
+    },
+    "UNIFIED_HFC_NO_REST": {
+      "async_2hop_acc": 0.1198,
+      "pixel_comp_scene_acc": 0.0833,
+      "late_naming_txt_acc": 0.0833,
+      "is_finite_all": true,
+      "per_root": [{"seed":110609,"async_2h":0.0417,"pix_comp":0.2083,"late_txt":0.0000,"finite":true},{"seed":110610,"async_2h":0.1250,"pix_comp":0.2083,"late_txt":0.4167,"finite":true},{"seed":110611,"async_2h":0.2083,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110612,"async_2h":0.0000,"pix_comp":0.1250,"late_txt":0.0833,"finite":true},{"seed":110613,"async_2h":0.0417,"pix_comp":0.0417,"late_txt":0.0000,"finite":true},{"seed":110614,"async_2h":0.1667,"pix_comp":0.0833,"late_txt":0.1250,"finite":true},{"seed":110615,"async_2h":0.3333,"pix_comp":0.0000,"late_txt":0.0417,"finite":true},{"seed":110616,"async_2h":0.0417,"pix_comp":0.0000,"late_txt":0.0000,"finite":true}]
+    },
+    "UNIFIED_HFC_NO_TRACE": {
+      "async_2hop_acc": 0.0000,
+      "pixel_comp_scene_acc": 0.0000,
+      "late_naming_txt_acc": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110609,"async_2h":0.0000,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110610,"async_2h":0.0000,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110611,"async_2h":0.0000,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110612,"async_2h":0.0000,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110613,"async_2h":0.0000,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110614,"async_2h":0.0000,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110615,"async_2h":0.0000,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110616,"async_2h":0.0000,"pix_comp":0.0000,"late_txt":0.0000,"finite":true}]
+    },
+    "UNIFIED_HFC_SHUF_ORDER_KEEP_VALENCE": {
+      "async_2hop_acc": 0.3333,
+      "pixel_comp_scene_acc": 0.3281,
+      "late_naming_txt_acc": 0.2708,
+      "is_finite_all": true,
+      "per_root": [{"seed":110609,"async_2h":0.3750,"pix_comp":0.5417,"late_txt":0.0833,"finite":true},{"seed":110610,"async_2h":0.2500,"pix_comp":0.2917,"late_txt":0.0417,"finite":true},{"seed":110611,"async_2h":0.2917,"pix_comp":0.1667,"late_txt":0.7500,"finite":true},{"seed":110612,"async_2h":0.2083,"pix_comp":0.1250,"late_txt":0.4583,"finite":true},{"seed":110613,"async_2h":0.4583,"pix_comp":0.4583,"late_txt":0.1250,"finite":true},{"seed":110614,"async_2h":0.2917,"pix_comp":0.2500,"late_txt":0.1667,"finite":true},{"seed":110615,"async_2h":0.5000,"pix_comp":0.5000,"late_txt":0.4167,"finite":true},{"seed":110616,"async_2h":0.2917,"pix_comp":0.2917,"late_txt":0.1250,"finite":true}]
+    },
+    "EXPLICIT_GRAPH_EQUAL": {
+      "async_2hop_acc": 0.1771,
+      "pixel_comp_scene_acc": 0.0052,
+      "late_naming_txt_acc": 0.2083,
+      "is_finite_all": true,
+      "per_root": [{"seed":110609,"async_2h":0.2917,"pix_comp":0.0000,"late_txt":0.1667,"finite":true},{"seed":110610,"async_2h":0.1250,"pix_comp":0.0417,"late_txt":0.5000,"finite":true},{"seed":110611,"async_2h":0.0417,"pix_comp":0.0000,"late_txt":0.2500,"finite":true},{"seed":110612,"async_2h":0.2083,"pix_comp":0.0000,"late_txt":0.3333,"finite":true},{"seed":110613,"async_2h":0.2917,"pix_comp":0.0000,"late_txt":0.0417,"finite":true},{"seed":110614,"async_2h":0.2917,"pix_comp":0.0000,"late_txt":0.1667,"finite":true},{"seed":110615,"async_2h":0.0833,"pix_comp":0.0000,"late_txt":0.2083,"finite":true},{"seed":110616,"async_2h":0.0833,"pix_comp":0.0000,"late_txt":0.0000,"finite":true}]
+    },
+    "CONTINUOUS_LINEAR_EQUAL": {
+      "async_2hop_acc": 0.4115,
+      "pixel_comp_scene_acc": 0.4167,
+      "late_naming_txt_acc": 0.4427,
+      "is_finite_all": true,
+      "per_root": [{"seed":110609,"async_2h":0.5000,"pix_comp":0.5000,"late_txt":0.4583,"finite":true},{"seed":110610,"async_2h":0.4583,"pix_comp":0.5000,"late_txt":0.5000,"finite":true},{"seed":110611,"async_2h":0.5833,"pix_comp":0.4583,"late_txt":0.5417,"finite":true},{"seed":110612,"async_2h":0.2083,"pix_comp":0.3333,"late_txt":0.2917,"finite":true},{"seed":110613,"async_2h":0.2917,"pix_comp":0.3333,"late_txt":0.2500,"finite":true},{"seed":110614,"async_2h":0.5417,"pix_comp":0.5000,"late_txt":0.6667,"finite":true},{"seed":110615,"async_2h":0.5417,"pix_comp":0.5000,"late_txt":0.3750,"finite":true},{"seed":110616,"async_2h":0.1667,"pix_comp":0.2083,"late_txt":0.4583,"finite":true}]
+    },
+    "ENCODER_ONLY_NN": {
+      "async_2hop_acc": 0.0677,
+      "pixel_comp_scene_acc": 0.0781,
+      "late_naming_txt_acc": 0.0052,
+      "is_finite_all": true,
+      "per_root": [{"seed":110609,"async_2h":0.0417,"pix_comp":0.0417,"late_txt":0.0000,"finite":true},{"seed":110610,"async_2h":0.0000,"pix_comp":0.0417,"late_txt":0.0000,"finite":true},{"seed":110611,"async_2h":0.0833,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110612,"async_2h":0.1250,"pix_comp":0.2083,"late_txt":0.0000,"finite":true},{"seed":110613,"async_2h":0.0417,"pix_comp":0.2500,"late_txt":0.0000,"finite":true},{"seed":110614,"async_2h":0.0000,"pix_comp":0.0000,"late_txt":0.0000,"finite":true},{"seed":110615,"async_2h":0.2083,"pix_comp":0.0833,"late_txt":0.0000,"finite":true},{"seed":110616,"async_2h":0.0417,"pix_comp":0.0000,"late_txt":0.0417,"finite":true}]
+    }
+  }
+}

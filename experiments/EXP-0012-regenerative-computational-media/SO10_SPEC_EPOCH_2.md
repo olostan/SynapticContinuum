@@ -1,0 +1,21 @@
+# EXP-0012 SO-10 — Prospective Freeze Specification: Epoch 2 (Branches B2, B3, B4)
+
+- **Status:** PROSPECTIVELY FROZEN BEFORE EXECUTION ON SEALED ROOTS `110101..110108`
+- **Source Files:**
+  - `src/so10_b2_async_clip_world.cpp` (Branch 2: Real Public CIFAR-10 CLIP Asynchronous Perception, Compositional Scenes & Delayed Naming — G3 Bridge)
+  - `src/so10_b3_lifelong_metaplasticity.cpp` (Branch 3: 6-Session Lifelong Interference, Metaplasticity & Retrograde Surprise Propagation — G4 Bridge)
+  - `src/so10_b4_relational_port.cpp` (Branch 4: Stage-A Nonlinguistic Anchor-Relative Imperfect Relational Port — I18/I19 Probe)
+- **Discovery Roots Used (disjoint):** `19801..19804`
+- **Sealed Holdout Roots (untouched):** `110101..110108` (`n = 8` independent roots/permutations)
+- **Execution Nodes:** M5 Pro (ARM64 macOS, `clang++ -O3 -std=c++20`) + Lenobox (x86_64 Linux, `g++ -O3 -std=c++20`) via `git archive` of this freeze commit.
+- **Dataset Recipe:** `configs/datasets/ds_so10_epoch2_clip_async.yaml` (fail-closed SHA-256 enforcement on public CIFAR-10 CLIP ZCA latents).
+
+---
+
+## Prospective Hypotheses, Floors & Falsifiers (`110101..110108`, `n = 8`)
+
+| Track / Hypothesis | Prospective Floor (Mean across `110101..110108`) | Falsifier |
+|---|---|---|
+| **H-E2.1 (B2 — Real CLIP Async Perception, Compositional Scenes & Delayed Naming):** On verified public CIFAR-10 CLIP features with variable lag $\Delta t \in \{1,2,3\}$ + background frames, `AUTONOMOUS_HFC_ASYNC` and `PC_FIELD_ASYNC` beat `NO_REST`, `NO_TRACE`, `SHUF_LAG`, `ENCODER_ONLY_NN`, and beat centroid-clustered `EXPLICIT_GRAPH_ASYNC` on unseen compositional visual scenes (`COMP_SCN`), while enabling delayed naming (`LATE_TXT`) via an independent text port. | Both `AUTONOMOUS_HFC_ASYNC` & `PC_FIELD_ASYNC`: `ASYNC_2H >= 0.72`, `COMP_SCN >= 0.60` (and `>= +0.40` over `EXPLICIT_GRAPH_ASYNC`), `LATE_TXT >= 0.75` (vs `NO_REST <= 0.40`, `SHUF_LAG <= 0.10`, `ENCODER_ONLY_NN <= 0.25`). | Fails if `EXPLICIT_GRAPH_ASYNC` matches on `COMP_SCN`, if `ENCODER_ONLY_NN` exceeds `0.35`, or if `NO_TRACE`/`NO_REST` match intact. |
+| **H-E2.2 (B3 — 6-Session Lifelong Plasticity + Retrograde Surprise Revision Without Erasure):** Across 6 sequential sessions (`36` chains / `72` transitions under `M=64` capacity pressure), normalized delta-rule educated lineages match `FRESH_INIT_S6` on Session 6 (`S6_NEW >= 0.95`), retain untouched Sessions 1–3 (`S1_3RET >= 0.90`), and **Retrograde Surprise Propagation** improves targeted revision of a contradicted Session-1 prior (`S1_REV`) over forward-PE-only `UNIFORM_WSLOW` without erasing `S1_3RET`. Meanwhile, naive metaplastic stiffness (`METAPLASTIC` / `META_NO_SOFTEN`) exhibits **metaplastic perseveration** (lower `S1_REV`). | `HFC_RETROGRADE_SURPRISE`: `S6_NEW >= 0.95`, `S1_3RET >= 0.90`, `S1_REV >= 0.65` and `S1_REV(RETRO) > S1_REV(UNIFORM)` by `>= +0.15`. `HFC_META_NO_SOFTEN` `S1_REV <= 0.30` (confirming perseveration failure mode). | Fails if educated lineages lose to `FRESH_INIT_S6` by `> 0.05` on `S6_NEW`, if `RETROGRADE` fails to beat `UNIFORM` on `S1_REV`, or if revision drops `S1_3RET < 0.85`. |
+| **H-E2.3 (B4 — Stage-A Nonlinguistic Anchor-Relative Relational Port, I18/I19):** Over a zero-text, independently randomly rotated 12-anchor relative packet channel, `RELIABLE_ORACLE` improves online accuracy & net utility over `NO_PORT_NATIVE` and `IMITATION_RELIABLE` with sparse learner-initiated querying (`Q_RATE <= 0.30`), retains assimilated relations after withdrawal (`WD_RET >= 0.85`), and learns brand-new post-withdrawal relations (`WD_NEW >= 0.90`). Under `SYSTEMATICALLY_WRONG`, real consequences drive learned trust `W_PORT <= 0.15`, crushing `IMITATION_WRONG` utility (`>= +0.50` margin) while keeping `WD_NEW >= 0.90`. | `RELIABLE_ORACLE`: `ON_UTL > NO_PORT_NATIVE` by `>= +0.05`, `Q_RATE <= 0.30`, `W_PORT >= 0.70`, `WD_RET >= 0.85`, `WD_NEW >= 0.90`. `SYSTEMATICALLY_WRONG`: `W_PORT <= 0.15`, `ON_UTL - IMITATION_WRONG >= +0.50`, `WD_NEW >= 0.90`. `SHUFFLED_ANCHORS`: `W_PORT <= 0.35`. | Fails if `RELIABLE_ORACLE` does not beat `NO_PORT_NATIVE` utility, if `SYSTEMATICALLY_WRONG` fails to drop `W_PORT <= 0.25`, or if post-withdrawal `WD_NEW` degrades. |

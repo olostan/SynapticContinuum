@@ -1,0 +1,125 @@
+{
+  "experiment": "so10_e48_shadow_cat_continuity",
+  "seed_start": 114801,
+  "n_roots": 16,
+  "elapsed_sec": 28.188471,
+  "pixel_single_sha256": "40ebb7ae40cc41b713d3fe29afe0ff57b83201746b14effbb098c59171c0cebb",
+  "pixel_comp_sha256": "68701f33b19bd050d3d3845e5b69bba443a8f4f02f76ac33b3914cc026f70f3e",
+  "arms": {
+    "DUAL_STREAM_SHADOW_FULL": {
+      "semantic_class_acc": {"mean": 0.871228, "std": 0.022801},
+      "semantic_cat_acc": {"mean": 0.818750, "std": 0.070415},
+      "tp_shadow": {"mean": 0.882812, "std": 0.321029},
+      "fp_other_cat": {"mean": 0.140625, "std": 0.174055},
+      "tp_minus_fp": {"mean": 0.742188, "std": 0.313367},
+      "instance_discrim_f1": {"mean": 0.804656, "std": 0.289970},
+      "buster_tp": {"mean": 0.875000, "std": 0.341565},
+      "followup_tp_shadow": {"mean": 0.773438, "std": 0.408806},
+      "followup_fp_other_cat": {"mean": 0.098958, "std": 0.133398},
+      "followup_precision": {"mean": 0.667759, "std": 0.324381},
+      "day2_curiosity_pre": {"mean": 0.640402, "std": 0.186783},
+      "day2_curiosity_post": {"mean": 0.256958, "std": 0.100309},
+      "day2_curiosity_drop": {"mean": 0.383444, "std": 0.113390},
+      "day2_shadow_id_post": {"mean": 0.691049, "std": 0.207299},
+      "day2_buster_retention_post": {"mean": 0.875000, "std": 0.341565}
+    },
+    "NEOCORTEX_ONLY_SEMANTIC": {
+      "semantic_class_acc": {"mean": 0.871228, "std": 0.022801},
+      "semantic_cat_acc": {"mean": 0.818750, "std": 0.070415},
+      "tp_shadow": {"mean": 0.156250, "std": 0.301040},
+      "fp_other_cat": {"mean": 0.000000, "std": 0.000000},
+      "tp_minus_fp": {"mean": 0.156250, "std": 0.301040},
+      "instance_discrim_f1": {"mean": 0.187500, "std": 0.343592},
+      "buster_tp": {"mean": 0.203125, "std": 0.378800},
+      "followup_tp_shadow": {"mean": 0.000000, "std": 0.000000},
+      "followup_fp_other_cat": {"mean": 0.000000, "std": 0.000000},
+      "followup_precision": {"mean": 0.000000, "std": 0.000000},
+      "day2_curiosity_pre": {"mean": 0.578177, "std": 0.030707},
+      "day2_curiosity_post": {"mean": 0.559513, "std": 0.030004},
+      "day2_curiosity_drop": {"mean": 0.018665, "std": 0.000818},
+      "day2_shadow_id_post": {"mean": 0.472881, "std": 0.027269},
+      "day2_buster_retention_post": {"mean": 0.203125, "std": 0.378800}
+    },
+    "HIPPOCAMPUS_ONLY_EPISODIC": {
+      "semantic_class_acc": {"mean": 0.447737, "std": 0.050608},
+      "semantic_cat_acc": {"mean": 0.737500, "std": 0.093986},
+      "tp_shadow": {"mean": 0.882812, "std": 0.321029},
+      "fp_other_cat": {"mean": 0.140625, "std": 0.174055},
+      "tp_minus_fp": {"mean": 0.742188, "std": 0.313367},
+      "instance_discrim_f1": {"mean": 0.804656, "std": 0.289970},
+      "buster_tp": {"mean": 0.875000, "std": 0.341565},
+      "followup_tp_shadow": {"mean": 0.773438, "std": 0.408806},
+      "followup_fp_other_cat": {"mean": 0.098958, "std": 0.133398},
+      "followup_precision": {"mean": 0.667759, "std": 0.324381},
+      "day2_curiosity_pre": {"mean": 0.640402, "std": 0.186783},
+      "day2_curiosity_post": {"mean": 0.256958, "std": 0.100309},
+      "day2_curiosity_drop": {"mean": 0.383444, "std": 0.113390},
+      "day2_shadow_id_post": {"mean": 0.691049, "std": 0.207299},
+      "day2_buster_retention_post": {"mean": 0.875000, "std": 0.341565}
+    },
+    "NO_SILENT_NIGHT_K0": {
+      "semantic_class_acc": {"mean": 0.871228, "std": 0.022801},
+      "semantic_cat_acc": {"mean": 0.818750, "std": 0.070415},
+      "tp_shadow": {"mean": 0.000000, "std": 0.000000},
+      "fp_other_cat": {"mean": 0.000000, "std": 0.000000},
+      "tp_minus_fp": {"mean": 0.000000, "std": 0.000000},
+      "instance_discrim_f1": {"mean": 0.000000, "std": 0.000000},
+      "buster_tp": {"mean": 0.000000, "std": 0.000000},
+      "followup_tp_shadow": {"mean": 0.000000, "std": 0.000000},
+      "followup_fp_other_cat": {"mean": 0.000000, "std": 0.000000},
+      "followup_precision": {"mean": 0.000000, "std": 0.000000},
+      "day2_curiosity_pre": {"mean": 0.185516, "std": 0.112428},
+      "day2_curiosity_post": {"mean": 0.088615, "std": 0.047012},
+      "day2_curiosity_drop": {"mean": 0.096901, "std": 0.067255},
+      "day2_shadow_id_post": {"mean": 0.113019, "std": 0.076338},
+      "day2_buster_retention_post": {"mean": 0.000000, "std": 0.000000}
+    },
+    "ONLINE_MLP_EWC_BASELINE": {
+      "semantic_class_acc": {"mean": 0.679957, "std": 0.055143},
+      "semantic_cat_acc": {"mean": 0.378125, "std": 0.196612},
+      "tp_shadow": {"mean": 0.000000, "std": 0.000000},
+      "fp_other_cat": {"mean": 0.000000, "std": 0.000000},
+      "tp_minus_fp": {"mean": 0.000000, "std": 0.000000},
+      "instance_discrim_f1": {"mean": 0.000000, "std": 0.000000},
+      "buster_tp": {"mean": 0.000000, "std": 0.000000},
+      "followup_tp_shadow": {"mean": 0.000000, "std": 0.000000},
+      "followup_fp_other_cat": {"mean": 0.000000, "std": 0.000000},
+      "followup_precision": {"mean": 0.000000, "std": 0.000000},
+      "day2_curiosity_pre": {"mean": 0.239169, "std": 0.037436},
+      "day2_curiosity_post": {"mean": 0.176092, "std": 0.025096},
+      "day2_curiosity_drop": {"mean": 0.063077, "std": 0.014316},
+      "day2_shadow_id_post": {"mean": 0.065346, "std": 0.013432},
+      "day2_buster_retention_post": {"mean": 0.000000, "std": 0.000000}
+    }
+  },
+  "paired_diffs_vs_full": {
+    "NEOCORTEX_ONLY_SEMANTIC": {
+      "semantic_class_acc": {"mean": 0.000000, "std": 0.000000},
+      "tp_minus_fp": {"mean": 0.585938, "std": 0.361475},
+      "instance_discrim_f1": {"mean": 0.617156, "std": 0.381941},
+      "followup_precision": {"mean": 0.667759, "std": 0.324381},
+      "day2_curiosity_drop": {"mean": 0.364779, "std": 0.113273}
+    },
+    "HIPPOCAMPUS_ONLY_EPISODIC": {
+      "semantic_class_acc": {"mean": 0.423491, "std": 0.051231},
+      "tp_minus_fp": {"mean": 0.000000, "std": 0.000000},
+      "instance_discrim_f1": {"mean": 0.000000, "std": 0.000000},
+      "followup_precision": {"mean": 0.000000, "std": 0.000000},
+      "day2_curiosity_drop": {"mean": 0.000000, "std": 0.000000}
+    },
+    "NO_SILENT_NIGHT_K0": {
+      "semantic_class_acc": {"mean": 0.000000, "std": 0.000000},
+      "tp_minus_fp": {"mean": 0.742188, "std": 0.313367},
+      "instance_discrim_f1": {"mean": 0.804656, "std": 0.289970},
+      "followup_precision": {"mean": 0.667759, "std": 0.324381},
+      "day2_curiosity_drop": {"mean": 0.286543, "std": 0.095714}
+    },
+    "ONLINE_MLP_EWC_BASELINE": {
+      "semantic_class_acc": {"mean": 0.191272, "std": 0.050973},
+      "tp_minus_fp": {"mean": 0.742188, "std": 0.313367},
+      "instance_discrim_f1": {"mean": 0.804656, "std": 0.289970},
+      "followup_precision": {"mean": 0.667759, "std": 0.324381},
+      "day2_curiosity_drop": {"mean": 0.320367, "std": 0.113656}
+    }
+  }
+}

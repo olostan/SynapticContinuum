@@ -1,0 +1,112 @@
+campaign: EXP-0012-SO10
+issue: https://github.com/olostan/SynapticContinuum/issues/65
+pi_interim_review: https://github.com/olostan/SynapticContinuum/pull/66#issuecomment-7524079613
+base_main_sha: b03607add3381e6bd71dd43401347b322379d91b
+branch: experiment/exp-0012-so10-continuing-life
+clock:
+  t0_utc: "2026-12-08T16:13:00Z"
+  t0_local: "2026-12-08T08:13:00-08:00"
+  original_cutoff_utc: "2026-12-08T22:13:00Z"
+  original_cutoff_local: "2026-12-08T14:13:00-08:00"
+  original_envelope_minutes: 360
+  extension_authorized_local: "2026-12-08T12:18:00-08:00"
+  extended_cutoff_utc: "2026-12-09T00:18:00Z"
+  extended_cutoff_local: "2026-12-08T16:18:00-08:00"
+  extension_used_after_1259: false
+  heavy_work_stop_utc: "2026-12-08T20:59:00Z"
+  heavy_work_stop_local: "2026-12-08T12:59:00-08:00"
+  actual_push_utc: "2026-12-08T21:03:00Z"
+  actual_push_local: "2026-12-08T13:03:00-08:00"
+  closeout_reason: "Coordinator quota boundary at 12:59 PST (15% remaining on gemini-4-neon-medium); owner-authorized 4h extension (12:18 PST -> 16:18 PST cutoff) unused after 12:59 PST; actual push 13:03 PST"
+  cloud_spend_usd: 0.0
+evidence_counts:
+  total_committed_sealed_jsons: 83
+  epochs_1_to_6_holdout_and_ckpt: 27
+  epochs_4_to_5_discovery: 3
+  epochs_7_to_59_holdout: 53
+fleet:
+  m5_pro: {status: USED, arch: arm64-macos, compiler: "clang++ (-O3 -std=c++20 in Makefile E1-E6; -O3 -std=c++17 -Wall -Wextra -Werror in E7-E59)"}
+  lenobox: {status: USED_AND_CLEANED, arch: x86_64-linux, compiler: "g++ 15.2.0 (-O3 -std=c++20 in Makefile E1-E6; -O3 -std=c++17 -Wall -Wextra -Werror [-fopenmp|-pthread] in E7-E59)"}
+  gamian: {status: USED_AND_CLEANED, arch: x86_64-wsl2-linux, gpu: "RTX 4050 Laptop 6GB", compiler: "g++ 15.2.0 (-O3 -std=c++20 in Makefile E1-E6; -O3 -std=c++17 -Wall -Wextra -Werror [-fopenmp|-pthread] in E7-E59)", note: "Unavailable at T0; online & used for Epochs 4A..58"}
+epochs:
+  epoch_1:
+    freeze_sha: bb3c44f021fbd3354acc52b1c081e3673ec8a1df
+    spec: SO10_SPEC_EPOCH_1.md
+    seeds: "110001..110008"
+    artifacts: [runs/so10_epoch_1_holdout/b1_closed_loop_m5.json, runs/so10_epoch_1_holdout/b1_closed_loop_lenobox.json]
+  epoch_2:
+    freeze_sha: d228fa8375b44c4e31b4115986fe0eef1f3b0254
+    spec: SO10_SPEC_EPOCH_2.md
+    dataset_recipe: configs/datasets/ds_so10_epoch2_clip_async.yaml
+    seeds: "110101..110108"
+    artifacts:
+      - runs/so10_epoch_2_holdout/b2_async_clip_m5.json
+      - runs/so10_epoch_2_holdout/b2_async_clip_lenobox.json
+      - runs/so10_epoch_2_holdout/b3_lifelong_m5.json
+      - runs/so10_epoch_2_holdout/b3_lifelong_lenobox.json
+      - runs/so10_epoch_2_holdout/b4_relational_port_m5.json
+      - runs/so10_epoch_2_holdout/b4_relational_port_lenobox.json
+  epoch_3:
+    freeze_sha: 35551e8c1b9e95df4e567792c140d72de01b0ca8
+    spec: SO10_SPEC_EPOCH_3.md
+    seeds: "110201..110208"
+    artifacts:
+      - runs/so10_epoch_3_holdout/b5_wback_retro_m5.json
+      - runs/so10_epoch_3_holdout/b5_wback_retro_lenobox.json
+      - runs/so10_epoch_3_holdout/b6_scarce_priority_m5.json
+      - runs/so10_epoch_3_holdout/b6_scarce_priority_lenobox.json
+  epoch_3b_ckpt:
+    freeze_sha: 19b753d
+    seeds: "110301..110304"
+    artifacts: [runs/so10_epoch_3b_ckpt/b6_ckpt_verify_m5.json, runs/so10_epoch_3b_ckpt/b6_ckpt_verify_lenobox.json]
+  epoch_4a_unified_life:
+    freeze_sha: 95c36b6d163e73ea225387abe98b57f6751f40e1
+    spec: SO10_SPEC_EPOCH_4A.md
+    seeds: "110401..110408 (M5) + 110409..110416 (Lenobox DIAMOND, Gamian DAG) — 16 independent roots/topology"
+    artifacts:
+      - runs/so10_epoch_4a_holdout/e4a_diamond_m5.json
+      - runs/so10_epoch_4a_holdout/e4a_dag_m5.json
+      - runs/so10_epoch_4a_holdout/e4a_diamond_lenobox.json
+      - runs/so10_epoch_4a_holdout/e4a_dag_gamian.json
+  epoch_4b_native_port:
+    freeze_sha: 4e0755f17139a03542d93bdd5f1a709072aef796
+    spec: SO10_SPEC_EPOCH_4B.md
+    seeds: "110401..110408 (M5) + 110409..110416 (Gamian) — 16 independent roots"
+    artifacts:
+      - runs/so10_epoch_4b_holdout/e4b_native_port_m5.json
+      - runs/so10_epoch_4b_holdout/e4b_native_port_gamian.json
+  epoch_5_bursty_rest_cef512:
+    freeze_sha: 465d612296a46425a3e6798baaaf01c106669e2f
+    spec: SO10_SPEC_EPOCH_5.md
+    seeds: "110501..110508 (M5) + 110509..110516 (Lenobox DIAMOND, Gamian DAG) — 16 independent roots/topology"
+    artifacts:
+      - runs/so10_epoch_5_holdout/e5_diamond_m5.json
+      - runs/so10_epoch_5_holdout/e5_dag_m5.json
+      - runs/so10_epoch_5_holdout/e5_diamond_lenobox.json
+      - runs/so10_epoch_5_holdout/e5_dag_gamian.json
+  epoch_6_pixel_clip:
+    freeze_sha: eca8acee574760827284e87f3bd49ffc6b7d5efe
+    spec: SO10_SPEC_EPOCH_6.md
+    dataset_recipe: configs/datasets/ds_so10_e6_pixel_composed_clip.yaml
+    seeds: "110601..110608 (M5 & Lenobox) + 110609..110616 (Gamian) — 16 independent roots"
+    artifacts:
+      - runs/so10_epoch_6_holdout/e6_pixel_clip_m5.json
+      - runs/so10_epoch_6_holdout/e6_pixel_clip_lenobox.json
+      - runs/so10_epoch_6_holdout/e6_pixel_clip_gamian.json
+  epochs_7_to_59_continuing_evolution:
+    provenance_status: RESULT_SNAPSHOTS_UNVERIFIED_PRE_RUN_FREEZE
+    provenance_note: "Each E7-E59 commit contains both source and output JSON; no separate pre-run freeze log/hash was committed (irrecoverable pre-run history). Reproducible as historical result snapshots / fresh-root exploratory evaluations."
+    closeout_local: "2026-12-08T12:59:00-08:00"
+    closeout_reason: "Coordinator quota boundary at 12:59 PST (15% remaining on gemini-4-neon-medium); 4h extension authorized at 12:18 PST unused after 12:59 PST; actual push 13:03 PST"
+    smoke_seed_range: "21<EE>01..21<EE>04 (e.g. 214101..214104; not 19801..19899)"
+    seed_range: "110701..115916 (disjoint per epoch; n=8..16)"
+    pinned_clip_rev: "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
+    arcs:
+      arc2_active_dendrites_and_scaling: {epochs: [7, 12, 29, 30, 32], key_shas: [6b6ad68, d0cd9b4, c39e181, 737a1da, 89f3951]}
+      arc3_endogenous_pomdp_curriculum_niche: {epochs: [8, 10, 13, 14, 16, 28, 31], key_shas: [515306a, add7535, 8efbd56, 36154f5, 4ce4936, 50c0e3b, d34a0de]}
+      arc4_unification_dual_stream_v4: {epochs: [9, 18, 21, 23, 26, 34, 36, 37, 39, 40], key_shas: [1d6cbe6, 9b53c01, 27d6451, 46628e2, 630187a, b7bce29, 8046458, 302b988, fb307a2, b775046]}
+      arc5_real_vision_it_foveal_cifar100: {epochs: [11, 17, 19, 24, 27, 35], key_shas: [8c6aad0, 4386956, ddf5f8c, db9e24d, fec33eb, a965e00]}
+      arc6_multimind_culture_2d_redqueen: {epochs: [15, 20, 22, 25, 33, 38], key_shas: [58eac57, a4f3934, 99b00ad, b73d7e6, eb7df1d, 7dcdc81]}
+      arc7_inner_life_soc_autobiography: {epochs: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59], key_shas: [3b65847, 9f95398, 09847c1, f02433a, 99f54aa, af42a0d, 13ed9e3, 7f255cd, 565f5b6, 2eac516, d770e43, 07c6458, 1c8beae, bf9da2b, 38d8a14, 2049b6c, 797ac29, df7c3fb, 474a16a]}
+    honest_nulls_and_falsifications: [E19_reverse_ripple_3hop, E25_ghost_attractor_trap, E30_rho_ge_040_cliff, E51_spine_plasticity_tradeoff, E53_adult_neurogenesis_null]
+    reproduce_index: SO10_REPRODUCE.md

@@ -1,0 +1,107 @@
+{
+  "experiment": "SO10_E5_BURSTY_REST_AND_CEF_SCALE",
+  "topology": "DAG",
+  "seed_start": 110501,
+  "n_roots": 8,
+  "arms": {
+    "PC_ENDOGENOUS_REST": {
+      "pre_rev_action_acc": 0.9222,
+      "post_rev_action_acc": 0.9446,
+      "post_new_action_acc": 0.7401,
+      "post_ret_action_acc": 0.9179,
+      "cum_total_reward": 121.3500,
+      "mean_util_per_dec": 0.4748,
+      "mean_rest_ticks": 23.6250,
+      "is_finite_all": true,
+      "per_root": [{"seed":110501,"pre":0.9158,"rev":1.0000,"new":0.2000,"ret":0.9318,"cum_rwd":115.7200,"utl":0.4629,"rest":12,"rb1":3,"rc1":1,"rb2":8,"rc2":0,"fin":true},{"seed":110502,"pre":0.8969,"rev":1.0000,"new":1.0000,"ret":0.9733,"cum_rwd":123.2000,"utl":0.4757,"rest":13,"rb1":3,"rc1":3,"rb2":7,"rc2":0,"fin":true},{"seed":110503,"pre":0.9223,"rev":0.8824,"new":0.6364,"ret":0.7838,"cum_rwd":107.5600,"utl":0.4185,"rest":32,"rb1":3,"rc1":0,"rb2":10,"rc2":19,"fin":true},{"seed":110504,"pre":0.9100,"rev":0.7174,"new":1.0000,"ret":0.9518,"cum_rwd":117.0800,"utl":0.4469,"rest":28,"rb1":6,"rc1":1,"rb2":10,"rc2":11,"fin":true},{"seed":110505,"pre":0.9417,"rev":1.0000,"new":0.7222,"ret":0.9600,"cum_rwd":123.0800,"utl":0.4846,"rest":36,"rb1":5,"rc1":6,"rb2":21,"rc2":4,"fin":true},{"seed":110506,"pre":0.9286,"rev":1.0000,"new":0.5625,"ret":0.8861,"cum_rwd":120.8400,"utl":0.4853,"rest":27,"rb1":5,"rc1":4,"rb2":10,"rc2":8,"fin":true},{"seed":110507,"pre":0.9118,"rev":0.9574,"new":1.0000,"ret":0.9079,"cum_rwd":133.0000,"utl":0.5096,"rest":14,"rb1":4,"rc1":0,"rb2":7,"rc2":3,"fin":true},{"seed":110508,"pre":0.9505,"rev":1.0000,"new":0.8000,"ret":0.9487,"cum_rwd":130.3200,"utl":0.5151,"rest":27,"rb1":6,"rc1":5,"rb2":11,"rc2":5,"fin":true}]
+    },
+    "PC_MATCHED_PERIODIC_REST": {
+      "pre_rev_action_acc": 0.8747,
+      "post_rev_action_acc": 0.9223,
+      "post_new_action_acc": 0.7265,
+      "post_ret_action_acc": 0.9348,
+      "cum_total_reward": 119.8900,
+      "mean_util_per_dec": 0.4570,
+      "mean_rest_ticks": 23.6250,
+      "is_finite_all": true,
+      "per_root": [{"seed":110501,"pre":0.8081,"rev":0.9808,"new":0.7778,"ret":0.9647,"cum_rwd":133.1600,"utl":0.4878,"rest":12,"rb1":2,"rc1":3,"rb2":2,"rc2":5,"fin":true},{"seed":110502,"pre":0.8598,"rev":1.0000,"new":1.0000,"ret":0.9452,"cum_rwd":125.4800,"utl":0.4771,"rest":13,"rb1":2,"rc1":4,"rb2":1,"rc2":6,"fin":true},{"seed":110503,"pre":0.9208,"rev":0.7647,"new":0.9412,"ret":0.8630,"cum_rwd":106.0400,"utl":0.4142,"rest":32,"rb1":4,"rc1":10,"rb2":4,"rc2":14,"fin":true},{"seed":110504,"pre":0.8571,"rev":1.0000,"new":1.0000,"ret":0.9595,"cum_rwd":116.7200,"utl":0.4323,"rest":28,"rb1":4,"rc1":8,"rb2":4,"rc2":12,"fin":true},{"seed":110505,"pre":0.9300,"rev":1.0000,"new":0.0000,"ret":0.9487,"cum_rwd":112.0800,"utl":0.4294,"rest":36,"rb1":5,"rc1":11,"rb2":4,"rc2":16,"fin":true},{"seed":110506,"pre":0.9320,"rev":1.0000,"new":0.3077,"ret":0.9178,"cum_rwd":127.3600,"utl":0.4898,"rest":27,"rb1":4,"rc1":8,"rb2":3,"rc2":12,"fin":true},{"seed":110507,"pre":0.7938,"rev":0.9800,"new":0.7857,"ret":0.9512,"cum_rwd":131.4000,"utl":0.5093,"rest":14,"rb1":2,"rc1":4,"rb2":2,"rc2":6,"fin":true},{"seed":110508,"pre":0.8962,"rev":0.6531,"new":1.0000,"ret":0.9286,"cum_rwd":106.8800,"utl":0.4159,"rest":27,"rb1":4,"rc1":8,"rb2":3,"rc2":12,"fin":true}]
+    },
+    "PC_SHAM_IDLE": {
+      "pre_rev_action_acc": 0.5498,
+      "post_rev_action_acc": 0.7112,
+      "post_new_action_acc": 0.5015,
+      "post_ret_action_acc": 0.5204,
+      "cum_total_reward": 78.6600,
+      "mean_util_per_dec": 0.2978,
+      "mean_rest_ticks": 23.6250,
+      "is_finite_all": true,
+      "per_root": [{"seed":110501,"pre":0.4653,"rev":0.9565,"new":0.0000,"ret":0.3953,"cum_rwd":100.8400,"utl":0.3820,"rest":12,"rb1":3,"rc1":1,"rb2":8,"rc2":0,"fin":true},{"seed":110502,"pre":0.4954,"rev":0.8958,"new":1.0000,"ret":0.7250,"cum_rwd":119.8400,"utl":0.4280,"rest":13,"rb1":3,"rc1":3,"rb2":7,"rc2":0,"fin":true},{"seed":110503,"pre":0.5660,"rev":0.0000,"new":0.7692,"ret":0.5750,"cum_rwd":58.4800,"utl":0.2224,"rest":32,"rb1":3,"rc1":0,"rb2":10,"rc2":19,"fin":true},{"seed":110504,"pre":0.4369,"rev":0.4400,"new":1.0000,"ret":0.4286,"cum_rwd":71.3600,"utl":0.2703,"rest":28,"rb1":6,"rc1":1,"rb2":10,"rc2":11,"fin":true},{"seed":110505,"pre":0.6277,"rev":0.7292,"new":0.0000,"ret":0.4250,"cum_rwd":86.0000,"utl":0.3308,"rest":36,"rb1":5,"rc1":6,"rb2":21,"rc2":4,"fin":true},{"seed":110506,"pre":0.4608,"rev":1.0000,"new":0.3333,"ret":0.3333,"cum_rwd":6.7200,"utl":0.0261,"rest":27,"rb1":5,"rc1":4,"rb2":10,"rc2":8,"fin":true},{"seed":110507,"pre":0.6634,"rev":0.9592,"new":0.9091,"ret":0.8293,"cum_rwd":91.4800,"utl":0.3602,"rest":14,"rb1":4,"rc1":0,"rb2":7,"rc2":3,"fin":true},{"seed":110508,"pre":0.6832,"rev":0.7091,"new":0.0000,"ret":0.4521,"cum_rwd":94.5600,"utl":0.3623,"rest":27,"rb1":6,"rc1":5,"rb2":11,"rc2":5,"fin":true}]
+    },
+    "PC_NO_REST": {
+      "pre_rev_action_acc": 0.5995,
+      "post_rev_action_acc": 0.7365,
+      "post_new_action_acc": 0.3803,
+      "post_ret_action_acc": 0.5194,
+      "cum_total_reward": 79.8600,
+      "mean_util_per_dec": 0.2943,
+      "mean_rest_ticks": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110501,"pre":0.4038,"rev":1.0000,"new":0.0000,"ret":0.4750,"cum_rwd":75.4800,"utl":0.2816,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110502,"pre":0.8224,"rev":0.9600,"new":1.0000,"ret":0.7586,"cum_rwd":131.7600,"utl":0.4723,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110503,"pre":0.6604,"rev":0.0000,"new":0.6154,"ret":0.6429,"cum_rwd":53.8000,"utl":0.1964,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110504,"pre":0.6038,"rev":0.7593,"new":0.5385,"ret":0.4675,"cum_rwd":105.0000,"utl":0.3918,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110505,"pre":0.6429,"rev":0.7800,"new":0.0000,"ret":0.3684,"cum_rwd":89.8800,"utl":0.3292,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110506,"pre":0.4000,"rev":0.8929,"new":0.0000,"ret":0.2532,"cum_rwd":14.5600,"utl":0.0533,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110507,"pre":0.5588,"rev":0.7885,"new":0.8889,"ret":0.6962,"cum_rwd":73.7200,"utl":0.2814,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110508,"pre":0.7037,"rev":0.7115,"new":0.0000,"ret":0.4935,"cum_rwd":94.6800,"utl":0.3481,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true}]
+    },
+    "CEF_SPARSE_256": {
+      "pre_rev_action_acc": 0.9006,
+      "post_rev_action_acc": 0.9841,
+      "post_new_action_acc": 0.8066,
+      "post_ret_action_acc": 0.8657,
+      "cum_total_reward": 113.7900,
+      "mean_util_per_dec": 0.4278,
+      "mean_rest_ticks": 30.5000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110501,"pre":0.9009,"rev":1.0000,"new":0.6500,"ret":0.9487,"cum_rwd":119.2400,"utl":0.4400,"rest":28,"rb1":10,"rc1":3,"rb2":12,"rc2":3,"fin":true},{"seed":110502,"pre":0.8796,"rev":1.0000,"new":0.8235,"ret":0.9600,"cum_rwd":118.4800,"utl":0.4454,"rest":20,"rb1":3,"rc1":5,"rb2":8,"rc2":4,"fin":true},{"seed":110503,"pre":0.9320,"rev":0.9412,"new":1.0000,"ret":0.7531,"cum_rwd":122.8000,"utl":0.4599,"rest":16,"rb1":4,"rc1":2,"rb2":10,"rc2":0,"fin":true},{"seed":110504,"pre":0.9259,"rev":1.0000,"new":0.9286,"ret":0.9398,"cum_rwd":132.9600,"utl":0.4924,"rest":12,"rb1":2,"rc1":0,"rb2":8,"rc2":2,"fin":true},{"seed":110505,"pre":0.9402,"rev":0.9762,"new":0.7647,"ret":0.5652,"cum_rwd":52.7200,"utl":0.1997,"rest":62,"rb1":6,"rc1":0,"rb2":12,"rc2":44,"fin":true},{"seed":110506,"pre":0.8868,"rev":0.9556,"new":0.3529,"ret":0.9103,"cum_rwd":109.6400,"utl":0.4185,"rest":65,"rb1":17,"rc1":13,"rb2":14,"rc2":21,"fin":true},{"seed":110507,"pre":0.8158,"rev":1.0000,"new":0.9333,"ret":0.8987,"cum_rwd":127.0400,"utl":0.4740,"rest":23,"rb1":12,"rc1":1,"rb2":9,"rc2":1,"fin":true},{"seed":110508,"pre":0.9238,"rev":1.0000,"new":1.0000,"ret":0.9500,"cum_rwd":127.4400,"utl":0.4920,"rest":18,"rb1":8,"rc1":0,"rb2":10,"rc2":0,"fin":true}]
+    },
+    "CEF_SPARSE_512": {
+      "pre_rev_action_acc": 0.8966,
+      "post_rev_action_acc": 0.9952,
+      "post_new_action_acc": 0.7106,
+      "post_ret_action_acc": 0.8667,
+      "cum_total_reward": 123.2900,
+      "mean_util_per_dec": 0.4630,
+      "mean_rest_ticks": 22.7500,
+      "is_finite_all": true,
+      "per_root": [{"seed":110501,"pre":0.8824,"rev":0.9615,"new":0.7143,"ret":0.9390,"cum_rwd":132.8800,"utl":0.4814,"rest":28,"rb1":12,"rc1":6,"rb2":9,"rc2":1,"fin":true},{"seed":110502,"pre":0.9151,"rev":1.0000,"new":0.2222,"ret":0.8791,"cum_rwd":116.6400,"utl":0.4336,"rest":18,"rb1":4,"rc1":1,"rb2":12,"rc2":1,"fin":true},{"seed":110503,"pre":0.8020,"rev":1.0000,"new":1.0000,"ret":0.5000,"cum_rwd":120.0800,"utl":0.4335,"rest":5,"rb1":2,"rc1":0,"rb2":3,"rc2":0,"fin":true},{"seed":110504,"pre":0.9259,"rev":1.0000,"new":1.0000,"ret":0.9390,"cum_rwd":138.0800,"utl":0.5133,"rest":7,"rb1":2,"rc1":0,"rb2":5,"rc2":0,"fin":true},{"seed":110505,"pre":0.9346,"rev":1.0000,"new":1.0000,"ret":0.9221,"cum_rwd":129.9600,"utl":0.4923,"rest":10,"rb1":7,"rc1":0,"rb2":2,"rc2":1,"fin":true},{"seed":110506,"pre":0.8400,"rev":1.0000,"new":0.2941,"ret":0.9028,"cum_rwd":97.6400,"utl":0.3906,"rest":56,"rb1":17,"rc1":9,"rb2":18,"rc2":12,"fin":true},{"seed":110507,"pre":0.9417,"rev":1.0000,"new":0.4545,"ret":0.9000,"cum_rwd":118.4800,"utl":0.4471,"rest":38,"rb1":11,"rc1":4,"rb2":12,"rc2":11,"fin":true},{"seed":110508,"pre":0.9314,"rev":1.0000,"new":1.0000,"ret":0.9518,"cum_rwd":132.5600,"utl":0.5118,"rest":20,"rb1":9,"rc1":4,"rb2":7,"rc2":0,"fin":true}]
+    },
+    "CEF_SPARSE_512_NO_REST": {
+      "pre_rev_action_acc": 0.6567,
+      "post_rev_action_acc": 0.8360,
+      "post_new_action_acc": 0.6299,
+      "post_ret_action_acc": 0.6345,
+      "cum_total_reward": 90.1150,
+      "mean_util_per_dec": 0.3326,
+      "mean_rest_ticks": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110501,"pre":0.8627,"rev":1.0000,"new":1.0000,"ret":0.8169,"cum_rwd":136.8000,"utl":0.5221,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110502,"pre":0.6214,"rev":0.9423,"new":0.2632,"ret":0.3537,"cum_rwd":-47.1200,"utl":-0.1752,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110503,"pre":0.6604,"rev":0.8824,"new":0.9500,"ret":0.6951,"cum_rwd":117.8800,"utl":0.4225,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110504,"pre":0.5769,"rev":1.0000,"new":0.8889,"ret":0.4474,"cum_rwd":126.3600,"utl":0.4595,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110505,"pre":0.9352,"rev":0.4510,"new":0.9375,"ret":0.9744,"cum_rwd":110.0000,"utl":0.3986,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110506,"pre":0.5051,"rev":0.9608,"new":0.0000,"ret":0.7273,"cum_rwd":115.6800,"utl":0.4222,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110507,"pre":0.6700,"rev":0.5319,"new":0.0000,"ret":0.5068,"cum_rwd":65.4400,"utl":0.2587,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110508,"pre":0.4220,"rev":0.9200,"new":1.0000,"ret":0.5542,"cum_rwd":95.8800,"utl":0.3525,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true}]
+    },
+    "EXPLICIT_GRAPH": {
+      "pre_rev_action_acc": 0.9386,
+      "post_rev_action_acc": 1.0000,
+      "post_new_action_acc": 1.0000,
+      "post_ret_action_acc": 0.9413,
+      "cum_total_reward": 135.4450,
+      "mean_util_per_dec": 0.5051,
+      "mean_rest_ticks": 0.0000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110501,"pre":0.9273,"rev":1.0000,"new":1.0000,"ret":0.9605,"cum_rwd":138.3200,"utl":0.4958,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110502,"pre":0.9307,"rev":1.0000,"new":1.0000,"ret":0.9737,"cum_rwd":126.4400,"utl":0.4789,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110503,"pre":0.9358,"rev":1.0000,"new":1.0000,"ret":0.8846,"cum_rwd":131.7200,"utl":0.5027,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110504,"pre":0.9434,"rev":1.0000,"new":1.0000,"ret":0.9605,"cum_rwd":134.5600,"utl":0.5059,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110505,"pre":0.9429,"rev":1.0000,"new":1.0000,"ret":0.9595,"cum_rwd":138.6800,"utl":0.5194,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110506,"pre":0.9307,"rev":1.0000,"new":1.0000,"ret":0.9059,"cum_rwd":139.9600,"utl":0.5127,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110507,"pre":0.9429,"rev":1.0000,"new":1.0000,"ret":0.9383,"cum_rwd":130.2000,"utl":0.4895,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true},{"seed":110508,"pre":0.9550,"rev":1.0000,"new":1.0000,"ret":0.9474,"cum_rwd":143.6800,"utl":0.5361,"rest":0,"rb1":0,"rc1":0,"rb2":0,"rc2":0,"fin":true}]
+    },
+    "DYNA_Q_BILINEAR": {
+      "pre_rev_action_acc": 0.8944,
+      "post_rev_action_acc": 0.7457,
+      "post_new_action_acc": 0.7164,
+      "post_ret_action_acc": 0.9227,
+      "cum_total_reward": 106.2250,
+      "mean_util_per_dec": 0.4102,
+      "mean_rest_ticks": 34.2500,
+      "is_finite_all": true,
+      "per_root": [{"seed":110501,"pre":0.9065,"rev":0.7500,"new":0.0000,"ret":0.9571,"cum_rwd":98.0000,"utl":0.3712,"rest":30,"rb1":10,"rc1":0,"rb2":7,"rc2":13,"fin":true},{"seed":110502,"pre":0.8857,"rev":0.1875,"new":0.0000,"ret":0.9367,"cum_rwd":67.1600,"utl":0.2573,"rest":22,"rb1":9,"rc1":4,"rb2":2,"rc2":7,"fin":true},{"seed":110503,"pre":0.8727,"rev":0.9500,"new":0.9231,"ret":0.8333,"cum_rwd":107.5600,"utl":0.4251,"rest":34,"rb1":9,"rc1":0,"rb2":5,"rc2":20,"fin":true},{"seed":110504,"pre":0.9010,"rev":0.5532,"new":0.8667,"ret":0.9452,"cum_rwd":112.3600,"utl":0.4338,"rest":35,"rb1":12,"rc1":8,"rb2":2,"rc2":13,"fin":true},{"seed":110505,"pre":0.9159,"rev":0.8478,"new":1.0000,"ret":0.9367,"cum_rwd":115.3600,"utl":0.4353,"rest":36,"rb1":8,"rc1":4,"rb2":4,"rc2":20,"fin":true},{"seed":110506,"pre":0.8704,"rev":0.9762,"new":0.9412,"ret":0.9118,"cum_rwd":113.8800,"utl":0.4555,"rest":40,"rb1":9,"rc1":1,"rb2":5,"rc2":25,"fin":true},{"seed":110507,"pre":0.8966,"rev":0.9318,"new":1.0000,"ret":0.9221,"cum_rwd":124.1200,"utl":0.4614,"rest":37,"rb1":12,"rc1":3,"rb2":4,"rc2":18,"fin":true},{"seed":110508,"pre":0.9065,"rev":0.7692,"new":1.0000,"ret":0.9383,"cum_rwd":111.3600,"utl":0.4419,"rest":40,"rb1":10,"rc1":4,"rb2":7,"rc2":19,"fin":true}]
+    }
+  }
+}
