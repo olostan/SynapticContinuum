@@ -1,0 +1,27 @@
+{
+  "campaign": "EXP-0012-SO10",
+  "title": "Experience shapes a continuing life",
+  "issue_url": "https://github.com/olostan/SynapticContinuum/issues/65",
+  "base_main_sha": "b03607add3381e6bd71dd43401347b322379d91b",
+  "branch": "experiment/exp-0012-so10-continuing-life",
+  "t0_utc": "2026-12-08T16:13:00Z",
+  "t0_local": "2026-12-08T08:13:00-08:00",
+  "envelope_minutes": 360,
+  "cutoff_utc": "2026-12-08T22:13:00Z",
+  "cutoff_local": "2026-12-08T14:13:00-08:00",
+  "heavy_work_stop_utc": "2026-12-08T21:15:00Z",
+  "heavy_work_stop_local": "2026-12-08T13:15:00-08:00",
+  "reserved_closeout_minutes": 58,
+  "cloud_spend_usd_cap": 0.0,
+  "fleet_preflight_t0": {
+    "m5_pro": {"status": "AVAILABLE", "cores": 18, "ram_gb": 64, "heavy_cap_gb": 40},
+    "lenobox": {"status": "AVAILABLE", "cores": 12, "ram_gb": 30, "available_gb": 28, "backend": "x86_64_cpu_gcc15"},
+    "gamian": {"status": "UNAVAILABLE", "reason": "SSH connect to 192.168.86.53:2222 timed out at T0 preflight"}
+  },
+  "seed_allocations": {
+    "discovery": "19801..19899",
+    "sealed_epoch_1": "110001..110008",
+    "sealed_epoch_2": "110101..110108",
+    "sealed_epoch_3_reserve": "110201..110208"
+  }
+}
