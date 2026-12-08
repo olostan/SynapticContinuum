@@ -1,0 +1,45 @@
+{
+  "experiment": "SO10_B6_SCARCE_PRIORITY_AND_OS_CHECKPOINT",
+  "seed_start": 110201,
+  "n_roots": 8,
+  "hfc_separate_os_process_max_abs_diff": 0.14057526,
+  "pcf_separate_os_process_max_abs_diff": 0.14057526,
+  "arms": {
+    "HFC_PRIORITY_SCARCE": {
+      "novel_direct_acc": 1.0000,
+      "net_utility": 0.5000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110201,"acc":1.0000},{"seed":110202,"acc":1.0000},{"seed":110203,"acc":1.0000},{"seed":110204,"acc":1.0000},{"seed":110205,"acc":1.0000},{"seed":110206,"acc":1.0000},{"seed":110207,"acc":1.0000},{"seed":110208,"acc":1.0000}]
+    },
+    "HFC_RR_SCARCE": {
+      "novel_direct_acc": 0.4167,
+      "net_utility": 0.1448,
+      "is_finite_all": true,
+      "per_root": [{"seed":110201,"acc":0.5000},{"seed":110202,"acc":0.5833},{"seed":110203,"acc":0.0000},{"seed":110204,"acc":0.6667},{"seed":110205,"acc":0.0833},{"seed":110206,"acc":1.0000},{"seed":110207,"acc":0.5000},{"seed":110208,"acc":0.0000}]
+    },
+    "HFC_NO_REST_SCARCE": {
+      "novel_direct_acc": 0.0208,
+      "net_utility": -0.1839,
+      "is_finite_all": true,
+      "per_root": [{"seed":110201,"acc":0.0000},{"seed":110202,"acc":0.0000},{"seed":110203,"acc":0.0000},{"seed":110204,"acc":0.0833},{"seed":110205,"acc":0.0833},{"seed":110206,"acc":0.0000},{"seed":110207,"acc":0.0000},{"seed":110208,"acc":0.0000}]
+    },
+    "PCF_PRIORITY_SCARCE": {
+      "novel_direct_acc": 1.0000,
+      "net_utility": 0.5000,
+      "is_finite_all": true,
+      "per_root": [{"seed":110201,"acc":1.0000},{"seed":110202,"acc":1.0000},{"seed":110203,"acc":1.0000},{"seed":110204,"acc":1.0000},{"seed":110205,"acc":1.0000},{"seed":110206,"acc":1.0000},{"seed":110207,"acc":1.0000},{"seed":110208,"acc":1.0000}]
+    },
+    "PCF_RR_SCARCE": {
+      "novel_direct_acc": 0.4375,
+      "net_utility": 0.1557,
+      "is_finite_all": true,
+      "per_root": [{"seed":110201,"acc":0.5000},{"seed":110202,"acc":0.6667},{"seed":110203,"acc":0.0000},{"seed":110204,"acc":0.6667},{"seed":110205,"acc":0.1667},{"seed":110206,"acc":1.0000},{"seed":110207,"acc":0.5000},{"seed":110208,"acc":0.0000}]
+    },
+    "PCF_NO_REST_SCARCE": {
+      "novel_direct_acc": 0.0208,
+      "net_utility": -0.1839,
+      "is_finite_all": true,
+      "per_root": [{"seed":110201,"acc":0.0000},{"seed":110202,"acc":0.0000},{"seed":110203,"acc":0.0000},{"seed":110204,"acc":0.0833},{"seed":110205,"acc":0.0833},{"seed":110206,"acc":0.0000},{"seed":110207,"acc":0.0000},{"seed":110208,"acc":0.0000}]
+    }
+  }
+}
