@@ -275,10 +275,10 @@ struct ScarceSubstrate {
 };
 
 static void run_half_life(ScarceSubstrate& st, ScarceWorld& w, int start_ep, int end_ep, bool no_rest, bool rr_mode) {
-    // Unbiased per-world random order of all 22 items (20 distractors + 2 critical chains) so RR has exact 6/24 expectation!
+    // Unbiased per-epoch random order (re-initialized per epoch so lifecycle checkpointing is stateless w.r.t. order!)
     std::vector<int> order(N_DISTRACT + 2);
-    std::iota(order.begin(), order.end(), 0);
     for (int ep = start_ep; ep < end_ep; ++ep) {
+        std::iota(order.begin(), order.end(), 0);
         std::shuffle(order.begin(), order.end(), w.rng);
         for (int item : order) {
             if (item < N_DISTRACT) {
