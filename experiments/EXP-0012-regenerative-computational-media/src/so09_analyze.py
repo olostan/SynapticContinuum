@@ -39,6 +39,7 @@ EPOCH_ROOTS: Dict[str, Set[int]] = {
     "epoch_a": set(range(109001, 109009)),
     "epoch_b": set(range(109101, 109109)),
     "epoch_c": set(range(109201, 109209)),
+    "epoch_d": set(range(109301, 109309)),
 }
 
 EPOCH_LIVE_SPLITS: Dict[str, Tuple[Set[int], Set[int]]] = {
@@ -46,6 +47,7 @@ EPOCH_LIVE_SPLITS: Dict[str, Tuple[Set[int], Set[int]]] = {
     "epoch_a": (set(range(109001, 109005)), set(range(109005, 109009))),
     "epoch_b": (set(range(109101, 109105)), set(range(109105, 109109))),
     "epoch_c": (set(range(109201, 109205)), set(range(109205, 109209))),
+    "epoch_d": (set(range(109301, 109305)), set(range(109305, 109309))),
 }
 
 SILENT_CONTROLS = (
@@ -141,9 +143,9 @@ def fmt_u(v: Any, digits: int = 3) -> str:
 def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="SO-09 Fail-Closed Scientific & Provenance Auditor")
     ap.add_argument("--run-dir", required=True, help="Directory containing SO-09 run JSONs")
-    ap.add_argument("--epoch", choices=("discovery", "epoch_a", "epoch_b", "epoch_c"), default="discovery")
+    ap.add_argument("--epoch", choices=("discovery", "epoch_a", "epoch_b", "epoch_c", "epoch_d"), default="discovery")
     ap.add_argument("--expected-roots", default=None, help="Optional comma-separated root IDs overriding epoch default")
-    ap.add_argument("--freeze-sha", default=None, help="Required for epoch_a/epoch_b/epoch_c; optional prefix check for discovery")
+    ap.add_argument("--freeze-sha", default=None, help="Required for epoch_a/epoch_b/epoch_c/epoch_d; optional prefix check for discovery")
     ap.add_argument("--expected-clip-sha", default=None, help="Optional expected 64-hex clip_bin_sha256")
     ap.add_argument("--expected-world-sha", default=None, help="Optional expected 64-hex world_json_sha256 for common_world")
     ap.add_argument("--out-md", default=None)
@@ -168,8 +170,8 @@ def main() -> None:
     else:
         expected_roots = set(EPOCH_ROOTS[args.epoch])
 
-    strict_c = (args.epoch == "epoch_c")
-    if args.epoch in ("epoch_a", "epoch_b", "epoch_c") and not args.freeze_sha:
+    strict_c = args.epoch in ("epoch_c", "epoch_d")
+    if args.epoch in ("epoch_a", "epoch_b", "epoch_c", "epoch_d") and not args.freeze_sha:
         print(f"FAIL_CLOSED: --freeze-sha is mandatory for {args.epoch}", file=sys.stderr)
         sys.exit(2)
 
@@ -400,10 +402,25 @@ def main() -> None:
                         verify_per_root_block(f"{name}:hfc_regimes:{rname}", robj.get("mean", {}), robj.get("per_root"), expected_roots)
                     )
             if "baselines" in d and isinstance(d["baselines"], dict):
-                for bname, bobj in d["baselines"].items():
-                    errors.extend(
-                        verify_per_root_block(f"{name}:{bname}", bobj.get("mean", {}), bobj.get("per_root"), expected_roots)
-                    )
+                if d.get("schema") == "so09_c1_replay_baselines_v1":
+                    for bname, bobj in d["baselines"].items():
+                        if isinstance(bobj, dict):
+                            for rmode, robj in bobj.items():
+                                if isinstance(robj, dict):
+                                    errors.extend(
+                                        verify_per_root_block(f"{name}:{bname}:{rmode}", robj.get("mean", {}), robj.get("per_root"), expected_roots)
+                                    )
+                else:
+                    for bname, bobj in d["baselines"].items():
+                        errors.extend(
+                            verify_per_root_block(f"{name}:{bname}", bobj.get("mean", {}), bobj.get("per_root"), expected_roots)
+                        )
+            elif "arms" in d and isinstance(d["arms"], dict):
+                for aname, aobj in d["arms"].items():
+                    if isinstance(aobj, dict):
+                        errors.extend(
+                            verify_per_root_block(f"{name}:{aname}", aobj.get("mean", {}), aobj.get("per_root"), expected_roots)
+                        )
             elif "hfc_regimes" not in d:
                 errors.extend(verify_per_root_block(name, d.get("mean", {}), d.get("per_root"), expected_roots))
 

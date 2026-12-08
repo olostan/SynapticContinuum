@@ -5,6 +5,7 @@
 - **Immutable Prospective Freeze Checkpoints:**
   - **Epoch A Freeze:** `c21f6cc90a04e7ead6e602edfe81338b4c621ecf` (sealed `109001..109008`, evidence commit `54abdc20`)
   - **Epoch B Freeze:** `2190f5d62de6be8dc44d6433e3e3efe48a05d807` (sealed `109101..109108`)
+  - **Epoch C Freeze:** `0341f89b9ece676bc15d28433c0cb8509e8e4e68` (sealed `109201..109208`)
   - **Freeze A -> Freeze B Source Delta (`git diff c21f6cc9..2190f5d6 -- experiments/EXP-0012-regenerative-computational-media/src/`):** Zero edits to Epoch A frozen files; strictly additive (`so09_active_world.py`, `so09_lifelong_hfc.cpp`, `so09_unsolicited_live.py`, and `_forward_episode_v3` + `2hop_1step` in `so09_meta_plastic_mlp.py`).
 - **Declared Public Dependencies:**
   - C++17 compiler (`g++` or `clang++`, `-O3 -std=c++17`)
@@ -187,11 +188,80 @@ python3 "$EXP/src/so09_analyze.py" --epoch epoch_b --freeze-sha 2190f5d6 --run-d
 
 ---
 
-## 5. Verification Status Table (Actual vs Smoke vs Unverified)
+## 5. Epoch C Sealed Holdout Reproduction (`109201..109208`, Freeze `0341f89b`)
+
+```bash
+g++ -O3 -std=c++17 -Wall -Wextra -o "$EXP/build/so09_c1_autonomous_hfc" "$EXP/src/so09_c1_autonomous_hfc.cpp"
+g++ -O3 -std=c++17 -Wall -Wextra -o "$EXP/build/so09_c2_lifelong_v2"   "$EXP/src/so09_c2_lifelong_v2.cpp"
+g++ -O3 -std=c++17 -Wall -Wextra -o "$EXP/build/so09_c3_stream_server" "$EXP/src/so09_c3_stream_server.cpp"
+
+python3 "$EXP/src/so09_common_world.py" --clip-bin "$SO09_CLIP_BIN" \
+  --roots 109201,109202,109203,109204,109205,109206,109207,109208 \
+  --out-world-dir "$OUT_DIR/epoch_c_world"
+python3 "$EXP/src/so09_common_world.py" --clip-bin "$SO09_CLIP_BIN" --semantic-grounded \
+  --roots 109201,109202,109203,109204,109205,109206,109207,109208 \
+  --train-roots 109201,109202,109203,109204 \
+  --out-world-dir "$OUT_DIR/epoch_c_live_world"
+mkdir -p "$OUT_DIR/epoch_c_runs"
+
+# Track C1: Autonomous HFC + separate-process resume + replay baselines
+"$EXP/build/so09_c1_autonomous_hfc" \
+  --world "$OUT_DIR/epoch_c_world/common_world_v1.json" \
+  --theta "$EXP/configs/so09_frozen/hfc_evolved_theta.json" \
+  --mode all --commit-sha 0341f89b9ece676bc15d28433c0cb8509e8e4e68 \
+  --out "$OUT_DIR/epoch_c_runs/c1_autonomous_hfc_epoch_c.json"
+"$EXP/build/so09_c1_autonomous_hfc" \
+  --world "$OUT_DIR/epoch_c_world/common_world_v1.json" \
+  --theta "$EXP/configs/so09_frozen/hfc_evolved_theta.json" \
+  --mode resume_save --ckpt "$OUT_DIR/c1_resume.bin"
+"$EXP/build/so09_c1_autonomous_hfc" \
+  --world "$OUT_DIR/epoch_c_world/common_world_v1.json" \
+  --theta "$EXP/configs/so09_frozen/hfc_evolved_theta.json" \
+  --mode resume_load --ckpt "$OUT_DIR/c1_resume.bin"
+python3 "$EXP/src/so09_c1_replay_baselines.py" \
+  --world "$OUT_DIR/epoch_c_world/common_world_v1.json" \
+  --commit-sha 0341f89b9ece676bc15d28433c0cb8509e8e4e68 \
+  --out "$OUT_DIR/epoch_c_runs/c1_replay_baselines_epoch_c.json"
+
+# Track C2: Lifelong HFC v2 (always pass --clip-bin on Linux/non-default hosts) + baselines + education
+"$EXP/build/so09_c2_lifelong_v2" --mode all \
+  --world-json "$OUT_DIR/epoch_c_world/common_world_v1.json" \
+  --clip-bin "$SO09_CLIP_BIN" \
+  --commit-sha 0341f89b9ece676bc15d28433c0cb8509e8e4e68 \
+  --out-json "$OUT_DIR/epoch_c_runs/c2_lifelong_epoch_c.json"
+python3 "$EXP/src/so09_c2_lifelong_baselines.py" \
+  --world-json "$OUT_DIR/epoch_c_world/common_world_v1.json" \
+  --clip-bin "$SO09_CLIP_BIN" \
+  --commit-sha 0341f89b9ece676bc15d28433c0cb8509e8e4e68 \
+  --out-json "$OUT_DIR/epoch_c_runs/c2_lifelong_baselines_epoch_c.json"
+python3 "$EXP/src/so09_c2_education_v2.py" \
+  --continuum-bin "$EXP/build/so09_c2_lifelong_v2" \
+  --world-json "$OUT_DIR/epoch_c_world/common_world_v1.json" \
+  --clip-bin "$SO09_CLIP_BIN" \
+  --commit-sha 0341f89b9ece676bc15d28433c0cb8509e8e4e68 \
+  --out-json "$OUT_DIR/epoch_c_runs/c2_education_epoch_c.json"
+
+# Track C3: True every-tick event-driven live Qwen3-0.6B expression
+python3 "$EXP/src/so09_c3_true_event_live.py" \
+  --continuum-bin "$EXP/build/so09_c3_stream_server" \
+  --world-json "$OUT_DIR/epoch_c_live_world/common_world_v1.json" \
+  --theta-json "$EXP/configs/so09_frozen/hfc_evolved_theta.json" \
+  --train-roots 109201,109202,109203,109204 \
+  --test-roots 109205,109206,109207,109208 \
+  --commit-sha 0341f89b9ece676bc15d28433c0cb8509e8e4e68 \
+  --out "$OUT_DIR/epoch_c_runs/c3_event_live_epoch_c.json"
+
+python3 "$EXP/src/so09_analyze.py" --epoch epoch_c --freeze-sha 0341f89b9ece676bc15d28433c0cb8509e8e4e68 --run-dir "$OUT_DIR/epoch_c_runs"
+```
+
+---
+
+## 6. Verification Status Table (Actual vs Smoke vs Unverified)
 
 | Path | Status | Verification Scope |
 |---|---|---|
 | Clean `git archive` C++ build + Discovery smoke + `so09_analyze.py` on x86_64 Linux (`lenobox_cpu`) | **ACTUALLY REPRODUCED** | `c21f6cc9` & Epoch B `LifelongHFC` verified in fresh `/tmp/sc-so09-clean-repro` (`0` warnings, `resume_max_abs_diff=0.0`, `PASS`; statistical parity across x86_64/ARM64). |
+| Clean `git archive 0341f89b` C1 & C2 C++ build + separate-OS-process resume on x86_64 Linux (`lenobox_cpu`) | **ACTUALLY REPRODUCED** | `so09_c1_autonomous_hfc` & `so09_c2_lifelong_v2` compiled with `0` warnings (`g++ 15.2.0`); C1 `resume_save`/`resume_load` bit-exact (`s0=-0.0278615877`) & C2 `resume_max_abs_diff=0.0`, `resume_20tick_traj_max_diff=0.0` (with `--clip-bin`). |
 | Fresh isolated CLIP extraction (`so06_s3_vision_extract.py`) + `HFC` `intact`/`no_idle`/`no_mult_ctx` on M5 (`$HOME/sc-fresh-regen-so09`) | **ACTUALLY REPRODUCED (BIT-EXACT CLIP)** | `clip_image_zca_latents.bin` bit-exact (`b1c69e94...`); `HFC` `2hop_1step=+0.0950` vs `no_idle=-0.0202`, `disc_ctx_min=+0.4779` vs `no_mult_ctx=-0.4555`, `resume_max_abs_diff=0.0` (`configs/so09_discovery/c4_fresh_regen_repro.json`). |
 | SO-08 E5 `common_world.json` + `so08_e5_common_eval` on M5 isolated `$HOME/sc-repro-so09` | **ACTUALLY REPRODUCED (BIT-EXACT)** | `common_world.json` SHA-256 `6ab51641...` bit-exact; `FluidField` `pre=+0.051091, post=+0.254612, rev=0.875`. |
 | PyTorch `so09_baselines.py`, `so09_meta_plastic_mlp.py`, `so09_live_async.py`, `so09_unsolicited_live.py` | **EXECUTED ON M5/GAMIAN** | Requires `torch` + `transformers` + `Qwen/Qwen3-0.6B@c1899de2...` (not installed in Lenobox CPU venv). |
