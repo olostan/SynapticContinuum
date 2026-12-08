@@ -25,7 +25,7 @@ constexpr int D_IN = 512;
 constexpr int D_SUB = 64;
 constexpr int K_REG = 12;
 constexpr int D_MOD = 4;
-constexpr int K_EDGE = 16;
+constexpr int K_EDGE = 48;
 constexpr int TOP_M_REG = 3;
 
 static inline float clampf(float x, float lo, float hi) {
@@ -66,27 +66,29 @@ static inline float cos_vec(const float* a, const float* b, int d) {
 // ============================================================================
 
 struct FluidTheta {
-    float alpha_a = 0.25f;
-    float alpha_z = 0.06f;
-    float alpha_m = 0.18f;
-    float alpha_mg = 0.03f;
-    float m_glob_couple = 0.12f;
-    float eta_u = 0.06f;
-    float gamma_u_mod = 0.45f;
+    float alpha_a = 0.58f;
+    float alpha_z = 0.045f;
+    float alpha_m = 0.10f;
+    float alpha_mg = 0.12f;
+    float m_glob_couple = 0.55f;
+    float m_slow_self = 0.26f;
+    float eta_u = 0.30f;
+    float gamma_u_mod = 1.50f;
     float lambda_u_cap = 0.30f;
-    float alpha_c = 0.08f;
-    float sigma_c = 0.85f;
-    float gamma_rec = 1.00f;
-    float gamma_proto = 0.90f;
-    float eta_rec = 0.035f;
-    float w_rec_gain = 1.10f;
-    float mod_route_gain = 1.35f;
+    float alpha_c = 0.20f;
+    float sigma_c = 0.35f;
+    float gamma_rec = 2.40f;
+    float gamma_proto = 0.85f;
+    float eta_rec = 0.045f;
+    float w_rec_gain = 1.26f;
+    float mod_route_gain = 2.00f;
     float proto_route_gain = 0.55f;
-    float fb_act = 0.65f;
-    float fb_pe = 1.10f;
-    float fb_lp = 0.55f;
-    float fb_nov = 0.85f;
-    float eta_w = 0.08f;
+    float fb_act = 1.60f;
+    float fb_pe = 0.90f;
+    float fb_lp = 0.45f;
+    float fb_nov = 0.60f;
+    float eta_w = 0.025f;
+    float eta_pred = 0.42f;
     float rule_oja_bias = 0.40f;
     float rule_bcm_bias = 0.10f;
     float rule_pe_bias = 0.30f;
@@ -101,15 +103,16 @@ struct FluidTheta {
         alpha_m = clampf(alpha_m, 0.02f, 0.50f);
         alpha_mg = clampf(alpha_mg, 0.005f, 0.15f);
         m_glob_couple = clampf(m_glob_couple, 0.00f, 0.50f);
+        m_slow_self = clampf(m_slow_self, 0.00f, 0.60f);
         eta_u = clampf(eta_u, 0.005f, 0.25f);
         gamma_u_mod = clampf(gamma_u_mod, 0.00f, 1.50f);
         lambda_u_cap = clampf(lambda_u_cap, 0.00f, 1.00f);
-        alpha_c = clampf(alpha_c, 0.005f, 0.30f);
-        sigma_c = clampf(sigma_c, 0.20f, 2.00f);
-        gamma_rec = clampf(gamma_rec, 0.10f, 2.50f);
+        alpha_c = clampf(alpha_c, 0.005f, 0.40f);
+        sigma_c = clampf(sigma_c, 0.15f, 2.00f);
+        gamma_rec = clampf(gamma_rec, 0.10f, 4.00f);
         gamma_proto = clampf(gamma_proto, 0.00f, 2.50f);
         eta_rec = clampf(eta_rec, 0.001f, 0.15f);
-        w_rec_gain = clampf(w_rec_gain, 0.20f, 2.50f);
+        w_rec_gain = clampf(w_rec_gain, 0.20f, 4.00f);
         mod_route_gain = clampf(mod_route_gain, 0.00f, 3.00f);
         proto_route_gain = clampf(proto_route_gain, 0.00f, 2.00f);
         fb_act = clampf(fb_act, -2.00f, 2.00f);
@@ -117,6 +120,7 @@ struct FluidTheta {
         fb_lp = clampf(fb_lp, -2.00f, 2.00f);
         fb_nov = clampf(fb_nov, -2.00f, 2.00f);
         eta_w = clampf(eta_w, 0.005f, 0.30f);
+        eta_pred = clampf(eta_pred, 0.005f, 0.50f);
         rule_oja_bias = clampf(rule_oja_bias, -2.00f, 2.00f);
         rule_bcm_bias = clampf(rule_bcm_bias, -2.00f, 2.00f);
         rule_pe_bias = clampf(rule_pe_bias, -2.00f, 2.00f);
@@ -151,6 +155,7 @@ struct FluidTheta {
         parse_key("alpha_m", alpha_m);
         parse_key("alpha_mg", alpha_mg);
         parse_key("m_glob_couple", m_glob_couple);
+        parse_key("m_slow_self", m_slow_self);
         parse_key("eta_u", eta_u);
         parse_key("gamma_u_mod", gamma_u_mod);
         parse_key("lambda_u_cap", lambda_u_cap);
@@ -167,6 +172,7 @@ struct FluidTheta {
         parse_key("fb_lp", fb_lp);
         parse_key("fb_nov", fb_nov);
         parse_key("eta_w", eta_w);
+        parse_key("eta_pred", eta_pred);
         parse_key("rule_oja_bias", rule_oja_bias);
         parse_key("rule_bcm_bias", rule_bcm_bias);
         parse_key("rule_pe_bias", rule_pe_bias);
@@ -365,6 +371,7 @@ struct FluidField {
     std::vector<float> a;         // fast activation [0, 1]
     std::vector<float> a_pred;    // internal predicted activation
     std::vector<float> a_slow;    // slow EMA for BCM
+    std::vector<float> a_adapt;   // fast spike-frequency adaptation for traveling replay/2-hop waves
     std::vector<float> z;         // slow trace [0, 1]
     std::vector<float> e;         // local prediction error
     std::vector<float> h;         // homeostatic offset
@@ -418,6 +425,32 @@ struct FluidField {
     std::vector<float> x_sub_buf;
     std::vector<float> x_hat_buf;
     std::vector<float> next_a_buf;
+    std::vector<float> a_prev_buf;
+    std::vector<float> z_prev_buf;
+    std::vector<float> pe_pred_buf;
+    std::vector<float> edge_gain_buf;
+    std::vector<float> raw_drive_buf;
+    std::vector<float> rec_drive_buf;
+
+    std::array<std::array<float, D_MOD>, K_REG> compute_eff_m() const {
+        std::array<std::array<float, D_MOD>, K_REG> eff_m{};
+        for (int r = 0; r < K_REG; ++r) {
+            for (int d = 0; d < D_MOD; ++d) {
+                if (ablation == AblationMode::GLOBAL_MOD_D) {
+                    eff_m[r][d] = m_glob[d];
+                } else if (ablation == AblationMode::GLOBAL_MOD_MATCHED) {
+                    constexpr int M_DIM = K_REG * D_MOD;
+                    const int row = r * D_MOD + d;
+                    eff_m[r][d] = dot_vec(&P_match[row * M_DIM], m_matched.data(), M_DIM);
+                } else if (ablation == AblationMode::NO_FEEDBACK_M) {
+                    eff_m[r][d] = 0.0f;
+                } else {
+                    eff_m[r][d] = m_reg[r * D_MOD + d];
+                }
+            }
+        }
+        return eff_m;
+    }
 
     void init(int n_units, const FluidTheta& th, AblationMode abl, uint64_t root_seed) {
         N = n_units;
@@ -446,6 +479,7 @@ struct FluidField {
         a.assign(N, 0.05f);
         a_pred.assign(N, 0.05f);
         a_slow.assign(N, 0.05f);
+        a_adapt.assign(N, 0.0f);
         z.assign(N, 0.02f);
         e.assign(N, 0.0f);
         h.assign(N, 0.0f);
@@ -530,16 +564,34 @@ struct FluidField {
         x_sub_buf.assign(D_SUB, 0.0f);
         x_hat_buf.assign(D_IN, 0.0f);
         next_a_buf.assign(N, 0.0f);
+        a_prev_buf.assign(N, 0.05f);
+        z_prev_buf.assign(N, 0.02f);
+        pe_pred_buf.assign(N, 0.0f);
+        edge_gain_buf.assign(N * K_EDGE, 1.0f);
+        raw_drive_buf.assign(N, 0.0f);
+        rec_drive_buf.assign(N, 0.0f);
     }
 
     // Read-only sensory reconstruction x_hat(t) in R^D_IN
     void decode_x_hat(std::vector<float>& out) const {
         out.assign(D_IN, 0.0f);
-        // 1) Receptive backprojection: P^T (R^T a)
+        const auto eff_m = compute_eff_m();
+        // 1) Receptive backprojection: P^T (R^T (g_read * a))
         std::array<float, D_SUB> sub{};
         for (int i = 0; i < N; ++i) {
             if (lesioned[i] || a[i] < 1e-4f) continue;
-            const float ai = a[i];
+            float g_read = 1.0f;
+            if (ablation != AblationMode::NO_FEEDBACK_M) {
+                float m_proj = 0.0f;
+                for (int r = 0; r < K_REG; ++r) {
+                    float u = U[i * K_REG + r];
+                    if (u > 0.0f) {
+                        m_proj += u * dot_vec(v_route.data(), eff_m[r].data(), D_MOD);
+                    }
+                }
+                g_read = std::exp(clampf(3.5f * theta.mod_route_gain * m_proj, -0.7f, 2.2f));
+            }
+            const float ai = a[i] * g_read;
             const float* ri = &R[i * D_SUB];
             for (int d = 0; d < D_SUB; ++d) sub[d] += ai * ri[d];
         }
@@ -548,10 +600,14 @@ struct FluidField {
             const float* pd = &P_proj[d * D_IN];
             for (int j = 0; j < D_IN; ++j) out[j] += sd * pd[j];
         }
-        // 2) Causal radial prototype contribution (unless NO_PROTO)
+        // 2) Causal radial prototype contribution (unless NO_PROTO), weighted by regional modulation
         if (ablation != AblationMode::NO_PROTO) {
             for (int r = 0; r < K_REG; ++r) {
-                float w = reg_act[r];
+                float g_r = 1.0f;
+                if (ablation != AblationMode::NO_FEEDBACK_M) {
+                    g_r = std::exp(clampf(2.5f * theta.mod_route_gain * dot_vec(v_route.data(), eff_m[r].data(), D_MOD), -0.7f, 2.2f));
+                }
+                float w = reg_act[r] * g_r;
                 const float* cr = &C_proto[r * D_IN];
                 for (int j = 0; j < D_IN; ++j) out[j] += 0.35f * w * cr[j];
             }
@@ -587,9 +643,11 @@ struct FluidField {
             for (int d = 0; d < D_SUB; ++d) {
                 x_sub_buf[d] = dot_vec(&P_proj[d * D_IN], x_in, D_IN);
             }
-            // Radial prototype similarity
+            l2_normalize(x_sub_buf.data(), D_SUB);
+            // Sharp radial prototype similarity (softmax over -||x - c_r||^2 / (2 sigma_c^2))
             float inv_2s2 = 1.0f / (2.0f * theta.sigma_c * theta.sigma_c + eps);
-            float sim_sum = eps;
+            std::array<float, K_REG> logits{};
+            float max_logit = -1e9f;
             for (int r = 0; r < K_REG; ++r) {
                 const float* cr = &C_proto[r * D_IN];
                 double d2 = 0.0;
@@ -597,8 +655,14 @@ struct FluidField {
                     float diff = x_in[j] - cr[j];
                     d2 += static_cast<double>(diff) * diff;
                 }
-                proto_sim_raw[r] = std::exp(-static_cast<float>(d2) * inv_2s2);
-                proto_sim[r] = proto_sim_raw[r];
+                float df = static_cast<float>(d2);
+                proto_sim_raw[r] = std::exp(-df * inv_2s2);
+                logits[r] = -df * inv_2s2;
+                if (logits[r] > max_logit) max_logit = logits[r];
+            }
+            float sim_sum = eps;
+            for (int r = 0; r < K_REG; ++r) {
+                proto_sim[r] = std::exp(logits[r] - max_logit);
                 sim_sum += proto_sim[r];
             }
             for (int r = 0; r < K_REG; ++r) proto_sim[r] /= sim_sum;
@@ -609,31 +673,32 @@ struct FluidField {
         }
 
         // Effective modulation per region (respecting modulation ablations)
-        std::array<std::array<float, D_MOD>, K_REG> eff_m{};
-        for (int r = 0; r < K_REG; ++r) {
-            for (int d = 0; d < D_MOD; ++d) {
-                if (ablation == AblationMode::GLOBAL_MOD_D) {
-                    eff_m[r][d] = m_glob[d];
-                } else if (ablation == AblationMode::GLOBAL_MOD_MATCHED) {
-                    // Capacity-matched single global 48-d vector projected via fixed 48->4 per-region map
-                    constexpr int M_DIM = K_REG * D_MOD;
-                    const int row = r * D_MOD + d;
-                    eff_m[r][d] = dot_vec(&P_match[row * M_DIM], m_matched.data(), M_DIM);
-                } else if (ablation == AblationMode::NO_FEEDBACK_M) {
-                    eff_m[r][d] = 0.0f;
-                } else {
-                    eff_m[r][d] = m_reg[r * D_MOD + d];
-                }
-            }
-        }
+        const auto eff_m = compute_eff_m();
 
-        // Compute unit activations
+        // Save pre-synaptic a(t-1) and z(t-1) before updating
+        std::copy(a.begin(), a.end(), a_prev_buf.begin());
+        std::copy(z.begin(), z.end(), z_prev_buf.begin());
+
+        // Compute previous mean activation and mean delayed trace for E/I balance & sparsity
+        float mean_a_prev = 0.0f, mean_zd_prev = 0.0f;
+        for (int i = 0; i < N; ++i) {
+            mean_a_prev += a_prev_buf[i];
+            mean_zd_prev += (z_prev_buf[i] - 0.70f * a_prev_buf[i]);
+        }
+        mean_a_prev /= static_cast<float>(N);
+        mean_zd_prev /= static_cast<float>(N);
+
+        // Compute unit raw drives first, then apply pooled-drive lateral inhibition
         const float w_rec_scale = passive_elapsed ? 0.0f : theta.w_rec_gain;
+        float sum_pos_drive = 0.0f;
+        int n_active_units = 0;
         for (int i = 0; i < N; ++i) {
             if (lesioned[i]) {
-                next_a_buf[i] = 0.0f;
+                raw_drive_buf[i] = -1e9f;
+                rec_drive_buf[i] = 0.0f;
                 continue;
             }
+            ++n_active_units;
             // Receptive drive
             float i_sens = 0.0f;
             if (sensory_active) {
@@ -651,40 +716,73 @@ struct FluidField {
                 }
             }
 
-            // Recurrent drive with m-modulated & prototype-modulated routing gain
+            // Recurrent drive with multiplicative m-modulated & prototype-modulated routing gain
             float i_rec = 0.0f;
             if (!passive_elapsed) {
                 for (int k = 0; k < K_EDGE; ++k) {
                     int j = edge_src[i * K_EDGE + k];
-                    if (lesioned[j]) continue;
-                    float overlap_mod = 0.0f;
+                    if (lesioned[j]) {
+                        edge_gain_buf[i * K_EDGE + k] = 0.0f;
+                        continue;
+                    }
+                    float edge_mod = 0.0f;
                     for (int r = 0; r < K_REG; ++r) {
                         float uij = U[i * K_REG + r] * U[j * K_REG + r];
-                        if (uij > 0.0f) {
-                            overlap_mod += uij * dot_vec(v_route.data(), eff_m[r].data(), D_MOD);
+                        float u_io = 0.35f * (U[i * K_REG + r] + U[j * K_REG + r]);
+                        float w_r = 0.6f * uij + u_io;
+                        if (w_r > 0.0f) {
+                            edge_mod += w_r * dot_vec(v_route.data(), eff_m[r].data(), D_MOD);
                         }
                     }
-                    float g_ij = sigmoidf(theta.mod_route_gain * overlap_mod +
-                                          (ablation == AblationMode::NO_PROTO ? 0.0f : theta.proto_route_gain * reg_act[i % K_REG]));
+                    float g_mod = std::exp(clampf(6.0f * theta.mod_route_gain * edge_mod, -0.70f, 2.40f));
+                    float g_proto = (ablation == AblationMode::NO_PROTO)
+                                        ? 1.0f
+                                        : (0.70f + theta.proto_route_gain * reg_act[i % K_REG]);
+                    float g_ij = g_mod * g_proto;
+                    edge_gain_buf[i * K_EDGE + k] = g_ij;
                     i_rec += W[i * K_EDGE + k] * g_ij * a[j];
                 }
                 i_rec *= w_rec_scale;
+            } else {
+                for (int k = 0; k < K_EDGE; ++k) edge_gain_buf[i * K_EDGE + k] = 0.0f;
             }
 
-            // Endogenous replay drive when Pool_G == Replay and no sensory input
-            float i_endo = (!sensory_active && !passive_elapsed && poolg_mode == 1) ? 0.18f * z[i] : 0.0f;
+            // Endogenous replay drive when Pool_G == Replay and no sensory input (self-limiting sparsity)
+            float i_endo = 0.0f;
+            if (!sensory_active && !passive_elapsed && poolg_mode == 1 && mean_a_prev < 0.05f) {
+                float wave = 0.70f + 0.50f * std::sin(0.29f * tick + 0.67f * i);
+                i_endo = (0.70f * z[i] + 0.30f * std::max(0.0f, h[i] + 0.20f)) * wave;
+            }
 
-            // Lateral inhibition / sparsification so representations don't blur across all units
-            float drive = i_sens + i_rec + i_endo + h[i] - 0.35f;
-            float target_a = clampf(std::tanh(std::max(0.0f, drive) * 1.6f), 0.0f, 1.0f);
+            float raw = i_sens + i_rec + i_endo + h[i] - 1.10f * a_adapt[i];
+            raw_drive_buf[i] = raw;
+            rec_drive_buf[i] = i_rec + h[i] - 1.10f * a_adapt[i];
+            if (raw > 0.0f) sum_pos_drive += raw;
+        }
+        float mean_pos_drive = sum_pos_drive / static_cast<float>(std::max(1, n_active_units));
+        float dyn_thresh = 0.25f + 1.80f * mean_pos_drive;
+
+        for (int i = 0; i < N; ++i) {
+            if (lesioned[i]) {
+                next_a_buf[i] = 0.0f;
+                pe_pred_buf[i] = 0.0f;
+                continue;
+            }
+            float drive = raw_drive_buf[i] - dyn_thresh;
+            float target_a = clampf(std::tanh(std::max(0.0f, drive) * 2.5f), 0.0f, 1.0f);
             float na = (1.0f - theta.alpha_a) * a[i] + theta.alpha_a * target_a;
             next_a_buf[i] = clampf(na, 0.0f, 1.0f);
 
+            // Local 1-step recurrent prediction error for temporal-asymmetric plasticity
+            float a_pred_rec = clampf(std::tanh(std::max(0.0f, rec_drive_buf[i] - dyn_thresh) * 2.5f), 0.0f, 1.0f);
+            pe_pred_buf[i] = next_a_buf[i] - a_pred_rec;
+
             // Prediction error & slow traces
             e[i] = next_a_buf[i] - a_pred[i];
-            a_pred[i] = (1.0f - 0.15f) * a_pred[i] + 0.15f * (i_rec + h[i]);
+            a_pred[i] = (1.0f - 0.25f) * a_pred[i] + 0.25f * (0.5f * a_pred_rec + 0.5f * next_a_buf[i]);
             z[i] = (1.0f - theta.alpha_z) * z[i] + theta.alpha_z * next_a_buf[i];
             a_slow[i] = 0.98f * a_slow[i] + 0.02f * next_a_buf[i];
+            a_adapt[i] = 0.85f * a_adapt[i] + 0.15f * next_a_buf[i];
         }
         a.swap(next_a_buf);
 
@@ -716,23 +814,39 @@ struct FluidField {
 
         // Update regional modulation m_r & global m_glob (unless NO_FEEDBACK_M)
         if (ablation != AblationMode::NO_FEEDBACK_M) {
+            float mean_reg_act = 0.0f, mean_reg_pe = 0.0f, mean_reg_nov = 0.0f;
+            for (int r = 0; r < K_REG; ++r) {
+                mean_reg_act += reg_act[r];
+                mean_reg_pe += reg_pe[r];
+                mean_reg_nov += reg_nov[r];
+            }
+            mean_reg_act /= static_cast<float>(K_REG);
+            mean_reg_pe /= static_cast<float>(K_REG);
+            mean_reg_nov /= static_cast<float>(K_REG);
+
             std::array<float, D_MOD> mean_m{};
             for (int r = 0; r < K_REG; ++r) {
                 std::array<float, 4> f_r{
-                    reg_act[r] - 0.15f,
-                    reg_pe[r],
+                    reg_act[r] - 0.02f - 1.15f * mean_reg_act,
+                    reg_pe[r] - 0.80f * mean_reg_pe,
                     reg_lp[r],
-                    reg_nov[r]
+                    reg_nov[r] - 0.80f * mean_reg_nov
                 };
                 for (int d = 0; d < D_MOD; ++d) {
                     float fb = (d == 0 ? theta.fb_act : d == 1 ? theta.fb_pe : d == 2 ? theta.fb_lp : theta.fb_nov) * f_r[d];
                     float cur = m_reg[r * D_MOD + d];
-                    float nxt = std::tanh((1.0f - theta.alpha_m) * cur + theta.m_glob_couple * m_glob[d] + fb);
-                    m_reg[r * D_MOD + d] = clampf(nxt, -2.0f, 2.0f);
+                    float self_term = theta.m_slow_self * std::max(0.0f, std::tanh(cur));
+                    float nxt = std::tanh((1.0f - theta.alpha_m) * cur + self_term -
+                                          theta.m_glob_couple * m_glob[d] + fb);
+                    m_reg[r * D_MOD + d] = clampf(nxt, -1.0f, 2.0f);
                     mean_m[d] += m_reg[r * D_MOD + d];
                     if (ablation == AblationMode::GLOBAL_MOD_MATCHED) {
                         float mc = m_matched[r * D_MOD + d];
-                        m_matched[r * D_MOD + d] = clampf(std::tanh((1.0f - theta.alpha_m) * mc + fb), -2.0f, 2.0f);
+                        float mc_self = theta.m_slow_self * std::max(0.0f, std::tanh(mc));
+                        m_matched[r * D_MOD + d] = clampf(
+                            std::tanh((1.0f - theta.alpha_m) * mc + mc_self -
+                                      theta.m_glob_couple * m_glob[d] + fb),
+                            -1.0f, 2.0f);
                     }
                 }
             }
@@ -742,12 +856,15 @@ struct FluidField {
         }
 
         // Endogenous Pool_G gating (Explore=0, Replay=1, Rest=2)
-        float mean_pe = 0.0f, mean_z = 0.0f, max_sim = 0.0f;
+        float mean_pe = 0.0f, mean_z = 0.0f, max_sim = 0.0f, max_reg_pe = 0.0f;
         for (int i = 0; i < N; ++i) { mean_pe += std::abs(e[i]); mean_z += z[i]; }
         mean_pe /= N; mean_z /= N;
-        for (int r = 0; r < K_REG; ++r) max_sim = std::max(max_sim, proto_sim_raw[r]);
+        for (int r = 0; r < K_REG; ++r) {
+            max_sim = std::max(max_sim, proto_sim_raw[r]);
+            max_reg_pe = std::max(max_reg_pe, reg_pe[r]);
+        }
         float nov_global = sensory_active ? (1.0f - max_sim) : 0.0f;
-        last_hazard_score = clampf(2.0f * mean_pe + 0.55f * nov_global - 0.15f * poolg_hab, 0.0f, 1.0f);
+        last_hazard_score = clampf(3.0f * max_reg_pe + 0.65f * nov_global - 0.15f * poolg_hab, 0.0f, 1.0f);
         float p_exp = sensory_active ? (0.45f + 1.5f * mean_pe) : (0.05f + 0.8f * mean_pe);
         float p_rep = (!sensory_active && mean_z > 0.04f) ? (0.35f + 1.2f * mean_z) : 0.10f;
         float p_rst = (!sensory_active && mean_pe < 0.06f) ? (0.55f + 0.5f * poolg_hab) : 0.15f;
@@ -760,10 +877,21 @@ struct FluidField {
 
         if (freeze_plasticity || passive_elapsed) return;
 
-        // Online Drifting Radial Prototypes (unless FIXED_PROTO or NO_PROTO)
+        // Online Drifting Radial Prototypes: Top-2 competitive update (unless FIXED_PROTO or NO_PROTO)
         if (sensory_active && x_in != nullptr &&
             ablation != AblationMode::FIXED_PROTO && ablation != AblationMode::NO_PROTO) {
-            for (int r = 0; r < K_REG; ++r) {
+            int r_top[2] = {0, 1};
+            if (proto_sim[1] > proto_sim[0]) std::swap(r_top[0], r_top[1]);
+            for (int r = 2; r < K_REG; ++r) {
+                if (proto_sim[r] > proto_sim[r_top[0]]) {
+                    r_top[1] = r_top[0];
+                    r_top[0] = r;
+                } else if (proto_sim[r] > proto_sim[r_top[1]]) {
+                    r_top[1] = r;
+                }
+            }
+            for (int idx = 0; idx < 2; ++idx) {
+                int r = r_top[idx];
                 float gm = sigmoidf(dot_vec(w_c_gate.data(), eff_m[r].data(), D_MOD));
                 float rate = theta.alpha_c * proto_sim[r] * (0.4f + gm);
                 float* cr = &C_proto[r * D_IN];
@@ -777,11 +905,12 @@ struct FluidField {
         // Online Fluid Overlapping Region Membership U_ir (unless HARD_PARTITION)
         if (ablation != AblationMode::HARD_PARTITION) {
             for (int i = 0; i < N; ++i) {
-                if (lesioned[i]) continue;
+                if (lesioned[i] || a[i] < 0.05f) continue;
                 std::array<float, K_REG> cand{};
                 for (int r = 0; r < K_REG; ++r) {
                     float m_align = std::max(0.0f, dot_vec(&r_rec[i * D_MOD], eff_m[r].data(), D_MOD));
-                    float upd = a[i] * reg_act[r] + theta.gamma_u_mod * m_align - theta.lambda_u_cap * reg_cap[r];
+                    float m_pos = std::max(0.0f, dot_vec(v_route.data(), eff_m[r].data(), D_MOD));
+                    float upd = a[i] * (reg_act[r] + theta.gamma_u_mod * m_pos) + 0.20f * m_align - theta.lambda_u_cap * reg_cap[r];
                     cand[r] = clampf((1.0f - theta.eta_u) * U[i * K_REG + r] + theta.eta_u * upd, 0.0f, 1.0f);
                 }
                 // Keep Top-3 regions per unit and L1-normalize
@@ -800,10 +929,10 @@ struct FluidField {
             }
         }
 
-        // Online Receptive Projection R_i (Oja rule)
+        // Online Receptive Projection R_i (Oja rule, sparse: only strongly active units)
         if (sensory_active) {
             for (int i = 0; i < N; ++i) {
-                if (lesioned[i] || a[i] < 0.02f) continue;
+                if (lesioned[i] || a[i] < 0.15f) continue;
                 float ai = a[i];
                 float* ri = &R[i * D_SUB];
                 float proj = dot_vec(ri, x_sub_buf.data(), D_SUB);
@@ -844,25 +973,50 @@ struct FluidField {
 
             float ai = a[i];
             float ei = e[i];
+            float pe_p = pe_pred_buf[i];
             float bcm_term = ai * (ai - a_slow[i]);
 
             for (int k = 0; k < K_EDGE; ++k) {
                 int j = edge_src[i * K_EDGE + k];
                 if (lesioned[j]) continue;
-                float zj = z[j];
+                float zj_prev = z_prev_buf[j];
+                float zd_c = (zj_prev - 0.70f * a_prev_buf[j]) - mean_zd_prev;
+                float g_ij = edge_gain_buf[i * K_EDGE + k];
                 float wij = W[i * K_EDGE + k];
-                elig[i * K_EDGE + k] = 0.85f * elig[i * K_EDGE + k] + 0.15f * ai * zj;
+                elig[i * K_EDGE + k] = 0.85f * elig[i * K_EDGE + k] + 0.15f * ai * zj_prev;
 
-                float dw_oja = ai * zj - ai * ai * wij;
-                float dw_bcm = bcm_term * zj;
-                float dw_pe = ei * zj;
+                float dw_oja = ai * zd_c - ai * ai * wij;
+                float dw_bcm = bcm_term * zd_c;
+                float dw_pe = ei * zd_c;
                 float dw_hom = -0.1f * wij + 0.2f * elig[i * K_EDGE + k] * m_bar[0];
+                float dw_pred = pe_p * zd_c * (0.4f + 0.6f * g_ij) - 0.03f * wij * ai;
+                float eff_eta_pred = (!sensory_active && poolg_mode == 1) ? (2.0f * theta.eta_pred) : theta.eta_pred;
 
-                float dw = pi[0] * dw_oja + pi[1] * dw_bcm + pi[2] * dw_pe + pi[3] * dw_hom;
-                W[i * K_EDGE + k] = clampf(wij + theta.eta_w * dw, -1.5f, 1.5f);
+                float dw_mix = pi[0] * dw_oja + pi[1] * dw_bcm + pi[2] * dw_pe + pi[3] * dw_hom;
+                W[i * K_EDGE + k] = clampf(wij + theta.eta_w * dw_mix + eff_eta_pred * dw_pred, -1.0f, 1.0f);
             }
 
-            h[i] = clampf(h[i] + theta.homeo_rate * (0.12f - a_slow[i]), -0.40f, 0.40f);
+            // Homeostatic synaptic scaling: balance both excitatory and inhibitory incoming weights per unit
+            float pos_sum = 0.0f, neg_sum = 0.0f;
+            for (int k = 0; k < K_EDGE; ++k) {
+                float w = W[i * K_EDGE + k];
+                if (w > 0.0f) pos_sum += w;
+                else neg_sum += -w;
+            }
+            if (pos_sum > 0.91f) {
+                float sc = 0.91f / pos_sum;
+                for (int k = 0; k < K_EDGE; ++k) {
+                    if (W[i * K_EDGE + k] > 0.0f) W[i * K_EDGE + k] *= sc;
+                }
+            }
+            if (neg_sum > 1.02f) {
+                float sc = 1.02f / neg_sum;
+                for (int k = 0; k < K_EDGE; ++k) {
+                    if (W[i * K_EDGE + k] < 0.0f) W[i * K_EDGE + k] *= sc;
+                }
+            }
+
+            h[i] = clampf(h[i] + theta.homeo_rate * (0.10f - a_slow[i]), -0.25f, 0.12f);
         }
     }
 };

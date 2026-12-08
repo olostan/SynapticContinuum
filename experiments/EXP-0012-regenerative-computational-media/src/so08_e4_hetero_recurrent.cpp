@@ -28,7 +28,7 @@ namespace {
 
 constexpr int DIN = 512;
 constexpr int KIN = 32;
-constexpr int KREC = 32;
+constexpr int KREC = 48;
 constexpr int DM = 4;
 constexpr int NCLASSES = 4;
 constexpr int NRULES = 4;
@@ -290,7 +290,7 @@ struct HeteroGenome {
     float eta_in = 0.08f;
     float eta_pe_in = 0.35f;
     float a_target = 0.08f;
-    float w_decay = 0.004f;
+    float w_decay = 0.0008f;
     float w_max = 1.25f;
 
     // Compact M_theta (4 rule logits <- 4 mod dims, diagonal + cross)
@@ -298,6 +298,18 @@ struct HeteroGenome {
     float m_gate_ctx_oja = 1.6f;
     float m_gate_nov_bcm = 1.4f;
     float m_gate_stab_homeo = 1.2f;
+
+    // Pure-distributed competition, 1-step predictive plasticity, & m_i routing
+    float eta_pred = 0.055f;
+    float inhib_strength = 0.85f;
+    float wta_frac = 0.125f;
+    float mod_route_gain = 1.45f;
+    float m_slow_self = 0.92f;
+    float rule_oja_bias = 0.40f;
+    float rule_bcm_bias = 0.10f;
+    float rule_pe_bias = 0.30f;
+    float rule_homeo_bias = -0.30f;
+    float rule_mod_scale = 1.25f;
 
     static std::vector<std::string> param_names() {
         return {
@@ -318,6 +330,10 @@ struct HeteroGenome {
         oss << ifs.rdbuf();
         std::string s = oss.str();
 
+        auto has_key = [&](const std::string& key) -> bool {
+            return s.find("\"" + key + "\"") != std::string::npos;
+        };
+
         auto parse_key = [&](const std::string& key, float& target) {
             std::string pat = "\"" + key + "\"";
             size_t pos = s.find(pat);
@@ -331,6 +347,13 @@ struct HeteroGenome {
             if (endp != s.c_str() + start && std::isfinite(val)) target = val;
         };
 
+        auto read_opt = [&](const std::string& key, float& out) -> bool {
+            if (!has_key(key)) return false;
+            parse_key(key, out);
+            return true;
+        };
+
+        // Native HeteroGenome keys
         parse_key("alpha_a", alpha_a);
         parse_key("alpha_r", alpha_r);
         parse_key("alpha_q", alpha_q);
@@ -359,6 +382,39 @@ struct HeteroGenome {
         parse_key("m_gate_ctx_oja", m_gate_ctx_oja);
         parse_key("m_gate_nov_bcm", m_gate_nov_bcm);
         parse_key("m_gate_stab_homeo", m_gate_stab_homeo);
+        parse_key("eta_pred", eta_pred);
+        parse_key("inhib_strength", inhib_strength);
+        parse_key("wta_frac", wta_frac);
+        parse_key("mod_route_gain", mod_route_gain);
+        parse_key("m_slow_self", m_slow_self);
+        parse_key("rule_oja_bias", rule_oja_bias);
+        parse_key("rule_bcm_bias", rule_bcm_bias);
+        parse_key("rule_pe_bias", rule_pe_bias);
+        parse_key("rule_homeo_bias", rule_homeo_bias);
+        parse_key("rule_mod_scale", rule_mod_scale);
+
+        // FLUID_PARAM_SPECS compatibility keys from so08_e4_evo_driver.py
+        float v = 0.0f;
+        if (read_opt("alpha_z", v)) alpha_q = v;
+        if (read_opt("alpha_m", v)) { lambda_pe = v; lambda_nov = v; lambda_stab = v; }
+        if (read_opt("alpha_mg", v)) m_ctx_diff = v;
+        if (read_opt("m_glob_couple", v)) m_slow_self = clampf(0.84f + 0.28f * v, 0.78f, 0.98f);
+        if (read_opt("eta_u", v)) eta_in = 0.25f * v;
+        if (read_opt("gamma_u_mod", v)) eta_pe_in = v;
+        if (read_opt("lambda_u_cap", v)) w_decay = 0.002f * v;
+        if (read_opt("alpha_c", v)) alpha_r = v;
+        if (read_opt("sigma_c", v)) inhib_strength = v;
+        if (read_opt("gamma_proto", v)) gamma_in = 0.65f + v;
+        if (read_opt("eta_rec", v)) eta_pred = 1.5f * v;
+        if (read_opt("w_rec_gain", v)) w_max = clampf(v, 0.35f, 2.5f);
+        if (read_opt("proto_route_gain", v)) wta_frac = clampf(0.08f + 0.08f * v, 0.06f, 0.28f);
+        if (read_opt("fb_act", v)) m_ctx_in = 0.45f * v;
+        if (read_opt("fb_pe", v)) kappa_pe = std::abs(v) + 0.5f;
+        if (read_opt("fb_lp", v)) m_ctx_self = clampf(0.82f + 0.08f * v, 0.65f, 0.98f);
+        if (read_opt("fb_nov", v)) kappa_nov = std::abs(v) + 0.5f;
+        if (read_opt("eta_w", v)) { eta_oja = 1.5f * v; eta_bcm = v; eta_reconsol = 3.5f * v; }
+        if (read_opt("homeo_rate", v)) eta_homeo = v;
+        if (read_opt("speak_thresh", v)) pe_reconsol_th = 0.30f * v;
         return true;
     }
 };
@@ -576,32 +632,76 @@ struct HeteroRecurrentNet {
             }
         }
 
-        std::vector<float> a_next(N, 0.0f);
-        std::vector<float> m_next(static_cast<size_t>(N) * DM, 0.0f);
+        std::vector<float> i_sens_raw(N, 0.0f);
+        std::vector<float> i_sens(N, 0.0f);
         float sum_pe = 0.0f;
+
+        if (sensory_active && x_in != nullptr) {
+            for (int i = 0; i < N; ++i) {
+                if (lesioned[i]) {
+                    e_local[i] = 0.0f;
+                    continue;
+                }
+                float s_raw = 0.0f;
+                float e_i = 0.0f;
+                const int* si = &s_idx[static_cast<size_t>(i) * KIN];
+                const float* wi = &w_in[static_cast<size_t>(i) * KIN];
+                for (int u = 0; u < KIN; ++u) {
+                    s_raw += wi[u] * (*x_in)[si[u]];
+                    e_i += wi[u] * e_sens[si[u]];
+                }
+                i_sens_raw[i] = s_raw;
+                e_local[i] = e_i;
+                sum_pe += std::abs(e_i);
+            }
+
+            // Sparse winner-take-most / divisive lateral inhibition on W_in * x(t)
+            std::vector<float> active_vals;
+            active_vals.reserve(N);
+            for (int i = 0; i < N; ++i) {
+                if (!lesioned[i]) active_vals.push_back(i_sens_raw[i]);
+            }
+            if (!active_vals.empty()) {
+                int k_wta = std::max(16, std::min(static_cast<int>(active_vals.size()) / 2,
+                                                  static_cast<int>(std::round(theta.wta_frac * N))));
+                size_t kth = active_vals.size() - static_cast<size_t>(k_wta);
+                std::nth_element(active_vals.begin(), active_vals.begin() + kth, active_vals.end());
+                float tau_wta = active_vals[kth];
+                double sum_top = 0.0;
+                int cnt_top = 0;
+                for (int i = 0; i < N; ++i) {
+                    if (!lesioned[i] && i_sens_raw[i] >= tau_wta) {
+                        sum_top += std::max(0.0f, i_sens_raw[i]);
+                        ++cnt_top;
+                    }
+                }
+                float mean_top = cnt_top > 0 ? static_cast<float>(sum_top / cnt_top) : 0.0f;
+                float denom = 1.0f + theta.inhib_strength * mean_top;
+                for (int i = 0; i < N; ++i) {
+                    if (lesioned[i]) continue;
+                    if (i_sens_raw[i] >= tau_wta) {
+                        i_sens[i] = (i_sens_raw[i] - 0.35f * std::max(0.0f, tau_wta)) / denom;
+                    } else {
+                        i_sens[i] = -0.15f * theta.inhib_strength * std::max(0.0f, tau_wta - i_sens_raw[i]) / denom;
+                    }
+                }
+            }
+        } else {
+            for (int i = 0; i < N; ++i) e_local[i] = 0.0f;
+        }
+
+        std::vector<float> a_next(N, 0.0f);
+        std::vector<float> a_hat(N, 0.0f);
+        std::vector<float> m_next(static_cast<size_t>(N) * DM, 0.0f);
 
         for (int i = 0; i < N; ++i) {
             if (lesioned[i]) {
                 a_next[i] = 0.0f;
-                e_local[i] = 0.0f;
                 continue;
             }
+            float e_i = e_local[i];
 
-            // Sensory drive + local prediction error
-            float i_sens = 0.0f;
-            float e_i = 0.0f;
-            const int* si = &s_idx[static_cast<size_t>(i) * KIN];
-            const float* wi = &w_in[static_cast<size_t>(i) * KIN];
-            if (sensory_active && x_in != nullptr) {
-                for (int u = 0; u < KIN; ++u) {
-                    i_sens += wi[u] * (*x_in)[si[u]];
-                    e_i += wi[u] * e_sens[si[u]];
-                }
-            }
-            e_local[i] = e_i;
-            sum_pe += std::abs(e_i);
-
-            // Recurrent drive + local neighbor averages
+            // Recurrent drive + multiplicative m_i routing + local neighbor averages
             float i_rec = 0.0f;
             float m_ctx_nbr = 0.0f;
             float a_nbr = 0.0f;
@@ -610,7 +710,14 @@ struct HeteroRecurrentNet {
                 const float* wr = &w_rec[static_cast<size_t>(i) * KREC];
                 for (int u = 0; u < KREC; ++u) {
                     int j = ri[u];
-                    i_rec += wr[u] * a[j];
+                    float m_gate_j = 1.0f;
+                    float m_drive_j = 0.0f;
+                    if (ablation != Ablation::NO_MOD_GATE) {
+                        float mj = m[static_cast<size_t>(j) * DM + 2];
+                        m_gate_j = clampf(1.0f + theta.mod_route_gain * mj, 0.10f, 3.5f);
+                        m_drive_j = 0.28f * theta.mod_route_gain * mj;
+                    }
+                    i_rec += wr[u] * (a[j] * m_gate_j + m_drive_j);
                     m_ctx_nbr += m[static_cast<size_t>(j) * DM + 2];
                     a_nbr += a[j];
                 }
@@ -618,19 +725,25 @@ struct HeteroRecurrentNet {
                 a_nbr /= static_cast<float>(KREC);
             }
 
+            float m_post_gain = 1.0f;
+            if (ablation != Ablation::NO_MOD_GATE) {
+                m_post_gain = clampf(1.0f + 0.5f * theta.mod_route_gain * m[static_cast<size_t>(i) * DM + 2], 0.20f, 3.0f);
+            }
+            a_hat[i] = std::tanh(theta.gamma_rec * i_rec * m_post_gain);
+
             float pre = (1.0f - theta.alpha_a) * a[i]
-                      + theta.gamma_rec * i_rec
-                      + theta.gamma_in * i_sens
+                      + theta.gamma_rec * i_rec * m_post_gain
+                      + theta.gamma_in * i_sens[i]
                       - theta.beta_r * r[i];
             a_next[i] = std::tanh(pre);
 
-            // Local neuromodulatory state m_i(t+1) in R^4
+            // Local neuromodulatory state m_i(t+1) in R^4 with slow self-sustaining persistence
             const size_t mb = static_cast<size_t>(i) * DM;
             m_next[mb + 0] = (1.0f - theta.lambda_pe) * m[mb + 0]
                            + theta.lambda_pe * std::tanh(std::abs(e_i) * theta.kappa_pe);
             m_next[mb + 1] = (1.0f - theta.lambda_nov) * m[mb + 1]
                            + theta.lambda_nov * std::tanh((a_next[i] * a_next[i] - r[i]) * theta.kappa_nov);
-            m_next[mb + 2] = std::tanh(theta.m_ctx_self * m[mb + 2]
+            m_next[mb + 2] = std::tanh(theta.m_slow_self * std::tanh(m[mb + 2])
                            + theta.m_ctx_in * a_next[i]
                            + theta.m_ctx_diff * m_ctx_nbr);
             m_next[mb + 3] = (1.0f - theta.lambda_stab) * m[mb + 3]
@@ -655,10 +768,10 @@ struct HeteroRecurrentNet {
                 const size_t mb = static_cast<size_t>(i) * DM;
                 int cls = i % NCLASSES;
                 std::array<float, NRULES> logits = {
-                    theta.m_gate_ctx_oja * m_next[mb + 2] + (cls == 0 ? 0.6f : 0.0f),
-                    theta.m_gate_nov_bcm * m_next[mb + 1] + (cls == 1 ? 0.6f : 0.0f),
-                    theta.m_gate_pe_recon * m_next[mb + 0] + (cls == 2 ? 0.6f : 0.0f),
-                    theta.m_gate_stab_homeo * m_next[mb + 3] + (cls == 3 ? 0.6f : 0.0f)
+                    theta.rule_oja_bias + theta.rule_mod_scale * theta.m_gate_ctx_oja * m_next[mb + 2] + (cls == 0 ? 0.6f : 0.0f),
+                    theta.rule_bcm_bias + theta.rule_mod_scale * theta.m_gate_nov_bcm * m_next[mb + 1] + (cls == 1 ? 0.6f : 0.0f),
+                    theta.rule_pe_bias + theta.rule_mod_scale * theta.m_gate_pe_recon * m_next[mb + 0] + (cls == 2 ? 0.6f : 0.0f),
+                    theta.rule_homeo_bias + theta.rule_mod_scale * theta.m_gate_stab_homeo * m_next[mb + 3] + (cls == 3 ? 0.6f : 0.0f)
                 };
                 float mx = *std::max_element(logits.begin(), logits.end());
                 float sum_e = 0.0f;
@@ -675,20 +788,23 @@ struct HeteroRecurrentNet {
 
             float ei = e_local[i];
             float pe_gate = (std::abs(ei) > theta.pe_reconsol_th) ? 1.0f : 0.0f;
+            float pred_err_i = ai - a_hat[i];
             const int* ri = &rec_idx[static_cast<size_t>(i) * KREC];
             float* wr = &w_rec[static_cast<size_t>(i) * KREC];
 
             for (int u = 0; u < KREC; ++u) {
                 int j = ri[u];
                 float w = wr[u];
-                float qj = q[j];
+                float qj = q[j]; // 1-step delayed eligibility z_j(t-1)
 
+                float d_pred = pred_err_i * qj;
                 float d_oja = ai * qj - (ai * ai) * w;
                 float d_bcm = ai * (ai - a2_ema[i]) * qj;
                 float d_rec = pe_gate * (-std::abs(ei) * std::abs(qj) * w + ei * qj);
                 float d_hom = (theta.a_target - a2_ema[i]) * w;
 
-                float dw = g[0] * theta.eta_oja * d_oja
+                float dw = theta.eta_pred * d_pred
+                         + g[0] * theta.eta_oja * d_oja
                          + g[1] * theta.eta_bcm * d_bcm
                          + g[2] * theta.eta_reconsol * d_rec
                          + g[3] * theta.eta_homeo * d_hom
@@ -696,14 +812,15 @@ struct HeteroRecurrentNet {
                 wr[u] = clampf(w + dw, -theta.w_max, theta.w_max);
             }
 
-            if (sensory_active && x_in != nullptr) {
+            if (sensory_active && x_in != nullptr && i_sens[i] > 0.0f) {
                 const int* si = &s_idx[static_cast<size_t>(i) * KIN];
                 float* wi = &w_in[static_cast<size_t>(i) * KIN];
+                float eta_eff = 0.25f * theta.eta_in;
                 for (int u = 0; u < KIN; ++u) {
                     int d = si[u];
                     float xd = (*x_in)[d];
                     float ed = e_sens[d];
-                    float dw = theta.eta_in * (ai * xd - (ai * ai) * wi[u] + theta.eta_pe_in * ai * ed);
+                    float dw = eta_eff * (ai * xd - (ai * ai) * wi[u] + theta.eta_pe_in * ai * ed);
                     wi[u] = clampf(wi[u] + dw, -1.5f, 1.5f);
                 }
             }
@@ -734,10 +851,12 @@ struct HeteroRecurrentNet {
 
     float hazard_score() const {
         double s = 0.0;
+        double e_sum = 0.0;
         for (int i = 0; i < N; ++i) {
             s += std::abs(m[static_cast<size_t>(i) * DM + 0]) + 0.5 * std::abs(a[i]);
+            e_sum += std::abs(e_local[i]);
         }
-        return static_cast<float>(s / N);
+        return static_cast<float>((s + 1.5 * e_sum) / N);
     }
 
     std::vector<float> extract_features64() const {
@@ -785,6 +904,7 @@ struct LifetimeMetrics {
     float disc_ret = 0.0f;
     float quiet_abst = 0.0f;
     float hazard_emit = 0.0f;
+    float shared_m_swap_flip = 0.0f;
     float max_w1_w2_cos = 0.0f;
     int finite = 1;
     int idle_sw = 0;
@@ -875,6 +995,31 @@ LifetimeMetrics evaluate_world(HeteroRecurrentNet& net, const SensoryWorld& w, u
         auto xhat_b = probe_cue(net, w.protos[ROLE_X], 4);
         met.disc_ctxB = cosine_sim(xhat_b, w.protos[ROLE_C2]) - cosine_sim(xhat_b, w.protos[ROLE_C1]);
         met.disc_ctx_min = std::min(met.disc_ctxA, met.disc_ctxB);
+
+        // Causal m_i swap test (zero-oracle): swap m between top vs bottom m[2] nodes under CTX_A
+        HeteroRecurrentNet n_orig = net;
+        for (int t = 0; t < 3; ++t) n_orig.step(&w.protos[ROLE_CTX_A], true, false, true);
+        std::vector<std::pair<float, int>> m_ord(n_orig.N);
+        for (int i = 0; i < n_orig.N; ++i) m_ord[i] = {n_orig.m[static_cast<size_t>(i) * DM + 2], i};
+        std::sort(m_ord.rbegin(), m_ord.rend());
+        HeteroRecurrentNet n_swap = n_orig;
+        int k_sw = std::max(8, n_orig.N / 16);
+        for (int k = 0; k < k_sw; ++k) {
+            int i0 = m_ord[k].second;
+            int i1 = m_ord[n_orig.N - 1 - k].second;
+            for (int d = 0; d < DM; ++d) {
+                std::swap(n_swap.m[static_cast<size_t>(i0) * DM + d],
+                          n_swap.m[static_cast<size_t>(i1) * DM + d]);
+            }
+        }
+        auto x_orig = probe_cue(n_orig, w.protos[ROLE_X], 4);
+        auto x_swap = probe_cue(n_swap, w.protos[ROLE_X], 4);
+        double diff2 = 0.0;
+        for (int d = 0; d < DIN; ++d) {
+            double df = static_cast<double>(x_orig[d]) - static_cast<double>(x_swap[d]);
+            diff2 += df * df;
+        }
+        met.shared_m_swap_flip = static_cast<float>(std::sqrt(diff2));
     }
 
     // Phase 4: Acquire A2->B2->C2, measure pre_shift_b1c1_disc, then shift B1->C1_NEW
@@ -957,10 +1102,45 @@ void write_metrics_json(std::ostream& os, const LifetimeMetrics& m) {
        << "\"disc_ret\":" << m.disc_ret << ","
        << "\"quiet_abst\":" << m.quiet_abst << ","
        << "\"hazard_emit\":" << m.hazard_emit << ","
+       << "\"shared_m_swap_flip\":" << m.shared_m_swap_flip << ","
        << "\"max_w1_w2_cos\":" << m.max_w1_w2_cos << ","
        << "\"finite\":" << m.finite << ","
        << "\"idle_sw\":" << m.idle_sw
        << "}";
+}
+
+LifetimeMetrics mean_metrics(const std::vector<LifetimeMetrics>& v) {
+    LifetimeMetrics out;
+    if (v.empty()) return out;
+    out.finite = 1;
+    out.idle_sw = 0;
+    for (const auto& m : v) {
+        out.disc_2hop += m.disc_2hop;
+        out.disc_ctxA += m.disc_ctxA;
+        out.disc_ctxB += m.disc_ctxB;
+        out.disc_ctx_min += m.disc_ctx_min;
+        out.pre_shift_b1c1_disc += m.pre_shift_b1c1_disc;
+        out.disc_rev += m.disc_rev;
+        out.disc_ret += m.disc_ret;
+        out.quiet_abst += m.quiet_abst;
+        out.hazard_emit += m.hazard_emit;
+        out.shared_m_swap_flip += m.shared_m_swap_flip;
+        out.max_w1_w2_cos = std::max(out.max_w1_w2_cos, m.max_w1_w2_cos);
+        if (!m.finite) out.finite = 0;
+        out.idle_sw += m.idle_sw;
+    }
+    float inv = 1.0f / static_cast<float>(v.size());
+    out.disc_2hop *= inv;
+    out.disc_ctxA *= inv;
+    out.disc_ctxB *= inv;
+    out.disc_ctx_min *= inv;
+    out.pre_shift_b1c1_disc *= inv;
+    out.disc_rev *= inv;
+    out.disc_ret *= inv;
+    out.quiet_abst *= inv;
+    out.hazard_emit *= inv;
+    out.shared_m_swap_flip *= inv;
+    return out;
 }
 
 std::string json_get_str(const std::string& line, const std::string& key, const std::string& def = "") {
@@ -1212,13 +1392,19 @@ int main(int argc, char** argv) {
              << "  \"commit_sha\": \"" << commit_sha << "\",\n";
 
     if (mode == "eval_withdrawal") {
-        json_out << "  \"roots\": [\n";
+        std::vector<LifetimeMetrics> w1_list, w2_pers_list, w2_fresh_list;
+        float max_cos_all = 0.0f;
+        int clip_loaded_all = 1;
+        std::ostringstream roots_arr;
+        roots_arr << "[\n";
         for (size_t ri = 0; ri < roots.size(); ++ri) {
             uint64_t r = roots[ri];
             SensoryWorld w1, w2;
             float max_cos = 0.0f;
             bool clip_ok = false;
             build_worlds(world, clip_bin, r, w1, w2, max_cos, clip_ok);
+            max_cos_all = std::max(max_cos_all, max_cos);
+            if (!clip_ok) clip_loaded_all = 0;
 
             // Persistent World 1 -> frozen theta -> World 2
             HeteroRecurrentNet net_pers;
@@ -1231,14 +1417,24 @@ int main(int argc, char** argv) {
             net_fresh.init(n_pa, genome, Ablation::INTACT, r + 2000);
             auto m_w2_fresh = evaluate_world(net_fresh, w2, r + 2000, max_cos);
 
-            if (ri) json_out << ",\n";
-            json_out << "    {\"root\":" << r << ",\"clip_loaded\":" << (clip_ok ? 1 : 0)
-                     << ",\"world1\":"; write_metrics_json(json_out, m_w1);
-            json_out << ",\"world2_persistent\":"; write_metrics_json(json_out, m_w2_pers);
-            json_out << ",\"world2_fresh\":"; write_metrics_json(json_out, m_w2_fresh);
-            json_out << "}";
+            w1_list.push_back(m_w1);
+            w2_pers_list.push_back(m_w2_pers);
+            w2_fresh_list.push_back(m_w2_fresh);
+
+            if (ri) roots_arr << ",\n";
+            roots_arr << "    {\"root\":" << r << ",\"clip_loaded\":" << (clip_ok ? 1 : 0)
+                      << ",\"world1\":"; write_metrics_json(roots_arr, m_w1);
+            roots_arr << ",\"world2_persistent\":"; write_metrics_json(roots_arr, m_w2_pers);
+            roots_arr << ",\"world2_fresh\":"; write_metrics_json(roots_arr, m_w2_fresh);
+            roots_arr << "}";
         }
-        json_out << "\n  ],\n";
+        roots_arr << "\n  ]";
+        json_out << "  \"clip_loaded\": " << clip_loaded_all << ",\n"
+                 << "  \"max_world1_world2_cosine\": " << std::fixed << std::setprecision(6) << max_cos_all << ",\n"
+                 << "  \"world1_intact\": "; write_metrics_json(json_out, mean_metrics(w1_list)); json_out << ",\n"
+                 << "  \"world2_withdrawal_persistent\": "; write_metrics_json(json_out, mean_metrics(w2_pers_list)); json_out << ",\n"
+                 << "  \"world2_withdrawal_fresh\": "; write_metrics_json(json_out, mean_metrics(w2_fresh_list)); json_out << ",\n"
+                 << "  \"roots\": " << roots_arr.str() << ",\n";
     } else {
         // eval_suite
         std::vector<Ablation> ablations;
@@ -1257,29 +1453,32 @@ int main(int argc, char** argv) {
             ablations.push_back(ab);
         }
 
-        json_out << "  \"ablations\": {\n";
+        float max_cos_all = 0.0f;
+        int clip_loaded_all = 1;
+        json_out << "  \"arms\": {\n";
         for (size_t ai = 0; ai < ablations.size(); ++ai) {
             Ablation ab = ablations[ai];
-            if (ai) json_out << ",\n";
-            json_out << "    \"" << ablation_name(ab) << "\": [\n";
+            std::vector<LifetimeMetrics> per_root;
             for (size_t ri = 0; ri < roots.size(); ++ri) {
                 uint64_t r = roots[ri];
                 SensoryWorld w1, w2;
                 float max_cos = 0.0f;
                 bool clip_ok = false;
                 build_worlds(world, clip_bin, r, w1, w2, max_cos, clip_ok);
+                max_cos_all = std::max(max_cos_all, max_cos);
+                if (!clip_ok) clip_loaded_all = 0;
 
                 HeteroRecurrentNet net;
                 net.init(n_pa, genome, ab, r);
-                auto m = evaluate_world(net, w1, r, max_cos);
-                if (ri) json_out << ",\n";
-                json_out << "      {\"root\":" << r << ",\"clip_loaded\":" << (clip_ok ? 1 : 0) << ",\"metrics\":";
-                write_metrics_json(json_out, m);
-                json_out << "}";
+                per_root.push_back(evaluate_world(net, w1, r, max_cos));
             }
-            json_out << "\n    ]";
+            if (ai) json_out << ",\n";
+            json_out << "    \"" << ablation_name(ab) << "\": ";
+            write_metrics_json(json_out, mean_metrics(per_root));
         }
-        json_out << "\n  },\n";
+        json_out << "\n  },\n"
+                 << "  \"clip_loaded\": " << clip_loaded_all << ",\n"
+                 << "  \"max_world1_world2_cosine\": " << std::fixed << std::setprecision(6) << max_cos_all << ",\n";
     }
 
     auto t_end = std::chrono::steady_clock::now();
