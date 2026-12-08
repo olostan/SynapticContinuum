@@ -1,25 +1,38 @@
-# EXP-0012 SO-09 Successor Handoff — Grown Rule Portfolio, Resolved Blockers & Next Scientific Frontiers
+# SO-09 Handoff — From Sensory Fluid Revision to End-to-End Sensory Composition, Live Speech & Real-Substrate Education
 
-- **Prepared From:** EXP-0012 SO-08 (`experiment/exp-0012-so08-grow-the-rules`, Prospective Freeze `ac66a397`, [SO08_REPORT.md](SO08_REPORT.md), [runs/so08_holdout/so08_tables_generated.md](runs/so08_holdout/so08_tables_generated.md))
-- **Purpose:** Technical and scientific handoff for SO-09. **Not a mandatory work-package list** — preserve competing lineages and advance practical autonomy.
-
----
-
-## 1. Retained SO-08 Grown Rule Portfolio (`configs/so08_frozen_genomes/`)
-
-1. **`theta_sym_cold_cmaes.json` (4k–16k Context & Retention Champion):** `108001..108008` `4k` CPU: `cutB=+0.2127` (`7.1× NO_IDLE`), `s2_a2c2=0.4279`, **both `endo_ctxA=+0.060 & endo_ctxB=+0.130` positive**, `tx=+0.6306`; `8k` CUDA: `cutB=+0.1358, a2c2=0.2898, ctxA=+0.068/ctxB=+0.117, f1=0.5947`; `16k` CUDA: `cutB=+0.1441, a2c2=0.3418`; Track 4 silent expression: `overall=0.5938, quiet_abst=1.000, FACTORED_LINEAR alert=0.7917`.
-2. **`theta_sym_hybrid_viable.json` (4k Consolidated Revision Champion):** `108001..108008` `4k` CPU: `cutB=+0.1662`, `pre=0.1416`, **`s2_rev=+0.1058`**, `s2_a2c2=0.1477`, `tx=+0.2164`, `hspk=0.596`, `f1=0.5265`.
-3. **`theta_diff_v2.json` (`N=256` Backpropamine Surrogate Zero-Grad Scale Champion):** Grown purely via outer AdamW/TBPTT gradients at `N=256`, transfers zero-gradient `64×` to `16k` RTX 4050 CUDA with **`cont_f1=0.6126`** (`3.76× hand_default`), `cutB=+0.0554`, `s2_rev=+0.0082`, and strongest Track 4 causal `PAIRED_SWAP both=0.3889` (`donor=0.6111`).
-4. **`theta_sym_homotopy_cmaes.json` (High-Quiet Revision Specialist):** `108001..108008` `4k` CPU `quiet=0.819, cutB=+0.157, s2_rev=+0.033`; `16k` CUDA `quiet=0.875, s2_rev=+0.097`.
-5. **Persistent Online SPSA-PBT (`so08_evo_driver.py --algo spsa_pbt`):** Beats unmodified disk-forked sibling on **`4/4` independent holdout roots (`108001..108004`, mean delta `+1.0270`)** with bit-exact disk checkpoint/resume (`0.0` diff).
+- **From:** EXP-0012 SO-08 (`experiment/exp-0012-so08-grow-the-rules`, PR `#61`, Epochs 1–4)
+- **Frozen Evidence Preserved:** Epoch 1–3 (`ac66a397`, `108001..108008`, 52 files) & Epoch 4 (`e67ef356`, `108101..108108`, 28 files)
+- **Living Seed Commons Updated:** [ideas/README.md](../../ideas/README.md) · Seed disposition log: [SO08_AGENDA_E4.md](SO08_AGENDA_E4.md)
 
 ---
 
-## 2. SO-09 Strategic Priorities
+## 1. What SO-08 Established (And What It Honestly Did Not)
 
-1. **Single-Genome Pareto Unification (Closing G2 Fully):** Use multi-objective NSGA-II / MOEA/D or constrained Pareto CMA-ES (initialized from the convex hull / crossover of `theta_sym_cold_cmaes` + `theta_sym_hybrid_viable` + `theta_sym_homotopy_cmaes`) to unify `s2_rev >= 0.05`, `s2_a2c2 >= 0.25`, `endo_ctxA & endo_ctxB >= 0.05` (`>=5/8` per-root `joint>0`), AND `routine_quiet >= 0.75` in **one single genome**, plus test constant-density vs constant-degree (`k_rec` scaling) at `8k–32k`.
-2. **True 4k C++ Per-Episode Adaptive Education (Closing G4):** Replace `FastSimContinuum` inside `so08_edu_world.py` with direct persistent 4k C++ stepping (`--mode edu_session` stdin/stdout JSONL server) and test hindsight-aware / meta-learned curricula that overcome Kravchenko & Cusack (2024) short-window progress-slope myopia.
-3. **Closing the L22 Qwen vs Linear Gap & Cued Live Async Autonomy (Closing G5 → S6):**
-   - Improve frozen `Qwen3-0.6B` L22 silent expression (`0.458–0.472` -> `>=0.70` matching `FACTORED_LINEAR 0.792`) via multi-token temporal prefix pooling & multi-layer (`L14+L22`) injection.
-   - Add live sensory cue injection + multi-session disk resume (`--load-ckpt` across sessions) to `so08_live_async_qwen.py` so the continuum runs continuously across mixed sensory/silent episodes, autonomously initiating speech on hazards and abstaining in routine silence (`G5 -> G6`).
-4. **Simultaneous Multimodal Perception (`S3`):** Attach real frozen `CLIP-vision + CLIP-text + audio log-mel` simultaneously to `SO08_EvoContinuum` and test cross-modal recombination with grown rules.
+1. **Established (Sealed `108001..108008` & `108101..108108`):**
+   - **Rule growth works in structured-ensemble labs (`ac66a397`):** 7 lineages converged on 4 regulatory laws, bit-exact CPU resume (`0.0` diff), CUDA `memcheck: 0 errors`, `64×` zero-shot cross-scale transfer (`N=256 -> 16k` `f1=0.6126`), and `4/4` persistent SPSA-PBT wins (`+1.027`).
+   - **Localized fluid organization beats global & non-region competitors on 100% continuous frozen CLIP (`e67ef356`):** `SO08_FluidField` (`disc_rev = +0.2433` at `N=512`, `+0.1913` at `N=1024`, `quiet = 1.000`, `hazard = 1.000`) beat `GLOBAL_MOD_D (+0.0455)`, capacity-matched `GLOBAL_MOD_MATCHED (+0.1488)`, `NO_FEEDBACK_M (+0.0355)`, `HARD_PARTITION (+0.0416)`, `FIXED_PROTO (+0.0296)`, `NO_PROTO (+0.1242, quiet 0.000)`, and competing ZERO-region `SO08_HeteroRecurrent (-0.0020)`.
+   - **True optimizer-withdrawal transfer to unseen CLIP World 2 (`e67ef356`):** Withdrawn `SO08_FluidField` retained `disc_rev = +0.2247` (persistent) / `+0.2233` (fresh), outperforming unmodified default (`-0.0462 / +0.0052`) and a withdrawn PyTorch GRU (`+0.0793`, whose `2hop/ctx` collapsed from `+0.276/+0.870` to `-0.105/-0.018`).
+   - **Causal parameter-group attribution (`e67ef356`):** `REVERT_RECEPTIVE_REC (-0.2508)`, `REVERT_RADIAL_PROTOS (-0.1566)`, and `REVERT_FLUID_REGIONS (-0.0798)` are individually causally necessary; `regional_mod`, `plasticity_rules`, and `timescales_gate` did not individually degrade composite on single-group reversion.
+   - **Real persistent C++ IPC + saved `.pt` frozen `Qwen3-0.6B` L22 runtime (`e67ef356`):** Verified `qwen_invoked_quiet=0`, `idle_sw=0`, and `225.2` concurrent C++ ticks during generation.
+
+2. **Honest Open Gaps Inherited by SO-09:**
+   - **Sensory-driven 2-hop composition & dual-context bifurcation (G2/G3):** Still negative under 100% continuous frozen CLIP (`disc_2hop = -0.0106`, `disc_ctx_min = -0.1247`), whereas `GATED_RECURRENT_W1` gets `+0.2755 / +0.8702` on World 1.
+   - **Silent-window replay causality (G2):** `ELAPSED_PASSIVE` and `FREEZE_PLAST_SILENT` stayed within `0.014` of `INTACT` on `fluid_clip_cmaes`.
+   - **Live async linguistic expression alert accuracy (G5):** All 3 sealed v2 live runs (`108105..108108`) scored `alert_exact_acc = 0.000` (`poolg_mode == "Rest"` suppressed firing despite `p_speak` separating alerts `0.57–1.00` from quiet `0.014`, and weak sensory state separation on `fluid_default` caused degenerate decoding).
+   - **Real-substrate adaptive education (G4):** Deferred from Epoch 4 (`I06`); surrogate TSCL vs shuffled was null in E1–E3.
+
+---
+
+## 2. Seed Disposition Carried Forward (`I01..I13`)
+
+- **Selected & Advance in SO-09:** `I01` (regional modulation routing for dual-context bifurcation), `I02` (overlapping fluid regions + split/merge for 2-hop sensory chaining), `I03` (drifting radial prototypes + fast/slow trace separation), `I05` (co-evolving local rule *functions*, not just scalar coefficients, with World 2 withdrawal), `I07` (decoupling C++ `poolg_mode` from L22 `p_speak` + richer sensory cue states for live async `Qwen3-0.6B`), `I08` (simultaneous multimodal audio+vision+text continuous ports).
+- **Retained as Competing Alternatives / Deferred:** `I06` (real-substrate adaptive education with LLM-generated experiences & withdrawal), `I09` (learned sparse receptive rewiring), `I10` (multiscale history-sensitive diversity), `I11` (same-layer trajectory inheritance), `I12` (self-initiated exploration/play/rest), `I13` (evolving heterogeneous local plasticity programs with mutation/copying).
+
+---
+
+## 3. Concrete SO-09 Starting Priorities
+
+1. **Unlock Positive `disc_2hop` & `disc_ctx_min` on 100% Continuous CLIP (ZERO `set_ens`):** Diagnose why `SO08_FluidField` excels at online revision (`+0.243`) yet fails 2-hop chaining and dual-context bifurcation on continuous CLIP; test multi-step eligibility traces, region-level context attractors, and fast/slow dual-weight prototypes, always pitted against `GATED_RECURRENT` and `COMPOSING_GRAPH_MEMORY`.
+2. **Close the Live Async Speech Loop (`I07`):** Decouple `live_server` firing from `"Rest"` mode collapse (use continuous `a_norm` / `m_norm` + learned L22 `p_speak` gate) and verify `same_cue_diff_consequence` (`X_C1` vs `X_C2`, `B1_C1` vs `B1_C1NEW`) beats `FACTORED_LINEAR`, `SHUFFLED_STATE`, and `DECODER_ONLY` on untouched `109xxx` roots.
+3. **Real-Substrate Adaptive Education (`I06`):** Move education off 64-d `FastSimContinuum` onto live `SO08_FluidField` (or its SO-09 successor) with LLM-generated reproducible episodes and strict teacher-withdrawal tests.
+4. **Reserve Fresh Root IDs:** `19001..19099` (SO-09 discovery) and `109001..109008` (SO-09 untouched sealed holdout).

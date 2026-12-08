@@ -1,13 +1,18 @@
-campaign: EXP-0012 SO-08
-generated_utc: 2026-12-08T01:49:10Z
+campaign: EXP-0012 SO-08 (Epochs 1-4)
+generated_utc: 2026-12-08T03:49:29Z
 base_main_sha: 19ce9f21a56e375a5e363db7ba01670730511d28
-head_sha: ac66a397d1a58810d59c6d46f7aa50c208bea1bd
+e1_e3_freeze_sha: ac66a397d1a58810d59c6d46f7aa50c208bea1bd
+e4_freeze_sha: e67ef3569544f2c0091cf7bbd0aa054830605101
 frozen_so01_to_so07_touched: 0
+frozen_e1_e3_holdout_touched: 0
 oversized_so08_runs_files: 0
 artifacts:
   - path: SO08_AGENDA.md
     bytes: 7711
     sha256: ff80481fc6cb075bb95809912c62400e1088857d8f7b69d0f16a38a147568138
+  - path: SO08_AGENDA_E4.md
+    bytes: 6352
+    sha256: 644730e9150db94f0898f42d513f103b2d876ecc5f853ed06519fa16d2ef36d9
   - path: SO08_HANDOFF.md
     bytes: 5071
     sha256: 75b82f99ff6593f52e75a736de89abf42bf813031fd4ac54ff0b762ecc8c6d44
@@ -15,14 +20,59 @@ artifacts:
     bytes: 14773
     sha256: 4413e50c17e5fe995cd532a7e1d3b10d49010ed32b3b2e6907c36c4f9169b1d4
   - path: SO08_REPORT.md
-    bytes: 13079
-    sha256: 32f3589ffdef972adf6d2dd98b816c4dcad9997cc5d5c1dab792789976c08af6
+    bytes: 19448
+    sha256: e478b61c6fb1e75f84012caa49beb250b4eda55872b4988f6527fd2eba03337c
   - path: SO08_SPEC_E3_HOLDOUT_RULES.md
     bytes: 3423
     sha256: 4c86be2389093a52ac4abf2fc183feba022524cc19830a1d57ddfd28fb2d9504
   - path: SO08_SPEC_E3_HOLDOUT_SCALE_EDU_EXPRESS.md
     bytes: 3890
     sha256: c540fd61172066797658776a2f44f767385ea47c2e693cb60721850d1c35c647
+  - path: SO08_SPEC_E4_SENSORY_FLUID_LIVE.md
+    bytes: 8203
+    sha256: a7b6c5657af579086a931feee100a24c4786ae95a27b17e178d96d41af7a0682
+  - path: SO09_HANDOFF.md
+    bytes: 5282
+    sha256: 341bab41557ef3192de8355a85e6f797ff0ac256729a5d2a31379ab6d04c171d
+  - path: configs/so08_frozen_genomes/theta_diff_v2.json
+    bytes: 682
+    sha256: 0d85bede6faabe3d69c0bdf14ed8fee3db63f157f06aec5022e4833336320d29
+  - path: configs/so08_frozen_genomes/theta_sym_cold_cmaes.json
+    bytes: 669
+    sha256: bdc82f183df017996123e8236d70c9c3e9b24335796dffd0b83cf20ce81ef0b8
+  - path: configs/so08_frozen_genomes/theta_sym_homotopy_cmaes.json
+    bytes: 676
+    sha256: a86d58999af9b2072947721359dde8588301d4bf63587a3b300a210384cecaa5
+  - path: configs/so08_frozen_genomes/theta_sym_hybrid_cmaes.json
+    bytes: 635
+    sha256: 774a7b3eb8c703d7e66afdce8f7559545aa7f9607a4fb9bf7820c137543943e6
+  - path: configs/so08_frozen_genomes/theta_sym_hybrid_viable.json
+    bytes: 645
+    sha256: 3efa37553c3b63ccd549a4fa66cae57eed5f5e4af24b0b6463db957b55ef7007
+  - path: configs/so08_frozen_genomes/theta_sym_mapelites.json
+    bytes: 677
+    sha256: f063024d21195d1fe52e9bea06c83624bf8bb7dd63f31a572778ed0970040c88
+  - path: configs/so08_frozen_genomes/theta_sym_spsa_pbt.json
+    bytes: 663
+    sha256: 330a352adeb99bc4f92d4732e681cc63e71449f93349ab05caa41c7b91d0c09d
+  - path: configs/so08_e4_frozen_genomes/fluid_cmaes_clip_theta.json
+    bytes: 1012
+    sha256: 0f597a5f1dca78e40577c3b54bc6a0b045fa1e452a30bae0e48dcaf30cef6ea6
+  - path: configs/so08_e4_frozen_genomes/fluid_cmaes_synth_theta.json
+    bytes: 970
+    sha256: bf2ce0099660b5f57fa170e88e6bec746c9a31866d507bc4fd845bb24d743745
+  - path: configs/so08_e4_frozen_genomes/fluid_spsa_clip_theta.json
+    bytes: 952
+    sha256: a48e5331dafb5533d361eb75736a887af2e74399d153d882d71b58b6df61891d
+  - path: configs/so08_e4_frozen_genomes/hetero_cmaes_clip_theta.json
+    bytes: 976
+    sha256: 97050fb935882a31ce49fab13291b1ec07ea236c9af92cf26fc331e6b51abd13
+  - path: configs/so08_e4_frozen_genomes/hetero_cmaes_synth_theta.json
+    bytes: 972
+    sha256: 45cbca74393b7aa8eaa592f40bd821c8eb2a100fffcd092558be3222266baaf1
+  - path: configs/so08_e4_frozen_genomes/hetero_spsa_clip_theta.json
+    bytes: 1003
+    sha256: e92495a40579ab7a27b30e674c3d1eb709dae542c8e060a11f900033cb1722ff
   - path: runs/so08_holdout/so08_holdout_cuda_16k_hand_default.json
     bytes: 15755
     sha256: 22bbf39f7eceb2e6bd770146a1cfd94d4a507a52b427572cdd371c09a23b4424
@@ -179,39 +229,93 @@ artifacts:
   - path: runs/so08_holdout/so08_tables_generated.md
     bytes: 21946
     sha256: 3f8134973c8b8b588c81f25ef0fc3976ef80eef7c75b454069be2a91f6205e4e
-  - path: so08_analyze.py
-    bytes: 58804
-    sha256: 0a9f725f5025ee1ab64fefd2c6ef7e3a56c7140ca8cac6760e2a70cca42c7c98
-  - path: so08_lease.py
-    bytes: 12562
-    sha256: af6b29d93edbd1e746e7f2a1a97dcb75824730a417b0cd15aa7543c88cfc7984
-  - path: so08_node_telemetry.py
-    bytes: 6338
-    sha256: 2621e9c3d27b4bd957b973c669cb7f4285a638fc7093c974669082a0b0b3e9f3
-  - path: so08_remote_runner.py
-    bytes: 25365
-    sha256: 89488ca5b290ed76996e38dca63af7640cf9858717fbdd9626cf2bec83c00456
-  - path: so08_watchdog.py
-    bytes: 13176
-    sha256: d062caf25066c08043f7eacfa49d9bbaf69a6b8130dea62de136d8c3a735a25a
-  - path: src/so08_cuda_evo_continuum.cu
-    bytes: 99092
-    sha256: a0a9691c37920c56636fca3b232ae5d32317f1fdcf4f26ef1abae236e30fb114
-  - path: src/so08_diff_surrogate.py
-    bytes: 30462
-    sha256: 80b6d49cbabb5114fbdadf9e665e88f740e7b9918f1113e82f29fcf4f7796df6
-  - path: src/so08_edu_world.py
-    bytes: 52588
-    sha256: f61605dde4d2b53dc2a1bb1b3d077f0dda2540489bc615476cd046922df2b6be
-  - path: src/so08_evo_continuum.cpp
-    bytes: 73988
-    sha256: 4c5176a93579cfca2d33b8d00c8c319bb02f112a2c0b00aec73e1b6bb2e1d764
-  - path: src/so08_evo_driver.py
-    bytes: 23857
-    sha256: b2ea6f9d59e05dae8501d3c7710742292e302b08bf89218aae6761c2e9a18f1b
-  - path: src/so08_live_async_qwen.py
-    bytes: 18554
-    sha256: 68b4e5b0b4747fbf00a80ea55eab78dc0ada3d9f2c1d4bc61fc17fe6a38cbf70
-  - path: src/so08_silent_express.py
-    bytes: 34065
-    sha256: 5f636652f412fdc01dca6eb640e7f5176af8815ee135a22b38ae9f35c554eac6
+  - path: runs/so08_e4_holdout/baselines_clip_holdout.json
+    bytes: 19723
+    sha256: 53ac759737ff6d5b590873f65b43d805c8fc0569db4a5b1b840c9b9a89d29ce6
+  - path: runs/so08_e4_holdout/fluid_clip_cmaes.json
+    bytes: 3447
+    sha256: 7c414b988161a18c57cb7274c2489f1f54bad775090c34ad2a558ae8ef890439
+  - path: runs/so08_e4_holdout/fluid_clip_default.json
+    bytes: 3451
+    sha256: 197af250a3d101ffbf3b063877742946eedbb05fc2c8ab1f3b66649eb80fd087
+  - path: runs/so08_e4_holdout/fluid_clip_n1024_cmaes.json
+    bytes: 3447
+    sha256: d4110916a7790e0523017aa6920a87eef78759389deacef7aa53231f480bdba1
+  - path: runs/so08_e4_holdout/fluid_clip_n1024_default.json
+    bytes: 3455
+    sha256: 76cdadad764c5ad590161200c01d254bc03f6567f9469fd7e72931338922e8ee
+  - path: runs/so08_e4_holdout/fluid_clip_spsa.json
+    bytes: 3449
+    sha256: abe072639ec9422c3c363c82c5f55d59f13cdf29dbd996f981b16ca2766136de
+  - path: runs/so08_e4_holdout/fluid_clip_synth_xfer.json
+    bytes: 3435
+    sha256: ae468a412bccd7933c3b997ec19c6caff1ea97f3c1f56fcf22622a6048ba1fff
+  - path: runs/so08_e4_holdout/fluid_param_ablation_cmaes.json
+    bytes: 4950
+    sha256: a4ce85c2714c4be75a8483aadb5d269160c34fc805805bd6872a78dde65b1833
+  - path: runs/so08_e4_holdout/fluid_synth_cmaes.json
+    bytes: 3434
+    sha256: 0123b176a23070131d5844d37332bb3d4f851383ae6c3c7733875af0ac966e15
+  - path: runs/so08_e4_holdout/fluid_synth_default.json
+    bytes: 3447
+    sha256: 03294987d04e9d1af335541da6dfca1b76790914791feda9436796c346c0f419
+  - path: runs/so08_e4_holdout/fluid_withdrawal_cmaes.json
+    bytes: 1200
+    sha256: d0bac3830a9a455fa42c0f2651c0cd5cc56598015675fc8e4b5f628524bcf55c
+  - path: runs/so08_e4_holdout/fluid_withdrawal_default.json
+    bytes: 1201
+    sha256: ab747db238d9eeee270d76b97ef31d05eb3e5c228844a27515176b99a367a9e0
+  - path: runs/so08_e4_holdout/fluid_withdrawal_spsa.json
+    bytes: 1200
+    sha256: 2cfb8eb95a7c98e91da57f89d133b680e7316db57151c100362045696036ce9b
+  - path: runs/so08_e4_holdout/hetero_clip_cmaes.json
+    bytes: 2729
+    sha256: 024d77805e621dd459f4da1e0399e05ff5d7c6f698c549f3d025d785944a142b
+  - path: runs/so08_e4_holdout/hetero_clip_default.json
+    bytes: 2729
+    sha256: c774e09954c8ec1b5646fe2e761d8a94efee69463bef82d78235ec960cd13436
+  - path: runs/so08_e4_holdout/hetero_clip_n1024_cmaes.json
+    bytes: 2731
+    sha256: afbd4f56497e78d146d184b3a25d31e1a027a06bf00d7eadf815f2f9ab3fc09b
+  - path: runs/so08_e4_holdout/hetero_clip_n1024_default.json
+    bytes: 2730
+    sha256: db6afa3d73a6dfd74b4d7e09bc8f03ef9cddd295d19e88c2daa3f7aa920d20e7
+  - path: runs/so08_e4_holdout/hetero_clip_spsa.json
+    bytes: 2729
+    sha256: 89fef40b972d0abaf9fb14846f10be90f729d0ecf9c8c6fc55358a9404449df7
+  - path: runs/so08_e4_holdout/hetero_clip_synth_xfer.json
+    bytes: 2729
+    sha256: 9a49421305d9bba0e784749e27123286b4022c795eb5babe9055a50648b84113
+  - path: runs/so08_e4_holdout/hetero_param_ablation_cmaes.json
+    bytes: 4824
+    sha256: 22280c47db4afe60a9e3e81d85cbd089891d2181a1eaa03d21969b9ba2debd45
+  - path: runs/so08_e4_holdout/hetero_synth_cmaes.json
+    bytes: 2721
+    sha256: 34945b5f8fd049ca141819ee5db0da758367a641f84b9a5c3b2cc8e06a99b22c
+  - path: runs/so08_e4_holdout/hetero_synth_default.json
+    bytes: 2717
+    sha256: c33687a68e683edc2d811913805da02289777585e92562f7efdab11ee34a1b52
+  - path: runs/so08_e4_holdout/hetero_withdrawal_cmaes.json
+    bytes: 8768
+    sha256: 600864e1f8a3dbadfd1b1cca88626b74eb2f71533223e453a332e7b387c3b041
+  - path: runs/so08_e4_holdout/hetero_withdrawal_default.json
+    bytes: 8749
+    sha256: dabd8e363009f8f931a611d2dbfb6d78b642c17377b1653bbe2788f727df10d7
+  - path: runs/so08_e4_holdout/hetero_withdrawal_spsa.json
+    bytes: 8771
+    sha256: 193ead82d3c9c6e132d503d0fcc7b9d9159ef4383f3a7787615925d27e2229fd
+  - path: runs/so08_e4_holdout/live_express_fluid_cmaes.json
+    bytes: 7194
+    sha256: a15b3104ed71e7f6d96dd83cb85ed2f727933a5d2d7dc0d60cf33cbbc7eab634
+  - path: runs/so08_e4_holdout/live_express_fluid_default.json
+    bytes: 7252
+    sha256: 0562c7d66ebc277e4b2e9e38023702295f82a36b6508fdf1a31d1226b112e16b
+  - path: runs/so08_e4_holdout/live_express_hetero_cmaes.json
+    bytes: 7220
+    sha256: c07b0d170fa61858e9a37cb5c45d95167878634e771c185433a6f91e61ffd0c6
+  - path: runs/so08_e4_holdout/so08_e4_audit_summary.json
+    bytes: 239
+    sha256: 25d2bd45d1a1c19e2100403ad18aee632d7e323a0765bee660dbe63bde9cbbea
+  - path: runs/so08_e4_holdout/so08_e4_tables_generated.md
+    bytes: 24992
+    sha256: 7005eeb1c3394ae26c4f9c555a168eebf6e6a72021733dadc286b148c893e042

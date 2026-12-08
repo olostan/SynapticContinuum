@@ -1,0 +1,20 @@
+{
+  "substrate": "SO08_HeteroRecurrent",
+  "mode": "eval_suite",
+  "world": "clip",
+  "n_pa": 512,
+  "commit_sha": "e67ef3569544f2c0091cf7bbd0aa054830605101",
+  "arms": {
+    "INTACT": {"disc_2hop":-0.018053,"disc_ctxA":-0.009598,"disc_ctxB":0.006855,"disc_ctx_min":-0.043275,"pre_shift_b1c1_disc":0.352052,"disc_rev":-0.143925,"disc_ret":-0.109751,"quiet_abst":1.000000,"hazard_emit":0.000000,"shared_m_swap_flip":0.025833,"max_w1_w2_cos":0.271618,"finite":1,"idle_sw":0},
+    "HOMO_RULE": {"disc_2hop":-0.018896,"disc_ctxA":0.007588,"disc_ctxB":-0.018395,"disc_ctx_min":-0.052935,"pre_shift_b1c1_disc":0.004414,"disc_rev":0.052032,"disc_ret":-0.042927,"quiet_abst":1.000000,"hazard_emit":0.000000,"shared_m_swap_flip":0.225775,"max_w1_w2_cos":0.271618,"finite":1,"idle_sw":0},
+    "STATIC_GEOM": {"disc_2hop":-0.013202,"disc_ctxA":-0.038198,"disc_ctxB":0.035439,"disc_ctx_min":-0.056428,"pre_shift_b1c1_disc":0.345445,"disc_rev":-0.130030,"disc_ret":-0.122415,"quiet_abst":1.000000,"hazard_emit":0.000000,"shared_m_swap_flip":0.024980,"max_w1_w2_cos":0.271618,"finite":1,"idle_sw":0},
+    "SHUFFLED_GEOM": {"disc_2hop":-0.008620,"disc_ctxA":-0.019478,"disc_ctxB":0.020638,"disc_ctx_min":-0.035050,"pre_shift_b1c1_disc":0.351500,"disc_rev":-0.120034,"disc_ret":-0.120263,"quiet_abst":1.000000,"hazard_emit":0.000000,"shared_m_swap_flip":0.016178,"max_w1_w2_cos":0.271618,"finite":1,"idle_sw":0},
+    "NO_MOD_GATE": {"disc_2hop":-0.065128,"disc_ctxA":-0.033457,"disc_ctxB":0.033395,"disc_ctx_min":-0.055664,"pre_shift_b1c1_disc":0.178247,"disc_rev":-0.103114,"disc_ret":-0.102561,"quiet_abst":1.000000,"hazard_emit":0.000000,"shared_m_swap_flip":0.000000,"max_w1_w2_cos":0.271618,"finite":1,"idle_sw":0},
+    "ELAPSED_PASSIVE": {"disc_2hop":-0.109224,"disc_ctxA":-0.024716,"disc_ctxB":0.023949,"disc_ctx_min":-0.055444,"pre_shift_b1c1_disc":0.309583,"disc_rev":-0.100580,"disc_ret":-0.098401,"quiet_abst":1.000000,"hazard_emit":0.000000,"shared_m_swap_flip":0.020127,"max_w1_w2_cos":0.271618,"finite":1,"idle_sw":0},
+    "FREEZE_PLAST_SILENT": {"disc_2hop":-0.020324,"disc_ctxA":-0.044190,"disc_ctxB":0.044187,"disc_ctx_min":-0.044190,"pre_shift_b1c1_disc":0.362976,"disc_rev":-0.144247,"disc_ret":-0.128050,"quiet_abst":1.000000,"hazard_emit":0.000000,"shared_m_swap_flip":0.019546,"max_w1_w2_cos":0.271618,"finite":1,"idle_sw":0},
+    "B_LESION": {"disc_2hop":-0.041884,"disc_ctxA":-0.061284,"disc_ctxB":0.056046,"disc_ctx_min":-0.072685,"pre_shift_b1c1_disc":0.269019,"disc_rev":-0.032886,"disc_ret":-0.099380,"quiet_abst":1.000000,"hazard_emit":0.000000,"shared_m_swap_flip":0.003939,"max_w1_w2_cos":0.271618,"finite":1,"idle_sw":0}
+  },
+  "clip_loaded": 1,
+  "max_world1_world2_cosine": 0.271618,
+  "elapsed_ms": 11850.32
+}

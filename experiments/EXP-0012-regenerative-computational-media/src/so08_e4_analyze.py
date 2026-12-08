@@ -93,8 +93,9 @@ def main() -> None:
         for rkey in ("roots", "train_roots", "test_roots"):
             if rkey in data and isinstance(data[rkey], list):
                 for r in data[rkey]:
-                    if int(r) not in ALLOWED_ROOTS:
-                        errors.append(f"{name}: disallowed root {r} in {rkey}")
+                    rv = int(r["root"]) if isinstance(r, dict) and "root" in r else int(r)
+                    if rv not in ALLOWED_ROOTS:
+                        errors.append(f"{name}: disallowed root {rv} in {rkey}")
 
         # Check idle_sw & finite in arms if present
         if "arms" in data and isinstance(data["arms"], dict):
@@ -166,7 +167,11 @@ def main() -> None:
         for fname in sorted(base_files):
             d = loaded[fname]
             for bname, bval in d["baselines"].items():
-                m = bval.get("mean", bval) if isinstance(bval, dict) else {}
+                if isinstance(bval, list) and bval and isinstance(bval[0], dict) and "metrics" in bval[0]:
+                    mkeys = ("disc_2hop", "disc_ctx_min", "pre_shift_b1c1_disc", "disc_rev", "disc_ret", "quiet_abst", "hazard_emit")
+                    m = {mk: sum(float(r["metrics"].get(mk, 0.0)) for r in bval) / len(bval) for mk in mkeys}
+                else:
+                    m = bval.get("mean", bval) if isinstance(bval, dict) else {}
                 md_lines.append(
                     f"| `{fname}` | `{bname}` | {fmt(m.get('disc_2hop'))} | {fmt(m.get('disc_ctx_min'))} | "
                     f"{fmt(m.get('pre_shift_b1c1_disc'))} | {fmt(m.get('disc_rev'))} | {fmt(m.get('disc_ret'))} | "
