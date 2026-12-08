@@ -1,0 +1,340 @@
+{
+  "experiment": "SO-10 Epoch 32: Online Local DG Context Whitening",
+  "seed_start": 113201,
+  "n_roots": 8,
+  "n_ctx": 16,
+  "n_cues_per_ctx": 6,
+  "part1_correlation_sweep": {
+    "arms": {
+      "CEF_DG_WHITENED_META": {
+        "by_rho": {
+          "0.00": {
+            "pure_seq_retention_mean": 0.962240, "pure_seq_retention_sd": 0.023582,
+            "early_context_ret_mean": 0.947917, "early_context_ret_sd": 0.043129,
+            "ctx_orthog_mean": 0.930868, "ctx_orthog_sd": 0.002704,
+            "dead_neuron_frac_mean": 0.146667, "dead_neuron_frac_sd": 0.006806,
+            "whitened_ctx_cos_mean": -0.001255, "whitened_ctx_cos_sd": 0.001689,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.979167,"early_context_ret":1.000000,"ctx_orthog":0.929933,"dead_neuron_frac":0.148926,"whitened_ctx_cos":-0.000793,"fin":true},{"seed":113202,"pure_seq_retention":0.937500,"early_context_ret":0.958333,"ctx_orthog":0.930404,"dead_neuron_frac":0.136230,"whitened_ctx_cos":-0.001073,"fin":true},{"seed":113203,"pure_seq_retention":0.927083,"early_context_ret":0.875000,"ctx_orthog":0.930239,"dead_neuron_frac":0.156738,"whitened_ctx_cos":-0.000901,"fin":true},{"seed":113204,"pure_seq_retention":0.947917,"early_context_ret":0.916667,"ctx_orthog":0.934940,"dead_neuron_frac":0.143555,"whitened_ctx_cos":-0.001620,"fin":true},{"seed":113205,"pure_seq_retention":0.958333,"early_context_ret":0.916667,"ctx_orthog":0.928636,"dead_neuron_frac":0.145508,"whitened_ctx_cos":-0.003837,"fin":true},{"seed":113206,"pure_seq_retention":0.968750,"early_context_ret":0.958333,"ctx_orthog":0.931110,"dead_neuron_frac":0.142090,"whitened_ctx_cos":0.002131,"fin":true},{"seed":113207,"pure_seq_retention":0.989583,"early_context_ret":1.000000,"ctx_orthog":0.927095,"dead_neuron_frac":0.155273,"whitened_ctx_cos":-0.001582,"fin":true},{"seed":113208,"pure_seq_retention":0.989583,"early_context_ret":0.958333,"ctx_orthog":0.934587,"dead_neuron_frac":0.145020,"whitened_ctx_cos":-0.002367,"fin":true}]
+          },
+          "0.40": {
+            "pure_seq_retention_mean": 0.914062, "pure_seq_retention_sd": 0.022097,
+            "early_context_ret_mean": 0.895833, "early_context_ret_sd": 0.086258,
+            "ctx_orthog_mean": 0.928139, "ctx_orthog_sd": 0.001979,
+            "dead_neuron_frac_mean": 0.125916, "dead_neuron_frac_sd": 0.003082,
+            "whitened_ctx_cos_mean": 0.004426, "whitened_ctx_cos_sd": 0.002995,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.937500,"early_context_ret":0.958333,"ctx_orthog":0.928043,"dead_neuron_frac":0.122070,"whitened_ctx_cos":0.004453,"fin":true},{"seed":113202,"pure_seq_retention":0.895833,"early_context_ret":0.958333,"ctx_orthog":0.928125,"dead_neuron_frac":0.122070,"whitened_ctx_cos":0.002425,"fin":true},{"seed":113203,"pure_seq_retention":0.947917,"early_context_ret":0.916667,"ctx_orthog":0.925135,"dead_neuron_frac":0.130859,"whitened_ctx_cos":0.006943,"fin":true},{"seed":113204,"pure_seq_retention":0.895833,"early_context_ret":0.916667,"ctx_orthog":0.929301,"dead_neuron_frac":0.125977,"whitened_ctx_cos":0.004310,"fin":true},{"seed":113205,"pure_seq_retention":0.916667,"early_context_ret":0.875000,"ctx_orthog":0.927897,"dead_neuron_frac":0.125977,"whitened_ctx_cos":0.005261,"fin":true},{"seed":113206,"pure_seq_retention":0.885417,"early_context_ret":0.750000,"ctx_orthog":0.931475,"dead_neuron_frac":0.125488,"whitened_ctx_cos":0.009458,"fin":true},{"seed":113207,"pure_seq_retention":0.927083,"early_context_ret":1.000000,"ctx_orthog":0.925955,"dead_neuron_frac":0.129395,"whitened_ctx_cos":0.003089,"fin":true},{"seed":113208,"pure_seq_retention":0.906250,"early_context_ret":0.791667,"ctx_orthog":0.929183,"dead_neuron_frac":0.125488,"whitened_ctx_cos":-0.000536,"fin":true}]
+          },
+          "0.70": {
+            "pure_seq_retention_mean": 0.881510, "pure_seq_retention_sd": 0.027805,
+            "early_context_ret_mean": 0.817708, "early_context_ret_sd": 0.058662,
+            "ctx_orthog_mean": 0.925613, "ctx_orthog_sd": 0.002655,
+            "dead_neuron_frac_mean": 0.098999, "dead_neuron_frac_sd": 0.006279,
+            "whitened_ctx_cos_mean": 0.016308, "whitened_ctx_cos_sd": 0.004844,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.895833,"early_context_ret":0.833333,"ctx_orthog":0.927869,"dead_neuron_frac":0.104980,"whitened_ctx_cos":0.015509,"fin":true},{"seed":113202,"pure_seq_retention":0.822917,"early_context_ret":0.708333,"ctx_orthog":0.924387,"dead_neuron_frac":0.086426,"whitened_ctx_cos":0.011985,"fin":true},{"seed":113203,"pure_seq_retention":0.906250,"early_context_ret":0.875000,"ctx_orthog":0.925147,"dead_neuron_frac":0.104980,"whitened_ctx_cos":0.022285,"fin":true},{"seed":113204,"pure_seq_retention":0.895833,"early_context_ret":0.833333,"ctx_orthog":0.928823,"dead_neuron_frac":0.101562,"whitened_ctx_cos":0.015840,"fin":true},{"seed":113205,"pure_seq_retention":0.885417,"early_context_ret":0.875000,"ctx_orthog":0.921925,"dead_neuron_frac":0.101074,"whitened_ctx_cos":0.019400,"fin":true},{"seed":113206,"pure_seq_retention":0.906250,"early_context_ret":0.833333,"ctx_orthog":0.927040,"dead_neuron_frac":0.093262,"whitened_ctx_cos":0.022985,"fin":true},{"seed":113207,"pure_seq_retention":0.875000,"early_context_ret":0.833333,"ctx_orthog":0.922075,"dead_neuron_frac":0.100586,"whitened_ctx_cos":0.012497,"fin":true},{"seed":113208,"pure_seq_retention":0.864583,"early_context_ret":0.750000,"ctx_orthog":0.927636,"dead_neuron_frac":0.099121,"whitened_ctx_cos":0.009960,"fin":true}]
+          },
+          "0.85": {
+            "pure_seq_retention_mean": 0.799479, "pure_seq_retention_sd": 0.045490,
+            "early_context_ret_mean": 0.729167, "early_context_ret_sd": 0.080302,
+            "ctx_orthog_mean": 0.924221, "ctx_orthog_sd": 0.002785,
+            "dead_neuron_frac_mean": 0.078674, "dead_neuron_frac_sd": 0.006084,
+            "whitened_ctx_cos_mean": 0.034908, "whitened_ctx_cos_sd": 0.007200,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.802083,"early_context_ret":0.666667,"ctx_orthog":0.928360,"dead_neuron_frac":0.086914,"whitened_ctx_cos":0.033274,"fin":true},{"seed":113202,"pure_seq_retention":0.750000,"early_context_ret":0.583333,"ctx_orthog":0.927273,"dead_neuron_frac":0.070801,"whitened_ctx_cos":0.027938,"fin":true},{"seed":113203,"pure_seq_retention":0.812500,"early_context_ret":0.791667,"ctx_orthog":0.925463,"dead_neuron_frac":0.077637,"whitened_ctx_cos":0.046046,"fin":true},{"seed":113204,"pure_seq_retention":0.833333,"early_context_ret":0.791667,"ctx_orthog":0.922328,"dead_neuron_frac":0.082520,"whitened_ctx_cos":0.033686,"fin":true},{"seed":113205,"pure_seq_retention":0.791667,"early_context_ret":0.708333,"ctx_orthog":0.919680,"dead_neuron_frac":0.080078,"whitened_ctx_cos":0.040126,"fin":true},{"seed":113206,"pure_seq_retention":0.750000,"early_context_ret":0.708333,"ctx_orthog":0.922885,"dead_neuron_frac":0.068848,"whitened_ctx_cos":0.042539,"fin":true},{"seed":113207,"pure_seq_retention":0.770833,"early_context_ret":0.750000,"ctx_orthog":0.924102,"dead_neuron_frac":0.080566,"whitened_ctx_cos":0.028243,"fin":true},{"seed":113208,"pure_seq_retention":0.885417,"early_context_ret":0.833333,"ctx_orthog":0.923682,"dead_neuron_frac":0.082031,"whitened_ctx_cos":0.027409,"fin":true}]
+          },
+          "0.92": {
+            "pure_seq_retention_mean": 0.714844, "pure_seq_retention_sd": 0.031955,
+            "early_context_ret_mean": 0.682292, "early_context_ret_sd": 0.129746,
+            "ctx_orthog_mean": 0.921187, "ctx_orthog_sd": 0.003243,
+            "dead_neuron_frac_mean": 0.069336, "dead_neuron_frac_sd": 0.005278,
+            "whitened_ctx_cos_mean": 0.061282, "whitened_ctx_cos_sd": 0.010084,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.666667,"early_context_ret":0.625000,"ctx_orthog":0.925815,"dead_neuron_frac":0.070801,"whitened_ctx_cos":0.058798,"fin":true},{"seed":113202,"pure_seq_retention":0.677083,"early_context_ret":0.708333,"ctx_orthog":0.924607,"dead_neuron_frac":0.063477,"whitened_ctx_cos":0.051372,"fin":true},{"seed":113203,"pure_seq_retention":0.718750,"early_context_ret":0.541667,"ctx_orthog":0.920922,"dead_neuron_frac":0.070312,"whitened_ctx_cos":0.079123,"fin":true},{"seed":113204,"pure_seq_retention":0.729167,"early_context_ret":0.833333,"ctx_orthog":0.917681,"dead_neuron_frac":0.068848,"whitened_ctx_cos":0.058740,"fin":true},{"seed":113205,"pure_seq_retention":0.739583,"early_context_ret":0.666667,"ctx_orthog":0.917589,"dead_neuron_frac":0.072754,"whitened_ctx_cos":0.068525,"fin":true},{"seed":113206,"pure_seq_retention":0.760417,"early_context_ret":0.708333,"ctx_orthog":0.917892,"dead_neuron_frac":0.060059,"whitened_ctx_cos":0.069298,"fin":true},{"seed":113207,"pure_seq_retention":0.729167,"early_context_ret":0.875000,"ctx_orthog":0.923166,"dead_neuron_frac":0.071777,"whitened_ctx_cos":0.051480,"fin":true},{"seed":113208,"pure_seq_retention":0.697917,"early_context_ret":0.500000,"ctx_orthog":0.921826,"dead_neuron_frac":0.076660,"whitened_ctx_cos":0.052920,"fin":true}]
+          }
+        }
+      },
+      "CEF_MEAN_SUB_ONLY": {
+        "by_rho": {
+          "0.00": {
+            "pure_seq_retention_mean": 0.975260, "pure_seq_retention_sd": 0.007750,
+            "early_context_ret_mean": 0.968750, "early_context_ret_sd": 0.019288,
+            "ctx_orthog_mean": 0.934903, "ctx_orthog_sd": 0.002879,
+            "dead_neuron_frac_mean": 0.193542, "dead_neuron_frac_sd": 0.005412,
+            "whitened_ctx_cos_mean": 0.004082, "whitened_ctx_cos_sd": 0.002625,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.979167,"early_context_ret":1.000000,"ctx_orthog":0.938346,"dead_neuron_frac":0.194336,"whitened_ctx_cos":0.002935,"fin":true},{"seed":113202,"pure_seq_retention":0.968750,"early_context_ret":0.958333,"ctx_orthog":0.934775,"dead_neuron_frac":0.188477,"whitened_ctx_cos":0.005759,"fin":true},{"seed":113203,"pure_seq_retention":0.989583,"early_context_ret":1.000000,"ctx_orthog":0.931202,"dead_neuron_frac":0.198242,"whitened_ctx_cos":0.005030,"fin":true},{"seed":113204,"pure_seq_retention":0.968750,"early_context_ret":0.958333,"ctx_orthog":0.936698,"dead_neuron_frac":0.190430,"whitened_ctx_cos":0.000709,"fin":true},{"seed":113205,"pure_seq_retention":0.968750,"early_context_ret":0.958333,"ctx_orthog":0.931123,"dead_neuron_frac":0.189453,"whitened_ctx_cos":0.000989,"fin":true},{"seed":113206,"pure_seq_retention":0.979167,"early_context_ret":0.958333,"ctx_orthog":0.938052,"dead_neuron_frac":0.187988,"whitened_ctx_cos":0.003550,"fin":true},{"seed":113207,"pure_seq_retention":0.979167,"early_context_ret":0.958333,"ctx_orthog":0.932978,"dead_neuron_frac":0.203125,"whitened_ctx_cos":0.005005,"fin":true},{"seed":113208,"pure_seq_retention":0.968750,"early_context_ret":0.958333,"ctx_orthog":0.936051,"dead_neuron_frac":0.196289,"whitened_ctx_cos":0.008681,"fin":true}]
+          },
+          "0.40": {
+            "pure_seq_retention_mean": 0.963542, "pure_seq_retention_sd": 0.024901,
+            "early_context_ret_mean": 0.942708, "early_context_ret_sd": 0.062748,
+            "ctx_orthog_mean": 0.931145, "ctx_orthog_sd": 0.003488,
+            "dead_neuron_frac_mean": 0.179382, "dead_neuron_frac_sd": 0.003700,
+            "whitened_ctx_cos_mean": 0.010269, "whitened_ctx_cos_sd": 0.002749,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.989583,"early_context_ret":0.958333,"ctx_orthog":0.933791,"dead_neuron_frac":0.180664,"whitened_ctx_cos":0.008376,"fin":true},{"seed":113202,"pure_seq_retention":0.958333,"early_context_ret":1.000000,"ctx_orthog":0.934317,"dead_neuron_frac":0.173340,"whitened_ctx_cos":0.006681,"fin":true},{"seed":113203,"pure_seq_retention":0.927083,"early_context_ret":0.875000,"ctx_orthog":0.924699,"dead_neuron_frac":0.185059,"whitened_ctx_cos":0.012202,"fin":true},{"seed":113204,"pure_seq_retention":0.979167,"early_context_ret":1.000000,"ctx_orthog":0.933033,"dead_neuron_frac":0.178223,"whitened_ctx_cos":0.006359,"fin":true},{"seed":113205,"pure_seq_retention":0.968750,"early_context_ret":0.958333,"ctx_orthog":0.928781,"dead_neuron_frac":0.176270,"whitened_ctx_cos":0.011317,"fin":true},{"seed":113206,"pure_seq_retention":0.968750,"early_context_ret":0.916667,"ctx_orthog":0.931643,"dead_neuron_frac":0.179688,"whitened_ctx_cos":0.013679,"fin":true},{"seed":113207,"pure_seq_retention":0.989583,"early_context_ret":1.000000,"ctx_orthog":0.928537,"dead_neuron_frac":0.183105,"whitened_ctx_cos":0.012088,"fin":true},{"seed":113208,"pure_seq_retention":0.927083,"early_context_ret":0.833333,"ctx_orthog":0.934359,"dead_neuron_frac":0.178711,"whitened_ctx_cos":0.011449,"fin":true}]
+          },
+          "0.70": {
+            "pure_seq_retention_mean": 0.928385, "pure_seq_retention_sd": 0.025171,
+            "early_context_ret_mean": 0.864583, "early_context_ret_sd": 0.057864,
+            "ctx_orthog_mean": 0.926197, "ctx_orthog_sd": 0.003895,
+            "dead_neuron_frac_mean": 0.159607, "dead_neuron_frac_sd": 0.005756,
+            "whitened_ctx_cos_mean": 0.023048, "whitened_ctx_cos_sd": 0.005430,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.927083,"early_context_ret":0.875000,"ctx_orthog":0.927502,"dead_neuron_frac":0.163574,"whitened_ctx_cos":0.020386,"fin":true},{"seed":113202,"pure_seq_retention":0.916667,"early_context_ret":0.875000,"ctx_orthog":0.928528,"dead_neuron_frac":0.148926,"whitened_ctx_cos":0.014817,"fin":true},{"seed":113203,"pure_seq_retention":0.937500,"early_context_ret":0.916667,"ctx_orthog":0.922460,"dead_neuron_frac":0.163086,"whitened_ctx_cos":0.029314,"fin":true},{"seed":113204,"pure_seq_retention":0.958333,"early_context_ret":0.916667,"ctx_orthog":0.933006,"dead_neuron_frac":0.161133,"whitened_ctx_cos":0.016973,"fin":true},{"seed":113205,"pure_seq_retention":0.895833,"early_context_ret":0.833333,"ctx_orthog":0.924645,"dead_neuron_frac":0.156250,"whitened_ctx_cos":0.026732,"fin":true},{"seed":113206,"pure_seq_retention":0.906250,"early_context_ret":0.833333,"ctx_orthog":0.925017,"dead_neuron_frac":0.154785,"whitened_ctx_cos":0.029471,"fin":true},{"seed":113207,"pure_seq_retention":0.968750,"early_context_ret":0.916667,"ctx_orthog":0.920532,"dead_neuron_frac":0.166016,"whitened_ctx_cos":0.023807,"fin":true},{"seed":113208,"pure_seq_retention":0.916667,"early_context_ret":0.750000,"ctx_orthog":0.927886,"dead_neuron_frac":0.163086,"whitened_ctx_cos":0.022885,"fin":true}]
+          },
+          "0.85": {
+            "pure_seq_retention_mean": 0.843750, "pure_seq_retention_sd": 0.020833,
+            "early_context_ret_mean": 0.640625, "early_context_ret_sd": 0.031001,
+            "ctx_orthog_mean": 0.922671, "ctx_orthog_sd": 0.004198,
+            "dead_neuron_frac_mean": 0.137268, "dead_neuron_frac_sd": 0.003910,
+            "whitened_ctx_cos_mean": 0.047813, "whitened_ctx_cos_sd": 0.008624,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.833333,"early_context_ret":0.625000,"ctx_orthog":0.928381,"dead_neuron_frac":0.135254,"whitened_ctx_cos":0.044078,"fin":true},{"seed":113202,"pure_seq_retention":0.822917,"early_context_ret":0.583333,"ctx_orthog":0.924641,"dead_neuron_frac":0.130371,"whitened_ctx_cos":0.035093,"fin":true},{"seed":113203,"pure_seq_retention":0.854167,"early_context_ret":0.666667,"ctx_orthog":0.920144,"dead_neuron_frac":0.140625,"whitened_ctx_cos":0.060366,"fin":true},{"seed":113204,"pure_seq_retention":0.864583,"early_context_ret":0.625000,"ctx_orthog":0.925532,"dead_neuron_frac":0.143066,"whitened_ctx_cos":0.038816,"fin":true},{"seed":113205,"pure_seq_retention":0.822917,"early_context_ret":0.666667,"ctx_orthog":0.924496,"dead_neuron_frac":0.136719,"whitened_ctx_cos":0.053951,"fin":true},{"seed":113206,"pure_seq_retention":0.822917,"early_context_ret":0.625000,"ctx_orthog":0.920836,"dead_neuron_frac":0.134766,"whitened_ctx_cos":0.056028,"fin":true},{"seed":113207,"pure_seq_retention":0.854167,"early_context_ret":0.666667,"ctx_orthog":0.914572,"dead_neuron_frac":0.138672,"whitened_ctx_cos":0.047358,"fin":true},{"seed":113208,"pure_seq_retention":0.875000,"early_context_ret":0.666667,"ctx_orthog":0.922763,"dead_neuron_frac":0.138672,"whitened_ctx_cos":0.046817,"fin":true}]
+          },
+          "0.92": {
+            "pure_seq_retention_mean": 0.777344, "pure_seq_retention_sd": 0.036485,
+            "early_context_ret_mean": 0.583333, "early_context_ret_sd": 0.113564,
+            "ctx_orthog_mean": 0.917287, "ctx_orthog_sd": 0.003673,
+            "dead_neuron_frac_mean": 0.117188, "dead_neuron_frac_sd": 0.004110,
+            "whitened_ctx_cos_mean": 0.088649, "whitened_ctx_cos_sd": 0.012105,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.760417,"early_context_ret":0.458333,"ctx_orthog":0.921167,"dead_neuron_frac":0.113770,"whitened_ctx_cos":0.083303,"fin":true},{"seed":113202,"pure_seq_retention":0.770833,"early_context_ret":0.541667,"ctx_orthog":0.920393,"dead_neuron_frac":0.116211,"whitened_ctx_cos":0.071781,"fin":true},{"seed":113203,"pure_seq_retention":0.760417,"early_context_ret":0.541667,"ctx_orthog":0.913462,"dead_neuron_frac":0.122559,"whitened_ctx_cos":0.108564,"fin":true},{"seed":113204,"pure_seq_retention":0.781250,"early_context_ret":0.625000,"ctx_orthog":0.919260,"dead_neuron_frac":0.117188,"whitened_ctx_cos":0.076312,"fin":true},{"seed":113205,"pure_seq_retention":0.750000,"early_context_ret":0.583333,"ctx_orthog":0.912929,"dead_neuron_frac":0.112305,"whitened_ctx_cos":0.097673,"fin":true},{"seed":113206,"pure_seq_retention":0.864583,"early_context_ret":0.833333,"ctx_orthog":0.913852,"dead_neuron_frac":0.118164,"whitened_ctx_cos":0.097434,"fin":true},{"seed":113207,"pure_seq_retention":0.760417,"early_context_ret":0.583333,"ctx_orthog":0.915709,"dead_neuron_frac":0.113770,"whitened_ctx_cos":0.087284,"fin":true},{"seed":113208,"pure_seq_retention":0.770833,"early_context_ret":0.500000,"ctx_orthog":0.921524,"dead_neuron_frac":0.123535,"whitened_ctx_cos":0.086840,"fin":true}]
+          }
+        }
+      },
+      "CEF_E30_UNWHITENED": {
+        "by_rho": {
+          "0.00": {
+            "pure_seq_retention_mean": 0.885417, "pure_seq_retention_sd": 0.017607,
+            "early_context_ret_mean": 0.791667, "early_context_ret_sd": 0.062994,
+            "ctx_orthog_mean": 0.865761, "ctx_orthog_sd": 0.005732,
+            "dead_neuron_frac_mean": 0.380066, "dead_neuron_frac_sd": 0.009374,
+            "whitened_ctx_cos_mean": 0.000578, "whitened_ctx_cos_sd": 0.004459,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.885417,"early_context_ret":0.791667,"ctx_orthog":0.874143,"dead_neuron_frac":0.377441,"whitened_ctx_cos":-0.001657,"fin":true},{"seed":113202,"pure_seq_retention":0.895833,"early_context_ret":0.791667,"ctx_orthog":0.869630,"dead_neuron_frac":0.381836,"whitened_ctx_cos":-0.001257,"fin":true},{"seed":113203,"pure_seq_retention":0.885417,"early_context_ret":0.750000,"ctx_orthog":0.859464,"dead_neuron_frac":0.397461,"whitened_ctx_cos":-0.002367,"fin":true},{"seed":113204,"pure_seq_retention":0.916667,"early_context_ret":0.833333,"ctx_orthog":0.864706,"dead_neuron_frac":0.384277,"whitened_ctx_cos":0.010010,"fin":true},{"seed":113205,"pure_seq_retention":0.875000,"early_context_ret":0.791667,"ctx_orthog":0.861317,"dead_neuron_frac":0.366699,"whitened_ctx_cos":-0.002335,"fin":true},{"seed":113206,"pure_seq_retention":0.864583,"early_context_ret":0.708333,"ctx_orthog":0.866656,"dead_neuron_frac":0.370605,"whitened_ctx_cos":0.003340,"fin":true},{"seed":113207,"pure_seq_retention":0.895833,"early_context_ret":0.916667,"ctx_orthog":0.871507,"dead_neuron_frac":0.378418,"whitened_ctx_cos":0.002138,"fin":true},{"seed":113208,"pure_seq_retention":0.864583,"early_context_ret":0.750000,"ctx_orthog":0.858662,"dead_neuron_frac":0.383789,"whitened_ctx_cos":-0.003247,"fin":true}]
+          },
+          "0.40": {
+            "pure_seq_retention_mean": 0.535156, "pure_seq_retention_sd": 0.038147,
+            "early_context_ret_mean": 0.427083, "early_context_ret_sd": 0.101453,
+            "ctx_orthog_mean": 0.143778, "ctx_orthog_sd": 0.012779,
+            "dead_neuron_frac_mean": 0.682129, "dead_neuron_frac_sd": 0.011552,
+            "whitened_ctx_cos_mean": 0.393155, "whitened_ctx_cos_sd": 0.011416,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.562500,"early_context_ret":0.458333,"ctx_orthog":0.138046,"dead_neuron_frac":0.693848,"whitened_ctx_cos":0.410326,"fin":true},{"seed":113202,"pure_seq_retention":0.479167,"early_context_ret":0.416667,"ctx_orthog":0.149992,"dead_neuron_frac":0.670410,"whitened_ctx_cos":0.379307,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.128451,"dead_neuron_frac":0.687988,"whitened_ctx_cos":0.399757,"fin":true},{"seed":113204,"pure_seq_retention":0.583333,"early_context_ret":0.500000,"ctx_orthog":0.123660,"dead_neuron_frac":0.699219,"whitened_ctx_cos":0.404376,"fin":true},{"seed":113205,"pure_seq_retention":0.562500,"early_context_ret":0.333333,"ctx_orthog":0.156108,"dead_neuron_frac":0.677734,"whitened_ctx_cos":0.379379,"fin":true},{"seed":113206,"pure_seq_retention":0.531250,"early_context_ret":0.458333,"ctx_orthog":0.148430,"dead_neuron_frac":0.664551,"whitened_ctx_cos":0.387783,"fin":true},{"seed":113207,"pure_seq_retention":0.500000,"early_context_ret":0.416667,"ctx_orthog":0.159721,"dead_neuron_frac":0.683105,"whitened_ctx_cos":0.387943,"fin":true},{"seed":113208,"pure_seq_retention":0.562500,"early_context_ret":0.583333,"ctx_orthog":0.145814,"dead_neuron_frac":0.680176,"whitened_ctx_cos":0.396372,"fin":true}]
+          },
+          "0.70": {
+            "pure_seq_retention_mean": 0.507812, "pure_seq_retention_sd": 0.024110,
+            "early_context_ret_mean": 0.447917, "early_context_ret_sd": 0.110801,
+            "ctx_orthog_mean": 0.049311, "ctx_orthog_sd": 0.008756,
+            "dead_neuron_frac_mean": 0.776672, "dead_neuron_frac_sd": 0.005006,
+            "whitened_ctx_cos_mean": 0.696096, "whitened_ctx_cos_sd": 0.008827,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.520833,"early_context_ret":0.500000,"ctx_orthog":0.053089,"dead_neuron_frac":0.780273,"whitened_ctx_cos":0.709173,"fin":true},{"seed":113202,"pure_seq_retention":0.479167,"early_context_ret":0.416667,"ctx_orthog":0.056811,"dead_neuron_frac":0.771973,"whitened_ctx_cos":0.685745,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.033392,"dead_neuron_frac":0.781250,"whitened_ctx_cos":0.703415,"fin":true},{"seed":113204,"pure_seq_retention":0.531250,"early_context_ret":0.458333,"ctx_orthog":0.046733,"dead_neuron_frac":0.783203,"whitened_ctx_cos":0.700951,"fin":true},{"seed":113205,"pure_seq_retention":0.520833,"early_context_ret":0.333333,"ctx_orthog":0.047970,"dead_neuron_frac":0.775879,"whitened_ctx_cos":0.685476,"fin":true},{"seed":113206,"pure_seq_retention":0.489583,"early_context_ret":0.541667,"ctx_orthog":0.061620,"dead_neuron_frac":0.768066,"whitened_ctx_cos":0.689217,"fin":true},{"seed":113207,"pure_seq_retention":0.479167,"early_context_ret":0.500000,"ctx_orthog":0.042656,"dead_neuron_frac":0.775391,"whitened_ctx_cos":0.693748,"fin":true},{"seed":113208,"pure_seq_retention":0.541667,"early_context_ret":0.583333,"ctx_orthog":0.052217,"dead_neuron_frac":0.777344,"whitened_ctx_cos":0.701041,"fin":true}]
+          },
+          "0.85": {
+            "pure_seq_retention_mean": 0.510417, "pure_seq_retention_sd": 0.024901,
+            "early_context_ret_mean": 0.447917, "early_context_ret_sd": 0.108539,
+            "ctx_orthog_mean": 0.028040, "ctx_orthog_sd": 0.007489,
+            "dead_neuron_frac_mean": 0.810181, "dead_neuron_frac_sd": 0.002389,
+            "whitened_ctx_cos_mean": 0.848179, "whitened_ctx_cos_sd": 0.005168,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.520833,"early_context_ret":0.500000,"ctx_orthog":0.035411,"dead_neuron_frac":0.809082,"whitened_ctx_cos":0.855571,"fin":true},{"seed":113202,"pure_seq_retention":0.479167,"early_context_ret":0.416667,"ctx_orthog":0.038727,"dead_neuron_frac":0.809570,"whitened_ctx_cos":0.842312,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.021557,"dead_neuron_frac":0.814941,"whitened_ctx_cos":0.852933,"fin":true},{"seed":113204,"pure_seq_retention":0.541667,"early_context_ret":0.500000,"ctx_orthog":0.032276,"dead_neuron_frac":0.809082,"whitened_ctx_cos":0.850152,"fin":true},{"seed":113205,"pure_seq_retention":0.520833,"early_context_ret":0.333333,"ctx_orthog":0.022677,"dead_neuron_frac":0.807617,"whitened_ctx_cos":0.842082,"fin":true},{"seed":113206,"pure_seq_retention":0.500000,"early_context_ret":0.500000,"ctx_orthog":0.029108,"dead_neuron_frac":0.812500,"whitened_ctx_cos":0.843493,"fin":true},{"seed":113207,"pure_seq_retention":0.479167,"early_context_ret":0.500000,"ctx_orthog":0.028112,"dead_neuron_frac":0.808594,"whitened_ctx_cos":0.847317,"fin":true},{"seed":113208,"pure_seq_retention":0.541667,"early_context_ret":0.583333,"ctx_orthog":0.016456,"dead_neuron_frac":0.810059,"whitened_ctx_cos":0.851574,"fin":true}]
+          },
+          "0.92": {
+            "pure_seq_retention_mean": 0.510417, "pure_seq_retention_sd": 0.027277,
+            "early_context_ret_mean": 0.437500, "early_context_ret_sd": 0.097080,
+            "ctx_orthog_mean": 0.015356, "ctx_orthog_sd": 0.006575,
+            "dead_neuron_frac_mean": 0.827637, "dead_neuron_frac_sd": 0.004437,
+            "whitened_ctx_cos_mean": 0.919120, "whitened_ctx_cos_sd": 0.002934,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.520833,"early_context_ret":0.500000,"ctx_orthog":0.011696,"dead_neuron_frac":0.824219,"whitened_ctx_cos":0.923214,"fin":true},{"seed":113202,"pure_seq_retention":0.500000,"early_context_ret":0.416667,"ctx_orthog":0.019211,"dead_neuron_frac":0.826172,"whitened_ctx_cos":0.915860,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.004390,"dead_neuron_frac":0.835938,"whitened_ctx_cos":0.921952,"fin":true},{"seed":113204,"pure_seq_retention":0.541667,"early_context_ret":0.500000,"ctx_orthog":0.016965,"dead_neuron_frac":0.829102,"whitened_ctx_cos":0.919992,"fin":true},{"seed":113205,"pure_seq_retention":0.520833,"early_context_ret":0.333333,"ctx_orthog":0.015341,"dead_neuron_frac":0.821289,"whitened_ctx_cos":0.915711,"fin":true},{"seed":113206,"pure_seq_retention":0.500000,"early_context_ret":0.500000,"ctx_orthog":0.022280,"dead_neuron_frac":0.830566,"whitened_ctx_cos":0.916271,"fin":true},{"seed":113207,"pure_seq_retention":0.458333,"early_context_ret":0.500000,"ctx_orthog":0.023592,"dead_neuron_frac":0.825684,"whitened_ctx_cos":0.918784,"fin":true},{"seed":113208,"pure_seq_retention":0.541667,"early_context_ret":0.500000,"ctx_orthog":0.009373,"dead_neuron_frac":0.828125,"whitened_ctx_cos":0.921178,"fin":true}]
+          }
+        }
+      },
+      "UNIFIED_PC_SEQ": {
+        "by_rho": {
+          "0.00": {
+            "pure_seq_retention_mean": 0.821615, "pure_seq_retention_sd": 0.025780,
+            "early_context_ret_mean": 0.739583, "early_context_ret_sd": 0.113017,
+            "ctx_orthog_mean": 0.999879, "ctx_orthog_sd": 0.008964,
+            "dead_neuron_frac_mean": 0.000000, "dead_neuron_frac_sd": 0.000000,
+            "whitened_ctx_cos_mean": -0.000413, "whitened_ctx_cos_sd": 0.004613,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.822917,"early_context_ret":0.833333,"ctx_orthog":1.006278,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.003237,"fin":true},{"seed":113202,"pure_seq_retention":0.854167,"early_context_ret":0.833333,"ctx_orthog":0.995649,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.004571,"fin":true},{"seed":113203,"pure_seq_retention":0.822917,"early_context_ret":0.666667,"ctx_orthog":0.998520,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.001447,"fin":true},{"seed":113204,"pure_seq_retention":0.802083,"early_context_ret":0.791667,"ctx_orthog":1.006571,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.004718,"fin":true},{"seed":113205,"pure_seq_retention":0.802083,"early_context_ret":0.708333,"ctx_orthog":0.991053,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.008026,"fin":true},{"seed":113206,"pure_seq_retention":0.781250,"early_context_ret":0.500000,"ctx_orthog":0.994879,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.001411,"fin":true},{"seed":113207,"pure_seq_retention":0.833333,"early_context_ret":0.791667,"ctx_orthog":1.015964,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.004494,"fin":true},{"seed":113208,"pure_seq_retention":0.854167,"early_context_ret":0.791667,"ctx_orthog":0.990115,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.002829,"fin":true}]
+          },
+          "0.40": {
+            "pure_seq_retention_mean": 0.703125, "pure_seq_retention_sd": 0.061500,
+            "early_context_ret_mean": 0.572917, "early_context_ret_sd": 0.101453,
+            "ctx_orthog_mean": 0.608691, "ctx_orthog_sd": 0.037380,
+            "dead_neuron_frac_mean": 0.000000, "dead_neuron_frac_sd": 0.000000,
+            "whitened_ctx_cos_mean": 0.397481, "whitened_ctx_cos_sd": 0.020925,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.687500,"early_context_ret":0.541667,"ctx_orthog":0.611983,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.392540,"fin":true},{"seed":113202,"pure_seq_retention":0.750000,"early_context_ret":0.625000,"ctx_orthog":0.624565,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.408055,"fin":true},{"seed":113203,"pure_seq_retention":0.625000,"early_context_ret":0.458333,"ctx_orthog":0.555435,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.429030,"fin":true},{"seed":113204,"pure_seq_retention":0.750000,"early_context_ret":0.666667,"ctx_orthog":0.590799,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.397465,"fin":true},{"seed":113205,"pure_seq_retention":0.604167,"early_context_ret":0.416667,"ctx_orthog":0.581057,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.395628,"fin":true},{"seed":113206,"pure_seq_retention":0.739583,"early_context_ret":0.625000,"ctx_orthog":0.681795,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.368658,"fin":true},{"seed":113207,"pure_seq_retention":0.697917,"early_context_ret":0.541667,"ctx_orthog":0.622738,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.371017,"fin":true},{"seed":113208,"pure_seq_retention":0.770833,"early_context_ret":0.708333,"ctx_orthog":0.601154,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.417457,"fin":true}]
+          },
+          "0.70": {
+            "pure_seq_retention_mean": 0.602865, "pure_seq_retention_sd": 0.063102,
+            "early_context_ret_mean": 0.484375, "early_context_ret_sd": 0.137179,
+            "ctx_orthog_mean": 0.307994, "ctx_orthog_sd": 0.028540,
+            "dead_neuron_frac_mean": 0.000000, "dead_neuron_frac_sd": 0.000000,
+            "whitened_ctx_cos_mean": 0.698409, "whitened_ctx_cos_sd": 0.016690,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.541667,"early_context_ret":0.458333,"ctx_orthog":0.310254,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.697513,"fin":true},{"seed":113202,"pure_seq_retention":0.583333,"early_context_ret":0.458333,"ctx_orthog":0.318305,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.707719,"fin":true},{"seed":113203,"pure_seq_retention":0.510417,"early_context_ret":0.250000,"ctx_orthog":0.274824,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.722222,"fin":true},{"seed":113204,"pure_seq_retention":0.635417,"early_context_ret":0.625000,"ctx_orthog":0.283652,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.702040,"fin":true},{"seed":113205,"pure_seq_retention":0.572917,"early_context_ret":0.375000,"ctx_orthog":0.286443,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.691466,"fin":true},{"seed":113206,"pure_seq_retention":0.708333,"early_context_ret":0.666667,"ctx_orthog":0.362286,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.677402,"fin":true},{"seed":113207,"pure_seq_retention":0.635417,"early_context_ret":0.458333,"ctx_orthog":0.328433,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.674943,"fin":true},{"seed":113208,"pure_seq_retention":0.635417,"early_context_ret":0.583333,"ctx_orthog":0.299755,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.713968,"fin":true}]
+          },
+          "0.85": {
+            "pure_seq_retention_mean": 0.548177, "pure_seq_retention_sd": 0.034295,
+            "early_context_ret_mean": 0.463542, "early_context_ret_sd": 0.120838,
+            "ctx_orthog_mean": 0.154937, "ctx_orthog_sd": 0.016272,
+            "dead_neuron_frac_mean": 0.000000, "dead_neuron_frac_sd": 0.000000,
+            "whitened_ctx_cos_mean": 0.849177, "whitened_ctx_cos_sd": 0.009843,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.531250,"early_context_ret":0.458333,"ctx_orthog":0.156617,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.849451,"fin":true},{"seed":113202,"pure_seq_retention":0.500000,"early_context_ret":0.416667,"ctx_orthog":0.159419,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.854738,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.138471,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.862736,"fin":true},{"seed":113204,"pure_seq_retention":0.572917,"early_context_ret":0.625000,"ctx_orthog":0.138122,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.852163,"fin":true},{"seed":113205,"pure_seq_retention":0.552083,"early_context_ret":0.375000,"ctx_orthog":0.142707,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.843848,"fin":true},{"seed":113206,"pure_seq_retention":0.583333,"early_context_ret":0.583333,"ctx_orthog":0.183916,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.837552,"fin":true},{"seed":113207,"pure_seq_retention":0.562500,"early_context_ret":0.458333,"ctx_orthog":0.170929,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.834711,"fin":true},{"seed":113208,"pure_seq_retention":0.583333,"early_context_ret":0.541667,"ctx_orthog":0.149318,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.858213,"fin":true}]
+          },
+          "0.92": {
+            "pure_seq_retention_mean": 0.522135, "pure_seq_retention_sd": 0.030718,
+            "early_context_ret_mean": 0.453125, "early_context_ret_sd": 0.136272,
+            "ctx_orthog_mean": 0.082856, "ctx_orthog_sd": 0.009108,
+            "dead_neuron_frac_mean": 0.000000, "dead_neuron_frac_sd": 0.000000,
+            "whitened_ctx_cos_mean": 0.919565, "whitened_ctx_cos_sd": 0.005609,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.520833,"early_context_ret":0.416667,"ctx_orthog":0.083910,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.919970,"fin":true},{"seed":113202,"pure_seq_retention":0.479167,"early_context_ret":0.416667,"ctx_orthog":0.084846,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.922728,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.074491,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.927137,"fin":true},{"seed":113204,"pure_seq_retention":0.541667,"early_context_ret":0.666667,"ctx_orthog":0.072615,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.921503,"fin":true},{"seed":113205,"pure_seq_retention":0.520833,"early_context_ret":0.333333,"ctx_orthog":0.076144,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.916164,"fin":true},{"seed":113206,"pure_seq_retention":0.520833,"early_context_ret":0.541667,"ctx_orthog":0.098134,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.913208,"fin":true},{"seed":113207,"pure_seq_retention":0.510417,"early_context_ret":0.416667,"ctx_orthog":0.093347,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.911143,"fin":true},{"seed":113208,"pure_seq_retention":0.583333,"early_context_ret":0.583333,"ctx_orthog":0.079359,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.924668,"fin":true}]
+          }
+        }
+      },
+      "ONLINE_MLP_EWC_SEQ": {
+        "by_rho": {
+          "0.00": {
+            "pure_seq_retention_mean": 0.608073, "pure_seq_retention_sd": 0.075103,
+            "early_context_ret_mean": 0.442708, "early_context_ret_sd": 0.163569,
+            "ctx_orthog_mean": 0.365147, "ctx_orthog_sd": 0.036604,
+            "dead_neuron_frac_mean": 0.000000, "dead_neuron_frac_sd": 0.000000,
+            "whitened_ctx_cos_mean": 0.000166, "whitened_ctx_cos_sd": 0.000001,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.614583,"early_context_ret":0.416667,"ctx_orthog":0.357829,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.000167,"fin":true},{"seed":113202,"pure_seq_retention":0.541667,"early_context_ret":0.375000,"ctx_orthog":0.304508,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.000167,"fin":true},{"seed":113203,"pure_seq_retention":0.531250,"early_context_ret":0.291667,"ctx_orthog":0.385070,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.000164,"fin":true},{"seed":113204,"pure_seq_retention":0.614583,"early_context_ret":0.541667,"ctx_orthog":0.387969,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.000166,"fin":true},{"seed":113205,"pure_seq_retention":0.583333,"early_context_ret":0.375000,"ctx_orthog":0.329734,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.000166,"fin":true},{"seed":113206,"pure_seq_retention":0.770833,"early_context_ret":0.791667,"ctx_orthog":0.406825,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.000167,"fin":true},{"seed":113207,"pure_seq_retention":0.572917,"early_context_ret":0.291667,"ctx_orthog":0.402549,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.000166,"fin":true},{"seed":113208,"pure_seq_retention":0.635417,"early_context_ret":0.458333,"ctx_orthog":0.346693,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.000165,"fin":true}]
+          },
+          "0.40": {
+            "pure_seq_retention_mean": 0.583333, "pure_seq_retention_sd": 0.086258,
+            "early_context_ret_mean": 0.421875, "early_context_ret_sd": 0.188243,
+            "ctx_orthog_mean": 0.259473, "ctx_orthog_sd": 0.034520,
+            "dead_neuron_frac_mean": 0.000000, "dead_neuron_frac_sd": 0.000000,
+            "whitened_ctx_cos_mean": 0.400623, "whitened_ctx_cos_sd": 0.000002,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.635417,"early_context_ret":0.500000,"ctx_orthog":0.262863,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.400624,"fin":true},{"seed":113202,"pure_seq_retention":0.489583,"early_context_ret":0.333333,"ctx_orthog":0.199729,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.400625,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.288743,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.400623,"fin":true},{"seed":113204,"pure_seq_retention":0.552083,"early_context_ret":0.416667,"ctx_orthog":0.268409,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.400620,"fin":true},{"seed":113205,"pure_seq_retention":0.562500,"early_context_ret":0.291667,"ctx_orthog":0.219218,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.400624,"fin":true},{"seed":113206,"pure_seq_retention":0.750000,"early_context_ret":0.833333,"ctx_orthog":0.301731,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.400622,"fin":true},{"seed":113207,"pure_seq_retention":0.541667,"early_context_ret":0.291667,"ctx_orthog":0.279534,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.400624,"fin":true},{"seed":113208,"pure_seq_retention":0.635417,"early_context_ret":0.458333,"ctx_orthog":0.255561,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.400620,"fin":true}]
+          },
+          "0.70": {
+            "pure_seq_retention_mean": 0.539062, "pure_seq_retention_sd": 0.043039,
+            "early_context_ret_mean": 0.395833, "early_context_ret_sd": 0.147734,
+            "ctx_orthog_mean": 0.154649, "ctx_orthog_sd": 0.032466,
+            "dead_neuron_frac_mean": 0.001465, "dead_neuron_frac_sd": 0.002906,
+            "whitened_ctx_cos_mean": 0.700476, "whitened_ctx_cos_sd": 0.000002,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.572917,"early_context_ret":0.458333,"ctx_orthog":0.155386,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.700476,"fin":true},{"seed":113202,"pure_seq_retention":0.489583,"early_context_ret":0.333333,"ctx_orthog":0.116722,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.700478,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.191151,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.700476,"fin":true},{"seed":113204,"pure_seq_retention":0.531250,"early_context_ret":0.416667,"ctx_orthog":0.152840,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.700475,"fin":true},{"seed":113205,"pure_seq_retention":0.541667,"early_context_ret":0.333333,"ctx_orthog":0.115895,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.700479,"fin":true},{"seed":113206,"pure_seq_retention":0.614583,"early_context_ret":0.708333,"ctx_orthog":0.196131,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.700475,"fin":true},{"seed":113207,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.180808,"dead_neuron_frac":0.003906,"whitened_ctx_cos":0.700477,"fin":true},{"seed":113208,"pure_seq_retention":0.562500,"early_context_ret":0.416667,"ctx_orthog":0.128259,"dead_neuron_frac":0.007812,"whitened_ctx_cos":0.700474,"fin":true}]
+          },
+          "0.85": {
+            "pure_seq_retention_mean": 0.524740, "pure_seq_retention_sd": 0.034744,
+            "early_context_ret_mean": 0.385417, "early_context_ret_sd": 0.133166,
+            "ctx_orthog_mean": 0.089622, "ctx_orthog_sd": 0.021223,
+            "dead_neuron_frac_mean": 0.004395, "dead_neuron_frac_sd": 0.007364,
+            "whitened_ctx_cos_mean": 0.850275, "whitened_ctx_cos_sd": 0.000001,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.531250,"early_context_ret":0.416667,"ctx_orthog":0.085503,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.850275,"fin":true},{"seed":113202,"pure_seq_retention":0.479167,"early_context_ret":0.333333,"ctx_orthog":0.064636,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.850277,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.114159,"dead_neuron_frac":0.011719,"whitened_ctx_cos":0.850275,"fin":true},{"seed":113204,"pure_seq_retention":0.520833,"early_context_ret":0.416667,"ctx_orthog":0.096910,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.850274,"fin":true},{"seed":113205,"pure_seq_retention":0.531250,"early_context_ret":0.333333,"ctx_orthog":0.062133,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.850278,"fin":true},{"seed":113206,"pure_seq_retention":0.593750,"early_context_ret":0.666667,"ctx_orthog":0.118748,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.850275,"fin":true},{"seed":113207,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.098464,"dead_neuron_frac":0.003906,"whitened_ctx_cos":0.850276,"fin":true},{"seed":113208,"pure_seq_retention":0.541667,"early_context_ret":0.416667,"ctx_orthog":0.076417,"dead_neuron_frac":0.019531,"whitened_ctx_cos":0.850274,"fin":true}]
+          },
+          "0.92": {
+            "pure_seq_retention_mean": 0.520833, "pure_seq_retention_sd": 0.026703,
+            "early_context_ret_mean": 0.380208, "early_context_ret_sd": 0.120838,
+            "ctx_orthog_mean": 0.052178, "ctx_orthog_sd": 0.013113,
+            "dead_neuron_frac_mean": 0.007324, "dead_neuron_frac_sd": 0.009667,
+            "whitened_ctx_cos_mean": 0.920156, "whitened_ctx_cos_sd": 0.000001,
+            "is_finite_all": true,
+            "per_seed": [{"seed":113201,"pure_seq_retention":0.520833,"early_context_ret":0.416667,"ctx_orthog":0.048896,"dead_neuron_frac":0.003906,"whitened_ctx_cos":0.920155,"fin":true},{"seed":113202,"pure_seq_retention":0.479167,"early_context_ret":0.333333,"ctx_orthog":0.036479,"dead_neuron_frac":0.007812,"whitened_ctx_cos":0.920157,"fin":true},{"seed":113203,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.064382,"dead_neuron_frac":0.015625,"whitened_ctx_cos":0.920155,"fin":true},{"seed":113204,"pure_seq_retention":0.520833,"early_context_ret":0.416667,"ctx_orthog":0.057089,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.920155,"fin":true},{"seed":113205,"pure_seq_retention":0.541667,"early_context_ret":0.333333,"ctx_orthog":0.036112,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.920158,"fin":true},{"seed":113206,"pure_seq_retention":0.552083,"early_context_ret":0.625000,"ctx_orthog":0.072759,"dead_neuron_frac":0.000000,"whitened_ctx_cos":0.920155,"fin":true},{"seed":113207,"pure_seq_retention":0.500000,"early_context_ret":0.250000,"ctx_orthog":0.057496,"dead_neuron_frac":0.003906,"whitened_ctx_cos":0.920156,"fin":true},{"seed":113208,"pure_seq_retention":0.552083,"early_context_ret":0.416667,"ctx_orthog":0.044216,"dead_neuron_frac":0.027344,"whitened_ctx_cos":0.920154,"fin":true}]
+          }
+        }
+      }
+    }
+  },
+  "part2_clustered_zero_mean": {
+    "intra_cluster_rho": 0.750000,
+    "arms": {
+      "CEF_DG_WHITENED_META": {
+        "pure_seq_retention_mean": 0.886719, "pure_seq_retention_sd": 0.041081,
+        "early_context_ret_mean": 0.838542, "early_context_ret_sd": 0.064694,
+        "ctx_orthog_mean": 0.906627, "ctx_orthog_sd": 0.005457,
+        "dead_neuron_frac_mean": 0.112183, "dead_neuron_frac_sd": 0.007482,
+        "whitened_ctx_cos_mean": 0.003275, "whitened_ctx_cos_sd": 0.002411,
+        "is_finite_all": true,
+        "per_seed": [{"seed":113201,"pure_seq_retention":0.885417,"early_context_ret":0.916667,"ctx_orthog":0.905988,"dead_neuron_frac":0.107422,"whitened_ctx_cos":0.005618,"fin":true},{"seed":113202,"pure_seq_retention":0.854167,"early_context_ret":0.833333,"ctx_orthog":0.911612,"dead_neuron_frac":0.099121,"whitened_ctx_cos":0.000345,"fin":true},{"seed":113203,"pure_seq_retention":0.875000,"early_context_ret":0.875000,"ctx_orthog":0.897814,"dead_neuron_frac":0.121094,"whitened_ctx_cos":0.005550,"fin":true},{"seed":113204,"pure_seq_retention":0.895833,"early_context_ret":0.833333,"ctx_orthog":0.906702,"dead_neuron_frac":0.113281,"whitened_ctx_cos":0.001457,"fin":true},{"seed":113205,"pure_seq_retention":0.916667,"early_context_ret":0.833333,"ctx_orthog":0.905463,"dead_neuron_frac":0.112793,"whitened_ctx_cos":0.002794,"fin":true},{"seed":113206,"pure_seq_retention":0.843750,"early_context_ret":0.750000,"ctx_orthog":0.912658,"dead_neuron_frac":0.114746,"whitened_ctx_cos":0.006923,"fin":true},{"seed":113207,"pure_seq_retention":0.854167,"early_context_ret":0.750000,"ctx_orthog":0.900572,"dead_neuron_frac":0.121582,"whitened_ctx_cos":0.001709,"fin":true},{"seed":113208,"pure_seq_retention":0.968750,"early_context_ret":0.916667,"ctx_orthog":0.912206,"dead_neuron_frac":0.107422,"whitened_ctx_cos":0.001805,"fin":true}]
+      },
+      "CEF_MEAN_SUB_ONLY": {
+        "pure_seq_retention_mean": 0.687500, "pure_seq_retention_sd": 0.050726,
+        "early_context_ret_mean": 0.760417, "early_context_ret_sd": 0.098978,
+        "ctx_orthog_mean": 0.825819, "ctx_orthog_sd": 0.004870,
+        "dead_neuron_frac_mean": 0.318115, "dead_neuron_frac_sd": 0.014050,
+        "whitened_ctx_cos_mean": 0.007365, "whitened_ctx_cos_sd": 0.001125,
+        "is_finite_all": true,
+        "per_seed": [{"seed":113201,"pure_seq_retention":0.645833,"early_context_ret":0.750000,"ctx_orthog":0.830616,"dead_neuron_frac":0.313477,"whitened_ctx_cos":0.008359,"fin":true},{"seed":113202,"pure_seq_retention":0.645833,"early_context_ret":0.666667,"ctx_orthog":0.818738,"dead_neuron_frac":0.312988,"whitened_ctx_cos":0.009183,"fin":true},{"seed":113203,"pure_seq_retention":0.729167,"early_context_ret":0.791667,"ctx_orthog":0.826736,"dead_neuron_frac":0.333008,"whitened_ctx_cos":0.006754,"fin":true},{"seed":113204,"pure_seq_retention":0.760417,"early_context_ret":0.833333,"ctx_orthog":0.821019,"dead_neuron_frac":0.320312,"whitened_ctx_cos":0.005573,"fin":true},{"seed":113205,"pure_seq_retention":0.677083,"early_context_ret":0.708333,"ctx_orthog":0.821649,"dead_neuron_frac":0.293457,"whitened_ctx_cos":0.007935,"fin":true},{"seed":113206,"pure_seq_retention":0.645833,"early_context_ret":0.666667,"ctx_orthog":0.830042,"dead_neuron_frac":0.333008,"whitened_ctx_cos":0.006658,"fin":true},{"seed":113207,"pure_seq_retention":0.645833,"early_context_ret":0.708333,"ctx_orthog":0.826130,"dead_neuron_frac":0.331055,"whitened_ctx_cos":0.007467,"fin":true},{"seed":113208,"pure_seq_retention":0.750000,"early_context_ret":0.958333,"ctx_orthog":0.831622,"dead_neuron_frac":0.307617,"whitened_ctx_cos":0.006994,"fin":true}]
+      },
+      "CEF_E30_UNWHITENED": {
+        "pure_seq_retention_mean": 0.580729, "pure_seq_retention_sd": 0.050343,
+        "early_context_ret_mean": 0.552083, "early_context_ret_sd": 0.108539,
+        "ctx_orthog_mean": 0.639653, "ctx_orthog_sd": 0.009319,
+        "dead_neuron_frac_mean": 0.581970, "dead_neuron_frac_sd": 0.011473,
+        "whitened_ctx_cos_mean": -0.049716, "whitened_ctx_cos_sd": 0.001191,
+        "is_finite_all": true,
+        "per_seed": [{"seed":113201,"pure_seq_retention":0.562500,"early_context_ret":0.666667,"ctx_orthog":0.644388,"dead_neuron_frac":0.581055,"whitened_ctx_cos":-0.050997,"fin":true},{"seed":113202,"pure_seq_retention":0.500000,"early_context_ret":0.333333,"ctx_orthog":0.646179,"dead_neuron_frac":0.583496,"whitened_ctx_cos":-0.048863,"fin":true},{"seed":113203,"pure_seq_retention":0.604167,"early_context_ret":0.500000,"ctx_orthog":0.624605,"dead_neuron_frac":0.598145,"whitened_ctx_cos":-0.051373,"fin":true},{"seed":113204,"pure_seq_retention":0.645833,"early_context_ret":0.666667,"ctx_orthog":0.641566,"dead_neuron_frac":0.584961,"whitened_ctx_cos":-0.047635,"fin":true},{"seed":113205,"pure_seq_retention":0.583333,"early_context_ret":0.583333,"ctx_orthog":0.652751,"dead_neuron_frac":0.569336,"whitened_ctx_cos":-0.049931,"fin":true},{"seed":113206,"pure_seq_retention":0.520833,"early_context_ret":0.500000,"ctx_orthog":0.641048,"dead_neuron_frac":0.590332,"whitened_ctx_cos":-0.049315,"fin":true},{"seed":113207,"pure_seq_retention":0.604167,"early_context_ret":0.583333,"ctx_orthog":0.627884,"dead_neuron_frac":0.586426,"whitened_ctx_cos":-0.049448,"fin":true},{"seed":113208,"pure_seq_retention":0.625000,"early_context_ret":0.583333,"ctx_orthog":0.638802,"dead_neuron_frac":0.562012,"whitened_ctx_cos":-0.050166,"fin":true}]
+      },
+      "UNIFIED_PC_SEQ": {
+        "pure_seq_retention_mean": 0.651042, "pure_seq_retention_sd": 0.038576,
+        "early_context_ret_mean": 0.557292, "early_context_ret_sd": 0.086078,
+        "ctx_orthog_mean": 1.050225, "ctx_orthog_sd": 0.002539,
+        "dead_neuron_frac_mean": 0.000000, "dead_neuron_frac_sd": 0.000000,
+        "whitened_ctx_cos_mean": -0.050248, "whitened_ctx_cos_sd": 0.001374,
+        "is_finite_all": true,
+        "per_seed": [{"seed":113201,"pure_seq_retention":0.604167,"early_context_ret":0.416667,"ctx_orthog":1.051892,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.050565,"fin":true},{"seed":113202,"pure_seq_retention":0.614583,"early_context_ret":0.500000,"ctx_orthog":1.049153,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.051492,"fin":true},{"seed":113203,"pure_seq_retention":0.614583,"early_context_ret":0.541667,"ctx_orthog":1.049992,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.050778,"fin":true},{"seed":113204,"pure_seq_retention":0.656250,"early_context_ret":0.541667,"ctx_orthog":1.052584,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.051161,"fin":true},{"seed":113205,"pure_seq_retention":0.697917,"early_context_ret":0.708333,"ctx_orthog":1.046446,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.047112,"fin":true},{"seed":113206,"pure_seq_retention":0.656250,"early_context_ret":0.583333,"ctx_orthog":1.048708,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.049690,"fin":true},{"seed":113207,"pure_seq_retention":0.708333,"early_context_ret":0.625000,"ctx_orthog":1.054311,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.050780,"fin":true},{"seed":113208,"pure_seq_retention":0.656250,"early_context_ret":0.541667,"ctx_orthog":1.048712,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.050406,"fin":true}]
+      },
+      "ONLINE_MLP_EWC_SEQ": {
+        "pure_seq_retention_mean": 0.601562, "pure_seq_retention_sd": 0.069933,
+        "early_context_ret_mean": 0.500000, "early_context_ret_sd": 0.142609,
+        "ctx_orthog_mean": 0.380332, "ctx_orthog_sd": 0.042518,
+        "dead_neuron_frac_mean": 0.000000, "dead_neuron_frac_sd": 0.000000,
+        "whitened_ctx_cos_mean": -0.049976, "whitened_ctx_cos_sd": 0.000001,
+        "is_finite_all": true,
+        "per_seed": [{"seed":113201,"pure_seq_retention":0.541667,"early_context_ret":0.541667,"ctx_orthog":0.373518,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.049976,"fin":true},{"seed":113202,"pure_seq_retention":0.489583,"early_context_ret":0.333333,"ctx_orthog":0.313701,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.049976,"fin":true},{"seed":113203,"pure_seq_retention":0.635417,"early_context_ret":0.500000,"ctx_orthog":0.426106,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.049977,"fin":true},{"seed":113204,"pure_seq_retention":0.697917,"early_context_ret":0.750000,"ctx_orthog":0.414735,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.049976,"fin":true},{"seed":113205,"pure_seq_retention":0.541667,"early_context_ret":0.333333,"ctx_orthog":0.335798,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.049976,"fin":true},{"seed":113206,"pure_seq_retention":0.645833,"early_context_ret":0.625000,"ctx_orthog":0.424946,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.049976,"fin":true},{"seed":113207,"pure_seq_retention":0.614583,"early_context_ret":0.416667,"ctx_orthog":0.398055,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.049976,"fin":true},{"seed":113208,"pure_seq_retention":0.645833,"early_context_ret":0.500000,"ctx_orthog":0.355800,"dead_neuron_frac":0.000000,"whitened_ctx_cos":-0.049976,"fin":true}]
+      }
+    }
+  },
+  "paired_diffs": {
+    "part1_by_rho": {
+      "0.00": {
+        "DG_WHITENED_vs_E30_UNWHITENED": {"pure_seq_diff_mean": 0.076823, "pure_seq_diff_sd": 0.034295, "early_ctx_diff_mean": 0.156250, "early_ctx_diff_sd": 0.062002, "ctx_orthog_diff_mean": 0.065107, "ctx_orthog_diff_sd": 0.007338},
+        "DG_WHITENED_vs_MEAN_SUB_ONLY": {"pure_seq_diff_mean": -0.013021, "pure_seq_diff_sd": 0.025967, "early_ctx_diff_mean": -0.020833, "early_ctx_diff_sd": 0.049801, "ctx_orthog_diff_mean": -0.004035, "ctx_orthog_diff_sd": 0.002797},
+        "DG_WHITENED_vs_UNIFIED_PC_SEQ": {"pure_seq_diff_mean": 0.140625, "pure_seq_diff_sd": 0.032940, "early_ctx_diff_mean": 0.208333, "early_ctx_diff_sd": 0.106812, "ctx_orthog_diff_mean": -0.069011, "ctx_orthog_diff_sd": 0.010160}
+      },
+      "0.40": {
+        "DG_WHITENED_vs_E30_UNWHITENED": {"pure_seq_diff_mean": 0.378906, "pure_seq_diff_sd": 0.046896, "early_ctx_diff_mean": 0.468750, "early_ctx_diff_sd": 0.153901, "ctx_orthog_diff_mean": 0.784361, "ctx_orthog_diff_sd": 0.012898},
+        "DG_WHITENED_vs_MEAN_SUB_ONLY": {"pure_seq_diff_mean": -0.049479, "pure_seq_diff_sd": 0.034660, "early_ctx_diff_mean": -0.046875, "early_ctx_diff_sd": 0.064694, "ctx_orthog_diff_mean": -0.003006, "ctx_orthog_diff_sd": 0.002605},
+        "DG_WHITENED_vs_UNIFIED_PC_SEQ": {"pure_seq_diff_mean": 0.210938, "pure_seq_diff_sd": 0.078496, "early_ctx_diff_mean": 0.322917, "early_ctx_diff_sd": 0.153901, "ctx_orthog_diff_mean": 0.319449, "ctx_orthog_diff_sd": 0.036070}
+      },
+      "0.70": {
+        "DG_WHITENED_vs_E30_UNWHITENED": {"pure_seq_diff_mean": 0.373698, "pure_seq_diff_sd": 0.031712, "early_ctx_diff_mean": 0.369792, "early_ctx_diff_sd": 0.146787, "ctx_orthog_diff_mean": 0.876302, "ctx_orthog_diff_sd": 0.008325},
+        "DG_WHITENED_vs_MEAN_SUB_ONLY": {"pure_seq_diff_mean": -0.046875, "pure_seq_diff_sd": 0.035215, "early_ctx_diff_mean": -0.046875, "early_ctx_diff_sd": 0.064694, "ctx_orthog_diff_mean": -0.000584, "ctx_orthog_diff_sd": 0.002757},
+        "DG_WHITENED_vs_UNIFIED_PC_SEQ": {"pure_seq_diff_mean": 0.278646, "pure_seq_diff_sd": 0.068590, "early_ctx_diff_mean": 0.333333, "early_ctx_diff_sd": 0.166667, "ctx_orthog_diff_mean": 0.617619, "ctx_orthog_diff_sd": 0.028675}
+      },
+      "0.85": {
+        "DG_WHITENED_vs_E30_UNWHITENED": {"pure_seq_diff_mean": 0.289062, "pure_seq_diff_sd": 0.028798, "early_ctx_diff_mean": 0.281250, "early_ctx_diff_sd": 0.125495, "ctx_orthog_diff_mean": 0.896181, "ctx_orthog_diff_sd": 0.006486},
+        "DG_WHITENED_vs_MEAN_SUB_ONLY": {"pure_seq_diff_mean": -0.044271, "pure_seq_diff_sd": 0.030876, "early_ctx_diff_mean": 0.088542, "early_ctx_diff_sd": 0.060739, "ctx_orthog_diff_mean": 0.001551, "ctx_orthog_diff_sd": 0.004556},
+        "DG_WHITENED_vs_UNIFIED_PC_SEQ": {"pure_seq_diff_mean": 0.251302, "pure_seq_diff_sd": 0.047715, "early_ctx_diff_mean": 0.265625, "early_ctx_diff_sd": 0.133515, "ctx_orthog_diff_mean": 0.769284, "ctx_orthog_diff_sd": 0.016071}
+      },
+      "0.92": {
+        "DG_WHITENED_vs_E30_UNWHITENED": {"pure_seq_diff_mean": 0.204427, "pure_seq_diff_sd": 0.045893, "early_ctx_diff_mean": 0.244792, "early_ctx_diff_sd": 0.126846, "ctx_orthog_diff_mean": 0.905831, "ctx_orthog_diff_sd": 0.007651},
+        "DG_WHITENED_vs_MEAN_SUB_ONLY": {"pure_seq_diff_mean": -0.062500, "pure_seq_diff_sd": 0.033868, "early_ctx_diff_mean": 0.098958, "early_ctx_diff_sd": 0.135359, "ctx_orthog_diff_mean": 0.003900, "ctx_orthog_diff_sd": 0.003152},
+        "DG_WHITENED_vs_UNIFIED_PC_SEQ": {"pure_seq_diff_mean": 0.192708, "pure_seq_diff_sd": 0.042404, "early_ctx_diff_mean": 0.229167, "early_ctx_diff_sd": 0.159052, "ctx_orthog_diff_mean": 0.838331, "ctx_orthog_diff_sd": 0.009024}
+      }
+    },
+    "part2_clustered": {
+      "DG_WHITENED_vs_E30_UNWHITENED": {"pure_seq_diff_mean": 0.305990, "pure_seq_diff_sd": 0.042381, "early_ctx_diff_mean": 0.286458, "early_ctx_diff_sd": 0.112329, "ctx_orthog_diff_mean": 0.266974, "ctx_orthog_diff_sd": 0.007294},
+      "DG_WHITENED_vs_MEAN_SUB_ONLY": {"pure_seq_diff_mean": 0.199219, "pure_seq_diff_sd": 0.039149, "early_ctx_diff_mean": 0.078125, "early_ctx_diff_sd": 0.075322, "ctx_orthog_diff_mean": 0.080808, "ctx_orthog_diff_sd": 0.007035},
+      "DG_WHITENED_vs_UNIFIED_PC_SEQ": {"pure_seq_diff_mean": 0.235677, "pure_seq_diff_sd": 0.052509, "early_ctx_diff_mean": 0.281250, "early_ctx_diff_sd": 0.133166, "ctx_orthog_diff_mean": -0.143598, "ctx_orthog_diff_sd": 0.006947}
+    }
+  }
+}
