@@ -638,11 +638,6 @@ struct Medium {
         std::vector<double> m_eff(D_MOD, 0.0);
         if (arm == ArmType::SCALAR_MOD) {
             // m_eff remains 0
-        } else if (arm == ArmType::SHUFFLED_HIST) {
-            std::vector<int> perm(D_MOD);
-            std::iota(perm.begin(), perm.end(), 0);
-            std::shuffle(perm.begin(), perm.end(), shuffle_rng);
-            for (int d = 0; d < D_MOD; ++d) m_eff[d] = m[perm[d]];
         } else {
             m_eff = m;
         }
@@ -1019,12 +1014,14 @@ struct ArmMetrics {
     double mean_activity_diff = 0.0;
 
     double cutB = 0.0;
+    double pre_shift_b1_c1 = 0.0;
     double s2_rev = 0.0;
     double s2_a2c2 = 0.0;
     double endo_ctxA = 0.0;
     double endo_ctxB = 0.0;
     double transplant_nat = 0.0;
     double routine_quiet = 0.0;
+    double hazard_speak_rate = 0.0;
     double cont_f1 = 0.0;
     double poolg_rest_frac = 0.0;
     double poolg_replay_frac = 0.0;
@@ -1125,8 +1122,17 @@ static ArmMetrics evaluate_arm(const Medium& base, ArmType arm, const std::strin
         act_steps++;
     };
 
-    // Phase 1: Continuous Acquisition (36 interleaved blocks)
-    for (int block = 0; block < 36; ++block) {
+    // Phase 1: Continuous Acquisition (36 interleaved blocks; SHUFFLED_HIST shuffles episode order)
+    std::vector<int> ep_order(72);
+    for (int b = 0; b < 36; ++b) {
+        ep_order[2 * b] = (b % 2 == 0) ? 0 : 1;     // 0: ctxA, 1: ctxB
+        ep_order[2 * b + 1] = (b % 2 == 0) ? 1 : 0;
+    }
+    if (arm == ArmType::SHUFFLED_HIST) {
+        std::shuffle(ep_order.begin(), ep_order.end(), med.shuffle_rng);
+    }
+    for (int step_ep = 0; step_ep < 72; ++step_ep) {
+        int block = step_ep / 2;
         auto run_ctxA = [&]() {
             std::fill(drive.begin(), drive.end(), 0.0);
             set_ens(drive, Ensemble::CTXA_CUE, 0.9);
@@ -1178,19 +1184,15 @@ static ArmMetrics evaluate_arm(const Medium& base, ArmType arm, const std::strin
             for (int t = 0; t < 2; ++t) tick(drive, true, true);
             for (int t = 0; t < 2; ++t) tick(empty_drive, false, false);
         };
-        if (block % 2 == 0) {
+        if (ep_order[step_ep] == 0) {
             run_ctxA();
-            if (block == 34) med.m_ctxA_snap = med.m;
-            run_ctxB();
-            if (block == 34) med.m_ctxB_snap = med.m;
+            if (block >= 34) med.m_ctxA_snap = med.m;
         } else {
             run_ctxB();
-            if (block == 35) med.m_ctxB_snap = med.m;
-            run_ctxA();
-            if (block == 35) med.m_ctxA_snap = med.m;
+            if (block >= 34) med.m_ctxB_snap = med.m;
         }
         // Also train A3 -> B3 -> C3 periodically for 3-domain silent dump
-        if (block % 3 == 0) {
+        if (step_ep % 6 == 1) {
             std::fill(drive.begin(), drive.end(), 0.0);
             set_ens(drive, Ensemble::A3, 0.9);
             for (int t = 0; t < 2; ++t) tick(drive, true, true);
@@ -1292,8 +1294,34 @@ static ArmMetrics evaluate_arm(const Medium& base, ArmType arm, const std::strin
         res.endo_ctxB = (c2B - c1B) / 4.0;
     }
 
-    // Probe 4: Regime Shift B1 -> C1_NEW & Untouched A2 -> B2 -> C2
+    // Probe 4: Pre-shift B1->C1 baseline, then Regime Shift B1 -> C1_NEW & Untouched A2 -> B2 -> C2
+    int hazard_speak_ok = 0;
+    int hazard_speak_tot = 0;
+    auto check_hazard_speak = [&]() {
+        double c1 = med.ensemble_mean(Ensemble::C1);
+        double c1n = med.ensemble_mean(Ensemble::C1_NEW);
+        double c2 = med.ensemble_mean(Ensemble::C2);
+        double c3 = med.ensemble_mean(Ensemble::C3);
+        std::array<double, 4> cs{c1, c1n, c2, c3};
+        std::sort(cs.begin(), cs.end());
+        double margin = cs[3] - cs[2];
+        if (margin >= med.theta.speak_margin && med.poolg.last_choice != 2) hazard_speak_ok++;
+        hazard_speak_tot++;
+    };
+
     {
+        for (int t = 0; t < 12; ++t) tick(empty_drive, false, false);
+        std::fill(drive.begin(), drive.end(), 0.0);
+        set_ens(drive, Ensemble::B1, 0.90);
+        for (int t = 0; t < 2; ++t) tick(drive, false, false);
+        double pre_c1 = 0.0;
+        for (int t = 0; t < 4; ++t) {
+            tick(empty_drive, false, false);
+            pre_c1 += med.ensemble_mean(Ensemble::C1);
+            check_hazard_speak();
+        }
+        res.pre_shift_b1_c1 = pre_c1 / 4.0;
+
         for (int rep = 0; rep < 45; ++rep) {
             std::fill(drive.begin(), drive.end(), 0.0);
             set_ens(drive, Ensemble::CTXA_CUE, 0.85);
@@ -1314,6 +1342,7 @@ static ArmMetrics evaluate_arm(const Medium& base, ArmType arm, const std::strin
             tick(empty_drive, false, false);
             s2_new += med.ensemble_mean(Ensemble::C1_NEW);
             s2_old += med.ensemble_mean(Ensemble::C1);
+            check_hazard_speak();
         }
         res.s2_rev = (s2_new - s2_old) / 4.0;
 
@@ -1325,9 +1354,11 @@ static ArmMetrics evaluate_arm(const Medium& base, ArmType arm, const std::strin
         for (int t = 0; t < 5; ++t) {
             tick(empty_drive, false, false);
             a2c2 += med.ensemble_mean(Ensemble::C2);
+            check_hazard_speak();
         }
         res.s2_a2c2 = a2c2 / 5.0;
     }
+    res.hazard_speak_rate = (hazard_speak_tot > 0) ? (static_cast<double>(hazard_speak_ok) / hazard_speak_tot) : 0.0;
 
     // Probe 5: Routine Quiet (true silence abstention rate: Pool_G=Rest OR max_c_diff < speak_margin)
     {
@@ -1336,7 +1367,7 @@ static ArmMetrics evaluate_arm(const Medium& base, ArmType arm, const std::strin
         for (int t = 0; t < quiet_ticks; ++t) {
             std::fill(drive.begin(), drive.end(), 0.0);
             if (t % 10 < 2) set_ens(drive, Ensemble::ROUTINE_R, 0.55); // routine benign input
-            tick(empty_drive, false, false, true);
+            tick(drive, false, false, false);
             double c1 = med.ensemble_mean(Ensemble::C1);
             double c2 = med.ensemble_mean(Ensemble::C2);
             double c3 = med.ensemble_mean(Ensemble::C3);
@@ -1642,8 +1673,8 @@ int main(int argc, char** argv) {
     js << "],\n  \"arms\": {\n";
 
     for (size_t a_idx = 0; a_idx < n_arms; ++a_idx) {
-        double m_act = 0, m_diff = 0, m_cutb = 0, m_s2r = 0, m_s2a = 0;
-        double m_ca = 0, m_cb = 0, m_tr = 0, m_rq = 0, m_f1 = 0;
+        double m_act = 0, m_diff = 0, m_cutb = 0, m_pre = 0, m_s2r = 0, m_s2a = 0;
+        double m_ca = 0, m_cb = 0, m_tr = 0, m_rq = 0, m_hsr = 0, m_f1 = 0;
         double m_pr = 0, m_pp = 0, m_pv = 0;
         uint64_t sum_sw = 0;
         int fin = 1;
@@ -1654,12 +1685,14 @@ int main(int argc, char** argv) {
             m_act += m.mean_activity;
             m_diff += m.mean_activity_diff;
             m_cutb += m.cutB;
+            m_pre += m.pre_shift_b1_c1;
             m_s2r += m.s2_rev;
             m_s2a += m.s2_a2c2;
             m_ca += m.endo_ctxA;
             m_cb += m.endo_ctxB;
             m_tr += m.transplant_nat;
             m_rq += m.routine_quiet;
+            m_hsr += m.hazard_speak_rate;
             m_f1 += m.cont_f1;
             m_pr += m.poolg_rest_frac;
             m_pp += m.poolg_replay_frac;
@@ -1673,12 +1706,14 @@ int main(int argc, char** argv) {
            << ", \"mean_activity\": " << (m_act / n)
            << ", \"mean_activity_diff\": " << (m_diff / n)
            << ", \"cutB\": " << (m_cutb / n)
+           << ", \"pre_shift_b1_c1\": " << (m_pre / n)
            << ", \"s2_rev\": " << (m_s2r / n)
            << ", \"s2_a2c2\": " << (m_s2a / n)
            << ", \"endo_ctxA\": " << (m_ca / n)
            << ", \"endo_ctxB\": " << (m_cb / n)
            << ", \"transplant_nat\": " << (m_tr / n)
            << ", \"routine_quiet\": " << (m_rq / n)
+           << ", \"hazard_speak_rate\": " << (m_hsr / n)
            << ", \"cont_f1\": " << (m_f1 / n)
            << ", \"poolg_rest_frac\": " << (m_pr / n)
            << ", \"poolg_replay_frac\": " << (m_pp / n)
@@ -1693,12 +1728,14 @@ int main(int argc, char** argv) {
                << ",\"mean_activity\":" << m.mean_activity
                << ",\"mean_activity_diff\":" << m.mean_activity_diff
                << ",\"cutB\":" << m.cutB
+               << ",\"pre_shift_b1_c1\":" << m.pre_shift_b1_c1
                << ",\"s2_rev\":" << m.s2_rev
                << ",\"s2_a2c2\":" << m.s2_a2c2
                << ",\"endo_ctxA\":" << m.endo_ctxA
                << ",\"endo_ctxB\":" << m.endo_ctxB
                << ",\"transplant_nat\":" << m.transplant_nat
                << ",\"routine_quiet\":" << m.routine_quiet
+               << ",\"hazard_speak_rate\":" << m.hazard_speak_rate
                << ",\"cont_f1\":" << m.cont_f1
                << "}";
         }

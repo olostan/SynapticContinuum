@@ -55,9 +55,12 @@ DEFAULT_THETA = np.array([p[3] for p in PARAM_SPECS], dtype=np.float64)
 def get_commit_sha() -> str:
     try:
         out = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL)
-        return out.decode("utf-8").strip()
-    except Exception:
-        return "unknown"
+        sha = out.decode("utf-8").strip()
+    except Exception as exc:
+        raise RuntimeError(f"PROVENANCE_GAP: missing commit_sha ({exc})") from exc
+    if not sha or sha == "unknown":
+        raise RuntimeError("PROVENANCE_GAP: missing commit_sha")
+    return sha
 
 
 def vec_to_dict(x: np.ndarray) -> Dict[str, float]:
@@ -119,7 +122,9 @@ def score_metrics(res: Dict) -> Dict:
 
     finite = int(intact.get("finite", 0))
     idle_sw = int(intact.get("idle_sw", 999999))
+    mean_activity = float(intact.get("mean_activity", 0.0))
     cutB = float(intact.get("cutB", -1.0))
+    pre_shift_b1_c1 = float(intact.get("pre_shift_b1_c1", 0.0))
     s2_rev = float(intact.get("s2_rev", -1.0))
     s2_a2c2 = float(intact.get("s2_a2c2", 0.0))
     endo_ctxA = float(intact.get("endo_ctxA", -1.0))
@@ -127,15 +132,19 @@ def score_metrics(res: Dict) -> Dict:
     endo_min = min(endo_ctxA, endo_ctxB)
     transplant = float(intact.get("transplant_nat", -1.0))
     routine_quiet = float(intact.get("routine_quiet", 0.0))
+    hazard_speak_rate = float(intact.get("hazard_speak_rate", 0.0))
     cont_f1 = float(intact.get("cont_f1", 0.0))
     pg_var = float(intact.get("poolg_choice_var", 0.0))
 
-    # Hard viability floors for MAP-Elites / constrained optimization
+    # Hard viability floors for MAP-Elites / constrained optimization (anti-hacked)
     viable = (
         finite == 1
         and idle_sw == 0
         and cutB > 0.03
-        and routine_quiet >= 0.65
+        and pre_shift_b1_c1 >= 0.05
+        and routine_quiet >= 0.70
+        and hazard_speak_rate >= 0.50
+        and 0.008 <= mean_activity <= 0.045
     )
 
     # Smooth constrained objective (penalizes constraint violations, rewards multi-objective floors)
@@ -146,8 +155,16 @@ def score_metrics(res: Dict) -> Dict:
         penalty += 50.0 + idle_sw
     if cutB < 0.05:
         penalty += 4.0 * (0.05 - cutB)
+    if pre_shift_b1_c1 < 0.05:
+        penalty += 6.0 * (0.05 - pre_shift_b1_c1)
     if routine_quiet < 0.70:
         penalty += 4.0 * (0.70 - routine_quiet)
+    if hazard_speak_rate < 0.50:
+        penalty += 4.0 * (0.50 - hazard_speak_rate)
+    if mean_activity < 0.008:
+        penalty += 20.0 * (0.008 - mean_activity)
+    elif mean_activity > 0.045:
+        penalty += 20.0 * (mean_activity - 0.045)
     if s2_rev < 0.02:
         penalty += 3.0 * (0.02 - s2_rev)
     if s2_a2c2 < 0.15:
@@ -165,6 +182,7 @@ def score_metrics(res: Dict) -> Dict:
         + 1.5 * endo_min
         + 1.5 * transplant
         + 0.8 * routine_quiet
+        + 0.6 * hazard_speak_rate
         + 1.0 * cont_f1
         + 0.4 * idle_gain
         + 0.4 * mod_gain
@@ -177,7 +195,9 @@ def score_metrics(res: Dict) -> Dict:
         "viable": bool(viable),
         "finite": finite,
         "idle_sw": idle_sw,
+        "mean_activity": mean_activity,
         "cutB": cutB,
+        "pre_shift_b1_c1": pre_shift_b1_c1,
         "s2_rev": s2_rev,
         "s2_a2c2": s2_a2c2,
         "endo_ctxA": endo_ctxA,
@@ -185,6 +205,7 @@ def score_metrics(res: Dict) -> Dict:
         "endo_ctx_min": endo_min,
         "transplant_nat": transplant,
         "routine_quiet": routine_quiet,
+        "hazard_speak_rate": hazard_speak_rate,
         "cont_f1": cont_f1,
         "poolg_choice_var": pg_var,
     }
@@ -557,6 +578,8 @@ def main() -> int:
     args = parser.parse_args()
 
     commit_sha = args.commit_sha or get_commit_sha()
+    if not commit_sha or commit_sha == "unknown":
+        raise RuntimeError("PROVENANCE_GAP: missing commit_sha")
     roots = [int(x.strip()) for x in args.roots.split(",") if x.strip()]
     t0 = time.time()
 
