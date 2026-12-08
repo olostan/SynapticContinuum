@@ -45,8 +45,8 @@ artifacts:
     bytes: 5905
     sha256: a5445ede8240b70debebbf08fa32f78b057126e93fadfc56b697ab8665a826ca
   - path: configs/datasets/README.md
-    bytes: 5663
-    sha256: b6a1df2d3ded50f58012f1b0daa7d05a20dcc01be1bd549f5de0457407bd0c5c
+    bytes: 7980
+    sha256: 02e58fdcf55d9c491bf85a82a5e86f539d2c2ad10abd04cf5266ae2afcd67cf7
   - path: configs/datasets/ds_so06_so07_clip_multimodal.yaml
     bytes: 4927
     sha256: e623f5b5213639ef6d8abefb0ff00848b7cab1a81fc091abddcc3d284b395fc0
