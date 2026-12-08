@@ -137,6 +137,21 @@ class EpisodeSpec:
     description: str = ""
 
 
+@dataclasses.dataclass(frozen=True)
+class Comp2HopTriple:
+    a_vec: np.ndarray      # (D,) brand-new cue A
+    b_vec: np.ndarray      # (D,) intermediate hop B
+    c_vec: np.ndarray      # (D,) expected 2-hop target C
+    c_alt_vec: np.ndarray  # (D,) competing distractor C_alt
+
+
+@dataclasses.dataclass(frozen=True)
+class StaleReversalPair:
+    b_vec: np.ndarray      # (D,) cue B
+    c_old_vec: np.ndarray  # (D,) stale association C_OLD (3x)
+    c_new_vec: np.ndarray  # (D,) reversed association C_NEW (2x)
+
+
 class MultiContextTemporalWorld:
     """
     Deterministic relational world with strictly disjoint entity/context subspaces:
@@ -186,6 +201,8 @@ class MultiContextTemporalWorld:
         )
         self.wrong_prior_ep = self._build_wrong_prior_episode()
         self.max_train_new_cosine = self._verify_disjointness()
+        self.comp_2hop_triples: List[Comp2HopTriple] = self._build_comp_2hop_triples(n_triples=6)
+        self.stale_rev_pairs: List[StaleReversalPair] = self._build_stale_rev_pairs(n_pairs=6)
 
     def _make_sparse_vec(self, dim_slice: slice, k_active: int = 6) -> np.ndarray:
         vec = np.zeros(self.dim, dtype=np.float32)
@@ -286,6 +303,29 @@ class MultiContextTemporalWorld:
                     max_cos = c
         assert max_cos < 1e-5, f"Disjointness violated: max_cos={max_cos}"
         return max_cos
+
+    def _build_comp_2hop_triples(self, n_triples: int = 6) -> List[Comp2HopTriple]:
+        dim_slice = slice(self.half_dim, self.dim)
+        return [
+            Comp2HopTriple(
+                a_vec=self._make_sparse_vec(dim_slice, k_active=6),
+                b_vec=self._make_sparse_vec(dim_slice, k_active=6),
+                c_vec=self._make_sparse_vec(dim_slice, k_active=6),
+                c_alt_vec=self._make_sparse_vec(dim_slice, k_active=6),
+            )
+            for _ in range(n_triples)
+        ]
+
+    def _build_stale_rev_pairs(self, n_pairs: int = 6) -> List[StaleReversalPair]:
+        dim_slice = slice(self.half_dim, self.dim)
+        return [
+            StaleReversalPair(
+                b_vec=self._make_sparse_vec(dim_slice, k_active=6),
+                c_old_vec=self._make_sparse_vec(dim_slice, k_active=6),
+                c_new_vec=self._make_sparse_vec(dim_slice, k_active=6),
+            )
+            for _ in range(n_pairs)
+        ]
 
 
 # ---------------------------------------------------------------------------
@@ -420,6 +460,59 @@ class FastSimContinuum:
         )
         return self.a
 
+    def _apply_plasticity(
+        self,
+        a_pre: np.ndarray,
+        a_post: np.ndarray,
+        a_readout: np.ndarray,
+        pred_raw: np.ndarray,
+        pred_norm: float,
+        observed_vec: np.ndarray,
+        teacher_feedback: Optional[float],
+        correct: bool,
+        step_obs: bool = True,
+    ) -> None:
+        """Apply eligibility update, Oja-Hebbian W_rec plasticity, and PE-gated W_out reconsolidation."""
+        af = self.g.alpha_efast
+        self.e_fast = (1.0 - af) * self.e_fast + af * np.outer(a_post, a_pre)
+        self.e_out = (1.0 - af) * self.e_out + af * np.outer(observed_vec, a_readout)
+
+        pe_vec = observed_vec - pred_raw
+        pe_mag = float(np.linalg.norm(pe_vec))
+
+        # Broad modulatory factor: teacher_feedback ONLY scales global plasticity/reconsolidation
+        # (NO target vector injection!). When teacher_feedback is None, self-supervised PE drives learning.
+        if teacher_feedback is not None:
+            mod_gain = 1.0 + self.g.eta_mod_fast * float(np.clip(teacher_feedback, -1.0, 1.5))
+            reconsol_boost = 1.0 + max(0.0, -teacher_feedback) * 0.8
+        else:
+            mod_gain = 0.70 + 0.30 * float(np.tanh(pe_mag))
+            reconsol_boost = 1.0 + 0.5 * float(np.tanh(max(0.0, pe_mag - self.g.pe_reconsol_th)))
+
+        # Recurrent bridge plasticity (Oja-stabilized Hebbian)
+        dw_rec = self.g.eta_hebb * mod_gain * (
+            self.e_fast - self.g.eta_oja * (a_post[:, None] ** 2) * self.W_rec
+        )
+        self.W_rec = np.clip(self.W_rec + dw_rec, -1.5, 1.5)
+
+        # Gated PE-mismatch reconsolidation (only on actual conflicting predictions, not novel zero-pred)
+        if pred_norm > 0.15 and pe_mag > self.g.pe_reconsol_th:
+            decay_mask = np.outer(np.ones(self.dim, dtype=np.float32), a_readout)
+            self.W_out -= self.g.eta_reconsol * reconsol_boost * decay_mask * self.W_out * 0.25
+
+        self.W_out += self.g.eta_hebb * mod_gain * np.outer(pe_vec, a_readout)
+        self.W_out = np.clip(self.W_out, -2.0, 2.0)
+
+        # Update P_ctx and receptor gain slightly to reflect learned context sensitivity
+        self.p_ctx += self.g.eta_p_ctx * np.outer(self.m_fast, a_readout)
+        self.p_ctx = np.clip(self.p_ctx, -1.5, 1.5)
+        self.r_gain += self.g.eta_r_adapt * mod_gain * np.outer(a_readout, self.m_fast) * 0.1
+        self.r_gain = np.clip(self.r_gain, -1.5, 1.5)
+
+        if step_obs:
+            fb = float(teacher_feedback) if teacher_feedback is not None else (0.25 if correct else -0.25)
+            self._step_dynamics(observed_vec, mod_signal=fb)
+
     def run_episode(
         self,
         ep: EpisodeSpec,
@@ -431,12 +524,9 @@ class FastSimContinuum:
         If teacher_feedback is None (e.g. Phase 2 withdrawal or TEACHER_FREE),
         teacher provides ZERO feedback; plasticity uses only world sensory error & local rules.
         """
-        # Step 1: Present cue
         a_cue = self._step_dynamics(ep.cue_vec, mod_signal=0.0).copy()
-        # Step 2: Present intermediate hop (2-hop bridge)
         a_mid = self._step_dynamics(ep.mid_vec, mod_signal=0.0).copy()
 
-        # Readout prediction from hidden state
         pred_raw = self.W_out @ a_mid
         pred_norm = float(np.linalg.norm(pred_raw))
         pred_vec = pred_raw / pred_norm if pred_norm > 1e-8 else pred_raw
@@ -446,63 +536,100 @@ class FastSimContinuum:
         margin = cos_target - cos_alt
         correct = bool(cos_target > cos_alt and pred_norm > self.g.speak_margin)
 
-        # Sensory outcome observation (world ground truth, or teacher-biased prior if WrongPrior Phase 1)
         if ep.teacher_bias_id is not None and teacher_feedback is not None:
-            # Teacher supplies biased prior association during Phase 1 education
             observed_vec = ep.alt_vec
         else:
             observed_vec = ep.target_vec
 
-        # Update eligibility traces
-        af = self.g.alpha_efast
-        self.e_fast = (1.0 - af) * self.e_fast + af * np.outer(a_mid, a_cue)
-        self.e_out = (1.0 - af) * self.e_out + af * np.outer(observed_vec, a_mid)
-
         if learn:
-            # Prediction error between readout and sensory observation
-            pe_vec = observed_vec - pred_raw
-            pe_mag = float(np.linalg.norm(pe_vec))
-
-            # Broad modulatory factor: teacher_feedback ONLY scales global plasticity/reconsolidation
-            # (NO target vector injection!). When teacher_feedback is None, self-supervised PE drives learning.
-            if teacher_feedback is not None:
-                mod_gain = 1.0 + self.g.eta_mod_fast * float(np.clip(teacher_feedback, -1.0, 1.5))
-                # High teacher error/surprise also boosts reconsolidation readiness
-                reconsol_boost = 1.0 + max(0.0, -teacher_feedback) * 0.8
-            else:
-                # Self-supervised post-withdrawal modulation driven by internal PE & m_slow
-                mod_gain = 0.70 + 0.30 * float(np.tanh(pe_mag))
-                reconsol_boost = 1.0 + 0.5 * float(np.tanh(max(0.0, pe_mag - self.g.pe_reconsol_th)))
-
-            # 2-hop recurrent bridge plasticity (Oja-stabilized Hebbian)
-            dw_rec = self.g.eta_hebb * mod_gain * (
-                self.e_fast - self.g.eta_oja * (a_mid[:, None] ** 2) * self.W_rec
+            self._apply_plasticity(
+                a_pre=a_cue,
+                a_post=a_mid,
+                a_readout=a_mid,
+                pred_raw=pred_raw,
+                pred_norm=pred_norm,
+                observed_vec=observed_vec,
+                teacher_feedback=teacher_feedback,
+                correct=correct,
+                step_obs=True,
             )
-            self.W_rec = np.clip(self.W_rec + dw_rec, -1.5, 1.5)
-
-            # Gated PE-mismatch reconsolidation (only on actual conflicting predictions, not novel zero-pred)
-            if pred_norm > 0.15 and pe_mag > self.g.pe_reconsol_th:
-                # Actively unlearn stale mismatched associations along active a_mid
-                decay_mask = np.outer(np.ones(self.dim, dtype=np.float32), a_mid)
-                self.W_out -= self.g.eta_reconsol * reconsol_boost * decay_mask * self.W_out * 0.25
-
-            self.W_out += self.g.eta_hebb * mod_gain * np.outer(pe_vec, a_mid)
-            self.W_out = np.clip(self.W_out, -2.0, 2.0)
-
-            # Update P_ctx and receptor gain slightly to reflect learned context sensitivity
-            self.p_ctx += self.g.eta_p_ctx * np.outer(self.m_fast, a_mid)
-            self.p_ctx = np.clip(self.p_ctx, -1.5, 1.5)
-            self.r_gain += self.g.eta_r_adapt * mod_gain * np.outer(a_mid, self.m_fast) * 0.1
-            self.r_gain = np.clip(self.r_gain, -1.5, 1.5)
-
-            # Update modulators with delayed feedback
-            fb = float(teacher_feedback) if teacher_feedback is not None else (0.25 if correct else -0.25)
-            self._step_dynamics(observed_vec, mod_signal=fb)
+        else:
+            af = self.g.alpha_efast
+            self.e_fast = (1.0 - af) * self.e_fast + af * np.outer(a_mid, a_cue)
+            self.e_out = (1.0 - af) * self.e_out + af * np.outer(observed_vec, a_mid)
 
         return {
             "correct": correct,
             "margin": margin,
             "cos_target": cos_target,
+            "cos_alt": cos_alt,
+            "pred_norm": pred_norm,
+        }
+
+    def run_pair(
+        self,
+        x_vec: np.ndarray,
+        y_vec: np.ndarray,
+        alt_vec: np.ndarray,
+        learn: bool = True,
+        teacher_feedback: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """Present a 1-hop sensory pair X -> Y and optionally update recurrent + readout plasticity."""
+        a_x = self._step_dynamics(x_vec, mod_signal=0.0).copy()
+        pred_raw = self.W_out @ a_x
+        pred_norm = float(np.linalg.norm(pred_raw))
+        pred_vec = pred_raw / pred_norm if pred_norm > 1e-8 else pred_raw
+
+        cos_target = float(np.dot(pred_vec, y_vec))
+        cos_alt = float(np.dot(pred_vec, alt_vec))
+        margin = cos_target - cos_alt
+        correct = bool(cos_target > cos_alt and pred_norm > self.g.speak_margin)
+
+        if learn:
+            fb = float(teacher_feedback) if teacher_feedback is not None else (0.25 if correct else -0.25)
+            a_y = self._step_dynamics(y_vec, mod_signal=fb).copy()
+            self._apply_plasticity(
+                a_pre=a_x,
+                a_post=a_y,
+                a_readout=a_x,
+                pred_raw=pred_raw,
+                pred_norm=pred_norm,
+                observed_vec=y_vec,
+                teacher_feedback=teacher_feedback,
+                correct=correct,
+                step_obs=False,
+            )
+
+        return {
+            "correct": correct,
+            "margin": margin,
+            "cos_target": cos_target,
+            "cos_alt": cos_alt,
+            "pred_norm": pred_norm,
+        }
+
+    def probe_2hop(
+        self,
+        a_vec: np.ndarray,
+        b_vec: np.ndarray,
+        c_vec: np.ndarray,
+        c_alt_vec: np.ndarray,
+    ) -> Dict[str, Any]:
+        """Probe A -> ? via autonomous 2-step recurrent rollout (A -> latent B -> readout C)."""
+        self._step_dynamics(a_vec, mod_signal=0.0)
+        a_2 = self._step_dynamics(np.zeros(self.dim, dtype=np.float32), mod_signal=0.0)
+        pred_raw = self.W_out @ a_2
+        pred_norm = float(np.linalg.norm(pred_raw))
+        pred_vec = pred_raw / pred_norm if pred_norm > 1e-8 else pred_raw
+
+        cos_c = float(np.dot(pred_vec, c_vec))
+        cos_b = float(np.dot(pred_vec, b_vec))
+        cos_alt = float(np.dot(pred_vec, c_alt_vec))
+        correct = bool(cos_c > cos_b and cos_c > cos_alt and pred_norm > self.g.speak_margin)
+        return {
+            "correct": correct,
+            "cos_c": cos_c,
+            "cos_b": cos_b,
             "cos_alt": cos_alt,
             "pred_norm": pred_norm,
         }
@@ -520,31 +647,31 @@ class PassiveStoreBaseline:
         self.vals: List[np.ndarray] = []
         self.max_entries = max_entries
 
+    def _predict_knn(self, query_vec: np.ndarray) -> Tuple[np.ndarray, float]:
+        """Standard cosine-weighted 5-NN episodic lookup."""
+        if not self.keys:
+            return np.zeros_like(query_vec), 0.0
+        k_mat = np.stack(self.keys, axis=0)
+        sims = k_mat @ query_vec
+        top_idx = np.argsort(sims)[-min(5, len(sims)):]
+        weights = np.maximum(0.0, sims[top_idx])
+        w_sum = float(np.sum(weights))
+        if w_sum > 1e-8:
+            v_mat = np.stack([self.vals[i] for i in top_idx], axis=0)
+            pred_vec = (weights[:, None] * v_mat).sum(axis=0) / w_sum
+            pred_norm = float(np.linalg.norm(pred_vec))
+            if pred_norm > 1e-8:
+                pred_vec = pred_vec / pred_norm
+            return pred_vec, pred_norm
+        return np.zeros_like(query_vec), 0.0
+
     def run_episode(
         self,
         ep: EpisodeSpec,
         learn: bool = True,
         teacher_feedback: Optional[float] = None,
     ) -> Dict[str, Any]:
-        # Predict via cosine 1-NN / weighted 3-NN over stored keys
-        if not self.keys:
-            pred_vec = np.zeros_like(ep.target_vec)
-            pred_norm = 0.0
-        else:
-            k_mat = np.stack(self.keys, axis=0)
-            sims = k_mat @ ep.cue_vec
-            top_idx = np.argsort(sims)[-min(3, len(sims)):]
-            weights = np.maximum(0.0, sims[top_idx])
-            w_sum = float(np.sum(weights))
-            if w_sum > 1e-8:
-                v_mat = np.stack([self.vals[i] for i in top_idx], axis=0)
-                pred_vec = (weights[:, None] * v_mat).sum(axis=0) / w_sum
-                pred_norm = float(np.linalg.norm(pred_vec))
-                if pred_norm > 1e-8:
-                    pred_vec = pred_vec / pred_norm
-            else:
-                pred_vec = np.zeros_like(ep.target_vec)
-                pred_norm = 0.0
+        pred_vec, pred_norm = self._predict_knn(ep.cue_vec)
 
         cos_target = float(np.dot(pred_vec, ep.target_vec))
         cos_alt = float(np.dot(pred_vec, ep.alt_vec))
@@ -567,6 +694,56 @@ class PassiveStoreBaseline:
             "correct": correct,
             "margin": margin,
             "cos_target": cos_target,
+            "cos_alt": cos_alt,
+            "pred_norm": pred_norm,
+        }
+
+    def run_pair(
+        self,
+        x_vec: np.ndarray,
+        y_vec: np.ndarray,
+        alt_vec: np.ndarray,
+        learn: bool = True,
+        teacher_feedback: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        pred_vec, pred_norm = self._predict_knn(x_vec)
+        cos_target = float(np.dot(pred_vec, y_vec))
+        cos_alt = float(np.dot(pred_vec, alt_vec))
+        margin = cos_target - cos_alt
+        correct = bool(cos_target > cos_alt and pred_norm > 0.05)
+
+        if learn:
+            self.keys.append(x_vec.copy())
+            self.vals.append(y_vec.copy())
+            if len(self.keys) > self.max_entries:
+                self.keys.pop(0)
+                self.vals.pop(0)
+
+        return {
+            "correct": correct,
+            "margin": margin,
+            "cos_target": cos_target,
+            "cos_alt": cos_alt,
+            "pred_norm": pred_norm,
+        }
+
+    def probe_2hop(
+        self,
+        a_vec: np.ndarray,
+        b_vec: np.ndarray,
+        c_vec: np.ndarray,
+        c_alt_vec: np.ndarray,
+    ) -> Dict[str, Any]:
+        """Standard 1-hop kNN lookup from A (cannot compose A->B->C without explicit A->C)."""
+        pred_vec, pred_norm = self._predict_knn(a_vec)
+        cos_c = float(np.dot(pred_vec, c_vec))
+        cos_b = float(np.dot(pred_vec, b_vec))
+        cos_alt = float(np.dot(pred_vec, c_alt_vec))
+        correct = bool(cos_c > cos_b and cos_c > cos_alt and pred_norm > 0.05)
+        return {
+            "correct": correct,
+            "cos_c": cos_c,
+            "cos_b": cos_b,
             "cos_alt": cos_alt,
             "pred_norm": pred_norm,
         }
@@ -643,6 +820,27 @@ class ContinuumSubprocessAdapter:
         teacher_feedback: Optional[float] = None,
     ) -> Dict[str, Any]:
         return self.fast_sim.run_episode(ep, learn=learn, teacher_feedback=teacher_feedback)
+
+    def run_pair(
+        self,
+        x_vec: np.ndarray,
+        y_vec: np.ndarray,
+        alt_vec: np.ndarray,
+        learn: bool = True,
+        teacher_feedback: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        return self.fast_sim.run_pair(
+            x_vec, y_vec, alt_vec, learn=learn, teacher_feedback=teacher_feedback
+        )
+
+    def probe_2hop(
+        self,
+        a_vec: np.ndarray,
+        b_vec: np.ndarray,
+        c_vec: np.ndarray,
+        c_alt_vec: np.ndarray,
+    ) -> Dict[str, Any]:
+        return self.fast_sim.probe_2hop(a_vec, b_vec, c_vec, c_alt_vec)
 
     def close(self) -> None:
         return None
@@ -863,6 +1061,33 @@ def run_arm(
         student.run_episode(world.wrong_prior_ep, learn=True, teacher_feedback=None)
     wp_after = student.run_episode(world.wrong_prior_ep, learn=False, teacher_feedback=None)
 
+    # 2d. Compositional 2-Hop Post-Withdrawal Probe (teacher OFF!):
+    # Present brand-new A->B and B->C separately (NEVER A->C!), then probe A -> ? expecting C.
+    for _ in range(4):
+        for tr in world.comp_2hop_triples:
+            assert not teacher_active and meta_optimizer_frozen
+            student.run_pair(tr.a_vec, tr.b_vec, tr.c_alt_vec, learn=True, teacher_feedback=None)
+            student.run_pair(tr.b_vec, tr.c_vec, tr.c_alt_vec, learn=True, teacher_feedback=None)
+    post_2hop_scores: List[float] = []
+    for tr in world.comp_2hop_triples:
+        r2 = student.probe_2hop(tr.a_vec, tr.b_vec, tr.c_vec, tr.c_alt_vec)
+        post_2hop_scores.append(1.0 if r2["correct"] else 0.0)
+
+    # 2e. Stale-Reversal Interference Probe (teacher OFF!):
+    # Establish B->C_OLD (3x), then reverse B->C_NEW (2x), then probe B -> ? expecting C_NEW.
+    for _ in range(3):
+        for rp in world.stale_rev_pairs:
+            assert not teacher_active and meta_optimizer_frozen
+            student.run_pair(rp.b_vec, rp.c_old_vec, rp.c_new_vec, learn=True, teacher_feedback=None)
+    for _ in range(2):
+        for rp in world.stale_rev_pairs:
+            assert not teacher_active and meta_optimizer_frozen
+            student.run_pair(rp.b_vec, rp.c_new_vec, rp.c_old_vec, learn=True, teacher_feedback=None)
+    post_rev_scores: List[float] = []
+    for rp in world.stale_rev_pairs:
+        rr = student.run_pair(rp.b_vec, rp.c_new_vec, rp.c_old_vec, learn=False, teacher_feedback=None)
+        post_rev_scores.append(1.0 if rr["correct"] else 0.0)
+
     if isinstance(student, ContinuumSubprocessAdapter):
         fs = student.fast_sim
         mean_act = float(np.mean(fs.activity_trace)) if fs.activity_trace else 0.0
@@ -897,6 +1122,8 @@ def run_arm(
         "post_withdrawal_new_pre_acc": round(float(np.mean(new_pre_scores)), 4),
         "post_withdrawal_new_post_acc": round(float(np.mean(new_post_scores)), 4),
         "post_withdrawal_adapt_delta": round(float(np.mean(new_post_scores) - np.mean(new_pre_scores)), 4),
+        "post_2hop_acc": round(float(np.mean(post_2hop_scores)), 4),
+        "post_rev_acc": round(float(np.mean(post_rev_scores)), 4),
         "wrong_prior_before_acc": 1.0 if wp_before["correct"] else 0.0,
         "wrong_prior_correction_acc": 1.0 if wp_after["correct"] else 0.0,
         "wrong_prior_margin_after": round(float(wp_after["margin"]), 4),
@@ -971,6 +1198,8 @@ def run_benchmark(
             "post_new_adapt_delta_mean": post_delta_mean,
             "post_withdrawal_new_post_acc_mean": post_new_mean,
             "post_withdrawal_adapt_delta_mean": post_delta_mean,
+            "post_2hop_acc_mean": round(float(np.mean([r["arms"][arm]["post_2hop_acc"] for r in per_root])), 4),
+            "post_rev_acc_mean": round(float(np.mean([r["arms"][arm]["post_rev_acc"] for r in per_root])), 4),
             "wrong_prior_correction_acc_mean": round(float(np.mean([r["arms"][arm]["wrong_prior_correction_acc"] for r in per_root])), 4),
             "all_finite": all(r["arms"][arm]["finite"] for r in per_root),
             "total_teacher_calls_test": sum(r["arms"][arm]["teacher_calls_test"] for r in per_root),
