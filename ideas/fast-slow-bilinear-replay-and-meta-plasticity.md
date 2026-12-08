@@ -37,3 +37,10 @@
 - **`I16` (Mixed — Epoch B `109101..109108`):**
   - *LP+habituation initiative (Positive):* `ACTIVE_LP_HFC` escaped noisy-TV (`0.0306` vs `0.9361` pure novelty) and beat passive/random/pure-novelty on `2hop_1step` (`+0.0982` vs `-0.0460`/`-0.0209`/`-0.0591`) with `state_swap_flip=0.8750`.
   - *`MetaPlasticMLP` (Partial / Honest Nulls):* `v1_scratch` struggled (`0.25` rev); `v3_context_replay` reached `paired_rev=1.000`, `disc_ctx_min=+0.3083`, `2hop_settled=+0.3658` on `109101..109108`, **but** `2hop_1step` was null (`+0.0036` vs `v3_no_replay +0.0039`) and `v3_no_mlp` was close (`ctx_min=+0.2824`).
+
+## §5. `I17` — Hierarchical Predictive-Coding Energy Field & Top-Down Generative Silent Replay (Added 2026-12-08, SO-09 Epoch D2)
+
+- **Provenance:** Derived during SO-09 Epoch D (`35d00269`, `109301..109308`, PR `#63`) to test a genuinely distinct non-Hopfield substrate (`src/so09_d2_predictive_coding.py`, ZERO Hopfield K/V slot bank).
+- **Mechanism:** 2-layer hierarchical predictive-coding energy field (`E = 0.5*||x - W1 f(h1)||^2 + 0.5*||h1 - W2 f(h2)||^2`) with iterative inference settling (`dh/dt = -dE/dh`), local predictive-error plasticity (`dW = eta * e * f(h)^T`), multiplicative context modulation, and spontaneous top-down generative silent replay from high-residual `h2` causes.
+- **Observed Evidence (`109301..109308`, exact 4-distractor margin, `0` errors / `0` warnings):** `priority_replay` achieved `pre_chain1=-0.3027 -> post_chain1=+0.3791` (`+0.6818` silent gain, matching/beating `AutonomousHFC +0.3707`), `post_rev_new_wslow=+0.1357` (vs `HFC -0.0857`), `false_discovery_old=0.0` (vs `HFC 0.25`, `no_idle 0.25`), and `ctx_min=+0.8902` (vs `no_mult_ctx -0.7934`).
+- **Next Falsifier (SO-10):** Test `PredictiveCodingField` under 120-relation 12-session capacity pressure and integrated closed-loop active action/rest control.

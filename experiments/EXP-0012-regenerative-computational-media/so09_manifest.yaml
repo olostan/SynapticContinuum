@@ -1,34 +1,42 @@
 campaign: EXP-0012-SO09
-generated_utc: '2026-12-08T06:38:18Z'
+generated_utc: '2026-12-08T09:21:00Z'
 base_main_sha: 21e1aaa0d5e4ee5e9b9f6308ea0a91adc8e67e4a
 epoch_a_freeze_sha: c21f6cc90a04e7ead6e602edfe81338b4c621ecf
 epoch_b_freeze_sha: 2190f5d62de6be8dc44d6433e3e3efe48a05d807
-artifact_count: 115
+epoch_c_freeze_sha: 0341f89b9ece676bc15d28433c0cb8509e8e4e68
+epoch_d_freeze_sha: 35d002697f362d946ca90aac141dc81ef41ba571
+artifact_count: 157
 artifacts:
 - path: SO09_AGENDA.md
   bytes: 9568
   sha256: 62aecfc2994e9b56777c11f7abac13e80aa504dbc85c1544eaf20bd282c9c21b
 - path: SO09_DISCOVERY_LOG.md
-  bytes: 15350
-  sha256: b7a860337c6393139f9c5e57af670365bcf3aa041cde751c524913c39182ba91
+  bytes: 20203
+  sha256: 2518d076537ffbf9569d8e30d20ed9718b90a8189e5b4c78cc0e04eb4ed4c942
 - path: SO09_HANDOFF.md
   bytes: 5905
   sha256: a5445ede8240b70debebbf08fa32f78b057126e93fadfc56b697ab8665a826ca
 - path: SO09_REPORT.md
-  bytes: 17426
-  sha256: 8ac57e7adf33c8fcccf5b466611acc54b2a9839d51396bc0f8740ef6a7b47e55
+  bytes: 16009
+  sha256: b5b3e8adbbb70eabb81f1dae5f1e3cfc130c653ebf821aaebc2c88f1962462cc
 - path: SO09_REPRODUCE.md
-  bytes: 7949
-  sha256: 2b5b7a7b375d9122076cea576fc7b869812847a9396fc322370c94d3bd75027b
+  bytes: 17417
+  sha256: db81c32155fb2814c2c2d470c7b3e4b9acbd3f73ef4ff5dca3d7934671c689c3
 - path: SO09_SPEC_EPOCH_A.md
   bytes: 6080
   sha256: e561e696d8a724b19b24b0b6fdda732eb902b53e744c60f6a449982ea1e8271f
 - path: SO09_SPEC_EPOCH_B.md
   bytes: 4680
   sha256: bdd1a351d86983bd7a51dcfcf6a302d5e283a2679e773f493ae9f27bed3862f6
+- path: SO09_SPEC_EPOCH_C.md
+  bytes: 5173
+  sha256: 197d8292199c39d4ad523a9257503d1ddd36a896b57154ad160ed93c4f63946e
+- path: SO09_SPEC_EPOCH_D.md
+  bytes: 3745
+  sha256: c7c7c1d311b0c1bb764f84dd334e70c09bc8648bbdd8cfc089777436cf6ac967
 - path: SO10_HANDOFF.md
-  bytes: 5660
-  sha256: 0087cfe7e6f0b02e57e32d447f436759439d6f8be28047bfb7fcd287b737828d
+  bytes: 3371
+  sha256: 34710095c39c354645b8e744f76500bee9fc4256cf1cdba5afef27fff02cc29e
 - path: configs/datasets/ds_so09_common_world_disc.yaml
   bytes: 1605
   sha256: 153c20cd847df0fdedec0a30c1dd7ca0e7789add9952be3e42b5ebe770d65948
@@ -50,6 +58,30 @@ artifacts:
 - path: configs/datasets/ds_so09_epoch_b_live_grounded.yaml
   bytes: 1734
   sha256: e8b657560bdf0dccdd1e35cfac3b74bcc4071a0a2bcbae650e758a41fcc74ea8
+- path: configs/datasets/ds_so09_epoch_c_common_world.yaml
+  bytes: 1756
+  sha256: 66c10d4feffada4a7bd78e3d07e56794d7375ad63f3453389bb0717aa480c1fa
+- path: configs/datasets/ds_so09_epoch_c_disc.yaml
+  bytes: 1616
+  sha256: 5af985ae6704de9824cd870c3b4f5ead8630e0c0e3813d758604e4e1d4c69031
+- path: configs/datasets/ds_so09_epoch_c_live_disc.yaml
+  bytes: 1724
+  sha256: 60e028a4c0dcbf7c78dd42d38bc9655d8130a00bc61bc12fafc4674a2d63a5d8
+- path: configs/datasets/ds_so09_epoch_c_live_grounded.yaml
+  bytes: 1767
+  sha256: 3702e0f42c6e42970efc08cd7795bf3fc8bf54c263dd7f8a6bc1287e9b900b9b
+- path: configs/datasets/ds_so09_epoch_d_common_world.yaml
+  bytes: 1756
+  sha256: 742c62c70b67363588a1dd58f8cfb9577b3bb01100ce6fbc200a52f2c1235ec0
+- path: configs/datasets/ds_so09_epoch_d_disc.yaml
+  bytes: 1616
+  sha256: 08c1138d5deb4322d051fb2332f6553b6e5ab96425adeaa477e647f0925f680e
+- path: configs/datasets/ds_so09_epoch_d_live_disc.yaml
+  bytes: 1724
+  sha256: 163171ef8204407ba95c79750fa001d7e7560433677ad71980c96b5d614e6e2f
+- path: configs/datasets/ds_so09_epoch_d_live_grounded.yaml
+  bytes: 1767
+  sha256: 0f2a4d88ba2a6e62109f6ac0924e9ced5e413753f783e1e9b961f03f83be59c0
 - path: configs/datasets/ds_so09_live_grounded.yaml
   bytes: 1712
   sha256: e9b900b26a9cc24d622252248f3bc5c2697c60919846218650bd6598ed426906
@@ -68,6 +100,30 @@ artifacts:
 - path: configs/so09_discovery/active_world_disc_trace.json
   bytes: 1637
   sha256: 253f1534adebee7ebcbb2fd90cb9fb8682a701cf07ffa6408a5723ede64bb03d
+- path: configs/so09_discovery/c1_autonomy_disc.json
+  bytes: 44246
+  sha256: 6cd1cedda5d1a04afe867f105e6a869b5595d89b73a15ebcb13f6ca748b8de23
+- path: configs/so09_discovery/c2_education_disc.json
+  bytes: 27644
+  sha256: 82da565ca382e38beb8b10fd7c6c8a05d06390c756036b9b388b471be70264ea
+- path: configs/so09_discovery/c2_lifelong_disc.json
+  bytes: 16503
+  sha256: d20f20f7a64022f343839846ce8c4783bbed0307ace04753c7afecd44d9079b2
+- path: configs/so09_discovery/c3_event_live_disc.json
+  bytes: 24393
+  sha256: 7f508fe038e3b5d7cfc96f6bfd976d5016c0390b2cf089c56ad28ac3e8fda0e0
+- path: configs/so09_discovery/c4_fresh_regen_repro.json
+  bytes: 2747
+  sha256: da840b736a505daa351d673e5ab710bf2972269efc0c86a44da0b043b47c4fe6
+- path: configs/so09_discovery/d1_integrated_disc.json
+  bytes: 10182
+  sha256: 40656b64cc35876e0ce0abd82b79c51f5eb209c10e324f930058f880c51f7db0
+- path: configs/so09_discovery/d2_pcfield_disc.json
+  bytes: 14758
+  sha256: 067fdacee63ec60c0459b643643ef1cce64ed6a077f9efb15364ec468320ed2c
+- path: configs/so09_discovery/d3_event_live_v2_disc.json
+  bytes: 24167
+  sha256: f579e33b880b08949b89830f9070ce88ac3b489de8e1ed07f1f1e28de8211cfc
 - path: configs/so09_discovery/dmf_evo_trace.json
   bytes: 7332
   sha256: 255531d07fa7be3f95ea07b6cdf604eacb2cd17ff8ee2ae24ae9f5913f413032
@@ -293,6 +349,48 @@ artifacts:
 - path: runs/so09_epoch_b_holdout/unsolicited_live_epoch_b.json
   bytes: 3191
   sha256: b8d418181aa7598a32f7768d023d0be51f803b2c64cc8c37fc54d63a431d939a
+- path: runs/so09_epoch_c_holdout/c1_autonomous_hfc_epoch_c.json
+  bytes: 26722
+  sha256: 3ea9b1835eaccb54b561f495a1d49cb759d5f2bf446be9b7520c471baacc43db
+- path: runs/so09_epoch_c_holdout/c1_replay_baselines_epoch_c.json
+  bytes: 42180
+  sha256: 1e8d7cd2a6d7ff8b783567dc0a45de3008fcb539e48da2d055eb84fc5f2b27ee
+- path: runs/so09_epoch_c_holdout/c2_education_epoch_c.json
+  bytes: 49706
+  sha256: 86c8f31f1dce612c8327817d97bf83875b4672a85e115a5192ed130bd9568548
+- path: runs/so09_epoch_c_holdout/c2_lifelong_baselines_epoch_c.json
+  bytes: 10219
+  sha256: 50618b038d99aaad4421d91a7bcc1b8f66054ef1f30f506e622a45656fc1c51e
+- path: runs/so09_epoch_c_holdout/c2_lifelong_epoch_c.json
+  bytes: 19904
+  sha256: b633ded8d4e4c0d9aaffc6e153f9ced50a04c6a8eb02dfb0a56fbbd4c365b59f
+- path: runs/so09_epoch_c_holdout/c3_event_live_epoch_c.json
+  bytes: 21538
+  sha256: 0a28e00f31bb9cf7aec3ab562dab855c9f600dc70386edacb4da74a01087aed6
+- path: runs/so09_epoch_c_holdout/so09_audit_summary.json
+  bytes: 709
+  sha256: 70a08a1c02386e16da972feef852fb83bd3c29040e05b39bf2d052f3f792e966
+- path: runs/so09_epoch_c_holdout/so09_epoch_c_tables_generated.md
+  bytes: 1827
+  sha256: 3c8cf1849f0066873b1d9e6ef6c34d892c3775d51a8034bd3cadc8d14ea091e0
+- path: runs/so09_epoch_c_holdout/so09_tables_generated.md
+  bytes: 1498
+  sha256: d313ea67137ee4900519c44334271c203bd2fa523b7163798deacc501ef09cae
+- path: runs/so09_epoch_d_holdout/d1_integrated_epoch_d.json
+  bytes: 17235
+  sha256: 37b7f5cbf4ed722db0212701725b62789bb5fccea6955d92a9c718ed5b7dcada
+- path: runs/so09_epoch_d_holdout/d2_pcfield_epoch_d.json
+  bytes: 23457
+  sha256: 2ff3bdad11bbc40d9fd9daa9ec6c7f192644374ad382c4a9d1dd2fe6ad50c52a
+- path: runs/so09_epoch_d_holdout/d3_event_live_v2_epoch_d.json
+  bytes: 24787
+  sha256: d308cc701e50e8b862eef22e935b6088c69f29160941e3c25a1b62bf036b8782
+- path: runs/so09_epoch_d_holdout/so09_audit_summary.json
+  bytes: 709
+  sha256: 81f4f83bd434a802b8f85d43875d704ed36c640ad6eb2f7e3100f8384587baac
+- path: runs/so09_epoch_d_holdout/so09_epoch_d_tables_generated.md
+  bytes: 1532
+  sha256: f55174eac6ce79c8abe06fa4af1a9c5338a8f610a15e2a328574b5ddafe71f03
 - path: so09_lease.py
   bytes: 12562
   sha256: 3af2bacc5030c78925a2bd274d334e9dad441bc1227dc3eb7da5c2eaa86f9982
@@ -309,14 +407,44 @@ artifacts:
   bytes: 14772
   sha256: 3f3cd20214d4770d2ca4fa51663ff0ad5cc484c0841eeb752e194b92071747d6
 - path: src/so09_analyze.py
-  bytes: 26721
-  sha256: 43657655294402effac04464cc8052c562570e4a953dfcc32b659641c757373b
+  bytes: 31789
+  sha256: df257f8ccad04d01be185adf62d7bb2462be29e15c64cbb8e27382e755ff1d48
 - path: src/so09_baselines.py
   bytes: 26285
   sha256: d0b7ab8040566f725dfb1f5bbc52fd2069b5f6cf02ccb7f2bc356a200ede8a7b
+- path: src/so09_c1_autonomous_hfc.cpp
+  bytes: 71850
+  sha256: 16bddca0549a784db4c52ada8f0a67d2c03fdc7d16e729f7513c7845f400b578
+- path: src/so09_c1_replay_baselines.py
+  bytes: 16001
+  sha256: b1cd60d6fe673bc8c6d2976d95670fdc9b3802225fcfdf565f9bbab71c95161e
+- path: src/so09_c2_education_v2.py
+  bytes: 25356
+  sha256: 3c07b35f26e2ec7ca4b216724364896dd00210c9a239d36d5d01ac0128c3daa8
+- path: src/so09_c2_lifelong_baselines.py
+  bytes: 12437
+  sha256: 6e4fd8b6b2e0d9f2748b0a70a52bec881392ab0cc4acde885c53be4c57343163
+- path: src/so09_c2_lifelong_v2.cpp
+  bytes: 60590
+  sha256: c5bd711a897e5779b9160fbb72f3913861c751472b5ce04b7a7cb347e5231a69
+- path: src/so09_c3_stream_server.cpp
+  bytes: 40195
+  sha256: 4b8a9552e1a3ff680b71c10e1848c1877d7b900b05e38d408eda9ab5207be6d8
+- path: src/so09_c3_true_event_live.py
+  bytes: 29938
+  sha256: 028d6e471527e03742548a743746d0c28499a6c918bbc75b152f616ab611c46d
 - path: src/so09_common_world.py
   bytes: 19099
   sha256: 1472e46c09ea89c751cb8141f74314f5e1b1171076577bb6bfb015053fc6b0d7
+- path: src/so09_d1_integrated_world.cpp
+  bytes: 58740
+  sha256: 4bc3bfc212a51f69c3e0b4b6d057d3284950dde851b1246a3d6bf42d5cd54300
+- path: src/so09_d2_predictive_coding.py
+  bytes: 20953
+  sha256: 20298bb24f8d38f20de2820aa924bc275c25d87f45b7c1d11179e8a4e94c1c63
+- path: src/so09_d3_event_live_v2.py
+  bytes: 21988
+  sha256: b278d92b81a82efcf17557e1ca0c0813b713036a478a70e0831c29ce9c89486a
 - path: src/so09_delta_mod_field.cpp
   bytes: 79317
   sha256: 07d4a0a13907a052cd3327d690ce6b5c58fff624841117f98e05b6070409010b

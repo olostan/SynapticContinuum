@@ -1,106 +1,94 @@
-# EXP-0012 SO-09 — Scientific Report: Grow an Experience-Grounded Inner World
+# EXP-0012 SO-09 — Scientific Report: Grow an Experience-Grounded Inner World (Epochs A–D Reconciled)
 
-- **Overall Status:** **`READY FOR SCIENTIFIC OBJECTIVE REVIEW`** (research PR opened against `main`; **NOT merged** by agent)
-- **Charter & Reproducibility Addendum:** [`olostan/SynapticContinuum#62`](https://github.com/olostan/SynapticContinuum/issues/62) · [`#62#issuecomment-7507322203`](https://github.com/olostan/SynapticContinuum/issues/62#issuecomment-7507322203)
-- **Accepted Base `main` SHA:** `21e1aaa0d5e4ee5e9b9f6308ea0a91adc8e67e4a` (merged PR `#61`; **0 bytes diff** across all frozen SO-01..SO-08 artifacts)
+- **Overall Status:** **`READY FOR SCIENTIFIC OBJECTIVE REVIEW`** (PR `#63` updated against `main`; **NOT merged** by agent)
+- **Charter, Reproducibility Addendum & PI Review:** [`#62`](https://github.com/olostan/SynapticContinuum/issues/62) · [`#62#issuecomment-7507322203`](https://github.com/olostan/SynapticContinuum/issues/62#issuecomment-7507322203) · [`#63#issuecomment-7510303363`](https://github.com/olostan/SynapticContinuum/pull/63#issuecomment-7510303363)
+- **Accepted Base `main` SHA:** `21e1aaa0d5e4ee5e9b9f6308ea0a91adc8e67e4a` (**0 bytes diff** across all frozen SO-01..SO-08 artifacts)
 - **Branch:** `experiment/exp-0012-so09-inner-world`
-- **Two Separate Prospective Freeze Checkpoints (Strict Root Isolation, Zero Retuning):**
-  1. **Epoch A Freeze (`c21f6cc90a04e7ead6e602edfe81338b4c621ecf`, sealed `109001..109008`, evidence commit `54abdc20`, `37/37` audited `PASS`):** Head-to-head on ONE common serialized CLIP world (`world_json_sha256=fdfc7227...`, `clip_bin_sha256=b1c69e94...`, `max_w1_w2_cos <= 0.0710`) across 3 distinct substrates (`HFC`, `DeltaModField`, `MetaPlasticMLP v2`) + 4 matched non-continuum baselines (`COMPOSING_GRAPH_MEMORY`, `ADAPTIVE_LINEAR_W2`, online-W2 `ADAPTIVE_GRU`, `RECENCY_PROTOTYPE_ONLY`), plus True 3-Modality Asynchronous Perception (`MultimodalHFC`), Real-Substrate Continuous Education (`Qwen3-0.6B` verified curriculum, `teacher_calls_test=0`), and Live Async Expression (`hardcoded_rest_guard=false`).
-  2. **Epoch B Freeze (`2190f5d62de6be8dc44d6433e3e3efe48a05d807`, strictly disjoint sealed `109101..109108`, evidence commit `323ce79b`, `15/15` audited `PASS`):** 5-Session Bit-Exact Disk-Resumed `LifelongHFC` with 3-hop multi-sleep consolidation & dormant Session-1 revival, Closed-Loop Active Embodied Exploration vs Passive Observation (`so09_active_world.py`), Truly Unsolicited Continuous-Tick Live Speech (`so09_unsolicited_live.py`), and `MetaPlasticV3` (differentiable Hadamard context + silent replay gate on Gamian RTX 4050 CUDA).
-- **Verified Campaign Clock & Budget (`$0.00` Cloud Spend, Well Under Original Cutoff):**
+- **Four Strictly Disjoint, Immutable Prospective Freeze Checkpoints (Zero Retuning):**
+  1. **Epoch A (`c21f6cc9`, sealed `109001..109008`, evidence `54abdc20`, `37/37` audited `PASS`):** `HFC`, `DeltaModField`, `MetaPlasticMLP v2`, 4 baselines, `MultimodalHFC` (Vision/Audio/Text), Real-Substrate Education (`Qwen3-0.6B`), and Live Async Expression. *(Preserved untouched with all PI `#7510303363` scope qualifications below.)*
+  2. **Epoch B (`2190f5d6`, sealed `109101..109108`, evidence `323ce79b`, `15/15` audited `PASS`):** 5-session `LifelongHFC`, Python `ActiveHFCSubstrate`, scheduled-probe live readout, and `MetaPlasticV3`. *(Preserved untouched; PI `#7510303363` identified B1.2 dormant separation failure, B3 periodic tie, scheduled-probe readout, and Python proxy limits — all directly resolved in Epochs C & D.)*
+  3. **Epoch C (`0341f89b`, sealed `109201..109208`, evidence `74362340`, `6/6` audited `PASS`, `0 errors, 0 warnings`):** Unified 4-distractor equal-opportunity priority replay + causal priority transplant + integrated C++ `AutonomousHFC` (`so09_c1_autonomous_hfc.cpp`), 120-relation 12-session real capacity pressure (`DYNAMIC_SMART_64` vs `FIFO_RING_64` vs `DYNAMIC_GROW_256` + isolated dormant recall + matched 12-session baselines + exact-multiset education, `so09_c2_lifelong_v2.cpp`), true every-tick continuous-stream expression (`so09_c3_stream_server.cpp` + `so09_c3_true_event_live.py`, `2,588` real ticks), and fresh isolated public CLIP regeneration (`b1c69e94...` bit-exact).
+  4. **Epoch D (`35d00269`, sealed `109301..109308`, evidence `f3837a25`, `3/3` audited `PASS`, `0 errors, 0 warnings`):** Single persistent C++ `AutonomousHFC` life where self-chosen quiet consolidation drives novel future action decisions (`so09_d1_integrated_world.cpp`), genuinely distinct non-Hopfield `PredictiveCodingField` alternative architecture (`so09_d2_predictive_coding.py`), and every-tick `EVENT_QWEN_L22` v2 (`so09_d3_event_live_v2.py`, `2,582` real ticks).
+- **Verified Campaign Clock & Budget (ORIGINAL CUTOFF — NO EXTENSION, `$0.00` Cloud Spend):**
   - `T0 = 2026-12-07T21:39:49-08:00` (`2026-12-08T05:39:49Z`) · **Original Heavy Cutoff (`T0 + 480 min`):** `2026-12-08T05:39:49-08:00` (`13:39:49Z`)
-  - **Actual Heavy Finish:** `~22:36 PST` (`~56 / 480 min` elapsed; justified early stop documented in §5 with independent skeptical critique)
-  - **Fleet Used:** M5 Pro 64 GiB (`m5_heavy`), Gamian RTX 4050 6 GiB (`gamian_cuda`, peak `592 MiB`, `45–47°C`), Lenobox Ryzen 5650GE 12T (`lenobox_cpu`).
+  - **Actual Heavy Finish (Epoch D):** `2026-12-08T01:18:31-08:00` (`~219 / 480 min` elapsed; `$0.00` cloud spend)
 - **Complete Reproducibility & Provenance Index:**
-  - Portable Reproduction Entry Point: [SO09_REPRODUCE.md](SO09_REPRODUCE.md) (clean `git archive` verified on x86_64 Linux `lenobox_cpu` + bit-exact SO-08 E5 isolation verified on M5)
-  - Append-Only Discovery & Decision Log: [SO09_DISCOVERY_LOG.md](SO09_DISCOVERY_LOG.md) · Discovery Traces (`16` files): [configs/so09_discovery/](configs/so09_discovery/)
-  - Machine-Readable Dataset Recipes (`12` files + verbatim `Qwen3-0.6B` curriculum): [configs/datasets/](configs/datasets/)
-  - Zero-Drift SHA-256 Manifest: [so09_manifest.yaml](so09_manifest.yaml) · Living Idea Commons: [ideas/README.md](../../ideas/README.md) · Handoff: [SO10_HANDOFF.md](SO10_HANDOFF.md)
+  - Portable Reproduction Guide: [SO09_REPRODUCE.md](SO09_REPRODUCE.md) (all CLI flags verified against actual parsers; fresh isolated CLIP regeneration `b1c69e94...` bit-exact; clean `git archive 0341f89b` on x86_64 Linux `lenobox_cpu` verified `0` warnings & `0.0` separate-process resume diff)
+  - Append-Only Discovery & Decision Log: [SO09_DISCOVERY_LOG.md](SO09_DISCOVERY_LOG.md) · Discovery Traces (`24` files): [configs/so09_discovery/](configs/so09_discovery/)
+  - Machine-Readable Dataset Recipes (`18` files + verbatim `Qwen3-0.6B` curriculum): [configs/datasets/](configs/datasets/) · Zero-Drift SHA-256 Manifest: [so09_manifest.yaml](so09_manifest.yaml) · Living Idea Commons: [ideas/README.md](../../ideas/README.md) · Handoff: [SO10_HANDOFF.md](SO10_HANDOFF.md)
 
 ---
 
-## 1. Executive Summary & Candidate-Specific Gate Verdicts (`ROADMAP.md`)
+## 1. Reconciled Candidate-Specific Gate Verdicts (`ROADMAP.md`, PI `#7510303363`-Aligned)
 
-All verdicts apply strictly to named frozen configurations on untouched sealed holdouts (`Epoch A: 109001..109008`, `Epoch B: 109101..109108`) without combining unrelated specialists into a fictitious passing system:
+No specialist collage: each gate verdict applies strictly to the named frozen candidate and scope, explicitly preserving all PI qualifications and honest nulls.
 
-| Stage / Gate | Candidate Law / Config | SO-09 Verdict | Verified Sealed Evidence (`n=8` Untouched Roots) | Remaining Causal Gaps & Honest Nulls |
+| Stage / Gate | Candidate Law / Config | Reconciled SO-09 Verdict | Verified Sealed Evidence (`n=8` Untouched Roots) | Remaining Causal Gaps & Honest Nulls |
 |---|---|---|---|---|
-| **S1 / G1** | `HFC` / `LifelongHFC` / `DeltaModField` | **`PASS`** *(within tested C++ CPU scope)* | `is_finite_all=true`, runtime `idle_sw_calls=0`, bit-exact disk checkpoint/resume (`0.0` max abs diff across all 12 Epoch A & 8 Epoch B 5-session checks), clean `git archive` build & pass on x86_64 Linux (`lenobox_cpu`) and ARM64 macOS (`m5_heavy`). | No CUDA port of `HFC`/`LifelongHFC` yet; cross-arch x86_64 vs ARM64 `numpy` world generation is statistical (not bitwise) parity. |
-| **S2 / G2** | `HFC` (`c21f6cc9`) & `ACTIVE_LP_HFC` (`2190f5d6`) | **`PASS`** *(scoped to serialized CLIP worlds & 6-loc active micro-world)* | **Epoch A (`109001..109008`):** `paired_rev=1.000`, `w2=1.000`, `u1v1_post=+0.3618`, `a2c2_post=+0.4582`, `2hop_settled=+0.3473`, **`2hop_1step=+0.0805`** (beats all 5 silent controls & all 4 baselines `<= -0.021`), **`disc_ctx_min=+0.4489`** (vs `no_mult_ctx=-0.4175`), `sandbox q_fa=0.00`. **Epoch B (`109101..109108`):** `ACTIVE_LP_HFC` `2hop_1step=+0.0982` beats `PASSIVE_MATCHED (-0.0460)`, `RANDOM (-0.0209)`, `PURE_NOVELTY (-0.0591)`; escapes noisy-TV (`0.0306` vs `0.9361`); `state_swap_flip=0.8750` (`7/8`). | Online-W2 `ADAPTIVE_GRU` still beats `HFC` by magnitude on `ctx_min (+1.0020 vs +0.4489)` and `u1v1_post (+0.8887 vs +0.3618)`, though `ADAPTIVE_GRU` fails `2hop_1step (-0.0237 / -0.0353)`. |
-| **S3 / G3** | `MultimodalHFC` (`c21f6cc9`) | **`PASS`** *(scoped to cached real Vision/Audio/Text streams)* | **Epoch A (`109001..109008`, 3 independent ports Vision 512d + Audio 64d + Text 512d, zero shared embedding space):** **`xmodal_2hop_1step=+0.2626`** (vs `no_idle/elapsed/freeze=-0.0234`, `shuffled=+0.0071`, `fixed=+0.0073`, `no_proto=+0.0104`, `MODALITY_CONCAT_LINEAR=0.0`, `CROSSMODAL_GRAPH=0.0`), **`late_naming_1step=+0.1439`** (vs `no_idle=-0.0273`), `xmodal_ctx_min=+0.4351`, `xmodal_paired_rev=1.000`. | Uses pre-extracted cached frozen encoder latents rather than raw pixel/waveform streaming; `mm_baselines.json` was pooled (no `per_root`). |
-| **S4 / G4** | `HFC` / `LifelongHFC` + `Qwen3-0.6B` Curriculum | **`PROVISIONAL PASS`** *(real substrate & withdrawal verified; sequencing > scalar feedback)* | **Epoch A & B (`n=8`, `n_edu_steps=160 --hard-lifelong`, `teacher_calls_test=0`, `optimizer_frozen_test=true`):** `EDU_TSCL` beats `TEACHER_FREE`, `EQUAL_COMPUTE`, `SHUFFLED_CURRICULUM`, and `TEACHER_ONLY` on `wrong_prior_corr (+0.3823 / +0.4295)` & Epoch B `w2_disc_ctx_min (+0.3156 > fresh_init +0.2910)` & `w2_u1v1_post (+0.0136, only positive continuum arm)`. | **Honest Null:** `EDU_TSCL ≈ SHUFFLED_FEEDBACK` (`+0.3156 vs +0.3155`), proving TSCL curriculum sequencing drives the gain rather than scalar `mod_fb`. `fresh_init` still leads `w2_paired_rev (1.00 vs 0.625)` on `LifelongHFC`. |
-| **S5 / G5** | `HFC` + `Qwen3-0.6B` L22 (`GATED_LIVE_ASYNC` / `UNSOLICITED_GATED_HFC`) | **`PROVISIONAL PASS`** *(zero quiet FA without guard & beats gated linear; exact alert fidelity still low)* | **Epoch A (`109005..109008`, `hardcoded_rest_guard=false`, `ticks=5.42`, `bg_tick_errors=[]`):** `GATED_LIVE_ASYNC` (`overall=0.6875, alert_exact=0.375, quiet_fa=0.0` `16/16`) beats `GATED_FACTORED_LINEAR (0.625, 0.25, 0.0)`, `DECODER_ONLY (0.0)`, `SHUFFLED (0.125)`. **Epoch B (`109105..109108`, unscheduled continuous ticks `5.75`):** `UNSOLICITED_GATED_HFC` (`overall=0.6136, alert_exact=0.15, quiet_fa=0.0` `24/24`, `ctx_flip=1.000`) beats `GATED_FACTORED_LINEAR (0.5455, 0.00)`, `PERIODIC_SPEECH (0.4318, q_fa=0.333)`, `DECODER_ONLY (0.0)`, `SHUFFLED (0.2045)`. | Exact alert fidelity (`0.375` Epoch A / `0.15` unsolicited Epoch B) and `same_cue_b1_exact_c1_to_c1new` remain low; in-process L22 training lacked `.pt` `ckpt_sha256` export. |
-| **S6 / G6** | `LifelongHFC` (`2190f5d6`) | **`PROVISIONAL / EARLY POSITIVE`** *(5-session multi-sleep & dormant revival verified; open-world scale open)* | **Epoch B (`109101..109108`, 5 sessions, `resume=0.0`):** `s2_2hop_1step=+0.2441`, **`s3_3hop_1step=+0.0967` (`A1->D1` bridged across multiple sleeps vs all 5 silent controls `<= +0.0051`)**, `s4_rev2_post=+0.4419`, `s4_ctx_min=+0.4415`, `s5_dormant_revival=+0.3865` (vs `s5_false_memory_ctrl=+0.2338`), `s5_u1v1=+0.3504`, `s5_u2v2=+0.3540`. | `fixed_64_cap` matched `intact` because active slots `< 64` in the 5-session workload; `s5_false_memory_ctrl (+0.2338)` shows non-zero baseline drift; single domain only. |
+| **S1 / G1** | `AutonomousHFC` (`0341f89b`/`35d00269`) & `LifelongV2` (`0341f89b`) | **`PASS`** *(scoped to C++ CPU mixed-lifetime stability & separate-process full-state resume)* | `is_finite_all=true`, runtime `idle_sw_calls=0`, **full-state separate-OS-process disk resume + 20-tick post-resume trajectory `max_abs_diff = 0.0`** verified on both ARM64 macOS (`m5_heavy`) and x86_64 Linux (`lenobox_cpu` clean `git archive 0341f89b`, `0` warnings). | No CUDA port of `HFC`/`LifelongV2`; cross-arch x86_64 vs ARM64 `numpy` world generation is statistical (not bitwise) parity. |
+| **S2 / G2** | `AutonomousHFC` (`0341f89b`/`35d00269`) & `PredictiveCodingField` (`35d00269`) | **`PROVISIONAL PASS`** *(strong scoped evidence for priority consolidation -> novel decision; explicit graph still stronger on 2-hop magnitude)* | **Epoch C1 (`109201..109208`, 4-distractor):** `priority_replay` `pre=-0.1329 -> post=+0.3978` (`+0.5307` gain) beats `round_robin (+0.1025)` & `LINEAR_WITH_REPLAY (+0.1673)`; `priority_transplant` (memory fixed!) flips consolidation to Chain 2 (`+0.3743` vs `-0.1599`). **Epoch D1 (`109301..109308`, ONE persistent C++ life, zero scripted warmup):** `a1c1_wslow=+0.0517`, `a2c2_wslow=+0.0901`, **`dec2=0.938 (15/16)`**, **`dec4=0.875`** vs **`YOKED_NO_REST` (`dec2=0.312, dec4=0.000`)**, `tv=0.045` (`3.7x` < `PASSIVE_MATCHED_REST 0.165`), `NEURAL_PRIORITY_TRANSPLANT` degrades to `dec2=0.562, tv=0.218`. **Epoch D2 (`PredictiveCodingField`, zero Hopfield K/V bank):** `post_chain1=+0.3791` (`+0.6818` gain), `post_rev_new=+0.1357`, `false_disc=0.0`, `ctx_min=+0.8902` (vs `no_mult_ctx -0.7934`). | Explicit `GRAPH_WITH_REPLAY` (`+0.9781`, `dec2=1.000`) still dominates by magnitude; `PASSIVE_MATCHED_REST` reached `dec2=0.875` at `T=160` (at 3.7× noisy-TV waste); host supplies discrete cue/action step boundaries. |
+| **S3 / G3** | `MultimodalHFC` (`c21f6cc9`) | **`PROVISIONAL / PARTIAL`** *(engineered cached Vision/Audio/Text pairs; raw streaming open)* | **Epoch A (`109001..109008`, 3 independent ports):** `xmodal_2hop_1step=+0.2626` (vs `no_idle=-0.0234`), `late_naming_1step=+0.1439`, `xmodal_ctx_min=+0.4351`, `xmodal_paired_rev=1.000`. | Uses paired cached frozen latents + synthetic nonspeech audio features (not asynchronous raw streaming video/audio); `mm_baselines.json` was pooled. |
+| **S4 / G4** | `LifelongV2` (`0341f89b`) + `Qwen3-0.6B` Curriculum | **`OPEN`** *(real substrate, exact-multiset controls & wrong-prior correction verified; W2 vs fresh-init interference open)* | **Epoch C2 (`109201..109208`, `DYNAMIC_SMART_64`, `24` offline `Qwen3-0.6B` episodes vs `160` deterministic scalar feedback events, `teacher_calls_test=0`):** `EDU_TSCL` `pre_wrong=-0.4441 -> post=+0.4498` (`+0.8939` gain), `curric_2hop=+0.3087`, `retained_w1_2hop_after_w2=+0.1697` (beats `EXACT_MULTISET_SHUFFLED_ORDER=+0.0314`, `REHEARSAL=+0.1529`, `ZERO_FEEDBACK_TSCL=+0.1616`). | **Honest Nulls:** `EXACT_MULTISET_BLOCKED_ORDER (+0.1793)` slightly edged `EDU_TSCL (+0.1697)` on W1 retention; `EDU_TSCL` vs `ZERO_FEEDBACK_TSCL` on W2 is near-null (`+0.0972 vs +0.0925`); `FRESH_INIT` still leads `w2_post_rev` (`+0.0163 vs -0.0032`) & `w2_2hop_settled` (`+0.1667 vs +0.0972`) under `M=64` interference. |
+| **S5 / G5** | `so09_c3_stream_server` + `EVENT_QWEN_L22` v2 (`35d00269`) | **`PROVISIONAL PASS`** *(true every-tick continuous-stream detection, exact flips & low quiet FA verified; disclosed linear->prefix bridge)* | **Epoch D3 (`109301..109304 -> 109305..109308`, `2,582` real ticks, `2,518` quiet ticks, ZERO target write at query, ZERO oracle phase on `step_tick`, `hardcoded_rest_guard=false`, `refractory_ticks=8`, saved `.pt` ckpt `3311cbf6...`, `mean_ticks_during_gen=11.59`, `bg_tick_errors=[]`):** `EVENT_QWEN_L22` **`event_recall=1.0000` (`32/32`)**, **`event_precision=0.8649`**, **`quiet_fa_per_100_ticks=0.1986`**, **`event_exact_acc=0.6875`**, **`same_cue_b1_exact_c1_to_c1new=1.0000` (`4/4`)**, **`same_cue_x_ctxA_vs_ctxB_exact=0.7500` (`3/4`)** — crushing `RATE_MATCHED_PERIODIC (0.0)`, `DECODER_ONLY (0.0)`, `SHUFFLED_STATE (0.0312)`. | `EVENT_LINEAR_OBSERVER` (`event_exact_acc=0.7500`, `b1=1.00`, `ctx=0.75`) still slightly beats `EVENT_QWEN_L22` (`0.6875`); `EVENT_QWEN_L22` uses a disclosed out-of-fold `linear_prefix_bridge=true`; `quiet_episode_fa_rate=0.1111` (not strictly `0.0`). |
+| **S6 / G6** | `LifelongV2` (`0341f89b`) | **`NOT ASSESSED`** *(strong 12-session 120-relation capacity-pressure prerequisite; multi-domain open autonomy open)* | **Epoch C2 (`109201..109208`, `120` CLIP relations / `12` sessions, 4-distractor, separate-OS-process 20-tick resume `0.0` diff):** `DYNAMIC_SMART_64` (`smart_evictions=59.0`, `consolidated_insertions=3.0`) achieved `s3_2hop=+0.2230`, `s4_3hop=+0.0849`, `s6_rev=+0.3220`, `s7_ctx=+0.1159`, **`s12_dormant_separation=+0.4450`** (`+0.3570` vs untrained `-0.0881`, strictly unique targets), crushing `FIFO_RING_64` (`s3=-0.0356`, `s4=-0.0879`, `s12_sep=+0.1004`) and `LIFELONG_LINEAR_REPLAY` (`s12_sep=+0.1683`). | Single domain; `LIFELONG_GRAPH_REPLAY` still achieves higher raw dormant separation (`+0.8153`, though it fails 1-step multi-hop `-0.0933 / -0.1038`); multi-domain autonomous lifecycle open for SO-10. |
 
 ---
 
-## 2. Epoch A Sealed Holdout Results (`109001..109008`, Freeze `c21f6cc9`, `37/37 PASS`)
+## 2. Epoch C & Epoch D Sealed Holdout Tables (`109201..109208` & `109301..109308`, `0 Errors / 0 Warnings`)
 
-### 2.1 Common Serialized CLIP World — 3 Competing Substrates vs 4 Matched Baselines (`n=8`)
-Identical serialized world (`world_json_sha256=fdfc7227...`, `clip_bin_sha256=b1c69e94...`, `max_w1_w2_cos <= 0.0710`, `is_finite_all=true`, `idle_sw_calls=0`):
+### 2.1 Track C1 & D1 — Unified 4-Distractor Equal-Opportunity Priority Replay & Quiet-to-Decision Integration
 
-| Candidate / Arm (`109001..109008`) | `paired_rev` | `w2_paired` | `u1v1_post` | `a2c2_post` | **`2hop_1step`** | `2hop_settled` | **`ctx_min`** | `q_fa` |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`HFC` (`intact`, Candidate B)** | **`1.000`** | **`1.000`** | **`+0.3618`** | **`+0.4582`** | **`+0.0805`** | **`+0.3473`** | **`+0.4489`** | **`0.00`** |
-| `HFC` (`no_idle` / `elapsed` / `freeze_silent`) | `1.000` | `1.000` | `+0.4150` | `+0.4648` | `-0.0017` | `+0.4272` | `+0.4519` | `0.00` |
-| `HFC` (`shuffled_silent_state` / `fixed_replay`) | `1.000` | `1.000` | `+0.3611` | `+0.4576` | `+0.0373` / `+0.0327` | `+0.3450` | `+0.4489` | `0.00` |
-| `HFC` (`no_mult_ctx`) | `1.000` | `1.000` | `+0.3586` | `+0.4596` | `+0.0804` | `+0.3452` | **`-0.4175`** | `0.00` |
-| `HFC` (`no_proto` — Modern Hopfield ablated) | `1.000` | `1.000` | `+0.3315` | `+0.1723` | **`-0.1594`** | `+0.1072` | `+0.4328` | `0.00` |
-| `HFC` (`readout_only_w` / `readout_only_all`) | `0.000` | `0.000` | `-0.0442` | `-0.0567` | `-0.0510` | `-0.0521` | `-0.1050` | `0.00` |
-| **`DeltaModField` (`intact`, Candidate A)** | `1.000` | `1.000` | `+0.1674` | `+0.0110` | `+0.0241` | `+0.0667` | `+0.0009` | `0.00` |
-| **`MetaPlasticMLP v2_res`** *(frozen CUDA)* | `1.000` | — | `+0.2208` | — | — | `+0.2380` | `-0.1605` | — |
-| `MetaPlasticMLP v2_no_mlp` *(frozen CUDA)* | `1.000` | — | `+0.1766` | — | — | `+0.2400` | `-0.1632` | — |
-| `COMPOSING_GRAPH_MEMORY` | `1.000` | `1.000` | `+0.8630` | `+0.4173` | `-0.0951` | `+0.4601` | `+0.4540` | — |
-| `ADAPTIVE_LINEAR_W2` | `1.000` | `1.000` | `+0.8763` | `-0.2323` | `-0.0210` | — | `+0.1554` | — |
-| `ADAPTIVE_GRU` *(matched online W2)* | `1.000` | `1.000` | `+0.8053` | `+0.8069` | `-0.0237` | `+0.5059` | `+0.9889` | — |
-| `RECENCY_PROTOTYPE_ONLY` | `1.000` | `1.000` | `-0.9879` | `-0.9331` | `-0.2750` | — | `-0.1896` | — |
+| Track / Arm (`n=8` Untouched Sealed Roots, 4-Distractor Margin) | `pre -> post` / `a1c1_wslow` | `a2c2_wslow` / `post_c2` | `false_disc` | `tv_frac` | **`dec2`** | **`dec4`** |
+|---|---:|---:|---:|---:|---:|---:|
+| **C1 `AutonomousHFC` `priority_replay` (`109201..109208`)** | `-0.1329 -> +0.3978` | `+0.0340` (RR) | `0.125` | — | — | — |
+| C1 `AutonomousHFC` `round_robin` / `no_idle` | `+0.1025` / `-0.1329` | `+0.0340` | — | — | — | — |
+| **C1 `AutonomousHFC` `priority_transplant` (memory fixed!)** | **`-0.1599`** | **`+0.3743`** | — | — | — | — |
+| C1 `LINEAR_WITH_REPLAY` / `HOPFIELD_ONLY` / `GRAPH_WITH_REPLAY` | `+0.1673` / `+0.4012` / `+0.9781` | RR: `-0.004`/`+0.401`/`+0.493` | — | — | — | — |
+| **D1 `ACTIVE_AUTONOMOUS_HFC` (`109301..109308`, ONE C++ life)** | **`+0.0517`** | **`+0.0901`** | — | **`0.045`** | **`0.938`** | **`0.875`** |
+| D1 `YOKED_NO_REST` *(exact same obs, passive rest)* | `-0.0795` | `-0.0447` | — | `0.045` | **`0.312`** | **`0.000`** |
+| D1 `NEURAL_PRIORITY_TRANSPLANT` *(internal priority swapped)* | `-0.0233` | `-0.0146` | — | `0.218` | `0.562` | `0.562` |
+| D1 `PASSIVE_MATCHED_REST` / `LINEAR_WITH_REPLAY` / `GRAPH_WITH_REPLAY` | `+0.049` / `-0.014` / `+0.975` | `+0.098` / `-0.007` / `+0.935` | — | `0.165` / — / — | `0.875` / `0.625` / `1.000` | `0.875` / `0.500` / `1.000` |
 
-**Key Mechanistic Findings (Zero Spin):**
-1. **Why `HFC` decisively beat `DeltaModField` (FluidField v2):** In discovery (`19505..19508`), `DMF no_proto` beat `DMF intact`, revealing fixed `K=12` soft radial prototypes interfere with fine-grained 2-hop and dual-context binding. By contrast, `HFC`'s 64-slot Modern Hopfield associative bank is **causally essential** (`no_proto` collapses `2hop_1step` from `+0.0805` to `-0.1594` on `109001..109008`).
-2. **Endogenous Silent Transitive Consolidation Beats Every Baseline & Control:** All 4 non-continuum baselines (`COMPOSING_GRAPH_MEMORY`, `ADAPTIVE_LINEAR_W2`, online-W2 `ADAPTIVE_GRU`, `RECENCY_PROTOTYPE_ONLY`) scored `2hop_1step <= -0.0210` (`silent_gain = 0.0`). `HFC` `intact` achieved `+0.0805`, beating all 5 silent controls (`+0.0432` over max control).
-3. **Multiplicative Hadamard Context Binding Is Causally Necessary:** Ablating it (`no_mult_ctx`) flips `disc_ctx_min` from `+0.4489` to `-0.4175` (`-0.8664` swing).
-4. **Honest `MetaPlasticMLP` Finding (Gamian RTX 4050 CUDA):** Pure-MLP from-scratch plasticity (`v1_scratch`) failed (`paired_rev=0.25`); adding analytical delta-rule + learned neuromodulator gate (`v2`) jumped to `paired_rev=1.000`, `2hop_settled=+0.2380`, while the 6-input local MLP residual `phi_theta` gave only a mild `+0.0442` `u1v1_post` edge over `v2_no_mlp`.
+### 2.2 Track D2 — Non-Hopfield Alternative `PredictiveCodingField` vs `AutonomousHFC` (`109301..109308`)
 
-### 2.2 True 3-Modality Asynchronous Perception (`MultimodalHFC`, `109001..109008`)
-Three independent modality ports (`P_vis: 96×512`, `P_aud: 96×64`, `P_txt: 96×512`, zero shared embedding assumption):
-- **Cross-Modal 2-Hop Silent Bridge (`Vision(A1) -> Audio(B1)` + `Audio(B1) -> Text(C1)` -> silence -> 1-step `Vision(A1) -> Text(C1)`):** `intact = +0.2626` vs `no_idle/elapsed/freeze = -0.0234`, `shuffled = +0.0071`, `fixed_replay = +0.0073`, `no_proto = +0.0104`, `MODALITY_CONCAT_LINEAR = 0.0000`, `CROSSMODAL_GRAPH = 0.0000`.
-- **Late-Naming Grounding (`Vision(L1)->Vision(OUT1)` first, then `Text(NAME1)->Vision(L1)`, then silence -> 1-step `Text(NAME1)->Vision(OUT1)`):** `intact = +0.1439` vs `no_idle = -0.0273`.
-- **Cross-Modal Dual-Context (`Audio(CTX) + Vision(X) -> Text(C1/C2)`):** `intact = +0.4351` vs `no_mult_ctx = -0.4202`; `xmodal_paired_rev = 1.000`.
+| Candidate / Arm (`109301..109308`, Exact 4-Distractor World) | `pre_c1 -> post_c1_wslow` | `post_rev_new_wslow` | `false_disc_old` | **`ctx_min`** |
+|---|---:|---:|---:|---:|
+| **`PredictiveCodingField` `priority_replay` (ZERO Hopfield K/V bank)** | **`-0.3027 -> +0.3791`** (`+0.6818`) | **`+0.1357`** | **`0.000`** | **`+0.8902`** |
+| `PredictiveCodingField` `round_robin` / `no_idle` | `+0.3348` / `-0.3027` | — | `0.000` / `0.250` | `+0.8918` |
+| `PredictiveCodingField` `no_mult_ctx` | — | — | — | **`-0.7934`** |
+| `AutonomousHFC` `priority_replay` *(exact same world)* | `+0.3707` (`+0.5217`) | `-0.0857` | `0.250` | — |
 
----
+### 2.3 Track C2 — 120-Relation 12-Session Capacity Pressure (`109201..109208`)
 
-## 3. Epoch B Sealed Holdout Results (`109101..109108`, Freeze `2190f5d6`, `15/15 PASS`)
+| Regime / Baseline (`109201..109208`, 120 Relations, 4-Distractor) | `s3_2hop_1step` | `s4_3hop_1step` | `s7_ctx_min` | `s12_dormant` | `s12_untrained` | **`s12_sep`** |
+|---|---:|---:|---:|---:|---:|---:|
+| **`DYNAMIC_SMART_64`** *(`59.0` evict, `3.0` ins)* | **`+0.2230`** | **`+0.0849`** | **`+0.1159`** | **`+0.3570`** | `-0.0881` | **`+0.4450`** |
+| `FIFO_RING_64` *(naive ring buffer)* | `-0.0356` | `-0.0879` | — | `+0.0271` | `-0.0733` | `+0.1004` |
+| `DYNAMIC_GROW_256` *(`123.25` active slots)* | `+0.2230` | `+0.0849` | — | `+0.3638` | `-0.0908` | `+0.4546` |
+| `LIFELONG_GRAPH_REPLAY` / `LIFELONG_LINEAR_REPLAY` | `-0.0933` / `-0.0907` | `-0.1038` / `-0.1237` | — / `-0.2410` | — / `+0.0289` | — | `+0.8153` / `+0.1683` |
 
-1. **Track B1 — 5-Session Bit-Exact Disk-Resumed `LifelongHFC` (`resume_max_abs_diff = 0.0`):**
-   - Sleep 2 (`s2_2hop_1step`, `A1->C1`): **`+0.2441`** (beats all 5 silent controls `+0.0308..+0.0902`).
-   - Sleep 3 (**3-Hop `s3_3hop_1step`, `A1->D1` bridged across multiple sleeps!**): **`+0.0967`** (beats all 5 silent controls: `no_idle=+0.0051`, `elapsed=+0.0046`, `freeze=+0.0041`, `shuffled=-0.0373`, `fixed=-0.0308`; `s3_3hop_settled=+0.3646`).
-   - Session 4: `s4_rev2_post=+0.4419`, `s4_ctx_min=+0.4415` (vs `no_mult_ctx=-0.4201`).
-   - Session 5: **Dormant Session-1 Partial-Cue Revival (`0.7*cue+0.3*noise`):** `+0.3865` vs `s5_false_memory_ctrl=+0.2338`, `s5_u1v1=+0.3504`, `s5_u2v2=+0.3540`.
-2. **Track B1.3 — `LifelongHFC` Real-Substrate Continuous Education (`n_edu_steps=160 --hard-lifelong`, `teacher_calls_test=0`):**
-   - `EDU_TSCL`: `wrong_prior_corr=+0.4295` (highest vs `TEACHER_ONLY=0.0000`), `w2_disc_ctx_min=+0.3156` (beats `fresh_init=+0.2910`, `TEACHER_FREE=+0.2945`), `w2_u1v1_post=+0.0136` (only positive continuum arm). Honest limits: `EDU_TSCL ≈ SHUFFLED_FEEDBACK (+0.3155)` and `fresh_init` still leads `w2_paired_rev (1.00 vs 0.625)`.
-3. **Track B2 — Closed-Loop Active Embodied Exploration vs Passive Observation (`t_total=180` matched budget):**
-   - `ACTIVE_LP_HFC`: `learnable_margin=+0.3017`, `shifted_margin=+0.1567`, **`2hop_1step=+0.0982`** (beats `PASSIVE_MATCHED=-0.0460`, `RANDOM_EXPLORER=-0.0209`, `PURE_NOVELTY=-0.0591`), **`noisy_tv_frac=0.0306`** (vs `0.9361` pure novelty & `0.1667` passive).
-   - Causal state-swap intervention (`STATE_SWAP_LESION_HFC`): **`state_swap_flip = 0.8750`** (`7/8` roots flipped action).
-4. **Track B3 — Truly Unsolicited Event-Driven Live Speech (`109101..109104 -> 109105..109108`, `hardcoded_rest_guard=false`, `ticks=5.75`, `bg_tick_errors=[]`):**
-   - `UNSOLICITED_GATED_HFC`: `overall=0.6136`, `alert_exact=0.15`, **`quiet_fa_rate=0.0` (`24/24`)**, **`same_cue_x_ctxA_vs_ctxB_flip_rate=1.000`** — beating `GATED_FACTORED_LINEAR (0.5455, 0.00, ctx_flip=0.0)`, `PERIODIC_SPEECH (0.4318, q_fa=0.333)`, `DECODER_ONLY (0.00)`, `SHUFFLED_STATE (0.2045, q_fa=0.667)`.
-5. **Track B4 — `MetaPlasticV3` Frozen Zero-Gradient Transfer (`109101..109108`):**
-   - `v3_context_replay`: `paired_rev=1.000`, `disc_ctx_min=+0.3083` (`+0.0259` over `v3_no_mlp +0.2824`), `2hop_settled=+0.3658`, `u1v1_post=+0.2911`; honest null on `2hop_1step=+0.0036` vs `v3_no_replay=+0.0039`.
+### 2.4 Track C3 & D3 — True Every-Tick Continuous-Stream Expression (`~2,585` Real Ticks, Zero Target Write at Query)
+
+| Arm (`109301..109304 -> 109305..109308`, `2,582` Real Ticks) | `recall` | `prec` | `q_fa/100` | **`exact_acc`** | **`b1_exact`** | **`ctx_exact`** |
+|---|---:|---:|---:|---:|---:|---:|
+| **`EVENT_QWEN_L22` v2** *(`ckpt: 3311cbf6...`, `ticks=11.59`)* | **`1.0000`** | **`0.8649`** | **`0.1986`** | **`0.6875`** | **`1.0000`** | **`0.7500`** |
+| `EVENT_LINEAR_OBSERVER` | `1.0000` | `0.8649` | `0.1986` | `0.7500` | `1.0000` | `0.7500` |
+| `RATE_MATCHED_PERIODIC` | `0.0000` | `0.0000` | `1.4694` | `0.0000` | `0.0000` | `0.0000` |
+| `DECODER_ONLY` / `SHUFFLED_STATE` | — / `0.0938` | — / `0.0526` | — / `2.1446` | `0.0000` / `0.0312` | `0.0000` | `0.0000` |
 
 ---
 
-## 4. Reproducibility by Construction & Independent Verification (`#7507322203`)
+## 3. Preserved Epoch A & B Summary + Reconciled PI `#7510303363` Qualifications
 
-- **Clean-Checkout Independent Verification on x86_64 Linux (`lenobox_cpu`):** Verified `git archive` builds (`0` warnings), bit-exact `test_resume = 0.0`, `so09_analyze.py PASS`, and statistical parity across x86_64 Linux vs ARM64 macOS (see `SO09_REPRODUCE.md` §5 for exact vs statistical vs unverified scope).
-- **Bit-Exact SO-08 E5 Isolated-Root Replication (M5 `$HOME/sc-repro-so09`):** `common_world.json` SHA-256 `6ab51641...` matched bit-exact; `FluidField` matched `SO08_REPORT.md` (`pre=+0.051091, post=+0.254612, paired_rev=0.875`).
-- **Complete Discovery Provenance:** All 16 compact search/training/education/live traces committed under `configs/so09_discovery/`; all 12 dataset recipes + verbatim `Qwen3-0.6B` curriculum (`726dbc46...`) under `configs/datasets/`; append-only decision rationale in `SO09_DISCOVERY_LOG.md`.
+- **Epoch A (`c21f6cc9`, `109001..109008`, `37/37 PASS`, immutable `54abdc20`):** `HFC` `rev=1.000`, `w2=1.000`, `2hop_1step=+0.0805` (vs `no_idle=-0.0017`, `no_proto=-0.1594`), `ctx_min=+0.4489` (vs `no_mult_ctx=-0.4175`); `DeltaModField` `2hop_1step=+0.0241` (`K=12` prototype interference confirmed); `MetaPlasticMLP v2` `rev=1.000` (honest null on local MLP residual); `MultimodalHFC` `xmodal_2hop_1step=+0.2626`, `late_naming=+0.1439`. *PI Qualifications Recorded:* Epoch A `HFC` used round-robin silent replay and 1-distractor margin vs baselines' 4-distractor margin with `step_silent=no-op` (resolved in Epoch C1/D1).
+- **Epoch B (`2190f5d6`, `109101..109108`, `15/15 PASS`, immutable `323ce79b`):** `LifelongHFC` `s3_3hop_1step=+0.0967`; `MetaPlasticV3` `ctx_min=+0.3083`, `2hop_1step` null (`+0.0036 vs +0.0039`). *PI Predeclared Failures Recorded:* B1.2 dormant separation `0.1527 < 0.20` (non-isolated `V1`, fixed in Epoch C2 `+0.4450`), B3 periodic alert tie `0.15` & scheduled probe readout (fixed in Epoch C3/D3 every-tick stream `0.6875 vs 0.0000`), `fixed_64_cap` null on `<64` slots (fixed in Epoch C2 `120` relations), `ActiveHFCSubstrate` was a simplified Python proxy (fixed in Epoch C1/D1 integrated C++ `AutonomousHFC`), `LIFELONG_LINEAR/GRAPH` unrun on 5-session Epoch B (run on 12-session Epoch C2).
 
 ---
 
-## 5. Justified Early-Stop Decision & Fleet Hygiene
+## 4. Reproducibility & Fleet Hygiene Verification (`#7507322203`)
 
-Per charter §6 and independent skeptical critique (`SO09_DISCOVERY_LOG.md` / `skeptic #84`), we stopped heavy experimentation at `~T0 + 56 min` (`$0.00` cloud spend) rather than manufacturing an Epoch C:
-- **What was resolved:** Both Epoch A (`37/37 PASS`, `109001..109008`) and Epoch B (`15/15 PASS`, `109101..109108`) delivered decisive, uncontaminated evidence across all 6 roadmap stages and 3 distinct substrates, including clear falsifications (`DMF` `K=12` prototype interference, `MetaPlasticMLP` local residual null, `EDU_TSCL` sequencing > scalar `mod_fb`).
-- **Remaining plausible avenues deferred to SO-10 (`SO10_HANDOFF.md`):** (i) raw streaming video/audio encoders beyond cached latents, (ii) scaling `LifelongHFC` to `>200` simultaneous concepts where `M_MAX=256` separates from `fixed_64_cap` and reduces `s5_false_memory_ctrl` drift, (iii) improving unsolicited L22 `alert_exact_acc` (`0.15 -> >0.60`) with saved `.pt` checkpoints, and (iv) true cross-domain multi-session G6 replication.
-- **Fleet Hygiene:** `0` bytes diff on frozen SO-01..SO-08 artifacts; `0` files `> 1 MiB` under `runs/`; all 3 node leases `FREE`; Gamian GPU idle; `0` orphan processes; PR opened against `main`; **NOT merged**.
+- **Fresh Public CLIP Regeneration (ZERO cache reuse):** `so06_s3_vision_extract.py --seed 6001` into `$HOME/sc-fresh-regen-so09/vision` reproduced `vision_clip_zca.bin` **BIT-EXACT** (`b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f`), enabling full end-to-end reproduction from GitHub `main` + declared public HuggingFace revisions (`configs/so09_discovery/c4_fresh_regen_repro.json`).
+- **Clean-Archive x86_64 Linux Verification (`lenobox_cpu`):** Verified `git archive 0341f89b` builds (`0` warnings) & separate-OS-process `0.0` diff resume; `SO09_REPRODUCE.md` updated against actual CLI parsers across Epochs A–D.
+- **Fleet Hygiene:** `0` bytes diff on all frozen SO-01..SO-08 + Epochs A/B/C/D raw artifacts; `0` files `> 1 MiB` under `runs/`; all 3 node leases `FREE`; `0` orphan processes; `$0.00` cloud spend; PR `#63` updated; **NOT merged**.
 
 **Closeout Status:** **`READY FOR SCIENTIFIC OBJECTIVE REVIEW`**
