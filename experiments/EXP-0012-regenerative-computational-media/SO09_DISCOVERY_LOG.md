@@ -82,3 +82,12 @@ This append-only log distinguishes **researcher architectural/experimental decis
   - `Unsolicited Live` (`B3`): `UNSOLICITED_GATED_HFC` (`overall=0.6136, alert_exact=0.15, quiet_fa=0.0, ctx_flip=1.000, ticks=5.75`) beat `GATED_FACTORED_LINEAR (0.5455/0.00)`, `PERIODIC (0.4318/q_fa=0.333)`, `DECODER_ONLY (0.0)`, `SHUFFLED (0.2045)`.
   - `MetaPlasticV3` (`B4`): `v3_context_replay` `rev=1.000, ctx_min=+0.3083` (> `v3_no_mlp +0.2824`), `2hop_settled=+0.3658`; honest null on `2hop_1step (+0.0036 vs +0.0039)`.
 - **Independent Skeptical Stop Decision (`skeptic #84`):** Both Epoch A and Epoch B sealed holdouts passed across all 6 stages and 3 distinct substrates with all negatives preserved; stopping heavy runs at `T0 + 56 min` avoids manufactured busywork and proceeds to final clean-archive Lenobox verification, manifest, and PR closeout.
+
+## Entry 011 — `2026-12-08T08:04Z` (`T0 + 144 min`, `335 min` remaining) · PI Review `#7510303363` Continuation Directive — Epoch C Launch
+- **PI Review Findings Accepted (Zero Spin):**
+  1. `HFC` `step_silent` used round-robin (`tick % active_m.size()`), not PE/activity-weighted; `probe_margin` used 1 distractor vs baselines' max-over-4; baselines had `step_silent = no-op`.
+  2. `LifelongHFC` tested only `8` active slots (`fixed_64_cap` null), did not insert consolidated slots, `B1.2` dormant separation failed (`0.1527 < 0.20`) with non-isolated target `V1`, and `LIFELONG_LINEAR/GRAPH` were unrun on the 5-session schedule.
+  3. `ActiveHFCSubstrate` was a simplified Python matrix learner, not integrated C++ `HFC`; passive had zero rest while active had 10-tick bouts.
+  4. `so09_unsolicited_live.py` evaluated the gate only at scheduled probe points (background thread discarded `step_silent`); `live_server` `probe_b1_pre` presented `C1` with learning right before evaluation; periodic tied `alert_exact = 0.15`.
+  5. `SO09_REPRODUCE.md` had CLI flag mismatches vs actual parsers; original CLIP cache reuse != fresh public data regeneration.
+- **Researcher Decision (Epoch C, fresh discovery `19601..19608`, untouched sealed `109201..109208`, preserving all frozen Epoch A/B evidence untouched):** Launch 4 parallel Hydrogen researchers (`c1-autonomy`, `c2-lifelong`, `c3-eventlive`, `c4-repro-skeptic`) across all 3 personal compute nodes to solve every single scientific & reproducibility gap head-on.

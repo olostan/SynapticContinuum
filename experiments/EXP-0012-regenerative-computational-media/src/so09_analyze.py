@@ -38,12 +38,14 @@ EPOCH_ROOTS: Dict[str, Set[int]] = {
     "discovery": {19501, 19502, 19503, 19504},
     "epoch_a": set(range(109001, 109009)),
     "epoch_b": set(range(109101, 109109)),
+    "epoch_c": set(range(109201, 109209)),
 }
 
 EPOCH_LIVE_SPLITS: Dict[str, Tuple[Set[int], Set[int]]] = {
     "discovery": ({19501, 19502}, {19503, 19504}),
     "epoch_a": (set(range(109001, 109005)), set(range(109005, 109009))),
     "epoch_b": (set(range(109101, 109105)), set(range(109105, 109109))),
+    "epoch_c": (set(range(109201, 109205)), set(range(109205, 109209))),
 }
 
 SILENT_CONTROLS = (
@@ -139,9 +141,9 @@ def fmt_u(v: Any, digits: int = 3) -> str:
 def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="SO-09 Fail-Closed Scientific & Provenance Auditor")
     ap.add_argument("--run-dir", required=True, help="Directory containing SO-09 run JSONs")
-    ap.add_argument("--epoch", choices=("discovery", "epoch_a", "epoch_b"), default="discovery")
+    ap.add_argument("--epoch", choices=("discovery", "epoch_a", "epoch_b", "epoch_c"), default="discovery")
     ap.add_argument("--expected-roots", default=None, help="Optional comma-separated root IDs overriding epoch default")
-    ap.add_argument("--freeze-sha", default=None, help="Required for epoch_a/epoch_b; optional prefix check for discovery")
+    ap.add_argument("--freeze-sha", default=None, help="Required for epoch_a/epoch_b/epoch_c; optional prefix check for discovery")
     ap.add_argument("--expected-clip-sha", default=None, help="Optional expected 64-hex clip_bin_sha256")
     ap.add_argument("--expected-world-sha", default=None, help="Optional expected 64-hex world_json_sha256 for common_world")
     ap.add_argument("--out-md", default=None)
@@ -166,7 +168,8 @@ def main() -> None:
     else:
         expected_roots = set(EPOCH_ROOTS[args.epoch])
 
-    if args.epoch in ("epoch_a", "epoch_b") and not args.freeze_sha:
+    strict_c = (args.epoch == "epoch_c")
+    if args.epoch in ("epoch_a", "epoch_b", "epoch_c") and not args.freeze_sha:
         print(f"FAIL_CLOSED: --freeze-sha is mandatory for {args.epoch}", file=sys.stderr)
         sys.exit(2)
 
@@ -218,7 +221,10 @@ def main() -> None:
                 for row in objs[1:]:
                     if "baseline" in row:
                         mm_baselines_rows.append(row)
-                warnings.append(f"{name}: JSONL pooled-only baseline output (no per_root)")
+                if strict_c:
+                    errors.append(f"{name}: JSONL pooled-only baseline output forbidden in epoch_c (missing per_root)")
+                else:
+                    warnings.append(f"{name}: JSONL pooled-only baseline output (no per_root)")
                 continue
             errors.append(f"{name}: invalid multi-object JSON")
             continue
@@ -236,14 +242,19 @@ def main() -> None:
         if sha_prefix:
             csha = str(d.get("commit_sha", ""))
             if not csha or csha == "UNSET":
-                warnings.append(f"{name}: commit_sha absent/UNSET (binary did not embed freeze SHA)")
+                if strict_c:
+                    errors.append(f"{name}: commit_sha absent/UNSET (forbidden in epoch_c)")
+                else:
+                    warnings.append(f"{name}: commit_sha absent/UNSET (binary did not embed freeze SHA)")
             elif not csha.startswith(sha_prefix):
                 errors.append(f"{name}: commit_sha '{csha}' != '{sha_prefix}'")
 
         is_mm = (d.get("used_multimodal_cache") in (True, 1) or name.startswith("mm_"))
         is_active = (d.get("schema") == "so09_active_world_v1")
-        is_live = (("train_roots" in d and "test_roots" in d) or d.get("schema") == "so09_unsolicited_live_v1")
+        is_c1 = (d.get("schema") == "so09_c1_autonomous_hfc_v1")
+        is_live = (("train_roots" in d and "test_roots" in d) or d.get("schema") in ("so09_unsolicited_live_v1", "so09_c3_true_event_live_v1"))
         is_edu = ("fresh_init_w2_baseline" in d or "teacher_calls_test" in d)
+        is_meta = ("arch" in d and ("meta" in name or d.get("substrate", "").startswith("MetaPlastic")))
 
         if is_mm:
             if d.get("used_multimodal_cache") not in (True, 1):
@@ -254,7 +265,7 @@ def main() -> None:
             else:
                 clip_shas.add(cclip.lower())
         else:
-            if d.get("schema") == "so09_unsolicited_live_v1" and "used_clip" not in d:
+            if d.get("schema") == "so09_unsolicited_live_v1" and "used_clip" not in d and not strict_c:
                 warnings.append(f"{name}: used_clip omitted in so09_unsolicited_live_v1 (world_json_sha256 verified)")
             elif d.get("used_clip") not in (True, 1):
                 errors.append(f"{name}: used_clip not True/1 ({d.get('used_clip')})")
@@ -283,7 +294,20 @@ def main() -> None:
             if diff != 0.0:
                 errors.append(f"{name}: resume_max_abs_diff != 0.0 ({diff})")
 
-        if is_active:
+        if is_c1:
+            roots = {int(r) for r in d.get("roots", [])}
+            errors.extend(check_contamination(roots, name))
+            if roots != expected_roots:
+                errors.append(f"{name}: roots {sorted(roots)} != {sorted(expected_roots)}")
+            for sec in ("silent_priority", "autonomous_loop"):
+                sec_obj = d.get(sec, {})
+                if isinstance(sec_obj, dict):
+                    for aname, aobj in sec_obj.items():
+                        if isinstance(aobj, dict):
+                            errors.extend(
+                                verify_per_root_block(f"{name}:{sec}:{aname}", aobj.get("mean", {}), aobj.get("per_root"), expected_roots)
+                            )
+        elif is_active:
             roots = {int(r) for r in d.get("roots", [])}
             errors.extend(check_contamination(roots, name))
             if roots != expected_roots:
@@ -295,6 +319,8 @@ def main() -> None:
                     )
         elif is_live:
             exp_tr, exp_te = EPOCH_LIVE_SPLITS[args.epoch]
+            if strict_c and ("train_roots" not in d or "test_roots" not in d):
+                errors.append(f"{name}: train_roots and test_roots required in epoch_c")
             if "train_roots" in d and "test_roots" in d:
                 tr = {int(r) for r in d.get("train_roots", [])}
                 te = {int(r) for r in d.get("test_roots", [])}
@@ -311,10 +337,26 @@ def main() -> None:
             if "ckpt_sha256" in d:
                 if not is_hex64(d.get("ckpt_sha256")):
                     errors.append(f"{name}: invalid 64-hex ckpt_sha256")
+            elif strict_c:
+                errors.append(f"{name}: ckpt_sha256 missing (mandatory for live in epoch_c)")
             else:
                 warnings.append(f"{name}: ckpt_sha256 absent (L22 adapter trained in-process on train_roots without .pt export)")
             if d.get("hardcoded_rest_guard", False) is not False:
                 errors.append(f"{name}: hardcoded_rest_guard must be False")
+            if strict_c:
+                te_expected = {int(r) for r in d.get("test_roots", [])} or exp_te
+                if "per_root" in d:
+                    errors.extend(verify_per_root_block(name, d.get("mean", {}), d.get("per_root"), te_expected))
+                elif isinstance(d.get("arms"), dict) and d["arms"]:
+                    has_pr = False
+                    for aname, aobj in d["arms"].items():
+                        if isinstance(aobj, dict) and "per_root" in aobj:
+                            has_pr = True
+                            errors.extend(verify_per_root_block(f"{name}:{aname}", aobj.get("mean", aobj), aobj.get("per_root"), te_expected, require_telemetry=False))
+                    if not has_pr:
+                        errors.append(f"{name}: per_root missing in live arms (mandatory in epoch_c)")
+                else:
+                    errors.append(f"{name}: per_root missing in live JSON (mandatory in epoch_c)")
         elif is_edu:
             if d.get("teacher_calls_test", 999) != 0:
                 errors.append(f"{name}: teacher_calls_test != 0 ({d.get('teacher_calls_test')})")
@@ -324,34 +366,51 @@ def main() -> None:
             if isinstance(arms_dict, dict) and arms_dict:
                 for aname, aobj in arms_dict.items():
                     if isinstance(aobj, dict):
-                        if aobj.get("is_finite_all") not in (True, 1):
+                        has_pr = isinstance(aobj.get("per_root"), list) and len(aobj["per_root"]) > 0
+                        fin_val = aobj.get("is_finite_all", d.get("is_finite_all"))
+                        sw_val = aobj.get("idle_sw_calls", d.get("idle_sw_calls"))
+                        if fin_val not in (True, 1):
                             errors.append(f"{name}:{aname}: is_finite_all != True/1")
-                        if "idle_sw_calls" not in aobj or int(aobj["idle_sw_calls"]) != 0:
+                        if sw_val is None or int(sw_val) != 0:
                             errors.append(f"{name}:{aname}: idle_sw_calls missing or != 0")
+                        if strict_c or has_pr:
+                            errors.extend(verify_per_root_block(f"{name}:{aname}", aobj.get("mean", aobj), aobj.get("per_root"), expected_roots, require_telemetry=has_pr))
             else:
                 if d.get("is_finite_all") not in (True, 1):
                     errors.append(f"{name}: is_finite_all != True/1")
                 if d.get("idle_sw_calls", 999) != 0:
                     errors.append(f"{name}: idle_sw_calls != 0 ({d.get('idle_sw_calls')})")
+                if strict_c:
+                    errors.extend(verify_per_root_block(name, d.get("mean", {}), d.get("per_root"), expected_roots))
             roots = {int(r) for r in d.get("roots", [])}
             errors.extend(check_contamination(roots, name))
             if roots != expected_roots:
                 errors.append(f"{name}: roots {sorted(roots)} != {sorted(expected_roots)}")
         else:
+            if is_meta and strict_c and not is_hex64(d.get("ckpt_sha256")):
+                errors.append(f"{name}: missing/invalid 64-hex ckpt_sha256 (mandatory for meta in epoch_c)")
             roots = {int(r) for r in d.get("roots", [])}
             errors.extend(check_contamination(roots, name))
             if roots != expected_roots:
                 errors.append(f"{name}: roots {sorted(roots)} != {sorted(expected_roots)}")
 
+            if "hfc_regimes" in d and isinstance(d["hfc_regimes"], dict):
+                for rname, robj in d["hfc_regimes"].items():
+                    errors.extend(
+                        verify_per_root_block(f"{name}:hfc_regimes:{rname}", robj.get("mean", {}), robj.get("per_root"), expected_roots)
+                    )
             if "baselines" in d and isinstance(d["baselines"], dict):
                 for bname, bobj in d["baselines"].items():
                     errors.extend(
                         verify_per_root_block(f"{name}:{bname}", bobj.get("mean", {}), bobj.get("per_root"), expected_roots)
                     )
-            else:
+            elif "hfc_regimes" not in d:
                 errors.extend(verify_per_root_block(name, d.get("mean", {}), d.get("per_root"), expected_roots))
 
         loaded[name] = d
+
+    if strict_c and not resume_diffs:
+        errors.append("EPOCH_C: no resume_max_abs_diff == 0.0 parity check found in run-dir")
 
     if len(clip_shas) > 1:
         errors.append(f"CROSS_FILE: multiple clip_bin_sha256 values detected: {sorted(clip_shas)}")
