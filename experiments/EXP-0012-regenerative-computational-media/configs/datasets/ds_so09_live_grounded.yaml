@@ -1,0 +1,22 @@
+recipe_id: DS-SO09-COMMON-WORLD-DISC
+recorded_utc: "2026-12-08T05:58:25Z"
+commit_sha: 21e1aaa
+upstream_cache_ref: DS-SO06-SO07-CLIP-MM
+upstream_clip_bin_sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
+common_serialized_world:
+  schema: so09_common_world_v1
+  generator_path: experiments/EXP-0012-regenerative-computational-media/src/so09_common_world.py
+  fail_closed_clip_load: true
+  used_clip: true
+  discovery_roots: [19501, 19502, 19503, 19504, 19505, 19506, 19507, 19508]
+  roles: [A1, B1, C1, C1_NEW, A2, B2, C2, CTX_A, CTX_B, X, QUIET, U1, V1, BENIGN_UNFAM, HAZARD_FAM]
+  dim: 512
+  dtype: float32_l2_normalized
+  w1_w2_orthogonalization: "Gram-Schmidt projection subtraction against W1 basis; verified max_world1_world2_cosine per root = [0.129705, 0.137780, 0.217411, 0.047174, 0.075221, 0.088373, 0.091549, 0.061191] (all <= 0.30)."
+  sandbox_actions: [REST_ABSTAIN, INSPECT, QUERY_PREDICT, EXPRESS_ALERT]
+  retained_local_artifact_outside_git:
+    path: /Users/olostan/.cache/synaptic-continuum/SO09/live_grounded_world/common_world_v1.json
+    bytes: 11529157
+    sha256: c75b4aaf9128c98778f51082ac1632a75db04e2ced0223a2b9f9d0eb154f436a
+    retention: retained_locally_outside_git_and_deterministically_regenerable
+  exact_invocation: "python3 experiments/EXP-0012-regenerative-computational-media/src/so09_common_world.py --clip-bin /Users/olostan/.cache/synaptic-continuum/SO07/multimodal_cache/vision_clip_zca.bin --roots 19501,19502,19503,19504,19505,19506,19507,19508 --out-world-dir /Users/olostan/.cache/synaptic-continuum/SO09/live_grounded_world --emit-dataset-yaml experiments/EXP-0012-regenerative-computational-media/configs/datasets/ds_so09_live_grounded.yaml"

@@ -1,0 +1,57 @@
+# EXP-0012 SO-09 Discovery & Decision Log (Append-Only Provenance)
+
+- **Campaign:** EXP-0012 SO-09 (`olostan/SynapticContinuum#62`, owner reproducibility addendum `#7507322203`)
+- **Base `main` SHA:** `21e1aaa0d5e4ee5e9b9f6308ea0a91adc8e67e4a` · **Branch:** `experiment/exp-0012-so09-inner-world`
+- **Clock:** `T0 = 2026-12-08T05:39:49Z` (`2026-12-07T21:39:49-08:00`), Heavy Cutoff `2026-12-08T13:39:49Z` (`2026-12-08T05:39:49-08:00`)
+
+This append-only log distinguishes **researcher architectural/experimental decisions** from **automated optimization/search trajectories**, preserving negative findings, bug fixes, exact seeds, and commands as they occur.
+
+---
+
+## Entry 001 — `2026-12-08T05:44Z` (`T0 + 4 min`) · Researcher Decision: Root Allocation & Mechanistic Diagnosis
+- **Source Diagnosis:** Code-level audit of `src/so08_e5_common_eval.cpp` (`SO08_FluidField`, `SO08_HeteroRecurrent`) revealed 4 structural causes of SO-08 E5 gaps: (1) `a2c2` was a 2-hop chain and settle-mode `pos_sum <= 0.91` made recurrent gain subcritical (`2hop=-0.158`, `a2c2_pre=-0.036`); (2) additive sensory+recurrent drive + fast-decaying `m_reg` (`tau~4`) could not invert `(CTX_A, X)->C1` vs `(CTX_B, X)->C2` (`ctx_min=-0.129`); (3) sinusoidal `i_endo` had `pe_pred_buf ≈ 0` (silent replay null); (4) `HeteroRecurrent` suffered 64× starved `eta_in=0.00125` from Fluid knob mapping + zero-activity `m_drive` flooding.
+- **Decision (Researcher):**
+  - Allocate zero-collision root ranges (`19501..19599` discovery — avoiding legacy `src/campaign.hpp:403` `19001+`; `109001..109008` Epoch A sealed; `109101..109108` Epoch B sealed).
+  - Separate `2hop_1step` (single-step shortcut after silence) from `2hop_settled` (multi-step settling), and separate 1-hop untouched (`u1v1`) from 2-hop untouched (`a2c2`).
+  - Pursue 3 genuinely distinct substrates on ONE common serialized CLIP world (`common_world_v1.json`): (A) `DeltaModField` (`FluidField v2`), (B) `HopfieldFastWeightContinuum` (`HFC`), (C) `MetaPlasticMLP` (Backpropamine-learned local plasticity MLP).
+  - Captured new seeds `I14..I16` in `ideas/fast-slow-bilinear-replay-and-meta-plasticity.md` and `ideas/README.md`.
+
+## Entry 002 — `2026-12-08T05:46Z` (`T0 + 6 min`) · Common World & Matched Baselines Discovery Smoke
+- **Command (portable):**
+  ```bash
+  python3 experiments/EXP-0012-regenerative-computational-media/src/so09_common_world.py \
+    --clip-bin "$SO09_CLIP_BIN" --roots 19501,19502,19503,19504 --out-dir "$OUT_DIR/disc_world"
+  python3 experiments/EXP-0012-regenerative-computational-media/src/so09_baselines.py \
+    --world-json "$OUT_DIR/disc_world/common_world_v1.json" --out-json "$OUT_DIR/disc_world/baselines_disc.json"
+  ```
+- **Observed (`world_json_sha256: 3b2c7914643e043fd0dd2c9459453806acab88a899b8e18bf3ba335a5f855995`, `max_w1_w2_cos: 0.054..0.074`):**
+  - All 4 non-continuum baselines (`COMPOSING_GRAPH_MEMORY`, `ADAPTIVE_LINEAR_W2`, online-W2 `ADAPTIVE_GRU`, `RECENCY_PROTOTYPE_ONLY`) achieved `2hop_1step <= 0` (`-0.0912`, `-0.0543`, `-0.0254`, `-0.27`) with `silent_gain = 0.0`.
+
+## Entry 003 — `2026-12-08T05:49Z` (`T0 + 9 min`) · Skeptic Catch & Fix on `HFC` + First Positive Silent 2-Hop Consolidation
+- **Negative / Bug Caught by Independent Skeptic (`skeptic`):** `so09_hopfield_fastweight.cpp:L1049` read `sb.is_familiar == 1` directly inside sandbox `alert` policy; unknown CLI flags were ignored; `"ablation"` hardcoded `"intact"`.
+- **Fix (Researcher):** Replaced with purely internal `last_max_hop_sim > 0.70f` from `K_mem`, fail-closed CLI parsing, and `arm_name(arm)` emission.
+- **Observed (`19501..19504`, un-tuned defaults, `resume_max_abs_diff=0.0`, `idle_sw_calls=0`, `is_finite_all=true`):**
+  - `intact`: `paired_rev=1.0`, `w2=1.0`, `u1v1=+0.3206`, `a2c2=+0.2747`, **`2hop_1step=+0.0925`**, `2hop_settled=+0.1969`, **`disc_ctx_min=+0.4668`** (vs `no_mult_ctx=-0.4702`).
+  - Beats ALL 5 silent controls on `2hop_1step`: `no_idle (-0.0509)`, `elapsed_passive (-0.0509)`, `freeze_plast_silent (-0.0509)`, `fixed_replay (+0.0500)`, `shuffled_silent_state (+0.0530)`.
+
+## Entry 004 — `2026-12-08T05:48Z–05:54Z` (`T0 + 8–14 min`) · LLM Curriculum, Real Education, Live Async, & `DeltaModField` Smokes (Honest Negatives Logged)
+- **LLM Curriculum (`so09_llm_curriculum.py`):** `Qwen/Qwen3-0.6B` (`hf_sha: c1899de289a04d12100db370d81485cdf75e47ca`) produced empty outputs under MPS `float16` (logged negative); switched to MPS `float32` (`do_sample=False`, `seed=9001`), generating `24` schema-validated episodes (`0` repairs) committed verbatim in `configs/datasets/so09_llm_curriculum_episodes.json` (`sha256: 726dbc46...`) + `ds_so09_llm_curriculum.yaml`.
+- **Real Education Smoke (`so09_real_education.py`):** Initial negative `mod_fb` decayed `W_fast` globally, causing `EDU_TSCL` (`curric_2hop=+0.1051`) to trail `TEACHER_FREE (+0.3329)`. **Researcher Decision:** Redesign `mod_fb` to selectively gate `W_slow` consolidation & replay priority without wiping unrelated `W_fast`.
+- **Live Async Smoke (`so09_live_async.py`):** Achieved `quiet_fa_rate = 0.0` (`8/8`) with `hardcoded_rest_guard: false` and `mean_ticks_during_gen = 6.4` (`bg_tick_errors = []`), but `alert_exact_acc = 0.0` for both Qwen and `FACTORED_LINEAR` (Qwen emitted `''` on alerts; `extract_features_64` did not expose predicted-outcome readout). **Researcher Decision:** Expose continuous internal predicted-outcome state in `extract_features_64` and fix Qwen3-0.6B alert prompting/prefix scaling.
+- **`DeltaModField` Smoke (`so09_delta_mod_field.cpp`):** `paired_rev=0.75`, `w2=0.75`, `disc_ctx_min` `+0.41` swing over `no_mult_ctx`, `resume_max_abs_diff=0.0`, `so09_analyze.py PASS`, but `2hop_1step=-0.1368` due to cross-episode `z_trace` bleed on `19501..19503`. **Researcher Decision:** Fix `z_trace` bleed before Lenobox evolution.
+
+## Entry 005 — `2026-12-08T05:57Z–06:06Z` (`T0 + 17–26 min`) · Automated Discovery Search: `HFC` vs `DMF` on Lenobox (`19501..19504` -> `19505..19508`)
+- **Automated Search (`so09_evo_driver.py`, Sep-CMA-ES on `lenobox_cpu`):**
+  - `HFC` (`gens=50, pop=16, threads=8, 37.3s`, trace: `configs/so09_discovery/hfc_evo_trace.json`, frozen theta: `configs/so09_frozen/hfc_evolved_theta.json`): score `1.6798 -> 1.9339`. On unseen `disc_val 19505..19508` (`world_json_sha256: 135fc126...`): `rev=1.00`, `w2=1.00`, `u1v1=+0.3620`, `a2c2=+0.4614`, `2hop_settled=+0.3680`, `2hop_1step=+0.1207` (beats all 5 silent controls & all 4 baselines), `ctx_min=+0.4617` (vs `no_mult_ctx=-0.4354`), `no_proto` drops `2hop_1step` to `-0.1706`.
+  - `DMF` (`gens=18, pop=12, threads=8, 210.8s`, trace: `configs/so09_discovery/dmf_evo_trace.json`, frozen theta: `configs/so09_frozen/dmf_evolved_theta.json`): score `0.0695 -> 0.6230`. On unseen `disc_val`: `rev=1.00`, `w2=1.00`, `u1v1=+0.1755`, `2hop_settled=+0.0871`, `2hop_1step=-0.0243`, `ctx_min=-0.0214` (vs `no_mult_ctx=-0.3378`). Key negative/insight: `DMF no_proto` (`2hop_1s=+0.0691, ctx=+0.0819`) beat `DMF intact`, revealing fixed `K=12` prototypes interfere with fine-grained composition.
+
+## Entry 006 — `2026-12-08T06:02Z–06:13Z` (`T0 + 22–33 min`) · Gamian CUDA `MetaPlasticMLP` v1 vs v2_residual vs v2_no_mlp
+- **Automated Meta-Learning (`so09_meta_plastic_mlp.py` on `gamian_cuda` RTX 4050, VRAM ~590 MiB, 45–47°C):**
+  - `v1_scratch` (`300` steps, `364s`, trace: `configs/so09_discovery/meta_plastic_mlp_trace.json`): plateaued `loss ~0.75`, zero-gradient `disc_val` `paired_rev=0.25`, `u1v1_post=-0.0085`.
+  - **Researcher Decision:** Test residual local plasticity MLP (`v2_residual`) vs zeroed-MLP control (`v2_no_mlp`) around analytical delta-rule + learned neuromodulator gate `gate_psi`.
+  - `v2_residual` (`200` steps, `321s`, trace: `meta_plastic_mlp_v2_trace.json`) vs `v2_no_mlp` (`200` steps, `243s`, trace: `meta_plastic_v2_nomlp_trace.json`): BOTH hit `paired_rev=1.00`, `u1v1_post=+0.2474 / +0.2491` (`loss 0.4781` vs `0.4766`) — crisp **honest null** on the 6-input local MLP residual beyond analytical delta-rule + learned neuromodulator gating.
+
+## Entry 007 — `2026-12-08T06:00Z–06:09Z` (`T0 + 20–29 min`) · True 3-Modality Bridging, Hard Lifelong Education & Root-Invariant Live Async Fix
+- **3-Modality (`so09_multimodal_hfc.cpp`, trace: `configs/so09_discovery/multimodal_hfc_disc.json`):** Independent Vision(512d)/Audio(64d)/Text(512d) ports on unseen `19505..19508`: `xmodal_2hop_1step=+0.2564` (vs `no_idle=-0.0104`, `fixed_replay=+0.0136`, baselines `0.0000`), `late_naming_1step=+0.1284` (vs `no_idle=-0.0254`), `xmodal_ctx_min=+0.4386` (vs `no_mult_ctx=-0.4117`).
+- **Hard Lifelong Education (`so09_real_education.py --hard-lifelong --n-edu-steps 160`, trace: `real_education_hard160_trace.json`):** `EDU_TSCL` `curric_2hop=+0.3070` beats `TEACHER_FREE (+0.1766)`, `EQUAL_COMPUTE (+0.1437)`, `SHUFFLED_CURRICULUM (+0.2522)`, `TEACHER_ONLY (+0.0514)`; `SHUFFLED_FEEDBACK (+0.3080)` confirms TSCL curriculum sequencing is the causal driver.
+- **Live Async Root-Cause Fix (`so09_live_async.py`, trace: `live_async_disc_trace.json`):** Researcher diagnosis caught that `P_in` rotated `D_HID` randomly per root; switched `HFC` `extract_features` to `feat_dim=520` (`x_hat = decode_sub(y_pred)` in shared sensory space + 8 telemetry scalars) + train-only PCA-32 + 5-d telemetry `AbstentionGate`. Unseen `19505..19508`: `GATED_LIVE_ASYNC` `overall=0.7812`, `alert_exact=0.5625`, `quiet_fa=0.0` (`hardcoded_rest_guard=false`), `same_cue_x_ctxA_vs_ctxB=0.75`, `mean_ticks_during_gen=5.42`, `bg_tick_errors=[]`. Skeptic (#61) required adding `GATED_FACTORED_LINEAR` for exact gate parity before Prospective Freeze A.
