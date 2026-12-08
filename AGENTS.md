@@ -8,6 +8,14 @@ Ask whether a persistent, nonlinguistic, experience-grounded computational proce
 
 The 2026-10-30 theoretical synthesis treats the system as a **potential evolving field** of overlapping predictive influences, heterogeneous timescales, residual and durable memory, and adaptive modulation. This is a **candidate** for investigation, not a settled architecture. Do not turn the examples of dinner, commits, fear, cats, or an autumn breeze into fixed semantic nodes or scripted chains.
 
+## Enduring research orientation — internal life, not reactive competence (2026-12-08)
+
+Read the owner clarification in [VISION.md](VISION.md) before framing any new campaign or evaluating a result. Do not let perceptual recognition, labeling, question answering, prediction scores, a reactive control policy, or fluent unsolicited LLM output displace the goal of persistent endogenous development. Ask what new internal activity, learned significance, history-sensitive modulation, independent choice, or subsequent learning the mechanism enables. A photograph can alter ongoing activity without causing immediate speech; the same photograph may have different effects under different acquired histories or internal conditions. A system that does not react can be successful. Do not script example phrases or named human moods.
+
+Pretrained models may be sensory, associative/inquiry, expression/speech or bounded motor organs, not unacknowledged authors of the native thought or agenda. Use them where scientifically useful, not as mandatory implementation dependencies. Specify what information and computation the organ supplies, and what timing, content, initiative, and learning originate within the medium. Consider same-input/different-history contrasts, no-input development, matched state interventions, decoder/teacher/strong reactive or stateful controls when appropriate. These are research seeds, not a checklist.
+
+The autonomous scientific partner is free to challenge hypotheses, choose candidate mechanisms and methods, pursue discoveries, and abandon unproductive branches. A successful validation epoch is a checkpoint, not automatic completion of an open time-budgeted investigation. Report intermediate findings while continuing; follow the campaign's explicit deadline and agreed early-stop authority. Do not manufacture work, reset clocks or consume compute solely to fill time.
+
 ## Expectations for every agent
 
 1. Separate **enduring aspiration** from **scientific phenomenon**, **architecture hypothesis**, **engineering tool**, **prior art**, and **observed evidence**. Label all claims as proposed, published, reproduced, refuted, partial or unknown.
