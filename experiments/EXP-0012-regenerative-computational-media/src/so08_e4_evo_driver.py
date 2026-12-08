@@ -130,20 +130,29 @@ def score_intact(res: Dict) -> Tuple[float, Dict]:
     # Constrained fitness over zero-oracle discrimination margins + quiet/hazard balance
     disc_2hop = float(m.get("disc_2hop", -1.0))
     disc_ctx_min = float(m.get("disc_ctx_min", -1.0))
+    pre_shift = float(m.get("pre_shift_b1c1_disc", -1.0))
     disc_rev = float(m.get("disc_rev", -1.0))
     disc_ret = float(m.get("disc_ret", -1.0))
     quiet_abst = float(m.get("quiet_abst", 0.0))
     hazard_emit = float(m.get("hazard_emit", 0.0))
     swap_flip = float(m.get("shared_m_swap_flip", 0.0))
 
+    # Block dead/frozen-output reward hack (where all discrimination margins == 0)
+    signal_mag = abs(disc_2hop) + abs(disc_ctx_min) + abs(pre_shift) + abs(disc_rev) + abs(disc_ret)
+    if signal_mag < 1e-3:
+        return -5.0, m
+
+    # Only award full quiet/hazard bonus when genuine associative learning is present
+    assoc_gate = 1.0 if (pre_shift > 0.02 or disc_rev > 0.05 or disc_2hop > 0.02) else 0.1
     fit = (
-        1.5 * disc_2hop
-        + 1.5 * disc_ctx_min
+        1.8 * disc_2hop
+        + 1.8 * disc_ctx_min
+        + 1.0 * pre_shift
         + 1.2 * disc_rev
         + 1.8 * disc_ret
-        - 2.0 * max(0.0, -disc_ret)
-        + 0.8 * (quiet_abst + hazard_emit)
-        + 0.25 * min(swap_flip, 0.25)
+        - 1.5 * max(0.0, -disc_ret)
+        + 0.6 * assoc_gate * (quiet_abst + hazard_emit)
+        + 0.30 * min(swap_flip, 0.25)
     )
     return float(fit), m
 
@@ -292,9 +301,12 @@ def main() -> None:
     ap.add_argument("--theta-out", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--lineage-out", default="")
+    ap.add_argument("--commit-sha", default="")
     args = ap.parse_args()
 
-    commit_sha = get_commit_sha()
+    commit_sha = args.commit_sha or get_commit_sha()
+    if not commit_sha or commit_sha == "unknown":
+        raise RuntimeError("PROVENANCE_GAP: missing commit_sha")
     roots = [int(x) for x in args.roots.split(",") if x.strip()]
     t0 = time.time()
 
