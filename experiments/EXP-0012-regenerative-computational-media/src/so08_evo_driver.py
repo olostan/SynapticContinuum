@@ -586,7 +586,7 @@ def main() -> int:
     if args.init_theta:
         with open(args.init_theta) as f:
             td = json.load(f)
-        init_theta = np.array([float(td.get(k, DEFAULT_THETA[i])) for i, k in enumerate(THETA_KEYS)], dtype=np.float64)
+        init_theta = np.array([float(td.get(k, DEFAULT_THETA[i])) for i, k in enumerate(PARAM_KEYS)], dtype=np.float64)
     t0 = time.time()
 
     if args.algo == "cmaes":
