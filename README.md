@@ -31,6 +31,7 @@ This is an **idealized explanatory synthesis**, not an implementation mandate or
 5. **[AGENTS.md](AGENTS.md)** — concise guidance for research agents and scientific reviewers.
 6. **[SOURCES.md](SOURCES.md)** / [RESEARCH_LANDSCAPE.md](RESEARCH_LANDSCAPE.md) — annotated literature, contrasting claims and historical critical review.
 7. **[EXPERIMENTATION.md](EXPERIMENTATION.md)** and [experiments](experiments/) — preregistration, actual results and historical proposals.
+8. **[Research idea commons](ideas/README.md)** — living index of owner/researcher hypotheses, alternatives, evidence scope and deferred directions.
 
 The [2026-10-30 discussion synthesis](notes/2026-10-30-predictive-dynamics-synthesis.md) preserves the motivations, corrections and still-open questions behind this revision.
 

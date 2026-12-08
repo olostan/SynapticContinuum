@@ -1,0 +1,7 @@
+{
+  "mode": "resume_verify",
+  "commit_sha": "ac66a397d1a58810d59c6d46f7aa50c208bea1bd",
+  "roots": [{"root":108001,"max_abs_diff":0.00000000e+00,"finite":1}, {"root":108002,"max_abs_diff":0.00000000e+00,"finite":1}, {"root":108003,"max_abs_diff":0.00000000e+00,"finite":1}, {"root":108004,"max_abs_diff":0.00000000e+00,"finite":1}],
+  "worst_max_abs_diff": 0.00000000e+00,
+  "passed": true
+}

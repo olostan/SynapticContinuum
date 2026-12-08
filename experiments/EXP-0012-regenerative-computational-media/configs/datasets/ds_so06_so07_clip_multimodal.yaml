@@ -1,0 +1,87 @@
+recipe_id: DS-SO06-SO07-CLIP-MM
+recorded_utc: "2026-12-07T20:32:00-08:00"
+status: historical_recovery_from_local_manifests
+chain:
+  - stage: so06_vision_extract
+    generator_path: experiments/EXP-0012-regenerative-computational-media/src/so06_s3_vision_extract.py
+    generator_commit_sha: d3f8f566e21c9e877a893bb9d5d10ee29ddc0a92
+    model_id: openai/clip-vit-base-patch32
+    model_hf_commit_sha: 3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268
+    model_license: MIT (OpenAI CLIP)
+    source_data: Procedural PIL scene renderer + paired captions (9 roles x 30 samples = 270; 18 train / 12 disjoint test style/palette/noise/occlusion per role)
+    preprocessing:
+      precision: "float16 (CUDA/MPS) or float32 (CPU) — actual backend at 2026-12-07 00:33 PST inferred CUDA/fp16 from peak_vram_mb=301.17 in manifest"
+      whitening: "TRAIN-only ZCA whitening (n_train=162, eps=1e-2) followed by L2 row normalization"
+      output_layout: "little-endian binary: [int32 N=270, int32 D=512, float32[270*512], int32[270] labels, uint8[270] is_train]"
+    seeds:
+      cli_seed_actual: UNAVAILABLE (not logged in SO06/s3_vision_cache/manifest.json)
+      cli_seed_inferred_default: 6001
+      rng_algorithm: numpy.random.default_rng (PCG64)
+    verified_local_artifacts:
+      - name: clip_image_zca_latents.bin
+        bytes: 554318
+        sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
+        retention: retained_locally_outside_git
+      - name: clip_text_zca_latents.bin
+        bytes: 554318
+        sha256: 985427a85e6eae29a69c998f92ab67f7e8e2eca0cb6aa0d8fb8fe22fb3b12c23
+        retention: retained_locally_outside_git
+      - name: clip_vision_text_latents.npz
+        bytes: 1200231
+        sha256: f7efc9536b3ab9af75776654244468fa26b36b95fee5ee3b886314de00f4fb37
+        retention: retained_locally_outside_git
+      - name: manifest.json
+        bytes: 1756
+        sha256: 96faed726eac29eef6054b6a5eb860c7ff6eb3e5957c7d7fdcbb4e9698c21c0f
+        retention: retained_locally_outside_git
+  - stage: so06_text_extract
+    generator_path: experiments/EXP-0012-regenerative-computational-media/src/so06_s3_extract.py
+    generator_commit_sha: d3f8f566e21c9e877a893bb9d5d10ee29ddc0a92
+    model_id: BAAI/bge-small-en-v1.5
+    model_hf_commit_sha: 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a
+    dataset_sha256_logged: ab47c6d5ede6af9183516e3a29d4f5e1084896857c80c961d0456fa192c53b86
+    verified_local_artifacts:
+      - name: bge_small_latents.bin
+        bytes: 831608
+        sha256: f4aa60772d36e65ec70fe9b9896c580684f8c949c423114bb32454b5f61a2c71
+        retention: retained_locally_outside_git
+      - name: minilm_l6_latents.bin
+        bytes: 831608
+        sha256: 9919adcfdda9e21ac1a04d58bae3dbde36df2e082cfea6829a2b651cdf4ae403
+        retention: retained_locally_outside_git
+  - stage: so07_multimodal_cache
+    generator_path: experiments/EXP-0012-regenerative-computational-media/src/so07_multimodal_extract.py
+    generator_commit_sha: 2c54980a2892c5ec484d88d3861c6fd4d3873e3b
+    roles: [A1_thermal_boiler, B1_structural_fracture, C1_evacuate_klaxon, A2_laser_arc, B2_flux_hum, C2_shield_shutter, A3_sonar_tremor, B3_reagent_bubble, C3_seal_lock]
+    split: {n_total: 270, n_train: 162, n_test: 108}
+    verified_local_artifacts:
+      - name: vision_clip_zca.bin
+        bytes: 554318
+        sha256: b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f
+        byte_identical_to: SO06/s3_vision_cache/clip_image_zca_latents.bin
+        retention: retained_locally_outside_git
+      - name: text_clip_zca.bin
+        bytes: 554318
+        sha256: 985427a85e6eae29a69c998f92ab67f7e8e2eca0cb6aa0d8fb8fe22fb3b12c23
+        byte_identical_to: SO06/s3_vision_cache/clip_text_zca_latents.bin
+        retention: retained_locally_outside_git
+      - name: text_bge_zca.bin
+        bytes: 416078
+        sha256: 6d9975e9a6b948e26932ce66ee694fb1e0c4ebe202ba074b899e9ee5080b9a65
+        retention: retained_locally_outside_git
+      - name: audio_frames_zca.bin
+        bytes: 1107282
+        sha256: 171a2fd6fd3d3c23a6e871bd9313d9f1d87945876343502818ee86c0f98625e5
+        retention: retained_locally_outside_git
+      - name: audio_mean_zca.bin
+        bytes: 70478
+        sha256: 0570608abfa0966b6cd336dca16a8407de217af0db429e8e94f93de00784afbd
+        retention: retained_locally_outside_git
+      - name: multimodal_cache.npz
+        bytes: 2091142
+        sha256: 27406ba46c5a5b33d71727215f5639563a6a9ded86061c55ef3d509112b182e3
+        retention: retained_locally_outside_git
+reproduction_tolerance: "Non-bitwise across GPU/CPU FP16 backends; statistical reproduction requires test nn_role_acc=1.0 and within/between cosine gap within +/-0.02 of 0.3166."
+unavailable_historical_fields:
+  - "Exact CLI command line and --seed passed when SO06/s3_vision_cache was generated on 2026-12-07 00:33 PST."
+  - "Exact Pillow/torch wheel versions active during the SO-06 extraction run."
