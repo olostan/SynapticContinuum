@@ -31,23 +31,24 @@ g++ -O3 -std=c++17 -Wall -Wextra -o "$EXP/build/so09_delta_mod_field"     "$EXP/
 python3 "$EXP/src/so09_common_world.py" \
   --clip-bin "$SO09_CLIP_BIN" \
   --roots 19501,19502,19503,19504 \
-  --out-dir "$OUT_DIR/disc_world"
+  --out-world-dir "$OUT_DIR/disc_world"
 
+mkdir -p "$OUT_DIR/disc_runs"
 python3 "$EXP/src/so09_baselines.py" \
   --world-json "$OUT_DIR/disc_world/common_world_v1.json" \
-  --out-json "$OUT_DIR/disc_world/baselines_disc.json"
+  --out-json "$OUT_DIR/disc_runs/baselines_disc.json"
 
 "$EXP/build/so09_hopfield_fastweight" --mode test_resume --world-json "$OUT_DIR/disc_world/common_world_v1.json"
 "$EXP/build/so09_hopfield_fastweight" --mode eval --ablation intact \
   --world-json "$OUT_DIR/disc_world/common_world_v1.json" \
-  --out-json "$OUT_DIR/disc_world/hfc_intact.json"
+  --out-json "$OUT_DIR/disc_runs/hfc_intact.json"
 
 "$EXP/build/so09_delta_mod_field" --mode test_resume --world-json "$OUT_DIR/disc_world/common_world_v1.json"
 "$EXP/build/so09_delta_mod_field" --mode eval --ablation intact \
   --world-json "$OUT_DIR/disc_world/common_world_v1.json" \
-  --out-json "$OUT_DIR/disc_world/dmf_intact.json"
+  --out "$OUT_DIR/disc_runs/dmf_intact.json"
 
-python3 "$EXP/src/so09_analyze.py" --epoch discovery --dir "$OUT_DIR/disc_world"
+python3 "$EXP/src/so09_analyze.py" --epoch discovery --run-dir "$OUT_DIR/disc_runs"
 ```
 
 ## 3. Discovery / Search Reproduction & Sealed Holdout Reproduction

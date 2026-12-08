@@ -1,0 +1,19 @@
+{
+  "world_json": "/Users/olostan/.cache/synaptic-continuum/SO09/epoch_a_mm_world/multimodal_world_v1.json",
+  "world_json_sha256": "94c893dc6b878885cbef8850311d58b60c515ec10c6e9e8042c3807576b093cf",
+  "vision_bin_sha256": "b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f",
+  "audio_bin_sha256": "0570608abfa0966b6cd336dca16a8407de217af0db429e8e94f93de00784afbd",
+  "text_bin_sha256": "985427a85e6eae29a69c998f92ab67f7e8e2eca0cb6aa0d8fb8fe22fb3b12c23",
+  "roots": [
+    109001,
+    109002,
+    109003,
+    109004,
+    109005,
+    109006,
+    109007,
+    109008
+  ]
+}
+{"baseline": "MODALITY_CONCAT_LINEAR", "mean": {"xmodal_2hop_1step": 0.0, "xmodal_2hop_settled": 0.9989, "xmodal_paired_rev": 1.0, "xmodal_u1v1_post": 1.0064}}
+{"baseline": "CROSSMODAL_GRAPH", "mean": {"xmodal_2hop_1step": 0.0, "xmodal_2hop_settled": 0.9931, "xmodal_paired_rev": 1.0, "xmodal_u1v1_post": 0.9954}}
