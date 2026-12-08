@@ -101,9 +101,165 @@ class LocalPlasticityMLP(nn.Module):
         silent_probe_steps: int = 2,
         arch: str = "v1_scratch",
     ) -> Tuple[torch.Tensor, Dict[str, Any]]:
+        if arch in ("v3_context_replay", "v3_no_mlp", "v3_no_replay"):
+            return self._forward_episode_v3(
+                P_proj, events, ablation, silent_probe_steps,
+                use_mlp=(arch != "v3_no_mlp"),
+                use_replay=(arch != "v3_no_replay"),
+            )
         if arch in ("v2_residual", "v2_no_mlp"):
             return self._forward_episode_v2(P_proj, events, ablation, silent_probe_steps, use_mlp=(arch == "v2_residual"))
         return self._forward_episode_v1(P_proj, events, ablation, silent_probe_steps)
+
+    def _forward_episode_v3(
+        self,
+        P_proj: torch.Tensor,
+        events: List[Dict[str, Any]],
+        ablation: str,
+        silent_probe_steps: int,
+        use_mlp: bool,
+        use_replay: bool,
+    ) -> Tuple[torch.Tensor, Dict[str, Any]]:
+        device = P_proj.device
+        D = self.d_hid
+        alpha_s = torch.sigmoid(self.logit_alpha_s)
+        alpha_e = torch.sigmoid(self.logit_alpha_e)
+        lr_fast = torch.exp(self.log_lr_fast).clamp(1e-4, 1.0)
+        lr_slow = torch.exp(self.log_lr_slow).clamp(1e-5, 0.5)
+        beta_ctx = torch.exp(self.log_beta_ctx).clamp(0.0, 4.0)
+        alpha_res = torch.exp(self.log_alpha_res).clamp(0.0, 1.0)
+
+        s = torch.zeros(D, device=device)
+        c = torch.zeros(D, device=device)
+        m = torch.zeros(self.d_mod, device=device)
+        W_fast = torch.zeros(D, D, device=device)
+        W_slow = torch.zeros(D, D, device=device)
+        E = torch.zeros(D, D, device=device)
+        z_pool: List[torch.Tensor] = []
+        pe_ema_fast = torch.tensor(0.0, device=device)
+        pe_ema_slow = torch.tensor(0.0, device=device)
+
+        total_loss = torch.tensor(0.0, device=device)
+        n_losses = 0
+        idle_sw_calls = 0
+        probe_scores: Dict[str, List[float]] = {}
+
+        for ev in events:
+            kind = ev["kind"]
+            if kind == "present":
+                x_in = ev["x"].to(device)
+                x_sub = F.normalize(P_proj @ x_in, dim=-1)
+                ctx_vec = ev.get("ctx")
+                if ctx_vec is not None:
+                    c_sub = F.normalize(P_proj @ ctx_vec.to(device), dim=-1)
+                    c = c_sub
+                else:
+                    c = 0.5 * c
+
+                s_norm = s.norm()
+                if s_norm > 1e-4:
+                    s_hat = F.normalize(s, dim=-1)
+                    if ablation != "no_mult_ctx" and c.norm() > 1e-4:
+                        c_gate = torch.tanh(c + 0.25 * self.ctx_gate_proj(c))
+                        had_s = F.normalize(s_hat * c_gate, dim=-1)
+                        q_prev = F.normalize(s_hat + beta_ctx * had_s, dim=-1)
+                    else:
+                        q_prev = s_hat
+                    W_eff = W_fast + W_slow
+                    s_pred = W_eff @ q_prev
+                    err = x_sub - s_pred
+                else:
+                    q_prev = torch.zeros_like(s)
+                    err = torch.zeros_like(s)
+
+                pe_val = err.norm() / math.sqrt(D)
+                pe_ema_fast = 0.7 * pe_ema_fast + 0.3 * pe_val
+                pe_ema_slow = 0.95 * pe_ema_slow + 0.05 * pe_val
+                lp = pe_ema_slow - pe_ema_fast
+                nov = (1.0 - (s @ x_sub).clamp(-1.0, 1.0)) * 0.5
+                m_in = torch.cat([s.abs().mean().unsqueeze(0), pe_val.unsqueeze(0), lp.unsqueeze(0), nov.unsqueeze(0), m])
+                m = torch.tanh(m + 0.25 * self.psi(m_in))
+                g_psi = torch.sigmoid(self.gate_psi_net(m_in))
+
+                if ablation != "readout_only" and s_norm > 1e-4:
+                    dw_delta = err.unsqueeze(1) @ q_prev.unsqueeze(0)
+                    if use_mlp:
+                        pre = q_prev.unsqueeze(0).expand(D, D)
+                        post = x_sub.unsqueeze(1).expand(D, D)
+                        err_m = err.unsqueeze(1).expand(D, D)
+                        mod_s = self.mod_to_unit(m).view(1, 1).expand(D, D)
+                        feats = torch.stack([pre, post, err_m, W_fast, E, mod_s], dim=-1)
+                        dw_res = alpha_res * torch.tanh(self.phi(feats)[..., 0])
+                    else:
+                        dw_res = 0.0
+                    dw_tot = dw_delta + dw_res
+                    W_fast = (W_fast * 0.999 + lr_fast * g_psi[0] * dw_tot).clamp(-2.0, 2.0)
+                    W_slow = (W_slow + lr_slow * g_psi[1] * dw_tot).clamp(-2.0, 2.0)
+                    E = (1.0 - alpha_e) * E + alpha_e * (x_sub.unsqueeze(1) @ q_prev.unsqueeze(0))
+
+                s = F.normalize((1.0 - alpha_s) * s + alpha_s * x_sub, dim=-1)
+                z_pool.append(x_sub.detach())
+                if len(z_pool) > 10:
+                    z_pool.pop(0)
+
+            elif kind == "silent":
+                ticks = int(ev.get("ticks", 8))
+                s = 0.1 * s
+                c = 0.1 * c
+                if ablation == "no_idle":
+                    continue
+                for tk in range(ticks):
+                    if ablation == "elapsed_passive":
+                        E = (1.0 - alpha_e) * E
+                        continue
+                    W_eff = W_fast + W_slow
+                    if use_replay and len(z_pool) > 0:
+                        h0 = z_pool[tk % len(z_pool)]
+                        h1 = F.normalize(W_eff @ h0, dim=-1)
+                        h2 = F.normalize(W_eff @ h1, dim=-1)
+                        if not ev.get("quiet_check", False) and ablation not in ("freeze_plast_silent", "readout_only"):
+                            m_in = torch.cat([h0.abs().mean().unsqueeze(0), pe_ema_fast.unsqueeze(0), (pe_ema_slow - pe_ema_fast).unsqueeze(0), torch.tensor(0.0, device=device).unsqueeze(0), m])
+                            r_psi = torch.sigmoid(self.replay_gate_net(m_in))[0]
+                            err_s = h2 - (W_slow @ h0)
+                            W_slow = (W_slow + lr_slow * r_psi * (err_s.unsqueeze(1) @ h0.unsqueeze(0))).clamp(-2.0, 2.0)
+
+            elif kind == "probe":
+                cue = ev["cue"].to(device)
+                tgt = ev["target"].to(device)
+                dist = ev["distractor"].to(device)
+                ctx_vec = ev.get("ctx")
+                steps = int(ev.get("steps", silent_probe_steps))
+
+                q_sub = F.normalize(P_proj @ cue, dim=-1)
+                if ctx_vec is not None and ablation != "no_mult_ctx":
+                    c_probe = F.normalize(P_proj @ ctx_vec.to(device), dim=-1)
+                    c_gate = torch.tanh(c_probe + 0.25 * self.ctx_gate_proj(c_probe))
+                    had_q = F.normalize(q_sub * c_gate, dim=-1)
+                    h = F.normalize(q_sub + beta_ctx * had_q, dim=-1)
+                else:
+                    h = q_sub
+
+                W_eff = W_fast + W_slow
+                for _ in range(steps):
+                    h = F.normalize(W_eff @ h, dim=-1)
+
+                x_hat = F.normalize(P_proj.t() @ h, dim=-1)
+                cos_t = x_hat @ tgt
+                cos_d = x_hat @ dist
+                margin = cos_t - cos_d
+                loss = F.relu(0.5 - margin) + 0.25 * (1.0 - cos_t)
+                total_loss = total_loss + loss
+                n_losses += 1
+                tag = ev.get("tag", "probe")
+                probe_scores.setdefault(tag, []).append(float(margin.detach().cpu().item()))
+
+        if n_losses > 0:
+            total_loss = total_loss / n_losses
+        return total_loss, {
+            "probe_scores": probe_scores,
+            "idle_sw_calls": idle_sw_calls,
+            "is_finite": bool(torch.isfinite(s).all() and torch.isfinite(W_fast).all() and torch.isfinite(W_slow).all()),
+        }
 
     def _forward_episode_v2(
         self,
@@ -441,20 +597,24 @@ def generate_synthetic_topology_episode(seed: int, d_in: int = 512) -> List[Dict
     for _ in range(3):
         events.append({"kind": "present", "x": A1})
         events.append({"kind": "present", "x": B1})
-    events.append({"kind": "silent", "ticks": 4})
+        events.append({"kind": "silent", "ticks": 2})
     for _ in range(3):
         events.append({"kind": "present", "x": B1})
         events.append({"kind": "present", "x": C1})
-    events.append({"kind": "silent", "ticks": 6})
+        events.append({"kind": "silent", "ticks": 2})
+    events.append({"kind": "silent", "ticks": 10})
+    events.append({"kind": "probe", "cue": A1, "target": C1, "distractor": C2, "steps": 1, "tag": "2hop_1step"})
     events.append({"kind": "probe", "cue": A1, "target": C1, "distractor": C2, "steps": 2, "tag": "2hop"})
     events.append({"kind": "probe", "cue": U1, "target": V1, "distractor": C1, "steps": 1, "tag": "1hop_ret"})
 
-    # Dual-context
+    # Dual-context (separated by silent gaps)
     for _ in range(3):
         events.append({"kind": "present", "x": X, "ctx": CtxA})
         events.append({"kind": "present", "x": D_ctx1, "ctx": CtxA})
+        events.append({"kind": "silent", "ticks": 2})
         events.append({"kind": "present", "x": X, "ctx": CtxB})
         events.append({"kind": "present", "x": D_ctx2, "ctx": CtxB})
+        events.append({"kind": "silent", "ticks": 2})
     events.append({"kind": "probe", "cue": X, "ctx": CtxA, "target": D_ctx1, "distractor": D_ctx2, "steps": 1, "tag": "ctx_a"})
     events.append({"kind": "probe", "cue": X, "ctx": CtxB, "target": D_ctx2, "distractor": D_ctx1, "steps": 1, "tag": "ctx_b"})
 
@@ -582,6 +742,7 @@ def eval_common_world(args: argparse.Namespace) -> None:
                 {"kind": "present", "x": roles["C1"]},
                 {"kind": "silent", "ticks": 6, "quiet_check": True},
                 {"kind": "probe", "cue": roles["B1"], "target": roles["C1"], "distractor": roles["C1_NEW"], "steps": 1, "tag": "b1_pre"},
+                {"kind": "probe", "cue": roles["A1"], "target": roles["C1"], "distractor": roles["C2"], "steps": 1, "tag": "2hop_1step"},
                 {"kind": "probe", "cue": roles["A1"], "target": roles["C1"], "distractor": roles["C2"], "steps": 2, "tag": "2hop"},
                 {"kind": "probe", "cue": roles["U1"], "target": roles["V1"], "distractor": roles["C1"], "steps": 1, "tag": "1hop_pre"},
             ]
@@ -611,6 +772,7 @@ def eval_common_world(args: argparse.Namespace) -> None:
                 "pre_shift_b1c1_disc": pre_v,
                 "post_shift_b1_rev_disc": post_v,
                 "paired_pref_reversal": 1.0 if (pre_v > 0.0 and post_v > 0.0) else 0.0,
+                "2hop_1step": ps.get("2hop_1step", [0.0])[0],
                 "2hop_settled": ps.get("2hop", [0.0])[0],
                 "disc_ctx_min": ctx_min,
                 "untouched_1hop_pre": ps.get("1hop_pre", [0.0])[0],
@@ -624,6 +786,7 @@ def eval_common_world(args: argparse.Namespace) -> None:
         "pre_shift_b1c1_disc": sum(r["pre_shift_b1c1_disc"] for r in per_root) / n_r,
         "post_shift_b1_rev_disc": sum(r["post_shift_b1_rev_disc"] for r in per_root) / n_r,
         "paired_pref_reversal": sum(r["paired_pref_reversal"] for r in per_root) / n_r,
+        "2hop_1step": sum(r["2hop_1step"] for r in per_root) / n_r,
         "2hop_settled": sum(r["2hop_settled"] for r in per_root) / n_r,
         "disc_ctx_min": sum(r["disc_ctx_min"] for r in per_root) / n_r,
         "untouched_1hop_pre": sum(r["untouched_1hop_pre"] for r in per_root) / n_r,
@@ -664,7 +827,7 @@ def main() -> None:
     p.add_argument("--ckpt-out", default="")
     p.add_argument("--ckpt-in", default="")
     p.add_argument("--world-json", default="")
-    p.add_argument("--arch", choices=["v1_scratch", "v2_residual", "v2_no_mlp", "auto"], default="v1_scratch")
+    p.add_argument("--arch", choices=["v1_scratch", "v2_residual", "v2_no_mlp", "v3_context_replay", "v3_no_mlp", "v3_no_replay", "auto"], default="v1_scratch")
     p.add_argument("--ablation", default="intact")
     p.add_argument("--out-json", default="")
     p.add_argument("--trace-out", default="")

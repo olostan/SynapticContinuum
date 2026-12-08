@@ -1,0 +1,65 @@
+{
+  "schema": "so09_discovery_trace_v1",
+  "component": "active_embodied_exploration_b2",
+  "commit_sha": "54abdc2",
+  "clip_bin_sha256": "b1c69e9423e6d2c93b060603a7cc99f3a39c762615b4f04cb515d0c8817ab86f",
+  "roots": [
+    19501,
+    19502,
+    19503,
+    19504,
+    19505,
+    19506,
+    19507,
+    19508
+  ],
+  "t_total": 180,
+  "arm_means": {
+    "ACTIVE_LP_HFC": {
+      "learnable_margin": 0.339823,
+      "shifted_margin": 0.238893,
+      "2hop_1step": 0.124894,
+      "noisy_tv_frac": 0.030555,
+      "rest_frac": 0.540972,
+      "state_swap_flip": 0.0,
+      "idle_sw_calls": 0.0
+    },
+    "PASSIVE_MATCHED_HFC": {
+      "learnable_margin": 0.378657,
+      "shifted_margin": 0.364783,
+      "2hop_1step": -0.013139,
+      "noisy_tv_frac": 0.166667,
+      "rest_frac": 0.0,
+      "state_swap_flip": 0.0,
+      "idle_sw_calls": 0.0
+    },
+    "RANDOM_EXPLORER_HFC": {
+      "learnable_margin": 0.371197,
+      "shifted_margin": 0.352182,
+      "2hop_1step": 0.01312,
+      "noisy_tv_frac": 0.156944,
+      "rest_frac": 0.118056,
+      "state_swap_flip": 0.0,
+      "idle_sw_calls": 0.0
+    },
+    "PURE_NOVELTY_NOISY_TV": {
+      "learnable_margin": 0.355299,
+      "shifted_margin": -0.38386,
+      "2hop_1step": -0.005785,
+      "noisy_tv_frac": 0.926389,
+      "rest_frac": 0.0,
+      "state_swap_flip": 0.0,
+      "idle_sw_calls": 0.0
+    },
+    "STATE_SWAP_LESION_HFC": {
+      "learnable_margin": 0.347187,
+      "shifted_margin": 0.247291,
+      "2hop_1step": 0.086258,
+      "noisy_tv_frac": 0.034028,
+      "rest_frac": 0.504167,
+      "state_swap_flip": 1.0,
+      "idle_sw_calls": 0.0
+    }
+  },
+  "elapsed_ms": 205.4
+}
