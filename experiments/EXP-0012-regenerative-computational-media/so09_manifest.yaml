@@ -1,5 +1,5 @@
 campaign: EXP-0012-SO09
-generated_utc: '2026-12-08T09:33:14Z'
+generated_utc: '2026-12-08T15:47:19Z'
 base_main_sha: 21e1aaa0d5e4ee5e9b9f6308ea0a91adc8e67e4a
 synced_main_sha: a46b9c0d2fb34132e724676d7723a5b7f631f850
 epoch_a_freeze_sha: c21f6cc90a04e7ead6e602edfe81338b4c621ecf
@@ -18,11 +18,11 @@ artifacts:
   bytes: 5905
   sha256: a5445ede8240b70debebbf08fa32f78b057126e93fadfc56b697ab8665a826ca
 - path: SO09_REPORT.md
-  bytes: 14397
-  sha256: ca6fd2638c30ddae29d41415df15effe28830a01b67ce3d0060e7b7f9a7fa223
+  bytes: 14699
+  sha256: fb79139f46c82784f32dec33f0c9304145a7d98e90fe3fc16922710fec9a31b0
 - path: SO09_REPRODUCE.md
-  bytes: 14454
-  sha256: 0a7b06915e16aa4697c6f207706f84e2eceae0335348b7da5293a07e619580ba
+  bytes: 18434
+  sha256: cabc12de5fbf0e06e87b227ec49374ab686e6225d1a765702c2c1209d7873660
 - path: SO09_SPEC_EPOCH_A.md
   bytes: 6080
   sha256: e561e696d8a724b19b24b0b6fdda732eb902b53e744c60f6a449982ea1e8271f
