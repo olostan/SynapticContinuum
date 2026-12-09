@@ -1,0 +1,53 @@
+{
+  "study": "SO12_W4B_COMPOSITIONAL_QWEN_ORGAN",
+  "model_id": "Qwen/Qwen3-0.6B",
+  "device": "mps",
+  "layer": 24,
+  "n_pairs": 24,
+  "n_live_forward_passes": 48,
+  "seed_start": 117801,
+  "n_roots": 16,
+  "summary": {
+    "static_cosine_acc": {
+      "mean": 0.5338541666666666,
+      "std": 0.09767997397017884
+    },
+    "qwen3_text_baseline_acc": {
+      "mean": 0.7916666666666667,
+      "std": 0.06085806194501845
+    },
+    "qwen3_hidden_ridge_acc": {
+      "mean": 0.7942708333333334,
+      "std": 0.05372415399261511
+    },
+    "qwen3_hidden_mlp_acc": {
+      "mean": 0.8177083333333334,
+      "std": 0.04781087355016252
+    },
+    "shuffled_anchor_acc": {
+      "mean": 0.4921875,
+      "std": 0.16820040818860937
+    },
+    "no_organ_native_acc": {
+      "mean": 0.5338541666666667,
+      "std": 0.06313336486564976
+    },
+    "misleading_ver_corr": {
+      "mean": 0.29427083333333337,
+      "std": 0.11020682366115757
+    },
+    "misleading_imm_corr": {
+      "mean": 0.8177083333333334,
+      "std": 0.05867952826188224
+    },
+    "misleading_ver_w_org": {
+      "mean": 0.05884375000000001,
+      "std": 0.01635208320062003
+    },
+    "post_withdrawal_native_acc": {
+      "mean": 0.8411458333333333,
+      "std": 0.053182838884849426
+    }
+  },
+  "wall_sec": 4.0264
+}
