@@ -1,0 +1,81 @@
+dataset_id: ds_so11_e7_qwen06b_l14
+campaign: EXP-0012-SO11
+created_utc: "2026-12-09T01:02:43Z"
+description: >
+  Stage-B frozen intermediate hidden-state associative organ extracted offline from local
+  Qwen/Qwen3-0.6B (Layer 14 of 28, d=1024, mean-pooled over "the word {concept}",
+  anchor-mean centered & L2-normalized) with ZERO runtime text decoding or LLM agenda-setting.
+upstream_model:
+  hf_repo: Qwen/Qwen3-0.6B
+  hf_commit_sha: c1899de289a04d12100db370d81485cdf75e47ca
+  local_files_only: true
+  layer_idx: 14
+  num_hidden_layers: 28
+  hidden_size: 1024
+  prompt_template: "the word {}"
+  pooling: mean_over_tokens_then_anchor_mean_center_l2_norm
+concepts:
+  n_anchors: 24
+  anchors:
+    - water
+    - fire
+    - stone
+    - tree
+    - wind
+    - metal
+    - light
+    - shadow
+    - sound
+    - frost
+    - sand
+    - sky
+    - mountain
+    - ocean
+    - night
+    - wing
+    - magnet
+    - rope
+    - glass
+    - earth
+    - seed
+    - sun
+    - river
+    - gold
+  n_pairs: 16
+  pairs_discovery_pool_0_7:
+    - [thunder, lightning]
+    - [acorn, oak]
+    - [hive, honey]
+    - [glacier, ice]
+    - [volcano, lava]
+    - [compass, north]
+    - [tether, anchor]
+    - [prism, rainbow]
+  pairs_sealed_pool_8_15:
+    - [ember, ash]
+    - [caterpillar, butterfly]
+    - [storm, rain]
+    - [furnace, heat]
+    - [orchard, apple]
+    - [violin, melody]
+    - [lantern, glow]
+    - [geyser, steam]
+  n_decoys: 16
+  decoys_discovery_pool_0_7: [carpet, hammer, kettle, pillow, pencil, drawer, button, ladder]
+  decoys_sealed_pool_8_15: [basket, mirror, saddle, bucket, thread, shovel, ticket, envelope]
+diagnostics:
+  top1_B_24anchor_reconstruction: "16/16"
+  mean_rec_cos_B: 0.5007
+  mean_cos_BC: 0.2861
+  mean_cos_BF: 0.1433
+regeneration_command: >
+  python3 experiments/EXP-0012-regenerative-computational-media/src/so11_e7_qwen_extract.py
+expected_artifacts:
+  qwen06b_l14_organ.bin:
+    default_path: "~/.cache/synaptic-continuum/so11_e7_qwen06b/qwen06b_l14_organ.bin"
+    bytes: 299100
+    sha256: a36565eb0a2581c83e4b2920bd7d7f721d0f1f63d18ebf7e01a56456c5016f8f
+    fail_closed_verified_in_binary: true
+splits:
+  discovery_seeds: "216801..216808 (pair pool 0..7)"
+  sealed_holdout_seeds: "116801..116816 (pair pool 8..15)"
