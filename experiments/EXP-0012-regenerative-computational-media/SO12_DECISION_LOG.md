@@ -28,4 +28,10 @@
   - `E3B` (`n=8` M5 Pro live `Qwen3-0.6B` L20, `48` live forwards, zero curated table): `H-E3B.1` PASS (`0.6875`, matching live text `0.6875`), `H-E3B.2` PASS (`CORR 1.0000 -> 0.0000`), `H-E3B.3` honest falsification (`SOFT_EMBED=0.4375`).
 - **Stop Rationale:** All 3 connected charter lines yielded clear prospective passes and a unified mechanistic diagnosis of the 12x12 dense-ReLU multi-pattern wall. Stopping heavy work early preserves the ~2% Gemini quota reserve for high-integrity report synthesis, ROADMAP/ideas sync, and PR handoff (prudence stop, not scientific exhaustion). All remote node scratch cleaned; leases `FREE`.
 
+## Decision D3 (`22:07 PST`, `T0+53m`) — PI Continuation Directive: Preserving Wave 1 & Launching Wave 2 Factorial Investigation
+- **Context:** PI comment `#7542072052` and owner clarification confirmed Wave 1 (`db5f38c / a4d8e18 / baf0f7b`) should be preserved verbatim as an intermediate checkpoint and SO-12 should continue autonomously through the original overnight window (`heavy stop 05:44:02 PST`, `hard cutoff 07:14:02 PST`) using prolonged autonomous local computation across all 3 private nodes.
+- **Scientific Question for Wave 2:** Wave 1 diagnosed a *candidate* multi-pattern interference wall in the 144-unit dense ReLU sheet (`E1 50k`, `E2`, `E3A`). Is the singular cause (a) dimension `N=144`, (b) lack of biological pattern separation (dentate-like sparse overcomplete expansion + homeostatic inhibition), (c) two-pool consolidation saturation, or (d) Hebbian vs predictive-coding error-driven updates?
+- **Action:** Build `src/sc12_w2_substrates.hpp` implementing 3 genuinely distinct native architectures (`DENSE_MATCHED`, `SPARSE_DG_RECIPROCAL`, `PC_RECIPROCAL`) + strong baselines (`STRONG_GRU`, `EXPLICIT_GRAPH_REPLAY`, `ONLINE_MLP_EWC`), and run a prolonged multi-threaded factorial sweep across M5 Pro, Lenobox, and Gamian on fresh discovery seeds `217501..217516` before selecting and prospectively freezing Wave 2B sealed holdouts (`117501..`).
+
+
 
