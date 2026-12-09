@@ -35,3 +35,25 @@
 
 
 
+
+## Decision D4 (`22:27 PST`, `T0+73m`) — Wave 2B Sealed & Falsification of Positive-Feedback Hebbian Scaling
+- **Evidence (`35179ad` -> `053eed5`, `18` JSONs, `n=16`, `T=50k` across M5+Lbx+Gam):** Scaling dimension (`N=144->1024`) and dentate sparse expansion (`SPARSE_DG`) failed (`DENSE M4=0.0000`, `SPARSE_DG M4=0.2812`), while negative-feedback Predictive Coding (`PC_RECIPROCAL N=384`) achieved `M4=0.9531, GAP=+0.8259, QT=1.0000, CKPT=0.0` (crushing `MLP_EWC 0.5312` and `GRU 0.5156`). Diagnosed two concrete gaps: passive `mat_decay=0.99992` causing `50k` forgetting, and sparse `RF=16` fan-in limiting `R_comm4` specificity.
+- **Action:** Advance `PC_RECIPROCAL` into Wave 3 with local mushroom-spine structural protection (`imp_d` + `mat_decay=1.0`), competing internal processes, competitive `R_comm4`, and `T=200,000` uninterrupted 10-era lifetimes.
+
+## Decision D5 (`22:33 PST`, `T0+79m`) — Wave 3 Sealed (`T=200k` Mushroom-Spine Rescue + Competing Inner Life)
+- **Evidence (`540ab70` -> `101b895`, `5` JSONs, M5+Lbx):** `PC_W3_MUSHROOM_PROTECTED` achieved `HM_200k=0.7292 (E1=0.625, E10=0.9375), Dead=0.0481, Ckpt=0.0` vs `PASSIVE_DECAY 0.0000 (Dead=0.3105)`. Competing inner life hit `SI=1.0, FI=0.0, RES=1.0, SIL_EM=0.6875, SPAM=0.375` vs `NO_EFFERENCE_HAB 2.375 (6.3x)`, and `rcomm4` hit `SPEC=0.5234, MI=0.93 bits` vs `EXACT_YOKED 0.2461 (YK_DF=0)`.
+- **Action:** Launch Wave 4A (real CIFAR-100 CLIP perception on Gam+Lbx) and Wave 4B (compositional live `Qwen/Qwen3-0.6B` L24 organ on M5 Pro MPS).
+
+## Decision D6 (`22:38 PST`, `T0+84m`) — Wave 4B Sealed (Compositional `Qwen3-0.6B` L24 Crushes Static Cosine)
+- **Evidence (`64e85f0` -> `d7ec050`, `n=16`, M5 Pro MPS):** Fixed silent MPS `fp16/bf16` corruption by running `float32`; live `Qwen3-0.6B` L24 nonlinear MLP ingress hit `0.8177` (beating ridge `0.7943`, text `0.7917`, static cosine `0.5339`, shuffled `0.4922`, with `0.8411` post-withdrawal native autonomy).
+- **Action:** Build Wave 5 (Dyadic Reciprocal Society + Developmental Individuality) and Wave 6 (End-to-End C++20 `PC_RECIPROCAL` <-> Live `Qwen3-0.6B` POSIX pipe I26 bridge).
+
+## Decision D7 (`22:43–22:53 PST`, `T0+89–99m`) — Waves 4A, 5, 6, 7 Sealed
+- **Evidence:** Wave 4A (`2e7a74e` -> `ccce672`, `n=8` real CLIP) showed `3.0x` stronger reciprocal visual reappraisal (`+0.1283` vs `FF +0.0430`) but exposed random-projection `MAC_F1=0.1847` bottleneck. Wave 5 (`ccce672`, `n=16`) proved emergent arbitrary dyadic dialects (`DYAD_ACC=0.6875, DIAL_MI=1.28 bits, DIAL_DIV=0.765` vs `ONEWAY 0.3262`) and twin individuality (`PREF_GAP=0.2676, AMBIG_DV=0.1054` vs `FORCED_YOKED 0.0`). Wave 6 (`455f379` -> `7c89b2b`, `n=16`, `576` live POSIX pipe IPC queries) proved selective consultation (`CNS_FM=0.0, CNS_NV=1.0`), `ONL_AC=0.8073`, and autonomous `PW_ACC=0.7396` after pipe close. Wave 7 (`7c89b2b`, `n=8` Lbx+Gam) proved half-million-tick durability (`T=500,000`, `HM_500k=0.5417` vs `0.0000`, `13.7x` lower neural death, `Ckpt=0.0` at `t=250k`).
+- **Action:** Directly attack Wave 4A's real-CLIP sensory bottleneck in Wave 8 (full-resolution `512`-d retinotopic `PC_RECIPROCAL`).
+
+## Decision D8 (`22:55–23:01 PST`, `T0+101–107m`) — Wave 8A Honest Falsification -> Wave 8B Cure -> Wave 8C `T=200k` Stress Test
+- **Evidence:** Wave 8A (`425d283` -> `628ffdf`, `n=12`, `T=50k`) prospectively falsified unnormalized `W_dd` recurrence (`MAC_F1=0.0083`, runaway `REL_TW=8.7..18.8`). Wave 8B (`15b2c62` -> `2054549`, `n=12`, `T=50k` M5+Lbx+Gam) added Turrigiano L1 homeostatic scaling (`sum_j w_dd <= 0.45f`), curing runaway (`MAC_F1=0.5595`, `STR_FP=0.2833` beating raw-512-d `KNN 0.4000`, `REAP_A=0.5886`, `REL_TW/UNR_TW=1.27x`, `QUIET=0.8156`, `CKPT=0.0`). Wave 8C (`80ccca5` -> `26c1eea`, `n=4`, `T=200k` M5) verified survival to `T=200,000` real-photo ticks (`MAC_F1=0.5112`, `QUIET=0.7747`, `CKPT=0.0`) while documenting gentle late-life `STR_FP`/`REL_TW` drift for SO-13.
+
+## Decision D9 (`23:02 PST`, `T0+108m`) — Scientific Opportunity Saturation & Closeout for SO-12
+- **Stop Rationale:** All charter questions (`Issue #71`, `I25`, `I26`, and newly discovered `I27`) have been systematically investigated through **10 prospectively frozen sealed waves (`46` JSONs, `76.8 KiB`)** spanning multi-pattern capacity, `T=500,000` half-million-tick lifetimes, competing inner life, exact-yoked `R_comm`, dyadic emergent societies, developmental twin individuality, live compositional `Qwen3-0.6B` L24, end-to-end C++20 POSIX pipe I26 architecture proof, and `T=50k/200k` real CIFAR-100 CLIP retinotopic perception — with every intermediate falsification (`Wave 1`, `Wave 2A`, `Wave 4A`, `Wave 8A`) diagnosed and followed up cleanly. Remaining gaps (balanced E/I recurrent scaling for `T>=200k` real CLIP, closing `0.56 -> 0.72` static CLIP F1, and coupling real-CLIP dyads to multi-organ swaps) form a cohesive SO-13 campaign rather than incremental SO-12 tweaks. Clean-checkout `git archive` audit (`132/132` fields at `0.00000000` + Wave 1 `40/40`) and remote scratch cleanup (`LENOBOX_CLEAN`, `GAMIAN_CLEAN`) verified; `$0.00` cloud spend.

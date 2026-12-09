@@ -89,3 +89,76 @@ Crucially, testing the **exact same** 12x12 `SC12_RECIPROCAL_CONTINUUM` substrat
 - **G4 (`PARTIAL`, strengthened):** `E3B` replaces SO-11 E7's cached lookup table with **`48` live frozen `Qwen3-0.6B` L20 forward passes** behind an explicit I26 seam (`0.6875`, matching live text `0.6875`, zero curated answer table) and demonstrates provisional active world lie-disconfirmation (`CORR 1.0000 -> 0.0000`), while honestly falsifying naive ridge `inputs_embeds` injection (`0.4375`) and 12x12 multi-pair readout (`E3A`).
 - **G5 (`OPEN`, unchanged):** `E2` closed SO-11 E6's exact delivered-multiset yoked control (`diff=0`), aversive silence (`1.0000`), and deterministic I26 expression seam, while honestly falsifying high-`SPEC` transfer on an unseparated 12x12 ReLU sheet (`SPEC=0.3327`).
 - **G6 (`NOT ASSESSED`, unchanged):** Multi-pattern capacity expansion (`D >= 512` sparse orthogonalization) is the clear next bridge before full multi-domain integration.
+
+
+---
+
+# Part II — Overnight Continuation Synthesis (Waves 2B–8C, Preserving Wave 1 Verbatim)
+
+Following the PI continuation directive ([PR #72 comment #7542072052](https://github.com/olostan/SynapticContinuum/pull/72#issuecomment-7542072052)) and owner clarification, Wave 1 (`db5f38c` / `a4d8e18` / `baf0f7b`) was preserved verbatim (`0` post-freeze diffs on Wave 1 sources and JSONs), and SO-12 continued autonomously across all three private research nodes (`M5 Pro`, `Lenobox`, `Gamian`, `$0.00` cloud spend) through **nine additional prospectively frozen sealed waves (`2B, 3, 4A, 4B, 5, 6, 7, 8A, 8B, 8C`)**, producing **`46` total committed sealed JSONs (`78,646` bytes / `76.8 KiB`)** and **`132/132` bit-exact (`0.00000000`) clean-checkout audit fields** across Waves 3 & 5 (on top of Wave 1's `40/40`).
+
+## 1. Wave 2B — Breaking the Multi-Pattern Interference Wall (`35179ad` -> `053eed5`, `18` JSONs, `117501..117516`, `n=16`, `T=50,000`)
+
+Wave 1's candidate diagnosis (that scaling dimension `N=144 -> 1024` or adding dentate-like sparse expansion `SPARSE_DG` would solve multi-pattern interference) was **prospectively falsified**: positive-feedback Hebbian loops collapsed `ep6_cos -> 0.9999` within 5 episodes even at `N=1024` and even with near-orthogonal initial expansion (`ep1_cos = 0.0255`). Replacing positive-feedback Hebbian recurrence with **Rao–Ballard negative-feedback Predictive Coding (`PC_RECIPROCAL`: `err_s = a_s - W_ds * a_d`, `dW_ds ~ err_s * a_d`)** broke the wall:
+
+| Arm (`117501..117516`, `T=50k`) | `n` | `M4_ACC` | `M4_GAP` | `M4_SPC` | `QT_AB` | `L5E_HM` | `EP_REL` | `EP_mvC / imC` | `CKPT` | `YD` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`PC_RECIPROCAL N=384 2P`** | 16 | **0.9531** | **+0.8259** | **+0.5679** | **1.0000** | 0.3854 | 0.6562 | 0.2500 / 0.6875 | 0.0 | 0 |
+| `PC_RECIPROCAL N=384 1P` | 16 | 0.7344 | +0.1777 | +0.0211 | 1.0000 | 0.2917 | 0.5625 | 0.3438 / 0.6562 | 0.0 | 0 |
+| `PC_RECIPROCAL N=384 SHAM` | 16 | 0.4375 | +0.0447 | -0.0512 | 0.0000 | 0.0000 | 0.1250 | 0.4375 / 0.5000 | 0.0 | 0 |
+| `PC_RECIPROCAL N=384 FRZ` | 16 | 0.8125 | +0.5624 | +0.3693 | 1.0000 | 0.3333 | 0.5938 | 0.2812 / 0.6562 | 0.0 | 0 |
+| `PC_RECIPROCAL N=144 2P` (Gam) | 8 | 0.6250 | +0.2659 | -0.0667 | 1.0000 | **0.6667** | **0.8125** | **0.1250 / 0.7188** | 0.0 | 0 |
+| `PC_RECIPROCAL N=144 1P` (Gam) | 8 | 0.5312 | +0.0318 | -0.2076 | 1.0000 | 0.2500 | 0.8750 | 0.0938 / 0.7812 | 0.0 | 0 |
+| `SPARSE_DG N=384 2P` | 16 | 0.2812 | -0.0082 | -0.0441 | 0.4375 | 0.3438 | 0.2500 | 0.5000 / 0.4844 | 0.0 | 0 |
+| `DENSE N=384 2P` | 16 | 0.0000 | -0.0010 | -0.0050 | 0.0000 | 0.5000 | 0.4688 | 0.4688 / 0.5000 | 0.0 | 0 |
+| `ONLINE_MLP_EWC` (baseline) | 16 | 0.5312 | +0.0366 | -0.0936 | — | 1.0000 | — | — | — | — |
+| `STRONG_GRU` (baseline) | 16 | 0.5156 | +0.0587 | -0.2535 | — | 1.0000 | — | — | — | — |
+| `EXPLICIT_GRAPH_REPLAY` (oracle) | 16 | 1.0000 | +2.0000 | +1.0000 | — | 0.5000 | — | — | — | — |
+
+- **Honest Wave 2B Gaps Diagnosed Immediately:** (a) Passive `mat_decay = 0.99992` caused `PC_N384` `L5E_HM` to drop from `0.69` (`25k`) to `0.39` (`50k`); (b) sparse `RF=16` fan-in kept 4-context `R_comm` `SPEC` low (`0.11..0.28`). Both were directly solved in Wave 3.
+
+## 2. Wave 3 & Wave 7 — Competing Inner Life, Competitive `R_comm4`, & Half-Million-Tick Mushroom-Spine Lifetimes (`540ab70` -> `101b895`, `455f379` -> `7c89b2b`)
+
+- **Competing Concurrent Internal Processes + Silent-Initiated `R_comm` (`117601..117616`, `n=16` M5 + `n=8` Lbx cross-node):**
+  - `PC_W3_FULL` (`n=16`): **`SI_ACC = 1.0000`**, **`FI_RT = 0.0000`**, **`RES_AC = 1.0000`**, **`SIL_EM = 0.6875`** (`SIL_FA = 0.0625`, ZERO new sensory cue at emission time!), **`SPAM = 0.3750`** vs **`NO_EFFERENCE_HAB = 2.3750`** (**`6.3x` corollary-discharge spam suppression**), **`QT_AB = 0.9727`**, **`CKPT = 0.0000`**.
+  - Causal dissociations: `NO_NE_INTERRUPT` (`SI_ACC=0.0, RES_AC=0.0`), `SHAM_NOISE` (`FI_RT=0.6875, RES_AC=0.0, QT_AB=0.0`), `FREEZE_SILENT_PLAST` (`SI_ACC=0.8750, QT_AB=0.8934`), `ABLATE_RCOMM` (`SIL_EM=0.0`).
+- **Competitive Localized 4-Context `R_comm` on Sparse `PC_RECIPROCAL` (`117601..117616`, `n=16`):**
+  - `PC_W3_RCOMM_CONTINGENT`: **`SPEC = 0.5234`** (`>2x` chance), **`MI = 0.9301 bits`** vs `PC_W3_RCOMM_EXACT_YOKED`: `SPEC = 0.2461` (exact chance), `MI = 0.5177 bits`, **`max_yoked_delivered_diff = 0`**, `AVERSIVE AV_QT = 1.0000`, `ABLATE_IN AV_QT = 1.0000`.
+- **Uninterrupted Multi-Era Lifetimes (`T = 200,000` Wave 3 `117651..117658` & `T = 500,000` Wave 7 `117681..117688`, `n=8` each, 10 eras = 20 orthogonal patterns):**
+  - **Wave 3 (`T = 200,000`, M5 + Lbx):** `PC_W3_MUSHROOM_PROTECTED` (zero passive decay + local `imp_d` stabilizing `w_val_mat`, `w_sd_mat`, `w_ds_mat`) achieved **`HM_200k = 0.7292` (`E1 = 0.6250`, `E10 = 0.9375`), `Seize = 0.0`, `Dead = 0.0481`, `Ckpt = 0.0` at `t=100k`** vs `PC_W2_PASSIVE_DECAY` **`HM_200k = 0.0000`, `Dead = 0.3105` (`6.5x` more neural death)**.
+  - **Wave 7 (`T = 500,000` Half-Million Ticks, Lbx + Gam):** `PC_W3_MUSHROOM_PROTECTED` sustained **`HM_500k = 0.5417` (`E1 = 0.5625`, `E10 = 0.7500`), `Seize = 0.0`, `Dead = 0.0478`, `Ckpt = 0.0` at `t=250k`** vs `PC_W2_PASSIVE_DECAY` **`HM_500k = 0.0000` (`E1=0.0, E10=0.0`), `Dead = 0.6537` (`13.7x` more neural death)**.
+
+## 3. Wave 4B & Wave 6 — Compositional Live `Qwen/Qwen3-0.6B` L24 Organ & End-to-End C++20 POSIX Pipe I26 Proof (`64e85f0` -> `d7ec050`, `455f379` -> `7c89b2b`)
+
+- **Wave 4B (`117801..117816`, `n=16`, `48` live `Qwen/Qwen3-0.6B` L24 `float32` MPS forward passes on 24 compositional/negation minimal pairs):**
+  - Diagnosed and fixed a silent Apple MPS `fp16/bf16` attention-corruption bug (`float32` cleanly unlocked compositional inference).
+  - **`qwen3_hidden_mlp_acc` (2-layer nonlinear MLP ingress adapter):** **`0.8177 +/- 0.0478`** — beating `qwen3_hidden_ridge_acc` (`0.7943`), `qwen3_text_baseline_acc` (`0.7917`), and **crushing Wave 1 E3B's winner `static_cosine_acc` (`0.5339 +/- 0.0977`, `+0.2838` margin!)**, `shuffled_anchor_acc` (`0.4922`), and `no_organ_native_acc` (`0.5339`).
+  - Provisional verification slashed adversarial lie corruption (`misleading_ver_corr = 0.2943` vs `misleading_imm_corr = 0.8177`, `w_org = 0.0588`), and **post-withdrawal native autonomy** (organ disconnected) reached **`0.8411 +/- 0.0532`**.
+- **Wave 6 (`118001..118016`, `n=16`, `576` live POSIX pipe IPC queries between native C++20 `PC_RECIPROCAL` and isolated Python `Qwen3-0.6B` L24 MPS strictly through frozen `sc12_organ_interface.hpp`):**
+  - Zero-mean perirhinal familiarity (`M_fam`) drove **`CNS_FM = 0.0000`** (ZERO wasted Qwen calls on familiar grounded cues!) and **`CNS_NV = 1.0000`** (100% selective consultation on unfamiliar compositional cues!).
+  - **`I26_LIVE_QWEN3_PIPE_VERIFY`:** **`ONL_AC = 0.8073`**, autonomous C++20 **`PW_ACC = 0.7396` AFTER closing the POSIX pipe (`NoOpEpistemicOrgan`)** vs `I26_NOOP_NATIVE_ONLY = 0.5365`, `LIE_CR = 0.0000`, `CKPT = 0.0000`.
+  - **`I26_MISLEADING_QWEN3_PIPE_VERIFY`:** `W_ORG` slashed **`0.90 -> 0.0612`**, `LIE_CR = 0.4167` vs `IMMEDIATE = 0.7917` (`-0.3750` suppression).
+
+## 4. Wave 5 — Dyadic Reciprocal Society & Developmental Individuality (`2e7a74e` -> `ccce672`, `117901..117916`, `n=16`)
+
+- **Wave 5A — Dyadic Reciprocal Society (Two Independent `PC_RECIPROCAL` Organisms `Org A <-> Org B`, ZERO Shared Weights, ZERO Scripted Vocabulary, ZERO External Caregiver):**
+  - **`DYAD_PC_RECIPROCAL_FULL`:** **`DYAD_ACC = 0.6875`** (`2.75x` chance `0.25`), **`DIAL_MI = 1.2763 bits`**, **`B_CONS = 1.0000`**, **`DIAL_DIV = 0.7646`** (distinct dyads invent `76.5%` different arbitrary vocabularies!), **`CKPT = 0.0000`**.
+  - All 4 causal controls collapsed: `DYAD_SHUFFLED_CHANNEL (0.2480)`, `DYAD_MUTED_A (0.2559)`, `DYAD_FROZEN_B (0.3965)`, `DYAD_ONEWAY_NO_FEEDBACK (0.3262)` — proving bidirectional reciprocal feedback between the two organisms is causally necessary.
+- **Wave 5B — Developmental Individuality ("Identical Twins, Identical Symmetric World, Self-Chosen Lives"):**
+  - **`INDIV_PC_FREE_CHOICE`:** **`PREF_GAP = 0.2676`**, **`SELF_CON = 0.5918`**, **`AMBIG_DV = 0.1054`**, **`CKPT = 0.0000`** vs `INDIV_FORCED_YOKED (0.0000 / 0.0000)`, `INDIV_NO_PLASTICITY (0.0918 / 0.2480 / 0.0027)`, and `INDIV_DETERMINISTIC (0.0000 / 0.0000)`.
+
+## 5. Waves 4A, 8A, 8B, 8C — Real-World CIFAR-100 CLIP Visual Perception (`pixel_single_zca.bin`, SHA `1e7ced58...`)
+
+- **Wave 4A (`2e7a74e` -> `ccce672`, `n=8`, `T=50k`, Gam+Lbx):** Exposed that random `512 -> 256` projection on `PC_RECIPROCAL` achieved `3.0x` stronger reciprocal visual reappraisal (`VAL_GP = +0.1283` vs `FF +0.0430`, `DENSE -0.0010`, `KNN 0.0000`) and quietness (`0.7319` vs `DENSE 0.0035`), but suffered low static `MAC_F1 = 0.1847` vs raw-512-d `KNN 0.7162`.
+- **Wave 8A (`425d283` -> `628ffdf`, `n=12`, `T=50k`, M5+Lbx+Gam — Honest Prospective Falsification):** Full-resolution `512`-d retinotopic `PC_RECIPROCAL` hit `MAC_F1 = 0.5590` at `T=20k`, but unnormalized positive `W_dd` crossed spectral radius `> 1` by `T=50k` (`MAC_F1 = 0.0083`, `STR_FP = 1.0000`, `QUIET = 0.346`, runaway `REL_TW = 8.7..18.8`).
+- **Wave 8B (`15b2c62` -> `2054549`, `n=12`, `T=50k`, M5+Lbx+Gam — Turrigiano L1 Homeostatic Scaling Cure):** Adding ONE local biological law (`sum_j w_dd[d,j] <= 0.45f`) completely cured `T=50k` runaway across all 3 architectures:
+  - **`RETINO_PC_SCALED_FULL` (`n=12`):** **`MAC_F1 = 0.5595`** (`67x` Wave 8A, `3.0x` Wave 4A; vs `FF_ONLY 0.5034`, `SHAM 0.5287`), **`STR_FP = 0.2833`** (**beating raw-512-d `KNN 0.4000`, `FF_ONLY 0.5083`, `SHAM 0.9944`!**), **`REAP_A = 0.5886`**, **`REL_TW / UNR_TW = 1.27x`**, **`QUIET = 0.8156`**, **`CKPT = 0.0000`**.
+- **Wave 8C (`80ccca5` -> `26c1eea`, `n=4`, `T=200,000`, M5 — Ultra-Long Real-CLIP Stress Test):** `RETINO_PC_SCALED_FULL` survived all `T = 200,000` uninterrupted real-photograph ticks (`MAC_F1 = 0.5112`, `STR_FP = 0.5833` beating `FF 0.6583` / `SHAM 0.7000` / `FREEZE 0.7250`, `QUIET = 0.7747`, `Seize = 0.0`, `CKPT = 0.0`), while honestly exposing gentle late-life `STR_FP`/`REL_TW` drift between `50k` and `200k` — pointing SO-13 directly to balanced E/I recurrent scaling (`W_dd` zero-mean / `sum <= 0.30`).
+
+## 6. Updated Stage / Gate Assessment (Post-Waves 1–8C)
+
+- **G1–G2 (Persistent Media, Plasticity, Endogenous Quietness & `T=500k` Durability):** **STRONG PASS** (Wave 2B `M4=0.9531`, Wave 3 `T=200k HM=0.7292`, Wave 7 `T=500k HM=0.5417`, `0.0` OS-ckpt across all waves).
+- **G3 (Real-World Visual Perception):** **SUBSTANTIAL PROGRESS (OPEN FOR SO-13)** — Wave 8B lifted real CIFAR-100 CLIP `MAC_F1` to `0.5595` and beat raw-512-d `KNN` on stranger rejection (`0.2833` vs `0.4000`), surviving `T=200k` (`0.5112`); closing the remaining `0.56 -> 0.72` static F1 gap and strengthening `REL_TW / UNR_TW >= 3x` on real photos remain SO-13 targets.
+- **G4 (Epistemic Consultation & I26 Substrate Independence):** **STRONG PASS** — Wave 4B (`0.8177` MLP vs `0.5339` static cosine) + Wave 6 (`576` live POSIX pipe queries C++20 `PC_RECIPROCAL` <-> `Qwen3-0.6B` L24, `CNS_FM=0.0`, `CNS_NV=1.0`, `ONL_AC=0.8073`, `PW_ACC=0.7396` after pipe close, `W_ORG -> 0.0612` on lies).
+- **G5 (Adaptive Communicative Region & Dyadic Society):** **STRONG PRECURSOR (OPEN FOR REAL-DOMAIN STAGE-B)** — Wave 3 `rcomm4` (`SPEC=0.5234, MI=0.93 bits` vs `EXACT_YOKED 0.2461, YK_DF=0`) + Wave 5A (`DYAD_ACC=0.6875, DIAL_MI=1.28 bits, DIAL_DIV=0.765` vs `ONEWAY 0.3262`).
+- **G6 (Multi-Domain Integration & Individuality):** **FIRST MILESTONE PASSED (OPEN FOR FULL INTEGRATION)** — Wave 5B (`PREF_GAP=0.2676, AMBIG_DV=0.1054` vs `FORCED_YOKED 0.0`) + Wave 3 competing inner life (`SI=1.0, FI=0.0, RES=1.0`).
