@@ -1,0 +1,25 @@
+{
+  "study": "SO12_W5A_DYADIC_SOCIETY",
+  "n_deep": 256,
+  "seed_start": 117901,
+  "n_roots": 16,
+  "arms": {
+    "DYAD_PC_RECIPROCAL_FULL": {
+      "dyad_acc": 0.687500, "dialect_mi_bits": 1.276297, "b_consistency": 1.000000, "cross_dyad_dialect_div": 0.764583, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "DYAD_SHUFFLED_CHANNEL": {
+      "dyad_acc": 0.248047, "dialect_mi_bits": 0.557242, "b_consistency": 0.937500, "cross_dyad_dialect_div": 0.735417, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "DYAD_MUTED_A": {
+      "dyad_acc": 0.255859, "dialect_mi_bits": 0.986341, "b_consistency": 0.354492, "cross_dyad_dialect_div": 0.758333, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "DYAD_FROZEN_B": {
+      "dyad_acc": 0.396484, "dialect_mi_bits": 1.090258, "b_consistency": 0.638672, "cross_dyad_dialect_div": 0.737500, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "DYAD_ONEWAY_NO_FEEDBACK": {
+      "dyad_acc": 0.326172, "dialect_mi_bits": 0.691900, "b_consistency": 0.965820, "cross_dyad_dialect_div": 0.779167, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    }
+  },
+  "is_finite_all": true,
+  "wall_sec": 5.734788
+}

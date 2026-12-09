@@ -1,0 +1,22 @@
+{
+  "study": "SO12_W5B_DEVELOPMENTAL_INDIVIDUALITY",
+  "n_deep": 256,
+  "seed_start": 117901,
+  "n_roots": 16,
+  "arms": {
+    "INDIV_PC_FREE_CHOICE": {
+      "pref_gap": 0.267578, "self_consistency": 0.591797, "ambig_val_div": 0.105365, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "INDIV_FORCED_YOKED": {
+      "pref_gap": 0.000000, "self_consistency": 0.660156, "ambig_val_div": 0.000000, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "INDIV_NO_PLASTICITY": {
+      "pref_gap": 0.091797, "self_consistency": 0.248047, "ambig_val_div": 0.002650, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "INDIV_DETERMINISTIC": {
+      "pref_gap": 0.000000, "self_consistency": 1.000000, "ambig_val_div": 0.000000, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    }
+  },
+  "is_finite_all": true,
+  "wall_sec": 2.088867
+}
