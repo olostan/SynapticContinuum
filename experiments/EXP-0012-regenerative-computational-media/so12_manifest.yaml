@@ -8,12 +8,15 @@ post_freeze_src_diff_lines: 0
 clock:
   t0_local: "2026-12-08T21:14:02-08:00"
   t0_utc: "2026-12-09T05:14:02Z"
-  heavy_work_stop_local: "2026-12-08T21:49:00-08:00"
+  wave1_pause_local: "2026-12-08T21:49:00-08:00"
+  resumed_local: "2026-12-08T22:07:00-08:00"
+  heavy_work_stop_local: "2026-12-08T23:02:00-08:00"
   heavy_work_cutoff_local: "2026-12-09T05:44:02-08:00"
   hard_cutoff_local: "2026-12-09T07:14:02-08:00"
-  stop_reason: "quota_safe_early_stop_after_4_sealed_studies"
+  stop_reason: "continuation complete; owner reported approximately 2 percent quota remaining; no further research authorized"
 quota:
   owner_reported_t0_remaining_pct: 7
+  owner_reported_closeout_remaining_pct: 2
   exact_post_run_pct: unknown_unobservable
 cloud_spend_usd: 0.00
 hosts:
@@ -23,7 +26,7 @@ hosts:
 seed_ranges:
   discovery: "217101..217404"
   sealed_holdout: "117101..117408"
-sealed_artifacts:
+wave1_sealed_artifacts:
   total_files: 8
   total_bytes: 36880
   files:
@@ -70,7 +73,7 @@ gates:
   G3: PROVISIONAL
   G4: PARTIAL
   G5: OPEN
-  G6: NOT_ASSESSED
+  G6: OPEN_NOT_ASSESSED_INTEGRATED_AUTONOMY
 
 continuation_waves:
   wave_2b_factorial:
@@ -126,5 +129,15 @@ continuation_waves:
 total_sealed_jsons: 46
 total_sealed_bytes: 78646
 clean_checkout_audit_waves_3_5_fields: "132/132 max_abs_diff=0.00000000"
-cloud_spend_usd: 0.00
 remote_scratch_status: "LENOBOX_CLEAN, GAMIAN_CLEAN"
+
+pi_closeout:
+  evidence_head: "379b46c1063812cb38c6a29692b0f77345ad7735"
+  continuation_wave_labels: 10
+  total_wave_labels: 11
+  continuation_freeze_result_pairs: 8
+  checkpoint_scope: "same-process save/load selected fields in inspected implementations; no full-state or separate-process parity established"
+  audit_scope: "AG reported 40 plus 132 sampled numeric fields; PI inspected selected source/spec/raw artifacts; no independent PI execution"
+  organ_scope: "W4B supervised contextual egress; W6 cached-feature RPC with host-selected scenario and truth-gated learning; no native-conditioned forward pass"
+  final_interpretation: "SO12_REPORT.md PI final scope and evidence reconciliation"
+  no_further_experiments: true
