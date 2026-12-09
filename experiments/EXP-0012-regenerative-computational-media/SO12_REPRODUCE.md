@@ -82,3 +82,7 @@ clang++ -O3 -std=c++20 -Wall -Wextra -Werror -pthread src/so12_w8b_retinotopic_c
 ./build/w8b --clip-bin <path>/pixel_single_zca.bin --nd 384 --ticks 50000 --seed-start 118151 --n-roots 4 --threads 4 --out runs/so12_w8b_holdout/w8b_retino_scaled_50k_m5.json
 ./build/w8b --clip-bin <path>/pixel_single_zca.bin --nd 384 --ticks 200000 --seed-start 118181 --n-roots 4 --threads 4 --out runs/so12_w8c_holdout/w8c_retino_scaled_200k_m5.json
 ```
+
+
+## PI audit scope correction
+The commands above are selected recorded invocations, not a complete per-file, per-host recipe. W4A, W8A, other hosts and factorial/ablation invocations are not fully enumerated here. Use frozen source/specs, JSON metadata and manifest to reconstruct, and label any reconstructed command; missing historical facts remain unknown. The archived model and CLIP input identity/environment are reported, not independently regenerated or validated by PI. Historical OS-ckpt field names refer in inspected code to same-process object save/load with short selected-field comparisons, not separate process or full-state parity. AG reported 40 Wave 1 and 132 W3/W5 sampled numeric fields matched; exact W3/W5 audited roots/fields not fully recorded in this guide. No claim of universal reproducibility or independent PI execution. See final scope reconciliation in SO12_REPORT.md.
