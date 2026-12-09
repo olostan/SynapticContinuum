@@ -19,3 +19,13 @@
   - **Live Frozen `Qwen/Qwen3-0.6B` L20 Organ (`E3B`):** Mean-centered 24-anchor live forward passes (`48` live forwards, zero curated answer table) matched live text generation (`0.6875` vs `0.6875`) and beat `SHUFFLED_ANCHORS` (`0.4688`), while honestly falsifying naive ridge `inputs_embeds` injection (`0.4375`) and proving provisional active lie-disconfirmation (`CORR 1.0000 -> 0.0000`, `W_ORG 0.95 -> 0.05`).
 - **Action:** Commit strict prospective pre-run freeze for `E1` (+ `long50k`), `E2`, `E3A`, and `E3B`, then execute all sealed `117xxx` holdouts in parallel across M5 Pro, Lenobox, and Gamian.
 
+## Decision D2 (`21:49 PST`, `T0+35m`) — Quota-Safe Early Heavy-Work Stop & Closeout
+- **Sealed Results Verified (`a4d8e18`, `0` post-freeze source diffs, `36,880` bytes across 8 JSONs, `40/40` clean-checkout audit fields at `0.00000000` diff):**
+  - `E1` Core (`n=16` M5+Lbx): `H-E1.1` & `H-E1.2` PASS (`SC12_RECIPROCAL_FULL +1.1425`, `SPEC=+1.1425`, `TX_FL=1.0000`, `QT_AB=1.0000` vs `0.0000` `FEEDFORWARD_ONLY`/`DECOUPLED`, `+0.1181` `FREEZE_SILENT_PLAST`).
+  - `E1` Long 50k (`n=8` Gamian): `H-E1.4` stability PASS (`Seize=0, Dead=0, Ckpt=0.0`) + honest 5-era interference boundary (`SINGLE_SCALE 0.1344 > TWO_POOL 0.0000`).
+  - `E2` (`n=16` Lbx+Gam): `H-E2.1` PASS (`max_yoked_delivered_diff=0`, `Ckpt=0.0`), `H-E2.2` PASS (`AVERSIVE AV_QT=1.0000`), `H-E2.3` honest falsification (`SPEC=0.3327`).
+  - `E3A` (`n=16` Lbx+Gam): `H-E3A.1` PASS (`STL_RJ=1.0000`, `SHUF W_ORG=0.1594`), `H-E3A.2` honest falsification (`BR_ACC=0.5469` 4-pair ReLU overlap).
+  - `E3B` (`n=8` M5 Pro live `Qwen3-0.6B` L20, `48` live forwards, zero curated table): `H-E3B.1` PASS (`0.6875`, matching live text `0.6875`), `H-E3B.2` PASS (`CORR 1.0000 -> 0.0000`), `H-E3B.3` honest falsification (`SOFT_EMBED=0.4375`).
+- **Stop Rationale:** All 3 connected charter lines yielded clear prospective passes and a unified mechanistic diagnosis of the 12x12 dense-ReLU multi-pattern wall. Stopping heavy work early preserves the ~2% Gemini quota reserve for high-integrity report synthesis, ROADMAP/ideas sync, and PR handoff (prudence stop, not scientific exhaustion). All remote node scratch cleaned; leases `FREE`.
+
+

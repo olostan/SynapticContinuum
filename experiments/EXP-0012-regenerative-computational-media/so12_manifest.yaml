@@ -1,0 +1,73 @@
+campaign: EXP-0012 SO-12
+charter_issue: https://github.com/olostan/SynapticContinuum/issues/71
+branch: experiment/exp-0012-so12-reciprocal-life
+base_main_sha: 1ab5bdfaefab26d29902447663fff05f18dbd826
+freeze_sha: db5f38ce67ba57b12437eaccc834117da95d4485
+sealed_results_sha: a4d8e1819b71ff03cc341534f06dc007fed7641d
+post_freeze_src_diff_lines: 0
+clock:
+  t0_local: "2026-12-08T21:14:02-08:00"
+  t0_utc: "2026-12-09T05:14:02Z"
+  heavy_work_stop_local: "2026-12-08T21:49:00-08:00"
+  heavy_work_cutoff_local: "2026-12-09T05:44:02-08:00"
+  hard_cutoff_local: "2026-12-09T07:14:02-08:00"
+  stop_reason: "quota_safe_early_stop_after_4_sealed_studies"
+quota:
+  owner_reported_t0_remaining_pct: 7
+  exact_post_run_pct: unknown_unobservable
+cloud_spend_usd: 0.00
+hosts:
+  m5_pro: { arch: arm64, os: macOS, compiler: "Apple clang 21.0.0", torch: "2.11.0 (mps)", lease: FREE }
+  lenobox: { arch: x86_64, os: Linux, compiler: "g++ 15.2.0", lease: FREE }
+  gamian: { arch: x86_64, os: WSL2_Linux, compiler: "g++ 15.2.0", gpu: "RTX 4050 6GB", lease: FREE }
+seed_ranges:
+  discovery: "217101..217404"
+  sealed_holdout: "117101..117408"
+sealed_artifacts:
+  total_files: 8
+  total_bytes: 36880
+  files:
+    - path: experiments/EXP-0012-regenerative-computational-media/runs/so12_e1_holdout/e1_reciprocal_m5.json
+      bytes: 10525
+      node: m5_pro
+      seeds: "117101..117108"
+    - path: experiments/EXP-0012-regenerative-computational-media/runs/so12_e1_holdout/e1_reciprocal_lenobox.json
+      bytes: 10526
+      node: lenobox
+      seeds: "117109..117116"
+    - path: experiments/EXP-0012-regenerative-computational-media/runs/so12_e1_holdout/e1_long50k_gamian.json
+      bytes: 768
+      node: gamian
+      seeds: "117151..117158"
+    - path: experiments/EXP-0012-regenerative-computational-media/runs/so12_e2_holdout/e2_rcomm_lenobox.json
+      bytes: 2571
+      node: lenobox
+      seeds: "117201..117208"
+    - path: experiments/EXP-0012-regenerative-computational-media/runs/so12_e2_holdout/e2_rcomm_gamian.json
+      bytes: 2574
+      node: gamian
+      seeds: "117209..117216"
+    - path: experiments/EXP-0012-regenerative-computational-media/runs/so12_e3_holdout/e3a_epistemic_lenobox.json
+      bytes: 3445
+      node: lenobox
+      seeds: "117301..117308"
+    - path: experiments/EXP-0012-regenerative-computational-media/runs/so12_e3_holdout/e3a_epistemic_gamian.json
+      bytes: 3445
+      node: gamian
+      seeds: "117309..117316"
+    - path: experiments/EXP-0012-regenerative-computational-media/runs/so12_e3_holdout/e3b_qwen_live_m5.json
+      bytes: 3026
+      node: m5_pro
+      seeds: "117401..117408"
+clean_checkout_audit:
+  source_archive_sha: db5f38ce67ba57b12437eaccc834117da95d4485
+  audited_study: E1_core_seed_117101
+  fields_checked: 40
+  max_abs_diff: 0.0
+gates:
+  G1: PROVISIONAL
+  G2: SCOPED_PROVISIONAL
+  G3: PROVISIONAL
+  G4: PARTIAL
+  G5: OPEN
+  G6: NOT_ASSESSED
