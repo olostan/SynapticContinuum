@@ -1,0 +1,31 @@
+{
+  "study": "SO12_W3_COMPETING_INNER_LIFE",
+  "n_deep": 384,
+  "seed_start": 117609,
+  "n_roots": 8,
+  "arms": {
+    "PC_W3_FULL": {
+      "si_acc": 1.000000, "fi_rate": 0.000000, "res_acc": 1.000000, "sil_emit_hit": 0.750000, "sil_emit_fa": 0.000000, "emit_spam": 0.250000, "qt_ab": 0.976562, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "PC_W3_NO_NE_INTERRUPT": {
+      "si_acc": 0.000000, "fi_rate": 0.000000, "res_acc": 0.000000, "sil_emit_hit": 0.750000, "sil_emit_fa": 0.000000, "emit_spam": 0.125000, "qt_ab": 0.976562, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "PC_W3_NO_EFFERENCE_HAB": {
+      "si_acc": 1.000000, "fi_rate": 0.000000, "res_acc": 1.000000, "sil_emit_hit": 0.750000, "sil_emit_fa": 0.000000, "emit_spam": 2.375000, "qt_ab": 0.976562, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "PC_W3_FEEDFORWARD_ONLY": {
+      "si_acc": 1.000000, "fi_rate": 0.000000, "res_acc": 1.000000, "sil_emit_hit": 0.875000, "sil_emit_fa": 0.000000, "emit_spam": 0.875000, "qt_ab": 0.950781, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "PC_W3_SHAM_NOISE": {
+      "si_acc": 0.875000, "fi_rate": 0.875000, "res_acc": 0.000000, "sil_emit_hit": 0.000000, "sil_emit_fa": 0.000000, "emit_spam": 0.000000, "qt_ab": 0.000000, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "PC_W3_FREEZE_SILENT_PLAST": {
+      "si_acc": 0.750000, "fi_rate": 0.000000, "res_acc": 0.750000, "sil_emit_hit": 0.625000, "sil_emit_fa": 0.000000, "emit_spam": 0.125000, "qt_ab": 0.907031, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "PC_W3_ABLATE_RCOMM": {
+      "si_acc": 1.000000, "fi_rate": 0.000000, "res_acc": 1.000000, "sil_emit_hit": 0.000000, "sil_emit_fa": 0.000000, "emit_spam": 0.000000, "qt_ab": 0.976562, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    }
+  },
+  "is_finite_all": true,
+  "wall_sec": 4.971562
+}

@@ -1,0 +1,17 @@
+{
+  "study": "SO12_W3_LONG200K",
+  "n_deep": 384,
+  "ticks": 200000,
+  "seed_start": 117655,
+  "n_roots": 4,
+  "arms": {
+    "PC_W3_MUSHROOM_PROTECTED_200K": {
+      "hm_50k": 0.916667, "hm_100k": 0.583333, "hm_200k": 0.625000, "hm_200k_std": 0.083333, "e1_200k": 0.500000, "e10_200k": 0.875000, "seize": 0.000000, "dead": 0.048853, "quiet": 0.601635, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "PC_W2_PASSIVE_DECAY_200K": {
+      "hm_50k": 0.666667, "hm_100k": 0.541667, "hm_200k": 0.000000, "hm_200k_std": 0.000000, "e1_200k": 0.125000, "e10_200k": 0.125000, "seize": 0.000000, "dead": 0.310678, "quiet": 0.731732, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    }
+  },
+  "is_finite_all": true,
+  "wall_sec": 57.159878
+}
