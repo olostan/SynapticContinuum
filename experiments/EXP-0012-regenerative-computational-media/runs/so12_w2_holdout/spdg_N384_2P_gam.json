@@ -1,0 +1,17 @@
+{
+  "label": "sparse_dg_N384_2P",
+  "arch": "sparse_dg",
+  "n_deep": 384,
+  "two_pool": true,
+  "seed_start": 117501,
+  "n_roots": 8,
+  "long_ticks": 50000,
+  "wall_sec": 75.733355,
+  "is_finite_all": true,
+  "ckpt_os_max_abs_diff": 0.000000,
+  "max_yoked_delivered_diff": 0,
+  "m4": { "acc_mean": 0.187500, "acc_std": 0.258775, "gap_mean": -0.022547, "spec_mean": -0.079916, "qt_ab_mean": 0.500000, "act_frac_d_mean": 0.011130 },
+  "long5e": { "e1_acc": 0.500000, "e5_acc": 0.437500, "hm_acc": 0.437500, "hm_std": 0.176777, "seize": 0.000000, "dead": 0.145848, "quiet": 0.453505 },
+  "rcomm": { "cont_spec": 0.250000, "cont_mi": 0.000000, "cont_sf_bst": 0.000000, "yoke_spec": 0.250000, "av_quiet": 1.000000 },
+  "epist": { "rel_acc": 0.218750, "misl_ver_acc": 0.218750, "misl_ver_corr": 0.562500, "misl_ver_worg": 0.212500, "imm_misl_corr": 0.468750, "no_org_acc": 0.031250 }
+}

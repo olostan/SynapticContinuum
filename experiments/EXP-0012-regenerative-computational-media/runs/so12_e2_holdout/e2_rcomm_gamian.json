@@ -1,0 +1,58 @@
+{
+  "study": "SO12_E2_RECIPROCAL_RCOMM",
+  "seed_start": 117209,
+  "n_roots": 8,
+  "max_yoked_delivered_diff": 0,
+  "arms": {
+    "SC12_COMM_CONTINGENT": {
+      "spec_mean": 0.346523, "spec_std": 0.104456,
+      "mi_bits_mean": 0.063356, "mi_bits_std": 0.094661,
+      "nov_rt_mean": 0.115938, "sf_burst_mean": 1.001965,
+      "sf_decline_mean": -0.002500, "av_quiet_mean": 0.884063,
+      "ablated_spec_mean": 0.218750, "delivered_cnt_mean": 52.125000,
+      "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "SC12_COMM_EXACT_YOKED": {
+      "spec_mean": 0.250418, "spec_std": 0.140302,
+      "mi_bits_mean": 0.036850, "mi_bits_std": 0.104228,
+      "nov_rt_mean": 0.115625, "sf_burst_mean": 0.997101,
+      "sf_decline_mean": -0.003333, "av_quiet_mean": 0.884375,
+      "ablated_spec_mean": 0.250000, "delivered_cnt_mean": 52.125000,
+      "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "SC12_SHUFFLED_MATCHED_RATE": {
+      "spec_mean": 0.243144, "spec_std": 0.035752,
+      "mi_bits_mean": 0.167193, "mi_bits_std": 0.054927,
+      "nov_rt_mean": 0.115938, "sf_burst_mean": 1.001965,
+      "sf_decline_mean": -0.002500, "av_quiet_mean": 0.884063,
+      "ablated_spec_mean": 0.250000, "delivered_cnt_mean": 52.125000,
+      "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "SC12_COMM_UNRESPONSIVE": {
+      "spec_mean": 0.221995, "spec_std": 0.094345,
+      "mi_bits_mean": 0.421779, "mi_bits_std": 0.183201,
+      "nov_rt_mean": 0.087187, "sf_burst_mean": 1.113663,
+      "sf_decline_mean": 0.007500, "av_quiet_mean": 0.912812,
+      "ablated_spec_mean": 0.250000, "delivered_cnt_mean": 0.000000,
+      "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "SC12_COMM_AVERSIVE": {
+      "spec_mean": 0.250000, "spec_std": 0.000000,
+      "mi_bits_mean": 0.000000, "mi_bits_std": 0.000000,
+      "nov_rt_mean": 0.000000, "sf_burst_mean": 0.000000,
+      "sf_decline_mean": 0.000000, "av_quiet_mean": 1.000000,
+      "ablated_spec_mean": 0.250000, "delivered_cnt_mean": 3.000000,
+      "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "SC12_WHOLE_MIND_DECODER": {
+      "spec_mean": 0.146810, "spec_std": 0.097714,
+      "mi_bits_mean": 0.876950, "mi_bits_std": 0.339837,
+      "nov_rt_mean": 0.024062, "sf_burst_mean": 1.037500,
+      "sf_decline_mean": -0.002500, "av_quiet_mean": 0.975938,
+      "ablated_spec_mean": 0.250000, "delivered_cnt_mean": 0.000000,
+      "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    }
+  },
+  "is_finite_all": true,
+  "wall_sec": 28.791149
+}

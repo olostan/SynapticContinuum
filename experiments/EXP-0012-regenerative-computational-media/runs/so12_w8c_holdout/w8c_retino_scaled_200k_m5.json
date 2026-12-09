@@ -1,0 +1,23 @@
+{
+  "study": "SO12_W8B_RETINOTOPIC_CLIP_PC_SCALED",
+  "n_deep": 384,
+  "ticks": 200000,
+  "seed_start": 118181,
+  "n_roots": 4,
+  "arms": {
+    "RETINO_PC_SCALED_FULL": {
+      "test_macro_f1": 0.511172, "stranger_fp": 0.583333, "vis_reapp_acc": 0.468750, "vis_val_gap": 0.000517, "rel_twin_div": 2.534097, "unrel_twin_div": 2.533446, "seize": 0.000000, "quiet": 0.774670, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "RETINO_PC_SCALED_FF_ONLY": {
+      "test_macro_f1": 0.528026, "stranger_fp": 0.658333, "vis_reapp_acc": 0.359375, "vis_val_gap": 0.103746, "rel_twin_div": 0.337859, "unrel_twin_div": 0.231696, "seize": 0.000000, "quiet": 0.817065, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "RETINO_PC_SCALED_SHAM_NOISE": {
+      "test_macro_f1": 0.553288, "stranger_fp": 0.700000, "vis_reapp_acc": 0.500000, "vis_val_gap": 0.009681, "rel_twin_div": 0.164676, "unrel_twin_div": 0.177835, "seize": 0.000000, "quiet": 0.816995, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "RETINO_PC_SCALED_FREEZE_SILENT": {
+      "test_macro_f1": 0.358247, "stranger_fp": 0.725000, "vis_reapp_acc": 0.468750, "vis_val_gap": -0.002236, "rel_twin_div": 8.589181, "unrel_twin_div": 8.588392, "seize": 0.000000, "quiet": 0.751591, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    }
+  },
+  "is_finite_all": true,
+  "wall_sec": 174.574284
+}

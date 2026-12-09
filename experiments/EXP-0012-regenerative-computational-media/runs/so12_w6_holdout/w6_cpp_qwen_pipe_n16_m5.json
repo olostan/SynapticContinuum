@@ -1,0 +1,22 @@
+{
+  "study": "SO12_W6_CPP_QWEN_I26_PIPE",
+  "seed_start": 118001,
+  "n_roots": 16,
+  "arms": {
+    "I26_LIVE_QWEN3_PIPE_VERIFY": {
+      "consult_fam_rate": 0.000000, "consult_nov_rate": 1.000000, "online_acc": 0.807292, "post_withdraw_acc": 0.739583, "lie_corr_rate": 0.000000, "final_w_org": 0.411289, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "I26_MISLEADING_QWEN3_PIPE_VERIFY": {
+      "consult_fam_rate": 0.000000, "consult_nov_rate": 1.000000, "online_acc": 0.307292, "post_withdraw_acc": 0.557292, "lie_corr_rate": 0.416667, "final_w_org": 0.061250, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "I26_MISLEADING_QWEN3_IMMEDIATE": {
+      "consult_fam_rate": 0.000000, "consult_nov_rate": 1.000000, "online_acc": 0.203125, "post_withdraw_acc": 0.364583, "lie_corr_rate": 0.791667, "final_w_org": 0.900000, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    },
+    "I26_NOOP_NATIVE_ONLY": {
+      "consult_fam_rate": 0.000000, "consult_nov_rate": 1.000000, "online_acc": 0.536458, "post_withdraw_acc": 0.536458, "lie_corr_rate": 0.000000, "final_w_org": 0.050000, "ckpt_os_max_abs_diff": 0.000000, "is_finite_all": true
+    }
+  },
+  "total_live_ipc_queries": 576,
+  "is_finite_all": true,
+  "wall_sec": 17.647252
+}

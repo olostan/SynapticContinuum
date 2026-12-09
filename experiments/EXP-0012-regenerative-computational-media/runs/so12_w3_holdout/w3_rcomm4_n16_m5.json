@@ -1,0 +1,25 @@
+{
+  "study": "SO12_W3_RCOMM4",
+  "n_deep": 384,
+  "seed_start": 117601,
+  "n_roots": 16,
+  "arms": {
+    "PC_W3_RCOMM_CONTINGENT": {
+      "spec": 0.523438, "spec_std": 0.056864, "mi_bits": 0.930116, "emit_rate": 1.867188, "sf_burst": 0.000000, "av_quiet": 0.046875, "max_yoked_delivered_diff": 0, "is_finite_all": true
+    },
+    "PC_W3_RCOMM_EXACT_YOKED": {
+      "spec": 0.246094, "spec_std": 0.141548, "mi_bits": 0.517719, "emit_rate": 1.894531, "sf_burst": 0.000000, "av_quiet": 0.000000, "max_yoked_delivered_diff": 0, "is_finite_all": true
+    },
+    "PC_W3_RCOMM_STILL_FACE": {
+      "spec": 0.520833, "spec_std": 0.056928, "mi_bits": 0.932224, "emit_rate": 1.867188, "sf_burst": 1.044376, "av_quiet": 0.046875, "max_yoked_delivered_diff": 0, "is_finite_all": true
+    },
+    "PC_W3_RCOMM_AVERSIVE": {
+      "spec": 0.000000, "spec_std": 0.000000, "mi_bits": 0.000000, "emit_rate": 0.000000, "sf_burst": 0.000000, "av_quiet": 1.000000, "max_yoked_delivered_diff": 0, "is_finite_all": true
+    },
+    "PC_W3_RCOMM_ABLATE_IN": {
+      "spec": 0.000000, "spec_std": 0.000000, "mi_bits": 0.000000, "emit_rate": 0.000000, "sf_burst": 0.000000, "av_quiet": 1.000000, "max_yoked_delivered_diff": 0, "is_finite_all": true
+    }
+  },
+  "is_finite_all": true,
+  "wall_sec": 2.214531
+}
