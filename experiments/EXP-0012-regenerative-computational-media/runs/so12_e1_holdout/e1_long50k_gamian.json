@@ -1,0 +1,24 @@
+{
+  "study": "SO12_E1_LONG50K",
+  "seed_start": 117151,
+  "n_roots": 8,
+  "ticks": 50000,
+  "arms": {
+    "SC12_TWO_POOL_50K": {
+      "era1_ret_mean": 0.000000, "era5_plast_mean": 0.000000,
+      "hm_mean": 0.000000, "hm_std": 0.000000,
+      "seize_frac_mean": 0.000000, "dead_frac_mean": 0.000000,
+      "quiet_frac_mean": 0.496298, "ckpt_os_max_abs_diff": 0.000000,
+      "is_finite_all": true
+    },
+    "SC12_SINGLE_SCALE_50K": {
+      "era1_ret_mean": 0.103115, "era5_plast_mean": 0.219826,
+      "hm_mean": 0.134395, "hm_std": 0.046642,
+      "seize_frac_mean": 0.000000, "dead_frac_mean": 0.000000,
+      "quiet_frac_mean": 0.672940, "ckpt_os_max_abs_diff": 0.000000,
+      "is_finite_all": true
+    }
+  },
+  "is_finite_all": true,
+  "wall_sec": 216.364291
+}
