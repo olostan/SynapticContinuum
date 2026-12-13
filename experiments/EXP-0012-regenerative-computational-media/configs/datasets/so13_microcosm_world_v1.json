@@ -1,0 +1,33 @@
+{
+  "dataset_id": "so13_microcosm_world_v1",
+  "created_at": "2026-12-13",
+  "campaign": "EXP-0012 SO-13",
+  "generator_source": "experiments/EXP-0012-regenerative-computational-media/src/sc13_organism.hpp",
+  "generator_class": "sc13::MicrocosmWorld",
+  "prng_algorithm": "xorshift64* (sc13::Rng64, platform-independent)",
+  "world_seed_derivation": "root_seed * 1315423911ULL + 17ULL",
+  "organism_seed_derivation": "root_seed * 2654435761ULL + 31ULL",
+  "resolved_parameters": {
+    "d_in": 64,
+    "n_sites": 4,
+    "obs_noise": 0.03,
+    "metabolic_cost": -0.08,
+    "phys_mag": 0.65,
+    "precursor_dur": 6,
+    "window_delay": 10,
+    "window_dur": 58,
+    "interrupter_dur": 7,
+    "conseq_dur": 8,
+    "min_gap": 28,
+    "max_gap": 56,
+    "interrupt_prob": 0.65
+  },
+  "split_rules": {
+    "discovery_seeds": "219101..219108",
+    "sealed_primary_m5pro": "119101..119108",
+    "sealed_primary_x299": "119109..119116",
+    "sealed_long_16k_x299": "119201..119208",
+    "held_out_relational_probe": "holdout_vec[k] = 0.70710678 * (novel_ctx_vec[k] + prop_vec[k]), never presented during lifetime"
+  },
+  "regeneration_command": "clang++ -O3 -std=c++20 -pthread experiments/EXP-0012-regenerative-computational-media/src/so13_laboratory_organism.cpp -o build/so13_org && ./build/so13_org --mode sealed --seed-start 119101 --n-seeds 8 --ticks 4000 --threads 8"
+}
