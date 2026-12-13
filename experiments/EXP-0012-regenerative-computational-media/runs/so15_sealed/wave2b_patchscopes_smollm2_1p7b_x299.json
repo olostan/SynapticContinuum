@@ -1,0 +1,346 @@
+{
+  "experiment": "SO15_WAVE2B_TRUE_PATCHSCOPES_VISION_TO_LLM",
+  "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "device": "cuda:1",
+  "organ": "dino",
+  "l_mid": 6,
+  "n_layers": 24,
+  "n_roots": 16,
+  "seed_base": 122701,
+  "total_live_fwds": 10304,
+  "wall_s": 74.22,
+  "mean": {
+    "live_lmid_bal": 0.5097873263888889,
+    "live_lmid_auc": 0.5027734375,
+    "scrambled_upper_bal": 0.4924262152777778,
+    "scrambled_upper_auc": 0.4992182074652778,
+    "unpatched_carrier_bal": 0.5,
+    "unpatched_carrier_auc": 0.5,
+    "adapter_only_bal": 0.5600911458333333,
+    "adapter_only_auc": 0.622705078125,
+    "text_oracle_bal": 0.6875,
+    "text_oracle_auc": 0.6562499999999999
+  },
+  "per_root": [
+    {
+      "seed": 122701,
+      "ho_classes": [
+        "fish",
+        "dog",
+        "garbage truck",
+        "golf ball"
+      ],
+      "live_lmid_bal": 0.5208333333333334,
+      "live_lmid_auc": 0.54859375,
+      "scrambled_upper_bal": 0.4947916666666667,
+      "scrambled_upper_auc": 0.45200520833333335,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.5729166666666667,
+      "adapter_only_auc": 0.68578125,
+      "text_oracle_bal": 0.6875,
+      "text_oracle_auc": 0.5,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122702,
+      "ho_classes": [
+        "dog",
+        "cassette player",
+        "chainsaw",
+        "French horn"
+      ],
+      "live_lmid_bal": 0.513888888888889,
+      "live_lmid_auc": 0.4476388888888889,
+      "scrambled_upper_bal": 0.5111111111111111,
+      "scrambled_upper_auc": 0.5555555555555555,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.525,
+      "adapter_only_auc": 0.5583333333333335,
+      "text_oracle_bal": 0.6666666666666666,
+      "text_oracle_auc": 0.6666666666666666,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122703,
+      "ho_classes": [
+        "cassette player",
+        "church",
+        "garbage truck",
+        "golf ball"
+      ],
+      "live_lmid_bal": 0.5569444444444445,
+      "live_lmid_auc": 0.6061805555555556,
+      "scrambled_upper_bal": 0.48888888888888893,
+      "scrambled_upper_auc": 0.41357638888888887,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.6291666666666667,
+      "adapter_only_auc": 0.7247916666666666,
+      "text_oracle_bal": 0.8333333333333334,
+      "text_oracle_auc": 0.8333333333333334,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122704,
+      "ho_classes": [
+        "cassette player",
+        "French horn",
+        "garbage truck",
+        "gas pump"
+      ],
+      "live_lmid_bal": 0.375,
+      "live_lmid_auc": 0.3375,
+      "scrambled_upper_bal": 0.5375,
+      "scrambled_upper_auc": 0.7053125,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.4625,
+      "adapter_only_auc": 0.41125,
+      "text_oracle_bal": 0.75,
+      "text_oracle_auc": 1.0,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122705,
+      "ho_classes": [
+        "fish",
+        "chainsaw",
+        "church",
+        "garbage truck"
+      ],
+      "live_lmid_bal": 0.5635416666666666,
+      "live_lmid_auc": 0.55015625,
+      "scrambled_upper_bal": 0.478125,
+      "scrambled_upper_auc": 0.412734375,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.528125,
+      "adapter_only_auc": 0.643125,
+      "text_oracle_bal": 0.625,
+      "text_oracle_auc": 0.49999999999999994,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122706,
+      "ho_classes": [
+        "dog",
+        "chainsaw",
+        "garbage truck",
+        "golf ball"
+      ],
+      "live_lmid_bal": 0.5364583333333333,
+      "live_lmid_auc": 0.6067447916666666,
+      "scrambled_upper_bal": 0.4916666666666667,
+      "scrambled_upper_auc": 0.48624999999999996,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.59375,
+      "adapter_only_auc": 0.7113541666666667,
+      "text_oracle_bal": 0.75,
+      "text_oracle_auc": 0.6666666666666666,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122707,
+      "ho_classes": [
+        "cassette player",
+        "chainsaw",
+        "church",
+        "parachute"
+      ],
+      "live_lmid_bal": 0.5263888888888889,
+      "live_lmid_auc": 0.47267361111111117,
+      "scrambled_upper_bal": 0.5083333333333334,
+      "scrambled_upper_auc": 0.5953125,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.638888888888889,
+      "adapter_only_auc": 0.6477777777777778,
+      "text_oracle_bal": 0.6666666666666666,
+      "text_oracle_auc": 0.7777777777777778,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122708,
+      "ho_classes": [
+        "fish",
+        "chainsaw",
+        "church",
+        "garbage truck"
+      ],
+      "live_lmid_bal": 0.55,
+      "live_lmid_auc": 0.52375,
+      "scrambled_upper_bal": 0.49166666666666664,
+      "scrambled_upper_auc": 0.4485677083333333,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.5166666666666666,
+      "adapter_only_auc": 0.6729166666666667,
+      "text_oracle_bal": 0.625,
+      "text_oracle_auc": 0.49999999999999994,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122709,
+      "ho_classes": [
+        "fish",
+        "cassette player",
+        "church",
+        "golf ball"
+      ],
+      "live_lmid_bal": 0.5145833333333334,
+      "live_lmid_auc": 0.49367187500000004,
+      "scrambled_upper_bal": 0.46354166666666674,
+      "scrambled_upper_auc": 0.36830729166666665,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.5583333333333333,
+      "adapter_only_auc": 0.5963541666666667,
+      "text_oracle_bal": 0.6875,
+      "text_oracle_auc": 0.6875,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122710,
+      "ho_classes": [
+        "fish",
+        "French horn",
+        "garbage truck",
+        "golf ball"
+      ],
+      "live_lmid_bal": 0.5531250000000001,
+      "live_lmid_auc": 0.6062760416666666,
+      "scrambled_upper_bal": 0.4635416666666667,
+      "scrambled_upper_auc": 0.4161458333333333,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.6072916666666667,
+      "adapter_only_auc": 0.6418229166666667,
+      "text_oracle_bal": 0.625,
+      "text_oracle_auc": 0.47916666666666663,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122711,
+      "ho_classes": [
+        "fish",
+        "chainsaw",
+        "garbage truck",
+        "gas pump"
+      ],
+      "live_lmid_bal": 0.4635416666666667,
+      "live_lmid_auc": 0.4244010416666667,
+      "scrambled_upper_bal": 0.4916666666666667,
+      "scrambled_upper_auc": 0.5557291666666666,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.4625,
+      "adapter_only_auc": 0.5396875,
+      "text_oracle_bal": 0.6458333333333333,
+      "text_oracle_auc": 0.625,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122712,
+      "ho_classes": [
+        "dog",
+        "chainsaw",
+        "church",
+        "garbage truck"
+      ],
+      "live_lmid_bal": 0.4444444444444445,
+      "live_lmid_auc": 0.4084722222222223,
+      "scrambled_upper_bal": 0.48888888888888893,
+      "scrambled_upper_auc": 0.49951388888888887,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.6,
+      "adapter_only_auc": 0.6037499999999999,
+      "text_oracle_bal": 0.6666666666666666,
+      "text_oracle_auc": 0.5555555555555555,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122713,
+      "ho_classes": [
+        "dog",
+        "cassette player",
+        "French horn",
+        "gas pump"
+      ],
+      "live_lmid_bal": 0.45416666666666666,
+      "live_lmid_auc": 0.42263888888888895,
+      "scrambled_upper_bal": 0.5305555555555556,
+      "scrambled_upper_auc": 0.5452083333333334,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.5944444444444444,
+      "adapter_only_auc": 0.6205555555555556,
+      "text_oracle_bal": 0.6944444444444443,
+      "text_oracle_auc": 0.7777777777777777,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122714,
+      "ho_classes": [
+        "fish",
+        "chainsaw",
+        "French horn",
+        "parachute"
+      ],
+      "live_lmid_bal": 0.515625,
+      "live_lmid_auc": 0.49963541666666667,
+      "scrambled_upper_bal": 0.4854166666666666,
+      "scrambled_upper_auc": 0.5193489583333334,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.5187499999999999,
+      "adapter_only_auc": 0.6047395833333333,
+      "text_oracle_bal": 0.5625,
+      "text_oracle_auc": 0.5625,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122715,
+      "ho_classes": [
+        "cassette player",
+        "French horn",
+        "gas pump",
+        "golf ball"
+      ],
+      "live_lmid_bal": 0.48055555555555557,
+      "live_lmid_auc": 0.47333333333333333,
+      "scrambled_upper_bal": 0.5166666666666667,
+      "scrambled_upper_auc": 0.5998611111111111,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.5916666666666667,
+      "adapter_only_auc": 0.665,
+      "text_oracle_bal": 0.8888888888888888,
+      "text_oracle_auc": 0.8888888888888888,
+      "live_fwds": 644
+    },
+    {
+      "seed": 122716,
+      "ho_classes": [
+        "fish",
+        "French horn",
+        "garbage truck",
+        "golf ball"
+      ],
+      "live_lmid_bal": 0.5875,
+      "live_lmid_auc": 0.6227083333333333,
+      "scrambled_upper_bal": 0.43645833333333334,
+      "scrambled_upper_auc": 0.4140625,
+      "unpatched_carrier_bal": 0.5,
+      "unpatched_carrier_auc": 0.5,
+      "adapter_only_bal": 0.5614583333333334,
+      "adapter_only_auc": 0.6360416666666666,
+      "text_oracle_bal": 0.625,
+      "text_oracle_auc": 0.47916666666666663,
+      "live_fwds": 644
+    }
+  ]
+}
