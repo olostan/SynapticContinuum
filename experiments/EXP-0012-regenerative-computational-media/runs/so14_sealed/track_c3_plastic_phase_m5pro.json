@@ -1,0 +1,19 @@
+{
+  "track": "SO14_C3_PLASTIC_PHASE_METAL",
+  "device": "Apple M5 Pro",
+  "seed_start": 120601,
+  "n_seeds": 8,
+  "c3a_parity_1024": {"cpu_4t_sec":2.252290,"metal_sec":0.126614,"metal_bw_gbs":433.397810,"max_abs_diff":2.324581e-06},
+  "c3a_runs": [
+    {"model":"COMPLEX_STDP_DECORR","N":1024,"finite_ok":true,"wall_sec":0.127470,"bw_gbs":430.741846,"post_cos_A":0.611711,"post_cos_B":0.611713,"post_priv_cos_A":1.000000,"post_sin_dth_AB":0.748327,"during_dth_AI_deg":104.478783,"post_R_decoy":0.000000,"w_pp":1.061053,"w_ph":0.000000,"w_hh":0.793701},
+    {"model":"REAL_HEBBIAN_COMPLEX_FIELD","N":1024,"finite_ok":true,"wall_sec":0.115731,"bw_gbs":474.152577,"post_cos_A":1.000000,"post_cos_B":1.000000,"post_priv_cos_A":1.000000,"post_sin_dth_AB":0.000000,"during_dth_AI_deg":16.571625,"post_R_decoy":0.000000,"w_pp":0.315885,"w_ph":0.316018,"w_hh":0.316126},
+    {"model":"RATE_CODED_PLASTIC","N":1024,"finite_ok":true,"wall_sec":0.063618,"bw_gbs":431.285064,"post_cos_A":1.000000,"post_cos_B":1.000000,"post_priv_cos_A":1.000000,"post_sin_dth_AB":0.000000,"during_dth_AI_deg":0.000000,"post_R_decoy":0.000000,"w_pp":0.000000,"w_ph":0.000000,"w_hh":0.000000},
+    {"model":"COMPLEX_STDP_DECORR","N":2048,"finite_ok":true,"wall_sec":0.566149,"bw_gbs":387.398280,"post_cos_A":0.611711,"post_cos_B":0.611713,"post_priv_cos_A":1.000000,"post_sin_dth_AB":0.748328,"during_dth_AI_deg":104.494483,"post_R_decoy":0.000000,"w_pp":1.055497,"w_ph":0.000000,"w_hh":0.790588},
+    {"model":"REAL_HEBBIAN_COMPLEX_FIELD","N":2048,"finite_ok":true,"wall_sec":0.568780,"bw_gbs":385.605265,"post_cos_A":1.000000,"post_cos_B":1.000000,"post_priv_cos_A":1.000000,"post_sin_dth_AB":0.000000,"during_dth_AI_deg":16.622933,"post_R_decoy":0.000000,"w_pp":0.315392,"w_ph":0.315523,"w_hh":0.315631},
+    {"model":"RATE_CODED_PLASTIC","N":2048,"finite_ok":true,"wall_sec":0.215451,"bw_gbs":508.945743,"post_cos_A":1.000000,"post_cos_B":1.000000,"post_priv_cos_A":1.000000,"post_sin_dth_AB":0.000000,"during_dth_AI_deg":0.000000,"post_R_decoy":0.000000,"w_pp":0.000000,"w_ph":0.000000,"w_hh":0.000000}
+  ],
+  "c3b_arms": [
+    {"organism":"PHASE_COMPLEX_ORG","finite_ok":true,"n_fork":8,"maxWR":0.005078,"maxShamErr":0.000000,"cInt":0.186562,"cPost":0.293863,"RES":0.107301,"RSp":0.177592,"CH_I":0.000000,"CH_S":0.125000,"WO_I":0.000349,"WO_S":0.000433,"WHO_I":0.000332,"WHO_S":0.002182,"BvH":0.213240,"QT":0.814812},
+    {"organism":"RATE_CODED_ORG","finite_ok":true,"n_fork":8,"maxWR":0.001276,"maxShamErr":0.000000,"cInt":0.000000,"cPost":0.000000,"RES":0.000000,"RSp":0.000000,"CH_I":0.125000,"CH_S":0.125000,"WO_I":0.003094,"WO_S":0.005660,"WHO_I":0.003249,"WHO_S":0.005971,"BvH":0.108185,"QT":0.943563}
+  ]
+}
