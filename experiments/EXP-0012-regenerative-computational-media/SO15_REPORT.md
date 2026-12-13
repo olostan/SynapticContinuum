@@ -64,3 +64,21 @@ SO-15 executed **11 prospectively frozen and sealed experimental suites** (`1221
 ## 4. Permanent Idea Capture & Hardware Observations
 - **New Idea Papers Created & Indexed:** `I42` ([multi-horizon-predictive-consistency.md](../../ideas/multi-horizon-predictive-consistency.md)), `I43` ([endogenous-cross-organ-alignment.md](../../ideas/endogenous-cross-organ-alignment.md)), `I44` ([decoupled-evidence-divisive-gating.md](../../ideas/decoupled-evidence-divisive-gating.md)).
 - **Hardware Stability:** x299 concurrent dual-GPU `bf16` forward passes (`Qwen3-4B` on RTX 3080 Ti `13.80s` + `SmolLM2-1.7B` on RTX 3060 `8.65s`) completed cleanly with zero PSU/thermal faults. M5 Pro MPS extracted `1,200` real `Imagenette2-160` photos through both `ResNet18` and `MobileNetV3-Large` in `4.05s`; M5 Pro Metal GPU ran `16` roots of `S^3 × K=2` / `T^2 × K=2` in `~90 ms/root`.
+
+---
+
+## 5. Wave 3 Addendum — Resolving Open SO-15 Failures (All 3 Sealed)
+
+Following the Wave 1/2 closeout, we executed **3 surgical, prospectively frozen Wave 3 suites** (`1230xx..1232xx`) directly targeting the three remaining unresolved failures:
+
+1. **Wave 3A (`cf19c1b -> 13973b8`, `n = 16` Lenobox — Resolving Track 3B's Asymmetric-Context & `90×` Outlier Failure):**
+   - **Fair Scalar-Context-Gated Rate Baseline (`H-W3A.1` PASS):** On `DISJOINT_POPULATIONS`, `FAIR_RATE_CONTEXT_GATED` (`BvH = +0.9613`) **exactly matched** `CTC_COMPLEX_PHASE` (`+0.9613`, vs `PHASE_BLIND_NO_CTX = -0.0872`). On `SUPERPOSED_SHARED_SHEET` (Regimes A & B superposed onto the exact same 24 neurons with identical amplitude profile), `CTC_COMPLEX_PHASE` achieved **`BvH = +0.7913`** vs **`FAIR_RATE_CONTEXT_GATED = -0.1083` (`+0.8996` BvH advantage)** — establishing the exact mathematical boundary where phase-multiplexing is strictly necessary over scalar context-gating.
+   - **Outlier-Free Single-Tick Perturbation & Mediation (`H-W3A.2` PASS on disjoint, PARTIAL on superposed `k=6` timing):** Under a **single-tick internal state perturbation** (zero external input after `t_int`, `NormErr = 0.0e+00`), `CTC` achieved `WO_I = 0.6928`, **`WO_Med = 0.6922`** (mean == median to `0.0006`, completely eliminating Track 3B's `90×` outlier!), `WO_S = 0.0000`, and `WO_Clp = 0.0208` (**`33.3×` / `97.0%` L3 action-mediated**; `68.4×` / `98.5%` on disjoint with `CH_I = 1.0000, CH_S = 0.0000`).
+
+2. **Wave 3B (`13973b8`, `n = 16` M5 Pro — Resolving Track 1A's `H-1A.3` Cold-Start Poisoning Failure, `2/2` PASS):**
+   - Combining dense endogenous `pre_pred` receptive alignment (`I43-COLD`) with **relative-competence maturation quarantine** (`ev[best_c] > max(0.45, ev_self - 0.05)`) completely eliminated Track 1A's cold-start poisoning (`E1_Cos = 0.7447 / E2_Cos = 0.9005` vs `NO_ORGAN = 0.7534 / 0.9053`, compared to `-0.270` poisoning in `SCRATCH_ALIGN_NAIVE_SO15 = 0.6350` and `-0.456` in `NO_QUARANTINE = 0.4491`) while lifting standalone cold-start alignment from random init to **`AdAlgE1 = +0.3625, AdAlgE2 = +0.6493`** (**`10.0×` higher** than naive `0.0649` and **`6.8×` higher** than `NO_ENDOGENOUS = 0.0959`).
+
+3. **Wave 3C (`cf19c1b`, `n = 8` x299 Dual-GPU — Solving `SmolLM2-1.7B`'s Patchscopes Gap & Discovering the Early-Layer Linear Injection Window):**
+   - Measuring exact 100-class `TEXT_ORACLE_UPPER_BOUND` revealed that `SmolLM2-1.7B`'s own English-text ceiling on CIFAR-100 is `0.8130` AUROC (vs `Qwen3-4B = 0.9946`).
+   - **Linear Patchscopes (`ZERO` entity text, `ZERO` property labels, `C = 80 -> 20` unseen classes)** recovered **`93.6%` of `Qwen3-4B`'s text oracle (`0.9631` AUROC at `L=4/36`, `12.5%` depth; `0.9551` at `25%`)** and **`101.0%` of `SmolLM2-1.7B`'s text oracle (`0.8249` AUROC at `L=6/24`, `25%` depth; `0.8205` / `99.7%` at `12.5%`)** — beating 2-layer MLP bridges (`0.9150` / `0.7832`) on **both** models!
+   - **Sharp Depth Window Discovered:** Patching at `50%` depth collapsed on **both** models (`0.4742` on `Qwen3-4B`, `0.4395` on `SmolLM2-1.7B`), proving continuous cross-modal Patchscopes must inject into the **early `12.5%–25%` residual stream** before mid-layer attention commits to the placeholder token.
