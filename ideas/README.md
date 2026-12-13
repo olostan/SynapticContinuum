@@ -79,3 +79,5 @@ Also consult [historical notes](../notes/), [research findings](../research/find
 5. Keep this index discoverable from AGENTS and the repository entry point. If a seed exists only in comments or a local/unpushed discussion, bring it into the next relevant PR; do not wait for a future campaign to rediscover it. Record gaps explicitly. New seed documents never authorize compute, extension or merge.
 
 *(Note: Owner/PI brainstorming papers added to `main` during SO-14 are indexed in the main table above as `I39`, `I40`, and `I41`, and cross-referenced in [notes/2026-12-13-so15-brainstorming-synthesis.md](../notes/2026-12-13-so15-brainstorming-synthesis.md).)*
+
+- [Experiential anchors and replaceable-organ commissioning](experiential-anchor-organ-commissioning.md) — owner seed: reusable multimodal reference experiences, paired activation calibration, independently replaceable adapters and native continuity; open research question.
