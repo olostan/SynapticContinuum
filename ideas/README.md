@@ -61,3 +61,8 @@ Also consult [historical notes](../notes/), [research findings](../research/find
 3. At every campaign start, review the index and relevant papers; record in the campaign agenda which seeds are considered, selected, deferred or superseded and why. Use stable IDs or explicit file/section links. Consideration is required, execution is not.
 4. At closeout, update the relevant seed status or add a dated evidence pointer with experiment/PR and scope. Preserve unresolved alternatives, including those outside the currently preferred architecture. Do not equate structural check success or optimization score with passing a scientific gate.
 5. Keep this index discoverable from AGENTS and the repository entry point. If a seed exists only in comments or a local/unpushed discussion, bring it into the next relevant PR; do not wait for a future campaign to rediscover it. Record gaps explicitly. New seed documents never authorize compute, extension or merge.
+
+
+## Additional owner seed (2026-12-13; numeric ID pending active campaign reconciliation)
+
+- [Epistemic saccades and predictive organ learning](epistemic-saccades-and-predictive-organ-learning.md) — open hypothesis: predict missing relationships before optional organ consultation, learn from discrepancy while distinguishing teacher responses from grounded evidence. Related I18/I19/I26/I29. No new execution authorization.
