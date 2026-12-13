@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-13
 - **Provenance:** Derived during EXP-0012 SO-13 (Charter [#73](https://github.com/olostan/SynapticContinuum/issues/73)) in response to the SO-12 authoritative PI reconciliation (`SO12_REPORT.md`) and literature on activity-silent working memory (Mongillo, Barak & Tsodyks 2008, *Science*) and offline awake replay (van der Meer & Bendor 2025, *TiCS*).
-- **Status / Scope:** Candidate mechanism & experimental methodology under prospective sealed test in SO-13 (`experiment/exp-0012-so13-laboratory-organism`).
+- **Status / Scope:** Tested in EXP-0012 SO-13 Waves 1–2 (`PR #74`, PI-reconciled): separate-process persistence seam and W2 washout residual cure (`maxWR <= 0.0081`) achieved, **but no complete closed causal loop established** (sham deep-displacement confound, W2A `H-W2.2` falsification, negative W2 resumption, pre-shift W2B fork, W2B `H-W2.4` post-shift failure for `SC13_FULL`). See `SO13_REPORT.md`.
 
 ## 1. Scientific Question
 Can a continuing native medium sustain and resume an interrupted internal activity across an exogenous disturbance **without any host Boolean state flag or external cue re-presentation**, and can that endogenous activity causally steer voluntary experience selection to produce durable compositional reorganization?
