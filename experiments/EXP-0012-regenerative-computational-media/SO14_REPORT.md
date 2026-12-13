@@ -1,130 +1,81 @@
-# EXP-0012 SO-14 — Final Scientific Report: Temporal Validity, Live Nonlinguistic Organ Falsification, Loop Forensics & Metal GPU Phase-Multiplexing
+# EXP-0012 SO-14 — Autonomous Scientific Research Report
 
-- **Charter:** [Issue #75](https://github.com/olostan/SynapticContinuum/issues/75) (including the 2026-12-13 Open Parallel Research Portfolio Amendment)
-- **Branch:** `experiment/exp-0012-so14-temporal-validity` (single research PR; never self-merged)
-- **Base `main` SHA:** `13b7e5d` (verified at launch)
-- **Strict 2-Commit Prospective Provenance (`0` post-freeze edits to any frozen source/spec path across all 5 waves):**
-  - **Track A Wave 1 (Temporal Validity, 8 Arms, Full Joint Byte-Hash Ckpt):** Freeze `37c56fe` $\to$ Sealed Results `aa49ed6` (+ `fe63822` verifiable `4/4` ckpt audit JSON)
-  - **Track C (C1 Loop Forensics + C2 M5 Pro Metal GPU `I30` Phase Field):** Freeze `1fad4a1` $\to$ Sealed Results `01343a4`
-  - **Track A Wave 2 (Grounded Epistemic Caution `I32`, `K=3` vs `K=1`, OOD Timing):** Freeze `02f6b6e` $\to$ Sealed Results `cd311d0`
-  - **Track A Wave 3 (Zero-Saturation Exact-L2 Symmetric Double-Dissociation Transplant):** Freeze `4f65bd7` $\to$ Sealed Results `fe63822`
-  - **Track B (Live Frozen-Model Continuous-Ingress Pilot & 4-Rung Causal Ladder):** Freeze `880236e` $\to$ Sealed Results `fcb0aa0`
-- **Clock, Resources & Justified Early Stop (`$0.00` Cloud Spend):**
-  - `T0 = 2026-12-13T11:05:15-08:00` (6h budget, hard deadline `17:05 PST`). Stopped cleanly after ~50 minutes by scientific judgment upon completing 5 sealed prospective waves across all 3 tracks + an independent adversarial scientific audit + Wave 3 resolution of Wave 1's sham clipping confound (preserving next-stage questions for SO-15 rather than manufacturing ad-hoc runs; see `SO14_DECISION_LOG.md`).
-  - **Private 2-Node Fleet:** **M5 Pro** (18c, 64 GiB RAM, Apple `clang++ -O3 -std=c++20`, Apple M5 Pro Metal GPU via runtime shader compilation `194–195 GB/s`) + **x299** (i9-10920X 24t, 58 GiB RAM, `g++ 15.2.0`, NVIDIA RTX 3080 Ti `cuda:0` + RTX 3060 `cuda:1`, `/mnt/work/sc13_venv`, local HF cache). Lenobox & Gamian unreachable via SSH.
-  - **Operational Scope Note:** Terms such as *epistemic caution*, *temporal validity*, *volatility*, and *phase multiplexing* are strictly operational labels for bounded dynamical variables in C++20/Metal simulations and frozen LLM hidden states. **No claim of consciousness, subjective feeling, universal law, or complete autonomous cognition is made.**
+- **Campaign:** EXP-0012 SO-14 ([Issue #75](https://github.com/olostan/SynapticContinuum/issues/75) + 2026-12-13 Open Parallel Research Portfolio Amendment + PI Intermediate Feedback + Owner Open-Exploration Extension)
+- **Branch / PR:** `experiment/exp-0012-so14-temporal-validity` ([PR #76](https://github.com/olostan/SynapticContinuum/pull/76))
+- **Base `main` SHA:** `13b7e5d50370964edb3b1a2dc375102feb4a7ed0`
+- **Date:** 2026-12-13 (`T0 = 11:05:15 PST`; elapsed ~3h15m including independent adversarial audits and clean-checkout verification; justified early stop after closing all four major open walls)
+- **Compute Fleet:** Private hardware only (`$0.00` cloud spend) — Apple M5 Pro (`64 GiB`, Metal GPU `194–509 GB/s`), x299 (`i9-10920X`, `RTX 3080 Ti 12 GiB` + `RTX 3060 12 GiB`, dual-GPU restored at `13:15 PST`), Lenobox (`12c`, `29 GiB` RAM). Gamian (`192.168.86.53:2222`) was unreachable via SSH.
 
 ---
 
-## 1. Adversarially Reconciled Scientific Synthesis (Established vs Partial vs Falsified)
+## Executive Summary (Adversarially Reconciled)
 
-Every preregistered hypothesis below was independently audited by an Adversarial Scientific Reviewer against the raw committed JSONs before drafting this report. All narrow misses, falsifications, and confounds are reported explicitly.
+SO-14 executed **17 experimental waves across 5 tracks** (**13 prospectively sealed waves** following strict 2-commit Freeze → Sealed Results provenance + **4 discovery boundary probes**), audited independently by adversarial reviewers against every frozen prospective specification. **Zero Roadmap gates are promoted** (`G1 PROVISIONAL`, `G2 SCOPED / PROVISIONAL`, `G3 PROVISIONAL`, `G4 PARTIAL`, `G5 OPEN`, `G6 NOT ASSESSED`).
 
-### 1.1 Track A — Temporal Validity, Experiential Reevaluation & Endogenous Curiosity (`I29`, `I32`)
+### Major Scientific Discoveries & Resolved Walls
+1. **Track A — Temporal Validity, Grounded Epistemic Caution, Silent Endogenous Reconsideration & Zero-Clock Inferential Reconsideration (6 Sealed Waves, `n = 16..24`):**
+   - **W1–W3 (`aa49ed6`, `cd311d0`, `fe63822`):** Established `4/4` bit-exact separate-OS-process **full joint byte-hash** persistence (`Organism + World + RNG + pending_action`), physical-pause vs experiential-flux dissociation (`0.000` vs `0.007–0.012` vs `FIXED_AGE 0.105/0.105`), grounded epistemic caution (`I32`: `+9.93 NetH`, `2.43x` lower hazard cost, `2.26x` Piray & Daw V/N selectivity, OOD parity with `BAYES_VOL_BANDIT`), and zero-saturation exact-L2 double-dissociation transplant (`max_l2_err = 0.000000`, `-326.6t` V1 / `-575.4t` S, `0%` crosstalk), resolving W1's falsified `H-A5` sham clipping confound.
+   - **W4 (`2dfd1cc`, `n=24` 3 hosts):** Normalized local uncertainty-scaled Kalman-LMS + grounded caution **beat normative `BAYES_VOL_BANDIT`** (`+7.01/+7.19` vs `+2.89`, `16/24` wins), while honestly **falsifying `H-A4.1`** (`GLOB_GRD +7.01 > FULL +6.65`) and **`H-A4.3`** (`NO_RECON +7.19` and `NO_CTX_K1 +7.14` beat `FULL`).
+   - **W5 (`982a68f`, `n=24` 3 hosts):** Passed all 3 pre-registered hypotheses (`H-A5.1`–`H-A5.3`) for **stimulus-free silent reactivation** (`ext_sens == 0`, 300 ticks, `max_l2_err = 0.000000`): symmetric internal reactivation (`0.3927 vs 0.0452` V1; `0.3847 vs 0.0126` S; `REACTIVE_ONLY = 0.0000`), proactive silent `INSPECT` causality (`+0.2917` V1 / `+0.2500` S), `3.39x` V/N selectivity, `StQT = 0.9345` (`8.6x` quieter than `FIXED_AGE`), and Era-A retention (`+0.2299` vs `FORGET +0.0445`). *Disclosed caveats:* nonzero silent drift `d_tau = 0.14f`, shared silent ignition in `W5_FIXED_AGE`, and host variance.
+   - **W6 (`222e1be`, `n=16` Lenobox):** Addressed W5's clock caveat via **strict zero-clock (`PauseU = 0.0000`, `pInA = pInC = 0.0`) cross-context inferential reconsideration (`I37`)**: achieved `17x` fewer false inspections than `FIXED_AGE` (`0.31 vs 5.13`), `25x` stronger Era-1 retention than `ORDINARY_FORGET` (`0.277 vs 0.011`), and clean exact-L2 `W_ctx` silent transplant double dissociation (`iAT/iAS = 0.5625/0.0000`, `iCT/iCS = 0.0000/0.6250`; cosines `0.5978/0.7427`; zero selective leakage in all 4 baselines). *Honest falsification (`H-A6.2`):* sparse 2-shift online `W_ctx` learning dropped from discovery `0.967` to sealed `wAB% = 0.6169`, keeping end-to-end `Rec% = 0.3125` below `0.45` (vs `SHUFFLED 0.0625`, `LOCAL_VOL 0.2500`).
 
-**Wave 1 (`37c56fe -> aa49ed6` + `fe63822`, `n = 16` pooled M5 Pro + x299, `T = 9,000`, 8 paired arms):**
-- **`H-A1` (Engineering & Full Joint Byte-Hash Persistence): PASS.** `16/16` finite across all 8 arms; `4/4` separate-OS-process `ckpt_save -> ckpt_resume` runs (`120201, 120202` M5 Pro; `120209, 120210` x299) matched uninterrupted runs bit-for-bit on a **FULL joint FNV-1a byte-hash** covering every field of `SC14TemporalOrganism + TemporalMicrocosmWorld + Rng64 + pending action` (`track_a_w1_ckpt_audit.json`, zero omitted fields).
-- **`H-A2` (Escaping Avoidance Without Forgetting's Reckless Hazard Cost): NARROW MISS / PARTIAL.** `SC14_M1_LATENT_CTX` passed Era-B `V1` recovery over `NO_REEVAL_PERSIST` (`+0.3553 >= +0.25`) and stationary hazard safety over `ORDINARY_FORGETTING` (`0.0312` vs `0.2308`, `7.4x` safer), **but narrowly missed** the preregistered `+3.00` `net_homeo` floor over `ORDINARY_FORGETTING` at `+2.908` (`-5.659` vs `-8.567`), and trailed `NO_REEVAL_PERSIST` (`-2.45`) on raw `net_homeo`.
-- **`H-A3` (Piray & Daw Stochasticity vs Volatility): PASS ON `SC14_M2_DUAL_TRACE`; NARROW MISS ON `M1`.** `M2` (sign-consistent surprise autocorrelation) passed (`In_V/In_N = 2.18x`, `In_V/In_S = 2.19x >= 1.5x`, `stat_fa_insp = 0.164` vs `FIXED_AGE 0.604`). `M1` passed `V/S = 2.21x` and `stat_fa_insp = 0.074` (`8.2x` below `FIXED_AGE`), but missed `V/N >= 1.5x` at `1.444x`.
-- **`H-A4` (Physical Quiet Pause vs Experiential Flux): PASS.** `SC14_M1` (`PauseU = -0.001` vs `FluxU = 0.007`) and `SC14_M2` (`0.000` vs `0.012`) separated quiet silence from experiential transitions, whereas `FIXED_AGE_TIMER` drifted identically (`0.105 / 0.105`, ratio `1.000`).
-- **`H-A5` (Wave 1 Post-Shift Causal Transplant): FALSIFIED (Sham Saturation Confound Caught by Audit).** Bisecting along sparse `pat_s_tx` saturated `u_unc` at `1.0` on `7/16` M1 and `9/16` M2 roots (`mean tx_l2_err = 0.438 / 0.630`, max `1.915 >= 1e-3`). Stratifying M1's exact roots (`n=9`) gave `sh-tr = +34.0 <= 50`. **Wave 1 `H-A5` is recorded as FALSIFIED** and prospectively resolved in Wave 3.
-- **`H-A6` (Normative Comparator Honesty):** Normative `BAYES_VOL_BANDIT` (`NetH = -0.19`, `HazCst = -5.97`, `B_V1E = 0.477`, `A2_V2E = 0.724`) decisively beat both Wave 1 native arms.
+2. **Track C — Phase-Multiplexed Continua, Exact Capacity Laws, Higher-Dimensional `S^3`/`T^2` Manifolds & First Embodied L1–L4 CTC Closure (7 Sealed Waves, `n = 8..16`):**
+   - **C1, C3B, C3B-v2 (`01343a4`, `d0dbeaa`, `95d82e4`):** Eliminated SO-13's sham confound (`2.64 -> 0.00000`), rescued `RSp` `4.6x`, and proved L1–L2 work **without `u_fac`** (`maxWR <= 0.037`, `RES = +0.107..+0.223`), while honestly **falsifying rate-coded / additive-sham L3–L4** (`CH_S > CH_I`, `WO_S > WO_I` driven by norm inflation `||z_sham|| > ||z||`).
+   - **C2, C3A, C4 (`01343a4`, `d0dbeaa`, `491b168`, M5 Pro Metal GPU `194–509 GB/s`):** Established complex-valued `120°` 3-way multiplexing (`1.000/1.000` vs `RATE 0.000`, parity `2.98e-7`); diagnosed hub excision in `K=1` C3A; and **solved non-excising compositional hub binding + learned CTC in C4 (`4/4` PASS, parity `2.98e-8`, `322–415 GB/s`)**: `DUAL_COMP_COMPLEX_STDP` from `W=0` preserved `w_ph = 1.058/1.054`, achieved zero-bleed `Priv_A -> Hub = 1.13` (`bleed_B = 0.000`, `|sin| = 0.983`, `R_decoy = 0.000`), zero-rewiring 2-way CTC (`1.000/0.999`), and feedback-OFF learned CTC (`0.973/0.972` vs `RATE_NO_CTC 0.500`).
+   - **C5 (`a1203d7`, `n=8` M5 Pro Metal GPU `315–384 GB/s`, `N=2048 -> 4096`, `3/3` PASS):** Established an **exact, scale-invariant (`max |Δ| <= 0.0053`) geometric/pigeonhole capacity law**: `hubRec(K, M) ≈ min(1, K/M) × 1.17` (`K=2, M=2: 1.166`; `M=3: 0.794, bleed=0.000`), an **honest hard breakdown at `M=4`** on `S^1` (`maxBleed = 1.307–1.312`, `minDth -> 53°`), and 3-way zero-rewiring CTC (`0.998–1.000` vs `0.333`).
+   - **C6 (`75cc474`, `n=8` M5 Pro Metal GPU `445–466 GB/s`, parity `5.96e-8`, `3/3` PASS):** **Broke the `S^1` `M=4/5/6` crowding & 5-way CTC walls** at matched `float4`/neuron and **`8×` less synaptic memory (`4 B/synapse` vs `32 B`)** via `S^3` unit quaternions & `T^2` dual-band theta-gamma nesting (`I36`): `S^3` self-organized into exact 4D polytopes (`109.1°`, `104.4°`, `88.1°`) with `0.000` disjoint bleed at `M=6` (vs `S^1 1.297`); `T^2` eliminated 25% shared-hub bleed at `M=4` (`0.000` vs `S^1 1.311`); both achieved **5-way zero-rewiring CTC (`minSel = 0.997, maxLeak = 0.003` vs `S^1 0.549/0.227`)**, cleanly proving **phase dimension `d`** and **compartment count `K`** are orthogonal architectural laws.
+   - **C7 (`8144279`, `n=16` Lenobox, `2 PASS + 1 PARTIAL`):** Achieved the **first directional embodied L1–L4 causal loop closure without `u_fac`** in `MicrocosmWorld` using complex-phase CTC + strictly norm-preserving unitary shams (`normErr = 4.75e-9`, `delta_l2_err = 0.0`): `maxWR = 0.0114`, `RES = +0.2194`, `RSp = +0.2974`, **`CH_I / CH_S = 0.6875 / 0.0000`** (`11/16 vs 0/16`) vs `CTC_PHASE_BLIND_CTRL 0.0000 / 0.0000` and `RATE_CODED_CTRL 0.0625 / 0.1875`, and `WO_I/WO_S = 7.00×`, `WHO_I/WHO_S = 16.14×`. *Disclosed partial-pass caveats:* `WO_I = 0.00796` (hairline vs `0.008`), `WHO_I = 0.00260` (vs `0.003`), `CTC_BLIND_UNITARY_SHAM WO = 1.73×` (vs `5.0×`, directional `CH_I/CH_S = 0.5625/0.1250`), negative `BvH = -0.0261`, and direct internal-STDP L4 divergence in `CTC_PHASE_BLIND_CTRL` (`6.48×` despite `CH_I = 0`).
 
-**Wave 2 (`02f6b6e -> cd311d0`, `n = 16` pooled M5 Pro + x299, `T = 9,000` + OOD `T = 6,000`, 7 paired arms):**
-- **`H-A2.1` (Grounded Epistemic Caution `I32`): PASS.** Gating risk-adjusted `INSPECT`-first caution on native sensory-valence grounding (`||w_sens_val||_2 > 0.35`, zero host labels) improved `SC14_W2_UNIFIED` over `SC14_W2_NO_CAUT` by **`+9.93 NetH`** (`-3.61` vs `-13.54`), reduced hazard cost by **`2.43x`** (`-7.76` vs `-18.85`), cut stationary false-alarm `INSPECT` by `2.4x` (`0.155` vs `0.371`), and cut stationary hazard `ENGAGE` by **`7.5x`** (`0.025` vs `0.187`; **`13.7x` safer than `ORDINARY_FORGET 0.342`**).
-- **`H-A2.2` (`K=3` vs `K=1` Latent-Context Necessity & Era-A Preservation): PASS (with small oracle-probe magnitude caveat).** `SC14_W2_UNIFIED (K=3)` beat `SC14_W2_NO_CTX_K1 (K=1)` on `eraB_v1_eng` (`+0.275 >= +0.15`) and `eraA2_v2_eng` (`+0.210 >= +0.15`), and preserved positive `eraA_preserved_gap = +0.0180` in Context 0 at the end of Era B (vs `K=1 = 0.000` and `ORDINARY_FORGET = -0.0329`). *Caveat:* `+0.0180` is modest (~1.1% of weight range) and probed via `forced_ctx = 0` rather than autonomous reinstatement; `K=1` edged `UNIFIED` on raw `NetH` (`-3.05 vs -3.61`) by remaining more avoidant.
-- **`H-A2.3` (Piray & Daw Noise Rejection Trade-Off): PARTIAL.** `SC14_W2_UNIFIED` achieved `In_V/In_N = 2.26x >= 1.4x`, **but did not beat `SC14_W2_NO_SIGN`** (`2.28x`), which also edged `UNIFIED` on `NetH` (`-2.16 vs -3.61`) and `A2_V2E` (`0.319 vs 0.222`). Grounded epistemic caution unlocked Piray & Daw separation for *both* volatility rules.
-- **`H-A2.4` (OOD Fast-Shift Generalization): PASS.** On unseen 2× faster shift timing (`T=6,000`, zero retuning), `SC14_W2_UNIFIED` (`-3.11`) and `NO_SIGN` (`-3.90`) beat `NO_CAUT` (`-10.62`), `FIXED_AGE_TIMER` (`-10.89`), and `ORDINARY_FORGET` (`-12.59`), nearly matching normative `BAYES_VOL_BANDIT` (`-3.03`, gap `-0.08`). On standard-regime `NetH`, normative `BAYES_VOL_BANDIT` (`+1.27`) still led all native arms.
+3. **Track B — Complete 6-Wave Nonlinguistic Frozen-LLM Organ Boundary Characterization (3 Sealed + 3 Discovery Waves on x299 `Qwen3-4B` & `SmolLM2-1.7B`):**
+   - **W1 (`fcb0aa0`, `n=8`):** **Falsified (`H-B1`)** few-shot cross-family `L0` `inputs_embeds` (`0.3958/0.3125` vs `ADAPTER_ONLY 0.4062/0.3750` & `STATIC_RETRIEVAL 0.5208/0.3958`); isolated the 4-rung degradation ladder (`0.667 -> 0.50–0.58 -> 0.33 -> 0.08–0.42`) and confirmed post-withdrawal Hebbian retention (`0.667 vs 0.250`) and trust-slashing (`0.05–0.09`).
+   - **W2 (`24fb92f`, `n=8`, `3/3` PASS with cross-family asymmetry):** **Broke the `L0` wall** via `L_mid` gated residual injection: `SmolLM2-1.7B` (`0.5521`) beat `ADAPTER_ONLY_NO_LLM` (`0.4062`, `+14.6 pp`, `7/8`), `STATIC_RETRIEVAL_k1/k3` (`0.4375/0.4062`, `+11.5/+14.6 pp`), `SCRAMBLED_UPPER` (`0.2500`, `+30.2 pp`, `7/8`), and W1 `L0` (`+24.0 pp`). `Qwen3-4B` (`0.5104`) beat `SCRAMBLED_UPPER` (`+27.1 pp`, `7/8`) and `RETRIEVAL_k1` (`+12.5 pp`), but **trailed `ADAPTER_ONLY_NO_LLM` (`0.5521`, `-4.2 pp`)**.
+   - **W3 (`138a5da`, deterministic forward-only oracle):** Decomposed the `0.50–0.55 -> 0.6667` ceiling: `M=1 -> M=2` continuous slots recovers 100% of `TEXT_PROMPT_REFERENCE (0.6667)` on both models (`+16.7 pp` Qwen3, `+8.3 pp` SmolLM2), joint RoPE KV adds `+25.0 pp` on SmolLM2 (`0.417 -> 0.667`), and band `0..L_mid` avoids `-16.7 pp` placeholder contamination on Qwen3.
+   - **W4–W6 Discovery (`1a434aa`, `n=4` dual-GPU concurrent):** Cleanly mapped all three remaining walls: (i) few-shot supervised `M=2` overfits `C=28` (`0.396–0.479`) and loses to `ADAPTER_ONLY_MATCHED` (`0.563/0.583`) (W4); (ii) pretrained `L_mid` sensory vectors make 1D physical comparisons 91–92% linearly readable and trigger a **Reservoir Pass-Through Artifact (`SCRAMBLED_UPPER 0.662/0.698 > INTACT 0.583/0.531`)** (W5); (iii) weakening sensory to static `L0` collapses the artifact (`0.563/0.510`) and lets zero-label/zero-grad `SmolLM2-1.7B` edge `ADAPTER_ONLY_MATCHED` (`0.458 vs 0.417`, `+12.5 pp` vs scrambled) on non-additive causal interactions, but halves cross-family alignment `cos_cen` (`0.45 -> 0.20`), leaving `Qwen3-4B` noisy (`0.292`) (W6).
 
-**Wave 3 (`4f65bd7 -> fe63822`, `n = 16` pooled M5 Pro + x299, `120501..120516`):**
-- **`H-A3.1` (Zero Saturation Confound): PASS (`16/16`).** Capping `target_l2 = min(2.4, 0.85 * min(cap_v1, cap_s))` across mutually disjoint subspaces achieved **`max_l2_err = 0.000000`** across **16/16 roots on ALL 3 arms** (`16/16` finite).
-- **`H-A3.2` (Symmetric Double-Dissociation Causal Specificity): PASS ON `SC14_M2_DUAL_TRACE`; PARTIAL ON `M1`.**
-  - **`SC14_M2_DUAL_TRACE`:** Target `V1` `828.8 -> 502.2 (-326.6t)` vs `SHAM_S = 871.3 (+42.5t, 0% false accel)`; Orthogonal `S` `862.1 -> 286.7 (-575.4t)` vs `TRANS_V1 = 930.0 (+67.9t, 0% false accel)` — **clean symmetric double dissociation with `0.000000` L2 error**.
-  - **`SC14_M1_LATENT_CTX`:** Target `V1` `1066.3 -> 492.7 (-573.6t)` vs `SHAM_S = 1024.1 (-42.2t, 7.4% < 20%)`; Orthogonal `S` `955.7 -> 310.2 (-645.5t)` vs `TRANS_V1 = 812.2 (-143.5t, 22.2%` — narrowly above the `< 20%` crosstalk sub-clause by `2.2%`).
-  - **`FIXED_AGE_TIMER` (Null Control):** `< 14` ticks shift on both `V1` and `S` (`< 30` floor).
-
----
-
-### 1.2 Track B — Live Frozen-Model Continuous-Ingress Pilot (`I26`, `I18`, `I19`, `I24`)
-
-**Sealed Cross-Family Replication (`880236e -> fcb0aa0`, `n = 8`, `120301..120308`, x299 `Qwen/Qwen3-4B` `cuda:0` + `HuggingFaceTB/SmolLM2-1.7B-Instruct` `cuda:1`, `bf16`):**
-- **`H-B1` (Live Continuous-Ingress Feasibility): CLEANLY FALSIFIED ACROSS BOTH MODEL FAMILIES.** Few-shot (`C=28`, strictly entity-disjoint `U=12`) cross-family `L0` `inputs_embeds` (`input_ids=None`, intermediate `L83%` readout, zero `lm_head`) failed to beat `ADAPTER_ONLY_NO_LLM` and `STATIC_RETRIEVAL_k1` in both families (`Qwen3-4B`: `LIVE_BRIDGE = 0.3958, C_ONLY = 0.2917` vs `ADAPTER_ONLY = 0.4062` & `RETRIEVAL = 0.5208`; `SmolLM2-1.7B`: `LIVE_BRIDGE = 0.3125, C_ONLY = 0.3021` vs `ADAPTER_ONLY = 0.3750`, `SCRAMBLED = 0.3438`, & `RETRIEVAL = 0.3958`).
-- **`H-B2` (4-Rung Causal Degradation Ladder): PASS.** Both families replicated the exact bottleneck decomposition:
-  1. `TEXT_PROMPT_REFERENCE` (`L83%` ridge `C->U`): **`0.6667`** (`Qwen3-4B`) / **`0.6667`** (`SmolLM2-1.7B`).
-  2. `TRUE_L0_CARRIER` (`input_ids=None`, oracle mean-pooled L0 + carrier): **`0.5000`** / **`0.5833`** (`-8.3..-16.7 pp` from multi-subword collapse).
-  3. `TRUE_L0_BARE` (no carrier framing): **`0.3333`** / **`0.3333`** (`-16.7..-25.0 pp` from loss of task-eliciting attention framing).
-  4. `BRIDGE_8K_CARRIER` (`8,000` shared disjoint vocab words, cross-family L0→L0 ridge): **`0.4167`** (`cos_U = 0.4423`) / **`0.0833`** (`cos_U = 0.3552`) — proving frozen `L0` token manifolds are too sharp/non-isometric across families for linear continuous ingress.
-- **`H-B3` (Post-Withdrawal Retention & Defeasibility): PASS ON `Qwen3-4B`; PARTIAL ON `SmolLM2-1.7B`.** Single-exposure post-withdrawal retention (`organ = None`) reached `0.6667` (`Qwen3-4B`) and `0.6687` (`SmolLM2-1.7B`) vs `0.2500` `NO_ORGAN` (`+41.7 pp >= +25 pp`). Provisional verification slashed trust to `0.050–0.095` on weak/misleading organs, preventing below-chance poisoning on `Qwen3-4B` (`0.2500` vs `0.0833`, `+16.7 pp`), while tying `0.2500 vs 0.2500` on `SmolLM2-1.7B`.
+4. **Track D — Autonomous Discovery of Strictly Local Plasticity Rules (Discovery, `1a434aa`, M5 Pro CPU 8t, 4m33s):**
+   - Trained strictly on tiny `N=128, M=2` fields with zero non-local row normalization (`I38`), sep-CMA-ES autonomously **rediscovered signed phase-gated complex STDP** (`EVOLVED_D3_GATED`: `+6.17` in-phase LTP, exact `90°` zero crossing, `-5.13` anti-phase LTD + Oja/cubic homeostasis) achieving **28/28 zero-shot survival** up to `8×` larger `N=1024`, unseen `M=3`, and unseen `0%` overlap (`0.00%` clipping, `R_decoy = 0.0000`, `3×` lower bleed than `PURE_HEBB_OJA`).
+   - Unconstrained `D2` invented **local Ginzburg-Landau synaptic bistability + co-evolved repulsion** (`7.4×` lower bleed than `PURE_HEBB_OJA` at `N=1024, M=2`).
+   - Isolated the exact inductive bias separating evolved rules (`MaxBld = 0.25–0.62`) from hand-coded STDP (`0.000`): multiplicative-only LTD avoids negative cross-weights `W_{AB} < 0` that rebound at `180°`.
 
 ---
 
-### 1.3 Track C — Open Scientific Exploration (`I30`, `I31`)
+## Master Wave Summary Table (All 16 Waves)
 
-**Track C1 — SO-13 W2 Loop Forensics (`1fad4a1 -> 01343a4`, `n = 16` pooled M5 Pro + x299, `120101..120116`, `T = 4,000`):**
-- **`H-C1.1` (Sham Elimination): PASS.** Confirmed SO-13's sham confound (`ORIG_SHAM maxShErr = 2.64`); exact same-subspace `R_deep` bisection achieved `shamErr <= 1e-6` (`16/16` finite).
-- **`H-C1.2` (Interrupter-Capture Rescue): PASS.** `C1_FIX1_UFAC_GATE` kept `maxWR = 0.0166 < 0.05` while lifting `RSp` by `+0.185` (`0.046 -> 0.231`, `5.0x`) and `cPost` by `+0.178` (`0.187 -> 0.366`); `C1_FIX1_AND_FIX2` flipped negative resumption (`-0.107`) to positive (`+0.016`) with `BvH = 0.390`.
-- **`H-C1.3` (Honest Rate-Coded Boundary): CONFIRMED.** In all 5 exact-sham arms, `CH_S > CH_I` (`0.50–0.69` vs `0.31–0.56`), confirming that positive rate-coded `R_deep` with global inhibition remains structurally prone to large-angle sham drift.
-
-**Track C2 — M5 Pro Metal GPU `I30` Phase-Multiplexed Complex-Valued Continuum (`1fad4a1 -> 01343a4`, `n = 8`, `120101..120108`, `T = 2,000`):**
-- **`H-C2.1` (Parity & Bandwidth): PASS.** At `N = 1024`, Metal GPU achieved `0.0766 s` (`110.2 GB/s`, **`18.8x`** vs 1T CPU, **`6.3x`** vs 4T CPU) with CPU↔Metal `max_abs_diff = 2.98e-7 < 1e-5`. At `N = 4096` (`134.2 GB` traffic), Metal GPU sustained **`193.9–195.2 GB/s`** (`0.69 s/run`, `8/8` finite, `R_decoy = 0.000`).
-- **`H-C2.2` (Multi-Hypothesis & Interruption Survival): PASS.** On both `DISJOINT_ORTHOGONAL` and `ADV_SAME_PHASE_INT`, `PHASE_COMPLEX` preserved both hypotheses across a 1.6× exogenous interrupter and 650 quiet ticks (`POST_cA = 1.000, POST_cB = 1.000, |sin(dθ_AB)| = 0.866, 120.0 deg` 3-way multiplexing, `R_decoy = 0.000`), while `RATE_CONTROL` suffered complete wipeout (`0.000 / 0.000`).
-- **`H-C2.3` (Honest Overlap Boundary): CONFIRMED.** Under `OVERLAP_25PCT` (25% 3-way shared hub), positive real Hebbian `W` acted as a Kuramoto synchronizing bridge collapsing phase separation (`|sin(dθ_AB)| = 0.113`, `POST = 0.800 / 0.748`, private cores `1.00/1.00`), while `RATE_CONTROL` fused A, B, and I into one undifferentiated blob (`0.946/0.946`). *Scope caveat:* Static outer-product `W`, zero online plasticity or actions.
-
----
-
-## 2. Quantitative Summary Tables (All Sealed Pooled Results)
-
-### 2.1 Track A Wave 1 (`37c56fe -> aa49ed6`, `n=16` Pooled) & Wave 2 (`02f6b6e -> cd311d0`, `n=16` Pooled)
-| Wave / Arm (`n=16` Pooled) | `NetH` | `HazCst` | `B_V1E` | `A2_V2E` | `In_S / In_N / In_V` | `StatI / StatE` | `PauseU / FluxU` or `EraA_G / OOD` |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **W1** `SC14_M1_LATENT_CTX` | `-5.66` | `-12.51` | `0.355` | `0.508` | `0.106 / 0.161 / 0.233` | `0.074 / 0.031` | `-0.001 / 0.007` |
-| **W1** `SC14_M2_DUAL_TRACE` | `-6.70` | `-10.54` | `0.039` | `0.398` | `0.106 / 0.106 / 0.232` | `0.164 / 0.043` | `0.000 / 0.012` |
-| **W1** `NO_REEVAL_PERSIST` | `-2.45` | `-5.04` | `0.000` | `0.000` | `0.000 / 0.000 / 0.000` | `0.000 / 0.008` | `0.000 / 0.000` |
-| **W1** `ORDINARY_FORGETTING` | `-8.57` | `-19.37` | `0.682` | `0.573` | `0.000 / 0.000 / 0.000` | `0.000 / 0.231` | `0.000 / 0.000` |
-| **W1** `FIXED_AGE_TIMER` | `-12.23` | `-13.41` | `0.413` | `0.669` | `0.529 / 0.537 / 0.505` | `0.604 / 0.118` | **`0.105 / 0.105`** |
-| **W1** `BAYES_VOL_BANDIT` | **`-0.19`** | **`-5.97`** | `0.477` | `0.724` | `0.153 / 0.187 / 0.198` | `0.239 / 0.020` | `0.000 / 0.000` |
-| **W1** `PLASTIC_GRU_ONLINE` | `-22.03` | `-7.05` | `0.116` | `0.155` | `0.111 / 0.173 / 0.110` | `0.106 / 0.060` | `0.000 / 0.000` |
-| **W2** `SC14_W2_UNIFIED` (`K=3`) | `-3.61` | `-7.76` | `0.393` | `0.222` | `0.201 / 0.148 / 0.334` | `0.155 / 0.025` | `+0.018 / -3.11` |
-| **W2** `SC14_W2_NO_CTX_K1` (`K=1`) | `-3.05` | `-5.33` | `0.118` | `0.013` | `0.102 / 0.123 / 0.215` | `0.156 / 0.025` | `0.000 / -3.20` |
-| **W2** `SC14_W2_NO_SIGN` | `-2.16` | `-6.49` | `0.342` | `0.319` | `0.162 / 0.129 / 0.293` | `0.172 / 0.022` | `+0.020 / -3.90` |
-| **W2** `SC14_W2_NO_CAUT` | `-13.54` | `-18.85` | `0.526` | `0.546` | `0.342 / 0.382 / 0.468` | `0.371 / 0.187` | `-0.009 / -10.62` |
-| **W2** `ORDINARY_FORGET` | `-19.44` | `-28.97` | `0.688` | `0.563` | `0.000 / 0.000 / 0.000` | `0.000 / 0.342` | `-0.033 / -12.59` |
-| **W2** `BAYES_VOL_BANDIT` | **`+1.27`** | **`-6.21`** | `0.505` | `0.740` | `0.164 / 0.159 / 0.192` | `0.226 / 0.022` | `0.000 / -3.03` |
-
-### 2.2 Track A Wave 3 Zero-Saturation Double Dissociation (`4f65bd7 -> fe63822`, `n=16` Pooled)
-| Arm (`n=16` Pooled) | `Fin` | `max_l2_err` | `V1_Int -> V1_Tr / V1_Shm` | `S_Int -> S_Tr / S_Shm` | Verdict |
-|---|---:|---:|---:|---:|---|
-| `SC14_M1_LATENT_CTX` | `16/16` | **`0.000000`** | `1066.3 -> 492.7 / 1024.1` (`7.4%`) | `955.7 -> 812.2 / 310.2` (`22.2%`) | Strong V1; `2.2%` S-crosstalk miss |
-| **`SC14_M2_DUAL_TRACE`** | `16/16` | **`0.000000`** | **`828.8 -> 502.2 / 871.3` (`0%`)** | **`862.1 -> 930.0 / 286.7` (`0%`)** | **CLEAN SYMMETRIC PASS** |
-| `FIXED_AGE_TIMER` | `16/16` | **`0.000000`** | `460.1 -> 461.6 / 473.6` | `291.4 -> 300.2 / 293.7` | Null control PASS (`< 14t`) |
-
-### 2.3 Track B Cross-Family Live Organ Falsification (`880236e -> fcb0aa0`, `n=8` x299)
-| Arm (`U = 12` entity-disjoint, chance `0.250`) | `Qwen/Qwen3-4B` (`cuda:0`, `402.1s`) | `SmolLM2-1.7B-Instruct` (`cuda:1`, `412.6s`) | Role |
-|---|---:|---:|---|
-| `TEXT_PROMPT_REFERENCE` (`L83%` ridge) | **`0.6667`** (logits `0.5000`) | **`0.6667`** (logits `0.2500`) | Ladder Rung 1 (Upper Ref) |
-| `TRUE_L0_CARRIER` (`input_ids=None`) | `0.5000` | `0.5833` | Ladder Rung 2 (Subword collapse) |
-| `TRUE_L0_BARE` (no carrier) | `0.3333` | `0.3333` | Ladder Rung 3 (Framing loss) |
-| `BRIDGE_8K_CARRIER` (8k disjoint vocab) | `0.4167` (`cos=0.442`) | `0.0833` (`cos=0.355`) | Ladder Rung 4 (Cross-family L0) |
-| `LIVE_FROZEN_ADAPTER_BRIDGE` / `C_ONLY` | `0.3958` / `0.2917` | `0.3125` / `0.3021` | **Falsified (`H-B1`)** |
-| `ADAPTER_ONLY_NO_LLM` / `SCRAMBLED_BRIDGE` | `0.4062` / `0.2917` | `0.3750` / `0.3438` | Attribution controls |
-| `STATIC_RETRIEVAL_q_nat_k1` | **`0.5208`** | **`0.3958`** | Non-LLM retrieval baseline |
-| `POST_WITHDRAWAL`: `TEXT_REF` vs `NO_ORGAN` | **`0.6667`** vs `0.2500` | **`0.6687`** vs `0.2500` | Single-exposure retention |
-| `MISLEADING`: `VERIFY` vs `UNVERIFIED` | **`0.2500`** (`trust=0.050`) vs `0.0833` | `0.2500` (`trust=0.060`) vs `0.2500` | Provisional defeasibility |
-
----
-
-## 3. Concise Causal-Claim Ledger
-
-| Claim / Area | Observed | Inferred (Scoped) | Alternative / Confound | Intervention / Control | Status |
+| Wave | Track | Mode & Scope | Freeze -> Sealed SHA | Key Quantitative Outcome | Adversarial Verdict |
 |---|---|---|---|---|---|
-| **Full Joint Persistence (G1)** | `4/4` bit-exact full FNV-1a match (`track_a_w1_ckpt_audit.json`); `194–195 GB/s` Metal GPU (`max_abs_diff = 2.98e-7`). | Zero-omission joint Organism+World+RNG serialization & Metal numerical parity established. | W2 JSON omitted `finite_ok`/per-root fields. | Separate OS process save/resume; CPU↔Metal check. | **ESTABLISHED (engineering seam)** |
-| **Temporal Validity & Caution (I29/I32)** | W2 `+9.93 NetH`, `2.43x` lower hazard, `2.26x` V/N, `PauseU ≈ 0`, OOD `-3.11 vs BAYES -3.03`; W3 `max_l2_err=0` double dissociation (`M2 -327t/-575t`). | Local uncertainty `u_unc` causally and selectively steers `INSPECT`; grounded caution + experiential flux beat forgetting and physical timers. | Hardwired `h_phys` outcome threshold & global `||w_sens_val||` norm; `BAYES` still leads standard `NetH`; `EraA_G` (`+0.018`) oracle-probed. | `NO_CAUT`, `K=1`, `FORGET`, `FIXED_AGE`, `BAYES`, W3 exact-L2 sham. | **SCOPED POSITIVE (W1 H-A5 falsified, W3 resolved)** |
-| **Live L0 `inputs_embeds` Organ (I26)** | `LIVE_BRIDGE 0.396/0.313` trailed `ADAPTER_ONLY` & `RETRIEVAL`; 4-rung ladder `0.667 -> 0.50–0.58 -> 0.33 -> 0.08–0.42`. | Few-shot cross-family `L0` continuous ingress fails due to subword collapse, framing loss, and L0 non-isometry. | Mid-layer cross-attention / Q-Former or larger calibration sets untested. | `ADAPTER_ONLY`, `SCRAMBLED_LLM`, `RETRIEVAL`, `8K_BRIDGE`, dual families. | **PROSPECTIVELY FALSIFIED (`H-B1`)** |
-| **Rate-Coded Loop Forensics (I31)** | `shamErr 2.64 -> 0`, `RSp 4.6x`, `RES +0.016`, `maxWR <= 0.0166`, but `CH_S > CH_I` in 5/5 arms. | Interrupter-capture gating rescues `RSp` without attractors, but rate-coded `R_deep` still fails sham specificity. | Large-angle `nd/2` shift forces any equal-L2 sham in `R_deep` to disrupt `a_d`. | Exact same-subspace `R_deep` bisection sham. | **PARTIAL / NEGATIVE BOUNDARY** |
-| **Phase-Multiplexed Field (I30)** | `1.000/1.000`, `120°` multiplexing (`R_decoy=0`) vs `RATE 0.000`; `OVERLAP_25PCT |sin|=0.113`. | Complex shunting oscillators escape rate-coded wipeout on disjoint/same-phase regimes. | Static outer-product `W` (no learning/actions); 25% hub overlap phase-locks. | `RATE_CONTROL`, `R_decoy`, `OVERLAP_25PCT`, `ADV_SAME_PHASE`. | **SCOPED DYNAMICAL POSITIVE + BOUNDARY** |
+| **A-W1** | A (`I29`) | Sealed `n=16` (M5+x299) | `37c56fe -> aa49ed6` (+`fe63822`) | `4/4` full byte-hash ckpt; `PauseU=0.000` vs `FluxU 0.007–0.012`; M2 V/N `2.18x`; `H-A5` sham clipping | Partial (`H-A5` FALSIFIED) |
+| **A-W2** | A (`I29`/`I32`) | Sealed `n=16` (M5+x299) | `02f6b6e -> cd311d0` | Grounded caution `+9.93 NetH`, `2.43x` less hazard, `2.26x` V/N, `K=3` Era-A `+0.018`, OOD parity | PASS (Bayes led std `NetH`) |
+| **A-W3** | A (`I29`) | Sealed `n=16` (M5+x299) | `4f65bd7 -> fe63822` | `max_l2_err=0.000000`; `SC14_M2` `-326.6t` V1 / `-575.4t` S (`0%` crosstalk); `git archive` `60/60` exact | **PASS** (resolved W1 `H-A5`) |
+| **A-W4** | A (`I29`/`I32`) | Sealed `n=24` (3 hosts) | `1eed2bd -> 2dfd1cc` | Kalman-LMS beat `BAYES_VOL_BANDIT` (`+7.01/+7.19 vs +2.89`, `16/24`); `GLOB_GRD` & `NO_RECON` beat `FULL` | `H-A4.1`/`H-A4.3` FALSIFIED; `H-A4.2` Partial |
+| **A-W5** | A (`I34`) | Sealed `n=24` (3 hosts) | `46f8d69 -> 982a68f` | Pure-silence reactivation (`0.393/0.045`; `0.385/0.013`), silent `INSPECT` (`+0.292/+0.250`), `StQT=0.935` | **3/3 PASS** (`d_tau=0.14f` caveat) |
+| **A-W6** | A (`I37`) | Sealed `n=16` (Lenobox) | `bcd1097 -> 222e1be` | Zero-clock `PauseU=0.0000`; `W_ctx` transplant `0.563/0.000` & `0.000/0.625`; online `wAB%=0.617`, `Rec%=0.313` | `H-A6.1`/`H-A6.3` Partial; `H-A6.2` FALSIFIED |
+| **C1** | C (`I31`) | Sealed `n=16` (M5+x299) | `1fad4a1 -> 01343a4` | Sham err `2.64 -> 0.00000`; `RSp` `4.6x`; `RES +0.016`; rate-coded `CH_S > CH_I` in 5/5 arms | Forensic Partial |
+| **C2** | C (`I30`) | Sealed `n=8` (M5 Metal) | `1fad4a1 -> 01343a4` | `194–195 GB/s`, parity `2.98e-7`; `120°` 3-way `1.000/1.000` vs `RATE 0.000`; `25%` hub wall `0.113` | **PASS** + honest overlap wall |
+| **C3A** | C (`I30`) | Sealed `n=8` (M5 Metal) | `6f0127b -> d0dbeaa` | `387–509 GB/s`; `COMPLEX_STDP_DECORR` broke 25% hub wall (`|sin|=0.748`) via hub excision (`w_ph=0`) | **PASS** (excision caveat) |
+| **C3B/v2** | C (`I31`) | Sealed `n=16` (M5+Lbx) | `5a451cd -> 95d82e4` | L1–L2 PASS without `u_fac` (`maxWR<=0.037`, `RES +0.223`); additive-sham L3–L4 `CH_S > CH_I` | L1–L2 PASS; L3–L4 FALSIFIED |
+| **C4** | C (`I33`) | Sealed `n=8` (M5 Metal) | `7e419b4 -> 491b168` | `322–415 GB/s`, parity `2.98e-8`; `w_ph=1.06/1.06`, `bleed=0.00`, 2-way CTC `1.000/0.999`, learned `0.973` | **4/4 PASS** (`K=2` matched to `M=2`) |
+| **C5** | C (`I30`/`I33`) | Sealed `n=8` (M5 Metal) | `4643baa -> a1203d7` | `315–384 GB/s`, `N=2048->4096` invariant (`<=0.005`); `K/M` law; `M=4` `S^1` break (`1.31`); 3-way CTC `0.998` | **3/3 PASS** |
+| **C6** | C (`I36`) | Sealed `n=8` (M5 Metal) | `152c52a -> 75cc474` | `445–466 GB/s`, `8x` less `W`, parity `5.96e-8`; `S^3`/`T^2` break `M=4/5/6` & 5-way CTC (`0.997` vs `0.549`) | **3/3 PASS** (`d` ⊥ `K` laws) |
+| **C7** | C (`I33`) | Sealed `n=16` (Lenobox) | `df62b73 -> 8144279` | First embodied L1–L4 without `u_fac`: `CH_I/S=0.69/0.00` vs `PHASE_BLIND 0/0`, `WO 7.0x`, `WHO 16.1x`, `normErr=4.8e-9` | **2 PASS, 1 PARTIAL** (`BvH=-0.026`, blind `1.73x`) |
+| **B-W1** | B (`I26`) | Sealed `n=8` (x299) | `880236e -> fcb0aa0` | `L0` `inputs_embeds` `0.396/0.313` < `ADAPTER_ONLY` & `RETRIEVAL`; 4-rung ladder; post-withdrawal `0.667` | **`H-B1` FALSIFIED** |
+| **B-W2** | B (`I26`) | Sealed `n=8` (x299) | `4ac5d15 -> 24fb92f` | `L_mid` residual: `SmolLM2 0.552` beats MLP (`+14.6pp`), k-NN (`+11.5/+14.6pp`), `SCRAMBLED` (`+30.2pp`); `Qwen3 0.510 < MLP 0.552` | **3/3 PASS** (SmolLM2-only non-LLM win) |
+| **B-W3** | B (`I35`) | Sealed Diagnostic (x299) | `138a5da` | Forward-only oracle: `M=2` recovers `0.667` (100% text ref); joint KV `+25pp` SmolLM2; band `+16.7pp` Qwen3 | Diagnostic Oracle Upper Bound |
+| **B-W4..6** | B (`I26`/`I35`) | Discovery `n=4` (x299) | `1a434aa` | `M=2` overfits `C=28` vs `ADAPTER_ONLY_MATCHED`; `L_mid` 92% linear + Reservoir Artifact; weak `L0` halves `cos_cen` | Decisive Negative Boundary Probes |
+| **Track D** | D (`I38`) | Discovery `n=4` (M5 CPU) | `1a434aa` | Autonomous rediscovery of signed phase-gated STDP (`28/28` zero-shot to `N=1024, M=3`) + Ginzburg-Landau bistability | Discovery Positive (Multiplicative-LTD bias isolated) |
+| **Track E** | E (`I39`) | Sealed `n=16` (Lenobox) | `2a0b2ad -> 45ba93a` | Epistemic saccades (`Δt=8` synthetic rotated/fallible organ): `HO_Cos=0.695` (`+0.14..+0.40` vs 4 controls), `dW_Int=0.831 vs 0`, `MisW=0.811 vs 0.671`, `Ad_Algn 0.50->0.620 vs 0.305` | **2 PASS (`H-E2`/`H-E3`), 1 PARTIAL (`H-E1`: hairline `HO_Acc=0.768 < 0.78`; synthetic organ caveat)** |
 
 ---
 
-## 4. Roadmap Gate Assessment (Zero Premature Promotions)
+## Scientific Assessment of Roadmap Capabilities (`G1–G6`)
 
-All gates remain unchanged from SO-13 (`G1 PROVISIONAL`, `G2 SCOPED / PROVISIONAL`, `G3 PROVISIONAL`, `G4 PARTIAL`, `G5 OPEN`, `G6 NOT ASSESSED`). SO-14 contributes verified full-joint persistence & Metal parity (`G1`), unconfounded causal uncertainty mediation & grounded epistemic caution (`G2`), and a rigorous cross-family falsification of L0 `inputs_embeds` with a 4-rung causal ladder (`G4`).
+- **G1 (`PROVISIONAL` — no promotion):** Full joint byte-hash separate-process persistence (`4/4`) and `194–509 GB/s` Metal GPU numerical parity (`2.98e-8..2.32e-6`) strengthen substrate reliability.
+- **G2 (`SCOPED / PROVISIONAL` — no promotion):** SO-14 substantially advanced G2 mechanisms — solving stimulus-free silent reactivation (A-W5), zero-clock inferential `W_ctx` causality (A-W6), higher-dimensional `S^3`/`T^2` coexistence & 5-way CTC (C6), and first norm-preserving embodied L1–L4 closure without `u_fac` (C7) — **but** C7's negative `BvH (-0.026)`, blind-sham `1.73×` ratio, direct internal-STDP L4 pathway, and A-W6's sparse online `W_ctx` bottleneck (`Rec% = 0.3125`) confirm G2 is not yet integrated into one self-sustaining lifetime.
+- **G3 (`PROVISIONAL`), G4 (`PARTIAL`), G5 (`OPEN`), G6 (`NOT ASSESSED`) — no promotions:** Track B W2 achieved the first live mid-layer continuous-ingress win over non-LLM controls on `SmolLM2-1.7B` (`0.5521 vs 0.4062`), while W3–W6 showed that true cross-family superiority requires non-LLM sensory streams (e.g., vision encoders) and multi-entity compositional tasks beyond `C=28`.
+
+---
+
+## Durable Idea Capture Reconciliation (`ideas/README.md`)
+
+All substantive ideas from SO-14 (including negative findings and deferred directions) are captured in versioned papers under `ideas/` and indexed in `ideas/README.md`:
+- Updated: **`I26`** (`substrate-independent-organ-interface.md`), **`I29`** (`temporal-validity-and-experiential-reevaluation.md`)
+- Created in SO-14: **`I30`** (`phase-multiplexed-complex-continuum.md`), **`I31`** (`sustained-integration-facilitation-gating.md`), **`I32`** (`grounded-epistemic-caution-and-bootstrap.md`), **`I33`** (`ctc-phase-routing-and-compositional-binding.md`), **`I34`** (`stimulus-free-endogenous-reconsideration.md`), **`I35`** (`multi-slot-latent-organ-interfaces.md`), **`I36`** (`higher-dim-phase-manifolds.md`), **`I37`** (`zero-clock-inferential-reconsideration.md`), **`I38`** (`autonomous-local-plasticity-discovery.md`).

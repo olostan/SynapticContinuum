@@ -34,11 +34,22 @@ One heavy lease per CPU node or GPU unless measured independent concurrency is s
 
 ## SO-14 measured practical timings (2026-12-13, EXP-0012 `runs/so14_sealed`)
 - **M5 Pro Metal GPU (`MTLResourceStorageModeShared`, runtime shader compile via `newLibraryWithSource`, zero `xcrun metal` CLI required):**
-  - Track C2 `I30` Complex-Valued Field (`T=2,000` ticks):
-    - `N=1024`: Metal GPU `0.0766 s` (`110.2 GB/s`) vs M5 Pro CPU 1T `1.4392 s` (**`18.8x` speedup**) & CPU 4T `0.4822 s` (**`6.3x` speedup**); CPU↔Metal numerical parity `max_abs_diff = 2.98e-07` (`MTLMathModeSafe`).
-    - `N=4096` (`134.2 GB` traffic/run): Metal GPU **`0.688–0.693 s`** (**`193.9–195.2 GB/s`** sustained unified-memory bandwidth — ~65% of 300 GB/s peak!).
-- **Native C++20 CPU (`8` threads M5 Pro `clang++` vs `8` threads x299 `g++ 15.2`):**
-  - Track A W1 (`8` arms, `8` roots, `T=9,000` + stationary + forks): M5 Pro `1.08 s` vs x299 `4.56 s` (`4.22x`).
-  - Track A W2 (`7` arms, `8` roots, `T=9,000` + stationary + OOD): M5 Pro `1.41 s` vs x299 `4.87 s` (`3.45x`).
-  - Track C1 (`6` arms, `8` roots, `T=4,000`, 4 threads): M5 Pro `9.11 s` vs x299 `23.75 s` (`2.61x`).
-- **Operational Note (x299):** Login shell is `fish`; wrap bash syntax with `bash -lc "..."`. Local Python venv is `/mnt/work/sc13_venv/.venv/bin/python` with `HF_HOME=/mnt/work/cache/huggingface` (`local_files_only=True` avoids network latency). **Power/thermal caution (SO-14 observed):** Running simultaneous full-load dual-GPU `bf16` backward passes across RTX 3080 Ti + RTX 3060 triggered a hard reboot at ~10m (after reboot, `llama-server.service` auto-started and was stopped via `systemctl --user stop llama-server.service`). Sequential GPU backward-pass runs (`Qwen3-4B` `cuda:0` `402.1s`, `SmolLM2-1.7B` `cuda:1` `412.6s`) completed cleanly without issue. Prefer sequential scheduling for heavy dual-GPU training/backward workloads while keeping forward-only inference concurrent. Lenobox and Gamian were unreachable via SSH during SO-14.
+  - Track C2 `I30` Complex-Valued Field (`T=2,000` ticks): `N=1024` `0.0766 s` (`110.2 GB/s`, **`18.8x`** vs 1T CPU, parity `2.98e-07`); `N=4096` `0.688–0.693 s` (**`193.9–195.2 GB/s`** sustained unified-memory bandwidth).
+  - Track C3A `I30` Plastic Complex STDP (`N=1024..2048`): `0.127 s` (`N=1024`, **`430.7 GB/s`**, **`17.8x`** vs 4T CPU, parity `2.32e-06`) / `0.566 s` (`N=2048`, **`387.4 GB/s`**).
+  - Track C4 `I33` Dual-Component Complex STDP + Multi-Region CTC (`N=1024..2048`): **`322–415 GB/s`**, CPU↔Metal parity `2.98e-08`.
+  - Track C5 `I30`/`I33` `M=2..4` Shared-Hub Capacity Boundary & 3-Way CTC (`N=2048..4096`, 512 MB Metal buffers): **`315–384 GB/s`** (`n=8` sealed total `7m01s`).
+  - Track C6 `I36` Higher-Dimensional Phase Manifolds (`S^3` Quaternions & `T^2` Dual-Band, `N=2048`, `float4`/neuron, `4 B/synapse` = `8x` less synaptic memory than `S^1 K=2`): **`445–466 GB/s`** (`11.5x` faster wall time than `S^1 K=2`, CPU↔Metal parity `5.96e-08`, `n=8` sealed total `4m39s`).
+- **Native C++20 CPU (`8` threads M5 Pro `clang++` vs `8` threads Lenobox / x299 `g++`):**
+  - Track A W1 (`8` arms, `8` roots, `T=9,000`): M5 Pro `1.08 s` vs x299 `4.56 s` (`4.22x`).
+  - Track A W2 (`7` arms, `8` roots, `T=9,000`): M5 Pro `1.41 s` vs x299 `4.87 s` (`3.45x`).
+  - Track A W4 (`7` arms, `8` roots, `T=10,000`): M5 Pro `0.86 s` vs Lenobox `2.30 s` (`2.67x`) vs x299 `3.08 s` (`3.58x`).
+  - Track A W5 (`4` arms, `8` roots, `T=9,000`): M5 Pro `1.44 s` vs Lenobox `3.90 s` (`2.71x`) vs x299 `4.17 s` (`2.90x`).
+  - Track A W6 (`5` arms, `16` roots, `T=6,000`): Lenobox `4.98 s`.
+  - Track C1 (`6` arms, `8` roots, `T=4,000`, 4t): M5 Pro `9.11 s` vs x299 `23.75 s` (`2.61x`).
+  - Track C7 (`4` arms, `16` roots, `T=4,000`): Lenobox `12 s`.
+  - Track D (`12` sep-CMA-ES runs × `2,080` evals + `168` zero-shot runs up to `N=1024`): M5 Pro CPU 8t `4m33s`.
+- **x299 Dual-GPU PyTorch/CUDA `bf16` (`cuda:0` RTX 3080 Ti + `cuda:1` RTX 3060, concurrent post-PSU-fix):**
+  - Track B W3 (Oracle Info-Loss Decomposition, `Qwen3-4B` + `SmolLM2-1.7B` concurrent): `< 1 min`.
+  - Track B W4 (`M=2` Multi-Slot Backprop Discovery, `n=4` concurrent): `544.0 s` (`cuda:0`) / `611.0 s` (`cuda:1`), total `10m15s` with zero PSU/thermal faults.
+  - Track B W5 & W6 (Unsupervised Anchor Ridge Dual-Solution Discovery, `n=4` concurrent): `3m54s` (W5) / `4m35s` (W6).
+- **Operational Note (x299 & Fleet):** Login shell is `fish`; wrap bash syntax with `bash -lc "..."`. Local Python venv is `/mnt/work/sc13_venv/.venv/bin/python` with `HF_HOME=/mnt/work/cache/huggingface` (`local_files_only=True`). Early in SO-14 Track B W1, simultaneous full-load dual-GPU `bf16` backward passes tripped a power-supply reboot (`llama-server.service` auto-started on reboot and was stopped via `systemctl --user stop llama-server.service`). **Update (2026-12-13 13:15 PST):** Owner inspected and fixed the x299 power supply; full-load concurrent dual-GPU operation (`cuda:0` + `cuda:1`) is now re-authorized. Lenobox (12c, 29 GiB RAM) was restored mid-campaign and used for 3-host `n=24` sealed confirmation; Gamian (`192.168.86.53:2222`) remained unreachable via SSH.
