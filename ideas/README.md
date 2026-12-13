@@ -68,3 +68,5 @@ Also consult [historical notes](../notes/), [research findings](../research/find
 - [Epistemic saccades and predictive organ learning](epistemic-saccades-and-predictive-organ-learning.md) — open hypothesis: predict missing relationships before optional organ consultation, learn from discrepancy while distinguishing teacher responses from grounded evidence. Related I18/I19/I26/I29. No new execution authorization.
 
 - [Grounded experience and learned epistemic vigilance](grounded-experience-and-epistemic-vigilance.md) — owner seed: real sensory and human experiences as fallible evidence; learned contextual trust, active verification, independent corroboration and bounded developmental progression. Open; no execution authorization.
+
+- [Embodied sensorimotor development](embodied-sensorimotor-development.md) — owner seed: natural camera experience plus controlled physical laboratory and optional 3D-printed robotic arm; predictive action consequences, learned body schema and externally bounded actuation. Open; no execution authorization.
