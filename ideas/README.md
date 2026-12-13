@@ -66,3 +66,5 @@ Also consult [historical notes](../notes/), [research findings](../research/find
 ## Additional owner seed (2026-12-13; numeric ID pending active campaign reconciliation)
 
 - [Epistemic saccades and predictive organ learning](epistemic-saccades-and-predictive-organ-learning.md) — open hypothesis: predict missing relationships before optional organ consultation, learn from discrepancy while distinguishing teacher responses from grounded evidence. Related I18/I19/I26/I29. No new execution authorization.
+
+- [Grounded experience and learned epistemic vigilance](grounded-experience-and-epistemic-vigilance.md) — owner seed: real sensory and human experiences as fallible evidence; learned contextual trust, active verification, independent corroboration and bounded developmental progression. Open; no execution authorization.
