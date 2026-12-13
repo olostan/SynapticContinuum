@@ -1,7 +1,7 @@
 # I36 — Higher-Dimensional Phase Manifolds (`S^3` Quaternions & `T^2` Dual-Band Theta-Gamma Multiplexing)
 
 - **Provenance / Date:** 2026-12-13, SO-14 Track C5 → Track C6 (Neon & Hydrogen Track C researcher; motivated by Track C5's discovery of the scale-invariant `M = 4` `S^1` crowding wall and owner authorization to explore structural solutions).
-- **Status / Scope:** **Scoped Metal GPU Positive (`8/8`, `152c52a -> 75cc474`)** on disembodied `N = 2048` complex/quaternionic/dual-band continua. Not yet embodied in `MicrocosmWorld` or combined with `K >= 2` multi-compartment hubs.
+- **Status / Scope:** **Scoped Engineered Metal GPU Positive (`8/8`, `152c52a -> 75cc474`)** on disembodied `N = 2048` fixed-phase synthetic patterns with designed gates and reference phase signals (`8×` less selected synaptic storage `4 B/synapse` vs `32 B/synapse`, not total memory or equal functional capacity; GB/s is effective bandwidth from estimated bytes/time). Approximate observed `K/M` scaling and hypothesized `d` vs `K` separation are **not** proven general laws until a hybrid (`S^3 × K=2`) is tested.
 
 ## 1. Scientific Motivation & Two Orthogonal Geometric Laws
 

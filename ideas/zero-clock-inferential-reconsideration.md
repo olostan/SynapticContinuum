@@ -1,7 +1,7 @@
 # I37 — Zero-Clock Cross-Context Inferential Reconsideration
 
 - **Provenance / Date:** 2026-12-13, SO-14 Track A Wave 6 (Neon & Hydrogen Track A researcher; motivated by the adversarial audit of Wave 5's `d_tau = 0.14f` silent drift and owner's `I29` intuition on non-clock reasons to reconsider historical experience).
-- **Status / Scope:** **Scoped Partial Positive + Clean Causal Transplant (`16/16`, `bcd1097 -> 222e1be`, Lenobox).** Causal mechanism and strict zero-clock pause invariance confirmed; sparse online `W_ctx` acquisition from a 2-shift Era 1 remained noisy (`wAB% = 0.617`, `Rec% = 0.31`).
+- **Status / Scope:** **Scoped Partial (`H-A6.1`/`H-A6.3`) + `H-A6.2` Failure (`16/16`, `bcd1097 -> 222e1be`, Lenobox).** Near-zero pause drift (`PauseU = 0.000013`, fixed world shift times; role permutation is not held-out timing) and engineered template `W_ctx` transplant sufficiency (`iAT/iAS = 0.5625/0.0000`, `iCT/iCS = 0.0000/0.6250`; evaluator-constructed template matrix, not naturally acquired topology) observed; online unsupervised `W_ctx` learning failed `H-A6.2` (`wAB% = 0.6169 < 0.80`, `Rec% = 0.3125 < 0.45`, `EngA = 5.25 < 8.0`).
 
 ## 1. Scientific Motivation & Mechanism
 

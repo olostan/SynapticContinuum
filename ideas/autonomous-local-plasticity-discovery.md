@@ -1,7 +1,7 @@
 # I38 — Autonomous Discovery of Local Synaptic Plasticity Rules & Dissipative Inductive Biases
 
 - **Provenance / Date:** 2026-12-13, SO-14 Track D (Neon & Hydrogen Track D researcher; directly addressing the owner's vision: *"Grows its own local computational rules rather than relying entirely on predefined cognitive mechanisms"*).
-- **Status / Scope:** **Discovery Positive (`1a434aa`, `n = 4` sep-CMA-ES evolution on `N = 128, M = 2` -> 28/28 frozen zero-shot generalization up to `N = 1024, M = 3`).** Not yet prospectively sealed on held-out `n = 8` or tested inside embodied worlds.
+- **Status / Scope:** **Discovery Only (`1a434aa`, `n = 4` external `sep-CMA-ES` search over a hand-defined local basis on `N = 128, M = 2` -> frozen zero-shot tests up to `N = 1024, M = 3`; temporary `/tmp/so14_track_d_results.json` not retained in repo).** Does **not** prove an endogenous life evolves its own local rules; not prospectively sealed.
 
 ## 1. Scientific Question & Strict Locality Protocol
 
