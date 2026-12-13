@@ -31,3 +31,14 @@ Different models, precision and device; not a controlled accelerator speed ratio
 
 ## Scheduling
 One heavy lease per CPU node or GPU unless measured independent concurrency is safe; distinct seeds and job IDs, avoid duplicate work. Coordinate CPU load with GPU jobs on x299. Avoid repetitive benchmarks unless shape/scale/backend changes materially; profile actual bottlenecks before porting. Record wall times, backend, threads, dtype, model revision, seeds, and cold/warm state. CUDA native substrate experiments at larger N are a promising option, not a mandatory threshold. Keep run status/leases locally and summarize compactly in reports. No paid cloud, unattended permanent deployment or new hardware purchases implied.
+
+## SO-14 measured practical timings (2026-12-13, EXP-0012 `runs/so14_sealed`)
+- **M5 Pro Metal GPU (`MTLResourceStorageModeShared`, runtime shader compile via `newLibraryWithSource`, zero `xcrun metal` CLI required):**
+  - Track C2 `I30` Complex-Valued Field (`T=2,000` ticks):
+    - `N=1024`: Metal GPU `0.0766 s` (`110.2 GB/s`) vs M5 Pro CPU 1T `1.4392 s` (**`18.8x` speedup**) & CPU 4T `0.4822 s` (**`6.3x` speedup**); CPU↔Metal numerical parity `max_abs_diff = 2.98e-07` (`MTLMathModeSafe`).
+    - `N=4096` (`134.2 GB` traffic/run): Metal GPU **`0.688–0.693 s`** (**`193.9–195.2 GB/s`** sustained unified-memory bandwidth — ~65% of 300 GB/s peak!).
+- **Native C++20 CPU (`8` threads M5 Pro `clang++` vs `8` threads x299 `g++ 15.2`):**
+  - Track A W1 (`8` arms, `8` roots, `T=9,000` + stationary + forks): M5 Pro `1.08 s` vs x299 `4.56 s` (`4.22x`).
+  - Track A W2 (`7` arms, `8` roots, `T=9,000` + stationary + OOD): M5 Pro `1.41 s` vs x299 `4.87 s` (`3.45x`).
+  - Track C1 (`6` arms, `8` roots, `T=4,000`, 4 threads): M5 Pro `9.11 s` vs x299 `23.75 s` (`2.61x`).
+- **Operational Note (x299):** Login shell is `fish`; wrap bash syntax with `bash -lc "..."`. Local Python venv is `/mnt/work/sc13_venv/.venv/bin/python` with `HF_HOME=/mnt/work/cache/huggingface` (`local_files_only=True` avoids network latency). **Power/thermal caution (SO-14 observed):** Running simultaneous full-load dual-GPU `bf16` backward passes across RTX 3080 Ti + RTX 3060 triggered a hard reboot at ~10m (after reboot, `llama-server.service` auto-started and was stopped via `systemctl --user stop llama-server.service`). Sequential GPU backward-pass runs (`Qwen3-4B` `cuda:0` `402.1s`, `SmolLM2-1.7B` `cuda:1` `412.6s`) completed cleanly without issue. Prefer sequential scheduling for heavy dual-GPU training/backward workloads while keeping forward-only inference concurrent. Lenobox and Gamian were unreachable via SSH during SO-14.

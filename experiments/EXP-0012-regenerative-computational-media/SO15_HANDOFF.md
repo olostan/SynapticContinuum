@@ -1,0 +1,18 @@
+# EXP-0012 SO-15 Handoff — Highest-Leverage Unresolved Scientific Opportunities
+
+- **Provenance:** Derived from EXP-0012 SO-14 (`experiment/exp-0012-so14-temporal-validity`, 5 prospective-freeze $\to$ sealed-confirmation waves across Tracks A, B, and C, `12` compact sealed JSONs, adversarially audited).
+- **Seed Allocation Reserved for SO-15:** Disjoint from SO-14 (`1201xx..1205xx` sealed / `2201xx..2205xx` discovery); recommend `121xxx` (sealed) / `221xxx` (discovery).
+
+## 1. Plastic Phase-Multiplexed Complex Continuum on M5 Pro Metal GPU (`I30`)
+- **What SO-14 Established:** Runtime-compiled Metal GPU kernels on Apple M5 Pro sustained `194–195 GB/s` (`N=4096`), `18.8x` speedup vs 1T CPU, and `2.98e-7` CPU↔Metal parity, with `PHASE_COMPLEX` preserving 2 concurrent hypotheses across a 1.6× exogenous interrupter (`120°` 3-way multiplexing, `R_decoy=0.000`) where `RATE_CONTROL` suffered complete wipeout (`0.000`).
+- **Remaining Scientific Gap:** C2 used static outer-product weights `W` with zero learning or actions, and `OVERLAP_25PCT` exposed a Kuramoto phase-locking boundary (`|sin| = 0.113`).
+- **Next Smallest Discriminating Experiment:** Add **phase-gated complex STDP** (`ΔW_ij ~ z_i * conj(z_j)`) + inhibitory cross-phase decorrelation to test whether a plastic `I30` Metal substrate (a) overcomes the 25% hub-overlap phase-locking boundary, and (b) closes the `G2` causal loop where positive rate-coded `SC13` failed (`CH_S > CH_I` in C1).
+
+## 2. Autonomous Non-Oracle `A->B->A` Reinstatement & Local Sensory Grounding (`I29`, `I32`)
+- **What SO-14 Established:** Grounded epistemic caution (`I32`: `+9.93 NetH`, `2.43x` lower hazard cost, `2.26x` Piray & Daw V/N selectivity, OOD fast-shift parity with `BAYES_VOL_BANDIT`) and zero-saturation symmetric double-dissociation `u_unc` causal transplant (`max_l2_err = 0.000000`, `M2 -327t/-575t`).
+- **Remaining Scientific Gaps:** (a) Normative `BAYES_VOL_BANDIT` still led standard-regime `NetH` (`+1.27 vs -3.61`); (b) Era-A preservation (`EraA_G = +0.018`) was small and oracle-probed (`forced_ctx=0`), not measured as autonomous Era-A' reacquisition speed vs a brand-new novel site `D`; (c) `I32` used a global scalar norm `||w_sens_val||_2` rather than local per-assembly grounding, and `h_phys` branching used fixed magnitude thresholds.
+- **Next Smallest Discriminating Experiment:** Test **autonomous Era-A' reinstatement speed vs a novel Site `D`** (zero oracle `forced_ctx`), replace global `||w_sens_val||_2` with local per-assembly grounding in a multi-domain world, and investigate whether internal silent-phase reconsideration (replay of uncertain sites during silence) closes the remaining standard-regime gap to `BAYES_VOL_BANDIT`.
+
+## 3. Mid-Layer Cross-Attention / Q-Former & Discrete-Anchor Organ Interfaces (`I26`)
+- **What SO-14 Established:** Prospectively falsified few-shot cross-family `L0` `inputs_embeds` continuous ingress across both `Qwen3-4B` and `SmolLM2-1.7B` (`0.396/0.313` vs `ADAPTER_ONLY 0.406/0.375` & `STATIC_RETRIEVAL 0.521/0.396`), while quantitatively isolating the 4-rung causal degradation ladder (`0.667 -> 0.50–0.58 -> 0.33 -> 0.08–0.42`) and confirming single-exposure post-withdrawal retention (`0.667 vs 0.250`) and trust-slashing defeasibility (`0.05–0.09`).
+- **Next Smallest Discriminating Experiment:** Abandon naive L0 `inputs_embeds` projection; test either (a) **mid-layer cross-attention / Q-Former injection** into `L40–60%` (where representations are more semantic and less token-sharp than `L0`), or (b) **native-to-anchor-composition routing** with a fixed non-learned carrier template, strictly keeping the same `ADAPTER_ONLY`, `SCRAMBLED_LLM`, and `STATIC_RETRIEVAL` attribution matrix.
