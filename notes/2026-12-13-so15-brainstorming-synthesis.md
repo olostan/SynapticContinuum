@@ -13,3 +13,5 @@ Date: 2026-12-13. This is a durable cross-reference and agenda seed, not an assi
 
 
 - **Owner architectural clarification:** native perception exclusively through organ-produced activation patterns as normal interface, not raw camera images/video, audio or tokens; pretrained VL/vision/audio/language models handle modality-specific extraction. Organs may coexist, appear, disappear, be upgraded or replaced while native lifetime, memory and dynamics persist. Learned receptive adaptation is expected; automatic cross-model semantic alignment is open, not a prerequisite. See VISION.md and I26/I40 updates. No camera access or implementation mandate.
+
+- [Experiential anchor organ commissioning](../ideas/experiential-anchor-organ-commissioning.md): owner proposes reusable prepared known image/video/audio/text library to probe unfamiliar organs and fit adaptation layers; compare relative geometry and paired mappings, preserve native continuity and new sensory distinctions. Scientific vector only, not mandatory SO15 implementation.
