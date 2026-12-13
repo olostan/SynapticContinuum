@@ -1,0 +1,76 @@
+{
+  "experiment": "SO14_TRACK_A_W4_AUTONOMOUS_REINSTATEMENT",
+  "mode": "sealed", "host": "x299", "seed_start": 120817, "n_seeds": 8, "wall_sec": 3.080491,
+  "arm_summaries": [
+    {"arm": "SC14_W4_FULL", "finite_ok": 8, "net_homeo": 10.101700, "hazard_cost": -5.348174, "eraB_v1_eng": 0.329708, "eraA2_v2_eng": 0.764435, "eraA2_D_eng": 0.871622, "a2_v2_lat": 1265.625000, "a2_D_lat": 883.250000, "insp_S": 0.175225, "insp_N": 0.161689, "insp_V": 0.214071, "per_root": [
+      {"seed": 120817, "finite_ok": true, "net_homeo": 2.886443, "hazard_cost": -5.566057, "eraB_v1_eng": 0.909091, "eraA2_v2_eng": 0.000000, "eraA2_D_eng": 0.875000, "a2_v2_lat": 3792.000000, "a2_D_lat": 847.000000},
+      {"seed": 120818, "finite_ok": true, "net_homeo": 10.325611, "hazard_cost": -7.588368, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 370.000000, "a2_D_lat": 231.000000},
+      {"seed": 120819, "finite_ok": true, "net_homeo": 1.807501, "hazard_cost": -4.187500, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.833333, "eraA2_D_eng": 0.555556, "a2_v2_lat": 1022.000000, "a2_D_lat": 2473.000000},
+      {"seed": 120820, "finite_ok": true, "net_homeo": 15.955000, "hazard_cost": -5.687500, "eraB_v1_eng": 0.800000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 443.000000, "a2_D_lat": 125.000000},
+      {"seed": 120821, "finite_ok": true, "net_homeo": 20.092505, "hazard_cost": -5.000000, "eraB_v1_eng": 0.928571, "eraA2_v2_eng": 0.857143, "eraA2_D_eng": 1.000000, "a2_v2_lat": 577.000000, "a2_D_lat": 473.000000},
+      {"seed": 120822, "finite_ok": true, "net_homeo": 15.993059, "hazard_cost": -3.619443, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.800000, "eraA2_D_eng": 0.909091, "a2_v2_lat": 1337.000000, "a2_D_lat": 364.000000},
+      {"seed": 120823, "finite_ok": true, "net_homeo": 7.981837, "hazard_cost": -4.708164, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.750000, "eraA2_D_eng": 0.833333, "a2_v2_lat": 1418.000000, "a2_D_lat": 1809.000000},
+      {"seed": 120824, "finite_ok": true, "net_homeo": 5.771645, "hazard_cost": -6.428357, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.875000, "eraA2_D_eng": 0.800000, "a2_v2_lat": 1166.000000, "a2_D_lat": 744.000000}
+    ]},
+    {"arm": "SC14_W4_NO_RECON", "finite_ok": 8, "net_homeo": 9.846488, "hazard_cost": -7.316757, "eraB_v1_eng": 0.599053, "eraA2_v2_eng": 0.743831, "eraA2_D_eng": 0.884473, "a2_v2_lat": 1046.500000, "a2_D_lat": 690.500000, "insp_S": 0.181216, "insp_N": 0.185509, "insp_V": 0.257564, "per_root": [
+      {"seed": 120817, "finite_ok": true, "net_homeo": 4.553944, "hazard_cost": -4.753557, "eraB_v1_eng": 0.909091, "eraA2_v2_eng": 0.000000, "eraA2_D_eng": 0.818182, "a2_v2_lat": 3792.000000, "a2_D_lat": 1259.000000},
+      {"seed": 120818, "finite_ok": true, "net_homeo": -0.918742, "hazard_cost": -18.427189, "eraB_v1_eng": 0.200000, "eraA2_v2_eng": 0.600000, "eraA2_D_eng": 0.916667, "a2_v2_lat": 174.000000, "a2_D_lat": 379.000000},
+      {"seed": 120819, "finite_ok": true, "net_homeo": 1.255001, "hazard_cost": -4.187500, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.714286, "eraA2_D_eng": 0.642857, "a2_v2_lat": 1329.000000, "a2_D_lat": 1700.000000},
+      {"seed": 120820, "finite_ok": true, "net_homeo": 12.232502, "hazard_cost": -6.500000, "eraB_v1_eng": 0.750000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.875000, "a2_v2_lat": 367.000000, "a2_D_lat": 448.000000},
+      {"seed": 120821, "finite_ok": true, "net_homeo": 20.737505, "hazard_cost": -5.812500, "eraB_v1_eng": 0.933333, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.900000, "a2_v2_lat": 127.000000, "a2_D_lat": 646.000000},
+      {"seed": 120822, "finite_ok": true, "net_homeo": 12.273688, "hazard_cost": -4.768812, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.545455, "eraA2_D_eng": 1.000000, "a2_v2_lat": 1757.000000, "a2_D_lat": 222.000000},
+      {"seed": 120823, "finite_ok": true, "net_homeo": 20.274342, "hazard_cost": -6.333164, "eraB_v1_eng": 1.000000, "eraA2_v2_eng": 1.090909, "eraA2_D_eng": 0.923077, "a2_v2_lat": 201.000000, "a2_D_lat": 732.000000},
+      {"seed": 120824, "finite_ok": true, "net_homeo": 8.363667, "hazard_cost": -7.751335, "eraB_v1_eng": 1.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 625.000000, "a2_D_lat": 138.000000}
+    ]},
+    {"arm": "SC14_W4_NO_CTX_K1", "finite_ok": 8, "net_homeo": 9.846443, "hazard_cost": -5.554233, "eraB_v1_eng": 0.331283, "eraA2_v2_eng": 0.740625, "eraA2_D_eng": 0.879514, "a2_v2_lat": 1312.500000, "a2_D_lat": 800.750000, "insp_S": 0.182676, "insp_N": 0.156654, "insp_V": 0.223056, "per_root": [
+      {"seed": 120817, "finite_ok": true, "net_homeo": 2.886443, "hazard_cost": -5.566057, "eraB_v1_eng": 0.909091, "eraA2_v2_eng": 0.000000, "eraA2_D_eng": 0.875000, "a2_v2_lat": 3792.000000, "a2_D_lat": 847.000000},
+      {"seed": 120818, "finite_ok": true, "net_homeo": 12.346608, "hazard_cost": -5.543788, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 370.000000, "a2_D_lat": 231.000000},
+      {"seed": 120819, "finite_ok": true, "net_homeo": 1.807501, "hazard_cost": -4.187500, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.833333, "eraA2_D_eng": 0.555556, "a2_v2_lat": 1022.000000, "a2_D_lat": 2473.000000},
+      {"seed": 120820, "finite_ok": true, "net_homeo": 16.757504, "hazard_cost": -5.687500, "eraB_v1_eng": 0.800000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.888889, "a2_v2_lat": 452.000000, "a2_D_lat": 125.000000},
+      {"seed": 120821, "finite_ok": true, "net_homeo": 18.070004, "hazard_cost": -7.437500, "eraB_v1_eng": 0.941176, "eraA2_v2_eng": 0.750000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 943.000000, "a2_D_lat": 135.000000},
+      {"seed": 120822, "finite_ok": true, "net_homeo": 16.312502, "hazard_cost": -4.062500, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.800000, "eraA2_D_eng": 0.916667, "a2_v2_lat": 1337.000000, "a2_D_lat": 364.000000},
+      {"seed": 120823, "finite_ok": true, "net_homeo": 4.819336, "hazard_cost": -5.520664, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.666667, "eraA2_D_eng": 1.000000, "a2_v2_lat": 1418.000000, "a2_D_lat": 1487.000000},
+      {"seed": 120824, "finite_ok": true, "net_homeo": 5.771645, "hazard_cost": -6.428357, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.875000, "eraA2_D_eng": 0.800000, "a2_v2_lat": 1166.000000, "a2_D_lat": 744.000000}
+    ]},
+    {"arm": "SC14_W4_GLOB_GRD", "finite_ok": 8, "net_homeo": 7.735402, "hazard_cost": -4.558349, "eraB_v1_eng": 0.180208, "eraA2_v2_eng": 0.717310, "eraA2_D_eng": 0.771379, "a2_v2_lat": 1503.375000, "a2_D_lat": 1141.500000, "insp_S": 0.195692, "insp_N": 0.154627, "insp_V": 0.224685, "per_root": [
+      {"seed": 120817, "finite_ok": true, "net_homeo": -4.594998, "hazard_cost": -1.625000, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.000000, "eraA2_D_eng": 0.000000, "a2_v2_lat": 3792.000000, "a2_D_lat": 3792.000000},
+      {"seed": 120818, "finite_ok": true, "net_homeo": 12.281279, "hazard_cost": -7.518723, "eraB_v1_eng": 0.400000, "eraA2_v2_eng": 0.875000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 1781.000000, "a2_D_lat": 347.000000},
+      {"seed": 120819, "finite_ok": true, "net_homeo": 7.342067, "hazard_cost": -2.542935, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.923077, "eraA2_D_eng": 0.875000, "a2_v2_lat": 650.000000, "a2_D_lat": 516.000000},
+      {"seed": 120820, "finite_ok": true, "net_homeo": 7.872500, "hazard_cost": -3.250000, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.900000, "eraA2_D_eng": 0.750000, "a2_v2_lat": 798.000000, "a2_D_lat": 1291.000000},
+      {"seed": 120821, "finite_ok": true, "net_homeo": 13.699800, "hazard_cost": -5.682701, "eraB_v1_eng": 0.916667, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.857143, "a2_v2_lat": 165.000000, "a2_D_lat": 507.000000},
+      {"seed": 120822, "finite_ok": true, "net_homeo": 10.785598, "hazard_cost": -4.509404, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.555556, "eraA2_D_eng": 0.888889, "a2_v2_lat": 1640.000000, "a2_D_lat": 1346.000000},
+      {"seed": 120823, "finite_ok": true, "net_homeo": 6.667829, "hazard_cost": -4.909671, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.666667, "eraA2_D_eng": 0.900000, "a2_v2_lat": 2214.000000, "a2_D_lat": 869.000000},
+      {"seed": 120824, "finite_ok": true, "net_homeo": 7.829145, "hazard_cost": -6.428357, "eraB_v1_eng": 0.125000, "eraA2_v2_eng": 0.818182, "eraA2_D_eng": 0.900000, "a2_v2_lat": 987.000000, "a2_D_lat": 464.000000}
+    ]},
+    {"arm": "ORDINARY_FORGET", "finite_ok": 8, "net_homeo": -3.618052, "hazard_cost": -16.655416, "eraB_v1_eng": 0.114583, "eraA2_v2_eng": 0.734375, "eraA2_D_eng": 0.500000, "a2_v2_lat": 1202.625000, "a2_D_lat": 1882.000000, "insp_S": 0.000000, "insp_N": 0.000000, "insp_V": 0.000000, "per_root": [
+      {"seed": 120817, "finite_ok": true, "net_homeo": -19.837498, "hazard_cost": -24.375000, "eraB_v1_eng": 0.916667, "eraA2_v2_eng": 0.000000, "eraA2_D_eng": 0.000000, "a2_v2_lat": 3792.000000, "a2_D_lat": 3792.000000},
+      {"seed": 120818, "finite_ok": true, "net_homeo": -1.684959, "hazard_cost": -15.517463, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.000000, "a2_v2_lat": 392.000000, "a2_D_lat": 3782.000000},
+      {"seed": 120819, "finite_ok": true, "net_homeo": -14.099997, "hazard_cost": -21.125000, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.875000, "eraA2_D_eng": 0.000000, "a2_v2_lat": 728.000000, "a2_D_lat": 3731.000000},
+      {"seed": 120820, "finite_ok": true, "net_homeo": 14.792504, "hazard_cost": -7.312500, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 702.000000, "a2_D_lat": 42.000000},
+      {"seed": 120821, "finite_ok": true, "net_homeo": -13.706975, "hazard_cost": -31.600866, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 269.000000, "a2_D_lat": 70.000000},
+      {"seed": 120822, "finite_ok": true, "net_homeo": 5.640003, "hazard_cost": -16.250000, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 449.000000, "a2_D_lat": 198.000000},
+      {"seed": 120823, "finite_ok": true, "net_homeo": 13.007504, "hazard_cost": -5.687500, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 37.000000, "a2_D_lat": 189.000000},
+      {"seed": 120824, "finite_ok": true, "net_homeo": -13.054998, "hazard_cost": -11.375000, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.000000, "eraA2_D_eng": 0.000000, "a2_v2_lat": 3252.000000, "a2_D_lat": 3252.000000}
+    ]},
+    {"arm": "FIXED_AGE_TIMER", "finite_ok": 8, "net_homeo": 3.846336, "hazard_cost": -5.874663, "eraB_v1_eng": 0.476366, "eraA2_v2_eng": 0.885417, "eraA2_D_eng": 0.813740, "a2_v2_lat": 690.250000, "a2_D_lat": 1050.125000, "insp_S": 0.959668, "insp_N": 0.826406, "insp_V": 0.688513, "per_root": [
+      {"seed": 120817, "finite_ok": true, "net_homeo": -12.781546, "hazard_cost": -3.506536, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.000000, "eraA2_D_eng": 0.857143, "a2_v2_lat": 3792.000000, "a2_D_lat": 1002.000000},
+      {"seed": 120818, "finite_ok": true, "net_homeo": -7.130738, "hazard_cost": -6.134377, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.000000, "a2_v2_lat": 99.000000, "a2_D_lat": 3782.000000},
+      {"seed": 120819, "finite_ok": true, "net_homeo": 2.499038, "hazard_cost": -4.805960, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.888889, "a2_v2_lat": 96.000000, "a2_D_lat": 1045.000000},
+      {"seed": 120820, "finite_ok": true, "net_homeo": 15.682499, "hazard_cost": -7.312500, "eraB_v1_eng": 1.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 121.000000, "a2_D_lat": 390.000000},
+      {"seed": 120821, "finite_ok": true, "net_homeo": 5.933554, "hazard_cost": -8.458306, "eraB_v1_eng": 0.882353, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.888889, "a2_v2_lat": 290.000000, "a2_D_lat": 762.000000},
+      {"seed": 120822, "finite_ok": true, "net_homeo": 5.997503, "hazard_cost": -3.250000, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 631.000000, "a2_D_lat": 301.000000},
+      {"seed": 120823, "finite_ok": true, "net_homeo": 9.255703, "hazard_cost": -6.276802, "eraB_v1_eng": 1.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.875000, "a2_v2_lat": 283.000000, "a2_D_lat": 764.000000},
+      {"seed": 120824, "finite_ok": true, "net_homeo": 11.314679, "hazard_cost": -7.252821, "eraB_v1_eng": 0.928571, "eraA2_v2_eng": 1.083333, "eraA2_D_eng": 1.000000, "a2_v2_lat": 210.000000, "a2_D_lat": 355.000000}
+    ]},
+    {"arm": "BAYES_VOL_BANDIT", "finite_ok": 8, "net_homeo": 3.074757, "hazard_cost": -6.156689, "eraB_v1_eng": 0.309353, "eraA2_v2_eng": 0.715104, "eraA2_D_eng": 0.546530, "a2_v2_lat": 1374.625000, "a2_D_lat": 1620.750000, "insp_S": 0.181277, "insp_N": 0.221277, "insp_V": 0.179891, "per_root": [
+      {"seed": 120817, "finite_ok": true, "net_homeo": 10.351138, "hazard_cost": -6.011364, "eraB_v1_eng": 0.800000, "eraA2_v2_eng": 0.500000, "eraA2_D_eng": 1.000000, "a2_v2_lat": 2336.000000, "a2_D_lat": 257.000000},
+      {"seed": 120818, "finite_ok": true, "net_homeo": 8.463886, "hazard_cost": -5.326117, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.888889, "a2_v2_lat": 400.000000, "a2_D_lat": 50.000000},
+      {"seed": 120819, "finite_ok": true, "net_homeo": 4.796070, "hazard_cost": -4.536432, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 1.000000, "eraA2_D_eng": 0.928571, "a2_v2_lat": 232.000000, "a2_D_lat": 836.000000},
+      {"seed": 120820, "finite_ok": true, "net_homeo": 2.647504, "hazard_cost": -8.250000, "eraB_v1_eng": 0.636364, "eraA2_v2_eng": 0.833333, "eraA2_D_eng": 0.000000, "a2_v2_lat": 1185.000000, "a2_D_lat": 3322.000000},
+      {"seed": 120821, "finite_ok": true, "net_homeo": -5.646529, "hazard_cost": -3.971531, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.200000, "eraA2_D_eng": 0.666667, "a2_v2_lat": 2607.000000, "a2_D_lat": 1179.000000},
+      {"seed": 120822, "finite_ok": true, "net_homeo": 9.244615, "hazard_cost": -6.990853, "eraB_v1_eng": 0.500000, "eraA2_v2_eng": 0.812500, "eraA2_D_eng": 0.615385, "a2_v2_lat": 747.000000, "a2_D_lat": 1427.000000},
+      {"seed": 120823, "finite_ok": true, "net_homeo": -4.667074, "hazard_cost": -6.398155, "eraB_v1_eng": 0.000000, "eraA2_v2_eng": 0.500000, "eraA2_D_eng": 0.272727, "a2_v2_lat": 2113.000000, "a2_D_lat": 2643.000000},
+      {"seed": 120824, "finite_ok": true, "net_homeo": -0.591551, "hazard_cost": -7.769056, "eraB_v1_eng": 0.538462, "eraA2_v2_eng": 0.875000, "eraA2_D_eng": 0.000000, "a2_v2_lat": 1377.000000, "a2_D_lat": 3252.000000}
+    ]}
+  ]
+}

@@ -31,3 +31,25 @@ Different models, precision and device; not a controlled accelerator speed ratio
 
 ## Scheduling
 One heavy lease per CPU node or GPU unless measured independent concurrency is safe; distinct seeds and job IDs, avoid duplicate work. Coordinate CPU load with GPU jobs on x299. Avoid repetitive benchmarks unless shape/scale/backend changes materially; profile actual bottlenecks before porting. Record wall times, backend, threads, dtype, model revision, seeds, and cold/warm state. CUDA native substrate experiments at larger N are a promising option, not a mandatory threshold. Keep run status/leases locally and summarize compactly in reports. No paid cloud, unattended permanent deployment or new hardware purchases implied.
+
+## SO-14 measured practical timings (2026-12-13, EXP-0012 `runs/so14_sealed`)
+- **M5 Pro Metal GPU (`MTLResourceStorageModeShared`, runtime shader compile via `newLibraryWithSource`, zero `xcrun metal` CLI required; note GB/s figures are effective bandwidth from estimated bytes/time, not measured physical DRAM bandwidth):**
+  - Track C2 `I30` Complex-Valued Field (`T=2,000` ticks): `N=1024` `0.0766 s` (`110.2 GB/s` effective, `18.8x` vs 1T CPU, parity `2.98e-07`); `N=4096` `0.688–0.693 s` (`193.9–195.2 GB/s` effective).
+  - Track C3A `I30` Plastic Complex STDP (`N=1024..2048`): `0.127 s` (`N=1024`, `430.7 GB/s` effective, `17.8x` vs 4T CPU, parity `2.32e-06`) / `0.566 s` (`N=2048`, `387.4 GB/s` effective).
+  - Track C4 `I33` Dual-Component Complex STDP + Multi-Region CTC (`N=1024..2048`): `322–415 GB/s` effective, CPU↔Metal parity `2.98e-08`.
+  - Track C5 `I30`/`I33` `M=2..4` Shared-Hub Capacity Boundary & 3-Way CTC (`N=2048..4096`, 512 MB Metal buffers): `315–384 GB/s` effective (`n=8` sealed total `7m01s`).
+  - Track C6 `I36` Higher-Dimensional Phase Manifolds (`S^3` Quaternions & `T^2` Dual-Band, `N=2048`, `float4`/neuron, `4 B/synapse` = `8x` less selected synaptic storage than `S^1 K=2`): `445–466 GB/s` effective (`11.5x` faster wall time than `S^1 K=2`, CPU↔Metal parity `5.96e-08`, `n=8` sealed total `4m39s`).
+- **Native C++20 CPU (`8` threads M5 Pro `clang++` vs `8` threads Lenobox / x299 `g++`):**
+  - Track A W1 (`8` arms, `8` roots, `T=9,000`): M5 Pro `1.08 s` vs x299 `4.56 s` (`4.22x`).
+  - Track A W2 (`7` arms, `8` roots, `T=9,000`): M5 Pro `1.41 s` vs x299 `4.87 s` (`3.45x`).
+  - Track A W4 (`7` arms, `8` roots, `T=10,000`): M5 Pro `0.86 s` vs Lenobox `2.30 s` (`2.67x`) vs x299 `3.08 s` (`3.58x`).
+  - Track A W5 (`4` arms, `8` roots, `T=9,000`): M5 Pro `1.44 s` vs Lenobox `3.90 s` (`2.71x`) vs x299 `4.17 s` (`2.90x`).
+  - Track A W6 (`5` arms, `16` roots, `T=6,000`): Lenobox `4.98 s`.
+  - Track C1 (`6` arms, `8` roots, `T=4,000`, 4t): M5 Pro `9.11 s` vs x299 `23.75 s` (`2.61x`).
+  - Track C7 (`4` arms, `16` roots, `T=4,000`): Lenobox `12 s`.
+  - Track D (`12` sep-CMA-ES runs × `2,080` evals + `168` zero-shot runs up to `N=1024`): M5 Pro CPU 8t `4m33s`.
+- **x299 Dual-GPU PyTorch/CUDA `bf16` (`cuda:0` RTX 3080 Ti + `cuda:1` RTX 3060, concurrent post-PSU-fix):**
+  - Track B W3 (Oracle Info-Loss Decomposition, `Qwen3-4B` + `SmolLM2-1.7B` concurrent): `< 1 min`.
+  - Track B W4 (`M=2` Multi-Slot Backprop Discovery, `n=4` concurrent): `544.0 s` (`cuda:0`) / `611.0 s` (`cuda:1`), total `10m15s` with zero observed PSU/thermal faults under this workload.
+  - Track B W5 & W6 (Unsupervised Anchor Ridge Dual-Solution Discovery, `n=4` concurrent): `3m54s` (W5) / `4m35s` (W6).
+- **Operational Note (x299 & Fleet):** Login shell is `fish`; wrap bash syntax with `bash -lc "..."`. Local Python venv is `/mnt/work/sc13_venv/.venv/bin/python` with `HF_HOME=/mnt/work/cache/huggingface` (`local_files_only=True`). Early in SO-14 Track B W1, simultaneous full-load dual-GPU `bf16` backward passes tripped a power-supply reboot (`llama-server.service` auto-started on reboot and was stopped via `systemctl --user stop llama-server.service`). **Update (2026-12-13 13:15 PST):** Owner inspected and fixed the x299 power supply; subsequent concurrent dual-GPU runs (Track B W3–W6) completed without faults (observed stability under reported workloads, not a permanent hardware guarantee). Lenobox (12c, 29 GiB RAM) was restored mid-campaign and used for multi-host sealed confirmations; Gamian (`192.168.86.53:2222`) remained unreachable via SSH.

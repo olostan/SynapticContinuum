@@ -1,0 +1,13 @@
+{
+  "experiment": "SO14_TRACK_A_W2_REINSTATEMENT",
+  "mode": "sealed", "host": "m5pro", "seed_start": 120401, "n_seeds": 8, "wall_sec": 1.411911,
+  "arm_summaries": [
+    {"arm": "SC14_W2_UNIFIED", "net_homeo": -3.792930, "hazard_cost": -6.492069, "eraB_v1_eng": 0.267045, "eraB_v1_insp_first": 0.250000, "eraA2_v1_avoid": 0.880208, "eraA2_v2_eng": 0.152778, "insp_S": 0.173537, "insp_N": 0.144401, "insp_V": 0.322686, "stat_fa_insp": 0.121913, "stat_fa_eng": 0.024127, "eraA_preserved_gap": 0.019194, "ood_fast_netH": -2.980394},
+    {"arm": "SC14_W2_NO_CTX_K1", "net_homeo": -2.928729, "hazard_cost": -5.990607, "eraB_v1_eng": 0.235294, "eraB_v1_insp_first": 0.500000, "eraA2_v1_avoid": 0.841667, "eraA2_v2_eng": 0.000000, "insp_S": 0.093531, "insp_N": 0.127487, "insp_V": 0.240194, "stat_fa_insp": 0.136471, "stat_fa_eng": 0.023942, "eraA_preserved_gap": -0.003587, "ood_fast_netH": -3.129371},
+    {"arm": "SC14_W2_NO_SIGN", "net_homeo": -3.012413, "hazard_cost": -6.124872, "eraB_v1_eng": 0.281250, "eraB_v1_insp_first": 0.375000, "eraA2_v1_avoid": 0.941964, "eraA2_v2_eng": 0.250000, "insp_S": 0.148246, "insp_N": 0.120873, "insp_V": 0.276125, "stat_fa_insp": 0.136577, "stat_fa_eng": 0.027382, "eraA_preserved_gap": 0.015093, "ood_fast_netH": -4.325418},
+    {"arm": "SC14_W2_NO_CAUT", "net_homeo": -13.046228, "hazard_cost": -19.448044, "eraB_v1_eng": 0.500000, "eraB_v1_insp_first": 0.375000, "eraA2_v1_avoid": 0.656723, "eraA2_v2_eng": 0.766667, "insp_S": 0.331817, "insp_N": 0.396548, "insp_V": 0.509536, "stat_fa_insp": 0.203182, "stat_fa_eng": 0.118803, "eraA_preserved_gap": -0.014070, "ood_fast_netH": -9.980904},
+    {"arm": "ORDINARY_FORGET", "net_homeo": -18.523276, "hazard_cost": -28.080649, "eraB_v1_eng": 0.500000, "eraB_v1_insp_first": 0.000000, "eraA2_v1_avoid": 0.608064, "eraA2_v2_eng": 0.625000, "insp_S": 0.000000, "insp_N": 0.000000, "insp_V": 0.000000, "stat_fa_insp": 0.000000, "stat_fa_eng": 0.278700, "eraA_preserved_gap": -0.036630, "ood_fast_netH": -12.825369},
+    {"arm": "FIXED_AGE_TIMER", "net_homeo": -18.682755, "hazard_cost": -2.204950, "eraB_v1_eng": 0.000000, "eraB_v1_insp_first": 0.250000, "eraA2_v1_avoid": 1.000000, "eraA2_v2_eng": 0.055556, "insp_S": 0.475980, "insp_N": 0.472591, "insp_V": 0.349537, "stat_fa_insp": 0.368524, "stat_fa_eng": 0.011310, "eraA_preserved_gap": 0.008780, "ood_fast_netH": -12.630936},
+    {"arm": "BAYES_VOL_BANDIT", "net_homeo": 0.547339, "hazard_cost": -6.489737, "eraB_v1_eng": 0.548446, "eraB_v1_insp_first": 0.625000, "eraA2_v1_avoid": 0.838095, "eraA2_v2_eng": 0.670139, "insp_S": 0.174365, "insp_N": 0.150046, "insp_V": 0.190903, "stat_fa_insp": 0.199672, "stat_fa_eng": 0.020591, "eraA_preserved_gap": 0.000000, "ood_fast_netH": -3.521996}
+  ]
+}
