@@ -53,3 +53,13 @@ One heavy lease per CPU node or GPU unless measured independent concurrency is s
   - Track B W4 (`M=2` Multi-Slot Backprop Discovery, `n=4` concurrent): `544.0 s` (`cuda:0`) / `611.0 s` (`cuda:1`), total `10m15s` with zero observed PSU/thermal faults under this workload.
   - Track B W5 & W6 (Unsupervised Anchor Ridge Dual-Solution Discovery, `n=4` concurrent): `3m54s` (W5) / `4m35s` (W6).
 - **Operational Note (x299 & Fleet):** Login shell is `fish`; wrap bash syntax with `bash -lc "..."`. Local Python venv is `/mnt/work/sc13_venv/.venv/bin/python` with `HF_HOME=/mnt/work/cache/huggingface` (`local_files_only=True`). Early in SO-14 Track B W1, simultaneous full-load dual-GPU `bf16` backward passes tripped a power-supply reboot (`llama-server.service` auto-started on reboot and was stopped via `systemctl --user stop llama-server.service`). **Update (2026-12-13 13:15 PST):** Owner inspected and fixed the x299 power supply; subsequent concurrent dual-GPU runs (Track B W3–W6) completed without faults (observed stability under reported workloads, not a permanent hardware guarantee). Lenobox (12c, 29 GiB RAM) was restored mid-campaign and used for multi-host sealed confirmations; Gamian (`192.168.86.53:2222`) remained unreachable via SSH.
+
+## SO-15 measured practical timings (2026-12-13, EXP-0012 `runs/so15_sealed`)
+- **M5 Pro MPS & Metal GPU:**
+  - Real `Imagenette2-160` vision-organ extraction (`MPS`): `ResNet18` + `MobileNetV3-Large` (`1,200` photos) `4.05 s`; `DINOv2-ViT-S/14` + `ResNet18` + `ViT-B/16` (`1,700` photos) `21.66 s`.
+  - Track 3A Metal GPU (`S^3 × K=2` & `T^2 × K=2`, `N=512, M=4`): `~90.6–92.6 ms/root` (`n=16` sealed `< 8 s`).
+- **x299 Concurrent Dual-GPU `bf16` (`cuda:0` RTX 3080 Ti + `cuda:1` RTX 3060, zero faults):**
+  - Track 2 (`320` live forward passes/model): `Qwen3-4B` `13.80 s` (`cuda:0`) concurrently with `SmolLM2-1.7B` `8.65 s` (`cuda:1`).
+  - Wave 2B True Patchscopes (`10,304` live batched forward passes/model): `Qwen3-4B` `72.9 s` (`cuda:0`) concurrently with `SmolLM2-1.7B` `74.2 s` (`cuda:1`).
+- **Lenobox (`12c`, `g++ -O3 -std=c++20`):**
+  - Track 1A (`12` arms × `16` roots), Track 3B (`4` arms × `16` roots), and Wave 2D-1 (`5` arms × `3` regimes × `16` roots vs `BOCPD`): `< 2 s` each.

@@ -1,0 +1,21 @@
+# EXP-0012 SO-15 — Reproducibility & Provenance Manifest
+
+- **Branch:** `experiment/exp-0012-so15-grounded-developmental-intelligence`
+- **Base `main` SHA:** `6aac506` (merged owner clarification `f1fbb5d`)
+- **Dataset Recipe:** `configs/datasets/imagenette2_160_recipe.json` (`imagenette2-160.tgz`, SHA-256 `64d0c4859f35a461889e0147755a999a48b49bf38a7e0f9bd27003f10db02fe5`, extracted outside Git to `/tmp/sc15_data/imagenette2-160`).
+
+## Sealed Experiments & Exact Commands
+
+| Suite | Prospective Freeze | Sealed JSON (`n=16`) | Host / Command |
+|---|---|---|---|
+| **Track 1A** | `f17c991` (`SO15_PROSPECTIVE_SPEC_1A.md`) | `runs/so15_sealed/track1a_epistemic_saccades_i42_lenobox.json` | Lenobox: `g++ -O3 -std=c++20 -pthread src/so15_track1a_epistemic_saccades_i42.cpp -o /tmp/so15_track1a && /tmp/so15_track1a --roots 16 --seed-base 122101 --json runs/so15_sealed/track1a_epistemic_saccades_i42_lenobox.json` |
+| **Track 1B** | `9e9e250` (`SO15_PROSPECTIVE_SPEC_1B.md`) | `runs/so15_sealed/track1b_replaceable_vision_organs_m5pro.json` | M5 Pro: `python3 src/so15_track1b_replaceable_vision_organs.py --roots 16 --seed-base 122201 --json runs/so15_sealed/track1b_replaceable_vision_organs_m5pro.json` |
+| **Track 2** | `955bb08` (`SO15_PROSPECTIVE_SPEC_2.md`) | `runs/so15_sealed/track2_live_llm_qwen3_4b_x299.json` & `track2_live_llm_smollm2_1p7b_x299.json` | x299 dual-GPU (`HF_HOME=/mnt/work/cache/huggingface`): concurrent `--model Qwen/Qwen3-4B --device cuda:0` and `--model HuggingFaceTB/SmolLM2-1.7B-Instruct --device cuda:1` with `--roots 16 --seed-base 122301` |
+| **Track 3A** | `955bb08` (`SO15_PROSPECTIVE_SPEC_3A.md`) | `runs/so15_sealed/track3a_hybrid_s3_k2_metal_m5pro.json` | M5 Pro Metal: `clang++ -O3 -std=c++20 -fobjc-arc -framework Metal -framework Foundation -pthread src/so15_track3a_hybrid_s3_k2_metal.mm -o /tmp/so15_track3a_metal && /tmp/so15_track3a_metal --roots 16 --seed-base 122401 --json runs/so15_sealed/track3a_hybrid_s3_k2_metal_m5pro.json` |
+| **Track 3B** | `517389e` (`SO15_PROSPECTIVE_SPEC_3B.md`) | `runs/so15_sealed/track3b_embodied_ctc_mediation_lenobox.json` | Lenobox: `g++ -O3 -std=c++20 -pthread src/so15_track3b_embodied_ctc_mediation.cpp -o /tmp/so15_track3b && /tmp/so15_track3b --roots 16 --seed-base 122451 --json runs/so15_sealed/track3b_embodied_ctc_mediation_lenobox.json` |
+| **Track 4** | `35a2aa9` (`SO15_PROSPECTIVE_SPEC_4.md`) | `runs/so15_sealed/track4_zero_clock_latent_cause_m5pro.json` | M5 Pro: `clang++ -O3 -std=c++20 -pthread src/so15_track4_zero_clock_latent_cause.cpp -o /tmp/so15_track4 && /tmp/so15_track4 --roots 16 --seed-base 122501 --json runs/so15_sealed/track4_zero_clock_latent_cause_m5pro.json` |
+| **Wave 2A** | `ec7e808` (`SO15_PROSPECTIVE_SPEC_W2A.md`) | `runs/so15_sealed/wave2a_noncotrained_organ_swap_m5pro.json` | M5 Pro: `python3 src/so15_wave2a_noncotrained_organ_swap.py --roots 16 --seed-base 122601 --json runs/so15_sealed/wave2a_noncotrained_organ_swap_m5pro.json` |
+| **Wave 2B** | `f578757` (`SO15_PROSPECTIVE_SPEC_W2B.md`) | `runs/so15_sealed/wave2b_patchscopes_qwen3_4b_x299.json` & `wave2b_patchscopes_smollm2_1p7b_x299.json` | x299 dual-GPU (`HF_HOME=/mnt/work/cache/huggingface`): concurrent `Qwen/Qwen3-4B` (`cuda:0`) & `SmolLM2-1.7B-Instruct` (`cuda:1`), `--organ dino --layer-frac 0.25 --roots 16 --seed-base 122701` |
+| **Wave 2C** | `8272c79` (`SO15_PROSPECTIVE_SPEC_W2C.md`) | `runs/so15_sealed/wave2c_persistent_endogenous_life_m5pro.json` | M5 Pro: `python3 src/so15_wave2c_persistent_endogenous_life.py --roots 16 --seed-base 122801 --json runs/so15_sealed/wave2c_persistent_endogenous_life_m5pro.json` |
+| **Wave 2D-1** | `8272c79` (`SO15_PROSPECTIVE_SPEC_W2D1.md`) | `runs/so15_sealed/wave2d1_i42_i44_vs_bocpd_lenobox.json` | Lenobox: `g++ -O3 -std=c++20 -pthread src/so15_wave2d_slotfree_i42_vs_bocpd.cpp -o /tmp/so15_wave2d_bocpd && /tmp/so15_wave2d_bocpd --roots 16 --seed-base 122901 --json runs/so15_sealed/wave2d1_i42_i44_vs_bocpd_lenobox.json` |
+| **Wave 2E** | `f16a301` (`SO15_PROSPECTIVE_SPEC_W2E.md`) | `runs/so15_sealed/wave2e_patchscopes_scaling_qwen3_4b_x299.json` & `wave2e_patchscopes_scaling_smollm2_1p7b_x299.json` | M5 Pro `--extract-only` (CIFAR-100 SHA-256 `85cd44d0...`), then x299 dual-GPU concurrent `Qwen/Qwen3-4B` (`cuda:0`) & `SmolLM2-1.7B-Instruct` (`cuda:1`), `--roots 8 --seed-base 122951` |

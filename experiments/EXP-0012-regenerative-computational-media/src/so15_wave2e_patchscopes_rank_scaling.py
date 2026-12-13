@@ -22,8 +22,6 @@ import ssl
 import time
 import numpy as np
 import torch
-import torchvision.transforms as T
-from PIL import Image
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 # CIFAR-100 coarse superclasses (20 superclasses -> clean ground-truth physical properties!)
@@ -51,6 +49,8 @@ def extract_cifar100_dinov2(cifar_dir: str, out_npz: str, imgs_per_class: int = 
     if os.path.exists(out_npz):
         return
     import certifi
+    import torchvision.transforms as T
+    from PIL import Image
     ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=certifi.where())
     device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
     print(f"[Wave 2E] Extracting DINOv2-ViT-S/14 on CIFAR-100 ({imgs_per_class}/cls) on {device}...")
