@@ -1,0 +1,14 @@
+{
+  "experiment": "SO14_TRACK_A_W1_SEPARATE_OS_PROCESS_CKPT_AUDIT",
+  "freeze_sha": "37c56fec406c59b8982a349d8810d6a75fdddd9f",
+  "hash_scope": "FULL_JOINT_FNV1A_64 (ALL SC14TemporalOrganism fields + ALL TemporalMicrocosmWorld fields + BOTH Rng64 states + pending last_tick_action; ZERO omitted fields)",
+  "t_mid": 4500,
+  "ticks": 9000,
+  "verdict": "4/4 BIT_EXACT_MATCH",
+  "runs": [
+    {"host": "m5pro", "seed": 120201, "saved_hash_t4500": "9094f41ba8d60b02", "resumed_hash_t9000": "3c3680fbc815fe5e", "uninterrupted_hash_t9000": "3c3680fbc815fe5e", "eng": 15, "insp": 15, "match": true},
+    {"host": "m5pro", "seed": 120202, "saved_hash_t4500": "d520b86bf334aebc", "resumed_hash_t9000": "356b5ecf5a4e82dc", "uninterrupted_hash_t9000": "356b5ecf5a4e82dc", "eng": 48, "insp": 10, "match": true},
+    {"host": "x299",  "seed": 120209, "saved_hash_t4500": "41f5f7ee83163613", "resumed_hash_t9000": "491b43b6032d618b", "uninterrupted_hash_t9000": "491b43b6032d618b", "eng": 136, "insp": 89, "match": true},
+    {"host": "x299",  "seed": 120210, "saved_hash_t4500": "cde51199ca87a771", "resumed_hash_t9000": "2ecee00808b11e54", "uninterrupted_hash_t9000": "2ecee00808b11e54", "eng": 30, "insp": 10, "match": true}
+  ]
+}
