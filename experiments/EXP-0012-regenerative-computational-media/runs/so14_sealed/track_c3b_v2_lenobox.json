@@ -1,0 +1,9 @@
+{
+  "track": "SO14_C3B_V2_LOOP",
+  "seed_start": 120909,
+  "n_seeds": 8,
+  "arms": [
+    {"organism":"PHASE_COMPLEX_V2","n_fork":8,"maxWR":0.037407,"maxShamErr":0.000000,"cInt":0.182451,"cPost":0.395406,"RES":0.212955,"RSp":0.285724,"CH_I":0.375000,"CH_S":0.625000,"WO_I":0.015485,"WO_S":0.015957,"WHO_I":0.010956,"WHO_S":0.011519,"BvH":0.078274,"QT":0.700281},
+    {"organism":"RATE_CODED_V2","n_fork":8,"maxWR":0.020701,"maxShamErr":0.000000,"cInt":0.287241,"cPost":0.231014,"RES":-0.056227,"RSp":0.031906,"CH_I":0.375000,"CH_S":0.375000,"WO_I":0.000504,"WO_S":0.003400,"WHO_I":0.000362,"WHO_S":0.005595,"BvH":-0.127665,"QT":0.921125}
+  ]
+}
