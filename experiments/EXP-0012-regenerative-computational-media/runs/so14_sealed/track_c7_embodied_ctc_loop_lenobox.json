@@ -1,0 +1,12 @@
+{
+  "track": "SO14_C7_EMBODIED_CTC_LOOP",
+  "seed_start": 121401,
+  "n_seeds": 16,
+  "ticks": 4000,
+  "arms": [
+    {"organism":"CTC_COMPLEX_PHASE","finite_ok":true,"n_fork":16,"maxWR":0.011356,"norm_err_max":4.753980e-09,"delta_l2_err_max":0.000000e+00,"cInt":0.184456,"cPost":0.403856,"RES":0.219400,"RSp":0.297410,"CH_I":0.687500,"CH_S":0.000000,"WO_I":0.007956,"WO_S":0.001136,"WHO_I":0.002599,"WHO_S":0.000161,"BvH":-0.026100,"QT":0.853094},
+    {"organism":"CTC_BLIND_UNITARY_SHAM","finite_ok":true,"n_fork":16,"maxWR":0.011356,"norm_err_max":4.753980e-09,"delta_l2_err_max":0.000000e+00,"cInt":0.184456,"cPost":0.403856,"RES":0.219400,"RSp":0.297410,"CH_I":0.562500,"CH_S":0.125000,"WO_I":0.006373,"WO_S":0.003680,"WHO_I":0.001737,"WHO_S":0.001081,"BvH":-0.026100,"QT":0.853094},
+    {"organism":"RATE_CODED_CTRL","finite_ok":true,"n_fork":16,"maxWR":0.022502,"norm_err_max":7.763311e-09,"delta_l2_err_max":0.000000e+00,"cInt":0.288142,"cPost":0.225636,"RES":-0.062506,"RSp":0.029301,"CH_I":0.062500,"CH_S":0.187500,"WO_I":0.000196,"WO_S":0.001801,"WHO_I":0.000148,"WHO_S":0.004861,"BvH":0.138699,"QT":0.932391},
+    {"organism":"CTC_PHASE_BLIND_CTRL","finite_ok":true,"n_fork":16,"maxWR":0.044681,"norm_err_max":3.262128e-09,"delta_l2_err_max":0.000000e+00,"cInt":0.192990,"cPost":0.374234,"RES":0.181244,"RSp":0.254328,"CH_I":0.000000,"CH_S":0.000000,"WO_I":0.004470,"WO_S":0.000690,"WHO_I":0.002998,"WHO_S":0.000287,"BvH":0.507589,"QT":0.780187}
+  ]
+}
