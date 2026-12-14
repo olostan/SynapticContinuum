@@ -18,3 +18,7 @@ Cycle consistency alone permits collapse, private codes, semantic drift, output 
 
 ## Connection to SO17
 Preliminary owner-relayed report (not independently verified): Track 1B fixed bridge low exact fidelity, synthetic transparent readout strong, hallucination on sham latents and planned factorized interface/Organ C comparison; Track 1A native expressive learning promising but compositionality and fairness caveats remain. If v2 results naturally expose a developmental interface bottleneck, consider a cheap discriminating prototype using existing packets, matched histories and independent grounded consequences; do not interrupt longitudinal runs or modify frozen protocols. Synthetic packet reconstruction alone is not meaningful communication. Longer developmental trajectories only if promising, delegate to Hydrogen by default, respect SO17 deadline/quota. Otherwise defer with rationale and carry to SO18. Generalize later to associative, sensory and motor organ use if evidence supports it. No private media access or physical actuation authorized.
+
+
+## Owner temporal memory priority (2026-12-13)
+See [activation-carried predictive history and temporal attention organs](activation-carried-predictive-history.md). Learn to condition organ attention using accumulated native trajectory context, not only local instantaneous activations. Distinguish native prediction/consolidation from adapter fidelity; preserve checkpointed history and compare matched snapshot/shuffled histories.
