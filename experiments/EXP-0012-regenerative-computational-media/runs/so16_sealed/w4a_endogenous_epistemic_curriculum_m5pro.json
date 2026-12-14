@@ -1,0 +1,1033 @@
+{
+  "suite": "SO16_W4A_ENDOGENOUS_EPISTEMIC_CURRICULUM",
+  "roots": 16,
+  "seed_base": 125201,
+  "cache_path": "/tmp/sc16_data/cifar100_3organs.npz",
+  "cache_sha256": "75a86c44f75f73b324715a6ef0fc09cdcbeb602abd49fa7b412a32fa9295a861",
+  "elapsed_s": 0.84,
+  "hypotheses": {
+    "H_W4A_1": true,
+    "H_W4A_2": false,
+    "H_W4A_3": true
+  },
+  "summary": {
+    "ENDOGENOUS_LP_CURRICULUM": {
+      "acc_d0_easy": {
+        "mean": 0.9867187500000001,
+        "sd": 0.016751088273104328
+      },
+      "acc_d1_rich": {
+        "mean": 0.7346874999999999,
+        "sd": 0.06866509909213947
+      },
+      "acc_d3_unlock": {
+        "mean": 0.59,
+        "sd": 0.07767453465154028
+      },
+      "mean_learnable_acc": {
+        "mean": 0.77046875,
+        "sd": 0.024922042805367965
+      },
+      "noisy_tv_frac": {
+        "mean": 0.11841517857142858,
+        "sd": 0.020263136643487677
+      },
+      "d1_p1_frac": {
+        "mean": 0.2700892857142857,
+        "sd": 0.05445891854897423
+      },
+      "d3_p1_frac": {
+        "mean": 0.11272321428571427,
+        "sd": 0.03304214866553587
+      },
+      "d3_p2_frac": {
+        "mean": 0.3169642857142857,
+        "sd": 0.054842073823155965
+      },
+      "d3_rediscover_ratio": {
+        "mean": 3.1595129759327647,
+        "sd": 1.5413291125646271
+      },
+      "lp_transplant_delta": {
+        "mean": 0.23034454303649995,
+        "sd": 0.10624939580765748
+      }
+    },
+    "NAIVE_SURPRISE_SEEKER": {
+      "acc_d0_easy": {
+        "mean": 0.9328124999999999,
+        "sd": 0.04079292218020179
+      },
+      "acc_d1_rich": {
+        "mean": 0.45375,
+        "sd": 0.07870832230456953
+      },
+      "acc_d3_unlock": {
+        "mean": 0.3503125,
+        "sd": 0.07036733972518786
+      },
+      "mean_learnable_acc": {
+        "mean": 0.5789583333333334,
+        "sd": 0.03741966704129635
+      },
+      "noisy_tv_frac": {
+        "mean": 0.6305803571428572,
+        "sd": 0.0466427067378892
+      },
+      "d1_p1_frac": {
+        "mean": 0.0765625,
+        "sd": 0.01844133694077697
+      },
+      "d3_p1_frac": {
+        "mean": 0.4720982142857143,
+        "sd": 0.07946696089664973
+      },
+      "d3_p2_frac": {
+        "mean": 0.12991071428571427,
+        "sd": 0.042255197321516225
+      },
+      "d3_rediscover_ratio": {
+        "mean": 0.281334451193385,
+        "sd": 0.09809679350219636
+      },
+      "lp_transplant_delta": {
+        "mean": -1.0,
+        "sd": 0.0
+      }
+    },
+    "UNIFORM_RANDOM_EXPLORER": {
+      "acc_d0_easy": {
+        "mean": 0.9828125000000001,
+        "sd": 0.01700183813591931
+      },
+      "acc_d1_rich": {
+        "mean": 0.7203125,
+        "sd": 0.056138778932214056
+      },
+      "acc_d3_unlock": {
+        "mean": 0.5106250000000001,
+        "sd": 0.09612275138245541
+      },
+      "mean_learnable_acc": {
+        "mean": 0.7379166666666667,
+        "sd": 0.031843075879718054
+      },
+      "noisy_tv_frac": {
+        "mean": 0.2533482142857143,
+        "sd": 0.014043709100736972
+      },
+      "d1_p1_frac": {
+        "mean": 0.2560267857142857,
+        "sd": 0.030071308392475612
+      },
+      "d3_p1_frac": {
+        "mean": 0.24419642857142856,
+        "sd": 0.021383881971318148
+      },
+      "d3_p2_frac": {
+        "mean": 0.2466517857142857,
+        "sd": 0.023885666937182515
+      },
+      "d3_rediscover_ratio": {
+        "mean": 1.0167841751715259,
+        "sd": 0.12731557727540513
+      },
+      "lp_transplant_delta": {
+        "mean": -1.0,
+        "sd": 0.0
+      }
+    },
+    "FIXED_ROUND_ROBIN": {
+      "acc_d0_easy": {
+        "mean": 0.9890625,
+        "sd": 0.014343262065048757
+      },
+      "acc_d1_rich": {
+        "mean": 0.7125,
+        "sd": 0.06150880695748645
+      },
+      "acc_d3_unlock": {
+        "mean": 0.5325,
+        "sd": 0.04932882862316247
+      },
+      "mean_learnable_acc": {
+        "mean": 0.7446875,
+        "sd": 0.026445042593608702
+      },
+      "noisy_tv_frac": {
+        "mean": 0.25,
+        "sd": 0.0
+      },
+      "d1_p1_frac": {
+        "mean": 0.25,
+        "sd": 0.0
+      },
+      "d3_p1_frac": {
+        "mean": 0.25,
+        "sd": 0.0
+      },
+      "d3_p2_frac": {
+        "mean": 0.25,
+        "sd": 0.0
+      },
+      "d3_rediscover_ratio": {
+        "mean": 1.0,
+        "sd": 0.0
+      },
+      "lp_transplant_delta": {
+        "mean": -1.0,
+        "sd": 0.0
+      }
+    }
+  },
+  "per_root": [
+    {
+      "seed": 125201,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.9375,
+          "acc_d1_rich": 0.85,
+          "acc_d3_unlock": 0.41,
+          "mean_learnable_acc": 0.7325,
+          "noisy_tv_frac": 0.10714285714285714,
+          "d1_p1_frac": 0.38571428571428573,
+          "d3_p1_frac": 0.10714285714285714,
+          "d3_p2_frac": 0.2785714285714286,
+          "d3_rediscover_ratio": 2.6,
+          "lp_transplant_delta": 0.27685411523328235
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9,
+          "acc_d1_rich": 0.45,
+          "acc_d3_unlock": 0.27,
+          "mean_learnable_acc": 0.54,
+          "noisy_tv_frac": 0.6125,
+          "d1_p1_frac": 0.06428571428571428,
+          "d3_p1_frac": 0.5428571428571428,
+          "d3_p2_frac": 0.125,
+          "d3_rediscover_ratio": 0.23026315789473686,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.9375,
+          "acc_d1_rich": 0.775,
+          "acc_d3_unlock": 0.39,
+          "mean_learnable_acc": 0.7008333333333333,
+          "noisy_tv_frac": 0.2767857142857143,
+          "d1_p1_frac": 0.2642857142857143,
+          "d3_p1_frac": 0.225,
+          "d3_p2_frac": 0.2357142857142857,
+          "d3_rediscover_ratio": 1.0476190476190477,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 0.95,
+          "acc_d1_rich": 0.76,
+          "acc_d3_unlock": 0.44,
+          "mean_learnable_acc": 0.7166666666666667,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125202,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.77,
+          "acc_d3_unlock": 0.515,
+          "mean_learnable_acc": 0.7575,
+          "noisy_tv_frac": 0.14464285714285716,
+          "d1_p1_frac": 0.2357142857142857,
+          "d3_p1_frac": 0.16428571428571428,
+          "d3_p2_frac": 0.37857142857142856,
+          "d3_rediscover_ratio": 2.3043478260869565,
+          "lp_transplant_delta": 0.2967015743085702
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.42,
+          "acc_d3_unlock": 0.305,
+          "mean_learnable_acc": 0.575,
+          "noisy_tv_frac": 0.6375,
+          "d1_p1_frac": 0.060714285714285714,
+          "d3_p1_frac": 0.45357142857142857,
+          "d3_p2_frac": 0.15,
+          "d3_rediscover_ratio": 0.3307086614173228,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.745,
+          "acc_d3_unlock": 0.485,
+          "mean_learnable_acc": 0.7391666666666666,
+          "noisy_tv_frac": 0.2392857142857143,
+          "d1_p1_frac": 0.25357142857142856,
+          "d3_p1_frac": 0.2857142857142857,
+          "d3_p2_frac": 0.2392857142857143,
+          "d3_rediscover_ratio": 0.8375000000000001,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.765,
+          "acc_d3_unlock": 0.465,
+          "mean_learnable_acc": 0.7433333333333333,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125203,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.725,
+          "acc_d3_unlock": 0.525,
+          "mean_learnable_acc": 0.7458333333333332,
+          "noisy_tv_frac": 0.1375,
+          "d1_p1_frac": 0.16785714285714284,
+          "d3_p1_frac": 0.1392857142857143,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.7948717948717947,
+          "lp_transplant_delta": 0.028634308620516493
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9125,
+          "acc_d1_rich": 0.4,
+          "acc_d3_unlock": 0.295,
+          "mean_learnable_acc": 0.5358333333333333,
+          "noisy_tv_frac": 0.6214285714285714,
+          "d1_p1_frac": 0.07857142857142857,
+          "d3_p1_frac": 0.5214285714285715,
+          "d3_p2_frac": 0.12142857142857143,
+          "d3_rediscover_ratio": 0.2328767123287671,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.975,
+          "acc_d1_rich": 0.795,
+          "acc_d3_unlock": 0.385,
+          "mean_learnable_acc": 0.7183333333333334,
+          "noisy_tv_frac": 0.2392857142857143,
+          "d1_p1_frac": 0.30714285714285716,
+          "d3_p1_frac": 0.225,
+          "d3_p2_frac": 0.20714285714285716,
+          "d3_rediscover_ratio": 0.9206349206349207,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.71,
+          "acc_d3_unlock": 0.49,
+          "mean_learnable_acc": 0.7333333333333334,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125204,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.71,
+          "acc_d3_unlock": 0.655,
+          "mean_learnable_acc": 0.7841666666666667,
+          "noisy_tv_frac": 0.11607142857142858,
+          "d1_p1_frac": 0.24642857142857144,
+          "d3_p1_frac": 0.075,
+          "d3_p2_frac": 0.32857142857142857,
+          "d3_rediscover_ratio": 4.380952380952381,
+          "lp_transplant_delta": 0.4140431127326999
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9,
+          "acc_d1_rich": 0.455,
+          "acc_d3_unlock": 0.385,
+          "mean_learnable_acc": 0.58,
+          "noisy_tv_frac": 0.6232142857142857,
+          "d1_p1_frac": 0.08571428571428572,
+          "d3_p1_frac": 0.44285714285714284,
+          "d3_p2_frac": 0.11785714285714285,
+          "d3_rediscover_ratio": 0.2661290322580645,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.975,
+          "acc_d1_rich": 0.64,
+          "acc_d3_unlock": 0.59,
+          "mean_learnable_acc": 0.735,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.26071428571428573,
+          "d3_p1_frac": 0.24285714285714285,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0294117647058825,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.66,
+          "acc_d3_unlock": 0.55,
+          "mean_learnable_acc": 0.7324999999999999,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125205,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.67,
+          "acc_d3_unlock": 0.71,
+          "mean_learnable_acc": 0.7891666666666667,
+          "noisy_tv_frac": 0.08035714285714286,
+          "d1_p1_frac": 0.3142857142857143,
+          "d3_p1_frac": 0.05714285714285714,
+          "d3_p2_frac": 0.44285714285714284,
+          "d3_rediscover_ratio": 7.75,
+          "lp_transplant_delta": 0.31308382460041917
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.975,
+          "acc_d1_rich": 0.38,
+          "acc_d3_unlock": 0.32,
+          "mean_learnable_acc": 0.5583333333333333,
+          "noisy_tv_frac": 0.7,
+          "d1_p1_frac": 0.06785714285714285,
+          "d3_p1_frac": 0.34285714285714286,
+          "d3_p2_frac": 0.11785714285714285,
+          "d3_rediscover_ratio": 0.34375,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.675,
+          "acc_d3_unlock": 0.425,
+          "mean_learnable_acc": 0.6958333333333333,
+          "noisy_tv_frac": 0.26785714285714285,
+          "d1_p1_frac": 0.2785714285714286,
+          "d3_p1_frac": 0.21071428571428572,
+          "d3_p2_frac": 0.24285714285714285,
+          "d3_rediscover_ratio": 1.152542372881356,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.595,
+          "acc_d3_unlock": 0.515,
+          "mean_learnable_acc": 0.6991666666666667,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125206,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.9625,
+          "acc_d1_rich": 0.8,
+          "acc_d3_unlock": 0.565,
+          "mean_learnable_acc": 0.7758333333333334,
+          "noisy_tv_frac": 0.10714285714285714,
+          "d1_p1_frac": 0.32857142857142857,
+          "d3_p1_frac": 0.08571428571428572,
+          "d3_p2_frac": 0.2785714285714286,
+          "d3_rediscover_ratio": 3.25,
+          "lp_transplant_delta": 0.24271754835507833
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9125,
+          "acc_d1_rich": 0.55,
+          "acc_d3_unlock": 0.2,
+          "mean_learnable_acc": 0.5541666666666666,
+          "noisy_tv_frac": 0.6392857142857142,
+          "d1_p1_frac": 0.06785714285714285,
+          "d3_p1_frac": 0.48214285714285715,
+          "d3_p2_frac": 0.07857142857142857,
+          "d3_rediscover_ratio": 0.16296296296296295,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.9625,
+          "acc_d1_rich": 0.78,
+          "acc_d3_unlock": 0.455,
+          "mean_learnable_acc": 0.7325,
+          "noisy_tv_frac": 0.26607142857142857,
+          "d1_p1_frac": 0.24285714285714285,
+          "d3_p1_frac": 0.2357142857142857,
+          "d3_p2_frac": 0.21428571428571427,
+          "d3_rediscover_ratio": 0.9090909090909091,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.705,
+          "acc_d3_unlock": 0.505,
+          "mean_learnable_acc": 0.7324999999999999,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125207,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.765,
+          "acc_d3_unlock": 0.645,
+          "mean_learnable_acc": 0.8033333333333333,
+          "noisy_tv_frac": 0.10892857142857143,
+          "d1_p1_frac": 0.275,
+          "d3_p1_frac": 0.09285714285714286,
+          "d3_p2_frac": 0.31785714285714284,
+          "d3_rediscover_ratio": 3.423076923076923,
+          "lp_transplant_delta": 0.24328625991135835
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.575,
+          "acc_d3_unlock": 0.395,
+          "mean_learnable_acc": 0.6525,
+          "noisy_tv_frac": 0.5321428571428571,
+          "d1_p1_frac": 0.09642857142857143,
+          "d3_p1_frac": 0.5928571428571429,
+          "d3_p2_frac": 0.13214285714285715,
+          "d3_rediscover_ratio": 0.22289156626506024,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.705,
+          "acc_d3_unlock": 0.685,
+          "mean_learnable_acc": 0.7966666666666667,
+          "noisy_tv_frac": 0.2625,
+          "d1_p1_frac": 0.2357142857142857,
+          "d3_p1_frac": 0.26071428571428573,
+          "d3_p2_frac": 0.29285714285714287,
+          "d3_rediscover_ratio": 1.1232876712328768,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.745,
+          "acc_d3_unlock": 0.495,
+          "mean_learnable_acc": 0.7466666666666667,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125208,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.59,
+          "acc_d3_unlock": 0.575,
+          "mean_learnable_acc": 0.7216666666666667,
+          "noisy_tv_frac": 0.125,
+          "d1_p1_frac": 0.2714285714285714,
+          "d3_p1_frac": 0.15,
+          "d3_p2_frac": 0.3535714285714286,
+          "d3_rediscover_ratio": 2.357142857142857,
+          "lp_transplant_delta": 0.31240761069536005
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.975,
+          "acc_d1_rich": 0.33,
+          "acc_d3_unlock": 0.5,
+          "mean_learnable_acc": 0.6016666666666667,
+          "noisy_tv_frac": 0.5892857142857143,
+          "d1_p1_frac": 0.05,
+          "d3_p1_frac": 0.5714285714285714,
+          "d3_p2_frac": 0.15714285714285714,
+          "d3_rediscover_ratio": 0.275,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.695,
+          "acc_d3_unlock": 0.46,
+          "mean_learnable_acc": 0.7183333333333333,
+          "noisy_tv_frac": 0.26607142857142857,
+          "d1_p1_frac": 0.2392857142857143,
+          "d3_p1_frac": 0.24285714285714285,
+          "d3_p2_frac": 0.275,
+          "d3_rediscover_ratio": 1.1323529411764708,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.625,
+          "acc_d3_unlock": 0.545,
+          "mean_learnable_acc": 0.7233333333333333,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125209,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.715,
+          "acc_d3_unlock": 0.63,
+          "mean_learnable_acc": 0.7775,
+          "noisy_tv_frac": 0.1392857142857143,
+          "d1_p1_frac": 0.2714285714285714,
+          "d3_p1_frac": 0.10357142857142858,
+          "d3_p2_frac": 0.24285714285714285,
+          "d3_rediscover_ratio": 2.3448275862068964,
+          "lp_transplant_delta": 0.23585515143125083
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9,
+          "acc_d1_rich": 0.475,
+          "acc_d3_unlock": 0.38,
+          "mean_learnable_acc": 0.585,
+          "noisy_tv_frac": 0.6607142857142857,
+          "d1_p1_frac": 0.05714285714285714,
+          "d3_p1_frac": 0.45357142857142857,
+          "d3_p2_frac": 0.11785714285714285,
+          "d3_rediscover_ratio": 0.25984251968503935,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.755,
+          "acc_d3_unlock": 0.51,
+          "mean_learnable_acc": 0.7508333333333335,
+          "noisy_tv_frac": 0.25892857142857145,
+          "d1_p1_frac": 0.19285714285714287,
+          "d3_p1_frac": 0.25357142857142856,
+          "d3_p2_frac": 0.22857142857142856,
+          "d3_rediscover_ratio": 0.9014084507042254,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.81,
+          "acc_d3_unlock": 0.615,
+          "mean_learnable_acc": 0.8041666666666667,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125210,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.705,
+          "acc_d3_unlock": 0.55,
+          "mean_learnable_acc": 0.7474999999999999,
+          "noisy_tv_frac": 0.10178571428571428,
+          "d1_p1_frac": 0.2714285714285714,
+          "d3_p1_frac": 0.16785714285714284,
+          "d3_p2_frac": 0.24642857142857144,
+          "d3_rediscover_ratio": 1.468085106382979,
+          "lp_transplant_delta": 0.1780343341499815
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9375,
+          "acc_d1_rich": 0.345,
+          "acc_d3_unlock": 0.36,
+          "mean_learnable_acc": 0.5475,
+          "noisy_tv_frac": 0.6928571428571428,
+          "d1_p1_frac": 0.06785714285714285,
+          "d3_p1_frac": 0.4107142857142857,
+          "d3_p2_frac": 0.08214285714285714,
+          "d3_rediscover_ratio": 0.2,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.975,
+          "acc_d1_rich": 0.71,
+          "acc_d3_unlock": 0.505,
+          "mean_learnable_acc": 0.73,
+          "noisy_tv_frac": 0.24107142857142858,
+          "d1_p1_frac": 0.2714285714285714,
+          "d3_p1_frac": 0.2642857142857143,
+          "d3_p2_frac": 0.23214285714285715,
+          "d3_rediscover_ratio": 0.8783783783783784,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 0.9625,
+          "acc_d1_rich": 0.67,
+          "acc_d3_unlock": 0.56,
+          "mean_learnable_acc": 0.7308333333333333,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125211,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.665,
+          "acc_d3_unlock": 0.615,
+          "mean_learnable_acc": 0.7558333333333334,
+          "noisy_tv_frac": 0.10357142857142858,
+          "d1_p1_frac": 0.16071428571428573,
+          "d3_p1_frac": 0.125,
+          "d3_p2_frac": 0.3107142857142857,
+          "d3_rediscover_ratio": 2.4857142857142858,
+          "lp_transplant_delta": 0.26128613687990543
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9,
+          "acc_d1_rich": 0.45,
+          "acc_d3_unlock": 0.325,
+          "mean_learnable_acc": 0.5583333333333333,
+          "noisy_tv_frac": 0.6678571428571428,
+          "d1_p1_frac": 0.07857142857142857,
+          "d3_p1_frac": 0.42142857142857143,
+          "d3_p2_frac": 0.11071428571428571,
+          "d3_rediscover_ratio": 0.2627118644067796,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.73,
+          "acc_d3_unlock": 0.61,
+          "mean_learnable_acc": 0.7758333333333334,
+          "noisy_tv_frac": 0.225,
+          "d1_p1_frac": 0.25357142857142856,
+          "d3_p1_frac": 0.2357142857142857,
+          "d3_p2_frac": 0.2892857142857143,
+          "d3_rediscover_ratio": 1.2272727272727275,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.695,
+          "acc_d3_unlock": 0.575,
+          "mean_learnable_acc": 0.7525000000000001,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125212,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.765,
+          "acc_d3_unlock": 0.645,
+          "mean_learnable_acc": 0.8033333333333333,
+          "noisy_tv_frac": 0.12321428571428572,
+          "d1_p1_frac": 0.30714285714285716,
+          "d3_p1_frac": 0.09642857142857143,
+          "d3_p2_frac": 0.33214285714285713,
+          "d3_rediscover_ratio": 3.444444444444444,
+          "lp_transplant_delta": 0.1172005523905766
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9625,
+          "acc_d1_rich": 0.52,
+          "acc_d3_unlock": 0.435,
+          "mean_learnable_acc": 0.6391666666666667,
+          "noisy_tv_frac": 0.6017857142857143,
+          "d1_p1_frac": 0.11428571428571428,
+          "d3_p1_frac": 0.5,
+          "d3_p2_frac": 0.1357142857142857,
+          "d3_rediscover_ratio": 0.2714285714285714,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.715,
+          "acc_d3_unlock": 0.6,
+          "mean_learnable_acc": 0.7716666666666666,
+          "noisy_tv_frac": 0.24107142857142858,
+          "d1_p1_frac": 0.22857142857142856,
+          "d3_p1_frac": 0.26785714285714285,
+          "d3_p2_frac": 0.24285714285714285,
+          "d3_rediscover_ratio": 0.9066666666666667,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.725,
+          "acc_d3_unlock": 0.62,
+          "mean_learnable_acc": 0.7816666666666667,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125213,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 0.975,
+          "acc_d1_rich": 0.85,
+          "acc_d3_unlock": 0.545,
+          "mean_learnable_acc": 0.79,
+          "noisy_tv_frac": 0.10535714285714286,
+          "d1_p1_frac": 0.26785714285714285,
+          "d3_p1_frac": 0.12857142857142856,
+          "d3_p2_frac": 0.2642857142857143,
+          "d3_rediscover_ratio": 2.055555555555556,
+          "lp_transplant_delta": 0.03088658767927982
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.9,
+          "acc_d1_rich": 0.6,
+          "acc_d3_unlock": 0.36,
+          "mean_learnable_acc": 0.62,
+          "noisy_tv_frac": 0.6571428571428571,
+          "d1_p1_frac": 0.11428571428571428,
+          "d3_p1_frac": 0.3892857142857143,
+          "d3_p2_frac": 0.11785714285714285,
+          "d3_rediscover_ratio": 0.30275229357798167,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.975,
+          "acc_d1_rich": 0.795,
+          "acc_d3_unlock": 0.53,
+          "mean_learnable_acc": 0.7666666666666666,
+          "noisy_tv_frac": 0.24642857142857144,
+          "d1_p1_frac": 0.28214285714285714,
+          "d3_p1_frac": 0.22857142857142856,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.09375,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.825,
+          "acc_d3_unlock": 0.54,
+          "mean_learnable_acc": 0.7841666666666667,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125214,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.68,
+          "acc_d3_unlock": 0.715,
+          "mean_learnable_acc": 0.7983333333333333,
+          "noisy_tv_frac": 0.16428571428571428,
+          "d1_p1_frac": 0.2714285714285714,
+          "d3_p1_frac": 0.12142857142857143,
+          "d3_p2_frac": 0.35,
+          "d3_rediscover_ratio": 2.8823529411764706,
+          "lp_transplant_delta": 0.29928073200641164
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.8625,
+          "acc_d1_rich": 0.4,
+          "acc_d3_unlock": 0.31,
+          "mean_learnable_acc": 0.5241666666666668,
+          "noisy_tv_frac": 0.5964285714285714,
+          "d1_p1_frac": 0.07142857142857142,
+          "d3_p1_frac": 0.6035714285714285,
+          "d3_p2_frac": 0.10714285714285714,
+          "d3_rediscover_ratio": 0.17751479289940827,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 0.975,
+          "acc_d1_rich": 0.6,
+          "acc_d3_unlock": 0.645,
+          "mean_learnable_acc": 0.7399999999999999,
+          "noisy_tv_frac": 0.2642857142857143,
+          "d1_p1_frac": 0.2571428571428571,
+          "d3_p1_frac": 0.225,
+          "d3_p2_frac": 0.24642857142857144,
+          "d3_rediscover_ratio": 1.0952380952380953,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 0.9875,
+          "acc_d1_rich": 0.67,
+          "acc_d3_unlock": 0.565,
+          "mean_learnable_acc": 0.7408333333333333,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125215,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.72,
+          "acc_d3_unlock": 0.585,
+          "mean_learnable_acc": 0.7683333333333332,
+          "noisy_tv_frac": 0.11785714285714285,
+          "d1_p1_frac": 0.2642857142857143,
+          "d3_p1_frac": 0.06785714285714285,
+          "d3_p2_frac": 0.35,
+          "d3_rediscover_ratio": 5.157894736842105,
+          "lp_transplant_delta": 0.29839655222262546
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.975,
+          "acc_d1_rich": 0.415,
+          "acc_d3_unlock": 0.36,
+          "mean_learnable_acc": 0.5833333333333334,
+          "noisy_tv_frac": 0.6875,
+          "d1_p1_frac": 0.07142857142857142,
+          "d3_p1_frac": 0.35714285714285715,
+          "d3_p2_frac": 0.1392857142857143,
+          "d3_rediscover_ratio": 0.39,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.745,
+          "acc_d3_unlock": 0.53,
+          "mean_learnable_acc": 0.7583333333333334,
+          "noisy_tv_frac": 0.24821428571428572,
+          "d1_p1_frac": 0.30714285714285716,
+          "d3_p1_frac": 0.22857142857142856,
+          "d3_p2_frac": 0.2642857142857143,
+          "d3_rediscover_ratio": 1.15625,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.715,
+          "acc_d3_unlock": 0.53,
+          "mean_learnable_acc": 0.7483333333333334,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    },
+    {
+      "seed": 125216,
+      "arms": {
+        "ENDOGENOUS_LP_CURRICULUM": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.775,
+          "acc_d3_unlock": 0.555,
+          "mean_learnable_acc": 0.7766666666666667,
+          "noisy_tv_frac": 0.1125,
+          "d1_p1_frac": 0.28214285714285714,
+          "d3_p1_frac": 0.12142857142857143,
+          "d3_p2_frac": 0.3464285714285714,
+          "d3_rediscover_ratio": 2.8529411764705883,
+          "lp_transplant_delta": 0.13684428736668305
+        },
+        "NAIVE_SURPRISE_SEEKER": {
+          "acc_d0_easy": 0.925,
+          "acc_d1_rich": 0.495,
+          "acc_d3_unlock": 0.405,
+          "mean_learnable_acc": 0.6083333333333333,
+          "noisy_tv_frac": 0.5696428571428571,
+          "d1_p1_frac": 0.07857142857142857,
+          "d3_p1_frac": 0.46785714285714286,
+          "d3_p2_frac": 0.26785714285714285,
+          "d3_rediscover_ratio": 0.5725190839694656,
+          "lp_transplant_delta": -1.0
+        },
+        "UNIFORM_RANDOM_EXPLORER": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.665,
+          "acc_d3_unlock": 0.365,
+          "mean_learnable_acc": 0.6766666666666667,
+          "noisy_tv_frac": 0.26071428571428573,
+          "d1_p1_frac": 0.22142857142857142,
+          "d3_p1_frac": 0.275,
+          "d3_p2_frac": 0.2357142857142857,
+          "d3_rediscover_ratio": 0.8571428571428571,
+          "lp_transplant_delta": -1.0
+        },
+        "FIXED_ROUND_ROBIN": {
+          "acc_d0_easy": 1.0,
+          "acc_d1_rich": 0.725,
+          "acc_d3_unlock": 0.51,
+          "mean_learnable_acc": 0.7450000000000001,
+          "noisy_tv_frac": 0.25,
+          "d1_p1_frac": 0.25,
+          "d3_p1_frac": 0.25,
+          "d3_p2_frac": 0.25,
+          "d3_rediscover_ratio": 1.0,
+          "lp_transplant_delta": -1.0
+        }
+      }
+    }
+  ]
+}

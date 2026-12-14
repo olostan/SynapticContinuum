@@ -1,0 +1,18 @@
+# I49 — Cross-Modal Paired Calibration, Host-Scheduled Provenance Replay & Stateless Active Cascade
+
+- **Date / Provenance:** 2026-12-13, PI-reconciled SO-16 (`experiment/exp-0012-so16-developing-continuum` / PR #79; extends `I08`, `I12`, `I29`, `I40`, `I43`).
+- **Status / Scope:** **Scoped Positives (`W4B`, `W4C`, `W4D`, `W5B`), Diagnostic Only (`W5C`), and Prospective Failure (`W2A` `0/3 FAIL`), `n=16` each, M5 Pro & Lenobox**.
+
+## Scoped Findings & PI-Reconciled Boundaries
+1. **Cross-Modal & Cross-Lingual Paired Calibration (`W4B` & `W4D`):**
+   - Frozen `DINOv2` visual features + a supervised static behavioral readout head + `K=80` class-name paired calibration anchors transferred to `BGE-small-en-v1.5` (`W4B`: `0.9915 ± 0.0117` ridge / `0.9892 ± 0.0146` RelRep on 20 held-out class phrases vs `shuf 0.5249`, `0.8865` conflict detection) and English-calibrated `multilingual-e5-small` (`W4D`: `0.9578` mean across `ES/FR/DE/UK`, `0.7313` conflict detection).
+   - **PI Scope Caveats:** Distinguish frozen visual features + supervised static behavioral head + class-name paired calibration from a developing prelinguistic organism, and pretrained multilingual alignment (`multilingual-e5-small`) from native language acquisition. `vis_ceiling_auc` (`0.9484/0.9590`) is evaluated on noisy individual test photos whereas text AUROC is evaluated on 20 noise-free single-phrase class prototypes.
+2. **Host-Scheduled Multi-Hop Replay & Engineered Provenance (`W4C` & `W5C`):**
+   - `W4C` (`n=16`, 200 post-contradiction replays): achieved `0.8770` 2-hop consolidation (`vs 0.0000 NO_SILENT`, `0.2598 NOISE_SHAM`) and `0.9258` vs `0.2266` override retention. **PI Scope Caveat:** `W4C`'s silent loop explicitly cycles stored last `A` exemplars via `traces[cyc % len(traces)]` with noise, two matrix applications, and consolidation — **host-scheduled replay**, not spontaneous ignition or self-selected thought; provenance dominance is engineered, not proof of a general false-memory guardrail.
+   - `W5C` (`n=16`, `5,000` ticks): **classified diagnostic only** — numerical passes (`2-Hop=0.9375, 3-Hop=0.8594, Override=1.0000, FalseMem=0.0000`) are **not** clean confirmation due to the `mode 0` Phase-3 `silent_step(1, false)` Chain-0-only indexing bug, `6×` asymmetric echo-write rate (`t % 6 == 0`) with undecayed `W_obs`, and hardcoded `1.0 : 0.35` readout prior. Symmetric replay, learned selection, and independent corroboration remain open for SO-17.
+3. **Recurrent Active Foraging Failure (`W2A`) vs Stateless Cascade (`W5B`):**
+   - `W2A` **failed all 3 prospective hypotheses (`0/3`)** (`FULL NetUt = -0.095893` vs `PASSIVE -0.090` / `NO_SILENT -0.088636`, `Gap = 0.171875 < 0.18`, `joint - sham = 0.18125 < 0.20`, identical `SwapAcc` across arms; pause metric checked upward `m_vig` drift only, and OS-process checkpoint compared `(h, f, m_vig, drive, do_insp, rng_check)` on a single 30-tick probe, not a full active lifetime).
+   - `W5B` (`n=16`) showed a **stateless 2-stage confidence-thresholded cascade** (`ResNet18` ridge -> margin threshold -> `DINOv2` ridge) beat all 5 baselines across 3 cost regimes (`0.6196` vs `ALWAYS 0.5924`, `+1.35..+5.68 pp`, `5.17×` gain selectivity; `1.000` `h_peri` transplant is a deterministic threshold-routing sanity check). A stateless cascade **cannot close recurrent `W2A`'s failure**.
+
+## Falsifiers & Open Limits
+- **Observed Evidence:** Sealed JSONs `w2a_consequential_active_foraging_m5pro.json`, `w4b_crossmodal_vision_to_late_text_m5pro.json`, `w4c_silent_recombination_provenance_m5pro.json`, `w4d_cross_lingual_experience_precedes_language_m5pro.json`, `w5b_multiorgan_active_foraging_m5pro.json`, `w5c_multihop_echo_chamber_guardrail_lenobox.json`.

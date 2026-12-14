@@ -1,0 +1,312 @@
+{
+  "suite": "SO16_W5A_TASK_CONDITIONED_TOKENFREE_HIDDEN",
+  "model": "Qwen/Qwen3-4B",
+  "device": "cuda:0",
+  "l_mid": 4,
+  "read_layers": [
+    18,
+    27,
+    35
+  ],
+  "roots": 8,
+  "seed_base": 125601,
+  "feats_sha256": "58c94100abc60ecdcebaea410c38d9492c7ed7e5a6915d6f0e5962ec3ea62890",
+  "elapsed_s": 968.994,
+  "hypotheses": {
+    "H_W5A_1": true,
+    "H_W5A_2": false,
+    "H_W5A_3": true
+  },
+  "summary": {
+    "R1_PHYSICAL_SIZE_raw_dino": {
+      "mean": 0.8539257812500001,
+      "sd": 0.08699681679300086
+    },
+    "R1_PHYSICAL_SIZE_tc_L50": {
+      "mean": 0.6241601562500001,
+      "sd": 0.1632143668019224
+    },
+    "R1_PHYSICAL_SIZE_neu_L50": {
+      "mean": 0.57052734375,
+      "sd": 0.14950914706166318
+    },
+    "R1_PHYSICAL_SIZE_scr_L50": {
+      "mean": 0.62427734375,
+      "sd": 0.20050196733586545
+    },
+    "R1_PHYSICAL_SIZE_tc_L75": {
+      "mean": 0.81302734375,
+      "sd": 0.15830102377674865
+    },
+    "R1_PHYSICAL_SIZE_neu_L75": {
+      "mean": 0.5860937500000001,
+      "sd": 0.16805034355439444
+    },
+    "R1_PHYSICAL_SIZE_scr_L75": {
+      "mean": 0.62642578125,
+      "sd": 0.2074396231393279
+    },
+    "R1_PHYSICAL_SIZE_post_withdraw_L75": {
+      "mean": 0.857890625,
+      "sd": 0.13848135491279012
+    },
+    "R1_PHYSICAL_SIZE_tc_LFIN": {
+      "mean": 0.72146484375,
+      "sd": 0.18466264520141748
+    },
+    "R1_PHYSICAL_SIZE_neu_LFIN": {
+      "mean": 0.56318359375,
+      "sd": 0.14185488808587465
+    },
+    "R1_PHYSICAL_SIZE_scr_LFIN": {
+      "mean": 0.6173828124999999,
+      "sd": 0.20985675103992066
+    },
+    "R2_LIVING_VS_OBJECT_raw_dino": {
+      "mean": 0.7466601562499999,
+      "sd": 0.20493886109036702
+    },
+    "R2_LIVING_VS_OBJECT_tc_L50": {
+      "mean": 0.928671875,
+      "sd": 0.06719450752492986
+    },
+    "R2_LIVING_VS_OBJECT_neu_L50": {
+      "mean": 0.85439453125,
+      "sd": 0.08979408322442495
+    },
+    "R2_LIVING_VS_OBJECT_scr_L50": {
+      "mean": 0.83810546875,
+      "sd": 0.1239942641799437
+    },
+    "R2_LIVING_VS_OBJECT_tc_L75": {
+      "mean": 0.798359375,
+      "sd": 0.10619372196519639
+    },
+    "R2_LIVING_VS_OBJECT_neu_L75": {
+      "mean": 0.8433984375,
+      "sd": 0.07363147586651546
+    },
+    "R2_LIVING_VS_OBJECT_scr_L75": {
+      "mean": 0.835390625,
+      "sd": 0.12913463264443928
+    },
+    "R2_LIVING_VS_OBJECT_post_withdraw_L75": {
+      "mean": 0.91556640625,
+      "sd": 0.12249481635067093
+    },
+    "R2_LIVING_VS_OBJECT_tc_LFIN": {
+      "mean": 0.71568359375,
+      "sd": 0.11541468376776487
+    },
+    "R2_LIVING_VS_OBJECT_neu_LFIN": {
+      "mean": 0.72783203125,
+      "sd": 0.07780023737551438
+    },
+    "R2_LIVING_VS_OBJECT_scr_LFIN": {
+      "mean": 0.82123046875,
+      "sd": 0.1192954296531632
+    }
+  },
+  "per_root": [
+    {
+      "seed": 125601,
+      "R1_PHYSICAL_SIZE_raw_dino": 0.9065625,
+      "R1_PHYSICAL_SIZE_tc_L50": 0.7534375,
+      "R1_PHYSICAL_SIZE_neu_L50": 0.6646875,
+      "R1_PHYSICAL_SIZE_scr_L50": 0.79171875,
+      "R1_PHYSICAL_SIZE_tc_L75": 0.959375,
+      "R1_PHYSICAL_SIZE_neu_L75": 0.721875,
+      "R1_PHYSICAL_SIZE_scr_L75": 0.80921875,
+      "R1_PHYSICAL_SIZE_post_withdraw_L75": 0.98671875,
+      "R1_PHYSICAL_SIZE_tc_LFIN": 0.92828125,
+      "R1_PHYSICAL_SIZE_neu_LFIN": 0.68203125,
+      "R1_PHYSICAL_SIZE_scr_LFIN": 0.8365625,
+      "R2_LIVING_VS_OBJECT_raw_dino": 0.85375,
+      "R2_LIVING_VS_OBJECT_tc_L50": 0.98453125,
+      "R2_LIVING_VS_OBJECT_neu_L50": 0.89296875,
+      "R2_LIVING_VS_OBJECT_scr_L50": 0.9196875,
+      "R2_LIVING_VS_OBJECT_tc_L75": 0.86921875,
+      "R2_LIVING_VS_OBJECT_neu_L75": 0.859375,
+      "R2_LIVING_VS_OBJECT_scr_L75": 0.92953125,
+      "R2_LIVING_VS_OBJECT_post_withdraw_L75": 0.9659375,
+      "R2_LIVING_VS_OBJECT_tc_LFIN": 0.90484375,
+      "R2_LIVING_VS_OBJECT_neu_LFIN": 0.82203125,
+      "R2_LIVING_VS_OBJECT_scr_LFIN": 0.918125
+    },
+    {
+      "seed": 125602,
+      "R1_PHYSICAL_SIZE_raw_dino": 0.93265625,
+      "R1_PHYSICAL_SIZE_tc_L50": 0.83734375,
+      "R1_PHYSICAL_SIZE_neu_L50": 0.82203125,
+      "R1_PHYSICAL_SIZE_scr_L50": 0.81265625,
+      "R1_PHYSICAL_SIZE_tc_L75": 0.95484375,
+      "R1_PHYSICAL_SIZE_neu_L75": 0.79015625,
+      "R1_PHYSICAL_SIZE_scr_L75": 0.80640625,
+      "R1_PHYSICAL_SIZE_post_withdraw_L75": 0.9215625,
+      "R1_PHYSICAL_SIZE_tc_LFIN": 0.901875,
+      "R1_PHYSICAL_SIZE_neu_LFIN": 0.75015625,
+      "R1_PHYSICAL_SIZE_scr_LFIN": 0.77015625,
+      "R2_LIVING_VS_OBJECT_raw_dino": 0.95921875,
+      "R2_LIVING_VS_OBJECT_tc_L50": 0.99578125,
+      "R2_LIVING_VS_OBJECT_neu_L50": 0.97046875,
+      "R2_LIVING_VS_OBJECT_scr_L50": 0.96546875,
+      "R2_LIVING_VS_OBJECT_tc_L75": 0.98046875,
+      "R2_LIVING_VS_OBJECT_neu_L75": 0.960625,
+      "R2_LIVING_VS_OBJECT_scr_L75": 0.97828125,
+      "R2_LIVING_VS_OBJECT_post_withdraw_L75": 0.9796875,
+      "R2_LIVING_VS_OBJECT_tc_LFIN": 0.64640625,
+      "R2_LIVING_VS_OBJECT_neu_LFIN": 0.665,
+      "R2_LIVING_VS_OBJECT_scr_LFIN": 0.97109375
+    },
+    {
+      "seed": 125603,
+      "R1_PHYSICAL_SIZE_raw_dino": 0.7178125,
+      "R1_PHYSICAL_SIZE_tc_L50": 0.44984375,
+      "R1_PHYSICAL_SIZE_neu_L50": 0.4153125,
+      "R1_PHYSICAL_SIZE_scr_L50": 0.41890625,
+      "R1_PHYSICAL_SIZE_tc_L75": 0.63859375,
+      "R1_PHYSICAL_SIZE_neu_L75": 0.41625,
+      "R1_PHYSICAL_SIZE_scr_L75": 0.43265625,
+      "R1_PHYSICAL_SIZE_post_withdraw_L75": 0.78671875,
+      "R1_PHYSICAL_SIZE_tc_LFIN": 0.5753125,
+      "R1_PHYSICAL_SIZE_neu_LFIN": 0.5025,
+      "R1_PHYSICAL_SIZE_scr_LFIN": 0.42875,
+      "R2_LIVING_VS_OBJECT_raw_dino": 0.32265625,
+      "R2_LIVING_VS_OBJECT_tc_L50": 0.8703125,
+      "R2_LIVING_VS_OBJECT_neu_L50": 0.81875,
+      "R2_LIVING_VS_OBJECT_scr_L50": 0.8246875,
+      "R2_LIVING_VS_OBJECT_tc_L75": 0.63578125,
+      "R2_LIVING_VS_OBJECT_neu_L75": 0.80015625,
+      "R2_LIVING_VS_OBJECT_scr_L75": 0.7825,
+      "R2_LIVING_VS_OBJECT_post_withdraw_L75": 0.62375,
+      "R2_LIVING_VS_OBJECT_tc_LFIN": 0.57296875,
+      "R2_LIVING_VS_OBJECT_neu_LFIN": 0.7128125,
+      "R2_LIVING_VS_OBJECT_scr_LFIN": 0.7828125
+    },
+    {
+      "seed": 125604,
+      "R1_PHYSICAL_SIZE_raw_dino": 0.77390625,
+      "R1_PHYSICAL_SIZE_tc_L50": 0.4328125,
+      "R1_PHYSICAL_SIZE_neu_L50": 0.4534375,
+      "R1_PHYSICAL_SIZE_scr_L50": 0.36625,
+      "R1_PHYSICAL_SIZE_tc_L75": 0.54875,
+      "R1_PHYSICAL_SIZE_neu_L75": 0.4315625,
+      "R1_PHYSICAL_SIZE_scr_L75": 0.34703125,
+      "R1_PHYSICAL_SIZE_post_withdraw_L75": 0.560625,
+      "R1_PHYSICAL_SIZE_tc_LFIN": 0.413125,
+      "R1_PHYSICAL_SIZE_neu_LFIN": 0.3959375,
+      "R1_PHYSICAL_SIZE_scr_LFIN": 0.32890625,
+      "R2_LIVING_VS_OBJECT_raw_dino": 0.64890625,
+      "R2_LIVING_VS_OBJECT_tc_L50": 0.79265625,
+      "R2_LIVING_VS_OBJECT_neu_L50": 0.6940625,
+      "R2_LIVING_VS_OBJECT_scr_L50": 0.62234375,
+      "R2_LIVING_VS_OBJECT_tc_L75": 0.6875,
+      "R2_LIVING_VS_OBJECT_neu_L75": 0.710625,
+      "R2_LIVING_VS_OBJECT_scr_L75": 0.63546875,
+      "R2_LIVING_VS_OBJECT_post_withdraw_L75": 0.886875,
+      "R2_LIVING_VS_OBJECT_tc_LFIN": 0.56984375,
+      "R2_LIVING_VS_OBJECT_neu_LFIN": 0.64734375,
+      "R2_LIVING_VS_OBJECT_scr_LFIN": 0.6246875
+    },
+    {
+      "seed": 125605,
+      "R1_PHYSICAL_SIZE_raw_dino": 0.92,
+      "R1_PHYSICAL_SIZE_tc_L50": 0.61453125,
+      "R1_PHYSICAL_SIZE_neu_L50": 0.58640625,
+      "R1_PHYSICAL_SIZE_scr_L50": 0.6128125,
+      "R1_PHYSICAL_SIZE_tc_L75": 0.78203125,
+      "R1_PHYSICAL_SIZE_neu_L75": 0.6009375,
+      "R1_PHYSICAL_SIZE_scr_L75": 0.63453125,
+      "R1_PHYSICAL_SIZE_post_withdraw_L75": 0.84640625,
+      "R1_PHYSICAL_SIZE_tc_LFIN": 0.71234375,
+      "R1_PHYSICAL_SIZE_neu_LFIN": 0.6384375,
+      "R1_PHYSICAL_SIZE_scr_LFIN": 0.616875,
+      "R2_LIVING_VS_OBJECT_raw_dino": 0.64140625,
+      "R2_LIVING_VS_OBJECT_tc_L50": 0.92265625,
+      "R2_LIVING_VS_OBJECT_neu_L50": 0.82796875,
+      "R2_LIVING_VS_OBJECT_scr_L50": 0.6940625,
+      "R2_LIVING_VS_OBJECT_tc_L75": 0.78015625,
+      "R2_LIVING_VS_OBJECT_neu_L75": 0.80671875,
+      "R2_LIVING_VS_OBJECT_scr_L75": 0.68671875,
+      "R2_LIVING_VS_OBJECT_post_withdraw_L75": 0.9321875,
+      "R2_LIVING_VS_OBJECT_tc_LFIN": 0.72953125,
+      "R2_LIVING_VS_OBJECT_neu_LFIN": 0.72953125,
+      "R2_LIVING_VS_OBJECT_scr_LFIN": 0.7175
+    },
+    {
+      "seed": 125606,
+      "R1_PHYSICAL_SIZE_raw_dino": 0.80796875,
+      "R1_PHYSICAL_SIZE_tc_L50": 0.46796875,
+      "R1_PHYSICAL_SIZE_neu_L50": 0.390625,
+      "R1_PHYSICAL_SIZE_scr_L50": 0.46796875,
+      "R1_PHYSICAL_SIZE_tc_L75": 0.973125,
+      "R1_PHYSICAL_SIZE_neu_L75": 0.38328125,
+      "R1_PHYSICAL_SIZE_scr_L75": 0.4459375,
+      "R1_PHYSICAL_SIZE_post_withdraw_L75": 0.96359375,
+      "R1_PHYSICAL_SIZE_tc_LFIN": 0.595625,
+      "R1_PHYSICAL_SIZE_neu_LFIN": 0.33640625,
+      "R1_PHYSICAL_SIZE_scr_LFIN": 0.41359375,
+      "R2_LIVING_VS_OBJECT_raw_dino": 0.79859375,
+      "R2_LIVING_VS_OBJECT_tc_L50": 0.955,
+      "R2_LIVING_VS_OBJECT_neu_L50": 0.89484375,
+      "R2_LIVING_VS_OBJECT_scr_L50": 0.82125,
+      "R2_LIVING_VS_OBJECT_tc_L75": 0.83359375,
+      "R2_LIVING_VS_OBJECT_neu_L75": 0.8440625,
+      "R2_LIVING_VS_OBJECT_scr_L75": 0.79515625,
+      "R2_LIVING_VS_OBJECT_post_withdraw_L75": 0.97234375,
+      "R2_LIVING_VS_OBJECT_tc_LFIN": 0.734375,
+      "R2_LIVING_VS_OBJECT_neu_LFIN": 0.7159375,
+      "R2_LIVING_VS_OBJECT_scr_LFIN": 0.78609375
+    },
+    {
+      "seed": 125607,
+      "R1_PHYSICAL_SIZE_raw_dino": 0.81375,
+      "R1_PHYSICAL_SIZE_tc_L50": 0.6321875,
+      "R1_PHYSICAL_SIZE_neu_L50": 0.54578125,
+      "R1_PHYSICAL_SIZE_scr_L50": 0.60921875,
+      "R1_PHYSICAL_SIZE_tc_L75": 0.76546875,
+      "R1_PHYSICAL_SIZE_neu_L75": 0.55265625,
+      "R1_PHYSICAL_SIZE_scr_L75": 0.61421875,
+      "R1_PHYSICAL_SIZE_post_withdraw_L75": 0.84625,
+      "R1_PHYSICAL_SIZE_tc_LFIN": 0.74984375,
+      "R1_PHYSICAL_SIZE_neu_LFIN": 0.58734375,
+      "R1_PHYSICAL_SIZE_scr_LFIN": 0.65234375,
+      "R2_LIVING_VS_OBJECT_raw_dino": 0.9028125,
+      "R2_LIVING_VS_OBJECT_tc_L50": 0.9496875,
+      "R2_LIVING_VS_OBJECT_neu_L50": 0.79125,
+      "R2_LIVING_VS_OBJECT_scr_L50": 0.945625,
+      "R2_LIVING_VS_OBJECT_tc_L75": 0.81515625,
+      "R2_LIVING_VS_OBJECT_neu_L75": 0.88390625,
+      "R2_LIVING_VS_OBJECT_scr_L75": 0.9403125,
+      "R2_LIVING_VS_OBJECT_post_withdraw_L75": 0.974375,
+      "R2_LIVING_VS_OBJECT_tc_LFIN": 0.7590625,
+      "R2_LIVING_VS_OBJECT_neu_LFIN": 0.66515625,
+      "R2_LIVING_VS_OBJECT_scr_LFIN": 0.94640625
+    },
+    {
+      "seed": 125608,
+      "R1_PHYSICAL_SIZE_raw_dino": 0.95875,
+      "R1_PHYSICAL_SIZE_tc_L50": 0.80515625,
+      "R1_PHYSICAL_SIZE_neu_L50": 0.6859375,
+      "R1_PHYSICAL_SIZE_scr_L50": 0.9146875,
+      "R1_PHYSICAL_SIZE_tc_L75": 0.88203125,
+      "R1_PHYSICAL_SIZE_neu_L75": 0.79203125,
+      "R1_PHYSICAL_SIZE_scr_L75": 0.92140625,
+      "R1_PHYSICAL_SIZE_post_withdraw_L75": 0.95125,
+      "R1_PHYSICAL_SIZE_tc_LFIN": 0.8953125,
+      "R1_PHYSICAL_SIZE_neu_LFIN": 0.61265625,
+      "R1_PHYSICAL_SIZE_scr_LFIN": 0.891875,
+      "R2_LIVING_VS_OBJECT_raw_dino": 0.8459375,
+      "R2_LIVING_VS_OBJECT_tc_L50": 0.95875,
+      "R2_LIVING_VS_OBJECT_neu_L50": 0.94484375,
+      "R2_LIVING_VS_OBJECT_scr_L50": 0.91171875,
+      "R2_LIVING_VS_OBJECT_tc_L75": 0.785,
+      "R2_LIVING_VS_OBJECT_neu_L75": 0.88171875,
+      "R2_LIVING_VS_OBJECT_scr_L75": 0.93515625,
+      "R2_LIVING_VS_OBJECT_post_withdraw_L75": 0.989375,
+      "R2_LIVING_VS_OBJECT_tc_LFIN": 0.8084375,
+      "R2_LIVING_VS_OBJECT_neu_LFIN": 0.86484375,
+      "R2_LIVING_VS_OBJECT_scr_LFIN": 0.823125
+    }
+  ]
+}
