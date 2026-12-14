@@ -89,3 +89,6 @@ Also consult [historical notes](../notes/), [research findings](../research/find
 - [Endogenous expressive activation and proactive thought-sharing](endogenous-expressive-activation.md) — high-priority owner vision, 2026-12-13; native nonlinguistic initiative/content, contextual modulation, replaceable language organ, silence and causal attribution; open G5 research vector (related I07/I25/I26/I45); prioritized for SO-17 consideration.
 
 - **Owner future vector (2026-12-13, recorded in `SO17_HANDOFF.md` & `ROADMAP.md`):** Energy-proportional computation and adaptive regional computational tempo/timescales (future research direction, not an immediate optimization or measured hardware requirement).
+
+
+- [Developmental organ use and expressive self-supervision](developmental-organ-use-and-expressive-self-supervision.md) — owner seed, 2026-12-13; learning to operate a frozen linguistic organ through native temporal activity, predicted expressive consequences and ordinary sensory return; compare calibrated readout, temporal prefixes and compatible K/V interfaces; open hypothesis, not SO17 mandate.
