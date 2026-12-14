@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "campaign": "EXP-0012-SO18",
+  "spec_id": "so18_overnight_cohorts_v1",
+  "created_utc": "2026-12-14T11:58:00Z",
+  "decision_ref": "SO18_DECISION_LOG.md#D004",
+  "source_sha256": {
+    "src/so18_vivarium_common.hpp": "45254f1e3bbbdf5d2b82c2fe53f09874b27bbb5b59703bba1f750524c3bd574d",
+    "src/so18_vivarium_sc12.cpp": "6b4ac4f3f028bf1b79d66373722616463ee13e32186ea6537ad974b2771c9a4d",
+    "src/so18_vivarium_rcomm.cpp": "4df9749afecf8a8114ee39b390b7637fe999bff4756419e5adc55f5a862eb4a0",
+    "src/sc12_reciprocal_continuum.hpp": "bc513c42a7fe724a6e98199843f0371fe3884b074f7b2a3cdc479bdf743b5f3a",
+    "src/so17_t1a_longitudinal.cpp": "8d7c8c68ce5f896813fe2efe7ad214500dcb7fbdd97e18e9f1ac7b0cb7054712",
+    "vivarium/commands.go": "e369d4c2bd503bcbea230a92671205976fddeb3055b76bf72affb1f586f9b69f",
+    "vivarium/contract.go": "549dd6db1e69beb34cabc262763582e7c9f65e1c529cf50359d5f27a1e1e7eca",
+    "vivarium/main.go": "7e1bfdfeef8b408df28a6ba5b5f82c882995cd4c5a11b1017e0bde14312f8eb2",
+    "vivarium/vivarium_test.go": "cfd22e5f484feb369e0b62dba3c781e2c7f91f4f415d74a590d0ca4ee2b49ea3",
+    "vivarium/watchdog.go": "4844b37621eee6c171bff8fffa9f43544d4b2c560ee22277e15cb6dc94314d6d"
+  },
+  "cohorts": {
+    "A": {
+      "cohort_name": "SC12_SINGLE_SCALE_REF",
+      "substrate_name": "SC12_V2_SINGLE_SCALE",
+      "substrate_version": "so12-single-scale-v1",
+      "variant": "single_scale",
+      "role": "reference",
+      "host": "x299",
+      "durable_root": "/mnt/work/so18/vivarium_data",
+      "individuals": [
+        { "individual_id": "sc12_ref_128001", "seed": 128001 },
+        { "individual_id": "sc12_ref_128002", "seed": 128002 },
+        { "individual_id": "sc12_ref_128003", "seed": 128003 },
+        { "individual_id": "sc12_ref_128004", "seed": 128004 }
+      ],
+      "seeds": [128001, 128002, 128003, 128004],
+      "mode": "run",
+      "max_wall_sec": 32400,
+      "ckpt_interval_sec": 900,
+      "telemetry_interval": 50000,
+      "lease_until_utc": "2026-12-15T00:30:00Z",
+      "watchdog_interval_sec": 30
+    },
+    "B": {
+      "cohort_name": "NATIVE_R_COMM_V2_REF",
+      "substrate_name": "NATIVE_R_COMM_V2",
+      "substrate_version": "so17-t1a-v2-ref-v1",
+      "role": "reference",
+      "host": "m5pro",
+      "durable_root": "~/.local/share/synaptic-continuum/vivarium",
+      "individuals": [
+        { "individual_id": "rcomm_ref_128011", "seed": 128011 },
+        { "individual_id": "rcomm_ref_128012", "seed": 128012 },
+        { "individual_id": "rcomm_ref_128013", "seed": 128013 },
+        { "individual_id": "rcomm_ref_128014", "seed": 128014 }
+      ],
+      "seeds": [128011, 128012, 128013, 128014],
+      "mode": "run",
+      "max_wall_sec": 32400,
+      "ckpt_interval_sec": 900,
+      "telemetry_interval": 50000,
+      "lease_until_utc": "2026-12-15T00:30:00Z",
+      "watchdog_interval_sec": 30
+    }
+  },
+  "predeclared_longitudinal_health_criteria": {
+    "calibration_basis": "SO-18 Phase 1 200k (SC12_v2) and 500k (NATIVE_R_COMM_V2) discovery qualification runs",
+    "global": {
+      "finite_ok": true,
+      "zero_nan_inf": true,
+      "zero_corrupt_checkpoints": true
+    },
+    "SC12": {
+      "quiet_rest_frac_min": 0.50,
+      "fam_val_gap_gt": 0.15,
+      "rev_val_gap_gt": 0.25
+    },
+    "R_comm": {
+      "quiet_frac_range": [0.35, 0.55],
+      "ctx_norm_max_lt": 10.0,
+      "deep_norm_max_lt": 10.0
+    }
+  }
+}
