@@ -95,3 +95,5 @@ Also consult [historical notes](../notes/), [research findings](../research/find
 
 
 - [Activation-carried predictive history and temporal attention organs](activation-carried-predictive-history.md) — revived owner priority, 2026-12-13; bounded path-dependent activation context, predictive consolidation and lifetime checkpoints, learned temporal attention/KV interfaces for organs; consider in SO17 and longitudinal SO18, no mandated architecture.
+
+- [Persistent developmental lifetimes and scientifically safe integration](persistent-lifetimes-and-scientifically-safe-integration.md) — owner SO18 planning priority: architecture-independent lifetime infrastructure, nonlinear stability and compatibility, activation-carried history, staged scientific admission, live checkpoint/fork/steering, optional Gamian lease; no execution authorization.
