@@ -62,3 +62,7 @@ A useful neural circuit can converge, oscillate or sustain transients. Don't opt
 - [Differentiable Plasticity](https://proceedings.mlr.press/v80/miconi18a.html)
 
 These are architectural precedents, not proof of our claim.
+
+
+## Owner clarification and renewed priority (2026-12-13)
+[Activation-carried predictive history and temporal attention organs](activation-carried-predictive-history.md) explicitly distinguishes an activation carrying its own traversal context from the connection kernels above. Revisit in current research; test predictive benefit, long-term consolidation and native-history conditioning of organs. No accepted evidence yet for this exact mechanism.
