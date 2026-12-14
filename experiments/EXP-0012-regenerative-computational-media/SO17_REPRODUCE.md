@@ -3,11 +3,12 @@
 - **Campaign:** EXP-0012 SO-17 — *The First Voice: Endogenous Expression and Compute-Led Adaptive Research*
 - **Charter:** [olostan/SynapticContinuum#80](https://github.com/olostan/SynapticContinuum/issues/80)
 - **Branch:** `experiment/exp-0012-so17-first-voice`
-- **Base `main` SHA:** `b8bd377fc897d0140f6fc18339922e2cddd074e6` (merged SO-16)
+- **Base `main` SHA:** `b8bd377fc897d0140f6fc18339922e2cddd074e6` (merged SO-16; reconciled with `origin/main` `b9d2ede139aad00e7823b535ce1f786b50e52dc2`)
+- **Chronology & Quota Disclosure:** PR #81 initially had a single commit (`8a0add7`), so pre-run freeze chronology is investigator-reported via [SO17_DECISION_LOG.md](SO17_DECISION_LOG.md) and `specs/`, not independently evidenced by Git commit sequence (Critic refs `719621a0`, `166c4cb3`, `decd5849`). Platform API token / quota telemetry is unavailable (`unknown`), and delegation percentages (`~90%+` / `~95%`) are investigator estimates.
 - **Fresh Non-Overlapping Seed Bands (verified disjoint from SO-01..SO-16):**
   - Discovery / Diagnostic (exploration & refinement, not sealed confirmation): `226xxx` / `227xxx`
   - Sealed Confirmation (holdout seeds executed post-Critic PASS): `126xxx` / `127xxx` (`126001..126016` T1A, `126101..126116` T1B, `126201..126216` T2B, `127101..127116` T4)
-- **Verification Status:** Independent third-party re-execution has **not** been performed; separate-OS-process bit-exact checkpoint/resume parity (`0.0e+00`) is verified across Tracks 1A, 2B, and 4.
+- **Verification Status:** Independent third-party re-execution has **not** been performed; separate-OS-process numerical checkpoint/resume parity (`max_abs_diff == 0.0`) is verified on the exact state subsets documented in §5 below across Tracks 1A, 2B, and 4.
 
 ---
 
@@ -25,7 +26,8 @@
 
 | File Path | Source / Contents | SHA-256 | Notes |
 |---|---|---|---|
-| `/tmp/sc16_cifar100_3organs.bin` | Binary float32 export of `CIFAR-100` (`2,400` balanced images, `100` fine / `20` coarse classes) from `ResNet18`, `DINOv2-ViT-S/14`, `ViT-B/16` | `59ed9f4d73c2bdb3d36839facbc72a8168b7bd629e88cfe2caf63af999aa4b9e` | Inherited from SO-16 (`SO16_REPRODUCE.md`); used identically on M5 Pro (Track 2A) and `lenobox` (Track 2B); recorded in `so17_t2a_smoke.json` `bin_sha256` |
+| `/tmp/sc16_cifar100_3organs.bin` | Binary float32 export of `CIFAR-100` (`2,400` balanced images, `100` fine / `20` coarse classes) from `ResNet18`, `DINOv2-ViT-S/14`, `ViT-B/16` | `59ed9f4d73c2bdb3d36839facbc72a8168b7bd629e88cfe2caf63af999aa4b9e` | Ephemeral `/tmp` binary inherited from SO-16 (`SO16_REPRODUCE.md`, converted from `cifar100_3organs.npz`; converter script not committed); used identically on M5 Pro (Track 2A) and `lenobox` (Track 2B); recorded in `so17_t2a_smoke.json` `bin_sha256` |
+| `/Users/olostan/.cache/synaptic-continuum/cifar100/cifar-100-python/meta` | Standard `CIFAR-100` Python pickle metadata (`fine_label_names`, `coarse_label_names`) | `—` *(local cache)* | Required by `src/so17_t2a_nonunary_qrel_smoke.py:355` via `--meta` (defaults to this path) to resolve fine/coarse class names |
 
 ---
 
@@ -166,6 +168,7 @@ HF_HOME=/mnt/work/cache/huggingface /mnt/work/sc13_venv/.venv/bin/python -u \
 ```bash
 python3 src/so17_t2a_nonunary_qrel_smoke.py \
   --bin /tmp/sc16_cifar100_3organs.bin \
+  --meta /Users/olostan/.cache/synaptic-continuum/cifar100/cifar-100-python/meta \
   --model Qwen/Qwen3-0.6B --device cpu \
   --roots 4 --seed-base 226301 --n-sup 48 --n-te 120 --q-steps 6 \
   --json results/so17_t2a_smoke.json
@@ -173,10 +176,11 @@ python3 src/so17_t2a_nonunary_qrel_smoke.py \
 
 ### Track 2B (`lenobox` 12-Thread C++20)
 ```bash
-# Phase-1 Discovery (226201..226208)
+# Phase-1 Discovery (226201..226208; copy /tmp/so17_t2b/so17_t2b_diag.json -> results/so17_t2b_diag.json)
 g++ -O3 -std=c++20 -pthread src/so17_t2b_adaptive_tempo_provenance.cpp -o /tmp/so17_t2b/so17_t2b
 /tmp/so17_t2b/so17_t2b --bin /tmp/sc16_cifar100_3organs.bin \
   --roots 8 --seed-base 226201 --json /tmp/so17_t2b/so17_t2b_diag.json
+cp /tmp/so17_t2b/so17_t2b_diag.json results/so17_t2b_diag.json
 
 # Pre-Freeze Sanity (226251) & Longitudinal Sealed (126201..126216, T=120,000)
 g++ -O3 -std=c++20 -Wall -Wextra -pthread \
@@ -193,7 +197,7 @@ g++ -O3 -std=c++20 -Wall -Wextra -pthread \
 g++ -O3 -std=c++20 -Wall -Wextra -pthread \
   src/so17_t2b_v2_vardrift_diag.cpp -o /tmp/so17_t2b_v2_vardrift_diag
 /tmp/so17_t2b_v2_vardrift_diag --bin /tmp/sc16_cifar100_3organs.bin \
-  --H 128 --T 12000 --roots 8 --threads 8 --seed-base 226281 \
+  --H 128 --T 16000 --roots 8 --threads 8 --seed-base 226281 \
   --json results/so17_t2b_v2_vardrift_diag.json
 ```
 
@@ -201,7 +205,7 @@ g++ -O3 -std=c++20 -Wall -Wextra -pthread \
 ```bash
 HF_HOME=/mnt/work/cache/huggingface /mnt/work/sc13_venv/.venv/bin/python -u \
   src/so17_t3_multirate_reafference_x299.py \
-  --device cuda:0 --model_id Qwen/Qwen3-4B \
+  --device cuda:0 --model-id Qwen/Qwen3-4B \
   --out results/so17_t3_multirate_diag.json
 ```
 
@@ -219,17 +223,17 @@ clang++ -O3 -std=c++20 -pthread src/so17_t4_v2_activation_carried_memory.cpp -o 
 
 ---
 
-## 5. OS-Process Checkpoint Parity Verification (`0.0e+00` Across Tracks 1A, 2B, 4)
+## 5. OS-Process Checkpoint Parity Verification (`max_abs_diff = 0.0` Scope Across Tracks 1A, 2B, 4)
 
-All three native C++20 sealed binaries verify bit-exact separate-OS-process state serialization/deserialization (`max_abs_diff == 0.0e+00`) via `std::system(...)` during execution, and also expose standalone CLI hooks:
+All three native C++20 sealed binaries verify separate-OS-process state serialization/deserialization (`max_abs_diff == 0.0`) via `std::system(...)` during execution on their verified subsets (note: numerical `max_abs_diff = 0.0` applies strictly to the compared state subset listed below, not byte-exact equality of every serialized field across all arms/roots):
 
 1. **Track 1A (`so17_t1a_longitudinal`, verified `16/16` roots, `ckpt_os_max_abs_diff = 0.0` in `so17_t1a_sealed_1260xx.json`):**
-   - Built-in per-root verification runs `run_dev_epoch_long` to `t_dev = 16000`, saves binary `CkptBundle` (`b_sp.save(ck)`), spawns a separate OS process:
+   - **No standalone `--ckpt-save` CLI flag:** Built-in per-root verification runs `run_dev_epoch_long` to `t_dev = 16000`, internally writes `/tmp/ck.bin` via `save_ckpt` (`lines 2627–2631`), and spawns a separate OS process using the exposed `--ckpt-load` and `--ckpt-out` flags:
      ```bash
      ./build/so17_t1a_longitudinal --ckpt-load /tmp/ck.bin --ckpt-out /tmp/ro.bin --t-dev 16000
      ```
-     and compares every post-resume `emitted` bit, `z_comm[32]`, and serialized agent state against an uninterrupted continuous run (`0.0e+00` across all `16` roots).
-2. **Track 2B (`so17_t2b_longitudinal`, verified on `seed=126201`, `split_tick=60000`, `max_abs_diff = 0.0`, `exact_pass = true` in `so17_t2b_sealed_1262xx.json`):**
+     comparing `1,100` post-resume `emitted` bits, `z_comm[32]`, and serialized state against an uninterrupted continuous run (`0.0` across `16/16` roots).
+2. **Track 2B (`so17_t2b_longitudinal`, verified on `arm=0`, `seed=126201`, `split_tick=60000`, `max_abs_diff = 0.0`, `exact_pass = true` in `so17_t2b_sealed_1262xx.json`):**
    - Triggered automatically by `--verify-ckpt`, or manually via two separate OS processes:
      ```bash
      /tmp/so17_t2b_longitudinal --bin /tmp/sc16_cifar100_3organs.bin --H 256 --T 120000 \
@@ -237,7 +241,7 @@ All three native C++20 sealed binaries verify bit-exact separate-OS-process stat
      /tmp/so17_t2b_longitudinal --bin /tmp/sc16_cifar100_3organs.bin \
        --ckpt-load /tmp/t2b_ck.bin --ckpt-out /tmp/t2b_resumed.bin
      ```
-3. **Track 4 (`so17_t4_v2_sealed`, verified on `seed=127101`, `split_ep=2101`, `split_t=6` with 2 concurrent in-flight packets in Hub X, `max_abs_diff = 0.0`, `exact_pass = true` in `so17_t4_sealed_1271xx.json`):**
+3. **Track 4 (`so17_t4_v2_sealed`, verified on `arm=1` `ARM_PACKET_CARRIED`, `seed=127101`, `split_ep=2101`, `split_t=6` with 2 concurrent in-flight packets in Hub X, `max_abs_diff = 0.0`, `exact_pass = true` in `so17_t4_sealed_1271xx.json`):**
    - Triggered automatically by default (`verify_ckpt = true`), or manually via two separate OS processes:
      ```bash
      /tmp/so17_t4_v2_sealed --seed-base 127101 --train-eps 4200 --ckpt-save /tmp/t4v2_mid.ckpt
@@ -245,12 +249,20 @@ All three native C++20 sealed binaries verify bit-exact separate-OS-process stat
        --ckpt-load /tmp/t4v2_mid.ckpt --ckpt-out /tmp/t4v2_resumed.ckpt
      ```
 
+### Checkpoint Verification Scope Table (Serialized vs Compared Fields)
+
+| Track & Source | Verified Arms / Roots / Split | Compared Fields (`max_abs_diff = 0.0`) | Serialized Fields Omitted from `max_abs_diff` |
+|---|---|---|---|
+| **Track 1A** (`src/so17_t1a_longitudinal.cpp:1551–1599`) | `16/16` roots (`126001..126016`), `t_dev = 16,000` + `1,100` post-resume ticks | All serialized float arrays, scalar states, and RNG | `rf_s_idx`, `rf_m_idx`, `rf_d_idx` (deterministic from `sd`) |
+| **Track 2B** (`src/so17_t2b_longitudinal.cpp:567–736, 1510–1544`) | **`1` arm (`arm = 0`), `1` root (`126201`), `1` split (`60,000`)** | Compared state subset (`h`, `h_prev`, `W_obs`, `W_imag2`, `W_imag3`, `W_meta`, clocks/gates per `703–736`) | `M_01`, `M_12`, `M_23`, `M_10`, `M_21`, `M_32`, `endo_buf`, `endo_ptr`, `arm_rng`, `s_age[r]`, `win_reg_updates[r]`, `u_ext_prev`, `ema_tick_flops`, `rand_flops_scale`, `r5_disc`/`r6_disc`/`r7_disc`, `echo_tick_ctr`, `stateless_burst`, `t_cur`, `seed`, `arm`, `H`, `T_total`, MSE/window/eval accumulators (`active_mse_sum`, `sens_mse_sum`, `lag_mse_sum`, `eval_*`, etc.) |
+| **Track 4** (`src/so17_t4_v2_activation_carried_memory.cpp:969–1071, 1386–1441`) | **`1` arm (`arm = 1`), `1` root (`127101`), `1` split (`ep=2101, t=6`, 2 packets in Hub `X`)** | `rng.s`, `ep_done`, `hub_packets.size()`, `train_loss_ema`, `h[r]`, `h_prev[r]`, `W_in[r]`, `W_msg[r]`, `W_rec[r]`, `W_out[r]`, `W_sh[r]`, `hub_packets[k].p_pkt`, `hub_packets[k].a_pkt`, `W_ss`, `W_se`, `W_st`, `W_sg`, `b_sg`, `W_ylin`, `W_y1`, `W_y2`, `b_y1`, `b_y2` | `arm`, `seed`, `d_node`, `local_dwell_age[r]`, `mod_ema`, `E_edge`, `W_xpred[r]`, `lag_buf`, `W_tap`, `hub_packets[k].path_id`, `hub_packets[k].dt_pkt`, `pkt_shuffle_ring`, `shuffle_ptr`, `endo_z`, `endo_y`, `endo_ptr` |
+
 ---
 
 ## 6. Fleet Sync Verification (`x299` & `lenobox` — Zero Unique Un-Synced Evidence)
 
-Both **`x299`** (100% evacuated before relocation shutdown) and **`lenobox`** have **zero unique un-synced SO-17 evidence** remaining remotely:
-- **`x299` Evacuation Verified:** Final Track 1B Sealed outputs (`results/so17_t1b_sealed_1261xx.json`, SHA-256 `101432224cde6cb5dda4fc80c063b6ca496672a9a3c2444cb99dab306aeaf932`, and `results/so17_first_voice_chronicle.jsonl`, `48` events, SHA-256 `901d0fd4a38628f1a1801d526a623a8514d12ee0f99d320b9a67936edd9a09cc`) are locally synced and SHA-256 verified on M5 Pro alongside prior `so17_t1b_diag*`, `so17_t1b_v2_real_packets.json`, `so17_t1b_v3_diag.json`, and `so17_t3_multirate_diag.json`.
+Both **`x299`** (100% evacuated before garage relocation power-off; **post-relocation availability unverified / unavailable for new runs**) and **`lenobox`** have **zero unique un-synced SO-17 evidence** remaining remotely:
+- **`x299` Evacuation Confirmed via Existing Sync Logs:** Final Track 1B Sealed outputs (`results/so17_t1b_sealed_1261xx.json`, SHA-256 `101432224cde6cb5dda4fc80c063b6ca496672a9a3c2444cb99dab306aeaf932`, and `results/so17_first_voice_chronicle.jsonl`, `48` events, SHA-256 `901d0fd4a38628f1a1801d526a623a8514d12ee0f99d320b9a67936edd9a09cc`) were locally synced and SHA-256 verified on M5 Pro alongside `so17_t1b_diag*`, `so17_t1b_v2_real_packets.json`, `so17_t1b_v3_diag.json`, and `so17_t3_multirate_diag.json` prior to `x299` relocation.
 - **`lenobox` Read-Only SHA-256 Audit (`2026-12-13`):** Confirms **zero unique SO-17 artifacts remain exclusively on `lenobox`**:
 
 | `lenobox` Path | Local Repo Path | SHA-256 Match |
@@ -267,12 +279,12 @@ Both **`x299`** (100% evacuated before relocation shutdown) and **`lenobox`** ha
 
 ---
 
-## 7. Git Hygiene Notes (Before PR Commit)
+## 7. Untracked `.jsonl` Archive Retention & Regeneration Notes
 
-- **Large untracked `.jsonl` traces in `results/` must NOT be committed verbatim if compact repo policy applies** (`.gitignore` excludes `build/`, `__pycache__/`, `*.bin`, `*.ckpt`, `runs/`, but does **not** exclude `results/*.jsonl`):
-  - `results/so17_t1a_chronicle_raw.jsonl` (`17,045,641` bytes)
-  - `results/so17_t1a_sealed_packets.jsonl` (`6,125,964` bytes)
-  - `results/so17_t1a_diag_packets.jsonl` (`1,489,253` bytes)
-  - `results/so17_t1a_v2_diag_packets.jsonl` (`1,183,875` bytes)
-  - `results/so17_t1b_synth_packets.jsonl` (`349,329` bytes)
-  - Recommendation: keep compact summary JSONs (`2.2 KB – 206 KB`) + the compact 48-event `so17_first_voice_chronicle.jsonl`, and archive/exclude or `.gitignore` the multi-megabyte raw packet `.jsonl` dumps (while preserving their exact SHA-256 hashes above for local/artifact verification).
+- **Omitted from PR #81, Retained Locally:** The five multi-megabyte `.jsonl` packet dumps in `results/` are **omitted from PR #81** (untracked in the local working tree on M5 Pro) so the repository stays compact, while keeping all summary JSONs (`2.2 KB – 206 KB`) and the `48`-event `so17_first_voice_chronicle.jsonl`:
+  - `results/so17_t1a_chronicle_raw.jsonl` (`17,045,641` bytes) — **regeneration caveat:** re-running `./build/so17_t1a_longitudinal --seed-start 126001 --n-roots 16 --threads 12 --t-scale 1.0 ... --chronicle ...` reproduces deterministic packet fields, **but raw-byte SHA-256 match (`833e02e0...`) is NOT guaranteed** because `wall_ms` embeds runtime wall-clock timestamps (`src/so17_t1a_longitudinal.cpp:1713`).
+  - `results/so17_t1a_sealed_packets.jsonl` (`6,125,964` bytes) — deterministic regeneration via Track 1A Sealed CLI (§4).
+  - `results/so17_t1a_diag_packets.jsonl` (`1,489,253` bytes) — deterministic regeneration via Track 1A Phase-1 Discovery CLI (§4).
+  - `results/so17_t1a_v2_diag_packets.jsonl` (`1,183,875` bytes) — deterministic regeneration via Track 1A-v2 Refinement CLI (§4).
+  - `results/so17_t1b_synth_packets.jsonl` (`349,329` bytes) — deterministic regeneration via Track 1B Phase-1 Discovery CLI (§4).
+- All five files are retained locally in `experiments/EXP-0012-regenerative-computational-media/results/` (untracked) with exact SHA-256 hashes recorded in §3C.

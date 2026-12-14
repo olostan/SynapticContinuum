@@ -56,3 +56,7 @@ Normal perception is through activations, not raw images/video/waveforms/tokens 
 
 ## Experiential commissioning seed (owner, 2026-12-13)
 See [experiential anchors and replaceable-organ commissioning](experiential-anchor-organ-commissioning.md) for reusable known multimodal stimuli, paired activation geometry, calibration adapters, held-out verification and preservation of genuinely new sensory capabilities. No automatic commissioning mandate.
+
+
+## Developmental use after commissioning (2026-12-13)
+[Developmental organ use and expressive self-supervision](developmental-organ-use-and-expressive-self-supervision.md) distinguishes initial coordinate calibration from lifelong learned use of an organ. Transformer-specific prefixes, residuals and compatible K/V interfaces belong in replaceable adapters; native histories and learned expressive capabilities persist. Explore predictive consequences and sensory return without treating self-generated language as external truth.

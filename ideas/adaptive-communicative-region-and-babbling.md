@@ -83,3 +83,7 @@ Starting from identical initialized substrates and identical total sensory energ
 
 ## Owner priority follow-up (2026-12-13)
 [Endogenous expressive activation](endogenous-expressive-activation.md) records the desire for spontaneous contextual modulation/thought-sharing through a replaceable linguistic organ. I25 is one candidate mechanism; do not require its specific region or learning law if alternatives prove better. Distinguish genuine native initiative from fixed notification and whole-state observer. Silence and faithful attribution remain essential.
+
+
+## Self-supervised organ-use extension (2026-12-13)
+[Developmental organ use and expressive self-supervision](developmental-organ-use-and-expressive-self-supervision.md) extends babbling into predictive learning of expressive consequences through a frozen linguistic organ and ordinary sensory return. Separate native initiation/content learning from adapter training; preserve no-return/yoked controls and independent grounding. No required architecture.

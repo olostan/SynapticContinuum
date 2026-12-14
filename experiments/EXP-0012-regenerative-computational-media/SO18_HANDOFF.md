@@ -1,37 +1,53 @@
-# EXP-0012 SO-18 Handoff — Priority Frontier After SO-17
+# EXP-0012 SO-18 Handoff — Persistent Developmental Lifetimes & Scientifically Safe Integration
 
-- **Predecessor Campaign:** SO-17 (`experiment/exp-0012-so17-first-voice`, base `main` `b8bd377fc897d0140f6fc18339922e2cddd074e6`; see [SO17_REPORT.md](SO17_REPORT.md) and [SO17_DECISION_LOG.md](SO17_DECISION_LOG.md)).
+- **Predecessor Campaign:** SO-17 (`experiment/exp-0012-so17-first-voice`, base `main` `b8bd377fc897d0140f6fc18339922e2cddd074e6`, merged `origin/main` `b9d2ede`; see [SO17_REPORT.md](SO17_REPORT.md) and [SO17_DECISION_LOG.md](SO17_DECISION_LOG.md)).
+- **Governing Alignment:** [ideas/persistent-lifetimes-and-scientifically-safe-integration.md](../../ideas/persistent-lifetimes-and-scientifically-safe-integration.md) (no execution authorization or multi-day continuation is granted by this handoff; SO-18 detailed charter should be written after SO-17 final review).
 - **Current Gate State Inherited (`G5 OPEN`):** `G1 PROVISIONAL`, `G2 SCOPED / PROVISIONAL`, `G3 PROVISIONAL`, `G4 PARTIAL`, `G5 OPEN`, `G6 NOT ASSESSED`.
 - **Consumed SO-17 Seed Bands (DO NOT REUSE):** Discovery `226xxx`/`227xxx`; Sealed Confirmation `126xxx`/`127xxx` (plus SO-16 `224xxx`/`225xxx` & `1241xx..1258xx`).
 - **Proposed Fresh SO-18 Seed Bands (verify zero prior collision at launch):** Discovery `228xxx`/`229xxx`; Sealed Confirmation `128xxx`/`129xxx`.
-- **Fleet Advisory (`D16`):** Verify `x299` availability after garage relocation before scheduling dual-GPU `Qwen3-4B` / `SmolLM2-1.7B` workloads; use **M5 Pro** (`clang++` C++20 / MLX) and **Lenobox** (`12t`) for rapid native substrate integration.
+- **Fleet & Lease Policy:**
+  - **M5 Pro** (`64 GiB`, `clang++` C++20 / MLX) and **Lenobox** (`6c/12t`, `~30 GiB`) for native continuous lifetimes and CPU sweeps.
+  - **`x299` (`3080 Ti 12GB` + `3060 12GB`):** 100% evacuated before garage relocation; **verify post-relocation availability and thermal/power limits** before scheduling any dual-GPU workloads.
+  - **Optional `Gamian` Lease (`RTX 4050 6GB VRAM`, `16 GiB DDR5`, modern CPU):** Preserve as an optional overnight compute lease (exact CPU/reachability to verify) with an explicit family-use safe-release boundary and no assumption of continuous availability.
+  - **Hard Horizon:** SO-18 targets an **actual overnight developmental campaign** after design/safety qualification, with **no multi-day continuation without explicit owner authorization**.
 
 ---
 
-## Priority 1 — Activation-Carried Predictive History (`#80#issuecomment-7688607345`)
-- **Starting Evidence:** Track 4 Sealed (`127101..127116`, `results/so17_t4_sealed_1271xx.json`) passed `4/4` prospective hypotheses (`MultiP1HO=0.6872` vs isomorphic `NODE_LOCAL_MATCHED 0.1547`, `FIXED_LAG_TAP_K10 0.2391`, `SHUFFLED 0.0916`; `4.60x` causal `p_in` transplant selectivity; `0.00e+00` 2-packet OS-process parity), but remains scoped to a 5-region synthetic DAG with a 2-slot FIFO hub queue.
-- **Required SO-18 Extensions & Controls:**
-  1. **Concurrent Selective Packet Merging (`K > 2` Overlap):** Replace Track 4's bounded 2-slot FIFO wave queue with learned/salience-gated selective packet merging (`p_merge`) when `3+` waves converge at Hub `X`, comparing against equal-byte `NODE_LOCAL_MATCHED` and fixed-order FIFO.
-  2. **Longitudinal Integration with Adaptive Clocks (`T = 120,000`):** Couple `PACKET_CARRIED` propagation histories (`W_pp = expm(skew)`) into Track 2B's 8-region adaptive-tempo hierarchy (`H=256`, salience-retained non-FIFO `endo_buf`), testing whether activation-carried dwell histories outperform node-local traces on delayed multi-hop consolidation (`hop2`/`hop3`) across `I_ext=0` gaps.
-  3. **Frozen-LLM Layer-Specific `K/V` Temporal-Slot Conditioning:** Move beyond single-snapshot `L_mid` / `C-Cal` packets by projecting temporal activation packets (`p_in(t-k)..p_in(t)`) into layer-specific frozen-LLM `K/V` slots, tested strictly against **equal-slot snapshot controls** (`K/V` slots filled with repeated/static `a_out(t)` or shuffled packet order) and `SIMPLE_TRANSPARENT_READOUT`.
+## 1. Core Transition: From Continuum-Per-Experiment to Persistent Developmental Individuals
+
+SO-17 delivered scoped sealed precursors (`Track 1A` `NATIVE_R_COMM_V2`, `Track 1B` `Organ C-Anchor`/`C-Cal` offline verbalization, `Track 2B` `ADAPTIVE_TEMPO_SYMMETRIC`, `Track 4` `PACKET_CARRIED` on a synthetic DAG) alongside crucial falsifications and engineering caveats (per-episode resets and FIFO exit swaps in Track 4; engineered `has_sens` switches in Track 1A; conditional `noinput_consol_drive` scheduling in Track 2B; `STATELESS_INPUT_CHANGE_B3` outperforming stateful clocks on discrete jumps; cold-start `h_mid -> r_text` collapse in Track 3).
+
+Following [persistent-lifetimes-and-scientifically-safe-integration.md](../../ideas/persistent-lifetimes-and-scientifically-safe-integration.md), SO-18 shifts from isolated per-experiment runs to **persistent, versioned developmental individuals**:
+
+1. **Preserve Unchanged Viable Reference Implementations & Continuing Lineages:**
+   - Keep frozen SO-17 viable substrates (e.g., `NATIVE_R_COMM_V2` and `ADAPTIVE_TEMPO_SYMMETRIC` / `PACKET_CARRIED` baselines) as immutable runnable reference controls rather than rewriting or normalizing/resetting native state to mask instability.
+   - Start viable reference lifetimes early on independent ancestral roots while candidate modifications are tested separately; never overwrite an original developmental lineage.
+2. **Minimal Architecture-Independent Persistent Runtime Infrastructure:**
+   - Keep the native state and update dynamics architecture-owned, wrapped in a minimal CLI/socket/SSH lifecycle layer providing:
+     - **Versioned Checkpoint Lineage:** Immutable individual/checkpoint IDs, parent lineage, code/build/backend/dtype/hardware hashes, active compute time vs wall-clock vs experiential time, RNG, modulation, plasticity, in-flight activation-carried history, pending asynchronous queues, and organ version/state.
+     - **Full-State Verification:** Verify separate-OS-process checkpoint/resume parity across **all** serialized matrices, buffers, queues, and RNGs (closing the Track 2B/Track 4 `max_abs_diff` field omissions documented in `SO17_REPORT.md` §5A).
+     - **Observer-Neutral Telemetry & Bounded Live Steering:** Sparse, read-only default observation validated with instrumentation on/off and checkpointing on/off controls; asynchronous, typed, timestamped, idempotent interventions applied only on counterfactual forks initially (no hidden host phase/task oracle; forks correlated within root, no pseudoreplication).
+   - Never spend the entire campaign building infrastructure or distributed dashboards; keep storage local/private and commit manifests/hashes only.
+3. **Staged, Scientifically Controlled Admission (Nonlinear Compatibility First):**
+   - Explicitly treat **nonlinear interaction** as a core scientific risk: combining individually successful SO-17 mechanisms—parameters, formulas, numerical precision, accumulation/execution order, propagation, plasticity, temporal history, and adaptive regional tempo—can drive a continuing trajectory into dormancy, saturation, oscillation, instability, or loss of acquired competence. Do **not** assume composability or attempt simultaneous all-mechanism integration.
+   - Use staged go/no-go checks on isolated forks before admission: finite states, bounded activity, nontrivial recovery, retained associations + novel learning, stability across roots/perturbations, meaningful quiet/no-input dynamics, and thermal/resource headroom. Preserve crashes and negative results rather than tuning holdouts or resetting failed runs.
+4. **Actual Overnight Developmental Lifetimes (Not Raw Tick Counts Alone):**
+   - Evaluate continuous overnight lifetimes across independent ancestral roots and paired counterfactual forks with matched experience streams, uninterrupted reference controls, multiple developmental regimes and quiet intervals, ongoing native plasticity rather than scheduled host replay, and actual active-compute / wall / experiential time accounting.
 
 ---
 
-## Priority 2 — Developmental Organ Use & Expressive Self-Supervision (`D06` / `Track 3` Recovery)
-- **Why Track 3 Failed (`227001..227004`, `results/so17_t3_multirate_diag.json`):** Cold-start `MULTIRATE_REAFFERENCE` pulled prompt-end `h_mid` toward standalone text `r_text`, pushing the ungrounded `30,720`-D soft prefix off the instruction-following manifold (`0.3889 -> 0.0278` autoregressive factor acc, degenerating to `'( ( ( ( ( ( ( ('`).
-- **Day-1 SO-18 Protocol (`ideas/developmental-organ-use-and-expressive-self-supervision.md`):**
-  1. **Anchor-Commissioned Warm Start:** Initialize from `Track 1B-v3`'s anchor-commissioned organ (`Organ C-Anchor` / calibrated readout-space `Organ B`, avoiding cold-start `30,720`-D prefix drift).
-  2. **Calibrated Readout-Space Re-Afference + Grounded Listener Consequences:** Compute re-afferent discrepancy in calibrated readout/anchor space (`P_xi(z_t) -> \hat{r}_anchor` or calibrated logit space) rather than raw prompt-end `h_mid`, paired with a bounded grounded listener returning real consequential feedback (`r_world`) that alters subsequent internal state and behavior (closing the `G5` action-consequence loop).
-  3. **Mandatory Factorial Attribution (`E_theta x A_phi`):** Separate native continuum plasticity (`E_theta` only) vs adapter fitting (`A_phi` only) vs co-adaptation (`E_theta + A_phi`) vs `OPEN_LOOP`, `CYCLE_ONLY_NO_GROUNDING`, and `SHUFFLED_CONSEQUENCE` controls, verifying `twin_hist_div > 0` (which remained `0.0000` in Track 3) and non-degradation of held-out `HELDOUT_UNSEEN` fidelity.
+## 2. Optional, Evidence-Driven Staged Research Probes (Not Mandatory Integration)
 
----
+The following SO-17 open horizons remain **optional, evidence-driven staged probes** to be admitted on forks only when prior stages qualify safely—**never** as mandatory simultaneous integration or checklist-style `G5` gate advancement:
 
-## Priority 3 — Unresolved Expressive & Adaptive-Tempo Integration (`G5` Gate Evaluation)
-1. **Close Track 1A `LATE_ATTACH` & `HAB_Q` Gaps:**
-   - In `1260xx`, organ-free development followed by late organ attachment (`LATE_ATTACH`) reached `HistAlign=0.9317` and `NOIN=4.07x` but trailed always-attached `NATIVE_R_COMM_V2` on `UNS_J` (`0.6972` vs `0.8315`). Test longer or replay-assisted post-attachment accommodation (`W_rec_s` + `Organ C-Anchor` commissioning) to close this gap.
-   - Diagnose why `NATIVE_R_COMM_V2` tied fair `FIXED_THRESHOLD_ALERT` on `HAB_Q` (`0.7608` vs `0.7611`) and test genuinely graded habituation trajectories (non-binary repetition durations).
-2. **Continuous Non-Episodic Drift Falsifier for Adaptive `omega_r` Clocks (`Track 2B`):**
-   - `Track 2B` Sealed (`1262xx`) and `2B-v2` (`226281..226288`) falsified stateful `omega_r` clocks against `STATELESS_INPUT_CHANGE_B3` on piecewise-episodic jumps (`||Δu||=1.0`, `Acc/GF 0.1422` vs `0.0745`).
-   - Test **continuous slow drift + sub-threshold jitter** (where `||Δu_t||` stays below single-tick jump triggers while cumulative error/novelty accrues, plus variable dwell times without abrupt boundaries), alongside integrating `2B-v2`'s **salience-retained non-FIFO `endo_buf`** at `T >= 120,000`.
-   - Preserve `D05` discipline: report absolute associative duty (`R5..R7`) separately from sensory idling, and never equate simulated FLOPs to unmeasured hardware energy.
-3. **`G5` Advancement Criteria:** Evaluate whether integrating (i) a multi-epoch continuing lifetime (`T >= 60k–120k`), (ii) activation-carried `K/V` history conditioning, (iii) calibrated replaceable expressive organs (`Organ C-Anchor` / `C-Cal` verified on `1261xx`), and (iv) a bounded real-task/domain listener consequence loop (where unsolicited native expressions or chosen silences alter future world interactions and learning) suffices to advance **`G5`** from **`OPEN`** to **`PROVISIONAL`** or **`PASS`** (within stated scope) under independent adversarial review.
+- **Activation-Carried History Probes (`Track 4` -> [activation-carried-predictive-history.md](../../ideas/activation-carried-predictive-history.md)):**
+  - Address Track 4's documented synthetic-task bounds (`Agent::PathState` host routing, `path_id` matching at stage 2, `6/35 = 17.1%` FIFO exit-order reversal when `dt1 - dt2 > 3`, per-episode `reset_stream_state()`, supervised `y_true`, host-scheduled replay, and non-parity in total queue/parameter/compute).
+  - If warranted by fork safety checks: test salience-gated merging beyond 2-packet FIFO (`K > 2`), persistent non-reset lifetimes, `T >= 120k` adaptive-tempo integration, or layer-specific frozen-LLM `K/V` temporal-slot conditioning against equal-slot snapshot and shuffled-history controls.
+- **Developmental Organ Use & Expressive Attribution (`Track 1A/1B/3` -> [developmental-organ-use-and-expressive-self-supervision.md](../../ideas/developmental-organ-use-and-expressive-self-supervision.md)):**
+  - Note Track 1B Sealed (`1261xx`) left `Qwen3-4B C-Cal HELDOUT_UNSEEN` (`0.5135 < 0.65`), `C-Anchor TwinDiv` (`0.3469 < 0.70`, `K=20`), `SmolLM2` raw sham (`0.7266/0.6992 < 0.85`), and `NOIN_INT`/`LATE_ATTACH` (`~0.10–0.25`) gaps, alongside `16/16` offline within-root `CAL` fallback overlap (`NOIN_INT` `16/16`, `LATE_ATTACH` `15/16`).
+  - If pursued on forks: initialize from an anchor-commissioned interface (`K > 20` or continuous coordinates) rather than cold-start `h_mid -> r_text` soft-prefix alignment (which collapsed `0.3889 -> 0.0278` in Track 3), align in calibrated readout space with bounded listener consequences, and run factorial `E_theta x A_phi` controls; compare latent predictive return against occasional independent decoding rather than autoregressive feedback on every event.
+  - Also optional: testing whether `NATIVE_R_COMM_V2`'s engineered `has_sens` mode switches (`SO17_REPORT.md` §2.2) can be replaced or refined by learned modulation, and closing `LATE_ATTACH` (`0.6972` vs `0.8315`) and `HAB_Q` (`0.7608` vs `0.7611` `FIXED_THRESHOLD_ALERT`) gaps.
+- **Adaptive Tempo Continuous-Drift & Salience-Buffer Probes (`Track 2B`):**
+  - `Track 2B` falsified stateful `omega_r` clocks against `STATELESS_INPUT_CHANGE_B3` on piecewise `||Δu|| > 0.35` jumps, showed `R5..R7` duty increases relied on explicit `noinput_consol_drive=0.28` scheduling, and saw `T=120k` `endo_buf` FIFO eviction fail `H-T2B.3` (`2H/3H 0.6875/0.4688`), with `2B-v2` restoring `0.8438/0.7188` only at discovery `H=128, T=16k`.
+  - If justified: test slow sub-threshold continuous drift without abrupt jumps and validate salience-retained non-FIFO `endo_buf` at `T >= 120,000` (preserving `D05` non-energy reporting).
+- **`G5` Assessment:** Any candidate promotion of `G5` from `OPEN` requires causal evidence from persistent continuing individuals (native initiative/content attribution, non-trivial consequence loops, preserved stability without oracle shortcuts or checklist aggregation) vetted by independent adversarial audit.
