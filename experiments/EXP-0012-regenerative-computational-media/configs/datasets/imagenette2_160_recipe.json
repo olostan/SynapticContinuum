@@ -1,0 +1,26 @@
+{
+  "dataset_id": "imagenette2_160_v1",
+  "description": "Public Imagenette2-160 real natural photographs (10 ImageNet classes, >=160px short edge) used as grounded physical visual observations for SO-15 Track 1B (Lifelong Replaceable Vision Organs & Spatial Active Foveation).",
+  "source_url": "https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz",
+  "license": "ImageNet / fastai Imagenette public research subset",
+  "archive_sha256": "64d0c4859f35a461889e0147755a999a48b49bf38a7e0f9bd27003f10db02fe5",
+  "local_extract_path": "/tmp/sc15_data/imagenette2-160",
+  "vision_organs": [
+    {
+      "name": "Organ_A_ResNet18_layer4",
+      "torchvision_weights": "ResNet18_Weights.IMAGENET1K_V1",
+      "checkpoint_filename": "resnet18-f37072fd.pth",
+      "intermediate_layer": "layer4 (512-dim spatial activation grid & avgpool, NO classification logits)",
+      "native_label_access": false
+    },
+    {
+      "name": "Organ_B_MobileNetV3Large_features",
+      "torchvision_weights": "MobileNet_V3_Large_Weights.IMAGENET1K_V1",
+      "checkpoint_filename": "mobilenet_v3_large-8738ca79.pth",
+      "intermediate_layer": "features (960-dim spatial activation grid & avgpool, incompatible latent space, NO classification logits)",
+      "native_label_access": false
+    }
+  ],
+  "regeneration_command": "mkdir -p /tmp/sc15_data && curl -sSL https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz -o /tmp/sc15_data/imagenette2-160.tgz && tar -xzf /tmp/sc15_data/imagenette2-160.tgz -C /tmp/sc15_data",
+  "note": "Bulk images and pretrained weights are strictly excluded from Git per Small-Git policy."
+}
