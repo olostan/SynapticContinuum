@@ -1,5 +1,25 @@
 # SynapticContinuum — Research Atlas: Questions Before Mechanisms
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
+
+## New research frontier — open questions, not an authorized experiment sequence
+
+| Question | Candidate families / discriminators |
+|---|---|
+| Contextual meaning without enumeration | carried history + ambient/latent context, predictive state equivalence, mixed selectivity, conditional factorization; same cue different context, missing context, held-out compositions |
+| Developmental capacity | predictive GNG/GWR, expandable recurrent field, adaptive basis/rank; grow/split/merge/prune, repeated vs independent facts, rare exceptions, memory/search/active cost |
+| Complementary acquisition and consolidation | dual growing memory vs single multiscale field, local learning and replay; retained competence and acquisition efficiency after quiet |
+| Heterogeneous laws | homogeneous/static/dynamic local mixtures and evolved operators; native vs external selection, cross-region compatibility, transition stability and in-flight history |
+| Endogenous yield | matched pause, frozen synaptic/structural plasticity, noise, replay, subsequent novel predictions; not mere activity |
+| Rich indirect experience | context-conditioned frozen organ queries, temporal K/V, calibrated anchors, source reliability, withdrawal, strong transparent readout and retrieval |
+| Vivarium intervention | observational neutrality, exact compatible restore, lineage, safe law/geometry/tempo/organ changes on forks, independent root comparisons |
+
+Use common progressively complex experience streams and compare genuinely different candidates; track capability gaps and reusable mechanisms. No fixed architecture or mandatory sequence. Older questions and evidence below remain valid in their original scope. See [morphogenesis idea](ideas/developmental-morphogenesis-and-contextual-consolidation.md).
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 **Reframed 2026-10-24 · extended 2026-10-30 · living critical map · not an architecture specification.**
 The earlier 2026-10-22 neural-recurrence-focused version is preserved at [archive/ATLAS-2026-10-22.md](archive/ATLAS-2026-10-22.md). Start from [VISION.md](VISION.md), [THEORY.md](THEORY.md) (the candidate predictive-dynamics organizational lens), and [FOUNDATIONS.md](FOUNDATIONS.md). No result currently establishes the full vision.
 

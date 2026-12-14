@@ -1,5 +1,15 @@
 # Experimentation protocol — SynapticContinuum
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
+
+## Current campaign contract — discovery and confirmation are distinct
+
+[RESEARCH_METHOD.md](RESEARCH_METHOD.md) supersedes legacy linear design/execution sequencing for future *authorized* objective campaigns, not frozen specs or evidence standards. Define a practical capability goal and resource lease; adapt exploratory trials and pursue alternative solutions as evidence changes. Do not freeze entire campaign or stop on first hypothesis verdict. Commit prospective specs/source/config/data/splits/metrics and controls before fresh confirmation of a retained claim; preserve all exploratory and negative results, decision DAG and independent review. Never change sealed criteria retrospectively. Candidate portfolios include equations/contracts, evidence, scope, limitations and compatibility. Use common progressive experiences, growth curves and strong simple alternatives. For structural/law/region/tempo/organ changes follow [VIVARIUM](VIVARIUM.md): protected references, forks/sham, full state/version/history/queue compatibility, observer neutrality, safe transitions, resource leases and no resets. Test silent developmental yield against pause/frozen/noise/replay. No automatic new execution; SO18 remains governed by original charter, #83 withdrawn, SO19 deferred.
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 **Version 1.1 · 2026-10-30**. This protocol governs *new executable experiment directories* under `experiments/EXP-####-slug/`. Existing E001–E006 proposal documents remain valid and unchanged. Experiments are research, not production releases. The primary scientific goal is causal, persistent endogenous neural-state development, **not** conversational correctness, speed, or consciousness claims.
 
 ## Contract: design, execution, evidence, review

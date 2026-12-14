@@ -1,0 +1,36 @@
+# Vivarium — heterogeneous developmental research playground
+
+**Vision and capability contract, 2026-12-14.** Not a claim that every control below exists. SO18 is an ongoing investigation of basic lifecycle infrastructure; its final evidence is pending. No new implementation or run authorized by this document.
+
+## Boundary
+SynapticContinuum is the native developing medium; Vivarium is the laboratory around it. Native execution, acquired state, prediction, local learning, regional clocks, morphology and initiative belong to each runtime. Vivarium manages lifecycle, resource leases, observations, experience delivery, controlled perturbation and evidence, never authors hidden thoughts or selects native behavior under the guise of autonomy. Existing standalone C++ runtimes and Go supervisor are candidates for reuse, not a mandated language or backend. Support heterogeneous experimental architectures and versions; no forced migration or universal internal representation.
+
+## The playground we want
+An investigator can create a minimal seed or restore a developed individual, run several different mechanisms simultaneously, inspect their developing behavior and compare them on common experience streams. Interactively observe sparse native activity/history/regions/geometry, inspect learning and drift, attach/detach/swap optional organs, introduce observations and consequences, regulate modulations, vary regional clocks and integration constants separately, change parameters, enable/disable/replace laws, compare mixtures or combinations, stimulate or inhibit selected native activity, freeze selected plasticity or structural growth, introduce new candidate operators, and fork a developed state for counterfactual research. This is a desired experimental surface, not a checklist or permission to change reference individuals.
+
+Controls may apply to individual, region, population, edge, packet or operator where supported. Typed capabilities declare units, domains, shape/version, supported state transition and experimental cost. UI can eventually provide a live interactive lab bench with trajectory/history views, region memberships, operator/parameter inventory, organ status, clocks, comparative plots, timeline and fork tree; start with minimal CLI/socket/SSH and compact machine-readable evidence. No dashboard-first diversion.
+
+| Capability | Desired scientific semantics |
+|---|---|
+| Life | launch, pause/resume, checkpoint/stop, restore, fork, observe; protected reference continues independently of researcher |
+| Experience | controlled streams, time/provenance, bounded input/action, explicit unknowns, same-exposure comparison |
+| Laws | versioned operator families, enable/disable/switch/blend, fixed vs local native selection, state compatibility |
+| Morphology | growth/split/merge/prune, adaptive local dimensions and regions, transactional identity/history remap |
+| Modulation | targeted magnitude/duration/route; distinguish direct intervention from learned regulation |
+| Tempo | regional cadence, time constants, physical/experiential time and native update counters |
+| Organs | replaceable versioned sensory/associative/expressive adapters, async request/response, attach/detach/swap |
+| Observation | read-only default, trace and probe neutrality, state/weight/region/packet summaries and causal comparison |
+
+## Candidate mechanism commons
+Keep reusable independent versioned candidates, not a winning architecture mandate: native law equations, operator state schema, input/output units/geometry, clocks, dependencies, resource footprint, stability assumptions, evidence/scope, failure domains, known compatible/incompatible combinations, migration semantics and reproduction commands. Include exploratory, qualified-in-scope, negative-in-scope and unresolved candidates. Store small manifests and references to frozen source/results; do not build a generic plugin framework before useful prototypes. Native may eventually select/compose/develop laws through local learned signals; investigator control is a distinct experimental condition. Test homogeneous vs static heterogeneous vs dynamic selection, sham and oracle selection, parameter-only variants; no assumption that arbitrary mechanisms compose. Select combinations by evidence/compatibility, not exhaustive combinatorial search.
+
+## Persistence and scientifically safe steering
+Immutable individual/root/fork/checkpoint IDs, parent relationships and ancestry, architecture/config/law/precision/compiler/device/model/adapter versions, RNG, topology, local dimensions, region membership, plasticity/eligibility, modulators, all residual states, history packets and pending queues, environment cursor, pending organ requests and resolved outputs, physical/active/experiential age and update counters. Native state schema and serialization owned by runtime. Atomic consistent snapshots, checksummed durable local storage, previous valid generation, lease and recovery verification, resource caps, no large blobs in Git. No silent restart/reset; paused time separate from active. Same-backend full-state parity where deterministic, cross-backend drift and behavioral equivalence separate. Checkpoint and telemetry neutrality verified; observation can affect scheduling. Forks correlated within root, not independent replicates.
+
+Every intervention typed, authorized, versioned, timestamped/idempotent, logged with requested/actual native application boundary and acknowledgment; bounded queues/backpressure and safe consistency cut. Architectural/law/geometry changes on experimental forks first; preserve original reference and sham transition. Handle pending packet geometry/history versions, state mapping, clock changes, organ request deduplication and partial failure. Prefer reversible changes, shadow maturation or gradual bounded transitions; no arbitrary remote code, unsafe physical action or hidden task oracle. Even tiny formula/precision/scheduling changes can cause nonlinear instability. Report finite-state/gain/retention/learning/quiet/recovery/queue/thermal evidence, not merely uptime. No auto-normalization/reset to hide failure. If no safe migration, start distinct roots; never claim developmental continuity from weights alone.
+
+## Resource and privacy policy
+Private fleet only, see [RESEARCH_FLEET](RESEARCH_FLEET.md); verify current leases, power/thermal/moisture/disk/RAM/VRAM, family-use boundaries, no duplicate jobs. Native operation independent of researcher/LLM availability within authorized lease; deterministic supervision, safe-stop/checkpoint on deadline or unsafe conditions, no automatic indefinite or multi-day runs. No private feeds, live robotic/physical actuation, unrestricted communication or cloud/employer resources without separate authorization. Optional organs not continuous mandatory inference.
+
+## Progress and limits
+Validate minimal lifecycle before richer controls; actual scientific prototypes and reusable mechanisms take priority over packaging. Longitudinal development only worthwhile if useful acquired changes or causal questions can be measured. SO18 final report and PI review determine what has actually been delivered; do not retroactively claim the playground vision as achieved. No SO19 launch authorized.

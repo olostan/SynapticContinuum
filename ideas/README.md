@@ -1,5 +1,15 @@
 # Research idea commons — living seed index
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](../VISION.md), [VIVARIUM.md](../VIVARIUM.md), [RESEARCH_METHOD.md](../RESEARCH_METHOD.md), and the [transition record](../notes/2026-12-14-morphogenetic-era.md).
+
+## Current synthesis and disposition (2026-12-14)
+
+The [morphogenesis and contextual consolidation paper](developmental-morphogenesis-and-contextual-consolidation.md), [VISION](../VISION.md), [THEORY](../THEORY.md), [VIVARIUM](../VIVARIUM.md), [RESEARCH_METHOD](../RESEARCH_METHOD.md) and [transition record](../notes/2026-12-14-morphogenetic-era.md) capture the owner direction: developing representational capacity and laws, implicit/latent contextual meaning, heterogeneous regional mechanisms, dual or multiscale acquisition/consolidation, meaningful endogenous yield and optional organ-mediated conditional experience. Existing idea IDs and files retained. All are open research seeds, not an implementation checklist. Issue #83 withdrawn, no parallel or SO19 execution. Await SO18 final review.
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 Read this alongside [VISION](../VISION.md), [THEORY](../THEORY.md), [ROADMAP](../ROADMAP.md), [AGENTS](../AGENTS.md) and [EXPERIMENTATION](../EXPERIMENTATION.md). The ideas are competing hypotheses, not a backlog of mandatory implementations, a replacement for the roadmap, or evidence of cognition. Scientific source of truth for tested claims is frozen specifications, raw evidence and reviewed reports.
 
 ## Active and deferred design seeds (snapshot: 2026-12-08, SO-11 closeout `a91ec69` / PR #69)
@@ -107,3 +117,9 @@ Also consult [historical notes](../notes/), [research findings](../research/find
   - **Falsified Discovery Probes (Tracks 2A & 3):** Track 2A (`226301..226304`) showed `scrambled_upper` Random-Kitchen-Sinks mixer (`0.6721`/`0.7112`) beating `promptfree_qrel` (`0.6256`/`0.6992`); Track 3 (`227001..227004`) falsified cold-start `h_mid -> r_text` multirate re-afference (`0.3889 -> 0.0278` manifold collapse), informing future tests of [developmental-organ-use-and-expressive-self-supervision.md](developmental-organ-use-and-expressive-self-supervision.md).
   - **Activation-Carried Propagation History (`PACKET_CARRIED`, Track 4 sealed `127101..127116`, `n=16`):** Related to [activation-carried-predictive-history.md](activation-carried-predictive-history.md) and scoped strictly to a synthetic 5-region DAG (`4/4 PASS` on `H-T4.1..4`: `MultiP1HO 0.6872` vs `NODE_LOCAL_MATCHED 0.1547`, `4.60x` `p_in` transplant selectivity, `0.00e+00` compared-field OS-ckpt parity on `arm=1, seed=127101, split_ep=2101, split_t=6`). **PI caveats:** host-managed `PathState` routing (`path_id` matching at stage 2), `6/35 = 17.1%` FIFO `hub_packets.front()` exit-order reversal when `dt1 - dt2 > 3`, per-episode `reset_stream_state()`, supervised `y_true` + host-scheduled readout replay, arm-specific RNG, and `96D` per-region vs total storage/parameter/compute non-parity.
   - **SO-18 Transition:** Aligns with [persistent-lifetimes-and-scientifically-safe-integration.md](persistent-lifetimes-and-scientifically-safe-integration.md) (viable reference lifetimes, minimal architecture-independent lifecycle/lineage infrastructure, staged admission, overnight lifetimes).
+
+
+- [Developmental morphogenesis, contextual compression and complementary growing memories](developmental-morphogenesis-and-contextual-consolidation.md) — owner/PI SO18 brainstorming, 2026-12-14: adaptive neural gas/GWR, contextual prediction, growing/splitting/merging dimensions and topology, fast/slow structures, quiet consolidation, scaling against combinatorial explosion; candidate SO19 direction, not execution authorization or gate promotion.
+
+
+- [Trajectory-centric associative memory and contextual attention](trajectory-centric-associative-memory.md) — owner seed 2026-12-14: activation paths as primary objects, node-local historical references, attention, predictive consolidation, safe morphogenesis; deferred, no launch.

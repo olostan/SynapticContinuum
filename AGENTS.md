@@ -1,5 +1,15 @@
 # SynapticContinuum — Research Agent Guide
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
+
+## Required current operating agreement (read before new work)
+
+Read [RESEARCH_METHOD.md](RESEARCH_METHOD.md) and [VIVARIUM.md](VIVARIUM.md) along with VISION, THEORY, FOUNDATIONS, ATLAS, ROADMAP, EXPERIMENTATION and actual evidence. Goal-directed solution search, adaptive discovery, heterogeneous laws, structural development and contextual compression are the current research orientation. Prioritize reusable useful mechanisms and actionable paths; experiments are instruments, not endpoints. Owner controls launch/leases; PI reviews/merges only with owner approval; Neon directs adaptive scientific search and delegates routine work to Hydrogen, independent critic where feasible. No premature closure or quota waste. Preserve negative results and prospective confirmation. Existing SO18 unchanged; issue #83 withdrawn, no SO19/parallel launch. Later references to its amendment are historical. No architecture migration or live intervention authorization from this documentation revision.
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 **Revision 2026-10-30.** This is an open scientific exploration, not a roadmap to implement a settled architecture. The **first required read** is [VISION.md](VISION.md), then [THEORY.md](THEORY.md), [FOUNDATIONS.md](FOUNDATIONS.md), [ATLAS.md](ATLAS.md), this guide, [SOURCES.md](SOURCES.md), [research prior art](research/findings/) and the relevant existing [reports](experiments/). The [2026-10-30 dialogue synthesis](notes/2026-10-30-predictive-dynamics-synthesis.md) preserves provenance and unresolved objections. Older [atlas](archive/ATLAS-2026-10-22.md) and [idea papers](ideas/) preserve historical alternatives.
 
 ## North star in a paragraph
@@ -65,7 +75,7 @@ For executable experiments, follow [EXPERIMENTATION.md](EXPERIMENTATION.md). Do 
 
 ## Current repo navigation and state
 
-Original October 2026 parallel-research campaign instructions remain under research/campaigns/2026-10-parallel/ as **historical campaign protocols**, not a new universal architecture mandate. Keep prior findings/notes in place. EXP-0001–0005 results constrain specific mechanisms. EXP-0006 / PR #16 is an unmerged *design proposal*, not the adopted project vision; do not edit it without a separately agreed review. Prefer discussing/recording an architecture-neutral hypothesis before issuing an implementation campaign.
+Original October 2026 parallel-research campaign instructions remain under research/campaigns/2026-10-parallel/ as **historical campaign protocols**, not a new universal architecture mandate. Keep prior findings/notes in place. EXP-0001–0005 results constrain specific mechanisms. Earlier EXP-0006 design material is historical; consult current accepted reports rather than treating it as the adopted vision. Prefer discussing/recording an architecture-neutral hypothesis before issuing an implementation campaign.
 
 ## Useful reviewer challenge
 
@@ -90,3 +100,10 @@ Follow the [dataset and derived-feature reproduction contract](EXPERIMENTATION.m
 
 ## Campaign-independent research continuity (2026-12-13)
 The owner explicitly requires durable idea capture even when a seed is deferred, speculative, rejected or outside the current charter. At each campaign start and closeout, audit the idea index against the current discussion/decision log; capture any missing substantive idea in a separate versioned paper (or a clearly identified section in an existing paper), index it, and record disposition and why it might warrant revisiting. Issues are assignments, not the sole store of ideas. Preserve owner intuitions separately from proposed mechanisms and results. Record known gaps rather than claiming exhaustive recovery of private conversations. See [I29](ideas/temporal-validity-and-experiential-reevaluation.md) for historical experience vs present validity. Read [RESEARCH_FLEET.md](RESEARCH_FLEET.md) before allocating compute; use measured operational evidence and update it when workload/backend characteristics materially change.
+
+
+## Goal-directed solution discovery and architectural pluralism (2026-12-14)
+
+Owner/PI clarification: our scientific campaigns are searches for workable mechanisms toward the enduring vision, not a sequence of isolated hypothesis verdicts. Experiments are instruments within adaptive solution discovery. Pursue alternative mathematical laws, diagnose failures, improve or replace candidates and preserve useful partial solutions with their scope, costs, failure regimes and compatibility. A negative result is information, not automatic completion; honestly report unresolved goals when no solution found within resources. Discovery may adapt rapidly; prospective held-out confirmation, causal controls and preservation of negative evidence still govern claims. Do not optimize benchmark proxies at the expense of vision, manufacture work or change sealed criteria. A campaign's deliverable is a defensible solution portfolio and actionable next direction, not a count of experiments passed.
+
+No universal propagation, plasticity, storage or timing law is mandated across the medium. Explore heterogeneous and locally selectable laws, overlapping dynamic regions, context/history-dependent gating and morphogenesis; distinguish researcher-selected configurations, engineered switching, learned native selection and evolved laws. Compare homogeneous and simpler baselines; test interface compatibility, stable transitions, history preservation and nonlinear interactions on forks. Vivarium is a laboratory for coexisting versioned candidates and controlled combinations, not the native executive. Keep a lightweight reusable mechanism catalog (equations, contracts, provenance, failure domains and resource costs) where useful; no infrastructure for its own sake. Preserve viable lineages and evidence, respect hardware leases and owner approval. See issue #83 amendment and the developmental morphogenesis paper. This supplements existing experimentation safeguards; it does not waive prospective evidence or authorize launches.

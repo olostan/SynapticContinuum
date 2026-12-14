@@ -1,5 +1,15 @@
 > **Candidate theory update (2026-10-30):** The current vision additionally explores distributed and convergent predictive activity, varied timescales, outcome-conditioned causal attribution, transient versus durable memory, and multi-route adaptive modulation. Read [THEORY.md](THEORY.md) for the **hypothetical organizational synthesis** and [ATLAS.md](ATLAS.md) for new questions and controls. This older literature audit remains a historically scoped review: its published claims and earlier benchmark conclusions are not silently broadened or reinterpreted.
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
+
+## Current literature frontier (2026-12-14)
+
+The prior landscape below is historical, not a current architecture ranking. New focus: contextual representational development, predictive growing topologies, adaptive rank/factorization, complementary fast/slow learning, heterogeneous local operators and native structural consolidation. See [morphogenesis research seed](ideas/developmental-morphogenesis-and-contextual-consolidation.md), [SOURCES](SOURCES.md), [THEORY](THEORY.md). Existing GNG/GWR and dual-memory recurrent networks, predictive-state models, mixed selectivity and structural plasticity are substantive precedents; none establishes our whole target. Compare strong alternatives and genuine scalability, not novelty assertions. No active scout assignment or next campaign authorized.
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 > **Conceptual orientation update (2026-10-24):** The long-term question has broadened beyond neural time and promptless activity. See [VISION.md](VISION.md) for distributed, nonlinguistic meaning; multiple imagined past/present/future continuations; experience-dependent significance ('feelings' as functional regulators); active perception; analogical transfer; and evolving priorities for finite internal exploration. This document retains its earlier prior-art survey and claims as a **historical critical review**, not an exhaustive review of the new vision. The [new atlas](ATLAS.md) compares broader cognitive architecture alternatives, including Copycat, MicroPsi, NARS, associative memory and active inference. Do not silently substitute throughput or correctness for this goal.
 
 # Research Landscape, Prior Art, and Differentiation

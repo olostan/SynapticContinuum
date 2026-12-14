@@ -1,5 +1,15 @@
 # Research fleet — living operational evidence
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
+
+## Operational clarification (2026-12-14)
+
+x299 relocated to cold garage per owner; verify real power/thermal/condensation conditions, free capacity and leases before future use. Existing SO18 resource leases take priority and remain unchanged. Vivarium should run native individuals independently of research-agent availability inside explicit leases, with bounded deterministic supervision, checkpoint and safe-stop. No additional campaign or indefinite operation authorized. #83 withdrawn, wait for SO18 review. All below timing records are historical measurements, not present availability guarantees.
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 Updated 2026-12-13. Private hardware only; no employer resources or paid cloud without separate owner authorization. Verify actual availability, memory, thermal/PCIe and family-use constraints at launch. Prefer aggregate laboratory throughput over fastest single job.
 
 ## Inventory and default routing
