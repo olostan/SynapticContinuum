@@ -57,3 +57,27 @@
 - **M5 Pro (Branch 2 — `W2D`):** Anchor-Span Boundary Experiment (childhood-biased vs full-domain anchors, testing `MOSCHELLA_RELREP` vs `DUAL_CHANNEL_ORTHO_RESIDUAL` vs `HYBRID_RELREP_ORTHO_RESIDUAL`).
 - **Lenobox (Branch 3 — `W2C`):** Upgrade `W2C` to **local dendritic-compartment excess-SNR** (`cos`/energy coherence across neuron `i`'s dendritic inputs), verify Pareto dominance over all fixed & EWC baselines, freeze & seal `n=16`!
 - **x299 Dual-GPU (Branch 4 — `W2B`):** **2-Concept Continuous Relational Patchscopes + Post-Withdrawal Native Assimilation** (`Qwen3-4B` on `cuda:0` + `SmolLM2-1.7B` on `cuda:1`): inject TWO continuous visual concepts `(X, Y)` simultaneously into the frozen LLM to answer *genuinely unseen relational physical questions* (`"Is X physically larger than Y?"`, `"Could X eat Y?"`, `"Is X faster than Y?"`, `"Is X more alive than Y?"`) where `static_knn_oracle` has ZERO precomputed pair answers, and test whether a native continuum that assimilates the LLM's relational feedback retains relational competence **after the LLM organ is withdrawn**!
+
+---
+
+## Evidence-Driven Reflection #2 (`16:36 PST`, after Sealed Wave 2 `e284573 -> sealed`)
+
+### What We Learned & Which New Frontiers Opened
+1. **W2B (`n=8` x299 Dual-GPU) — Major Breakthrough on 2-Concept Relational Patchscopes & Post-Withdrawal Denoising Distillation (`3/3 PASS` on `Qwen3-4B`):**
+   - Directly answered W1C's skeptical challenge: on **zero-shot asymmetric 2-concept physical relations** (where static k-NN has zero pair oracle), live 2-concept Patchscopes at `12.5%` depth (`Qwen3-4B L=4`) achieved **`0.8350 ± 0.0554`** on `R1_PHYSICAL_SIZE` (vs `0.5368` scrambled, `0.5045` static cosine) and **`0.8849 ± 0.0388`** on `R2_LIVING_VS_OBJECT` (vs `0.3797` scrambled).
+   - **Unexpected Discovery (Denoising Distillation After Organ Withdrawal):** After assimilating 160 noisy continuous Patchscopes outputs into a native visual antisymmetric learner (`w_rel`) and **permanently disconnecting the LLM**, `native_post_withdraw` reached **`0.9080 ± 0.0498`** (`R1`) and **`0.9868 ± 0.0132`** (`R2`, `99.6%` of English text oracle `0.9904`!) on strictly held-out unseen entity pairs — **outperforming the live Patchscopes teacher itself by `+7.3` to `+10.2 pp`!** `SmolLM2-1.7B` honestly showed a clear model-capacity boundary (`0.6686` R1 / `0.7469` R2 live; `0.5156 / 0.6620` post-withdrawal).
+   - **New question opened (`W3B` on x299 Dual-GPU):** (a) Can grounded epistemic vigilance protect post-withdrawal assimilation against a **fallible / domain-hallucinating LLM organ**? (b) Can a **token-free / question-free** continuous upper-layer hidden readout (`h_L_out` from neutral `"Compare X and Y."`, ZERO `"Yes"/"No"` logits!) transfer relational structure above raw visual features?
+
+2. **W2D (`n=16` M5 Pro) — Anchor-Span Boundary Theorem Confirmed (`2/2 PASS`):**
+   - Under childhood-biased anchors (`10` early superclasses -> `10` unseen adult superclasses / `50` novel fine classes), `HYBRID_RELREP_ORTHO_RESIDUAL` achieved **`0.7906 / 0.8153 / 0.8253`** (`99.4%` of raw `DINOv2` oracle `0.8303`) across `K=32/64/128`, crushing pure `MOSCHELLA_RELREP` (`+30.84 / +18.78 / +10.91 pp`) and `BOTTLENECK_SHARED_ONLY` (`+41.77 / +32.73 / +22.33 pp`) while preserving `0.8020` zero-shot `T_old` compatibility.
+
+3. **W2C (`n=16` Lenobox) — Endogenous Online Local Plasticity Rule Adaptation Confirmed (`1/1 PASS`):**
+   - Local dendritic-compartment excess-SNR above the analytical white-noise EMA floor $\frac{\alpha}{2-\alpha}$ achieved **`COMP = 0.9692`** (`E1=0.9944, E2_Noise=0.9131, E3_Rev=0.9853, E4_NewB=0.9917, E4_RetA=0.9617`, self-adapting `eta` `0.042 -> 0.008 -> 0.048 -> 0.041`), beating `FIXED_SLOW (0.9094)`, `SHUFFLED_META_CTRL (0.9019)`, `FIXED_HYBRID (0.8783)`, `FIXED_FAST (0.7912)`, and `ONLINE_FISHER_EWC (0.2032)`.
+
+4. **W2A (`n=16` M5 Pro) — Honest Diagnostic Partial + Active-Manifold Transplant Confirmation:**
+   - Closed all 5 SO-15 Wave 2C caveats (`SwapAcc=0.944`, `P5000_drift=0.000000` from live `h_norm=0.5297`, `0.00e+00` uninterrupted OS-ckpt diff including RNG, `15×` active-manifold transplant selectivity `tx_joint=0.194 vs sham=0.013` with `h_only=0.203` vs `m_vig_only=0.000`), while honestly missing aggressive prospective floors (`Gap=+0.172 < 0.18`, `NetUt=-0.096` tying `PASSIVE=-0.090` due to `2:1` dense `N=128` selectivity).
+
+### Next Asynchronous Investigations Launched (`16:37 PST`)
+- **Lenobox (`W3C`):** Flagship **`T = 30,000`-tick Uninterrupted Continuing Individual Lifetime** on real CIFAR-100 3-organ features (`ResNet18 -> DINOv2 -> ViT-B/16`), unifying `HYBRID_RELREP_ORTHO` (`W2D`) + `DENDRITIC_EXCESS_SNR` (`W2C`) + mid-life noise storm + live organ upgrade + `I29` contingency reversal + Organ B withdrawal -> Organ C turnover + bit-exact `t=15,000` separate-OS-process checkpointing vs uninterrupted `30,000`-tick reference!
+- **x299 Dual-GPU (`W3B`):** **Fallible/Hallucinating LLM Epistemic Vigilance & Token-Free (`h_L_out`) Continuous Latent Consultation** (`Qwen3-4B` `cuda:0` + `SmolLM2-1.7B` `cuda:1`).
+- **M5 Pro (`W3A`):** Refine real multi-organ (`ResNet18 -> DINOv2`) intra-superclass active visual foraging (removing destructive full-rank ZCA noise amplification discovered in W3A discovery).
