@@ -124,3 +124,22 @@
   3. **Cohort B Selective Habituation (`t ~ 4.2M` vs `81M`):** `NORMAL_MIXED` sensory emit rate preserved (`0.0394` / `0.0609`), `NOVEL_SURPRISE_BURST` drove `4.15x` selective response (`0.1636`) clearing `m_avr_slow -> 0.0`, `QUIET_ONLY` gave `0/20,000` emits, and `W_dd` sat at `43.5%` of clamp ceiling (`6.8–7.7%` near `±1`, `||ΔW_dd||_F = 15.9–19.5`). Confirms selective habituation, not progressive suppression.
   4. **`History × Adaptive Tempo` Sealed Confirmation (`3/3 PASS`):** `adaptive_omega_decoupled_sens` confirmed `H-T4T.1` (`T_HO=0.9234 ± 0.0647` vs `0.4245` `adaptive_omega` / `0.4198` `dual_clock`; `S_HO=0.8445` matching `fixed 0.8430`; `Om=0.612/0.569`; `TrSel=3.98x`), `H-T4T.2` (`PostSil_S=0.8305`, `Rev>3=0.7670`), and `H-T4T.3` (`T=500k`, `4/4` `finite_ok`, `weight_norm_max <= 51.22`, `online_acc=0.8165`, `rev_acc=0.8612` across 22 reversals). Establishes separation between regional computational tempo `omega_r` and sensory integration time constants `tau_sens`.
 - **Next Action:** Enter final zero-polling autonomous cruise until `~13:15 PST` (`+4h 25m`), after all 12 overnight lineages finish their 8.0–9.0h wall-clock trajectories (`12:45–13:00 PST`), then run final verification, safe-stop, independent audit, and PR closeout.
+
+### D013 — Owner Closeout & Reconciliation Directive (`2026-12-14 10:41 PST`)
+- **Directive:**
+  1. Complete full planned overnight lifetimes (`8.0h` Cohort C, `9.0h` Cohorts A & B) with no early termination unless safety requires it.
+  2. Preserve all 12 final developmental states (including weaker individuals) locally with complete indexed paths, sizes, and SHA-256 hashes.
+  3. Preserve revised `main` documents (long-term vision, research methodology, Vivarium capability contract) during reconciliation without implementing them in SO-18.
+  4. Do NOT prepare an executable SO-19 charter or launch additional research (parallel inquiry #83 withdrawn); await PI review and owner authorization.
+  5. Enforce strict small-Git / large-local policy and audit ALL newly introduced Git blobs across the entire branch history before opening the PR, reporting exact total repository size increase.
+- **Status:** Remaining in zero-polling autonomous cruise until scheduled `~13:15 PST` wakeup.
+
+### D014 — Overnight Completion Verification, Safe-Stop & Closeout (`2026-12-14 13:19 PST`)
+- **Parent Evidence:** `results/so18_overnight_trajectories_summary.json` (`44.1 KiB`), `configs/so18_lifetime_registry_manifest.json` (`25.5 KiB`).
+- **Completion Summary:**
+  - **12/12 overnight ancestral lineages completed cleanly** (`state="stopped"`, `exit_reason="max_wall_sec"`, `finite_ok=true` on 100% of telemetry rows):
+    - Cohort A (`SC12_V2_SINGLE_SCALE`, `x299`, `9.00h`): `79.3M–79.6M` ticks/root, `36–37` ckpts/root, stationary `w_norm=91.15–91.21`, `quiet_rest_frac=0.983–0.997` mean, `fam_val_gap=+0.515..+0.621`, `rev_val_gap=+1.006..+1.145`.
+    - Cohort B (`NATIVE_R_COMM_V2`, `M5 Pro`, `9.00h`): `163.3M–164.8M` ticks/root, `36–37` ckpts/root, `w_dd_norm` asymptoted `56.8–57.9` (`max <= 59.6`), `quiet_frac=0.4512`, `quiet_emit_ratio=0.013–0.065`.
+    - Cohort C (`CONTINUOUS_PACKET_CONTINUUM`, `Lenobox`, `8.00h`): `333.2M–333.9M` ticks/root, `14,929–14,961` reversals/root, `32` ckpts/root, mean `online_acc=0.772–0.806`, `rev_acc=0.846–0.863`, `post_sil_acc=0.739–0.774`; honest transient `w_norm >= 80` excursions on `128021` (`max 87.84`, final `79.78`) and `128022` (`max 83.01`, final `75.04`).
+  - **Integrity & Safety:** `436/436` checkpoints verified intact on disk (`20/20` final checkpoints match manifest SHA-256 & byte size), `0` watchdog faults across `3,263` checks, all 3 Go watchdogs cleanly stopped, `0` lingering processes across `M5 Pro`, `x299`, `Lenobox`, all hosts cool & idle.
+- **Next Action:** Merge `origin/main` (`59d0304`) cleanly preserving all 2026-12-14 vision/methodology/Vivarium docs, write closeout deliverables, run full-branch-history Git blob audit + Final Independent Hydrogen Audit, open single PR for PI review.
