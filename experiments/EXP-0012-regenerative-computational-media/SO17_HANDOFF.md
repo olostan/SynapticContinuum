@@ -1,6 +1,6 @@
-# EXP-0012 SO-17 Handoff — Open Scientific Frontier After SO-16
+# EXP-0012 SO-17 Handoff — Open Scientific Frontier After SO-16 (PI-Reconciled)
 
-- **Predecessor Campaign:** SO-16 (`experiment/exp-0012-so16-developing-continuum`, base `main` `7b8f07b347673189333299291627f41d9d6cfe2a`)
+- **Predecessor Campaign:** SO-16 (`experiment/exp-0012-so16-developing-continuum` / PR #79, base `main` `7b8f07b347673189333299291627f41d9d6cfe2a`, merged with `origin/main` `7192594`)
 - **Reserved Fresh Non-Overlapping Seed Bands for SO-17:**
   - Discovery: **`226xxx` / `227xxx`**
   - Sealed Confirmation: **`126xxx` / `127xxx`**
@@ -8,34 +8,33 @@
 
 ---
 
-## 1. What SO-16 Established (and Its Exact Boundaries)
+## 1. High-Priority Owner & PI Research Vectors for SO-17
 
-1. **Replaceable-Organ Commissioning (`I46`: `W1A`, `W1B`, `W2D`, `W3C`):**
-   - `HYBRID_RELREP_ORTHO_RESIDUAL` breaks the childhood-biased Anchor-Span Boundary (`99.4%` of raw `DINOv2` oracle vs `+10.9..+30.8 pp` over pure `MOSCHELLA_RELREP`), and a **Versioned Growing Anchor Commons (`v1` childhood + `v2` adult)** transfers 50 adult classes zero-shot across `DINOv2 -> ViT-B/16` (`+20.6 pp`) over a `15,000`-tick uninterrupted lifetime (`0.00e+00` mid-life OS-process ckpt diff).
-   - **Cold-start admission (`W1B`):** Unlabeled experiential anchors (`K=48`) break the `O(D)` information-theoretic bottleneck, provided coordinate calibration is strictly separated from epistemic trust.
-2. **External Associative Organs (`I47`: `W1C`, `W2B`, `W3B`, `W5A`):**
-   - On 1-concept taxonomic properties (`W1C`), zero-forward-pass `static_knn_oracle` matches/beats live Patchscopes (`0.9508`/`0.8479`).
-   - On zero-shot asymmetric 2-concept physical relations (`W2B`), live 2-concept Patchscopes (`Qwen3-4B L=4`) genuinely computes novel relations (`0.8350 / 0.8849`), AND **post-withdrawal denoising distillation** lifts the disconnected native visual medium above the live teacher (`0.9080 / 0.9868`).
-   - With `6` (`3.75%`) scarce grounded pairs (`W3B`), epistemic vigilance completely rejects a hallucinating LLM domain (`trust=0.0000`, `+83.72 pp`) while absorbing a truthful domain (`trust=0.8416`, `+12.14 pp`).
-   - Neutral question-free `h_L_out` (`"Compare X and Y."`) trailed raw `DINOv2` (`W3B`), whereas task-conditioned pre-unembedding `h_L75` (`W5A`, scoped diagnostic) beat neutral/scrambled on the `R1+R2` mean (`0.8057`/`0.8050`) with `PW_L75=0.8867` (`Qwen3`, `H3 PASS`) / `0.8489` (`SmolLM2`, `H3 FAIL`), subject to oracle-filtered `D_unl` and `R1/R2` dissociation caveats to resolve cleanly in SO-17.
-3. **Prelinguistic Grounding, Provenance-Stratified Multi-Hop Replay & Active Foraging (`I48`, `I49`: `W2C`, `W4A–W4D`, `W5B`, `W5C`):**
-   - Purely visual `DINOv2` continuum commissioned late `BGE-small` (`0.9915` zero-shot, `0.8865` conflict) and English-commissioned `multilingual-e5-small` (`0.9578` zero-shot across unseen `ES/FR/DE/UK`, `0.7313` unseen-language conflict).
-   - Provenance-stratified replay (`W_obs` vs `W_imag`) consolidated 2-hop (`W4C`: `0.8770`, `W5C`: `0.9375`) and 3-hop (`W5C`: `0.8594`) shortcuts (`W5C` scoped by Phase-3 Chain-0-only replay bug & `6×` asymmetric echo/decay — symmetric re-test queued for SO-17).
-   - Stateless `ResNet18 -> DINOv2` active visual foraging (`W5B`) strictly beat all 5 baselines across 3 cost regimes (`+1.35..+5.68 pp`), `5.17×` foveal gain selectivity (`1.000` transplant = deterministic threshold sanity check; recurrent dynamical active foraging remains open for SO-17).
-   - Local dendritic excess-SNR metaplasticity dominated synthetic isotropic regimes (`0.9692`, `W2C`) and narrowly edged `ONLINE_EWC` on real correlated CIFAR-100 photos (`0.7169` vs `0.7143`, `W3C`).
+### Priority Vector 1 — Endogenous Expressive Activation Through a Separate Linguistic Organ (`G5`, Owner Vision `2026-12-13`)
+- **Required First Read:** [ideas/endogenous-expressive-activation.md](../../ideas/endogenous-expressive-activation.md), [VISION.md](../../VISION.md), `I07`, `I25`.
+- **Scientific Direction (prioritized consideration, not a mandatory architecture):** Investigate how a persistent nonlinguistic continuum can develop an internal activity or contextual modulation that it initiates for expression through a **separate, replaceable linguistic organ** (activation-triggered, preserving legitimate silence, abstention, and causal attribution to native timing & content — **never** observer-generated narration, periodic telemetry summaries, or fixed scalar-to-phrase dictionaries).
+- **Key Discriminators:** Separate passive telemetry, requested expression, externally stimulated unsolicited expression, and no-input internally initiated expression; matched histories with same stimulus; matched modulation with different content; learned vs fixed gate; rate-matched periodic/random/reactive, decoder-only/whole-state observer, and shuffled/withheld activation controls; organ disconnection/replacement; causal interventions on initiative vs content pathways.
+
+### Priority Vector 2 — Owner Future Vector: Energy-Proportional Computation & Adaptive Regional Computational Tempo
+- **Scientific Intuition (preserved as a future research vector, NOT an immediate optimization or measured hardware requirement):** Explore whether a continuing medium can dynamically modulate regional update tempo/timescales and computational expenditure in proportion to local novelty, significance, or quiescence — allowing calm regions to settle at minimal compute while active regions run faster — rather than forcing uniform global clock stepping across the whole medium.
 
 ---
 
-## 2. Highest-Leverage Scientific Opportunities for SO-17
+## 2. Unresolved Causal Gaps Directly Opened by SO-16 (PI-Reconciled)
 
-1. **Temporal Continuity & Physical Video/Audio Experience (Vector C — Moving Beyond Static Photos):**
-   - All SO-16 visual suites used static image datasets (`CIFAR-100`, `Imagenette2`). Use public licensed **video/audio datasets** (e.g., `UCF-101` / `Kinetics` / `ESC-50` audio clips via frozen video/audio organs) to test **temporal causality, action-consequence prediction, and cross-modal audio-visual commissioning** without private cameras or microphones.
-2. **Lifelong Anchor-Commons Consolidation & Non-Linear Organ Drift (Extending `I46`):**
-   - Test `>5` sequential organ replacements including **non-linearly warped / heterogeneous modalities** (e.g., `Vision -> Audio -> Text -> Video`) where linear orthogonal residual transfer may fail, plus **anchor pruning/consolidation** so the Versioned Anchor Commons does not grow unboundedly.
-3. **True Prompt-Free Native-Originated Continuous Querying of LLMs (Extending `I47`):**
-   - Replace English carrier prompts (`"Is X physically larger than Y? Answer:"`) with **endogenously learned continuous relation/query vectors (`q_rel`)** generated by the native medium itself, testing whether a native continuum can elicit relational computations from a frozen LLM with **zero English text at inference time**.
-4. **Calibrated Multi-Source Provenance Under Fallible Witnessed Reality (Extending `I49`):**
-   - Soften `W5C`'s binary `W_obs > W_imag` guardrail into **calibrated continuous provenance** when witnessed observations themselves can be noisy, occluded, or spoofed (optical illusions / adversarial sensors).
-5. **Correlated-Feature Decorrelated Local Metaplasticity (Extending `I48`):**
-   - Close `W3C`'s narrow `+0.0026` margin over `ONLINE_EWC` on real correlated visual features by estimating the **empirical local autocorrelation-adjusted noise floor** (rather than assuming i.i.d. white noise $\frac{\alpha}{2-\alpha}$).
-6. **Hardware Note:** Keep M5 Pro for rapid C++20/NumPy/MPS prototypes, x299 Dual-GPU for concurrent `bf16` LLM/video-encoder suites (verified stable across 4 concurrent dual-GPU sealed suites in SO-16), and Lenobox for long longitudinal C++20 lifetimes.
+1. **Unconfounded Relational Consultation & Prompt-Free Native Querying (Fixing `W2B`/`W3B`/`W5A` Confounds):**
+   - Replace `build_pairs`'s oracle opposite-class sampling with **unconfounded random-pair sampling** (including same-class pairs) and add **matched concept-supervised static signed property retrieval/difference**, **self-trained `RAW_DINO`**, and **`post_withdraw_scr_L75` / `neu_L75`** comparators.
+   - Move beyond binary unary-property orderings (`X - Y` ridge) to genuine **non-unary bilinear/relational tasks** and **naturally hallucinating** (not deliberately inverted) LLM organs.
+   - Replace English textual task-conditioning inputs with **native-originated continuous query vectors (`q_rel`)** to test true prompt-free latent consultation.
+2. **Symmetric Multi-Hop Replay, Learned Selection & Independent Corroboration (Fixing `W4C`/`W5C`):**
+   - Fix `W5C`'s Phase-3 Chain-0-only indexing bug, equalize echo pressure & decay across arms, replace hardcoded `1.0 : 0.35` provenance weighting with **learned/calibrated provenance** under fallible witnessed observations, and move beyond `W4C`'s host-scheduled `traces[cyc % len(traces)]` loop to **endogenously ignited / self-selected replay**.
+3. **Recurrent Consequential Active Foraging & Temporal Video/Audio Experience (Closing `W2A`):**
+   - `W2A` failed all 3 prospective hypotheses (`0/3`) and `W5B`'s stateless 2-stage cascade cannot close recurrent `W2A`'s failure. Test genuine recurrent active foraging on public licensed **video/audio streams** (temporal causality & action-consequence prediction, zero private cameras/microphones).
+4. **Dimension-Matched & Exact-Projection Organ Commissioning (Refining `W2D`, `W1B`, `W3C`):**
+   - Compare `W2D`'s `lambda=1` ridge residual against **dimension-matched raw/concatenation** and **exact orthogonal projection**; test `W1B` without privileged `anc_y_ref = W_true * x` clean response supervision; and upgrade `W3C` from a scheduled supervised dual-head learner with in-process final-weight save/load to genuine separate-OS-process full-state persistence and empirically autocorrelation-adjusted metaplasticity.
+
+---
+
+## 3. Methodological Lesson for Future Campaigns (PI-Reconciled)
+- SO-16 demonstrated strong adaptive evidence-driven branching across 5 waves (`17` suites, `21` sealed JSONs), **but stopping at `17:19 PST` (~76 min into a 6-hour authorization) despite open qualitative next steps was a chosen campaign boundary, NOT demonstrated exhaustion of productive opportunities**.
+- **Lesson for SO-17+:** Discovering promising qualitative leaps (e.g., proactive native expression, unconfounded relational controls, or temporal video/audio streams) does **not** justify ending a campaign early merely to defer them to a separate campaign. Within the authorized budget, pursue high-leverage qualitative leaps asynchronously without mandatory wave synchronization, while still reserving ~45–60 minutes for independent adversarial review and closeout.

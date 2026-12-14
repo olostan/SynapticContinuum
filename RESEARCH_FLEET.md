@@ -76,5 +76,5 @@ One heavy lease per CPU node or GPU unless measured independent concurrency is s
 - **Lenobox (`12c`, `g++ -O3 -std=c++20`):**
   - `W1D` (`n=16` phase vs 2-real showdown): `< 2 s`.
   - `W2C` (`n=16` local dendritic excess-SNR metaplasticity): `< 2 s`.
-  - `W3C` (`n=16` `15,000`-tick uninterrupted 3-organ longitudinal lifetime + separate-OS-process checkpointing): `~12 s`.
+  - `W3C` (`n=16` `15,000`-tick scheduled multi-organ online learner + in-process disk save/load of final `W_old`/`W_new` on `4` roots): `~12 s`.
   - `W5C` (`n=16` `5,000`-tick 2-hop/3-hop silent recombination & echo-chamber guardrail): `~11 s`.

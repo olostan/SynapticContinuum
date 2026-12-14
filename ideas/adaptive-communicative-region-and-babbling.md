@@ -79,3 +79,7 @@ Starting from identical initialized substrates and identical total sensory energ
 - **F2 (Speaking-spam or permanent silence collapse):** Without a fixed speaking reward, the system either chatters uncontrollably under `YOKED`/`AVERSIVE` regimes or remains permanently silent (`0%` emission) under `CONTINGENT_RESPONSIVE`.
 - **F3 (Sensory-return irrelevance):** Severing the ordinary sensory consequence return (`NO_SENSORY_RETURN`) leaves $R_{\text{comm}}$ development indistinguishable from intact loops (indicating learning came from hidden oracle leakage or internal drift rather than sensory consequences).
 - **F4 (Baseline/readout parity or boundary violation):** A fixed global readout or matched GRU+RL baseline matches all developmental divergence probes, or a future LLM expression organ requires access outside $R_{\text{comm}}$ to function.
+
+
+## Owner priority follow-up (2026-12-13)
+[Endogenous expressive activation](endogenous-expressive-activation.md) records the desire for spontaneous contextual modulation/thought-sharing through a replaceable linguistic organ. I25 is one candidate mechanism; do not require its specific region or learning law if alternatives prove better. Distinguish genuine native initiative from fixed notification and whole-state observer. Silence and faithful attribution remain essential.
