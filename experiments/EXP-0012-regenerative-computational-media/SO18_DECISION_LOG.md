@@ -75,3 +75,15 @@
 - **Decision:**
   1. Prospectively freeze and run `n=16` sealed confirmation (`128201..128216`) of `so18_t4_continuous_history.cpp` on `Lenobox`, while exporting real multi-slot trajectories (`128501..128504`) to `x299` for §5 Temporal Organ Attention (`Qwen3-4B` + `SmolLM2-1.7B`).
   2. Wrap `ContinuousPacketContinuum` (`PACKET_CARRIED`) into `src/so18_vivarium_packet.cpp` (`VIVARIUM_CONTRACT.md` v1.0) and qualify for an 8.0-hour Cohort C (`packet_exp_128021..128024`) on `Lenobox`, giving 3 distinct continuous substrates developing overnight across 3 hosts.
+
+### D007 — Track 4 Sealed Confirmation (`4/4 PASS`), Cohort C Launch & §5 Temporal Organ Attention (`2026-12-14 04:42 PST`)
+- **Parent Evidence:** `results/so18_t4_sealed_1282xx.json` (prospective commit `cd4fa54ab4861600574656ad161d665c850fcaff`, `n=16` `Lenobox`, `128201..128216`); Cohort C `so18_vivarium_packet` qualification (`228301`, `100k` ticks on M5 Pro + Lenobox, `all_pass=true`); `x299` dual-GPU smoke test.
+- **Sealed Track 4 Confirmation (`n=16`):**
+  - `H-T4.1` **PASS:** `PACKET_CARRIED` (`66,376` params, `496,008 B`) beat `GRU_TBPTT_MATCHED` (`75,168` params, `505,904 B`) & `NODE_LOCAL_MATCHED` (`78,400` params, `507,192 B`) by `+0.745/+0.672` `S_HO` (`0.8414 ± 0.0245`), `+0.663/+0.611` `2W_HO` (`0.7486 ± 0.0271`), `+0.754/+0.688` `Rev>3` (`0.8033 ± 0.0278`), `+0.519/+0.492` `3W_HO` (`0.6070 ± 0.0365`), `T_HO=0.9589 ± 0.0419`.
+  - `H-T4.2` **PASS:** Causal `p_pkt` transplant `TrFlipB=1.0000` vs `Sham=0.2375` (`TrSel=4.2943 ± 0.3406x`).
+  - `H-T4.3` **PASS:** Post-silence retention `0.8559 / 0.7199 / 0.5844` (`S/2W/3W`) vs `SHUFFLED` (`0.078/0.078/0.074`) & `TIME_ONLY` (`0.078/0.072/0.070`).
+  - `H-T4.4` **PASS (Honest Boundary):** `ORDER_REVERSED` (`0.8523`) confirms Lie-group transpose symmetry; `adaptive_omega_dual_clock` improves `S_HO/2W/3W` slightly while `T_HO=0.4484 < 0.60` confirms `R1` `alpha_fast` attenuation.
+- **Decisions (3 Parallel Workstreams):**
+  1. **Cohort C (`CONTINUOUS_PACKET_CONTINUUM`):** Prospectively commit `so18_vivarium_packet.cpp` + `configs/so18_cohort_c_spec.json` and launch `4` independent 8.0-hour continuous roots (`packet_exp_128021..128024`) + Go `watchdog` on `Lenobox` (`lease_until 16:30 PST`). Now 3 distinct continuous substrates are developing overnight across 3 hosts (`x299`, `M5 Pro`, `Lenobox`).
+  2. **§5 Temporal Organ Attention (`128501..128504`, `x299` Dual-GPU):** Prospectively freeze `configs/so18_t5_organ_confirmation_spec.json` and run `so18_t5_temporal_organ_attention.py --both-x299 --batch-size 8 --epochs 10` on real exported native trajectories (`Qwen3-4B` `cuda:0` + `SmolLM2-1.7B-Instruct` `cuda:1`, `OMP_NUM_THREADS=2`).
+  3. **Live Developing-Individual Fork, Counterfactual Steering & Cross-Host Restore:** Fork developed Cohort A & B individuals (`t ~ 10M+` ticks) without disturbing parents, verify OS-process restore parity, run paired counterfactual `steer_env` forks, and measure cross-host (`x299 -> Lenobox` vs `x299 -> M5 Pro`) restore tolerance.

@@ -1,0 +1,39 @@
+{
+  "spec_id": "SO18_T5_TEMPORAL_ORGAN_ATTENTION_SEALED",
+  "campaign": "SO-18",
+  "created_utc": "2026-12-14T12:42:00Z",
+  "host": "x299",
+  "gpus": {
+    "cuda:0": "NVIDIA GeForce RTX 3080 Ti (12 GiB) -> Qwen/Qwen3-4B (bf16)",
+    "cuda:1": "NVIDIA GeForce RTX 3060 (12 GiB) -> HuggingFaceTB/SmolLM2-1.7B-Instruct (bf16)"
+  },
+  "script": "experiments/EXP-0012-regenerative-computational-media/src/so18_t5_temporal_organ_attention.py",
+  "seeds": [128501, 128502, 128503, 128504],
+  "trajectories": [
+    {"seed": 128501, "path": "/mnt/work/so18/trajectories/so18_t4_traj_128501.jsonl", "sha256": "621275adab5bb5363297be4260380b21243840f3c058c92dc6dfb0b78ba9ea26"},
+    {"seed": 128502, "path": "/mnt/work/so18/trajectories/so18_t4_traj_128502.jsonl", "sha256": "dcdc0c3507e740947b24736933133920f75599cf74ce89bc287a11320411fd15"},
+    {"seed": 128503, "path": "/mnt/work/so18/trajectories/so18_t4_traj_128503.jsonl", "sha256": "f7d576bc8f1857d4634fb2393465cd29af0cca8754928ed3a406cef6c16143e3"},
+    {"seed": 128504, "path": "/mnt/work/so18/trajectories/so18_t4_traj_128504.jsonl", "sha256": "57728c04b76330a189caf2ca14ed4275f946521b90f16dadb67992f8c3a82e71"}
+  ],
+  "hyperparameters": {
+    "batch_size": 8,
+    "epochs": 10,
+    "lr": 0.003,
+    "rank": 16,
+    "omp_num_threads": 2,
+    "local_files_only": true
+  },
+  "conditions": [
+    "HISTORY_MULTISLOT_KV",
+    "EQUAL_SLOT_CURRENT_SNAPSHOT",
+    "HISTORY_SHUFFLED",
+    "ORDER_REVERSED",
+    "DECODER_ONLY",
+    "TRANSPARENT_LINEAR_READOUT"
+  ],
+  "predeclared_hypotheses": {
+    "H-T5.1": "On held-out unseen (u, m, dt_bin) combinations across n=4 independent roots, HISTORY_MULTISLOT_KV exceeds EQUAL_SLOT_CURRENT_SNAPSHOT, HISTORY_SHUFFLED, and DECODER_ONLY on held-out joint accuracy by >= +0.10 (and on u_acc by >= +0.20) on at least one frozen LLM family, and remains above shuffled/decoder-only on both families.",
+    "H-T5.2": "Cross-family replaceable organ swap (Qwen3-4B <-> SmolLM2-1.7B-Instruct) operates on the exact same frozen native trajectories without modifying native state, with both organs exceeding EQUAL_SLOT_CURRENT_SNAPSHOT and HISTORY_SHUFFLED.",
+    "H-T5.3_honest_comparator": "TRANSPARENT_LINEAR_READOUT is reported honestly alongside LLM KV-prefix adapters; no claim of LLM superiority over direct linear readout on low-dimensional native slots."
+  }
+}
