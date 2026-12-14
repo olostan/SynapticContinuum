@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.0",
+  "campaign": "EXP-0012-SO18",
+  "spec_id": "so18_t4_sealed_confirmation_v1",
+  "created_utc": "2026-12-14T12:34:24Z",
+  "decision_ref": "SO18_DECISION_LOG.md#D006",
+  "calibration_basis": "SO-18 T4 hardened discovery n=8 (seeds 228211..228218, results/so18_t4_v2_discovery_22821x.json)",
+  "source_sha256": {
+    "src/so18_t4_continuous_history.cpp": "d74fd94150b69eb52fbc9d88136ff90ddcb0b7824bc6831223dd8e11080bc5c0",
+    "src/so18_t5_temporal_organ_attention.py": "419a78a0adf054a2fbad2de937245f14b898527c19040702daa3bbf41b374b8c",
+    "results/so18_t4_discovery_2282xx.json": "7b3fffd84b6f34d4f74888806f9d11093f77bb51041b87985655512409153b83",
+    "results/so18_t4_v2_discovery_22821x.json": "a49294f8859dc37201ac41f62cc9a8ae5d7ce1225374c5172fd46f32c16d9c32"
+  },
+  "execution": {
+    "host": "lenobox",
+    "compiler": "g++ -O3 -std=c++20 -pthread",
+    "parity_cli": "./so18_t4 --seed-base 128201 --verify-parity",
+    "confirmation_cli": "./so18_t4 --seed-base 128201 --n-seeds 16 --tempo-mode all --threads 8 --out so18_t4_sealed_1282xx.json",
+    "output_path": "experiments/EXP-0012-regenerative-computational-media/results/so18_t4_sealed_1282xx.json",
+    "seed_range": [128201, 128216],
+    "n_seeds": 16,
+    "threads": 8,
+    "arms": [
+      "PACKET_CARRIED",
+      "NODE_LOCAL_MATCHED",
+      "HISTORY_DISABLED",
+      "HISTORY_SHUFFLED",
+      "ORDER_REVERSED",
+      "TIME_ONLY",
+      "GRU_MATCHED",
+      "GRU_TBPTT_MATCHED"
+    ],
+    "tempo_modes": [
+      "fixed",
+      "adaptive_omega",
+      "adaptive_omega_dual_clock"
+    ]
+  },
+  "trajectory_export": {
+    "seeds": [128501, 128502, 128503, 128504],
+    "arm": "PACKET_CARRIED",
+    "tempo_mode": "fixed",
+    "cli_template": "./so18_t4 --seed <SEED> --export-trajectories <OUT_JSONL>",
+    "destination_host": "x299",
+    "destination_dir": "/mnt/work/so18/trajectories/"
+  },
+  "predeclared_hypotheses": {
+    "H-T4.1": {
+      "title": "Fixed-tempo multi-path & compositional held-out superiority under matched/strictly-smaller resource budget",
+      "tempo_mode": "fixed",
+      "comparator_arms": ["GRU_TBPTT_MATCHED", "NODE_LOCAL_MATCHED"],
+      "criteria": {
+        "S_HO_margin_vs_each_ge": 0.40,
+        "2W_HO_margin_vs_each_ge": 0.35,
+        "Rev_gt3_margin_vs_each_ge": 0.45,
+        "3W_HO_margin_vs_each_ge": 0.25,
+        "params_strictly_le_each": true,
+        "state_bytes_strictly_le_each": true
+      }
+    },
+    "H-T4.2": {
+      "title": "Causal p_pkt transplant selectivity holding h_local[0..4] strictly fixed",
+      "tempo_mode": "fixed",
+      "arm": "PACKET_CARRIED",
+      "criteria": {
+        "TrSel_ge": 3.0,
+        "TrFlipB_ge": 0.85,
+        "Sham_le": 0.35
+      }
+    },
+    "H-T4.3": {
+      "title": "Post-silence consolidation after 120 distractors + 300 silent ticks without host replay",
+      "tempo_mode": "fixed",
+      "arm": "PACKET_CARRIED",
+      "comparator_arms": ["HISTORY_SHUFFLED", "TIME_ONLY"],
+      "criteria": {
+        "PostSil_S_ge": 0.70,
+        "PostSil_2W_ge": 0.55,
+        "PostSil_3W_ge": 0.40,
+        "margin_vs_each_on_all_three_ge": 0.35
+      }
+    },
+    "H-T4.4": {
+      "title": "Predeclared honest negative/boundary checks (Lie-group transpose symmetry & dual-clock R1 attenuation boundary)",
+      "criteria": {
+        "order_reversed_fixed_S_HO_abs_diff_vs_packet_carried_le": 0.05,
+        "adaptive_omega_dual_clock_improves_S_HO_2W_3W_over_adaptive_omega": true,
+        "adaptive_omega_dual_clock_T_HO_lt": 0.60
+      }
+    }
+  }
+}
