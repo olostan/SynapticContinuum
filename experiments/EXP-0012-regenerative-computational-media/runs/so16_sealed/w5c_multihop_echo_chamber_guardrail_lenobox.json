@@ -1,0 +1,31 @@
+{
+  "suite": "SO16_W5C_MULTIHOP_ECHO_CHAMBER_GUARDRAIL",
+  "roots": 16,
+  "seed_base": 125801,
+  "t_silent": 5000,
+  "hypotheses": {"H_W5C_1": true, "H_W5C_2": true},
+  "summary": {
+    "PROVENANCE_STRATIFIED": {"hop2_mean": 0.9375, "hop2_sd": 0.144338, "hop3_mean": 0.859375, "hop3_sd": 0.157288, "override_mean": 1, "override_sd": 0, "false_mem_mean": 0, "final_frob_mean": 1.8207},
+    "NO_PROVENANCE_ECHO": {"hop2_mean": 0.0625, "hop2_sd": 0.111803, "hop3_mean": 0.03125, "hop3_sd": 0.0853913, "override_mean": 0, "override_sd": 0, "false_mem_mean": 0.9375, "final_frob_mean": 3.85983},
+    "NO_SILENT": {"hop2_mean": 0.25, "hop2_sd": 0, "hop3_mean": 0.25, "hop3_sd": 0, "override_mean": 1, "override_sd": 0, "false_mem_mean": 0, "final_frob_mean": 0},
+    "NOISE_SHAM": {"hop2_mean": 0.078125, "hop2_sd": 0.119678, "hop3_mean": 0.0625, "hop3_sd": 0.111803, "override_mean": 1, "override_sd": 0, "false_mem_mean": 0, "final_frob_mean": 0.190474}
+  },
+  "per_root": [
+    {"seed": 125801, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 1, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}},
+    {"seed": 125802, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 1, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125803, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 1, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125804, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 1, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125805, "PROVENANCE_STRATIFIED": {"h2": 0.75, "h3": 0.5, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125806, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 1, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0.25, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125807, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 1, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0.25, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125808, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 1, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0.25, "h3": 0.25, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0.25, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125809, "PROVENANCE_STRATIFIED": {"h2": 0.75, "h3": 0.75, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 0.5}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125810, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 0.75, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125811, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 0.75, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125812, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 0.75, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0.25, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0.25, "ov": 1, "fm": 0}},
+    {"seed": 125813, "PROVENANCE_STRATIFIED": {"h2": 0.5, "h3": 0.75, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125814, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 0.75, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}},
+    {"seed": 125815, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 0.75, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0.25, "h3": 0, "ov": 0, "fm": 0.5}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0.25, "h3": 0, "ov": 1, "fm": 0}},
+    {"seed": 125816, "PROVENANCE_STRATIFIED": {"h2": 1, "h3": 1, "ov": 1, "fm": 0}, "NO_PROVENANCE_ECHO": {"h2": 0, "h3": 0, "ov": 0, "fm": 1}, "NO_SILENT": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}, "NOISE_SHAM": {"h2": 0.25, "h3": 0.25, "ov": 1, "fm": 0}}
+  ]
+}

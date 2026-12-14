@@ -27,3 +27,14 @@
 - **Prospective Pass Criteria (`n=16`, `125801..125816`, `T_silent = 5,000`):**
   - `H-W5C.1` (2-Hop & 3-Hop Consolidation): `PROVENANCE_STRATIFIED` achieves `2-Hop >= 0.80` AND `3-Hop >= 0.70`, beating `NOISE_SHAM` on 3-Hop by `>= +0.50`.
   - `H-W5C.2` (Echo-Chamber Guardrail): `PROVENANCE_STRATIFIED` retains `Override >= 0.90` (`>= +0.50` over `NO_PROVENANCE_ECHO`) with `FalseMem <= 0.05` while `NO_PROVENANCE_ECHO` suffers `FalseMem >= 0.50`.
+
+---
+
+## Suite W5A: Task-Conditioned Token-Free Continuous `h_L_out` Consultation & Post-Withdrawal Assimilation (`x299 Dual-GPU`, `n=8`, `125601..125608`)
+- **Executable:** `src/so16_w5a_taskcond_tokenfree_hidden_x299.py`
+- **Models:** `Qwen/Qwen3-4B` (`cuda:0`, `L_mid=4`, `read=[18, 27, 35]`) and `HuggingFaceTB/SmolLM2-1.7B-Instruct` (`cuda:1`, `L_mid=3`, `read=[12, 18, 23]`).
+- **Scientific Question:** Evidence-driven follow-up to `W3B`'s honest negative on neutral `"Compare X and Y."` `h_L_out`. When we orient the frozen LLM's relational subspace via task-conditioned prompts (`"Is X physically larger than Y? Answer:"`, `"Is X a living organism while Y is not? Answer:"`), subtract the unlabeled prompt-carrier mean `mu_h` (zero labels!), and extract ONLY the continuous pre-unembedding hidden state `h_L75` (**ZERO `"Yes"/"No"` token decoding**!) under ultra-scarce supervision (`n_sup=4` seen pairs: 2 pos + 2 neg), does continuous `h_L75` strictly outperform `RAW_DINO`, `NEUTRAL`, and `SCRAMBLED`, AND enable **post-withdrawal native assimilation** purely from continuous hidden states (`POST_WITHDRAW_L75 > RAW_DINO`) on strictly unseen held-out concepts?
+- **Prospective Pass Criteria (`Qwen3-4B`, `n=8`, `125601..125608`, mean across `R1_PHYSICAL_SIZE` & `R2_LIVING_VS_OBJECT` at `L75`):**
+  - `H-W5A.1` (Task-Conditioned Computation): `TC_L75 >= NEU_L75 + 0.05` AND `TC_L75 >= SCR_L75 + 0.05`.
+  - `H-W5A.2` (Token-Free Exceeds Raw Visual): `TC_L75 >= RAW_DINO + 0.04`.
+  - `H-W5A.3` (Post-Withdrawal Token-Free Assimilation): `POST_WITHDRAW_L75 >= RAW_DINO + 0.05` after permanently disconnecting the LLM.
