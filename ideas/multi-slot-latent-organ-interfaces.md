@@ -22,3 +22,7 @@ Before investing in expensive adapter training, isolate **where information is l
 
 ## 3. Falsifier
 If **neither** multi-slot preservation (`M > 1`) nor pre-suffix joint cross-entity KV contextualization recovers `TEXT_PROMPT_REFERENCE (0.667)` under same-family oracle conditions, then the bottleneck lies in discrete lexical/positional tokenization circuitry rather than 1-slot compression; conversely, whichever rung recovers `>= 0.667` defines the exact minimal interface geometry worth training in SO-15.
+
+
+## Native path-history extension (2026-12-13)
+See [activation-carried predictive history and temporal attention organs](activation-carried-predictive-history.md): slots can represent selected native activation trajectories with relative timing and provenance, mapped by replaceable adapters into compatible transformer attention memory during decode. Native history is not a model-specific KV cache. Compare equal-capacity snapshot and shuffled history; preserve independent grounding and causal attribution.
