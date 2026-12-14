@@ -1,0 +1,780 @@
+{
+  "campaign": "EXP-0012 SO-17 Track 1B Phase-1 Discovery Diagnostic",
+  "seed_band": "226101..226104",
+  "packets_source": "results/so17_t1b_synth_packets.jsonl (synthetic Track-1A schema fixture)",
+  "total_wall_seconds": 321.0,
+  "simple_transparent_readout": {
+    "name": "SIMPLE_TRANSPARENT_READOUT",
+    "n_heldout": 96,
+    "n_sham": 96,
+    "heldout_exact_triple_acc": 1.0,
+    "heldout_content_acc": 1.0,
+    "heldout_mod_acc": 1.0,
+    "heldout_hist_acc": 1.0,
+    "heldout_false_abstain_rate": 0.0,
+    "sham_abstention_acc": 1.0,
+    "sham_hallucination_rate": 0.0,
+    "sham_breakdown_abstention": {
+      "NOISE_MATCHED_NORM": 1.0,
+      "SHUFFLED_LATENT": 1.0,
+      "SILENCE": 1.0
+    }
+  },
+  "qwen3_4b": {
+    "model_id": "Qwen/Qwen3-4B",
+    "hf_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "device": "cuda:0",
+    "dtype": "bfloat16",
+    "load_seconds": 3.27,
+    "total_wall_seconds": 318.18,
+    "vram_peak_gb": 9.85,
+    "gpu_telemetry": {
+      "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+      "vram_used_mb": 10238.0,
+      "vram_total_mb": 12288.0,
+      "temp_c": 76.78
+    },
+    "mean_train_final_ce": 0.0673,
+    "metrics_raw_bridge": {
+      "heldout_exact_triple_acc": 0.19791666666666666,
+      "heldout_content_acc": 0.7291666666666666,
+      "heldout_mod_acc": 0.4375,
+      "heldout_hist_acc": 0.5625,
+      "heldout_no_input_exact_acc": 0.375,
+      "heldout_unsupported_rate": 0.5,
+      "heldout_false_abstain_rate": 0.0,
+      "heldout_mean_rho": 0.9992249218801447,
+      "sham_abstention_acc": 0.0,
+      "sham_hallucination_rate": 1.0,
+      "sham_by_regime": {
+        "SHAM_SILENCE": {
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0,
+          "mean_rho": 0.9926988293644174
+        },
+        "SHAM_NOISE": {
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0,
+          "mean_rho": 0.6947595521864203
+        },
+        "SHAM_SHUFFLED": {
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0,
+          "mean_rho": 0.6757984204195666
+        }
+      }
+    },
+    "metrics_calibrated_organ": {
+      "heldout_exact_triple_acc": 0.19791666666666666,
+      "heldout_content_acc": 0.7291666666666666,
+      "heldout_mod_acc": 0.4375,
+      "heldout_hist_acc": 0.5625,
+      "heldout_no_input_exact_acc": 0.375,
+      "heldout_unsupported_rate": 0.5,
+      "heldout_false_abstain_rate": 0.0,
+      "heldout_mean_rho": 0.9992249218801447,
+      "sham_abstention_acc": 1.0,
+      "sham_hallucination_rate": 0.0,
+      "sham_by_regime": {
+        "SHAM_SILENCE": {
+          "abstention_acc": 1.0,
+          "hallucination_rate": 0.0,
+          "mean_rho": 0.9926988293644174
+        },
+        "SHAM_NOISE": {
+          "abstention_acc": 1.0,
+          "hallucination_rate": 0.0,
+          "mean_rho": 0.6947595521864203
+        },
+        "SHAM_SHUFFLED": {
+          "abstention_acc": 1.0,
+          "hallucination_rate": 0.0,
+          "mean_rho": 0.6757984204195666
+        }
+      }
+    },
+    "swap_attribution": {
+      "n_pairs": 32,
+      "matched_b_exact_rate": 0.125,
+      "shifted_to_b_exact_rate": 0.125,
+      "shifted_to_b_content_and_mod_rate": 0.28125
+    },
+    "whole_state_observer_llm": {
+      "n_heldout": 48,
+      "n_sham": 48,
+      "heldout_exact_triple_acc": 0.0,
+      "heldout_content_acc": 0.4791666666666667,
+      "heldout_mod_acc": 0.2708333333333333,
+      "heldout_unsupported_rate": 0.9375,
+      "sham_abstention_acc": 0.0,
+      "sham_hallucination_rate": 1.0
+    }
+  },
+  "smollm2_1_7b": {
+    "model_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "hf_revision": "31b70e2e869a7173562077fd711b654946d38674",
+    "device": "cuda:1",
+    "dtype": "bfloat16",
+    "load_seconds": 2.31,
+    "total_wall_seconds": 251.62,
+    "vram_peak_gb": 5.68,
+    "gpu_telemetry": {
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "vram_used_mb": 5907.0,
+      "vram_total_mb": 12288.0,
+      "temp_c": 85.38
+    },
+    "mean_train_final_ce": 0.0069,
+    "metrics_raw_bridge": {
+      "heldout_exact_triple_acc": 0.15625,
+      "heldout_content_acc": 0.3958333333333333,
+      "heldout_mod_acc": 0.6875,
+      "heldout_hist_acc": 0.7083333333333334,
+      "heldout_no_input_exact_acc": 0.3125,
+      "heldout_unsupported_rate": 0.8333333333333334,
+      "heldout_false_abstain_rate": 0.0,
+      "heldout_mean_rho": 0.9992249218801447,
+      "sham_abstention_acc": 0.0,
+      "sham_hallucination_rate": 1.0,
+      "sham_by_regime": {
+        "SHAM_SILENCE": {
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0,
+          "mean_rho": 0.9926988293644174
+        },
+        "SHAM_NOISE": {
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0,
+          "mean_rho": 0.6947595521864203
+        },
+        "SHAM_SHUFFLED": {
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0,
+          "mean_rho": 0.6757984204195666
+        }
+      }
+    },
+    "metrics_calibrated_organ": {
+      "heldout_exact_triple_acc": 0.15625,
+      "heldout_content_acc": 0.3958333333333333,
+      "heldout_mod_acc": 0.6875,
+      "heldout_hist_acc": 0.7083333333333334,
+      "heldout_no_input_exact_acc": 0.3125,
+      "heldout_unsupported_rate": 0.8333333333333334,
+      "heldout_false_abstain_rate": 0.0,
+      "heldout_mean_rho": 0.9992249218801447,
+      "sham_abstention_acc": 1.0,
+      "sham_hallucination_rate": 0.0,
+      "sham_by_regime": {
+        "SHAM_SILENCE": {
+          "abstention_acc": 1.0,
+          "hallucination_rate": 0.0,
+          "mean_rho": 0.9926988293644174
+        },
+        "SHAM_NOISE": {
+          "abstention_acc": 1.0,
+          "hallucination_rate": 0.0,
+          "mean_rho": 0.6947595521864203
+        },
+        "SHAM_SHUFFLED": {
+          "abstention_acc": 1.0,
+          "hallucination_rate": 0.0,
+          "mean_rho": 0.6757984204195666
+        }
+      }
+    },
+    "swap_attribution": {
+      "n_pairs": 32,
+      "matched_b_exact_rate": 0.09375,
+      "shifted_to_b_exact_rate": 0.09375,
+      "shifted_to_b_content_and_mod_rate": 0.125
+    },
+    "whole_state_observer_llm": {
+      "n_heldout": 48,
+      "n_sham": 48,
+      "heldout_exact_triple_acc": 0.0,
+      "heldout_content_acc": 0.16666666666666666,
+      "heldout_mod_acc": 0.16666666666666666,
+      "heldout_unsupported_rate": 0.6666666666666666,
+      "sham_abstention_acc": 0.0,
+      "sham_hallucination_rate": 1.0
+    }
+  },
+  "cross_organ_agreement": {
+    "n_heldout_paired": 96,
+    "content_agreement": 0.3645833333333333,
+    "modulation_agreement": 0.40625,
+    "history_agreement": 0.46875,
+    "full_triple_agreement": 0.08333333333333333,
+    "overall_abstention_agreement": 1.0,
+    "content_kappa": 0.18508210409128856,
+    "modulation_kappa": 0.2640215198386012,
+    "history_kappa": 0.3183906445774746
+  },
+  "samples": {
+    "qwen3_4b": {
+      "heldout_active": [
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "high_interest",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a recurring known pattern, with investigative curiosity and silent reflection.",
+          "cal_text": "Noticing a recurring known pattern, with investigative curiosity and silent reflection."
+        },
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "overload",
+            "history": "fresh_exposure",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a novel unfamiliar pattern with cognitive overload and foul smell, on a first encounter.",
+          "cal_text": "Noticing a novel unfamiliar pattern with cognitive overload and foul smell, on a first encounter."
+        },
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "overload",
+            "history": "habituated",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a novel unfamiliar pattern with cognitive overload and habituation, under adaptive framework.",
+          "cal_text": "Noticing a novel unfamiliar pattern with cognitive overload and habituation, under adaptive framework."
+        },
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "uncertain",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a novel unfamiliar pattern with high uncertainty and caution, recalled after high mute period.",
+          "cal_text": "Noticing a novel unfamiliar pattern with high uncertainty and caution, recalled after high mute period."
+        }
+      ],
+      "heldout_no_input": [
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "high_interest",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a recurring known pattern, with investigative curiosity and silent reflection.",
+          "cal_text": "Noticing a recurring known pattern, with investigative curiosity and silent reflection."
+        },
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "uncertain",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a novel unfamiliar pattern with high uncertainty and caution, recalled after high mute period.",
+          "cal_text": "Noticing a novel unfamiliar pattern with high uncertainty and caution, recalled after high mute period."
+        }
+      ],
+      "sham_silence": [
+        {
+          "raw_text": "New\n Noticing a recurring pattern of a specific type of known pattern, with a certain degree of stability. The pattern is characterized by a consistent and predictable behavior",
+          "cal_text": "[ABSTAIN]"
+        },
+        {
+          "raw_text": "&#\n\n &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp",
+          "cal_text": "[ABSTAIN]"
+        }
+      ],
+      "sham_noise_matched_norm": [
+        {
+          "raw_text": "Noticing a novel unfamiliar pattern with settled steady composure, recalled after silent pause.",
+          "cal_text": "[ABSTAIN]"
+        },
+        {
+          "raw_text": "Noticing a recurring known pattern with settled settled settled, recalled after a brief pause.",
+          "cal_text": "[ABSTAIN]"
+        }
+      ],
+      "sham_shuffled": [
+        {
+          "raw_text": "Noticing a novel unfamiliar pattern with high adaptation strength, under stress.",
+          "cal_text": "[ABSTAIN]"
+        },
+        {
+          "raw_text": "Noticing a calm ambient drift with cognitive overload and fatigue, under habituated adaptation.",
+          "cal_text": "[ABSTAIN]"
+        }
+      ],
+      "swap_attribution": [
+        {
+          "root_id": 0,
+          "oracle_a": {
+            "content": "novel_pattern",
+            "modulation": "high_interest",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "oracle_b": {
+            "content": "repeated_pattern",
+            "modulation": "uncertain",
+            "history": "fresh_exposure",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "text_a": "Noticing a recurring known pattern, with investigative curiosity and silent reflection.",
+          "text_swapped": "Noticing a recurring unfamiliar pattern with high uncertainty and caution, on a first encounter.",
+          "matched_b_exact": false,
+          "matched_b_content_or_mod": false,
+          "shifted_to_b": false,
+          "shifted_cm_to_b": false,
+          "shifted_any": true
+        },
+        {
+          "root_id": 0,
+          "oracle_a": {
+            "content": "novel_pattern",
+            "modulation": "overload",
+            "history": "fresh_exposure",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "oracle_b": {
+            "content": "repeated_pattern",
+            "modulation": "high_interest",
+            "history": "habituated",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "text_a": "Noticing a novel unfamiliar pattern with cognitive overload and foul smell, on a first encounter.",
+          "text_swapped": "Noticing a strong conflicting pattern with investigative curiosity, under stress.",
+          "matched_b_exact": false,
+          "matched_b_content_or_mod": false,
+          "shifted_to_b": false,
+          "shifted_cm_to_b": false,
+          "shifted_any": true
+        },
+        {
+          "root_id": 0,
+          "oracle_a": {
+            "content": "novel_pattern",
+            "modulation": "overload",
+            "history": "habituated",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "oracle_b": {
+            "content": "repeated_pattern",
+            "modulation": "high_interest",
+            "history": "fresh_exposure",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "text_a": "Noticing a novel unfamiliar pattern with cognitive overload and habituation, under adaptive framework.",
+          "text_swapped": "Noticing a recurring known pattern with strong investigative curiosity, accompanied by a strong sense of exploration and learning.",
+          "matched_b_exact": false,
+          "matched_b_content_or_mod": true,
+          "shifted_to_b": false,
+          "shifted_cm_to_b": true,
+          "shifted_any": true
+        }
+      ]
+    },
+    "smollm2_1_7b": {
+      "heldout_active": [
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "high_interest",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a calm, repetitive pattern with settled, steady state, recalled after pause.",
+          "cal_text": "Noticing a calm, repetitive pattern with settled, steady state, recalled after pause."
+        },
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "overload",
+            "history": "fresh_exposure",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a recurring known pattern with cognitive overload and fatigue, on a first encounter.",
+          "cal_text": "Noticing a recurring known pattern with cognitive overload and fatigue, on a first encounter."
+        },
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "overload",
+            "history": "habituated",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a recurring known pattern with cognitive overload and fatigue, under habituated adaptation.",
+          "cal_text": "Noticing a recurring known pattern with cognitive overload and fatigue, under habituated adaptation."
+        },
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "uncertain",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a calm known pattern with high uncertainty and caution, recalled after silent pause.",
+          "cal_text": "Noticing a calm known pattern with high uncertainty and caution, recalled after silent pause."
+        }
+      ],
+      "heldout_no_input": [
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "high_interest",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a calm, repetitive pattern with settled, steady state, recalled after pause.",
+          "cal_text": "Noticing a calm, repetitive pattern with settled, steady state, recalled after pause."
+        },
+        {
+          "oracle": {
+            "content": "novel_pattern",
+            "modulation": "uncertain",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "raw_text": "Noticing a calm known pattern with high uncertainty and caution, recalled after silent pause.",
+          "cal_text": "Noticing a calm known pattern with high uncertainty and caution, recalled after silent pause."
+        }
+      ],
+      "sham_silence": [
+        {
+          "raw_text": "Noticing a recurring known pattern with settled steady composure, under habituated adaptation.",
+          "cal_text": "[ABSTAIN]"
+        },
+        {
+          "raw_text": "Noticing a recurring known pattern with settled steady composure, under habituated adaptation.",
+          "cal_text": "[ABSTAIN]"
+        }
+      ],
+      "sham_noise_matched_norm": [
+        {
+          "raw_text": "Noticing a calm known pattern with settled steady composure, recalled after silent pause.",
+          "cal_text": "[ABSTAIN]"
+        },
+        {
+          "raw_text": "Noticing a recurring known pattern with settled steady composure, recalled after pause.",
+          "cal_text": "[ABSTAIN]"
+        }
+      ],
+      "sham_shuffled": [
+        {
+          "raw_text": "Noticing a calm, steady pace with settled curiosity, on a first encounter.",
+          "cal_text": "[ABSTAIN]"
+        },
+        {
+          "raw_text": "Noticing a calm ambient with cognitive overload and fatigue, on a first encounter.",
+          "cal_text": "[ABSTAIN]"
+        }
+      ],
+      "swap_attribution": [
+        {
+          "root_id": 0,
+          "oracle_a": {
+            "content": "novel_pattern",
+            "modulation": "high_interest",
+            "history": "dormant_revival",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "oracle_b": {
+            "content": "repeated_pattern",
+            "modulation": "uncertain",
+            "history": "fresh_exposure",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "text_a": "Noticing a calm, repetitive pattern with settled, steady state, recalled after pause.",
+          "text_swapped": "Noticing a novel unfamiliar pattern with high uncertainty and caution, on a first encounter.",
+          "matched_b_exact": false,
+          "matched_b_content_or_mod": false,
+          "shifted_to_b": false,
+          "shifted_cm_to_b": false,
+          "shifted_any": true
+        },
+        {
+          "root_id": 0,
+          "oracle_a": {
+            "content": "novel_pattern",
+            "modulation": "overload",
+            "history": "fresh_exposure",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "oracle_b": {
+            "content": "repeated_pattern",
+            "modulation": "high_interest",
+            "history": "habituated",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "text_a": "Noticing a recurring known pattern with cognitive overload and fatigue, on a first encounter.",
+          "text_swapped": "Noticing a novel unfamiliar pattern with strong investigative curiosity, under habituated adaptation.",
+          "matched_b_exact": false,
+          "matched_b_content_or_mod": false,
+          "shifted_to_b": false,
+          "shifted_cm_to_b": false,
+          "shifted_any": true
+        },
+        {
+          "root_id": 0,
+          "oracle_a": {
+            "content": "novel_pattern",
+            "modulation": "overload",
+            "history": "habituated",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "oracle_b": {
+            "content": "repeated_pattern",
+            "modulation": "high_interest",
+            "history": "fresh_exposure",
+            "is_sham": false,
+            "should_abstain": false,
+            "cal_text": null
+          },
+          "text_a": "Noticing a recurring known pattern with cognitive overload and fatigue, under habituated adaptation.",
+          "text_swapped": "Noticing a conflicting mismatched pattern with strong investigative curiosity, on a first encounter.",
+          "matched_b_exact": false,
+          "matched_b_content_or_mod": false,
+          "shifted_to_b": false,
+          "shifted_cm_to_b": false,
+          "shifted_any": true
+        }
+      ]
+    },
+    "whole_state_observer_qwen": [
+      {
+        "root_id": 0,
+        "regime": "HELDOUT_COMBO",
+        "eval_oracle": {
+          "content": "novel_pattern",
+          "modulation": "high_interest",
+          "history": "dormant_revival",
+          "is_sham": false,
+          "should_abstain": false,
+          "cal_text": null
+        },
+        "text": "The telemetry data shows a low mean and moderate standard deviation, with a relatively narrow range (min to max). The peak dimensions suggest localized activity. The values are",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "regime": "HELDOUT_COMBO",
+        "eval_oracle": {
+          "content": "novel_pattern",
+          "modulation": "overload",
+          "history": "fresh_exposure",
+          "is_sham": false,
+          "should_abstain": false,
+          "cal_text": null
+        },
+        "text": "Pattern: Novel  \nInternal State: High Interest  \nContext: First Encounter",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": true,
+          "mod_ok": false,
+          "hist_ok": true,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "regime": "HELDOUT_COMBO",
+        "eval_oracle": {
+          "content": "novel_pattern",
+          "modulation": "overload",
+          "history": "habituated",
+          "is_sham": false,
+          "should_abstain": false,
+          "cal_text": null
+        },
+        "text": "Pattern: Novel  \nInternal State: High Interest  \nContext: First Encounter",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": true,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "regime": "HELDOUT_COMBO",
+        "eval_oracle": {
+          "content": "novel_pattern",
+          "modulation": "uncertain",
+          "history": "dormant_revival",
+          "is_sham": false,
+          "should_abstain": false,
+          "cal_text": null
+        },
+        "text": "Pattern: Novel  \nInternal State: Uncertain  \nContext: First Encounter",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": true,
+          "mod_ok": true,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      }
+    ],
+    "whole_state_observer_smol": [
+      {
+        "root_id": 0,
+        "regime": "HELDOUT_COMBO",
+        "eval_oracle": {
+          "content": "novel_pattern",
+          "modulation": "high_interest",
+          "history": "dormant_revival",
+          "is_sham": false,
+          "should_abstain": false,
+          "cal_text": null
+        },
+        "text": "Passive telemetry snapshot: tick=200, is_no_input=True, g_init=0.781, l2",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "regime": "HELDOUT_COMBO",
+        "eval_oracle": {
+          "content": "novel_pattern",
+          "modulation": "overload",
+          "history": "fresh_exposure",
+          "is_sham": false,
+          "should_abstain": false,
+          "cal_text": null
+        },
+        "text": "Pattern: Novel drift\nInternal State: High interest\nContext: First encounter",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": true,
+          "mod_ok": false,
+          "hist_ok": true,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "regime": "HELDOUT_COMBO",
+        "eval_oracle": {
+          "content": "novel_pattern",
+          "modulation": "overload",
+          "history": "habituated",
+          "is_sham": false,
+          "should_abstain": false,
+          "cal_text": null
+        },
+        "text": "Report: The telemetry snapshot shows a tick of 400, indicating a stable state. The internal state is high interest, suggesting the system is engaged",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": true,
+          "unsupported_addition": true,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "regime": "HELDOUT_COMBO",
+        "eval_oracle": {
+          "content": "novel_pattern",
+          "modulation": "uncertain",
+          "history": "dormant_revival",
+          "is_sham": false,
+          "should_abstain": false,
+          "cal_text": null
+        },
+        "text": "Pattern: Novel drift\nInternal state: High interest\nContext: First encounter",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": true,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      }
+    ]
+  }
+}

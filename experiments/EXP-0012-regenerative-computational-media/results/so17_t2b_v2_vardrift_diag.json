@@ -1,0 +1,15 @@
+{
+  "suite": "SO17_T2B_V2_VARDRIFT_DIAG",
+  "H": 128,
+  "T_total": 16000,
+  "roots": 8,
+  "seed_base": 226281,
+  "wall_sec": 19.964,
+  "arms": {
+    "ADAPTIVE_TEMPO_SYMMETRIC": {"pred_acc_mean": 0.929028, "pred_acc_sd": 0.00909096, "sens_mse_mean": 0.00249312, "lag_mse_mean": 0.0034204, "hop2_mean": 0.84375, "hop3_mean": 0.71875, "ov_1to1_mean": 0.875, "ov_pg_mean": 1, "fm_pg_mean": 0, "gflops_mean": 12.4648, "flops_ratio": 0.354492, "acc_per_gflop": 0.0745344, "quiet_r0_rate": 0.0723772, "abs_r57_sensory": 0.251228, "abs_r57_noinput": 0.358984, "as_ratio_noinput": 4.29137},
+    "STATELESS_INPUT_CHANGE_B3": {"pred_acc_mean": 0.935181, "pred_acc_sd": 0.00849549, "sens_mse_mean": 0.0021599, "lag_mse_mean": 0.00318144, "hop2_mean": 0.96875, "hop3_mean": 0.875, "ov_1to1_mean": 0.9375, "ov_pg_mean": 1, "fm_pg_mean": 0, "gflops_mean": 6.57942, "flops_ratio": 0.187116, "acc_per_gflop": 0.142165, "quiet_r0_rate": 0.00133929, "abs_r57_sensory": 0.125, "abs_r57_noinput": 0.125, "as_ratio_noinput": 64.75},
+    "STATELESS_INPUT_CHANGE_B6": {"pred_acc_mean": 0.937877, "pred_acc_sd": 0.00711664, "sens_mse_mean": 0.00187802, "lag_mse_mean": 0.00287091, "hop2_mean": 0.96875, "hop3_mean": 0.875, "ov_1to1_mean": 0.9375, "ov_pg_mean": 1, "fm_pg_mean": 0, "gflops_mean": 8.96752, "flops_ratio": 0.255033, "acc_per_gflop": 0.104603, "quiet_r0_rate": 0.00267857, "abs_r57_sensory": 0.125, "abs_r57_noinput": 0.125, "as_ratio_noinput": 31.2727},
+    "FLOP_MATCHED_UNIFORM_CLOCK": {"pred_acc_mean": 0.831602, "pred_acc_sd": 0.0433423, "sens_mse_mean": 0.0050616, "lag_mse_mean": 0.00578132, "hop2_mean": 0.40625, "hop3_mean": 0.09375, "ov_1to1_mean": 0.5, "ov_pg_mean": 0.5625, "fm_pg_mean": 0, "gflops_mean": 12.4647, "flops_ratio": 0.354488, "acc_per_gflop": 0.0667137, "quiet_r0_rate": 0.308594, "abs_r57_sensory": 0.333577, "abs_r57_noinput": 0.442871, "as_ratio_noinput": 1},
+    "FIXED_FAST_CLOCK": {"pred_acc_mean": 0.940342, "pred_acc_sd": 0.00469911, "sens_mse_mean": 0.00173056, "lag_mse_mean": 0.0026566, "hop2_mean": 0.90625, "hop3_mean": 0.78125, "ov_1to1_mean": 0.9375, "ov_pg_mean": 1, "fm_pg_mean": 0, "gflops_mean": 35.1626, "flops_ratio": 1, "acc_per_gflop": 0.0267427, "quiet_r0_rate": 1, "abs_r57_sensory": 1, "abs_r57_noinput": 1, "as_ratio_noinput": 1}
+  }
+}

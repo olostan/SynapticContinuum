@@ -1,0 +1,199 @@
+{
+  "suite": "SO17_T2A_NONUNARY_PROMPTFREE_QREL_SMOKE",
+  "model": "Qwen/Qwen3-0.6B",
+  "device": "cpu",
+  "l_mid": 3,
+  "l_75": 21,
+  "roots": 4,
+  "seed_base": 226301,
+  "n_sup": 48,
+  "n_te": 120,
+  "q_steps": 6,
+  "bin_sha256": "59ed9f4d73c2bdb3d36839facbc72a8168b7bd629e88cfe2caf63af999aa4b9e",
+  "woodbury_solve_ms": 2.579,
+  "elapsed_s": 78.687,
+  "summary": {
+    "R1_LIVING_XNOR_unary_ridge": {
+      "mean": 0.5328472222222222,
+      "sd": 0.03777054328877492
+    },
+    "R1_LIVING_XNOR_static_cos": {
+      "mean": 0.6120833333333333,
+      "sd": 0.04263836107768385
+    },
+    "R1_LIVING_XNOR_raw_dino_mlp": {
+      "mean": 0.604375,
+      "sd": 0.03233009959010602
+    },
+    "R1_LIVING_XNOR_q_zero_sham": {
+      "mean": 0.6207638888888889,
+      "sd": 0.023604438054839888
+    },
+    "R1_LIVING_XNOR_promptfree_qrel": {
+      "mean": 0.6256250000000001,
+      "sd": 0.025611226600526983
+    },
+    "R1_LIVING_XNOR_scrambled_upper": {
+      "mean": 0.6720833333333333,
+      "sd": 0.03374552248915169
+    },
+    "R1_LIVING_XNOR_text_oracle": {
+      "mean": 0.7093750000000001,
+      "sd": 0.07151519126943956
+    },
+    "R2_SAME_SUPERCLASS_unary_ridge": {
+      "mean": 0.5022222222222222,
+      "sd": 0.03811802118545311
+    },
+    "R2_SAME_SUPERCLASS_static_cos": {
+      "mean": 0.7733333333333334,
+      "sd": 0.037020598203676064
+    },
+    "R2_SAME_SUPERCLASS_raw_dino_mlp": {
+      "mean": 0.5162500000000001,
+      "sd": 0.01784924869601926
+    },
+    "R2_SAME_SUPERCLASS_q_zero_sham": {
+      "mean": 0.5590972222222222,
+      "sd": 0.04099356004326263
+    },
+    "R2_SAME_SUPERCLASS_promptfree_qrel": {
+      "mean": 0.5936111111111111,
+      "sd": 0.00949604639412328
+    },
+    "R2_SAME_SUPERCLASS_scrambled_upper": {
+      "mean": 0.5838888888888889,
+      "sd": 0.06926903773315583
+    },
+    "R2_SAME_SUPERCLASS_text_oracle": {
+      "mean": 0.7954166666666667,
+      "sd": 0.06565376353771858
+    },
+    "R3_ASYM_ANIMAL_XNOR_MANMADE_unary_ridge": {
+      "mean": 0.5992361111111111,
+      "sd": 0.042915468040315485
+    },
+    "R3_ASYM_ANIMAL_XNOR_MANMADE_static_cos": {
+      "mean": 0.43951388888888887,
+      "sd": 0.041914923999805426
+    },
+    "R3_ASYM_ANIMAL_XNOR_MANMADE_raw_dino_mlp": {
+      "mean": 0.5797916666666667,
+      "sd": 0.02683049118450213
+    },
+    "R3_ASYM_ANIMAL_XNOR_MANMADE_q_zero_sham": {
+      "mean": 0.679513888888889,
+      "sd": 0.050111693660898994
+    },
+    "R3_ASYM_ANIMAL_XNOR_MANMADE_promptfree_qrel": {
+      "mean": 0.6992361111111111,
+      "sd": 0.0942610897188199
+    },
+    "R3_ASYM_ANIMAL_XNOR_MANMADE_scrambled_upper": {
+      "mean": 0.7112499999999999,
+      "sd": 0.06505003613869932
+    },
+    "R3_ASYM_ANIMAL_XNOR_MANMADE_text_oracle": {
+      "mean": 0.7443055555555556,
+      "sd": 0.05813037886081647
+    }
+  },
+  "per_root": [
+    {
+      "seed": 226301,
+      "R1_LIVING_XNOR_unary_ridge": 0.48388888888888887,
+      "R1_LIVING_XNOR_static_cos": 0.64,
+      "R1_LIVING_XNOR_raw_dino_mlp": 0.5725,
+      "R1_LIVING_XNOR_q_zero_sham": 0.615,
+      "R1_LIVING_XNOR_promptfree_qrel": 0.6319444444444444,
+      "R1_LIVING_XNOR_scrambled_upper": 0.6844444444444444,
+      "R1_LIVING_XNOR_text_oracle": 0.665,
+      "R2_SAME_SUPERCLASS_unary_ridge": 0.4519444444444444,
+      "R2_SAME_SUPERCLASS_static_cos": 0.7658333333333334,
+      "R2_SAME_SUPERCLASS_raw_dino_mlp": 0.4936111111111111,
+      "R2_SAME_SUPERCLASS_q_zero_sham": 0.6047222222222223,
+      "R2_SAME_SUPERCLASS_promptfree_qrel": 0.6063888888888889,
+      "R2_SAME_SUPERCLASS_scrambled_upper": 0.5155555555555555,
+      "R2_SAME_SUPERCLASS_text_oracle": 0.7716666666666666,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_unary_ridge": 0.6177777777777778,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_static_cos": 0.48833333333333334,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_raw_dino_mlp": 0.6152777777777778,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_q_zero_sham": 0.6108333333333333,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_promptfree_qrel": 0.5663888888888889,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_scrambled_upper": 0.6280555555555556,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_text_oracle": 0.6963888888888888
+    },
+    {
+      "seed": 226302,
+      "R1_LIVING_XNOR_unary_ridge": 0.5436111111111112,
+      "R1_LIVING_XNOR_static_cos": 0.5675,
+      "R1_LIVING_XNOR_raw_dino_mlp": 0.6494444444444445,
+      "R1_LIVING_XNOR_q_zero_sham": 0.6555555555555556,
+      "R1_LIVING_XNOR_promptfree_qrel": 0.6558333333333334,
+      "R1_LIVING_XNOR_scrambled_upper": 0.6555555555555556,
+      "R1_LIVING_XNOR_text_oracle": 0.6947222222222222,
+      "R2_SAME_SUPERCLASS_unary_ridge": 0.4963888888888889,
+      "R2_SAME_SUPERCLASS_static_cos": 0.8172222222222222,
+      "R2_SAME_SUPERCLASS_raw_dino_mlp": 0.5241666666666667,
+      "R2_SAME_SUPERCLASS_q_zero_sham": 0.5055555555555555,
+      "R2_SAME_SUPERCLASS_promptfree_qrel": 0.5841666666666666,
+      "R2_SAME_SUPERCLASS_scrambled_upper": 0.5336111111111111,
+      "R2_SAME_SUPERCLASS_text_oracle": 0.87,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_unary_ridge": 0.535,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_static_cos": 0.3863888888888889,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_raw_dino_mlp": 0.5505555555555556,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_q_zero_sham": 0.6736111111111112,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_promptfree_qrel": 0.6983333333333334,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_scrambled_upper": 0.7122222222222222,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_text_oracle": 0.7036111111111111
+    },
+    {
+      "seed": 226303,
+      "R1_LIVING_XNOR_unary_ridge": 0.5291666666666667,
+      "R1_LIVING_XNOR_static_cos": 0.5847222222222223,
+      "R1_LIVING_XNOR_raw_dino_mlp": 0.5969444444444445,
+      "R1_LIVING_XNOR_q_zero_sham": 0.6080555555555556,
+      "R1_LIVING_XNOR_promptfree_qrel": 0.5941666666666666,
+      "R1_LIVING_XNOR_scrambled_upper": 0.7127777777777777,
+      "R1_LIVING_XNOR_text_oracle": 0.8144444444444444,
+      "R2_SAME_SUPERCLASS_unary_ridge": 0.5197222222222222,
+      "R2_SAME_SUPERCLASS_static_cos": 0.7280555555555556,
+      "R2_SAME_SUPERCLASS_raw_dino_mlp": 0.5119444444444444,
+      "R2_SAME_SUPERCLASS_q_zero_sham": 0.5575,
+      "R2_SAME_SUPERCLASS_promptfree_qrel": 0.5894444444444444,
+      "R2_SAME_SUPERCLASS_scrambled_upper": 0.6341666666666667,
+      "R2_SAME_SUPERCLASS_text_oracle": 0.7175,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_unary_ridge": 0.6197222222222222,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_static_cos": 0.4469444444444444,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_raw_dino_mlp": 0.5730555555555555,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_q_zero_sham": 0.7163888888888889,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_promptfree_qrel": 0.7605555555555555,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_scrambled_upper": 0.7177777777777777,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_text_oracle": 0.755
+    },
+    {
+      "seed": 226304,
+      "R1_LIVING_XNOR_unary_ridge": 0.5747222222222222,
+      "R1_LIVING_XNOR_static_cos": 0.6561111111111111,
+      "R1_LIVING_XNOR_raw_dino_mlp": 0.5986111111111111,
+      "R1_LIVING_XNOR_q_zero_sham": 0.6044444444444445,
+      "R1_LIVING_XNOR_promptfree_qrel": 0.6205555555555555,
+      "R1_LIVING_XNOR_scrambled_upper": 0.6355555555555555,
+      "R1_LIVING_XNOR_text_oracle": 0.6633333333333333,
+      "R2_SAME_SUPERCLASS_unary_ridge": 0.5408333333333334,
+      "R2_SAME_SUPERCLASS_static_cos": 0.7822222222222223,
+      "R2_SAME_SUPERCLASS_raw_dino_mlp": 0.5352777777777777,
+      "R2_SAME_SUPERCLASS_q_zero_sham": 0.5686111111111111,
+      "R2_SAME_SUPERCLASS_promptfree_qrel": 0.5944444444444444,
+      "R2_SAME_SUPERCLASS_scrambled_upper": 0.6522222222222223,
+      "R2_SAME_SUPERCLASS_text_oracle": 0.8225,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_unary_ridge": 0.6244444444444445,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_static_cos": 0.4363888888888889,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_raw_dino_mlp": 0.5802777777777778,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_q_zero_sham": 0.7172222222222222,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_promptfree_qrel": 0.7716666666666666,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_scrambled_upper": 0.7869444444444444,
+      "R3_ASYM_ANIMAL_XNOR_MANMADE_text_oracle": 0.8222222222222222
+    }
+  ]
+}

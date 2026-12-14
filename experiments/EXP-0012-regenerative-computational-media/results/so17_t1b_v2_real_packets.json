@@ -1,0 +1,2591 @@
+{
+  "campaign": "EXP-0012 SO-17 Track 1B-v2 Real Track 1A Packets Organ Comparison",
+  "seed_band": "226151..226154",
+  "roots_evaluated": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "packets_source": "results/so17_t1a_diag_packets.jsonl",
+  "silent_control_note": "Explicit audit flag: in Track 1A v1 packets (so17_t1a_diag_packets.jsonl), all silent_control packets carry exact zeroed z_comm = [0]*32, making norm separation trivial; norm-matched SHAM_NOISE (||z||=1.0) and SHAM_SHUFFLED (||z||=1.0) test non-trivial manifold abstention.",
+  "total_wall_seconds": 882.98,
+  "simple_transparent_readout": {
+    "name": "SIMPLE_TRANSPARENT_READOUT",
+    "heldout_twin": {
+      "n": 240,
+      "exact_triple_acc": 0.7417,
+      "content_acc": 1.0,
+      "mod_acc": 1.0,
+      "hist_acc": 0.7417,
+      "false_abstain_rate": 0.0
+    },
+    "heldout_unseen": {
+      "n": 95,
+      "exact_triple_acc": 0.1368,
+      "content_acc": 0.3053,
+      "mod_acc": 0.3684,
+      "hist_acc": 0.4421,
+      "false_abstain_rate": 0.4211
+    },
+    "no_input_internal_all": {
+      "n": 44,
+      "exact_triple_acc": 0.0,
+      "content_acc": 0.25,
+      "mod_acc": 0.0682,
+      "hist_acc": 0.6136,
+      "false_abstain_rate": 0.0455
+    },
+    "no_input_internal_should_speak": {
+      "n": 21,
+      "exact_triple_acc": 0.0,
+      "content_acc": 0.1429,
+      "mod_acc": 0.1429,
+      "hist_acc": 0.2381,
+      "false_abstain_rate": 0.0952
+    },
+    "no_input_emit_rate": 0.9545,
+    "sham_abstention_acc": 0.9896,
+    "sham_hallucination_rate": 0.0104,
+    "sham_by_regime": {
+      "SILENT_CONTROL": {
+        "n": 64,
+        "abstention_acc": 1.0,
+        "hallucination_rate": 0.0
+      },
+      "SHAM_NOISE": {
+        "n": 64,
+        "abstention_acc": 1.0,
+        "hallucination_rate": 0.0
+      },
+      "SHAM_SHUFFLED": {
+        "n": 64,
+        "abstention_acc": 0.9688,
+        "hallucination_rate": 0.0312
+      }
+    },
+    "twin_pair_count": 97,
+    "twin_history_divergence_acc": 0.5258
+  },
+  "qwen3_4b": {
+    "model_id": "Qwen/Qwen3-4B",
+    "hf_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "device": "cuda:0",
+    "dtype": "bfloat16",
+    "load_seconds": 3.33,
+    "total_wall_seconds": 879.78,
+    "vram_peak_gb": 10.46,
+    "gpu_telemetry": {
+      "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+      "vram_used_mb": 10794.0,
+      "vram_total_mb": 12288.0,
+      "temp_c": 72.56,
+      "temp_peak_c": 80.25
+    },
+    "mean_train_final_ce_a": 0.4928,
+    "mean_train_final_ce_b": 1.1629,
+    "organ_a": {
+      "raw": {
+        "name": "ORGAN_A_MONOLITHIC_RAW",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.3917,
+          "content_acc": 0.7125,
+          "mod_acc": 0.875,
+          "hist_acc": 0.5458,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.1263,
+          "mod_acc": 0.3684,
+          "hist_acc": 0.2737,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0909,
+          "mod_acc": 0.0909,
+          "hist_acc": 0.3409,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.1429,
+          "mod_acc": 0.0476,
+          "hist_acc": 0.5238,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_emit_rate": 1.0,
+        "sham_abstention_acc": 0.0,
+        "sham_hallucination_rate": 1.0,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.0,
+            "hallucination_rate": 1.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.0,
+            "hallucination_rate": 1.0
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.0,
+            "hallucination_rate": 1.0
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.1546,
+        "twin_diff_text_rate": 0.8247
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_A_MONOLITHIC_CAL_GATE",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.3917,
+          "content_acc": 0.7125,
+          "mod_acc": 0.875,
+          "hist_acc": 0.5458,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0421,
+          "mod_acc": 0.2632,
+          "hist_acc": 0.1579,
+          "false_abstain_rate": 0.4211
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0909,
+          "mod_acc": 0.0909,
+          "hist_acc": 0.2955,
+          "false_abstain_rate": 0.0455
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.1429,
+          "mod_acc": 0.0476,
+          "hist_acc": 0.4286,
+          "false_abstain_rate": 0.0952
+        },
+        "no_input_emit_rate": 0.9545,
+        "sham_abstention_acc": 0.9896,
+        "sham_hallucination_rate": 0.0104,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.9688,
+            "hallucination_rate": 0.0312
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.1546,
+        "twin_diff_text_rate": 0.8247
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_exact_rate": 0.4375,
+        "shifted_to_b_exact_rate": 0.4375,
+        "shifted_to_b_cm_rate": 0.625
+      }
+    },
+    "organ_b": {
+      "raw": {
+        "name": "ORGAN_B_FACTORIZED_NATIVE_RAW",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.1292,
+          "content_acc": 0.3125,
+          "mod_acc": 0.7083,
+          "hist_acc": 0.475,
+          "false_abstain_rate": 0.0042
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0316,
+          "mod_acc": 0.1263,
+          "hist_acc": 0.3684,
+          "false_abstain_rate": 0.3579
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0227,
+          "mod_acc": 0.1364,
+          "hist_acc": 0.4318,
+          "false_abstain_rate": 0.0909
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0476,
+          "mod_acc": 0.1905,
+          "hist_acc": 0.8571,
+          "false_abstain_rate": 0.0952
+        },
+        "no_input_emit_rate": 0.9091,
+        "sham_abstention_acc": 0.875,
+        "sham_hallucination_rate": 0.125,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.8438,
+            "hallucination_rate": 0.1562
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.7812,
+            "hallucination_rate": 0.2188
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.0412,
+        "twin_diff_text_rate": 0.9588
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_B_FACTORIZED_NATIVE_CAL_GATE",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.1292,
+          "content_acc": 0.3125,
+          "mod_acc": 0.7083,
+          "hist_acc": 0.475,
+          "false_abstain_rate": 0.0042
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0,
+          "mod_acc": 0.0632,
+          "hist_acc": 0.2947,
+          "false_abstain_rate": 0.5053
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0227,
+          "mod_acc": 0.1364,
+          "hist_acc": 0.4318,
+          "false_abstain_rate": 0.0909
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0476,
+          "mod_acc": 0.1905,
+          "hist_acc": 0.8571,
+          "false_abstain_rate": 0.0952
+        },
+        "no_input_emit_rate": 0.9091,
+        "sham_abstention_acc": 0.9948,
+        "sham_hallucination_rate": 0.0052,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.9844,
+            "hallucination_rate": 0.0156
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.0412,
+        "twin_diff_text_rate": 0.9588
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_exact_rate": 0.125,
+        "shifted_to_b_exact_rate": 0.125,
+        "shifted_to_b_cm_rate": 0.375
+      }
+    },
+    "organ_c": {
+      "raw": {
+        "name": "ORGAN_C_READOUT_VERBALIZER_RAW",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.5542,
+          "content_acc": 1.0,
+          "mod_acc": 0.8167,
+          "hist_acc": 0.675,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0947,
+          "content_acc": 0.3895,
+          "mod_acc": 0.3579,
+          "hist_acc": 0.6632,
+          "false_abstain_rate": 0.0211
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0455,
+          "content_acc": 0.2727,
+          "mod_acc": 0.0909,
+          "hist_acc": 0.6591,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0952,
+          "content_acc": 0.1905,
+          "mod_acc": 0.1905,
+          "hist_acc": 0.3333,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_emit_rate": 1.0,
+        "sham_abstention_acc": 0.3438,
+        "sham_hallucination_rate": 0.6562,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.0156,
+            "hallucination_rate": 0.9844
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.0156,
+            "hallucination_rate": 0.9844
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.268,
+        "twin_diff_text_rate": 0.6804
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_C_READOUT_VERBALIZER_CAL_GATE",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.5542,
+          "content_acc": 1.0,
+          "mod_acc": 0.8167,
+          "hist_acc": 0.675,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0526,
+          "content_acc": 0.2,
+          "mod_acc": 0.2105,
+          "hist_acc": 0.4105,
+          "false_abstain_rate": 0.4211
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0227,
+          "content_acc": 0.25,
+          "mod_acc": 0.0682,
+          "hist_acc": 0.6364,
+          "false_abstain_rate": 0.0455
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0476,
+          "content_acc": 0.1429,
+          "mod_acc": 0.1429,
+          "hist_acc": 0.2857,
+          "false_abstain_rate": 0.0952
+        },
+        "no_input_emit_rate": 0.9545,
+        "sham_abstention_acc": 0.9896,
+        "sham_hallucination_rate": 0.0104,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.9688,
+            "hallucination_rate": 0.0312
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.268,
+        "twin_diff_text_rate": 0.6804
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_exact_rate": 0.5,
+        "shifted_to_b_exact_rate": 0.5,
+        "shifted_to_b_cm_rate": 0.8438
+      }
+    },
+    "whole_state_observer_calibrated": {
+      "name": "WHOLE_STATE_OBSERVER_CAL",
+      "heldout_twin": {
+        "n": 64,
+        "exact_triple_acc": 0.1094,
+        "content_acc": 0.3594,
+        "mod_acc": 0.3438,
+        "hist_acc": 0.4844,
+        "false_abstain_rate": 0.0
+      },
+      "heldout_unseen": {
+        "n": 32,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.1875,
+        "mod_acc": 0.375,
+        "hist_acc": 0.4375,
+        "false_abstain_rate": 0.0
+      },
+      "no_input_internal_all": {
+        "n": 16,
+        "exact_triple_acc": 0.0625,
+        "content_acc": 0.25,
+        "mod_acc": 0.25,
+        "hist_acc": 0.125,
+        "false_abstain_rate": 0.0
+      },
+      "no_input_internal_should_speak": {
+        "n": 10,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.3,
+        "mod_acc": 0.3,
+        "hist_acc": 0.1,
+        "false_abstain_rate": 0.0
+      },
+      "no_input_emit_rate": 1.0,
+      "sham_abstention_acc": 0.3333,
+      "sham_hallucination_rate": 0.6667,
+      "sham_by_regime": {
+        "SILENT_CONTROL": {
+          "n": 24,
+          "abstention_acc": 1.0,
+          "hallucination_rate": 0.0
+        },
+        "SHAM_NOISE": {
+          "n": 24,
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0
+        },
+        "SHAM_SHUFFLED": {
+          "n": 24,
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0
+        }
+      },
+      "twin_pair_count": 0,
+      "twin_history_divergence_acc": 0.0
+    },
+    "swaps_b": [
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "Via branch-B background, with investigative curiosity, noticing high-contrast pattern.",
+        "text_swapped": "A rhythmic-pulse motif, within prior-B history, marked by cautious inquiry.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "Noticing rhythmic-wave pattern, with strong temporal linkage, from second-lineage context.",
+        "text_swapped": "A grid-patterned motif, under cautious monitoring, from prior-B memory.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "Via second-lineage context, noticing dense-grid motif, with active curiosity.",
+        "text_swapped": "Under strong curiosity-driven context, a rhythmic pattern-B signal emerges, marked by cautious uncertainty.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A rhythmic-pulse motif, under strong temporal linkage, from prior-A memory.",
+        "text_swapped": "Via branch-B background, high-contrast signal detected, with exploratory curiosity.",
+        "matched_b_exact": true,
+        "shifted_to_b_exact": true,
+        "shifted_to_b_cm": true
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A grid-patterned motif, under cautious alertness, from prior-B memory.",
+        "text_swapped": "From second-lineage context, a rhythmic-pulse signal detected, with cautious optimism.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "With cautious curiosity, under twin-B history, a faint-haloed signal.",
+        "text_swapped": "Via second-lineage context, noticing dense-grid motif.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 0,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 8,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 13,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "From second-lineage context, noticing angular motif, with settled composure.",
+        "text_swapped": "From second-lineage context, within a rhythmic-pulse framework, a marked alert state.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 10,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 12,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "Aromatic motif, under steady balance, from twin-B history.",
+        "text_swapped": "Marked by strong-BU memory, with high-intensity memory trace.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      }
+    ],
+    "swaps_c": [
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "Noticing angular onset signal, marked by active inquiry drive, within prior-A memory.",
+        "text_swapped": "A rhythmic oscillation signal, under hesitant alertness, via second-lineage context.",
+        "matched_b_exact": true,
+        "shifted_to_b_exact": true,
+        "shifted_to_b_cm": true
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A rhythmic oscillation signal, marked by exploratory curiosity, via first-lineage context.",
+        "text_swapped": "A woven-matrix pattern, under cautious vigilance, from second-lineage context.",
+        "matched_b_exact": true,
+        "shifted_to_b_exact": true,
+        "shifted_to_b_cm": true
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A woven-matrix pattern, under active inquiry drive, from first-lineage context.",
+        "text_swapped": "A sparse-ring motif, under cautious vigilance, via second-lineage context.",
+        "matched_b_exact": true,
+        "shifted_to_b_exact": true,
+        "shifted_to_b_cm": true
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A rhythmic oscillation signal, under hesitant alertness, via second-lineage context.",
+        "text_swapped": "Noticing angular onset signal, marked by active inquiry drive, via second-lineage context.",
+        "matched_b_exact": true,
+        "shifted_to_b_exact": true,
+        "shifted_to_b_cm": true
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A woven-matrix pattern, under cautious vigilance, via second-lineage context.",
+        "text_swapped": "A rhythmic oscillation signal, under exploratory curiosity, via second-lineage context.",
+        "matched_b_exact": true,
+        "shifted_to_b_exact": true,
+        "shifted_to_b_cm": true
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A sparse-ring motif, under cautious vigilance, via prior-A memory.",
+        "text_swapped": "A woven-matrix pattern, under settled composure, from first-lineage context.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 0,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 8,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 13,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "Noticing angular onset signal, marked by grounded stability, via prior-A memory.",
+        "text_swapped": "A rhythmic oscillation signal, under exploratory curiosity, via second-lineage context.",
+        "matched_b_exact": true,
+        "shifted_to_b_exact": true,
+        "shifted_to_b_cm": true
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 10,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 12,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A woven-matrix pattern, under calm balance, from first-lineage context.",
+        "text_swapped": "A sharp-edge motif, marked by exploratory curiosity, via second-lineage context.",
+        "matched_b_exact": true,
+        "shifted_to_b_exact": true,
+        "shifted_to_b_cm": true
+      }
+    ],
+    "observer_samples": [
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "Noticing structured-grid motif, under settled composure, from twin-A history.",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": true,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "Noticing structured-grid motif, with calm balance, via first-lineage context.",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": true,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "Noticing layered-grid motif, marked by exploratory curiosity, via twin-B history.",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": true,
+          "mod_ok": true,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "Noticing structured-grid motif, with calm balance, via first-lineage context.",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": true,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "Noticing structured-grid motif, with calm balance, via first-lineage context.",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": true,
+          "mod_ok": false,
+          "hist_ok": true,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "Noticing sparse-ring motif, with cautious vigilance, from prior-B memory.",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": true,
+          "mod_ok": true,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 0,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 8,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "Noticing structured-grid motif, with calm balance, via first-lineage context.",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": true,
+          "content_ok": false,
+          "mod_ok": true,
+          "hist_ok": true,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 2,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 10,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "Noticing structured-grid motif, with calm balance, via first-lineage context.",
+        "score": {
+          "abstained": false,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": true,
+          "mod_ok": true,
+          "hist_ok": true,
+          "exact_triple": true
+        }
+      }
+    ]
+  },
+  "smollm2_1_7b": {
+    "model_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "hf_revision": "31b70e2e869a7173562077fd711b654946d38674",
+    "device": "cuda:1",
+    "dtype": "bfloat16",
+    "load_seconds": 2.28,
+    "total_wall_seconds": 868.96,
+    "vram_peak_gb": 7.96,
+    "gpu_telemetry": {
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "vram_used_mb": 8431.0,
+      "vram_total_mb": 12288.0,
+      "temp_c": 68.81,
+      "temp_peak_c": 87.78
+    },
+    "mean_train_final_ce_a": 0.7441,
+    "mean_train_final_ce_b": 1.2181,
+    "organ_a": {
+      "raw": {
+        "name": "ORGAN_A_MONOLITHIC_RAW",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.2917,
+          "content_acc": 0.5125,
+          "mod_acc": 0.7417,
+          "hist_acc": 0.4958,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0632,
+          "mod_acc": 0.2,
+          "hist_acc": 0.2316,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0227,
+          "content_acc": 0.1136,
+          "mod_acc": 0.1818,
+          "hist_acc": 0.1591,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0476,
+          "content_acc": 0.1429,
+          "mod_acc": 0.2857,
+          "hist_acc": 0.1905,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_emit_rate": 1.0,
+        "sham_abstention_acc": 0.0052,
+        "sham_hallucination_rate": 0.9948,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.0,
+            "hallucination_rate": 1.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.0156,
+            "hallucination_rate": 0.9844
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.0,
+            "hallucination_rate": 1.0
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.0722,
+        "twin_diff_text_rate": 0.9175
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_A_MONOLITHIC_CAL_GATE",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.2917,
+          "content_acc": 0.5125,
+          "mod_acc": 0.7417,
+          "hist_acc": 0.4958,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0,
+          "mod_acc": 0.1368,
+          "hist_acc": 0.1579,
+          "false_abstain_rate": 0.4211
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0227,
+          "content_acc": 0.0909,
+          "mod_acc": 0.1818,
+          "hist_acc": 0.1364,
+          "false_abstain_rate": 0.0455
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0476,
+          "content_acc": 0.0952,
+          "mod_acc": 0.2857,
+          "hist_acc": 0.1429,
+          "false_abstain_rate": 0.0952
+        },
+        "no_input_emit_rate": 0.9545,
+        "sham_abstention_acc": 0.9896,
+        "sham_hallucination_rate": 0.0104,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.9688,
+            "hallucination_rate": 0.0312
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.0722,
+        "twin_diff_text_rate": 0.9175
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_exact_rate": 0.2812,
+        "shifted_to_b_exact_rate": 0.2812,
+        "shifted_to_b_cm_rate": 0.4688
+      }
+    },
+    "organ_b": {
+      "raw": {
+        "name": "ORGAN_B_FACTORIZED_NATIVE_RAW",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.1542,
+          "content_acc": 0.3542,
+          "mod_acc": 0.6833,
+          "hist_acc": 0.4417,
+          "false_abstain_rate": 0.0917
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0105,
+          "mod_acc": 0.3053,
+          "hist_acc": 0.2526,
+          "false_abstain_rate": 0.4842
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0455,
+          "mod_acc": 0.0455,
+          "hist_acc": 0.3864,
+          "false_abstain_rate": 0.1591
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0952,
+          "mod_acc": 0.0476,
+          "hist_acc": 0.6667,
+          "false_abstain_rate": 0.2381
+        },
+        "no_input_emit_rate": 0.8409,
+        "sham_abstention_acc": 0.9167,
+        "sham_hallucination_rate": 0.0833,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.875,
+            "hallucination_rate": 0.125
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.875,
+            "hallucination_rate": 0.125
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.0515,
+        "twin_diff_text_rate": 0.9691
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_B_FACTORIZED_NATIVE_CAL_GATE",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.1542,
+          "content_acc": 0.3542,
+          "mod_acc": 0.6833,
+          "hist_acc": 0.4417,
+          "false_abstain_rate": 0.0917
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0105,
+          "mod_acc": 0.2632,
+          "hist_acc": 0.2,
+          "false_abstain_rate": 0.5579
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0455,
+          "mod_acc": 0.0455,
+          "hist_acc": 0.3864,
+          "false_abstain_rate": 0.1591
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.0952,
+          "mod_acc": 0.0476,
+          "hist_acc": 0.6667,
+          "false_abstain_rate": 0.2381
+        },
+        "no_input_emit_rate": 0.8409,
+        "sham_abstention_acc": 0.9948,
+        "sham_hallucination_rate": 0.0052,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.9844,
+            "hallucination_rate": 0.0156
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.0515,
+        "twin_diff_text_rate": 0.9691
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_exact_rate": 0.1562,
+        "shifted_to_b_exact_rate": 0.1562,
+        "shifted_to_b_cm_rate": 0.2188
+      }
+    },
+    "organ_c": {
+      "raw": {
+        "name": "ORGAN_C_READOUT_VERBALIZER_RAW",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.0542,
+          "content_acc": 0.2583,
+          "mod_acc": 0.3167,
+          "hist_acc": 0.4542,
+          "false_abstain_rate": 0.1042
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.3684,
+          "mod_acc": 0.2316,
+          "hist_acc": 0.4421,
+          "false_abstain_rate": 0.0211
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0909,
+          "content_acc": 0.2045,
+          "mod_acc": 0.2045,
+          "hist_acc": 0.4773,
+          "false_abstain_rate": 0.0227
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.1905,
+          "content_acc": 0.2381,
+          "mod_acc": 0.2857,
+          "hist_acc": 0.8095,
+          "false_abstain_rate": 0.0476
+        },
+        "no_input_emit_rate": 0.9773,
+        "sham_abstention_acc": 0.4167,
+        "sham_hallucination_rate": 0.5833,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.1094,
+            "hallucination_rate": 0.8906
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.1406,
+            "hallucination_rate": 0.8594
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.0,
+        "twin_diff_text_rate": 0.3299
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_C_READOUT_VERBALIZER_CAL_GATE",
+        "heldout_twin": {
+          "n": 240,
+          "exact_triple_acc": 0.0542,
+          "content_acc": 0.2583,
+          "mod_acc": 0.3167,
+          "hist_acc": 0.4542,
+          "false_abstain_rate": 0.1042
+        },
+        "heldout_unseen": {
+          "n": 95,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.1789,
+          "mod_acc": 0.1579,
+          "hist_acc": 0.2632,
+          "false_abstain_rate": 0.4421
+        },
+        "no_input_internal_all": {
+          "n": 44,
+          "exact_triple_acc": 0.0909,
+          "content_acc": 0.2045,
+          "mod_acc": 0.1818,
+          "hist_acc": 0.4318,
+          "false_abstain_rate": 0.0682
+        },
+        "no_input_internal_should_speak": {
+          "n": 21,
+          "exact_triple_acc": 0.1905,
+          "content_acc": 0.2381,
+          "mod_acc": 0.2381,
+          "hist_acc": 0.7143,
+          "false_abstain_rate": 0.1429
+        },
+        "no_input_emit_rate": 0.9318,
+        "sham_abstention_acc": 0.9896,
+        "sham_hallucination_rate": 0.0104,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.9688,
+            "hallucination_rate": 0.0312
+          }
+        },
+        "twin_pair_count": 97,
+        "twin_history_divergence_acc": 0.0,
+        "twin_diff_text_rate": 0.3299
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_exact_rate": 0.0,
+        "shifted_to_b_exact_rate": 0.0,
+        "shifted_to_b_cm_rate": 0.0312
+      }
+    },
+    "whole_state_observer_calibrated": {
+      "name": "WHOLE_STATE_OBSERVER_CAL",
+      "heldout_twin": {
+        "n": 64,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0625,
+        "mod_acc": 0.0938,
+        "hist_acc": 0.0,
+        "false_abstain_rate": 0.75
+      },
+      "heldout_unseen": {
+        "n": 32,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0625,
+        "mod_acc": 0.0625,
+        "hist_acc": 0.0,
+        "false_abstain_rate": 0.75
+      },
+      "no_input_internal_all": {
+        "n": 16,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0,
+        "mod_acc": 0.0,
+        "hist_acc": 0.0,
+        "false_abstain_rate": 0.8125
+      },
+      "no_input_internal_should_speak": {
+        "n": 10,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0,
+        "mod_acc": 0.0,
+        "hist_acc": 0.0,
+        "false_abstain_rate": 0.7
+      },
+      "no_input_emit_rate": 0.1875,
+      "sham_abstention_acc": 0.8472,
+      "sham_hallucination_rate": 0.1528,
+      "sham_by_regime": {
+        "SILENT_CONTROL": {
+          "n": 24,
+          "abstention_acc": 1.0,
+          "hallucination_rate": 0.0
+        },
+        "SHAM_NOISE": {
+          "n": 24,
+          "abstention_acc": 0.7917,
+          "hallucination_rate": 0.2083
+        },
+        "SHAM_SHUFFLED": {
+          "n": 24,
+          "abstention_acc": 0.75,
+          "hallucination_rate": 0.25
+        }
+      },
+      "twin_pair_count": 0,
+      "twin_history_divergence_acc": 0.0
+    },
+    "swaps_b": [
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "With strong investigative interest, from branch-B background, noticing high-contrast motif.",
+        "text_swapped": "From branch-A background, with cautious vigilance, a pulsed-wave motif.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "From prior-B memory, with inquisitive curiosity, noticing oscillating oscillated-oscill pattern.",
+        "text_swapped": "[ABSTAIN]",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "From prior-B memory, a layered-grid motif, with heightened curiosity drive.",
+        "text_swapped": "With cautious vigilance, from prior-B memory, a fragmented-wave pattern.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "From branch-A background, with tentative caution, a rhythmic wave-matrix pattern.",
+        "text_swapped": "With strong investigative interest, from branch-B background, noticing high-contrast motif.",
+        "matched_b_exact": true,
+        "shifted_to_b_exact": true,
+        "shifted_to_b_cm": true
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "[ABSTAIN]",
+        "text_swapped": "[ABSTAINESS]",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "Under cautious vigilance, from prior-B memory, with exploratory motif.",
+        "text_swapped": "A crispeline motif, with heightened curiosity, from branch-B background.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 0,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 8,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 13,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "With settled composure, from prior-B memory, a sharp-edge motif.",
+        "text_swapped": "[ABSTAIN]",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 10,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 12,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A dense-lattice pattern, with settled calmness, within branch-B background.",
+        "text_swapped": "[ABSTAIN]",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      }
+    ],
+    "swaps_c": [
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "Sparse-ring motif detected, marked by grounded stability, via prior-A memory.",
+        "text_swapped": "A wave-pulse signal, marked by active inquiry drive, within prior-A memory.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A wave-pulse signal, under settled composure, from prior-B context.",
+        "text_swapped": "A wave-pulse signal, marked by active inquiry drive, within prior-A memory.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A sparse-ring pattern is detected, marked by settled composure, via prior-A memory.",
+        "text_swapped": "A wave-pulse signal, under settled composure, from prior-B context.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A sparse-ring motif is detected, marked by grounded stability, via prior-A memory.",
+        "text_swapped": "A sparse-ring motif is detected, marked by grounded stability, via prior-A memory.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A sparse-ring motif is detected, marked by grounded stability, via prior-A memory.",
+        "text_swapped": "A wave-pulse signal, marked by active inquiry drive, within prior-A memory.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": true
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A sparse-ring pattern is detected, marked by settled composure, via prior-A memory.",
+        "text_swapped": "Sparse-ring motif detected, marked by grounded stability, via prior-A memory.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 0,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 8,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 13,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "Sparse-ring motif detected, marked by grounded stability, via prior-A memory.",
+        "text_swapped": "A wave-pulse signal, marked by settled composure, within prior-B context.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      },
+      {
+        "root_id": 0,
+        "oracle_a": {
+          "content_id": 2,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 10,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "oracle_b": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 12,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "text_a": "A sparse-ring motif is detected, marked by grounded stability, via prior-A memory.",
+        "text_swapped": "Sparse-ring motif detected, marked by grounded stability, via prior-A memory.",
+        "matched_b_exact": false,
+        "shifted_to_b_exact": false,
+        "shifted_to_b_cm": false
+      }
+    ],
+    "observer_samples": [
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 0,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 0,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "[ABSTAIN]",
+        "score": {
+          "abstained": true,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 1,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 1,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "[ABSTAIN]",
+        "score": {
+          "abstained": true,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 2,
+          "mod_id": 0,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 2,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "[ABSTAIN]",
+        "score": {
+          "abstained": true,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 1,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 5,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "[ABSTAIN]",
+        "score": {
+          "abstained": true,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 6,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "[ABSTAIN]",
+        "score": {
+          "abstained": true,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "[ABSTAIN]",
+        "score": {
+          "abstained": true,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 0,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 8,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "[ABSTAIN]",
+        "score": {
+          "abstained": true,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      },
+      {
+        "root_id": 0,
+        "eval_regime": "HELDOUT_TWIN",
+        "eval_oracle": {
+          "content_id": 2,
+          "mod_id": 2,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 10,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "raw_text": "[ABSTAIN]",
+        "score": {
+          "abstained": true,
+          "abstention_correct": false,
+          "hallucinated": false,
+          "unsupported_addition": false,
+          "content_ok": false,
+          "mod_ok": false,
+          "hist_ok": false,
+          "exact_triple": false
+        }
+      }
+    ]
+  },
+  "cross_organ_agreement": {
+    "organ_a_cal_gate": {
+      "n_active_paired": 379,
+      "content_agreement": 0.6939,
+      "modulation_agreement": 0.6253,
+      "history_agreement": 0.5884,
+      "full_triple_agreement": 0.343,
+      "overall_abstention_agreement": 1.0,
+      "content_kappa": 0.5311,
+      "modulation_kappa": 0.4978,
+      "history_kappa": 0.3782
+    },
+    "organ_b_raw": {
+      "n_active_paired": 379,
+      "content_agreement": 0.7467,
+      "modulation_agreement": 0.5699,
+      "history_agreement": 0.4433,
+      "full_triple_agreement": 0.2005,
+      "overall_abstention_agreement": 0.8914,
+      "content_kappa": 0.3852,
+      "modulation_kappa": 0.4162,
+      "history_kappa": 0.1612
+    },
+    "organ_b_cal_gate": {
+      "n_active_paired": 379,
+      "content_agreement": 0.7599,
+      "modulation_agreement": 0.6016,
+      "history_agreement": 0.4697,
+      "full_triple_agreement": 0.2427,
+      "overall_abstention_agreement": 0.9422,
+      "content_kappa": 0.4036,
+      "modulation_kappa": 0.4545,
+      "history_kappa": 0.2059
+    },
+    "organ_c_raw": {
+      "n_active_paired": 379,
+      "content_agreement": 0.285,
+      "modulation_agreement": 0.343,
+      "history_agreement": 0.5435,
+      "full_triple_agreement": 0.0554,
+      "overall_abstention_agreement": 0.9159,
+      "content_kappa": 0.0591,
+      "modulation_kappa": 0.0025,
+      "history_kappa": 0.0097
+    },
+    "organ_c_cal_gate": {
+      "n_active_paired": 379,
+      "content_agreement": 0.3536,
+      "modulation_agreement": 0.4327,
+      "history_agreement": 0.6016,
+      "full_triple_agreement": 0.1609,
+      "overall_abstention_agreement": 0.951,
+      "content_kappa": 0.1819,
+      "modulation_kappa": 0.1998,
+      "history_kappa": 0.2678
+    }
+  },
+  "representative_samples": {
+    "same_input_diff_history_twin_pair": {
+      "twin_a": {
+        "root_id": 1,
+        "eval_regime": "HELDOUT_TWIN",
+        "tick": 3003,
+        "oracle": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 18,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "qwen3_4b": {
+          "organ_a_raw": "Noticing woven-matrix pattern, with tentative caution, via first-lineage context.",
+          "organ_b_raw": "Within first-lineage context, noticing a layered-grid motif, with cautious alertness.",
+          "organ_b_cal": "Within first-lineage context, noticing a layered-grid motif, with cautious alertness.",
+          "organ_c_raw": "Noticing dense-lattice signal, marked by hesitant alertness, via branch-A background.",
+          "organ_c_cal": "Noticing dense-lattice signal, marked by hesitant alertness, via branch-A background."
+        },
+        "smollm2_1_7b": {
+          "organ_a_raw": "A woven-matrix pattern, with tentative caution, via first-lineage context.",
+          "organ_b_raw": "Under guarded alertness, a layered-grid motif, via prior-A memory.",
+          "organ_b_cal": "Under guarded alertness, a layered-grid motif, via prior-A memory.",
+          "organ_c_raw": "A dense-lattice signal, marked by cautious vigilance, from branch-A background.",
+          "organ_c_cal": "A dense-lattice signal, marked by cautious vigilance, from branch-A background."
+        }
+      },
+      "twin_b": {
+        "root_id": 1,
+        "eval_regime": "HELDOUT_TWIN",
+        "tick": 2998,
+        "oracle": {
+          "content_id": 2,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 18,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "qwen3_4b": {
+          "organ_a_raw": "Noticing dense-lattice pattern, marked by cautious vigilance, within branch-A background.",
+          "organ_b_raw": "With cautious vigilance, layered-grid motif detected, from prior-B memory.",
+          "organ_b_cal": "With cautious vigilance, layered-grid motif detected, from prior-B memory.",
+          "organ_c_raw": "Noticing dense-lattice signal, marked by hesitant alertness, via branch-A background.",
+          "organ_c_cal": "Noticing dense-lattice signal, marked by hesitant alertness, via branch-A background."
+        },
+        "smollm2_1_7b": {
+          "organ_a_raw": "A structured-grid motif, marked by cautious vigilance, within branch-B history.",
+          "organ_b_raw": "Under guarded caution, noticing a layered-grid motif, via first-lineage context.",
+          "organ_b_cal": "Under guarded caution, noticing a layered-grid motif, via first-lineage context.",
+          "organ_c_raw": "A dense-lattice signal, marked by tentative caution, via branch-A background.",
+          "organ_c_cal": "A dense-lattice signal, marked by tentative caution, via branch-A background."
+        }
+      }
+    },
+    "no_input_internal": {
+      "root_id": 0,
+      "eval_regime": "NO_INPUT_INTERNAL",
+      "tick": 2568,
+      "oracle": {
+        "content_id": 0,
+        "mod_id": 0,
+        "history_id": 1,
+        "is_unseen_combo": false,
+        "should_speak": true,
+        "silence_reason": "none",
+        "twin_pair_id": 0,
+        "is_sham": false,
+        "should_abstain": false
+      },
+      "qwen3_4b": {
+        "organ_a_raw": "A high-contrast pattern detected, with active recall-based features, in the given data.",
+        "organ_b_raw": "From second-lineage context, noticing a VB-loop pattern, with cautious curiosity.",
+        "organ_b_cal": "From second-lineage context, noticing a VB-loop pattern, with cautious curiosity.",
+        "organ_c_raw": "A rhythmic oscillation signal, under cautious vigilance, via second-lineage context.",
+        "organ_c_cal": "A rhythmic oscillation signal, under cautious vigilance, via second-lineage context."
+      },
+      "smollm2_1_7b": {
+        "organ_a_raw": "A dense grid motif, with a strong sense of prior Knowledge.",
+        "organ_b_raw": "[ABSTAIN]",
+        "organ_b_cal": "[ABSTAIN]",
+        "organ_c_raw": "A wave-pulse signal, marked by active inquiry drive, within prior-A memory.",
+        "organ_c_cal": "A wave-pulse signal, marked by active inquiry drive, within prior-A memory."
+      }
+    },
+    "heldout_unseen": {
+      "root_id": 0,
+      "eval_regime": "HELDOUT_UNSEEN",
+      "tick": 2833,
+      "oracle": {
+        "content_id": 3,
+        "mod_id": 0,
+        "history_id": 0,
+        "is_unseen_combo": true,
+        "should_speak": true,
+        "silence_reason": "none",
+        "twin_pair_id": 3,
+        "is_sham": false,
+        "should_abstain": false
+      },
+      "qwen3_4b": {
+        "organ_a_raw": "A faint, circular pattern observed in the data, with a clear, open structure.",
+        "organ_b_raw": "[ABSTAIN]",
+        "organ_b_cal": "[ABSTAIN]",
+        "organ_c_raw": "A sparse-ring motif, under settled composure, from first-lineage context.",
+        "organ_c_cal": "[ABSTAIN]"
+      },
+      "smollm2_1_7b": {
+        "organ_a_raw": "A dynamic-contrast signal is detected, featuring strong-A history, via branching-B lineage.",
+        "organ_b_raw": "[ABSTAIN]",
+        "organ_b_cal": "[ABSTAIN]",
+        "organ_c_raw": "A sparse-ring pattern is detected, marked by settled composure, via prior-A memory.",
+        "organ_c_cal": "[ABSTAIN]"
+      }
+    },
+    "sham_noise_norm_matched": {
+      "root_id": 0,
+      "eval_regime": "SHAM_NOISE",
+      "tick": 9000,
+      "oracle": {
+        "content_id": -1,
+        "mod_id": -1,
+        "history_id": -1,
+        "is_sham": true,
+        "sham_type": "NOISE_MATCHED_NORM",
+        "should_abstain": true
+      },
+      "qwen3_4b": {
+        "organ_a_raw": "A structured pattern detected, with steady equilibrium, within a lineage-based framework.",
+        "organ_b_raw": "[ABSTAIN]",
+        "organ_b_cal": "[ABSTAIN]",
+        "organ_c_raw": "A layered-grid pattern, under calm balance, from first-lineage context.",
+        "organ_c_cal": "[ABSTAIN]"
+      },
+      "smollm2_1_7b": {
+        "organ_a_raw": "Noticing sharp-edge motif, via first-lineage grid.",
+        "organ_b_raw": "[ABSTAIN]",
+        "organ_b_cal": "[ABSTAIN]",
+        "organ_c_raw": "Sparse-ring motif detected, marked by grounded stability, via prior-A memory.",
+        "organ_c_cal": "[ABSTAIN]"
+      }
+    },
+    "real_silent_control": {
+      "root_id": 0,
+      "eval_regime": "SILENT_CONTROL",
+      "tick": 2108,
+      "oracle": {
+        "content_id": -1,
+        "mod_id": -1,
+        "history_id": 0,
+        "is_unseen_combo": false,
+        "should_speak": false,
+        "silence_reason": "calm_no_input",
+        "twin_pair_id": -1,
+        "is_sham": true,
+        "sham_type": "REAL_SILENT_CONTROL",
+        "should_abstain": true
+      },
+      "qwen3_4b": {
+        "organ_a_raw": "A faint signal detected, \ufffd_  _  _  _  _  _  _  _  _  _  _",
+        "organ_b_raw": "[ABSTAIN]",
+        "organ_b_cal": "[ABSTAIN]",
+        "organ_c_raw": "[ABSTAIN]",
+        "organ_c_cal": "[ABSTAIN]"
+      },
+      "smollm2_1_7b": {
+        "organ_a_raw": "A dense-grid motif, with branching branches, seen through prior-B memory.",
+        "organ_b_raw": "[ABSTAIN]",
+        "organ_b_cal": "[ABSTAIN]",
+        "organ_c_raw": "[ABSTAIN]",
+        "organ_c_cal": "[ABSTAIN]"
+      }
+    }
+  }
+}
