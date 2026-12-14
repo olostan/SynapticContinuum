@@ -26,3 +26,13 @@
 - **Prospective Hypotheses:**
   - `H-W4C.1` (Silent Recombination on Real Photos): `SILENT_RECOMB_FULL` achieves `p3_2hop_acc >= 0.80`, beating `NO_SILENT_RECOMB`, `SILENT_NO_PLASTICITY`, and `SILENT_NOISE_SHAM` by `>= +0.50`.
   - `H-W4C.2` (Imagination-vs-Witnessed Provenance Guardrail): After 200 post-contradiction silent replays, `SILENT_RECOMB_FULL` retains `p4_witnessed_override_acc >= 0.90` (beating `NO_PROVENANCE_GUARDRAIL` by `>= +0.40`) while keeping `p4_uncontradicted_retain_acc >= 0.80` on chains `2, 3`.
+
+---
+
+## Suite W4D: Cross-Lingual Zero-Shot Grounding of a Prelinguistic Visual Continuum (`M5 Pro`, `n=16`, `125501..125516`)
+- **Executable:** `src/so16_w4d_multilingual_experience_precedes_language.py`
+- **Scientific Question:** Evidence-driven follow-up to `W4B`. When a prelinguistic visual continuum (`DINOv2` ONLY, zero language) commissions a late-arriving multilingual text organ (`intfloat/multilingual-e5-small`) using **ONLY `K=80` English `(photo, EN phrase)` anchors**, does the resulting native grounding generalize **zero-shot** to 20 strictly unseen concepts presented purely in **four unseen languages** (Spanish, French, German, and Cyrillic Ukrainian — never seen during visual training or commissioning), including cross-lingual visual-verbal conflict detection?
+- **Arms & Controls:** `VISION_ONLY_CEILING`, `CROSSMODAL_RIDGE` (EN-commissioned), `CROSSMODAL_RELREP` (coordinate-free Moschella RelRep), `SHUFFLED_ANCHORS` (paired correspondence broken).
+- **Prospective Pass Criteria (`n=16`, `125501..125516`):**
+  - `H-W4D.1` (Cross-Lingual Zero-Shot Semantic Grounding): Mean unseen-language (`ES/FR/DE/UK`) zero-shot macro-AUROC `>= 0.90` AND `>= +0.35` above `SHUFFLED_ANCHORS`.
+  - `H-W4D.2` (Cross-Lingual Conflict Detection): Mean unseen-language (`ES/FR/DE/UK`) visual-verbal mismatch detection AUROC `>= 0.70` AND `>= +0.18` above `SHUFFLED_ANCHORS`.
