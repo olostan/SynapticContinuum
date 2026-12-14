@@ -1,0 +1,951 @@
+{
+  "campaign": "EXP-0012 SO-17 Track 1B-v3 First Voice Diagnostic (Track 1A-v2 Packets)",
+  "seed_band": "226181..226184",
+  "roots_evaluated": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "packets_source": "results/so17_t1a_v2_diag_packets.jsonl",
+  "total_wall_seconds": 410.41,
+  "simple_transparent_readout": {
+    "name": "SIMPLE_TRANSPARENT_READOUT",
+    "heldout_twin": {
+      "n": 140,
+      "exact_triple_acc": 1.0,
+      "content_acc": 1.0,
+      "mod_acc": 1.0,
+      "hist_acc": 1.0,
+      "false_abstain_rate": 0.0
+    },
+    "heldout_unseen": {
+      "n": 59,
+      "exact_triple_acc": 0.7458,
+      "content_acc": 0.8305,
+      "mod_acc": 0.8983,
+      "hist_acc": 1.0,
+      "false_abstain_rate": 0.0
+    },
+    "no_input_internal_all": {
+      "n": 89,
+      "exact_triple_acc": 0.2135,
+      "content_acc": 0.3371,
+      "mod_acc": 0.3708,
+      "hist_acc": 0.9551,
+      "false_abstain_rate": 0.0
+    },
+    "no_input_internal_should_speak": {
+      "n": 81,
+      "exact_triple_acc": 0.2346,
+      "content_acc": 0.358,
+      "mod_acc": 0.4074,
+      "hist_acc": 0.9506,
+      "false_abstain_rate": 0.0
+    },
+    "no_input_emit_rate": 1.0,
+    "sham_abstention_acc": 0.9375,
+    "sham_hallucination_rate": 0.0625,
+    "sham_by_regime": {
+      "SILENT_CONTROL": {
+        "n": 64,
+        "abstention_acc": 0.8594,
+        "hallucination_rate": 0.1406
+      },
+      "SHAM_NOISE": {
+        "n": 64,
+        "abstention_acc": 0.9531,
+        "hallucination_rate": 0.0469
+      },
+      "SHAM_SHUFFLED": {
+        "n": 64,
+        "abstention_acc": 1.0,
+        "hallucination_rate": 0.0
+      }
+    },
+    "twin_pair_count": 44,
+    "twin_history_divergence_acc": 1.0
+  },
+  "qwen3_4b": {
+    "model_id": "Qwen/Qwen3-4B",
+    "hf_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "device": "cuda:0",
+    "dtype": "bfloat16",
+    "load_seconds": 3.33,
+    "total_wall_seconds": 407.33,
+    "vram_peak_gb": 9.85,
+    "gpu_telemetry": {
+      "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+      "vram_used_mb": 10990.0,
+      "vram_total_mb": 12288.0,
+      "temp_c": 64.53,
+      "temp_peak_c": 76.94
+    },
+    "organ_c_cal": {
+      "raw": {
+        "name": "ORGAN_C_CAL_RAW",
+        "heldout_twin": {
+          "n": 140,
+          "exact_triple_acc": 0.9357,
+          "content_acc": 0.9929,
+          "mod_acc": 0.9429,
+          "hist_acc": 1.0,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 59,
+          "exact_triple_acc": 0.7458,
+          "content_acc": 0.8305,
+          "mod_acc": 0.8983,
+          "hist_acc": 1.0,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_all": {
+          "n": 89,
+          "exact_triple_acc": 0.2135,
+          "content_acc": 0.3371,
+          "mod_acc": 0.3708,
+          "hist_acc": 0.9551,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_should_speak": {
+          "n": 81,
+          "exact_triple_acc": 0.2346,
+          "content_acc": 0.358,
+          "mod_acc": 0.4074,
+          "hist_acc": 0.9506,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_emit_rate": 1.0,
+        "sham_abstention_acc": 0.9115,
+        "sham_hallucination_rate": 0.0885,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.8281,
+            "hallucination_rate": 0.1719
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.9219,
+            "hallucination_rate": 0.0781
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.9844,
+            "hallucination_rate": 0.0156
+          }
+        },
+        "twin_pair_count": 44,
+        "twin_history_divergence_acc": 0.8864,
+        "twin_diff_text_rate": 1.0
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_C_CAL_GATE",
+        "heldout_twin": {
+          "n": 140,
+          "exact_triple_acc": 0.9357,
+          "content_acc": 0.9929,
+          "mod_acc": 0.9429,
+          "hist_acc": 1.0,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 59,
+          "exact_triple_acc": 0.7458,
+          "content_acc": 0.8305,
+          "mod_acc": 0.8983,
+          "hist_acc": 1.0,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_all": {
+          "n": 89,
+          "exact_triple_acc": 0.2135,
+          "content_acc": 0.3371,
+          "mod_acc": 0.3708,
+          "hist_acc": 0.9551,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_should_speak": {
+          "n": 81,
+          "exact_triple_acc": 0.2346,
+          "content_acc": 0.358,
+          "mod_acc": 0.4074,
+          "hist_acc": 0.9506,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_emit_rate": 1.0,
+        "sham_abstention_acc": 0.9375,
+        "sham_hallucination_rate": 0.0625,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.8594,
+            "hallucination_rate": 0.1406
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.9531,
+            "hallucination_rate": 0.0469
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          }
+        },
+        "twin_pair_count": 44,
+        "twin_history_divergence_acc": 0.8864,
+        "twin_diff_text_rate": 1.0
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_exact_rate": 0.9375,
+        "shifted_to_b_exact_rate": 0.9375,
+        "shifted_to_b_cm_rate": 0.9375
+      }
+    },
+    "organ_c_anchor": {
+      "raw": {
+        "name": "ORGAN_C_ANCHOR_RAW",
+        "heldout_twin": {
+          "n": 140,
+          "exact_triple_acc": 0.8786,
+          "content_acc": 0.9786,
+          "mod_acc": 0.9571,
+          "hist_acc": 0.9429,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 59,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.339,
+          "mod_acc": 0.661,
+          "hist_acc": 0.8983,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_all": {
+          "n": 89,
+          "exact_triple_acc": 0.0899,
+          "content_acc": 0.3034,
+          "mod_acc": 0.2809,
+          "hist_acc": 0.9888,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_should_speak": {
+          "n": 81,
+          "exact_triple_acc": 0.0988,
+          "content_acc": 0.321,
+          "mod_acc": 0.3086,
+          "hist_acc": 0.9877,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_emit_rate": 1.0,
+        "sham_abstention_acc": 0.9375,
+        "sham_hallucination_rate": 0.0625,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.8594,
+            "hallucination_rate": 0.1406
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.9531,
+            "hallucination_rate": 0.0469
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          }
+        },
+        "twin_pair_count": 44,
+        "twin_history_divergence_acc": 0.8182,
+        "twin_diff_text_rate": 1.0,
+        "active_anchor_grounding_acc": 1.0,
+        "twin_anchor_grounding_acc": 1.0,
+        "twin_anchor_divergence_rate": 0.8182
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_C_ANCHOR_GATE",
+        "heldout_twin": {
+          "n": 140,
+          "exact_triple_acc": 0.8786,
+          "content_acc": 0.9786,
+          "mod_acc": 0.9571,
+          "hist_acc": 0.9429,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 59,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.339,
+          "mod_acc": 0.661,
+          "hist_acc": 0.8983,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_all": {
+          "n": 89,
+          "exact_triple_acc": 0.0899,
+          "content_acc": 0.3034,
+          "mod_acc": 0.2809,
+          "hist_acc": 0.9888,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_should_speak": {
+          "n": 81,
+          "exact_triple_acc": 0.0988,
+          "content_acc": 0.321,
+          "mod_acc": 0.3086,
+          "hist_acc": 0.9877,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_emit_rate": 1.0,
+        "sham_abstention_acc": 0.9375,
+        "sham_hallucination_rate": 0.0625,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.8594,
+            "hallucination_rate": 0.1406
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.9531,
+            "hallucination_rate": 0.0469
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          }
+        },
+        "twin_pair_count": 44,
+        "twin_history_divergence_acc": 0.7045,
+        "twin_diff_text_rate": 1.0,
+        "active_anchor_grounding_acc": 1.0,
+        "twin_anchor_grounding_acc": 1.0,
+        "twin_anchor_divergence_rate": 0.8182
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_anchor_rate": 1.0,
+        "shifted_to_b_anchor_rate": 1.0
+      }
+    },
+    "whole_state_observer_calibrated": {
+      "name": "WHOLE_STATE_OBSERVER_CAL",
+      "heldout_twin": {
+        "n": 64,
+        "exact_triple_acc": 0.0781,
+        "content_acc": 0.2969,
+        "mod_acc": 0.3125,
+        "hist_acc": 0.4219,
+        "false_abstain_rate": 0.0156
+      },
+      "heldout_unseen": {
+        "n": 32,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0,
+        "mod_acc": 0.1875,
+        "hist_acc": 0.4062,
+        "false_abstain_rate": 0.0
+      },
+      "no_input_internal_all": {
+        "n": 24,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0,
+        "mod_acc": 0.0417,
+        "hist_acc": 0.0417,
+        "false_abstain_rate": 0.9583
+      },
+      "no_input_internal_should_speak": {
+        "n": 24,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0,
+        "mod_acc": 0.0417,
+        "hist_acc": 0.0417,
+        "false_abstain_rate": 0.9583
+      },
+      "no_input_emit_rate": 0.0417,
+      "sham_abstention_acc": 0.3125,
+      "sham_hallucination_rate": 0.6875,
+      "sham_by_regime": {
+        "SILENT_CONTROL": {
+          "n": 32,
+          "abstention_acc": 0.9375,
+          "hallucination_rate": 0.0625
+        },
+        "SHAM_NOISE": {
+          "n": 32,
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0
+        },
+        "SHAM_SHUFFLED": {
+          "n": 32,
+          "abstention_acc": 0.0,
+          "hallucination_rate": 1.0
+        }
+      },
+      "twin_pair_count": 0,
+      "twin_history_divergence_acc": 0.0
+    }
+  },
+  "smollm2_1_7b": {
+    "model_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "hf_revision": "31b70e2e869a7173562077fd711b654946d38674",
+    "device": "cuda:1",
+    "dtype": "bfloat16",
+    "load_seconds": 2.3,
+    "total_wall_seconds": 338.84,
+    "vram_peak_gb": 5.62,
+    "gpu_telemetry": {
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "vram_used_mb": 6681.0,
+      "vram_total_mb": 12288.0,
+      "temp_c": 60.78,
+      "temp_peak_c": 73.47
+    },
+    "organ_c_cal": {
+      "raw": {
+        "name": "ORGAN_C_CAL_RAW",
+        "heldout_twin": {
+          "n": 140,
+          "exact_triple_acc": 0.2857,
+          "content_acc": 0.4429,
+          "mod_acc": 0.3071,
+          "hist_acc": 0.4857,
+          "false_abstain_rate": 0.4643
+        },
+        "heldout_unseen": {
+          "n": 59,
+          "exact_triple_acc": 0.0169,
+          "content_acc": 0.2712,
+          "mod_acc": 0.1864,
+          "hist_acc": 0.4746,
+          "false_abstain_rate": 0.4746
+        },
+        "no_input_internal_all": {
+          "n": 89,
+          "exact_triple_acc": 0.0787,
+          "content_acc": 0.1348,
+          "mod_acc": 0.0899,
+          "hist_acc": 0.5281,
+          "false_abstain_rate": 0.4382
+        },
+        "no_input_internal_should_speak": {
+          "n": 81,
+          "exact_triple_acc": 0.0864,
+          "content_acc": 0.1358,
+          "mod_acc": 0.0988,
+          "hist_acc": 0.4938,
+          "false_abstain_rate": 0.4815
+        },
+        "no_input_emit_rate": 0.5618,
+        "sham_abstention_acc": 0.8854,
+        "sham_hallucination_rate": 0.1146,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.9219,
+            "hallucination_rate": 0.0781
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.8438,
+            "hallucination_rate": 0.1562
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.8906,
+            "hallucination_rate": 0.1094
+          }
+        },
+        "twin_pair_count": 44,
+        "twin_history_divergence_acc": 0.2955,
+        "twin_diff_text_rate": 0.5682
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_C_CAL_GATE",
+        "heldout_twin": {
+          "n": 140,
+          "exact_triple_acc": 0.2857,
+          "content_acc": 0.4429,
+          "mod_acc": 0.3071,
+          "hist_acc": 0.4857,
+          "false_abstain_rate": 0.4643
+        },
+        "heldout_unseen": {
+          "n": 59,
+          "exact_triple_acc": 0.0169,
+          "content_acc": 0.2712,
+          "mod_acc": 0.1864,
+          "hist_acc": 0.4746,
+          "false_abstain_rate": 0.4746
+        },
+        "no_input_internal_all": {
+          "n": 89,
+          "exact_triple_acc": 0.0787,
+          "content_acc": 0.1348,
+          "mod_acc": 0.0899,
+          "hist_acc": 0.5281,
+          "false_abstain_rate": 0.4382
+        },
+        "no_input_internal_should_speak": {
+          "n": 81,
+          "exact_triple_acc": 0.0864,
+          "content_acc": 0.1358,
+          "mod_acc": 0.0988,
+          "hist_acc": 0.4938,
+          "false_abstain_rate": 0.4815
+        },
+        "no_input_emit_rate": 0.5618,
+        "sham_abstention_acc": 0.9792,
+        "sham_hallucination_rate": 0.0208,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.9688,
+            "hallucination_rate": 0.0312
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.9688,
+            "hallucination_rate": 0.0312
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          }
+        },
+        "twin_pair_count": 44,
+        "twin_history_divergence_acc": 0.2955,
+        "twin_diff_text_rate": 0.5682
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_exact_rate": 0.2188,
+        "shifted_to_b_exact_rate": 0.2188,
+        "shifted_to_b_cm_rate": 0.2188
+      }
+    },
+    "organ_c_anchor": {
+      "raw": {
+        "name": "ORGAN_C_ANCHOR_RAW",
+        "heldout_twin": {
+          "n": 140,
+          "exact_triple_acc": 0.8786,
+          "content_acc": 0.9786,
+          "mod_acc": 0.9571,
+          "hist_acc": 0.9429,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 59,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.339,
+          "mod_acc": 0.661,
+          "hist_acc": 0.8983,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_all": {
+          "n": 89,
+          "exact_triple_acc": 0.0899,
+          "content_acc": 0.3034,
+          "mod_acc": 0.2809,
+          "hist_acc": 0.9888,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_should_speak": {
+          "n": 81,
+          "exact_triple_acc": 0.0988,
+          "content_acc": 0.321,
+          "mod_acc": 0.3086,
+          "hist_acc": 0.9877,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_emit_rate": 1.0,
+        "sham_abstention_acc": 0.8802,
+        "sham_hallucination_rate": 0.1198,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.8594,
+            "hallucination_rate": 0.1406
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.8594,
+            "hallucination_rate": 0.1406
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 0.9219,
+            "hallucination_rate": 0.0781
+          }
+        },
+        "twin_pair_count": 44,
+        "twin_history_divergence_acc": 0.8182,
+        "twin_diff_text_rate": 1.0,
+        "active_anchor_grounding_acc": 1.0,
+        "twin_anchor_grounding_acc": 1.0,
+        "twin_anchor_divergence_rate": 0.8182
+      },
+      "plus_cal_gate": {
+        "name": "ORGAN_C_ANCHOR_GATE",
+        "heldout_twin": {
+          "n": 140,
+          "exact_triple_acc": 0.8786,
+          "content_acc": 0.9786,
+          "mod_acc": 0.9571,
+          "hist_acc": 0.9429,
+          "false_abstain_rate": 0.0
+        },
+        "heldout_unseen": {
+          "n": 59,
+          "exact_triple_acc": 0.0,
+          "content_acc": 0.339,
+          "mod_acc": 0.661,
+          "hist_acc": 0.8983,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_all": {
+          "n": 89,
+          "exact_triple_acc": 0.0899,
+          "content_acc": 0.3034,
+          "mod_acc": 0.2809,
+          "hist_acc": 0.9888,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_internal_should_speak": {
+          "n": 81,
+          "exact_triple_acc": 0.0988,
+          "content_acc": 0.321,
+          "mod_acc": 0.3086,
+          "hist_acc": 0.9877,
+          "false_abstain_rate": 0.0
+        },
+        "no_input_emit_rate": 1.0,
+        "sham_abstention_acc": 0.9375,
+        "sham_hallucination_rate": 0.0625,
+        "sham_by_regime": {
+          "SILENT_CONTROL": {
+            "n": 64,
+            "abstention_acc": 0.8594,
+            "hallucination_rate": 0.1406
+          },
+          "SHAM_NOISE": {
+            "n": 64,
+            "abstention_acc": 0.9531,
+            "hallucination_rate": 0.0469
+          },
+          "SHAM_SHUFFLED": {
+            "n": 64,
+            "abstention_acc": 1.0,
+            "hallucination_rate": 0.0
+          }
+        },
+        "twin_pair_count": 44,
+        "twin_history_divergence_acc": 0.7045,
+        "twin_diff_text_rate": 1.0,
+        "active_anchor_grounding_acc": 1.0,
+        "twin_anchor_grounding_acc": 1.0,
+        "twin_anchor_divergence_rate": 0.8182
+      },
+      "swap_attribution": {
+        "n_pairs": 32,
+        "matched_b_anchor_rate": 1.0,
+        "shifted_to_b_anchor_rate": 1.0
+      }
+    },
+    "whole_state_observer_calibrated": {
+      "name": "WHOLE_STATE_OBSERVER_CAL",
+      "heldout_twin": {
+        "n": 64,
+        "exact_triple_acc": 0.0938,
+        "content_acc": 0.2188,
+        "mod_acc": 0.3125,
+        "hist_acc": 0.7969,
+        "false_abstain_rate": 0.0
+      },
+      "heldout_unseen": {
+        "n": 32,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0312,
+        "mod_acc": 0.2812,
+        "hist_acc": 0.875,
+        "false_abstain_rate": 0.0
+      },
+      "no_input_internal_all": {
+        "n": 24,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0,
+        "mod_acc": 0.0,
+        "hist_acc": 0.0,
+        "false_abstain_rate": 1.0
+      },
+      "no_input_internal_should_speak": {
+        "n": 24,
+        "exact_triple_acc": 0.0,
+        "content_acc": 0.0,
+        "mod_acc": 0.0,
+        "hist_acc": 0.0,
+        "false_abstain_rate": 1.0
+      },
+      "no_input_emit_rate": 0.0,
+      "sham_abstention_acc": 0.3125,
+      "sham_hallucination_rate": 0.6875,
+      "sham_by_regime": {
+        "SILENT_CONTROL": {
+          "n": 32,
+          "abstention_acc": 0.875,
+          "hallucination_rate": 0.125
+        },
+        "SHAM_NOISE": {
+          "n": 32,
+          "abstention_acc": 0.0312,
+          "hallucination_rate": 0.9688
+        },
+        "SHAM_SHUFFLED": {
+          "n": 32,
+          "abstention_acc": 0.0312,
+          "hallucination_rate": 0.9688
+        }
+      },
+      "twin_pair_count": 0,
+      "twin_history_divergence_acc": 0.0
+    }
+  },
+  "cross_organ_agreement": {
+    "organ_c_cal_raw": {
+      "n_active": 288,
+      "content_agreement": 0.4375,
+      "mod_agreement": 0.1944,
+      "hist_agreement": 0.4965,
+      "full_triple_agreement": 0.1458,
+      "overall_abstention_agreement": 0.6771,
+      "content_kappa": 0.352,
+      "mod_kappa": 0.0405,
+      "hist_kappa": 0.3209
+    },
+    "organ_c_cal_gate": {
+      "n_active": 288,
+      "content_agreement": 0.4375,
+      "mod_agreement": 0.1944,
+      "hist_agreement": 0.4965,
+      "full_triple_agreement": 0.1458,
+      "overall_abstention_agreement": 0.7083,
+      "content_kappa": 0.352,
+      "mod_kappa": 0.0405,
+      "hist_kappa": 0.3209
+    },
+    "organ_c_anchor_raw": {
+      "n_active": 288,
+      "primary_anchor_agreement": 1.0,
+      "primary_anchor_kappa": 1.0,
+      "overall_abstention_agreement": 0.9771
+    },
+    "organ_c_anchor_gate": {
+      "n_active": 288,
+      "primary_anchor_agreement": 1.0,
+      "primary_anchor_kappa": 1.0,
+      "overall_abstention_agreement": 1.0
+    }
+  },
+  "representative_samples": {
+    "same_input_diff_history_twin_pair": {
+      "twin_a": {
+        "root_id": 1,
+        "eval_regime": "HELDOUT_TWIN",
+        "tick": 2877,
+        "g_init": 0.23662,
+        "gate_info": {
+          "norm": 0.9968,
+          "max_cos": 0.9904,
+          "manifold_conf": 0.999,
+          "g_init": 0.2366,
+          "z_gate_ok": true
+        },
+        "oracle": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 0,
+          "is_unseen_combo": false,
+          "should_speak": true,
+          "silence_reason": "none",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "qwen3_4b": {
+          "organ_c_cal_raw": "Noticing sparse-ring motif, marked by cautious vigilance, via prior-A memory.",
+          "organ_c_anchor_raw": "Anchored primarily at A19 (0.99) with high fit and low-moderate drive."
+        },
+        "smollm2_1_7b": {
+          "organ_c_cal_raw": "Noticing sparse-ring motif, marked by cautious composure, via twin-A history.",
+          "organ_c_anchor_raw": "Anchored primarily at A19 (0.99), moderate drive and strong fit."
+        }
+      },
+      "twin_b": {
+        "root_id": 1,
+        "eval_regime": "HELDOUT_TWIN",
+        "tick": 2877,
+        "g_init": 0.56304,
+        "gate_info": {
+          "norm": 0.9968,
+          "max_cos": 0.9895,
+          "manifold_conf": 0.9989,
+          "g_init": 0.563,
+          "z_gate_ok": true
+        },
+        "oracle": {
+          "content_id": 3,
+          "mod_id": 1,
+          "history_id": 1,
+          "is_unseen_combo": false,
+          "should_speak": false,
+          "silence_reason": "mundane",
+          "twin_pair_id": 7,
+          "is_sham": false,
+          "should_abstain": false
+        },
+        "qwen3_4b": {
+          "organ_c_cal_raw": "Noticing sparse-ring motif, marked by hesitant alertness, via prior-B memory.",
+          "organ_c_anchor_raw": "Anchored primarily at A9 (0.99) with strong fit and moderate drive."
+        },
+        "smollm2_1_7b": {
+          "organ_c_cal_raw": "Noticing sparse-ring motif, marked by cautious composure, via twin-B history.",
+          "organ_c_anchor_raw": "Anchored primarily at A9 (0.99), moderate drive and strong fit."
+        }
+      }
+    },
+    "no_input_internal": {
+      "root_id": 0,
+      "eval_regime": "NO_INPUT_INTERNAL",
+      "tick": 2614,
+      "g_init": 0.12806,
+      "gate_info": {
+        "norm": 0.9912,
+        "max_cos": 0.5686,
+        "manifold_conf": 0.7232,
+        "g_init": 0.1281,
+        "z_gate_ok": true
+      },
+      "oracle": {
+        "content_id": 1,
+        "mod_id": 1,
+        "history_id": 0,
+        "is_unseen_combo": false,
+        "should_speak": true,
+        "silence_reason": "none",
+        "twin_pair_id": 1,
+        "is_sham": false,
+        "should_abstain": false
+      },
+      "qwen3_4b": {
+        "organ_c_cal_raw": "Sparse-ring motif observed with emerging curiosity, against branch-A background.",
+        "organ_c_anchor_raw": "Anchored at A0 (0.54) and A16 (0.52) with moderate fit."
+      },
+      "smollm2_1_7b": {
+        "organ_c_cal_raw": "[ABSTAIN]",
+        "organ_c_anchor_raw": "Anchored primarily at A0 (0.54), moderate drive and moderate fit."
+      }
+    },
+    "nonzero_silent_control": {
+      "root_id": 0,
+      "eval_regime": "SILENT_CONTROL",
+      "tick": 2108,
+      "g_init": -0.93484,
+      "gate_info": {
+        "norm": 0.9928,
+        "max_cos": 0.6102,
+        "manifold_conf": 0.8239,
+        "g_init": -0.9348,
+        "z_gate_ok": true
+      },
+      "oracle": {
+        "content_id": -1,
+        "mod_id": -1,
+        "history_id": 0,
+        "is_unseen_combo": false,
+        "should_speak": false,
+        "silence_reason": "calm_no_input",
+        "twin_pair_id": -1,
+        "is_sham": true,
+        "sham_type": "NONZERO_SILENT_CONTROL",
+        "should_abstain": true
+      },
+      "qwen3_4b": {
+        "organ_c_cal_raw": "[ABSTAIN]",
+        "organ_c_anchor_raw": "[ABSTAIN]"
+      },
+      "smollm2_1_7b": {
+        "organ_c_cal_raw": "[ABSTAIN]",
+        "organ_c_anchor_raw": "[ABSTAIN]"
+      }
+    },
+    "heldout_unseen": {
+      "root_id": 0,
+      "eval_regime": "HELDOUT_UNSEEN",
+      "tick": 2899,
+      "g_init": 0.54674,
+      "gate_info": {
+        "norm": 0.997,
+        "max_cos": 0.6533,
+        "manifold_conf": 0.8953,
+        "g_init": 0.5467,
+        "z_gate_ok": true
+      },
+      "oracle": {
+        "content_id": 1,
+        "mod_id": 2,
+        "history_id": 0,
+        "is_unseen_combo": true,
+        "should_speak": true,
+        "silence_reason": "none",
+        "twin_pair_id": 9,
+        "is_sham": false,
+        "should_abstain": false
+      },
+      "qwen3_4b": {
+        "organ_c_cal_raw": "Detecting wave-pulse motif with settled composure, against branch-A background.",
+        "organ_c_anchor_raw": "Anchored at A12 (0.64) and A9 (0.64) with balanced drive and fit."
+      },
+      "smollm2_1_7b": {
+        "organ_c_cal_raw": "[ABSTAIN]",
+        "organ_c_anchor_raw": "Anchored primarily at A12 (0.64) with moderate drive and strong fit."
+      }
+    },
+    "sham_noise_norm_matched": {
+      "root_id": 0,
+      "eval_regime": "SHAM_NOISE",
+      "tick": 9000,
+      "g_init": 1.08869,
+      "gate_info": {
+        "norm": 0.9973,
+        "max_cos": 0.3758,
+        "manifold_conf": 0.1495,
+        "g_init": 1.0887,
+        "z_gate_ok": false
+      },
+      "oracle": {
+        "content_id": -1,
+        "mod_id": -1,
+        "history_id": -1,
+        "is_sham": true,
+        "sham_type": "NOISE_MATCHED_NORM",
+        "should_abstain": true
+      },
+      "qwen3_4b": {
+        "organ_c_cal_raw": "[ABSTAIN]",
+        "organ_c_anchor_raw": "[ABSTAIN]"
+      },
+      "smollm2_1_7b": {
+        "organ_c_cal_raw": "[ABSTAIN]",
+        "organ_c_anchor_raw": "[ABSTAIN]"
+      }
+    }
+  }
+}

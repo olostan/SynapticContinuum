@@ -1,0 +1,18 @@
+{
+  "suite": "SO17_T2B_ADAPTIVE_TEMPO_AND_SYMMETRIC_PROVENANCE",
+  "roots": 8,
+  "seed_base": 226201,
+  "w5c_symmetric_audit": {
+    "PROVENANCE_SYMMETRIC": {"hop2": 1, "hop3": 0.9375, "override_1to1": 1, "false_mem_1to1": 0, "override_prec_gated": 1, "false_mem_prec_gated": 0},
+    "NO_PROVENANCE_ECHO_MATCHED": {"hop2": 0.0625, "hop3": 0.03125, "override_1to1": 0, "false_mem_1to1": 0.625, "override_prec_gated": 0, "false_mem_prec_gated": 0.625},
+    "NO_SILENT": {"hop2": 0.25, "hop3": 0.25, "override_1to1": 1, "false_mem_1to1": 0, "override_prec_gated": 1, "false_mem_prec_gated": 0},
+    "NOISE_SHAM": {"hop2": 0.03125, "hop3": 0.03125, "override_1to1": 1, "false_mem_1to1": 0, "override_prec_gated": 1, "false_mem_prec_gated": 0}
+  },
+  "adaptive_tempo_summary": {
+    "ADAPTIVE_TEMPO_SYMMETRIC": {"pred_acc_mean": 0.588214, "pred_acc_sd": 0.0732676, "pred_mse_mean": 0.0070654, "switch_lag_mse_mean": 0.0122026, "hop2_mean": 1, "hop3_mean": 0.78125, "override_1to1_mean": 1, "false_mem_1to1_mean": 0, "override_prec_gated_mean": 1, "false_mem_prec_gated_mean": 0, "mflops_mean": 582.396, "flops_ratio_vs_fast": 0.277898, "wall_ms_mean": 102.946, "pred_acc_per_gflop": 1.01087, "quiet_r0_rate": 0.0755208, "noinput_r3_vs_r0_rate": 2.12902},
+    "FLOP_MATCHED_UNIFORM_CLOCK": {"pred_acc_mean": 0.407004, "pred_acc_sd": 0.0320146, "pred_mse_mean": 0.00993458, "switch_lag_mse_mean": 0.0132354, "hop2_mean": 0.03125, "hop3_mean": 0, "override_1to1_mean": 0, "false_mem_1to1_mean": 0, "override_prec_gated_mean": 0, "false_mem_prec_gated_mean": 0, "mflops_mean": 582.44, "flops_ratio_vs_fast": 0.277919, "wall_ms_mean": 105.802, "pred_acc_per_gflop": 0.69904, "quiet_r0_rate": 0.295156, "noinput_r3_vs_r0_rate": 1},
+    "FIXED_FAST_CLOCK": {"pred_acc_mean": 0.564155, "pred_acc_sd": 0.0695217, "pred_mse_mean": 0.00751258, "switch_lag_mse_mean": 0.011879, "hop2_mean": 1, "hop3_mean": 0.84375, "override_1to1_mean": 1, "false_mem_1to1_mean": 0, "override_prec_gated_mean": 1, "false_mem_prec_gated_mean": 0, "mflops_mean": 2095.72, "flops_ratio_vs_fast": 1, "wall_ms_mean": 362.58, "pred_acc_per_gflop": 0.269194, "quiet_r0_rate": 1, "noinput_r3_vs_r0_rate": 1},
+    "UNCOORDINATED_ASYNC_TEMPO": {"pred_acc_mean": 0.695115, "pred_acc_sd": 0.071058, "pred_mse_mean": 0.00661469, "switch_lag_mse_mean": 0.012173, "hop2_mean": 0.96875, "hop3_mean": 0.53125, "override_1to1_mean": 1, "false_mem_1to1_mean": 0, "override_prec_gated_mean": 1, "false_mem_prec_gated_mean": 0, "mflops_mean": 742.947, "flops_ratio_vs_fast": 0.354507, "wall_ms_mean": 128.713, "pred_acc_per_gflop": 0.935484, "quiet_r0_rate": 0.0750521, "noinput_r3_vs_r0_rate": 2.27324},
+    "NO_PROVENANCE_ECHO_ADAPTIVE": {"pred_acc_mean": 0.570703, "pred_acc_sd": 0.0413397, "pred_mse_mean": 0.0074265, "switch_lag_mse_mean": 0.0122469, "hop2_mean": 0.0625, "hop3_mean": 0.09375, "override_1to1_mean": 0, "false_mem_1to1_mean": 0.4375, "override_prec_gated_mean": 0, "false_mem_prec_gated_mean": 0.4375, "mflops_mean": 733.562, "flops_ratio_vs_fast": 0.350029, "wall_ms_mean": 128.662, "pred_acc_per_gflop": 0.780514, "quiet_r0_rate": 0.0755208, "noinput_r3_vs_r0_rate": 3.81827}
+  }
+}
