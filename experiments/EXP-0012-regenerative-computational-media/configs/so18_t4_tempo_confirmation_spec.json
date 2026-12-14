@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0",
+  "campaign": "EXP-0012-SO18",
+  "spec_id": "so18_t4_tempo_sealed_confirmation_v1",
+  "created_utc": "2026-12-14T16:39:49Z",
+  "decision_ref": "SO18_DECISION_LOG.md#D010",
+  "calibration_basis": "SO-18 T4 surgical tempo discovery n=8 (seeds 228221..228228, results/so18_t4_tempo_fix_discovery_22822x.json)",
+  "source_commit": "f9f312e",
+  "source_sha256": {
+    "src/so18_t4_continuous_history.cpp": "e54aebf6b63d6c65a5f4fc33aeb6d3ed3619adc6ccd1eb361f4b203bb90443dd",
+    "src/so18_vivarium_packet.cpp": "7af18e0d56dbe9fd465fa98a34c994e138c2e1a254c8cb1a4278343e83e79654",
+    "src/so18_vivarium_common.hpp": "45254f1e3bbbdf5d2b82c2fe53f09874b27bbb5b59703bba1f750524c3bd574d",
+    "results/so18_t4_tempo_fix_discovery_22822x.json": "5a9b98b080de39c68fdfc0b9cb7e1368167f949d299a78722be655f15c24d909"
+  },
+  "execution": {
+    "host": "x299",
+    "gamian_fallback_note": "Gamian unreachable (Host is down) at 2026-12-14 08:39 PST",
+    "build_dir": "/dev/shm/so18_t4_tempo",
+    "compiler": "g++ -O3 -std=c++20 -pthread",
+    "parity_cli": "./so18_t4 --seed-base 128231 --verify-parity",
+    "confirmation_cli": "./so18_t4 --seed-base 128231 --n-seeds 16 --tempo-mode all --threads 8 --out /dev/shm/so18_t4_tempo/so18_t4_tempo_12823x.json",
+    "seed_range": [128231, 128246],
+    "n_seeds": 16,
+    "threads": 8,
+    "key_arms": [
+      "PACKET_CARRIED",
+      "GRU_TBPTT_MATCHED",
+      "NODE_LOCAL_MATCHED",
+      "HISTORY_SHUFFLED"
+    ],
+    "all_arms": [
+      "PACKET_CARRIED",
+      "NODE_LOCAL_MATCHED",
+      "HISTORY_DISABLED",
+      "HISTORY_SHUFFLED",
+      "ORDER_REVERSED",
+      "TIME_ONLY",
+      "GRU_MATCHED",
+      "GRU_TBPTT_MATCHED"
+    ],
+    "tempo_modes": [
+      "fixed",
+      "adaptive_omega",
+      "adaptive_omega_dual_clock",
+      "adaptive_omega_decoupled_sens"
+    ]
+  },
+  "long_horizon_stability_fork": {
+    "host": "m5_pro",
+    "mode": "in_memory_ram_only_zero_ssd_wear",
+    "stream": "WorldStatePacket continuous reversal stream (unmodified src/so18_vivarium_packet.cpp)",
+    "seed_range": [128251, 128254],
+    "n_seeds": 4,
+    "threads": 4,
+    "total_ticks": 500000,
+    "checkpoint_ticks": [100000, 250000, 500000],
+    "arm": "PACKET_CARRIED",
+    "tempo_modes": [
+      "fixed",
+      "adaptive_omega_decoupled_sens"
+    ]
+  },
+  "combined_output_path": "experiments/EXP-0012-regenerative-computational-media/results/so18_t4_tempo_sealed_12823x.json",
+  "predeclared_hypotheses": {
+    "H-T4T.1": {
+      "title": "Decoupled sensory integration restores adaptive-tempo compositional held-out timing & sequence accuracy",
+      "arm": "PACKET_CARRIED",
+      "tempo_mode": "adaptive_omega_decoupled_sens",
+      "seed_range": [128231, 128246],
+      "criteria": {
+        "T_HO_ge": 0.80,
+        "T_HO_margin_vs_adaptive_omega_ge": 0.25,
+        "T_HO_margin_vs_adaptive_omega_dual_clock_ge": 0.25,
+        "S_HO_ge": 0.75,
+        "S_HO_abs_diff_vs_fixed_le": 0.05,
+        "Om_active_le": 0.65,
+        "TrSel_ge": 3.5
+      }
+    },
+    "H-T4T.2": {
+      "title": "Decoupled sensory integration restores post-silence consolidation and concurrent reversal accuracy under adaptive tempo",
+      "arm": "PACKET_CARRIED",
+      "tempo_mode": "adaptive_omega_decoupled_sens",
+      "seed_range": [128231, 128246],
+      "criteria": {
+        "PostSil_S_ge": 0.75,
+        "PostSil_S_margin_vs_adaptive_omega_ge": 0.25,
+        "Rev_gt3_ge": 0.65
+      }
+    },
+    "H-T4T.3": {
+      "title": "Long-horizon T=500,000 continuous reversal stability under adaptive_omega_decoupled_sens",
+      "arm": "PACKET_CARRIED",
+      "tempo_mode": "adaptive_omega_decoupled_sens",
+      "seed_range": [128251, 128254],
+      "total_ticks": 500000,
+      "criteria": {
+        "finite_ok": true,
+        "weight_norm_lt": 80.0,
+        "online_acc_ema_ge": 0.60,
+        "rev_acc_ema_ge": 0.55,
+        "contingency_reversals_gt": 20
+      }
+    }
+  }
+}
