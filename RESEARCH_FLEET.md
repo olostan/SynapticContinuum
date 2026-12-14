@@ -67,10 +67,10 @@ One heavy lease per CPU node or GPU unless measured independent concurrency is s
 ## SO-16 measured practical timings (2026-12-13, EXP-0012 `runs/so16_sealed`)
 - **M5 Pro (`18c`, 64 GiB, MPS/CPU):**
   - CIFAR-100 3-organ (`ResNet18` + `DINOv2-ViT-S/14` + `ViT-B/16`, `2,400` photos) + `BGE-small-en-v1.5` + `multilingual-e5-small` (5 languages `EN/ES/FR/DE/UK`) extraction on MPS: `< 30 s` total.
-  - Sealed Python/NumPy & C++20 suites (`n=16` roots each): `W1A` (`< 2 s`), `W1B` (`< 2 s`), `W2A` (`< 4 s`), `W2D` (`< 2 s`), `W4A` (`< 2 s`), `W4B` (`0.2 s`), `W4C` (`< 2 s`), `W4D` (`0.19 s`), `W5B` (`0.90 s`).
+  - Sealed Python/NumPy & C++20 suites (`n=16` roots each): `W1A` (`< 2 s`), `W1B` (`< 2 s`), `W2A` (`10.584 s`), `W2D` (`< 2 s`), `W4A` (`< 2 s`), `W4B` (`0.2 s`), `W4C` (`< 2 s`), `W4D` (`0.19 s`), `W5B` (`0.90 s`).
 - **x299 Concurrent Dual-GPU `bf16` (`cuda:0` RTX 3080 Ti + `cuda:1` RTX 3060, `4` concurrent dual-GPU sealed suites, zero PSU/thermal faults):**
-  - `W1C` (`n=8` Patchscopes adversarial controls, `Qwen3-4B` + `SmolLM2-1.7B` concurrent): `~90 s`.
-  - `W2B` (`n=8` 2-concept zero-shot relational Patchscopes + post-withdrawal distillation): `~110 s`.
+  - `W1C` (`n=8` Patchscopes adversarial controls, `Qwen3-4B` + `SmolLM2-1.7B` concurrent): `181.95 s` (`cuda:0`) / `202.53 s` (`cuda:1`).
+  - `W2B` (`n=8` 2-concept zero-shot relational Patchscopes + post-withdrawal distillation): `187.01 s` (`cuda:0`) / `164.84 s` (`cuda:1`).
   - `W3B` (`n=8` fallible LLM epistemic vigilance + token-free `h_L_out`): `~5 min`.
   - `W5A` (`n=8` task-conditioned multi-layer `L50/L75/LFIN` token-free hidden-state consultation): `969.0 s` (`cuda:0`) / `967.1 s` (`cuda:1`) concurrent — dominated by CPU OpenBLAS contention on `2560×2560` primal ridge solves (`n_sup=4`); future scripts should use dual/Woodbury `n×n` solve (`<30 s` wall time).
 - **Lenobox (`12c`, `g++ -O3 -std=c++20`):**

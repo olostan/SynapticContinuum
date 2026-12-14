@@ -128,3 +128,15 @@
 Per Charter `#78` (*"do not consume computation merely to fill the time budget; a scientifically justified early stop is acceptable if valuable opportunities are genuinely exhausted or blocked; reserve ~45–60 minutes for independent adversarial review, evidence preservation and closeout"*):
 - **Why stop active experiments now:** Across `5` adaptive evidence-driven waves (`17` prospectively frozen suites, `21` sealed JSONs across M5 Pro, x299 Dual-GPU, and Lenobox), we have cleanly tested and closed every major hypothesis and mechanistic follow-up across all 6 charter vectors (`A–F`) within our static-image + text + LLM laboratory scope. The next genuine qualitative leap (temporal physical video/audio datasets, native prompt-free `q_rel` training, and calibrated fallible-reality provenance) warrants a fresh SO-17 campaign (`SO17_HANDOFF.md`) rather than marginal incremental tweaks.
 - **Next step:** Commit all permanent scientific memory (`I46–I49`, `ideas/README.md`, `ROADMAP.md`, `RESEARCH_FLEET.md`, `SO16_REPORT.md`, `SO16_REPRODUCE.md`, `SO17_HANDOFF.md`), run an **Independent Hydrogen Adversarial Review** (`research` subagent), reconcile every valid finding, push branch, and open one coherent SO-16 research PR.
+
+---
+
+## Independent Hydrogen Adversarial Review & Reconciliation (`17:22 PST`, after `5f2f0b4`)
+
+An independent Hydrogen adversarial reviewer audited all `21` sealed JSONs, `17` frozen scripts, `git log`, and closeout docs:
+- **Verified Clean:** `17/17` freeze SHAs precede sealed commits (zero post-freeze script edits); `100%` disjoint seed bands (`124101..125816`); `100%` PASS/FAIL fidelity; zero feature/test leakage; zero bulk binaries; zero gate promotions.
+- **Reconciled Before PR (without modifying any frozen evidence):**
+  1. `W5A`: Disclosed oracle-filtered `D_unl` pair-sampling (`build_pairs`), missing matched `self_train_raw_dino` / `post_withdraw_scr_L75` controls, `R1`/`R2` dissociation, and `SmolLM2` `H_W5A_3 = False` miss across `SO16_REPORT.md`, `ROADMAP.md`, `SO17_HANDOFF.md`, and `I47`.
+  2. `W5C`: Disclosed `mode 0` Phase-3 `silent_step(1, false)` Chain-0-only replay bug, `6×` asymmetric echo rate / undecayed `W_obs`, and hardcoded `1.0 : 0.35` readout prior across `SO16_REPORT.md`, `ROADMAP.md`, `SO17_HANDOFF.md`, and `I49`.
+  3. `W5B`: Clarified stateless 2-stage cascade architecture and downgraded `1.000 vs 0.000` `h_peri` transplant to a deterministic threshold-routing sanity check across `SO16_REPORT.md`, `ROADMAP.md`, `SO17_HANDOFF.md`, and `I49`.
+  4. Fixed `I49` suite count, `RESEARCH_FLEET.md` exact JSON `elapsed_s` (`W2A 10.584s`, `W1C 181.95/202.53s`, `W2B 187.01/164.84s`), `W4B`/`W4D` photo-vs-prototype AUROC note, and `0.01–0.1 pp` rounding differences.

@@ -59,3 +59,5 @@ All commands run from `experiments/EXP-0012-regenerative-computational-media/`.
 | **W5A** | `7bad930` | `bea826e` | x299 Dual-GPU | `... src/so16_w5a_taskcond_tokenfree_hidden_x299.py --model Qwen/Qwen3-4B --device cuda:0 --roots 8 --seed-base 125601 --json runs/so16_sealed/w5a_taskcond_tokenfree_qwen3_4b_x299.json` (and `SmolLM2-1.7B-Instruct` on `cuda:1`) |
 | **W5B** | `6787801` | `7bad930` | M5 Pro | `python3 src/so16_w5b_multiorgan_active_foraging_m5pro.py --roots 16 --seed-base 125701 --json runs/so16_sealed/w5b_multiorgan_active_foraging_m5pro.json` |
 | **W5C** | `6787801` | `7bad930` | Lenobox | `g++ -O3 -std=c++20 src/so16_w5c_multihop_echo_chamber_guardrail.cpp -o /tmp/so16_w5c && /tmp/so16_w5c --bin /tmp/sc16_cifar100_3organs.bin --roots 16 --seed-base 125801 --json runs/so16_sealed/w5c_multihop_echo_chamber_guardrail_lenobox.json` |
+
+*(Provenance notes: `so16_w3c_longitudinal_continuum_30k.cpp` runs `ticks=15000` with `t=7500` separate-OS-process checkpointing per `SO16_PROSPECTIVE_SPEC_W3.md`; `so16_w5a_taskcond_tokenfree_hidden_x299.py` runs `n_sup=4` per `SO16_PROSPECTIVE_SPEC_W5.md`, overriding two stale docstring comments.)*
