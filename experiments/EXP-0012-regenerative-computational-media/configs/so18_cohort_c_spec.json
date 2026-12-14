@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "campaign": "EXP-0012-SO18",
+  "spec_id": "so18_cohort_c_v1",
+  "created_utc": "2026-12-14T12:42:30Z",
+  "decision_ref": "SO18_DECISION_LOG.md#D007",
+  "source_sha256": {
+    "src/so18_vivarium_packet.cpp": "7af18e0d56dbe9fd465fa98a34c994e138c2e1a254c8cb1a4278343e83e79654",
+    "src/so18_t4_continuous_history.cpp": "d74fd94150b69eb52fbc9d88136ff90ddcb0b7824bc6831223dd8e11080bc5c0",
+    "src/so18_vivarium_common.hpp": "45254f1e3bbbdf5d2b82c2fe53f09874b27bbb5b59703bba1f750524c3bd574d",
+    "src/so18_t5_temporal_organ_attention.py": "419a78a0adf054a2fbad2de937245f14b898527c19040702daa3bbf41b374b8c"
+  },
+  "cohort": {
+    "cohort_id": "C",
+    "cohort_name": "CONTINUOUS_PACKET_CONTINUUM_EXP",
+    "substrate_name": "CONTINUOUS_PACKET_CONTINUUM",
+    "substrate_version": "so18-packet-v1",
+    "role": "experimental",
+    "host": "lenobox",
+    "durable_root": "/home/olostan/so18/vivarium_data",
+    "binary_path": "/home/olostan/so18/build/so18_vivarium_packet",
+    "compiler": "g++ -O3 -std=c++20",
+    "dtype": "f64",
+    "individuals": [
+      { "individual_id": "packet_exp_128021", "seed": 128021 },
+      { "individual_id": "packet_exp_128022", "seed": 128022 },
+      { "individual_id": "packet_exp_128023", "seed": 128023 },
+      { "individual_id": "packet_exp_128024", "seed": 128024 }
+    ],
+    "seeds": [128021, 128022, 128023, 128024],
+    "mode": "run",
+    "max_wall_sec": 28800,
+    "ckpt_interval_sec": 900,
+    "telemetry_interval": 50000,
+    "lease_until_utc": "2026-12-15T00:30:00Z",
+    "watchdog_interval_sec": 30,
+    "watchdog_log": "/home/olostan/so18/vivarium_data/watchdog.log"
+  },
+  "predeclared_longitudinal_health_criteria": {
+    "calibration_basis": "SO-18 Cohort C 100k qualification runs (seed 228301 on M5 Pro and Lenobox)",
+    "finite_ok": true,
+    "online_acc_ema_min": 0.45,
+    "rev_acc_ema_min": 0.40,
+    "quiet_mean_act_ema_max": 0.05,
+    "weight_norm_lt": 80.0
+  }
+}

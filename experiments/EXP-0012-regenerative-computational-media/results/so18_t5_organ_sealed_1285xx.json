@@ -1,0 +1,2315 @@
+{
+  "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION_SEALED",
+  "spec_id": "SO18_T5_TEMPORAL_ORGAN_ATTENTION_SEALED",
+  "campaign": "SO-18",
+  "host": "x299",
+  "script": "experiments/EXP-0012-regenerative-computational-media/src/so18_t5_temporal_organ_attention.py",
+  "script_sha256": "419a78a0adf054a2fbad2de937245f14b898527c19040702daa3bbf41b374b8c",
+  "seeds": [
+    128501,
+    128502,
+    128503,
+    128504
+  ],
+  "n_roots": 4,
+  "ci_method": "two_sided_95pct_student_t_df3 (t_crit=3.182446)",
+  "hyperparameters": {
+    "batch_size": 8,
+    "epochs": 10,
+    "lr": 0.003,
+    "rank": 16,
+    "omp_num_threads": 2,
+    "local_files_only": true
+  },
+  "trajectories": [
+    {
+      "seed": 128501,
+      "path": "/mnt/work/so18/trajectories/so18_t4_traj_128501.jsonl",
+      "sha256": "621275adab5bb5363297be4260380b21243840f3c058c92dc6dfb0b78ba9ea26"
+    },
+    {
+      "seed": 128502,
+      "path": "/mnt/work/so18/trajectories/so18_t4_traj_128502.jsonl",
+      "sha256": "dcdc0c3507e740947b24736933133920f75599cf74ce89bc287a11320411fd15"
+    },
+    {
+      "seed": 128503,
+      "path": "/mnt/work/so18/trajectories/so18_t4_traj_128503.jsonl",
+      "sha256": "f7d576bc8f1857d4634fb2393465cd29af0cca8754928ed3a406cef6c16143e3"
+    },
+    {
+      "seed": 128504,
+      "path": "/mnt/work/so18/trajectories/so18_t4_traj_128504.jsonl",
+      "sha256": "57728c04b76330a189caf2ca14ed4275f946521b90f16dadb67992f8c3a82e71"
+    }
+  ],
+  "total_organ_swap_wall_s": 878.617,
+  "gpu_post_seed_checks_nvidia_smi": {
+    "after_128501": {
+      "cuda:0_temp_c": 62.97,
+      "cuda:0_power_w": 143.44,
+      "cuda:1_temp_c": 44.66,
+      "cuda:1_power_w": 14.3
+    },
+    "after_128502": {
+      "cuda:0_temp_c": 63.09,
+      "cuda:0_power_w": 144.47,
+      "cuda:1_temp_c": 47.94,
+      "cuda:1_power_w": 14.98
+    },
+    "after_128503": {
+      "cuda:0_temp_c": 63.47,
+      "cuda:0_power_w": 144.88,
+      "cuda:1_temp_c": 53.38,
+      "cuda:1_power_w": 23.76
+    },
+    "after_128504": {
+      "cuda:0_temp_c": 62.97,
+      "cuda:0_power_w": 143.44,
+      "cuda:1_temp_c": 61.0,
+      "cuda:1_power_w": 45.06
+    },
+    "post_campaign_idle": {
+      "cuda:0_temp_c": 45.03,
+      "cuda:0_power_w": 22.69,
+      "cuda:1_temp_c": 46.12,
+      "cuda:1_power_w": 14.78
+    },
+    "max_temp_threshold_c": 80.0,
+    "thermal_pause_triggered": false
+  },
+  "cohort_a_health": {
+    "checked_before_and_after_each_seed": true,
+    "individuals": [
+      "sc12_ref_128001",
+      "sc12_ref_128002",
+      "sc12_ref_128003",
+      "sc12_ref_128004"
+    ],
+    "status": "all running, ALIVE yes, HEALTH ok",
+    "post_run_ticks": {
+      "sc12_ref_128001": 8750000,
+      "sc12_ref_128002": 8800000,
+      "sc12_ref_128003": 8750000,
+      "sc12_ref_128004": 8750000
+    }
+  },
+  "verdicts": {
+    "H-T5.1": {
+      "verdict": "PASS",
+      "both_families_individually_exceed_thresholds": true,
+      "qwen3_4b_checks": {
+        "joint_vs_snapshot_ge_0.10": true,
+        "joint_vs_shuffled_ge_0.10": true,
+        "joint_vs_decoder_ge_0.10": true,
+        "u_vs_snapshot_ge_0.20": true,
+        "u_vs_shuffled_ge_0.20": true,
+        "u_vs_decoder_ge_0.20": true,
+        "above_shuffled_and_decoder_joint": true
+      },
+      "smollm2_1_7b_checks": {
+        "joint_vs_snapshot_ge_0.10": true,
+        "joint_vs_shuffled_ge_0.10": true,
+        "joint_vs_decoder_ge_0.10": true,
+        "u_vs_snapshot_ge_0.20": true,
+        "u_vs_shuffled_ge_0.20": true,
+        "u_vs_decoder_ge_0.20": true,
+        "above_shuffled_and_decoder_joint": true
+      },
+      "note": "Both Qwen3-4B (+0.4634 joint vs snapshot, +0.3545 vs shuffled, +0.5125 vs decoder; +0.7929/+0.6866/+0.8562 u_acc) and SmolLM2-1.7B (+0.4732 joint vs snapshot, +0.3321 vs shuffled, +0.5045 vs decoder; +0.7750/+0.6286/+0.7920 u_acc) independently pass all H-T5.1 thresholds. ORDER_REVERSED remains close to HISTORY_MULTISLOT_KV (delta +0.0259 Qwen3-4B, +0.0813 SmolLM2-1.7B) because native slot vectors carry explicit age_dt and distinct temporal signatures."
+    },
+    "H-T5.2": {
+      "verdict": "PASS",
+      "note": "Concurrent cross-family organ swap (Qwen3-4B on cuda:0 <-> SmolLM2-1.7B-Instruct on cuda:1) succeeded on identical frozen so18_t4_traj_128501..128504.jsonl files without modifying native state; both organs exceed EQUAL_SLOT_CURRENT_SNAPSHOT and HISTORY_SHUFFLED."
+    },
+    "H-T5.3": {
+      "verdict": "CONFIRMED_HONEST_COMPARATOR",
+      "transparent_linear_joint_mean": 0.959821,
+      "qwen3_4b_multislot_joint_mean": 0.5125,
+      "smollm2_1_7b_multislot_joint_mean": 0.504464,
+      "linear_minus_qwen_joint": 0.447321,
+      "linear_minus_smol_joint": 0.455357,
+      "note": "TRANSPARENT_LINEAR_READOUT (0.9598 joint, 1.0000 u_acc, 1.0000 m_acc, 0.9598 dt_acc) substantially outperforms both frozen LLM KV-prefix adapters on dt_acc (0.9598 vs 0.5179 Qwen3-4B / 0.6161 SmolLM2-1.7B) and joint accuracy. No claim of LLM superiority over direct linear readout."
+    }
+  },
+  "summary": {
+    "qwen3_4b": {
+      "model": "Qwen/Qwen3-4B",
+      "model_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+      "physical_device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "m_slots": 4,
+      "d_slot": 73,
+      "adapter_params": 1254770,
+      "arch": {
+        "num_hidden_layers": 36,
+        "num_attention_heads": 32,
+        "num_key_value_heads": 8,
+        "head_dim": 128,
+        "hidden_size": 2560
+      },
+      "conditions": {
+        "HISTORY_MULTISLOT_KV": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.979464,
+            "sd": 0.041071,
+            "ci95_halfwidth_t_df3": 0.065354,
+            "ci95_low": 0.91411,
+            "ci95_high": 1.044818,
+            "min": 0.917857,
+            "max": 1.0,
+            "values": [
+              1.0,
+              1.0,
+              1.0,
+              0.917857
+            ]
+          },
+          "m_acc": {
+            "mean": 1.0,
+            "sd": 0.0,
+            "ci95_halfwidth_t_df3": 0.0,
+            "ci95_low": 1.0,
+            "ci95_high": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "values": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.517857,
+            "sd": 0.238137,
+            "ci95_halfwidth_t_df3": 0.378929,
+            "ci95_low": 0.138928,
+            "ci95_high": 0.896786,
+            "min": 0.185714,
+            "max": 0.739286,
+            "values": [
+              0.621429,
+              0.739286,
+              0.525,
+              0.185714
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.5125,
+            "sd": 0.248131,
+            "ci95_halfwidth_t_df3": 0.394831,
+            "ci95_low": 0.117669,
+            "ci95_high": 0.907331,
+            "min": 0.164286,
+            "max": 0.739286,
+            "values": [
+              0.621429,
+              0.739286,
+              0.525,
+              0.164286
+            ]
+          },
+          "train_loss": {
+            "mean": 0.275002,
+            "sd": 0.013642,
+            "ci95_halfwidth_t_df3": 0.021708,
+            "ci95_low": 0.253295,
+            "ci95_high": 0.29671,
+            "min": 0.263323,
+            "max": 0.290713,
+            "values": [
+              0.263323,
+              0.26385,
+              0.282123,
+              0.290713
+            ]
+          },
+          "train_wall_s": {
+            "mean": 105.125533,
+            "sd": 1.055855,
+            "ci95_halfwidth_t_df3": 1.680101,
+            "ci95_low": 103.445432,
+            "ci95_high": 106.805634,
+            "min": 103.70118,
+            "max": 106.134762,
+            "values": [
+              105.008289,
+              106.134762,
+              105.657902,
+              103.70118
+            ]
+          }
+        },
+        "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.186607,
+            "sd": 0.093876,
+            "ci95_halfwidth_t_df3": 0.149378,
+            "ci95_low": 0.037229,
+            "ci95_high": 0.335985,
+            "min": 0.114286,
+            "max": 0.314286,
+            "values": [
+              0.314286,
+              0.117857,
+              0.114286,
+              0.2
+            ]
+          },
+          "m_acc": {
+            "mean": 0.550893,
+            "sd": 0.016071,
+            "ci95_halfwidth_t_df3": 0.025573,
+            "ci95_low": 0.52532,
+            "ci95_high": 0.576466,
+            "min": 0.532143,
+            "max": 0.571429,
+            "values": [
+              0.571429,
+              0.532143,
+              0.55,
+              0.55
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.711607,
+            "sd": 0.082807,
+            "ci95_halfwidth_t_df3": 0.131764,
+            "ci95_low": 0.579843,
+            "ci95_high": 0.843371,
+            "min": 0.589286,
+            "max": 0.764286,
+            "values": [
+              0.589286,
+              0.760714,
+              0.732143,
+              0.764286
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.049107,
+            "sd": 0.059431,
+            "ci95_halfwidth_t_df3": 0.094569,
+            "ci95_low": -0.045462,
+            "ci95_high": 0.143676,
+            "min": 0.003571,
+            "max": 0.128571,
+            "values": [
+              0.128571,
+              0.003571,
+              0.003571,
+              0.060714
+            ]
+          },
+          "train_loss": {
+            "mean": 0.856192,
+            "sd": 0.01957,
+            "ci95_halfwidth_t_df3": 0.03114,
+            "ci95_low": 0.825052,
+            "ci95_high": 0.887332,
+            "min": 0.828833,
+            "max": 0.875097,
+            "values": [
+              0.875097,
+              0.828833,
+              0.858516,
+              0.862324
+            ]
+          },
+          "train_wall_s": {
+            "mean": 100.989424,
+            "sd": 5.164047,
+            "ci95_halfwidth_t_df3": 8.217151,
+            "ci95_low": 92.772273,
+            "ci95_high": 109.206575,
+            "min": 96.297118,
+            "max": 108.0286,
+            "values": [
+              108.0286,
+              98.130682,
+              96.297118,
+              101.501297
+            ]
+          }
+        },
+        "HISTORY_SHUFFLED": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.292857,
+            "sd": 0.02872,
+            "ci95_halfwidth_t_df3": 0.0457,
+            "ci95_low": 0.247157,
+            "ci95_high": 0.338557,
+            "min": 0.260714,
+            "max": 0.325,
+            "values": [
+              0.325,
+              0.260714,
+              0.307143,
+              0.278571
+            ]
+          },
+          "m_acc": {
+            "mean": 0.503571,
+            "sd": 0.024398,
+            "ci95_halfwidth_t_df3": 0.038822,
+            "ci95_low": 0.46475,
+            "ci95_high": 0.542393,
+            "min": 0.471429,
+            "max": 0.528571,
+            "values": [
+              0.514286,
+              0.471429,
+              0.528571,
+              0.5
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.539286,
+            "sd": 0.069314,
+            "ci95_halfwidth_t_df3": 0.110294,
+            "ci95_low": 0.428992,
+            "ci95_high": 0.64958,
+            "min": 0.442857,
+            "max": 0.596429,
+            "values": [
+              0.535714,
+              0.582143,
+              0.596429,
+              0.442857
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.158036,
+            "sd": 0.069398,
+            "ci95_halfwidth_t_df3": 0.110428,
+            "ci95_low": 0.047608,
+            "ci95_high": 0.268464,
+            "min": 0.057143,
+            "max": 0.207143,
+            "values": [
+              0.2,
+              0.207143,
+              0.167857,
+              0.057143
+            ]
+          }
+        },
+        "ORDER_REVERSED": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.916964,
+            "sd": 0.128815,
+            "ci95_halfwidth_t_df3": 0.204974,
+            "ci95_low": 0.711991,
+            "ci95_high": 1.121938,
+            "min": 0.728571,
+            "max": 1.0,
+            "values": [
+              1.0,
+              1.0,
+              0.728571,
+              0.939286
+            ]
+          },
+          "m_acc": {
+            "mean": 0.940179,
+            "sd": 0.068535,
+            "ci95_halfwidth_t_df3": 0.109055,
+            "ci95_low": 0.831124,
+            "ci95_high": 1.049233,
+            "min": 0.846429,
+            "max": 0.996429,
+            "values": [
+              0.985714,
+              0.846429,
+              0.932143,
+              0.996429
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.613393,
+            "sd": 0.172081,
+            "ci95_halfwidth_t_df3": 0.27382,
+            "ci95_low": 0.339573,
+            "ci95_high": 0.887213,
+            "min": 0.360714,
+            "max": 0.742857,
+            "values": [
+              0.692857,
+              0.742857,
+              0.657143,
+              0.360714
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.486607,
+            "sd": 0.19207,
+            "ci95_halfwidth_t_df3": 0.305626,
+            "ci95_low": 0.180981,
+            "ci95_high": 0.792234,
+            "min": 0.314286,
+            "max": 0.678571,
+            "values": [
+              0.678571,
+              0.625,
+              0.328571,
+              0.314286
+            ]
+          }
+        },
+        "DECODER_ONLY": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.123214,
+            "sd": 0.021528,
+            "ci95_halfwidth_t_df3": 0.034255,
+            "ci95_low": 0.088959,
+            "ci95_high": 0.157469,
+            "min": 0.1,
+            "max": 0.146429,
+            "values": [
+              0.110714,
+              0.146429,
+              0.1,
+              0.135714
+            ]
+          },
+          "m_acc": {
+            "mean": 0.498214,
+            "sd": 0.023053,
+            "ci95_halfwidth_t_df3": 0.036683,
+            "ci95_low": 0.461531,
+            "ci95_high": 0.534898,
+            "min": 0.467857,
+            "max": 0.517857,
+            "values": [
+              0.514286,
+              0.492857,
+              0.517857,
+              0.467857
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.724107,
+            "sd": 0.026305,
+            "ci95_halfwidth_t_df3": 0.041857,
+            "ci95_low": 0.68225,
+            "ci95_high": 0.765965,
+            "min": 0.685714,
+            "max": 0.742857,
+            "values": [
+              0.742857,
+              0.685714,
+              0.728571,
+              0.739286
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.0,
+            "sd": 0.0,
+            "ci95_halfwidth_t_df3": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "values": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "TRANSPARENT_LINEAR_READOUT": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 1.0,
+            "sd": 0.0,
+            "ci95_halfwidth_t_df3": 0.0,
+            "ci95_low": 1.0,
+            "ci95_high": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "values": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "m_acc": {
+            "mean": 1.0,
+            "sd": 0.0,
+            "ci95_halfwidth_t_df3": 0.0,
+            "ci95_low": 1.0,
+            "ci95_high": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "values": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.959821,
+            "sd": 0.017587,
+            "ci95_halfwidth_t_df3": 0.027985,
+            "ci95_low": 0.931836,
+            "ci95_high": 0.987807,
+            "min": 0.946429,
+            "max": 0.985714,
+            "values": [
+              0.946429,
+              0.985714,
+              0.953571,
+              0.953571
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.959821,
+            "sd": 0.017587,
+            "ci95_halfwidth_t_df3": 0.027985,
+            "ci95_low": 0.931836,
+            "ci95_high": 0.987807,
+            "min": 0.946429,
+            "max": 0.985714,
+            "values": [
+              0.946429,
+              0.985714,
+              0.953571,
+              0.953571
+            ]
+          }
+        }
+      },
+      "deltas": {
+        "multislot_minus_snapshot_joint": {
+          "mean": 0.463393,
+          "sd": 0.263228,
+          "ci95_halfwidth_t_df3": 0.418854,
+          "ci95_low": 0.044539,
+          "ci95_high": 0.882247,
+          "min": 0.103571,
+          "max": 0.735714,
+          "values": [
+            0.492857,
+            0.735714,
+            0.521429,
+            0.103571
+          ]
+        },
+        "multislot_minus_shuffled_joint": {
+          "mean": 0.354464,
+          "sd": 0.180027,
+          "ci95_halfwidth_t_df3": 0.286463,
+          "ci95_low": 0.068001,
+          "ci95_high": 0.640927,
+          "min": 0.107143,
+          "max": 0.532143,
+          "values": [
+            0.421429,
+            0.532143,
+            0.357143,
+            0.107143
+          ]
+        },
+        "multislot_minus_reversed_joint": {
+          "mean": 0.025893,
+          "sd": 0.157828,
+          "ci95_halfwidth_t_df3": 0.251139,
+          "ci95_low": -0.225247,
+          "ci95_high": 0.277032,
+          "min": -0.15,
+          "max": 0.196429,
+          "values": [
+            -0.057143,
+            0.114286,
+            0.196429,
+            -0.15
+          ]
+        },
+        "multislot_minus_decoder_joint": {
+          "mean": 0.5125,
+          "sd": 0.248131,
+          "ci95_halfwidth_t_df3": 0.394831,
+          "ci95_low": 0.117669,
+          "ci95_high": 0.907331,
+          "min": 0.164286,
+          "max": 0.739286,
+          "values": [
+            0.621429,
+            0.739286,
+            0.525,
+            0.164286
+          ]
+        },
+        "multislot_minus_snapshot_u": {
+          "mean": 0.792857,
+          "sd": 0.105986,
+          "ci95_halfwidth_t_df3": 0.168647,
+          "ci95_low": 0.62421,
+          "ci95_high": 0.961504,
+          "min": 0.685714,
+          "max": 0.885714,
+          "values": [
+            0.685714,
+            0.882143,
+            0.885714,
+            0.717857
+          ]
+        },
+        "multislot_minus_shuffled_u": {
+          "mean": 0.686607,
+          "sd": 0.041586,
+          "ci95_halfwidth_t_df3": 0.066172,
+          "ci95_low": 0.620435,
+          "ci95_high": 0.752779,
+          "min": 0.639286,
+          "max": 0.739286,
+          "values": [
+            0.675,
+            0.739286,
+            0.692857,
+            0.639286
+          ]
+        },
+        "multislot_minus_reversed_u": {
+          "mean": 0.0625,
+          "sd": 0.139652,
+          "ci95_halfwidth_t_df3": 0.222217,
+          "ci95_low": -0.159717,
+          "ci95_high": 0.284717,
+          "min": -0.021429,
+          "max": 0.271429,
+          "values": [
+            0.0,
+            0.0,
+            0.271429,
+            -0.021429
+          ]
+        },
+        "multislot_minus_decoder_u": {
+          "mean": 0.85625,
+          "sd": 0.053243,
+          "ci95_halfwidth_t_df3": 0.084722,
+          "ci95_low": 0.771528,
+          "ci95_high": 0.940972,
+          "min": 0.782143,
+          "max": 0.9,
+          "values": [
+            0.889286,
+            0.853571,
+            0.9,
+            0.782143
+          ]
+        }
+      },
+      "gpu_telemetry": {
+        "per_root": {
+          "128501": {
+            "wall_s": 224.52842593193054,
+            "peak_alloc_mb": 8517.90478515625,
+            "peak_reserved_mb": 8592.0,
+            "physical_gpu_id": 0,
+            "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+            "vram_used_mb": 8922.0,
+            "vram_free_mb": 3011.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 71.34,
+            "power_w": 331.78,
+            "power_limit_w": 350.0
+          },
+          "128502": {
+            "wall_s": 215.93378496170044,
+            "peak_alloc_mb": 8517.90478515625,
+            "peak_reserved_mb": 8592.0,
+            "physical_gpu_id": 0,
+            "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+            "vram_used_mb": 8922.0,
+            "vram_free_mb": 3011.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 71.12,
+            "power_w": 327.23,
+            "power_limit_w": 350.0
+          },
+          "128503": {
+            "wall_s": 213.4764757156372,
+            "peak_alloc_mb": 8517.90478515625,
+            "peak_reserved_mb": 8592.0,
+            "physical_gpu_id": 0,
+            "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+            "vram_used_mb": 8922.0,
+            "vram_free_mb": 3011.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 71.78,
+            "power_w": 330.97,
+            "power_limit_w": 350.0
+          },
+          "128504": {
+            "wall_s": 216.79928421974182,
+            "peak_alloc_mb": 8517.90478515625,
+            "peak_reserved_mb": 8592.0,
+            "physical_gpu_id": 0,
+            "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+            "vram_used_mb": 8922.0,
+            "vram_free_mb": 3011.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 71.16,
+            "power_w": 325.09,
+            "power_limit_w": 350.0
+          }
+        },
+        "wall_s": {
+          "mean": 217.684493,
+          "sd": 4.774774,
+          "ci95_halfwidth_t_df3": 7.597731,
+          "ci95_low": 210.086762,
+          "ci95_high": 225.282224,
+          "min": 213.476476,
+          "max": 224.528426,
+          "values": [
+            224.528426,
+            215.933785,
+            213.476476,
+            216.799284
+          ]
+        },
+        "temp_c_at_finish": {
+          "mean": 71.35,
+          "sd": 0.302214,
+          "ci95_halfwidth_t_df3": 0.48089,
+          "ci95_low": 70.86911,
+          "ci95_high": 71.83089,
+          "min": 71.12,
+          "max": 71.78,
+          "values": [
+            71.34,
+            71.12,
+            71.78,
+            71.16
+          ]
+        },
+        "power_w_at_finish": {
+          "mean": 328.7675,
+          "sd": 3.152463,
+          "ci95_halfwidth_t_df3": 5.016273,
+          "ci95_low": 323.751227,
+          "ci95_high": 333.783773,
+          "min": 325.09,
+          "max": 331.78,
+          "values": [
+            331.78,
+            327.23,
+            330.97,
+            325.09
+          ]
+        },
+        "peak_alloc_mb": {
+          "mean": 8517.904785,
+          "sd": 0.0,
+          "ci95_halfwidth_t_df3": 0.0,
+          "ci95_low": 8517.904785,
+          "ci95_high": 8517.904785,
+          "min": 8517.904785,
+          "max": 8517.904785,
+          "values": [
+            8517.904785,
+            8517.904785,
+            8517.904785,
+            8517.904785
+          ]
+        },
+        "peak_reserved_mb": {
+          "mean": 8592.0,
+          "sd": 0.0,
+          "ci95_halfwidth_t_df3": 0.0,
+          "ci95_low": 8592.0,
+          "ci95_high": 8592.0,
+          "min": 8592.0,
+          "max": 8592.0,
+          "values": [
+            8592.0,
+            8592.0,
+            8592.0,
+            8592.0
+          ]
+        },
+        "vram_used_mb": {
+          "mean": 8922.0,
+          "sd": 0.0,
+          "ci95_halfwidth_t_df3": 0.0,
+          "ci95_low": 8922.0,
+          "ci95_high": 8922.0,
+          "min": 8922.0,
+          "max": 8922.0,
+          "values": [
+            8922.0,
+            8922.0,
+            8922.0,
+            8922.0
+          ]
+        }
+      }
+    },
+    "smollm2_1_7b": {
+      "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+      "model_revision": "31b70e2e869a7173562077fd711b654946d38674",
+      "physical_device": "cuda:1",
+      "dtype": "torch.bfloat16",
+      "m_slots": 4,
+      "d_slot": 73,
+      "adapter_params": 1672562,
+      "arch": {
+        "num_hidden_layers": 24,
+        "num_attention_heads": 32,
+        "num_key_value_heads": 32,
+        "head_dim": 64,
+        "hidden_size": 2048
+      },
+      "conditions": {
+        "HISTORY_MULTISLOT_KV": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.915179,
+            "sd": 0.116291,
+            "ci95_halfwidth_t_df3": 0.185045,
+            "ci95_low": 0.730134,
+            "ci95_high": 1.100224,
+            "min": 0.753571,
+            "max": 1.0,
+            "values": [
+              0.907143,
+              0.753571,
+              1.0,
+              1.0
+            ]
+          },
+          "m_acc": {
+            "mean": 0.964286,
+            "sd": 0.071429,
+            "ci95_halfwidth_t_df3": 0.113659,
+            "ci95_low": 0.850627,
+            "ci95_high": 1.077945,
+            "min": 0.857143,
+            "max": 1.0,
+            "values": [
+              0.857143,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.616071,
+            "sd": 0.063521,
+            "ci95_halfwidth_t_df3": 0.101075,
+            "ci95_low": 0.514996,
+            "ci95_high": 0.717147,
+            "min": 0.55,
+            "max": 0.682143,
+            "values": [
+              0.657143,
+              0.575,
+              0.55,
+              0.682143
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.504464,
+            "sd": 0.149243,
+            "ci95_halfwidth_t_df3": 0.23748,
+            "ci95_low": 0.266985,
+            "ci95_high": 0.741944,
+            "min": 0.328571,
+            "max": 0.682143,
+            "values": [
+              0.457143,
+              0.328571,
+              0.55,
+              0.682143
+            ]
+          },
+          "train_loss": {
+            "mean": 0.278773,
+            "sd": 0.015209,
+            "ci95_halfwidth_t_df3": 0.024201,
+            "ci95_low": 0.254572,
+            "ci95_high": 0.302974,
+            "min": 0.265044,
+            "max": 0.300402,
+            "values": [
+              0.276618,
+              0.300402,
+              0.265044,
+              0.273027
+            ]
+          },
+          "train_wall_s": {
+            "mean": 89.598766,
+            "sd": 6.550772,
+            "ci95_halfwidth_t_df3": 10.42374,
+            "ci95_low": 79.175026,
+            "ci95_high": 100.022506,
+            "min": 82.603033,
+            "max": 96.829488,
+            "values": [
+              82.603033,
+              85.774076,
+              93.188468,
+              96.829488
+            ]
+          }
+        },
+        "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.140179,
+            "sd": 0.026466,
+            "ci95_halfwidth_t_df3": 0.042114,
+            "ci95_low": 0.098065,
+            "ci95_high": 0.182292,
+            "min": 0.103571,
+            "max": 0.164286,
+            "values": [
+              0.139286,
+              0.164286,
+              0.103571,
+              0.153571
+            ]
+          },
+          "m_acc": {
+            "mean": 0.516964,
+            "sd": 0.062568,
+            "ci95_halfwidth_t_df3": 0.09956,
+            "ci95_low": 0.417405,
+            "ci95_high": 0.616524,
+            "min": 0.428571,
+            "max": 0.567857,
+            "values": [
+              0.567857,
+              0.428571,
+              0.553571,
+              0.517857
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.713393,
+            "sd": 0.037044,
+            "ci95_halfwidth_t_df3": 0.058945,
+            "ci95_low": 0.654448,
+            "ci95_high": 0.772338,
+            "min": 0.682143,
+            "max": 0.760714,
+            "values": [
+              0.725,
+              0.682143,
+              0.760714,
+              0.685714
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.03125,
+            "sd": 0.025816,
+            "ci95_halfwidth_t_df3": 0.041079,
+            "ci95_low": -0.009829,
+            "ci95_high": 0.072329,
+            "min": 0.010714,
+            "max": 0.064286,
+            "values": [
+              0.064286,
+              0.039286,
+              0.010714,
+              0.010714
+            ]
+          },
+          "train_loss": {
+            "mean": 0.841425,
+            "sd": 0.015815,
+            "ci95_halfwidth_t_df3": 0.025166,
+            "ci95_low": 0.81626,
+            "ci95_high": 0.866591,
+            "min": 0.827393,
+            "max": 0.862991,
+            "values": [
+              0.827393,
+              0.832181,
+              0.843137,
+              0.862991
+            ]
+          },
+          "train_wall_s": {
+            "mean": 97.35867,
+            "sd": 11.006548,
+            "ci95_halfwidth_t_df3": 17.513874,
+            "ci95_low": 79.844796,
+            "ci95_high": 114.872544,
+            "min": 82.176466,
+            "max": 107.098492,
+            "values": [
+              82.176466,
+              96.669651,
+              103.490072,
+              107.098492
+            ]
+          }
+        },
+        "HISTORY_SHUFFLED": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.286607,
+            "sd": 0.053641,
+            "ci95_halfwidth_t_df3": 0.085355,
+            "ci95_low": 0.201253,
+            "ci95_high": 0.371962,
+            "min": 0.207143,
+            "max": 0.325,
+            "values": [
+              0.325,
+              0.207143,
+              0.307143,
+              0.307143
+            ]
+          },
+          "m_acc": {
+            "mean": 0.5125,
+            "sd": 0.034194,
+            "ci95_halfwidth_t_df3": 0.05441,
+            "ci95_low": 0.45809,
+            "ci95_high": 0.56691,
+            "min": 0.471429,
+            "max": 0.55,
+            "values": [
+              0.55,
+              0.471429,
+              0.528571,
+              0.5
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.630357,
+            "sd": 0.033056,
+            "ci95_halfwidth_t_df3": 0.052599,
+            "ci95_low": 0.577758,
+            "ci95_high": 0.682956,
+            "min": 0.603571,
+            "max": 0.678571,
+            "values": [
+              0.678571,
+              0.617857,
+              0.621429,
+              0.603571
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.172321,
+            "sd": 0.053482,
+            "ci95_halfwidth_t_df3": 0.085102,
+            "ci95_low": 0.08722,
+            "ci95_high": 0.257423,
+            "min": 0.092857,
+            "max": 0.207143,
+            "values": [
+              0.2,
+              0.092857,
+              0.189286,
+              0.207143
+            ]
+          }
+        },
+        "ORDER_REVERSED": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.792857,
+            "sd": 0.148976,
+            "ci95_halfwidth_t_df3": 0.237054,
+            "ci95_low": 0.555803,
+            "ci95_high": 1.029911,
+            "min": 0.646429,
+            "max": 0.996429,
+            "values": [
+              0.646429,
+              0.796429,
+              0.996429,
+              0.732143
+            ]
+          },
+          "m_acc": {
+            "mean": 0.936607,
+            "sd": 0.080516,
+            "ci95_halfwidth_t_df3": 0.128118,
+            "ci95_low": 0.808489,
+            "ci95_high": 1.064726,
+            "min": 0.832143,
+            "max": 1.0,
+            "values": [
+              0.832143,
+              0.914286,
+              1.0,
+              1.0
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.653571,
+            "sd": 0.146298,
+            "ci95_halfwidth_t_df3": 0.232793,
+            "ci95_low": 0.420779,
+            "ci95_high": 0.886364,
+            "min": 0.442857,
+            "max": 0.764286,
+            "values": [
+              0.739286,
+              0.442857,
+              0.667857,
+              0.764286
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.423214,
+            "sd": 0.211017,
+            "ci95_halfwidth_t_df3": 0.335775,
+            "ci95_low": 0.08744,
+            "ci95_high": 0.758989,
+            "min": 0.164286,
+            "max": 0.664286,
+            "values": [
+              0.367857,
+              0.164286,
+              0.664286,
+              0.496429
+            ]
+          }
+        },
+        "DECODER_ONLY": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 0.123214,
+            "sd": 0.021528,
+            "ci95_halfwidth_t_df3": 0.034255,
+            "ci95_low": 0.088959,
+            "ci95_high": 0.157469,
+            "min": 0.1,
+            "max": 0.146429,
+            "values": [
+              0.110714,
+              0.146429,
+              0.1,
+              0.135714
+            ]
+          },
+          "m_acc": {
+            "mean": 0.501786,
+            "sd": 0.023053,
+            "ci95_halfwidth_t_df3": 0.036683,
+            "ci95_low": 0.465102,
+            "ci95_high": 0.538469,
+            "min": 0.482143,
+            "max": 0.532143,
+            "values": [
+              0.485714,
+              0.507143,
+              0.482143,
+              0.532143
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.724107,
+            "sd": 0.026305,
+            "ci95_halfwidth_t_df3": 0.041857,
+            "ci95_low": 0.68225,
+            "ci95_high": 0.765965,
+            "min": 0.685714,
+            "max": 0.742857,
+            "values": [
+              0.742857,
+              0.685714,
+              0.728571,
+              0.739286
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.0,
+            "sd": 0.0,
+            "ci95_halfwidth_t_df3": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "values": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "TRANSPARENT_LINEAR_READOUT": {
+          "n_eval_per_root": 280,
+          "u_acc": {
+            "mean": 1.0,
+            "sd": 0.0,
+            "ci95_halfwidth_t_df3": 0.0,
+            "ci95_low": 1.0,
+            "ci95_high": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "values": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "m_acc": {
+            "mean": 1.0,
+            "sd": 0.0,
+            "ci95_halfwidth_t_df3": 0.0,
+            "ci95_low": 1.0,
+            "ci95_high": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "values": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "dt_acc": {
+            "mean": 0.959821,
+            "sd": 0.017587,
+            "ci95_halfwidth_t_df3": 0.027985,
+            "ci95_low": 0.931836,
+            "ci95_high": 0.987807,
+            "min": 0.946429,
+            "max": 0.985714,
+            "values": [
+              0.946429,
+              0.985714,
+              0.953571,
+              0.953571
+            ]
+          },
+          "joint_combo_acc": {
+            "mean": 0.959821,
+            "sd": 0.017587,
+            "ci95_halfwidth_t_df3": 0.027985,
+            "ci95_low": 0.931836,
+            "ci95_high": 0.987807,
+            "min": 0.946429,
+            "max": 0.985714,
+            "values": [
+              0.946429,
+              0.985714,
+              0.953571,
+              0.953571
+            ]
+          }
+        }
+      },
+      "deltas": {
+        "multislot_minus_snapshot_joint": {
+          "mean": 0.473214,
+          "sd": 0.167274,
+          "ci95_halfwidth_t_df3": 0.26617,
+          "ci95_low": 0.207045,
+          "ci95_high": 0.739384,
+          "min": 0.289286,
+          "max": 0.671429,
+          "values": [
+            0.392857,
+            0.289286,
+            0.539286,
+            0.671429
+          ]
+        },
+        "multislot_minus_shuffled_joint": {
+          "mean": 0.332143,
+          "sd": 0.109769,
+          "ci95_halfwidth_t_df3": 0.174668,
+          "ci95_low": 0.157475,
+          "ci95_high": 0.50681,
+          "min": 0.235714,
+          "max": 0.475,
+          "values": [
+            0.257143,
+            0.235714,
+            0.360714,
+            0.475
+          ]
+        },
+        "multislot_minus_reversed_joint": {
+          "mean": 0.08125,
+          "sd": 0.136756,
+          "ci95_halfwidth_t_df3": 0.217609,
+          "ci95_low": -0.136359,
+          "ci95_high": 0.298859,
+          "min": -0.114286,
+          "max": 0.185714,
+          "values": [
+            0.089286,
+            0.164286,
+            -0.114286,
+            0.185714
+          ]
+        },
+        "multislot_minus_decoder_joint": {
+          "mean": 0.504464,
+          "sd": 0.149243,
+          "ci95_halfwidth_t_df3": 0.23748,
+          "ci95_low": 0.266985,
+          "ci95_high": 0.741944,
+          "min": 0.328571,
+          "max": 0.682143,
+          "values": [
+            0.457143,
+            0.328571,
+            0.55,
+            0.682143
+          ]
+        },
+        "multislot_minus_snapshot_u": {
+          "mean": 0.775,
+          "sd": 0.134645,
+          "ci95_halfwidth_t_df3": 0.21425,
+          "ci95_low": 0.56075,
+          "ci95_high": 0.98925,
+          "min": 0.589286,
+          "max": 0.896429,
+          "values": [
+            0.767857,
+            0.589286,
+            0.896429,
+            0.846429
+          ]
+        },
+        "multislot_minus_shuffled_u": {
+          "mean": 0.628571,
+          "sd": 0.075649,
+          "ci95_halfwidth_t_df3": 0.120375,
+          "ci95_low": 0.508197,
+          "ci95_high": 0.748946,
+          "min": 0.546429,
+          "max": 0.692857,
+          "values": [
+            0.582143,
+            0.546429,
+            0.692857,
+            0.692857
+          ]
+        },
+        "multislot_minus_reversed_u": {
+          "mean": 0.122321,
+          "sd": 0.165044,
+          "ci95_halfwidth_t_df3": 0.262622,
+          "ci95_low": -0.140301,
+          "ci95_high": 0.384944,
+          "min": -0.042857,
+          "max": 0.267857,
+          "values": [
+            0.260714,
+            -0.042857,
+            0.003571,
+            0.267857
+          ]
+        },
+        "multislot_minus_decoder_u": {
+          "mean": 0.791964,
+          "sd": 0.130488,
+          "ci95_halfwidth_t_df3": 0.207635,
+          "ci95_low": 0.584329,
+          "ci95_high": 0.999599,
+          "min": 0.607143,
+          "max": 0.9,
+          "values": [
+            0.796429,
+            0.607143,
+            0.9,
+            0.864286
+          ]
+        }
+      },
+      "gpu_telemetry": {
+        "per_root": {
+          "128501": {
+            "wall_s": 176.2515377998352,
+            "peak_alloc_mb": 3735.615234375,
+            "peak_reserved_mb": 3784.0,
+            "physical_gpu_id": 1,
+            "gpu_name": "NVIDIA GeForce RTX 3060",
+            "vram_used_mb": 3941.0,
+            "vram_free_mb": 7989.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 68.34,
+            "power_w": 141.17,
+            "power_limit_w": 170.0
+          },
+          "128502": {
+            "wall_s": 193.8598358631134,
+            "peak_alloc_mb": 3735.615234375,
+            "peak_reserved_mb": 3784.0,
+            "physical_gpu_id": 1,
+            "gpu_name": "NVIDIA GeForce RTX 3060",
+            "vram_used_mb": 3941.0,
+            "vram_free_mb": 7989.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 77.0,
+            "power_w": 146.54,
+            "power_limit_w": 170.0
+          },
+          "128503": {
+            "wall_s": 208.04416298866272,
+            "peak_alloc_mb": 3735.615234375,
+            "peak_reserved_mb": 3784.0,
+            "physical_gpu_id": 1,
+            "gpu_name": "NVIDIA GeForce RTX 3060",
+            "vram_used_mb": 3941.0,
+            "vram_free_mb": 7989.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 75.31,
+            "power_w": 146.4,
+            "power_limit_w": 170.0
+          },
+          "128504": {
+            "wall_s": 215.3032410144806,
+            "peak_alloc_mb": 3735.615234375,
+            "peak_reserved_mb": 3784.0,
+            "physical_gpu_id": 1,
+            "gpu_name": "NVIDIA GeForce RTX 3060",
+            "vram_used_mb": 3941.0,
+            "vram_free_mb": 7989.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 75.78,
+            "power_w": 145.17,
+            "power_limit_w": 170.0
+          }
+        },
+        "wall_s": {
+          "mean": 198.364694,
+          "sd": 17.222968,
+          "ci95_halfwidth_t_df3": 27.405586,
+          "ci95_low": 170.959108,
+          "ci95_high": 225.77028,
+          "min": 176.251538,
+          "max": 215.303241,
+          "values": [
+            176.251538,
+            193.859836,
+            208.044163,
+            215.303241
+          ]
+        },
+        "temp_c_at_finish": {
+          "mean": 74.1075,
+          "sd": 3.910408,
+          "ci95_halfwidth_t_df3": 6.222332,
+          "ci95_low": 67.885168,
+          "ci95_high": 80.329832,
+          "min": 68.34,
+          "max": 77.0,
+          "values": [
+            68.34,
+            77.0,
+            75.31,
+            75.78
+          ]
+        },
+        "power_w_at_finish": {
+          "mean": 144.82,
+          "sd": 2.509967,
+          "ci95_halfwidth_t_df3": 3.993917,
+          "ci95_low": 140.826083,
+          "ci95_high": 148.813917,
+          "min": 141.17,
+          "max": 146.54,
+          "values": [
+            141.17,
+            146.54,
+            146.4,
+            145.17
+          ]
+        },
+        "peak_alloc_mb": {
+          "mean": 3735.615234,
+          "sd": 0.0,
+          "ci95_halfwidth_t_df3": 0.0,
+          "ci95_low": 3735.615234,
+          "ci95_high": 3735.615234,
+          "min": 3735.615234,
+          "max": 3735.615234,
+          "values": [
+            3735.615234,
+            3735.615234,
+            3735.615234,
+            3735.615234
+          ]
+        },
+        "peak_reserved_mb": {
+          "mean": 3784.0,
+          "sd": 0.0,
+          "ci95_halfwidth_t_df3": 0.0,
+          "ci95_low": 3784.0,
+          "ci95_high": 3784.0,
+          "min": 3784.0,
+          "max": 3784.0,
+          "values": [
+            3784.0,
+            3784.0,
+            3784.0,
+            3784.0
+          ]
+        },
+        "vram_used_mb": {
+          "mean": 3941.0,
+          "sd": 0.0,
+          "ci95_halfwidth_t_df3": 0.0,
+          "ci95_low": 3941.0,
+          "ci95_high": 3941.0,
+          "min": 3941.0,
+          "max": 3941.0,
+          "values": [
+            3941.0,
+            3941.0,
+            3941.0,
+            3941.0
+          ]
+        }
+      }
+    }
+  },
+  "per_root": {
+    "128501": {
+      "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION_ORGAN_SWAP",
+      "wall_s": 226.48067998886108,
+      "organs": {
+        "qwen3_4b": {
+          "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION",
+          "model": "Qwen/Qwen3-4B",
+          "model_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+          "device": "cuda:0",
+          "dtype": "torch.bfloat16",
+          "data_source": "/mnt/work/so18/trajectories/so18_t4_traj_128501.jsonl",
+          "seed": 128501,
+          "epochs": 10,
+          "m_slots": 4,
+          "d_slot": 73,
+          "adapter_params": 1254770,
+          "arch": {
+            "num_hidden_layers": 36,
+            "num_attention_heads": 32,
+            "num_key_value_heads": 8,
+            "head_dim": 128,
+            "hidden_size": 2560
+          },
+          "conditions": {
+            "HISTORY_MULTISLOT_KV": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.6214285714285714,
+              "joint_combo_acc": 0.6214285714285714,
+              "n_eval": 280,
+              "train_loss": 0.26332273542881013,
+              "train_wall_s": 105.0082893371582
+            },
+            "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+              "u_acc": 0.3142857142857143,
+              "m_acc": 0.5714285714285714,
+              "dt_acc": 0.5892857142857143,
+              "joint_combo_acc": 0.12857142857142856,
+              "n_eval": 280,
+              "train_loss": 0.875097234249115,
+              "train_wall_s": 108.0285997390747
+            },
+            "HISTORY_SHUFFLED": {
+              "u_acc": 0.325,
+              "m_acc": 0.5142857142857142,
+              "dt_acc": 0.5357142857142857,
+              "joint_combo_acc": 0.2,
+              "n_eval": 280
+            },
+            "ORDER_REVERSED": {
+              "u_acc": 1.0,
+              "m_acc": 0.9857142857142858,
+              "dt_acc": 0.6928571428571428,
+              "joint_combo_acc": 0.6785714285714286,
+              "n_eval": 280
+            },
+            "DECODER_ONLY": {
+              "u_acc": 0.11071428571428571,
+              "m_acc": 0.5142857142857142,
+              "dt_acc": 0.7428571428571429,
+              "joint_combo_acc": 0.0,
+              "n_eval": 280
+            },
+            "TRANSPARENT_LINEAR_READOUT": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.9464285714285714,
+              "joint_combo_acc": 0.9464285714285714,
+              "n_eval": 280
+            }
+          },
+          "deltas": {
+            "multislot_minus_snapshot_joint": 0.4928571428571429,
+            "multislot_minus_shuffled_joint": 0.42142857142857143,
+            "multislot_minus_reversed_joint": -0.05714285714285716,
+            "multislot_minus_decoder_joint": 0.6214285714285714
+          },
+          "telemetry": {
+            "wall_s": 224.52842593193054,
+            "peak_alloc_mb": 8517.90478515625,
+            "peak_reserved_mb": 8592.0,
+            "physical_gpu_id": 0,
+            "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+            "vram_used_mb": 8922.0,
+            "vram_free_mb": 3011.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 71.34,
+            "power_w": 331.78,
+            "power_limit_w": 350.0
+          },
+          "physical_device": "cuda:0"
+        },
+        "smollm2_1_7b": {
+          "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION",
+          "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+          "model_revision": "31b70e2e869a7173562077fd711b654946d38674",
+          "device": "cuda:0",
+          "dtype": "torch.bfloat16",
+          "data_source": "/mnt/work/so18/trajectories/so18_t4_traj_128501.jsonl",
+          "seed": 128501,
+          "epochs": 10,
+          "m_slots": 4,
+          "d_slot": 73,
+          "adapter_params": 1672562,
+          "arch": {
+            "num_hidden_layers": 24,
+            "num_attention_heads": 32,
+            "num_key_value_heads": 32,
+            "head_dim": 64,
+            "hidden_size": 2048
+          },
+          "conditions": {
+            "HISTORY_MULTISLOT_KV": {
+              "u_acc": 0.9071428571428571,
+              "m_acc": 0.8571428571428571,
+              "dt_acc": 0.6571428571428571,
+              "joint_combo_acc": 0.45714285714285713,
+              "n_eval": 280,
+              "train_loss": 0.2766179426511129,
+              "train_wall_s": 82.60303282737732
+            },
+            "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+              "u_acc": 0.1392857142857143,
+              "m_acc": 0.5678571428571428,
+              "dt_acc": 0.725,
+              "joint_combo_acc": 0.06428571428571428,
+              "n_eval": 280,
+              "train_loss": 0.827392791112264,
+              "train_wall_s": 82.1764657497406
+            },
+            "HISTORY_SHUFFLED": {
+              "u_acc": 0.325,
+              "m_acc": 0.55,
+              "dt_acc": 0.6785714285714286,
+              "joint_combo_acc": 0.2,
+              "n_eval": 280
+            },
+            "ORDER_REVERSED": {
+              "u_acc": 0.6464285714285715,
+              "m_acc": 0.8321428571428572,
+              "dt_acc": 0.7392857142857143,
+              "joint_combo_acc": 0.3678571428571429,
+              "n_eval": 280
+            },
+            "DECODER_ONLY": {
+              "u_acc": 0.11071428571428571,
+              "m_acc": 0.4857142857142857,
+              "dt_acc": 0.7428571428571429,
+              "joint_combo_acc": 0.0,
+              "n_eval": 280
+            },
+            "TRANSPARENT_LINEAR_READOUT": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.9464285714285714,
+              "joint_combo_acc": 0.9464285714285714,
+              "n_eval": 280
+            }
+          },
+          "deltas": {
+            "multislot_minus_snapshot_joint": 0.39285714285714285,
+            "multislot_minus_shuffled_joint": 0.2571428571428571,
+            "multislot_minus_reversed_joint": 0.08928571428571425,
+            "multislot_minus_decoder_joint": 0.45714285714285713
+          },
+          "telemetry": {
+            "wall_s": 176.2515377998352,
+            "peak_alloc_mb": 3735.615234375,
+            "peak_reserved_mb": 3784.0,
+            "physical_gpu_id": 1,
+            "gpu_name": "NVIDIA GeForce RTX 3060",
+            "vram_used_mb": 3941.0,
+            "vram_free_mb": 7989.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 68.34,
+            "power_w": 141.17,
+            "power_limit_w": 170.0
+          },
+          "physical_device": "cuda:1"
+        }
+      }
+    },
+    "128502": {
+      "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION_ORGAN_SWAP",
+      "wall_s": 217.9107482433319,
+      "organs": {
+        "qwen3_4b": {
+          "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION",
+          "model": "Qwen/Qwen3-4B",
+          "model_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+          "device": "cuda:0",
+          "dtype": "torch.bfloat16",
+          "data_source": "/mnt/work/so18/trajectories/so18_t4_traj_128502.jsonl",
+          "seed": 128502,
+          "epochs": 10,
+          "m_slots": 4,
+          "d_slot": 73,
+          "adapter_params": 1254770,
+          "arch": {
+            "num_hidden_layers": 36,
+            "num_attention_heads": 32,
+            "num_key_value_heads": 8,
+            "head_dim": 128,
+            "hidden_size": 2560
+          },
+          "conditions": {
+            "HISTORY_MULTISLOT_KV": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.7392857142857143,
+              "joint_combo_acc": 0.7392857142857143,
+              "n_eval": 280,
+              "train_loss": 0.26385024388631184,
+              "train_wall_s": 106.13476181030273
+            },
+            "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+              "u_acc": 0.11785714285714285,
+              "m_acc": 0.5321428571428571,
+              "dt_acc": 0.7607142857142857,
+              "joint_combo_acc": 0.0035714285714285713,
+              "n_eval": 280,
+              "train_loss": 0.8288326422373454,
+              "train_wall_s": 98.13068222999573
+            },
+            "HISTORY_SHUFFLED": {
+              "u_acc": 0.26071428571428573,
+              "m_acc": 0.4714285714285714,
+              "dt_acc": 0.5821428571428572,
+              "joint_combo_acc": 0.20714285714285716,
+              "n_eval": 280
+            },
+            "ORDER_REVERSED": {
+              "u_acc": 1.0,
+              "m_acc": 0.8464285714285714,
+              "dt_acc": 0.7428571428571429,
+              "joint_combo_acc": 0.625,
+              "n_eval": 280
+            },
+            "DECODER_ONLY": {
+              "u_acc": 0.14642857142857144,
+              "m_acc": 0.4928571428571429,
+              "dt_acc": 0.6857142857142857,
+              "joint_combo_acc": 0.0,
+              "n_eval": 280
+            },
+            "TRANSPARENT_LINEAR_READOUT": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.9857142857142858,
+              "joint_combo_acc": 0.9857142857142858,
+              "n_eval": 280
+            }
+          },
+          "deltas": {
+            "multislot_minus_snapshot_joint": 0.7357142857142858,
+            "multislot_minus_shuffled_joint": 0.5321428571428571,
+            "multislot_minus_reversed_joint": 0.11428571428571432,
+            "multislot_minus_decoder_joint": 0.7392857142857143
+          },
+          "telemetry": {
+            "wall_s": 215.93378496170044,
+            "peak_alloc_mb": 8517.90478515625,
+            "peak_reserved_mb": 8592.0,
+            "physical_gpu_id": 0,
+            "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+            "vram_used_mb": 8922.0,
+            "vram_free_mb": 3011.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 71.12,
+            "power_w": 327.23,
+            "power_limit_w": 350.0
+          },
+          "physical_device": "cuda:0"
+        },
+        "smollm2_1_7b": {
+          "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION",
+          "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+          "model_revision": "31b70e2e869a7173562077fd711b654946d38674",
+          "device": "cuda:0",
+          "dtype": "torch.bfloat16",
+          "data_source": "/mnt/work/so18/trajectories/so18_t4_traj_128502.jsonl",
+          "seed": 128502,
+          "epochs": 10,
+          "m_slots": 4,
+          "d_slot": 73,
+          "adapter_params": 1672562,
+          "arch": {
+            "num_hidden_layers": 24,
+            "num_attention_heads": 32,
+            "num_key_value_heads": 32,
+            "head_dim": 64,
+            "hidden_size": 2048
+          },
+          "conditions": {
+            "HISTORY_MULTISLOT_KV": {
+              "u_acc": 0.7535714285714286,
+              "m_acc": 1.0,
+              "dt_acc": 0.575,
+              "joint_combo_acc": 0.32857142857142857,
+              "n_eval": 280,
+              "train_loss": 0.3004019153118134,
+              "train_wall_s": 85.77407622337341
+            },
+            "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+              "u_acc": 0.16428571428571428,
+              "m_acc": 0.42857142857142855,
+              "dt_acc": 0.6821428571428572,
+              "joint_combo_acc": 0.039285714285714285,
+              "n_eval": 280,
+              "train_loss": 0.8321813654899597,
+              "train_wall_s": 96.66965126991272
+            },
+            "HISTORY_SHUFFLED": {
+              "u_acc": 0.20714285714285716,
+              "m_acc": 0.4714285714285714,
+              "dt_acc": 0.6178571428571429,
+              "joint_combo_acc": 0.09285714285714286,
+              "n_eval": 280
+            },
+            "ORDER_REVERSED": {
+              "u_acc": 0.7964285714285714,
+              "m_acc": 0.9142857142857143,
+              "dt_acc": 0.44285714285714284,
+              "joint_combo_acc": 0.16428571428571428,
+              "n_eval": 280
+            },
+            "DECODER_ONLY": {
+              "u_acc": 0.14642857142857144,
+              "m_acc": 0.5071428571428571,
+              "dt_acc": 0.6857142857142857,
+              "joint_combo_acc": 0.0,
+              "n_eval": 280
+            },
+            "TRANSPARENT_LINEAR_READOUT": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.9857142857142858,
+              "joint_combo_acc": 0.9857142857142858,
+              "n_eval": 280
+            }
+          },
+          "deltas": {
+            "multislot_minus_snapshot_joint": 0.28928571428571426,
+            "multislot_minus_shuffled_joint": 0.2357142857142857,
+            "multislot_minus_reversed_joint": 0.16428571428571428,
+            "multislot_minus_decoder_joint": 0.32857142857142857
+          },
+          "telemetry": {
+            "wall_s": 193.8598358631134,
+            "peak_alloc_mb": 3735.615234375,
+            "peak_reserved_mb": 3784.0,
+            "physical_gpu_id": 1,
+            "gpu_name": "NVIDIA GeForce RTX 3060",
+            "vram_used_mb": 3941.0,
+            "vram_free_mb": 7989.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 77.0,
+            "power_w": 146.54,
+            "power_limit_w": 170.0
+          },
+          "physical_device": "cuda:1"
+        }
+      }
+    },
+    "128503": {
+      "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION_ORGAN_SWAP",
+      "wall_s": 215.45469784736633,
+      "organs": {
+        "qwen3_4b": {
+          "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION",
+          "model": "Qwen/Qwen3-4B",
+          "model_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+          "device": "cuda:0",
+          "dtype": "torch.bfloat16",
+          "data_source": "/mnt/work/so18/trajectories/so18_t4_traj_128503.jsonl",
+          "seed": 128503,
+          "epochs": 10,
+          "m_slots": 4,
+          "d_slot": 73,
+          "adapter_params": 1254770,
+          "arch": {
+            "num_hidden_layers": 36,
+            "num_attention_heads": 32,
+            "num_key_value_heads": 8,
+            "head_dim": 128,
+            "hidden_size": 2560
+          },
+          "conditions": {
+            "HISTORY_MULTISLOT_KV": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.525,
+              "joint_combo_acc": 0.525,
+              "n_eval": 280,
+              "train_loss": 0.28212260564168296,
+              "train_wall_s": 105.65790152549744
+            },
+            "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+              "u_acc": 0.11428571428571428,
+              "m_acc": 0.55,
+              "dt_acc": 0.7321428571428571,
+              "joint_combo_acc": 0.0035714285714285713,
+              "n_eval": 280,
+              "train_loss": 0.8585159937540691,
+              "train_wall_s": 96.29711842536926
+            },
+            "HISTORY_SHUFFLED": {
+              "u_acc": 0.30714285714285716,
+              "m_acc": 0.5285714285714286,
+              "dt_acc": 0.5964285714285714,
+              "joint_combo_acc": 0.16785714285714284,
+              "n_eval": 280
+            },
+            "ORDER_REVERSED": {
+              "u_acc": 0.7285714285714285,
+              "m_acc": 0.9321428571428572,
+              "dt_acc": 0.6571428571428571,
+              "joint_combo_acc": 0.32857142857142857,
+              "n_eval": 280
+            },
+            "DECODER_ONLY": {
+              "u_acc": 0.1,
+              "m_acc": 0.5178571428571429,
+              "dt_acc": 0.7285714285714285,
+              "joint_combo_acc": 0.0,
+              "n_eval": 280
+            },
+            "TRANSPARENT_LINEAR_READOUT": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.9535714285714286,
+              "joint_combo_acc": 0.9535714285714286,
+              "n_eval": 280
+            }
+          },
+          "deltas": {
+            "multislot_minus_snapshot_joint": 0.5214285714285715,
+            "multislot_minus_shuffled_joint": 0.3571428571428572,
+            "multislot_minus_reversed_joint": 0.19642857142857145,
+            "multislot_minus_decoder_joint": 0.525
+          },
+          "telemetry": {
+            "wall_s": 213.4764757156372,
+            "peak_alloc_mb": 8517.90478515625,
+            "peak_reserved_mb": 8592.0,
+            "physical_gpu_id": 0,
+            "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+            "vram_used_mb": 8922.0,
+            "vram_free_mb": 3011.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 71.78,
+            "power_w": 330.97,
+            "power_limit_w": 350.0
+          },
+          "physical_device": "cuda:0"
+        },
+        "smollm2_1_7b": {
+          "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION",
+          "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+          "model_revision": "31b70e2e869a7173562077fd711b654946d38674",
+          "device": "cuda:0",
+          "dtype": "torch.bfloat16",
+          "data_source": "/mnt/work/so18/trajectories/so18_t4_traj_128503.jsonl",
+          "seed": 128503,
+          "epochs": 10,
+          "m_slots": 4,
+          "d_slot": 73,
+          "adapter_params": 1672562,
+          "arch": {
+            "num_hidden_layers": 24,
+            "num_attention_heads": 32,
+            "num_key_value_heads": 32,
+            "head_dim": 64,
+            "hidden_size": 2048
+          },
+          "conditions": {
+            "HISTORY_MULTISLOT_KV": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.55,
+              "joint_combo_acc": 0.55,
+              "n_eval": 280,
+              "train_loss": 0.2650443883736928,
+              "train_wall_s": 93.188467502594
+            },
+            "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+              "u_acc": 0.10357142857142858,
+              "m_acc": 0.5535714285714286,
+              "dt_acc": 0.7607142857142857,
+              "joint_combo_acc": 0.010714285714285714,
+              "n_eval": 280,
+              "train_loss": 0.8431367230415344,
+              "train_wall_s": 103.49007177352905
+            },
+            "HISTORY_SHUFFLED": {
+              "u_acc": 0.30714285714285716,
+              "m_acc": 0.5285714285714286,
+              "dt_acc": 0.6214285714285714,
+              "joint_combo_acc": 0.18928571428571428,
+              "n_eval": 280
+            },
+            "ORDER_REVERSED": {
+              "u_acc": 0.9964285714285714,
+              "m_acc": 1.0,
+              "dt_acc": 0.6678571428571428,
+              "joint_combo_acc": 0.6642857142857143,
+              "n_eval": 280
+            },
+            "DECODER_ONLY": {
+              "u_acc": 0.1,
+              "m_acc": 0.48214285714285715,
+              "dt_acc": 0.7285714285714285,
+              "joint_combo_acc": 0.0,
+              "n_eval": 280
+            },
+            "TRANSPARENT_LINEAR_READOUT": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.9535714285714286,
+              "joint_combo_acc": 0.9535714285714286,
+              "n_eval": 280
+            }
+          },
+          "deltas": {
+            "multislot_minus_snapshot_joint": 0.5392857142857144,
+            "multislot_minus_shuffled_joint": 0.36071428571428577,
+            "multislot_minus_reversed_joint": -0.11428571428571421,
+            "multislot_minus_decoder_joint": 0.55
+          },
+          "telemetry": {
+            "wall_s": 208.04416298866272,
+            "peak_alloc_mb": 3735.615234375,
+            "peak_reserved_mb": 3784.0,
+            "physical_gpu_id": 1,
+            "gpu_name": "NVIDIA GeForce RTX 3060",
+            "vram_used_mb": 3941.0,
+            "vram_free_mb": 7989.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 75.31,
+            "power_w": 146.4,
+            "power_limit_w": 170.0
+          },
+          "physical_device": "cuda:1"
+        }
+      }
+    },
+    "128504": {
+      "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION_ORGAN_SWAP",
+      "wall_s": 218.77047157287598,
+      "organs": {
+        "qwen3_4b": {
+          "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION",
+          "model": "Qwen/Qwen3-4B",
+          "model_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+          "device": "cuda:0",
+          "dtype": "torch.bfloat16",
+          "data_source": "/mnt/work/so18/trajectories/so18_t4_traj_128504.jsonl",
+          "seed": 128504,
+          "epochs": 10,
+          "m_slots": 4,
+          "d_slot": 73,
+          "adapter_params": 1254770,
+          "arch": {
+            "num_hidden_layers": 36,
+            "num_attention_heads": 32,
+            "num_key_value_heads": 8,
+            "head_dim": 128,
+            "hidden_size": 2560
+          },
+          "conditions": {
+            "HISTORY_MULTISLOT_KV": {
+              "u_acc": 0.9178571428571428,
+              "m_acc": 1.0,
+              "dt_acc": 0.18571428571428572,
+              "joint_combo_acc": 0.16428571428571428,
+              "n_eval": 280,
+              "train_loss": 0.2907134099801381,
+              "train_wall_s": 103.70117950439453
+            },
+            "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+              "u_acc": 0.2,
+              "m_acc": 0.55,
+              "dt_acc": 0.7642857142857142,
+              "joint_combo_acc": 0.060714285714285714,
+              "n_eval": 280,
+              "train_loss": 0.8623236314455668,
+              "train_wall_s": 101.50129675865173
+            },
+            "HISTORY_SHUFFLED": {
+              "u_acc": 0.2785714285714286,
+              "m_acc": 0.5,
+              "dt_acc": 0.44285714285714284,
+              "joint_combo_acc": 0.05714285714285714,
+              "n_eval": 280
+            },
+            "ORDER_REVERSED": {
+              "u_acc": 0.9392857142857143,
+              "m_acc": 0.9964285714285714,
+              "dt_acc": 0.3607142857142857,
+              "joint_combo_acc": 0.3142857142857143,
+              "n_eval": 280
+            },
+            "DECODER_ONLY": {
+              "u_acc": 0.1357142857142857,
+              "m_acc": 0.46785714285714286,
+              "dt_acc": 0.7392857142857143,
+              "joint_combo_acc": 0.0,
+              "n_eval": 280
+            },
+            "TRANSPARENT_LINEAR_READOUT": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.9535714285714286,
+              "joint_combo_acc": 0.9535714285714286,
+              "n_eval": 280
+            }
+          },
+          "deltas": {
+            "multislot_minus_snapshot_joint": 0.10357142857142856,
+            "multislot_minus_shuffled_joint": 0.10714285714285715,
+            "multislot_minus_reversed_joint": -0.15,
+            "multislot_minus_decoder_joint": 0.16428571428571428
+          },
+          "telemetry": {
+            "wall_s": 216.79928421974182,
+            "peak_alloc_mb": 8517.90478515625,
+            "peak_reserved_mb": 8592.0,
+            "physical_gpu_id": 0,
+            "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+            "vram_used_mb": 8922.0,
+            "vram_free_mb": 3011.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 71.16,
+            "power_w": 325.09,
+            "power_limit_w": 350.0
+          },
+          "physical_device": "cuda:0"
+        },
+        "smollm2_1_7b": {
+          "experiment": "SO18_T5_TEMPORAL_ORGAN_ATTENTION",
+          "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+          "model_revision": "31b70e2e869a7173562077fd711b654946d38674",
+          "device": "cuda:0",
+          "dtype": "torch.bfloat16",
+          "data_source": "/mnt/work/so18/trajectories/so18_t4_traj_128504.jsonl",
+          "seed": 128504,
+          "epochs": 10,
+          "m_slots": 4,
+          "d_slot": 73,
+          "adapter_params": 1672562,
+          "arch": {
+            "num_hidden_layers": 24,
+            "num_attention_heads": 32,
+            "num_key_value_heads": 32,
+            "head_dim": 64,
+            "hidden_size": 2048
+          },
+          "conditions": {
+            "HISTORY_MULTISLOT_KV": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.6821428571428572,
+              "joint_combo_acc": 0.6821428571428572,
+              "n_eval": 280,
+              "train_loss": 0.2730270806948344,
+              "train_wall_s": 96.8294882774353
+            },
+            "EQUAL_SLOT_CURRENT_SNAPSHOT": {
+              "u_acc": 0.15357142857142858,
+              "m_acc": 0.5178571428571429,
+              "dt_acc": 0.6857142857142857,
+              "joint_combo_acc": 0.010714285714285714,
+              "n_eval": 280,
+              "train_loss": 0.8629909348487854,
+              "train_wall_s": 107.09849166870117
+            },
+            "HISTORY_SHUFFLED": {
+              "u_acc": 0.30714285714285716,
+              "m_acc": 0.5,
+              "dt_acc": 0.6035714285714285,
+              "joint_combo_acc": 0.20714285714285716,
+              "n_eval": 280
+            },
+            "ORDER_REVERSED": {
+              "u_acc": 0.7321428571428571,
+              "m_acc": 1.0,
+              "dt_acc": 0.7642857142857142,
+              "joint_combo_acc": 0.49642857142857144,
+              "n_eval": 280
+            },
+            "DECODER_ONLY": {
+              "u_acc": 0.1357142857142857,
+              "m_acc": 0.5321428571428571,
+              "dt_acc": 0.7392857142857143,
+              "joint_combo_acc": 0.0,
+              "n_eval": 280
+            },
+            "TRANSPARENT_LINEAR_READOUT": {
+              "u_acc": 1.0,
+              "m_acc": 1.0,
+              "dt_acc": 0.9535714285714286,
+              "joint_combo_acc": 0.9535714285714286,
+              "n_eval": 280
+            }
+          },
+          "deltas": {
+            "multislot_minus_snapshot_joint": 0.6714285714285715,
+            "multislot_minus_shuffled_joint": 0.475,
+            "multislot_minus_reversed_joint": 0.18571428571428572,
+            "multislot_minus_decoder_joint": 0.6821428571428572
+          },
+          "telemetry": {
+            "wall_s": 215.3032410144806,
+            "peak_alloc_mb": 3735.615234375,
+            "peak_reserved_mb": 3784.0,
+            "physical_gpu_id": 1,
+            "gpu_name": "NVIDIA GeForce RTX 3060",
+            "vram_used_mb": 3941.0,
+            "vram_free_mb": 7989.0,
+            "vram_total_mb": 12288.0,
+            "temp_c": 75.78,
+            "power_w": 145.17,
+            "power_limit_w": 170.0
+          },
+          "physical_device": "cuda:1"
+        }
+      }
+    }
+  }
+}
