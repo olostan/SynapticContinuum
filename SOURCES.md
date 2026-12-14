@@ -1,5 +1,15 @@
 # Annotated Research Sources and Novelty Map
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
+
+## Current reading directions (2026-12-14)
+
+See the annotated prior-art discussion in [developmental morphogenesis](ideas/developmental-morphogenesis-and-contextual-consolidation.md). Relevant identifiable starting points: Fritzke, *A Growing Neural Gas Network Learns Topologies* (NIPS 1994 proceedings); Parisi et al., *Lifelong Learning of Spatiotemporal Representations With Dual-Memory Recurrent Self-Organization* (2018, https://arxiv.org/abs/1805.10966); McClelland et al., complementary learning systems (1995, https://pubmed.ncbi.nlm.nih.gov/7624455/); Baldassano et al., event structure (2017, https://pubmed.ncbi.nlm.nih.gov/28772125/); Stokes, activity-silent working memory (2015); Rigotti et al., mixed selectivity (2013); Littman, Sutton and Singh, predictive state representations (2001); Klinzing et al., sleep and memory consolidation (2019). Treat these as reading leads and bounded precedents, not independently reproduced results or evidence of literal dream-driven node merging. Further literature audit belongs to a separately authorized campaign.
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 **Initial review:** 2026-10-22. All links are to identifiable primary papers, official author pages, or original research posts where possible. This is a curated starting set, not a systematic literature review. A published claim is not equivalent to an independently reproduced result.
 
 ## Nearest to our idea

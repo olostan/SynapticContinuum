@@ -1,5 +1,15 @@
 # SynapticContinuum — Research Agent Guide
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
+
+## Required current operating agreement (read before new work)
+
+Read [RESEARCH_METHOD.md](RESEARCH_METHOD.md) and [VIVARIUM.md](VIVARIUM.md) along with VISION, THEORY, FOUNDATIONS, ATLAS, ROADMAP, EXPERIMENTATION and actual evidence. Goal-directed solution search, adaptive discovery, heterogeneous laws, structural development and contextual compression are the current research orientation. Prioritize reusable useful mechanisms and actionable paths; experiments are instruments, not endpoints. Owner controls launch/leases; PI reviews/merges only with owner approval; Neon directs adaptive scientific search and delegates routine work to Hydrogen, independent critic where feasible. No premature closure or quota waste. Preserve negative results and prospective confirmation. Existing SO18 unchanged; issue #83 withdrawn, no SO19/parallel launch. Later references to its amendment are historical. No architecture migration or live intervention authorization from this documentation revision.
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 **Revision 2026-10-30.** This is an open scientific exploration, not a roadmap to implement a settled architecture. The **first required read** is [VISION.md](VISION.md), then [THEORY.md](THEORY.md), [FOUNDATIONS.md](FOUNDATIONS.md), [ATLAS.md](ATLAS.md), this guide, [SOURCES.md](SOURCES.md), [research prior art](research/findings/) and the relevant existing [reports](experiments/). The [2026-10-30 dialogue synthesis](notes/2026-10-30-predictive-dynamics-synthesis.md) preserves provenance and unresolved objections. Older [atlas](archive/ATLAS-2026-10-22.md) and [idea papers](ideas/) preserve historical alternatives.
 
 ## North star in a paragraph
@@ -65,7 +75,7 @@ For executable experiments, follow [EXPERIMENTATION.md](EXPERIMENTATION.md). Do 
 
 ## Current repo navigation and state
 
-Original October 2026 parallel-research campaign instructions remain under research/campaigns/2026-10-parallel/ as **historical campaign protocols**, not a new universal architecture mandate. Keep prior findings/notes in place. EXP-0001–0005 results constrain specific mechanisms. EXP-0006 / PR #16 is an unmerged *design proposal*, not the adopted project vision; do not edit it without a separately agreed review. Prefer discussing/recording an architecture-neutral hypothesis before issuing an implementation campaign.
+Original October 2026 parallel-research campaign instructions remain under research/campaigns/2026-10-parallel/ as **historical campaign protocols**, not a new universal architecture mandate. Keep prior findings/notes in place. EXP-0001–0005 results constrain specific mechanisms. Earlier EXP-0006 design material is historical; consult current accepted reports rather than treating it as the adopted vision. Prefer discussing/recording an architecture-neutral hypothesis before issuing an implementation campaign.
 
 ## Useful reviewer challenge
 

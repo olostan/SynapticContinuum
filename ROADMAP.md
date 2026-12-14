@@ -1,5 +1,17 @@
 # SynapticContinuum — Practical capability roadmap
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
+
+## Revised developmental direction (not new gates or an execution charter)
+
+The six capability gates below remain intact and scoped to named configurations. No new promotion; last accepted state G1 PROVISIONAL, G2 SCOPED/PROVISIONAL, G3 PROVISIONAL, G4 PARTIAL, G5 OPEN, G6 NOT ASSESSED. SO18 review pending. Do not aggregate disconnected specialists into a passing organism.
+
+The path is no longer presumed to be scaling a fixed substrate. Across stages investigate dynamic representational capacity, contextual differentiation/reconstruction, reusable dimensions and consolidation, heterogeneous and locally selectable laws, evolving overlapping regions, adaptive tempo and actual native developmental yield. First establish workable controlled solutions to each barrier; compare compatibility and integrate only where justified. Preserve original lifetimes and alternative roots. A common experience ladder may begin with predefined relations and grow toward context, multi-entity overlap, unseen combinations, emerging factors, uncertainty, reversals, exceptions, noise, quiet and optional grounded/organ experience. Evaluate resource/retention/generalization scaling, not one proxy. [Vivarium](VIVARIUM.md) supports experimental law/parameter/modulation/tempo/organ interventions and persistent forks; not a mandatory implementation backlog. [Research method](RESEARCH_METHOD.md) governs discovery and qualification. #83 withdrawn; future SO19 charter deferred until SO18 accepted and owner authorizes. No execution schedule or commitment to GNG, dual memories or specific architecture.
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 Living research compass, 2026-12-06. Read with [VISION.md](VISION.md), [THEORY.md](THEORY.md), [AGENTS.md](AGENTS.md), [EXPERIMENTATION.md](EXPERIMENTATION.md). Provenance: [partner agreement v3](https://github.com/olostan/SynapticContinuum/issues/38#issuecomment-7461850877), [practical alignment v4](https://github.com/olostan/SynapticContinuum/issues/38#issuecomment-7468642620), [exploration and knowledge v4.1](https://github.com/olostan/SynapticContinuum/issues/38#issuecomment-7468751931), [long-range roadmap](https://github.com/olostan/SynapticContinuum/issues/38#issuecomment-7468864699). These are research aspirations, not achievements, settled architecture, or promises of feasibility.
 
 ## North star

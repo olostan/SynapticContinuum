@@ -1,5 +1,20 @@
 # SynapticContinuum — Working Foundations
 
+**Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
+
+## Current additional invariants — developmental capacity and compatible laws
+
+- Representational capacity, effective rank, topology, regions and computational laws may themselves develop. Do not impose fixed node/dimension counts as the ultimate architecture or confuse physical resource limits with fixed semantics. Do not presume dynamic growth eliminates arbitrary exponential complexity.
+- Context is conditional and partly latent; preserve ambiguity, identity/source/time, temporal validity and uncertainty without explicit enumeration. Grow/split for learnable differences; consolidate only when important predictive distinctions survive. No fixed concept ontology.
+- Native initiative and learning remain independent of organs and laboratory controls. External representations and conditional hypotheses are fallible evidence, not world truth. No mandatory LLM or language.
+- Distinguish activity, synaptic learning, structural development, metaplasticity and useful endogenous yield. No forced activity or sleep; test meaningful quiet effects against appropriate controls.
+- Heterogeneous compatible dynamics are legitimate; universal laws not required. Distinguish experimental switches from learned local selection. Guard nonlinear interactions and preserve unchanged references, state/version/provenance and causal history. No silent reset.
+- Scientific goal is useful solutions to the vision, not paper/experiment count. Preserve every scoped negative, strong alternative and unresolved question. See [RESEARCH_METHOD](RESEARCH_METHOD.md) and [VIVARIUM](VIVARIUM.md).
+
+---
+
+## Earlier material — retain scoped evidence and compatible principles
+
 **Living orientation · revised 2026-10-30 · provisional hypotheses, not a settled architecture**
 
 **Read [VISION.md](VISION.md) first, then [THEORY.md](THEORY.md) for the current candidate synthesis.** It defines the scientific aspiration and operational meaning of our terms. This file defines constraints that should persist as our engineering hypotheses change. The older concept-level atlas is archived separately; [ATLAS.md](ATLAS.md) now maps competing research avenues.
