@@ -81,3 +81,50 @@
 - **Lenobox (`W3C`):** Flagship **`T = 30,000`-tick Uninterrupted Continuing Individual Lifetime** on real CIFAR-100 3-organ features (`ResNet18 -> DINOv2 -> ViT-B/16`), unifying `HYBRID_RELREP_ORTHO` (`W2D`) + `DENDRITIC_EXCESS_SNR` (`W2C`) + mid-life noise storm + live organ upgrade + `I29` contingency reversal + Organ B withdrawal -> Organ C turnover + bit-exact `t=15,000` separate-OS-process checkpointing vs uninterrupted `30,000`-tick reference!
 - **x299 Dual-GPU (`W3B`):** **Fallible/Hallucinating LLM Epistemic Vigilance & Token-Free (`h_L_out`) Continuous Latent Consultation** (`Qwen3-4B` `cuda:0` + `SmolLM2-1.7B` `cuda:1`).
 - **M5 Pro (`W3A`):** Refine real multi-organ (`ResNet18 -> DINOv2`) intra-superclass active visual foraging (removing destructive full-rank ZCA noise amplification discovered in W3A discovery).
+
+---
+
+## Evidence-Driven Reflection #3 (`16:56 PST`, after Sealed Waves 3B, 3C, 4A, 4B, 4C, 4D)
+
+### What We Learned & Which Assumptions Changed
+1. **W3B (`n=8` x299 Dual-GPU) — Fallible LLM Epistemic Vigilance Succeeds (`+83.73 pp`), Neutral Token-Free `h_L_out` Honestly Fails:**
+   - With only `6` (`3.75%`) scarce grounded pairs, epistemic vigilance completely rejected a hallucinating LLM domain (`Qwen3-4B`: `trust=0.0000`, `vigilant=0.9493` vs `naive=0.1120`, **`+83.73 pp`**; `SmolLM2`: `trust=0.0000`, `0.9493` vs `0.3821`) while absorbing a truthful domain (`Qwen3-4B`: `trust=0.8416`, `vigilant=0.9798` vs `world_only=0.8584`, **`+12.14 pp`**).
+   - **Honest negative:** Question-free neutral `"Compare X and Y."` `h_L_out` scored `0.7512` (vs `0.6750` scrambled, `+7.62 pp`), trailing raw `DINOv2` (`0.8584`).
+   - **New question opened (`W5A` on x299 Dual-GPU):** Does **task-conditioned token-free `h_L_out`** (`"Compare the physical size of X and Y."` — ZERO `"Yes"/"No"` token decoding, sweeping upper-layer depths `50%`, `75%`, `final`!) break above raw `DINOv2` (`> 0.8584`)? This cleanly separates *token-free continuous activation exchange* from *unconditioned neutral prompting*.
+
+2. **W3C (`n=16` Lenobox) — 15,000-Tick Uninterrupted Continuing Individual Lifetime Across 3 Real Visual Organs (`ResNet18 -> DINOv2 -> ViT-B/16`):**
+   - `0.00e+00` bit-exact diff between mid-life OS-process checkpoint/resume (`t=7500`) and uninterrupted `15,000`-tick reference.
+   - `CONTINUUM_FULL` (`0.7169`) ranked `#1` overall, beating `ABL_NO_ORTHO_RESIDUAL` (`0.6558`, **`+20.6 pp`** on `E5_NC`: `0.566` vs `0.360`) via the **Versioned Growing Anchor Commons (`v1` childhood + `v2` adult)**, `FIXED_FAST` (`0.6522`, `+38.4 pp` on `E2_Ns`), `FIXED_SLOW` (`0.6926`), and narrowly edging `ONLINE_EWC` (`0.7143`, `+0.0026`, honest miss vs `+0.015` prospective floor).
+
+3. **W4A (`n=16` M5 Pro) — Zero-Reward Endogenous Epistemic Curriculum:**
+   - Normalized internal Learning Progress avoided the Noisy TV (`11.84%` vs `NAIVE_SURPRISE 63.06%`), autonomously rediscovered a delayed-unlock domain `2.81×` (`0.113 -> 0.317`), passed causal LP-only transplant (`+0.230`), and beat `ROUND_ROBIN (0.745)` & `RANDOM (0.738)` (`MeanL=0.770`, narrow miss vs `+0.030` floor at `+0.025`).
+
+4. **W4B (`n=16`) & W4D (`n=16`, M5 Pro) — "Experience Precedes Language — Any Language":**
+   - Purely visual `DINOv2` continuum commissioned `BGE-small` via `K=80` anchors -> **`0.9915`** (`RelRep 0.9892`) zero-shot AUROC on 20 unseen text-only concepts and **`0.8865`** cross-modal conflict detection (`W4B`).
+   - Commissioning `multilingual-e5-small` via **ONLY `K=80` English pairs** generalized zero-shot to 20 unseen concepts in **Spanish (`0.9695`), French (`0.9564`), German (`0.9465`), and Cyrillic Ukrainian (`0.9590`)** (`mean 0.9578` vs `shuf 0.4845`, matching visual ceiling `0.9590`!), with **`0.7313`** unseen-language conflict detection (`shuf 0.5174`, `W4D`). (Note: cross-lingual alignment is supplied by the multilingual organ; prelinguistic behavioral grounding & visual-English commissioning originate in the native continuum.)
+
+5. **W4C (`n=16` M5 Pro) — Silent Endogenous 2-Hop Recombination & Imagination-vs-Witnessed Provenance Guardrail:**
+   - Unprompted silent replay created durable 1-step real-photo 2-hop associations (`0.8770` vs `0.0000 NO_SILENT`, `0.2598 NOISE_SHAM`), while provenance separation (`W_obs` vs `W_imag`) preserved witnessed overrides across 200 silent replays (`0.9258` vs `0.2266`, **`+69.92 pp`**).
+
+### Next Asynchronous Investigations Launched (`Wave 5`, `16:57 PST`)
+- **x299 Dual-GPU (`W5A`):** **Task-Conditioned Token-Free Continuous `h_L_out` Depth Sweep (`50%`, `75%`, `final` layers)** on `Qwen3-4B` (`cuda:0`) & `SmolLM2-1.7B` (`cuda:1`), directly testing whether orienting the LLM's relational subspace WITHOUT any `"Yes"/"No"` token decoding surpasses raw `DINOv2` (`> 0.8584`).
+- **M5 Pro (`W5B`):** **Real-Photo Multi-Organ Consequential Active Visual Foraging (`ResNet18` peripheral eye -> endogenous uncertainty -> `INSPECT` saccade -> `DINOv2` foveal eye)** on hard CIFAR-100 photos — closing `W2A`'s `NetUt` gap cleanly against `PASSIVE_NO_INSPECT`, `ALWAYS_INSPECT`, `RANDOM_INSPECT`, and `FIXED_CLOCK`, with causal active-manifold transplant (`TX_UNCERTAIN` vs `TX_CONFIDENT` vs `SHAM`).
+- **Lenobox C++20 (`W5C`):** **Multi-Hop (2-Hop & 3-Hop) Silent Recombination & Echo-Chamber False-Memory Control** over `5,000` silent ticks on real CIFAR-100 photo embeddings, contrasting `PROVENANCE_STRATIFIED` vs `NO_PROVENANCE_ECHO` vs `NO_SILENT` vs `NOISE_SHAM`.
+
+---
+
+## Evidence-Driven Reflection #4 & Justified Early Stop (`17:18 PST`, after Sealed Wave 5: `W5A`, `W5B`, `W5C`)
+
+### What Wave 5 Resolved
+1. **W5A (`bea826e`, `n=8` x299 Dual-GPU) — Pre-Unembedding `h_L75` Token-Free Distillation & Small-Model Rescue:**
+   - Directly answered `W3B`'s honest negative on neutral `h_L_out`: orienting the relational subspace via task-conditioned prompts, subtracting the unlabeled prompt-carrier mean `mu_h`, and reading continuous `h_L75` (`75%` depth, ZERO output tokens) passed `H-W5A.1` on **both** `Qwen3-4B` (`0.8057 vs 0.7147/0.7309`) and `SmolLM2-1.7B` (`0.8050 vs 0.7260/0.7033`), with `L75` outperforming `LFIN` (`+8.7..+15.6 pp`).
+   - While single-query `TC_L75` (`0.8057`) only edged `RAW_DINO` (`0.8003`, `H-W5A.2` honest miss), **post-withdrawal denoising distillation purely from continuous `h_L75`** passed `H-W5A.3` on `Qwen3-4B` (**`0.8867`**, `+8.64 pp` over `RAW_DINO`, `+8.10 pp` over live `TC_L75`) AND rescued `SmolLM2-1.7B` (**`0.8489`**, `+4.86 pp` over `RAW_DINO`, **`+26.01 pp`** above `W2B`'s token-logit post-withdrawal `0.5888`)!
+2. **W5B (`7bad930`, `n=16` M5 Pro, `4/4 PASS`) — Real-Photo Multi-Organ Consequential Active Visual Foraging:**
+   - Closed `W2A`'s `NetUt` gap cleanly (`ACTIVE=0.6196` beats all 5 baselines across `c=0.12/0.18/0.28` up to `+5.68 pp`, `5.18×` foveal gain selectivity, `1.000 vs 0.000` sham causal `h_peri` transplant). Abandoned `W3A`'s negative full-rank ZCA discovery prototype cleanly.
+3. **W5C (`7bad930`, `n=16` Lenobox, `2/2 PASS`) — 5,000-Tick 2-Hop/3-Hop Silent Recombination & Echo-Chamber Guardrail:**
+   - `PROVENANCE_STRATIFIED`: `2-Hop=0.9375, 3-Hop=0.8594, Override=1.0000, FalseMem=0.0000, Frob=1.82` vs `NO_PROVENANCE_ECHO`: `2-Hop=0.0625, 3-Hop=0.0312, Override=0.0000, FalseMem=0.9375, Frob=3.86`.
+
+### Justified Early-Stop Decision (`17:19 PST`, ~1h 16m elapsed of 6h budget)
+Per Charter `#78` (*"do not consume computation merely to fill the time budget; a scientifically justified early stop is acceptable if valuable opportunities are genuinely exhausted or blocked; reserve ~45–60 minutes for independent adversarial review, evidence preservation and closeout"*):
+- **Why stop active experiments now:** Across `5` adaptive evidence-driven waves (`17` prospectively frozen suites, `21` sealed JSONs across M5 Pro, x299 Dual-GPU, and Lenobox), we have cleanly tested and closed every major hypothesis and mechanistic follow-up across all 6 charter vectors (`A–F`) within our static-image + text + LLM laboratory scope. The next genuine qualitative leap (temporal physical video/audio datasets, native prompt-free `q_rel` training, and calibrated fallible-reality provenance) warrants a fresh SO-17 campaign (`SO17_HANDOFF.md`) rather than marginal incremental tweaks.
+- **Next step:** Commit all permanent scientific memory (`I46–I49`, `ideas/README.md`, `ROADMAP.md`, `RESEARCH_FLEET.md`, `SO16_REPORT.md`, `SO16_REPRODUCE.md`, `SO17_HANDOFF.md`), run an **Independent Hydrogen Adversarial Review** (`research` subagent), reconcile every valid finding, push branch, and open one coherent SO-16 research PR.
