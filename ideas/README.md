@@ -120,3 +120,6 @@ Also consult [historical notes](../notes/), [research findings](../research/find
 
 
 - [Developmental morphogenesis, contextual compression and complementary growing memories](developmental-morphogenesis-and-contextual-consolidation.md) — owner/PI SO18 brainstorming, 2026-12-14: adaptive neural gas/GWR, contextual prediction, growing/splitting/merging dimensions and topology, fast/slow structures, quiet consolidation, scaling against combinatorial explosion; candidate SO19 direction, not execution authorization or gate promotion.
+
+
+- [Trajectory-centric associative memory and contextual attention](trajectory-centric-associative-memory.md) — owner seed 2026-12-14: activation paths as primary objects, node-local historical references, attention, predictive consolidation, safe morphogenesis; deferred, no launch.
