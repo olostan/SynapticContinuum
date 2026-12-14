@@ -89,15 +89,17 @@ const char* arm_name(int a) {
 enum TempoMode {
     TEMPO_FIXED = 0,
     TEMPO_ADAPTIVE_OMEGA = 1,
-    TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK = 2
+    TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK = 2,
+    TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS = 3
 };
 
 const char* tempo_name(int tm) {
     switch (tm) {
-        case TEMPO_FIXED:                     return "fixed";
-        case TEMPO_ADAPTIVE_OMEGA:            return "adaptive_omega";
-        case TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK: return "adaptive_omega_dual_clock";
-        default:                              return "unknown";
+        case TEMPO_FIXED:                         return "fixed";
+        case TEMPO_ADAPTIVE_OMEGA:                return "adaptive_omega";
+        case TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK:     return "adaptive_omega_dual_clock";
+        case TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS: return "adaptive_omega_decoupled_sens";
+        default:                                  return "unknown";
     }
 }
 
@@ -993,7 +995,9 @@ struct Agent {
 
         double x_nrm = norm2_v(x_in.data(), D_IN);
         double a_nrm = norm2_v(a_in.data(), static_cast<int>(a_in.size()));
-        if (tempo_mode == TEMPO_ADAPTIVE_OMEGA || tempo_mode == TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK) {
+        if (tempo_mode == TEMPO_ADAPTIVE_OMEGA ||
+            tempo_mode == TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK ||
+            tempo_mode == TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS) {
             double drive = std::min(1.0, 0.85 * x_nrm + 0.70 * a_nrm + 0.50 * err);
             double target_omega = 0.25 + 0.75 * sigmoid(4.5 * (drive - 0.25));
             omega[r] = 0.60 * omega[r] + 0.40 * target_omega;
@@ -1001,7 +1005,9 @@ struct Agent {
             omega[r] = 1.0;
         }
 
-        double alpha_fast = std::min(0.95, base_leak * omega[r]);
+        double alpha_fast = (tempo_mode == TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS && x_nrm > 0.25)
+                                ? std::min(0.95, base_leak)
+                                : std::min(0.95, base_leak * omega[r]);
         std::vector<double> pre(D_FAST, 0.0);
         W_in[r].mv_add(x_in.data(), pre.data(), 1.0);
         W_msg[r].mv_add(a_in.data(), pre.data(), 1.0);
@@ -1440,7 +1446,9 @@ struct Agent {
             for (int r = 0; r < 4; ++r)
                 for (int j = 0; j < D_IN; ++j) x_cat[r * D_IN + j] = ti.x_ext[r][j];
 
-            if (tempo_mode == TEMPO_ADAPTIVE_OMEGA || tempo_mode == TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK) {
+            if (tempo_mode == TEMPO_ADAPTIVE_OMEGA ||
+                tempo_mode == TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK ||
+                tempo_mode == TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS) {
                 double drive = std::min(1.0, 0.7 * total_ext);
                 double targ = 0.25 + 0.75 * sigmoid(4.5 * (drive - 0.25));
                 omega_gru = 0.60 * omega_gru + 0.40 * targ;
@@ -1672,7 +1680,8 @@ struct Agent {
                     }
                 }
 
-                double age_att_F = (tempo_mode == TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK) ? age_att_phys : age_att_exp;
+                double age_att_F = (tempo_mode == TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK ||
+                                    tempo_mode == TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS) ? age_att_phys : age_att_exp;
                 if (arm == ARM_HISTORY_DISABLED) {
                     p3.assign(d_slow, 0.0);
                 } else if (arm == ARM_TIME_ONLY) {
@@ -1735,7 +1744,8 @@ struct Agent {
                 if (arm != ARM_HISTORY_DISABLED && arm != ARM_TIME_ONLY) {
                     const auto& msg_sl = sl.just_arrived ? sl.a_arrival : zero_act;
                     const auto& edge_sl = sl.just_arrived ? E_edge[2] : zero_edge;
-                    double dt_for_F = (tempo_mode == TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK) ? sl.age_phys : sl.age_exp;
+                    double dt_for_F = (tempo_mode == TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK ||
+                                       tempo_mode == TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS) ? sl.age_phys : sl.age_exp;
                     sl.p_pkt = apply_F(2, sl.p_pkt, h[2].data(), msg_sl, dt_for_F, m2, edge_sl,
                                        freeze_plast ? nullptr : &sl.elig,
                                        arm == ARM_ORDER_REVERSED);
@@ -2786,8 +2796,9 @@ int main(int argc, char** argv) {
     if (tempo_arg == "fixed") tempo_modes = {TEMPO_FIXED};
     else if (tempo_arg == "adaptive_omega") tempo_modes = {TEMPO_ADAPTIVE_OMEGA};
     else if (tempo_arg == "adaptive_omega_dual_clock") tempo_modes = {TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK};
+    else if (tempo_arg == "adaptive_omega_decoupled_sens") tempo_modes = {TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS};
     else if (tempo_arg == "both") tempo_modes = {TEMPO_FIXED, TEMPO_ADAPTIVE_OMEGA};
-    else tempo_modes = {TEMPO_FIXED, TEMPO_ADAPTIVE_OMEGA, TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK};
+    else tempo_modes = {TEMPO_FIXED, TEMPO_ADAPTIVE_OMEGA, TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK, TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS};
 
     double ckpt_max_diff = -1.0;
     bool ckpt_pass = false;
@@ -2825,6 +2836,7 @@ int main(int argc, char** argv) {
             {ARM_PACKET_CARRIED, TEMPO_FIXED},
             {ARM_PACKET_CARRIED, TEMPO_ADAPTIVE_OMEGA},
             {ARM_PACKET_CARRIED, TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK},
+            {ARM_PACKET_CARRIED, TEMPO_ADAPTIVE_OMEGA_DECOUPLED_SENS},
             {ARM_NODE_LOCAL_MATCHED, TEMPO_FIXED},
             {ARM_NODE_LOCAL_MATCHED, TEMPO_ADAPTIVE_OMEGA_DUAL_CLOCK},
             {ARM_GRU_TBPTT_MATCHED, TEMPO_FIXED},
