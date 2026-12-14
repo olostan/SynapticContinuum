@@ -92,3 +92,6 @@ Also consult [historical notes](../notes/), [research findings](../research/find
 
 
 - [Developmental organ use and expressive self-supervision](developmental-organ-use-and-expressive-self-supervision.md) — owner seed, 2026-12-13; learning to operate a frozen linguistic organ through native temporal activity, predicted expressive consequences and ordinary sensory return; compare calibrated readout, temporal prefixes and compatible K/V interfaces; open hypothesis, not SO17 mandate.
+
+
+- [Activation-carried predictive history and temporal attention organs](activation-carried-predictive-history.md) — revived owner priority, 2026-12-13; bounded path-dependent activation context, predictive consolidation and lifetime checkpoints, learned temporal attention/KV interfaces for organs; consider in SO17 and longitudinal SO18, no mandated architecture.
