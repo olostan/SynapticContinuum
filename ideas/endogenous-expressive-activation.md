@@ -16,3 +16,7 @@ Separate passive telemetry, requested expression, externally stimulated unsolici
 
 ## Future laboratory opportunity
 A persistent local process with bounded text interface: researchers may supply authorized experiences/questions or observe native-initiated events without polling for summaries. UI distinguishes passive telemetry from emitted communications; log decoder revision, uncertainty, event provenance, timestamps and whether prompted. No external messaging, camera access, deployment or autonomous physical actuation authorized by this idea. Consider in SO16 if naturally opened by evidence, prioritize consideration at SO17 planning; not mandatory implementation or interruption of active runs. Preserve unresolved alternatives and negative results.
+
+
+## Developmental interface extension (owner, 2026-12-13)
+See [developmental organ use and expressive self-supervision](developmental-organ-use-and-expressive-self-supervision.md). Investigate whether native expressive activity and a replaceable temporal adapter can learn to use a frozen transformer through predicted and observed expressive consequences rather than a fixed semantic mapping. Cycle consistency alone is insufficient; independent grounding, native attribution, silence and hallucination controls remain binding. Consider adaptively in SO17 if evidence warrants, otherwise defer.
