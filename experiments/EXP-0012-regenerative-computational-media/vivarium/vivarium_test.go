@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -551,5 +552,82 @@ func TestSC12VariantAndWatchdogLog(t *testing.T) {
 	}
 	if err := runStop(root, []string{"--individual-id", "sc12_var_01", "--timeout-sec", "5"}); err != nil {
 		t.Fatalf("stop failed: %v", err)
+	}
+}
+
+func TestLaunchRefusesDestructiveModeOnRegisteredIndividual(t *testing.T) {
+	t.Setenv("VIVARIUM_TEST_MOCK_RUNTIME", "1")
+	root := t.TempDir()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	indID := "protected_01"
+	if err := runInit(root, []string{
+		"--individual-id", indID,
+		"--substrate-name", "MockContinuum",
+		"--substrate-version", "v1",
+		"--binary-path", exe,
+		"--seed", "228099",
+		"--role", "reference",
+	}); err != nil {
+		t.Fatalf("init failed: %v", err)
+	}
+
+	indDir := filepath.Join(root, indID)
+	sentinelPath := filepath.Join(indDir, "checkpoints", "sentinel_keep.bin")
+	sentinelWant := []byte("SO18-SENTINEL-DO-NOT-DELETE-0123456789ABCDEF\n")
+	if err := writeBytesAtomic(sentinelPath, sentinelWant, 0o644); err != nil {
+		t.Fatalf("write sentinel failed: %v", err)
+	}
+
+	metaPath := filepath.Join(indDir, "meta.json")
+	metaWant, err := os.ReadFile(metaPath)
+	if err != nil {
+		t.Fatalf("read meta.json failed: %v", err)
+	}
+
+	for _, mode := range []string{"verify-parity", "test-recovery", "diag-custom"} {
+		rc := dispatch([]string{
+			"--root", root,
+			"launch",
+			"--individual-id", indID,
+			"--mode", mode,
+		})
+		if rc == 0 {
+			t.Fatalf("expected non-zero exit code for mode=%q on registered individual, got 0", mode)
+		}
+
+		err := runLaunch(root, []string{
+			"--individual-id", indID,
+			"--mode", mode,
+		})
+		if err == nil {
+			t.Fatalf("expected runLaunch error for mode=%q on registered individual, got nil", mode)
+		}
+		if !strings.Contains(err.Error(), "remove_all") || !strings.Contains(err.Error(), "scratch directory") {
+			t.Fatalf("expected safety error mentioning remove_all and scratch directory for mode=%q, got: %v", mode, err)
+		}
+	}
+
+	sentinelGot, err := os.ReadFile(sentinelPath)
+	if err != nil {
+		t.Fatalf("sentinel file missing after refused launches: %v", err)
+	}
+	if !bytes.Equal(sentinelGot, sentinelWant) {
+		t.Fatalf("sentinel file modified: got %q, want %q", sentinelGot, sentinelWant)
+	}
+
+	metaGot, err := os.ReadFile(metaPath)
+	if err != nil {
+		t.Fatalf("meta.json missing after refused launches: %v", err)
+	}
+	if !bytes.Equal(metaGot, metaWant) {
+		t.Fatalf("meta.json modified: got %q, want %q", metaGot, metaWant)
+	}
+
+	if _, err := os.Stat(filepath.Join(indDir, "runtime.log")); !os.IsNotExist(err) {
+		t.Fatalf("expected binary not to execute (no runtime.log), stat err=%v", err)
 	}
 }

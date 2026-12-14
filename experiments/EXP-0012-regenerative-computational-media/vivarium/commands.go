@@ -281,10 +281,29 @@ type launchOpts struct {
 }
 
 func launchIndividual(root, indID string, opts launchOpts) (map[string]any, error) {
-	if !validModes[opts.Mode] {
-		return nil, fmt.Errorf("invalid --mode %q; expected run|qualify|verify-parity", opts.Mode)
-	}
 	indDir := filepath.Join(root, indID)
+	if opts.Mode != "run" && opts.Mode != "qualify" {
+		protected := false
+		if _, err := os.Stat(filepath.Join(indDir, "meta.json")); err == nil {
+			protected = true
+		} else if _, err := os.Stat(filepath.Join(indDir, "checkpoints")); err == nil {
+			protected = true
+		} else if reg, err := loadRegistry(root); err == nil {
+			if _, ok := reg.Individuals[indID]; ok {
+				protected = true
+			}
+		}
+		if protected || opts.Mode == "verify-parity" || opts.Mode == "test-recovery" {
+			return nil, fmt.Errorf(
+				"SAFETY REFUSAL: refusing --mode %q on individual %q (%s); diagnostic modes (verify-parity, test-recovery, or any mode other than run/qualify) invoke remove_all on --individual-dir and must only be run on an isolated temporary scratch directory",
+				opts.Mode, indID, indDir,
+			)
+		}
+		return nil, fmt.Errorf("invalid --mode %q; expected run|qualify (diagnostic modes invoke remove_all on --individual-dir and must only be run on an isolated temporary scratch directory)", opts.Mode)
+	}
+	if !validModes[opts.Mode] {
+		return nil, fmt.Errorf("invalid --mode %q; expected run|qualify", opts.Mode)
+	}
 	meta, err := readJSONFile[Meta](filepath.Join(indDir, "meta.json"))
 	if err != nil {
 		return nil, fmt.Errorf("read meta.json for %q: %w", indID, err)
@@ -456,7 +475,7 @@ func runLaunch(globalRoot string, args []string) error {
 		leaseSec      float64
 	)
 	fs.StringVar(&indID, "individual-id", "", "Individual ID (required)")
-	fs.StringVar(&opts.Mode, "mode", "run", "Mode: run|qualify|verify-parity")
+	fs.StringVar(&opts.Mode, "mode", "run", "Mode: run|qualify (diagnostic modes disallowed on registered individuals)")
 	fs.Uint64Var(&opts.TelemetryInterval, "telemetry-interval", 1000, "Telemetry interval in ticks")
 	fs.Float64Var(&opts.CkptIntervalSec, "ckpt-interval-sec", 300.0, "Checkpoint interval in seconds")
 	fs.Uint64Var(&opts.MaxTicks, "max-ticks", 0, "Max ticks (0 = unlimited)")
@@ -1050,7 +1069,7 @@ func runFork(globalRoot string, args []string) error {
 	fs.StringVar(&compiler, "compiler", "", "Optional compiler override")
 	fs.Float64Var(&timeoutSec, "timeout-sec", 30.0, "Checkpoint ack timeout if parent is running")
 	fs.BoolVar(&doLaunch, "launch", false, "Immediately launch child resuming from forked checkpoint")
-	fs.StringVar(&lOpts.Mode, "mode", "run", "Launch mode if --launch is set")
+	fs.StringVar(&lOpts.Mode, "mode", "run", "Launch mode if --launch is set (run|qualify)")
 	fs.Uint64Var(&lOpts.TelemetryInterval, "telemetry-interval", 1000, "Telemetry interval if --launch is set")
 	fs.Float64Var(&lOpts.CkptIntervalSec, "ckpt-interval-sec", 300.0, "Checkpoint interval if --launch is set")
 	fs.Uint64Var(&lOpts.MaxTicks, "max-ticks", 0, "Max ticks if --launch is set")

@@ -242,3 +242,14 @@ Updated atomically at launch, periodically (heartbeat), on pause/resume, and on 
 }
 ```
 Allowed `state` values: `"running"`, `"paused"`, `"stopped"`, `"faulted"`.
+
+---
+
+## 5. Post-Seal Safety Addendum (2026-12-14)
+
+1. **Direct-CLI Destructive Mode Hazard (`fs::remove_all`):**
+   Frozen C++20 runtime helper `src/so18_vivarium_common.hpp` (`sha256:45254f1e3bbbdf5d2b82c2fe53f09874b27bbb5b59703bba1f750524c3bd574d`) calls `std::filesystem::remove_all(base_dir)` inside `run_verify_parity_common` (L1195, `remove_all` at L1204) and `run_test_recovery_common` (L1325, `remove_all` at L1334) whenever invoked directly via CLI (`--mode verify-parity` or `--mode test-recovery`). Direct diagnostic CLI runs **MUST ONLY** target an empty temporary scratch directory (or omit `--individual-dir` so an isolated temp directory is generated), **NEVER** a durable individual root or live `VIVARIUM_ROOT`.
+2. **Supervisor Fail-Closed Guard (`vivarium launch`):**
+   Post-seal `vivarium launch` (`vivarium/commands.go`) refuses `--mode verify-parity`, `--mode test-recovery`, and any mode other than `run` or `qualify` when targeting a registered individual directory (or any directory containing `meta.json` or `checkpoints/`), failing closed before modifying state or spawning the native binary.
+3. **Bounded RAM-First Logging & Periodic Durable Checkpoints:**
+   Future RAM-first runtime telemetry/event logging should buffer into bounded in-memory ring buffers rather than unbounded heap growth, while retaining periodic durable atomic checkpoints (`checkpoints/`). Signal handlers (`SIGTERM`/`SIGINT`) cannot guarantee crash recovery on power loss, `SIGKILL`, or hard faults, so periodic durable checkpointing remains mandatory for preserved individuals.

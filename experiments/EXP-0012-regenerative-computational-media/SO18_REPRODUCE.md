@@ -3,7 +3,7 @@
 - **Campaign:** EXP-0012 SO-18 — *Continuum Vivarium: Persistent Developmental Lifetimes & Scientifically Safe Integration*
 - **Charter:** [olostan/SynapticContinuum#82](https://github.com/olostan/SynapticContinuum/issues/82)
 - **Branch:** `experiment/exp-0012-so18-continuum-vivarium`
-- **Verification & Non-Overclaim Statement:** Separate-OS-process checkpoint/resume parity (`0.0` byte diff) and sealed multi-host runs (`M5 Pro`, `x299`, `Lenobox`) were executed and checksum-verified within this campaign. **Independent third-party clean-checkout reproduction has NOT been performed; no claim of independent reproduction is made without an actual rerun.**
+- **Verification, Audit & Non-Overclaim Statement:** Separate-OS-process checkpoint/resume parity (`0.0` byte diff) and sealed multi-host runs (`M5 Pro`, `x299`, `Lenobox`) were executed and checksum-verified within this campaign. Independent internal Hydrogen verification audits (`D005` pre-freeze adversarial audit and closeout integrity/safety audit, plus post-seal `5/5` `go test`) **PASS**. **Independent third-party clean-checkout reproduction has NOT been performed; no claim of independent clean-checkout reproduction is made without an actual rerun.**
 
 ---
 
@@ -23,7 +23,12 @@
 | **Merged `origin/main` (2026-12-14 Vision/Method)** | `59d0304e50326c10ac234e95a25975ab31c08cf3` | `59d0304` | Preserved root `VISION.md`, `VIVARIUM.md`, `RESEARCH_METHOD.md`, `ROADMAP.md`, `notes/` |
 | **Branch Reconciliation Merge Commit** | `d89d2faa654e97cea11555392b59f46a8db55b34` | `d89d2fa` | Current branch head prior to closeout docs |
 
-**Git Blob Size Audit (`f1e38e66..d96b25b`):** `38` newly introduced blobs totaling **`1,344,069` bytes (`1,312.57 KiB`)** across `30` changed files (`24,107` insertions; zero `.bin`, `.jsonl`, or model weight blobs committed).
+**Full-History Git Blob Audit Command (excluding merged `origin/main` docs):**
+```bash
+git rev-list --objects origin/main..HEAD | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | awk '$1=="blob" {c++; s+=$2} END {printf "blobs=%d bytes=%d (%.2f KiB)\n", c, s, s/1024}'
+```
+- Sealed campaign snapshot (`f1e38e66..d96b25b`): `38` newly introduced blobs totaling **`1,344,069` bytes (`1,312.57 KiB`)** across `30` changed files (`24,107` insertions; zero `.bin`, `.jsonl`, or model weight blobs committed).
+- Post-reconciliation `origin/main..HEAD` snapshot (prior to final closeout doc edits): `43` newly introduced blobs totaling **`1,522,452` bytes (`1,486.77 KiB`)** (excluding `origin/main` docs; zero `.bin`, `.jsonl`, or model weight blobs committed).
 
 ---
 
@@ -32,7 +37,7 @@
 | Host | Hardware & OS | Captured Toolchains & Runtimes | HuggingFace Snapshot Revisions | Explicitly Uncaptured |
 | :--- | :--- | :--- | :--- | :--- |
 | **`M5 Pro`** (`macbook64.lan`) | Apple M5 Pro (`18` CPU cores, `64 GiB` RAM, `darwin/arm64`) | `Apple clang version 21.0.0 (clang-2100.4.1.1)`, `go version go1.27.4 darwin/arm64` (`vivarium/go.mod`: `go 1.22`), `Python 3.11.6`, `torch 2.11.0`, `transformers 5.22.1`, `numpy 2.4.4` | N/A (CPU / RAM-only native runs) | — |
-| **`x299`** | Intel i9-10920X (`12c/24t`, `61 GiB` RAM, `linux/amd64`), `NVIDIA GeForce RTX 3080 Ti` (`12 GiB`, `cuda:0`), `NVIDIA GeForce RTX 3060` (`12 GiB`, `cuda:1`) | `g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0`, static `vivarium-linux-amd64` (`go1.27.4` cross-compile), `/mnt/work/sc13_venv/.venv/bin/python`, `dtype=torch.bfloat16`, `local_files_only=True`, `OMP_NUM_THREADS=2` | `Qwen/Qwen3-4B` rev `1cfa9a7208912126459214e8b04321603b3df60c` (`cuda:0`, `36L`, `32 Q`, `8 KV`, `d_head=128`, `H=2560`); `HuggingFaceTB/SmolLM2-1.7B-Instruct` rev `31b70e2e869a7173562077fd711b654946d38674` (`cuda:1`, `24L`, `32 Q`, `32 KV`, `d_head=64`, `H=2048`) | Exact minor Python / PyTorch / CUDA / `transformers` package versions inside `/mnt/work/sc13_venv` during SO-18 execution (`torch.bfloat16` & model revisions captured in `so18_t5_organ_sealed_1285xx.json`) |
+| **`x299`** | Intel i9-10920X (`12c/24t`, `61 GiB` RAM, `linux/amd64`), `NVIDIA GeForce RTX 3080 Ti` (`12 GiB`, `cuda:0`), `NVIDIA GeForce RTX 3060` (`12 GiB`, `cuda:1`) | `g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0` (`-O3 -std=c++20 -pthread`), static `vivarium-linux-amd64` (`go1.27.4` cross-compile), `/mnt/work/sc13_venv/.venv/bin/python`, `dtype=torch.bfloat16`, `local_files_only=True`, `OMP_NUM_THREADS=2` | Both model (`AutoModelForCausalLM.from_pretrained(..., local_files_only=True)`) and tokenizer (`AutoTokenizer.from_pretrained(..., local_files_only=True)`) pinned to immutable local HF snapshots: `Qwen/Qwen3-4B` rev `1cfa9a7208912126459214e8b04321603b3df60c` (`cuda:0`, `36L`, `32 Q`, `8 KV`, `d_head=128`, `H=2560`); `HuggingFaceTB/SmolLM2-1.7B-Instruct` rev `31b70e2e869a7173562077fd711b654946d38674` (`cuda:1`, `24L`, `32 Q`, `32 KV`, `d_head=64`, `H=2048`) | Exact minor Python / PyTorch / CUDA / `transformers` package versions inside `/mnt/work/sc13_venv` during SO-18 execution (`torch.bfloat16` & model revisions captured in `so18_t5_organ_sealed_1285xx.json`) |
 | **`Lenobox`** | AMD Ryzen 5 PRO 5650GE (`6c/12t`, `~30 GiB` RAM, `linux/amd64`) | `g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0`, static `vivarium-linux-amd64` | N/A (pure C++20 native workloads) | Exact `glibc` / `libstdc++` minor build |
 | **`Gamian`** | WSL2 `RTX 4050` | Offline (`Host is down` at `2026-12-14 08:39 PST`) | — | No SO-18 workloads executed |
 
@@ -45,12 +50,12 @@ All paths relative to `experiments/EXP-0012-regenerative-computational-media/` u
 ### 3.1 Go Supervisor & Watchdog Builds + Tests (`vivarium/`)
 ```bash
 cd experiments/EXP-0012-regenerative-computational-media/vivarium
-go test -v ./...
+go test -v ./...   # 5/5 PASS (incl. post-seal TestLaunchRefusesDestructiveModeOnRegisteredIndividual)
 go build -o ../build/vivarium .
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ../build/vivarium-linux-amd64 .
 ```
 
-### 3.2 Native C++20 Binaries (`clang++` on M5 Pro; `g++` on x299 / Lenobox)
+### 3.2 Native C++20 Binaries (`clang++ 21.0.0` on M5 Pro; `g++ 15.2.0` on x299 / Lenobox)
 ```bash
 # Example on M5 Pro (substitute g++ on Linux x86_64):
 CXX="clang++" # or "g++"
@@ -60,14 +65,18 @@ $CXX -O3 -std=c++20 -pthread src/so18_vivarium_packet.cpp -o build/so18_vivarium
 $CXX -O3 -std=c++20 -pthread src/so18_t4_continuous_history.cpp -o build/so18_t4
 ```
 
-### 3.3 Parity, Recovery, and Qualification Harnesses
+### 3.3 Parity, Recovery, and Qualification Harnesses (Scratch-Only Safety Warning!)
+> [!CAUTION]
+> **Direct-CLI Destruction Hazard (`src/so18_vivarium_common.hpp` `L1204`, `L1334`):** Frozen `src/so18_vivarium_common.hpp` (`45254f1e...`, immutable as-sealed) calls `std::filesystem::remove_all(base_dir)` inside `run_verify_parity_common` and `run_test_recovery_common`. Do **NOT** pass `--individual-dir <existing_individual_dir>` to `--mode verify-parity` or `--mode test-recovery`. Post-seal Go supervisor `vivarium/commands.go` (`L283–312`, verified by `TestLaunchRefusesDestructiveModeOnRegisteredIndividual`) fails closed on non-`run`/`qualify` modes for registered individuals; direct C++20 binary invocations in those modes must omit `--individual-dir` or target only an empty scratch directory (scheduled for scratch-isolation refactor before any future campaign).
+
 ```bash
-# Separate-OS-process 2-hop, 3-hop, --no-telemetry, and --no-ckpt parity (0.0 diff):
+# Separate-OS-process 2-hop, 3-hop, --no-telemetry (final state equality + zero telemetry/event files),
+# and --no-ckpt --ckpt-interval-sec 0 (final-write equality) parity (0.0 diff):
 ./build/so18_vivarium_sc12 --sc12-variant single_scale --seed 228111 --mode verify-parity
 ./build/so18_vivarium_rcomm --seed 228101 --mode verify-parity
 ./build/so18_vivarium_packet --seed 228301 --mode verify-parity
 
-# 13/13 recovery & command-queue assertions:
+# 13/13 recovery & command-queue assertions (empty temp dir only):
 ./build/so18_vivarium_sc12 --sc12-variant single_scale --seed 228111 --mode test-recovery
 ./build/so18_vivarium_rcomm --seed 228101 --mode test-recovery
 ./build/so18_vivarium_packet --seed 228301 --mode test-recovery
@@ -78,7 +87,10 @@ $CXX -O3 -std=c++20 -pthread src/so18_t4_continuous_history.cpp -o build/so18_t4
 ./build/so18_vivarium_packet --seed 228301 --mode qualify --max-ticks 100000
 ```
 
-### 3.4 Sealed Confirmation CLIs
+### 3.4 Sealed Confirmation CLIs & §5 Trajectory Export Provenance
+> [!NOTE]
+> **§5 Exporter Provenance & Confound Scope (`src/so18_t4_continuous_history.cpp` `export_trajectories_jsonl`, `L2565–2747`):** In the exported files below, host `tick_hooks` align samples by true event stage (`post-step_tick`); Stage 2 (`L2649–2666`) selects the youngest valid hub slot (`min age_phys`) rather than proving trajectory identity; **Stage 3 (`L2667–2677`) directly assigns `b.slots[3].age_dt = static_cast<double>(ev.dt)`** (environment truth enters slot 3's 73-D vector, NOT `current_snapshot` where `age_dt = 0.0`); and Stage 4 (`L2678–2691`) captures `h_now/p_now` post-`step_tick`. Therefore the timing / `EQUAL_SLOT_CURRENT_SNAPSHOT` comparison is **confounded by explicit world `ev.dt`**, `TRANSPARENT_LINEAR_READOUT` receives the exact same explicit duration (`age_dt/10`), and separate trained model-specific adapters in `so18_t5_temporal_organ_attention.py` operate strictly offline on these exported files (**supervised offline event-aligned history decoding with explicit true elapsed duration**, not leak-free timing inference or live organ swaps). A clean causal native-only exporter is deferred to future work.
+
 ```bash
 # Track 4 Sealed Confirmation (Lenobox, n=16, commit cd4fa54):
 ./so18_t4 --seed-base 128201 --verify-parity
@@ -89,12 +101,12 @@ $CXX -O3 -std=c++20 -pthread src/so18_t4_continuous_history.cpp -o build/so18_t4
 ./so18_t4 --seed-base 128231 --n-seeds 16 --tempo-mode all --threads 8 --out /dev/shm/so18_t4_tempo/so18_t4_tempo_12823x.json
 # (+ M5 Pro RAM-only T=500k stability fork on seeds 128251..128254, 4 threads)
 
-# Export real native trajectories for §5 Temporal Organ Attention:
+# Export event-aligned trajectories with explicit slot-3 ev.dt for §5 offline decoding:
 for S in 128501 128502 128503 128504; do
   ./so18_t4 --seed $S --export-trajectories /mnt/work/so18/trajectories/so18_t4_traj_${S}.jsonl
 done
 
-# §5 Temporal Organ Attention Dual-GPU Swap (x299, cuda:0 Qwen3-4B + cuda:1 SmolLM2-1.7B-Instruct):
+# §5 Supervised Offline History Decoding (x299 Dual-GPU, cuda:0 Qwen3-4B + cuda:1 SmolLM2-1.7B-Instruct):
 OMP_NUM_THREADS=2 HF_HOME=/mnt/work/cache/huggingface /mnt/work/sc13_venv/.venv/bin/python \
   src/so18_t5_temporal_organ_attention.py \
   --trajectories /mnt/work/so18/trajectories/so18_t4_traj_${S}.jsonl \
@@ -129,7 +141,7 @@ All checksums verified via `shasum -a 256` on branch head `d89d2faa`.
 | `vivarium/watchdog.go` | Deterministic safety watchdog (`darwin` + `linux`) | `4844b37621eee6c171bff8fffa9f43544d4b2c560ee22277e15cb6dc94314d6d` |
 | `vivarium/vivarium_test.go` | Go lifecycle, queue-cap, corrupt-ckpt & watchdog unit tests | `cfd22e5f484feb369e0b62dba3c781e2c7f91f4f415d74a590d0ca4ee2b49ea3` |
 
-*(Note: `so18_t4_continuous_history.cpp` at commit `cd4fa54` for `128201..128216` had SHA-256 `d74fd94150b69eb52fbc9d88136ff90ddcb0b7824bc6831223dd8e11080bc5c0`, recorded in `configs/so18_t4_confirmation_spec.json`, before commit `f9f312e` added `adaptive_omega_decoupled_sens` yielding `e54aebf6...`.)*
+*(Note: `so18_t4_continuous_history.cpp` at commit `cd4fa54` for `128201..128216` had SHA-256 `d74fd94150b69eb52fbc9d88136ff90ddcb0b7824bc6831223dd8e11080bc5c0`, recorded in `configs/so18_t4_confirmation_spec.json`, before commit `f9f312e` added `adaptive_omega_decoupled_sens` yielding `e54aebf6...`. Post-seal safety guard & manifest updates added on top of `d89d2faa` without altering any frozen C++/Python substrate or sealed result JSON: `vivarium/VIVARIUM_CONTRACT.md` `525d8ac522c3b3056867cff84bfe9421dd728d97b6a2fb01785725a2943a0545`, `vivarium/commands.go` `27d731b0e227a85533195c4a18201e9787c033f87c8f22638fbd84b63d5075af`, `vivarium/vivarium_test.go` `87642a4c3ac58b33917f6e53e9e45e558ca8a40dcfdc21425d4230cb6417dac6`, and `configs/so18_lifetime_registry_manifest.json` `cf2ec75c5fccb0eec16aa041b9aa3fa8fcde9f31cb5c14c0f71aae642b2d3767`.)*
 
 ### 4.2 Prospective Configs & Committed Result JSONs (`configs/`, `results/`)
 
@@ -155,6 +167,10 @@ All checksums verified via `shasum -a 256` on branch head `d89d2faa`.
 ---
 
 ## 5. Local Durable Storage Index (Not Committed to Git)
+
+- **Checkpoint Schema & Accounting (`SC18V1`, `436` Verified Checkpoints):** `Cohort A 146 [37+37+36+36] + Cohort B 146 [37+37+36+36] + Cohort C 128 [32×4] + 8 forks 16 [2×8] = 436` verified `SC18V1` checkpoints on disk (`configs/so18_lifetime_registry_manifest.json`).
+- **Retention & Backup Status (`local_backup_status`):** **`local host disk only; no automated off-host backup`** (`x299` `/mnt/work/so18/vivarium_data`, `M5 Pro` `/Users/olostan/.local/share/synaptic-continuum/vivarium`, `Lenobox` `/home/olostan/so18/vivarium_data`).
+- **Future Bounded RAM-First Policy (`D011` Refinement):** Future vivarium runs should keep telemetry/event logs in **bounded** RAM buffers (e.g., fixed-size ring buffers) while **retaining periodic durable atomic checkpoints**, as signal handlers cannot guarantee recovery across power loss or `SIGKILL`.
 
 ### 5.1 12 Final Ancestral Checkpoints & Raw Telemetry/Event Logs
 
@@ -192,10 +208,10 @@ From `configs/so18_lifetime_registry_manifest.json` and `results/so18_overnight_
 
 | Host | Local Path | Bytes | SHA-256 | Notes |
 | :--- | :--- | ---: | :--- | :--- |
-| `x299` | `/mnt/work/so18/trajectories/so18_t4_traj_128501.jsonl` | *(local)* | `621275adab5bb5363297be4260380b21243840f3c058c92dc6dfb0b78ba9ea26` | §5 Organ Swap seed `128501` |
-| `x299` | `/mnt/work/so18/trajectories/so18_t4_traj_128502.jsonl` | *(local)* | `dcdc0c3507e740947b24736933133920f75599cf74ce89bc287a11320411fd15` | §5 Organ Swap seed `128502` |
-| `x299` | `/mnt/work/so18/trajectories/so18_t4_traj_128503.jsonl` | *(local)* | `f7d576bc8f1857d4634fb2393465cd29af0cca8754928ed3a406cef6c16143e3` | §5 Organ Swap seed `128503` |
-| `x299` | `/mnt/work/so18/trajectories/so18_t4_traj_128504.jsonl` | *(local)* | `57728c04b76330a189caf2ca14ed4275f946521b90f16dadb67992f8c3a82e71` | §5 Organ Swap seed `128504` |
+| `x299` | `/mnt/work/so18/trajectories/so18_t4_traj_128501.jsonl` | `6,750,424` | `621275adab5bb5363297be4260380b21243840f3c058c92dc6dfb0b78ba9ea26` | §5 Organ Swap seed `128501` (explicit slot-3 `ev.dt`) |
+| `x299` | `/mnt/work/so18/trajectories/so18_t4_traj_128502.jsonl` | `6,731,336` | `dcdc0c3507e740947b24736933133920f75599cf74ce89bc287a11320411fd15` | §5 Organ Swap seed `128502` (explicit slot-3 `ev.dt`) |
+| `x299` | `/mnt/work/so18/trajectories/so18_t4_traj_128503.jsonl` | `6,729,708` | `f7d576bc8f1857d4634fb2393465cd29af0cca8754928ed3a406cef6c16143e3` | §5 Organ Swap seed `128503` (explicit slot-3 `ev.dt`) |
+| `x299` | `/mnt/work/so18/trajectories/so18_t4_traj_128504.jsonl` | `6,713,876` | `57728c04b76330a189caf2ca14ed4275f946521b90f16dadb67992f8c3a82e71` | §5 Organ Swap seed `128504` (explicit slot-3 `ev.dt`) |
 | `M5 Pro` | `experiments/EXP-0012-regenerative-computational-media/results/so17_t1a_chronicle_raw.jsonl` | `17,045,641` | `833e02e01804697aba2b15c8941b57070ea0bad7f637dc10fa33c8d6bb048b84` | Untracked local SO-17 `.jsonl` (`.gitignore`d) |
 | `M5 Pro` | `experiments/EXP-0012-regenerative-computational-media/results/so17_t1a_sealed_packets.jsonl` | `6,125,964` | `89b5e5b0735a04c174f3adec70c86dced9ccac9b3c0516c0151d86b04efda139` | Untracked local SO-17 `.jsonl` (`.gitignore`d) |
 | `M5 Pro` | `experiments/EXP-0012-regenerative-computational-media/results/so17_t1a_diag_packets.jsonl` | `1,489,253` | `f1d230ee9744c728be06b6f215c397ba8557d3cef574dd367f89439e25675235` | Untracked local SO-17 `.jsonl` (`.gitignore`d) |
@@ -205,26 +221,27 @@ From `configs/so18_lifetime_registry_manifest.json` and `results/so18_overnight_
 
 ---
 
-## 6. Exact SO-19 Retrieval & Resume Commands (Pending Owner Authorization)
+## 6. Non-Executing Fork-First Bounded Resume Placeholders (Pending Owner Lease)
 
-These exact commands from `configs/so18_lifetime_registry_manifest.json` resume or fork each preserved ancestral lineage onto SO-19 (use `vivarium fork` if branching into experimental regimes while keeping the ancestral checkpoint untouched):
+> [!CAUTION]
+> **DO NOT RESUME PRESERVED ORIGINALS IN-PLACE OR RUN WITHOUT OWNER LEASE:** Preserve all 12 ancestral directories untouched (`configs/so18_lifetime_registry_manifest.json` `safety_notice`). Every command below is an **explicitly non-executing, fork-first, bounded placeholder** (`SC18V1` schema; supervisor binaries `/mnt/work/so18/vivarium-linux-amd64` on `x299`, `experiments/EXP-0012-regenerative-computational-media/build/vivarium` on `M5 Pro`, `/home/olostan/so18/vivarium-linux-amd64` on `Lenobox`). Note: the post-seal Go CLI flag is `--lease-until-utc` (the manifest's historical field prints `--lease-until`). Never pass `--mode verify-parity` or `--mode test-recovery` against any registered individual directory.
 
 ```bash
-# Cohort A (x299 — SC12_V2_SINGLE_SCALE):
-/mnt/work/so18/vivarium-linux-amd64 launch --root /mnt/work/so18/vivarium_data --individual-id sc12_ref_128001 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /mnt/work/so18/vivarium_data/sc12_ref_128001/checkpoints/ckpt_000037_t79262437.bin
-/mnt/work/so18/vivarium-linux-amd64 launch --root /mnt/work/so18/vivarium_data --individual-id sc12_ref_128002 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /mnt/work/so18/vivarium_data/sc12_ref_128002/checkpoints/ckpt_000037_t79551805.bin
-/mnt/work/so18/vivarium-linux-amd64 launch --root /mnt/work/so18/vivarium_data --individual-id sc12_ref_128003 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /mnt/work/so18/vivarium_data/sc12_ref_128003/checkpoints/ckpt_000036_t79474332.bin
-/mnt/work/so18/vivarium-linux-amd64 launch --root /mnt/work/so18/vivarium_data --individual-id sc12_ref_128004 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /mnt/work/so18/vivarium_data/sc12_ref_128004/checkpoints/ckpt_000036_t79297029.bin
+# Cohort A (x299 — SC12_V2_SINGLE_SCALE; substrate /mnt/work/so18/so18_vivarium_sc12):
+/mnt/work/so18/vivarium-linux-amd64 fork --root /mnt/work/so18/vivarium_data --parent-id sc12_ref_128001 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000037_t79262437 && /mnt/work/so18/vivarium-linux-amd64 launch --root /mnt/work/so18/vivarium_data --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
+/mnt/work/so18/vivarium-linux-amd64 fork --root /mnt/work/so18/vivarium_data --parent-id sc12_ref_128002 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000037_t79551805 && /mnt/work/so18/vivarium-linux-amd64 launch --root /mnt/work/so18/vivarium_data --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
+/mnt/work/so18/vivarium-linux-amd64 fork --root /mnt/work/so18/vivarium_data --parent-id sc12_ref_128003 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000036_t79474332 && /mnt/work/so18/vivarium-linux-amd64 launch --root /mnt/work/so18/vivarium_data --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
+/mnt/work/so18/vivarium-linux-amd64 fork --root /mnt/work/so18/vivarium_data --parent-id sc12_ref_128004 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000036_t79297029 && /mnt/work/so18/vivarium-linux-amd64 launch --root /mnt/work/so18/vivarium_data --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
 
-# Cohort B (M5 Pro — NATIVE_R_COMM_V2):
-/Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium launch --root /Users/olostan/.local/share/synaptic-continuum/vivarium --individual-id rcomm_ref_128011 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /Users/olostan/.local/share/synaptic-continuum/vivarium/rcomm_ref_128011/checkpoints/ckpt_000037_t163286315.bin
-/Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium launch --root /Users/olostan/.local/share/synaptic-continuum/vivarium --individual-id rcomm_ref_128012 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /Users/olostan/.local/share/synaptic-continuum/vivarium/rcomm_ref_128012/checkpoints/ckpt_000037_t164011394.bin
-/Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium launch --root /Users/olostan/.local/share/synaptic-continuum/vivarium --individual-id rcomm_ref_128013 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /Users/olostan/.local/share/synaptic-continuum/vivarium/rcomm_ref_128013/checkpoints/ckpt_000036_t164809279.bin
-/Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium launch --root /Users/olostan/.local/share/synaptic-continuum/vivarium --individual-id rcomm_ref_128014 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /Users/olostan/.local/share/synaptic-continuum/vivarium/rcomm_ref_128014/checkpoints/ckpt_000036_t163688330.bin
+# Cohort B (M5 Pro — NATIVE_R_COMM_V2; substrate build/so18_vivarium_rcomm):
+/Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium fork --root /Users/olostan/.local/share/synaptic-continuum/vivarium --parent-id rcomm_ref_128011 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000037_t163286315 && /Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium launch --root /Users/olostan/.local/share/synaptic-continuum/vivarium --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
+/Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium fork --root /Users/olostan/.local/share/synaptic-continuum/vivarium --parent-id rcomm_ref_128012 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000037_t164011394 && /Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium launch --root /Users/olostan/.local/share/synaptic-continuum/vivarium --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
+/Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium fork --root /Users/olostan/.local/share/synaptic-continuum/vivarium --parent-id rcomm_ref_128013 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000036_t164809279 && /Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium launch --root /Users/olostan/.local/share/synaptic-continuum/vivarium --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
+/Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium fork --root /Users/olostan/.local/share/synaptic-continuum/vivarium --parent-id rcomm_ref_128014 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000036_t163688330 && /Users/olostan/code/SynapticContinuum/experiments/EXP-0012-regenerative-computational-media/build/vivarium launch --root /Users/olostan/.local/share/synaptic-continuum/vivarium --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
 
-# Cohort C (Lenobox — CONTINUOUS_PACKET_CONTINUUM):
-/home/olostan/so18/vivarium-linux-amd64 launch --root /home/olostan/so18/vivarium_data --individual-id packet_exp_128021 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /home/olostan/so18/vivarium_data/packet_exp_128021/checkpoints/ckpt_000032_t333638718.bin
-/home/olostan/so18/vivarium-linux-amd64 launch --root /home/olostan/so18/vivarium_data --individual-id packet_exp_128022 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /home/olostan/so18/vivarium_data/packet_exp_128022/checkpoints/ckpt_000032_t333864537.bin
-/home/olostan/so18/vivarium-linux-amd64 launch --root /home/olostan/so18/vivarium_data --individual-id packet_exp_128023 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /home/olostan/so18/vivarium_data/packet_exp_128023/checkpoints/ckpt_000032_t333229528.bin
-/home/olostan/so18/vivarium-linux-amd64 launch --root /home/olostan/so18/vivarium_data --individual-id packet_exp_128024 --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --resume-ckpt /home/olostan/so18/vivarium_data/packet_exp_128024/checkpoints/ckpt_000032_t333386714.bin
+# Cohort C (Lenobox — CONTINUOUS_PACKET_CONTINUUM; substrate /home/olostan/so18/build/so18_vivarium_packet):
+/home/olostan/so18/vivarium-linux-amd64 fork --root /home/olostan/so18/vivarium_data --parent-id packet_exp_128021 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000032_t333638718 && /home/olostan/so18/vivarium-linux-amd64 launch --root /home/olostan/so18/vivarium_data --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
+/home/olostan/so18/vivarium-linux-amd64 fork --root /home/olostan/so18/vivarium_data --parent-id packet_exp_128022 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000032_t333864537 && /home/olostan/so18/vivarium-linux-amd64 launch --root /home/olostan/so18/vivarium_data --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
+/home/olostan/so18/vivarium-linux-amd64 fork --root /home/olostan/so18/vivarium_data --parent-id packet_exp_128023 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000032_t333229528 && /home/olostan/so18/vivarium-linux-amd64 launch --root /home/olostan/so18/vivarium_data --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
+/home/olostan/so18/vivarium-linux-amd64 fork --root /home/olostan/so18/vivarium_data --parent-id packet_exp_128024 --child-id <NEW_FORK_ID> --from-ckpt ckpt_000032_t333386714 && /home/olostan/so18/vivarium-linux-amd64 launch --root /home/olostan/so18/vivarium_data --individual-id <NEW_FORK_ID> --mode run --telemetry-interval 50000 --ckpt-interval-sec 900 --max-wall-sec <OWNER_APPROVED_SEC> --lease-until-utc <OWNER_APPROVED_UTC> # DO NOT RUN WITHOUT OWNER LEASE
 ```
