@@ -80,9 +80,9 @@
     {
       "id": "M07_CONTINUUM_CORE_V2",
       "name": "ContinuumCore v2 Unified Paged Medium & Multi-Backend Substrate (SO19_CONTINUUM_V2)",
-      "status": "architectural_code_uncompiled_unexecuted",
+      "status": "stage0_operational_verified_scratch",
       "source": "src/continuum/{continuum_arena,continuum_math_common,continuum_canonical_ops,continuum_v2_engine,continuum_v2_serialize}.hpp + src/continuum/backends/{backend_interface,backend_cpu,backend_cuda}.hpp + src/continuum/backends/backend_cuda.cu + src/continuum/backends/backend_metal.{hpp,metal,mm} + src/so19_vivarium_continuum_v2.cpp + src/continuum/Makefile",
-      "provenance": "PR #86 Review 1 (7724020289), GPU Amendment (7724207281), Review 3 (7725190846), & Review 4 end-to-end integration fixes (Blockers #1-#4); ideas/geometric-trajectory-fields-and-weak-forks.md (Seeds A-D); CONTINUUM_ARCHITECTURE.md; SO19_DECISION_LOG.md D014-D016",
+      "provenance": "PR #86 Review 1-4 + owner-authorized bounded operational verification (D014-D019, results/so19_continuum_v2_verification.json); ideas/geometric-trajectory-fields-and-weak-forks.md (Seeds A-D); CONTINUUM_ARCHITECTURE.md",
       "primitives": [
         "Canonical multi-backend transition contract (continuum_canonical_ops.hpp: sc_canon_multigroup_dist2, sc_canon_predict_geometry_with_transition, sc_canon_slow_manifold_eval, sc_canon_update_region_mod_and_laws, sc_canon_next_ready_time, sc_canon_eval_weak_fork_decision, sc_canon_project_obs_to_z, strict exact-correlation sc_canon_pending_pred_matches) shared across CPU, CUDA, and Metal",
         "End-to-end GPU/CPU sensory ingress & grounding (SensoryIngressPacket -> sc_canon_project_obs_to_z -> native routing & trajectory select/create -> real Activation with STAGE_INGESTED + uncommitted PendingPrediction + READOUT_PENDING slot -> IngressResult with actual accepted status)",
@@ -99,8 +99,8 @@
         "equivalence": "EquivalenceContract single_step_f32_tol=1e-4f, multi_step_f32_tol=5e-3f, deterministic_reduction=1 canonical (node_logical_id, act_logical_id) delta commit (host or device-resident)",
         "controls": ["set_law", "blend_law", "set_modulation", "set_tempo_vs_tau", "set_region_cadence", "set_history_influence", "set_branch_budget", "set_temporal_decay", "set_freeze_mask", "freeze_plasticity", "freeze_morphology", "attach_organ", "detach_organ", "inspect_summary", "checkpoint", "stop"]
       },
-      "evidence": "UNCOMPILED / UNEXECUTED (code and documentation only per PR #86 authorization boundary). Zero compilation, test, kernel launch, parity, or speedup claims. Strictly separated from earlier verified 3d9436a / 4d74e5e evidence (Tracks 1-4, M01 ContinuumCore v1, and M05 HTLF GPU benchmarks).",
-      "failure_domains": "Uncompiled and unexecuted pending separate owner authorization; OrganPortV2 live external feeds and single-individual multi-GPU sharding explicitly deferred; awaits bounded Stage 0 compilation + deterministic scratch smoke verification gate (and Stages 1-4 in CONTINUUM_ARCHITECTURE.md) prior to any scaling or cognitive claims."
+      "evidence": "STAGE 0 BOUNDED OPERATIONAL VERIFICATION PASS (results/so19_continuum_v2_verification.json, scratch individuals only): CPU (M5 Pro), CUDA (x299 RTX 3080 Ti, sm_86), Metal (M5 Pro, 10/10 MSL 3.0 shaders, 42 ABI static_asserts), and Vivarium v2 Go tests (go test ./...) all compile cleanly and PASS 300-tick qualify (finite_ok=true, active morphogenesis/edges/trajectories/weak forks, 0 drops), 11/11 test-recovery (corrupt rejections, granular controls, SC19V3 migration, non-mutating SC19V2->SC19V3 import), and bit-exact 2000-tick verify-parity (2-hop, 3-hop, --no-telemetry, --no-ckpt). Strictly separated from earlier verified 3d9436a / 4d74e5e evidence (Tracks 1-4, M01 ContinuumCore v1, and M05 HTLF GPU benchmarks).",
+      "failure_domains": "Cross-backend numeric trajectory identity (CPU vs CUDA vs Metal exact step-for-step 1e-4f differential parity) is NOT yet verified/claimed (57/19/52 nodes over 300 ticks across CPU/CUDA/Metal); no extensive benchmarks, long-running living individuals, or scientific superiority claims executed; OrganPortV2 live external feeds and single-individual multi-GPU sharding remain explicitly deferred."
     }
   ]
 }

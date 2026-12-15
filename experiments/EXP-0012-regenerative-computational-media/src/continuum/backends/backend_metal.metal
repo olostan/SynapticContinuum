@@ -1077,6 +1077,9 @@ inline void sc_idmap_erase_concurrent(
     uint max_probes = min(mask + 1u, 128u);
     for (uint probe = 0u; probe < max_probes; ++probe) {
         device atomic_uint* words = reinterpret_cast<device atomic_uint*>(&entries[idx]);
+        ulong peek_id = (ulong(atomic_load_explicit(&words[1], memory_order_relaxed)) << 32) |
+                        ulong(atomic_load_explicit(&words[0], memory_order_relaxed));
+        if (peek_id == 0ul) return;
         uint prev_flags = atomic_fetch_or_explicit(&words[5], 0x80000000u, memory_order_relaxed);
         if ((prev_flags & 0x80000000u) != 0u) {
             idx = (idx + 1u) & mask;
@@ -1141,9 +1144,8 @@ inline bool sc_alloc_act_slot(
     uint page_cnt = min(atomic_load_explicit(&rt_state->act_page_count, memory_order_relaxed), params.max_act_pages);
     uint total_slots = page_cnt * ACT_PAGE_CAP;
     if (total_slots > 0u) {
-        uint start = atomic_fetch_add_explicit(&rt_state->act_alloc_cursor, 1u, memory_order_relaxed);
-        for (uint probe = 0u; probe < total_slots; ++probe) {
-            uint raw = (start + probe) % total_slots;
+        // Deterministic scan from 0 so save/restore does not depend on unserialized cursor state
+        for (uint raw = 0u; raw < total_slots; ++raw) {
             uint p = raw / ACT_PAGE_CAP;
             uint s = raw % ACT_PAGE_CAP;
             if (act_pages[p].is_imagined_page != is_imagined) continue;
@@ -1173,14 +1175,23 @@ inline bool sc_alloc_act_slot(
                 &rt_state->act_page_count, &cur_cnt, cur_cnt + 1u, memory_order_relaxed, memory_order_relaxed)) {
             uint new_p = cur_cnt;
             act_pages[new_p].page_idx = new_p;
-            act_pages[new_p].used_count = 0u;
             act_pages[new_p].is_imagined_page = is_imagined;
-            device atomic_uint* gen_ptr = reinterpret_cast<device atomic_uint*>(&act_pages[new_p].generation[0]);
-            atomic_store_explicit(gen_ptr, 0x80000001u, memory_order_relaxed);
-            out_page = new_p;
-            out_slot = 0u;
-            out_gen = 1u;
-            return true;
+            for (uint s = 0u; s < ACT_PAGE_CAP; ++s) {
+                device atomic_uint* gen_ptr = reinterpret_cast<device atomic_uint*>(&act_pages[new_p].generation[s]);
+                uint cur_g = atomic_load_explicit(gen_ptr, memory_order_relaxed);
+                if ((cur_g & 0x80000000u) != 0u) continue;
+                if (atomic_compare_exchange_weak_explicit(
+                        gen_ptr, &cur_g, cur_g | 0x80000000u, memory_order_relaxed, memory_order_relaxed)) {
+                    if (act_pages[new_p].logical_id[s] == 0ul) {
+                        uint next_g = max(1u, (cur_g & 0x7FFFFFFFu) + 1u);
+                        out_page = new_p;
+                        out_slot = s;
+                        out_gen = next_g;
+                        return true;
+                    }
+                    atomic_store_explicit(gen_ptr, cur_g, memory_order_relaxed);
+                }
+            }
         }
     }
     return false;
@@ -1207,9 +1218,8 @@ inline bool sc_alloc_traj_slot(
     uint page_cnt = min(atomic_load_explicit(&rt_state->traj_page_count, memory_order_relaxed), params.max_traj_pages);
     uint total_slots = page_cnt * TRAJ_PAGE_CAP;
     if (total_slots > 0u) {
-        uint start = atomic_fetch_add_explicit(&rt_state->traj_alloc_cursor, 1u, memory_order_relaxed);
-        for (uint probe = 0u; probe < total_slots; ++probe) {
-            uint raw = (start + probe) % total_slots;
+        // Deterministic scan from 0 so save/restore does not depend on unserialized cursor state
+        for (uint raw = 0u; raw < total_slots; ++raw) {
             uint fp = raw / TRAJ_PAGE_CAP;
             uint fs = raw % TRAJ_PAGE_CAP;
             uchar cur_st = traj_pages[fp].status[fs];
@@ -1637,6 +1647,7 @@ inline bool sc_find_best_outgoing_edge(
 // ============================================================================
 kernel void k_metal_work_compact_and_schedule(
     constant MetalDispatchParams& params         [[buffer(0)]],
+    constant ContinuumConfigV2&   cfg            [[buffer(1)]],
     device MetalRuntimeState*     rt_state       [[buffer(2)]],
     device const ActivationPage*  act_pages      [[buffer(4)]],
     device const TrajectoryPage*  traj_pages     [[buffer(5)]],
@@ -1700,7 +1711,7 @@ kernel void k_metal_work_compact_and_schedule(
         rt_state->min_next_ready_time_lo = 0u;
         rt_state->min_next_ready_time_hi = 0u;
         atomic_store_explicit(&rt_state->min_enqueued_dt_us, INVALID_U32, memory_order_relaxed);
-        atomic_store_explicit(&rt_state->morpho_write_idx, 0u, memory_order_relaxed);
+        // Preserve morpho_write_idx across waves; host drain_proposals() resets it after commit.
         atomic_store_explicit(&rt_state->delta_write_idx, 0u, memory_order_relaxed);
 
         const uint raw_in = (params.in_work_count == INVALID_U32)
@@ -1752,7 +1763,9 @@ kernel void k_metal_work_compact_and_schedule(
     const uint traj_pg_lim = max(params.traj_page_count, params.max_traj_pages);
 
     // Pass 1: Classify items + dependency stage gate + per-trajectory concurrency deduplication
-    for (uint i = tid; i < n_in; i += tg_size) {
+    const uint p1_start = (cfg.deterministic_reduction != 0u) ? ((tid == 0u) ? 0u : n_in) : tid;
+    const uint p1_step  = (cfg.deterministic_reduction != 0u) ? 1u : tg_size;
+    for (uint i = p1_start; i < n_in; i += p1_step) {
         WorkItem w = work_in[i];
         if (w.op_type == OP_NONE || w.op_type >= OP_COUNT) continue;
         if (w.expire_time_bits != 0ul &&
@@ -1894,7 +1907,9 @@ kernel void k_metal_work_compact_and_schedule(
             hdr.batch_native_time_bits = params.now_time_bits;
             batch_headers[s] = hdr;
             uint simds_tg = max(params.simds_per_tg_dispatch, 1u);
-            indirect_args[s].threadgroups_x = (total_b > 0u) ? ((total_b + simds_tg - 1u) / simds_tg) : 0u;
+            indirect_args[s].threadgroups_x = (total_b > 0u)
+                ? ((cfg.deterministic_reduction != 0u) ? 1u : ((total_b + simds_tg - 1u) / simds_tg))
+                : 0u;
             indirect_args[s].threadgroups_y = 1u;
             indirect_args[s].threadgroups_z = 1u;
             running_off += total_b;
@@ -1911,7 +1926,9 @@ kernel void k_metal_work_compact_and_schedule(
     const uint ready_total = tg_total_ready;
     ulong local_min_bits = 0xFFFFFFFFFFFFFFFFul;
 
-    for (uint i = tid; i < n_in; i += tg_size) {
+    const uint p3_start = (cfg.deterministic_reduction != 0u) ? ((tid == 0u) ? 0u : n_in) : tid;
+    const uint p3_step  = (cfg.deterministic_reduction != 0u) ? 1u : tg_size;
+    for (uint i = p3_start; i < n_in; i += p3_step) {
         WorkItem w = work_in[i];
         if (w.op_type == OP_NONE || w.op_type >= OP_COUNT) continue;
         if (w.expire_time_bits != 0ul &&
@@ -2036,41 +2053,34 @@ kernel void k_metal_work_compact_and_schedule(
 // ============================================================================
 // KERNEL 2: k_metal_geom_predict_resolve
 // ============================================================================
-kernel void k_metal_geom_predict_resolve(
-    constant MetalDispatchParams& params         [[buffer(0)]],
-    constant ContinuumConfigV2&   cfg            [[buffer(1)]],
-    device MetalRuntimeState*     rt_state       [[buffer(2)]],
-    device const NodePage*        node_pages     [[buffer(3)]],
-    device ActivationPage*        act_pages      [[buffer(4)]],
-    device const TrajectoryPage*  traj_pages     [[buffer(5)]],
-    device const EdgePage*        edge_pages     [[buffer(6)]],
-    device const DimGroupPage*    dim_group_pages [[buffer(7)]],
-    device const IdMapEntry*      act_id_map     [[buffer(9)]],
-    device const IdMapEntry*      traj_id_map    [[buffer(10)]],
-    device const RegionV2*        regions        [[buffer(12)]],
-    device const PhysicalSegmentV2* segments     [[buffer(13)]],
-    device WorkItem*              work_in        [[buffer(15)]],
-    device const WorkItem*        work_out       [[buffer(16)]],
-    device const WorkBatchHeader* batch_headers  [[buffer(17)]],
-    device GeomResolveScratch*    geom_scratch   [[buffer(18)]],
-    device MorphoProposal*        morpho_proposals [[buffer(19)]],
-    device PendingPrediction*     pending_preds  [[buffer(23)]],
-    uint tg_id                                   [[threadgroup_position_in_grid]],
-    uint lane                                    [[thread_index_in_simdgroup]],
-    uint simd_w                                  [[threads_per_simdgroup]],
-    uint simd_idx                                [[simdgroup_index_in_threadgroup]],
-    uint num_simds                               [[simdgroups_per_threadgroup]])
+inline void sc_item_geom_predict_resolve(
+    constant MetalDispatchParams& params,
+    constant ContinuumConfigV2&   cfg,
+    device MetalRuntimeState*     rt_state,
+    device const NodePage*        node_pages,
+    device ActivationPage*        act_pages,
+    device const TrajectoryPage*  traj_pages,
+    device const EdgePage*        edge_pages,
+    device const DimGroupPage*    dim_group_pages,
+    device const IdMapEntry*      act_id_map,
+    device const IdMapEntry*      traj_id_map,
+    device const RegionV2*        regions,
+    device const PhysicalSegmentV2* segments,
+    device WorkItem*              work_in,
+    device const WorkItem*        work_out,
+    device GeomResolveScratch*    geom_scratch,
+    device MorphoProposal*        morpho_proposals,
+    device PendingPrediction*     pending_preds,
+    threadgroup float*            tg_cand_aff,
+    threadgroup ulong*            tg_cand_id,
+    threadgroup uint*             tg_cand_pg,
+    threadgroup uint*             tg_cand_sl,
+    WorkBatchHeader               hdr,
+    uint                          item_local_idx,
+    uint                          lane,
+    uint                          simd_w,
+    uint                          simd_idx)
 {
-    const uint max_dg = min(max(params.max_dim_groups, 1u), MAX_BATCH_DIM_GROUPS);
-    const uint ph = min(params.batch_header.stage_phase, MAX_STAGE_PHASES - 1u);
-    const uint b_slot = (ph * OP_COUNT + uint(params.batch_header.op_type)) * max_dg +
-                        min(uint(params.batch_header.dim_group_id), max_dg - 1u);
-    const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
-                                    ? batch_headers[b_slot]
-                                    : params.batch_header;
-    const uint item_local_idx = tg_id * num_simds + simd_idx;
-    if (item_local_idx >= hdr.item_count) return;
-
     const WorkItem w = work_out[hdr.item_offset + item_local_idx];
     const uint act_pg_lim = max(params.act_page_count, params.max_act_pages);
     const uint traj_pg_lim = max(params.traj_page_count, params.max_traj_pages);
@@ -2214,11 +2224,6 @@ kernel void k_metal_geom_predict_resolve(
         }
     }
 
-    threadgroup float tg_cand_aff[64];
-    threadgroup ulong tg_cand_id[64];
-    threadgroup uint  tg_cand_pg[64];
-    threadgroup uint  tg_cand_sl[64];
-
     float global_min_dist2 = simd_min(lane_min_dist2);
     float global_min_dist = (global_min_dist2 < 1e29f) ? sqrt(global_min_dist2) : 9.99f;
 
@@ -2342,38 +2347,36 @@ kernel void k_metal_geom_predict_resolve(
     }
 }
 
-// ============================================================================
-// KERNEL 3: k_metal_hist_attn_deref
-// ============================================================================
-// Uses visit-specific ActivationPage fragments (h_carry, m_snap), relative
-// causal distance (head_depth - hist_depth), bimodal (y_mode1, y_mode2,
-// p_mode1), SlowManifoldV2 readout, and ColdSummaryPage lookup when hot hits < 3!
-// ============================================================================
-kernel void k_metal_hist_attn_deref(
+kernel void k_metal_geom_predict_resolve(
     constant MetalDispatchParams& params         [[buffer(0)]],
     constant ContinuumConfigV2&   cfg            [[buffer(1)]],
     device MetalRuntimeState*     rt_state       [[buffer(2)]],
     device const NodePage*        node_pages     [[buffer(3)]],
     device ActivationPage*        act_pages      [[buffer(4)]],
-    device TrajectoryPage*        traj_pages     [[buffer(5)]],
+    device const TrajectoryPage*  traj_pages     [[buffer(5)]],
     device const EdgePage*        edge_pages     [[buffer(6)]],
+    device const DimGroupPage*    dim_group_pages [[buffer(7)]],
     device const IdMapEntry*      act_id_map     [[buffer(9)]],
     device const IdMapEntry*      traj_id_map    [[buffer(10)]],
     device const RegionV2*        regions        [[buffer(12)]],
+    device const PhysicalSegmentV2* segments     [[buffer(13)]],
     device WorkItem*              work_in        [[buffer(15)]],
     device const WorkItem*        work_out       [[buffer(16)]],
     device const WorkBatchHeader* batch_headers  [[buffer(17)]],
     device GeomResolveScratch*    geom_scratch   [[buffer(18)]],
-    device const ColdSummaryPage* cold_pages     [[buffer(22)]],
+    device MorphoProposal*        morpho_proposals [[buffer(19)]],
     device PendingPrediction*     pending_preds  [[buffer(23)]],
-    device const SlowManifoldV2*  slow_manifold  [[buffer(24)]],
-    device BimodalReadout*        readouts       [[buffer(26)]],
     uint tg_id                                   [[threadgroup_position_in_grid]],
     uint lane                                    [[thread_index_in_simdgroup]],
     uint simd_w                                  [[threads_per_simdgroup]],
     uint simd_idx                                [[simdgroup_index_in_threadgroup]],
     uint num_simds                               [[simdgroups_per_threadgroup]])
 {
+    threadgroup float tg_cand_aff[64];
+    threadgroup ulong tg_cand_id[64];
+    threadgroup uint  tg_cand_pg[64];
+    threadgroup uint  tg_cand_sl[64];
+
     const uint max_dg = min(max(params.max_dim_groups, 1u), MAX_BATCH_DIM_GROUPS);
     const uint ph = min(params.batch_header.stage_phase, MAX_STAGE_PHASES - 1u);
     const uint b_slot = (ph * OP_COUNT + uint(params.batch_header.op_type)) * max_dg +
@@ -2381,9 +2384,59 @@ kernel void k_metal_hist_attn_deref(
     const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
                                     ? batch_headers[b_slot]
                                     : params.batch_header;
+    if (cfg.deterministic_reduction != 0u) {
+        if (tg_id != 0u || simd_idx != 0u) return;
+        for (uint it = 0u; it < hdr.item_count; ++it) {
+            sc_item_geom_predict_resolve(
+                params, cfg, rt_state, node_pages, act_pages, traj_pages, edge_pages,
+                dim_group_pages, act_id_map, traj_id_map, regions, segments, work_in,
+                work_out, geom_scratch, morpho_proposals, pending_preds,
+                tg_cand_aff, tg_cand_id, tg_cand_pg, tg_cand_sl,
+                hdr, it, lane, simd_w, simd_idx);
+            simdgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup);
+        }
+        return;
+    }
     const uint item_local_idx = tg_id * num_simds + simd_idx;
     if (item_local_idx >= hdr.item_count) return;
+    sc_item_geom_predict_resolve(
+        params, cfg, rt_state, node_pages, act_pages, traj_pages, edge_pages,
+        dim_group_pages, act_id_map, traj_id_map, regions, segments, work_in,
+        work_out, geom_scratch, morpho_proposals, pending_preds,
+        tg_cand_aff, tg_cand_id, tg_cand_pg, tg_cand_sl,
+        hdr, item_local_idx, lane, simd_w, simd_idx);
+}
 
+// ============================================================================
+// KERNEL 3: k_metal_hist_attn_deref
+// ============================================================================
+// Uses visit-specific ActivationPage fragments (h_carry, m_snap), relative
+// causal distance (head_depth - hist_depth), bimodal (y_mode1, y_mode2,
+// p_mode1), SlowManifoldV2 readout, and ColdSummaryPage lookup when hot hits < 3!
+// ============================================================================
+inline void sc_item_hist_attn_deref(
+    constant MetalDispatchParams& params,
+    constant ContinuumConfigV2&   cfg,
+    device MetalRuntimeState*     rt_state,
+    device const NodePage*        node_pages,
+    device ActivationPage*        act_pages,
+    device TrajectoryPage*        traj_pages,
+    device const EdgePage*        edge_pages,
+    device const IdMapEntry*      act_id_map,
+    device const IdMapEntry*      traj_id_map,
+    device const RegionV2*        regions,
+    device WorkItem*              work_in,
+    device const WorkItem*        work_out,
+    device GeomResolveScratch*    geom_scratch,
+    device const ColdSummaryPage* cold_pages,
+    device PendingPrediction*     pending_preds,
+    device const SlowManifoldV2*  slow_manifold,
+    device BimodalReadout*        readouts,
+    WorkBatchHeader               hdr,
+    uint                          item_local_idx,
+    uint                          lane,
+    uint                          simd_w)
+{
     const WorkItem w = work_out[hdr.item_offset + item_local_idx];
     const uint act_pg_lim = max(params.act_page_count, params.max_act_pages);
     const uint traj_pg_lim = max(params.traj_page_count, params.max_traj_pages);
@@ -2929,6 +2982,59 @@ kernel void k_metal_hist_attn_deref(
     }
 }
 
+kernel void k_metal_hist_attn_deref(
+    constant MetalDispatchParams& params         [[buffer(0)]],
+    constant ContinuumConfigV2&   cfg            [[buffer(1)]],
+    device MetalRuntimeState*     rt_state       [[buffer(2)]],
+    device const NodePage*        node_pages     [[buffer(3)]],
+    device ActivationPage*        act_pages      [[buffer(4)]],
+    device TrajectoryPage*        traj_pages     [[buffer(5)]],
+    device const EdgePage*        edge_pages     [[buffer(6)]],
+    device const IdMapEntry*      act_id_map     [[buffer(9)]],
+    device const IdMapEntry*      traj_id_map    [[buffer(10)]],
+    device const RegionV2*        regions        [[buffer(12)]],
+    device WorkItem*              work_in        [[buffer(15)]],
+    device const WorkItem*        work_out       [[buffer(16)]],
+    device const WorkBatchHeader* batch_headers  [[buffer(17)]],
+    device GeomResolveScratch*    geom_scratch   [[buffer(18)]],
+    device const ColdSummaryPage* cold_pages     [[buffer(22)]],
+    device PendingPrediction*     pending_preds  [[buffer(23)]],
+    device const SlowManifoldV2*  slow_manifold  [[buffer(24)]],
+    device BimodalReadout*        readouts       [[buffer(26)]],
+    uint tg_id                                   [[threadgroup_position_in_grid]],
+    uint lane                                    [[thread_index_in_simdgroup]],
+    uint simd_w                                  [[threads_per_simdgroup]],
+    uint simd_idx                                [[simdgroup_index_in_threadgroup]],
+    uint num_simds                               [[simdgroups_per_threadgroup]])
+{
+    const uint max_dg = min(max(params.max_dim_groups, 1u), MAX_BATCH_DIM_GROUPS);
+    const uint ph = min(params.batch_header.stage_phase, MAX_STAGE_PHASES - 1u);
+    const uint b_slot = (ph * OP_COUNT + uint(params.batch_header.op_type)) * max_dg +
+                        min(uint(params.batch_header.dim_group_id), max_dg - 1u);
+    const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
+                                    ? batch_headers[b_slot]
+                                    : params.batch_header;
+    if (cfg.deterministic_reduction != 0u) {
+        if (tg_id != 0u || simd_idx != 0u) return;
+        for (uint it = 0u; it < hdr.item_count; ++it) {
+            sc_item_hist_attn_deref(
+                params, cfg, rt_state, node_pages, act_pages, traj_pages, edge_pages,
+                act_id_map, traj_id_map, regions, work_in, work_out, geom_scratch,
+                cold_pages, pending_preds, slow_manifold, readouts,
+                hdr, it, lane, simd_w);
+            simdgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup);
+        }
+        return;
+    }
+    const uint item_local_idx = tg_id * num_simds + simd_idx;
+    if (item_local_idx >= hdr.item_count) return;
+    sc_item_hist_attn_deref(
+        params, cfg, rt_state, node_pages, act_pages, traj_pages, edge_pages,
+        act_id_map, traj_id_map, regions, work_in, work_out, geom_scratch,
+        cold_pages, pending_preds, slow_manifold, readouts,
+        hdr, item_local_idx, lane, simd_w);
+}
+
 inline void sc_deliver_segment_message(
     constant MetalDispatchParams& params,
     device MetalRuntimeState* rt_state,
@@ -3004,6 +3110,7 @@ inline void sc_deliver_segment_message(
 // ============================================================================
 kernel void k_metal_segment_msg_deliver(
     constant MetalDispatchParams& params         [[buffer(0)]],
+    constant ContinuumConfigV2&   cfg            [[buffer(1)]],
     device MetalRuntimeState*     rt_state       [[buffer(2)]],
     device TrajectoryPage*        traj_pages     [[buffer(5)]],
     device const IdMapEntry*      traj_id_map    [[buffer(10)]],
@@ -3026,32 +3133,39 @@ kernel void k_metal_segment_msg_deliver(
     const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
                                     ? batch_headers[b_slot]
                                     : params.batch_header;
-    const uint item_local_idx = tg_id * num_simds + simd_idx;
-    if (item_local_idx >= hdr.item_count) return;
-
-    const WorkItem w = work_out[hdr.item_offset + item_local_idx];
-    const uint msg_lim = min(atomic_load_explicit(&rt_state->msg_write_idx, memory_order_relaxed),
-                             params.max_seg_messages);
-    if ((w.flags & WFLAG_EXACT_MSG_IDX) != 0u) {
-        if (w.act_logical_id < ulong(params.max_seg_messages)) {
-            uint msg_idx = uint(w.act_logical_id);
-            if (seg_messages[msg_idx].valid != 0u &&
-                f64_diff_to_f32(seg_messages[msg_idx].delivery_time_bits, params.now_time_bits) <= 0.0f) {
-                sc_deliver_segment_message(params, rt_state, traj_pages, traj_id_map,
-                                           segments, seg_messages, work_in, w, msg_idx);
-            }
-        }
-    } else {
-        for (uint idx = 0u; idx < msg_lim; ++idx) {
-            if (seg_messages[idx].valid != 0u &&
-                seg_messages[idx].dst_seg == w.segment_id &&
-                f64_diff_to_f32(seg_messages[idx].delivery_time_bits, params.now_time_bits) <= 0.0f) {
-                sc_deliver_segment_message(params, rt_state, traj_pages, traj_id_map,
-                                           segments, seg_messages, work_in, w, idx);
-            }
-        }
+    uint it_begin = tg_id * num_simds + simd_idx;
+    uint it_end   = (it_begin < hdr.item_count) ? (it_begin + 1u) : it_begin;
+    if (cfg.deterministic_reduction != 0u) {
+        if (tg_id != 0u || simd_idx != 0u) return;
+        it_begin = 0u;
+        it_end   = hdr.item_count;
     }
-    atomic_fetch_add_explicit(&rt_state->stat_ops_executed, 1u, memory_order_relaxed);
+
+    for (uint item_local_idx = it_begin; item_local_idx < it_end; ++item_local_idx) {
+        const WorkItem w = work_out[hdr.item_offset + item_local_idx];
+        const uint msg_lim = min(atomic_load_explicit(&rt_state->msg_write_idx, memory_order_relaxed),
+                                 params.max_seg_messages);
+        if ((w.flags & WFLAG_EXACT_MSG_IDX) != 0u) {
+            if (w.act_logical_id < ulong(params.max_seg_messages)) {
+                uint msg_idx = uint(w.act_logical_id);
+                if (seg_messages[msg_idx].valid != 0u &&
+                    f64_diff_to_f32(seg_messages[msg_idx].delivery_time_bits, params.now_time_bits) <= 0.0f) {
+                    sc_deliver_segment_message(params, rt_state, traj_pages, traj_id_map,
+                                               segments, seg_messages, work_in, w, msg_idx);
+                }
+            }
+        } else {
+            for (uint idx = 0u; idx < msg_lim; ++idx) {
+                if (seg_messages[idx].valid != 0u &&
+                    seg_messages[idx].dst_seg == w.segment_id &&
+                    f64_diff_to_f32(seg_messages[idx].delivery_time_bits, params.now_time_bits) <= 0.0f) {
+                    sc_deliver_segment_message(params, rt_state, traj_pages, traj_id_map,
+                                               segments, seg_messages, work_in, w, idx);
+                }
+            }
+        }
+        atomic_fetch_add_explicit(&rt_state->stat_ops_executed, 1u, memory_order_relaxed);
+    }
 }
 
 // ============================================================================
@@ -3067,39 +3181,27 @@ kernel void k_metal_segment_msg_deliver(
 //     WEAK_SPECULATIVE trajectories!
 //   - NEVER increments stat_weak_forks_spawned on MORPHO_SPAWN_EDGE!
 // ============================================================================
-kernel void k_metal_frontier_propagate_and_fork(
-    constant MetalDispatchParams& params         [[buffer(0)]],
-    constant ContinuumConfigV2&   cfg            [[buffer(1)]],
-    device MetalRuntimeState*     rt_state       [[buffer(2)]],
-    device ActivationPage*        act_pages      [[buffer(4)]],
-    device TrajectoryPage*        traj_pages     [[buffer(5)]],
-    device const EdgePage*        edge_pages     [[buffer(6)]],
-    device IdMapEntry*            act_id_map     [[buffer(9)]],
-    device const IdMapEntry*      traj_id_map    [[buffer(10)]],
-    device const RegionV2*        regions        [[buffer(12)]],
-    device PhysicalSegmentV2*     segments       [[buffer(13)]],
-    device SegmentMessageV2*      seg_messages   [[buffer(14)]],
-    device WorkItem*              work_in        [[buffer(15)]],
-    device const WorkItem*        work_out       [[buffer(16)]],
-    device const WorkBatchHeader* batch_headers  [[buffer(17)]],
-    device const GeomResolveScratch* geom_scratch [[buffer(18)]],
-    device MorphoProposal*        morpho_proposals [[buffer(19)]],
-    uint tg_id                                   [[threadgroup_position_in_grid]],
-    uint lane                                    [[thread_index_in_simdgroup]],
-    uint simd_w                                  [[threads_per_simdgroup]],
-    uint simd_idx                                [[simdgroup_index_in_threadgroup]],
-    uint num_simds                               [[simdgroups_per_threadgroup]])
+inline void sc_item_frontier_propagate_and_fork(
+    constant MetalDispatchParams& params,
+    constant ContinuumConfigV2&   cfg,
+    device MetalRuntimeState*     rt_state,
+    device ActivationPage*        act_pages,
+    device TrajectoryPage*        traj_pages,
+    device const EdgePage*        edge_pages,
+    device IdMapEntry*            act_id_map,
+    device const IdMapEntry*      traj_id_map,
+    device const RegionV2*        regions,
+    device PhysicalSegmentV2*     segments,
+    device SegmentMessageV2*      seg_messages,
+    device WorkItem*              work_in,
+    device const WorkItem*        work_out,
+    device const GeomResolveScratch* geom_scratch,
+    device MorphoProposal*        morpho_proposals,
+    WorkBatchHeader               hdr,
+    uint                          item_local_idx,
+    uint                          lane,
+    uint                          simd_w)
 {
-    const uint max_dg = min(max(params.max_dim_groups, 1u), MAX_BATCH_DIM_GROUPS);
-    const uint ph = min(params.batch_header.stage_phase, MAX_STAGE_PHASES - 1u);
-    const uint b_slot = (ph * OP_COUNT + uint(params.batch_header.op_type)) * max_dg +
-                        min(uint(params.batch_header.dim_group_id), max_dg - 1u);
-    const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
-                                    ? batch_headers[b_slot]
-                                    : params.batch_header;
-    const uint item_local_idx = tg_id * num_simds + simd_idx;
-    if (item_local_idx >= hdr.item_count) return;
-
     const WorkItem w = work_out[hdr.item_offset + item_local_idx];
     const ushort op = hdr.op_type;
 
@@ -3491,6 +3593,57 @@ kernel void k_metal_frontier_propagate_and_fork(
     }
 }
 
+kernel void k_metal_frontier_propagate_and_fork(
+    constant MetalDispatchParams& params         [[buffer(0)]],
+    constant ContinuumConfigV2&   cfg            [[buffer(1)]],
+    device MetalRuntimeState*     rt_state       [[buffer(2)]],
+    device ActivationPage*        act_pages      [[buffer(4)]],
+    device TrajectoryPage*        traj_pages     [[buffer(5)]],
+    device const EdgePage*        edge_pages     [[buffer(6)]],
+    device IdMapEntry*            act_id_map     [[buffer(9)]],
+    device const IdMapEntry*      traj_id_map    [[buffer(10)]],
+    device const RegionV2*        regions        [[buffer(12)]],
+    device PhysicalSegmentV2*     segments       [[buffer(13)]],
+    device SegmentMessageV2*      seg_messages   [[buffer(14)]],
+    device WorkItem*              work_in        [[buffer(15)]],
+    device const WorkItem*        work_out       [[buffer(16)]],
+    device const WorkBatchHeader* batch_headers  [[buffer(17)]],
+    device const GeomResolveScratch* geom_scratch [[buffer(18)]],
+    device MorphoProposal*        morpho_proposals [[buffer(19)]],
+    uint tg_id                                   [[threadgroup_position_in_grid]],
+    uint lane                                    [[thread_index_in_simdgroup]],
+    uint simd_w                                  [[threads_per_simdgroup]],
+    uint simd_idx                                [[simdgroup_index_in_threadgroup]],
+    uint num_simds                               [[simdgroups_per_threadgroup]])
+{
+    const uint max_dg = min(max(params.max_dim_groups, 1u), MAX_BATCH_DIM_GROUPS);
+    const uint ph = min(params.batch_header.stage_phase, MAX_STAGE_PHASES - 1u);
+    const uint b_slot = (ph * OP_COUNT + uint(params.batch_header.op_type)) * max_dg +
+                        min(uint(params.batch_header.dim_group_id), max_dg - 1u);
+    const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
+                                    ? batch_headers[b_slot]
+                                    : params.batch_header;
+    if (cfg.deterministic_reduction != 0u) {
+        if (tg_id != 0u || simd_idx != 0u) return;
+        for (uint it = 0u; it < hdr.item_count; ++it) {
+            sc_item_frontier_propagate_and_fork(
+                params, cfg, rt_state, act_pages, traj_pages, edge_pages,
+                act_id_map, traj_id_map, regions, segments, seg_messages,
+                work_in, work_out, geom_scratch, morpho_proposals,
+                hdr, it, lane, simd_w);
+            simdgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup);
+        }
+        return;
+    }
+    const uint item_local_idx = tg_id * num_simds + simd_idx;
+    if (item_local_idx >= hdr.item_count) return;
+    sc_item_frontier_propagate_and_fork(
+        params, cfg, rt_state, act_pages, traj_pages, edge_pages,
+        act_id_map, traj_id_map, regions, segments, seg_messages,
+        work_in, work_out, geom_scratch, morpho_proposals,
+        hdr, item_local_idx, lane, simd_w);
+}
+
 // ============================================================================
 // KERNEL 5: k_metal_weak_fork_eval (Dedicated OP_WEAK_FORK_EVAL Shader)
 // ============================================================================
@@ -3506,35 +3659,20 @@ kernel void k_metal_frontier_propagate_and_fork(
 //   earlier!), links causal_succ_ids, integrates context/probs, increments
 //   stat_convergence_events!
 // ============================================================================
-kernel void k_metal_weak_fork_eval(
-    constant MetalDispatchParams& params         [[buffer(0)]],
-    constant ContinuumConfigV2&   cfg            [[buffer(1)]],
-    device MetalRuntimeState*     rt_state       [[buffer(2)]],
-    device ActivationPage*        act_pages      [[buffer(4)]],
-    device TrajectoryPage*        traj_pages     [[buffer(5)]],
-    device IdMapEntry*            act_id_map     [[buffer(9)]],
-    device IdMapEntry*            traj_id_map    [[buffer(10)]],
-    device const RegionV2*        regions        [[buffer(12)]],
-    device WorkItem*              work_in        [[buffer(15)]],
-    device const WorkItem*        work_out       [[buffer(16)]],
-    device const WorkBatchHeader* batch_headers  [[buffer(17)]],
-    uint tg_id                                   [[threadgroup_position_in_grid]],
-    uint lane                                    [[thread_index_in_simdgroup]],
-    uint simd_idx                                [[simdgroup_index_in_threadgroup]],
-    uint num_simds                               [[simdgroups_per_threadgroup]])
+inline void sc_item_weak_fork_eval(
+    constant MetalDispatchParams& params,
+    constant ContinuumConfigV2&   cfg,
+    device MetalRuntimeState*     rt_state,
+    device ActivationPage*        act_pages,
+    device TrajectoryPage*        traj_pages,
+    device IdMapEntry*            act_id_map,
+    device IdMapEntry*            traj_id_map,
+    device const RegionV2*        regions,
+    device WorkItem*              work_in,
+    device const WorkItem*        work_out,
+    WorkBatchHeader               hdr,
+    uint                          item_local_idx)
 {
-    if (lane != 0u) return;
-
-    const uint max_dg = min(max(params.max_dim_groups, 1u), MAX_BATCH_DIM_GROUPS);
-    const uint ph = min(params.batch_header.stage_phase, MAX_STAGE_PHASES - 1u);
-    const uint b_slot = (ph * OP_COUNT + uint(params.batch_header.op_type)) * max_dg +
-                        min(uint(params.batch_header.dim_group_id), max_dg - 1u);
-    const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
-                                    ? batch_headers[b_slot]
-                                    : params.batch_header;
-    const uint item_local_idx = tg_id * num_simds + simd_idx;
-    if (item_local_idx >= hdr.item_count) return;
-
     const WorkItem w = work_out[hdr.item_offset + item_local_idx];
     const uint act_pg_lim = max(params.act_page_count, params.max_act_pages);
     const uint traj_pg_lim = max(params.traj_page_count, params.max_traj_pages);
@@ -3848,17 +3986,13 @@ kernel void k_metal_weak_fork_eval(
     atomic_fetch_add_explicit(&rt_state->stat_ops_executed, 1u, memory_order_relaxed);
 }
 
-// ============================================================================
-// KERNEL 6: k_metal_retro_causal_traverse
-// ============================================================================
-kernel void k_metal_retro_causal_traverse(
+kernel void k_metal_weak_fork_eval(
     constant MetalDispatchParams& params         [[buffer(0)]],
     constant ContinuumConfigV2&   cfg            [[buffer(1)]],
     device MetalRuntimeState*     rt_state       [[buffer(2)]],
     device ActivationPage*        act_pages      [[buffer(4)]],
     device TrajectoryPage*        traj_pages     [[buffer(5)]],
-    device EdgePage*              edge_pages     [[buffer(6)]],
-    device const IdMapEntry*      act_id_map     [[buffer(9)]],
+    device IdMapEntry*            act_id_map     [[buffer(9)]],
     device IdMapEntry*            traj_id_map    [[buffer(10)]],
     device const RegionV2*        regions        [[buffer(12)]],
     device WorkItem*              work_in        [[buffer(15)]],
@@ -3866,10 +4000,11 @@ kernel void k_metal_retro_causal_traverse(
     device const WorkBatchHeader* batch_headers  [[buffer(17)]],
     uint tg_id                                   [[threadgroup_position_in_grid]],
     uint lane                                    [[thread_index_in_simdgroup]],
-    uint simd_w                                  [[threads_per_simdgroup]],
     uint simd_idx                                [[simdgroup_index_in_threadgroup]],
     uint num_simds                               [[simdgroups_per_threadgroup]])
 {
+    if (lane != 0u) return;
+
     const uint max_dg = min(max(params.max_dim_groups, 1u), MAX_BATCH_DIM_GROUPS);
     const uint ph = min(params.batch_header.stage_phase, MAX_STAGE_PHASES - 1u);
     const uint b_slot = (ph * OP_COUNT + uint(params.batch_header.op_type)) * max_dg +
@@ -3877,9 +4012,44 @@ kernel void k_metal_retro_causal_traverse(
     const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
                                     ? batch_headers[b_slot]
                                     : params.batch_header;
+    if (cfg.deterministic_reduction != 0u) {
+        if (tg_id != 0u || simd_idx != 0u) return;
+        for (uint it = 0u; it < hdr.item_count; ++it) {
+            sc_item_weak_fork_eval(
+                params, cfg, rt_state, act_pages, traj_pages,
+                act_id_map, traj_id_map, regions, work_in, work_out,
+                hdr, it);
+        }
+        return;
+    }
     const uint item_local_idx = tg_id * num_simds + simd_idx;
     if (item_local_idx >= hdr.item_count) return;
+    sc_item_weak_fork_eval(
+        params, cfg, rt_state, act_pages, traj_pages,
+        act_id_map, traj_id_map, regions, work_in, work_out,
+        hdr, item_local_idx);
+}
 
+// ============================================================================
+// KERNEL 6: k_metal_retro_causal_traverse
+// ============================================================================
+inline void sc_item_retro_causal_traverse(
+    constant MetalDispatchParams& params,
+    constant ContinuumConfigV2&   cfg,
+    device MetalRuntimeState*     rt_state,
+    device ActivationPage*        act_pages,
+    device TrajectoryPage*        traj_pages,
+    device EdgePage*              edge_pages,
+    device const IdMapEntry*      act_id_map,
+    device IdMapEntry*            traj_id_map,
+    device const RegionV2*        regions,
+    device WorkItem*              work_in,
+    device const WorkItem*        work_out,
+    WorkBatchHeader               hdr,
+    uint                          item_local_idx,
+    uint                          lane,
+    uint                          simd_w)
+{
     const WorkItem w = work_out[hdr.item_offset + item_local_idx];
     const uint reg_id = min(w.region_id, MAX_REGIONS_V2 - 1u);
     RegionV2 reg = regions[reg_id];
@@ -4086,32 +4256,19 @@ kernel void k_metal_retro_causal_traverse(
     }
 }
 
-// ============================================================================
-// KERNEL 7: k_metal_plasticity_geom_and_propose
-// ============================================================================
-// Mirrors pending_preds_buf, enforces strict one-shot correlation+window match,
-// refuses to overwrite ACT_FLAG_GROUNDED, updates ALL 6 regional mod_local[0..5]
-// dims + law_logits adaptation (when !investigator_fixed && !FREEZE_LAW_SELECTION),
-// and honors ALL 9 FreezeMask bits!
-// ============================================================================
-kernel void k_metal_plasticity_geom_and_propose(
+kernel void k_metal_retro_causal_traverse(
     constant MetalDispatchParams& params         [[buffer(0)]],
     constant ContinuumConfigV2&   cfg            [[buffer(1)]],
     device MetalRuntimeState*     rt_state       [[buffer(2)]],
-    device NodePage*              node_pages     [[buffer(3)]],
     device ActivationPage*        act_pages      [[buffer(4)]],
+    device TrajectoryPage*        traj_pages     [[buffer(5)]],
     device EdgePage*              edge_pages     [[buffer(6)]],
-    device DimGroupPage*          dim_group_pages [[buffer(7)]],
-    device const IdMapEntry*      node_id_map    [[buffer(8)]],
     device const IdMapEntry*      act_id_map     [[buffer(9)]],
-    device RegionV2*              regions        [[buffer(12)]],
+    device IdMapEntry*            traj_id_map    [[buffer(10)]],
+    device const RegionV2*        regions        [[buffer(12)]],
     device WorkItem*              work_in        [[buffer(15)]],
     device const WorkItem*        work_out       [[buffer(16)]],
     device const WorkBatchHeader* batch_headers  [[buffer(17)]],
-    device MorphoProposal*        morpho_proposals [[buffer(19)]],
-    device NodeDeltaRecord*       node_deltas    [[buffer(20)]],
-    device PendingPrediction*     pending_preds  [[buffer(23)]],
-    device BimodalReadout*        readouts       [[buffer(26)]],
     uint tg_id                                   [[threadgroup_position_in_grid]],
     uint lane                                    [[thread_index_in_simdgroup]],
     uint simd_w                                  [[threads_per_simdgroup]],
@@ -4125,9 +4282,58 @@ kernel void k_metal_plasticity_geom_and_propose(
     const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
                                     ? batch_headers[b_slot]
                                     : params.batch_header;
+    if (cfg.deterministic_reduction != 0u) {
+        if (tg_id != 0u || simd_idx != 0u) return;
+        for (uint it = 0u; it < hdr.item_count; ++it) {
+            sc_item_retro_causal_traverse(
+                params, cfg, rt_state, act_pages, traj_pages, edge_pages,
+                act_id_map, traj_id_map, regions, work_in, work_out,
+                hdr, it, lane, simd_w);
+            simdgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup);
+        }
+        return;
+    }
     const uint item_local_idx = tg_id * num_simds + simd_idx;
     if (item_local_idx >= hdr.item_count) return;
+    sc_item_retro_causal_traverse(
+        params, cfg, rt_state, act_pages, traj_pages, edge_pages,
+        act_id_map, traj_id_map, regions, work_in, work_out,
+        hdr, item_local_idx, lane, simd_w);
+}
 
+// ============================================================================
+// KERNEL 7: k_metal_plasticity_geom_and_propose
+// ============================================================================
+// Mirrors pending_preds_buf, enforces strict one-shot correlation+window match,
+// refuses to overwrite ACT_FLAG_GROUNDED, updates ALL 6 regional mod_local[0..5]
+// dims + law_logits adaptation (when !investigator_fixed && !FREEZE_LAW_SELECTION),
+// and honors ALL 9 FreezeMask bits!
+// ============================================================================
+inline void sc_item_plasticity_geom_and_propose(
+    constant MetalDispatchParams& params,
+    constant ContinuumConfigV2&   cfg,
+    device MetalRuntimeState*     rt_state,
+    device NodePage*              node_pages,
+    device ActivationPage*        act_pages,
+    device EdgePage*              edge_pages,
+    device DimGroupPage*          dim_group_pages,
+    device const IdMapEntry*      node_id_map,
+    device const IdMapEntry*      act_id_map,
+    device RegionV2*              regions,
+    device WorkItem*              work_in,
+    device const WorkItem*        work_out,
+    device MorphoProposal*        morpho_proposals,
+    device NodeDeltaRecord*       node_deltas,
+    device PendingPrediction*     pending_preds,
+    device BimodalReadout*        readouts,
+    threadgroup float             (&tg_y_pred_bound)[64][D_OUT_V2],
+    threadgroup uint*             tg_pred_matched,
+    WorkBatchHeader               hdr,
+    uint                          item_local_idx,
+    uint                          lane,
+    uint                          simd_w,
+    uint                          simd_idx)
+{
     const WorkItem w = work_out[hdr.item_offset + item_local_idx];
     const bool is_quiet = (hdr.op_type == OP_QUIET_CONSOLIDATE);
     const uint reg_id = min(w.region_id, MAX_REGIONS_V2 - 1u);
@@ -4153,8 +4359,6 @@ kernel void k_metal_plasticity_geom_and_propose(
 
     // Consumed-vs-learning handoff (pp.pred_act_id == act_id && pp.learning_pending != 0)
     // with fallback to open sc_canon_pending_pred_matches for direct non-staged calls.
-    threadgroup float tg_y_pred_bound[64][D_OUT_V2];
-    threadgroup uint  tg_pred_matched[64];
     if (lane == 0u) {
         tg_pred_matched[simd_idx] = 0u;
         ulong act_time_bits = act_pages[act_h.page_idx].native_time_bits[act_h.slot_idx];
@@ -4513,6 +4717,63 @@ kernel void k_metal_plasticity_geom_and_propose(
 
         atomic_fetch_add_explicit(&rt_state->stat_ops_executed, 1u, memory_order_relaxed);
     }
+}
+
+kernel void k_metal_plasticity_geom_and_propose(
+    constant MetalDispatchParams& params         [[buffer(0)]],
+    constant ContinuumConfigV2&   cfg            [[buffer(1)]],
+    device MetalRuntimeState*     rt_state       [[buffer(2)]],
+    device NodePage*              node_pages     [[buffer(3)]],
+    device ActivationPage*        act_pages      [[buffer(4)]],
+    device EdgePage*              edge_pages     [[buffer(6)]],
+    device DimGroupPage*          dim_group_pages [[buffer(7)]],
+    device const IdMapEntry*      node_id_map    [[buffer(8)]],
+    device const IdMapEntry*      act_id_map     [[buffer(9)]],
+    device RegionV2*              regions        [[buffer(12)]],
+    device WorkItem*              work_in        [[buffer(15)]],
+    device const WorkItem*        work_out       [[buffer(16)]],
+    device const WorkBatchHeader* batch_headers  [[buffer(17)]],
+    device MorphoProposal*        morpho_proposals [[buffer(19)]],
+    device NodeDeltaRecord*       node_deltas    [[buffer(20)]],
+    device PendingPrediction*     pending_preds  [[buffer(23)]],
+    device BimodalReadout*        readouts       [[buffer(26)]],
+    uint tg_id                                   [[threadgroup_position_in_grid]],
+    uint lane                                    [[thread_index_in_simdgroup]],
+    uint simd_w                                  [[threads_per_simdgroup]],
+    uint simd_idx                                [[simdgroup_index_in_threadgroup]],
+    uint num_simds                               [[simdgroups_per_threadgroup]])
+{
+    threadgroup float tg_y_pred_bound[64][D_OUT_V2];
+    threadgroup uint  tg_pred_matched[64];
+
+    const uint max_dg = min(max(params.max_dim_groups, 1u), MAX_BATCH_DIM_GROUPS);
+    const uint ph = min(params.batch_header.stage_phase, MAX_STAGE_PHASES - 1u);
+    const uint b_slot = (ph * OP_COUNT + uint(params.batch_header.op_type)) * max_dg +
+                        min(uint(params.batch_header.dim_group_id), max_dg - 1u);
+    const WorkBatchHeader hdr = (params.batch_header.item_count == INVALID_U32)
+                                    ? batch_headers[b_slot]
+                                    : params.batch_header;
+    if (cfg.deterministic_reduction != 0u) {
+        if (tg_id != 0u || simd_idx != 0u) return;
+        for (uint it = 0u; it < hdr.item_count; ++it) {
+            sc_item_plasticity_geom_and_propose(
+                params, cfg, rt_state, node_pages, act_pages, edge_pages,
+                dim_group_pages, node_id_map, act_id_map, regions, work_in, work_out,
+                morpho_proposals, node_deltas, pending_preds, readouts,
+                tg_y_pred_bound, tg_pred_matched,
+                hdr, it, lane, simd_w, simd_idx);
+            simdgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup);
+        }
+        return;
+    }
+    const uint item_local_idx = tg_id * num_simds + simd_idx;
+    if (item_local_idx >= hdr.item_count) return;
+    sc_item_plasticity_geom_and_propose(
+        params, cfg, rt_state, node_pages, act_pages, edge_pages,
+        dim_group_pages, node_id_map, act_id_map, regions, work_in, work_out,
+        morpho_proposals, node_deltas, pending_preds, readouts,
+        tg_y_pred_bound, tg_pred_matched,
+        hdr, item_local_idx, lane, simd_w, simd_idx);
 }
 
 // ============================================================================

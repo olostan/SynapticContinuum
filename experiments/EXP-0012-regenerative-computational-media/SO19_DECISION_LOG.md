@@ -229,3 +229,21 @@
   - **Apple Metal 3.0 Shaders (`backend_metal.metal` via `MTLDevice newLibraryWithSource:` `MTLLanguageVersion3_0` + `MTLMathModeSafe`):** **PASS — all 10 kernels compiled cleanly** (fixed MSL `memory_order_relaxed` + portable `sc_device_mem_fence()`; note offline `xcrun -sdk macosx metal` `.metallib` step requires optional `xcodebuild -downloadComponent MetalToolchain` if precompiled `.metallib` is desired, while runtime `newLibraryWithSource` works out of the box).
   - **Vivarium v2 Go (`go build ./...`):** **PASS** (0 errors, 0 warnings).
 - **Status:** **READY FOR BOUNDED VERIFICATION** (awaiting owner authorization for small deterministic scratch smoke checks; zero simulations/tests executed).
+
+---
+
+### `D019` (`2026-12-15T07:30 PST`) — Owner-Authorized Bounded Operational Verification Complete (`CPU`, `CUDA`, `Metal`, `Vivarium Go`)
+- **Authorization & Scope:** Owner explicitly authorized bounded operational verification across CPU (M5 Pro), CUDA (x299 RTX 3080 Ti), and Apple Metal (M5 Pro) on scratch individuals only (hard limit 3h; completed in ~28 min; zero benchmarks, long runs, or scientific campaigns; all frozen SO-18 sources & SO-19 `3d9436a`/`4d74e5e` evidence untouched).
+- **Root Causes Diagnosed & Fixed During Live Verification:**
+  1. **GPU `IdMapTable` Upload/Download Capacity Mismatch (`backend_cuda.cu`, `backend_metal.mm`):** Initial host 256-slot `IdMapTable`s were uploaded with `mask=255` while downloaded with `d_cap` (`8192`–`32768`), causing `node_id_map`/`act_id_map` lookup failures. Fixed by rehashing host `IdMapTable`s to exact device capacities before upload and setting `tbl->mask = mask` on Metal download.
+  2. **Metal Wave-Zeroed `morpho_write_idx` (`backend_metal.metal`):** `k_metal_work_compact_and_schedule` reset `morpho_write_idx = 0` on every wave, discarding proposals before `drain_proposals()`. Removing the per-wave reset immediately activated GPU morphogenesis (`nodes: 8 -> 52`, `edges: 0 -> 127`).
+  3. **Unmirrored `state_->ownership` on CUDA & Metal (`backend_cuda.{hpp,cu}`, `backend_metal.{hpp,mm}`):** Private backend `ownership_` was not mirrored into `state_->ownership`, causing host oscillator clobber on telemetry (`--no-telemetry` divergence on CUDA) and skipped `sync_device_to_host()` before `commit_morpho_proposals_host()` on Metal (leaving unmapped orphan `page=4:0:1` slots). Fixed by mirroring ownership on every transition.
+  4. **Non-Serialized GPU Allocation Cursors & Deterministic Scheduling (`backend_cuda.cu`, `backend_metal.metal`):** Replaced unserialized `act_alloc_cursor`/`traj_alloc_cursor` with deterministic `start = 0u` scans; serialized batch compaction/execution under `cfg.deterministic_reduction != 0` on Metal (retaining 32-lane SIMD parallelism per item and full multi-TG parallelism when `deterministic_reduction == 0`).
+  5. **Observer-Neutral Checkpoint Transport Counters (`continuum_v2_serialize.hpp`, `backend_cuda.cu`, `backend_metal.mm`):** Normalized transport-only `host_to_device_bytes`/`device_to_host_bytes` and `DomainOwnership` versions in `SC19V3` core & `hdr.accounting`, uploaded `state_->stats` on CUDA resume, and guarded stale host frontier reads in `query_next_ready_time()`.
+- **Verified Results (`results/so19_continuum_v2_verification.json`):**
+  - **CPU (M5 Pro):** `qualify` 300t PASS (`57` nodes, `83` edges, `primary_metric=0.4666`), `test-recovery` **11/11 PASS**, `verify-parity` 2000t **bit-exact PASS** (`fde1cd8b...`).
+  - **CUDA (x299 RTX 3080 Ti):** `qualify` 300t PASS (`19` nodes, `42` edges, `primary_metric=0.7330`), `test-recovery` **11/11 PASS**, `verify-parity` 2000t **bit-exact PASS** (`4b24d4cf...`).
+  - **Metal (M5 Pro, 10/10 MSL 3.0 shaders, 42 ABI `static_assert`s):** `qualify` 300t PASS (`52` nodes, `127` edges, `primary_metric=0.4321`), `test-recovery` **11/11 PASS**, `verify-parity` 2000t **bit-exact PASS** (`ece61274...`).
+  - **Vivarium v2 Go (`go test -v ./...`):** **PASS**.
+- **Explicit Non-Claims:** Cross-backend numeric trajectory identity (`CPU == CUDA == Metal` exact `1e-4f` differential match) is NOT yet verified/claimed; each backend is internally bit-exact across restarts and observer-neutral.
+- **Status:** **READY FOR OPERATIONAL VERIFICATION REVIEW** (do not merge).

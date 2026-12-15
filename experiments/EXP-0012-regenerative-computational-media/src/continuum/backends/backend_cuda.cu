@@ -313,7 +313,8 @@ __device__ __forceinline__ bool dev_alloc_act_slot(
     const uint32_t cur_pages = (view.d_act_page_count != nullptr)
                                    ? min(*view.d_act_page_count, view.act_page_cap)
                                    : view.act_page_count;
-    const uint32_t start = atomicAdd(view.d_act_alloc_cursor, 1u);
+    // Scan deterministically from slot 0 (zero hidden non-serialized cursor state across checkpoints)
+    const uint32_t start = 0u;
 
     for (uint32_t p = 0u; p < cur_pages; ++p) {
         ActivationPage& ap = view.act_pages[p];
@@ -421,7 +422,8 @@ __device__ __forceinline__ bool dev_alloc_traj_slot(
     if (view.d_traj_alloc_cursor == nullptr || cur_pages == 0u) return false;
     const uint32_t max_traj_slots = cur_pages * TRAJ_PAGE_CAP;
 
-    const uint32_t start = atomicAdd(view.d_traj_alloc_cursor, 1u);
+    // Scan deterministically from slot 0 (zero hidden non-serialized cursor state across checkpoints)
+    const uint32_t start = 0u;
     for (uint32_t probe = 0u; probe < max_traj_slots; ++probe) {
         const uint32_t raw_slot = (start + probe) % max_traj_slots;
         const uint32_t fp = raw_slot / TRAJ_PAGE_CAP;
@@ -5490,6 +5492,7 @@ CudaBackendStatus CudaContinuumBackend::stage_sensory_ingress(const WorkItem* it
         frontier_out_pending_ = false;
         ownership_.frontier = DomainOwner::DEVICE;
         ownership_.frontier_ver++;
+        mirror_ownership_to_state();
         if (pinned_.stats != nullptr) {
             pinned_.stats->host_to_device_bytes += static_cast<uint64_t>(count) * sizeof(WorkItem);
         }
@@ -5592,6 +5595,7 @@ CudaBackendStatus CudaContinuumBackend::ingest_event_to_device(
     ownership_.frontier_ver++;
     ownership_.hot_pages_ver++;
     ownership_.id_maps_ver++;
+    mirror_ownership_to_state();
 
     if (pinned_.stats != nullptr) {
         pinned_.stats->host_to_device_bytes += bytes_sent;
@@ -5648,6 +5652,9 @@ IngressResult CudaContinuumBackend::ingest_event_to_device(
         throw std::runtime_error(std::string("CudaContinuumBackend::ingest_event_to_device failed: ") + cuda_status_str(st));
     }
 
+    ownership_.frontier = DomainOwner::DEVICE;
+    mirror_ownership_to_state();
+    if (state_ != nullptr) state_->frontier.clear();
     return (pinned_.ingress_result != nullptr) ? *pinned_.ingress_result : IngressResult{};
 }
 
@@ -5705,6 +5712,7 @@ void CudaContinuumBackend::bind_state(ContinuumV2State* state) {
     state_ = state;
     frontier_out_pending_ = false;
     ownership_ = DomainOwnership{};
+    mirror_ownership_to_state();
     if (state_ != nullptr) {
         equiv_.deterministic_reduction = state_->cfg.deterministic_reduction;
         dev_.cfg = state_->cfg;
@@ -5750,6 +5758,13 @@ void CudaContinuumBackend::sync_host_to_device() {
         throw std::runtime_error(std::string("CudaContinuumBackend::ensure_capacity failed: ") + cuda_status_str(st));
     }
 
+    // Rehash host IdMapTables to exact device table capacities so upload mask == download mask
+    // and GPU-side allocations never overflow initial small host maps.
+    if (state_->node_id_map.entries.size() < id_map_cap_node_) state_->node_id_map.rehash(id_map_cap_node_);
+    if (state_->act_id_map.entries.size()  < id_map_cap_act_)  state_->act_id_map.rehash(id_map_cap_act_);
+    if (state_->traj_id_map.entries.size() < id_map_cap_traj_) state_->traj_id_map.rehash(id_map_cap_traj_);
+    if (state_->edge_id_map.entries.size() < id_map_cap_edge_) state_->edge_id_map.rehash(id_map_cap_edge_);
+
     dirty_.mark_all_h2d();
     HostArenaMirror mirror = HostArenaMirror::from_state(*state_);
     st = upload_dirty_pages(mirror);
@@ -5763,68 +5778,47 @@ void CudaContinuumBackend::sync_host_to_device() {
     *pinned_.next_device_logical_id = host_next_device_logical_id_;
     st = check_cuda(cudaMemcpyAsync(dev_.d_next_device_logical_id, pinned_.next_device_logical_id,
                                     sizeof(uint64_t), cudaMemcpyHostToDevice, h2d_stream_));
+    if (st == CudaBackendStatus::OK && dev_.d_stats != nullptr && pinned_.stats != nullptr) {
+        AccountingStats upload_stats = state_->stats;
+        upload_stats.host_to_device_bytes = 0ULL;
+        upload_stats.device_to_host_bytes = 0ULL;
+        *pinned_.stats = upload_stats;
+        st = check_cuda(cudaMemcpyAsync(dev_.d_stats, pinned_.stats,
+                                        sizeof(AccountingStats), cudaMemcpyHostToDevice, h2d_stream_));
+    }
+    if (st == CudaBackendStatus::OK && dev_.d_last_readout != nullptr && pinned_.last_readout != nullptr) {
+        *pinned_.last_readout = state_->last_readout;
+        st = check_cuda(cudaMemcpyAsync(dev_.d_last_readout, pinned_.last_readout,
+                                        sizeof(BimodalReadout), cudaMemcpyHostToDevice, h2d_stream_));
+    }
+    if (st == CudaBackendStatus::OK && ownership_.frontier == DomainOwner::HOST &&
+        dev_.d_min_next_ready_time != nullptr && pinned_.min_next_ready_time != nullptr) {
+        *pinned_.min_next_ready_time = 1e308;
+        st = check_cuda(cudaMemcpyAsync(dev_.d_min_next_ready_time, pinned_.min_next_ready_time,
+                                        sizeof(double), cudaMemcpyHostToDevice, h2d_stream_));
+    }
     if (st == CudaBackendStatus::OK) st = check_cuda(cudaEventRecord(ev_h2d_done_, h2d_stream_));
     if (st == CudaBackendStatus::OK) st = check_cuda(cudaStreamWaitEvent(compute_stream_, ev_h2d_done_, 0u));
     if (st != CudaBackendStatus::OK) {
         last_status_ = st;
-        throw std::runtime_error(std::string("CudaContinuumBackend::sync_host_to_device ID sync failed: ") + cuda_status_str(st));
+        throw std::runtime_error(std::string("CudaContinuumBackend::sync_host_to_device ID/stats sync failed: ") + cuda_status_str(st));
     }
 
-    if (!state_->frontier.empty()) {
-        if (frontier_out_pending_) {
-            st = check_cuda(cudaMemcpyAsync(
-                &pinned_.counters[1], dev_.d_next_frontier_count,
-                sizeof(uint32_t), cudaMemcpyDeviceToHost, compute_stream_));
-            if (st == CudaBackendStatus::OK) st = check_cuda(cudaStreamSynchronize(compute_stream_));
-            if (st != CudaBackendStatus::OK) {
-                last_status_ = st;
-                throw std::runtime_error(std::string("CudaContinuumBackend::sync_host_to_device frontier swap failed: ") + cuda_status_str(st));
-            }
-            std::swap(dev_.frontier_in, dev_.frontier_out);
-            dev_.current_frontier_in_count = std::min(pinned_.counters[1], dev_.frontier_cap);
-            frontier_out_pending_ = false;
-
-            const uint32_t room = (dev_.frontier_cap > dev_.current_frontier_in_count)
-                                      ? (dev_.frontier_cap - dev_.current_frontier_in_count)
-                                      : 0u;
-            const uint32_t n_add = std::min<uint32_t>(static_cast<uint32_t>(state_->frontier.size()), room);
-            if (n_add > 0u) {
-                std::memcpy(pinned_.sensory_ingress, state_->frontier.data(), n_add * sizeof(WorkItem));
-                st = check_cuda(cudaMemcpyAsync(
-                    dev_.frontier_in + dev_.current_frontier_in_count,
-                    pinned_.sensory_ingress, n_add * sizeof(WorkItem),
-                    cudaMemcpyHostToDevice, h2d_stream_));
-                if (st == CudaBackendStatus::OK) st = check_cuda(cudaEventRecord(ev_h2d_done_, h2d_stream_));
-                if (st == CudaBackendStatus::OK) st = check_cuda(cudaStreamWaitEvent(compute_stream_, ev_h2d_done_, 0u));
-                if (st != CudaBackendStatus::OK) {
-                    last_status_ = st;
-                    throw std::runtime_error(std::string("CudaContinuumBackend::sync_host_to_device frontier append failed: ") + cuda_status_str(st));
-                }
-                dev_.current_frontier_in_count += n_add;
-                if (pinned_.stats != nullptr) {
-                    pinned_.stats->host_to_device_bytes += static_cast<uint64_t>(n_add) * sizeof(WorkItem);
-                }
-            }
-            if (n_add > 0u) {
-                state_->frontier.erase(
-                    state_->frontier.begin(),
-                    state_->frontier.begin() + static_cast<std::ptrdiff_t>(n_add));
-            }
-        } else {
-            const uint32_t n = std::min<uint32_t>(
-                static_cast<uint32_t>(state_->frontier.size()), dev_.frontier_cap);
+    if (ownership_.frontier == DomainOwner::HOST) {
+        // Host owns the authoritative frontier (e.g. initial upload, checkpoint restore, or host quiet boundary):
+        // replace device frontier_in cleanly (never append stale host snapshot onto live device frontier!).
+        frontier_out_pending_ = false;
+        const uint32_t n = std::min<uint32_t>(
+            static_cast<uint32_t>(state_->frontier.size()), dev_.frontier_cap);
+        if (n > 0u) {
             st = stage_sensory_ingress(state_->frontier.data(), n);
             if (st != CudaBackendStatus::OK) {
                 throw std::runtime_error(std::string("CudaContinuumBackend::stage_sensory_ingress failed: ") + cuda_status_str(st));
             }
-            if (n > 0u) {
-                state_->frontier.erase(
-                    state_->frontier.begin(),
-                    state_->frontier.begin() + static_cast<std::ptrdiff_t>(n));
-            }
+            state_->frontier.clear();
+        } else {
+            dev_.current_frontier_in_count = 0u;
         }
-    } else if (!frontier_out_pending_) {
-        dev_.current_frontier_in_count = 0u;
     }
 
     ownership_.hot_pages = DomainOwner::COHERENT_SHARED;
@@ -5835,6 +5829,7 @@ void CudaContinuumBackend::sync_host_to_device() {
     ownership_.frontier_ver++;
     ownership_.id_maps_ver++;
     ownership_.regions_mod_ver++;
+    mirror_ownership_to_state();
 }
 
 void CudaContinuumBackend::sync_device_to_host() {
@@ -6039,7 +6034,9 @@ void CudaContinuumBackend::sync_device_to_host() {
     AccountingStats dev_stats{};
     st = readback_stats(dev_stats);
     if (st == CudaBackendStatus::OK) {
-        dev_stats.device_to_host_bytes += bytes_recv;
+        // Keep transport byte counters observer-neutral in state_->stats (header accounting is hashed)
+        dev_stats.host_to_device_bytes = 0ULL;
+        dev_stats.device_to_host_bytes = 0ULL;
         state_->stats = dev_stats;
     }
 
@@ -6054,6 +6051,7 @@ void CudaContinuumBackend::sync_device_to_host() {
     ownership_.frontier_ver++;
     ownership_.id_maps_ver++;
     ownership_.regions_mod_ver++;
+    mirror_ownership_to_state();
     last_status_ = CudaBackendStatus::OK;
 }
 
@@ -6138,6 +6136,7 @@ std::vector<WorkBatchHeader> CudaContinuumBackend::compact_and_schedule_batches(
     }
     frontier_out_pending_ = true;
     ownership_.frontier = DomainOwner::DEVICE;
+    mirror_ownership_to_state();
 
     std::vector<WorkBatchHeader> out;
     if (batch_cnt > 0u && pinned_.batch_headers != nullptr) {
@@ -6169,6 +6168,7 @@ void CudaContinuumBackend::commit_deltas() {
     ownership_.hot_pages = DomainOwner::DEVICE;
     ownership_.deltas = DomainOwner::DEVICE;
     ownership_.hot_pages_ver++;
+    mirror_ownership_to_state();
     last_status_ = CudaBackendStatus::OK;
 }
 
@@ -6319,6 +6319,10 @@ CudaBackendStatus CudaContinuumBackend::execute_resident_chain(
     ownership_.frontier_ver += waves_done;
     ownership_.id_maps_ver += waves_done;
     ownership_.regions_mod_ver += waves_done;
+    mirror_ownership_to_state();
+    if (state_ != nullptr) {
+        state_->frontier.clear();
+    }
 
     if (out_waves_executed) *out_waves_executed = waves_done;
     if (out_batches_executed) *out_batches_executed = batches_done;
@@ -6372,6 +6376,9 @@ uint32_t CudaContinuumBackend::execute_resident_chain(
 
     uint64_t ops_after = ops_before;
     read_total_ops(ops_after);
+    if (state_ != nullptr) {
+        state_->stats.total_ops_executed = ops_after;
+    }
 
     if (state_ != nullptr && dev_.d_last_readout != nullptr && pinned_.last_readout != nullptr) {
         CudaBackendStatus st_ro = check_cuda(cudaMemcpyAsync(
@@ -6503,16 +6510,20 @@ bool CudaContinuumBackend::query_next_ready_time(double& out_next_time) const {
         }
     }
 
-    // 4. Host-staged frontier items and SegmentMessageV2s (if state_ is bound)
+    // 4. Host-staged frontier items and SegmentMessageV2s (ONLY when host owns those domains)
     if (state_ != nullptr) {
-        for (const WorkItem& it : state_->frontier) {
-            if (it.op_type == OP_NONE || it.op_type >= OP_COUNT) continue;
-            if (it.expire_time > 0.0 && it.expire_time < it.ready_time) continue;
-            consider_time(it.ready_time);
+        if (ownership_.frontier == DomainOwner::HOST) {
+            for (const WorkItem& it : state_->frontier) {
+                if (it.op_type == OP_NONE || it.op_type >= OP_COUNT) continue;
+                if (it.expire_time > 0.0 && it.expire_time < it.ready_time) continue;
+                consider_time(it.ready_time);
+            }
         }
-        for (const SegmentMessageV2& msg : state_->seg_messages) {
-            if (msg.valid != 0u) {
-                consider_time(msg.delivery_time);
+        if (ownership_.hot_pages == DomainOwner::HOST) {
+            for (const SegmentMessageV2& msg : state_->seg_messages) {
+                if (msg.valid != 0u) {
+                    consider_time(msg.delivery_time);
+                }
             }
         }
     }

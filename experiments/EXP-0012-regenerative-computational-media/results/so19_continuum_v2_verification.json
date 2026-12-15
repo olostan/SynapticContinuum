@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.0",
+  "campaign": "EXP-0012-SO19",
+  "component": "ContinuumCore v2 (SO19_CONTINUUM_V2, SC19V3)",
+  "verification_scope": "bounded_stage0_operational_verification_scratch_only",
+  "timestamp_utc": "2026-12-15T15:30:00Z",
+  "authorization": "Explicit owner authorization for bounded compilation and deterministic scratch correctness checks across CPU, CUDA, and Metal (hard limit 3h; no extensive benchmarks, long-running individuals, or scientific campaigns).",
+  "backends": {
+    "cpu": {
+      "host": "M5 Pro (macOS, Apple Silicon)",
+      "compiler": "clang++ -std=c++20 -O3 -fno-fast-math -ffp-contract=off",
+      "build_pass": true,
+      "qualify_300": {
+        "seed": 130901,
+        "ticks_executed": 300,
+        "wall_sec": 0.053648,
+        "finite_ok": true,
+        "nodes": 57,
+        "active_nodes": 47,
+        "edges": 83,
+        "total_activations": 719,
+        "total_trajectories": 512,
+        "weak_forks_spawned": 347,
+        "frontier_overflow_dropped": 0,
+        "primary_metric": 0.466603,
+        "dropped_records": 0,
+        "final_state_sha256": "8ca464d27e9e9d2cb7035b5cc51d6278f67f76d08310b2295f6a50737e56b880"
+      },
+      "test_recovery": {
+        "checks_passed": 11,
+        "checks_total": 11,
+        "sc19v3_migration_pass": true,
+        "sc19v2_to_v3_import_pass": true,
+        "granular_controls_pass": true,
+        "all_pass": true
+      },
+      "verify_parity_2000": {
+        "seed": 130901,
+        "parity_2hop_pass": true,
+        "parity_3hop_pass": true,
+        "neutral_no_telemetry_pass": true,
+        "neutral_no_ckpt_pass": true,
+        "telemetry_rows_checked": 40,
+        "ckpt_sha256_all_4_runs": "fde1cd8b5f12ed0c5489bc16bf304bdcb778c4239ab6014beaa5a415295552d6",
+        "all_pass": true
+      }
+    },
+    "cuda": {
+      "host": "x299 (Linux, NVIDIA RTX 3080 Ti, sm_86)",
+      "compiler": "nvcc -std=c++17 -O3 --fmad=false -arch=sm_86 + g++ -std=c++20",
+      "build_pass": true,
+      "qualify_300": {
+        "seed": 130901,
+        "ticks_executed": 300,
+        "wall_sec": 0.618985,
+        "finite_ok": true,
+        "nodes": 19,
+        "active_nodes": 16,
+        "edges": 42,
+        "total_activations": 270,
+        "total_trajectories": 81,
+        "weak_forks_spawned": 12,
+        "frontier_overflow_dropped": 0,
+        "primary_metric": 0.733013,
+        "dropped_records": 0,
+        "final_state_sha256": "633840820db3b4970b101cbb8e3e021edd08a428749160dd59f510d033109e52"
+      },
+      "test_recovery": {
+        "checks_passed": 11,
+        "checks_total": 11,
+        "sc19v3_migration_pass": true,
+        "sc19v2_to_v3_import_pass": true,
+        "granular_controls_pass": true,
+        "all_pass": true
+      },
+      "verify_parity_2000": {
+        "seed": 130901,
+        "parity_2hop_pass": true,
+        "parity_3hop_pass": true,
+        "neutral_no_telemetry_pass": true,
+        "neutral_no_ckpt_pass": true,
+        "telemetry_rows_checked": 40,
+        "ckpt_sha256_all_4_runs": "4b24d4cf6f829c29225d60e53a7241d69b01e783f1b8d3ae43d2e95ab6bc43d8",
+        "all_pass": true
+      }
+    },
+    "metal": {
+      "host": "M5 Pro (macOS, Apple Silicon Metal 3.0)",
+      "compiler": "clang++ -std=c++20 -fobjc-arc -ObjC++ + MTLDevice newLibraryWithSource (MTLLanguageVersion3_0, MTLMathModeSafe)",
+      "build_pass": true,
+      "abi_static_asserts_passed": 42,
+      "msl_kernels_compiled": 10,
+      "qualify_300": {
+        "seed": 130901,
+        "ticks_executed": 300,
+        "wall_sec": 2.412093,
+        "finite_ok": true,
+        "nodes": 52,
+        "active_nodes": 38,
+        "edges": 127,
+        "total_activations": 1228,
+        "total_trajectories": 93,
+        "weak_forks_spawned": 72,
+        "frontier_overflow_dropped": 0,
+        "primary_metric": 0.43205,
+        "dropped_records": 0,
+        "final_state_sha256": "d23b2e8961360842a83c859a3afa06776123484d45b86b1ea69bc3ed35b3df23"
+      },
+      "test_recovery": {
+        "checks_passed": 11,
+        "checks_total": 11,
+        "sc19v3_migration_pass": true,
+        "sc19v2_to_v3_import_pass": true,
+        "granular_controls_pass": true,
+        "all_pass": true
+      },
+      "verify_parity_2000": {
+        "seed": 130901,
+        "parity_2hop_pass": true,
+        "parity_3hop_pass": true,
+        "neutral_no_telemetry_pass": true,
+        "neutral_no_ckpt_pass": true,
+        "telemetry_rows_checked": 40,
+        "ckpt_sha256_all_4_runs": "ece6127435b5309a435c4a123aa768565703d13788b526225ab8a3d467f037e5",
+        "all_pass": true
+      }
+    }
+  },
+  "vivarium_go_tests": {
+    "command": "go test -v ./...",
+    "pass": true,
+    "duration_sec": 22.223
+  },
+  "explicit_non_claims": [
+    "Cross-backend numeric trajectory identity (CPU vs CUDA vs Metal exact step-for-step 1e-4f parity) is NOT yet verified or claimed; each backend is internally bit-exact across restarts and observer-neutral, while cross-backend numeric divergence (e.g. 57/19/52 nodes over 300 ticks) remains a target for subsequent differential parity testing.",
+    "No extensive throughput benchmarks, long-running living individuals, or scientific superiority claims over SO-19 v1/baselines were executed."
+  ]
+}

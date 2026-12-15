@@ -487,6 +487,12 @@ private:
     bool                          initialized_ = false;
     mutable CudaBackendStatus     last_status_ = CudaBackendStatus::NOT_INITIALIZED;
     ContinuumV2State*             state_ = nullptr;
+
+    void mirror_ownership_to_state() noexcept {
+        if (state_ != nullptr) {
+            state_->ownership = ownership_;
+        }
+    }
     ResourceBudget                budget_{};
     BackendPlacementTable         placement_{};
     EquivalenceContract           equiv_{};

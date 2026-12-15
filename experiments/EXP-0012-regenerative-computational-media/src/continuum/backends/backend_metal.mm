@@ -605,6 +605,7 @@ void MetalContinuumBackend::initialize(const ResourceBudget& budget, const Conti
     active_cfg_ = cfg;
     next_device_logical_id_ = 1ULL;
     domain_ownership_ = DomainOwnership{};
+    sync_ownership_to_state();
     device_stats_ = AccountingStats{};
     impl_->last_synced_rt = MetalRuntimeStateHost{};
 
@@ -809,12 +810,38 @@ uint64_t MetalContinuumBackend::upload_full_state(const ContinuumArenaBindings& 
             vec_ptr->data(), out_cnt * sizeof(typename std::decay_t<decltype(*vec_ptr)>::value_type), dst, priv);
     };
 
+    MetalRuntimeStateHost prev_rt{};
+    std::memcpy(&prev_rt, [impl_->rt_state_buf contents], sizeof(prev_rt));
+    const uint32_t prev_act_pages = std::min(prev_rt.act_page_count, budget_.max_act_pages);
+    const uint32_t prev_traj_pages = std::min(prev_rt.traj_page_count, budget_.max_traj_pages);
+
     upload_vec(host_arena.node_pages, impl_->node_pages_buf, budget_.max_node_pages, impl_->live_params.node_page_count);
     upload_vec(host_arena.act_pages, impl_->act_pages_buf, budget_.max_act_pages, impl_->live_params.act_page_count);
     upload_vec(host_arena.traj_pages, impl_->traj_pages_buf, budget_.max_traj_pages, impl_->live_params.traj_page_count);
     upload_vec(host_arena.edge_pages, impl_->edge_pages_buf, budget_.max_edge_pages, impl_->live_params.edge_page_count);
     upload_vec(host_arena.dim_group_pages, impl_->dim_group_pages_buf, budget_.max_dim_group_pages, impl_->live_params.dim_group_page_count);
     upload_vec(host_arena.cold_pages, impl_->cold_pages_buf, budget_.max_cold_pages, impl_->live_params.cold_page_count);
+
+    // Defensively zero any trailing device-allocated pages if host page count shrank
+    auto zero_tail_pages = [&](id<MTLBuffer> buf, uint32_t new_cnt, uint32_t old_cnt, size_t elem_size) {
+        if (new_cnt >= old_cnt || buf == nil) return;
+        const size_t offset = static_cast<size_t>(new_cnt) * elem_size;
+        const size_t len = static_cast<size_t>(old_cnt - new_cnt) * elem_size;
+        if (!priv) {
+            std::memset(static_cast<uint8_t*>([buf contents]) + offset, 0, len);
+        } else {
+            @autoreleasepool {
+                id<MTLCommandBuffer> cb = [impl_->queue commandBuffer];
+                id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
+                [blit fillBuffer:buf range:NSMakeRange(offset, len) value:0];
+                [blit endEncoding];
+                [cb commit];
+                [cb waitUntilCompleted];
+            }
+        }
+    };
+    zero_tail_pages(impl_->act_pages_buf, impl_->live_params.act_page_count, prev_act_pages, sizeof(ActivationPage));
+    zero_tail_pages(impl_->traj_pages_buf, impl_->live_params.traj_page_count, prev_traj_pages, sizeof(TrajectoryPage));
 
     auto upload_map = [&](const IdMapTable* tbl, id<MTLBuffer> dst, uint32_t cap, uint32_t& out_mask) {
         if (!tbl || tbl->entries.empty()) {
@@ -874,6 +901,7 @@ uint64_t MetalContinuumBackend::upload_full_state(const ContinuumArenaBindings& 
     domain_ownership_.hot_pages_ver++;
     domain_ownership_.id_maps_ver++;
     domain_ownership_.regions_mod_ver++;
+    sync_ownership_to_state();
 
     device_stats_.host_to_device_bytes += bytes;
     return bytes;
@@ -923,6 +951,7 @@ uint64_t MetalContinuumBackend::upload_sensory_and_control_delta(
     frontier_dirty_host_ = false;
     domain_ownership_.frontier = DomainOwner::DEVICE;
     domain_ownership_.frontier_ver++;
+    sync_ownership_to_state();
     device_stats_.host_to_device_bytes += bytes;
     impl_->pending_h2d_bytes += bytes;
     return bytes;
@@ -1133,6 +1162,7 @@ MetalStepResult MetalContinuumBackend::execute_resident_chain(
     domain_ownership_.id_maps = DomainOwner::DEVICE;
     domain_ownership_.regions_mod = DomainOwner::DEVICE;
     domain_ownership_.deltas = DomainOwner::DEVICE;
+    sync_ownership_to_state();
     if (bound_state_) {
         bound_state_->stats.device_to_host_bytes += res.device_to_host_bytes_delta;
     }
@@ -1344,6 +1374,7 @@ uint64_t MetalContinuumBackend::ingest_event_to_device(
     domain_ownership_.frontier = DomainOwner::DEVICE;
     domain_ownership_.hot_pages = DomainOwner::DEVICE;
     domain_ownership_.id_maps = DomainOwner::DEVICE;
+    sync_ownership_to_state();
     return bytes;
 }
 
@@ -1438,6 +1469,7 @@ uint64_t MetalContinuumBackend::download_hot_pages(ContinuumArenaBindings& host_
         if (!tbl || mask == 0u) return;
         const uint32_t cap = mask + 1u;
         tbl->entries.resize(cap);
+        tbl->mask = mask;
         bytes += impl_->copy_buf_to_host(src, tbl->entries.data(), cap * sizeof(IdMapEntry), priv);
         recompute_idmap_count(*tbl);
     };
@@ -1536,6 +1568,14 @@ void MetalContinuumBackend::sync_host_to_device() {
     if (!bound_state_) {
         throw std::runtime_error("MetalContinuumBackend::sync_host_to_device: no state bound");
     }
+    // Rehash host IdMapTables to pre-allocated device table capacities so GPU allocations
+    // never overflow small initial 256-entry maps and upload/download masks stay identical.
+    if (initialized_) {
+        if (bound_state_->node_id_map.entries.size() < impl_->node_map_cap) bound_state_->node_id_map.rehash(impl_->node_map_cap);
+        if (bound_state_->act_id_map.entries.size()  < impl_->act_map_cap)  bound_state_->act_id_map.rehash(impl_->act_map_cap);
+        if (bound_state_->traj_id_map.entries.size() < impl_->traj_map_cap) bound_state_->traj_id_map.rehash(impl_->traj_map_cap);
+        if (bound_state_->edge_id_map.entries.size() < impl_->edge_map_cap) bound_state_->edge_id_map.rehash(impl_->edge_map_cap);
+    }
     ContinuumArenaBindings b = ContinuumArenaBindings::from_state(*bound_state_);
     uint64_t bytes = upload_full_state(b);
     const bool host_changed = frontier_dirty_host_ ||
@@ -1567,12 +1607,15 @@ void MetalContinuumBackend::sync_device_to_host() {
     impl_->last_synced_rt = rt;
 
     ContinuumArenaBindings b = ContinuumArenaBindings::from_state(*bound_state_);
-    const uint64_t bytes = download_hot_pages(b);
+    (void)download_hot_pages(b);
     std::memcpy(bound_state_->readouts, [impl_->readouts_buf contents], sizeof(BimodalReadout) * READOUT_TABLE_CAP);
     drain_next_frontier_items(bound_state_->frontier);
     synced_frontier_snapshot_ = bound_state_->frontier;
     frontier_dirty_host_ = false;
-    bound_state_->stats.device_to_host_bytes += bytes + sizeof(BimodalReadout) * READOUT_TABLE_CAP + bound_state_->frontier.size() * sizeof(WorkItem);
+    // Keep transport-only H2D/D2H byte counters in device_stats_ only; zero in bound_state_->stats
+    // so SC19V3 hdr.accounting remains observer- and checkpoint-cadence-neutral.
+    bound_state_->stats.host_to_device_bytes = 0ULL;
+    bound_state_->stats.device_to_host_bytes = 0ULL;
 
     domain_ownership_.hot_pages = DomainOwner::HOST;
     domain_ownership_.frontier = DomainOwner::HOST;
@@ -1584,6 +1627,7 @@ void MetalContinuumBackend::sync_device_to_host() {
     domain_ownership_.frontier_ver++;
     domain_ownership_.id_maps_ver++;
     domain_ownership_.regions_mod_ver++;
+    sync_ownership_to_state();
 }
 
 std::vector<WorkBatchHeader> MetalContinuumBackend::compact_and_schedule_batches(uint32_t max_batches) {
@@ -1718,6 +1762,7 @@ void MetalContinuumBackend::commit_deltas_resident() {
     }
     domain_ownership_.hot_pages = DomainOwner::DEVICE;
     domain_ownership_.deltas = DomainOwner::DEVICE;
+    sync_ownership_to_state();
 }
 
 std::vector<MorphoProposal> MetalContinuumBackend::drain_proposals() {

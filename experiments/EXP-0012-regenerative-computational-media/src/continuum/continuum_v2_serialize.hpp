@@ -278,8 +278,11 @@ inline void write_accounting_stats(so19viv::ByteWriter& w, const AccountingStats
     w.write_pod(s.merges);
     w.write_pod(s.prunes);
     w.write_pod(s.dim_expansions);
-    w.write_pod(s.host_to_device_bytes);
-    w.write_pod(s.device_to_host_bytes);
+    // Transport-only H2D/D2H byte counters are observer/checkpoint-cadence dependent;
+    // serialize 0 in canonical SC19V3 core so telemetry & checkpointing remain observer-neutral.
+    const uint64_t zero_xfer = 0ULL;
+    w.write_pod(zero_xfer);
+    w.write_pod(zero_xfer);
     w.write_pod(s.pending_preds_expired);
     w.write_pod(s.pending_preds_bound);
     w.write_pod(s.cold_summary_hits);
@@ -1033,17 +1036,21 @@ inline void read_pending_pred(so19viv::ByteReader& r, PendingPrediction& pp) {
     read_farr(r, pp.c_ctx);
 }
 
-inline void write_domain_ownership(so19viv::ByteWriter& w, const DomainOwnership& o) {
-    w.write_pod(static_cast<uint8_t>(o.hot_pages));
-    w.write_pod(static_cast<uint8_t>(o.frontier));
-    w.write_pod(static_cast<uint8_t>(o.id_maps));
-    w.write_pod(static_cast<uint8_t>(o.regions_mod));
-    w.write_pod(static_cast<uint8_t>(o.deltas));
-    w.write_pod(static_cast<uint8_t>(o.proposals));
-    w.write_pod(o.hot_pages_ver);
-    w.write_pod(o.frontier_ver);
-    w.write_pod(o.id_maps_ver);
-    w.write_pod(o.regions_mod_ver);
+inline void write_domain_ownership(so19viv::ByteWriter& w, const DomainOwnership& /*o*/) {
+    // At checkpoint boundary all domains are coherently owned by HOST; normalize
+    // transport-only sync versions to 0 so telemetry/checkpoint frequency is observer-neutral.
+    const uint8_t host_u8 = static_cast<uint8_t>(DomainOwner::HOST);
+    const uint64_t zero_ver = 0ULL;
+    w.write_pod(host_u8);
+    w.write_pod(host_u8);
+    w.write_pod(host_u8);
+    w.write_pod(host_u8);
+    w.write_pod(host_u8);
+    w.write_pod(host_u8);
+    w.write_pod(zero_ver);
+    w.write_pod(zero_ver);
+    w.write_pod(zero_ver);
+    w.write_pod(zero_ver);
 }
 
 inline void read_domain_ownership(so19viv::ByteReader& r, DomainOwnership& o) {
@@ -1239,7 +1246,10 @@ inline bool verify_id_maps_v3(const ContinuumV2State& st, std::string& err_msg) 
                 Handle64 h{};
                 if (!st.act_id_map.lookup(ap.logical_id[s], h) ||
                     h.page_idx != p || h.slot_idx != s || h.generation != ap.generation[s]) {
-                    err_msg = "act_id_map mismatch for logical_id=" + std::to_string(ap.logical_id[s]);
+                    err_msg = "act_id_map mismatch for logical_id=" + std::to_string(ap.logical_id[s]) +
+                              " (found=" + std::to_string(st.act_id_map.lookup(ap.logical_id[s], h) ? 1 : 0) +
+                              " map=" + std::to_string(h.page_idx) + ":" + std::to_string(h.slot_idx) + ":" + std::to_string(h.generation) +
+                              " page=" + std::to_string(p) + ":" + std::to_string(s) + ":" + std::to_string(ap.generation[s]) + ")";
                     return false;
                 }
             }

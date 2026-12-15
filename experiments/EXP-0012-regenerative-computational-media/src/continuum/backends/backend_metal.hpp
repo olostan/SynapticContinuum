@@ -252,6 +252,9 @@ public:
 
 private:
     MetalStepResult flush_and_wait_const(bool readback_proposals_and_deltas, bool readback_full_stats) const;
+    void sync_ownership_to_state() noexcept {
+        if (bound_state_) bound_state_->ownership = domain_ownership_;
+    }
 
     struct Impl;
     std::unique_ptr<Impl> impl_;
