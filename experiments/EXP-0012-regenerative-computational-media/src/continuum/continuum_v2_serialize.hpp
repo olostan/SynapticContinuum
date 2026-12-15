@@ -341,6 +341,8 @@ inline void write_config_v2(so19viv::ByteWriter& w, const ContinuumConfigV2& c) 
     w.write_pod(c.quiet_consol_lr);
     w.write_pod(c.global_freeze_mask);
     w.write_pod(c.deterministic_reduction);
+    w.write_pod(c.mag_mean);
+    w.write_pod(c.mag_std);
 }
 
 inline void read_config_v2(so19viv::ByteReader& r, ContinuumConfigV2& c) {
@@ -362,6 +364,8 @@ inline void read_config_v2(so19viv::ByteReader& r, ContinuumConfigV2& c) {
     r.read_pod(c.quiet_consol_lr);
     r.read_pod(c.global_freeze_mask);
     r.read_pod(c.deterministic_reduction);
+    r.read_pod(c.mag_mean);
+    r.read_pod(c.mag_std);
 }
 
 inline void write_running_stats(so19viv::ByteWriter& w, const RunningScalarStats& rs) {
@@ -504,6 +508,15 @@ inline void write_segment_v2(so19viv::ByteWriter& w, const PhysicalSegmentV2& se
     w.write_pod(seg.inbox_energy);
     write_farr(w, seg.inbox_accum);
     w.write_pod(seg.last_active_time);
+    write_farr2(w, seg.lsh_planes);
+    for (uint32_t b = 0; b < SEG_LSH_BUCKETS; ++b) {
+        for (uint32_t k = 0; k < SEG_BUCKET_CAP; ++k) {
+            w.write_pod(seg.lsh_buckets[b][k]);
+        }
+        w.write_pod(seg.lsh_bucket_count[b]);
+    }
+    w.write_pod(seg.lsh_overflow_mask);
+    w.write_pod(seg.lsh_version);
 }
 
 inline void read_segment_v2(so19viv::ByteReader& r, PhysicalSegmentV2& seg) {
@@ -518,6 +531,18 @@ inline void read_segment_v2(so19viv::ByteReader& r, PhysicalSegmentV2& seg) {
     r.read_pod(seg.inbox_energy);
     read_farr(r, seg.inbox_accum);
     r.read_pod(seg.last_active_time);
+    read_farr2(r, seg.lsh_planes);
+    for (uint32_t b = 0; b < SEG_LSH_BUCKETS; ++b) {
+        for (uint32_t k = 0; k < SEG_BUCKET_CAP; ++k) {
+            r.read_pod(seg.lsh_buckets[b][k]);
+        }
+        r.read_pod(seg.lsh_bucket_count[b]);
+        if (seg.lsh_bucket_count[b] > SEG_BUCKET_CAP) {
+            throw std::runtime_error("SC19V3 invalid PhysicalSegmentV2 lsh_bucket_count");
+        }
+    }
+    r.read_pod(seg.lsh_overflow_mask);
+    r.read_pod(seg.lsh_version);
 }
 
 inline void write_id_map(so19viv::ByteWriter& w, const IdMapTable& t) {
@@ -632,6 +657,12 @@ inline void write_node_page(so19viv::ByteWriter& w, const NodePage& np) {
         w.write_pod(np.hit_count[s]);
         w.write_pod(np.first_hit_time[s]);
         w.write_pod(np.last_hit_time[s]);
+        for (uint32_t e = 0; e < NODE_OUT_EDGE_CAP; ++e) {
+            w.write_pod(np.out_edge_ids[s][e]);
+        }
+        w.write_pod(np.out_edge_count[s]);
+        w.write_pod(np.out_edge_head[s]);
+        w.write_pod(np.lsh_bucket[s]);
     }
 }
 
@@ -690,6 +721,15 @@ inline void read_node_page(so19viv::ByteReader& r, NodePage& np) {
         r.read_pod(np.hit_count[s]);
         r.read_pod(np.first_hit_time[s]);
         r.read_pod(np.last_hit_time[s]);
+        for (uint32_t e = 0; e < NODE_OUT_EDGE_CAP; ++e) {
+            r.read_pod(np.out_edge_ids[s][e]);
+        }
+        r.read_pod(np.out_edge_count[s]);
+        r.read_pod(np.out_edge_head[s]);
+        r.read_pod(np.lsh_bucket[s]);
+        if (np.out_edge_head[s] >= NODE_OUT_EDGE_CAP) {
+            throw std::runtime_error("SC19V3 invalid NodePage out_edge_head");
+        }
     }
 }
 
@@ -2328,9 +2368,9 @@ inline void skip_v1_driver(so19viv::ByteReader& r) {
 
 inline size_t expected_raw_v1_core_bytes() {
     static const size_t kBytes = []() {
-        so19::continuum::ContinuumState dummy{};
+        auto dummy = std::make_unique<so19::continuum::ContinuumState>();
         so19viv::ByteWriter bw;
-        so19::continuum::serialize_continuum_core(dummy, bw);
+        so19::continuum::serialize_continuum_core(*dummy, bw);
         return bw.buf.size();
     }();
     return kBytes;

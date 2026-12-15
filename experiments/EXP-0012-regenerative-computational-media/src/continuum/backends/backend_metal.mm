@@ -66,17 +66,22 @@ static_assert(sizeof(so19::continuum::v2::Handle64) == 24, "Handle64 ABI mismatc
 static_assert(sizeof(so19::continuum::v2::IdMapEntry) == 24, "IdMapEntry ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::DimGroupPage) == 12304, "DimGroupPage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::NodeRefSlot) == 32, "NodeRefSlot ABI mismatch with MSL");
-static_assert(sizeof(so19::continuum::v2::NodePage) == 162312, "NodePage ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::NodePage) == 166984, "NodePage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::ActivationPage) == 168720, "ActivationPage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::ColdSummaryPage) == 50440, "ColdSummaryPage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::TrajectoryPage) == 27208, "TrajectoryPage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::EdgePage) == 30216, "EdgePage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::PendingPrediction) == 256, "PendingPrediction ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::RegionV2) == 200, "RegionV2 ABI mismatch with MSL");
-static_assert(sizeof(so19::continuum::v2::PhysicalSegmentV2) == 224, "PhysicalSegmentV2 ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::PhysicalSegmentV2) == 1016, "PhysicalSegmentV2 ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::SegmentMessageV2) == 184, "SegmentMessageV2 ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::SlowManifoldV2) == 15184, "SlowManifoldV2 ABI mismatch with MSL");
-static_assert(sizeof(so19::continuum::v2::ContinuumConfigV2) == 72, "ContinuumConfigV2 ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::ContinuumConfigV2) == 80, "ContinuumConfigV2 ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::RegionSummaryV2) == 72, "RegionSummaryV2 ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::TrajDigestV2) == 64, "TrajDigestV2 ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::CompactSummaryV2) == 1856, "CompactSummaryV2 ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::RegionControlPatch) == 88, "RegionControlPatch ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::ControlDeltaPacket) == 448, "ControlDeltaPacket ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::WorkItem) == 104, "WorkItem ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::WorkBatchHeader) == 32, "WorkBatchHeader ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::MorphoProposal) == 320, "MorphoProposal ABI mismatch with MSL");
@@ -104,6 +109,14 @@ static_assert(offsetof(so19::continuum::v2::MorphoProposal, primary_node_id) == 
 static_assert(offsetof(so19::continuum::v2::RegionV2, freeze_mask) == 64, "RegionV2 pad0 mismatch");
 static_assert(offsetof(so19::continuum::v2::SegmentMessageV2, src_act_id) == 16, "SegmentMessageV2 pad mismatch");
 static_assert(offsetof(so19::continuum::v2::ContinuumConfigV2, deterministic_reduction) == 68, "ContinuumConfigV2 offset mismatch");
+static_assert(offsetof(so19::continuum::v2::ContinuumConfigV2, mag_mean) == 72, "ContinuumConfigV2 mag_mean offset mismatch");
+static_assert(offsetof(so19::continuum::v2::PhysicalSegmentV2, lsh_planes) == 224, "PhysicalSegmentV2 lsh_planes offset mismatch");
+static_assert(offsetof(so19::continuum::v2::PhysicalSegmentV2, lsh_buckets) == 480, "PhysicalSegmentV2 lsh_buckets offset mismatch");
+static_assert(offsetof(so19::continuum::v2::NodePage, out_edge_ids) == 162312, "NodePage out_edge_ids offset mismatch");
+static_assert(offsetof(so19::continuum::v2::NodePage, lsh_bucket) == 166920, "NodePage lsh_bucket offset mismatch");
+static_assert(offsetof(so19::continuum::v2::CompactSummaryV2, regions) == 256, "CompactSummaryV2 regions offset mismatch");
+static_assert(offsetof(so19::continuum::v2::CompactSummaryV2, top_trajs) == 832, "CompactSummaryV2 top_trajs offset mismatch");
+static_assert(offsetof(so19::continuum::v2::ControlDeltaPacket, region_patches) == 96, "ControlDeltaPacket region_patches offset mismatch");
 
 #if defined(__APPLE__) && defined(SC_ENABLE_METAL)
 #import <Foundation/Foundation.h>
@@ -128,6 +141,9 @@ constexpr uint32_t kMaxToKResolve = 6u;
 constexpr uint32_t kMaxBatchDimGroups = 8u;
 constexpr uint32_t kMaxStagePhases = 4u;
 constexpr uint32_t kMaxBatchSlots = kMaxStagePhases * OP_COUNT * kMaxBatchDimGroups;
+constexpr uint32_t kSlotMorphoLocal = kMaxBatchSlots;
+constexpr uint32_t kSlotQuietConsol = kMaxBatchSlots + 1u;
+constexpr uint32_t kTotalIndirectSlots = kMaxBatchSlots + 2u;
 
 struct MetalDispatchParamsHost {
     WorkBatchHeader batch_header{};
@@ -151,6 +167,10 @@ struct MetalDispatchParamsHost {
     uint32_t max_pending_preds = 0;
     uint32_t max_act_pages = 0;
     uint32_t max_traj_pages = 0;
+    uint32_t max_node_pages = 0;
+    uint32_t max_edge_pages = 0;
+    uint32_t max_dim_group_pages = 0;
+    uint32_t max_cold_pages = 0;
     uint32_t max_weak_forks_per_traj = 0;
     uint32_t max_horizon_cap = 0;
     uint32_t rare_quota_per_batch = 16;
@@ -158,6 +178,9 @@ struct MetalDispatchParamsHost {
     uint32_t max_batches_per_wave = 0;
     uint32_t geom_version = 1;
     uint32_t law_version = 1;
+    uint32_t active_region_count = 4;
+    uint32_t active_segment_count = 8;
+    uint32_t auto_quiet_enable = 0;
 };
 
 struct GeomResolveScratchHost {
@@ -188,11 +211,21 @@ struct MetalRuntimeStateHost {
     uint32_t next_device_logical_id_hi = 0u;
     uint32_t act_page_count = 0;
     uint32_t traj_page_count = 0;
+    uint32_t node_page_count = 0;
+    uint32_t edge_page_count = 0;
+    uint32_t dim_group_page_count = 0;
+    uint32_t cold_page_count = 0;
+    uint32_t geom_version = 1;
+    uint32_t host_overflow_count = 0;
+    uint32_t quiet_cursor = 0;
     uint32_t act_alloc_cursor = 0;
     uint32_t traj_alloc_cursor = 0;
     uint32_t min_next_ready_time_lo = 0;
     uint32_t min_next_ready_time_hi = 0;
     uint32_t min_enqueued_dt_us = INVALID_U32;
+    uint32_t law_version = 1;
+    uint32_t act_page_alloc_lock = 0;
+    uint32_t traj_page_alloc_lock = 0;
     uint32_t _pad0 = 0;
 
     uint32_t stat_ops_executed = 0;
@@ -204,6 +237,7 @@ struct MetalRuntimeStateHost {
     uint32_t stat_seg_msgs_delivered = 0;
     uint32_t stat_seg_msgs_dropped = 0;
     uint32_t stat_morpho_emitted = 0;
+    uint32_t stat_morpho_committed = 0;
     uint32_t stat_morpho_dropped = 0;
     uint32_t stat_weak_forks_spawned = 0;
     uint32_t stat_weak_forks_promoted = 0;
@@ -216,6 +250,11 @@ struct MetalRuntimeStateHost {
     uint32_t stat_pending_preds_bound = 0;
     uint32_t stat_cold_summary_hits = 0;
     uint32_t stat_convergence_events = 0;
+    uint32_t stat_hot_acts_reclaimed = 0;
+    uint32_t stat_cold_summaries_written = 0;
+    uint32_t stat_splits = 0;
+    uint32_t stat_prunes = 0;
+    uint32_t stat_dim_expansions = 0;
 };
 
 inline uint64_t double_to_bits(double v) {
@@ -300,6 +339,10 @@ struct MetalContinuumBackend::Impl {
     id<MTLComputePipelineState> pso_plasticity = nil;
     id<MTLComputePipelineState> pso_commit_deltas = nil;
     id<MTLComputePipelineState> pso_ingest_sensory = nil;
+    id<MTLComputePipelineState> pso_commit_morpho_local = nil;
+    id<MTLComputePipelineState> pso_quiet_consolidate = nil;
+    id<MTLComputePipelineState> pso_build_compact_summary = nil;
+    id<MTLComputePipelineState> pso_apply_control_delta = nil;
 
     // Shared ingress/egress/control buffers
     id<MTLBuffer> cfg_buf = nil;
@@ -316,6 +359,8 @@ struct MetalContinuumBackend::Impl {
     id<MTLBuffer> slow_manifold_buf = nil;
     id<MTLBuffer> readouts_buf = nil;
     id<MTLBuffer> ingress_result_buf = nil;
+    id<MTLBuffer> compact_summary_buf = nil;
+    id<MTLBuffer> control_delta_buf = nil;
     id<MTLBuffer> staging_buf = nil;
     size_t        staging_cap_bytes = 0;
 
@@ -456,6 +501,8 @@ struct MetalContinuumBackend::Impl {
         [enc setBuffer:slow_manifold_buf   offset:0 atIndex:24];
         [enc setBuffer:readouts_buf        offset:0 atIndex:26];
         [enc setBuffer:ingress_result_buf  offset:0 atIndex:27];
+        [enc setBuffer:compact_summary_buf offset:0 atIndex:28];
+        [enc setBuffer:control_delta_buf   offset:0 atIndex:29];
     }
 
     void accumulate_rt_stats(const MetalRuntimeStateHost& rt,
@@ -491,6 +538,9 @@ struct MetalContinuumBackend::Impl {
         add_delta(dev_stats.morpho_proposals_emitted,
                   host_stats ? &host_stats->morpho_proposals_emitted : nullptr,
                   rt.stat_morpho_emitted, last_synced_rt.stat_morpho_emitted);
+        add_delta(dev_stats.morpho_proposals_committed,
+                  host_stats ? &host_stats->morpho_proposals_committed : nullptr,
+                  rt.stat_morpho_committed, last_synced_rt.stat_morpho_committed);
         add_delta(dev_stats.morpho_proposals_dropped,
                   host_stats ? &host_stats->morpho_proposals_dropped : nullptr,
                   rt.stat_morpho_dropped, last_synced_rt.stat_morpho_dropped);
@@ -527,6 +577,21 @@ struct MetalContinuumBackend::Impl {
         add_delta(dev_stats.convergence_events,
                   host_stats ? &host_stats->convergence_events : nullptr,
                   rt.stat_convergence_events, last_synced_rt.stat_convergence_events);
+        add_delta(dev_stats.hot_acts_reclaimed,
+                  host_stats ? &host_stats->hot_acts_reclaimed : nullptr,
+                  rt.stat_hot_acts_reclaimed, last_synced_rt.stat_hot_acts_reclaimed);
+        add_delta(dev_stats.cold_summaries_written,
+                  host_stats ? &host_stats->cold_summaries_written : nullptr,
+                  rt.stat_cold_summaries_written, last_synced_rt.stat_cold_summaries_written);
+        add_delta(dev_stats.splits,
+                  host_stats ? &host_stats->splits : nullptr,
+                  rt.stat_splits, last_synced_rt.stat_splits);
+        add_delta(dev_stats.prunes,
+                  host_stats ? &host_stats->prunes : nullptr,
+                  rt.stat_prunes, last_synced_rt.stat_prunes);
+        add_delta(dev_stats.dim_expansions,
+                  host_stats ? &host_stats->dim_expansions : nullptr,
+                  rt.stat_dim_expansions, last_synced_rt.stat_dim_expansions);
     }
 
     void release_all() {
@@ -545,6 +610,10 @@ struct MetalContinuumBackend::Impl {
         SC_MTL_RELEASE(pso_plasticity);
         SC_MTL_RELEASE(pso_commit_deltas);
         SC_MTL_RELEASE(pso_ingest_sensory);
+        SC_MTL_RELEASE(pso_commit_morpho_local);
+        SC_MTL_RELEASE(pso_quiet_consolidate);
+        SC_MTL_RELEASE(pso_build_compact_summary);
+        SC_MTL_RELEASE(pso_apply_control_delta);
         SC_MTL_RELEASE(cfg_buf);
         SC_MTL_RELEASE(rt_state_buf);
         SC_MTL_RELEASE(regions_buf);
@@ -559,6 +628,8 @@ struct MetalContinuumBackend::Impl {
         SC_MTL_RELEASE(slow_manifold_buf);
         SC_MTL_RELEASE(readouts_buf);
         SC_MTL_RELEASE(ingress_result_buf);
+        SC_MTL_RELEASE(compact_summary_buf);
+        SC_MTL_RELEASE(control_delta_buf);
         SC_MTL_RELEASE(staging_buf);
         SC_MTL_RELEASE(node_pages_buf);
         SC_MTL_RELEASE(act_pages_buf);
@@ -623,7 +694,14 @@ void MetalContinuumBackend::initialize(const ResourceBudget& budget, const Conti
         const std::string msl_src = load_metal_source(cfg_);
         NSString* ns_src = [NSString stringWithUTF8String:msl_src.c_str()];
         MTLCompileOptions* opts = [[MTLCompileOptions alloc] init];
-        opts.fastMathEnabled = cfg_.enable_fast_math ? YES : NO;
+        if (@available(macOS 15.0, *)) {
+            opts.mathMode = cfg_.enable_fast_math ? MTLMathModeFast : MTLMathModeSafe;
+        } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+            opts.fastMathEnabled = cfg_.enable_fast_math ? YES : NO;
+#pragma clang diagnostic pop
+        }
         bool metal3_ok = false;
         if (@available(macOS 13.0, *)) {
             opts.languageVersion = MTLLanguageVersion3_0;
@@ -669,6 +747,10 @@ void MetalContinuumBackend::initialize(const ResourceBudget& budget, const Conti
         impl_->pso_plasticity     = make_pso("k_metal_plasticity_geom_and_propose");
         impl_->pso_commit_deltas  = make_pso("k_metal_commit_deltas");
         impl_->pso_ingest_sensory = make_pso("k_metal_ingest_sensory_event");
+        impl_->pso_commit_morpho_local   = make_pso("k_metal_commit_morpho_local");
+        impl_->pso_quiet_consolidate     = make_pso("k_metal_quiet_consolidate");
+        impl_->pso_build_compact_summary = make_pso("k_metal_build_compact_summary");
+        impl_->pso_apply_control_delta   = make_pso("k_metal_apply_control_delta");
 
         caps_.device_name = [impl_->device.name UTF8String];
         caps_.recommended_max_working_set_bytes = impl_->device.recommendedMaxWorkingSetSize;
@@ -707,11 +789,13 @@ void MetalContinuumBackend::initialize(const ResourceBudget& budget, const Conti
         impl_->morpho_buf        = impl_->alloc_buf(sizeof(MorphoProposal) * std::max(budget_.max_morpho_proposals, 64u), shared_opts);
         impl_->max_node_deltas   = std::max(budget_.max_frontier_items * 2u, 1024u);
         impl_->deltas_buf        = impl_->alloc_buf(sizeof(NodeDeltaRecord) * impl_->max_node_deltas, shared_opts);
-        impl_->indirect_args_buf = impl_->alloc_buf(sizeof(MTLDispatchThreadgroupsIndirectArguments) * kMaxBatchSlots, shared_opts);
+        impl_->indirect_args_buf = impl_->alloc_buf(sizeof(MTLDispatchThreadgroupsIndirectArguments) * kTotalIndirectSlots, shared_opts);
         impl_->pending_preds_buf  = impl_->alloc_buf(sizeof(PendingPrediction) * std::max(budget_.max_pending_preds, 64u), shared_opts);
         impl_->slow_manifold_buf  = impl_->alloc_buf(sizeof(SlowManifoldV2), shared_opts);
         impl_->readouts_buf       = impl_->alloc_buf(sizeof(BimodalReadout) * READOUT_TABLE_CAP, shared_opts);
         impl_->ingress_result_buf = impl_->alloc_buf(sizeof(IngressResult), shared_opts);
+        impl_->compact_summary_buf = impl_->alloc_buf(sizeof(CompactSummaryV2), shared_opts);
+        impl_->control_delta_buf   = impl_->alloc_buf(sizeof(ControlDeltaPacket), shared_opts);
 
         impl_->node_pages_buf      = impl_->alloc_buf(sizeof(NodePage) * std::max(budget_.max_node_pages, 1u), hot_opts);
         impl_->act_pages_buf       = impl_->alloc_buf(sizeof(ActivationPage) * std::max(budget_.max_act_pages, 1u), hot_opts);
@@ -764,8 +848,15 @@ void MetalContinuumBackend::initialize(const ResourceBudget& budget, const Conti
     impl_->live_params.max_pending_preds = std::max(budget_.max_pending_preds, 64u);
     impl_->live_params.max_act_pages = std::max(budget_.max_act_pages, 1u);
     impl_->live_params.max_traj_pages = std::max(budget_.max_traj_pages, 1u);
+    impl_->live_params.max_node_pages = std::max(budget_.max_node_pages, 1u);
+    impl_->live_params.max_edge_pages = std::max(budget_.max_edge_pages, 1u);
+    impl_->live_params.max_dim_group_pages = std::max(budget_.max_dim_group_pages, 1u);
+    impl_->live_params.max_cold_pages = std::max(budget_.max_cold_pages, 1u);
     impl_->live_params.max_weak_forks_per_traj = budget_.max_weak_forks_per_traj;
     impl_->live_params.max_horizon_cap = budget_.max_horizon_cap;
+    impl_->live_params.active_region_count = bound_state_ ? std::max(1u, std::min(bound_state_->active_region_count, MAX_REGIONS_V2)) : 4u;
+    impl_->live_params.active_segment_count = bound_state_ ? std::max(1u, std::min(bound_state_->active_segment_count, MAX_SEGMENTS_V2)) : 8u;
+    impl_->live_params.auto_quiet_enable = 0u;
 
     initialized_ = true;
 }
@@ -878,6 +969,8 @@ uint64_t MetalContinuumBackend::upload_full_state(const ContinuumArenaBindings& 
     if (bound_state_) {
         impl_->live_params.geom_version = bound_state_->geom_version;
         impl_->live_params.law_version = bound_state_->law_version;
+        impl_->live_params.active_region_count = std::max(1u, std::min(bound_state_->active_region_count, MAX_REGIONS_V2));
+        impl_->live_params.active_segment_count = std::max(1u, std::min(bound_state_->active_segment_count, MAX_SEGMENTS_V2));
         next_device_logical_id_ = (std::max(bound_state_->next_device_logical_id, next_device_logical_id_) | 1ULL);
         bound_state_->next_device_logical_id = next_device_logical_id_;
         std::memcpy([impl_->readouts_buf contents], bound_state_->readouts, sizeof(BimodalReadout) * READOUT_TABLE_CAP);
@@ -890,6 +983,19 @@ uint64_t MetalContinuumBackend::upload_full_state(const ContinuumArenaBindings& 
     std::memcpy(&rt, [impl_->rt_state_buf contents], sizeof(rt));
     rt.act_page_count = impl_->live_params.act_page_count;
     rt.traj_page_count = impl_->live_params.traj_page_count;
+    rt.node_page_count = impl_->live_params.node_page_count;
+    rt.edge_page_count = impl_->live_params.edge_page_count;
+    rt.dim_group_page_count = impl_->live_params.dim_group_page_count;
+    rt.cold_page_count = impl_->live_params.cold_page_count;
+    rt.geom_version = impl_->live_params.geom_version;
+    rt.law_version = impl_->live_params.law_version;
+    rt.act_page_alloc_lock = 0u;
+    rt.traj_page_alloc_lock = 0u;
+    rt.host_overflow_count = 0u;
+    rt.morpho_write_idx = 0u;
+    if (bound_state_) {
+        rt.quiet_cursor = static_cast<uint32_t>(bound_state_->quiet_cursor);
+    }
     rt.msg_write_idx = mcnt;
     rt.next_device_logical_id_lo = static_cast<uint32_t>(next_device_logical_id_ & 0xFFFFFFFFULL);
     rt.next_device_logical_id_hi = static_cast<uint32_t>(next_device_logical_id_ >> 32);
@@ -975,7 +1081,8 @@ void MetalContinuumBackend::begin_command_batch() {
 void MetalContinuumBackend::encode_compact_and_schedule(
     double native_time,
     uint32_t ingress_work_count,
-    uint32_t max_batches_per_wave)
+    uint32_t max_batches_per_wave,
+    bool auto_quiet_enable)
 {
     begin_command_batch();
     id<MTLComputeCommandEncoder> enc = impl_->active_compute_enc;
@@ -991,6 +1098,7 @@ void MetalContinuumBackend::encode_compact_and_schedule(
                           : std::min(ingress_work_count, budget_.max_frontier_items);
     p.simds_per_tg_dispatch = simds_per_tg;
     p.max_batches_per_wave = max_batches_per_wave;
+    p.auto_quiet_enable = auto_quiet_enable ? 1u : 0u;
     p.batch_header = WorkBatchHeader{};
 
     [enc setComputePipelineState:impl_->pso_work_compact];
@@ -1069,33 +1177,67 @@ void MetalContinuumBackend::encode_commit_deltas_pass(double native_time) {
     impl_->encoded_batches_in_cmd += 1;
 }
 
-void MetalContinuumBackend::encode_quiet_consolidation_pass(double native_time) {
+void MetalContinuumBackend::encode_commit_morpho_local_pass(double native_time, bool indirect) {
     begin_command_batch();
     id<MTLComputeCommandEncoder> enc = impl_->active_compute_enc;
-    const uint32_t simd_w = std::max<uint32_t>(static_cast<uint32_t>(impl_->pso_plasticity.threadExecutionWidth), 1u);
-    const uint32_t tg_threads = std::min<uint32_t>(256u, caps_.max_threads_per_threadgroup);
-    const uint32_t aligned_tg = std::max(simd_w, (tg_threads / simd_w) * simd_w);
 
-    [enc setComputePipelineState:impl_->pso_plasticity];
-    for (uint32_t ph = 0u; ph < kMaxStagePhases; ++ph) {
-        for (uint32_t dg = 0; dg < impl_->live_params.max_dim_groups; ++dg) {
-            const uint32_t slot = (ph * OP_COUNT + static_cast<uint32_t>(OP_QUIET_CONSOLIDATE)) * impl_->live_params.max_dim_groups + dg;
-            MetalDispatchParamsHost p = impl_->live_params;
-            p.now_time_bits = double_to_bits(native_time);
-            p.batch_header.op_type = OP_QUIET_CONSOLIDATE;
-            p.batch_header.dim_group_id = static_cast<uint16_t>(dg);
-            p.batch_header.stage_phase = ph;
-            p.batch_header.item_count = INVALID_U32;
-            p.batch_header.batch_native_time = native_time;
+    MetalDispatchParamsHost p = impl_->live_params;
+    p.now_time_bits = double_to_bits(native_time);
+    p.batch_header = WorkBatchHeader{};
 
-            [enc setBytes:&p length:sizeof(p) atIndex:0];
-            [enc dispatchThreadgroupsWithIndirectBuffer:impl_->indirect_args_buf
-                                   indirectBufferOffset:slot * sizeof(MTLDispatchThreadgroupsIndirectArguments)
-                                  threadsPerThreadgroup:MTLSizeMake(aligned_tg, 1, 1)];
-            impl_->encoded_batches_in_cmd += 1;
-        }
+    [enc setComputePipelineState:impl_->pso_commit_morpho_local];
+    [enc setBytes:&p length:sizeof(p) atIndex:0];
+    if (indirect) {
+        [enc dispatchThreadgroupsWithIndirectBuffer:impl_->indirect_args_buf
+                               indirectBufferOffset:kSlotMorphoLocal * sizeof(MTLDispatchThreadgroupsIndirectArguments)
+                              threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+    } else {
+        [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
     }
     [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    impl_->encoded_batches_in_cmd += 1;
+}
+
+void MetalContinuumBackend::encode_quiet_consolidation_pass(double native_time, bool indirect) {
+    begin_command_batch();
+    id<MTLComputeCommandEncoder> enc = impl_->active_compute_enc;
+    const uint32_t simd_w = std::max<uint32_t>(static_cast<uint32_t>(impl_->pso_quiet_consolidate.threadExecutionWidth), 32u);
+
+    MetalDispatchParamsHost p = impl_->live_params;
+    p.now_time_bits = double_to_bits(native_time);
+    p.batch_header = WorkBatchHeader{};
+    p.batch_header.op_type = OP_QUIET_CONSOLIDATE;
+    p.batch_header.batch_native_time = native_time;
+
+    [enc setComputePipelineState:impl_->pso_quiet_consolidate];
+    [enc setBytes:&p length:sizeof(p) atIndex:0];
+    if (indirect) {
+        [enc dispatchThreadgroupsWithIndirectBuffer:impl_->indirect_args_buf
+                               indirectBufferOffset:kSlotQuietConsol * sizeof(MTLDispatchThreadgroupsIndirectArguments)
+                              threadsPerThreadgroup:MTLSizeMake(simd_w, 1, 1)];
+    } else {
+        [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(simd_w, 1, 1)];
+    }
+    [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    impl_->encoded_batches_in_cmd += 1;
+}
+
+void MetalContinuumBackend::encode_build_compact_summary_pass(double native_time) {
+    begin_command_batch();
+    id<MTLComputeCommandEncoder> enc = impl_->active_compute_enc;
+
+    MetalDispatchParamsHost p = impl_->live_params;
+    p.now_time_bits = double_to_bits(native_time);
+    p.batch_header = WorkBatchHeader{};
+
+    [enc setComputePipelineState:impl_->pso_build_compact_summary];
+    [enc setBytes:&p length:sizeof(p) atIndex:0];
+    [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+    [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    impl_->encoded_batches_in_cmd += 1;
 }
 
 uint32_t MetalContinuumBackend::execute_resident_chain(
@@ -1123,8 +1265,8 @@ MetalStepResult MetalContinuumBackend::execute_resident_chain(
     if (bound_state_) {
         active_cfg_ = bound_state_->cfg;
         std::memcpy([impl_->cfg_buf contents], &active_cfg_, sizeof(ContinuumConfigV2));
-        impl_->live_params.geom_version = bound_state_->geom_version;
-        impl_->live_params.law_version = bound_state_->law_version;
+        impl_->live_params.geom_version = std::max(impl_->live_params.geom_version, bound_state_->geom_version);
+        impl_->live_params.law_version = std::max(impl_->live_params.law_version, bound_state_->law_version);
     }
     const double t_exec = (native_time >= 0.0)
                               ? native_time
@@ -1415,12 +1557,18 @@ MetalStepResult MetalContinuumBackend::flush_and_wait_const(
 
     impl_->live_params.act_page_count = std::min(rt.act_page_count, budget_.max_act_pages);
     impl_->live_params.traj_page_count = std::min(rt.traj_page_count, budget_.max_traj_pages);
+    impl_->live_params.node_page_count = std::min(std::max(impl_->live_params.node_page_count, rt.node_page_count), budget_.max_node_pages);
+    impl_->live_params.edge_page_count = std::min(std::max(impl_->live_params.edge_page_count, rt.edge_page_count), budget_.max_edge_pages);
+    impl_->live_params.dim_group_page_count = std::min(std::max(impl_->live_params.dim_group_page_count, rt.dim_group_page_count), budget_.max_dim_group_pages);
+    impl_->live_params.cold_page_count = std::min(std::max(impl_->live_params.cold_page_count, rt.cold_page_count), budget_.max_cold_pages);
+    impl_->live_params.geom_version = std::max(impl_->live_params.geom_version, rt.geom_version);
+    impl_->live_params.law_version = std::max(impl_->live_params.law_version, rt.law_version);
     next_device_logical_id_ = (static_cast<uint64_t>(rt.next_device_logical_id_hi) << 32) |
                               static_cast<uint64_t>(rt.next_device_logical_id_lo);
 
     res.batches_executed = impl_->encoded_batches_in_cmd;
     res.items_executed = rt.ready_work_total;
-    res.morpho_proposals_ready = std::min(rt.morpho_write_idx, budget_.max_morpho_proposals);
+    res.morpho_proposals_ready = std::min(rt.host_overflow_count, budget_.max_morpho_proposals);
     res.node_deltas_ready = std::min(rt.delta_write_idx, impl_->max_node_deltas);
     res.next_frontier_count = std::min(rt.next_frontier_count, budget_.max_frontier_items);
 
@@ -1450,6 +1598,10 @@ uint64_t MetalContinuumBackend::download_hot_pages(ContinuumArenaBindings& host_
     std::memcpy(&rt, [impl_->rt_state_buf contents], sizeof(rt));
     impl_->live_params.act_page_count = std::min(rt.act_page_count, budget_.max_act_pages);
     impl_->live_params.traj_page_count = std::min(rt.traj_page_count, budget_.max_traj_pages);
+    impl_->live_params.node_page_count = std::min(std::max(impl_->live_params.node_page_count, rt.node_page_count), budget_.max_node_pages);
+    impl_->live_params.edge_page_count = std::min(std::max(impl_->live_params.edge_page_count, rt.edge_page_count), budget_.max_edge_pages);
+    impl_->live_params.dim_group_page_count = std::min(std::max(impl_->live_params.dim_group_page_count, rt.dim_group_page_count), budget_.max_dim_group_pages);
+    impl_->live_params.cold_page_count = std::min(std::max(impl_->live_params.cold_page_count, rt.cold_page_count), budget_.max_cold_pages);
 
     auto download_vec = [&](auto* vec_ptr, id<MTLBuffer> src, uint32_t cnt) {
         if (!vec_ptr || cnt == 0) return;
@@ -1459,11 +1611,53 @@ uint64_t MetalContinuumBackend::download_hot_pages(ContinuumArenaBindings& host_
     };
 
     download_vec(host_arena.node_pages, impl_->node_pages_buf, impl_->live_params.node_page_count);
+    if (host_arena.node_pages) {
+        for (auto& np : *host_arena.node_pages) {
+            uint32_t exact_active = 0u;
+            for (uint32_t s = 0u; s < NODE_PAGE_CAP; ++s) {
+                if (np.logical_id[s] != 0ULL && np.status[s] != 0u) exact_active++;
+            }
+            np.active_count = exact_active;
+        }
+    }
     download_vec(host_arena.act_pages, impl_->act_pages_buf, impl_->live_params.act_page_count);
+    // Recompute exact ActivationPage::used_count from logical_id[s] != 0 so it NEVER exceeds ACT_PAGE_CAP!
+    if (host_arena.act_pages) {
+        for (auto& ap : *host_arena.act_pages) {
+            uint32_t exact_used = 0u;
+            for (uint32_t s = 0u; s < ACT_PAGE_CAP; ++s) {
+                if (ap.logical_id[s] != 0ULL) exact_used++;
+            }
+            ap.used_count = exact_used;
+        }
+    }
     download_vec(host_arena.traj_pages, impl_->traj_pages_buf, impl_->live_params.traj_page_count);
+    // Recompute exact TrajectoryPage::active_count so recycled EXPIRED slots never exceed TRAJ_PAGE_CAP!
+    if (host_arena.traj_pages) {
+        for (auto& tp : *host_arena.traj_pages) {
+            uint32_t exact_active = 0u;
+            for (uint32_t s = 0u; s < TRAJ_PAGE_CAP; ++s) {
+                if (tp.logical_id[s] != 0ULL && tp.status[s] != 0u) exact_active++;
+            }
+            tp.active_count = exact_active;
+        }
+    }
     download_vec(host_arena.edge_pages, impl_->edge_pages_buf, impl_->live_params.edge_page_count);
+    if (host_arena.edge_pages) {
+        for (auto& ep : *host_arena.edge_pages) {
+            uint32_t exact_active = 0u;
+            for (uint32_t s = 0u; s < EDGE_PAGE_CAP; ++s) {
+                if (ep.active[s] != 0u) exact_active++;
+            }
+            ep.active_count = exact_active;
+        }
+    }
     download_vec(host_arena.dim_group_pages, impl_->dim_group_pages_buf, impl_->live_params.dim_group_page_count);
     download_vec(host_arena.cold_pages, impl_->cold_pages_buf, impl_->live_params.cold_page_count);
+    if (host_arena.slow_manifold) {
+        std::memcpy(host_arena.slow_manifold, [impl_->slow_manifold_buf contents], sizeof(SlowManifoldV2));
+        bytes += sizeof(SlowManifoldV2);
+    }
 
     auto download_map = [&](IdMapTable* tbl, id<MTLBuffer> src, uint32_t mask) {
         if (!tbl || mask == 0u) return;
@@ -1519,10 +1713,11 @@ void MetalContinuumBackend::drain_morpho_proposals(std::vector<MorphoProposal>& 
     if (!initialized_) return;
     MetalRuntimeStateHost rt{};
     std::memcpy(&rt, [impl_->rt_state_buf contents], sizeof(rt));
-    const uint32_t n = std::min(rt.morpho_write_idx, budget_.max_morpho_proposals);
+    const uint32_t n = std::min(rt.host_overflow_count, budget_.max_morpho_proposals);
     if (n == 0) return;
     out_proposals.resize(n);
     std::memcpy(out_proposals.data(), [impl_->morpho_buf contents], n * sizeof(MorphoProposal));
+    device_stats_.device_to_host_bytes += n * sizeof(MorphoProposal);
 }
 
 void MetalContinuumBackend::drain_node_deltas(std::vector<NodeDeltaRecord>& out_deltas) {
@@ -1603,6 +1798,9 @@ void MetalContinuumBackend::sync_device_to_host() {
                             static_cast<uint64_t>(rt.next_device_logical_id_lo);
     next_device_logical_id_ = (std::max(bound_state_->next_device_logical_id, dev_id) | 1ULL);
     bound_state_->next_device_logical_id = next_device_logical_id_;
+    bound_state_->geom_version = std::max(bound_state_->geom_version, rt.geom_version);
+    bound_state_->law_version = std::max(bound_state_->law_version, rt.law_version);
+    bound_state_->quiet_cursor = std::max<uint64_t>(bound_state_->quiet_cursor, rt.quiet_cursor);
     impl_->accumulate_rt_stats(rt, device_stats_, &bound_state_->stats);
     impl_->last_synced_rt = rt;
 
@@ -1711,6 +1909,9 @@ void MetalContinuumBackend::execute_batch(const WorkBatchHeader& batch) {
         case OP_WEAK_FORK_EVAL:        pso = impl_->pso_weak_fork;     break;
         case OP_RETRO_CAUSAL_TRAVERSE: pso = impl_->pso_retro_causal;  break;
         case OP_PLASTICITY_GEOM_UPD:   pso = impl_->pso_plasticity;    break;
+        case OP_QUIET_CONSOLIDATE:
+            encode_quiet_consolidation_pass(batch.batch_native_time, /*indirect=*/false);
+            return;
         default:
             throw std::runtime_error("MetalContinuumBackend::execute_batch: unsupported OpTypeV2 (zero silent fallback)");
     }
@@ -1777,16 +1978,175 @@ std::vector<MorphoProposal> MetalContinuumBackend::drain_proposals() {
     }
     std::vector<MorphoProposal> out;
     drain_morpho_proposals(out);
-    if (initialized_ && impl_->rt_state_buf != nil) {
+    if (!out.empty() && initialized_ && impl_->rt_state_buf != nil) {
         MetalRuntimeStateHost rt{};
         std::memcpy(&rt, [impl_->rt_state_buf contents], sizeof(rt));
-        rt.morpho_write_idx = 0;
+        rt.host_overflow_count = 0u;
+        rt.morpho_write_idx = 0u;
         std::memcpy([impl_->rt_state_buf contents], &rt, sizeof(rt));
     }
     if (bound_state_) {
         bound_state_->morpho_proposals.clear();
     }
     return out;
+}
+
+uint32_t MetalContinuumBackend::commit_morpho_local_resident() {
+    if (!initialized_) return 0u;
+    const double t_exec = bound_state_
+                              ? bound_state_->native_time
+                              : bits_to_double(impl_->live_params.now_time_bits);
+    encode_commit_morpho_local_pass(t_exec, /*indirect=*/false);
+    const MetalStepResult res = flush_and_wait(/*readback_proposals_and_deltas=*/false, /*readback_full_stats=*/true);
+    if (bound_state_) {
+        bound_state_->stats.device_to_host_bytes += res.device_to_host_bytes_delta;
+    }
+    MetalRuntimeStateHost rt{};
+    std::memcpy(&rt, [impl_->rt_state_buf contents], sizeof(rt));
+    return std::min(rt.host_overflow_count, budget_.max_morpho_proposals);
+}
+
+uint32_t MetalContinuumBackend::execute_resident_quantum(
+    uint32_t max_waves,
+    bool auto_quiet,
+    CompactSummaryV2* out_summary)
+{
+    if (!initialized_) {
+        throw std::runtime_error("MetalContinuumBackend::execute_resident_quantum called before initialize()");
+    }
+    if (max_waves == 0u) return 0u;
+
+    double t_exec = bound_state_
+                        ? bound_state_->native_time
+                        : bits_to_double(impl_->live_params.now_time_bits);
+
+    if (impl_->active_cmd_buf != nil) {
+        const MetalStepResult pre = flush_and_wait(/*readback_proposals_and_deltas=*/false, /*readback_full_stats=*/true);
+        if (bound_state_) {
+            bound_state_->stats.device_to_host_bytes += pre.device_to_host_bytes_delta;
+        }
+    }
+
+    auto run_waves = [&](double t_cur, bool include_summary, bool force_quiet) -> uint32_t {
+        MetalRuntimeStateHost rt_before{};
+        std::memcpy(&rt_before, [impl_->rt_state_buf contents], sizeof(rt_before));
+        const uint32_t ops_before = rt_before.stat_ops_executed;
+
+        begin_command_batch();
+        if (force_quiet) {
+            encode_quiet_consolidation_pass(t_cur, /*indirect=*/false);
+            encode_commit_morpho_local_pass(t_cur, /*indirect=*/false);
+        } else {
+            for (uint32_t wave = 0u; wave < max_waves; ++wave) {
+                const uint32_t in_cnt = (wave == 0u) ? impl_->live_params.in_work_count : INVALID_U32;
+                encode_compact_and_schedule(t_cur, in_cnt, 16u, auto_quiet);
+                encode_native_step_sequence(t_cur, /*include_retro_pass=*/true, /*include_plasticity_pass=*/true);
+                encode_commit_deltas_pass(t_cur);
+                encode_quiet_consolidation_pass(t_cur, /*indirect=*/true);
+                encode_commit_morpho_local_pass(t_cur, /*indirect=*/true);
+            }
+        }
+        if (include_summary) {
+            encode_build_compact_summary_pass(t_cur);
+        }
+
+        const MetalStepResult res = flush_and_wait(/*readback_proposals_and_deltas=*/false, /*readback_full_stats=*/true);
+        if (bound_state_) {
+            bound_state_->stats.device_to_host_bytes += res.device_to_host_bytes_delta;
+        }
+        MetalRuntimeStateHost rt_after{};
+        std::memcpy(&rt_after, [impl_->rt_state_buf contents], sizeof(rt_after));
+        const uint32_t ops_after = rt_after.stat_ops_executed;
+        return (ops_after >= ops_before) ? (ops_after - ops_before) : ops_after;
+    };
+
+    uint32_t executed = run_waves(t_exec, /*include_summary=*/(out_summary != nullptr), /*force_quiet=*/false);
+    if (executed == 0u) {
+        double nxt = 0.0;
+        if (query_next_ready_time(nxt) && nxt > t_exec) {
+            t_exec = nxt;
+            if (bound_state_) bound_state_->native_time = t_exec;
+            executed = run_waves(t_exec, /*include_summary=*/(out_summary != nullptr), /*force_quiet=*/false);
+        } else if (auto_quiet) {
+            t_exec += 1.0;
+            if (bound_state_) bound_state_->native_time = t_exec;
+            executed = run_waves(t_exec, /*include_summary=*/(out_summary != nullptr), /*force_quiet=*/true);
+        }
+    }
+
+    if (out_summary != nullptr) {
+        std::memcpy(out_summary, [impl_->compact_summary_buf contents], sizeof(CompactSummaryV2));
+        device_stats_.device_to_host_bytes += sizeof(CompactSummaryV2);
+        if (bound_state_) {
+            bound_state_->stats.device_to_host_bytes += sizeof(CompactSummaryV2);
+        }
+    }
+
+    domain_ownership_.hot_pages = DomainOwner::DEVICE;
+    domain_ownership_.frontier = DomainOwner::DEVICE;
+    domain_ownership_.id_maps = DomainOwner::DEVICE;
+    domain_ownership_.regions_mod = DomainOwner::DEVICE;
+    domain_ownership_.deltas = DomainOwner::DEVICE;
+    domain_ownership_.proposals = DomainOwner::DEVICE;
+    sync_ownership_to_state();
+    return executed;
+}
+
+bool MetalContinuumBackend::query_compact_summary(CompactSummaryV2& out_summary) const {
+    if (!initialized_ || !impl_ || impl_->compact_summary_buf == nil) return false;
+    const double t_exec = bound_state_
+                              ? bound_state_->native_time
+                              : bits_to_double(impl_->live_params.now_time_bits);
+    if (impl_->active_cmd_buf != nil) {
+        const MetalStepResult pre = flush_and_wait_const(/*readback_proposals_and_deltas=*/false, /*readback_full_stats=*/true);
+        if (bound_state_) {
+            bound_state_->stats.device_to_host_bytes += pre.device_to_host_bytes_delta;
+        }
+    }
+    const_cast<MetalContinuumBackend*>(this)->encode_build_compact_summary_pass(t_exec);
+    const MetalStepResult res = flush_and_wait_const(/*readback_proposals_and_deltas=*/false, /*readback_full_stats=*/false);
+    std::memcpy(&out_summary, [impl_->compact_summary_buf contents], sizeof(CompactSummaryV2));
+    device_stats_.device_to_host_bytes += sizeof(CompactSummaryV2);
+    if (bound_state_) {
+        bound_state_->stats.device_to_host_bytes += res.device_to_host_bytes_delta + sizeof(CompactSummaryV2);
+    }
+    return true;
+}
+
+void MetalContinuumBackend::apply_control_delta(const ControlDeltaPacket& delta) {
+    if (!initialized_ || !impl_ || impl_->control_delta_buf == nil) return;
+    if (impl_->active_cmd_buf != nil) {
+        const MetalStepResult pre = flush_and_wait(/*readback_proposals_and_deltas=*/false, /*readback_full_stats=*/true);
+        if (bound_state_) {
+            bound_state_->stats.device_to_host_bytes += pre.device_to_host_bytes_delta;
+        }
+    }
+    if (delta.native_time_override >= 0.0) {
+        const double cur_t = bits_to_double(impl_->live_params.now_time_bits);
+        if (delta.native_time_override > cur_t) {
+            impl_->live_params.now_time_bits = double_to_bits(delta.native_time_override);
+        }
+    }
+    std::memcpy([impl_->control_delta_buf contents], &delta, sizeof(ControlDeltaPacket));
+    device_stats_.host_to_device_bytes += sizeof(ControlDeltaPacket);
+    if (bound_state_) {
+        bound_state_->stats.host_to_device_bytes += sizeof(ControlDeltaPacket);
+        active_cfg_ = bound_state_->cfg;
+    }
+
+    begin_command_batch();
+    id<MTLComputeCommandEncoder> enc = impl_->active_compute_enc;
+    [enc setComputePipelineState:impl_->pso_apply_control_delta];
+    [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+    [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    impl_->encoded_batches_in_cmd += 1;
+
+    const MetalStepResult res = flush_and_wait(/*readback_proposals_and_deltas=*/false, /*readback_full_stats=*/false);
+    if (bound_state_) {
+        bound_state_->stats.device_to_host_bytes += res.device_to_host_bytes_delta;
+        bound_state_->law_version = std::max(bound_state_->law_version, impl_->live_params.law_version);
+    }
 }
 
 #else // !(defined(__APPLE__) && defined(SC_ENABLE_METAL))
@@ -1830,6 +2190,18 @@ void MetalContinuumBackend::commit_deltas_resident() {
 std::vector<MorphoProposal> MetalContinuumBackend::drain_proposals() {
     throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
 }
+uint32_t MetalContinuumBackend::execute_resident_quantum(uint32_t, bool, CompactSummaryV2*) {
+    throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
+}
+bool MetalContinuumBackend::query_compact_summary(CompactSummaryV2&) const {
+    throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
+}
+void MetalContinuumBackend::apply_control_delta(const ControlDeltaPacket&) {
+    throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
+}
+uint32_t MetalContinuumBackend::commit_morpho_local_resident() {
+    throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
+}
 
 void MetalContinuumBackend::initialize(const ResourceBudget&, const ContinuumConfigV2&) {
     throw std::runtime_error("MetalContinuumBackend unavailable: compiled without SC_ENABLE_METAL on Apple Silicon (no silent CPU fallback)");
@@ -1850,7 +2222,7 @@ void MetalContinuumBackend::begin_command_batch() {
     throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
 }
 
-void MetalContinuumBackend::encode_compact_and_schedule(double, uint32_t, uint32_t) {
+void MetalContinuumBackend::encode_compact_and_schedule(double, uint32_t, uint32_t, bool) {
     throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
 }
 
@@ -1862,7 +2234,15 @@ void MetalContinuumBackend::encode_commit_deltas_pass(double) {
     throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
 }
 
-void MetalContinuumBackend::encode_quiet_consolidation_pass(double) {
+void MetalContinuumBackend::encode_commit_morpho_local_pass(double, bool) {
+    throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
+}
+
+void MetalContinuumBackend::encode_quiet_consolidation_pass(double, bool) {
+    throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
+}
+
+void MetalContinuumBackend::encode_build_compact_summary_pass(double) {
     throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
 }
 

@@ -187,6 +187,10 @@ public:
     void commit_deltas() override;
     void commit_deltas_resident() override;
     std::vector<MorphoProposal> drain_proposals() override;
+    uint32_t execute_resident_quantum(uint32_t max_waves, bool auto_quiet, CompactSummaryV2* out_summary = nullptr) override;
+    bool query_compact_summary(CompactSummaryV2& out_summary) const override;
+    void apply_control_delta(const ControlDeltaPacket& delta) override;
+    uint32_t commit_morpho_local_resident() override;
 
     // ------------------------------------------------------------------------
     // Metal-specific lifecycle, multi-step single-command-buffer & boundary API
@@ -214,10 +218,12 @@ public:
     // into ONE MTLCommandBuffer using memoryBarrierWithScope:MTLBarrierScopeBuffers
     // between dependent passes, WITHOUT waiting on host until flush_and_wait()!
     void begin_command_batch();
-    void encode_compact_and_schedule(double native_time, uint32_t ingress_work_count, uint32_t max_batches_per_wave = 0);
+    void encode_compact_and_schedule(double native_time, uint32_t ingress_work_count, uint32_t max_batches_per_wave = 0, bool auto_quiet_enable = false);
     void encode_native_step_sequence(double native_time, bool include_retro_pass, bool include_plasticity_pass);
     void encode_commit_deltas_pass(double native_time);
-    void encode_quiet_consolidation_pass(double native_time);
+    void encode_commit_morpho_local_pass(double native_time, bool indirect = true);
+    void encode_quiet_consolidation_pass(double native_time, bool indirect = true);
+    void encode_build_compact_summary_pass(double native_time);
 
     // Coherent Multi-Wave Device-Resident Chain (ZERO per-wave full-state H2D upload!)
     MetalStepResult execute_resident_chain(

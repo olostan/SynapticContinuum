@@ -176,3 +176,36 @@ Following PI Reviews 1–4, the `ContinuumCore` architecture was upgraded and un
    - **x299 RTX 3080 Ti (`det=0`):** `1.92 -> 6.63 -> 27.63 -> 54.52 ms/tick`; **RTX 3060 (`det=0`):** `2.03 -> 7.02 -> 31.02 -> 60.25 ms/tick` (within 10% of 3080 Ti, proving PCIe full-arena sync saturation rather than SM compute saturation).
    - **Deterministic vs Parallel (`det=1` vs `det=0`):** `det=0` preserves all causal invariants (`finite_ok`, `0` drops, immutable `m_snap`, `100%` pred/ground) and accelerates Metal `1.44x` on `small` (`7.83` vs `11.27 ms/t`) and `1.23x` on `medium` (`13.20` vs `16.27 ms/t`).
    - **Actionable SO-20 Architectural Lever:** Coalesced / dirty-page incremental morpho commits (eliminating per-tick full-arena H2D/D2H syncs) + higher-occupancy multi-trajectory batches will shift the CPU→GPU crossover from ~16k–32k nodes down to ~1k–2k nodes.
+
+## 8. Final Foundation Phase: Native Device-Resident Rewrite & ~10-Minute Integrated Stress Probes (`D021`–`D022`, `results/so19_foundation_stress_probes.json`)
+
+> **Evidence Scope:** Exploratory foundation stress probes on scratch individuals under [PR #86 Amendment `7742123946`](https://github.com/olostan/SynapticContinuum/pull/86#issuecomment-7742123946) — **not** a new sealed scientific qualification. All frozen SO-18 sources and sealed SO-19 (`3d9436a`/`4d74e5e`) artifacts remain untouched.
+
+1. **Five Native Device-Resident Architectural Upgrades (CPU, CUDA & Metal):**
+   - **$O(1)$ Spatial & Graph Locality:** Bounded per-node outgoing-edge cache (`out_edge_ids[64][8]`), per-segment 4-bit learned-geometry LSH (`lsh_planes`, `lsh_buckets[16][8]`), canonical `sc_canon_salience_zscore`, and `IdMapTable::insert` tombstone compaction (`tomb_probes > 32`, fixing the Wave-1 CPU `gen=119,465` saturation failure).
+   - **Device-Resident Local Morphogenesis (`NATIVE_DEVICE`):** `k_cuda_commit_morpho_local` and `k_metal_commit_morpho_local` commit `SPROUT`, `EDGE`, `PRUNE`, `PIN`, `SPLIT`, and `EXPAND_DIM` directly on GPU with race-free `IdMapTable` and page-allocation locks (host fallback only on page growth / `MERGE`).
+   - **Device-Resident Quiet Consolidation (`NATIVE_DEVICE`):** 256-thread parallel `k_cuda_quiet_consolidate` and `k_metal_quiet_consolidate` execute `SlowManifoldV2` updates & archival directly on GPU.
+   - **Compact Telemetry & Live Control Deltas:** `CompactSummaryV2` (`1,856 B`, `query_compact_summary`) and `ControlDeltaPacket` (`448 B`, `apply_control_delta` incrementing `law_version` and syncing `law_logits` on-device) eliminate per-observation full-arena syncs.
+   - **Native Asynchronous GPU Execution:** CUDA `cudaGraphExec_t` single-launch multi-wave quantum/chain capture + full-SM occupancy (`sm_count * 8` blocks) + zero hot-path summary scan (which previously caused `100% gpu_util / 0% mem_util` single-thread stalls); Metal single-`MTLCommandBuffer` W-wave indirect quantum (`SLOT_MORPHO_LOCAL`, `SLOT_QUIET_CONSOL`) + exact host download `used_count`/`active_count` recomputation.
+
+2. **Wave-1 (Before) vs Wave-2 / Wave-2.5 (After) Integrated Stress Probes (`src/so19_stress_probe.cpp`, `seed=230501`, 5-Phase Non-Episodic Timeline):**
+
+| Backend & Scale | Wave | `ops/s` | `ms/step` | Silence1 `ops/s` | Host Syncs | H2D / D2H | Net Growth (`+nodes / +edges`) | `SC19V3` Round-Trip |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **M5 Pro CPU** (8K, 10m) | W1 | `6,933` | `0.199` | `16,227` | `1` | `0 / 0 MB` | `+2,048 / +8,040` | FAIL (`IdMap` tombstones) |
+| **M5 Pro CPU** (8K, 10m) | **W2** | **`53,915` (7.8×)** | **`0.122`** | **`115,498`** | **`0`** | `0 / 0 MB` | `+2,048 / +8,040` (`8.88M` acts) | **PASS** (`cont=92`) |
+| **M5 Pro Metal** (8K, 10m) | W1 | `3,913` | `11.525` | `3,835` | `92` | `285.8 GB / 295.4 GB` | `+1,990 / +28` | FAIL (`used_count>256`) |
+| **M5 Pro Metal** (8K, 10m) | **W2.5** | **`6,629` (1.7×)** | **`6.699`** | **`6,285`** | **`2`** | **`60.0 MB` (4,762×↓) / `16.2 GB` (18×↓)** | `+1,396 / +1,156` (**41×** edges) | **PASS** (`cont=632`) |
+| **x299 RTX 3080 Ti** (8K, 10m) | W1 | `131.4` | `19.994` | `60.6` | `92` | `untracked` | `+16 / +62` | PASS (`cont=35`) |
+| **x299 RTX 3080 Ti** (8K, 10m) | **W2.5** | **`810.0` (6.2×)** | **`1.780` (11.2×)** | **`1,936` (31.9×)** | **`2`** | `3,207 / 3,929 MB` (honest PCIe) | **`+1,927 / +1,379`** (**120× / 22×**) | **PASS** (`cont=35`) |
+| **x299 RTX 3060** (32K, 30s) | **W2.5** | **`447.5`** | **`2.708`** | **`1,287`** | **`2`** | `331.7 / 342.1 MB` | `+154 / +121` (`pred_ready=1.0`) | **PASS** (`cont=40`) |
+
+3. **Verified Regressions & Live Vivarium Controls:**
+   - All 5 live Vivarium interventions (`ControlDeltaPacket`: law mix, modulation, cadence, freeze mask, unfreeze) applied cleanly without reset across CPU, Metal, and CUDA (`law_version 1 -> 2`).
+   - Core regressions **100% PASS**: `CPU test-recovery` (11/11), `CPU verify-parity` (4/4 bit-exact), `Metal test-recovery` (11/11), `CUDA test-recovery` (11/11), `Vivarium v2 Go` (`go test ./...`, 22.05s).
+   - RTX 3080 Ti ran stably at `45–62°C` and `324 MiB` VRAM for the full 10-minute run (`1.78 ms/step`, **3.8× faster per step than Metal's `6.70 ms/step`**).
+
+4. **Honest Open Developmental Observations & SO-20 Handoff:**
+   - **Metal hot→cold archival trigger:** During the 10-minute Metal probe, `cold_summaries_written = 0`, so once hot `act_pages` saturated (`16,384` slots), `pred_ready_rate` dropped to `0.094` in Phases C–E. Tuning Metal's archival trigger threshold is a clean first target for SO-20.
+   - **CUDA silence dynamics & retrieval concentration:** During the 10-minute RTX 3080 Ti probe, `silence1_new_acts = 0` (232K quiet consolidation steps ran without spawning new imagined activations, whereas CPU spawned `1,768,686` acts / `417` forks) and `retrieval_gini` reached `0.888`. Investigating endogenous silence spawning vs. quiet consolidation balance across CPU/GPU is a prime SO-20 scientific question.
+   - **Lenobox build note:** `so19_stress_probe.cpp` includes `so19_vivarium_common.hpp` (`zlib.h`), which is not installed on Lenobox; Lenobox CPU scaling remains documented in `results/so19_continuum_v2_characterization.json`.

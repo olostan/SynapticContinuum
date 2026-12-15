@@ -43,6 +43,7 @@ LDFLAGS_METAL := -framework Metal -framework Foundation -lz -pthread
 
 ENTRYPOINT := $(SRC_ROOT)/so19_vivarium_continuum_v2.cpp
 PROBE_ENTRY := $(SRC_ROOT)/so19_continuum_v2_probe.cpp
+STRESS_ENTRY := $(SRC_ROOT)/so19_stress_probe.cpp
 CORE_HEADERS := \
 	continuum_arena.hpp \
 	continuum_math_common.hpp \
@@ -65,9 +66,12 @@ TARGET_METAL := $(BUILD_DIR)/so19_vivarium_continuum_v2_metal
 PROBE_CPU    := $(BUILD_DIR)/so19_continuum_v2_probe_cpu
 PROBE_CUDA   := $(BUILD_DIR)/so19_continuum_v2_probe_cuda
 PROBE_METAL  := $(BUILD_DIR)/so19_continuum_v2_probe_metal
+STRESS_CPU   := $(BUILD_DIR)/so19_stress_probe_cpu
+STRESS_CUDA  := $(BUILD_DIR)/so19_stress_probe_cuda
+STRESS_METAL := $(BUILD_DIR)/so19_stress_probe_metal
 METALLIB_OUT := $(BUILD_DIR)/continuum_v2_metal.metallib
 
-.PHONY: all cpu cuda metal probe_cpu probe_cuda probe_metal clean help
+.PHONY: all cpu cuda metal probe_cpu probe_cuda probe_metal stress_cpu stress_cuda stress_metal clean help
 
 ifeq ($(UNAME_S),Darwin)
 all: cpu metal
@@ -141,11 +145,34 @@ $(PROBE_METAL): $(PROBE_ENTRY) $(CORE_HEADERS) $(BUILD_DIR)/backend_metal.o | $(
 	$(CXX) $(CXXFLAGS_METAL) -c $(PROBE_ENTRY) -o $(BUILD_DIR)/so19_continuum_v2_probe_metal.o
 	$(CXX) $(BUILD_DIR)/so19_continuum_v2_probe_metal.o $(BUILD_DIR)/backend_metal.o $(LDFLAGS_METAL) -o $@
 
+# ----------------------------------------------------------------------------
+# Integrated Developmental Stress Probe Targets (CPU / CUDA / Metal)
+# ----------------------------------------------------------------------------
+stress_cpu: $(STRESS_CPU)
+
+$(STRESS_CPU): $(STRESS_ENTRY) $(CORE_HEADERS) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS_CPU) $(STRESS_ENTRY) $(LDFLAGS_CPU) -o $@
+
+stress_cuda: $(STRESS_CUDA)
+
+$(BUILD_DIR)/so19_stress_probe_cuda.o: $(STRESS_ENTRY) $(CORE_HEADERS) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS_CUDA) -c $(STRESS_ENTRY) -o $@
+
+$(STRESS_CUDA): $(BUILD_DIR)/so19_stress_probe_cuda.o $(BUILD_DIR)/backend_cuda.o | $(BUILD_DIR)
+	$(CXX) $(BUILD_DIR)/so19_stress_probe_cuda.o $(BUILD_DIR)/backend_cuda.o $(LDFLAGS_CUDA) -o $@
+
+stress_metal: $(STRESS_METAL)
+
+$(STRESS_METAL): $(STRESS_ENTRY) $(CORE_HEADERS) $(BUILD_DIR)/backend_metal.o | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS_METAL) -c $(STRESS_ENTRY) -o $(BUILD_DIR)/so19_stress_probe_metal.o
+	$(CXX) $(BUILD_DIR)/so19_stress_probe_metal.o $(BUILD_DIR)/backend_metal.o $(LDFLAGS_METAL) -o $@
+
 clean:
 	rm -f $(TARGET_CPU) $(TARGET_CUDA) $(TARGET_METAL) \
 	      $(PROBE_CPU) $(PROBE_CUDA) $(PROBE_METAL) \
-	      $(BUILD_DIR)/so19_vivarium_continuum_v2_cuda.o $(BUILD_DIR)/so19_continuum_v2_probe_cuda.o $(BUILD_DIR)/backend_cuda.o \
-	      $(BUILD_DIR)/so19_vivarium_continuum_v2_metal.o $(BUILD_DIR)/so19_continuum_v2_probe_metal.o $(BUILD_DIR)/backend_metal.o \
+	      $(STRESS_CPU) $(STRESS_CUDA) $(STRESS_METAL) \
+	      $(BUILD_DIR)/so19_vivarium_continuum_v2_cuda.o $(BUILD_DIR)/so19_continuum_v2_probe_cuda.o $(BUILD_DIR)/so19_stress_probe_cuda.o $(BUILD_DIR)/backend_cuda.o \
+	      $(BUILD_DIR)/so19_vivarium_continuum_v2_metal.o $(BUILD_DIR)/so19_continuum_v2_probe_metal.o $(BUILD_DIR)/so19_stress_probe_metal.o $(BUILD_DIR)/backend_metal.o \
 	      $(BUILD_DIR)/continuum_v2_metal.air $(METALLIB_OUT)
 
 help:

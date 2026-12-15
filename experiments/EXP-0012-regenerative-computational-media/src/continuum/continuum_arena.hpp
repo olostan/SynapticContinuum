@@ -51,6 +51,11 @@ static constexpr uint32_t MAX_REGIONS_V2 = 8;     // Overlapping fluid regions (
 static constexpr uint32_t NUM_LAWS_V2 = 6;        // Heterogeneous local native operators
 static constexpr uint32_t MAX_SEGMENTS_V2 = 32;   // Physical cache/GPU locality segments
 static constexpr uint32_t SEG_LOCAL_ADJ_CAP = 32; // Bounded local candidate list per segment
+static constexpr uint32_t NODE_OUT_EDGE_CAP = 8;  // Bounded O(1) outgoing edge cache per node
+static constexpr uint32_t SEG_LSH_BITS = 4;       // Learned-geometry segment LSH plane count
+static constexpr uint32_t SEG_LSH_BUCKETS = 16;   // 2^SEG_LSH_BITS buckets per segment
+static constexpr uint32_t SEG_BUCKET_CAP = 8;     // Packed node refs per LSH bucket
+static constexpr uint32_t COMPACT_TRAJ_DIGEST_CAP = 16; // Top trajectories in CompactSummaryV2
 static constexpr uint32_t SLOW_RANK_V2 = 24;      // Complementary slow bilinear rank
 static constexpr uint32_t MAX_ORGANS_V2 = 8;      // Extensible organ port boundary
 static constexpr uint32_t INVALID_U32 = 0xFFFFFFFFu;
@@ -234,22 +239,32 @@ struct IdMapTable {
         }
         uint32_t idx = hash64(h.logical_id) & mask;
         uint32_t first_tomb = INVALID_U32;
+        uint32_t tomb_probes = 0;
         for (uint32_t probe = 0; probe <= mask; ++probe) {
             IdMapEntry& e = entries[idx];
             if (e.logical_id == 0) {
                 uint32_t dst = (first_tomb != INVALID_U32) ? first_tomb : idx;
                 entries[dst] = IdMapEntry{h.logical_id, h.page_idx, h.slot_idx, h.generation, h.flags};
                 count++;
+                if (tomb_probes > 32u) {
+                    // Compact accumulated tombstones in-place to keep O(1) probe chains
+                    rehash(static_cast<uint32_t>(entries.size()));
+                }
                 return;
             }
-            if (e.logical_id == UINT64_MAX && first_tomb == INVALID_U32) {
-                first_tomb = idx;
+            if (e.logical_id == UINT64_MAX) {
+                if (first_tomb == INVALID_U32) first_tomb = idx;
+                tomb_probes++;
             } else if (e.logical_id == h.logical_id) {
                 e = IdMapEntry{h.logical_id, h.page_idx, h.slot_idx, h.generation, h.flags};
                 return;
             }
             idx = (idx + 1u) & mask;
         }
+        // Table saturated with tombstones (zero 0ULL slots left): compact in-place or grow and retry!
+        const uint32_t cur_cap = static_cast<uint32_t>(entries.size());
+        rehash(((count + 1u) * 10u >= cur_cap * 6u) ? (cur_cap * 2u) : cur_cap);
+        insert(h);
     }
 
     void erase(uint64_t id) {
@@ -349,7 +364,15 @@ struct NodePage {
     uint64_t hit_count[NODE_PAGE_CAP]{};
     double first_hit_time[NODE_PAGE_CAP]{};
     double last_hit_time[NODE_PAGE_CAP]{};
+
+    // O(1) per-node outgoing directed edge cache + segment LSH bucket tag
+    uint64_t out_edge_ids[NODE_PAGE_CAP][NODE_OUT_EDGE_CAP]{};
+    uint32_t out_edge_count[NODE_PAGE_CAP]{};
+    uint32_t out_edge_head[NODE_PAGE_CAP]{};
+    uint8_t  lsh_bucket[NODE_PAGE_CAP]{}; // 0xFF = unindexed; 0..15 = segment LSH bucket
 };
+static_assert(sizeof(NodePage) == 166984, "NodePage must remain 166984 bytes (8-byte aligned)");
+static_assert(alignof(NodePage) == 8, "NodePage must be 8-byte aligned");
 
 // Completed causal stage bitmask on ActivationPage (enforced by scheduler dependency gate)
 enum StageMaskV2 : uint32_t {
@@ -575,7 +598,16 @@ struct PhysicalSegmentV2 {
     float    inbox_energy = 0.0f;
     float    inbox_accum[D_CARRY_V2]{};
     double   last_active_time = 0.0;
+
+    // Learned-geometry 4-bit LSH index (O(1) multi-probe spatial lookup)
+    float    lsh_planes[SEG_LSH_BITS][DIM_TILE]{};
+    uint32_t lsh_buckets[SEG_LSH_BUCKETS][SEG_BUCKET_CAP]{};
+    uint8_t  lsh_bucket_count[SEG_LSH_BUCKETS]{};
+    uint32_t lsh_overflow_mask = 0;
+    uint32_t lsh_version = 1;
 };
+static_assert(sizeof(PhysicalSegmentV2) == 1016, "PhysicalSegmentV2 must remain 1016 bytes (8-byte aligned)");
+static_assert(alignof(PhysicalSegmentV2) == 8, "PhysicalSegmentV2 must be 8-byte aligned");
 
 struct SlowManifoldV2 {
     float V[SLOW_RANK_V2][D_OBS_V2]{};
@@ -679,6 +711,175 @@ struct ContinuumConfigV2 {
     float    quiet_consol_lr = 0.010f;
     uint32_t global_freeze_mask = FREEZE_NONE;
     uint8_t  deterministic_reduction = 1; // 1 = deterministic slot-ordered commit, 0 = fast atomic
+    uint8_t  pad_cfg[3]{};
+    float    mag_mean = 0.0f;
+    float    mag_std = 0.5f;
 };
+static_assert(sizeof(ContinuumConfigV2) == 80, "ContinuumConfigV2 must remain 80 bytes");
+
+// ============================================================================
+// 6. COMPACT DEVICE TELEMETRY & TYPED CONTROL DELTA CONTRACTS (ZERO FULL SYNC)
+// ============================================================================
+struct RegionSummaryV2 {
+    uint32_t region_id = 0;
+    uint32_t enabled_law_mask = 0x3Fu;
+    uint64_t op_count = 0;
+    float    err_ema = 0.0f;
+    float    cadence_rate = 1.0f;
+    float    law_mix[NUM_LAWS_V2]{};
+    float    mod_local[D_MOD_V2]{};
+};
+static_assert(sizeof(RegionSummaryV2) == 72, "RegionSummaryV2 must be 72 bytes");
+static_assert(alignof(RegionSummaryV2) == 8, "RegionSummaryV2 must be 8-byte aligned");
+
+struct TrajDigestV2 {
+    uint64_t traj_logical_id = 0;
+    uint64_t parent_traj_id = 0;
+    uint64_t branched_from_act_id = 0;
+    uint64_t converged_into_traj_id = 0;
+    uint32_t length = 0;
+    uint32_t horizon_depth = 0;
+    uint32_t primary_region_id = 0;
+    uint8_t  status = 0;
+    uint8_t  pad_td[3]{};
+    float    prob_env = 0.0f;
+    float    energy = 0.0f;
+    float    priority = 0.0f;
+    float    uncertainty = 0.0f;
+};
+static_assert(sizeof(TrajDigestV2) == 64, "TrajDigestV2 must be 64 bytes");
+static_assert(alignof(TrajDigestV2) == 8, "TrajDigestV2 must be 8-byte aligned");
+
+struct CompactSummaryV2 {
+    double   native_time = 0.0;
+    uint64_t total_ops_executed = 0;
+    uint64_t batches_dispatched = 0;
+    uint64_t frontier_enqueued = 0;
+    uint64_t frontier_overflow_dropped = 0;
+    uint64_t frontier_expired = 0;
+    uint64_t hot_acts_reclaimed = 0;
+    uint64_t cold_summaries_written = 0;
+    uint64_t morpho_proposals_emitted = 0;
+    uint64_t morpho_proposals_committed = 0;
+    uint64_t morpho_proposals_dropped = 0;
+    uint64_t weak_forks_spawned = 0;
+    uint64_t weak_forks_promoted = 0;
+    uint64_t weak_forks_expired = 0;
+    uint64_t retro_revisions = 0;
+    uint64_t convergence_events = 0;
+
+    uint32_t geom_version = 1;
+    uint32_t law_version = 1;
+    uint32_t active_region_count = 0;
+    uint32_t active_segment_count = 0;
+    uint32_t active_nodes = 0;
+    uint32_t tentative_nodes = 0;
+    uint32_t dormant_nodes = 0;
+    uint32_t tombstone_nodes = 0;
+    uint32_t protected_exception_nodes = 0;
+    uint32_t grounded_activations = 0;
+    uint32_t imagined_activations = 0;
+    uint32_t active_trajectories = 0;
+    uint32_t weak_speculative_trajectories = 0;
+    uint32_t dormant_trajectories = 0;
+    uint32_t converged_trajectories = 0;
+    uint32_t dead_end_trajectories = 0;
+    uint32_t active_edges = 0;
+    uint32_t cold_summaries = 0;
+    uint32_t frontier_size = 0;
+    uint32_t open_pending_preds = 0;
+    uint32_t pending_seg_messages = 0;
+    uint32_t overflow_proposals_pending = 0;
+    uint32_t top_traj_count = 0;
+    uint32_t slow_manifold_steps = 0;
+    float    mean_traj_energy = 0.0f;
+    float    mean_traj_prob_env = 0.0f;
+    float    mean_traj_uncertainty = 0.0f;
+    float    slow_manifold_maturity = 0.0f;
+    uint32_t splits = 0;
+    uint32_t merges = 0;
+    uint32_t prunes = 0;
+    uint32_t dim_expansions = 0;
+
+    RegionSummaryV2 regions[MAX_REGIONS_V2]{};
+    TrajDigestV2    top_trajs[COMPACT_TRAJ_DIGEST_CAP]{};
+};
+static_assert(sizeof(CompactSummaryV2) == 1856, "CompactSummaryV2 must be 1856 bytes");
+static_assert(alignof(CompactSummaryV2) == 8, "CompactSummaryV2 must be 8-byte aligned");
+
+enum ControlApplyMask : uint32_t {
+    CTRL_NONE           = 0u,
+    CTRL_GLOBAL_FREEZE  = 1u << 0,
+    CTRL_GLOBAL_MOD     = 1u << 1,
+    CTRL_HISTORY_SCALE  = 1u << 2,
+    CTRL_TEMPORAL_SCALE = 1u << 3,
+    CTRL_BRANCH_SCALE   = 1u << 4,
+    CTRL_QUIET_LR       = 1u << 5,
+    CTRL_MAG_STATS      = 1u << 6,
+    CTRL_DET_REDUCTION  = 1u << 7,
+    CTRL_REGION_PATCHES = 1u << 8
+};
+
+enum RegionPatchMask : uint32_t {
+    RPATCH_NONE               = 0u,
+    RPATCH_FREEZE_MASK        = 1u << 0,
+    RPATCH_ENABLED_LAW_MASK   = 1u << 1,
+    RPATCH_INVESTIGATOR_FIXED = 1u << 2,
+    RPATCH_OMEGA_PHASE        = 1u << 3,
+    RPATCH_CADENCE_RATE       = 1u << 4,
+    RPATCH_TAU_SENS           = 1u << 5,
+    RPATCH_LR_SCALE           = 1u << 6,
+    RPATCH_HISTORY_INFLUENCE  = 1u << 7,
+    RPATCH_TEMPORAL_DECAY_TAU = 1u << 8,
+    RPATCH_LAW_MIX            = 1u << 9,
+    RPATCH_MOD_LOCAL          = 1u << 10
+};
+
+struct RegionControlPatch {
+    uint32_t field_mask = RPATCH_NONE;
+    uint32_t freeze_mask = FREEZE_NONE;
+    uint32_t enabled_law_mask = 0x3Fu;
+    uint8_t  region_id = 0;
+    uint8_t  investigator_fixed = 0;
+    uint16_t pad_rcp = 0;
+    float    omega_phase = 1.0f;
+    float    cadence_rate = 1.0f;
+    float    tau_sens = 1.0f;
+    float    lr_scale = 1.0f;
+    float    history_influence = 1.0f;
+    float    temporal_decay_tau = 20.0f;
+    float    law_mix[NUM_LAWS_V2]{};
+    float    mod_local[D_MOD_V2]{};
+};
+static_assert(sizeof(RegionControlPatch) == 88, "RegionControlPatch must be 88 bytes");
+
+struct ControlDeltaPacket {
+    uint64_t sequence_id = 0;
+    double   native_time_override = -1.0;
+    uint32_t apply_mask = CTRL_NONE;
+    uint32_t global_freeze_mask = FREEZE_NONE;
+    uint32_t region_patch_count = 0;
+    uint8_t  deterministic_reduction = 1;
+    uint8_t  pad_cdp[3]{};
+    float    global_mod_override = 1.0f;
+    float    history_influence_scale = 1.0f;
+    float    temporal_decay_scale = 1.0f;
+    float    branch_budget_scale = 1.0f;
+    float    quiet_consol_lr = 0.010f;
+    float    mag_mean = 0.0f;
+    float    mag_std = 0.5f;
+    float    spatial_sigma = 0.55f;
+    float    geom_unrepresented_thresh = 0.75f;
+    float    weak_fork_energy = 0.25f;
+    float    weak_fork_cadence = 0.35f;
+    float    weak_fork_promote_thresh = 0.65f;
+    float    weak_fork_expire_thresh = 0.04f;
+    float    retro_error_thresh = 0.48f;
+    uint32_t retro_max_depth = 6;
+    uint32_t reserved_u32 = 0;
+    RegionControlPatch region_patches[4]{};
+};
+static_assert(sizeof(ControlDeltaPacket) == 448, "ControlDeltaPacket must be 448 bytes");
+static_assert(alignof(ControlDeltaPacket) == 8, "ControlDeltaPacket must be 8-byte aligned");
 
 } // namespace so19::continuum::v2

@@ -170,44 +170,45 @@ struct BackendPlacementTable {
                 "Device kernel delivers due SegmentMessageV2s into device RunnableFrontier"
             };
             t.op_placements[OP_QUIET_CONSOLIDATE] = {
-                OpPlacement::HOST_ONLY_EXPLICIT,
-                "HOST_ONLY_EXPLICIT: invoked by engine ONLY at explicit coherent device->host maintenance boundary for SlowManifoldV2 Adam consolidation, reactivation, and ColdSummaryPage archival; NEVER dispatched to GPU execute_batch (zero silent fallback)"
+                OpPlacement::NATIVE_DEVICE,
+                "Device-resident stratified SlowManifoldV2 consolidation, dormant reactivation, weak-fork recombination, and ColdSummaryPage archival"
             };
             (void)dev;
         }
 
-        // All structural topology mutations commit explicitly on host after drain_proposals()
+        // Local morphogenesis commits device-resident within pre-allocated pools;
+        // global equivalence merge (MORPHO_MERGE_EQUIV) remains HOST_ONLY_EXPLICIT.
         t.morpho_placements[MORPHO_NONE] = {
             OpPlacement::HOST_ONLY_EXPLICIT,
             "No-op morphogenesis sentinel"
         };
         t.morpho_placements[MORPHO_SPROUT_SHADOW] = {
-            OpPlacement::HOST_ONLY_EXPLICIT,
-            "Host commit allocates TENTATIVE_SHADOW slot/page within ResourceBudget and updates segment + IdMapTable"
+            OpPlacement::NATIVE_DEVICE,
+            "Device-resident local morphogenesis within pre-allocated pools; compact host overflow only on pool expansion or global remap"
         };
         t.morpho_placements[MORPHO_SPLIT_BIMODAL] = {
-            OpPlacement::HOST_ONLY_EXPLICIT,
-            "Host commit allocates sibling node, increments geom_version, and preserves historical Activation identities"
+            OpPlacement::NATIVE_DEVICE,
+            "Device-resident local morphogenesis within pre-allocated pools; compact host overflow only on pool expansion or global remap"
         };
         t.morpho_placements[MORPHO_MERGE_EQUIV] = {
             OpPlacement::HOST_ONLY_EXPLICIT,
             "Host commit creates MERGED_TOMBSTONE + NodeRemapRecord and rewires directed EdgePages (A->B != B->A)"
         };
         t.morpho_placements[MORPHO_EXPAND_DIM] = {
-            OpPlacement::HOST_ONLY_EXPLICIT,
-            "Host commit grows local_dim or allocates new DimGroupPage within ResourceBudget"
+            OpPlacement::NATIVE_DEVICE,
+            "Device-resident local morphogenesis within pre-allocated pools; compact host overflow only on pool expansion or global remap"
         };
         t.morpho_placements[MORPHO_DORMANT_PRUNE] = {
-            OpPlacement::HOST_ONLY_EXPLICIT,
-            "Host commit performs reversible dormancy with incremented slot generation in IdMapTable"
+            OpPlacement::NATIVE_DEVICE,
+            "Device-resident local morphogenesis within pre-allocated pools; compact host overflow only on pool expansion or global remap"
         };
         t.morpho_placements[MORPHO_PIN_EXCEPTION] = {
-            OpPlacement::HOST_ONLY_EXPLICIT,
-            "Host commit marks PROTECTED_EXCEPTION and sets HFLAG_PINNED_EXCEPTION exempting cold archival"
+            OpPlacement::NATIVE_DEVICE,
+            "Device-resident local morphogenesis within pre-allocated pools; compact host overflow only on pool expansion or global remap"
         };
         t.morpho_placements[MORPHO_SPAWN_EDGE] = {
-            OpPlacement::HOST_ONLY_EXPLICIT,
-            "Host commit allocates directed EdgePage entry (primary -> secondary) and registers segment edge index"
+            OpPlacement::NATIVE_DEVICE,
+            "Device-resident local morphogenesis within pre-allocated pools; compact host overflow only on pool expansion or global remap"
         };
 
         return t;
@@ -565,6 +566,34 @@ public:
 
     // Drain emitted MorphoProposals for explicit host topology commit
     virtual std::vector<MorphoProposal> drain_proposals() = 0;
+
+    // Resident quantum execution: chain + delta commit + local morpho + optional auto-quiet + compact summary
+    virtual uint32_t execute_resident_quantum(
+        uint32_t max_waves, bool auto_quiet, CompactSummaryV2* out_summary = nullptr)
+    {
+        uint32_t ops = execute_resident_chain(max_waves, 16u);
+        commit_deltas_resident();
+        (void)auto_quiet;
+        (void)out_summary;
+        return ops;
+    }
+
+    // Compact 1856 B device telemetry readback (ZERO full-arena D2H sync)
+    virtual bool query_compact_summary(CompactSummaryV2& out_summary) const {
+        (void)out_summary;
+        return false;
+    }
+
+    // Compact 448 B Vivarium control delta patch (ZERO full-arena H2D overwrite)
+    virtual void apply_control_delta(const ControlDeltaPacket& delta) {
+        (void)delta;
+    }
+
+    // Commit local morphogenesis proposals within pre-allocated pools;
+    // returns count of host-overflow proposals remaining for drain_proposals().
+    virtual uint32_t commit_morpho_local_resident() {
+        return 0u;
+    }
 };
 
 } // namespace so19::continuum::v2

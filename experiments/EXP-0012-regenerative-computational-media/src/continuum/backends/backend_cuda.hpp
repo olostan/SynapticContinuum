@@ -97,6 +97,25 @@ struct CudaSensoryPacket {
     float    y_obs[D_OUT_V2]{};
 };
 
+// Compact POD parameters uploaded via pinned H2D at the head of a cached CUDA Graph
+struct CudaQuantumParams {
+    double   init_native_time = 0.0;
+    uint32_t init_frontier_in_count = 0;
+    uint32_t init_wave_stamp = 1;
+    uint32_t init_frontier_parity = 0;
+    uint32_t allow_time_advance = 1;
+};
+
+// Compact POD readback downloaded via pinned D2H at the tail of a cached chain / lite quantum CUDA Graph
+struct CudaChainReadback {
+    double         native_time = 0.0;
+    uint64_t       ops_before = 0;
+    uint64_t       ops_after = 0;
+    uint32_t       frontier_size = 0;
+    uint32_t       _pad = 0;
+    BimodalReadout last_readout{};
+};
+
 // ============================================================================
 // 2. FLAT POD DEVICE ARENA VIEW (Passed by value to CUDA kernels)
 // ============================================================================
@@ -189,6 +208,25 @@ struct CudaDeviceArenaView {
     uint32_t*          d_pending_pred_count = nullptr;
     uint32_t*          d_act_page_count = nullptr;
     uint32_t*          d_traj_page_count = nullptr;
+    uint32_t*          d_node_page_count = nullptr;
+    uint32_t*          d_edge_page_count = nullptr;
+    uint32_t*          d_dim_group_page_count = nullptr;
+    uint32_t*          d_cold_page_count = nullptr;
+    uint32_t*          d_geom_version = nullptr;
+    uint32_t*          d_law_version = nullptr;
+    uint32_t*          d_page_alloc_lock = nullptr;
+    uint32_t*          d_host_overflow_count = nullptr;
+    uint32_t*          d_frontier_parity = nullptr;
+    uint32_t*          d_frontier_in_count = nullptr;
+    uint32_t*          d_compact_wave_stamp = nullptr;
+    uint32_t*          d_quiet_cursor = nullptr;
+    double*            d_native_time = nullptr;
+    uint64_t*          d_quantum_ops_before = nullptr;
+    WorkBatchHeader*   d_op_headers = nullptr;             // [OP_COUNT] per-op headers for resident quantum
+    CompactSummaryV2*  d_compact_summary = nullptr;        // 1856 B compact device telemetry
+    ControlDeltaPacket* d_control_delta = nullptr;         // 448 B live control delta packet
+    CudaQuantumParams* d_quantum_params = nullptr;         // Live per-launch quantum/chain params for CUDA Graph
+    CudaChainReadback* d_chain_readback = nullptr;         // Compact chain D2H readback for CUDA Graph
     uint32_t*          d_act_alloc_cursor = nullptr;
     uint32_t*          d_traj_alloc_cursor = nullptr;
     uint64_t*          d_next_device_logical_id = nullptr; // Odd IDs 1, 3, 5... (disjoint from host even IDs)
@@ -312,10 +350,14 @@ struct PinnedStagingBuffers {
     BimodalReadout*    last_readout = nullptr;
     BimodalReadout*    readouts = nullptr;             // [READOUT_TABLE_CAP] pinned D2H mirror
     IngressResult*     ingress_result = nullptr;       // Pinned 40-byte ingress result
-    AccountingStats*   stats = nullptr;
-    double*            min_next_ready_time = nullptr;
-    uint64_t*          next_device_logical_id = nullptr;
-    uint32_t*          counters = nullptr; // [0]=proposals, [1]=next_frontier, [2]=deltas, [3]=batches, [4]=act_pages, [5]=traj_pages, [6]=seg_msgs, [7]=pending_preds
+    AccountingStats*    stats = nullptr;
+    CompactSummaryV2*   compact_summary = nullptr;
+    ControlDeltaPacket* control_delta = nullptr;
+    CudaQuantumParams*  quantum_params = nullptr;
+    CudaChainReadback*  chain_readback = nullptr;
+    double*             min_next_ready_time = nullptr;
+    uint64_t*           next_device_logical_id = nullptr;
+    uint32_t*           counters = nullptr; // [0..15]: proposals, next_frontier, deltas, batches, act_p, traj_p, seg_msgs, pending_preds, node_p, edge_p, dg_p, cold_p, geom_ver, host_ovf, law_ver, reserved
 };
 
 // Host-side mirror descriptor pointing to contiguous host page pools for
@@ -432,6 +474,11 @@ public:
     void commit_deltas() override;
     void commit_deltas_resident() override;
     std::vector<MorphoProposal> drain_proposals() override;
+    uint32_t execute_resident_quantum(uint32_t max_waves, bool auto_quiet,
+                                      CompactSummaryV2* out_summary = nullptr) override;
+    bool query_compact_summary(CompactSummaryV2& out_summary) const override;
+    void apply_control_delta(const ControlDeltaPacket& delta) override;
+    uint32_t commit_morpho_local_resident() override;
 
     // Explicit VRAM lifecycle & budget-extensible pool growth
     CudaBackendStatus initialize(const ResourceBudget& budget, const ContinuumConfigV2& cfg);
@@ -481,6 +528,8 @@ public:
     CudaBackendStatus last_status() const noexcept { return last_status_; }
     int device_ordinal() const noexcept { return device_ordinal_; }
     uint64_t allocated_vram_bytes() const noexcept { return allocated_vram_bytes_; }
+    uint64_t total_h2d_bytes() const noexcept { return total_h2d_bytes_; }
+    uint64_t total_d2h_bytes() const noexcept { return total_d2h_bytes_; }
 
 private:
     int                           device_ordinal_ = 0;
@@ -502,6 +551,11 @@ private:
     DomainOwnership       ownership_{};
     uint64_t              host_next_device_logical_id_ = 1ULL;
     uint64_t              allocated_vram_bytes_ = 0;
+    mutable uint64_t      total_h2d_bytes_ = 0;
+    mutable uint64_t      total_d2h_bytes_ = 0;
+    int                   sm_count_ = 28;
+    WorkItem*             base_frontier_in_ = nullptr;
+    WorkItem*             base_frontier_out_ = nullptr;
     uint32_t              id_map_cap_node_ = 0;
     uint32_t              id_map_cap_act_ = 0;
     uint32_t              id_map_cap_traj_ = 0;
@@ -513,6 +567,21 @@ private:
     std::vector<uint32_t> host_seg_extra_offsets_{};
 
 #if defined(SC_ENABLE_CUDA)
+    struct CudaGraphCacheEntry {
+        uint32_t        max_waves = 0;
+        uint8_t         auto_quiet = 0;
+        uint8_t         det_mode = 0;
+        uint8_t         is_chain = 0;
+        uint8_t         want_summary = 1;
+        cudaGraphExec_t exec = nullptr;
+    };
+    std::vector<CudaGraphCacheEntry> graph_cache_{};
+    void invalidate_graphs() noexcept;
+    cudaGraphExec_t get_or_capture_resident_graph(uint32_t max_waves, bool auto_quiet,
+                                                  bool is_det, bool is_chain,
+                                                  bool want_summary,
+                                                  CudaBackendStatus& out_status);
+
     cudaStream_t          compute_stream_ = nullptr;
     cudaStream_t          h2d_stream_ = nullptr;
     cudaStream_t          d2h_stream_ = nullptr;
@@ -562,6 +631,18 @@ void cuda_launch_commit_deltas(
     const CudaDeviceArenaView& view, cudaStream_t stream);
 
 void cuda_launch_ingest_sensory_packet(
+    const CudaDeviceArenaView& view, cudaStream_t stream);
+
+void cuda_launch_quiet_consolidate(
+    const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream);
+
+void cuda_launch_commit_morpho_local(
+    const CudaDeviceArenaView& view, cudaStream_t stream);
+
+void cuda_launch_build_compact_summary(
+    const CudaDeviceArenaView& view, cudaStream_t stream);
+
+void cuda_launch_apply_control_delta(
     const CudaDeviceArenaView& view, cudaStream_t stream);
 #else
 // ============================================================================
@@ -637,6 +718,28 @@ inline void CudaContinuumBackend::commit_deltas_resident() {
 inline std::vector<MorphoProposal> CudaContinuumBackend::drain_proposals() {
     last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
     throw std::runtime_error("CudaContinuumBackend::drain_proposals: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
+}
+
+inline uint32_t CudaContinuumBackend::execute_resident_quantum(
+    uint32_t, bool, CompactSummaryV2*) {
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    throw std::runtime_error("CudaContinuumBackend::execute_resident_quantum: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
+}
+
+inline bool CudaContinuumBackend::query_compact_summary(CompactSummaryV2& out_summary) const {
+    out_summary = CompactSummaryV2{};
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    return false;
+}
+
+inline void CudaContinuumBackend::apply_control_delta(const ControlDeltaPacket&) {
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    throw std::runtime_error("CudaContinuumBackend::apply_control_delta: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
+}
+
+inline uint32_t CudaContinuumBackend::commit_morpho_local_resident() {
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    throw std::runtime_error("CudaContinuumBackend::commit_morpho_local_resident: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
 }
 
 inline CudaBackendStatus CudaContinuumBackend::initialize(const ResourceBudget&, const ContinuumConfigV2&) {

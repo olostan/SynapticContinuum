@@ -232,6 +232,10 @@ public:
         if (backend_ == nullptr) set_backend(nullptr);
         (void)is_same_event;
         state_.mag_stats.update(consequence_mag);
+        if (state_.mag_stats.n >= 4ULL) {
+            state_.cfg.mag_mean = static_cast<float>(state_.mag_stats.mean);
+            state_.cfg.mag_std = std::max(0.25f, state_.mag_stats.std_dev());
+        }
 
         SensoryIngressPacket pkt{};
         pkt.event_correlation_id = event_corr_id;
@@ -335,42 +339,43 @@ public:
         return executed;
     }
 
-    // Drive native device-resident multi-wave execution without per-group H2D roundtrips.
+    // Drive native device-resident multi-wave quantum execution (ZERO full-arena sync on routine morpho/quiet!).
     uint32_t advance_native_work(uint32_t max_waves) {
         if (backend_ == nullptr) set_backend(nullptr);
         if (max_waves == 0) return 0;
 
-        uint32_t executed = backend_->execute_resident_chain(max_waves, 16u);
-        backend_->commit_deltas_resident();
+        // Pass nullptr for out_summary on the hot path so GPU backends skip full-pool summary scans
+        // every step (live Vivarium telemetry calls query_compact_summary() explicitly on cadence).
+        uint32_t executed = backend_->execute_resident_quantum(max_waves, /*auto_quiet=*/true, nullptr);
 
-        std::vector<MorphoProposal> props = backend_->drain_proposals();
-        if (!props.empty()) {
+        // Only sync host <-> device when overflow proposals remain (e.g. MORPHO_MERGE_EQUIV or pool expansion)
+        std::vector<MorphoProposal> overflow_props = backend_->drain_proposals();
+        if (!overflow_props.empty()) {
             if (device_owns_hot_domains()) {
                 backend_->sync_device_to_host();
             }
-            commit_morpho_proposals_host(state_, props);
+            commit_morpho_proposals_host(state_, overflow_props);
             backend_->sync_host_to_device();
         }
-
-        if (executed == 0) {
-            double nxt = 0.0;
-            if (backend_->query_next_ready_time(nxt) && nxt > state_.native_time) {
-                state_.native_time = nxt;
-                executed = backend_->execute_resident_chain(max_waves, 16u);
-                backend_->commit_deltas_resident();
-                std::vector<MorphoProposal> post_props = backend_->drain_proposals();
-                if (!post_props.empty()) {
-                    if (device_owns_hot_domains()) {
-                        backend_->sync_device_to_host();
-                    }
-                    commit_morpho_proposals_host(state_, post_props);
-                    backend_->sync_host_to_device();
-                }
-            } else {
-                executed = run_explicit_host_quiet_maintenance();
-            }
-        }
         return executed;
+    }
+
+    // Compact 1856 B telemetry query (ZERO full-arena D2H sync)
+    bool query_compact_summary(CompactSummaryV2& out) const {
+        if (backend_ != nullptr && backend_->query_compact_summary(out)) {
+            return true;
+        }
+        return false;
+    }
+
+    const CompactSummaryV2& last_compact_summary() const { return last_compact_summary_; }
+
+    // Compact 448 B Vivarium control delta patch (updates host mirror + forwards to device with ZERO full H2D overwrite!)
+    void apply_control_delta(const ControlDeltaPacket& delta) {
+        detail::apply_control_delta_to_state(state_, delta);
+        if (backend_ != nullptr && backend_->kind() != BackendKind::CPU_REF) {
+            backend_->apply_control_delta(delta);
+        }
     }
 
     // Explicit coherent device->host boundary sync without mutating cognitive state
@@ -599,6 +604,7 @@ private:
     CpuContinuumBackend  default_cpu_backend_{};
     IContinuumBackend*   backend_ = nullptr;
     so19::AgentPrediction last_prediction_{};
+    CompactSummaryV2     last_compact_summary_{};
 
     bool device_owns_hot_domains() const {
         return state_.ownership.hot_pages == DomainOwner::DEVICE ||
@@ -733,6 +739,9 @@ private:
             np.err_ema[sidx] = 0.25f;
             np.residual_consistency[sidx] = 1.0f;
             np.hit_count[sidx] = 1;
+            np.out_edge_count[sidx] = 0;
+            np.out_edge_head[sidx] = 0;
+            np.lsh_bucket[sidx] = 0xFFu;
 
             if (DimGroupPage* dg = detail::find_dim_group_mut(state_, pidx, 0)) {
                 std::memcpy(dg->coords[sidx], np.embed[sidx], sizeof(float) * DIM_TILE);

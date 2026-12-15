@@ -312,4 +312,60 @@ SC_HD bool sc_canon_pending_pred_matches(
     return dt <= pp.accept_window;
 }
 
+// ============================================================================
+// 6. CANONICAL LEARNED-GEOMETRY SEGMENT LSH & SALIENCE Z-SCORE
+// ============================================================================
+SC_HD uint32_t sc_pack_node_ref(uint32_t page_idx, uint32_t slot_idx) {
+    return (page_idx << 6u) | (slot_idx & 63u);
+}
+
+SC_HD uint32_t sc_unpack_node_page(uint32_t packed) {
+    return packed >> 6u;
+}
+
+SC_HD uint32_t sc_unpack_node_slot(uint32_t packed) {
+    return packed & 63u;
+}
+
+// Computes 4-bit LSH bucket from dot(seg.lsh_planes[b], z - seg.centroid_geom) >= 0.0f
+// with deterministic orthogonal unit-norm fallback if seg.lsh_planes[b] is zero.
+// Optionally writes |dot_b| to out_margins[0..SEG_LSH_BITS-1] for multi-probe lookup.
+SC_HD uint32_t sc_canon_seg_lsh_bucket(
+    const PhysicalSegmentV2& seg,
+    const float* z,
+    float* out_margins = nullptr)
+{
+    uint32_t bucket = 0u;
+    for (uint32_t b = 0u; b < SEG_LSH_BITS; ++b) {
+        float pnorm2 = 0.0f;
+        float dot = 0.0f;
+        for (uint32_t d = 0u; d < DIM_TILE; ++d) {
+            const float pv = seg.lsh_planes[b][d];
+            pnorm2 += pv * pv;
+            dot += pv * (z[d] - seg.centroid_geom[d]);
+        }
+        if (pnorm2 <= 1e-10f) {
+            // Deterministic orthogonal unit-norm fallback plane across 16D tile
+            const uint32_t base = (b * 4u) & 15u;
+            const float dz0 = z[(base + 0u) & 15u] - seg.centroid_geom[(base + 0u) & 15u];
+            const float dz1 = z[(base + 1u) & 15u] - seg.centroid_geom[(base + 1u) & 15u];
+            const float dz2 = z[(base + 2u) & 15u] - seg.centroid_geom[(base + 2u) & 15u];
+            const float dz3 = z[(base + 3u) & 15u] - seg.centroid_geom[(base + 3u) & 15u];
+            dot = 0.5f * (dz0 + dz1 - dz2 - dz3);
+        }
+        if (dot >= 0.0f) {
+            bucket |= (1u << b);
+        }
+        if (out_margins != nullptr) {
+            out_margins[b] = (dot >= 0.0f) ? dot : -dot;
+        }
+    }
+    return bucket;
+}
+
+SC_HD float sc_canon_salience_zscore(float max_ref_salience, float mag_mean, float mag_std) {
+    const float denom = (mag_std > 0.25f) ? mag_std : 0.25f;
+    return sc_clampf((max_ref_salience - mag_mean) / denom, -4.0f, 6.0f);
+}
+
 } // namespace so19::continuum::v2
