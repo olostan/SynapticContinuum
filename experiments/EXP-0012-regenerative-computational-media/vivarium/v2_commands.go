@@ -1,0 +1,875 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var validControlTypes = map[string]bool{
+	"set_law":           true,
+	"blend_law":         true,
+	"set_modulation":    true,
+	"set_tempo_vs_tau":  true,
+	"freeze_plasticity": true,
+	"freeze_morphology": true,
+	"inspect_summary":   true,
+	"checkpoint":        true,
+	"stop":              true,
+}
+
+type RunningAggregate struct {
+	Count        uint64  `json:"count"`
+	Min          float64 `json:"min"`
+	Max          float64 `json:"max"`
+	Mean         float64 `json:"mean"`
+	M2           float64 `json:"m2"`
+	Var          float64 `json:"var"`
+	AnomalyCount uint64  `json:"anomaly_count"`
+}
+
+type TelemetrySummary struct {
+	SchemaVersion   string                      `json:"schema_version"`
+	UpdatedUTC      string                      `json:"updated_utc"`
+	RingCapacity    uint64                      `json:"ring_capacity"`
+	BufferedRecords uint64                      `json:"buffered_records"`
+	TotalPushed     uint64                      `json:"total_pushed"`
+	TotalFlushed    uint64                      `json:"total_flushed"`
+	DroppedRecords  uint64                      `json:"dropped_records"`
+	ChunkSeq        uint64                      `json:"chunk_seq"`
+	TotalAnomalies  uint64                      `json:"total_anomalies"`
+	Aggregates      map[string]RunningAggregate `json:"aggregates,omitempty"`
+	LastRecord      *TelemetryRow               `json:"last_record,omitempty"`
+}
+
+type ControlState struct {
+	ActiveLaw         string  `json:"active_law"`
+	BlendLawTarget    string  `json:"blend_law_target,omitempty"`
+	LawBlendAlpha     float64 `json:"law_blend_alpha"`
+	ModulationGain    float64 `json:"modulation_gain"`
+	ModulationBias    float64 `json:"modulation_bias"`
+	TempoVsTau        float64 `json:"tempo_vs_tau"`
+	PlasticityFrozen  bool    `json:"plasticity_frozen"`
+	MorphologyFrozen  bool    `json:"morphology_frozen"`
+	LastControlTick   int64   `json:"last_control_tick"`
+	LastControlCmdID  string  `json:"last_control_cmd_id,omitempty"`
+}
+
+type MorphologyStats struct {
+	NodeCount        int     `json:"node_count"`
+	EdgeCount        int     `json:"edge_count"`
+	MeanLocalDim     float64 `json:"mean_local_dim"`
+	EffectiveRank    float64 `json:"effective_rank"`
+	NumSplits        int64   `json:"num_splits"`
+	NumMerges        int64   `json:"num_merges"`
+	NumPrunes        int64   `json:"num_prunes"`
+	ActiveLaw        string  `json:"active_law,omitempty"`
+	LawBlendAlpha    float64 `json:"law_blend_alpha,omitempty"`
+	TempoVsTau       float64 `json:"tempo_vs_tau,omitempty"`
+	ModulationGain   float64 `json:"modulation_gain,omitempty"`
+	PlasticityFrozen bool    `json:"plasticity_frozen,omitempty"`
+	MorphologyFrozen bool    `json:"morphology_frozen,omitempty"`
+}
+
+type CapabilityManifest struct {
+	SchemaVersion    string           `json:"schema_version"`
+	IndividualID     string           `json:"individual_id"`
+	SubstrateName    string           `json:"substrate_name"`
+	SubstrateVersion string           `json:"substrate_version"`
+	UpdatedUTC       string           `json:"updated_utc"`
+	Capabilities     []string         `json:"capabilities"`
+	ControlState     *ControlState    `json:"control_state,omitempty"`
+	Morphology       *MorphologyStats `json:"morphology,omitempty"`
+}
+
+type InspectReport struct {
+	IndividualID       string               `json:"individual_id"`
+	IndividualDir      string               `json:"individual_dir"`
+	Meta               *Meta                `json:"meta,omitempty"`
+	Status             IndividualStatusRow  `json:"status"`
+	LatestCheckpoint   *CheckpointManifest  `json:"latest_checkpoint,omitempty"`
+	CheckpointVerified bool                 `json:"checkpoint_verified"`
+	CheckpointError    string               `json:"checkpoint_error,omitempty"`
+	CapabilityManifest *CapabilityManifest  `json:"capability_manifest,omitempty"`
+	MorphologyStats    *MorphologyStats     `json:"morphology_stats,omitempty"`
+	TelemetrySummary   *TelemetrySummary    `json:"telemetry_summary,omitempty"`
+	TelemetryChunks    []string             `json:"telemetry_chunks"`
+	TelemetryRowCount  int                  `json:"telemetry_row_count"`
+	TelemetryTail      []TelemetryRow       `json:"telemetry_tail"`
+	PendingCommands    int                  `json:"pending_commands"`
+	RecentAcks         []Ack                `json:"recent_acks"`
+}
+
+func readRecentAcks(indDir string, maxK int) []Ack {
+	ackDir := filepath.Join(indDir, "acks")
+	entries, err := os.ReadDir(ackDir)
+	if err != nil {
+		return nil
+	}
+	var acks []Ack
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".ack.json") || strings.Contains(e.Name(), ".tmp") {
+			continue
+		}
+		if a, err := readJSONFile[Ack](filepath.Join(ackDir, e.Name())); err == nil {
+			acks = append(acks, a)
+		}
+	}
+	sort.Slice(acks, func(i, j int) bool {
+		if acks[i].Seq != acks[j].Seq {
+			return acks[i].Seq < acks[j].Seq
+		}
+		return acks[i].CmdID < acks[j].CmdID
+	})
+	if maxK > 0 && len(acks) > maxK {
+		acks = acks[len(acks)-maxK:]
+	}
+	return acks
+}
+
+func computeSummaryFromRows(rows []TelemetryRow, chunkCount int) *TelemetrySummary {
+	if len(rows) == 0 {
+		return nil
+	}
+	aggKeys := []string{"mean_act", "max_abs_act", "weight_norm", "num_nodes", "num_edges", "effective_rank", "primary_metric"}
+	type welford struct {
+		n    uint64
+		min  float64
+		max  float64
+		mean float64
+		m2   float64
+		anom uint64
+	}
+	state := make(map[string]*welford, len(aggKeys))
+	for _, k := range aggKeys {
+		state[k] = &welford{min: math.Inf(1), max: math.Inf(-1)}
+	}
+	update := func(k string, v float64, isAnom bool) {
+		w := state[k]
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			w.anom++
+			return
+		}
+		w.n++
+		if v < w.min {
+			w.min = v
+		}
+		if v > w.max {
+			w.max = v
+		}
+		d := v - w.mean
+		w.mean += d / float64(w.n)
+		d2 := v - w.mean
+		w.m2 += d * d2
+		if isAnom {
+			w.anom++
+		}
+	}
+
+	var anomalies uint64
+	for _, r := range rows {
+		anom := !r.FiniteOK || (r.Anomaly != nil && *r.Anomaly)
+		if anom {
+			anomalies++
+		}
+		update("mean_act", r.MeanAct, anom)
+		update("max_abs_act", r.MaxAbsAct, anom)
+		update("weight_norm", r.WeightNorm, anom)
+		if r.NumNodes != nil {
+			update("num_nodes", float64(*r.NumNodes), anom)
+		}
+		if r.NumEdges != nil {
+			update("num_edges", float64(*r.NumEdges), anom)
+		}
+		if r.EffectiveRank != nil {
+			update("effective_rank", *r.EffectiveRank, anom)
+		}
+		if r.PrimaryMetric != nil {
+			update("primary_metric", *r.PrimaryMetric, anom)
+		}
+	}
+
+	aggs := make(map[string]RunningAggregate, len(aggKeys))
+	for k, w := range state {
+		if w.n == 0 {
+			continue
+		}
+		v := 0.0
+		if w.n > 1 {
+			v = w.m2 / float64(w.n-1)
+		}
+		aggs[k] = RunningAggregate{
+			Count:        w.n,
+			Min:          w.min,
+			Max:          w.max,
+			Mean:         w.mean,
+			M2:           w.m2,
+			Var:          v,
+			AnomalyCount: w.anom,
+		}
+	}
+	last := rows[len(rows)-1]
+	return &TelemetrySummary{
+		SchemaVersion:   "2.0",
+		UpdatedUTC:      last.WallUTC,
+		TotalPushed:     uint64(len(rows)),
+		TotalFlushed:    uint64(len(rows)),
+		DroppedRecords:  0,
+		ChunkSeq:        uint64(chunkCount),
+		TotalAnomalies:  anomalies,
+		Aggregates:      aggs,
+		LastRecord:      &last,
+	}
+}
+
+func extractMorphologyStats(capMan *CapabilityManifest, latestRow *TelemetryRow, ckptMan *CheckpointManifest) *MorphologyStats {
+	var ms MorphologyStats
+	found := false
+
+	if capMan != nil && capMan.Morphology != nil {
+		ms = *capMan.Morphology
+		found = true
+	}
+	if capMan != nil && capMan.ControlState != nil {
+		ms.ActiveLaw = capMan.ControlState.ActiveLaw
+		ms.LawBlendAlpha = capMan.ControlState.LawBlendAlpha
+		ms.TempoVsTau = capMan.ControlState.TempoVsTau
+		ms.ModulationGain = capMan.ControlState.ModulationGain
+		ms.PlasticityFrozen = capMan.ControlState.PlasticityFrozen
+		ms.MorphologyFrozen = capMan.ControlState.MorphologyFrozen
+	}
+	if !found && ckptMan != nil && (ckptMan.MorphoNodes > 0 || ckptMan.MorphoEdges > 0 || len(ckptMan.MorphologyStats) > 0) {
+		ms.NodeCount = ckptMan.MorphoNodes
+		ms.EdgeCount = ckptMan.MorphoEdges
+		found = true
+	}
+	if latestRow != nil {
+		if latestRow.NumNodes != nil {
+			ms.NodeCount = *latestRow.NumNodes
+			found = true
+		}
+		if latestRow.NumEdges != nil {
+			ms.EdgeCount = *latestRow.NumEdges
+			found = true
+		}
+		if latestRow.MeanLocalDim != nil {
+			ms.MeanLocalDim = *latestRow.MeanLocalDim
+			found = true
+		}
+		if latestRow.EffectiveRank != nil {
+			ms.EffectiveRank = *latestRow.EffectiveRank
+			found = true
+		}
+		if latestRow.NumSplits != nil {
+			ms.NumSplits = *latestRow.NumSplits
+			found = true
+		}
+		if latestRow.NumMerges != nil {
+			ms.NumMerges = *latestRow.NumMerges
+			found = true
+		}
+		if latestRow.NumPrunes != nil {
+			ms.NumPrunes = *latestRow.NumPrunes
+			found = true
+		}
+		if latestRow.ActiveLaw != "" {
+			ms.ActiveLaw = latestRow.ActiveLaw
+			found = true
+		}
+		if latestRow.LawBlendAlpha != nil {
+			ms.LawBlendAlpha = *latestRow.LawBlendAlpha
+		}
+		if latestRow.TempoVsTau != nil {
+			ms.TempoVsTau = *latestRow.TempoVsTau
+		}
+		if latestRow.ModulationGain != nil {
+			ms.ModulationGain = *latestRow.ModulationGain
+		}
+		if latestRow.PlasticityFrozen != nil {
+			ms.PlasticityFrozen = *latestRow.PlasticityFrozen
+		}
+		if latestRow.MorphologyFrozen != nil {
+			ms.MorphologyFrozen = *latestRow.MorphologyFrozen
+		}
+	}
+	if !found {
+		return nil
+	}
+	return &ms
+}
+
+func collectInspectReport(root, indID string, tailN int) (InspectReport, error) {
+	if err := validateIndividualID(indID); err != nil {
+		return InspectReport{}, err
+	}
+	indDir := filepath.Join(root, indID)
+	if _, err := os.Stat(indDir); err != nil {
+		return InspectReport{}, fmt.Errorf("individual %q not found under %s", indID, root)
+	}
+
+	rep := InspectReport{
+		IndividualID:    indID,
+		IndividualDir:   indDir,
+		TelemetryChunks: []string{},
+		TelemetryTail:   []TelemetryRow{},
+		RecentAcks:      []Ack{},
+	}
+
+	if m, err := readJSONFile[Meta](filepath.Join(indDir, "meta.json")); err == nil {
+		rep.Meta = &m
+	}
+	if cm, err := readJSONFile[CapabilityManifest](filepath.Join(indDir, "capability_manifest.json")); err == nil {
+		rep.CapabilityManifest = &cm
+	}
+
+	if v, err := verifyCheckpoint(filepath.Join(indDir, "checkpoints"), ""); err == nil {
+		rep.LatestCheckpoint = &v.Manifest
+		rep.CheckpointVerified = true
+	} else if !errors.Is(err, os.ErrNotExist) {
+		// Distinguish missing latest.json vs corrupt checkpoint
+		if _, statErr := os.Stat(filepath.Join(indDir, "checkpoints", "latest.json")); statErr == nil {
+			rep.CheckpointError = err.Error()
+		}
+	}
+
+	ts, tsErr := readJSONFile[TelemetrySummary](filepath.Join(indDir, "telemetry_summary.json"))
+	if tsErr == nil {
+		rep.TelemetrySummary = &ts
+	}
+
+	tailLimit := tailN
+	if tailLimit < 1 {
+		tailLimit = 1
+	}
+	fastTail, chunkPaths, err := readTelemetryTailFast(indDir, tailLimit)
+	if err != nil {
+		return InspectReport{}, err
+	}
+	for _, cp := range chunkPaths {
+		rep.TelemetryChunks = append(rep.TelemetryChunks, filepath.Base(cp))
+	}
+
+	if tsErr == nil {
+		if tailN > 0 && len(fastTail) > 0 {
+			if len(fastTail) > tailN {
+				rep.TelemetryTail = fastTail[len(fastTail)-tailN:]
+			} else {
+				rep.TelemetryTail = fastTail
+			}
+		}
+		if ts.TotalFlushed > 0 {
+			rep.TelemetryRowCount = int(ts.TotalFlushed)
+		} else {
+			rep.TelemetryRowCount = len(fastTail)
+		}
+	} else if len(chunkPaths) <= 1 {
+		rows, _, err := readAllTelemetryRows(indDir)
+		if err != nil {
+			return InspectReport{}, err
+		}
+		rep.TelemetryRowCount = len(rows)
+		if tailN > 0 && len(rows) > 0 {
+			start := 0
+			if len(rows) > tailN {
+				start = len(rows) - tailN
+			}
+			rep.TelemetryTail = rows[start:]
+		}
+		if comp := computeSummaryFromRows(rows, len(chunkPaths)); comp != nil {
+			rep.TelemetrySummary = comp
+		}
+		if len(rows) > 0 {
+			fastTail = rows[len(rows)-1:]
+		}
+	} else {
+		// Multi-chunk run without telemetry_summary.json: stay O(1) on newest chunk.
+		if tailN > 0 && len(fastTail) > 0 {
+			if len(fastTail) > tailN {
+				rep.TelemetryTail = fastTail[len(fastTail)-tailN:]
+			} else {
+				rep.TelemetryTail = fastTail
+			}
+		}
+		rep.TelemetryRowCount = len(fastTail)
+		if comp := computeSummaryFromRows(fastTail, len(chunkPaths)); comp != nil {
+			rep.TelemetrySummary = comp
+		}
+	}
+
+	var latestRow *TelemetryRow
+	if len(fastTail) > 0 {
+		latestRow = &fastTail[len(fastTail)-1]
+	} else if rep.TelemetrySummary != nil && rep.TelemetrySummary.LastRecord != nil {
+		latestRow = rep.TelemetrySummary.LastRecord
+	}
+
+	var statusTail []TelemetryRow
+	if latestRow != nil {
+		statusTail = []TelemetryRow{*latestRow}
+	}
+	rep.Status = collectIndividualStatusWithTail(root, indID, statusTail)
+	rep.MorphologyStats = extractMorphologyStats(rep.CapabilityManifest, latestRow, rep.LatestCheckpoint)
+
+	if pending, err := listPendingCommands(indDir); err == nil {
+		rep.PendingCommands = len(pending)
+	}
+	if acks := readRecentAcks(indDir, 10); len(acks) > 0 {
+		rep.RecentAcks = acks
+	}
+	return rep, nil
+}
+
+func runInspect(globalRoot string, args []string) error {
+	fs := flag.NewFlagSet("inspect", flag.ContinueOnError)
+	rootArg := globalRoot
+	addRootFlag(fs, &rootArg)
+	var (
+		indID  string
+		tailN  int
+		asJSON bool
+	)
+	fs.StringVar(&indID, "individual-id", "", "Individual ID (required)")
+	fs.IntVar(&tailN, "last", 5, "Number of trailing telemetry rows to include")
+	fs.BoolVar(&asJSON, "json", false, "Emit JSON output")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if indID == "" {
+		return errors.New("inspect requires --individual-id")
+	}
+	root, err := resolveRoot(rootArg)
+	if err != nil {
+		return err
+	}
+	rep, err := collectInspectReport(root, indID, tailN)
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		printJSON(rep)
+		return nil
+	}
+
+	tickS := "-"
+	if rep.Status.Tick != nil {
+		tickS = strconv.FormatUint(*rep.Status.Tick, 10)
+	}
+	fmt.Printf("Individual: %s  (role=%s, state=%s, health=%s, tick=%s)\n",
+		rep.IndividualID, firstNonEmpty(rep.Status.Role, "-"), rep.Status.EffectiveState, rep.Status.Health, tickS)
+	if rep.Meta != nil {
+		parentS := "none"
+		if rep.Meta.ParentIndividualID != nil {
+			parentS = *rep.Meta.ParentIndividualID
+			if rep.Meta.ParentCkptID != nil {
+				parentS += "@" + *rep.Meta.ParentCkptID
+			}
+		}
+		fmt.Printf("Lineage:    root=%s  parent=%s  substrate=%s (%s)  seed=%d\n",
+			rep.Meta.RootID, parentS, rep.Meta.SubstrateName, rep.Meta.SubstrateVersion, rep.Meta.Seed)
+	}
+	if rep.LatestCheckpoint != nil {
+		fmt.Printf("Checkpoint: %s (tick=%d, bytes=%d, verified=%v)\n",
+			rep.LatestCheckpoint.CkptID, rep.LatestCheckpoint.Tick, rep.LatestCheckpoint.BinBytes, rep.CheckpointVerified)
+	} else if rep.CheckpointError != "" {
+		fmt.Printf("Checkpoint: ERROR (%s)\n", rep.CheckpointError)
+	} else {
+		fmt.Printf("Checkpoint: none\n")
+	}
+	if rep.MorphologyStats != nil {
+		ms := rep.MorphologyStats
+		fmt.Printf("Morphology: nodes=%d  edges=%d  local_dim=%.3f  eff_rank=%.3f  splits=%d  merges=%d  prunes=%d\n",
+			ms.NodeCount, ms.EdgeCount, ms.MeanLocalDim, ms.EffectiveRank, ms.NumSplits, ms.NumMerges, ms.NumPrunes)
+		fmt.Printf("Control:    law=%s (blend=%.3f)  tempo/tau=%.3f  mod_gain=%.3f  plasticity_frozen=%v  morphology_frozen=%v\n",
+			firstNonEmpty(ms.ActiveLaw, "default"), ms.LawBlendAlpha, ms.TempoVsTau, ms.ModulationGain, ms.PlasticityFrozen, ms.MorphologyFrozen)
+	}
+	if rep.TelemetrySummary != nil {
+		ts := rep.TelemetrySummary
+		fmt.Printf("Telemetry:  chunks=%d  rows=%d  pushed=%d  flushed=%d  dropped=%d  anomalies=%d\n",
+			len(rep.TelemetryChunks), rep.TelemetryRowCount, ts.TotalPushed, ts.TotalFlushed, ts.DroppedRecords, ts.TotalAnomalies)
+		if ma, ok := ts.Aggregates["mean_act"]; ok {
+			fmt.Printf("            mean_act(n=%d): min=%.4f  mean=%.4f  max=%.4f  var=%.6f\n",
+				ma.Count, ma.Min, ma.Mean, ma.Max, ma.Var)
+		}
+		if pm, ok := ts.Aggregates["primary_metric"]; ok {
+			fmt.Printf("            primary_metric(n=%d): min=%.4f  mean=%.4f  max=%.4f  var=%.6f\n",
+				pm.Count, pm.Min, pm.Mean, pm.Max, pm.Var)
+		}
+	} else {
+		fmt.Printf("Telemetry:  chunks=%d  rows=%d\n", len(rep.TelemetryChunks), rep.TelemetryRowCount)
+	}
+	if rep.CapabilityManifest != nil && len(rep.CapabilityManifest.Capabilities) > 0 {
+		fmt.Printf("Capabilities: %s\n", strings.Join(rep.CapabilityManifest.Capabilities, ", "))
+	}
+	fmt.Printf("Commands:   pending=%d  recent_acks=%d\n", rep.PendingCommands, len(rep.RecentAcks))
+	return nil
+}
+
+func runCompare(globalRoot string, args []string) error {
+	fs := flag.NewFlagSet("compare", flag.ContinueOnError)
+	rootArg := globalRoot
+	addRootFlag(fs, &rootArg)
+	var (
+		idsCSV string
+		asJSON bool
+	)
+	fs.StringVar(&idsCSV, "ids", "", "Comma-separated individual IDs to compare (required)")
+	fs.BoolVar(&asJSON, "json", false, "Emit JSON comparison")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(idsCSV) == "" {
+		return errors.New("compare requires --ids <id1,id2,...>")
+	}
+	root, err := resolveRoot(rootArg)
+	if err != nil {
+		return err
+	}
+	rawIDs := strings.Split(idsCSV, ",")
+	var ids []string
+	seen := map[string]bool{}
+	for _, raw := range rawIDs {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			continue
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return errors.New("compare requires at least one valid individual ID in --ids")
+	}
+
+	reports := make([]InspectReport, 0, len(ids))
+	for _, id := range ids {
+		rep, err := collectInspectReport(root, id, 1)
+		if err != nil {
+			return err
+		}
+		reports = append(reports, rep)
+	}
+
+	type compareRow struct {
+		IndividualID   string   `json:"individual_id"`
+		Role           string   `json:"role"`
+		ParentID       *string  `json:"parent_individual_id"`
+		State          string   `json:"state"`
+		Health         string   `json:"health"`
+		Tick           *uint64  `json:"tick"`
+		ActiveSec      *float64 `json:"active_compute_sec"`
+		Nodes          *int     `json:"nodes"`
+		Edges          *int     `json:"edges"`
+		MeanLocalDim   *float64 `json:"mean_local_dim"`
+		EffectiveRank  *float64 `json:"effective_rank"`
+		NumSplits      *int64   `json:"num_splits"`
+		NumPrunes      *int64   `json:"num_prunes"`
+		ActiveLaw      string   `json:"active_law"`
+		QuietFrac      *float64 `json:"quiet_frac"`
+		MaxAbsAct      *float64 `json:"max_abs_act"`
+		PrimaryMetric  *float64 `json:"primary_metric"`
+		DroppedRecords uint64   `json:"dropped_records"`
+		LastCkptID     *string  `json:"last_ckpt_id"`
+	}
+
+	rows := make([]compareRow, 0, len(reports))
+	for _, rep := range reports {
+		cr := compareRow{
+			IndividualID: rep.IndividualID,
+			Role:         rep.Status.Role,
+			State:        rep.Status.EffectiveState,
+			Health:       rep.Status.Health,
+			Tick:         rep.Status.Tick,
+			ActiveSec:    rep.Status.ActiveComputeSec,
+			QuietFrac:    rep.Status.QuietFrac,
+			MaxAbsAct:    rep.Status.MaxAbsAct,
+			LastCkptID:   rep.Status.LastCkptID,
+		}
+		if rep.Meta != nil {
+			cr.ParentID = rep.Meta.ParentIndividualID
+		}
+		if rep.MorphologyStats != nil {
+			ms := rep.MorphologyStats
+			n := ms.NodeCount
+			e := ms.EdgeCount
+			ld := ms.MeanLocalDim
+			er := ms.EffectiveRank
+			sp := ms.NumSplits
+			pr := ms.NumPrunes
+			cr.Nodes = &n
+			cr.Edges = &e
+			cr.MeanLocalDim = &ld
+			cr.EffectiveRank = &er
+			cr.NumSplits = &sp
+			cr.NumPrunes = &pr
+			cr.ActiveLaw = ms.ActiveLaw
+		}
+		if rep.TelemetrySummary != nil {
+			cr.DroppedRecords = rep.TelemetrySummary.DroppedRecords
+			if rep.TelemetrySummary.LastRecord != nil && rep.TelemetrySummary.LastRecord.PrimaryMetric != nil {
+				pm := *rep.TelemetrySummary.LastRecord.PrimaryMetric
+				cr.PrimaryMetric = &pm
+			}
+		}
+		if cr.PrimaryMetric == nil && len(rep.TelemetryTail) > 0 && rep.TelemetryTail[len(rep.TelemetryTail)-1].PrimaryMetric != nil {
+			pm := *rep.TelemetryTail[len(rep.TelemetryTail)-1].PrimaryMetric
+			cr.PrimaryMetric = &pm
+		}
+		rows = append(rows, cr)
+	}
+
+	deltas := make([]map[string]any, 0)
+	if len(rows) > 1 {
+		base := rows[0]
+		for _, r := range rows[1:] {
+			d := map[string]any{
+				"individual_id": r.IndividualID,
+				"baseline_id":   base.IndividualID,
+			}
+			if r.Tick != nil && base.Tick != nil {
+				d["delta_ticks"] = int64(*r.Tick) - int64(*base.Tick)
+			}
+			if r.Nodes != nil && base.Nodes != nil {
+				d["delta_nodes"] = *r.Nodes - *base.Nodes
+			}
+			if r.Edges != nil && base.Edges != nil {
+				d["delta_edges"] = *r.Edges - *base.Edges
+			}
+			if r.EffectiveRank != nil && base.EffectiveRank != nil {
+				d["delta_effective_rank"] = *r.EffectiveRank - *base.EffectiveRank
+			}
+			if r.PrimaryMetric != nil && base.PrimaryMetric != nil {
+				d["delta_primary_metric"] = *r.PrimaryMetric - *base.PrimaryMetric
+			}
+			deltas = append(deltas, d)
+		}
+	}
+
+	if asJSON {
+		printJSON(map[string]any{
+			"root":             root,
+			"count":            len(rows),
+			"individuals":      rows,
+			"deltas_vs_first":  deltas,
+		})
+		return nil
+	}
+
+	header := fmt.Sprintf("%-18s %-10s %-14s %-12s %-8s %-6s %-6s %-7s %-10s %-8s %-7s %s",
+		"ID", "ROLE", "PARENT", "STATE", "TICKS", "NODES", "EDGES", "EFF_RK", "LAW", "PRIMARY", "DROPS", "CKPT")
+	fmt.Println(header)
+	fmt.Println(strings.Repeat("-", len(header)))
+	for _, r := range rows {
+		parentS := "-"
+		if r.ParentID != nil && *r.ParentID != "" {
+			parentS = *r.ParentID
+		}
+		ticksS := "-"
+		if r.Tick != nil {
+			ticksS = strconv.FormatUint(*r.Tick, 10)
+		}
+		nodesS := "-"
+		if r.Nodes != nil {
+			nodesS = strconv.Itoa(*r.Nodes)
+		}
+		edgesS := "-"
+		if r.Edges != nil {
+			edgesS = strconv.Itoa(*r.Edges)
+		}
+		rkS := "-"
+		if r.EffectiveRank != nil {
+			rkS = fmt.Sprintf("%.2f", *r.EffectiveRank)
+		}
+		pmS := "-"
+		if r.PrimaryMetric != nil {
+			pmS = fmt.Sprintf("%.4f", *r.PrimaryMetric)
+		}
+		ckptS := "-"
+		if r.LastCkptID != nil && *r.LastCkptID != "" {
+			ckptS = *r.LastCkptID
+		}
+		fmt.Printf("%-18s %-10s %-14s %-12s %-8s %-6s %-6s %-7s %-10s %-8s %-7d %s\n",
+			r.IndividualID, firstNonEmpty(r.Role, "-"), parentS, r.State,
+			ticksS, nodesS, edgesS, rkS, firstNonEmpty(r.ActiveLaw, "-"), pmS, r.DroppedRecords, ckptS)
+	}
+	return nil
+}
+
+func validateControlPayload(cmdType string, payload map[string]any) error {
+	if !validControlTypes[cmdType] {
+		return fmt.Errorf("unsupported control type %q; expected set_law|blend_law|set_modulation|set_tempo_vs_tau|freeze_plasticity|freeze_morphology|inspect_summary|checkpoint|stop", cmdType)
+	}
+	if payload == nil {
+		payload = map[string]any{}
+	}
+	switch cmdType {
+	case "set_law":
+		law, ok := payload["law"].(string)
+		if !ok || strings.TrimSpace(law) == "" {
+			return errors.New("set_law requires non-empty string payload.law")
+		}
+	case "blend_law":
+		target, _ := payload["target_law"].(string)
+		if strings.TrimSpace(target) == "" {
+			target, _ = payload["law_b"].(string)
+		}
+		if strings.TrimSpace(target) == "" {
+			return errors.New("blend_law requires non-empty string payload.target_law (or law_b)")
+		}
+		alpha, ok := payload["alpha"].(float64)
+		if !ok || math.IsNaN(alpha) || math.IsInf(alpha, 0) || alpha < 0.0 || alpha > 1.0 {
+			return errors.New("blend_law requires finite numeric payload.alpha in [0, 1]")
+		}
+	case "set_modulation":
+		_, hasGain := payload["gain"]
+		_, hasBias := payload["bias"]
+		if !hasGain && !hasBias {
+			return errors.New("set_modulation requires payload.gain and/or payload.bias")
+		}
+		if hasGain {
+			g, ok := payload["gain"].(float64)
+			if !ok || math.IsNaN(g) || math.IsInf(g, 0) || g < 0.0 || g > 100.0 {
+				return errors.New("set_modulation payload.gain must be finite in [0, 100]")
+			}
+		}
+		if hasBias {
+			b, ok := payload["bias"].(float64)
+			if !ok || math.IsNaN(b) || math.IsInf(b, 0) || b < -100.0 || b > 100.0 {
+				return errors.New("set_modulation payload.bias must be finite in [-100, 100]")
+			}
+		}
+	case "set_tempo_vs_tau":
+		tv, ok := payload["tempo_vs_tau"].(float64)
+		if !ok || math.IsNaN(tv) || math.IsInf(tv, 0) || tv <= 0.0 || tv > 1000.0 {
+			return errors.New("set_tempo_vs_tau requires finite numeric payload.tempo_vs_tau in (0, 1000]")
+		}
+	case "freeze_plasticity", "freeze_morphology":
+		if _, ok := payload["frozen"].(bool); !ok {
+			return fmt.Errorf("%s requires boolean payload.frozen", cmdType)
+		}
+	}
+	return nil
+}
+
+func dispatchControlCommand(
+	root, indID, cmdType string,
+	payload map[string]any,
+	cmdID string,
+	ttlSec float64,
+	wait bool,
+	timeoutSec float64,
+	allowReference bool,
+) (map[string]any, error) {
+	return dispatchControlCommandContext(context.Background(), root, indID, cmdType, payload, cmdID, ttlSec, wait, timeoutSec, allowReference)
+}
+
+func dispatchControlCommandContext(
+	ctx context.Context,
+	root, indID, cmdType string,
+	payload map[string]any,
+	cmdID string,
+	ttlSec float64,
+	wait bool,
+	timeoutSec float64,
+	allowReference bool,
+) (map[string]any, error) {
+	if err := validateIndividualID(indID); err != nil {
+		return nil, err
+	}
+	if err := validateControlPayload(cmdType, payload); err != nil {
+		return nil, err
+	}
+	indDir := filepath.Join(root, indID)
+	meta, err := readJSONFile[Meta](filepath.Join(indDir, "meta.json"))
+	if err != nil {
+		return nil, fmt.Errorf("individual %q not initialized at %s: %w", indID, indDir, err)
+	}
+
+	refOverride := false
+	if meta.Role == "reference" {
+		if !allowReference {
+			return nil, fmt.Errorf(
+				"SAFETY GUARD: individual %q has role=\"reference\"; dynamic control %q is blocked on reference individuals (use a fork or pass --allow-reference to override)",
+				indID, cmdType,
+			)
+		}
+		refOverride = true
+		fmt.Fprintf(os.Stderr, "WARNING: --allow-reference override used for %s on reference individual %s\n", cmdType, indID)
+	}
+
+	res, err := enqueueCommand(indDir, cmdType, payload, cmdID, ttlSec, false)
+	if err != nil {
+		return nil, err
+	}
+	if wait && (res.IdempotentHit == nil || *res.IdempotentHit != "ack") {
+		ack, err := waitForAckContext(ctx, indDir, res.CmdID, time.Duration(timeoutSec*float64(time.Second)))
+		if err != nil {
+			return nil, err
+		}
+		res.Ack = ack
+	}
+
+	out := map[string]any{
+		"individual_id":           indID,
+		"role":                    meta.Role,
+		"reference_guard_override": refOverride,
+		"idempotent_hit":          res.IdempotentHit,
+		"cmd_id":                  res.CmdID,
+		"path":                    res.Path,
+		"command":                 res.Command,
+		"ack":                     res.Ack,
+	}
+	return out, nil
+}
+
+func runControl(globalRoot string, args []string) error {
+	fs := flag.NewFlagSet("control", flag.ContinueOnError)
+	rootArg := globalRoot
+	addRootFlag(fs, &rootArg)
+	var (
+		indID          string
+		cmdType        string
+		payloadRaw     string
+		cmdID          string
+		ttlSec         float64
+		wait           bool
+		timeoutSec     float64
+		allowReference bool
+	)
+	fs.StringVar(&indID, "individual-id", "", "Individual ID (required)")
+	fs.StringVar(&cmdType, "type", "", "Control type: set_law|blend_law|set_modulation|set_tempo_vs_tau|freeze_plasticity|freeze_morphology|inspect_summary|checkpoint|stop")
+	fs.StringVar(&payloadRaw, "payload", "{}", "JSON object string or @path/to/file.json")
+	fs.StringVar(&cmdID, "cmd-id", "", "Optional explicit idempotency cmd_id")
+	fs.Float64Var(&ttlSec, "ttl-sec", 300.0, "Command TTL in seconds")
+	fs.BoolVar(&wait, "wait", false, "Wait for ack")
+	fs.Float64Var(&timeoutSec, "timeout-sec", 30.0, "Ack wait timeout in seconds")
+	fs.BoolVar(&allowReference, "allow-reference", false, "Allow dynamic control on role=reference individual (explicit override)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if indID == "" || cmdType == "" {
+		return errors.New("control requires --individual-id and --type")
+	}
+	root, err := resolveRoot(rootArg)
+	if err != nil {
+		return err
+	}
+	payload, err := parsePayload(payloadRaw)
+	if err != nil {
+		return err
+	}
+	out, err := dispatchControlCommand(root, indID, cmdType, payload, cmdID, ttlSec, wait, timeoutSec, allowReference)
+	if err != nil {
+		return err
+	}
+	printJSON(out)
+	return nil
+}

@@ -1,0 +1,189 @@
+{
+  "schema": "so19_real_vision_organ_manifest_v1",
+  "dataset": {
+    "name": "CIFAR-100",
+    "local_cache_dir": "/Users/olostan/.cache/synaptic-continuum/cifar100/cifar-100-python",
+    "train_sha256": "735e79b04f092ca3d2e6d07f368c0a7d70d48c48d28865950cc24454cf45129b",
+    "test_sha256": "4b67687d9933c4db8f0831104447f15b93774f4f464bd0516f0f0f2ac83b7864",
+    "selected_classes": [
+      {
+        "slot": 0,
+        "fine_id": 30,
+        "fine_name": "dolphin",
+        "coarse_id": 0,
+        "coarse_name": "aquatic_mammals",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 1,
+        "fine_id": 1,
+        "fine_name": "aquarium_fish",
+        "coarse_id": 1,
+        "coarse_name": "fish",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 2,
+        "fine_id": 70,
+        "fine_name": "rose",
+        "coarse_id": 2,
+        "coarse_name": "flowers",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 3,
+        "fine_id": 9,
+        "fine_name": "bottle",
+        "coarse_id": 3,
+        "coarse_name": "food_containers",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 4,
+        "fine_id": 0,
+        "fine_name": "apple",
+        "coarse_id": 4,
+        "coarse_name": "fruit_and_vegetables",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 5,
+        "fine_id": 22,
+        "fine_name": "clock",
+        "coarse_id": 5,
+        "coarse_name": "household_electrical_devices",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 6,
+        "fine_id": 20,
+        "fine_name": "chair",
+        "coarse_id": 6,
+        "coarse_name": "household_furniture",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 7,
+        "fine_id": 14,
+        "fine_name": "butterfly",
+        "coarse_id": 7,
+        "coarse_name": "insects",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 8,
+        "fine_id": 43,
+        "fine_name": "lion",
+        "coarse_id": 8,
+        "coarse_name": "large_carnivores",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 9,
+        "fine_id": 12,
+        "fine_name": "bridge",
+        "coarse_id": 9,
+        "coarse_name": "large_man-made_outdoor_things",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 10,
+        "fine_id": 49,
+        "fine_name": "mountain",
+        "coarse_id": 10,
+        "coarse_name": "large_natural_outdoor_scenes",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 11,
+        "fine_id": 31,
+        "fine_name": "elephant",
+        "coarse_id": 11,
+        "coarse_name": "large_omnivores_and_herbivores",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 12,
+        "fine_id": 93,
+        "fine_name": "turtle",
+        "coarse_id": 15,
+        "coarse_name": "reptiles",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 13,
+        "fine_id": 52,
+        "fine_name": "oak_tree",
+        "coarse_id": 17,
+        "coarse_name": "trees",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 14,
+        "fine_id": 8,
+        "fine_name": "bicycle",
+        "coarse_id": 18,
+        "coarse_name": "vehicles_1",
+        "n_train": 20,
+        "n_test": 10
+      },
+      {
+        "slot": 15,
+        "fine_id": 89,
+        "fine_name": "tractor",
+        "coarse_id": 19,
+        "coarse_name": "vehicles_2",
+        "n_train": 20,
+        "n_test": 10
+      }
+    ],
+    "total_stream_images": 480,
+    "pca_calibration_images": 1680,
+    "pca_calibration_classes": 84,
+    "pca_overlap_with_stream_classes": 0,
+    "pca_overlap_with_stream_images": 0
+  },
+  "vision_organ": {
+    "name": "DINOv2-ViT-S/14",
+    "source": "local_torch_hub_cache",
+    "checkpoint": "dinov2_vits14_pretrain.pth",
+    "checkpoint_sha256": "b938bf1bc15cd2ec0feacfe3a1bb553fe8ea9ca46a7e1d8d00217f29aef60cd9",
+    "raw_dim": 384,
+    "ssl_only_no_classification_head": true,
+    "device": "mps"
+  },
+  "projection": {
+    "method": "unsupervised_pca_disjoint_classes",
+    "d_obs": 24,
+    "explained_variance_ratio_top24": 0.3212556540966034,
+    "l2_normalized": true
+  },
+  "diagnostics": {
+    "mean_intra_class_train_cos_pca24": 0.5533722499385476,
+    "mean_intra_class_test_to_train_cos_pca24": 0.5601903339847922,
+    "mean_inter_class_train_cos_pca24": -0.006075239935307763,
+    "1nn_unseen_test_acc_pca24": 0.90625,
+    "1nn_unseen_test_acc_raw384": 0.98125,
+    "extraction_wall_sec": 8.829
+  },
+  "binary_pack": {
+    "path": "/tmp/so19_real_vision_organ_pack.bin",
+    "bytes": 821800,
+    "sha256": "1acdd94e2cca3de9a1737de3fab72b825c5e5485c2a309d63942b4690f91fd50",
+    "format": "SO19RVP1_little_endian_float32"
+  }
+}

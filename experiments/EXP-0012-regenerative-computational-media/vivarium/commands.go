@@ -545,9 +545,14 @@ type IndividualStatusRow struct {
 
 func collectIndividualStatus(root, indID string) IndividualStatusRow {
 	indDir := filepath.Join(root, indID)
+	telTail, _ := readTelemetryTail(indDir, 1)
+	return collectIndividualStatusWithTail(root, indID, telTail)
+}
+
+func collectIndividualStatusWithTail(root, indID string, telTail []TelemetryRow) IndividualStatusRow {
+	indDir := filepath.Join(root, indID)
 	meta, _ := readJSONFile[Meta](filepath.Join(indDir, "meta.json"))
 	st, stErr := readJSONFile[Status](filepath.Join(indDir, "status.json"))
-	telTail, _ := readTelemetryTail(indDir, 1)
 	pending, _ := listPendingCommands(indDir)
 
 	rawState := st.State
@@ -833,18 +838,30 @@ func parsePayload(raw string) (map[string]any, error) {
 	return obj, nil
 }
 
+func isReferenceGuardedSteerCmd(cmdType string) bool {
+	switch cmdType {
+	case "set_law", "blend_law", "set_modulation", "set_tempo_vs_tau",
+		"freeze_plasticity", "freeze_morphology",
+		"attach_organ", "detach_organ", "inject_probe":
+		return true
+	default:
+		return false
+	}
+}
+
 func runSteer(globalRoot string, args []string) error {
 	fs := flag.NewFlagSet("steer", flag.ContinueOnError)
 	rootArg := globalRoot
 	addRootFlag(fs, &rootArg)
 	var (
-		indID      string
-		cmdType    string
-		payloadRaw string
-		cmdID      string
-		ttlSec     float64
-		wait       bool
-		timeoutSec float64
+		indID          string
+		cmdType        string
+		payloadRaw     string
+		cmdID          string
+		ttlSec         float64
+		wait           bool
+		timeoutSec     float64
+		allowReference bool
 	)
 	fs.StringVar(&indID, "individual-id", "", "Individual ID (required)")
 	fs.StringVar(&cmdType, "type", "", "Command type: checkpoint|stop|steer_env|attach_organ|detach_organ|inject_probe|noop")
@@ -853,6 +870,7 @@ func runSteer(globalRoot string, args []string) error {
 	fs.Float64Var(&ttlSec, "ttl-sec", 300.0, "Command TTL in seconds")
 	fs.BoolVar(&wait, "wait", false, "Wait for ack")
 	fs.Float64Var(&timeoutSec, "timeout-sec", 30.0, "Ack wait timeout in seconds")
+	fs.BoolVar(&allowReference, "allow-reference", false, "Allow mutating command on role=reference individual (explicit override)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -867,12 +885,27 @@ func runSteer(globalRoot string, args []string) error {
 		return err
 	}
 	indDir := filepath.Join(root, indID)
-	if _, err := os.Stat(filepath.Join(indDir, "meta.json")); err != nil {
-		return fmt.Errorf("individual %q not initialized at %s", indID, indDir)
+	meta, err := readJSONFile[Meta](filepath.Join(indDir, "meta.json"))
+	if err != nil {
+		return fmt.Errorf("individual %q not initialized at %s: %w", indID, indDir, err)
 	}
 	payload, err := parsePayload(payloadRaw)
 	if err != nil {
 		return err
+	}
+	if validControlTypes[cmdType] {
+		if err := validateControlPayload(cmdType, payload); err != nil {
+			return err
+		}
+	}
+	if meta.Role == "reference" && isReferenceGuardedSteerCmd(cmdType) {
+		if !allowReference {
+			return fmt.Errorf(
+				"SAFETY GUARD: individual %q has role=\"reference\"; mutating command %q is blocked via steer on reference individuals (use a fork or pass --allow-reference to override)",
+				indID, cmdType,
+			)
+		}
+		fmt.Fprintf(os.Stderr, "WARNING: --allow-reference override used via steer for %s on reference individual %s\n", cmdType, indID)
 	}
 	res, err := enqueueCommand(indDir, cmdType, payload, cmdID, ttlSec, false)
 	if err != nil {
