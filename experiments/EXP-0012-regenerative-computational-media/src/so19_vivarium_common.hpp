@@ -347,6 +347,7 @@ constexpr uint32_t SC19_SUBSTRATE_TCAM = 101;
 constexpr uint32_t SC19_SUBSTRATE_MGPG = 102;
 constexpr uint32_t SC19_SUBSTRATE_HTLF = 103;
 constexpr uint32_t SC19_SUBSTRATE_HYBRID = 104;
+constexpr uint32_t SC19_SUBSTRATE_CONTINUUM = 105;
 constexpr char SC19_MAGIC[8] = {'S', 'C', '1', '9', 'V', '2', '\0', '\0'};
 
 constexpr uint32_t SC19_FLAG_HAS_MORPHO = 1u << 0;
@@ -1594,7 +1595,8 @@ inline void write_capability_manifest_json(
     const IndividualMetaInfo& info,
     const std::string& substrate_name,
     const Sc19ControlState& ctrl,
-    const Sc19MorphologyMeta& morpho
+    const Sc19MorphologyMeta& morpho,
+    const std::vector<std::string>& extra_caps = {}
 ) {
     std::ostringstream os;
     os << std::setprecision(9);
@@ -1610,8 +1612,11 @@ inline void write_capability_manifest_json(
        << "    \"set_modulation\",\n"
        << "    \"set_tempo_vs_tau\",\n"
        << "    \"freeze_plasticity\",\n"
-       << "    \"freeze_morphology\",\n"
-       << "    \"inspect_summary\",\n"
+       << "    \"freeze_morphology\",\n";
+    for (const auto& ec : extra_caps) {
+        os << "    \"" << json_escape(ec) << "\",\n";
+    }
+    os << "    \"inspect_summary\",\n"
        << "    \"checkpoint\",\n"
        << "    \"stop\"\n"
        << "  ],\n"
@@ -1930,6 +1935,23 @@ inline void poll_commands_dir_v2(
                             status = "error";
                             detail = err_msg.empty() ? "substrate rejected freeze_morphology" : err_msg;
                         }
+                    }
+                } else if (type == "attach_organ" || type == "detach_organ") {
+                    std::string err_msg;
+                    Sc19ControlState next = ctrl;
+                    next.last_control_tick = current_tick;
+                    next.last_control_cmd_id = cmd_id;
+                    if (apply_control(type, payload, next, err_msg)) {
+                        ctrl = next;
+                        processed_cmd_ids.insert(cmd_id);
+                        status = "applied";
+                        detail = err_msg.empty() ? (type + "_applied") : err_msg;
+                    } else if (err_msg.rfind("unsupported", 0) == 0) {
+                        status = "rejected_unsupported";
+                        detail = err_msg;
+                    } else {
+                        status = "error";
+                        detail = err_msg.empty() ? ("invalid " + type + " payload") : err_msg;
                     }
                 } else if (type == "steer_env") {
                     std::string err_msg;

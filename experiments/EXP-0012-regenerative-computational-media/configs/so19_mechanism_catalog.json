@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "campaign": "EXP-0012-SO19",
+  "date": "2026-12-14",
+  "charter": "https://github.com/olostan/SynapticContinuum/issues/85",
+  "mechanisms": [
+    {
+      "id": "M01_CONTINUUM_CORE",
+      "name": "ContinuumCore Unified Compositional Medium (SO19_CONTINUUM_V2)",
+      "status": "operational_exploratory_foundation",
+      "source": "src/continuum/{continuum_types,continuum_attention,continuum_retrospective,continuum_morpho,continuum_regions_organs,continuum_engine,continuum_serialize}.hpp + src/so19_vivarium_continuum.cpp",
+      "primitives": [
+        "Activation (first-class causal DAG entity, strict OBSERVED vs IMAGINED/RETRO partition)",
+        "Trajectory (branching, convergence, interruption, reactivation, K=3 multi-horizon FutureBranch)",
+        "Node (acquired 16D predictive embedding, 2..6D adaptive Oja subspace, bounded 32-ref history ring, versioned NodeRemap tombstones)",
+        "Region (4 overlapping fluid regions, 5 local laws L0..L4, decoupled omega vs tau_sens)",
+        "PhysicalSegment (16 hardware-localized cache segments, sparse top-K active routing, async SegmentMessage queue)",
+        "SlowManifold (complementary rank-24 tanh bilinear operator) + ExceptionEntry bank",
+        "OrganPort (replaceable sensory, associative with decoupled trust trace, expressive with efference-copy habituation & legitimate silence)"
+      ],
+      "contracts": {
+        "checkpoint": "SC19V2 full-state padding-free binary + FIPS SHA-256 + atomic tmp->fsync->rename (0.0 byte-exact 2-hop/3-hop separate-OS-process parity)",
+        "telemetry": "RAM-first 4096-record ring + Welford aggregates + lossless gzip chunks + continuum_snapshot.json",
+        "controls": ["set_law", "blend_law", "set_modulation", "set_tempo_vs_tau", "freeze_plasticity", "freeze_morphology", "attach_organ", "detach_organ", "inspect_summary", "checkpoint", "stop"]
+      },
+      "compatibility": "Integrates TCAM, MGPG, HTLF, I25 expressive silence, I30/I36 phase binding, I44 decoupled organ trust, and SO-18 tempo/tau decoupling inside one shared state.",
+      "failure_domains": "First integrated version: OrganPort associative proposals and regional law_mix currently modulate ambient_state/mod_local rather than directly gating Node predictors; retrospective threshold sensitivity requires further tuning for reversal vs contradiction discrimination."
+    },
+    {
+      "id": "M02_TCAM_MGPG_HYBRID",
+      "name": "TCAM_MGPG_HYBRID (Trajectory DAG + Complementary Fast/Slow Bilinear Manifold)",
+      "status": "qualified_in_scope_n16_sealed",
+      "source": "src/so19_unified_morpho_suite.cpp + src/so19_stage4_real_organ.cpp + src/so19_vivarium_hybrid.cpp",
+      "evidence": {
+        "track1_n16_1301xx": "cond=0.995, ambig=0.986, comp_ho=0.743, traj_h2/mid/rev=1.000/1.000/0.975, rare=1.000 (empirical p=0.032, prio=0.750, prSep=+1.338), rev_adapt=0.999, unflip=0.995, post_noise=0.994, fam_dN=0.0, noise_dN=0.0; Phase D strict parity SILENT_ACTIVE (+0.0686 comp, +0.0746 acq) beat all 5 controls incl. FILTERED_PRIORITY_REPLAY (+0.0534, +0.0661).",
+        "track2_real_dinov2_n16_1302xx": "SeenUnP=0.7654 (0.8490 post-quiet), Ambig=0.6841, Rare=0.9979, PrioSep=+1.2328, RevAd=0.8201, PostSn=0.7996, NBloat=0.0; Phase D SILENT_ACTIVE (+0.0486 seen, +0.2267 comp, +0.2157 acq) beat FILTERED_PRIORITY_REPLAY on all 3 axes."
+      },
+      "resources": "49.6 nodes, 16,741 ops/tick, 1,149 KB state (Track 1); 2,649 params, 10,383 ops/tick (Stage 4).",
+      "failure_domains": "Track 1 Phase D yield_acq (+0.0746) narrowly missed preregistered +0.08 floor by 0.0054; EventSlab fixed capacity 1792 obs + 256 img requires periodic consolidation for unbounded lifetimes."
+    },
+    {
+      "id": "M03_TCAM_V2",
+      "name": "TCAM_V2 (Trajectory-Centric Associative Morphogenesis)",
+      "status": "qualified_in_scope_n16_sealed",
+      "source": "src/so19_tcam_discovery.cpp + src/so19_unified_morpho_suite.cpp + src/so19_stage4_real_organ.cpp",
+      "evidence": {
+        "track1_n16_1301xx": "cond=0.986, ambig=0.986, comp_ho=0.749, traj_h2/mid/rev=1.000/1.000/0.975, rare=1.000, rev_adapt=1.000, post_noise=0.994, noise_dN=0.0.",
+        "track2_real_dinov2_n16_1302xx": "SeenUnP=0.8038, Ambig=0.6797, Rare=0.9964, RevAd=0.8470, PostSn=0.8296, NBloat=0.0."
+      },
+      "failure_domains": "Higher ops/tick (23,042) than HYBRID (16,741); Wave 1 covariance C_xx drifted under noise until noise-gating was added in v2."
+    },
+    {
+      "id": "M04_MGPG_V2",
+      "name": "MGPG_V2 (Morphogenetic Growing Predictive Gas + Slow Bilinear Manifold)",
+      "status": "partial_qualified_with_honest_limits",
+      "source": "src/so19_mgpg_discovery.cpp + src/so19_unified_morpho_suite.cpp + src/so19_vivarium_mgpg.cpp",
+      "evidence": {
+        "track1_n16_1301xx": "cond=0.997, ambig=0.895, comp_ho=0.741, rare=1.000, rev_adapt=0.991, unflip=0.998, post_noise=0.997, noise_dN=0.0 at 8,026 ops/tick.",
+        "honest_limits": "Trails TCAM/HYBRID on retrospective contradiction revision (traj_rev=0.616 vs 0.975) and prototype-averaged Phase D replay (+0.0388) trails exact-transition FILTERED_PRIORITY_REPLAY (+0.0551)."
+      }
+    },
+    {
+      "id": "M05_HTLF_TILED_GPU",
+      "name": "HTLF (Hardware-Friendly Sparse Tiled Heterogeneous Field — CPU + Metal + CUDA)",
+      "status": "hardware_scaling_qualified_cognitive_partial",
+      "source": "src/so19_htlf_common.hpp + src/so19_htlf_metal.mm + src/so19_htlf_cuda.cu + src/so19_htlf_cpu_bench.cpp + src/so19_vivarium_htlf.cpp",
+      "evidence": {
+        "full_state_gpu_parity": "2,164,608 floats + 1,632 ints = 0 int mismatches, max_abs_diff <= 2.46e-7 across M5 Pro Metal, RTX 3080 Ti (cuda:0), RTX 3060 (cuda:1) for both inference_only and plasticity_on.",
+        "scaling_pareto": "B=1 single individual: M5 Pro CPU 1T wins (6.84–7.88 us/tick vs 40–90 us GPU launch overhead, 393x–401x speedup over Dense at N=65,536 across M5/x299/Lenobox). B=256 batched at N=65,536 (4.23 GB alloc, 0.24% active): RTX 3080 Ti hits 11.24 MT/s (inference) / 6.91 MT/s (plasticity_on, 4.2x vs CPU 8T, 21.9x vs CPU 1T); M5 Pro Metal hits 6.29 / 4.26 MT/s.",
+        "honest_cognitive_negative": "Under symmetric LRs in Track 1 n=16, HTLF_V2 LEARNED_GATE starved g_l3 during Phase B novelty (comp_ho=0.530 vs HOMOG_FAST 0.668 / SHAM_SWITCH 0.688)."
+      }
+    },
+    {
+      "id": "M06_VIVARIUM_V2",
+      "name": "Vivarium v2 (SC19V2 Dynamic-Morphology Lifecycle, RAM-First Gzip Telemetry & Live Lab Bench)",
+      "status": "operational_verified",
+      "source": "src/so19_vivarium_common.hpp + vivarium/{contract,commands,v2_commands,v2_ui,vivarium_v2_test}.go",
+      "evidence": "12/12 Go tests PASS (incl. all 5 SO-18 tests); zero remove_all hazard; 0.0 byte-exact 2-hop/3-hop separate-OS-process parity across 4 substrates (mgpg, htlf, hybrid, continuum); x299->Lenobox 0.0 byte-exact cross-host restore; 10.56x–12.41x lossless gzip telemetry compression (32.7 MB total across 3 hosts at 1h vs SO-18 11.2 GB); strict role=reference 403 UI & CLI guard."
+    }
+  ]
+}

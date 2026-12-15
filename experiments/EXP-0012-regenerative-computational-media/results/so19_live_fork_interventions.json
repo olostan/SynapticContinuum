@@ -1,0 +1,572 @@
+{
+  "schema_version": "1.0",
+  "suite": "so19_mid_run_live_verification",
+  "captured_utc": "2026-12-15T02:56:26Z",
+  "safety_invariants": {
+    "reference_individuals_mutated_or_paused": false,
+    "so18_directories_untouched": true,
+    "fork_mode": "use_latest_checkpoint_zero_parent_interruption"
+  },
+  "check_1_fleet_health_snapshot": {
+    "summary": {
+      "individuals_alive": 12,
+      "individuals_total": 12,
+      "finite_ok_count": 12,
+      "watchdogs_alive": 3,
+      "watchdogs_total": 3,
+      "total_watchdog_actions": 0,
+      "total_watchdog_headroom_faults": 0,
+      "total_telemetry_gz_bytes": 7212202,
+      "total_telemetry_raw_bytes": 76174059,
+      "overall_compression_ratio": 10.562
+    },
+    "hosts": {
+      "m5pro": {
+        "host": "macbook64.lan",
+        "root": "/Users/olostan/.local/share/synaptic-continuum/vivarium_so19",
+        "watchdog_alive": true,
+        "watchdog_log_entries": 87,
+        "watchdog_actions_count": 0,
+        "watchdog_headroom_faults": 0,
+        "watchdog_latest_utc": "2026-12-15T02:55:07Z",
+        "host_health": {
+          "os": "darwin",
+          "free_mem_pct": 19.463443756103516,
+          "thermal_warning": false,
+          "headroom_breached": false
+        },
+        "individuals": [
+          {
+            "individual_id": "hybrid_ref_130001",
+            "role": "reference",
+            "substrate": "SO19_HYBRID_V2",
+            "pid": 65452,
+            "pid_alive": true,
+            "telemetry_tick": 174400000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000002_t133445632",
+            "telemetry_chunks_count": 5,
+            "telemetry_gz_bytes": 1084152,
+            "telemetry_raw_bytes": 12477913,
+            "telemetry_rows": 17440,
+            "compression_ratio": 11.509
+          },
+          {
+            "individual_id": "hybrid_ref_130002",
+            "role": "reference",
+            "substrate": "SO19_HYBRID_V2",
+            "pid": 65455,
+            "pid_alive": true,
+            "telemetry_tick": 173810000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000002_t132854272",
+            "telemetry_chunks_count": 5,
+            "telemetry_gz_bytes": 1085296,
+            "telemetry_raw_bytes": 12435605,
+            "telemetry_rows": 17381,
+            "compression_ratio": 11.458
+          },
+          {
+            "individual_id": "hybrid_ref_130003",
+            "role": "reference",
+            "substrate": "SO19_HYBRID_V2",
+            "pid": 65458,
+            "pid_alive": true,
+            "telemetry_tick": 175780000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000002_t134820608",
+            "telemetry_chunks_count": 5,
+            "telemetry_gz_bytes": 1096132,
+            "telemetry_raw_bytes": 12576850,
+            "telemetry_rows": 17578,
+            "compression_ratio": 11.474
+          },
+          {
+            "individual_id": "hybrid_ref_130004",
+            "role": "reference",
+            "substrate": "SO19_HYBRID_V2",
+            "pid": 65461,
+            "pid_alive": true,
+            "telemetry_tick": 155900000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000002_t114941696",
+            "telemetry_chunks_count": 5,
+            "telemetry_gz_bytes": 978070,
+            "telemetry_raw_bytes": 11185636,
+            "telemetry_rows": 15590,
+            "compression_ratio": 11.436
+          }
+        ]
+      },
+      "x299": {
+        "host": "x299",
+        "root": "/mnt/work/so19/vivarium_data",
+        "watchdog_alive": true,
+        "watchdog_log_entries": 86,
+        "watchdog_actions_count": 0,
+        "watchdog_headroom_faults": 0,
+        "watchdog_latest_utc": "2026-12-15T02:55:06Z",
+        "host_health": {
+          "os": "linux",
+          "free_mem_pct": 96.81190197860533,
+          "max_temp_c": 45,
+          "thermal_warning": false,
+          "headroom_breached": false
+        },
+        "individuals": [
+          {
+            "individual_id": "mgpg_ref_130011",
+            "role": "reference",
+            "substrate": "SO19_MGPG_V2",
+            "pid": 32754,
+            "pid_alive": true,
+            "telemetry_tick": 44790000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000001_t22476544",
+            "telemetry_chunks_count": 2,
+            "telemetry_gz_bytes": 358819,
+            "telemetry_raw_bytes": 3251417,
+            "telemetry_rows": 4479,
+            "compression_ratio": 9.061
+          },
+          {
+            "individual_id": "mgpg_ref_130012",
+            "role": "reference",
+            "substrate": "SO19_MGPG_V2",
+            "pid": 32766,
+            "pid_alive": true,
+            "telemetry_tick": 35060000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000001_t17586688",
+            "telemetry_chunks_count": 2,
+            "telemetry_gz_bytes": 281304,
+            "telemetry_raw_bytes": 2546126,
+            "telemetry_rows": 3506,
+            "compression_ratio": 9.051
+          },
+          {
+            "individual_id": "mgpg_ref_130013",
+            "role": "reference",
+            "substrate": "SO19_MGPG_V2",
+            "pid": 32778,
+            "pid_alive": true,
+            "telemetry_tick": 50950000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000001_t25660160",
+            "telemetry_chunks_count": 2,
+            "telemetry_gz_bytes": 425173,
+            "telemetry_raw_bytes": 3698539,
+            "telemetry_rows": 5095,
+            "compression_ratio": 8.699
+          },
+          {
+            "individual_id": "mgpg_ref_130014",
+            "role": "reference",
+            "substrate": "SO19_MGPG_V2",
+            "pid": 32790,
+            "pid_alive": true,
+            "telemetry_tick": 43290000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000001_t21675008",
+            "telemetry_chunks_count": 2,
+            "telemetry_gz_bytes": 351478,
+            "telemetry_raw_bytes": 3143771,
+            "telemetry_rows": 4329,
+            "compression_ratio": 8.944
+          }
+        ]
+      },
+      "lenobox": {
+        "host": "lenobox",
+        "root": "/home/olostan/so19/vivarium_data",
+        "watchdog_alive": true,
+        "watchdog_log_entries": 81,
+        "watchdog_actions_count": 0,
+        "watchdog_headroom_faults": 0,
+        "watchdog_latest_utc": "2026-12-15T02:54:55Z",
+        "host_health": {
+          "os": "linux",
+          "free_mem_pct": 95.11637166494299,
+          "max_temp_c": 35,
+          "thermal_warning": false,
+          "headroom_breached": false
+        },
+        "individuals": [
+          {
+            "individual_id": "htlf_ref_130021",
+            "role": "reference",
+            "substrate": "SO19_HTLF_V2",
+            "pid": 627533,
+            "pid_alive": true,
+            "telemetry_tick": 51960000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000001_t26099456",
+            "telemetry_chunks_count": 2,
+            "telemetry_gz_bytes": 388524,
+            "telemetry_raw_bytes": 3725427,
+            "telemetry_rows": 5196,
+            "compression_ratio": 9.589
+          },
+          {
+            "individual_id": "htlf_ref_130022",
+            "role": "reference",
+            "substrate": "SO19_HTLF_V2",
+            "pid": 627545,
+            "pid_alive": true,
+            "telemetry_tick": 51620000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000001_t25943808",
+            "telemetry_chunks_count": 2,
+            "telemetry_gz_bytes": 387694,
+            "telemetry_raw_bytes": 3700672,
+            "telemetry_rows": 5162,
+            "compression_ratio": 9.545
+          },
+          {
+            "individual_id": "htlf_ref_130023",
+            "role": "reference",
+            "substrate": "SO19_HTLF_V2",
+            "pid": 627557,
+            "pid_alive": true,
+            "telemetry_tick": 51940000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000001_t26073856",
+            "telemetry_chunks_count": 2,
+            "telemetry_gz_bytes": 389436,
+            "telemetry_raw_bytes": 3723900,
+            "telemetry_rows": 5194,
+            "compression_ratio": 9.562
+          },
+          {
+            "individual_id": "htlf_ref_130024",
+            "role": "reference",
+            "substrate": "SO19_HTLF_V2",
+            "pid": 627569,
+            "pid_alive": true,
+            "telemetry_tick": 51720000,
+            "finite_ok": true,
+            "health": "ok",
+            "checkpoints_count": 2,
+            "last_ckpt_id": "ckpt_000001_t25961216",
+            "telemetry_chunks_count": 2,
+            "telemetry_gz_bytes": 386124,
+            "telemetry_raw_bytes": 3708203,
+            "telemetry_rows": 5172,
+            "compression_ratio": 9.604
+          }
+        ]
+      }
+    }
+  },
+  "check_2_live_fork_and_paired_controls": {
+    "hybrid_m5pro": {
+      "parent_id": "hybrid_ref_130001",
+      "parent_pid_before": 65452,
+      "parent_pid_after": 65452,
+      "parent_pid_unchanged": true,
+      "parent_telemetry_tick_before": 174400000,
+      "parent_live_status_tick_after": 194753216,
+      "parent_last_heartbeat_utc_after": "2026-12-15T02:56:25Z",
+      "parent_uninterrupted": true,
+      "fork_ckpt_id": "ckpt_000002_t133445632",
+      "fork_ckpt_tick": 133445632,
+      "fork_ckpt_sha256": "0fe480d00b2606f571258003f0605ef2f62755cdbd908e25322a510d8f34fa9b",
+      "target_max_ticks": 133475632,
+      "ctrl_id": "hybrid_fork_130001_ctrl",
+      "steer_id": "hybrid_fork_130001_steer",
+      "controls_dispatched": [
+        {
+          "cmd_id": "cmd-000001-48a71710",
+          "type": "freeze_morphology",
+          "payload": {"frozen": true},
+          "status": "applied",
+          "applied_tick": 133445632,
+          "detail": "morphology_frozen=true"
+        },
+        {
+          "cmd_id": "cmd-000002-d7021938",
+          "type": "set_law",
+          "payload": {"law": "no_reverse"},
+          "status": "applied",
+          "applied_tick": 133445632,
+          "detail": "law=no_reverse"
+        }
+      ],
+      "ctrl_final": {
+        "ckpt_id": "ckpt_000003_t133475632",
+        "ckpt_tick": 133475632,
+        "bin_sha256": "6dde46f64768d06e35bae4b30f414e6d4a7affff20078a6200e56e4efbbbe895",
+        "nodes": 53,
+        "edges": 1763,
+        "effective_rank": 10.8414679,
+        "active_law": "default",
+        "primary_metric": 0.946400389,
+        "dropped_records": 0
+      },
+      "steer_final": {
+        "ckpt_id": "ckpt_000003_t133475632",
+        "ckpt_tick": 133475632,
+        "bin_sha256": "f12d5c5300033a32c7fb9837fb42330ceeddc3914deaa18dc63a3efe12023fa3",
+        "nodes": 53,
+        "edges": 1763,
+        "effective_rank": 8.86133575,
+        "active_law": "no_reverse",
+        "primary_metric": 0.888540784,
+        "dropped_records": 0
+      },
+      "sha256_diverged": true,
+      "deltas_steer_minus_ctrl": {
+        "delta_nodes": 0,
+        "delta_edges": 0,
+        "delta_effective_rank": -1.9801321499999993,
+        "delta_primary_metric": -0.05785960499999998
+      }
+    },
+    "mgpg_x299": {
+      "parent_id": "mgpg_ref_130011",
+      "parent_pid_before": 32754,
+      "parent_pid_after": 32754,
+      "parent_pid_unchanged": true,
+      "parent_telemetry_tick_before": 44790000,
+      "parent_live_status_tick_after": 64736960,
+      "parent_last_heartbeat_utc_after": "2026-12-15T02:56:26Z",
+      "parent_uninterrupted": true,
+      "fork_ckpt_id": "ckpt_000002_t44796416",
+      "fork_ckpt_tick": 44796416,
+      "target_max_ticks": 44826416,
+      "ctrl_id": "mgpg_fork_130011_ctrl",
+      "steer_id": "mgpg_fork_130011_steer",
+      "controls_dispatched": [
+        {
+          "cmd_id": "cmd-000001-f54e7689",
+          "type": "freeze_plasticity",
+          "payload": {"frozen": true},
+          "status": "applied",
+          "applied_tick": 44796416,
+          "detail": "plasticity_frozen=true"
+        },
+        {
+          "cmd_id": "cmd-000002-cf2af759",
+          "type": "set_modulation",
+          "payload": {"gain": 1.8},
+          "status": "applied",
+          "applied_tick": 44796416,
+          "detail": "mod_gain=1.800000"
+        }
+      ],
+      "ctrl_final": {
+        "ckpt_id": "ckpt_000003_t44826416",
+        "ckpt_tick": 44826416,
+        "bin_sha256": "1554de8f998521b0ae016850c25592294437a406baab207d9b04776a982dfd6d",
+        "nodes": 91,
+        "edges": 80,
+        "effective_rank": 8.57199287,
+        "num_splits": 251753,
+        "active_law": "default",
+        "primary_metric": 0.920037074,
+        "dropped_records": 0
+      },
+      "steer_final": {
+        "ckpt_id": "ckpt_000003_t44826416",
+        "ckpt_tick": 44826416,
+        "bin_sha256": "46f409e88ffc212eed7c4b6d9c7f937e7a31c345c496ee9f0c8157c9ea9256a0",
+        "nodes": 91,
+        "edges": 116,
+        "effective_rank": 8.39804077,
+        "num_splits": 251605,
+        "active_law": "default",
+        "primary_metric": 0.921932423,
+        "dropped_records": 0
+      },
+      "sha256_diverged": true,
+      "deltas_steer_minus_ctrl": {
+        "delta_nodes": 0,
+        "delta_edges": 36,
+        "delta_effective_rank": -0.17395210000000105,
+        "delta_primary_metric": 0.0018953489999999906
+      }
+    },
+    "htlf_lenobox": {
+      "parent_id": "htlf_ref_130021",
+      "parent_pid_before": 627533,
+      "parent_pid_after": 627533,
+      "parent_pid_unchanged": true,
+      "parent_telemetry_tick_before": 51960000,
+      "parent_live_status_tick_after": 70956864,
+      "parent_last_heartbeat_utc_after": "2026-12-15T02:56:25Z",
+      "parent_uninterrupted": true,
+      "fork_ckpt_id": "ckpt_000002_t51964672",
+      "fork_ckpt_tick": 51964672,
+      "target_max_ticks": 51994672,
+      "ctrl_id": "htlf_fork_130021_ctrl",
+      "steer_id": "htlf_fork_130021_steer",
+      "controls_dispatched": [
+        {
+          "cmd_id": "cmd-000001-ea99c75c",
+          "type": "set_law",
+          "payload": {"law": "L0_FAST_SENS"},
+          "status": "applied",
+          "applied_tick": 51964672,
+          "detail": "law=L0_FAST_SENS"
+        },
+        {
+          "cmd_id": "cmd-000002-f719e221",
+          "type": "set_tempo_vs_tau",
+          "payload": {"tempo_vs_tau": 1.5},
+          "schema_note": "vivarium_v2 control & so19_vivarium_common.hpp require payload.tempo_vs_tau (= omega_scale/tau_scale = 1.5/1.0)",
+          "status": "applied",
+          "applied_tick": 51964672,
+          "detail": "tempo_vs_tau=1.500000"
+        }
+      ],
+      "ctrl_final": {
+        "ckpt_id": "ckpt_000003_t51994672",
+        "ckpt_tick": 51994672,
+        "bin_sha256": "837b7caf519f7bd983103e67119990b29c4c6b0decfb8c6a852fc846d0fcc86e",
+        "nodes": 512,
+        "edges": 62,
+        "effective_rank": 6.19174957,
+        "num_splits": 454167,
+        "num_prunes": 454153,
+        "active_law": "default",
+        "max_abs_act": 0.0586373098,
+        "primary_metric": 0.884851405,
+        "dropped_records": 0
+      },
+      "steer_final": {
+        "ckpt_id": "ckpt_000003_t51994672",
+        "ckpt_tick": 51994672,
+        "bin_sha256": "f8a6f7c92de43056844f6de04b2a1a41a71b1506b17f3b563c021c95b1dbb171",
+        "nodes": 512,
+        "edges": 62,
+        "effective_rank": 6.27051926,
+        "num_splits": 454156,
+        "num_prunes": 454142,
+        "active_law": "L0_FAST_SENS",
+        "max_abs_act": 3.01389861e-07,
+        "primary_metric": 0.881824231,
+        "dropped_records": 0
+      },
+      "sha256_diverged": true,
+      "deltas_steer_minus_ctrl": {
+        "delta_nodes": 0,
+        "delta_edges": 0,
+        "delta_effective_rank": 0.07876969000000056,
+        "delta_primary_metric": -0.003027174000000077
+      }
+    }
+  },
+  "check_3_cross_host_sc19v2_restore": {
+    "source_individual": "mgpg_ref_130011",
+    "source_ckpt_id": "ckpt_000002_t44796416",
+    "start_tick": 44796416,
+    "end_tick": 44806416,
+    "ticks_executed": 10000,
+    "x86_64_byte_exact_parity": true,
+    "x299_vs_m5pro_metrics_exact_to_6dp": true,
+    "hosts": {
+      "x299": {
+        "arch": "x86_64",
+        "finite_ok": true,
+        "nodes": 95,
+        "edges": 92,
+        "mean_local_dim": 3.894737,
+        "effective_rank": 8.350962,
+        "splits": 251651,
+        "merges": 251605,
+        "prunes": 5,
+        "primary_metric": 0.928607,
+        "bin_bytes": 236613,
+        "rng_state_sha256": "a8d2cf2680fc915ac56ba38075d916bbb22f2fd4aead8e5b8c8d55291bcdceb9",
+        "final_state_sha256": "0f5b4db63561448828226c6b989ebbaebb5a7ce64a937998c6db575bc2016a9d",
+        "wall_sec": 0.412006
+      },
+      "lenobox": {
+        "arch": "x86_64",
+        "finite_ok": true,
+        "nodes": 95,
+        "edges": 92,
+        "mean_local_dim": 3.894737,
+        "effective_rank": 8.350962,
+        "splits": 251651,
+        "merges": 251605,
+        "prunes": 5,
+        "primary_metric": 0.928607,
+        "bin_bytes": 236613,
+        "rng_state_sha256": "a8d2cf2680fc915ac56ba38075d916bbb22f2fd4aead8e5b8c8d55291bcdceb9",
+        "final_state_sha256": "0f5b4db63561448828226c6b989ebbaebb5a7ce64a937998c6db575bc2016a9d",
+        "wall_sec": 0.296473
+      },
+      "m5pro": {
+        "arch": "arm64",
+        "finite_ok": true,
+        "nodes": 95,
+        "edges": 92,
+        "mean_local_dim": 3.894737,
+        "effective_rank": 8.350962,
+        "splits": 251651,
+        "merges": 251605,
+        "prunes": 5,
+        "primary_metric": 0.928607,
+        "bin_bytes": 236613,
+        "rng_state_sha256": "a8d2cf2680fc915ac56ba38075d916bbb22f2fd4aead8e5b8c8d55291bcdceb9",
+        "final_state_sha256": "ee2760509408e1d51c5e4c775d7f4eebda73efb3473bec5999facc27a0b2ee6c",
+        "wall_sec": 0.150258
+      }
+    }
+  },
+  "check_4_embedded_http_lab_bench_m5pro": {
+    "addr": "127.0.0.1:18765",
+    "get_root_status": 200,
+    "get_root_bytes": 12642,
+    "get_api_individuals_status": 200,
+    "api_individuals_count": 6,
+    "api_individuals_ids": [
+      "hybrid_fork_130001_ctrl",
+      "hybrid_fork_130001_steer",
+      "hybrid_ref_130001",
+      "hybrid_ref_130002",
+      "hybrid_ref_130003",
+      "hybrid_ref_130004"
+    ],
+    "get_api_lineage_status": 200,
+    "api_lineage_nodes_count": 6,
+    "api_lineage_edges": [
+      {
+        "ckpt_id": "ckpt_000002_t133445632",
+        "from": "hybrid_ref_130001",
+        "to": "hybrid_fork_130001_ctrl"
+      },
+      {
+        "ckpt_id": "ckpt_000002_t133445632",
+        "from": "hybrid_ref_130001",
+        "to": "hybrid_fork_130001_steer"
+      }
+    ],
+    "post_api_control_reference_guard_status": 403,
+    "post_api_control_reference_guard_error": "SAFETY GUARD: HTTP lab bench controls are strictly fork-only; reference individual \"hybrid_ref_130001\" cannot be mutated via UI",
+    "ui_server_cleanly_killed": true
+  }
+}

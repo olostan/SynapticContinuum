@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -21,6 +23,8 @@ var validControlTypes = map[string]bool{
 	"set_tempo_vs_tau":  true,
 	"freeze_plasticity": true,
 	"freeze_morphology": true,
+	"attach_organ":      true,
+	"detach_organ":      true,
 	"inspect_summary":   true,
 	"checkpoint":        true,
 	"stop":              true,
@@ -106,6 +110,7 @@ type InspectReport struct {
 	TelemetryTail      []TelemetryRow       `json:"telemetry_tail"`
 	PendingCommands    int                  `json:"pending_commands"`
 	RecentAcks         []Ack                `json:"recent_acks"`
+	ContinuumSnapshot  json.RawMessage      `json:"continuum_snapshot,omitempty"`
 }
 
 func readRecentAcks(indDir string, maxK int) []Ack {
@@ -424,7 +429,209 @@ func collectInspectReport(root, indID string, tailN int) (InspectReport, error) 
 	if acks := readRecentAcks(indDir, 10); len(acks) > 0 {
 		rep.RecentAcks = acks
 	}
+	if snapBytes, err := os.ReadFile(filepath.Join(indDir, "continuum_snapshot.json")); err == nil {
+		trimmed := bytes.TrimSpace(snapBytes)
+		if len(trimmed) > 0 && json.Valid(trimmed) {
+			rep.ContinuumSnapshot = json.RawMessage(trimmed)
+		}
+	}
 	return rep, nil
+}
+
+type continuumMetricsView struct {
+	TotalActivations        uint64  `json:"total_activations"`
+	TotalTrajectories       uint64  `json:"total_trajectories"`
+	ActiveTrajectories      uint64  `json:"active_trajectories"`
+	InterruptedTrajectories uint64  `json:"interrupted_trajectories"`
+	ReactivatedTrajectories uint64  `json:"reactivated_trajectories"`
+	ConvergedTrajectories   uint64  `json:"converged_trajectories"`
+	RetrospectiveRevisions  uint64  `json:"retrospective_revisions"`
+	AlternativeBranches     uint64  `json:"alternative_branches"`
+	QuietRecombinations     uint64  `json:"quiet_recombinations"`
+	ActiveNodes             uint32  `json:"active_nodes"`
+	TentativeNodes          uint32  `json:"tentative_nodes"`
+	DormantNodes            uint32  `json:"dormant_nodes"`
+	TombstoneNodes          uint32  `json:"tombstone_nodes"`
+	ActiveEdges             uint32  `json:"active_edges"`
+	Splits                  uint32  `json:"splits"`
+	Merges                  uint32  `json:"merges"`
+	Prunes                  uint32  `json:"prunes"`
+	DimExpansions           uint32  `json:"dim_expansions"`
+	MeanLocalDim            float64 `json:"mean_local_dim"`
+	EffectiveRank           float64 `json:"effective_rank"`
+	DiversityEntropy        float64 `json:"diversity_entropy"`
+	OrganEmissions          uint64  `json:"organ_emissions"`
+	OrganConsultations      uint64  `json:"organ_consultations"`
+	SegMessagesSent         uint64  `json:"seg_messages_sent"`
+	SegMessagesDelivered    uint64  `json:"seg_messages_delivered"`
+}
+
+type continuumRegionView struct {
+	RegionID          int       `json:"region_id"`
+	LawMix            []float64 `json:"law_mix"`
+	Omega             float64   `json:"omega"`
+	TauSens           float64   `json:"tau_sens"`
+	InvestigatorFixed bool      `json:"investigator_fixed"`
+	Mode              string    `json:"mode,omitempty"`
+}
+
+type continuumOrganView struct {
+	PortID       int             `json:"port_id"`
+	Attached     *bool           `json:"attached"`
+	Role         json.RawMessage `json:"role"`
+	Name         string          `json:"name"`
+	TrustWeight  float64         `json:"trust_weight"`
+	EmitCount    uint64          `json:"emit_count"`
+	ConsultCount uint64          `json:"consult_count"`
+	QuietTicks   uint64          `json:"quiet_ticks"`
+}
+
+type continuumSnapshotView struct {
+	Metrics            *continuumMetricsView `json:"metrics"`
+	GlobalMod          json.RawMessage       `json:"global_mod"`
+	Regions            []continuumRegionView `json:"regions"`
+	Organs             []continuumOrganView  `json:"organs"`
+	Remaps             []json.RawMessage     `json:"remaps"`
+	RecentRemaps       []json.RawMessage     `json:"recent_remaps"`
+	RemapCount         *int                  `json:"remap_count"`
+	SegQCount          uint32                `json:"seg_q_count"`
+	SegQueueDepth      *uint32               `json:"seg_queue_depth"`
+	PendingSegMessages *uint32               `json:"pending_seg_messages"`
+	SegMessages        []json.RawMessage     `json:"seg_messages"`
+}
+
+func parseContinuumGlobalMod(raw json.RawMessage) [6]float64 {
+	var out [6]float64
+	if len(raw) == 0 {
+		return out
+	}
+	var arr []float64
+	if err := json.Unmarshal(raw, &arr); err == nil {
+		for i := 0; i < len(arr) && i < 6; i++ {
+			out[i] = arr[i]
+		}
+		return out
+	}
+	var obj map[string]float64
+	if err := json.Unmarshal(raw, &obj); err == nil {
+		keys := []string{"surprise", "novelty", "salience", "consol_drive", "uncertainty", "habituation"}
+		for i, k := range keys {
+			out[i] = obj[k]
+		}
+	}
+	return out
+}
+
+func parseContinuumOrganRole(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return "none"
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err == nil {
+		s = strings.ToLower(strings.TrimSpace(s))
+		if s == "" {
+			return "none"
+		}
+		return s
+	}
+	var n int
+	if err := json.Unmarshal(raw, &n); err == nil {
+		switch n {
+		case 1:
+			return "sensory"
+		case 2:
+			return "associative"
+		case 3:
+			return "expressive"
+		default:
+			return "none"
+		}
+	}
+	return "none"
+}
+
+func printContinuumSnapshotSummary(raw json.RawMessage) {
+	var snap continuumSnapshotView
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		return
+	}
+	var m continuumMetricsView
+	if snap.Metrics != nil {
+		m = *snap.Metrics
+	} else {
+		_ = json.Unmarshal(raw, &m)
+	}
+
+	remapCount := len(snap.Remaps)
+	if len(snap.RecentRemaps) > remapCount {
+		remapCount = len(snap.RecentRemaps)
+	}
+	if snap.RemapCount != nil && *snap.RemapCount > remapCount {
+		remapCount = *snap.RemapCount
+	}
+
+	segQueued := snap.SegQCount
+	if snap.SegQueueDepth != nil {
+		segQueued = *snap.SegQueueDepth
+	} else if snap.PendingSegMessages != nil {
+		segQueued = *snap.PendingSegMessages
+	} else if segQueued == 0 && len(snap.SegMessages) > 0 {
+		segQueued = uint32(len(snap.SegMessages))
+	}
+
+	gm := parseContinuumGlobalMod(snap.GlobalMod)
+
+	fmt.Println("ContinuumCore Architecture Summary:")
+	fmt.Printf("  Trajectories: active=%d  interrupted=%d  reactivated=%d  converged=%d  retro_rev=%d  alt_branches=%d  quiet_recomb=%d\n",
+		m.ActiveTrajectories, m.InterruptedTrajectories, m.ReactivatedTrajectories, m.ConvergedTrajectories,
+		m.RetrospectiveRevisions, m.AlternativeBranches, m.QuietRecombinations)
+	fmt.Printf("  Morphology:   active=%d  tentative=%d  dormant=%d  tombstone=%d  edges=%d  remaps=%d  splits=%d  merges=%d  prunes=%d  dim_exp=%d  eff_rank=%.3f\n",
+		m.ActiveNodes, m.TentativeNodes, m.DormantNodes, m.TombstoneNodes, m.ActiveEdges,
+		remapCount, m.Splits, m.Merges, m.Prunes, m.DimExpansions, m.EffectiveRank)
+	fmt.Printf("  GlobalMod(6D): surprise=%.3f  novelty=%.3f  salience=%.3f  consol_drive=%.3f  uncertainty=%.3f  habituation=%.3f\n",
+		gm[0], gm[1], gm[2], gm[3], gm[4], gm[5])
+
+	if len(snap.Regions) > 0 {
+		fmt.Printf("  Regions(%d):\n", len(snap.Regions))
+		for i, reg := range snap.Regions {
+			rid := reg.RegionID
+			if rid == 0 && i > 0 {
+				rid = i
+			}
+			modeLabel := "learned"
+			if reg.InvestigatorFixed || strings.EqualFold(reg.Mode, "fixed") {
+				modeLabel = "fixed"
+			}
+			var mix [5]float64
+			for l := 0; l < len(reg.LawMix) && l < 5; l++ {
+				mix[l] = reg.LawMix[l]
+			}
+			fmt.Printf("    R%d [%s] omega=%.3f  tau_sens=%.3f  law_mix=[L0=%.2f L1=%.2f L2=%.2f L3=%.2f L4=%.2f]\n",
+				rid, modeLabel, reg.Omega, reg.TauSens, mix[0], mix[1], mix[2], mix[3], mix[4])
+		}
+	}
+
+	var attached []continuumOrganView
+	for _, o := range snap.Organs {
+		role := parseContinuumOrganRole(o.Role)
+		isAttached := false
+		if o.Attached != nil {
+			isAttached = *o.Attached
+		} else {
+			isAttached = o.Name != "" || (role != "" && role != "none")
+		}
+		if isAttached {
+			attached = append(attached, o)
+		}
+	}
+	fmt.Printf("  Organs(%d):\n", len(attached))
+	for _, o := range attached {
+		role := parseContinuumOrganRole(o.Role)
+		fmt.Printf("    port=%d  role=%s  name=%s  trust_weight=%.3f  emit_count=%d  consult_count=%d  quiet_ticks=%d\n",
+			o.PortID, role, firstNonEmpty(o.Name, "-"), o.TrustWeight, o.EmitCount, o.ConsultCount, o.QuietTicks)
+	}
+	fmt.Printf("  SegMessages:  sent=%d  delivered=%d  queued=%d\n",
+		m.SegMessagesSent, m.SegMessagesDelivered, segQueued)
 }
 
 func runInspect(globalRoot string, args []string) error {
@@ -509,6 +716,9 @@ func runInspect(globalRoot string, args []string) error {
 		fmt.Printf("Capabilities: %s\n", strings.Join(rep.CapabilityManifest.Capabilities, ", "))
 	}
 	fmt.Printf("Commands:   pending=%d  recent_acks=%d\n", rep.PendingCommands, len(rep.RecentAcks))
+	if len(rep.ContinuumSnapshot) > 0 {
+		printContinuumSnapshotSummary(rep.ContinuumSnapshot)
+	}
 	return nil
 }
 
@@ -705,7 +915,7 @@ func runCompare(globalRoot string, args []string) error {
 
 func validateControlPayload(cmdType string, payload map[string]any) error {
 	if !validControlTypes[cmdType] {
-		return fmt.Errorf("unsupported control type %q; expected set_law|blend_law|set_modulation|set_tempo_vs_tau|freeze_plasticity|freeze_morphology|inspect_summary|checkpoint|stop", cmdType)
+		return fmt.Errorf("unsupported control type %q; expected set_law|blend_law|set_modulation|set_tempo_vs_tau|freeze_plasticity|freeze_morphology|attach_organ|detach_organ|inspect_summary|checkpoint|stop", cmdType)
 	}
 	if payload == nil {
 		payload = map[string]any{}
@@ -754,6 +964,61 @@ func validateControlPayload(cmdType string, payload map[string]any) error {
 	case "freeze_plasticity", "freeze_morphology":
 		if _, ok := payload["frozen"].(bool); !ok {
 			return fmt.Errorf("%s requires boolean payload.frozen", cmdType)
+		}
+	case "attach_organ":
+		organ, _ := payload["organ"].(string)
+		name, _ := payload["name"].(string)
+		roleRaw, hasRole := payload["role"]
+		if strings.TrimSpace(organ) == "" {
+			if strings.TrimSpace(name) == "" {
+				return errors.New("attach_organ requires non-empty string payload.name (or legacy payload.organ)")
+			}
+			if !hasRole {
+				return errors.New("attach_organ requires payload.role (sensory|associative|expressive)")
+			}
+		}
+		if hasRole {
+			roleStr, ok := roleRaw.(string)
+			if !ok {
+				return errors.New("attach_organ payload.role must be string: sensory|associative|expressive")
+			}
+			switch strings.ToLower(strings.TrimSpace(roleStr)) {
+			case "sensory", "associative", "expressive":
+			default:
+				return fmt.Errorf("attach_organ invalid payload.role %q; expected sensory|associative|expressive", roleStr)
+			}
+		}
+		if portRaw, hasPort := payload["port_id"]; hasPort {
+			pid, ok := portRaw.(float64)
+			if !ok || math.IsNaN(pid) || math.IsInf(pid, 0) || pid < 0 || pid != math.Trunc(pid) {
+				return errors.New("attach_organ payload.port_id must be a non-negative integer")
+			}
+		}
+	case "detach_organ":
+		organ, _ := payload["organ"].(string)
+		name, _ := payload["name"].(string)
+		roleRaw, hasRole := payload["role"]
+		portRaw, hasPort := payload["port_id"]
+		hasNameOrOrgan := strings.TrimSpace(organ) != "" || strings.TrimSpace(name) != ""
+		if !hasNameOrOrgan && !hasRole && !hasPort {
+			return errors.New("detach_organ requires payload.port_id, payload.name, payload.role, or payload.organ")
+		}
+		if hasRole {
+			roleStr, ok := roleRaw.(string)
+			if !ok || strings.TrimSpace(roleStr) == "" {
+				return errors.New("detach_organ payload.role must be a non-empty string")
+			}
+			switch strings.ToLower(strings.TrimSpace(roleStr)) {
+			case "sensory", "associative", "expressive":
+			default:
+				return fmt.Errorf("detach_organ invalid payload.role %q; expected sensory|associative|expressive", roleStr)
+			}
+		}
+		if hasPort {
+			pid, ok := portRaw.(float64)
+			if !ok || math.IsNaN(pid) || math.IsInf(pid, 0) || pid < 0 || pid != math.Trunc(pid) {
+				return errors.New("detach_organ payload.port_id must be a non-negative integer")
+			}
 		}
 	}
 	return nil
@@ -845,7 +1110,7 @@ func runControl(globalRoot string, args []string) error {
 		allowReference bool
 	)
 	fs.StringVar(&indID, "individual-id", "", "Individual ID (required)")
-	fs.StringVar(&cmdType, "type", "", "Control type: set_law|blend_law|set_modulation|set_tempo_vs_tau|freeze_plasticity|freeze_morphology|inspect_summary|checkpoint|stop")
+	fs.StringVar(&cmdType, "type", "", "Control type: set_law|blend_law|set_modulation|set_tempo_vs_tau|freeze_plasticity|freeze_morphology|attach_organ|detach_organ|inspect_summary|checkpoint|stop")
 	fs.StringVar(&payloadRaw, "payload", "{}", "JSON object string or @path/to/file.json")
 	fs.StringVar(&cmdID, "cmd-id", "", "Optional explicit idempotency cmd_id")
 	fs.Float64Var(&ttlSec, "ttl-sec", 300.0, "Command TTL in seconds")

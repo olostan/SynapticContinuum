@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -631,5 +632,254 @@ func TestV2FastTailDoesNotReadHistoricalChunks(t *testing.T) {
 	h.ServeHTTP(recLin, httptest.NewRequest(http.MethodGet, "/api/lineage", nil))
 	if recLin.Code != http.StatusOK {
 		t.Fatalf("expected 200 on /api/lineage with sentinel historical chunk, got %d (%s)", recLin.Code, recLin.Body.String())
+	}
+}
+
+func TestV2ContinuumSnapshotInspectAndOrganControl(t *testing.T) {
+	root := t.TempDir()
+	parent := "ref_cont_01"
+	setupTestV2Individual(t, root, parent, "reference", nil, 230100, []uint64{100, 200}, 12, "default", 0)
+	setupTestV2Individual(t, root, "fork_cont_01", "fork", &parent, 230101, []uint64{100, 200, 300}, 16, "oja_bcm", 0)
+
+	// 1. Older substrate without continuum_snapshot.json loads with nil snapshot and zero error
+	oldRep, err := collectInspectReport(root, parent, 2)
+	if err != nil {
+		t.Fatalf("collectInspectReport without continuum_snapshot.json failed: %v", err)
+	}
+	if len(oldRep.ContinuumSnapshot) != 0 {
+		t.Fatalf("expected empty ContinuumSnapshot when absent, got %s", string(oldRep.ContinuumSnapshot))
+	}
+
+	// 2. Write rich ContinuumCore snapshot for fork_cont_01
+	snapPayload := map[string]any{
+		"schema_version": "1.0",
+		"substrate_name": "SO19_CONTINUUM_V1",
+		"tick":           300,
+		"geom_version":   5,
+		"law_version":    2,
+		"metrics": map[string]any{
+			"total_activations":        1420,
+			"total_trajectories":       18,
+			"active_trajectories":      4,
+			"interrupted_trajectories": 2,
+			"reactivated_trajectories": 3,
+			"converged_trajectories":   5,
+			"retrospective_revisions":  7,
+			"alternative_branches":     6,
+			"quiet_recombinations":     3,
+			"active_nodes":             18,
+			"tentative_nodes":          4,
+			"dormant_nodes":            2,
+			"tombstone_nodes":          3,
+			"active_edges":             44,
+			"splits":                   9,
+			"merges":                   3,
+			"prunes":                   1,
+			"dim_expansions":           5,
+			"mean_local_dim":           3.45,
+			"effective_rank":           6.75,
+			"diversity_entropy":        2.18,
+			"seg_messages_sent":        84,
+			"seg_messages_delivered":   81,
+		},
+		"seg_q_count": 3,
+		"global_mod":  []float64{0.42, 0.31, 0.88, 0.55, 0.27, 0.19},
+		"regions": []map[string]any{
+			{"region_id": 0, "law_mix": []float64{0.65, 0.12, 0.10, 0.08, 0.05}, "omega": 1.60, "tau_sens": 0.25, "investigator_fixed": false},
+			{"region_id": 1, "law_mix": []float64{0.10, 0.62, 0.14, 0.08, 0.06}, "omega": 1.25, "tau_sens": 0.85, "investigator_fixed": true},
+			{"region_id": 2, "law_mix": []float64{0.08, 0.10, 0.44, 0.08, 0.30}, "omega": 0.90, "tau_sens": 0.55, "investigator_fixed": false},
+			{"region_id": 3, "law_mix": []float64{0.05, 0.07, 0.12, 0.66, 0.10}, "omega": 0.45, "tau_sens": 2.40, "investigator_fixed": false},
+		},
+		"organs": []map[string]any{
+			{"port_id": 0, "attached": true, "role": "sensory", "name": "sensory_stream_v1", "trust_weight": 0.812, "emit_count": 120, "consult_count": 300, "quiet_ticks": 12},
+			{"port_id": 1, "attached": true, "role": "associative", "name": "assoc_proposal_v1", "trust_weight": 0.640, "emit_count": 48, "consult_count": 95, "quiet_ticks": 40},
+			{"port_id": 2, "attached": false, "role": "none", "name": "", "trust_weight": 0.0, "emit_count": 0, "consult_count": 0, "quiet_ticks": 0},
+		},
+		"trajectories": []map[string]any{
+			{"traj_id": 18, "status": "ACTIVE", "length": 14, "revisions": 2, "branched_from": 1390},
+			{"traj_id": 17, "status": "INTERRUPTED", "length": 9, "revisions": 1, "branched_from": 1350},
+		},
+		"remaps": []map[string]any{
+			{"old_node_id": 4, "new_node_id": 2, "from_geom_version": 3, "to_geom_version": 4, "tick": 240},
+		},
+	}
+	if err := writeJSONAtomic(filepath.Join(root, "fork_cont_01", "continuum_snapshot.json"), snapPayload); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3. collectInspectReport & runInspect text summary
+	rep, err := collectInspectReport(root, "fork_cont_01", 2)
+	if err != nil {
+		t.Fatalf("collectInspectReport with continuum_snapshot.json failed: %v", err)
+	}
+	if len(rep.ContinuumSnapshot) == 0 {
+		t.Fatal("expected populated ContinuumSnapshot")
+	}
+
+	oldStdout := os.Stdout
+	rPipe, wPipe, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = wPipe
+	inspectErr := runInspect(root, []string{"--individual-id", "fork_cont_01"})
+	_ = wPipe.Close()
+	os.Stdout = oldStdout
+	outBytes, _ := io.ReadAll(rPipe)
+	_ = rPipe.Close()
+	if inspectErr != nil {
+		t.Fatalf("runInspect failed: %v", inspectErr)
+	}
+	outText := string(outBytes)
+	for _, want := range []string{
+		"ContinuumCore Architecture Summary:",
+		"active=4  interrupted=2  reactivated=3  converged=5  retro_rev=7  alt_branches=6  quiet_recomb=3",
+		"active=18  tentative=4  dormant=2  tombstone=3  edges=44  remaps=1  splits=9  merges=3  prunes=1  dim_exp=5  eff_rank=6.750",
+		"GlobalMod(6D): surprise=0.420  novelty=0.310  salience=0.880  consol_drive=0.550  uncertainty=0.270  habituation=0.190",
+		"R0 [learned] omega=1.600  tau_sens=0.250  law_mix=[L0=0.65 L1=0.12 L2=0.10 L3=0.08 L4=0.05]",
+		"R1 [fixed] omega=1.250  tau_sens=0.850  law_mix=[L0=0.10 L1=0.62 L2=0.14 L3=0.08 L4=0.06]",
+		"Organs(2):",
+		"port=1  role=associative  name=assoc_proposal_v1  trust_weight=0.640  emit_count=48  consult_count=95",
+		"SegMessages:  sent=84  delivered=81  queued=3",
+	} {
+		if !strings.Contains(outText, want) {
+			t.Fatalf("inspect text missing %q;\ngot:\n%s", want, outText)
+		}
+	}
+
+	// 4. HTTP Lab Bench /api/individuals & /api/individual & GET /
+	h := newLabBenchHandler(root)
+	recInds := httptest.NewRecorder()
+	h.ServeHTTP(recInds, httptest.NewRequest(http.MethodGet, "/api/individuals", nil))
+	if recInds.Code != http.StatusOK {
+		t.Fatalf("expected 200 on /api/individuals, got %d", recInds.Code)
+	}
+	var indsResp struct {
+		Count       int             `json:"count"`
+		Individuals []InspectReport `json:"individuals"`
+	}
+	if err := json.Unmarshal(recInds.Body.Bytes(), &indsResp); err != nil {
+		t.Fatalf("unmarshal /api/individuals: %v", err)
+	}
+	foundSnap := false
+	for _, ind := range indsResp.Individuals {
+		if ind.IndividualID == "fork_cont_01" && len(ind.ContinuumSnapshot) > 0 {
+			foundSnap = true
+		}
+		if ind.IndividualID == parent && len(ind.ContinuumSnapshot) != 0 {
+			t.Fatalf("expected no continuum_snapshot for %s", parent)
+		}
+	}
+	if !foundSnap {
+		t.Fatal("expected continuum_snapshot in /api/individuals for fork_cont_01")
+	}
+
+	recHTML := httptest.NewRecorder()
+	h.ServeHTTP(recHTML, httptest.NewRequest(http.MethodGet, "/", nil))
+	if recHTML.Code != http.StatusOK {
+		t.Fatalf("expected 200 on GET /, got %d", recHTML.Code)
+	}
+	html := recHTML.Body.String()
+	for _, wantHTML := range []string{
+		"renderContinuumPanels",
+		"Trajectory DAG &amp; Retrospective",
+		"Morphology, Geometry &amp; Remaps",
+		"Overlapping Regions &amp; Local Laws",
+		"6D Modulation &amp; Organ Ports",
+		"NodeRemaps:",
+		"L0 FAST_SENS",
+		"L4 RETRO_CREDIT",
+		"consol_drive",
+		"habituation",
+		"quiet_ticks",
+		"attach_organ",
+		"detach_organ",
+		"inspect_summary",
+		"freeze_morphology",
+	} {
+		if !strings.Contains(html, wantHTML) {
+			t.Fatalf("lab bench HTML missing %q", wantHTML)
+		}
+	}
+	if strings.Contains(html, "https://") || strings.Contains(html, "http://") {
+		t.Fatal("expected zero external CDN/URL references in embedded labBenchHTML")
+	}
+
+	// 5. attach_organ & detach_organ validation + reference guard (CLI & HTTP)
+	if err := runControl(root, []string{
+		"--individual-id", parent,
+		"--type", "attach_organ",
+		"--payload", `{"role":"associative","name":"assoc_v2"}`,
+	}); err == nil || !strings.Contains(err.Error(), "SAFETY GUARD") {
+		t.Fatalf("expected SAFETY GUARD for attach_organ on reference, got: %v", err)
+	}
+	if err := runControl(root, []string{
+		"--individual-id", parent,
+		"--type", "detach_organ",
+		"--payload", `{"port_id":1}`,
+	}); err == nil || !strings.Contains(err.Error(), "SAFETY GUARD") {
+		t.Fatalf("expected SAFETY GUARD for detach_organ on reference, got: %v", err)
+	}
+	if pending, _ := listPendingCommands(filepath.Join(root, parent)); len(pending) != 0 {
+		t.Fatalf("expected 0 pending commands on reference, got %d", len(pending))
+	}
+
+	for _, bad := range []struct {
+		typ string
+		pay string
+	}{
+		{"attach_organ", `{}`},
+		{"attach_organ", `{"name":"assoc_v2"}`},
+		{"attach_organ", `{"role":"invalid_role","name":"assoc_v2"}`},
+		{"attach_organ", `{"role":"associative","name":"assoc_v2","port_id":-1}`},
+		{"detach_organ", `{}`},
+		{"detach_organ", `{"port_id":-2}`},
+		{"detach_organ", `{"role":"bad_role"}`},
+	} {
+		if err := runControl(root, []string{
+			"--individual-id", "fork_cont_01",
+			"--type", bad.typ,
+			"--payload", bad.pay,
+		}); err == nil {
+			t.Fatalf("expected validation error for %s %s", bad.typ, bad.pay)
+		}
+	}
+
+	// HTTP 403 on reference for attach_organ & detach_organ
+	for _, bodyStr := range []string{
+		`{"individual_id":"ref_cont_01","type":"attach_organ","payload":{"role":"associative","name":"assoc_v2"}}`,
+		`{"individual_id":"ref_cont_01","type":"detach_organ","payload":{"port_id":1}}`,
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/control", strings.NewReader(bodyStr)))
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 Forbidden for %s on reference, got %d (%s)", bodyStr, rec.Code, rec.Body.String())
+		}
+	}
+
+	// HTTP 200 on fork for attach_organ & detach_organ
+	for _, bodyStr := range []string{
+		`{"individual_id":"fork_cont_01","type":"attach_organ","payload":{"role":"associative","name":"assoc_v2"},"cmd_id":"ui-attach-1"}`,
+		`{"individual_id":"fork_cont_01","type":"detach_organ","payload":{"port_id":1},"cmd_id":"ui-detach-1"}`,
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/control", strings.NewReader(bodyStr)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 OK for %s on fork, got %d (%s)", bodyStr, rec.Code, rec.Body.String())
+		}
+	}
+	pendingFork, err := listPendingCommands(filepath.Join(root, "fork_cont_01"))
+	if err != nil || len(pendingFork) != 2 {
+		t.Fatalf("expected 2 pending organ commands on fork_cont_01, got %d err=%v", len(pendingFork), err)
+	}
+
+	// CLI --allow-reference override works for attach_organ
+	if err := runControl(root, []string{
+		"--individual-id", parent,
+		"--type", "attach_organ",
+		"--payload", `{"role":"associative","name":"assoc_v2"}`,
+		"--allow-reference",
+	}); err != nil {
+		t.Fatalf("expected --allow-reference attach_organ to succeed, got: %v", err)
 	}
 }

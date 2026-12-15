@@ -1,0 +1,130 @@
+# EXP-0012 SO-19 — Scientific Report: `ContinuumCore` Unified Compositional Medium, Morphogenetic Mechanisms & Practical Vivarium v2
+
+- **Campaign:** EXP-0012 SO-19 — *Developmental Predictive Morphogenesis: Living Heterogeneous Medium & Practical Vivarium*
+- **Charter:** [olostan/SynapticContinuum#85](https://github.com/olostan/SynapticContinuum/issues/85) (incorporating the owner/PI architectural pivot at `2026-12-14T19:41 PST` toward one unified, extensible compositional medium inside Vivarium v2)
+- **Branch:** `experiment/exp-0012-so19-developmental-morphogenesis` (cut from `origin/main` `25073388c8e8088906e69e4495a790ed4adc0466`, PR #84)
+- **Prospective Freeze Commit (Tracks 1–2):** `3d9436a51c98eb48880207f5cd212aa5ec4021f3` ([configs/so19_confirmation_spec.json](configs/so19_confirmation_spec.json))
+- **Verified Fresh Seed Bands (zero prior collisions):** Discovery `230xxx` (`230001..230999`); Sealed Confirmation & Live Cohorts `130xxx` (`130001..130999`)
+- **Decision Provenance:** [SO19_DECISION_LOG.md](SO19_DECISION_LOG.md) (`D001`–`D013`)
+- **Reproduction Guide & Mechanism Catalog:** [SO19_REPRODUCE.md](SO19_REPRODUCE.md), [configs/so19_mechanism_catalog.json](configs/so19_mechanism_catalog.json)
+
+---
+
+## Executive Summary & Inherited Gate Status
+
+**Gate Status (Unchanged — Zero Artificial Promotions):**
+- `G1`: `PROVISIONAL` | `G2`: `SCOPED / PROVISIONAL` | `G3`: `PROVISIONAL` | `G4`: `PARTIAL` | `G5`: `OPEN` | `G6`: `NOT ASSESSED`
+
+**What SO-19 Delivered:**
+1. **`ContinuumCore` (`src/continuum/`, `SO19_CONTINUUM_V2`) — One Unified Compositional Native Medium Running Inside Vivarium v2 (§1):**
+   - Incorporates **all 19+ major compatible architectural capabilities** from the revised vision and idea commons inside ONE continuing individual sharing ONE unified state contract ([continuum_types.hpp](src/continuum/continuum_types.hpp)) and full-state `SC19V2` binary serialization ([continuum_serialize.hpp](src/continuum/continuum_serialize.hpp)).
+   - Verified **`0.0` byte-exact separate-OS-process parity** on all 3 hosts (M5 Pro, x299, Lenobox), **`12/12` recovery/control checks**, **`x299 -> Lenobox` `0.0` byte-exact cross-host restore**, and **`6/6` living multi-host individuals (`11.1M` ticks, `0` watchdog faults, `8.69x` gzip telemetry, live non-disruptive forking & all 11 typed controls)**.
+   - An **`n=8` surgical causal ablation audit** ([so19_continuum_causal_audit.json](results/so19_continuum_causal_audit.json)) separated operational, causally interacting, and still-primitive mechanisms—and caught a live single-sample quiet `SlowManifold` overfitting bug (`comp_ho: -0.107`, real `DINOv2` `seen: -0.161`) whose 15-line stratified-sampling fix flipped quiet yield strongly positive (`comp_ho: 0.562 -> 0.691`, real `DINOv2` `qCmpGn: +0.003 -> +0.102`, `qSnGn: -0.161 -> +0.093`, post-quiet 20-photo acquisition `0.197 -> 0.310`).
+2. **Practical Heterogeneous Vivarium v2 & Embedded Live Lab Bench (§2):**
+   - Eliminated SO-18's `remove_all` diagnostic hazard via scratch-isolated [so19_vivarium_common.hpp](src/so19_vivarium_common.hpp) (while preserving all frozen SO-18 sources, binaries, and 20 lineages untouched).
+   - Replaced SO-18's `~11.2 GB` raw `events.jsonl` with **RAM-first bounded typed rings (`4096`) + Welford aggregates + lossless gzip chunks (`8.69x–12.41x` compression, `0` dropped records, `32.7 MB` total across all 3 hosts after `>1.8B` ticks)** with verified `--no-telemetry` observer neutrality (`0.0` diff).
+   - Added typed dynamic controls (`set_law`, `blend_law`, `set_modulation`, `set_tempo_vs_tau`, `freeze_plasticity`, `freeze_morphology`, `attach_organ`, `detach_organ`, `inspect_summary`), CLI `inspect`/`compare`/`control`, and a zero-dependency embedded Go HTTP Live Lab Bench (`vivarium_v2 ui`) with live `ContinuumCore` panels and strict `role=reference` `403 Forbidden` protection (`12/12` Go tests PASS).
+3. **Prospective Sealed `n=16` Confirmations on Synthetic `MorphoWorld` & Real `DINOv2-ViT-S/14` Photos (§3):**
+   - Audited by two independent adversarial critics BEFORE freeze (closing hardcoded `0.03f` priors, `p_mode1`/priority clamps, Phase D compute/LR/capacity non-parity, Stage 4 `GRU` `dar[i]` bug, linear `BASE_FIXED_BILINEAR`, and asymmetric `HTLF` LRs).
+   - **Track 1 (`n=16`, `130101..130116`):** `TCAM_MGPG_HYBRID` passed `H-T1.1..T1.3` simultaneously (`cond=0.995`, `ambig=0.986`, `comp_ho=0.743`, `traj_h2/mid/rev=1.000/1.000/0.975`, `rare=1.000` with empirical `p=0.032`/`prio=0.750`, `rev_adapt=0.999`, `unflip=0.995`, `post_noise=0.994`, `0.0` plateau/noise bloat) and beat all 5 strict-parity Phase D quiet controls including `FILTERED_PRIORITY_REPLAY` (`yield_comp=+0.0686`, `yield_acq=+0.0746`, honestly `0.0054` below `+0.08` floor).
+   - **Track 2 (`n=16`, `130201..130216`, disjoint 84-class PCA `DINOv2-ViT-S/14` CIFAR-100 unseen photos):** `2/2` PASS (`H-T2.1`, `H-T2.2`); `TCAM_MGPG_HYBRID` `SILENT_ACTIVE` beat `FILTERED_PRIORITY_REPLAY` on all three axes (`SeenGn +0.0486`, `CompGn +0.2267`, `YldAcq +0.2157`).
+4. **Hardware-Friendly Tiled Locality & Multi-Host GPU Scaling (§4):**
+   - Full-state CPU↔GPU parity across **all `2,164,608` floats and `1,632` ints (`0` int mismatches, `max_abs_diff <= 2.46e-7`)** on M5 Pro Metal, x299 RTX 3080 Ti (`cuda:0`), and RTX 3060 (`cuda:1`) for both `inference_only` and `plasticity_on`.
+   - Honest Pareto frontier (`N=512..65,536`, `K_ACTIVE=4`, `0.24%` active bytes): M5 Pro CPU 1T wins at `B=1` (`6.84–7.88 us/tick`, `393x–401x` over Dense across M5/x299/Lenobox); GPU wins at `B>=64`, reaching **`11.24 MT/s` (inference) / `6.91 MT/s` (`plasticity_on`, `4.2x` vs CPU 8T, `21.9x` vs CPU 1T)** on RTX 3080 Ti at `B=256, N=65,536`.
+5. **Preserved ~1.55h Track 4 Multi-Host Heterogeneous Cohorts (§5):**
+   - `12/12` reference individuals (`SO19_HYBRID_V2` M5 Pro `362–419M` ticks, `SO19_MGPG_V2` x299 `109–158M` ticks, `SO19_HTLF_V2` Lenobox `157–158M` ticks; `>2.88B` combined ticks, `0` watchdog faults, `6` live forks, `x299 -> Lenobox` `0.0` byte-exact restore) were cleanly checkpoint-stopped at `~1.55h` (`D011`) to dedicate the fleet to `ContinuumCore`, with all evidence preserved intact.
+
+---
+
+## §1. `ContinuumCore` Unified Compositional Medium (`src/continuum/`)
+
+### 1.1 Honest 19-Capability Architectural Status Matrix
+*(Distinguishing architectural presence from demonstrated causal interaction and maturity, backed by [so19_continuum_causal_audit.json](results/so19_continuum_causal_audit.json) and [so19_continuum_vivarium_live.json](results/so19_continuum_vivarium_live.json).)*
+
+| # | Capability | Implementation (`src/continuum/`) | Operational | Causally Interacting (`n=8` Audit) | Vivarium v2 Adjustable / Observable | Maturity & Honest Limitations |
+|---|---|---|---|---|---|---|
+| 1 | First-class `Activation` entities | `continuum_types.hpp` (`act_slab[4096]`, partitioned `3584` obs / `512` img) | **Yes** | **Yes** (observed outcomes strictly immutable) | Observable (`total_activations`, snapshot) | **Operational**; fixed 4096 ring capacity |
+| 2 | Living causal `Trajectory` DAGs | `continuum_retrospective.hpp` (`trajectories[256]`) | **Yes** | **Yes** (`trjMd 0.746`, `trjRv 0.849`) | Observable (`recent_trajectories` table in UI) | **Operational** |
+| 3 | Branching, convergence, interruption, reactivation | `manage_trajectory_lifecycle()` | **Yes** (`14` int, `63` rea, `43` cnv / run) | **Yes** (gated by `MOD_SALIENCE`/`NOVELTY`; `ZERO_MOD` -> `0` int) | Observable in CLI & UI | **Operational / Primitive** (heuristics tunable) |
+| 4 | Node historical activation references | `Node::hist_refs[32]` O(1) circular ring | **Yes** | **Yes** (drives associative attention without global scans) | Observable via node/snapshot stats | **Operational** |
+| 5 | Dynamically developing embedding geometry | `Node::embed[16]` predictive-proximity updates | **Yes** | **Yes** (`NO_SPATIAL_ATTN` drops `ambig -0.073`, `trjRv -0.029`) | Observable (`geom_version`, `effective_rank`) | **Operational** |
+| 6 | Exact + spatial historical associative attention | `continuum_attention.hpp` (O(1) `seen_stamp` dedup) | **Yes** | **Yes** (`+0.073` bimodal ambiguity, `+0.029` `trjRv`) | Adjustable (`enable_spatial_attention`, `spatial_sigma`) | **Operational** |
+| 7 | 4-source context reconstruction | `reconstruct_context()` (carried + ambient + mod + dormant) | **Yes** | **Partial** (carried & dormant strong; ambient weight `0.12–0.20`) | Observable (`ambient_ctx`) | **Operational / Primitive** |
+| 8 | Historical modulation (`m_snap`) | Stored per `Activation` & weighted in attention | **Yes** | **Yes** (affects retrieval matching & quiet scoring) | Observable (`global_mod[6]`) | **Operational** |
+| 9 | Current modulation steering dynamics | `global_mod[0..5]` -> retrieval, plasticity, interruption, organs | **Yes** | **Yes** (`ZERO_MOD` zeroes interruptions & organ consults, drops `divEnt 1.06->0.89`) | Adjustable (`set_modulation`) & 6D bars in UI | **Operational** |
+| 10 | Multi-horizon coherent future branches | `FutureBranch[3]` (`h+1, h+2, h+3`), `prob != priority` | **Yes** | **Yes** (`trjH2=0.624`, `rare=0.999` with separate priority) | Observable in `continuum_snapshot.json` | **Operational / Primitive** (`h+3` lightly exercised) |
+| 11 | Retrospective revision without rewiring truth | `retrospective_revise_and_branch()` (`credit_weight` walk) | **Yes** (`183` rev/run) | **Yes** (`FULL` beats `NO_RETRO` on `trjMd +0.020`, `trjRv +0.023`) | Adjustable (`enable_retrospective`, `set_law`) | **Operational / Primitive** (threshold `0.45` still over-fires on reversals) |
+| 12 | Alternative continuation branching | `branched_from_act_id` new `Trajectory` | **Yes** (`183` branches/run) | **Partial** (branches created; downstream selection still simple) | Observable (`alternative_branches`) | **Primitive** |
+| 13 | Dynamic growth, local dim expansion, shadow maturation | `continuum_morpho.hpp` (`N_0=6`, Oja `2->6D`, shadow gate) | **Yes** (`30` dimExp, `lDim=5.06`) | **Yes** (`NO_MORPHO` drops `trjH2 -0.052`, `trjMd -0.061`, `effRank 3.25->2.13`) | Adjustable (`freeze_morphology`) & live UI panel | **Operational** |
+| 14 | Split, predictive-equivalence merge, versioned `NodeRemap`, dormancy | `morphogenetic_step()` (`MERGED_TOMBSTONE` + `resolve_node_id`) | **Yes** (`29` splits, `31` merges/remaps) | **Yes** (zero dangling historical refs; `0` noise bloat) | Observable (`recent_remaps`, node counts in UI) | **Operational** |
+| 15 | Overlapping fluid regions & heterogeneous laws | `Region[4]`, `law_mix[5]` (`L0..L4`), decoupled `omega`/`tau_sens` | **Yes** | **Weakly coupled** (`FIXED_HOMOG` close on `cond`/`ambig`; laws mainly modulate `ambient_state`/`mod_local`) | Adjustable (`set_law`, `blend_law`, `set_tempo_vs_tau`) & stacked bars in UI | **Primitive** (needs direct `Node`/`SlowManifold` law gating) |
+| 16 | Diversity preservation, rare-exception protection, anti-collapse | `fatigue`, `meta_tag`, `ExceptionEntry`, bounded norms | **Yes** (`rare=0.999`, `divEnt=1.06`, `weight_norm` bounded) | **Yes** (`0.0` noise bloat; `100%` finite across `11.1M` ticks) | Observable (`diversity_entropy`, `weight_norm`, `finite_ok`) | **Operational** |
+| 17 | Endogenous quiet activity & consolidation | `endogenous_quiet_step()` (stratified replay + recombination + `SlowManifold`) | **Yes** (`100–250` recomb/run) | **Yes** (post-fix `FULL` beats `NO_QUIET` by `+0.029` `compHO`, `+0.077` `revAd`; real `DINOv2` `+0.102` `qCmpGn`, `+0.093` `qSnGn`, `+0.089` `pst20`) | Adjustable (`enable_quiet_endogenous`, `freeze_plasticity`) | **Operational** (improved live via diagnostic audit!) |
+| 18 | Extensible replaceable `OrganPort`s | `OrganPort[6]` (`SENSORY`, `ASSOCIATIVE`, `EXPRESSIVE`) | **Yes** (`270` consults, `509` emits, `80%+` silence) | **Weakly coupled** (`NO_ORGANS` drops `trjH2 0.624->0.436`, but `last_proposal`/`trust_weight` not yet wired into `predict`) | Adjustable (`attach_organ`, `detach_organ`) & live UI table | **Primitive** (needs proposal fusion into `predict`) |
+| 19 | Hardware-localized sparse segments & GPU bridge | `PhysicalSegment[16]` + async `SegmentMessage` (`29.7k` msgs/run) + Metal/CUDA `HTLF` engines | **Yes** (CPU segments in `ContinuumCore`; Metal/CUDA in `so19_htlf_*`) | **Yes** (`100%` msg delivery; `393x–401x` CPU sparse speedup, `6.91 MT/s` CUDA `plasticity_on`) | Observable (`seg_messages_sent/delivered`) | **Operational (CPU); GPU port of full `ContinuumCore` is next-campaign work** |
+
+### 1.2 `ContinuumCore` Post-Fix `n=8` Surgical Causal Ablation Summary (`130901..130908` + Real `DINOv2` `130911..130914`)
+From [so19_continuum_causal_audit.json](results/so19_continuum_causal_audit.json) (`100%` finite across all 8 arms × 8 seeds):
+
+| Arm | `cond` | `ambig` | `cmpHO` | `trjH2` | `trjMd` | `trjRv` | `rare` | `revAd` | `unflp` | `pstNs` | `nodes` | `effRank` | `divEnt` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`FULL_CONTINUUM`** | **0.922** | 0.708 | **0.691** | 0.624 | **0.746** | **0.849** | 0.999 | **0.487** | 0.948 | 0.946 | 9.9 | **3.25** | 1.06 |
+| `NO_SPATIAL_ATTN` | 0.922 | **0.635** | 0.689 | 0.601 | 0.800 | 0.820 | 0.999 | 0.582 | 0.946 | 0.944 | 9.8 | 3.10 | 1.05 |
+| `NO_RETROSPECTIVE` | 0.927 | 0.712 | 0.697 | 0.731 | 0.726 | 0.826 | 0.999 | 0.487 | 0.950 | 0.949 | 9.6 | 3.21 | 0.95 |
+| `NO_MORPHOGENESIS` | 0.920 | 0.702 | 0.704 | **0.572** | **0.685** | 0.881 | 1.000 | 0.556 | 0.941 | 0.934 | 6.0 | **2.13** | 1.51 |
+| `NO_QUIET_ENDOGENOUS` | **0.894** | 0.735 | **0.662** | 0.700 | 0.824 | 0.866 | 0.999 | **0.410** | 0.938 | 0.938 | 9.6 | 2.98 | 1.14 |
+| `ZERO_MODULATION` | 0.922 | 0.739 | 0.701 | 0.623 | 0.802 | 0.832 | 0.999 | 0.574 | 0.944 | 0.944 | 9.2 | 3.11 | **0.89** |
+| `FIXED_HOMOG_LAWS` | 0.917 | 0.726 | 0.694 | 0.736 | 0.790 | 0.881 | 0.997 | 0.532 | 0.951 | 0.947 | 9.6 | 2.96 | 1.05 |
+| `NO_ORGANS` | 0.922 | 0.708 | 0.689 | **0.436** | 0.798 | 0.845 | 0.999 | 0.553 | 0.950 | 0.948 | 9.0 | 3.19 | 1.02 |
+
+- **Real `DINOv2-ViT-S/14` CIFAR-100 Unseen Photos (`n=4`, `130911..130914`, `0.0` noise bloat, `100%` finite):**
+  - `FULL_CONTINUUM` (post-fix): `seenU=0.730`, `unflp=0.810`, `pstSn=0.685`, **`qCmpGn=+0.102`** (`0.110 -> 0.211`), **`qSnGn=+0.093`**, **`pst20=0.310`** vs `NO_QUIET_ENDOGENOUS` (`qCmpGn=-0.001`, `qSnGn=-0.005`, `pst20=0.221`).
+
+---
+
+## §2. Vivarium v2 Infrastructure, RAM-First Telemetry & Multi-Host `ContinuumCore` Live Verification
+
+- **Safety & Preservation:** All frozen SO-18 sources (`so18_vivarium_common.hpp` SHA-256 `45254f1e...`), binaries, and 20 lineages remain completely untouched. New [so19_vivarium_common.hpp](src/so19_vivarium_common.hpp) has **zero `remove_all` calls**, uses `mkdtemp` scratch isolation, and refuses nonempty/registered dirs (including trailing-slash normalization). Both `vivarium_v2 control` and `vivarium_v2 steer` (and HTTP `POST /api/control`) strictly block mutations on `role=reference` individuals (`403 Forbidden` / `--allow-reference` guard).
+- **Go Test Suite:** **`12/12` PASS** (all 5 SO-18 tests + 7 v2 tests including `TestV2SteerReferenceGuardAndValidation`, `TestV2FastTailDoesNotReadHistoricalChunks`, `TestV2ContinuumSnapshotInspectAndOrganControl`).
+- **Live Multi-Host `ContinuumCore` Run ([so19_continuum_vivarium_live.json](results/so19_continuum_vivarium_live.json)):**
+  - `6/6` living individuals (`continuum_ref_130801..130802` M5 Pro, `130811..130812` x299, `130821..130822` Lenobox) completed `11,102,678` ticks (`finite_ok=true`, `0` watchdog faults, `0` dropped telemetry, `8.69x` gzip compression).
+  - Live non-disruptive forking on M5 Pro (`continuum_ref_130801` PID `72034` unchanged): `ctrl` (`primary=0.7430, edges=279`) vs `law` (`set_law=pred_code + freeze_morphology`: `primary=0.7047, edges=308`) vs `organ` (`set_modulation + set_tempo_vs_tau=1.5 + attach_organ assoc_v2 + detach_organ expressive`: `primary=0.8157, eff_rank=3.3428`, port 2 detached, port 3 active).
+  - **Cross-Host `SC19V2` Restore (`x299 -> Lenobox` & `M5 Pro`, `+5,000` ticks):** `x299 -> Lenobox` **`0.0` byte-exact SHA-256 match** (`faebeebd...`); `x299 -> M5 Pro` identical `nodes=20, edges=164, eff_rank=1.835439, primary=0.900619, rng_state_sha256`.
+
+---
+
+## §3. Prospective Sealed `n=16` Confirmations (Tracks 1 & 2, Freeze `3d9436a`)
+
+Prior to freezing [configs/so19_confirmation_spec.json](configs/so19_confirmation_spec.json), Independent Adversarial Critics 1 & 2 audited all code and caught 9 pre-freeze defects (`D004`, `D005`), all repaired and re-verified before running any `1301xx` or `1302xx` seed.
+
+### 3.1 Sealed Track 1 — Unified Morphogenetic v2 (`n=16`, `130101..130116`, [so19_track1_unified_sealed_1301xx.json](results/so19_track1_unified_sealed_1301xx.json))
+- **`H-T1.1` PASS:** `TCAM_MGPG_HYBRID` simultaneously cleared every floor (`cond=0.995`, `ambig=0.986`, `comp_ho=0.743`, `traj_h2/mid/rev=1.000/1.000/0.975`, `rare=1.000`, `rev_adapt=0.999`, `unflip=0.995`, `post_noise=0.994`, `fam_dN=0.0`, `noise_dN=0.0` at `49.6` nodes). Every baseline failed on multiple axes (`FLAT_KNN` `revAd=-1.000`, `famdN=+112`; `VANILLA_GNG` noise bloat `+10.5`, `trjH2=0.448`; `FIXED_BILINEAR` `ambig=0.396`, `trjMd=0.296`, `postNs=0.247`; `GRU_ONLINE` `cond=0.601`, `compHO=0.406`, `postNs=0.499`; `BAYES_SMOOTHER` noise bloat `+38.0`).
+- **`H-T1.2` PASS:** Causal ablations confirmed necessity (`HYBRID_NO_REVERSE`: `trjRv 0.975->0.726`, `revAd +0.999->-0.625`; `HYBRID_NO_CONSOL`: `cmpHO 0.743->0.625`).
+- **`H-T1.3` PASS:** Pure empirical `rare_p1=0.032` (true `0.03`) alongside `rare_prio=0.750` (`prio_vs_prob_sep=+1.338`) with zero hardcoded priors/clamps.
+- **`H-T1.4` PARTIAL / STRONG POSITIVE:** Under strict parity (`4 updates/tick, lr=0.012, REPLAY_CAP=1792`), `TCAM_MGPG_HYBRID` `SILENT_ACTIVE` achieved `yield_comp=+0.0686` (`>=+0.05` PASS) and `yield_acq=+0.0746` (`0.0054` below `+0.08` floor, reported honestly), beating ALL 5 controls including `FILTERED_PRIORITY_REPLAY` (`+0.0534`, `+0.0661`).
+- **Honest negatives preserved:** `MGPG_V2` alone trailed `FILTERED_PRIORITY_REPLAY` in Phase D (`+0.0388 vs +0.0551`); under symmetric LRs, `HTLF_V2` `LEARNED_GATE` starved `g_l3` during Phase B (`comp_ho=0.530 vs 0.668 HOMOG_FAST`).
+
+### 3.2 Sealed Track 2 — Stage 4 Real Cached `DINOv2-ViT-S/14` CIFAR-100 Unseen Photos (`n=16`, `130201..130216`, [so19_track2_stage4_sealed_1302xx.json](results/so19_track2_stage4_sealed_1302xx.json))
+- Disjoint 84-class unsupervised PCA (`0` class/image overlap, manifest [configs/so19_real_organ_manifest.json](configs/so19_real_organ_manifest.json)).
+- **`H-T2.1` PASS:** `TCAM_MGPG_HYBRID` (`SeenUnP=0.7654`, `Ambig=0.6841`, `Rare=0.9979`, `PrioSep=+1.2328`, `RevAd=0.8201`, `PostSn=0.7996`, `NBloat=0.0`) and `TCAM_V2` (`SeenUnP=0.8038`, `Rare=0.9964`, `RevAd=0.8470`, `PostSn=0.8296`, `NBloat=0.0`) cleared all floors while baselines failed single axes (`FLAT_KNN` `RevAd=0.0775`, `VANILLA_GNG` bloat `+11.0`, `FIXED_BILINEAR` `PostSn=0.5187`).
+- **`H-T2.2` PASS:** Under strict parity (`4 updates/tick, lr=0.010, REPLAY_CAP=1792`), `TCAM_MGPG_HYBRID` `SILENT_ACTIVE` achieved **`SeenGn=+0.0486`**, **`CompGn=+0.2267`**, and **`YldAcq=+0.2157`**, beating `FILTERED_PRIORITY_REPLAY` on all three axes (`+0.0039`, `+0.2191`, `+0.2128`), crushing `PAUSED/FROZEN` (`0.0`) and `SHUFFLED` (`-0.0780/-0.0153`), and beating `UNIFORM_REPLAY` on `SeenGn` (`+0.0486 vs -0.0045`) and `YldAcq` (`+0.2157 vs +0.2053`; `UNIFORM_REPLAY` edged `CompGn` by `0.005`).
+
+---
+
+## §4. Hardware-Friendly Tiled Locality & GPU Scaling ([so19_gpu_locality_scaling.json](results/so19_gpu_locality_scaling.json))
+
+- **Full-State CPU↔GPU Numerical Parity (`T=200, NT=64, B=16`, `2,164,608` floats + `1,632` ints):** `0 / 1,632` int mismatches and `max_abs_diff <= 2.46e-7` across M5 Pro Metal (`so19_htlf_metal.mm`), x299 RTX 3080 Ti (`cuda:0`), and RTX 3060 (`cuda:1`, `so19_htlf_cuda.cu`) for both `inference_only` and `plasticity_on`.
+- **Honest Pareto Frontier (`N=512..65,536`, `K_ACTIVE=4`, `per_tile_bytes=8080`, `0.24%` active at `N=65,536`):**
+  - `B=1`: M5 Pro CPU 1T (`6.84 us` inf / `7.88 us` plast) beats GPU (`40–90 us` launch-bound) and achieves `393.1x` speedup over Dense (`400.6x` Lenobox, `394.2x` x299).
+  - `B=256, N=65,536` (`4.23 GB` alloc / `10.2 MB` active): RTX 3080 Ti hits **`11.24 MT/s`** (`91.1 us`, `7,700x` vs Dense) inference and **`6.91 MT/s`** (`148.3 us`, `4.2x` vs CPU 8T, `21.9x` vs CPU 1T) with full online plasticity; M5 Pro Metal hits **`6.29 / 4.26 MT/s`**.
+
+---
+
+## §5. Preserved Track 4 Cohorts (`~1.55h`) & Concrete Next Scientific Direction
+
+- **Track 4 Preserved Evidence ([so19_live_fork_interventions.json](results/so19_live_fork_interventions.json), `D011`):** All 12 reference individuals (`SO19_HYBRID_V2` M5 Pro `362–419M` ticks, `SO19_MGPG_V2` x299 `109–158M` ticks, `SO19_HTLF_V2` Lenobox `157–158M` ticks; `>2.88B` combined ticks) ran cleanly with `0` watchdog faults, `10.56x` gzip compression (`32.7 MB` across 3 hosts at 1h), 6 live forks with dynamic controls, `x299 -> Lenobox` `0.0` byte-exact restore, and clean checkpoint-stop at `~1.55h` to focus the fleet on `ContinuumCore`.
+- **Immediate Next Research Leverage Inside Vivarium v2 (on the SAME `ContinuumCore` medium, no new simulator!):**
+  1. Wire `OrganPort::last_proposal` + `trust_weight` directly into `predict_detailed()` and test live organ swap/corruption on forks.
+  2. Couple `Region::law_mix` directly into `Node` plasticity, `SlowManifold` gating, and retrospective thresholds so regional law differentiation exerts direct predictive leverage.
+  3. Tune/learn `retro_error_threshold` to separate genuine shared-prefix contradictions from routine contingency reversals.
+  4. Port `ContinuumCore`'s `PhysicalSegment` loop onto the verified Metal/CUDA warp-per-tile backend for large-scale batched population development.
