@@ -1409,6 +1409,40 @@ inline void sc_canon_slow_manifold_eval(
     for (uint o = 0u; o < D_OUT_V2; ++o) y_out[o] *= inv_n;
 }
 
+inline void sc_node_local_predict(
+    device const NodePage& np,
+    uint s,
+    thread const float* x_obs,
+    thread float* y_out)
+{
+    uint ldim = min(uint(np.local_dim[s]), D_LOCAL_TILE);
+    float proj[D_LOCAL_TILE];
+    for (uint k = 0u; k < D_LOCAL_TILE; ++k) proj[k] = 0.0f;
+    for (uint k = 0u; k < ldim; ++k) {
+        float p = 0.0f;
+        for (uint d = 0u; d < D_OBS_V2; ++d) {
+            p += np.subspace[s][k][d] * (x_obs[d] - np.w_x[s][d]);
+        }
+        proj[k] = p;
+    }
+    float aw = sc_clampf(np.alt_weight[s], 0.0f, 0.45f);
+    float n2 = 0.0f;
+    for (uint o = 0u; o < D_OUT_V2; ++o) {
+        float corr = 0.0f;
+        for (uint k = 0u; k < ldim; ++k) {
+            corr += np.W_local[s][o][k] * proj[k];
+        }
+        float base = np.y_proto[s][o] + 0.35f * corr;
+        float v = (1.0f - aw) * base + aw * np.y_alt[s][o];
+        y_out[o] = v;
+        n2 += v * v;
+    }
+    if (n2 > 1e-10f) {
+        float inv = rsqrt(n2);
+        for (uint o = 0u; o < D_OUT_V2; ++o) y_out[o] *= inv;
+    }
+}
+
 inline void sc_canon_update_region_mod_and_laws(
     device RegionV2& reg,
     float surprise,
@@ -2155,7 +2189,7 @@ inline void sc_item_geom_predict_resolve(
     }
 
     const float denom = max(2.0f * cfg.spatial_sigma * cfg.spatial_sigma, 1e-4f);
-    const uint seg_scan_lim = min(max(cfg.k_active_segments, 1u), 1u + seg.neighbor_seg_count);
+    const uint seg_scan_lim = 1u + min(seg.neighbor_seg_count, 8u);
 
     for (uint s_idx = 0u; s_idx < seg_scan_lim; ++s_idx) {
         uint cur_seg_id = (s_idx == 0u) ? seg_id : min(seg.neighbor_segs[s_idx - 1u], MAX_SEGMENTS_V2 - 1u);
@@ -2164,7 +2198,6 @@ inline void sc_item_geom_predict_resolve(
         for (uint p_i = 0u; p_i < lp_cnt; ++p_i) {
             uint npg = cur_seg.local_node_pages[p_i];
             if (npg >= params.node_page_count) continue;
-            uint acnt = min(node_pages[npg].active_count, NODE_PAGE_CAP);
 
             uint dg0_idx = INVALID_U32;
             uint dg_extra_idx = INVALID_U32;
@@ -2179,7 +2212,7 @@ inline void sc_item_geom_predict_resolve(
                 }
             }
 
-            for (uint sl = lane; sl < acnt; sl += simd_w) {
+            for (uint sl = lane; sl < NODE_PAGE_CAP; sl += simd_w) {
                 uchar st = node_pages[npg].status[sl];
                 if (st != NODE_ACTIVE && st != NODE_TENTATIVE_SHADOW && st != NODE_PROTECTED_EXCEPTION) {
                     continue;
@@ -2273,15 +2306,20 @@ inline void sc_item_geom_predict_resolve(
     }
 
     if (lane == 0u) {
-        // Update open PendingPrediction z_pred & target_node_id
+        // Preserve unmatched geometry: NO forced nearest-node snapping when beyond geom_unrepresented_thresh!
+        const bool matched = (geom_scratch[scratch_idx].found_count > 0u) &&
+                             (global_min_dist <= cfg.geom_unrepresented_thresh);
+        const ulong resolved_nid = matched ? geom_scratch[scratch_idx].node_ids[0] : 0ul;
+
+        // Update open PendingPrediction z_pred & target_node_id (only when matched & WFLAG_RESOLVE_HEAD)
         for (uint pi = 0u; pi < params.max_pending_preds; ++pi) {
             if (pending_preds[pi].valid != 0u && pending_preds[pi].consumed == 0u &&
                 pending_preds[pi].pred_act_id == act_h.logical_id) {
                 for (uint d = 0u; d < DIM_TILE; ++d) {
                     pending_preds[pi].z_pred[d] = z_pred[d];
                 }
-                if (geom_scratch[scratch_idx].found_count > 0u) {
-                    pending_preds[pi].target_node_id = geom_scratch[scratch_idx].node_ids[0];
+                if (matched && (w.flags & WFLAG_RESOLVE_HEAD) != 0u) {
+                    pending_preds[pi].target_node_id = resolved_nid;
                 }
                 break;
             }
@@ -2300,9 +2338,7 @@ inline void sc_item_geom_predict_resolve(
         wh._pad0 = 0u;
         wh.traj_logical_id = w.traj_logical_id;
         wh.act_logical_id = act_h.logical_id;
-        wh.node_logical_id = (geom_scratch[scratch_idx].found_count > 0u)
-                                 ? geom_scratch[scratch_idx].node_ids[0]
-                                 : w.node_logical_id;
+        wh.node_logical_id = (resolved_nid != 0ul) ? resolved_nid : src_nid;
         wh.dep_act_id = act_h.logical_id;
         wh.dep_stage_required = STAGE_GEOM_DONE;
         wh.expected_traj_gen = w.expected_traj_gen;
@@ -2311,7 +2347,7 @@ inline void sc_item_geom_predict_resolve(
         wh.event_correlation_id = w.event_correlation_id;
         wh.ready_time_bits = params.now_time_bits;
         wh.expire_time_bits = f64_add_f32_to_bits(params.now_time_bits, 25.0f);
-        wh.priority = w.priority;
+        wh.priority = sc_clampf(w.priority + 0.05f, 0.1f, 1.0f);
         wh.prob_env = w.prob_env;
         wh.is_rare_protected = w.is_rare_protected;
         wh.horizon_step = w.horizon_step;
@@ -2321,8 +2357,7 @@ inline void sc_item_geom_predict_resolve(
 
         atomic_fetch_add_explicit(&rt_state->stat_ops_executed, 1u, memory_order_relaxed);
         uint eff_freeze = reg.freeze_mask | cfg.global_freeze_mask;
-        if (global_min_dist > cfg.geom_unrepresented_thresh &&
-            (eff_freeze & FREEZE_MORPHO_TOPO) == 0u) {
+        if (!matched && (eff_freeze & FREEZE_MORPHO_TOPO) == 0u) {
             MorphoProposal prop;
             prop.kind = MORPHO_SPROUT_SHADOW;
             prop.has_ctx = (act_pages[act_h.page_idx].flags[act_h.slot_idx] & ACT_FLAG_HAS_CTX) ? 1u : 0u;
@@ -2422,9 +2457,11 @@ inline void sc_item_hist_attn_deref(
     device ActivationPage*        act_pages,
     device TrajectoryPage*        traj_pages,
     device const EdgePage*        edge_pages,
+    device const IdMapEntry*      node_id_map,
     device const IdMapEntry*      act_id_map,
     device const IdMapEntry*      traj_id_map,
     device const RegionV2*        regions,
+    device const PhysicalSegmentV2* segments,
     device WorkItem*              work_in,
     device const WorkItem*        work_out,
     device GeomResolveScratch*    geom_scratch,
@@ -2736,63 +2773,155 @@ inline void sc_item_hist_attn_deref(
     }
 
     if (lane == 0u) {
-        float hist_blend = sc_clampf(reg.history_influence * cfg.history_influence_scale, 0.0f, 1.0f);
-        if (tot_hist_w < 1e-6f) hist_blend = 0.0f;
-        float p_m1 = (tot_hist_w > 1e-6f) ? sc_clampf(tot_w1 / tot_hist_w, 0.01f, 0.99f) : 0.5f;
-
-        geom_scratch[scratch_idx].p_mode1 = p_m1;
-        for (uint d = 0u; d < D_OUT_V2; ++d) {
-            geom_scratch[scratch_idx].y_mode1[d] = (tot_w1 > 1e-6f) ? (y1_red[d] / tot_w1) : 0.0f;
-            geom_scratch[scratch_idx].y_mode2[d] = (tot_w2 > 1e-6f) ? (y2_red[d] / tot_w2) : 0.0f;
+        // Determine resolved node strictly honoring geom_unrepresented_thresh (matches CPU/CUDA)
+        bool has_node = false;
+        uint res_npg = INVALID_U32;
+        uint res_nsl = INVALID_U32;
+        ulong res_nid = 0ul;
+        Handle64 res_nh;
+        if (w.node_logical_id != 0ul &&
+            sc_resolve_node_handle(node_pages, params.node_page_count,
+                                   node_id_map, params.node_map_mask, w.node_logical_id, res_nh)) {
+            has_node = true;
+            res_npg = res_nh.page_idx;
+            res_nsl = res_nh.slot_idx;
+            res_nid = res_nh.logical_id;
+        } else {
+            ulong orig_nid = act_pages[act_h.page_idx].orig_node_logical_id[act_h.slot_idx];
+            if (orig_nid != 0ul &&
+                sc_resolve_node_handle(node_pages, params.node_page_count,
+                                       node_id_map, params.node_map_mask, orig_nid, res_nh)) {
+                has_node = true;
+                res_npg = res_nh.page_idx;
+                res_nsl = res_nh.slot_idx;
+                res_nid = res_nh.logical_id;
+            } else if (k_found > 0u && gs.min_dist <= cfg.geom_unrepresented_thresh &&
+                       gs.node_pages[0] < params.node_page_count && gs.node_slots[0] < NODE_PAGE_CAP) {
+                has_node = true;
+                res_npg = gs.node_pages[0];
+                res_nsl = gs.node_slots[0];
+                res_nid = gs.node_ids[0];
+            }
         }
 
-        // SlowManifoldV2 readout
+        // Canonical local Oja subspace + SlowManifoldV2 prior (matches CPU/CUDA)
         float x_obs_loc[D_OBS_V2];
         float c_obs_loc[D_CTX_V2];
         for (uint d = 0u; d < D_OBS_V2; ++d) x_obs_loc[d] = act_pages[act_h.page_idx].x_obs[act_h.slot_idx][d];
         for (uint d = 0u; d < D_CTX_V2; ++d) c_obs_loc[d] = act_pages[act_h.page_idx].c_obs[act_h.slot_idx][d];
+
+        float y_local[D_OUT_V2];
+        for (uint d = 0u; d < D_OUT_V2; ++d) y_local[d] = 0.0f;
+        if (has_node) {
+            sc_node_local_predict(node_pages[res_npg], res_nsl, x_obs_loc, y_local);
+        }
         float y_sm[D_OUT_V2];
         sc_canon_slow_manifold_eval(*slow_manifold, x_obs_loc, c_obs_loc, y_sm);
-        float sm_w = (slow_manifold->step_count > 0ul || slow_manifold->maturity > 0.01f)
-                         ? sc_clampf(0.25f * max(slow_manifold->maturity, 0.10f), 0.0f, 0.30f)
-                         : 0.0f;
+        float slow_w = (slow_manifold->step_count > 0ul)
+                           ? sc_clampf(0.12f + 0.33f * slow_manifold->maturity, 0.0f, 0.45f)
+                           : 0.0f;
 
-        float y_final[D_OUT_V2];
-        float y_norm_sq = 0.0f;
+        float y_prior[D_OUT_V2];
+        float yp_n2 = 0.0f;
         for (uint d = 0u; d < D_OUT_V2; ++d) {
-            float y_hist = (tot_hist_w > 1e-6f) ? ((y1_red[d] + y2_red[d]) / tot_hist_w) : 0.0f;
-            float y_prot = (tot_proto_w > 1e-6f) ? (yp_red[d] / tot_proto_w) : primary_proto[d];
-            float y_base = (1.0f - hist_blend) * y_prot + hist_blend * y_hist;
-            float y_mix  = (1.0f - sm_w) * y_base + sm_w * y_sm[d];
-            y_final[d] = y_mix;
-            y_norm_sq += y_mix * y_mix;
+            float v = has_node ? ((1.0f - slow_w) * y_local[d] + slow_w * y_sm[d]) : y_sm[d];
+            y_prior[d] = v;
+            yp_n2 += v * v;
         }
-        float inv_yn = (y_norm_sq > 1e-10f) ? rsqrt(y_norm_sq) : 1.0f;
+        if (yp_n2 > 1e-10f) {
+            float inv_p = rsqrt(yp_n2);
+            for (uint d = 0u; d < D_OUT_V2; ++d) y_prior[d] *= inv_p;
+        }
+
+        float y_mode1[D_OUT_V2];
+        float y_mode2[D_OUT_V2];
+        float p_m1 = 1.0f;
+        if (tot_hist_w > 1e-5f) {
+            float c1_w = tot_w1;
+            float c2_w = tot_w2;
+            float y_c1[D_OUT_V2];
+            float y_c2[D_OUT_V2];
+            for (uint d = 0u; d < D_OUT_V2; ++d) { y_c1[d] = 0.0f; y_c2[d] = 0.0f; }
+            if (c1_w > 1e-6f) {
+                float n2 = 0.0f;
+                float inv1 = 1.0f / c1_w;
+                for (uint d = 0u; d < D_OUT_V2; ++d) { y_c1[d] = y1_red[d] * inv1; n2 += y_c1[d] * y_c1[d]; }
+                if (n2 > 1e-10f) { float in = rsqrt(n2); for (uint d = 0u; d < D_OUT_V2; ++d) y_c1[d] *= in; }
+            }
+            if (c2_w > 1e-6f) {
+                float n2 = 0.0f;
+                float inv2 = 1.0f / c2_w;
+                for (uint d = 0u; d < D_OUT_V2; ++d) { y_c2[d] = y2_red[d] * inv2; n2 += y_c2[d] * y_c2[d]; }
+                if (n2 > 1e-10f) { float in = rsqrt(n2); for (uint d = 0u; d < D_OUT_V2; ++d) y_c2[d] *= in; }
+            }
+            if (c2_w > c1_w && c2_w > 1e-6f) {
+                float tw = c1_w; c1_w = c2_w; c2_w = tw;
+                for (uint d = 0u; d < D_OUT_V2; ++d) { float tv = y_c1[d]; y_c1[d] = y_c2[d]; y_c2[d] = tv; }
+            }
+            float gate = tot_hist_w / (0.65f + tot_hist_w);
+            float y_norm_sq = 0.0f;
+            for (uint d = 0u; d < D_OUT_V2; ++d) {
+                y_mode1[d] = (1.0f - gate) * y_prior[d] + gate * y_c1[d];
+                y_norm_sq += y_mode1[d] * y_mode1[d];
+            }
+            if (y_norm_sq > 1e-10f) {
+                float inv_yn = rsqrt(y_norm_sq);
+                for (uint d = 0u; d < D_OUT_V2; ++d) y_mode1[d] *= inv_yn;
+            }
+            if (c2_w > 1e-5f) {
+                float m2n = 0.0f;
+                for (uint d = 0u; d < D_OUT_V2; ++d) {
+                    y_mode2[d] = (1.0f - 0.35f * gate) * y_c2[d] + (0.35f * gate) * y_prior[d];
+                    m2n += y_mode2[d] * y_mode2[d];
+                }
+                if (m2n > 1e-10f) { float in = rsqrt(m2n); for (uint d = 0u; d < D_OUT_V2; ++d) y_mode2[d] *= in; }
+                p_m1 = sc_clampf(c1_w / (c1_w + c2_w), 0.50f, 0.96f);
+            } else if (has_node && node_pages[res_npg].alt_weight[res_nsl] > 0.05f) {
+                float m2n = 0.0f;
+                for (uint d = 0u; d < D_OUT_V2; ++d) { y_mode2[d] = node_pages[res_npg].y_alt[res_nsl][d]; m2n += y_mode2[d] * y_mode2[d]; }
+                if (m2n > 1e-10f) { float in = rsqrt(m2n); for (uint d = 0u; d < D_OUT_V2; ++d) y_mode2[d] *= in; }
+                p_m1 = sc_clampf(1.0f - node_pages[res_npg].alt_weight[res_nsl], 0.52f, 0.96f);
+            } else {
+                for (uint d = 0u; d < D_OUT_V2; ++d) y_mode2[d] = y_mode1[d];
+                p_m1 = 1.0f;
+            }
+        } else {
+            for (uint d = 0u; d < D_OUT_V2; ++d) y_mode1[d] = y_prior[d];
+            if (has_node && node_pages[res_npg].alt_weight[res_nsl] > 0.05f) {
+                float m2n = 0.0f;
+                for (uint d = 0u; d < D_OUT_V2; ++d) { y_mode2[d] = node_pages[res_npg].y_alt[res_nsl][d]; m2n += y_mode2[d] * y_mode2[d]; }
+                if (m2n > 1e-10f) { float in = rsqrt(m2n); for (uint d = 0u; d < D_OUT_V2; ++d) y_mode2[d] *= in; }
+                p_m1 = sc_clampf(1.0f - node_pages[res_npg].alt_weight[res_nsl], 0.52f, 0.96f);
+            } else {
+                for (uint d = 0u; d < D_OUT_V2; ++d) y_mode2[d] = y_mode1[d];
+                p_m1 = 1.0f;
+            }
+        }
+        (void)tot_proto_w; (void)yp_red;
+
+        geom_scratch[scratch_idx].p_mode1 = p_m1;
         for (uint d = 0u; d < D_OUT_V2; ++d) {
-            float yn = y_final[d] * inv_yn;
-            act_pages[act_h.page_idx].y_pred[act_h.slot_idx][d] = yn;
+            geom_scratch[scratch_idx].y_mode1[d] = y_mode1[d];
+            geom_scratch[scratch_idx].y_mode2[d] = y_mode2[d];
+            act_pages[act_h.page_idx].y_pred[act_h.slot_idx][d] = y_mode1[d];
             if (has_traj) {
-                traj_pages[traj_h.page_idx].last_y_pred[traj_h.slot_idx][d] = yn;
+                traj_pages[traj_h.page_idx].last_y_pred[traj_h.slot_idx][d] = y_mode1[d];
             }
         }
 
         float eff_samples = (tot_w2_sq > 1e-8f) ? ((tot_hist_w * tot_hist_w) / tot_w2_sq) : 0.0f;
-        float node_err = (k_found > 0u && gs.node_pages[0] < params.node_page_count && gs.node_slots[0] < NODE_PAGE_CAP)
-                             ? node_pages[gs.node_pages[0]].err_ema[gs.node_slots[0]]
-                             : 0.45f;
+        float node_err = has_node ? node_pages[res_npg].err_ema[res_nsl] : 0.45f;
         float p_env = sc_clampf(
             (0.25f + 0.55f * (eff_samples / (2.0f + eff_samples))) * (1.0f - 0.5f * sc_clampf(node_err, 0.0f, 1.0f)),
             0.05f, 0.96f);
-        if (tot_w1 > 1e-6f && tot_w2 > 1e-6f) {
-            p_env = sc_clampf(0.5f * p_env + 0.5f * p_m1, 0.05f, 0.96f);
-        }
-        float unc = sc_clampf(1.0f - p_env, 0.04f, 0.95f);
+        float confidence = sc_clampf(p_env * (0.45f + 0.55f * p_m1), 0.04f, 0.96f);
+        float unc = sc_clampf(1.0f - confidence, 0.04f, 0.95f);
         float prio = sc_exploration_priority(
-            act_pages[act_h.page_idx].consequence_mag[act_h.slot_idx],
+            0.0f,
             unc,
-            reg.mod_local[MOD_SURPRISE],
-            reg.mod_local[MOD_SALIENCE],
-            reg.mod_local[MOD_HABITUATION]);
+            cur_m[MOD_SURPRISE],
+            cur_m[MOD_SALIENCE],
+            cur_m[MOD_HABITUATION]);
         act_pages[act_h.page_idx].uncertainty[act_h.slot_idx] = unc;
         act_pages[act_h.page_idx].prob_env[act_h.slot_idx] = p_env;
         act_pages[act_h.page_idx].priority[act_h.slot_idx] = prio;
@@ -2810,80 +2939,79 @@ inline void sc_item_hist_attn_deref(
             }
         }
 
-        // Genuine 2-step horizon rollout: second sc_canon_predict_geometry_with_transition + node/SlowManifold eval
+        // Genuine 2-step horizon rollout: second sc_canon_predict_geometry_with_transition + segment-local node/SlowManifold eval
         float y_h2[D_OUT_V2];
         for (uint o = 0u; o < D_OUT_V2; ++o) y_h2[o] = 0.0f;
         uchar has_h2 = 0u;
         {
             float z_p1[DIM_TILE], z_v1[DIM_TILE], c_c2[D_CARRY_V2], mod_v2[D_MOD_V2], law_m2[NUM_LAWS_V2], edge_dz2[DIM_TILE];
+            float zp1_n2 = 0.0f;
             for (uint d = 0u; d < DIM_TILE; ++d) {
                 float zp1 = act_pages[act_h.page_idx].z_pred_next[act_h.slot_idx][d];
-                float zv0 = has_traj ? traj_pages[traj_h.page_idx].z_vel[traj_h.slot_idx][d] : 0.0f;
                 z_p1[d] = zp1;
-                z_v1[d] = 0.70f * zv0 + 0.30f * (zp1 - cur_z[d]);
-                c_c2[d] = has_traj ? traj_pages[traj_h.page_idx].carried_ctx[traj_h.slot_idx][d] : cur_h[d];
+                zp1_n2 += zp1 * zp1;
+                z_v1[d] = has_traj ? traj_pages[traj_h.page_idx].z_vel[traj_h.slot_idx][d] : (zp1 - cur_z[d]);
+                c_c2[d] = cur_h[d];
                 edge_dz2[d] = 0.0f;
             }
-            for (uint m = 0u; m < D_MOD_V2; ++m) {
-                mod_v2[m] = 0.5f * (reg.mod_local[m] + cur_m[m]) * cfg.global_mod_override;
-            }
-            for (uint l = 0u; l < NUM_LAWS_V2; ++l) law_m2[l] = reg.law_mix[l];
+            if (zp1_n2 > 1e-6f) {
+                for (uint m = 0u; m < D_MOD_V2; ++m) mod_v2[m] = cur_m[m];
+                for (uint l = 0u; l < NUM_LAWS_V2; ++l) law_m2[l] = reg.law_mix[l];
 
-            ulong step1_nid = (k_found > 0u && gs.node_ids[0] != 0ul)
-                                  ? gs.node_ids[0]
-                                  : act_pages[act_h.page_idx].orig_node_logical_id[act_h.slot_idx];
-            float edge_w2 = 0.0f;
-            bool has_e2 = sc_find_best_outgoing_edge(edge_pages, params.edge_page_count, step1_nid, 0ul, edge_dz2, edge_w2);
-            float z_p2[DIM_TILE];
-            sc_canon_predict_geometry_with_transition(
-                z_p1, z_v1, edge_dz2, has_e2, edge_w2, c_c2, mod_v2, law_m2,
-                reg.phase_re, reg.phase_im, z_p2);
+                ulong step1_nid = has_node ? res_nid : w.node_logical_id;
+                float edge_w2 = 0.0f;
+                bool has_e2 = sc_find_best_outgoing_edge(edge_pages, params.edge_page_count, step1_nid, 0ul, edge_dz2, edge_w2);
+                float z_p2[DIM_TILE];
+                sc_canon_predict_geometry_with_transition(
+                    z_p1, z_v1, edge_dz2, has_e2, edge_w2, c_c2, mod_v2, law_m2,
+                    reg.phase_re, reg.phase_im, z_p2);
 
-            uint best_npg2 = INVALID_U32;
-            uint best_nsl2 = INVALID_U32;
-            float best_d2 = 1e30f;
-            for (uint npg2 = 0u; npg2 < params.node_page_count; ++npg2) {
-                for (uint nsl2 = 0u; nsl2 < NODE_PAGE_CAP; ++nsl2) {
-                    uchar st2 = node_pages[npg2].status[nsl2];
-                    if (st2 != NODE_ACTIVE && st2 != NODE_TENTATIVE_SHADOW && st2 != NODE_PROTECTED_EXCEPTION) continue;
-                    if (node_pages[npg2].logical_id[nsl2] == 0ul) continue;
-                    float d2 = 0.0f;
-                    for (uint d = 0u; d < DIM_TILE; ++d) {
-                        float diff = z_p2[d] - node_pages[npg2].embed[nsl2][d];
-                        d2 += diff * diff;
+                uint best_npg2 = INVALID_U32;
+                uint best_nsl2 = INVALID_U32;
+                float best_d2 = 1e30f;
+                const uint seg_id_h2 = min(w.segment_id, MAX_SEGMENTS_V2 - 1u);
+                PhysicalSegmentV2 seg_h2 = segments[seg_id_h2];
+                const uint seg_lim_h2 = 1u + min(seg_h2.neighbor_seg_count, 8u);
+                for (uint s_i = 0u; s_i < seg_lim_h2; ++s_i) {
+                    uint c_sid = (s_i == 0u) ? seg_id_h2 : min(seg_h2.neighbor_segs[s_i - 1u], MAX_SEGMENTS_V2 - 1u);
+                    PhysicalSegmentV2 c_seg = segments[c_sid];
+                    uint lpc = min(c_seg.local_page_count, 8u);
+                    for (uint pi2 = 0u; pi2 < lpc; ++pi2) {
+                        uint npg2 = c_seg.local_node_pages[pi2];
+                        if (npg2 >= params.node_page_count) continue;
+                        for (uint nsl2 = 0u; nsl2 < NODE_PAGE_CAP; ++nsl2) {
+                            uchar st2 = node_pages[npg2].status[nsl2];
+                            if (st2 != NODE_ACTIVE && st2 != NODE_TENTATIVE_SHADOW && st2 != NODE_PROTECTED_EXCEPTION) continue;
+                            if (node_pages[npg2].logical_id[nsl2] == 0ul) continue;
+                            float d2 = 0.0f;
+                            for (uint d = 0u; d < DIM_TILE; ++d) {
+                                float diff = z_p2[d] - node_pages[npg2].embed[nsl2][d];
+                                d2 += diff * diff;
+                            }
+                            if (d2 < best_d2) {
+                                best_d2 = d2;
+                                best_npg2 = npg2;
+                                best_nsl2 = nsl2;
+                            }
+                        }
                     }
-                    if (d2 < best_d2) {
-                        best_d2 = d2;
-                        best_npg2 = npg2;
-                        best_nsl2 = nsl2;
-                    }
                 }
-            }
 
-            if (best_npg2 != INVALID_U32) {
-                float x2_loc[D_OBS_V2];
-                for (uint i = 0u; i < D_OBS_V2; ++i) x2_loc[i] = node_pages[best_npg2].w_x[best_nsl2][i];
-                float y_sm2[D_OUT_V2];
-                sc_canon_slow_manifold_eval(*slow_manifold, x2_loc, c_obs_loc, y_sm2);
-                float h2_nsq = 0.0f;
-                for (uint o = 0u; o < D_OUT_V2; ++o) {
-                    float yp2 = node_pages[best_npg2].y_proto[best_nsl2][o];
-                    float v2 = (1.0f - sm_w) * yp2 + sm_w * y_sm2[o];
-                    y_h2[o] = v2;
-                    h2_nsq += v2 * v2;
+                if (best_npg2 != INVALID_U32 && sqrt(max(best_d2, 0.0f)) <= cfg.geom_unrepresented_thresh) {
+                    sc_node_local_predict(node_pages[best_npg2], best_nsl2, x_obs_loc, y_h2);
+                    float h2_nsq = 0.0f;
+                    for (uint o = 0u; o < D_OUT_V2; ++o) h2_nsq += y_h2[o] * y_h2[o];
+                    if (h2_nsq > 1e-8f) has_h2 = 1u;
+                } else {
+                    float x2_loc[D_OBS_V2];
+                    for (uint i = 0u; i < D_OBS_V2; ++i) {
+                        x2_loc[i] = (i < DIM_TILE) ? z_p2[i] : x_obs_loc[i];
+                    }
+                    sc_canon_slow_manifold_eval(*slow_manifold, x2_loc, c_obs_loc, y_h2);
+                    float h2_nsq = 0.0f;
+                    for (uint o = 0u; o < D_OUT_V2; ++o) h2_nsq += y_h2[o] * y_h2[o];
+                    if (h2_nsq > 1e-8f) has_h2 = 1u;
                 }
-                if (h2_nsq > 1e-10f) {
-                    float inv_h2 = rsqrt(h2_nsq);
-                    for (uint o = 0u; o < D_OUT_V2; ++o) y_h2[o] *= inv_h2;
-                }
-                has_h2 = 1u;
-            } else if (slow_manifold->step_count > 0ul || slow_manifold->maturity > 0.01f) {
-                float x2_loc[D_OBS_V2];
-                for (uint i = 0u; i < D_OBS_V2; ++i) {
-                    x2_loc[i] = (i < DIM_TILE) ? z_p2[i] : x_obs_loc[i];
-                }
-                sc_canon_slow_manifold_eval(*slow_manifold, x2_loc, c_obs_loc, y_h2);
-                has_h2 = 1u;
             }
         }
 
@@ -2892,11 +3020,11 @@ inline void sc_item_hist_attn_deref(
             if (pending_preds[pi].valid != 0u && pending_preds[pi].consumed == 0u &&
                 pending_preds[pi].pred_act_id == act_h.logical_id) {
                 for (uint d = 0u; d < D_OUT_V2; ++d) {
-                    pending_preds[pi].y_pred[d] = act_pages[act_h.page_idx].y_pred[act_h.slot_idx][d];
+                    pending_preds[pi].y_pred[d] = y_mode1[d];
                 }
                 pending_preds[pi].prob_env = p_env;
                 pending_preds[pi].uncertainty = unc;
-                if (k_found > 0u) pending_preds[pi].target_node_id = gs.node_ids[0];
+                if (has_node) pending_preds[pi].target_node_id = res_nid;
                 sc_device_mem_fence();
                 pending_preds[pi].pred_committed = 1u;
                 break;
@@ -2916,21 +3044,13 @@ inline void sc_item_hist_attn_deref(
                     readouts[ri].event_correlation_id == w.event_correlation_id &&
                     readouts[ri].act_logical_id == act_h.logical_id) {
                     for (uint d = 0u; d < D_OUT_V2; ++d) {
-                        float ym1 = (tot_w1 > 1e-6f)
-                                        ? geom_scratch[scratch_idx].y_mode1[d]
-                                        : act_pages[act_h.page_idx].y_pred[act_h.slot_idx][d];
-                        float ym2 = (tot_w2 > 1e-6f)
-                                        ? geom_scratch[scratch_idx].y_mode2[d]
-                                        : ((k_found > 0u && gs.node_pages[0] < params.node_page_count && gs.node_slots[0] < NODE_PAGE_CAP)
-                                               ? node_pages[gs.node_pages[0]].y_alt[gs.node_slots[0]][d]
-                                               : 0.0f);
-                        readouts[ri].y_mode1[d] = ym1;
-                        readouts[ri].y_mode2[d] = ym2;
+                        readouts[ri].y_mode1[d] = y_mode1[d];
+                        readouts[ri].y_mode2[d] = y_mode2[d];
                         readouts[ri].y_horizon2[d] = (has_h2 != 0u) ? y_h2[d] : 0.0f;
                     }
                     readouts[ri].p_mode1 = p_m1;
                     readouts[ri].prob_env = p_env;
-                    readouts[ri].confidence = sc_clampf(p_env * (1.0f - unc), 0.0f, 1.0f);
+                    readouts[ri].confidence = confidence;
                     readouts[ri].uncertainty = unc;
                     readouts[ri].priority = prio;
                     readouts[ri].has_horizon2 = has_h2;
@@ -2952,7 +3072,7 @@ inline void sc_item_hist_attn_deref(
             wp._pad0 = 0u;
             wp.traj_logical_id = w.traj_logical_id;
             wp.act_logical_id = act_h.logical_id;
-            wp.node_logical_id = (k_found > 0u) ? gs.node_ids[0] : w.node_logical_id;
+            wp.node_logical_id = has_node ? res_nid : w.node_logical_id;
             wp.dep_act_id = act_h.logical_id;
             wp.dep_stage_required = STAGE_HIST_DONE;
             wp.expected_traj_gen = traj_pages[traj_h.page_idx].generation[traj_h.slot_idx];
@@ -2990,9 +3110,11 @@ kernel void k_metal_hist_attn_deref(
     device ActivationPage*        act_pages      [[buffer(4)]],
     device TrajectoryPage*        traj_pages     [[buffer(5)]],
     device const EdgePage*        edge_pages     [[buffer(6)]],
+    device const IdMapEntry*      node_id_map    [[buffer(8)]],
     device const IdMapEntry*      act_id_map     [[buffer(9)]],
     device const IdMapEntry*      traj_id_map    [[buffer(10)]],
     device const RegionV2*        regions        [[buffer(12)]],
+    device const PhysicalSegmentV2* segments     [[buffer(13)]],
     device WorkItem*              work_in        [[buffer(15)]],
     device const WorkItem*        work_out       [[buffer(16)]],
     device const WorkBatchHeader* batch_headers  [[buffer(17)]],
@@ -3019,7 +3141,7 @@ kernel void k_metal_hist_attn_deref(
         for (uint it = 0u; it < hdr.item_count; ++it) {
             sc_item_hist_attn_deref(
                 params, cfg, rt_state, node_pages, act_pages, traj_pages, edge_pages,
-                act_id_map, traj_id_map, regions, work_in, work_out, geom_scratch,
+                node_id_map, act_id_map, traj_id_map, regions, segments, work_in, work_out, geom_scratch,
                 cold_pages, pending_preds, slow_manifold, readouts,
                 hdr, it, lane, simd_w);
             simdgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup);
@@ -3030,7 +3152,7 @@ kernel void k_metal_hist_attn_deref(
     if (item_local_idx >= hdr.item_count) return;
     sc_item_hist_attn_deref(
         params, cfg, rt_state, node_pages, act_pages, traj_pages, edge_pages,
-        act_id_map, traj_id_map, regions, work_in, work_out, geom_scratch,
+        node_id_map, act_id_map, traj_id_map, regions, segments, work_in, work_out, geom_scratch,
         cold_pages, pending_preds, slow_manifold, readouts,
         hdr, item_local_idx, lane, simd_w);
 }
@@ -4376,6 +4498,7 @@ inline void sc_item_plasticity_geom_and_propose(
                     }
                     pending_preds[pi].valid = 0u;
                     tg_pred_matched[simd_idx] = 1u;
+                    atomic_fetch_add_explicit(&rt_state->stat_pending_preds_bound, 1u, memory_order_relaxed);
                     break;
                 }
             }
@@ -4500,14 +4623,9 @@ inline void sc_item_plasticity_geom_and_propose(
 
     if (lane == 0u) {
         // Update ALL 6 regional mod_local[0..5] dims + law_logits adaptation (FREEZE_LAW_SELECTION honored!)
-        float novelty = 0.0f;
-        for (uint d = 0u; d < DIM_TILE; ++d) {
-            float diff = act_pages[act_h.page_idx].z_geom[act_h.slot_idx][d] - node_pages[npg].embed[nsl][d];
-            novelty += diff * diff;
-        }
-        novelty = sqrt(novelty);
-        float salience = act_pages[act_h.page_idx].consequence_mag[act_h.slot_idx];
-        float unc = act_pages[act_h.page_idx].uncertainty[act_h.slot_idx];
+        float novelty = sc_clampf(err_norm, 0.0f, 1.5f);
+        float salience = sc_clampf(act_pages[act_h.page_idx].m_snap[act_h.slot_idx][MOD_SALIENCE], 0.0f, 1.5f);
+        float unc = sc_clampf(act_pages[act_h.page_idx].uncertainty[act_h.slot_idx], 0.0f, 1.5f);
         sc_canon_update_region_mod_and_laws(
             regions[reg_id], err_norm, novelty, salience, unc,
             is_quiet ? 1.0f : 0.0f, cfg.global_mod_override, eff_freeze);
@@ -4974,8 +5092,10 @@ kernel void k_metal_ingest_sensory_event(
     device IdMapEntry*                act_id_map      [[buffer(9)]],
     device IdMapEntry*                traj_id_map     [[buffer(10)]],
     device const RegionV2*            regions         [[buffer(12)]],
+    device const PhysicalSegmentV2*   segments        [[buffer(13)]],
     device WorkItem*                  work_in         [[buffer(15)]],
     device PendingPrediction*         pending_preds   [[buffer(23)]],
+    device const SlowManifoldV2*      slow_manifold   [[buffer(24)]],
     constant MetalSensoryEventPacket& pkt             [[buffer(25)]],
     device BimodalReadout*            readouts        [[buffer(26)]],
     device IngressResult*             ingress_result  [[buffer(27)]],
@@ -5023,7 +5143,6 @@ kernel void k_metal_ingest_sensory_event(
             float p_env    = pending_preds[best_pi].prob_env;
             ulong pp_corr  = pending_preds[best_pi].event_correlation_id;
             pending_preds[best_pi].learning_pending = 1u;
-            atomic_fetch_add_explicit(&rt_state->stat_pending_preds_bound, 1u, memory_order_relaxed);
 
             Handle64 ah;
             if (sc_idmap_lookup(act_id_map, params.act_map_mask, pred_aid, ah) &&
@@ -5059,18 +5178,32 @@ kernel void k_metal_ingest_sensory_event(
                     }
                 }
 
+                uint upd_reg = act_pages[ah.page_idx].segment_id[s] % MAX_REGIONS_V2;
+                uint upd_tgen = 0u;
+                if (pred_tid != 0ul) {
+                    Handle64 tth;
+                    if (sc_idmap_lookup(traj_id_map, params.traj_map_mask, pred_tid, tth) &&
+                        tth.page_idx < traj_pg_lim && tth.slot_idx < TRAJ_PAGE_CAP &&
+                        traj_pages[tth.page_idx].generation[tth.slot_idx] == tth.generation) {
+                        uint tr = traj_pages[tth.page_idx].primary_region_id[tth.slot_idx];
+                        if (tr < MAX_REGIONS_V2) upd_reg = tr;
+                        upd_tgen = traj_pages[tth.page_idx].generation[tth.slot_idx];
+                    }
+                }
+                ulong target_nid = (pred_nid != 0ul) ? pred_nid : act_pages[ah.page_idx].orig_node_logical_id[s];
+
                 WorkItem upd;
                 upd.op_type = OP_PLASTICITY_GEOM_UPD;
                 upd.dim_group_id = 0u;
                 upd.segment_id = act_pages[ah.page_idx].segment_id[s];
-                upd.region_id = best_reg;
+                upd.region_id = upd_reg;
                 upd._pad0 = 0u;
                 upd.traj_logical_id = pred_tid;
                 upd.act_logical_id = pred_aid;
-                upd.node_logical_id = (pred_nid != 0ul) ? pred_nid : pkt.target_node_id;
+                upd.node_logical_id = target_nid;
                 upd.dep_act_id = pred_aid;
                 upd.dep_stage_required = STAGE_GROUNDED;
-                upd.expected_traj_gen = 0u;
+                upd.expected_traj_gen = upd_tgen;
                 upd.stage_phase = 3u;
                 upd._pad_phase = 0u;
                 upd.event_correlation_id = match_corr;
@@ -5087,7 +5220,7 @@ kernel void k_metal_ingest_sensory_event(
                 bound_pred_aid = pred_aid;
                 out_res.act_logical_id = pred_aid;
                 out_res.traj_logical_id = pred_tid;
-                out_res.node_logical_id = pred_nid;
+                out_res.node_logical_id = target_nid;
                 out_res.bound_pred_act_id = pred_aid;
                 out_res.accepted = 1u;
             } else {
@@ -5106,11 +5239,31 @@ kernel void k_metal_ingest_sensory_event(
         float z_in[DIM_TILE];
         sc_canon_project_obs_to_z(x_loc, c_loc, pkt.has_ctx, z_in);
 
-        // 2a. Device-side native node routing
+        // 2a. Device-side native segment + node routing (matches CPU/CUDA canonical routing)
+        const float denom_s = max(2.0f * cfg.spatial_sigma * cfg.spatial_sigma, 1e-4f);
+        float best_seg_aff = -1.0f;
+        best_seg = 0u;
+        for (uint s = 0u; s < MAX_SEGMENTS_V2; ++s) {
+            if (segments[s].local_page_count == 0u && segments[s].active_node_count == 0u) continue;
+            float sd2 = 0.0f;
+            for (uint d = 0u; d < DIM_TILE; ++d) {
+                float diff = z_in[d] - segments[s].centroid_geom[d];
+                sd2 += diff * diff;
+            }
+            float aff = exp(-sd2 / denom_s);
+            if (aff > best_seg_aff) {
+                best_seg_aff = aff;
+                best_seg = s;
+            }
+        }
+        best_reg = best_seg % MAX_REGIONS_V2;
+
         ulong best_node_id = 0ul;
         uint  best_npg = INVALID_U32;
         uint  best_nsl = INVALID_U32;
         float min_d2 = 1e30f;
+        float min_d = 1e9f;
+        bool node_matched = false;
 
         if (pkt.target_node_id != 0ul) {
             Handle64 nh;
@@ -5119,54 +5272,87 @@ kernel void k_metal_ingest_sensory_event(
                 best_node_id = nh.logical_id;
                 best_npg = nh.page_idx;
                 best_nsl = nh.slot_idx;
+                best_seg = min(node_pages[best_npg].segment_id[best_nsl], MAX_SEGMENTS_V2 - 1u);
                 min_d2 = 0.0f;
+                min_d = 0.0f;
+                node_matched = true;
             }
         }
-        if (best_npg == INVALID_U32) {
-            for (uint npg = 0u; npg < params.node_page_count; ++npg) {
-                uint dg0_idx = INVALID_U32;
-                uint dg_extra_idx = INVALID_U32;
-                for (uint g = 0u; g < params.dim_group_page_count; ++g) {
-                    if (dim_group_pages[g].node_page_idx == npg) {
-                        if (dim_group_pages[g].group_id == 0u) dg0_idx = g;
-                        else if (dg_extra_idx == INVALID_U32) dg_extra_idx = g;
-                    }
-                }
-                for (uint sl = 0u; sl < NODE_PAGE_CAP; ++sl) {
-                    uchar st = node_pages[npg].status[sl];
-                    if (st != NODE_ACTIVE && st != NODE_TENTATIVE_SHADOW && st != NODE_PROTECTED_EXCEPTION) {
-                        continue;
-                    }
-                    if (node_pages[npg].logical_id[sl] == 0ul) continue;
-                    float d2 = 0.0f;
-                    for (uint d = 0u; d < DIM_TILE; ++d) {
-                        float nc = (dg0_idx != INVALID_U32)
-                                       ? dim_group_pages[dg0_idx].coords[sl][d]
-                                       : node_pages[npg].embed[sl][d];
-                        float pr = (dg0_idx != INVALID_U32 && dim_group_pages[dg0_idx].diag_precision[sl][d] > 0.05f)
-                                       ? dim_group_pages[dg0_idx].diag_precision[sl][d]
-                                       : 1.0f;
-                        float diff = z_in[d] - nc;
-                        d2 += pr * diff * diff;
-                    }
-                    if (dg_extra_idx != INVALID_U32 && node_pages[npg].dim_group_count[sl] > 1u) {
-                        uint edims = min(dim_group_pages[dg_extra_idx].active_dims, DIM_TILE);
-                        for (uint d = 0u; d < edims; ++d) {
-                            float diff = z_in[d] - dim_group_pages[dg_extra_idx].coords[sl][d];
-                            d2 += 0.5f * diff * diff;
+        if (!node_matched) {
+            ulong cand_nid = 0ul;
+            PhysicalSegmentV2 seg0 = segments[best_seg];
+            uint seg_lim = 1u + min(seg0.neighbor_seg_count, 8u);
+            for (uint si = 0u; si < seg_lim; ++si) {
+                uint csid = (si == 0u) ? best_seg : min(seg0.neighbor_segs[si - 1u], MAX_SEGMENTS_V2 - 1u);
+                PhysicalSegmentV2 cseg = segments[csid];
+                uint lpc = min(cseg.local_page_count, 8u);
+                for (uint pi = 0u; pi < lpc; ++pi) {
+                    uint npg = cseg.local_node_pages[pi];
+                    if (npg >= params.node_page_count) continue;
+                    uint dg0_idx = INVALID_U32;
+                    uint dg_extra_idx = INVALID_U32;
+                    for (uint g = 0u; g < params.dim_group_page_count; ++g) {
+                        if (dim_group_pages[g].node_page_idx == npg) {
+                            if (dim_group_pages[g].group_id == 0u) dg0_idx = g;
+                            else if (dg_extra_idx == INVALID_U32) dg_extra_idx = g;
                         }
                     }
-                    if (d2 < min_d2) {
-                        min_d2 = d2;
-                        best_node_id = node_pages[npg].logical_id[sl];
-                        best_npg = npg;
-                        best_nsl = sl;
+                    for (uint sl = 0u; sl < NODE_PAGE_CAP; ++sl) {
+                        uchar st = node_pages[npg].status[sl];
+                        if (st != NODE_ACTIVE && st != NODE_TENTATIVE_SHADOW && st != NODE_PROTECTED_EXCEPTION) continue;
+                        if (node_pages[npg].logical_id[sl] == 0ul) continue;
+                        float d2 = 0.0f;
+                        for (uint d = 0u; d < DIM_TILE; ++d) {
+                            float nc = (dg0_idx != INVALID_U32) ? dim_group_pages[dg0_idx].coords[sl][d] : node_pages[npg].embed[sl][d];
+                            float pr = (dg0_idx != INVALID_U32 && dim_group_pages[dg0_idx].diag_precision[sl][d] > 0.05f)
+                                           ? dim_group_pages[dg0_idx].diag_precision[sl][d]
+                                           : 1.0f;
+                            float diff = z_in[d] - nc;
+                            d2 += pr * diff * diff;
+                        }
+                        if (dg_extra_idx != INVALID_U32 && node_pages[npg].dim_group_count[sl] > 1u) {
+                            uint edims = min(dim_group_pages[dg_extra_idx].active_dims, DIM_TILE);
+                            for (uint d = 0u; d < edims; ++d) {
+                                float diff = z_in[d] - dim_group_pages[dg_extra_idx].coords[sl][d];
+                                d2 += 0.5f * diff * diff;
+                            }
+                        }
+                        if (d2 < min_d2) {
+                            min_d2 = d2;
+                            cand_nid = node_pages[npg].logical_id[sl];
+                            best_npg = npg;
+                            best_nsl = sl;
+                        }
                     }
                 }
+            }
+            if (cand_nid == 0ul) {
+                for (uint npg = 0u; npg < params.node_page_count; ++npg) {
+                    for (uint sl = 0u; sl < NODE_PAGE_CAP; ++sl) {
+                        uchar st = node_pages[npg].status[sl];
+                        if (st != NODE_ACTIVE && st != NODE_TENTATIVE_SHADOW && st != NODE_PROTECTED_EXCEPTION) continue;
+                        if (node_pages[npg].logical_id[sl] == 0ul) continue;
+                        float d2 = 0.0f;
+                        for (uint d = 0u; d < DIM_TILE; ++d) {
+                            float diff = z_in[d] - node_pages[npg].embed[sl][d];
+                            d2 += diff * diff;
+                        }
+                        if (d2 < min_d2) {
+                            min_d2 = d2;
+                            cand_nid = node_pages[npg].logical_id[sl];
+                            best_npg = npg;
+                            best_nsl = sl;
+                        }
+                    }
+                }
+            }
+            if (cand_nid != 0ul) {
+                min_d = sqrt(max(min_d2, 0.0f));
+                node_matched = (min_d <= cfg.geom_unrepresented_thresh);
+                best_node_id = node_matched ? cand_nid : 0ul;
             }
         }
         if (best_npg != INVALID_U32) {
-            best_seg = min(node_pages[best_npg].segment_id[best_nsl], MAX_SEGMENTS_V2 - 1u);
             float best_rw = -1.0f;
             for (uint r = 0u; r < MAX_REGIONS_V2; ++r) {
                 float rw = node_pages[best_npg].region_weights[best_nsl][r];
@@ -5175,13 +5361,10 @@ kernel void k_metal_ingest_sensory_event(
                     best_reg = r;
                 }
             }
-            if (best_rw <= 0.0f) {
-                best_reg = best_seg % MAX_REGIONS_V2;
-            }
         }
         RegionV2 reg = regions[best_reg];
 
-        // 2b. Device-side native trajectory select or create
+        // 2b. Device-side native trajectory select or create (matches CPU/CUDA)
         ulong traj_id = pkt.target_traj_id;
         Handle64 th;
         bool has_traj = false;
@@ -5198,20 +5381,20 @@ kernel void k_metal_ingest_sensory_event(
                                   params.max_traj_pages);
             uint match_tp = INVALID_U32;
             uint match_ts = INVALID_U32;
-            float best_td2 = 0.65f;
+            float best_t_aff = 0.62f;
             for (uint tp = 0u; tp < cur_tp_cnt; ++tp) {
                 for (uint ts = 0u; ts < TRAJ_PAGE_CAP; ++ts) {
                     if (traj_pages[tp].logical_id[ts] == 0ul) continue;
-                    uchar tst = traj_pages[tp].status[ts];
-                    if (tst != TRAJ_ACTIVE && tst != TRAJ_INTERRUPTED && tst != TRAJ_DORMANT) continue;
+                    if (traj_pages[tp].status[ts] != TRAJ_ACTIVE) continue;
+                    if (traj_pages[tp].primary_segment_id[ts] != best_seg) continue;
                     float td2 = 0.0f;
                     for (uint d = 0u; d < DIM_TILE; ++d) {
                         float diff = z_in[d] - traj_pages[tp].z_head[ts][d];
                         td2 += diff * diff;
                     }
-                    if (traj_pages[tp].primary_region_id[ts] != best_reg) td2 += 0.25f;
-                    if (td2 < best_td2) {
-                        best_td2 = td2;
+                    float taff = exp(-td2 / denom_s);
+                    if (taff > best_t_aff) {
+                        best_t_aff = taff;
                         match_tp = tp;
                         match_ts = ts;
                     }
@@ -5238,7 +5421,7 @@ kernel void k_metal_ingest_sensory_event(
                 traj_pages[new_tp].primary_segment_id[new_ts] = best_seg;
                 traj_pages[new_tp].length[new_ts] = 0u;
                 traj_pages[new_tp].horizon_depth[new_ts] = 0u;
-                traj_pages[new_tp].max_horizon_budget[new_ts] = min(3u, max(params.max_horizon_cap, 1u));
+                traj_pages[new_tp].max_horizon_budget[new_ts] = min(4u, max(params.max_horizon_cap, 1u));
                 traj_pages[new_tp].revision_count[new_ts] = 0u;
                 traj_pages[new_tp].fork_children_count[new_ts] = 0u;
                 traj_pages[new_tp].created_time_bits[new_ts] = pkt.event_time_bits;
@@ -5253,12 +5436,12 @@ kernel void k_metal_ingest_sensory_event(
                 traj_pages[new_tp].depth_lambda[new_ts] = 6.0f;
                 traj_pages[new_tp].uncertainty[new_ts] = 0.45f;
                 traj_pages[new_tp].cumulative_surprise[new_ts] = 0.0f;
-                traj_pages[new_tp].expected_info_gain[new_ts] = 0.50f;
+                traj_pages[new_tp].expected_info_gain[new_ts] = 0.0f;
                 for (uint d = 0u; d < DIM_TILE; ++d) {
                     traj_pages[new_tp].z_head[new_ts][d] = z_in[d];
                     traj_pages[new_tp].z_vel[new_ts][d] = 0.0f;
                 }
-                for (uint d = 0u; d < D_CARRY_V2; ++d) traj_pages[new_tp].carried_ctx[new_ts][d] = reg.ambient_state[d];
+                for (uint d = 0u; d < D_CARRY_V2; ++d) traj_pages[new_tp].carried_ctx[new_ts][d] = 0.0f;
                 for (uint d = 0u; d < D_MOD_V2; ++d)   traj_pages[new_tp].mod_summary[new_ts][d] = reg.mod_local[d];
                 for (uint d = 0u; d < D_OUT_V2; ++d)   traj_pages[new_tp].last_y_pred[new_ts][d] = 0.0f;
 
@@ -5332,8 +5515,15 @@ kernel void k_metal_ingest_sensory_event(
         for (uint d = 0u; d < D_CARRY_V2; ++d) {
             act_pages[apidx].h_carry[asidx][d] = has_traj ? traj_pages[th.page_idx].carried_ctx[th.slot_idx][d] : 0.0f;
         }
+        float y_init[D_OUT_V2];
+        for (uint d = 0u; d < D_OUT_V2; ++d) y_init[d] = 0.0f;
+        if (node_matched && best_npg != INVALID_U32) {
+            sc_node_local_predict(node_pages[best_npg], best_nsl, x_loc, y_init);
+        } else {
+            sc_canon_slow_manifold_eval(*slow_manifold, x_loc, c_loc, y_init);
+        }
         for (uint d = 0u; d < D_OUT_V2; ++d) {
-            act_pages[apidx].y_pred[asidx][d] = 0.0f;
+            act_pages[apidx].y_pred[asidx][d] = y_init[d];
             act_pages[apidx].y_outcome[asidx][d] = 0.0f;
         }
         sc_finish_act_slot_claim(act_pages, apidx, asidx, agen);
@@ -5343,8 +5533,8 @@ kernel void k_metal_ingest_sensory_event(
             Handle64{act_id, apidx, asidx, agen, 0u});
         sc_append_causal_succ(params, act_pages, act_id_map, prev_head, act_id);
 
-        // Update matched node hit_count & hist_refs ring
-        if (best_npg != INVALID_U32) {
+        // Update matched node hit_count & hist_refs ring ONLY when node_matched!
+        if (node_matched && best_npg != INVALID_U32) {
             node_pages[best_npg].hit_count[best_nsl] += 1ul;
             if (node_pages[best_npg].first_hit_time_bits[best_nsl] == 0ul) {
                 node_pages[best_npg].first_hit_time_bits[best_nsl] = pkt.event_time_bits;
@@ -5417,12 +5607,12 @@ kernel void k_metal_ingest_sensory_event(
             pp.target_node_id = best_node_id;
             pp.created_time_bits = pkt.event_time_bits;
             pp.expected_time_bits = f64_add_f32_to_bits(pkt.event_time_bits, 1.0f);
-            pp.accept_window_bits = f32_to_f64_bits(max(pkt.accept_window, 0.5f));
+            pp.accept_window_bits = f32_to_f64_bits(2.5f);
             pp.horizon_step = 1u;
             pp.prob_env = 0.5f;
             pp.uncertainty = 0.45f;
             for (uint d = 0u; d < DIM_TILE; ++d) pp.z_pred[d] = z_in[d];
-            for (uint d = 0u; d < D_OUT_V2; ++d) pp.y_pred[d] = 0.0f;
+            for (uint d = 0u; d < D_OUT_V2; ++d) pp.y_pred[d] = y_init[d];
             for (uint d = 0u; d < D_CTX_V2; ++d) pp.c_ctx[d] = c_loc[d];
             pp._pad1 = 0u;
             pending_preds[dst_pi] = pp;
@@ -5454,6 +5644,7 @@ kernel void k_metal_ingest_sensory_event(
         readouts[rslot] = rd;
 
         // 2f. Enqueue OP_GEOM_PREDICT_RESOLVE (stage_phase=0, dep_stage_required=STAGE_INGESTED)
+        const float nov = sc_clampf(min_d, 0.0f, 1.5f);
         WorkItem wg;
         wg.op_type = OP_GEOM_PREDICT_RESOLVE;
         wg.dim_group_id = 0u;
@@ -5470,10 +5661,10 @@ kernel void k_metal_ingest_sensory_event(
         wg._pad_phase = 0u;
         wg.event_correlation_id = corr_id;
         wg.ready_time_bits = pkt.event_time_bits;
-        wg.expire_time_bits = f64_add_f32_to_bits(pkt.event_time_bits, 25.0f);
-        wg.priority = 0.70f;
+        wg.expire_time_bits = f64_add_f32_to_bits(pkt.event_time_bits, 20.0f);
+        wg.priority = sc_clampf(0.65f + 0.20f * nov, 0.2f, 1.0f);
         wg.prob_env = 0.5f;
-        wg.is_rare_protected = 0u;
+        wg.is_rare_protected = (nov > cfg.geom_unrepresented_thresh) ? 1u : 0u;
         wg.horizon_step = 0u;
         wg.flags = WFLAG_RESOLVE_HEAD;
         wg._pad1 = 0u;

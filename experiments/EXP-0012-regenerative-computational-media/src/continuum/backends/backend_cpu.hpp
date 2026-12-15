@@ -1531,6 +1531,7 @@ public:
                         tp.depth_lambda[tsidx] = 6.0f;
                         tp.uncertainty[tsidx] = 0.45f;
                         std::memcpy(tp.z_head[tsidx], z_in, sizeof(float) * DIM_TILE);
+                        std::memcpy(tp.mod_summary[tsidx], st.regions[best_reg].mod_local, sizeof(float) * D_MOD_V2);
                         tp.active_count++;
                         st.traj_id_map.insert(Handle64{tid, tpidx, tsidx, tp.generation[tsidx], 0u});
                         th = Handle64{tid, tpidx, tsidx, tp.generation[tsidx], 0u};
@@ -1701,38 +1702,6 @@ public:
                 w_geom.flags = WFLAG_RESOLVE_HEAD;
                 detail::enqueue_work_item(st, w_geom);
 
-                // Optional cross-segment notification on high novelty
-                if (nov > 0.5f && st.segments[best_seg].neighbor_seg_count > 0) {
-                    SegmentMessageV2 msg{};
-                    msg.valid = 1;
-                    msg.src_seg = best_seg;
-                    msg.dst_seg = st.segments[best_seg].neighbor_segs[0];
-                    msg.src_act_id = act_id;
-                    msg.target_traj_id = traj_id;
-                    msg.delivery_time = st.native_time + 0.5;
-                    msg.weight = sc_clampf(0.20f + 0.25f * nov, 0.1f, 0.7f);
-                    msg.priority = sc_clampf(0.45f + 0.20f * nov, 0.2f, 0.9f);
-                    msg.phase_re = st.regions[best_reg].phase_re;
-                    msg.phase_im = st.regions[best_reg].phase_im;
-                    std::memcpy(msg.z_hint, z_in, sizeof(float) * DIM_TILE);
-                    std::memcpy(msg.payload, st.act_pages[apidx].h_carry[asidx], sizeof(float) * D_CARRY_V2);
-
-                    bool placed = false;
-                    for (auto& slot : st.seg_messages) {
-                        if (slot.valid == 0) {
-                            slot = msg;
-                            placed = true;
-                            break;
-                        }
-                    }
-                    if (!placed && st.seg_messages.size() < st.budget.max_seg_messages) {
-                        st.seg_messages.push_back(msg);
-                        placed = true;
-                    }
-                    if (placed) st.stats.seg_msgs_sent++;
-                    else st.stats.seg_msgs_dropped++;
-                }
-
                 for (uint32_t i = 0; i < new_count; ++i) {
                     detail::enqueue_work_item(st, new_items[i]);
                 }
@@ -1835,12 +1804,20 @@ public:
             const float zmag = st.mag_stats.zscore(pkt.consequence_mag);
             const uint8_t rare_flag = (zmag > 1.8f) ? 1 : 0;
             const uint64_t node_id = (pp.target_node_id != 0) ? pp.target_node_id : ap.orig_node_logical_id[s];
+            uint32_t upd_reg = ap.segment_id[s] % std::max(1u, st.active_region_count);
+            if (pp.traj_id != 0) {
+                Handle64 tth{};
+                if (st.resolve_traj_handle(pp.traj_id, tth)) {
+                    const uint32_t tr = st.traj_pages[tth.page_idx].primary_region_id[tth.slot_idx];
+                    if (tr < MAX_REGIONS_V2) upd_reg = tr;
+                }
+            }
 
             WorkItem upd{};
             upd.op_type = OP_PLASTICITY_GEOM_UPD;
             upd.dim_group_id = 0;
             upd.segment_id = ap.segment_id[s];
-            upd.region_id = ap.segment_id[s] % std::max(1u, st.active_region_count);
+            upd.region_id = upd_reg;
             upd.traj_logical_id = pp.traj_id;
             upd.act_logical_id = pp.pred_act_id;
             upd.node_logical_id = node_id;

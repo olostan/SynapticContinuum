@@ -42,6 +42,7 @@ OBJCXXFLAGS_METAL := $(CXXFLAGS_METAL) -fobjc-arc -ObjC++
 LDFLAGS_METAL := -framework Metal -framework Foundation -lz -pthread
 
 ENTRYPOINT := $(SRC_ROOT)/so19_vivarium_continuum_v2.cpp
+PROBE_ENTRY := $(SRC_ROOT)/so19_continuum_v2_probe.cpp
 CORE_HEADERS := \
 	continuum_arena.hpp \
 	continuum_math_common.hpp \
@@ -61,9 +62,12 @@ METAL_HOST_MM := backends/backend_metal.mm
 TARGET_CPU   := $(BUILD_DIR)/so19_vivarium_continuum_v2_cpu
 TARGET_CUDA  := $(BUILD_DIR)/so19_vivarium_continuum_v2_cuda
 TARGET_METAL := $(BUILD_DIR)/so19_vivarium_continuum_v2_metal
+PROBE_CPU    := $(BUILD_DIR)/so19_continuum_v2_probe_cpu
+PROBE_CUDA   := $(BUILD_DIR)/so19_continuum_v2_probe_cuda
+PROBE_METAL  := $(BUILD_DIR)/so19_continuum_v2_probe_metal
 METALLIB_OUT := $(BUILD_DIR)/continuum_v2_metal.metallib
 
-.PHONY: all cpu cuda metal clean help
+.PHONY: all cpu cuda metal probe_cpu probe_cuda probe_metal clean help
 
 ifeq ($(UNAME_S),Darwin)
 all: cpu metal
@@ -112,10 +116,36 @@ $(TARGET_METAL): $(ENTRYPOINT) $(CORE_HEADERS) $(METAL_HOST_MM) | $(BUILD_DIR)
 	$(CXX) $(OBJCXXFLAGS_METAL) -c $(METAL_HOST_MM) -o $(BUILD_DIR)/backend_metal.o
 	$(CXX) $(BUILD_DIR)/so19_vivarium_continuum_v2_metal.o $(BUILD_DIR)/backend_metal.o $(LDFLAGS_METAL) -o $@
 
+# ----------------------------------------------------------------------------
+# Differential & Scaling Probe Targets (CPU / CUDA / Metal)
+# ----------------------------------------------------------------------------
+probe_cpu: $(PROBE_CPU)
+
+$(PROBE_CPU): $(PROBE_ENTRY) $(CORE_HEADERS) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS_CPU) $(PROBE_ENTRY) $(LDFLAGS_CPU) -o $@
+
+probe_cuda: $(PROBE_CUDA)
+
+$(BUILD_DIR)/so19_continuum_v2_probe_cuda.o: $(PROBE_ENTRY) $(CORE_HEADERS) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS_CUDA) -c $(PROBE_ENTRY) -o $@
+
+$(PROBE_CUDA): $(BUILD_DIR)/so19_continuum_v2_probe_cuda.o $(BUILD_DIR)/backend_cuda.o | $(BUILD_DIR)
+	$(CXX) $(BUILD_DIR)/so19_continuum_v2_probe_cuda.o $(BUILD_DIR)/backend_cuda.o $(LDFLAGS_CUDA) -o $@
+
+probe_metal: $(PROBE_METAL)
+
+$(BUILD_DIR)/backend_metal.o: $(METAL_HOST_MM) backends/backend_metal.hpp backends/backend_interface.hpp continuum_arena.hpp continuum_math_common.hpp | $(BUILD_DIR)
+	$(CXX) $(OBJCXXFLAGS_METAL) -c $(METAL_HOST_MM) -o $@
+
+$(PROBE_METAL): $(PROBE_ENTRY) $(CORE_HEADERS) $(BUILD_DIR)/backend_metal.o | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS_METAL) -c $(PROBE_ENTRY) -o $(BUILD_DIR)/so19_continuum_v2_probe_metal.o
+	$(CXX) $(BUILD_DIR)/so19_continuum_v2_probe_metal.o $(BUILD_DIR)/backend_metal.o $(LDFLAGS_METAL) -o $@
+
 clean:
 	rm -f $(TARGET_CPU) $(TARGET_CUDA) $(TARGET_METAL) \
-	      $(BUILD_DIR)/so19_vivarium_continuum_v2_cuda.o $(BUILD_DIR)/backend_cuda.o \
-	      $(BUILD_DIR)/so19_vivarium_continuum_v2_metal.o $(BUILD_DIR)/backend_metal.o \
+	      $(PROBE_CPU) $(PROBE_CUDA) $(PROBE_METAL) \
+	      $(BUILD_DIR)/so19_vivarium_continuum_v2_cuda.o $(BUILD_DIR)/so19_continuum_v2_probe_cuda.o $(BUILD_DIR)/backend_cuda.o \
+	      $(BUILD_DIR)/so19_vivarium_continuum_v2_metal.o $(BUILD_DIR)/so19_continuum_v2_probe_metal.o $(BUILD_DIR)/backend_metal.o \
 	      $(BUILD_DIR)/continuum_v2_metal.air $(METALLIB_OUT)
 
 help:

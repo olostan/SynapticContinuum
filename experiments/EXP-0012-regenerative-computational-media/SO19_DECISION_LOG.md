@@ -247,3 +247,20 @@
   - **Vivarium v2 Go (`go test -v ./...`):** **PASS**.
 - **Explicit Non-Claims:** Cross-backend numeric trajectory identity (`CPU == CUDA == Metal` exact `1e-4f` differential match) is NOT yet verified/claimed; each backend is internally bit-exact across restarts and observer-neutral.
 - **Status:** **READY FOR OPERATIONAL VERIFICATION REVIEW** (do not merge).
+
+---
+
+### `D020` (`2026-12-15T08:02 PST`) — Final SO-19 Bounded Operational Characterization: Cross-Backend Semantic Reconciliation & 6-Target Whole-Medium Performance Baseline
+- **Authorization & Scope:** Owner authorized final bounded operational characterization (target 30–60 min, hard limit 90 min; completed in ~28 min; scratch individuals only; no extensive optimization, no long-running individuals, no merge or SO-20 launch).
+- **Evidence Artifact:** `results/so19_continuum_v2_characterization.json` + probe `src/so19_continuum_v2_probe.cpp` (`Makefile` targets `probe_cpu`, `probe_cuda`, `probe_metal`).
+- **Objective 1 — Cross-Backend Semantic Reconciliation (CPU vs CUDA vs Metal):**
+  - Identified and repaired **8 genuine implementation inconsistencies** across `backend_cpu.hpp`, `backend_cuda.cu`, `backend_metal.metal`, and `backend_metal.mm` (node routing threshold, CPU ingest-only `SegmentMessageV2`, Metal consequence `region_id=0` double phase rotation, Metal `drain_proposals()` double-commit sprouting, CUDA rogue `tp.z_head` overwrite, 3 divergent `OP_HIST_ATTN_DEREF` prediction formulas, `OP_PLASTICITY_GEOM_UPD` modulation args, and CUDA `det=1` wave serialization).
+  - **`isolated_1step` `max_abs_diff` dropped from `0.5084` -> `3.0e-8` (CPU vs CUDA) and `8.9e-8` (CPU vs Metal)** — >1,000x inside `EquivalenceContract::single_step_f32_tol = 1e-4f`.
+  - **Earliest remaining 10-step divergence** (without forcing artificial long-term parity): Ticks 1–3 exact (`6.0e-8`) CPU↔Metal, diverging at Tick 4 from `OP_FRONTIER_PROPAGATE` recurring `ready_time` cadence; Ticks 1–5 exact (`6.0e-8`) CPU↔CUDA, diverging at Tick 6 (`3.15e-3` priority from host-only `mag_stats.zscore`) and Tick 9 structurally from the same cadence rule.
+  - All 3 core binaries (`cpu`, `metal`, `cuda`) re-verified PASS on `verify-parity` (bit-exact 4/4 SHA-256) and `test-recovery` (11/11).
+- **Objective 2 — Whole-Medium Scaling Across 6 Hardware Targets (`256`, `2,048`, `8,192`, `16,384` nodes):**
+  - All runs passed `finite_ok=true` and `causal_invariants_ok=true` (both `det=1` and `det=0`).
+  - **Scaling & Crossovers:** M5 Pro CPU (`0.022 -> 16.20 ms/t`, 727x slowdown over 64x nodes), Lenobox CPU (`0.049 -> 23.30 ms/t`), x299 CPU (`0.189 -> 20.02 ms/t`), M5 Pro Metal `det=0` (`7.83 -> 23.10 ms/t`, **only 2.95x slowdown over 64x nodes**, crossing over Lenobox CPU at 16,384 nodes), x299 RTX 3080 Ti (`1.92 -> 54.52 ms/t`), x299 RTX 3060 (`2.03 -> 60.25 ms/t`).
+  - **Dominant Bottleneck Discovered:** Per-tick full-arena H2D+D2H synchronization on every `MorphoProposal` commit and quiet step (`11.2–11.5 GB` transferred on Metal `8k`/`16k` in 1–2s; RTX 3080 Ti and RTX 3060 within 10% of each other, proving PCIe sync saturation rather than SM compute saturation).
+  - **Deterministic vs Parallel (`det=1` vs `det=0`):** Parallel `det=0` preserves all native causal invariants (`finite_ok`, `0` drops, immutable `m_snap`, `100%` pred/ground); Metal `det=0` is `1.44x` faster on `small` and `1.23x` on `medium`, while `large`/CUDA are masked by full-arena sync overhead.
+- **Status:** **READY FOR FINAL SO-19 REVIEW** (do not merge or launch SO-20).

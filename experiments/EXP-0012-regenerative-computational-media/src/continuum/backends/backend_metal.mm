@@ -1784,7 +1784,7 @@ std::vector<MorphoProposal> MetalContinuumBackend::drain_proposals() {
         std::memcpy([impl_->rt_state_buf contents], &rt, sizeof(rt));
     }
     if (bound_state_) {
-        bound_state_->morpho_proposals = out;
+        bound_state_->morpho_proposals.clear();
     }
     return out;
 }

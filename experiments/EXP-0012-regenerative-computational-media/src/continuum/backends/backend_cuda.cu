@@ -493,6 +493,39 @@ __device__ __forceinline__ const DimGroupPage* dev_find_dim_group_page(
     return nullptr;
 }
 
+__device__ __forceinline__ void dev_node_local_predict(
+    const NodePage& np,
+    uint32_t s,
+    const float* x_obs,
+    float* y_out)
+{
+    const uint32_t ldim = (np.local_dim[s] < D_LOCAL_TILE) ? np.local_dim[s] : D_LOCAL_TILE;
+    float proj[D_LOCAL_TILE]{};
+    for (uint32_t k = 0u; k < ldim; ++k) {
+        float p = 0.0f;
+        for (uint32_t d = 0u; d < D_OBS_V2; ++d) {
+            p += np.subspace[s][k][d] * (x_obs[d] - np.w_x[s][d]);
+        }
+        proj[k] = p;
+    }
+    const float aw = sc_clampf(np.alt_weight[s], 0.0f, 0.45f);
+    float n2 = 0.0f;
+    for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
+        float corr = 0.0f;
+        for (uint32_t k = 0u; k < ldim; ++k) {
+            corr += np.W_local[s][o][k] * proj[k];
+        }
+        const float base = np.y_proto[s][o] + 0.35f * corr;
+        const float v = (1.0f - aw) * base + aw * np.y_alt[s][o];
+        y_out[o] = v;
+        n2 += v * v;
+    }
+    if (n2 > 1e-10f) {
+        const float inv = 1.0f / sqrtf(n2);
+        for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_out[o] *= inv;
+    }
+}
+
 // Gather segment-owned NodePages (local_node_pages[0..8) + d_seg_extra_pages CSR)
 // and neighbor segment NodePages without global scans.
 template <uint32_t CAP>
@@ -1324,10 +1357,14 @@ __global__ void k_cuda_geom_predict_resolve(
     }
 
     // Resolve head on WFLAG_RESOLVE_HEAD (1u << 0) & update PendingPrediction::target_node_id
+    // Preserve unmatched geometry: NO forced nearest-node snapping when beyond geom_unrepresented_thresh!
+    const float thresh = view.cfg.geom_unrepresented_thresh;
+    const float min_dist = sqrtf((global_min_d2 > 0.0f) ? global_min_d2 : 0.0f);
+    const bool matched = (s_top4_id[0] != 0ULL) && (min_dist <= thresh);
+    const uint64_t resolved_nid = matched ? s_top4_id[0] : 0ULL;
+
     if (lane == 0u) {
-        if (s_top4_id[0] != 0ULL && (s_item.flags & WFLAG_RESOLVE_HEAD) != 0u) {
-            TrajectoryPage& tp = view.traj_pages[s_traj_page];
-            for (uint32_t d = 0u; d < DIM_TILE; ++d) tp.z_head[s_traj_slot][d] = s_z_pred[d];
+        if (matched && (s_item.flags & WFLAG_RESOLVE_HEAD) != 0u) {
             if (view.d_pending_preds != nullptr && s_item.act_logical_id != 0ULL) {
                 const uint32_t pp_lim = (view.d_pending_pred_count != nullptr)
                                             ? min(*view.d_pending_pred_count, view.pending_pred_cap)
@@ -1335,7 +1372,7 @@ __global__ void k_cuda_geom_predict_resolve(
                 for (uint32_t pi = 0u; pi < pp_lim; ++pi) {
                     PendingPrediction& pp = view.d_pending_preds[pi];
                     if (pp.valid != 0u && pp.consumed == 0u && pp.pred_act_id == s_item.act_logical_id) {
-                        pp.target_node_id = s_top4_id[0];
+                        pp.target_node_id = resolved_nid;
                         break;
                     }
                 }
@@ -1357,9 +1394,7 @@ __global__ void k_cuda_geom_predict_resolve(
     __syncwarp();
 
     // Check unrepresented geometric gap -> emit MORPHO_SPROUT_SHADOW
-    const float thresh = view.cfg.geom_unrepresented_thresh;
-    const float min_dist = sqrtf((global_min_d2 > 0.0f) ? global_min_d2 : 0.0f);
-    const bool gap_exceeded = (s_top4_id[0] == 0ULL) || (min_dist > thresh);
+    const bool gap_exceeded = !matched;
     const bool can_morpho = ((s_freeze_mask & FREEZE_MORPHO_TOPO) == 0u);
 
     MorphoProposal prop{};
@@ -1405,7 +1440,7 @@ __global__ void k_cuda_geom_predict_resolve(
         w_attn.region_id = s_item.region_id;
         w_attn.traj_logical_id = s_item.traj_logical_id;
         w_attn.act_logical_id = s_item.act_logical_id;
-        w_attn.node_logical_id = (s_top4_id[0] != 0ULL) ? s_top4_id[0] : s_src_node_id;
+        w_attn.node_logical_id = (resolved_nid != 0ULL) ? resolved_nid : s_src_node_id;
         w_attn.dep_act_id = s_item.act_logical_id;
         w_attn.dep_stage_required = STAGE_GEOM_DONE;
         w_attn.expected_traj_gen = s_item.expected_traj_gen;
@@ -1479,6 +1514,9 @@ __global__ void k_cuda_hist_attn_deref(
     __shared__ uint32_t s_act_page;
     __shared__ uint32_t s_act_slot;
     __shared__ uint64_t s_resolved_node_id;
+    __shared__ uint32_t s_resolved_node_page;
+    __shared__ uint32_t s_resolved_node_slot;
+    __shared__ uint8_t  s_has_node;
     __shared__ uint8_t  s_enqueue_prop;
     __shared__ WorkItem s_w_prop;
 
@@ -1505,6 +1543,9 @@ __global__ void k_cuda_hist_attn_deref(
         s_act_page = INVALID_U32;
         s_act_slot = INVALID_U32;
         s_resolved_node_id = 0ULL;
+        s_resolved_node_page = INVALID_U32;
+        s_resolved_node_slot = INVALID_U32;
+        s_has_node = 0u;
         s_enqueue_prop = 0u;
 
         const uint32_t rid = (s_item.region_id < view.region_count) ? s_item.region_id : 0u;
@@ -1558,6 +1599,9 @@ __global__ void k_cuda_hist_attn_deref(
             s_q_count = 1u;
             const NodePage& np = view.node_pages[node_h.page_idx];
             s_resolved_node_id = np.logical_id[node_h.slot_idx];
+            s_resolved_node_page = node_h.page_idx;
+            s_resolved_node_slot = node_h.slot_idx;
+            s_has_node = 1u;
             s_node_err = np.err_ema[node_h.slot_idx];
             if (s_act_page == INVALID_U32 && s_traj_page == INVALID_U32) {
                 for (uint32_t d = 0u; d < DIM_TILE; ++d) s_q_z[d] = np.embed[node_h.slot_idx][d];
@@ -1568,6 +1612,24 @@ __global__ void k_cuda_hist_attn_deref(
             }
         } else if (s_act_page != INVALID_U32 || s_traj_page != INVALID_U32) {
             s_valid = 1u;
+            if (s_act_page != INVALID_U32) {
+                const uint64_t orig_nid = view.act_pages[s_act_page].orig_node_logical_id[s_act_slot];
+                if (orig_nid != 0ULL && dev_resolve_node_handle(view, orig_nid, node_h)) {
+                    s_q_page[0] = node_h.page_idx;
+                    s_q_slot[0] = node_h.slot_idx;
+                    s_q_sw[0] = 1.0f;
+                    s_q_count = 1u;
+                    const NodePage& np = view.node_pages[node_h.page_idx];
+                    s_resolved_node_id = np.logical_id[node_h.slot_idx];
+                    s_resolved_node_page = node_h.page_idx;
+                    s_resolved_node_slot = node_h.slot_idx;
+                    s_has_node = 1u;
+                    s_node_err = np.err_ema[node_h.slot_idx];
+                    for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
+                        s_proto_dir[o] = np.y_proto[node_h.slot_idx][o];
+                    }
+                }
+            }
         }
 
         if (s_valid != 0u && view.segment_count > 0u) {
@@ -1657,8 +1719,11 @@ __global__ void k_cuda_hist_attn_deref(
             s_q_page[qi] = wp;
             s_q_slot[qi] = ws;
             s_q_sw[qi] = expf(-min_d2 * inv_2sigma2);
-            if (qi == 0u) {
+            if (s_has_node == 0u && qi == 0u && sqrtf(fmaxf(0.0f, min_d2)) <= view.cfg.geom_unrepresented_thresh) {
+                s_has_node = 1u;
                 s_resolved_node_id = view.node_pages[wp].logical_id[ws];
+                s_resolved_node_page = wp;
+                s_resolved_node_slot = ws;
                 s_node_err = view.node_pages[wp].err_ema[ws];
                 for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
                     s_proto_dir[o] = view.node_pages[wp].y_proto[ws][o];
@@ -1943,64 +2008,131 @@ __global__ void k_cuda_hist_attn_deref(
     const float tot_cross = warp_reduce_sum_f32(static_cast<float>(local_cross_traj));
     const float tot_cold = warp_reduce_sum_f32(static_cast<float>(local_cold_hits));
 
-    // Lane 0 forms bimodal (y_mode1, y_mode2, p_mode1), blends SlowManifoldV2 readout,
+    // Lane 0 forms canonical local+SlowManifold prior, bimodal (y_mode1, y_mode2, p_mode1),
     // and commits calibrated prob_env strictly separate from sc_exploration_priority!
     if (lane == 0u) {
-        const float w_all = s_w1 + s_w2;
-        float y_mode1[D_OUT_V2]{};
-        float y_mode2[D_OUT_V2]{};
-        float y_hist_dom[D_OUT_V2]{};
-        const float p_mode1 = (w_all > 1e-6f) ? sc_clampf(s_w1 / w_all, 0.01f, 0.99f) : 0.5f;
-
-        if (w_all > 1e-6f) {
-            for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
-                y_mode1[o] = (s_w1 > 1e-6f) ? (s_y1[o] / s_w1) : s_proto_dir[o];
-                y_mode2[o] = (s_w2 > 1e-6f) ? (s_y2[o] / s_w2) : s_proto_dir[o];
-                y_hist_dom[o] = (p_mode1 >= 0.5f) ? y_mode1[o] : y_mode2[o];
-            }
-        } else {
-            for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
-                y_hist_dom[o] = s_proto_dir[o];
-            }
+        float y_local[D_OUT_V2]{};
+        if (s_has_node != 0u && s_resolved_node_page != INVALID_U32 && s_resolved_node_slot < NODE_PAGE_CAP) {
+            dev_node_local_predict(view.node_pages[s_resolved_node_page], s_resolved_node_slot, s_q_x, y_local);
         }
-
-        // Canonical SlowManifoldV2 readout blend (so quiet consolidation causally shapes predict!)
-        float y_final[D_OUT_V2]{};
-        if (view.d_slow_manifold != nullptr && view.d_slow_manifold->maturity > 0.01f) {
-            float y_slow[D_OUT_V2]{};
+        float y_slow[D_OUT_V2]{};
+        float slow_w = 0.0f;
+        if (view.d_slow_manifold != nullptr) {
             sc_canon_slow_manifold_eval(*view.d_slow_manifold, s_q_x, s_q_c, y_slow);
-            const float sm_gate = sc_clampf(0.35f * view.d_slow_manifold->maturity, 0.0f, 0.35f);
+            if (view.d_slow_manifold->step_count > 0ULL) {
+                slow_w = sc_clampf(0.12f + 0.33f * view.d_slow_manifold->maturity, 0.0f, 0.45f);
+            }
+        }
+        float y_prior[D_OUT_V2]{};
+        float yp_n2 = 0.0f;
+        for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
+            const float v = (s_has_node != 0u)
+                                ? ((1.0f - slow_w) * y_local[o] + slow_w * y_slow[o])
+                                : y_slow[o];
+            y_prior[o] = v;
+            yp_n2 += v * v;
+        }
+        if (yp_n2 > 1e-10f) {
+            const float inv = 1.0f / sqrtf(yp_n2);
+            for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_prior[o] *= inv;
+        }
+
+        const float w_all = s_w1 + s_w2;
+        float y_final[D_OUT_V2]{};
+        float y_mode2[D_OUT_V2]{};
+        float p_mode1 = 1.0f;
+
+        if (w_all > 1e-5f) {
+            float c1_w = s_w1;
+            float c2_w = s_w2;
+            float y_c1[D_OUT_V2]{};
+            float y_c2[D_OUT_V2]{};
+            if (c1_w > 1e-6f) {
+                float n2 = 0.0f;
+                const float inv1 = 1.0f / c1_w;
+                for (uint32_t o = 0u; o < D_OUT_V2; ++o) { y_c1[o] = s_y1[o] * inv1; n2 += y_c1[o] * y_c1[o]; }
+                if (n2 > 1e-10f) { const float in = 1.0f / sqrtf(n2); for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_c1[o] *= in; }
+            }
+            if (c2_w > 1e-6f) {
+                float n2 = 0.0f;
+                const float inv2 = 1.0f / c2_w;
+                for (uint32_t o = 0u; o < D_OUT_V2; ++o) { y_c2[o] = s_y2[o] * inv2; n2 += y_c2[o] * y_c2[o]; }
+                if (n2 > 1e-10f) { const float in = 1.0f / sqrtf(n2); for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_c2[o] *= in; }
+            }
+            if (c2_w > c1_w && c2_w > 1e-6f) {
+                const float tw = c1_w; c1_w = c2_w; c2_w = tw;
+                for (uint32_t o = 0u; o < D_OUT_V2; ++o) { const float tv = y_c1[o]; y_c1[o] = y_c2[o]; y_c2[o] = tv; }
+            }
+            const float gate = w_all / (0.65f + w_all);
+            float yn2 = 0.0f;
             for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
-                y_final[o] = (1.0f - sm_gate) * y_hist_dom[o] + sm_gate * y_slow[o];
+                y_final[o] = (1.0f - gate) * y_prior[o] + gate * y_c1[o];
+                yn2 += y_final[o] * y_final[o];
+            }
+            if (yn2 > 1e-10f) {
+                const float inv = 1.0f / sqrtf(yn2);
+                for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_final[o] *= inv;
+            }
+            if (c2_w > 1e-5f) {
+                float m2n = 0.0f;
+                for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
+                    y_mode2[o] = (1.0f - 0.35f * gate) * y_c2[o] + (0.35f * gate) * y_prior[o];
+                    m2n += y_mode2[o] * y_mode2[o];
+                }
+                if (m2n > 1e-10f) {
+                    const float inv = 1.0f / sqrtf(m2n);
+                    for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_mode2[o] *= inv;
+                }
+                p_mode1 = sc_clampf(c1_w / (c1_w + c2_w), 0.50f, 0.96f);
+            } else if (s_has_node != 0u && view.node_pages[s_resolved_node_page].alt_weight[s_resolved_node_slot] > 0.05f) {
+                float m2n = 0.0f;
+                for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
+                    y_mode2[o] = view.node_pages[s_resolved_node_page].y_alt[s_resolved_node_slot][o];
+                    m2n += y_mode2[o] * y_mode2[o];
+                }
+                if (m2n > 1e-10f) {
+                    const float inv = 1.0f / sqrtf(m2n);
+                    for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_mode2[o] *= inv;
+                }
+                p_mode1 = sc_clampf(1.0f - view.node_pages[s_resolved_node_page].alt_weight[s_resolved_node_slot], 0.52f, 0.96f);
+            } else {
+                for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_mode2[o] = y_final[o];
+                p_mode1 = 1.0f;
             }
         } else {
-            for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_final[o] = y_hist_dom[o];
-        }
-        float yn2 = 0.0f;
-        for (uint32_t o = 0u; o < D_OUT_V2; ++o) yn2 += y_final[o] * y_final[o];
-        if (yn2 > 1e-10f) {
-            const float inv = 1.0f / sqrtf(yn2);
-            for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_final[o] *= inv;
+            for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_final[o] = y_prior[o];
+            if (s_has_node != 0u && view.node_pages[s_resolved_node_page].alt_weight[s_resolved_node_slot] > 0.05f) {
+                float m2n = 0.0f;
+                for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
+                    y_mode2[o] = view.node_pages[s_resolved_node_page].y_alt[s_resolved_node_slot][o];
+                    m2n += y_mode2[o] * y_mode2[o];
+                }
+                if (m2n > 1e-10f) {
+                    const float inv = 1.0f / sqrtf(m2n);
+                    for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_mode2[o] *= inv;
+                }
+                p_mode1 = sc_clampf(1.0f - view.node_pages[s_resolved_node_page].alt_weight[s_resolved_node_slot], 0.52f, 0.96f);
+            } else {
+                for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_mode2[o] = y_final[o];
+                p_mode1 = 1.0f;
+            }
         }
 
         const float eff_samples = (tot_w2 > 1e-8f) ? ((tot_w * tot_w) / tot_w2) : 0.0f;
-        const float raw_prob = (w_all > 1e-6f)
-                                   ? (0.5f + (p_mode1 - 0.5f) * (eff_samples / (1.5f + eff_samples)))
-                                   : 0.5f;
-        const float prob_env = sc_clampf(raw_prob * (1.0f - 0.25f * sc_clampf(s_node_err, 0.0f, 1.0f)), 0.05f, 0.96f);
-        const float bimodal_ent = 2.0f * p_mode1 * (1.0f - p_mode1);
-        const float mean_unc = (tot_w > 1e-6f)
-                                   ? sc_clampf(0.65f * (tot_unc / tot_w) + 0.35f * bimodal_ent, 0.04f, 0.95f)
-                                   : 0.85f;
-        const float mean_sal = (tot_w > 1e-6f) ? (tot_sal / tot_w) : s_q_mod[MOD_SALIENCE];
+        const float node_err_eff = (s_has_node != 0u) ? s_node_err : 0.45f;
+        const float prob_env = sc_clampf(
+            (0.25f + 0.55f * (eff_samples / (2.0f + eff_samples))) * (1.0f - 0.5f * sc_clampf(node_err_eff, 0.0f, 1.0f)),
+            0.05f, 0.96f);
+        const float confidence = sc_clampf(prob_env * (0.45f + 0.55f * p_mode1), 0.04f, 0.96f);
+        const float mean_unc = sc_clampf(1.0f - confidence, 0.04f, 0.95f);
+        const float mean_sal = (tot_w > 1e-6f) ? (tot_sal / tot_w) : 0.0f;
         const float prio = sc_exploration_priority(
             mean_sal,
             mean_unc,
             s_q_mod[MOD_SURPRISE],
             s_q_mod[MOD_SALIENCE],
             s_q_mod[MOD_HABITUATION]);
-
-        const float confidence = sc_clampf(prob_env * (0.45f + 0.55f * p_mode1), 0.04f, 0.96f);
+        (void)tot_unc;
 
         // Compute genuine 2-step horizon y_horizon2 via a second sc_canon_predict_geometry_with_transition
         // step + segment-local nearest node / SlowManifoldV2 evaluation (NEVER duplicate y_final!)
@@ -2019,70 +2151,58 @@ __global__ void k_cuda_hist_attn_deref(
                     z1_n2 += z_step1[d] * z_step1[d];
                 }
             }
-            if (z1_n2 <= 1e-8f) {
-                for (uint32_t d = 0u; d < DIM_TILE; ++d) z_step1[d] = s_q_z[d];
-            }
-            if (s_traj_page != INVALID_U32 && s_traj_slot != INVALID_U32) {
-                const TrajectoryPage& tp = view.traj_pages[s_traj_page];
-                for (uint32_t d = 0u; d < DIM_TILE; ++d) {
-                    z_vel_h2[d] = 0.70f * tp.z_vel[s_traj_slot][d] + 0.30f * (z_step1[d] - s_q_z[d]);
+            if (z1_n2 > 1e-6f) {
+                if (s_traj_page != INVALID_U32 && s_traj_slot != INVALID_U32) {
+                    const TrajectoryPage& tp = view.traj_pages[s_traj_page];
+                    for (uint32_t d = 0u; d < DIM_TILE; ++d) z_vel_h2[d] = tp.z_vel[s_traj_slot][d];
+                } else {
+                    for (uint32_t d = 0u; d < DIM_TILE; ++d) z_vel_h2[d] = z_step1[d] - s_q_z[d];
                 }
-            } else {
-                for (uint32_t d = 0u; d < DIM_TILE; ++d) z_vel_h2[d] = z_step1[d] - s_q_z[d];
-            }
 
-            float z_step2[DIM_TILE]{};
-            sc_canon_predict_geometry_with_transition(
-                z_step1, z_vel_h2, nullptr, 0.0f,
-                s_q_carry, s_q_mod, reg.law_mix,
-                reg.phase_re, reg.phase_im, z_step2);
+                float z_step2[DIM_TILE]{};
+                sc_canon_predict_geometry_with_transition(
+                    z_step1, z_vel_h2, nullptr, 0.0f,
+                    s_q_carry, s_q_mod, reg.law_mix,
+                    reg.phase_re, reg.phase_im, z_step2);
 
-            float best_h2_d2 = 1e9f;
-            uint32_t best_h2_p = INVALID_U32;
-            uint32_t best_h2_s = INVALID_U32;
-            for (uint32_t pi = 0u; pi < s_seg_page_cnt; ++pi) {
-                const uint32_t pidx = s_seg_pages[pi];
-                const NodePage& np = view.node_pages[pidx];
-                const DimGroupPage* dg_ptr = dev_find_dim_group_page(view, pidx, 0u);
-                for (uint32_t ns = 0u; ns < NODE_PAGE_CAP; ++ns) {
-                    const uint8_t st = np.status[ns];
-                    if (st == static_cast<uint8_t>(NodeStatusV2::UNUSED) ||
-                        st == static_cast<uint8_t>(NodeStatusV2::MERGED_TOMBSTONE) ||
-                        st == static_cast<uint8_t>(NodeStatusV2::DORMANT)) {
-                        continue;
-                    }
-                    const float* prec = (dg_ptr != nullptr) ? dg_ptr->diag_precision[ns] : nullptr;
-                    const float d2 = sc_canon_multigroup_dist2(z_step2, np.embed[ns], prec, nullptr, nullptr, 0u);
-                    if (d2 < best_h2_d2) {
-                        best_h2_d2 = d2;
-                        best_h2_p = pidx;
-                        best_h2_s = ns;
-                    }
-                }
-            }
-            if (best_h2_p != INVALID_U32 && best_h2_s < NODE_PAGE_CAP) {
-                const NodePage& h2_np = view.node_pages[best_h2_p];
-                for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_h2[o] = h2_np.y_proto[best_h2_s][o];
-                if (view.d_slow_manifold != nullptr && view.d_slow_manifold->maturity > 0.01f) {
-                    float y_slow2[D_OUT_V2]{};
-                    sc_canon_slow_manifold_eval(*view.d_slow_manifold, h2_np.w_x[best_h2_s], s_q_c, y_slow2);
-                    const float sm_gate = sc_clampf(0.35f * view.d_slow_manifold->maturity, 0.0f, 0.35f);
-                    for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
-                        y_h2[o] = (1.0f - sm_gate) * y_h2[o] + sm_gate * y_slow2[o];
+                float best_h2_d2 = 1e9f;
+                uint32_t best_h2_p = INVALID_U32;
+                uint32_t best_h2_s = INVALID_U32;
+                for (uint32_t pi = 0u; pi < s_seg_page_cnt; ++pi) {
+                    const uint32_t pidx = s_seg_pages[pi];
+                    const NodePage& np = view.node_pages[pidx];
+                    const DimGroupPage* dg_ptr = dev_find_dim_group_page(view, pidx, s_item.dim_group_id);
+                    for (uint32_t ns = 0u; ns < NODE_PAGE_CAP; ++ns) {
+                        const uint8_t st = np.status[ns];
+                        if (st == static_cast<uint8_t>(NodeStatusV2::UNUSED) ||
+                            st == static_cast<uint8_t>(NodeStatusV2::MERGED_TOMBSTONE) ||
+                            st == static_cast<uint8_t>(NodeStatusV2::DORMANT)) {
+                            continue;
+                        }
+                        const float* prec = (dg_ptr != nullptr) ? dg_ptr->diag_precision[ns] : nullptr;
+                        const float* nz = (dg_ptr != nullptr) ? dg_ptr->coords[ns] : np.embed[ns];
+                        const float d2 = sc_canon_multigroup_dist2(z_step2, nz, prec, nullptr, nullptr, 0u);
+                        if (d2 < best_h2_d2) {
+                            best_h2_d2 = d2;
+                            best_h2_p = pidx;
+                            best_h2_s = ns;
+                        }
                     }
                 }
-                float h2_n2 = 0.0f;
-                for (uint32_t o = 0u; o < D_OUT_V2; ++o) h2_n2 += y_h2[o] * y_h2[o];
-                if (h2_n2 > 1e-10f) {
-                    const float inv_h2 = 1.0f / sqrtf(h2_n2);
-                    for (uint32_t o = 0u; o < D_OUT_V2; ++o) y_h2[o] *= inv_h2;
-                    has_h2 = 1u;
+                if (best_h2_p != INVALID_U32 && best_h2_s < NODE_PAGE_CAP &&
+                    sqrtf(fmaxf(0.0f, best_h2_d2)) <= view.cfg.geom_unrepresented_thresh) {
+                    dev_node_local_predict(view.node_pages[best_h2_p], best_h2_s, s_q_x, y_h2);
+                    float h2_n2 = 0.0f;
+                    for (uint32_t o = 0u; o < D_OUT_V2; ++o) h2_n2 += y_h2[o] * y_h2[o];
+                    if (h2_n2 > 1e-8f) has_h2 = 1u;
+                } else if (view.d_slow_manifold != nullptr) {
+                    float x_h2[D_OBS_V2]{};
+                    for (uint32_t i = 0u; i < D_OBS_V2; ++i) x_h2[i] = (i < DIM_TILE) ? z_step2[i] : s_q_x[i];
+                    sc_canon_slow_manifold_eval(*view.d_slow_manifold, x_h2, s_q_c, y_h2);
+                    float h2_n2 = 0.0f;
+                    for (uint32_t o = 0u; o < D_OUT_V2; ++o) h2_n2 += y_h2[o] * y_h2[o];
+                    if (h2_n2 > 1e-8f) has_h2 = 1u;
                 }
-            } else if (view.d_slow_manifold != nullptr && view.d_slow_manifold->maturity > 0.01f) {
-                float x_h2[D_OBS_V2]{};
-                for (uint32_t i = 0u; i < D_OBS_V2; ++i) x_h2[i] = z_step2[i % DIM_TILE];
-                sc_canon_slow_manifold_eval(*view.d_slow_manifold, x_h2, s_q_c, y_h2);
-                has_h2 = 1u;
             }
         }
 
@@ -2134,17 +2254,6 @@ __global__ void k_cuda_hist_attn_deref(
         // Update ONLY the matching transaction-scoped d_readouts[slot] keyed by
         // (event_correlation_id, act_logical_id) — NEVER overwrite from speculative activations!
         if (view.d_readouts != nullptr && s_item.event_correlation_id != 0ULL && s_item.act_logical_id != 0ULL) {
-            float ym2_norm[D_OUT_V2]{};
-            float ym2_n2 = 0.0f;
-            for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
-                const float m2v = (s_w2 > 1e-6f) ? y_mode2[o] : y_final[o];
-                ym2_norm[o] = m2v;
-                ym2_n2 += m2v * m2v;
-            }
-            if (ym2_n2 > 1e-10f) {
-                const float inv2 = 1.0f / sqrtf(ym2_n2);
-                for (uint32_t o = 0u; o < D_OUT_V2; ++o) ym2_norm[o] *= inv2;
-            }
             for (uint32_t rs = 0u; rs < READOUT_TABLE_CAP; ++rs) {
                 BimodalReadout& ro = view.d_readouts[rs];
                 if (ro.event_correlation_id == s_item.event_correlation_id &&
@@ -2152,7 +2261,7 @@ __global__ void k_cuda_hist_attn_deref(
                     ro.traj_logical_id = s_item.traj_logical_id;
                     for (uint32_t o = 0u; o < D_OUT_V2; ++o) {
                         ro.y_mode1[o] = y_final[o];
-                        ro.y_mode2[o] = ym2_norm[o];
+                        ro.y_mode2[o] = y_mode2[o];
                         ro.y_horizon2[o] = (has_h2 != 0u) ? y_h2[o] : 0.0f;
                     }
                     ro.has_horizon2 = has_h2;
@@ -3449,47 +3558,47 @@ __global__ void k_cuda_plasticity_geom_and_propose(
                 ap.is_imagined_page == 0u &&
                 ap.provenance[ah.slot_idx] == static_cast<uint8_t>(ProvenanceV2::OBSERVED) &&
                 (ap.flags[ah.slot_idx] & ACT_FLAG_HAS_OUT) != 0u) {
-                const uint64_t target_nid = (s_item.node_logical_id != 0ULL)
-                                                ? s_item.node_logical_id
-                                                : ap.orig_node_logical_id[ah.slot_idx];
-                Handle64 nh{};
-                if (dev_resolve_node_handle(view, target_nid, nh)) {
-                    // Handoff from one-shot consequence grounding: match pp.pred_act_id == act_id
-                    // && pp.learning_pending != 0, atomically clearing learning_pending (offset 5) -> 0!
-                    const uint32_t pp_lim = (view.d_pending_pred_count != nullptr)
-                                                ? min(*view.d_pending_pred_count, view.pending_pred_cap)
-                                                : view.pending_pred_cap;
-                    int matched_idx = -1;
-                    if (view.d_pending_preds != nullptr) {
-                        for (uint32_t pi = 0u; pi < pp_lim; ++pi) {
-                            const PendingPrediction& pp = view.d_pending_preds[pi];
-                            if (pp.pred_act_id == ap.logical_id[ah.slot_idx] &&
-                                pp.learning_pending != 0u &&
-                                (s_item.event_correlation_id == 0ULL ||
-                                 pp.event_correlation_id == s_item.event_correlation_id)) {
-                                if (dev_atomic_claim_u8_two(
-                                        const_cast<uint8_t*>(&view.d_pending_preds[pi].valid),
-                                        5u, 1u, 1u, 0u)) {
-                                    matched_idx = static_cast<int>(pi);
-                                    break;
-                                }
+                // Handoff from one-shot consequence grounding: match pp.pred_act_id == act_id
+                // && pp.learning_pending != 0, atomically clearing learning_pending (offset 5) -> 0!
+                const uint32_t pp_lim = (view.d_pending_pred_count != nullptr)
+                                            ? min(*view.d_pending_pred_count, view.pending_pred_cap)
+                                            : view.pending_pred_cap;
+                int matched_idx = -1;
+                if (view.d_pending_preds != nullptr) {
+                    for (uint32_t pi = 0u; pi < pp_lim; ++pi) {
+                        const PendingPrediction& pp = view.d_pending_preds[pi];
+                        if (pp.pred_act_id == ap.logical_id[ah.slot_idx] &&
+                            pp.learning_pending != 0u &&
+                            (s_item.event_correlation_id == 0ULL ||
+                             pp.event_correlation_id == s_item.event_correlation_id)) {
+                            if (dev_atomic_claim_u8_two(
+                                    const_cast<uint8_t*>(&view.d_pending_preds[pi].valid),
+                                    5u, 1u, 1u, 0u)) {
+                                matched_idx = static_cast<int>(pi);
+                                break;
                             }
                         }
                     }
+                }
 
-                    if (matched_idx >= 0) {
-                        PendingPrediction& pp = view.d_pending_preds[matched_idx];
-                        for (uint32_t o = 0u; o < D_OUT_V2; ++o) s_pp_y_pred[o] = pp.y_pred[o];
-                        pp.valid = 0u;
+                if (matched_idx >= 0) {
+                    PendingPrediction& pp = view.d_pending_preds[matched_idx];
+                    for (uint32_t o = 0u; o < D_OUT_V2; ++o) s_pp_y_pred[o] = pp.y_pred[o];
+                    pp.valid = 0u;
 
-                        // Refuse to overwrite ACT_FLAG_GROUNDED fields; lock ACT_FLAG_GROUNDED on bind!
-                        if ((ap.flags[ah.slot_idx] & ACT_FLAG_GROUNDED) == 0u) {
-                            dev_atomic_or_u8(ap.flags, ah.slot_idx, ACT_FLAG_GROUNDED);
-                        }
-                        if (view.d_stats != nullptr) {
-                            atomicAdd(reinterpret_cast<unsigned long long*>(&view.d_stats->pending_preds_bound), 1ULL);
-                        }
+                    // Refuse to overwrite ACT_FLAG_GROUNDED fields; lock ACT_FLAG_GROUNDED on bind!
+                    if ((ap.flags[ah.slot_idx] & ACT_FLAG_GROUNDED) == 0u) {
+                        dev_atomic_or_u8(ap.flags, ah.slot_idx, ACT_FLAG_GROUNDED);
+                    }
+                    if (view.d_stats != nullptr) {
+                        atomicAdd(reinterpret_cast<unsigned long long*>(&view.d_stats->pending_preds_bound), 1ULL);
+                    }
 
+                    const uint64_t target_nid = (s_item.node_logical_id != 0ULL)
+                                                    ? s_item.node_logical_id
+                                                    : ap.orig_node_logical_id[ah.slot_idx];
+                    Handle64 nh{};
+                    if (dev_resolve_node_handle(view, target_nid, nh)) {
                         s_valid = 1u;
                         s_node_page = nh.page_idx;
                         s_node_slot = nh.slot_idx;
@@ -3550,7 +3659,8 @@ __global__ void k_cuda_plasticity_geom_and_propose(
 
     if (lane == 0u) {
         s_err_norm = sqrtf(err_sq_sum / static_cast<float>(D_OUT_V2));
-        s_novelty = sc_clampf(sqrtf(nov_sq_sum), 0.0f, 2.0f);
+        s_novelty = sc_clampf(s_err_norm, 0.0f, 1.5f);
+        (void)nov_sq_sum;
 
         // Update ALL 6 regional mod_local dims + law_logits via sc_canon_update_region_mod_and_laws!
         // Uses per-region CAS lock so concurrent blocks never tear RegionV2 phase/logits.
@@ -3562,8 +3672,8 @@ __global__ void k_cuda_plasticity_geom_and_propose(
             view.regions[s_region_id],
             s_err_norm,
             s_novelty,
-            ap.m_snap[s_act_slot][MOD_SALIENCE],
-            ap.uncertainty[s_act_slot],
+            sc_clampf(ap.m_snap[s_act_slot][MOD_SALIENCE], 0.0f, 1.5f),
+            sc_clampf(ap.uncertainty[s_act_slot], 0.0f, 1.5f),
             0.0f,
             view.cfg.global_mod_override,
             s_freeze_mask);
@@ -4279,13 +4389,27 @@ __global__ void k_cuda_ingest_sensory_packet(CudaDeviceArenaView view) {
         float z_in[DIM_TILE]{};
         sc_canon_project_obs_to_z(pkt.x_obs, pkt.c_obs, pkt.has_ctx, z_in);
 
-        // 2b. Device-side native node routing
+        // 2b. Device-side native segment + node routing (matches CPU canonical routing)
         uint64_t best_node_id = 0ULL;
         uint32_t best_np = INVALID_U32;
         uint32_t best_ns = INVALID_U32;
-        uint32_t best_reg = (pkt.region_id < view.region_count) ? pkt.region_id : 0u;
-        uint32_t best_seg = (pkt.segment_id < view.segment_count) ? pkt.segment_id : 0u;
+        uint32_t best_seg = 0u;
         float min_d = 1e9f;
+        bool node_matched = false;
+
+        if (view.segment_count > 0u && view.segments != nullptr) {
+            float best_seg_aff = -1.0f;
+            const uint32_t n_seg = (view.segment_count < MAX_SEGMENTS_V2) ? view.segment_count : MAX_SEGMENTS_V2;
+            for (uint32_t s = 0u; s < n_seg; ++s) {
+                const float aff = sc_geom_affinity(
+                    z_in, view.segments[s].centroid_geom, nullptr, view.cfg.spatial_sigma);
+                if (aff > best_seg_aff) {
+                    best_seg_aff = aff;
+                    best_seg = s;
+                }
+            }
+        }
+        uint32_t best_reg = (view.region_count > 0u) ? (best_seg % view.region_count) : 0u;
 
         if (pkt.resolved_node_id != 0ULL) {
             Handle64 nh{};
@@ -4296,11 +4420,16 @@ __global__ void k_cuda_ingest_sensory_packet(CudaDeviceArenaView view) {
                 best_ns = nh.slot_idx;
                 best_seg = (np.segment_id[nh.slot_idx] < view.segment_count) ? np.segment_id[nh.slot_idx] : best_seg;
                 min_d = 0.0f;
+                node_matched = true;
             }
         }
-        if (best_node_id == 0ULL && view.node_pages != nullptr) {
+        if (!node_matched && view.node_pages != nullptr) {
+            uint32_t seg_pages[128];
+            const uint32_t sp_cnt = dev_gather_seg_and_neighbor_pages<128u>(view, best_seg, seg_pages);
             float best_d2 = 1e9f;
-            for (uint32_t p = 0u; p < view.node_page_count; ++p) {
+            uint64_t cand_nid = 0ULL;
+            for (uint32_t pi = 0u; pi < sp_cnt; ++pi) {
+                const uint32_t p = seg_pages[pi];
                 const NodePage& np = view.node_pages[p];
                 const DimGroupPage* dg0 = dev_find_dim_group_page(view, p, 0u);
                 for (uint32_t s = 0u; s < NODE_PAGE_CAP; ++s) {
@@ -4311,24 +4440,47 @@ __global__ void k_cuda_ingest_sensory_packet(CudaDeviceArenaView view) {
                         st == static_cast<uint8_t>(NodeStatusV2::DORMANT)) {
                         continue;
                     }
+                    const float* nz = (dg0 != nullptr) ? dg0->coords[s] : np.embed[s];
                     const float* prec = (dg0 != nullptr) ? dg0->diag_precision[s] : nullptr;
-                    const float d2 = sc_canon_multigroup_dist2(z_in, np.embed[s], prec, nullptr, nullptr, 0u);
+                    const float d2 = sc_canon_multigroup_dist2(z_in, nz, prec, nullptr, nullptr, 0u);
                     if (d2 < best_d2) {
                         best_d2 = d2;
-                        best_node_id = np.logical_id[s];
+                        cand_nid = np.logical_id[s];
                         best_np = p;
                         best_ns = s;
-                        best_seg = (np.segment_id[s] < view.segment_count) ? np.segment_id[s] : 0u;
                     }
                 }
             }
-            if (best_node_id != 0ULL) {
+            if (cand_nid == 0ULL) {
+                for (uint32_t p = 0u; p < view.node_page_count; ++p) {
+                    const NodePage& np = view.node_pages[p];
+                    for (uint32_t s = 0u; s < NODE_PAGE_CAP; ++s) {
+                        const uint8_t st = np.status[s];
+                        if (np.logical_id[s] == 0ULL ||
+                            st == static_cast<uint8_t>(NodeStatusV2::UNUSED) ||
+                            st == static_cast<uint8_t>(NodeStatusV2::MERGED_TOMBSTONE) ||
+                            st == static_cast<uint8_t>(NodeStatusV2::DORMANT)) {
+                            continue;
+                        }
+                        const float d2 = sc_canon_multigroup_dist2(z_in, np.embed[s], nullptr, nullptr, nullptr, 0u);
+                        if (d2 < best_d2) {
+                            best_d2 = d2;
+                            cand_nid = np.logical_id[s];
+                            best_np = p;
+                            best_ns = s;
+                        }
+                    }
+                }
+            }
+            if (cand_nid != 0ULL) {
                 min_d = sqrtf(fmaxf(0.0f, best_d2));
+                node_matched = (min_d <= view.cfg.geom_unrepresented_thresh);
+                best_node_id = node_matched ? cand_nid : 0ULL;
             }
         }
         if (best_np != INVALID_U32 && best_ns < NODE_PAGE_CAP) {
             const NodePage& np = view.node_pages[best_np];
-            float best_rw = 0.0f;
+            float best_rw = -1.0f;
             for (uint32_t r = 0u; r < view.region_count && r < MAX_REGIONS_V2; ++r) {
                 if (np.region_weights[best_ns][r] > best_rw) {
                     best_rw = np.region_weights[best_ns][r];
@@ -4336,7 +4488,6 @@ __global__ void k_cuda_ingest_sensory_packet(CudaDeviceArenaView view) {
                 }
             }
         }
-        (void)min_d;
 
         // 2c. Device-side native trajectory select or create
         uint64_t traj_id = pkt.target_traj_id;
@@ -4351,24 +4502,18 @@ __global__ void k_cuda_ingest_sensory_packet(CudaDeviceArenaView view) {
                 has_traj = true;
             }
         } else if (view.traj_pages != nullptr) {
-            float best_t_score = 0.85f;
+            float best_t_aff = 0.62f;
             uint32_t match_tp = INVALID_U32;
             uint32_t match_ts = INVALID_U32;
             for (uint32_t p = 0u; p < cur_traj_pages; ++p) {
                 const TrajectoryPage& tp = view.traj_pages[p];
                 for (uint32_t s = 0u; s < TRAJ_PAGE_CAP; ++s) {
                     if (tp.logical_id[s] == 0ULL) continue;
-                    const uint8_t tst = tp.status[s];
-                    if (tst != static_cast<uint8_t>(TrajectoryStatusV2::ACTIVE) &&
-                        tst != static_cast<uint8_t>(TrajectoryStatusV2::INTERRUPTED) &&
-                        tst != static_cast<uint8_t>(TrajectoryStatusV2::DORMANT)) {
-                        continue;
-                    }
-                    const float d2 = sc_canon_multigroup_dist2(z_in, tp.z_head[s], nullptr, nullptr, nullptr, 0u);
-                    float dist = sqrtf(fmaxf(0.0f, d2));
-                    if (tp.primary_region_id[s] == best_reg) dist *= 0.85f;
-                    if (dist < best_t_score) {
-                        best_t_score = dist;
+                    if (tp.status[s] != static_cast<uint8_t>(TrajectoryStatusV2::ACTIVE)) continue;
+                    if (tp.primary_segment_id[s] != best_seg) continue;
+                    const float aff = sc_geom_affinity(z_in, tp.z_head[s], nullptr, view.cfg.spatial_sigma);
+                    if (aff > best_t_aff) {
+                        best_t_aff = aff;
                         match_tp = p;
                         match_ts = s;
                     }
@@ -4498,9 +4643,9 @@ __global__ void k_cuda_ingest_sensory_packet(CudaDeviceArenaView view) {
                 for (uint32_t c = 0u; c < D_CARRY_V2; ++c) ap.h_carry[asidx][c] = tp.carried_ctx[th.slot_idx][c];
             }
 
-            if (best_np != INVALID_U32 && best_ns < NODE_PAGE_CAP) {
+            if (node_matched && best_np != INVALID_U32 && best_ns < NODE_PAGE_CAP) {
                 NodePage& np = view.node_pages[best_np];
-                for (uint32_t o = 0u; o < D_OUT_V2; ++o) ap.y_pred[asidx][o] = np.y_proto[best_ns][o];
+                dev_node_local_predict(np, best_ns, pkt.x_obs, ap.y_pred[asidx]);
                 np.hit_count[best_ns] += 1ULL;
                 np.last_hit_time[best_ns] = pkt.event_time;
                 const uint32_t rhead = np.ref_head[best_ns] % NODE_REF_RING;
@@ -4550,8 +4695,8 @@ __global__ void k_cuda_ingest_sensory_packet(CudaDeviceArenaView view) {
                 pp.traj_id = traj_id;
                 pp.target_node_id = best_node_id;
                 pp.created_time = pkt.event_time;
-                pp.expected_time = pkt.event_time;
-                pp.accept_window = 2.0;
+                pp.expected_time = pkt.event_time + 1.0;
+                pp.accept_window = 2.5;
                 pp.horizon_step = 1u;
                 pp.prob_env = 0.5f;
                 pp.uncertainty = 0.45f;
@@ -4619,6 +4764,7 @@ __global__ void k_cuda_ingest_sensory_packet(CudaDeviceArenaView view) {
             }
 
             // 2g. Enqueue OP_GEOM_PREDICT_RESOLVE directly on device
+            const float nov = sc_clampf(min_d, 0.0f, 1.5f);
             WorkItem w_geom{};
             w_geom.op_type = OP_GEOM_PREDICT_RESOLVE;
             w_geom.dim_group_id = 0u;
@@ -4634,9 +4780,9 @@ __global__ void k_cuda_ingest_sensory_packet(CudaDeviceArenaView view) {
             w_geom.event_correlation_id = pkt.event_correlation_id;
             w_geom.ready_time = pkt.event_time;
             w_geom.expire_time = pkt.event_time + 20.0;
-            w_geom.priority = 0.65f;
+            w_geom.priority = sc_clampf(0.65f + 0.20f * nov, 0.2f, 1.0f);
             w_geom.prob_env = 0.5f;
-            w_geom.is_rare_protected = 0u;
+            w_geom.is_rare_protected = (nov > view.cfg.geom_unrepresented_thresh) ? 1u : 0u;
             w_geom.horizon_step = 0u;
             w_geom.flags = WFLAG_RESOLVE_HEAD;
             append_frontier_in(w_geom);
@@ -4669,53 +4815,66 @@ void cuda_launch_work_compact_and_schedule(
         view, raw_item_count, current_native_time, max_batches);
 }
 
+template <typename KernelFn>
+inline void cuda_dispatch_batch_det_aware(
+    KernelFn kernel,
+    const CudaDeviceArenaView& view,
+    const WorkBatchHeader& batch,
+    cudaStream_t stream)
+{
+    if (batch.item_count == 0u) return;
+    if (view.cfg.deterministic_reduction != 0u && batch.item_count > 1u) {
+        for (uint32_t i = 0u; i < batch.item_count; ++i) {
+            WorkBatchHeader sub = batch;
+            sub.item_offset = batch.item_offset + i;
+            sub.item_count = 1u;
+            kernel<<<1, K_WARP_SIZE, 0, stream>>>(view, sub);
+        }
+        return;
+    }
+    kernel<<<batch.item_count, K_WARP_SIZE, 0, stream>>>(view, batch);
+}
+
 void cuda_launch_geom_predict_resolve(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream)
 {
-    if (batch.item_count == 0u) return;
-    k_cuda_geom_predict_resolve<<<batch.item_count, K_WARP_SIZE, 0, stream>>>(view, batch);
+    cuda_dispatch_batch_det_aware(k_cuda_geom_predict_resolve, view, batch, stream);
 }
 
 void cuda_launch_hist_attn_deref(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream)
 {
-    if (batch.item_count == 0u) return;
-    k_cuda_hist_attn_deref<<<batch.item_count, K_WARP_SIZE, 0, stream>>>(view, batch);
+    cuda_dispatch_batch_det_aware(k_cuda_hist_attn_deref, view, batch, stream);
 }
 
 void cuda_launch_frontier_propagate_and_fork(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream)
 {
-    if (batch.item_count == 0u) return;
-    k_cuda_frontier_propagate_and_fork<<<batch.item_count, K_WARP_SIZE, 0, stream>>>(view, batch);
+    cuda_dispatch_batch_det_aware(k_cuda_frontier_propagate_and_fork, view, batch, stream);
 }
 
 void cuda_launch_weak_fork_eval(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream)
 {
-    if (batch.item_count == 0u) return;
-    k_cuda_weak_fork_eval<<<batch.item_count, K_WARP_SIZE, 0, stream>>>(view, batch);
+    cuda_dispatch_batch_det_aware(k_cuda_weak_fork_eval, view, batch, stream);
 }
 
 void cuda_launch_retro_causal_traverse(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream)
 {
-    if (batch.item_count == 0u) return;
-    k_cuda_retro_causal_traverse<<<batch.item_count, K_WARP_SIZE, 0, stream>>>(view, batch);
+    cuda_dispatch_batch_det_aware(k_cuda_retro_causal_traverse, view, batch, stream);
 }
 
 void cuda_launch_plasticity_geom_and_propose(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream)
 {
-    if (batch.item_count == 0u) return;
-    k_cuda_plasticity_geom_and_propose<<<batch.item_count, K_WARP_SIZE, 0, stream>>>(view, batch);
+    cuda_dispatch_batch_det_aware(k_cuda_plasticity_geom_and_propose, view, batch, stream);
 }
 
 void cuda_launch_segment_msg_deliver(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream)
 {
-    if (batch.item_count == 0u) return;
-    k_cuda_segment_msg_deliver<<<batch.item_count, K_WARP_SIZE, 0, stream>>>(view, batch);
+    cuda_dispatch_batch_det_aware(k_cuda_segment_msg_deliver, view, batch, stream);
 }
 
 void cuda_launch_commit_deltas(
