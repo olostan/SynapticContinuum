@@ -104,10 +104,10 @@
     },
     {
       "id": "M08_CONTINUUM_GPU_V3",
-      "name": "ContinuumGPU v3 — GPU-First Spatially Tiled SRAM Morphogenetic Field + Typed Microprogram ISA (Hybrid Design B+D)",
-      "status": "gpu_first_foundation_verified_10min_64k",
-      "source": "src/gpu_first/{continuum_v3_contract.hpp,continuum_v3_cuda.cu,continuum_v3_metal.mm,continuum_v3_cpu.cpp,Makefile} + src/gpu_first/{common_fixture.hpp,proto_a_cuda.cu,proto_a_metal.mm,proto_b_cuda.cu,proto_b_metal.mm,proto_c_cuda.cu,proto_c_metal.mm} + notes/design_d_microprograms_and_hybrid_critique.md",
-      "provenance": "PR #86 Proposal 7748526868 (D023); 72-run discriminating A/B/C/D feasibility study (results/so19_gpu_first_feasibility.json) + 10-min 64K-node integrated stress probes (results/so19_gpu_first_v3_10min_probes.json)",
+      "name": "ContinuumGPU v3 / v3s — GPU-First Spatially Tiled SRAM Morphogenetic Field + Typed Microprogram ISA + Full Semantic Foundation",
+      "status": "semantic_foundation_verified_cpu_cuda_metal",
+      "source": "src/gpu_first/{continuum_v3_semantic_contract.hpp,continuum_v3s_ref.hpp,so19_v3s_acceptance.cpp,continuum_v3s_cuda.cu,continuum_v3s_metal.mm,Makefile} + CONTINUUM_V3_SEMANTIC_FOUNDATION.md + src/gpu_first/{continuum_v3_contract.hpp,continuum_v3_cuda.cu,continuum_v3_metal.mm,continuum_v3_cpu.cpp}",
+      "provenance": "PR #86 Proposals 7748526868, 7752189933, 7752203609, 7752221372 + EmbeddingGemma-2/Qwen steering amendment (D023-D024); results/so19_gpu_first_feasibility.json, results/so19_gpu_first_v3_10min_probes.json, results/so19_v3s_semantic_foundation.json",
       "primitives": [
         "Design B Spatially Tiled SRAM Execution: 256 nodes/tile (192 seeded + 64 dynamic sprout reserve), 8 KB fp16 tile geometry + metadata (~15.7 KB SMEM, 0 register spills), ping-pong local SRAM frontier lists + double-buffered versioned cross-tile mailboxes (0 deferred/rejected work)",
         "Design D Compact Typed Microprogram ISA: 64-bit MicroInstrV3, MAX_PROG_LEN=16 acyclic DAG, static host verifier (verify_microprogram), fused fast-paths for canonical motifs 0..3 + warp-coherent 16-op GPU interpreter for custom/Vivarium-injected laws 4..63",
