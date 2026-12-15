@@ -697,6 +697,7 @@ inline void write_activation_page(so19viv::ByteWriter& w, const ActivationPage& 
     for (uint32_t s = 0; s < ACT_PAGE_CAP; ++s) {
         w.write_pod(ap.logical_id[s]);
         w.write_pod(ap.generation[s]);
+        w.write_pod(ap.stage_completed_mask[s]);
         w.write_pod(ap.traj_logical_id[s]);
         w.write_pod(ap.parent_act_id[s]);
         w.write_pod(ap.alt_parent_act_id[s]);
@@ -741,6 +742,7 @@ inline void read_activation_page(so19viv::ByteReader& r, ActivationPage& ap) {
     for (uint32_t s = 0; s < ACT_PAGE_CAP; ++s) {
         r.read_pod(ap.logical_id[s]);
         r.read_pod(ap.generation[s]);
+        r.read_pod(ap.stage_completed_mask[s]);
         r.read_pod(ap.traj_logical_id[s]);
         r.read_pod(ap.parent_act_id[s]);
         r.read_pod(ap.alt_parent_act_id[s]);
@@ -952,8 +954,10 @@ inline void write_work_item(so19viv::ByteWriter& w, const WorkItem& wi) {
     w.write_pod(wi.act_logical_id);
     w.write_pod(wi.node_logical_id);
     w.write_pod(wi.dep_act_id);
+    w.write_pod(wi.dep_stage_required);
     w.write_pod(wi.expected_traj_gen);
     w.write_pod(wi.stage_phase);
+    w.write_pod(wi.event_correlation_id);
     w.write_pod(wi.ready_time);
     w.write_pod(wi.expire_time);
     w.write_pod(wi.priority);
@@ -972,8 +976,10 @@ inline void read_work_item(so19viv::ByteReader& r, WorkItem& wi) {
     r.read_pod(wi.act_logical_id);
     r.read_pod(wi.node_logical_id);
     r.read_pod(wi.dep_act_id);
+    r.read_pod(wi.dep_stage_required);
     r.read_pod(wi.expected_traj_gen);
     r.read_pod(wi.stage_phase);
+    r.read_pod(wi.event_correlation_id);
     r.read_pod(wi.ready_time);
     r.read_pod(wi.expire_time);
     r.read_pod(wi.priority);
@@ -988,6 +994,8 @@ inline void write_pending_pred(so19viv::ByteWriter& w, const PendingPrediction& 
     w.write_pod(pp.consumed);
     w.write_pod(pp.is_same_event);
     w.write_pod(pp.provenance);
+    w.write_pod(pp.pred_committed);
+    w.write_pod(pp.learning_pending);
     w.write_pod(pp.event_correlation_id);
     w.write_pod(pp.pred_act_id);
     w.write_pod(pp.traj_id);
@@ -1008,6 +1016,8 @@ inline void read_pending_pred(so19viv::ByteReader& r, PendingPrediction& pp) {
     r.read_pod(pp.consumed);
     r.read_pod(pp.is_same_event);
     r.read_pod(pp.provenance);
+    r.read_pod(pp.pred_committed);
+    r.read_pod(pp.learning_pending);
     r.read_pod(pp.event_correlation_id);
     r.read_pod(pp.pred_act_id);
     r.read_pod(pp.traj_id);
@@ -2652,8 +2662,8 @@ inline void import_sc19_v2_to_v3(
         dst.history_influence = 1.0f;    // Unavoidable v2->v3 default
         dst.temporal_decay_tau = 20.0f;  // Unavoidable v2->v3 default
         dst.lr_scale = src.lr_scale;
-        for (int d = 0; d < D_MOD_V2; ++d) dst.mod_local[d] = src.mod_local[d];
-        for (int d = 0; d < D_CARRY_V2; ++d) dst.ambient_state[d] = src.ambient_state[d];
+        for (uint32_t d = 0; d < D_MOD_V2; ++d) dst.mod_local[d] = src.mod_local[d];
+        for (uint32_t d = 0; d < D_CARRY_V2; ++d) dst.ambient_state[d] = src.ambient_state[d];
         dst.phase_re = src.phase_re;
         dst.phase_im = src.phase_im;
         dst.err_ema = src.err_ema;

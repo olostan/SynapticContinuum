@@ -50,8 +50,10 @@ struct WorkItem {
     uint64_t act_logical_id = 0;
     uint64_t node_logical_id = 0;
     uint64_t dep_act_id = 0;           // Explicit causal dependency (NOT ready_time+epsilon!)
+    uint32_t dep_stage_required = 0;   // StageMaskV2 bits required on dep_act_id before dispatch!
     uint32_t expected_traj_gen = 0;    // Stale-work generation guard (Review 3 P1)
-    uint32_t stage_phase = 0;          // 0=prediction, 1=propagation/eval, 2=plasticity
+    uint32_t stage_phase = 0;          // 0=geom, 1=hist/pred, 2=propagate/eval, 3=plasticity
+    uint64_t event_correlation_id = 0; // Transaction correlation ID for scoped readout/grounding
     double   ready_time = 0.0;         // Native causal readiness timestamp (cadence-controlled!)
     double   expire_time = 0.0;        // Explicit expiration (prevents immortal rumination)
     float    priority = 0.0f;          // Native selection priority (NEVER overwritten by backend!)
@@ -65,6 +67,7 @@ struct WorkItem {
 struct WorkBatchHeader {
     uint16_t op_type = OP_NONE;
     uint16_t dim_group_id = 0;
+    uint32_t stage_phase = 0;          // Batches NEVER span different stage_phases!
     uint32_t item_offset = 0;          // Offset into compacted device/host WorkItem array
     uint32_t item_count = 0;           // Supports batch_size == 1 up to max_frontier_items!
     uint32_t rare_lane_count = 0;      // Items guaranteed execution from protected rare lane

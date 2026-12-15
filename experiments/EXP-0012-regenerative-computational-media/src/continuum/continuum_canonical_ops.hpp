@@ -261,20 +261,48 @@ SC_HD uint8_t sc_canon_eval_weak_fork_decision(
     return 0u;
 }
 
-// Canonical evidence-bound PendingPrediction match check (one-shot, correlation + window)
+// Canonical observation -> initial latent geometry projection (shared by CPU, CUDA, Metal)
+SC_HD void sc_canon_project_obs_to_z(
+    const float* x_obs,
+    const float* c_obs,
+    uint8_t has_ctx,
+    float* z_out)
+{
+    float n2 = 0.0f;
+    for (uint32_t d = 0; d < DIM_TILE; ++d) {
+        float v = 0.0f;
+        if (d < D_OBS_V2) {
+            v = x_obs[d];
+        } else if (d < D_OBS_V2 + D_CTX_V2) {
+            v = (has_ctx != 0u && c_obs != nullptr) ? c_obs[d - D_OBS_V2] : 0.0f;
+        } else {
+            uint32_t k = d - (D_OBS_V2 + D_CTX_V2);
+            float xk = x_obs[k % D_OBS_V2];
+            float ck = (has_ctx != 0u && c_obs != nullptr) ? c_obs[k % D_CTX_V2] : 0.0f;
+            v = 0.5f * (xk - ck);
+        }
+        z_out[d] = v;
+        n2 += v * v;
+    }
+    float inv_n = (n2 > 1e-8f) ? (1.0f / sqrtf(n2)) : 1.0f;
+    for (uint32_t d = 0; d < DIM_TILE; ++d) z_out[d] *= inv_n;
+}
+
+// Canonical evidence-bound PendingPrediction match check (one-shot, exact correlation + committed + window)
 SC_HD bool sc_canon_pending_pred_matches(
     const PendingPrediction& pp,
     uint64_t event_correlation_id,
     uint64_t obs_traj_id,
     double obs_time)
 {
-    if (pp.valid == 0u || pp.consumed != 0u) return false;
+    if (pp.valid == 0u || pp.consumed != 0u || pp.pred_committed == 0u) return false;
     if (pp.provenance == static_cast<uint8_t>(ProvenanceV2::IMAGINED_FUTURE) ||
         pp.provenance == static_cast<uint8_t>(ProvenanceV2::WEAK_SPECULATIVE) ||
         pp.provenance == static_cast<uint8_t>(ProvenanceV2::RETROSPECTIVE_REVISION)) {
         return false; // NEVER train imagined/speculative hypotheses as OBSERVED truth!
     }
-    if (pp.event_correlation_id != 0u && event_correlation_id != 0u) {
+    if (event_correlation_id != 0u) {
+        // Strict exact correlation match when caller supplies a correlation token (NO fallback!)
         if (pp.event_correlation_id != event_correlation_id) return false;
     } else if (pp.traj_id != 0u && obs_traj_id != 0u && pp.traj_id != obs_traj_id) {
         return false;

@@ -351,6 +351,17 @@ struct NodePage {
     double last_hit_time[NODE_PAGE_CAP]{};
 };
 
+// Completed causal stage bitmask on ActivationPage (enforced by scheduler dependency gate)
+enum StageMaskV2 : uint32_t {
+    STAGE_NONE            = 0u,
+    STAGE_INGESTED        = 1u << 0,
+    STAGE_GEOM_DONE       = 1u << 1,
+    STAGE_HIST_DONE       = 1u << 2,
+    STAGE_PROP_DONE       = 1u << 3,
+    STAGE_GROUNDED        = 1u << 4,
+    STAGE_PLASTICITY_DONE = 1u << 5
+};
+
 // First-class Activation Page (SoA) with explicit causal successor index (NEVER act_id+1!)
 struct ActivationPage {
     uint32_t page_idx = 0;
@@ -359,6 +370,7 @@ struct ActivationPage {
 
     uint64_t logical_id[ACT_PAGE_CAP]{};
     uint32_t generation[ACT_PAGE_CAP]{};
+    uint32_t stage_completed_mask[ACT_PAGE_CAP]{}; // StageMaskV2 bitmask (explicit causal readiness!)
     uint64_t traj_logical_id[ACT_PAGE_CAP]{};
     uint64_t parent_act_id[ACT_PAGE_CAP]{};
     uint64_t alt_parent_act_id[ACT_PAGE_CAP]{}; // Convergence secondary ancestor
@@ -490,6 +502,9 @@ struct PendingPrediction {
     uint8_t  consumed = 0;             // One-shot consumption flag (never double-bound!)
     uint8_t  is_same_event = 0;        // 1 = same-event supervised obs, 0 = delayed outcome
     uint8_t  provenance = 0;           // ProvenanceV2 (IMAGINED/SPECULATIVE never train as OBSERVED truth!)
+    uint8_t  pred_committed = 0;       // 1 = final prediction committed after HIST_ATTN_DEREF (ready to ground)
+    uint8_t  learning_pending = 0;     // 1 = grounded/consumed, awaiting OP_PLASTICITY_GEOM_UPD handoff
+    uint8_t  pad_pp[2]{};
     uint64_t event_correlation_id = 0; // Explicit sensory/causal event correlation token
     uint64_t pred_act_id = 0;
     uint64_t traj_id = 0;

@@ -113,6 +113,9 @@ struct CudaDeviceArenaView {
     PendingPrediction* d_pending_preds = nullptr;
     CudaSensoryPacket* d_sensory_packet = nullptr;
     BimodalReadout*    d_last_readout = nullptr;
+    BimodalReadout*    d_readouts = nullptr;           // [READOUT_TABLE_CAP] transaction-scoped readouts
+    IngressResult*     d_ingress_result = nullptr;     // Bounded ingress/grounding return struct
+    uint32_t*          d_ingress_frontier_count = nullptr; // Updated frontier_in count after ingress kernel
 
     uint32_t           node_page_count = 0;
     uint32_t           node_page_cap = 0;
@@ -232,6 +235,7 @@ struct DirtyPageTracker {
     bool slow_manifold_h2d = false;
     bool pending_preds_h2d = false;
     bool seg_messages_h2d = false;
+    bool readouts_h2d = false;
 
     void resize(uint32_t n_pages, uint32_t a_pages, uint32_t t_pages,
                 uint32_t e_pages, uint32_t d_pages, uint32_t c_pages = 0u) {
@@ -264,6 +268,7 @@ struct DirtyPageTracker {
         slow_manifold_h2d = true;
         pending_preds_h2d = true;
         seg_messages_h2d = true;
+        readouts_h2d = true;
     }
 
     void mark_all_d2h() {
@@ -305,6 +310,8 @@ struct PinnedStagingBuffers {
 
     CudaSensoryPacket* sensory_packet = nullptr;
     BimodalReadout*    last_readout = nullptr;
+    BimodalReadout*    readouts = nullptr;             // [READOUT_TABLE_CAP] pinned D2H mirror
+    IngressResult*     ingress_result = nullptr;       // Pinned 40-byte ingress result
     AccountingStats*   stats = nullptr;
     double*            min_next_ready_time = nullptr;
     uint64_t*          next_device_logical_id = nullptr;
@@ -345,6 +352,7 @@ struct HostArenaMirror {
     uint32_t                 pending_pred_count = 0;
     const SegmentMessageV2*  seg_messages = nullptr;
     uint32_t                 seg_msg_count = 0;
+    BimodalReadout*          readouts = nullptr;
     const std::vector<uint32_t>* seg_extra_node_pages = nullptr;
     uint32_t                 seg_extra_array_count = 0;
     uint32_t                 max_horizon_cap = 12;
@@ -385,6 +393,7 @@ struct HostArenaMirror {
         m.pending_pred_count = static_cast<uint32_t>(st.pending_preds.size());
         m.seg_messages = st.seg_messages.data();
         m.seg_msg_count = static_cast<uint32_t>(st.seg_messages.size());
+        m.readouts = st.readouts;
         m.seg_extra_node_pages = st.seg_extra_node_pages.data();
         m.seg_extra_array_count = MAX_SEGMENTS_V2;
         m.max_horizon_cap = st.budget.max_horizon_cap;
@@ -417,8 +426,9 @@ public:
     void execute_batch(const WorkBatchHeader& batch) override;
     uint32_t execute_resident_chain(uint32_t max_waves, uint32_t max_batches_per_wave) override;
     bool query_next_ready_time(double& out_next_time) const override;
-    void ingest_event_to_device(const SensoryIngressPacket& pkt,
-                                const WorkItem* new_items, uint32_t new_count) override;
+    IngressResult ingest_event_to_device(const SensoryIngressPacket& pkt,
+                                         const WorkItem* new_items, uint32_t new_count) override;
+    bool query_prediction_readout(uint64_t event_correlation_id, BimodalReadout& out_readout) const override;
     void commit_deltas() override;
     void commit_deltas_resident() override;
     std::vector<MorphoProposal> drain_proposals() override;
@@ -595,10 +605,17 @@ inline uint32_t CudaContinuumBackend::execute_resident_chain(uint32_t, uint32_t)
     throw std::runtime_error("CudaContinuumBackend::execute_resident_chain: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
 }
 
-inline void CudaContinuumBackend::ingest_event_to_device(
+inline IngressResult CudaContinuumBackend::ingest_event_to_device(
     const SensoryIngressPacket&, const WorkItem*, uint32_t) {
     last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
     throw std::runtime_error("CudaContinuumBackend::ingest_event_to_device: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
+}
+
+inline bool CudaContinuumBackend::query_prediction_readout(
+    uint64_t, BimodalReadout& out_readout) const {
+    out_readout = BimodalReadout{};
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    return false;
 }
 
 inline void CudaContinuumBackend::commit_deltas() {

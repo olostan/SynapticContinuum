@@ -182,7 +182,8 @@ public:
     void execute_batch(const WorkBatchHeader& batch) override;
     uint32_t execute_resident_chain(uint32_t max_waves, uint32_t max_batches_per_wave) override;
     bool query_next_ready_time(double& out_next_time) const override;
-    void ingest_event_to_device(const SensoryIngressPacket& pkt, const WorkItem* new_items, uint32_t new_count) override;
+    IngressResult ingest_event_to_device(const SensoryIngressPacket& pkt, const WorkItem* new_items, uint32_t new_count) override;
+    bool query_prediction_readout(uint64_t event_correlation_id, BimodalReadout& out_readout) const override;
     void commit_deltas() override;
     void commit_deltas_resident() override;
     std::vector<MorphoProposal> drain_proposals() override;

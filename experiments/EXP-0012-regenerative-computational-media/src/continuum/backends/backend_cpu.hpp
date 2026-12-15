@@ -1232,6 +1232,16 @@ public:
                     continue;
                 }
             }
+            // Explicit causal dependency gate: defer until dep_act_id has completed dep_stage_required
+            if (it.dep_act_id != 0 && it.dep_stage_required != 0) {
+                Handle64 dep_ah{};
+                if (!st.resolve_act_handle(it.dep_act_id, dep_ah) ||
+                    (st.act_pages[dep_ah.page_idx].stage_completed_mask[dep_ah.slot_idx] & it.dep_stage_required) !=
+                        it.dep_stage_required) {
+                    deferred.push_back(it);
+                    continue;
+                }
+            }
             if (it.ready_time <= st.native_time) {
                 due.push_back(it);
             } else {
@@ -1269,17 +1279,20 @@ public:
             }
             const uint16_t op = st.compacted_batch_items[pos].op_type;
             const uint16_t dg = st.compacted_batch_items[pos].dim_group_id;
+            const uint32_t ph = st.compacted_batch_items[pos].stage_phase;
             uint32_t end = pos + 1u;
             uint32_t rare_cnt = st.compacted_batch_items[pos].is_rare_protected ? 1u : 0u;
             while (end < total &&
                    st.compacted_batch_items[end].op_type == op &&
-                   st.compacted_batch_items[end].dim_group_id == dg) {
+                   st.compacted_batch_items[end].dim_group_id == dg &&
+                   st.compacted_batch_items[end].stage_phase == ph) {
                 if (st.compacted_batch_items[end].is_rare_protected) rare_cnt++;
                 end++;
             }
             WorkBatchHeader hdr{};
             hdr.op_type = op;
             hdr.dim_group_id = dg;
+            hdr.stage_phase = ph;
             hdr.item_offset = pos;
             hdr.item_count = end - pos; // Supports batch_size == 1!
             hdr.rare_lane_count = rare_cnt;
@@ -1357,16 +1370,521 @@ public:
         return found;
     }
 
-    void ingest_event_to_device(
+    IngressResult ingest_event_to_device(
         const SensoryIngressPacket& pkt,
         const WorkItem* new_items,
         uint32_t new_count) override
     {
-        (void)pkt;
-        if (state_ == nullptr) return;
-        for (uint32_t i = 0; i < new_count; ++i) {
-            detail::enqueue_work_item(*state_, new_items[i]);
+        IngressResult res{};
+        if (state_ == nullptr) return res;
+        ContinuumV2State& st = *state_;
+        if (pkt.native_time > st.native_time) {
+            st.native_time = pkt.native_time;
         }
+
+        auto init_readout_slot = [&](uint64_t corr_id, uint64_t act_id, uint64_t traj_id) {
+            if (corr_id == 0) return;
+            uint32_t slot = READOUT_TABLE_CAP;
+            for (uint32_t i = 0; i < READOUT_TABLE_CAP; ++i) {
+                if (st.readouts[i].status != READOUT_EMPTY &&
+                    st.readouts[i].event_correlation_id == corr_id) {
+                    slot = i;
+                    break;
+                }
+            }
+            if (slot == READOUT_TABLE_CAP) {
+                for (uint32_t i = 0; i < READOUT_TABLE_CAP; ++i) {
+                    if (st.readouts[i].status == READOUT_EMPTY) {
+                        slot = i;
+                        break;
+                    }
+                }
+            }
+            if (slot == READOUT_TABLE_CAP) {
+                for (uint32_t i = 0; i < READOUT_TABLE_CAP; ++i) {
+                    if (st.readouts[i].status == READOUT_READY) {
+                        slot = i;
+                        break;
+                    }
+                }
+            }
+            if (slot == READOUT_TABLE_CAP) {
+                slot = static_cast<uint32_t>(corr_id % READOUT_TABLE_CAP);
+            }
+            BimodalReadout ro{};
+            ro.event_correlation_id = corr_id;
+            ro.act_logical_id = act_id;
+            ro.traj_logical_id = traj_id;
+            ro.completed_stage = STAGE_INGESTED;
+            ro.status = READOUT_PENDING;
+            ro.has_horizon2 = 0;
+            ro.grounding_accepted = 0;
+            st.readouts[slot] = ro;
+        };
+
+        if (pkt.has_input != 0) {
+            if (pkt.pred_act_id == 0) {
+                // Direct native ingress path
+                float z_in[DIM_TILE]{};
+                sc_canon_project_obs_to_z(pkt.x_obs, pkt.c_obs, pkt.has_ctx, z_in);
+
+                const uint32_t n_seg = std::min<uint32_t>(st.active_segment_count, MAX_SEGMENTS_V2);
+                uint32_t best_seg = 0;
+                float best_seg_aff = -1.0f;
+                for (uint32_t s = 0; s < n_seg; ++s) {
+                    const float aff = sc_geom_affinity(
+                        z_in, st.segments[s].centroid_geom, nullptr, st.cfg.spatial_sigma);
+                    if (aff > best_seg_aff) {
+                        best_seg_aff = aff;
+                        best_seg = s;
+                    }
+                }
+
+                detail::NeighborMatch top1[1]{};
+                float min_d = 1e9f;
+                uint32_t fcnt = detail::find_topk_local_nodes(
+                    st, best_seg, 0u, z_in, 1u, top1, min_d);
+                if (fcnt == 0) {
+                    // Fallback active-node scan if local+neighbor segments have no active nodes yet
+                    for (uint32_t p = 0; p < static_cast<uint32_t>(st.node_pages.size()); ++p) {
+                        const NodePage& np = st.node_pages[p];
+                        for (uint32_t s = 0; s < NODE_PAGE_CAP; ++s) {
+                            const uint8_t nst = np.status[s];
+                            if (nst == static_cast<uint8_t>(NodeStatusV2::UNUSED) ||
+                                nst == static_cast<uint8_t>(NodeStatusV2::MERGED_TOMBSTONE) ||
+                                nst == static_cast<uint8_t>(NodeStatusV2::DORMANT)) {
+                                continue;
+                            }
+                            const float d2 = sc_canon_multigroup_dist2(z_in, np.embed[s], nullptr, nullptr, nullptr, 0u);
+                            const float dist = std::sqrt(std::max(0.0f, d2));
+                            if (dist < min_d) {
+                                min_d = dist;
+                                top1[0] = detail::NeighborMatch{np.logical_id[s], p, s, dist, 0.0f};
+                                fcnt = 1u;
+                            }
+                        }
+                    }
+                }
+                const bool node_matched = (fcnt > 0 && min_d <= st.cfg.geom_unrepresented_thresh);
+                const uint64_t best_node_id = node_matched ? top1[0].node_id : 0ULL;
+
+                uint32_t best_reg = best_seg % std::max(1u, st.active_region_count);
+                if (fcnt > 0) {
+                    const NodePage& np = st.node_pages[top1[0].page_idx];
+                    float best_rw = -1.0f;
+                    for (uint32_t r = 0; r < std::min<uint32_t>(st.active_region_count, MAX_REGIONS_V2); ++r) {
+                        if (np.region_weights[top1[0].slot_idx][r] > best_rw) {
+                            best_rw = np.region_weights[top1[0].slot_idx][r];
+                            best_reg = r;
+                        }
+                    }
+                }
+
+                // Native generation-safe trajectory select / create
+                Handle64 th{};
+                bool has_traj = false;
+                if (pkt.target_traj_id != 0 && st.resolve_traj_handle(pkt.target_traj_id, th)) {
+                    const uint8_t st_v = st.traj_pages[th.page_idx].status[th.slot_idx];
+                    if (st_v == static_cast<uint8_t>(TrajectoryStatusV2::ACTIVE) ||
+                        st_v == static_cast<uint8_t>(TrajectoryStatusV2::INTERRUPTED)) {
+                        has_traj = true;
+                    }
+                }
+                if (!has_traj) {
+                    float best_t_aff = 0.62f;
+                    for (uint32_t p = 0; p < static_cast<uint32_t>(st.traj_pages.size()); ++p) {
+                        const TrajectoryPage& tp = st.traj_pages[p];
+                        for (uint32_t s = 0; s < TRAJ_PAGE_CAP; ++s) {
+                            if (tp.logical_id[s] == 0) continue;
+                            if (tp.status[s] != static_cast<uint8_t>(TrajectoryStatusV2::ACTIVE)) continue;
+                            if (tp.primary_segment_id[s] != best_seg) continue;
+                            const float aff = sc_geom_affinity(
+                                z_in, tp.z_head[s], nullptr, st.cfg.spatial_sigma);
+                            if (aff > best_t_aff) {
+                                best_t_aff = aff;
+                                th = Handle64{tp.logical_id[s], p, s, tp.generation[s], 0u};
+                                has_traj = true;
+                            }
+                        }
+                    }
+                }
+                if (!has_traj) {
+                    uint32_t tpidx = INVALID_U32, tsidx = INVALID_U32;
+                    if (detail::alloc_traj_slot(st, tpidx, tsidx)) {
+                        TrajectoryPage& tp = st.traj_pages[tpidx];
+                        const uint64_t tid = st.allocate_host_logical_id();
+                        tp.logical_id[tsidx] = tid;
+                        tp.generation[tsidx] = std::max(1u, tp.generation[tsidx] + 1u);
+                        tp.primary_region_id[tsidx] = best_reg;
+                        tp.primary_segment_id[tsidx] = best_seg;
+                        tp.status[tsidx] = static_cast<uint8_t>(TrajectoryStatusV2::ACTIVE);
+                        tp.max_horizon_budget[tsidx] = std::min<uint32_t>(4u, st.budget.max_horizon_cap);
+                        tp.created_time[tsidx] = st.native_time;
+                        tp.last_active_time[tsidx] = st.native_time;
+                        tp.next_ready_time[tsidx] = st.native_time;
+                        tp.prob_env[tsidx] = 0.5f;
+                        tp.energy[tsidx] = 0.85f;
+                        tp.priority[tsidx] = 0.60f;
+                        tp.eligibility[tsidx] = 1.0f;
+                        tp.cadence_scale[tsidx] = 1.0f;
+                        tp.temporal_tau[tsidx] = st.regions[best_reg].temporal_decay_tau;
+                        tp.depth_lambda[tsidx] = 6.0f;
+                        tp.uncertainty[tsidx] = 0.45f;
+                        std::memcpy(tp.z_head[tsidx], z_in, sizeof(float) * DIM_TILE);
+                        tp.active_count++;
+                        st.traj_id_map.insert(Handle64{tid, tpidx, tsidx, tp.generation[tsidx], 0u});
+                        th = Handle64{tid, tpidx, tsidx, tp.generation[tsidx], 0u};
+                        has_traj = true;
+                        res.created_traj = 1;
+                    }
+                }
+
+                // Allocate real first-class Activation with stage_completed_mask = STAGE_INGESTED
+                uint32_t apidx = INVALID_U32, asidx = INVALID_U32;
+                if (!detail::alloc_act_slot(st, 0, apidx, asidx)) {
+                    return res;
+                }
+
+                ActivationPage& ap = st.act_pages[apidx];
+                const uint64_t act_id = st.allocate_host_logical_id();
+                uint64_t traj_id = 0;
+                uint32_t traj_gen = 0;
+                uint64_t prev_head = 0;
+                uint32_t prev_depth = 0;
+                if (has_traj) {
+                    TrajectoryPage& tp = st.traj_pages[th.page_idx];
+                    traj_id = tp.logical_id[th.slot_idx];
+                    traj_gen = tp.generation[th.slot_idx];
+                    prev_head = tp.head_act_id[th.slot_idx];
+                    Handle64 pah{};
+                    if (prev_head != 0 && st.resolve_act_handle(prev_head, pah)) {
+                        prev_depth = st.act_pages[pah.page_idx].causal_depth[pah.slot_idx];
+                    }
+                }
+
+                ap.logical_id[asidx] = act_id;
+                ap.generation[asidx] = std::max(1u, ap.generation[asidx] + 1u);
+                ap.stage_completed_mask[asidx] = STAGE_INGESTED;
+                ap.traj_logical_id[asidx] = traj_id;
+                ap.parent_act_id[asidx] = prev_head;
+                ap.alt_parent_act_id[asidx] = 0;
+                ap.causal_succ_count[asidx] = 0;
+                ap.orig_node_logical_id[asidx] = best_node_id;
+                ap.orig_geom_version[asidx] = st.geom_version;
+                ap.segment_id[asidx] = best_seg;
+                ap.law_version[asidx] = st.law_version;
+                ap.causal_depth[asidx] = (prev_head != 0) ? (prev_depth + 1u) : 0u;
+                ap.native_time[asidx] = st.native_time;
+                ap.provenance[asidx] = static_cast<uint8_t>(ProvenanceV2::OBSERVED);
+                ap.flags[asidx] = static_cast<uint8_t>(ACT_FLAG_HAS_IN | (pkt.has_ctx ? ACT_FLAG_HAS_CTX : 0u));
+                ap.energy[asidx] = 0.85f;
+                ap.phase_re[asidx] = st.regions[best_reg].phase_re;
+                ap.phase_im[asidx] = st.regions[best_reg].phase_im;
+                ap.prob_env[asidx] = 0.5f;
+                ap.uncertainty[asidx] = 0.45f;
+                ap.priority[asidx] = 0.60f;
+                ap.consequence_mag[asidx] = 0.0f;
+                ap.credit_weight[asidx] = 1.0f;
+                std::memcpy(ap.z_geom[asidx], z_in, sizeof(float) * DIM_TILE);
+                std::memset(ap.z_pred_next[asidx], 0, sizeof(float) * DIM_TILE);
+                std::memcpy(ap.x_obs[asidx], pkt.x_obs, sizeof(float) * D_OBS_V2);
+                std::memcpy(ap.c_obs[asidx], pkt.c_obs, sizeof(float) * D_CTX_V2);
+                std::memcpy(ap.m_snap[asidx], st.regions[best_reg].mod_local, sizeof(float) * D_MOD_V2);
+                std::memset(ap.y_outcome[asidx], 0, sizeof(float) * D_OUT_V2);
+                if (has_traj) {
+                    std::memcpy(ap.h_carry[asidx], st.traj_pages[th.page_idx].carried_ctx[th.slot_idx],
+                                sizeof(float) * D_CARRY_V2);
+                } else {
+                    std::memset(ap.h_carry[asidx], 0, sizeof(float) * D_CARRY_V2);
+                }
+                if (node_matched) {
+                    detail::node_local_predict(st.node_pages[top1[0].page_idx], top1[0].slot_idx,
+                                               pkt.x_obs, ap.y_pred[asidx]);
+                } else {
+                    sc_canon_slow_manifold_eval(st.slow_manifold, pkt.x_obs, pkt.c_obs, ap.y_pred[asidx]);
+                }
+                ap.used_count++;
+                st.act_id_map.insert(Handle64{act_id, apidx, asidx, ap.generation[asidx], 0u});
+
+                detail::append_causal_succ(st, prev_head, act_id);
+
+                if (node_matched) {
+                    NodePage& np = st.node_pages[top1[0].page_idx];
+                    np.hit_count[top1[0].slot_idx]++;
+                    np.last_hit_time[top1[0].slot_idx] = st.native_time;
+                    detail::push_node_hist_ref(
+                        st, top1[0].page_idx, top1[0].slot_idx,
+                        act_id, traj_id, apidx, asidx, ap.generation[asidx], st.native_time);
+                }
+
+                if (has_traj) {
+                    TrajectoryPage& tp = st.traj_pages[th.page_idx];
+                    if (tp.root_act_id[th.slot_idx] == 0) tp.root_act_id[th.slot_idx] = act_id;
+                    tp.head_act_id[th.slot_idx] = act_id;
+                    tp.length[th.slot_idx]++;
+                    tp.status[th.slot_idx] = static_cast<uint8_t>(TrajectoryStatusV2::ACTIVE);
+                    tp.last_active_time[th.slot_idx] = st.native_time;
+                    for (uint32_t d = 0; d < DIM_TILE; ++d) {
+                        tp.z_vel[th.slot_idx][d] = 0.65f * tp.z_vel[th.slot_idx][d] + 0.35f * (z_in[d] - tp.z_head[th.slot_idx][d]);
+                        tp.z_head[th.slot_idx][d] = z_in[d];
+                    }
+                }
+
+                // Register PendingPrediction (uncommitted until OP_HIST_ATTN_DEREF completes)
+                PendingPrediction pp{};
+                pp.valid = 1;
+                pp.consumed = 0;
+                pp.is_same_event = 0;
+                pp.provenance = static_cast<uint8_t>(ProvenanceV2::INFERRED);
+                pp.pred_committed = 0;
+                pp.learning_pending = 0;
+                pp.event_correlation_id = pkt.event_correlation_id;
+                pp.pred_act_id = act_id;
+                pp.traj_id = traj_id;
+                pp.target_node_id = best_node_id;
+                pp.created_time = st.native_time;
+                pp.expected_time = st.native_time + 1.0;
+                pp.accept_window = 2.5;
+                pp.horizon_step = 1;
+                pp.prob_env = 0.5f;
+                pp.uncertainty = 0.45f;
+                std::memcpy(pp.z_pred, z_in, sizeof(float) * DIM_TILE);
+                std::memcpy(pp.y_pred, ap.y_pred[asidx], sizeof(float) * D_OUT_V2);
+                std::memcpy(pp.c_ctx, pkt.c_obs, sizeof(float) * D_CTX_V2);
+
+                bool pp_placed = false;
+                for (auto& slot : st.pending_preds) {
+                    if (!slot.valid) {
+                        slot = pp;
+                        pp_placed = true;
+                        break;
+                    }
+                }
+                if (!pp_placed && st.pending_preds.size() < st.budget.max_pending_preds) {
+                    st.pending_preds.push_back(pp);
+                    pp_placed = true;
+                } else if (!pp_placed && !st.pending_preds.empty()) {
+                    size_t oldest = 0;
+                    for (size_t i = 1; i < st.pending_preds.size(); ++i) {
+                        if (st.pending_preds[i].expected_time < st.pending_preds[oldest].expected_time) {
+                            oldest = i;
+                        }
+                    }
+                    st.pending_preds[oldest] = pp;
+                    pp_placed = true;
+                }
+                res.pending_pred_registered = pp_placed ? 1 : 0;
+
+                init_readout_slot(pkt.event_correlation_id, act_id, traj_id);
+
+                const float nov = sc_clampf(min_d, 0.0f, 1.5f);
+                const uint8_t rare_flag = (nov > st.cfg.geom_unrepresented_thresh) ? 1 : 0;
+
+                WorkItem w_geom{};
+                w_geom.op_type = OP_GEOM_PREDICT_RESOLVE;
+                w_geom.dim_group_id = 0;
+                w_geom.segment_id = best_seg;
+                w_geom.region_id = best_reg;
+                w_geom.traj_logical_id = traj_id;
+                w_geom.act_logical_id = act_id;
+                w_geom.node_logical_id = best_node_id;
+                w_geom.dep_act_id = act_id;
+                w_geom.dep_stage_required = STAGE_INGESTED;
+                w_geom.expected_traj_gen = traj_gen;
+                w_geom.stage_phase = 0;
+                w_geom.event_correlation_id = pkt.event_correlation_id;
+                w_geom.ready_time = st.native_time;
+                w_geom.expire_time = st.native_time + 20.0;
+                w_geom.priority = sc_clampf(0.65f + 0.20f * nov, 0.2f, 1.0f);
+                w_geom.prob_env = 0.5f;
+                w_geom.is_rare_protected = rare_flag;
+                w_geom.flags = WFLAG_RESOLVE_HEAD;
+                detail::enqueue_work_item(st, w_geom);
+
+                // Optional cross-segment notification on high novelty
+                if (nov > 0.5f && st.segments[best_seg].neighbor_seg_count > 0) {
+                    SegmentMessageV2 msg{};
+                    msg.valid = 1;
+                    msg.src_seg = best_seg;
+                    msg.dst_seg = st.segments[best_seg].neighbor_segs[0];
+                    msg.src_act_id = act_id;
+                    msg.target_traj_id = traj_id;
+                    msg.delivery_time = st.native_time + 0.5;
+                    msg.weight = sc_clampf(0.20f + 0.25f * nov, 0.1f, 0.7f);
+                    msg.priority = sc_clampf(0.45f + 0.20f * nov, 0.2f, 0.9f);
+                    msg.phase_re = st.regions[best_reg].phase_re;
+                    msg.phase_im = st.regions[best_reg].phase_im;
+                    std::memcpy(msg.z_hint, z_in, sizeof(float) * DIM_TILE);
+                    std::memcpy(msg.payload, st.act_pages[apidx].h_carry[asidx], sizeof(float) * D_CARRY_V2);
+
+                    bool placed = false;
+                    for (auto& slot : st.seg_messages) {
+                        if (slot.valid == 0) {
+                            slot = msg;
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (!placed && st.seg_messages.size() < st.budget.max_seg_messages) {
+                        st.seg_messages.push_back(msg);
+                        placed = true;
+                    }
+                    if (placed) st.stats.seg_msgs_sent++;
+                    else st.stats.seg_msgs_dropped++;
+                }
+
+                for (uint32_t i = 0; i < new_count; ++i) {
+                    detail::enqueue_work_item(st, new_items[i]);
+                }
+
+                res.act_logical_id = act_id;
+                res.traj_logical_id = traj_id;
+                res.node_logical_id = best_node_id;
+                res.accepted = 1;
+                return res;
+            } else {
+                // Pre-allocated CPU path: mark STAGE_INGESTED, init readout, enqueue supplied work
+                Handle64 ah{};
+                if (st.resolve_act_handle(pkt.pred_act_id, ah)) {
+                    st.act_pages[ah.page_idx].stage_completed_mask[ah.slot_idx] |= STAGE_INGESTED;
+                }
+                init_readout_slot(pkt.event_correlation_id, pkt.pred_act_id, pkt.target_traj_id);
+                for (uint32_t i = 0; i < new_count; ++i) {
+                    detail::enqueue_work_item(st, new_items[i]);
+                }
+                res.act_logical_id = pkt.pred_act_id;
+                res.traj_logical_id = pkt.target_traj_id;
+                res.node_logical_id = pkt.target_node_id;
+                res.accepted = 1;
+                res.pending_pred_registered = 1;
+                return res;
+            }
+        }
+
+        if (pkt.has_consequence != 0) {
+            // Expire stale PendingPredictions first
+            for (auto& pp : st.pending_preds) {
+                if (pp.valid && !pp.consumed && (pkt.native_time - pp.expected_time) > pp.accept_window) {
+                    pp.valid = 0;
+                    st.stats.pending_preds_expired++;
+                }
+            }
+
+            int best_idx = -1;
+            double best_score = -1e18;
+            for (int i = 0; i < static_cast<int>(st.pending_preds.size()); ++i) {
+                const PendingPrediction& pp = st.pending_preds[static_cast<size_t>(i)];
+                if (!sc_canon_pending_pred_matches(pp, pkt.event_correlation_id, pkt.target_traj_id, pkt.native_time)) {
+                    continue;
+                }
+                double score = -std::fabs(pkt.native_time - pp.expected_time);
+                if (pkt.event_correlation_id != 0 && pp.event_correlation_id == pkt.event_correlation_id) {
+                    score += 1000.0;
+                }
+                if (pkt.target_traj_id != 0 && pp.traj_id == pkt.target_traj_id) {
+                    score += 100.0;
+                }
+                if (score > best_score) {
+                    best_score = score;
+                    best_idx = i;
+                }
+            }
+            if (best_idx < 0) {
+                return res; // accepted = 0
+            }
+
+            PendingPrediction& pp = st.pending_preds[static_cast<size_t>(best_idx)];
+            Handle64 ah{};
+            if (!st.resolve_act_handle(pp.pred_act_id, ah)) {
+                return res; // accepted = 0
+            }
+            ActivationPage& ap = st.act_pages[ah.page_idx];
+            if (ap.is_imagined_page != 0) {
+                return res;
+            }
+            const uint32_t s = ah.slot_idx;
+            // Write-once immutability check: NEVER overwrite already-grounded activations!
+            if ((ap.flags[s] & ACT_FLAG_GROUNDED) != 0u) {
+                return res;
+            }
+
+            pp.consumed = 1;
+            pp.learning_pending = 1;
+
+            // Ground observed outcome WITHOUT modifying immutable m_snap!
+            std::memcpy(ap.y_outcome[s], pkt.y_obs, sizeof(float) * D_OUT_V2);
+            ap.consequence_mag[s] = pkt.consequence_mag;
+            ap.provenance[s] = static_cast<uint8_t>(ProvenanceV2::OBSERVED);
+            ap.flags[s] |= static_cast<uint8_t>(ACT_FLAG_HAS_OUT | ACT_FLAG_GROUNDED);
+            ap.stage_completed_mask[s] |= STAGE_GROUNDED;
+            st.act_id_map.insert(Handle64{
+                ap.logical_id[s], ah.page_idx, s, ap.generation[s], ah.flags | HFLAG_OBSERVED_IMMUT
+            });
+
+            if (pkt.event_correlation_id != 0) {
+                for (uint32_t i = 0; i < READOUT_TABLE_CAP; ++i) {
+                    if (st.readouts[i].status != READOUT_EMPTY &&
+                        st.readouts[i].event_correlation_id == pkt.event_correlation_id) {
+                        st.readouts[i].grounding_accepted = 1;
+                        st.readouts[i].completed_stage |= STAGE_GROUNDED;
+                        break;
+                    }
+                }
+            }
+
+            const float zmag = st.mag_stats.zscore(pkt.consequence_mag);
+            const uint8_t rare_flag = (zmag > 1.8f) ? 1 : 0;
+            const uint64_t node_id = (pp.target_node_id != 0) ? pp.target_node_id : ap.orig_node_logical_id[s];
+
+            WorkItem upd{};
+            upd.op_type = OP_PLASTICITY_GEOM_UPD;
+            upd.dim_group_id = 0;
+            upd.segment_id = ap.segment_id[s];
+            upd.region_id = ap.segment_id[s] % std::max(1u, st.active_region_count);
+            upd.traj_logical_id = pp.traj_id;
+            upd.act_logical_id = pp.pred_act_id;
+            upd.node_logical_id = node_id;
+            upd.dep_act_id = pp.pred_act_id;
+            upd.dep_stage_required = STAGE_GROUNDED;
+            upd.stage_phase = 3;
+            upd.event_correlation_id = pkt.event_correlation_id;
+            upd.ready_time = st.native_time;
+            upd.expire_time = st.native_time + 20.0;
+            upd.priority = sc_clampf(0.55f + 0.15f * zmag, 0.2f, 1.0f);
+            upd.prob_env = pp.prob_env;
+            upd.is_rare_protected = rare_flag;
+            upd.flags = WFLAG_PENDING_PRED_BOUND;
+            detail::enqueue_work_item(st, upd);
+
+            for (uint32_t i = 0; i < new_count; ++i) {
+                detail::enqueue_work_item(st, new_items[i]);
+            }
+
+            res.act_logical_id = pp.pred_act_id;
+            res.traj_logical_id = pp.traj_id;
+            res.node_logical_id = node_id;
+            res.bound_pred_act_id = pp.pred_act_id;
+            res.accepted = 1;
+            return res;
+        }
+
+        for (uint32_t i = 0; i < new_count; ++i) {
+            detail::enqueue_work_item(st, new_items[i]);
+        }
+        res.accepted = (new_count > 0) ? 1 : 0;
+        return res;
+    }
+
+    bool query_prediction_readout(uint64_t event_correlation_id, BimodalReadout& out_readout) const override {
+        if (state_ == nullptr || event_correlation_id == 0) return false;
+        for (uint32_t i = 0; i < READOUT_TABLE_CAP; ++i) {
+            const BimodalReadout& ro = state_->readouts[i];
+            if (ro.status != READOUT_EMPTY && ro.event_correlation_id == event_correlation_id) {
+                out_readout = ro;
+                return true;
+            }
+        }
+        return false;
     }
 
     void commit_deltas() override {
@@ -1423,6 +1941,7 @@ public:
         WorkBatchHeader hdr{};
         hdr.op_type = OP_QUIET_CONSOLIDATE;
         hdr.dim_group_id = quiet_item.dim_group_id;
+        hdr.stage_phase = quiet_item.stage_phase;
         hdr.item_offset = 0;
         hdr.item_count = 1;
         hdr.rare_lane_count = quiet_item.is_rare_protected ? 1u : 0u;
@@ -1517,6 +2036,7 @@ private:
         if (has_act) {
             ActivationPage& ap = st.act_pages[ah.page_idx];
             std::memcpy(ap.z_pred_next[ah.slot_idx], z_pred, sizeof(float) * DIM_TILE);
+            ap.stage_completed_mask[ah.slot_idx] |= STAGE_GEOM_DONE;
         }
 
         // Query extra DimGroupPage coords if source node has acquired dim_group_count > 1
@@ -1587,7 +2107,7 @@ private:
             st.stats.geom_gap_growth_triggers++;
         }
 
-        // Enqueue dependent OP_HIST_ATTN_DEREF with dep_act_id & stage_phase = 0
+        // Enqueue dependent OP_HIST_ATTN_DEREF with dep_act_id, dep_stage_required=STAGE_GEOM_DONE & stage_phase=1
         bool already_queued = false;
         for (const auto& qit : st.frontier) {
             if (qit.op_type == OP_HIST_ATTN_DEREF &&
@@ -1607,8 +2127,10 @@ private:
             attn.act_logical_id = item.act_logical_id;
             attn.node_logical_id = (resolved_node_id != 0) ? resolved_node_id : src_node_id;
             attn.dep_act_id = item.act_logical_id;
+            attn.dep_stage_required = STAGE_GEOM_DONE;
             attn.expected_traj_gen = item.expected_traj_gen;
-            attn.stage_phase = 0;
+            attn.stage_phase = 1;
+            attn.event_correlation_id = item.event_correlation_id;
             attn.ready_time = st.native_time;
             attn.expire_time = (item.expire_time > st.native_time) ? item.expire_time : (st.native_time + 20.0);
             attn.priority = sc_clampf(item.priority + 0.05f, 0.1f, 1.0f);
@@ -1934,6 +2456,7 @@ private:
         float y_mode1[D_OUT_V2]{};
         float y_mode2[D_OUT_V2]{};
         float y_h2[D_OUT_V2]{};
+        uint8_t has_horizon2 = 0;
         float p_mode1 = 1.0f;
 
         if (ev_cnt > 0 && hist_w_sum > 1e-5f) {
@@ -2013,8 +2536,7 @@ private:
             if (ev_buf[seed1].has_next) {
                 std::memcpy(y_h2, ev_buf[seed1].y_next, sizeof(float) * D_OUT_V2);
                 detail::normalize_arr<D_OUT_V2>(y_h2);
-            } else {
-                std::memcpy(y_h2, y_mode1, sizeof(float) * D_OUT_V2);
+                has_horizon2 = 1;
             }
         } else {
             std::memcpy(y_mode1, y_prior, sizeof(float) * D_OUT_V2);
@@ -2026,7 +2548,70 @@ private:
                 std::memcpy(y_mode2, y_mode1, sizeof(float) * D_OUT_V2);
                 p_mode1 = 1.0f;
             }
-            std::memcpy(y_h2, y_mode1, sizeof(float) * D_OUT_V2);
+        }
+
+        // Genuine 2-step geometric horizon prediction (NEVER duplicate y_mode1 into y_horizon2!)
+        if (has_act) {
+            const ActivationPage& ap_ro = st.act_pages[ah.page_idx];
+            const float* z_step1 = ap_ro.z_pred_next[ah.slot_idx];
+            if (detail::norm2_arr<DIM_TILE>(z_step1) > 1e-6f) {
+                float z_vel_h2[DIM_TILE]{};
+                if (has_traj) {
+                    std::memcpy(z_vel_h2, st.traj_pages[th.page_idx].z_vel[th.slot_idx], sizeof(float) * DIM_TILE);
+                } else {
+                    for (uint32_t d = 0; d < DIM_TILE; ++d) {
+                        z_vel_h2[d] = z_step1[d] - z_q[d];
+                    }
+                }
+                const float* edge_dz_h2 = nullptr;
+                float edge_w_h2 = 0.0f;
+                Handle64 eh_h2{};
+                float edge_sc_h2 = 0.0f;
+                const uint64_t step1_node_id = has_node ? st.node_pages[nh.page_idx].logical_id[nh.slot_idx] : item.node_logical_id;
+                if (detail::find_best_outgoing_edge(st, step1_node_id, item.segment_id, z_vel_h2, eh_h2, edge_sc_h2)) {
+                    edge_dz_h2 = st.edge_pages[eh_h2.page_idx].delta_z[eh_h2.slot_idx];
+                    edge_w_h2 = st.edge_pages[eh_h2.page_idx].weight[eh_h2.slot_idx];
+                }
+                float z_step2[DIM_TILE]{};
+                sc_canon_predict_geometry_with_transition(
+                    z_step1, z_vel_h2, edge_dz_h2, edge_w_h2, h_q, m_q,
+                    reg.law_mix, reg.phase_re, reg.phase_im, z_step2);
+
+                detail::NeighborMatch top_h2[1]{};
+                float min_d_h2 = 1e9f;
+                const uint32_t fcnt_h2 = detail::find_topk_local_nodes(
+                    st, item.segment_id, item.dim_group_id, z_step2, 1u, top_h2, min_d_h2);
+
+                float y_h2_geom[D_OUT_V2]{};
+                bool got_h2_geom = false;
+                if (fcnt_h2 > 0 && min_d_h2 <= st.cfg.geom_unrepresented_thresh) {
+                    detail::node_local_predict(
+                        st.node_pages[top_h2[0].page_idx], top_h2[0].slot_idx, x_q, y_h2_geom);
+                    got_h2_geom = (detail::norm2_arr<D_OUT_V2>(y_h2_geom) > 1e-8f);
+                } else {
+                    float x_h2[D_OBS_V2]{};
+                    for (uint32_t d = 0; d < D_OBS_V2; ++d) {
+                        x_h2[d] = (d < DIM_TILE) ? z_step2[d] : x_q[d];
+                    }
+                    sc_canon_slow_manifold_eval(st.slow_manifold, x_h2, c_q, y_h2_geom);
+                    got_h2_geom = (detail::norm2_arr<D_OUT_V2>(y_h2_geom) > 1e-8f);
+                }
+
+                if (got_h2_geom) {
+                    if (has_horizon2 != 0) {
+                        for (uint32_t o = 0; o < D_OUT_V2; ++o) {
+                            y_h2[o] = 0.5f * y_h2[o] + 0.5f * y_h2_geom[o];
+                        }
+                        detail::normalize_arr<D_OUT_V2>(y_h2);
+                    } else {
+                        std::memcpy(y_h2, y_h2_geom, sizeof(float) * D_OUT_V2);
+                        has_horizon2 = 1;
+                    }
+                }
+            }
+        }
+        if (has_horizon2 == 0) {
+            std::memset(y_h2, 0, sizeof(float) * D_OUT_V2);
         }
 
         // Separate calibrated environmental probability, confidence/uncertainty, and exploration priority
@@ -2041,25 +2626,16 @@ private:
         const float prio = sc_exploration_priority(
             sal_z, uncertainty, m_q[MOD_SURPRISE], m_q[MOD_SALIENCE], m_q[MOD_HABITUATION]);
 
-        if (item.act_logical_id != 0) {
-            st.last_readout.act_logical_id = item.act_logical_id;
-            std::memcpy(st.last_readout.y_mode1, y_mode1, sizeof(float) * D_OUT_V2);
-            std::memcpy(st.last_readout.y_mode2, y_mode2, sizeof(float) * D_OUT_V2);
-            std::memcpy(st.last_readout.y_horizon2, y_h2, sizeof(float) * D_OUT_V2);
-            st.last_readout.p_mode1 = p_mode1;
-            st.last_readout.prob_env = prob_env;
-            st.last_readout.confidence = confidence;
-            st.last_readout.uncertainty = uncertainty;
-            st.last_readout.priority = prio;
-        }
-
         // Write leak-free outputs (NEVER reads or mutates query_act.y_outcome!)
+        uint32_t completed_stage_out = STAGE_HIST_DONE;
         if (has_act) {
             ActivationPage& ap = st.act_pages[ah.page_idx];
             std::memcpy(ap.y_pred[ah.slot_idx], y_mode1, sizeof(float) * D_OUT_V2);
             ap.prob_env[ah.slot_idx] = prob_env;
             ap.uncertainty[ah.slot_idx] = uncertainty;
             ap.priority[ah.slot_idx] = prio;
+            ap.stage_completed_mask[ah.slot_idx] |= STAGE_HIST_DONE;
+            completed_stage_out = ap.stage_completed_mask[ah.slot_idx];
         }
         if (has_traj) {
             TrajectoryPage& tp = st.traj_pages[th.page_idx];
@@ -2075,13 +2651,78 @@ private:
                 }
             }
         }
+
+        // Commit final prediction into matching PendingPrediction
         for (auto& pp : st.pending_preds) {
             if (pp.valid && !pp.consumed && pp.pred_act_id == item.act_logical_id && item.act_logical_id != 0) {
-                std::memcpy(pp.y_pred, y_mode1, sizeof(float) * D_OUT_V2);
-                pp.prob_env = prob_env;
-                pp.uncertainty = uncertainty;
-                if (has_node) pp.target_node_id = st.node_pages[nh.page_idx].logical_id[nh.slot_idx];
-                break;
+                if (item.event_correlation_id == 0 || pp.event_correlation_id == item.event_correlation_id) {
+                    std::memcpy(pp.y_pred, y_mode1, sizeof(float) * D_OUT_V2);
+                    pp.prob_env = prob_env;
+                    pp.uncertainty = uncertainty;
+                    pp.pred_committed = 1;
+                    if (has_node) pp.target_node_id = st.node_pages[nh.page_idx].logical_id[nh.slot_idx];
+                    break;
+                }
+            }
+        }
+
+        // Transaction-scoped readout publication: update ONLY matching (event_correlation_id, act_logical_id)!
+        if (item.event_correlation_id != 0 && item.act_logical_id != 0) {
+            for (uint32_t i = 0; i < READOUT_TABLE_CAP; ++i) {
+                BimodalReadout& ro = st.readouts[i];
+                if (ro.status != READOUT_EMPTY &&
+                    ro.event_correlation_id == item.event_correlation_id &&
+                    ro.act_logical_id == item.act_logical_id) {
+                    ro.traj_logical_id = item.traj_logical_id;
+                    ro.completed_stage = completed_stage_out | STAGE_HIST_DONE;
+                    ro.status = READOUT_READY;
+                    ro.has_horizon2 = has_horizon2;
+                    std::memcpy(ro.y_mode1, y_mode1, sizeof(float) * D_OUT_V2);
+                    std::memcpy(ro.y_mode2, y_mode2, sizeof(float) * D_OUT_V2);
+                    std::memcpy(ro.y_horizon2, y_h2, sizeof(float) * D_OUT_V2);
+                    ro.p_mode1 = p_mode1;
+                    ro.prob_env = prob_env;
+                    ro.confidence = confidence;
+                    ro.uncertainty = uncertainty;
+                    ro.priority = prio;
+                    st.last_readout = ro; // Diagnostic mirror only
+                    break;
+                }
+            }
+        }
+
+        // Enqueue dependent OP_FRONTIER_PROPAGATE (stage_phase=2, dep_stage_required=STAGE_HIST_DONE)
+        if (has_traj && item.act_logical_id != 0) {
+            bool prop_queued = false;
+            for (const auto& qit : st.frontier) {
+                if (qit.op_type == OP_FRONTIER_PROPAGATE &&
+                    qit.act_logical_id == item.act_logical_id &&
+                    qit.traj_logical_id == item.traj_logical_id) {
+                    prop_queued = true;
+                    break;
+                }
+            }
+            if (!prop_queued) {
+                WorkItem w_prop{};
+                w_prop.op_type = OP_FRONTIER_PROPAGATE;
+                w_prop.dim_group_id = item.dim_group_id;
+                w_prop.segment_id = item.segment_id;
+                w_prop.region_id = reg_id;
+                w_prop.traj_logical_id = item.traj_logical_id;
+                w_prop.act_logical_id = item.act_logical_id;
+                w_prop.node_logical_id = has_node ? st.node_pages[nh.page_idx].logical_id[nh.slot_idx] : item.node_logical_id;
+                w_prop.dep_act_id = item.act_logical_id;
+                w_prop.dep_stage_required = STAGE_HIST_DONE;
+                w_prop.expected_traj_gen = st.traj_pages[th.page_idx].generation[th.slot_idx];
+                w_prop.stage_phase = 2;
+                w_prop.event_correlation_id = item.event_correlation_id;
+                w_prop.ready_time = st.native_time;
+                w_prop.expire_time = st.native_time + 25.0;
+                w_prop.priority = sc_clampf(prio, 0.1f, 0.95f);
+                w_prop.prob_env = prob_env;
+                w_prop.is_rare_protected = item.is_rare_protected;
+                w_prop.horizon_step = item.horizon_step;
+                detail::enqueue_work_item(st, w_prop);
             }
         }
     }
@@ -2096,6 +2737,14 @@ private:
         const uint32_t ts = th.slot_idx;
 
         if (item.expected_traj_gen != 0 && tp.generation[ts] != item.expected_traj_gen) return;
+
+        // Mark STAGE_PROP_DONE on the source activation being propagated
+        if (item.act_logical_id != 0) {
+            Handle64 cur_ah{};
+            if (st.resolve_act_handle(item.act_logical_id, cur_ah)) {
+                st.act_pages[cur_ah.page_idx].stage_completed_mask[cur_ah.slot_idx] |= STAGE_PROP_DONE;
+            }
+        }
 
         if (tp.status[ts] == static_cast<uint8_t>(TrajectoryStatusV2::INTERRUPTED)) {
             tp.status[ts] = static_cast<uint8_t>(TrajectoryStatusV2::ACTIVE);
@@ -2226,6 +2875,7 @@ private:
 
         ap.logical_id[asidx] = new_act_id;
         ap.generation[asidx] = std::max(1u, ap.generation[asidx] + 1u);
+        ap.stage_completed_mask[asidx] = STAGE_INGESTED;
         ap.traj_logical_id[asidx] = tp.logical_id[ts];
         ap.parent_act_id[asidx] = prev_head_id;
         ap.alt_parent_act_id[asidx] = 0;
@@ -2293,6 +2943,8 @@ private:
         w_geom.traj_logical_id = tp.logical_id[ts];
         w_geom.act_logical_id = new_act_id;
         w_geom.node_logical_id = matched_node_id;
+        w_geom.dep_act_id = new_act_id;
+        w_geom.dep_stage_required = STAGE_INGESTED;
         w_geom.expected_traj_gen = tp.generation[ts];
         w_geom.stage_phase = 0;
         w_geom.ready_time = st.native_time;
@@ -2313,8 +2965,9 @@ private:
             next_it.act_logical_id = new_act_id;
             next_it.node_logical_id = matched_node_id;
             next_it.dep_act_id = new_act_id;
+            next_it.dep_stage_required = STAGE_HIST_DONE;
             next_it.expected_traj_gen = tp.generation[ts];
-            next_it.stage_phase = 1;
+            next_it.stage_phase = 2;
             next_it.ready_time = tp.next_ready_time[ts];
             next_it.expire_time = tp.next_ready_time[ts] + 30.0;
             next_it.priority = tp.priority[ts] * 0.95f;
@@ -2769,7 +3422,7 @@ private:
 
         Handle64 ah{};
         if (!st.resolve_act_handle(item.act_logical_id, ah)) return;
-        const ActivationPage& ap = st.act_pages[ah.page_idx];
+        ActivationPage& ap = st.act_pages[ah.page_idx];
         const uint32_t as = ah.slot_idx;
 
         // Evidence-bound safeguard: NEVER train IMAGINED_FUTURE or WEAK_SPECULATIVE as truth!
@@ -2779,24 +3432,14 @@ private:
             return;
         }
 
-        // Strict canonical PendingPrediction match (one-shot consumed = 1)
-        const uint64_t corr_id = (item.flags & WFLAG_PENDING_PRED_BOUND) ? item.dep_act_id : 0ULL;
+        // Consequence-to-learning handoff: match grounded PendingPrediction awaiting plasticity
+        // (pp.consumed was already set to 1 at grounding; match pp.learning_pending != 0!)
         PendingPrediction* matched_pp = nullptr;
         for (auto& pp : st.pending_preds) {
-            if (!sc_canon_pending_pred_matches(pp, corr_id, ap.traj_logical_id[as], st.native_time)) {
-                continue;
-            }
-            if (pp.pred_act_id == ap.logical_id[as] ||
-                (corr_id != 0 && pp.event_correlation_id == corr_id)) {
-                matched_pp = &pp;
-                break;
-            }
-        }
-        if (matched_pp == nullptr) {
-            for (auto& pp : st.pending_preds) {
-                if (sc_canon_pending_pred_matches(pp, corr_id, ap.traj_logical_id[as], st.native_time) &&
-                    pp.traj_id == ap.traj_logical_id[as] &&
-                    pp.target_node_id == ap.orig_node_logical_id[as]) {
+            if (pp.valid != 0 &&
+                pp.learning_pending != 0 &&
+                pp.pred_act_id == ap.logical_id[as]) {
+                if (item.event_correlation_id == 0 || pp.event_correlation_id == item.event_correlation_id) {
                     matched_pp = &pp;
                     break;
                 }
@@ -2811,7 +3454,7 @@ private:
             err_sq += err[o] * err[o];
         }
         const float err_norm = std::sqrt(err_sq / static_cast<float>(D_OUT_V2));
-        matched_pp->consumed = 1;
+        matched_pp->learning_pending = 0;
         matched_pp->valid = 0;
         st.stats.pending_preds_bound++;
         st.err_stats.update(err_norm);
@@ -2880,6 +3523,7 @@ private:
             }
         }
         st.delta_records.push_back(dr);
+        ap.stage_completed_mask[as] |= STAGE_PLASTICITY_DONE;
 
         // Track bimodal error consistency & alternative mode on node
         const float err_cos = detail::cosine_arr<D_OUT_V2>(err, np.mean_err_vec[ns]);

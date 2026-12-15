@@ -153,7 +153,7 @@ struct MorphoWorldDriverV2 {
     static constexpr int64_t CYCLE_LEN = 1000;
 
     MorphoWorld world;
-    Rng sched_rng;
+    so19::Rng sched_rng;
     int64_t cycle_idx = 0;
     int64_t cycle_tick = 0;
     std::array<WorldStep, 3> traj_buf{};
@@ -163,7 +163,7 @@ struct MorphoWorldDriverV2 {
 
     void init(uint64_t seed) {
         world = MorphoWorld(seed);
-        sched_rng = Rng(seed + 10000ULL);
+        sched_rng = so19::Rng(seed + 10000ULL);
         cycle_idx = 0;
         cycle_tick = 0;
         traj_buf = {};
@@ -947,7 +947,7 @@ struct ContinuumV2Runtime {
 
         exper_events++;
 
-        // Review 3 P0 #4 — Staged Prediction Publication Order:
+        // Review 3 P0 #4 / Review 4 Blocker #3 — Staged Prediction Publication Order:
         //   1) Call predict_for_sensory_event() FIRST (runs geometric + historical attention
         //      operators to completion BEFORE publishing AgentPrediction and BEFORE revealing y_obs!)
         uint64_t event_corr_id = engine.mutable_state().allocate_host_logical_id();
@@ -956,6 +956,7 @@ struct ContinuumV2Runtime {
         pred.p_mode1 = 0.5f;
         pred.uncertainty = 0.5f;
         pred.priority = 0.25f;
+        bool pred_ready = false;
 
         const uint64_t act_id = engine.predict_for_sensory_event(
             ws.input.x_obs,
@@ -963,11 +964,16 @@ struct ContinuumV2Runtime {
             has_ctx,
             event_corr_id,
             pred,
-            ev_time);
+            ev_time,
+            0ULL,
+            &pred_ready);
         (void)act_id;
+        if (!pred_ready) {
+            pred_ready = engine.resume_pending_prediction(event_corr_id, pred, 4u);
+        }
 
-        //   2) Record published prediction BEFORE revealing y_obs
-        if (ws.truth.kind != TrialKind::NOISE_DISTRACTOR) {
+        //   2) Record published prediction BEFORE revealing y_obs (ONLY when READOUT_READY!)
+        if (pred_ready && ws.truth.kind != TrialKind::NOISE_DISTRACTOR) {
             double step_cos = static_cast<double>(bimodal_best_cos(pred, ws.truth));
             primary_metric_ema = (metric_ema_samples == 0)
                 ? step_cos

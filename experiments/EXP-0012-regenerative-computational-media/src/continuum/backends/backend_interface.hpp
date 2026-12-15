@@ -342,9 +342,37 @@ struct SensoryIngressPacket {
     float    y_obs[D_OUT_V2]{};
 };
 
-// Transient bimodal readout cache for prediction-before-publication
-struct BimodalReadout {
+// Transaction-scoped readout status (Review 4 Blocker #3)
+enum ReadoutStatusV2 : uint8_t {
+    READOUT_EMPTY   = 0,
+    READOUT_PENDING = 1,
+    READOUT_READY   = 2
+};
+
+static constexpr uint32_t READOUT_TABLE_CAP = 64u;
+
+// Compact POD return value from bounded host -> device ingress/grounding
+struct IngressResult {
     uint64_t act_logical_id = 0;
+    uint64_t traj_logical_id = 0;
+    uint64_t node_logical_id = 0;
+    uint64_t bound_pred_act_id = 0;
+    uint8_t  accepted = 0;                // 1 = ingress or grounding accepted, 0 = rejected/unmatched
+    uint8_t  created_traj = 0;
+    uint8_t  pending_pred_registered = 0;
+    uint8_t  pad = 0;
+};
+
+// Transaction-scoped bimodal readout keyed by (event_correlation_id, act_logical_id)
+struct BimodalReadout {
+    uint64_t event_correlation_id = 0;
+    uint64_t act_logical_id = 0;
+    uint64_t traj_logical_id = 0;
+    uint32_t completed_stage = 0;         // StageMaskV2 completed on this transaction
+    uint8_t  status = READOUT_EMPTY;      // ReadoutStatusV2
+    uint8_t  has_horizon2 = 0;            // 1 ONLY when genuine 2-step horizon computed (NEVER duplicated!)
+    uint8_t  grounding_accepted = 0;
+    uint8_t  pad_r = 0;
     float    y_mode1[D_OUT_V2]{};
     float    y_mode2[D_OUT_V2]{};
     float    y_horizon2[D_OUT_V2]{};
@@ -409,7 +437,8 @@ struct ContinuumV2State {
     Rng                rng{230001ULL};
     RunningScalarStats mag_stats{};
     RunningScalarStats err_stats{};
-    BimodalReadout     last_readout{};
+    BimodalReadout     readouts[READOUT_TABLE_CAP]{}; // Transaction-scoped readout table (keyed by event_correlation_id)
+    BimodalReadout     last_readout{};                // Diagnostic mirror only (NEVER used as publication gate)
 
     // Active runtime counts (bounded by MAX_REGIONS_V2 / MAX_SEGMENTS_V2)
     uint32_t active_region_count = 4;
@@ -522,8 +551,11 @@ public:
     // Return earliest future ready_time / delivery_time from authoritative frontier (device or host)
     virtual bool query_next_ready_time(double& out_next_time) const = 0;
 
-    // Bounded incremental sensory ingress to device (ZERO full-state H2D overwrite)
-    virtual void ingest_event_to_device(const SensoryIngressPacket& pkt, const WorkItem* new_items, uint32_t new_count) = 0;
+    // Bounded incremental sensory ingress / grounding to device (ZERO full-state H2D overwrite)
+    virtual IngressResult ingest_event_to_device(const SensoryIngressPacket& pkt, const WorkItem* new_items, uint32_t new_count) = 0;
+
+    // Query transaction-scoped prediction readout keyed by event_correlation_id (NO full D2H sync)
+    virtual bool query_prediction_readout(uint64_t event_correlation_id, BimodalReadout& out_readout) const = 0;
 
     // Commit accumulated NodeDeltaRecords (sorted canonically if deterministic_reduction=1)
     virtual void commit_deltas() = 0;

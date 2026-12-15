@@ -67,7 +67,7 @@ static_assert(sizeof(so19::continuum::v2::IdMapEntry) == 24, "IdMapEntry ABI mis
 static_assert(sizeof(so19::continuum::v2::DimGroupPage) == 12304, "DimGroupPage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::NodeRefSlot) == 32, "NodeRefSlot ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::NodePage) == 162312, "NodePage ABI mismatch with MSL");
-static_assert(sizeof(so19::continuum::v2::ActivationPage) == 167696, "ActivationPage ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::ActivationPage) == 168720, "ActivationPage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::ColdSummaryPage) == 50440, "ColdSummaryPage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::TrajectoryPage) == 27208, "TrajectoryPage ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::EdgePage) == 30216, "EdgePage ABI mismatch with MSL");
@@ -77,29 +77,42 @@ static_assert(sizeof(so19::continuum::v2::PhysicalSegmentV2) == 224, "PhysicalSe
 static_assert(sizeof(so19::continuum::v2::SegmentMessageV2) == 184, "SegmentMessageV2 ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::SlowManifoldV2) == 15184, "SlowManifoldV2 ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::ContinuumConfigV2) == 72, "ContinuumConfigV2 ABI mismatch with MSL");
-static_assert(sizeof(so19::continuum::v2::WorkItem) == 88, "WorkItem ABI mismatch with MSL");
-static_assert(sizeof(so19::continuum::v2::WorkBatchHeader) == 24, "WorkBatchHeader ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::WorkItem) == 104, "WorkItem ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::WorkBatchHeader) == 32, "WorkBatchHeader ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::MorphoProposal) == 320, "MorphoProposal ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::NodeDeltaRecord) == 160, "NodeDeltaRecord ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::AccountingStats) == 240, "AccountingStats ABI mismatch with MSL");
 static_assert(sizeof(so19::continuum::v2::MetalSensoryEventPacket) == 336, "MetalSensoryEventPacket ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::IngressResult) == 40, "IngressResult ABI mismatch with MSL");
+static_assert(sizeof(so19::continuum::v2::BimodalReadout) == 248, "BimodalReadout ABI mismatch with MSL");
 
 static_assert(offsetof(so19::continuum::v2::ActivationPage, logical_id) == 16, "ActivationPage pad0 mismatch");
+static_assert(offsetof(so19::continuum::v2::ActivationPage, stage_completed_mask) == 3088, "ActivationPage stage_completed_mask offset mismatch");
+static_assert(offsetof(so19::continuum::v2::PendingPrediction, pred_committed) == 4, "PendingPrediction pred_committed offset mismatch");
+static_assert(offsetof(so19::continuum::v2::PendingPrediction, learning_pending) == 5, "PendingPrediction learning_pending offset mismatch");
 static_assert(offsetof(so19::continuum::v2::PendingPrediction, event_correlation_id) == 8, "PendingPrediction pad0 mismatch");
 static_assert(offsetof(so19::continuum::v2::WorkItem, traj_logical_id) == 16, "WorkItem pad0 mismatch");
 static_assert(offsetof(so19::continuum::v2::WorkItem, dep_act_id) == 40, "WorkItem dep_act_id offset mismatch");
-static_assert(offsetof(so19::continuum::v2::WorkItem, ready_time) == 56, "WorkItem ready_time offset mismatch");
+static_assert(offsetof(so19::continuum::v2::WorkItem, dep_stage_required) == 48, "WorkItem dep_stage_required offset mismatch");
+static_assert(offsetof(so19::continuum::v2::WorkItem, event_correlation_id) == 64, "WorkItem event_correlation_id offset mismatch");
+static_assert(offsetof(so19::continuum::v2::WorkItem, ready_time) == 72, "WorkItem ready_time offset mismatch");
+static_assert(offsetof(so19::continuum::v2::WorkBatchHeader, stage_phase) == 4, "WorkBatchHeader stage_phase offset mismatch");
+static_assert(offsetof(so19::continuum::v2::WorkBatchHeader, batch_native_time) == 24, "WorkBatchHeader batch_native_time offset mismatch");
+static_assert(offsetof(so19::continuum::v2::BimodalReadout, y_mode1) == 32, "BimodalReadout y_mode1 offset mismatch");
+static_assert(offsetof(so19::continuum::v2::BimodalReadout, y_horizon2) == 160, "BimodalReadout y_horizon2 offset mismatch");
 static_assert(offsetof(so19::continuum::v2::MorphoProposal, primary_node_id) == 16, "MorphoProposal pad0 mismatch");
 static_assert(offsetof(so19::continuum::v2::RegionV2, freeze_mask) == 64, "RegionV2 pad0 mismatch");
 static_assert(offsetof(so19::continuum::v2::SegmentMessageV2, src_act_id) == 16, "SegmentMessageV2 pad mismatch");
 static_assert(offsetof(so19::continuum::v2::ContinuumConfigV2, deterministic_reduction) == 68, "ContinuumConfigV2 offset mismatch");
 
+#if defined(__APPLE__) && defined(SC_ENABLE_METAL)
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#endif
+
 namespace so19::continuum::v2 {
 
 #if defined(__APPLE__) && defined(SC_ENABLE_METAL)
-
-#import <Foundation/Foundation.h>
-#import <Metal/Metal.h>
 
 #if __has_feature(objc_arc)
 #define SC_MTL_RETAIN(x)  (x)
@@ -113,7 +126,8 @@ namespace {
 
 constexpr uint32_t kMaxToKResolve = 6u;
 constexpr uint32_t kMaxBatchDimGroups = 8u;
-constexpr uint32_t kMaxBatchSlots = OP_COUNT * kMaxBatchDimGroups;
+constexpr uint32_t kMaxStagePhases = 4u;
+constexpr uint32_t kMaxBatchSlots = kMaxStagePhases * OP_COUNT * kMaxBatchDimGroups;
 
 struct MetalDispatchParamsHost {
     WorkBatchHeader batch_header{};
@@ -226,8 +240,10 @@ inline bool work_item_equal(const so19::continuum::v2::WorkItem& a,
            a.act_logical_id == b.act_logical_id &&
            a.node_logical_id == b.node_logical_id &&
            a.dep_act_id == b.dep_act_id &&
+           a.dep_stage_required == b.dep_stage_required &&
            a.expected_traj_gen == b.expected_traj_gen &&
            a.stage_phase == b.stage_phase &&
+           a.event_correlation_id == b.event_correlation_id &&
            a.ready_time == b.ready_time &&
            a.expire_time == b.expire_time &&
            a.priority == b.priority &&
@@ -298,6 +314,8 @@ struct MetalContinuumBackend::Impl {
     id<MTLBuffer> indirect_args_buf = nil;
     id<MTLBuffer> pending_preds_buf = nil;
     id<MTLBuffer> slow_manifold_buf = nil;
+    id<MTLBuffer> readouts_buf = nil;
+    id<MTLBuffer> ingress_result_buf = nil;
     id<MTLBuffer> staging_buf = nil;
     size_t        staging_cap_bytes = 0;
 
@@ -436,6 +454,8 @@ struct MetalContinuumBackend::Impl {
         [enc setBuffer:cold_pages_buf      offset:0 atIndex:22];
         [enc setBuffer:pending_preds_buf   offset:0 atIndex:23];
         [enc setBuffer:slow_manifold_buf   offset:0 atIndex:24];
+        [enc setBuffer:readouts_buf        offset:0 atIndex:26];
+        [enc setBuffer:ingress_result_buf  offset:0 atIndex:27];
     }
 
     void accumulate_rt_stats(const MetalRuntimeStateHost& rt,
@@ -537,6 +557,8 @@ struct MetalContinuumBackend::Impl {
         SC_MTL_RELEASE(indirect_args_buf);
         SC_MTL_RELEASE(pending_preds_buf);
         SC_MTL_RELEASE(slow_manifold_buf);
+        SC_MTL_RELEASE(readouts_buf);
+        SC_MTL_RELEASE(ingress_result_buf);
         SC_MTL_RELEASE(staging_buf);
         SC_MTL_RELEASE(node_pages_buf);
         SC_MTL_RELEASE(act_pages_buf);
@@ -685,8 +707,10 @@ void MetalContinuumBackend::initialize(const ResourceBudget& budget, const Conti
         impl_->max_node_deltas   = std::max(budget_.max_frontier_items * 2u, 1024u);
         impl_->deltas_buf        = impl_->alloc_buf(sizeof(NodeDeltaRecord) * impl_->max_node_deltas, shared_opts);
         impl_->indirect_args_buf = impl_->alloc_buf(sizeof(MTLDispatchThreadgroupsIndirectArguments) * kMaxBatchSlots, shared_opts);
-        impl_->pending_preds_buf = impl_->alloc_buf(sizeof(PendingPrediction) * std::max(budget_.max_pending_preds, 64u), shared_opts);
-        impl_->slow_manifold_buf = impl_->alloc_buf(sizeof(SlowManifoldV2), shared_opts);
+        impl_->pending_preds_buf  = impl_->alloc_buf(sizeof(PendingPrediction) * std::max(budget_.max_pending_preds, 64u), shared_opts);
+        impl_->slow_manifold_buf  = impl_->alloc_buf(sizeof(SlowManifoldV2), shared_opts);
+        impl_->readouts_buf       = impl_->alloc_buf(sizeof(BimodalReadout) * READOUT_TABLE_CAP, shared_opts);
+        impl_->ingress_result_buf = impl_->alloc_buf(sizeof(IngressResult), shared_opts);
 
         impl_->node_pages_buf      = impl_->alloc_buf(sizeof(NodePage) * std::max(budget_.max_node_pages, 1u), hot_opts);
         impl_->act_pages_buf       = impl_->alloc_buf(sizeof(ActivationPage) * std::max(budget_.max_act_pages, 1u), hot_opts);
@@ -829,6 +853,8 @@ uint64_t MetalContinuumBackend::upload_full_state(const ContinuumArenaBindings& 
         impl_->live_params.law_version = bound_state_->law_version;
         next_device_logical_id_ = (std::max(bound_state_->next_device_logical_id, next_device_logical_id_) | 1ULL);
         bound_state_->next_device_logical_id = next_device_logical_id_;
+        std::memcpy([impl_->readouts_buf contents], bound_state_->readouts, sizeof(BimodalReadout) * READOUT_TABLE_CAP);
+        bytes += sizeof(BimodalReadout) * READOUT_TABLE_CAP;
     } else {
         next_device_logical_id_ |= 1ULL;
     }
@@ -956,18 +982,19 @@ void MetalContinuumBackend::encode_native_step_sequence(
     const uint64_t now_bits = double_to_bits(native_time);
     const uint32_t max_dg = impl_->live_params.max_dim_groups;
 
-    auto dispatch_op = [&](OpTypeV2 op, id<MTLComputePipelineState> pso) {
+    auto dispatch_op_phase = [&](OpTypeV2 op, id<MTLComputePipelineState> pso, uint32_t ph) {
         const uint32_t simd_w = std::max<uint32_t>(static_cast<uint32_t>(pso.threadExecutionWidth), 1u);
         const uint32_t tg_threads = std::min<uint32_t>(256u, caps_.max_threads_per_threadgroup);
         const uint32_t aligned_tg = std::max(simd_w, (tg_threads / simd_w) * simd_w);
 
         [enc setComputePipelineState:pso];
         for (uint32_t dg = 0; dg < max_dg; ++dg) {
-            const uint32_t slot = static_cast<uint32_t>(op) * max_dg + dg;
+            const uint32_t slot = (ph * OP_COUNT + static_cast<uint32_t>(op)) * max_dg + dg;
             MetalDispatchParamsHost p = impl_->live_params;
             p.now_time_bits = now_bits;
             p.batch_header.op_type = op;
             p.batch_header.dim_group_id = static_cast<uint16_t>(dg);
+            p.batch_header.stage_phase = ph;
             p.batch_header.item_count = INVALID_U32;
             p.batch_header.batch_native_time = native_time;
 
@@ -980,17 +1007,19 @@ void MetalContinuumBackend::encode_native_step_sequence(
         [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
     };
 
-    // Single-command-buffer multi-step chain with device-side buffer barriers (zero host sync!)
-    dispatch_op(OP_SEGMENT_MSG_DELIVER,   impl_->pso_seg_deliver);
-    dispatch_op(OP_GEOM_PREDICT_RESOLVE,  impl_->pso_geom_predict);
-    dispatch_op(OP_HIST_ATTN_DEREF,       impl_->pso_hist_attn);
-    dispatch_op(OP_FRONTIER_PROPAGATE,    impl_->pso_frontier_prop);
-    dispatch_op(OP_WEAK_FORK_EVAL,        impl_->pso_weak_fork);
-    if (include_retro_pass) {
-        dispatch_op(OP_RETRO_CAUSAL_TRAVERSE, impl_->pso_retro_causal);
-    }
-    if (include_plasticity_pass) {
-        dispatch_op(OP_PLASTICITY_GEOM_UPD, impl_->pso_plasticity);
+    // Single-command-buffer multi-step chain strictly ordered by stage_phase (0..3) with buffer barriers
+    for (uint32_t ph = 0u; ph < kMaxStagePhases; ++ph) {
+        dispatch_op_phase(OP_SEGMENT_MSG_DELIVER,   impl_->pso_seg_deliver,   ph);
+        dispatch_op_phase(OP_GEOM_PREDICT_RESOLVE,  impl_->pso_geom_predict,  ph);
+        dispatch_op_phase(OP_HIST_ATTN_DEREF,       impl_->pso_hist_attn,     ph);
+        dispatch_op_phase(OP_FRONTIER_PROPAGATE,    impl_->pso_frontier_prop, ph);
+        dispatch_op_phase(OP_WEAK_FORK_EVAL,        impl_->pso_weak_fork,     ph);
+        if (include_retro_pass) {
+            dispatch_op_phase(OP_RETRO_CAUSAL_TRAVERSE, impl_->pso_retro_causal, ph);
+        }
+        if (include_plasticity_pass) {
+            dispatch_op_phase(OP_PLASTICITY_GEOM_UPD, impl_->pso_plasticity, ph);
+        }
     }
 }
 
@@ -1019,20 +1048,23 @@ void MetalContinuumBackend::encode_quiet_consolidation_pass(double native_time) 
     const uint32_t aligned_tg = std::max(simd_w, (tg_threads / simd_w) * simd_w);
 
     [enc setComputePipelineState:impl_->pso_plasticity];
-    for (uint32_t dg = 0; dg < impl_->live_params.max_dim_groups; ++dg) {
-        const uint32_t slot = static_cast<uint32_t>(OP_QUIET_CONSOLIDATE) * impl_->live_params.max_dim_groups + dg;
-        MetalDispatchParamsHost p = impl_->live_params;
-        p.now_time_bits = double_to_bits(native_time);
-        p.batch_header.op_type = OP_QUIET_CONSOLIDATE;
-        p.batch_header.dim_group_id = static_cast<uint16_t>(dg);
-        p.batch_header.item_count = INVALID_U32;
-        p.batch_header.batch_native_time = native_time;
+    for (uint32_t ph = 0u; ph < kMaxStagePhases; ++ph) {
+        for (uint32_t dg = 0; dg < impl_->live_params.max_dim_groups; ++dg) {
+            const uint32_t slot = (ph * OP_COUNT + static_cast<uint32_t>(OP_QUIET_CONSOLIDATE)) * impl_->live_params.max_dim_groups + dg;
+            MetalDispatchParamsHost p = impl_->live_params;
+            p.now_time_bits = double_to_bits(native_time);
+            p.batch_header.op_type = OP_QUIET_CONSOLIDATE;
+            p.batch_header.dim_group_id = static_cast<uint16_t>(dg);
+            p.batch_header.stage_phase = ph;
+            p.batch_header.item_count = INVALID_U32;
+            p.batch_header.batch_native_time = native_time;
 
-        [enc setBytes:&p length:sizeof(p) atIndex:0];
-        [enc dispatchThreadgroupsWithIndirectBuffer:impl_->indirect_args_buf
-                               indirectBufferOffset:slot * sizeof(MTLDispatchThreadgroupsIndirectArguments)
-                              threadsPerThreadgroup:MTLSizeMake(aligned_tg, 1, 1)];
-        impl_->encoded_batches_in_cmd += 1;
+            [enc setBytes:&p length:sizeof(p) atIndex:0];
+            [enc dispatchThreadgroupsWithIndirectBuffer:impl_->indirect_args_buf
+                                   indirectBufferOffset:slot * sizeof(MTLDispatchThreadgroupsIndirectArguments)
+                                  threadsPerThreadgroup:MTLSizeMake(aligned_tg, 1, 1)];
+            impl_->encoded_batches_in_cmd += 1;
+        }
     }
     [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
 }
@@ -1165,7 +1197,7 @@ bool MetalContinuumBackend::query_next_ready_time(double& out_next_time) const {
     return found;
 }
 
-void MetalContinuumBackend::ingest_event_to_device(
+IngressResult MetalContinuumBackend::ingest_event_to_device(
     const SensoryIngressPacket& pkt,
     const WorkItem* new_items,
     uint32_t new_count)
@@ -1193,22 +1225,54 @@ void MetalContinuumBackend::ingest_event_to_device(
     std::memcpy(mpkt.y_obs, pkt.y_obs, sizeof(float) * D_OUT_V2);
 
     if (pkt.has_input != 0u) {
-        float nsq = 0.0f;
-        for (uint32_t d = 0u; d < DIM_TILE; ++d) {
-            const float x1 = pkt.x_obs[d % D_OBS_V2];
-            const float x2 = pkt.x_obs[(d + 11u) % D_OBS_V2];
-            const float c1 = (pkt.has_ctx != 0u) ? pkt.c_obs[d % D_CTX_V2] : 0.0f;
-            const float v = 0.65f * x1 + 0.25f * x2 + 0.20f * c1;
-            mpkt.z_geom[d] = v;
-            nsq += v * v;
-        }
-        if (nsq > 1e-10f) {
-            const float inv = 1.0f / std::sqrt(nsq);
-            for (uint32_t d = 0u; d < DIM_TILE; ++d) mpkt.z_geom[d] *= inv;
-        }
+        sc_canon_project_obs_to_z(pkt.x_obs, pkt.c_obs, pkt.has_ctx, mpkt.z_geom);
+    }
+
+    const bool run_sensory_kernel = (pkt.has_input != 0u || pkt.has_consequence != 0u);
+    IngressResult res{};
+    if (run_sensory_kernel && impl_ && impl_->ingress_result_buf != nil) {
+        std::memset([impl_->ingress_result_buf contents], 0, sizeof(IngressResult));
     }
 
     (void)ingest_event_to_device(mpkt, new_items, new_count);
+
+    if (run_sensory_kernel && impl_ && impl_->ingress_result_buf != nil) {
+        std::memcpy(&res, [impl_->ingress_result_buf contents], sizeof(IngressResult));
+        device_stats_.device_to_host_bytes += sizeof(IngressResult);
+        if (bound_state_) {
+            bound_state_->stats.device_to_host_bytes += sizeof(IngressResult);
+        }
+    } else if (!run_sensory_kernel && new_count > 0u) {
+        res.accepted = 1u;
+    }
+    return res;
+}
+
+bool MetalContinuumBackend::query_prediction_readout(
+    uint64_t event_correlation_id,
+    BimodalReadout& out_readout) const
+{
+    if (!initialized_ || event_correlation_id == 0ULL || !impl_ || impl_->readouts_buf == nil) {
+        return false;
+    }
+    if (impl_->active_cmd_buf != nil) {
+        const MetalStepResult res = flush_and_wait_const(/*readback_proposals_and_deltas=*/false, /*readback_full_stats=*/true);
+        if (bound_state_) {
+            bound_state_->stats.device_to_host_bytes += res.device_to_host_bytes_delta;
+        }
+    }
+    const BimodalReadout* tbl = static_cast<const BimodalReadout*>([impl_->readouts_buf contents]);
+    device_stats_.device_to_host_bytes += sizeof(BimodalReadout);
+    if (bound_state_) {
+        bound_state_->stats.device_to_host_bytes += sizeof(BimodalReadout);
+    }
+    for (uint32_t i = 0u; i < READOUT_TABLE_CAP; ++i) {
+        if (tbl[i].status != READOUT_EMPTY && tbl[i].event_correlation_id == event_correlation_id) {
+            out_readout = tbl[i];
+            return true;
+        }
+    }
+    return false;
 }
 
 uint64_t MetalContinuumBackend::ingest_event_to_device(
@@ -1406,7 +1470,9 @@ uint64_t MetalContinuumBackend::download_hot_pages(ContinuumArenaBindings& host_
             host_arena.pending_preds->resize(pp_cap);
             std::memcpy(host_arena.pending_preds->data(), [impl_->pending_preds_buf contents], pp_cap * sizeof(PendingPrediction));
             bytes += pp_cap * sizeof(PendingPrediction);
-            while (!host_arena.pending_preds->empty() && host_arena.pending_preds->back().valid == 0u) {
+            while (!host_arena.pending_preds->empty() &&
+                   host_arena.pending_preds->back().valid == 0u &&
+                   host_arena.pending_preds->back().learning_pending == 0u) {
                 host_arena.pending_preds->pop_back();
             }
         }
@@ -1502,10 +1568,11 @@ void MetalContinuumBackend::sync_device_to_host() {
 
     ContinuumArenaBindings b = ContinuumArenaBindings::from_state(*bound_state_);
     const uint64_t bytes = download_hot_pages(b);
+    std::memcpy(bound_state_->readouts, [impl_->readouts_buf contents], sizeof(BimodalReadout) * READOUT_TABLE_CAP);
     drain_next_frontier_items(bound_state_->frontier);
     synced_frontier_snapshot_ = bound_state_->frontier;
     frontier_dirty_host_ = false;
-    bound_state_->stats.device_to_host_bytes += bytes + bound_state_->frontier.size() * sizeof(WorkItem);
+    bound_state_->stats.device_to_host_bytes += bytes + sizeof(BimodalReadout) * READOUT_TABLE_CAP + bound_state_->frontier.size() * sizeof(WorkItem);
 
     domain_ownership_.hot_pages = DomainOwner::HOST;
     domain_ownership_.frontier = DomainOwner::HOST;
@@ -1766,8 +1833,12 @@ bool MetalContinuumBackend::query_next_ready_time(double&) const {
     throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
 }
 
-void MetalContinuumBackend::ingest_event_to_device(
+IngressResult MetalContinuumBackend::ingest_event_to_device(
     const SensoryIngressPacket&, const WorkItem*, uint32_t) {
+    throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
+}
+
+bool MetalContinuumBackend::query_prediction_readout(uint64_t, BimodalReadout&) const {
     throw std::runtime_error("MetalContinuumBackend unavailable (no silent CPU fallback)");
 }
 
