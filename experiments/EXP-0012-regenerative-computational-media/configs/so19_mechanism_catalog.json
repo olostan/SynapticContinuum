@@ -76,6 +76,29 @@
       "status": "operational_verified",
       "source": "src/so19_vivarium_common.hpp + vivarium/{contract,commands,v2_commands,v2_ui,vivarium_v2_test}.go",
       "evidence": "12/12 Go tests PASS (incl. all 5 SO-18 tests); zero remove_all hazard; 0.0 byte-exact 2-hop/3-hop separate-OS-process parity across 4 substrates (mgpg, htlf, hybrid, continuum); x299->Lenobox 0.0 byte-exact cross-host restore; 10.56x–12.41x lossless gzip telemetry compression (32.7 MB total across 3 hosts at 1h vs SO-18 11.2 GB); strict role=reference 403 UI & CLI guard."
+    },
+    {
+      "id": "M07_CONTINUUM_CORE_V2",
+      "name": "ContinuumCore v2 Unified Paged Medium & Multi-Backend Substrate (SO19_CONTINUUM_V2)",
+      "status": "architectural_code_uncompiled_unexecuted",
+      "source": "src/continuum/{continuum_arena,continuum_math_common,continuum_v2_engine,continuum_v2_serialize}.hpp + src/continuum/backends/{backend_interface,backend_cpu,backend_cuda}.hpp + src/continuum/backends/backend_cuda.cu + src/continuum/backends/backend_metal.{hpp,metal,mm} + src/so19_vivarium_continuum_v2.cpp + src/continuum/Makefile",
+      "provenance": "PR #86 Review 1 (7724020289) & GPU Amendment (7724207281); ideas/geometric-trajectory-fields-and-weak-forks.md (Seeds A-D); CONTINUUM_ARCHITECTURE.md; SO19_DECISION_LOG.md D014-D015",
+      "primitives": [
+        "Runtime-extensible paged SoA arenas (NodePage, ActivationPage, TrajectoryPage, EdgePage, ColdSummaryPage, DimGroupPage) bounded by ResourceBudget rather than fixed compile-time arrays",
+        "Generation-safe Handle64 & device-readable O(1) open-addressing IdMapTable + immutable orig_node_logical_id/orig_geom_version separate from versioned NodeRemapRecord resolution",
+        "Seed A: Continuous latent geometry prediction z_next = F(...) (sc_predict_next_geometry) & soft top-k resolution (sc_geom_affinity) preserving unrepresented gaps (MORPHO_SPROUT_SHADOW)",
+        "Seed B: Independent RunnableFrontier WorkItems grouped into homogeneous (op_type, dim_group_id) WorkBatchHeaders with variable-depth adaptive horizons (sc_temporal_depth_weight) & protected rare-priority lane",
+        "Seed C: Cross-trajectory factor dereferencing (OP_HIST_ATTN_DEREF) with shared-ancestry multiplicity deduplication (sc_corr_aware_factor_weight = 1/sqrt(1 + shared_hits))",
+        "Seed D: Weak speculative forks (TrajectoryStatusV2::WEAK_SPECULATIVE) sharing immutable ancestry & unified with OP_RETRO_CAUSAL_TRAVERSE over directed EdgePages (A->B != B->A) and evidence-bound PendingPredictions",
+        "Three unified backends on backend_interface.hpp (IContinuumBackend, BackendPlacementTable, EquivalenceContract single_step_f32_tol=1e-4f, zero silent CPU fallback): CpuContinuumBackend, CudaContinuumBackend (sm_86 VRAM, DirtyPageTracker, PinnedStagingBuffers), MetalContinuumBackend (PRIVATE_HOT_WITH_SHARED_RING / UNIFIED_SHARED_ZERO_COPY, variable threads_per_simdgroup, enable_fast_math=false default)"
+      ],
+      "contracts": {
+        "checkpoint": "SC19V3 (substrate_id=106, schema_version=3) padding-free field-by-field binary + triple SHA-256 (core/morpho/envelope) + atomic tmp->fsync->rename + live ResourceBudget expansion & segment repartitioning (migrate_and_restore_v3)",
+        "equivalence": "EquivalenceContract single_step_f32_tol=1e-4f, multi_step_f32_tol=5e-3f, deterministic_reduction=1 canonical (node_logical_id, act_logical_id) delta commit",
+        "controls": ["set_law", "blend_law", "set_modulation", "set_tempo_vs_tau", "set_region_cadence", "set_history_influence", "set_branch_budget", "set_temporal_decay", "set_freeze_mask", "freeze_plasticity", "freeze_morphology", "attach_organ", "detach_organ", "inspect_summary", "checkpoint", "stop"]
+      },
+      "evidence": "UNCOMPILED / UNEXECUTED (code and documentation only per PR #86 authorization boundary). Zero compilation, test, kernel launch, parity, or speedup claims. Strictly separated from earlier verified 3d9436a / 4d74e5e evidence (Tracks 1-4, M01 ContinuumCore v1, and M05 HTLF GPU benchmarks).",
+      "failure_domains": "Uncompiled and unexecuted pending separate owner authorization; OrganPortV2 live external feeds and single-individual multi-GPU sharding explicitly deferred; requires Stages 0-4 verification in CONTINUUM_ARCHITECTURE.md prior to any scaling or cognitive claims."
     }
   ]
 }

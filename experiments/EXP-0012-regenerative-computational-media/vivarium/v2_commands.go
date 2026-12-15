@@ -17,17 +17,22 @@ import (
 )
 
 var validControlTypes = map[string]bool{
-	"set_law":           true,
-	"blend_law":         true,
-	"set_modulation":    true,
-	"set_tempo_vs_tau":  true,
-	"freeze_plasticity": true,
-	"freeze_morphology": true,
-	"attach_organ":      true,
-	"detach_organ":      true,
-	"inspect_summary":   true,
-	"checkpoint":        true,
-	"stop":              true,
+	"set_law":               true,
+	"blend_law":             true,
+	"set_modulation":        true,
+	"set_tempo_vs_tau":      true,
+	"set_region_cadence":    true,
+	"set_history_influence": true,
+	"set_branch_budget":     true,
+	"set_temporal_decay":    true,
+	"set_freeze_mask":       true,
+	"freeze_plasticity":     true,
+	"freeze_morphology":     true,
+	"attach_organ":          true,
+	"detach_organ":          true,
+	"inspect_summary":       true,
+	"checkpoint":            true,
+	"stop":                  true,
 }
 
 type RunningAggregate struct {
@@ -429,10 +434,13 @@ func collectInspectReport(root, indID string, tailN int) (InspectReport, error) 
 	if acks := readRecentAcks(indDir, 10); len(acks) > 0 {
 		rep.RecentAcks = acks
 	}
-	if snapBytes, err := os.ReadFile(filepath.Join(indDir, "continuum_snapshot.json")); err == nil {
-		trimmed := bytes.TrimSpace(snapBytes)
-		if len(trimmed) > 0 && json.Valid(trimmed) {
-			rep.ContinuumSnapshot = json.RawMessage(trimmed)
+	for _, snapName := range []string{"continuum_v2_snapshot.json", "continuum_snapshot.json"} {
+		if snapBytes, err := os.ReadFile(filepath.Join(indDir, snapName)); err == nil {
+			trimmed := bytes.TrimSpace(snapBytes)
+			if len(trimmed) > 0 && json.Valid(trimmed) {
+				rep.ContinuumSnapshot = json.RawMessage(trimmed)
+				break
+			}
 		}
 	}
 	return rep, nil
@@ -470,6 +478,7 @@ type continuumRegionView struct {
 	RegionID          int       `json:"region_id"`
 	LawMix            []float64 `json:"law_mix"`
 	Omega             float64   `json:"omega"`
+	OmegaPhase        *float64  `json:"omega_phase,omitempty"`
 	TauSens           float64   `json:"tau_sens"`
 	InvestigatorFixed bool      `json:"investigator_fixed"`
 	Mode              string    `json:"mode,omitempty"`
@@ -486,18 +495,52 @@ type continuumOrganView struct {
 	QuietTicks   uint64          `json:"quiet_ticks"`
 }
 
+type continuumAccountingView struct {
+	Splits               uint32 `json:"splits"`
+	Merges               uint32 `json:"merges"`
+	Prunes               uint32 `json:"prunes"`
+	DimExpansions        uint32 `json:"dim_expansions"`
+	RetrospectiveRev     uint64 `json:"retrospective_revisions"`
+	RetroRevisions       uint64 `json:"retro_revisions"`
+	AlternativeBranches  uint64 `json:"alternative_branches"`
+	RetroBranchesSpawned uint64 `json:"retro_branches_spawned"`
+	WeakForksSpawned     uint64 `json:"weak_forks_spawned"`
+	SegMessagesSent      uint64 `json:"seg_messages_sent"`
+	SegMsgsSent          uint64 `json:"seg_msgs_sent"`
+	SegMessagesDelivered uint64 `json:"seg_messages_delivered"`
+	SegMsgsDelivered     uint64 `json:"seg_msgs_delivered"`
+}
+
+type continuumCountsView struct {
+	ActiveNodes                 uint32  `json:"active_nodes"`
+	TentativeNodes              uint32  `json:"tentative_nodes"`
+	DormantNodes                uint32  `json:"dormant_nodes"`
+	TombstoneNodes              uint32  `json:"tombstone_nodes"`
+	ActiveTrajectories          uint64  `json:"active_trajectories"`
+	WeakSpeculativeTrajectories uint64  `json:"weak_speculative_trajectories"`
+	ConvergedTrajectories       uint64  `json:"converged_trajectories"`
+	ActiveEdges                 uint32  `json:"active_edges"`
+	GroundedActivations         uint64  `json:"grounded_activations"`
+	ImaginedActivations         uint64  `json:"imagined_activations"`
+	Remaps                      *int    `json:"remaps"`
+	PendingSegMessages          *uint32 `json:"pending_seg_messages"`
+}
+
 type continuumSnapshotView struct {
-	Metrics            *continuumMetricsView `json:"metrics"`
-	GlobalMod          json.RawMessage       `json:"global_mod"`
-	Regions            []continuumRegionView `json:"regions"`
-	Organs             []continuumOrganView  `json:"organs"`
-	Remaps             []json.RawMessage     `json:"remaps"`
-	RecentRemaps       []json.RawMessage     `json:"recent_remaps"`
-	RemapCount         *int                  `json:"remap_count"`
-	SegQCount          uint32                `json:"seg_q_count"`
-	SegQueueDepth      *uint32               `json:"seg_queue_depth"`
-	PendingSegMessages *uint32               `json:"pending_seg_messages"`
-	SegMessages        []json.RawMessage     `json:"seg_messages"`
+	Metrics            *continuumMetricsView    `json:"metrics"`
+	Accounting         *continuumAccountingView `json:"accounting"`
+	Stats              *continuumAccountingView `json:"stats"`
+	Counts             *continuumCountsView     `json:"counts"`
+	GlobalMod          json.RawMessage          `json:"global_mod"`
+	Regions            []continuumRegionView    `json:"regions"`
+	Organs             []continuumOrganView     `json:"organs"`
+	Remaps             []json.RawMessage        `json:"remaps"`
+	RecentRemaps       []json.RawMessage        `json:"recent_remaps"`
+	RemapCount         *int                     `json:"remap_count"`
+	SegQCount          uint32                   `json:"seg_q_count"`
+	SegQueueDepth      *uint32                  `json:"seg_queue_depth"`
+	PendingSegMessages *uint32                  `json:"pending_seg_messages"`
+	SegMessages        []json.RawMessage        `json:"seg_messages"`
 }
 
 func parseContinuumGlobalMod(raw json.RawMessage) [6]float64 {
@@ -550,6 +593,54 @@ func parseContinuumOrganRole(raw json.RawMessage) string {
 	return "none"
 }
 
+func mergeContinuumAccounting(m *continuumMetricsView, acc *continuumAccountingView) {
+	if acc == nil {
+		return
+	}
+	if m.Splits == 0 && acc.Splits > 0 {
+		m.Splits = acc.Splits
+	}
+	if m.Merges == 0 && acc.Merges > 0 {
+		m.Merges = acc.Merges
+	}
+	if m.Prunes == 0 && acc.Prunes > 0 {
+		m.Prunes = acc.Prunes
+	}
+	if m.DimExpansions == 0 && acc.DimExpansions > 0 {
+		m.DimExpansions = acc.DimExpansions
+	}
+	if m.RetrospectiveRevisions == 0 {
+		if acc.RetrospectiveRev > 0 {
+			m.RetrospectiveRevisions = acc.RetrospectiveRev
+		} else if acc.RetroRevisions > 0 {
+			m.RetrospectiveRevisions = acc.RetroRevisions
+		}
+	}
+	if m.AlternativeBranches == 0 {
+		if acc.AlternativeBranches > 0 {
+			m.AlternativeBranches = acc.AlternativeBranches
+		} else if acc.RetroBranchesSpawned > 0 {
+			m.AlternativeBranches = acc.RetroBranchesSpawned
+		} else if acc.WeakForksSpawned > 0 {
+			m.AlternativeBranches = acc.WeakForksSpawned
+		}
+	}
+	if m.SegMessagesSent == 0 {
+		if acc.SegMessagesSent > 0 {
+			m.SegMessagesSent = acc.SegMessagesSent
+		} else if acc.SegMsgsSent > 0 {
+			m.SegMessagesSent = acc.SegMsgsSent
+		}
+	}
+	if m.SegMessagesDelivered == 0 {
+		if acc.SegMessagesDelivered > 0 {
+			m.SegMessagesDelivered = acc.SegMessagesDelivered
+		} else if acc.SegMsgsDelivered > 0 {
+			m.SegMessagesDelivered = acc.SegMsgsDelivered
+		}
+	}
+}
+
 func printContinuumSnapshotSummary(raw json.RawMessage) {
 	var snap continuumSnapshotView
 	if err := json.Unmarshal(raw, &snap); err != nil {
@@ -561,6 +652,35 @@ func printContinuumSnapshotSummary(raw json.RawMessage) {
 	} else {
 		_ = json.Unmarshal(raw, &m)
 	}
+	mergeContinuumAccounting(&m, snap.Accounting)
+	mergeContinuumAccounting(&m, snap.Stats)
+	if snap.Counts != nil {
+		c := snap.Counts
+		if m.ActiveNodes == 0 {
+			m.ActiveNodes = c.ActiveNodes
+		}
+		if m.TentativeNodes == 0 {
+			m.TentativeNodes = c.TentativeNodes
+		}
+		if m.DormantNodes == 0 {
+			m.DormantNodes = c.DormantNodes
+		}
+		if m.TombstoneNodes == 0 {
+			m.TombstoneNodes = c.TombstoneNodes
+		}
+		if m.ActiveEdges == 0 {
+			m.ActiveEdges = c.ActiveEdges
+		}
+		if m.ActiveTrajectories == 0 {
+			m.ActiveTrajectories = c.ActiveTrajectories
+		}
+		if m.ConvergedTrajectories == 0 {
+			m.ConvergedTrajectories = c.ConvergedTrajectories
+		}
+		if m.TotalActivations == 0 {
+			m.TotalActivations = c.GroundedActivations + c.ImaginedActivations
+		}
+	}
 
 	remapCount := len(snap.Remaps)
 	if len(snap.RecentRemaps) > remapCount {
@@ -569,12 +689,17 @@ func printContinuumSnapshotSummary(raw json.RawMessage) {
 	if snap.RemapCount != nil && *snap.RemapCount > remapCount {
 		remapCount = *snap.RemapCount
 	}
+	if snap.Counts != nil && snap.Counts.Remaps != nil && *snap.Counts.Remaps > remapCount {
+		remapCount = *snap.Counts.Remaps
+	}
 
 	segQueued := snap.SegQCount
 	if snap.SegQueueDepth != nil {
 		segQueued = *snap.SegQueueDepth
 	} else if snap.PendingSegMessages != nil {
 		segQueued = *snap.PendingSegMessages
+	} else if snap.Counts != nil && snap.Counts.PendingSegMessages != nil {
+		segQueued = *snap.Counts.PendingSegMessages
 	} else if segQueued == 0 && len(snap.SegMessages) > 0 {
 		segQueued = uint32(len(snap.SegMessages))
 	}
@@ -602,12 +727,16 @@ func printContinuumSnapshotSummary(raw json.RawMessage) {
 			if reg.InvestigatorFixed || strings.EqualFold(reg.Mode, "fixed") {
 				modeLabel = "fixed"
 			}
+			omega := reg.Omega
+			if reg.OmegaPhase != nil {
+				omega = *reg.OmegaPhase
+			}
 			var mix [5]float64
 			for l := 0; l < len(reg.LawMix) && l < 5; l++ {
 				mix[l] = reg.LawMix[l]
 			}
 			fmt.Printf("    R%d [%s] omega=%.3f  tau_sens=%.3f  law_mix=[L0=%.2f L1=%.2f L2=%.2f L3=%.2f L4=%.2f]\n",
-				rid, modeLabel, reg.Omega, reg.TauSens, mix[0], mix[1], mix[2], mix[3], mix[4])
+				rid, modeLabel, omega, reg.TauSens, mix[0], mix[1], mix[2], mix[3], mix[4])
 		}
 	}
 
@@ -913,20 +1042,38 @@ func runCompare(globalRoot string, args []string) error {
 	return nil
 }
 
+func validateRegionIDOpt(payload map[string]any, cmdType string) error {
+	raw, has := payload["region_id"]
+	if !has {
+		return nil
+	}
+	rid, ok := raw.(float64)
+	if !ok || math.IsNaN(rid) || math.IsInf(rid, 0) || rid < 0 || rid > 7 || rid != math.Trunc(rid) {
+		return fmt.Errorf("%s payload.region_id must be an integer in [0, 7]", cmdType)
+	}
+	return nil
+}
+
 func validateControlPayload(cmdType string, payload map[string]any) error {
 	if !validControlTypes[cmdType] {
-		return fmt.Errorf("unsupported control type %q; expected set_law|blend_law|set_modulation|set_tempo_vs_tau|freeze_plasticity|freeze_morphology|attach_organ|detach_organ|inspect_summary|checkpoint|stop", cmdType)
+		return fmt.Errorf("unsupported control type %q; expected set_law|blend_law|set_modulation|set_tempo_vs_tau|set_region_cadence|set_history_influence|set_branch_budget|set_temporal_decay|set_freeze_mask|freeze_plasticity|freeze_morphology|attach_organ|detach_organ|inspect_summary|checkpoint|stop", cmdType)
 	}
 	if payload == nil {
 		payload = map[string]any{}
 	}
 	switch cmdType {
 	case "set_law":
+		if err := validateRegionIDOpt(payload, cmdType); err != nil {
+			return err
+		}
 		law, ok := payload["law"].(string)
 		if !ok || strings.TrimSpace(law) == "" {
 			return errors.New("set_law requires non-empty string payload.law")
 		}
 	case "blend_law":
+		if err := validateRegionIDOpt(payload, cmdType); err != nil {
+			return err
+		}
 		target, _ := payload["target_law"].(string)
 		if strings.TrimSpace(target) == "" {
 			target, _ = payload["law_b"].(string)
@@ -957,9 +1104,206 @@ func validateControlPayload(cmdType string, payload map[string]any) error {
 			}
 		}
 	case "set_tempo_vs_tau":
+		if err := validateRegionIDOpt(payload, cmdType); err != nil {
+			return err
+		}
 		tv, ok := payload["tempo_vs_tau"].(float64)
 		if !ok || math.IsNaN(tv) || math.IsInf(tv, 0) || tv <= 0.0 || tv > 1000.0 {
 			return errors.New("set_tempo_vs_tau requires finite numeric payload.tempo_vs_tau in (0, 1000]")
+		}
+	case "set_region_cadence":
+		if err := validateRegionIDOpt(payload, cmdType); err != nil {
+			return err
+		}
+		cadRaw, hasCad := payload["cadence_rate"]
+		if !hasCad {
+			cadRaw, hasCad = payload["cadence"]
+		}
+		omRaw, hasOm := payload["omega_phase"]
+		if !hasOm {
+			omRaw, hasOm = payload["omega"]
+		}
+		tauRaw, hasTau := payload["tau_sens"]
+		if !hasCad && !hasOm && !hasTau {
+			return errors.New("set_region_cadence requires payload.cadence_rate (or cadence), payload.omega_phase (or omega), and/or payload.tau_sens")
+		}
+		if hasCad {
+			v, ok := cadRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0.0 || v > 1000.0 {
+				return errors.New("set_region_cadence cadence_rate must be finite in (0, 1000]")
+			}
+		}
+		if hasOm {
+			v, ok := omRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v < 0.0 || v > 1000.0 {
+				return errors.New("set_region_cadence omega_phase must be finite in [0, 1000]")
+			}
+		}
+		if hasTau {
+			v, ok := tauRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0.0 || v > 1000.0 {
+				return errors.New("set_region_cadence tau_sens must be finite in (0, 1000]")
+			}
+		}
+	case "set_history_influence":
+		if err := validateRegionIDOpt(payload, cmdType); err != nil {
+			return err
+		}
+		infRaw, hasInf := payload["history_influence"]
+		if !hasInf {
+			infRaw, hasInf = payload["influence"]
+		}
+		if !hasInf {
+			infRaw, hasInf = payload["scale"]
+		}
+		kdRaw, hasKd := payload["k_deref_trajectories"]
+		if !hasInf && !hasKd {
+			return errors.New("set_history_influence requires payload.history_influence (or influence/scale) and/or payload.k_deref_trajectories")
+		}
+		if hasInf {
+			v, ok := infRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v < 0.0 || v > 100.0 {
+				return errors.New("set_history_influence history_influence must be finite in [0, 100]")
+			}
+		}
+		if hasKd {
+			kd, ok := kdRaw.(float64)
+			if !ok || math.IsNaN(kd) || math.IsInf(kd, 0) || kd < 0 || kd > 64 || kd != math.Trunc(kd) {
+				return errors.New("set_history_influence k_deref_trajectories must be an integer in [0, 64]")
+			}
+		}
+	case "set_branch_budget":
+		scRaw, hasSc := payload["branch_budget_scale"]
+		if !hasSc {
+			scRaw, hasSc = payload["budget_scale"]
+		}
+		if !hasSc {
+			scRaw, hasSc = payload["scale"]
+		}
+		wfRaw, hasWf := payload["max_weak_forks_per_traj"]
+		hzRaw, hasHz := payload["max_horizon_cap"]
+		enRaw, hasEn := payload["weak_fork_energy"]
+		cdRaw, hasCd := payload["weak_fork_cadence"]
+		if !hasSc && !hasWf && !hasHz && !hasEn && !hasCd {
+			return errors.New("set_branch_budget requires branch_budget_scale, max_weak_forks_per_traj, max_horizon_cap, weak_fork_energy, and/or weak_fork_cadence")
+		}
+		if hasSc {
+			v, ok := scRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0.0 || v > 100.0 {
+				return errors.New("set_branch_budget branch_budget_scale must be finite in (0, 100]")
+			}
+		}
+		if hasWf {
+			v, ok := wfRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 64 || v != math.Trunc(v) {
+				return errors.New("set_branch_budget max_weak_forks_per_traj must be an integer in [0, 64]")
+			}
+		}
+		if hasHz {
+			v, ok := hzRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v < 1 || v > 64 || v != math.Trunc(v) {
+				return errors.New("set_branch_budget max_horizon_cap must be an integer in [1, 64]")
+			}
+		}
+		if hasEn {
+			v, ok := enRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0.0 || v > 10.0 {
+				return errors.New("set_branch_budget weak_fork_energy must be finite in (0, 10]")
+			}
+		}
+		if hasCd {
+			v, ok := cdRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0.0 || v > 10.0 {
+				return errors.New("set_branch_budget weak_fork_cadence must be finite in (0, 10]")
+			}
+		}
+	case "set_temporal_decay":
+		if err := validateRegionIDOpt(payload, cmdType); err != nil {
+			return err
+		}
+		tauRaw, hasTau := payload["temporal_decay_tau"]
+		if !hasTau {
+			tauRaw, hasTau = payload["tau"]
+		}
+		scRaw, hasSc := payload["temporal_decay_scale"]
+		if !hasSc {
+			scRaw, hasSc = payload["scale"]
+		}
+		lamRaw, hasLam := payload["depth_lambda"]
+		if !hasLam {
+			lamRaw, hasLam = payload["lambda"]
+		}
+		if !hasTau && !hasSc && !hasLam {
+			return errors.New("set_temporal_decay requires temporal_decay_tau (or tau), temporal_decay_scale (or scale), and/or depth_lambda (or lambda)")
+		}
+		if hasTau {
+			v, ok := tauRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0.0 || v > 10000.0 {
+				return errors.New("set_temporal_decay temporal_decay_tau must be finite in (0, 10000]")
+			}
+		}
+		if hasSc {
+			v, ok := scRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0.0 || v > 100.0 {
+				return errors.New("set_temporal_decay temporal_decay_scale must be finite in (0, 100]")
+			}
+		}
+		if hasLam {
+			v, ok := lamRaw.(float64)
+			if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0.0 || v > 1000.0 {
+				return errors.New("set_temporal_decay depth_lambda must be finite in (0, 1000]")
+			}
+		}
+	case "set_freeze_mask":
+		if err := validateRegionIDOpt(payload, cmdType); err != nil {
+			return err
+		}
+		maskRaw, hasMask := payload["freeze_mask"]
+		if !hasMask {
+			maskRaw, hasMask = payload["mask"]
+		}
+		flagsRaw, hasFlags := payload["flags"]
+		if !hasMask && !hasFlags {
+			return errors.New("set_freeze_mask requires payload.freeze_mask (or mask) integer bitmask and/or payload.flags")
+		}
+		if hasMask {
+			m, ok := maskRaw.(float64)
+			if !ok || math.IsNaN(m) || math.IsInf(m, 0) || m < 0 || m > float64(0xFFFFFFFF) || m != math.Trunc(m) {
+				return errors.New("set_freeze_mask payload.freeze_mask must be a uint32 integer in [0, 4294967295]")
+			}
+		}
+		if hasFlags {
+			switch v := flagsRaw.(type) {
+			case []any:
+				for _, item := range v {
+					s, ok := item.(string)
+					if !ok || strings.TrimSpace(s) == "" {
+						return errors.New("set_freeze_mask payload.flags array entries must be non-empty strings")
+					}
+				}
+			case map[string]any:
+				for k, val := range v {
+					if strings.TrimSpace(k) == "" {
+						return errors.New("set_freeze_mask payload.flags keys must be non-empty")
+					}
+					if _, ok := val.(bool); !ok {
+						return fmt.Errorf("set_freeze_mask payload.flags[%q] must be boolean", k)
+					}
+				}
+			default:
+				return errors.New("set_freeze_mask payload.flags must be a string array or boolean map")
+			}
+		}
+		if modeRaw, hasMode := payload["mode"]; hasMode {
+			mStr, ok := modeRaw.(string)
+			if !ok {
+				return errors.New("set_freeze_mask payload.mode must be string: set|or|add|clear")
+			}
+			switch strings.ToLower(strings.TrimSpace(mStr)) {
+			case "set", "or", "add", "clear":
+			default:
+				return fmt.Errorf("set_freeze_mask invalid payload.mode %q; expected set|or|add|clear", mStr)
+			}
 		}
 	case "freeze_plasticity", "freeze_morphology":
 		if _, ok := payload["frozen"].(bool); !ok {
@@ -1110,7 +1454,7 @@ func runControl(globalRoot string, args []string) error {
 		allowReference bool
 	)
 	fs.StringVar(&indID, "individual-id", "", "Individual ID (required)")
-	fs.StringVar(&cmdType, "type", "", "Control type: set_law|blend_law|set_modulation|set_tempo_vs_tau|freeze_plasticity|freeze_morphology|attach_organ|detach_organ|inspect_summary|checkpoint|stop")
+	fs.StringVar(&cmdType, "type", "", "Control type: set_law|blend_law|set_modulation|set_tempo_vs_tau|set_region_cadence|set_history_influence|set_branch_budget|set_temporal_decay|set_freeze_mask|freeze_plasticity|freeze_morphology|attach_organ|detach_organ|inspect_summary|checkpoint|stop")
 	fs.StringVar(&payloadRaw, "payload", "{}", "JSON object string or @path/to/file.json")
 	fs.StringVar(&cmdID, "cmd-id", "", "Optional explicit idempotency cmd_id")
 	fs.Float64Var(&ttlSec, "ttl-sec", 300.0, "Command TTL in seconds")

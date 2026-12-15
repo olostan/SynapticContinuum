@@ -5,7 +5,7 @@
 - **Branch:** `experiment/exp-0012-so19-developmental-morphogenesis` (cut from `origin/main` `25073388c8e8088906e69e4495a790ed4adc0466`, PR #84)
 - **Prospective Freeze Commit (Tracks 1–2):** `3d9436a51c98eb48880207f5cd212aa5ec4021f3` ([configs/so19_confirmation_spec.json](configs/so19_confirmation_spec.json))
 - **Verified Fresh Seed Bands (zero prior collisions):** Discovery `230xxx` (`230001..230999`); Sealed Confirmation & Live Cohorts `130xxx` (`130001..130999`)
-- **Decision Provenance:** [SO19_DECISION_LOG.md](SO19_DECISION_LOG.md) (`D001`–`D013`)
+- **Decision Provenance:** [SO19_DECISION_LOG.md](SO19_DECISION_LOG.md) (`D001`–`D015`)
 - **Reproduction Guide & Mechanism Catalog:** [SO19_REPRODUCE.md](SO19_REPRODUCE.md), [configs/so19_mechanism_catalog.json](configs/so19_mechanism_catalog.json)
 
 ---
@@ -128,3 +128,27 @@ Prior to freezing [configs/so19_confirmation_spec.json](configs/so19_confirmatio
   2. Couple `Region::law_mix` directly into `Node` plasticity, `SlowManifold` gating, and retrospective thresholds so regional law differentiation exerts direct predictive leverage.
   3. Tune/learn `retro_error_threshold` to separate genuine shared-prefix contradictions from routine contingency reversals.
   4. Port `ContinuumCore`'s `PhysicalSegment` loop onto the verified Metal/CUDA warp-per-tile backend for large-scale batched population development.
+
+---
+
+## §6. Post-Review Architectural Foundation — `ContinuumCore v2` (CPU + CUDA + Metal, Uncompiled / Unexecuted)
+
+> **STRICT STATUS NOTICE (`[CODE AND DOCUMENTATION ONLY — UNCOMPILED / UNEXECUTED]`):**  
+> All earlier verified empirical results in **§1–§5** above belong strictly to commits **`3d9436a`** (prospective freeze) and **`4d74e5e`** (`ContinuumCore v1`, Tracks 1–4, Vivarium v2 verification, and fixed-tile `HTLF` GPU benchmarks). **`ContinuumCore v2` (`so19::continuum::v2`, `M07_CONTINUUM_CORE_V2`) is uncompiled and unexecuted pending separate owner authorization** per [PR #86 Review 1 (`7724020289`)](https://github.com/olostan/SynapticContinuum/pull/86#issuecomment-7724020289) and [Review 2 GPU Amendment (`7724207281`)](https://github.com/olostan/SynapticContinuum/pull/86#issuecomment-7724207281). Zero compilation, test, kernel launch, cross-backend parity, or speedup claims are made for `ContinuumCore v2`, and historical `HTLF` GPU measurements (§4) are explicitly **not** attributed to `ContinuumCore v2`.
+
+Following PI Review 1 & 2, the `ContinuumCore` architecture was upgraded on disk into a unified paged, multi-backend foundation documented in [CONTINUUM_ARCHITECTURE.md](CONTINUUM_ARCHITECTURE.md) and grounded in [geometric-trajectory-fields-and-weak-forks.md](../../ideas/geometric-trajectory-fields-and-weak-forks.md):
+
+1. **Runtime-Extensible Paged SoA Arenas & Generation-Safe Identity ([continuum_arena.hpp](src/continuum/continuum_arena.hpp)):**
+   - Replaces `v1` fixed compile-time arrays (`MAX_NODES=192`, `MAX_ACTIVATIONS=4096`, `MAX_TRAJECTORIES=256`, `K_HORIZONS=3`) with `ResourceBudget`-governed SoA pages (`NodePage`, `ActivationPage`, `TrajectoryPage`, `EdgePage`, `ColdSummaryPage`, `DimGroupPage`), generation-checked `Handle64` / `O(1)` open-addressing `IdMapTable`s, immutable historical identity (`orig_node_logical_id`, `orig_geom_version`) separate from `NodeRemapRecord`, and hot/cold reclamation with `HFLAG_PINNED_EXCEPTION`.
+2. **Geometric Trajectory-Field Seeds A–D & Concurrent Frontier Dataflow ([continuum_math_common.hpp](src/continuum/continuum_math_common.hpp), [continuum_v2_engine.hpp](src/continuum/continuum_v2_engine.hpp)):**
+   - **Seed A:** Continuous latent geometry prediction `z_next = F(...)` (`sc_predict_next_geometry`) and soft top-$k$ anisotropic resolution (`sc_geom_affinity`), preserving unrepresented gaps (`MORPHO_SPROUT_SHADOW`) instead of compulsory node snapping while keeping affinity separate from `prob_env`.
+   - **Seed B:** Independent `RunnableFrontier` `WorkItem`s grouped into homogeneous `(op_type, dim_group_id)` `WorkBatchHeader`s (supporting `batch_size >= 1` plus a protected `is_rare_protected` anti-starvation lane) with variable-depth horizons (`sc_temporal_depth_weight`).
+   - **Seed C:** Cross-trajectory factor dereferencing (`OP_HIST_ATTN_DEREF`) with shared-ancestry multiplicity correction (`sc_corr_aware_factor_weight = 1 / sqrt(1 + shared_ancestry_hits)`).
+   - **Seed D:** Runnable weak speculative forks (`TrajectoryStatusV2::WEAK_SPECULATIVE`) sharing immutable ancestry and unified with iterative bounded BFS retrospective credit assignment (`OP_RETRO_CAUSAL_TRAVERSE`) over directed `EdgePage`s (`A->B` distinct from `B->A`) and evidence-bound `PendingPrediction`s.
+3. **Three Unified Backends Under One Interface ([backend_interface.hpp](src/continuum/backends/backend_interface.hpp)):**
+   - `IContinuumBackend`, `BackendPlacementTable` (`allow_silent_cpu_fallback = false`), and `EquivalenceContract` (`single_step_f32_tol = 1e-4f`, `multi_step_f32_tol = 5e-3f`, `deterministic_reduction = 1` canonical `(node_logical_id, act_logical_id)` commit) unify:
+     - **CPU Reference:** [backend_cpu.hpp](src/continuum/backends/backend_cpu.hpp) (`CpuContinuumBackend`)
+     - **CUDA (`sm_86`):** [backend_cuda.hpp](src/continuum/backends/backend_cuda.hpp) + [backend_cuda.cu](src/continuum/backends/backend_cuda.cu) (`CudaContinuumBackend`, persistent discrete VRAM `CudaDeviceArenaView`, `DirtyPageTracker`, `PinnedStagingBuffers`, warp-cooperative kernels)
+     - **Apple Metal:** [backend_metal.hpp](src/continuum/backends/backend_metal.hpp) + [backend_metal.metal](src/continuum/backends/backend_metal.metal) + [backend_metal.mm](src/continuum/backends/backend_metal.mm) (`MetalContinuumBackend`, `PRIVATE_HOT_WITH_SHARED_RING` / `UNIFIED_SHARED_ZERO_COPY`, variable `[[threads_per_simdgroup]]`, `enable_fast_math = false` default, compile-time `sizeof`/`offsetof` ABI checks)
+4. **`SC19V3` Migration, Granular Controls & Explicit Deferrals ([continuum_v2_serialize.hpp](src/continuum/continuum_v2_serialize.hpp), [so19_vivarium_continuum_v2.cpp](src/so19_vivarium_continuum_v2.cpp)):**
+   - `SC19V3` (`Sc19V3Header`, `substrate_id = 106`) supports zero-reset `ResourceBudget` expansion and segment repartitioning (`migrate_and_restore_v3`) with triple SHA-256 verification. `FreezeMask` and 16 Vivarium v2 controls (`set_region_cadence`, `set_history_influence`, `set_branch_budget`, `set_temporal_decay`, `set_freeze_mask`, etc.) are reference-guarded in `vivarium/{contract,commands,v2_commands}.go`; live `OrganPortV2` pretrained/embodied streams and single-individual multi-GPU sharding remain explicitly deferred, and the staged Stages 0–5 verification plan in [CONTINUUM_ARCHITECTURE.md](CONTINUUM_ARCHITECTURE.md#8-prepared-unexecuted-future-verification-plan-do-not-execute) remains unexecuted pending owner authorization.

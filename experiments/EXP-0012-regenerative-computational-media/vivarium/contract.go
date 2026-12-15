@@ -33,6 +33,8 @@ var (
 		"checkpoint": true, "stop": true, "steer_env": true,
 		"attach_organ": true, "detach_organ": true, "inject_probe": true, "noop": true,
 		"set_law": true, "blend_law": true, "set_modulation": true, "set_tempo_vs_tau": true,
+		"set_region_cadence": true, "set_history_influence": true, "set_branch_budget": true,
+		"set_temporal_decay": true, "set_freeze_mask": true,
 		"freeze_plasticity": true, "freeze_morphology": true, "inspect_summary": true,
 	}
 	validStates = map[string]bool{"running": true, "paused": true, "stopped": true, "faulted": true}

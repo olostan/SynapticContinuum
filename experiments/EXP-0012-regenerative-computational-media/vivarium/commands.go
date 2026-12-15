@@ -368,6 +368,20 @@ func launchIndividual(root, indID string, opts launchOpts) (map[string]any, erro
 	if opts.NoCkpt {
 		cmdArgs = append(cmdArgs, "--no-ckpt")
 	}
+	if meta.Backend != "" &&
+		(meta.SubstrateName == "SO19_CONTINUUM_V2" ||
+			strings.Contains(strings.ToLower(filepath.Base(meta.BinaryPath)), "continuum_v2")) {
+		hasBackendArg := false
+		for _, a := range meta.ExtraArgs {
+			if a == "--backend" || strings.HasPrefix(a, "--backend=") {
+				hasBackendArg = true
+				break
+			}
+		}
+		if !hasBackendArg {
+			cmdArgs = append(cmdArgs, "--backend", meta.Backend)
+		}
+	}
 	if len(meta.ExtraArgs) > 0 {
 		for i := 0; i < len(meta.ExtraArgs); i++ {
 			if opts.SC12Variant != "" && meta.ExtraArgs[i] == "--sc12-variant" && i+1 < len(meta.ExtraArgs) {
@@ -841,6 +855,8 @@ func parsePayload(raw string) (map[string]any, error) {
 func isReferenceGuardedSteerCmd(cmdType string) bool {
 	switch cmdType {
 	case "set_law", "blend_law", "set_modulation", "set_tempo_vs_tau",
+		"set_region_cadence", "set_history_influence", "set_branch_budget",
+		"set_temporal_decay", "set_freeze_mask",
 		"freeze_plasticity", "freeze_morphology",
 		"attach_organ", "detach_organ", "inject_probe":
 		return true
