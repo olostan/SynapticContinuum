@@ -209,3 +209,26 @@ Following PI Reviews 1–4, the `ContinuumCore` architecture was upgraded and un
    - **Metal hot→cold archival trigger:** During the 10-minute Metal probe, `cold_summaries_written = 0`, so once hot `act_pages` saturated (`16,384` slots), `pred_ready_rate` dropped to `0.094` in Phases C–E. Tuning Metal's archival trigger threshold is a clean first target for SO-20.
    - **CUDA silence dynamics & retrieval concentration:** During the 10-minute RTX 3080 Ti probe, `silence1_new_acts = 0` (232K quiet consolidation steps ran without spawning new imagined activations, whereas CPU spawned `1,768,686` acts / `417` forks) and `retrieval_gini` reached `0.888`. Investigating endogenous silence spawning vs. quiet consolidation balance across CPU/GPU is a prime SO-20 scientific question.
    - **Lenobox build note:** `so19_stress_probe.cpp` includes `so19_vivarium_common.hpp` (`zlib.h`), which is not installed on Lenobox; Lenobox CPU scaling remains documented in `results/so19_continuum_v2_characterization.json`.
+
+## 9. GPU-First Continuum Architecture (`ContinuumGPU v3`, `D023`, `results/so19_gpu_first_feasibility.json`, `results/so19_gpu_first_v3_10min_probes.json`)
+
+> **Evidence Scope:** Discriminating architectural feasibility study + exploratory 10-minute GPU-first foundation stress probes under [PR #86 Proposal `7748526868`](https://github.com/olostan/SynapticContinuum/pull/86#issuecomment-7748526868) — **not** sealed scientific qualification. All frozen SO-18 sources and sealed SO-19 (`3d9436a`/`4d74e5e`) artifacts remain untouched.
+
+1. **Discriminating Feasibility Study (72 Runs Across RTX 3080 Ti, RTX 3060 & M5 Pro Metal, `0` Register Spills):**
+   - Tested **Design A** (Persistent SIMT, lane vs warp), **Design B** (Spatially Tiled 256-node SRAM Field + versioned mailboxes), and **Design C** (Vectorized SoA + GPU 4-law bucketing) on the identical native fixture ([common_fixture.hpp](src/gpu_first/common_fixture.hpp)), plus **Design D** ([design_d_microprograms_and_hybrid_critique.md](notes/design_d_microprograms_and_hybrid_critique.md)).
+   - At **`256K` nodes / `32K` concurrent runnable frontiers**, **Design B won on all three GPUs** with **0 deferred/rejected work**: **RTX 3080 Ti `222.71M trans/s`** (`+72%` vs A, `+81%` vs C), **RTX 3060 `93.58M trans/s`** (`+88%` vs A, `+115%` vs C), **M5 Pro Metal `117.70M trans/s`** (`+15%` vs A, `+65%` vs C). Design B's `256 × 16 × fp16 = 8 KB` tile geometry remains SRAM-resident (`14.9 KB` SMEM) when 256K nodes overflow L2.
+2. **Selected Foundation — `ContinuumGPU v3` (Hybrid Design B + Design D):**
+   - Implemented cleanly across CUDA ([continuum_v3_cuda.cu](src/gpu_first/continuum_v3_cuda.cu)), Metal ([continuum_v3_metal.mm](src/gpu_first/continuum_v3_metal.mm)), and CPU reference ([continuum_v3_cpu.cpp](src/gpu_first/continuum_v3_cpu.cpp)) sharing [continuum_v3_contract.hpp](src/gpu_first/continuum_v3_contract.hpp).
+   - Explicitly resolved both `3898590` functional issues: (a) true self-sustaining endogenous silence (`I_ext=0`) generating billions of new causal activations on CUDA & Metal, and (b) automatic device-side watermark hot→cold `ColdSummaryV3` archival preventing hot-pool saturation on Metal (`65.3M` cold summaries written).
+   - Integrated verified Design D 64-bit `MicroProgramV3` law table (`prog_id < 4` fused fast-path + `prog_id >= 4` bounded 16-op warp-coherent GPU interpreter), live `ControlDeltaV3` interventions (incl. hot-swapping custom verified `MicroProgramV3`), and coherent-cut `SC19V4` checkpointing.
+3. **10-Minute Integrated Developmental Stress Probes (`600s`, 5 Phases, `SC19V4` Save/Restore/Continuation):**
+
+| Target & Scale | Sustained `trans/s` | Total Transitions (10m) | Silence1 New Acts | Cold Summaries | Growth (`+sprout / -prune`) | Custom Design D Execs | Runtime D2H | `SC19V4` |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **x299 RTX 3080 Ti** (64K / 8K) | **`185.88 M/s`** | **`111.65 B`** | `22.57 B` | `1.03 M` | `+6,455 / -2,122` | `34.10 B` | `1.7 KB` | **PASS** |
+| **x299 RTX 3060** (64K / 8K) | **`76.82 M/s`** | **`46.13 B`** | `9.33 B` | `1.03 M` | `+6,708 / -2,219` | `14.20 B` | `1.7 KB` | **PASS** |
+| **M5 Pro Metal** (64K / 8K) | **`33.64 M/s`** (`88.8M` burst) | **`19.38 B`** | `6.80 B` | `65.30 M` | `+1.10M / -1.10M` | `6.00 B` | `1.77 MB` | **PASS** |
+| **M5 Pro CPU Ref** (8K / 1K) | **`3.74 M/s`** | **`2.24 B`** | `461.7 M` | `2.24 B` | `+914 / -814` | `821.6 M` | `0 B` | **PASS** |
+
+- **GPU Utilization & Thermals (`nvidia-smi`):** RTX 3080 Ti sustained `100% gpu_util / 20–22% mem_util / 260W / 68.5°C / 336 MiB VRAM`; RTX 3060 sustained `100% gpu_util / 24–28% mem_util / 97W / 69.2°C / 189 MiB VRAM` (**2.28×–5.53× faster** than laptop M5 Pro Metal over sustained 10-minute runs, and **171,000×–229,000× faster** than old CPU-shaped v2 CUDA!).
+- **Honest SO-20 Developmental Targets:** CUDA showed higher visit concentration (`visit_gini = 0.979 / 0.977`, `geom_eff_rank = 15.40`), whereas Metal's stronger fatigue-driven exploration kept `visit_gini = 0.756` with `geom_eff_rank = 6.47`. Exploring homeostatic diversity vs geometric rank inside Vivarium is ready for SO-20.
