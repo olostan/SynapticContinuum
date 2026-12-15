@@ -65,6 +65,7 @@ static constexpr const char* SUBSTRATE_NAME_V2 = "SO19_CONTINUUM_V2";
 struct ContinuumV2Opts {
     VivariumOptsV2 base{};
     std::string backend = "cpu";
+    std::string import_v2_ckpt;
     uint32_t migrate_max_node_pages = 0;
     uint32_t migrate_max_act_pages = 0;
     uint32_t migrate_segments = 0;
@@ -84,6 +85,8 @@ inline ContinuumV2Opts parse_continuum_v2_args(int argc, char** argv) {
         };
         if (a == "--backend") {
             out.backend = need(a);
+        } else if (a == "--import-v2-ckpt") {
+            out.import_v2_ckpt = need(a);
         } else if (a == "--migrate-node-pages") {
             out.migrate_max_node_pages = static_cast<uint32_t>(std::stoul(need(a)));
         } else if (a == "--migrate-act-pages") {
@@ -931,7 +934,9 @@ struct ContinuumV2Runtime {
         if (!ws.input.has_input) {
             quiet_ticks++;
             engine.advance_native_work(4u);
-            advance_region_oscillators();
+            if (engine.state().ownership.regions_mod != DomainOwner::DEVICE) {
+                advance_region_oscillators();
+            }
             current_tick++;
             last_mean_act *= 0.85;
             last_max_abs_act *= 0.90;
@@ -941,47 +946,49 @@ struct ContinuumV2Runtime {
         }
 
         exper_events++;
-        const uint64_t act_id = engine.ingest_sensory_event(
-            ws.input.x_obs,
-            ws.input.c_obs,
-            ws.input.has_consequence,
-            ws.input.y_obs,
-            ws.input.consequence_mag,
-            ev_time,
-            true);
 
-        // Capture leak-free prediction from the ingested ActivationPage slot before batch plasticity
+        // Review 3 P0 #4 — Staged Prediction Publication Order:
+        //   1) Call predict_for_sensory_event() FIRST (runs geometric + historical attention
+        //      operators to completion BEFORE publishing AgentPrediction and BEFORE revealing y_obs!)
+        uint64_t event_corr_id = engine.mutable_state().allocate_host_logical_id();
+        const bool has_ctx = (detail::norm2_arr<D_CTX_V2>(ws.input.c_obs.data()) > 1e-6f);
         AgentPrediction pred{};
         pred.p_mode1 = 0.5f;
         pred.uncertainty = 0.5f;
         pred.priority = 0.25f;
-        if (act_id != 0) {
-            Handle64 ah{};
-            if (engine.state().resolve_act_handle(act_id, ah)) {
-                const ActivationPage& ap = engine.state().act_pages[ah.page_idx];
-                const uint32_t s = ah.slot_idx;
-                for (uint32_t o = 0; o < D_OUT_V2; ++o) {
-                    pred.y_pred_1[o] = ap.y_pred[s][o];
-                    pred.y_pred_2[o] = ap.y_pred[s][o];
-                }
-                pred.p_mode1 = ap.prob_env[s];
-                pred.uncertainty = ap.uncertainty[s];
-                pred.priority = ap.priority[s];
-                Handle64 nh{};
-                if (ap.orig_node_logical_id[s] != 0 &&
-                    engine.state().resolve_node_handle(ap.orig_node_logical_id[s], nh, true)) {
-                    const NodePage& np = engine.state().node_pages[nh.page_idx];
-                    if (np.alt_weight[nh.slot_idx] > 0.05f) {
-                        for (uint32_t o = 0; o < D_OUT_V2; ++o) {
-                            pred.y_pred_2[o] = np.y_alt[nh.slot_idx][o];
-                        }
-                    }
-                }
-            }
+
+        const uint64_t act_id = engine.predict_for_sensory_event(
+            ws.input.x_obs,
+            ws.input.c_obs,
+            has_ctx,
+            event_corr_id,
+            pred,
+            ev_time);
+        (void)act_id;
+
+        //   2) Record published prediction BEFORE revealing y_obs
+        if (ws.truth.kind != TrialKind::NOISE_DISTRACTOR) {
+            double step_cos = static_cast<double>(bimodal_best_cos(pred, ws.truth));
+            primary_metric_ema = (metric_ema_samples == 0)
+                ? step_cos
+                : (0.96 * primary_metric_ema + 0.04 * step_cos);
+            metric_ema_samples++;
+            last_primary_metric = primary_metric_ema;
+        }
+
+        //   3) ONLY THEN ground observed consequence y_obs and advance remaining native work
+        if (ws.input.has_consequence) {
+            engine.ground_sensory_outcome(
+                event_corr_id,
+                ws.input.y_obs,
+                ws.input.consequence_mag,
+                true);
         }
 
         engine.advance_native_work(8u);
-        advance_region_oscillators();
+        if (engine.state().ownership.regions_mod != DomainOwner::DEVICE) {
+            advance_region_oscillators();
+        }
         current_tick++;
 
         double act_sum = 0.0, max_act = 0.0;
@@ -1006,15 +1013,6 @@ struct ContinuumV2Runtime {
         last_mean_act = (act_cnt > 0) ? (act_sum / static_cast<double>(act_cnt)) : 0.0;
         last_max_abs_act = max_act;
         last_step_ops = static_cast<double>(engine.state().stats.total_ops_executed - ops_before);
-
-        if (ws.truth.kind != TrialKind::NOISE_DISTRACTOR) {
-            double step_cos = static_cast<double>(bimodal_best_cos(pred, ws.truth));
-            primary_metric_ema = (metric_ema_samples == 0)
-                ? step_cos
-                : (0.96 * primary_metric_ema + 0.04 * step_cos);
-            metric_ema_samples++;
-            last_primary_metric = primary_metric_ema;
-        }
         refresh_observables();
     }
 
@@ -1040,7 +1038,12 @@ struct ContinuumV2Runtime {
         return m;
     }
 
-    std::vector<uint8_t> serialize_core() const {
+    std::vector<uint8_t> serialize_core() {
+        engine.sync_for_host_boundary();
+        return serialize_core_synced();
+    }
+
+    std::vector<uint8_t> serialize_core_synced() const {
         ByteWriter w;
         w.write_pod(seed);
         w.write_pod(current_tick);
@@ -1067,7 +1070,12 @@ struct ContinuumV2Runtime {
         return w.buf;
     }
 
-    std::vector<uint8_t> serialize_morpho() const {
+    std::vector<uint8_t> serialize_morpho() {
+        engine.sync_for_host_boundary();
+        return serialize_morpho_synced();
+    }
+
+    std::vector<uint8_t> serialize_morpho_synced() const {
         ByteWriter w;
         serialize_continuum_v3_morpho(engine.state(), w);
         return w.buf;
@@ -1142,9 +1150,10 @@ struct ContinuumV2Runtime {
         return Sha256::hash_hex(w.buf.data(), w.buf.size());
     }
 
-    std::string envelope_sha256() const {
+    std::string envelope_sha256() {
+        engine.sync_for_host_boundary();
         auto env = wrap_sc19_v3_checkpoint(
-            engine.state(), serialize_core(), serialize_morpho(), morpho_meta(),
+            engine.state(), serialize_core_synced(), serialize_morpho_synced(), morpho_meta(),
             SC19_SUBSTRATE_CONTINUUM_V2, static_cast<uint64_t>(std::max<int64_t>(0, current_tick)));
         return Sha256::hash_hex(env.data(), env.size());
     }
@@ -1533,6 +1542,56 @@ inline bool apply_v2_control(
     return true;
 }
 
+inline void write_v2_import_report_json(const std::filesystem::path& path, const V2ImportReport& rep) {
+    std::ostringstream os;
+    os << std::setprecision(9);
+    os << "{\n"
+       << "  \"source_path\": \"" << json_escape(rep.source_path) << "\",\n"
+       << "  \"source_schema_version\": " << rep.source_schema_version << ",\n"
+       << "  \"source_substrate_id\": " << rep.source_substrate_id << ",\n"
+       << "  \"source_tick\": " << rep.source_tick << ",\n"
+       << "  \"source_phys_time\": " << rep.source_phys_time << ",\n"
+       << "  \"source_seed\": " << rep.source_seed << ",\n"
+       << "  \"has_runtime_wrapper\": " << (rep.has_runtime_wrapper ? "true" : "false") << ",\n"
+       << "  \"envelope_sha256_verified\": " << (rep.envelope_sha256_verified ? "true" : "false") << ",\n"
+       << "  \"manifest_sha256_verified\": " << (rep.manifest_sha256_verified ? "true" : "false") << ",\n"
+       << "  \"source_bin_sha256\": \"" << json_escape(rep.source_bin_sha256) << "\",\n"
+       << "  \"counts_imported\": {\n"
+       << "    \"nodes\": " << rep.nodes_imported << ",\n"
+       << "    \"activations\": " << rep.activations_imported << ",\n"
+       << "    \"grounded_activations\": " << rep.grounded_activations_imported << ",\n"
+       << "    \"imagined_activations\": " << rep.imagined_activations_imported << ",\n"
+       << "    \"trajectories\": " << rep.trajectories_imported << ",\n"
+       << "    \"weak_forks\": " << rep.weak_forks_imported << ",\n"
+       << "    \"edges\": " << rep.edges_imported << ",\n"
+       << "    \"remaps\": " << rep.remaps_imported << ",\n"
+       << "    \"regions\": " << rep.regions_imported << ",\n"
+       << "    \"segments\": " << rep.segments_imported << ",\n"
+       << "    \"organs\": " << rep.organs_imported << ",\n"
+       << "    \"exceptions\": " << rep.exceptions_imported << ",\n"
+       << "    \"causal_links_reconstructed\": " << rep.causal_links_reconstructed << "\n"
+       << "  },\n"
+       << "  \"max_imported_logical_id\": " << rep.max_imported_logical_id << ",\n"
+       << "  \"initialized_next_host_logical_id\": " << rep.initialized_next_host_logical_id << ",\n"
+       << "  \"initialized_next_device_logical_id\": " << rep.initialized_next_device_logical_id << ",\n"
+       << "  \"id_maps_verified\": " << (rep.id_maps_verified ? "true" : "false") << ",\n"
+       << "  \"defaults_applied\": {\n"
+       << "    \"cadence_rate\": " << rep.default_cadence_rate << ",\n"
+       << "    \"history_influence\": " << rep.default_history_influence << ",\n"
+       << "    \"temporal_decay_tau\": " << rep.default_temporal_decay_tau << ",\n"
+       << "    \"law_geom_flow_weight\": " << rep.default_law_geom_flow_weight << ",\n"
+       << "    \"diag_precision\": " << rep.default_diag_precision << ",\n"
+       << "    \"prob_env\": " << rep.default_prob_env << ",\n"
+       << "    \"fresh_pending_predictions\": " << (rep.fresh_pending_predictions ? "true" : "false") << "\n"
+       << "  },\n"
+       << "  \"unavoidable_defaults\": [";
+    for (size_t i = 0; i < rep.unavoidable_defaults.size(); ++i) {
+        os << (i > 0 ? ", " : "") << "\"" << json_escape(rep.unavoidable_defaults[i]) << "\"";
+    }
+    os << "]\n}\n";
+    atomic_write_string(path, os.str());
+}
+
 // ============================================================================
 // Vivarium v2 Runtime Loop
 // ============================================================================
@@ -1540,6 +1599,9 @@ int run_runtime_v2(const ContinuumV2Opts& copt) {
     const VivariumOptsV2& opt = copt.base;
     if (opt.individual_dir.empty()) {
         throw std::runtime_error("--individual-dir is required for mode=" + opt.mode);
+    }
+    if (!opt.resume_ckpt.empty() && !copt.import_v2_ckpt.empty()) {
+        throw std::runtime_error("Cannot specify both --resume-ckpt and --import-v2-ckpt");
     }
 
     install_signal_handlers();
@@ -1579,6 +1641,50 @@ int run_runtime_v2(const ContinuumV2Opts& copt) {
             write_status_json(ind_dir, meta, "faulted", 0, false, "", std::string("resume_failed: ") + e.what());
             throw;
         }
+    } else if (!copt.import_v2_ckpt.empty()) {
+        try {
+            V2ImportReport imp_rep{};
+            import_sc19_v2_to_v3(copt.import_v2_ckpt, rt.engine.mutable_state(), imp_rep);
+
+            if (copt.migrate_max_node_pages > 0) {
+                rt.engine.mutable_state().budget.max_node_pages = std::max(
+                    rt.engine.mutable_state().budget.max_node_pages, copt.migrate_max_node_pages);
+            }
+            if (copt.migrate_max_act_pages > 0) {
+                rt.engine.mutable_state().budget.max_act_pages = std::max(
+                    rt.engine.mutable_state().budget.max_act_pages, copt.migrate_max_act_pages);
+            }
+            if (copt.migrate_segments > 0 &&
+                copt.migrate_segments != rt.engine.state().active_segment_count) {
+                repartition_segments_preserve_identity(
+                    rt.engine.mutable_state(),
+                    rt.engine.state().active_segment_count,
+                    copt.migrate_segments);
+            }
+
+            rt.seed = (imp_rep.source_seed != 0) ? imp_rep.source_seed : opt.seed;
+            rt.current_tick = static_cast<int64_t>(imp_rep.source_tick);
+            rt.exper_events = 0;
+            rt.quiet_ticks = 0;
+            rt.driver.init(rt.seed);
+            rt.ctrl = ControlStateV3{};
+            rt.ctrl.backend = copt.backend;
+            rt.ctrl.global_freeze_mask = rt.engine.state().cfg.global_freeze_mask;
+            rt.ctrl.base.plasticity_frozen = (rt.ctrl.global_freeze_mask & FREEZE_WEIGHTS) != 0u;
+            rt.ctrl.base.morphology_frozen = (rt.ctrl.global_freeze_mask & FREEZE_MORPHO_TOPO) != 0u;
+            rt.processed_cmd_ids.clear();
+            rt.backend_owner = create_backend_instance(copt.backend);
+            rt.engine.set_backend(rt.backend_owner.get());
+            rt.backend_owner->sync_host_to_device();
+            rt.refresh_observables();
+
+            if (!opt.no_telemetry) {
+                write_v2_import_report_json(ind_dir / "import_v2_report.json", imp_rep);
+            }
+        } catch (const std::exception& e) {
+            write_status_json(ind_dir, meta, "faulted", 0, false, "", std::string("import_v2_failed: ") + e.what());
+            throw;
+        }
     } else {
         rt.init(opt.seed, opt.variant, copt.backend);
     }
@@ -1600,6 +1706,7 @@ int run_runtime_v2(const ContinuumV2Opts& copt) {
     }
 
     auto write_snapshot = [&]() {
+        rt.engine.sync_for_host_boundary();
         atomic_write_string(ind_dir / "continuum_v2_snapshot.json", rt.engine.inspect_snapshot_json());
     };
 
@@ -1611,6 +1718,7 @@ int run_runtime_v2(const ContinuumV2Opts& copt) {
     };
 
     auto do_publish_ckpt = [&](bool milestone, const std::string& reason) -> CkptPublishResult {
+        rt.engine.sync_for_host_boundary();
         double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
         auto res = publish_atomic_checkpoint_v3(
             ind_dir, meta, ckpt_seq++, SC19_SUBSTRATE_CONTINUUM_V2, SUBSTRATE_NAME_V2,
@@ -1630,6 +1738,7 @@ int run_runtime_v2(const ContinuumV2Opts& copt) {
 
     auto inspect_fn = [&]() -> std::string {
         write_snapshot();
+        rt.engine.sync_for_host_boundary();
         const ContinuumV2State& s = rt.engine.state();
         const auto sum = rt.compute_state_summary();
         std::ostringstream os;
@@ -1686,6 +1795,7 @@ int run_runtime_v2(const ContinuumV2Opts& copt) {
         }
 
         if (!opt.no_telemetry && (rt.tick() % opt.telemetry_interval == 0)) {
+            rt.engine.sync_for_host_boundary();
             double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
             auto mm = rt.morpho_meta();
             auto sum = rt.compute_state_summary();
@@ -1736,6 +1846,7 @@ int run_runtime_v2(const ContinuumV2Opts& copt) {
                                  stop_requested, stop_wants_ckpt, stop_reason,
                                  apply_ctrl, trigger_ckpt_cmd, inspect_fn);
             if (!opt.no_telemetry && rt.ctrl.base.last_control_cmd_id != prev_cmd) {
+                rt.engine.sync_for_host_boundary();
                 write_capability_manifest_v3_json(ind_dir, meta, rt.ctrl, rt.morpho_meta());
             }
             auto now_tp = std::chrono::steady_clock::now();
@@ -2081,16 +2192,95 @@ int run_test_recovery_v3(const std::string& exe_path, const ContinuumV2Opts& cop
         pure_rep.id_maps_verified &&
         (mig_st.active_segment_count == 24) &&
         (pure_mig_st.active_segment_count == 24) &&
-        (mig_st.next_logical_id == orig_st.next_logical_id) &&
+        (mig_st.next_host_logical_id == orig_st.next_host_logical_id) &&
+        (mig_st.next_device_logical_id == orig_st.next_device_logical_id) &&
+        (mig_st.quiet_cursor == orig_st.quiet_cursor) &&
         (mig_st.node_pages.size() == orig_st.node_pages.size()) &&
         (mig_st.remaps.size() == orig_st.remaps.size()) &&
         (mig_st.node_pages[0].logical_id[0] == orig_st.node_pages[0].logical_id[0]) &&
         (mig_st.node_pages[0].generation[0] == orig_st.node_pages[0].generation[0]) &&
         (mig_st.act_pages[0].orig_node_logical_id[0] == orig_st.act_pages[0].orig_node_logical_id[0]);
 
+    // Non-mutating SC19V2 -> SC19V3 import verification (Review 3 P1)
+    bool ok_v2_import = false;
+    {
+        so19::continuum::ContinuumState v1_src{};
+        v1_src.tick = 42;
+        v1_src.phys_time = 42.5;
+        v1_src.geom_version = 2;
+        v1_src.law_version = 3;
+        v1_src.rng.reseed(77777ULL);
+        v1_src.regions[0].region_id = 0;
+        v1_src.regions[0].omega = 0.75f;
+        v1_src.regions[0].tau_sens = 1.4f;
+        v1_src.regions[0].law_mix = {0.5f, 0.2f, 0.1f, 0.1f, 0.1f};
+        v1_src.nodes[0].node_id = 0;
+        v1_src.nodes[0].status = so19::continuum::NodeStatus::ACTIVE;
+        v1_src.nodes[0].maturity = 0.85f;
+        v1_src.nodes[0].meta_tag = 0.42f;
+        v1_src.nodes[0].fatigue = 0.15f;
+        v1_src.nodes[0].embed[0] = 0.6f;
+        v1_src.nodes[0].w_x[0] = 0.9f;
+        v1_src.nodes[0].y_proto[0] = 0.7f;
+        v1_src.act_slab[0].act_id = 100;
+        v1_src.act_slab[0].traj_id = 50;
+        v1_src.act_slab[0].node_id = 0;
+        v1_src.act_slab[0].provenance = so19::continuum::Provenance::OBSERVED;
+        v1_src.act_slab[0].has_input = true;
+        v1_src.act_slab[0].has_outcome = true;
+        v1_src.act_slab[0].y_outcome[0] = 0.88f;
+        v1_src.act_slab[0].m_snap[0] = 0.33f;
+        v1_src.act_slab[0].h_carry[0] = 0.55f;
+        v1_src.trajectories[0].traj_id = 50;
+        v1_src.trajectories[0].root_act_id = 100;
+        v1_src.trajectories[0].head_act_id = 100;
+        v1_src.trajectories[0].status = so19::continuum::TrajectoryStatus::ACTIVE;
+        v1_src.trajectories[0].length = 1;
+        v1_src.slow_manifold.maturity = 0.66f;
+        v1_src.organs[0].attached = true;
+        v1_src.organs[0].trust_weight = 0.81f;
+
+        ByteWriter c1w, m1w;
+        so19::continuum::serialize_continuum_core(v1_src, c1w);
+        so19::continuum::serialize_continuum_morpho(v1_src, m1w);
+        Sc19MorphologyMeta meta1{};
+        meta1.node_count = 1;
+        std::vector<uint8_t> env1 = wrap_sc19_envelope(SC19_SUBSTRATE_CONTINUUM, c1w.buf, m1w.buf, meta1);
+        auto v2_file = base_dir / "v2_source.bin";
+        atomic_write_bytes(v2_file, env1.data(), env1.size());
+        std::string v2_sha_before = Sha256::hash_file_hex(v2_file);
+
+        ContinuumV2State imported_v3{};
+        V2ImportReport imp_rep{};
+        import_sc19_v2_to_v3(v2_file.string(), imported_v3, imp_rep);
+        std::string v2_sha_after = Sha256::hash_file_hex(v2_file);
+
+        auto imp_run_dir = base_dir / "imported_v3_run";
+        auto r_imp = run_self_subprocess(exe_path, {
+            "--individual-dir", imp_run_dir.string(), "--backend", copt.backend,
+            "--mode", "run", "--import-v2-ckpt", v2_file.string(), "--add-ticks", "10"
+        });
+        std::string v2_sha_after_cli = Sha256::hash_file_hex(v2_file);
+
+        ok_v2_import =
+            (v2_sha_before == v2_sha_after) &&
+            (v2_sha_before == v2_sha_after_cli) &&
+            imp_rep.envelope_sha256_verified &&
+            imp_rep.id_maps_verified &&
+            (imp_rep.nodes_imported == 1) &&
+            (imp_rep.activations_imported == 1) &&
+            (imp_rep.trajectories_imported == 1) &&
+            (imp_rep.default_cadence_rate == 1.0f) &&
+            (imported_v3.regions[0].omega_phase == 0.75f) &&
+            (imported_v3.regions[0].cadence_rate == 1.0f) &&
+            (imported_v3.next_host_logical_id > imp_rep.max_imported_logical_id) &&
+            (imported_v3.next_device_logical_id > imp_rep.max_imported_logical_id) &&
+            (r_imp.exit_code == 0);
+    }
+
     bool all_pass = reject_corrupt_man && reject_corrupt_env && reject_corrupt_morpho &&
                     reject_magic && reject_trunc && reject_schema && reject_substrate &&
-                    ok_cmds && ctrl_changed_state && ok_migration;
+                    ok_cmds && ctrl_changed_state && ok_migration && ok_v2_import;
 
     std::cout << "{"
               << "\"scratch_dir\":\"" << json_escape(base_dir.string()) << "\","
@@ -2106,6 +2296,7 @@ int run_test_recovery_v3(const std::string& exe_path, const ContinuumV2Opts& cop
               << "\"granular_controls_pass\":" << (ok_cmds ? "true" : "false") << ","
               << "\"control_changed_state_pass\":" << (ctrl_changed_state ? "true" : "false") << ","
               << "\"sc19v3_migration_pass\":" << (ok_migration ? "true" : "false") << ","
+              << "\"sc19v2_to_v3_import_pass\":" << (ok_v2_import ? "true" : "false") << ","
               << "\"all_pass\":" << (all_pass ? "true" : "false")
               << "}\n";
     return all_pass ? 0 : 1;

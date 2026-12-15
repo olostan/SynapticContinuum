@@ -16,7 +16,7 @@
 //   - IContinuumBackend (abstract host-side backend interface)
 // ============================================================================
 
-#include "../continuum_math_common.hpp"
+#include "../continuum_canonical_ops.hpp"
 
 #include <algorithm>
 #include <array>
@@ -171,7 +171,7 @@ struct BackendPlacementTable {
             };
             t.op_placements[OP_QUIET_CONSOLIDATE] = {
                 OpPlacement::HOST_ONLY_EXPLICIT,
-                "Explicit host-only boundary for SlowManifoldV2 Adam step, page reclamation, and ColdSummaryPage archival (never silent fallback)"
+                "HOST_ONLY_EXPLICIT: invoked by engine ONLY at explicit coherent device->host maintenance boundary for SlowManifoldV2 Adam consolidation, reactivation, and ColdSummaryPage archival; NEVER dispatched to GPU execute_batch (zero silent fallback)"
             };
             (void)dev;
         }
@@ -325,10 +325,41 @@ struct RunningScalarStats {
     }
 };
 
+// Compact POD packet for bounded host -> device sensory ingress (zero full-state overwrite)
+struct SensoryIngressPacket {
+    uint64_t event_correlation_id = 0;
+    uint64_t target_traj_id = 0;
+    uint64_t target_node_id = 0;
+    uint64_t pred_act_id = 0;
+    double   native_time = 0.0;
+    float    consequence_mag = 0.0f;
+    uint8_t  has_input = 0;
+    uint8_t  has_ctx = 0;
+    uint8_t  has_consequence = 0;
+    uint8_t  reserved = 0;
+    float    x_obs[D_OBS_V2]{};
+    float    c_obs[D_CTX_V2]{};
+    float    y_obs[D_OUT_V2]{};
+};
+
+// Transient bimodal readout cache for prediction-before-publication
+struct BimodalReadout {
+    uint64_t act_logical_id = 0;
+    float    y_mode1[D_OUT_V2]{};
+    float    y_mode2[D_OUT_V2]{};
+    float    y_horizon2[D_OUT_V2]{};
+    float    p_mode1 = 1.0f;
+    float    prob_env = 0.5f;
+    float    confidence = 0.5f;
+    float    uncertainty = 0.5f;
+    float    priority = 0.25f;
+};
+
 // ============================================================================
 // 4. CANONICAL LOGICAL STATE (ContinuumV2State)
 // ============================================================================
 struct ContinuumV2State {
+    DomainOwnership ownership{};
     // Paged contiguous SoA pools (runtime-extensible within ResourceBudget)
     std::vector<NodePage>        node_pages;
     std::vector<ActivationPage>  act_pages;
@@ -372,17 +403,32 @@ struct ContinuumV2State {
     double             native_time = 0.0;
     uint32_t           geom_version = 1;
     uint32_t           law_version = 1;
-    uint64_t           next_logical_id = 1;
+    uint64_t           next_host_logical_id = 2ULL;   // Even IDs: 2, 4, 6...
+    uint64_t           next_device_logical_id = 1ULL; // Odd IDs:  1, 3, 5...
+    uint64_t           quiet_cursor = 0;
     Rng                rng{230001ULL};
     RunningScalarStats mag_stats{};
     RunningScalarStats err_stats{};
+    BimodalReadout     last_readout{};
 
     // Active runtime counts (bounded by MAX_REGIONS_V2 / MAX_SEGMENTS_V2)
     uint32_t active_region_count = 4;
     uint32_t active_segment_count = 8;
 
+    uint64_t allocate_host_logical_id() {
+        const uint64_t id = next_host_logical_id;
+        next_host_logical_id += 2ULL;
+        return id;
+    }
+
+    uint64_t allocate_device_logical_id() {
+        const uint64_t id = next_device_logical_id;
+        next_device_logical_id += 2ULL;
+        return id;
+    }
+
     uint64_t allocate_logical_id() {
-        return next_logical_id++;
+        return allocate_host_logical_id();
     }
 
     // Generation-safe O(1) handle resolution helpers (zero global scan)
@@ -470,8 +516,20 @@ public:
     // Execute a single homogeneous batch (supports batch_size == 1 up to max_frontier_items)
     virtual void execute_batch(const WorkBatchHeader& batch) = 0;
 
+    // Drive multi-wave device-resident execution without per-group CPU roundtrips
+    virtual uint32_t execute_resident_chain(uint32_t max_waves, uint32_t max_batches_per_wave) = 0;
+
+    // Return earliest future ready_time / delivery_time from authoritative frontier (device or host)
+    virtual bool query_next_ready_time(double& out_next_time) const = 0;
+
+    // Bounded incremental sensory ingress to device (ZERO full-state H2D overwrite)
+    virtual void ingest_event_to_device(const SensoryIngressPacket& pkt, const WorkItem* new_items, uint32_t new_count) = 0;
+
     // Commit accumulated NodeDeltaRecords (sorted canonically if deterministic_reduction=1)
     virtual void commit_deltas() = 0;
+
+    // Execute deterministic delta commit on-device for GPU backends or locally on CPU
+    virtual void commit_deltas_resident() = 0;
 
     // Drain emitted MorphoProposals for explicit host topology commit
     virtual std::vector<MorphoProposal> drain_proposals() = 0;

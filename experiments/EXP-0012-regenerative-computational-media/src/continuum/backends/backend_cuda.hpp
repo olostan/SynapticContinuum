@@ -25,6 +25,7 @@
 // ============================================================================
 
 #include "../continuum_arena.hpp"
+#include "../continuum_canonical_ops.hpp"
 #include "../continuum_math_common.hpp"
 #include "backend_interface.hpp"
 
@@ -72,6 +73,31 @@ inline const char* cuda_status_str(CudaBackendStatus s) noexcept {
 }
 
 // ============================================================================
+// 1b. COMPACT SENSORY EVENT INGRESS PACKET (Zero Full-State H2D Overwrite)
+// ============================================================================
+struct CudaSensoryPacket {
+    double   event_time = 0.0;
+    uint64_t event_correlation_id = 0;
+    uint64_t target_traj_id = 0;
+    uint64_t bound_pred_act_id = 0;
+    uint64_t created_act_id = 0;
+    uint64_t resolved_node_id = 0;
+    uint32_t segment_id = 0;
+    uint32_t region_id = 0;
+    uint32_t organ_id = 0;
+    uint8_t  has_input = 0;
+    uint8_t  has_consequence = 0;
+    uint8_t  bind_self_conseq = 0;
+    uint8_t  has_ctx = 0;
+    float    consequence_mag = 0.0f;
+    float    salience_mod = 0.0f;
+    float    z_geom[DIM_TILE]{};
+    float    x_obs[D_OBS_V2]{};
+    float    c_obs[D_CTX_V2]{};
+    float    y_obs[D_OUT_V2]{};
+};
+
+// ============================================================================
 // 2. FLAT POD DEVICE ARENA VIEW (Passed by value to CUDA kernels)
 // ============================================================================
 // Pure POD, trivially copyable, zero host containers, zero virtual dispatch.
@@ -83,6 +109,10 @@ struct CudaDeviceArenaView {
     EdgePage*          edge_pages = nullptr;
     DimGroupPage*      dim_group_pages = nullptr;
     ColdSummaryPage*   cold_pages = nullptr;
+    SlowManifoldV2*    d_slow_manifold = nullptr;
+    PendingPrediction* d_pending_preds = nullptr;
+    CudaSensoryPacket* d_sensory_packet = nullptr;
+    BimodalReadout*    d_last_readout = nullptr;
 
     uint32_t           node_page_count = 0;
     uint32_t           node_page_cap = 0;
@@ -96,6 +126,8 @@ struct CudaDeviceArenaView {
     uint32_t           dim_group_page_cap = 0;
     uint32_t           cold_page_count = 0;
     uint32_t           cold_page_cap = 0;
+    uint32_t           pending_pred_cap = 0;
+    uint32_t           current_pending_pred_count = 0;
 
     // Device-readable O(1) open-addressing hash tables (power-of-2 mask)
     IdMapEntry*        node_id_map = nullptr;
@@ -147,13 +179,24 @@ struct CudaDeviceArenaView {
     uint32_t*          d_next_frontier_count = nullptr;
     uint32_t*          d_delta_count = nullptr;
 
-    // Auxiliary device atomic cursors & counters
+    // Auxiliary device atomic cursors, locks & disjoint odd ID allocator
     uint32_t*          d_batch_count = nullptr;
     uint32_t*          d_compacted_count = nullptr;
     uint32_t*          d_seg_msg_count = nullptr;
+    uint32_t*          d_pending_pred_count = nullptr;
+    uint32_t*          d_act_page_count = nullptr;
+    uint32_t*          d_traj_page_count = nullptr;
     uint32_t*          d_act_alloc_cursor = nullptr;
     uint32_t*          d_traj_alloc_cursor = nullptr;
-    uint64_t*          d_next_logical_id = nullptr;
+    uint64_t*          d_next_device_logical_id = nullptr; // Odd IDs 1, 3, 5... (disjoint from host even IDs)
+    double*            d_min_next_ready_time = nullptr;
+    uint32_t*          d_region_locks = nullptr;           // [MAX_REGIONS_V2] per-region CAS spinlock
+    uint8_t*           d_compact_item_state = nullptr;     // [frontier_cap] compact classification scratch
+    uint64_t*          d_traj_seen_keys = nullptr;         // [traj_seen_cap] per-wave trajectory guard keys
+    uint32_t*          d_traj_seen_stamps = nullptr;       // [traj_seen_cap] per-wave stamp
+    uint32_t*          d_traj_seen_winners = nullptr;      // [traj_seen_cap] winning WorkItem index
+    uint32_t           traj_seen_mask = 0;
+    uint32_t           compact_wave_stamp = 1;
 
     // Live device telemetry & config snapshot
     AccountingStats*   d_stats = nullptr;
@@ -162,6 +205,9 @@ struct CudaDeviceArenaView {
     uint32_t           current_frontier_in_count = 0;
     uint32_t           rare_protected_quota_per_batch = 16;
     uint32_t           max_horizon_cap = 12;
+    uint32_t           max_weak_forks_per_traj = 3;
+    uint32_t           current_geom_version = 1;
+    uint32_t           current_law_version = 1;
 };
 
 // ============================================================================
@@ -178,12 +224,17 @@ struct DirtyPageTracker {
     std::vector<uint8_t> edge_d2h;
     std::vector<uint8_t> dim_h2d;
     std::vector<uint8_t> dim_d2h;
+    std::vector<uint8_t> cold_h2d;
+    std::vector<uint8_t> cold_d2h;
     bool id_maps_h2d = false;
     bool regions_h2d = false;
     bool segments_h2d = false;
+    bool slow_manifold_h2d = false;
+    bool pending_preds_h2d = false;
+    bool seg_messages_h2d = false;
 
     void resize(uint32_t n_pages, uint32_t a_pages, uint32_t t_pages,
-                uint32_t e_pages, uint32_t d_pages) {
+                uint32_t e_pages, uint32_t d_pages, uint32_t c_pages = 0u) {
         node_h2d.resize(n_pages, 0);
         node_d2h.resize(n_pages, 0);
         act_h2d.resize(a_pages, 0);
@@ -194,6 +245,10 @@ struct DirtyPageTracker {
         edge_d2h.resize(e_pages, 0);
         dim_h2d.resize(d_pages, 0);
         dim_d2h.resize(d_pages, 0);
+        if (c_pages > 0u) {
+            cold_h2d.resize(c_pages, 0);
+            cold_d2h.resize(c_pages, 0);
+        }
     }
 
     void mark_all_h2d() {
@@ -202,9 +257,13 @@ struct DirtyPageTracker {
         std::fill(traj_h2d.begin(), traj_h2d.end(), uint8_t{1});
         std::fill(edge_h2d.begin(), edge_h2d.end(), uint8_t{1});
         std::fill(dim_h2d.begin(), dim_h2d.end(), uint8_t{1});
+        std::fill(cold_h2d.begin(), cold_h2d.end(), uint8_t{1});
         id_maps_h2d = true;
         regions_h2d = true;
         segments_h2d = true;
+        slow_manifold_h2d = true;
+        pending_preds_h2d = true;
+        seg_messages_h2d = true;
     }
 
     void mark_all_d2h() {
@@ -213,6 +272,7 @@ struct DirtyPageTracker {
         std::fill(traj_d2h.begin(), traj_d2h.end(), uint8_t{1});
         std::fill(edge_d2h.begin(), edge_d2h.end(), uint8_t{1});
         std::fill(dim_d2h.begin(), dim_d2h.end(), uint8_t{1});
+        std::fill(cold_d2h.begin(), cold_d2h.end(), uint8_t{1});
     }
 
     void mark_node_h2d(uint32_t p) { if (p < node_h2d.size()) node_h2d[p] = 1; }
@@ -220,27 +280,35 @@ struct DirtyPageTracker {
     void mark_traj_h2d(uint32_t p) { if (p < traj_h2d.size()) traj_h2d[p] = 1; }
     void mark_edge_h2d(uint32_t p) { if (p < edge_h2d.size()) edge_h2d[p] = 1; }
     void mark_dim_h2d(uint32_t p)  { if (p < dim_h2d.size())  dim_h2d[p] = 1; }
+    void mark_cold_h2d(uint32_t p) { if (p < cold_h2d.size()) cold_h2d[p] = 1; }
 
     void mark_node_d2h(uint32_t p) { if (p < node_d2h.size()) node_d2h[p] = 1; }
     void mark_act_d2h(uint32_t p)  { if (p < act_d2h.size())  act_d2h[p] = 1; }
     void mark_traj_d2h(uint32_t p) { if (p < traj_d2h.size()) traj_d2h[p] = 1; }
+    void mark_edge_d2h(uint32_t p) { if (p < edge_d2h.size()) edge_d2h[p] = 1; }
+    void mark_dim_d2h(uint32_t p)  { if (p < dim_d2h.size())  dim_d2h[p] = 1; }
+    void mark_cold_d2h(uint32_t p) { if (p < cold_d2h.size()) cold_d2h[p] = 1; }
 };
 
 struct PinnedStagingBuffers {
-    WorkItem*        sensory_ingress = nullptr;
-    uint32_t         sensory_ingress_cap = 0;
+    WorkItem*          sensory_ingress = nullptr;
+    uint32_t           sensory_ingress_cap = 0;
 
-    MorphoProposal*  proposals = nullptr;
-    uint32_t         proposals_cap = 0;
+    MorphoProposal*    proposals = nullptr;
+    uint32_t           proposals_cap = 0;
 
-    NodeDeltaRecord* deltas = nullptr;
-    uint32_t         deltas_cap = 0;
+    NodeDeltaRecord*   deltas = nullptr;
+    uint32_t           deltas_cap = 0;
 
-    WorkBatchHeader* batch_headers = nullptr;
-    uint32_t         batch_headers_cap = 0;
+    WorkBatchHeader*   batch_headers = nullptr;
+    uint32_t           batch_headers_cap = 0;
 
-    AccountingStats* stats = nullptr;
-    uint32_t*        counters = nullptr; // [0]=proposals, [1]=next_frontier, [2]=deltas, [3]=batches
+    CudaSensoryPacket* sensory_packet = nullptr;
+    BimodalReadout*    last_readout = nullptr;
+    AccountingStats*   stats = nullptr;
+    double*            min_next_ready_time = nullptr;
+    uint64_t*          next_device_logical_id = nullptr;
+    uint32_t*          counters = nullptr; // [0]=proposals, [1]=next_frontier, [2]=deltas, [3]=batches, [4]=act_pages, [5]=traj_pages, [6]=seg_msgs, [7]=pending_preds
 };
 
 // Host-side mirror descriptor pointing to contiguous host page pools for
@@ -256,6 +324,8 @@ struct HostArenaMirror {
     uint32_t           edge_page_count = 0;
     DimGroupPage*      dim_group_pages = nullptr;
     uint32_t           dim_group_page_count = 0;
+    ColdSummaryPage*   cold_pages = nullptr;
+    uint32_t           cold_page_count = 0;
 
     const IdMapEntry*  node_id_map = nullptr;
     uint32_t           node_id_cap = 0;
@@ -270,9 +340,17 @@ struct HostArenaMirror {
     uint32_t                 region_count = 0;
     const PhysicalSegmentV2* segments = nullptr;
     uint32_t                 segment_count = 0;
+    const SlowManifoldV2*    slow_manifold = nullptr;
+    const PendingPrediction* pending_preds = nullptr;
+    uint32_t                 pending_pred_count = 0;
+    const SegmentMessageV2*  seg_messages = nullptr;
+    uint32_t                 seg_msg_count = 0;
     const std::vector<uint32_t>* seg_extra_node_pages = nullptr;
     uint32_t                 seg_extra_array_count = 0;
     uint32_t                 max_horizon_cap = 12;
+    uint32_t                 max_weak_forks_per_traj = 3;
+    uint32_t                 geom_version = 1;
+    uint32_t                 law_version = 1;
 
     static HostArenaMirror from_state(ContinuumV2State& st) noexcept {
         HostArenaMirror m{};
@@ -286,6 +364,8 @@ struct HostArenaMirror {
         m.edge_page_count = static_cast<uint32_t>(st.edge_pages.size());
         m.dim_group_pages = st.dim_group_pages.data();
         m.dim_group_page_count = static_cast<uint32_t>(st.dim_group_pages.size());
+        m.cold_pages = st.cold_pages.data();
+        m.cold_page_count = static_cast<uint32_t>(st.cold_pages.size());
 
         m.node_id_map = st.node_id_map.entries.data();
         m.node_id_cap = static_cast<uint32_t>(st.node_id_map.entries.size());
@@ -300,9 +380,17 @@ struct HostArenaMirror {
         m.region_count = st.active_region_count;
         m.segments = st.segments;
         m.segment_count = st.active_segment_count;
+        m.slow_manifold = &st.slow_manifold;
+        m.pending_preds = st.pending_preds.data();
+        m.pending_pred_count = static_cast<uint32_t>(st.pending_preds.size());
+        m.seg_messages = st.seg_messages.data();
+        m.seg_msg_count = static_cast<uint32_t>(st.seg_messages.size());
         m.seg_extra_node_pages = st.seg_extra_node_pages.data();
         m.seg_extra_array_count = MAX_SEGMENTS_V2;
         m.max_horizon_cap = st.budget.max_horizon_cap;
+        m.max_weak_forks_per_traj = st.budget.max_weak_forks_per_traj;
+        m.geom_version = st.geom_version;
+        m.law_version = st.law_version;
         return m;
     }
 };
@@ -327,7 +415,12 @@ public:
     void sync_device_to_host() override;
     std::vector<WorkBatchHeader> compact_and_schedule_batches(uint32_t max_batches = 0) override;
     void execute_batch(const WorkBatchHeader& batch) override;
+    uint32_t execute_resident_chain(uint32_t max_waves, uint32_t max_batches_per_wave) override;
+    bool query_next_ready_time(double& out_next_time) const override;
+    void ingest_event_to_device(const SensoryIngressPacket& pkt,
+                                const WorkItem* new_items, uint32_t new_count) override;
     void commit_deltas() override;
+    void commit_deltas_resident() override;
     std::vector<MorphoProposal> drain_proposals() override;
 
     // Explicit VRAM lifecycle & budget-extensible pool growth
@@ -348,9 +441,18 @@ public:
 
     // Bounded sensory ingress (pinned H2D) & native GPU-resident multi-step loop
     CudaBackendStatus stage_sensory_ingress(const WorkItem* items, uint32_t count);
+    CudaBackendStatus ingest_event_to_device(const CudaSensoryPacket& pkt,
+                                             const WorkItem* new_items, uint32_t new_count);
+    CudaBackendStatus ingest_event_to_device(const CudaSensoryPacket& pkt,
+                                             const std::vector<WorkItem>& new_items);
+    CudaBackendStatus compact_and_schedule_device(uint32_t raw_item_count, double native_time,
+                                                  uint32_t max_batches, uint32_t& out_batch_count);
     CudaBackendStatus compact_and_schedule_device(uint32_t raw_item_count, double native_time,
                                                   uint32_t& out_batch_count);
     CudaBackendStatus dispatch_batch_status(const WorkBatchHeader& batch, double native_time);
+    CudaBackendStatus execute_resident_chain(uint32_t max_waves, uint32_t max_batches_per_wave,
+                                             uint32_t* out_waves_executed,
+                                             uint32_t* out_batches_executed = nullptr);
     CudaBackendStatus step_resident_chain(uint32_t max_native_steps, double step_dt,
                                           double& in_out_native_time);
 
@@ -364,26 +466,32 @@ public:
     DirtyPageTracker& dirty_tracker() noexcept { return dirty_; }
     const DirtyPageTracker& dirty_tracker() const noexcept { return dirty_; }
     const CudaDeviceArenaView& device_view() const noexcept { return dev_; }
+    const DomainOwnership& domain_ownership() const noexcept { return ownership_; }
+    uint64_t next_device_logical_id() const noexcept { return host_next_device_logical_id_; }
     CudaBackendStatus last_status() const noexcept { return last_status_; }
     int device_ordinal() const noexcept { return device_ordinal_; }
     uint64_t allocated_vram_bytes() const noexcept { return allocated_vram_bytes_; }
 
 private:
-    int                   device_ordinal_ = 0;
-    bool                  initialized_ = false;
-    CudaBackendStatus     last_status_ = CudaBackendStatus::NOT_INITIALIZED;
-    ContinuumV2State*     state_ = nullptr;
-    ResourceBudget        budget_{};
-    BackendPlacementTable placement_{};
-    EquivalenceContract   equiv_{};
-    CudaDeviceArenaView   dev_{};
-    DirtyPageTracker      dirty_{};
-    PinnedStagingBuffers  pinned_{};
+    int                           device_ordinal_ = 0;
+    bool                          initialized_ = false;
+    mutable CudaBackendStatus     last_status_ = CudaBackendStatus::NOT_INITIALIZED;
+    ContinuumV2State*             state_ = nullptr;
+    ResourceBudget                budget_{};
+    BackendPlacementTable         placement_{};
+    EquivalenceContract           equiv_{};
+    CudaDeviceArenaView           dev_{};
+    DirtyPageTracker              dirty_{};
+    mutable PinnedStagingBuffers  pinned_{};
+    DomainOwnership       ownership_{};
+    uint64_t              host_next_device_logical_id_ = 1ULL;
     uint64_t              allocated_vram_bytes_ = 0;
     uint32_t              id_map_cap_node_ = 0;
     uint32_t              id_map_cap_act_ = 0;
     uint32_t              id_map_cap_traj_ = 0;
     uint32_t              id_map_cap_edge_ = 0;
+    uint32_t              traj_seen_cap_ = 0;
+    uint32_t              compact_wave_stamp_ = 1;
     bool                  frontier_out_pending_ = false;
     std::vector<uint32_t> host_seg_extra_pages_{};
     std::vector<uint32_t> host_seg_extra_offsets_{};
@@ -411,7 +519,7 @@ private:
 #if defined(SC_ENABLE_CUDA)
 void cuda_launch_work_compact_and_schedule(
     const CudaDeviceArenaView& view, uint32_t raw_item_count,
-    double current_native_time, cudaStream_t stream);
+    double current_native_time, uint32_t max_batches, cudaStream_t stream);
 
 void cuda_launch_geom_predict_resolve(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream);
@@ -422,6 +530,9 @@ void cuda_launch_hist_attn_deref(
 void cuda_launch_frontier_propagate_and_fork(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream);
 
+void cuda_launch_weak_fork_eval(
+    const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream);
+
 void cuda_launch_retro_causal_traverse(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream);
 
@@ -430,6 +541,12 @@ void cuda_launch_plasticity_geom_and_propose(
 
 void cuda_launch_segment_msg_deliver(
     const CudaDeviceArenaView& view, const WorkBatchHeader& batch, cudaStream_t stream);
+
+void cuda_launch_commit_deltas(
+    const CudaDeviceArenaView& view, cudaStream_t stream);
+
+void cuda_launch_ingest_sensory_packet(
+    const CudaDeviceArenaView& view, cudaStream_t stream);
 #else
 // ============================================================================
 // 6. COMPILE-TIME STUB IMPLEMENTATIONS WHEN SC_ENABLE_CUDA IS UNDEFINED
@@ -473,9 +590,25 @@ inline void CudaContinuumBackend::execute_batch(const WorkBatchHeader&) {
     throw std::runtime_error("CudaContinuumBackend::execute_batch: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
 }
 
+inline uint32_t CudaContinuumBackend::execute_resident_chain(uint32_t, uint32_t) {
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    throw std::runtime_error("CudaContinuumBackend::execute_resident_chain: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
+}
+
+inline void CudaContinuumBackend::ingest_event_to_device(
+    const SensoryIngressPacket&, const WorkItem*, uint32_t) {
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    throw std::runtime_error("CudaContinuumBackend::ingest_event_to_device: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
+}
+
 inline void CudaContinuumBackend::commit_deltas() {
     last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
     throw std::runtime_error("CudaContinuumBackend::commit_deltas: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
+}
+
+inline void CudaContinuumBackend::commit_deltas_resident() {
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    throw std::runtime_error("CudaContinuumBackend::commit_deltas_resident: compiled without SC_ENABLE_CUDA (zero silent CPU fallback)");
 }
 
 inline std::vector<MorphoProposal> CudaContinuumBackend::drain_proposals() {
@@ -514,6 +647,25 @@ inline CudaBackendStatus CudaContinuumBackend::stage_sensory_ingress(const WorkI
     return last_status_;
 }
 
+inline CudaBackendStatus CudaContinuumBackend::ingest_event_to_device(
+    const CudaSensoryPacket&, const WorkItem*, uint32_t) {
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    return last_status_;
+}
+
+inline CudaBackendStatus CudaContinuumBackend::ingest_event_to_device(
+    const CudaSensoryPacket&, const std::vector<WorkItem>&) {
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    return last_status_;
+}
+
+inline CudaBackendStatus CudaContinuumBackend::compact_and_schedule_device(
+    uint32_t, double, uint32_t, uint32_t& out_batch_count) {
+    out_batch_count = 0;
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    return last_status_;
+}
+
 inline CudaBackendStatus CudaContinuumBackend::compact_and_schedule_device(
     uint32_t, double, uint32_t& out_batch_count) {
     out_batch_count = 0;
@@ -526,10 +678,24 @@ inline CudaBackendStatus CudaContinuumBackend::dispatch_batch_status(const WorkB
     return last_status_;
 }
 
+inline CudaBackendStatus CudaContinuumBackend::execute_resident_chain(
+    uint32_t, uint32_t, uint32_t* out_waves_executed, uint32_t* out_batches_executed) {
+    if (out_waves_executed) *out_waves_executed = 0u;
+    if (out_batches_executed) *out_batches_executed = 0u;
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    return last_status_;
+}
+
 inline CudaBackendStatus CudaContinuumBackend::step_resident_chain(
     uint32_t, double, double&) {
     last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
     return last_status_;
+}
+
+inline bool CudaContinuumBackend::query_next_ready_time(double& out_next_time) const {
+    out_next_time = 0.0;
+    last_status_ = CudaBackendStatus::CUDA_DISABLED_AT_COMPILE;
+    return false;
 }
 
 inline CudaBackendStatus CudaContinuumBackend::readback_proposals(std::vector<MorphoProposal>& out) {

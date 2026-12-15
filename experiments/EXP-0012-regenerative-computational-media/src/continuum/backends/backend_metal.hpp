@@ -58,6 +58,8 @@ struct ContinuumArenaBindings {
     RegionV2*                      regions = nullptr;       // MAX_REGIONS_V2 elements
     PhysicalSegmentV2*             segments = nullptr;      // MAX_SEGMENTS_V2 elements
     std::vector<SegmentMessageV2>* seg_messages = nullptr;
+    std::vector<PendingPrediction>* pending_preds = nullptr;
+    SlowManifoldV2*                slow_manifold = nullptr;
     ContinuumConfigV2*             config = nullptr;
     AccountingStats*               stats = nullptr;
 
@@ -76,6 +78,8 @@ struct ContinuumArenaBindings {
         b.regions = st.regions;
         b.segments = st.segments;
         b.seg_messages = &st.seg_messages;
+        b.pending_preds = &st.pending_preds;
+        b.slow_manifold = &st.slow_manifold;
         b.config = &st.cfg;
         b.stats = &st.stats;
         return b;
@@ -127,6 +131,27 @@ struct MetalStepResult {
     double   gpu_kernel_time_ms = 0.0;
 };
 
+// Bounded POD sensory ingress packet staged to device without overwriting device-owned pages
+struct MetalSensoryEventPacket {
+    double   event_time = 0.0;
+    uint64_t event_correlation_id = 0;
+    uint64_t target_traj_id = 0;
+    uint64_t act_logical_id = 0;       // Optional pre-assigned ID (0 = allocate odd device ID)
+    uint64_t target_node_id = 0;       // Resolved node logical ID (0 = unresolved)
+    uint32_t segment_id = 0;
+    uint32_t region_id = 0;
+    uint8_t  has_input = 0;
+    uint8_t  has_consequence = 0;
+    uint8_t  has_ctx = 0;
+    uint8_t  register_pending_pred = 1;
+    float    consequence_mag = 0.0f;
+    float    accept_window = 2.0f;
+    float    x_obs[D_OBS_V2]{};
+    float    c_obs[D_CTX_V2]{};
+    float    y_obs[D_OUT_V2]{};
+    float    z_geom[DIM_TILE]{};
+};
+
 // ============================================================================
 // MetalContinuumBackend — Unified-Memory MSL Compute Engine
 // ============================================================================
@@ -155,7 +180,11 @@ public:
     void sync_device_to_host() override;
     std::vector<WorkBatchHeader> compact_and_schedule_batches(uint32_t max_batches = 0) override;
     void execute_batch(const WorkBatchHeader& batch) override;
+    uint32_t execute_resident_chain(uint32_t max_waves, uint32_t max_batches_per_wave) override;
+    bool query_next_ready_time(double& out_next_time) const override;
+    void ingest_event_to_device(const SensoryIngressPacket& pkt, const WorkItem* new_items, uint32_t new_count) override;
     void commit_deltas() override;
+    void commit_deltas_resident() override;
     std::vector<MorphoProposal> drain_proposals() override;
 
     // ------------------------------------------------------------------------
@@ -179,13 +208,37 @@ public:
 
     // Multi-Step Single-Command-Buffer Execution:
     // Encodes compact+schedule -> geom_predict_resolve -> hist_attn_deref ->
-    // frontier_propagate_and_fork -> retro_causal_traverse -> plasticity_geom_and_propose
+    // frontier_propagate_and_fork -> weak_fork_eval -> retro_causal_traverse ->
+    // plasticity_geom_and_propose -> commit_deltas
     // into ONE MTLCommandBuffer using memoryBarrierWithScope:MTLBarrierScopeBuffers
     // between dependent passes, WITHOUT waiting on host until flush_and_wait()!
     void begin_command_batch();
-    void encode_compact_and_schedule(double native_time, uint32_t ingress_work_count);
+    void encode_compact_and_schedule(double native_time, uint32_t ingress_work_count, uint32_t max_batches_per_wave = 0);
     void encode_native_step_sequence(double native_time, bool include_retro_pass, bool include_plasticity_pass);
+    void encode_commit_deltas_pass(double native_time);
     void encode_quiet_consolidation_pass(double native_time);
+
+    // Coherent Multi-Wave Device-Resident Chain (ZERO per-wave full-state H2D upload!)
+    MetalStepResult execute_resident_chain(
+        uint32_t max_waves,
+        uint32_t max_batches_per_wave,
+        double native_time,
+        bool include_retro_pass = true,
+        bool include_plasticity_pass = true);
+
+    // Bounded transactional sensory ingress (ZERO overwrite of device-owned pages!)
+    uint64_t ingest_event_to_device(
+        const MetalSensoryEventPacket& pkt,
+        const WorkItem* new_items,
+        uint32_t new_count);
+    uint64_t ingest_event_to_device(
+        const MetalSensoryEventPacket& pkt,
+        const std::vector<WorkItem>& new_items) {
+        return ingest_event_to_device(pkt, new_items.data(), static_cast<uint32_t>(new_items.size()));
+    }
+
+    const DomainOwnership& domain_ownership() const noexcept { return domain_ownership_; }
+    uint64_t next_device_logical_id() const noexcept { return next_device_logical_id_; }
 
     // Explicit `waitUntilCompleted` ONLY at sensory / checkpoint / morpho-commit boundaries!
     MetalStepResult flush_and_wait(bool readback_proposals_and_deltas, bool readback_full_stats);
@@ -197,6 +250,8 @@ public:
     void drain_next_frontier_items(std::vector<WorkItem>& out_items);
 
 private:
+    MetalStepResult flush_and_wait_const(bool readback_proposals_and_deltas, bool readback_full_stats) const;
+
     struct Impl;
     std::unique_ptr<Impl> impl_;
     ContinuumV2State*     bound_state_ = nullptr;
@@ -204,12 +259,15 @@ private:
     ResourceBudget        budget_{};
     ContinuumConfigV2     active_cfg_{};
     MetalDeviceCaps       caps_{};
-    AccountingStats       device_stats_{};
+    mutable AccountingStats device_stats_{};
     BackendPlacementTable placement_{};
     EquivalenceContract   equiv_{};
     bool                  initialized_ = false;
     bool                  frontier_dirty_host_ = true;
+    mutable uint64_t      next_device_logical_id_ = 1ULL; // Disjoint odd IDs: 1, 3, 5, ...
+    DomainOwnership       domain_ownership_{};
     std::vector<WorkItem> synced_frontier_snapshot_;
+    mutable std::vector<SegmentMessageV2> seg_msg_scratch_;
 };
 
 } // namespace so19::continuum::v2

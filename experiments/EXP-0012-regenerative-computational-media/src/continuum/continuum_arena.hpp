@@ -111,7 +111,28 @@ enum class EdgeKindV2 : uint8_t {
     DIRECTED_TRANSITION = 0, // A -> B strictly distinct from B -> A
     CROSS_SEGMENT_SPARSE = 1,
     CONSOLIDATED_SHORTCUT = 2,
-    INHIBITORY_COMPETITION = 3
+    INHIBITORY_COMPETITION = 3,
+    SPECULATIVE_HYPOTHESIS = 4 // Grounding-separated speculative edge (Review 3 P0 #4)
+};
+
+// Explicit single-owner state domain protocol (Review 3 P0 #2)
+enum class DomainOwner : uint8_t {
+    HOST = 0,
+    DEVICE = 1,
+    COHERENT_SHARED = 2
+};
+
+struct DomainOwnership {
+    DomainOwner hot_pages = DomainOwner::HOST;
+    DomainOwner frontier = DomainOwner::HOST;
+    DomainOwner id_maps = DomainOwner::HOST;
+    DomainOwner regions_mod = DomainOwner::HOST;
+    DomainOwner deltas = DomainOwner::HOST;
+    DomainOwner proposals = DomainOwner::HOST;
+    uint64_t hot_pages_ver = 1;
+    uint64_t frontier_ver = 1;
+    uint64_t id_maps_ver = 1;
+    uint64_t regions_mod_ver = 1;
 };
 
 enum class OrganRoleV2 : uint8_t {
@@ -462,15 +483,21 @@ struct EdgePage {
     uint32_t age[EDGE_PAGE_CAP]{};
 };
 
-// Evidence-bound pending prediction (Review 1 §3: bind observed outcome to the actual predicted event!)
+// Evidence-bound pending prediction (Review 1 §3 & Review 3 P0 #4)
+// Strictly one-shot, correlation-checked, acceptance-windowed, and immutable once grounded!
 struct PendingPrediction {
-    bool valid = false;
+    uint8_t  valid = 0;
+    uint8_t  consumed = 0;             // One-shot consumption flag (never double-bound!)
+    uint8_t  is_same_event = 0;        // 1 = same-event supervised obs, 0 = delayed outcome
+    uint8_t  provenance = 0;           // ProvenanceV2 (IMAGINED/SPECULATIVE never train as OBSERVED truth!)
+    uint64_t event_correlation_id = 0; // Explicit sensory/causal event correlation token
     uint64_t pred_act_id = 0;
     uint64_t traj_id = 0;
     uint64_t target_node_id = 0;
+    double   created_time = 0.0;
     double   expected_time = 0.0;
+    double   accept_window = 2.0;      // Explicit temporal acceptance window |t_obs - expected_time| <= window
     uint32_t horizon_step = 1;
-    uint8_t  provenance = 0; // ProvenanceV2 (IMAGINED/SPECULATIVE never train as OBSERVED truth!)
     float    prob_env = 0.5f;
     float    uncertainty = 0.5f;
     float    z_pred[DIM_TILE]{};
@@ -612,6 +639,10 @@ struct AccountingStats {
     uint64_t dim_expansions = 0;
     uint64_t host_to_device_bytes = 0;
     uint64_t device_to_host_bytes = 0;
+    uint64_t pending_preds_expired = 0;
+    uint64_t pending_preds_bound = 0;
+    uint64_t cold_summary_hits = 0;
+    uint64_t convergence_events = 0;
 };
 
 struct ContinuumConfigV2 {

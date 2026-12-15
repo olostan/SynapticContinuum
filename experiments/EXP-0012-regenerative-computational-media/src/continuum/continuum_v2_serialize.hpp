@@ -25,7 +25,10 @@
 
 #include "backends/backend_interface.hpp"
 #include "continuum_arena.hpp"
+#include "continuum_canonical_ops.hpp"
 #include "continuum_math_common.hpp"
+#include "continuum_serialize.hpp"
+#include "continuum_types.hpp"
 #include "../so19_morpho_world.hpp"
 #include "../so19_vivarium_common.hpp"
 
@@ -118,6 +121,48 @@ struct MigrationReportV3 {
     bool id_maps_verified = false;
     bool budget_expanded = false;
     bool segments_repartitioned = false;
+};
+
+struct V2ImportReport {
+    std::string source_path;
+    uint32_t source_schema_version = 0;
+    uint32_t source_substrate_id = 0;
+    uint64_t source_tick = 0;
+    double   source_phys_time = 0.0;
+    uint64_t source_seed = 0;
+    bool     has_runtime_wrapper = false;
+    bool     envelope_sha256_verified = false;
+    bool     manifest_sha256_verified = false;
+    std::string source_bin_sha256;
+
+    // Exact imported counts
+    uint64_t nodes_imported = 0;
+    uint64_t activations_imported = 0;
+    uint64_t grounded_activations_imported = 0;
+    uint64_t imagined_activations_imported = 0;
+    uint64_t trajectories_imported = 0;
+    uint64_t weak_forks_imported = 0;
+    uint64_t edges_imported = 0;
+    uint64_t remaps_imported = 0;
+    uint64_t regions_imported = 0;
+    uint64_t segments_imported = 0;
+    uint64_t organs_imported = 0;
+    uint64_t exceptions_imported = 0;
+    uint64_t causal_links_reconstructed = 0;
+    uint64_t max_imported_logical_id = 0;
+    uint64_t initialized_next_host_logical_id = 2;
+    uint64_t initialized_next_device_logical_id = 1;
+    bool     id_maps_verified = false;
+
+    // Explicit unavoidable v2 -> v3 defaults applied during import
+    float    default_cadence_rate = 1.0f;
+    float    default_history_influence = 1.0f;
+    float    default_temporal_decay_tau = 20.0f;
+    float    default_law_geom_flow_weight = 0.0f;
+    float    default_diag_precision = 1.0f;
+    float    default_prob_env = 0.5f;
+    bool     fresh_pending_predictions = true;
+    std::vector<std::string> unavoidable_defaults;
 };
 
 // ============================================================================
@@ -235,6 +280,10 @@ inline void write_accounting_stats(so19viv::ByteWriter& w, const AccountingStats
     w.write_pod(s.dim_expansions);
     w.write_pod(s.host_to_device_bytes);
     w.write_pod(s.device_to_host_bytes);
+    w.write_pod(s.pending_preds_expired);
+    w.write_pod(s.pending_preds_bound);
+    w.write_pod(s.cold_summary_hits);
+    w.write_pod(s.convergence_events);
 }
 
 inline void read_accounting_stats(so19viv::ByteReader& r, AccountingStats& s) {
@@ -264,6 +313,10 @@ inline void read_accounting_stats(so19viv::ByteReader& r, AccountingStats& s) {
     r.read_pod(s.dim_expansions);
     r.read_pod(s.host_to_device_bytes);
     r.read_pod(s.device_to_host_bytes);
+    r.read_pod(s.pending_preds_expired);
+    r.read_pod(s.pending_preds_bound);
+    r.read_pod(s.cold_summary_hits);
+    r.read_pod(s.convergence_events);
 }
 
 inline void write_config_v2(so19viv::ByteWriter& w, const ContinuumConfigV2& c) {
@@ -898,6 +951,9 @@ inline void write_work_item(so19viv::ByteWriter& w, const WorkItem& wi) {
     w.write_pod(wi.traj_logical_id);
     w.write_pod(wi.act_logical_id);
     w.write_pod(wi.node_logical_id);
+    w.write_pod(wi.dep_act_id);
+    w.write_pod(wi.expected_traj_gen);
+    w.write_pod(wi.stage_phase);
     w.write_pod(wi.ready_time);
     w.write_pod(wi.expire_time);
     w.write_pod(wi.priority);
@@ -915,6 +971,9 @@ inline void read_work_item(so19viv::ByteReader& r, WorkItem& wi) {
     r.read_pod(wi.traj_logical_id);
     r.read_pod(wi.act_logical_id);
     r.read_pod(wi.node_logical_id);
+    r.read_pod(wi.dep_act_id);
+    r.read_pod(wi.expected_traj_gen);
+    r.read_pod(wi.stage_phase);
     r.read_pod(wi.ready_time);
     r.read_pod(wi.expire_time);
     r.read_pod(wi.priority);
@@ -925,13 +984,18 @@ inline void read_work_item(so19viv::ByteReader& r, WorkItem& wi) {
 }
 
 inline void write_pending_pred(so19viv::ByteWriter& w, const PendingPrediction& pp) {
-    write_bool(w, pp.valid);
+    w.write_pod(pp.valid);
+    w.write_pod(pp.consumed);
+    w.write_pod(pp.is_same_event);
+    w.write_pod(pp.provenance);
+    w.write_pod(pp.event_correlation_id);
     w.write_pod(pp.pred_act_id);
     w.write_pod(pp.traj_id);
     w.write_pod(pp.target_node_id);
+    w.write_pod(pp.created_time);
     w.write_pod(pp.expected_time);
+    w.write_pod(pp.accept_window);
     w.write_pod(pp.horizon_step);
-    w.write_pod(pp.provenance);
     w.write_pod(pp.prob_env);
     w.write_pod(pp.uncertainty);
     write_farr(w, pp.z_pred);
@@ -940,18 +1004,114 @@ inline void write_pending_pred(so19viv::ByteWriter& w, const PendingPrediction& 
 }
 
 inline void read_pending_pred(so19viv::ByteReader& r, PendingPrediction& pp) {
-    pp.valid = read_bool(r);
+    r.read_pod(pp.valid);
+    r.read_pod(pp.consumed);
+    r.read_pod(pp.is_same_event);
+    r.read_pod(pp.provenance);
+    r.read_pod(pp.event_correlation_id);
     r.read_pod(pp.pred_act_id);
     r.read_pod(pp.traj_id);
     r.read_pod(pp.target_node_id);
+    r.read_pod(pp.created_time);
     r.read_pod(pp.expected_time);
+    r.read_pod(pp.accept_window);
     r.read_pod(pp.horizon_step);
-    r.read_pod(pp.provenance);
     r.read_pod(pp.prob_env);
     r.read_pod(pp.uncertainty);
     read_farr(r, pp.z_pred);
     read_farr(r, pp.y_pred);
     read_farr(r, pp.c_ctx);
+}
+
+inline void write_domain_ownership(so19viv::ByteWriter& w, const DomainOwnership& o) {
+    w.write_pod(static_cast<uint8_t>(o.hot_pages));
+    w.write_pod(static_cast<uint8_t>(o.frontier));
+    w.write_pod(static_cast<uint8_t>(o.id_maps));
+    w.write_pod(static_cast<uint8_t>(o.regions_mod));
+    w.write_pod(static_cast<uint8_t>(o.deltas));
+    w.write_pod(static_cast<uint8_t>(o.proposals));
+    w.write_pod(o.hot_pages_ver);
+    w.write_pod(o.frontier_ver);
+    w.write_pod(o.id_maps_ver);
+    w.write_pod(o.regions_mod_ver);
+}
+
+inline void read_domain_ownership(so19viv::ByteReader& r, DomainOwnership& o) {
+    auto read_owner = [&](DomainOwner& dst) {
+        uint8_t v = 0;
+        r.read_pod(v);
+        if (v > static_cast<uint8_t>(DomainOwner::COHERENT_SHARED)) {
+            throw std::runtime_error("SC19V3 invalid DomainOwner value");
+        }
+        dst = static_cast<DomainOwner>(v);
+    };
+    read_owner(o.hot_pages);
+    read_owner(o.frontier);
+    read_owner(o.id_maps);
+    read_owner(o.regions_mod);
+    read_owner(o.deltas);
+    read_owner(o.proposals);
+    r.read_pod(o.hot_pages_ver);
+    r.read_pod(o.frontier_ver);
+    r.read_pod(o.id_maps_ver);
+    r.read_pod(o.regions_mod_ver);
+}
+
+template <typename T, typename = void>
+struct HasNextLogicalId : std::false_type {};
+template <typename T>
+struct HasNextLogicalId<T, std::void_t<decltype(std::declval<const T&>().next_logical_id)>> : std::true_type {};
+
+template <typename StateT>
+inline uint64_t get_compat_next_logical_id(const StateT& st) {
+    uint64_t m = std::max(st.next_host_logical_id, st.next_device_logical_id);
+    if constexpr (HasNextLogicalId<StateT>::value) {
+        m = std::max(m, st.next_logical_id);
+    }
+    return m;
+}
+
+template <typename StateT>
+inline uint64_t get_raw_next_logical_id(const StateT& st) {
+    if constexpr (HasNextLogicalId<StateT>::value) {
+        return st.next_logical_id;
+    } else {
+        return std::max(st.next_host_logical_id, st.next_device_logical_id);
+    }
+}
+
+template <typename StateT>
+inline void set_compat_next_logical_id(StateT& st, uint64_t v) {
+    if constexpr (HasNextLogicalId<StateT>::value) {
+        st.next_logical_id = v;
+    } else {
+        (void)st;
+        (void)v;
+    }
+}
+
+inline void write_bimodal_readout(so19viv::ByteWriter& w, const BimodalReadout& br) {
+    w.write_pod(br.act_logical_id);
+    write_farr(w, br.y_mode1);
+    write_farr(w, br.y_mode2);
+    write_farr(w, br.y_horizon2);
+    w.write_pod(br.p_mode1);
+    w.write_pod(br.prob_env);
+    w.write_pod(br.confidence);
+    w.write_pod(br.uncertainty);
+    w.write_pod(br.priority);
+}
+
+inline void read_bimodal_readout(so19viv::ByteReader& r, BimodalReadout& br) {
+    r.read_pod(br.act_logical_id);
+    read_farr(r, br.y_mode1);
+    read_farr(r, br.y_mode2);
+    read_farr(r, br.y_horizon2);
+    r.read_pod(br.p_mode1);
+    r.read_pod(br.prob_env);
+    r.read_pod(br.confidence);
+    r.read_pod(br.uncertainty);
+    r.read_pod(br.priority);
 }
 
 inline void write_seg_msg_v2(so19viv::ByteWriter& w, const SegmentMessageV2& m) {
@@ -1173,7 +1333,11 @@ inline void serialize_continuum_v3_core(const ContinuumV2State& st, so19viv::Byt
     w.write_pod(st.law_version);
     w.write_pod(st.active_region_count);
     w.write_pod(st.active_segment_count);
-    w.write_pod(st.next_logical_id);
+    w.write_pod(ser_v3::get_raw_next_logical_id(st));
+    w.write_pod(st.next_host_logical_id);
+    w.write_pod(st.next_device_logical_id);
+    w.write_pod(st.quiet_cursor);
+    ser_v3::write_domain_ownership(w, st.ownership);
 
     ser_v3::write_resource_budget(w, st.budget);
     ser_v3::write_accounting_stats(w, st.stats);
@@ -1182,6 +1346,7 @@ inline void serialize_continuum_v3_core(const ContinuumV2State& st, so19viv::Byt
     for (int i = 0; i < 4; ++i) w.write_pod(st.rng.s[i]);
     ser_v3::write_running_stats(w, st.mag_stats);
     ser_v3::write_running_stats(w, st.err_stats);
+    ser_v3::write_bimodal_readout(w, st.last_readout);
 
     for (uint32_t r = 0; r < MAX_REGIONS_V2; ++r) {
         ser_v3::write_region_v2(w, st.regions[r]);
@@ -1198,7 +1363,13 @@ inline void deserialize_continuum_v3_core(so19viv::ByteReader& r, ContinuumV2Sta
     r.read_pod(st.law_version);
     r.read_pod(st.active_region_count);
     r.read_pod(st.active_segment_count);
-    r.read_pod(st.next_logical_id);
+    uint64_t raw_next_id = 0;
+    r.read_pod(raw_next_id);
+    ser_v3::set_compat_next_logical_id(st, raw_next_id);
+    r.read_pod(st.next_host_logical_id);
+    r.read_pod(st.next_device_logical_id);
+    r.read_pod(st.quiet_cursor);
+    ser_v3::read_domain_ownership(r, st.ownership);
     if (st.active_region_count == 0 || st.active_region_count > MAX_REGIONS_V2) {
         throw std::runtime_error("SC19V3 invalid active_region_count");
     }
@@ -1213,6 +1384,7 @@ inline void deserialize_continuum_v3_core(so19viv::ByteReader& r, ContinuumV2Sta
     for (int i = 0; i < 4; ++i) r.read_pod(st.rng.s[i]);
     ser_v3::read_running_stats(r, st.mag_stats);
     ser_v3::read_running_stats(r, st.err_stats);
+    ser_v3::read_bimodal_readout(r, st.last_readout);
 
     for (uint32_t reg = 0; reg < MAX_REGIONS_V2; ++reg) {
         ser_v3::read_region_v2(r, st.regions[reg]);
@@ -1447,7 +1619,7 @@ inline std::vector<uint8_t> wrap_sc19_v3_checkpoint(
     hdr.active_segment_count = st.active_segment_count;
     hdr.tick = tick;
     hdr.native_time = st.native_time;
-    hdr.next_logical_id = st.next_logical_id;
+    hdr.next_logical_id = ser_v3::get_compat_next_logical_id(st);
     hdr.flags = so19viv::SC19_FLAG_HAS_MORPHO;
     if (morpho_meta.plasticity_frozen || (st.cfg.global_freeze_mask & FREEZE_WEIGHTS) != 0u) {
         hdr.flags |= so19viv::SC19_FLAG_PLASTICITY_FROZEN;
@@ -1639,7 +1811,10 @@ inline so19viv::CkptPublishResult publish_atomic_checkpoint_v3(
         << "  \"native_time\": " << st.native_time << ",\n"
         << "  \"geom_version\": " << st.geom_version << ",\n"
         << "  \"law_version\": " << st.law_version << ",\n"
-        << "  \"next_logical_id\": " << st.next_logical_id << ",\n"
+        << "  \"next_logical_id\": " << ser_v3::get_compat_next_logical_id(st) << ",\n"
+        << "  \"next_host_logical_id\": " << st.next_host_logical_id << ",\n"
+        << "  \"next_device_logical_id\": " << st.next_device_logical_id << ",\n"
+        << "  \"quiet_cursor\": " << st.quiet_cursor << ",\n"
         << "  \"active_segment_count\": " << st.active_segment_count << ",\n"
         << "  \"individual_id\": \"" << so19viv::json_escape(info.individual_id) << "\",\n"
         << "  \"root_id\": \"" << so19viv::json_escape(info.root_id) << "\",\n"
@@ -1917,7 +2092,7 @@ inline void migrate_and_restore_v3(
     // Verify header vs payload provenance consistency
     if (restored.geom_version != unwrapped.header.geom_version ||
         restored.law_version != unwrapped.header.law_version ||
-        restored.next_logical_id != unwrapped.header.next_logical_id) {
+        ser_v3::get_compat_next_logical_id(restored) != unwrapped.header.next_logical_id) {
         throw std::runtime_error("SC19V3 migration rejected: header metadata disagrees with core payload");
     }
 
@@ -1972,7 +2147,7 @@ inline void migrate_and_restore_v3(
         rep.segments_repartitioned = true;
     }
 
-    // 3. Rebuild/Verify IdMapTables & validate monotonic next_logical_id invariant
+    // 3. Rebuild/Verify IdMapTables & validate monotonic disjoint ID allocator invariants
     if (opts.rebuild_id_maps) {
         rebuild_id_maps_v3(restored);
     }
@@ -1983,11 +2158,21 @@ inline void migrate_and_restore_v3(
     rep.id_maps_verified = true;
 
     uint64_t max_seen_id = 0;
+    uint64_t max_even_seen = 0;
+    uint64_t max_odd_seen = 0;
+    auto record_seen = [&](uint64_t id) {
+        if (id > max_seen_id) max_seen_id = id;
+        if ((id & 1ULL) == 0ULL) {
+            if (id > max_even_seen) max_even_seen = id;
+        } else {
+            if (id > max_odd_seen) max_odd_seen = id;
+        }
+    };
     for (const NodePage& np : restored.node_pages) {
         for (uint32_t s = 0; s < NODE_PAGE_CAP; ++s) {
             if (np.logical_id[s] != 0) {
                 rep.nodes_preserved++;
-                if (np.logical_id[s] > max_seen_id) max_seen_id = np.logical_id[s];
+                record_seen(np.logical_id[s]);
             }
         }
     }
@@ -1995,7 +2180,7 @@ inline void migrate_and_restore_v3(
         for (uint32_t s = 0; s < ACT_PAGE_CAP; ++s) {
             if (ap.logical_id[s] != 0) {
                 rep.acts_preserved++;
-                if (ap.logical_id[s] > max_seen_id) max_seen_id = ap.logical_id[s];
+                record_seen(ap.logical_id[s]);
             }
         }
     }
@@ -2003,7 +2188,7 @@ inline void migrate_and_restore_v3(
         for (uint32_t s = 0; s < TRAJ_PAGE_CAP; ++s) {
             if (tp.logical_id[s] != 0) {
                 rep.trajs_preserved++;
-                if (tp.logical_id[s] > max_seen_id) max_seen_id = tp.logical_id[s];
+                record_seen(tp.logical_id[s]);
             }
         }
     }
@@ -2011,7 +2196,7 @@ inline void migrate_and_restore_v3(
         for (uint32_t s = 0; s < EDGE_PAGE_CAP; ++s) {
             if (ep.active[s] && ep.logical_id[s] != 0) {
                 rep.edges_preserved++;
-                if (ep.logical_id[s] > max_seen_id) max_seen_id = ep.logical_id[s];
+                record_seen(ep.logical_id[s]);
             }
         }
     }
@@ -2021,8 +2206,14 @@ inline void migrate_and_restore_v3(
     rep.dim_groups_preserved = restored.dim_group_pages.size();
     rep.remaps_preserved = restored.remaps.size();
 
-    if (restored.next_logical_id <= max_seen_id) {
+    if (ser_v3::get_compat_next_logical_id(restored) <= max_seen_id) {
         throw std::runtime_error("SC19V3 migration rejected: next_logical_id <= max existing logical_id");
+    }
+    if ((restored.next_host_logical_id & 1ULL) != 0ULL || restored.next_host_logical_id <= max_even_seen) {
+        throw std::runtime_error("SC19V3 migration rejected: next_host_logical_id invalid or collides with existing even ID");
+    }
+    if ((restored.next_device_logical_id & 1ULL) == 0ULL || restored.next_device_logical_id <= max_odd_seen) {
+        throw std::runtime_error("SC19V3 migration rejected: next_device_logical_id invalid or collides with existing odd ID");
     }
 
     dst_state = std::move(restored);
@@ -2040,6 +2231,931 @@ inline void migrate_and_restore_v3(
 ) {
     Sc19V3Unwrapped unwrapped = unwrap_sc19_v3_checkpoint(raw_ckpt_bytes, expected_substrate_id);
     migrate_and_restore_v3(unwrapped, dst_state, opts, out_report);
+}
+
+// ============================================================================
+// Explicit Non-Mutating SC19V2 (v1 ContinuumState) -> SC19V3 Importer (P1)
+// ============================================================================
+namespace v2import_detail {
+
+inline void skip_v1_world_step(so19viv::ByteReader& r) {
+    uint64_t tick = 0;
+    uint8_t hi = 0, hc = 0;
+    std::array<float, D_OBS_V2> x{};
+    std::array<float, D_CTX_V2> c{};
+    std::array<float, D_OUT_V2> y{};
+    float cmag = 0.0f;
+    r.read_pod(tick);
+    r.read_pod(hi);
+    r.read_pod(x);
+    r.read_pod(c);
+    r.read_pod(hc);
+    r.read_pod(y);
+    r.read_pod(cmag);
+    int32_t tk = 0, eid = 0, cid = 0;
+    uint8_t bm = 0, rr = 0, ct = 0, ho = 0;
+    std::array<float, D_OUT_V2> yt1{}, yt2{}, yth2{};
+    float pm1 = 0.0f;
+    r.read_pod(tk);
+    r.read_pod(eid);
+    r.read_pod(cid);
+    r.read_pod(bm);
+    r.read_pod(rr);
+    r.read_pod(ct);
+    r.read_pod(ho);
+    r.read_pod(yt1);
+    r.read_pod(yt2);
+    r.read_pod(pm1);
+    r.read_pod(yth2);
+}
+
+inline void skip_v1_driver(so19viv::ByteReader& r) {
+    so19::MorphoWorld w(0);
+    r.read_pod(w.rng.s);
+    r.read_pod(w.tick);
+    uint8_t rev = 0;
+    r.read_pod(rev);
+    r.read_pod(w.reversed_ctx);
+    r.read_pod(w.entity_factors);
+    r.read_pod(w.entity_base_obs);
+    r.read_pod(w.factor_obs_basis);
+    r.read_pod(w.ctx_vecs);
+    r.read_pod(w.W_ctx);
+    r.read_pod(w.b_ctx);
+    r.read_pod(w.rare_obs_cue);
+    r.read_pod(w.rare_ctx_cue);
+    r.read_pod(w.rare_outcome);
+    r.read_pod(w.traj_prefix);
+    r.read_pod(w.traj_mid);
+    r.read_pod(w.traj_ctx);
+    r.read_pod(w.traj_out);
+    r.read_pod(w.traj_stage);
+    r.read_pod(w.traj_branch);
+    uint8_t tc = 0;
+    r.read_pod(tc);
+
+    uint64_t sr[4]{};
+    int64_t cidx = 0, ctick = 0;
+    int32_t tblen = 0, tbpos = 0, creg = 0;
+    r.read_pod(sr);
+    r.read_pod(cidx);
+    r.read_pod(ctick);
+    r.read_pod(tblen);
+    r.read_pod(tbpos);
+    for (int i = 0; i < 3; ++i) skip_v1_world_step(r);
+    r.read_pod(creg);
+}
+
+inline size_t expected_raw_v1_core_bytes() {
+    static const size_t kBytes = []() {
+        so19::continuum::ContinuumState dummy{};
+        so19viv::ByteWriter bw;
+        so19::continuum::serialize_continuum_core(dummy, bw);
+        return bw.buf.size();
+    }();
+    return kBytes;
+}
+
+inline uint8_t map_provenance_v1_to_v2(so19::continuum::Provenance p) {
+    switch (p) {
+        case so19::continuum::Provenance::OBSERVED:               return static_cast<uint8_t>(ProvenanceV2::OBSERVED);
+        case so19::continuum::Provenance::INFERRED:               return static_cast<uint8_t>(ProvenanceV2::INFERRED);
+        case so19::continuum::Provenance::RECALLED:               return static_cast<uint8_t>(ProvenanceV2::RECALLED);
+        case so19::continuum::Provenance::IMAGINED_FUTURE:        return static_cast<uint8_t>(ProvenanceV2::IMAGINED_FUTURE);
+        case so19::continuum::Provenance::RETROSPECTIVE_REVISION: return static_cast<uint8_t>(ProvenanceV2::RETROSPECTIVE_REVISION);
+        case so19::continuum::Provenance::ORGAN_PROPOSAL:         return static_cast<uint8_t>(ProvenanceV2::ORGAN_PROPOSAL);
+    }
+    return static_cast<uint8_t>(ProvenanceV2::INFERRED);
+}
+
+inline uint8_t map_traj_status_v1_to_v2(so19::continuum::TrajectoryStatus st) {
+    switch (st) {
+        case so19::continuum::TrajectoryStatus::EMPTY:        return static_cast<uint8_t>(TrajectoryStatusV2::EMPTY);
+        case so19::continuum::TrajectoryStatus::ACTIVE:       return static_cast<uint8_t>(TrajectoryStatusV2::ACTIVE);
+        case so19::continuum::TrajectoryStatus::INTERRUPTED:  return static_cast<uint8_t>(TrajectoryStatusV2::INTERRUPTED);
+        case so19::continuum::TrajectoryStatus::CONVERGED:    return static_cast<uint8_t>(TrajectoryStatusV2::CONVERGED);
+        case so19::continuum::TrajectoryStatus::DORMANT:      return static_cast<uint8_t>(TrajectoryStatusV2::DORMANT);
+        case so19::continuum::TrajectoryStatus::CONSOLIDATED: return static_cast<uint8_t>(TrajectoryStatusV2::CONSOLIDATED);
+        case so19::continuum::TrajectoryStatus::DEAD_END:     return static_cast<uint8_t>(TrajectoryStatusV2::DEAD_END);
+    }
+    return static_cast<uint8_t>(TrajectoryStatusV2::EMPTY);
+}
+
+inline uint8_t map_edge_kind_v1_to_v2(so19::continuum::EdgeKind k) {
+    switch (k) {
+        case so19::continuum::EdgeKind::STRUCTURAL:             return static_cast<uint8_t>(EdgeKindV2::DIRECTED_TRANSITION);
+        case so19::continuum::EdgeKind::CROSS_SEGMENT_SPARSE:   return static_cast<uint8_t>(EdgeKindV2::CROSS_SEGMENT_SPARSE);
+        case so19::continuum::EdgeKind::CONSOLIDATED_SHORTCUT:  return static_cast<uint8_t>(EdgeKindV2::CONSOLIDATED_SHORTCUT);
+        case so19::continuum::EdgeKind::INHIBITORY_COMPETITION: return static_cast<uint8_t>(EdgeKindV2::INHIBITORY_COMPETITION);
+    }
+    return static_cast<uint8_t>(EdgeKindV2::DIRECTED_TRANSITION);
+}
+
+inline void alloc_import_node_slot(
+    ContinuumV2State& st, uint32_t seg_id, uint32_t& out_page, uint32_t& out_slot)
+{
+    for (uint32_t pidx = 0; pidx < static_cast<uint32_t>(st.node_pages.size()); ++pidx) {
+        const NodePage& pg = st.node_pages[pidx];
+        for (uint32_t s = 0; s < NODE_PAGE_CAP; ++s) {
+            if (pg.status[s] == static_cast<uint8_t>(NodeStatusV2::UNUSED) && pg.logical_id[s] == 0) {
+                if (pg.active_count == 0 || pg.segment_id[0] == seg_id) {
+                    out_page = pidx;
+                    out_slot = s;
+                    return;
+                }
+            }
+        }
+    }
+    const uint32_t new_pidx = static_cast<uint32_t>(st.node_pages.size());
+    st.node_pages.emplace_back();
+    NodePage& pg = st.node_pages.back();
+    pg.page_idx = new_pidx;
+    for (uint32_t s = 0; s < NODE_PAGE_CAP; ++s) {
+        pg.segment_id[s] = seg_id;
+        pg.status[s] = static_cast<uint8_t>(NodeStatusV2::UNUSED);
+    }
+    PhysicalSegmentV2& seg = st.segments[seg_id];
+    if (seg.local_page_count < 8u) {
+        seg.local_node_pages[seg.local_page_count++] = new_pidx;
+    } else {
+        st.seg_extra_node_pages[seg_id].push_back(new_pidx);
+    }
+
+    DimGroupPage dg{};
+    dg.group_id = 0;
+    dg.node_page_idx = new_pidx;
+    dg.geom_version = st.geom_version;
+    dg.active_dims = DIM_TILE;
+    for (uint32_t s = 0; s < NODE_PAGE_CAP; ++s) {
+        for (uint32_t d = 0; d < DIM_TILE; ++d) dg.diag_precision[s][d] = 1.0f;
+    }
+    st.dim_group_pages.push_back(dg);
+
+    out_page = new_pidx;
+    out_slot = 0;
+}
+
+inline void alloc_import_act_slot(
+    ContinuumV2State& st, uint8_t is_imagined, uint32_t& out_page, uint32_t& out_slot)
+{
+    for (uint32_t pidx = 0; pidx < static_cast<uint32_t>(st.act_pages.size()); ++pidx) {
+        const ActivationPage& pg = st.act_pages[pidx];
+        if (pg.is_imagined_page == is_imagined && pg.used_count < ACT_PAGE_CAP) {
+            for (uint32_t s = 0; s < ACT_PAGE_CAP; ++s) {
+                if (pg.logical_id[s] == 0) {
+                    out_page = pidx;
+                    out_slot = s;
+                    return;
+                }
+            }
+        }
+    }
+    const uint32_t new_pidx = static_cast<uint32_t>(st.act_pages.size());
+    st.act_pages.emplace_back();
+    st.act_pages.back().page_idx = new_pidx;
+    st.act_pages.back().is_imagined_page = is_imagined;
+    out_page = new_pidx;
+    out_slot = 0;
+}
+
+inline void alloc_import_traj_slot(
+    ContinuumV2State& st, uint32_t& out_page, uint32_t& out_slot)
+{
+    for (uint32_t pidx = 0; pidx < static_cast<uint32_t>(st.traj_pages.size()); ++pidx) {
+        const TrajectoryPage& pg = st.traj_pages[pidx];
+        for (uint32_t s = 0; s < TRAJ_PAGE_CAP; ++s) {
+            if (pg.logical_id[s] == 0 && pg.status[s] == static_cast<uint8_t>(TrajectoryStatusV2::EMPTY)) {
+                out_page = pidx;
+                out_slot = s;
+                return;
+            }
+        }
+    }
+    const uint32_t new_pidx = static_cast<uint32_t>(st.traj_pages.size());
+    st.traj_pages.emplace_back();
+    st.traj_pages.back().page_idx = new_pidx;
+    out_page = new_pidx;
+    out_slot = 0;
+}
+
+inline void alloc_import_edge_slot(
+    ContinuumV2State& st, uint32_t& out_page, uint32_t& out_slot)
+{
+    for (uint32_t pidx = 0; pidx < static_cast<uint32_t>(st.edge_pages.size()); ++pidx) {
+        const EdgePage& pg = st.edge_pages[pidx];
+        if (pg.active_count < EDGE_PAGE_CAP) {
+            for (uint32_t s = 0; s < EDGE_PAGE_CAP; ++s) {
+                if (pg.logical_id[s] == 0 && !pg.active[s]) {
+                    out_page = pidx;
+                    out_slot = s;
+                    return;
+                }
+            }
+        }
+    }
+    const uint32_t new_pidx = static_cast<uint32_t>(st.edge_pages.size());
+    st.edge_pages.emplace_back();
+    st.edge_pages.back().page_idx = new_pidx;
+    out_page = new_pidx;
+    out_slot = 0;
+}
+
+} // namespace v2import_detail
+
+// Explicit non-mutating SC19V2 (SO19_CONTINUUM_V2, schema_version=2) -> SC19V3 importer (Review 3 P1)
+// Reads v2_ckpt_path strictly in read-only mode (NEVER mutating the original v2 file!).
+inline void import_sc19_v2_to_v3(
+    const std::string& v2_ckpt_path,
+    ContinuumV2State& out_v3,
+    V2ImportReport& report
+) {
+    report = V2ImportReport{};
+    report.source_path = v2_ckpt_path;
+
+    const std::filesystem::path p(v2_ckpt_path);
+    if (!std::filesystem::exists(p)) {
+        throw std::runtime_error("SC19V2 import rejected: checkpoint file does not exist: " + v2_ckpt_path);
+    }
+
+    so19viv::Sc19Unwrapped u2{};
+    const std::filesystem::path man_p = so19viv::manifest_path_for_bin(p);
+    if (std::filesystem::exists(man_p)) {
+        std::string bin_sha;
+        u2 = so19viv::load_and_verify_checkpoint_fail_closed_v2(
+            p, so19viv::SC19_SUBSTRATE_CONTINUUM, bin_sha);
+        report.manifest_sha256_verified = true;
+        report.envelope_sha256_verified = true;
+        report.source_bin_sha256 = bin_sha;
+    } else {
+        std::vector<uint8_t> raw = so19viv::read_file_bytes(p);
+        u2 = so19viv::unwrap_sc19_envelope(raw, so19viv::SC19_SUBSTRATE_CONTINUUM);
+        report.manifest_sha256_verified = false;
+        report.envelope_sha256_verified = true;
+        report.source_bin_sha256 = so19viv::Sha256::hash_hex(raw.data(), raw.size());
+    }
+
+    report.source_schema_version = u2.header.schema_version;
+    report.source_substrate_id = u2.header.substrate_id;
+
+    // 1. Deserialize v1 ContinuumState from SC19V2 core + morpho payloads
+    so19::continuum::ContinuumState v1{};
+    {
+        so19viv::ByteReader cr(u2.core_payload.data(), u2.core_payload.size());
+        if (u2.core_payload.size() == v2import_detail::expected_raw_v1_core_bytes()) {
+            report.has_runtime_wrapper = false;
+            so19::continuum::deserialize_continuum_core(cr, v1);
+            if (cr.remaining() != 0) {
+                throw std::runtime_error("SC19V2 import rejected: trailing bytes in raw core payload");
+            }
+        } else {
+            report.has_runtime_wrapper = true;
+            uint64_t v2_seed = 0;
+            int64_t v2_exper = 0, v2_quiet = 0;
+            cr.read_pod(v2_seed);
+            cr.read_pod(v2_exper);
+            cr.read_pod(v2_quiet);
+            report.source_seed = v2_seed;
+            v2import_detail::skip_v1_driver(cr);
+            so19::continuum::deserialize_continuum_core(cr, v1);
+            so19viv::Sc19ControlState dummy_ctrl{};
+            dummy_ctrl.deserialize(cr);
+            std::set<std::string> dummy_cmds;
+            cr.read_str_set(dummy_cmds);
+            double d0 = 0.0, d1 = 0.0, d2 = 0.0, d3 = 0.0, d4 = 0.0, d5 = 0.0;
+            int64_t s0 = 0;
+            uint8_t fok = 1;
+            cr.read_pod(d0);
+            cr.read_pod(d1);
+            cr.read_pod(d2);
+            cr.read_pod(d3);
+            cr.read_pod(d4);
+            cr.read_pod(s0);
+            cr.read_pod(d5);
+            cr.read_pod(fok);
+            if (cr.remaining() != 0) {
+                throw std::runtime_error("SC19V2 import rejected: trailing bytes in wrapped core payload");
+            }
+        }
+    }
+    {
+        so19viv::ByteReader mr(u2.morpho_payload.data(), u2.morpho_payload.size());
+        so19::continuum::deserialize_continuum_morpho(mr, v1);
+        if (mr.remaining() != 0) {
+            throw std::runtime_error("SC19V2 import rejected: trailing bytes in morpho payload");
+        }
+    }
+
+    report.source_tick = v1.tick;
+    report.source_phys_time = v1.phys_time;
+
+    // 2. Build clean ContinuumV2State (strong exception safety before assigning out_v3)
+    ContinuumV2State out{};
+    out.native_time = (v1.phys_time > 0.0) ? v1.phys_time : static_cast<double>(v1.tick);
+    out.geom_version = std::max(1u, v1.geom_version);
+    out.law_version = std::max(1u, v1.law_version);
+    out.active_region_count = static_cast<uint32_t>(so19::continuum::MAX_REGIONS);
+    out.active_segment_count = static_cast<uint32_t>(so19::continuum::MAX_SEGMENTS);
+    out.quiet_cursor = 0;
+    out.ownership = DomainOwnership{};
+
+    for (int i = 0; i < 4; ++i) out.rng.s[i] = v1.rng.s[i];
+    out.mag_stats.n = v1.mag_stats.n;
+    out.mag_stats.mean = v1.mag_stats.mean;
+    out.mag_stats.m2 = v1.mag_stats.m2;
+    out.err_stats.n = v1.err_stats.n;
+    out.err_stats.mean = v1.err_stats.mean;
+    out.err_stats.m2 = v1.err_stats.m2;
+
+    // Config mapping
+    out.cfg.k_active_segments = static_cast<uint32_t>(std::max(1, v1.cfg.k_active_segments));
+    out.cfg.k_spatial_neighbors = static_cast<uint32_t>(std::max(1, v1.cfg.k_spatial_neighbors));
+    out.cfg.spatial_sigma = v1.cfg.spatial_sigma;
+    out.cfg.retro_error_thresh = v1.cfg.retro_error_threshold;
+    out.cfg.retro_max_depth = static_cast<uint32_t>(std::max(1, v1.cfg.retro_max_depth));
+    out.cfg.quiet_consol_lr = v1.cfg.quiet_consol_lr;
+    out.cfg.global_mod_override = v1.cfg.global_mod_override;
+    out.cfg.global_freeze_mask = FREEZE_NONE;
+    if (v1.cfg.global_plasticity_frozen) {
+        out.cfg.global_freeze_mask |= (FREEZE_WEIGHTS | FREEZE_RETRO_CREDIT | FREEZE_CONSOLIDATION);
+    }
+    if (v1.cfg.global_morphology_frozen) {
+        out.cfg.global_freeze_mask |= (FREEZE_MORPHO_TOPO | FREEZE_EDGES | FREEZE_DIM_EXPANSION);
+    }
+    out.cfg.deterministic_reduction = 1;
+
+    // Accounting carry-over
+    out.stats.splits = v1.metrics.splits;
+    out.stats.merges = v1.metrics.merges;
+    out.stats.prunes = v1.metrics.prunes;
+    out.stats.dim_expansions = v1.metrics.dim_expansions;
+    out.stats.seg_msgs_sent = v1.metrics.seg_messages_sent;
+    out.stats.seg_msgs_delivered = v1.metrics.seg_messages_delivered;
+    out.stats.retro_revisions = v1.metrics.retrospective_revisions;
+    out.stats.retro_branches_spawned = v1.metrics.alternative_branches;
+
+    // SlowManifoldV2
+    for (int r = 0; r < so19::continuum::SLOW_RANK; ++r) {
+        for (uint32_t d = 0; d < D_OBS_V2; ++d) {
+            out.slow_manifold.V[r][d] = v1.slow_manifold.V[r][d];
+            out.slow_manifold.mV[r][d] = v1.slow_manifold.mV[r][d];
+            out.slow_manifold.vV[r][d] = v1.slow_manifold.vV[r][d];
+        }
+        for (uint32_t c = 0; c < D_CTX_V2; ++c) {
+            out.slow_manifold.W[r][c] = v1.slow_manifold.W[r][c];
+            out.slow_manifold.mW[r][c] = v1.slow_manifold.mW[r][c];
+            out.slow_manifold.vW[r][c] = v1.slow_manifold.vW[r][c];
+        }
+    }
+    for (uint32_t o = 0; o < D_OUT_V2; ++o) {
+        out.slow_manifold.b[o] = v1.slow_manifold.b[o];
+        out.slow_manifold.mb[o] = v1.slow_manifold.mb[o];
+        out.slow_manifold.vb[o] = v1.slow_manifold.vb[o];
+        for (int r = 0; r < so19::continuum::SLOW_RANK; ++r) {
+            out.slow_manifold.U[o][r] = v1.slow_manifold.U[o][r];
+            out.slow_manifold.mU[o][r] = v1.slow_manifold.mU[o][r];
+            out.slow_manifold.vU[o][r] = v1.slow_manifold.vU[o][r];
+        }
+    }
+    out.slow_manifold.step_count = v1.slow_manifold.step_count;
+    out.slow_manifold.maturity = v1.slow_manifold.maturity;
+
+    // Regions (omega -> omega_phase, tau_sens, unavoidable default cadence_rate = 1.0f)
+    for (uint32_t r = 0; r < MAX_REGIONS_V2; ++r) {
+        out.regions[r].region_id = r;
+        out.regions[r].cadence_rate = 1.0f;
+        out.regions[r].omega_phase = 1.0f;
+        out.regions[r].tau_sens = 1.0f;
+        out.regions[r].history_influence = 1.0f;
+        out.regions[r].temporal_decay_tau = 20.0f;
+        out.regions[r].enabled_law_mask = 0x3Fu;
+        out.regions[r].law_mix[0] = 1.0f;
+    }
+    for (int r = 0; r < so19::continuum::MAX_REGIONS; ++r) {
+        const so19::continuum::Region& src = v1.regions[r];
+        RegionV2& dst = out.regions[r];
+        dst.region_id = static_cast<uint32_t>(r);
+        for (int l = 0; l < so19::continuum::NUM_LAWS; ++l) {
+            dst.law_mix[l] = src.law_mix[l];
+            dst.law_logits[l] = src.law_logits[l];
+        }
+        dst.law_mix[LAW_GEOM_FLOW] = 0.0f; // v1 had 5 laws (L0..L4); LAW_GEOM_FLOW starts at 0
+        dst.law_logits[LAW_GEOM_FLOW] = -4.0f;
+        dst.enabled_law_mask = 0x3Fu;
+        dst.hyst_accum = src.hyst_accum;
+        dst.investigator_fixed = src.investigator_fixed ? 1u : 0u;
+        dst.freeze_mask = FREEZE_NONE;
+        if (src.plasticity_frozen) dst.freeze_mask |= (FREEZE_WEIGHTS | FREEZE_RETRO_CREDIT | FREEZE_CONSOLIDATION);
+        if (src.morphology_frozen) dst.freeze_mask |= (FREEZE_MORPHO_TOPO | FREEZE_EDGES | FREEZE_DIM_EXPANSION);
+        dst.omega_phase = src.omega;
+        dst.tau_sens = src.tau_sens;
+        dst.cadence_rate = 1.0f;         // Unavoidable v2->v3 default (v1 lacked cadence_rate)
+        dst.history_influence = 1.0f;    // Unavoidable v2->v3 default
+        dst.temporal_decay_tau = 20.0f;  // Unavoidable v2->v3 default
+        dst.lr_scale = src.lr_scale;
+        for (int d = 0; d < D_MOD_V2; ++d) dst.mod_local[d] = src.mod_local[d];
+        for (int d = 0; d < D_CARRY_V2; ++d) dst.ambient_state[d] = src.ambient_state[d];
+        dst.phase_re = src.phase_re;
+        dst.phase_im = src.phase_im;
+        dst.err_ema = src.err_ema;
+        dst.op_count = src.update_count;
+        report.regions_imported++;
+    }
+
+    // PhysicalSegments initialization
+    for (uint32_t s = 0; s < MAX_SEGMENTS_V2; ++s) {
+        out.segments[s].seg_id = s;
+        if (s < static_cast<uint32_t>(so19::continuum::MAX_SEGMENTS)) {
+            const so19::continuum::PhysicalSegment& ss = v1.segments[s];
+            out.segments[s].activity_energy = ss.activity_energy;
+            out.segments[s].inbox_energy = ss.inbox_energy;
+            out.segments[s].last_active_time = static_cast<double>(ss.last_active_tick);
+            for (uint32_t d = 0; d < DIM_TILE; ++d) out.segments[s].centroid_geom[d] = ss.centroid[d];
+            for (uint32_t d = 0; d < D_CARRY_V2; ++d) out.segments[s].inbox_accum[d] = ss.inbox_accum[d];
+            const uint32_t n_seg = out.active_segment_count;
+            const uint32_t nbrs[4] = {(s + 1u) % n_seg, (s + n_seg - 1u) % n_seg, (s + 2u) % n_seg, (s + n_seg / 2u) % n_seg};
+            for (uint32_t nb : nbrs) {
+                if (nb == s) continue;
+                bool dup = false;
+                for (uint32_t j = 0; j < out.segments[s].neighbor_seg_count; ++j) {
+                    if (out.segments[s].neighbor_segs[j] == nb) { dup = true; break; }
+                }
+                if (!dup && out.segments[s].neighbor_seg_count < 8u) {
+                    out.segments[s].neighbor_segs[out.segments[s].neighbor_seg_count++] = nb;
+                }
+            }
+            report.segments_imported++;
+        }
+    }
+
+    // OrganPorts
+    for (int i = 0; i < so19::continuum::MAX_ORGANS; ++i) {
+        const so19::continuum::OrganPort& src = v1.organs[i];
+        OrganPortV2& dst = out.organs[i];
+        dst.attached = src.attached ? 1u : 0u;
+        dst.port_id = src.port_id;
+        dst.role = static_cast<uint8_t>(src.role);
+        std::memcpy(dst.name, src.name, sizeof(dst.name));
+        dst.version = src.version;
+        dst.trust_evidence = src.trust_evidence;
+        dst.trust_weight = src.trust_weight;
+        dst.expr_threshold = src.expr_threshold;
+        dst.expr_habituation = src.expr_habituation;
+        dst.emit_count = src.emit_count;
+        dst.quiet_ticks = src.quiet_ticks;
+        dst.consult_count = src.consult_count;
+        for (uint32_t d = 0; d < D_OBS_V2; ++d) dst.align_gain[d] = src.align_gain[d];
+        for (uint32_t o = 0; o < D_OUT_V2; ++o) dst.last_proposal[o] = src.last_proposal[o];
+        dst.proposal_pending = src.proposal_pending ? 1u : 0u;
+        dst.proposal_time = static_cast<double>(src.proposal_tick);
+        if (src.attached) report.organs_imported++;
+    }
+
+    // Scan max existing act_id / traj_id so newly minted Node/Edge/WeakFork IDs never collide
+    uint64_t max_existing_id = 0;
+    for (int i = 0; i < so19::continuum::MAX_ACTIVATIONS; ++i) {
+        if (v1.act_slab[i].act_id > max_existing_id) max_existing_id = v1.act_slab[i].act_id;
+    }
+    for (int i = 0; i < so19::continuum::MAX_TRAJECTORIES; ++i) {
+        if (v1.trajectories[i].traj_id > max_existing_id) max_existing_id = v1.trajectories[i].traj_id;
+    }
+    uint64_t id_alloc = max_existing_id + 1ULL;
+
+    // Import Nodes (0-based v1 node_id -> monotonic >= 1 logical_id)
+    std::array<uint64_t, so19::continuum::MAX_NODES> v1_node_to_v3_id{};
+    std::array<uint32_t, so19::continuum::MAX_NODES> v1_node_page{};
+    std::array<uint32_t, so19::continuum::MAX_NODES> v1_node_slot{};
+    v1_node_page.fill(INVALID_U32);
+    v1_node_slot.fill(INVALID_U32);
+
+    for (int i = 0; i < so19::continuum::MAX_NODES; ++i) {
+        const so19::continuum::Node& nd = v1.nodes[i];
+        if (nd.status != so19::continuum::NodeStatus::UNUSED || nd.hit_count > 0 || nd.ref_count > 0) {
+            v1_node_to_v3_id[static_cast<size_t>(i)] = id_alloc++;
+        }
+    }
+
+    // Also incorporate ExceptionEntry bank pinning flags
+    std::array<bool, so19::continuum::MAX_NODES> is_pinned_exc{};
+    for (int i = 0; i < so19::continuum::MAX_EXCEPTIONS; ++i) {
+        if (v1.exceptions[i].valid && v1.exceptions[i].node_id < static_cast<uint32_t>(so19::continuum::MAX_NODES)) {
+            is_pinned_exc[v1.exceptions[i].node_id] = true;
+            report.exceptions_imported++;
+        }
+    }
+
+    for (int i = 0; i < so19::continuum::MAX_NODES; ++i) {
+        const uint64_t nid = v1_node_to_v3_id[static_cast<size_t>(i)];
+        if (nid == 0) continue;
+
+        const so19::continuum::Node& src = v1.nodes[i];
+        const uint32_t seg_id = src.segment_id % out.active_segment_count;
+        uint32_t pidx = INVALID_U32, sidx = INVALID_U32;
+        v2import_detail::alloc_import_node_slot(out, seg_id, pidx, sidx);
+
+        v1_node_page[static_cast<size_t>(i)] = pidx;
+        v1_node_slot[static_cast<size_t>(i)] = sidx;
+
+        NodePage& np = out.node_pages[pidx];
+        np.logical_id[sidx] = nid;
+        np.generation[sidx] = 1;
+        np.segment_id[sidx] = seg_id;
+        np.geom_version[sidx] = std::max(1u, src.geom_version);
+        if (src.status == so19::continuum::NodeStatus::MERGED_TOMBSTONE &&
+            src.remap_target < static_cast<uint32_t>(so19::continuum::MAX_NODES)) {
+            np.remap_target_id[sidx] = v1_node_to_v3_id[src.remap_target];
+        }
+        uint8_t nst = static_cast<uint8_t>(src.status);
+        if (is_pinned_exc[static_cast<size_t>(i)] && nst != static_cast<uint8_t>(NodeStatusV2::MERGED_TOMBSTONE)) {
+            nst = static_cast<uint8_t>(NodeStatusV2::PROTECTED_EXCEPTION);
+        }
+        np.status[sidx] = nst;
+        np.has_ctx[sidx] = src.has_ctx ? 1u : 0u;
+        np.local_dim[sidx] = static_cast<uint8_t>(std::clamp(src.local_dim, 2, static_cast<int>(D_LOCAL_TILE)));
+        np.dim_group_count[sidx] = 1;
+
+        for (uint32_t d = 0; d < D_OBS_V2; ++d) np.w_x[sidx][d] = src.w_x[d];
+        for (uint32_t d = 0; d < D_CTX_V2; ++d) np.w_c[sidx][d] = src.w_c[d];
+        for (uint32_t d = 0; d < DIM_TILE; ++d) np.embed[sidx][d] = src.embed[d];
+        for (uint32_t o = 0; o < D_OUT_V2; ++o) {
+            np.y_proto[sidx][o] = src.y_proto[o];
+            np.y_alt[sidx][o] = src.y_alt[o];
+            np.mean_err_vec[sidx][o] = src.mean_err_vec[o];
+        }
+        np.alt_weight[sidx] = src.alt_weight;
+        for (uint32_t k = 0; k < D_LOCAL_TILE; ++k) {
+            np.subspace_var[sidx][k] = src.subspace_var[k];
+            for (uint32_t d = 0; d < D_OBS_V2; ++d) np.subspace[sidx][k][d] = src.subspace[k][d];
+        }
+        for (uint32_t o = 0; o < D_OUT_V2; ++o) {
+            for (uint32_t k = 0; k < D_LOCAL_TILE; ++k) np.W_local[sidx][o][k] = src.W_local[o][k];
+        }
+        for (int r = 0; r < so19::continuum::MAX_REGIONS; ++r) {
+            np.region_weights[sidx][r] = src.region_weights[r];
+        }
+        np.maturity[sidx] = src.maturity;
+        np.meta_tag[sidx] = src.meta_tag;
+        np.fatigue[sidx] = src.fatigue;
+        np.spread_ema[sidx] = src.spread_ema;
+        np.err_ema[sidx] = src.err_ema;
+        np.residual_consistency[sidx] = src.residual_consistency;
+        np.mag_ema[sidx] = src.mag_ema;
+        np.hit_count[sidx] = src.hit_count;
+        np.first_hit_time[sidx] = static_cast<double>(src.first_hit_tick);
+        np.last_hit_time[sidx] = static_cast<double>(src.last_hit_tick);
+        np.active_count++;
+
+        if (nst != static_cast<uint8_t>(NodeStatusV2::MERGED_TOMBSTONE) &&
+            nst != static_cast<uint8_t>(NodeStatusV2::UNUSED)) {
+            out.segments[seg_id].active_node_count++;
+        }
+
+        // Populate matching primary DimGroupPage (group 0)
+        for (DimGroupPage& dg : out.dim_group_pages) {
+            if (dg.node_page_idx == pidx && dg.group_id == 0) {
+                for (uint32_t d = 0; d < DIM_TILE; ++d) {
+                    dg.coords[sidx][d] = src.embed[d];
+                    dg.diag_precision[sidx][d] = 1.0f;
+                }
+                break;
+            }
+        }
+        report.nodes_imported++;
+    }
+
+    // Import Activations in ascending act_id order (preserving immutable orig_node_logical_id, y_outcome, m_snap, h_carry)
+    std::vector<int> act_indices;
+    act_indices.reserve(so19::continuum::MAX_ACTIVATIONS);
+    for (int i = 0; i < so19::continuum::MAX_ACTIVATIONS; ++i) {
+        if (v1.act_slab[i].act_id != 0) act_indices.push_back(i);
+    }
+    std::sort(act_indices.begin(), act_indices.end(), [&](int a, int b) {
+        return v1.act_slab[a].act_id < v1.act_slab[b].act_id;
+    });
+
+    for (int idx : act_indices) {
+        const so19::continuum::Activation& src = v1.act_slab[idx];
+        const uint8_t prov_v2 = v2import_detail::map_provenance_v1_to_v2(src.provenance);
+        const uint8_t is_img = (prov_v2 == static_cast<uint8_t>(ProvenanceV2::IMAGINED_FUTURE) ||
+                                prov_v2 == static_cast<uint8_t>(ProvenanceV2::WEAK_SPECULATIVE) ||
+                                prov_v2 == static_cast<uint8_t>(ProvenanceV2::RETROSPECTIVE_REVISION))
+                                   ? 1u
+                                   : 0u;
+        uint32_t apidx = INVALID_U32, asidx = INVALID_U32;
+        v2import_detail::alloc_import_act_slot(out, is_img, apidx, asidx);
+
+        ActivationPage& ap = out.act_pages[apidx];
+        ap.logical_id[asidx] = src.act_id;
+        ap.generation[asidx] = 1;
+        ap.traj_logical_id[asidx] = src.traj_id;
+        ap.parent_act_id[asidx] = src.parent_act_id;
+        ap.alt_parent_act_id[asidx] = src.alt_parent_act_id;
+        ap.orig_node_logical_id[asidx] = (src.node_id < static_cast<uint32_t>(so19::continuum::MAX_NODES))
+                                             ? v1_node_to_v3_id[src.node_id]
+                                             : 0ULL;
+        ap.orig_geom_version[asidx] = std::max(1u, src.geom_version);
+        ap.segment_id[asidx] = src.segment_id % out.active_segment_count;
+        ap.law_version[asidx] = std::max(1u, src.law_version);
+        ap.native_time[asidx] = (src.phys_time > 0.0) ? src.phys_time : static_cast<double>(src.tick);
+        ap.provenance[asidx] = prov_v2;
+
+        uint8_t fl = 0;
+        if (src.has_input) fl |= ACT_FLAG_HAS_IN;
+        if (src.has_ctx) fl |= ACT_FLAG_HAS_CTX;
+        if (src.has_outcome) fl |= ACT_FLAG_HAS_OUT;
+        if (src.interrupted) fl |= ACT_FLAG_INTERRUPTED;
+        if (src.reactivated) fl |= ACT_FLAG_REACTIVATED;
+        if (src.revised) fl |= ACT_FLAG_REVISED;
+        if (src.node_id < static_cast<uint32_t>(so19::continuum::MAX_NODES) && is_pinned_exc[src.node_id]) {
+            fl |= ACT_FLAG_PINNED_EXC;
+        }
+        if (prov_v2 == static_cast<uint8_t>(ProvenanceV2::OBSERVED) && src.has_outcome) {
+            fl |= ACT_FLAG_GROUNDED;
+        }
+        ap.flags[asidx] = fl;
+
+        ap.energy[asidx] = src.energy;
+        ap.phase_re[asidx] = src.phase_re;
+        ap.phase_im[asidx] = src.phase_im;
+        ap.prob_env[asidx] = 0.5f; // Default calibrated likelihood when importing v1 activations
+        ap.uncertainty[asidx] = src.uncertainty;
+        ap.priority[asidx] = src.priority;
+        ap.consequence_mag[asidx] = src.consequence_mag;
+        ap.credit_weight[asidx] = src.credit_weight;
+
+        for (uint32_t d = 0; d < D_OBS_V2; ++d) ap.x_obs[asidx][d] = src.x_obs[d];
+        for (uint32_t d = 0; d < D_CTX_V2; ++d) ap.c_obs[asidx][d] = src.c_obs[d];
+        for (uint32_t d = 0; d < D_CARRY_V2; ++d) ap.h_carry[asidx][d] = src.h_carry[d];
+        for (uint32_t d = 0; d < D_MOD_V2; ++d) ap.m_snap[asidx][d] = src.m_snap[d];
+        for (uint32_t o = 0; o < D_OUT_V2; ++o) {
+            ap.y_pred[asidx][o] = src.y_pred[o];
+            ap.y_outcome[asidx][o] = src.y_outcome[o];
+        }
+        if (src.node_id < static_cast<uint32_t>(so19::continuum::MAX_NODES) && v1_node_page[src.node_id] != INVALID_U32) {
+            const NodePage& np = out.node_pages[v1_node_page[src.node_id]];
+            const uint32_t ns = v1_node_slot[src.node_id];
+            for (uint32_t d = 0; d < DIM_TILE; ++d) {
+                ap.z_geom[asidx][d] = np.embed[ns][d];
+                ap.z_pred_next[asidx][d] = np.embed[ns][d];
+            }
+        }
+        ap.used_count++;
+        report.activations_imported++;
+        if (is_img) report.imagined_activations_imported++;
+        else report.grounded_activations_imported++;
+    }
+
+    // Build initial act_id_map so causal_succ_ids, causal_depth, and Node::hist_refs can resolve O(1)
+    rebuild_id_maps_v3(out);
+
+    for (uint32_t p_idx = 0; p_idx < out.act_pages.size(); ++p_idx) {
+        ActivationPage& ap = out.act_pages[p_idx];
+        for (uint32_t s = 0; s < ACT_PAGE_CAP; ++s) {
+            const uint64_t aid = ap.logical_id[s];
+            if (aid == 0) continue;
+
+            uint32_t depth = 0;
+            Handle64 ph{};
+            if (ap.parent_act_id[s] != 0 && out.resolve_act_handle(ap.parent_act_id[s], ph)) {
+                ActivationPage& pap = out.act_pages[ph.page_idx];
+                depth = pap.causal_depth[ph.slot_idx] + 1u;
+                if (pap.causal_succ_count[ph.slot_idx] < CAUSAL_SUCC_CAP) {
+                    pap.causal_succ_ids[ph.slot_idx][pap.causal_succ_count[ph.slot_idx]++] = aid;
+                    report.causal_links_reconstructed++;
+                }
+            }
+            Handle64 aph{};
+            if (ap.alt_parent_act_id[s] != 0 && out.resolve_act_handle(ap.alt_parent_act_id[s], aph)) {
+                ActivationPage& apap = out.act_pages[aph.page_idx];
+                depth = std::max(depth, apap.causal_depth[aph.slot_idx] + 1u);
+                if (apap.causal_succ_count[aph.slot_idx] < CAUSAL_SUCC_CAP) {
+                    apap.causal_succ_ids[aph.slot_idx][apap.causal_succ_count[aph.slot_idx]++] = aid;
+                    report.causal_links_reconstructed++;
+                }
+            }
+            ap.causal_depth[s] = depth;
+        }
+    }
+
+    // Reconstruct Node::hist_refs resolved to imported ActivationPage slots
+    for (int i = 0; i < so19::continuum::MAX_NODES; ++i) {
+        if (v1_node_page[static_cast<size_t>(i)] == INVALID_U32) continue;
+        const so19::continuum::Node& src = v1.nodes[i];
+        NodePage& np = out.node_pages[v1_node_page[static_cast<size_t>(i)]];
+        const uint32_t ns = v1_node_slot[static_cast<size_t>(i)];
+
+        const uint32_t rc = std::min<uint32_t>(src.ref_count, std::min<uint32_t>(so19::continuum::MAX_NODE_REFS, NODE_REF_RING));
+        uint32_t head = 0;
+        uint32_t cnt = 0;
+        for (uint32_t k = 0; k < rc; ++k) {
+            const uint32_t src_idx = (src.ref_head + so19::continuum::MAX_NODE_REFS - rc + k) % so19::continuum::MAX_NODE_REFS;
+            const so19::continuum::NodeRefEntry& ref = src.hist_refs[src_idx];
+            Handle64 ah{};
+            if (ref.act_id != 0 && out.resolve_act_handle(ref.act_id, ah)) {
+                np.hist_refs[ns][head] = NodeRefSlot{
+                    ref.act_id, ref.traj_id, ah.page_idx, ah.slot_idx, ah.generation,
+                    static_cast<float>(ref.tick)
+                };
+                head = (head + 1u) % NODE_REF_RING;
+                cnt++;
+            }
+        }
+        np.ref_head[ns] = head;
+        np.ref_count[ns] = cnt;
+    }
+
+    // Import Trajectories + convert valid FutureBranches into WEAK_SPECULATIVE trajectories
+    for (int i = 0; i < so19::continuum::MAX_TRAJECTORIES; ++i) {
+        const so19::continuum::Trajectory& src = v1.trajectories[i];
+        if (src.traj_id == 0 || src.status == so19::continuum::TrajectoryStatus::EMPTY) continue;
+
+        uint32_t tpidx = INVALID_U32, tsidx = INVALID_U32;
+        v2import_detail::alloc_import_traj_slot(out, tpidx, tsidx);
+        TrajectoryPage& tp = out.traj_pages[tpidx];
+        tp.logical_id[tsidx] = src.traj_id;
+        tp.generation[tsidx] = 1;
+        tp.root_act_id[tsidx] = src.root_act_id;
+        tp.head_act_id[tsidx] = src.head_act_id;
+        tp.branched_from_act_id[tsidx] = src.branched_from_act_id;
+        tp.converged_into_traj_id[tsidx] = src.converged_into_traj_id;
+        tp.status[tsidx] = v2import_detail::map_traj_status_v1_to_v2(src.status);
+        tp.length[tsidx] = src.length;
+        tp.max_horizon_budget[tsidx] = 4;
+        tp.revision_count[tsidx] = src.revision_count;
+        tp.created_time[tsidx] = static_cast<double>(src.created_tick);
+        tp.last_active_time[tsidx] = static_cast<double>(src.last_active_tick);
+        tp.next_ready_time[tsidx] = out.native_time;
+        tp.prob_env[tsidx] = 0.5f;
+        tp.energy[tsidx] = (src.status == so19::continuum::TrajectoryStatus::ACTIVE) ? 0.80f : 0.30f;
+        tp.priority[tsidx] = sc_clampf(src.reactivation_score, 0.10f, 1.0f);
+        tp.eligibility[tsidx] = 1.0f;
+        tp.cadence_scale[tsidx] = 1.0f;
+        tp.temporal_tau[tsidx] = 20.0f;
+        tp.depth_lambda[tsidx] = 6.0f;
+        tp.uncertainty[tsidx] = 0.45f;
+        tp.cumulative_surprise[tsidx] = src.cumulative_surprise;
+        for (uint32_t d = 0; d < D_CARRY_V2; ++d) tp.carried_ctx[tsidx][d] = src.carried_ctx[d];
+        for (uint32_t d = 0; d < D_MOD_V2; ++d) tp.mod_summary[tsidx][d] = src.mod_summary[d];
+
+        Handle64 head_ah{};
+        if (src.head_act_id != 0 && out.resolve_act_handle(src.head_act_id, head_ah)) {
+            const ActivationPage& hap = out.act_pages[head_ah.page_idx];
+            tp.primary_segment_id[tsidx] = hap.segment_id[head_ah.slot_idx];
+            for (uint32_t d = 0; d < DIM_TILE; ++d) tp.z_head[tsidx][d] = hap.z_geom[head_ah.slot_idx][d];
+            for (uint32_t o = 0; o < D_OUT_V2; ++o) tp.last_y_pred[tsidx][o] = hap.y_pred[head_ah.slot_idx][o];
+        }
+        tp.primary_region_id[tsidx] = tp.primary_segment_id[tsidx] % out.active_region_count;
+        tp.active_count++;
+        report.trajectories_imported++;
+
+        // Convert valid FutureBranches into runnable WEAK_SPECULATIVE forks
+        uint32_t forks_added = 0;
+        for (int b = 0; b < so19::continuum::K_BRANCHES; ++b) {
+            const so19::continuum::FutureBranch& fb = src.future_branches[b];
+            if (!fb.valid || fb.is_dead_end) continue;
+
+            uint32_t fpidx = INVALID_U32, fsidx = INVALID_U32;
+            v2import_detail::alloc_import_traj_slot(out, fpidx, fsidx);
+            TrajectoryPage& ftp = out.traj_pages[fpidx];
+            const uint64_t fid = id_alloc++;
+            ftp.logical_id[fsidx] = fid;
+            ftp.generation[fsidx] = 1;
+            ftp.root_act_id[fsidx] = src.root_act_id;
+            ftp.head_act_id[fsidx] = src.head_act_id;
+            ftp.branched_from_act_id[fsidx] = src.head_act_id;
+            ftp.parent_traj_id[fsidx] = src.traj_id;
+            ftp.primary_region_id[fsidx] = tp.primary_region_id[tsidx];
+            ftp.primary_segment_id[fsidx] = tp.primary_segment_id[tsidx];
+            ftp.status[fsidx] = static_cast<uint8_t>(TrajectoryStatusV2::WEAK_SPECULATIVE);
+            ftp.length[fsidx] = src.length + 1u;
+            ftp.horizon_depth[fsidx] = 1;
+            ftp.max_horizon_budget[fsidx] = 4;
+            ftp.created_time[fsidx] = out.native_time;
+            ftp.last_active_time[fsidx] = out.native_time;
+            ftp.next_ready_time[fsidx] = out.native_time + 1.0;
+            ftp.prob_env[fsidx] = sc_clampf(fb.prob, 0.0f, 1.0f);
+            ftp.energy[fsidx] = out.cfg.weak_fork_energy;
+            ftp.priority[fsidx] = sc_clampf(fb.priority, 0.01f, 1.0f);
+            ftp.eligibility[fsidx] = 0.75f;
+            ftp.cadence_scale[fsidx] = out.cfg.weak_fork_cadence;
+            ftp.temporal_tau[fsidx] = 20.0f;
+            ftp.depth_lambda[fsidx] = 6.0f;
+            ftp.uncertainty[fsidx] = 0.55f;
+            for (uint32_t d = 0; d < DIM_TILE; ++d) ftp.z_head[fsidx][d] = tp.z_head[tsidx][d];
+            for (uint32_t d = 0; d < D_CARRY_V2; ++d) ftp.carried_ctx[fsidx][d] = src.carried_ctx[d];
+            for (uint32_t d = 0; d < D_MOD_V2; ++d) ftp.mod_summary[fsidx][d] = src.mod_summary[d];
+            for (uint32_t o = 0; o < D_OUT_V2; ++o) ftp.last_y_pred[fsidx][o] = fb.y_horizons[0][o];
+            ftp.active_count++;
+            forks_added++;
+            report.weak_forks_imported++;
+        }
+        tp.fork_children_count[tsidx] = forks_added;
+    }
+
+    // Import Directed Edges
+    for (int i = 0; i < so19::continuum::MAX_EDGES; ++i) {
+        const so19::continuum::Edge& src = v1.edges[i];
+        if (!src.active) continue;
+        if (src.src_node >= static_cast<uint32_t>(so19::continuum::MAX_NODES) ||
+            src.dst_node >= static_cast<uint32_t>(so19::continuum::MAX_NODES)) {
+            continue;
+        }
+        const uint64_t src_nid = v1_node_to_v3_id[src.src_node];
+        const uint64_t dst_nid = v1_node_to_v3_id[src.dst_node];
+        if (src_nid == 0 || dst_nid == 0) continue;
+
+        uint32_t epidx = INVALID_U32, esidx = INVALID_U32;
+        v2import_detail::alloc_import_edge_slot(out, epidx, esidx);
+        EdgePage& ep = out.edge_pages[epidx];
+        const uint64_t eid = id_alloc++;
+        ep.logical_id[esidx] = eid;
+        ep.generation[esidx] = 1;
+        ep.src_node_id[esidx] = src_nid;
+        ep.dst_node_id[esidx] = dst_nid;
+
+        const uint32_t sp = v1_node_page[src.src_node], ss = v1_node_slot[src.src_node];
+        const uint32_t dp = v1_node_page[src.dst_node], ds = v1_node_slot[src.dst_node];
+        const uint32_t s_seg = (sp != INVALID_U32) ? out.node_pages[sp].segment_id[ss] : 0u;
+        const uint32_t d_seg = (dp != INVALID_U32) ? out.node_pages[dp].segment_id[ds] : 0u;
+        ep.src_segment_id[esidx] = s_seg;
+        ep.dst_segment_id[esidx] = d_seg;
+        ep.active[esidx] = 1;
+        ep.kind[esidx] = v2import_detail::map_edge_kind_v1_to_v2(src.kind);
+        ep.weight[esidx] = src.weight;
+        ep.eligibility[esidx] = src.eligibility;
+        ep.usage_ema[esidx] = src.usage_ema;
+        ep.age[esidx] = src.age;
+        if (sp != INVALID_U32 && dp != INVALID_U32) {
+            for (uint32_t d = 0; d < DIM_TILE; ++d) {
+                ep.delta_z[esidx][d] = out.node_pages[dp].embed[ds][d] - out.node_pages[sp].embed[ss][d];
+            }
+        }
+        ep.active_count++;
+
+        auto& sep = out.seg_edge_pages[s_seg];
+        if (std::find(sep.begin(), sep.end(), epidx) == sep.end()) sep.push_back(epidx);
+        report.edges_imported++;
+    }
+
+    // Import NodeRemaps
+    for (const so19::continuum::NodeRemap& rm : v1.remaps) {
+        NodeRemapRecord rec{};
+        rec.old_node_logical_id = (rm.old_node_id < static_cast<uint32_t>(so19::continuum::MAX_NODES))
+                                      ? v1_node_to_v3_id[rm.old_node_id]
+                                      : 0ULL;
+        rec.new_node_logical_id = (rm.new_node_id < static_cast<uint32_t>(so19::continuum::MAX_NODES))
+                                      ? v1_node_to_v3_id[rm.new_node_id]
+                                      : 0ULL;
+        rec.from_geom_version = rm.from_geom_version;
+        rec.to_geom_version = rm.to_geom_version;
+        rec.native_time = static_cast<double>(rm.tick);
+        out.remaps.push_back(rec);
+        report.remaps_imported++;
+    }
+
+    // Ensure ResourceBudget accommodates all imported pages cleanly
+    out.budget.max_node_pages = std::max<uint32_t>(out.budget.max_node_pages, static_cast<uint32_t>(out.node_pages.size()));
+    out.budget.max_act_pages = std::max<uint32_t>(out.budget.max_act_pages, static_cast<uint32_t>(out.act_pages.size()));
+    out.budget.max_traj_pages = std::max<uint32_t>(out.budget.max_traj_pages, static_cast<uint32_t>(out.traj_pages.size()));
+    out.budget.max_edge_pages = std::max<uint32_t>(out.budget.max_edge_pages, static_cast<uint32_t>(out.edge_pages.size()));
+    out.budget.max_dim_group_pages = std::max<uint32_t>(out.budget.max_dim_group_pages, static_cast<uint32_t>(out.dim_group_pages.size()));
+
+    // Finalize ID maps and verify invariants
+    rebuild_id_maps_v3(out);
+    std::string id_err;
+    if (!verify_id_maps_v3(out, id_err)) {
+        throw std::runtime_error("SC19V2 -> SC19V3 import failed IdMapTable verification: " + id_err);
+    }
+    report.id_maps_verified = true;
+
+    // Initialize disjoint host (even) and device (odd) ID allocators strictly above max imported ID
+    const uint64_t max_id = (id_alloc > 1ULL) ? (id_alloc - 1ULL) : 0ULL;
+    uint64_t next_even = max_id + 1ULL;
+    if ((next_even & 1ULL) != 0ULL) next_even++;
+    if (next_even < 2ULL) next_even = 2ULL;
+
+    uint64_t next_odd = max_id + 1ULL;
+    if ((next_odd & 1ULL) == 0ULL) next_odd++;
+    if (next_odd < 1ULL) next_odd = 1ULL;
+
+    out.next_host_logical_id = next_even;
+    out.next_device_logical_id = next_odd;
+    ser_v3::set_compat_next_logical_id(out, std::max(next_even, next_odd));
+    out.pending_preds.clear(); // Fresh evidence-bound PendingPredictions
+
+    report.max_imported_logical_id = max_id;
+    report.initialized_next_host_logical_id = next_even;
+    report.initialized_next_device_logical_id = next_odd;
+    report.unavoidable_defaults = {
+        "region.cadence_rate = 1.0 (SC19V2 had omega & tau_sens without cadence_rate)",
+        "region.history_influence = 1.0, temporal_decay_tau = 20.0",
+        "region.law_mix[LAW_GEOM_FLOW] = 0.0 (SC19V2 had 5 laws L0..L4)",
+        "pending_preds = empty (fresh one-shot PendingPrediction queue)",
+        "dim_group_pages[0].diag_precision = 1.0 (SC19V2 had isotropic embed)",
+        "activation/trajectory prob_env = 0.5 where absent in SC19V2",
+        "next_host_logical_id (even) & next_device_logical_id (odd) initialized > max_imported_logical_id"
+    };
+
+    out_v3 = std::move(out);
 }
 
 } // namespace so19::continuum::v2

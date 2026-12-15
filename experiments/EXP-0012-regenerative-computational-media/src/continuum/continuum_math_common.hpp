@@ -49,6 +49,9 @@ struct WorkItem {
     uint64_t traj_logical_id = 0;
     uint64_t act_logical_id = 0;
     uint64_t node_logical_id = 0;
+    uint64_t dep_act_id = 0;           // Explicit causal dependency (NOT ready_time+epsilon!)
+    uint32_t expected_traj_gen = 0;    // Stale-work generation guard (Review 3 P1)
+    uint32_t stage_phase = 0;          // 0=prediction, 1=propagation/eval, 2=plasticity
     double   ready_time = 0.0;         // Native causal readiness timestamp (cadence-controlled!)
     double   expire_time = 0.0;        // Explicit expiration (prevents immortal rumination)
     float    priority = 0.0f;          // Native selection priority (NEVER overwritten by backend!)
