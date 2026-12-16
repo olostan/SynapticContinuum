@@ -751,5 +751,574 @@
         "fine_refine_hits": 192
       }
     ]
+  },
+  "final_review_7755299351_verification": {
+    "acceptance": {
+      "cpu_ref_m5_pro": {
+        "suite": "so19_v3s_acceptance",
+        "clip_bin": "/Users/olostan/.cache/synaptic-continuum/so10_e35_cifar100/pixel_single_zca.bin",
+        "clip_loaded": true,
+        "passed": 16,
+        "total": 16,
+        "all_passed": true,
+        "metrics": {
+          "proj_knn_recall": 0.55875,
+          "rel_unrel_sep": 0.229991,
+          "causal_ablation_l2": {
+            "own_hist": 0.06619,
+            "nearby_hist": 0.040941,
+            "other_traj_hist": 0.037757,
+            "cold_hist": 0.037882,
+            "shuffle_hist": 0.125441,
+            "h2_vs_linear": 0.116541,
+            "env_likelihood_vs_priority": 0.515656
+          },
+          "bridge_heldout_knn_recall": 1.0,
+          "bridge_heldout_rel_disp_cos": 1.0
+        },
+        "tests": [
+          {
+            "id": "T01",
+            "name": "clip_ingress_and_32d_geometry",
+            "passed": true,
+            "detail": "n=480 src_dim=512 proj_knn_recall=0.5587 rel_unrel_sep=0.2300 unit_ok=1"
+          },
+          {
+            "id": "T02",
+            "name": "logical_keys_near_wrap_and_fork",
+            "passed": true,
+            "detail": "nonzero=1 exhaust_refused=1 disjoint=1"
+          },
+          {
+            "id": "T03",
+            "name": "hotref_zero_aliasing_and_pub_guard",
+            "passed": true,
+            "detail": "unpub=3 exact=0 expired=2 guards=1"
+          },
+          {
+            "id": "T04",
+            "name": "multitier_protected_rare_pending_and_cold",
+            "passed": true,
+            "detail": "rare=0 pend=0 sal=1 protected=2 cold_written=1"
+          },
+          {
+            "id": "T05",
+            "name": "bounded_node_hist_utility_eviction",
+            "passed": true,
+            "detail": "found_rare=1 found_high=1"
+          },
+          {
+            "id": "T06",
+            "name": "cross_tile_semantic_lsh_retrieval",
+            "passed": true,
+            "detail": "cross_tile_hits=1 cross_tile_msgs=1"
+          },
+          {
+            "id": "T07",
+            "name": "causal_history_ablation_and_h2_rollout",
+            "passed": true,
+            "detail": "L2(own=0.0662,nb=0.0409,other=0.0378,cold=0.0379,shuf=0.1254) h2_lin=0.1165 env_prio=0.5157 dedup=1"
+          },
+          {
+            "id": "T08",
+            "name": "unmatched_prediction_and_node_maturation",
+            "passed": true,
+            "detail": "unmatched=1 sprouted=1 matured=1"
+          },
+          {
+            "id": "T09",
+            "name": "delayed_grounding_wrong_dup_expired_freeze",
+            "passed": true,
+            "detail": "grounded=3 rej_wrong=7 rej_dup=1 rej_exp=1 immut=1 freeze=1 prof=1 h2=1 ambig=1 exact=1"
+          },
+          {
+            "id": "T10",
+            "name": "endogenous_silence_zero_fabricated_truth",
+            "passed": true,
+            "detail": "silence_trans=19 grounded=0 final_status=4"
+          },
+          {
+            "id": "T11",
+            "name": "decoupled_timing_weak_branches_and_dag_convergence",
+            "passed": true,
+            "detail": "timing=1 weak=1 main_steps=13 weak_steps=4 conv=1 immut=1 no_prox_conv=1"
+          },
+          {
+            "id": "T12",
+            "name": "retrospective_reactivation_and_expired_miss",
+            "passed": true,
+            "detail": "retro_created=1 orig_immut=1 retro_expired_misses=1"
+          },
+          {
+            "id": "T13",
+            "name": "morphogenesis_prune_remap_immutable_orig_key",
+            "passed": true,
+            "detail": "pruned=1 remap=1 reused_slot=0 orig_preserved=1"
+          },
+          {
+            "id": "T14",
+            "name": "modulation_effect_and_microprogram_verification",
+            "passed": true,
+            "detail": "rej=2 l2_shift=0.3765 next_t_def=3 next_t_cus=7 omit_emit=1"
+          },
+          {
+            "id": "T15",
+            "name": "offline_orthogonal_geometry_bridge",
+            "passed": true,
+            "detail": "heldout_knn_recall=1.0000 heldout_rel_disp_cos=1.0000 geom_guard=1"
+          },
+          {
+            "id": "T16",
+            "name": "sc19v4s_checkpoint_malformed_reject_and_resident_smoke",
+            "passed": true,
+            "detail": "trans=327 finite=1 save=1 load=1 post_ground=1 rej(corrupt=1,trunc=1,magic=1,hdr=1) atomic_intact=1"
+          }
+        ]
+      },
+      "metal_m5_pro": {
+        "suite": "continuum_v3s_metal_accept",
+        "backend": "metal3",
+        "device": "Apple M5 Pro",
+        "eg2_bin": "/Users/olostan/.cache/synaptic-continuum/so19_embeddinggemma2/eg2_fixture.bin",
+        "eg2_loaded": true,
+        "clip_fallback_loaded": false,
+        "passed": 12,
+        "total": 12,
+        "all_passed": true,
+        "metrics": {
+          "fine_knn_recall": 0.8375,
+          "coarse_knn_recall": 0.483333,
+          "rel_unrel_sep": 0.237128,
+          "causal_ablation_l2": {
+            "own_hist": 0.062497,
+            "nearby_hist": 0.00253,
+            "other_traj_hist": 0.063579,
+            "cold_hist": 0.034958,
+            "shuffle_hist": 0.116374,
+            "h2_vs_linear": 0.098814,
+            "env_likelihood_vs_priority": 0.384511,
+            "cross_tile_nearby_hits": 1
+          }
+        },
+        "tests": [
+          {
+            "id": "G01",
+            "name": "embeddinggemma2_matryoshka_sram_and_fine256",
+            "passed": true,
+            "detail": "space=2 fine_dim=256 fine_knn=0.837 sep=0.237 trans=56 fine_refine_hits=280 finite=1"
+          },
+          {
+            "id": "G02",
+            "name": "hotref_zero_aliasing_and_unpublished_guard",
+            "passed": true,
+            "detail": "unpub=1 exact=1 expired=1 summary=1"
+          },
+          {
+            "id": "G03",
+            "name": "multitier_memory_and_node_hist_utility",
+            "passed": true,
+            "detail": "rare_exact=1 hist_preserved=1 protected_saved=1 cold_written=17"
+          },
+          {
+            "id": "G04",
+            "name": "five_source_causal_ablation_and_h2_rollout",
+            "passed": true,
+            "detail": "own=0.0625 near=0.0025 other=0.0636 cold=0.0350 shuf=0.1164 h2_nl=0.0988 env_vs_prio=0.385 xtile=1"
+          },
+          {
+            "id": "G05",
+            "name": "unmatched_prediction_and_tentative_to_mature",
+            "passed": true,
+            "detail": "unmatched=1 tentative=1 matured=1 sprouted=1 nodes_matured=1"
+          },
+          {
+            "id": "G06",
+            "name": "delayed_grounding_one_shot_and_freeze_mask",
+            "passed": true,
+            "detail": "grounded=3 rej(wrong=5,dup=1,exp=1) ext_ok=1 h2_err=1 z_immut=1 freeze_ok=1"
+          },
+          {
+            "id": "G07",
+            "name": "endogenous_silence_zero_fabricated_truth",
+            "passed": true,
+            "detail": "silence_trans=144 grounded=0 expired_preds=82 no_fake_err=1"
+          },
+          {
+            "id": "G08",
+            "name": "decoupled_timing_weak_branch_and_dag_convergence",
+            "passed": true,
+            "detail": "steps(fast=16,slow=4) weak_spawned=4 conv=36 true_2parent=1 causal_only=1"
+          },
+          {
+            "id": "G09",
+            "name": "retrospective_reactivation_and_prune_immutability",
+            "passed": true,
+            "detail": "retro=1 act_unchanged=1 pruned=1 remap=1 orig_key_immut=1"
+          },
+          {
+            "id": "G10",
+            "name": "modulation_6d_and_microprogram_verify",
+            "passed": true,
+            "detail": "prio(0.96->1.97) bad_rej=1 good_acc=1 frz_law=1 custom_execs=1 inv_rej=2"
+          },
+          {
+            "id": "G11",
+            "name": "coherent_cut_sc19v4s_checkpoint_and_malformed_reject",
+            "passed": true,
+            "detail": "save=1 match=1 fine_exact=1 post_ground=1 rej(corrupt=1,trunc=1,magic=1,coarse=1)"
+          },
+          {
+            "id": "G12",
+            "name": "G12_dir_scale_and_protected_full",
+            "passed": true,
+            "detail": "dir_cap=65536 ins18k=18240(1) wrap=20480(1) restore=1 gpu_probe=1 evac_def=1 pinned=1 anchor=1 anc_ckpt=1"
+          }
+        ]
+      },
+      "cuda_rtx3080ti": {
+        "mode": "accept",
+        "device_id": 0,
+        "device_name": "NVIDIA GeForce RTX 3080 Ti",
+        "dataset_source": "embeddinggemma2",
+        "passed": 12,
+        "total": 12,
+        "all_passed": true,
+        "tests": [
+          {
+            "id": "G01",
+            "name": "eg2_ingress_and_coarse_to_fine_gpu",
+            "passed": true,
+            "detail": "source=embeddinggemma2 resolved_slot=10 fine_refine_hits=1 fine_knn_recall=0.8375 proj_knn_recall=0.4833"
+          },
+          {
+            "id": "G02",
+            "name": "context_conditioned_h1_h2_gpu",
+            "passed": true,
+            "detail": "h1_div=0.1037 h2_nonlin=0.0552 env_lik=0.4475 priority=0.9604 unc=0.8500"
+          },
+          {
+            "id": "G03",
+            "name": "causal_history_ablations_gpu",
+            "passed": true,
+            "detail": "base(own=1 near=1 other=1 cold=1) own_shift=0.0351 shuf_shift=0.0647"
+          },
+          {
+            "id": "G04",
+            "name": "cross_tile_semantic_lsh_gpu",
+            "passed": true,
+            "detail": "cross_tile_nearby_hits=1 cross_tile_msgs=1"
+          },
+          {
+            "id": "G05",
+            "name": "unmatched_hypothesis_and_morphogenesis_gpu",
+            "passed": true,
+            "detail": "unmatched=1 sprouted=1 matured=1 sprouted_slot=102 final_mat=2"
+          },
+          {
+            "id": "G06",
+            "name": "weak_branch_cadence_and_dag_convergence_gpu",
+            "passed": true,
+            "detail": "weak_spawned=2 parent_steps=10 weak_steps=3 weak_dt=2.50 prox_pb=0 conv=1 pa=61001 pb=61002"
+          },
+          {
+            "id": "G07",
+            "name": "delayed_grounding_rejections_and_silence_gpu",
+            "passed": true,
+            "detail": "silence_tr=7 grounded=1 rej_wrong=4 rej_dup=1 rej_exp=1 immut=1"
+          },
+          {
+            "id": "G08",
+            "name": "retro_readonly_immutable_and_expired_miss_gpu",
+            "passed": true,
+            "detail": "retro_created=1 retro_exp_miss=1 act_immut=1 obs_immut=1"
+          },
+          {
+            "id": "G09",
+            "name": "forced_wrap_zero_aliasing_protected_and_cold_gpu",
+            "passed": true,
+            "detail": "st=[2,0,1,3] prot_saved=1 cold_w=1 cold_hits=1 unpub=1"
+          },
+          {
+            "id": "G10",
+            "name": "modulation_microprogram_behavior_and_reject_gpu",
+            "passed": true,
+            "detail": "prioA=0.960 prioB=2.655 custom_execs=1 law_v=2 invalid_rej=1 bad_acc=0"
+          },
+          {
+            "id": "G11",
+            "name": "sc19v4s_save_restore_and_malformed_reject_gpu",
+            "passed": true,
+            "detail": "saved=1 loaded=1 fine_tail_exact=1 wc=5 grounded_post_restore=1 rej(magic=1 trunc=1 crc=1)"
+          },
+          {
+            "id": "G12",
+            "name": "dir_scale_and_protected_full",
+            "passed": true,
+            "detail": "dir_cap=65536 hits_18k=18000/18000 hits_wrap=20480/20480 overflows=0 restore_ok=1(20480/20480) evac_deferred=1 pinned_preserved=1 anchor_ok=1"
+          }
+        ]
+      },
+      "cuda_rtx3060": {
+        "mode": "accept",
+        "device_id": 1,
+        "device_name": "NVIDIA GeForce RTX 3060",
+        "dataset_source": "embeddinggemma2",
+        "passed": 12,
+        "total": 12,
+        "all_passed": true,
+        "tests": [
+          {
+            "id": "G01",
+            "name": "eg2_ingress_and_coarse_to_fine_gpu",
+            "passed": true,
+            "detail": "source=embeddinggemma2 resolved_slot=10 fine_refine_hits=1 fine_knn_recall=0.8375 proj_knn_recall=0.4833"
+          },
+          {
+            "id": "G02",
+            "name": "context_conditioned_h1_h2_gpu",
+            "passed": true,
+            "detail": "h1_div=0.1037 h2_nonlin=0.0552 env_lik=0.4475 priority=0.9604 unc=0.8500"
+          },
+          {
+            "id": "G03",
+            "name": "causal_history_ablations_gpu",
+            "passed": true,
+            "detail": "base(own=1 near=1 other=1 cold=1) own_shift=0.0351 shuf_shift=0.0647"
+          },
+          {
+            "id": "G04",
+            "name": "cross_tile_semantic_lsh_gpu",
+            "passed": true,
+            "detail": "cross_tile_nearby_hits=1 cross_tile_msgs=1"
+          },
+          {
+            "id": "G05",
+            "name": "unmatched_hypothesis_and_morphogenesis_gpu",
+            "passed": true,
+            "detail": "unmatched=1 sprouted=1 matured=1 sprouted_slot=102 final_mat=2"
+          },
+          {
+            "id": "G06",
+            "name": "weak_branch_cadence_and_dag_convergence_gpu",
+            "passed": true,
+            "detail": "weak_spawned=2 parent_steps=10 weak_steps=3 weak_dt=2.50 prox_pb=0 conv=1 pa=61001 pb=61002"
+          },
+          {
+            "id": "G07",
+            "name": "delayed_grounding_rejections_and_silence_gpu",
+            "passed": true,
+            "detail": "silence_tr=7 grounded=1 rej_wrong=4 rej_dup=1 rej_exp=1 immut=1"
+          },
+          {
+            "id": "G08",
+            "name": "retro_readonly_immutable_and_expired_miss_gpu",
+            "passed": true,
+            "detail": "retro_created=1 retro_exp_miss=1 act_immut=1 obs_immut=1"
+          },
+          {
+            "id": "G09",
+            "name": "forced_wrap_zero_aliasing_protected_and_cold_gpu",
+            "passed": true,
+            "detail": "st=[2,0,1,3] prot_saved=1 cold_w=1 cold_hits=1 unpub=1"
+          },
+          {
+            "id": "G10",
+            "name": "modulation_microprogram_behavior_and_reject_gpu",
+            "passed": true,
+            "detail": "prioA=0.960 prioB=2.655 custom_execs=1 law_v=2 invalid_rej=1 bad_acc=0"
+          },
+          {
+            "id": "G11",
+            "name": "sc19v4s_save_restore_and_malformed_reject_gpu",
+            "passed": true,
+            "detail": "saved=1 loaded=1 fine_tail_exact=1 wc=5 grounded_post_restore=1 rej(magic=1 trunc=1 crc=1)"
+          },
+          {
+            "id": "G12",
+            "name": "dir_scale_and_protected_full",
+            "passed": true,
+            "detail": "dir_cap=65536 hits_18k=18000/18000 hits_wrap=20480/20480 overflows=0 restore_ok=1(20480/20480) evac_deferred=1 pinned_preserved=1 anchor_ok=1"
+          }
+        ]
+      }
+    },
+    "zero_input_live_silence_start_and_resume": {
+      "metal_start": [
+        {
+          "wall_sec": 0.007,
+          "external_schedule_mode": "silence_only",
+          "active": 256,
+          "weak": 256,
+          "quiescent": 0,
+          "useful_transitions": 256,
+          "observed_packets_ingested": 0,
+          "endogenous_imagined_acts": 256,
+          "pred_attempts": 256,
+          "outcomes_grounded": 0,
+          "fine_refine_hits": 1280,
+          "resumed": false
+        },
+        {
+          "wall_sec": 1.007,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 256,
+          "useful_transitions": 9498,
+          "observed_packets_ingested": 0,
+          "endogenous_imagined_acts": 9498,
+          "pred_attempts": 2544,
+          "outcomes_grounded": 0,
+          "fine_refine_hits": 47490,
+          "resumed": false
+        },
+        {
+          "wall_sec": 2.0,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 256,
+          "useful_transitions": 9498,
+          "observed_packets_ingested": 0,
+          "endogenous_imagined_acts": 9498,
+          "pred_attempts": 2544,
+          "outcomes_grounded": 0,
+          "fine_refine_hits": 47490,
+          "resumed": false
+        }
+      ],
+      "metal_resume": [
+        {
+          "wall_sec": 0.004,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 256,
+          "useful_transitions": 9498,
+          "observed_packets_ingested": 0,
+          "endogenous_imagined_acts": 0,
+          "pred_attempts": 2544,
+          "outcomes_grounded": 0,
+          "fine_refine_hits": 0,
+          "resumed": true
+        },
+        {
+          "wall_sec": 1.004,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 256,
+          "useful_transitions": 9498,
+          "observed_packets_ingested": 0,
+          "endogenous_imagined_acts": 0,
+          "pred_attempts": 2544,
+          "outcomes_grounded": 0,
+          "fine_refine_hits": 0,
+          "resumed": true
+        },
+        {
+          "wall_sec": 2.0,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 256,
+          "useful_transitions": 9498,
+          "observed_packets_ingested": 0,
+          "endogenous_imagined_acts": 0,
+          "pred_attempts": 2544,
+          "outcomes_grounded": 0,
+          "fine_refine_hits": 0,
+          "resumed": true
+        }
+      ],
+      "cuda_3080ti_start": [
+        {
+          "wall_sec": 1.0,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 512,
+          "useful_transitions": 18840,
+          "endogenous_imagined_acts": 18840,
+          "observed_packets_ingested": 0,
+          "pred_attempts": 3715,
+          "outcomes_grounded": 0,
+          "deferred_ready": 0,
+          "fine_refine_hits": 18840
+        },
+        {
+          "wall_sec": 2.0,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 512,
+          "useful_transitions": 18840,
+          "endogenous_imagined_acts": 18840,
+          "observed_packets_ingested": 0,
+          "pred_attempts": 3715,
+          "outcomes_grounded": 0,
+          "deferred_ready": 0,
+          "fine_refine_hits": 18840
+        },
+        {
+          "wall_sec": 2.0,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 512,
+          "useful_transitions": 18840,
+          "endogenous_imagined_acts": 18840,
+          "observed_packets_ingested": 0,
+          "pred_attempts": 3715,
+          "outcomes_grounded": 0,
+          "deferred_ready": 0,
+          "fine_refine_hits": 18840
+        }
+      ],
+      "cuda_3080ti_resume": [
+        {
+          "wall_sec": 1.0,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 512,
+          "useful_transitions": 18840,
+          "endogenous_imagined_acts": 0,
+          "observed_packets_ingested": 0,
+          "pred_attempts": 3715,
+          "outcomes_grounded": 0,
+          "deferred_ready": 0,
+          "fine_refine_hits": 0
+        },
+        {
+          "wall_sec": 2.0,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 512,
+          "useful_transitions": 18840,
+          "endogenous_imagined_acts": 0,
+          "observed_packets_ingested": 0,
+          "pred_attempts": 3715,
+          "outcomes_grounded": 0,
+          "deferred_ready": 0,
+          "fine_refine_hits": 0
+        },
+        {
+          "wall_sec": 2.0,
+          "external_schedule_mode": "silence_only",
+          "active": 0,
+          "weak": 0,
+          "quiescent": 512,
+          "useful_transitions": 18840,
+          "endogenous_imagined_acts": 0,
+          "observed_packets_ingested": 0,
+          "pred_attempts": 3715,
+          "outcomes_grounded": 0,
+          "deferred_ready": 0,
+          "fine_refine_hits": 0
+        }
+      ]
+    }
   }
 }

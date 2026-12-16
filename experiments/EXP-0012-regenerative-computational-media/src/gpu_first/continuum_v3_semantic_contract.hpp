@@ -66,7 +66,15 @@ using PredKey    = uint64_t;
 using EvidKey    = uint64_t;
 using SummaryKey = uint64_t;
 
-static constexpr uint64_t KEY_NONE = 0ULL;
+static constexpr uint64_t KEY_NONE          = 0ULL;
+static constexpr uint64_t DIR_KEY_TOMBSTONE = 0xFFFFFFFFFFFFFFFFULL;
+
+inline uint32_t next_pow2_u32(uint32_t v) {
+    if (v <= 1u) return 1u;
+    --v;
+    v |= v >> 1; v |= v >> 2; v |= v >> 4; v |= v >> 8; v |= v >> 16;
+    return v + 1u;
+}
 
 struct alignas(8) GeometryKey {
     uint32_t space_id;
@@ -447,11 +455,25 @@ enum RetainedTier : uint8_t {
 };
 
 struct alignas(16) RetainedDirEntry {
-    ActKey   key;      // full 64-bit logical ActKey (0 = empty)
+    ActKey   key;      // full 64-bit logical ActKey (0 = empty, DIR_KEY_TOMBSTONE = retired)
     uint32_t slot;
     uint32_t gen;
     uint32_t tier;     // RetainedTier
     uint32_t _pad;
+};
+
+// Dedicated immutable source anchor owned by each PendingPredV3S slot (populated BEFORE PEND_COMMITTED)
+struct alignas(16) PendingSourceAnchor {
+    ActKey      act_key;
+    NodeKey     orig_node_key;
+    GeometryKey orig_geom_key;
+    uint64_t    local_time;
+    uint32_t    provenance;
+    uint32_t    valid;
+    float       z_visit[S3_DIM];
+    float       vel_out[S3_DIM];
+    float       m_snap[S3_D_MOD];
+    uint32_t    _pad[2];
 };
 
 struct alignas(16) PendingPredV3S {

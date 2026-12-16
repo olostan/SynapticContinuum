@@ -347,3 +347,11 @@
   5. **Supplement 2 Measured GPU Diagnosis & Targeted Fixes:** Replaced 512-slot linear scans with exact `16K` `RetainedDirEntry` directory + single authoritative cross-wave dispatcher (`deferred_ready = 0`). Explained identical 3060/3080 Ti `8K/1K` rates via SM starvation (`32` tiles / `26` nonempty vs 80 SMs: `124.6k` vs `135.9k trans/s`); at `64K/8K` (`256` tiles), RTX 3080 Ti scales **5.74×** to **`715.4k trans/s`** (`2.20×` RTX 3060's `325.1k`), and M5 Pro Metal hits **`971.3k trans/s`** (`332.1k` at `8K/1K`).
 - **Acceptance Results (`0` warnings):** CPU Ref **16/16 PASS**, Metal **11/11 PASS**, RTX 3080 Ti **11/11 PASS**, RTX 3060 **11/11 PASS**.
 - **Status:** **READY FOR BOUNDED FOUNDATION REVIEW** (do not merge or launch SO-20).
+
+---
+
+### `D026` (`2026-12-15T17:17 PST`) — Final Bounded PI Review `7755299351` Closure: Retention Integrity (P0-1) & True Live Silence (P0-2)
+- **P0-1 (CUDA & Metal):** Dynamic `dir_cap = next_pow2(2 * (hot + cold + protected))`, tombstone open-addressing (`DIR_KEY_TOMBSTONE`) without foreign home-slot overwrite, restore-time validation of every retained key, exclusive per-slot try-locks for both readers & writers (`hot_locks`, `cold_locks`, `prot_locks`), safe `PROV_PINNED_RARE` evacuation failure rollback (`evac_deferred`), and dedicated immutable `PendingSourceAnchor[512]` populated before `PEND_COMMITTED`. Verified by adversarial test `G12` (>16K retained keys, wrap, restore, full `protected_rare`).
+- **P0-2 (CUDA & Metal):** Separated `--obs-interval-sec` and `--sensory-interval-sec` (`<= 0` disables all ingress), removed arbitrary live fixture-to-pending grounding, and tracked `observed_packets_ingested`, `endogenous_imagined_acts`, and `outcomes_grounded` at source. Verified zero-input `--mode live --sensory-interval-sec 0` start → natural quiescence → atomic checkpoint → resume (`observed_packets_ingested = 0`, `outcomes_grounded = 0`) on Metal and RTX 3080 Ti.
+- **Final Verification (`results/so19_v3s_bounded_closure.json`, `0` warnings):** CPU Ref **16/16 PASS**, Metal **12/12 PASS**, RTX 3080 Ti **12/12 PASS**, RTX 3060 **12/12 PASS**.
+- **Status:** **READY TO MERGE** (do not merge or launch SO-20).
