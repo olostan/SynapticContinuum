@@ -279,6 +279,8 @@ struct HistFactorResult {
     uint32_t cross_tile_count = 0u;
     uint32_t other_traj_count = 0u;
     uint32_t cold_count = 0u;
+    ActKey   contributing_other_act_key = KEY_NONE;
+    float    contributing_other_weight  = 0.0f;
 };
 
 // ----------------------------------------------------------------------------
@@ -302,11 +304,13 @@ public:
 
     std::vector<NodeV3S>         nodes;
     std::vector<FrontierV3S>     frontiers;
+    std::vector<HeadSnapshotV3S> prev_head_snaps;
     std::vector<ActRecordV3S>    hot_acts;
     std::vector<ColdSummaryV3S>  cold_summaries;
     std::vector<PendingPredV3S>  pending_preds;
     std::vector<ActRecordV3S>    protected_rare;
     std::vector<NodeRemapRecord> remaps;
+    bool                         in_wave_ = false;
 
     RegionParamsS3  regions[S3_NUM_REGIONS]{};
     MicroProgramV3S progs[S3_MAX_PROGS]{};
@@ -371,6 +375,9 @@ public:
             geom_meta.metric     = 1u;
             std::snprintf(geom_meta.model_id, sizeof(geom_meta.model_id), "synthetic-unit-sphere-32d");
             std::snprintf(geom_meta.source_sha256, sizeof(geom_meta.source_sha256), "deterministic-seed");
+            std::snprintf(geom_meta.prompt_profile, sizeof(geom_meta.prompt_profile), "synthetic_unit_sphere");
+            std::snprintf(geom_meta.normalization, sizeof(geom_meta.normalization), "L2_unit_sphere");
+            geom_meta.prompt_profile_hash = fnv1a32_str(geom_meta.prompt_profile);
             for (uint32_t k = 0; k < 6u; ++k) {
                 for (uint32_t d = 0; d < S3_DIM; ++d) geom_meta.lsh_planes[k][d] = next_signed_f();
                 vec_normalize(geom_meta.lsh_planes[k]);
@@ -413,11 +420,13 @@ public:
         // Allocate tables
         nodes.assign(num_nodes, NodeV3S{});
         frontiers.assign(num_frontiers, FrontierV3S{});
+        prev_head_snaps.assign(num_frontiers, HeadSnapshotV3S{});
         hot_acts.assign(hot_act_cap, ActRecordV3S{});
         cold_summaries.assign(cold_cap, ColdSummaryV3S{});
         pending_preds.assign(S3_MAX_PENDING, PendingPredV3S{});
         protected_rare.assign(S3_MAX_PROTECTED, ActRecordV3S{});
         remaps.clear();
+        in_wave_ = false;
 
         for (uint32_t i = 0; i < hot_act_cap; ++i) {
             hot_acts[i].gen = 1u;
@@ -642,7 +651,7 @@ public:
     bool is_act_referenced_by_active_pending(ActKey key) const {
         if (key == KEY_NONE) return false;
         for (const auto& p : pending_preds) {
-            if (p.committed == 1u && p.grounded == 0u && p.expired == 0u && p.source_act_key == key) {
+            if (p.lifecycle == PEND_COMMITTED && p.source_act_key == key) {
                 return true;
             }
         }
@@ -806,6 +815,35 @@ public:
     }
 
     // ------------------------------------------------------------------------
+    // Wave-start immutable head snapshot (for causal DAG convergence)
+    // ------------------------------------------------------------------------
+    void snapshot_frontier_heads() {
+        prev_head_snaps.assign(num_frontiers, HeadSnapshotV3S{});
+        for (uint32_t i = 0; i < num_frontiers; ++i) {
+            const auto& fr = frontiers[i];
+            if (fr.status != FRONTIER_ACTIVE && fr.status != FRONTIER_WEAK && fr.status != FRONTIER_RETRO) {
+                continue;
+            }
+            if (fr.head_ref.expected_key == KEY_NONE) continue;
+            ActRecordV3S hrec{};
+            ResolveStatus st = resolve_hot_ref(fr.head_ref, &hrec, nullptr, false);
+            if (st != RESOLVE_EXACT && st != RESOLVE_SUMMARY) continue;
+            HeadSnapshotV3S snap{};
+            snap.act_key    = hrec.act_key;
+            snap.traj_key   = fr.traj_key;
+            snap.node_key   = fr.cur_node_key;
+            snap.geom_key   = fr.geom_key;
+            snap.local_time = hrec.local_time;
+            snap.valid      = 1u;
+            snap.sem_bucket = hrec.sem_bucket;
+            vec_copy(snap.z_head, hrec.z_visit);
+            vec_copy(snap.vel_out, hrec.vel_out);
+            vec_copy(snap.ctx_carry, hrec.ctx_carry);
+            prev_head_snaps[i] = snap;
+        }
+    }
+
+    // ------------------------------------------------------------------------
     // 5-Source Causal Historical Factor Gather
     // ------------------------------------------------------------------------
     HistFactorResult gather_hist_factors(const FrontierV3S& f, const RegionParamsS3& reg) {
@@ -891,6 +929,12 @@ public:
                 fac.w = w;
                 factors.push_back(fac);
                 if (is_other_traj) {
+                    if (w > 0.0f && vec_norm2(rec.vel_out) > 1e-12f &&
+                        rec.act_key != f.head_ref.expected_key &&
+                        w > res.contributing_other_weight) {
+                        res.contributing_other_weight = w;
+                        res.contributing_other_act_key = rec.act_key;
+                    }
                     res.other_traj_count++;
                     stats.other_traj_factors_used++;
                 } else {
@@ -924,7 +968,8 @@ public:
                         if (st != RESOLVE_EXACT && st != RESOLVE_SUMMARY) continue;
                         if (!geom_key_eq(rec.orig_geom_key, f.geom_key)) continue;
                         if (already_seen_act(rec.act_key)) continue;
-                        if (ablation.disable_other_traj_hist && rec.traj_key != KEY_NONE && rec.traj_key != f.traj_key) {
+                        bool is_other_nb = (rec.traj_key != KEY_NONE && rec.traj_key != f.traj_key);
+                        if (ablation.disable_other_traj_hist && is_other_nb) {
                             continue;
                         }
                         seen_acts.push_back(rec.act_key);
@@ -934,6 +979,12 @@ public:
                         vec_copy(fac.vel, rec.vel_out);
                         fac.w = w;
                         factors.push_back(fac);
+                        if (is_other_nb && w > 0.0f && vec_norm2(rec.vel_out) > 1e-12f &&
+                            rec.act_key != f.head_ref.expected_key &&
+                            w > res.contributing_other_weight) {
+                            res.contributing_other_weight = w;
+                            res.contributing_other_act_key = rec.act_key;
+                        }
                         gathered_here++;
                         res.nearby_count++;
                         stats.nearby_node_factors_used++;
@@ -947,9 +998,41 @@ public:
             }
         }
 
-        // Source 4: Other trajectory fragments (with shared-ancestry parent_a dedup)
+        // Source 4: Other trajectory fragments (immutable wave-start head snapshots + hot_acts, with shared-ancestry parent_a dedup)
         if (!ablation.disable_other_traj_hist) {
             uint32_t added_other = 0u;
+            for (const auto& snap : prev_head_snaps) {
+                if (added_other >= 6u) break;
+                if (!snap.valid || snap.act_key == KEY_NONE) continue;
+                if (snap.traj_key == KEY_NONE || snap.traj_key == f.traj_key) continue;
+                if (!geom_key_eq(snap.geom_key, f.geom_key)) continue;
+                if (already_seen_act(snap.act_key)) continue;
+                ActRecordV3S srec{};
+                ResolveStatus st = resolve_act_key(snap.act_key, &srec, nullptr, false);
+                if (st != RESOLVE_EXACT && st != RESOLVE_SUMMARY) continue;
+                if (already_seen_parent(srec.parent_a)) continue;
+
+                float cos_sim = vec_dot(f.z_head, snap.z_head);
+                if (cos_sim < 0.25f) continue;
+
+                seen_acts.push_back(snap.act_key);
+                if (srec.parent_a != KEY_NONE) seen_other_parents.push_back(srec.parent_a);
+
+                float w = 0.55f * cos_sim * (0.4f + srec.salience) * recall_gain;
+                Factor fac{};
+                vec_copy(fac.vel, snap.vel_out);
+                fac.w = w;
+                factors.push_back(fac);
+                if (w > 0.0f && vec_norm2(snap.vel_out) > 1e-12f &&
+                    snap.act_key != f.head_ref.expected_key &&
+                    w > res.contributing_other_weight) {
+                    res.contributing_other_weight = w;
+                    res.contributing_other_act_key = snap.act_key;
+                }
+                added_other++;
+                res.other_traj_count++;
+                stats.other_traj_factors_used++;
+            }
             for (uint32_t i = 0; i < hot_act_cap && added_other < 6u; ++i) {
                 const ActRecordV3S& rec = hot_acts[i];
                 if (rec.act_key == KEY_NONE || rec.pub_state == 0u) continue;
@@ -969,6 +1052,12 @@ public:
                 vec_copy(fac.vel, rec.vel_out);
                 fac.w = w;
                 factors.push_back(fac);
+                if (w > 0.0f && vec_norm2(rec.vel_out) > 1e-12f &&
+                    rec.act_key != f.head_ref.expected_key &&
+                    w > res.contributing_other_weight) {
+                    res.contributing_other_weight = w;
+                    res.contributing_other_act_key = rec.act_key;
+                }
                 added_other++;
                 res.other_traj_count++;
                 stats.other_traj_factors_used++;
@@ -1197,11 +1286,11 @@ public:
     // ------------------------------------------------------------------------
     uint32_t alloc_pending_slot() {
         for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
-            if (pending_preds[i].committed == 0u) return i;
+            if (pending_preds[i].lifecycle == PEND_FREE) return i;
         }
         // Prefer overwriting grounded or expired entries to protect active ungrounded ones
         for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
-            if (pending_preds[i].grounded == 1u || pending_preds[i].expired == 1u) return i;
+            if (pending_preds[i].lifecycle == PEND_GROUNDED || pending_preds[i].lifecycle == PEND_EXPIRED) return i;
         }
         // Fallback: oldest commit_time
         uint32_t oldest = 0u;
@@ -1217,9 +1306,10 @@ public:
 
     void expire_pending_predictions(uint64_t now_time) {
         for (auto& p : pending_preds) {
-            if (p.committed == 1u && p.grounded == 0u && p.expired == 0u) {
+            if (p.lifecycle == PEND_COMMITTED) {
                 if (now_time > p.expected_time + uint64_t(p.accept_window)) {
-                    p.expired = 1u;
+                    p.lifecycle = PEND_EXPIRED;
+                    p.expired   = 1u;
                 }
             }
         }
@@ -1241,6 +1331,11 @@ public:
             return false;
         }
         if (!force_step && now_time < f.next_ready_time) return false;
+
+        // Snapshot published frontier heads when stepping outside a wave
+        if (!in_wave_) {
+            snapshot_frontier_heads();
+        }
 
         // Validate head_ref cleanly (counts exact/summary/expired stats)
         if (f.head_ref.expected_key != KEY_NONE) {
@@ -1388,10 +1483,12 @@ public:
                 pp.commit_time       = now_time;
                 pp.expected_time     = now_time + uint64_t(std::max(1.0f, std::round(eff_dt)));
                 pp.accept_window     = uint32_t(std::max(4.0f, std::round(eff_dt * 4.0f)));
-                pp.horizon_steps     = 2u;
-                pp.committed         = 1u;
-                pp.grounded          = 0u;
-                pp.expired           = 0u;
+                pp.horizon_steps       = 1u;
+                pp.lifecycle           = PEND_COMMITTED;
+                pp.committed           = 1u;
+                pp.grounded            = 0u;
+                pp.expired             = 0u;
+                pp.prompt_profile_hash = geom_meta.prompt_profile_hash;
                 pp.uncertainty       = uncertainty;
                 pp.env_likelihood    = env_likelihood;
                 pp.pred_err_l2       = 0.0f;
@@ -1419,20 +1516,14 @@ public:
                     need_sprout = true;
                 }
             } else if (op == SMOP_EMIT_ACT) {
-                // 6. Check for true 2-parent DAG convergence (parent_a != parent_b)
-                ActKey conv_parent_b = KEY_NONE;
-                for (uint32_t g_idx = 0; g_idx < num_frontiers; ++g_idx) {
-                    if (g_idx == f_idx) continue;
-                    const auto& g = frontiers[g_idx];
-                    if (g.status != FRONTIER_ACTIVE && g.status != FRONTIER_WEAK && g.status != FRONTIER_RETRO) continue;
-                    if (g.traj_key == f.traj_key) continue;
-                    if (g.head_ref.expected_key == KEY_NONE || g.head_ref.expected_key == f.head_ref.expected_key) continue;
-                    if (!geom_key_eq(g.geom_key, f.geom_key)) continue;
-                    if (vec_dist_sq(z_hat_h1, g.z_head) <= 0.25f) {
-                        conv_parent_b = g.head_ref.expected_key;
-                        stats.convergences_created++;
-                        break;
-                    }
+                // 6. Causal DAG parent_b: ONLY from published other-trajectory activation that genuinely
+                //    contributed nonzero weight to weighted_vel BEFORE forecasting (never mere proximity!)
+                ActKey conv_parent_b = (hf.contributing_other_act_key != KEY_NONE &&
+                                        hf.contributing_other_act_key != f.head_ref.expected_key)
+                                       ? hf.contributing_other_act_key
+                                       : KEY_NONE;
+                if (conv_parent_b != KEY_NONE) {
+                    stats.convergences_created++;
                 }
 
                 // 7. Publish immutable ActRecordV3S
@@ -1580,6 +1671,8 @@ public:
         if (!geom_key_eq(pkt.geom_key, geom_meta.key) ||
             pkt.needs_learned_bridge != 0u ||
             (pkt.organ_space_key.space_id != 0u && !geom_key_eq(pkt.organ_space_key, geom_meta.key)) ||
+            (pkt.prompt_profile_hash != 0u && geom_meta.prompt_profile_hash != 0u &&
+             pkt.prompt_profile_hash != geom_meta.prompt_profile_hash) ||
             !vec_is_finite(pkt.z_vec, S3_DIM) ||
             !vec_is_finite(pkt.vel_obs, S3_DIM)) {
             if (pkt.direction == 1u) stats.evid_rejected_wrong++;
@@ -1642,42 +1735,86 @@ public:
         }
 
         if (pkt.direction == 1u) {
-            // GROUNDING_IN: strict correlation-bound, one-shot, window-checked
-            if (pkt.corr_id == 0ULL) {
+            // GROUNDING_IN: exact (target_pred_key, target_horizon) or unambiguous legacy corr_id
+            uint32_t req_h = (pkt.target_horizon == 0u) ? 1u : pkt.target_horizon;
+            if (req_h > 2u) {
                 stats.evid_rejected_wrong++;
                 return false;
             }
+
             uint32_t match_idx = S3_INVALID_SLOT;
-            for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
-                if (pending_preds[i].committed == 1u && pending_preds[i].corr_id == pkt.corr_id) {
-                    match_idx = i;
-                    break;
+            if (pkt.target_pred_key != KEY_NONE) {
+                for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
+                    const auto& cand = pending_preds[i];
+                    if (cand.lifecycle != PEND_FREE && cand.pred_key == pkt.target_pred_key) {
+                        if (cand.horizon_steps == 0u || cand.horizon_steps == req_h) {
+                            match_idx = i;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                if (pkt.corr_id == 0ULL) {
+                    stats.evid_rejected_wrong++;
+                    return false;
+                }
+                uint32_t active_matches = 0u;
+                uint32_t active_idx = S3_INVALID_SLOT;
+                uint32_t terminal_idx = S3_INVALID_SLOT;
+                for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
+                    const auto& cand = pending_preds[i];
+                    if (cand.lifecycle == PEND_FREE || cand.corr_id != pkt.corr_id) continue;
+                    if (cand.lifecycle == PEND_COMMITTED) {
+                        active_matches++;
+                        active_idx = i;
+                    } else if (terminal_idx == S3_INVALID_SLOT) {
+                        terminal_idx = i;
+                    }
+                }
+                if (active_matches > 1u) {
+                    stats.evid_rejected_wrong++;
+                    return false;
+                }
+                match_idx = (active_matches == 1u) ? active_idx : terminal_idx;
+                if (match_idx != S3_INVALID_SLOT) {
+                    const auto& cand = pending_preds[match_idx];
+                    if (cand.horizon_steps != 0u && cand.horizon_steps != req_h) {
+                        stats.evid_rejected_wrong++;
+                        return false;
+                    }
                 }
             }
+
             if (match_idx == S3_INVALID_SLOT) {
                 stats.evid_rejected_wrong++;
                 return false;
             }
 
             PendingPredV3S& p = pending_preds[match_idx];
-            if (p.grounded == 1u) {
+            if (p.lifecycle == PEND_GROUNDED) {
                 stats.evid_rejected_dup++;
                 return false;
             }
             int64_t dt_obs = int64_t(pkt.obs_time) - int64_t(p.expected_time);
-            if (p.expired == 1u || std::llabs(dt_obs) > int64_t(p.accept_window)) {
-                p.expired = 1u;
+            if (p.lifecycle == PEND_EXPIRED || p.lifecycle != PEND_COMMITTED ||
+                std::llabs(dt_obs) > int64_t(p.accept_window)) {
+                if (p.lifecycle == PEND_COMMITTED) {
+                    p.lifecycle = PEND_EXPIRED;
+                    p.expired   = 1u;
+                }
                 stats.evid_rejected_expired++;
                 return false;
             }
 
-            // Write immutable observed vector (one-shot)
+            // Write immutable observed vector (one-shot, mutually exclusive lifecycle)
             float z_obs[S3_DIM];
             vec_copy(z_obs, pkt.z_vec);
             vec_normalize(z_obs);
             vec_copy(p.z_observed, z_obs);
-            p.pred_err_l2 = vec_dist(p.z_hat_h1, p.z_observed);
-            p.grounded = 1u;
+            const float* z_hat_ref = (req_h == 2u) ? p.z_hat_h2 : p.z_hat_h1;
+            p.pred_err_l2 = vec_dist(z_hat_ref, p.z_observed);
+            p.lifecycle   = PEND_GROUNDED;
+            p.grounded    = 1u;
 
             EvidKey evid_key = alloc_logical_key(ns, ns.next_evid_seq);
             stats.outcomes_grounded++;
@@ -1773,6 +1910,8 @@ public:
     // ------------------------------------------------------------------------
     uint32_t step_silence(uint64_t now_time) {
         expire_pending_predictions(now_time);
+        snapshot_frontier_heads();
+        in_wave_ = true;
         uint32_t stepped = 0u;
         for (uint32_t i = 0; i < num_frontiers; ++i) {
             if (step_frontier(i, now_time, 0ULL, false)) {
@@ -1780,6 +1919,7 @@ public:
                 stepped++;
             }
         }
+        in_wave_ = false;
         world_cursor = std::max(world_cursor, now_time);
         return stepped;
     }
@@ -1902,6 +2042,7 @@ public:
         h = fnv1a64_s3(&hdr.world_cursor,     sizeof(hdr.world_cursor),     h);
         h = fnv1a64_s3(&hdr.ns,               sizeof(hdr.ns),               h);
         h = fnv1a64_s3(&hdr.geom_meta,        sizeof(hdr.geom_meta),        h);
+        h = fnv1a64_s3(&hdr.fine_sec,         sizeof(hdr.fine_sec),         h);
         h = fnv1a64_s3(&hdr.payload_bytes,    sizeof(hdr.payload_bytes),    h);
         h = fnv1a64_s3(payload_data,          payload_len,                  h);
         return h;
@@ -1945,14 +2086,11 @@ public:
         hdr.world_cursor     = world_cursor;
         hdr.ns               = ns;
         hdr.geom_meta        = geom_meta;
+        hdr.fine_sec         = FineStateSection{0u, 0u, 0ULL, 0ULL, 0ULL};
         hdr.payload_bytes    = uint64_t(payload.size());
         hdr.payload_fnv1a64  = compute_sc19v4s_checksum(hdr, payload.data(), payload.size());
 
-        std::ofstream f(path, std::ios::binary | std::ios::trunc);
-        if (!f) return false;
-        f.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-        f.write(reinterpret_cast<const char*>(payload.data()), std::streamsize(payload.size()));
-        return f.good();
+        return write_atomic_sc19v4s(path, hdr, payload.data(), payload.size());
     }
 
     bool load_sc19v4s(const std::string& path) {
@@ -1967,6 +2105,14 @@ public:
         if (!f.good()) return false;
 
         if (hdr.magic != SC19V4S_MAGIC || hdr.version != SC19V4S_VERSION) return false;
+        if (hdr.geom_meta.prompt_profile[0] != '\0') {
+            if (hdr.geom_meta.prompt_profile[sizeof(hdr.geom_meta.prompt_profile) - 1] != '\0') {
+                return false;
+            }
+            if (hdr.geom_meta.prompt_profile_hash != fnv1a32_str(hdr.geom_meta.prompt_profile)) {
+                return false;
+            }
+        }
         if (hdr.num_nodes == 0u || hdr.num_nodes > 1000000u ||
             hdr.num_frontiers == 0u || hdr.num_frontiers > 1000000u ||
             hdr.hot_act_cap == 0u || hdr.cold_cap == 0u ||
@@ -2010,6 +2156,7 @@ public:
 
         nodes.resize(num_nodes);
         frontiers.resize(num_frontiers);
+        prev_head_snaps.assign(num_frontiers, HeadSnapshotV3S{});
         hot_acts.resize(hot_act_cap);
         cold_summaries.resize(cold_cap);
         pending_preds.resize(hdr.pending_cap);

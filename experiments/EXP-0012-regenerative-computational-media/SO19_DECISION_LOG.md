@@ -334,3 +334,16 @@
   - **Acceptance:** CPU Ref **16/16 PASS** (`0` warnings), Apple Metal 3.2 **11/11 PASS** (`0` warnings), CUDA RTX 3080 Ti **11/11 PASS**, CUDA RTX 3060 **11/11 PASS**.
   - **15-Second Resident Smokes (`8K/1K`, `google/embeddinggemma-2`):** Metal `139,264` useful trans / `139,291` acts (`9,240/s`, `696k` fine refines, `901k` cross-tile hits, `125k` cold summaries, `27.4k` silence trans); RTX 3080 Ti `55,821` useful trans / `59,027` acts (`3,711/s`, `55.8k` fine refines, `1.91M` cross-tile hits, `767k` cold hits, `262` grounded, `182` retro, `45.3 MB` VRAM, `SC19V4S` PASS); RTX 3060 `55,905` useful trans / `59,112` acts (`3,724/s`, `SC19V4S` PASS).
 - **Status:** **READY FOR SEMANTIC FOUNDATION REVIEW** (do not merge or launch SO-20).
+
+---
+
+### `D025` (`2026-12-15T16:56 PST`) — Bounded SO-19 Semantic Foundation Closure (`7753287954`, `7753673271`, `7753693038`)
+- **Evidence Artifact:** [results/so19_v3s_bounded_closure.json](results/so19_v3s_bounded_closure.json) (bounded acceptance + `--mode live` start/resume + measured `8K/1K` & `64K/8K` GPU diagnosis; no long experiments or rewrite).
+- **All P0 Closure Items Resolved Across CPU Ref, CUDA, and Metal:**
+  1. **Fine State + Atomic POSIX Persistence + Prompt Profile:** `SC19V4S v5` (`FineStateSection`) persists exact raw `fp16` `node_z_fine` (+ `frontier_z_fine` on CUDA) and `SourceAnchorV3S` via atomic `write_atomic_sc19v4s` (same-dir `.tmp` → `fsync` → `rename` → dir `fsync`); rejects coarse-only restore in fine mode; enforces `prompt_profile_hash` at ingress and load.
+  2. **Causal DAG `parent_b` (Not Proximity):** Previous-wave immutable `HeadSnapshotV3S` feeds Source 4 gather; `rec.parent_b` set strictly on nonzero causal velocity contribution (`prox_pb = 0` verified for mere proximity).
+  3. **Atomic `PendingLifecycle`, Exact `(target_pred_key, target_horizon)`, Safe Protection & Monotonic Keys:** Single atomic CAS (`PEND_COMMITTED -> PEND_CLAIMED -> PEND_GROUNDED` vs `PEND_EXPIRED`), ambiguous `corr_id` & wrong-horizon rejection, non-overwriting `evacuate_to_protected`, and strictly monotonic 48-bit key allocation (`KEY_NONE` at boundary, zero XOR wrap alias).
+  4. **Headless `--mode live` Runner:** Verified start → unattended silence (zero forced energy top-up, zero fabricated grounding from `z_hat_h1`) → atomic checkpoint → fresh `--ckpt-in` resume on both CUDA and Metal.
+  5. **Supplement 2 Measured GPU Diagnosis & Targeted Fixes:** Replaced 512-slot linear scans with exact `16K` `RetainedDirEntry` directory + single authoritative cross-wave dispatcher (`deferred_ready = 0`). Explained identical 3060/3080 Ti `8K/1K` rates via SM starvation (`32` tiles / `26` nonempty vs 80 SMs: `124.6k` vs `135.9k trans/s`); at `64K/8K` (`256` tiles), RTX 3080 Ti scales **5.74×** to **`715.4k trans/s`** (`2.20×` RTX 3060's `325.1k`), and M5 Pro Metal hits **`971.3k trans/s`** (`332.1k` at `8K/1K`).
+- **Acceptance Results (`0` warnings):** CPU Ref **16/16 PASS**, Metal **11/11 PASS**, RTX 3080 Ti **11/11 PASS**, RTX 3060 **11/11 PASS**.
+- **Status:** **READY FOR BOUNDED FOUNDATION REVIEW** (do not merge or launch SO-20).

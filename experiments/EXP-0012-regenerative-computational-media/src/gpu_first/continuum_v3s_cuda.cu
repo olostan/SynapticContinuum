@@ -36,8 +36,11 @@ static constexpr uint32_t V3S_BLOCK_DIM      = 128u;
 static constexpr uint32_t V3S_TILE_Q_CAP     = 256u;
 static constexpr uint32_t V3S_MAILBOX_CAP    = 256u;
 static constexpr uint32_t V3S_MAX_PACKETS    = 256u;
-static constexpr uint32_t V3S_MAX_SEEN_ACTS  = 24u;
-static constexpr uint32_t V3S_MAX_SEEN_PARS  = 12u;
+static constexpr uint32_t V3S_MAX_SEEN_ACTS      = 24u;
+static constexpr uint32_t V3S_MAX_SEEN_PARS      = 12u;
+static constexpr uint32_t V3S_RETAINED_DIR_CAP   = 16384u; // power-of-2 open-addressing
+static constexpr uint32_t V3S_RETAINED_DIR_MASK  = V3S_RETAINED_DIR_CAP - 1u;
+static constexpr uint32_t V3S_RETAINED_DIR_PROBE = 32u;
 
 #define CUDA_CHECK(call)                                                       \
     do {                                                                       \
@@ -77,6 +80,8 @@ struct V3SDeviceCtx {
     NodeRemapRecord*     remaps;           // [S3_MAX_REMAPS]
     RegionParamsS3*      regions;          // [S3_NUM_REGIONS]
     MicroProgramV3S*     progs;            // [S3_MAX_PROGS]
+    HeadSnapshotV3S*     head_snaps;       // [num_frontiers] immutable previous-wave heads
+    RetainedDirEntry*    retained_dir;     // [V3S_RETAINED_DIR_CAP] exact retained directory
 
     uint32_t*            sem_node_buckets; // [S3_SEM_BUCKETS * S3_BUCKET_CAP]
     uint32_t*            cold_bucket_idx;  // [S3_SEM_BUCKETS * S3_BUCKET_CAP]
@@ -92,6 +97,9 @@ struct V3SDeviceCtx {
     uint32_t*            sprout_cursor;    // [1]
     unsigned long long*  world_cursor;     // [1]
     unsigned long long*  fine_refine_hits; // [1]
+    unsigned long long*  deferred_ready;   // [1]
+    unsigned long long*  diag_eligible_unique;  // [1]
+    unsigned long long*  diag_processed_unique; // [1]
 
     DeviceKeyCounters*   key_counters;     // [1]
     GeometrySpaceMeta*   geom_meta;        // [1]
@@ -127,18 +135,103 @@ __device__ __forceinline__ bool d_geom_key_eq(GeometryKey a, GeometryKey b) {
 }
 
 __device__ __forceinline__ uint64_t d_alloc_logical_key(
-    unsigned long long* seq_ptr, uint64_t lineage_id, uint32_t epoch)
+    unsigned long long* seq_ptr, uint64_t lineage_id, uint32_t /*epoch*/)
 {
-    unsigned long long raw = atomicAdd(seq_ptr, 1ULL) + 1ULL;
-    uint64_t local = static_cast<uint64_t>(raw) & 0x0000FFFFFFFFFFFFULL;
-    uint32_t wrap_ep = epoch + static_cast<uint32_t>(static_cast<uint64_t>(raw) >> 48);
-    if (local == 0ULL) {
-        local = 1ULL;
-        wrap_ep += 1u;
+    // Strictly monotonic 48-bit sequence under fixed 16-bit lineage_id (zero XOR wrap alias)
+    unsigned long long cur = atomicAdd(seq_ptr, 0ULL);
+    if (static_cast<uint64_t>(cur) >= 0x0000FFFFFFFFFFFEULL) {
+        return KEY_NONE;
     }
-    uint64_t hi = (lineage_id ^ static_cast<uint64_t>(wrap_ep)) & 0xFFFFULL;
+    unsigned long long prev = atomicAdd(seq_ptr, 1ULL);
+    uint64_t local = static_cast<uint64_t>(prev) + 1ULL;
+    if (local > 0x0000FFFFFFFFFFFEULL) {
+        return KEY_NONE;
+    }
+    uint64_t hi = (lineage_id & 0xFFFFULL);
     if (hi == 0ULL) hi = 1ULL;
     return (hi << 48) | local;
+}
+
+__device__ __host__ __forceinline__ uint32_t v3s_dir_hash_key(ActKey k) {
+    uint64_t x = k;
+    x ^= x >> 33;
+    x *= 0xff51afd7ed558ccdULL;
+    x ^= x >> 33;
+    x *= 0xc4ceb9fe1a85ec53ULL;
+    x ^= x >> 33;
+    return static_cast<uint32_t>(x) & V3S_RETAINED_DIR_MASK;
+}
+
+__device__ __forceinline__ void d_dir_upsert(
+    const V3SDeviceCtx& ctx, ActKey key, uint32_t slot, uint32_t gen, uint32_t tier)
+{
+    if (key == KEY_NONE || !ctx.retained_dir) return;
+    uint32_t h = v3s_dir_hash_key(key);
+    for (uint32_t k = 0u; k < V3S_RETAINED_DIR_PROBE; ++k) {
+        uint32_t idx = (h + k) & V3S_RETAINED_DIR_MASK;
+        unsigned long long* kptr = reinterpret_cast<unsigned long long*>(&ctx.retained_dir[idx].key);
+        unsigned long long cur = atomicAdd(kptr, 0ULL);
+        if (cur == static_cast<unsigned long long>(key)) {
+            ctx.retained_dir[idx].slot = slot;
+            ctx.retained_dir[idx].gen  = gen;
+            ctx.retained_dir[idx].tier = tier;
+            __threadfence();
+            return;
+        }
+        if (cur == 0ULL) {
+            unsigned long long prev = atomicCAS(kptr, 0ULL, static_cast<unsigned long long>(key));
+            if (prev == 0ULL || prev == static_cast<unsigned long long>(key)) {
+                ctx.retained_dir[idx].slot = slot;
+                ctx.retained_dir[idx].gen  = gen;
+                ctx.retained_dir[idx].tier = tier;
+                __threadfence();
+                return;
+            }
+        }
+    }
+    // Bounded fallback: overwrite home slot under extreme saturation
+    unsigned long long* hptr = reinterpret_cast<unsigned long long*>(&ctx.retained_dir[h].key);
+    atomicExch(hptr, static_cast<unsigned long long>(key));
+    ctx.retained_dir[h].slot = slot;
+    ctx.retained_dir[h].gen  = gen;
+    ctx.retained_dir[h].tier = tier;
+    __threadfence();
+}
+
+__device__ __forceinline__ void d_dir_remove(const V3SDeviceCtx& ctx, ActKey key) {
+    if (key == KEY_NONE || !ctx.retained_dir) return;
+    uint32_t h = v3s_dir_hash_key(key);
+    for (uint32_t k = 0u; k < V3S_RETAINED_DIR_PROBE; ++k) {
+        uint32_t idx = (h + k) & V3S_RETAINED_DIR_MASK;
+        unsigned long long* kptr = reinterpret_cast<unsigned long long*>(&ctx.retained_dir[idx].key);
+        if (atomicAdd(kptr, 0ULL) == static_cast<unsigned long long>(key)) {
+            ctx.retained_dir[idx].tier = TIER_EMPTY;
+            __threadfence();
+            atomicCAS(kptr, static_cast<unsigned long long>(key), 0ULL);
+            __threadfence();
+            return;
+        }
+    }
+}
+
+__device__ __forceinline__ bool d_dir_lookup(
+    const V3SDeviceCtx& ctx, ActKey key, RetainedDirEntry* out)
+{
+    if (key == KEY_NONE || !ctx.retained_dir) return false;
+    uint32_t h = v3s_dir_hash_key(key);
+    for (uint32_t k = 0u; k < V3S_RETAINED_DIR_PROBE; ++k) {
+        uint32_t idx = (h + k) & V3S_RETAINED_DIR_MASK;
+        unsigned long long* kptr = reinterpret_cast<unsigned long long*>(&ctx.retained_dir[idx].key);
+        if (atomicAdd(kptr, 0ULL) == static_cast<unsigned long long>(key)) {
+            RetainedDirEntry e = ctx.retained_dir[idx];
+            __threadfence();
+            if (e.key == key && e.tier != TIER_EMPTY) {
+                *out = e;
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 __device__ __forceinline__ uint32_t d_hash32(uint32_t x) {
@@ -284,7 +377,8 @@ __device__ bool d_is_act_referenced_by_pending(const V3SDeviceCtx& ctx, ActKey k
     if (key == KEY_NONE) return false;
     for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
         const PendingPredV3S& p = ctx.pending_preds[i];
-        if (p.committed == 1u && p.grounded == 0u && p.expired == 0u && p.source_act_key == key) {
+        uint32_t lc = atomicAdd(const_cast<uint32_t*>(&p.lifecycle), 0u);
+        if ((lc == PEND_COMMITTED || lc == PEND_CLAIMED) && p.source_act_key == key) {
             return true;
         }
     }
@@ -300,13 +394,40 @@ __device__ bool d_peek_hot_or_protected_valid(const V3SDeviceCtx& ctx, const Hot
         __threadfence();
         if (r.act_key == ref.expected_key && gen == ref.gen && pub == 1u) return true;
     }
-    for (uint32_t i = 0; i < S3_MAX_PROTECTED; ++i) {
-        const ActRecordV3S& pr = ctx.protected_rare[i];
-        uint32_t pub = atomicAdd(const_cast<uint32_t*>(&pr.pub_state), 0u);
-        __threadfence();
-        if (pub == 1u && pr.act_key == ref.expected_key) return true;
+    RetainedDirEntry de{};
+    if (d_dir_lookup(ctx, ref.expected_key, &de)) {
+        if (de.tier == TIER_HOT && de.slot < ctx.hot_act_cap) {
+            const ActRecordV3S& r = ctx.hot_acts[de.slot];
+            uint32_t pub = atomicAdd(const_cast<uint32_t*>(&r.pub_state), 0u);
+            __threadfence();
+            if (pub == 1u && r.act_key == ref.expected_key) return true;
+        } else if (de.tier == TIER_PROTECTED && de.slot < S3_MAX_PROTECTED) {
+            const ActRecordV3S& pr = ctx.protected_rare[de.slot];
+            uint32_t pub = atomicAdd(const_cast<uint32_t*>(&pr.pub_state), 0u);
+            __threadfence();
+            if (pub == 1u && pr.act_key == ref.expected_key) return true;
+        }
     }
     return false;
+}
+
+__device__ void d_fill_proxy_from_cold(const ColdSummaryV3S& cs, ActRecordV3S* out) {
+    if (!out) return;
+    ActRecordV3S proxy{};
+    proxy.act_key       = cs.rep_act_key;
+    proxy.parent_a      = cs.boundary_parent;
+    proxy.orig_node_key = cs.orig_node_key;
+    proxy.orig_geom_key = cs.geom_key;
+    proxy.local_time    = cs.time_max;
+    proxy.pub_state     = 1u;
+    proxy.provenance    = cs.provenance;
+    proxy.sem_bucket    = cs.sem_bucket;
+    proxy.salience      = cs.salience;
+    d_vec_copy(proxy.z_visit, cs.z_rep);
+    d_vec_copy(proxy.vel_out, cs.vel_out_rep);
+    d_vec_copy(proxy.ctx_carry, cs.ctx_rep);
+    for (uint32_t m = 0; m < S3_D_MOD; ++m) proxy.m_snap[m] = cs.m_snap_rep[m];
+    *out = proxy;
 }
 
 __device__ ResolveStatus d_resolve_hot_ref(
@@ -319,7 +440,7 @@ __device__ ResolveStatus d_resolve_hot_ref(
         if (count_stats) d_stat_inc(&ctx.stats->expired_ref_resolutions);
         return RESOLVE_EXPIRED;
     }
-    // 1. Seqlock generation-checked hot ring lookup (zero torn reads)
+    // 1. Seqlock generation-checked hot ring fast path (zero torn reads)
     if (ref.slot < ctx.hot_act_cap) {
         const ActRecordV3S& rec = ctx.hot_acts[ref.slot];
         uint32_t pub1 = atomicAdd(const_cast<uint32_t*>(&rec.pub_state), 0u);
@@ -339,50 +460,48 @@ __device__ ResolveStatus d_resolve_hot_ref(
             return RESOLVE_NOT_YET_PUBLISHED;
         }
     }
-    // 2. Protected rare / active-pending exact store (seqlock validated)
-    for (uint32_t i = 0; i < S3_MAX_PROTECTED; ++i) {
-        const ActRecordV3S& pr = ctx.protected_rare[i];
-        uint32_t pub1 = atomicAdd(const_cast<uint32_t*>(&pr.pub_state), 0u);
-        if (pub1 != 1u) continue;
-        uint32_t gen1 = atomicAdd(const_cast<uint32_t*>(&pr.gen), 0u);
-        __threadfence();
-        if (pr.act_key != ref.expected_key) continue;
-        ActRecordV3S snap = pr;
-        __threadfence();
-        uint32_t pub2 = atomicAdd(const_cast<uint32_t*>(&pr.pub_state), 0u);
-        uint32_t gen2 = atomicAdd(const_cast<uint32_t*>(&pr.gen), 0u);
-        if (pub2 == 1u && gen1 == gen2 && snap.act_key == ref.expected_key) {
-            if (out) *out = snap;
-            if (count_stats) d_stat_inc(&ctx.stats->retained_exact_hits);
-            return RESOLVE_EXACT;
-        }
-    }
-    // 3. ColdSummaryStore lookup by rep_act_key (bounded scan)
-    uint32_t scan_lim = d_minu(ctx.cold_cap, 512u);
-    uint32_t c_cur = *ctx.cold_cursor;
-    for (uint32_t k = 0; k < scan_lim; ++k) {
-        uint32_t idx = (c_cur + ctx.cold_cap - 1u - (k % ctx.cold_cap)) % ctx.cold_cap;
-        const ColdSummaryV3S& cs = ctx.cold_summaries[idx];
-        if (cs.summary_key != KEY_NONE && cs.rep_act_key == ref.expected_key) {
-            if (out) {
-                ActRecordV3S proxy{};
-                proxy.act_key       = cs.rep_act_key;
-                proxy.parent_a      = cs.boundary_parent;
-                proxy.orig_node_key = cs.orig_node_key;
-                proxy.orig_geom_key = cs.geom_key;
-                proxy.local_time    = cs.time_max;
-                proxy.pub_state     = 1u;
-                proxy.provenance    = cs.provenance;
-                proxy.sem_bucket    = cs.sem_bucket;
-                proxy.salience      = cs.salience;
-                d_vec_copy(proxy.z_visit, cs.z_rep);
-                d_vec_copy(proxy.vel_out, cs.vel_out_rep);
-                d_vec_copy(proxy.ctx_carry, cs.ctx_rep);
-                for (uint32_t m = 0; m < S3_D_MOD; ++m) proxy.m_snap[m] = cs.m_snap_rep[m];
-                *out = proxy;
+    // 2. O(1) exact retained directory lookup across Hot / Protected / Cold tiers
+    RetainedDirEntry de{};
+    if (d_dir_lookup(ctx, ref.expected_key, &de)) {
+        if (de.tier == TIER_HOT && de.slot < ctx.hot_act_cap) {
+            const ActRecordV3S& rec = ctx.hot_acts[de.slot];
+            uint32_t pub1 = atomicAdd(const_cast<uint32_t*>(&rec.pub_state), 0u);
+            uint32_t gen1 = atomicAdd(const_cast<uint32_t*>(&rec.gen), 0u);
+            __threadfence();
+            ActRecordV3S snap = rec;
+            __threadfence();
+            uint32_t pub2 = atomicAdd(const_cast<uint32_t*>(&rec.pub_state), 0u);
+            uint32_t gen2 = atomicAdd(const_cast<uint32_t*>(&rec.gen), 0u);
+            if (pub1 == 1u && pub2 == 1u && gen1 == gen2 && snap.act_key == ref.expected_key) {
+                if (out) *out = snap;
+                if (count_stats) d_stat_inc(&ctx.stats->retained_exact_hits);
+                return RESOLVE_EXACT;
             }
-            if (count_stats) d_stat_inc(&ctx.stats->cold_summary_hits);
-            return RESOLVE_SUMMARY;
+            if (pub1 == 0u && pub2 == 0u && gen1 == gen2 && snap.act_key == ref.expected_key) {
+                if (count_stats) d_stat_inc(&ctx.stats->unpublished_guards);
+                return RESOLVE_NOT_YET_PUBLISHED;
+            }
+        } else if (de.tier == TIER_PROTECTED && de.slot < S3_MAX_PROTECTED) {
+            const ActRecordV3S& pr = ctx.protected_rare[de.slot];
+            uint32_t pub1 = atomicAdd(const_cast<uint32_t*>(&pr.pub_state), 0u);
+            uint32_t gen1 = atomicAdd(const_cast<uint32_t*>(&pr.gen), 0u);
+            __threadfence();
+            ActRecordV3S snap = pr;
+            __threadfence();
+            uint32_t pub2 = atomicAdd(const_cast<uint32_t*>(&pr.pub_state), 0u);
+            uint32_t gen2 = atomicAdd(const_cast<uint32_t*>(&pr.gen), 0u);
+            if (pub1 == 1u && pub2 == 1u && gen1 == gen2 && snap.act_key == ref.expected_key) {
+                if (out) *out = snap;
+                if (count_stats) d_stat_inc(&ctx.stats->retained_exact_hits);
+                return RESOLVE_EXACT;
+            }
+        } else if (de.tier == TIER_COLD && de.slot < ctx.cold_cap) {
+            const ColdSummaryV3S& cs = ctx.cold_summaries[de.slot];
+            if (cs.summary_key != KEY_NONE && cs.rep_act_key == ref.expected_key) {
+                d_fill_proxy_from_cold(cs, out);
+                if (count_stats) d_stat_inc(&ctx.stats->cold_summary_hits);
+                return RESOLVE_SUMMARY;
+            }
         }
     }
     if (count_stats) d_stat_inc(&ctx.stats->expired_ref_resolutions);
@@ -401,51 +520,82 @@ __device__ ResolveStatus d_resolve_act_key(
         if (count_stats) d_stat_inc(&ctx.stats->expired_ref_resolutions);
         return RESOLVE_EXPIRED;
     }
-    uint32_t scan_lim = d_minu(ctx.hot_act_cap, 512u);
-    uint32_t h_cur = *ctx.hot_cursor;
-    for (uint32_t k = 0; k < scan_lim; ++k) {
-        uint32_t idx = (h_cur + ctx.hot_act_cap - 1u - (k % ctx.hot_act_cap)) % ctx.hot_act_cap;
-        const ActRecordV3S& rec = ctx.hot_acts[idx];
-        uint32_t pub1 = atomicAdd(const_cast<uint32_t*>(&rec.pub_state), 0u);
-        uint32_t gen1 = atomicAdd(const_cast<uint32_t*>(&rec.gen), 0u);
-        __threadfence();
-        if (rec.act_key != key) continue;
-        ActRecordV3S snap = rec;
-        __threadfence();
-        uint32_t pub2 = atomicAdd(const_cast<uint32_t*>(&rec.pub_state), 0u);
-        uint32_t gen2 = atomicAdd(const_cast<uint32_t*>(&rec.gen), 0u);
-        if (pub1 == 1u && pub2 == 1u && gen1 == gen2 && snap.act_key == key) {
-            if (out) *out = snap;
-            if (out_hot_slot) *out_hot_slot = idx;
-            if (count_stats) d_stat_inc(&ctx.stats->retained_exact_hits);
-            return RESOLVE_EXACT;
-        }
-        if (pub1 == 0u && pub2 == 0u && gen1 == gen2 && snap.act_key == key) {
-            if (count_stats) d_stat_inc(&ctx.stats->unpublished_guards);
-            return RESOLVE_NOT_YET_PUBLISHED;
+    RetainedDirEntry de{};
+    if (d_dir_lookup(ctx, key, &de)) {
+        if (de.tier == TIER_HOT && de.slot < ctx.hot_act_cap) {
+            const ActRecordV3S& rec = ctx.hot_acts[de.slot];
+            uint32_t pub1 = atomicAdd(const_cast<uint32_t*>(&rec.pub_state), 0u);
+            uint32_t gen1 = atomicAdd(const_cast<uint32_t*>(&rec.gen), 0u);
+            __threadfence();
+            ActRecordV3S snap = rec;
+            __threadfence();
+            uint32_t pub2 = atomicAdd(const_cast<uint32_t*>(&rec.pub_state), 0u);
+            uint32_t gen2 = atomicAdd(const_cast<uint32_t*>(&rec.gen), 0u);
+            if (pub1 == 1u && pub2 == 1u && gen1 == gen2 && snap.act_key == key) {
+                if (out) *out = snap;
+                if (out_hot_slot) *out_hot_slot = de.slot;
+                if (count_stats) d_stat_inc(&ctx.stats->retained_exact_hits);
+                return RESOLVE_EXACT;
+            }
+            if (pub1 == 0u && pub2 == 0u && gen1 == gen2 && snap.act_key == key) {
+                if (count_stats) d_stat_inc(&ctx.stats->unpublished_guards);
+                return RESOLVE_NOT_YET_PUBLISHED;
+            }
+        } else if (de.tier == TIER_PROTECTED && de.slot < S3_MAX_PROTECTED) {
+            const ActRecordV3S& pr = ctx.protected_rare[de.slot];
+            uint32_t pub1 = atomicAdd(const_cast<uint32_t*>(&pr.pub_state), 0u);
+            uint32_t gen1 = atomicAdd(const_cast<uint32_t*>(&pr.gen), 0u);
+            __threadfence();
+            ActRecordV3S snap = pr;
+            __threadfence();
+            uint32_t pub2 = atomicAdd(const_cast<uint32_t*>(&pr.pub_state), 0u);
+            uint32_t gen2 = atomicAdd(const_cast<uint32_t*>(&pr.gen), 0u);
+            if (pub1 == 1u && pub2 == 1u && gen1 == gen2 && snap.act_key == key) {
+                if (out) *out = snap;
+                if (count_stats) d_stat_inc(&ctx.stats->retained_exact_hits);
+                return RESOLVE_EXACT;
+            }
+        } else if (de.tier == TIER_COLD && de.slot < ctx.cold_cap) {
+            const ColdSummaryV3S& cs = ctx.cold_summaries[de.slot];
+            if (cs.summary_key != KEY_NONE && cs.rep_act_key == key) {
+                d_fill_proxy_from_cold(cs, out);
+                if (count_stats) d_stat_inc(&ctx.stats->cold_summary_hits);
+                return RESOLVE_SUMMARY;
+            }
         }
     }
-    HotRef synthetic{S3_INVALID_SLOT, 0u, key};
-    return d_resolve_hot_ref(ctx, synthetic, out, count_stats);
+    if (count_stats) d_stat_inc(&ctx.stats->expired_ref_resolutions);
+    return RESOLVE_EXPIRED;
 }
 
-__device__ void d_evacuate_to_protected(const V3SDeviceCtx& ctx, const ActRecordV3S& rec) {
+__device__ bool d_evacuate_to_protected(const V3SDeviceCtx& ctx, const ActRecordV3S& rec) {
     for (uint32_t i = 0; i < S3_MAX_PROTECTED; ++i) {
-        if (ctx.protected_rare[i].act_key == rec.act_key) return;
+        if (ctx.protected_rare[i].act_key == rec.act_key &&
+            atomicAdd(&ctx.protected_rare[i].pub_state, 0u) == 1u) {
+            return true;
+        }
     }
-    uint32_t target = atomicAdd(ctx.protected_cursor, 1u) % S3_MAX_PROTECTED;
-    // Try to avoid overwriting an entry referenced by an active pending prediction
+    uint32_t base_slot = atomicAdd(ctx.protected_cursor, 1u) % S3_MAX_PROTECTED;
+    // NEVER overwrite a pending-protected slot: if all 16 candidates are protected, defer explicitly
+    uint32_t target = S3_INVALID_SLOT;
     for (uint32_t k = 0; k < 16u; ++k) {
-        uint32_t cand = (target + k) % S3_MAX_PROTECTED;
+        uint32_t cand = (base_slot + k) % S3_MAX_PROTECTED;
         ActKey existing = ctx.protected_rare[cand].act_key;
         if (existing == KEY_NONE || !d_is_act_referenced_by_pending(ctx, existing)) {
             target = cand;
             break;
         }
     }
+    if (target == S3_INVALID_SLOT) {
+        return false;
+    }
     // Seqlock publication: clear pub_state before overwriting payload
     atomicExch(&ctx.protected_rare[target].pub_state, 0u);
     __threadfence();
+    ActKey old_key = ctx.protected_rare[target].act_key;
+    if (old_key != KEY_NONE) {
+        d_dir_remove(ctx, old_key);
+    }
     uint32_t next_pgen = ctx.protected_rare[target].gen + 1u;
     if (next_pgen == 0u) next_pgen = 1u;
     ActRecordV3S copy = rec;
@@ -455,7 +605,9 @@ __device__ void d_evacuate_to_protected(const V3SDeviceCtx& ctx, const ActRecord
     __threadfence();
     atomicExch(&ctx.protected_rare[target].pub_state, 1u);
     __threadfence();
+    d_dir_upsert(ctx, copy.act_key, target, next_pgen, TIER_PROTECTED);
     d_stat_inc(&ctx.stats->protected_rare_saved);
+    return true;
 }
 
 __device__ void d_index_cold_summary(const V3SDeviceCtx& ctx, uint32_t cold_slot, uint32_t bucket) {
@@ -475,6 +627,10 @@ __device__ void d_index_cold_summary(const V3SDeviceCtx& ctx, uint32_t cold_slot
 
 __device__ uint32_t d_compress_to_cold(const V3SDeviceCtx& ctx, const ActRecordV3S& old) {
     uint32_t cslot = atomicAdd(ctx.cold_cursor, 1u) % ctx.cold_cap;
+    ActKey evicted_rep = ctx.cold_summaries[cslot].rep_act_key;
+    if (evicted_rep != KEY_NONE) {
+        d_dir_remove(ctx, evicted_rep);
+    }
     ColdSummaryV3S cs{};
     cs.summary_key     = d_alloc_logical_key(&ctx.key_counters->next_summary_seq,
                                              ctx.key_counters->lineage_id,
@@ -496,6 +652,7 @@ __device__ uint32_t d_compress_to_cold(const V3SDeviceCtx& ctx, const ActRecordV
     ctx.cold_summaries[cslot] = cs;
     __threadfence();
     d_index_cold_summary(ctx, cslot, cs.sem_bucket);
+    d_dir_upsert(ctx, cs.rep_act_key, cslot, 0u, TIER_COLD);
     d_stat_inc(&ctx.stats->cold_summaries_written);
     return cslot;
 }
@@ -518,11 +675,17 @@ __device__ HotRef d_publish_activation(
         bool must_protect = ((old.provenance & PROV_PINNED_RARE) != 0u) ||
                             d_is_act_referenced_by_pending(ctx, old.act_key);
         if (must_protect) {
-            d_evacuate_to_protected(ctx, old);
+            if (!d_evacuate_to_protected(ctx, old)) {
+                d_dir_remove(ctx, old.act_key);
+            }
         } else if (old.salience >= 0.40f ||
                    (old.provenance & (PROV_GROUNDED | PROV_CONVERGENCE | PROV_OBSERVED)) != 0u) {
             d_compress_to_cold(ctx, old);
+        } else {
+            d_dir_remove(ctx, old.act_key);
         }
+    } else if (old.act_key != KEY_NONE) {
+        d_dir_remove(ctx, old.act_key);
     }
 
     uint32_t next_gen = old.gen + 1u;
@@ -544,6 +707,7 @@ __device__ HotRef d_publish_activation(
         __threadfence();
         d_stat_inc(&ctx.stats->published_activations);
     }
+    d_dir_upsert(ctx, rec.act_key, slot, next_gen, TIER_HOT);
     return HotRef{slot, next_gen, rec.act_key};
 }
 
@@ -808,13 +972,22 @@ __device__ uint32_t d_alloc_pending_slot(const V3SDeviceCtx& ctx) {
     // Prefer empty slot
     for (uint32_t k = 0; k < S3_MAX_PENDING; ++k) {
         uint32_t idx = (start + k) % S3_MAX_PENDING;
-        if (atomicCAS(&ctx.pending_preds[idx].committed, 0u, 2u) == 0u) return idx;
+        if (atomicCAS(&ctx.pending_preds[idx].lifecycle, PEND_FREE, PEND_WRITING) == PEND_FREE) {
+            return idx;
+        }
     }
     // Prefer already grounded or expired slot
     for (uint32_t k = 0; k < S3_MAX_PENDING; ++k) {
         uint32_t idx = (start + k) % S3_MAX_PENDING;
-        if (ctx.pending_preds[idx].grounded == 1u || ctx.pending_preds[idx].expired == 1u) {
-            if (atomicCAS(&ctx.pending_preds[idx].committed, 1u, 2u) == 1u) return idx;
+        uint32_t lc = atomicAdd(&ctx.pending_preds[idx].lifecycle, 0u);
+        if (lc == PEND_GROUNDED) {
+            if (atomicCAS(&ctx.pending_preds[idx].lifecycle, PEND_GROUNDED, PEND_WRITING) == PEND_GROUNDED) {
+                return idx;
+            }
+        } else if (lc == PEND_EXPIRED) {
+            if (atomicCAS(&ctx.pending_preds[idx].lifecycle, PEND_EXPIRED, PEND_WRITING) == PEND_EXPIRED) {
+                return idx;
+            }
         }
     }
     return S3_INVALID_SLOT;
@@ -826,6 +999,7 @@ __device__ uint32_t d_alloc_pending_slot(const V3SDeviceCtx& ctx) {
 struct DeviceHistFactorResult {
     float    weighted_vel[S3_DIM];
     float    total_weight;
+    ActKey   contributing_other_act_key; // nonzero ONLY when another trajectory causally contributed velocity
     uint32_t own_count;
     uint32_t same_node_count;
     uint32_t nearby_count;
@@ -893,12 +1067,14 @@ __device__ __forceinline__ void d_consider_top4(
 __device__ DeviceHistFactorResult d_gather_hist_factors(
     const V3SDeviceCtx& ctx,
     const FrontierV3S& f,
+    uint32_t f_idx,
     const RegionParamsS3& reg,
     const float s_planes[6][S3_DIM])
 {
     DeviceHistFactorResult res{};
     d_vec_zero(res.weighted_vel);
     res.total_weight = 0.0f;
+    res.contributing_other_act_key = KEY_NONE;
 
     ActKey seen_acts[V3S_MAX_SEEN_ACTS];
     ActKey seen_other_parents[V3S_MAX_SEEN_PARS];
@@ -1014,9 +1190,46 @@ __device__ DeviceHistFactorResult d_gather_hist_factors(
         }
     }
 
-    // Source 4: Other trajectory fragments (bounded recent hot-ring scan with seqlock + parent_a dedup)
+    // Source 4: Other trajectory fragments (previous-wave immutable head_snaps + bounded hot-ring scan)
     if (!ctx.ablation.disable_other_traj_hist) {
         uint32_t added_other = 0u;
+        float best_other_contrib = 0.0f;
+        // 4A: Previous-wave immutable HeadSnapshotV3S (causal DAG parent_b requires nonzero velocity contribution!)
+        if (ctx.head_snaps && ctx.num_frontiers > 1u) {
+            uint32_t snap_lim = d_minu(ctx.num_frontiers, 128u);
+            uint32_t snap_off = (f_idx + 1u) % ctx.num_frontiers;
+            for (uint32_t k = 0; k < snap_lim && added_other < 6u; ++k) {
+                uint32_t g_idx = (snap_off + k) % ctx.num_frontiers;
+                if (g_idx == f_idx) continue;
+                const HeadSnapshotV3S& snap = ctx.head_snaps[g_idx];
+                if (snap.valid == 0u || snap.act_key == KEY_NONE) continue;
+                if (snap.act_key == f.head_ref.expected_key) continue;
+                if (snap.traj_key == KEY_NONE || snap.traj_key == f.traj_key) continue;
+                if (!d_geom_key_eq(snap.geom_key, f.geom_key)) continue;
+                if (d_seen_contains(seen_acts, n_seen_acts, snap.act_key)) continue;
+
+                float cos_sim = d_vec_dot(f.z_head, snap.z_head);
+                if (cos_sim < 0.25f) continue;
+
+                // Causal velocity contribution gate: mere proximity with zero velocity yields KEY_NONE
+                float vel_norm2 = d_vec_dot(snap.vel_out, snap.vel_out);
+                if (vel_norm2 <= 1e-8f) continue;
+
+                d_seen_insert(seen_acts, n_seen_acts, V3S_MAX_SEEN_ACTS, snap.act_key);
+                float ctx_sim = 0.30f + 0.70f * fmaxf(0.0f, d_vec_dot(snap.ctx_carry, f.ctx_carry));
+                float w = 0.55f * cos_sim * ctx_sim * recall_gain;
+                d_accumulate_factor(res, snap.vel_out, w, factor_idx++, ctx.ablation.shuffle_hist_factors);
+                float contrib = w * sqrtf(vel_norm2);
+                if (contrib > best_other_contrib) {
+                    best_other_contrib = contrib;
+                    res.contributing_other_act_key = snap.act_key;
+                }
+                added_other++;
+                res.other_traj_count++;
+                d_stat_inc(&ctx.stats->other_traj_factors_used);
+            }
+        }
+        // 4B: Bounded recent hot-ring scan with seqlock + parent_a dedup
         uint32_t scan_lim = d_minu(ctx.hot_act_cap, 128u);
         uint32_t h_cur = *ctx.hot_cursor;
         for (uint32_t k = 0; k < scan_lim && added_other < 6u; ++k) {
@@ -1174,7 +1387,7 @@ __device__ uint32_t d_resolve_candidate_coarse_to_fine(
 // Core GPU Kernels
 // ============================================================================
 
-// Bins runnable frontiers into per-tile mailboxes (Design B)
+// Single authoritative cross-wave dispatcher + immutable previous-wave head snapshotter (Design B)
 __global__ void k_v3s_dispatch_frontiers(
     V3SDeviceCtx ctx,
     uint32_t buf_idx,
@@ -1184,18 +1397,46 @@ __global__ void k_v3s_dispatch_frontiers(
 {
     uint32_t f_idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (f_idx >= ctx.num_frontiers) return;
-    if (only_frontier != 0xFFFFFFFFu && f_idx != only_frontier) return;
 
     const FrontierV3S& f = ctx.frontiers[f_idx];
-    if (f.status != FRONTIER_ACTIVE && f.status != FRONTIER_WEAK && f.status != FRONTIER_RETRO) {
-        return;
+    bool is_live = (f.status == FRONTIER_ACTIVE || f.status == FRONTIER_WEAK || f.status == FRONTIER_RETRO);
+
+    // Snapshot previous-wave immutable head for every frontier (immutable during k_v3s_tile_step!)
+    if (ctx.head_snaps) {
+        HeadSnapshotV3S snap{};
+        if (is_live && f.head_ref.expected_key != KEY_NONE && f.traj_key != KEY_NONE) {
+            snap.act_key    = f.head_ref.expected_key;
+            snap.traj_key   = f.traj_key;
+            snap.node_key   = f.cur_node_key;
+            snap.geom_key   = f.geom_key;
+            snap.local_time = f.local_time;
+            snap.valid      = 1u;
+            snap.sem_bucket = d_compute_sem_bucket(f.z_head, ctx.geom_meta->lsh_planes);
+            d_vec_copy(snap.z_head, f.z_head);
+            d_vec_copy(snap.vel_out, f.vel_cur);
+            d_vec_copy(snap.ctx_carry, f.ctx_carry);
+        } else {
+            snap.valid = 0u;
+        }
+        ctx.head_snaps[f_idx] = snap;
     }
+
+    if (only_frontier != 0xFFFFFFFFu && f_idx != only_frontier) return;
+    if (!is_live) return;
     if (!force_step && now_time < f.next_ready_time) return;
 
-    uint32_t tile = f.tile_id % ctx.num_tiles;
-    uint32_t pos = atomicAdd(&ctx.mailbox_count[buf_idx][tile], 1u);
-    if (pos < ctx.mailbox_cap) {
+    if (ctx.diag_eligible_unique) {
+        atomicAdd(ctx.diag_eligible_unique, 1ULL);
+    }
+
+    uint32_t tile    = f.tile_id % ctx.num_tiles;
+    uint32_t eff_cap = d_minu(ctx.mailbox_cap, V3S_TILE_Q_CAP);
+    uint32_t pos     = atomicAdd(&ctx.mailbox_count[buf_idx][tile], 1u);
+    if (pos < eff_cap) {
         ctx.mailbox_data[buf_idx][tile * ctx.mailbox_cap + pos] = f_idx;
+    } else if (ctx.deferred_ready) {
+        // Excess stays eligible with unchanged next_ready_time and increments deferred_ready
+        atomicAdd(ctx.deferred_ready, 1ULL);
     }
 }
 
@@ -1203,7 +1444,7 @@ __global__ void k_v3s_dispatch_frontiers(
 __global__ void k_v3s_tile_step(
     V3SDeviceCtx ctx,
     uint32_t in_buf,
-    uint32_t out_buf,
+    uint32_t /*out_buf*/,
     uint32_t steps_per_wave,
     uint64_t base_time,
     uint64_t corr_id_opt,
@@ -1288,6 +1529,9 @@ __global__ void k_v3s_tile_step(
                 continue;
             }
             if (!force_step && now_time < f.next_ready_time) continue;
+            if (sub == 0u && ctx.diag_processed_unique) {
+                atomicAdd(ctx.diag_processed_unique, 1ULL);
+            }
 
             // Validate head_ref cleanly (updates exact/summary/expired stats)
             if (f.head_ref.expected_key != KEY_NONE) {
@@ -1328,7 +1572,7 @@ __global__ void k_v3s_tile_step(
             // Step A: 5-source causal history gather
             DeviceHistFactorResult hf{};
             if (op_gather) {
-                hf = d_gather_hist_factors(ctx, f, reg, s_planes);
+                hf = d_gather_hist_factors(ctx, f, f_idx, reg, s_planes);
             }
 
             // Step B: 6D modulation & decoupled native timing
@@ -1447,17 +1691,23 @@ __global__ void k_v3s_tile_step(
                 pp.commit_time       = now_time;
                 pp.expected_time     = now_time + dt_ticks;
                 pp.accept_window     = static_cast<uint32_t>(fmaxf(4.0f, roundf(eff_dt * 4.0f)));
-                pp.horizon_steps     = 2u;
-                pp.committed         = 1u;
-                pp.grounded          = 0u;
-                pp.expired           = 0u;
-                pp.uncertainty       = uncertainty;
-                pp.env_likelihood    = env_likelihood;
-                pp.pred_err_l2       = 0.0f;
+                pp.horizon_steps       = 2u;
+                pp.lifecycle           = PEND_WRITING;
+                pp.committed           = 0u;
+                pp.grounded            = 0u;
+                pp.expired             = 0u;
+                pp.prompt_profile_hash = ctx.geom_meta->prompt_profile_hash;
+                pp.uncertainty         = uncertainty;
+                pp.env_likelihood      = env_likelihood;
+                pp.pred_err_l2         = 0.0f;
                 d_vec_copy(pp.z_hat_h1, z_hat_h1);
                 d_vec_copy(pp.z_hat_h2, z_hat_h2);
                 d_vec_zero(pp.z_observed);
                 ctx.pending_preds[p_slot] = pp;
+                __threadfence();
+                ctx.pending_preds[p_slot].committed = 1u;
+                __threadfence();
+                atomicExch(&ctx.pending_preds[p_slot].lifecycle, PEND_COMMITTED);
                 __threadfence();
                 d_stat_inc(&ctx.stats->predictions_committed);
 
@@ -1501,25 +1751,13 @@ __global__ void k_v3s_tile_step(
                 }
             }
 
-            // Step G: True 2-parent DAG convergence check (parent_a != parent_b)
+            // Step G: Causal 2-parent DAG convergence strictly from previous-wave d_head_snaps velocity contribution
             ActKey conv_parent_b = KEY_NONE;
-            if (op_emit) {
-                uint32_t conv_scan = d_minu(ctx.num_frontiers, 64u);
-                uint32_t conv_off  = (f_idx + sub) % ctx.num_frontiers;
-                for (uint32_t k = 0; k < conv_scan; ++k) {
-                    uint32_t g_idx = (conv_off + k) % ctx.num_frontiers;
-                    if (g_idx == f_idx) continue;
-                    const FrontierV3S& g = ctx.frontiers[g_idx];
-                    if (g.status != FRONTIER_ACTIVE && g.status != FRONTIER_WEAK && g.status != FRONTIER_RETRO) continue;
-                    if (g.traj_key == f.traj_key) continue;
-                    if (g.head_ref.expected_key == KEY_NONE || g.head_ref.expected_key == f.head_ref.expected_key) continue;
-                    if (!d_geom_key_eq(g.geom_key, f.geom_key)) continue;
-                    if (d_vec_dist_sq(z_hat_h1, g.z_head) <= 0.25f) {
-                        conv_parent_b = g.head_ref.expected_key;
-                        d_stat_inc(&ctx.stats->convergences_created);
-                        break;
-                    }
-                }
+            if (op_emit &&
+                hf.contributing_other_act_key != KEY_NONE &&
+                hf.contributing_other_act_key != f.head_ref.expected_key) {
+                conv_parent_b = hf.contributing_other_act_key;
+                d_stat_inc(&ctx.stats->convergences_created);
             }
 
             // Step H: Publish immutable ActRecordV3S
@@ -1640,13 +1878,10 @@ __global__ void k_v3s_tile_step(
             }
             atomicMax(ctx.world_cursor, static_cast<unsigned long long>(now_time));
 
-            // Route frontier: cross-tile mailbox vs ping-pong local SRAM queue
+            // Route frontier: cross-tile handled by next wave's single authoritative dispatcher;
+            // intra-tile continues ping-pong within the current wave
             if (f.status == FRONTIER_ACTIVE || f.status == FRONTIER_WEAK || f.status == FRONTIER_RETRO) {
                 if (new_tile != tile_id) {
-                    uint32_t mpos = atomicAdd(&ctx.mailbox_count[out_buf][new_tile], 1u);
-                    if (mpos < ctx.mailbox_cap) {
-                        ctx.mailbox_data[out_buf][new_tile * ctx.mailbox_cap + mpos] = f_idx;
-                    }
                     d_stat_inc(&ctx.stats->cross_tile_msgs);
                 } else if (sub + 1u < steps_per_wave) {
                     uint64_t next_t = now_time + 1ULL;
@@ -1693,10 +1928,12 @@ __global__ void k_v3s_ingest_organ_packets(
     const OrganPacketV3S& pkt = packets[tid];
     const GeometrySpaceMeta& gm = *ctx.geom_meta;
 
-    // Enforce geometry space match, reject unbridged/foreign organ spaces, and reject non-finite payloads
+    // Enforce geometry space match, prompt_profile_hash match, reject unbridged/foreign organ spaces, and reject non-finite payloads
     if (!d_geom_key_eq(pkt.geom_key, gm.key) ||
         pkt.needs_learned_bridge != 0u ||
         (pkt.organ_space_key.space_id != 0u && !d_geom_key_eq(pkt.organ_space_key, gm.key)) ||
+        (pkt.prompt_profile_hash != 0u && gm.prompt_profile_hash != 0u &&
+         pkt.prompt_profile_hash != gm.prompt_profile_hash) ||
         !d_vec_is_finite(pkt.z_vec) ||
         !d_vec_is_finite(pkt.vel_obs)) {
         if (pkt.direction == 1u) d_stat_inc(&ctx.stats->evid_rejected_wrong);
@@ -1781,50 +2018,112 @@ __global__ void k_v3s_ingest_organ_packets(
     }
 
     if (pkt.direction == 1u) {
-        // GROUNDING_IN: strict correlation-bound, one-shot, window-checked
-        if (pkt.corr_id == 0ULL) {
-            d_stat_inc(&ctx.stats->evid_rejected_wrong);
-            return;
-        }
-        uint32_t match_idx = S3_INVALID_SLOT;
-        for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
-            if (ctx.pending_preds[i].committed == 1u && ctx.pending_preds[i].corr_id == pkt.corr_id) {
-                match_idx = i;
-                break;
-            }
-        }
-        if (match_idx == S3_INVALID_SLOT) {
+        // GROUNDING_IN: exact (target_pred_key, target_horizon) or unambiguous legacy corr_id;
+        // single atomic PendingLifecycle state machine (100% mutually exclusive claim/expiry)
+        uint32_t req_h = (pkt.target_horizon == 0u) ? 1u : pkt.target_horizon;
+        if (req_h != 1u && req_h != 2u) {
             d_stat_inc(&ctx.stats->evid_rejected_wrong);
             return;
         }
 
+        uint32_t match_idx = S3_INVALID_SLOT;
+        if (pkt.target_pred_key != KEY_NONE) {
+            for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
+                uint32_t lc = atomicAdd(&ctx.pending_preds[i].lifecycle, 0u);
+                if (lc >= PEND_COMMITTED && ctx.pending_preds[i].pred_key == pkt.target_pred_key) {
+                    match_idx = i;
+                    break;
+                }
+            }
+            if (match_idx == S3_INVALID_SLOT) {
+                d_stat_inc(&ctx.stats->evid_rejected_wrong);
+                return;
+            }
+        } else {
+            if (pkt.corr_id == 0ULL) {
+                d_stat_inc(&ctx.stats->evid_rejected_wrong);
+                return;
+            }
+            uint32_t committed_matches = 0u;
+            uint32_t committed_idx     = S3_INVALID_SLOT;
+            uint32_t grounded_idx      = S3_INVALID_SLOT;
+            uint32_t expired_idx       = S3_INVALID_SLOT;
+            for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
+                uint32_t lc = atomicAdd(&ctx.pending_preds[i].lifecycle, 0u);
+                if (lc < PEND_COMMITTED) continue;
+                if (ctx.pending_preds[i].corr_id != pkt.corr_id) continue;
+                if (lc == PEND_COMMITTED) {
+                    committed_matches++;
+                    committed_idx = i;
+                } else if (lc == PEND_CLAIMED || lc == PEND_GROUNDED) {
+                    if (grounded_idx == S3_INVALID_SLOT) grounded_idx = i;
+                } else if (lc == PEND_EXPIRED) {
+                    if (expired_idx == S3_INVALID_SLOT) expired_idx = i;
+                }
+            }
+            if (committed_matches > 1u) {
+                // Ambiguous legacy corr_id shared by >1 active PEND_COMMITTED entries -> reject!
+                d_stat_inc(&ctx.stats->evid_rejected_wrong);
+                return;
+            } else if (committed_matches == 1u) {
+                match_idx = committed_idx;
+            } else if (grounded_idx != S3_INVALID_SLOT) {
+                d_stat_inc(&ctx.stats->evid_rejected_dup);
+                return;
+            } else if (expired_idx != S3_INVALID_SLOT) {
+                d_stat_inc(&ctx.stats->evid_rejected_expired);
+                return;
+            } else {
+                d_stat_inc(&ctx.stats->evid_rejected_wrong);
+                return;
+            }
+        }
+
         PendingPredV3S& p = ctx.pending_preds[match_idx];
-        // Check duplicate first
-        if (atomicAdd(&p.grounded, 0u) == 1u) {
+        // Validate horizon against committed prediction and prompt profile hash
+        if (req_h > p.horizon_steps ||
+            (pkt.prompt_profile_hash != 0u && p.prompt_profile_hash != 0u &&
+             pkt.prompt_profile_hash != p.prompt_profile_hash)) {
+            d_stat_inc(&ctx.stats->evid_rejected_wrong);
+            return;
+        }
+        uint32_t cur_lc = atomicAdd(&p.lifecycle, 0u);
+        if (cur_lc == PEND_CLAIMED || cur_lc == PEND_GROUNDED) {
             d_stat_inc(&ctx.stats->evid_rejected_dup);
+            return;
+        }
+        if (cur_lc == PEND_EXPIRED) {
+            d_stat_inc(&ctx.stats->evid_rejected_expired);
             return;
         }
         // Check expiry window
         int64_t dt_obs = static_cast<int64_t>(pkt.obs_time) - static_cast<int64_t>(p.expected_time);
-        if (atomicAdd(&p.expired, 0u) == 1u || d_abs64(dt_obs) > static_cast<int64_t>(p.accept_window)) {
-            if (atomicAdd(&p.grounded, 0u) == 0u) {
-                atomicExch(&p.expired, 1u);
+        if (d_abs64(dt_obs) > static_cast<int64_t>(p.accept_window)) {
+            if (atomicCAS(&p.lifecycle, PEND_COMMITTED, PEND_EXPIRED) == PEND_COMMITTED) {
+                p.expired = 1u;
+                __threadfence();
             }
             d_stat_inc(&ctx.stats->evid_rejected_expired);
             return;
         }
-        // One-shot atomic claim
-        if (atomicCAS(&p.grounded, 0u, 1u) != 0u) {
-            d_stat_inc(&ctx.stats->evid_rejected_dup);
+        // Single atomic mutually exclusive claim (PEND_COMMITTED -> PEND_CLAIMED)
+        uint32_t prev_lc = atomicCAS(&p.lifecycle, PEND_COMMITTED, PEND_CLAIMED);
+        if (prev_lc != PEND_COMMITTED) {
+            if (prev_lc == PEND_EXPIRED) d_stat_inc(&ctx.stats->evid_rejected_expired);
+            else d_stat_inc(&ctx.stats->evid_rejected_dup);
             return;
         }
 
-        // Write immutable observed vector
+        // Write immutable observed vector and compute error against requested horizon
         float z_obs[S3_DIM];
         d_vec_copy(z_obs, pkt.z_vec);
         d_vec_normalize(z_obs);
         d_vec_copy(p.z_observed, z_obs);
-        p.pred_err_l2 = d_vec_dist(p.z_hat_h1, p.z_observed);
+        const float* target_hat = (req_h == 2u) ? p.z_hat_h2 : p.z_hat_h1;
+        p.pred_err_l2 = d_vec_dist(target_hat, p.z_observed);
+        p.grounded = 1u;
+        __threadfence();
+        atomicExch(&p.lifecycle, PEND_GROUNDED);
         __threadfence();
 
         EvidKey evid_key = d_alloc_logical_key(&ctx.key_counters->next_evid_seq,
@@ -1923,9 +2222,12 @@ __global__ void k_v3s_expire_pending(V3SDeviceCtx ctx, uint64_t now_time) {
     uint32_t i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= S3_MAX_PENDING) return;
     PendingPredV3S& p = ctx.pending_preds[i];
-    if (p.committed == 1u && p.grounded == 0u && p.expired == 0u) {
+    if (atomicAdd(&p.lifecycle, 0u) == PEND_COMMITTED) {
         if (now_time > p.expected_time + static_cast<uint64_t>(p.accept_window)) {
-            atomicExch(&p.expired, 1u);
+            if (atomicCAS(&p.lifecycle, PEND_COMMITTED, PEND_EXPIRED) == PEND_COMMITTED) {
+                p.expired = 1u;
+                __threadfence();
+            }
         }
     }
 }
@@ -2124,13 +2426,14 @@ static std::string json_escape(const std::string& s) {
 // ============================================================================
 class ContinuumV3SCudaEngine {
 public:
-    V3SDeviceCtx      ctx{};
-    GeometrySpaceMeta h_geom_meta{};
-    bool              initialized = false;
-    uint32_t          active_buf  = 0u;
-    size_t            vram_allocated_bytes = 0u;
-    uint64_t          host_transfers = 0ULL;
-    uint64_t          host_syncs     = 0ULL;
+    V3SDeviceCtx                 ctx{};
+    GeometrySpaceMeta            h_geom_meta{};
+    std::vector<SourceAnchorV3S> host_anchors;
+    bool                         initialized = false;
+    uint32_t                     active_buf  = 0u;
+    size_t                       vram_allocated_bytes = 0u;
+    uint64_t                     host_transfers = 0ULL;
+    uint64_t                     host_syncs     = 0ULL;
 
     // Staging device buffers for packets / control / small return values
     OrganPacketV3S*   d_pkt_staging   = nullptr;
@@ -2153,6 +2456,8 @@ public:
         cudaFree(ctx.remaps);
         cudaFree(ctx.regions);
         cudaFree(ctx.progs);
+        cudaFree(ctx.head_snaps);
+        cudaFree(ctx.retained_dir);
         cudaFree(ctx.sem_node_buckets);
         cudaFree(ctx.cold_bucket_idx);
         cudaFree(ctx.mailbox_data[0]);
@@ -2167,6 +2472,9 @@ public:
         cudaFree(ctx.sprout_cursor);
         cudaFree(ctx.world_cursor);
         cudaFree(ctx.fine_refine_hits);
+        cudaFree(ctx.deferred_ready);
+        cudaFree(ctx.diag_eligible_unique);
+        cudaFree(ctx.diag_processed_unique);
         cudaFree(ctx.key_counters);
         cudaFree(ctx.geom_meta);
         cudaFree(ctx.stats);
@@ -2174,6 +2482,7 @@ public:
         cudaFree(d_ctrl_accepted);
         cudaFree(d_last_pred_slot);
         ctx = V3SDeviceCtx{};
+        host_anchors.clear();
         d_pkt_staging = nullptr;
         d_ctrl_accepted = nullptr;
         d_last_pred_slot = nullptr;
@@ -2219,6 +2528,8 @@ public:
         alloc_dev(ctx.remaps, S3_MAX_REMAPS);
         alloc_dev(ctx.regions, S3_NUM_REGIONS);
         alloc_dev(ctx.progs, S3_MAX_PROGS);
+        alloc_dev(ctx.head_snaps, ctx.num_frontiers);
+        alloc_dev(ctx.retained_dir, V3S_RETAINED_DIR_CAP);
         alloc_dev(ctx.sem_node_buckets, S3_SEM_BUCKETS * S3_BUCKET_CAP);
         alloc_dev(ctx.cold_bucket_idx, S3_SEM_BUCKETS * S3_BUCKET_CAP);
         alloc_dev(ctx.mailbox_data[0], size_t(ctx.num_tiles) * ctx.mailbox_cap);
@@ -2233,6 +2544,9 @@ public:
         alloc_dev(ctx.sprout_cursor, 1);
         alloc_dev(ctx.world_cursor, 1);
         alloc_dev(ctx.fine_refine_hits, 1);
+        alloc_dev(ctx.deferred_ready, 1);
+        alloc_dev(ctx.diag_eligible_unique, 1);
+        alloc_dev(ctx.diag_processed_unique, 1);
         alloc_dev(ctx.key_counters, 1);
         alloc_dev(ctx.geom_meta, 1);
         alloc_dev(ctx.stats, 1);
@@ -2265,12 +2579,14 @@ public:
             return float(int32_t(next_u64() >> 33)) / float(1u << 30) - 1.0f;
         };
 
-        // GeometrySpaceMeta
+        // GeometrySpaceMeta & retained source anchors
         h_geom_meta = GeometrySpaceMeta{};
+        host_anchors.clear();
         if (eg2_opt && eg2_opt->n > 0u &&
             eg2_opt->coarse_32.size() >= size_t(eg2_opt->n) * S3_DIM &&
             eg2_opt->fine_256.size() >= size_t(eg2_opt->n) * S3_FINE_DIM) {
-            h_geom_meta = eg2_opt->meta;
+            h_geom_meta  = eg2_opt->meta;
+            host_anchors = eg2_opt->anchors;
         } else if (clip_opt && clip_opt->n > 0u &&
                    clip_opt->proj_vecs.size() >= size_t(clip_opt->n) * S3_DIM) {
             h_geom_meta = clip_opt->meta;
@@ -2282,7 +2598,9 @@ public:
             h_geom_meta.metric          = 1u;
             std::snprintf(h_geom_meta.model_id, sizeof(h_geom_meta.model_id), "synthetic-matryoshka-256-32");
             std::snprintf(h_geom_meta.source_sha256, sizeof(h_geom_meta.source_sha256), "deterministic-seed");
+            std::snprintf(h_geom_meta.prompt_profile, sizeof(h_geom_meta.prompt_profile), "synthetic_default");
             std::snprintf(h_geom_meta.normalization, sizeof(h_geom_meta.normalization), "L2_unit_sphere");
+            h_geom_meta.prompt_profile_hash = fnv1a32_str(h_geom_meta.prompt_profile);
             for (uint32_t k = 0; k < 6u; ++k) {
                 for (uint32_t d = 0; d < S3_DIM; ++d) h_geom_meta.lsh_planes[k][d] = next_signed_f();
                 h_vec_normalize(h_geom_meta.lsh_planes[k]);
@@ -2478,7 +2796,10 @@ public:
         uint32_t in_buf  = active_buf;
         uint32_t out_buf = active_buf ^ 1u;
 
-        // Dispatch runnable frontiers into in_buf mailboxes
+        // Single authoritative cross-wave dispatcher: clear in_buf counts in-stream first
+        CUDA_CHECK(cudaMemsetAsync(ctx.mailbox_count[in_buf], 0, ctx.num_tiles * sizeof(uint32_t)));
+
+        // Dispatch runnable frontiers ONCE into in_buf mailboxes & snapshot previous-wave heads
         uint32_t f_blocks = (ctx.num_frontiers + 127u) / 128u;
         k_v3s_dispatch_frontiers<<<f_blocks, 128u>>>(
             ctx, in_buf, base_time, force_step ? 1u : 0u, only_frontier);
@@ -2552,6 +2873,32 @@ public:
         host_transfers++;
         host_syncs++;
         return static_cast<uint64_t>(v);
+    }
+
+    uint64_t fetch_deferred_ready() {
+        unsigned long long v = 0ULL;
+        CUDA_CHECK(cudaMemcpy(&v, ctx.deferred_ready, sizeof(unsigned long long), cudaMemcpyDeviceToHost));
+        host_transfers++;
+        host_syncs++;
+        return static_cast<uint64_t>(v);
+    }
+
+    void reset_diag_counters() {
+        CUDA_CHECK(cudaMemsetAsync(ctx.deferred_ready, 0, sizeof(unsigned long long)));
+        CUDA_CHECK(cudaMemsetAsync(ctx.diag_eligible_unique, 0, sizeof(unsigned long long)));
+        CUDA_CHECK(cudaMemsetAsync(ctx.diag_processed_unique, 0, sizeof(unsigned long long)));
+    }
+
+    void fetch_diag_counters(uint64_t& eligible, uint64_t& processed, uint64_t& deferred) {
+        unsigned long long e = 0ULL, p = 0ULL, d = 0ULL;
+        CUDA_CHECK(cudaMemcpy(&e, ctx.diag_eligible_unique, sizeof(unsigned long long), cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(&p, ctx.diag_processed_unique, sizeof(unsigned long long), cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(&d, ctx.deferred_ready, sizeof(unsigned long long), cudaMemcpyDeviceToHost));
+        host_transfers += 3ULL;
+        host_syncs += 3ULL;
+        eligible  = static_cast<uint64_t>(e);
+        processed = static_cast<uint64_t>(p);
+        deferred  = static_cast<uint64_t>(d);
     }
 
     uint64_t fetch_world_cursor() {
@@ -2653,6 +3000,49 @@ public:
         host_transfers++;
     }
 
+    void rebuild_retained_dir_from_slices(
+        const ActRecordV3S* hot, uint32_t hot_n,
+        const ActRecordV3S* prot, uint32_t prot_n,
+        const ColdSummaryV3S* cold, uint32_t cold_n)
+    {
+        std::vector<RetainedDirEntry> h_dir(V3S_RETAINED_DIR_CAP, RetainedDirEntry{});
+        auto upsert = [&](ActKey key, uint32_t slot, uint32_t gen, uint32_t tier) {
+            if (key == KEY_NONE) return;
+            uint32_t h = v3s_dir_hash_key(key);
+            for (uint32_t k = 0u; k < V3S_RETAINED_DIR_PROBE; ++k) {
+                uint32_t idx = (h + k) & V3S_RETAINED_DIR_MASK;
+                if (h_dir[idx].key == KEY_NONE || h_dir[idx].key == key) {
+                    h_dir[idx].key  = key;
+                    h_dir[idx].slot = slot;
+                    h_dir[idx].gen  = gen;
+                    h_dir[idx].tier = tier;
+                    return;
+                }
+            }
+            h_dir[h].key  = key;
+            h_dir[h].slot = slot;
+            h_dir[h].gen  = gen;
+            h_dir[h].tier = tier;
+        };
+        for (uint32_t i = 0; i < cold_n; ++i) {
+            if (cold[i].summary_key != KEY_NONE && cold[i].rep_act_key != KEY_NONE) {
+                upsert(cold[i].rep_act_key, i, 0u, TIER_COLD);
+            }
+        }
+        for (uint32_t i = 0; i < prot_n; ++i) {
+            if (prot[i].pub_state == 1u && prot[i].act_key != KEY_NONE) {
+                upsert(prot[i].act_key, i, prot[i].gen, TIER_PROTECTED);
+            }
+        }
+        for (uint32_t i = 0; i < hot_n; ++i) {
+            if (hot[i].act_key != KEY_NONE) {
+                upsert(hot[i].act_key, i, hot[i].gen, TIER_HOT);
+            }
+        }
+        CUDA_CHECK(cudaMemcpy(ctx.retained_dir, h_dir.data(), h_dir.size() * sizeof(RetainedDirEntry), cudaMemcpyHostToDevice));
+        host_transfers++;
+    }
+
     static uint64_t compute_sc19v4s_hash(const Sc19V4SHeader& hdr, const void* payload, size_t payload_len) {
         uint64_t h = fnv1a64_s3(&hdr.magic, sizeof(hdr.magic));
         h = fnv1a64_s3(&hdr.version, sizeof(hdr.version), h);
@@ -2669,12 +3059,13 @@ public:
         h = fnv1a64_s3(&hdr.world_cursor, sizeof(hdr.world_cursor), h);
         h = fnv1a64_s3(&hdr.ns, sizeof(hdr.ns), h);
         h = fnv1a64_s3(&hdr.geom_meta, sizeof(hdr.geom_meta), h);
+        h = fnv1a64_s3(&hdr.fine_sec, sizeof(hdr.fine_sec), h);
         h = fnv1a64_s3(&hdr.payload_bytes, sizeof(hdr.payload_bytes), h);
         h = fnv1a64_s3(payload, payload_len, h);
         return h;
     }
 
-    // Coherent-cut SC19V4S checkpoint save (device sync -> host -> FNV-1a64)
+    // Coherent-cut SC19V4S v5 checkpoint save (persists exact raw fp16 fine state + anchors + atomic POSIX write)
     bool save_sc19v4s(const std::string& path) {
         if (!initialized) return false;
         sync();
@@ -2698,6 +3089,16 @@ public:
         DeviceKeyCounters h_kc{};
         uint32_t h_hot_cur = 0u, h_cold_cur = 0u, h_prot_cur = 0u;
         unsigned long long h_world_cur = 0ULL;
+
+        std::vector<__half> h_node_fine;
+        std::vector<__half> h_frontier_fine;
+        if (ctx.use_fine_256 && ctx.node_z_fine && ctx.frontier_z_fine) {
+            h_node_fine.resize(size_t(ctx.num_nodes) * S3_FINE_DIM);
+            h_frontier_fine.resize(size_t(ctx.num_frontiers) * S3_FINE_DIM);
+            CUDA_CHECK(cudaMemcpy(h_node_fine.data(), ctx.node_z_fine, h_node_fine.size() * sizeof(__half), cudaMemcpyDeviceToHost));
+            CUDA_CHECK(cudaMemcpy(h_frontier_fine.data(), ctx.frontier_z_fine, h_frontier_fine.size() * sizeof(__half), cudaMemcpyDeviceToHost));
+            host_transfers += 2ULL;
+        }
 
         CUDA_CHECK(cudaMemcpy(h_nodes.data(), ctx.nodes, h_nodes.size() * sizeof(NodeV3S), cudaMemcpyDeviceToHost));
         CUDA_CHECK(cudaMemcpy(h_frontiers.data(), ctx.frontiers, h_frontiers.size() * sizeof(FrontierV3S), cudaMemcpyDeviceToHost));
@@ -2740,6 +3141,13 @@ public:
         append_raw(h_cold_idx, sizeof(h_cold_idx));
         append_raw(&h_stats, sizeof(h_stats));
 
+        uint64_t node_fine_bytes     = h_node_fine.size() * sizeof(__half);
+        uint64_t frontier_fine_bytes = h_frontier_fine.size() * sizeof(__half);
+        uint64_t anchor_bytes        = host_anchors.size() * sizeof(SourceAnchorV3S);
+        append_raw(h_node_fine.data(), static_cast<size_t>(node_fine_bytes));
+        append_raw(h_frontier_fine.data(), static_cast<size_t>(frontier_fine_bytes));
+        append_raw(host_anchors.data(), static_cast<size_t>(anchor_bytes));
+
         Sc19V4SHeader hdr{};
         hdr.magic            = SC19V4S_MAGIC;
         hdr.version          = SC19V4S_VERSION;
@@ -2763,17 +3171,19 @@ public:
         hdr.ns.next_evid_seq    = h_kc.next_evid_seq;
         hdr.ns.next_summary_seq = h_kc.next_summary_seq;
         hdr.geom_meta        = h_geom_meta;
+        hdr.fine_sec.fine_dim       = (node_fine_bytes > 0ULL) ? S3_FINE_DIM : 0u;
+        hdr.fine_sec.flags          = ((node_fine_bytes > 0ULL) ? (FINE_FLAG_NODE | FINE_FLAG_FRONTIER) : 0u)
+                                    | (host_anchors.empty() ? 0u : FINE_FLAG_ANCHORS);
+        hdr.fine_sec.node_bytes     = node_fine_bytes;
+        hdr.fine_sec.frontier_bytes = frontier_fine_bytes;
+        hdr.fine_sec.anchor_bytes   = anchor_bytes;
         hdr.payload_bytes    = static_cast<uint64_t>(payload.size());
         hdr.payload_fnv1a64  = compute_sc19v4s_hash(hdr, payload.data(), payload.size());
 
-        std::ofstream f(path, std::ios::binary | std::ios::trunc);
-        if (!f) return false;
-        f.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-        f.write(reinterpret_cast<const char*>(payload.data()), static_cast<std::streamsize>(payload.size()));
-        return f.good();
+        return write_atomic_sc19v4s(path, hdr, payload.data(), payload.size());
     }
 
-    // Coherent-cut SC19V4S restore (rejects malformed/corrupt/truncated without mutating live GPU state)
+    // Coherent-cut SC19V4S v5 restore (validates version, fine_sec & checksum BEFORE mutating GPU state)
     bool load_sc19v4s(const std::string& path) {
         std::ifstream f(path, std::ios::binary | std::ios::ate);
         if (!f) return false;
@@ -2794,6 +3204,34 @@ public:
             return false;
         }
 
+        // Validate FineStateSection sizes & fine-mode contract
+        if (hdr.geom_meta.native_fine_dim > 0u && hdr.fine_sec.fine_dim == 0u) {
+            return false; // fine-mode expected but fine section missing
+        }
+        if (hdr.fine_sec.fine_dim == S3_FINE_DIM) {
+            uint64_t exp_node_f = uint64_t(hdr.num_nodes) * S3_FINE_DIM * sizeof(__half);
+            uint64_t exp_fr_f   = uint64_t(hdr.num_frontiers) * S3_FINE_DIM * sizeof(__half);
+            if ((hdr.fine_sec.flags & (FINE_FLAG_NODE | FINE_FLAG_FRONTIER)) != (FINE_FLAG_NODE | FINE_FLAG_FRONTIER)) {
+                return false;
+            }
+            if (hdr.fine_sec.node_bytes != exp_node_f || hdr.fine_sec.frontier_bytes != exp_fr_f) {
+                return false;
+            }
+        } else if (hdr.fine_sec.fine_dim == 0u) {
+            if (hdr.fine_sec.node_bytes != 0ULL || hdr.fine_sec.frontier_bytes != 0ULL) return false;
+        } else {
+            return false;
+        }
+        if ((hdr.fine_sec.flags & FINE_FLAG_ANCHORS) != 0u) {
+            if (hdr.fine_sec.anchor_bytes == 0ULL ||
+                (hdr.fine_sec.anchor_bytes % sizeof(SourceAnchorV3S)) != 0ULL ||
+                (hdr.fine_sec.anchor_bytes / sizeof(SourceAnchorV3S)) > 4096ULL) {
+                return false;
+            }
+        } else {
+            if (hdr.fine_sec.anchor_bytes != 0ULL) return false;
+        }
+
         uint64_t expected_bytes =
             uint64_t(hdr.num_nodes) * sizeof(NodeV3S) +
             uint64_t(hdr.num_frontiers) * sizeof(FrontierV3S) +
@@ -2806,7 +3244,10 @@ public:
             sizeof(MicroProgramV3S) * S3_MAX_PROGS +
             sizeof(uint32_t) * S3_SEM_BUCKETS * S3_BUCKET_CAP +
             sizeof(uint32_t) * S3_SEM_BUCKETS * S3_BUCKET_CAP +
-            sizeof(SemanticStatsV3S);
+            sizeof(SemanticStatsV3S) +
+            hdr.fine_sec.node_bytes +
+            hdr.fine_sec.frontier_bytes +
+            hdr.fine_sec.anchor_bytes;
 
         if (hdr.payload_bytes != expected_bytes) return false;
         if (static_cast<uint64_t>(total_size) != sizeof(Sc19V4SHeader) + expected_bytes) return false;
@@ -2831,28 +3272,55 @@ public:
             CUDA_CHECK(cudaMemset(ctx.pending_cursor, 0, sizeof(uint32_t)));
             CUDA_CHECK(cudaMemset(ctx.node_locks, 0, ctx.num_nodes * sizeof(uint32_t)));
             CUDA_CHECK(cudaMemset(ctx.fine_refine_hits, 0, sizeof(unsigned long long)));
+            CUDA_CHECK(cudaMemset(ctx.head_snaps, 0, ctx.num_frontiers * sizeof(HeadSnapshotV3S)));
         }
 
         size_t off = 0;
-        auto upload_slice = [&](void* dst_dev, size_t nbytes) {
-            if (nbytes == 0) return;
-            CUDA_CHECK(cudaMemcpy(dst_dev, payload.data() + off, nbytes, cudaMemcpyHostToDevice));
-            off += nbytes;
-            host_transfers++;
+        auto upload_slice = [&](void* dst_dev, size_t nbytes) -> const uint8_t* {
+            const uint8_t* ptr = payload.data() + off;
+            if (nbytes > 0) {
+                CUDA_CHECK(cudaMemcpy(dst_dev, ptr, nbytes, cudaMemcpyHostToDevice));
+                off += nbytes;
+                host_transfers++;
+            }
+            return ptr;
         };
 
-        upload_slice(ctx.nodes, size_t(hdr.num_nodes) * sizeof(NodeV3S));
-        upload_slice(ctx.frontiers, size_t(hdr.num_frontiers) * sizeof(FrontierV3S));
-        upload_slice(ctx.hot_acts, size_t(hdr.hot_act_cap) * sizeof(ActRecordV3S));
-        upload_slice(ctx.cold_summaries, size_t(hdr.cold_cap) * sizeof(ColdSummaryV3S));
-        upload_slice(ctx.pending_preds, size_t(hdr.pending_cap) * sizeof(PendingPredV3S));
-        upload_slice(ctx.protected_rare, size_t(hdr.protected_cap) * sizeof(ActRecordV3S));
-        upload_slice(ctx.remaps, size_t(hdr.remap_count) * sizeof(NodeRemapRecord));
-        upload_slice(ctx.regions, sizeof(RegionParamsS3) * S3_NUM_REGIONS);
-        upload_slice(ctx.progs, sizeof(MicroProgramV3S) * S3_MAX_PROGS);
-        upload_slice(ctx.sem_node_buckets, sizeof(uint32_t) * S3_SEM_BUCKETS * S3_BUCKET_CAP);
-        upload_slice(ctx.cold_bucket_idx, sizeof(uint32_t) * S3_SEM_BUCKETS * S3_BUCKET_CAP);
-        upload_slice(ctx.stats, sizeof(SemanticStatsV3S));
+        (void)upload_slice(ctx.nodes, size_t(hdr.num_nodes) * sizeof(NodeV3S));
+        (void)upload_slice(ctx.frontiers, size_t(hdr.num_frontiers) * sizeof(FrontierV3S));
+        const ActRecordV3S*   hot_ptr  = reinterpret_cast<const ActRecordV3S*>(upload_slice(ctx.hot_acts, size_t(hdr.hot_act_cap) * sizeof(ActRecordV3S)));
+        const ColdSummaryV3S* cold_ptr = reinterpret_cast<const ColdSummaryV3S*>(upload_slice(ctx.cold_summaries, size_t(hdr.cold_cap) * sizeof(ColdSummaryV3S)));
+        (void)upload_slice(ctx.pending_preds, size_t(hdr.pending_cap) * sizeof(PendingPredV3S));
+        const ActRecordV3S*   prot_ptr = reinterpret_cast<const ActRecordV3S*>(upload_slice(ctx.protected_rare, size_t(hdr.protected_cap) * sizeof(ActRecordV3S)));
+        (void)upload_slice(ctx.remaps, size_t(hdr.remap_count) * sizeof(NodeRemapRecord));
+        (void)upload_slice(ctx.regions, sizeof(RegionParamsS3) * S3_NUM_REGIONS);
+        (void)upload_slice(ctx.progs, sizeof(MicroProgramV3S) * S3_MAX_PROGS);
+        (void)upload_slice(ctx.sem_node_buckets, sizeof(uint32_t) * S3_SEM_BUCKETS * S3_BUCKET_CAP);
+        (void)upload_slice(ctx.cold_bucket_idx, sizeof(uint32_t) * S3_SEM_BUCKETS * S3_BUCKET_CAP);
+        (void)upload_slice(ctx.stats, sizeof(SemanticStatsV3S));
+
+        // Upload exact raw fp16 fine state & restore anchors
+        ctx.use_fine_256 = (hdr.fine_sec.fine_dim == S3_FINE_DIM) ? 1u : 0u;
+        if (hdr.fine_sec.node_bytes > 0ULL) {
+            (void)upload_slice(ctx.node_z_fine, static_cast<size_t>(hdr.fine_sec.node_bytes));
+        } else {
+            CUDA_CHECK(cudaMemset(ctx.node_z_fine, 0, size_t(ctx.num_nodes) * S3_FINE_DIM * sizeof(__half)));
+        }
+        if (hdr.fine_sec.frontier_bytes > 0ULL) {
+            (void)upload_slice(ctx.frontier_z_fine, static_cast<size_t>(hdr.fine_sec.frontier_bytes));
+        } else {
+            CUDA_CHECK(cudaMemset(ctx.frontier_z_fine, 0, size_t(ctx.num_frontiers) * S3_FINE_DIM * sizeof(__half)));
+        }
+        host_anchors.clear();
+        if (hdr.fine_sec.anchor_bytes > 0ULL) {
+            size_t n_anc = static_cast<size_t>(hdr.fine_sec.anchor_bytes / sizeof(SourceAnchorV3S));
+            host_anchors.resize(n_anc);
+            std::memcpy(host_anchors.data(), payload.data() + off, static_cast<size_t>(hdr.fine_sec.anchor_bytes));
+            off += static_cast<size_t>(hdr.fine_sec.anchor_bytes);
+        }
+
+        // Rebuild exact retained directory from loaded hot/protected/cold records
+        rebuild_retained_dir_from_slices(hot_ptr, hdr.hot_act_cap, prot_ptr, hdr.protected_cap, cold_ptr, hdr.cold_cap);
 
         h_geom_meta = hdr.geom_meta;
         CUDA_CHECK(cudaMemcpy(ctx.geom_meta, &h_geom_meta, sizeof(GeometrySpaceMeta), cudaMemcpyHostToDevice));
@@ -3409,38 +3877,61 @@ static GpuTestResult run_g06_weak_cadence_and_convergence() {
                    (f0_end.steps_done > f_weak.steps_done) &&
                    (f_weak.steps_done >= 1u);
 
-    // Part B: True 2-parent DAG convergence
-    float zc[S3_DIM], zv[S3_DIM]{};
+    // Part B: Causal-only 2-parent DAG convergence from previous-wave d_head_snaps
+    // Isolated engine so only fA (slot 8) and fB (slot 9) are present
+    ContinuumV3SCudaEngine eng_conv;
+    eng_conv.init(128, 16, 128, 64, 607ULL, nullptr, nullptr);
+    NodeV3S ndc0 = eng_conv.fetch_node(0);
+
+    float zc[S3_DIM], zv_zero[S3_DIM]{}, zv_causal[S3_DIM]{};
     h_make_basis(zc, 0, 1.0f);
-    FrontierV3S fA = make_host_frontier(6101ULL, 0u, nd0, zc, zv, zc, eng.h_geom_meta.key, 20ULL);
-    FrontierV3S fB = make_host_frontier(6102ULL, 0u, nd0, zc, zv, zc, eng.h_geom_meta.key, 20ULL);
+    h_make_basis(zv_causal, 2, 0.35f);
+
+    // B1: Mere proximity encounter (fB has zero velocity -> parent_b MUST be KEY_NONE!)
+    FrontierV3S fA = make_host_frontier(6101ULL, 0u, ndc0, zc, zv_zero, zc, eng_conv.h_geom_meta.key, 20ULL);
+    FrontierV3S fB = make_host_frontier(6102ULL, 0u, ndc0, zc, zv_zero, zc, eng_conv.h_geom_meta.key, 20ULL);
     fA.head_ref = HotRef{0u, 1u, 61001ULL};
     fB.head_ref = HotRef{1u, 1u, 61002ULL};
     fA.branch_budget = 0u;
     fB.branch_budget = 0u;
-    eng.upload_frontier(8, fA);
-    eng.upload_frontier(9, fB);
+    eng_conv.upload_frontier(8, fA);
+    eng_conv.upload_frontier(9, fB);
 
-    eng.step_wave(21ULL, 1u, true, false, 0ULL, 8u, nullptr);
-    eng.sync();
+    eng_conv.step_wave(21ULL, 1u, true, false, 0ULL, 8u, nullptr);
+    eng_conv.sync();
 
-    FrontierV3S fA_after = eng.fetch_frontier(8);
-    ActRecordV3S conv_rec = (fA_after.head_ref.slot < eng.ctx.hot_act_cap)
-                          ? eng.fetch_hot_act(fA_after.head_ref.slot) : ActRecordV3S{};
-    SemanticStatsV3S st2 = eng.fetch_stats();
+    FrontierV3S fA_prox = eng_conv.fetch_frontier(8);
+    ActRecordV3S prox_rec = (fA_prox.head_ref.slot < eng_conv.ctx.hot_act_cap)
+                          ? eng_conv.fetch_hot_act(fA_prox.head_ref.slot) : ActRecordV3S{};
+    bool prox_ok = (prox_rec.parent_b == KEY_NONE) && ((prox_rec.provenance & PROV_CONVERGENCE) == 0u);
 
-    bool conv_ok = (st2.convergences_created >= 1ULL) &&
+    // B2: Causal velocity contribution (fB has nonzero vel_cur -> d_head_snaps contributes -> parent_b == 61002!)
+    h_vec_copy(fB.vel_cur, zv_causal, S3_DIM);
+    eng_conv.upload_frontier(8, fA);
+    eng_conv.upload_frontier(9, fB);
+
+    eng_conv.step_wave(22ULL, 1u, true, false, 0ULL, 8u, nullptr);
+    eng_conv.sync();
+
+    FrontierV3S fA_after = eng_conv.fetch_frontier(8);
+    ActRecordV3S conv_rec = (fA_after.head_ref.slot < eng_conv.ctx.hot_act_cap)
+                          ? eng_conv.fetch_hot_act(fA_after.head_ref.slot) : ActRecordV3S{};
+    SemanticStatsV3S st2 = eng_conv.fetch_stats();
+
+    bool conv_ok = prox_ok &&
+                   (st2.convergences_created >= 1ULL) &&
                    ((conv_rec.provenance & PROV_CONVERGENCE) != 0u) &&
-                   (conv_rec.parent_a != KEY_NONE) &&
-                   (conv_rec.parent_b != KEY_NONE) &&
+                   (conv_rec.parent_a == 61001ULL) &&
+                   (conv_rec.parent_b == 61002ULL) &&
                    (conv_rec.parent_a != conv_rec.parent_b);
 
     tr.passed = weak_ok && conv_ok;
     char buf[256];
     std::snprintf(buf, sizeof(buf),
-                  "weak_spawned=%llu parent_steps=%u weak_steps=%u weak_dt=%.2f conv=%llu pa=%llu pb=%llu",
+                  "weak_spawned=%llu parent_steps=%u weak_steps=%u weak_dt=%.2f prox_pb=%llu conv=%llu pa=%llu pb=%llu",
                   (unsigned long long)st1.weak_branches_spawned, f0_end.steps_done, f_weak.steps_done,
-                  f_weak.cadence_dt, (unsigned long long)st2.convergences_created,
+                  f_weak.cadence_dt, (unsigned long long)prox_rec.parent_b,
+                  (unsigned long long)st2.convergences_created,
                   (unsigned long long)conv_rec.parent_a, (unsigned long long)conv_rec.parent_b);
     tr.detail = buf;
     return tr;
@@ -3480,9 +3971,28 @@ static GpuTestResult run_g07_grounding_and_silence() {
     h_vec_copy(wrong_pkt.z_vec, pp.z_hat_h1);
     eng.ingest_packets({wrong_pkt});
 
-    // Valid grounding within window
+    // Wrong horizon (target_horizon = 3 > 2 -> must reject!)
+    OrganPacketV3S wrong_h_pkt = wrong_pkt;
+    wrong_h_pkt.corr_id         = 0ULL;
+    wrong_h_pkt.target_pred_key = pp.pred_key;
+    wrong_h_pkt.target_horizon  = 3u;
+    eng.ingest_packets({wrong_h_pkt});
+
+    // Wrong prompt_profile_hash -> must reject!
+    OrganPacketV3S wrong_prof_pkt = wrong_pkt;
+    wrong_prof_pkt.corr_id             = 0ULL;
+    wrong_prof_pkt.target_pred_key     = pp.pred_key;
+    wrong_prof_pkt.target_horizon      = 1u;
+    wrong_prof_pkt.prompt_profile_hash = eng.h_geom_meta.prompt_profile_hash ^ 0x12345678u;
+    if (wrong_prof_pkt.prompt_profile_hash == 0u) wrong_prof_pkt.prompt_profile_hash = 1u;
+    eng.ingest_packets({wrong_prof_pkt});
+
+    // Valid grounding within window via exact (target_pred_key, target_horizon=1) + matching prompt_profile_hash
     OrganPacketV3S valid_pkt = wrong_pkt;
-    valid_pkt.corr_id = 777ULL;
+    valid_pkt.corr_id             = 777ULL;
+    valid_pkt.target_pred_key     = pp.pred_key;
+    valid_pkt.target_horizon      = 1u;
+    valid_pkt.prompt_profile_hash = eng.h_geom_meta.prompt_profile_hash;
     h_make_basis(valid_pkt.z_vec, 4, 1.0f);
     eng.ingest_packets({valid_pkt});
     eng.sync();
@@ -3501,15 +4011,32 @@ static GpuTestResult run_g07_grounding_and_silence() {
     eng.step_wave(10ULL, 1u, true, false, 778ULL, 0u, &pslot2);
     PendingPredV3S pp2 = eng.fetch_pending(pslot2);
     OrganPacketV3S late_pkt = valid_pkt;
-    late_pkt.corr_id  = 778ULL;
-    late_pkt.obs_time = pp2.expected_time + uint64_t(pp2.accept_window) + 10ULL;
+    late_pkt.target_pred_key = pp2.pred_key;
+    late_pkt.corr_id         = 778ULL;
+    late_pkt.obs_time        = pp2.expected_time + uint64_t(pp2.accept_window) + 10ULL;
     eng.ingest_packets({late_pkt});
+
+    // Ambiguous legacy corr_id: two PEND_COMMITTED entries sharing corr_id = 779 -> must reject!
+    uint32_t pslot3a = S3_INVALID_SLOT, pslot3b = S3_INVALID_SLOT;
+    eng.step_wave(15ULL, 1u, true, false, 779ULL, 0u, &pslot3a);
+    eng.step_wave(16ULL, 1u, true, false, 779ULL, 0u, &pslot3b);
+    PendingPredV3S pp3a = eng.fetch_pending(pslot3a);
+    OrganPacketV3S ambig_pkt{};
+    ambig_pkt.corr_id             = 779ULL;
+    ambig_pkt.target_pred_key     = KEY_NONE; // legacy corr_id lookup
+    ambig_pkt.target_horizon      = 1u;
+    ambig_pkt.prompt_profile_hash = eng.h_geom_meta.prompt_profile_hash;
+    ambig_pkt.geom_key            = eng.h_geom_meta.key;
+    ambig_pkt.direction           = 1u;
+    ambig_pkt.obs_time            = pp3a.expected_time;
+    h_vec_copy(ambig_pkt.z_vec, pp3a.z_hat_h1);
+    eng.ingest_packets({ambig_pkt});
     eng.sync();
 
     SemanticStatsV3S st = eng.fetch_stats();
     tr.passed = silence_ok && immut_obs &&
                 (st.outcomes_grounded == 1ULL) &&
-                (st.evid_rejected_wrong == 1ULL) &&
+                (st.evid_rejected_wrong == 4ULL) &&
                 (st.evid_rejected_dup == 1ULL) &&
                 (st.evid_rejected_expired == 1ULL);
 
@@ -3779,6 +4306,20 @@ static GpuTestResult run_g11_sc19v4s_and_malformed(const std::string& ckpt_path)
     SemanticStatsV3S st1 = eng1.fetch_stats();
     uint64_t wc1 = eng1.fetch_world_cursor();
 
+    // Populate distinctive non-zero fp16 fine-tail dims 32..255 on Node 0 and Frontier 0 before atomic save
+    float node0_fine[S3_FINE_DIM]{}, fr0_fine[S3_FINE_DIM]{};
+    for (uint32_t d = 0; d < S3_FINE_DIM; ++d) {
+        node0_fine[d] = (d < S3_DIM) ? nd0.z_proto[d] : (0.125f * std::sin(float(d) * 0.37f) + 0.05f);
+        fr0_fine[d]   = (d < S3_DIM) ? f0.z_head[d]   : (0.175f * std::cos(float(d) * 0.29f) - 0.04f);
+    }
+    eng1.upload_node_fine(0, node0_fine);
+    eng1.upload_frontier_fine(0, fr0_fine);
+    eng1.sync();
+
+    uint16_t n0_bits_before[S3_FINE_DIM]{}, f0_bits_before[S3_FINE_DIM]{};
+    CUDA_CHECK(cudaMemcpy(n0_bits_before, eng1.ctx.node_z_fine, S3_FINE_DIM * sizeof(uint16_t), cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaMemcpy(f0_bits_before, eng1.ctx.frontier_z_fine, S3_FINE_DIM * sizeof(uint16_t), cudaMemcpyDeviceToHost));
+
     bool saved = eng1.save_sc19v4s(ckpt_path);
 
     // Restore into fresh GPU engine
@@ -3787,12 +4328,32 @@ static GpuTestResult run_g11_sc19v4s_and_malformed(const std::string& ckpt_path)
     SemanticStatsV3S st2 = loaded ? eng2.fetch_stats() : SemanticStatsV3S{};
     uint64_t wc2 = loaded ? eng2.fetch_world_cursor() : 0ULL;
 
+    // Verify bit-exact fp16 fine-tail dims 32..255 preservation across atomic SC19V4S restore!
+    bool fine_tail_exact = loaded;
+    if (loaded) {
+        uint16_t n0_bits_after[S3_FINE_DIM]{}, f0_bits_after[S3_FINE_DIM]{};
+        CUDA_CHECK(cudaMemcpy(n0_bits_after, eng2.ctx.node_z_fine, S3_FINE_DIM * sizeof(uint16_t), cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(f0_bits_after, eng2.ctx.frontier_z_fine, S3_FINE_DIM * sizeof(uint16_t), cudaMemcpyDeviceToHost));
+        uint32_t nonzero_tail = 0u;
+        for (uint32_t d = 32u; d < S3_FINE_DIM; ++d) {
+            if (n0_bits_before[d] != n0_bits_after[d] || f0_bits_before[d] != f0_bits_after[d]) {
+                fine_tail_exact = false;
+                break;
+            }
+            if (n0_bits_after[d] != 0u && f0_bits_after[d] != 0u) ++nonzero_tail;
+        }
+        if (nonzero_tail < 200u) fine_tail_exact = false;
+    }
+
     // Ground the pending prediction on the restored GPU engine!
     OrganPacketV3S gpkt{};
-    gpkt.corr_id   = 1111ULL;
-    gpkt.geom_key  = eng2.h_geom_meta.key;
-    gpkt.direction = 1u;
-    gpkt.obs_time  = pp1.expected_time;
+    gpkt.corr_id             = 1111ULL;
+    gpkt.target_pred_key     = pp1.pred_key;
+    gpkt.target_horizon      = 1u;
+    gpkt.prompt_profile_hash = eng2.h_geom_meta.prompt_profile_hash;
+    gpkt.geom_key            = eng2.h_geom_meta.key;
+    gpkt.direction           = 1u;
+    gpkt.obs_time            = pp1.expected_time;
     h_vec_copy(gpkt.z_vec, pp1.z_hat_h1);
     eng2.ingest_packets({gpkt});
     eng2.sync();
@@ -3824,7 +4385,7 @@ static GpuTestResult run_g11_sc19v4s_and_malformed(const std::string& ckpt_path)
     }
     SemanticStatsV3S st2_final = eng2.fetch_stats();
 
-    tr.passed = saved && loaded &&
+    tr.passed = saved && loaded && fine_tail_exact &&
                 (wc1 == wc2) &&
                 (st1.predictions_committed == st2.predictions_committed) &&
                 (st2_after.outcomes_grounded == st2.outcomes_grounded + 1ULL) &&
@@ -3833,8 +4394,8 @@ static GpuTestResult run_g11_sc19v4s_and_malformed(const std::string& ckpt_path)
 
     char buf[256];
     std::snprintf(buf, sizeof(buf),
-                  "saved=%d loaded=%d wc=%llu grounded_post_restore=%llu rej(magic=%d trunc=%d crc=%d)",
-                  int(saved), int(loaded), (unsigned long long)wc2,
+                  "saved=%d loaded=%d fine_tail_exact=%d wc=%llu grounded_post_restore=%llu rej(magic=%d trunc=%d crc=%d)",
+                  int(saved), int(loaded), int(fine_tail_exact), (unsigned long long)wc2,
                   (unsigned long long)st2_after.outcomes_grounded,
                   int(rej_magic), int(rej_trunc), int(rej_corrupt));
     tr.detail = buf;
@@ -4170,16 +4731,392 @@ static int run_smoke(
 }
 
 // ============================================================================
+// Runtime Diagnostics (--mode diag): Occupancy, Attributes & 8K/1K vs 64K/8K
+// ============================================================================
+static int run_diag(
+    const EmbeddingGemma2Dataset* eg2,
+    const ClipEmbeddingDataset* clip,
+    const std::string& ds_source,
+    uint32_t quantum,
+    int device_id)
+{
+    cudaDeviceProp prop{};
+    CUDA_CHECK(cudaGetDeviceProperties(&prop, device_id));
+
+    cudaFuncAttributes attr_tile{};
+    CUDA_CHECK(cudaFuncGetAttributes(&attr_tile, k_v3s_tile_step));
+    int max_active_blocks_sm = 0;
+    CUDA_CHECK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(
+        &max_active_blocks_sm, k_v3s_tile_step, int(V3S_BLOCK_DIM), 0));
+
+    struct DiagProfile {
+        const char* label;
+        uint32_t    nodes;
+        uint32_t    frontiers;
+    };
+    const DiagProfile profiles[2] = {
+        {"8K/1K",  8192u,  1024u},
+        {"64K/8K", 65536u, 8192u}
+    };
+    const uint32_t waves = 24u;
+    const uint32_t q_steps = std::max(1u, quantum);
+
+    std::printf("{\n");
+    std::printf("  \"mode\": \"diag\",\n");
+    std::printf("  \"device_id\": %d,\n", device_id);
+    std::printf("  \"device_name\": \"%s\",\n", json_escape(prop.name).c_str());
+    std::printf("  \"dataset_source\": \"%s\",\n", json_escape(ds_source).c_str());
+    std::printf("  \"sm_count\": %d,\n", prop.multiProcessorCount);
+    std::printf("  \"kernel_attrs\": {\n");
+    std::printf("    \"block_dim\": %u,\n", V3S_BLOCK_DIM);
+    std::printf("    \"numRegs\": %d,\n", attr_tile.numRegs);
+    std::printf("    \"localSizeBytes\": %zu,\n", attr_tile.localSizeBytes);
+    std::printf("    \"sharedSizeBytes\": %zu,\n", attr_tile.sharedSizeBytes);
+    std::printf("    \"maxActiveBlocksPerMultiprocessor\": %d,\n", max_active_blocks_sm);
+    std::printf("    \"maxActiveThreadsPerSM\": %d\n", max_active_blocks_sm * int(V3S_BLOCK_DIM));
+    std::printf("  },\n");
+    std::printf("  \"profiles\": [\n");
+
+    for (int pi = 0; pi < 2; ++pi) {
+        const auto& prof = profiles[pi];
+        uint32_t hot_cap  = std::max(4096u, prof.frontiers * 16u);
+        uint32_t cold_cap = std::max(1024u, prof.frontiers * 4u);
+
+        ContinuumV3SCudaEngine eng;
+        eng.init(prof.nodes, prof.frontiers, hot_cap, cold_cap, 20261216ULL + uint64_t(pi), eg2, clip);
+
+        std::vector<NodeV3S> init_nodes(prof.nodes);
+        CUDA_CHECK(cudaMemcpy(init_nodes.data(), eng.ctx.nodes, prof.nodes * sizeof(NodeV3S), cudaMemcpyDeviceToHost));
+        uint32_t init_mature = (prof.nodes > 16u) ? (prof.nodes * 4u) / 5u : (prof.nodes - 4u);
+        uint32_t seed_f      = std::max(4u, prof.frontiers / 2u);
+        std::vector<FrontierV3S> h_frontiers(prof.frontiers, FrontierV3S{});
+
+        uint64_t rng = 0xD1A60001ULL + uint64_t(pi);
+        auto next_f = [&]() -> float {
+            rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
+            return float(int32_t(rng >> 33)) / float(1u << 30) - 1.0f;
+        };
+
+        for (uint32_t i = 0; i < seed_f; ++i) {
+            uint32_t nslot = (i * 97u) % init_mature;
+            float vel[S3_DIM];
+            for (uint32_t d = 0; d < S3_DIM; ++d) vel[d] = 0.12f * next_f();
+            h_frontiers[i] = make_host_frontier(
+                0x200000ULL + uint64_t(i + 1u), nslot, init_nodes[nslot],
+                init_nodes[nslot].z_proto, vel, init_nodes[nslot].z_proto,
+                eng.h_geom_meta.key, 0ULL);
+            h_frontiers[i].prog_id = i % 4u;
+        }
+        CUDA_CHECK(cudaMemcpy(eng.ctx.frontiers, h_frontiers.data(), prof.frontiers * sizeof(FrontierV3S), cudaMemcpyHostToDevice));
+        eng.reset_diag_counters();
+        eng.sync();
+
+        cudaEvent_t ev_start = nullptr, ev_stop = nullptr;
+        CUDA_CHECK(cudaEventCreate(&ev_start));
+        CUDA_CHECK(cudaEventCreate(&ev_stop));
+
+        auto t0 = std::chrono::steady_clock::now();
+        CUDA_CHECK(cudaEventRecord(ev_start));
+
+        uint64_t sim_time = 1ULL;
+        for (uint32_t w = 0; w < waves; ++w) {
+            eng.step_wave(sim_time, q_steps, false, false, 0ULL, 0xFFFFFFFFu, nullptr);
+            sim_time += uint64_t(q_steps);
+        }
+
+        CUDA_CHECK(cudaEventRecord(ev_stop));
+        CUDA_CHECK(cudaEventSynchronize(ev_stop));
+        double wall_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        float gpu_ms = 0.0f;
+        CUDA_CHECK(cudaEventElapsedTime(&gpu_ms, ev_start, ev_stop));
+        CUDA_CHECK(cudaEventDestroy(ev_start));
+        CUDA_CHECK(cudaEventDestroy(ev_stop));
+
+        uint64_t eligible_unique = 0ULL, processed_unique = 0ULL, deferred_ready = 0ULL;
+        eng.fetch_diag_counters(eligible_unique, processed_unique, deferred_ready);
+        SemanticStatsV3S st = eng.fetch_stats();
+
+        // Inspect frontier statuses & per-tile ready histogram
+        std::vector<FrontierV3S> final_f(prof.frontiers);
+        CUDA_CHECK(cudaMemcpy(final_f.data(), eng.ctx.frontiers, prof.frontiers * sizeof(FrontierV3S), cudaMemcpyDeviceToHost));
+        uint32_t cnt_active = 0u, cnt_weak = 0u, cnt_retro = 0u, cnt_quiescent = 0u, cnt_expired = 0u;
+        std::vector<uint32_t> tile_ready(eng.ctx.num_tiles, 0u);
+        for (const auto& f : final_f) {
+            if (f.status == FRONTIER_ACTIVE)         { ++cnt_active; tile_ready[f.tile_id % eng.ctx.num_tiles]++; }
+            else if (f.status == FRONTIER_WEAK)      { ++cnt_weak;   tile_ready[f.tile_id % eng.ctx.num_tiles]++; }
+            else if (f.status == FRONTIER_RETRO)     { ++cnt_retro;  tile_ready[f.tile_id % eng.ctx.num_tiles]++; }
+            else if (f.status == FRONTIER_QUIESCENT) { ++cnt_quiescent; }
+            else if (f.status == FRONTIER_EXPIRED)   { ++cnt_expired; }
+        }
+        std::sort(tile_ready.begin(), tile_ready.end());
+        uint32_t nt = eng.ctx.num_tiles;
+        uint32_t t_min = nt ? tile_ready[0] : 0u;
+        uint32_t t_p50 = nt ? tile_ready[nt / 2] : 0u;
+        uint32_t t_p95 = nt ? tile_ready[std::min(nt - 1u, (nt * 95u) / 100u)] : 0u;
+        uint32_t t_max = nt ? tile_ready[nt - 1u] : 0u;
+        uint32_t nonempty_tiles = 0u;
+        uint64_t sum_ready = 0ULL;
+        for (uint32_t c : tile_ready) {
+            if (c > 0u) ++nonempty_tiles;
+            sum_ready += c;
+        }
+        double t_mean = nt ? double(sum_ready) / double(nt) : 0.0;
+        double tr_per_sec_gpu = (gpu_ms > 1e-3f) ? (double(st.useful_transitions) / (double(gpu_ms) * 1e-3)) : 0.0;
+
+        std::printf("    {\n");
+        std::printf("      \"label\": \"%s\",\n", prof.label);
+        std::printf("      \"num_nodes\": %u,\n", prof.nodes);
+        std::printf("      \"num_tiles\": %u,\n", nt);
+        std::printf("      \"num_frontiers\": %u,\n", prof.frontiers);
+        std::printf("      \"waves\": %u,\n", waves);
+        std::printf("      \"quantum\": %u,\n", q_steps);
+        std::printf("      \"gpu_device_ms\": %.3f,\n", double(gpu_ms));
+        std::printf("      \"wall_ms\": %.3f,\n", wall_ms);
+        std::printf("      \"transitions_per_sec_gpu\": %.1f,\n", tr_per_sec_gpu);
+        std::printf("      \"eligible_unique\": %llu,\n", (unsigned long long)eligible_unique);
+        std::printf("      \"processed_unique\": %llu,\n", (unsigned long long)processed_unique);
+        std::printf("      \"completed_useful\": %llu,\n", (unsigned long long)st.useful_transitions);
+        std::printf("      \"deferred_ready\": %llu,\n", (unsigned long long)deferred_ready);
+        std::printf("      \"frontier_counts\": {\"active\": %u, \"weak\": %u, \"retro\": %u, \"quiescent\": %u, \"expired\": %u},\n",
+                    cnt_active, cnt_weak, cnt_retro, cnt_quiescent, cnt_expired);
+        std::printf("      \"per_tile_ready_hist\": {\"min\": %u, \"p50\": %u, \"p95\": %u, \"max\": %u, \"mean\": %.2f, \"nonempty_tiles\": %u}\n",
+                    t_min, t_p50, t_p95, t_max, t_mean, nonempty_tiles);
+        std::printf("    }%s\n", (pi == 0) ? "," : "");
+    }
+
+    std::printf("  ]\n");
+    std::printf("}\n");
+    return 0;
+}
+
+// ============================================================================
+// Minimal Reusable Headless Resident Runner (--mode live)
+// ============================================================================
+static int run_live(
+    const EmbeddingGemma2Dataset* eg2,
+    const ClipEmbeddingDataset* clip,
+    uint32_t num_nodes,
+    uint32_t num_frontiers,
+    uint32_t quantum,
+    double duration_sec,
+    double ckpt_interval_sec,
+    double obs_interval_sec,
+    const std::string& ckpt_in,
+    const std::string& ckpt_out)
+{
+    ContinuumV3SCudaEngine eng;
+    uint64_t sim_time = 1ULL;
+    bool resumed = false;
+
+    if (!ckpt_in.empty()) {
+        if (!eng.load_sc19v4s(ckpt_in)) {
+            std::fprintf(stderr, "Failed to load --ckpt-in '%s'\n", ckpt_in.c_str());
+            return 1;
+        }
+        sim_time = eng.fetch_world_cursor() + 1ULL;
+        resumed = true;
+    } else {
+        uint32_t hot_cap  = std::max(4096u, num_frontiers * 32u);
+        uint32_t cold_cap = std::max(1024u, num_frontiers * 8u);
+        eng.init(num_nodes, num_frontiers, hot_cap, cold_cap, 20261216ULL, eg2, clip);
+
+        std::vector<NodeV3S> init_nodes(eng.ctx.num_nodes);
+        CUDA_CHECK(cudaMemcpy(init_nodes.data(), eng.ctx.nodes, eng.ctx.num_nodes * sizeof(NodeV3S), cudaMemcpyDeviceToHost));
+        uint32_t init_mature = (eng.ctx.num_nodes > 16u) ? (eng.ctx.num_nodes * 4u) / 5u : (eng.ctx.num_nodes - 4u);
+        uint32_t seed_f      = std::max(4u, eng.ctx.num_frontiers / 2u);
+        std::vector<FrontierV3S> h_frontiers(eng.ctx.num_frontiers, FrontierV3S{});
+
+        uint64_t rng = 0x501911AEULL;
+        auto next_f = [&]() -> float {
+            rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
+            return float(int32_t(rng >> 33)) / float(1u << 30) - 1.0f;
+        };
+
+        for (uint32_t i = 0; i < seed_f; ++i) {
+            uint32_t nslot = (i * 97u) % init_mature;
+            float vel[S3_DIM];
+            for (uint32_t d = 0; d < S3_DIM; ++d) vel[d] = 0.12f * next_f();
+            h_frontiers[i] = make_host_frontier(
+                0x300000ULL + uint64_t(i + 1u), nslot, init_nodes[nslot],
+                init_nodes[nslot].z_proto, vel, init_nodes[nslot].z_proto,
+                eng.h_geom_meta.key, 0ULL);
+            h_frontiers[i].prog_id = i % 4u;
+        }
+        CUDA_CHECK(cudaMemcpy(eng.ctx.frontiers, h_frontiers.data(), eng.ctx.num_frontiers * sizeof(FrontierV3S), cudaMemcpyHostToDevice));
+
+        std::vector<__half> h_n_fine(size_t(eng.ctx.num_nodes) * S3_FINE_DIM);
+        std::vector<__half> h_f_fine(size_t(eng.ctx.num_frontiers) * S3_FINE_DIM, __float2half(0.0f));
+        CUDA_CHECK(cudaMemcpy(h_n_fine.data(), eng.ctx.node_z_fine, h_n_fine.size() * sizeof(__half), cudaMemcpyDeviceToHost));
+        for (uint32_t i = 0; i < seed_f; ++i) {
+            uint32_t nslot = h_frontiers[i].cur_node_slot;
+            std::memcpy(&h_f_fine[size_t(i) * S3_FINE_DIM], &h_n_fine[size_t(nslot) * S3_FINE_DIM], S3_FINE_DIM * sizeof(__half));
+        }
+        CUDA_CHECK(cudaMemcpy(eng.ctx.frontier_z_fine, h_f_fine.data(), h_f_fine.size() * sizeof(__half), cudaMemcpyHostToDevice));
+        eng.sync();
+    }
+
+    // Prepare independent external sensory stimulus bank (NEVER derived from z_hat_h1!)
+    std::vector<float> ext_vecs;
+    uint32_t ext_n = 0u;
+    if (eg2 && eg2->n > 0u) {
+        ext_n = eg2->n;
+        ext_vecs = eg2->coarse_32;
+    } else if (clip && clip->n > 0u) {
+        ext_n = clip->n;
+        ext_vecs = clip->proj_vecs;
+    } else {
+        ext_n = 64u;
+        ext_vecs.resize(size_t(ext_n) * S3_DIM, 0.0f);
+        uint64_t srng = 0xE87E8701ULL;
+        for (uint32_t i = 0; i < ext_n; ++i) {
+            float* v = &ext_vecs[size_t(i) * S3_DIM];
+            for (uint32_t d = 0; d < S3_DIM; ++d) {
+                srng = srng * 6364136223846793005ULL + 1442695040888963407ULL;
+                v[d] = float(int32_t(srng >> 33)) / float(1u << 30) - 1.0f;
+            }
+            h_vec_normalize(v, S3_DIM);
+        }
+    }
+
+    const uint32_t q_steps = std::max(1u, quantum);
+    double safe_obs_iv  = (obs_interval_sec > 0.05) ? obs_interval_sec : 1.0;
+    double safe_ckpt_iv = (ckpt_interval_sec > 0.5) ? ckpt_interval_sec : 30.0;
+
+    auto t_start    = std::chrono::steady_clock::now();
+    double next_obs = safe_obs_iv;
+    double next_ck  = safe_ckpt_iv;
+    uint64_t wave_i = 0ULL;
+    uint64_t ext_cursor = resumed ? (sim_time % ext_n) : 0ULL;
+
+    std::vector<FrontierV3S>    h_f_buf(eng.ctx.num_frontiers);
+    std::vector<PendingPredV3S> h_p_buf(S3_MAX_PENDING);
+
+    auto emit_summary = [&](double wall_sec) {
+        eng.sync();
+        SemanticStatsV3S st  = eng.fetch_stats();
+        uint64_t deferred    = eng.fetch_deferred_ready();
+        uint64_t fine_hits   = eng.fetch_fine_refine_hits();
+        CUDA_CHECK(cudaMemcpy(h_f_buf.data(), eng.ctx.frontiers, h_f_buf.size() * sizeof(FrontierV3S), cudaMemcpyDeviceToHost));
+        uint32_t c_active = 0u, c_weak = 0u, c_quiescent = 0u;
+        for (const auto& f : h_f_buf) {
+            if (f.status == FRONTIER_ACTIVE || f.status == FRONTIER_RETRO) ++c_active;
+            else if (f.status == FRONTIER_WEAK)      ++c_weak;
+            else if (f.status == FRONTIER_QUIESCENT) ++c_quiescent;
+        }
+        std::printf(
+            "{\"wall_sec\":%.3f,\"active\":%u,\"weak\":%u,\"quiescent\":%u,"
+            "\"useful_transitions\":%llu,\"endogenous_acts\":%llu,\"pred_attempts\":%llu,"
+            "\"grounded_independent\":%llu,\"deferred_ready\":%llu,\"fine_refine_hits\":%llu}\n",
+            wall_sec, c_active, c_weak, c_quiescent,
+            (unsigned long long)st.useful_transitions,
+            (unsigned long long)st.published_activations,
+            (unsigned long long)st.predictions_committed,
+            (unsigned long long)st.outcomes_grounded,
+            (unsigned long long)deferred,
+            (unsigned long long)fine_hits);
+        std::fflush(stdout);
+    };
+
+    while (true) {
+        double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
+        if (elapsed >= duration_sec) break;
+
+        // Run bounded native quantum (NO forced energy top-up; expire overdue pending predictions)
+        eng.expire_pending_gpu(sim_time);
+        if ((wave_i % 4ULL) == 3ULL) {
+            eng.step_silence(sim_time, q_steps);
+        } else {
+            eng.step_wave(sim_time, q_steps, false, false, 0ULL, 0xFFFFFFFFu, nullptr);
+        }
+        sim_time += uint64_t(q_steps);
+        ++wave_i;
+
+        if ((wave_i % 4ULL) == 0ULL) {
+            eng.sync();
+        }
+
+        elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
+        if (elapsed >= next_obs) {
+            // Ingest independent external sensory packets + independent external grounding (NEVER from z_hat_h1!)
+            std::vector<OrganPacketV3S> pkts;
+            pkts.reserve(6);
+            for (uint32_t s = 0; s < 4u; ++s) {
+                uint32_t idx = static_cast<uint32_t>((ext_cursor++) % ext_n);
+                OrganPacketV3S sp{};
+                sp.geom_key            = eng.h_geom_meta.key;
+                sp.organ_space_key     = eng.h_geom_meta.key;
+                sp.prompt_profile_hash = eng.h_geom_meta.prompt_profile_hash;
+                sp.direction           = 0u; // SENSORY_IN
+                sp.obs_time            = sim_time;
+                h_vec_copy(sp.z_vec, &ext_vecs[size_t(idx) * S3_DIM], S3_DIM);
+                uint32_t idx_prev = (idx + ext_n - 1u) % ext_n;
+                for (uint32_t d = 0; d < S3_DIM; ++d) {
+                    sp.vel_obs[d] = 0.25f * (ext_vecs[size_t(idx) * S3_DIM + d] - ext_vecs[size_t(idx_prev) * S3_DIM + d]);
+                }
+                pkts.push_back(sp);
+            }
+
+            // Ground at most 1 eligible committed pending prediction with an independent external stimulus
+            CUDA_CHECK(cudaMemcpy(h_p_buf.data(), eng.ctx.pending_preds, h_p_buf.size() * sizeof(PendingPredV3S), cudaMemcpyDeviceToHost));
+            for (uint32_t i = 0; i < S3_MAX_PENDING; ++i) {
+                const PendingPredV3S& pp = h_p_buf[i];
+                if (pp.lifecycle == PEND_COMMITTED && pp.pred_key != KEY_NONE) {
+                    int64_t dt = static_cast<int64_t>(sim_time) - static_cast<int64_t>(pp.expected_time);
+                    if (std::llabs(dt) <= static_cast<int64_t>(pp.accept_window)) {
+                        uint32_t idx = static_cast<uint32_t>((ext_cursor++) % ext_n);
+                        OrganPacketV3S gp{};
+                        gp.target_pred_key     = pp.pred_key;
+                        gp.target_horizon      = 1u;
+                        gp.prompt_profile_hash = eng.h_geom_meta.prompt_profile_hash;
+                        gp.geom_key            = eng.h_geom_meta.key;
+                        gp.organ_space_key     = eng.h_geom_meta.key;
+                        gp.direction           = 1u; // GROUNDING_IN (independent external vector!)
+                        gp.obs_time            = sim_time;
+                        h_vec_copy(gp.z_vec, &ext_vecs[size_t(idx) * S3_DIM], S3_DIM);
+                        pkts.push_back(gp);
+                        break;
+                    }
+                }
+            }
+            eng.ingest_packets(pkts);
+            emit_summary(elapsed);
+            while (next_obs <= elapsed) next_obs += safe_obs_iv;
+        }
+
+        if (!ckpt_out.empty() && elapsed >= next_ck) {
+            (void)eng.save_sc19v4s(ckpt_out);
+            while (next_ck <= elapsed) next_ck += safe_ckpt_iv;
+        }
+    }
+
+    double final_wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
+    emit_summary(final_wall);
+
+    bool ckpt_ok = true;
+    if (!ckpt_out.empty()) {
+        ckpt_ok = eng.save_sc19v4s(ckpt_out);
+    }
+    SemanticStatsV3S st_final = eng.fetch_stats();
+    return (st_final.finite_ok == 1u && ckpt_ok) ? 0 : 1;
+}
+
+// ============================================================================
 // Main CLI Entrypoint
 // ============================================================================
 int main(int argc, char** argv) {
-    std::string mode      = "accept";
-    int         device_id = 0;
-    std::string eg2_bin   = "~/.cache/synaptic-continuum/so19_embeddinggemma2/eg2_fixture.bin";
-    uint32_t    nodes     = 8192u;
-    uint32_t    frontiers = 1024u;
-    double      smoke_sec = 15.0;
-    std::string ckpt_path = "/tmp/so19_v3s_cuda.sc19v4s";
+    std::string mode              = "accept";
+    int         device_id         = 0;
+    std::string eg2_bin           = "~/.cache/synaptic-continuum/so19_embeddinggemma2/eg2_fixture.bin";
+    uint32_t    nodes             = 8192u;
+    uint32_t    frontiers         = 1024u;
+    uint32_t    quantum           = 4u;
+    double      smoke_sec         = 15.0;
+    double      duration_sec      = 60.0;
+    double      ckpt_interval_sec = 30.0;
+    double      obs_interval_sec  = 2.0;
+    std::string ckpt_path         = "/tmp/so19_v3s_cuda.sc19v4s";
+    std::string ckpt_in           = "";
+    std::string ckpt_out          = "";
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -4200,13 +5137,27 @@ int main(int argc, char** argv) {
             nodes = static_cast<uint32_t>(std::strtoul(need_val("--nodes"), nullptr, 10));
         } else if (arg == "--frontiers") {
             frontiers = static_cast<uint32_t>(std::strtoul(need_val("--frontiers"), nullptr, 10));
+        } else if (arg == "--quantum") {
+            quantum = static_cast<uint32_t>(std::strtoul(need_val("--quantum"), nullptr, 10));
         } else if (arg == "--smoke-sec") {
             smoke_sec = std::atof(need_val("--smoke-sec"));
+        } else if (arg == "--duration-sec") {
+            duration_sec = std::atof(need_val("--duration-sec"));
+        } else if (arg == "--ckpt-interval-sec") {
+            ckpt_interval_sec = std::atof(need_val("--ckpt-interval-sec"));
+        } else if (arg == "--obs-interval-sec") {
+            obs_interval_sec = std::atof(need_val("--obs-interval-sec"));
         } else if (arg == "--ckpt") {
             ckpt_path = need_val("--ckpt");
+        } else if (arg == "--ckpt-in") {
+            ckpt_in = need_val("--ckpt-in");
+        } else if (arg == "--ckpt-out") {
+            ckpt_out = need_val("--ckpt-out");
         } else if (arg == "--help" || arg == "-h") {
-            std::printf("Usage: %s [--mode accept|smoke] [--device D] [--eg2-bin PATH] "
-                        "[--nodes N] [--frontiers F] [--smoke-sec S] [--ckpt PATH]\n", argv[0]);
+            std::printf("Usage: %s [--mode accept|smoke|live|diag] [--device D] [--eg2-bin PATH] "
+                        "[--nodes N] [--frontiers F] [--quantum Q] [--smoke-sec S] [--duration-sec S] "
+                        "[--ckpt PATH] [--ckpt-in PATH] [--ckpt-out PATH] "
+                        "[--ckpt-interval-sec C] [--obs-interval-sec O]\n", argv[0]);
             return 0;
         }
     }
@@ -4243,8 +5194,13 @@ int main(int argc, char** argv) {
         return run_accept_suite(eg2_ptr, clip_ptr, ds_source, ckpt_path, device_id);
     } else if (mode == "smoke") {
         return run_smoke(eg2_ptr, clip_ptr, ds_source, nodes, frontiers, smoke_sec, ckpt_path, device_id);
+    } else if (mode == "diag") {
+        return run_diag(eg2_ptr, clip_ptr, ds_source, quantum, device_id);
+    } else if (mode == "live") {
+        return run_live(eg2_ptr, clip_ptr, nodes, frontiers, quantum, duration_sec,
+                        ckpt_interval_sec, obs_interval_sec, ckpt_in, ckpt_out);
     } else {
-        std::fprintf(stderr, "Unknown --mode '%s' (expected 'accept' or 'smoke')\n", mode.c_str());
+        std::fprintf(stderr, "Unknown --mode '%s' (expected 'accept', 'smoke', 'live', or 'diag')\n", mode.c_str());
         return 2;
     }
 }

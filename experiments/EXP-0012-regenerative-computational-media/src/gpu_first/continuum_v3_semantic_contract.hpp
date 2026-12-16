@@ -34,6 +34,10 @@
 #include <string>
 #include <fstream>
 #include <algorithm>
+#include <cstdio>
+#include <fcntl.h>
+#include <unistd.h>
+#include <libgen.h>
 
 namespace so19::v3s {
 
@@ -136,18 +140,28 @@ struct LineageNamespace {
 };
 
 inline uint64_t alloc_logical_key(LineageNamespace& ns, uint64_t& seq_field) {
-    // Reserve 0; handle 48-bit local sequence wrap cleanly by bumping epoch
+    // Strictly monotonic 48-bit local sequence under fixed 16-bit lineage_id.
+    // Never XOR-wrap into an existing key; refuse (KEY_NONE) at boundary so caller
+    // can renew a distinct namespace at a coherent cut.
     uint64_t local = seq_field & 0x0000FFFFFFFFFFFFULL;
-    if (local == 0ULL || local == 0x0000FFFFFFFFFFFFULL) {
-        ns.epoch += 1u;
-        local = 1ULL;
-    } else {
-        local += 1ULL;
+    if (local >= 0x0000FFFFFFFFFFFEULL) {
+        return KEY_NONE; // explicit exhaustion -> defer/renew namespace at coherent cut
     }
+    local += 1ULL;
     seq_field = local;
-    uint64_t hi = ((ns.lineage_id ^ uint64_t(ns.epoch)) & 0xFFFFULL);
+    uint64_t hi = (ns.lineage_id & 0xFFFFULL);
     if (hi == 0ULL) hi = 1ULL;
     return (hi << 48) | local;
+}
+
+inline uint32_t fnv1a32_str(const char* s) {
+    uint32_t h = 2166136261u;
+    if (!s) return h;
+    for (size_t i = 0; s[i] != '\0'; ++i) {
+        h ^= uint32_t(uint8_t(s[i]));
+        h *= 16777619u;
+    }
+    return h;
 }
 
 inline LineageNamespace fork_lineage(const LineageNamespace& parent, uint64_t new_lineage_id) {
@@ -172,6 +186,8 @@ struct GeometrySpaceMeta {
     char        source_sha256[72];
     char        prompt_profile[64]; // explicit task-prompt config (never mix query/doc silently)
     char        normalization[32];  // e.g. "L2_unit_sphere"
+    uint32_t    prompt_profile_hash;// FNV-1a32 of prompt_profile; enforced at ingress & restore
+    uint32_t    _pad_gm;
     float       lsh_planes[6][S3_DIM]; // 6 hyperplanes for 64 semantic LSH buckets
 };
 
@@ -398,9 +414,49 @@ struct alignas(16) ColdSummaryV3S {
 // ============================================================================
 // Protected Pending Predictions & Evidence (Independent of Hot Ring Pressure)
 // ============================================================================
+// Single atomic lifecycle state for PendingPredV3S (mutually exclusive claim/expiry)
+enum PendingLifecycle : uint32_t {
+    PEND_FREE      = 0u,
+    PEND_WRITING   = 1u,
+    PEND_COMMITTED = 2u,
+    PEND_CLAIMED   = 3u,
+    PEND_GROUNDED  = 4u,
+    PEND_EXPIRED   = 5u
+};
+
+// Previous-wave immutable head snapshot for causal DAG convergence (never read mutable live frontiers!)
+struct alignas(16) HeadSnapshotV3S {
+    ActKey      act_key;
+    TrajKey     traj_key;
+    NodeKey     node_key;
+    GeometryKey geom_key;
+    uint64_t    local_time;
+    uint32_t    valid;
+    uint32_t    sem_bucket;
+    float       z_head[S3_DIM];
+    float       vel_out[S3_DIM];
+    float       ctx_carry[S3_DIM];
+};
+
+// Device-resident exact retained activation directory entry (replaces 512-slot linear scans!)
+enum RetainedTier : uint8_t {
+    TIER_EMPTY     = 0u,
+    TIER_HOT       = 1u,
+    TIER_PROTECTED = 2u,
+    TIER_COLD      = 3u
+};
+
+struct alignas(16) RetainedDirEntry {
+    ActKey   key;      // full 64-bit logical ActKey (0 = empty)
+    uint32_t slot;
+    uint32_t gen;
+    uint32_t tier;     // RetainedTier
+    uint32_t _pad;
+};
+
 struct alignas(16) PendingPredV3S {
     PredKey     pred_key;
-    uint64_t    corr_id;          // external correlation token (0 if endogenous)
+    uint64_t    corr_id;          // optional transport metadata
     ActKey      source_act_key;
     TrajKey     traj_key;
     NodeKey     resolved_node_key;// 0 if UNMATCHED (prediction exists independently of node!)
@@ -408,10 +464,12 @@ struct alignas(16) PendingPredV3S {
     uint64_t    commit_time;
     uint64_t    expected_time;
     uint32_t    accept_window;
-    uint32_t    horizon_steps;
-    uint32_t    committed;        // 1 once committed BEFORE outcome
-    uint32_t    grounded;         // 1 once grounded by valid observation (one-shot!)
-    uint32_t    expired;          // 1 once past window
+    uint32_t    horizon_steps;    // 1 = h1, 2 = h2
+    uint32_t    lifecycle;        // PendingLifecycle (single atomic state machine!)
+    uint32_t    committed;        // mirrored for backwards readability
+    uint32_t    grounded;         // mirrored for backwards readability
+    uint32_t    expired;          // mirrored for backwards readability
+    uint32_t    prompt_profile_hash;
     float       uncertainty;
     float       env_likelihood;   // environmental belief probability != frontier priority
     float       pred_err_l2;      // populated upon grounding
@@ -476,7 +534,10 @@ struct alignas(16) RegionParamsS3 {
 // Future associative organs (e.g., Qwen) live in their own organ_space_key and are NEVER
 // directly compared with native EmbeddingGemma-2 vectors without a learned alignment bridge.
 struct alignas(16) OrganPacketV3S {
-    uint64_t    corr_id;
+    uint64_t    corr_id;            // optional transport correlation metadata
+    PredKey     target_pred_key;    // exact prediction identity for grounding (0 = legacy corr_id lookup)
+    uint32_t    target_horizon;     // explicit horizon (1 = h1, 2 = h2; 0 = default h1)
+    uint32_t    prompt_profile_hash;// must match GeometrySpaceMeta::prompt_profile_hash (0 = legacy adapter)
     ActKey      origin_act_key;
     TrajKey     origin_traj_key;
     GeometryKey geom_key;           // native medium geometry space
@@ -688,6 +749,7 @@ inline bool load_cached_clip_dataset(const std::string& bin_path, ClipEmbeddingD
     std::snprintf(out.meta.source_sha256, sizeof(out.meta.source_sha256), "1e7ced588bd127045e27c059e89a108608fa8f3b4322af96cdf0ef002bcc2abc");
     std::snprintf(out.meta.prompt_profile, sizeof(out.meta.prompt_profile), "CLIP_image_ZCA_whitened");
     std::snprintf(out.meta.normalization, sizeof(out.meta.normalization), "L2_unit_sphere");
+    out.meta.prompt_profile_hash = fnv1a32_str(out.meta.prompt_profile);
     for (uint32_t k = 0; k < 6u; ++k) {
         float n2 = 0.0f;
         for (uint32_t c = 0; c < S3_DIM; ++c) {
@@ -808,6 +870,7 @@ inline bool load_embeddinggemma2_dataset(const std::string& bin_path, EmbeddingG
     std::snprintf(out.meta.source_sha256, sizeof(out.meta.source_sha256), "24d2236be09ac3cb_eg2_8bit_sts");
     std::snprintf(out.meta.prompt_profile, sizeof(out.meta.prompt_profile), "STS: task: sentence similarity | query: ");
     std::snprintf(out.meta.normalization, sizeof(out.meta.normalization), "L2_unit_sphere");
+    out.meta.prompt_profile_hash = fnv1a32_str(out.meta.prompt_profile);
 
     uint64_t rng = 0xE62E6201ULL;
     auto next_f = [&]() -> float {
@@ -828,10 +891,22 @@ inline bool load_embeddinggemma2_dataset(const std::string& bin_path, EmbeddingG
 }
 
 // ============================================================================
-// Coherent-Cut SC19V4S Checkpoint Format (Full Integrity + Malformed Reject)
+// Coherent-Cut SC19V4S Checkpoint Format (v5 with FineStateSection + Atomic POSIX)
 // ============================================================================
 static constexpr uint32_t SC19V4S_MAGIC   = 0x53345639u; // "9V4S"
-static constexpr uint32_t SC19V4S_VERSION = 4u;
+static constexpr uint32_t SC19V4S_VERSION = 5u;          // v5 adds FineStateSection
+
+static constexpr uint32_t FINE_FLAG_NODE     = 1u << 0;
+static constexpr uint32_t FINE_FLAG_FRONTIER = 1u << 1;
+static constexpr uint32_t FINE_FLAG_ANCHORS  = 1u << 2;
+
+struct FineStateSection {
+    uint32_t fine_dim;       // 0 = explicitly coarse-only, 256 = fine fp16
+    uint32_t flags;          // FINE_FLAG_*
+    uint64_t node_bytes;     // raw fp16 node fine slab bytes
+    uint64_t frontier_bytes; // raw fp16 frontier fine slab bytes
+    uint64_t anchor_bytes;   // retained SourceAnchorV3S bytes
+};
 
 struct Sc19V4SHeader {
     uint32_t         magic;
@@ -849,6 +924,7 @@ struct Sc19V4SHeader {
     uint64_t         world_cursor;
     LineageNamespace ns;
     GeometrySpaceMeta geom_meta;
+    FineStateSection fine_sec; // explicit fine geometry & anchor provenance
     uint64_t         payload_bytes;
     uint64_t         payload_fnv1a64;
 };
@@ -861,6 +937,45 @@ inline uint64_t fnv1a64_s3(const void* data, size_t len, uint64_t seed = 1469598
         h *= 1099511628211ULL;
     }
     return h;
+}
+
+// Atomic POSIX publication: write to same-directory temp file -> fsync(fd) -> rename -> fsync(dir)
+inline bool write_atomic_sc19v4s(const std::string& final_path,
+                                 const Sc19V4SHeader& hdr,
+                                 const uint8_t* payload,
+                                 size_t payload_len) {
+    std::string tmp_path = final_path + ".tmp." + std::to_string(uint64_t(::getpid()));
+    int fd = ::open(tmp_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return false;
+    auto write_all = [&](const void* buf, size_t len) -> bool {
+        const uint8_t* p = static_cast<const uint8_t*>(buf);
+        size_t off = 0;
+        while (off < len) {
+            ssize_t n = ::write(fd, p + off, len - off);
+            if (n <= 0) return false;
+            off += size_t(n);
+        }
+        return true;
+    };
+    bool ok = write_all(&hdr, sizeof(hdr)) && (payload_len == 0 || write_all(payload, payload_len));
+    if (ok && ::fsync(fd) != 0) ok = false;
+    if (::close(fd) != 0) ok = false;
+    if (!ok) {
+        ::unlink(tmp_path.c_str());
+        return false;
+    }
+    if (::rename(tmp_path.c_str(), final_path.c_str()) != 0) {
+        ::unlink(tmp_path.c_str());
+        return false;
+    }
+    // Best-effort parent directory fsync
+    std::string dir_copy = final_path;
+    char* dname = ::dirname(dir_copy.data());
+    if (dname) {
+        int dfd = ::open(dname, O_RDONLY);
+        if (dfd >= 0) { ::fsync(dfd); ::close(dfd); }
+    }
+    return true;
 }
 
 } // namespace so19::v3s

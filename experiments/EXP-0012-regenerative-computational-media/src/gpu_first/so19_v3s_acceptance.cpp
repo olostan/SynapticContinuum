@@ -87,15 +87,14 @@ static TestResult run_t02_logical_keys() {
     uint64_t k0 = alloc_logical_key(parent, parent.next_act_seq);
     bool nonzero_ok = (k0 != KEY_NONE);
 
-    // Near-wrap boundary test
-    parent.next_act_seq = 0x0000FFFFFFFFFFFEULL;
-    uint32_t epoch_before = parent.epoch;
-    uint64_t k_before = alloc_logical_key(parent, parent.next_act_seq); // local = 0xFFFFFFFFFFFF
-    uint64_t k_wrap   = alloc_logical_key(parent, parent.next_act_seq); // wraps -> epoch++ & local = 1
-    uint64_t k_after  = alloc_logical_key(parent, parent.next_act_seq); // local = 2
-    bool wrap_ok = (parent.epoch == epoch_before + 1u) &&
-                   (k_before != KEY_NONE && k_wrap != KEY_NONE && k_after != KEY_NONE) &&
-                   (k_before != k_wrap && k_wrap != k_after && k_before != k_after);
+    // Near-wrap boundary test: strictly monotonic refusal (KEY_NONE at 0x0000FFFFFFFFFFFEULL, no XOR alias)
+    parent.next_act_seq = 0x0000FFFFFFFFFFFDULL;
+    uint64_t k_last     = alloc_logical_key(parent, parent.next_act_seq); // local = 0x0000FFFFFFFFFFFE
+    uint64_t k_exhaust1 = alloc_logical_key(parent, parent.next_act_seq); // refused -> KEY_NONE
+    uint64_t k_exhaust2 = alloc_logical_key(parent, parent.next_act_seq); // stays refused -> KEY_NONE
+    bool wrap_ok = (k_last != KEY_NONE) && (k_last != k0) &&
+                   (k_exhaust1 == KEY_NONE) && (k_exhaust2 == KEY_NONE) &&
+                   (parent.next_act_seq == 0x0000FFFFFFFFFFFEULL);
 
     // Fork namespace disjointness
     LineageNamespace child = fork_lineage(parent, 42ULL);
@@ -111,8 +110,8 @@ static TestResult run_t02_logical_keys() {
 
     tr.passed = nonzero_ok && wrap_ok && disjoint_ok;
     char buf[192];
-    std::snprintf(buf, sizeof(buf), "nonzero=%d wrap_epoch=%u disjoint=%d",
-                  int(nonzero_ok), parent.epoch, int(disjoint_ok));
+    std::snprintf(buf, sizeof(buf), "nonzero=%d exhaust_refused=%d disjoint=%d",
+                  int(nonzero_ok), int(wrap_ok), int(disjoint_ok));
     tr.detail = buf;
     return tr;
 }
@@ -191,6 +190,7 @@ static TestResult run_t04_multitier_memory() {
     uint32_t ps = eng.alloc_pending_slot();
     eng.pending_preds[ps].pred_key = alloc_logical_key(eng.ns, eng.ns.next_pred_seq);
     eng.pending_preds[ps].source_act_key = ref_pend.expected_key;
+    eng.pending_preds[ps].lifecycle = PEND_COMMITTED;
     eng.pending_preds[ps].committed = 1u;
     eng.pending_preds[ps].grounded = 0u;
     eng.pending_preds[ps].expired = 0u;
@@ -618,20 +618,63 @@ static TestResult run_t09_delayed_grounding_adversarial() {
     pkt_nan.z_vec[0] = std::numeric_limits<float>::quiet_NaN();
     bool r_nan = !eng.ingest_organ_packet(pkt_nan);
 
+    // 7. Wrong prompt_profile_hash -> rejected
+    PendingPredV3S p4{};
+    eng.step_frontier(fi, 40ULL, 5555ULL, true, &p4);
+    OrganPacketV3S pkt_bad_prof{};
+    pkt_bad_prof.target_pred_key = p4.pred_key;
+    pkt_bad_prof.target_horizon = 1u;
+    pkt_bad_prof.prompt_profile_hash = eng.geom_meta.prompt_profile_hash ^ 0xDEADBEEFu;
+    pkt_bad_prof.geom_key = eng.geom_meta.key;
+    pkt_bad_prof.direction = 1u;
+    pkt_bad_prof.obs_time = p4.expected_time;
+    vec_copy(pkt_bad_prof.z_vec, p4.z_hat_h1);
+    bool r_bad_prof = !eng.ingest_organ_packet(pkt_bad_prof);
+
+    // 8. Wrong target_horizon (h=2 on h=1 pred, and h=3 > 2) -> rejected
+    OrganPacketV3S pkt_bad_h2 = pkt_bad_prof;
+    pkt_bad_h2.prompt_profile_hash = eng.geom_meta.prompt_profile_hash;
+    pkt_bad_h2.target_horizon = 2u;
+    bool r_bad_h2 = !eng.ingest_organ_packet(pkt_bad_h2);
+
+    OrganPacketV3S pkt_bad_h3 = pkt_bad_h2;
+    pkt_bad_h3.target_horizon = 3u;
+    bool r_bad_h3 = !eng.ingest_organ_packet(pkt_bad_h3);
+
+    // 9. Ambiguous legacy corr_id (>1 PEND_COMMITTED sharing corr_id=5555ULL) -> rejected,
+    //    while exact target_pred_key grounds cleanly!
+    PendingPredV3S p5{};
+    eng.step_frontier(fi, 41ULL, 5555ULL, true, &p5);
+    OrganPacketV3S pkt_ambig{};
+    pkt_ambig.corr_id = 5555ULL;
+    pkt_ambig.target_pred_key = KEY_NONE;
+    pkt_ambig.target_horizon = 1u;
+    pkt_ambig.prompt_profile_hash = eng.geom_meta.prompt_profile_hash;
+    pkt_ambig.geom_key = eng.geom_meta.key;
+    pkt_ambig.direction = 1u;
+    pkt_ambig.obs_time = p4.expected_time;
+    vec_copy(pkt_ambig.z_vec, p4.z_hat_h1);
+    bool r_ambig = !eng.ingest_organ_packet(pkt_ambig);
+
+    OrganPacketV3S pkt_exact = pkt_ambig;
+    pkt_exact.target_pred_key = p4.pred_key;
+    bool r_exact_key = eng.ingest_organ_packet(pkt_exact);
+
     tr.passed = r_wrong && r_ok && r_dup && immut_ok && r_exp && freeze_ok &&
-                r_foreign && r_nan &&
-                (eng.stats.evid_rejected_wrong == 3u) &&
+                r_foreign && r_nan && r_bad_prof && r_bad_h2 && r_bad_h3 && r_ambig && r_exact_key &&
+                (eng.stats.evid_rejected_wrong == 7u) &&
                 (eng.stats.evid_rejected_dup == 1u) &&
                 (eng.stats.evid_rejected_expired == 1u) &&
-                (eng.stats.outcomes_grounded == 2u);
-    char buf[256];
+                (eng.stats.outcomes_grounded == 3u);
+    char buf[300];
     std::snprintf(buf, sizeof(buf),
-                  "grounded=%llu rej_wrong=%llu rej_dup=%llu rej_exp=%llu immut=%d freeze=%d foreign=%d nan=%d",
+                  "grounded=%llu rej_wrong=%llu rej_dup=%llu rej_exp=%llu immut=%d freeze=%d prof=%d h2=%d ambig=%d exact=%d",
                   (unsigned long long)eng.stats.outcomes_grounded,
                   (unsigned long long)eng.stats.evid_rejected_wrong,
                   (unsigned long long)eng.stats.evid_rejected_dup,
                   (unsigned long long)eng.stats.evid_rejected_expired,
-                  int(immut_ok), int(freeze_ok), int(r_foreign), int(r_nan));
+                  int(immut_ok), int(freeze_ok), int(r_bad_prof), int(r_bad_h2 && r_bad_h3),
+                  int(r_ambig), int(r_exact_key));
     tr.detail = buf;
     return tr;
 }
@@ -708,8 +751,11 @@ static TestResult run_t11_timing_weak_and_convergence() {
                            (eng.frontiers[f_weak].steps_done >= 1u);
 
     // 2. True 2-parent DAG convergence between two independent trajectories
+    //    Give f_b nonzero velocity so its published activation genuinely contributes to f_a's weighted_vel!
+    float vel_b[S3_DIM]{};
+    make_basis_vec(vel_b, 5, 0.55f);
     uint32_t f_a = eng.spawn_frontier(FRONTIER_ACTIVE, 2u, eng.nodes[2].z_proto, zero_v, eng.nodes[2].z_proto, 20ULL);
-    uint32_t f_b = eng.spawn_frontier(FRONTIER_ACTIVE, 2u, eng.nodes[2].z_proto, zero_v, eng.nodes[2].z_proto, 20ULL);
+    uint32_t f_b = eng.spawn_frontier(FRONTIER_ACTIVE, 2u, eng.nodes[2].z_proto, vel_b,  eng.nodes[2].z_proto, 20ULL);
     eng.step_frontier(f_a, 20ULL, 0ULL, true);
     eng.step_frontier(f_b, 20ULL, 0ULL, true);
     // Snapshot parents before convergence step
@@ -719,8 +765,7 @@ static TestResult run_t11_timing_weak_and_convergence() {
     eng.resolve_hot_ref(eng.frontiers[f_a].head_ref, &pa_rec, nullptr, false);
     eng.resolve_hot_ref(eng.frontiers[f_b].head_ref, &pb_rec, nullptr, false);
 
-    // Bring f_a and f_b to identical coordinates so f_a emits PROV_CONVERGENCE with parent_a != parent_b
-    vec_copy(eng.frontiers[f_b].z_head, eng.frontiers[f_a].z_head);
+    // Step f_a: f_b's published head genuinely contributes nonzero weight to weighted_vel BEFORE forecasting
     eng.step_frontier(f_a, 22ULL, 0ULL, true);
 
     ActRecordV3S conv_rec{};
@@ -736,13 +781,28 @@ static TestResult run_t11_timing_weak_and_convergence() {
     eng.resolve_act_key(pb_before, &pb_after, nullptr, false);
     bool parents_immut = (pa_after.parent_b == pa_rec.parent_b && pb_after.parent_b == pb_rec.parent_b);
 
-    tr.passed = timing_ok && weak_spawned && cadence_diff_ok && conv_ok && parents_immut;
-    char buf[220];
-    std::snprintf(buf, sizeof(buf), "timing=%d weak=%d main_steps=%u weak_steps=%u conv=%d immut=%d",
+    // 3. Adversarial check: close proximity WITHOUT causal contribution -> parent_b MUST be KEY_NONE!
+    ContinuumV3SRefEngine eng_prox;
+    eng_prox.init(32, 8, 64, 32, 1112ULL, nullptr);
+    uint32_t fp_a = eng_prox.spawn_frontier(FRONTIER_ACTIVE, 2u, eng_prox.nodes[2].z_proto, zero_v, eng_prox.nodes[2].z_proto, 1ULL);
+    uint32_t fp_b = eng_prox.spawn_frontier(FRONTIER_ACTIVE, 2u, eng_prox.nodes[2].z_proto, vel_b,  eng_prox.nodes[2].z_proto, 1ULL);
+    eng_prox.step_frontier(fp_a, 1ULL, 0ULL, true);
+    eng_prox.step_frontier(fp_b, 1ULL, 0ULL, true);
+    vec_copy(eng_prox.frontiers[fp_b].z_head, eng_prox.frontiers[fp_a].z_head);
+    eng_prox.ablation.disable_other_traj_hist = 1u; // identical position, zero causal contribution!
+    eng_prox.step_frontier(fp_a, 3ULL, 0ULL, true);
+    ActRecordV3S prox_rec{};
+    eng_prox.resolve_hot_ref(eng_prox.frontiers[fp_a].head_ref, &prox_rec, nullptr, false);
+    bool no_spurious_conv = (prox_rec.parent_b == KEY_NONE) &&
+                            ((prox_rec.provenance & PROV_CONVERGENCE) == 0u);
+
+    tr.passed = timing_ok && weak_spawned && cadence_diff_ok && conv_ok && parents_immut && no_spurious_conv;
+    char buf[240];
+    std::snprintf(buf, sizeof(buf), "timing=%d weak=%d main_steps=%u weak_steps=%u conv=%d immut=%d no_prox_conv=%d",
                   int(timing_ok), int(weak_spawned),
                   eng.frontiers[f_main].steps_done,
                   weak_spawned ? eng.frontiers[f_weak].steps_done : 0u,
-                  int(conv_ok), int(parents_immut));
+                  int(conv_ok), int(parents_immut), int(no_spurious_conv));
     tr.detail = buf;
     return tr;
 }
@@ -1131,13 +1191,19 @@ static TestResult run_t16_checkpoint_and_resident_smoke(const ClipEmbeddingDatas
         rej_hdr_tamper = !e4.load_sc19v4s("/tmp/so19_v3s_bad_hdr.sc19v4s");
     }
 
-    tr.passed = save_ok && match_ok && post_ground_ok && rej_corrupt && rej_trunc && rej_magic && rej_hdr_tamper;
-    char buf[256];
+    // 5. Atomic save on bad path fails cleanly & leaves last good checkpoint intact
+    bool bad_path_fail = !eng.save_sc19v4s("/nonexistent_dir_so19_v3s_atomic/bad.sc19v4s");
+    ContinuumV3SRefEngine still_good;
+    bool good_intact = bad_path_fail && still_good.load_sc19v4s(ckpt_path) &&
+                       (still_good.world_cursor == eng.world_cursor);
+
+    tr.passed = save_ok && match_ok && post_ground_ok && rej_corrupt && rej_trunc && rej_magic && rej_hdr_tamper && good_intact;
+    char buf[280];
     std::snprintf(buf, sizeof(buf),
-                  "trans=%llu finite=%u save=%d load=%d post_ground=%d rej(corrupt=%d,trunc=%d,magic=%d,hdr=%d)",
+                  "trans=%llu finite=%u save=%d load=%d post_ground=%d rej(corrupt=%d,trunc=%d,magic=%d,hdr=%d) atomic_intact=%d",
                   (unsigned long long)eng.stats.useful_transitions, eng.stats.finite_ok,
                   int(save_ok), int(match_ok), int(post_ground_ok),
-                  int(rej_corrupt), int(rej_trunc), int(rej_magic), int(rej_hdr_tamper));
+                  int(rej_corrupt), int(rej_trunc), int(rej_magic), int(rej_hdr_tamper), int(good_intact));
     tr.detail = buf;
     return tr;
 }
