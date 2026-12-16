@@ -1,0 +1,586 @@
+{
+  "schema": "so19_v3s_semantic_foundation_v1",
+  "date_utc": "2026-12-15",
+  "authorization": [
+    "https://github.com/olostan/SynapticContinuum/pull/86#issuecomment-7752189933",
+    "https://github.com/olostan/SynapticContinuum/pull/86#issuecomment-7752203609",
+    "https://github.com/olostan/SynapticContinuum/pull/86#issuecomment-7752221372",
+    "EmbeddingGemma-2 multimodal geometry + Qwen asynchronous organ steering amendment"
+  ],
+  "evidence_scope": "bounded_semantic_foundation_acceptance_and_15s_resident_smoke_not_sealed_scientific_qualification",
+  "embeddinggemma2_fixture_manifest": {
+    "model_id": "mlx-community/embeddinggemma-2-8bit (google/embeddinggemma-2)",
+    "snapshot_rev": "7505ef2f8ddef45efef6d060865f27989b3c9cec",
+    "prompt_profile": "STS: 'task: sentence similarity | query: '",
+    "normalization": "L2_unit_sphere",
+    "n_items": 48,
+    "n_text": 48,
+    "n_image": 0,
+    "src_dim": 768,
+    "matryoshka_knn5_recall_vs_768d": {
+      "256d": 0.8375,
+      "128d": 0.675,
+      "32d": 0.4833
+    },
+    "multilingual_256d_cosine_margin": {
+      "same_concept_en_uk_es_ja": 0.979,
+      "unrelated": 0.7418
+    },
+    "fixture_bin": "/Users/olostan/.cache/synaptic-continuum/so19_embeddinggemma2/eg2_fixture.bin",
+    "fixture_sha256": "24d2236be09ac3cba94cd67431d983bd39bcf0d14a926b37e32168e89cf0a3e2"
+  },
+  "embeddinggemma2_image_blocker_note": "mlx_vlm 0.7.12 gemma4/vision.py expects 4D (B,C,H,W) pixel_values while EmbeddingGemma2Processor produces pre-patched 3D (1,2520,768); multilingual EmbeddingGemma-2 768D->256D/32D text embeddings are verified natively on all GPU targets, while cached openai/clip-vit-base-patch32 vision embeddings remain verified on CPU ref.",
+  "critic_audit_resolved": [
+    "P0-1: Seqlock pre/post pub_state+gen validation + device memory fences on CUDA (__threadfence) and Metal (MSL 3.2 atomic_thread_fence), plus Metal per-node locks around NodeHistEntry[8] and atomic visit_count/useful_hits.",
+    "P0-2: Strict unbridged foreign-organ (organ_space_key != geom_key or needs_learned_bridge != 0) and non-finite (NaN/Inf) packet rejection across CPU Ref, CUDA, and Metal.",
+    "P0-3: CUDA parallel-grounding plasticity guarded by node_locks; expired-vs-grounded race closed.",
+    "P1-1/3/4/5: Matryoshka-256 frontier tracking (CUDA) & Step 5 candidate reranking (Metal), PendingPredV3S overflow guard (S3_INVALID_SLOT), Metal protected_rare active-pending guard & backwards Source 4 scan, SC19V4S header+payload FNV-1a64 checksum, and genuine MicroProgramV3S::code[] opcode execution across all 3 backends."
+  ],
+  "acceptance_suites": {
+    "cpu_reference_m5_pro": {
+      "suite": "so19_v3s_acceptance",
+      "clip_bin": "/Users/olostan/.cache/synaptic-continuum/so10_e35_cifar100/pixel_single_zca.bin",
+      "clip_loaded": true,
+      "passed": 16,
+      "total": 16,
+      "all_passed": true,
+      "metrics": {
+        "proj_knn_recall": 0.55875,
+        "rel_unrel_sep": 0.229991,
+        "causal_ablation_l2": {
+          "own_hist": 0.06619,
+          "nearby_hist": 0.040941,
+          "other_traj_hist": 0.037757,
+          "cold_hist": 0.037882,
+          "shuffle_hist": 0.125441,
+          "h2_vs_linear": 0.116541,
+          "env_likelihood_vs_priority": 0.515656
+        },
+        "bridge_heldout_knn_recall": 1.0,
+        "bridge_heldout_rel_disp_cos": 1.0
+      },
+      "tests": [
+        {
+          "id": "T01",
+          "name": "clip_ingress_and_32d_geometry",
+          "passed": true,
+          "detail": "n=480 src_dim=512 proj_knn_recall=0.5587 rel_unrel_sep=0.2300 unit_ok=1"
+        },
+        {
+          "id": "T02",
+          "name": "logical_keys_near_wrap_and_fork",
+          "passed": true,
+          "detail": "nonzero=1 wrap_epoch=3 disjoint=1"
+        },
+        {
+          "id": "T03",
+          "name": "hotref_zero_aliasing_and_pub_guard",
+          "passed": true,
+          "detail": "unpub=3 exact=0 expired=2 guards=1"
+        },
+        {
+          "id": "T04",
+          "name": "multitier_protected_rare_pending_and_cold",
+          "passed": true,
+          "detail": "rare=0 pend=0 sal=1 protected=2 cold_written=1"
+        },
+        {
+          "id": "T05",
+          "name": "bounded_node_hist_utility_eviction",
+          "passed": true,
+          "detail": "found_rare=1 found_high=1"
+        },
+        {
+          "id": "T06",
+          "name": "cross_tile_semantic_lsh_retrieval",
+          "passed": true,
+          "detail": "cross_tile_hits=1 cross_tile_msgs=1"
+        },
+        {
+          "id": "T07",
+          "name": "causal_history_ablation_and_h2_rollout",
+          "passed": true,
+          "detail": "L2(own=0.0662,nb=0.0409,other=0.0378,cold=0.0379,shuf=0.1254) h2_lin=0.1165 env_prio=0.5157 dedup=1"
+        },
+        {
+          "id": "T08",
+          "name": "unmatched_prediction_and_node_maturation",
+          "passed": true,
+          "detail": "unmatched=1 sprouted=1 matured=1"
+        },
+        {
+          "id": "T09",
+          "name": "delayed_grounding_wrong_dup_expired_freeze",
+          "passed": true,
+          "detail": "grounded=2 rej_wrong=3 rej_dup=1 rej_exp=1 immut=1 freeze=1 foreign=1 nan=1"
+        },
+        {
+          "id": "T10",
+          "name": "endogenous_silence_zero_fabricated_truth",
+          "passed": true,
+          "detail": "silence_trans=19 grounded=0 final_status=4"
+        },
+        {
+          "id": "T11",
+          "name": "decoupled_timing_weak_branches_and_dag_convergence",
+          "passed": true,
+          "detail": "timing=1 weak=1 main_steps=13 weak_steps=4 conv=1 immut=1"
+        },
+        {
+          "id": "T12",
+          "name": "retrospective_reactivation_and_expired_miss",
+          "passed": true,
+          "detail": "retro_created=1 orig_immut=1 retro_expired_misses=1"
+        },
+        {
+          "id": "T13",
+          "name": "morphogenesis_prune_remap_immutable_orig_key",
+          "passed": true,
+          "detail": "pruned=1 remap=1 reused_slot=0 orig_preserved=1"
+        },
+        {
+          "id": "T14",
+          "name": "modulation_effect_and_microprogram_verification",
+          "passed": true,
+          "detail": "rej=2 l2_shift=0.3765 next_t_def=3 next_t_cus=7 omit_emit=1"
+        },
+        {
+          "id": "T15",
+          "name": "offline_orthogonal_geometry_bridge",
+          "passed": true,
+          "detail": "heldout_knn_recall=1.0000 heldout_rel_disp_cos=1.0000 geom_guard=1"
+        },
+        {
+          "id": "T16",
+          "name": "sc19v4s_checkpoint_malformed_reject_and_resident_smoke",
+          "passed": true,
+          "detail": "trans=327 finite=1 save=1 load=1 post_ground=1 rej(corrupt=1,trunc=1,magic=1,hdr=1)"
+        }
+      ]
+    },
+    "metal_m5_pro": {
+      "suite": "continuum_v3s_metal_accept",
+      "backend": "metal3",
+      "device": "Apple M5 Pro",
+      "eg2_bin": "/Users/olostan/.cache/synaptic-continuum/so19_embeddinggemma2/eg2_fixture.bin",
+      "eg2_loaded": true,
+      "clip_fallback_loaded": false,
+      "passed": 11,
+      "total": 11,
+      "all_passed": true,
+      "metrics": {
+        "fine_knn_recall": 0.8375,
+        "coarse_knn_recall": 0.483333,
+        "rel_unrel_sep": 0.237128,
+        "causal_ablation_l2": {
+          "own_hist": 0.062497,
+          "nearby_hist": 0.00253,
+          "other_traj_hist": 0.063579,
+          "cold_hist": 0.034958,
+          "shuffle_hist": 0.116374,
+          "h2_vs_linear": 0.098814,
+          "env_likelihood_vs_priority": 0.384511,
+          "cross_tile_nearby_hits": 1
+        }
+      },
+      "tests": [
+        {
+          "id": "G01",
+          "name": "embeddinggemma2_matryoshka_sram_and_fine256",
+          "passed": true,
+          "detail": "space=2 fine_dim=256 fine_knn=0.837 sep=0.237 trans=56 fine_refine_hits=280 finite=1"
+        },
+        {
+          "id": "G02",
+          "name": "hotref_zero_aliasing_and_unpublished_guard",
+          "passed": true,
+          "detail": "unpub=1 exact=1 expired=1 summary=1"
+        },
+        {
+          "id": "G03",
+          "name": "multitier_memory_and_node_hist_utility",
+          "passed": true,
+          "detail": "rare_exact=1 hist_preserved=1 protected_saved=1 cold_written=17"
+        },
+        {
+          "id": "G04",
+          "name": "five_source_causal_ablation_and_h2_rollout",
+          "passed": true,
+          "detail": "own=0.0625 near=0.0025 other=0.0636 cold=0.0350 shuf=0.1164 h2_nl=0.0988 env_vs_prio=0.385 xtile=1"
+        },
+        {
+          "id": "G05",
+          "name": "unmatched_prediction_and_tentative_to_mature",
+          "passed": true,
+          "detail": "unmatched=1 tentative=1 matured=1 sprouted=1 nodes_matured=1"
+        },
+        {
+          "id": "G06",
+          "name": "delayed_grounding_one_shot_and_freeze_mask",
+          "passed": true,
+          "detail": "grounded=2 rej(wrong=2,dup=1,exp=1) z_immut=1 freeze_ok=1"
+        },
+        {
+          "id": "G07",
+          "name": "endogenous_silence_zero_fabricated_truth",
+          "passed": true,
+          "detail": "silence_trans=144 grounded=0 expired_preds=82 no_fake_err=1"
+        },
+        {
+          "id": "G08",
+          "name": "decoupled_timing_weak_branch_and_dag_convergence",
+          "passed": true,
+          "detail": "steps(fast=16,slow=4) weak_spawned=4 conv=37 true_2parent=1"
+        },
+        {
+          "id": "G09",
+          "name": "retrospective_reactivation_and_prune_immutability",
+          "passed": true,
+          "detail": "retro=1 act_unchanged=1 pruned=1 remap=1 orig_key_immut=1"
+        },
+        {
+          "id": "G10",
+          "name": "modulation_6d_and_microprogram_verify",
+          "passed": true,
+          "detail": "prio(0.96->1.97) bad_rej=1 good_acc=1 frz_law=1 custom_execs=1 inv_rej=2"
+        },
+        {
+          "id": "G11",
+          "name": "coherent_cut_sc19v4s_checkpoint_and_malformed_reject",
+          "passed": true,
+          "detail": "save=1 match=1 post_ground=1 rej(corrupt=1,trunc=1,magic=1)"
+        }
+      ]
+    },
+    "cuda_rtx3080ti": {
+      "mode": "accept",
+      "device_id": 0,
+      "device_name": "NVIDIA GeForce RTX 3080 Ti",
+      "dataset_source": "embeddinggemma2",
+      "passed": 11,
+      "total": 11,
+      "all_passed": true,
+      "tests": [
+        {
+          "id": "G01",
+          "name": "eg2_ingress_and_coarse_to_fine_gpu",
+          "passed": true,
+          "detail": "source=embeddinggemma2 resolved_slot=10 fine_refine_hits=1 fine_knn_recall=0.8375 proj_knn_recall=0.4833"
+        },
+        {
+          "id": "G02",
+          "name": "context_conditioned_h1_h2_gpu",
+          "passed": true,
+          "detail": "h1_div=0.1037 h2_nonlin=0.0552 env_lik=0.4475 priority=0.9604 unc=0.8500"
+        },
+        {
+          "id": "G03",
+          "name": "causal_history_ablations_gpu",
+          "passed": true,
+          "detail": "base(own=1 near=1 other=1 cold=1) own_shift=0.0351 shuf_shift=0.0647"
+        },
+        {
+          "id": "G04",
+          "name": "cross_tile_semantic_lsh_gpu",
+          "passed": true,
+          "detail": "cross_tile_nearby_hits=1 cross_tile_msgs=1"
+        },
+        {
+          "id": "G05",
+          "name": "unmatched_hypothesis_and_morphogenesis_gpu",
+          "passed": true,
+          "detail": "unmatched=1 sprouted=1 matured=1 sprouted_slot=102 final_mat=2"
+        },
+        {
+          "id": "G06",
+          "name": "weak_branch_cadence_and_dag_convergence_gpu",
+          "passed": true,
+          "detail": "weak_spawned=2 parent_steps=10 weak_steps=3 weak_dt=2.50 conv=14 pa=61001 pb=61002"
+        },
+        {
+          "id": "G07",
+          "name": "delayed_grounding_rejections_and_silence_gpu",
+          "passed": true,
+          "detail": "silence_tr=7 grounded=1 rej_wrong=1 rej_dup=1 rej_exp=1 immut=1"
+        },
+        {
+          "id": "G08",
+          "name": "retro_readonly_immutable_and_expired_miss_gpu",
+          "passed": true,
+          "detail": "retro_created=1 retro_exp_miss=1 act_immut=1 obs_immut=1"
+        },
+        {
+          "id": "G09",
+          "name": "forced_wrap_zero_aliasing_protected_and_cold_gpu",
+          "passed": true,
+          "detail": "st=[2,0,1,3] prot_saved=1 cold_w=1 cold_hits=1 unpub=1"
+        },
+        {
+          "id": "G10",
+          "name": "modulation_microprogram_behavior_and_reject_gpu",
+          "passed": true,
+          "detail": "prioA=0.960 prioB=2.655 custom_execs=1 law_v=2 invalid_rej=1 bad_acc=0"
+        },
+        {
+          "id": "G11",
+          "name": "sc19v4s_save_restore_and_malformed_reject_gpu",
+          "passed": true,
+          "detail": "saved=1 loaded=1 wc=5 grounded_post_restore=1 rej(magic=1 trunc=1 crc=1)"
+        }
+      ]
+    },
+    "cuda_rtx3060": {
+      "mode": "accept",
+      "device_id": 1,
+      "device_name": "NVIDIA GeForce RTX 3060",
+      "dataset_source": "embeddinggemma2",
+      "passed": 11,
+      "total": 11,
+      "all_passed": true,
+      "tests": [
+        {
+          "id": "G01",
+          "name": "eg2_ingress_and_coarse_to_fine_gpu",
+          "passed": true,
+          "detail": "source=embeddinggemma2 resolved_slot=10 fine_refine_hits=1 fine_knn_recall=0.8375 proj_knn_recall=0.4833"
+        },
+        {
+          "id": "G02",
+          "name": "context_conditioned_h1_h2_gpu",
+          "passed": true,
+          "detail": "h1_div=0.1037 h2_nonlin=0.0552 env_lik=0.4475 priority=0.9604 unc=0.8500"
+        },
+        {
+          "id": "G03",
+          "name": "causal_history_ablations_gpu",
+          "passed": true,
+          "detail": "base(own=1 near=1 other=1 cold=1) own_shift=0.0351 shuf_shift=0.0647"
+        },
+        {
+          "id": "G04",
+          "name": "cross_tile_semantic_lsh_gpu",
+          "passed": true,
+          "detail": "cross_tile_nearby_hits=1 cross_tile_msgs=1"
+        },
+        {
+          "id": "G05",
+          "name": "unmatched_hypothesis_and_morphogenesis_gpu",
+          "passed": true,
+          "detail": "unmatched=1 sprouted=1 matured=1 sprouted_slot=102 final_mat=2"
+        },
+        {
+          "id": "G06",
+          "name": "weak_branch_cadence_and_dag_convergence_gpu",
+          "passed": true,
+          "detail": "weak_spawned=2 parent_steps=10 weak_steps=3 weak_dt=2.50 conv=14 pa=61001 pb=61002"
+        },
+        {
+          "id": "G07",
+          "name": "delayed_grounding_rejections_and_silence_gpu",
+          "passed": true,
+          "detail": "silence_tr=7 grounded=1 rej_wrong=1 rej_dup=1 rej_exp=1 immut=1"
+        },
+        {
+          "id": "G08",
+          "name": "retro_readonly_immutable_and_expired_miss_gpu",
+          "passed": true,
+          "detail": "retro_created=1 retro_exp_miss=1 act_immut=1 obs_immut=1"
+        },
+        {
+          "id": "G09",
+          "name": "forced_wrap_zero_aliasing_protected_and_cold_gpu",
+          "passed": true,
+          "detail": "st=[2,0,1,3] prot_saved=1 cold_w=1 cold_hits=1 unpub=1"
+        },
+        {
+          "id": "G10",
+          "name": "modulation_microprogram_behavior_and_reject_gpu",
+          "passed": true,
+          "detail": "prioA=0.960 prioB=2.655 custom_execs=1 law_v=2 invalid_rej=1 bad_acc=0"
+        },
+        {
+          "id": "G11",
+          "name": "sc19v4s_save_restore_and_malformed_reject_gpu",
+          "passed": true,
+          "detail": "saved=1 loaded=1 wc=5 grounded_post_restore=1 rej(magic=1 trunc=1 crc=1)"
+        }
+      ]
+    }
+  },
+  "resident_15s_smokes": {
+    "metal_m5_pro_8k_1k_15s": {
+      "mode": "smoke",
+      "backend": "metal3",
+      "device": "Apple M5 Pro",
+      "geometry_model": "google/embeddinggemma-2@7505ef2f",
+      "nodes": 8192,
+      "tiles": 32,
+      "frontiers": 1024,
+      "waves": 216,
+      "wall_sec": 15.072,
+      "transitions_per_sec": 9240.03,
+      "ckpt_path": "/tmp/so19_v3s_metal_ckpt.sc19v4s",
+      "ckpt_saved": true,
+      "finite_ok": 1,
+      "stats": {
+        "useful_transitions": 139264,
+        "published_activations": 139291,
+        "predictions_committed": 10575,
+        "unmatched_predictions": 0,
+        "outcomes_grounded": 27,
+        "cold_summaries_written": 124871,
+        "protected_rare_saved": 10094,
+        "weak_branches_spawned": 256,
+        "convergences_created": 138437,
+        "retro_branches_created": 0,
+        "nodes_sprouted_tentative": 0,
+        "nodes_matured": 0,
+        "cross_tile_nearby_hits": 901297,
+        "silence_transitions": 27392,
+        "fine_refine_hits": 696320
+      }
+    },
+    "cuda_rtx3080ti_8k_1k_15s": {
+      "mode": "smoke",
+      "device_id": 0,
+      "device_name": "NVIDIA GeForce RTX 3080 Ti",
+      "dataset_source": "embeddinggemma2",
+      "num_nodes": 8192,
+      "num_tiles": 32,
+      "num_frontiers": 1024,
+      "wall_sec": 15.043,
+      "waves_executed": 1104,
+      "useful_transitions": 55821,
+      "published_activations": 59027,
+      "transitions_per_sec": 3710.7,
+      "refs": {
+        "retained_exact_hits": 55491,
+        "cold_summary_hits": 766987,
+        "expired_ref_resolutions": 0,
+        "unpublished_guards": 0,
+        "protected_rare_saved": 15,
+        "cold_summaries_written": 19718
+      },
+      "historical_hits": {
+        "own": 156775,
+        "same_node": 120616,
+        "nearby_node": 2946720,
+        "cross_tile_nearby": 1914585,
+        "other_traj": 485963
+      },
+      "prediction_and_grounding": {
+        "predictions_committed": 39310,
+        "unmatched_predictions": 0,
+        "outcomes_grounded": 262,
+        "grounding_rate": 0.006665,
+        "evid_rejected_wrong": 6,
+        "evid_rejected_dup": 0,
+        "evid_rejected_expired": 8
+      },
+      "branch_lifecycle": {
+        "weak_spawned": 445,
+        "weak_promoted": 0,
+        "weak_expired": 445,
+        "convergences_created": 35240,
+        "retro_created": 182,
+        "retro_expired_misses": 0
+      },
+      "geometry_growth": {
+        "nodes_sprouted_tentative": 0,
+        "nodes_matured": 0,
+        "nodes_pruned": 0,
+        "fine_refine_hits": 55821
+      },
+      "visit_concentration": {
+        "active_nodes": 6553,
+        "visited_nodes": 1448,
+        "max_visits": 1136,
+        "mean_visits": 8.52,
+        "top1pct_visit_share": 0.4255
+      },
+      "cross_tile_msgs": 1915217,
+      "silence_transitions": 10736,
+      "custom_prog_execs": 1694,
+      "law_version": 2,
+      "finite_ok": true,
+      "host_transfers_resident": 372,
+      "host_syncs_resident": 141,
+      "host_transfers_setup": 14,
+      "host_syncs_setup": 1,
+      "vram_allocated_mb": 45.32,
+      "vram_used_mb": 631.12,
+      "ckpt_roundtrip_ok": true
+    },
+    "cuda_rtx3060_8k_1k_15s": {
+      "mode": "smoke",
+      "device_id": 1,
+      "device_name": "NVIDIA GeForce RTX 3060",
+      "dataset_source": "embeddinggemma2",
+      "num_nodes": 8192,
+      "num_tiles": 32,
+      "num_frontiers": 1024,
+      "wall_sec": 15.013,
+      "waves_executed": 1104,
+      "useful_transitions": 55905,
+      "published_activations": 59112,
+      "transitions_per_sec": 3723.7,
+      "refs": {
+        "retained_exact_hits": 55578,
+        "cold_summary_hits": 769664,
+        "expired_ref_resolutions": 0,
+        "unpublished_guards": 0,
+        "protected_rare_saved": 16,
+        "cold_summaries_written": 19743
+      },
+      "historical_hits": {
+        "own": 157199,
+        "same_node": 119921,
+        "nearby_node": 2915046,
+        "cross_tile_nearby": 1897594,
+        "other_traj": 487398
+      },
+      "prediction_and_grounding": {
+        "predictions_committed": 39393,
+        "unmatched_predictions": 0,
+        "outcomes_grounded": 263,
+        "grounding_rate": 0.006676,
+        "evid_rejected_wrong": 6,
+        "evid_rejected_dup": 0,
+        "evid_rejected_expired": 7
+      },
+      "branch_lifecycle": {
+        "weak_spawned": 445,
+        "weak_promoted": 0,
+        "weak_expired": 445,
+        "convergences_created": 35584,
+        "retro_created": 185,
+        "retro_expired_misses": 0
+      },
+      "geometry_growth": {
+        "nodes_sprouted_tentative": 0,
+        "nodes_matured": 0,
+        "nodes_pruned": 0,
+        "fine_refine_hits": 55905
+      },
+      "visit_concentration": {
+        "active_nodes": 6553,
+        "visited_nodes": 1436,
+        "max_visits": 1069,
+        "mean_visits": 8.53,
+        "top1pct_visit_share": 0.4312
+      },
+      "cross_tile_msgs": 1898219,
+      "silence_transitions": 10755,
+      "custom_prog_execs": 1793,
+      "law_version": 2,
+      "finite_ok": true,
+      "host_transfers_resident": 372,
+      "host_syncs_resident": 141,
+      "host_transfers_setup": 14,
+      "host_syncs_setup": 1,
+      "vram_allocated_mb": 45.32,
+      "vram_used_mb": 302.94,
+      "ckpt_roundtrip_ok": true
+    }
+  }
+}

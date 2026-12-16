@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "campaign": "EXP-0012-SO19",
+  "charter_issue": "https://github.com/olostan/SynapticContinuum/issues/85",
+  "freeze_utc": "2026-12-15T02:20:00Z",
+  "adversarial_audit_clearance": {
+    "critic_1": "CLEAR TO FREEZE (after REPLAY_CAP=1792 parity fix in so19_stage4_real_organ.cpp)",
+    "critic_2": "CLEAR TO FREEZE (after steer reference guard, CUDA __syncwarp, full-state parity download, plasticity_on sweep, and UI fast-tail fixes)"
+  },
+  "frozen_sources_sha256": {
+    "src/so19_morpho_world.hpp": "9267a1a43e71fd10588c0dc4a59a93e527113689d38d5e5ce8e984ce4bbb8eab",
+    "src/so19_unified_morpho_suite.cpp": "d3afa8708490a7fd4fb658995bca3f8aa348132fee11a2adaa8d4138c7413c3e",
+    "src/so19_stage4_real_organ.cpp": "299fcb3c5061df594709166d0b071a18658cb49881335445c97593e8fa202099",
+    "pack:/tmp/so19_real_vision_organ_pack.bin": "1acdd94e2cca3de9a1737de3fab72b825c5e5485c2a309d63942b4690f91fd50"
+  },
+  "frozen_binaries_sha256": {
+    "build/so19_unified_morpho_suite": "4d13f04ec49174179627907ed056e0668c550fa71da4f56573e2c383aa0cc04b",
+    "build/so19_stage4_real_organ": "5162471426288d3e60b7fd33bb4ffffab3844eeea9676b0488395ed954a4f81d"
+  },
+  "tracks": {
+    "track1_unified_morpho_v2": {
+      "seeds": "130101..130116",
+      "n_roots": 16,
+      "output_json": "results/so19_track1_unified_sealed_1301xx.json",
+      "preregistered_hypotheses": {
+        "H-T1.1_integrated_dominance": "TCAM_MGPG_HYBRID achieves cond>=0.95, ambig>=0.90, comp_ho>=0.70, traj_h2>=0.95, traj_mid>=0.95, traj_rev>=0.85, rare>=0.95, rev_adapt>=0.95, unflip>=0.95, post_noise>=0.95, fam_dN==0.0, noise_dN==0.0 simultaneously (no baseline passes all).",
+        "H-T1.2_causal_ablations": "TCAM_MGPG_HYBRID beats HYBRID_NO_REVERSE by >=+0.20 on traj_rev and >=+0.50 on rev_adapt, and beats HYBRID_NO_CONSOL by >=+0.08 on comp_ho.",
+        "H-T1.3_prob_vs_priority": "Pure empirical TCAM_MGPG_HYBRID achieves rare_p1 <= 0.10 alongside rare_prio > seen_prio (prio_vs_prob_sep >= +0.80) with zero hardcoded base-rate priors or clamps.",
+        "H-T1.4_endogenous_quiet_yield": "Under strict parity (4 updates/tick, lr=0.012, REPLAY_CAP=1792), TCAM_MGPG_HYBRID SILENT_ACTIVE beats PAUSED_CTRL, FROZEN_PLAST_STRUCT, and SHUFFLED_NOISE_QUIET by >=+0.05 on yield_comp and >=+0.08 on yield_acq; compare honestly against FILTERED_PRIORITY_REPLAY (either win or honest parity/tradeoff recorded without retuning)."
+      }
+    },
+    "track2_stage4_real_organ": {
+      "seeds": "130201..130216",
+      "n_roots": 16,
+      "output_json": "results/so19_track2_stage4_sealed_1302xx.json",
+      "preregistered_hypotheses": {
+        "H-T2.1_real_photo_competence": "On strictly unseen DINOv2-ViT-S/14 CIFAR-100 photos (disjoint 84-class unsupervised PCA), TCAM_MGPG_HYBRID and TCAM_V2 achieve seen_unseen_photo>=0.72, rare>=0.90, rev_adapt>=0.75, post_noise>=0.75, noise_bloat==0.0, prio_vs_prob_sep>=+0.80 (whereas FLAT_KNN fails rev_adapt<0.20, VANILLA_GNG bloats>5 nodes, FIXED_BILINEAR collapses post_noise<0.60).",
+        "H-T2.2_real_photo_quiet_yield": "Under strict parity (4 updates/tick, lr=0.010, REPLAY_CAP=1792), TCAM_MGPG_HYBRID SILENT_ACTIVE beats PAUSED_CTRL, FROZEN_PLAST_STRUCT, and SHUFFLED_NOISE_QUIET by >=+0.15 on both comp_gain and acq20_gain on unseen photos, and preserves higher seen-photo retention (seen_gain > 0) than UNIFORM_REPLAY and FILTERED_PRIORITY_REPLAY."
+      }
+    },
+    "track3_gpu_locality_scaling": {
+      "artifact_json": "results/so19_gpu_locality_scaling.json",
+      "verified_status": "COMPLETE (full-state parity 2,164,608 floats + 1,632 ints = 0 mismatches, max_abs_diff <= 2.46e-7 across Metal, RTX 3080 Ti, RTX 3060; both inference_only and plasticity_on sweeps; 3-host CPU cache locality)."
+    },
+    "track4_multi_hour_vivarium_v2": {
+      "seeds": {
+        "cohort_a_hybrid_m5pro": "130001..130004",
+        "cohort_b_mgpg_x299": "130011..130014",
+        "cohort_c_htlf_lenobox": "130021..130024"
+      },
+      "duration_sec": 14400,
+      "lease_until_utc": "2026-12-15T07:00:00Z",
+      "preregistered_criteria": "12/12 finite_ok=true, 0 watchdog faults, RAM-first gzip telemetry >=8x compression with 0 dropped records, mid-run non-disruptive live forking + typed dynamic controls (freeze_morphology, set_law, set_tempo_vs_tau) causing verifiable fork divergence while reference parents remain uninterrupted."
+    }
+  }
+}

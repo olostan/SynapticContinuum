@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "campaign": "EXP-0012-SO19",
+  "component": "ContinuumCore v2 (SO19_CONTINUUM_V2, SC19V3)",
+  "phase": "final_bounded_operational_characterization",
+  "timestamp_utc": "2026-12-15T16:00:00Z",
+  "probe_source": "experiments/EXP-0012-regenerative-computational-media/src/so19_continuum_v2_probe.cpp",
+  "objective_1_cross_backend_reconciliation": {
+    "inconsistencies_repaired": 8,
+    "summary_of_repairs": [
+      "Aligned CUDA and Metal ingest node routing to segment-local + neighbor routing with min_d <= geom_unrepresented_thresh (matching CPU)",
+      "Removed uncanonical CPU ingest-only SegmentMessageV2 side-effect (resolved native_time 1.5 vs 2.0 divergence) and aligned PendingPrediction window/initial trajectory fields",
+      "Fixed Metal consequence ingress region_id=0 bug (derived region_id from bound trajectory primary_region_id, eliminating double reg0 phase rotation)",
+      "Fixed Metal drain_proposals() double-commit bug (cleared bound_state_->morpho_proposals instead of re-assigning out, eliminating double sprouting)",
+      "Aligned OP_GEOM_PREDICT_RESOLVE matched-node threshold, removed CUDA rogue tp.z_head overwrite, fixed Metal segment/slot scan bounds",
+      "Aligned OP_HIST_ATTN_DEREF prediction formulas across CPU, CUDA, and Metal (added dev_node_local_predict / sc_node_local_predict, unified y_mode1/y_mode2/p_mode1/confidence/uncertainty/priority/y_horizon2)",
+      "Aligned OP_PLASTICITY_GEOM_UPD modulation arguments (novelty/salience/uncertainty) and pending_preds_bound accounting",
+      "Added CUDA deterministic_reduction=1 wave serialization (cuda_dispatch_batch_det_aware) so concurrent batches remain bit-exact under det=1 while preserving full parallelism under det=0"
+    ],
+    "isolated_1step_max_abs_diff": {
+      "contract_tol_f32": 1e-4,
+      "cpu_mac_vs_metal_mac": { "before": 0.2810, "after": 8.90e-8, "worst_field": "y_pred_1[1]", "pass": true },
+      "cpu_mac_vs_cuda_x299": { "before": 0.5084, "after": 3.00e-8, "worst_field": "y_horizon2[3]", "pass": true },
+      "cpu_x299_vs_cuda_x299": { "before": 0.5084, "after": 3.00e-8, "worst_field": "y_horizon2[3]", "pass": true },
+      "metal_mac_vs_cuda_x299": { "before": 0.2274, "after": 9.40e-8, "worst_field": "y_horizon2[0]", "pass": true }
+    },
+    "earliest_remaining_10step_divergence": {
+      "cpu_mac_vs_metal_mac": {
+        "exact_match_ticks": "1..3 (max_abs_diff = 6.0e-8)",
+        "earliest_divergence_tick": 4,
+        "classification": "scheduling_cadence",
+        "detail": "OP_FRONTIER_PROPAGATE schedules recurring OP_GEOM_PREDICT_RESOLVE at now on CPU vs sc_canon_next_ready_time (t + 1/cadence) on Metal"
+      },
+      "cpu_x299_vs_cuda_x299": {
+        "exact_match_ticks": "1..5 (max_abs_diff = 6.0e-8)",
+        "earliest_divergence_tick": 6,
+        "classification": "mathematical_minor_online_stats_then_scheduling_tick9",
+        "detail": "Host-only mag_stats.zscore() vs device tot_sal/tot_w in exploration priority at Tick 6 (3.15e-3 diff, identical structure); first structural divergence at Tick 9 from same OP_FRONTIER_PROPAGATE ready_time cadence"
+      }
+    },
+    "post_reconciliation_regression": {
+      "cpu_verify_parity_pass": true,
+      "cpu_test_recovery_pass": true,
+      "metal_verify_parity_pass": true,
+      "metal_test_recovery_pass": true,
+      "cuda_verify_parity_pass": true,
+      "cuda_test_recovery_pass": true
+    }
+  },
+  "objective_2_whole_medium_performance": {
+    "workload": "Matched seeded whole-medium ContinuumV2Engine (sensory ingress, geometric prediction, historical attention, grounding, plasticity, delta commit, morphogenesis, frontier propagation, weak forks, endogenous quiet consolidation)",
+    "causal_invariants_all_runs_pass": true,
+    "measurements": [
+      { "host": "M5 Pro", "target": "M5 Pro CPU", "backend": "cpu", "det": 1, "scale": "small", "init_nodes": 256, "ticks": 100, "wall_sec": 0.002226, "ms_per_tick": 0.0223, "ops": 1189, "ops_per_sec": 534112.0, "acts_per_sec": 119040.9, "traj_adv_per_sec": 300971.4, "morpho_commits": 35, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 5.28, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "M5 Pro", "target": "M5 Pro CPU", "backend": "cpu", "det": 1, "scale": "medium", "init_nodes": 2048, "ticks": 100, "wall_sec": 0.036049, "ms_per_tick": 0.3605, "ops": 1161, "ops_per_sec": 32206.0, "acts_per_sec": 7129.1, "traj_adv_per_sec": 17919.9, "morpho_commits": 36, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 19.34, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "M5 Pro", "target": "M5 Pro CPU", "backend": "cpu", "det": 1, "scale": "large", "init_nodes": 8192, "ticks": 100, "wall_sec": 0.458762, "ms_per_tick": 4.5876, "ops": 1200, "ops_per_sec": 2615.7, "acts_per_sec": 568.9, "traj_adv_per_sec": 1471.3, "morpho_commits": 61, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 66.66, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "M5 Pro", "target": "M5 Pro CPU", "backend": "cpu", "det": 1, "scale": "xlarge", "init_nodes": 16384, "ticks": 50, "wall_sec": 0.809765, "ms_per_tick": 16.1953, "ops": 513, "ops_per_sec": 633.5, "acts_per_sec": 144.5, "traj_adv_per_sec": 305.0, "morpho_commits": 26, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 126.30, "finite_ok": true, "causal_invariants_ok": true },
+
+      { "host": "M5 Pro", "target": "M5 Pro Metal", "backend": "metal", "det": 1, "scale": "small", "init_nodes": 256, "ticks": 100, "wall_sec": 1.127111, "ms_per_tick": 11.2711, "ops": 3568, "ops_per_sec": 3165.6, "acts_per_sec": 746.2, "traj_adv_per_sec": 905.9, "morpho_commits": 75, "h2d_mb": 137.74, "d2h_mb": 142.84, "rss_mb": 24.44, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "M5 Pro", "target": "M5 Pro Metal", "backend": "metal", "det": 0, "scale": "small", "init_nodes": 256, "ticks": 100, "wall_sec": 0.783248, "ms_per_tick": 7.8325, "ops": 3716, "ops_per_sec": 4744.3, "acts_per_sec": 1113.3, "traj_adv_per_sec": 1340.6, "morpho_commits": 89, "h2d_mb": 178.14, "d2h_mb": 183.79, "rss_mb": 24.89, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "M5 Pro", "target": "M5 Pro Metal", "backend": "metal", "det": 1, "scale": "medium", "init_nodes": 2048, "ticks": 100, "wall_sec": 1.627223, "ms_per_tick": 16.2722, "ops": 1814, "ops_per_sec": 1114.8, "acts_per_sec": 392.1, "traj_adv_per_sec": 491.6, "morpho_commits": 66, "h2d_mb": 473.80, "d2h_mb": 478.42, "rss_mb": 70.86, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "M5 Pro", "target": "M5 Pro Metal", "backend": "metal", "det": 0, "scale": "medium", "init_nodes": 2048, "ticks": 100, "wall_sec": 1.319784, "ms_per_tick": 13.1978, "ops": 2006, "ops_per_sec": 1519.9, "acts_per_sec": 552.4, "traj_adv_per_sec": 687.2, "morpho_commits": 76, "h2d_mb": 567.84, "d2h_mb": 573.24, "rss_mb": 70.89, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "M5 Pro", "target": "M5 Pro Metal", "backend": "metal", "det": 1, "scale": "large", "init_nodes": 8192, "ticks": 100, "wall_sec": 1.827172, "ms_per_tick": 18.2717, "ops": 382, "ops_per_sec": 209.1, "acts_per_sec": 50.4, "traj_adv_per_sec": 50.4, "morpho_commits": 5724, "h2d_mb": 5593.0, "d2h_mb": 5599.4, "rss_mb": 249.50, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "M5 Pro", "target": "M5 Pro Metal", "backend": "metal", "det": 0, "scale": "large", "init_nodes": 8192, "ticks": 100, "wall_sec": 1.797293, "ms_per_tick": 17.9729, "ops": 382, "ops_per_sec": 212.5, "acts_per_sec": 51.2, "traj_adv_per_sec": 51.2, "morpho_commits": 5724, "h2d_mb": 5593.0, "d2h_mb": 5599.4, "rss_mb": 249.56, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "M5 Pro", "target": "M5 Pro Metal", "backend": "metal", "det": 0, "scale": "xlarge", "init_nodes": 16384, "ticks": 50, "wall_sec": 1.154995, "ms_per_tick": 23.0999, "ops": 188, "ops_per_sec": 162.8, "acts_per_sec": 39.8, "traj_adv_per_sec": 39.8, "morpho_commits": 46, "h2d_mb": 5732.0, "d2h_mb": 5735.3, "rss_mb": 474.08, "finite_ok": true, "causal_invariants_ok": true },
+
+      { "host": "x299", "target": "x299 CPU (i9-10920X)", "backend": "cpu", "det": 1, "scale": "small", "init_nodes": 256, "ticks": 100, "wall_sec": 0.018863, "ms_per_tick": 0.1886, "ops": 1203, "ops_per_sec": 63777.0, "acts_per_sec": 13942.9, "traj_adv_per_sec": 35042.9, "morpho_commits": 45, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 6.84, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 CPU (i9-10920X)", "backend": "cpu", "det": 1, "scale": "medium", "init_nodes": 2048, "ticks": 100, "wall_sec": 0.102671, "ms_per_tick": 1.0267, "ops": 1157, "ops_per_sec": 11269.0, "acts_per_sec": 2435.0, "traj_adv_per_sec": 6428.3, "morpho_commits": 45, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 16.79, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 CPU (i9-10920X)", "backend": "cpu", "det": 1, "scale": "large", "init_nodes": 8192, "ticks": 100, "wall_sec": 0.722840, "ms_per_tick": 7.2284, "ops": 1160, "ops_per_sec": 1604.8, "acts_per_sec": 347.2, "traj_adv_per_sec": 907.5, "morpho_commits": 51, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 52.41, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 CPU (i9-10920X)", "backend": "cpu", "det": 1, "scale": "xlarge", "init_nodes": 16384, "ticks": 50, "wall_sec": 1.000880, "ms_per_tick": 20.0176, "ops": 508, "ops_per_sec": 507.6, "acts_per_sec": 111.9, "traj_adv_per_sec": 263.8, "morpho_commits": 26, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 99.84, "finite_ok": true, "causal_invariants_ok": true },
+
+      { "host": "x299", "target": "x299 RTX 3080 Ti (cuda:0)", "backend": "cuda", "det": 1, "scale": "small", "init_nodes": 256, "ticks": 100, "wall_sec": 0.207333, "ms_per_tick": 2.0733, "ops": 472, "ops_per_sec": 2276.5, "acts_per_sec": 583.6, "traj_adv_per_sec": 752.4, "morpho_commits": 269, "rss_mb": 208.39, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3080 Ti (cuda:0)", "backend": "cuda", "det": 0, "scale": "small", "init_nodes": 256, "ticks": 100, "wall_sec": 0.191881, "ms_per_tick": 1.9188, "ops": 472, "ops_per_sec": 2459.9, "acts_per_sec": 630.6, "traj_adv_per_sec": 813.0, "morpho_commits": 269, "rss_mb": 208.72, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3080 Ti (cuda:0)", "backend": "cuda", "det": 1, "scale": "medium", "init_nodes": 2048, "ticks": 100, "wall_sec": 0.661386, "ms_per_tick": 6.6139, "ops": 474, "ops_per_sec": 716.7, "acts_per_sec": 182.9, "traj_adv_per_sec": 244.9, "morpho_commits": 2058, "rss_mb": 219.11, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3080 Ti (cuda:0)", "backend": "cuda", "det": 0, "scale": "medium", "init_nodes": 2048, "ticks": 100, "wall_sec": 0.662651, "ms_per_tick": 6.6265, "ops": 474, "ops_per_sec": 715.3, "acts_per_sec": 182.6, "traj_adv_per_sec": 244.5, "morpho_commits": 2058, "rss_mb": 218.48, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3080 Ti (cuda:0)", "backend": "cuda", "det": 1, "scale": "large", "init_nodes": 8192, "ticks": 100, "wall_sec": 2.772141, "ms_per_tick": 27.7214, "ops": 463, "ops_per_sec": 167.0, "acts_per_sec": 43.3, "traj_adv_per_sec": 54.5, "morpho_commits": 4637, "rss_mb": 254.23, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3080 Ti (cuda:0)", "backend": "cuda", "det": 0, "scale": "large", "init_nodes": 8192, "ticks": 100, "wall_sec": 2.762646, "ms_per_tick": 27.6265, "ops": 463, "ops_per_sec": 167.6, "acts_per_sec": 43.4, "traj_adv_per_sec": 54.7, "morpho_commits": 4637, "rss_mb": 254.07, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3080 Ti (cuda:0)", "backend": "cuda", "det": 0, "scale": "xlarge", "init_nodes": 16384, "ticks": 50, "wall_sec": 2.726103, "ms_per_tick": 54.5221, "ops": 234, "ops_per_sec": 85.8, "acts_per_sec": 22.0, "traj_adv_per_sec": 30.1, "morpho_commits": 12, "rss_mb": 304.81, "finite_ok": true, "causal_invariants_ok": true },
+
+      { "host": "x299", "target": "x299 RTX 3060 (cuda:1)", "backend": "cuda", "det": 1, "scale": "small", "init_nodes": 256, "ticks": 100, "wall_sec": 0.204190, "ms_per_tick": 2.0419, "ops": 472, "ops_per_sec": 2311.6, "acts_per_sec": 592.6, "traj_adv_per_sec": 764.0, "morpho_commits": 269, "rss_mb": 208.38, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3060 (cuda:1)", "backend": "cuda", "det": 0, "scale": "small", "init_nodes": 256, "ticks": 100, "wall_sec": 0.203010, "ms_per_tick": 2.0301, "ops": 472, "ops_per_sec": 2325.0, "acts_per_sec": 596.0, "traj_adv_per_sec": 768.4, "morpho_commits": 269, "rss_mb": 208.30, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3060 (cuda:1)", "backend": "cuda", "det": 1, "scale": "medium", "init_nodes": 2048, "ticks": 100, "wall_sec": 0.700140, "ms_per_tick": 7.0014, "ops": 474, "ops_per_sec": 677.0, "acts_per_sec": 172.8, "traj_adv_per_sec": 231.4, "morpho_commits": 2058, "rss_mb": 219.21, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3060 (cuda:1)", "backend": "cuda", "det": 0, "scale": "medium", "init_nodes": 2048, "ticks": 100, "wall_sec": 0.702465, "ms_per_tick": 7.0246, "ops": 474, "ops_per_sec": 674.8, "acts_per_sec": 172.3, "traj_adv_per_sec": 230.6, "morpho_commits": 2058, "rss_mb": 219.07, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3060 (cuda:1)", "backend": "cuda", "det": 1, "scale": "large", "init_nodes": 8192, "ticks": 100, "wall_sec": 3.090975, "ms_per_tick": 30.9098, "ops": 463, "ops_per_sec": 149.8, "acts_per_sec": 38.8, "traj_adv_per_sec": 48.9, "morpho_commits": 4637, "rss_mb": 253.98, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3060 (cuda:1)", "backend": "cuda", "det": 0, "scale": "large", "init_nodes": 8192, "ticks": 100, "wall_sec": 3.101562, "ms_per_tick": 31.0156, "ops": 463, "ops_per_sec": 149.3, "acts_per_sec": 38.7, "traj_adv_per_sec": 48.7, "morpho_commits": 4637, "rss_mb": 253.96, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "x299", "target": "x299 RTX 3060 (cuda:1)", "backend": "cuda", "det": 0, "scale": "xlarge", "init_nodes": 16384, "ticks": 50, "wall_sec": 3.012600, "ms_per_tick": 60.2520, "ops": 234, "ops_per_sec": 77.7, "acts_per_sec": 19.9, "traj_adv_per_sec": 27.2, "morpho_commits": 12, "rss_mb": 304.34, "finite_ok": true, "causal_invariants_ok": true },
+
+      { "host": "Lenobox", "target": "Lenobox CPU (12-core Linux)", "backend": "cpu", "det": 1, "scale": "small", "init_nodes": 256, "ticks": 100, "wall_sec": 0.004850, "ms_per_tick": 0.0485, "ops": 1203, "ops_per_sec": 248024.1, "acts_per_sec": 54223.0, "traj_adv_per_sec": 136279.2, "morpho_commits": 45, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 7.19, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "Lenobox", "target": "Lenobox CPU (12-core Linux)", "backend": "cpu", "det": 1, "scale": "medium", "init_nodes": 2048, "ticks": 100, "wall_sec": 0.068689, "ms_per_tick": 0.6869, "ops": 1157, "ops_per_sec": 16843.9, "acts_per_sec": 3639.6, "traj_adv_per_sec": 9608.5, "morpho_commits": 45, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 16.82, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "Lenobox", "target": "Lenobox CPU (12-core Linux)", "backend": "cpu", "det": 1, "scale": "large", "init_nodes": 8192, "ticks": 100, "wall_sec": 0.743371, "ms_per_tick": 7.4337, "ops": 1160, "ops_per_sec": 1560.5, "acts_per_sec": 337.7, "traj_adv_per_sec": 882.5, "morpho_commits": 51, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 52.49, "finite_ok": true, "causal_invariants_ok": true },
+      { "host": "Lenobox", "target": "Lenobox CPU (12-core Linux)", "backend": "cpu", "det": 1, "scale": "xlarge", "init_nodes": 16384, "ticks": 50, "wall_sec": 1.164849, "ms_per_tick": 23.2970, "ops": 508, "ops_per_sec": 436.1, "acts_per_sec": 96.1, "traj_adv_per_sec": 226.6, "morpho_commits": 26, "h2d_mb": 0.0, "d2h_mb": 0.0, "rss_mb": 100.02, "finite_ok": true, "causal_invariants_ok": true }
+    ],
+    "key_architectural_discoveries": [
+      "Dominant GPU bottleneck: Per-tick full-arena H2D+D2H synchronization triggered on every MorphoProposal commit and quiet step (5.6 GB H2D + 5.6 GB D2H = 11.2 GB in 1.8s on Metal 8192n; RTX 3080 Ti and RTX 3060 perform within 10% of each other at 54.5 vs 60.3 ms/tick on 16384n, proving PCIe sync saturation rather than SM compute saturation).",
+      "Near-flat Metal scaling vs super-linear CPU scaling: From 256 to 16384 nodes (64x), M5 Pro Metal slows only 2.95x (7.83 -> 23.10 ms/tick) despite 11.5 GB of redundant syncs, crossing over Lenobox CPU (23.30 ms/tick) at 16384 nodes; M5 Pro CPU slows 727x (0.022 -> 16.20 ms/tick) due to O(N) per-segment node/edge scans.",
+      "Deterministic vs parallel execution: Under det=0, causal_invariants_ok=true (finite_ok, 0 drops, m_snap preserved, 100% pred_ready & ground_accept) across all runs; Metal det=0 is 1.44x faster on small (7.83 vs 11.27 ms/tick) and 1.23x faster on medium (13.20 vs 16.27 ms/tick), while large/CUDA are masked by host-sync overhead and low per-wave batch occupancy.",
+      "Immediate high-leverage architectural next step for SO-20: Coalesced/dirty-page incremental morpho commits (eliminating full-arena H2D/D2H per tick) + higher-occupancy multi-trajectory waves will drop the CPU->GPU crossover from ~16k-32k nodes down toward ~1k-2k nodes."
+    ]
+  }
+}

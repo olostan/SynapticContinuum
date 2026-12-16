@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"compress/gzip"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -27,7 +29,14 @@ var (
 	validIDRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	validRoles  = map[string]bool{"reference": true, "experimental": true, "fork": true}
 	validModes  = map[string]bool{"run": true, "qualify": true, "verify-parity": true}
-	validCmds   = map[string]bool{"checkpoint": true, "stop": true, "steer_env": true, "attach_organ": true, "detach_organ": true, "inject_probe": true, "noop": true}
+	validCmds   = map[string]bool{
+		"checkpoint": true, "stop": true, "steer_env": true,
+		"attach_organ": true, "detach_organ": true, "inject_probe": true, "noop": true,
+		"set_law": true, "blend_law": true, "set_modulation": true, "set_tempo_vs_tau": true,
+		"set_region_cadence": true, "set_history_influence": true, "set_branch_budget": true,
+		"set_temporal_decay": true, "set_freeze_mask": true,
+		"freeze_plasticity": true, "freeze_morphology": true, "inspect_summary": true,
+	}
 	validStates = map[string]bool{"running": true, "paused": true, "stopped": true, "faulted": true}
 )
 
@@ -89,28 +98,36 @@ type Ack struct {
 }
 
 type CheckpointManifest struct {
-	SchemaVersion      string  `json:"schema_version"`
-	CkptID             string  `json:"ckpt_id"`
-	Seq                uint64  `json:"seq"`
-	Tick               uint64  `json:"tick"`
-	IndividualID       string  `json:"individual_id"`
-	RootID             string  `json:"root_id"`
-	BinFilename        string  `json:"bin_filename"`
-	BinSHA256          string  `json:"bin_sha256"`
-	BinBytes           int64   `json:"bin_bytes"`
-	CreatedUTC         string  `json:"created_utc"`
-	ActiveComputeSec   float64 `json:"active_compute_sec"`
-	WallElapsedSec     float64 `json:"wall_elapsed_sec"`
-	ExperientialEvents uint64  `json:"experiential_events"`
-	SubstrateName      string  `json:"substrate_name"`
-	SubstrateVersion   string  `json:"substrate_version"`
-	Dtype              string  `json:"dtype"`
-	Backend            string  `json:"backend"`
-	Seed               uint64  `json:"seed"`
-	RNGStateSHA256     string  `json:"rng_state_sha256,omitempty"`
-	IsGenesis          bool    `json:"is_genesis"`
-	IsMilestone        bool    `json:"is_milestone"`
-	Reason             string  `json:"reason"`
+	SchemaVersion      string         `json:"schema_version"`
+	EnvelopeFormat     string         `json:"envelope_format,omitempty"`
+	CkptID             string         `json:"ckpt_id"`
+	Seq                uint64         `json:"seq"`
+	Tick               uint64         `json:"tick"`
+	IndividualID       string         `json:"individual_id"`
+	RootID             string         `json:"root_id"`
+	BinFilename        string         `json:"bin_filename"`
+	BinSHA256          string         `json:"bin_sha256"`
+	BinBytes           int64          `json:"bin_bytes"`
+	CoreBytes          int64          `json:"core_bytes,omitempty"`
+	CoreSHA256         string         `json:"core_sha256,omitempty"`
+	MorphoBytes        int64          `json:"morpho_bytes,omitempty"`
+	MorphoSHA256       string         `json:"morpho_sha256,omitempty"`
+	MorphoNodes        int            `json:"morpho_nodes,omitempty"`
+	MorphoEdges        int            `json:"morpho_edges,omitempty"`
+	MorphologyStats    map[string]any `json:"morphology_stats,omitempty"`
+	CreatedUTC         string         `json:"created_utc"`
+	ActiveComputeSec   float64        `json:"active_compute_sec"`
+	WallElapsedSec     float64        `json:"wall_elapsed_sec"`
+	ExperientialEvents uint64         `json:"experiential_events"`
+	SubstrateName      string         `json:"substrate_name"`
+	SubstrateVersion   string         `json:"substrate_version"`
+	Dtype              string         `json:"dtype"`
+	Backend            string         `json:"backend"`
+	Seed               uint64         `json:"seed"`
+	RNGStateSHA256     string         `json:"rng_state_sha256,omitempty"`
+	IsGenesis          bool           `json:"is_genesis"`
+	IsMilestone        bool           `json:"is_milestone"`
+	Reason             string         `json:"reason"`
 }
 
 type LatestCheckpoint struct {
@@ -139,6 +156,25 @@ type TelemetryRow struct {
 	ModSummary         map[string]any `json:"mod_summary"`
 	PendingCmds        int            `json:"pending_cmds"`
 	LastCkptID         *string        `json:"last_ckpt_id"`
+
+	// Optional Vivarium v2 / SO-19 morphology & control fields
+	NumNodes         *int     `json:"num_nodes,omitempty"`
+	NumEdges         *int     `json:"num_edges,omitempty"`
+	MeanLocalDim     *float64 `json:"mean_local_dim,omitempty"`
+	EffectiveRank    *float64 `json:"effective_rank,omitempty"`
+	NumSplits        *int64   `json:"num_splits,omitempty"`
+	NumMerges        *int64   `json:"num_merges,omitempty"`
+	NumPrunes        *int64   `json:"num_prunes,omitempty"`
+	ActiveOpsPerTick *float64 `json:"active_ops_per_tick,omitempty"`
+	StateBytes       *uint64  `json:"state_bytes,omitempty"`
+	ActiveLaw        string   `json:"active_law,omitempty"`
+	LawBlendAlpha    *float64 `json:"law_blend_alpha,omitempty"`
+	TempoVsTau       *float64 `json:"tempo_vs_tau,omitempty"`
+	ModulationGain   *float64 `json:"modulation_gain,omitempty"`
+	PlasticityFrozen *bool    `json:"plasticity_frozen,omitempty"`
+	MorphologyFrozen *bool    `json:"morphology_frozen,omitempty"`
+	PrimaryMetric    *float64 `json:"primary_metric,omitempty"`
+	Anomaly          *bool    `json:"anomaly,omitempty"`
 }
 
 type RegistryEntry struct {
@@ -423,40 +459,174 @@ func listPendingCommands(indDir string) ([]string, error) {
 	return out, nil
 }
 
-func readTelemetryTail(indDir string, lastK int) ([]TelemetryRow, error) {
-	if lastK <= 0 {
-		return nil, nil
-	}
-	p := filepath.Join(indDir, "telemetry.jsonl")
-	f, err := os.Open(p)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	defer f.Close()
-
-	var rows []TelemetryRow
-	sc := bufio.NewScanner(f)
+func scanTelemetryReader(r io.Reader, rows *[]TelemetryRow) error {
+	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
 			continue
 		}
-		var r TelemetryRow
-		if err := json.Unmarshal([]byte(line), &r); err == nil {
-			rows = append(rows, r)
+		var row TelemetryRow
+		if err := json.Unmarshal([]byte(line), &row); err == nil {
+			*rows = append(*rows, row)
 		}
 	}
-	if err := sc.Err(); err != nil {
+	return sc.Err()
+}
+
+func listTelemetryChunkFiles(indDir string) ([]string, error) {
+	chunksDir := filepath.Join(indDir, "telemetry_chunks")
+	entries, err := os.ReadDir(chunksDir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
 		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if strings.HasSuffix(name, ".jsonl.gz") && !strings.Contains(name, ".tmp") {
+			names = append(names, filepath.Join(chunksDir, name))
+		}
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+func readGzipTelemetryChunk(cp string) ([]TelemetryRow, error) {
+	f, err := os.Open(cp)
+	if err != nil {
+		return nil, err
+	}
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		_ = f.Close()
+		return nil, fmt.Errorf("open gzip telemetry chunk %s: %w", cp, err)
+	}
+	var rows []TelemetryRow
+	scanErr := scanTelemetryReader(gz, &rows)
+	closeErr := gz.Close()
+	_ = f.Close()
+	if scanErr != nil {
+		return nil, fmt.Errorf("read gzip telemetry chunk %s: %w", cp, scanErr)
+	}
+	if closeErr != nil {
+		return nil, fmt.Errorf("close gzip telemetry chunk %s: %w", cp, closeErr)
+	}
+	return rows, nil
+}
+
+func readAllTelemetryRows(indDir string) ([]TelemetryRow, []string, error) {
+	var rows []TelemetryRow
+	chunkPaths, err := listTelemetryChunkFiles(indDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, cp := range chunkPaths {
+		chunkRows, err := readGzipTelemetryChunk(cp)
+		if err != nil {
+			return nil, chunkPaths, err
+		}
+		rows = append(rows, chunkRows...)
+	}
+
+	p := filepath.Join(indDir, "telemetry.jsonl")
+	f, err := os.Open(p)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, chunkPaths, err
+		}
+	} else {
+		defer f.Close()
+		if err := scanTelemetryReader(f, &rows); err != nil {
+			return nil, chunkPaths, err
+		}
+	}
+	return rows, chunkPaths, nil
+}
+
+// readTelemetryTailFast reads ONLY the newest .jsonl.gz chunk (plus telemetry.jsonl if present),
+// preventing O(N) historical gzip decompression storms on multi-hour runs.
+func readTelemetryTailFast(indDir string, lastK int) ([]TelemetryRow, []string, error) {
+	chunkPaths, err := listTelemetryChunkFiles(indDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	if lastK <= 0 {
+		return nil, chunkPaths, nil
+	}
+	var rows []TelemetryRow
+	if len(chunkPaths) > 0 {
+		chunkRows, err := readGzipTelemetryChunk(chunkPaths[len(chunkPaths)-1])
+		if err != nil {
+			return nil, chunkPaths, err
+		}
+		rows = append(rows, chunkRows...)
+	}
+	p := filepath.Join(indDir, "telemetry.jsonl")
+	f, err := os.Open(p)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, chunkPaths, err
+		}
+	} else {
+		scanErr := scanTelemetryReader(f, &rows)
+		_ = f.Close()
+		if scanErr != nil {
+			return nil, chunkPaths, scanErr
+		}
 	}
 	if len(rows) > lastK {
 		rows = rows[len(rows)-lastK:]
 	}
-	return rows, nil
+	return rows, chunkPaths, nil
+}
+
+func readTelemetryTail(indDir string, lastK int) ([]TelemetryRow, error) {
+	if lastK <= 0 {
+		return nil, nil
+	}
+	var tail []TelemetryRow
+	p := filepath.Join(indDir, "telemetry.jsonl")
+	f, err := os.Open(p)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+	} else {
+		scanErr := scanTelemetryReader(f, &tail)
+		_ = f.Close()
+		if scanErr != nil {
+			return nil, scanErr
+		}
+	}
+	if len(tail) >= lastK {
+		return tail[len(tail)-lastK:], nil
+	}
+
+	chunkPaths, err := listTelemetryChunkFiles(indDir)
+	if err != nil {
+		return nil, err
+	}
+	for i := len(chunkPaths) - 1; i >= 0 && len(tail) < lastK; i-- {
+		chunkRows, err := readGzipTelemetryChunk(chunkPaths[i])
+		if err != nil {
+			return nil, err
+		}
+		if len(chunkRows) == 0 {
+			continue
+		}
+		tail = append(chunkRows, tail...)
+	}
+	if len(tail) > lastK {
+		tail = tail[len(tail)-lastK:]
+	}
+	return tail, nil
 }
 
 func nextCommandSeq(indDir string) (uint64, error) {
@@ -577,7 +747,7 @@ func enqueueCommand(
 	return res, err
 }
 
-func waitForAck(indDir, cmdID string, timeout time.Duration) (*Ack, error) {
+func waitForAckContext(ctx context.Context, indDir, cmdID string, timeout time.Duration) (*Ack, error) {
 	ackP := filepath.Join(indDir, "acks", cmdID+".ack.json")
 	deadline := time.Now().Add(timeout)
 	for {
@@ -587,8 +757,25 @@ func waitForAck(indDir, cmdID string, timeout time.Duration) (*Ack, error) {
 		if !time.Now().Before(deadline) {
 			return nil, nil
 		}
-		time.Sleep(150 * time.Millisecond)
+		wait := 150 * time.Millisecond
+		if rem := time.Until(deadline); rem < wait {
+			wait = rem
+		}
+		if wait <= 0 {
+			return nil, nil
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
 	}
+}
+
+func waitForAck(indDir, cmdID string, timeout time.Duration) (*Ack, error) {
+	return waitForAckContext(context.Background(), indDir, cmdID, timeout)
 }
 
 type VerifiedCheckpoint struct {

@@ -88,3 +88,19 @@ One heavy lease per CPU node or GPU unless measured independent concurrency is s
   - `W2C` (`n=16` local dendritic excess-SNR metaplasticity): `< 2 s`.
   - `W3C` (`n=16` `15,000`-tick scheduled multi-organ online learner + in-process disk save/load of final `W_old`/`W_new` on `4` roots): `~12 s`.
   - `W5C` (`n=16` `5,000`-tick 2-hop/3-hop silent recombination & echo-chamber guardrail): `~11 s`.
+
+
+## SO-19 measured practical timings & hardware Pareto frontier (2026-12-14, EXP-0012 `results/so19_gpu_locality_scaling.json`)
+- **Full-State CPU↔GPU Parity (`HTLF` Sparse Tiled Field, `TILE_W=32`, `per_tile_bytes=8080`, `T=200, NT=64, B=16`, `2,164,608` floats + `1,632` ints):**
+  - M5 Pro Metal (`MTLResourceStorageModeShared`, runtime `newLibraryWithSource`, `simdgroup_barrier`): `max_abs_diff = 2.384e-7` (`inference_only`) / `2.459e-7` (`plasticity_on`), `0/1632` int mismatches.
+  - x299 RTX 3080 Ti (`cuda:0`, `sm_86`, `--fmad=false`, `__syncwarp`) & RTX 3060 (`cuda:1`): `max_abs_diff = 1.788e-7` (`inference_only`) / `2.384e-7` (`plasticity_on`), `0/1632` int mismatches.
+- **Honest CPU-vs-GPU Scaling Pareto Frontier (`N_TILES=16..2048` [`N=512..65,536`], `K_ACTIVE=4`, `0.24%` active bytes at `N=65,536`):**
+  - **Single individual (`B=1`, `N=65,536`):** M5 Pro CPU 1T wins (`6.84 us/tick` inference / `7.88 us/tick` plasticity_on) vs Metal (`90.5 / 80.6 us`), RTX 3080 Ti (`55.0 / 72.5 us`), RTX 3060 (`56.1 / 73.3 us`) due to GPU launch-latency overhead at 4 warps.
+  - **Batched population (`B=256`, `N=65,536`, `4.23 GB` alloc / `10.22 MB` active/tick):**
+    - `inference_only`: RTX 3080 Ti **`91.10 us/tick` (`11.24 MT/s`, `5.3x` vs CPU 8T, `28.9x` vs CPU 1T, `7,700x` vs Dense)**; RTX 3060 **`139.78 us/tick` (`7.33 MT/s`)**; M5 Pro Metal **`162.69 us/tick` (`6.29 MT/s`, `4,312x` vs Dense)**; M5 Pro CPU 8T `482.21 us/tick`.
+    - `plasticity_on`: RTX 3080 Ti **`148.27 us/tick` (`6.91 MT/s`, `4.2x` vs CPU 8T, `21.9x` vs CPU 1T)**; RTX 3060 **`212.75 us/tick` (`4.81 MT/s`)**; M5 Pro Metal **`240.30 us/tick` (`4.26 MT/s`, `2.6x` vs CPU 8T)**; M5 Pro CPU 8T `626.10 us/tick`.
+- **3-Host CPU Cache-Locality Comparison (`B=1, K_ACTIVE=4`, `N=128..65,536`, constant `40.9 KB` active/tick):**
+  - M5 Pro (`128 KB` P-L1d): `5.80 -> 7.02 us/tick` (**`393.1x`** vs Dense `2,759.8 us`).
+  - Lenobox (Ryzen 5 PRO 5650GE, `32 KB` L1d / `16 MB` L3): `10.69 -> 12.37 us/tick` (**`400.6x`** vs Dense `4,955.7 us`).
+  - x299 (i9-10920X, `32 KB` L1d / `1 MB` L2 / `19.3 MB` L3): `14.54 -> 18.99 us/tick` (**`394.2x`** vs Dense `7,486.2 us`, showing L2->L3 spill at `NT=128->256`).
+- **RAM-First Gzip Telemetry Footprint (`vivarium_v2`, Track 4 1.55h cohorts):** `10.56x–12.41x` lossless compression (`32.7 MB` total across all 3 hosts at 1h vs SO-18's `~11.2 GB` raw `events.jsonl` on M5 Pro), `0` dropped records.

@@ -1,0 +1,120 @@
+{
+  "schema_version": "1.0",
+  "campaign": "EXP-0012-SO19",
+  "date": "2026-12-14",
+  "charter": "https://github.com/olostan/SynapticContinuum/issues/85",
+  "mechanisms": [
+    {
+      "id": "M01_CONTINUUM_CORE",
+      "name": "ContinuumCore Unified Compositional Medium (SO19_CONTINUUM_V2)",
+      "status": "operational_exploratory_foundation",
+      "source": "src/continuum/{continuum_types,continuum_attention,continuum_retrospective,continuum_morpho,continuum_regions_organs,continuum_engine,continuum_serialize}.hpp + src/so19_vivarium_continuum.cpp",
+      "primitives": [
+        "Activation (first-class causal DAG entity, strict OBSERVED vs IMAGINED/RETRO partition)",
+        "Trajectory (branching, convergence, interruption, reactivation, K=3 multi-horizon FutureBranch)",
+        "Node (acquired 16D predictive embedding, 2..6D adaptive Oja subspace, bounded 32-ref history ring, versioned NodeRemap tombstones)",
+        "Region (4 overlapping fluid regions, 5 local laws L0..L4, decoupled omega vs tau_sens)",
+        "PhysicalSegment (16 hardware-localized cache segments, sparse top-K active routing, async SegmentMessage queue)",
+        "SlowManifold (complementary rank-24 tanh bilinear operator) + ExceptionEntry bank",
+        "OrganPort (replaceable sensory, associative with decoupled trust trace, expressive with efference-copy habituation & legitimate silence)"
+      ],
+      "contracts": {
+        "checkpoint": "SC19V2 full-state padding-free binary + FIPS SHA-256 + atomic tmp->fsync->rename (0.0 byte-exact 2-hop/3-hop separate-OS-process parity)",
+        "telemetry": "RAM-first 4096-record ring + Welford aggregates + lossless gzip chunks + continuum_snapshot.json",
+        "controls": ["set_law", "blend_law", "set_modulation", "set_tempo_vs_tau", "freeze_plasticity", "freeze_morphology", "attach_organ", "detach_organ", "inspect_summary", "checkpoint", "stop"]
+      },
+      "compatibility": "Integrates TCAM, MGPG, HTLF, I25 expressive silence, I30/I36 phase binding, I44 decoupled organ trust, and SO-18 tempo/tau decoupling inside one shared state.",
+      "failure_domains": "First integrated version: OrganPort associative proposals and regional law_mix currently modulate ambient_state/mod_local rather than directly gating Node predictors; retrospective threshold sensitivity requires further tuning for reversal vs contradiction discrimination."
+    },
+    {
+      "id": "M02_TCAM_MGPG_HYBRID",
+      "name": "TCAM_MGPG_HYBRID (Trajectory DAG + Complementary Fast/Slow Bilinear Manifold)",
+      "status": "qualified_in_scope_n16_sealed",
+      "source": "src/so19_unified_morpho_suite.cpp + src/so19_stage4_real_organ.cpp + src/so19_vivarium_hybrid.cpp",
+      "evidence": {
+        "track1_n16_1301xx": "cond=0.995, ambig=0.986, comp_ho=0.743, traj_h2/mid/rev=1.000/1.000/0.975, rare=1.000 (empirical p=0.032, prio=0.750, prSep=+1.338), rev_adapt=0.999, unflip=0.995, post_noise=0.994, fam_dN=0.0, noise_dN=0.0; Phase D strict parity SILENT_ACTIVE (+0.0686 comp, +0.0746 acq) beat all 5 controls incl. FILTERED_PRIORITY_REPLAY (+0.0534, +0.0661).",
+        "track2_real_dinov2_n16_1302xx": "SeenUnP=0.7654 (0.8490 post-quiet), Ambig=0.6841, Rare=0.9979, PrioSep=+1.2328, RevAd=0.8201, PostSn=0.7996, NBloat=0.0; Phase D SILENT_ACTIVE (+0.0486 seen, +0.2267 comp, +0.2157 acq) beat FILTERED_PRIORITY_REPLAY on all 3 axes."
+      },
+      "resources": "49.6 nodes, 16,741 ops/tick, 1,149 KB state (Track 1); 2,649 params, 10,383 ops/tick (Stage 4).",
+      "failure_domains": "Track 1 Phase D yield_acq (+0.0746) narrowly missed preregistered +0.08 floor by 0.0054; EventSlab fixed capacity 1792 obs + 256 img requires periodic consolidation for unbounded lifetimes."
+    },
+    {
+      "id": "M03_TCAM_V2",
+      "name": "TCAM_V2 (Trajectory-Centric Associative Morphogenesis)",
+      "status": "qualified_in_scope_n16_sealed",
+      "source": "src/so19_tcam_discovery.cpp + src/so19_unified_morpho_suite.cpp + src/so19_stage4_real_organ.cpp",
+      "evidence": {
+        "track1_n16_1301xx": "cond=0.986, ambig=0.986, comp_ho=0.749, traj_h2/mid/rev=1.000/1.000/0.975, rare=1.000, rev_adapt=1.000, post_noise=0.994, noise_dN=0.0.",
+        "track2_real_dinov2_n16_1302xx": "SeenUnP=0.8038, Ambig=0.6797, Rare=0.9964, RevAd=0.8470, PostSn=0.8296, NBloat=0.0."
+      },
+      "failure_domains": "Higher ops/tick (23,042) than HYBRID (16,741); Wave 1 covariance C_xx drifted under noise until noise-gating was added in v2."
+    },
+    {
+      "id": "M04_MGPG_V2",
+      "name": "MGPG_V2 (Morphogenetic Growing Predictive Gas + Slow Bilinear Manifold)",
+      "status": "partial_qualified_with_honest_limits",
+      "source": "src/so19_mgpg_discovery.cpp + src/so19_unified_morpho_suite.cpp + src/so19_vivarium_mgpg.cpp",
+      "evidence": {
+        "track1_n16_1301xx": "cond=0.997, ambig=0.895, comp_ho=0.741, rare=1.000, rev_adapt=0.991, unflip=0.998, post_noise=0.997, noise_dN=0.0 at 8,026 ops/tick.",
+        "honest_limits": "Trails TCAM/HYBRID on retrospective contradiction revision (traj_rev=0.616 vs 0.975) and prototype-averaged Phase D replay (+0.0388) trails exact-transition FILTERED_PRIORITY_REPLAY (+0.0551)."
+      }
+    },
+    {
+      "id": "M05_HTLF_TILED_GPU",
+      "name": "HTLF (Hardware-Friendly Sparse Tiled Heterogeneous Field — CPU + Metal + CUDA)",
+      "status": "hardware_scaling_qualified_cognitive_partial",
+      "source": "src/so19_htlf_common.hpp + src/so19_htlf_metal.mm + src/so19_htlf_cuda.cu + src/so19_htlf_cpu_bench.cpp + src/so19_vivarium_htlf.cpp",
+      "evidence": {
+        "full_state_gpu_parity": "2,164,608 floats + 1,632 ints = 0 int mismatches, max_abs_diff <= 2.46e-7 across M5 Pro Metal, RTX 3080 Ti (cuda:0), RTX 3060 (cuda:1) for both inference_only and plasticity_on.",
+        "scaling_pareto": "B=1 single individual: M5 Pro CPU 1T wins (6.84–7.88 us/tick vs 40–90 us GPU launch overhead, 393x–401x speedup over Dense at N=65,536 across M5/x299/Lenobox). B=256 batched at N=65,536 (4.23 GB alloc, 0.24% active): RTX 3080 Ti hits 11.24 MT/s (inference) / 6.91 MT/s (plasticity_on, 4.2x vs CPU 8T, 21.9x vs CPU 1T); M5 Pro Metal hits 6.29 / 4.26 MT/s.",
+        "honest_cognitive_negative": "Under symmetric LRs in Track 1 n=16, HTLF_V2 LEARNED_GATE starved g_l3 during Phase B novelty (comp_ho=0.530 vs HOMOG_FAST 0.668 / SHAM_SWITCH 0.688)."
+      }
+    },
+    {
+      "id": "M06_VIVARIUM_V2",
+      "name": "Vivarium v2 (SC19V2 Dynamic-Morphology Lifecycle, RAM-First Gzip Telemetry & Live Lab Bench)",
+      "status": "operational_verified",
+      "source": "src/so19_vivarium_common.hpp + vivarium/{contract,commands,v2_commands,v2_ui,vivarium_v2_test}.go",
+      "evidence": "12/12 Go tests PASS (incl. all 5 SO-18 tests); zero remove_all hazard; 0.0 byte-exact 2-hop/3-hop separate-OS-process parity across 4 substrates (mgpg, htlf, hybrid, continuum); x299->Lenobox 0.0 byte-exact cross-host restore; 10.56x–12.41x lossless gzip telemetry compression (32.7 MB total across 3 hosts at 1h vs SO-18 11.2 GB); strict role=reference 403 UI & CLI guard."
+    },
+    {
+      "id": "M07_CONTINUUM_CORE_V2",
+      "name": "ContinuumCore v2 Unified Paged Medium & Native Device-Resident Multi-Backend Substrate (SO19_CONTINUUM_V2)",
+      "status": "foundation_verified_10min_resident",
+      "source": "src/continuum/{continuum_arena,continuum_math_common,continuum_canonical_ops,continuum_v2_engine,continuum_v2_serialize}.hpp + src/continuum/backends/{backend_interface,backend_cpu,backend_cuda}.hpp + src/continuum/backends/backend_cuda.cu + src/continuum/backends/backend_metal.{hpp,metal,mm} + src/so19_vivarium_continuum_v2.cpp + src/so19_stress_probe.cpp + src/continuum/Makefile",
+      "provenance": "PR #86 Review 1-4 + bounded operational verification + Foundation Amendment 7742123946 (D014-D022, results/so19_continuum_v2_verification.json, results/so19_continuum_v2_characterization.json, results/so19_foundation_stress_probes.json); ideas/geometric-trajectory-fields-and-weak-forks.md (Seeds A-D); CONTINUUM_ARCHITECTURE.md",
+      "primitives": [
+        "Canonical multi-backend transition contract (continuum_canonical_ops.hpp: sc_canon_multigroup_dist2, sc_canon_predict_geometry_with_transition, sc_canon_slow_manifold_eval, sc_canon_update_region_mod_and_laws, sc_canon_next_ready_time, sc_canon_eval_weak_fork_decision, sc_canon_project_obs_to_z, strict exact-correlation sc_canon_pending_pred_matches) shared across CPU, CUDA, and Metal",
+        "End-to-end GPU/CPU sensory ingress & grounding (SensoryIngressPacket -> sc_canon_project_obs_to_z -> native routing & trajectory select/create -> real Activation with STAGE_INGESTED + uncommitted PendingPrediction + READOUT_PENDING slot -> IngressResult with actual accepted status)",
+        "Runtime-extensible paged SoA arenas (NodePage, ActivationPage with stage_completed_mask, TrajectoryPage, EdgePage, ColdSummaryPage, DimGroupPage) bounded by ResourceBudget rather than fixed compile-time arrays (with explicit MAX_REGIONS_V2=8 and MAX_SEGMENTS_V2=32 upper bounds)",
+        "Generation-safe Handle64, O(1) IdMapTable, disjoint even/odd host/device logical IDs (next_host_logical_id += 2, next_device_logical_id += 2), DomainOwnership protocol, and immutable orig_node_logical_id/orig_geom_version/m_snap separate from NodeRemapRecord",
+        "Seed A: Continuous latent geometry prediction z_next = F(...) with Edge::delta_z & multi-DimGroupPage distance (OP_GEOM_PREDICT_RESOLVE, stage_phase=0, STAGE_GEOM_DONE), preserving unrepresented gaps (MORPHO_SPROUT_SHADOW)",
+        "Seed B: Scheduler dependency-stage enforcement (StageMaskV2 STAGE_INGESTED..STAGE_PLASTICITY_DONE, WorkItem::{dep_act_id, dep_stage_required, expected_traj_gen, stage_phase, event_correlation_id}) grouped into homogeneous (op_type, dim_group_id, stage_phase) WorkBatchHeaders that never span different stage_phases, with per-trajectory concurrency guard & protected rare-priority lane",
+        "Seed C: Cross-trajectory factor dereferencing (OP_HIST_ATTN_DEREF, stage_phase=1, STAGE_HIST_DONE) with shared-ancestry deduplication (sc_corr_aware_factor_weight), SlowManifoldV2 readout, ColdSummaryPage fallback, genuine 2-step y_horizon2/has_horizon2, and transaction-scoped readout table (readouts[READOUT_TABLE_CAP], ReadoutStatusV2, IContinuumBackend::query_prediction_readout with pending/resume)",
+        "Seed D: Dedicated OP_WEAK_FORK_EVAL (k_cuda_weak_fork_eval, k_metal_weak_fork_eval) for runnable WEAK_SPECULATIVE forks + OP_RETRO_CAUSAL_TRAVERSE over directed EdgePages (A->B != B->A) and strict exact event_correlation_id grounding (PendingPrediction::{pred_committed, consumed, learning_pending}, STAGE_GROUNDED -> OP_PLASTICITY_GEOM_UPD stage_phase=3 STAGE_PLASTICITY_DONE)",
+        "Three unified backends on backend_interface.hpp (IContinuumBackend, BackendPlacementTable, EquivalenceContract single_step_f32_tol=1e-4f, execute_resident_chain, query_next_ready_time, ingest_event_to_device, query_prediction_readout, device-resident commit_deltas_resident via k_cuda_commit_deltas / k_metal_commit_deltas, zero silent CPU fallback)"
+      ],
+      "contracts": {
+        "checkpoint": "SC19V3 (substrate_id=106, schema_version=3) padding-free field-by-field binary + triple SHA-256 + atomic tmp->fsync->rename + sync_for_host_boundary() + live ResourceBudget expansion & segment repartitioning (migrate_and_restore_v3) + non-mutating SC19V2->SC19V3 importer (import_sc19_v2_to_v3 / --import-v2-ckpt)",
+        "equivalence": "EquivalenceContract single_step_f32_tol=1e-4f, multi_step_f32_tol=5e-3f, deterministic_reduction=1 canonical (node_logical_id, act_logical_id) delta commit (host or device-resident)",
+        "controls": ["set_law", "blend_law", "set_modulation", "set_tempo_vs_tau", "set_region_cadence", "set_history_influence", "set_branch_budget", "set_temporal_decay", "set_freeze_mask", "freeze_plasticity", "freeze_morphology", "attach_organ", "detach_organ", "inspect_summary", "checkpoint", "stop"]
+      },
+      "evidence": "FOUNDATION NATIVE-RESIDENT VERIFIED (results/so19_continuum_v2_verification.json + results/so19_continuum_v2_characterization.json + results/so19_foundation_stress_probes.json): (1) Single-step differential parity <= 9.4e-8 across CPU/CUDA/Metal; (2) 11/11 test-recovery (CPU/CUDA/Metal), 4/4 bit-exact verify-parity, and Vivarium v2 Go tests all PASS; (3) Wave-2/2.5 ~10-min integrated developmental stress probes (8,192 nodes / 256 trajs, 5 phases incl. silence, 5 live ControlDeltaPacket interventions, SC19V3 round-trip): M5 Pro CPU 53,915 ops/s (7.8x Wave-1, 8.88M acts, 1.77M silence1 acts, SC19V3 PASS); M5 Pro Metal 6,629 ops/s (4,762x H2D reduction: 285.8 GB -> 60.0 MB, 5.1x lower RSS, +1,396 nodes / +1,156 edges, SC19V3 PASS); x299 RTX 3080 Ti 1.78 ms/step (11.2x Wave-1, 31.9x silence1 speedup, 3.8x faster per step than Metal, +1,927 nodes / +1,379 edges, 45-62C / 324 MiB VRAM, SC19V3 PASS); x299 RTX 3060 32K nodes / 1,024 trajs 2.71 ms/step (SC19V3 PASS). Exploratory scratch foundation verification, not sealed scientific qualification.",
+      "failure_domains": "Open developmental tuning items preserved for SO-20: (1) Metal 10-min probe wrote cold_summaries_written=0, causing pred_ready_rate to drop to 0.094 once hot act_pages saturated (16,384 slots); (2) CUDA 10-min probe ran 232K silence quiet-consolidation steps cleanly with silence1_new_acts=0 and retrieval_gini=0.888 (vs CPU 1.77M silence acts); (3) OrganPortV2 live external feeds and single-individual multi-GPU sharding remain explicitly deferred; Lenobox lacks zlib.h for so19_stress_probe.cpp."
+    },
+    {
+      "id": "M08_CONTINUUM_GPU_V3",
+      "name": "ContinuumGPU v3 / v3s — GPU-First Spatially Tiled SRAM Morphogenetic Field + Typed Microprogram ISA + Full Semantic Foundation",
+      "status": "semantic_foundation_verified_cpu_cuda_metal",
+      "source": "src/gpu_first/{continuum_v3_semantic_contract.hpp,continuum_v3s_ref.hpp,so19_v3s_acceptance.cpp,continuum_v3s_cuda.cu,continuum_v3s_metal.mm,Makefile} + CONTINUUM_V3_SEMANTIC_FOUNDATION.md + src/gpu_first/{continuum_v3_contract.hpp,continuum_v3_cuda.cu,continuum_v3_metal.mm,continuum_v3_cpu.cpp}",
+      "provenance": "PR #86 Proposals 7748526868, 7752189933, 7752203609, 7752221372 + EmbeddingGemma-2/Qwen steering amendment (D023-D024); results/so19_gpu_first_feasibility.json, results/so19_gpu_first_v3_10min_probes.json, results/so19_v3s_semantic_foundation.json",
+      "primitives": [
+        "Design B Spatially Tiled SRAM Execution: 256 nodes/tile (192 seeded + 64 dynamic sprout reserve), 8 KB fp16 tile geometry + metadata (~15.7 KB SMEM, 0 register spills), ping-pong local SRAM frontier lists + double-buffered versioned cross-tile mailboxes (0 deferred/rejected work)",
+        "Design D Compact Typed Microprogram ISA: 64-bit MicroInstrV3, MAX_PROG_LEN=16 acyclic DAG, static host verifier (verify_microprogram), fused fast-paths for canonical motifs 0..3 + warp-coherent 16-op GPU interpreter for custom/Vivarium-injected laws 4..63",
+        "Full GPU-resident SynapticContinuum semantics: immutable append-only CausalActRecordV3 + automatic device-side watermark hot->cold ColdSummaryV3 archival (protecting V3_ACT_PINNED_RARE), local tile sprouting/pruning, weak forks, convergence, read-only retrospective branching, 6D modulation, correlation-bound sensory perturbation/grounding, live ControlDeltaV3 interventions, and coherent-cut SC19V4 checkpointing"
+      ],
+      "evidence": "FEASIBILITY & 10-MIN 64K-NODE STRESS PROBES PASS (exploratory scratch, not sealed qualification): (1) 256K/32K feasibility winner on all 3 GPUs (RTX 3080 Ti 222.71M/s, RTX 3060 93.58M/s, M5 Pro Metal 117.70M/s, 0 drops); (2) 10-min 64K/8K integrated probes: RTX 3080 Ti 185.88M trans/s (111.65B transitions, 22.57B silence1 acts, 1.03M cold summaries, 34.1B custom Design D execs, 1.7 KB runtime D2H, 100% gpu_util/68.5C, SC19V4 PASS); RTX 3060 76.82M trans/s (46.13B transitions, 100% gpu_util/69.2C, SC19V4 PASS); M5 Pro Metal 33.64M trans/s sustained (88.8M burst, 19.38B transitions, 65.3M cold summaries, SC19V4 PASS); M5 Pro CPU Ref 8K/1K 3.74M trans/s (2.24B transitions, SC19V4 PASS).",
+      "failure_domains": "Open developmental tuning for SO-20: CUDA 10-min runs showed higher visit concentration (visit_gini=0.979/0.977, geom_eff_rank=15.40) while Metal's fatigue-driven exploration kept visit_gini=0.756 with geom_eff_rank=6.47; laptop M5 Pro thermally throttles from 88.8M/s burst to 33.6M/s over 10 min whereas desktop dual-GPU x299 sustains flat clocks. SC19V4 is a new GPU-first coherent-cut format; prior SC18V1/SC19V2/SC19V3 lineages remain preserved untouched."
+    }
+  ]
+}

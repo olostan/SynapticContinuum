@@ -9,7 +9,7 @@ import (
 )
 
 func printUsage() {
-	fmt.Print(`vivarium — Persistent Developmental Lifetime Supervisor & Safety Watchdog (Contract v1.0)
+	fmt.Print(`vivarium — Persistent Developmental Lifetime Supervisor & Safety Watchdog (Contract v1.0 / v2.0)
 
 Usage:
   vivarium [--root <dir>] <subcommand> [flags]
@@ -18,7 +18,11 @@ Subcommands:
   init        Initialize individual directory, immutable meta.json, and register in lifetime_registry.json
   launch      Start native binary detached (setsid), record PID and lease_until_utc
   status      Show status, PID liveness, wall age, active compute sec, ticks, and health
-  observe     Read-only tail of telemetry.jsonl
+  observe     Read-only tail of telemetry (telemetry_chunks/*.jsonl.gz + telemetry.jsonl)
+  inspect     Inspect full live status, telemetry summary, capability manifest, and morphology stats
+  compare     Side-by-side tabular/JSON comparison of multiple individuals or parent vs fork
+  control     Typed, versioned, idempotent dynamic control dispatch (fork-safe reference guard)
+  ui          Lightweight embedded HTTP live lab bench (sparklines, lineage tree, fork-only controls)
   steer       Enqueue typed idempotent command (.cmd.json) into commands/ (max 64)
   checkpoint  Request consistent checkpoint and wait for ack (or --no-wait)
   fork        Fork child from verified parent checkpoint (optionally --launch)
@@ -76,6 +80,14 @@ func dispatch(argv []string) int {
 		err = runStatus(globalRoot, subArgs)
 	case "observe":
 		err = runObserve(globalRoot, subArgs)
+	case "inspect":
+		err = runInspect(globalRoot, subArgs)
+	case "compare":
+		err = runCompare(globalRoot, subArgs)
+	case "control":
+		err = runControl(globalRoot, subArgs)
+	case "ui":
+		err = runUI(globalRoot, subArgs)
 	case "steer":
 		err = runSteer(globalRoot, subArgs)
 	case "checkpoint":
