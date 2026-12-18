@@ -7,7 +7,7 @@ Companion to [architecture](../CONTINUUM_V4_ARCHITECTURE.md), [native model](01-
 ### Walkthrough A — birth, experience and learning from a simple world
 1. Create individual with immutable identity/clock/space/law registry, neutral shared modulation and empty acquired transforms/rendezvous/history. Organs initialized with declared pretrained priors if used. No fake history, nodes, self-fed pseudo-evidence, or forced background thought. Laboratory independently runs simple world.
 2. World presents observable ball/support events. Sensor encodes multiple situated observations in registered geometry, shared group/time/track hints. Ingress validates/publishes actual report(s), seeds permitted live continuation(s) with historical coordinate refs. A group is not a fictitious causal chain. If one isolated vector and no context, P0/no-motion baseline or abstain is legitimate.
-3. Later supported/motion observations enter in known source-time order. Context C0/C1 gathers current actual suffix and compatible observed past windows, even with zero centers. Independent index consumes visit/window samples; repeated uncovered contexts can grow index. Predictions use original vectors, not their future center IDs. T1 may select an imagined candidate and weak alternate, producing new own branch; no role confusion with actual later report.
+3. Later supported/motion observations enter in known source-time order. Context C0/C1 gathers current actual suffix, source-scoped chronological observed track window and compatible observed past windows, even with zero centers. Independent index consumes visit/window samples; repeated uncovered contexts can grow index. Predictions use original vectors, not their future center IDs. T1 may select an imagined candidate and weak alternate, producing new own branch; no role confusion with actual later report.
 4. On eligible context with declared observable horizon/track, native commits bounded forecast id and its law/context. Subsequent public sensor packet arrives; matcher tests applicability/time/identity/independence, writes evidence referencing precommitted target. Lab scores hidden actual event separately; does not feed hidden labels. A prediction already in history remains what it was when issued.
 5. Learner assembles chronological independently assessed train/holdout pairs; P1 contextual analogues become meaningful reference, P2 fits a conditional transform, publishes candidate after held-out comparison. Future contexts apply compatible model with gradually increasing influence if useful; irrelevant/unavailable model falls back. Repeated examples use variation and holdout; cannot assume P2 beats direct retrieval. Context, modulation and action mechanisms can use newly acquired evidence only in subsequent commitments.
 6. Subsequent novel object with similar relevant circumstances: does native prediction improve beyond no-motion, recent extrapolation, direct nearest-window, frozen and no-history baselines? Test group/time alternatives and old-context retention. Native imagined activity can now draw on this organization in absence of input. None of this requires a graph to grow a node per observation.
@@ -39,7 +39,7 @@ These v0 settings are intentional starting choices, not owner requirements or me
 | G0 native geometry | 256D normalized FP16 store FP32 accumulate; pinned real multilingual model & profile; optional 32D index, retained native anchor selectively | Verify model artifact/fixture provenance, geometry retrieval & time usefulness; 128D/768D or learned bridge if evidence |
 | Logical identity/layout | 128-bit producer-epoch+local sequence; blocked SoA, shared descriptor refs, primary + ≤3 extra contributor sidecar | Compact handles/format if exact lookup & lifecycle preserved |
 | Time | coarse per batch lifetime-ms + source time-domain/interval; horizon v0 one visible interval | Time variants; no native global iteration |
-| Context | C1/C2, own 8, older 4, other up to 8 ×4, siblings up to 8, shortlist 32, transform top2 | C0 baseline, ordered/context/group/old-rare ablations; shape caps not ontology |
+| Context | C1/C2, own 8, older 4, other up to 8 ×4 (observed track window among context inputs), siblings up to 8, shortlist 32, transform top2 | C0 baseline, ordered/context/group/old-rare ablations; shape caps not ontology |
 | Prediction | P0/P1 + P2 early acquired fit; F0 128 features, Q16, tangent bound 0.5, up to 4 candidates | direct outcome retrieval, residual/absolute targets, larger shape, calibrated uncertainty |
 | Group | shared mode, first test G≤4 | Compare independent modes/joint transfer |
 | Learner | batch ridge lambda 0.01, chronological 128+32 first pairs; bounded 4096/model reservoir, immutable versions; 0.1 influence increments after validation | SGD, rank, context-specialization; only claim acquired competence when held-out |
@@ -119,18 +119,18 @@ Implementation staged order is candidate; S1 includes evidence groundwork not pl
 
 ## 6. Traceability to owner/PI interview and previous evidence
 
-Primary rationale [issue #88](https://github.com/olostan/SynapticContinuum/issues/88), D01–D12 in body, later D23–D87 in thread. D54 [closure review](https://github.com/olostan/SynapticContinuum/issues/88#issuecomment-7840323672) defines C01–C10. This table identifies where those topics now have design contracts, not a claim owner accepted every v0 candidate.
+Primary rationale [issue #88](https://github.com/olostan/SynapticContinuum/issues/88), D01–D12 in body, later D23–D87 in thread. D13–D22 are also in the issue body/interview and their later refinements. D54 [closure review](https://github.com/olostan/SynapticContinuum/issues/88#issuecomment-7840323672) defines C01–C10. This table identifies where those topics now have design contracts, not a claim owner accepted every v0 candidate.
 
 | Closure | Decisions / rationale | Design location / acceptance |
 |---|---|---|
 | C01 native prediction/learning | D42–45, D55–57, D59, D68–69, D72–75 | Native §§3–6, development §§3–4; history/separate evidence/held-out/quiet |
 | C02 memory | D10, D24–30, D53, D58–59, D86–87 | Runtime §§4–6; rare/old retention and bounded storage |
 | C03 schema/geometry/time | P04, D02/D05, D24/D27–28, D40–41, D64–66, D72, D78–81 | Native §§1–2; development §§2–3; source and identity tests |
-| C04 morphology | D23–26, D63–64, D68 | Native §3; runtime §2; index disabled/move/overlap |
+| C04 morphology | D13–19, D23–26, D63–64, D68 | Native §3; runtime §2; index disabled/move/overlap |
 | C05 modulation/law framework | D30–33, D60–63, D70, D75, D84 | Native §6; runtime §3; actual law/coupling causality |
 | C06 lifecycle | D28–30, D46, D52–53, D73, D83 | Native §5; development §4; exact wake/recall/quiet |
 | C07 world/organ/evidence | D34–43, D47–52, D65–66, D74–81 | Development §§1–6; wholesome experiential loop, no truth leak |
-| C08 concurrency/resource | P01–08, D03–08, D23, D44–45, D70, D82–84 | Runtime §§1–3,7; leases, resource arbitration, equivalent work |
+| C08 concurrency/resource | P01–08, D03–08, D17–23, D44–45, D70, D82–84 | Runtime §§1–3,7; leases, resource arbitration, equivalent work |
 | C09 continuity | D09–10, D28, D58, [D85](https://github.com/olostan/SynapticContinuum/issues/88#issuecomment-7853798206), [D86](https://github.com/olostan/SynapticContinuum/issues/88#issuecomment-7853895797), [D87](https://github.com/olostan/SynapticContinuum/issues/88#issuecomment-7854061510) | Runtime §§4–6; bounded partial recovery |
 | C10 build/science | D12, D34–38, D45, D54, D70–71, D77, D87 | This document; progressive integration/portfolio/controls |
 
