@@ -68,10 +68,12 @@ flowchart TD
     Q -. allocates opportunity .-> A
     Q -. allocates opportunity .-> R
     S -. weak contextual hints .-> O
-    X[Laboratory observer] -. withheld outcomes and diagnostics .-> V
+    X[Laboratory observer] -->|withheld outcomes| Z[Isolated scientific scoring]
+    P -. sampled declared commitments .-> Z
+    I -. sampled received evidence .-> Z
 ```
 
-Arrows are data dependencies and feedback, **not a synchronous pipeline**. The laboratory observer's privileged state goes to **isolated scientific scoring**, never to native ingress or learning unless delivered through an explicitly declared public observation channel; native matcher V scores received evidence only. See [development contract §2](v4-design/02-DEVELOPMENT-ORGANS.md). A single process may implement several lanes; an arrow does not require IPC, a separate thread, microservice or kernel.
+Arrows are data dependencies and feedback, **not a synchronous pipeline**. The laboratory observer's privileged state goes to **isolated scientific scoring (Z)**, never to native matcher V, ingress or learning; only independently declared public observation channels provide native experience. An explicitly authorized teacher intervention is distinct, never hidden. See [development contract §2](v4-design/02-DEVELOPMENT-ORGANS.md). A single process may implement several lanes; an arrow does not require IPC, a separate thread, microservice or kernel.
 
 | Logical responsibility | Why necessary | Reads | Publishes | If unavailable |
 |---|---|---|---|---|
