@@ -46,6 +46,12 @@ struct ExtTestResult {
 };
 std::vector<ExtTestResult> run_s23_tests(v4::IBatchBackend& backend);
 std::vector<ExtTestResult> run_s4_tests();
+std::vector<ExtTestResult> run_integrated_assays_123(const std::string& backend_name,
+                                                     int device_index,
+                                                     const std::string& fixture_path);
+std::vector<ExtTestResult> run_integrated_assays_456(const std::string& backend_name,
+                                                     int device_index,
+                                                     const std::string& fixture_path);
 }  // namespace v4_suite_ext
 
 using namespace v4;
@@ -53,7 +59,7 @@ using namespace v4;
 namespace {
 
 struct SuiteArgs {
-    std::string gate    = "s1";
+    std::string gate    = "all";
     std::string backend = "cpu";
     int         device  = 0;
     std::string fixture = "/mnt/work/v4_scratch/fixtures/v4_world_eg2.bin";
@@ -82,7 +88,7 @@ static SuiteArgs parse_args(int argc, char** argv) {
         else if (arg == "--fixture" && i + 1 < argc) a.fixture = argv[++i];
         else if (arg == "--json" && i + 1 < argc) a.json_out = argv[++i];
         else if (arg == "--help" || arg == "-h") {
-            std::printf("Usage: v4_suite [--gate s1|all] [--backend cpu|cuda|metal] "
+            std::printf("Usage: v4_suite [--gate unit|s1|s23|s4|integrated|all] [--backend cpu|cuda|metal] "
                         "[--device N] [--fixture path] [--json out]\n");
             std::exit(0);
         }
@@ -699,7 +705,7 @@ static TestResult test_index_disabled_lagged_no_mutation() {
     RendezvousIndex rdv;
     for (uint64_t i = 0; i < 4; ++i) {
         ActId distinct_aid{{1, 500 + i}};
-        RendezvousPosting p{WindowId{{1, 50 + i}}, distinct_aid, h, OccRole::OBSERVED_REPORT, 100 + i, 1 + i};
+        RendezvousPosting p{WindowId{{1, 50 + i}}, distinct_aid, h, OccRole::OBSERVED_REPORT, 100 + i, 1 + i, TrajId{}, GroupId{}};
         rdv.observe_visit(p, v);
     }
     if (rdv.center_count() != 1) { r.detail = "expected 1 born center after 4 coherent windows"; return r; }
@@ -817,8 +823,14 @@ int main(int argc, char** argv) {
         return 3;
     }
 
+    const bool want_unit = (args.gate == "unit" || args.gate == "all");
+    const bool want_s1   = (args.gate == "s1"   || want_unit);
+    const bool want_s23  = (args.gate == "s23"  || want_unit);
+    const bool want_s4   = (args.gate == "s4"   || want_unit);
+    const bool want_int  = (args.gate == "integrated" || args.gate == "all");
+
     std::vector<TestResult> results;
-    if (args.gate == "s1" || args.gate == "all") {
+    if (want_s1) {
         results.push_back(test_geometry_c4_guard(args, *backend));
         results.push_back(test_identity_lease_c5());
         results.push_back(test_backend_stale_and_nonfinite(*backend));
@@ -829,18 +841,27 @@ int main(int argc, char** argv) {
         results.push_back(test_index_disabled_lagged_no_mutation());
         results.push_back(test_strict_silence_no_forced_energy(args, *backend));
     }
-    if (args.gate == "s23" || args.gate == "all") {
+    if (want_s23) {
         for (const auto& er : v4_suite_ext::run_s23_tests(*backend)) {
             results.push_back(TestResult{er.name, er.passed, er.detail});
         }
     }
-    if (args.gate == "s4" || args.gate == "all") {
+    if (want_s4) {
         for (const auto& er : v4_suite_ext::run_s4_tests()) {
             results.push_back(TestResult{er.name, er.passed, er.detail});
         }
     }
 
     backend->shutdown();
+
+    if (want_int) {
+        for (const auto& er : v4_suite_ext::run_integrated_assays_123(args.backend, args.device, args.fixture)) {
+            results.push_back(TestResult{er.name, er.passed, er.detail});
+        }
+        for (const auto& er : v4_suite_ext::run_integrated_assays_456(args.backend, args.device, args.fixture)) {
+            results.push_back(TestResult{er.name, er.passed, er.detail});
+        }
+    }
 
     int passed = 0;
     for (const auto& tr : results) {

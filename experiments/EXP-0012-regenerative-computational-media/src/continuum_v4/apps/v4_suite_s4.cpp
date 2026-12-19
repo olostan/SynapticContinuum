@@ -102,12 +102,15 @@ static ExtTestResult test_s4_1_organ_hub_single_winner_fork() {
         r.detail = "nonfinite response not rejected"; return r;
     }
 
-    // Timeout -> late reply becomes OBSERVED_REPORT (never resumes!)
+    // Timeout -> late reply becomes RECALLED with organ source_id_hash (never resumes!)
     if (hub.expire_due_waits(6000) != 1) { r.detail = "expected 1 expired wait"; return r; }
     ObservationPacket late_obs{};
     if (hub.resolve_response(make_resp(e2), 6500, &late_obs, 6) != ResolveOutcome::LATE_AS_OBSERVATION ||
-        late_obs.role != OccRole::OBSERVED_REPORT) {
-        r.detail = "late reply did not downgrade to LATE_AS_OBSERVATION"; return r;
+        late_obs.role != OccRole::RECALLED ||
+        late_obs.source_id_hash != hub.organ_source_id_hash() ||
+        late_obs.source_id_hash == 0) {
+        r.detail = "late reply did not downgrade to LATE_AS_OBSERVATION RECALLED with organ_source_id_hash";
+        return r;
     }
 
     // Fork abandonment
@@ -118,25 +121,54 @@ static ExtTestResult test_s4_1_organ_hub_single_winner_fork() {
         r.detail = "wait state not ABANDONED after fork"; return r;
     }
 
-    // Shadow paired-anchor commissioning quarantine
-    for (int i = 0; i < 4; ++i) {
+    // Shadow paired-anchor commissioning quarantine:
+    // (a) constant-cone-mean sham MUST be rejected (low margin / chance top-1)
+    OrganHub sham_hub;
+    for (int i = 0; i < 12; ++i) {
         ShadowAnchorPair p{}; p.src_space_id = 1; p.dst_space_id = 2; p.public_release_seq = i + 1;
-        unit_v(i, p.src_vec); unit_v(i, p.dst_vec);
+        unit_v(0, p.src_vec); p.src_vec[1 + (i % 8)] = 0.05f;
+        unit_v(0, p.dst_vec); p.dst_vec[1 + (i % 8)] = 0.05f;
+        sham_hub.record_shadow_pair(p);
+    }
+    if (sham_hub.validate_shadow_commissioning(8u, 0.5f)) {
+        r.detail = "shadow commissioning failed to reject constant-cone sham!"; return r;
+    }
+
+    // (b) shared low-rank rotated subspace (dst = R * B * z_i) MUST pass once >= 8 pairs
+    auto fill_rot_pair = [](int i, ShadowAnchorPair& p) {
+        p.src_space_id = 1; p.dst_space_id = 2; p.public_release_seq = static_cast<uint64_t>(i + 1);
+        std::memset(p.src_vec, 0, sizeof(p.src_vec));
+        std::memset(p.dst_vec, 0, sizeof(p.dst_vec));
+        uint64_t st = 0x9E3779B97F4A7C15ULL * static_cast<uint64_t>(i + 17);
+        float n2s = 0.0f, n2d = 0.0f;
+        for (uint32_t k = 0; k < 4u; ++k) {
+            st ^= st >> 12; st ^= st << 25; st ^= st >> 27;
+            float z = static_cast<float>(static_cast<int64_t>((st * 0x2545F4914F6CDD1DULL) >> 40) - (1LL << 23)) / static_cast<float>(1LL << 23);
+            p.src_vec[k] = z;
+            p.dst_vec[k + 8] = z;  // exact orthogonal rotation (shift by 8 dims)
+            n2s += z * z;
+            n2d += z * z;
+        }
+        float invs = 1.0f / std::sqrt(n2s > 1e-12f ? n2s : 1.0f);
+        float invd = 1.0f / std::sqrt(n2d > 1e-12f ? n2d : 1.0f);
+        for (uint32_t k = 0; k < 4u; ++k) { p.src_vec[k] *= invs; p.dst_vec[k + 8] *= invd; }
+    };
+    for (int i = 0; i < 4; ++i) {
+        ShadowAnchorPair p{}; fill_rot_pair(i, p);
         hub.record_shadow_pair(p);
     }
-    if (hub.validate_shadow_commissioning(8u, 0.7f)) {
+    if (hub.validate_shadow_commissioning(8u, 0.5f)) {
         r.detail = "shadow validated prematurely with only 4 pairs"; return r;
     }
-    for (int i = 4; i < 8; ++i) {
-        ShadowAnchorPair p{}; p.src_space_id = 1; p.dst_space_id = 2; p.public_release_seq = i + 1;
-        unit_v(i, p.src_vec); unit_v(i, p.dst_vec);
+    for (int i = 4; i < 20; ++i) {
+        ShadowAnchorPair p{}; fill_rot_pair(i, p);
         hub.record_shadow_pair(p);
     }
-    if (!hub.validate_shadow_commissioning(8u, 0.7f)) {
-        r.detail = "shadow commissioning failed with 8 aligned pairs"; return r;
+    if (!hub.validate_shadow_commissioning(8u, 0.5f)) {
+        r.detail = "shadow commissioning failed on valid rotated subspace"; return r;
     }
     r.passed = true;
-    r.detail = "single_winner=true rejects=cb/foreign/nan late_obs=true fork_abandon=true shadow_q=true";
+    r.detail = "single_winner=true rejects=cb/foreign/nan late_recalled=true fork_abandon=true sham_rej=true rot_ok=true";
     return r;
 }
 

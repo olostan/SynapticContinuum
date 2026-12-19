@@ -721,6 +721,9 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 obs_evidence_q_.push_back(PendingObsItem{p, om.act_id, h, ctx_sig});
             } else {
                 obs_q_drops_ += 1ULL;
+                if (lane_alloc_) {
+                    lane_alloc_->record_lane_dropped(static_cast<size_t>(RuntimeLane::EVIDENCE_LEARN), 1);
+                }
             }
         }
 
@@ -733,7 +736,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             ss.recipe.regime_key = native_regime_key_;
             ss.recipe.lifetime_ms = prev_snap.source_time_ms;
             ss.recipe.max_public_release_seq = prev_snap.release_seq;
-            ss.recipe.effective_credit = 1.0f;
+            ss.recipe.effective_credit = 0.5f;  // AUD-V4-033b: allows both t0->t1 and t1->t2 while keeping sum <= 1.0
             ss.recipe.independent_group_key = static_cast<uint32_t>(p.track_hint);
             ss.target_release_seq = p.public_release_seq;
             ss.sample_time_ms = lifetime_ms;
@@ -913,10 +916,9 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
             }
         }
 
-        // Unified prospective cohort: seal matched P0/P1/P2 commitments ONLY on fresh situated anchors
-        // (OBSERVED_REPORT or local_steps_after <= 1u, with track_hint != 0) — never on 500-step drifted heads!
-        const bool eligible_anchor = (fd.last_role == OccRole::OBSERVED_REPORT || bo.local_steps_after <= 1u);
-        if (bi == 0 && fd.track_hint != 0ULL && eligible_anchor) {
+        // Unified prospective cohort: seal matched P0/P1/P2 commitments on EVERY fresh situated
+        // OBSERVED_REPORT anchor with track_hint != 0 (AUD-V4-032b: no bi == 0 gate!)
+        if (fd.last_role == OccRole::OBSERVED_REPORT && fd.track_hint != 0ULL) {
             const auto& item = fb.items[bi];
             float z_head[V4_DIM]{};
             const bool have_head = (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, z_head) == ResolveStatus::EXACT);
@@ -1174,12 +1176,18 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         lane_alloc_->set_lane_ready(static_cast<size_t>(RuntimeLane::EVIDENCE_LEARN),
                                     static_cast<uint32_t>(std::max<size_t>(8u, obs_q_sz)), 1.0f);
         lane_alloc_->set_lane_ready(static_cast<size_t>(RuntimeLane::RECALL_REVIVAL), 4u, 1.0f);
+        if (drop_delta > 0) {
+            lane_alloc_->record_lane_dropped(static_cast<size_t>(RuntimeLane::INDEX), drop_delta);
+        }
         lane_alloc_->grant_all(smod, 128u);
-        const float gain = v4_clamp(1.0f + 0.25f * smod.m[0], 0.5f, 1.5f);
-        lane_prop_budget_.store(static_cast<uint32_t>(v4_clamp(static_cast<float>(cfg_.batch_target) * gain, 4.0f, static_cast<float>(cfg_.batch_target * 2u))), std::memory_order_relaxed);
-        lane_idx_budget_.store(static_cast<uint32_t>(v4_clamp(64.0f * gain, 16.0f, 128.0f)), std::memory_order_relaxed);
-        lane_learn_budget_.store(static_cast<uint32_t>(v4_clamp(32.0f * gain, 8.0f, 64.0f)), std::memory_order_relaxed);
-        lane_revive_budget_.store(static_cast<uint32_t>(v4_clamp(2.0f * gain, 1.0f, 4.0f)), std::memory_order_relaxed);
+        const float w_prop = v4_clamp(lane_alloc_->effective_weight(static_cast<size_t>(RuntimeLane::PROPAGATION), smod), 0.25f, 2.0f);
+        const float w_idx  = v4_clamp(lane_alloc_->effective_weight(static_cast<size_t>(RuntimeLane::INDEX), smod), 0.25f, 2.0f);
+        const float w_lrn  = v4_clamp(lane_alloc_->effective_weight(static_cast<size_t>(RuntimeLane::EVIDENCE_LEARN), smod), 0.25f, 2.0f);
+        const float w_rev  = v4_clamp(lane_alloc_->effective_weight(static_cast<size_t>(RuntimeLane::RECALL_REVIVAL), smod), 0.25f, 2.0f);
+        lane_prop_budget_.store(static_cast<uint32_t>(v4_clamp(static_cast<float>(cfg_.batch_target) * w_prop, 4.0f, static_cast<float>(cfg_.batch_target * 2u))), std::memory_order_relaxed);
+        lane_idx_budget_.store(static_cast<uint32_t>(v4_clamp(64.0f * w_idx, 16.0f, 128.0f)), std::memory_order_relaxed);
+        lane_learn_budget_.store(static_cast<uint32_t>(v4_clamp(32.0f * w_lrn, 8.0f, 64.0f)), std::memory_order_relaxed);
+        lane_revive_budget_.store(static_cast<uint32_t>(v4_clamp(2.0f * w_rev, 1.0f, 4.0f)), std::memory_order_relaxed);
     }
 
     // Poll in-flight async GPU batch if active

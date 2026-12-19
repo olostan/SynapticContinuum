@@ -153,7 +153,8 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
         }
     }
 
-    matcher_->expire_open_before(now_ms, TimeDomain::SIM_MS, 600ULL);
+    matcher_->expire_open_before(metrics().sim_ms, TimeDomain::SIM_MS, 600ULL);
+    matcher_->expire_open_before(now_ms, TimeDomain::LIFETIME_MS, 600ULL);
     run_learner_fit(now_ms);
 }
 
@@ -436,7 +437,10 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
             sample_store_->deserialize_state(rr.payload.sample_store_state.data(), rr.payload.sample_store_state.size());
         }
         if (!rr.payload.slab_store_state.empty()) {
-            slab_store_->deserialize_state(rr.payload.slab_store_state.data(), rr.payload.slab_store_state.size());
+            if (!slab_store_->deserialize_state(rr.payload.slab_store_state.data(), rr.payload.slab_store_state.size())) {
+                metrics_.finite_ok = false;
+                metrics_.nonfinite_rejects += 1ULL;
+            }
         }
         if (!rr.payload.trajectory_history_state.empty()) {
             const uint8_t* td = rr.payload.trajectory_history_state.data();

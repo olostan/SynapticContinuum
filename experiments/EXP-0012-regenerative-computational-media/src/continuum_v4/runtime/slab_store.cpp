@@ -635,7 +635,8 @@ bool SlabStore::deserialize_state(const uint8_t* data, size_t len) {
 
     std::vector<WarmWindowEntry> wtmp;
     struct HotSnap {
-        uint32_t slab_id = 0, gen = 0, valid_len = 0;
+        uint32_t slab_id = 0, valid_len = 0;
+        uint64_t gen = 0;
         uint8_t lifecycle = 0;
         uint64_t max_rel = 0, created_ms = 0;
         std::vector<ActId> act_ids;

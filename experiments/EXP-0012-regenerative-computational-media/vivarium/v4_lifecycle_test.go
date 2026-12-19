@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -183,14 +184,18 @@ func TestRunV4CheckpointAndForkSeed(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(parentDir, "checkpoints", "ckpt_latest.v4c"), makeValidV4Ckpt(1, []byte("PARENT_PAYLOAD")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	trueSHA, _, err := sha256File("/bin/true")
+	truePath, err := exec.LookPath("true")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trueSHA, _, err := sha256File(truePath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	parentMeta := Meta{
 		SchemaVersion: SchemaVersion, IndividualID: parentID, RootID: parentID,
 		SubstrateName: "CONTINUUM_V4", SubstrateVersion: "4.0",
-		BinaryPath: "/bin/true", BinarySHA256: trueSHA,
+		BinaryPath: truePath, BinarySHA256: trueSHA,
 		Backend: "cpu", Dtype: "f32", Role: "reference", Seed: 42, CreatedUTC: utcNowISO(),
 	}
 	if err := writeJSONAtomic(filepath.Join(parentDir, "meta.json"), parentMeta); err != nil {
