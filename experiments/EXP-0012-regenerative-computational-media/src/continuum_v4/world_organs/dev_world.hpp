@@ -1,0 +1,220 @@
+#pragma once
+// SynapticContinuum V4 — Situated Developmental World (W5).
+// Emits prefix-only public observations (G0 256D) with monotone public_release_seq.
+// Hidden entity IDs, switch states, future frames, and ground-truth targets stay
+// strictly isolated inside ScientistTruth (never passed to native ingress or matcher).
+
+#include "../common/v4_geometry.hpp"
+#include "../common/v4_records.hpp"
+#include "../common/v4_types.hpp"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace v4 {
+
+// Observable action codes for action-conditioned episodes (0 = passive/no-op).
+enum class WorldAction : uint32_t {
+    NONE           = 0,
+    PUSH           = 1,
+    LIFT           = 2,
+    REMOVE_SUPPORT = 3,
+    WAIT           = 4,
+    INSPECT        = 5,
+    PROTECT        = 6
+};
+
+enum class EpisodeKind : uint8_t {
+    SUPPORT_REST            = 0,
+    MOTION_ROLL_DROP        = 1,
+    SUPPORT_LOSS            = 2,
+    OCCLUSION_REAPPEAR      = 3,
+    SURFACE_SWITCH_REVERSAL = 4,
+    FRAGILE_VS_SOFT         = 5,
+    DEPICTED_VS_LIVE        = 6,
+    NOVEL_TRANSFER          = 7,
+    ACTION_CONDITIONED      = 8,
+    STRICT_SILENCE          = 9
+};
+
+// Public prefix-only observation delivered across the declared world->organ boundary.
+// Contains NO hidden entity IDs, NO switch labels, and NO future target vectors.
+struct ObservationPacket {
+    uint64_t    packet_seq          = 0;
+    uint64_t    public_release_seq  = 0;  // monotone per epoch, independent of native work
+    uint64_t    world_epoch         = 1;
+    uint64_t    source_id_hash      = 0;
+    GeometryKey geom_key;
+
+    uint64_t    source_time_ms      = 0;  // SIM_MS
+    uint64_t    receipt_lifetime_ms = 0;  // LIFETIME_MS
+    TimeDomain  time_domain         = TimeDomain::SIM_MS;
+    OccRole     role                = OccRole::OBSERVED_REPORT;
+
+    GroupId     group_id;                 // observable episode/co-origin handle
+    uint64_t    track_hint          = 0;  // fallible source-scoped track hint (0 = unknown)
+    uint32_t    action_code         = 0;  // observable action context (0 = passive)
+    uint8_t     depicted_hint       = 0;  // 0=unknown, 1=live, 2=depicted
+    uint8_t     occluded_flag       = 0;  // 1=affirmative occlusion/missing
+    uint8_t     is_correction       = 0;
+    uint8_t     reserved            = 0;
+    float       reported_confidence = 1.0f;
+
+    float       z_256[V4_DIM];
+    uint16_t    z_fp16[V4_DIM];
+
+    ObservationPacket() {
+        std::memset(z_256, 0, sizeof(z_256));
+        std::memset(z_fp16, 0, sizeof(z_fp16));
+    }
+};
+
+// Isolated scientist-only ground truth record (NEVER exposed to native learner or matcher).
+struct ScientistTruth {
+    uint64_t    world_epoch           = 1;
+    uint64_t    anchor_release_seq    = 0;
+    uint64_t    target_release_seq    = 0;
+    uint64_t    anchor_time_ms        = 0;
+    uint64_t    target_time_ms        = 0;
+    uint64_t    horizon_ms            = 1000;
+    uint64_t    tolerance_ms          = 100;
+    EpisodeKind episode_kind          = EpisodeKind::SUPPORT_REST;
+    uint32_t    hidden_entity_id      = 0;
+    uint32_t    hidden_switch_state   = 0;
+    uint32_t    independent_group_key = 0;
+    uint32_t    true_item_idx         = 0;
+    uint32_t    distractor_idx[4]     = {0, 0, 0, 0};
+    bool        is_occluded           = false;
+    float       true_z_256[V4_DIM];
+    float       distractor_z_256[4][V4_DIM];
+
+    ScientistTruth() {
+        std::memset(true_z_256, 0, sizeof(true_z_256));
+        std::memset(distractor_z_256, 0, sizeof(distractor_z_256));
+    }
+};
+
+struct WorldScoreResult {
+    float cosine_error         = 1.0f;
+    float l2_error             = 2.0f;
+    float best_distractor_dot  = -1.0f;
+    float margin_vs_distractor = -2.0f;
+    bool  forced_choice_hit    = false;
+    bool  assessable           = false;
+};
+
+class DevWorld {
+public:
+    DevWorld();
+
+    bool load_fixture(const std::string& fixture_path,
+                      const GeometryProfile& profile,
+                      std::string* err = nullptr);
+
+    void reset(uint64_t seed,
+               uint64_t world_epoch = 1,
+               uint64_t silence_start_ms = 0,
+               uint64_t silence_end_ms = 0);
+
+    // Advance simulated clock; emits prefix-only public observations.
+    // During [silence_start_ms, silence_end_ms), emits strictly ZERO packets.
+    void advance_to(uint64_t sim_ms,
+                    uint64_t lifetime_ms,
+                    std::vector<ObservationPacket>& out_packets);
+
+    // Inject a specific curriculum episode starting at sim_ms.
+    // Returns observable GroupId for this episode stream.
+    GroupId inject_episode(EpisodeKind kind,
+                           uint64_t sim_ms,
+                           uint64_t lifetime_ms,
+                           std::vector<ObservationPacket>& out_packets,
+                           uint32_t horizon_ms = 1000,
+                           bool switch_branch_b = false);
+
+    // Apply an action-conditioned world transition.
+    GroupId apply_action(WorldAction action,
+                         uint64_t sim_ms,
+                         uint64_t lifetime_ms,
+                         std::vector<ObservationPacket>& out_packets);
+
+    // Emit a raw synthetic/unit-test observation packet with monotone release_seq.
+    ObservationPacket emit_custom_packet(const float z_256[V4_DIM],
+                                         uint64_t sim_ms,
+                                         uint64_t lifetime_ms,
+                                         GroupId group_id,
+                                         uint64_t track_hint = 0,
+                                         uint8_t occluded = 0,
+                                         uint64_t source_id_hash = 0);
+
+    // Clone world state with a new RNG seed for identical-prefix / swapped-future tests.
+    DevWorld clone_for_swapped_future(uint64_t new_seed) const;
+
+    // Isolated scientist-only accessors (NEVER wire into native ingress).
+    const std::vector<ScientistTruth>& scientist_truths() const { return truths_; }
+    WorldScoreResult scientist_score_prediction(const float pred_z[V4_DIM],
+                                                const ScientistTruth& truth) const;
+
+    uint64_t current_public_release_seq() const { return release_seq_; }
+    uint64_t current_sim_ms() const { return sim_ms_; }
+    uint64_t world_epoch() const { return world_epoch_; }
+    uint64_t episode_count() const { return episode_seq_; }
+    uint64_t silence_packets_emitted() const { return silence_emitted_; }
+    uint32_t item_count() const { return fixture_.n_items; }
+    bool     is_loaded() const { return loaded_; }
+    const GeometryKey& geom_key() const { return profile_.key; }
+
+    // Fetch L2-normalized vector from loaded fixture (wraps safely for 48-item fallback).
+    const float* item_vector(uint32_t idx) const;
+
+    bool in_silence_window(uint64_t sim_ms) const {
+        return silence_end_ms_ > silence_start_ms_ &&
+               sim_ms >= silence_start_ms_ && sim_ms < silence_end_ms_;
+    }
+
+private:
+    uint64_t next_rand();
+    uint32_t pick_in_range(uint32_t lo, uint32_t hi_inclusive);
+    uint32_t pick_distractor(uint32_t exclude_a, uint32_t exclude_b);
+    ObservationPacket make_packet(uint32_t item_idx,
+                                  uint64_t sim_ms,
+                                  uint64_t lifetime_ms,
+                                  GroupId group_id,
+                                  uint64_t track_hint,
+                                  uint32_t action_code,
+                                  uint8_t depicted_hint,
+                                  uint8_t occluded_flag,
+                                  float confidence);
+    void record_truth(uint64_t anchor_rel,
+                      uint64_t target_rel,
+                      uint64_t anchor_t,
+                      uint64_t target_t,
+                      uint64_t horizon_ms,
+                      EpisodeKind kind,
+                      uint32_t entity_id,
+                      uint32_t switch_state,
+                      uint32_t indep_group,
+                      uint32_t true_idx,
+                      bool occluded);
+
+    GeometryProfile            profile_;
+    GeometryFixture            fixture_;
+    bool                       loaded_ = false;
+    bool                       is_world_eg2_128_ = false;
+
+    uint64_t                   rng_state_ = 0x517CC1B727220A95ULL;
+    uint64_t                   world_epoch_ = 1;
+    uint64_t                   release_seq_ = 0;
+    uint64_t                   packet_seq_ = 0;
+    uint64_t                   episode_seq_ = 0;
+    uint64_t                   sim_ms_ = 0;
+    uint64_t                   next_scheduled_sim_ms_ = 0;
+    uint64_t                   silence_start_ms_ = 0;
+    uint64_t                   silence_end_ms_ = 0;
+    uint64_t                   silence_emitted_ = 0;
+    uint64_t                   default_source_hash_ = 0;
+
+    std::vector<ScientistTruth> truths_;
+};
+
+}  // namespace v4

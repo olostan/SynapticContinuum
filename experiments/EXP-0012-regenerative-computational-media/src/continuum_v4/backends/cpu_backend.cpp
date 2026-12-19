@@ -1,0 +1,552 @@
+// SynapticContinuum V4 — CPU reference oracle backend implementation.
+// Directly executes portable V4_HD math from common/v4_math_hd.hpp.
+
+#include "cpu_backend.hpp"
+
+#include "../common/v4_math_hd.hpp"
+
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <vector>
+
+namespace v4 {
+
+namespace {
+
+// Read-only physical hint gather matching CUDA/Metal C5 contract (zero atomics).
+bool cpu_gather_row_ro(const SlabDeviceView& view,
+                       const PhysHint& hint,
+                       const ActId& expected_id,
+                       float out_f32[V4_DIM]) {
+    if (!hint.has_hint()) return false;
+    if (hint.slab_id >= view.n_slabs) return false;
+    if (view.slab_gen[hint.slab_id] != hint.expected_gen) return false;
+    if (hint.row_idx >= view.slab_valid_len[hint.slab_id]) return false;
+    if (hint.row_idx >= view.rows_per_slab) return false;
+
+    const size_t flat_row =
+        static_cast<size_t>(hint.slab_id) * view.rows_per_slab + hint.row_idx;
+    if (expected_id.valid() && view.slab_act_ids[flat_row] != expected_id) {
+        return false;
+    }
+
+    const uint16_t* src = view.slab_z_fp16 + flat_row * V4_DIM;
+    for (uint32_t d = 0; d < V4_DIM; ++d) {
+        float v = v4_f16_to_f32(src[d]);
+        if (!v4_isfinite(v)) return false;
+        out_f32[d] = v;
+    }
+    return true;
+}
+
+bool cpu_check_lease_covers(const SlabReadLease* leases,
+                            uint32_t lease_count,
+                            uint32_t slab_id,
+                            uint64_t expected_gen) {
+    if (lease_count == 0 || leases == nullptr) return true;  // unmanaged oracle call
+    for (uint32_t i = 0; i < lease_count; ++i) {
+        if (leases[i].slab_id == slab_id &&
+            leases[i].flags != 0 &&
+            leases[i].epoch_gen == expected_gen) {
+            return true;
+        }
+    }
+    return false;
+}
+
+float cpu_ctx_mod_response(const ModulationSnapshot& mod) {
+    // Bounded contextual response to M6 (associative breadth + exploration preference).
+    return v4_clamp(0.5f * (mod.m[1] + mod.m[2]), -1.0f, 1.0f);
+}
+
+class CpuBatchBackend final : public IBatchBackend {
+public:
+    const char* name() const override { return "cpu"; }
+
+    bool init(const BackendInitConfig& cfg, std::string* err) override {
+        if (cfg.n_slabs == 0 || cfg.rows_per_slab == 0) {
+            if (err) *err = "cpu_backend: n_slabs and rows_per_slab must be > 0";
+            return false;
+        }
+        cfg_ = cfg;
+        const size_t total_rows =
+            static_cast<size_t>(cfg.n_slabs) * static_cast<size_t>(cfg.rows_per_slab);
+        const size_t slab_bytes =
+            cfg.n_slabs * (sizeof(uint64_t) + sizeof(uint32_t)) +
+            total_rows * (sizeof(ActId) + V4_DIM * sizeof(uint16_t));
+        const size_t model_bytes =
+            static_cast<size_t>(cfg.max_model_slots) * sizeof(ModelWeightsPacket);
+        if (cfg.lease_cap_bytes > 0 && (slab_bytes + model_bytes) > cfg.lease_cap_bytes) {
+            if (err) *err = "cpu_backend: requested allocation exceeds lease_cap_bytes";
+            return false;
+        }
+
+        slab_gen_.assign(cfg.n_slabs, 0ULL);
+        slab_valid_len_.assign(cfg.n_slabs, 0u);
+        slab_act_ids_.assign(total_rows, ActId::zero());
+        slab_z_fp16_.assign(total_rows * V4_DIM, 0u);
+
+        models_.resize(cfg.max_model_slots);
+        model_loaded_.assign(cfg.max_model_slots, 0u);
+        for (auto& m : models_) m.zero_init();
+
+        std::memset(proj32_mat_, 0, sizeof(proj32_mat_));
+        std::memset(q16_mat_, 0, sizeof(q16_mat_));
+        proj32_is_identity_scaled_ = false;
+        proj32_loaded_ = false;
+        allocated_bytes_ = slab_bytes + model_bytes + sizeof(proj32_mat_) + sizeof(q16_mat_);
+        initialized_ = true;
+        return true;
+    }
+
+    void shutdown() override {
+        slab_gen_.clear();
+        slab_valid_len_.clear();
+        slab_act_ids_.clear();
+        slab_z_fp16_.clear();
+        models_.clear();
+        model_loaded_.clear();
+        allocated_bytes_ = 0;
+        proj32_loaded_ = false;
+        initialized_ = false;
+    }
+
+    bool upload_slab_meta_and_rows(uint32_t slab_id,
+                                   uint64_t gen,
+                                   uint32_t valid_len,
+                                   uint32_t row_offset,
+                                   uint32_t row_count,
+                                   const ActId* act_ids,
+                                   const uint16_t* z_fp16,
+                                   std::string* err) override {
+        if (!initialized_) {
+            if (err) *err = "cpu_backend: not initialized";
+            return false;
+        }
+        if (slab_id >= cfg_.n_slabs) {
+            if (err) *err = "cpu_backend: slab_id out of range";
+            return false;
+        }
+        if (row_offset > cfg_.rows_per_slab || row_count > (cfg_.rows_per_slab - row_offset)) {
+            if (err) *err = "cpu_backend: row range out of bounds";
+            return false;
+        }
+        slab_gen_[slab_id] = gen;
+        slab_valid_len_[slab_id] = valid_len > cfg_.rows_per_slab ? cfg_.rows_per_slab : valid_len;
+        if (row_count > 0) {
+            const size_t base = static_cast<size_t>(slab_id) * cfg_.rows_per_slab + row_offset;
+            if (act_ids) {
+                std::memcpy(slab_act_ids_.data() + base, act_ids, row_count * sizeof(ActId));
+            }
+            if (z_fp16) {
+                std::memcpy(slab_z_fp16_.data() + base * V4_DIM,
+                            z_fp16,
+                            static_cast<size_t>(row_count) * V4_DIM * sizeof(uint16_t));
+            }
+        }
+        return true;
+    }
+
+    bool upload_model(uint32_t model_slot_idx,
+                      const ModelWeightsPacket& weights,
+                      std::string* err) override {
+        if (!initialized_) {
+            if (err) *err = "cpu_backend: not initialized";
+            return false;
+        }
+        if (model_slot_idx >= cfg_.max_model_slots) {
+            if (err) *err = "cpu_backend: model_slot_idx out of range";
+            return false;
+        }
+        models_[model_slot_idx] = weights;
+        model_loaded_[model_slot_idx] = 1u;
+        return true;
+    }
+
+    bool upload_proj32(const GeometryProfile& geom, std::string* err) override {
+        if (!initialized_) {
+            if (err) *err = "cpu_backend: not initialized";
+            return false;
+        }
+        if (!geom.validate(err)) return false;
+        std::memcpy(proj32_mat_, geom.proj32_mat, sizeof(proj32_mat_));
+        std::memcpy(q16_mat_, geom.q16_mat, sizeof(q16_mat_));
+        proj32_is_identity_scaled_ = (geom.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED);
+        proj32_loaded_ = true;
+        return true;
+    }
+
+    bool execute_batch(const PreparedWorkQueueDescriptor& desc,
+                       const PreparedContextItem* items,
+                       const SlabReadLease* leases,
+                       uint32_t lease_count,
+                       BatchOutputItem* out_items,
+                       BatchProfileStats* stats,
+                       std::string* err) override {
+        if (!initialized_) {
+            if (err) *err = "cpu_backend: not initialized";
+            return false;
+        }
+        if (desc.ready_count > 0 && (!items || !out_items)) {
+            if (err) *err = "cpu_backend: null items or out_items";
+            return false;
+        }
+
+        const auto t_start = std::chrono::steady_clock::now();
+        BatchProfileStats local_stats;
+        local_stats.vram_allocated_bytes = allocated_bytes_;
+        local_stats.vram_free_bytes =
+            (cfg_.lease_cap_bytes > allocated_bytes_) ? (cfg_.lease_cap_bytes - allocated_bytes_) : 0;
+
+        SlabDeviceView view;
+        view.n_slabs = cfg_.n_slabs;
+        view.rows_per_slab = cfg_.rows_per_slab;
+        view.slab_gen = slab_gen_.data();
+        view.slab_valid_len = slab_valid_len_.data();
+        view.slab_act_ids = slab_act_ids_.data();
+        view.slab_z_fp16 = slab_z_fp16_.data();
+
+        const bool tangent = (desc.tangent_control != 0);
+        const bool shadow = (desc.shadow_only != 0);
+        const bool can_write_out =
+            (!shadow) && (desc.output_slab_id != V4_NO_SLOT) && (desc.output_slab_id < cfg_.n_slabs);
+        uint32_t out_cursor = desc.output_row_offset;
+        const uint32_t out_limit =
+            can_write_out ? v4_minf(static_cast<float>(cfg_.rows_per_slab),
+                                    static_cast<float>(desc.output_row_offset + desc.output_capacity))
+                          : 0u;
+        const uint32_t out_limit_u =
+            can_write_out
+                ? ((desc.output_row_offset + desc.output_capacity < cfg_.rows_per_slab)
+                       ? (desc.output_row_offset + desc.output_capacity)
+                       : cfg_.rows_per_slab)
+                : 0u;
+        (void)out_limit;
+
+        double gather_ms = 0.0;
+        double compute_ms = 0.0;
+        double publish_ms = 0.0;
+        const float ctx_m = cpu_ctx_mod_response(desc.mod);
+
+        for (uint32_t bi = 0; bi < desc.ready_count; ++bi) {
+            const PreparedContextItem& it = items[bi];
+            BatchOutputItem& out = out_items[bi];
+            out = BatchOutputItem{};
+            std::memset(out.primary_z_fp32, 0, sizeof(out.primary_z_fp32));
+            std::memset(out.alt_z_fp32, 0, sizeof(out.alt_z_fp32));
+            out.primary_row = V4_NO_SLOT;
+            out.alt_row = V4_NO_SLOT;
+            out.new_status = FrontierStatus::PARKED;
+            out.local_steps_after = it.frontier.branch_local_steps;
+            out.next_due_ms = v4_cadence_next_due_ms(desc.batch_lifetime_ms, out.local_steps_after);
+
+            // --- Gather stage ---
+            const auto tg0 = std::chrono::steady_clock::now();
+            float z[V4_DIM];
+            bool head_leased = cpu_check_lease_covers(
+                leases, lease_count, it.frontier.head_hint.slab_id, it.frontier.head_hint.expected_gen);
+            if (!head_leased || !cpu_gather_row_ro(view, it.frontier.head_hint, it.frontier.head_act_id, z)) {
+                out.stale_hint_misses += 1u;
+                local_stats.stale_hint_misses += 1u;
+                out.new_status = FrontierStatus::PARKED;
+                const auto tg1 = std::chrono::steady_clock::now();
+                gather_ms += std::chrono::duration<double, std::milli>(tg1 - tg0).count();
+                continue;
+            }
+
+            float z_norm = v4_vec_norm(z, V4_DIM);
+            if (!v4_isfinite(z_norm) || z_norm < V4_NORM_EPS) {
+                out.nonfinite_rejected = 1u;
+                local_stats.nonfinite_rejects += 1u;
+                continue;
+            }
+
+            ContextSlotRef eff_slots[V4_F1_SLOTS];
+            float slot_vecs[V4_F1_SLOTS][V4_DIM];
+            for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+                eff_slots[s] = it.slots[s];
+                std::memset(slot_vecs[s], 0, sizeof(slot_vecs[s]));
+                if (!it.slots[s].present) continue;
+                bool ok = cpu_check_lease_covers(
+                              leases, lease_count, it.slots[s].hint.slab_id, it.slots[s].hint.expected_gen) &&
+                          cpu_gather_row_ro(view, it.slots[s].hint, it.slots[s].act_id, slot_vecs[s]);
+                if (!ok) {
+                    eff_slots[s].present = 0u;
+                    out.stale_hint_misses += 1u;
+                    local_stats.stale_hint_misses += 1u;
+                }
+            }
+            const auto tg1 = std::chrono::steady_clock::now();
+            gather_ms += std::chrono::duration<double, std::milli>(tg1 - tg0).count();
+
+            // --- Compute stage ---
+            const auto tc0 = std::chrono::steady_clock::now();
+            float f0_vec[V4_F0_DIM];
+            float f1_vec[V4_F1_BASE_DIM];
+            if (desc.feature_law == FeatureLaw::F0) {
+                v4_compute_f0(slot_vecs, eff_slots, q16_mat_, desc.mod,
+                              it.horizon_ms, it.horizon_known != 0, f0_vec);
+            } else {
+                v4_compute_f1_base(slot_vecs, eff_slots, proj32_mat_,
+                                   proj32_is_identity_scaled_, desc.mod,
+                                   it.horizon_ms, it.horizon_known != 0, f1_vec);
+            }
+
+            float cand_z[V4_P1_MAX_CANDS][V4_DIM];
+            float cand_R[V4_P1_MAX_CANDS] = {0, 0, 0, 0};
+            float cand_q[V4_P1_MAX_CANDS] = {0, 0, 0, 0};
+            uint8_t cand_valid[V4_P1_MAX_CANDS] = {0, 0, 0, 0};
+            uint32_t cand_count = 0;
+
+            const bool use_model =
+                (it.model_slot_idx != V4_NO_MODEL_SLOT) &&
+                (it.model_slot_idx < cfg_.max_model_slots) &&
+                (model_loaded_[it.model_slot_idx] != 0);
+
+            if (desc.pred_law == PredLaw::P0) {
+                bool ok = v4_eval_p0(z, it.recent_disp, it.has_recent_disp != 0,
+                                     it.recent_dt_ms, it.horizon_ms, it.horizon_known != 0,
+                                     tangent, cand_z[0]);
+                if (ok) {
+                    cand_valid[0] = 1u;
+                    cand_R[0] = it.has_recent_disp ? 0.5f : 0.0f;
+                    cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
+                    cand_count = 1u;
+                } else {
+                    out.nonfinite_rejected = 1u;
+                    local_stats.nonfinite_rejects += 1u;
+                }
+            } else if (desc.pred_law == PredLaw::P1) {
+                cand_count = V4_P1_MAX_CANDS;
+                for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+                    const P1CandidateItem& pc = it.p1_candidates[k];
+                    if (!pc.valid) continue;
+                    float zi[V4_DIM], yi[V4_DIM];
+                    bool z_ok = false, y_ok = false;
+                    if (pc.z_hint.has_hint()) {
+                        z_ok = cpu_check_lease_covers(leases, lease_count, pc.z_hint.slab_id, pc.z_hint.expected_gen) &&
+                               cpu_gather_row_ro(view, pc.z_hint, pc.z_act_id, zi);
+                        if (!z_ok) {
+                            out.stale_hint_misses += 1u;
+                            local_stats.stale_hint_misses += 1u;
+                        }
+                    } else {
+                        std::memcpy(zi, pc.z_inline, sizeof(zi));
+                        z_ok = v4_vec_all_finite(zi, V4_DIM);
+                    }
+                    if (pc.y_hint.has_hint()) {
+                        y_ok = cpu_check_lease_covers(leases, lease_count, pc.y_hint.slab_id, pc.y_hint.expected_gen) &&
+                               cpu_gather_row_ro(view, pc.y_hint, pc.y_act_id, yi);
+                        if (!y_ok) {
+                            out.stale_hint_misses += 1u;
+                            local_stats.stale_hint_misses += 1u;
+                        }
+                    } else {
+                        std::memcpy(yi, pc.y_inline, sizeof(yi));
+                        y_ok = v4_vec_all_finite(yi, V4_DIM);
+                    }
+                    if (!z_ok || !y_ok) continue;
+
+                    float dt = (it.p1_dt_ms[k] > 0.0f) ? it.p1_dt_ms[k] : pc.dt_ms;
+                    if (v4_eval_p1(z, zi, yi, dt, it.horizon_ms, it.horizon_known != 0,
+                                   tangent, cand_z[k])) {
+                        cand_valid[k] = 1u;
+                        cand_R[k] = pc.score;
+                        cand_q[k] = v4_t1_score(cand_R[k], it.a1_priming[k], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
+                    } else {
+                        out.nonfinite_rejected = 1u;
+                        local_stats.nonfinite_rejects += 1u;
+                    }
+                }
+            } else if (desc.pred_law == PredLaw::P2A && use_model) {
+                if (desc.feature_law == FeatureLaw::F0) {
+                    std::memset(f1_vec, 0, sizeof(f1_vec));
+                    std::memcpy(f1_vec, f0_vec, sizeof(f0_vec));
+                }
+                if (v4_eval_p2a(z, f1_vec, models_[it.model_slot_idx], tangent, cand_z[0])) {
+                    cand_valid[0] = 1u;
+                    cand_R[0] = 0.6f;
+                    cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
+                    cand_count = 1u;
+                } else {
+                    out.nonfinite_rejected = 1u;
+                    local_stats.nonfinite_rejects += 1u;
+                }
+            } else if (desc.pred_law == PredLaw::P2B && use_model) {
+                if (desc.feature_law == FeatureLaw::F0) {
+                    std::memset(f1_vec, 0, sizeof(f1_vec));
+                    std::memcpy(f1_vec, f0_vec, sizeof(f0_vec));
+                }
+                if (v4_eval_p2b(z, f1_vec, it.h_vec, it.h_mask, it.h_dim,
+                                models_[it.model_slot_idx], tangent, cand_z[0])) {
+                    cand_valid[0] = 1u;
+                    cand_R[0] = 0.65f;
+                    cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
+                    cand_count = 1u;
+                } else {
+                    out.nonfinite_rejected = 1u;
+                    local_stats.nonfinite_rejects += 1u;
+                }
+            }
+
+            uint32_t valid_cands = 0;
+            for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+                if (cand_valid[k]) ++valid_cands;
+                out.cand_scores[k] = (desc.sel_law == SelLaw::T0) ? cand_R[k] : cand_q[k];
+            }
+            local_stats.useful_candidates += valid_cands;
+            out.mode_dispersion = v4_mode_dispersion(cand_z, cand_valid, cand_count);
+
+            SelectionResult sel =
+                (desc.sel_law == SelLaw::T0)
+                    ? v4_eval_t0(cand_R, cand_valid, cand_count)
+                    : v4_eval_t1(cand_z, cand_q, cand_valid, cand_count);
+            const auto tc1 = std::chrono::steady_clock::now();
+            compute_ms += std::chrono::duration<double, std::milli>(tc1 - tc0).count();
+
+            // --- Publish stage ---
+            const auto tp0 = std::chrono::steady_clock::now();
+            if (!sel.park && sel.primary_idx >= 0) {
+                out.emitted_primary = 1u;
+                out.new_status = FrontierStatus::DELAYED;
+                out.local_steps_after = it.frontier.branch_local_steps + 1u;
+                out.next_due_ms = v4_cadence_next_due_ms(desc.batch_lifetime_ms, out.local_steps_after);
+                std::memcpy(out.primary_z_fp32, cand_z[sel.primary_idx], sizeof(out.primary_z_fp32));
+                if (it.a1_priming[sel.primary_idx] > 0.0f) {
+                    out.primed_used_mask |= (1u << sel.primary_idx);
+                }
+                // Record actual contributing parents (primary + up to 3 active context slots)
+                out.contributing_parents[0] = it.frontier.head_act_id;
+                uint32_t pc = 1u;
+                for (uint32_t s = 0; s < V4_F1_SLOTS && pc < V4_P1_MAX_CANDS; ++s) {
+                    if (eff_slots[s].present && eff_slots[s].act_id.valid() &&
+                        eff_slots[s].act_id != it.frontier.head_act_id) {
+                        out.contributing_parents[pc++] = eff_slots[s].act_id;
+                    }
+                }
+
+                if (can_write_out && out_cursor < out_limit_u) {
+                    const uint32_t row = out_cursor++;
+                    const uint64_t ns = it.frontier.head_act_id.id.ns_epoch ? it.frontier.head_act_id.id.ns_epoch : 1ULL;
+                    const ActId pid{ns, (desc.batch_id << 20) | (static_cast<uint64_t>(bi) * 2ULL + 1ULL)};
+                    const size_t flat = static_cast<size_t>(desc.output_slab_id) * cfg_.rows_per_slab + row;
+                    slab_act_ids_[flat] = pid;
+                    uint16_t* dst = slab_z_fp16_.data() + flat * V4_DIM;
+                    for (uint32_t d = 0; d < V4_DIM; ++d) dst[d] = v4_f32_to_f16(out.primary_z_fp32[d]);
+                    if (row + 1u > slab_valid_len_[desc.output_slab_id]) {
+                        slab_valid_len_[desc.output_slab_id] = row + 1u;
+                    }
+                    out.primary_row = row;
+                    out.primary_act_id = pid;
+                    local_stats.committed_occurrences += 1u;
+                }
+
+                if (sel.alt_idx >= 0) {
+                    out.emitted_alt = 1u;
+                    std::memcpy(out.alt_z_fp32, cand_z[sel.alt_idx], sizeof(out.alt_z_fp32));
+                    if (it.a1_priming[sel.alt_idx] > 0.0f) {
+                        out.primed_used_mask |= (1u << sel.alt_idx);
+                    }
+                    if (can_write_out && out_cursor < out_limit_u) {
+                        const uint32_t row = out_cursor++;
+                        const uint64_t ns = it.frontier.head_act_id.id.ns_epoch ? it.frontier.head_act_id.id.ns_epoch : 1ULL;
+                        const ActId aid{ns, (desc.batch_id << 20) | (static_cast<uint64_t>(bi) * 2ULL + 2ULL)};
+                        const size_t flat = static_cast<size_t>(desc.output_slab_id) * cfg_.rows_per_slab + row;
+                        slab_act_ids_[flat] = aid;
+                        uint16_t* dst = slab_z_fp16_.data() + flat * V4_DIM;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) dst[d] = v4_f32_to_f16(out.alt_z_fp32[d]);
+                        if (row + 1u > slab_valid_len_[desc.output_slab_id]) {
+                            slab_valid_len_[desc.output_slab_id] = row + 1u;
+                        }
+                        out.alt_row = row;
+                        out.alt_act_id = aid;
+                        local_stats.committed_occurrences += 1u;
+                    }
+                }
+            }
+            const auto tp1 = std::chrono::steady_clock::now();
+            publish_ms += std::chrono::duration<double, std::milli>(tp1 - tp0).count();
+        }
+
+        const auto t_end = std::chrono::steady_clock::now();
+        local_stats.stage_gather_ms = gather_ms;
+        local_stats.stage_compute_ms = compute_ms;
+        local_stats.stage_publish_ms = publish_ms;
+        local_stats.total_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
+        if (stats) *stats = local_stats;
+        return true;
+    }
+
+    DeviceMetrics query_device_metrics() const override {
+        DeviceMetrics m;
+        m.backend_name = "cpu";
+        m.device_name = "host-cpu-oracle";
+        m.vram_allocated_bytes = allocated_bytes_;
+        m.lease_cap_bytes = cfg_.lease_cap_bytes;
+        m.vram_total_bytes = cfg_.lease_cap_bytes;
+        m.vram_free_bytes =
+            (cfg_.lease_cap_bytes > allocated_bytes_) ? (cfg_.lease_cap_bytes - allocated_bytes_) : 0;
+        m.unified_memory = true;
+        m.max_model_slots = cfg_.max_model_slots;
+        m.max_slabs = cfg_.n_slabs;
+        m.rows_per_slab = cfg_.rows_per_slab;
+        return m;
+    }
+
+    bool download_slab_rows(uint32_t slab_id,
+                            uint32_t row_offset,
+                            uint32_t row_count,
+                            ActId* out_act_ids,
+                            uint16_t* out_z_fp16,
+                            std::string* err) override {
+        if (!initialized_) {
+            if (err) *err = "cpu_backend: not initialized";
+            return false;
+        }
+        if (slab_id >= cfg_.n_slabs) {
+            if (err) *err = "cpu_backend: slab_id out of range";
+            return false;
+        }
+        if (row_offset > cfg_.rows_per_slab || row_count > (cfg_.rows_per_slab - row_offset)) {
+            if (err) *err = "cpu_backend: row range out of bounds";
+            return false;
+        }
+        const size_t base = static_cast<size_t>(slab_id) * cfg_.rows_per_slab + row_offset;
+        if (out_act_ids && row_count > 0) {
+            std::memcpy(out_act_ids, slab_act_ids_.data() + base, row_count * sizeof(ActId));
+        }
+        if (out_z_fp16 && row_count > 0) {
+            std::memcpy(out_z_fp16,
+                        slab_z_fp16_.data() + base * V4_DIM,
+                        static_cast<size_t>(row_count) * V4_DIM * sizeof(uint16_t));
+        }
+        return true;
+    }
+
+private:
+    BackendInitConfig cfg_;
+    bool initialized_ = false;
+    bool proj32_loaded_ = false;
+    bool proj32_is_identity_scaled_ = false;
+    uint64_t allocated_bytes_ = 0;
+
+    std::vector<uint64_t> slab_gen_;
+    std::vector<uint32_t> slab_valid_len_;
+    std::vector<ActId>    slab_act_ids_;
+    std::vector<uint16_t> slab_z_fp16_;
+
+    std::vector<ModelWeightsPacket> models_;
+    std::vector<uint8_t>            model_loaded_;
+
+    float proj32_mat_[V4_PROJ32_DIM * V4_DIM]{};
+    float q16_mat_[V4_Q16_DIM * V4_DIM]{};
+};
+
+}  // namespace
+
+std::unique_ptr<IBatchBackend> create_cpu_backend() {
+    return std::make_unique<CpuBatchBackend>();
+}
+
+}  // namespace v4

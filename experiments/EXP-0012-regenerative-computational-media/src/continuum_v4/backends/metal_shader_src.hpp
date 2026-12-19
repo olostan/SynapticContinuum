@@ -1,0 +1,663 @@
+#pragma once
+// SynapticContinuum V4 — Embedded MSL 3.2 compute shader source.
+// Zero external dependencies; compiled at runtime via newLibraryWithSource.
+//
+// C5 contract: ZERO per-row/per-thread lease atomics in GPU gather kernels.
+// Pure read-only PhysHint validation (slab_id, slab_gen, row_idx < valid_len, ActId).
+//
+// Each batch item executes on one 32-lane simdgroup (threadgroup size = 32),
+// using hardware simd_sum reductions for 256D/512D dot products.
+
+namespace v4::metal_detail {
+
+static const char* const kV4MetalShaderSource = R"MSL(
+#include <metal_stdlib>
+using namespace metal;
+
+constant uint V4_DIM          = 256u;
+constant uint V4_PROJ32_DIM   = 32u;
+constant uint V4_Q16_DIM      = 16u;
+constant uint V4_F0_DIM       = 128u;
+constant uint V4_F1_SLOTS     = 12u;
+constant uint V4_F1_SLOT_W    = 42u;
+constant uint V4_F1_BASE_DIM  = 512u;
+constant uint V4_M_DIM        = 6u;
+constant uint V4_H_MAX_DIM    = 64u;
+constant uint V4_P1_MAX_CANDS = 4u;
+constant uint V4_P2_RANK      = 16u;
+constant uint V4_A1_SLOT_CAP  = 4u;
+constant uint V4_NO_SLOT      = 0xFFFFFFFFu;
+constant float V4_CLIP_AMB    = 2.0f;
+constant float V4_TAN_MAX_R   = 0.5f;
+constant float V4_CAD_C0_MS   = 1.0f;
+constant uint  V4_CAD_MAX_M   = 16u;
+constant float V4_NORM_EPS    = 1e-6f;
+constant float V4_P32_SCALE   = 2.8284271247461903f; // sqrt(256 / 32)
+constant uint  PHYS_HINT_VALID = 1u;
+
+// PredLaw / SelLaw / FeatureLaw / FrontierStatus enums
+constant uint PRED_P0  = 0u;
+constant uint PRED_P1  = 1u;
+constant uint PRED_P2A = 2u;
+constant uint PRED_P2B = 3u;
+
+constant uint SEL_T0   = 0u;
+constant uint SEL_T1   = 1u;
+
+constant uint FEAT_F0  = 0u;
+constant uint FEAT_F1  = 1u;
+
+constant uint STATUS_READY   = 0u;
+constant uint STATUS_DELAYED = 1u;
+constant uint STATUS_PARKED  = 2u;
+
+// Compact dispatch parameters (plain 4/8-byte fields, exact ABI match)
+struct V4MetalParams {
+    uint  n_slabs;
+    uint  rows_per_slab;
+    uint  max_model_slots;
+    uint  proj32_is_identity;
+    uint  ready_count;
+    uint  pred_law;
+    uint  sel_law;
+    uint  feature_law;
+    uint  tangent_control;
+    uint  shadow_only;
+    uint  output_slab_id;
+    uint  output_row_offset;
+    uint  output_capacity;
+    uint  reserved0;
+    ulong batch_lifetime_ms;
+    float mod_m[6];
+    uint  reserved1[2];
+};
+
+// Exact flat mirror of C++ structs (verified by v4_abi_check kernel + host static_assert)
+struct MLogicalId {
+    ulong ns_epoch;
+    ulong local_seq;
+};
+
+struct MPhysHint {
+    uint  slab_id;
+    uint  row_idx;
+    ulong expected_gen;
+    uint  flags;
+    uint  reserved;
+};
+
+struct MFrontierDesc {
+    MLogicalId traj_id;
+    MLogicalId head_act_id;
+    MPhysHint  head_hint;
+    MLogicalId group_id;
+    MLogicalId wait_intent_id;
+    ulong      wait_generation;
+    ulong      due_lifetime_ms;
+    ulong      last_step_ms;
+    uint       branch_local_steps;
+    uint       flags;
+    uchar      status;
+    uchar      last_role;
+    uchar      time_domain;
+    uchar      reserved;
+};
+
+struct MContextSlotRef {
+    MLogicalId act_id;
+    MLogicalId window_id;
+    MPhysHint  hint;
+    float      rel_time_ms;
+    float      score;
+    float      priming_val;
+    uchar      role;
+    uchar      discovery_route;
+    uchar      present;
+    uchar      time_known;
+    uchar      same_track;
+    uchar      track_known;
+    uchar      is_summary;
+    uchar      reserved[3];
+    // 2 bytes implicit padding before ulong on LP64 -> total 88 B (matches C++)
+    ulong      public_release_seq;
+};
+
+struct MP1CandidateItem {
+    MPhysHint  z_hint;
+    MLogicalId z_act_id;
+    MPhysHint  y_hint;
+    MLogicalId y_act_id;
+    float      dt_ms;
+    float      score;
+    uchar      valid;
+    uchar      is_summary;
+    ushort     reserved;
+    float      z_inline[V4_DIM];
+    float      y_inline[V4_DIM];
+};
+
+struct MPreparedContextItem {
+    MFrontierDesc    frontier;
+    MContextSlotRef  slots[V4_F1_SLOTS];
+    MP1CandidateItem p1_candidates[V4_P1_MAX_CANDS];
+    float            p1_dt_ms[V4_P1_MAX_CANDS];
+    float            a1_priming[V4_A1_SLOT_CAP];
+    float            a2_rep_hab;
+    float            d1_disp_offset;
+    float            h_vec[V4_H_MAX_DIM];
+    ulong            h_mask;
+    uint             h_dim;
+    uint             h_version;
+    float            horizon_ms;
+    uchar            horizon_known;
+    uchar            has_recent_disp;
+    ushort           reserved;
+    uint             model_slot_idx;
+    float            recent_disp[V4_DIM];
+    float            recent_dt_ms;
+};
+
+struct MModelWeightsPacket {
+    uint  version;
+    uint  h_dim;
+    ulong max_public_release_seq;
+    uchar has_p2b_interaction;
+    uchar has_h_residual;
+    ushort flags;
+    float W_z[V4_DIM * V4_DIM];
+    float W_c[V4_DIM * V4_F1_BASE_DIM];
+    float W_g[V4_DIM * V4_P2_RANK];
+    float U[V4_P2_RANK * V4_DIM];
+    float V[V4_P2_RANK * V4_F1_BASE_DIM];
+    float b[V4_DIM];
+    float W_h[V4_DIM * V4_H_MAX_DIM];
+    float W_gh[V4_DIM * V4_P2_RANK];
+    float U_z[V4_P2_RANK * V4_DIM];
+    float V_h[V4_P2_RANK * V4_H_MAX_DIM];
+    float normalizer_mean[V4_F1_BASE_DIM];
+    float normalizer_std[V4_F1_BASE_DIM];
+};
+
+struct MBatchOutputItem {
+    uchar      emitted_primary;
+    uchar      emitted_alt;
+    uchar      new_status;
+    uchar      nonfinite_rejected;
+    uint       primary_row;
+    uint       alt_row;
+    MLogicalId primary_act_id;
+    MLogicalId alt_act_id;
+    MLogicalId contributing_parents[V4_P1_MAX_CANDS];
+    float      cand_scores[V4_P1_MAX_CANDS];
+    float      mode_dispersion;
+    float      primary_z_fp32[V4_DIM];
+    float      alt_z_fp32[V4_DIM];
+    ulong      next_due_ms;
+    uint       local_steps_after;
+    uint       primed_used_mask;
+    uint       stale_hint_misses;
+    uint       reserved;
+};
+
+// Runtime ABI size verification kernel (called once on init)
+kernel void v4_abi_check(device uint* out_sizes [[buffer(0)]],
+                         uint tid [[thread_position_in_grid]]) {
+    if (tid == 0u) {
+        out_sizes[0] = (uint)sizeof(MLogicalId);
+        out_sizes[1] = (uint)sizeof(MPhysHint);
+        out_sizes[2] = (uint)sizeof(MFrontierDesc);
+        out_sizes[3] = (uint)sizeof(MContextSlotRef);
+        out_sizes[4] = (uint)sizeof(MP1CandidateItem);
+        out_sizes[5] = (uint)sizeof(MPreparedContextItem);
+        out_sizes[6] = (uint)sizeof(MModelWeightsPacket);
+        out_sizes[7] = (uint)sizeof(MBatchOutputItem);
+        out_sizes[8] = (uint)sizeof(V4MetalParams);
+    }
+}
+
+inline bool id_eq(MLogicalId a, MLogicalId b) {
+    return a.ns_epoch == b.ns_epoch && a.local_seq == b.local_seq;
+}
+
+inline bool id_valid(MLogicalId a) {
+    return a.ns_epoch != 0ul || a.local_seq != 0ul;
+}
+
+inline float v4_clamp_f(float x, float lo, float hi) {
+    return x < lo ? lo : (x > hi ? hi : x);
+}
+
+inline ulong v4_cadence_next_due(ulong t_ms, uint local_steps) {
+    uint v = 1u + local_steps;
+    uint fl = 0u;
+    while (v > 1u) { v >>= 1; fl += 1u; }
+    uint mult = 1u + fl;
+    if (mult > V4_CAD_MAX_M) mult = V4_CAD_MAX_M;
+    ulong delta = (ulong)(V4_CAD_C0_MS * (float)mult + 0.5f);
+    if (delta == 0ul) delta = 1ul;
+    return t_ms + delta;
+}
+
+// Read-only C5 PhysHint check + FP16->FP32 gather into threadgroup buffer.
+// ZERO atomics!
+inline bool gather_hint_vec(const MPhysHint hint,
+                            const MLogicalId expected_id,
+                            constant V4MetalParams& P,
+                            device const ulong* slab_gen,
+                            device const uint*  slab_valid_len,
+                            device const MLogicalId* slab_act_ids,
+                            device const half*  slab_z_fp16,
+                            uint lane,
+                            threadgroup float* dst) {
+    if ((hint.flags & PHYS_HINT_VALID) == 0u || hint.slab_id == V4_NO_SLOT || hint.row_idx == V4_NO_SLOT) {
+        return false;
+    }
+    if (hint.slab_id >= P.n_slabs) return false;
+    if (slab_gen[hint.slab_id] != hint.expected_gen) return false;
+    if (hint.row_idx >= slab_valid_len[hint.slab_id]) return false;
+    uint row_abs = hint.slab_id * P.rows_per_slab + hint.row_idx;
+    if (id_valid(expected_id) && !id_eq(slab_act_ids[row_abs], expected_id)) return false;
+    device const half* src = slab_z_fp16 + row_abs * V4_DIM;
+    for (uint d = lane; d < V4_DIM; d += 32u) {
+        dst[d] = (float)src[d];
+    }
+    simdgroup_barrier(mem_flags::mem_threadgroup);
+    return true;
+}
+
+inline bool tg_all_finite_256(threadgroup const float* v, uint lane) {
+    uint bad = 0u;
+    for (uint d = lane; d < V4_DIM; d += 32u) {
+        if (!isfinite(v[d])) bad = 1u;
+    }
+    return simd_max(bad) == 0u;
+}
+
+inline float tg_dot_256(threadgroup const float* a, threadgroup const float* b, uint lane) {
+    float s = 0.0f;
+    for (uint d = lane; d < V4_DIM; d += 32u) s += a[d] * b[d];
+    return simd_sum(s);
+}
+
+inline float tg_dot_dev_256(device const float* a, threadgroup const float* b, uint lane) {
+    float s = 0.0f;
+    for (uint d = lane; d < V4_DIM; d += 32u) s += a[d] * b[d];
+    return simd_sum(s);
+}
+
+inline float tg_dot_dev_512(device const float* a, threadgroup const float* b, uint lane) {
+    float s = 0.0f;
+    for (uint d = lane; d < V4_F1_BASE_DIM; d += 32u) s += a[d] * b[d];
+    return simd_sum(s);
+}
+
+inline bool tg_normalize_256(threadgroup const float* src, threadgroup float* dst, uint lane) {
+    if (!tg_all_finite_256(src, lane)) return false;
+    float n2 = tg_dot_256(src, src, lane);
+    float norm = sqrt(n2);
+    if (!isfinite(norm) || norm < V4_NORM_EPS) return false;
+    float inv = 1.0f / norm;
+    for (uint d = lane; d < V4_DIM; d += 32u) dst[d] = src[d] * inv;
+    simdgroup_barrier(mem_flags::mem_threadgroup);
+    return true;
+}
+
+inline bool tg_decode_step(threadgroup const float* z,
+                           threadgroup const float* disp,
+                           bool tangent_control,
+                           uint lane,
+                           threadgroup float* out,
+                           threadgroup float* scratch) {
+    if (!tg_all_finite_256(disp, lane)) return false;
+    if (tangent_control) {
+        float zd = tg_dot_256(z, disp, lane);
+        for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = disp[d] - zd * z[d];
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+        float tn = sqrt(tg_dot_256(scratch, scratch, lane));
+        if (!isfinite(tn)) return false;
+        float sc = (tn > V4_TAN_MAX_R) ? (V4_TAN_MAX_R / tn) : 1.0f;
+        for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = z[d] + scratch[d] * sc;
+    } else {
+        float dn = sqrt(tg_dot_256(disp, disp, lane));
+        if (!isfinite(dn)) return false;
+        float sc = (dn > V4_CLIP_AMB) ? (V4_CLIP_AMB / dn) : 1.0f;
+        for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = z[d] + disp[d] * sc;
+    }
+    simdgroup_barrier(mem_flags::mem_threadgroup);
+    return tg_normalize_256(scratch, out, lane);
+}
+
+// One threadgroup (32 lanes = 1 simdgroup) per batch item.
+kernel void v4_execute_batch_kernel(
+    constant V4MetalParams&             P              [[buffer(0)]],
+    device const ulong*                 slab_gen       [[buffer(1)]],
+    device const uint*                  slab_valid_len [[buffer(2)]],
+    device const MLogicalId*            slab_act_ids   [[buffer(3)]],
+    device half*                        slab_z_fp16    [[buffer(4)]],
+    device const float*                 proj32_mat     [[buffer(5)]],
+    device const float*                 q16_mat        [[buffer(6)]],
+    device const MModelWeightsPacket*   models         [[buffer(7)]],
+    device const MPreparedContextItem*  items          [[buffer(8)]],
+    device MBatchOutputItem*            out_items      [[buffer(9)]],
+    uint tg_id [[threadgroup_position_in_grid]],
+    uint lane  [[thread_index_in_simdgroup]]) {
+
+    if (tg_id >= P.ready_count) return;
+    device const MPreparedContextItem& it = items[tg_id];
+    device MBatchOutputItem& out = out_items[tg_id];
+
+    // Zero output metadata on lane 0
+    if (lane == 0u) {
+        out.emitted_primary    = 0u;
+        out.emitted_alt        = 0u;
+        out.new_status         = (uchar)STATUS_PARKED;
+        out.nonfinite_rejected = 0u;
+        out.primary_row        = V4_NO_SLOT;
+        out.alt_row            = V4_NO_SLOT;
+        out.primary_act_id     = {0ul, 0ul};
+        out.alt_act_id         = {0ul, 0ul};
+        for (uint c = 0u; c < V4_P1_MAX_CANDS; ++c) {
+            out.contributing_parents[c] = {0ul, 0ul};
+            out.cand_scores[c] = 0.0f;
+        }
+        out.mode_dispersion    = 0.0f;
+        out.next_due_ms        = P.batch_lifetime_ms;
+        out.local_steps_after  = it.frontier.branch_local_steps;
+        out.primed_used_mask   = 0u;
+        out.stale_hint_misses  = 0u;
+        out.reserved           = 0u;
+    }
+
+    threadgroup float z_cur[V4_DIM];
+    threadgroup float disp[V4_DIM];
+    threadgroup float scratch[V4_DIM];
+    threadgroup float tmp_vec[V4_DIM];
+    threadgroup float f1_base[V4_F1_BASE_DIM];
+    threadgroup float cand_z[V4_P1_MAX_CANDS][V4_DIM];
+    threadgroup float g_vec[V4_P2_RANK];
+    threadgroup float gh_vec[V4_P2_RANK];
+    threadgroup float hm_vec[V4_H_MAX_DIM];
+
+    uint stale_misses = 0u;
+    bool ok_z = gather_hint_vec(it.frontier.head_hint, it.frontier.head_act_id, P,
+                                slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, z_cur);
+    if (!ok_z) {
+        if (lane == 0u) out.stale_hint_misses = 1u;
+        return;
+    }
+    if (!tg_all_finite_256(z_cur, lane)) {
+        if (lane == 0u) out.nonfinite_rejected = 1u;
+        return;
+    }
+
+    // Build F1 base (512 floats strictly independent of H) when needed by P2a/P2b
+    bool need_f1 = (P.pred_law == PRED_P2A || P.pred_law == PRED_P2B);
+    if (need_f1) {
+        for (uint j = lane; j < V4_F1_BASE_DIM; j += 32u) f1_base[j] = 0.0f;
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+        for (uint s = 0u; s < V4_F1_SLOTS; ++s) {
+            if (!it.slots[s].present) continue;
+            bool got = gather_hint_vec(it.slots[s].hint, it.slots[s].act_id, P,
+                                       slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, tmp_vec);
+            if (!got) {
+                stale_misses += 1u;
+                continue;
+            }
+            if (!tg_all_finite_256(tmp_vec, lane)) {
+                if (lane == 0u) out.nonfinite_rejected = 1u;
+                return;
+            }
+            uint base = s * V4_F1_SLOT_W;
+            if (P.proj32_is_identity != 0u) {
+                f1_base[base + lane] = tmp_vec[lane] * V4_P32_SCALE;
+            } else {
+                for (uint r = 0u; r < V4_PROJ32_DIM; ++r) {
+                    float dp = tg_dot_dev_256(proj32_mat + r * V4_DIM, tmp_vec, lane);
+                    if (lane == 0u) f1_base[base + r] = dp;
+                }
+            }
+            if (lane == 0u) {
+                f1_base[base + 32u] = 1.0f;
+                f1_base[base + 33u] = it.slots[s].time_known ? 1.0f : 0.0f;
+                f1_base[base + 34u] = it.slots[s].time_known ? v4_clamp_f(it.slots[s].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+                uint ridx = (uint)it.slots[s].role;
+                if (ridx < 5u) f1_base[base + 35u + ridx] = 1.0f;
+                f1_base[base + 40u] = it.slots[s].same_track ? 1.0f : 0.0f;
+                f1_base[base + 41u] = it.slots[s].track_known ? 1.0f : 0.0f;
+            }
+            simdgroup_barrier(mem_flags::mem_threadgroup);
+        }
+        if (lane < V4_M_DIM) f1_base[504u + lane] = P.mod_m[lane];
+        if (lane == 0u) {
+            f1_base[510u] = it.horizon_known ? v4_clamp_f(it.horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+            f1_base[511u] = it.horizon_known ? 1.0f : 0.0f;
+        }
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    // Evaluate candidates
+    uchar cand_valid[V4_P1_MAX_CANDS] = {0, 0, 0, 0};
+    float R_scores[V4_P1_MAX_CANDS]   = {0.0f, 0.0f, 0.0f, 0.0f};
+    float q_scores[V4_P1_MAX_CANDS]   = {0.0f, 0.0f, 0.0f, 0.0f};
+    bool  tan = (P.tangent_control != 0u);
+    uint  cand_count = 1u;
+
+    if (P.pred_law == PRED_P0) {
+        bool ok = false;
+        if (it.has_recent_disp) {
+            float ratio = 1.0f;
+            if (it.horizon_known && it.recent_dt_ms > 1e-3f) {
+                ratio = v4_clamp_f(it.horizon_ms / it.recent_dt_ms, 0.25f, 4.0f);
+            }
+            for (uint d = lane; d < V4_DIM; d += 32u) disp[d] = it.recent_disp[d] * ratio;
+            simdgroup_barrier(mem_flags::mem_threadgroup);
+            ok = tg_decode_step(z_cur, disp, tan, lane, cand_z[0], scratch);
+        } else {
+            ok = tg_normalize_256(z_cur, cand_z[0], lane);
+        }
+        if (ok) {
+            cand_valid[0] = 1u;
+            R_scores[0] = 1.0f;
+            q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
+                        + 0.1f * P.mod_m[0] + 0.1f * it.d1_disp_offset;
+        } else {
+            if (lane == 0u) out.nonfinite_rejected = 1u;
+        }
+    } else if (P.pred_law == PRED_P1) {
+        cand_count = V4_P1_MAX_CANDS;
+        for (uint c = 0u; c < V4_P1_MAX_CANDS; ++c) {
+            if (!it.p1_candidates[c].valid) continue;
+            bool got_z = gather_hint_vec(it.p1_candidates[c].z_hint, it.p1_candidates[c].z_act_id, P,
+                                         slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, tmp_vec);
+            if (!got_z) {
+                if ((it.p1_candidates[c].z_hint.flags & PHYS_HINT_VALID) != 0u) stale_misses += 1u;
+                for (uint d = lane; d < V4_DIM; d += 32u) tmp_vec[d] = it.p1_candidates[c].z_inline[d];
+                simdgroup_barrier(mem_flags::mem_threadgroup);
+            }
+            bool got_y = gather_hint_vec(it.p1_candidates[c].y_hint, it.p1_candidates[c].y_act_id, P,
+                                         slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, scratch);
+            if (!got_y) {
+                if ((it.p1_candidates[c].y_hint.flags & PHYS_HINT_VALID) != 0u) stale_misses += 1u;
+                for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = it.p1_candidates[c].y_inline[d];
+                simdgroup_barrier(mem_flags::mem_threadgroup);
+            }
+            float dt = (it.p1_dt_ms[c] > 0.0f) ? it.p1_dt_ms[c] : it.p1_candidates[c].dt_ms;
+            float ratio = 1.0f;
+            if (it.horizon_known && dt > 1e-3f) ratio = v4_clamp_f(it.horizon_ms / dt, 0.25f, 4.0f);
+            for (uint d = lane; d < V4_DIM; d += 32u) disp[d] = (scratch[d] - tmp_vec[d]) * ratio;
+            simdgroup_barrier(mem_flags::mem_threadgroup);
+            if (tg_decode_step(z_cur, disp, tan, lane, cand_z[c], scratch)) {
+                cand_valid[c] = 1u;
+                R_scores[c] = it.p1_candidates[c].score;
+                q_scores[c] = R_scores[c] + 0.1f * it.a1_priming[c] - 0.2f * it.a2_rep_hab
+                            + 0.1f * P.mod_m[0] + 0.1f * it.d1_disp_offset;
+            } else {
+                if (lane == 0u) out.nonfinite_rejected = 1u;
+            }
+        }
+    } else {
+        // P2a or P2b (+ optional H residual)
+        uint midx = it.model_slot_idx;
+        if (midx >= P.max_model_slots) {
+            if (lane == 0u) out.stale_hint_misses = stale_misses + 1u;
+            return;
+        }
+        device const MModelWeightsPacket& W = models[midx];
+        // Normalize f1_base in-place
+        for (uint j = lane; j < V4_F1_BASE_DIM; j += 32u) {
+            float sd = W.normalizer_std[j];
+            f1_base[j] = (f1_base[j] - W.normalizer_mean[j]) / (sd > 1e-6f ? sd : 1.0f);
+        }
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+
+        bool use_p2b = (P.pred_law == PRED_P2B) && (W.has_p2b_interaction != 0u);
+        uint hd = (it.h_dim <= V4_H_MAX_DIM) ? it.h_dim : V4_H_MAX_DIM;
+        bool use_h = (P.pred_law == PRED_P2B) && (W.has_h_residual != 0u) && (hd > 0u) && (it.h_mask != 0ul);
+
+        if (use_p2b) {
+            for (uint r = 0u; r < V4_P2_RANK; ++r) {
+                float uz = tg_dot_dev_256(W.U + r * V4_DIM, z_cur, lane);
+                float vc = tg_dot_dev_512(W.V + r * V4_F1_BASE_DIM, f1_base, lane);
+                if (lane == 0u) g_vec[r] = uz * vc;
+            }
+            simdgroup_barrier(mem_flags::mem_threadgroup);
+        }
+        if (use_h) {
+            for (uint j = lane; j < hd; j += 32u) {
+                hm_vec[j] = ((it.h_mask >> j) & 1ul) ? it.h_vec[j] : 0.0f;
+            }
+            simdgroup_barrier(mem_flags::mem_threadgroup);
+            for (uint r = 0u; r < V4_P2_RANK; ++r) {
+                float uzz = tg_dot_dev_256(W.U_z + r * V4_DIM, z_cur, lane);
+                float s_h = 0.0f;
+                for (uint j = lane; j < hd; j += 32u) s_h += W.V_h[r * V4_H_MAX_DIM + j] * hm_vec[j];
+                float vhh = simd_sum(s_h);
+                if (lane == 0u) gh_vec[r] = uzz * vhh;
+            }
+            simdgroup_barrier(mem_flags::mem_threadgroup);
+        }
+
+        for (uint i = 0u; i < V4_DIM; ++i) {
+            float acc = tg_dot_dev_256(W.W_z + i * V4_DIM, z_cur, lane)
+                      + tg_dot_dev_512(W.W_c + i * V4_F1_BASE_DIM, f1_base, lane);
+            if (use_p2b) {
+                float s_g = 0.0f;
+                if (lane < V4_P2_RANK) s_g = W.W_g[i * V4_P2_RANK + lane] * g_vec[lane];
+                acc += simd_sum(s_g);
+            }
+            if (use_h) {
+                float s_h = 0.0f;
+                for (uint j = lane; j < hd; j += 32u) s_h += W.W_h[i * V4_H_MAX_DIM + j] * hm_vec[j];
+                acc += simd_sum(s_h);
+                float s_gh = 0.0f;
+                if (lane < V4_P2_RANK) s_gh = W.W_gh[i * V4_P2_RANK + lane] * gh_vec[lane];
+                acc += simd_sum(s_gh);
+            }
+            if (lane == 0u) disp[i] = W.b[i] + acc;
+        }
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+        if (tg_decode_step(z_cur, disp, tan, lane, cand_z[0], scratch)) {
+            cand_valid[0] = 1u;
+            R_scores[0] = 1.0f;
+            q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
+                        + 0.1f * P.mod_m[0] + 0.1f * it.d1_disp_offset;
+        } else {
+            if (lane == 0u) out.nonfinite_rejected = 1u;
+        }
+    }
+
+    // Mode dispersion
+    float disp_val = 0.0f;
+    uint n_valid = 0u;
+    for (uint c = 0u; c < cand_count; ++c) n_valid += cand_valid[c];
+    if (n_valid > 1u) {
+        for (uint d = lane; d < V4_DIM; d += 32u) {
+            float m = 0.0f;
+            for (uint c = 0u; c < cand_count; ++c) if (cand_valid[c]) m += cand_z[c][d];
+            scratch[d] = m / (float)n_valid;
+        }
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+        float mnorm = sqrt(tg_dot_256(scratch, scratch, lane));
+        disp_val = v4_clamp_f(1.0f - mnorm, 0.0f, 1.0f);
+    }
+
+    // Selection T0 / T1
+    int prim = -1;
+    int alt  = -1;
+    float best_q = -1e30f;
+    bool park = true;
+    thread const float* scores_sel = (P.sel_law == SEL_T0) ? R_scores : q_scores;
+    for (uint c = 0u; c < cand_count; ++c) {
+        if (!cand_valid[c]) continue;
+        if (scores_sel[c] > best_q) {
+            best_q = scores_sel[c];
+            prim = (int)c;
+        }
+    }
+    if (prim >= 0 && best_q > 0.0f) {
+        park = false;
+        if (P.sel_law == SEL_T1) {
+            float best_alt = -1e30f;
+            for (uint c = 0u; c < cand_count; ++c) {
+                if (!cand_valid[c] || (int)c == prim || q_scores[c] <= 0.0f) continue;
+                if ((best_q - q_scores[c]) > 0.15f) continue;
+                float dp = tg_dot_256(cand_z[prim], cand_z[c], lane);
+                if ((1.0f - dp) < 0.1f) continue;
+                if (q_scores[c] > best_alt) {
+                    best_alt = q_scores[c];
+                    alt = (int)c;
+                }
+            }
+        }
+    }
+
+    if (lane == 0u) {
+        out.mode_dispersion   = disp_val;
+        out.stale_hint_misses = stale_misses;
+        for (uint c = 0u; c < cand_count; ++c) out.cand_scores[c] = scores_sel[c];
+    }
+
+    if (!park && prim >= 0) {
+        for (uint d = lane; d < V4_DIM; d += 32u) out.primary_z_fp32[d] = cand_z[prim][d];
+        if (alt >= 0) {
+            for (uint d = lane; d < V4_DIM; d += 32u) out.alt_z_fp32[d] = cand_z[alt][d];
+        }
+        // Publish to pre-reserved output slab span if not shadow_only
+        uint base_slot = tg_id * 2u;
+        bool can_write = (P.shadow_only == 0u) && (P.output_slab_id < P.n_slabs) &&
+                         (base_slot + 1u < P.output_capacity);
+        if (can_write) {
+            uint row_p = P.output_row_offset + base_slot;
+            device half* zp = slab_z_fp16 + (P.output_slab_id * P.rows_per_slab + row_p) * V4_DIM;
+            for (uint d = lane; d < V4_DIM; d += 32u) zp[d] = (half)cand_z[prim][d];
+            if (lane == 0u) out.primary_row = row_p;
+            if (alt >= 0) {
+                uint row_a = P.output_row_offset + base_slot + 1u;
+                device half* za = slab_z_fp16 + (P.output_slab_id * P.rows_per_slab + row_a) * V4_DIM;
+                for (uint d = lane; d < V4_DIM; d += 32u) za[d] = (half)cand_z[alt][d];
+                if (lane == 0u) out.alt_row = row_a;
+            }
+        }
+        if (lane == 0u) {
+            out.emitted_primary   = 1u;
+            out.emitted_alt       = (alt >= 0) ? 1u : 0u;
+            out.new_status        = (uchar)STATUS_DELAYED;
+            out.local_steps_after = it.frontier.branch_local_steps + 1u;
+            out.next_due_ms       = v4_cadence_next_due(P.batch_lifetime_ms, out.local_steps_after);
+            if (P.pred_law == PRED_P1 && it.a1_priming[prim] > 0.0f) {
+                out.primed_used_mask |= (1u << (uint)prim);
+            }
+            if (P.pred_law == PRED_P1 && alt >= 0 && it.a1_priming[alt] > 0.0f) {
+                out.primed_used_mask |= (1u << (uint)alt);
+            }
+            uint pc = 0u;
+            out.contributing_parents[pc++] = it.frontier.head_act_id;
+            if (P.pred_law == PRED_P1 && id_valid(it.p1_candidates[prim].y_act_id) && pc < V4_P1_MAX_CANDS) {
+                out.contributing_parents[pc++] = it.p1_candidates[prim].y_act_id;
+            }
+        }
+    }
+}
+)MSL";
+
+}  // namespace v4::metal_detail
