@@ -457,7 +457,7 @@ kernel void v4_execute_batch_kernel(
         }
         if (ok) {
             cand_valid[0] = 1u;
-            R_scores[0] = 1.0f;
+            R_scores[0] = it.has_recent_disp ? 0.5f : 0.0f;
             q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
                         + 0.1f * P.mod_m[0] + 0.1f * it.d1_disp_offset;
         } else {
@@ -558,7 +558,7 @@ kernel void v4_execute_batch_kernel(
         simdgroup_barrier(mem_flags::mem_threadgroup);
         if (tg_decode_step(z_cur, disp, tan, lane, cand_z[0], scratch)) {
             cand_valid[0] = 1u;
-            R_scores[0] = 1.0f;
+            R_scores[0] = 0.6f;
             q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
                         + 0.1f * P.mod_m[0] + 0.1f * it.d1_disp_offset;
         } else {
