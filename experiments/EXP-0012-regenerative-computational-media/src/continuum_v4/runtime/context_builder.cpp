@@ -252,9 +252,35 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
         return a.score > b.score;
     });
 
-    // Truncate to shortlist cap (A1/A3 have already competed fairly BEFORE truncation!).
+    // Truncate to shortlist cap while preserving eligible A1_PRIMED / A3_BRIDGE candidates
+    // discovered pre-shortlist so distant active primed windows aren't wiped out by endpoint top-K.
     if (ranked.size() > cfg_.shortlist_cap) {
-        ranked.resize(cfg_.shortlist_cap);
+        std::vector<Scored> kept;
+        kept.reserve(cfg_.shortlist_cap);
+        // Reserve top active A1_PRIMED and A3_BRIDGE candidates first (bounded by shortlist_cap/4)
+        const size_t lane_cap = std::max<size_t>(2u, cfg_.shortlist_cap / 4u);
+        size_t reserved_n = 0;
+        for (const auto& sc : ranked) {
+            const auto rt = merged[sc.idx].route;
+            if ((rt == DiscoveryRoute::A1_PRIMED || rt == DiscoveryRoute::A3_BRIDGE) &&
+                reserved_n < lane_cap) {
+                kept.push_back(sc);
+                ++reserved_n;
+            }
+        }
+        for (const auto& sc : ranked) {
+            if (kept.size() >= cfg_.shortlist_cap) break;
+            const auto rt = merged[sc.idx].route;
+            if (rt == DiscoveryRoute::A1_PRIMED || rt == DiscoveryRoute::A3_BRIDGE) {
+                bool already = false;
+                for (const auto& k : kept) {
+                    if (k.idx == sc.idx) { already = true; break; }
+                }
+                if (already) continue;
+            }
+            kept.push_back(sc);
+        }
+        ranked = std::move(kept);
     }
 
     // 6. Populate up to 12 ordered F1 slots + up to 4 P1 candidates.

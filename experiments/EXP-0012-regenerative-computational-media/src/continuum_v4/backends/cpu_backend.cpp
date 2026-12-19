@@ -14,30 +14,37 @@ namespace v4 {
 
 namespace {
 
+enum class GatherStatus : uint8_t {
+    OK        = 0,
+    STALE     = 1,
+    NONFINITE = 2
+};
+
 // Read-only physical hint gather matching CUDA/Metal C5 contract (zero atomics).
-bool cpu_gather_row_ro(const SlabDeviceView& view,
-                       const PhysHint& hint,
-                       const ActId& expected_id,
-                       float out_f32[V4_DIM]) {
-    if (!hint.has_hint()) return false;
-    if (hint.slab_id >= view.n_slabs) return false;
-    if (view.slab_gen[hint.slab_id] != hint.expected_gen) return false;
-    if (hint.row_idx >= view.slab_valid_len[hint.slab_id]) return false;
-    if (hint.row_idx >= view.rows_per_slab) return false;
+GatherStatus cpu_gather_row_ro(const SlabDeviceView& view,
+                               const PhysHint& hint,
+                               const ActId& expected_id,
+                               float out_f32[V4_DIM]) {
+    if (!hint.has_hint()) return GatherStatus::STALE;
+    if (hint.slab_id >= view.n_slabs) return GatherStatus::STALE;
+    if (view.slab_gen[hint.slab_id] != hint.expected_gen) return GatherStatus::STALE;
+    if (hint.row_idx >= view.slab_valid_len[hint.slab_id]) return GatherStatus::STALE;
+    if (hint.row_idx >= view.rows_per_slab) return GatherStatus::STALE;
 
     const size_t flat_row =
         static_cast<size_t>(hint.slab_id) * view.rows_per_slab + hint.row_idx;
     if (expected_id.valid() && view.slab_act_ids[flat_row] != expected_id) {
-        return false;
+        return GatherStatus::STALE;
     }
 
     const uint16_t* src = view.slab_z_fp16 + flat_row * V4_DIM;
+    bool all_fin = true;
     for (uint32_t d = 0; d < V4_DIM; ++d) {
         float v = v4_f16_to_f32(src[d]);
-        if (!v4_isfinite(v)) return false;
+        if (!v4_isfinite(v)) all_fin = false;
         out_f32[d] = v;
     }
-    return true;
+    return all_fin ? GatherStatus::OK : GatherStatus::NONFINITE;
 }
 
 bool cpu_check_lease_covers(const SlabReadLease* leases,
@@ -246,7 +253,19 @@ public:
             float z[V4_DIM];
             bool head_leased = cpu_check_lease_covers(
                 leases, lease_count, it.frontier.head_hint.slab_id, it.frontier.head_hint.expected_gen);
-            if (!head_leased || !cpu_gather_row_ro(view, it.frontier.head_hint, it.frontier.head_act_id, z)) {
+            GatherStatus hgs = GatherStatus::STALE;
+            if (head_leased) {
+                hgs = cpu_gather_row_ro(view, it.frontier.head_hint, it.frontier.head_act_id, z);
+            }
+            if (hgs == GatherStatus::NONFINITE) {
+                out.nonfinite_rejected = 1u;
+                local_stats.nonfinite_rejects += 1u;
+                out.new_status = FrontierStatus::PARKED;
+                const auto tg1 = std::chrono::steady_clock::now();
+                gather_ms += std::chrono::duration<double, std::milli>(tg1 - tg0).count();
+                continue;
+            }
+            if (hgs != GatherStatus::OK) {
                 out.stale_hint_misses += 1u;
                 local_stats.stale_hint_misses += 1u;
                 out.new_status = FrontierStatus::PARKED;
@@ -268,13 +287,20 @@ public:
                 eff_slots[s] = it.slots[s];
                 std::memset(slot_vecs[s], 0, sizeof(slot_vecs[s]));
                 if (!it.slots[s].present) continue;
-                bool ok = cpu_check_lease_covers(
-                              leases, lease_count, it.slots[s].hint.slab_id, it.slots[s].hint.expected_gen) &&
-                          cpu_gather_row_ro(view, it.slots[s].hint, it.slots[s].act_id, slot_vecs[s]);
-                if (!ok) {
+                bool lease_ok = cpu_check_lease_covers(
+                    leases, lease_count, it.slots[s].hint.slab_id, it.slots[s].hint.expected_gen);
+                GatherStatus sgs = lease_ok
+                    ? cpu_gather_row_ro(view, it.slots[s].hint, it.slots[s].act_id, slot_vecs[s])
+                    : GatherStatus::STALE;
+                if (sgs != GatherStatus::OK) {
                     eff_slots[s].present = 0u;
-                    out.stale_hint_misses += 1u;
-                    local_stats.stale_hint_misses += 1u;
+                    if (sgs == GatherStatus::NONFINITE) {
+                        out.nonfinite_rejected = 1u;
+                        local_stats.nonfinite_rejects += 1u;
+                    } else {
+                        out.stale_hint_misses += 1u;
+                        local_stats.stale_hint_misses += 1u;
+                    }
                 }
             }
             const auto tg1 = std::chrono::steady_clock::now();
@@ -325,9 +351,13 @@ public:
                     float zi[V4_DIM], yi[V4_DIM];
                     bool z_ok = false, y_ok = false;
                     if (pc.z_hint.has_hint()) {
-                        z_ok = cpu_check_lease_covers(leases, lease_count, pc.z_hint.slab_id, pc.z_hint.expected_gen) &&
-                               cpu_gather_row_ro(view, pc.z_hint, pc.z_act_id, zi);
-                        if (!z_ok) {
+                        bool l_ok = cpu_check_lease_covers(leases, lease_count, pc.z_hint.slab_id, pc.z_hint.expected_gen);
+                        GatherStatus gs = l_ok ? cpu_gather_row_ro(view, pc.z_hint, pc.z_act_id, zi) : GatherStatus::STALE;
+                        z_ok = (gs == GatherStatus::OK);
+                        if (gs == GatherStatus::NONFINITE) {
+                            out.nonfinite_rejected = 1u;
+                            local_stats.nonfinite_rejects += 1u;
+                        } else if (!z_ok) {
                             out.stale_hint_misses += 1u;
                             local_stats.stale_hint_misses += 1u;
                         }
@@ -336,9 +366,13 @@ public:
                         z_ok = v4_vec_all_finite(zi, V4_DIM);
                     }
                     if (pc.y_hint.has_hint()) {
-                        y_ok = cpu_check_lease_covers(leases, lease_count, pc.y_hint.slab_id, pc.y_hint.expected_gen) &&
-                               cpu_gather_row_ro(view, pc.y_hint, pc.y_act_id, yi);
-                        if (!y_ok) {
+                        bool l_ok = cpu_check_lease_covers(leases, lease_count, pc.y_hint.slab_id, pc.y_hint.expected_gen);
+                        GatherStatus gs = l_ok ? cpu_gather_row_ro(view, pc.y_hint, pc.y_act_id, yi) : GatherStatus::STALE;
+                        y_ok = (gs == GatherStatus::OK);
+                        if (gs == GatherStatus::NONFINITE) {
+                            out.nonfinite_rejected = 1u;
+                            local_stats.nonfinite_rejects += 1u;
+                        } else if (!y_ok) {
                             out.stale_hint_misses += 1u;
                             local_stats.stale_hint_misses += 1u;
                         }

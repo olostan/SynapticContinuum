@@ -137,10 +137,10 @@ float AssociationStore::query_ring(const std::array<A2RingEntry, kRingSize>& rin
 
         float cos_sim = v4_vec_dot(e.vec, vec, V4_DIM);
         if (!v4_isfinite(cos_sim) || cos_sim <= cfg_.a2_cos_lo) continue;
-        // Exact ordered context fingerprint match boosts taper; different history attenuates.
-        float fp_factor = (e.key.ordered_fp == key.ordered_fp) ? 1.0f : 0.35f;
+        // Strict ordered-history non-aliasing: same z with different ordered_fp never aliases!
+        if (e.key.ordered_fp != key.ordered_fp) continue;
         float taper = v4_clamp((cos_sim - cfg_.a2_cos_lo) / span, 0.0f, 1.0f);
-        float score = v4_clamp(decayed * taper * fp_factor, 0.0f, 1.0f);
+        float score = v4_clamp(decayed * taper, 0.0f, 1.0f);
         if (score > best) {
             best = score;
             wm = e.max_public_release_seq;
