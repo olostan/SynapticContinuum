@@ -401,3 +401,83 @@ func TestV4APIConcurrentRaceSafety(t *testing.T) {
 	sampler.sampleOnce(context.Background())
 	wg.Wait()
 }
+
+func TestV4APIS23MetricsAndHostIDAlignment(t *testing.T) {
+	root, sampler, _, h := setupTestV4API(t, nil)
+	indDir := filepath.Join(root, "run-s23-m5")
+	if err := os.MkdirAll(indDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// meta/status have OS hostname "mac.lan", while v4_telemetry_latest.json sets logical host_id "m5".
+	if err := writeJSONAtomic(filepath.Join(indDir, "meta.json"), Meta{
+		SchemaVersion: SchemaVersion, IndividualID: "run-s23-m5", RootID: "run-s23-m5",
+		SubstrateName: "CONTINUUM_V4", Backend: "metal", Host: "mac.lan", CreatedUTC: utcNowISO(), Role: "experimental",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeJSONAtomic(filepath.Join(indDir, "status.json"), Status{
+		SchemaVersion: SchemaVersion, IndividualID: "run-s23-m5", Host: "mac.lan", State: "running", LastHeartbeatUTC: utcNowISO(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	latest := map[string]any{
+		"wall_utc":           utcNowISO(),
+		"lifetime_ms":        90000,
+		"tick":               500,
+		"finite_ok":          true,
+		"backend":            "metal",
+		"host_id":            "m5",
+		"p0_cos_error":       0.42,
+		"p1_cos_error":       0.21,
+		"p2_cos_error":       0.14,
+		"p2_model_version":   3,
+		"h1_dim":             16,
+		"a3_bridges":         7,
+		"d1_entries":         12,
+		"ckpt_count":         2,
+		"ckpt_bytes_written": 204800,
+		"law_shadow_evals":   5,
+		"slab_demotions":     4,
+		"slab_reclaims":      3,
+	}
+	if err := writeJSONAtomic(filepath.Join(indDir, "v4_telemetry_latest.json"), latest); err != nil {
+		t.Fatal(err)
+	}
+	sampler.sampleOnce(context.Background())
+
+	rec := doReq(h, http.MethodGet, "/api/v1/telemetry/latest?host=m5&run=run-s23-m5&metric=p2_cos_error,p2_model_version,a3_bridges,slab_demotions")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("latest s23 failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var latResp struct {
+		Count   int            `json:"count"`
+		Samples []MetricSample `json:"samples"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &latResp); err != nil {
+		t.Fatal(err)
+	}
+	if latResp.Count != 4 {
+		t.Fatalf("expected 4 aligned S2/S3 metrics under host=m5, got %d: %+v", latResp.Count, latResp.Samples)
+	}
+
+	catRec := doReq(h, http.MethodGet, "/api/v1/metrics/catalog")
+	var catResp struct {
+		Metrics []MetricCatalogEntry `json:"metrics"`
+	}
+	if err := json.Unmarshal(catRec.Body.Bytes(), &catResp); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, m := range catResp.Metrics {
+		seen[m.Metric] = true
+	}
+	for _, want := range []string{
+		"p0_cos_error", "p1_cos_error", "p2_cos_error", "p2_model_version",
+		"h1_dim", "a3_bridges", "d1_entries", "ckpt_count", "ckpt_bytes_written",
+		"law_shadow_evals", "slab_demotions", "slab_reclaims",
+	} {
+		if !seen[want] {
+			t.Fatalf("metric %q missing from catalog", want)
+		}
+	}
+}

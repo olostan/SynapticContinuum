@@ -1,0 +1,32 @@
+{
+  "config_id": "s23_cuda_3min",
+  "schema_version": 1,
+  "host_id": "x299",
+  "backend": "cuda",
+  "device": 0,
+  "vram_lease_mb": 6144,
+  "headroom_mb": 512,
+  "fixture": "/mnt/work/v4_scratch/fixtures/v4_world_eg2.bin",
+  "fixture_sha256": "b7a0ddcc105ab6ea8d4d00e0b7a95dff64cf4b96172126dd09bffa5c71c2be20",
+  "duration_sec": 180,
+  "silence_after_sec": 90,
+  "silence_dur_sec": 25,
+  "obs_interval_sec": 2,
+  "ckpt_interval_sec": 45,
+  "ckpt_write_cap_gb_per_day": 5.0,
+  "laws": {
+    "pred_law": "P2b",
+    "sel_law": "T1",
+    "context_law": "C2",
+    "assoc_law": "A1+A2+A3",
+    "rep_law": "H1",
+    "disp_law": "D1",
+    "mod_law": "M6",
+    "retention_law": "R1",
+    "index_mode": "on",
+    "birth_cos_dist": 0.08
+  },
+  "seed": 40200,
+  "batch_target": 8,
+  "notes": "Wave 3 (G2+G3) 180s RTX 3080 Ti CUDA profile with dynamic <=6 GiB lease, H1/A3/D1/M6/R1 enabled, checkpoint every 45s, strict silence 90..115s."
+}

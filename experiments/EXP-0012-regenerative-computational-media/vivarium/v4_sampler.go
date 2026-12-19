@@ -390,6 +390,9 @@ func (s *V4Sampler) scanIndividuals(now time.Time) (map[string]IndividualDetailR
 				if be, ok := obj["backend"].(string); ok && be != "" {
 					rec.Backend = be
 				}
+				if hid, ok := obj["host_id"].(string); ok && hid != "" {
+					rec.Host = hid
+				}
 				for k, v := range obj {
 					if fv, ok := asFloat64(v); ok {
 						rec.LatestPerf[k] = fv
@@ -771,6 +774,25 @@ func MetricsCatalog() []MetricCatalogEntry {
 		{Metric: "weight_norm", Unit: "norm", Kind: "gauge", Scope: "individual", Source: "telemetry_summary.json", Nullable: true, Description: "Current learned weight norm."},
 		{Metric: "active_ops_per_tick", Unit: "ops", Kind: "rate", Scope: "individual", Source: "telemetry_summary.json", Nullable: true, Description: "Active ops per tick when reported by native runtime."},
 		{Metric: "state_bytes", Unit: "bytes", Kind: "gauge", Scope: "individual", Source: "telemetry_summary.json", Nullable: true, Description: "Native individual live state size in bytes."},
+		{Metric: "items_per_sec", Unit: "items/s", Kind: "rate", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Native V4 throughput in processed items per second."},
+		{Metric: "last_batch_ms", Unit: "ms", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Duration of the most recent GPU/CPU batch in milliseconds."},
+		{Metric: "observed_ingested", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative OBSERVED_REPORT occurrences ingested."},
+		{Metric: "imagined_emitted", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative IMAGINED occurrences emitted."},
+		{Metric: "silence_obs_ingested", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Observations ingested during strict silence windows (expected 0)."},
+		{Metric: "rdv_centers", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Active derived rendezvous index centers."},
+		{Metric: "a1_entries", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Active A1 short-term primed window entries."},
+		{Metric: "p0_cos_error", Unit: "cos_dist", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Prospective mean cosine error (1 - dot) for P0 baseline predictor."},
+		{Metric: "p1_cos_error", Unit: "cos_dist", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Prospective mean cosine error (1 - dot) for P1 pair-retrieval predictor."},
+		{Metric: "p2_cos_error", Unit: "cos_dist", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Prospective mean cosine error (1 - dot) for P2a/P2b ridge predictor."},
+		{Metric: "p2_model_version", Unit: "version", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Active uploaded P2a/P2b model snapshot version."},
+		{Metric: "h1_dim", Unit: "dims", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Active H1 compact context-state representation dimensionality."},
+		{Metric: "a3_bridges", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Active A3 durable associative bridges surviving A1 decay."},
+		{Metric: "d1_entries", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Active D1 scoped contingency disposition entries."},
+		{Metric: "ckpt_count", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative consistent checkpoints committed."},
+		{Metric: "ckpt_bytes_written", Unit: "bytes", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative bytes written by checkpoints (write-cap tracking)."},
+		{Metric: "law_shadow_evals", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Zero-influence shadow law evaluations completed."},
+		{Metric: "slab_demotions", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Hot-to-warm slab demotions completed."},
+		{Metric: "slab_reclaims", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Retired slabs reclaimed with bumped generation."},
 	}
 }
 
