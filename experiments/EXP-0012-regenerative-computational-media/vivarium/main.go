@@ -23,6 +23,7 @@ Subcommands:
   compare     Side-by-side tabular/JSON comparison of multiple individuals or parent vs fork
   control     Typed, versioned, idempotent dynamic control dispatch (fork-safe reference guard)
   ui          Lightweight embedded HTTP live lab bench (sparklines, lineage tree, fork-only controls)
+  serve-api   Strictly read-only versioned HTTP/JSON observability API (/api/v1/*)
   steer       Enqueue typed idempotent command (.cmd.json) into commands/ (max 64)
   checkpoint  Request consistent checkpoint and wait for ack (or --no-wait)
   fork        Fork child from verified parent checkpoint (optionally --launch)
@@ -88,6 +89,8 @@ func dispatch(argv []string) int {
 		err = runControl(globalRoot, subArgs)
 	case "ui":
 		err = runUI(globalRoot, subArgs)
+	case "serve-api":
+		err = runServeAPI(globalRoot, subArgs)
 	case "steer":
 		err = runSteer(globalRoot, subArgs)
 	case "checkpoint":
