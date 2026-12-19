@@ -1,0 +1,177 @@
+#include "model_bank.hpp"
+
+#include <cstring>
+
+namespace v4 {
+
+namespace {
+
+constexpr uint32_t kBankSerMagic = 0x4D423456u;  // "V4BM"
+constexpr uint32_t kBankSerVer   = 1u;
+
+template <typename T>
+inline void ser_pod(std::vector<uint8_t>& out, const T& v) {
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
+    out.insert(out.end(), p, p + sizeof(T));
+}
+
+template <typename T>
+inline bool des_pod(const uint8_t* data, size_t len, size_t& off, T& v) {
+    if (off + sizeof(T) > len) return false;
+    std::memcpy(&v, data + off, sizeof(T));
+    off += sizeof(T);
+    return true;
+}
+
+inline void ser_package(std::vector<uint8_t>& out, const ModelPackage& p) {
+    ser_pod(out, p.package_id);
+    ser_pod(out, p.model_version);
+    ser_pod(out, p.h_version);
+    ser_pod(out, p.h_dim);
+    ser_pod(out, p.regime_key);
+    ser_pod(out, p.max_public_release_seq);
+    ser_pod(out, p.val_cos_err);
+    ser_pod(out, p.p0_val_cos_err);
+    ser_pod(out, p.support_episodes);
+    ser_pod(out, p.device_slot);
+    ser_pod(out, p.weights);
+    ser_pod(out, p.h_basis.state());
+}
+
+inline bool des_package(const uint8_t* data, size_t len, size_t& off, ModelPackage& p) {
+    HBasisState hs;
+    if (!des_pod(data, len, off, p.package_id) ||
+        !des_pod(data, len, off, p.model_version) ||
+        !des_pod(data, len, off, p.h_version) ||
+        !des_pod(data, len, off, p.h_dim) ||
+        !des_pod(data, len, off, p.regime_key) ||
+        !des_pod(data, len, off, p.max_public_release_seq) ||
+        !des_pod(data, len, off, p.val_cos_err) ||
+        !des_pod(data, len, off, p.p0_val_cos_err) ||
+        !des_pod(data, len, off, p.support_episodes) ||
+        !des_pod(data, len, off, p.device_slot) ||
+        !des_pod(data, len, off, p.weights) ||
+        !des_pod(data, len, off, hs)) return false;
+    p.h_basis.set_state_for_test(hs);
+    return true;
+}
+
+}  // namespace
+
+ModelBank::ModelBank(uint32_t max_model_slots)
+    : max_model_slots_(max_model_slots > 0 ? max_model_slots : 8u) {}
+
+void ModelBank::clear() {
+    base_.reset();
+    regimes_.clear();
+    next_pkg_id_ = 1u;
+    next_slot_   = 1u;
+}
+
+uint32_t ModelBank::allocate_regime_slot(uint64_t regime_key) {
+    auto it = regimes_.find(regime_key);
+    if (it != regimes_.end() && it->second) {
+        return it->second->device_slot;
+    }
+    if (max_model_slots_ <= 1u) return 0u;
+    if (next_slot_ < max_model_slots_) {
+        return next_slot_++;
+    }
+    // Evict lowest-support regime package when slots are full
+    uint64_t victim_key = 0;
+    uint32_t victim_sup = UINT32_MAX;
+    uint32_t victim_slot = 1u;
+    for (const auto& kv : regimes_) {
+        if (kv.second && kv.second->support_episodes < victim_sup) {
+            victim_sup  = kv.second->support_episodes;
+            victim_key  = kv.first;
+            victim_slot = kv.second->device_slot;
+        }
+    }
+    if (victim_key != 0) regimes_.erase(victim_key);
+    return victim_slot;
+}
+
+bool ModelBank::install_package(std::shared_ptr<const ModelPackage> pkg,
+                                uint32_t* out_device_slot) {
+    if (!pkg) return false;
+    auto copy = std::make_shared<ModelPackage>(*pkg);
+    if (copy->package_id == 0) copy->package_id = next_pkg_id_++;
+    if (copy->regime_key == 0) {
+        copy->device_slot = 0u;
+        base_ = copy;
+    } else {
+        copy->device_slot = allocate_regime_slot(copy->regime_key);
+        regimes_[copy->regime_key] = copy;
+    }
+    if (out_device_slot) *out_device_slot = copy->device_slot;
+    return true;
+}
+
+std::shared_ptr<const ModelPackage> ModelBank::route_for_regime(uint64_t regime_key) const {
+    if (regime_key != 0) {
+        auto it = regimes_.find(regime_key);
+        if (it != regimes_.end() && it->second) return it->second;
+    }
+    return base_;
+}
+
+std::vector<std::shared_ptr<const ModelPackage>> ModelBank::active_packages() const {
+    std::vector<std::shared_ptr<const ModelPackage>> out;
+    if (base_) out.push_back(base_);
+    for (const auto& kv : regimes_) {
+        if (kv.second) out.push_back(kv.second);
+    }
+    return out;
+}
+
+size_t ModelBank::count() const {
+    return (base_ ? 1u : 0u) + regimes_.size();
+}
+
+void ModelBank::serialize_state(std::vector<uint8_t>& out) const {
+    ser_pod(out, kBankSerMagic);
+    ser_pod(out, kBankSerVer);
+    ser_pod(out, max_model_slots_);
+    ser_pod(out, next_pkg_id_);
+    ser_pod(out, next_slot_);
+    const uint8_t has_base = base_ ? 1u : 0u;
+    ser_pod(out, has_base);
+    if (base_) ser_package(out, *base_);
+    const uint32_t nr = static_cast<uint32_t>(regimes_.size());
+    ser_pod(out, nr);
+    for (const auto& kv : regimes_) {
+        ser_pod(out, kv.first);
+        ser_package(out, *kv.second);
+    }
+}
+
+bool ModelBank::deserialize_state(const uint8_t* data, size_t len) {
+    size_t off = 0;
+    uint32_t magic = 0, ver = 0;
+    if (!des_pod(data, len, off, magic) || !des_pod(data, len, off, ver)) return false;
+    if (magic != kBankSerMagic || ver != kBankSerVer) return false;
+    uint8_t has_base = 0;
+    uint32_t nr = 0;
+    if (!des_pod(data, len, off, max_model_slots_) ||
+        !des_pod(data, len, off, next_pkg_id_) ||
+        !des_pod(data, len, off, next_slot_) ||
+        !des_pod(data, len, off, has_base)) return false;
+    base_.reset();
+    if (has_base) {
+        auto bp = std::make_shared<ModelPackage>();
+        if (!des_package(data, len, off, *bp)) return false;
+        base_ = bp;
+    }
+    if (!des_pod(data, len, off, nr) || nr > 256u) return false;
+    regimes_.clear();
+    for (uint32_t i = 0; i < nr; ++i) {
+        uint64_t rk = 0;
+        auto rp = std::make_shared<ModelPackage>();
+        if (!des_pod(data, len, off, rk) || !des_package(data, len, off, *rp)) return false;
+        regimes_[rk] = rp;
+    }
+    return true;
+}
+
+}  // namespace v4

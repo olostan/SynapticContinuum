@@ -1,6 +1,9 @@
 #pragma once
-// SynapticContinuum V4 — Situated Developmental World (W5).
-// Emits prefix-only public observations (G0 256D) with monotone public_release_seq.
+// SynapticContinuum V4 — Situated Developmental World (W5 / Wave B1.3).
+// Emits prefix-only public observations (G0 256D) with monotone public_release_seq,
+// grouped simultaneous multi-role observations, occasional independent second source
+// (confirm/occlude/contradict-correction), async delayed action effects, persistent
+// hidden entity/regime state, and full binary serialize/deserialize.
 // Hidden entity IDs, switch states, future frames, and ground-truth targets stay
 // strictly isolated inside ScientistTruth (never passed to native ingress or matcher).
 
@@ -25,6 +28,11 @@ enum class WorldAction : uint32_t {
     PROTECT        = 6
 };
 
+enum class WorldRegime : uint8_t {
+    NORMAL_GRAVITY = 0,
+    LOW_GRAVITY    = 1
+};
+
 enum class EpisodeKind : uint8_t {
     SUPPORT_REST            = 0,
     MOTION_ROLL_DROP        = 1,
@@ -36,6 +44,31 @@ enum class EpisodeKind : uint8_t {
     NOVEL_TRANSFER          = 7,
     ACTION_CONDITIONED      = 8,
     STRICT_SILENCE          = 9
+};
+
+// Persistent hidden physical entity state (scientist-side; never exposed directly).
+struct WorldEntityState {
+    uint8_t     supported          = 1;
+    uint8_t     rolling            = 0;
+    uint8_t     falling            = 0;
+    uint8_t     occluded           = 0;
+    uint8_t     fragile            = 0;
+    uint8_t     low_gravity_regime = 0;
+    uint8_t     depicted_mode      = 0;
+    uint8_t     episode_kind       = 0;
+    int32_t     height_step        = 1;
+    uint32_t    pending_action     = 0;
+    uint64_t    action_due_sim_ms  = 0;
+    uint32_t    last_action_code   = 0;
+    uint32_t    episode_step       = 0;
+};
+
+struct PendingWorldAction {
+    uint32_t action_code  = 0;
+    uint64_t issued_ms    = 0;
+    uint64_t due_sim_ms   = 0;
+    GroupId  group_id;
+    uint64_t track_hint   = 0;
 };
 
 // Public prefix-only observation delivered across the declared world->organ boundary.
@@ -55,10 +88,10 @@ struct ObservationPacket {
     GroupId     group_id;                 // observable episode/co-origin handle
     uint64_t    track_hint          = 0;  // fallible source-scoped track hint (0 = unknown)
     uint32_t    action_code         = 0;  // observable action context (0 = passive)
+    uint8_t     member_role         = 0;  // MemberRole (0 = ENTITY)
     uint8_t     depicted_hint       = 0;  // 0=unknown, 1=live, 2=depicted
     uint8_t     occluded_flag       = 0;  // 1=affirmative occlusion/missing
-    uint8_t     is_correction       = 0;
-    uint8_t     reserved            = 0;
+    uint8_t     is_correction       = 0;  // 1=delayed contradictory/revision observation
     float       reported_confidence = 1.0f;
 
     float       z_256[V4_DIM];
@@ -117,8 +150,8 @@ public:
                uint64_t silence_start_ms = 0,
                uint64_t silence_end_ms = 0);
 
-    // Advance simulated clock; emits prefix-only public observations.
-    // During [silence_start_ms, silence_end_ms), emits strictly ZERO packets.
+    // Advance simulated clock; emits prefix-only public simultaneous observation groups
+    // and due async action effects. During [silence_start_ms, silence_end_ms), emits 0 packets.
     void advance_to(uint64_t sim_ms,
                     uint64_t lifetime_ms,
                     std::vector<ObservationPacket>& out_packets);
@@ -132,11 +165,23 @@ public:
                            uint32_t horizon_ms = 1000,
                            bool switch_branch_b = false);
 
-    // Apply an action-conditioned world transition.
+    // Legacy immediate action transition (kept for unit tests).
     GroupId apply_action(WorldAction action,
                          uint64_t sim_ms,
                          uint64_t lifetime_ms,
                          std::vector<ObservationPacket>& out_packets);
+
+    // Schedule an asynchronous action whose real state transition and ACTION_EFFECT
+    // observation emit on a subsequent advance_to() at issued_sim_ms + delay_ms.
+    void enqueue_action(WorldAction action,
+                        uint64_t issued_sim_ms,
+                        uint64_t delay_ms = 500);
+
+    void set_regime(WorldRegime regime);
+    WorldRegime regime() const { return regime_; }
+    void set_holdout_split(bool holdout) { holdout_split_ = holdout; }
+    bool holdout_split() const { return holdout_split_; }
+    const WorldEntityState& entity_state() const { return entity_; }
 
     // Emit a raw synthetic/unit-test observation packet with monotone release_seq.
     ObservationPacket emit_custom_packet(const float z_256[V4_DIM],
@@ -145,7 +190,13 @@ public:
                                          GroupId group_id,
                                          uint64_t track_hint = 0,
                                          uint8_t occluded = 0,
-                                         uint64_t source_id_hash = 0);
+                                         uint64_t source_id_hash = 0,
+                                         uint8_t member_role = 0,
+                                         uint8_t is_correction = 0);
+
+    // Binary persistence of full world state & monotone release sequence.
+    void serialize_state(std::vector<uint8_t>& out) const;
+    bool deserialize_state(const uint8_t* data, size_t len);
 
     // Clone world state with a new RNG seed for identical-prefix / swapped-future tests.
     DevWorld clone_for_swapped_future(uint64_t new_seed) const;
@@ -160,6 +211,7 @@ public:
     uint64_t world_epoch() const { return world_epoch_; }
     uint64_t episode_count() const { return episode_seq_; }
     uint64_t silence_packets_emitted() const { return silence_emitted_; }
+    uint64_t alt_sensor_hash() const { return alt_source_hash_; }
     uint32_t item_count() const { return fixture_.n_items; }
     bool     is_loaded() const { return loaded_; }
     const GeometryKey& geom_key() const { return profile_.key; }
@@ -184,7 +236,14 @@ private:
                                   uint32_t action_code,
                                   uint8_t depicted_hint,
                                   uint8_t occluded_flag,
-                                  float confidence);
+                                  float confidence,
+                                  uint8_t member_role = 0,
+                                  uint64_t source_override = 0,
+                                  uint8_t is_correction = 0);
+    void apply_entity_transition(WorldAction action);
+    void emit_due_actions(uint64_t sim_ms,
+                          uint64_t lifetime_ms,
+                          std::vector<ObservationPacket>& out_packets);
     void record_truth(uint64_t anchor_rel,
                       uint64_t target_rel,
                       uint64_t anchor_t,
@@ -213,7 +272,12 @@ private:
     uint64_t                   silence_end_ms_ = 0;
     uint64_t                   silence_emitted_ = 0;
     uint64_t                   default_source_hash_ = 0;
+    uint64_t                   alt_source_hash_ = 0;
 
+    WorldRegime                regime_ = WorldRegime::NORMAL_GRAVITY;
+    bool                       holdout_split_ = false;
+    WorldEntityState           entity_;
+    std::vector<PendingWorldAction> pending_actions_;
     std::vector<ScientistTruth> truths_;
 };
 

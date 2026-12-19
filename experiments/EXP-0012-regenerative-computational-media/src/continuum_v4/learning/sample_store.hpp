@@ -70,6 +70,10 @@ public:
                              float out_slot_vecs[V4_F1_SLOTS][V4_DIM],
                              ResolveStatus& out_status) const;
 
+    // Binary persistence of immutable recipes & accounting metadata.
+    void serialize_state(std::vector<uint8_t>& out) const;
+    bool deserialize_state(const uint8_t* data, size_t len);
+
     const std::vector<StoredSample>& samples() const { return samples_; }
     size_t size() const { return samples_.size(); }
     SampleStoreStats stats() const;

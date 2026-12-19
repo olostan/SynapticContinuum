@@ -53,7 +53,11 @@ Discovers current and recent completed individuals from `<root>/<id>/meta.json`,
 Run-specific detail including `meta`, `status`, checkpoint list, `v4_telemetry_latest`, `telemetry_summary`, `law_profile`, `sample_age_ms`, `stale`, and `missing_fields`.
 
 ### `GET /api/v1/metrics/catalog`
-Metric definitions (`metric`, `unit`, `kind`, `scope`, `source`, `nullable`, `description`).
+Metric definitions (`metric`, `unit`, `kind`, `scope`, `source`, `nullable`, `description`). Includes **72** metrics covering host/device telemetry, S0–S4 runtime/learning counters, and Round 2 honest metrics (`prospective_p0/p1/p2_cos_error`, `prospective_censored`, `prospective_contradictions`, `learner_fits`, `window_items_per_sec`, `prep_ms`, `device_ms`, `idle_ms`, `ready_breadth`, `useful_candidates`, `committed_occurrences`, `cold_recalls`, `dormant_revivals`, `organ_feedback_sent`, `active_regime_models`, `control_audit_seq`, `lane_drops`, `rdv_visits_dropped`, `protected_declined`, `e0_deliveries`, `e0_replies` — always `null` when absent, never invented `0`).
+
+### `GET /api/v1/microscope`
+Filters: `host`, `run_id` (or `run`), `traj_id`, `from`, `to`, `limit` (default `100`, capped at `500`).
+Strictly read-only bounded reader over `microscope_samples.jsonl` (and rotated `microscope_*.jsonl`, capped at 8 MiB read / 4 MiB JSON response). Returns `405` on `POST`/`PUT`/`PATCH`/`DELETE`. Supports best-effort peer federation (reports `unavailable` if remote peer lacks the endpoint).
 
 ### `GET /api/v1/telemetry/latest`
 Filters: `host`, `device`, `run` (or `individual`/`run_id`), `metric` (comma-separated).

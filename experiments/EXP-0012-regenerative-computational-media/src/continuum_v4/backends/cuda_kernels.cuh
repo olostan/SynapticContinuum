@@ -153,6 +153,63 @@ struct KernelShared {
     float    q_scores[V4_P1_MAX_CANDS];
 };
 
+// Helper to evaluate a single P1 candidate into cand_z[dst_slot].
+__device__ __forceinline__ bool eval_p1_candidate(const SlabDeviceView& slabs,
+                                                  const PreparedContextItem& it,
+                                                  const P1CandidateItem& pc,
+                                                  uint32_t pc_idx,
+                                                  uint32_t dst_slot,
+                                                  bool tang,
+                                                  const ModulationSnapshot& mod,
+                                                  KernelShared& sm) {
+    const uint32_t tid = threadIdx.x;
+    if (!pc.valid || dst_slot >= V4_P1_MAX_CANDS) return false;
+    bool z_ok = false;
+    if (pc.z_hint.has_hint()) {
+        z_ok = block_gather_readonly(slabs, pc.z_hint, pc.z_act_id, sm.slot_tmp, &sm.stale_misses, sm.warp);
+    } else {
+        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.slot_tmp[i] = pc.z_inline[i];
+        __syncthreads();
+        z_ok = block_all_finite_256(sm.slot_tmp, sm.warp);
+    }
+    bool y_ok = false;
+    if (pc.y_hint.has_hint()) {
+        y_ok = block_gather_readonly(slabs, pc.y_hint, pc.y_act_id, sm.y_tmp, &sm.stale_misses, sm.warp);
+    } else {
+        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.y_tmp[i] = pc.y_inline[i];
+        __syncthreads();
+        y_ok = block_all_finite_256(sm.y_tmp, sm.warp);
+    }
+    if (!z_ok || !y_ok) return false;
+    const float dt = (it.p1_dt_ms[pc_idx] > 0.0f) ? it.p1_dt_ms[pc_idx] : pc.dt_ms;
+    const float ratio = (it.horizon_known && dt > 1e-3f) ? v4_clamp(it.horizon_ms / dt, 0.25f, 4.0f) : 1.0f;
+    for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.d_tmp[i] = (sm.y_tmp[i] - sm.slot_tmp[i]) * ratio;
+    __syncthreads();
+    if (!block_decode_step(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[dst_slot], sm.warp)) {
+        if (tid == 0u) sm.nonfinite = 1u;
+        return false;
+    }
+    if (tid == 0u) {
+        const uint8_t is_novel = (dst_slot > 0u || pc.is_summary != 0u) ? 1u : 0u;
+        const uint8_t is_rec   = (it.a1_priming[pc_idx] > 0.0f || pc.is_summary != 0u) ? 1u : 0u;
+        const float ctx_m = v4_ctx_mod_response(mod, is_novel, is_rec);
+        sm.cand_valid[dst_slot] = 1u;
+        sm.R_scores[dst_slot]   = pc.score;
+        sm.q_scores[dst_slot]   = v4_t1_score(pc.score, it.a1_priming[pc_idx], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
+    }
+    __syncthreads();
+    return true;
+}
+
+// Helper to append a unique valid ActId into out.contributing_parents[0..3].
+__device__ __forceinline__ void push_unique_parent(ActId parents[V4_P1_MAX_CANDS], uint32_t& count, const ActId& id) {
+    if (!id.valid() || count >= V4_P1_MAX_CANDS) return;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (parents[i] == id) return;
+    }
+    parents[count++] = id;
+}
+
 // Main V4 Batch Kernel (1 block = 128 threads = 1 PreparedContextItem)
 __global__ __launch_bounds__(kBlockThreads, 4)
 void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
@@ -201,12 +258,14 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
             out.contributing_parents[k] = ActId::zero();
             out.cand_scores[k] = 0.0f;
         }
-        out.mode_dispersion   = 0.0f;
-        out.next_due_ms       = v4_cadence_next_due_ms(desc.batch_lifetime_ms, it.frontier.branch_local_steps);
-        out.local_steps_after = it.frontier.branch_local_steps;
-        out.primed_used_mask  = 0u;
-        out.stale_hint_misses = 0u;
-        out.reserved          = 0u;
+        out.mode_dispersion      = 0.0f;
+        out.next_due_ms          = v4_cadence_next_due_ms(desc.batch_lifetime_ms, it.frontier.branch_local_steps,
+                                                          desc.cadence_c0_ms, desc.cadence_q_grant,
+                                                          desc.mod.m[0], desc.mod.m[5]);
+        out.local_steps_after    = it.frontier.branch_local_steps;
+        out.primed_used_mask     = 0u;
+        out.stale_hint_misses    = 0u;
+        out.selected_cand_packed = 0xFFFFFFFFu;
     }
 
     // 1. Gather frontier head vector z (pure read-only C5 check)
@@ -298,7 +357,6 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
     // 3. Evaluate predictive law (P0 / P1 / P2a / P2b + optional H residual)
     const bool tang = (desc.tangent_control != 0u);
     uint32_t cand_count = 1u;
-    const float ctx_m = (desc.mod.m[0] + desc.mod.m[1]) * 0.5f;
 
     if (desc.pred_law == PredLaw::P0) {
         bool ok = false;
@@ -315,6 +373,8 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
             if (tid == 0u) sm.nonfinite = 1u;
         } else if (tid == 0u) {
             const float p0_r = it.has_recent_disp ? 0.5f : 0.0f;
+            const uint8_t is_rec = (it.a1_priming[0] > 0.0f) ? 1u : 0u;
+            const float ctx_m = v4_ctx_mod_response(desc.mod, 0u, is_rec);
             sm.cand_valid[0] = 1u;
             sm.R_scores[0] = p0_r;
             sm.q_scores[0] = v4_t1_score(p0_r, it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
@@ -323,30 +383,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
     } else if (desc.pred_law == PredLaw::P1) {
         cand_count = V4_P1_MAX_CANDS;
         for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
-            const P1CandidateItem& pc = it.p1_candidates[k];
-            if (!pc.valid) continue;
-            bool z_ok = pc.z_hint.has_hint()
-                            ? block_gather_readonly(slabs, pc.z_hint, pc.z_act_id, sm.slot_tmp, &sm.stale_misses, sm.warp)
-                            : ([&](){ for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.slot_tmp[i] = pc.z_inline[i]; __syncthreads(); return block_all_finite_256(sm.slot_tmp, sm.warp); })();
-            bool y_ok = pc.y_hint.has_hint()
-                            ? block_gather_readonly(slabs, pc.y_hint, pc.y_act_id, sm.y_tmp, &sm.stale_misses, sm.warp)
-                            : ([&](){ for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.y_tmp[i] = pc.y_inline[i]; __syncthreads(); return block_all_finite_256(sm.y_tmp, sm.warp); })();
-            if (!z_ok || !y_ok) continue;
-            float dt = (it.p1_dt_ms[k] > 0.0f) ? it.p1_dt_ms[k] : pc.dt_ms;
-            float ratio = (it.horizon_known && dt > 1e-3f) ? v4_clamp(it.horizon_ms / dt, 0.25f, 4.0f) : 1.0f;
-            for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.d_tmp[i] = (sm.y_tmp[i] - sm.slot_tmp[i]) * ratio;
-            __syncthreads();
-            if (!block_decode_step(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[k], sm.warp)) {
-                if (tid == 0u) sm.nonfinite = 1u;
-                continue;
-            }
-            if (tid == 0u) {
-                sm.cand_valid[k] = 1u;
-                sm.R_scores[k]   = pc.score;
-                sm.q_scores[k]   = v4_t1_score(pc.score, it.a1_priming[k], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
-                out.contributing_parents[k] = pc.y_act_id.valid() ? pc.y_act_id : pc.z_act_id;
-            }
-            __syncthreads();
+            eval_p1_candidate(slabs, it, it.p1_candidates[k], k, k, tang, desc.mod, sm);
         }
     } else if (it.model_slot_idx < max_model_slots && models != nullptr) {
         const ModelWeightsPacket& w = models[it.model_slot_idx];
@@ -401,11 +438,24 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
         if (!block_decode_step(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[0], sm.warp)) {
             if (tid == 0u) sm.nonfinite = 1u;
         } else if (tid == 0u) {
+            const uint8_t is_rec = (it.a1_priming[0] > 0.0f) ? 1u : 0u;
+            const float ctx_m = v4_ctx_mod_response(desc.mod, 0u, is_rec);
             sm.cand_valid[0] = 1u;
-            sm.R_scores[0]   = 1.0f;
-            sm.q_scores[0]   = v4_t1_score(1.0f, it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
+            sm.R_scores[0]   = 0.75f;
+            sm.q_scores[0]   = v4_t1_score(0.75f, it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
         }
         __syncthreads();
+        // Multi-possibility competition: also evaluate up to 3 valid P1 candidates as slots 1..3
+        bool any_p1 = false;
+        for (uint32_t k = 0; k < 3u; ++k) {
+            if (it.p1_candidates[k].valid) any_p1 = true;
+        }
+        if (any_p1 && sm.nonfinite == 0u) {
+            cand_count = V4_P1_MAX_CANDS;
+            for (uint32_t k = 0; k < 3u; ++k) {
+                eval_p1_candidate(slabs, it, it.p1_candidates[k], k, k + 1u, tang, desc.mod, sm);
+            }
+        }
     }
 
     if (sm.nonfinite != 0u) {
@@ -433,12 +483,13 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
     const bool park = (sm.d_tmp[2] > 0.5f);
     const float best_q = sm.d_tmp[3];
 
+    const float alt_margin = v4_clamp(desc.t1_alt_margin + 0.10f * desc.mod.m[1], 0.05f, 0.40f);
     if (!park && p_idx >= 0 && desc.sel_law == SelLaw::T1) {
         float best_alt_q = -1e30f;
         int best_alt = -1;
         for (uint32_t k = 0; k < cand_count && k < V4_P1_MAX_CANDS; ++k) {
             if (!sm.cand_valid[k] || static_cast<int>(k) == p_idx || sm.q_scores[k] <= 0.0f) continue;
-            if ((best_q - sm.q_scores[k]) > 0.15f) continue;
+            if ((best_q - sm.q_scores[k]) > alt_margin) continue;
             float d = block_dot(sm.cand_z[p_idx], sm.cand_z[k], V4_DIM, sm.warp);
             if ((1.0f - d) < 0.1f) continue;
             if (sm.q_scores[k] > best_alt_q) { best_alt_q = sm.q_scores[k]; best_alt = static_cast<int>(k); }
@@ -483,13 +534,57 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
     const uint32_t a_local_row = p_local_row + 1u;
 
     if (tid == 0u) {
-        out.emitted_primary   = 1u;
-        out.emitted_alt       = (a_idx >= 0) ? 1u : 0u;
-        out.new_status        = FrontierStatus::DELAYED;
-        out.local_steps_after = it.frontier.branch_local_steps + 1u;
-        out.next_due_ms       = v4_cadence_next_due_ms(desc.batch_lifetime_ms, out.local_steps_after);
-        out.primary_act_id    = ActId{desc.batch_id + 1u, static_cast<uint64_t>(item_idx) * 2ULL + 1ULL};
-        if (a_idx >= 0) out.alt_act_id = ActId{desc.batch_id + 1u, static_cast<uint64_t>(item_idx) * 2ULL + 2ULL};
+        out.emitted_primary      = 1u;
+        out.emitted_alt          = (a_idx >= 0) ? 1u : 0u;
+        out.new_status           = FrontierStatus::DELAYED;
+        out.local_steps_after    = it.frontier.branch_local_steps + 1u;
+        out.next_due_ms          = v4_cadence_next_due_ms(desc.batch_lifetime_ms, out.local_steps_after,
+                                                          desc.cadence_c0_ms, desc.cadence_q_grant,
+                                                          desc.mod.m[0], desc.mod.m[5]);
+        const uint32_t lo_p = static_cast<uint32_t>(p_idx) & 0xFFFFu;
+        const uint32_t hi_a = (a_idx >= 0) ? (static_cast<uint32_t>(a_idx) & 0xFFFFu) : 0xFFFFu;
+        out.selected_cand_packed = (hi_a << 16) | lo_p;
+
+        if (desc.reserved_id_ns_epoch != 0ULL) {
+            out.primary_act_id = ActId{desc.reserved_id_ns_epoch, desc.reserved_id_base_seq + static_cast<uint64_t>(item_idx) * 2ULL};
+            if (a_idx >= 0) {
+                out.alt_act_id = ActId{desc.reserved_id_ns_epoch, desc.reserved_id_base_seq + static_cast<uint64_t>(item_idx) * 2ULL + 1ULL};
+            }
+        } else {
+            out.primary_act_id = ActId{desc.batch_id + 1u, static_cast<uint64_t>(item_idx) * 2ULL + 1ULL};
+            if (a_idx >= 0) out.alt_act_id = ActId{desc.batch_id + 1u, static_cast<uint64_t>(item_idx) * 2ULL + 2ULL};
+        }
+
+        // Populate contributing_parents[0..3]: head + selected P1 candidate + top active context slots
+        uint32_t pcnt = 0u;
+        for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) out.contributing_parents[k] = ActId::zero();
+        push_unique_parent(out.contributing_parents, pcnt, it.frontier.head_act_id);
+        int sel_p1 = -1;
+        if (desc.pred_law == PredLaw::P1 && p_idx >= 0 && p_idx < static_cast<int>(V4_P1_MAX_CANDS)) {
+            sel_p1 = p_idx;
+        } else if ((desc.pred_law == PredLaw::P2A || desc.pred_law == PredLaw::P2B) && p_idx >= 1 && p_idx <= 3) {
+            sel_p1 = p_idx - 1;
+        }
+        if (sel_p1 >= 0) {
+            const P1CandidateItem& sp = it.p1_candidates[sel_p1];
+            push_unique_parent(out.contributing_parents, pcnt, sp.y_act_id.valid() ? sp.y_act_id : sp.z_act_id);
+        }
+        // Rank up to 3 top distinct active context slots by score + priming_val
+        bool used_slot[V4_F1_SLOTS];
+        for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) used_slot[s] = false;
+        while (pcnt < V4_P1_MAX_CANDS) {
+            int best_s = -1;
+            float best_sv = -1e30f;
+            for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+                if (used_slot[s] || !it.slots[s].present || !it.slots[s].act_id.valid()) continue;
+                float sv = it.slots[s].score + it.slots[s].priming_val;
+                if (sv > best_sv) { best_sv = sv; best_s = static_cast<int>(s); }
+            }
+            if (best_s < 0) break;
+            used_slot[best_s] = true;
+            push_unique_parent(out.contributing_parents, pcnt, it.slots[best_s].act_id);
+        }
+
         if (write_slab && p_local_row < desc.output_capacity &&
             (desc.output_row_offset + p_local_row) < slabs.rows_per_slab) {
             out.primary_row = desc.output_row_offset + p_local_row;

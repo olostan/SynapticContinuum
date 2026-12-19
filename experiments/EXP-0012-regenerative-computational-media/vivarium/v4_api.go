@@ -268,6 +268,9 @@ func NewV4APIHandler(sampler *V4Sampler, store *TelemetryStore, cfg V4APIConfig)
 			}
 			writeAPIJSON(w, http.StatusOK, res)
 
+		case path == "/api/v1/microscope":
+			sampler.HandleMicroscope(w, r)
+
 		default:
 			writeAPIError(w, http.StatusNotFound, "not_found", "route not found", map[string]string{"path": path})
 		}

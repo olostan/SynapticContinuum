@@ -1,12 +1,13 @@
 #pragma once
-// SynapticContinuum V4 — Initiative & Expression Laws (W9).
+// SynapticContinuum V4 — Initiative & Expression Laws (W9 / Wave B1.3).
 // Implements:
 //   - G_c: content value paired shadow (loss_base - loss_aug) + randomized dispatch
-//          cohort IPW value estimator + regularized affine ridge gate.
+//          cohort IPW value estimator + smooth propensity tracking + serialize/deserialize.
 //   - G_internal: non-horizon focus priority q = 0.5*u + 0.3*s + 0.2*clip(M_ready) - 0.3*r - cost.
 //   - E0: optional native expression e = clip(rel + 0.2*M_ready + 0.2*d1_pref - 0.5*r_expr, 0, 1)
-//         with separate r_expr lazy trace (tau=30s) and attempt != delivery != reply.
-//   - GroupActionOutcome (G <= 4) & FmSelfModPredictor (async measured delta_M).
+//         with separate r_expr lazy trace (tau=30s, cap 2048) + serialize/deserialize.
+//   - GroupActionOutcome (G <= 4) & action-conditioned FmSelfModPredictor with per-action
+//     residual std uncertainty and multidimensional predict_action_desirability().
 
 #include "../common/v4_types.hpp"
 
@@ -21,6 +22,8 @@ constexpr uint32_t V4_GC_FEAT_DIM     = 16u;
 constexpr float    V4_GINTR_THRESHOLD = 0.30f;
 constexpr float    V4_E0_THRESHOLD    = 0.60f;
 constexpr float    V4_E0_TAU_MS       = 30000.0f;
+constexpr size_t   V4_E0_TRACE_CAP    = 2048u;
+constexpr uint32_t V4_FM_NUM_ACTIONS  = 7u;  // WorldAction 0..6
 
 enum class DispatchArm : uint8_t {
     NOOP    = 0,
@@ -31,13 +34,13 @@ enum class DispatchArm : uint8_t {
 
 struct GcSample {
     float       features[V4_GC_FEAT_DIM];
-    float       loss_baseline      = 0.0f;
-    float       loss_augmented     = 0.0f;
+    float       loss_baseline       = 0.0f;
+    float       loss_augmented      = 0.0f;
     float       loss_observed_by_dl = 0.0f;
-    float       propensity         = 1.0f;
-    DispatchArm arm                = DispatchArm::NOOP;
-    bool        outcome_known      = true;
-    uint64_t    public_release_seq = 0;
+    float       propensity          = 1.0f;
+    DispatchArm arm                 = DispatchArm::NOOP;
+    bool        outcome_known       = true;
+    uint64_t    public_release_seq  = 0;
 
     GcSample() { std::memset(features, 0, sizeof(features)); }
 };
@@ -51,7 +54,8 @@ struct GcDispatchStats {
     float  mean_actual_loss = 0.0f;
     float  mean_noop_loss   = 0.0f;
     float  mean_sham_loss   = 0.0f;
-    float  ipw_value_gain   = 0.0f;  // mean_noop - mean_actual (IPW-weighted)
+    float  ipw_value_gain   = 0.0f;
+    float  smooth_propensity = 0.5f;
 };
 
 class GcLaw {
@@ -69,14 +73,19 @@ public:
                          float u_rand = 1.0f) const;
 
     GcDispatchStats compute_dispatch_value() const;
+    float smooth_propensity() const { return smooth_propensity_; }
     size_t sample_count() const { return samples_.size(); }
     bool is_fitted() const { return fitted_; }
+
+    void serialize_state(std::vector<uint8_t>& out) const;
+    bool deserialize_state(const uint8_t* data, size_t len);
 
 private:
     std::vector<GcSample> samples_;
     float w_[V4_GC_FEAT_DIM];
-    float b_ = 0.0f;
-    bool  fitted_ = false;
+    float b_                 = 0.0f;
+    float smooth_propensity_ = 0.5f;
+    bool  fitted_            = false;
 };
 
 struct GInternalDecision {
@@ -109,8 +118,6 @@ struct E0Stats {
     uint64_t replies    = 0;
 };
 
-// Optional native expression law with separate r_expr lazy trace (tau = 30s).
-// Attempt != delivery != reply; zero reply-count reward!
 class E0Law {
 public:
     explicit E0Law(float tau_ms = V4_E0_TAU_MS, float threshold = V4_E0_THRESHOLD);
@@ -126,20 +133,25 @@ public:
     void record_delivery() { ++stats_.deliveries; }
     void record_reply() { ++stats_.replies; }
     const E0Stats& stats() const { return stats_; }
+    size_t trace_count() const { return traces_.size(); }
     void reset();
+
+    void serialize_state(std::vector<uint8_t>& out) const;
+    bool deserialize_state(const uint8_t* data, size_t len);
 
 private:
     struct TraceEntry {
         float    val        = 0.0f;
         uint64_t updated_ms = 0;
     };
+    void evict_oldest_trace_if_full();
+
     float tau_ms_    = V4_E0_TAU_MS;
     float threshold_ = V4_E0_THRESHOLD;
     std::unordered_map<uint64_t, TraceEntry> traces_;
     E0Stats stats_;
 };
 
-// Bounded group-conditioned (G <= 4) alternative outcome comparator.
 struct GroupActionOutcome {
     uint32_t member_count = 0;
     uint32_t action_code  = 0;
@@ -157,30 +169,52 @@ struct GroupActionOutcome {
     }
 };
 
-// Lightweight F_m self-modulation predictor using async measured delta_M.
+// Action-conditioned F_m self-modulation predictor with per-action residual std
+// uncertainty and multidimensional M alignment desirability.
 class FmSelfModPredictor {
 public:
     FmSelfModPredictor();
 
+    // Legacy 4-arg overload (context_sig_bucket = 0)
     void record_transition(const float m_before[V4_M_DIM],
                            const float m_after[V4_M_DIM],
                            uint32_t action_code,
                            float dt_ms);
 
+    void record_transition(const float m_before[V4_M_DIM],
+                           const float m_after[V4_M_DIM],
+                           uint64_t context_sig_bucket,
+                           uint32_t action_code,
+                           float dt_ms);
+
     bool fit_ridge(float lambda = 1.0f);
+
     void predict_delta_m(const float m_now[V4_M_DIM],
                          uint32_t action_code,
                          float dt_ms,
                          float out_delta_m[V4_M_DIM]) const;
+
+    // Multidimensional M alignment score (dot(pred_delta_m, target_m_dir) / ||target_m_dir||),
+    // NOT a global scalar reward. Also populates per-action residual std uncertainty.
+    float predict_action_desirability(const float m_now[V4_M_DIM],
+                                      const float target_m_dir[V4_M_DIM],
+                                      uint32_t action_code,
+                                      float dt_ms,
+                                      float out_delta_m[V4_M_DIM],
+                                      float& out_uncertainty) const;
+
+    float action_uncertainty(uint32_t action_code) const;
     size_t sample_count() const { return samples_.size(); }
 
 private:
     struct Sample {
-        float x[V4_M_DIM + 2];  // M[6], action_norm, dt_sec
-        float dy[V4_M_DIM];
+        float    x[V4_M_DIM + 3];  // M[6], action_norm, dt_sec, ctx_bucket_norm
+        float    dy[V4_M_DIM];
+        uint32_t action_code = 0;
     };
     std::vector<Sample> samples_;
-    float w_[V4_M_DIM][V4_M_DIM + 2];
+    float w_[V4_M_DIM][V4_M_DIM + 3];
+    float action_std_[V4_FM_NUM_ACTIONS];
     bool  fitted_ = false;
 };
 

@@ -1,12 +1,13 @@
 #pragma once
-// SynapticContinuum V4 — Embedded MSL 3.2 compute shader source.
+// SynapticContinuum V4 — Embedded MSL 3.2 compute shader source (Wave B1.2).
 // Zero external dependencies; compiled at runtime via newLibraryWithSource.
 //
 // C5 contract: ZERO per-row/per-thread lease atomics in GPU gather kernels.
 // Pure read-only PhysHint validation (slab_id, slab_gen, row_idx < valid_len, ActId).
 //
-// Each batch item executes on one 32-lane simdgroup (threadgroup size = 32),
-// using hardware simd_sum reductions for 256D/512D dot products.
+// Each batch item executes on one 128-thread threadgroup (4 simdgroups of 32 lanes).
+// P2a/P2b+H rows are partitioned across all 4 simdgroups with coalesced float4 dot
+// products (zero cross-simdgroup reduction inside matvec loop, 0 MSL atomics).
 
 namespace v4::metal_detail {
 
@@ -35,7 +36,6 @@ constant float V4_NORM_EPS    = 1e-6f;
 constant float V4_P32_SCALE   = 2.8284271247461903f; // sqrt(256 / 32)
 constant uint  PHYS_HINT_VALID = 1u;
 
-// PredLaw / SelLaw / FeatureLaw / FrontierStatus enums
 constant uint PRED_P0  = 0u;
 constant uint PRED_P1  = 1u;
 constant uint PRED_P2A = 2u;
@@ -44,14 +44,16 @@ constant uint PRED_P2B = 3u;
 constant uint SEL_T0   = 0u;
 constant uint SEL_T1   = 1u;
 
-constant uint FEAT_F0  = 0u;
-constant uint FEAT_F1  = 1u;
-
-constant uint STATUS_READY   = 0u;
 constant uint STATUS_DELAYED = 1u;
 constant uint STATUS_PARKED  = 2u;
 
-// Compact dispatch parameters (plain 4/8-byte fields, exact ABI match)
+// DiscoveryRoute enum values matching common/v4_types.hpp
+constant uchar ROUTE_ANN       = 2u;
+constant uchar ROUTE_A1_PRIMED = 3u;
+constant uchar ROUTE_A3_BRIDGE = 4u;
+constant uchar ROUTE_COLD_SUMM = 7u;
+
+// Compact dispatch parameters (128 B, exact ABI match with V4MetalParamsHost)
 struct V4MetalParams {
     uint  n_slabs;
     uint  rows_per_slab;
@@ -66,13 +68,18 @@ struct V4MetalParams {
     uint  output_slab_id;
     uint  output_row_offset;
     uint  output_capacity;
-    uint  reserved0;
+    uint  cadence_q_grant;
     ulong batch_lifetime_ms;
+    ulong reserved_id_ns_epoch;
+    ulong reserved_id_base_seq;
+    ulong batch_id;
     float mod_m[6];
+    float cadence_c0_ms;
+    float t1_alt_margin;
     uint  reserved1[2];
 };
 
-// Exact flat mirror of C++ structs (verified by v4_abi_check kernel + host static_assert)
+// Exact Wave A mirrors (verified by v4_abi_check kernel + host static_assert)
 struct MLogicalId {
     ulong ns_epoch;
     ulong local_seq;
@@ -101,6 +108,14 @@ struct MFrontierDesc {
     uchar      last_role;
     uchar      time_domain;
     uchar      reserved;
+    // D98 GPU-shared 8-byte-aligned extensions -> 192 B total
+    MLogicalId prev_act_id;
+    MLogicalId active_profile_id;
+    ulong      head_source_time_ms;
+    ulong      head_release_seq;
+    ulong      track_hint;
+    uint       cadence_q_grant;
+    uint       wake_count;
 };
 
 struct MContextSlotRef {
@@ -117,8 +132,10 @@ struct MContextSlotRef {
     uchar      same_track;
     uchar      track_known;
     uchar      is_summary;
-    uchar      reserved[3];
-    // 2 bytes implicit padding before ulong on LP64 -> total 88 B (matches C++)
+    uchar      member_role;
+    uchar      depicted_hint;
+    uchar      evidence_flags;
+    // 2 bytes implicit padding before ulong on LP64 -> 88 B total
     ulong      public_release_seq;
 };
 
@@ -196,7 +213,7 @@ struct MBatchOutputItem {
     uint       local_steps_after;
     uint       primed_used_mask;
     uint       stale_hint_misses;
-    uint       reserved;
+    uint       selected_cand_packed; // low16=primary_idx, high16=alt_idx (0xFFFF=none)
 };
 
 // Runtime ABI size verification kernel (called once on init)
@@ -227,19 +244,46 @@ inline float v4_clamp_f(float x, float lo, float hi) {
     return x < lo ? lo : (x > hi ? hi : x);
 }
 
-inline ulong v4_cadence_next_due(ulong t_ms, uint local_steps) {
+// Exact mirror of common/v4_math_hd.hpp::v4_ctx_mod_response
+inline float v4_ctx_mod_resp(constant float* mod_m, uchar is_novel_or_distant, uchar is_recalled) {
+    float r = 0.25f * mod_m[0];
+    if (is_novel_or_distant != 0u) {
+        r += mod_m[1] - 0.5f * mod_m[2];
+    } else {
+        r -= 0.25f * mod_m[2];
+    }
+    if (is_recalled != 0u) {
+        r += mod_m[3];
+    }
+    return v4_clamp_f(r, -2.0f, 2.0f);
+}
+
+// Exact mirror of common/v4_math_hd.hpp::v4_cadence_next_due_ms
+inline ulong v4_cadence_next_due(ulong t_ms, uint local_steps, float c0_ms,
+                                 uint cadence_q_grant, float m_arousal, float m_overload) {
     uint v = 1u + local_steps;
     uint fl = 0u;
     while (v > 1u) { v >>= 1; fl += 1u; }
     uint mult = 1u + fl;
     if (mult > V4_CAD_MAX_M) mult = V4_CAD_MAX_M;
-    ulong delta = (ulong)(V4_CAD_C0_MS * (float)mult + 0.5f);
+
+    float q_scale = 1.0f;
+    if (cadence_q_grant > 1u) {
+        q_scale = (float)cadence_q_grant;
+        if (q_scale > 16.0f) q_scale = 16.0f;
+    }
+    float ar = isfinite(m_arousal) ? v4_clamp_f(m_arousal, -1.0f, 1.0f) : 0.0f;
+    float ov = isfinite(m_overload) ? v4_clamp_f(m_overload, 0.0f, 2.0f) : 0.0f;
+    float m_scale = v4_clamp_f((1.0f - 0.5f * ar) * (1.0f + 0.5f * ov), 0.5f, 2.0f);
+    float base = (isfinite(c0_ms) && c0_ms > 0.0f) ? c0_ms : V4_CAD_C0_MS;
+    float delta_f = base * (float)mult * q_scale * m_scale;
+    if (!isfinite(delta_f) || delta_f < 1.0f) delta_f = 1.0f;
+    ulong delta = (ulong)(delta_f + 0.5f);
     if (delta == 0ul) delta = 1ul;
     return t_ms + delta;
 }
 
-// Read-only C5 PhysHint check + FP16->FP32 gather into threadgroup buffer.
-// ZERO atomics!
+// Read-only C5 PhysHint check + FP16->FP32 gather into threadgroup buffer. ZERO atomics!
 inline bool gather_hint_vec(const MPhysHint hint,
                             const MLogicalId expected_id,
                             constant V4MetalParams& P,
@@ -284,9 +328,7 @@ inline float tg_dot_dev_256(device const float* a, threadgroup const float* b, u
     threadgroup const float4* b4 = (threadgroup const float4*)b;
     float s = 0.0f;
     for (uint k = lane; k < (V4_DIM >> 2); k += 32u) {
-        float4 av = a4[k];
-        float4 bv = b4[k];
-        s += dot(av, bv);
+        s += dot(a4[k], b4[k]);
     }
     return simd_sum(s);
 }
@@ -296,9 +338,7 @@ inline float tg_dot_dev_512(device const float* a, threadgroup const float* b, u
     threadgroup const float4* b4 = (threadgroup const float4*)b;
     float s = 0.0f;
     for (uint k = lane; k < (V4_F1_BASE_DIM >> 2); k += 32u) {
-        float4 av = a4[k];
-        float4 bv = b4[k];
-        s += dot(av, bv);
+        s += dot(a4[k], b4[k]);
     }
     return simd_sum(s);
 }
@@ -339,9 +379,15 @@ inline bool tg_decode_step(threadgroup const float* z,
     return tg_normalize_256(scratch, out, lane);
 }
 
-// One threadgroup (128 threads = 4 simdgroups) per batch item.
-// P2a/P2b+H rows are partitioned across all 4 simdgroups with float4 dot products
-// (zero cross-simdgroup reduction inside the matvec loop, 0 atomics).
+inline bool try_append_parent(MLogicalId id, thread MLogicalId* parents, thread uint& pc) {
+    if (!id_valid(id) || pc >= V4_P1_MAX_CANDS) return false;
+    for (uint i = 0u; i < pc; ++i) {
+        if (id_eq(parents[i], id)) return false;
+    }
+    parents[pc++] = id;
+    return true;
+}
+
 kernel void v4_execute_batch_kernel(
     constant V4MetalParams&             P              [[buffer(0)]],
     device const ulong*                 slab_gen       [[buffer(1)]],
@@ -362,26 +408,25 @@ kernel void v4_execute_batch_kernel(
     device const MPreparedContextItem& it = items[tg_id];
     device MBatchOutputItem& out = out_items[tg_id];
 
-    // Zero output metadata on thread 0
     if (tid == 0u) {
-        out.emitted_primary    = 0u;
-        out.emitted_alt        = 0u;
-        out.new_status         = (uchar)STATUS_PARKED;
-        out.nonfinite_rejected = 0u;
-        out.primary_row        = V4_NO_SLOT;
-        out.alt_row            = V4_NO_SLOT;
-        out.primary_act_id     = {0ul, 0ul};
-        out.alt_act_id         = {0ul, 0ul};
+        out.emitted_primary      = 0u;
+        out.emitted_alt          = 0u;
+        out.new_status           = (uchar)STATUS_PARKED;
+        out.nonfinite_rejected   = 0u;
+        out.primary_row          = V4_NO_SLOT;
+        out.alt_row              = V4_NO_SLOT;
+        out.primary_act_id       = {0ul, 0ul};
+        out.alt_act_id           = {0ul, 0ul};
         for (uint c = 0u; c < V4_P1_MAX_CANDS; ++c) {
             out.contributing_parents[c] = {0ul, 0ul};
             out.cand_scores[c] = 0.0f;
         }
-        out.mode_dispersion    = 0.0f;
-        out.next_due_ms        = P.batch_lifetime_ms;
-        out.local_steps_after  = it.frontier.branch_local_steps;
-        out.primed_used_mask   = 0u;
-        out.stale_hint_misses  = 0u;
-        out.reserved           = 0u;
+        out.mode_dispersion      = 0.0f;
+        out.next_due_ms          = P.batch_lifetime_ms;
+        out.local_steps_after    = it.frontier.branch_local_steps;
+        out.primed_used_mask     = 0u;
+        out.stale_hint_misses    = 0u;
+        out.selected_cand_packed = 0xFFFFFFFFu;
     }
 
     threadgroup float z_cur[V4_DIM];
@@ -409,7 +454,6 @@ kernel void v4_execute_batch_kernel(
             if (lane == 0u) { out.nonfinite_rejected = 1u; abort_flag = 1u; }
         }
 
-        // Build F1 base (512 floats strictly independent of H) when needed by P2a/P2b
         bool need_f1 = (abort_flag == 0u) && (P.pred_law == PRED_P2A || P.pred_law == PRED_P2B);
         if (need_f1) {
             for (uint j = lane; j < V4_F1_BASE_DIM; j += 32u) f1_base[j] = 0.0f;
@@ -468,7 +512,6 @@ kernel void v4_execute_batch_kernel(
             return;
         }
         device const MModelWeightsPacket& W = models[midx];
-        // Normalize f1_base in-place across all 128 threads
         for (uint j = tid; j < V4_F1_BASE_DIM; j += 128u) {
             float sd = W.normalizer_std[j];
             f1_base[j] = (f1_base[j] - W.normalizer_mean[j]) / (sd > 1e-6f ? sd : 1.0f);
@@ -501,7 +544,6 @@ kernel void v4_execute_batch_kernel(
         }
         if (use_p2b || use_h) threadgroup_barrier(mem_flags::mem_threadgroup);
 
-        // 4 simdgroups compute 64 output rows each using float4 dot products
         for (uint i = sg_id; i < V4_DIM; i += 4u) {
             float acc = tg_dot_dev_256(W.W_z + i * V4_DIM, z_cur, lane)
                       + tg_dot_dev_512(W.W_c + i * V4_F1_BASE_DIM, f1_base, lane);
@@ -526,12 +568,24 @@ kernel void v4_execute_batch_kernel(
     if (sg_id != 0u) return;
 
     uint stale_misses = stale_shared;
-    // Evaluate candidates & finalize on simdgroup 0
     uchar cand_valid[V4_P1_MAX_CANDS] = {0, 0, 0, 0};
     float R_scores[V4_P1_MAX_CANDS]   = {0.0f, 0.0f, 0.0f, 0.0f};
     float q_scores[V4_P1_MAX_CANDS]   = {0.0f, 0.0f, 0.0f, 0.0f};
+    uchar cand_p1_idx[V4_P1_MAX_CANDS] = {255u, 255u, 255u, 255u};
     bool  tan = (P.tangent_control != 0u);
     uint  cand_count = 1u;
+
+    // Detect whether context has recalled/distant slot hints for M6 modulation response
+    uchar has_recalled_slot = 0u;
+    uchar has_distant_slot  = 0u;
+    for (uint s = 0u; s < V4_F1_SLOTS; ++s) {
+        if (!it.slots[s].present) continue;
+        uchar dr = it.slots[s].discovery_route;
+        if (dr == ROUTE_A1_PRIMED || dr == ROUTE_A3_BRIDGE || dr == ROUTE_COLD_SUMM) has_recalled_slot = 1u;
+        if (dr == ROUTE_ANN || dr == ROUTE_A3_BRIDGE || dr == ROUTE_COLD_SUMM || it.slots[s].is_summary != 0u) {
+            has_distant_slot = 1u;
+        }
+    }
 
     if (P.pred_law == PRED_P0) {
         bool ok = false;
@@ -549,8 +603,10 @@ kernel void v4_execute_batch_kernel(
         if (ok) {
             cand_valid[0] = 1u;
             R_scores[0] = it.has_recent_disp ? 0.5f : 0.0f;
+            uchar is_rec = (it.a1_priming[0] > 0.0f || has_recalled_slot != 0u) ? 1u : 0u;
+            float ctx_m = v4_ctx_mod_resp(P.mod_m, has_distant_slot, is_rec);
             q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
-                        + 0.1f * P.mod_m[0] + 0.1f * it.d1_disp_offset;
+                        + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
         } else {
             if (lane == 0u) out.nonfinite_rejected = 1u;
         }
@@ -579,22 +635,63 @@ kernel void v4_execute_batch_kernel(
             simdgroup_barrier(mem_flags::mem_threadgroup);
             if (tg_decode_step(z_cur, disp, tan, lane, cand_z[c], scratch)) {
                 cand_valid[c] = 1u;
+                cand_p1_idx[c] = (uchar)c;
                 R_scores[c] = it.p1_candidates[c].score;
+                uchar is_nov = (c > 0u || it.p1_candidates[c].is_summary != 0u || has_distant_slot != 0u) ? 1u : 0u;
+                uchar is_rec = (it.a1_priming[c] > 0.0f || it.p1_candidates[c].is_summary != 0u) ? 1u : 0u;
+                float ctx_m = v4_ctx_mod_resp(P.mod_m, is_nov, is_rec);
                 q_scores[c] = R_scores[c] + 0.1f * it.a1_priming[c] - 0.2f * it.a2_rep_hab
-                            + 0.1f * P.mod_m[0] + 0.1f * it.d1_disp_offset;
+                            + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
             } else {
                 if (lane == 0u) out.nonfinite_rejected = 1u;
             }
         }
     } else {
-        // P2a/P2b disp[0..255] already computed in parallel across all 4 simdgroups
+        // Multi-possibility P2a/P2b: P2 prediction as cand 0 (R=0.75f), plus up to 3 valid P1 cands as 1..3
         if (tg_decode_step(z_cur, disp, tan, lane, cand_z[0], scratch)) {
             cand_valid[0] = 1u;
-            R_scores[0] = 0.6f;
+            R_scores[0] = 0.75f;
+            uchar is_rec = (it.a1_priming[0] > 0.0f || has_recalled_slot != 0u) ? 1u : 0u;
+            float ctx_m = v4_ctx_mod_resp(P.mod_m, has_distant_slot, is_rec);
             q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
-                        + 0.1f * P.mod_m[0] + 0.1f * it.d1_disp_offset;
+                        + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
         } else {
             if (lane == 0u) out.nonfinite_rejected = 1u;
+        }
+        cand_count = V4_P1_MAX_CANDS;
+        for (uint p_i = 0u; p_i < 3u; ++p_i) {
+            uint c = p_i + 1u;
+            if (!it.p1_candidates[p_i].valid) continue;
+            bool got_z = gather_hint_vec(it.p1_candidates[p_i].z_hint, it.p1_candidates[p_i].z_act_id, P,
+                                         slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, tmp_vec);
+            if (!got_z) {
+                if ((it.p1_candidates[p_i].z_hint.flags & PHYS_HINT_VALID) != 0u) stale_misses += 1u;
+                for (uint d = lane; d < V4_DIM; d += 32u) tmp_vec[d] = it.p1_candidates[p_i].z_inline[d];
+                simdgroup_barrier(mem_flags::mem_threadgroup);
+            }
+            bool got_y = gather_hint_vec(it.p1_candidates[p_i].y_hint, it.p1_candidates[p_i].y_act_id, P,
+                                         slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, scratch);
+            if (!got_y) {
+                if ((it.p1_candidates[p_i].y_hint.flags & PHYS_HINT_VALID) != 0u) stale_misses += 1u;
+                for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = it.p1_candidates[p_i].y_inline[d];
+                simdgroup_barrier(mem_flags::mem_threadgroup);
+            }
+            float dt = (it.p1_dt_ms[p_i] > 0.0f) ? it.p1_dt_ms[p_i] : it.p1_candidates[p_i].dt_ms;
+            float ratio = 1.0f;
+            if (it.horizon_known && dt > 1e-3f) ratio = v4_clamp_f(it.horizon_ms / dt, 0.25f, 4.0f);
+            for (uint d = lane; d < V4_DIM; d += 32u) disp[d] = (scratch[d] - tmp_vec[d]) * ratio;
+            simdgroup_barrier(mem_flags::mem_threadgroup);
+            if (tg_decode_step(z_cur, disp, tan, lane, cand_z[c], scratch)) {
+                cand_valid[c] = 1u;
+                cand_p1_idx[c] = (uchar)p_i;
+                R_scores[c] = it.p1_candidates[p_i].score;
+                uchar is_rec = (it.a1_priming[p_i] > 0.0f || it.p1_candidates[p_i].is_summary != 0u) ? 1u : 0u;
+                float ctx_m = v4_ctx_mod_resp(P.mod_m, 1u, is_rec);
+                q_scores[c] = R_scores[c] + 0.1f * it.a1_priming[p_i] - 0.2f * it.a2_rep_hab
+                            + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
+            } else {
+                if (lane == 0u) out.nonfinite_rejected = 1u;
+            }
         }
     }
 
@@ -613,11 +710,12 @@ kernel void v4_execute_batch_kernel(
         disp_val = v4_clamp_f(1.0f - mnorm, 0.0f, 1.0f);
     }
 
-    // Selection T0 / T1
+    // Selection T0 / T1 with modulation-scaled alt_margin
     int prim = -1;
     int alt  = -1;
     float best_q = -1e30f;
     bool park = true;
+    float alt_margin = v4_clamp_f(P.t1_alt_margin + 0.10f * P.mod_m[1], 0.05f, 0.40f);
     thread const float* scores_sel = (P.sel_law == SEL_T0) ? R_scores : q_scores;
     for (uint c = 0u; c < cand_count; ++c) {
         if (!cand_valid[c]) continue;
@@ -632,7 +730,7 @@ kernel void v4_execute_batch_kernel(
             float best_alt = -1e30f;
             for (uint c = 0u; c < cand_count; ++c) {
                 if (!cand_valid[c] || (int)c == prim || q_scores[c] <= 0.0f) continue;
-                if ((best_q - q_scores[c]) > 0.15f) continue;
+                if ((best_q - q_scores[c]) > alt_margin) continue;
                 float dp = tg_dot_256(cand_z[prim], cand_z[c], lane);
                 if ((1.0f - dp) < 0.1f) continue;
                 if (q_scores[c] > best_alt) {
@@ -654,7 +752,6 @@ kernel void v4_execute_batch_kernel(
         if (alt >= 0) {
             for (uint d = lane; d < V4_DIM; d += 32u) out.alt_z_fp32[d] = cand_z[alt][d];
         }
-        // Publish to pre-reserved output slab span if not shadow_only
         uint base_slot = tg_id * 2u;
         bool can_write = (P.shadow_only == 0u) && (P.output_slab_id < P.n_slabs) &&
                          (base_slot + 1u < P.output_capacity);
@@ -675,18 +772,61 @@ kernel void v4_execute_batch_kernel(
             out.emitted_alt       = (alt >= 0) ? 1u : 0u;
             out.new_status        = (uchar)STATUS_DELAYED;
             out.local_steps_after = it.frontier.branch_local_steps + 1u;
-            out.next_due_ms       = v4_cadence_next_due(P.batch_lifetime_ms, out.local_steps_after);
-            if (P.pred_law == PRED_P1 && it.a1_priming[prim] > 0.0f) {
-                out.primed_used_mask |= (1u << (uint)prim);
+            uint q_grant = (it.frontier.cadence_q_grant > 1u) ? it.frontier.cadence_q_grant : P.cadence_q_grant;
+            out.next_due_ms = v4_cadence_next_due(P.batch_lifetime_ms, out.local_steps_after,
+                                                  P.cadence_c0_ms, q_grant, P.mod_m[0], P.mod_m[5]);
+
+            uint prim_u16 = (uint)prim & 0xFFFFu;
+            uint alt_u16  = (alt >= 0) ? ((uint)alt & 0xFFFFu) : 0xFFFFu;
+            out.selected_cand_packed = prim_u16 | (alt_u16 << 16);
+
+            // Authoritative pre-reserved ActId when supplied
+            if (P.reserved_id_ns_epoch != 0ul) {
+                out.primary_act_id = {P.reserved_id_ns_epoch, P.reserved_id_base_seq + (ulong)tg_id * 2ul};
+                if (alt >= 0) {
+                    out.alt_act_id = {P.reserved_id_ns_epoch, P.reserved_id_base_seq + (ulong)tg_id * 2ul + 1ul};
+                }
+            } else {
+                out.primary_act_id = {P.batch_id + 1ul, (ulong)tg_id * 2ul + 1ul};
+                if (alt >= 0) {
+                    out.alt_act_id = {P.batch_id + 1ul, (ulong)tg_id * 2ul + 2ul};
+                }
             }
-            if (P.pred_law == PRED_P1 && alt >= 0 && it.a1_priming[alt] > 0.0f) {
-                out.primed_used_mask |= (1u << (uint)alt);
+
+            uchar pp = cand_p1_idx[prim];
+            if (pp < V4_A1_SLOT_CAP && it.a1_priming[pp] > 0.0f) out.primed_used_mask |= (1u << (uint)pp);
+            if (alt >= 0) {
+                uchar pa = cand_p1_idx[alt];
+                if (pa < V4_A1_SLOT_CAP && it.a1_priming[pa] > 0.0f) out.primed_used_mask |= (1u << (uint)pa);
             }
+
+            // Populate contributing_parents[0..3]: [0]=head, [1..3]=material distinct contributors
+            MLogicalId parents[V4_P1_MAX_CANDS];
+            for (uint i = 0u; i < V4_P1_MAX_CANDS; ++i) parents[i] = {0ul, 0ul};
             uint pc = 0u;
-            out.contributing_parents[pc++] = it.frontier.head_act_id;
-            if (P.pred_law == PRED_P1 && id_valid(it.p1_candidates[prim].y_act_id) && pc < V4_P1_MAX_CANDS) {
-                out.contributing_parents[pc++] = it.p1_candidates[prim].y_act_id;
+            try_append_parent(it.frontier.head_act_id, parents, pc);
+            if (pp < V4_P1_MAX_CANDS) {
+                try_append_parent(it.p1_candidates[pp].z_act_id, parents, pc);
+                try_append_parent(it.p1_candidates[pp].y_act_id, parents, pc);
             }
+            // Fill remaining slots with top active distinct context slots by score+priming
+            for (uint k = 0u; k < V4_F1_SLOTS && pc < V4_P1_MAX_CANDS; ++k) {
+                int best_s = -1;
+                float best_sc = -1e30f;
+                for (uint s = 0u; s < V4_F1_SLOTS; ++s) {
+                    if (!it.slots[s].present || !id_valid(it.slots[s].act_id)) continue;
+                    bool dup = false;
+                    for (uint i = 0u; i < pc; ++i) {
+                        if (id_eq(parents[i], it.slots[s].act_id)) { dup = true; break; }
+                    }
+                    if (dup) continue;
+                    float sc = it.slots[s].score + it.slots[s].priming_val;
+                    if (sc > best_sc) { best_sc = sc; best_s = (int)s; }
+                }
+                if (best_s < 0) break;
+                try_append_parent(it.slots[best_s].act_id, parents, pc);
+            }
+            for (uint i = 0u; i < V4_P1_MAX_CANDS; ++i) out.contributing_parents[i] = parents[i];
         }
     }
 }

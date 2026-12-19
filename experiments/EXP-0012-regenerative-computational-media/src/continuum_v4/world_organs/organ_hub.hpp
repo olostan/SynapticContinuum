@@ -1,16 +1,24 @@
 #pragma once
-// SynapticContinuum V4 — Organ Hub, Single-Winner Wait State Machine & Shadow Commissioning (W9).
-// Enforces:
+// SynapticContinuum V4 — Independent Async Organ Hub, Single-Winner Wait State Machine
+// & Shadow Commissioning (W9 / Wave B1.3).
+// Provides:
+//   - Independent async worker thread with bounded outbox/inbox/feedback/expression queues (cap 64).
 //   - Admission caps: 512 open intents/individual, 8 outstanding/capability.
-//   - Single-winner WAITING_FOR_ORGAN transition per (IntentId, cont_gen).
-//   - Fork abandonment: abandon_inherited_waits() prevents forked heads from resuming ancestor waits.
-//   - Stateful read-only episodic retrieval organ (zero hidden truth access; hint provenance flag).
-//   - Quarantined shadow paired-anchor commissioning lane (never mixes foreign vectors live).
+//   - Single-winner WAITING_FOR_ORGAN transition per (IntentId, wait_generation) + fork abandonment.
+//   - Bounded tombstone ring (cap 4096) replacing unbounded seen_resp_keys_.
+//   - Independent EpisodicRetrievalOrgan state (attention_weight, granularity_level, OrganFeedbackHint,
+//     fault injection NONE/REFUSE/TIMEOUT/NOISY, simulated async latency, zero hidden truth access).
+//   - Quarantined shadow paired-anchor commissioning lane + full binary serialize/deserialize.
 
 #include "dev_world.hpp"
 
+#include <atomic>
+#include <condition_variable>
 #include <cstdint>
+#include <deque>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -20,6 +28,15 @@ namespace v4 {
 constexpr size_t V4_MAX_OPEN_INTENTS        = 512u;
 constexpr size_t V4_MAX_OUTSTANDING_PER_CAP = 8u;
 constexpr size_t V4_MAX_SHADOW_PAIRS        = 256u;
+constexpr size_t V4_ORGAN_QUEUE_CAP         = 64u;
+constexpr size_t V4_ORGAN_TOMBSTONE_CAP     = 4096u;
+
+enum class OrganFaultMode : uint8_t {
+    NONE    = 0,
+    REFUSE  = 1,
+    TIMEOUT = 2,
+    NOISY   = 3
+};
 
 struct CapabilityDesc {
     uint32_t    cap_id          = 0;
@@ -27,7 +44,7 @@ struct CapabilityDesc {
     GeometryKey geom_key;
     uint32_t    max_outstanding = V4_MAX_OUTSTANDING_PER_CAP;
     uint64_t    timeout_ms      = 5000;
-    uint32_t    effect_class    = 0;  // 0=read_only, 1=expression, 2=sim_action
+    uint32_t    effect_class    = 0;
     bool        enabled         = true;
     char        name[32]        = {0};
 };
@@ -40,26 +57,26 @@ enum class WaitState : uint8_t {
 };
 
 struct WaitEntry {
-    IntentId intent_id;
-    TrajId   traj_id;
-    ActId    source_act_id;
-    uint64_t wait_generation = 0;
-    uint32_t cap_id          = 0;
-    uint64_t created_ms      = 0;
-    uint64_t deadline_ms     = 0;
-    WaitState state          = WaitState::REGISTERED;
-    uint32_t winning_status  = 0;
-    bool     hint_influenced = false;
+    IntentId  intent_id;
+    TrajId    traj_id;
+    ActId     source_act_id;
+    uint64_t  wait_generation = 0;
+    uint32_t  cap_id          = 0;
+    uint64_t  created_ms      = 0;
+    uint64_t  deadline_ms     = 0;
+    WaitState state           = WaitState::REGISTERED;
+    uint32_t  winning_status  = 0;
+    bool      hint_influenced = false;
 };
 
 enum class ResolveOutcome : uint8_t {
-    RESUMED_EXACT           = 0,
-    IGNORED_DUPLICATE       = 1,
-    LATE_AS_OBSERVATION     = 2,
-    REJECTED_CROSS_BRANCH   = 3,
-    REJECTED_FOREIGN_SPACE  = 4,
-    REJECTED_NONFINITE      = 5,
-    REJECTED_UNKNOWN_INTENT = 6,
+    RESUMED_EXACT            = 0,
+    IGNORED_DUPLICATE        = 1,
+    LATE_AS_OBSERVATION      = 2,
+    REJECTED_CROSS_BRANCH    = 3,
+    REJECTED_FOREIGN_SPACE   = 4,
+    REJECTED_NONFINITE       = 5,
+    REJECTED_UNKNOWN_INTENT  = 6,
     REJECTED_ALREADY_DECIDED = 7
 };
 
@@ -68,6 +85,8 @@ struct EpisodicOrganEntry {
     GeometryKey geom_key;
     uint64_t    public_release_seq = 0;
     uint64_t    observed_ms        = 0;
+    float       attention_weight   = 1.0f;
+    float       granularity_level  = 1.0f;
     bool        hint_influenced    = false;
     float       z_256[V4_DIM];
 
@@ -87,6 +106,12 @@ struct ShadowAnchorPair {
     }
 };
 
+struct ExpressionDelivery {
+    IntentId intent_id;
+    uint64_t delivered_ms = 0;
+    bool     got_reply    = false;
+};
+
 struct OrganHubStats {
     size_t   open_waits           = 0;
     uint64_t dispatched           = 0;
@@ -99,6 +124,10 @@ struct OrganHubStats {
     uint64_t cross_branch_rejects = 0;
     uint64_t foreign_rejects      = 0;
     uint64_t nonfinite_rejects    = 0;
+    uint64_t feedback_applied     = 0;
+    uint64_t feedback_rejected    = 0;
+    uint64_t queue_drops          = 0;
+    uint64_t expressions_delivered = 0;
     size_t   shadow_pairs_stored  = 0;
     bool     shadow_validated     = false;
 };
@@ -106,33 +135,54 @@ struct OrganHubStats {
 class OrganHub {
 public:
     OrganHub();
+    ~OrganHub();
+
+    OrganHub(const OrganHub&) = delete;
+    OrganHub& operator=(const OrganHub&) = delete;
+
+    // Async independent organ worker thread lifecycle
+    void start_worker();
+    void stop_worker();
+    void set_paused(bool paused) { paused_.store(paused, std::memory_order_relaxed); }
+    bool is_paused() const { return paused_.load(std::memory_order_relaxed); }
+    bool worker_running() const { return worker_running_.load(std::memory_order_relaxed); }
+    void set_simulated_latency_ms(uint32_t ms) { sim_latency_ms_.store(ms, std::memory_order_relaxed); }
+    void set_fault_mode(OrganFaultMode mode) { fault_mode_.store(static_cast<uint8_t>(mode), std::memory_order_relaxed); }
+    uint64_t organ_state_version() const { return state_version_.load(std::memory_order_relaxed); }
+    uint64_t organ_source_id_hash() const { return organ_source_hash_; }
 
     bool register_capability(const CapabilityDesc& desc);
     const CapabilityDesc* get_capability(uint32_t cap_id) const;
 
     // Strictly registers WAITING_FOR_ORGAN wait state BEFORE dispatch.
-    // Enforces 512 open intents/individual and 8 outstanding/capability.
     bool register_wait_and_dispatch(const IntentEnvelope& env,
                                     uint32_t cap_id,
                                     uint64_t now_ms,
                                     bool hint_influenced = false,
                                     std::string* err = nullptr);
 
-    // Single-winner response resolution per (IntentId, wait_generation).
-    // Late replies (after EXPIRED/ABANDONED) never resume; they return
-    // LATE_AS_OBSERVATION and populate out_late_obs as new OBSERVED_REPORT.
+    // Async submission & draining via bounded queues (cap 64)
+    bool try_submit_request(const IntentEnvelope& env,
+                            uint32_t cap_id,
+                            uint64_t now_ms,
+                            bool hint_influenced = false,
+                            std::string* err = nullptr);
+    size_t drain_responses(size_t max_n, std::vector<OrganResponse>& out);
+    bool try_send_feedback(const OrganFeedbackHint& hint);
+    bool try_submit_expression(const IntentEnvelope& env, uint64_t now_ms);
+    size_t drain_expressions(size_t max_n, std::vector<ExpressionDelivery>& out);
+
+    // Single-winner response resolution per (IntentId, wait_generation)
     ResolveOutcome resolve_response(const OrganResponse& resp,
                                     uint64_t now_ms,
                                     ObservationPacket* out_late_obs = nullptr,
                                     uint64_t response_dedup_seq = 0);
 
     size_t expire_due_waits(uint64_t now_ms);
-
-    // On fork: abandon all currently REGISTERED ancestor waits so late replies
-    // cannot resume forked heads with inherited authorization.
     size_t abandon_inherited_waits();
 
-    // Stateful read-only episodic retrieval organ (permitted past observed windows only).
+    // Independent episodic retrieval organ memory
+    void seed_independent_memory(const std::vector<EpisodicOrganEntry>& entries);
     void ingest_public_memory(const EpisodicOrganEntry& entry);
     bool query_episodic_organ(const IntentEnvelope& env,
                               uint64_t max_public_release_seq,
@@ -141,23 +191,62 @@ public:
                               OrganResponse& out_resp,
                               bool* out_shared_provenance = nullptr) const;
 
-    // Quarantined shadow paired-anchor commissioning lane (never mixes live!).
+    // Quarantined shadow paired-anchor commissioning lane
     bool record_shadow_pair(const ShadowAnchorPair& pair);
     bool validate_shadow_commissioning(size_t min_pairs = 8u, float min_mean_cos = 0.7f);
 
+    // Binary persistence (waits, tombstones, organ memory, weights, state version)
+    void serialize_state(std::vector<uint8_t>& out) const;
+    bool deserialize_state(const uint8_t* data, size_t len);
+
     const WaitEntry* find_wait(IntentId id) const;
     size_t open_wait_count() const;
-    OrganHubStats stats() const { return stats_; }
+    size_t episodic_memory_count() const;
+    OrganHubStats stats() const;
     void reset();
 
 private:
-    size_t count_open_for_cap(uint32_t cap_id) const;
+    struct QueuedRequest {
+        IntentEnvelope env;
+        uint32_t       cap_id          = 0;
+        uint64_t       now_ms          = 0;
+        bool           hint_influenced = false;
+    };
+
+    size_t count_open_for_cap_locked(uint32_t cap_id) const;
+    size_t open_wait_count_locked() const;
+    bool   record_tombstone_locked(uint64_t key);
+    void   worker_loop();
+    void   apply_feedback_locked(const OrganFeedbackHint& hint);
+    bool   eval_query_locked(const IntentEnvelope& env,
+                             uint64_t max_public_release_seq,
+                             uint64_t now_ms,
+                             bool weak_hint_applied,
+                             OrganResponse& out_resp,
+                             bool* out_shared_provenance) const;
+
+    mutable std::mutex                      mu_;
+    std::condition_variable                 cv_;
+    std::thread                             worker_;
+    std::atomic<bool>                       stop_flag_{false};
+    std::atomic<bool>                       worker_running_{false};
+    std::atomic<bool>                       paused_{false};
+    std::atomic<uint32_t>                   sim_latency_ms_{0};
+    std::atomic<uint8_t>                    fault_mode_{0};
+    std::atomic<uint64_t>                   state_version_{1};
+    uint64_t                                organ_source_hash_ = 0;
+    uint64_t                                response_seq_      = 0;
 
     std::unordered_map<uint32_t, CapabilityDesc> capabilities_;
     std::vector<WaitEntry>                       waits_;
-    std::unordered_set<uint64_t>                 seen_resp_keys_;
+    std::deque<uint64_t>                         tombstone_ring_;
+    std::unordered_set<uint64_t>                 tombstone_set_;
     std::vector<EpisodicOrganEntry>              episodic_mem_;
     std::vector<ShadowAnchorPair>                shadow_pairs_;
+    std::deque<QueuedRequest>                    request_outbox_;
+    std::deque<OrganResponse>                    result_inbox_;
+    std::deque<OrganFeedbackHint>                feedback_inbox_;
+    std::deque<ExpressionDelivery>               expression_inbox_;
     bool                                         shadow_validated_ = false;
     OrganHubStats                                stats_;
 };

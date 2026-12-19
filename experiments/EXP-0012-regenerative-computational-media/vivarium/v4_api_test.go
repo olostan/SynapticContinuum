@@ -483,7 +483,7 @@ func TestV4APIS23MetricsAndHostIDAlignment(t *testing.T) {
 			t.Fatalf("metric %q missing from catalog", want)
 		}
 	}
-	if len(catResp.Metrics) != 49 {
-		t.Fatalf("expected 49 cataloged metrics, got %d", len(catResp.Metrics))
+	if len(catResp.Metrics) != 72 {
+		t.Fatalf("expected 72 cataloged metrics, got %d", len(catResp.Metrics))
 	}
 }

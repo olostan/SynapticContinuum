@@ -1,7 +1,9 @@
 // SynapticContinuum V4 — CUDA Batch Backend Host Runtime (sm_86).
-// Uses cudaHostAlloc pinned staging buffers for batch H2D/D2H transfers,
-// dynamic cudaMemGetInfo clamping (>= 512 MiB headroom, <= 6 GiB default cap),
-// and a dedicated CUDA stream with per-stage CUDA events.
+// Double-buffered pinned async staging (2 slots) + dual streams
+// (`stream_upload_` for slab/model/proj32 + `stream_compute_` for kernels),
+// ordered by `ev_upload_done_` + `cudaStreamWaitEvent` (zero per-delta blocking
+// `cudaStreamSynchronize`). Dynamic `cudaMemGetInfo` clamping (>= 512 MiB
+// headroom, <= 6 GiB default cap).
 
 #include "cuda_backend.hpp"
 #include "cuda_kernels.cuh"
@@ -20,6 +22,7 @@ namespace {
 
 constexpr uint64_t kMinHeadroomBytes   = 512ULL * 1024ULL * 1024ULL;        // 512 MiB
 constexpr uint64_t kDefaultMaxLeaseCap = 6ULL * 1024ULL * 1024ULL * 1024ULL; // 6 GiB
+constexpr uint32_t kNumAsyncSlots      = 2u;
 
 static inline bool cuda_ok(cudaError_t e, const char* what, std::string* err) {
     if (e == cudaSuccess) return true;
@@ -58,7 +61,8 @@ public:
             total_rows * (sizeof(ActId) + static_cast<uint64_t>(V4_DIM) * sizeof(uint16_t)) +
             static_cast<uint64_t>(cfg.max_model_slots) * sizeof(ModelWeightsPacket) +
             static_cast<uint64_t>(V4_PROJ32_DIM * V4_DIM + V4_Q16_DIM * V4_DIM) * sizeof(float) +
-            static_cast<uint64_t>(cfg.max_batch_items) * (sizeof(PreparedContextItem) + sizeof(BatchOutputItem));
+            static_cast<uint64_t>(kNumAsyncSlots) * static_cast<uint64_t>(cfg.max_batch_items) *
+                (sizeof(PreparedContextItem) + sizeof(BatchOutputItem));
 
         if (need_bytes > lease_cap_bytes_) {
             if (err) {
@@ -72,11 +76,20 @@ public:
             return false;
         }
 
-        if (!cuda_ok(cudaStreamCreate(&stream_), "cudaStreamCreate", err)) return false;
-        if (!cuda_ok(cudaEventCreate(&ev_start_), "cudaEventCreate(start)", err)) return false;
-        if (!cuda_ok(cudaEventCreate(&ev_h2d_), "cudaEventCreate(h2d)", err)) return false;
-        if (!cuda_ok(cudaEventCreate(&ev_kern_), "cudaEventCreate(kern)", err)) return false;
-        if (!cuda_ok(cudaEventCreate(&ev_d2h_), "cudaEventCreate(d2h)", err)) return false;
+        if (!cuda_ok(cudaStreamCreateWithFlags(&stream_upload_, cudaStreamNonBlocking), "create stream_upload", err)) return false;
+        if (!cuda_ok(cudaStreamCreateWithFlags(&stream_compute_, cudaStreamNonBlocking), "create stream_compute", err)) return false;
+        if (!cuda_ok(cudaEventCreateWithFlags(&ev_upload_done_, cudaEventDisableTiming), "create ev_upload_done", err)) return false;
+
+        for (uint32_t s = 0; s < kNumAsyncSlots; ++s) {
+            if (!cuda_ok(cudaEventCreate(&ev_start_[s]), "cudaEventCreate(start)", err)) return false;
+            if (!cuda_ok(cudaEventCreate(&ev_h2d_[s]), "cudaEventCreate(h2d)", err)) return false;
+            if (!cuda_ok(cudaEventCreate(&ev_kern_[s]), "cudaEventCreate(kern)", err)) return false;
+            if (!cuda_ok(cudaEventCreate(&ev_d2h_[s]), "cudaEventCreate(d2h)", err)) return false;
+            slot_busy_[s] = false;
+            slot_ticket_[s] = 0;
+            slot_ready_count_[s] = 0;
+            slot_shadow_only_[s] = false;
+        }
 
         n_slabs_         = cfg.n_slabs;
         rows_per_slab_   = cfg.rows_per_slab;
@@ -90,22 +103,26 @@ public:
         if (max_model_slots_ > 0 && !alloc_dev(&d_models_, max_model_slots_, "d_models", err)) return false;
         if (!alloc_dev(&d_proj32_, V4_PROJ32_DIM * V4_DIM, "d_proj32", err)) return false;
         if (!alloc_dev(&d_q16_, V4_Q16_DIM * V4_DIM, "d_q16", err)) return false;
+
         if (max_batch_items_ > 0) {
-            if (!alloc_dev(&d_items_, max_batch_items_, "d_items", err)) return false;
-            if (!alloc_dev(&d_out_items_, max_batch_items_, "d_out_items", err)) return false;
-            if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_items_pinned_),
-                                       static_cast<size_t>(max_batch_items_) * sizeof(PreparedContextItem),
-                                       cudaHostAllocDefault), "cudaHostAlloc(items)", err)) return false;
-            if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_out_pinned_),
-                                       static_cast<size_t>(max_batch_items_) * sizeof(BatchOutputItem),
-                                       cudaHostAllocDefault), "cudaHostAlloc(out_items)", err)) return false;
+            for (uint32_t s = 0; s < kNumAsyncSlots; ++s) {
+                if (!alloc_dev(&d_items_[s], max_batch_items_, "d_items", err)) return false;
+                if (!alloc_dev(&d_out_items_[s], max_batch_items_, "d_out_items", err)) return false;
+                if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_items_pinned_[s]),
+                                           static_cast<size_t>(max_batch_items_) * sizeof(PreparedContextItem),
+                                           cudaHostAllocDefault), "cudaHostAlloc(items)", err)) return false;
+                if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_out_pinned_[s]),
+                                           static_cast<size_t>(max_batch_items_) * sizeof(BatchOutputItem),
+                                           cudaHostAllocDefault), "cudaHostAlloc(out_items)", err)) return false;
+            }
         }
 
-        if (!cuda_ok(cudaMemsetAsync(d_slab_gen_, 0, n_slabs_ * sizeof(uint64_t), stream_), "memset gen", err)) return false;
-        if (!cuda_ok(cudaMemsetAsync(d_slab_valid_len_, 0, n_slabs_ * sizeof(uint32_t), stream_), "memset valid_len", err)) return false;
-        if (!cuda_ok(cudaMemsetAsync(d_proj32_, 0, V4_PROJ32_DIM * V4_DIM * sizeof(float), stream_), "memset proj32", err)) return false;
-        if (!cuda_ok(cudaMemsetAsync(d_q16_, 0, V4_Q16_DIM * V4_DIM * sizeof(float), stream_), "memset q16", err)) return false;
-        if (!cuda_ok(cudaStreamSynchronize(stream_), "init sync", err)) return false;
+        if (!cuda_ok(cudaMemsetAsync(d_slab_gen_, 0, n_slabs_ * sizeof(uint64_t), stream_upload_), "memset gen", err)) return false;
+        if (!cuda_ok(cudaMemsetAsync(d_slab_valid_len_, 0, n_slabs_ * sizeof(uint32_t), stream_upload_), "memset valid_len", err)) return false;
+        if (!cuda_ok(cudaMemsetAsync(d_proj32_, 0, V4_PROJ32_DIM * V4_DIM * sizeof(float), stream_upload_), "memset proj32", err)) return false;
+        if (!cuda_ok(cudaMemsetAsync(d_q16_, 0, V4_Q16_DIM * V4_DIM * sizeof(float), stream_upload_), "memset q16", err)) return false;
+        if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
+        upload_pending_ = true;
 
         cudaFuncAttributes attr{};
         if (cudaFuncGetAttributes(&attr, cuda_detail::v4_batch_kernel) == cudaSuccess) {
@@ -126,9 +143,10 @@ public:
     }
 
     void shutdown() override {
-        if (stream_) {
+        if (initialized_) {
             cudaSetDevice(device_index_);
-            cudaStreamSynchronize(stream_);
+            if (stream_upload_) cudaStreamSynchronize(stream_upload_);
+            if (stream_compute_) cudaStreamSynchronize(stream_compute_);
         }
         free_dev(d_slab_gen_);
         free_dev(d_slab_valid_len_);
@@ -137,16 +155,23 @@ public:
         free_dev(d_models_);
         free_dev(d_proj32_);
         free_dev(d_q16_);
-        free_dev(d_items_);
-        free_dev(d_out_items_);
-        if (h_items_pinned_) { cudaFreeHost(h_items_pinned_); h_items_pinned_ = nullptr; }
-        if (h_out_pinned_)   { cudaFreeHost(h_out_pinned_);   h_out_pinned_   = nullptr; }
-        if (ev_start_) { cudaEventDestroy(ev_start_); ev_start_ = nullptr; }
-        if (ev_h2d_)   { cudaEventDestroy(ev_h2d_);   ev_h2d_   = nullptr; }
-        if (ev_kern_)  { cudaEventDestroy(ev_kern_);  ev_kern_  = nullptr; }
-        if (ev_d2h_)   { cudaEventDestroy(ev_d2h_);   ev_d2h_   = nullptr; }
-        if (stream_)   { cudaStreamDestroy(stream_);  stream_   = nullptr; }
+        for (uint32_t s = 0; s < kNumAsyncSlots; ++s) {
+            free_dev(d_items_[s]);
+            free_dev(d_out_items_[s]);
+            if (h_items_pinned_[s]) { cudaFreeHost(h_items_pinned_[s]); h_items_pinned_[s] = nullptr; }
+            if (h_out_pinned_[s])   { cudaFreeHost(h_out_pinned_[s]);   h_out_pinned_[s]   = nullptr; }
+            if (ev_start_[s]) { cudaEventDestroy(ev_start_[s]); ev_start_[s] = nullptr; }
+            if (ev_h2d_[s])   { cudaEventDestroy(ev_h2d_[s]);   ev_h2d_[s]   = nullptr; }
+            if (ev_kern_[s])  { cudaEventDestroy(ev_kern_[s]);  ev_kern_[s]  = nullptr; }
+            if (ev_d2h_[s])   { cudaEventDestroy(ev_d2h_[s]);   ev_d2h_[s]   = nullptr; }
+            slot_busy_[s] = false;
+            slot_ticket_[s] = 0;
+        }
+        if (ev_upload_done_) { cudaEventDestroy(ev_upload_done_); ev_upload_done_ = nullptr; }
+        if (stream_upload_)  { cudaStreamDestroy(stream_upload_);  stream_upload_  = nullptr; }
+        if (stream_compute_) { cudaStreamDestroy(stream_compute_); stream_compute_ = nullptr; }
         vram_allocated_bytes_ = 0;
+        upload_pending_ = false;
         n_slabs_ = rows_per_slab_ = max_model_slots_ = max_batch_items_ = 0;
         initialized_ = false;
     }
@@ -163,17 +188,23 @@ public:
             if (err) *err = "slab upload out of bounds";
             return false;
         }
-        if (!cuda_ok(cudaMemcpyAsync(d_slab_gen_ + slab_id, &gen, sizeof(gen), cudaMemcpyHostToDevice, stream_), "upload gen", err)) return false;
-        if (!cuda_ok(cudaMemcpyAsync(d_slab_valid_len_ + slab_id, &valid_len, sizeof(valid_len), cudaMemcpyHostToDevice, stream_), "upload valid_len", err)) return false;
+        // Small scalar updates are safe without stalling compute stream
+        if (!cuda_ok(cudaMemcpy(d_slab_gen_ + slab_id, &gen, sizeof(gen), cudaMemcpyHostToDevice), "upload gen", err)) return false;
+        if (!cuda_ok(cudaMemcpy(d_slab_valid_len_ + slab_id, &valid_len, sizeof(valid_len), cudaMemcpyHostToDevice), "upload valid_len", err)) return false;
         if (row_count > 0 && act_ids) {
             const size_t off = static_cast<size_t>(slab_id) * rows_per_slab_ + row_offset;
-            if (!cuda_ok(cudaMemcpyAsync(d_slab_act_ids_ + off, act_ids, row_count * sizeof(ActId), cudaMemcpyHostToDevice, stream_), "upload act_ids", err)) return false;
+            if (!cuda_ok(cudaMemcpyAsync(d_slab_act_ids_ + off, act_ids, row_count * sizeof(ActId),
+                                         cudaMemcpyHostToDevice, stream_upload_), "upload act_ids", err)) return false;
         }
         if (row_count > 0 && z_fp16) {
             const size_t off = (static_cast<size_t>(slab_id) * rows_per_slab_ + row_offset) * V4_DIM;
-            if (!cuda_ok(cudaMemcpyAsync(d_slab_z_fp16_ + off, z_fp16, static_cast<size_t>(row_count) * V4_DIM * sizeof(uint16_t), cudaMemcpyHostToDevice, stream_), "upload z_fp16", err)) return false;
+            if (!cuda_ok(cudaMemcpyAsync(d_slab_z_fp16_ + off, z_fp16,
+                                         static_cast<size_t>(row_count) * V4_DIM * sizeof(uint16_t),
+                                         cudaMemcpyHostToDevice, stream_upload_), "upload z_fp16", err)) return false;
         }
-        return cuda_ok(cudaStreamSynchronize(stream_), "upload_slab sync", err);
+        if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
+        upload_pending_ = true;
+        return true;
     }
 
     bool upload_model(uint32_t model_slot_idx, const ModelWeightsPacket& weights, std::string* err) override {
@@ -181,8 +212,11 @@ public:
             if (err) *err = "invalid model_slot_idx or uninitialized CUDA backend";
             return false;
         }
-        if (!cuda_ok(cudaMemcpyAsync(d_models_ + model_slot_idx, &weights, sizeof(weights), cudaMemcpyHostToDevice, stream_), "upload model", err)) return false;
-        return cuda_ok(cudaStreamSynchronize(stream_), "upload_model sync", err);
+        if (!cuda_ok(cudaMemcpyAsync(d_models_ + model_slot_idx, &weights, sizeof(weights),
+                                     cudaMemcpyHostToDevice, stream_upload_), "upload model", err)) return false;
+        if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
+        upload_pending_ = true;
+        return true;
     }
 
     bool upload_proj32(const GeometryProfile& geom, std::string* err) override {
@@ -192,40 +226,65 @@ public:
         }
         if (!geom.validate(err)) return false;
         proj32_is_identity_scaled_ = (geom.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED) ? 1u : 0u;
-        if (!cuda_ok(cudaMemcpyAsync(d_proj32_, geom.proj32_mat, sizeof(geom.proj32_mat), cudaMemcpyHostToDevice, stream_), "upload proj32", err)) return false;
-        if (!cuda_ok(cudaMemcpyAsync(d_q16_, geom.q16_mat, sizeof(geom.q16_mat), cudaMemcpyHostToDevice, stream_), "upload q16", err)) return false;
-        return cuda_ok(cudaStreamSynchronize(stream_), "upload_proj32 sync", err);
+        if (!cuda_ok(cudaMemcpyAsync(d_proj32_, geom.proj32_mat, sizeof(geom.proj32_mat),
+                                     cudaMemcpyHostToDevice, stream_upload_), "upload proj32", err)) return false;
+        if (!cuda_ok(cudaMemcpyAsync(d_q16_, geom.q16_mat, sizeof(geom.q16_mat),
+                                     cudaMemcpyHostToDevice, stream_upload_), "upload q16", err)) return false;
+        if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
+        upload_pending_ = true;
+        return true;
     }
 
-    bool execute_batch(const PreparedWorkQueueDescriptor& desc,
-                       const PreparedContextItem* items,
-                       const SlabReadLease* /*leases*/,
-                       uint32_t /*lease_count*/,
-                       BatchOutputItem* out_items,
-                       BatchProfileStats* stats,
-                       std::string* err) override {
+    bool submit_batch_async(const PreparedWorkQueueDescriptor& desc,
+                            const PreparedContextItem* items,
+                            const SlabReadLease* /*leases*/,
+                            uint32_t /*lease_count*/,
+                            AsyncBatchHandle& out_handle,
+                            std::string* err) override {
         if (!initialized_) {
             if (err) *err = "uninitialized CUDA backend";
             return false;
-        }
-        if (desc.ready_count == 0u) {
-            if (stats) *stats = BatchProfileStats{};
-            return true;
         }
         if (desc.ready_count > max_batch_items_) {
             if (err) *err = "ready_count exceeds max_batch_items";
             return false;
         }
+        uint32_t slot = next_slot_;
+        if (slot_busy_[slot]) {
+            const uint32_t other = (slot + 1u) % kNumAsyncSlots;
+            if (!slot_busy_[other]) {
+                slot = other;
+            } else {
+                if (err) *err = "all async CUDA staging slots busy";
+                return false;
+            }
+        }
+        next_slot_ = (slot + 1u) % kNumAsyncSlots;
+
+        slot_busy_[slot]        = true;
+        slot_ticket_[slot]      = ++ticket_seq_;
+        slot_ready_count_[slot] = desc.ready_count;
+        slot_shadow_only_[slot] = (desc.shadow_only != 0u);
+        out_handle.ticket_id    = slot_ticket_[slot];
+        out_handle.slot         = slot;
+        out_handle.valid        = true;
+
+        if (desc.ready_count == 0u) return true;
 
         const size_t h2d_bytes = static_cast<size_t>(desc.ready_count) * sizeof(PreparedContextItem);
         const size_t d2h_bytes = static_cast<size_t>(desc.ready_count) * sizeof(BatchOutputItem);
 
-        // Stage through pinned host memory for true async DMA H2D/D2H
-        std::memcpy(h_items_pinned_, items, h2d_bytes);
+        // Order compute stream strictly after any queued slab/model/proj32 upload (zero host sync!)
+        if (upload_pending_) {
+            if (!cuda_ok(cudaStreamWaitEvent(stream_compute_, ev_upload_done_, 0), "wait ev_upload_done", err)) return false;
+            upload_pending_ = false;
+        }
 
-        cudaEventRecord(ev_start_, stream_);
-        if (!cuda_ok(cudaMemcpyAsync(d_items_, h_items_pinned_, h2d_bytes, cudaMemcpyHostToDevice, stream_), "H2D items", err)) return false;
-        cudaEventRecord(ev_h2d_, stream_);
+        std::memcpy(h_items_pinned_[slot], items, h2d_bytes);
+        cudaEventRecord(ev_start_[slot], stream_compute_);
+        if (!cuda_ok(cudaMemcpyAsync(d_items_[slot], h_items_pinned_[slot], h2d_bytes,
+                                     cudaMemcpyHostToDevice, stream_compute_), "H2D items", err)) return false;
+        cudaEventRecord(ev_h2d_[slot], stream_compute_);
 
         SlabDeviceView view{};
         view.n_slabs        = n_slabs_;
@@ -235,54 +294,68 @@ public:
         view.slab_act_ids   = d_slab_act_ids_;
         view.slab_z_fp16    = d_slab_z_fp16_;
 
-        cuda_detail::v4_batch_kernel<<<desc.ready_count, cuda_detail::kBlockThreads, 0, stream_>>>(
+        cuda_detail::v4_batch_kernel<<<desc.ready_count, cuda_detail::kBlockThreads, 0, stream_compute_>>>(
             desc, view, d_slab_act_ids_, d_slab_z_fp16_,
-            d_items_, d_models_, max_model_slots_,
-            d_proj32_, proj32_is_identity_scaled_, d_q16_, d_out_items_);
+            d_items_[slot], d_models_, max_model_slots_,
+            d_proj32_, proj32_is_identity_scaled_, d_q16_, d_out_items_[slot]);
         if (!cuda_ok(cudaGetLastError(), "v4_batch_kernel launch", err)) return false;
-        cudaEventRecord(ev_kern_, stream_);
+        cudaEventRecord(ev_kern_[slot], stream_compute_);
 
-        if (!cuda_ok(cudaMemcpyAsync(h_out_pinned_, d_out_items_, d2h_bytes, cudaMemcpyDeviceToHost, stream_), "D2H out_items", err)) return false;
-        cudaEventRecord(ev_d2h_, stream_);
-        if (!cuda_ok(cudaEventSynchronize(ev_d2h_), "execute_batch sync", err)) return false;
-
-        std::memcpy(out_items, h_out_pinned_, d2h_bytes);
-
-        if (stats) {
-            *stats = BatchProfileStats{};
-            float h2d_ms = 0.0f, kern_ms = 0.0f, d2h_ms = 0.0f, tot_ms = 0.0f;
-            cudaEventElapsedTime(&h2d_ms, ev_start_, ev_h2d_);
-            cudaEventElapsedTime(&kern_ms, ev_h2d_, ev_kern_);
-            cudaEventElapsedTime(&d2h_ms, ev_kern_, ev_d2h_);
-            cudaEventElapsedTime(&tot_ms, ev_start_, ev_d2h_);
-            stats->stage_upload_ms      = h2d_ms;
-            stats->stage_compute_ms     = kern_ms;
-            stats->stage_publish_ms     = d2h_ms;
-            stats->total_ms             = tot_ms;
-            stats->bytes_h2d            = h2d_bytes;
-            stats->bytes_d2h            = d2h_bytes;
-            stats->occupancy_est        = occupancy_est_;
-            stats->registers_per_thread = regs_per_thread_;
-            stats->local_spill_bytes    = local_spill_bytes_;
-            stats->vram_allocated_bytes = vram_allocated_bytes_;
-            size_t free_b = 0, total_b = 0;
-            if (cudaMemGetInfo(&free_b, &total_b) == cudaSuccess) {
-                stats->vram_free_bytes = static_cast<uint64_t>(free_b);
-            }
-            for (uint32_t i = 0; i < desc.ready_count; ++i) {
-                stats->stale_hint_misses += out_items[i].stale_hint_misses;
-                if (out_items[i].nonfinite_rejected) ++stats->nonfinite_rejects;
-                if (out_items[i].emitted_primary) {
-                    ++stats->useful_candidates;
-                    if (!desc.shadow_only) ++stats->committed_occurrences;
-                }
-                if (out_items[i].emitted_alt) {
-                    ++stats->useful_candidates;
-                    if (!desc.shadow_only) ++stats->committed_occurrences;
-                }
-            }
-        }
+        if (!cuda_ok(cudaMemcpyAsync(h_out_pinned_[slot], d_out_items_[slot], d2h_bytes,
+                                     cudaMemcpyDeviceToHost, stream_compute_), "D2H out_items", err)) return false;
+        cudaEventRecord(ev_d2h_[slot], stream_compute_);
         return true;
+    }
+
+    bool poll_batch_async(const AsyncBatchHandle& handle,
+                          bool& out_done,
+                          BatchOutputItem* out_items,
+                          BatchProfileStats* stats,
+                          std::string* err) override {
+        out_done = false;
+        if (!handle.valid || handle.slot >= kNumAsyncSlots ||
+            !slot_busy_[handle.slot] || slot_ticket_[handle.slot] != handle.ticket_id) {
+            if (err) *err = "invalid or already consumed CUDA AsyncBatchHandle";
+            return false;
+        }
+        const uint32_t s = handle.slot;
+        if (slot_ready_count_[s] > 0u) {
+            cudaError_t q = cudaEventQuery(ev_d2h_[s]);
+            if (q == cudaErrorNotReady) { out_done = false; return true; }
+            if (!cuda_ok(q, "cudaEventQuery(d2h)", err)) return false;
+        }
+        finalize_slot(s, out_items, stats);
+        out_done = true;
+        return true;
+    }
+
+    bool wait_batch_async(const AsyncBatchHandle& handle,
+                          BatchOutputItem* out_items,
+                          BatchProfileStats* stats,
+                          std::string* err) override {
+        if (!handle.valid || handle.slot >= kNumAsyncSlots ||
+            !slot_busy_[handle.slot] || slot_ticket_[handle.slot] != handle.ticket_id) {
+            if (err) *err = "invalid or already consumed CUDA AsyncBatchHandle";
+            return false;
+        }
+        const uint32_t s = handle.slot;
+        if (slot_ready_count_[s] > 0u) {
+            if (!cuda_ok(cudaEventSynchronize(ev_d2h_[s]), "cudaEventSynchronize(d2h)", err)) return false;
+        }
+        finalize_slot(s, out_items, stats);
+        return true;
+    }
+
+    bool execute_batch(const PreparedWorkQueueDescriptor& desc,
+                       const PreparedContextItem* items,
+                       const SlabReadLease* leases,
+                       uint32_t lease_count,
+                       BatchOutputItem* out_items,
+                       BatchProfileStats* stats,
+                       std::string* err) override {
+        AsyncBatchHandle h;
+        if (!submit_batch_async(desc, items, leases, lease_count, h, err)) return false;
+        return wait_batch_async(h, out_items, stats, err);
     }
 
     DeviceMetrics query_device_metrics() const override {
@@ -317,18 +390,67 @@ public:
             if (err) *err = "slab download out of bounds";
             return false;
         }
+        if (upload_pending_) {
+            if (!cuda_ok(cudaStreamWaitEvent(stream_compute_, ev_upload_done_, 0), "wait upload", err)) return false;
+            upload_pending_ = false;
+        }
         if (row_count > 0 && out_act_ids) {
             const size_t off = static_cast<size_t>(slab_id) * rows_per_slab_ + row_offset;
-            if (!cuda_ok(cudaMemcpyAsync(out_act_ids, d_slab_act_ids_ + off, row_count * sizeof(ActId), cudaMemcpyDeviceToHost, stream_), "download act_ids", err)) return false;
+            if (!cuda_ok(cudaMemcpyAsync(out_act_ids, d_slab_act_ids_ + off, row_count * sizeof(ActId),
+                                         cudaMemcpyDeviceToHost, stream_compute_), "download act_ids", err)) return false;
         }
         if (row_count > 0 && out_z_fp16) {
             const size_t off = (static_cast<size_t>(slab_id) * rows_per_slab_ + row_offset) * V4_DIM;
-            if (!cuda_ok(cudaMemcpyAsync(out_z_fp16, d_slab_z_fp16_ + off, static_cast<size_t>(row_count) * V4_DIM * sizeof(uint16_t), cudaMemcpyDeviceToHost, stream_), "download z_fp16", err)) return false;
+            if (!cuda_ok(cudaMemcpyAsync(out_z_fp16, d_slab_z_fp16_ + off,
+                                         static_cast<size_t>(row_count) * V4_DIM * sizeof(uint16_t),
+                                         cudaMemcpyDeviceToHost, stream_compute_), "download z_fp16", err)) return false;
         }
-        return cuda_ok(cudaStreamSynchronize(stream_), "download_slab sync", err);
+        return cuda_ok(cudaStreamSynchronize(stream_compute_), "download_slab sync", err);
     }
 
 private:
+    void finalize_slot(uint32_t s, BatchOutputItem* out_items, BatchProfileStats* stats) {
+        const uint32_t n = slot_ready_count_[s];
+        const bool shadow = slot_shadow_only_[s];
+        if (n > 0u && out_items) {
+            std::memcpy(out_items, h_out_pinned_[s], static_cast<size_t>(n) * sizeof(BatchOutputItem));
+        }
+        if (stats) {
+            *stats = BatchProfileStats{};
+            if (n > 0u) {
+                float h2d_ms = 0.0f, kern_ms = 0.0f, d2h_ms = 0.0f, tot_ms = 0.0f;
+                cudaEventElapsedTime(&h2d_ms, ev_start_[s], ev_h2d_[s]);
+                cudaEventElapsedTime(&kern_ms, ev_h2d_[s], ev_kern_[s]);
+                cudaEventElapsedTime(&d2h_ms, ev_kern_[s], ev_d2h_[s]);
+                cudaEventElapsedTime(&tot_ms, ev_start_[s], ev_d2h_[s]);
+                stats->stage_upload_ms  = h2d_ms;
+                stats->stage_compute_ms = kern_ms;
+                stats->stage_publish_ms = d2h_ms;
+                stats->total_ms         = tot_ms;
+                stats->bytes_h2d        = static_cast<uint64_t>(n) * sizeof(PreparedContextItem);
+                stats->bytes_d2h        = static_cast<uint64_t>(n) * sizeof(BatchOutputItem);
+                const BatchOutputItem* src = h_out_pinned_[s];
+                for (uint32_t i = 0; i < n; ++i) {
+                    stats->stale_hint_misses += src[i].stale_hint_misses;
+                    if (src[i].nonfinite_rejected) ++stats->nonfinite_rejects;
+                    if (src[i].emitted_primary) { ++stats->useful_candidates; if (!shadow) ++stats->committed_occurrences; }
+                    if (src[i].emitted_alt)     { ++stats->useful_candidates; if (!shadow) ++stats->committed_occurrences; }
+                }
+            }
+            stats->occupancy_est        = occupancy_est_;
+            stats->registers_per_thread = regs_per_thread_;
+            stats->local_spill_bytes    = local_spill_bytes_;
+            stats->vram_allocated_bytes = vram_allocated_bytes_;
+            size_t free_b = 0, total_b = 0;
+            if (cudaMemGetInfo(&free_b, &total_b) == cudaSuccess) {
+                stats->vram_free_bytes = static_cast<uint64_t>(free_b);
+            }
+        }
+        slot_busy_[s]        = false;
+        slot_ticket_[s]      = 0;
+        slot_ready_count_[s] = 0;
+    }
+
     template <typename T>
     bool alloc_dev(T** ptr, size_t count, const char* what, std::string* err) {
         if (count == 0) { *ptr = nullptr; return true; }
@@ -344,6 +466,7 @@ private:
     }
 
     bool         initialized_ = false;
+    bool         upload_pending_ = false;
     int          device_index_ = 0;
     std::string  device_name_;
     uint32_t     n_slabs_ = 0;
@@ -358,11 +481,20 @@ private:
     uint32_t     local_spill_bytes_ = 0;
     float        occupancy_est_ = 0.0f;
 
-    cudaStream_t stream_   = nullptr;
-    cudaEvent_t  ev_start_ = nullptr;
-    cudaEvent_t  ev_h2d_   = nullptr;
-    cudaEvent_t  ev_kern_  = nullptr;
-    cudaEvent_t  ev_d2h_   = nullptr;
+    cudaStream_t stream_upload_  = nullptr;
+    cudaStream_t stream_compute_ = nullptr;
+    cudaEvent_t  ev_upload_done_ = nullptr;
+
+    uint32_t     next_slot_  = 0;
+    uint64_t     ticket_seq_ = 0;
+    bool         slot_busy_[kNumAsyncSlots]{};
+    uint64_t     slot_ticket_[kNumAsyncSlots]{};
+    uint32_t     slot_ready_count_[kNumAsyncSlots]{};
+    bool         slot_shadow_only_[kNumAsyncSlots]{};
+    cudaEvent_t  ev_start_[kNumAsyncSlots]{};
+    cudaEvent_t  ev_h2d_[kNumAsyncSlots]{};
+    cudaEvent_t  ev_kern_[kNumAsyncSlots]{};
+    cudaEvent_t  ev_d2h_[kNumAsyncSlots]{};
 
     uint64_t*            d_slab_gen_       = nullptr;
     uint32_t*            d_slab_valid_len_ = nullptr;
@@ -371,11 +503,11 @@ private:
     ModelWeightsPacket*  d_models_         = nullptr;
     float*               d_proj32_         = nullptr;
     float*               d_q16_            = nullptr;
-    PreparedContextItem* d_items_          = nullptr;
-    BatchOutputItem*     d_out_items_      = nullptr;
 
-    PreparedContextItem* h_items_pinned_   = nullptr;
-    BatchOutputItem*     h_out_pinned_     = nullptr;
+    PreparedContextItem* d_items_[kNumAsyncSlots]{};
+    BatchOutputItem*     d_out_items_[kNumAsyncSlots]{};
+    PreparedContextItem* h_items_pinned_[kNumAsyncSlots]{};
+    BatchOutputItem*     h_out_pinned_[kNumAsyncSlots]{};
 };
 
 }  // namespace

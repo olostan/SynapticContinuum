@@ -54,8 +54,11 @@ void SampleStore::evict_until_within_budget() {
         descriptor_bytes_ -= (descriptor_bytes_ >= dsz) ? dsz : descriptor_bytes_;
         dep_bytes_ -= (dep_bytes_ >= front.dep_bytes) ? front.dep_bytes : dep_bytes_;
         seen_hashes_.erase(front.recipe_hash);
-        // Release group credit only partially? No: keep conservative cap tracked cleanly
-        // until clear() or explicit compaction so evicted duplicates never mint fresh credit.
+        auto git = group_credit_.find(front.recipe.independent_group_key);
+        if (git != group_credit_.end()) {
+            git->second -= front.recipe.effective_credit;
+            if (git->second <= 1e-6f) group_credit_.erase(git);
+        }
         samples_.erase(samples_.begin());
         ++evictions_;
     }
@@ -154,6 +157,19 @@ bool SampleStore::rematerialize_as_of(size_t sample_idx,
         for (uint32_t i = 0; i < V4_F1_SLOTS; ++i) {
             std::memset(out_slot_vecs[i], 0, sizeof(float) * V4_DIM);
             if (!s.recipe.slots[i].present) continue;
+            if (s.recipe.slots[i].is_summary ||
+                s.recipe.slots[i].discovery_route == DiscoveryRoute::COLD_SUMMARY) {
+                ColdWindowSummary cs;
+                if (slabs.get_cold_summary(s.recipe.slots[i].window_id, cs) && cs.endpoints_exact) {
+                    for (uint32_t d = 0; d < V4_DIM; ++d) {
+                        out_slot_vecs[i][d] = v4_f16_to_f32(cs.z_end_fp16[d]);
+                    }
+                    continue;
+                }
+                ok = false;
+                final_status = ResolveStatus::EXPIRED_NOT_RETAINED;
+                break;
+            }
             ResolveStatus st = slabs.resolve_occurrence(
                 s.recipe.slots[i].act_id, s.recipe.slots[i].hint, out_slot_vecs[i], nullptr);
             if (st != ResolveStatus::EXACT) {
@@ -200,6 +216,52 @@ void SampleStore::clear() {
     total_bytes_ = 0;
     descriptor_bytes_ = 0;
     dep_bytes_ = 0;
+}
+
+void SampleStore::serialize_state(std::vector<uint8_t>& out) const {
+    auto ser = [&](const auto& v) {
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
+        out.insert(out.end(), p, p + sizeof(v));
+    };
+    const uint32_t magic = 0x53533456u;  // "V4SS"
+    const uint32_t ver   = 1u;
+    ser(magic);
+    ser(ver);
+    ser(total_bytes_);
+    ser(descriptor_bytes_);
+    ser(dep_bytes_);
+    ser(dedup_rejected_);
+    ser(credit_capped_);
+    ser(evictions_);
+    const uint32_t n = static_cast<uint32_t>(samples_.size());
+    ser(n);
+    for (const auto& s : samples_) ser(s);
+}
+
+bool SampleStore::deserialize_state(const uint8_t* data, size_t len) {
+    size_t off = 0;
+    auto des = [&](auto& v) -> bool {
+        if (off + sizeof(v) > len) return false;
+        std::memcpy(&v, data + off, sizeof(v));
+        off += sizeof(v);
+        return true;
+    };
+    uint32_t magic = 0, ver = 0;
+    if (!des(magic) || !des(ver) || magic != 0x53533456u || ver != 1u) return false;
+    uint32_t n = 0;
+    if (!des(total_bytes_) || !des(descriptor_bytes_) || !des(dep_bytes_) ||
+        !des(dedup_rejected_) || !des(credit_capped_) || !des(evictions_) ||
+        !des(n) || n > cfg_.max_samples) return false;
+    samples_.resize(n);
+    seen_hashes_.clear();
+    group_credit_.clear();
+    for (uint32_t i = 0; i < n; ++i) {
+        if (!des(samples_[i])) return false;
+        seen_hashes_.insert(samples_[i].recipe_hash);
+        group_credit_[samples_[i].recipe.independent_group_key] +=
+            samples_[i].recipe.effective_credit;
+    }
+    return true;
 }
 
 }  // namespace v4

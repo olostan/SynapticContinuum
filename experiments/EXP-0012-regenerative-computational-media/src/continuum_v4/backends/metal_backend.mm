@@ -1,6 +1,7 @@
-// SynapticContinuum V4 — Apple Metal (MSL 3.2) unified-memory backend.
+// SynapticContinuum V4 — Apple Metal (MSL 3.2) unified-memory backend (Wave B1.2).
 // Runtime shader compile via newLibraryWithSource (MTLLanguageVersion3_2);
 // zero xcrun metal CLI dependency; MTLResourceStorageModeShared buffers.
+// Double-buffered async command staging (submit_batch_async / poll / wait).
 //
 // C5 contract: coarse SlabReadLease validated on host at dispatch;
 // ZERO per-row/per-thread lease atomics inside Metal compute kernels.
@@ -12,11 +13,14 @@
 #import <Metal/Metal.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -25,32 +29,54 @@ namespace v4 {
 namespace {
 
 constexpr uint64_t kDefaultMetalLeaseCapBytes = 4ULL * 1024ULL * 1024ULL * 1024ULL;  // <= 4 GiB
+constexpr uint32_t kAsyncSlots = 2u;
 
 struct V4MetalParamsHost {
-    uint32_t n_slabs            = 0;
-    uint32_t rows_per_slab      = 0;
-    uint32_t max_model_slots    = 0;
-    uint32_t proj32_is_identity = 1;
-    uint32_t ready_count        = 0;
-    uint32_t pred_law           = 0;
-    uint32_t sel_law            = 1;
-    uint32_t feature_law        = 1;
-    uint32_t tangent_control    = 0;
-    uint32_t shadow_only        = 0;
-    uint32_t output_slab_id     = V4_NO_SLOT;
-    uint32_t output_row_offset  = 0;
-    uint32_t output_capacity    = 0;
-    uint32_t reserved0          = 0;
-    uint64_t batch_lifetime_ms  = 0;
-    float    mod_m[6]           = {0, 0, 0, 0, 0, 0};
-    uint32_t reserved1[2]       = {0, 0};
+    uint32_t n_slabs              = 0;
+    uint32_t rows_per_slab        = 0;
+    uint32_t max_model_slots      = 0;
+    uint32_t proj32_is_identity   = 1;
+    uint32_t ready_count          = 0;
+    uint32_t pred_law             = 0;
+    uint32_t sel_law              = 1;
+    uint32_t feature_law          = 1;
+    uint32_t tangent_control      = 0;
+    uint32_t shadow_only          = 0;
+    uint32_t output_slab_id       = V4_NO_SLOT;
+    uint32_t output_row_offset    = 0;
+    uint32_t output_capacity      = 0;
+    uint32_t cadence_q_grant      = 1;
+    uint64_t batch_lifetime_ms    = 0;
+    uint64_t reserved_id_ns_epoch = 0;
+    uint64_t reserved_id_base_seq = 0;
+    uint64_t batch_id             = 0;
+    float    mod_m[6]             = {0, 0, 0, 0, 0, 0};
+    float    cadence_c0_ms        = V4_CADENCE_C0_MS;
+    float    t1_alt_margin        = 0.15f;
+    uint32_t reserved1[2]         = {0, 0};
 };
 
-static_assert(sizeof(V4MetalParamsHost) == 96, "V4MetalParamsHost size mismatch");
+// Frozen Wave A ABI static assertions
+static_assert(sizeof(V4MetalParamsHost)   == 128,   "V4MetalParamsHost size mismatch");
+static_assert(sizeof(FrontierDesc)        == 192,   "FrontierDesc size mismatch");
+static_assert(sizeof(ContextSlotRef)      == 88,    "ContextSlotRef size mismatch");
+static_assert(sizeof(PreparedContextItem) == 11176, "PreparedContextItem size mismatch");
+static_assert(sizeof(BatchOutputItem)     == 2208,  "BatchOutputItem size mismatch");
 
 class MetalBatchBackend final : public IBatchBackend {
 public:
-    MetalBatchBackend() = default;
+    MetalBatchBackend() {
+        for (uint32_t s = 0; s < kAsyncSlots; ++s) {
+            slot_busy_[s] = false;
+            slot_done_[s].store(false, std::memory_order_relaxed);
+            slot_err_[s].store(false, std::memory_order_relaxed);
+            slot_ticket_[s] = 0;
+            slot_ready_count_[s] = 0;
+            slot_shadow_only_[s] = 0;
+            slot_gpu_ms_[s] = 0.0;
+            slot_cb_[s] = nil;
+        }
+    }
     ~MetalBatchBackend() override { shutdown(); }
 
     const char* name() const override { return "metal"; }
@@ -72,7 +98,6 @@ public:
                 return false;
             }
 
-            // Runtime compile MSL 3.2 source (no xcrun metal CLI needed)
             MTLCompileOptions* opts = [[MTLCompileOptions alloc] init];
             opts.languageVersion = MTLLanguageVersion3_2;
             NSError* cerr = nil;
@@ -105,7 +130,6 @@ public:
             pso_exec_      = make_pso("v4_execute_batch_kernel");
             if (!pso_abi_check_ || !pso_exec_) return false;
 
-            // Runtime ABI verification between MSL and C++ struct sizes
             if (!verify_msl_abi(err)) {
                 shutdown();
                 return false;
@@ -132,7 +156,8 @@ public:
             const size_t b_mod   = size_t(cfg.max_model_slots) * sizeof(ModelWeightsPacket);
             const size_t b_items = size_t(cfg.max_batch_items) * sizeof(PreparedContextItem);
             const size_t b_out   = size_t(cfg.max_batch_items) * sizeof(BatchOutputItem);
-            const size_t total_req = b_gen + b_vlen + b_ids + b_z + b_p32 + b_q16 + b_mod + b_items + b_out;
+            const size_t total_req = b_gen + b_vlen + b_ids + b_z + b_p32 + b_q16 + b_mod +
+                                     kAsyncSlots * (sizeof(V4MetalParamsHost) + b_items + b_out);
 
             if (total_req > lease_cap_bytes_) {
                 if (err) {
@@ -150,7 +175,6 @@ public:
                 return buf;
             };
 
-            buf_params_   = mk(sizeof(V4MetalParamsHost));
             buf_slab_gen_ = mk(b_gen);
             buf_slab_len_ = mk(b_vlen);
             buf_slab_ids_ = mk(b_ids);
@@ -158,12 +182,16 @@ public:
             buf_proj32_   = mk(b_p32);
             buf_q16_      = mk(b_q16);
             buf_models_   = mk(b_mod);
-            buf_items_    = mk(b_items);
-            buf_out_      = mk(b_out);
 
-            if (!buf_params_ || !buf_slab_gen_ || !buf_slab_len_ || !buf_slab_ids_ ||
-                !buf_slab_z_ || !buf_proj32_ || !buf_q16_ || !buf_models_ ||
-                !buf_items_ || !buf_out_) {
+            bool ok = (buf_slab_gen_ && buf_slab_len_ && buf_slab_ids_ &&
+                       buf_slab_z_ && buf_proj32_ && buf_q16_ && buf_models_);
+            for (uint32_t s = 0; s < kAsyncSlots; ++s) {
+                buf_params_[s] = mk(sizeof(V4MetalParamsHost));
+                buf_items_[s]  = mk(b_items);
+                buf_out_[s]    = mk(b_out);
+                ok = ok && (buf_params_[s] && buf_items_[s] && buf_out_[s]);
+            }
+            if (!ok) {
                 if (err) *err = "Failed to allocate Metal shared buffers";
                 shutdown();
                 return false;
@@ -178,8 +206,22 @@ public:
     }
 
     void shutdown() override {
+        // Wait for any in-flight command buffers before releasing Metal buffers
+        for (uint32_t s = 0; s < kAsyncSlots; ++s) {
+            if (slot_cb_[s]) {
+                [slot_cb_[s] waitUntilCompleted];
+                slot_cb_[s] = nil;
+            }
+            slot_busy_[s] = false;
+            slot_done_[s].store(false, std::memory_order_relaxed);
+            slot_err_[s].store(false, std::memory_order_relaxed);
+        }
         @autoreleasepool {
-            buf_params_    = nil;
+            for (uint32_t s = 0; s < kAsyncSlots; ++s) {
+                buf_params_[s] = nil;
+                buf_items_[s]  = nil;
+                buf_out_[s]    = nil;
+            }
             buf_slab_gen_  = nil;
             buf_slab_len_  = nil;
             buf_slab_ids_  = nil;
@@ -187,8 +229,6 @@ public:
             buf_proj32_    = nil;
             buf_q16_       = nil;
             buf_models_    = nil;
-            buf_items_     = nil;
-            buf_out_       = nil;
             pso_abi_check_ = nil;
             pso_exec_      = nil;
             queue_         = nil;
@@ -254,19 +294,18 @@ public:
         return true;
     }
 
-    bool execute_batch(const PreparedWorkQueueDescriptor& desc,
-                       const PreparedContextItem* items,
-                       const SlabReadLease* leases,
-                       uint32_t lease_count,
-                       BatchOutputItem* out_items,
-                       BatchProfileStats* stats,
-                       std::string* err) override {
+    bool submit_batch_async(const PreparedWorkQueueDescriptor& desc,
+                            const PreparedContextItem* items,
+                            const SlabReadLease* leases,
+                            uint32_t lease_count,
+                            AsyncBatchHandle& out_handle,
+                            std::string* err) override {
+        out_handle = AsyncBatchHandle{};
         if (!ready_) { if (err) *err = "Metal backend not initialized"; return false; }
         if (desc.ready_count > cfg_.max_batch_items) {
             if (err) *err = "ready_count exceeds max_batch_items";
             return false;
         }
-        // C5: validate coarse batch-epoch leases on host (zero per-row GPU atomics)
         for (uint32_t i = 0; i < lease_count; ++i) {
             const SlabReadLease& L = leases[i];
             if (L.flags == 0u || L.slab_id >= cfg_.n_slabs) {
@@ -279,114 +318,158 @@ public:
             }
         }
 
-        const auto t0 = std::chrono::steady_clock::now();
-        if (stats) *stats = BatchProfileStats{};
-        if (desc.ready_count == 0u) return true;
+        uint32_t s = next_slot_;
+        if (slot_busy_[s]) {
+            if (err) *err = "Metal async slot busy (max 2 in-flight)";
+            return false;
+        }
+        next_slot_ = (s + 1u) % kAsyncSlots;
+
+        slot_t0_[s]          = std::chrono::steady_clock::now();
+        slot_ready_count_[s] = desc.ready_count;
+        slot_shadow_only_[s] = desc.shadow_only;
+        slot_ticket_[s]      = ++next_ticket_;
+        slot_gpu_ms_[s]      = 0.0;
+        slot_err_msg_[s].clear();
+        slot_err_[s].store(false, std::memory_order_relaxed);
+        slot_done_[s].store(false, std::memory_order_relaxed);
+        slot_busy_[s]        = true;
+
+        if (desc.ready_count == 0u) {
+            slot_t_up_[s]   = slot_t0_[s];
+            slot_t_kern_[s] = slot_t0_[s];
+            slot_done_[s].store(true, std::memory_order_release);
+            out_handle = AsyncBatchHandle{slot_ticket_[s], s, true};
+            return true;
+        }
 
         V4MetalParamsHost P{};
-        P.n_slabs            = cfg_.n_slabs;
-        P.rows_per_slab      = cfg_.rows_per_slab;
-        P.max_model_slots    = cfg_.max_model_slots;
-        P.proj32_is_identity = proj32_is_identity_;
-        P.ready_count        = desc.ready_count;
-        P.pred_law           = static_cast<uint32_t>(desc.pred_law);
-        P.sel_law            = static_cast<uint32_t>(desc.sel_law);
-        P.feature_law        = static_cast<uint32_t>(desc.feature_law);
-        P.tangent_control    = static_cast<uint32_t>(desc.tangent_control);
-        P.shadow_only        = static_cast<uint32_t>(desc.shadow_only);
-        P.output_slab_id     = desc.output_slab_id;
-        P.output_row_offset  = desc.output_row_offset;
-        P.output_capacity    = desc.output_capacity;
-        P.batch_lifetime_ms  = desc.batch_lifetime_ms;
+        P.n_slabs              = cfg_.n_slabs;
+        P.rows_per_slab        = cfg_.rows_per_slab;
+        P.max_model_slots      = cfg_.max_model_slots;
+        P.proj32_is_identity   = proj32_is_identity_;
+        P.ready_count          = desc.ready_count;
+        P.pred_law             = static_cast<uint32_t>(desc.pred_law);
+        P.sel_law              = static_cast<uint32_t>(desc.sel_law);
+        P.feature_law          = static_cast<uint32_t>(desc.feature_law);
+        P.tangent_control      = static_cast<uint32_t>(desc.tangent_control);
+        P.shadow_only          = static_cast<uint32_t>(desc.shadow_only);
+        P.output_slab_id       = desc.output_slab_id;
+        P.output_row_offset    = desc.output_row_offset;
+        P.output_capacity      = desc.output_capacity;
+        P.cadence_q_grant      = desc.cadence_q_grant;
+        P.batch_lifetime_ms    = desc.batch_lifetime_ms;
+        P.reserved_id_ns_epoch = desc.reserved_id_ns_epoch;
+        P.reserved_id_base_seq = desc.reserved_id_base_seq;
+        P.batch_id             = desc.batch_id;
         for (uint32_t i = 0; i < 6u; ++i) P.mod_m[i] = desc.mod.m[i];
+        P.cadence_c0_ms        = desc.cadence_c0_ms;
+        P.t1_alt_margin        = desc.t1_alt_margin;
 
         const size_t bytes_items = size_t(desc.ready_count) * sizeof(PreparedContextItem);
-        const size_t bytes_out   = size_t(desc.ready_count) * sizeof(BatchOutputItem);
-        std::memcpy([buf_params_ contents], &P, sizeof(P));
-        std::memcpy([buf_items_ contents], items, bytes_items);
+        std::memcpy([buf_params_[s] contents], &P, sizeof(P));
+        std::memcpy([buf_items_[s] contents], items, bytes_items);
+        slot_t_up_[s] = std::chrono::steady_clock::now();
 
-        const auto t_up = std::chrono::steady_clock::now();
-
-        double gpu_ms = 0.0;
         @autoreleasepool {
             id<MTLCommandBuffer> cb = [queue_ commandBuffer];
             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
             [enc setComputePipelineState:pso_exec_];
-            [enc setBuffer:buf_params_   offset:0 atIndex:0];
-            [enc setBuffer:buf_slab_gen_ offset:0 atIndex:1];
-            [enc setBuffer:buf_slab_len_ offset:0 atIndex:2];
-            [enc setBuffer:buf_slab_ids_ offset:0 atIndex:3];
-            [enc setBuffer:buf_slab_z_   offset:0 atIndex:4];
-            [enc setBuffer:buf_proj32_   offset:0 atIndex:5];
-            [enc setBuffer:buf_q16_      offset:0 atIndex:6];
-            [enc setBuffer:buf_models_   offset:0 atIndex:7];
-            [enc setBuffer:buf_items_    offset:0 atIndex:8];
-            [enc setBuffer:buf_out_      offset:0 atIndex:9];
+            [enc setBuffer:buf_params_[s] offset:0 atIndex:0];
+            [enc setBuffer:buf_slab_gen_  offset:0 atIndex:1];
+            [enc setBuffer:buf_slab_len_  offset:0 atIndex:2];
+            [enc setBuffer:buf_slab_ids_  offset:0 atIndex:3];
+            [enc setBuffer:buf_slab_z_    offset:0 atIndex:4];
+            [enc setBuffer:buf_proj32_    offset:0 atIndex:5];
+            [enc setBuffer:buf_q16_       offset:0 atIndex:6];
+            [enc setBuffer:buf_models_    offset:0 atIndex:7];
+            [enc setBuffer:buf_items_[s]  offset:0 atIndex:8];
+            [enc setBuffer:buf_out_[s]    offset:0 atIndex:9];
 
             MTLSize grid = MTLSizeMake(desc.ready_count, 1, 1);
             MTLSize tgsz = MTLSizeMake(128, 1, 1);  // 4 simdgroups per batch item
             [enc dispatchThreadgroups:grid threadsPerThreadgroup:tgsz];
             [enc endEncoding];
 
+            slot_cb_[s] = cb;
+            [cb addCompletedHandler:^(id<MTLCommandBuffer> done_cb) {
+                if ([done_cb status] == MTLCommandBufferStatusError) {
+                    NSError* cerr = [done_cb error];
+                    slot_err_msg_[s] = std::string("Metal command buffer error: ") +
+                                       (cerr ? [[cerr localizedDescription] UTF8String] : "unknown");
+                    slot_err_[s].store(true, std::memory_order_release);
+                } else {
+                    const double gs = [done_cb GPUStartTime];
+                    const double ge = [done_cb GPUEndTime];
+                    if (ge > gs) slot_gpu_ms_[s] = (ge - gs) * 1000.0;
+                }
+                slot_t_kern_[s] = std::chrono::steady_clock::now();
+                {
+                    std::lock_guard<std::mutex> lk(mu_);
+                    slot_done_[s].store(true, std::memory_order_release);
+                }
+                cv_.notify_all();
+            }];
             [cb commit];
-            [cb waitUntilCompleted];
-            if ([cb status] == MTLCommandBufferStatusError) {
-                if (err) {
-                    NSError* cerr = [cb error];
-                    *err = std::string("Metal command buffer error: ") +
-                           (cerr ? [[cerr localizedDescription] UTF8String] : "unknown");
-                }
-                return false;
-            }
-            const double gs = [cb GPUStartTime];
-            const double ge = [cb GPUEndTime];
-            if (ge > gs) gpu_ms = (ge - gs) * 1000.0;
         }
 
-        const auto t_kern = std::chrono::steady_clock::now();
-        std::memcpy(out_items, [buf_out_ contents], bytes_out);
-        const auto t_end = std::chrono::steady_clock::now();
-
-        if (stats) {
-            stats->stage_upload_ms  = std::chrono::duration<double, std::milli>(t_up - t0).count();
-            stats->stage_compute_ms = gpu_ms > 0.0
-                ? gpu_ms
-                : std::chrono::duration<double, std::milli>(t_kern - t_up).count();
-            stats->stage_publish_ms = std::chrono::duration<double, std::milli>(t_end - t_kern).count();
-            stats->total_ms         = std::chrono::duration<double, std::milli>(t_end - t0).count();
-            stats->bytes_h2d        = uint64_t(bytes_items + sizeof(P));
-            stats->bytes_d2h        = uint64_t(bytes_out);
-            stats->occupancy_est    = std::min(1.0f, float(desc.ready_count) / 64.0f);
-            stats->vram_allocated_bytes = current_allocated_bytes();
-            stats->vram_free_bytes = (lease_cap_bytes_ > stats->vram_allocated_bytes)
-                ? (lease_cap_bytes_ - stats->vram_allocated_bytes) : 0ULL;
-
-            uint32_t useful = 0, committed = 0, stale = 0, nonfin = 0;
-            for (uint32_t i = 0; i < desc.ready_count; ++i) {
-                if (out_items[i].emitted_primary) {
-                    ++useful;
-                    if (!desc.shadow_only && out_items[i].primary_row != V4_NO_SLOT) ++committed;
-                }
-                if (out_items[i].emitted_alt) {
-                    ++useful;
-                    if (!desc.shadow_only && out_items[i].alt_row != V4_NO_SLOT) ++committed;
-                }
-                stale  += out_items[i].stale_hint_misses;
-                nonfin += out_items[i].nonfinite_rejected;
-            }
-            stats->useful_candidates     = useful;
-            stats->committed_occurrences = committed;
-            stats->stale_hint_misses     = stale;
-            stats->nonfinite_rejects     = nonfin;
-        }
+        out_handle = AsyncBatchHandle{slot_ticket_[s], s, true};
         return true;
+    }
+
+    bool poll_batch_async(const AsyncBatchHandle& handle,
+                          bool& out_done,
+                          BatchOutputItem* out_items,
+                          BatchProfileStats* stats,
+                          std::string* err) override {
+        out_done = false;
+        if (!handle.valid || handle.slot >= kAsyncSlots || !slot_busy_[handle.slot] ||
+            slot_ticket_[handle.slot] != handle.ticket_id) {
+            if (err) *err = "invalid AsyncBatchHandle";
+            return false;
+        }
+        const uint32_t s = handle.slot;
+        if (!slot_done_[s].load(std::memory_order_acquire)) {
+            return true;
+        }
+        out_done = true;
+        return finalize_slot(s, out_items, stats, err);
+    }
+
+    bool wait_batch_async(const AsyncBatchHandle& handle,
+                          BatchOutputItem* out_items,
+                          BatchProfileStats* stats,
+                          std::string* err) override {
+        if (!handle.valid || handle.slot >= kAsyncSlots || !slot_busy_[handle.slot] ||
+            slot_ticket_[handle.slot] != handle.ticket_id) {
+            if (err) *err = "invalid AsyncBatchHandle";
+            return false;
+        }
+        const uint32_t s = handle.slot;
+        {
+            std::unique_lock<std::mutex> lk(mu_);
+            cv_.wait(lk, [&]() { return slot_done_[s].load(std::memory_order_acquire); });
+        }
+        return finalize_slot(s, out_items, stats, err);
+    }
+
+    bool execute_batch(const PreparedWorkQueueDescriptor& desc,
+                       const PreparedContextItem* items,
+                       const SlabReadLease* leases,
+                       uint32_t lease_count,
+                       BatchOutputItem* out_items,
+                       BatchProfileStats* stats,
+                       std::string* err) override {
+        AsyncBatchHandle h;
+        if (!submit_batch_async(desc, items, leases, lease_count, h, err)) return false;
+        return wait_batch_async(h, out_items, stats, err);
     }
 
     DeviceMetrics query_device_metrics() const override {
         DeviceMetrics m;
-        m.backend_name = "metal";
-        m.device_name  = device_name_;
-        m.unified_memory = true;
+        m.backend_name    = "metal";
+        m.device_name     = device_name_;
+        m.unified_memory  = true;
         m.lease_cap_bytes = lease_cap_bytes_;
         m.max_model_slots = cfg_.max_model_slots;
         m.max_slabs       = cfg_.n_slabs;
@@ -426,6 +509,68 @@ public:
     }
 
 private:
+    bool finalize_slot(uint32_t s, BatchOutputItem* out_items, BatchProfileStats* stats, std::string* err) {
+        const bool had_err = slot_err_[s].load(std::memory_order_acquire);
+        const uint32_t rc = slot_ready_count_[s];
+        const uint8_t shadow = slot_shadow_only_[s];
+        const double gpu_ms = slot_gpu_ms_[s];
+        const auto t0 = slot_t0_[s];
+        const auto t_up = slot_t_up_[s];
+        const auto t_kern = slot_t_kern_[s];
+
+        if (had_err) {
+            if (err) *err = slot_err_msg_[s];
+            slot_cb_[s] = nil;
+            slot_busy_[s] = false;
+            return false;
+        }
+
+        const size_t bytes_items = size_t(rc) * sizeof(PreparedContextItem);
+        const size_t bytes_out   = size_t(rc) * sizeof(BatchOutputItem);
+        if (rc > 0 && out_items) {
+            std::memcpy(out_items, [buf_out_[s] contents], bytes_out);
+        }
+        const auto t_end = std::chrono::steady_clock::now();
+
+        slot_cb_[s]   = nil;
+        slot_busy_[s] = false;
+
+        if (stats) {
+            *stats = BatchProfileStats{};
+            stats->stage_upload_ms  = std::chrono::duration<double, std::milli>(t_up - t0).count();
+            stats->stage_compute_ms = (gpu_ms > 0.0)
+                ? gpu_ms
+                : std::chrono::duration<double, std::milli>(t_kern - t_up).count();
+            stats->stage_publish_ms = std::chrono::duration<double, std::milli>(t_end - t_kern).count();
+            stats->total_ms         = std::chrono::duration<double, std::milli>(t_end - t0).count();
+            stats->bytes_h2d        = uint64_t(bytes_items + sizeof(V4MetalParamsHost));
+            stats->bytes_d2h        = uint64_t(bytes_out);
+            stats->occupancy_est    = std::min(1.0f, float(rc) / 64.0f);
+            stats->vram_allocated_bytes = current_allocated_bytes();
+            stats->vram_free_bytes = (lease_cap_bytes_ > stats->vram_allocated_bytes)
+                ? (lease_cap_bytes_ - stats->vram_allocated_bytes) : 0ULL;
+
+            uint32_t useful = 0, committed = 0, stale = 0, nonfin = 0;
+            for (uint32_t i = 0; i < rc && out_items; ++i) {
+                if (out_items[i].emitted_primary) {
+                    ++useful;
+                    if (!shadow && out_items[i].primary_row != V4_NO_SLOT) ++committed;
+                }
+                if (out_items[i].emitted_alt) {
+                    ++useful;
+                    if (!shadow && out_items[i].alt_row != V4_NO_SLOT) ++committed;
+                }
+                stale  += out_items[i].stale_hint_misses;
+                nonfin += out_items[i].nonfinite_rejected;
+            }
+            stats->useful_candidates     = useful;
+            stats->committed_occurrences = committed;
+            stats->stale_hint_misses     = stale;
+            stats->nonfinite_rejects     = nonfin;
+        }
+        return true;
+    }
+
     uint64_t current_allocated_bytes() const {
         if (device_ && [device_ respondsToSelector:@selector(currentAllocatedSize)]) {
             return static_cast<uint64_t>([device_ currentAllocatedSize]);
@@ -478,7 +623,6 @@ private:
     id<MTLComputePipelineState> pso_abi_check_ = nil;
     id<MTLComputePipelineState> pso_exec_      = nil;
 
-    id<MTLBuffer> buf_params_   = nil;
     id<MTLBuffer> buf_slab_gen_ = nil;
     id<MTLBuffer> buf_slab_len_ = nil;
     id<MTLBuffer> buf_slab_ids_ = nil;
@@ -486,8 +630,26 @@ private:
     id<MTLBuffer> buf_proj32_   = nil;
     id<MTLBuffer> buf_q16_      = nil;
     id<MTLBuffer> buf_models_   = nil;
-    id<MTLBuffer> buf_items_    = nil;
-    id<MTLBuffer> buf_out_      = nil;
+
+    id<MTLBuffer>        buf_params_[kAsyncSlots] = {nil, nil};
+    id<MTLBuffer>        buf_items_[kAsyncSlots]  = {nil, nil};
+    id<MTLBuffer>        buf_out_[kAsyncSlots]    = {nil, nil};
+    id<MTLCommandBuffer> slot_cb_[kAsyncSlots]    = {nil, nil};
+    bool                 slot_busy_[kAsyncSlots]{};
+    std::atomic<bool>    slot_done_[kAsyncSlots];
+    std::atomic<bool>    slot_err_[kAsyncSlots];
+    std::string          slot_err_msg_[kAsyncSlots];
+    uint64_t             slot_ticket_[kAsyncSlots]{};
+    uint32_t             slot_ready_count_[kAsyncSlots]{};
+    uint8_t              slot_shadow_only_[kAsyncSlots]{};
+    double               slot_gpu_ms_[kAsyncSlots]{};
+    std::chrono::steady_clock::time_point slot_t0_[kAsyncSlots]{};
+    std::chrono::steady_clock::time_point slot_t_up_[kAsyncSlots]{};
+    std::chrono::steady_clock::time_point slot_t_kern_[kAsyncSlots]{};
+    std::mutex              mu_;
+    std::condition_variable cv_;
+    uint32_t                next_slot_   = 0;
+    uint64_t                next_ticket_ = 0;
 
     BackendInitConfig cfg_;
     std::string device_name_;

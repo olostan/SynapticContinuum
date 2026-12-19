@@ -329,7 +329,28 @@ func launchIndividual(root, indID string, opts launchOpts) (map[string]any, erro
 	}
 
 	var resolvedResume string
-	if opts.ResumeCkpt != "" {
+	isV4 := isV4Individual(&meta)
+	if isV4 {
+		ckptDir := filepath.Join(indDir, "checkpoints")
+		if opts.ResumeCkpt != "" {
+			rp, err := filepath.Abs(expandUser(opts.ResumeCkpt))
+			if err != nil {
+				return nil, err
+			}
+			dir := rp
+			if fi, statErr := os.Stat(rp); statErr == nil && !fi.IsDir() {
+				dir = filepath.Dir(rp)
+			}
+			if _, err := verifyV4Checkpoint(dir); err != nil {
+				return nil, fmt.Errorf("verify V4 resume checkpoint: %w", err)
+			}
+			resolvedResume = dir
+		} else if !opts.Fresh {
+			if _, err := verifyV4Checkpoint(ckptDir); err == nil {
+				resolvedResume = ckptDir
+			}
+		}
+	} else if opts.ResumeCkpt != "" {
 		rp, err := filepath.Abs(expandUser(opts.ResumeCkpt))
 		if err != nil {
 			return nil, err
@@ -350,7 +371,11 @@ func launchIndividual(root, indID string, opts launchOpts) (map[string]any, erro
 		}
 	}
 
-	cmdArgs := []string{
+	var cmdArgs []string
+	if isV4 {
+		cmdArgs = buildV4LaunchArgs(indDir, &meta, opts, resolvedResume)
+	} else {
+		cmdArgs = []string{
 		"--individual-dir", indDir,
 		"--seed", strconv.FormatUint(meta.Seed, 10),
 		"--mode", opts.Mode,
@@ -393,6 +418,7 @@ func launchIndividual(root, indID string, opts launchOpts) (map[string]any, erro
 	}
 	if opts.SC12Variant != "" {
 		cmdArgs = append(cmdArgs, "--sc12-variant", opts.SC12Variant)
+	}
 	}
 
 	logP := filepath.Join(indDir, "runtime.log")
@@ -605,6 +631,9 @@ func collectIndividualStatusWithTail(root, indID string, telTail []TelemetryRow)
 		}
 	}
 
+	if len(telTail) == 0 && isV4Individual(&meta) {
+		readV4StatusFallback(indDir, &st)
+	}
 	tick := st.Tick
 	finiteOK := st.FiniteOK
 	lastCkptID := st.LastCkptID
@@ -1165,6 +1194,16 @@ func runFork(globalRoot string, args []string) error {
 	parentRunning := parentStatus.State == "running" &&
 		(parentStatus.Host == "" || parentStatus.Host == currentHost()) &&
 		isPIDAlive(parentStatus.PID)
+
+	if isV4Individual(&parentMeta) {
+		out, err := runV4Fork(root, parentID, childID, parentMeta, parentRunning, timeoutSec,
+			binPath, binSHA, cfgPath, cfgSHA, subName, subVer, backend, dtype, compiler, seedStr, role)
+		if err != nil {
+			return err
+		}
+		printJSON(out)
+		return nil
+	}
 
 	ckptID := fromCkpt
 	if ckptID == "" && parentRunning && !useLatest {

@@ -1393,13 +1393,16 @@ func dispatchControlCommandContext(
 	if err := validateIndividualID(indID); err != nil {
 		return nil, err
 	}
-	if err := validateControlPayload(cmdType, payload); err != nil {
-		return nil, err
-	}
 	indDir := filepath.Join(root, indID)
 	meta, err := readJSONFile[Meta](filepath.Join(indDir, "meta.json"))
 	if err != nil {
 		return nil, fmt.Errorf("individual %q not initialized at %s: %w", indID, indDir, err)
+	}
+	if isV4Individual(&meta) {
+		return dispatchV4Control(ctx, root, indID, meta, cmdType, payload, cmdID, ttlSec, wait, timeoutSec, allowReference)
+	}
+	if err := validateControlPayload(cmdType, payload); err != nil {
+		return nil, err
 	}
 
 	refOverride := false

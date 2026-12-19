@@ -47,6 +47,7 @@ struct ProbeArgs {
     std::string fixture = "/mnt/work/v4_scratch/fixtures/v4_world_eg2.bin";
     std::vector<uint32_t> buckets = {1, 8, 32, 256, 1024, 4096};
     std::string json_out;
+    bool        scale_probe = false;
 };
 
 static std::vector<uint32_t> parse_buckets(const std::string& s) {
@@ -76,9 +77,10 @@ static ProbeArgs parse_args(int argc, char** argv) {
         else if (arg == "--fixture" && i + 1 < argc) a.fixture = argv[++i];
         else if (arg == "--buckets" && i + 1 < argc) a.buckets = parse_buckets(argv[++i]);
         else if (arg == "--json" && i + 1 < argc) a.json_out = argv[++i];
+        else if (arg == "--scale-probe") a.scale_probe = true;
         else if (arg == "--help" || arg == "-h") {
             std::printf("Usage: v4_s0_probe [--backend cpu|cuda|metal] [--device 0|1] "
-                        "[--fixture path] [--buckets 1,8,32,256,1024,4096] [--json out.json]\n");
+                        "[--fixture path] [--buckets 1,8,32,256,1024,4096] [--scale-probe] [--json out.json]\n");
             std::exit(0);
         }
     }
@@ -543,7 +545,78 @@ int main(int argc, char** argv) {
            << ", \"occupancy_est\": " << br.occupancy_est << "}"
            << (i + 1 < bucket_results.size() ? "," : "") << "\n";
     }
-    js << "  ]\n}\n";
+    js << "  ]";
+
+    // Optional --scale-probe: B = 1024, 4096, 8192, 16384, 32768 within VRAM lease cap
+    if (args.scale_probe) {
+        const uint32_t scale_bs[] = {1024u, 4096u, 8192u, 16384u, 32768u};
+        js << ",\n  \"scale_probe\": [\n";
+        for (size_t si = 0; si < 5; ++si) {
+            const uint32_t sb = scale_bs[si];
+            auto sp_be = make_backend(args.backend, &err);
+            BackendInitConfig scfg;
+            scfg.device_index    = args.device;
+            scfg.n_slabs         = 4u;
+            scfg.rows_per_slab   = std::max<uint32_t>(8192u, sb * 2u);
+            scfg.max_model_slots = 4u;
+            scfg.max_batch_items = sb;
+            scfg.headroom_bytes  = 512ULL * 1024ULL * 1024ULL;
+            scfg.lease_cap_bytes = 0;
+            std::string serr;
+            if (!sp_be || !sp_be->init(scfg, &serr)) {
+                js << "    {\"bucket\": " << sb << ", \"skipped\": true, \"reason\": \"" << serr << "\"}"
+                   << (si + 1 < 5 ? "," : "") << "\n";
+                continue;
+            }
+            std::vector<ActId> sp_ids(n);
+            std::vector<uint16_t> sp_z(static_cast<size_t>(n) * V4_DIM);
+            for (uint32_t i = 0; i < n; ++i) {
+                sp_ids[i] = slab0_ids[i];
+                for (uint32_t c = 0; c < V4_DIM; ++c) sp_z[static_cast<size_t>(i) * V4_DIM + c] = slab0_z[static_cast<size_t>(i) * V4_DIM + c];
+            }
+            sp_be->upload_proj32(geom, &serr);
+            sp_be->upload_model(0, model, &serr);
+            sp_be->upload_slab_meta_and_rows(0, slab0_gen, n, 0, n, sp_ids.data(), sp_z.data(), &serr);
+            std::vector<PreparedContextItem> sitems(sb);
+            for (uint32_t i = 0; i < sb; ++i) sitems[i] = make_item(i, n, sp_ids, slab0_gen);
+            PreparedWorkQueueDescriptor sd{};
+            sd.batch_id = 900 + sb;
+            sd.ready_count = sb;
+            sd.bucket_size = sb;
+            sd.pred_law = PredLaw::P1;
+            sd.sel_law = SelLaw::T1;
+            sd.feature_law = FeatureLaw::F1;
+            sd.output_slab_id = 2;
+            sd.output_capacity = sb * 2u;
+            std::vector<BatchOutputItem> sout(sb);
+            BatchProfileStats sst{};
+            sp_be->execute_batch(sd, sitems.data(), &lease0, 1u, sout.data(), &sst, &serr);  // warmup
+            if (!sp_be->execute_batch(sd, sitems.data(), &lease0, 1u, sout.data(), &sst, &serr)) {
+                js << "    {\"bucket\": " << sb << ", \"skipped\": true, \"reason\": \"" << serr << "\"}"
+                   << (si + 1 < 5 ? "," : "") << "\n";
+                continue;
+            }
+            const double bw_gbps = (sst.total_ms > 0.0)
+                                       ? (static_cast<double>(sst.bytes_h2d + sst.bytes_d2h) / (sst.total_ms * 1e6))
+                                       : 0.0;
+            const double ips = (sst.total_ms > 0.0) ? (sb * 1000.0 / sst.total_ms) : 0.0;
+            js << "    {\"bucket\": " << sb
+               << ", \"skipped\": false"
+               << ", \"upload_ms\": " << sst.stage_upload_ms
+               << ", \"compute_ms\": " << sst.stage_compute_ms
+               << ", \"publish_ms\": " << sst.stage_publish_ms
+               << ", \"total_ms\": " << sst.total_ms
+               << ", \"items_per_sec\": " << ips
+               << ", \"eff_bw_gbps\": " << bw_gbps
+               << ", \"vram_allocated_bytes\": " << sst.vram_allocated_bytes
+               << ", \"regs_per_thread\": " << sst.registers_per_thread
+               << ", \"local_spill_bytes\": " << sst.local_spill_bytes
+               << ", \"occupancy_est\": " << sst.occupancy_est << "}"
+               << (si + 1 < 5 ? "," : "") << "\n";
+        }
+        js << "  ]";
+    }
+    js << "\n}\n";
 
     std::printf("%s", js.str().c_str());
     if (!args.json_out.empty()) {
