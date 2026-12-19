@@ -398,10 +398,25 @@ bool ContinuumEngine::ensure_write_slab(uint64_t now_ms, uint32_t need_rows, uin
             {
                 std::lock_guard<std::mutex> flk(frontiers_mu_);
                 for (const auto& fd : frontiers_) {
-                    if (fd.head_hint.has_hint() && fd.head_hint.slab_id == sid) { pinned = true; break; }
+                    // Only pin slabs held by active/non-PARKED frontiers; PARKED dormant frontiers
+                    // preserve logical identity via warm/cold summaries when their slab demotes.
+                    if (fd.status != FrontierStatus::PARKED &&
+                        fd.head_hint.has_hint() && fd.head_hint.slab_id == sid) {
+                        pinned = true;
+                        break;
+                    }
                 }
             }
             if (!pinned && cand.created_ms <= oldest_ms) { oldest_ms = cand.created_ms; victim = sid; }
+        }
+        // Fallback: if active non-PARKED frontiers touch every slab, pick oldest unleased slab.
+        if (victim == V4_NO_SLOT) {
+            for (uint32_t sid = 0; sid < cfg_.n_slabs; ++sid) {
+                if (sid == active_write_slab_ || sid == out_slab_id) continue;
+                SlabHeader cand;
+                if (!slab_store_->get_slab_header(sid, cand) || cand.lifecycle != SlabLifecycle::PUBLISHED || cand.active_leases > 0) continue;
+                if (cand.created_ms <= oldest_ms) { oldest_ms = cand.created_ms; victim = sid; }
+            }
         }
         if (victim != V4_NO_SLOT) {
             // Faithful per-trajectory slab demotion (R03)
@@ -438,6 +453,13 @@ bool ContinuumEngine::ensure_write_slab(uint64_t now_ms, uint32_t need_rows, uin
             }
             slab_store_->request_retire(victim, now_ms);
             if (slab_store_->try_reclaim(victim)) {
+                std::lock_guard<std::mutex> flk(frontiers_mu_);
+                for (auto& fd : frontiers_) {
+                    if (fd.head_hint.has_hint() && fd.head_hint.slab_id == victim) {
+                        fd.head_hint.flags = 0u;
+                        fd.head_hint.slab_id = V4_NO_SLOT;
+                    }
+                }
                 std::lock_guard<std::mutex> lk(stats_mu_);
                 metrics_.slab_reclaims += 1ULL;
             }
