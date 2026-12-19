@@ -16,6 +16,15 @@ bool ModulationController::update(uint64_t lifetime_ms,
                                   const CognitiveDrives& drives,
                                   uint64_t max_public_release_seq,
                                   bool is_downtime_jump) {
+    if (cfg_.mode == ModMode::TEMPORARY_OVERRIDE) {
+        if (lifetime_ms >= override_until_ms_) {
+            cfg_.mode = ModMode::NORMAL;
+            override_until_ms_ = 0;
+        } else {
+            snap_.stale_flags = 0u;
+            return false;
+        }
+    }
     if (cfg_.mode == ModMode::FIXED) {
         snap_.stale_flags = 0u;
         return false;
@@ -72,11 +81,31 @@ bool ModulationController::update(uint64_t lifetime_ms,
 
 void ModulationController::set_fixed_m(const float m[V4_M_DIM], uint64_t lifetime_ms) {
     cfg_.mode = ModMode::FIXED;
+    override_until_ms_ = 0;
     for (uint32_t i = 0; i < V4_M_DIM; ++i) {
         snap_.m[i] = m ? v4_clamp(m[i], -1.0f, 1.0f) : 0.0f;
     }
     snap_.rev += 1ULL;
     snap_.lifetime_ms = lifetime_ms;
+}
+
+void ModulationController::set_temporary_override(const float m[V4_M_DIM],
+                                                  uint64_t lifetime_ms,
+                                                  uint64_t duration_ms) {
+    cfg_.mode = ModMode::TEMPORARY_OVERRIDE;
+    override_until_ms_ = lifetime_ms + (duration_ms > 0 ? duration_ms : 1000ULL);
+    for (uint32_t i = 0; i < V4_M_DIM; ++i) {
+        snap_.m[i] = m ? v4_clamp(m[i], -1.0f, 1.0f) : 0.0f;
+    }
+    snap_.rev += 1ULL;
+    snap_.lifetime_ms = lifetime_ms;
+}
+
+void ModulationController::revert_to_auto(uint64_t lifetime_ms) {
+    cfg_.mode = ModMode::NORMAL;
+    override_until_ms_ = 0;
+    snap_.rev += 1ULL;
+    if (lifetime_ms > 0) snap_.lifetime_ms = lifetime_ms;
 }
 
 void ModulationController::set_mode(ModMode mode) { cfg_.mode = mode; }
@@ -88,15 +117,57 @@ void ModulationController::set_snapshot(const ModulationSnapshot& snap) {
 
 void DeficitLaneAllocator::configure_default_lanes() {
     lanes_.clear();
-    // 0: propagation/context (breadth + exploration)
-    LaneDesc l0; l0.lane_id = 0; l0.w0 = 1.0f; l0.a[1] = 0.2f; l0.a[2] = 0.2f;
-    // 1: learner/consolidation (learning + consolidation)
-    LaneDesc l1; l1.lane_id = 1; l1.w0 = 1.0f; l1.a[3] = 0.2f; l1.a[5] = 0.2f;
-    // 2: organ/inquiry readiness
-    LaneDesc l2; l2.lane_id = 2; l2.w0 = 1.0f; l2.a[4] = 0.2f;
-    lanes_.push_back(l0);
-    lanes_.push_back(l1);
-    lanes_.push_back(l2);
+    lanes_.resize(static_cast<size_t>(RuntimeLane::COUNT));
+    for (size_t i = 0; i < lanes_.size(); ++i) {
+        lanes_[i].lane_id = static_cast<uint32_t>(i);
+        lanes_[i].w0 = 1.0f;
+    }
+    lanes_[static_cast<size_t>(RuntimeLane::PROPAGATION)].a[1] = 0.2f;
+    lanes_[static_cast<size_t>(RuntimeLane::PROPAGATION)].a[2] = 0.2f;
+    lanes_[static_cast<size_t>(RuntimeLane::CONTEXT_PREP)].a[1] = 0.2f;
+    lanes_[static_cast<size_t>(RuntimeLane::INDEX)].a[1] = 0.15f;
+    lanes_[static_cast<size_t>(RuntimeLane::EVIDENCE_LEARN)].a[3] = 0.2f;
+    lanes_[static_cast<size_t>(RuntimeLane::EVIDENCE_LEARN)].a[5] = 0.2f;
+    lanes_[static_cast<size_t>(RuntimeLane::RECALL_REVIVAL)].a[3] = 0.2f;
+    lanes_[static_cast<size_t>(RuntimeLane::ORGAN_EXPR)].a[4] = 0.2f;
+}
+
+void DeficitLaneAllocator::set_lane_paused(size_t idx, bool paused) {
+    if (idx < lanes_.size()) lanes_[idx].paused = paused;
+}
+
+bool DeficitLaneAllocator::is_lane_paused(size_t idx) const {
+    return idx < lanes_.size() ? lanes_[idx].paused : false;
+}
+
+void DeficitLaneAllocator::record_lane_admitted(size_t idx, uint64_t n) {
+    if (idx < lanes_.size()) lanes_[idx].admitted_work += n;
+}
+
+void DeficitLaneAllocator::record_lane_dropped(size_t idx, uint64_t n) {
+    if (idx < lanes_.size()) lanes_[idx].dropped_work += n;
+}
+
+uint64_t DeficitLaneAllocator::total_dropped() const {
+    uint64_t s = 0;
+    for (const auto& l : lanes_) s += l.dropped_work;
+    return s;
+}
+
+void DeficitLaneAllocator::grant_all(const ModulationSnapshot& mod, uint32_t total_budget) {
+    double sum_w = 0.0;
+    for (size_t i = 0; i < lanes_.size(); ++i) {
+        lanes_[i].granted_budget = 0;
+        if (lanes_[i].paused || lanes_[i].ready == 0) continue;
+        sum_w += static_cast<double>(effective_weight(i, mod));
+    }
+    if (sum_w <= 1e-9 || total_budget == 0) return;
+    for (size_t i = 0; i < lanes_.size(); ++i) {
+        if (lanes_[i].paused || lanes_[i].ready == 0) continue;
+        double share = static_cast<double>(effective_weight(i, mod)) / sum_w;
+        uint32_t g = static_cast<uint32_t>(share * static_cast<double>(total_budget));
+        lanes_[i].granted_budget = g > 0 ? g : 1u;
+    }
 }
 
 size_t DeficitLaneAllocator::add_lane(const LaneDesc& lane) {
@@ -124,7 +195,7 @@ int DeficitLaneAllocator::pick_next_lane(const ModulationSnapshot& mod, double c
     int best = -1;
     double best_def = -1e30;
     for (size_t i = 0; i < lanes_.size(); ++i) {
-        if (lanes_[i].ready == 0) continue;
+        if (lanes_[i].ready == 0 || lanes_[i].paused) continue;
         lanes_[i].deficit += static_cast<double>(effective_weight(i, mod));
         if (lanes_[i].deficit > best_def) {
             best_def = lanes_[i].deficit;

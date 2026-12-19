@@ -112,6 +112,20 @@ std::vector<uint8_t> CheckpointStore::serialize(const CheckpointPayload& p) {
     append_vec(body, p.opaque_model_blob);
     append_str(body, p.lineage_id);
     append_str(body, p.law_profile);
+    if (p.schema_version >= 2u) {
+        append_vec(body, p.dev_world_state);
+        append_vec(body, p.evidence_matcher_state);
+        append_vec(body, p.organ_hub_state);
+        append_vec(body, p.model_bank_state);
+        append_vec(body, p.sample_store_state);
+        append_vec(body, p.slab_store_state);
+        append_vec(body, p.trajectory_history_state);
+        append_vec(body, p.law_registry_state);
+        append_vec(body, p.frontiers_state);
+        append_vec(body, p.gc_state);
+        append_vec(body, p.e0_state);
+        append_vec(body, p.fm_state);
+    }
 
     CkptHeader hdr;
     hdr.magic = kCkptMagic;
@@ -170,6 +184,20 @@ bool CheckpointStore::deserialize(const std::vector<uint8_t>& buf,
               read_vec(buf, off, out.opaque_model_blob) &&
               read_str(buf, off, out.lineage_id) &&
               read_str(buf, off, out.law_profile);
+    if (ok && out.schema_version >= 2u) {
+        ok = read_vec(buf, off, out.dev_world_state) &&
+             read_vec(buf, off, out.evidence_matcher_state) &&
+             read_vec(buf, off, out.organ_hub_state) &&
+             read_vec(buf, off, out.model_bank_state) &&
+             read_vec(buf, off, out.sample_store_state) &&
+             read_vec(buf, off, out.slab_store_state) &&
+             read_vec(buf, off, out.trajectory_history_state) &&
+             read_vec(buf, off, out.law_registry_state) &&
+             read_vec(buf, off, out.frontiers_state) &&
+             read_vec(buf, off, out.gc_state) &&
+             read_vec(buf, off, out.e0_state) &&
+             read_vec(buf, off, out.fm_state);
+    }
     if (!ok && err) *err = "checkpoint body parse failed";
     return ok;
 }

@@ -3,9 +3,13 @@
 // Zero external deps; produces PreparedContextItem compatible with CPU/CUDA/Metal ABI.
 
 #include "../common/v4_batch_abi.hpp"
+#include "../learning/model_bank.hpp"
+#include "../world_organs/evidence_matcher.hpp"
+#include "assoc_durable.hpp"
 #include "association_store.hpp"
 #include "rendezvous_index.hpp"
 #include "slab_store.hpp"
+#include "trajectory_history.hpp"
 
 #include <cstdint>
 #include <vector>
@@ -43,6 +47,9 @@ struct CandidateWindow {
     uint8_t        track_known           = 0;
     uint8_t        is_rare_or_contradict = 0;
     uint8_t        is_summary            = 0;
+    uint8_t        member_role           = 0;
+    uint8_t        depicted_hint         = 0;
+    uint8_t        evidence_flags        = 0;
     uint8_t        reserved              = 0;
 };
 
@@ -58,6 +65,7 @@ struct ContextWatermarks {
     uint64_t d1_seq        = 0;
     uint64_t mod_seq       = 0;
     uint64_t model_seq     = 0;
+    uint64_t organ_seq     = 0;
 
     uint64_t max_all() const {
         uint64_t m = own_seq;
@@ -70,6 +78,7 @@ struct ContextWatermarks {
         if (d1_seq       > m) m = d1_seq;
         if (mod_seq      > m) m = mod_seq;
         if (model_seq    > m) m = model_seq;
+        if (organ_seq    > m) m = organ_seq;
         return m;
     }
 };
@@ -110,11 +119,33 @@ struct ContextBuildInput {
 struct ContextBuildOutput {
     PreparedContextItem item;
     ContextWatermarks   watermarks;
+    ContextRecipe       recipe;
     uint32_t            pre_shortlist_count = 0;
     uint32_t            a1_merged_count     = 0;
     uint32_t            a3_merged_count     = 0;
+    uint32_t            cold_recalls        = 0;
     bool                a1_in_final_slots   = false;
     bool                a3_in_final_slots   = false;
+};
+
+struct MultiRouteInput {
+    FrontierDesc                               frontier;
+    float                                      z_head[V4_DIM]{};
+    uint64_t                                   head_time_ms      = 0;
+    uint64_t                                   head_release_seq  = 0;
+    uint64_t                                   now_ms            = 0;
+    uint64_t                                   ctx_sig_hash      = 0;
+    uint64_t                                   regime_key        = 0;
+    uint64_t                                   organ_wm          = 0;
+    uint32_t                                   d1_action_code    = 0;
+    float                                      horizon_ms        = 1000.0f;
+    uint8_t                                    horizon_known     = 1;
+    ModulationSnapshot                         mod;
+    GeometryProfile                            geom;
+    A2ContextKey                               a2_key;
+    std::shared_ptr<const ModelPackage>        model_pkg;
+    std::shared_ptr<const RendezvousSnapshot>  rdv_snap;
+    std::shared_ptr<const EvidenceView>        evid_view;
 };
 
 class ContextBuilder {
@@ -133,6 +164,15 @@ public:
                              const AssociationStore* assoc_store,
                              const RendezvousIndex* rdv_index,
                              const std::vector<CandidateWindow>* retained_lookup = nullptr) const;
+
+    // Wave B2 true multi-route assembly (ZERO global pool copy/scan!).
+    ContextBuildOutput build_multi_route(const MultiRouteInput& in,
+                                         const TrajectoryHistoryTable& traj_hist,
+                                         const GroupHistoryIndex& grp_hist,
+                                         const SlabStore& slab_store,
+                                         const AssociationStore& assoc_store,
+                                         const A3BridgeStore& a3_store,
+                                         const DispositionStore& disp_store) const;
 
     const ContextBuilderConfig& config() const { return cfg_; }
     void set_config(const ContextBuilderConfig& cfg) { cfg_ = cfg; }

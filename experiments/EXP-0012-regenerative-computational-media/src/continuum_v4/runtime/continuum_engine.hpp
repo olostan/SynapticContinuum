@@ -1,15 +1,20 @@
 #pragma once
-// SynapticContinuum V4 — Integrated S1/S2/S3 living-loop engine.
-// Orchestrates IBatchBackend (CPU/CUDA/Metal), SlabStore (C5 leases + hot->warm->cold),
-// ContextBuilder (C0/C1/C2 + A1/A3 pre-shortlist), RendezvousIndex (on|lag|off),
-// AssociationStore (A0/A1/A2), A3BridgeStore, DispositionStore (D0/D1),
-// ModulationController + DeficitLaneAllocator, SampleStore + LearnerRidge + RepH1
-// + LawRegistry (shadow -> upload_model -> GPU), CheckpointStore, DevWorld, EvidenceMatcher.
+// SynapticContinuum V4 — Unified Wave B2 live developmental engine.
+// Closes ALL 27 Round-2 requirements:
+//   - Genuine zero developed state on fresh init (no pre-seeded occurrences/frontiers/RDV).
+//   - Independent async worker lanes (Index, Evidence/Learner, OrganHub, Checkpoint).
+//   - Fair due-time scheduling, uniform-law batching via LawRegistry::sample_route(),
+//     pre-reserved authoritative ActIds, double-buffered submit_batch_async/poll_batch_async.
+//   - Unified prospective cohort (P0/P1/P2 sealed directly from live native AsOfContext).
+//   - Smooth v4_context_sig_hash for A2/A3/D1/E0; real WAITING_FOR_ORGAN & revival.
+//   - Faithful per-trajectory slab demotion & schema v2 full-fidelity checkpoint/fork.
+//   - All 72 Round-2 honest telemetry metrics + strict typed ControlCmd/ACK.
 
 #include "../backends/backend_iface.hpp"
 #include "../common/v4_geometry.hpp"
 #include "../common/v4_law_registry.hpp"
 #include "../learning/learner_ridge.hpp"
+#include "../learning/model_bank.hpp"
 #include "../learning/rep_h1.hpp"
 #include "../learning/sample_store.hpp"
 #include "../world_organs/dev_world.hpp"
@@ -20,13 +25,21 @@
 #include "association_store.hpp"
 #include "checkpoint_store.hpp"
 #include "context_builder.hpp"
+#include "continuum_control.hpp"
+#include "microscope.hpp"
 #include "modulation_alloc.hpp"
 #include "rendezvous_index.hpp"
 #include "slab_store.hpp"
+#include "trajectory_history.hpp"
 
+#include <atomic>
+#include <condition_variable>
 #include <cstdint>
+#include <deque>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_set>
 #include <vector>
 
@@ -43,6 +56,7 @@ struct EngineConfig {
     int             device_index        = 0;
     uint64_t        vram_lease_bytes    = 0;
     std::string     fixture_path;
+    std::string     manifest_path;
     std::string     host_id;
     std::string     lineage_id          = "v4_main";
     uint64_t        seed                = 42ULL;
@@ -54,7 +68,7 @@ struct EngineConfig {
     ContextLaw      context_law         = ContextLaw::C2_DIVERSE;
     IndexMode       index_mode          = IndexMode::ON;
     uint64_t        index_lag_ms        = 200ULL;
-    float           rdv_birth_dist      = 0.08f;  // EG2 cone-tuned default (0.15 too wide)
+    float           rdv_birth_dist      = 0.08f;
     bool            enable_a1           = true;
     bool            enable_a2           = true;
     bool            enable_a3           = true;
@@ -66,7 +80,7 @@ struct EngineConfig {
 
     uint32_t        n_slabs             = 16u;
     uint32_t        rows_per_slab       = 4096u;
-    uint32_t        max_model_slots     = 4u;
+    uint32_t        max_model_slots     = 8u;
     uint32_t        initial_frontiers   = 8u;
     uint32_t        max_frontiers       = 64u;
     uint32_t        batch_target        = 16u;
@@ -83,79 +97,110 @@ struct EngineConfig {
 
     bool            enable_organs       = true;
     bool            enable_e0           = true;
-    uint64_t        microscope_interval_ms = 0;  // 0 = OFF (zero overhead)
+    bool            observer_enabled    = true;
+    uint64_t        microscope_interval_ms = 0;
     std::string     microscope_path;
 };
 
 struct EngineMetrics {
-    uint64_t tick                  = 0;
-    uint64_t lifetime_ms           = 0;
-    uint64_t sim_ms                = 0;
-    bool     in_silence            = false;
-    bool     finite_ok             = true;
+    uint64_t tick                     = 0;
+    uint64_t lifetime_ms              = 0;
+    uint64_t sim_ms                   = 0;
+    bool     in_silence               = false;
+    bool     finite_ok                = true;
 
-    uint64_t observed_ingested     = 0;
-    uint64_t imagined_emitted      = 0;
-    uint64_t alt_emitted           = 0;
-    uint64_t parked_count          = 0;
-    uint64_t batches_executed      = 0;
-    uint64_t stale_hint_misses     = 0;
-    uint64_t nonfinite_rejects     = 0;
-    uint64_t silence_obs_ingested  = 0;
+    uint64_t observed_ingested        = 0;
+    uint64_t imagined_emitted         = 0;
+    uint64_t alt_emitted              = 0;
+    uint64_t parked_count             = 0;
+    uint64_t batches_executed         = 0;
+    uint64_t stale_hint_misses        = 0;
+    uint64_t nonfinite_rejects        = 0;
+    uint64_t silence_obs_ingested     = 0;
 
-    uint64_t commitments_admitted  = 0;
-    uint64_t evidence_matched      = 0;
-    uint64_t prospective_clean     = 0;
-    uint64_t leaked_rejected       = 0;
-    float    mean_cos_error        = 0.0f;
-    float    p0_cos_error          = 0.0f;
-    float    p1_cos_error          = 0.0f;
-    float    p2_cos_error          = 0.0f;
-    float    mean_mode_dispersion  = 0.0f;
+    uint64_t commitments_admitted     = 0;
+    uint64_t evidence_matched         = 0;
+    uint64_t prospective_clean        = 0;
+    uint64_t leaked_rejected          = 0;
+    uint64_t prospective_censored     = 0;
+    uint64_t prospective_contradictions = 0;
+    float    mean_cos_error           = 0.0f;
+    float    p0_cos_error             = 0.0f;
+    float    p1_cos_error             = 0.0f;
+    float    p2_cos_error             = 0.0f;
+    float    prospective_p0_cos_error = 0.0f;
+    float    prospective_p1_cos_error = 0.0f;
+    float    prospective_p2_cos_error = 0.0f;
+    float    mean_mode_dispersion     = 0.0f;
 
-    uint32_t p2_model_version      = 0;
-    uint32_t h1_dim                = 0;
-    uint64_t a3_bridges            = 0;
-    uint64_t d1_entries            = 0;
-    uint64_t ckpt_count            = 0;
-    uint64_t ckpt_bytes_written    = 0;
-    uint64_t law_shadow_evals      = 0;
-    uint64_t slab_demotions        = 0;
-    uint64_t slab_reclaims         = 0;
+    uint32_t p2_model_version         = 0;
+    uint32_t h1_dim                   = 0;
+    uint64_t learner_fits             = 0;
+    uint32_t active_regime_models     = 0;
+    uint64_t a3_bridges               = 0;
+    uint64_t d1_entries               = 0;
+    uint64_t ckpt_count               = 0;
+    uint64_t ckpt_bytes_written       = 0;
+    uint64_t law_shadow_evals         = 0;
+    uint64_t control_audit_seq        = 0;
+    uint64_t slab_demotions           = 0;
+    uint64_t slab_reclaims            = 0;
+    uint64_t cold_recalls             = 0;
+    uint64_t dormant_revivals         = 0;
+    uint64_t lane_drops               = 0;
+    uint64_t rdv_visits_dropped       = 0;
+    uint64_t protected_declined       = 0;
 
-    // S4 organs, initiative & expression metrics
     uint64_t organ_queries_dispatched = 0;
     uint64_t organ_waits_resumed      = 0;
     uint64_t organ_timeouts           = 0;
+    uint64_t organ_feedback_sent      = 0;
     uint64_t g_internal_triggers      = 0;
     uint64_t e0_attempts              = 0;
     uint64_t e0_withheld              = 0;
+    uint64_t e0_deliveries            = 0;
+    uint64_t e0_replies               = 0;
     uint64_t action_effects_observed  = 0;
     float    fm_pred_err              = 0.0f;
 
-    uint32_t active_frontiers      = 0;
-    uint32_t delayed_frontiers     = 0;
-    uint32_t parked_frontiers      = 0;
-    uint32_t rdv_centers           = 0;
-    uint64_t a1_entries            = 0;
-    uint64_t a1_pre_shortlist_hits = 0;
+    uint32_t active_frontiers         = 0;
+    uint32_t delayed_frontiers        = 0;
+    uint32_t parked_frontiers         = 0;
+    uint32_t waiting_frontiers        = 0;
+    uint32_t ready_breadth            = 0;
+    uint64_t useful_candidates        = 0;
+    uint64_t committed_occurrences    = 0;
+    uint32_t rdv_centers              = 0;
+    uint64_t a1_entries               = 0;
+    uint64_t a1_pre_shortlist_hits    = 0;
 
-    double   last_batch_ms         = 0.0;
-    double   last_compute_ms       = 0.0;
-    double   last_gather_ms        = 0.0;
-    double   items_per_sec         = 0.0;
-    uint64_t vram_allocated_bytes  = 0;
-    uint64_t vram_free_bytes       = 0;
-    uint64_t hot_bytes             = 0;
-    uint64_t warm_bytes            = 0;
-    uint64_t cold_bytes            = 0;
+    double   last_batch_ms            = 0.0;
+    double   last_compute_ms          = 0.0;
+    double   last_gather_ms           = 0.0;
+    double   prep_ms                  = 0.0;
+    double   device_ms                = 0.0;
+    double   idle_ms                  = 0.0;
+    double   items_per_sec            = 0.0;
+    double   window_items_per_sec     = 0.0;
+    uint64_t vram_allocated_bytes     = 0;
+    uint64_t vram_free_bytes          = 0;
+    uint64_t hot_bytes                = 0;
+    uint64_t warm_bytes               = 0;
+    uint64_t cold_bytes               = 0;
     float    mod_m[V4_M_DIM]{};
-    uint64_t mod_rev               = 0;
+    uint64_t mod_rev                  = 0;
 
     std::string backend_name;
     std::string device_name;
     std::string host_id;
     std::string law_profile_str;
+};
+
+struct PendingObsItem {
+    ObservationPacket obs;
+    ActId             published_act_id;
+    PhysHint          hint;
+    uint64_t          ctx_sig_hash = 0;
 };
 
 class ContinuumEngine {
@@ -169,8 +214,12 @@ public:
 
     void shutdown();
 
-    bool step(uint64_t lifetime_ms, std::string* err = nullptr);
+    bool step(uint64_t elapsed_ms, std::string* err = nullptr);
 
+    // Typed live steering (validates bounds, updates LawRegistry/Mod/Lane, returns ACK).
+    ControlAck apply_control_json(const std::string& json, uint64_t lifetime_ms, bool* out_stop = nullptr);
+    void pause_lane(RuntimeLane lane, bool paused);
+    void set_observer_enabled(bool enabled) { cfg_.observer_enabled = enabled; }
     void set_law_override(PredLaw pred, SelLaw sel, ContextLaw ctx, bool enable_a1, IndexMode idx);
     void set_modulation(const float m[V4_M_DIM], uint64_t lifetime_ms);
     void set_silence_window(uint64_t start_ms, uint64_t end_ms);
@@ -180,7 +229,9 @@ public:
 
     EngineMetrics metrics() const;
     std::string telemetry_json(const std::string& wall_utc) const;
+    bool has_ready_work(uint64_t elapsed_ms) const;
 
+    // Accessors for Wave C integrated assays
     SlabStore& slab_store() { return *slab_store_; }
     AssociationStore& assoc_store() { return *assoc_store_; }
     A3BridgeStore& a3_store() { return *a3_store_; }
@@ -189,33 +240,73 @@ public:
     EvidenceMatcher& matcher() { return *matcher_; }
     DevWorld& world() { return *world_; }
     ModulationController& mod_ctrl() { return *mod_ctrl_; }
+    DeficitLaneAllocator& lane_alloc() { return *lane_alloc_; }
+    LawRegistry& law_registry() { return *law_reg_; }
+    ModelBank& model_bank() { return *model_bank_; }
+    OrganHub& organ_hub() { return *organ_hub_; }
+    TrajectoryHistoryTable& traj_history() { return *traj_hist_; }
+    GroupHistoryIndex& group_history() { return *grp_hist_; }
+    SemanticMicroscope& microscope() { return *microscope_; }
     CheckpointStore& ckpt_store() { return *ckpt_store_; }
     SampleStore& sample_store() { return *sample_store_; }
     bool initialized() const { return initialized_; }
 
 private:
+    struct InFlightBatch {
+        AsyncBatchHandle                 handle;
+        PreparedWorkQueueDescriptor      desc;
+        std::vector<size_t>              frontier_indices;
+        std::vector<PreparedContextItem> items;
+        std::vector<ContextWatermarks>   wms;
+        std::vector<ContextRecipe>       recipes;
+        std::vector<uint64_t>            ctx_sigs;
+        std::vector<SlabReadLease>       leases;
+        uint32_t                         out_slab_id = V4_NO_SLOT;
+        uint32_t                         out_offset  = 0;
+        std::vector<BatchOutputItem>     outs;
+        BatchProfileStats                stats;
+        bool                             active = false;
+    };
+
+    void start_workers();
+    void stop_workers();
+    void index_worker_loop();
+    void learn_worker_loop();
+    void ckpt_worker_loop();
+
+    void register_default_laws();
     bool ensure_write_slab(uint64_t now_ms, uint32_t need_rows, uint32_t& out_slab_id, std::string* err);
     bool sync_slab_delta_to_backend(uint32_t slab_id, std::string* err);
     void ingest_world_packets(uint64_t lifetime_ms, std::string* err);
-    void maybe_run_learner(uint64_t lifetime_ms);
-    void record_observed_transition_sample(const CandidateWindow& prev,
-                                           const ObservationPacket& cur,
-                                           uint64_t lifetime_ms);
-    void emit_observed_anchor_commitment(const ObservationPacket& obs,
-                                         ActId obs_act_id,
-                                         uint64_t lifetime_ms);
+    void finalize_inflight_batch(InFlightBatch& fb, uint64_t lifetime_ms, std::string* err);
+    void seal_prospective_commitment(const ContextRecipe& recipe,
+                                     const ContextWatermarks& wm,
+                                     PredLaw pred_law,
+                                     const float pred_z[V4_DIM],
+                                     float mode_disp,
+                                     uint64_t ctx_sig,
+                                     uint64_t lifetime_ms);
+    void maybe_revive_dormant(uint64_t lifetime_ms, const ObservationPacket& obs, ActId trig_act, const PhysHint& trig_hint);
+    void process_evidence_and_learn_step(uint64_t now_ms);
+    void run_learner_fit(uint64_t now_ms);
+    void enqueue_checkpoint_async(uint64_t now_wall_ms, bool force);
+    void serialize_frontiers(std::vector<uint8_t>& out) const;
+    bool deserialize_frontiers(const uint8_t* data, size_t len);
     void apply_restored_payload(const RestoreResult& rr);
+
     void init_s4();
     void step_s4_organs_and_initiative(uint64_t lifetime_ms,
                                        const std::vector<ObservationPacket>& released_obs);
-    void maybe_write_microscope(uint64_t lifetime_ms);
+    uint64_t compute_ctx_sig(const float z[V4_DIM], OccRole role, uint8_t member_role = 0) const;
 
-    EngineConfig                   cfg_;
-    bool                           initialized_ = false;
-    std::unique_ptr<IBatchBackend> backend_;
-    GeometryProfile                geom_;
+    EngineConfig                          cfg_;
+    bool                                  initialized_ = false;
+    std::unique_ptr<IBatchBackend>        backend_;
+    GeometryProfile                       geom_;
 
     std::unique_ptr<SlabStore>            slab_store_;
+    std::unique_ptr<TrajectoryHistoryTable> traj_hist_;
+    std::unique_ptr<GroupHistoryIndex>    grp_hist_;
     std::unique_ptr<AssociationStore>     assoc_store_;
     std::unique_ptr<A3BridgeStore>        a3_store_;
     std::unique_ptr<DispositionStore>     disp_store_;
@@ -225,6 +316,7 @@ private:
     std::unique_ptr<DeficitLaneAllocator> lane_alloc_;
     std::unique_ptr<LawRegistry>          law_reg_;
     std::unique_ptr<SampleStore>          sample_store_;
+    std::unique_ptr<ModelBank>            model_bank_;
     std::unique_ptr<LearnerRidge>         learner_;
     std::unique_ptr<RepH1>                rep_h1_;
     std::unique_ptr<CheckpointStore>      ckpt_store_;
@@ -234,48 +326,67 @@ private:
     std::unique_ptr<GcLaw>                gc_law_;
     std::unique_ptr<E0Law>                e0_law_;
     std::unique_ptr<FmSelfModPredictor>   fm_pred_;
+    std::unique_ptr<SemanticMicroscope>   microscope_;
 
-    std::vector<ObservationPacket> pending_world_pkts_;  // Fix #2: real-time prefix release queue
+    // Async worker threads & bounded queues
+    std::atomic<bool>              workers_stop_{false};
+    std::thread                    index_thread_;
+    std::thread                    learn_thread_;
+    std::thread                    ckpt_thread_;
+    std::mutex                     obs_q_mu_;
+    std::deque<PendingObsItem>     obs_evidence_q_;
+    std::mutex                     ckpt_q_mu_;
+    std::condition_variable        ckpt_cv_;
+    bool                           ckpt_pending_ = false;
+    bool                           ckpt_pending_force_ = false;
+    uint64_t                       ckpt_pending_wall_ms_ = 0;
+
+    mutable std::mutex             stats_mu_;
+    mutable std::mutex             frontiers_mu_;
+    mutable std::mutex             backend_upload_mu_;
+
+    std::vector<ObservationPacket> pending_world_pkts_;
     std::vector<FrontierDesc>      frontiers_;
-    std::vector<CandidateWindow>   retained_windows_;
     std::vector<uint32_t>          slab_synced_len_;
     std::unordered_set<uint64_t>   applied_credits_;
     std::vector<uint64_t>          wait_winners_;
     std::vector<uint64_t>          abandoned_waits_;
-    ModelWeightsPacket             active_model_;
-    bool                           model_uploaded_       = false;
-    uint32_t                       active_model_slot_    = 0;
-    uint32_t                       active_model_h_ver_   = 0;
-    float                          incumbent_val_cos_err_ = 2.0f;
-    float                          incumbent_p0_val_err_  = 2.0f;
-    uint64_t                       last_s4_ms_           = 0;
-    uint64_t                       last_action_ms_       = 0;
-    uint64_t                       last_microscope_ms_   = 0;
+    std::vector<uint8_t>           pending_model_upload_;
+    InFlightBatch                  inflight_;
+    std::mutex                     model_upload_mu_;
+    std::deque<std::shared_ptr<const ModelPackage>> model_upload_q_;
+
+    ProfileId                      prof_p0_, prof_p1_, prof_p2a_, prof_p2b_;
+    uint32_t                       active_write_slab_   = V4_NO_SLOT;
+    uint32_t                       output_slab_id_      = V4_NO_SLOT;
+    uint64_t                       next_batch_id_       = 1ULL;
+    uint64_t                       last_world_sim_ms_   = 0;
+    uint64_t                       last_rel_seq_        = 0;
+    uint64_t                       last_ckpt_ms_        = 0;
+    uint64_t                       last_learn_count_    = 0;
+    uint64_t                       lifetime_offset_ms_  = 0;
+    size_t                         sched_cursor_        = 0;
+    uint64_t                       last_s4_ms_          = 0;
+    uint64_t                       last_action_ms_      = 0;
     float                          prev_m_for_fm_[V4_M_DIM]{};
-    double                         fm_err_sum_           = 0.0;
-    uint64_t                       fm_err_cnt_           = 0;
+    double                         fm_err_sum_          = 0.0;
+    uint64_t                       fm_err_cnt_          = 0;
 
-    uint32_t                     active_write_slab_  = V4_NO_SLOT;
-    uint32_t                     output_slab_id_     = V4_NO_SLOT;
-    uint64_t                     next_batch_id_      = 1ULL;
-    uint64_t                     last_world_sim_ms_  = 0;
-    uint64_t                     last_rel_seq_       = 0;
-    uint64_t                     last_ckpt_ms_       = 0;
-    uint64_t                     last_learn_count_   = 0;
-    uint64_t                     lifetime_offset_ms_ = 0;
+    uint64_t                       cos_err_count_       = 0;
+    double                         cos_err_sum_         = 0.0;
+    uint64_t                       p0_err_cnt_          = 0;
+    double                         p0_err_sum_          = 0.0;
+    uint64_t                       p1_err_cnt_          = 0;
+    double                         p1_err_sum_          = 0.0;
+    uint64_t                       p2_err_cnt_          = 0;
+    double                         p2_err_sum_          = 0.0;
+    uint64_t                       disp_count_          = 0;
+    double                         disp_sum_            = 0.0;
+    uint64_t                       win_start_ms_        = 0;
+    uint64_t                       win_items_           = 0;
+    float                          last_matched_err_    = -1.0f;
 
-    uint64_t                     cos_err_count_      = 0;
-    double                       cos_err_sum_        = 0.0;
-    uint64_t                     p0_err_cnt_         = 0;
-    double                       p0_err_sum_         = 0.0;
-    uint64_t                     p1_err_cnt_         = 0;
-    double                       p1_err_sum_         = 0.0;
-    uint64_t                     p2_err_cnt_         = 0;
-    double                       p2_err_sum_         = 0.0;
-    uint64_t                     disp_count_         = 0;
-    double                       disp_sum_           = 0.0;
-
-    EngineMetrics                metrics_;
+    EngineMetrics                  metrics_;
 };
 
 }  // namespace v4

@@ -77,6 +77,17 @@ struct ExtraParentEntry {
     uint8_t count = 0;
 };
 
+struct SlabHeader {
+    uint32_t      slab_id                = V4_NO_SLOT;
+    uint64_t      gen                    = 1ULL;
+    SlabLifecycle lifecycle              = SlabLifecycle::RECLAIMED;
+    uint32_t      valid_len              = 0;
+    uint32_t      active_leases          = 0;
+    uint64_t      max_public_release_seq = 0;
+    uint64_t      created_ms             = 0;
+    uint64_t      retired_ms             = 0;
+};
+
 struct SlabRecord {
     uint32_t      slab_id   = V4_NO_SLOT;
     uint64_t      gen       = 1ULL;
@@ -131,8 +142,9 @@ struct SlabStoreStats {
     uint64_t warm_evictions      = 0;
     uint64_t cold_evictions      = 0;
     uint64_t rare_retained_count = 0;
-    uint64_t lease_refusals      = 0;
-    uint64_t reclaim_deferred    = 0;
+    uint64_t lease_refusals               = 0;
+    uint64_t reclaim_deferred             = 0;
+    uint64_t protected_admission_declined = 0;
 };
 
 struct LogicalIdHash {
@@ -182,6 +194,13 @@ public:
                                      OccurrenceMeta* out_meta = nullptr) const;
 
     bool lookup_hint(ActId act_id, PhysHint& out_hint) const;
+    bool get_slab_header(uint32_t slab_id, SlabHeader& out) const;
+    bool reserve_output_span(uint32_t slab_id, uint32_t count, uint32_t& out_offset);
+    bool commit_reserved_rows(uint32_t slab_id,
+                              uint32_t row_offset,
+                              uint32_t count,
+                              const OccurrenceMeta* metas,
+                              const uint16_t* z_fp16);
     const SlabRecord* get_slab(uint32_t slab_id) const;
     uint32_t n_slabs() const { return cfg_.n_slabs; }
     uint32_t rows_per_slab() const { return cfg_.rows_per_slab; }
@@ -189,8 +208,15 @@ public:
     // Warm / Cold tiers with C4 exact endpoint ColdWindowSummary + R0/R1 eviction
     bool store_warm_window(const WarmWindowEntry& entry, const GeometryProfile* geom = nullptr);
     bool get_cold_summary(WindowId id, ColdWindowSummary& out) const;
+    void query_cold_catalog(const float query_z[V4_DIM],
+                            uint64_t now_ms,
+                            uint32_t max_k,
+                            std::vector<ColdWindowSummary>& out) const;
     size_t warm_count() const;
     size_t cold_count() const;
+
+    void serialize_state(std::vector<uint8_t>& out) const;
+    bool deserialize_state(const uint8_t* data, size_t len);
 
     // Allocator access (fresh epoch on fork/restore)
     LogicalIdAllocator& id_alloc() { return id_alloc_; }
@@ -222,6 +248,7 @@ private:
     uint64_t total_occurrences_ = 0ULL;
     uint64_t lease_refusals_ = 0ULL;
     uint64_t reclaim_deferred_ = 0ULL;
+    uint64_t protected_declined_ = 0ULL;
     uint64_t warm_bytes_ = 0ULL;
     uint64_t cold_bytes_ = 0ULL;
     uint64_t warm_evictions_ = 0ULL;

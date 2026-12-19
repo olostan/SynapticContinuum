@@ -306,6 +306,61 @@ bool SlabStore::lookup_hint(ActId act_id, PhysHint& out_hint) const {
     return true;
 }
 
+bool SlabStore::get_slab_header(uint32_t slab_id, SlabHeader& out) const {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (slab_id >= cfg_.n_slabs) return false;
+    const SlabRecord& s = slabs_[slab_id];
+    out.slab_id = s.slab_id;
+    out.gen = s.gen;
+    out.lifecycle = s.lifecycle;
+    out.valid_len = s.valid_len;
+    out.active_leases = s.active_leases;
+    out.max_public_release_seq = s.max_public_release_seq;
+    out.created_ms = s.created_ms;
+    out.retired_ms = s.retired_ms;
+    return true;
+}
+
+bool SlabStore::reserve_output_span(uint32_t slab_id, uint32_t count, uint32_t& out_offset) {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (slab_id >= cfg_.n_slabs) return false;
+    SlabRecord& s = slabs_[slab_id];
+    if (s.lifecycle != SlabLifecycle::WRITING && s.lifecycle != SlabLifecycle::PUBLISHED) return false;
+    if (s.valid_len + count > cfg_.rows_per_slab) return false;
+    out_offset = s.valid_len;
+    s.valid_len += count;
+    return true;
+}
+
+bool SlabStore::commit_reserved_rows(uint32_t slab_id,
+                                     uint32_t row_offset,
+                                     uint32_t count,
+                                     const OccurrenceMeta* metas,
+                                     const uint16_t* z_fp16) {
+    if (count == 0) return true;
+    if (!metas || !z_fp16) return false;
+    std::lock_guard<std::mutex> lk(mu_);
+    if (slab_id >= cfg_.n_slabs) return false;
+    SlabRecord& s = slabs_[slab_id];
+    if (row_offset > cfg_.rows_per_slab || count > cfg_.rows_per_slab - row_offset) return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t r = row_offset + i;
+        s.act_ids[r] = metas[i].act_id;
+        s.meta[r] = metas[i];
+        std::memcpy(s.z_fp16.data() + static_cast<size_t>(r) * V4_DIM,
+                    z_fp16 + static_cast<size_t>(i) * V4_DIM,
+                    V4_DIM * sizeof(uint16_t));
+        if (metas[i].max_public_release_seq > s.max_public_release_seq) {
+            s.max_public_release_seq = metas[i].max_public_release_seq;
+        }
+        if (metas[i].act_id.valid()) {
+            act_index_[metas[i].act_id.id] = PhysHint{slab_id, r, s.gen, PHYS_HINT_VALID | PHYS_HINT_READONLY, 0};
+            total_occurrences_ += 1ULL;
+        }
+    }
+    return true;
+}
+
 const SlabRecord* SlabStore::get_slab(uint32_t slab_id) const {
     if (slab_id >= cfg_.n_slabs) return nullptr;
     return &slabs_[slab_id];
@@ -367,7 +422,7 @@ bool SlabStore::convert_warm_to_cold_locked(const WarmWindowEntry& w, const Geom
 }
 
 size_t SlabStore::pick_warm_victim_locked() const {
-    if (warm_entries_.empty()) return 0;
+    if (warm_entries_.empty()) return SIZE_MAX;
     if (cfg_.retention_policy == RetentionPolicy::R0_RING) {
         return 0;  // FIFO ring eviction
     }
@@ -379,6 +434,7 @@ size_t SlabStore::pick_warm_victim_locked() const {
         ++opt_cnt;
         if (w.rclass == RetentionClass::RARE_CONTRADICTORY) ++rare_cnt;
     }
+    if (opt_cnt == 0) return SIZE_MAX;  // ALL entries PROTECTED — never overwrite index 0!
     const size_t rare_floor = static_cast<size_t>(
         std::ceil(static_cast<float>(opt_cnt) * cfg_.r1_rare_share));
     const bool protect_rare = (rare_cnt <= rare_floor);
@@ -391,11 +447,11 @@ size_t SlabStore::pick_warm_victim_locked() const {
     for (size_t i = 0; i < warm_entries_.size(); ++i) {
         if (warm_entries_[i].rclass != RetentionClass::PROTECTED) return i;
     }
-    return 0;
+    return SIZE_MAX;
 }
 
 size_t SlabStore::pick_cold_victim_locked() const {
-    if (cold_summaries_.empty()) return 0;
+    if (cold_summaries_.empty()) return SIZE_MAX;
     if (cfg_.retention_policy == RetentionPolicy::R0_RING) return 0;
     size_t rare_cnt = 0;
     size_t opt_cnt = 0;
@@ -404,6 +460,7 @@ size_t SlabStore::pick_cold_victim_locked() const {
         ++opt_cnt;
         if (rc == RetentionClass::RARE_CONTRADICTORY) ++rare_cnt;
     }
+    if (opt_cnt == 0) return SIZE_MAX;  // ALL entries PROTECTED — never overwrite index 0!
     const size_t rare_floor = static_cast<size_t>(
         std::ceil(static_cast<float>(opt_cnt) * cfg_.r1_rare_share));
     const bool protect_rare = (rare_cnt <= rare_floor);
@@ -412,12 +469,19 @@ size_t SlabStore::pick_cold_victim_locked() const {
         if (protect_rare && cold_classes_[i] == RetentionClass::RARE_CONTRADICTORY) continue;
         return i;
     }
-    return 0;
+    for (size_t i = 0; i < cold_classes_.size(); ++i) {
+        if (cold_classes_[i] != RetentionClass::PROTECTED) return i;
+    }
+    return SIZE_MAX;
 }
 
 void SlabStore::enforce_warm_budget_locked(const GeometryProfile* geom) {
     while (warm_bytes_ > cfg_.max_warm_bytes && !warm_entries_.empty()) {
         size_t vidx = pick_warm_victim_locked();
+        if (vidx == SIZE_MAX) {
+            protected_declined_ += 1ULL;
+            break;
+        }
         WarmWindowEntry victim = std::move(warm_entries_[vidx]);
         warm_bytes_ -= std::min<uint64_t>(warm_bytes_, victim.byte_size);
         warm_entries_.erase(warm_entries_.begin() + static_cast<ptrdiff_t>(vidx));
@@ -429,13 +493,16 @@ void SlabStore::enforce_warm_budget_locked(const GeometryProfile* geom) {
 void SlabStore::enforce_cold_budget_locked() {
     while (cold_bytes_ > cfg_.max_cold_bytes && !cold_summaries_.empty()) {
         size_t vidx = pick_cold_victim_locked();
+        if (vidx == SIZE_MAX) {
+            protected_declined_ += 1ULL;
+            break;
+        }
         LogicalId vid = cold_summaries_[vidx].window_id.id;
         cold_index_.erase(vid);
         cold_summaries_.erase(cold_summaries_.begin() + static_cast<ptrdiff_t>(vidx));
         cold_classes_.erase(cold_classes_.begin() + static_cast<ptrdiff_t>(vidx));
         cold_bytes_ -= std::min<uint64_t>(cold_bytes_, sizeof(ColdWindowSummary));
         cold_evictions_ += 1ULL;
-        // Rebuild affected indices cleanly (cold evictions are rare, off hot path)
         for (size_t i = vidx; i < cold_summaries_.size(); ++i) {
             cold_index_[cold_summaries_[i].window_id.id] = i;
         }
@@ -447,6 +514,80 @@ bool SlabStore::get_cold_summary(WindowId id, ColdWindowSummary& out) const {
     auto it = cold_index_.find(id.id);
     if (it == cold_index_.end()) return false;
     out = cold_summaries_[it->second];
+    return true;
+}
+
+void SlabStore::query_cold_catalog(const float query_z[V4_DIM],
+                                   uint64_t /*now_ms*/,
+                                   uint32_t max_k,
+                                   std::vector<ColdWindowSummary>& out) const {
+    out.clear();
+    if (!query_z || max_k == 0) return;
+    std::lock_guard<std::mutex> lk(mu_);
+    if (cold_summaries_.empty()) return;
+    struct Scored { size_t idx; float sim; };
+    std::vector<Scored> ranked;
+    ranked.reserve(cold_summaries_.size());
+    for (size_t i = 0; i < cold_summaries_.size(); ++i) {
+        const ColdWindowSummary& cs = cold_summaries_[i];
+        if (!cs.endpoints_exact) continue;
+        float dot = 0.0f;
+        for (uint32_t d = 0; d < V4_DIM; ++d) {
+            dot += query_z[d] * v4_f16_to_f32(cs.z_end_fp16[d]);
+        }
+        ranked.push_back(Scored{i, dot});
+    }
+    const size_t k = std::min<size_t>(max_k, ranked.size());
+    std::partial_sort(ranked.begin(), ranked.begin() + static_cast<ptrdiff_t>(k), ranked.end(),
+                      [](const Scored& a, const Scored& b) { return a.sim > b.sim; });
+    out.reserve(k);
+    for (size_t i = 0; i < k; ++i) out.push_back(cold_summaries_[ranked[i].idx]);
+}
+
+void SlabStore::serialize_state(std::vector<uint8_t>& out) const {
+    std::lock_guard<std::mutex> lk(mu_);
+    auto put = [&](const void* p, size_t n) {
+        const uint8_t* b = static_cast<const uint8_t*>(p);
+        out.insert(out.end(), b, b + n);
+    };
+    const uint32_t magic = 0x56345353u;  // "V4SS"
+    put(&magic, sizeof(magic));
+    const uint32_t nc = static_cast<uint32_t>(cold_summaries_.size());
+    put(&nc, sizeof(nc));
+    for (size_t i = 0; i < cold_summaries_.size(); ++i) {
+        put(&cold_summaries_[i], sizeof(ColdWindowSummary));
+        uint8_t rc = static_cast<uint8_t>(cold_classes_[i]);
+        put(&rc, sizeof(rc));
+    }
+}
+
+bool SlabStore::deserialize_state(const uint8_t* data, size_t len) {
+    if (!data || len < 8) return false;
+    size_t off = 0;
+    auto get = [&](void* dst, size_t n) -> bool {
+        if (off + n > len) return false;
+        std::memcpy(dst, data + off, n);
+        off += n;
+        return true;
+    };
+    uint32_t magic = 0, nc = 0;
+    if (!get(&magic, sizeof(magic)) || magic != 0x56345353u) return false;
+    if (!get(&nc, sizeof(nc)) || nc > 16384u) return false;
+    std::vector<ColdWindowSummary> ctmp(nc);
+    std::vector<RetentionClass> rtmp(nc);
+    for (uint32_t i = 0; i < nc; ++i) {
+        uint8_t rc = 0;
+        if (!get(&ctmp[i], sizeof(ColdWindowSummary)) || !get(&rc, sizeof(rc))) return false;
+        rtmp[i] = static_cast<RetentionClass>(rc);
+    }
+    std::lock_guard<std::mutex> lk(mu_);
+    cold_summaries_ = std::move(ctmp);
+    cold_classes_ = std::move(rtmp);
+    cold_index_.clear();
+    for (size_t i = 0; i < cold_summaries_.size(); ++i) {
+        cold_index_[cold_summaries_[i].window_id.id] = i;
+    }
+    cold_bytes_ = static_cast<uint64_t>(cold_summaries_.size()) * sizeof(ColdWindowSummary);
     return true;
 }
 
@@ -486,6 +627,7 @@ SlabStoreStats SlabStore::stats() const {
     st.cold_evictions = cold_evictions_;
     st.lease_refusals = lease_refusals_;
     st.reclaim_deferred = reclaim_deferred_;
+    st.protected_admission_declined = protected_declined_;
     return st;
 }
 

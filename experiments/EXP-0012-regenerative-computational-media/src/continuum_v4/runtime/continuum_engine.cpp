@@ -1,6 +1,6 @@
-// SynapticContinuum V4 — Integrated S1/S2/S3 living-loop engine core.
-// Applies G1 fixes (#1 observed-anchor commitments + same-group P1 gating,
-// #2 incremental delta slab sync, #3 EG2 birth_cos_dist=0.08, #4 alt branch publishing).
+// SynapticContinuum V4 — Unified Wave B2 live developmental engine core.
+// Zero developed state on fresh init; independent async worker lanes (Index, Evidence/Learn,
+// OrganHub, Checkpoint); fair due-time scheduling; submit_batch_async/poll_batch_async.
 
 #include "continuum_engine.hpp"
 
@@ -10,19 +10,16 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <unordered_map>
 
 namespace v4 {
 
 namespace {
 
-constexpr size_t kMaxRetainedWindows = 256u;
-
 const char* pred_name(PredLaw p) {
     switch (p) {
-        case PredLaw::P0:  return "P0";
-        case PredLaw::P1:  return "P1";
-        case PredLaw::P2A: return "P2a";
-        case PredLaw::P2B: return "P2b";
+        case PredLaw::P0: return "P0"; case PredLaw::P1: return "P1";
+        case PredLaw::P2A: return "P2a"; case PredLaw::P2B: return "P2b";
     }
     return "P?";
 }
@@ -40,38 +37,30 @@ const char* ctx_name(ContextLaw c) {
 
 const char* idx_name(IndexMode m) {
     switch (m) {
-        case IndexMode::ON:  return "on";
-        case IndexMode::LAG: return "lag";
-        case IndexMode::OFF: return "off";
+        case IndexMode::ON: return "on"; case IndexMode::LAG: return "lag"; case IndexMode::OFF: return "off";
     }
     return "off";
 }
 
 const char* rep_name(HBasisMode h) {
     switch (h) {
-        case HBasisMode::H0_ABSENT:          return "H0";
-        case HBasisMode::H1A_VARIANCE:       return "H1a";
+        case HBasisMode::H0_ABSENT: return "H0";
+        case HBasisMode::H1A_VARIANCE: return "H1a";
         case HBasisMode::H1B_MIXED_CONTRAST: return "H1b";
     }
     return "H0";
 }
 
 std::string build_profile_str(const EngineConfig& cfg) {
-    std::string s;
-    s += pred_name(cfg.pred_law); s += "_";
-    s += sel_name(cfg.sel_law);   s += "_";
-    s += ctx_name(cfg.context_law); s += "_";
-    s += cfg.enable_a3 ? "A3" : (cfg.enable_a1 ? "A1" : "A0");
-    s += "_"; s += rep_name(cfg.rep_mode);
-    s += cfg.enable_d1 ? "_D1" : "_D0";
-    s += "_idx-"; s += idx_name(cfg.index_mode);
+    std::string s = std::string(pred_name(cfg.pred_law)) + "_" + sel_name(cfg.sel_law) + "_" +
+                    ctx_name(cfg.context_law) + "_" + (cfg.enable_a3 ? "A3" : (cfg.enable_a1 ? "A1" : "A0")) +
+                    "_" + rep_name(cfg.rep_mode) + (cfg.enable_d1 ? "_D1" : "_D0") + "_idx-" + idx_name(cfg.index_mode);
     return s;
 }
 
 uint64_t wall_ms_now() {
     auto now = std::chrono::system_clock::now().time_since_epoch();
-    return static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
 }
 
 }  // namespace
@@ -79,14 +68,32 @@ uint64_t wall_ms_now() {
 ContinuumEngine::ContinuumEngine() = default;
 ContinuumEngine::~ContinuumEngine() { shutdown(); }
 
+void ContinuumEngine::register_default_laws() {
+    auto make = [&](uint64_t seq, const char* nm, uint32_t impl, float prob) -> ProfileId {
+        LawProfileDesc d{};
+        d.profile_id = ProfileId{1ULL, seq};
+        d.family = LawFamily::PREDICTION;
+        d.impl_id = impl;
+        d.version = 1u;
+        d.routing_prob = prob;
+        d.geom_key = geom_.key;
+        std::strncpy(d.name, nm, sizeof(d.name) - 1);
+        std::string err;
+        law_reg_->register_law(d, &err);
+        return d.profile_id;
+    };
+    prof_p0_  = make(1, "P0",  0, cfg_.pred_law == PredLaw::P0  ? 1.0f : 0.0f);
+    prof_p1_  = make(2, "P1",  1, cfg_.pred_law == PredLaw::P1  ? 1.0f : 0.0f);
+    prof_p2a_ = make(3, "P2a", 2, cfg_.pred_law == PredLaw::P2A ? 1.0f : 0.0f);
+    prof_p2b_ = make(4, "P2b", 3, cfg_.pred_law == PredLaw::P2B ? 1.0f : 0.0f);
+    law_reg_->set_fallback(LawFamily::PREDICTION, prof_p1_);
+}
+
 bool ContinuumEngine::init(const EngineConfig& cfg,
                            std::unique_ptr<IBatchBackend> backend,
                            std::string* err) {
     shutdown();
-    if (!backend) {
-        if (err) *err = "continuum_engine: null backend";
-        return false;
-    }
+    if (!backend) { if (err) *err = "continuum_engine: null backend"; return false; }
     cfg_ = cfg;
     backend_ = std::move(backend);
 
@@ -111,6 +118,9 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     scfg.retention_policy = cfg_.retention_policy;
     slab_store_ = std::make_unique<SlabStore>(scfg);
     slab_synced_len_.assign(cfg_.n_slabs, 0u);
+
+    traj_hist_ = std::make_unique<TrajectoryHistoryTable>();
+    grp_hist_ = std::make_unique<GroupHistoryIndex>();
 
     AssociationConfig acfg;
     acfg.enable_a1 = cfg_.enable_a1;
@@ -138,7 +148,9 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     lane_alloc_->configure_default_lanes();
 
     law_reg_ = std::make_unique<LawRegistry>();
+    register_default_laws();
     sample_store_ = std::make_unique<SampleStore>();
+    model_bank_ = std::make_unique<ModelBank>(cfg_.max_model_slots);
     learner_ = std::make_unique<LearnerRidge>();
     rep_h1_ = std::make_unique<RepH1>();
     rep_h1_->reset_h0();
@@ -151,26 +163,17 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     if (!cfg_.fixture_path.empty()) {
         if (!world_->load_fixture(cfg_.fixture_path, geom_, err)) return false;
     } else {
-        const char* cands[] = {
-            "/mnt/work/v4_scratch/fixtures/v4_world_eg2.bin",
-            "/mnt/work/v4_scratch/fixtures/eg2_fixture.bin",
-            nullptr
-        };
+        const char* cands[] = {"/mnt/work/v4_scratch/fixtures/v4_world_eg2.bin", "/mnt/work/v4_scratch/fixtures/eg2_fixture.bin", nullptr};
         bool loaded = false;
-        for (int i = 0; cands[i] != nullptr; ++i) {
-            if (world_->load_fixture(cands[i], geom_, nullptr)) { loaded = true; break; }
-        }
-        if (!loaded) {
-            if (err) *err = "continuum_engine: no fixture found (pass --fixture)";
-            return false;
-        }
+        for (int i = 0; cands[i]; ++i) if (world_->load_fixture(cands[i], geom_, nullptr)) { loaded = true; break; }
+        if (!loaded) { if (err) *err = "continuum_engine: no fixture found (pass --fixture)"; return false; }
     }
     world_->reset(cfg_.seed, 1ULL, cfg_.silence_start_ms, cfg_.silence_end_ms);
     matcher_ = std::make_unique<EvidenceMatcher>(cfg_.initial_ns_epoch + 1000ULL);
 
-    active_model_.zero_init();
-    model_uploaded_ = false;
-    lifetime_offset_ms_ = 0;
+    microscope_ = std::make_unique<SemanticMicroscope>();
+    microscope_->configure(cfg_.microscope_path, cfg_.microscope_interval_ms,
+                           cfg_.fixture_path, cfg_.manifest_path, geom_);
 
     DeviceMetrics dm = backend_->query_device_metrics();
     metrics_ = EngineMetrics{};
@@ -180,25 +183,21 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     metrics_.vram_allocated_bytes = dm.vram_allocated_bytes;
     metrics_.vram_free_bytes = dm.vram_free_bytes;
     metrics_.law_profile_str = build_profile_str(cfg_);
+    lifetime_offset_ms_ = 0;
 
-    // Optional restore or fork from saved checkpoint root
+    init_s4();
+
+    // Optional restore or fork from saved checkpoint root (schema v2 full-fidelity)
     if (!cfg_.fork_from_dir.empty() && !cfg_.ckpt_out_dir.empty()) {
-        auto rr = ckpt_store_->fork_from(cfg_.fork_from_dir, cfg_.ckpt_out_dir,
-                                         cfg_.lineage_id, wall_ms_now());
-        if (!rr.ok) {
-            if (err) *err = "fork failed: " + rr.error;
-            return false;
-        }
+        auto rr = ckpt_store_->fork_from(cfg_.fork_from_dir, cfg_.ckpt_out_dir, cfg_.lineage_id, wall_ms_now());
+        if (!rr.ok) { if (err) *err = "fork failed: " + rr.error; return false; }
         apply_restored_payload(rr);
     } else if (!cfg_.ckpt_in_dir.empty()) {
         CheckpointConfig icfg = ckcfg;
         icfg.dir = cfg_.ckpt_in_dir;
         CheckpointStore instore(icfg);
         auto rr = instore.restore(wall_ms_now());
-        if (!rr.ok) {
-            if (err) *err = "restore failed: " + rr.error;
-            return false;
-        }
+        if (!rr.ok) { if (err) *err = "restore failed: " + rr.error; return false; }
         apply_restored_payload(rr);
     }
 
@@ -211,79 +210,69 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     slab_store_->publish_slab(active_write_slab_, 0);
     slab_store_->publish_slab(output_slab_id_, 0);
 
-    // Seed initial real G0 episodes (same-group linked for P1!)
-    {
-        std::vector<ObservationPacket> pkts;
-        world_->inject_episode(EpisodeKind::MOTION_ROLL_DROP, 0, 0, pkts, cfg_.world_step_ms, false);
-        world_->inject_episode(EpisodeKind::SUPPORT_LOSS, 0, 0, pkts, cfg_.world_step_ms, false);
-        world_->inject_episode(EpisodeKind::FRAGILE_VS_SOFT, 0, 0, pkts, cfg_.world_step_ms, true);
-        for (const auto& p : pkts) {
-            OccurrenceMeta om{};
-            if (!slab_store_->id_alloc().alloc_typed(om.act_id)) continue;
-            om.geom_key = p.geom_key;
-            om.group_id = p.group_id;
-            om.role = p.role;
-            om.time_domain = p.time_domain;
-            om.source_time_ms = p.source_time_ms;
-            om.receipt_lifetime_ms = p.receipt_lifetime_ms;
-            om.public_release_seq = p.public_release_seq;
-            om.max_public_release_seq = p.public_release_seq;
-            PhysHint h{};
-            if (!slab_store_->append_occurrence(active_write_slab_, om, p.z_256, h, err)) continue;
-
-            // Fix #1: require SAME group_id before linking (z_i, y_i) P1 transition pair!
-            for (auto it = retained_windows_.rbegin(); it != retained_windows_.rend(); ++it) {
-                if (!it->has_next && it->role == OccRole::OBSERVED_REPORT &&
-                    it->group_id == p.group_id) {
-                    it->next_act_id = om.act_id;
-                    it->next_hint = h;
-                    std::memcpy(it->z_next, p.z_256, sizeof(it->z_next));
-                    it->dt_ms = static_cast<float>(cfg_.world_step_ms);
-                    it->has_next = 1u;
-                    break;
-                }
-            }
-            CandidateWindow cw{};
-            slab_store_->id_alloc().alloc_typed(cw.window_id);
-            cw.group_id = p.group_id;
-            cw.anchor_act_id = om.act_id;
-            cw.anchor_hint = h;
-            std::memcpy(cw.z_anchor, p.z_256, sizeof(cw.z_anchor));
-            cw.role = p.role;
-            cw.route = DiscoveryRoute::OWN;
-            cw.public_release_seq = p.public_release_seq;
-            retained_windows_.push_back(cw);
-            if (rdv_index_->enabled()) {
-                rdv_index_->observe_visit({cw.window_id, om.act_id, h, p.role, 0, p.public_release_seq}, p.z_256);
-            }
-            if (assoc_store_->config().enable_a1) {
-                A1PrimeKey pk{cw.window_id, p.role, {0, 0, 0}, 1u};
-                assoc_store_->pulse_a1(pk, om.act_id, h, 0, om.act_id.id, p.public_release_seq);
-            }
-            metrics_.observed_ingested += 1ULL;
-            last_rel_seq_ = std::max(last_rel_seq_, p.public_release_seq);
-        }
-        sync_slab_delta_to_backend(active_write_slab_, err);
-    }
-
-    frontiers_.clear();
-    for (uint32_t i = 0; i < cfg_.initial_frontiers && !retained_windows_.empty(); ++i) {
-        const CandidateWindow& cw = retained_windows_[i % retained_windows_.size()];
-        FrontierDesc fd;
-        slab_store_->id_alloc().alloc_typed(fd.traj_id);
-        fd.head_act_id = cw.anchor_act_id;
-        fd.head_hint = cw.anchor_hint;
-        fd.due_lifetime_ms = lifetime_offset_ms_;
-        fd.status = FrontierStatus::READY;
-        fd.last_role = OccRole::OBSERVED_REPORT;
-        frontiers_.push_back(fd);
-    }
-    init_s4();
+    // Genuine zero developed state on fresh init: 0 occurrences, 0 frontiers, 0 RDV centers!
+    // Only real sensory releases from DevWorld create initial trajectories.
+    start_workers();
     initialized_ = true;
     return true;
 }
 
+void ContinuumEngine::start_workers() {
+    workers_stop_.store(false);
+    index_thread_ = std::thread(&ContinuumEngine::index_worker_loop, this);
+    learn_thread_ = std::thread(&ContinuumEngine::learn_worker_loop, this);
+    ckpt_thread_ = std::thread(&ContinuumEngine::ckpt_worker_loop, this);
+}
+
+void ContinuumEngine::stop_workers() {
+    workers_stop_.store(true);
+    ckpt_cv_.notify_all();
+    if (index_thread_.joinable()) index_thread_.join();
+    if (learn_thread_.joinable()) learn_thread_.join();
+    if (ckpt_thread_.joinable()) ckpt_thread_.join();
+}
+
+void ContinuumEngine::index_worker_loop() {
+    while (!workers_stop_.load()) {
+        size_t n = rdv_index_ ? rdv_index_->process_visit_batch(64u) : 0;
+        if (n == 0) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
+void ContinuumEngine::learn_worker_loop() {
+    while (!workers_stop_.load()) {
+        const uint64_t now_ms = metrics().lifetime_ms;
+        process_evidence_and_learn_step(now_ms);
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+}
+
+void ContinuumEngine::ckpt_worker_loop() {
+    while (true) {
+        uint64_t wms = 0;
+        bool force = false;
+        {
+            std::unique_lock<std::mutex> lk(ckpt_q_mu_);
+            ckpt_cv_.wait(lk, [&]() { return ckpt_pending_ || workers_stop_.load(); });
+            if (!ckpt_pending_ && workers_stop_.load()) break;
+            wms = ckpt_pending_wall_ms_;
+            force = ckpt_pending_force_;
+            ckpt_pending_ = false;
+            ckpt_pending_force_ = false;
+        }
+        std::string err;
+        (void)save_checkpoint(wms, force, &err);
+    }
+}
+
 void ContinuumEngine::shutdown() {
+    if (inflight_.active && backend_) {
+        backend_->wait_batch_async(inflight_.handle, inflight_.outs.data(), &inflight_.stats, nullptr);
+        slab_store_->release_batch_leases(inflight_.leases);
+        inflight_.active = false;
+    }
+    stop_workers();
+    if (organ_hub_) organ_hub_->stop_worker();
     if (backend_) {
         backend_->shutdown();
         backend_.reset();
@@ -291,17 +280,14 @@ void ContinuumEngine::shutdown() {
     initialized_ = false;
 }
 
-bool ContinuumEngine::ensure_write_slab(uint64_t now_ms,
-                                        uint32_t need_rows,
-                                        uint32_t& out_slab_id,
-                                        std::string* err) {
-    const SlabRecord* sr = slab_store_->get_slab(out_slab_id);
-    if (sr && (sr->valid_len + need_rows <= cfg_.rows_per_slab)) return true;
+bool ContinuumEngine::ensure_write_slab(uint64_t now_ms, uint32_t need_rows, uint32_t& out_slab_id, std::string* err) {
+    SlabHeader sh;
+    if (slab_store_->get_slab_header(out_slab_id, sh) && sh.valid_len + need_rows <= cfg_.rows_per_slab) return true;
 
     uint32_t fresh = slab_store_->allocate_writing_slab(now_ms);
     if (fresh == V4_NO_SLOT) {
         uint32_t rec = slab_store_->reclaim_retired_eligible();
-        metrics_.slab_reclaims += rec;
+        if (rec > 0) { std::lock_guard<std::mutex> lk(stats_mu_); metrics_.slab_reclaims += rec; }
         fresh = slab_store_->allocate_writing_slab(now_ms);
     }
     if (fresh == V4_NO_SLOT) {
@@ -309,138 +295,168 @@ bool ContinuumEngine::ensure_write_slab(uint64_t now_ms,
         uint64_t oldest_ms = UINT64_MAX;
         for (uint32_t sid = 0; sid < cfg_.n_slabs; ++sid) {
             if (sid == active_write_slab_ || sid == out_slab_id) continue;
-            const SlabRecord* cand = slab_store_->get_slab(sid);
-            if (!cand || cand->lifecycle != SlabLifecycle::PUBLISHED || cand->active_leases > 0) continue;
+            SlabHeader cand;
+            if (!slab_store_->get_slab_header(sid, cand) || cand.lifecycle != SlabLifecycle::PUBLISHED || cand.active_leases > 0) continue;
             bool pinned = false;
-            for (const auto& fd : frontiers_) {
-                if (fd.head_hint.has_hint() && fd.head_hint.slab_id == sid) { pinned = true; break; }
+            {
+                std::lock_guard<std::mutex> flk(frontiers_mu_);
+                for (const auto& fd : frontiers_) {
+                    if (fd.head_hint.has_hint() && fd.head_hint.slab_id == sid) { pinned = true; break; }
+                }
             }
-            if (!pinned && cand->created_ms <= oldest_ms) { oldest_ms = cand->created_ms; victim = sid; }
+            if (!pinned && cand.created_ms <= oldest_ms) { oldest_ms = cand.created_ms; victim = sid; }
         }
         if (victim != V4_NO_SLOT) {
+            // Faithful per-trajectory slab demotion (R03)
             const SlabRecord* vsr = slab_store_->get_slab(victim);
             if (vsr && vsr->valid_len > 0) {
-                WarmWindowEntry w{};
-                slab_store_->id_alloc().alloc_typed(w.window_id);
-                w.start_act_id = vsr->act_ids[0];
-                w.end_act_id = vsr->act_ids[vsr->valid_len - 1u];
-                w.geom_key = geom_.key;
-                w.role = OccRole::IMAGINED;
-                w.rclass = RetentionClass::ENDOGENOUS;
-                w.start_time_ms = vsr->created_ms;
-                w.end_time_ms = now_ms;
-                w.max_public_release_seq = vsr->max_public_release_seq;
-                w.z_start_fp16.assign(vsr->z_fp16.begin(), vsr->z_fp16.begin() + V4_DIM);
-                const size_t end_off = static_cast<size_t>(vsr->valid_len - 1u) * V4_DIM;
-                w.z_end_fp16.assign(vsr->z_fp16.begin() + static_cast<ptrdiff_t>(end_off),
-                                    vsr->z_fp16.begin() + static_cast<ptrdiff_t>(end_off + V4_DIM));
-                slab_store_->store_warm_window(w, &geom_);
+                std::unordered_map<uint64_t, std::vector<uint32_t>> by_traj;
+                for (uint32_t r = 0; r < vsr->valid_len; ++r) {
+                    by_traj[hash_logical_id(vsr->meta[r].traj_id.id)].push_back(r);
+                }
+                for (const auto& kv : by_traj) {
+                    if (kv.second.empty()) continue;
+                    const uint32_t r0 = kv.second.front();
+                    const uint32_t r1 = kv.second.back();
+                    WarmWindowEntry w{};
+                    slab_store_->id_alloc().alloc_typed(w.window_id);
+                    w.start_act_id = vsr->act_ids[r0];
+                    w.end_act_id = vsr->act_ids[r1];
+                    w.geom_key = vsr->meta[r0].geom_key;
+                    w.role = vsr->meta[r0].role;
+                    w.rclass = (w.role == OccRole::OBSERVED_REPORT)
+                                   ? RetentionClass::ORDINARY_OBSERVED
+                                   : (vsr->meta[r0].is_correction ? RetentionClass::RARE_CONTRADICTORY : RetentionClass::ENDOGENOUS);
+                    w.start_time_ms = vsr->meta[r0].receipt_lifetime_ms;
+                    w.end_time_ms = vsr->meta[r1].receipt_lifetime_ms;
+                    w.max_public_release_seq = vsr->max_public_release_seq;
+                    w.z_start_fp16.assign(vsr->z_fp16.begin() + static_cast<ptrdiff_t>(r0 * V4_DIM),
+                                          vsr->z_fp16.begin() + static_cast<ptrdiff_t>((r0 + 1u) * V4_DIM));
+                    w.z_end_fp16.assign(vsr->z_fp16.begin() + static_cast<ptrdiff_t>(r1 * V4_DIM),
+                                        vsr->z_fp16.begin() + static_cast<ptrdiff_t>((r1 + 1u) * V4_DIM));
+                    slab_store_->store_warm_window(w, &geom_);
+                }
+                std::lock_guard<std::mutex> lk(stats_mu_);
                 metrics_.slab_demotions += 1ULL;
             }
             slab_store_->request_retire(victim, now_ms);
-            if (slab_store_->try_reclaim(victim)) metrics_.slab_reclaims += 1ULL;
+            if (slab_store_->try_reclaim(victim)) {
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.slab_reclaims += 1ULL;
+            }
             fresh = slab_store_->allocate_writing_slab(now_ms);
         }
     }
-    if (fresh == V4_NO_SLOT) {
-        if (err) *err = "continuum_engine: no free slab available";
-        return false;
-    }
+    if (fresh == V4_NO_SLOT) { if (err) *err = "continuum_engine: no free slab available"; return false; }
     slab_store_->publish_slab(fresh, now_ms);
     out_slab_id = fresh;
     slab_synced_len_[fresh] = 0u;
     return true;
 }
 
-// Fix #2: incremental delta upload [prev_synced .. valid_len) instead of full slab!
 bool ContinuumEngine::sync_slab_delta_to_backend(uint32_t slab_id, std::string* err) {
     const SlabRecord* sr = slab_store_->get_slab(slab_id);
     if (!sr || sr->valid_len == 0) return true;
     const uint32_t prev = slab_synced_len_[slab_id];
     if (sr->valid_len <= prev) return true;
     const uint32_t delta = sr->valid_len - prev;
+    std::lock_guard<std::mutex> ulk(backend_upload_mu_);
     bool ok = backend_->upload_slab_meta_and_rows(
         slab_id, sr->gen, sr->valid_len, prev, delta,
         sr->act_ids.data() + prev,
-        sr->z_fp16.data() + static_cast<size_t>(prev) * V4_DIM,
-        err);
+        sr->z_fp16.data() + static_cast<size_t>(prev) * V4_DIM, err);
     if (ok) slab_synced_len_[slab_id] = sr->valid_len;
     return ok;
 }
 
+void ContinuumEngine::maybe_revive_dormant(uint64_t lifetime_ms,
+                                           const ObservationPacket& obs,
+                                           ActId trig_act,
+                                           const PhysHint& trig_hint) {
+    std::lock_guard<std::mutex> flk(frontiers_mu_);
+    if (frontiers_.size() >= cfg_.max_frontiers) return;
+    for (const auto& fd : frontiers_) {
+        if (fd.status != FrontierStatus::PARKED) continue;
+        float pz[V4_DIM];
+        if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, pz) != ResolveStatus::EXACT) continue;
+        if (v4_vec_dot(pz, obs.z_256, V4_DIM) >= 0.85f) {
+            // NEVER overwrite parked frontier — spawn child continuation with extra_parents[0]!
+            FrontierDesc child{};
+            if (!slab_store_->id_alloc().alloc_typed(child.traj_id)) return;
+            child.head_act_id = fd.head_act_id;
+            child.head_hint = fd.head_hint;
+            child.prev_act_id = trig_act;
+            child.group_id = obs.group_id;
+            child.track_hint = obs.track_hint;
+            child.branch_local_steps = 0u;
+            child.due_lifetime_ms = lifetime_ms;
+            child.status = FrontierStatus::READY;
+            child.last_role = OccRole::RECALLED;
+            traj_hist_->register_branch(child.traj_id, fd.traj_id, fd.head_act_id, fd.head_hint, lifetime_ms);
+            ActId ep[1] = {trig_act};
+            slab_store_->set_extra_parents(fd.head_act_id, ep, 1);
+            (void)trig_hint;
+            frontiers_.push_back(child);
+            std::lock_guard<std::mutex> slk(stats_mu_);
+            metrics_.dormant_revivals += 1ULL;
+            return;
+        }
+    }
+}
+
 void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* err) {
-    // Advance world clock & enqueue emitted packets into real-time prefix release queue (Fix #2)
-    const uint64_t rel_sim_ms = (lifetime_ms >= lifetime_offset_ms_)
-                                    ? (lifetime_ms - lifetime_offset_ms_)
-                                    : 0ULL;
-    metrics_.in_silence = world_->in_silence_window(rel_sim_ms);
+    if (lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::INGRESS))) return;
+    const uint64_t rel_sim_ms = (lifetime_ms >= lifetime_offset_ms_) ? (lifetime_ms - lifetime_offset_ms_) : 0ULL;
+    const bool in_sil = world_->in_silence_window(rel_sim_ms);
+    {
+        std::lock_guard<std::mutex> lk(stats_mu_);
+        metrics_.in_silence = in_sil;
+    }
+
     if (lifetime_ms >= last_world_sim_ms_ + cfg_.world_step_ms || last_world_sim_ms_ == 0) {
         std::vector<ObservationPacket> new_pkts;
         world_->advance_to(lifetime_ms, lifetime_ms, new_pkts);
         last_world_sim_ms_ = lifetime_ms;
-        metrics_.sim_ms = world_->current_sim_ms();
-        for (auto& np : new_pkts) {
-            pending_world_pkts_.push_back(std::move(np));
+        {
+            std::lock_guard<std::mutex> lk(stats_mu_);
+            metrics_.sim_ms = world_->current_sim_ms();
         }
+        for (auto& np : new_pkts) pending_world_pkts_.push_back(std::move(np));
         std::stable_sort(pending_world_pkts_.begin(), pending_world_pkts_.end(),
                          [](const ObservationPacket& a, const ObservationPacket& b) {
-                             if (a.source_time_ms != b.source_time_ms) {
-                                 return a.source_time_ms < b.source_time_ms;
-                             }
+                             if (a.source_time_ms != b.source_time_ms) return a.source_time_ms < b.source_time_ms;
                              return a.public_release_seq < b.public_release_seq;
                          });
     }
 
-    // Release ONLY packets whose declared source_time_ms <= lifetime_ms (strictly 0 in silence!).
     std::vector<ObservationPacket> pkts;
-    if (!metrics_.in_silence && !pending_world_pkts_.empty()) {
-        std::vector<ObservationPacket> remaining;
-        remaining.reserve(pending_world_pkts_.size());
+    if (!in_sil && !pending_world_pkts_.empty()) {
+        std::vector<ObservationPacket> rem;
         for (auto& qp : pending_world_pkts_) {
-            if (qp.source_time_ms <= lifetime_ms) {
-                pkts.push_back(std::move(qp));
-            } else {
-                remaining.push_back(std::move(qp));
-            }
+            if (qp.source_time_ms <= lifetime_ms) pkts.push_back(std::move(qp));
+            else rem.push_back(std::move(qp));
         }
-        pending_world_pkts_ = std::move(remaining);
+        pending_world_pkts_ = std::move(rem);
     }
 
     if (pkts.empty()) {
         step_s4_organs_and_initiative(lifetime_ms, pkts);
         return;
     }
+    if (!ensure_write_slab(lifetime_ms, static_cast<uint32_t>(pkts.size()), active_write_slab_, err)) return;
 
-    if (!ensure_write_slab(lifetime_ms, static_cast<uint32_t>(pkts.size()), active_write_slab_, err)) {
-        step_s4_organs_and_initiative(lifetime_ms, pkts);
-        return;
-    }
-
-    // Strictly per-packet causal order:
-    //   (a) match PRIOR commitments (receipt_seq < p.public_release_seq)
-    //   (b) append p to SlabStore & record transition sample
-    //   (c) emit observed-anchor commitment for future p(t + horizon)
     for (const auto& p : pkts) {
-        std::vector<EvidenceRecord> evs;
-        matcher_->ingest_observation(p, evs);
-        metrics_.evidence_matched += evs.size();
-        for (const auto& ev : evs) {
-            if (ev.valid_prospective) {
-                metrics_.prospective_clean += 1ULL;
-                cos_err_sum_ += ev.cosine_error;
-                cos_err_count_ += 1ULL;
-                p1_err_sum_ += ev.cosine_error;
-                p1_err_cnt_ += 1ULL;
-            } else if (ev.leaked_cut) {
-                metrics_.leaked_rejected += 1ULL;
-            }
-        }
-
+        if (in_sil) { std::lock_guard<std::mutex> lk(stats_mu_); metrics_.silence_obs_ingested += 1ULL; }
         OccurrenceMeta om{};
         if (!slab_store_->id_alloc().alloc_typed(om.act_id)) continue;
         om.geom_key = p.geom_key;
         om.group_id = p.group_id;
         om.role = p.role;
+        om.member_role = p.member_role;
+        om.depicted_hint = p.depicted_hint;
+        om.is_correction = p.is_correction;
+        om.track_hint = p.track_hint;
+        om.reported_confidence = p.reported_confidence;
         om.time_domain = p.time_domain;
         om.source_time_ms = p.source_time_ms;
         om.receipt_lifetime_ms = p.receipt_lifetime_ms;
@@ -450,286 +466,490 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
 
         PhysHint h{};
         if (!slab_store_->append_occurrence(active_write_slab_, om, p.z_256, h, err)) {
+            std::lock_guard<std::mutex> lk(stats_mu_);
             metrics_.nonfinite_rejects += 1ULL;
             continue;
         }
-        metrics_.observed_ingested += 1ULL;
+        if (p.member_role == static_cast<uint8_t>(MemberRole::ACTION_EFFECT)) {
+            std::lock_guard<std::mutex> lk(stats_mu_);
+            metrics_.action_effects_observed += 1ULL;
+        }
+        {
+            std::lock_guard<std::mutex> lk(stats_mu_);
+            metrics_.observed_ingested += 1ULL;
+        }
         last_rel_seq_ = std::max(last_rel_seq_, p.public_release_seq);
 
-        CandidateWindow* matched_prev = nullptr;
-        for (auto it = retained_windows_.rbegin(); it != retained_windows_.rend(); ++it) {
-            if (!it->has_next && it->role == OccRole::OBSERVED_REPORT &&
-                it->group_id == p.group_id) {
-                it->next_act_id = om.act_id;
-                it->next_hint = h;
-                std::memcpy(it->z_next, p.z_256, sizeof(it->z_next));
-                it->dt_ms = static_cast<float>(cfg_.world_step_ms);
-                it->has_next = 1u;
-                matched_prev = &(*it);
-                break;
+        // Update GroupHistoryIndex & TrajectoryHistoryTable
+        GroupMemberEntry gm;
+        gm.act_id = om.act_id; gm.hint = h;
+        gm.member_role = static_cast<MemberRole>(p.member_role);
+        gm.depicted_hint = p.depicted_hint; gm.track_hint = p.track_hint;
+        gm.source_time_ms = p.source_time_ms; gm.public_release_seq = p.public_release_seq;
+        std::memcpy(gm.z_256, p.z_256, sizeof(gm.z_256));
+        grp_hist_->add_member(p.group_id, gm);
+
+        // Root a new trajectory from real sensory observation if below cap
+        TrajId obs_traj;
+        {
+            std::lock_guard<std::mutex> flk(frontiers_mu_);
+            if (frontiers_.size() < cfg_.initial_frontiers || frontiers_.size() < cfg_.max_frontiers) {
+                if (frontiers_.size() < cfg_.initial_frontiers) {
+                    slab_store_->id_alloc().alloc_typed(obs_traj);
+                    FrontierDesc fd{};
+                    fd.traj_id = obs_traj; fd.head_act_id = om.act_id; fd.head_hint = h;
+                    fd.group_id = p.group_id; fd.track_hint = p.track_hint;
+                    fd.head_source_time_ms = p.source_time_ms; fd.head_release_seq = p.public_release_seq;
+                    fd.due_lifetime_ms = lifetime_ms; fd.status = FrontierStatus::READY;
+                    fd.last_role = OccRole::OBSERVED_REPORT;
+                    frontiers_.push_back(fd);
+                    traj_hist_->register_branch(obs_traj, TrajId::zero(), om.act_id, h, lifetime_ms);
+                }
             }
         }
-        if (matched_prev) {
-            record_observed_transition_sample(*matched_prev, p, lifetime_ms);
+        if (obs_traj.valid()) {
+            TrajStep ts;
+            ts.act_id = om.act_id; ts.hint = h; ts.group_id = p.group_id;
+            ts.role = p.role; ts.member_role = static_cast<MemberRole>(p.member_role);
+            ts.depicted_hint = p.depicted_hint; ts.source_time_ms = p.source_time_ms;
+            ts.receipt_ms = lifetime_ms; ts.public_release_seq = p.public_release_seq;
+            ts.track_hint = p.track_hint; std::memcpy(ts.z_256, p.z_256, sizeof(ts.z_256));
+            traj_hist_->append_step(obs_traj, ts);
         }
 
-        emit_observed_anchor_commitment(p, om.act_id, lifetime_ms);
-
-        CandidateWindow cw{};
-        slab_store_->id_alloc().alloc_typed(cw.window_id);
-        cw.group_id = p.group_id;
-        cw.anchor_act_id = om.act_id;
-        cw.anchor_hint = h;
-        std::memcpy(cw.z_anchor, p.z_256, sizeof(cw.z_anchor));
-        cw.role = p.role;
-        cw.route = DiscoveryRoute::OWN;
-        cw.public_release_seq = p.public_release_seq;
-        cw.rel_time_ms = 0;
-        retained_windows_.push_back(cw);
-        if (retained_windows_.size() > kMaxRetainedWindows) {
-            retained_windows_.erase(retained_windows_.begin());
+        // Enqueue for async Evidence & Learner worker with real published ActId
+        const uint64_t ctx_sig = compute_ctx_sig(p.z_256, p.role, p.member_role);
+        {
+            std::lock_guard<std::mutex> qlk(obs_q_mu_);
+            if (obs_evidence_q_.size() < 256u) {
+                obs_evidence_q_.push_back(PendingObsItem{p, om.act_id, h, ctx_sig});
+            }
         }
 
+        // Record observed transition sample into SampleStore (multi-step slots from GroupHistory!)
+        auto grp_ms = grp_hist_->get_members(p.group_id, 4u);
+        if (grp_ms.size() >= 2u) {
+            StoredSample ss{};
+            const auto& prev_m = grp_ms[grp_ms.size() - 2u];
+            ss.recipe.anchor_act_id = prev_m.act_id;
+            ss.recipe.group_id = p.group_id;
+            ss.recipe.geom_key = p.geom_key;
+            ss.recipe.lifetime_ms = lifetime_ms;
+            ss.recipe.max_public_release_seq = prev_m.public_release_seq;
+            ss.recipe.effective_credit = 1.0f;
+            ss.recipe.independent_group_key = static_cast<uint32_t>(p.group_id.id.local_seq);
+            ss.target_release_seq = p.public_release_seq;
+            ss.sample_time_ms = lifetime_ms;
+            ss.anchor_role = OccRole::OBSERVED_REPORT;
+            std::memcpy(ss.anchor_z, prev_m.z_256, sizeof(ss.anchor_z));
+            std::memcpy(ss.target_y, p.z_256, sizeof(ss.target_y));
+            ContextSlotRef slots[V4_F1_SLOTS]{};
+            float svecs[V4_F1_SLOTS][V4_DIM]{};
+            for (size_t k = 0; k < grp_ms.size() && k < 4u; ++k) {
+                slots[k].present = 1u; slots[k].role = OccRole::OBSERVED_REPORT;
+                slots[k].member_role = static_cast<uint8_t>(grp_ms[k].member_role);
+                slots[k].time_known = 1u;
+                std::memcpy(svecs[k], grp_ms[k].z_256, sizeof(svecs[k]));
+            }
+            v4_compute_f1_base(svecs, slots, geom_.proj32_mat,
+                               geom_.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
+                               mod_ctrl_->snapshot(), 1000.0f, true, ss.base_f1);
+            ss.has_f1 = 1u;
+            sample_store_->add_sample(ss);
+        }
+
+        // Enqueue async RDV visit & A1/A3 with smooth ctx_sig
         if (rdv_index_->enabled()) {
-            rdv_index_->observe_visit({cw.window_id, om.act_id, h, p.role, lifetime_ms, p.public_release_seq}, p.z_256);
+            rdv_index_->try_enqueue_visit(
+                {WindowId{1ULL, om.act_id.id.local_seq}, om.act_id, h, p.role, lifetime_ms, p.public_release_seq, obs_traj, p.group_id},
+                p.z_256);
         }
         if (assoc_store_->config().enable_a1) {
-            A1PrimeKey pk{cw.window_id, p.role, {0, 0, 0}, 1u};
+            A1PrimeKey pk{WindowId{1ULL, om.act_id.id.local_seq}, p.role, {0, 0, 0}, 1u};
             assoc_store_->pulse_a1(pk, om.act_id, h, lifetime_ms, om.act_id.id, p.public_release_seq);
         }
-        if (cfg_.enable_a3 && retained_windows_.size() >= 2) {
-            const uint64_t src_kh = p.geom_key.space_id ^ (p.action_code << 8);
-            a3_store_->nominate(src_kh, 1u, cw.window_id, om.act_id, h, p.role,
-                                p.group_id.id.local_seq, lifetime_ms, p.public_release_seq);
+        if (cfg_.enable_a3) {
+            a3_store_->nominate(ctx_sig, 1u, WindowId{1ULL, om.act_id.id.local_seq},
+                                om.act_id, h, p.role, p.group_id.id.local_seq, lifetime_ms, p.public_release_seq);
         }
-        for (auto& fd : frontiers_) {
-            if (fd.status == FrontierStatus::PARKED) {
-                fd.status = FrontierStatus::DELAYED;
-                fd.due_lifetime_ms = lifetime_ms;
-                fd.head_act_id = om.act_id;
-                fd.head_hint = h;
-                fd.last_role = OccRole::OBSERVED_REPORT;
-                break;
-            }
-        }
+        maybe_revive_dormant(lifetime_ms, p, om.act_id, h);
     }
     sync_slab_delta_to_backend(active_write_slab_, err);
     step_s4_organs_and_initiative(lifetime_ms, pkts);
 }
 
-bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
-    if (!initialized_) {
-        if (err) *err = "continuum_engine: not initialized";
-        return false;
-    }
-    const uint64_t lifetime_ms = lifetime_offset_ms_ + elapsed_ms;
-    metrics_.tick += 1ULL;
-    metrics_.lifetime_ms = lifetime_ms;
-
-    ingest_world_packets(lifetime_ms, err);
-    maybe_run_learner(lifetime_ms);
-
-    std::vector<size_t> due_idx;
-    uint32_t cnt_delayed = 0, cnt_parked = 0;
-    for (size_t i = 0; i < frontiers_.size(); ++i) {
-        auto& fd = frontiers_[i];
-        if (fd.status == FrontierStatus::PARKED) { ++cnt_parked; continue; }
-        if (fd.status == FrontierStatus::READY ||
-            (fd.status == FrontierStatus::DELAYED && fd.due_lifetime_ms <= lifetime_ms)) {
-            due_idx.push_back(i);
-            if (due_idx.size() >= cfg_.batch_target) break;
-        } else if (fd.status == FrontierStatus::DELAYED) {
-            ++cnt_delayed;
+void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifetime_ms, std::string* err) {
+    slab_store_->release_batch_leases(fb.leases);
+    fb.active = false;
+    {
+        std::lock_guard<std::mutex> lk(stats_mu_);
+        metrics_.batches_executed += 1ULL;
+        metrics_.stale_hint_misses += fb.stats.stale_hint_misses;
+        metrics_.nonfinite_rejects += fb.stats.nonfinite_rejects;
+        metrics_.useful_candidates += fb.stats.useful_candidates;
+        metrics_.committed_occurrences += fb.stats.committed_occurrences;
+        metrics_.last_batch_ms = fb.stats.total_ms;
+        metrics_.last_compute_ms = fb.stats.stage_compute_ms;
+        metrics_.last_gather_ms = fb.stats.stage_gather_ms;
+        metrics_.device_ms = fb.stats.stage_compute_ms;
+        metrics_.items_per_sec = (fb.stats.total_ms > 1e-6) ? (fb.desc.ready_count * 1000.0 / fb.stats.total_ms) : 0.0;
+        metrics_.vram_allocated_bytes = fb.stats.vram_allocated_bytes;
+        metrics_.vram_free_bytes = fb.stats.vram_free_bytes;
+        win_items_ += fb.desc.ready_count;
+        if (win_start_ms_ == 0) win_start_ms_ = lifetime_ms;
+        if (lifetime_ms >= win_start_ms_ + 1000ULL) {
+            metrics_.window_items_per_sec = static_cast<double>(win_items_) * 1000.0 /
+                                            static_cast<double>(lifetime_ms - win_start_ms_);
+            win_start_ms_ = lifetime_ms;
+            win_items_ = 0;
         }
     }
-    metrics_.delayed_frontiers = cnt_delayed;
-    metrics_.parked_frontiers = cnt_parked;
-    metrics_.active_frontiers = static_cast<uint32_t>(due_idx.size());
 
-    if (!due_idx.empty()) {
-        std::vector<PreparedContextItem> items(due_idx.size());
-        std::vector<ContextWatermarks> wms(due_idx.size());
-        std::vector<uint32_t> referenced_slabs;
-        referenced_slabs.reserve(due_idx.size() * 4u);
+    uint32_t batch_imag = 0, batch_park = 0;
+    for (size_t bi = 0; bi < fb.frontier_indices.size(); ++bi) {
+        const size_t fi = fb.frontier_indices[bi];
+        const BatchOutputItem& bo = fb.outs[bi];
+        FrontierDesc fd;
+        {
+            std::lock_guard<std::mutex> flk(frontiers_mu_);
+            if (fi >= frontiers_.size()) continue;
+            fd = frontiers_[fi];
+        }
+        {
+            std::lock_guard<std::mutex> slk(stats_mu_);
+            disp_sum_ += bo.mode_dispersion; disp_count_ += 1ULL;
+        }
+        if (!bo.emitted_primary || bo.nonfinite_rejected) {
+            std::lock_guard<std::mutex> flk(frontiers_mu_);
+            if (fi < frontiers_.size()) frontiers_[fi].status = FrontierStatus::PARKED;
+            std::lock_guard<std::mutex> slk(stats_mu_);
+            metrics_.parked_count += 1ULL;
+            ++batch_park;
+            continue;
+        }
 
-        for (size_t bi = 0; bi < due_idx.size(); ++bi) {
-            const FrontierDesc& fd = frontiers_[due_idx[bi]];
-            ContextBuildInput cbi;
-            cbi.frontier = fd;
-            cbi.now_ms = lifetime_ms;
-            cbi.head_release_seq = last_rel_seq_;
-            cbi.mod_release_seq = mod_ctrl_->snapshot().max_public_release_seq;
-            cbi.model_slot_idx = model_uploaded_ ? active_model_slot_ : V4_NO_MODEL_SLOT;
-            cbi.model_release_seq = active_model_.max_public_release_seq;
-            cbi.horizon_ms = static_cast<float>(cfg_.world_step_ms);
-            cbi.horizon_known = 1u;
-            cbi.d1_key_hash = geom_.key.space_id;
-            if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, cbi.z_head) != ResolveStatus::EXACT) {
-                std::memset(cbi.z_head, 0, sizeof(cbi.z_head));
+        OccurrenceMeta om{};
+        om.act_id = bo.primary_act_id.valid() ? bo.primary_act_id : ActId{slab_store_->id_alloc().ns_epoch(), 1ULL};
+        om.traj_id = fd.traj_id;
+        om.primary_parent = fd.head_act_id;
+        for (uint32_t k = 1; k < V4_P1_MAX_CANDS; ++k) {
+            if (bo.contributing_parents[k].valid() && om.extra_parent_count < V4_EXTRA_PARENTS_MAX) {
+                om.extra_parents[om.extra_parent_count++] = bo.contributing_parents[k];
             }
-            cbi.pool = retained_windows_;
-            cbi.a2_key.role = OccRole::IMAGINED;
-            cbi.a2_key.space_id = geom_.key.space_id;
-            cbi.a2_key.ordered_fp = hash_logical_id(fd.traj_id.id);
+        }
+        om.geom_key = geom_.key;
+        om.group_id = fd.group_id;
+        om.role = OccRole::IMAGINED;
+        om.time_domain = TimeDomain::LIFETIME_MS;
+        om.receipt_lifetime_ms = lifetime_ms;
+        om.branch_local_steps = bo.local_steps_after;
+        om.max_public_release_seq = fb.wms[bi].max_all();
+        om.model_version = fb.recipes[bi].model_version;
+        om.h_version = fb.recipes[bi].h_version;
+        om.mod_rev = fb.desc.mod.rev;
 
-            auto cb_out = ctx_builder_->build(cbi, slab_store_.get(), assoc_store_.get(),
-                                              rdv_index_.get(), &retained_windows_);
-            if (cb_out.a1_merged_count > 0) metrics_.a1_pre_shortlist_hits += cb_out.a1_merged_count;
-            if (cfg_.enable_d1) {
-                cb_out.item.d1_disp_offset = disp_store_->query_offset(geom_.key.space_id, 0);
+        PhysHint new_hint{};
+        if (!slab_store_->append_occurrence(fb.out_slab_id, om, bo.primary_z_fp32, new_hint, err)) continue;
+
+        TrajStep ts;
+        ts.act_id = om.act_id; ts.hint = new_hint; ts.group_id = fd.group_id;
+        ts.role = OccRole::IMAGINED; ts.source_time_ms = lifetime_ms; ts.receipt_ms = lifetime_ms;
+        ts.public_release_seq = om.max_public_release_seq;
+        std::memcpy(ts.z_256, bo.primary_z_fp32, sizeof(ts.z_256));
+        traj_hist_->append_step(fd.traj_id, ts);
+
+        // Unified prospective cohort: seal directly from live native AsOfContext!
+        if (bi == 0) {
+            seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], fb.desc.pred_law,
+                                        bo.primary_z_fp32, bo.mode_dispersion, fb.ctx_sigs[bi], lifetime_ms);
+        }
+
+        // Optional external Microscope sample (zero cost when disabled!)
+        if (microscope_->should_sample(lifetime_ms) && bi == 0) {
+            MicroscopeSample ms;
+            ms.lifetime_ms = lifetime_ms;
+            ms.in_silence = metrics_.in_silence;
+            ms.act_id = om.act_id; ms.traj_id = fd.traj_id; ms.group_id = fd.group_id;
+            ms.role = om.role; ms.profile_id = fb.desc.law_profile_ref;
+            ms.model_version = om.model_version; ms.h_version = om.h_version;
+            ms.context_contributors = fb.recipes[bi].slot_count;
+            ms.has_alt = bo.emitted_alt != 0;
+            ms.matched_obs_cos_err = last_matched_err_;
+            for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) ms.parents[k] = bo.contributing_parents[k];
+            std::memcpy(ms.primary_z, bo.primary_z_fp32, sizeof(ms.primary_z));
+            std::memcpy(ms.alt_z, bo.alt_z_fp32, sizeof(ms.alt_z));
+            std::memcpy(ms.mod_m, fb.desc.mod.m, sizeof(ms.mod_m));
+            ms.active_law_weights = metrics_.law_profile_str;
+            microscope_->emit_sample(ms);
+        }
+
+        {
+            std::lock_guard<std::mutex> flk(frontiers_mu_);
+            if (fi < frontiers_.size()) {
+                frontiers_[fi].prev_act_id = frontiers_[fi].head_act_id;
+                frontiers_[fi].head_act_id = om.act_id;
+                frontiers_[fi].head_hint = new_hint;
+                frontiers_[fi].branch_local_steps = bo.local_steps_after;
+                frontiers_[fi].due_lifetime_ms = bo.next_due_ms;
+                frontiers_[fi].last_step_ms = lifetime_ms;
+                frontiers_[fi].status = bo.new_status;
+                frontiers_[fi].last_role = OccRole::IMAGINED;
+                frontiers_[fi].wake_count += 1u;
             }
-            items[bi] = cb_out.item;
-            wms[bi] = cb_out.watermarks;
-            if (fd.head_hint.has_hint()) referenced_slabs.push_back(fd.head_hint.slab_id);
-            for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
-                if (items[bi].slots[s].present && items[bi].slots[s].hint.has_hint()) {
-                    referenced_slabs.push_back(items[bi].slots[s].hint.slab_id);
+            if (bo.emitted_alt && frontiers_.size() < cfg_.max_frontiers) {
+                OccurrenceMeta aom = om;
+                aom.act_id = bo.alt_act_id.valid() ? bo.alt_act_id : om.act_id;
+                aom.branch_local_steps = 0u;
+                PhysHint ah{};
+                if (slab_store_->append_occurrence(fb.out_slab_id, aom, bo.alt_z_fp32, ah, err)) {
+                    FrontierDesc child{};
+                    slab_store_->id_alloc().alloc_typed(child.traj_id);
+                    child.head_act_id = aom.act_id; child.head_hint = ah;
+                    child.prev_act_id = fd.head_act_id; child.group_id = fd.group_id;
+                    child.branch_local_steps = 0u; child.due_lifetime_ms = bo.next_due_ms;
+                    child.status = FrontierStatus::DELAYED; child.last_role = OccRole::IMAGINED;
+                    traj_hist_->register_branch(child.traj_id, fd.traj_id, aom.act_id, ah, lifetime_ms);
+                    frontiers_.push_back(child);
+                    std::lock_guard<std::mutex> slk(stats_mu_);
+                    metrics_.alt_emitted += 1ULL;
                 }
             }
         }
+        if (assoc_store_->config().enable_a2) {
+            A2ContextKey a2k;
+            a2k.role = OccRole::IMAGINED; a2k.space_id = geom_.key.space_id;
+            a2k.ordered_fp = fb.ctx_sigs[bi];
+            assoc_store_->pulse_a2(a2k, bo.primary_z_fp32, lifetime_ms, om.max_public_release_seq);
+        }
+        if (rdv_index_->enabled()) {
+            rdv_index_->try_enqueue_visit(
+                {WindowId{1ULL, om.act_id.id.local_seq}, om.act_id, new_hint, OccRole::IMAGINED, lifetime_ms, om.max_public_release_seq, fd.traj_id, fd.group_id},
+                bo.primary_z_fp32);
+        }
+        ++batch_imag;
+    }
+    sync_slab_delta_to_backend(fb.out_slab_id, err);
+    {
+        std::lock_guard<std::mutex> lk(stats_mu_);
+        metrics_.imagined_emitted += batch_imag;
+    }
 
-        const uint32_t need_out = static_cast<uint32_t>(due_idx.size()) * 2u;
-        if (!ensure_write_slab(lifetime_ms, need_out, output_slab_id_, err)) return false;
-        const SlabRecord* osr = slab_store_->get_slab(output_slab_id_);
-        const uint32_t out_offset = osr ? osr->valid_len : 0u;
+    CognitiveDrives drives;
+    const float denom = static_cast<float>(std::max<uint32_t>(1u, batch_imag + batch_park));
+    drives.activity_rate = static_cast<float>(batch_imag) / denom;
+    drives.mode_dispersion = static_cast<float>(disp_count_ > 0 ? disp_sum_ / disp_count_ : 0.0);
+    drives.residual_err = cos_err_count_ > 0 ? static_cast<float>(cos_err_sum_ / cos_err_count_) : 0.0f;
+    drives.recall_gain = metrics_.a1_entries > 0 ? 0.25f : 0.0f;
+    mod_ctrl_->update(lifetime_ms, drives, last_rel_seq_, false);
+}
 
-        std::vector<SlabReadLease> leases;
-        slab_store_->acquire_batch_leases(referenced_slabs.data(),
-                                          static_cast<uint32_t>(referenced_slabs.size()), leases);
+bool ContinuumEngine::has_ready_work(uint64_t elapsed_ms) const {
+    const uint64_t lifetime_ms = lifetime_offset_ms_ + elapsed_ms;
+    if (inflight_.active) return true;
+    std::lock_guard<std::mutex> flk(frontiers_mu_);
+    for (const auto& fd : frontiers_) {
+        if (fd.status == FrontierStatus::READY ||
+            (fd.status == FrontierStatus::DELAYED && fd.due_lifetime_ms <= lifetime_ms)) {
+            return true;
+        }
+    }
+    return false;
+}
 
-        PreparedWorkQueueDescriptor desc{};
-        desc.batch_id = next_batch_id_++;
-        desc.ready_count = static_cast<uint32_t>(due_idx.size());
-        desc.bucket_size = desc.ready_count;
-        desc.batch_lifetime_ms = lifetime_ms;
-        desc.pred_law = (cfg_.pred_law == PredLaw::P2A || cfg_.pred_law == PredLaw::P2B) && !model_uploaded_
-                            ? PredLaw::P1
-                            : cfg_.pred_law;
-        desc.sel_law = cfg_.sel_law;
-        desc.feature_law = cfg_.feature_law;
-        desc.tangent_control = cfg_.tangent_control ? 1u : 0u;
-        desc.output_slab_id = output_slab_id_;
-        desc.output_row_offset = out_offset;
-        desc.output_capacity = need_out;
-        desc.mod = mod_ctrl_->snapshot();
-        desc.batch_max_public_release_seq = last_rel_seq_;
+bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
+    if (!initialized_) { if (err) *err = "continuum_engine: not initialized"; return false; }
+    const uint64_t lifetime_ms = lifetime_offset_ms_ + elapsed_ms;
+    {
+        std::lock_guard<std::mutex> lk(stats_mu_);
+        metrics_.tick += 1ULL;
+        metrics_.lifetime_ms = lifetime_ms;
+    }
 
-        std::vector<BatchOutputItem> outs(due_idx.size());
-        BatchProfileStats stats{};
-        bool ok = backend_->execute_batch(desc, items.data(), leases.data(),
-                                          static_cast<uint32_t>(leases.size()),
-                                          outs.data(), &stats, err);
-        slab_store_->release_batch_leases(leases);
-        if (!ok) return false;
+    // Drain any pending async ModelPackage uploads onto GPU safely
+    {
+        std::shared_ptr<const ModelPackage> upkg;
+        {
+            std::lock_guard<std::mutex> ulk(model_upload_mu_);
+            if (!model_upload_q_.empty()) { upkg = model_upload_q_.front(); model_upload_q_.pop_front(); }
+        }
+        if (upkg) {
+            std::lock_guard<std::mutex> blk(backend_upload_mu_);
+            backend_->upload_model(upkg->device_slot, upkg->weights, nullptr);
+        }
+    }
 
-        metrics_.batches_executed += 1ULL;
-        metrics_.stale_hint_misses += stats.stale_hint_misses;
-        metrics_.nonfinite_rejects += stats.nonfinite_rejects;
-        metrics_.last_batch_ms = stats.total_ms;
-        metrics_.last_compute_ms = stats.stage_compute_ms;
-        metrics_.last_gather_ms = stats.stage_gather_ms;
-        metrics_.items_per_sec = (stats.total_ms > 1e-6) ? (desc.ready_count * 1000.0 / stats.total_ms) : 0.0;
-        metrics_.vram_allocated_bytes = stats.vram_allocated_bytes;
-        metrics_.vram_free_bytes = stats.vram_free_bytes;
+    law_reg_->advance_ramps(lifetime_ms);
+    ingest_world_packets(lifetime_ms, err);
 
-        uint32_t batch_imagined = 0, batch_parked = 0;
-        for (size_t bi = 0; bi < due_idx.size(); ++bi) {
-            FrontierDesc& fd = frontiers_[due_idx[bi]];
-            const BatchOutputItem& bo = outs[bi];
-            fd.branch_local_steps = bo.local_steps_after;
-            fd.due_lifetime_ms = bo.next_due_ms;
-            fd.last_step_ms = lifetime_ms;
-            disp_sum_ += bo.mode_dispersion;
-            disp_count_ += 1ULL;
+    // Poll in-flight async GPU batch if active
+    if (inflight_.active) {
+        bool done = false;
+        if (!backend_->poll_batch_async(inflight_.handle, done, inflight_.outs.data(), &inflight_.stats, err)) {
+            slab_store_->release_batch_leases(inflight_.leases);
+            inflight_.active = false;
+            return false;
+        }
+        if (done) finalize_inflight_batch(inflight_, lifetime_ms, err);
+    }
 
-            if (!bo.emitted_primary || bo.nonfinite_rejected) {
-                fd.status = FrontierStatus::PARKED;
-                metrics_.parked_count += 1ULL;
-                ++batch_parked;
-                continue;
+    // Fair round-robin due-time frontier selection
+    if (!inflight_.active && !lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::PROPAGATION))) {
+        const auto t_prep0 = std::chrono::steady_clock::now();
+        std::vector<size_t> due_idx;
+        uint32_t cnt_del = 0, cnt_pk = 0, cnt_wt = 0, cnt_rdy = 0;
+        {
+            std::lock_guard<std::mutex> flk(frontiers_mu_);
+            const size_t n = frontiers_.size();
+            for (size_t off = 0; off < n; ++off) {
+                const size_t idx = (sched_cursor_ + off) % n;
+                const auto& fd = frontiers_[idx];
+                if (fd.status == FrontierStatus::PARKED) { ++cnt_pk; continue; }
+                if (fd.status == FrontierStatus::WAITING_FOR_ORGAN) { ++cnt_wt; continue; }
+                if (fd.status == FrontierStatus::READY ||
+                    (fd.status == FrontierStatus::DELAYED && fd.due_lifetime_ms <= lifetime_ms)) {
+                    ++cnt_rdy;
+                    if (due_idx.size() < cfg_.batch_target) due_idx.push_back(idx);
+                } else {
+                    ++cnt_del;
+                }
             }
-            OccurrenceMeta om{};
-            if (!slab_store_->id_alloc().alloc_typed(om.act_id)) continue;
-            om.traj_id = fd.traj_id;
-            om.primary_parent = fd.head_act_id;
-            om.geom_key = geom_.key;
-            om.role = OccRole::IMAGINED;
-            om.time_domain = TimeDomain::LIFETIME_MS;
-            om.receipt_lifetime_ms = lifetime_ms;
-            om.branch_local_steps = bo.local_steps_after;
-            om.max_public_release_seq = wms[bi].max_all();
-            PhysHint new_hint{};
-            if (!slab_store_->append_occurrence(output_slab_id_, om, bo.primary_z_fp32, new_hint, err)) {
-                metrics_.nonfinite_rejects += 1ULL;
-                fd.status = FrontierStatus::PARKED;
-                continue;
-            }
-            fd.head_act_id = om.act_id;
-            fd.head_hint = new_hint;
-            fd.status = bo.new_status;
-            fd.last_role = OccRole::IMAGINED;
-            metrics_.imagined_emitted += 1ULL;
-            ++batch_imagined;
+            if (!due_idx.empty()) sched_cursor_ = (due_idx.back() + 1u) % std::max<size_t>(1u, n);
+        }
+        {
+            std::lock_guard<std::mutex> lk(stats_mu_);
+            metrics_.active_frontiers = static_cast<uint32_t>(due_idx.size());
+            metrics_.delayed_frontiers = cnt_del;
+            metrics_.parked_frontiers = cnt_pk;
+            metrics_.waiting_frontiers = cnt_wt;
+            metrics_.ready_breadth = cnt_rdy;
+        }
 
-            // Fix #4: publish actual alt occurrences & spawn bounded weak branch frontier!
-            if (bo.emitted_alt) {
-                OccurrenceMeta aom = om;
-                if (slab_store_->id_alloc().alloc_typed(aom.act_id)) {
-                    aom.branch_local_steps = 0u;
-                    PhysHint ah{};
-                    if (slab_store_->append_occurrence(output_slab_id_, aom, bo.alt_z_fp32, ah, err)) {
-                        metrics_.alt_emitted += 1ULL;
-                        if (frontiers_.size() < cfg_.max_frontiers) {
-                            FrontierDesc child{};
-                            slab_store_->id_alloc().alloc_typed(child.traj_id);
-                            child.head_act_id = aom.act_id;
-                            child.head_hint = ah;
-                            child.branch_local_steps = 0u;
-                            child.due_lifetime_ms = bo.next_due_ms;
-                            child.status = FrontierStatus::DELAYED;
-                            child.last_role = OccRole::IMAGINED;
-                            frontiers_.push_back(child);
-                        }
+        if (!due_idx.empty()) {
+            const ModulationSnapshot mod = mod_ctrl_->snapshot();
+            const LawProfileDesc* routed = law_reg_->sample_route(LawFamily::PREDICTION, next_batch_id_, lifetime_ms, 0.5f);
+            PredLaw batch_pred = routed ? static_cast<PredLaw>(routed->impl_id) : cfg_.pred_law;
+            auto model_pkg = model_bank_->route_for_regime(static_cast<uint64_t>(world_->regime()));
+            if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) && !model_pkg) {
+                batch_pred = PredLaw::P1;
+            }
+            auto rdv_snap = rdv_index_->snapshot();
+            auto evid_view = matcher_->evidence_view();
+
+            inflight_ = InFlightBatch{};
+            inflight_.frontier_indices = due_idx;
+            inflight_.items.resize(due_idx.size());
+            inflight_.wms.resize(due_idx.size());
+            inflight_.recipes.resize(due_idx.size());
+            inflight_.ctx_sigs.resize(due_idx.size());
+            inflight_.outs.resize(due_idx.size());
+            std::vector<uint32_t> ref_slabs;
+
+            for (size_t bi = 0; bi < due_idx.size(); ++bi) {
+                FrontierDesc fd;
+                { std::lock_guard<std::mutex> flk(frontiers_mu_); fd = frontiers_[due_idx[bi]]; }
+                MultiRouteInput mri;
+                mri.frontier = fd;
+                mri.head_time_ms = fd.head_source_time_ms;
+                mri.head_release_seq = fd.head_release_seq;
+                mri.now_ms = lifetime_ms;
+                mri.regime_key = static_cast<uint64_t>(world_->regime());
+                mri.mod = mod;
+                mri.geom = geom_;
+                mri.model_pkg = model_pkg;
+                mri.rdv_snap = rdv_snap;
+                mri.evid_view = evid_view;
+                if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, mri.z_head) != ResolveStatus::EXACT) {
+                    std::memset(mri.z_head, 0, sizeof(mri.z_head));
+                }
+                mri.ctx_sig_hash = compute_ctx_sig(mri.z_head, fd.last_role, 0);
+                mri.a2_key.role = OccRole::IMAGINED;
+                mri.a2_key.space_id = geom_.key.space_id;
+                mri.a2_key.ordered_fp = mri.ctx_sig_hash;
+
+                auto cbo = ctx_builder_->build_multi_route(mri, *traj_hist_, *grp_hist_,
+                                                           *slab_store_, *assoc_store_, *a3_store_, *disp_store_);
+                inflight_.items[bi] = cbo.item;
+                inflight_.wms[bi] = cbo.watermarks;
+                inflight_.recipes[bi] = cbo.recipe;
+                inflight_.ctx_sigs[bi] = mri.ctx_sig_hash;
+                if (cbo.a1_merged_count > 0 || cbo.cold_recalls > 0) {
+                    std::lock_guard<std::mutex> lk(stats_mu_);
+                    metrics_.a1_pre_shortlist_hits += cbo.a1_merged_count;
+                    metrics_.cold_recalls += cbo.cold_recalls;
+                }
+                if (fd.head_hint.has_hint()) ref_slabs.push_back(fd.head_hint.slab_id);
+                for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+                    if (cbo.item.slots[s].present && cbo.item.slots[s].hint.has_hint()) {
+                        ref_slabs.push_back(cbo.item.slots[s].hint.slab_id);
                     }
                 }
             }
-            if (assoc_store_->config().enable_a2) {
-                A2ContextKey a2k;
-                a2k.role = OccRole::IMAGINED;
-                a2k.space_id = geom_.key.space_id;
-                a2k.ordered_fp = hash_logical_id(fd.traj_id.id);
-                assoc_store_->pulse_a2(a2k, bo.primary_z_fp32, lifetime_ms, om.max_public_release_seq);
+
+            const uint32_t need_out = static_cast<uint32_t>(due_idx.size()) * 2u;
+            if (!ensure_write_slab(lifetime_ms, need_out, output_slab_id_, err)) return false;
+            SlabHeader osh;
+            slab_store_->get_slab_header(output_slab_id_, osh);
+            slab_store_->acquire_batch_leases(ref_slabs.data(), static_cast<uint32_t>(ref_slabs.size()), inflight_.leases);
+
+            LogicalId base_id;
+            slab_store_->id_alloc().alloc_batch(need_out, base_id);
+
+            inflight_.desc = PreparedWorkQueueDescriptor{};
+            inflight_.desc.batch_id = next_batch_id_++;
+            inflight_.desc.ready_count = static_cast<uint32_t>(due_idx.size());
+            inflight_.desc.bucket_size = inflight_.desc.ready_count;
+            inflight_.desc.batch_lifetime_ms = lifetime_ms;
+            inflight_.desc.law_profile_ref = routed ? routed->profile_id : prof_p1_;
+            inflight_.desc.pred_law = batch_pred;
+            inflight_.desc.sel_law = cfg_.sel_law;
+            inflight_.desc.feature_law = cfg_.feature_law;
+            inflight_.desc.tangent_control = cfg_.tangent_control ? 1u : 0u;
+            inflight_.desc.output_slab_id = output_slab_id_;
+            inflight_.desc.output_row_offset = osh.valid_len;
+            inflight_.desc.output_capacity = need_out;
+            inflight_.desc.mod = mod;
+            inflight_.desc.batch_max_public_release_seq = last_rel_seq_;
+            inflight_.desc.reserved_id_ns_epoch = base_id.ns_epoch;
+            inflight_.desc.reserved_id_base_seq = base_id.local_seq;
+            inflight_.out_slab_id = output_slab_id_;
+            inflight_.out_offset = osh.valid_len;
+
+            const auto t_prep1 = std::chrono::steady_clock::now();
+            {
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.prep_ms = std::chrono::duration<double, std::milli>(t_prep1 - t_prep0).count();
+            }
+
+            if (backend_->submit_batch_async(inflight_.desc, inflight_.items.data(),
+                                             inflight_.leases.data(),
+                                             static_cast<uint32_t>(inflight_.leases.size()),
+                                             inflight_.handle, err)) {
+                inflight_.active = true;
+            } else {
+                slab_store_->release_batch_leases(inflight_.leases);
+                return false;
             }
         }
-        sync_slab_delta_to_backend(output_slab_id_, err);
-
-        CognitiveDrives drives;
-        const float denom = static_cast<float>(std::max<uint32_t>(1u, batch_imagined + batch_parked));
-        drives.activity_rate = static_cast<float>(batch_imagined) / denom;
-        drives.mode_dispersion = static_cast<float>(disp_count_ > 0 ? disp_sum_ / disp_count_ : 0.0);
-        drives.residual_err = cos_err_count_ > 0 ? static_cast<float>(cos_err_sum_ / cos_err_count_) : 0.0f;
-        drives.recall_gain = metrics_.a1_entries > 0 ? 0.25f : 0.0f;
-        mod_ctrl_->update(lifetime_ms, drives, last_rel_seq_, false);
-    } else {
-        mod_ctrl_->update(lifetime_ms, CognitiveDrives{}, last_rel_seq_, false);
     }
 
     if (cfg_.ckpt_interval_ms > 0 && !ckpt_store_->dir().empty() &&
         lifetime_ms >= last_ckpt_ms_ + cfg_.ckpt_interval_ms) {
-        save_checkpoint(wall_ms_now(), false, nullptr);
+        enqueue_checkpoint_async(wall_ms_now(), false);
+        last_ckpt_ms_ = lifetime_ms;
     }
-    maybe_write_microscope(lifetime_ms);
 
     auto ss = slab_store_->stats();
+    std::lock_guard<std::mutex> lk(stats_mu_);
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;
     metrics_.cold_bytes = ss.cold_bytes;
+    metrics_.protected_declined = ss.protected_admission_declined;
     metrics_.rdv_centers = static_cast<uint32_t>(rdv_index_->center_count());
+    metrics_.rdv_visits_dropped = rdv_index_->visits_dropped();
+    metrics_.lane_drops = lane_alloc_->total_dropped();
     metrics_.a1_entries = static_cast<uint64_t>(assoc_store_->a1_size());
     metrics_.a3_bridges = static_cast<uint64_t>(a3_store_->size());
     metrics_.d1_entries = static_cast<uint64_t>(disp_store_->size());
-    metrics_.mean_cos_error = cos_err_count_ > 0 ? static_cast<float>(cos_err_sum_ / cos_err_count_) : 0.0f;
-    metrics_.p1_cos_error = p1_err_cnt_ > 0 ? static_cast<float>(p1_err_sum_ / p1_err_cnt_) : 0.0f;
     metrics_.mean_mode_dispersion = disp_count_ > 0 ? static_cast<float>(disp_sum_ / disp_count_) : 0.0f;
     metrics_.mod_rev = mod_ctrl_->snapshot().rev;
     std::memcpy(metrics_.mod_m, mod_ctrl_->snapshot().m, sizeof(metrics_.mod_m));
@@ -744,11 +964,13 @@ void ContinuumEngine::set_law_override(PredLaw pred, SelLaw sel, ContextLaw ctx,
     if (ctx_builder_) { auto c = ctx_builder_->config(); c.law = ctx; ctx_builder_->set_config(c); }
     if (assoc_store_) { auto a = assoc_store_->config(); a.enable_a1 = enable_a1; assoc_store_->set_config(a); }
     if (rdv_index_) { rdv_index_->set_enabled(idx != IndexMode::OFF); rdv_index_->set_lag_ms(idx == IndexMode::LAG ? cfg_.index_lag_ms : 0ULL); }
+    std::lock_guard<std::mutex> lk(stats_mu_);
     metrics_.law_profile_str = build_profile_str(cfg_);
 }
 
 void ContinuumEngine::set_modulation(const float m[V4_M_DIM], uint64_t lifetime_ms) {
     mod_ctrl_->set_fixed_m(m, lifetime_ms);
+    std::lock_guard<std::mutex> lk(stats_mu_);
     std::memcpy(metrics_.mod_m, mod_ctrl_->snapshot().m, sizeof(metrics_.mod_m));
     metrics_.mod_rev = mod_ctrl_->snapshot().rev;
 }

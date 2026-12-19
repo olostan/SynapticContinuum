@@ -18,7 +18,7 @@
 namespace v4 {
 
 struct CheckpointPayload {
-    uint32_t schema_version      = 1u;
+    uint32_t schema_version      = 2u;
     uint64_t generation          = 0;
     uint64_t ns_epoch            = 1ULL;
     uint64_t saved_wall_epoch_ms = 0;
@@ -33,9 +33,23 @@ struct CheckpointPayload {
     std::vector<uint64_t>           abandoned_waits;     // abandoned on fork/restore
     std::vector<AssociativeBridge>  a3_bridges;
     std::vector<DispositionStats>   d1_stats;
-    std::vector<uint8_t>            opaque_model_blob;   // optional serialized ModelWeightsPacket/H1
+    std::vector<uint8_t>            opaque_model_blob;   // optional legacy blob
     std::string                     lineage_id;
     std::string                     law_profile;
+
+    // Schema v2 full-fidelity subsystem state blobs
+    std::vector<uint8_t>            dev_world_state;
+    std::vector<uint8_t>            evidence_matcher_state;
+    std::vector<uint8_t>            organ_hub_state;
+    std::vector<uint8_t>            model_bank_state;
+    std::vector<uint8_t>            sample_store_state;
+    std::vector<uint8_t>            slab_store_state;
+    std::vector<uint8_t>            trajectory_history_state;
+    std::vector<uint8_t>            law_registry_state;
+    std::vector<uint8_t>            frontiers_state;
+    std::vector<uint8_t>            gc_state;
+    std::vector<uint8_t>            e0_state;
+    std::vector<uint8_t>            fm_state;
 };
 
 struct RestoreResult {

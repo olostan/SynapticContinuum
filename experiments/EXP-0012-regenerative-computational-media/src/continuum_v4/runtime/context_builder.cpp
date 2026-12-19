@@ -75,6 +75,9 @@ void fill_slot_ref(ContextSlotRef& dst, const CandidateWindow& c, float score) {
     dst.same_track = c.same_track;
     dst.track_known = c.track_known;
     dst.is_summary = c.is_summary;
+    dst.member_role = c.member_role;
+    dst.depicted_hint = c.depicted_hint;
+    dst.evidence_flags = c.evidence_flags;
     dst.public_release_seq = c.public_release_seq;
 }
 
@@ -360,6 +363,326 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
         }
     }
 
+    return out;
+}
+
+ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
+                                                     const TrajectoryHistoryTable& traj_hist,
+                                                     const GroupHistoryIndex& grp_hist,
+                                                     const SlabStore& slab_store,
+                                                     const AssociationStore& assoc_store,
+                                                     const A3BridgeStore& a3_store,
+                                                     const DispositionStore& disp_store) const {
+    ContextBuildOutput out;
+    out.item = PreparedContextItem{};
+    out.item.frontier = in.frontier;
+    out.item.horizon_ms = in.horizon_ms;
+    out.item.horizon_known = in.horizon_known;
+    out.item.model_slot_idx = in.model_pkg ? in.model_pkg->device_slot : V4_NO_MODEL_SLOT;
+
+    out.watermarks.own_seq = in.head_release_seq;
+    out.watermarks.mod_seq = in.mod.max_public_release_seq;
+    out.watermarks.organ_seq = in.organ_wm;
+    if (in.model_pkg) {
+        out.watermarks.model_seq = in.model_pkg->max_public_release_seq;
+        out.watermarks.h_seq = in.model_pkg->h_basis.max_public_release_seq();
+    }
+
+    float slot_vecs[V4_F1_SLOTS][V4_DIM]{};
+    auto set_slot = [&](uint32_t idx, const CandidateWindow& c, float score) {
+        if (idx >= V4_F1_SLOTS) return;
+        fill_slot_ref(out.item.slots[idx], c, score);
+        std::memcpy(slot_vecs[idx], c.z_anchor, sizeof(slot_vecs[idx]));
+        if (c.public_release_seq > out.watermarks.retained_seq) {
+            out.watermarks.retained_seq = c.public_release_seq;
+        }
+    };
+
+    // 1. Slots 0..3 (OWN): ordered steps from TrajectoryHistoryTable::walk_own
+    auto own_steps = traj_hist.walk_own(in.frontier.traj_id, 4u);
+    for (size_t i = 0; i < own_steps.size() && i < 4u; ++i) {
+        const auto& st = own_steps[i];
+        CandidateWindow cw{};
+        cw.anchor_act_id = st.act_id;
+        cw.anchor_hint = st.hint;
+        cw.role = st.role;
+        cw.member_role = static_cast<uint8_t>(st.member_role);
+        cw.depicted_hint = st.depicted_hint;
+        cw.route = DiscoveryRoute::OWN;
+        cw.time_known = 1u;
+        cw.rel_time_ms = static_cast<int64_t>(st.source_time_ms) - static_cast<int64_t>(in.head_time_ms);
+        cw.same_track = (in.frontier.track_hint != 0 && st.track_hint == in.frontier.track_hint) ? 1u : 0u;
+        cw.track_known = (st.track_hint != 0) ? 1u : 0u;
+        cw.public_release_seq = st.public_release_seq;
+        std::memcpy(cw.z_anchor, st.z_256, sizeof(cw.z_anchor));
+        set_slot(static_cast<uint32_t>(i), cw, 1.0f - 0.05f * static_cast<float>(i));
+    }
+    if (own_steps.size() >= 2u) {
+        out.item.has_recent_disp = 1u;
+        for (uint32_t d = 0; d < V4_DIM; ++d) {
+            out.item.recent_disp[d] = own_steps[0].z_256[d] - own_steps[1].z_256[d];
+        }
+        int64_t dt = static_cast<int64_t>(own_steps[0].source_time_ms) - static_cast<int64_t>(own_steps[1].source_time_ms);
+        out.item.recent_dt_ms = (dt > 0) ? static_cast<float>(dt) : in.horizon_ms;
+    }
+
+    // 2. Slot 4 (OLDER_ANCHOR): older own step or fork parent ancestor
+    TrajStep anc;
+    if (traj_hist.walk_ancestor(in.frontier.traj_id, anc, 4u)) {
+        CandidateWindow cw{};
+        cw.anchor_act_id = anc.act_id;
+        cw.anchor_hint = anc.hint;
+        cw.role = anc.role;
+        cw.member_role = static_cast<uint8_t>(anc.member_role);
+        cw.route = DiscoveryRoute::OLDER_ANCHOR;
+        cw.time_known = 1u;
+        cw.rel_time_ms = static_cast<int64_t>(anc.source_time_ms) - static_cast<int64_t>(in.head_time_ms);
+        cw.public_release_seq = anc.public_release_seq;
+        std::memcpy(cw.z_anchor, anc.z_256, sizeof(cw.z_anchor));
+        set_slot(4u, cw, 0.7f);
+    }
+
+    // 3. Slots 5..6 (A1_PRIMED / A3_BRIDGE): discovered pre-shortlist!
+    uint32_t p1_n = 0;
+    auto push_p1 = [&](const CandidateWindow& c, float score) {
+        if (p1_n >= V4_P1_MAX_CANDS || !c.has_next) return;
+        P1CandidateItem& pc = out.item.p1_candidates[p1_n];
+        pc.valid = 1u;
+        pc.is_summary = c.is_summary;
+        pc.z_hint = c.anchor_hint;
+        pc.z_act_id = c.anchor_act_id;
+        pc.y_hint = c.next_hint;
+        pc.y_act_id = c.next_act_id;
+        pc.dt_ms = c.dt_ms > 0.0f ? c.dt_ms : in.horizon_ms;
+        pc.score = score;
+        std::memcpy(pc.z_inline, c.z_anchor, sizeof(pc.z_inline));
+        std::memcpy(pc.y_inline, c.z_next, sizeof(pc.y_inline));
+        out.item.p1_dt_ms[p1_n] = pc.dt_ms;
+        out.item.a1_priming[p1_n] = c.priming_val;
+        if (c.public_release_seq > out.watermarks.retained_seq) {
+            out.watermarks.retained_seq = c.public_release_seq;
+        }
+        ++p1_n;
+    };
+
+    if (assoc_store.config().enable_a1) {
+        uint64_t a1_wm = 0;
+        auto primed = assoc_store.publish_active_primed(in.now_ms, 4u, &a1_wm);
+        if (a1_wm > out.watermarks.a1_seq) out.watermarks.a1_seq = a1_wm;
+        if (!primed.empty()) {
+            const auto& pc = primed[0];
+            CandidateWindow cw{};
+            if (slab_store.resolve_occurrence(pc.anchor_act_id, pc.hint, cw.z_anchor) == ResolveStatus::EXACT) {
+                cw.window_id = pc.key.window_id;
+                cw.anchor_act_id = pc.anchor_act_id;
+                cw.anchor_hint = pc.hint;
+                cw.role = pc.key.role;
+                cw.route = DiscoveryRoute::A1_PRIMED;
+                cw.priming_val = pc.priming_val;
+                cw.public_release_seq = pc.max_public_release_seq;
+                set_slot(5u, cw, v4_clamp(0.5f + 0.3f * pc.priming_val, 0.0f, 1.0f));
+                out.a1_merged_count += 1u;
+                out.a1_in_final_slots = true;
+            }
+        }
+    }
+    if (in.ctx_sig_hash != 0ULL) {
+        uint64_t a3_wm = 0;
+        auto brs = a3_store.query(in.ctx_sig_hash, in.now_ms, 2u, &a3_wm);
+        if (a3_wm > out.watermarks.a3_seq) out.watermarks.a3_seq = a3_wm;
+        if (!brs.empty()) {
+            const auto& br = brs[0];
+            CandidateWindow cw{};
+            if (slab_store.resolve_occurrence(br.dst_act_id, br.dst_hint, cw.z_anchor) == ResolveStatus::EXACT) {
+                cw.window_id = br.dst_window_id;
+                cw.anchor_act_id = br.dst_act_id;
+                cw.anchor_hint = br.dst_hint;
+                cw.role = br.origin_role;
+                cw.route = DiscoveryRoute::A3_BRIDGE;
+                cw.priming_val = br.strength;
+                set_slot(6u, cw, v4_clamp(0.45f + 0.35f * br.strength, 0.0f, 1.0f));
+                out.a3_merged_count += 1u;
+                out.a3_in_final_slots = true;
+            }
+        }
+    }
+
+    // 4. Slots 7..8 (ANN / CO_CONTEXT): RendezvousSnapshot postings + EvidenceView weighting
+    if (in.rdv_snap && in.rdv_snap->enabled) {
+        uint64_t idx_wm = 0;
+        auto postings = in.rdv_snap->query_shortlist(in.z_head, in.now_ms, 12u, &idx_wm);
+        if (idx_wm > out.watermarks.index_seq) out.watermarks.index_seq = idx_wm;
+        uint32_t ann_slot = 7u;
+        for (const auto& p : postings) {
+            if (p.act_id == in.frontier.head_act_id) continue;
+            CandidateWindow cw{};
+            if (slab_store.resolve_occurrence(p.act_id, p.hint, cw.z_anchor) != ResolveStatus::EXACT) continue;
+            cw.window_id = p.window_id;
+            cw.anchor_act_id = p.act_id;
+            cw.anchor_hint = p.hint;
+            cw.role = p.role;
+            cw.route = DiscoveryRoute::ANN;
+            cw.public_release_seq = p.public_release_seq;
+            float sc = v4_clamp(0.5f * (v4_vec_dot(in.z_head, cw.z_anchor, V4_DIM) + 1.0f), 0.0f, 1.0f);
+            if (in.evid_view) {
+                EvidenceSummaryStats es;
+                if (in.evid_view->lookup_act(p.act_id, es)) {
+                    if (es.contradiction_count > 0) cw.evidence_flags |= 1u;
+                    sc = v4_clamp(sc + 0.05f * std::min<uint32_t>(es.support_count, 4u)
+                                     - 0.08f * std::min<uint32_t>(es.contradiction_count, 4u), 0.0f, 1.0f);
+                }
+            }
+            // Pull valid successor from trajectory history for real P1 candidate (z_i -> y_i)!
+            if (p.traj_id.valid()) {
+                auto psteps = traj_hist.walk_own(p.traj_id, 4u);
+                for (size_t k = 1; k < psteps.size(); ++k) {
+                    if (psteps[k].act_id == p.act_id &&
+                        psteps[k - 1].public_release_seq > psteps[k].public_release_seq) {
+                        cw.has_next = 1u;
+                        cw.next_act_id = psteps[k - 1].act_id;
+                        cw.next_hint = psteps[k - 1].hint;
+                        std::memcpy(cw.z_next, psteps[k - 1].z_256, sizeof(cw.z_next));
+                        int64_t dt = static_cast<int64_t>(psteps[k - 1].source_time_ms) - static_cast<int64_t>(psteps[k].source_time_ms);
+                        cw.dt_ms = dt > 0 ? static_cast<float>(dt) : in.horizon_ms;
+                        if (psteps[k - 1].public_release_seq > out.watermarks.retained_seq) {
+                            out.watermarks.retained_seq = psteps[k - 1].public_release_seq;
+                        }
+                        break;
+                    }
+                }
+            }
+            if (ann_slot < 9u) {
+                set_slot(ann_slot++, cw, sc);
+            }
+            if (cw.has_next && p1_n < V4_P1_MAX_CANDS) {
+                push_p1(cw, sc);
+            }
+            if (ann_slot >= 9u && p1_n >= V4_P1_MAX_CANDS) break;
+        }
+    }
+
+    // 5. Slots 9..10 (GROUP): simultaneous co-members from GroupHistoryIndex
+    auto grp_members = grp_hist.get_members(in.frontier.group_id, 3u);
+    uint32_t gslot = 9u;
+    for (const auto& gm : grp_members) {
+        if (gslot >= 11u) break;
+        if (gm.act_id == in.frontier.head_act_id) continue;
+        CandidateWindow cw{};
+        cw.anchor_act_id = gm.act_id;
+        cw.anchor_hint = gm.hint;
+        cw.role = OccRole::OBSERVED_REPORT;
+        cw.member_role = static_cast<uint8_t>(gm.member_role);
+        cw.depicted_hint = gm.depicted_hint;
+        cw.route = DiscoveryRoute::GROUP;
+        cw.time_known = 1u;
+        cw.rel_time_ms = static_cast<int64_t>(gm.source_time_ms) - static_cast<int64_t>(in.head_time_ms);
+        cw.public_release_seq = gm.public_release_seq;
+        std::memcpy(cw.z_anchor, gm.z_256, sizeof(cw.z_anchor));
+        if (gslot < 11u) {
+            set_slot(gslot++, cw, 0.65f);
+        }
+    }
+    // Pull real P1 transition pairs from ordered group members (zero fabricated data!)
+    if (grp_members.size() >= 2u) {
+        for (size_t k = 1; k < grp_members.size() && p1_n < V4_P1_MAX_CANDS; ++k) {
+            const auto& gm0 = grp_members[k - 1u];
+            const auto& gm1 = grp_members[k];
+            CandidateWindow pcw{};
+            pcw.anchor_act_id = gm0.act_id;
+            pcw.anchor_hint = gm0.hint;
+            pcw.next_act_id = gm1.act_id;
+            pcw.next_hint = gm1.hint;
+            pcw.has_next = 1u;
+            std::memcpy(pcw.z_anchor, gm0.z_256, sizeof(pcw.z_anchor));
+            std::memcpy(pcw.z_next, gm1.z_256, sizeof(pcw.z_next));
+            int64_t dt = static_cast<int64_t>(gm1.source_time_ms) - static_cast<int64_t>(gm0.source_time_ms);
+            pcw.dt_ms = (dt > 0) ? static_cast<float>(dt) : in.horizon_ms;
+            pcw.public_release_seq = std::max(gm0.public_release_seq, gm1.public_release_seq);
+            push_p1(pcw, 0.65f);
+        }
+    }
+    // Fallback real P1 pair from own trajectory consecutive steps
+    if (own_steps.size() >= 2u && p1_n < V4_P1_MAX_CANDS) {
+        CandidateWindow pcw{};
+        pcw.anchor_act_id = own_steps[1].act_id;
+        pcw.anchor_hint = own_steps[1].hint;
+        pcw.next_act_id = own_steps[0].act_id;
+        pcw.next_hint = own_steps[0].hint;
+        pcw.has_next = 1u;
+        std::memcpy(pcw.z_anchor, own_steps[1].z_256, sizeof(pcw.z_anchor));
+        std::memcpy(pcw.z_next, own_steps[0].z_256, sizeof(pcw.z_next));
+        int64_t dt = static_cast<int64_t>(own_steps[0].source_time_ms) - static_cast<int64_t>(own_steps[1].source_time_ms);
+        pcw.dt_ms = (dt > 0) ? static_cast<float>(dt) : in.horizon_ms;
+        pcw.public_release_seq = std::max(own_steps[0].public_release_seq, own_steps[1].public_release_seq);
+        push_p1(pcw, 0.55f);
+    }
+
+    // 6. Slot 11 (COLD_SUMMARY): actual cold memory with exact 256D endpoints
+    std::vector<ColdWindowSummary> cold_hits;
+    slab_store.query_cold_catalog(in.z_head, in.now_ms, 1u, cold_hits);
+    if (!cold_hits.empty()) {
+        const auto& cs = cold_hits[0];
+        CandidateWindow cw{};
+        cw.window_id = cs.window_id;
+        cw.anchor_act_id = cs.end_act_id;
+        cw.role = cs.role;
+        cw.route = DiscoveryRoute::COLD_SUMMARY;
+        cw.is_summary = 1u;
+        cw.time_known = 1u;
+        cw.rel_time_ms = static_cast<int64_t>(cs.end_time_ms) - static_cast<int64_t>(in.head_time_ms);
+        cw.public_release_seq = cs.max_public_release_seq;
+        for (uint32_t d = 0; d < V4_DIM; ++d) cw.z_anchor[d] = v4_f16_to_f32(cs.z_end_fp16[d]);
+        set_slot(11u, cw, v4_clamp(0.45f + 0.15f * in.mod.m[3], 0.0f, 1.0f));
+        out.cold_recalls += 1u;
+    }
+
+    // 7. A2 habituation + D1 disposition offset (smooth context_sig_hash!)
+    uint64_t a2_wm = 0;
+    out.item.a2_rep_hab = assoc_store.query_a2(in.a2_key, in.z_head, in.now_ms, &a2_wm);
+    if (a2_wm > out.watermarks.a2_seq) out.watermarks.a2_seq = a2_wm;
+    if (disp_store.enabled() && in.ctx_sig_hash != 0ULL) {
+        out.item.d1_disp_offset = disp_store.query_offset(in.ctx_sig_hash, in.d1_action_code);
+        if (disp_store.max_public_release_seq() > out.watermarks.d1_seq) {
+            out.watermarks.d1_seq = disp_store.max_public_release_seq();
+        }
+    }
+
+    // 8. Project base F1=512 through active ModelPackage::h_basis -> item.h_vec
+    if (in.model_pkg && in.model_pkg->h_basis.h_dim() > 0) {
+        float f1[V4_F1_BASE_DIM]{};
+        v4_compute_f1_base(slot_vecs, out.item.slots, in.geom.proj32_mat,
+                           in.geom.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
+                           in.mod, in.horizon_ms, in.horizon_known != 0, f1);
+        uint64_t hmask = 0;
+        if (in.model_pkg->h_basis.project(f1, out.item.h_vec, hmask)) {
+            out.item.h_mask = hmask;
+            out.item.h_dim = in.model_pkg->h_basis.h_dim();
+            out.item.h_version = in.model_pkg->h_basis.version();
+        }
+    }
+
+    // 9. Populate immutable ContextRecipe for training / prospective commitments
+    out.recipe.anchor_act_id = in.frontier.head_act_id;
+    out.recipe.profile_id = in.frontier.active_profile_id;
+    out.recipe.geom_key = in.geom.key;
+    out.recipe.group_id = in.frontier.group_id;
+    out.recipe.lifetime_ms = in.now_ms;
+    out.recipe.max_public_release_seq = out.watermarks.max_all();
+    out.recipe.mod_rev = in.mod.rev;
+    out.recipe.h_version = out.item.h_version;
+    out.recipe.model_version = in.model_pkg ? in.model_pkg->model_version : 0u;
+    out.recipe.index_wm = out.watermarks.index_seq;
+    out.recipe.assoc_wm = std::max(out.watermarks.a1_seq, std::max(out.watermarks.a2_seq, out.watermarks.a3_seq));
+    out.recipe.organ_wm = out.watermarks.organ_seq;
+    out.recipe.regime_key = in.regime_key;
+    out.recipe.horizon_ms = in.horizon_ms;
+    out.recipe.horizon_known = in.horizon_known;
+    uint8_t sc = 0;
+    for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+        out.recipe.slots[s] = out.item.slots[s];
+        if (out.item.slots[s].present) ++sc;
+    }
+    out.recipe.slot_count = sc;
     return out;
 }
 

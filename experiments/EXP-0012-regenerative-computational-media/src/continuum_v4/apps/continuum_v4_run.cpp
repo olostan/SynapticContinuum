@@ -153,66 +153,21 @@ void poll_commands(const fs::path& ind_dir,
         if (fs::exists(ack_path, ec)) continue;
 
         std::string body = read_file_str(entry.path());
-        std::string status = "ok";
-        std::string detail = "handled";
-        if (body.find("\"stop\"") != std::string::npos) {
-            should_stop = true;
-            detail = "stop_scheduled";
-        } else if (body.find("\"checkpoint\"") != std::string::npos) {
-            auto ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::system_clock::now().time_since_epoch()).count());
-            std::string ce;
-            if (engine.save_checkpoint(ms, true, &ce)) {
-                detail = "checkpoint_saved";
-            } else {
-                status = "skipped";
-                detail = ce.empty() ? "no_ckpt_dir" : ce;
-            }
-        } else if (body.find("\"fork\"") != std::string::npos) {
-            auto ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::system_clock::now().time_since_epoch()).count());
-            std::string fe;
-            std::string fdir = (ind_dir / "fork_child_ckpt").string();
-            if (engine.fork_lineage(fdir, "fork_child", ms, &fe)) {
-                detail = "forked";
-            } else {
-                status = "error";
-                detail = fe;
-            }
-        } else if (body.find("\"set_law\"") != std::string::npos) {
-            v4::PredLaw pl = v4::PredLaw::P1;
-            v4::SelLaw sl = v4::SelLaw::T1;
-            v4::ContextLaw cl = v4::ContextLaw::C2_DIVERSE;
-            bool a1 = (body.find("\"A0\"") == std::string::npos);
-            v4::IndexMode im = v4::IndexMode::ON;
-            if (body.find("\"P0\"") != std::string::npos) pl = v4::PredLaw::P0;
-            else if (body.find("\"P2a\"") != std::string::npos) pl = v4::PredLaw::P2A;
-            else if (body.find("\"P2b\"") != std::string::npos) pl = v4::PredLaw::P2B;
-            if (body.find("\"T0\"") != std::string::npos) sl = v4::SelLaw::T0;
-            if (body.find("\"C0\"") != std::string::npos) cl = v4::ContextLaw::C0_ENDPOINT;
-            else if (body.find("\"C1\"") != std::string::npos) cl = v4::ContextLaw::C1_ANALOGUE;
-            if (body.find("\"off\"") != std::string::npos) im = v4::IndexMode::OFF;
-            else if (body.find("\"lag\"") != std::string::npos) im = v4::IndexMode::LAG;
-            engine.set_law_override(pl, sl, cl, a1, im);
-            detail = "law_updated";
-        } else if (body.find("\"set_modulation\"") != std::string::npos) {
-            float m[v4::V4_M_DIM] = {0, 0, 0, 0, 0, 0};
-            if (body.find("high_explore") != std::string::npos) {
-                m[1] = 0.8f; m[2] = 0.8f;
-            } else if (body.find("low_explore") != std::string::npos) {
-                m[1] = -0.8f; m[2] = -0.8f;
-            }
-            engine.set_modulation(m, lifetime_ms);
-            detail = "modulation_updated";
-        } else {
-            status = "ignored";
-            detail = "unknown_cmd";
-        }
+        bool cmd_stop = false;
+        auto ack = engine.apply_control_json(body, lifetime_ms, &cmd_stop);
+        if (ack.cmd_id.empty()) ack.cmd_id = stem;
+        if (cmd_stop) should_stop = true;
+        atomic_write_file(ack_path, ack.to_json(now_utc_iso()));
+    }
+}
 
-        std::ostringstream ack;
-        ack << "{\"cmd_id\":\"" << stem << "\",\"status\":\"" << status
-            << "\",\"detail\":\"" << detail << "\",\"utc\":\"" << now_utc_iso() << "\"}";
-        atomic_write_file(ack_path, ack.str());
+void rotate_telemetry_jsonl_if_needed(const fs::path& jpath) {
+    constexpr uintmax_t kMaxBytes = 16ULL * 1024ULL * 1024ULL;
+    std::error_code ec;
+    if (fs::exists(jpath, ec) && fs::file_size(jpath, ec) >= kMaxBytes) {
+        fs::path bak = jpath;
+        bak += ".1";
+        fs::rename(jpath, bak, ec);
     }
 }
 
@@ -222,7 +177,10 @@ void print_usage(const char* argv0) {
               << "  --device N                 (default: 0)\n"
               << "  --vram-lease-mb M          (default: 0 = dynamic safe cap)\n"
               << "  --fixture PATH\n"
+              << "  --manifest PATH            (EG2 manifest labels for microscope)\n"
               << "  --individual-dir DIR\n"
+              << "  --resume                   (resume from <individual-dir>/checkpoints)\n"
+              << "  --observer-off             (disable external telemetry/microscope)\n"
               << "  --duration-sec SEC         (default: 10)\n"
               << "  --silence-after-sec SEC    (default: 0 = disabled)\n"
               << "  --silence-dur-sec SEC      (default: 0)\n"
@@ -278,7 +236,10 @@ int main(int argc, char** argv) {
         else if (arg == "--device") cfg.device_index = std::stoi(need("--device"));
         else if (arg == "--vram-lease-mb") cfg.vram_lease_bytes = std::stoull(need("--vram-lease-mb")) * 1024ULL * 1024ULL;
         else if (arg == "--fixture") cfg.fixture_path = need("--fixture");
+        else if (arg == "--manifest") cfg.manifest_path = need("--manifest");
         else if (arg == "--individual-dir") ind_dir_str = need("--individual-dir");
+        else if (arg == "--resume") { /* resolved after loop */ }
+        else if (arg == "--observer-off") { no_telemetry = true; cfg.observer_enabled = false; }
         else if (arg == "--duration-sec") duration_sec = std::stod(need("--duration-sec"));
         else if (arg == "--silence-after-sec") silence_after_sec = std::stod(need("--silence-after-sec"));
         else if (arg == "--silence-dur-sec") silence_dur_sec = std::stod(need("--silence-dur-sec"));
@@ -376,13 +337,27 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    if (!ind_dir_str.empty() && cfg.microscope_interval_ms > 0) {
+    if (!ind_dir_str.empty() && cfg.ckpt_in_dir.empty()) {
+        for (int i = 1; i < argc; ++i) {
+            if (std::string(argv[i]) == "--resume") {
+                cfg.ckpt_in_dir = (fs::path(ind_dir_str) / "checkpoints").string();
+                break;
+            }
+        }
+    }
+    if (!ind_dir_str.empty() && cfg.microscope_interval_ms > 0 && !no_telemetry) {
         cfg.microscope_path = (fs::path(ind_dir_str) / "microscope_samples.jsonl").string();
     }
     v4::ContinuumEngine engine;
     std::string err;
     if (!engine.init(cfg, std::move(backend), &err)) {
         std::cerr << "Engine init failed: " << err << "\n";
+        if (!ind_dir_str.empty() && !no_telemetry) {
+            fs::path idp(ind_dir_str);
+            std::error_code ec;
+            fs::create_directories(idp, ec);
+            write_status_json(idp, idp.filename().string(), "failed", get_hostname(), v4::EngineMetrics{}, now_utc_iso());
+        }
         return 1;
     }
 
@@ -410,6 +385,7 @@ int main(int argc, char** argv) {
     const uint64_t dur_ms = static_cast<uint64_t>(duration_sec * 1000.0);
     const double obs_ms = obs_interval_sec * 1000.0;
 
+    bool fatal_err = false;
     while (!g_stop_requested.load()) {
         auto now = std::chrono::steady_clock::now();
         uint64_t elapsed_ms = static_cast<uint64_t>(
@@ -419,6 +395,7 @@ int main(int argc, char** argv) {
 
         if (!engine.step(elapsed_ms, &err)) {
             std::cerr << "Engine step failed: " << err << "\n";
+            fatal_err = true;
             break;
         }
         ++step_num;
@@ -437,13 +414,17 @@ int main(int argc, char** argv) {
             atomic_write_file(ind_dir / "v4_telemetry_latest.json", tj);
             write_status_json(ind_dir, ind_id, "running", host, m, wu);
             write_telemetry_summary(ind_dir, m, wu);
-            std::ofstream jlog(ind_dir / "telemetry.jsonl", std::ios::app);
+            fs::path jpath = ind_dir / "telemetry.jsonl";
+            rotate_telemetry_jsonl_if_needed(jpath);
+            std::ofstream jlog(jpath, std::ios::app);
             if (jlog) jlog << tj << "\n";
             t_last_obs = now;
         }
 
-        // Brief cooperative yield so real lifetime clock advances smoothly without spinning a core
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        // Adaptive sleep: NO unconditional 5ms sleep when ready work is due!
+        if (!engine.has_ready_work(elapsed_ms)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
     }
 
     std::string final_wu = now_utc_iso();
@@ -451,10 +432,10 @@ int main(int argc, char** argv) {
     std::string final_tj = engine.telemetry_json(final_wu);
     if (!ind_dir.empty() && !no_telemetry) {
         atomic_write_file(ind_dir / "v4_telemetry_latest.json", final_tj);
-        write_status_json(ind_dir, ind_id, "stopped", host, fm, final_wu);
+        write_status_json(ind_dir, ind_id, fatal_err ? "failed" : "stopped", host, fm, final_wu);
         write_telemetry_summary(ind_dir, fm, final_wu);
     }
     engine.shutdown();
     std::cout << final_tj << "\n";
-    return 0;
+    return fatal_err ? 1 : 0;
 }
