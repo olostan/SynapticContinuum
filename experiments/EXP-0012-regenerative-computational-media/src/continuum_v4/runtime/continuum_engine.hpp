@@ -14,6 +14,8 @@
 #include "../learning/sample_store.hpp"
 #include "../world_organs/dev_world.hpp"
 #include "../world_organs/evidence_matcher.hpp"
+#include "../world_organs/initiative_laws.hpp"
+#include "../world_organs/organ_hub.hpp"
 #include "assoc_durable.hpp"
 #include "association_store.hpp"
 #include "checkpoint_store.hpp"
@@ -78,6 +80,11 @@ struct EngineConfig {
     std::string     ckpt_out_dir;
     std::string     fork_from_dir;
     uint64_t        ckpt_interval_ms    = 45000ULL;
+
+    bool            enable_organs       = true;
+    bool            enable_e0           = true;
+    uint64_t        microscope_interval_ms = 0;  // 0 = OFF (zero overhead)
+    std::string     microscope_path;
 };
 
 struct EngineMetrics {
@@ -115,6 +122,16 @@ struct EngineMetrics {
     uint64_t law_shadow_evals      = 0;
     uint64_t slab_demotions        = 0;
     uint64_t slab_reclaims         = 0;
+
+    // S4 organs, initiative & expression metrics
+    uint64_t organ_queries_dispatched = 0;
+    uint64_t organ_waits_resumed      = 0;
+    uint64_t organ_timeouts           = 0;
+    uint64_t g_internal_triggers      = 0;
+    uint64_t e0_attempts              = 0;
+    uint64_t e0_withheld              = 0;
+    uint64_t action_effects_observed  = 0;
+    float    fm_pred_err              = 0.0f;
 
     uint32_t active_frontiers      = 0;
     uint32_t delayed_frontiers     = 0;
@@ -188,6 +205,10 @@ private:
                                          ActId obs_act_id,
                                          uint64_t lifetime_ms);
     void apply_restored_payload(const RestoreResult& rr);
+    void init_s4();
+    void step_s4_organs_and_initiative(uint64_t lifetime_ms,
+                                       const std::vector<ObservationPacket>& released_obs);
+    void maybe_write_microscope(uint64_t lifetime_ms);
 
     EngineConfig                   cfg_;
     bool                           initialized_ = false;
@@ -209,16 +230,29 @@ private:
     std::unique_ptr<CheckpointStore>      ckpt_store_;
     std::unique_ptr<DevWorld>             world_;
     std::unique_ptr<EvidenceMatcher>      matcher_;
+    std::unique_ptr<OrganHub>             organ_hub_;
+    std::unique_ptr<GcLaw>                gc_law_;
+    std::unique_ptr<E0Law>                e0_law_;
+    std::unique_ptr<FmSelfModPredictor>   fm_pred_;
 
-    std::vector<FrontierDesc>    frontiers_;
-    std::vector<CandidateWindow> retained_windows_;
-    std::vector<uint32_t>        slab_synced_len_;  // Fix #2: incremental delta sync watermark
-    std::unordered_set<uint64_t> applied_credits_;
-    std::vector<uint64_t>        wait_winners_;
-    std::vector<uint64_t>        abandoned_waits_;
-    ModelWeightsPacket           active_model_;
-    bool                         model_uploaded_     = false;
-    uint32_t                     active_model_slot_  = 0;
+    std::vector<ObservationPacket> pending_world_pkts_;  // Fix #2: real-time prefix release queue
+    std::vector<FrontierDesc>      frontiers_;
+    std::vector<CandidateWindow>   retained_windows_;
+    std::vector<uint32_t>          slab_synced_len_;
+    std::unordered_set<uint64_t>   applied_credits_;
+    std::vector<uint64_t>          wait_winners_;
+    std::vector<uint64_t>          abandoned_waits_;
+    ModelWeightsPacket             active_model_;
+    bool                           model_uploaded_       = false;
+    uint32_t                       active_model_slot_    = 0;
+    uint32_t                       active_model_h_ver_   = 0;
+    float                          incumbent_val_cos_err_ = 2.0f;
+    float                          incumbent_p0_val_err_  = 2.0f;
+    uint64_t                       last_s4_ms_           = 0;
+    uint64_t                       last_microscope_ms_   = 0;
+    float                          prev_m_for_fm_[V4_M_DIM]{};
+    double                         fm_err_sum_           = 0.0;
+    uint64_t                       fm_err_cnt_           = 0;
 
     uint32_t                     active_write_slab_  = V4_NO_SLOT;
     uint32_t                     output_slab_id_     = V4_NO_SLOT;

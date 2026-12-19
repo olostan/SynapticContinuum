@@ -278,6 +278,7 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         fd.last_role = OccRole::OBSERVED_REPORT;
         frontiers_.push_back(fd);
     }
+    init_s4();
     initialized_ = true;
     return true;
 }
@@ -368,33 +369,73 @@ bool ContinuumEngine::sync_slab_delta_to_backend(uint32_t slab_id, std::string* 
 }
 
 void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* err) {
-    if (lifetime_ms < last_world_sim_ms_ + cfg_.world_step_ms && last_world_sim_ms_ > 0) return;
-    std::vector<ObservationPacket> pkts;
-    world_->advance_to(lifetime_ms, lifetime_ms, pkts);
-    last_world_sim_ms_ = lifetime_ms;
-    metrics_.sim_ms = world_->current_sim_ms();
-    metrics_.in_silence = world_->in_silence_window(lifetime_ms);
-    if (metrics_.in_silence && !pkts.empty()) metrics_.silence_obs_ingested += pkts.size();
-    if (pkts.empty()) return;
-
-    std::vector<EvidenceRecord> evs;
-    matcher_->ingest_batch(pkts, evs);
-    metrics_.evidence_matched += evs.size();
-    for (const auto& ev : evs) {
-        if (ev.valid_prospective) {
-            metrics_.prospective_clean += 1ULL;
-            cos_err_sum_ += ev.cosine_error;
-            cos_err_count_ += 1ULL;
-            p1_err_sum_ += ev.cosine_error;
-            p1_err_cnt_ += 1ULL;
-        } else if (ev.leaked_cut) {
-            metrics_.leaked_rejected += 1ULL;
+    // Advance world clock & enqueue emitted packets into real-time prefix release queue (Fix #2)
+    const uint64_t rel_sim_ms = (lifetime_ms >= lifetime_offset_ms_)
+                                    ? (lifetime_ms - lifetime_offset_ms_)
+                                    : 0ULL;
+    metrics_.in_silence = world_->in_silence_window(rel_sim_ms);
+    if (lifetime_ms >= last_world_sim_ms_ + cfg_.world_step_ms || last_world_sim_ms_ == 0) {
+        std::vector<ObservationPacket> new_pkts;
+        world_->advance_to(lifetime_ms, lifetime_ms, new_pkts);
+        last_world_sim_ms_ = lifetime_ms;
+        metrics_.sim_ms = world_->current_sim_ms();
+        for (auto& np : new_pkts) {
+            pending_world_pkts_.push_back(std::move(np));
         }
+        std::stable_sort(pending_world_pkts_.begin(), pending_world_pkts_.end(),
+                         [](const ObservationPacket& a, const ObservationPacket& b) {
+                             if (a.source_time_ms != b.source_time_ms) {
+                                 return a.source_time_ms < b.source_time_ms;
+                             }
+                             return a.public_release_seq < b.public_release_seq;
+                         });
     }
 
-    if (!ensure_write_slab(lifetime_ms, static_cast<uint32_t>(pkts.size()), active_write_slab_, err)) return;
+    // Release ONLY packets whose declared source_time_ms <= lifetime_ms (strictly 0 in silence!).
+    std::vector<ObservationPacket> pkts;
+    if (!metrics_.in_silence && !pending_world_pkts_.empty()) {
+        std::vector<ObservationPacket> remaining;
+        remaining.reserve(pending_world_pkts_.size());
+        for (auto& qp : pending_world_pkts_) {
+            if (qp.source_time_ms <= lifetime_ms) {
+                pkts.push_back(std::move(qp));
+            } else {
+                remaining.push_back(std::move(qp));
+            }
+        }
+        pending_world_pkts_ = std::move(remaining);
+    }
 
+    if (pkts.empty()) {
+        step_s4_organs_and_initiative(lifetime_ms, pkts);
+        return;
+    }
+
+    if (!ensure_write_slab(lifetime_ms, static_cast<uint32_t>(pkts.size()), active_write_slab_, err)) {
+        step_s4_organs_and_initiative(lifetime_ms, pkts);
+        return;
+    }
+
+    // Strictly per-packet causal order:
+    //   (a) match PRIOR commitments (receipt_seq < p.public_release_seq)
+    //   (b) append p to SlabStore & record transition sample
+    //   (c) emit observed-anchor commitment for future p(t + horizon)
     for (const auto& p : pkts) {
+        std::vector<EvidenceRecord> evs;
+        matcher_->ingest_observation(p, evs);
+        metrics_.evidence_matched += evs.size();
+        for (const auto& ev : evs) {
+            if (ev.valid_prospective) {
+                metrics_.prospective_clean += 1ULL;
+                cos_err_sum_ += ev.cosine_error;
+                cos_err_count_ += 1ULL;
+                p1_err_sum_ += ev.cosine_error;
+                p1_err_cnt_ += 1ULL;
+            } else if (ev.leaked_cut) {
+                metrics_.leaked_rejected += 1ULL;
+            }
+        }
+
         OccurrenceMeta om{};
         if (!slab_store_->id_alloc().alloc_typed(om.act_id)) continue;
         om.geom_key = p.geom_key;
@@ -415,7 +456,6 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
         metrics_.observed_ingested += 1ULL;
         last_rel_seq_ = std::max(last_rel_seq_, p.public_release_seq);
 
-        // Fix #1: strict same-group P1 pairing + record SampleStore training transition
         CandidateWindow* matched_prev = nullptr;
         for (auto it = retained_windows_.rbegin(); it != retained_windows_.rend(); ++it) {
             if (!it->has_next && it->role == OccRole::OBSERVED_REPORT &&
@@ -433,7 +473,6 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             record_observed_transition_sample(*matched_prev, p, lifetime_ms);
         }
 
-        // Fix #1: emit observed-anchor prospective commitment (distinct from IMAGINED branches)
         emit_observed_anchor_commitment(p, om.act_id, lifetime_ms);
 
         CandidateWindow cw{};
@@ -475,6 +514,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
         }
     }
     sync_slab_delta_to_backend(active_write_slab_, err);
+    step_s4_organs_and_initiative(lifetime_ms, pkts);
 }
 
 bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
@@ -678,6 +718,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         lifetime_ms >= last_ckpt_ms_ + cfg_.ckpt_interval_ms) {
         save_checkpoint(wall_ms_now(), false, nullptr);
     }
+    maybe_write_microscope(lifetime_ms);
 
     auto ss = slab_store_->stats();
     metrics_.hot_bytes = ss.hot_bytes;

@@ -66,10 +66,15 @@ void ContinuumEngine::record_observed_transition_sample(const CandidateWindow& p
 
     // Track P2 live prediction error when a trained model is resident
     if (model_uploaded_) {
+        // C3 Basis-Version Consistency: only use H residual if sample h_version matches model h_version!
+        const bool h_compat = (ss.has_h != 0) && (ss.h_version == active_model_h_ver_);
         float pred_p2[V4_DIM];
         bool ok = (cfg_.pred_law == PredLaw::P2A)
                       ? v4_eval_p2a(prev.z_anchor, ss.base_f1, active_model_, cfg_.tangent_control, pred_p2)
-                      : v4_eval_p2b(prev.z_anchor, ss.base_f1, ss.h_vec, ss.h_mask, ss.h_dim,
+                      : v4_eval_p2b(prev.z_anchor, ss.base_f1,
+                                    h_compat ? ss.h_vec : nullptr,
+                                    h_compat ? ss.h_mask : 0ULL,
+                                    h_compat ? ss.h_dim : 0u,
                                     active_model_, cfg_.tangent_control, pred_p2);
         if (ok) {
             const float p2_cos = v4_clamp(1.0f - v4_vec_dot(pred_p2, cur.z_256, V4_DIM), 0.0f, 2.0f);
@@ -144,9 +149,11 @@ void ContinuumEngine::emit_observed_anchor_commitment(const ObservationPacket& o
     pc.valid_flag = 1u;
     pc.receipt_seq = obs.public_release_seq;
     pc.max_public_release_seq = obs.public_release_seq;
-    pc.target_time_ms = obs.source_time_ms + cfg_.world_step_ms;
-    pc.horizon_ms = cfg_.world_step_ms;
-    pc.tolerance_ms = cfg_.world_step_ms;
+    // DevWorld::inject_episode emits frames spaced by horizon_ms = 1000 ms by default.
+    const uint64_t world_horizon_ms = 1000ULL;
+    pc.target_time_ms = obs.source_time_ms + world_horizon_ms;
+    pc.horizon_ms = world_horizon_ms;
+    pc.tolerance_ms = 250ULL;
     std::memcpy(pc.predicted_z, pred_z, sizeof(pc.predicted_z));
     pc.model_version = metrics_.p2_model_version;
     pc.h_version = rep_h1_ ? rep_h1_->version() : 0u;
@@ -171,12 +178,14 @@ void ContinuumEngine::maybe_run_learner(uint64_t /*lifetime_ms*/) {
     last_learn_count_ = n;
 
     // 1. Optional H1a/H1b basis update on base F1=512 (strictly independent of H!)
+    std::vector<StoredSample> fit_samples = sample_store_->samples();
+    uint32_t cand_h_ver = rep_h1_->version();
     if (cfg_.rep_mode != HBasisMode::H0_ABSENT && n >= 16u) {
         std::vector<const float*> f1_ptrs;
         std::vector<OccRole> roles;
         std::vector<uint64_t> rseqs;
         f1_ptrs.reserve(n); roles.reserve(n); rseqs.reserve(n);
-        for (const auto& s : sample_store_->samples()) {
+        for (const auto& s : fit_samples) {
             if (!s.has_f1) continue;
             f1_ptrs.push_back(s.base_f1);
             roles.push_back(s.anchor_role);
@@ -199,7 +208,25 @@ void ContinuumEngine::maybe_run_learner(uint64_t /*lifetime_ms*/) {
             } else {
                 ok = rep_h1_->fit_h1a(f1_ptrs, roles, rseqs, 16u, next_ver);
             }
-            if (ok) metrics_.h1_dim = rep_h1_->h_dim();
+            if (ok) {
+                cand_h_ver = rep_h1_->version();
+                metrics_.h1_dim = rep_h1_->h_dim();
+                // C3 Basis-Version Consistency: re-project ALL fit_samples with the single
+                // consistent candidate basis (never mix old ver-1/ver=0 h_vecs with new ver!).
+                for (auto& s : fit_samples) {
+                    if (!s.has_f1) { s.has_h = 0; s.h_mask = 0; s.h_dim = 0; s.h_version = 0; continue; }
+                    uint64_t hmask = 0;
+                    if (rep_h1_->project(s.base_f1, s.h_vec, hmask)) {
+                        s.h_mask = hmask;
+                        s.h_dim = rep_h1_->h_dim();
+                        s.h_version = cand_h_ver;
+                        s.has_h = 1u;
+                    } else {
+                        s.has_h = 0;
+                        s.h_mask = 0;
+                    }
+                }
+            }
         }
     }
 
@@ -211,14 +238,22 @@ void ContinuumEngine::maybe_run_learner(uint64_t /*lifetime_ms*/) {
     rcfg.tangent_control = cfg_.tangent_control;
     ModelWeightsPacket cand;
     cand.zero_init();
-    auto fm = learner_->fit(sample_store_->samples(), rcfg, cand);
+    auto fm = learner_->fit(fit_samples, rcfg, cand);
     metrics_.law_shadow_evals += 1ULL;
 
-    // 3. Zero-influence shadow check -> upload to resident GPU slot when accepted!
-    if (fm.n_train > 0 && (fm.accepted || !model_uploaded_)) {
+    // 3. Validation-Gated Promotion (prevent P2 regressions over incumbent or P0!)
+    const bool better_than_incumbent =
+        !model_uploaded_ ||
+        (fm.accepted &&
+         fm.val_cos_err < incumbent_val_cos_err_ &&
+         fm.val_cos_err <= fm.p0_val_cos_err * 1.05f);
+    if (fm.n_train > 0 && better_than_incumbent) {
         if (backend_->upload_model(active_model_slot_, cand, nullptr)) {
             active_model_ = cand;
             model_uploaded_ = true;
+            active_model_h_ver_ = cand_h_ver;
+            incumbent_val_cos_err_ = fm.val_cos_err;
+            incumbent_p0_val_err_ = fm.p0_val_cos_err;
             metrics_.p2_model_version = cand.version;
             if (fm.val_cos_err < 1.99f && p2_err_cnt_ == 0) {
                 metrics_.p2_cos_error = fm.val_cos_err;
@@ -329,6 +364,14 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << "\"law_shadow_evals\":" << m.law_shadow_evals << ","
        << "\"slab_demotions\":" << m.slab_demotions << ","
        << "\"slab_reclaims\":" << m.slab_reclaims << ","
+       << "\"organ_queries_dispatched\":" << m.organ_queries_dispatched << ","
+       << "\"organ_waits_resumed\":" << m.organ_waits_resumed << ","
+       << "\"organ_timeouts\":" << m.organ_timeouts << ","
+       << "\"g_internal_triggers\":" << m.g_internal_triggers << ","
+       << "\"e0_attempts\":" << m.e0_attempts << ","
+       << "\"e0_withheld\":" << m.e0_withheld << ","
+       << "\"action_effects_observed\":" << m.action_effects_observed << ","
+       << "\"fm_pred_err\":" << m.fm_pred_err << ","
        << "\"mean_mode_dispersion\":" << m.mean_mode_dispersion << ","
        << "\"active_frontiers\":" << m.active_frontiers << ","
        << "\"delayed_frontiers\":" << m.delayed_frontiers << ","

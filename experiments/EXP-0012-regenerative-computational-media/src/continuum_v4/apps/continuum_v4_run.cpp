@@ -244,6 +244,9 @@ void print_usage(const char* argv0) {
               << "  --ckpt-out DIR\n"
               << "  --ckpt-interval-sec SEC    (default: 45)\n"
               << "  --fork-from DIR\n"
+              << "  --no-organs\n"
+              << "  --no-e0\n"
+              << "  --microscope-interval-sec SEC (default: 0 = OFF)\n"
               << "  --seed N                   (default: 42)\n"
               << "  --batch-target N           (default: 16)\n"
               << "  --max-steps N              (default: 0 = unlimited)\n";
@@ -292,6 +295,11 @@ int main(int argc, char** argv) {
         else if (arg == "--ckpt-in") cfg.ckpt_in_dir = need("--ckpt-in");
         else if (arg == "--ckpt-out") cfg.ckpt_out_dir = need("--ckpt-out");
         else if (arg == "--fork-from") cfg.fork_from_dir = need("--fork-from");
+        else if (arg == "--no-organs") cfg.enable_organs = false;
+        else if (arg == "--no-e0") cfg.enable_e0 = false;
+        else if (arg == "--microscope-interval-sec") {
+            cfg.microscope_interval_ms = static_cast<uint64_t>(std::stod(need("--microscope-interval-sec")) * 1000.0);
+        }
         else if (arg == "--host-id") cfg.host_id = need("--host-id");
         else if (arg == "--rdv-birth-dist") cfg.rdv_birth_dist = std::stof(need("--rdv-birth-dist"));
         else if (arg == "--max-frontiers") cfg.max_frontiers = static_cast<uint32_t>(std::stoul(need("--max-frontiers")));
@@ -368,6 +376,9 @@ int main(int argc, char** argv) {
         return 2;
     }
 
+    if (!ind_dir_str.empty() && cfg.microscope_interval_ms > 0) {
+        cfg.microscope_path = (fs::path(ind_dir_str) / "microscope_samples.jsonl").string();
+    }
     v4::ContinuumEngine engine;
     std::string err;
     if (!engine.init(cfg, std::move(backend), &err)) {
