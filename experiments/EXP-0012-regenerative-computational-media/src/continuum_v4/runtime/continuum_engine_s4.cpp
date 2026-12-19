@@ -36,9 +36,22 @@ void ContinuumEngine::init_s4() {
 
     std::memcpy(prev_m_for_fm_, mod_ctrl_->snapshot().m, sizeof(prev_m_for_fm_));
     last_s4_ms_ = 0;
+    last_action_ms_ = 0;
     last_microscope_ms_ = 0;
     fm_err_sum_ = 0.0;
     fm_err_cnt_ = 0;
+    // Seed initial retained observed windows into read-only episodic organ
+    for (const auto& cw : retained_windows_) {
+        if (cw.role != OccRole::OBSERVED_REPORT) continue;
+        EpisodicOrganEntry e;
+        e.window_id = cw.window_id;
+        e.geom_key = geom_.key;
+        e.public_release_seq = cw.public_release_seq;
+        e.observed_ms = 0;
+        e.hint_influenced = false;
+        std::memcpy(e.z_256, cw.z_anchor, sizeof(e.z_256));
+        organ_hub_->ingest_public_memory(e);
+    }
 }
 
 void ContinuumEngine::step_s4_organs_and_initiative(
@@ -145,10 +158,13 @@ void ContinuumEngine::step_s4_organs_and_initiative(
             }
         }
 
-        // Bounded simulated action vs no-op observation (not during silence!)
-        std::vector<ObservationPacket> apkts;
-        world_->apply_action(WorldAction::PUSH, lifetime_ms, lifetime_ms, apkts);
-        if (!apkts.empty()) metrics_.action_effects_observed += 1ULL;
+        // Rate-limited simulated action vs no-op observation (every 5s, never during silence!)
+        if (last_action_ms_ == 0 || lifetime_ms >= last_action_ms_ + 5000ULL) {
+            last_action_ms_ = lifetime_ms;
+            std::vector<ObservationPacket> apkts;
+            world_->apply_action(WorldAction::PUSH, lifetime_ms, lifetime_ms, apkts);
+            if (!apkts.empty()) metrics_.action_effects_observed += 1ULL;
+        }
     }
 
     auto ost = organ_hub_->stats();

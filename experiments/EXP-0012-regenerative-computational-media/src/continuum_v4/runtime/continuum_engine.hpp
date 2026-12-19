@@ -249,6 +249,7 @@ private:
     float                          incumbent_val_cos_err_ = 2.0f;
     float                          incumbent_p0_val_err_  = 2.0f;
     uint64_t                       last_s4_ms_           = 0;
+    uint64_t                       last_action_ms_       = 0;
     uint64_t                       last_microscope_ms_   = 0;
     float                          prev_m_for_fm_[V4_M_DIM]{};
     double                         fm_err_sum_           = 0.0;

@@ -299,14 +299,13 @@ GroupId DevWorld::apply_action(WorldAction action,
                  static_cast<uint32_t>(action), static_cast<uint32_t>(ep), out_idx, false);
     out_packets.push_back(p0);
     out_packets.push_back(p1);
-    sim_ms_ = (sim_ms + 1000ULL > sim_ms_) ? (sim_ms + 1000ULL) : sim_ms_;
     return gid;
 }
 
 void DevWorld::advance_to(uint64_t sim_ms,
                           uint64_t lifetime_ms,
                           std::vector<ObservationPacket>& out_packets) {
-    if (sim_ms < sim_ms_) return;
+    if (sim_ms > sim_ms_) sim_ms_ = sim_ms;
     while (next_scheduled_sim_ms_ <= sim_ms) {
         if (in_silence_window(next_scheduled_sim_ms_) ||
             in_silence_window(next_scheduled_sim_ms_ + 1000ULL) ||

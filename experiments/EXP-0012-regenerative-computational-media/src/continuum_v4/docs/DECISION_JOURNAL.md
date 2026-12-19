@@ -63,4 +63,19 @@ All **15/15** adversarial S0–S3 tests passed across `x299` CPU, `x299` `cuda:0
 3. **Metal `P2a`/`P2b+H` kernel optimization (`metal_shader_src.hpp`)**: Vectorize with `float4` loads/FMAs and/or 4 simdgroups/item (128 threads/threadgroup) while preserving exact ABI, 0 atomics, and `<= 1e-4` CPU parity.
 4. **Wire S4 (`continuum_engine_s4.cpp`)**: Integrate `OrganHub` (single-winner waits, fork abandonment, disabled during silence), `G_c`, `G_internal`, `E0` (separate `r_expr` `tau=30s`), `F_m` self-modulation predictor, and optional `--microscope-interval-sec` (0 = OFF by default).
 
+---
+
+## Decision #4 — Live 15m Starvation Catch: `DevWorld::apply_action()` Clock Jump (2026-12-19)
+
+### Context & Root Cause
+Live inspection at `t=464s` of both `v4_final_cuda0_15m` and `v4_final_metal_15m` caught sensory starvation (`observed_ingested=9`, `commitments=0`, `p2_model_version=0`):
+- `DevWorld::apply_action()` (`world_organs/dev_world.cpp:302`) jumped `sim_ms_` forward to `sim_ms + 1000ULL` on every simulated action.
+- On fast GPUs, subsequent `DevWorld::advance_to()` calls (`if (sim_ms < sim_ms_) return;`) returned early and starved all world episode emission.
+
+### Decision & Fix
+1. **Only `advance_to()` advances `sim_ms_`** (`world_organs/dev_world.cpp`): remove the `sim_ms_` bump from `apply_action()`, and advance monotonically (`if (sim_ms > sim_ms_) sim_ms_ = sim_ms;`) so `while (next_scheduled_sim_ms_ <= sim_ms)` always fires cleanly.
+2. **Rate-limit simulated `apply_action()`** (`runtime/continuum_engine_s4.cpp`): fire at most once per `5000 ms` (`last_action_ms_`), never during strict silence.
+3. **Abort starved runs & restart cleanly**: stopped starved `v4_final_cuda0_15m` and `v4_final_metal_15m`; re-verify 19/19 across targets and launch fresh unstarved 15-minute CUDA + Metal runs.
+
+
 
