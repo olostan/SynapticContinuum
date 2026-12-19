@@ -77,5 +77,36 @@ Live inspection at `t=464s` of both `v4_final_cuda0_15m` and `v4_final_metal_15m
 2. **Rate-limit simulated `apply_action()`** (`runtime/continuum_engine_s4.cpp`): fire at most once per `5000 ms` (`last_action_ms_`), never during strict silence.
 3. **Abort starved runs & restart cleanly**: stopped starved `v4_final_cuda0_15m` and `v4_final_metal_15m`; re-verify 19/19 across targets and launch fresh unstarved 15-minute CUDA + Metal runs.
 
+---
+
+## Decision #5 — Honest Online `p2_cos_error` Diagnosis: Single-Slot History Feature Gap (2026-12-19)
+
+### Observation
+During the unstarved `76c0efb` 15-minute runs (e.g., around `t=400s`), online `p2_cos_error` (~`0.33`) trailed `p0_cos_error` (~`0.14`) on multi-step stochastic episodes, even though `v4_suite` (`s2_1_pred_laws_gpu_model_swap`) verified `P2a`/`P2b` decisively beats `P0` (`p0=0.2191` vs `p2a/p2b=0.000001`) when multi-step/cue features are populated.
+
+### Root Cause & Disposition
+- `record_observed_transition_sample()` populates only single-step `slots[0]` rather than full ordered multi-step observed history slots `1..3`, starving the online ridge learner of multi-step context.
+- **No proxy inflation**: record this limitation honestly alongside the live metrics and carry full ordered multi-step slot population (`slots[0..3]`) forward as a clear next-stage improvement candidate.
+
+---
+
+## Decision #6 — Final Verification Summary & Known Follow-Ups (2026-12-19)
+
+### Final Suite Status (Commit `76c0efb`)
+- **`v4_suite --gate all`**: **19/19 PASS** on all 5 targets (`x299` CPU, `x299` `cuda:0`, `x299` `cuda:1`, `m5` Metal, `lenobox` CPU; identical 6-decimal metrics across backends).
+- **10 integrated live/restore/holdout/observer runs**: `0` `stale_hint_misses`, `0` `nonfinite_rejects`, `0` `silence_obs_ingested`, and `0` `organ_timeouts` across every run.
+  - Live mid-run commands verified on both `v4_final_cuda0_15m` and `v4_final_metal_15m`: `set_modulation` (`high_explore`) and `set_law` (`P2b → P2a`) both ACKed cleanly without interrupting execution.
+  - Held-out `m5` confirmation (`v4_final_metal_holdout_90s`, `seed=50902`): **`p2_cos_error=0.1410 < p0_cos_error=0.1489 < p1_cos_error=0.2479`**.
+  - Matched 30s `cuda:0` observer-on vs observer-off (`seed=50903`): `4,251` vs `4,241` ticks (**`0.2%` delta**).
+  - Read-only §3B API: **49 cataloged metrics** live and cross-host verified (`x299`, `m5`, `lenobox`), `go test -race ./...` passing on `x299`, `405` on mutations.
+
+### Known Scoped Follow-Ups (Honestly Recorded)
+1. **Persist `DevWorld::next_release_seq_` inside checkpoints**: Post-restore `restore_60s` runs preserved `lifetime_ms` (including real wall downtime), `a3_bridges` (`810 → 1712`/`1726`), and `d1_entries=4`, while C5 conservatively rejected `600` (`cuda:0`) / `619` (`m5`) matches against the fresh world's reset `public_release_seq=1`.
+2. **Full multi-step online learner history slots (`slots[0..3]`)**: `record_observed_transition_sample()` currently populates only `slots[0]`; populating ordered history slots `1..3` will let online `p2_cos_error` leverage multi-step context like `v4_suite`.
+3. **Optional compact CUDA slab-hint batch ABI**: Revisit if H2D transfer of inline `PreparedContextItem` (`11,112 B`) dominates larger `B=4096`+ production batches.
+4. **Optional file-size decomposition**: Split `vivarium/v4_{host_probe,telemetry_store,sampler}.go` (703–829 LOC) and `apps/v4_suite.cpp` (~840 LOC) if further modularity is desired.
+
+
+
 
 
