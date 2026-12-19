@@ -251,6 +251,53 @@ bool ContinuumEngine::ensure_write_slab(uint64_t now_ms,
         fresh = slab_store_->allocate_writing_slab(now_ms);
     }
     if (fresh == V4_NO_SLOT) {
+        // Hot->Warm->Cold demotion: retire oldest PUBLISHED slab not actively pinned by
+        // current observed ingress or any live frontier head (preserving C4 exact endpoints).
+        uint32_t victim = V4_NO_SLOT;
+        uint64_t oldest_ms = UINT64_MAX;
+        for (uint32_t sid = 0; sid < cfg_.n_slabs; ++sid) {
+            if (sid == active_write_slab_ || sid == out_slab_id) continue;
+            const SlabRecord* cand = slab_store_->get_slab(sid);
+            if (!cand || cand->lifecycle != SlabLifecycle::PUBLISHED || cand->active_leases > 0) {
+                continue;
+            }
+            bool pinned_by_head = false;
+            for (const auto& fd : frontiers_) {
+                if (fd.head_hint.has_hint() && fd.head_hint.slab_id == sid) {
+                    pinned_by_head = true;
+                    break;
+                }
+            }
+            if (!pinned_by_head && cand->created_ms <= oldest_ms) {
+                oldest_ms = cand->created_ms;
+                victim = sid;
+            }
+        }
+        if (victim != V4_NO_SLOT) {
+            const SlabRecord* vsr = slab_store_->get_slab(victim);
+            if (vsr && vsr->valid_len > 0) {
+                WarmWindowEntry w{};
+                slab_store_->id_alloc().alloc_typed(w.window_id);
+                w.start_act_id = vsr->act_ids[0];
+                w.end_act_id = vsr->act_ids[vsr->valid_len - 1u];
+                w.geom_key = geom_.key;
+                w.role = OccRole::IMAGINED;
+                w.rclass = RetentionClass::ENDOGENOUS;
+                w.start_time_ms = vsr->created_ms;
+                w.end_time_ms = now_ms;
+                w.max_public_release_seq = vsr->max_public_release_seq;
+                w.z_start_fp16.assign(vsr->z_fp16.begin(), vsr->z_fp16.begin() + V4_DIM);
+                const size_t end_off = static_cast<size_t>(vsr->valid_len - 1u) * V4_DIM;
+                w.z_end_fp16.assign(vsr->z_fp16.begin() + static_cast<ptrdiff_t>(end_off),
+                                    vsr->z_fp16.begin() + static_cast<ptrdiff_t>(end_off + V4_DIM));
+                slab_store_->store_warm_window(w, &geom_);
+            }
+            slab_store_->request_retire(victim, now_ms);
+            slab_store_->try_reclaim(victim);
+            fresh = slab_store_->allocate_writing_slab(now_ms);
+        }
+    }
+    if (fresh == V4_NO_SLOT) {
         if (err) *err = "continuum_engine: no free slab available";
         return false;
     }
