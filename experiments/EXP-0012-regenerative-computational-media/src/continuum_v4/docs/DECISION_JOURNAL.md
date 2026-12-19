@@ -47,3 +47,20 @@ All 9/9 adversarial S0+S1 tests passed across `x299` CPU, `x299` `cuda:0`, `m5` 
 3. **Configurable `birth_cos_dist=0.08` for EG2**: Default `0.15` trapped most of EG2's `0.021..0.164` angular cone into `rdv_centers=1`. Lower configurable default to `0.08` for `v4_world_eg2.bin` profiles.
 4. **Publish real alt occurrences & bounded weak branch frontiers + `--host-id` alignment**: Publish actual `alt` rows with `branch_local_steps=0` on child branches, and pass/emit explicit `host_id` so `m5` telemetry aligns with `serve-api --host-id m5` rather than OS hostname `mac.lan`.
 
+---
+
+## Decision #3 — G2/G3 Empirical Review & Wave 4 (S4/S5) Fixes (2026-12-19)
+
+### Context & Measured G2/G3 Evidence
+All **15/15** adversarial S0–S3 tests passed across `x299` CPU, `x299` `cuda:0`, `m5` Metal, and `lenobox` CPU. Live 180s runs + fresh-process restores verified:
+- `v4_g23_cuda0_180s`: `observed=165`, `imagined=292,264`, `a3_bridges=156`, `d1_entries=4`, `rdv_centers=10`, `slab_demotions=81`, `ckpt_count=3`, `p0_cos_error=0.1537`, `p2_cos_error` regressed `v1=0.1630 -> v3=0.2583`, `evidence_matched=0`. Restore (`v4_g23_cuda0_restore_15s`) preserved continuity (`lifetime_ms 179,993 -> 207,971`, `a3 156 -> 309`, `stale=0`, `nonfinite=0`).
+- `v4_g23_metal_180s`: `observed=165`, `imagined=213,544`, `a3_bridges=156`, `d1_entries=4`, `rdv_centers=10`, `slab_demotions=57`, `ckpt_count=3`, `p0_cos_error=0.1455`, `p2_cos_error` regressed `v1=0.1531 -> v3=0.3662`, `host: "m5"` aligned in API. Restore (`v4_g23_metal_restore_15s`) achieved `p2_cos_error=0.1206 < p0_cos_error=0.1469`.
+- Metal profiling showed `P2b+H` (`B=16`) became compute-bound inside the 1-simdgroup-per-item `W_z`/`W_c` matvec loop (`5.059 ms GPU / 5.939 ms batch`).
+
+### Wave 4 Decisions & Fixes
+1. **C3 basis-version consistency + validation-gated model promotion (`continuum_engine_learn.cpp`)**: Re-project all training samples consistently onto the candidate `rep_h1_` basis in a local fit copy before fitting (never mix `h_vec` versions), stamp `cand.h_version`, and promote only when `val_cos_err < incumbent_val_cos_err_ && val_cos_err <= p0_val_cos_err * 1.05f`. Count rejected shadow candidates in `law_shadow_evals`.
+2. **Real-time prefix release queue (`continuum_engine.cpp`)**: Buffer `DevWorld::advance_to()` packets ordered by `source_time_ms` and release strictly when `p.source_time_ms <= lifetime_ms` (zero during silence) in order: `matcher->ingest_observation` → `SlabStore` append → `emit_observed_anchor_commitment`. Fixes `evidence_matched=0` / `prospective_clean=0`.
+3. **Metal `P2a`/`P2b+H` kernel optimization (`metal_shader_src.hpp`)**: Vectorize with `float4` loads/FMAs and/or 4 simdgroups/item (128 threads/threadgroup) while preserving exact ABI, 0 atomics, and `<= 1e-4` CPU parity.
+4. **Wire S4 (`continuum_engine_s4.cpp`)**: Integrate `OrganHub` (single-winner waits, fork abandonment, disabled during silence), `G_c`, `G_internal`, `E0` (separate `r_expr` `tau=30s`), `F_m` self-modulation predictor, and optional `--microscope-interval-sec` (0 = OFF by default).
+
+

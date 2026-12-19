@@ -793,6 +793,14 @@ func MetricsCatalog() []MetricCatalogEntry {
 		{Metric: "law_shadow_evals", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Zero-influence shadow law evaluations completed."},
 		{Metric: "slab_demotions", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Hot-to-warm slab demotions completed."},
 		{Metric: "slab_reclaims", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Retired slabs reclaimed with bumped generation."},
+		{Metric: "organ_queries_dispatched", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative read-only organ inquiry queries dispatched."},
+		{Metric: "organ_waits_resumed", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative WAITING_FOR_ORGAN waits resumed with valid responses."},
+		{Metric: "organ_timeouts", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative organ waits expired without valid response."},
+		{Metric: "g_internal_triggers", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative non-horizon G_internal focus triggers."},
+		{Metric: "e0_attempts", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative optional E0 expression attempts emitted."},
+		{Metric: "e0_withheld", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative E0 expression candidates lawfully withheld."},
+		{Metric: "action_effects_observed", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative bounded action vs no-op world effects observed."},
+		{Metric: "fm_pred_err", Unit: "cos_dist", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Self-modulation prediction error (F_m)."},
 	}
 }
 

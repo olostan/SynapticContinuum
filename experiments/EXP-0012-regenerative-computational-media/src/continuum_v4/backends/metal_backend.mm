@@ -324,7 +324,7 @@ public:
             [enc setBuffer:buf_out_      offset:0 atIndex:9];
 
             MTLSize grid = MTLSizeMake(desc.ready_count, 1, 1);
-            MTLSize tgsz = MTLSizeMake(32, 1, 1);  // 1 simdgroup per batch item
+            MTLSize tgsz = MTLSizeMake(128, 1, 1);  // 4 simdgroups per batch item
             [enc dispatchThreadgroups:grid threadsPerThreadgroup:tgsz];
             [enc endEncoding];
 

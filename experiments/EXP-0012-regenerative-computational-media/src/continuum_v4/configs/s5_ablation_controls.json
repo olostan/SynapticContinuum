@@ -1,0 +1,62 @@
+{
+  "manifest_id": "s5_ablation_controls",
+  "schema_version": 1,
+  "description": "Paired ablation and negative-control matrix for S5 scientific evaluation (preserve negative results alongside positive findings).",
+  "axes": [
+    {
+      "axis": "pred_law",
+      "variants": ["P0", "P1", "P2a", "P2b"],
+      "primary_question": "Does learned multiplicative/affine context reduce held-out prospective cosine error vs no-motion/secant (P0) and episodic analogy (P1)?"
+    },
+    {
+      "axis": "rep_law",
+      "variants": ["H0", "H1a", "H1b"],
+      "primary_question": "Does contrastive+variance H1b improve switch/reversal distinction over variance-only H1a and absent H0?"
+    },
+    {
+      "axis": "assoc_law",
+      "variants": ["A0", "A1", "A3"],
+      "primary_question": "Do transient priming (A1, tau=10s) and durable distinct-episode bridges (A3) alter later retrieval beyond unprimed top-32?"
+    },
+    {
+      "axis": "disp_law",
+      "variants": ["D0", "D1"],
+      "primary_question": "Does masked scoped contingency EMA (D1) alter selection beyond absent disposition (D0) without reply/silence reward?"
+    },
+    {
+      "axis": "mod_mode",
+      "variants": ["normal", "fixed", "shuffled"],
+      "primary_question": "Are M6 modulation effects causally tied to actual internal state rather than drift or arbitrary gain?"
+    },
+    {
+      "axis": "index_mode",
+      "variants": ["on", "lag", "off"],
+      "primary_question": "Does disabling or lagging the derived RendezvousIndex leave authoritative occurrences and core loop intact?"
+    },
+    {
+      "axis": "retention_policy",
+      "variants": ["R0", "R1"],
+      "primary_question": "Does R1 stratified retention preserve rare/contradictory windows better than FIFO ring R0 under identical byte cap?"
+    },
+    {
+      "axis": "organ_mode",
+      "variants": ["on", "disabled", "passive"],
+      "primary_question": "Does native G_c/G_internal/E0 dispatch outperform disabled and passive-matched controls?"
+    },
+    {
+      "axis": "strict_silence",
+      "variants": ["ingress_on", "strict_silence"],
+      "primary_question": "During zero-ingress windows, are zero OBSERVED_REPORT packets ingested and can heads lawfully park without forced energy?"
+    },
+    {
+      "axis": "microscope",
+      "variants": ["off", "on"],
+      "primary_question": "Does microscope sampling (--microscope-interval-sec 0 vs >0) introduce zero writes when off and negligible observer effect when on?"
+    },
+    {
+      "axis": "observer_telemetry",
+      "variants": ["obs_off", "obs_on"],
+      "primary_question": "Does --no-telemetry preserve matched evidence counts and confirm non-blocking §3B observability overhead?"
+    }
+  ]
+}

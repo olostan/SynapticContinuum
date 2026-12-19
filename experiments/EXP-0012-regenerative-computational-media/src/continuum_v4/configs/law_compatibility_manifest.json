@@ -1,0 +1,31 @@
+{
+  "manifest_id": "law_compatibility_manifest",
+  "schema_version": 1,
+  "abi_version": 1,
+  "description": "Registry contract for all 13 SynapticContinuum V4 law families (common/v4_law_registry.hpp).",
+  "global_rules": {
+    "immutable_profile_ids": true,
+    "zero_id_reserved": true,
+    "shadow_install_routing_prob": 0.0,
+    "gradual_routing_step": 0.1,
+    "drain_before_retire": true,
+    "require_zero_leases_before_retire": true,
+    "stateful_ab_requires_isolated_fork": true,
+    "mixed_routing_is_intervention_not_ab": true
+  },
+  "families": [
+    { "id": 0,  "name": "Context",        "required": true,  "fallback": "C0",      "compare_mode": "shadow_or_fork", "backends": ["cpu", "cuda", "metal"], "compat": "GeometryKey + F1=512 independent of H" },
+    { "id": 1,  "name": "Prediction",     "required": true,  "fallback": "P0",      "compare_mode": "shadow",         "backends": ["cpu", "cuda", "metal"], "compat": "GeometryKey + model_version + h_version (H0 fallback on mismatch)" },
+    { "id": 2,  "name": "Representation", "required": true,  "fallback": "H0",      "compare_mode": "shadow_or_fork", "backends": ["cpu", "cuda", "metal"], "compat": "basis_version + h_dim (0/16/32/64) + Procrustes check" },
+    { "id": 3,  "name": "Association",    "required": true,  "fallback": "A0",      "compare_mode": "fork",           "backends": ["cpu", "cuda", "metal"], "compat": "WindowId+OccRole+key_version; A2 ordered_fp isolation" },
+    { "id": 4,  "name": "Disposition",    "required": false, "fallback": "D0",      "compare_mode": "fork",           "backends": ["cpu", "cuda", "metal"], "compat": "key_hash + version; masked EMA (NaN=ignore)" },
+    { "id": 5,  "name": "Selection",      "required": true,  "fallback": "T0",      "compare_mode": "fork",           "backends": ["cpu", "cuda", "metal"], "compat": "q<=0 parks; weak branch 1-dot>=0.1 within 0.15" },
+    { "id": 6,  "name": "Cadence",        "required": true,  "fallback": "q_grant=1","compare_mode": "fork",          "backends": ["cpu", "cuda", "metal"], "compat": "c0*(1+floor(log2(1+local_steps))) capped 16*c0" },
+    { "id": 7,  "name": "Index",          "required": false, "fallback": "off",     "compare_mode": "fork",           "backends": ["cpu"],                  "compat": "Purely derived; zero mutation of authoritative coords" },
+    { "id": 8,  "name": "Retention",      "required": true,  "fallback": "R0",      "compare_mode": "fork",           "backends": ["cpu"],                  "compat": "C4 exact 256D FP16 endpoints + proj32_version" },
+    { "id": 9,  "name": "Evidence",       "required": true,  "fallback": "strict_c5","compare_mode": "shadow",        "backends": ["cpu"],                  "compat": "receipt_seq < target_release_seq + all 8 watermarks" },
+    { "id": 10, "name": "Learner",        "required": true,  "fallback": "frozen",  "compare_mode": "shadow",         "backends": ["cpu"],                  "compat": "Chronological group split; validation-gated promotion" },
+    { "id": 11, "name": "Modulation",     "required": true,  "fallback": "fixed",   "compare_mode": "fork",           "backends": ["cpu", "cuda", "metal"], "compat": "M6 rev + max_public_release_seq watermark" },
+    { "id": 12, "name": "OrganAction",    "required": false, "fallback": "disabled","compare_mode": "fork",           "backends": ["cpu"],                  "compat": "Single-winner wait (IntentId, wait_gen); fork abandons waits" }
+  ]
+}

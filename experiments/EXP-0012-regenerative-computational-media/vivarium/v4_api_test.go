@@ -475,9 +475,15 @@ func TestV4APIS23MetricsAndHostIDAlignment(t *testing.T) {
 		"p0_cos_error", "p1_cos_error", "p2_cos_error", "p2_model_version",
 		"h1_dim", "a3_bridges", "d1_entries", "ckpt_count", "ckpt_bytes_written",
 		"law_shadow_evals", "slab_demotions", "slab_reclaims",
+		"organ_queries_dispatched", "organ_waits_resumed", "organ_timeouts",
+		"g_internal_triggers", "e0_attempts", "e0_withheld",
+		"action_effects_observed", "fm_pred_err",
 	} {
 		if !seen[want] {
 			t.Fatalf("metric %q missing from catalog", want)
 		}
+	}
+	if len(catResp.Metrics) != 49 {
+		t.Fatalf("expected 49 cataloged metrics, got %d", len(catResp.Metrics))
 	}
 }

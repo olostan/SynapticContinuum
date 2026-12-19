@@ -280,14 +280,26 @@ inline float tg_dot_256(threadgroup const float* a, threadgroup const float* b, 
 }
 
 inline float tg_dot_dev_256(device const float* a, threadgroup const float* b, uint lane) {
+    device const float4* a4 = (device const float4*)a;
+    threadgroup const float4* b4 = (threadgroup const float4*)b;
     float s = 0.0f;
-    for (uint d = lane; d < V4_DIM; d += 32u) s += a[d] * b[d];
+    for (uint k = lane; k < (V4_DIM >> 2); k += 32u) {
+        float4 av = a4[k];
+        float4 bv = b4[k];
+        s += dot(av, bv);
+    }
     return simd_sum(s);
 }
 
 inline float tg_dot_dev_512(device const float* a, threadgroup const float* b, uint lane) {
+    device const float4* a4 = (device const float4*)a;
+    threadgroup const float4* b4 = (threadgroup const float4*)b;
     float s = 0.0f;
-    for (uint d = lane; d < V4_F1_BASE_DIM; d += 32u) s += a[d] * b[d];
+    for (uint k = lane; k < (V4_F1_BASE_DIM >> 2); k += 32u) {
+        float4 av = a4[k];
+        float4 bv = b4[k];
+        s += dot(av, bv);
+    }
     return simd_sum(s);
 }
 
@@ -327,7 +339,9 @@ inline bool tg_decode_step(threadgroup const float* z,
     return tg_normalize_256(scratch, out, lane);
 }
 
-// One threadgroup (32 lanes = 1 simdgroup) per batch item.
+// One threadgroup (128 threads = 4 simdgroups) per batch item.
+// P2a/P2b+H rows are partitioned across all 4 simdgroups with float4 dot products
+// (zero cross-simdgroup reduction inside the matvec loop, 0 atomics).
 kernel void v4_execute_batch_kernel(
     constant V4MetalParams&             P              [[buffer(0)]],
     device const ulong*                 slab_gen       [[buffer(1)]],
@@ -340,14 +354,16 @@ kernel void v4_execute_batch_kernel(
     device const MPreparedContextItem*  items          [[buffer(8)]],
     device MBatchOutputItem*            out_items      [[buffer(9)]],
     uint tg_id [[threadgroup_position_in_grid]],
+    uint tid   [[thread_index_in_threadgroup]],
+    uint sg_id [[simdgroup_index_in_threadgroup]],
     uint lane  [[thread_index_in_simdgroup]]) {
 
     if (tg_id >= P.ready_count) return;
     device const MPreparedContextItem& it = items[tg_id];
     device MBatchOutputItem& out = out_items[tg_id];
 
-    // Zero output metadata on lane 0
-    if (lane == 0u) {
+    // Zero output metadata on thread 0
+    if (tid == 0u) {
         out.emitted_primary    = 0u;
         out.emitted_alt        = 0u;
         out.new_status         = (uchar)STATUS_PARKED;
@@ -377,65 +393,140 @@ kernel void v4_execute_batch_kernel(
     threadgroup float g_vec[V4_P2_RANK];
     threadgroup float gh_vec[V4_P2_RANK];
     threadgroup float hm_vec[V4_H_MAX_DIM];
+    threadgroup uint  abort_flag;
+    threadgroup uint  stale_shared;
 
-    uint stale_misses = 0u;
-    bool ok_z = gather_hint_vec(it.frontier.head_hint, it.frontier.head_act_id, P,
-                                slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, z_cur);
-    if (!ok_z) {
-        if (lane == 0u) out.stale_hint_misses = 1u;
-        return;
-    }
-    if (!tg_all_finite_256(z_cur, lane)) {
-        if (lane == 0u) out.nonfinite_rejected = 1u;
-        return;
-    }
+    if (tid == 0u) { abort_flag = 0u; stale_shared = 0u; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
 
-    // Build F1 base (512 floats strictly independent of H) when needed by P2a/P2b
-    bool need_f1 = (P.pred_law == PRED_P2A || P.pred_law == PRED_P2B);
-    if (need_f1) {
-        for (uint j = lane; j < V4_F1_BASE_DIM; j += 32u) f1_base[j] = 0.0f;
-        simdgroup_barrier(mem_flags::mem_threadgroup);
-        for (uint s = 0u; s < V4_F1_SLOTS; ++s) {
-            if (!it.slots[s].present) continue;
-            bool got = gather_hint_vec(it.slots[s].hint, it.slots[s].act_id, P,
-                                       slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, tmp_vec);
-            if (!got) {
-                stale_misses += 1u;
-                continue;
+    if (sg_id == 0u) {
+        uint stale_misses = 0u;
+        bool ok_z = gather_hint_vec(it.frontier.head_hint, it.frontier.head_act_id, P,
+                                    slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, z_cur);
+        if (!ok_z) {
+            if (lane == 0u) { out.stale_hint_misses = 1u; abort_flag = 1u; }
+        } else if (!tg_all_finite_256(z_cur, lane)) {
+            if (lane == 0u) { out.nonfinite_rejected = 1u; abort_flag = 1u; }
+        }
+
+        // Build F1 base (512 floats strictly independent of H) when needed by P2a/P2b
+        bool need_f1 = (abort_flag == 0u) && (P.pred_law == PRED_P2A || P.pred_law == PRED_P2B);
+        if (need_f1) {
+            for (uint j = lane; j < V4_F1_BASE_DIM; j += 32u) f1_base[j] = 0.0f;
+            simdgroup_barrier(mem_flags::mem_threadgroup);
+            for (uint s = 0u; s < V4_F1_SLOTS; ++s) {
+                if (!it.slots[s].present) continue;
+                bool got = gather_hint_vec(it.slots[s].hint, it.slots[s].act_id, P,
+                                           slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, tmp_vec);
+                if (!got) {
+                    stale_misses += 1u;
+                    continue;
+                }
+                if (!tg_all_finite_256(tmp_vec, lane)) {
+                    if (lane == 0u) { out.nonfinite_rejected = 1u; abort_flag = 1u; }
+                    break;
+                }
+                uint base = s * V4_F1_SLOT_W;
+                if (P.proj32_is_identity != 0u) {
+                    f1_base[base + lane] = tmp_vec[lane] * V4_P32_SCALE;
+                } else {
+                    for (uint r = 0u; r < V4_PROJ32_DIM; ++r) {
+                        float dp = tg_dot_dev_256(proj32_mat + r * V4_DIM, tmp_vec, lane);
+                        if (lane == 0u) f1_base[base + r] = dp;
+                    }
+                }
+                if (lane == 0u) {
+                    f1_base[base + 32u] = 1.0f;
+                    f1_base[base + 33u] = it.slots[s].time_known ? 1.0f : 0.0f;
+                    f1_base[base + 34u] = it.slots[s].time_known ? v4_clamp_f(it.slots[s].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+                    uint ridx = (uint)it.slots[s].role;
+                    if (ridx < 5u) f1_base[base + 35u + ridx] = 1.0f;
+                    f1_base[base + 40u] = it.slots[s].same_track ? 1.0f : 0.0f;
+                    f1_base[base + 41u] = it.slots[s].track_known ? 1.0f : 0.0f;
+                }
+                simdgroup_barrier(mem_flags::mem_threadgroup);
             }
-            if (!tg_all_finite_256(tmp_vec, lane)) {
-                if (lane == 0u) out.nonfinite_rejected = 1u;
-                return;
-            }
-            uint base = s * V4_F1_SLOT_W;
-            if (P.proj32_is_identity != 0u) {
-                f1_base[base + lane] = tmp_vec[lane] * V4_P32_SCALE;
-            } else {
-                for (uint r = 0u; r < V4_PROJ32_DIM; ++r) {
-                    float dp = tg_dot_dev_256(proj32_mat + r * V4_DIM, tmp_vec, lane);
-                    if (lane == 0u) f1_base[base + r] = dp;
+            if (abort_flag == 0u) {
+                if (lane < V4_M_DIM) f1_base[504u + lane] = P.mod_m[lane];
+                if (lane == 0u) {
+                    f1_base[510u] = it.horizon_known ? v4_clamp_f(it.horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+                    f1_base[511u] = it.horizon_known ? 1.0f : 0.0f;
                 }
             }
-            if (lane == 0u) {
-                f1_base[base + 32u] = 1.0f;
-                f1_base[base + 33u] = it.slots[s].time_known ? 1.0f : 0.0f;
-                f1_base[base + 34u] = it.slots[s].time_known ? v4_clamp_f(it.slots[s].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
-                uint ridx = (uint)it.slots[s].role;
-                if (ridx < 5u) f1_base[base + 35u + ridx] = 1.0f;
-                f1_base[base + 40u] = it.slots[s].same_track ? 1.0f : 0.0f;
-                f1_base[base + 41u] = it.slots[s].track_known ? 1.0f : 0.0f;
+        }
+        if (lane == 0u) stale_shared = stale_misses;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (abort_flag != 0u) return;
+
+    // Parallel P2a / P2b (+ optional H residual) across all 4 simdgroups (128 threads)
+    bool is_p2 = (P.pred_law == PRED_P2A || P.pred_law == PRED_P2B);
+    if (is_p2) {
+        uint midx = it.model_slot_idx;
+        if (midx >= P.max_model_slots) {
+            if (tid == 0u) out.stale_hint_misses = stale_shared + 1u;
+            return;
+        }
+        device const MModelWeightsPacket& W = models[midx];
+        // Normalize f1_base in-place across all 128 threads
+        for (uint j = tid; j < V4_F1_BASE_DIM; j += 128u) {
+            float sd = W.normalizer_std[j];
+            f1_base[j] = (f1_base[j] - W.normalizer_mean[j]) / (sd > 1e-6f ? sd : 1.0f);
+        }
+        bool use_p2b = (P.pred_law == PRED_P2B) && (W.has_p2b_interaction != 0u);
+        uint hd = (it.h_dim <= V4_H_MAX_DIM) ? it.h_dim : V4_H_MAX_DIM;
+        bool use_h = (P.pred_law == PRED_P2B) && (W.has_h_residual != 0u) && (hd > 0u) && (it.h_mask != 0ul);
+        if (use_h) {
+            for (uint j = tid; j < hd; j += 128u) {
+                hm_vec[j] = ((it.h_mask >> j) & 1ul) ? it.h_vec[j] : 0.0f;
             }
-            simdgroup_barrier(mem_flags::mem_threadgroup);
         }
-        if (lane < V4_M_DIM) f1_base[504u + lane] = P.mod_m[lane];
-        if (lane == 0u) {
-            f1_base[510u] = it.horizon_known ? v4_clamp_f(it.horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
-            f1_base[511u] = it.horizon_known ? 1.0f : 0.0f;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        if (use_p2b) {
+            for (uint r = sg_id; r < V4_P2_RANK; r += 4u) {
+                float uz = tg_dot_dev_256(W.U + r * V4_DIM, z_cur, lane);
+                float vc = tg_dot_dev_512(W.V + r * V4_F1_BASE_DIM, f1_base, lane);
+                if (lane == 0u) g_vec[r] = uz * vc;
+            }
         }
-        simdgroup_barrier(mem_flags::mem_threadgroup);
+        if (use_h) {
+            for (uint r = sg_id; r < V4_P2_RANK; r += 4u) {
+                float uzz = tg_dot_dev_256(W.U_z + r * V4_DIM, z_cur, lane);
+                float s_h = 0.0f;
+                for (uint j = lane; j < hd; j += 32u) s_h += W.V_h[r * V4_H_MAX_DIM + j] * hm_vec[j];
+                float vhh = simd_sum(s_h);
+                if (lane == 0u) gh_vec[r] = uzz * vhh;
+            }
+        }
+        if (use_p2b || use_h) threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        // 4 simdgroups compute 64 output rows each using float4 dot products
+        for (uint i = sg_id; i < V4_DIM; i += 4u) {
+            float acc = tg_dot_dev_256(W.W_z + i * V4_DIM, z_cur, lane)
+                      + tg_dot_dev_512(W.W_c + i * V4_F1_BASE_DIM, f1_base, lane);
+            if (use_p2b) {
+                float s_g = 0.0f;
+                if (lane < V4_P2_RANK) s_g = W.W_g[i * V4_P2_RANK + lane] * g_vec[lane];
+                acc += simd_sum(s_g);
+            }
+            if (use_h) {
+                float s_h = 0.0f;
+                for (uint j = lane; j < hd; j += 32u) s_h += W.W_h[i * V4_H_MAX_DIM + j] * hm_vec[j];
+                acc += simd_sum(s_h);
+                float s_gh = 0.0f;
+                if (lane < V4_P2_RANK) s_gh = W.W_gh[i * V4_P2_RANK + lane] * gh_vec[lane];
+                acc += simd_sum(s_gh);
+            }
+            if (lane == 0u) disp[i] = W.b[i] + acc;
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
     }
 
-    // Evaluate candidates
+    if (sg_id != 0u) return;
+
+    uint stale_misses = stale_shared;
+    // Evaluate candidates & finalize on simdgroup 0
     uchar cand_valid[V4_P1_MAX_CANDS] = {0, 0, 0, 0};
     float R_scores[V4_P1_MAX_CANDS]   = {0.0f, 0.0f, 0.0f, 0.0f};
     float q_scores[V4_P1_MAX_CANDS]   = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -496,66 +587,7 @@ kernel void v4_execute_batch_kernel(
             }
         }
     } else {
-        // P2a or P2b (+ optional H residual)
-        uint midx = it.model_slot_idx;
-        if (midx >= P.max_model_slots) {
-            if (lane == 0u) out.stale_hint_misses = stale_misses + 1u;
-            return;
-        }
-        device const MModelWeightsPacket& W = models[midx];
-        // Normalize f1_base in-place
-        for (uint j = lane; j < V4_F1_BASE_DIM; j += 32u) {
-            float sd = W.normalizer_std[j];
-            f1_base[j] = (f1_base[j] - W.normalizer_mean[j]) / (sd > 1e-6f ? sd : 1.0f);
-        }
-        simdgroup_barrier(mem_flags::mem_threadgroup);
-
-        bool use_p2b = (P.pred_law == PRED_P2B) && (W.has_p2b_interaction != 0u);
-        uint hd = (it.h_dim <= V4_H_MAX_DIM) ? it.h_dim : V4_H_MAX_DIM;
-        bool use_h = (P.pred_law == PRED_P2B) && (W.has_h_residual != 0u) && (hd > 0u) && (it.h_mask != 0ul);
-
-        if (use_p2b) {
-            for (uint r = 0u; r < V4_P2_RANK; ++r) {
-                float uz = tg_dot_dev_256(W.U + r * V4_DIM, z_cur, lane);
-                float vc = tg_dot_dev_512(W.V + r * V4_F1_BASE_DIM, f1_base, lane);
-                if (lane == 0u) g_vec[r] = uz * vc;
-            }
-            simdgroup_barrier(mem_flags::mem_threadgroup);
-        }
-        if (use_h) {
-            for (uint j = lane; j < hd; j += 32u) {
-                hm_vec[j] = ((it.h_mask >> j) & 1ul) ? it.h_vec[j] : 0.0f;
-            }
-            simdgroup_barrier(mem_flags::mem_threadgroup);
-            for (uint r = 0u; r < V4_P2_RANK; ++r) {
-                float uzz = tg_dot_dev_256(W.U_z + r * V4_DIM, z_cur, lane);
-                float s_h = 0.0f;
-                for (uint j = lane; j < hd; j += 32u) s_h += W.V_h[r * V4_H_MAX_DIM + j] * hm_vec[j];
-                float vhh = simd_sum(s_h);
-                if (lane == 0u) gh_vec[r] = uzz * vhh;
-            }
-            simdgroup_barrier(mem_flags::mem_threadgroup);
-        }
-
-        for (uint i = 0u; i < V4_DIM; ++i) {
-            float acc = tg_dot_dev_256(W.W_z + i * V4_DIM, z_cur, lane)
-                      + tg_dot_dev_512(W.W_c + i * V4_F1_BASE_DIM, f1_base, lane);
-            if (use_p2b) {
-                float s_g = 0.0f;
-                if (lane < V4_P2_RANK) s_g = W.W_g[i * V4_P2_RANK + lane] * g_vec[lane];
-                acc += simd_sum(s_g);
-            }
-            if (use_h) {
-                float s_h = 0.0f;
-                for (uint j = lane; j < hd; j += 32u) s_h += W.W_h[i * V4_H_MAX_DIM + j] * hm_vec[j];
-                acc += simd_sum(s_h);
-                float s_gh = 0.0f;
-                if (lane < V4_P2_RANK) s_gh = W.W_gh[i * V4_P2_RANK + lane] * gh_vec[lane];
-                acc += simd_sum(s_gh);
-            }
-            if (lane == 0u) disp[i] = W.b[i] + acc;
-        }
-        simdgroup_barrier(mem_flags::mem_threadgroup);
+        // P2a/P2b disp[0..255] already computed in parallel across all 4 simdgroups
         if (tg_decode_step(z_cur, disp, tan, lane, cand_z[0], scratch)) {
             cand_valid[0] = 1u;
             R_scores[0] = 0.6f;

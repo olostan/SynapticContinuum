@@ -24,7 +24,7 @@ CPU_SRCS    := $(wildcard backends/cpu_backend.cpp)
 CUDA_SRCS   := $(wildcard backends/cuda_backend.cu)
 METAL_SRCS  := $(wildcard backends/metal_backend.mm)
 RUNTIME_SRCS := $(wildcard runtime/*.cpp) $(wildcard world_organs/*.cpp) $(wildcard learning/*.cpp)
-SUITE_EXTRA_SRCS := $(wildcard apps/v4_suite_s23.cpp)
+SUITE_EXTRA_SRCS := $(wildcard apps/v4_suite_s23.cpp apps/v4_suite_s4.cpp)
 
 HAVE_CPU_BACKEND   := $(CPU_SRCS)
 HAVE_CUDA_BACKEND  := $(CUDA_SRCS)
