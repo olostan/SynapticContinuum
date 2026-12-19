@@ -253,7 +253,11 @@ int main(int argc, char** argv) {
         else if (arg == "--no-telemetry") no_telemetry = true;
         else if (arg == "--seed") cfg.seed = std::stoull(need("--seed"));
         else if (arg == "--batch-target") cfg.batch_target = static_cast<uint32_t>(std::stoul(need("--batch-target")));
-        else if (arg == "--max-steps") max_steps = std::stoull(need("--max-steps"));
+        else if (arg == "--max-steps" || arg == "--max-ticks") max_steps = std::stoull(need(arg.c_str()));
+        // Legacy vivarium launch compatibility aliases
+        else if (arg == "--max-wall-sec") duration_sec = std::stod(need("--max-wall-sec"));
+        else if (arg == "--telemetry-interval") obs_interval_sec = std::stod(need("--telemetry-interval"));
+        else if (arg == "--mode" || arg == "--ckpt-interval-sec") { (void)need(arg.c_str()); }
         else if (arg == "--index-mode") {
             std::string v = need("--index-mode");
             if (v == "on") cfg.index_mode = v4::IndexMode::ON;

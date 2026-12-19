@@ -314,9 +314,10 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
         if (!ok) {
             if (tid == 0u) sm.nonfinite = 1u;
         } else if (tid == 0u) {
+            const float p0_r = it.has_recent_disp ? 0.5f : 0.0f;
             sm.cand_valid[0] = 1u;
-            sm.R_scores[0] = 1.0f;
-            sm.q_scores[0] = v4_t1_score(1.0f, it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
+            sm.R_scores[0] = p0_r;
+            sm.q_scores[0] = v4_t1_score(p0_r, it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
         }
         __syncthreads();
     } else if (desc.pred_law == PredLaw::P1) {
@@ -484,7 +485,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
     if (tid == 0u) {
         out.emitted_primary   = 1u;
         out.emitted_alt       = (a_idx >= 0) ? 1u : 0u;
-        out.new_status        = FrontierStatus::READY;
+        out.new_status        = FrontierStatus::DELAYED;
         out.local_steps_after = it.frontier.branch_local_steps + 1u;
         out.next_due_ms       = v4_cadence_next_due_ms(desc.batch_lifetime_ms, out.local_steps_after);
         out.primary_act_id    = ActId{desc.batch_id + 1u, static_cast<uint64_t>(item_idx) * 2ULL + 1ULL};
