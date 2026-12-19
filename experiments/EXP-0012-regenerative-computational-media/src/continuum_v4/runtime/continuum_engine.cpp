@@ -458,6 +458,7 @@ bool ContinuumEngine::ensure_write_slab(uint64_t now_ms, uint32_t need_rows, uin
                     if (fd.head_hint.has_hint() && fd.head_hint.slab_id == victim) {
                         fd.head_hint.flags = 0u;
                         fd.head_hint.slab_id = V4_NO_SLOT;
+                        fd.status = FrontierStatus::PARKED;
                     }
                 }
                 std::lock_guard<std::mutex> lk(stats_mu_);
@@ -507,14 +508,25 @@ void ContinuumEngine::maybe_revive_dormant(uint64_t lifetime_ms,
         if (fd.status != FrontierStatus::PARKED) continue;
         if (lifetime_ms < fd.last_step_ms + 250ULL) continue;  // AUD-V4-014.3 cooldown
         float pz[V4_DIM];
-        if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, pz) != ResolveStatus::EXACT) continue;
+        bool have_pz = (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, pz) == ResolveStatus::EXACT);
+        if (!have_pz) {
+            auto own = traj_hist_->walk_own(fd.traj_id, 1);
+            if (!own.empty()) { std::memcpy(pz, own[0].z_256, sizeof(pz)); have_pz = true; }
+        }
+        if (!have_pz) continue;
         if (v4_vec_dot(pz, obs.z_256, V4_DIM) >= 0.85f) {
             // NEVER overwrite parked frontier or mutate historical parent — store trig_act on child!
             FrontierDesc child{};
             if (!slab_store_->id_alloc().alloc_typed(child.traj_id)) return;
-            child.head_act_id = fd.head_act_id;
-            child.head_hint = fd.head_hint;
-            child.prev_act_id = trig_act;
+            if (fd.head_hint.has_hint()) {
+                child.head_act_id = fd.head_act_id;
+                child.head_hint = fd.head_hint;
+                child.prev_act_id = trig_act;
+            } else {
+                child.head_act_id = trig_act;
+                child.head_hint = trig_hint;
+                child.prev_act_id = fd.head_act_id;
+            }
             child.group_id = obs.group_id;
             child.track_hint = obs.track_hint;
             child.branch_local_steps = std::min<uint32_t>(4u, fd.branch_local_steps / 2u + fd.wake_count);

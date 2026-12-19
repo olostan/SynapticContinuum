@@ -103,11 +103,12 @@ std::string read_existing_lease_until(const fs::path& status_path) {
     if (pos == std::string::npos) return "";
     pos = body.find(':', pos);
     if (pos == std::string::npos) return "";
-    auto q1 = body.find('"', pos + 1);
-    if (q1 == std::string::npos) return "";
-    auto q2 = body.find('"', q1 + 1);
+    size_t p = pos + 1;
+    while (p < body.size() && (body[p] == ' ' || body[p] == '\t' || body[p] == '\n' || body[p] == '\r')) ++p;
+    if (p >= body.size() || body[p] != '"') return "";
+    auto q2 = body.find('"', p + 1);
     if (q2 == std::string::npos) return "";
-    return body.substr(q1 + 1, q2 - q1 - 1);
+    return body.substr(p + 1, q2 - p - 1);
 }
 
 std::string strip_leading_seq_prefix(const std::string& stem) {
