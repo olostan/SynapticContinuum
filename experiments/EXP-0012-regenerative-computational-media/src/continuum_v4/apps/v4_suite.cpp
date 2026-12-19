@@ -38,6 +38,15 @@
 #include <string>
 #include <vector>
 
+namespace v4_suite_ext {
+struct ExtTestResult {
+    std::string name;
+    bool        passed = false;
+    std::string detail;
+};
+std::vector<ExtTestResult> run_s23_tests(v4::IBatchBackend& backend);
+}  // namespace v4_suite_ext
+
 using namespace v4;
 
 namespace {
@@ -808,15 +817,22 @@ int main(int argc, char** argv) {
     }
 
     std::vector<TestResult> results;
-    results.push_back(test_geometry_c4_guard(args, *backend));
-    results.push_back(test_identity_lease_c5());
-    results.push_back(test_backend_stale_and_nonfinite(*backend));
-    results.push_back(test_same_z_diff_history_index_off(*backend));
-    results.push_back(test_a1_pre_shortlist_discovery());
-    results.push_back(test_a2_habituation_non_aliasing());
-    results.push_back(test_swapped_future_and_watermarks(args));
-    results.push_back(test_index_disabled_lagged_no_mutation());
-    results.push_back(test_strict_silence_no_forced_energy(args, *backend));
+    if (args.gate == "s1" || args.gate == "all") {
+        results.push_back(test_geometry_c4_guard(args, *backend));
+        results.push_back(test_identity_lease_c5());
+        results.push_back(test_backend_stale_and_nonfinite(*backend));
+        results.push_back(test_same_z_diff_history_index_off(*backend));
+        results.push_back(test_a1_pre_shortlist_discovery());
+        results.push_back(test_a2_habituation_non_aliasing());
+        results.push_back(test_swapped_future_and_watermarks(args));
+        results.push_back(test_index_disabled_lagged_no_mutation());
+        results.push_back(test_strict_silence_no_forced_energy(args, *backend));
+    }
+    if (args.gate == "s23" || args.gate == "all") {
+        for (const auto& er : v4_suite_ext::run_s23_tests(*backend)) {
+            results.push_back(TestResult{er.name, er.passed, er.detail});
+        }
+    }
 
     backend->shutdown();
 
