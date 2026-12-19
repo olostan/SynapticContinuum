@@ -159,7 +159,26 @@ void poll_commands(const fs::path& ind_dir,
             should_stop = true;
             detail = "stop_scheduled";
         } else if (body.find("\"checkpoint\"") != std::string::npos) {
-            detail = "snapshot_emitted";
+            auto ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count());
+            std::string ce;
+            if (engine.save_checkpoint(ms, true, &ce)) {
+                detail = "checkpoint_saved";
+            } else {
+                status = "skipped";
+                detail = ce.empty() ? "no_ckpt_dir" : ce;
+            }
+        } else if (body.find("\"fork\"") != std::string::npos) {
+            auto ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count());
+            std::string fe;
+            std::string fdir = (ind_dir / "fork_child_ckpt").string();
+            if (engine.fork_lineage(fdir, "fork_child", ms, &fe)) {
+                detail = "forked";
+            } else {
+                status = "error";
+                detail = fe;
+            }
         } else if (body.find("\"set_law\"") != std::string::npos) {
             v4::PredLaw pl = v4::PredLaw::P1;
             v4::SelLaw sl = v4::SelLaw::T1;
@@ -213,7 +232,18 @@ void print_usage(const char* argv0) {
               << "  --pred-law P0|P1|P2a|P2b   (default: P1)\n"
               << "  --sel-law T0|T1            (default: T1)\n"
               << "  --context-law C0|C1|C2     (default: C2)\n"
-              << "  --assoc-law A0|A1          (default: A1)\n"
+              << "  --assoc-law A0|A1|A3       (default: A3)\n"
+              << "  --rep-law H0|H1a|H1b       (default: H1a)\n"
+              << "  --disp-law D0|D1           (default: D1)\n"
+              << "  --mod-mode normal|fixed|shuffled (default: normal)\n"
+              << "  --retention-policy R0|R1   (default: R1)\n"
+              << "  --rdv-birth-dist FLOAT     (default: 0.08)\n"
+              << "  --max-frontiers N          (default: 64)\n"
+              << "  --host-id ID\n"
+              << "  --ckpt-in DIR\n"
+              << "  --ckpt-out DIR\n"
+              << "  --ckpt-interval-sec SEC    (default: 45)\n"
+              << "  --fork-from DIR\n"
               << "  --seed N                   (default: 42)\n"
               << "  --batch-target N           (default: 16)\n"
               << "  --max-steps N              (default: 0 = unlimited)\n";
@@ -257,7 +287,31 @@ int main(int argc, char** argv) {
         // Legacy vivarium launch compatibility aliases
         else if (arg == "--max-wall-sec") duration_sec = std::stod(need("--max-wall-sec"));
         else if (arg == "--telemetry-interval") obs_interval_sec = std::stod(need("--telemetry-interval"));
-        else if (arg == "--mode" || arg == "--ckpt-interval-sec") { (void)need(arg.c_str()); }
+        else if (arg == "--mode") { (void)need(arg.c_str()); }
+        else if (arg == "--ckpt-interval-sec") cfg.ckpt_interval_ms = static_cast<uint64_t>(std::stod(need("--ckpt-interval-sec")) * 1000.0);
+        else if (arg == "--ckpt-in") cfg.ckpt_in_dir = need("--ckpt-in");
+        else if (arg == "--ckpt-out") cfg.ckpt_out_dir = need("--ckpt-out");
+        else if (arg == "--fork-from") cfg.fork_from_dir = need("--fork-from");
+        else if (arg == "--host-id") cfg.host_id = need("--host-id");
+        else if (arg == "--rdv-birth-dist") cfg.rdv_birth_dist = std::stof(need("--rdv-birth-dist"));
+        else if (arg == "--max-frontiers") cfg.max_frontiers = static_cast<uint32_t>(std::stoul(need("--max-frontiers")));
+        else if (arg == "--rep-law") {
+            std::string v = need("--rep-law");
+            if (v == "H0") cfg.rep_mode = v4::HBasisMode::H0_ABSENT;
+            else if (v == "H1b") cfg.rep_mode = v4::HBasisMode::H1B_MIXED_CONTRAST;
+            else cfg.rep_mode = v4::HBasisMode::H1A_VARIANCE;
+        } else if (arg == "--disp-law") {
+            cfg.enable_d1 = (need("--disp-law") != "D0");
+        } else if (arg == "--mod-mode") {
+            std::string v = need("--mod-mode");
+            if (v == "fixed") cfg.mod_mode = v4::ModMode::FIXED;
+            else if (v == "shuffled") cfg.mod_mode = v4::ModMode::SHUFFLED;
+            else cfg.mod_mode = v4::ModMode::NORMAL;
+        } else if (arg == "--retention-policy") {
+            cfg.retention_policy = (need("--retention-policy") == "R0")
+                                       ? v4::RetentionPolicy::R0_RING
+                                       : v4::RetentionPolicy::R1_STRATIFIED;
+        }
         else if (arg == "--index-mode") {
             std::string v = need("--index-mode");
             if (v == "on") cfg.index_mode = v4::IndexMode::ON;
@@ -280,6 +334,7 @@ int main(int argc, char** argv) {
         } else if (arg == "--assoc-law") {
             std::string v = need("--assoc-law");
             cfg.enable_a1 = (v != "A0");
+            cfg.enable_a3 = (v == "A3");
         } else {
             std::cerr << "Unknown arg: " << arg << "\n";
             return 2;
@@ -320,7 +375,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    const std::string host = get_hostname();
+    const std::string host = cfg.host_id.empty() ? get_hostname() : cfg.host_id;
+    cfg.host_id = host;
     fs::path ind_dir;
     std::string ind_id = "v4_local";
     if (!ind_dir_str.empty()) {

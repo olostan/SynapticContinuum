@@ -22,6 +22,7 @@ enum class ContextLaw : uint8_t {
 // other trajectories, co-context siblings, index shortlist, or A1/A3 discovery lanes).
 struct CandidateWindow {
     WindowId       window_id;
+    GroupId        group_id;
     ActId          anchor_act_id;
     PhysHint       anchor_hint;
     ActId          next_act_id;          // optional post-anchor y_i for P1 (must be pre-commitment!)
