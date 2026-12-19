@@ -6,10 +6,9 @@ UNAME_S := $(shell uname -s)
 CXX      ?= g++
 NVCC     ?= nvcc
 CUDA_ARCH ?= sm_86
-BUILD_DIR ?= /mnt/work/v4_scratch/builds
+BUILD_DIR ?= $(if $(wildcard /mnt/work),/mnt/work/v4_scratch/builds,$(HOME)/v4_scratch/builds)
 
 ifeq ($(UNAME_S),Darwin)
-  BUILD_DIR := $(HOME)/v4_scratch/builds
   CXX       ?= clang++
   METAL_LDFLAGS := -framework Metal -framework Foundation -framework CoreFoundation
 else
@@ -21,14 +20,15 @@ NVCCFLAGS ?= -std=c++17 -O2 -arch=$(CUDA_ARCH) --fmad=false -I. -Xcompiler "-Wal
 LDFLAGS  ?= -pthread
 
 COMMON_HDRS := $(wildcard common/*.hpp) backends/backend_iface.hpp
-CPU_SRCS    := backends/cpu_backend.cpp
-CUDA_SRCS   := backends/cuda_backend.cu
-METAL_SRCS  := backends/metal_backend.mm
+CPU_SRCS    := $(wildcard backends/cpu_backend.cpp)
+CUDA_SRCS   := $(wildcard backends/cuda_backend.cu)
+METAL_SRCS  := $(wildcard backends/metal_backend.mm)
 RUNTIME_SRCS := $(wildcard runtime/*.cpp) $(wildcard world_organs/*.cpp) $(wildcard learning/*.cpp)
+SUITE_EXTRA_SRCS := $(wildcard apps/v4_suite_s23.cpp)
 
-HAVE_CPU_BACKEND   := $(wildcard backends/cpu_backend.cpp)
-HAVE_CUDA_BACKEND  := $(wildcard backends/cuda_backend.cu)
-HAVE_METAL_BACKEND := $(wildcard backends/metal_backend.mm)
+HAVE_CPU_BACKEND   := $(CPU_SRCS)
+HAVE_CUDA_BACKEND  := $(CUDA_SRCS)
+HAVE_METAL_BACKEND := $(METAL_SRCS)
 HAVE_S0_PROBE      := $(wildcard apps/v4_s0_probe.cpp)
 HAVE_SUITE         := $(wildcard apps/v4_suite.cpp)
 HAVE_RUN           := $(wildcard apps/continuum_v4_run.cpp)
@@ -114,7 +114,7 @@ suite: dirs
 		OBJS="$$OBJS $(BUILD_DIR)/metal_backend.o"; DEFS="$$DEFS -DV4_WITH_METAL"; \
 		LIBS="$$LIBS $(METAL_LDFLAGS)"; \
 	fi; \
-	$(CXX) $(CXXFLAGS) $$DEFS apps/v4_suite.cpp $(RUNTIME_SRCS) $$OBJS -o $(BUILD_DIR)/v4_suite $$LIBS
+	$(CXX) $(CXXFLAGS) $$DEFS apps/v4_suite.cpp $(SUITE_EXTRA_SRCS) $(RUNTIME_SRCS) $$OBJS -o $(BUILD_DIR)/v4_suite $$LIBS
 
 run: dirs
 	@test -n "$(HAVE_RUN)" || (echo "apps/continuum_v4_run.cpp not found"; exit 1)
