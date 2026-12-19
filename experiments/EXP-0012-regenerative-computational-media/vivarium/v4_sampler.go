@@ -346,12 +346,22 @@ func (s *V4Sampler) scanIndividuals(now time.Time) (map[string]IndividualDetailR
 
 		if ckpts, err := os.ReadDir(filepath.Join(indDir, "checkpoints")); err == nil {
 			for _, e := range ckpts {
-				if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && e.Name() != "latest.json" {
-					rec.Checkpoints = append(rec.Checkpoints, e.Name())
+				if e.IsDir() {
+					continue
+				}
+				name := e.Name()
+				if (strings.HasSuffix(name, ".json") && name != "latest.json") || strings.HasSuffix(name, ".v4c") {
+					rec.Checkpoints = append(rec.Checkpoints, name)
 				}
 			}
 			sort.Strings(rec.Checkpoints)
 			rec.CheckpointCount = len(rec.Checkpoints)
+			if rec.LastCkptID == nil && len(rec.Checkpoints) > 0 {
+				if vp, verr := verifyV4Checkpoint(filepath.Join(indDir, "checkpoints")); verr == nil {
+					b := filepath.Base(vp)
+					rec.LastCkptID = &b
+				}
+			}
 		}
 		if chunkFiles, err := listTelemetryChunkFiles(indDir); err == nil {
 			rec.TelemetryChunks = len(chunkFiles)

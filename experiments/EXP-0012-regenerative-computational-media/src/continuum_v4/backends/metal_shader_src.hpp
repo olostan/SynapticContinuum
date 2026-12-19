@@ -48,10 +48,13 @@ constant uint STATUS_DELAYED = 1u;
 constant uint STATUS_PARKED  = 2u;
 
 // DiscoveryRoute enum values matching common/v4_types.hpp
+constant uchar ROUTE_OWN       = 0u;
 constant uchar ROUTE_ANN       = 2u;
 constant uchar ROUTE_A1_PRIMED = 3u;
 constant uchar ROUTE_A3_BRIDGE = 4u;
 constant uchar ROUTE_COLD_SUMM = 7u;
+
+constant uint FEAT_F0 = 0u;
 
 // Compact dispatch parameters (128 B, exact ABI match with V4MetalParamsHost)
 struct V4MetalParams {
@@ -244,39 +247,36 @@ inline float v4_clamp_f(float x, float lo, float hi) {
     return x < lo ? lo : (x > hi ? hi : x);
 }
 
-// Exact mirror of common/v4_math_hd.hpp::v4_ctx_mod_response
+// Exact mirror of common/v4_math_hd.hpp::v4_ctx_mod_response (AUD-V4-001)
+// m[0]=persistence/cadence, m[1]=associative breadth, m[2]=exploration,
+// m[3]=learning/retention, m[4]=inquiry/action, m[5]=consolidation/recall.
 inline float v4_ctx_mod_resp(constant float* mod_m, uchar is_novel_or_distant, uchar is_recalled) {
     float r = 0.25f * mod_m[0];
     if (is_novel_or_distant != 0u) {
-        r += mod_m[1] - 0.5f * mod_m[2];
-    } else {
-        r -= 0.25f * mod_m[2];
+        r += 0.60f * mod_m[2] + 0.25f * mod_m[1];
     }
     if (is_recalled != 0u) {
-        r += mod_m[3];
+        r += 0.75f * mod_m[5];
     }
-    return v4_clamp_f(r, -2.0f, 2.0f);
+    return v4_clamp_f(r, -1.0f, 1.0f);
 }
 
-// Exact mirror of common/v4_math_hd.hpp::v4_cadence_next_due_ms
+// Exact mirror of common/v4_math_hd.hpp::v4_cadence_next_due_ms (AUD-V4-003)
+// q_grant is a multi-step scheduler quantum, NOT a sleep multiplier.
 inline ulong v4_cadence_next_due(ulong t_ms, uint local_steps, float c0_ms,
-                                 uint cadence_q_grant, float m_arousal, float m_overload) {
+                                 uint cadence_q_grant, float m_persist, float m_overload) {
+    (void)cadence_q_grant;
     uint v = 1u + local_steps;
     uint fl = 0u;
     while (v > 1u) { v >>= 1; fl += 1u; }
     uint mult = 1u + fl;
     if (mult > V4_CAD_MAX_M) mult = V4_CAD_MAX_M;
 
-    float q_scale = 1.0f;
-    if (cadence_q_grant > 1u) {
-        q_scale = (float)cadence_q_grant;
-        if (q_scale > 16.0f) q_scale = 16.0f;
-    }
-    float ar = isfinite(m_arousal) ? v4_clamp_f(m_arousal, -1.0f, 1.0f) : 0.0f;
+    float pe = isfinite(m_persist) ? v4_clamp_f(m_persist, -1.0f, 1.0f) : 0.0f;
     float ov = isfinite(m_overload) ? v4_clamp_f(m_overload, 0.0f, 2.0f) : 0.0f;
-    float m_scale = v4_clamp_f((1.0f - 0.5f * ar) * (1.0f + 0.5f * ov), 0.5f, 2.0f);
+    float m_scale = v4_clamp_f((1.0f - 0.5f * pe) * (1.0f + 0.5f * ov), 0.5f, 2.0f);
     float base = (isfinite(c0_ms) && c0_ms > 0.0f) ? c0_ms : V4_CAD_C0_MS;
-    float delta_f = base * (float)mult * q_scale * m_scale;
+    float delta_f = base * (float)mult * m_scale;
     if (!isfinite(delta_f) || delta_f < 1.0f) delta_f = 1.0f;
     ulong delta = (ulong)(delta_f + 0.5f);
     if (delta == 0ul) delta = 1ul;
@@ -392,7 +392,7 @@ kernel void v4_execute_batch_kernel(
     constant V4MetalParams&             P              [[buffer(0)]],
     device const ulong*                 slab_gen       [[buffer(1)]],
     device const uint*                  slab_valid_len [[buffer(2)]],
-    device const MLogicalId*            slab_act_ids   [[buffer(3)]],
+    device MLogicalId*                  slab_act_ids   [[buffer(3)]],
     device half*                        slab_z_fp16    [[buffer(4)]],
     device const float*                 proj32_mat     [[buffer(5)]],
     device const float*                 q16_mat        [[buffer(6)]],
@@ -440,12 +440,24 @@ kernel void v4_execute_batch_kernel(
     threadgroup float hm_vec[V4_H_MAX_DIM];
     threadgroup uint  abort_flag;
     threadgroup uint  stale_shared;
+    threadgroup uint  primed_mask_shared;
+    threadgroup uchar has_recalled_shared;
+    threadgroup uchar has_distant_shared;
 
-    if (tid == 0u) { abort_flag = 0u; stale_shared = 0u; }
+    if (tid == 0u) {
+        abort_flag = 0u;
+        stale_shared = 0u;
+        primed_mask_shared = 0u;
+        has_recalled_shared = 0u;
+        has_distant_shared = 0u;
+    }
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
     if (sg_id == 0u) {
         uint stale_misses = 0u;
+        uint primed_mask = 0u;
+        uchar has_rec = 0u;
+        uchar has_dist = 0u;
         bool ok_z = gather_hint_vec(it.frontier.head_hint, it.frontier.head_act_id, P,
                                     slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, z_cur);
         if (!ok_z) {
@@ -454,10 +466,14 @@ kernel void v4_execute_batch_kernel(
             if (lane == 0u) { out.nonfinite_rejected = 1u; abort_flag = 1u; }
         }
 
-        bool need_f1 = (abort_flag == 0u) && (P.pred_law == PRED_P2A || P.pred_law == PRED_P2B);
-        if (need_f1) {
+        // Gather/validate slots[0..11] for ALL pred_laws (AUD-V4-011):
+        // handles stale-hint counts, ROUTE_A1_PRIMED mask, distant/recalled flags, F0 & F1.
+        if (abort_flag == 0u) {
             for (uint j = lane; j < V4_F1_BASE_DIM; j += 32u) f1_base[j] = 0.0f;
             simdgroup_barrier(mem_flags::mem_threadgroup);
+            bool need_f1 = (P.pred_law == PRED_P2A || P.pred_law == PRED_P2B);
+            bool use_f0  = (P.feature_law == FEAT_F0);
+            uint g_cnt = 0u;
             for (uint s = 0u; s < V4_F1_SLOTS; ++s) {
                 if (!it.slots[s].present) continue;
                 bool got = gather_hint_vec(it.slots[s].hint, it.slots[s].act_id, P,
@@ -470,35 +486,84 @@ kernel void v4_execute_batch_kernel(
                     if (lane == 0u) { out.nonfinite_rejected = 1u; abort_flag = 1u; }
                     break;
                 }
-                uint base = s * V4_F1_SLOT_W;
-                if (P.proj32_is_identity != 0u) {
-                    f1_base[base + lane] = tmp_vec[lane] * V4_P32_SCALE;
-                } else {
-                    for (uint r = 0u; r < V4_PROJ32_DIM; ++r) {
-                        float dp = tg_dot_dev_256(proj32_mat + r * V4_DIM, tmp_vec, lane);
-                        if (lane == 0u) f1_base[base + r] = dp;
+                uchar dr = it.slots[s].discovery_route;
+                if (dr == ROUTE_A1_PRIMED) primed_mask |= (1u << s);
+                if (dr == ROUTE_A1_PRIMED || dr == ROUTE_A3_BRIDGE || dr == ROUTE_COLD_SUMM) has_rec = 1u;
+                if (dr == ROUTE_ANN || dr == ROUTE_A3_BRIDGE || dr == ROUTE_COLD_SUMM || it.slots[s].is_summary != 0u) {
+                    has_dist = 1u;
+                }
+                if (need_f1) {
+                    if (use_f0) {
+                        if (s < 4u) {
+                            for (uint r = 0u; r < V4_Q16_DIM; ++r) {
+                                float dp = tg_dot_dev_256(q16_mat + r * V4_DIM, tmp_vec, lane);
+                                if (lane == 0u) f1_base[s * V4_Q16_DIM + r] = dp;
+                            }
+                        } else if (s == 6u || s == 7u) {
+                            uint off = 64u + (s - 6u) * V4_Q16_DIM;
+                            for (uint r = 0u; r < V4_Q16_DIM; ++r) {
+                                float dp = tg_dot_dev_256(q16_mat + r * V4_DIM, tmp_vec, lane);
+                                if (lane == 0u) f1_base[off + r] = dp;
+                            }
+                        } else if (s >= 8u && s < 12u) {
+                            for (uint r = 0u; r < V4_Q16_DIM; ++r) {
+                                float dp = tg_dot_dev_256(q16_mat + r * V4_DIM, tmp_vec, lane);
+                                if (lane == 0u) f1_base[96u + r] += dp;
+                            }
+                            g_cnt += 1u;
+                        }
+                    } else {
+                        uint base = s * V4_F1_SLOT_W;
+                        if (P.proj32_is_identity != 0u) {
+                            f1_base[base + lane] = tmp_vec[lane] * V4_P32_SCALE;
+                        } else {
+                            for (uint r = 0u; r < V4_PROJ32_DIM; ++r) {
+                                float dp = tg_dot_dev_256(proj32_mat + r * V4_DIM, tmp_vec, lane);
+                                if (lane == 0u) f1_base[base + r] = dp;
+                            }
+                        }
+                        if (lane == 0u) {
+                            f1_base[base + 32u] = 1.0f;
+                            f1_base[base + 33u] = it.slots[s].time_known ? 1.0f : 0.0f;
+                            f1_base[base + 34u] = it.slots[s].time_known ? v4_clamp_f(it.slots[s].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+                            uint ridx = (uint)it.slots[s].role;
+                            if (ridx < 5u) f1_base[base + 35u + ridx] = 1.0f;
+                            f1_base[base + 40u] = it.slots[s].same_track ? 1.0f : 0.0f;
+                            f1_base[base + 41u] = it.slots[s].track_known ? 1.0f : 0.0f;
+                        }
                     }
+                    simdgroup_barrier(mem_flags::mem_threadgroup);
                 }
-                if (lane == 0u) {
-                    f1_base[base + 32u] = 1.0f;
-                    f1_base[base + 33u] = it.slots[s].time_known ? 1.0f : 0.0f;
-                    f1_base[base + 34u] = it.slots[s].time_known ? v4_clamp_f(it.slots[s].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
-                    uint ridx = (uint)it.slots[s].role;
-                    if (ridx < 5u) f1_base[base + 35u + ridx] = 1.0f;
-                    f1_base[base + 40u] = it.slots[s].same_track ? 1.0f : 0.0f;
-                    f1_base[base + 41u] = it.slots[s].track_known ? 1.0f : 0.0f;
-                }
-                simdgroup_barrier(mem_flags::mem_threadgroup);
             }
-            if (abort_flag == 0u) {
-                if (lane < V4_M_DIM) f1_base[504u + lane] = P.mod_m[lane];
-                if (lane == 0u) {
-                    f1_base[510u] = it.horizon_known ? v4_clamp_f(it.horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
-                    f1_base[511u] = it.horizon_known ? 1.0f : 0.0f;
+            if (abort_flag == 0u && need_f1) {
+                if (use_f0) {
+                    if (g_cnt > 1u && lane < V4_Q16_DIM) {
+                        f1_base[96u + lane] /= (float)g_cnt;
+                    }
+                    if (lane < V4_M_DIM) f1_base[112u + lane] = P.mod_m[lane];
+                    if (lane == 0u) {
+                        f1_base[118u] = it.horizon_known ? v4_clamp_f(it.horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+                        f1_base[119u] = it.horizon_known ? 1.0f : 0.0f;
+                    }
+                    if (lane < 4u) {
+                        f1_base[120u + lane] = it.slots[lane].present ? 1.0f : 0.0f;
+                        f1_base[124u + lane] = it.slots[lane].time_known ? v4_clamp_f(it.slots[lane].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+                    }
+                } else {
+                    if (lane < V4_M_DIM) f1_base[504u + lane] = P.mod_m[lane];
+                    if (lane == 0u) {
+                        f1_base[510u] = it.horizon_known ? v4_clamp_f(it.horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+                        f1_base[511u] = it.horizon_known ? 1.0f : 0.0f;
+                    }
                 }
             }
         }
-        if (lane == 0u) stale_shared = stale_misses;
+        if (lane == 0u) {
+            stale_shared = stale_misses;
+            primed_mask_shared = primed_mask;
+            has_recalled_shared = has_rec;
+            has_distant_shared = has_dist;
+        }
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (abort_flag != 0u) return;
@@ -575,17 +640,9 @@ kernel void v4_execute_batch_kernel(
     bool  tan = (P.tangent_control != 0u);
     uint  cand_count = 1u;
 
-    // Detect whether context has recalled/distant slot hints for M6 modulation response
-    uchar has_recalled_slot = 0u;
-    uchar has_distant_slot  = 0u;
-    for (uint s = 0u; s < V4_F1_SLOTS; ++s) {
-        if (!it.slots[s].present) continue;
-        uchar dr = it.slots[s].discovery_route;
-        if (dr == ROUTE_A1_PRIMED || dr == ROUTE_A3_BRIDGE || dr == ROUTE_COLD_SUMM) has_recalled_slot = 1u;
-        if (dr == ROUTE_ANN || dr == ROUTE_A3_BRIDGE || dr == ROUTE_COLD_SUMM || it.slots[s].is_summary != 0u) {
-            has_distant_slot = 1u;
-        }
-    }
+    // Context recalled/distant flags gathered in sg_id 0 (AUD-V4-011)
+    uchar has_recalled_slot = has_recalled_shared;
+    uchar has_distant_slot  = has_distant_shared;
 
     if (P.pred_law == PRED_P0) {
         bool ok = false;
@@ -603,8 +660,7 @@ kernel void v4_execute_batch_kernel(
         if (ok) {
             cand_valid[0] = 1u;
             R_scores[0] = it.has_recent_disp ? 0.5f : 0.0f;
-            uchar is_rec = (it.a1_priming[0] > 0.0f || has_recalled_slot != 0u) ? 1u : 0u;
-            float ctx_m = v4_ctx_mod_resp(P.mod_m, has_distant_slot, is_rec);
+            float ctx_m = v4_ctx_mod_resp(P.mod_m, has_distant_slot, has_recalled_slot);
             q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
                         + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
         } else {
@@ -651,8 +707,7 @@ kernel void v4_execute_batch_kernel(
         if (tg_decode_step(z_cur, disp, tan, lane, cand_z[0], scratch)) {
             cand_valid[0] = 1u;
             R_scores[0] = 0.75f;
-            uchar is_rec = (it.a1_priming[0] > 0.0f || has_recalled_slot != 0u) ? 1u : 0u;
-            float ctx_m = v4_ctx_mod_resp(P.mod_m, has_distant_slot, is_rec);
+            float ctx_m = v4_ctx_mod_resp(P.mod_m, has_distant_slot, has_recalled_slot);
             q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
                         + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
         } else {
@@ -710,12 +765,12 @@ kernel void v4_execute_batch_kernel(
         disp_val = v4_clamp_f(1.0f - mnorm, 0.0f, 1.0f);
     }
 
-    // Selection T0 / T1 with modulation-scaled alt_margin
+    // Selection T0 / T1 with modulation-scaled alt_margin (AUD-V4-001/003)
     int prim = -1;
     int alt  = -1;
     float best_q = -1e30f;
     bool park = true;
-    float alt_margin = v4_clamp_f(P.t1_alt_margin + 0.10f * P.mod_m[1], 0.05f, 0.40f);
+    float alt_margin = v4_clamp_f(P.t1_alt_margin + 0.05f * P.mod_m[1] + 0.10f * P.mod_m[2], 0.05f, 0.40f);
     thread const float* scores_sel = (P.sel_law == SEL_T0) ? R_scores : q_scores;
     for (uint c = 0u; c < cand_count; ++c) {
         if (!cand_valid[c]) continue;
@@ -755,16 +810,38 @@ kernel void v4_execute_batch_kernel(
         uint base_slot = tg_id * 2u;
         bool can_write = (P.shadow_only == 0u) && (P.output_slab_id < P.n_slabs) &&
                          (base_slot + 1u < P.output_capacity);
+        // Authoritative pre-reserved ActId when supplied
+        MLogicalId prim_id;
+        MLogicalId alt_id = {0ul, 0ul};
+        if (P.reserved_id_ns_epoch != 0ul) {
+            prim_id = {P.reserved_id_ns_epoch, P.reserved_id_base_seq + (ulong)tg_id * 2ul};
+            if (alt >= 0) {
+                alt_id = {P.reserved_id_ns_epoch, P.reserved_id_base_seq + (ulong)tg_id * 2ul + 1ul};
+            }
+        } else {
+            prim_id = {P.batch_id + 1ul, (ulong)tg_id * 2ul + 1ul};
+            if (alt >= 0) {
+                alt_id = {P.batch_id + 1ul, (ulong)tg_id * 2ul + 2ul};
+            }
+        }
         if (can_write) {
             uint row_p = P.output_row_offset + base_slot;
-            device half* zp = slab_z_fp16 + (P.output_slab_id * P.rows_per_slab + row_p) * V4_DIM;
+            uint abs_p = P.output_slab_id * P.rows_per_slab + row_p;
+            device half* zp = slab_z_fp16 + abs_p * V4_DIM;
             for (uint d = lane; d < V4_DIM; d += 32u) zp[d] = (half)cand_z[prim][d];
-            if (lane == 0u) out.primary_row = row_p;
+            if (lane == 0u) {
+                slab_act_ids[abs_p] = prim_id;
+                out.primary_row = row_p;
+            }
             if (alt >= 0) {
                 uint row_a = P.output_row_offset + base_slot + 1u;
-                device half* za = slab_z_fp16 + (P.output_slab_id * P.rows_per_slab + row_a) * V4_DIM;
+                uint abs_a = P.output_slab_id * P.rows_per_slab + row_a;
+                device half* za = slab_z_fp16 + abs_a * V4_DIM;
                 for (uint d = lane; d < V4_DIM; d += 32u) za[d] = (half)cand_z[alt][d];
-                if (lane == 0u) out.alt_row = row_a;
+                if (lane == 0u) {
+                    slab_act_ids[abs_a] = alt_id;
+                    out.alt_row = row_a;
+                }
             }
         }
         if (lane == 0u) {
@@ -773,48 +850,36 @@ kernel void v4_execute_batch_kernel(
             out.new_status        = (uchar)STATUS_DELAYED;
             out.local_steps_after = it.frontier.branch_local_steps + 1u;
             uint q_grant = (it.frontier.cadence_q_grant > 1u) ? it.frontier.cadence_q_grant : P.cadence_q_grant;
+            // AUD-V4-003: pass m[0] persistence and 0.0f overload (NOT m[5]!)
             out.next_due_ms = v4_cadence_next_due(P.batch_lifetime_ms, out.local_steps_after,
-                                                  P.cadence_c0_ms, q_grant, P.mod_m[0], P.mod_m[5]);
+                                                  P.cadence_c0_ms, q_grant, P.mod_m[0], 0.0f);
 
             uint prim_u16 = (uint)prim & 0xFFFFu;
             uint alt_u16  = (alt >= 0) ? ((uint)alt & 0xFFFFu) : 0xFFFFu;
             out.selected_cand_packed = prim_u16 | (alt_u16 << 16);
 
-            // Authoritative pre-reserved ActId when supplied
-            if (P.reserved_id_ns_epoch != 0ul) {
-                out.primary_act_id = {P.reserved_id_ns_epoch, P.reserved_id_base_seq + (ulong)tg_id * 2ul};
-                if (alt >= 0) {
-                    out.alt_act_id = {P.reserved_id_ns_epoch, P.reserved_id_base_seq + (ulong)tg_id * 2ul + 1ul};
-                }
-            } else {
-                out.primary_act_id = {P.batch_id + 1ul, (ulong)tg_id * 2ul + 1ul};
-                if (alt >= 0) {
-                    out.alt_act_id = {P.batch_id + 1ul, (ulong)tg_id * 2ul + 2ul};
-                }
-            }
+            out.primary_act_id = prim_id;
+            out.alt_act_id     = alt_id;
 
-            uchar pp = cand_p1_idx[prim];
-            if (pp < V4_A1_SLOT_CAP && it.a1_priming[pp] > 0.0f) out.primed_used_mask |= (1u << (uint)pp);
-            if (alt >= 0) {
-                uchar pa = cand_p1_idx[alt];
-                if (pa < V4_A1_SLOT_CAP && it.a1_priming[pa] > 0.0f) out.primed_used_mask |= (1u << (uint)pa);
-            }
+            // AUD-V4-011: primed_used_mask bits 0..11 over slots[0..11] with ROUTE_A1_PRIMED
+            out.primed_used_mask = primed_mask_shared;
 
-            // Populate contributing_parents[0..3]: [0]=head, [1..3]=material distinct contributors
+            // AUD-V4-009a: contributing_parents[0]=head, [1..3]=non-OWN material contributors
             MLogicalId parents[V4_P1_MAX_CANDS];
             for (uint i = 0u; i < V4_P1_MAX_CANDS; ++i) parents[i] = {0ul, 0ul};
             uint pc = 0u;
             try_append_parent(it.frontier.head_act_id, parents, pc);
+            uchar pp = cand_p1_idx[prim];
             if (pp < V4_P1_MAX_CANDS) {
                 try_append_parent(it.p1_candidates[pp].z_act_id, parents, pc);
                 try_append_parent(it.p1_candidates[pp].y_act_id, parents, pc);
             }
-            // Fill remaining slots with top active distinct context slots by score+priming
             for (uint k = 0u; k < V4_F1_SLOTS && pc < V4_P1_MAX_CANDS; ++k) {
                 int best_s = -1;
-                float best_sc = -1e30f;
+                float best_sc = 0.15f; // strict material threshold (> 0.15f)
                 for (uint s = 0u; s < V4_F1_SLOTS; ++s) {
                     if (!it.slots[s].present || !id_valid(it.slots[s].act_id)) continue;
+                    if (it.slots[s].discovery_route == ROUTE_OWN) continue;
                     bool dup = false;
                     for (uint i = 0u; i < pc; ++i) {
                         if (id_eq(parents[i], it.slots[s].act_id)) { dup = true; break; }

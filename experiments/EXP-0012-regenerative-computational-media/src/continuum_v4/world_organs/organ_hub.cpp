@@ -126,7 +126,7 @@ void OrganHub::worker_loop() {
                 ok = true;
             } else {
                 bool shared = false;
-                ok = eval_query_locked(req.env, UINT64_MAX, req.now_ms + lat,
+                ok = eval_query_locked(req.env, req.as_of_release_seq, req.now_ms + lat,
                                        req.hint_influenced, resp, &shared);
                 if (ok) {
                     resp.source_id_hash    = organ_source_hash_;
@@ -302,6 +302,12 @@ bool OrganHub::register_wait_and_dispatch(const IntentEnvelope& env,
     we.deadline_ms     = (env.deadline_ms > now_ms) ? env.deadline_ms : (now_ms + cit->second.timeout_ms);
     we.state           = WaitState::REGISTERED;
     we.hint_influenced = hint_influenced;
+    we.env             = env;
+    uint64_t max_mem_rel = 0;
+    for (const auto& e : episodic_mem_) {
+        if (e.public_release_seq > max_mem_rel) max_mem_rel = e.public_release_seq;
+    }
+    we.as_of_release_seq = max_mem_rel;
     waits_.push_back(we);
     ++stats_.dispatched;
     stats_.open_waits = open_wait_count_locked();
@@ -312,16 +318,27 @@ bool OrganHub::try_submit_request(const IntentEnvelope& env,
                                   uint32_t cap_id,
                                   uint64_t now_ms,
                                   bool hint_influenced,
-                                  std::string* err) {
+                                  std::string* err,
+                                  uint64_t as_of_release_seq) {
     if (!register_wait_and_dispatch(env, cap_id, now_ms, hint_influenced, err)) {
         return false;
     }
     std::lock_guard<std::mutex> lk(mu_);
+    uint64_t cut = as_of_release_seq;
+    if (cut == 0) {
+        for (const auto& e : episodic_mem_) {
+            if (e.public_release_seq > cut) cut = e.public_release_seq;
+        }
+    } else {
+        for (auto& w : waits_) {
+            if (w.intent_id == env.intent_id) { w.as_of_release_seq = cut; break; }
+        }
+    }
     if (request_outbox_.size() >= V4_ORGAN_QUEUE_CAP) {
         request_outbox_.pop_front();
         ++stats_.queue_drops;
     }
-    request_outbox_.push_back(QueuedRequest{env, cap_id, now_ms, hint_influenced});
+    request_outbox_.push_back(QueuedRequest{env, cap_id, now_ms, cut, hint_influenced});
     cv_.notify_one();
     return true;
 }
@@ -406,11 +423,12 @@ ResolveOutcome OrganHub::resolve_response(const OrganResponse& resp,
         if (out_late_obs) {
             *out_late_obs = ObservationPacket{};
             out_late_obs->public_release_seq  = resp.public_release_seq;
+            out_late_obs->source_id_hash      = organ_source_hash_;
             out_late_obs->geom_key            = resp.geom_key;
             out_late_obs->source_time_ms      = resp.received_ms;
             out_late_obs->receipt_lifetime_ms = now_ms;
             out_late_obs->time_domain         = TimeDomain::LIFETIME_MS;
-            out_late_obs->role                = OccRole::OBSERVED_REPORT;
+            out_late_obs->role                = OccRole::RECALLED;
             std::memcpy(out_late_obs->z_256, vec_f32, sizeof(vec_f32));
             std::memcpy(out_late_obs->z_fp16, resp.result_fp16, sizeof(resp.result_fp16));
         }
@@ -548,24 +566,25 @@ bool OrganHub::record_shadow_pair(const ShadowAnchorPair& pair) {
 
 bool OrganHub::validate_shadow_commissioning(size_t min_pairs, float min_mean_cos) {
     std::lock_guard<std::mutex> lk(mu_);
-    if (shadow_pairs_.size() < min_pairs) {
+    if (shadow_pairs_.size() < min_pairs || shadow_pairs_.size() < 4u) {
         shadow_validated_ = false;
         stats_.shadow_validated = false;
         return false;
     }
-    double sum_cos = 0.0;
-    for (const auto& p : shadow_pairs_) {
-        double dot = 0.0, ns2 = 0.0, nd2 = 0.0;
-        for (uint32_t i = 0; i < V4_DIM; ++i) {
-            dot += static_cast<double>(p.src_vec[i]) * static_cast<double>(p.dst_vec[i]);
-            ns2 += static_cast<double>(p.src_vec[i]) * static_cast<double>(p.src_vec[i]);
-            nd2 += static_cast<double>(p.dst_vec[i]) * static_cast<double>(p.dst_vec[i]);
-        }
-        const double denom = std::sqrt(ns2 * nd2);
-        sum_cos += (denom > 1e-12) ? (dot / denom) : 0.0;
+    const size_t n = shadow_pairs_.size();
+    std::vector<float> paired_src(n * V4_DIM, 0.0f);
+    std::vector<float> paired_dst(n * V4_DIM, 0.0f);
+    for (size_t i = 0; i < n; ++i) {
+        std::memcpy(paired_src.data() + i * V4_DIM, shadow_pairs_[i].src_vec, sizeof(float) * V4_DIM);
+        std::memcpy(paired_dst.data() + i * V4_DIM, shadow_pairs_[i].dst_vec, sizeof(float) * V4_DIM);
     }
-    const float mean_cos = static_cast<float>(sum_cos / static_cast<double>(shadow_pairs_.size()));
-    shadow_validated_ = (mean_cos >= min_mean_cos);
+    GeometryKey src_k{shadow_pairs_[0].src_space_id, 1u, V4_DIM, 0ULL};
+    GeometryKey dst_k{shadow_pairs_[0].dst_space_id, 1u, V4_DIM, 0ULL};
+    GeometryRegistry reg;
+    GeometryBridge bridge;
+    std::string berr;
+    shadow_validated_ = reg.commission_bridge(
+        src_k, dst_k, paired_src.data(), paired_dst.data(), n, min_mean_cos, bridge, &berr);
     stats_.shadow_validated = shadow_validated_;
     return shadow_validated_;
 }
@@ -587,6 +606,9 @@ void OrganHub::serialize_state(std::vector<uint8_t>& out) const {
     const uint32_t nm = static_cast<uint32_t>(episodic_mem_.size());
     ser_pod(out, nm);
     for (const auto& e : episodic_mem_) ser_pod(out, e);
+    const uint32_t nsp = static_cast<uint32_t>(shadow_pairs_.size());
+    ser_pod(out, nsp);
+    for (const auto& sp : shadow_pairs_) ser_pod(out, sp);
 }
 
 bool OrganHub::deserialize_state(const uint8_t* data, size_t len) {
@@ -621,6 +643,24 @@ bool OrganHub::deserialize_state(const uint8_t* data, size_t len) {
     episodic_mem_.resize(nm);
     for (uint32_t i = 0; i < nm; ++i) {
         if (!des_pod(data, len, off, episodic_mem_[i])) return false;
+    }
+    shadow_pairs_.clear();
+    if (off + sizeof(uint32_t) <= len) {
+        uint32_t nsp = 0;
+        if (!des_pod(data, len, off, nsp) || nsp > V4_MAX_SHADOW_PAIRS) return false;
+        shadow_pairs_.resize(nsp);
+        for (uint32_t i = 0; i < nsp; ++i) {
+            if (!des_pod(data, len, off, shadow_pairs_[i])) return false;
+        }
+        stats_.shadow_pairs_stored = shadow_pairs_.size();
+    }
+    // Re-enqueue in-flight REGISTERED waits into request_outbox_ so they survive checkpoint/restore.
+    request_outbox_.clear();
+    for (const auto& w : waits_) {
+        if (w.state == WaitState::REGISTERED && request_outbox_.size() < V4_ORGAN_QUEUE_CAP) {
+            request_outbox_.push_back(QueuedRequest{
+                w.env, w.cap_id, w.created_ms, w.as_of_release_seq, w.hint_influenced});
+        }
     }
     stats_.open_waits = open_wait_count_locked();
     return true;

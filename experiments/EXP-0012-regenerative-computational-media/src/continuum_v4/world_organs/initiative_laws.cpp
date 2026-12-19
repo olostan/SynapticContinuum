@@ -298,24 +298,24 @@ void FmSelfModPredictor::record_transition(const float m_before[V4_M_DIM],
 
 void FmSelfModPredictor::record_transition(const float m_before[V4_M_DIM],
                                            const float m_after[V4_M_DIM],
-                                           uint64_t context_sig_bucket,
+                                           uint64_t /*context_sig_bucket*/,
                                            uint32_t action_code, float dt_ms) {
-    Sample s;
+    Sample s{};
     for (uint32_t i = 0; i < V4_M_DIM; ++i) {
         s.x[i] = v4_clamp(m_before[i], -1.0f, 1.0f);
         s.dy[i] = v4_clamp(m_after[i] - m_before[i], -2.0f, 2.0f);
     }
     s.action_code = action_code % V4_FM_NUM_ACTIONS;
-    s.x[V4_M_DIM]     = static_cast<float>(s.action_code) * 0.1f;
-    s.x[V4_M_DIM + 1] = v4_clamp(dt_ms * 0.001f, 0.0f, 10.0f);
-    s.x[V4_M_DIM + 2] = static_cast<float>(context_sig_bucket & 0xFFULL) / 255.0f;
+    s.x[V4_M_DIM + s.action_code] = 1.0f;                                  // one-hot action[0..6]
+    s.x[V4_M_DIM + V4_FM_NUM_ACTIONS]     = v4_clamp(dt_ms * 0.001f, 0.0f, 10.0f);
+    s.x[V4_M_DIM + V4_FM_NUM_ACTIONS + 1] = 1.0f;                          // bias term
     if (samples_.size() >= 1024u) samples_.erase(samples_.begin());
     samples_.push_back(s);
 }
 
 bool FmSelfModPredictor::fit_ridge(float lambda) {
     if (samples_.size() < 2) return false;
-    constexpr uint32_t F = V4_M_DIM + 3u;
+    constexpr uint32_t F = kFmFeatDim;
     std::vector<double> H(static_cast<size_t>(F) * F, 0.0);
     std::vector<double> rhs(static_cast<size_t>(F) * V4_M_DIM, 0.0);
     for (const auto& s : samples_) {
@@ -330,7 +330,8 @@ bool FmSelfModPredictor::fit_ridge(float lambda) {
         }
     }
     const double lam = static_cast<double>(v4_maxf(1e-4f, lambda));
-    for (uint32_t a = 0; a < F; ++a) H[static_cast<size_t>(a) * F + a] += lam;
+    for (uint32_t a = 0; a + 1u < F; ++a) H[static_cast<size_t>(a) * F + a] += lam;
+    H[static_cast<size_t>(F - 1u) * F + (F - 1u)] += 1e-6;  // unpenalized bias
     if (!small_cholesky_solve(H, F, rhs, V4_M_DIM)) return false;
     for (uint32_t d = 0; d < V4_M_DIM; ++d) {
         for (uint32_t a = 0; a < F; ++a) {
@@ -339,26 +340,21 @@ bool FmSelfModPredictor::fit_ridge(float lambda) {
     }
     fitted_ = true;
 
-    // Estimate per-action residual std uncertainty honestly from fitted residuals.
     double sse[V4_FM_NUM_ACTIONS] = {0};
     uint32_t cnt[V4_FM_NUM_ACTIONS] = {0};
     for (const auto& s : samples_) {
-        float pred[V4_M_DIM] = {0};
         for (uint32_t d = 0; d < V4_M_DIM; ++d) {
             float acc = 0.0f;
             for (uint32_t a = 0; a < F; ++a) acc += w_[d][a] * s.x[a];
-            pred[d] = acc;
-            const double err = static_cast<double>(s.dy[d] - pred[d]);
+            const double err = static_cast<double>(s.dy[d] - acc);
             sse[s.action_code] += err * err;
         }
         ++cnt[s.action_code];
     }
     for (uint32_t a = 0; a < V4_FM_NUM_ACTIONS; ++a) {
-        if (cnt[a] > 0) {
-            action_std_[a] = static_cast<float>(std::sqrt(sse[a] / (cnt[a] * V4_M_DIM)));
-        } else {
-            action_std_[a] = 1.0f;
-        }
+        action_std_[a] = (cnt[a] > 0)
+                             ? static_cast<float>(std::sqrt(sse[a] / (cnt[a] * V4_M_DIM)))
+                             : 1.0f;
     }
     return true;
 }
@@ -367,17 +363,49 @@ void FmSelfModPredictor::predict_delta_m(const float m_now[V4_M_DIM],
                                          uint32_t action_code, float dt_ms,
                                          float out_delta_m[V4_M_DIM]) const {
     if (!fitted_) { std::memset(out_delta_m, 0, sizeof(float) * V4_M_DIM); return; }
-    constexpr uint32_t F = V4_M_DIM + 3u;
-    float x[F];
+    constexpr uint32_t F = kFmFeatDim;
+    float x[F] = {0};
     for (uint32_t i = 0; i < V4_M_DIM; ++i) x[i] = v4_clamp(m_now[i], -1.0f, 1.0f);
-    x[V4_M_DIM]     = static_cast<float>(action_code % V4_FM_NUM_ACTIONS) * 0.1f;
-    x[V4_M_DIM + 1] = v4_clamp(dt_ms * 0.001f, 0.0f, 10.0f);
-    x[V4_M_DIM + 2] = 0.0f;
+    x[V4_M_DIM + (action_code % V4_FM_NUM_ACTIONS)] = 1.0f;
+    x[V4_M_DIM + V4_FM_NUM_ACTIONS]     = v4_clamp(dt_ms * 0.001f, 0.0f, 10.0f);
+    x[V4_M_DIM + V4_FM_NUM_ACTIONS + 1] = 1.0f;
     for (uint32_t d = 0; d < V4_M_DIM; ++d) {
         float acc = 0.0f;
         for (uint32_t a = 0; a < F; ++a) acc += w_[d][a] * x[a];
         out_delta_m[d] = v4_clamp(acc, -2.0f, 2.0f);
     }
+}
+
+void FmSelfModPredictor::serialize_state(std::vector<uint8_t>& out) const {
+    constexpr uint32_t kFmSerMagic = 0x464D3456u;  // "V4MF"
+    ser_pod(out, kFmSerMagic);
+    ser_pod(out, kInitSerVer);
+    ser_pod(out, w_);
+    ser_pod(out, action_std_);
+    const uint8_t fb = fitted_ ? 1u : 0u;
+    ser_pod(out, fb);
+    const uint32_t ns = static_cast<uint32_t>(samples_.size());
+    ser_pod(out, ns);
+    for (const auto& s : samples_) ser_pod(out, s);
+}
+
+bool FmSelfModPredictor::deserialize_state(const uint8_t* data, size_t len) {
+    constexpr uint32_t kFmSerMagic = 0x464D3456u;
+    size_t off = 0;
+    uint32_t magic = 0, ver = 0;
+    if (!des_pod(data, len, off, magic) || !des_pod(data, len, off, ver)) return false;
+    if (magic != kFmSerMagic || ver != kInitSerVer) return false;
+    uint8_t fb = 0; uint32_t ns = 0;
+    if (!des_pod(data, len, off, w_) || !des_pod(data, len, off, action_std_) ||
+        !des_pod(data, len, off, fb) || !des_pod(data, len, off, ns) || ns > 1024u) {
+        return false;
+    }
+    fitted_ = (fb != 0);
+    samples_.resize(ns);
+    for (uint32_t i = 0; i < ns; ++i) {
+        if (!des_pod(data, len, off, samples_[i])) return false;
+    }
+    return true;
 }
 
 float FmSelfModPredictor::predict_action_desirability(const float m_now[V4_M_DIM],

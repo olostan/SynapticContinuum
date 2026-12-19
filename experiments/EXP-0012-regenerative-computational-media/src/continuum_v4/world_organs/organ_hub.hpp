@@ -57,16 +57,18 @@ enum class WaitState : uint8_t {
 };
 
 struct WaitEntry {
-    IntentId  intent_id;
-    TrajId    traj_id;
-    ActId     source_act_id;
-    uint64_t  wait_generation = 0;
-    uint32_t  cap_id          = 0;
-    uint64_t  created_ms      = 0;
-    uint64_t  deadline_ms     = 0;
-    WaitState state           = WaitState::REGISTERED;
-    uint32_t  winning_status  = 0;
-    bool      hint_influenced = false;
+    IntentId       intent_id;
+    TrajId         traj_id;
+    ActId          source_act_id;
+    uint64_t       wait_generation   = 0;
+    uint32_t       cap_id            = 0;
+    uint64_t       created_ms        = 0;
+    uint64_t       deadline_ms       = 0;
+    uint64_t       as_of_release_seq = 0;
+    WaitState      state             = WaitState::REGISTERED;
+    uint32_t       winning_status    = 0;
+    bool           hint_influenced   = false;
+    IntentEnvelope env;
 };
 
 enum class ResolveOutcome : uint8_t {
@@ -166,7 +168,8 @@ public:
                             uint32_t cap_id,
                             uint64_t now_ms,
                             bool hint_influenced = false,
-                            std::string* err = nullptr);
+                            std::string* err = nullptr,
+                            uint64_t as_of_release_seq = 0);
     size_t drain_responses(size_t max_n, std::vector<OrganResponse>& out);
     bool try_send_feedback(const OrganFeedbackHint& hint);
     bool try_submit_expression(const IntentEnvelope& env, uint64_t now_ms);
@@ -208,9 +211,10 @@ public:
 private:
     struct QueuedRequest {
         IntentEnvelope env;
-        uint32_t       cap_id          = 0;
-        uint64_t       now_ms          = 0;
-        bool           hint_influenced = false;
+        uint32_t       cap_id            = 0;
+        uint64_t       now_ms            = 0;
+        uint64_t       as_of_release_seq = 0;
+        bool           hint_influenced   = false;
     };
 
     size_t count_open_for_cap_locked(uint32_t cap_id) const;

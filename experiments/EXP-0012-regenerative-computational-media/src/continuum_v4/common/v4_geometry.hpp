@@ -264,7 +264,8 @@ struct GeometryFixture {
     uint32_t n_items = 0;
     uint32_t src_dim = 0;
     std::vector<float>    vectors_256;  // [n_items * 256] L2-normalized
-    std::vector<uint32_t> modality;     // [n_items]
+    std::vector<uint32_t> modality;              // [n_items]
+    std::vector<float>    retained_src_anchors;  // <= 128 full src_dim anchors (AUD-V4-007)
     std::string sha256_hex;
 };
 
@@ -324,12 +325,19 @@ inline bool load_geometry_fixture(const std::string& path,
     out.src_dim = d;
     out.vectors_256.assign(static_cast<size_t>(n) * V4_DIM, 0.0f);
     out.modality.assign(n, 0u);
+    const uint32_t keep_src = (n < 128u) ? n : 128u;
+    out.retained_src_anchors.assign(static_cast<size_t>(keep_src) * d, 0.0f);
     out.sha256_hex = v4_sha256_hex(raw.data(), raw.size());
 
     const uint8_t* vec_ptr = raw.data() + offset;
     const uint8_t* mod_ptr = vec_ptr + vec_bytes;
 
     for (uint32_t i = 0; i < n; ++i) {
+        if (i < keep_src) {
+            std::memcpy(out.retained_src_anchors.data() + static_cast<size_t>(i) * d,
+                        vec_ptr + static_cast<size_t>(i) * d * sizeof(float),
+                        static_cast<size_t>(d) * sizeof(float));
+        }
         float tmp[V4_DIM];
         float norm2 = 0.0f;
         for (uint32_t c = 0; c < V4_DIM; ++c) {
@@ -364,13 +372,23 @@ inline bool load_geometry_fixture(const std::string& path,
 struct GeometryBridge {
     GeometryKey src_key;
     GeometryKey dst_key;
-    uint32_t    version          = 1;
-    uint32_t    anchor_count     = 0;
-    float       heldout_mean_cos = 0.0f;
-    bool        commissioned     = false;
+    uint32_t    version            = 1;
+    uint32_t    anchor_count       = 0;
+    float       heldout_mean_cos   = 0.0f;
+    float       heldout_margin     = 0.0f;
+    float       heldout_top1_acc   = 0.0f;
+    bool        commissioned       = false;
+    float       mu_x[V4_DIM];
+    float       mu_y[V4_DIM];
+    float       bias[V4_DIM];
     float       W[V4_DIM * V4_DIM];  // row-major [dst][src]
 
-    GeometryBridge() { std::memset(W, 0, sizeof(W)); }
+    GeometryBridge() {
+        std::memset(mu_x, 0, sizeof(mu_x));
+        std::memset(mu_y, 0, sizeof(mu_y));
+        std::memset(bias, 0, sizeof(bias));
+        std::memset(W, 0, sizeof(W));
+    }
 };
 
 class GeometryRegistry {
@@ -416,9 +434,10 @@ public:
         return true;
     }
 
-    // Fit regularized linear ridge bridge on first 75% paired anchors via Cholesky
-    // on dual (X X^T + lambda I) when N < D, else primal (X^T X + lambda I).
-    // Commissions bridge ONLY if held-out 25% mean cosine >= min_heldout_cos.
+    // Fit centered regularized linear ridge bridge on first 75% paired anchors:
+    //   y_hat = normalize(mu_y + W * (x - mu_x))
+    // Commissions ONLY if held-out mean cosine >= min_heldout_cos,
+    // held-out paired margin >= min_margin, AND top-1 accuracy > 1/n_val.
     bool commission_bridge(const GeometryKey& src_key,
                            const GeometryKey& dst_key,
                            const float* paired_src,
@@ -426,7 +445,8 @@ public:
                            size_t n_pairs,
                            float min_heldout_cos,
                            GeometryBridge& out_bridge,
-                           std::string* err = nullptr) {
+                           std::string* err = nullptr,
+                           float min_margin = 0.03f) {
         if (!paired_src || !paired_dst || n_pairs < 4u) {
             if (err) *err = "commission_bridge requires >= 4 valid paired anchors";
             return false;
@@ -448,20 +468,37 @@ public:
         out_bridge.dst_key = dst_key;
         out_bridge.anchor_count = static_cast<uint32_t>(n_pairs);
 
-        // Dual ridge: K = X_tr X_tr^T + lambda I (size n_train x n_train)
+        // Compute training means mu_x, mu_y
+        for (uint32_t d = 0; d < V4_DIM; ++d) {
+            double sx = 0.0, sy = 0.0;
+            for (size_t i = 0; i < n_train; ++i) {
+                sx += paired_src[i * V4_DIM + d];
+                sy += paired_dst[i * V4_DIM + d];
+            }
+            out_bridge.mu_x[d] = static_cast<float>(sx / double(n_train));
+            out_bridge.mu_y[d] = static_cast<float>(sy / double(n_train));
+        }
+        std::vector<float> Xc(n_train * V4_DIM), Yc(n_train * V4_DIM);
+        for (size_t i = 0; i < n_train; ++i) {
+            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                Xc[i * V4_DIM + d] = paired_src[i * V4_DIM + d] - out_bridge.mu_x[d];
+                Yc[i * V4_DIM + d] = paired_dst[i * V4_DIM + d] - out_bridge.mu_y[d];
+            }
+        }
+
+        // Dual ridge: K = Xc Xc^T + lambda I
         std::vector<double> K(n_train * n_train, 0.0);
         for (size_t i = 0; i < n_train; ++i) {
             for (size_t j = i; j < n_train; ++j) {
                 double s = 0.0;
-                const float* xi = paired_src + i * V4_DIM;
-                const float* xj = paired_src + j * V4_DIM;
+                const float* xi = Xc.data() + i * V4_DIM;
+                const float* xj = Xc.data() + j * V4_DIM;
                 for (uint32_t d = 0; d < V4_DIM; ++d) s += double(xi[d]) * double(xj[d]);
                 if (i == j) s += lambda;
                 K[i * n_train + j] = s;
                 K[j * n_train + i] = s;
             }
         }
-        // Cholesky factorization K = L L^T
         std::vector<double> L(n_train * n_train, 0.0);
         for (size_t i = 0; i < n_train; ++i) {
             for (size_t j = 0; j <= i; ++j) {
@@ -478,12 +515,10 @@ public:
                 }
             }
         }
-        // Solve K * A = Y_tr for each output dim, then W = (X_tr^T A)^T
-        std::vector<double> ycol(n_train), zcol(n_train), acol(n_train);
+        std::vector<double> zcol(n_train), acol(n_train);
         for (uint32_t od = 0; od < V4_DIM; ++od) {
-            for (size_t i = 0; i < n_train; ++i) ycol[i] = paired_dst[i * V4_DIM + od];
             for (size_t i = 0; i < n_train; ++i) {
-                double sum = ycol[i];
+                double sum = Yc[i * V4_DIM + od];
                 for (size_t k = 0; k < i; ++k) sum -= L[i * n_train + k] * zcol[k];
                 zcol[i] = sum / L[i * n_train + i];
             }
@@ -496,31 +531,60 @@ public:
             float* wrow = out_bridge.W + od * V4_DIM;
             for (uint32_t id = 0; id < V4_DIM; ++id) {
                 double s = 0.0;
-                for (size_t i = 0; i < n_train; ++i) s += paired_src[i * V4_DIM + id] * acol[i];
+                for (size_t i = 0; i < n_train; ++i) s += Xc[i * V4_DIM + id] * acol[i];
                 wrow[id] = static_cast<float>(s);
             }
         }
-        // Held-out validation cosine on last 25%
-        double cos_sum = 0.0;
+
+        // Held-out validation: cosine, paired margin vs distractors, and top-1 accuracy
+        std::vector<float> preds(n_val * V4_DIM, 0.0f);
         for (size_t vi = 0; vi < n_val; ++vi) {
             const float* xs = paired_src + (n_train + vi) * V4_DIM;
-            const float* yd = paired_dst + (n_train + vi) * V4_DIM;
-            double dot = 0.0, pn2 = 0.0, yn2 = 0.0;
+            float* pv = preds.data() + vi * V4_DIM;
+            double pn2 = 0.0;
             for (uint32_t od = 0; od < V4_DIM; ++od) {
-                double p = 0.0;
+                double p = out_bridge.mu_y[od];
                 const float* wrow = out_bridge.W + od * V4_DIM;
-                for (uint32_t id = 0; id < V4_DIM; ++id) p += double(wrow[id]) * double(xs[id]);
-                dot += p * double(yd[od]);
+                for (uint32_t id = 0; id < V4_DIM; ++id) {
+                    p += double(wrow[id]) * double(xs[id] - out_bridge.mu_x[id]);
+                }
+                pv[od] = static_cast<float>(p);
                 pn2 += p * p;
-                yn2 += double(yd[od]) * double(yd[od]);
             }
-            double denom = std::sqrt(pn2) * std::sqrt(yn2);
-            cos_sum += (denom > 1e-12) ? (dot / denom) : 0.0;
+            float inv = (pn2 > 1e-12) ? static_cast<float>(1.0 / std::sqrt(pn2)) : 0.0f;
+            for (uint32_t od = 0; od < V4_DIM; ++od) pv[od] *= inv;
+        }
+        double cos_sum = 0.0, margin_sum = 0.0;
+        size_t top1_hits = 0;
+        for (size_t i = 0; i < n_val; ++i) {
+            const float* pv = preds.data() + i * V4_DIM;
+            double self_cos = 0.0, other_sum = 0.0, best_cos = -2.0;
+            size_t best_j = 0;
+            for (size_t j = 0; j < n_val; ++j) {
+                const float* yj = paired_dst + (n_train + j) * V4_DIM;
+                double dot = 0.0, yn2 = 0.0;
+                for (uint32_t d = 0; d < V4_DIM; ++d) {
+                    dot += double(pv[d]) * double(yj[d]);
+                    yn2 += double(yj[d]) * double(yj[d]);
+                }
+                double c = (yn2 > 1e-12) ? (dot / std::sqrt(yn2)) : 0.0;
+                if (c > best_cos) { best_cos = c; best_j = j; }
+                if (j == i) self_cos = c; else other_sum += c;
+            }
+            cos_sum += self_cos;
+            if (n_val > 1u) margin_sum += (self_cos - (other_sum / double(n_val - 1u)));
+            if (best_j == i) ++top1_hits;
         }
         out_bridge.heldout_mean_cos = static_cast<float>(cos_sum / double(n_val));
-        if (out_bridge.heldout_mean_cos < min_heldout_cos || !v4_isfinite(out_bridge.heldout_mean_cos)) {
+        out_bridge.heldout_margin   = (n_val > 1u) ? static_cast<float>(margin_sum / double(n_val)) : 0.0f;
+        out_bridge.heldout_top1_acc = static_cast<float>(double(top1_hits) / double(n_val));
+        const float chance = 1.0f / static_cast<float>(n_val);
+        if (!v4_isfinite(out_bridge.heldout_mean_cos) ||
+            out_bridge.heldout_mean_cos < min_heldout_cos ||
+            (n_val > 1u && out_bridge.heldout_margin < min_margin) ||
+            (n_val > 1u && out_bridge.heldout_top1_acc <= chance)) {
             out_bridge.commissioned = false;
-            if (err) *err = "bridge held-out cosine below threshold";
+            if (err) *err = "bridge failed held-out cosine/margin/top1 gate";
             return false;
         }
         out_bridge.commissioned = true;
@@ -569,9 +633,11 @@ private:
             if (b.commissioned && b.src_key == src_key && b.dst_key == dst_key) {
                 float n2 = 0.0f;
                 for (uint32_t od = 0; od < V4_DIM; ++od) {
-                    float s = 0.0f;
+                    float s = b.mu_y[od];
                     const float* wrow = b.W + od * V4_DIM;
-                    for (uint32_t id = 0; id < V4_DIM; ++id) s += wrow[id] * src_vec[id];
+                    for (uint32_t id = 0; id < V4_DIM; ++id) {
+                        s += wrow[id] * (src_vec[id] - b.mu_x[id]);
+                    }
                     if (!v4_isfinite(s)) {
                         if (err) *err = "non-finite bridge output";
                         return false;

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+)
+
+const (
+	v4CkptMagic  uint32 = 0x5634434B // "V4CK" little-endian (kCkptMagic in checkpoint_store.cpp)
+	v4CkptHdrLen int64  = 32
 )
 
 var v4ValidControlTypes = map[string]bool{
@@ -50,7 +56,8 @@ func isV4Individual(meta *Meta) bool {
 }
 
 // verifyV4Checkpoint validates ckpt_latest.v4c (falling back to ckpt_prev.v4c)
-// has a non-empty readable header (>= 16 bytes) and returns the verified file path.
+// checks exact little-endian magic 0x5634434B ("V4CK"), schema_version (1 or 2),
+// and file_size >= 32 + payload_len.
 func verifyV4Checkpoint(ckptDir string) (string, error) {
 	candidates := []string{"ckpt_latest.v4c", "ckpt_prev.v4c"}
 	var errs []string
@@ -61,8 +68,8 @@ func verifyV4Checkpoint(ckptDir string) (string, error) {
 			errs = append(errs, name+": "+err.Error())
 			continue
 		}
-		if info.IsDir() || info.Size() < 16 {
-			errs = append(errs, fmt.Sprintf("%s: invalid size %d (need >=16 bytes)", name, info.Size()))
+		if info.IsDir() || info.Size() < v4CkptHdrLen {
+			errs = append(errs, fmt.Sprintf("%s: invalid size %d (need >=%d bytes)", name, info.Size(), v4CkptHdrLen))
 			continue
 		}
 		f, err := os.Open(p)
@@ -70,11 +77,26 @@ func verifyV4Checkpoint(ckptDir string) (string, error) {
 			errs = append(errs, name+": "+err.Error())
 			continue
 		}
-		var hdr [16]byte
+		var hdr [32]byte
 		_, rerr := io.ReadFull(f, hdr[:])
 		_ = f.Close()
 		if rerr != nil {
 			errs = append(errs, name+": unreadable header: "+rerr.Error())
+			continue
+		}
+		magic := binary.LittleEndian.Uint32(hdr[0:4])
+		if magic != v4CkptMagic {
+			errs = append(errs, fmt.Sprintf("%s: bad magic 0x%08x (expected 0x%08x)", name, magic, v4CkptMagic))
+			continue
+		}
+		schemaVer := binary.LittleEndian.Uint32(hdr[4:8])
+		if schemaVer != 1 && schemaVer != 2 {
+			errs = append(errs, fmt.Sprintf("%s: unsupported schema_version %d", name, schemaVer))
+			continue
+		}
+		payloadLen := binary.LittleEndian.Uint64(hdr[8:16])
+		if uint64(info.Size()) < uint64(v4CkptHdrLen)+payloadLen {
+			errs = append(errs, fmt.Sprintf("%s: truncated file size %d < %d", name, info.Size(), uint64(v4CkptHdrLen)+payloadLen))
 			continue
 		}
 		return p, nil
@@ -120,6 +142,17 @@ func buildV4LaunchArgs(indDir string, meta *Meta, opts launchOpts, resolvedCkptD
 	}
 	if resolvedCkptDir != "" {
 		args = append(args, "--ckpt-in", resolvedCkptDir)
+	} else {
+		// Pass --fork-from ONLY on first start when checkpoints/ckpt_latest.v4c does not exist
+		// and fork_seed/ckpt_latest.v4c is present.
+		ownCkpt := filepath.Join(indDir, "checkpoints", "ckpt_latest.v4c")
+		forkSeedDir := filepath.Join(indDir, "fork_seed")
+		forkSeedFile := filepath.Join(forkSeedDir, "ckpt_latest.v4c")
+		if _, errOwn := os.Stat(ownCkpt); errors.Is(errOwn, os.ErrNotExist) {
+			if _, errSeed := os.Stat(forkSeedFile); errSeed == nil {
+				args = append(args, "--fork-from", forkSeedDir)
+			}
+		}
 	}
 	if meta != nil && len(meta.ExtraArgs) > 0 {
 		args = append(args, meta.ExtraArgs...)
@@ -286,6 +319,10 @@ func runV4Fork(
 	parentRunning bool,
 	timeoutSec float64,
 	binPath, binSHA, cfgPath, cfgSHA, subName, subVer, backend, dtype, compiler, seedStr, role string,
+	doLaunch bool,
+	lOpts launchOpts,
+	leaseUntil string,
+	leaseHours, leaseSec float64,
 ) (map[string]any, error) {
 	parentDir := filepath.Join(root, parentID)
 	childDir := filepath.Join(root, childID)
@@ -298,7 +335,7 @@ func runV4Fork(
 		if err != nil {
 			return nil, err
 		}
-		if ack == nil || (ack.Status != "applied" && ack.Status != "effective") {
+		if ack == nil || (ack.Status != "applied" && ack.Status != "effective" && ack.Status != "ok") {
 			return nil, fmt.Errorf("parent %q checkpoint before fork failed (ack=%+v)", parentID, ack)
 		}
 	}
@@ -316,8 +353,13 @@ func runV4Fork(
 	if err := ensureIndividualDirs(childDir); err != nil {
 		return nil, err
 	}
-	childCkptDir := filepath.Join(childDir, "checkpoints")
-	if err := copyFileSimple(verifiedFile, filepath.Join(childCkptDir, "ckpt_latest.v4c")); err != nil {
+	// Stage parent checkpoint in fork_seed/, leaving childDir/checkpoints/ empty
+	// until the child writes its own first checkpoint.
+	forkSeedDir := filepath.Join(childDir, "fork_seed")
+	if err := os.MkdirAll(forkSeedDir, 0o755); err != nil {
+		return nil, err
+	}
+	if err := copyFileSimple(verifiedFile, filepath.Join(forkSeedDir, "ckpt_latest.v4c")); err != nil {
 		return nil, err
 	}
 
@@ -351,8 +393,8 @@ func runV4Fork(
 
 	ckptBase := filepath.Base(verifiedFile)
 	now := utcNowISO()
+	// Keep childMeta.ExtraArgs clean of --fork-from (buildV4LaunchArgs adds it only on first start).
 	extra := append([]string(nil), parentMeta.ExtraArgs...)
-	extra = append(extra, "--fork-from", childCkptDir)
 
 	childMeta := Meta{
 		SchemaVersion:      SchemaVersion,
@@ -400,18 +442,32 @@ func runV4Fork(
 		return nil, err
 	}
 
-	return map[string]any{
+	out := map[string]any{
 		"status":             "forked",
 		"substrate":          "continuum_v4",
 		"parent_id":          parentID,
 		"child_id":           childID,
 		"child_dir":          childDir,
-		"fork_from_ckpt_dir": childCkptDir,
+		"fork_from_ckpt_dir": forkSeedDir,
 		"parent_ckpt_file":   verifiedFile,
 		"parent_ckpt_sha256": ckptSHA,
 		"child_meta":         childMeta,
 		"launch_hint":        buildV4LaunchArgs(childDir, &childMeta, launchOpts{Mode: "run", CkptIntervalSec: 120}, ""),
-	}, nil
+	}
+	if doLaunch {
+		lease, err := computeLeaseUntil(leaseUntil, leaseHours, leaseSec)
+		if err != nil {
+			return nil, err
+		}
+		lOpts.LeaseUntilUTC = lease
+		lOpts.ResumeCkpt = ""
+		lRes, err := launchIndividual(root, childID, lOpts)
+		if err != nil {
+			return nil, err
+		}
+		out["launch"] = lRes
+	}
+	return out, nil
 }
 
 // readV4StatusFallback populates tick/finite_ok from v4_telemetry_latest.json when present.

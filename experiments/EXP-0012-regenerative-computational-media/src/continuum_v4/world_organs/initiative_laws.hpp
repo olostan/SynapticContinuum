@@ -206,14 +206,18 @@ public:
     float action_uncertainty(uint32_t action_code) const;
     size_t sample_count() const { return samples_.size(); }
 
+    void serialize_state(std::vector<uint8_t>& out) const;
+    bool deserialize_state(const uint8_t* data, size_t len);
+
 private:
+    static constexpr uint32_t kFmFeatDim = V4_M_DIM + V4_FM_NUM_ACTIONS + 2u;  // 15: M[6], one_hot[7], dt_sec, 1.0
     struct Sample {
-        float    x[V4_M_DIM + 3];  // M[6], action_norm, dt_sec, ctx_bucket_norm
+        float    x[kFmFeatDim];
         float    dy[V4_M_DIM];
         uint32_t action_code = 0;
     };
     std::vector<Sample> samples_;
-    float w_[V4_M_DIM][V4_M_DIM + 3];
+    float w_[V4_M_DIM][kFmFeatDim];
     float action_std_[V4_FM_NUM_ACTIONS];
     bool  fitted_ = false;
 };

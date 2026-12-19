@@ -364,7 +364,20 @@ RidgeFitMetrics LearnerRidge::fit(const std::vector<StoredSample>& samples,
         }
     }
 
-    // 5. Lambda grid on chronological validation split
+    // 5. Variance-balanced per-block diagonal ridge penalty (AUD-V4-008):
+    //    lam_z = lam / 256, lam_c = lam, lam_g = lam / 256 (exact via column scaling by 16x / 1x / 16x).
+    std::vector<double> col_scale(f_total, 1.0);
+    for (uint32_t j = 0; j < V4_DIM; ++j) col_scale[j] = 16.0;
+    if (cfg.fit_p2b) {
+        for (uint32_t r = 0; r < V4_P2_RANK; ++r) {
+            col_scale[V4_DIM + V4_F1_BASE_DIM + r] = 16.0;
+        }
+    }
+    for (size_t i = 0; i < train_idx.size(); ++i) {
+        double* xr = X_tr.data() + i * f_total;
+        for (uint32_t c = 0; c < f_total; ++c) xr[c] *= col_scale[c];
+    }
+
     static constexpr double kLamGrid[5] = {0.01, 0.1, 1.0, 10.0, 100.0};
     const double scale = static_cast<double>(f_active) / std::max(1.0, n_eff);
     double best_val_mse = 1e30;
@@ -377,6 +390,14 @@ RidgeFitMetrics LearnerRidge::fit(const std::vector<StoredSample>& samples,
         std::vector<double> W_cand;
         solve_weighted_ridge_multi(X_tr, Y_tr, w_train, static_cast<uint32_t>(train_idx.size()),
                                    f_total, V4_DIM, lam, use_dual, W_cand);
+        if (!W_cand.empty()) {
+            for (uint32_t c = 0; c < f_total; ++c) {
+                const double sc = col_scale[c];
+                if (sc == 1.0) continue;
+                double* wr = W_cand.data() + static_cast<size_t>(c) * V4_DIM;
+                for (uint32_t d = 0; d < V4_DIM; ++d) wr[d] *= sc;
+            }
+        }
         double mse_sum = 0.0;
         double cos_sum = 0.0;
         for (size_t si : val_idx) {
@@ -475,7 +496,7 @@ RidgeFitMetrics LearnerRidge::fit(const std::vector<StoredSample>& samples,
                     double uzz = 0.0, vhh = 0.0;
                     for (uint32_t j = 0; j < V4_DIM; ++j) uzz += out_model.U_z[r * V4_DIM + j] * s.anchor_z[j];
                     for (uint32_t j = 0; j < h_dim; ++j) vhh += out_model.V_h[r * V4_H_MAX_DIM + j] * xr[j];
-                    xr[h_dim + r] = uzz * vhh;
+                    xr[h_dim + r] = (uzz * vhh) * 16.0;  // lam_gh = lam / 256 (AUD-V4-008)
                 }
                 double* yr = Yh.data() + i * V4_DIM;
                 for (uint32_t d = 0; d < V4_DIM; ++d) {
@@ -494,9 +515,32 @@ RidgeFitMetrics LearnerRidge::fit(const std::vector<StoredSample>& samples,
                     }
                     for (uint32_t r = 0; r < V4_P2_RANK; ++r) {
                         out_model.W_gh[static_cast<size_t>(d) * V4_P2_RANK + r] =
-                            static_cast<float>(Wh[static_cast<size_t>(h_dim + r) * V4_DIM + d]);
+                            static_cast<float>(Wh[static_cast<size_t>(h_dim + r) * V4_DIM + d] * 16.0);
                     }
                 }
+                // AUD-V4-008: validation-gate H residual; enable ONLY if it improves val_cos_err by > 1e-4
+                double h_cos_sum = 0.0;
+                for (size_t si : val_idx) {
+                    const StoredSample& s = samples[si];
+                    float hz[V4_DIM];
+                    v4_eval_p2b(s.anchor_z, s.base_f1, s.h_vec, s.h_mask, h_dim, out_model,
+                                cfg.tangent_control, hz);
+                    h_cos_sum += eval_sample_cos_err(hz, s.target_y);
+                }
+                const double h_val_cos = h_cos_sum / static_cast<double>(val_idx.size());
+                if (std::isfinite(h_val_cos) && h_val_cos < best_val_cos - 1e-4) {
+                    out_model.has_h_residual = 1;
+                    out_model.h_dim = h_dim;
+                    best_val_cos = h_val_cos;
+                } else {
+                    out_model.has_h_residual = 0;
+                    out_model.h_dim = 0;
+                    std::memset(out_model.W_h, 0, sizeof(out_model.W_h));
+                    std::memset(out_model.W_gh, 0, sizeof(out_model.W_gh));
+                }
+            } else {
+                out_model.has_h_residual = 0;
+                out_model.h_dim = 0;
             }
         }
     }

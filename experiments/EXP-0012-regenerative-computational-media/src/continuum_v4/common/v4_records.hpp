@@ -339,6 +339,10 @@ struct LawProfileDesc {
     float       ramp_target_prob  = 0.0f;
     uint64_t    ramp_start_ms     = 0;
     uint64_t    ramp_end_ms       = 0;
+    // AUD-V4-002: exact ramp interpolation & pause-shift state (not GPU-shared)
+    float       ramp_start_prob   = 0.0f;
+    float       pad_rsp           = 0.0f;
+    uint64_t    paused_at_ms      = 0;
 };
 
 }  // namespace v4

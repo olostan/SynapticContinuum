@@ -28,6 +28,7 @@ inline const char* law_family_name(LawFamily f) {
         case LawFamily::LEARNER:        return "Learner";
         case LawFamily::MODULATION:     return "Modulation";
         case LawFamily::ORGAN_ACTION:   return "OrganAction";
+        case LawFamily::ALLOCATION:     return "Allocation";
         default:                        return "Unknown";
     }
 }
@@ -209,6 +210,7 @@ public:
             return false;
         }
         auto& d = entries_[idx].desc;
+        d.ramp_start_prob  = d.routing_prob;
         d.ramp_target_prob = target_prob;
         d.ramp_start_ms    = now_ms;
         d.ramp_end_ms      = now_ms + duration_ms;
@@ -224,7 +226,7 @@ public:
         int idx = find_index(id);
         if (idx < 0) return false;
         auto& d = entries_[idx].desc;
-        d.ramp_target_prob = d.routing_prob;
+        d.ramp_start_prob = d.ramp_target_prob = d.routing_prob;
         d.ramp_start_ms = d.ramp_end_ms = 0;
         push_audit(now_ms, id, d.family, "cancel_ramp", ControlCmdStatus::EFFECTIVE, "");
         return true;
@@ -233,43 +235,97 @@ public:
     bool pause_law(ProfileId id, uint64_t now_ms = 0) {
         int idx = find_index(id);
         if (idx < 0) return false;
-        entries_[idx].desc.paused = 1;
-        push_audit(now_ms, id, entries_[idx].desc.family, "pause", ControlCmdStatus::EFFECTIVE, "");
+        auto& d = entries_[idx].desc;
+        if (!d.paused) {
+            d.paused = 1;
+            d.paused_at_ms = now_ms;
+        }
+        push_audit(now_ms, id, d.family, "pause", ControlCmdStatus::EFFECTIVE, "");
         return true;
     }
 
     bool resume_law(ProfileId id, uint64_t now_ms = 0) {
         int idx = find_index(id);
         if (idx < 0 || entries_[idx].desc.retired) return false;
-        entries_[idx].desc.paused = 0;
-        push_audit(now_ms, id, entries_[idx].desc.family, "resume", ControlCmdStatus::EFFECTIVE, "");
+        auto& d = entries_[idx].desc;
+        if (d.paused) {
+            if (d.paused_at_ms > 0 && now_ms > d.paused_at_ms && d.ramp_end_ms > d.ramp_start_ms) {
+                uint64_t delta = now_ms - d.paused_at_ms;
+                d.ramp_start_ms += delta;
+                d.ramp_end_ms   += delta;
+            }
+            d.paused = 0;
+            d.paused_at_ms = 0;
+        }
+        push_audit(now_ms, id, d.family, "resume", ControlCmdStatus::EFFECTIVE, "");
         return true;
     }
 
-    void advance_ramps(uint64_t now_ms) {
-        for (auto& e : entries_) {
-            auto& d = e.desc;
+    void advance_ramps(uint64_t now_ms, bool complement_incumbent = false) {
+        for (size_t i = 0; i < entries_.size(); ++i) {
+            auto& d = entries_[i].desc;
             if (d.paused || d.draining || d.retired || d.ramp_end_ms <= d.ramp_start_ms) continue;
             if (now_ms >= d.ramp_end_ms) {
                 d.routing_prob = d.ramp_target_prob;
+                d.ramp_start_prob = d.ramp_target_prob;
                 d.ramp_start_ms = d.ramp_end_ms = 0;
             } else if (now_ms > d.ramp_start_ms) {
                 float t = float(now_ms - d.ramp_start_ms) / float(d.ramp_end_ms - d.ramp_start_ms);
-                d.routing_prob = v4_clamp(d.routing_prob + (d.ramp_target_prob - d.routing_prob) * t, 0.0f, 1.0f);
+                d.routing_prob = v4_clamp(
+                    d.ramp_start_prob + (d.ramp_target_prob - d.ramp_start_prob) * t, 0.0f, 1.0f);
             }
             if (d.routing_prob > 0.0f) d.shadow_only = 0;
+            if (complement_incumbent) {
+                uint32_t fi = static_cast<uint32_t>(d.family);
+                if (fi < static_cast<uint32_t>(LawFamily::COUNT)) {
+                    int fb = fallback_idx_[fi];
+                    if (fb >= 0 && static_cast<size_t>(fb) != i && !entries_[fb].desc.retired) {
+                        entries_[fb].desc.routing_prob = v4_clamp(1.0f - d.routing_prob, 0.0f, 1.0f);
+                    }
+                }
+            }
         }
     }
 
+    // AUD-V4-002: Immutable versioned parameter update.
+    // Clones LawProfileDesc with a fresh ProfileId, increments version, transfers routing_prob,
+    // and retires the old entry (preserving historical provenance lookup).
     bool set_param(ProfileId id, uint32_t param_idx, float value, float lo, float hi,
-                   uint64_t now_ms = 0, std::string* err = nullptr) {
+                   uint64_t now_ms = 0, std::string* err = nullptr,
+                   ProfileId* out_new_id = nullptr) {
         int idx = find_index(id);
         if (idx < 0 || param_idx >= 8u || !v4_isfinite(value) || value < lo || value > hi) {
             if (err) *err = "invalid profile, param_idx, or out-of-bounds value";
             return false;
         }
-        entries_[idx].desc.params[param_idx] = value;
-        push_audit(now_ms, id, entries_[idx].desc.family, "set_param", ControlCmdStatus::EFFECTIVE, "");
+        Entry old_copy = entries_[idx];
+        LawProfileDesc cloned = old_copy.desc;
+        cloned.params[param_idx] = value;
+        cloned.version = old_copy.desc.version + 1u;
+        uint64_t next_seq = ++clone_seq_;
+        // Ensure uniqueness even if caller chose overlapping seq numbers
+        ProfileId new_id{old_copy.desc.profile_id.id.ns_epoch,
+                         (old_copy.desc.profile_id.id.local_seq + next_seq * 1000003ULL) | 1ULL};
+        while (find_index(new_id) >= 0) {
+            new_id.id.local_seq += 1ULL;
+        }
+        cloned.profile_id = new_id;
+
+        // Retire old entry (preserving it for historical lookup)
+        entries_[idx].desc.draining = 1;
+        entries_[idx].desc.routing_prob = 0.0f;
+        entries_[idx].desc.retired = 1;
+
+        Entry ne;
+        ne.desc = cloned;
+        ne.active_leases = 0;
+        entries_.push_back(ne);
+        uint32_t fi = static_cast<uint32_t>(cloned.family);
+        if (fi < static_cast<uint32_t>(LawFamily::COUNT) && fallback_idx_[fi] == idx) {
+            fallback_idx_[fi] = static_cast<int>(entries_.size() - 1u);
+        }
+        if (out_new_id) *out_new_id = new_id;
+        push_audit(now_ms, new_id, cloned.family, "set_param", ControlCmdStatus::EFFECTIVE, "");
         return true;
     }
 
@@ -406,6 +462,7 @@ private:
     std::vector<Entry>         entries_;
     std::vector<LawAuditEntry> audit_log_;
     uint64_t                   audit_seq_ = 0;
+    uint64_t                   clone_seq_ = 0;
     int                        fallback_idx_[static_cast<uint32_t>(LawFamily::COUNT)];
     uint32_t                   active_refs_[static_cast<uint32_t>(LawFamily::COUNT)];
 };

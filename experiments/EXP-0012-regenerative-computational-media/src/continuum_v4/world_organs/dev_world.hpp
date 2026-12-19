@@ -71,6 +71,21 @@ struct PendingWorldAction {
     uint64_t track_hint   = 0;
 };
 
+struct ScheduledPacket {
+    uint64_t due_sim_ms          = 0;
+    uint32_t item_idx            = 0;
+    uint32_t action_code         = 0;
+    GroupId  group_id;
+    uint64_t track_hint          = 0;
+    uint64_t source_override     = 0;
+    uint8_t  member_role         = 0;
+    uint8_t  depicted_hint       = 0;
+    uint8_t  occluded_flag       = 0;
+    uint8_t  is_correction       = 0;
+    float    reported_confidence = 1.0f;
+    int32_t  truth_idx           = -1;  // index into truths_ to finalize target_release_seq
+};
+
 // Public prefix-only observation delivered across the declared world->organ boundary.
 // Contains NO hidden entity IDs, NO switch labels, and NO future target vectors.
 struct ObservationPacket {
@@ -244,6 +259,9 @@ private:
     void emit_due_actions(uint64_t sim_ms,
                           uint64_t lifetime_ms,
                           std::vector<ObservationPacket>& out_packets);
+    void emit_due_scheduled(uint64_t sim_ms,
+                            uint64_t lifetime_ms,
+                            std::vector<ObservationPacket>& out_packets);
     void record_truth(uint64_t anchor_rel,
                       uint64_t target_rel,
                       uint64_t anchor_t,
@@ -276,9 +294,10 @@ private:
 
     WorldRegime                regime_ = WorldRegime::NORMAL_GRAVITY;
     bool                       holdout_split_ = false;
-    WorldEntityState           entity_;
+    WorldEntityState                entity_;
     std::vector<PendingWorldAction> pending_actions_;
-    std::vector<ScientistTruth> truths_;
+    std::vector<ScheduledPacket>    scheduled_packets_;
+    std::vector<ScientistTruth>     truths_;
 };
 
 }  // namespace v4

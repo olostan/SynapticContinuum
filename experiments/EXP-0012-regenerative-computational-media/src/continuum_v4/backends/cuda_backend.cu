@@ -98,6 +98,16 @@ public:
 
         if (!alloc_dev(&d_slab_gen_, n_slabs_, "d_slab_gen", err)) return false;
         if (!alloc_dev(&d_slab_valid_len_, n_slabs_, "d_slab_valid_len", err)) return false;
+        if (n_slabs_ > 0) {
+            if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_slab_gen_pinned_),
+                                       static_cast<size_t>(n_slabs_) * sizeof(uint64_t),
+                                       cudaHostAllocDefault), "cudaHostAlloc(slab_gen)", err)) return false;
+            if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_slab_len_pinned_),
+                                       static_cast<size_t>(n_slabs_) * sizeof(uint32_t),
+                                       cudaHostAllocDefault), "cudaHostAlloc(slab_len)", err)) return false;
+            std::memset(h_slab_gen_pinned_, 0, static_cast<size_t>(n_slabs_) * sizeof(uint64_t));
+            std::memset(h_slab_len_pinned_, 0, static_cast<size_t>(n_slabs_) * sizeof(uint32_t));
+        }
         if (!alloc_dev(&d_slab_act_ids_, total_rows, "d_slab_act_ids", err)) return false;
         if (!alloc_dev(&d_slab_z_fp16_, total_rows * V4_DIM, "d_slab_z_fp16", err)) return false;
         if (max_model_slots_ > 0 && !alloc_dev(&d_models_, max_model_slots_, "d_models", err)) return false;
@@ -167,6 +177,8 @@ public:
             slot_busy_[s] = false;
             slot_ticket_[s] = 0;
         }
+        if (h_slab_gen_pinned_) { cudaFreeHost(h_slab_gen_pinned_); h_slab_gen_pinned_ = nullptr; }
+        if (h_slab_len_pinned_) { cudaFreeHost(h_slab_len_pinned_); h_slab_len_pinned_ = nullptr; }
         if (ev_upload_done_) { cudaEventDestroy(ev_upload_done_); ev_upload_done_ = nullptr; }
         if (stream_upload_)  { cudaStreamDestroy(stream_upload_);  stream_upload_  = nullptr; }
         if (stream_compute_) { cudaStreamDestroy(stream_compute_); stream_compute_ = nullptr; }
@@ -188,9 +200,8 @@ public:
             if (err) *err = "slab upload out of bounds";
             return false;
         }
-        // Small scalar updates are safe without stalling compute stream
-        if (!cuda_ok(cudaMemcpy(d_slab_gen_ + slab_id, &gen, sizeof(gen), cudaMemcpyHostToDevice), "upload gen", err)) return false;
-        if (!cuda_ok(cudaMemcpy(d_slab_valid_len_ + slab_id, &valid_len, sizeof(valid_len), cudaMemcpyHostToDevice), "upload valid_len", err)) return false;
+        // AUD-V4-012: Strict payload-before-length async ordering on stream_upload_
+        // (zero blocking default-stream host sync!).
         if (row_count > 0 && act_ids) {
             const size_t off = static_cast<size_t>(slab_id) * rows_per_slab_ + row_offset;
             if (!cuda_ok(cudaMemcpyAsync(d_slab_act_ids_ + off, act_ids, row_count * sizeof(ActId),
@@ -202,6 +213,12 @@ public:
                                          static_cast<size_t>(row_count) * V4_DIM * sizeof(uint16_t),
                                          cudaMemcpyHostToDevice, stream_upload_), "upload z_fp16", err)) return false;
         }
+        h_slab_gen_pinned_[slab_id] = gen;
+        h_slab_len_pinned_[slab_id] = valid_len;
+        if (!cuda_ok(cudaMemcpyAsync(d_slab_gen_ + slab_id, h_slab_gen_pinned_ + slab_id, sizeof(uint64_t),
+                                     cudaMemcpyHostToDevice, stream_upload_), "upload gen", err)) return false;
+        if (!cuda_ok(cudaMemcpyAsync(d_slab_valid_len_ + slab_id, h_slab_len_pinned_ + slab_id, sizeof(uint32_t),
+                                     cudaMemcpyHostToDevice, stream_upload_), "upload valid_len", err)) return false;
         if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
         upload_pending_ = true;
         return true;
@@ -504,6 +521,8 @@ private:
     float*               d_proj32_         = nullptr;
     float*               d_q16_            = nullptr;
 
+    uint64_t*            h_slab_gen_pinned_ = nullptr;
+    uint32_t*            h_slab_len_pinned_ = nullptr;
     PreparedContextItem* d_items_[kNumAsyncSlots]{};
     BatchOutputItem*     d_out_items_[kNumAsyncSlots]{};
     PreparedContextItem* h_items_pinned_[kNumAsyncSlots]{};

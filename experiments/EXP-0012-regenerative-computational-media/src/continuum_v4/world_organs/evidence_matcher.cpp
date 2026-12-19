@@ -188,8 +188,23 @@ bool EvidenceMatcher::evaluate_pair(CommitmentEntry& entry,
                                     ActId published_act_id,
                                     EvidenceRecord& out_ev) {
     if (obs.world_epoch != entry.world_epoch) return false;
-    if (entry.commit.group_id.valid() && obs.group_id != entry.commit.group_id) return false;
+    // AUD-V4-005: match future observations (horizon_ms > 0) by track_hint & time window,
+    // NOT requiring identical GroupId across distinct timestamps!
+    if (entry.commit.horizon_ms == 0u) {
+        if (entry.commit.group_id.valid() && obs.group_id != entry.commit.group_id) return false;
+    } else {
+        if (entry.track_hint != 0 && obs.track_hint != 0) {
+            if (obs.track_hint != entry.track_hint) return false;
+        } else if (entry.commit.group_id.valid() && obs.group_id != entry.commit.group_id) {
+            return false;
+        }
+    }
     if (entry.track_hint != 0 && obs.track_hint != 0 && obs.track_hint != entry.track_hint) return false;
+    // AUD-V4-006: require compatible member_role so simultaneous MOTION/SUPPORT packets
+    // never match ENTITY commitments (unless obs is an explicit alt-source revision).
+    if (obs.is_correction == 0 && obs.member_role != entry.commit.target_member_role) {
+        return false;
+    }
     if (obs.time_domain != entry.commit.time_domain) {
         ++stats_.wrong_domain;
         bump_reject(ProspectiveRejectReason::WRONG_TIME_DOMAIN);
@@ -211,7 +226,6 @@ bool EvidenceMatcher::evaluate_pair(CommitmentEntry& entry,
         return false;
     }
 
-    const bool is_revision = (obs.is_correction != 0) && entry.has_matched;
     seen_pred_source_keys_.insert(pk);
 
     out_ev = EvidenceRecord{};
@@ -228,11 +242,6 @@ bool EvidenceMatcher::evaluate_pair(CommitmentEntry& entry,
     out_ev.source_id_hash     = obs.source_id_hash;
     out_ev.confidence         = obs.reported_confidence;
     out_ev.uncertainty        = entry.commit.uncertainty;
-    if (is_revision) {
-        out_ev.is_revision        = 1;
-        out_ev.supersedes_evid_id = entry.last_evid_id;
-        ++stats_.revisions_recorded;
-    }
 
     // Check censoring BEFORE resolving
     if (obs.occluded_flag != 0) {
@@ -250,7 +259,8 @@ bool EvidenceMatcher::evaluate_pair(CommitmentEntry& entry,
     // Check C5 transitive prospective cut BEFORE resolving
     const ProspectiveRejectReason cut_reason =
         check_prospective_cut(entry.commit, entry.watermarks, obs.public_release_seq);
-    if (cut_reason != ProspectiveRejectReason::NONE) {
+    bool cut_ok = (cut_reason == ProspectiveRejectReason::NONE);
+    if (!cut_ok) {
         out_ev.valid_prospective = 0;
         out_ev.leaked_cut        = (cut_reason != ProspectiveRejectReason::NON_PROSPECTIVE_KIND) ? 1 : 0;
         out_ev.status            = EvidenceStatus::INELIGIBLE_LEAK;
@@ -259,12 +269,6 @@ bool EvidenceMatcher::evaluate_pair(CommitmentEntry& entry,
         else if (cut_reason != ProspectiveRejectReason::NON_PROSPECTIVE_KIND) ++stats_.leaked_watermark;
         ++stats_.reclassified_delayed;
         bump_reject(cut_reason);
-    } else {
-        out_ev.valid_prospective = 1;
-        out_ev.leaked_cut        = 0;
-        out_ev.status = is_revision ? EvidenceStatus::CONTRADICTORY_REVISION
-                                    : EvidenceStatus::MATCHED_CLEAN;
-        ++stats_.assessable;
     }
 
     float p_norm = 0.0f, y_norm = 0.0f;
@@ -288,19 +292,44 @@ bool EvidenceMatcher::evaluate_pair(CommitmentEntry& entry,
     out_ev.cosine_error = v4_clamp(1.0f - dot, 0.0f, 2.0f);
     out_ev.l2_error     = std::sqrt(d2);
 
-    if (out_ev.valid_prospective) {
+    // AUD-V4-006: detect contradictory revision from explicit flag OR second distinct
+    // source diverging > 0.20 in cosine error from first assessment.
+    const bool alt_diverged = entry.has_first_source &&
+                              (obs.source_id_hash != entry.first_source_hash) &&
+                              (std::abs(out_ev.cosine_error - entry.first_cos_error) > 0.20f);
+    const bool is_revision = ((obs.is_correction != 0) && entry.has_matched) || alt_diverged;
+
+    if (cut_ok) {
+        out_ev.valid_prospective = 1;
+        out_ev.leaked_cut        = 0;
+        out_ev.status = is_revision ? EvidenceStatus::CONTRADICTORY_REVISION
+                                    : EvidenceStatus::MATCHED_CLEAN;
+        if (is_revision) {
+            out_ev.is_revision        = 1;
+            out_ev.supersedes_evid_id = entry.last_evid_id;
+            ++stats_.revisions_recorded;
+        }
+        ++stats_.assessable;
+
+        // Per-independent-group training weight (sum <= 1.0)
         float& used = group_credit_[entry.independent_group_key];
         const float grant = v4_minf(1.0f, v4_maxf(0.0f, 1.0f - used));
         out_ev.group_credit = grant;
         used += grant;
-        if (grant > 0.0f) {
-            const bool success = entry.has_baseline_error
-                                     ? (out_ev.cosine_error < entry.baseline_cos_error)
-                                     : (out_ev.cosine_error < 0.5f);
-            reliability_[obs.source_id_hash].update(success);
-        }
+
+        // AUD-V4-006: separate per-(commitment, source) reliability update so alt_source_hash_
+        // always updates its own SourceReliability even after primary source took group credit!
+        const bool success = entry.has_baseline_error
+                                 ? (out_ev.cosine_error < entry.baseline_cos_error)
+                                 : (out_ev.cosine_error < 0.5f);
+        reliability_[obs.source_id_hash].update(success);
     }
 
+    if (!entry.has_first_source) {
+        entry.has_first_source  = 1;
+        entry.first_source_hash = obs.source_id_hash;
+        entry.first_cos_error   = out_ev.cosine_error;
+    }
     entry.has_matched          = 1;
     entry.best_match_time_diff = std::min(entry.best_match_time_diff, t_diff);
     entry.best_match_rel_seq   = std::min(entry.best_match_rel_seq, obs.public_release_seq);

@@ -90,6 +90,7 @@ void DevWorld::reset(uint64_t seed,
     holdout_split_         = false;
     entity_                = WorldEntityState{};
     pending_actions_.clear();
+    scheduled_packets_.clear();
     truths_.clear();
 }
 
@@ -289,6 +290,33 @@ void DevWorld::emit_due_actions(uint64_t sim_ms,
     }
 }
 
+void DevWorld::emit_due_scheduled(uint64_t sim_ms,
+                                  uint64_t lifetime_ms,
+                                  std::vector<ObservationPacket>& out_packets) {
+    if (scheduled_packets_.empty()) return;
+    std::vector<ScheduledPacket> remaining;
+    remaining.reserve(scheduled_packets_.size());
+    for (const auto& sp : scheduled_packets_) {
+        if (sp.due_sim_ms <= sim_ms) {
+            if (in_silence_window(sp.due_sim_ms) || in_silence_window(sim_ms)) {
+                // Suppress emission during strict silence windows
+                continue;
+            }
+            auto pkt = make_packet(sp.item_idx, sp.due_sim_ms, lifetime_ms, sp.group_id,
+                                   sp.track_hint, sp.action_code, sp.depicted_hint,
+                                   sp.occluded_flag, sp.reported_confidence,
+                                   sp.member_role, sp.source_override, sp.is_correction);
+            if (sp.truth_idx >= 0 && static_cast<size_t>(sp.truth_idx) < truths_.size()) {
+                truths_[static_cast<size_t>(sp.truth_idx)].target_release_seq = pkt.public_release_seq;
+            }
+            out_packets.push_back(pkt);
+        } else {
+            remaining.push_back(sp);
+        }
+    }
+    scheduled_packets_.swap(remaining);
+}
+
 GroupId DevWorld::inject_episode(EpisodeKind kind,
                                  uint64_t sim_ms,
                                  uint64_t lifetime_ms,
@@ -297,7 +325,11 @@ GroupId DevWorld::inject_episode(EpisodeKind kind,
                                  bool switch_branch_b) {
     if (kind == EpisodeKind::STRICT_SILENCE) return GroupId::zero();
     const uint64_t ep = ++episode_seq_;
-    const GroupId gid{world_epoch_, ep};
+    // AUD-V4-005: Distinct simultaneous GroupIds per timestamp, linked by track_hint.
+    const uint64_t g_base = ep * 3ULL;
+    const GroupId gid_t0{world_epoch_, g_base + 1ULL};
+    const GroupId gid_t1{world_epoch_, g_base + 2ULL};
+    const GroupId gid_t2{world_epoch_, g_base + 3ULL};
     const uint32_t indep_grp = static_cast<uint32_t>(ep);
     const uint64_t track = (ep << 1) | 1ULL;
     const uint32_t hidden_entity = static_cast<uint32_t>(next_rand() & 0xFFFFu);
@@ -343,8 +375,13 @@ GroupId DevWorld::inject_episode(EpisodeKind kind,
             entity_.fragile = switch_branch_b ? 0u : 1u;
             break;
         case EpisodeKind::DEPICTED_VS_LIVE:
-            a_idx = pick_in_range(78, 87); b_idx = pick_in_range(112, 117); c_idx = pick_in_range(78, 87);
-            depicted = switch_branch_b ? 2u : 1u; entity_.depicted_mode = depicted;
+            // AUD-V4-014a: live referents undergo physical motion/gravity outcomes (16..23);
+            // depictions stay static (78..87 / 106..111).
+            depicted = switch_branch_b ? 2u : 1u;
+            entity_.depicted_mode = depicted;
+            a_idx = pick_in_range(78, 87);
+            b_idx = (depicted == 1u) ? pick_in_range(16, 23) : pick_in_range(106, 111);
+            c_idx = (depicted == 1u) ? pick_in_range(24, 31) : pick_in_range(78, 87);
             break;
         case EpisodeKind::NOVEL_TRANSFER:
             a_idx = pick_in_range(118, 125); b_idx = pick_in_range(16, 23); c_idx = pick_in_range(126, 127);
@@ -359,47 +396,52 @@ GroupId DevWorld::inject_episode(EpisodeKind kind,
             return GroupId::zero();
     }
 
-    // Simultaneous multi-role observation group at sim_ms (ENTITY + SUPPORT + MOTION/CONTEXT)
-    auto p0 = make_packet(a_idx, sim_ms, lifetime_ms, gid, track, action, depicted, 0, 0.95f,
+    // Emit ONLY t0 simultaneous packets immediately.
+    auto p0 = make_packet(a_idx, sim_ms, lifetime_ms, gid_t0, track, action, depicted, 0, 0.95f,
                           static_cast<uint8_t>(MemberRole::ENTITY));
-    auto p0_sup = make_packet(sup_idx, sim_ms, lifetime_ms, gid, track, action, depicted, 0, 0.90f,
+    auto p0_sup = make_packet(sup_idx, sim_ms, lifetime_ms, gid_t0, track, action, depicted, 0, 0.90f,
                               static_cast<uint8_t>(MemberRole::SUPPORT));
     out_packets.push_back(p0);
     out_packets.push_back(p0_sup);
 
-    auto p1 = make_packet(b_idx, sim_ms + horizon_ms, lifetime_ms + horizon_ms, gid, track, action,
-                          depicted, occluded, occluded ? 0.4f : 0.92f,
-                          static_cast<uint8_t>(MemberRole::ENTITY));
-    auto p1_mot = make_packet(b_idx, sim_ms + horizon_ms, lifetime_ms + horizon_ms, gid, track, action,
-                              depicted, occluded, 0.88f,
-                              static_cast<uint8_t>(MemberRole::MOTION));
-    out_packets.push_back(p1);
-    out_packets.push_back(p1_mot);
+    // Record ScientistTruth entries with target_release_seq = 0 until actually released in advance_to().
+    const int32_t tr1_idx = static_cast<int32_t>(truths_.size());
+    record_truth(p0.public_release_seq, 0ULL, sim_ms, sim_ms + horizon_ms,
+                 horizon_ms, kind, hidden_entity, switch_state, indep_grp, b_idx, occluded != 0);
+    const int32_t tr2_idx = static_cast<int32_t>(truths_.size());
+    record_truth(0ULL, 0ULL, sim_ms + horizon_ms, sim_ms + 2ULL * horizon_ms,
+                 horizon_ms, kind, hidden_entity, switch_state, indep_grp, c_idx, false);
 
-    // Occasional second independent source: confirmation, censoring, or delayed contradiction/correction.
+    // Schedule t1 and t2 strictly in the future (AUD-V4-005).
+    scheduled_packets_.push_back(ScheduledPacket{
+        sim_ms + horizon_ms, b_idx, action, gid_t1, track, 0ULL,
+        static_cast<uint8_t>(MemberRole::ENTITY), depicted, occluded, 0u,
+        occluded ? 0.4f : 0.92f, tr1_idx});
+    scheduled_packets_.push_back(ScheduledPacket{
+        sim_ms + horizon_ms, b_idx, action, gid_t1, track, 0ULL,
+        static_cast<uint8_t>(MemberRole::MOTION), depicted, occluded, 0u,
+        0.88f, -1});
+
     const uint64_t alt_roll = next_rand() % 5ULL;
     if (alt_roll == 0ULL) {
-        out_packets.push_back(make_packet(b_idx, sim_ms + horizon_ms, lifetime_ms + horizon_ms, gid,
-                                          track, action, depicted, 0, 0.85f,
-                                          static_cast<uint8_t>(MemberRole::CONTEXT),
-                                          alt_source_hash_, 0));
+        scheduled_packets_.push_back(ScheduledPacket{
+            sim_ms + horizon_ms, b_idx, action, gid_t1, track, alt_source_hash_,
+            static_cast<uint8_t>(MemberRole::CONTEXT), depicted, 0u, 0u,
+            0.85f, -1});
     } else if (alt_roll == 1ULL) {
         const uint32_t rev_idx = pick_in_range(100, 105);
-        out_packets.push_back(make_packet(rev_idx, sim_ms + horizon_ms, lifetime_ms + horizon_ms, gid,
-                                          track, action, depicted, 0, 0.72f,
-                                          static_cast<uint8_t>(MemberRole::RELATION),
-                                          alt_source_hash_, 1));
+        scheduled_packets_.push_back(ScheduledPacket{
+            sim_ms + horizon_ms, rev_idx, action, gid_t1, track, alt_source_hash_,
+            static_cast<uint8_t>(MemberRole::RELATION), depicted, 0u, 1u,
+            0.72f, -1});
     }
 
-    auto p2 = make_packet(c_idx, sim_ms + 2ULL * horizon_ms, lifetime_ms + 2ULL * horizon_ms, gid, track,
-                          0, depicted, 0, 0.90f, static_cast<uint8_t>(MemberRole::ENTITY));
-    out_packets.push_back(p2);
+    scheduled_packets_.push_back(ScheduledPacket{
+        sim_ms + 2ULL * horizon_ms, c_idx, 0u, gid_t2, track, 0ULL,
+        static_cast<uint8_t>(MemberRole::ENTITY), depicted, 0u, 0u,
+        0.90f, tr2_idx});
 
-    record_truth(p0.public_release_seq, p1.public_release_seq, p0.source_time_ms, p1.source_time_ms,
-                 horizon_ms, kind, hidden_entity, switch_state, indep_grp, b_idx, occluded != 0);
-    record_truth(p1.public_release_seq, p2.public_release_seq, p1.source_time_ms, p2.source_time_ms,
-                 horizon_ms, kind, hidden_entity, switch_state, indep_grp, c_idx, false);
-    return gid;
+    return gid_t0;
 }
 
 GroupId DevWorld::apply_action(WorldAction action,
@@ -438,6 +480,7 @@ void DevWorld::advance_to(uint64_t sim_ms,
                           std::vector<ObservationPacket>& out_packets) {
     if (sim_ms > sim_ms_) sim_ms_ = sim_ms;
     emit_due_actions(sim_ms, lifetime_ms, out_packets);
+    emit_due_scheduled(sim_ms, lifetime_ms, out_packets);
     while (next_scheduled_sim_ms_ <= sim_ms) {
         if (in_silence_window(next_scheduled_sim_ms_) ||
             in_silence_window(next_scheduled_sim_ms_ + 1000ULL) ||
@@ -504,6 +547,9 @@ void DevWorld::serialize_state(std::vector<uint8_t>& out) const {
     const uint32_t n_pa = static_cast<uint32_t>(pending_actions_.size());
     ser_pod(out, n_pa);
     for (const auto& pa : pending_actions_) ser_pod(out, pa);
+    const uint32_t n_sp = static_cast<uint32_t>(scheduled_packets_.size());
+    ser_pod(out, n_sp);
+    for (const auto& sp : scheduled_packets_) ser_pod(out, sp);
 }
 
 bool DevWorld::deserialize_state(const uint8_t* data, size_t len) {
@@ -534,6 +580,17 @@ bool DevWorld::deserialize_state(const uint8_t* data, size_t len) {
         PendingWorldAction pa;
         if (!des_pod(data, len, off, pa)) return false;
         pending_actions_.push_back(pa);
+    }
+    scheduled_packets_.clear();
+    if (off + sizeof(uint32_t) <= len) {
+        uint32_t n_sp = 0;
+        if (!des_pod(data, len, off, n_sp) || n_sp > 16384u) return false;
+        scheduled_packets_.reserve(n_sp);
+        for (uint32_t i = 0; i < n_sp; ++i) {
+            ScheduledPacket sp;
+            if (!des_pod(data, len, off, sp)) return false;
+            scheduled_packets_.push_back(sp);
+        }
     }
     return true;
 }

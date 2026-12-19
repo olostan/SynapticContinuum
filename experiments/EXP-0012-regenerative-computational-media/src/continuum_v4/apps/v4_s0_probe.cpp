@@ -161,6 +161,8 @@ struct ParityResult {
     uint32_t    primary_mismatches = 0;
     uint32_t    alt_mismatches = 0;
     uint32_t    park_mismatches = 0;
+    uint32_t    primed_mask_mismatches = 0;
+    uint32_t    parent_mismatches = 0;
     double      gpu_kernel_ms = 0.0;
     double      gpu_total_ms = 0.0;
 };
@@ -244,10 +246,19 @@ static void compare_outputs(const std::vector<BatchOutputItem>& ref,
     pr.primary_mismatches = 0;
     pr.alt_mismatches = 0;
     pr.park_mismatches = 0;
+    pr.primed_mask_mismatches = 0;
+    pr.parent_mismatches = 0;
     const size_t n = std::min(ref.size(), dut.size());
     for (size_t i = 0; i < n; ++i) {
         if (ref[i].emitted_primary != dut[i].emitted_primary) ++pr.primary_mismatches;
         if (ref[i].emitted_alt != dut[i].emitted_alt) ++pr.alt_mismatches;
+        if (ref[i].primed_used_mask != dut[i].primed_used_mask) ++pr.primed_mask_mismatches;
+        for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+            if (ref[i].contributing_parents[k] != dut[i].contributing_parents[k]) {
+                ++pr.parent_mismatches;
+                break;
+            }
+        }
         bool rp = (ref[i].new_status == FrontierStatus::PARKED);
         bool dp = (dut[i].new_status == FrontierStatus::PARKED);
         if (rp != dp) ++pr.park_mismatches;
@@ -265,7 +276,8 @@ static void compare_outputs(const std::vector<BatchOutputItem>& ref,
         }
     }
     pr.ok = (pr.primary_mismatches == 0 && pr.alt_mismatches == 0 &&
-             pr.park_mismatches == 0 && pr.max_abs_diff <= tol);
+             pr.park_mismatches == 0 && pr.primed_mask_mismatches == 0 &&
+             pr.parent_mismatches == 0 && pr.max_abs_diff <= tol);
 }
 
 }  // namespace
@@ -429,7 +441,8 @@ int main(int argc, char** argv) {
         d.tangent_control = c.tang;
         d.output_slab_id = 1;
         d.output_capacity = parity_n * 2u;
-        d.mod.m[0] = 0.2f; d.mod.m[1] = 0.1f;
+        d.mod.m[0] = 0.2f;  d.mod.m[1] = 0.15f; d.mod.m[2] = -0.25f;
+        d.mod.m[3] = 0.3f;  d.mod.m[4] = 0.1f;  d.mod.m[5] = 0.35f;
 
         std::vector<BatchOutputItem> out_dut(parity_n);
         BatchProfileStats st_dut{};
@@ -525,6 +538,8 @@ int main(int argc, char** argv) {
            << ", \"primary_mismatches\": " << pr.primary_mismatches
            << ", \"alt_mismatches\": " << pr.alt_mismatches
            << ", \"park_mismatches\": " << pr.park_mismatches
+           << ", \"primed_mask_mismatches\": " << pr.primed_mask_mismatches
+           << ", \"parent_mismatches\": " << pr.parent_mismatches
            << ", \"compute_ms\": " << pr.gpu_kernel_ms
            << ", \"total_ms\": " << pr.gpu_total_ms << "}"
            << (i + 1 < parity_results.size() ? "," : "") << "\n";

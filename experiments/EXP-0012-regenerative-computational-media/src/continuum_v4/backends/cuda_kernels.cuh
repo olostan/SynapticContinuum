@@ -148,6 +148,8 @@ struct KernelShared {
     uint32_t stale_misses;
     uint32_t nonfinite;
     uint32_t primed_mask;
+    uint8_t  has_distant_slot;
+    uint8_t  has_recalled_slot;
     uint8_t  cand_valid[V4_P1_MAX_CANDS];
     float    R_scores[V4_P1_MAX_CANDS];
     float    q_scores[V4_P1_MAX_CANDS];
@@ -190,7 +192,7 @@ __device__ __forceinline__ bool eval_p1_candidate(const SlabDeviceView& slabs,
         return false;
     }
     if (tid == 0u) {
-        const uint8_t is_novel = (dst_slot > 0u || pc.is_summary != 0u) ? 1u : 0u;
+        const uint8_t is_novel = (dst_slot > 0u || pc.is_summary != 0u || sm.has_distant_slot != 0u) ? 1u : 0u;
         const uint8_t is_rec   = (it.a1_priming[pc_idx] > 0.0f || pc.is_summary != 0u) ? 1u : 0u;
         const float ctx_m = v4_ctx_mod_response(mod, is_novel, is_rec);
         sm.cand_valid[dst_slot] = 1u;
@@ -229,9 +231,11 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
 
     __shared__ KernelShared sm;
     if (tid == 0u) {
-        sm.stale_misses = 0u;
-        sm.nonfinite    = 0u;
-        sm.primed_mask  = 0u;
+        sm.stale_misses      = 0u;
+        sm.nonfinite         = 0u;
+        sm.primed_mask       = 0u;
+        sm.has_distant_slot  = 0u;
+        sm.has_recalled_slot = 0u;
         for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
             sm.cand_valid[k] = 0u;
             sm.R_scores[k]   = 0.0f;
@@ -261,7 +265,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
         out.mode_dispersion      = 0.0f;
         out.next_due_ms          = v4_cadence_next_due_ms(desc.batch_lifetime_ms, it.frontier.branch_local_steps,
                                                           desc.cadence_c0_ms, desc.cadence_q_grant,
-                                                          desc.mod.m[0], desc.mod.m[5]);
+                                                          desc.mod.m[0], 0.0f);
         out.local_steps_after    = it.frontier.branch_local_steps;
         out.primed_used_mask     = 0u;
         out.stale_hint_misses    = 0u;
@@ -293,7 +297,18 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
             if (tid == 0u) sm.nonfinite = 1u;
             continue;
         }
-        if (tid == 0u && sr.discovery_route == DiscoveryRoute::A1_PRIMED) sm.primed_mask |= (1u << s);
+        if (tid == 0u) {
+            if (sr.discovery_route == DiscoveryRoute::A1_PRIMED) sm.primed_mask |= (1u << s);
+            if (sr.discovery_route == DiscoveryRoute::ANN || sr.discovery_route == DiscoveryRoute::A3_BRIDGE ||
+                sr.discovery_route == DiscoveryRoute::COLD_SUMMARY || sr.discovery_route == DiscoveryRoute::A1_PRIMED) {
+                sm.has_distant_slot = 1u;
+            }
+            if (sr.discovery_route == DiscoveryRoute::A1_PRIMED || sr.discovery_route == DiscoveryRoute::A3_BRIDGE ||
+                sr.discovery_route == DiscoveryRoute::COLD_SUMMARY || sr.role == OccRole::RECALLED ||
+                sr.priming_val > 0.0f) {
+                sm.has_recalled_slot = 1u;
+            }
+        }
         if (use_f0) {
             if (tid < V4_Q16_DIM && (s < 4u || s == 6u || s == 7u || s >= 8u)) {
                 float acc = 0.0f;
@@ -373,8 +388,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
             if (tid == 0u) sm.nonfinite = 1u;
         } else if (tid == 0u) {
             const float p0_r = it.has_recent_disp ? 0.5f : 0.0f;
-            const uint8_t is_rec = (it.a1_priming[0] > 0.0f) ? 1u : 0u;
-            const float ctx_m = v4_ctx_mod_response(desc.mod, 0u, is_rec);
+            const float ctx_m = v4_ctx_mod_response(desc.mod, sm.has_distant_slot, sm.has_recalled_slot);
             sm.cand_valid[0] = 1u;
             sm.R_scores[0] = p0_r;
             sm.q_scores[0] = v4_t1_score(p0_r, it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
@@ -438,8 +452,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
         if (!block_decode_step(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[0], sm.warp)) {
             if (tid == 0u) sm.nonfinite = 1u;
         } else if (tid == 0u) {
-            const uint8_t is_rec = (it.a1_priming[0] > 0.0f) ? 1u : 0u;
-            const float ctx_m = v4_ctx_mod_response(desc.mod, 0u, is_rec);
+            const float ctx_m = v4_ctx_mod_response(desc.mod, sm.has_distant_slot, sm.has_recalled_slot);
             sm.cand_valid[0] = 1u;
             sm.R_scores[0]   = 0.75f;
             sm.q_scores[0]   = v4_t1_score(0.75f, it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
@@ -483,7 +496,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
     const bool park = (sm.d_tmp[2] > 0.5f);
     const float best_q = sm.d_tmp[3];
 
-    const float alt_margin = v4_clamp(desc.t1_alt_margin + 0.10f * desc.mod.m[1], 0.05f, 0.40f);
+    const float alt_margin = v4_clamp(desc.t1_alt_margin + 0.05f * desc.mod.m[1] + 0.10f * desc.mod.m[2], 0.05f, 0.40f);
     if (!park && p_idx >= 0 && desc.sel_law == SelLaw::T1) {
         float best_alt_q = -1e30f;
         int best_alt = -1;
@@ -540,7 +553,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
         out.local_steps_after    = it.frontier.branch_local_steps + 1u;
         out.next_due_ms          = v4_cadence_next_due_ms(desc.batch_lifetime_ms, out.local_steps_after,
                                                           desc.cadence_c0_ms, desc.cadence_q_grant,
-                                                          desc.mod.m[0], desc.mod.m[5]);
+                                                          desc.mod.m[0], 0.0f);
         const uint32_t lo_p = static_cast<uint32_t>(p_idx) & 0xFFFFu;
         const uint32_t hi_a = (a_idx >= 0) ? (static_cast<uint32_t>(a_idx) & 0xFFFFu) : 0xFFFFu;
         out.selected_cand_packed = (hi_a << 16) | lo_p;
@@ -569,14 +582,15 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
             const P1CandidateItem& sp = it.p1_candidates[sel_p1];
             push_unique_parent(out.contributing_parents, pcnt, sp.y_act_id.valid() ? sp.y_act_id : sp.z_act_id);
         }
-        // Rank up to 3 top distinct active context slots by score + priming_val
+        // AUD-V4-009a: non-OWN material contributors only (score + priming_val > 0.15f)
         bool used_slot[V4_F1_SLOTS];
         for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) used_slot[s] = false;
         while (pcnt < V4_P1_MAX_CANDS) {
             int best_s = -1;
-            float best_sv = -1e30f;
+            float best_sv = 0.15f;
             for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
                 if (used_slot[s] || !it.slots[s].present || !it.slots[s].act_id.valid()) continue;
+                if (it.slots[s].discovery_route == DiscoveryRoute::OWN) continue;
                 float sv = it.slots[s].score + it.slots[s].priming_val;
                 if (sv > best_sv) { best_sv = sv; best_s = static_cast<int>(s); }
             }

@@ -186,22 +186,23 @@ enum class Proj32Mode : uint8_t {
     LINEAR_MATRIX         = 2   // Persisted proj32_mat[32 * 256]
 };
 
-// 13 core law families (OrganAction covers expression/inquiry; Allocation optional alias)
+// 14 core law families (0..13; OrganAction covers expression/inquiry; Allocation manages lane budgets)
 enum class LawFamily : uint8_t {
-    CONTEXT      = 0,
-    PREDICTION   = 1,
+    CONTEXT        = 0,
+    PREDICTION     = 1,
     REPRESENTATION = 2,
-    ASSOCIATION  = 3,
-    DISPOSITION  = 4,
-    SELECTION    = 5,
-    CADENCE      = 6,
-    INDEX        = 7,
-    RETENTION    = 8,
-    EVIDENCE     = 9,
-    LEARNER      = 10,
-    MODULATION   = 11,
-    ORGAN_ACTION = 12,
-    COUNT        = 13
+    ASSOCIATION    = 3,
+    DISPOSITION    = 4,
+    SELECTION      = 5,
+    CADENCE        = 6,
+    INDEX          = 7,
+    RETENTION      = 8,
+    EVIDENCE       = 9,
+    LEARNER        = 10,
+    MODULATION     = 11,
+    ORGAN_ACTION   = 12,
+    ALLOCATION     = 13,
+    COUNT          = 14
 };
 
 // Member roles for structured multi-entity/group context slots (D98)
@@ -424,6 +425,43 @@ V4_HD uint64_t v4_context_sig_hash(const float q16[V4_Q16_DIM],
     h = fnv1a64(&r, sizeof(r), h);
     h = fnv1a64(&member_role, sizeof(member_role), h);
     return fnv1a64(&sign_bits, sizeof(sign_bits), h);
+}
+
+// AUD-V4-004: Ordered, mean-centered context signature hash.
+// Uses 16 fixed-stride coordinates (i*16) of z_head (mean-centered) for 16 sign bits
+// + 16 displacement sign bits (z_head[i*16] - z_prev[i*16] >= 0) when z_prev != nullptr
+// + 1-bit has_prev, mixed with role, space_id, member_role, and depicted_hint.
+V4_HD uint64_t v4_ordered_context_sig_hash(const float z_head[V4_DIM],
+                                           const float* z_prev_or_null,
+                                           OccRole role,
+                                           uint64_t space_id,
+                                           uint8_t member_role = 0,
+                                           uint8_t depicted_hint = 0) {
+    uint16_t head_bits = 0u;
+    uint16_t disp_bits = 0u;
+    uint8_t  has_prev  = (z_prev_or_null != nullptr) ? 1u : 0u;
+    if (z_head) {
+        float mean = 0.0f;
+        for (uint32_t i = 0; i < 16u; ++i) mean += z_head[i * 16u];
+        mean *= (1.0f / 16.0f);
+        for (uint32_t i = 0; i < 16u; ++i) {
+            uint32_t idx = i * 16u;
+            if ((z_head[idx] - mean) >= 0.0f) {
+                head_bits |= static_cast<uint16_t>(1u << i);
+            }
+            if (z_prev_or_null && (z_head[idx] - z_prev_or_null[idx]) >= 0.0f) {
+                disp_bits |= static_cast<uint16_t>(1u << i);
+            }
+        }
+    }
+    uint8_t r = static_cast<uint8_t>(role);
+    uint64_t h = fnv1a64(&space_id, sizeof(space_id));
+    h = fnv1a64(&r, sizeof(r), h);
+    h = fnv1a64(&member_role, sizeof(member_role), h);
+    h = fnv1a64(&depicted_hint, sizeof(depicted_hint), h);
+    h = fnv1a64(&has_prev, sizeof(has_prev), h);
+    h = fnv1a64(&head_bits, sizeof(head_bits), h);
+    return fnv1a64(&disp_bits, sizeof(disp_bits), h);
 }
 
 }  // namespace v4

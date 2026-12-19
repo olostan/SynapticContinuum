@@ -83,27 +83,33 @@ public:
                                     uint16_t* out_z_fp16,
                                     std::string* err = nullptr) = 0;
 
-    // Optional async batch submission API (default synchronous fallback via execute_batch).
+    // Optional async batch submission API (default 2-slot synchronous fallback via execute_batch).
     virtual bool submit_batch_async(const PreparedWorkQueueDescriptor& desc,
                                     const PreparedContextItem* items,
                                     const SlabReadLease* leases,
                                     uint32_t lease_count,
                                     AsyncBatchHandle& out_handle,
                                     std::string* err = nullptr) {
-        sync_pending_outputs_.assign(desc.ready_count, BatchOutputItem{});
-        sync_pending_stats_ = BatchProfileStats{};
+        const uint32_t slot = static_cast<uint32_t>(sync_next_slot_ & 1u);
+        sync_next_slot_ ^= 1u;
+        PendingSlot& ps = sync_slots_[slot];
+        ps.items.assign(desc.ready_count, BatchOutputItem{});
+        ps.stats = BatchProfileStats{};
         bool ok = execute_batch(desc, items, leases, lease_count,
-                                desc.ready_count ? sync_pending_outputs_.data() : nullptr,
-                                &sync_pending_stats_, err);
+                                desc.ready_count ? ps.items.data() : nullptr,
+                                &ps.stats, err);
         if (!ok) {
             out_handle = AsyncBatchHandle{};
-            sync_pending_outputs_.clear();
+            ps.items.clear();
+            ps.valid = false;
+            ps.ticket_id = 0u;
             return false;
         }
-        out_handle.ticket_id = ++sync_ticket_seq_;
-        out_handle.slot = 0u;
+        ps.ticket_id = ++sync_ticket_seq_;
+        ps.valid = true;
+        out_handle.ticket_id = ps.ticket_id;
+        out_handle.slot = slot;
         out_handle.valid = true;
-        sync_pending_ticket_ = out_handle.ticket_id;
         return true;
     }
 
@@ -112,19 +118,26 @@ public:
                                   BatchOutputItem* out_items,
                                   BatchProfileStats* stats,
                                   std::string* err = nullptr) {
-        if (!handle.valid || handle.ticket_id != sync_pending_ticket_) {
+        if (!handle.valid || handle.slot >= 2u) {
+            out_done = false;
+            if (err) *err = "invalid AsyncBatchHandle";
+            return false;
+        }
+        PendingSlot& ps = sync_slots_[handle.slot];
+        if (!ps.valid || ps.ticket_id != handle.ticket_id) {
             out_done = false;
             if (err) *err = "invalid or already consumed AsyncBatchHandle";
             return false;
         }
         out_done = true;
-        if (out_items && !sync_pending_outputs_.empty()) {
-            std::memcpy(out_items, sync_pending_outputs_.data(),
-                        sync_pending_outputs_.size() * sizeof(BatchOutputItem));
+        if (out_items && !ps.items.empty()) {
+            std::memcpy(out_items, ps.items.data(),
+                        ps.items.size() * sizeof(BatchOutputItem));
         }
-        if (stats) *stats = sync_pending_stats_;
-        sync_pending_outputs_.clear();
-        sync_pending_ticket_ = 0u;
+        if (stats) *stats = ps.stats;
+        ps.items.clear();
+        ps.valid = false;
+        ps.ticket_id = 0u;
         return true;
     }
 
@@ -137,10 +150,15 @@ public:
     }
 
 private:
-    uint64_t                     sync_ticket_seq_     = 0;
-    uint64_t                     sync_pending_ticket_ = 0;
-    std::vector<BatchOutputItem> sync_pending_outputs_;
-    BatchProfileStats            sync_pending_stats_{};
+    struct PendingSlot {
+        uint64_t                     ticket_id = 0;
+        bool                         valid     = false;
+        std::vector<BatchOutputItem> items;
+        BatchProfileStats            stats{};
+    };
+    uint64_t    sync_ticket_seq_ = 0;
+    uint32_t    sync_next_slot_  = 0;
+    PendingSlot sync_slots_[2];
 };
 
 }  // namespace v4

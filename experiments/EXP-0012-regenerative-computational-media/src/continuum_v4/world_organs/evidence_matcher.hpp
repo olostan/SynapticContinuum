@@ -148,9 +148,12 @@ struct CommitmentEntry {
     uint64_t             best_match_time_diff  = UINT64_MAX;
     uint64_t             best_match_rel_seq    = UINT64_MAX;
     EvidId               last_evid_id;
+    uint64_t             first_source_hash     = 0;
+    float                first_cos_error       = 0.0f;
+    uint8_t              has_first_source      = 0;
     uint8_t              has_matched           = 0;
     uint8_t              has_baseline_error    = 0;
-    uint16_t             reserved_pad          = 0;
+    uint8_t              reserved_pad          = 0;
     float                baseline_cos_error    = 0.0f;
 };
 
