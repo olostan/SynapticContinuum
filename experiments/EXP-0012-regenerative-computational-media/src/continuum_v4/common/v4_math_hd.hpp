@@ -331,6 +331,23 @@ V4_HD float v4_t1_score(float R, float p_prime, float r_rep, float ctx_m, float 
     return R + 0.1f * p_prime - 0.2f * r_rep + 0.1f * ctx_m + 0.1f * d1_disp;
 }
 
+// Differentiated contextual response to M6 modulation snapshot.
+// m[0]=arousal, m[1]=novel/explore, m[2]=caution, m[3]=consolidation/recall.
+V4_HD float v4_ctx_mod_response(const ModulationSnapshot& mod,
+                                uint8_t is_novel_or_distant = 0,
+                                uint8_t is_recalled = 0) {
+    float r = 0.25f * mod.m[0];
+    if (is_novel_or_distant) {
+        r += mod.m[1] - 0.5f * mod.m[2];
+    } else {
+        r -= 0.25f * mod.m[2];
+    }
+    if (is_recalled) {
+        r += mod.m[3];
+    }
+    return v4_clamp(r, -2.0f, 2.0f);
+}
+
 V4_HD SelectionResult v4_eval_t0(const float R[V4_P1_MAX_CANDS],
                                  const uint8_t valid[V4_P1_MAX_CANDS],
                                  uint32_t count) {
@@ -353,7 +370,8 @@ V4_HD SelectionResult v4_eval_t0(const float R[V4_P1_MAX_CANDS],
 V4_HD SelectionResult v4_eval_t1(const float cand_z[V4_P1_MAX_CANDS][V4_DIM],
                                  const float q_scores[V4_P1_MAX_CANDS],
                                  const uint8_t valid[V4_P1_MAX_CANDS],
-                                 uint32_t count) {
+                                 uint32_t count,
+                                 float alt_margin = 0.15f) {
     SelectionResult res;
     float best_q = -1e30f;
     for (uint32_t i = 0; i < count && i < V4_P1_MAX_CANDS; ++i) {
@@ -370,13 +388,13 @@ V4_HD SelectionResult v4_eval_t1(const float cand_z[V4_P1_MAX_CANDS][V4_DIM],
     res.primary_score = best_q;
     res.park = false;
 
-    // Optional single weak branch: distinct (1 - dot >= 0.1) and within 0.15 score
+    // Optional single weak branch: distinct (1 - dot >= 0.1) and within alt_margin score
     float best_alt_q = -1e30f;
     const float* pz = cand_z[res.primary_idx];
     for (uint32_t i = 0; i < count && i < V4_P1_MAX_CANDS; ++i) {
         if (!valid[i] || static_cast<int>(i) == res.primary_idx) continue;
         if (q_scores[i] <= 0.0f) continue;
-        if ((best_q - q_scores[i]) > 0.15f) continue;
+        if ((best_q - q_scores[i]) > alt_margin) continue;
         float d = v4_vec_dot(pz, cand_z[i], V4_DIM);
         if ((1.0f - d) < 0.1f) continue;
         if (q_scores[i] > best_alt_q) {
@@ -409,9 +427,14 @@ V4_HD float v4_mode_dispersion(const float cand_z[V4_P1_MAX_CANDS][V4_DIM],
 // Cadence backoff: next_due_ms = t + c0 * (1 + floor(log2(1 + local_steps))),
 // capped at 16 * c0.
 // ---------------------------------------------------------------------------
+// Cadence backoff: next_due_ms = t + c0 * (1 + floor(log2(1 + local_steps))) * q_scale * m_scale,
+// capped at 16 * c0 (scaled safely and always >= 1ms).
 V4_HD uint64_t v4_cadence_next_due_ms(uint64_t t_boundary_ms,
                                       uint32_t local_steps,
-                                      float c0_ms = V4_CADENCE_C0_MS) {
+                                      float c0_ms = V4_CADENCE_C0_MS,
+                                      uint32_t cadence_q_grant = 1u,
+                                      float m_arousal = 0.0f,
+                                      float m_overload = 0.0f) {
     uint32_t v = 1u + local_steps;
     uint32_t fl_log2 = 0u;
     while (v > 1u) {
@@ -420,7 +443,20 @@ V4_HD uint64_t v4_cadence_next_due_ms(uint64_t t_boundary_ms,
     }
     uint32_t mult = 1u + fl_log2;
     if (mult > V4_CADENCE_MAX_MULT) mult = V4_CADENCE_MAX_MULT;
-    uint64_t delta = static_cast<uint64_t>(c0_ms * static_cast<float>(mult) + 0.5f);
+
+    float q_scale = 1.0f;
+    if (cadence_q_grant > 1u) {
+        q_scale = static_cast<float>(cadence_q_grant);
+        if (q_scale > 16.0f) q_scale = 16.0f;
+    }
+    float ar = v4_isfinite(m_arousal) ? v4_clamp(m_arousal, -1.0f, 1.0f) : 0.0f;
+    float ov = v4_isfinite(m_overload) ? v4_clamp(m_overload, 0.0f, 2.0f) : 0.0f;
+    // Arousal speeds cadence (down to 0.5x); overload slows cadence (up to 2.0x).
+    float m_scale = v4_clamp((1.0f - 0.5f * ar) * (1.0f + 0.5f * ov), 0.5f, 2.0f);
+    float base = v4_isfinite(c0_ms) && c0_ms > 0.0f ? c0_ms : V4_CADENCE_C0_MS;
+    float delta_f = base * static_cast<float>(mult) * q_scale * m_scale;
+    if (!v4_isfinite(delta_f) || delta_f < 1.0f) delta_f = 1.0f;
+    uint64_t delta = static_cast<uint64_t>(delta_f + 0.5f);
     if (delta == 0u) delta = 1u;
     return t_boundary_ms + delta;
 }

@@ -6,9 +6,17 @@
 #include "../common/v4_geometry.hpp"
 
 #include <cstdint>
+#include <cstring>
 #include <string>
+#include <vector>
 
 namespace v4 {
+
+struct AsyncBatchHandle {
+    uint64_t ticket_id = 0;
+    uint32_t slot      = 0;
+    bool     valid     = false;
+};
 
 struct DeviceMetrics {
     std::string backend_name;
@@ -74,6 +82,65 @@ public:
                                     ActId* out_act_ids,
                                     uint16_t* out_z_fp16,
                                     std::string* err = nullptr) = 0;
+
+    // Optional async batch submission API (default synchronous fallback via execute_batch).
+    virtual bool submit_batch_async(const PreparedWorkQueueDescriptor& desc,
+                                    const PreparedContextItem* items,
+                                    const SlabReadLease* leases,
+                                    uint32_t lease_count,
+                                    AsyncBatchHandle& out_handle,
+                                    std::string* err = nullptr) {
+        sync_pending_outputs_.assign(desc.ready_count, BatchOutputItem{});
+        sync_pending_stats_ = BatchProfileStats{};
+        bool ok = execute_batch(desc, items, leases, lease_count,
+                                desc.ready_count ? sync_pending_outputs_.data() : nullptr,
+                                &sync_pending_stats_, err);
+        if (!ok) {
+            out_handle = AsyncBatchHandle{};
+            sync_pending_outputs_.clear();
+            return false;
+        }
+        out_handle.ticket_id = ++sync_ticket_seq_;
+        out_handle.slot = 0u;
+        out_handle.valid = true;
+        sync_pending_ticket_ = out_handle.ticket_id;
+        return true;
+    }
+
+    virtual bool poll_batch_async(const AsyncBatchHandle& handle,
+                                  bool& out_done,
+                                  BatchOutputItem* out_items,
+                                  BatchProfileStats* stats,
+                                  std::string* err = nullptr) {
+        if (!handle.valid || handle.ticket_id != sync_pending_ticket_) {
+            out_done = false;
+            if (err) *err = "invalid or already consumed AsyncBatchHandle";
+            return false;
+        }
+        out_done = true;
+        if (out_items && !sync_pending_outputs_.empty()) {
+            std::memcpy(out_items, sync_pending_outputs_.data(),
+                        sync_pending_outputs_.size() * sizeof(BatchOutputItem));
+        }
+        if (stats) *stats = sync_pending_stats_;
+        sync_pending_outputs_.clear();
+        sync_pending_ticket_ = 0u;
+        return true;
+    }
+
+    virtual bool wait_batch_async(const AsyncBatchHandle& handle,
+                                  BatchOutputItem* out_items,
+                                  BatchProfileStats* stats,
+                                  std::string* err = nullptr) {
+        bool done = false;
+        return poll_batch_async(handle, done, out_items, stats, err) && done;
+    }
+
+private:
+    uint64_t                     sync_ticket_seq_     = 0;
+    uint64_t                     sync_pending_ticket_ = 0;
+    std::vector<BatchOutputItem> sync_pending_outputs_;
+    BatchProfileStats            sync_pending_stats_{};
 };
 
 }  // namespace v4

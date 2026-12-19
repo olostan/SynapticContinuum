@@ -47,6 +47,16 @@ struct OccurrenceMeta {
     uint64_t    source_id_hash          = 0;
     uint32_t    branch_local_steps      = 0;
     float       norm_before_pack        = 1.0f;
+    // D98 provenance & structured role extensions
+    uint32_t    model_version           = 0;
+    uint32_t    h_version               = 0;
+    uint64_t    mod_rev                 = 0;
+    uint64_t    track_hint              = 0;
+    uint8_t     member_role             = 0;
+    uint8_t     depicted_hint           = 0;
+    uint8_t     is_correction           = 0;
+    uint8_t     shared_provenance       = 0;
+    float       reported_confidence     = 1.0f;
 };
 
 // Mutable continuation frontier descriptor (branch_local_steps starts 0 on child branch).
@@ -65,6 +75,14 @@ struct FrontierDesc {
     OccRole        last_role          = OccRole::OBSERVED_REPORT;
     TimeDomain     time_domain        = TimeDomain::LIFETIME_MS;
     uint8_t        reserved           = 0;
+    // D98 GPU-shared 8-byte-aligned extensions
+    ActId          prev_act_id;
+    ProfileId      active_profile_id;
+    uint64_t       head_source_time_ms = 0;
+    uint64_t       head_release_seq    = 0;
+    uint64_t       track_hint          = 0;
+    uint32_t       cadence_q_grant     = 1;
+    uint32_t       wake_count          = 0;
 };
 
 // Context slot reference passed to F1/P1 (discovery_route 0..7).
@@ -82,7 +100,9 @@ struct ContextSlotRef {
     uint8_t        same_track      = 0;
     uint8_t        track_known     = 0;
     uint8_t        is_summary      = 0;
-    uint8_t        reserved[3]     = {0, 0, 0};
+    uint8_t        member_role     = 0;
+    uint8_t        depicted_hint   = 0;
+    uint8_t        evidence_flags  = 0;
     uint64_t       public_release_seq = 0;
 };
 
@@ -104,6 +124,16 @@ struct ContextRecipe {
     uint8_t        flags                  = 0;
     uint16_t       reserved               = 0;
     ContextSlotRef slots[V4_F1_SLOTS];
+    // D98 watermarks & regime metadata
+    uint32_t       model_version          = 0;
+    uint32_t       pad_rm                 = 0;
+    uint64_t       index_wm               = 0;
+    uint64_t       assoc_wm               = 0;
+    uint64_t       organ_wm               = 0;
+    uint64_t       regime_key             = 0;
+    float          horizon_ms             = 0.0f;
+    uint8_t        horizon_known          = 0;
+    uint8_t        pad_r[3]               = {0, 0, 0};
 };
 
 // C4 mandatory exact endpoint ColdWindowSummary.
@@ -159,6 +189,15 @@ struct PredictionCommitment {
     float        uncertainty            = 1.0f;
     float        mode_dispersion        = 0.0f;
     uint32_t     support_groups         = 0;
+    // D98 commitment provenance
+    PredLaw      pred_law               = PredLaw::P0;
+    uint8_t      is_shadow              = 0;
+    uint8_t      target_member_role     = 0;
+    uint8_t      pad_pc                 = 0;
+    uint32_t     pad_pc2                = 0;
+    uint64_t     recipe_id              = 0;
+    uint64_t     target_track_hint      = 0;
+    uint64_t     context_regime_hash    = 0;
 };
 
 // Immutable empirical or internal evidence assessment.
@@ -177,6 +216,16 @@ struct EvidenceRecord {
     float        l2_error           = 0.0f;
     float        group_credit       = 0.0f;  // Sum <= 1 per independent group
     uint64_t     source_id_hash     = 0;
+    // D98 revision & status tracking
+    EvidenceStatus status           = EvidenceStatus::MATCHED_CLEAN;
+    uint8_t        is_revision      = 0;
+    PredLaw        pred_law         = PredLaw::P0;
+    uint8_t        pad_ev           = 0;
+    uint32_t       model_version    = 0;
+    EvidId         supersedes_evid_id;
+    ActId          anchor_act_id;
+    float          confidence       = 1.0f;
+    float          uncertainty      = 0.0f;
 };
 
 // A3 durable associative bridge entry.
@@ -228,6 +277,21 @@ struct IntentEnvelope {
     float       expected_info    = 0.0f;
 };
 
+// Optional non-authoritative feedback hint from an organ (D98).
+struct OrganFeedbackHint {
+    uint64_t          feedback_id          = 0;
+    IntentId          ref_intent_id;
+    ActId             ref_act_id;
+    uint64_t          context_sig_hash     = 0;
+    uint64_t          created_ms           = 0;
+    OrganFeedbackKind kind                 = OrganFeedbackKind::RELEVANCE;
+    uint8_t           pad_fh[7]            = {0};
+    float             confidence           = 1.0f;
+    float             desired_granularity  = 1.0f;
+    uint64_t          corrected_track_hint = 0;
+    uint16_t          cue_fp16[V4_DIM]{};
+};
+
 // Organ response envelope (strictly matched by intent_id + wait_generation).
 struct OrganResponse {
     IntentId    intent_id;
@@ -238,6 +302,14 @@ struct OrganResponse {
     uint32_t    status             = 0;  // 0=OK, 1=TIMEOUT, 2=REFUSED, 3=INCOMPATIBLE
     GeometryKey geom_key;
     uint16_t    result_fp16[V4_DIM];
+    // D98 provenance extensions
+    uint64_t    source_id_hash     = 0;
+    uint64_t    response_seq       = 0;
+    uint8_t     hint_influenced    = 0;
+    uint8_t     shared_provenance  = 0;
+    uint8_t     pad_or[2]          = {0, 0};
+    float       confidence         = 1.0f;
+    WindowId    matched_window_id;
 };
 
 // Immutable versioned law profile descriptor.
@@ -256,6 +328,17 @@ struct LawProfileDesc {
     uint8_t    retired            = 0;
     uint8_t    required_family    = 1;
     char       name[32]           = {0};
+    // D98 live governance & parameter extensions
+    GeometryKey geom_key;
+    uint32_t    model_version     = 0;
+    uint32_t    h_version         = 0;
+    uint64_t    scope_tag         = 0;
+    float       params[8]         = {0, 0, 0, 0, 0, 0, 0, 0};
+    uint8_t     paused            = 0;
+    uint8_t     pad_lp[3]         = {0, 0, 0};
+    float       ramp_target_prob  = 0.0f;
+    uint64_t    ramp_start_ms     = 0;
+    uint64_t    ramp_end_ms       = 0;
 };
 
 }  // namespace v4

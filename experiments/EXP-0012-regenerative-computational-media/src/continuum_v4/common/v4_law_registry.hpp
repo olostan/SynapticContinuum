@@ -32,6 +32,23 @@ inline const char* law_family_name(LawFamily f) {
     }
 }
 
+struct LawAuditEntry {
+    uint64_t         seq        = 0;
+    uint64_t         time_ms    = 0;
+    ProfileId        profile_id;
+    LawFamily        family     = LawFamily::CONTEXT;
+    std::string      action;
+    ControlCmdStatus status     = ControlCmdStatus::EFFECTIVE;
+    std::string      detail;
+};
+
+struct LawEntrySnapshot {
+    LawProfileDesc desc;
+    uint32_t       active_leases     = 0;
+    uint64_t       routed_count      = 0;
+    uint64_t       shadow_eval_count = 0;
+};
+
 class LawRegistry {
 public:
     LawRegistry() {
@@ -69,7 +86,13 @@ public:
         e.desc = desc;
         e.active_leases = 0;
         entries_.push_back(e);
+        push_audit(0u, desc.profile_id, desc.family, "register", ControlCmdStatus::EFFECTIVE, desc.name);
         return true;
+    }
+
+    // Install candidate strictly at zero influence (alias for shadow install).
+    bool install_at_zero(LawProfileDesc desc, std::string* err = nullptr) {
+        return install_shadow(desc, err);
     }
 
     // Install a candidate strictly at zero influence (shadow mode).
@@ -174,6 +197,160 @@ public:
         return (d->backend_mask & backend_bit) != 0u;
     }
 
+    bool schedule_ramp(ProfileId id, float target_prob, uint64_t now_ms,
+                       uint64_t duration_ms, std::string* err = nullptr) {
+        int idx = find_index(id);
+        if (idx < 0 || entries_[idx].desc.draining || entries_[idx].desc.retired) {
+            if (err) *err = "profile missing, draining, or retired";
+            return false;
+        }
+        if (!v4_isfinite(target_prob) || target_prob < 0.0f || target_prob > 1.0f) {
+            if (err) *err = "target_prob must be finite in [0, 1]";
+            return false;
+        }
+        auto& d = entries_[idx].desc;
+        d.ramp_target_prob = target_prob;
+        d.ramp_start_ms    = now_ms;
+        d.ramp_end_ms      = now_ms + duration_ms;
+        if (duration_ms == 0u) {
+            d.routing_prob = target_prob;
+            if (target_prob > 0.0f) d.shadow_only = 0;
+        }
+        push_audit(now_ms, id, d.family, "schedule_ramp", ControlCmdStatus::EFFECTIVE, "");
+        return true;
+    }
+
+    bool cancel_ramp(ProfileId id, uint64_t now_ms = 0) {
+        int idx = find_index(id);
+        if (idx < 0) return false;
+        auto& d = entries_[idx].desc;
+        d.ramp_target_prob = d.routing_prob;
+        d.ramp_start_ms = d.ramp_end_ms = 0;
+        push_audit(now_ms, id, d.family, "cancel_ramp", ControlCmdStatus::EFFECTIVE, "");
+        return true;
+    }
+
+    bool pause_law(ProfileId id, uint64_t now_ms = 0) {
+        int idx = find_index(id);
+        if (idx < 0) return false;
+        entries_[idx].desc.paused = 1;
+        push_audit(now_ms, id, entries_[idx].desc.family, "pause", ControlCmdStatus::EFFECTIVE, "");
+        return true;
+    }
+
+    bool resume_law(ProfileId id, uint64_t now_ms = 0) {
+        int idx = find_index(id);
+        if (idx < 0 || entries_[idx].desc.retired) return false;
+        entries_[idx].desc.paused = 0;
+        push_audit(now_ms, id, entries_[idx].desc.family, "resume", ControlCmdStatus::EFFECTIVE, "");
+        return true;
+    }
+
+    void advance_ramps(uint64_t now_ms) {
+        for (auto& e : entries_) {
+            auto& d = e.desc;
+            if (d.paused || d.draining || d.retired || d.ramp_end_ms <= d.ramp_start_ms) continue;
+            if (now_ms >= d.ramp_end_ms) {
+                d.routing_prob = d.ramp_target_prob;
+                d.ramp_start_ms = d.ramp_end_ms = 0;
+            } else if (now_ms > d.ramp_start_ms) {
+                float t = float(now_ms - d.ramp_start_ms) / float(d.ramp_end_ms - d.ramp_start_ms);
+                d.routing_prob = v4_clamp(d.routing_prob + (d.ramp_target_prob - d.routing_prob) * t, 0.0f, 1.0f);
+            }
+            if (d.routing_prob > 0.0f) d.shadow_only = 0;
+        }
+    }
+
+    bool set_param(ProfileId id, uint32_t param_idx, float value, float lo, float hi,
+                   uint64_t now_ms = 0, std::string* err = nullptr) {
+        int idx = find_index(id);
+        if (idx < 0 || param_idx >= 8u || !v4_isfinite(value) || value < lo || value > hi) {
+            if (err) *err = "invalid profile, param_idx, or out-of-bounds value";
+            return false;
+        }
+        entries_[idx].desc.params[param_idx] = value;
+        push_audit(now_ms, id, entries_[idx].desc.family, "set_param", ControlCmdStatus::EFFECTIVE, "");
+        return true;
+    }
+
+    const LawProfileDesc* sample_route(LawFamily family, uint64_t context_tag,
+                                       uint64_t now_ms, float u_rand) {
+        advance_ramps(now_ms);
+        float u = v4_clamp(u_rand, 0.0f, 0.999999f);
+        float total_w = 0.0f;
+        for (const auto& e : entries_) {
+            const auto& d = e.desc;
+            if (d.family != family || d.paused || d.draining || d.retired || d.shadow_only) continue;
+            if (d.scope_tag != 0u && d.scope_tag != context_tag) continue;
+            if (d.routing_prob > 0.0f) total_w += d.routing_prob;
+        }
+        if (total_w > 0.0f) {
+            float pick = u * total_w, acc = 0.0f;
+            for (auto& e : entries_) {
+                const auto& d = e.desc;
+                if (d.family != family || d.paused || d.draining || d.retired || d.shadow_only) continue;
+                if (d.scope_tag != 0u && d.scope_tag != context_tag) continue;
+                if (d.routing_prob <= 0.0f) continue;
+                acc += d.routing_prob;
+                if (pick < acc) { ++e.routed_count; return &e.desc; }
+            }
+        }
+        uint32_t fi = static_cast<uint32_t>(family);
+        if (fi < static_cast<uint32_t>(LawFamily::COUNT) && fallback_idx_[fi] >= 0) {
+            auto& fb = entries_[fallback_idx_[fi]];
+            if (!fb.desc.retired) { ++fb.routed_count; return &fb.desc; }
+        }
+        return nullptr;
+    }
+
+    std::vector<LawProfileDesc> get_shadow_candidates(LawFamily family) const {
+        std::vector<LawProfileDesc> out;
+        for (const auto& e : entries_) {
+            const auto& d = e.desc;
+            if (d.family == family && !d.retired && !d.draining &&
+                (d.shadow_only != 0 || d.routing_prob <= 0.0f)) {
+                out.push_back(d);
+            }
+        }
+        return out;
+    }
+
+    void record_shadow_eval(ProfileId id) {
+        int idx = find_index(id);
+        if (idx >= 0) ++entries_[idx].shadow_eval_count;
+    }
+
+    const std::vector<LawAuditEntry>& audit_log() const { return audit_log_; }
+
+    std::vector<LawEntrySnapshot> snapshot_all() const {
+        std::vector<LawEntrySnapshot> out;
+        out.reserve(entries_.size());
+        for (const auto& e : entries_) {
+            out.push_back(LawEntrySnapshot{e.desc, e.active_leases, e.routed_count, e.shadow_eval_count});
+        }
+        return out;
+    }
+
+    void restore_all(const std::vector<LawEntrySnapshot>& snaps,
+                     const std::vector<std::pair<LawFamily, ProfileId>>& fallbacks) {
+        entries_.clear();
+        for (uint32_t i = 0; i < static_cast<uint32_t>(LawFamily::COUNT); ++i) {
+            fallback_idx_[i] = -1;
+            active_refs_[i]  = 0;
+        }
+        for (const auto& s : snaps) {
+            Entry e;
+            e.desc = s.desc;
+            e.active_leases = s.active_leases;
+            e.routed_count = s.routed_count;
+            e.shadow_eval_count = s.shadow_eval_count;
+            entries_.push_back(e);
+            uint32_t fi = static_cast<uint32_t>(s.desc.family);
+            if (fi < static_cast<uint32_t>(LawFamily::COUNT)) active_refs_[fi] += s.active_leases;
+        }
+        for (const auto& kv : fallbacks) set_fallback(kv.first, kv.second);
+    }
+
     size_t count() const { return entries_.size(); }
 
     // Seed default minimal baseline registry (13 families).
@@ -200,8 +377,24 @@ public:
 private:
     struct Entry {
         LawProfileDesc desc;
-        uint32_t       active_leases = 0;
+        uint32_t       active_leases     = 0;
+        uint64_t       routed_count      = 0;
+        uint64_t       shadow_eval_count = 0;
     };
+
+    void push_audit(uint64_t time_ms, ProfileId id, LawFamily fam,
+                    const char* action, ControlCmdStatus st, const char* detail) {
+        LawAuditEntry a;
+        a.seq = ++audit_seq_;
+        a.time_ms = time_ms;
+        a.profile_id = id;
+        a.family = fam;
+        a.action = action ? action : "";
+        a.status = st;
+        a.detail = detail ? detail : "";
+        if (audit_log_.size() >= 256u) audit_log_.erase(audit_log_.begin());
+        audit_log_.push_back(a);
+    }
 
     int find_index(ProfileId id) const {
         for (size_t i = 0; i < entries_.size(); ++i) {
@@ -210,9 +403,11 @@ private:
         return -1;
     }
 
-    std::vector<Entry> entries_;
-    int                fallback_idx_[static_cast<uint32_t>(LawFamily::COUNT)];
-    uint32_t           active_refs_[static_cast<uint32_t>(LawFamily::COUNT)];
+    std::vector<Entry>         entries_;
+    std::vector<LawAuditEntry> audit_log_;
+    uint64_t                   audit_seq_ = 0;
+    int                        fallback_idx_[static_cast<uint32_t>(LawFamily::COUNT)];
+    uint32_t                   active_refs_[static_cast<uint32_t>(LawFamily::COUNT)];
 };
 
 }  // namespace v4

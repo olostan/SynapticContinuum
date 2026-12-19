@@ -204,6 +204,56 @@ enum class LawFamily : uint8_t {
     COUNT        = 13
 };
 
+// Member roles for structured multi-entity/group context slots (D98)
+enum class MemberRole : uint8_t {
+    ENTITY        = 0,
+    SUPPORT       = 1,
+    RELATION      = 2,
+    MOTION        = 3,
+    CONTEXT       = 4,
+    QUERY_RESULT  = 5,
+    ACTION_EFFECT = 6
+};
+
+// Optional organ feedback hint kinds (non-authoritative, defeasible)
+enum class OrganFeedbackKind : uint8_t {
+    RELEVANCE        = 0,
+    GRANULARITY      = 1,
+    TRACK_CORRECTION = 2,
+    USEFULNESS       = 3,
+    CONTEXT_CUE      = 4
+};
+
+// Empirical/prospective evidence classification
+enum class EvidenceStatus : uint8_t {
+    MATCHED_CLEAN          = 0,
+    CENSORED_UNKNOWN       = 1,
+    CONTRADICTORY_REVISION = 2,
+    INELIGIBLE_LEAK        = 3,
+    EXPIRED_TIMEOUT        = 4
+};
+
+// Live control command lifecycle status
+enum class ControlCmdStatus : uint8_t {
+    QUEUED    = 0,
+    EFFECTIVE = 1,
+    REJECTED  = 2,
+    DRAINED   = 3
+};
+
+// Asynchronous runtime lane taxonomy
+enum class RuntimeLane : uint8_t {
+    PROPAGATION    = 0,
+    INGRESS        = 1,
+    CONTEXT_PREP   = 2,
+    INDEX          = 3,
+    EVIDENCE_LEARN = 4,
+    RECALL_REVIVAL = 5,
+    ORGAN_EXPR     = 6,
+    RETENTION_CKPT = 7,
+    COUNT          = 8
+};
+
 // ---------------------------------------------------------------------------
 // GeometryKey
 // ---------------------------------------------------------------------------
@@ -355,6 +405,25 @@ V4_HD uint32_t crc32_ieee(const void* data, size_t len, uint32_t seed = 0u) {
 V4_HD uint64_t hash_logical_id(LogicalId id) {
     uint64_t h = fnv1a64(&id.ns_epoch, sizeof(id.ns_epoch));
     return fnv1a64(&id.local_seq, sizeof(id.local_seq), h);
+}
+
+// Smooth locality-sensitive context signature hash shared across distinct ActId/TrajId.
+// Quantizes signs of q16[0..7] into 8 bits mixed with role, space_id, and member_role.
+V4_HD uint64_t v4_context_sig_hash(const float q16[V4_Q16_DIM],
+                                   OccRole role,
+                                   uint64_t space_id,
+                                   uint8_t member_role = 0) {
+    uint8_t sign_bits = 0u;
+    if (q16) {
+        for (uint32_t i = 0; i < 8u; ++i) {
+            if (q16[i] >= 0.0f) sign_bits |= static_cast<uint8_t>(1u << i);
+        }
+    }
+    uint8_t r = static_cast<uint8_t>(role);
+    uint64_t h = fnv1a64(&space_id, sizeof(space_id));
+    h = fnv1a64(&r, sizeof(r), h);
+    h = fnv1a64(&member_role, sizeof(member_role), h);
+    return fnv1a64(&sign_bits, sizeof(sign_bits), h);
 }
 
 }  // namespace v4

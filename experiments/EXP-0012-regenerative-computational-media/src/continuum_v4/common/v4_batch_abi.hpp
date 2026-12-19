@@ -49,6 +49,11 @@ struct PreparedWorkQueueDescriptor {
     uint64_t           batch_max_public_release_seq = 0;
     uint8_t            shadow_only                  = 0;
     uint8_t            reserved[7]                  = {0, 0, 0, 0, 0, 0, 0};
+    // D98 GPU-owned ID reservation & tuning parameters
+    uint64_t           reserved_id_ns_epoch         = 0;
+    uint64_t           reserved_id_base_seq         = 0;
+    float              cadence_c0_ms                = V4_CADENCE_C0_MS;
+    float              t1_alt_margin                = 0.15f;
 };
 
 // P1 episodic candidate with pre-commitment (z_i, y_i) hints and interval.
@@ -145,7 +150,7 @@ struct BatchOutputItem {
     uint32_t       local_steps_after = 0;
     uint32_t       primed_used_mask  = 0;
     uint32_t       stale_hint_misses = 0;
-    uint32_t       reserved          = 0;
+    uint32_t       selected_cand_packed = 0;  // low16=primary_idx, high16=alt_idx (0xFFFF=none)
 };
 
 // Profile and diagnostic counters for a single batch execution.
@@ -169,5 +174,12 @@ struct BatchProfileStats {
     uint64_t vram_allocated_bytes  = 0;
     uint64_t vram_free_bytes       = 0;
 };
+
+// Frozen D98 GPU-shared ABI layout assertions (mirror 1:1 in Metal MSL & CUDA).
+static_assert(sizeof(FrontierDesc)                == 192u,   "FrontierDesc ABI mismatch");
+static_assert(sizeof(ContextSlotRef)              == 88u,    "ContextSlotRef ABI mismatch");
+static_assert(sizeof(PreparedWorkQueueDescriptor) == 160u,   "PreparedWorkQueueDescriptor ABI mismatch");
+static_assert(sizeof(PreparedContextItem)         == 11176u, "PreparedContextItem ABI mismatch");
+static_assert(sizeof(BatchOutputItem)             == 2208u,  "BatchOutputItem ABI mismatch");
 
 }  // namespace v4

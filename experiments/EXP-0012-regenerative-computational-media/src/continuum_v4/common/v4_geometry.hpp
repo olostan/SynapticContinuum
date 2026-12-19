@@ -358,4 +358,244 @@ inline bool load_geometry_fixture(const std::string& path,
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// D98 GeometryBridge & GeometryRegistry (versioned migration + ridge bridge)
+// ---------------------------------------------------------------------------
+struct GeometryBridge {
+    GeometryKey src_key;
+    GeometryKey dst_key;
+    uint32_t    version          = 1;
+    uint32_t    anchor_count     = 0;
+    float       heldout_mean_cos = 0.0f;
+    bool        commissioned     = false;
+    float       W[V4_DIM * V4_DIM];  // row-major [dst][src]
+
+    GeometryBridge() { std::memset(W, 0, sizeof(W)); }
+};
+
+class GeometryRegistry {
+public:
+    bool register_profile(const GeometryProfile& profile, std::string* err = nullptr) {
+        if (!profile.validate(err)) return false;
+        for (const auto& p : profiles_) {
+            if (p.key == profile.key) {
+                if (err) *err = "duplicate GeometryKey in registry";
+                return false;
+            }
+        }
+        profiles_.push_back(profile);
+        return true;
+    }
+
+    const GeometryProfile* find_profile(const GeometryKey& key) const {
+        for (const auto& p : profiles_) {
+            if (p.key == key) return &p;
+        }
+        return nullptr;
+    }
+
+    bool validate_incoming(const GeometryKey& key,
+                           const float vec[V4_DIM],
+                           std::string* err = nullptr) const {
+        if (!find_profile(key)) {
+            if (err) *err = "unregistered GeometryKey";
+            return false;
+        }
+        float n2 = 0.0f;
+        for (uint32_t i = 0; i < V4_DIM; ++i) {
+            if (!v4_isfinite(vec[i])) {
+                if (err) *err = "non-finite component in incoming vector";
+                return false;
+            }
+            n2 += vec[i] * vec[i];
+        }
+        if (!v4_isfinite(n2) || std::sqrt(n2) < V4_NORM_EPS) {
+            if (err) *err = "zero or non-finite norm in incoming vector";
+            return false;
+        }
+        return true;
+    }
+
+    // Fit regularized linear ridge bridge on first 75% paired anchors via Cholesky
+    // on dual (X X^T + lambda I) when N < D, else primal (X^T X + lambda I).
+    // Commissions bridge ONLY if held-out 25% mean cosine >= min_heldout_cos.
+    bool commission_bridge(const GeometryKey& src_key,
+                           const GeometryKey& dst_key,
+                           const float* paired_src,
+                           const float* paired_dst,
+                           size_t n_pairs,
+                           float min_heldout_cos,
+                           GeometryBridge& out_bridge,
+                           std::string* err = nullptr) {
+        if (!paired_src || !paired_dst || n_pairs < 4u) {
+            if (err) *err = "commission_bridge requires >= 4 valid paired anchors";
+            return false;
+        }
+        for (size_t i = 0; i < n_pairs * V4_DIM; ++i) {
+            if (!v4_isfinite(paired_src[i]) || !v4_isfinite(paired_dst[i])) {
+                if (err) *err = "non-finite value in paired anchors";
+                return false;
+            }
+        }
+        size_t n_train = (n_pairs * 3u) / 4u;
+        if (n_train < 2u) n_train = 2u;
+        if (n_train >= n_pairs) n_train = n_pairs - 1u;
+        const size_t n_val = n_pairs - n_train;
+        const float lambda = 1e-2f;
+
+        out_bridge = GeometryBridge{};
+        out_bridge.src_key = src_key;
+        out_bridge.dst_key = dst_key;
+        out_bridge.anchor_count = static_cast<uint32_t>(n_pairs);
+
+        // Dual ridge: K = X_tr X_tr^T + lambda I (size n_train x n_train)
+        std::vector<double> K(n_train * n_train, 0.0);
+        for (size_t i = 0; i < n_train; ++i) {
+            for (size_t j = i; j < n_train; ++j) {
+                double s = 0.0;
+                const float* xi = paired_src + i * V4_DIM;
+                const float* xj = paired_src + j * V4_DIM;
+                for (uint32_t d = 0; d < V4_DIM; ++d) s += double(xi[d]) * double(xj[d]);
+                if (i == j) s += lambda;
+                K[i * n_train + j] = s;
+                K[j * n_train + i] = s;
+            }
+        }
+        // Cholesky factorization K = L L^T
+        std::vector<double> L(n_train * n_train, 0.0);
+        for (size_t i = 0; i < n_train; ++i) {
+            for (size_t j = 0; j <= i; ++j) {
+                double sum = K[i * n_train + j];
+                for (size_t k = 0; k < j; ++k) sum -= L[i * n_train + k] * L[j * n_train + k];
+                if (i == j) {
+                    if (sum <= 1e-12) {
+                        if (err) *err = "Cholesky failed (ill-conditioned anchors)";
+                        return false;
+                    }
+                    L[i * n_train + j] = std::sqrt(sum);
+                } else {
+                    L[i * n_train + j] = sum / L[j * n_train + j];
+                }
+            }
+        }
+        // Solve K * A = Y_tr for each output dim, then W = (X_tr^T A)^T
+        std::vector<double> ycol(n_train), zcol(n_train), acol(n_train);
+        for (uint32_t od = 0; od < V4_DIM; ++od) {
+            for (size_t i = 0; i < n_train; ++i) ycol[i] = paired_dst[i * V4_DIM + od];
+            for (size_t i = 0; i < n_train; ++i) {
+                double sum = ycol[i];
+                for (size_t k = 0; k < i; ++k) sum -= L[i * n_train + k] * zcol[k];
+                zcol[i] = sum / L[i * n_train + i];
+            }
+            for (size_t ii = n_train; ii > 0; --ii) {
+                size_t i = ii - 1u;
+                double sum = zcol[i];
+                for (size_t k = i + 1u; k < n_train; ++k) sum -= L[k * n_train + i] * acol[k];
+                acol[i] = sum / L[i * n_train + i];
+            }
+            float* wrow = out_bridge.W + od * V4_DIM;
+            for (uint32_t id = 0; id < V4_DIM; ++id) {
+                double s = 0.0;
+                for (size_t i = 0; i < n_train; ++i) s += paired_src[i * V4_DIM + id] * acol[i];
+                wrow[id] = static_cast<float>(s);
+            }
+        }
+        // Held-out validation cosine on last 25%
+        double cos_sum = 0.0;
+        for (size_t vi = 0; vi < n_val; ++vi) {
+            const float* xs = paired_src + (n_train + vi) * V4_DIM;
+            const float* yd = paired_dst + (n_train + vi) * V4_DIM;
+            double dot = 0.0, pn2 = 0.0, yn2 = 0.0;
+            for (uint32_t od = 0; od < V4_DIM; ++od) {
+                double p = 0.0;
+                const float* wrow = out_bridge.W + od * V4_DIM;
+                for (uint32_t id = 0; id < V4_DIM; ++id) p += double(wrow[id]) * double(xs[id]);
+                dot += p * double(yd[od]);
+                pn2 += p * p;
+                yn2 += double(yd[od]) * double(yd[od]);
+            }
+            double denom = std::sqrt(pn2) * std::sqrt(yn2);
+            cos_sum += (denom > 1e-12) ? (dot / denom) : 0.0;
+        }
+        out_bridge.heldout_mean_cos = static_cast<float>(cos_sum / double(n_val));
+        if (out_bridge.heldout_mean_cos < min_heldout_cos || !v4_isfinite(out_bridge.heldout_mean_cos)) {
+            out_bridge.commissioned = false;
+            if (err) *err = "bridge held-out cosine below threshold";
+            return false;
+        }
+        out_bridge.commissioned = true;
+        bridges_.push_back(out_bridge);
+        return true;
+    }
+
+    bool map_to_native(const GeometryKey& src_key,
+                       const float src_vec[V4_DIM],
+                       float out_native_vec[V4_DIM],
+                       bool* out_used_bridge = nullptr,
+                       std::string* err = nullptr) const {
+        if (out_used_bridge) *out_used_bridge = false;
+        if (profiles_.empty()) {
+            if (err) *err = "no native profile registered";
+            return false;
+        }
+        const GeometryKey& native_key = profiles_[0].key;
+        if (src_key == native_key) {
+            std::memcpy(out_native_vec, src_vec, V4_DIM * sizeof(float));
+            return true;
+        }
+        return apply_bridge(src_key, native_key, src_vec, out_native_vec, out_used_bridge, err);
+    }
+
+    bool migrate_vector_versioned(const GeometryKey& old_key,
+                                  const GeometryKey& new_key,
+                                  const float old_vec[V4_DIM],
+                                  float out_vec[V4_DIM],
+                                  std::string* err = nullptr) const {
+        if (old_key == new_key) {
+            std::memcpy(out_vec, old_vec, V4_DIM * sizeof(float));
+            return true;
+        }
+        return apply_bridge(old_key, new_key, old_vec, out_vec, nullptr, err);
+    }
+
+private:
+    bool apply_bridge(const GeometryKey& src_key,
+                      const GeometryKey& dst_key,
+                      const float src_vec[V4_DIM],
+                      float out_vec[V4_DIM],
+                      bool* out_used_bridge,
+                      std::string* err) const {
+        for (const auto& b : bridges_) {
+            if (b.commissioned && b.src_key == src_key && b.dst_key == dst_key) {
+                float n2 = 0.0f;
+                for (uint32_t od = 0; od < V4_DIM; ++od) {
+                    float s = 0.0f;
+                    const float* wrow = b.W + od * V4_DIM;
+                    for (uint32_t id = 0; id < V4_DIM; ++id) s += wrow[id] * src_vec[id];
+                    if (!v4_isfinite(s)) {
+                        if (err) *err = "non-finite bridge output";
+                        return false;
+                    }
+                    out_vec[od] = s;
+                    n2 += s * s;
+                }
+                float norm = std::sqrt(n2);
+                if (!v4_isfinite(norm) || norm < V4_NORM_EPS) {
+                    if (err) *err = "zero-norm bridge output";
+                    return false;
+                }
+                float inv = 1.0f / norm;
+                for (uint32_t od = 0; od < V4_DIM; ++od) out_vec[od] *= inv;
+                if (out_used_bridge) *out_used_bridge = true;
+                return true;
+            }
+        }
+        if (err) *err = "no commissioned bridge for GeometryKey pair";
+        return false;
+    }
+
+    std::vector<GeometryProfile> profiles_;
+    std::vector<GeometryBridge>  bridges_;
+};
+
 }  // namespace v4
