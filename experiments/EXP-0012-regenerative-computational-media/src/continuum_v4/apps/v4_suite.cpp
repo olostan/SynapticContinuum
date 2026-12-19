@@ -45,6 +45,7 @@ struct ExtTestResult {
     std::string detail;
 };
 std::vector<ExtTestResult> run_s23_tests(v4::IBatchBackend& backend);
+std::vector<ExtTestResult> run_s4_tests();
 }  // namespace v4_suite_ext
 
 using namespace v4;
@@ -830,6 +831,11 @@ int main(int argc, char** argv) {
     }
     if (args.gate == "s23" || args.gate == "all") {
         for (const auto& er : v4_suite_ext::run_s23_tests(*backend)) {
+            results.push_back(TestResult{er.name, er.passed, er.detail});
+        }
+    }
+    if (args.gate == "s4" || args.gate == "all") {
+        for (const auto& er : v4_suite_ext::run_s4_tests()) {
             results.push_back(TestResult{er.name, er.passed, er.detail});
         }
     }
