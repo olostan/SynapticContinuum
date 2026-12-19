@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <deque>
 #include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -241,7 +242,7 @@ private:
 
     SlabStoreConfig    cfg_;
     LogicalIdAllocator id_alloc_;
-    mutable std::mutex mu_;
+    mutable std::shared_mutex mu_;
 
     std::vector<SlabRecord> slabs_;
     uint64_t next_lease_id_ = 1ULL;

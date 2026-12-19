@@ -112,12 +112,16 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                 if (ensure_write_slab(lifetime_ms, 1u, active_write_slab_, nullptr) &&
                     slab_store_->append_occurrence(active_write_slab_, qm, qz, qh, nullptr)) {
                     sync_slab_delta_to_backend(active_write_slab_, nullptr);
+                    float pre_inquiry_head[V4_DIM]{};
+                    bool have_pre_head = false;
                     std::lock_guard<std::mutex> flk(frontiers_mu_);
                     for (auto& fd : frontiers_) {
                         if (fd.status == FrontierStatus::WAITING_FOR_ORGAN &&
                             fd.wait_intent_id == r.intent_id) {
+                            have_pre_head = (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, pre_inquiry_head) == ResolveStatus::EXACT);
                             fd.status = FrontierStatus::READY;
                             fd.due_lifetime_ms = lifetime_ms;
+                            fd.prev_act_id = fd.head_act_id;
                             fd.head_act_id = qm.act_id;
                             fd.head_hint = qh;
                             fd.last_role = OccRole::RECALLED;
@@ -126,32 +130,38 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                             break;
                         }
                     }
-                    // Send bidirectional OrganFeedbackHint grounded in smooth context signature
+                    // Send bidirectional OrganFeedbackHint grounded in native pre-inquiry context!
                     OrganFeedbackHint fb{};
                     fb.feedback_id = qm.act_id.id.local_seq;
                     fb.ref_intent_id = r.intent_id;
                     fb.ref_act_id = qm.act_id;
-                    fb.context_sig_hash = compute_ctx_sig(qz, OccRole::RECALLED, qm.member_role);
+                    const float* cue_src = have_pre_head ? pre_inquiry_head : qz;
+                    fb.context_sig_hash = compute_ctx_sig(cue_src, nullptr, OccRole::RECALLED, qm.member_role, 0);
                     fb.created_ms = lifetime_ms;
                     fb.kind = OrganFeedbackKind::RELEVANCE;
                     fb.confidence = r.confidence;
+                    for (uint32_t d = 0; d < V4_DIM; ++d) fb.cue_fp16[d] = v4_f32_to_f16(cue_src[d]);
                     if (organ_hub_->try_send_feedback(fb)) {
                         std::lock_guard<std::mutex> slk(stats_mu_);
                         metrics_.organ_feedback_sent += 1ULL;
                     }
                 }
             }
-            // Paired shadow G_c sample
+            // Paired shadow G_c sample + periodic ridge fit
             GcSample gs{};
             gs.features[0] = metrics_.mean_mode_dispersion;
-            gs.features[1] = metrics_.p0_cos_error;
+            gs.features[1] = pred_err_ema_;
             gs.features[2] = mod_ctrl_->snapshot().m[4];
-            gs.loss_baseline = metrics_.p0_cos_error;
-            gs.loss_augmented = metrics_.p2_cos_error > 0.0f ? metrics_.p2_cos_error : metrics_.p0_cos_error;
+            gs.loss_baseline = pred_err_ema_;
+            gs.loss_augmented = (last_matched_err_ >= 0.0f) ? last_matched_err_ : pred_err_ema_;
             gs.loss_observed_by_dl = gs.loss_augmented;
             gs.arm = DispatchArm::ACTUAL;
+            gs.propensity = 0.8f;
             gs.public_release_seq = last_rel_seq_;
             gc_law_->add_sample(gs);
+            if (gc_law_->sample_count() >= 8u && (gc_law_->sample_count() % 4u == 0u)) {
+                gc_law_->fit_ridge(1.0f);
+            }
         }
     }
 
@@ -229,7 +239,7 @@ void ContinuumEngine::step_s4_organs_and_initiative(
             head_h = frontiers_[0].head_hint;
         }
         if (slab_store_->resolve_occurrence(head_id, head_h, hz) == ResolveStatus::EXACT) {
-            const uint64_t ctx_sig = compute_ctx_sig(hz, OccRole::INTENT_SELF, 0);
+            const uint64_t ctx_sig = compute_ctx_sig(hz, nullptr, OccRole::INTENT_SELF, 0, 0);
             const float d1_pref = cfg_.enable_d1 ? disp_store_->query_offset(ctx_sig, 0u) : 0.0f;
             const float e_rel = v4_clamp(s_rel * 0.8f + u_disp * 0.5f, 0.0f, 1.0f);
             auto e0d = e0_law_->evaluate_and_maybe_attempt(ctx_sig, lifetime_ms, e_rel, m_ready, d1_pref);
@@ -251,49 +261,52 @@ void ContinuumEngine::step_s4_organs_and_initiative(
         }
     }
 
-    // 5. Async OrganHub request from a real eligible frontier (strictly suppressed in silence!)
+    // 5. Async OrganHub request gated by G_c / G_internal (strictly suppressed in silence!)
     if (cfg_.enable_organs && !metrics_.in_silence) {
-        size_t target_idx = SIZE_MAX;
-        FrontierDesc target_fd;
-        {
+        float gc_feats[V4_GC_FEAT_DIM]{};
+        gc_feats[0] = u_disp;
+        gc_feats[1] = s_rel;
+        gc_feats[2] = m_ready;
+        const float u_rand = static_cast<float>((lifetime_ms * 2654435761ULL) & 0xFFu) / 255.0f;
+        const bool gc_go = gc_law_->should_inquire(gc_feats, 0.05f, 0.10f, u_rand);
+        if (gc_go || gi.choose_inquire) {
             std::lock_guard<std::mutex> flk(frontiers_mu_);
             for (size_t i = 0; i < frontiers_.size(); ++i) {
-                if (frontiers_[i].status == FrontierStatus::DELAYED &&
-                    frontiers_[i].head_act_id.valid()) {
-                    target_idx = i;
-                    target_fd = frontiers_[i];
-                    break;
+                if (frontiers_[i].status != FrontierStatus::DELAYED || !frontiers_[i].head_act_id.valid()) continue;
+                float qz[V4_DIM]{};
+                if (slab_store_->resolve_occurrence(frontiers_[i].head_act_id, frontiers_[i].head_hint, qz) != ResolveStatus::EXACT) continue;
+                IntentEnvelope env{};
+                slab_store_->id_alloc().alloc_typed(env.intent_id);
+                env.traj_id = frontiers_[i].traj_id;
+                env.source_act_id = frontiers_[i].head_act_id;
+                env.wait_generation = frontiers_[i].wait_generation + 1ULL;
+                env.created_ms = lifetime_ms;
+                env.deadline_ms = lifetime_ms + 2000ULL;
+                env.organ_kind = 1u;
+                for (uint32_t d = 0; d < V4_DIM; ++d) env.query_fp16[d] = v4_f32_to_f16(qz[d]);
+                std::string derr;
+                if (organ_hub_->try_submit_request(env, kEpisodicCapId, lifetime_ms, false, &derr)) {
+                    frontiers_[i].status = FrontierStatus::WAITING_FOR_ORGAN;
+                    frontiers_[i].wait_intent_id = env.intent_id;
+                    frontiers_[i].wait_generation = env.wait_generation;
                 }
+                break;
             }
-        }
-        float qz[V4_DIM]{};
-        if (target_idx != SIZE_MAX &&
-            slab_store_->resolve_occurrence(target_fd.head_act_id, target_fd.head_hint, qz) == ResolveStatus::EXACT) {
-            IntentEnvelope env{};
-            slab_store_->id_alloc().alloc_typed(env.intent_id);
-            env.traj_id = target_fd.traj_id;
-            env.source_act_id = target_fd.head_act_id;
-            env.wait_generation = target_fd.wait_generation + 1ULL;
-            env.created_ms = lifetime_ms;
-            env.deadline_ms = lifetime_ms + 2000ULL;
-            env.organ_kind = 1u;
-            for (uint32_t d = 0; d < V4_DIM; ++d) env.query_fp16[d] = v4_f32_to_f16(qz[d]);
-            std::string derr;
-            if (organ_hub_->try_submit_request(env, kEpisodicCapId, lifetime_ms, false, &derr)) {
-                std::lock_guard<std::mutex> flk(frontiers_mu_);
-                if (target_idx < frontiers_.size() &&
-                    frontiers_[target_idx].status == FrontierStatus::DELAYED) {
-                    frontiers_[target_idx].status = FrontierStatus::WAITING_FOR_ORGAN;
-                    frontiers_[target_idx].wait_intent_id = env.intent_id;
-                    frontiers_[target_idx].wait_generation = env.wait_generation;
-                }
-            }
+        } else {
+            // Record NOOP randomized dispatch arm cleanly
+            GcSample ns{};
+            std::memcpy(ns.features, gc_feats, sizeof(gc_feats));
+            ns.loss_baseline = pred_err_ema_;
+            ns.loss_observed_by_dl = pred_err_ema_;
+            ns.arm = DispatchArm::NOOP;
+            ns.propensity = 0.2f;
+            ns.public_release_seq = last_rel_seq_;
+            gc_law_->add_sample(ns);
         }
 
         // Rate-limited real delayed action scheduled via DevWorld::enqueue_action (5s cadence!)
         if (last_action_ms_ == 0 || lifetime_ms >= last_action_ms_ + 5000ULL) {
             last_action_ms_ = lifetime_ms;
-            // Choose action using F_m desirability vs default PUSH
             float target_dir[V4_M_DIM] = {0.0f, 0.3f, 0.0f, 0.2f, 0.2f, 0.1f};
             WorldAction best_act = WorldAction::PUSH;
             float best_score = -1e9f;
@@ -306,7 +319,10 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                     best_act = static_cast<WorldAction>(a);
                 }
             }
-            world_->enqueue_action(best_act, lifetime_ms, 500ULL);
+            pending_fm_action_ = static_cast<uint32_t>(best_act);
+            std::memcpy(m_at_action_, mod.m, sizeof(m_at_action_));
+            ctx_sig_at_action_ = last_rel_seq_;
+            world_->enqueue_action(best_act, sim_clock_ms_, 500ULL);
         }
     }
 
@@ -337,6 +353,15 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
     ack.cmd_id = cmd.cmd_id;
     ack.audit_seq = law_reg_->audit_log().size() + 1ULL;
     ProfileId pid{cmd.profile_ns, cmd.profile_seq};
+    if (!cmd.has_profile_seq && !cmd.law_name.empty()) {
+        for (const auto& sn : law_reg_->snapshot_all()) {
+            if (cmd.law_name == sn.desc.name) {
+                pid = sn.desc.profile_id;
+                cmd.has_profile_seq = true;
+                break;
+            }
+        }
+    }
 
     switch (cmd.kind) {
         case ControlCmdKind::STOP:
@@ -344,11 +369,17 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
             ack.status = ControlCmdStatus::EFFECTIVE;
             ack.detail = "stop_scheduled";
             break;
-        case ControlCmdKind::CHECKPOINT:
-            enqueue_checkpoint_async(wall_ms_s4(), true);
-            ack.status = ControlCmdStatus::QUEUED;
-            ack.detail = "checkpoint_queued";
+        case ControlCmdKind::CHECKPOINT: {
+            std::string cerr;
+            if (save_checkpoint(wall_ms_s4(), true, &cerr)) {
+                ack.status = ControlCmdStatus::EFFECTIVE;
+                ack.detail = "checkpoint_saved";
+            } else {
+                ack.status = ControlCmdStatus::REJECTED;
+                ack.detail = cerr.empty() ? "checkpoint_failed" : cerr;
+            }
             break;
+        }
         case ControlCmdKind::FORK: {
             std::string ferr;
             if (!cmd.target_dir.empty() &&
@@ -396,6 +427,21 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
         case ControlCmdKind::RAMP_LAW:
             if (cmd.has_profile_seq && cmd.has_target_prob &&
                 law_reg_->schedule_ramp(pid, cmd.target_prob, lifetime_ms, cmd.duration_ms, &err)) {
+                if (cmd.complement_incumbent) {
+                    const float rem = std::max(0.0f, 1.0f - cmd.target_prob);
+                    const auto snaps = law_reg_->snapshot_all();
+                    LawFamily fam = LawFamily::PREDICTION;
+                    for (const auto& s : snaps) {
+                        if (s.desc.profile_id == pid) { fam = s.desc.family; break; }
+                    }
+                    for (const auto& s : snaps) {
+                        if (s.desc.family == fam && !(s.desc.profile_id == pid) &&
+                            !s.desc.draining && !s.desc.retired && s.desc.routing_prob > 0.0f) {
+                            (void)law_reg_->schedule_ramp(s.desc.profile_id, rem, lifetime_ms, cmd.duration_ms, nullptr);
+                            break;
+                        }
+                    }
+                }
                 ack.status = ControlCmdStatus::EFFECTIVE;
                 ack.detail = "ramp_scheduled";
             } else {
@@ -432,16 +478,18 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
             }
             break;
         }
-        case ControlCmdKind::SET_PARAM:
+        case ControlCmdKind::SET_PARAM: {
+            ProfileId new_id;
             if (cmd.has_profile_seq && cmd.has_param_value &&
-                law_reg_->set_param(pid, cmd.param_idx, cmd.param_value, cmd.param_lo, cmd.param_hi, lifetime_ms, &err)) {
+                law_reg_->set_param(pid, cmd.param_idx, cmd.param_value, cmd.param_lo, cmd.param_hi, lifetime_ms, &err, &new_id)) {
                 ack.status = ControlCmdStatus::EFFECTIVE;
-                ack.detail = "param_updated";
+                ack.detail = "param_updated_profile=" + std::to_string(new_id.id.ns_epoch) + ":" + std::to_string(new_id.id.local_seq);
             } else {
                 ack.status = ControlCmdStatus::REJECTED;
                 ack.detail = err.empty() ? "invalid_param" : err;
             }
             break;
+        }
         case ControlCmdKind::SET_LAW_LEGACY:
             set_law_override(cmd.has_pred_law ? cmd.pred_law : cfg_.pred_law,
                              cmd.has_sel_law ? cmd.sel_law : cfg_.sel_law,
@@ -451,10 +499,37 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
             ack.status = ControlCmdStatus::EFFECTIVE;
             ack.detail = "law_updated";
             break;
-        case ControlCmdKind::INSTALL_LAW:
-            ack.status = ControlCmdStatus::EFFECTIVE;
-            ack.detail = "install_ack";
+        case ControlCmdKind::INSTALL_LAW: {
+            LawProfileDesc d{};
+            slab_store_->id_alloc().alloc_typed(d.profile_id);
+            LawFamily lf = LawFamily::PREDICTION;
+            if (!cmd.family_name.empty()) (void)parse_law_family_name(cmd.family_name, lf);
+            d.family = lf;
+            d.impl_id = 1u;
+            if (cmd.law_name == "P0") d.impl_id = 0u;
+            else if (cmd.law_name == "P2a") d.impl_id = 2u;
+            else if (cmd.law_name == "P2b") d.impl_id = 3u;
+            else if (cmd.law_name == "C0") d.impl_id = 0u;
+            else if (cmd.law_name == "C1") d.impl_id = 1u;
+            else if (cmd.law_name == "C2") d.impl_id = 2u;
+            else if (cmd.law_name == "T0") d.impl_id = 0u;
+            else if (cmd.law_name == "T1") d.impl_id = 1u;
+            else if (cmd.law_name == "P2b") d.impl_id = 3u;
+            d.version = 1u;
+            d.geom_key = geom_.key;
+            d.shadow_only = 1u;
+            d.routing_prob = 0.0f;
+            const std::string nm = cmd.law_name.empty() ? "candidate_law" : cmd.law_name;
+            std::strncpy(d.name, nm.c_str(), sizeof(d.name) - 1);
+            if (law_reg_->install_at_zero(d, &err)) {
+                ack.status = ControlCmdStatus::EFFECTIVE;
+                ack.detail = "installed_shadow_profile=" + std::to_string(d.profile_id.id.ns_epoch) + ":" + std::to_string(d.profile_id.id.local_seq);
+            } else {
+                ack.status = ControlCmdStatus::REJECTED;
+                ack.detail = err.empty() ? "install_failed" : err;
+            }
             break;
+        }
         default:
             ack.status = ControlCmdStatus::REJECTED;
             ack.detail = "unsupported_cmd";

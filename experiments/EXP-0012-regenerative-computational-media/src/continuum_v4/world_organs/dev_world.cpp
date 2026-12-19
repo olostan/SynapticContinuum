@@ -307,7 +307,14 @@ void DevWorld::emit_due_scheduled(uint64_t sim_ms,
                                    sp.occluded_flag, sp.reported_confidence,
                                    sp.member_role, sp.source_override, sp.is_correction);
             if (sp.truth_idx >= 0 && static_cast<size_t>(sp.truth_idx) < truths_.size()) {
-                truths_[static_cast<size_t>(sp.truth_idx)].target_release_seq = pkt.public_release_seq;
+                const size_t ti = static_cast<size_t>(sp.truth_idx);
+                truths_[ti].target_release_seq = pkt.public_release_seq;
+                // AUD-V4-022c: finalize t1->t2 anchor_release_seq when t1 releases.
+                if (ti + 1u < truths_.size() &&
+                    truths_[ti + 1u].anchor_release_seq == 0ULL &&
+                    truths_[ti + 1u].anchor_time_ms == pkt.source_time_ms) {
+                    truths_[ti + 1u].anchor_release_seq = pkt.public_release_seq;
+                }
             }
             out_packets.push_back(pkt);
         } else {
@@ -401,8 +408,15 @@ GroupId DevWorld::inject_episode(EpisodeKind kind,
                           static_cast<uint8_t>(MemberRole::ENTITY));
     auto p0_sup = make_packet(sup_idx, sim_ms, lifetime_ms, gid_t0, track, action, depicted, 0, 0.90f,
                               static_cast<uint8_t>(MemberRole::SUPPORT));
+    // AUD-V4-031a: perceptual MemberRole::CONTEXT regime cue (no oracle peeking).
+    const uint32_t ctx_idx = (regime_ == WorldRegime::LOW_GRAVITY)
+                                 ? pick_in_range(115, 117)
+                                 : pick_in_range(112, 114);
+    auto p0_ctx = make_packet(ctx_idx, sim_ms, lifetime_ms, gid_t0, track, action, depicted, 0, 0.90f,
+                              static_cast<uint8_t>(MemberRole::CONTEXT));
     out_packets.push_back(p0);
     out_packets.push_back(p0_sup);
+    out_packets.push_back(p0_ctx);
 
     // Record ScientistTruth entries with target_release_seq = 0 until actually released in advance_to().
     const int32_t tr1_idx = static_cast<int32_t>(truths_.size());
@@ -424,15 +438,17 @@ GroupId DevWorld::inject_episode(EpisodeKind kind,
 
     const uint64_t alt_roll = next_rand() % 5ULL;
     if (alt_roll == 0ULL) {
+        // AUD-V4-022b: MemberRole::ENTITY so EvidenceMatcher routes alt-source confirmation.
         scheduled_packets_.push_back(ScheduledPacket{
             sim_ms + horizon_ms, b_idx, action, gid_t1, track, alt_source_hash_,
-            static_cast<uint8_t>(MemberRole::CONTEXT), depicted, 0u, 0u,
+            static_cast<uint8_t>(MemberRole::ENTITY), depicted, 0u, 0u,
             0.85f, -1});
     } else if (alt_roll == 1ULL) {
         const uint32_t rev_idx = pick_in_range(100, 105);
+        // AUD-V4-022b: MemberRole::ENTITY so EvidenceMatcher routes alt-source contradiction/revision.
         scheduled_packets_.push_back(ScheduledPacket{
             sim_ms + horizon_ms, rev_idx, action, gid_t1, track, alt_source_hash_,
-            static_cast<uint8_t>(MemberRole::RELATION), depicted, 0u, 1u,
+            static_cast<uint8_t>(MemberRole::ENTITY), depicted, 0u, 1u,
             0.72f, -1});
     }
 
@@ -491,6 +507,7 @@ void DevWorld::advance_to(uint64_t sim_ms,
         const EpisodeKind kind = static_cast<EpisodeKind>(next_rand() % 9ULL);
         const bool branch_b = ((next_rand() & 1ULL) != 0ULL);
         inject_episode(kind, next_scheduled_sim_ms_, lifetime_ms, out_packets, 1000u, branch_b);
+        emit_due_scheduled(sim_ms, lifetime_ms, out_packets);
         next_scheduled_sim_ms_ += 3000ULL;
     }
 }

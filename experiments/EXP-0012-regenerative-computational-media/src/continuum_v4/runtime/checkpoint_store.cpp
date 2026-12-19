@@ -299,11 +299,11 @@ bool CheckpointStore::save(const CheckpointPayload& payload,
     const std::string latest_path = (fs::path(cfg_.dir) / "ckpt_latest.v4c").string();
     const std::string prev_path   = (fs::path(cfg_.dir) / "ckpt_prev.v4c").string();
 
-    // Rotate previous valid latest -> prev ONLY if latest currently exists and validates!
+    // Rotate previous valid latest -> prev via rename (halves SSD writes!)
     if (fs::exists(latest_path, ec)) {
         CheckpointPayload check;
         if (try_load_root(latest_path, check, nullptr)) {
-            fs::copy_file(latest_path, prev_path, fs::copy_options::overwrite_existing, ec);
+            fs::rename(latest_path, prev_path, ec);
         }
     }
     if (!write_atomic_file(latest_path, bytes.data(), bytes.size(), err)) {

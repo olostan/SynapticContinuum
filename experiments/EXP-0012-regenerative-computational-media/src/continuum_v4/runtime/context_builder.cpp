@@ -465,14 +465,55 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         ++p1_n;
     };
 
+    std::vector<AssociativeBridge> brs;
+    if (in.ctx_sig_hash != 0ULL) {
+        uint64_t a3_wm = 0;
+        brs = a3_store.query(in.ctx_sig_hash, in.now_ms, 2u, &a3_wm);
+        if (a3_wm > out.watermarks.a3_seq) out.watermarks.a3_seq = a3_wm;
+    }
+
+    // AUD-V4-025R: Multi-pathway A1 relevance (A3 bridge, group/track/ancestry, geom cosine)
     if (assoc_store.config().enable_a1) {
         uint64_t a1_wm = 0;
-        auto primed = assoc_store.publish_active_primed(in.now_ms, 4u, &a1_wm);
+        auto primed = assoc_store.publish_active_primed(in.now_ms, 8u, &a1_wm);
         if (a1_wm > out.watermarks.a1_seq) out.watermarks.a1_seq = a1_wm;
-        if (!primed.empty()) {
-            const auto& pc = primed[0];
+        float best_eff = -1.0f;
+        CandidateWindow best_cw{};
+        bool have_best = false;
+        for (const auto& pc : primed) {
+            if (!pc.anchor_act_id.valid() || pc.anchor_act_id == in.frontier.head_act_id) continue;
+            bool dup = false;
+            for (uint32_t s = 0; s < 5u; ++s) {
+                if (out.item.slots[s].present && out.item.slots[s].act_id == pc.anchor_act_id) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (dup) continue;
             CandidateWindow cw{};
-            if (slab_store.resolve_occurrence(pc.anchor_act_id, pc.hint, cw.z_anchor) == ResolveStatus::EXACT) {
+            OccurrenceMeta ameta{};
+            if (slab_store.resolve_occurrence(pc.anchor_act_id, pc.hint, cw.z_anchor, &ameta) != ResolveStatus::EXACT) {
+                continue;
+            }
+            float rel_a3 = 0.0f;
+            for (const auto& br : brs) {
+                if (br.dst_act_id == pc.anchor_act_id ||
+                    (pc.key.window_id.valid() && br.dst_window_id == pc.key.window_id)) {
+                    rel_a3 = 1.0f;
+                    break;
+                }
+            }
+            float rel_grp = 0.0f;
+            if ((in.frontier.group_id.valid() && ameta.group_id == in.frontier.group_id) ||
+                (in.frontier.track_hint != 0ULL && ameta.track_hint == in.frontier.track_hint) ||
+                (in.frontier.traj_id.valid() && ameta.traj_id == in.frontier.traj_id)) {
+                rel_grp = 0.85f;
+            }
+            const float rel_geom = 0.5f * (v4_vec_dot(in.z_head, cw.z_anchor, V4_DIM) + 1.0f);
+            const float rel = std::max(rel_a3, std::max(rel_grp, rel_geom));
+            const float eff = pc.priming_val * rel;
+            if (eff >= cfg_.a1_admit_threshold && eff > best_eff) {
+                best_eff = eff;
                 cw.window_id = pc.key.window_id;
                 cw.anchor_act_id = pc.anchor_act_id;
                 cw.anchor_hint = pc.hint;
@@ -480,30 +521,29 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
                 cw.route = DiscoveryRoute::A1_PRIMED;
                 cw.priming_val = pc.priming_val;
                 cw.public_release_seq = pc.max_public_release_seq;
-                set_slot(5u, cw, v4_clamp(0.5f + 0.3f * pc.priming_val, 0.0f, 1.0f));
-                out.a1_merged_count += 1u;
-                out.a1_in_final_slots = true;
+                best_cw = cw;
+                have_best = true;
             }
         }
+        if (have_best) {
+            set_slot(5u, best_cw, v4_clamp(0.45f + 0.45f * best_eff, 0.0f, 1.0f));
+            out.a1_merged_count += 1u;
+            out.a1_in_final_slots = true;
+        }
     }
-    if (in.ctx_sig_hash != 0ULL) {
-        uint64_t a3_wm = 0;
-        auto brs = a3_store.query(in.ctx_sig_hash, in.now_ms, 2u, &a3_wm);
-        if (a3_wm > out.watermarks.a3_seq) out.watermarks.a3_seq = a3_wm;
-        if (!brs.empty()) {
-            const auto& br = brs[0];
-            CandidateWindow cw{};
-            if (slab_store.resolve_occurrence(br.dst_act_id, br.dst_hint, cw.z_anchor) == ResolveStatus::EXACT) {
-                cw.window_id = br.dst_window_id;
-                cw.anchor_act_id = br.dst_act_id;
-                cw.anchor_hint = br.dst_hint;
-                cw.role = br.origin_role;
-                cw.route = DiscoveryRoute::A3_BRIDGE;
-                cw.priming_val = br.strength;
-                set_slot(6u, cw, v4_clamp(0.45f + 0.35f * br.strength, 0.0f, 1.0f));
-                out.a3_merged_count += 1u;
-                out.a3_in_final_slots = true;
-            }
+    if (!brs.empty()) {
+        const auto& br = brs[0];
+        CandidateWindow cw{};
+        if (slab_store.resolve_occurrence(br.dst_act_id, br.dst_hint, cw.z_anchor) == ResolveStatus::EXACT) {
+            cw.window_id = br.dst_window_id;
+            cw.anchor_act_id = br.dst_act_id;
+            cw.anchor_hint = br.dst_hint;
+            cw.role = br.origin_role;
+            cw.route = DiscoveryRoute::A3_BRIDGE;
+            cw.priming_val = br.strength;
+            set_slot(6u, cw, v4_clamp(0.45f + 0.35f * br.strength, 0.0f, 1.0f));
+            out.a3_merged_count += 1u;
+            out.a3_in_final_slots = true;
         }
     }
 
@@ -582,27 +622,10 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
             set_slot(gslot++, cw, 0.65f);
         }
     }
-    // Pull real P1 transition pairs from ordered group members (zero fabricated data!)
-    if (grp_members.size() >= 2u) {
-        for (size_t k = 1; k < grp_members.size() && p1_n < V4_P1_MAX_CANDS; ++k) {
-            const auto& gm0 = grp_members[k - 1u];
-            const auto& gm1 = grp_members[k];
-            CandidateWindow pcw{};
-            pcw.anchor_act_id = gm0.act_id;
-            pcw.anchor_hint = gm0.hint;
-            pcw.next_act_id = gm1.act_id;
-            pcw.next_hint = gm1.hint;
-            pcw.has_next = 1u;
-            std::memcpy(pcw.z_anchor, gm0.z_256, sizeof(pcw.z_anchor));
-            std::memcpy(pcw.z_next, gm1.z_256, sizeof(pcw.z_next));
-            int64_t dt = static_cast<int64_t>(gm1.source_time_ms) - static_cast<int64_t>(gm0.source_time_ms);
-            pcw.dt_ms = (dt > 0) ? static_cast<float>(dt) : in.horizon_ms;
-            pcw.public_release_seq = std::max(gm0.public_release_seq, gm1.public_release_seq);
-            push_p1(pcw, 0.65f);
-        }
-    }
-    // Fallback real P1 pair from own trajectory consecutive steps
-    if (own_steps.size() >= 2u && p1_n < V4_P1_MAX_CANDS) {
+    // AUD-V4-017: Pull real P1 transition pairs ONLY from temporal consecutive own steps
+    // (source_time_ms strictly increasing) — never simultaneous ENTITY->SUPPORT members!
+    if (own_steps.size() >= 2u && p1_n < V4_P1_MAX_CANDS &&
+        own_steps[0].source_time_ms > own_steps[1].source_time_ms) {
         CandidateWindow pcw{};
         pcw.anchor_act_id = own_steps[1].act_id;
         pcw.anchor_hint = own_steps[1].hint;
@@ -632,13 +655,14 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         cw.rel_time_ms = static_cast<int64_t>(cs.end_time_ms) - static_cast<int64_t>(in.head_time_ms);
         cw.public_release_seq = cs.max_public_release_seq;
         for (uint32_t d = 0; d < V4_DIM; ++d) cw.z_anchor[d] = v4_f16_to_f32(cs.z_end_fp16[d]);
-        set_slot(11u, cw, v4_clamp(0.45f + 0.15f * in.mod.m[3], 0.0f, 1.0f));
+        set_slot(11u, cw, v4_clamp(0.45f + 0.15f * in.mod.m[5], 0.0f, 1.0f));
         out.cold_recalls += 1u;
     }
 
     // 7. A2 habituation + D1 disposition offset (smooth context_sig_hash!)
     uint64_t a2_wm = 0;
-    out.item.a2_rep_hab = assoc_store.query_a2(in.a2_key, in.z_head, in.now_ms, &a2_wm);
+    const float raw_a2 = assoc_store.query_a2(in.a2_key, in.z_head, in.now_ms, &a2_wm);
+    out.item.a2_rep_hab = raw_a2 * (1.0f + cfg_.t1_hab_boost * raw_a2);
     if (a2_wm > out.watermarks.a2_seq) out.watermarks.a2_seq = a2_wm;
     if (disp_store.enabled() && in.ctx_sig_hash != 0ULL) {
         out.item.d1_disp_offset = disp_store.query_offset(in.ctx_sig_hash, in.d1_action_code);

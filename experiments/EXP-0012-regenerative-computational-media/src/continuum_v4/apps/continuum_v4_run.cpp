@@ -79,18 +79,44 @@ void write_status_json(const fs::path& ind_dir,
                        const std::string& state,
                        const std::string& host,
                        const v4::EngineMetrics& m,
-                       const std::string& wall_utc) {
+                       const std::string& wall_utc,
+                       const std::string& lease_until_utc = "") {
     std::ostringstream os;
     os << "{"
        << "\"individual_id\":\"" << ind_id << "\","
        << "\"state\":\"" << state << "\","
        << "\"host\":\"" << host << "\","
        << "\"pid\":" << static_cast<int>(getpid()) << ","
-       << "\"last_heartbeat_utc\":\"" << wall_utc << "\","
-       << "\"tick\":" << m.tick << ","
+       << "\"last_heartbeat_utc\":\"" << wall_utc << "\",";
+    if (!lease_until_utc.empty()) {
+        os << "\"lease_until_utc\":\"" << lease_until_utc << "\",";
+    }
+    os << "\"tick\":" << m.tick << ","
        << "\"finite_ok\":" << (m.finite_ok ? "true" : "false")
        << "}";
     atomic_write_file(ind_dir / "status.json", os.str());
+}
+
+std::string read_existing_lease_until(const fs::path& status_path) {
+    std::string body = read_file_str(status_path);
+    auto pos = body.find("\"lease_until_utc\"");
+    if (pos == std::string::npos) return "";
+    pos = body.find(':', pos);
+    if (pos == std::string::npos) return "";
+    auto q1 = body.find('"', pos + 1);
+    if (q1 == std::string::npos) return "";
+    auto q2 = body.find('"', q1 + 1);
+    if (q2 == std::string::npos) return "";
+    return body.substr(q1 + 1, q2 - q1 - 1);
+}
+
+std::string strip_leading_seq_prefix(const std::string& stem) {
+    size_t us = stem.find('_');
+    if (us == std::string::npos || us == 0 || us + 1 >= stem.size()) return stem;
+    for (size_t i = 0; i < us; ++i) {
+        if (stem[i] < '0' || stem[i] > '9') return stem;
+    }
+    return stem.substr(us + 1);
 }
 
 void write_meta_if_missing(const fs::path& ind_dir,
@@ -149,13 +175,22 @@ void poll_commands(const fs::path& ind_dir,
         std::string fname = entry.path().filename().string();
         if (fname.size() < 9 || fname.substr(fname.size() - 9) != ".cmd.json") continue;
         std::string stem = fname.substr(0, fname.size() - 9);
-        fs::path ack_path = ack_dir / (stem + ".ack.json");
-        if (fs::exists(ack_path, ec)) continue;
+        std::string stripped = strip_leading_seq_prefix(stem);
+        if (fs::exists(ack_dir / (stem + ".ack.json"), ec) ||
+            fs::exists(ack_dir / (stripped + ".ack.json"), ec)) continue;
 
         std::string body = read_file_str(entry.path());
+        v4::ControlCmd peek;
+        std::string resolved_id = stripped;
+        if (v4::parse_control_cmd_json(body, peek, nullptr) && !peek.cmd_id.empty()) {
+            resolved_id = peek.cmd_id;
+        }
+        fs::path ack_path = ack_dir / (resolved_id + ".ack.json");
+        if (fs::exists(ack_path, ec)) continue;
+
         bool cmd_stop = false;
         auto ack = engine.apply_control_json(body, lifetime_ms, &cmd_stop);
-        if (ack.cmd_id.empty()) ack.cmd_id = stem;
+        ack.cmd_id = resolved_id;
         if (cmd_stop) should_stop = true;
         atomic_write_file(ack_path, ack.to_json(now_utc_iso()));
     }
@@ -365,17 +400,19 @@ int main(int argc, char** argv) {
     cfg.host_id = host;
     fs::path ind_dir;
     std::string ind_id = "v4_local";
+    std::string lease_until_utc;
     if (!ind_dir_str.empty()) {
         ind_dir = fs::path(ind_dir_str);
         std::error_code ec;
         fs::create_directories(ind_dir, ec);
         ind_id = ind_dir.filename().string();
         if (ind_id.empty()) ind_id = "v4_local";
+        lease_until_utc = read_existing_lease_until(ind_dir / "status.json");
         if (!no_telemetry) {
             std::string wu = now_utc_iso();
             auto m0 = engine.metrics();
             write_meta_if_missing(ind_dir, ind_id, host, m0.backend_name, m0.law_profile_str, wu);
-            write_status_json(ind_dir, ind_id, "running", host, m0, wu);
+            write_status_json(ind_dir, ind_id, "running", host, m0, wu, lease_until_utc);
         }
     }
 
@@ -412,7 +449,7 @@ int main(int argc, char** argv) {
             auto m = engine.metrics();
             std::string tj = engine.telemetry_json(wu);
             atomic_write_file(ind_dir / "v4_telemetry_latest.json", tj);
-            write_status_json(ind_dir, ind_id, "running", host, m, wu);
+            write_status_json(ind_dir, ind_id, "running", host, m, wu, lease_until_utc);
             write_telemetry_summary(ind_dir, m, wu);
             fs::path jpath = ind_dir / "telemetry.jsonl";
             rotate_telemetry_jsonl_if_needed(jpath);
@@ -432,7 +469,7 @@ int main(int argc, char** argv) {
     std::string final_tj = engine.telemetry_json(final_wu);
     if (!ind_dir.empty() && !no_telemetry) {
         atomic_write_file(ind_dir / "v4_telemetry_latest.json", final_tj);
-        write_status_json(ind_dir, ind_id, fatal_err ? "failed" : "stopped", host, fm, final_wu);
+        write_status_json(ind_dir, ind_id, fatal_err ? "failed" : "stopped", host, fm, final_wu, lease_until_utc);
         write_telemetry_summary(ind_dir, fm, final_wu);
     }
     engine.shutdown();

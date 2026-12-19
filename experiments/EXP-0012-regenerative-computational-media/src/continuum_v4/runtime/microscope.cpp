@@ -5,6 +5,7 @@
 #include "../common/v4_math_hd.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -122,8 +123,12 @@ void SemanticMicroscope::emit_sample(const MicroscopeSample& s) {
     last_sample_ms_ = s.lifetime_ms;
     rotate_if_needed();
 
+    const uint64_t wall_epoch_ms = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count());
     std::ostringstream os;
-    os << "{\"lifetime_ms\":" << s.lifetime_ms
+    os << "{\"wall_epoch_ms\":" << wall_epoch_ms
+       << ",\"lifetime_ms\":" << s.lifetime_ms
        << ",\"in_silence\":" << (s.in_silence ? "true" : "false")
        << ",\"act_id\":\"" << s.act_id.id.ns_epoch << ":" << s.act_id.id.local_seq << "\""
        << ",\"traj_id\":\"" << s.traj_id.id.ns_epoch << ":" << s.traj_id.id.local_seq << "\""
@@ -150,8 +155,11 @@ void SemanticMicroscope::emit_sample(const MicroscopeSample& s) {
     }
     os << "],\"active_law_weights\":\"" << esc_json(s.active_law_weights)
        << "\",\"external_approx_anchor_only\":true"
-       << ",\"top3_anchors\":" << format_top3_anchors_json(s.primary_z)
-       << "}\n";
+       << ",\"top3_anchors\":" << format_top3_anchors_json(s.primary_z);
+    if (s.has_alt) {
+        os << ",\"alt_top3_anchors\":" << format_top3_anchors_json(s.alt_z);
+    }
+    os << "}\n";
 
     const std::string line = os.str();
     std::ofstream ofs(output_path_, std::ios::app);

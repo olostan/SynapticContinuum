@@ -243,7 +243,7 @@ public:
         double gather_ms = 0.0;
         double compute_ms = 0.0;
         double publish_ms = 0.0;
-        const float alt_margin = v4_clamp(desc.t1_alt_margin + 0.10f * desc.mod.m[1], 0.05f, 0.40f);
+        const float alt_margin = v4_clamp(desc.t1_alt_margin + 0.05f * desc.mod.m[1] + 0.10f * desc.mod.m[2], 0.05f, 0.40f);
 
         for (uint32_t bi = 0; bi < desc.ready_count; ++bi) {
             const PreparedContextItem& it = items[bi];
@@ -258,7 +258,7 @@ public:
             out.local_steps_after = it.frontier.branch_local_steps;
             out.next_due_ms = v4_cadence_next_due_ms(desc.batch_lifetime_ms, out.local_steps_after,
                                                      desc.cadence_c0_ms, desc.cadence_q_grant,
-                                                     desc.mod.m[0], desc.mod.m[5]);
+                                                     desc.mod.m[0], 0.0f);
 
             // --- Gather stage ---
             const auto tg0 = std::chrono::steady_clock::now();
@@ -295,6 +295,9 @@ public:
 
             ContextSlotRef eff_slots[V4_F1_SLOTS];
             float slot_vecs[V4_F1_SLOTS][V4_DIM];
+            uint32_t primed_mask = 0u;
+            uint8_t has_distant_slot = 0u;
+            uint8_t has_recalled_slot = 0u;
             for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
                 eff_slots[s] = it.slots[s];
                 std::memset(slot_vecs[s], 0, sizeof(slot_vecs[s]));
@@ -313,8 +316,22 @@ public:
                         out.stale_hint_misses += 1u;
                         local_stats.stale_hint_misses += 1u;
                     }
+                } else {
+                    const auto rt = eff_slots[s].discovery_route;
+                    if (rt == DiscoveryRoute::A1_PRIMED) {
+                        primed_mask |= (1u << s);
+                        has_recalled_slot = 1u;
+                    }
+                    if (rt == DiscoveryRoute::A3_BRIDGE || rt == DiscoveryRoute::COLD_SUMMARY ||
+                        rt == DiscoveryRoute::OLDER_ANCHOR || rt == DiscoveryRoute::ANN) {
+                        has_distant_slot = 1u;
+                    }
+                    if (rt == DiscoveryRoute::A3_BRIDGE || rt == DiscoveryRoute::COLD_SUMMARY) {
+                        has_recalled_slot = 1u;
+                    }
                 }
             }
+            out.primed_used_mask = primed_mask;
             const auto tg1 = std::chrono::steady_clock::now();
             gather_ms += std::chrono::duration<double, std::milli>(tg1 - tg0).count();
 
@@ -382,7 +399,7 @@ public:
                 float dt = (it.p1_dt_ms[p1_idx] > 0.0f) ? it.p1_dt_ms[p1_idx] : pc.dt_ms;
                 if (v4_eval_p1(z, zi, yi, dt, it.horizon_ms, it.horizon_known != 0,
                                tangent, cand_z[dst_idx])) {
-                    const uint8_t is_nov = (dst_idx > 0u || pc.is_summary != 0u) ? 1u : 0u;
+                    const uint8_t is_nov = (dst_idx > 0u || pc.is_summary != 0u || has_distant_slot != 0u) ? 1u : 0u;
                     const uint8_t is_rec = (it.a1_priming[p1_idx] > 0.0f || pc.is_summary != 0u) ? 1u : 0u;
                     const float ctx_m = cpu_ctx_mod_response(desc.mod, is_nov, is_rec);
                     cand_valid[dst_idx] = 1u;
@@ -400,8 +417,7 @@ public:
                                      it.recent_dt_ms, it.horizon_ms, it.horizon_known != 0,
                                      tangent, cand_z[0]);
                 if (ok) {
-                    const uint8_t is_rec = (it.a1_priming[0] > 0.0f) ? 1u : 0u;
-                    const float ctx_m = cpu_ctx_mod_response(desc.mod, 0u, is_rec);
+                    const float ctx_m = cpu_ctx_mod_response(desc.mod, has_distant_slot, has_recalled_slot);
                     cand_valid[0] = 1u;
                     cand_R[0] = it.has_recent_disp ? 0.5f : 0.0f;
                     cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
@@ -419,8 +435,7 @@ public:
                     std::memcpy(f1_vec, f0_vec, sizeof(f0_vec));
                 }
                 if (v4_eval_p2a(z, f1_vec, models_[it.model_slot_idx], tangent, cand_z[0])) {
-                    const uint8_t is_rec = (it.a1_priming[0] > 0.0f) ? 1u : 0u;
-                    const float ctx_m = cpu_ctx_mod_response(desc.mod, 0u, is_rec);
+                    const float ctx_m = cpu_ctx_mod_response(desc.mod, has_distant_slot, has_recalled_slot);
                     cand_valid[0] = 1u;
                     cand_R[0] = 0.75f;
                     cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
@@ -442,8 +457,7 @@ public:
                 }
                 if (v4_eval_p2b(z, f1_vec, it.h_vec, it.h_mask, it.h_dim,
                                 models_[it.model_slot_idx], tangent, cand_z[0])) {
-                    const uint8_t is_rec = (it.a1_priming[0] > 0.0f) ? 1u : 0u;
-                    const float ctx_m = cpu_ctx_mod_response(desc.mod, 0u, is_rec);
+                    const float ctx_m = cpu_ctx_mod_response(desc.mod, has_distant_slot, has_recalled_slot);
                     cand_valid[0] = 1u;
                     cand_R[0] = 0.75f;
                     cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
@@ -483,15 +497,12 @@ public:
                 out.local_steps_after = it.frontier.branch_local_steps + 1u;
                 out.next_due_ms = v4_cadence_next_due_ms(desc.batch_lifetime_ms, out.local_steps_after,
                                                          desc.cadence_c0_ms, desc.cadence_q_grant,
-                                                         desc.mod.m[0], desc.mod.m[5]);
+                                                         desc.mod.m[0], 0.0f);
                 const uint32_t lo_p = static_cast<uint32_t>(sel.primary_idx) & 0xFFFFu;
                 const uint32_t hi_a = (sel.alt_idx >= 0) ? (static_cast<uint32_t>(sel.alt_idx) & 0xFFFFu) : 0xFFFFu;
                 out.selected_cand_packed = (hi_a << 16) | lo_p;
                 std::memcpy(out.primary_z_fp32, cand_z[sel.primary_idx], sizeof(out.primary_z_fp32));
-                if (it.a1_priming[sel.primary_idx] > 0.0f) {
-                    out.primed_used_mask |= (1u << sel.primary_idx);
-                }
-                // Populate contributing_parents[0..3]: head + selected P1 candidate + top active context slots
+                // AUD-V4-009a: contributing_parents[0]=head, [1..3]=non-OWN material contributors
                 uint32_t pcnt = 0u;
                 for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) out.contributing_parents[k] = ActId::zero();
                 cpu_add_parent_unique(out.contributing_parents, pcnt, it.frontier.head_act_id);
@@ -499,11 +510,17 @@ public:
                 if (desc.pred_law == PredLaw::P1) sel_p1 = sel.primary_idx;
                 else if ((desc.pred_law == PredLaw::P2A || desc.pred_law == PredLaw::P2B) && sel.primary_idx > 0) sel_p1 = sel.primary_idx - 1;
                 if (sel_p1 >= 0 && sel_p1 < static_cast<int>(V4_P1_MAX_CANDS) && it.p1_candidates[sel_p1].valid) {
-                    cpu_add_parent_unique(out.contributing_parents, pcnt, it.p1_candidates[sel_p1].z_act_id);
-                    cpu_add_parent_unique(out.contributing_parents, pcnt, it.p1_candidates[sel_p1].y_act_id);
+                    const ActId sp_id = it.p1_candidates[sel_p1].y_act_id.valid()
+                        ? it.p1_candidates[sel_p1].y_act_id
+                        : it.p1_candidates[sel_p1].z_act_id;
+                    cpu_add_parent_unique(out.contributing_parents, pcnt, sp_id);
                 }
                 for (uint32_t s = 0; s < V4_F1_SLOTS && pcnt < V4_P1_MAX_CANDS; ++s) {
-                    if (eff_slots[s].present) cpu_add_parent_unique(out.contributing_parents, pcnt, eff_slots[s].act_id);
+                    if (eff_slots[s].present &&
+                        eff_slots[s].discovery_route != DiscoveryRoute::OWN &&
+                        (eff_slots[s].score + eff_slots[s].priming_val) > 0.15f) {
+                        cpu_add_parent_unique(out.contributing_parents, pcnt, eff_slots[s].act_id);
+                    }
                 }
 
                 const ActId res_pid = (desc.reserved_id_ns_epoch != 0ULL)
@@ -526,9 +543,6 @@ public:
                 if (sel.alt_idx >= 0) {
                     out.emitted_alt = 1u;
                     std::memcpy(out.alt_z_fp32, cand_z[sel.alt_idx], sizeof(out.alt_z_fp32));
-                    if (it.a1_priming[sel.alt_idx] > 0.0f) {
-                        out.primed_used_mask |= (1u << sel.alt_idx);
-                    }
                     const ActId res_aid = (desc.reserved_id_ns_epoch != 0ULL)
                         ? ActId{desc.reserved_id_ns_epoch, desc.reserved_id_base_seq + static_cast<uint64_t>(bi) * 2ULL + 1ULL}
                         : ActId{desc.batch_id + 1u, static_cast<uint64_t>(bi) * 2ULL + 2ULL};

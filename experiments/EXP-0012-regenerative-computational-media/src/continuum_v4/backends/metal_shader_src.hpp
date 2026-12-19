@@ -871,8 +871,9 @@ kernel void v4_execute_batch_kernel(
             try_append_parent(it.frontier.head_act_id, parents, pc);
             uchar pp = cand_p1_idx[prim];
             if (pp < V4_P1_MAX_CANDS) {
-                try_append_parent(it.p1_candidates[pp].z_act_id, parents, pc);
-                try_append_parent(it.p1_candidates[pp].y_act_id, parents, pc);
+                MLogicalId sp_id = id_valid(it.p1_candidates[pp].y_act_id)
+                    ? it.p1_candidates[pp].y_act_id : it.p1_candidates[pp].z_act_id;
+                try_append_parent(sp_id, parents, pc);
             }
             for (uint k = 0u; k < V4_F1_SLOTS && pc < V4_P1_MAX_CANDS; ++k) {
                 int best_s = -1;

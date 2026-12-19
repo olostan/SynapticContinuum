@@ -84,12 +84,14 @@ struct ContextWatermarks {
 };
 
 struct ContextBuilderConfig {
-    ContextLaw law             = ContextLaw::C2_DIVERSE;
-    uint32_t   shortlist_cap   = 32u;
-    uint32_t   a1_merge_cap    = 16u;
-    uint32_t   a3_merge_cap    = 8u;
-    float      a1_score_boost  = 0.15f;
-    float      a3_score_boost  = 0.12f;
+    ContextLaw law                 = ContextLaw::C2_DIVERSE;
+    uint32_t   shortlist_cap       = 32u;
+    uint32_t   a1_merge_cap        = 16u;
+    uint32_t   a3_merge_cap        = 8u;
+    float      a1_score_boost      = 0.15f;
+    float      a3_score_boost      = 0.12f;
+    float      t1_hab_boost        = 3.5f;
+    float      a1_admit_threshold  = 0.10f;
 };
 
 struct ContextBuildInput {

@@ -1,4 +1,5 @@
 // SynapticContinuum V4 — Strict typed live steering ControlCmd parser & ACK builder.
+// Supports both flat objects and nested "payload": {...} envelopes cleanly.
 
 #include "continuum_control.hpp"
 
@@ -98,72 +99,10 @@ std::string json_escape(const std::string& in) {
     return out;
 }
 
-}  // namespace
-
-const char* control_status_name(ControlCmdStatus st) {
-    switch (st) {
-        case ControlCmdStatus::QUEUED:    return "queued";
-        case ControlCmdStatus::EFFECTIVE: return "effective";
-        case ControlCmdStatus::REJECTED:  return "rejected";
-        case ControlCmdStatus::DRAINED:   return "drained";
-    }
-    return "rejected";
-}
-
-bool parse_runtime_lane_name(const std::string& s, RuntimeLane& out) {
-    if (s == "propagation") { out = RuntimeLane::PROPAGATION; return true; }
-    if (s == "ingress")     { out = RuntimeLane::INGRESS; return true; }
-    if (s == "context_prep" || s == "context") { out = RuntimeLane::CONTEXT_PREP; return true; }
-    if (s == "index")       { out = RuntimeLane::INDEX; return true; }
-    if (s == "evidence_learn" || s == "learner" || s == "evidence") { out = RuntimeLane::EVIDENCE_LEARN; return true; }
-    if (s == "recall_revival" || s == "recall") { out = RuntimeLane::RECALL_REVIVAL; return true; }
-    if (s == "organ_expr" || s == "organ") { out = RuntimeLane::ORGAN_EXPR; return true; }
-    if (s == "retention_ckpt" || s == "ckpt") { out = RuntimeLane::RETENTION_CKPT; return true; }
-    return false;
-}
-
-bool parse_law_family_name(const std::string& s, LawFamily& out) {
-    if (s == "context")        { out = LawFamily::CONTEXT; return true; }
-    if (s == "prediction")     { out = LawFamily::PREDICTION; return true; }
-    if (s == "representation") { out = LawFamily::REPRESENTATION; return true; }
-    if (s == "association")    { out = LawFamily::ASSOCIATION; return true; }
-    if (s == "disposition")    { out = LawFamily::DISPOSITION; return true; }
-    if (s == "selection")      { out = LawFamily::SELECTION; return true; }
-    if (s == "cadence")        { out = LawFamily::CADENCE; return true; }
-    if (s == "index")          { out = LawFamily::INDEX; return true; }
-    if (s == "retention")      { out = LawFamily::RETENTION; return true; }
-    if (s == "evidence")       { out = LawFamily::EVIDENCE; return true; }
-    if (s == "learner")        { out = LawFamily::LEARNER; return true; }
-    if (s == "modulation")     { out = LawFamily::MODULATION; return true; }
-    if (s == "organ_action")   { out = LawFamily::ORGAN_ACTION; return true; }
-    return false;
-}
-
-std::string ControlAck::to_json(const std::string& wall_utc) const {
-    std::ostringstream os;
-    os << "{\"cmd_id\":\"" << json_escape(cmd_id)
-       << "\",\"status\":\"" << control_status_name(status)
-       << "\",\"audit_seq\":" << audit_seq
-       << ",\"detail\":\"" << json_escape(detail)
-       << "\",\"utc\":\"" << wall_utc << "\"";
-    if (!active_weights_json.empty()) os << ",\"active_weights\":" << active_weights_json;
-    if (!routed_counts_json.empty())  os << ",\"routed_counts\":" << routed_counts_json;
-    os << "}";
-    return os.str();
-}
-
-bool parse_control_cmd_json(const std::string& json, ControlCmd& out, std::string* err) {
-    out = ControlCmd{};
-    size_t i = 0;
-    skip_ws(json, i);
-    if (i >= json.size() || json[i] != '{') {
-        if (err) *err = "control cmd must be a JSON object";
-        return false;
-    }
-    ++i;
+bool parse_cmd_fields(const std::string& json, size_t& i, ControlCmd& out, bool is_inner, std::string* err) {
     while (i < json.size()) {
         skip_ws(json, i);
-        if (i < json.size() && json[i] == '}') break;
+        if (i < json.size() && json[i] == '}') { ++i; return true; }
         std::string key;
         if (!parse_json_str(json, i, key)) {
             if (err) *err = "invalid JSON key";
@@ -177,11 +116,18 @@ bool parse_control_cmd_json(const std::string& json, ControlCmd& out, std::strin
         ++i;
         skip_ws(json, i);
 
-        if (key == "cmd_id" || key == "id") {
-            if (!parse_json_str(json, i, out.cmd_id)) return false;
+        if (key == "payload" && i < json.size() && json[i] == '{') {
+            ++i;
+            if (!parse_cmd_fields(json, i, out, true, err)) return false;
+        } else if (key == "cmd_id" || key == "id") {
+            std::string val;
+            if (!parse_json_str(json, i, val)) return false;
+            if (!is_inner || out.cmd_id.empty()) out.cmd_id = val;
         } else if (key == "cmd" || key == "type" || key == "action") {
-            if (!parse_json_str(json, i, out.raw_type)) return false;
-        } else if (key == "law" || key == "name") {
+            std::string val;
+            if (!parse_json_str(json, i, val)) return false;
+            if (!is_inner || out.raw_type.empty()) out.raw_type = val;
+        } else if (key == "law" || key == "name" || key == "key" || key == "param_name") {
             if (!parse_json_str(json, i, out.law_name)) return false;
         } else if (key == "family") {
             if (!parse_json_str(json, i, out.family_name)) return false;
@@ -193,6 +139,10 @@ bool parse_control_cmd_json(const std::string& json, ControlCmd& out, std::strin
             if (!parse_json_str(json, i, out.target_dir)) return false;
         } else if (key == "lineage_id") {
             if (!parse_json_str(json, i, out.lineage_id)) return false;
+        } else if (key == "complement_incumbent") {
+            if (json.compare(i, 4, "true") == 0) { out.complement_incumbent = true; i += 4; }
+            else if (json.compare(i, 5, "false") == 0) { out.complement_incumbent = false; i += 5; }
+            else if (!skip_json_value(json, i)) return false;
         } else if (key == "pred" || key == "pred_law") {
             std::string v;
             if (!parse_json_str(json, i, v)) return false;
@@ -267,6 +217,74 @@ bool parse_control_cmd_json(const std::string& json, ControlCmd& out, std::strin
         skip_ws(json, i);
         if (i < json.size() && json[i] == ',') ++i;
     }
+    return true;
+}
+
+}  // namespace
+
+const char* control_status_name(ControlCmdStatus st) {
+    switch (st) {
+        case ControlCmdStatus::QUEUED:    return "queued";
+        case ControlCmdStatus::EFFECTIVE: return "effective";
+        case ControlCmdStatus::REJECTED:  return "rejected";
+        case ControlCmdStatus::DRAINED:   return "drained";
+    }
+    return "rejected";
+}
+
+bool parse_runtime_lane_name(const std::string& s, RuntimeLane& out) {
+    if (s == "propagation") { out = RuntimeLane::PROPAGATION; return true; }
+    if (s == "ingress")     { out = RuntimeLane::INGRESS; return true; }
+    if (s == "context_prep" || s == "context") { out = RuntimeLane::CONTEXT_PREP; return true; }
+    if (s == "index")       { out = RuntimeLane::INDEX; return true; }
+    if (s == "evidence_learn" || s == "learner" || s == "evidence") { out = RuntimeLane::EVIDENCE_LEARN; return true; }
+    if (s == "recall_revival" || s == "recall") { out = RuntimeLane::RECALL_REVIVAL; return true; }
+    if (s == "organ_expr" || s == "organ") { out = RuntimeLane::ORGAN_EXPR; return true; }
+    if (s == "retention_ckpt" || s == "ckpt") { out = RuntimeLane::RETENTION_CKPT; return true; }
+    return false;
+}
+
+bool parse_law_family_name(const std::string& s, LawFamily& out) {
+    if (s == "context")        { out = LawFamily::CONTEXT; return true; }
+    if (s == "prediction")     { out = LawFamily::PREDICTION; return true; }
+    if (s == "representation") { out = LawFamily::REPRESENTATION; return true; }
+    if (s == "association")    { out = LawFamily::ASSOCIATION; return true; }
+    if (s == "disposition")    { out = LawFamily::DISPOSITION; return true; }
+    if (s == "selection")      { out = LawFamily::SELECTION; return true; }
+    if (s == "cadence")        { out = LawFamily::CADENCE; return true; }
+    if (s == "index")          { out = LawFamily::INDEX; return true; }
+    if (s == "retention")      { out = LawFamily::RETENTION; return true; }
+    if (s == "evidence")       { out = LawFamily::EVIDENCE; return true; }
+    if (s == "learner")        { out = LawFamily::LEARNER; return true; }
+    if (s == "modulation")     { out = LawFamily::MODULATION; return true; }
+    if (s == "organ_action")   { out = LawFamily::ORGAN_ACTION; return true; }
+    if (s == "allocation")     { out = LawFamily::ALLOCATION; return true; }
+    return false;
+}
+
+std::string ControlAck::to_json(const std::string& wall_utc) const {
+    std::ostringstream os;
+    os << "{\"cmd_id\":\"" << json_escape(cmd_id)
+       << "\",\"status\":\"" << control_status_name(status)
+       << "\",\"audit_seq\":" << audit_seq
+       << ",\"detail\":\"" << json_escape(detail)
+       << "\",\"utc\":\"" << wall_utc << "\"";
+    if (!active_weights_json.empty()) os << ",\"active_weights\":" << active_weights_json;
+    if (!routed_counts_json.empty())  os << ",\"routed_counts\":" << routed_counts_json;
+    os << "}";
+    return os.str();
+}
+
+bool parse_control_cmd_json(const std::string& json, ControlCmd& out, std::string* err) {
+    out = ControlCmd{};
+    size_t i = 0;
+    skip_ws(json, i);
+    if (i >= json.size() || json[i] != '{') {
+        if (err) *err = "control cmd must be a JSON object";
+        return false;
+    }
+    ++i;
+    if (!parse_cmd_fields(json, i, out, false, err)) return false;
 
     const std::string& t = out.raw_type;
     if (t == "install_law")         out.kind = ControlCmdKind::INSTALL_LAW;

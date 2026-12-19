@@ -63,16 +63,33 @@ uint64_t wall_ms_now() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
 }
 
+float hash_u01(uint64_t a, uint64_t b) {
+    uint64_t h = a * 0x9E3779B97F4A7C15ULL ^ (b * 0xBF58476D1CE4E5B9ULL + 0x94D049BB133111EBULL);
+    h ^= h >> 30; h *= 0xBF58476D1CE4E5B9ULL;
+    h ^= h >> 27; h *= 0x94D049BB133111EBULL;
+    h ^= h >> 31;
+    return static_cast<float>((h >> 40) & 0xFFFFFFu) / static_cast<float>(0x1000000u);
+}
+
+uint64_t coarse_context_regime_hash(const float z[V4_DIM]) {
+    uint64_t h = 0xCBF29CE484222325ULL;
+    for (uint32_t d = 0; d < 16u; ++d) {
+        h ^= (z[d] >= 0.0f) ? 1ULL : 0ULL;
+        h *= 0x100000001B3ULL;
+    }
+    return h ? h : 1ULL;
+}
+
 }  // namespace
 
 ContinuumEngine::ContinuumEngine() = default;
 ContinuumEngine::~ContinuumEngine() { shutdown(); }
 
 void ContinuumEngine::register_default_laws() {
-    auto make = [&](uint64_t seq, const char* nm, uint32_t impl, float prob) -> ProfileId {
+    auto make = [&](uint64_t seq, LawFamily fam, const char* nm, uint32_t impl, float prob) -> ProfileId {
         LawProfileDesc d{};
         d.profile_id = ProfileId{1ULL, seq};
-        d.family = LawFamily::PREDICTION;
+        d.family = fam;
         d.impl_id = impl;
         d.version = 1u;
         d.routing_prob = prob;
@@ -82,11 +99,23 @@ void ContinuumEngine::register_default_laws() {
         law_reg_->register_law(d, &err);
         return d.profile_id;
     };
-    prof_p0_  = make(1, "P0",  0, cfg_.pred_law == PredLaw::P0  ? 1.0f : 0.0f);
-    prof_p1_  = make(2, "P1",  1, cfg_.pred_law == PredLaw::P1  ? 1.0f : 0.0f);
-    prof_p2a_ = make(3, "P2a", 2, cfg_.pred_law == PredLaw::P2A ? 1.0f : 0.0f);
-    prof_p2b_ = make(4, "P2b", 3, cfg_.pred_law == PredLaw::P2B ? 1.0f : 0.0f);
+    prof_p0_  = make(1, LawFamily::PREDICTION, "P0",  0, cfg_.pred_law == PredLaw::P0  ? 1.0f : 0.0f);
+    prof_p1_  = make(2, LawFamily::PREDICTION, "P1",  1, cfg_.pred_law == PredLaw::P1  ? 1.0f : 0.0f);
+    prof_p2a_ = make(3, LawFamily::PREDICTION, "P2a", 2, cfg_.pred_law == PredLaw::P2A ? 1.0f : 0.0f);
+    prof_p2b_ = make(4, LawFamily::PREDICTION, "P2b", 3, cfg_.pred_law == PredLaw::P2B ? 1.0f : 0.0f);
     law_reg_->set_fallback(LawFamily::PREDICTION, prof_p1_);
+
+    prof_c0_ = make(10, LawFamily::CONTEXT, "C0", 0, cfg_.context_law == ContextLaw::C0_ENDPOINT ? 1.0f : 0.0f);
+    prof_c1_ = make(11, LawFamily::CONTEXT, "C1", 1, cfg_.context_law == ContextLaw::C1_ANALOGUE ? 1.0f : 0.0f);
+    prof_c2_ = make(12, LawFamily::CONTEXT, "C2", 2, cfg_.context_law == ContextLaw::C2_DIVERSE  ? 1.0f : 0.0f);
+    law_reg_->set_fallback(LawFamily::CONTEXT, prof_c2_);
+
+    prof_t0_ = make(20, LawFamily::SELECTION, "T0", 0, cfg_.sel_law == SelLaw::T0 ? 1.0f : 0.0f);
+    prof_t1_ = make(21, LawFamily::SELECTION, "T1", 1, cfg_.sel_law == SelLaw::T1 ? 1.0f : 0.0f);
+    law_reg_->set_fallback(LawFamily::SELECTION, prof_t1_);
+
+    prof_cad0_ = make(30, LawFamily::CADENCE, "CAD0", 0, 1.0f);
+    law_reg_->set_fallback(LawFamily::CADENCE, prof_cad0_);
 }
 
 bool ContinuumEngine::init(const EngineConfig& cfg,
@@ -139,6 +168,8 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
 
     ContextBuilderConfig cbcfg;
     cbcfg.law = cfg_.context_law;
+    cbcfg.t1_hab_boost = cfg_.t1_hab_boost;
+    cbcfg.a1_admit_threshold = cfg_.a1_admit_threshold;
     ctx_builder_ = std::make_unique<ContextBuilder>(cbcfg);
 
     ModControllerConfig mcfg;
@@ -188,10 +219,12 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     init_s4();
 
     // Optional restore or fork from saved checkpoint root (schema v2 full-fidelity)
+    bool restored = false;
     if (!cfg_.fork_from_dir.empty() && !cfg_.ckpt_out_dir.empty()) {
         auto rr = ckpt_store_->fork_from(cfg_.fork_from_dir, cfg_.ckpt_out_dir, cfg_.lineage_id, wall_ms_now());
         if (!rr.ok) { if (err) *err = "fork failed: " + rr.error; return false; }
         apply_restored_payload(rr);
+        restored = true;
     } else if (!cfg_.ckpt_in_dir.empty()) {
         CheckpointConfig icfg = ckcfg;
         icfg.dir = cfg_.ckpt_in_dir;
@@ -199,16 +232,79 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         auto rr = instore.restore(wall_ms_now());
         if (!rr.ok) { if (err) *err = "restore failed: " + rr.error; return false; }
         apply_restored_payload(rr);
+        restored = true;
     }
 
-    active_write_slab_ = slab_store_->allocate_writing_slab(0);
-    output_slab_id_ = slab_store_->allocate_writing_slab(0);
-    if (active_write_slab_ == V4_NO_SLOT || output_slab_id_ == V4_NO_SLOT) {
-        if (err) *err = "continuum_engine: failed to allocate initial slabs";
-        return false;
+    sim_clock_ms_ = world_->current_sim_ms();
+    last_step_elapsed_ms_ = 0ULL;
+
+    if (restored) {
+        // AUD-V4-019: Re-upload ALL non-empty restored PUBLISHED/WRITING slabs to backend
+        active_write_slab_ = V4_NO_SLOT;
+        output_slab_id_ = V4_NO_SLOT;
+        for (uint32_t sid = 0; sid < cfg_.n_slabs; ++sid) {
+            SlabHeader sh;
+            if (!slab_store_->get_slab_header(sid, sh)) continue;
+            if (sh.valid_len > 0 &&
+                (sh.lifecycle == SlabLifecycle::PUBLISHED || sh.lifecycle == SlabLifecycle::WRITING)) {
+                slab_synced_len_[sid] = 0u;
+                sync_slab_delta_to_backend(sid, err);
+            }
+            if (active_write_slab_ == V4_NO_SLOT &&
+                (sh.lifecycle == SlabLifecycle::PUBLISHED || sh.lifecycle == SlabLifecycle::WRITING) &&
+                sh.valid_len < cfg_.rows_per_slab) {
+                active_write_slab_ = sid;
+            }
+        }
+        // AUD-V4-027: Seed RDV index with up to last 256 restored PUBLISHED rows
+        if (rdv_index_ && rdv_index_->enabled()) {
+            uint32_t seeded = 0;
+            for (int sid = static_cast<int>(cfg_.n_slabs) - 1; sid >= 0 && seeded < 256u; --sid) {
+                const SlabRecord* sr = slab_store_->get_slab(static_cast<uint32_t>(sid));
+                if (!sr || sr->lifecycle != SlabLifecycle::PUBLISHED || sr->valid_len == 0) continue;
+                for (int r = static_cast<int>(sr->valid_len) - 1; r >= 0 && seeded < 256u; --r) {
+                    const auto& m = sr->meta[r];
+                    if (!m.act_id.valid()) continue;
+                    float zf[V4_DIM];
+                    const uint16_t* src = sr->z_fp16.data() + static_cast<size_t>(r) * V4_DIM;
+                    for (uint32_t d = 0; d < V4_DIM; ++d) zf[d] = v4_f16_to_f32(src[d]);
+                    PhysHint rh{sr->slab_id, static_cast<uint32_t>(r), sr->gen, PHYS_HINT_VALID | PHYS_HINT_READONLY, 0};
+                    rdv_index_->try_enqueue_visit(
+                        {WindowId{1ULL, m.act_id.id.local_seq}, m.act_id, rh, m.role,
+                         m.receipt_lifetime_ms, m.max_public_release_seq, m.traj_id, m.group_id},
+                        zf);
+                    ++seeded;
+                }
+            }
+        }
+        if (!cfg_.fork_from_dir.empty()) {
+            organ_hub_->abandon_inherited_waits();
+            std::lock_guard<std::mutex> flk(frontiers_mu_);
+            for (auto& fd : frontiers_) {
+                if (fd.status == FrontierStatus::WAITING_FOR_ORGAN) {
+                    fd.status = FrontierStatus::DELAYED;
+                    fd.wait_intent_id = IntentId::zero();
+                }
+            }
+        }
     }
-    slab_store_->publish_slab(active_write_slab_, 0);
-    slab_store_->publish_slab(output_slab_id_, 0);
+
+    if (active_write_slab_ == V4_NO_SLOT) {
+        active_write_slab_ = slab_store_->allocate_writing_slab(0);
+        if (active_write_slab_ == V4_NO_SLOT) {
+            if (err) *err = "continuum_engine: failed to allocate initial write slab";
+            return false;
+        }
+        slab_store_->publish_slab(active_write_slab_, 0);
+    }
+    if (output_slab_id_ == V4_NO_SLOT) {
+        output_slab_id_ = slab_store_->allocate_writing_slab(0);
+        if (output_slab_id_ == V4_NO_SLOT) {
+            if (err) *err = "continuum_engine: failed to allocate initial output slab";
+            return false;
+        }
+        slab_store_->publish_slab(output_slab_id_, 0);
+    }
 
     // Genuine zero developed state on fresh init: 0 occurrences, 0 frontiers, 0 RDV centers!
     // Only real sensory releases from DevWorld create initial trajectories.
@@ -234,7 +330,8 @@ void ContinuumEngine::stop_workers() {
 
 void ContinuumEngine::index_worker_loop() {
     while (!workers_stop_.load()) {
-        size_t n = rdv_index_ ? rdv_index_->process_visit_batch(64u) : 0;
+        const size_t lim = std::max<size_t>(8u, lane_idx_budget_.load(std::memory_order_relaxed));
+        size_t n = rdv_index_ ? rdv_index_->process_visit_batch(lim) : 0;
         if (n == 0) std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
 }
@@ -349,6 +446,12 @@ bool ContinuumEngine::ensure_write_slab(uint64_t now_ms, uint32_t need_rows, uin
     }
     if (fresh == V4_NO_SLOT) { if (err) *err = "continuum_engine: no free slab available"; return false; }
     slab_store_->publish_slab(fresh, now_ms);
+    // AUD-V4-026: Push empty header immediately so GPU d_slab_gen_[fresh] matches new generation
+    SlabHeader nh{};
+    if (slab_store_->get_slab_header(fresh, nh)) {
+        std::lock_guard<std::mutex> ulk(backend_upload_mu_);
+        (void)backend_->upload_slab_meta_and_rows(fresh, nh.gen, 0u, 0u, 0u, nullptr, nullptr, err);
+    }
     out_slab_id = fresh;
     slab_synced_len_[fresh] = 0u;
     return true;
@@ -373,14 +476,18 @@ void ContinuumEngine::maybe_revive_dormant(uint64_t lifetime_ms,
                                            const ObservationPacket& obs,
                                            ActId trig_act,
                                            const PhysHint& trig_hint) {
+    if (lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::RECALL_REVIVAL))) return;
     std::lock_guard<std::mutex> flk(frontiers_mu_);
-    if (frontiers_.size() >= cfg_.max_frontiers) return;
+    uint32_t active_np = 0;
+    for (const auto& fd : frontiers_) if (fd.status != FrontierStatus::PARKED) ++active_np;
+    if (active_np >= cfg_.max_frontiers) return;
     for (const auto& fd : frontiers_) {
         if (fd.status != FrontierStatus::PARKED) continue;
+        if (lifetime_ms < fd.last_step_ms + 250ULL) continue;  // AUD-V4-014.3 cooldown
         float pz[V4_DIM];
         if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, pz) != ResolveStatus::EXACT) continue;
         if (v4_vec_dot(pz, obs.z_256, V4_DIM) >= 0.85f) {
-            // NEVER overwrite parked frontier — spawn child continuation with extra_parents[0]!
+            // NEVER overwrite parked frontier or mutate historical parent — store trig_act on child!
             FrontierDesc child{};
             if (!slab_store_->id_alloc().alloc_typed(child.traj_id)) return;
             child.head_act_id = fd.head_act_id;
@@ -388,14 +495,28 @@ void ContinuumEngine::maybe_revive_dormant(uint64_t lifetime_ms,
             child.prev_act_id = trig_act;
             child.group_id = obs.group_id;
             child.track_hint = obs.track_hint;
-            child.branch_local_steps = 0u;
+            child.branch_local_steps = std::min<uint32_t>(4u, fd.branch_local_steps / 2u + fd.wake_count);
             child.due_lifetime_ms = lifetime_ms;
             child.status = FrontierStatus::READY;
             child.last_role = OccRole::RECALLED;
             traj_hist_->register_branch(child.traj_id, fd.traj_id, fd.head_act_id, fd.head_hint, lifetime_ms);
-            ActId ep[1] = {trig_act};
-            slab_store_->set_extra_parents(fd.head_act_id, ep, 1);
-            (void)trig_hint;
+            if (obs.source_time_ms > fd.head_source_time_ms) {
+                TrajStep pstep{};
+                pstep.act_id = fd.head_act_id; pstep.hint = fd.head_hint; pstep.group_id = fd.group_id;
+                pstep.role = fd.last_role; pstep.member_role = MemberRole::ENTITY;
+                pstep.source_time_ms = fd.head_source_time_ms; pstep.receipt_ms = lifetime_ms;
+                pstep.public_release_seq = fd.head_release_seq; pstep.track_hint = fd.track_hint;
+                std::memcpy(pstep.z_256, pz, sizeof(pstep.z_256));
+                TrajStep cstep{};
+                cstep.act_id = trig_act; cstep.hint = trig_hint; cstep.group_id = obs.group_id;
+                cstep.role = obs.role; cstep.member_role = static_cast<MemberRole>(obs.member_role);
+                cstep.depicted_hint = obs.depicted_hint; cstep.source_time_ms = obs.source_time_ms;
+                cstep.receipt_ms = lifetime_ms; cstep.public_release_seq = obs.public_release_seq;
+                cstep.track_hint = obs.track_hint;
+                std::memcpy(cstep.z_256, obs.z_256, sizeof(cstep.z_256));
+                traj_hist_->append_step(child.traj_id, pstep);
+                traj_hist_->append_step(child.traj_id, cstep);
+            }
             frontiers_.push_back(child);
             std::lock_guard<std::mutex> slk(stats_mu_);
             metrics_.dormant_revivals += 1ULL;
@@ -406,17 +527,17 @@ void ContinuumEngine::maybe_revive_dormant(uint64_t lifetime_ms,
 
 void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* err) {
     if (lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::INGRESS))) return;
-    const uint64_t rel_sim_ms = (lifetime_ms >= lifetime_offset_ms_) ? (lifetime_ms - lifetime_offset_ms_) : 0ULL;
-    const bool in_sil = world_->in_silence_window(rel_sim_ms);
+    const bool in_sil = world_->in_silence_window(sim_clock_ms_);
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.in_silence = in_sil;
     }
 
-    if (lifetime_ms >= last_world_sim_ms_ + cfg_.world_step_ms || last_world_sim_ms_ == 0) {
+    // AUD-V4-017: advance DevWorld using smooth active sim_clock_ms_ (not post-downtime lifetime_ms jump)
+    if (sim_clock_ms_ >= last_world_sim_ms_ + cfg_.world_step_ms || last_world_sim_ms_ == 0) {
         std::vector<ObservationPacket> new_pkts;
-        world_->advance_to(lifetime_ms, lifetime_ms, new_pkts);
-        last_world_sim_ms_ = lifetime_ms;
+        world_->advance_to(sim_clock_ms_, lifetime_ms, new_pkts);
+        last_world_sim_ms_ = sim_clock_ms_;
         {
             std::lock_guard<std::mutex> lk(stats_mu_);
             metrics_.sim_ms = world_->current_sim_ms();
@@ -433,7 +554,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
     if (!in_sil && !pending_world_pkts_.empty()) {
         std::vector<ObservationPacket> rem;
         for (auto& qp : pending_world_pkts_) {
-            if (qp.source_time_ms <= lifetime_ms) pkts.push_back(std::move(qp));
+            if (qp.source_time_ms <= sim_clock_ms_) pkts.push_back(std::move(qp));
             else rem.push_back(std::move(qp));
         }
         pending_world_pkts_ = std::move(rem);
@@ -471,6 +592,11 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             continue;
         }
         if (p.member_role == static_cast<uint8_t>(MemberRole::ACTION_EFFECT)) {
+            if (pending_fm_action_ != 0 && fm_pred_) {
+                fm_pred_->record_transition(m_at_action_, mod_ctrl_->snapshot().m,
+                                            ctx_sig_at_action_, pending_fm_action_, 500.0f);
+                pending_fm_action_ = 0u;
+            }
             std::lock_guard<std::mutex> lk(stats_mu_);
             metrics_.action_effects_observed += 1ULL;
         }
@@ -489,12 +615,60 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
         std::memcpy(gm.z_256, p.z_256, sizeof(gm.z_256));
         grp_hist_->add_member(p.group_id, gm);
 
-        // Root a new trajectory from real sensory observation if below cap
+        // AUD-V4-028: Track native contextual regime hash from observed CONTEXT packets (no oracle peek!)
+        if (p.member_role == static_cast<uint8_t>(MemberRole::CONTEXT)) {
+            native_regime_key_ = coarse_context_regime_hash(p.z_256);
+        }
+
+        // AUD-V4-023R: Continuous sensory assimilation (advance matching OBSERVED_REPORT tracker,
+        // or root new sensory TrajId; exclude PARKED from active cap, keep bounded dormant pool <= 256)
         TrajId obs_traj;
         {
             std::lock_guard<std::mutex> flk(frontiers_mu_);
-            if (frontiers_.size() < cfg_.initial_frontiers || frontiers_.size() < cfg_.max_frontiers) {
-                if (frontiers_.size() < cfg_.initial_frontiers) {
+            bool advanced_tracker = false;
+            if ((p.member_role == static_cast<uint8_t>(MemberRole::ENTITY) ||
+                 p.member_role == static_cast<uint8_t>(MemberRole::ACTION_EFFECT)) &&
+                p.track_hint != 0ULL) {
+                for (auto& fd : frontiers_) {
+                    if (fd.status != FrontierStatus::PARKED &&
+                        fd.status != FrontierStatus::WAITING_FOR_ORGAN &&
+                        fd.last_role == OccRole::OBSERVED_REPORT &&
+                        fd.track_hint == p.track_hint) {
+                        obs_traj = fd.traj_id;
+                        fd.prev_act_id = fd.head_act_id;
+                        fd.head_act_id = om.act_id;
+                        fd.head_hint = h;
+                        fd.group_id = p.group_id;
+                        fd.head_source_time_ms = p.source_time_ms;
+                        fd.head_release_seq = p.public_release_seq;
+                        fd.due_lifetime_ms = lifetime_ms;
+                        fd.status = FrontierStatus::READY;
+                        advanced_tracker = true;
+                        break;
+                    }
+                }
+            }
+            if (!advanced_tracker) {
+                uint32_t active_np = 0, parked_cnt = 0;
+                int evict_idx = -1;
+                uint64_t oldest_ms = UINT64_MAX;
+                for (size_t fi = 0; fi < frontiers_.size(); ++fi) {
+                    const auto& f = frontiers_[fi];
+                    if (f.status == FrontierStatus::PARKED) { ++parked_cnt; continue; }
+                    ++active_np;
+                    if (f.status != FrontierStatus::WAITING_FOR_ORGAN &&
+                        f.last_role == OccRole::IMAGINED &&
+                        f.last_step_ms <= oldest_ms) {
+                        oldest_ms = f.last_step_ms;
+                        evict_idx = static_cast<int>(fi);
+                    }
+                }
+                if (active_np >= cfg_.max_frontiers && evict_idx >= 0) {
+                    frontiers_[static_cast<size_t>(evict_idx)].status = FrontierStatus::PARKED;
+                    ++parked_cnt;
+                    --active_np;
+                }
+                if (active_np < cfg_.max_frontiers) {
                     slab_store_->id_alloc().alloc_typed(obs_traj);
                     FrontierDesc fd{};
                     fd.traj_id = obs_traj; fd.head_act_id = om.act_id; fd.head_hint = h;
@@ -504,6 +678,12 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                     fd.last_role = OccRole::OBSERVED_REPORT;
                     frontiers_.push_back(fd);
                     traj_hist_->register_branch(obs_traj, TrajId::zero(), om.act_id, h, lifetime_ms);
+                }
+                if (parked_cnt > 256u) {
+                    for (auto it = frontiers_.begin(); it != frontiers_.end() && parked_cnt > 256u; ) {
+                        if (it->status == FrontierStatus::PARKED) { it = frontiers_.erase(it); --parked_cnt; }
+                        else ++it;
+                    }
                 }
             }
         }
@@ -517,45 +697,107 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             traj_hist_->append_step(obs_traj, ts);
         }
 
+        // AUD-V4-017: True temporal t -> t+H transition sampling per track_hint (never simultaneous ENTITY->SUPPORT!)
+        const bool is_temporal_role =
+            (p.member_role == static_cast<uint8_t>(MemberRole::ENTITY) ||
+             p.member_role == static_cast<uint8_t>(MemberRole::ACTION_EFFECT));
+        const float* z_prev_ptr = nullptr;
+        TrackObsSnap prev_snap{};
+        bool has_prev_snap = false;
+        if (is_temporal_role && p.track_hint != 0ULL) {
+            auto it = last_track_obs_.find(p.track_hint);
+            if (it != last_track_obs_.end() && p.source_time_ms > it->second.source_time_ms) {
+                prev_snap = it->second;
+                z_prev_ptr = prev_snap.z_256;
+                has_prev_snap = true;
+            }
+        }
+
         // Enqueue for async Evidence & Learner worker with real published ActId
-        const uint64_t ctx_sig = compute_ctx_sig(p.z_256, p.role, p.member_role);
+        const uint64_t ctx_sig = compute_ctx_sig(p.z_256, z_prev_ptr, p.role, p.member_role, p.depicted_hint);
         {
             std::lock_guard<std::mutex> qlk(obs_q_mu_);
             if (obs_evidence_q_.size() < 256u) {
                 obs_evidence_q_.push_back(PendingObsItem{p, om.act_id, h, ctx_sig});
+            } else {
+                obs_q_drops_ += 1ULL;
             }
         }
 
-        // Record observed transition sample into SampleStore (multi-step slots from GroupHistory!)
-        auto grp_ms = grp_hist_->get_members(p.group_id, 4u);
-        if (grp_ms.size() >= 2u) {
+        // Record true temporal t -> t+H sample into SampleStore & seed/append temporal step into traj_hist_
+        if (has_prev_snap) {
             StoredSample ss{};
-            const auto& prev_m = grp_ms[grp_ms.size() - 2u];
-            ss.recipe.anchor_act_id = prev_m.act_id;
-            ss.recipe.group_id = p.group_id;
+            ss.recipe.anchor_act_id = prev_snap.act_id;
+            ss.recipe.group_id = prev_snap.group_id;
             ss.recipe.geom_key = p.geom_key;
-            ss.recipe.lifetime_ms = lifetime_ms;
-            ss.recipe.max_public_release_seq = prev_m.public_release_seq;
+            ss.recipe.regime_key = native_regime_key_;
+            ss.recipe.lifetime_ms = prev_snap.source_time_ms;
+            ss.recipe.max_public_release_seq = prev_snap.release_seq;
             ss.recipe.effective_credit = 1.0f;
-            ss.recipe.independent_group_key = static_cast<uint32_t>(p.group_id.id.local_seq);
+            ss.recipe.independent_group_key = static_cast<uint32_t>(p.track_hint);
             ss.target_release_seq = p.public_release_seq;
             ss.sample_time_ms = lifetime_ms;
             ss.anchor_role = OccRole::OBSERVED_REPORT;
-            std::memcpy(ss.anchor_z, prev_m.z_256, sizeof(ss.anchor_z));
+            std::memcpy(ss.anchor_z, prev_snap.z_256, sizeof(ss.anchor_z));
             std::memcpy(ss.target_y, p.z_256, sizeof(ss.target_y));
+            std::memcpy(ss.base_f1, prev_snap.base_f1, sizeof(ss.base_f1));
+            ss.has_f1 = 1u;
+            sample_store_->add_sample(ss);
+
+            // Seed temporal t->t+H pair into traj_hist_ so P1 gets real temporal candidates
+            TrajStep pts{};
+            pts.act_id = prev_snap.act_id; pts.group_id = prev_snap.group_id;
+            pts.role = OccRole::OBSERVED_REPORT; pts.member_role = MemberRole::ENTITY;
+            pts.source_time_ms = prev_snap.source_time_ms; pts.receipt_ms = lifetime_ms;
+            pts.public_release_seq = prev_snap.release_seq; pts.track_hint = p.track_hint;
+            std::memcpy(pts.z_256, prev_snap.z_256, sizeof(pts.z_256));
+            TrajStep cts{};
+            cts.act_id = om.act_id; cts.hint = h; cts.group_id = p.group_id;
+            cts.role = p.role; cts.member_role = static_cast<MemberRole>(p.member_role);
+            cts.depicted_hint = p.depicted_hint; cts.source_time_ms = p.source_time_ms;
+            cts.receipt_ms = lifetime_ms; cts.public_release_seq = p.public_release_seq;
+            cts.track_hint = p.track_hint;
+            std::memcpy(cts.z_256, p.z_256, sizeof(cts.z_256));
+            if (obs_traj.valid()) {
+                traj_hist_->append_step(obs_traj, pts);
+                traj_hist_->append_step(obs_traj, cts);
+            } else {
+                std::lock_guard<std::mutex> flk(frontiers_mu_);
+                for (const auto& fd : frontiers_) {
+                    if (fd.track_hint == p.track_hint && fd.traj_id.valid()) {
+                        traj_hist_->append_step(fd.traj_id, pts);
+                        traj_hist_->append_step(fd.traj_id, cts);
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (is_temporal_role && p.track_hint != 0ULL) {
+            TrackObsSnap cur{};
+            cur.act_id = om.act_id;
+            cur.group_id = p.group_id;
+            cur.source_time_ms = p.source_time_ms;
+            cur.release_seq = p.public_release_seq;
+            std::memcpy(cur.z_256, p.z_256, sizeof(cur.z_256));
             ContextSlotRef slots[V4_F1_SLOTS]{};
             float svecs[V4_F1_SLOTS][V4_DIM]{};
-            for (size_t k = 0; k < grp_ms.size() && k < 4u; ++k) {
-                slots[k].present = 1u; slots[k].role = OccRole::OBSERVED_REPORT;
-                slots[k].member_role = static_cast<uint8_t>(grp_ms[k].member_role);
-                slots[k].time_known = 1u;
-                std::memcpy(svecs[k], grp_ms[k].z_256, sizeof(svecs[k]));
+            slots[0].present = 1u; slots[0].role = p.role;
+            slots[0].member_role = p.member_role; slots[0].time_known = 1u;
+            std::memcpy(svecs[0], p.z_256, sizeof(svecs[0]));
+            if (has_prev_snap) {
+                slots[1].present = 1u; slots[1].role = OccRole::OBSERVED_REPORT;
+                slots[1].member_role = static_cast<uint8_t>(MemberRole::ENTITY);
+                slots[1].time_known = 1u;
+                std::memcpy(svecs[1], prev_snap.z_256, sizeof(svecs[1]));
             }
             v4_compute_f1_base(svecs, slots, geom_.proj32_mat,
                                geom_.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
-                               mod_ctrl_->snapshot(), 1000.0f, true, ss.base_f1);
-            ss.has_f1 = 1u;
-            sample_store_->add_sample(ss);
+                               mod_ctrl_->snapshot(), 1000.0f, true, cur.base_f1);
+            if (last_track_obs_.size() >= 1024u && last_track_obs_.find(p.track_hint) == last_track_obs_.end()) {
+                last_track_obs_.erase(last_track_obs_.begin());
+            }
+            last_track_obs_[p.track_hint] = cur;
         }
 
         // Enqueue async RDV visit & A1/A3 with smooth ctx_sig
@@ -658,10 +900,95 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         std::memcpy(ts.z_256, bo.primary_z_fp32, sizeof(ts.z_256));
         traj_hist_->append_step(fd.traj_id, ts);
 
-        // Unified prospective cohort: seal directly from live native AsOfContext!
-        if (bi == 0) {
-            seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], fb.desc.pred_law,
-                                        bo.primary_z_fp32, bo.mode_dispersion, fb.ctx_sigs[bi], lifetime_ms);
+        // AUD-V4-021: Consolidate A3 bridges when a primed slot actually contributed
+        if (cfg_.enable_a3 && bo.primed_used_mask != 0u) {
+            for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+                if (((bo.primed_used_mask >> s) & 1u) == 0u) continue;
+                const auto& sl = fb.items[bi].slots[s];
+                if (!sl.window_id.valid()) continue;
+                a3_store_->nominate(fb.ctx_sigs[bi], 1u, sl.window_id, sl.act_id, sl.hint,
+                                    sl.role, fd.group_id.id.local_seq, lifetime_ms, om.max_public_release_seq);
+                a3_store_->record_reuse(fb.ctx_sigs[bi], sl.window_id,
+                                        fd.group_id.id.local_seq, lifetime_ms, om.max_public_release_seq);
+            }
+        }
+
+        // Unified prospective cohort: seal matched P0/P1/P2 commitments ONLY on fresh situated anchors
+        // (OBSERVED_REPORT or local_steps_after <= 1u, with track_hint != 0) — never on 500-step drifted heads!
+        const bool eligible_anchor = (fd.last_role == OccRole::OBSERVED_REPORT || bo.local_steps_after <= 1u);
+        if (bi == 0 && fd.track_hint != 0ULL && eligible_anchor) {
+            const auto& item = fb.items[bi];
+            float z_head[V4_DIM]{};
+            const bool have_head = (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, z_head) == ResolveStatus::EXACT);
+            if (have_head) {
+                // P0
+                float p0_z[V4_DIM]{};
+                bool have_p0 = false;
+                if (fb.desc.pred_law == PredLaw::P0) {
+                    std::memcpy(p0_z, bo.primary_z_fp32, sizeof(p0_z));
+                    have_p0 = true;
+                } else {
+                    have_p0 = v4_eval_p0(z_head, item.recent_disp, item.has_recent_disp != 0,
+                                         item.recent_dt_ms, item.horizon_ms, item.horizon_known != 0,
+                                         cfg_.tangent_control, p0_z);
+                }
+                if (have_p0) {
+                    seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], PredLaw::P0,
+                                                p0_z, 0.0f, fb.ctx_sigs[bi],
+                                                fd.track_hint, sim_clock_ms_, lifetime_ms);
+                }
+
+                // P1
+                float p1_z[V4_DIM]{};
+                bool have_p1 = false;
+                if (fb.desc.pred_law == PredLaw::P1) {
+                    std::memcpy(p1_z, bo.primary_z_fp32, sizeof(p1_z));
+                    have_p1 = true;
+                } else if (item.p1_candidates[0].valid) {
+                    const auto& c0 = item.p1_candidates[0];
+                    float zi[V4_DIM]{}, yi[V4_DIM]{};
+                    std::memcpy(zi, c0.z_inline, sizeof(zi));
+                    std::memcpy(yi, c0.y_inline, sizeof(yi));
+                    if (c0.z_act_id.valid()) (void)slab_store_->resolve_occurrence(c0.z_act_id, c0.z_hint, zi);
+                    if (c0.y_act_id.valid()) (void)slab_store_->resolve_occurrence(c0.y_act_id, c0.y_hint, yi);
+                    have_p1 = v4_eval_p1(z_head, zi, yi, c0.dt_ms, item.horizon_ms,
+                                         item.horizon_known != 0, cfg_.tangent_control, p1_z);
+                }
+                if (have_p1) {
+                    seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], PredLaw::P1,
+                                                p1_z, bo.mode_dispersion, fb.ctx_sigs[bi],
+                                                fd.track_hint, sim_clock_ms_, lifetime_ms);
+                }
+
+                // P2 (a/b) when model resident
+                if (fb.desc.pred_law == PredLaw::P2A || fb.desc.pred_law == PredLaw::P2B) {
+                    seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], fb.desc.pred_law,
+                                                bo.primary_z_fp32, bo.mode_dispersion, fb.ctx_sigs[bi],
+                                                fd.track_hint, sim_clock_ms_, lifetime_ms);
+                } else if (auto mp = model_bank_->route_for_regime(native_regime_key_)) {
+                    float slot_vecs[V4_F1_SLOTS][V4_DIM]{};
+                    for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+                        if (item.slots[s].present) {
+                            (void)slab_store_->resolve_occurrence(item.slots[s].act_id, item.slots[s].hint, slot_vecs[s]);
+                        }
+                    }
+                    float f1_base[V4_F1_BASE_DIM]{};
+                    v4_compute_f1_base(slot_vecs, item.slots, geom_.proj32_mat,
+                                       geom_.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
+                                       fb.desc.mod, item.horizon_ms, item.horizon_known != 0, f1_base);
+                    float p2_z[V4_DIM]{};
+                    const PredLaw pl = (cfg_.pred_law == PredLaw::P2B) ? PredLaw::P2B : PredLaw::P2A;
+                    const bool ok_p2 = (pl == PredLaw::P2B)
+                        ? v4_eval_p2b(z_head, f1_base, item.h_vec, item.h_mask, item.h_dim,
+                                      mp->weights, cfg_.tangent_control, p2_z)
+                        : v4_eval_p2a(z_head, f1_base, mp->weights, cfg_.tangent_control, p2_z);
+                    if (ok_p2) {
+                        seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], pl,
+                                                    p2_z, bo.mode_dispersion, fb.ctx_sigs[bi],
+                                                    fd.track_hint, sim_clock_ms_, lifetime_ms);
+                    }
+                }
+            }
         }
 
         // Optional external Microscope sample (zero cost when disabled!)
@@ -696,22 +1023,28 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                 frontiers_[fi].last_role = OccRole::IMAGINED;
                 frontiers_[fi].wake_count += 1u;
             }
-            if (bo.emitted_alt && frontiers_.size() < cfg_.max_frontiers) {
-                OccurrenceMeta aom = om;
-                aom.act_id = bo.alt_act_id.valid() ? bo.alt_act_id : om.act_id;
-                aom.branch_local_steps = 0u;
-                PhysHint ah{};
-                if (slab_store_->append_occurrence(fb.out_slab_id, aom, bo.alt_z_fp32, ah, err)) {
+            if (bo.emitted_alt) {
+                uint32_t active_np = 0;
+                for (const auto& ff : frontiers_) if (ff.status != FrontierStatus::PARKED) ++active_np;
+                if (active_np < cfg_.max_frontiers) {
+                    // N01: allocate child.traj_id FIRST and set aom.traj_id BEFORE append_occurrence!
                     FrontierDesc child{};
                     slab_store_->id_alloc().alloc_typed(child.traj_id);
-                    child.head_act_id = aom.act_id; child.head_hint = ah;
-                    child.prev_act_id = fd.head_act_id; child.group_id = fd.group_id;
-                    child.branch_local_steps = 0u; child.due_lifetime_ms = bo.next_due_ms;
-                    child.status = FrontierStatus::DELAYED; child.last_role = OccRole::IMAGINED;
-                    traj_hist_->register_branch(child.traj_id, fd.traj_id, aom.act_id, ah, lifetime_ms);
-                    frontiers_.push_back(child);
-                    std::lock_guard<std::mutex> slk(stats_mu_);
-                    metrics_.alt_emitted += 1ULL;
+                    OccurrenceMeta aom = om;
+                    aom.act_id = bo.alt_act_id.valid() ? bo.alt_act_id : om.act_id;
+                    aom.traj_id = child.traj_id;
+                    aom.branch_local_steps = 0u;
+                    PhysHint ah{};
+                    if (slab_store_->append_occurrence(fb.out_slab_id, aom, bo.alt_z_fp32, ah, err)) {
+                        child.head_act_id = aom.act_id; child.head_hint = ah;
+                        child.prev_act_id = fd.head_act_id; child.group_id = fd.group_id;
+                        child.branch_local_steps = 0u; child.due_lifetime_ms = bo.next_due_ms;
+                        child.status = FrontierStatus::DELAYED; child.last_role = OccRole::IMAGINED;
+                        traj_hist_->register_branch(child.traj_id, fd.traj_id, aom.act_id, ah, lifetime_ms);
+                        frontiers_.push_back(child);
+                        std::lock_guard<std::mutex> slk(stats_mu_);
+                        metrics_.alt_emitted += 1ULL;
+                    }
                 }
             }
         }
@@ -721,10 +1054,27 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
             a2k.ordered_fp = fb.ctx_sigs[bi];
             assoc_store_->pulse_a2(a2k, bo.primary_z_fp32, lifetime_ms, om.max_public_release_seq);
         }
+        // AUD-V4-024R: coalesce consecutive IMAGINED RDV visits on the same trajectory when dot > rdv_imagined_dedup_cos
         if (rdv_index_->enabled()) {
-            rdv_index_->try_enqueue_visit(
-                {WindowId{1ULL, om.act_id.id.local_seq}, om.act_id, new_hint, OccRole::IMAGINED, lifetime_ms, om.max_public_release_seq, fd.traj_id, fd.group_id},
-                bo.primary_z_fp32);
+            const uint64_t tkey = hash_logical_id(fd.traj_id.id);
+            bool skip_dup = false;
+            auto it_lz = last_rdv_z_by_traj_.find(tkey);
+            if (it_lz != last_rdv_z_by_traj_.end()) {
+                if (v4_vec_dot(bo.primary_z_fp32, it_lz->second.data(), V4_DIM) > cfg_.rdv_imagined_dedup_cos) {
+                    skip_dup = true;
+                }
+            }
+            if (!skip_dup) {
+                std::array<float, V4_DIM> zarr{};
+                std::memcpy(zarr.data(), bo.primary_z_fp32, sizeof(float) * V4_DIM);
+                if (last_rdv_z_by_traj_.size() >= 1024u && it_lz == last_rdv_z_by_traj_.end()) {
+                    last_rdv_z_by_traj_.erase(last_rdv_z_by_traj_.begin());
+                }
+                last_rdv_z_by_traj_[tkey] = zarr;
+                rdv_index_->try_enqueue_visit(
+                    {WindowId{1ULL, om.act_id.id.local_seq}, om.act_id, new_hint, OccRole::IMAGINED, lifetime_ms, om.max_public_release_seq, fd.traj_id, fd.group_id},
+                    bo.primary_z_fp32);
+            }
         }
         ++batch_imag;
     }
@@ -734,13 +1084,28 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         metrics_.imagined_emitted += batch_imag;
     }
 
+    // AUD-V4-030: Update windowed EMAs for CognitiveDrives
+    float batch_disp = 0.0f, batch_hab = 0.0f, batch_recall = 0.0f;
+    for (size_t bi = 0; bi < fb.outs.size(); ++bi) {
+        batch_disp += fb.outs[bi].mode_dispersion;
+        batch_hab += fb.items[bi].a2_rep_hab;
+        if (fb.outs[bi].primed_used_mask != 0u) batch_recall += 1.0f;
+    }
+    const float inv_b = 1.0f / static_cast<float>(std::max<size_t>(1u, fb.outs.size()));
+    disp_ema_ = 0.85f * disp_ema_ + 0.15f * (batch_disp * inv_b);
+    recall_hit_ema_ = 0.85f * recall_hit_ema_ + 0.15f * (batch_recall * inv_b);
+    overload_ema_ = 0.85f * overload_ema_ + 0.15f * v4_clamp(batch_hab * inv_b, 0.0f, 1.0f);
+
     CognitiveDrives drives;
     const float denom = static_cast<float>(std::max<uint32_t>(1u, batch_imag + batch_park));
     drives.activity_rate = static_cast<float>(batch_imag) / denom;
-    drives.mode_dispersion = static_cast<float>(disp_count_ > 0 ? disp_sum_ / disp_count_ : 0.0);
-    drives.residual_err = cos_err_count_ > 0 ? static_cast<float>(cos_err_sum_ / cos_err_count_) : 0.0f;
-    drives.recall_gain = metrics_.a1_entries > 0 ? 0.25f : 0.0f;
+    drives.mode_dispersion = disp_ema_;
+    drives.residual_err = pred_err_ema_;
+    drives.recall_gain = recall_hit_ema_;
+    drives.inquiry_rate = inquiry_rate_ema_;
+    drives.overload_rate = overload_ema_;
     mod_ctrl_->update(lifetime_ms, drives, last_rel_seq_, false);
+    last_mod_tick_ms_ = lifetime_ms;
 }
 
 bool ContinuumEngine::has_ready_work(uint64_t elapsed_ms) const {
@@ -758,6 +1123,9 @@ bool ContinuumEngine::has_ready_work(uint64_t elapsed_ms) const {
 
 bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     if (!initialized_) { if (err) *err = "continuum_engine: not initialized"; return false; }
+    const uint64_t step_delta_ms = (elapsed_ms >= last_step_elapsed_ms_) ? (elapsed_ms - last_step_elapsed_ms_) : 0ULL;
+    last_step_elapsed_ms_ = elapsed_ms;
+    sim_clock_ms_ += step_delta_ms;
     const uint64_t lifetime_ms = lifetime_offset_ms_ + elapsed_ms;
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
@@ -779,7 +1147,40 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     }
 
     law_reg_->advance_ramps(lifetime_ms);
+    // AUD-V4-030: Tick ModulationController even when idle (so TEMPORARY_OVERRIDE expires during silence)
+    if (lifetime_ms >= last_mod_tick_ms_ + 100ULL) {
+        CognitiveDrives drives;
+        drives.activity_rate = 0.0f;
+        drives.mode_dispersion = disp_ema_;
+        drives.residual_err = pred_err_ema_;
+        drives.recall_gain = recall_hit_ema_;
+        drives.inquiry_rate = inquiry_rate_ema_;
+        drives.overload_rate = overload_ema_;
+        mod_ctrl_->update(lifetime_ms, drives, last_rel_seq_, metrics_.in_silence);
+        last_mod_tick_ms_ = lifetime_ms;
+    }
     ingest_world_packets(lifetime_ms, err);
+
+    // AUD-V4-030: Publish DeficitLaneAllocator budgets from current modulation snapshot
+    {
+        const ModulationSnapshot smod = mod_ctrl_->snapshot();
+        const uint64_t rdv_drops = rdv_index_ ? rdv_index_->visits_dropped() : 0;
+        const uint64_t drop_delta = (rdv_drops >= prev_rdv_dropped_) ? (rdv_drops - prev_rdv_dropped_) : 0;
+        prev_rdv_dropped_ = rdv_drops;
+        size_t obs_q_sz = 0;
+        { std::lock_guard<std::mutex> qlk(obs_q_mu_); obs_q_sz = obs_evidence_q_.size(); }
+        lane_alloc_->set_lane_ready(static_cast<size_t>(RuntimeLane::PROPAGATION), cfg_.batch_target, 1.0f);
+        lane_alloc_->set_lane_ready(static_cast<size_t>(RuntimeLane::INDEX), 64u, drop_delta > 0 ? 1.5f : 1.0f);
+        lane_alloc_->set_lane_ready(static_cast<size_t>(RuntimeLane::EVIDENCE_LEARN),
+                                    static_cast<uint32_t>(std::max<size_t>(8u, obs_q_sz)), 1.0f);
+        lane_alloc_->set_lane_ready(static_cast<size_t>(RuntimeLane::RECALL_REVIVAL), 4u, 1.0f);
+        lane_alloc_->grant_all(smod, 128u);
+        const float gain = v4_clamp(1.0f + 0.25f * smod.m[0], 0.5f, 1.5f);
+        lane_prop_budget_.store(static_cast<uint32_t>(v4_clamp(static_cast<float>(cfg_.batch_target) * gain, 4.0f, static_cast<float>(cfg_.batch_target * 2u))), std::memory_order_relaxed);
+        lane_idx_budget_.store(static_cast<uint32_t>(v4_clamp(64.0f * gain, 16.0f, 128.0f)), std::memory_order_relaxed);
+        lane_learn_budget_.store(static_cast<uint32_t>(v4_clamp(32.0f * gain, 8.0f, 64.0f)), std::memory_order_relaxed);
+        lane_revive_budget_.store(static_cast<uint32_t>(v4_clamp(2.0f * gain, 1.0f, 4.0f)), std::memory_order_relaxed);
+    }
 
     // Poll in-flight async GPU batch if active
     if (inflight_.active) {
@@ -808,7 +1209,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 if (fd.status == FrontierStatus::READY ||
                     (fd.status == FrontierStatus::DELAYED && fd.due_lifetime_ms <= lifetime_ms)) {
                     ++cnt_rdy;
-                    if (due_idx.size() < cfg_.batch_target) due_idx.push_back(idx);
+                    if (due_idx.size() < lane_prop_budget_.load(std::memory_order_relaxed)) due_idx.push_back(idx);
                 } else {
                     ++cnt_del;
                 }
@@ -826,9 +1227,27 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
 
         if (!due_idx.empty()) {
             const ModulationSnapshot mod = mod_ctrl_->snapshot();
-            const LawProfileDesc* routed = law_reg_->sample_route(LawFamily::PREDICTION, next_batch_id_, lifetime_ms, 0.5f);
+            // AUD-V4-029: uniform hash draw u01(batch_id, family_id) for all registered law families!
+            const LawProfileDesc* routed = law_reg_->sample_route(
+                LawFamily::PREDICTION, next_batch_id_, lifetime_ms, hash_u01(next_batch_id_, 1ULL));
+            const LawProfileDesc* routed_ctx = law_reg_->sample_route(
+                LawFamily::CONTEXT, next_batch_id_, lifetime_ms, hash_u01(next_batch_id_, 2ULL));
+            const LawProfileDesc* routed_sel = law_reg_->sample_route(
+                LawFamily::SELECTION, next_batch_id_, lifetime_ms, hash_u01(next_batch_id_, 3ULL));
+            const LawProfileDesc* routed_cad = law_reg_->sample_route(
+                LawFamily::CADENCE, next_batch_id_, lifetime_ms, hash_u01(next_batch_id_, 4ULL));
+            (void)routed_cad;
             PredLaw batch_pred = routed ? static_cast<PredLaw>(routed->impl_id) : cfg_.pred_law;
-            auto model_pkg = model_bank_->route_for_regime(static_cast<uint64_t>(world_->regime()));
+            ContextLaw batch_ctx = routed_ctx ? static_cast<ContextLaw>(routed_ctx->impl_id) : cfg_.context_law;
+            SelLaw batch_sel = routed_sel ? static_cast<SelLaw>(routed_sel->impl_id) : cfg_.sel_law;
+            if (ctx_builder_) {
+                auto cbc = ctx_builder_->config();
+                cbc.law = batch_ctx;
+                cbc.t1_hab_boost = cfg_.t1_hab_boost;
+                cbc.a1_admit_threshold = cfg_.a1_admit_threshold;
+                ctx_builder_->set_config(cbc);
+            }
+            auto model_pkg = model_bank_->route_for_regime(native_regime_key_);
             if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) && !model_pkg) {
                 batch_pred = PredLaw::P1;
             }
@@ -852,7 +1271,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 mri.head_time_ms = fd.head_source_time_ms;
                 mri.head_release_seq = fd.head_release_seq;
                 mri.now_ms = lifetime_ms;
-                mri.regime_key = static_cast<uint64_t>(world_->regime());
+                mri.regime_key = native_regime_key_;
                 mri.mod = mod;
                 mri.geom = geom_;
                 mri.model_pkg = model_pkg;
@@ -861,7 +1280,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, mri.z_head) != ResolveStatus::EXACT) {
                     std::memset(mri.z_head, 0, sizeof(mri.z_head));
                 }
-                mri.ctx_sig_hash = compute_ctx_sig(mri.z_head, fd.last_role, 0);
+                mri.ctx_sig_hash = compute_ctx_sig(mri.z_head, nullptr, fd.last_role, 0, 0);
                 mri.a2_key.role = OccRole::IMAGINED;
                 mri.a2_key.space_id = geom_.key.space_id;
                 mri.a2_key.ordered_fp = mri.ctx_sig_hash;
@@ -901,11 +1320,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             inflight_.desc.batch_lifetime_ms = lifetime_ms;
             inflight_.desc.law_profile_ref = routed ? routed->profile_id : prof_p1_;
             inflight_.desc.pred_law = batch_pred;
-            inflight_.desc.sel_law = cfg_.sel_law;
+            inflight_.desc.sel_law = batch_sel;
             inflight_.desc.feature_law = cfg_.feature_law;
             inflight_.desc.tangent_control = cfg_.tangent_control ? 1u : 0u;
-            inflight_.desc.output_slab_id = output_slab_id_;
-            inflight_.desc.output_row_offset = osh.valid_len;
+            inflight_.desc.output_slab_id = V4_NO_SLOT;  // AUD-V4-020: publish compactly via host + async sync
+            inflight_.desc.output_row_offset = 0u;
             inflight_.desc.output_capacity = need_out;
             inflight_.desc.mod = mod;
             inflight_.desc.batch_max_public_release_seq = last_rel_seq_;

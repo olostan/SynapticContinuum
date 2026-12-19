@@ -58,6 +58,7 @@ struct ControlCmd {
     bool           has_ctx_law      = false;
     bool           has_idx_mode     = false;
     bool           has_a1           = false;
+    bool           complement_incumbent = false;
     PredLaw        pred_law         = PredLaw::P1;
     SelLaw         sel_law          = SelLaw::T1;
     ContextLaw     ctx_law          = ContextLaw::C2_DIVERSE;

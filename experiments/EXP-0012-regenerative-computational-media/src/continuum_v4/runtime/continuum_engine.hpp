@@ -40,6 +40,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -85,7 +86,10 @@ struct EngineConfig {
     uint32_t        max_frontiers       = 64u;
     uint32_t        batch_target        = 16u;
     uint32_t        world_step_ms       = 100u;
-    uint32_t        learn_interval_samples = 16u;
+    uint32_t        learn_interval_samples = 12u;
+    float           t1_hab_boost        = 3.5f;
+    float           rdv_imagined_dedup_cos = 0.985f;
+    float           a1_admit_threshold  = 0.10f;
 
     uint64_t        silence_start_ms    = 0;
     uint64_t        silence_end_ms      = 0;
@@ -285,6 +289,8 @@ private:
                                      const float pred_z[V4_DIM],
                                      float mode_disp,
                                      uint64_t ctx_sig,
+                                     uint64_t target_track_hint,
+                                     uint64_t anchor_sim_ms,
                                      uint64_t lifetime_ms);
     void maybe_revive_dormant(uint64_t lifetime_ms, const ObservationPacket& obs, ActId trig_act, const PhysHint& trig_hint);
     void process_evidence_and_learn_step(uint64_t now_ms);
@@ -297,7 +303,11 @@ private:
     void init_s4();
     void step_s4_organs_and_initiative(uint64_t lifetime_ms,
                                        const std::vector<ObservationPacket>& released_obs);
-    uint64_t compute_ctx_sig(const float z[V4_DIM], OccRole role, uint8_t member_role = 0) const;
+    uint64_t compute_ctx_sig(const float z[V4_DIM],
+                             const float* z_prev,
+                             OccRole role,
+                             uint8_t member_role = 0,
+                             uint8_t depicted_hint = 0) const;
 
     EngineConfig                          cfg_;
     bool                                  initialized_ = false;
@@ -357,6 +367,21 @@ private:
     std::deque<std::shared_ptr<const ModelPackage>> model_upload_q_;
 
     ProfileId                      prof_p0_, prof_p1_, prof_p2a_, prof_p2b_;
+    ProfileId                      prof_c0_, prof_c1_, prof_c2_;
+    ProfileId                      prof_t0_, prof_t1_, prof_cad0_;
+    uint64_t                       native_regime_key_   = 0;
+    float                          disp_ema_            = 0.0f;
+    float                          recall_hit_ema_      = 0.0f;
+    float                          inquiry_rate_ema_    = 0.0f;
+    float                          overload_ema_        = 0.0f;
+    uint64_t                       last_mod_tick_ms_    = 0;
+    uint64_t                       prev_rdv_dropped_    = 0;
+    uint64_t                       obs_q_drops_         = 0;
+    std::atomic<uint32_t>          lane_prop_budget_{16u};
+    std::atomic<uint32_t>          lane_idx_budget_{64u};
+    std::atomic<uint32_t>          lane_learn_budget_{32u};
+    std::atomic<uint32_t>          lane_revive_budget_{2u};
+    std::unordered_map<uint64_t, std::array<float, V4_DIM>> last_rdv_z_by_traj_;
     uint32_t                       active_write_slab_   = V4_NO_SLOT;
     uint32_t                       output_slab_id_      = V4_NO_SLOT;
     uint64_t                       next_batch_id_       = 1ULL;
@@ -368,9 +393,24 @@ private:
     size_t                         sched_cursor_        = 0;
     uint64_t                       last_s4_ms_          = 0;
     uint64_t                       last_action_ms_      = 0;
+    uint64_t                       last_step_elapsed_ms_ = 0;
+    uint64_t                       sim_clock_ms_        = 0;
+    uint32_t                       pending_fm_action_   = 0;
+    uint64_t                       ctx_sig_at_action_   = 0;
+    float                          m_at_action_[V4_M_DIM]{};
+    float                          pred_err_ema_        = 0.25f;
     float                          prev_m_for_fm_[V4_M_DIM]{};
     double                         fm_err_sum_          = 0.0;
     uint64_t                       fm_err_cnt_          = 0;
+    struct TrackObsSnap {
+        ActId    act_id;
+        GroupId  group_id;
+        uint64_t source_time_ms = 0;
+        uint64_t release_seq    = 0;
+        float    z_256[V4_DIM]{};
+        float    base_f1[V4_F1_BASE_DIM]{};
+    };
+    std::unordered_map<uint64_t, TrackObsSnap> last_track_obs_;
 
     uint64_t                       cos_err_count_       = 0;
     double                         cos_err_sum_         = 0.0;
