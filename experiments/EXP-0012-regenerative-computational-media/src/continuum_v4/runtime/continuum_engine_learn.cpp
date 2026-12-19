@@ -171,7 +171,8 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
     auto fit_one = [&](const std::vector<StoredSample>& fit_samples_in, uint64_t regime_key) {
         if (fit_samples_in.size() < 12u) return;
         std::vector<StoredSample> fit_samples = fit_samples_in;
-        RepH1 cand_h;
+        auto cand_h_ptr = std::make_unique<RepH1>();
+        RepH1& cand_h = *cand_h_ptr;
         cand_h.reset_h0();
         if (cfg_.rep_mode != HBasisMode::H0_ABSENT && fit_samples.size() >= 12u) {
             std::vector<const float*> f1_ptrs;

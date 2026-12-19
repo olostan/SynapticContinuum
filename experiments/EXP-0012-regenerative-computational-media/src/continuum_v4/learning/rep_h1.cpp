@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <memory>
 
 namespace v4 {
 
@@ -167,30 +168,30 @@ bool RepH1::fit_h1a(const std::vector<const float*>& f1_samples,
         if (i < release_seqs.size() && release_seqs[i] > max_rel) max_rel = release_seqs[i];
     }
 
-    HBasisState next;
-    next.mode = HBasisMode::H1A_VARIANCE;
-    next.basis_version = basis_version;
-    next.h_dim = hd;
-    next.max_public_release_seq = max_rel;
-    compute_mean_inv_std(f1_samples, weights_f, next.mu, next.inv_std);
+    auto next = std::make_unique<HBasisState>();
+    next->mode = HBasisMode::H1A_VARIANCE;
+    next->basis_version = basis_version;
+    next->h_dim = hd;
+    next->max_public_release_seq = max_rel;
+    compute_mean_inv_std(f1_samples, weights_f, next->mu, next->inv_std);
 
     std::vector<double> centered(n * V4_F1_BASE_DIM, 0.0);
     for (size_t i = 0; i < n; ++i) {
         double* row = centered.data() + i * V4_F1_BASE_DIM;
         for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
-            row[j] = (static_cast<double>(f1_samples[i][j]) - static_cast<double>(next.mu[j])) *
-                     static_cast<double>(next.inv_std[j]);
+            row[j] = (static_cast<double>(f1_samples[i][j]) - static_cast<double>(next->mu[j])) *
+                     static_cast<double>(next->inv_std[j]);
         }
     }
 
     const uint32_t got = extract_deflated_pcs(
-        centered, n, V4_F1_BASE_DIM, weights_d, 0u, hd, next.K, next.singular_values);
+        centered, n, V4_F1_BASE_DIM, weights_d, 0u, hd, next->K, next->singular_values);
     if (got == 0) {
         reset_h0();
         return false;
     }
-    next.signature_hash = compute_signature(next);
-    state_ = next;
+    next->signature_hash = compute_signature(*next);
+    state_ = *next;
     return true;
 }
 
@@ -214,12 +215,12 @@ bool RepH1::fit_h1b(const std::vector<const float*>& f1_samples,
 
     // Step 1: fit variance half using role-stratified H1a
     if (!fit_h1a(f1_samples, roles, release_seqs, hd, basis_version)) return false;
-    HBasisState next = state_;
-    next.mode = HBasisMode::H1B_MIXED_CONTRAST;
+    auto next = std::make_unique<HBasisState>(state_);
+    next->mode = HBasisMode::H1B_MIXED_CONTRAST;
     // Clear upper half to replace with contrastive components
     for (uint32_t k = n_var; k < V4_H_MAX_DIM; ++k) {
-        std::memset(next.K + static_cast<size_t>(k) * V4_F1_BASE_DIM, 0, sizeof(float) * V4_F1_BASE_DIM);
-        next.singular_values[k] = 0.0f;
+        std::memset(next->K + static_cast<size_t>(k) * V4_F1_BASE_DIM, 0, sizeof(float) * V4_F1_BASE_DIM);
+        next->singular_values[k] = 0.0f;
     }
 
     // Step 2: build centered/scaled contrastive difference matrix g(C1) - g(C2)
@@ -231,17 +232,17 @@ bool RepH1::fit_h1b(const std::vector<const float*>& f1_samples,
         for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
             const double d = static_cast<double>(contrast_pairs[i].g1[j]) -
                              static_cast<double>(contrast_pairs[i].g2[j]);
-            row[j] = d * static_cast<double>(next.inv_std[j]);
+            row[j] = d * static_cast<double>(next->inv_std[j]);
         }
-        if (contrast_pairs[i].public_release_seq > next.max_public_release_seq) {
-            next.max_public_release_seq = contrast_pairs[i].public_release_seq;
+        if (contrast_pairs[i].public_release_seq > next->max_public_release_seq) {
+            next->max_public_release_seq = contrast_pairs[i].public_release_seq;
         }
     }
 
-    extract_deflated_pcs(diffs, np, V4_F1_BASE_DIM, pw, n_var, n_con, next.K, next.singular_values);
-    next.h_dim = hd;
-    next.signature_hash = compute_signature(next);
-    state_ = next;
+    extract_deflated_pcs(diffs, np, V4_F1_BASE_DIM, pw, n_var, n_con, next->K, next->singular_values);
+    next->h_dim = hd;
+    next->signature_hash = compute_signature(*next);
+    state_ = *next;
     return true;
 }
 

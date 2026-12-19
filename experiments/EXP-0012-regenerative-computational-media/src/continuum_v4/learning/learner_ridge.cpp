@@ -482,9 +482,10 @@ RidgeFitMetrics LearnerRidge::fit(const std::vector<StoredSample>& samples,
                 wh[i] = static_cast<double>(s.recipe.effective_credit);
                 float base_z[V4_DIM];
                 if (cfg.fit_p2b) {
-                    ModelWeightsPacket tmp = out_model;
-                    tmp.has_h_residual = 0;
-                    v4_eval_p2b(s.anchor_z, s.base_f1, s.h_vec, 0ULL, 0u, tmp, cfg.tangent_control, base_z);
+                    const uint8_t saved_hr = out_model.has_h_residual;
+                    out_model.has_h_residual = 0;
+                    v4_eval_p2b(s.anchor_z, s.base_f1, s.h_vec, 0ULL, 0u, out_model, cfg.tangent_control, base_z);
+                    out_model.has_h_residual = saved_hr;
                 } else {
                     v4_eval_p2a(s.anchor_z, s.base_f1, out_model, cfg.tangent_control, base_z);
                 }
