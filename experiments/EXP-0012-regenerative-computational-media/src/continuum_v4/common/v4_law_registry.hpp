@@ -1,0 +1,218 @@
+#pragma once
+// SynapticContinuum V4 — Law registry for the 13 law families.
+// Supports immutable versioned descriptors, compatibility checks, zero-influence shadow,
+// gradual routing (0.1 steps), disable/drain/retire, and fallback policy.
+
+#include "v4_records.hpp"
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace v4 {
+
+inline const char* law_family_name(LawFamily f) {
+    switch (f) {
+        case LawFamily::CONTEXT:        return "Context";
+        case LawFamily::PREDICTION:     return "Prediction";
+        case LawFamily::REPRESENTATION: return "Representation";
+        case LawFamily::ASSOCIATION:    return "Association";
+        case LawFamily::DISPOSITION:    return "Disposition";
+        case LawFamily::SELECTION:      return "Selection";
+        case LawFamily::CADENCE:        return "Cadence";
+        case LawFamily::INDEX:          return "Index";
+        case LawFamily::RETENTION:      return "Retention";
+        case LawFamily::EVIDENCE:       return "Evidence";
+        case LawFamily::LEARNER:        return "Learner";
+        case LawFamily::MODULATION:     return "Modulation";
+        case LawFamily::ORGAN_ACTION:   return "OrganAction";
+        default:                        return "Unknown";
+    }
+}
+
+class LawRegistry {
+public:
+    LawRegistry() {
+        for (uint32_t i = 0; i < static_cast<uint32_t>(LawFamily::COUNT); ++i) {
+            fallback_idx_[i] = -1;
+            active_refs_[i]  = 0;
+        }
+    }
+
+    // Register an immutable versioned law descriptor. Returns false on duplicate ID or incompatibility.
+    bool register_law(const LawProfileDesc& desc, std::string* err = nullptr) {
+        if (static_cast<uint32_t>(desc.family) >= static_cast<uint32_t>(LawFamily::COUNT)) {
+            if (err) *err = "invalid law family";
+            return false;
+        }
+        if (desc.profile_id.is_zero()) {
+            if (err) *err = "zero ProfileId reserved";
+            return false;
+        }
+        if (desc.schema_version != V4_ABI_VERSION) {
+            if (err) *err = "incompatible schema_version";
+            return false;
+        }
+        if (desc.routing_prob < 0.0f || desc.routing_prob > 1.0f) {
+            if (err) *err = "routing_prob must be in [0, 1]";
+            return false;
+        }
+        for (const auto& existing : entries_) {
+            if (existing.desc.profile_id == desc.profile_id) {
+                if (err) *err = "duplicate ProfileId (immutable registry forbids aliasing)";
+                return false;
+            }
+        }
+        Entry e;
+        e.desc = desc;
+        e.active_leases = 0;
+        entries_.push_back(e);
+        return true;
+    }
+
+    // Install a candidate strictly at zero influence (shadow mode).
+    bool install_shadow(LawProfileDesc desc, std::string* err = nullptr) {
+        desc.shadow_only  = 1;
+        desc.routing_prob = 0.0f;
+        desc.draining     = 0;
+        desc.retired      = 0;
+        return register_law(desc, err);
+    }
+
+    bool set_fallback(LawFamily family, ProfileId id, std::string* err = nullptr) {
+        int idx = find_index(id);
+        if (idx < 0 || entries_[idx].desc.family != family || entries_[idx].desc.retired) {
+            if (err) *err = "fallback profile not found, wrong family, or retired";
+            return false;
+        }
+        fallback_idx_[static_cast<uint32_t>(family)] = idx;
+        return true;
+    }
+
+    // Step routing probability in 0.1 increments (clamped to [0, 1]).
+    bool step_routing(ProfileId id, int delta_tenths, std::string* err = nullptr) {
+        int idx = find_index(id);
+        if (idx < 0) {
+            if (err) *err = "profile not found";
+            return false;
+        }
+        Entry& e = entries_[idx];
+        if (e.desc.draining || e.desc.retired) {
+            if (err) *err = "cannot raise/step routing on draining or retired law";
+            return false;
+        }
+        float cur_t = std::round(e.desc.routing_prob * 10.0f);
+        float next_t = v4_clamp(cur_t + static_cast<float>(delta_tenths), 0.0f, 10.0f);
+        e.desc.routing_prob = next_t * 0.1f;
+        if (e.desc.routing_prob > 0.0f) e.desc.shadow_only = 0;
+        return true;
+    }
+
+    // Disable future eligibility and enter drain state.
+    bool begin_drain(ProfileId id) {
+        int idx = find_index(id);
+        if (idx < 0) return false;
+        Entry& e = entries_[idx];
+        e.desc.routing_prob = 0.0f;
+        e.desc.draining     = 1;
+        return true;
+    }
+
+    // Retire only after draining and zero outstanding leases.
+    bool try_retire(ProfileId id, std::string* err = nullptr) {
+        int idx = find_index(id);
+        if (idx < 0) {
+            if (err) *err = "profile not found";
+            return false;
+        }
+        Entry& e = entries_[idx];
+        if (!e.desc.draining) {
+            if (err) *err = "must drain before retiring";
+            return false;
+        }
+        if (e.active_leases > 0) {
+            if (err) *err = "cannot retire while active leases remain";
+            return false;
+        }
+        e.desc.retired = 1;
+        return true;
+    }
+
+    bool acquire_lease(ProfileId id) {
+        int idx = find_index(id);
+        if (idx < 0 || entries_[idx].desc.retired) return false;
+        ++entries_[idx].active_leases;
+        ++active_refs_[static_cast<uint32_t>(entries_[idx].desc.family)];
+        return true;
+    }
+
+    bool release_lease(ProfileId id) {
+        int idx = find_index(id);
+        if (idx < 0 || entries_[idx].active_leases == 0) return false;
+        --entries_[idx].active_leases;
+        --active_refs_[static_cast<uint32_t>(entries_[idx].desc.family)];
+        return true;
+    }
+
+    const LawProfileDesc* get(ProfileId id) const {
+        int idx = find_index(id);
+        return idx < 0 ? nullptr : &entries_[idx].desc;
+    }
+
+    const LawProfileDesc* get_fallback(LawFamily family) const {
+        uint32_t fi = static_cast<uint32_t>(family);
+        if (fi >= static_cast<uint32_t>(LawFamily::COUNT)) return nullptr;
+        int idx = fallback_idx_[fi];
+        return idx < 0 ? nullptr : &entries_[idx].desc;
+    }
+
+    bool check_backend_compatible(ProfileId id, uint32_t backend_bit) const {
+        const LawProfileDesc* d = get(id);
+        if (!d || d->retired) return false;
+        return (d->backend_mask & backend_bit) != 0u;
+    }
+
+    size_t count() const { return entries_.size(); }
+
+    // Seed default minimal baseline registry (13 families).
+    void seed_defaults(uint64_t ns_epoch = 1ULL) {
+        for (uint32_t i = 0; i < static_cast<uint32_t>(LawFamily::COUNT); ++i) {
+            LawProfileDesc d;
+            d.profile_id      = ProfileId{ns_epoch, static_cast<uint64_t>(i + 1)};
+            d.family          = static_cast<LawFamily>(i);
+            d.impl_id         = 0;
+            d.version         = 1;
+            d.schema_version  = V4_ABI_VERSION;
+            d.backend_mask    = 0x7u;
+            d.routing_prob    = 1.0f;
+            d.required_family = (i == static_cast<uint32_t>(LawFamily::DISPOSITION) ||
+                                 i == static_cast<uint32_t>(LawFamily::INDEX) ||
+                                 i == static_cast<uint32_t>(LawFamily::ORGAN_ACTION)) ? 0 : 1;
+            std::strncpy(d.name, law_family_name(d.family), sizeof(d.name) - 1);
+            if (register_law(d)) {
+                set_fallback(d.family, d.profile_id);
+            }
+        }
+    }
+
+private:
+    struct Entry {
+        LawProfileDesc desc;
+        uint32_t       active_leases = 0;
+    };
+
+    int find_index(ProfileId id) const {
+        for (size_t i = 0; i < entries_.size(); ++i) {
+            if (entries_[i].desc.profile_id == id) return static_cast<int>(i);
+        }
+        return -1;
+    }
+
+    std::vector<Entry> entries_;
+    int                fallback_idx_[static_cast<uint32_t>(LawFamily::COUNT)];
+    uint32_t           active_refs_[static_cast<uint32_t>(LawFamily::COUNT)];
+};
+
+}  // namespace v4
