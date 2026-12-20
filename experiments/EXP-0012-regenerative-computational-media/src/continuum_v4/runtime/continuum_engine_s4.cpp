@@ -221,11 +221,6 @@ void ContinuumEngine::resolve_pending_s4_outcomes(uint64_t lifetime_ms,
 
     // 1. Resolve situated PendingGcEvals whose future outcome on track_hint just arrived
     if (obs.track_hint != 0ULL && obs.member_role == static_cast<uint8_t>(MemberRole::ENTITY)) {
-        std::vector<FrontierDesc> f_snaps;
-        {
-            std::lock_guard<std::mutex> flk(frontiers_mu_);
-            f_snaps = frontiers_;
-        }
         std::lock_guard<std::mutex> elk(s4_eval_mu_);
         for (auto it = pending_gc_evals_.begin(); it != pending_gc_evals_.end();) {
             PendingGcEval& pe = *it;
@@ -240,7 +235,10 @@ void ContinuumEngine::resolve_pending_s4_outcomes(uint64_t lifetime_ms,
                 ++it;
                 continue;
             }
-            if (obs.occluded_flag != 0u || (pe.arm == DispatchArm::ACTUAL && !pe.has_query_result)) {
+            // Prospective integrity: censor if occluded, missing query result, or missing sealed pre-outcome forecast.
+            // Never generate a post-outcome prediction or substitute raw query result after target release.
+            if (obs.occluded_flag != 0u ||
+                (pe.arm == DispatchArm::ACTUAL && (!pe.has_query_result || !pe.has_aug_pred))) {
                 GcSample cs{};
                 std::memcpy(cs.features, pe.features, sizeof(cs.features));
                 cs.arm = pe.arm;
@@ -259,21 +257,6 @@ void ContinuumEngine::resolve_pending_s4_outcomes(uint64_t lifetime_ms,
 
             const float loss_base = v4_clamp(1.0f - v4_vec_dot(pe.z_shadow_noop, obs.z_256, V4_DIM), 0.0f, 2.0f);
             if (pe.arm == DispatchArm::ACTUAL) {
-                if (!pe.has_aug_pred) {
-                    bool found_fd = false;
-                    for (const auto& fd : f_snaps) {
-                        if (fd.traj_id == pe.traj_id) {
-                            eval_frontier_native_shadow(fd, lifetime_ms, pe.z_aug_pred);
-                            pe.has_aug_pred = 1u;
-                            found_fd = true;
-                            break;
-                        }
-                    }
-                    if (!found_fd) {
-                        std::memcpy(pe.z_aug_pred, pe.z_query_result, sizeof(pe.z_aug_pred));
-                        pe.has_aug_pred = 1u;
-                    }
-                }
                 const float loss_aug = v4_clamp(1.0f - v4_vec_dot(pe.z_aug_pred, obs.z_256, V4_DIM), 0.0f, 2.0f);
                 const float benefit = loss_base - loss_aug;
 

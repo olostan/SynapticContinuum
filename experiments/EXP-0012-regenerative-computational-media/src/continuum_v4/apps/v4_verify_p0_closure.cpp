@@ -1172,6 +1172,172 @@ static ExtTestResult assay_p0c_causal_inquiry_action_credit_and_silence(
     return r;
 }
 
+// ---------------------------------------------------------------------------
+// Regression guard (PR #91 comment 7880380221):
+//   Delayed async batch completion overlapping a sensory head advance must
+//   discard the obsolete result BEFORE publication (never attach a stale
+//   completion to a newer head or different trajectory, never overwrite a
+//   newer observation or WAITING_FOR_ORGAN state).
+// ---------------------------------------------------------------------------
+class DelayedPollBackend final : public IBatchBackend {
+public:
+    explicit DelayedPollBackend(std::unique_ptr<IBatchBackend> inner)
+        : inner_(std::move(inner)) {}
+
+    void hold_next_polls(int count) { hold_polls_ = count; }
+
+    const char* name() const override { return inner_->name(); }
+    bool init(const BackendInitConfig& cfg, std::string* err = nullptr) override {
+        return inner_->init(cfg, err);
+    }
+    void shutdown() override { inner_->shutdown(); }
+    bool upload_slab_meta_and_rows(uint32_t slab_id, uint64_t gen, uint32_t valid_len,
+                                   uint32_t row_offset, uint32_t row_count,
+                                   const ActId* act_ids, const uint16_t* z_fp16,
+                                   std::string* err = nullptr) override {
+        return inner_->upload_slab_meta_and_rows(slab_id, gen, valid_len, row_offset,
+                                                 row_count, act_ids, z_fp16, err);
+    }
+    bool upload_model(uint32_t model_slot_idx, const ModelWeightsPacket& weights,
+                      std::string* err = nullptr) override {
+        return inner_->upload_model(model_slot_idx, weights, err);
+    }
+    bool upload_proj32(const GeometryProfile& geom, std::string* err = nullptr) override {
+        return inner_->upload_proj32(geom, err);
+    }
+    bool execute_batch(const PreparedWorkQueueDescriptor& desc, const PreparedContextItem* items,
+                       const SlabReadLease* leases, uint32_t lease_count,
+                       BatchOutputItem* out_items, BatchProfileStats* stats,
+                       std::string* err = nullptr) override {
+        return inner_->execute_batch(desc, items, leases, lease_count, out_items, stats, err);
+    }
+    DeviceMetrics query_device_metrics() const override { return inner_->query_device_metrics(); }
+    bool download_slab_rows(uint32_t slab_id, uint32_t row_offset, uint32_t row_count,
+                            ActId* out_act_ids, uint16_t* out_z_fp16,
+                            std::string* err = nullptr) override {
+        return inner_->download_slab_rows(slab_id, row_offset, row_count, out_act_ids, out_z_fp16, err);
+    }
+    bool submit_batch_async(const PreparedWorkQueueDescriptor& desc, const PreparedContextItem* items,
+                            const SlabReadLease* leases, uint32_t lease_count,
+                            AsyncBatchHandle& out_handle, std::string* err = nullptr) override {
+        return inner_->submit_batch_async(desc, items, leases, lease_count, out_handle, err);
+    }
+    bool poll_batch_async(const AsyncBatchHandle& handle, bool& out_done,
+                          BatchOutputItem* out_items, BatchProfileStats* stats,
+                          std::string* err = nullptr) override {
+        if (hold_polls_ > 0) {
+            --hold_polls_;
+            out_done = false;
+            return true;
+        }
+        return inner_->poll_batch_async(handle, out_done, out_items, stats, err);
+    }
+
+private:
+    std::unique_ptr<IBatchBackend> inner_;
+    int hold_polls_ = 0;
+};
+
+static ExtTestResult assay_stale_inflight_publication_guard(const std::string& backend_name,
+                                                            int device_index,
+                                                            const std::string& fixture_path) {
+    ExtTestResult r{"assay_stale_inflight_publication_guard", false, ""};
+    auto raw_be = make_p0_backend(backend_name);
+    if (!raw_be) { r.detail = "backend unavailable: " + backend_name; return r; }
+    auto wrapped = std::make_unique<DelayedPollBackend>(std::move(raw_be));
+    DelayedPollBackend* dbe = wrapped.get();
+
+    ContinuumEngine eng;
+    EngineConfig cfg = p0_base_cfg(backend_name, device_index, fixture_path, 93001ULL);
+    cfg.world_step_ms = 500000;
+    cfg.pred_law = PredLaw::P0;
+    cfg.enable_organs = false;
+    cfg.enable_actions = false;
+    cfg.enable_e0 = false;
+    std::string err;
+    if (!eng.init(cfg, std::move(wrapped), &err)) { r.detail = "init failed: " + err; return r; }
+
+    float z0[V4_DIM]{}, z1[V4_DIM]{};
+    basis_vec(4, z0, 1.0f);
+    basis_vec(36, z1, 1.0f);
+
+    // 1. Ingest initial observation on track 7701 and submit an async batch while holding poll done=false
+    const uint64_t trk = 7701ULL;
+    auto p0 = eng.world().emit_custom_packet(z0, 100, 100, GroupId{{7, 1}}, trk);
+    eng.enqueue_world_packet(p0);
+    dbe->hold_next_polls(1);
+    if (!eng.step(100, &err)) { eng.shutdown(); r.detail = "step 100 failed: " + err; return r; }
+
+    TrajId tracked_traj{};
+    ActId old_head{};
+    for (const auto& fd : eng.snapshot_frontiers()) {
+        if (fd.track_hint == trk) {
+            tracked_traj = fd.traj_id;
+            old_head = fd.head_act_id;
+            break;
+        }
+    }
+    if (!tracked_traj.valid() || !old_head.valid()) {
+        eng.shutdown();
+        r.detail = "initial frontier not created for track 7701";
+        return r;
+    }
+
+    // 2. While the async batch for old_head is held pending (poll returns done=false),
+    //    ingest a newer sensory observation on the SAME trajectory advancing head -> new_head!
+    auto p1 = eng.world().emit_custom_packet(z1, 200, 200, GroupId{{7, 2}}, trk);
+    eng.enqueue_world_packet(p1);
+    if (!eng.step(200, &err)) { eng.shutdown(); r.detail = "step 200 failed: " + err; return r; }
+
+    ActId new_head{};
+    for (const auto& fd : eng.snapshot_frontiers()) {
+        if (fd.traj_id == tracked_traj) {
+            new_head = fd.head_act_id;
+            break;
+        }
+    }
+    if (!new_head.valid() || new_head == old_head) {
+        eng.shutdown();
+        r.detail = "newer sensory observation did not advance head while batch was inflight";
+        return r;
+    }
+
+    const uint64_t imag_before = eng.metrics().imagined_emitted;
+
+    // 3. Release the delayed async batch: poll now returns done=true for the OBSOLETE old_head batch.
+    //    Engine MUST discard it before publication — never overwriting new_head and never attaching
+    //    an IMAGINED occurrence with primary_parent == new_head (or advancing tracked_traj with stale work)!
+    if (!eng.step(250, &err)) { eng.shutdown(); r.detail = "step 250 failed: " + err; return r; }
+
+    const uint64_t imag_after = eng.metrics().imagined_emitted;
+    bool found_new_head_intact = false;
+    bool saw_stale_imag = false;
+    for (const auto& fd : eng.snapshot_frontiers()) {
+        if (fd.traj_id == tracked_traj && fd.head_act_id == new_head &&
+            fd.last_role == OccRole::OBSERVED_REPORT) {
+            found_new_head_intact = true;
+        }
+    }
+    for (const auto& st : eng.traj_history().walk_own(tracked_traj, 8u)) {
+        if (st.role == OccRole::IMAGINED) {
+            saw_stale_imag = true;
+            break;
+        }
+    }
+    eng.shutdown();
+
+    if (!found_new_head_intact || saw_stale_imag) {
+        r.detail = "obsolete async completion was not discarded (intact=" +
+                   std::to_string(found_new_head_intact) +
+                   " stale_imag=" + std::to_string(saw_stale_imag) +
+                   " batch_imag_delta=" + std::to_string(imag_after - imag_before) + ")";
+        return r;
+    }
+    r.passed = true;
+    r.detail = "stale_discarded=ok new_head_intact=ok no_false_parent=ok";
+    return r;
+}
+
 }  // namespace
 
 std::vector<ExtTestResult> run_p0_closure_assays(const std::string& backend_name,
@@ -1181,6 +1347,7 @@ std::vector<ExtTestResult> run_p0_closure_assays(const std::string& backend_name
     out.push_back(assay_p0a_cold_warm_summary_causal(backend_name, device_index, fixture_path));
     out.push_back(assay_p0b_organ_continuity_refusal_timeout_late_fork(backend_name, device_index, fixture_path));
     out.push_back(assay_p0c_causal_inquiry_action_credit_and_silence(backend_name, device_index, fixture_path));
+    out.push_back(assay_stale_inflight_publication_guard(backend_name, device_index, fixture_path));
     return out;
 }
 

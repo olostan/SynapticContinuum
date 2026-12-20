@@ -905,37 +905,71 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
     }
 
     uint32_t batch_imag = 0, batch_park = 0;
-    for (size_t bi = 0; bi < fb.frontier_indices.size(); ++bi) {
-        const size_t fi = fb.frontier_indices[bi];
+    for (size_t bi = 0; bi < fb.items.size(); ++bi) {
         const BatchOutputItem& bo = fb.outs[bi];
-        FrontierDesc fd;
+        // Use the batch input's submitted TrajId/head ActId as authoritative provenance —
+        // never resolve solely by vector index (ingress/S4 may erase, advance, wait, or resume concurrently).
+        const FrontierDesc& sub_fd = fb.items[bi].frontier;
+        if (!sub_fd.traj_id.valid() || !sub_fd.head_act_id.valid()) continue;
+
+        auto is_compatible_state = [](const FrontierDesc& cur, const FrontierDesc& sub) -> bool {
+            return cur.traj_id == sub.traj_id &&
+                   cur.head_act_id == sub.head_act_id &&
+                   cur.status != FrontierStatus::WAITING_FOR_ORGAN &&
+                   cur.status != FrontierStatus::PARKED &&
+                   cur.status != FrontierStatus::RETIRED;
+        };
+
+        FrontierDesc fd = sub_fd;
+        bool compatible = false;
         {
             std::lock_guard<std::mutex> flk(frontiers_mu_);
-            if (fi >= frontiers_.size()) continue;
-            fd = frontiers_[fi];
+            for (const auto& cand : frontiers_) {
+                if (cand.traj_id == sub_fd.traj_id) {
+                    if (is_compatible_state(cand, sub_fd)) {
+                        fd = sub_fd;
+                        fd.group_id = sub_fd.group_id;
+                        fd.track_hint = cand.track_hint;
+                        fd.head_source_time_ms = cand.head_source_time_ms;
+                        fd.head_release_seq = cand.head_release_seq;
+                        compatible = true;
+                    }
+                    break;
+                }
+            }
+        }
+        if (!compatible) {
+            // Obsolete async completion (head advanced, erased, parked, waiting, or resumed): discard safely.
+            continue;
         }
         {
             std::lock_guard<std::mutex> slk(stats_mu_);
             disp_sum_ += bo.mode_dispersion; disp_count_ += 1ULL;
         }
         if (!bo.emitted_primary || bo.nonfinite_rejected) {
+            bool parked_this = false;
             {
                 std::lock_guard<std::mutex> flk(frontiers_mu_);
-                if (fi < frontiers_.size() &&
-                    frontiers_[fi].status != FrontierStatus::WAITING_FOR_ORGAN) {
-                    frontiers_[fi].status = FrontierStatus::PARKED;
+                for (auto& cur : frontiers_) {
+                    if (is_compatible_state(cur, sub_fd)) {
+                        cur.status = FrontierStatus::PARKED;
+                        parked_this = true;
+                        break;
+                    }
                 }
             }
-            std::lock_guard<std::mutex> slk(stats_mu_);
-            metrics_.parked_count += 1ULL;
-            ++batch_park;
+            if (parked_this) {
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.parked_count += 1ULL;
+                ++batch_park;
+            }
             continue;
         }
 
         OccurrenceMeta om{};
         om.act_id = bo.primary_act_id.valid() ? bo.primary_act_id : ActId{slab_store_->id_alloc().ns_epoch(), 1ULL};
-        om.traj_id = fd.traj_id;
-        om.primary_parent = fd.head_act_id;
+        om.traj_id = sub_fd.traj_id;
+        om.primary_parent = sub_fd.head_act_id;
         for (uint32_t k = 1; k < V4_P1_MAX_CANDS; ++k) {
             if (bo.contributing_parents[k].valid() && om.extra_parent_count < V4_EXTRA_PARENTS_MAX) {
                 om.extra_parents[om.extra_parent_count++] = bo.contributing_parents[k];
@@ -1100,17 +1134,19 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
 
         {
             std::lock_guard<std::mutex> flk(frontiers_mu_);
-            if (fi < frontiers_.size() &&
-                frontiers_[fi].status != FrontierStatus::WAITING_FOR_ORGAN) {
-                frontiers_[fi].prev_act_id = frontiers_[fi].head_act_id;
-                frontiers_[fi].head_act_id = om.act_id;
-                frontiers_[fi].head_hint = new_hint;
-                frontiers_[fi].branch_local_steps = bo.local_steps_after;
-                frontiers_[fi].due_lifetime_ms = bo.next_due_ms;
-                frontiers_[fi].last_step_ms = lifetime_ms;
-                frontiers_[fi].status = bo.new_status;
-                frontiers_[fi].last_role = OccRole::IMAGINED;
-                frontiers_[fi].wake_count += 1u;
+            for (auto& cur : frontiers_) {
+                if (is_compatible_state(cur, sub_fd)) {
+                    cur.prev_act_id = cur.head_act_id;
+                    cur.head_act_id = om.act_id;
+                    cur.head_hint = new_hint;
+                    cur.branch_local_steps = bo.local_steps_after;
+                    cur.due_lifetime_ms = bo.next_due_ms;
+                    cur.last_step_ms = lifetime_ms;
+                    cur.status = bo.new_status;
+                    cur.last_role = OccRole::IMAGINED;
+                    cur.wake_count += 1u;
+                    break;
+                }
             }
             if (bo.emitted_alt) {
                 uint32_t active_np = 0;
