@@ -290,20 +290,16 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     }
 
     if (active_write_slab_ == V4_NO_SLOT) {
-        active_write_slab_ = slab_store_->allocate_writing_slab(0);
-        if (active_write_slab_ == V4_NO_SLOT) {
-            if (err) *err = "continuum_engine: failed to allocate initial write slab";
+        if (!ensure_write_slab(lifetime_offset_ms_, 1u, active_write_slab_, err)) {
+            if (err && err->empty()) *err = "continuum_engine: failed to allocate initial write slab";
             return false;
         }
-        slab_store_->publish_slab(active_write_slab_, 0);
     }
     if (output_slab_id_ == V4_NO_SLOT) {
-        output_slab_id_ = slab_store_->allocate_writing_slab(0);
-        if (output_slab_id_ == V4_NO_SLOT) {
-            if (err) *err = "continuum_engine: failed to allocate initial output slab";
+        if (!ensure_write_slab(lifetime_offset_ms_, 1u, output_slab_id_, err)) {
+            if (err && err->empty()) *err = "continuum_engine: failed to allocate initial output slab";
             return false;
         }
-        slab_store_->publish_slab(output_slab_id_, 0);
     }
 
     // Genuine zero developed state on fresh init: 0 occurrences, 0 frontiers, 0 RDV centers!
