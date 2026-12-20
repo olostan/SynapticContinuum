@@ -34,13 +34,14 @@ enum class DispatchArm : uint8_t {
 
 struct GcSample {
     float       features[V4_GC_FEAT_DIM];
-    float       loss_baseline       = 0.0f;
-    float       loss_augmented      = 0.0f;
-    float       loss_observed_by_dl = 0.0f;
-    float       propensity          = 1.0f;
-    DispatchArm arm                 = DispatchArm::NOOP;
-    bool        outcome_known       = true;
-    uint64_t    public_release_seq  = 0;
+    float       loss_baseline         = 0.0f;
+    float       loss_augmented        = 0.0f;
+    float       loss_observed_by_dl   = 0.0f;
+    float       propensity            = 1.0f;
+    DispatchArm arm                   = DispatchArm::NOOP;
+    bool        outcome_known         = true;
+    bool        paired_counterfactual = true;
+    uint64_t    public_release_seq    = 0;
 
     GcSample() { std::memset(features, 0, sizeof(features)); }
 };
@@ -78,7 +79,7 @@ public:
     bool is_fitted() const { return fitted_; }
 
     void serialize_state(std::vector<uint8_t>& out) const;
-    bool deserialize_state(const uint8_t* data, size_t len);
+    bool deserialize_state(const uint8_t* data, size_t len, size_t* out_bytes_read = nullptr);
 
 private:
     std::vector<GcSample> samples_;

@@ -1,7 +1,7 @@
 # SynapticContinuum V4 — S5 Run Guide & Round 2 Verification Reference
 
 - **Branch / PR**: `feat/continuum-v4-integrated` → `main` (PR #91, **not merged**)
-- **Frozen Code SHA**: `581210f` (Round 1 baseline `a81a411`; merged design SHA `42bd58f2f0b36a283616f40d91cfa3c8855559b3`)
+- **Frozen Code SHA**: Bounded final PI closure (**P0-A, P0-B, P0-C**) on `feat/continuum-v4-integrated` (prior historical SHAs: `581210f` for 25/25 suite & 90s holdouts, `098b948` for Metal restore, `53bd0d6` for 15-minute runs; Round 1 baseline `a81a411`; merged design SHA `42bd58f2f0b36a283616f40d91cfa3c8855559b3`)
 - **Checklist Closure**: See [CHECKLIST_27_TRACEABILITY.md](CHECKLIST_27_TRACEABILITY.md) (**27/27 CLOSED**)
 - **Verified Fixture**: `v4_world_eg2.bin` (`n=128`, `d=768→256`, SHA256 `b7a0ddcc105ab6ea8d4d00e0b7a95dff64cf4b96172126dd09bffa5c71c2be20`)
 
@@ -17,7 +17,7 @@
 | `backends/cpu_backend.{hpp,cpp}`, `runtime/*`, `apps/continuum_v4_run.cpp` | CPU oracle + multi-lane orchestrator | Zero developed state fresh init, 3 async worker lanes (Index/Learn/Ckpt), `std::shared_mutex` `SlabStore`, `"V4S2"` hot/warm/cold + full-pool restore (`AUD-V4-037`), `A0–A3`/`D0–D1`/`M6`, strict 14-command JSON control, external EG2 Microscope | `v4_suite --gate all` (`assay_1..6`), Wave D runs |
 | `world_organs/*`, `learning/*` | Stateful async `DevWorld`, `EvidenceMatcher`, `OrganHub`, `ModelBank` | Distinct per-timestamp `GroupId`, `DEPICTED_VS_LIVE`, `CONTEXT` regime cue, C5 8-watermark cut, variance-balanced ridge (`lam_z=lam/256`), `H1b` heap-allocated fit (`AUD-V4-035`), async `OrganHub` + `OrganFeedbackHint`, `G_c`/`G_internal`/`E0`/`F_m` | `v4_suite` (`s2_1..s4_4`, `assay_2..3`) |
 | `vivarium/v4_{lifecycle,microscope,api,sampler}.go` | Go stdlib-only on `x299`/`m5`/`lenobox` | Full V4 CLI (`init`/`launch`/`control`/`checkpoint`/`fork --launch`/`steer`/`lineage`/`watchdog`), `"V4CK"` magic check, reference mutation guard, strictly read-only `/api/v1/*` (**72** metrics + `/api/v1/microscope`, `405` on mutations) | `go test -race ./...`, live federated `curl` |
-| `apps/v4_suite.cpp`, `v4_suite_s23.cpp`, `v4_suite_s4.cpp`, `v4_verify_assays_{123,456}.cpp` | All 5 targets | 19 unit/adversarial controls + 6 closed-loop `ContinuumEngine`/`vivarium` CLI assays (`--gate all`) | **25/25 × 5 = 125/125 PASS** (`581210f`) |
+| `apps/v4_suite.cpp`, `v4_suite_s23.cpp`, `v4_suite_s4.cpp`, `v4_verify_assays_{123,456}.cpp`, `v4_verify_p0_closure.cpp` | `x299` CPU, `cuda:0`, `cuda:1`, `m5` Metal | 19 unit/adversarial controls + 6 closed-loop assays + 3 P0 causal closure assays (`--gate all` / `--gate p0`) | **28/28 × 4 = 112/112 PASS** (closure SHA); prior `25/25 × 5 = 125/125` (`581210f`) |
 
 ---
 
@@ -99,7 +99,18 @@ Poll cached read-only `/api/v1/individuals?run_id=...` / `/api/v1/telemetry/late
 | `m5` `metal` (Apple M5 Pro) | **25/25 PASS** | `assay_1` `hist_diff=0.150`, `idx_pause_delta=195`, `assay_2` `p2_v=2 regimes=2 a3=1531`, `assay_5` `20000→20187` |
 | `lenobox` `cpu` (Ryzen 5 PRO 5650GE) | **25/25 PASS** | `assay_1` `hist_diff=0.150`, `idx_pause_delta=195`, `assay_2` `p2_v=2 regimes=2 a3=1793`, `assay_5` `20000→20177` |
 
-### Complete Wave D Vivarium-Managed Integrated Runs
+### Bounded Final Closure Verification (`P0-A`, `P0-B`, `P0-C` on `feat/continuum-v4-integrated`)
+- **`v4_suite --gate all` (19 unit + 6 assays + 3 P0 causal closure assays = 28/28 × 4 = 112/112 PASS)**:
+  - `x299` `cpu`: **28/28 PASS** (`assay_p0a` `demote=10 cold=39 post_rest_recalls=119`, `assay_p0b` `wait_nonblock=4`, `assay_p0c` `ben_A=0.880 ben_B=-1.314 act_g=1 wh_b=2 sil_int_q=2 g_int=2`)
+  - `x299` `cuda:0`: **28/28 PASS** (`assay_3` `3/3`, `assay_p0a` `demote=11 cold=39 post_rest_recalls=142`, `assay_p0b` `wait_nonblock=7`, `assay_p0c` `ben_A=0.882 ben_B=-1.314 act_g=1 wh_b=2 sil_int_q=2 g_int=2`)
+  - `x299` `cuda:1`: **28/28 PASS** (`assay_3` `7/7`, `assay_p0a` `demote=11 cold=39 post_rest_recalls=142`, `assay_p0b` `wait_nonblock=7`, `assay_p0c` `ben_A=0.883 ben_B=-1.314 act_g=1 wh_b=2 sil_int_q=2 g_int=2`)
+  - `m5` `metal`: **28/28 PASS** (`assay_3` `7/9`, `assay_p0a` `demote=12 cold=39 post_rest_recalls=144`, `assay_p0b` `wait_nonblock=5`, `assay_p0c` `ben_A=0.883 ben_B=-1.314 act_g=1 wh_b=2 sil_int_q=3 g_int=3`)
+- **Short 45s Integrated Runs (`--pred-law P2b --rep-law H1b --silence-after-sec 20 --silence-dur-sec 5`)**:
+  - `x299` `cuda:0` (`seed=92001`): `finite_ok=true`, `nonfinite_rejects=0`, `stale_hint_misses=0`, `leaked_rejected=0`, `silence_obs_ingested=0`, `P2=0.1693 < P0=0.1972 < P1=0.2394`, `committed=19,542==useful`, `organ=7/7` (`0` timeouts/refusals/pub_fail), `feedback=7`, `gc_evals=18 done/96 cens`, `native_actions=1/132 wh`, `scripted=0`, `action_evals=5/37 cens`, `fm_pred_err=0.0020`.
+  - `m5` `metal` (`seed=92002`): `finite_ok=true`, `nonfinite_rejects=0`, `stale_hint_misses=0`, `leaked_rejected=0`, `silence_obs_ingested=0`, `P2=0.1450 < P0=0.1921 < P1=0.3095`, `committed=32,022==useful`, `organ=9/9` (`0` timeouts/refusals/pub_fail), `feedback=11`, `gc_evals=28 done/36 cens`, `native_actions=1/126 wh`, `scripted=0`, `action_evals=17/44 cens`, `fm_pred_err=0.0081`.
+- **`v4_s0_probe` (closure SHA)**: `all_ok: true`, `0` mismatches across all 6 parity cases; CUDA `B=4096` `552.9k items/s` (`126` regs/thread, `16 B` local frame, `0` SASS atomics); Metal `B=4096` **`767.0k items/s`** (`0` MSL atomics).
+
+### Historical Wave D Verification Matrix (`53bd0d6` / `098b948` / `581210f`)
 Every run below finished with `finite_ok=true`, **`leaked_rejected=0`**, **`nonfinite_rejects=0`**, **`silence_obs_ingested=0`**, **`organ_timeouts=0`**, and **prospective `P2 < P0 < P1`** on matched 3-way cohorts:
 
 | Run ID (Code SHA) | Host / Backend | Dur / `lt_ms` (`sim_ms`) | `obs` / `img` / `alt` | `clean`/`cens`/`contra` | `P2` / `P0` / `P1` (`v`, `reg`) | `rdv`/`a3`/`d1` | `demote` / `org q/r` / `act` | `fm_err` / `ckpt` / `comm` |

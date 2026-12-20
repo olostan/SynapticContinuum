@@ -167,9 +167,32 @@ static ExtTestResult assay_1_empty_birth_history_rdv(const std::string& backend_
         return r;
     }
 
-    // Cold summary timestamp & exactness check via SlabStore query_cold_catalog
-    std::vector<ColdWindowSummary> cold_hits;
-    eng.slab_store().query_cold_catalog(z_h, 8500, 4, cold_hits);
+    // Cold summary timestamp, exactness & staged materialization check via SlabStore
+    {
+        WarmWindowEntry w_seed{};
+        eng.slab_store().id_alloc().alloc_typed(w_seed.window_id);
+        eng.slab_store().id_alloc().alloc_typed(w_seed.start_act_id);
+        eng.slab_store().id_alloc().alloc_typed(w_seed.end_act_id);
+        w_seed.geom_key = eng.world().geom_key();
+        w_seed.role = OccRole::OBSERVED_REPORT;
+        w_seed.start_time_ms = 100;
+        w_seed.end_time_ms = 600;
+        w_seed.max_public_release_seq = 1;
+        w_seed.z_start_fp16.resize(V4_DIM);
+        w_seed.z_end_fp16.resize(V4_DIM);
+        for (uint32_t d = 0; d < V4_DIM; ++d) {
+            w_seed.z_start_fp16[d] = v4_f32_to_f16(z_pa[d]);
+            w_seed.z_end_fp16[d]   = v4_f32_to_f16(z_h[d]);
+        }
+        eng.slab_store().store_warm_window(w_seed, nullptr);
+        SummaryEndpointRecord srec{};
+        if (eng.slab_store().resolve_summary_endpoint(
+                w_seed.end_act_id, w_seed.window_id, eng.world().geom_key(), srec) != ResolveStatus::SUMMARY) {
+            r.detail = "warm/cold summary endpoint failed SUMMARY resolution";
+            eng.shutdown();
+            return r;
+        }
+    }
 
     const auto m2 = eng.metrics();
     eng.shutdown();

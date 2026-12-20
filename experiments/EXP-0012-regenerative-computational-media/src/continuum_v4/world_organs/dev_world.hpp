@@ -107,6 +107,7 @@ struct ObservationPacket {
     uint8_t     depicted_hint       = 0;  // 0=unknown, 1=live, 2=depicted
     uint8_t     occluded_flag       = 0;  // 1=affirmative occlusion/missing
     uint8_t     is_correction       = 0;  // 1=delayed contradictory/revision observation
+    uint8_t     shared_provenance   = 0;  // 1=organ/hint-influenced provenance (not independent external truth)
     float       reported_confidence = 1.0f;
 
     float       z_256[V4_DIM];

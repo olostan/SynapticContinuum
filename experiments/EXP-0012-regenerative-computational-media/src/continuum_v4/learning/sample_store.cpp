@@ -132,7 +132,10 @@ bool SampleStore::rematerialize_as_of(size_t sample_idx,
     }
     push_slab(anchor_hint);
     for (uint32_t i = 0; i < V4_F1_SLOTS; ++i) {
-        if (s.recipe.slots[i].present) push_slab(s.recipe.slots[i].hint);
+        const auto& sl = s.recipe.slots[i];
+        if (!sl.present) continue;
+        if (sl.is_summary != 0u || (sl.hint.flags & PHYS_HINT_COLD_SUMM) != 0u) continue;
+        push_slab(sl.hint);
     }
 
     std::vector<SlabReadLease> leases;
@@ -158,16 +161,20 @@ bool SampleStore::rematerialize_as_of(size_t sample_idx,
             std::memset(out_slot_vecs[i], 0, sizeof(float) * V4_DIM);
             if (!s.recipe.slots[i].present) continue;
             if (s.recipe.slots[i].is_summary ||
+                (s.recipe.slots[i].hint.flags & PHYS_HINT_COLD_SUMM) != 0u ||
                 s.recipe.slots[i].discovery_route == DiscoveryRoute::COLD_SUMMARY) {
-                ColdWindowSummary cs;
-                if (slabs.get_cold_summary(s.recipe.slots[i].window_id, cs) && cs.endpoints_exact) {
-                    for (uint32_t d = 0; d < V4_DIM; ++d) {
-                        out_slot_vecs[i][d] = v4_f16_to_f32(cs.z_end_fp16[d]);
-                    }
+                SummaryEndpointRecord rec;
+                ResolveStatus sst = slabs.resolve_summary_endpoint(
+                    s.recipe.slots[i].act_id, s.recipe.slots[i].window_id, s.recipe.geom_key, rec);
+                if (sst == ResolveStatus::SUMMARY) {
+                    std::memcpy(out_slot_vecs[i], rec.z_fp32, sizeof(float) * V4_DIM);
+                    if (final_status == ResolveStatus::EXACT) final_status = ResolveStatus::SUMMARY;
                     continue;
                 }
                 ok = false;
-                final_status = ResolveStatus::EXPIRED_NOT_RETAINED;
+                final_status = (sst == ResolveStatus::INCOMPATIBLE)
+                                   ? ResolveStatus::INCOMPATIBLE
+                                   : ResolveStatus::EXPIRED_NOT_RETAINED;
                 break;
             }
             ResolveStatus st = slabs.resolve_occurrence(

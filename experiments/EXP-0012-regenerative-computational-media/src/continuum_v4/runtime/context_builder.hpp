@@ -92,6 +92,7 @@ struct ContextBuilderConfig {
     float      a3_score_boost      = 0.12f;
     float      t1_hab_boost        = 3.5f;
     float      a1_admit_threshold  = 0.10f;
+    bool       enable_cold_recall  = true;
 };
 
 struct ContextBuildInput {
@@ -122,10 +123,13 @@ struct ContextBuildOutput {
     PreparedContextItem item;
     ContextWatermarks   watermarks;
     ContextRecipe       recipe;
+    float               f1_base[V4_F1_BASE_DIM]{};
     uint32_t            pre_shortlist_count = 0;
     uint32_t            a1_merged_count     = 0;
     uint32_t            a3_merged_count     = 0;
     uint32_t            cold_recalls        = 0;
+    uint32_t            warm_recalls        = 0;
+    bool                has_f1_base         = false;
     bool                a1_in_final_slots   = false;
     bool                a3_in_final_slots   = false;
 };
@@ -140,6 +144,7 @@ struct MultiRouteInput {
     uint64_t                                   regime_key        = 0;
     uint64_t                                   organ_wm          = 0;
     uint32_t                                   d1_action_code    = 0;
+    uint32_t                                   summary_staging_slot = V4_NO_SLOT;
     float                                      horizon_ms        = 1000.0f;
     uint8_t                                    horizon_known     = 1;
     ModulationSnapshot                         mod;
@@ -171,7 +176,7 @@ public:
     ContextBuildOutput build_multi_route(const MultiRouteInput& in,
                                          const TrajectoryHistoryTable& traj_hist,
                                          const GroupHistoryIndex& grp_hist,
-                                         const SlabStore& slab_store,
+                                         SlabStore& slab_store,
                                          const AssociationStore& assoc_store,
                                          const A3BridgeStore& a3_store,
                                          const DispositionStore& disp_store) const;

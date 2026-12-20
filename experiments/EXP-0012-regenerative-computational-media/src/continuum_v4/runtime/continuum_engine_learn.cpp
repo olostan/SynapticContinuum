@@ -143,10 +143,11 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
                 metrics_.leaked_rejected += 1ULL;
             }
         }
-        // D1 masked contingency update using smooth context_sig_hash
-        if (cfg_.enable_d1 && item.ctx_sig_hash != 0ULL) {
+        // D1 passive observation stats for expression context (action_code == 0);
+        // candidate actions 1..6 and their NOOP counterfactuals are credited under pre-decision ctx_sig!
+        if (cfg_.enable_d1 && item.ctx_sig_hash != 0ULL && item.obs.action_code == 0u) {
             const float disc = (last_matched_err_ >= 0.0f && last_matched_err_ < 0.25f) ? 1.0f : 0.0f;
-            disp_store_->record(item.ctx_sig_hash, item.obs.action_code,
+            disp_store_->record(item.ctx_sig_hash, 0u,
                                 item.obs.group_id.id.local_seq,
                                 item.obs.occluded_flag ? NAN : 1.0f, disc, 1.0f, 0.0f,
                                 false, now_ms, item.obs.public_release_seq);
@@ -369,6 +370,7 @@ bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::str
     }
     serialize_frontiers(p.frontiers_state);
     gc_law_->serialize_state(p.gc_state);
+    serialize_pending_s4(p.gc_state);
     e0_law_->serialize_state(p.e0_state);
     fm_pred_->serialize_state(p.fm_state);
 
@@ -485,7 +487,17 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
             deserialize_frontiers(rr.payload.frontiers_state.data(), rr.payload.frontiers_state.size());
         }
         if (!rr.payload.gc_state.empty()) {
-            gc_law_->deserialize_state(rr.payload.gc_state.data(), rr.payload.gc_state.size());
+            size_t gc_consumed = 0;
+            if (gc_law_->deserialize_state(rr.payload.gc_state.data(),
+                                           rr.payload.gc_state.size(),
+                                           &gc_consumed)) {
+                if (gc_consumed < rr.payload.gc_state.size()) {
+                    deserialize_pending_s4(rr.payload.gc_state.data() + gc_consumed,
+                                           rr.payload.gc_state.size() - gc_consumed,
+                                           !cfg_.fork_from_dir.empty(),
+                                           rr.downtime_elapsed_ms);
+                }
+            }
         }
         if (!rr.payload.e0_state.empty()) {
             e0_law_->deserialize_state(rr.payload.e0_state.data(), rr.payload.e0_state.size());
@@ -556,6 +568,9 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"organ_queries_dispatched\":" << m.organ_queries_dispatched
        << ",\"organ_waits_resumed\":" << m.organ_waits_resumed
        << ",\"organ_timeouts\":" << m.organ_timeouts
+       << ",\"organ_refusals\":" << m.organ_refusals
+       << ",\"organ_late_recalls\":" << m.organ_late_recalls
+       << ",\"organ_publish_failures\":" << m.organ_publish_failures
        << ",\"organ_feedback_sent\":" << m.organ_feedback_sent
        << ",\"g_internal_triggers\":" << m.g_internal_triggers
        << ",\"e0_attempts\":" << m.e0_attempts
@@ -563,6 +578,14 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"e0_deliveries\":" << m.e0_deliveries
        << ",\"e0_replies\":" << m.e0_replies
        << ",\"action_effects_observed\":" << m.action_effects_observed
+       << ",\"native_actions_dispatched\":" << m.native_actions_dispatched
+       << ",\"native_actions_withheld\":" << m.native_actions_withheld
+       << ",\"scripted_actions_dispatched\":" << m.scripted_actions_dispatched
+       << ",\"scripted_action_effects\":" << m.scripted_action_effects
+       << ",\"gc_evals_completed\":" << m.gc_evals_completed
+       << ",\"gc_evals_censored\":" << m.gc_evals_censored
+       << ",\"action_evals_completed\":" << m.action_evals_completed
+       << ",\"action_evals_censored\":" << m.action_evals_censored
        << ",\"fm_pred_err\":" << m.fm_pred_err
        << ",\"mean_mode_dispersion\":" << m.mean_mode_dispersion
        << ",\"active_frontiers\":" << m.active_frontiers

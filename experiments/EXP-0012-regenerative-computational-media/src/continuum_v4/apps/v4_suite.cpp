@@ -52,6 +52,9 @@ std::vector<ExtTestResult> run_integrated_assays_123(const std::string& backend_
 std::vector<ExtTestResult> run_integrated_assays_456(const std::string& backend_name,
                                                      int device_index,
                                                      const std::string& fixture_path);
+std::vector<ExtTestResult> run_p0_closure_assays(const std::string& backend_name,
+                                                 int device_index,
+                                                 const std::string& fixture_path);
 }  // namespace v4_suite_ext
 
 using namespace v4;
@@ -88,7 +91,7 @@ static SuiteArgs parse_args(int argc, char** argv) {
         else if (arg == "--fixture" && i + 1 < argc) a.fixture = argv[++i];
         else if (arg == "--json" && i + 1 < argc) a.json_out = argv[++i];
         else if (arg == "--help" || arg == "-h") {
-            std::printf("Usage: v4_suite [--gate unit|s1|s23|s4|integrated|all] [--backend cpu|cuda|metal] "
+            std::printf("Usage: v4_suite [--gate unit|s1|s23|s4|p0|integrated|all] [--backend cpu|cuda|metal] "
                         "[--device N] [--fixture path] [--json out]\n");
             std::exit(0);
         }
@@ -828,6 +831,7 @@ int main(int argc, char** argv) {
     const bool want_s23  = (args.gate == "s23"  || want_unit);
     const bool want_s4   = (args.gate == "s4"   || want_unit);
     const bool want_int  = (args.gate == "integrated" || args.gate == "all");
+    const bool want_p0   = (args.gate == "p0" || want_int);
 
     std::vector<TestResult> results;
     if (want_s1) {
@@ -859,6 +863,11 @@ int main(int argc, char** argv) {
             results.push_back(TestResult{er.name, er.passed, er.detail});
         }
         for (const auto& er : v4_suite_ext::run_integrated_assays_456(args.backend, args.device, args.fixture)) {
+            results.push_back(TestResult{er.name, er.passed, er.detail});
+        }
+    }
+    if (want_p0) {
+        for (const auto& er : v4_suite_ext::run_p0_closure_assays(args.backend, args.device, args.fixture)) {
             results.push_back(TestResult{er.name, er.passed, er.detail});
         }
     }

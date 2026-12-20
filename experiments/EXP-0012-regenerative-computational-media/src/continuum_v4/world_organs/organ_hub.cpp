@@ -10,7 +10,27 @@ namespace v4 {
 namespace {
 
 constexpr uint32_t kOrganSerMagic = 0x4F523456u;  // "V4RO"
-constexpr uint32_t kOrganSerVer   = 1u;
+constexpr uint32_t kOrganSerVer   = 2u;
+
+struct OrganHubStatsV1 {
+    size_t   open_waits            = 0;
+    uint64_t dispatched            = 0;
+    uint64_t admitted_refused      = 0;
+    uint64_t resumed_exact         = 0;
+    uint64_t expired               = 0;
+    uint64_t abandoned             = 0;
+    uint64_t late_as_obs           = 0;
+    uint64_t duplicates_dropped    = 0;
+    uint64_t cross_branch_rejects  = 0;
+    uint64_t foreign_rejects       = 0;
+    uint64_t nonfinite_rejects     = 0;
+    uint64_t feedback_applied      = 0;
+    uint64_t feedback_rejected     = 0;
+    uint64_t queue_drops           = 0;
+    uint64_t expressions_delivered = 0;
+    size_t   shadow_pairs_stored   = 0;
+    bool     shadow_validated      = false;
+};
 
 template <typename T>
 inline void ser_pod(std::vector<uint8_t>& out, const T& v) {
@@ -26,11 +46,18 @@ inline bool des_pod(const uint8_t* data, size_t len, size_t& off, T& v) {
     return true;
 }
 
-inline uint64_t resp_dedup_key(const OrganResponse& resp, uint64_t seq) {
-    uint64_t h = hash_logical_id(resp.intent_id.id);
-    h = fnv1a64(&resp.wait_generation, sizeof(resp.wait_generation), h);
-    h = fnv1a64(&resp.public_release_seq, sizeof(resp.public_release_seq), h);
+inline uint64_t resp_dedup_key_parts(IntentId intent_id,
+                                     uint64_t wait_generation,
+                                     uint64_t public_release_seq,
+                                     uint64_t seq) {
+    uint64_t h = hash_logical_id(intent_id.id);
+    h = fnv1a64(&wait_generation, sizeof(wait_generation), h);
+    h = fnv1a64(&public_release_seq, sizeof(public_release_seq), h);
     return fnv1a64(&seq, sizeof(seq), h);
+}
+
+inline uint64_t resp_dedup_key(const OrganResponse& resp, uint64_t seq) {
+    return resp_dedup_key_parts(resp.intent_id, resp.wait_generation, resp.public_release_seq, seq);
 }
 
 inline bool unpack_check_finite_fp16(const uint16_t src[V4_DIM], float dst[V4_DIM]) {
@@ -41,7 +68,7 @@ inline bool unpack_check_finite_fp16(const uint16_t src[V4_DIM], float dst[V4_DI
         dst[i] = v;
         n2 += v * v;
     }
-    return v4_isfinite(n2);
+    return v4_isfinite(n2) && n2 > (V4_NORM_EPS * V4_NORM_EPS);
 }
 
 }  // namespace
@@ -119,7 +146,9 @@ void OrganHub::worker_loop() {
                 resp.wait_generation = req.env.wait_generation;
                 resp.received_ms     = req.now_ms + lat;
                 resp.organ_kind      = req.env.organ_kind;
-                resp.status          = 2u;  // REFUSED
+                resp.status          = 2u;  // REFUSED (non-content outcome)
+                auto cit = capabilities_.find(req.cap_id);
+                if (cit != capabilities_.end()) resp.geom_key = cit->second.geom_key;
                 resp.source_id_hash  = organ_source_hash_;
                 resp.response_seq    = ++response_seq_;
                 resp.confidence      = 0.0f;
@@ -387,19 +416,14 @@ size_t OrganHub::drain_expressions(size_t max_n, std::vector<ExpressionDelivery>
     return n;
 }
 
-ResolveOutcome OrganHub::resolve_response(const OrganResponse& resp,
-                                          uint64_t now_ms,
-                                          ObservationPacket* out_late_obs,
-                                          uint64_t response_dedup_seq) {
-    float vec_f32[V4_DIM];
-    if (!unpack_check_finite_fp16(resp.result_fp16, vec_f32)) {
-        std::lock_guard<std::mutex> lk(mu_);
-        ++stats_.nonfinite_rejects;
-        return ResolveOutcome::REJECTED_NONFINITE;
-    }
+ResolveOutcome OrganHub::validate_response_for_commit(const OrganResponse& resp,
+                                                      uint64_t now_ms,
+                                                      WaitEntry* out_wait,
+                                                      ObservationPacket* out_late_obs,
+                                                      uint64_t response_dedup_seq) {
     std::lock_guard<std::mutex> lk(mu_);
     const uint64_t dk = resp_dedup_key(resp, response_dedup_seq);
-    if (!record_tombstone_locked(dk)) {
+    if (tombstone_set_.count(dk) > 0) {
         ++stats_.duplicates_dropped;
         return ResolveOutcome::IGNORED_DUPLICATE;
     }
@@ -407,52 +431,174 @@ ResolveOutcome OrganHub::resolve_response(const OrganResponse& resp,
     for (auto& w : waits_) {
         if (w.intent_id == resp.intent_id) { target = &w; break; }
     }
-    if (!target) return ResolveOutcome::REJECTED_UNKNOWN_INTENT;
-
-    auto cit = capabilities_.find(target->cap_id);
-    if (cit != capabilities_.end() && cit->second.geom_key.space_id != 0 &&
-        !resp.geom_key.compatible(cit->second.geom_key)) {
-        ++stats_.foreign_rejects;
-        return ResolveOutcome::REJECTED_FOREIGN_SPACE;
+    if (!target) {
+        record_tombstone_locked(dk);
+        return ResolveOutcome::REJECTED_UNKNOWN_INTENT;
     }
     if (resp.wait_generation != target->wait_generation) {
+        record_tombstone_locked(dk);
         ++stats_.cross_branch_rejects;
         return ResolveOutcome::REJECTED_CROSS_BRANCH;
     }
+
+    // Typed non-content outcomes (REFUSED=2, TIMEOUT=1): never unpack/emit a zero-vector thought!
+    if (resp.status == 2u) {
+        record_tombstone_locked(dk);
+        if (out_wait) *out_wait = *target;
+        if (target->state == WaitState::REGISTERED) {
+            if (now_ms > target->deadline_ms) {
+                target->state = WaitState::EXPIRED;
+                target->winning_status = 1u;
+                ++stats_.expired;
+                stats_.open_waits = open_wait_count_locked();
+                return ResolveOutcome::RESOLVED_TIMEOUT;
+            }
+            target->state = WaitState::REFUSED;
+            target->winning_status = 2u;
+            ++stats_.refused_responses;
+            stats_.open_waits = open_wait_count_locked();
+            return ResolveOutcome::RESOLVED_REFUSED;
+        }
+        return ResolveOutcome::REJECTED_ALREADY_DECIDED;
+    }
+    if (resp.status == 1u) {
+        record_tombstone_locked(dk);
+        if (out_wait) *out_wait = *target;
+        if (target->state == WaitState::REGISTERED) {
+            target->state = WaitState::EXPIRED;
+            target->winning_status = 1u;
+            ++stats_.expired;
+            stats_.open_waits = open_wait_count_locked();
+            return ResolveOutcome::RESOLVED_TIMEOUT;
+        }
+        return ResolveOutcome::REJECTED_ALREADY_DECIDED;
+    }
+    if (resp.status != 0u) {
+        record_tombstone_locked(dk);
+        ++stats_.foreign_rejects;
+        return ResolveOutcome::REJECTED_FOREIGN_SPACE;
+    }
+
+    // Content-bearing OK (status == 0): validate finite non-zero vector and capability geometry.
+    float vec_f32[V4_DIM];
+    if (!unpack_check_finite_fp16(resp.result_fp16, vec_f32)) {
+        record_tombstone_locked(dk);
+        ++stats_.nonfinite_rejects;
+        return ResolveOutcome::REJECTED_NONFINITE;
+    }
+    auto cit = capabilities_.find(target->cap_id);
+    if (cit != capabilities_.end() && cit->second.geom_key.space_id != 0 &&
+        !resp.geom_key.compatible(cit->second.geom_key)) {
+        record_tombstone_locked(dk);
+        ++stats_.foreign_rejects;
+        return ResolveOutcome::REJECTED_FOREIGN_SPACE;
+    }
+    if (out_wait) *out_wait = *target;
+
+    const uint8_t shared_prov =
+        (resp.shared_provenance != 0u || resp.hint_influenced != 0u || target->hint_influenced) ? 1u : 0u;
     auto emit_late = [&]() {
         if (out_late_obs) {
             *out_late_obs = ObservationPacket{};
-            out_late_obs->public_release_seq  = resp.public_release_seq;
-            out_late_obs->source_id_hash      = organ_source_hash_;
+            out_late_obs->public_release_seq  = std::max(resp.public_release_seq, target->as_of_release_seq);
+            out_late_obs->source_id_hash      = (resp.source_id_hash != 0ULL) ? resp.source_id_hash : organ_source_hash_;
             out_late_obs->geom_key            = resp.geom_key;
-            out_late_obs->source_time_ms      = resp.received_ms;
+            out_late_obs->source_time_ms      = (resp.received_ms > 0ULL) ? resp.received_ms : now_ms;
             out_late_obs->receipt_lifetime_ms = now_ms;
             out_late_obs->time_domain         = TimeDomain::LIFETIME_MS;
             out_late_obs->role                = OccRole::RECALLED;
+            out_late_obs->member_role         = static_cast<uint8_t>(MemberRole::QUERY_RESULT);
+            out_late_obs->shared_provenance   = shared_prov;
+            out_late_obs->reported_confidence = resp.confidence;
             std::memcpy(out_late_obs->z_256, vec_f32, sizeof(vec_f32));
             std::memcpy(out_late_obs->z_fp16, resp.result_fp16, sizeof(resp.result_fp16));
         }
         ++stats_.late_as_obs;
     };
+
     if (target->state == WaitState::REGISTERED) {
         if (now_ms > target->deadline_ms) {
+            record_tombstone_locked(dk);
             target->state = WaitState::EXPIRED;
             ++stats_.expired;
             stats_.open_waits = open_wait_count_locked();
             emit_late();
             return ResolveOutcome::LATE_AS_OBSERVATION;
         }
-        target->state = WaitState::RESUMED;
-        target->winning_status = resp.status;
-        ++stats_.resumed_exact;
-        stats_.open_waits = open_wait_count_locked();
-        return ResolveOutcome::RESUMED_EXACT;
+        // Leave state == REGISTERED and tombstone unburned until commit_resumed_wait()!
+        return ResolveOutcome::VALIDATED_PENDING_COMMIT;
     }
     if (target->state == WaitState::EXPIRED || target->state == WaitState::ABANDONED) {
+        record_tombstone_locked(dk);
         emit_late();
         return ResolveOutcome::LATE_AS_OBSERVATION;
     }
+    record_tombstone_locked(dk);
     return ResolveOutcome::REJECTED_ALREADY_DECIDED;
+}
+
+bool OrganHub::commit_resumed_wait(IntentId intent_id,
+                                   uint64_t wait_generation,
+                                   uint32_t winning_status,
+                                   uint64_t response_rel_seq,
+                                   uint64_t response_dedup_seq) {
+    std::lock_guard<std::mutex> lk(mu_);
+    for (auto& w : waits_) {
+        if (w.intent_id == intent_id && w.wait_generation == wait_generation) {
+            if (w.state != WaitState::REGISTERED) return false;
+            const uint64_t dk = resp_dedup_key_parts(intent_id, wait_generation, response_rel_seq, response_dedup_seq);
+            record_tombstone_locked(dk);
+            w.state = WaitState::RESUMED;
+            w.winning_status = winning_status;
+            ++stats_.resumed_exact;
+            stats_.open_waits = open_wait_count_locked();
+            return true;
+        }
+    }
+    return false;
+}
+
+void OrganHub::record_publish_retry_failure() {
+    std::lock_guard<std::mutex> lk(mu_);
+    ++stats_.publish_failures;
+}
+
+bool OrganHub::fail_and_release_wait(IntentId intent_id,
+                                     uint64_t wait_generation,
+                                     uint64_t response_rel_seq,
+                                     uint64_t response_dedup_seq,
+                                     bool terminal_abandon) {
+    std::lock_guard<std::mutex> lk(mu_);
+    ++stats_.publish_failures;
+    if (!terminal_abandon) return true;
+    for (auto& w : waits_) {
+        if (w.intent_id == intent_id && w.wait_generation == wait_generation) {
+            const uint64_t dk = resp_dedup_key_parts(intent_id, wait_generation, response_rel_seq, response_dedup_seq);
+            record_tombstone_locked(dk);
+            if (w.state == WaitState::REGISTERED) {
+                w.state = WaitState::ABANDONED;
+                ++stats_.abandoned;
+                stats_.open_waits = open_wait_count_locked();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+ResolveOutcome OrganHub::resolve_response(const OrganResponse& resp,
+                                          uint64_t now_ms,
+                                          ObservationPacket* out_late_obs,
+                                          uint64_t response_dedup_seq) {
+    const auto out = validate_response_for_commit(resp, now_ms, nullptr, out_late_obs, response_dedup_seq);
+    if (out == ResolveOutcome::VALIDATED_PENDING_COMMIT) {
+        if (commit_resumed_wait(resp.intent_id, resp.wait_generation, resp.status,
+                                resp.public_release_seq, response_dedup_seq)) {
+            return ResolveOutcome::RESUMED_EXACT;
+        }
+        return ResolveOutcome::REJECTED_ALREADY_DECIDED;
+    }
+    return out;
 }
 
 size_t OrganHub::expire_due_waits(uint64_t now_ms) {
@@ -615,12 +761,35 @@ bool OrganHub::deserialize_state(const uint8_t* data, size_t len) {
     size_t off = 0;
     uint32_t magic = 0, ver = 0;
     if (!des_pod(data, len, off, magic) || !des_pod(data, len, off, ver)) return false;
-    if (magic != kOrganSerMagic || ver != kOrganSerVer) return false;
+    if (magic != kOrganSerMagic || (ver != 1u && ver != kOrganSerVer)) return false;
     std::lock_guard<std::mutex> lk(mu_);
     uint64_t sv = 1;
     if (!des_pod(data, len, off, sv) ||
-        !des_pod(data, len, off, response_seq_) ||
-        !des_pod(data, len, off, stats_)) return false;
+        !des_pod(data, len, off, response_seq_)) return false;
+    if (ver == 1u) {
+        OrganHubStatsV1 sv1{};
+        if (!des_pod(data, len, off, sv1)) return false;
+        stats_ = OrganHubStats{};
+        stats_.open_waits = sv1.open_waits;
+        stats_.dispatched = sv1.dispatched;
+        stats_.admitted_refused = sv1.admitted_refused;
+        stats_.resumed_exact = sv1.resumed_exact;
+        stats_.expired = sv1.expired;
+        stats_.abandoned = sv1.abandoned;
+        stats_.late_as_obs = sv1.late_as_obs;
+        stats_.duplicates_dropped = sv1.duplicates_dropped;
+        stats_.cross_branch_rejects = sv1.cross_branch_rejects;
+        stats_.foreign_rejects = sv1.foreign_rejects;
+        stats_.nonfinite_rejects = sv1.nonfinite_rejects;
+        stats_.feedback_applied = sv1.feedback_applied;
+        stats_.feedback_rejected = sv1.feedback_rejected;
+        stats_.queue_drops = sv1.queue_drops;
+        stats_.expressions_delivered = sv1.expressions_delivered;
+        stats_.shadow_pairs_stored = sv1.shadow_pairs_stored;
+        stats_.shadow_validated = sv1.shadow_validated;
+    } else {
+        if (!des_pod(data, len, off, stats_)) return false;
+    }
     state_version_.store(sv, std::memory_order_relaxed);
     uint32_t nw = 0;
     if (!des_pod(data, len, off, nw) || nw > 4096u) return false;

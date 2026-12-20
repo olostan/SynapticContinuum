@@ -10,6 +10,18 @@ namespace {
 constexpr uint32_t kGcSerMagic = 0x47433456u;  // "V4CG"
 constexpr uint32_t kE0SerMagic = 0x45303456u;  // "V40E"
 constexpr uint32_t kInitSerVer = 1u;
+constexpr uint32_t kGcSerVer   = 2u;
+
+struct GcSampleV1 {
+    float       features[V4_GC_FEAT_DIM];
+    float       loss_baseline       = 0.0f;
+    float       loss_augmented      = 0.0f;
+    float       loss_observed_by_dl = 0.0f;
+    float       propensity          = 1.0f;
+    DispatchArm arm                 = DispatchArm::NOOP;
+    bool        outcome_known       = true;
+    uint64_t    public_release_seq  = 0;
+};
 
 template <typename T>
 inline void ser_pod(std::vector<uint8_t>& out, const T& v) {
@@ -89,6 +101,7 @@ bool GcLaw::fit_ridge(float lambda) {
     std::vector<size_t> valid;
     for (size_t i = 0; i < samples_.size(); ++i) {
         if (samples_[i].outcome_known &&
+            samples_[i].paired_counterfactual &&
             v4_isfinite(samples_[i].loss_baseline) &&
             v4_isfinite(samples_[i].loss_augmented)) {
             valid.push_back(i);
@@ -129,7 +142,7 @@ float GcLaw::predict_benefit(const float features[V4_GC_FEAT_DIM]) const {
 bool GcLaw::should_inquire(const float features[V4_GC_FEAT_DIM],
                            float cost, float explore_prob, float u_rand) const {
     if (predict_benefit(features) > cost) return true;
-    const float cap_eps = v4_clamp(explore_prob, 0.0f, 0.01f);
+    const float cap_eps = v4_clamp(explore_prob, 0.0f, 1.0f);
     return (u_rand >= 0.0f && u_rand < cap_eps);
 }
 
@@ -157,7 +170,7 @@ GcDispatchStats GcLaw::compute_dispatch_value() const {
 
 void GcLaw::serialize_state(std::vector<uint8_t>& out) const {
     ser_pod(out, kGcSerMagic);
-    ser_pod(out, kInitSerVer);
+    ser_pod(out, kGcSerVer);
     ser_pod(out, w_);
     ser_pod(out, b_);
     ser_pod(out, smooth_propensity_);
@@ -168,20 +181,39 @@ void GcLaw::serialize_state(std::vector<uint8_t>& out) const {
     for (const auto& s : samples_) ser_pod(out, s);
 }
 
-bool GcLaw::deserialize_state(const uint8_t* data, size_t len) {
+bool GcLaw::deserialize_state(const uint8_t* data, size_t len, size_t* out_bytes_read) {
     size_t off = 0;
     uint32_t magic = 0, ver = 0;
     if (!des_pod(data, len, off, magic) || !des_pod(data, len, off, ver)) return false;
-    if (magic != kGcSerMagic || ver != kInitSerVer) return false;
+    if (magic != kGcSerMagic || (ver != 1u && ver != kGcSerVer)) return false;
     uint8_t fb = 0; uint32_t ns = 0;
     if (!des_pod(data, len, off, w_) || !des_pod(data, len, off, b_) ||
         !des_pod(data, len, off, smooth_propensity_) || !des_pod(data, len, off, fb) ||
         !des_pod(data, len, off, ns) || ns > 4096u) return false;
     fitted_ = (fb != 0);
     samples_.resize(ns);
-    for (uint32_t i = 0; i < ns; ++i) {
-        if (!des_pod(data, len, off, samples_[i])) return false;
+    if (ver == 1u) {
+        for (uint32_t i = 0; i < ns; ++i) {
+            GcSampleV1 v1{};
+            if (!des_pod(data, len, off, v1)) return false;
+            GcSample s{};
+            std::memcpy(s.features, v1.features, sizeof(s.features));
+            s.loss_baseline = v1.loss_baseline;
+            s.loss_augmented = v1.loss_augmented;
+            s.loss_observed_by_dl = v1.loss_observed_by_dl;
+            s.propensity = v1.propensity;
+            s.arm = v1.arm;
+            s.outcome_known = v1.outcome_known;
+            s.paired_counterfactual = (v1.arm == DispatchArm::ACTUAL);
+            s.public_release_seq = v1.public_release_seq;
+            samples_[i] = s;
+        }
+    } else {
+        for (uint32_t i = 0; i < ns; ++i) {
+            if (!des_pod(data, len, off, samples_[i])) return false;
+        }
     }
+    if (out_bytes_read) *out_bytes_read = off;
     return true;
 }
 

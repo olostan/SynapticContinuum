@@ -81,6 +81,9 @@ struct EngineConfig {
 
     uint32_t        n_slabs             = 16u;
     uint32_t        rows_per_slab       = 4096u;
+    uint64_t        max_warm_bytes      = 16ULL * 1024ULL * 1024ULL;
+    uint64_t        max_cold_bytes      = 32ULL * 1024ULL * 1024ULL;
+    bool            enable_cold_recall  = true;
     uint32_t        max_model_slots     = 8u;
     uint32_t        initial_frontiers   = 8u;
     uint32_t        max_frontiers       = 64u;
@@ -100,7 +103,10 @@ struct EngineConfig {
     uint64_t        ckpt_interval_ms    = 45000ULL;
 
     bool            enable_organs       = true;
+    bool            allow_internal_organs_in_silence = true;
     bool            enable_e0           = true;
+    bool            enable_actions      = true;
+    bool            scripted_action_control = false;
     bool            observer_enabled    = true;
     uint64_t        microscope_interval_ms = 0;
     std::string     microscope_path;
@@ -158,6 +164,9 @@ struct EngineMetrics {
     uint64_t organ_queries_dispatched = 0;
     uint64_t organ_waits_resumed      = 0;
     uint64_t organ_timeouts           = 0;
+    uint64_t organ_refusals           = 0;
+    uint64_t organ_late_recalls       = 0;
+    uint64_t organ_publish_failures   = 0;
     uint64_t organ_feedback_sent      = 0;
     uint64_t g_internal_triggers      = 0;
     uint64_t e0_attempts              = 0;
@@ -165,6 +174,14 @@ struct EngineMetrics {
     uint64_t e0_deliveries            = 0;
     uint64_t e0_replies               = 0;
     uint64_t action_effects_observed  = 0;
+    uint64_t native_actions_dispatched = 0;
+    uint64_t native_actions_withheld  = 0;
+    uint64_t scripted_actions_dispatched = 0;
+    uint64_t scripted_action_effects  = 0;
+    uint64_t gc_evals_completed       = 0;
+    uint64_t gc_evals_censored        = 0;
+    uint64_t action_evals_completed   = 0;
+    uint64_t action_evals_censored    = 0;
     float    fm_pred_err              = 0.0f;
 
     uint32_t active_frontiers         = 0;
@@ -224,6 +241,8 @@ public:
     ControlAck apply_control_json(const std::string& json, uint64_t lifetime_ms, bool* out_stop = nullptr);
     void pause_lane(RuntimeLane lane, bool paused);
     void set_observer_enabled(bool enabled) { cfg_.observer_enabled = enabled; }
+    void set_enable_cold_recall(bool enabled);
+    void enqueue_world_packet(const ObservationPacket& pkt);
     void set_law_override(PredLaw pred, SelLaw sel, ContextLaw ctx, bool enable_a1, IndexMode idx);
     void set_modulation(const float m[V4_M_DIM], uint64_t lifetime_ms);
     void set_silence_window(uint64_t start_ms, uint64_t end_ms);
@@ -248,11 +267,17 @@ public:
     LawRegistry& law_registry() { return *law_reg_; }
     ModelBank& model_bank() { return *model_bank_; }
     OrganHub& organ_hub() { return *organ_hub_; }
+    GcLaw& gc_law() { return *gc_law_; }
+    E0Law& e0_law() { return *e0_law_; }
+    FmSelfModPredictor& fm_predictor() { return *fm_pred_; }
     TrajectoryHistoryTable& traj_history() { return *traj_hist_; }
     GroupHistoryIndex& group_history() { return *grp_hist_; }
     SemanticMicroscope& microscope() { return *microscope_; }
     CheckpointStore& ckpt_store() { return *ckpt_store_; }
     SampleStore& sample_store() { return *sample_store_; }
+    std::vector<FrontierDesc> snapshot_frontiers() const;
+    size_t pending_gc_eval_count() const;
+    size_t pending_action_eval_count() const;
     bool initialized() const { return initialized_; }
 
 private:
@@ -303,6 +328,15 @@ private:
     void init_s4();
     void step_s4_organs_and_initiative(uint64_t lifetime_ms,
                                        const std::vector<ObservationPacket>& released_obs);
+    void eval_frontier_native_shadow(const FrontierDesc& fd,
+                                     uint64_t lifetime_ms,
+                                     float out_pred_z[V4_DIM]);
+    void resolve_pending_s4_outcomes(uint64_t lifetime_ms,
+                                     const ObservationPacket& obs,
+                                     ActId obs_act_id);
+    void expire_or_censor_pending_s4(uint64_t lifetime_ms, bool force_censor_all);
+    void serialize_pending_s4(std::vector<uint8_t>& io_gc_blob) const;
+    void deserialize_pending_s4(const uint8_t* data, size_t len, bool is_fork, uint64_t downtime_elapsed_ms = 0);
     uint64_t compute_ctx_sig(const float z[V4_DIM],
                              const float* z_prev,
                              OccRole role,
@@ -402,13 +436,71 @@ private:
     float                          prev_m_for_fm_[V4_M_DIM]{};
     double                         fm_err_sum_          = 0.0;
     uint64_t                       fm_err_cnt_          = 0;
+    struct PendingOrganResp {
+        OrganResponse resp;
+        uint8_t       retry_count = 0;
+    };
+    struct PendingGcEval {
+        uint64_t    eval_id            = 0;
+        IntentId    intent_id;
+        uint64_t    wait_generation    = 0;
+        TrajId      traj_id;
+        ActId       pre_head_act_id;
+        ActId       query_result_act_id;
+        uint64_t    track_hint         = 0;
+        uint64_t    ctx_sig            = 0;
+        uint64_t    as_of_release_seq  = 0;
+        uint64_t    created_ms         = 0;
+        uint64_t    deadline_ms        = 0;
+        DispatchArm arm                = DispatchArm::NOOP;
+        uint8_t     organ_kind         = 1;
+        uint8_t     has_query_result   = 0;
+        uint8_t     has_aug_pred       = 0;
+        uint8_t     was_refused_or_to  = 0;
+        float       propensity         = 0.5f;
+        float       features[V4_GC_FEAT_DIM]{};
+        float       z_pre_head[V4_DIM]{};
+        float       z_shadow_noop[V4_DIM]{};
+        float       z_query_result[V4_DIM]{};
+        float       z_aug_pred[V4_DIM]{};
+    };
+    struct PendingActionEval {
+        uint64_t eval_id            = 0;
+        IntentId intent_id;
+        TrajId   traj_id;
+        ActId    source_act_id;
+        uint64_t track_hint         = 0;
+        uint64_t ctx_sig            = 0;
+        uint64_t as_of_release_seq  = 0;
+        uint64_t issued_lifetime_ms = 0;
+        uint64_t issued_sim_ms      = 0;
+        uint64_t deadline_ms        = 0;
+        uint32_t action_code        = 0;
+        uint32_t candidate_action   = 1;
+        uint8_t  is_scripted        = 0;
+        float    propensity         = 0.5f;
+        float    err_before         = 0.25f;
+        float    m_before[V4_M_DIM]{};
+        float    desire_dir[V4_M_DIM]{};
+        float    z_shadow_pred[V4_DIM]{};
+    };
+
+    mutable std::mutex                  s4_eval_mu_;
+    std::deque<PendingOrganResp>        pending_organ_resps_;
+    std::deque<PendingGcEval>           pending_gc_evals_;
+    std::deque<PendingActionEval>       pending_action_evals_;
+    uint64_t                            next_s4_eval_id_     = 1ULL;
+    size_t                              s4_branch_cursor_    = 0;
+
     struct TrackObsSnap {
-        ActId    act_id;
-        GroupId  group_id;
-        uint64_t source_time_ms = 0;
-        uint64_t release_seq    = 0;
-        float    z_256[V4_DIM]{};
-        float    base_f1[V4_F1_BASE_DIM]{};
+        ActId         act_id;
+        GroupId       group_id;
+        uint64_t      source_time_ms = 0;
+        uint64_t      release_seq    = 0;
+        float         z_256[V4_DIM]{};
+        float         base_f1[V4_F1_BASE_DIM]{};
+        ContextRecipe recipe{};
+        uint8_t       has_recipe     = 0;
     };
     std::unordered_map<uint64_t, TrackObsSnap> last_track_obs_;
 

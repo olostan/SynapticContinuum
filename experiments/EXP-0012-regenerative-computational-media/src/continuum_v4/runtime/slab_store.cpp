@@ -29,7 +29,10 @@ bool vec_finite_f16(const uint16_t v[V4_DIM]) {
 }  // namespace
 
 SlabStore::SlabStore(const SlabStoreConfig& cfg)
-    : cfg_(cfg), id_alloc_(cfg.initial_ns_epoch, 1ULL) {
+    : cfg_(cfg),
+      id_alloc_(cfg.initial_ns_epoch, 1ULL),
+      staging_rows_cap_(cfg.staging_rows_cap > 0 ? cfg.staging_rows_cap
+                                                 : std::max<uint32_t>(cfg.rows_per_slab, 1024u)) {
     slabs_.resize(cfg_.n_slabs);
     for (uint32_t i = 0; i < cfg_.n_slabs; ++i) {
         SlabRecord& s = slabs_[i];
@@ -41,6 +44,17 @@ SlabStore::SlabStore(const SlabStoreConfig& cfg)
         s.act_ids.assign(cfg_.rows_per_slab, ActId::zero());
         s.meta.resize(cfg_.rows_per_slab);
         s.z_fp16.assign(static_cast<size_t>(cfg_.rows_per_slab) * V4_DIM, 0u);
+    }
+    for (uint32_t k = 0; k < kNumSummaryStagingSlabs; ++k) {
+        SummaryStagingSlab& st = staging_slabs_[k];
+        st.slab_id = cfg_.n_slabs + k;
+        st.gen = 1ULL;
+        st.valid_len = 0;
+        st.active_leases = 0;
+        st.published = false;
+        st.act_ids.assign(staging_rows_cap_, ActId::zero());
+        st.z_fp16.assign(static_cast<size_t>(staging_rows_cap_) * V4_DIM, 0u);
+        st.meta.resize(staging_rows_cap_);
     }
 }
 
@@ -218,6 +232,23 @@ bool SlabStore::acquire_batch_leases(const uint32_t* slab_ids,
     std::lock_guard<std::shared_mutex> lk(mu_);
     bool all_ok = true;
     for (uint32_t sid : unique_ids) {
+        if (sid >= cfg_.n_slabs && sid < cfg_.n_slabs + kNumSummaryStagingSlabs) {
+            SummaryStagingSlab& st = staging_slabs_[sid - cfg_.n_slabs];
+            if (!st.published || st.valid_len == 0) {
+                lease_refusals_ += 1ULL;
+                all_ok = false;
+                continue;
+            }
+            st.active_leases += 1u;
+            SlabReadLease lease;
+            lease.slab_id = sid;
+            lease.epoch_gen = st.gen;
+            lease.lease_id = next_lease_id_++;
+            lease.ref_count = st.active_leases;
+            lease.flags = 1u;
+            out_leases.push_back(lease);
+            continue;
+        }
         if (sid >= cfg_.n_slabs) {
             lease_refusals_ += 1ULL;
             all_ok = false;
@@ -245,7 +276,13 @@ bool SlabStore::acquire_batch_leases(const uint32_t* slab_ids,
 void SlabStore::release_batch_leases(const std::vector<SlabReadLease>& leases) {
     std::lock_guard<std::shared_mutex> lk(mu_);
     for (const auto& l : leases) {
-        if (l.flags == 0 || l.slab_id >= cfg_.n_slabs) continue;
+        if (l.flags == 0) continue;
+        if (l.slab_id >= cfg_.n_slabs && l.slab_id < cfg_.n_slabs + kNumSummaryStagingSlabs) {
+            SummaryStagingSlab& st = staging_slabs_[l.slab_id - cfg_.n_slabs];
+            if (st.active_leases > 0) st.active_leases -= 1u;
+            continue;
+        }
+        if (l.slab_id >= cfg_.n_slabs) continue;
         SlabRecord& s = slabs_[l.slab_id];
         if (s.active_leases > 0) {
             s.active_leases -= 1u;
@@ -258,6 +295,8 @@ ResolveStatus SlabStore::resolve_occurrence(ActId expected_id,
                                             float out_z_fp32[V4_DIM],
                                             OccurrenceMeta* out_meta) const {
     if (!expected_id.valid()) return ResolveStatus::UNAVAILABLE;
+    // Summary staging hints are NEVER exact historical occurrences!
+    if ((hint.flags & PHYS_HINT_COLD_SUMM) != 0u) return ResolveStatus::UNAVAILABLE;
     std::shared_lock<std::shared_mutex> lk(mu_);
 
     if (hint.has_hint()) {
@@ -520,7 +559,8 @@ bool SlabStore::get_cold_summary(WindowId id, ColdWindowSummary& out) const {
 void SlabStore::query_cold_catalog(const float query_z[V4_DIM],
                                    uint64_t /*now_ms*/,
                                    uint32_t max_k,
-                                   std::vector<ColdWindowSummary>& out) const {
+                                   std::vector<ColdWindowSummary>& out,
+                                   const GeometryKey* expected_geom) const {
     out.clear();
     if (!query_z || max_k == 0) return;
     std::shared_lock<std::shared_mutex> lk(mu_);
@@ -531,17 +571,308 @@ void SlabStore::query_cold_catalog(const float query_z[V4_DIM],
     for (size_t i = 0; i < cold_summaries_.size(); ++i) {
         const ColdWindowSummary& cs = cold_summaries_[i];
         if (!cs.endpoints_exact) continue;
-        float dot = 0.0f;
-        for (uint32_t d = 0; d < V4_DIM; ++d) {
-            dot += query_z[d] * v4_f16_to_f32(cs.z_end_fp16[d]);
+        if (expected_geom && expected_geom->space_id != 0 &&
+            !cs.geom_key.compatible(*expected_geom)) {
+            continue;
         }
-        ranked.push_back(Scored{i, dot});
+        float dot_end = 0.0f;
+        float dot_start = 0.0f;
+        for (uint32_t d = 0; d < V4_DIM; ++d) {
+            dot_end += query_z[d] * v4_f16_to_f32(cs.z_end_fp16[d]);
+            dot_start += query_z[d] * v4_f16_to_f32(cs.z_start_fp16[d]);
+        }
+        ranked.push_back(Scored{i, std::max(dot_end, dot_start)});
     }
+    if (ranked.empty()) return;
     const size_t k = std::min<size_t>(max_k, ranked.size());
     std::partial_sort(ranked.begin(), ranked.begin() + static_cast<ptrdiff_t>(k), ranked.end(),
-                      [](const Scored& a, const Scored& b) { return a.sim > b.sim; });
+                      [](const Scored& a, const Scored& b) {
+                          if (std::fabs(a.sim - b.sim) > 1e-6f) return a.sim > b.sim;
+                          return a.idx > b.idx;
+                      });
     out.reserve(k);
     for (size_t i = 0; i < k; ++i) out.push_back(cold_summaries_[ranked[i].idx]);
+}
+
+void SlabStore::query_warm_catalog(const float query_z[V4_DIM],
+                                   uint64_t /*now_ms*/,
+                                   uint32_t max_k,
+                                   std::vector<WarmWindowEntry>& out,
+                                   const GeometryKey* expected_geom) const {
+    out.clear();
+    if (!query_z || max_k == 0) return;
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    if (warm_entries_.empty()) return;
+    struct Scored { size_t idx; float sim; };
+    std::vector<Scored> ranked;
+    ranked.reserve(warm_entries_.size());
+    for (size_t i = 0; i < warm_entries_.size(); ++i) {
+        const WarmWindowEntry& w = warm_entries_[i];
+        if (w.z_end_fp16.size() != V4_DIM || w.z_start_fp16.size() != V4_DIM) continue;
+        if (expected_geom && expected_geom->space_id != 0 &&
+            !w.geom_key.compatible(*expected_geom)) {
+            continue;
+        }
+        float dot_end = 0.0f;
+        float dot_start = 0.0f;
+        for (uint32_t d = 0; d < V4_DIM; ++d) {
+            dot_end += query_z[d] * v4_f16_to_f32(w.z_end_fp16[d]);
+            dot_start += query_z[d] * v4_f16_to_f32(w.z_start_fp16[d]);
+        }
+        ranked.push_back(Scored{i, std::max(dot_end, dot_start)});
+    }
+    if (ranked.empty()) return;
+    const size_t k = std::min<size_t>(max_k, ranked.size());
+    std::partial_sort(ranked.begin(), ranked.begin() + static_cast<ptrdiff_t>(k), ranked.end(),
+                      [](const Scored& a, const Scored& b) {
+                          if (std::fabs(a.sim - b.sim) > 1e-6f) return a.sim > b.sim;
+                          return a.idx > b.idx;
+                      });
+    out.reserve(k);
+    for (size_t i = 0; i < k; ++i) out.push_back(warm_entries_[ranked[i].idx]);
+}
+
+ResolveStatus SlabStore::resolve_summary_endpoint(ActId expected_act_id,
+                                                  WindowId expected_window_id,
+                                                  const GeometryKey& expected_geom,
+                                                  SummaryEndpointRecord& out) const {
+    out = SummaryEndpointRecord{};
+    if (!expected_act_id.valid() && !expected_window_id.valid()) {
+        out.status = ResolveStatus::UNAVAILABLE;
+        return out.status;
+    }
+    std::shared_lock<std::shared_mutex> lk(mu_);
+
+    auto pack_out = [&](WindowId wid, ActId aid, const GeometryKey& gk, OccRole role,
+                        uint64_t t_ms, uint64_t rel_seq, uint8_t from_cold, uint8_t is_start,
+                        const uint16_t* src_fp16) -> ResolveStatus {
+        if (expected_geom.space_id != 0 && gk.space_id != 0 && !gk.compatible(expected_geom)) {
+            out.status = ResolveStatus::INCOMPATIBLE;
+            return out.status;
+        }
+        if (!src_fp16 || !vec_finite_f16(src_fp16)) {
+            out.status = ResolveStatus::UNAVAILABLE;
+            return out.status;
+        }
+        out.status = ResolveStatus::SUMMARY;
+        out.window_id = wid;
+        out.logical_act_id = aid.valid() ? aid : expected_act_id;
+        out.geom_key = gk;
+        out.role = role;
+        out.endpoint_time_ms = t_ms;
+        out.max_public_release_seq = rel_seq;
+        out.from_cold = from_cold;
+        out.is_start_endpoint = is_start;
+        std::memcpy(out.z_fp16, src_fp16, V4_DIM * sizeof(uint16_t));
+        for (uint32_t d = 0; d < V4_DIM; ++d) out.z_fp32[d] = v4_f16_to_f32(src_fp16[d]);
+        return out.status;
+    };
+
+    // 1. Check warm summaries first (reverse chronological for freshest demoted window)
+    bool saw_incompatible = false;
+    for (size_t idx = warm_entries_.size(); idx > 0; --idx) {
+        const WarmWindowEntry& w = warm_entries_[idx - 1u];
+        if (w.z_end_fp16.size() != V4_DIM || w.z_start_fp16.size() != V4_DIM) continue;
+        const bool win_match = expected_window_id.valid() && (w.window_id == expected_window_id);
+        const bool end_match = expected_act_id.valid() && (w.end_act_id == expected_act_id);
+        const bool start_match = expected_act_id.valid() && (w.start_act_id == expected_act_id);
+        if (!win_match && !end_match && !start_match) continue;
+        const bool use_start = start_match && !end_match;
+        const ActId aid = use_start ? w.start_act_id : w.end_act_id;
+        const uint64_t t_ms = use_start ? w.start_time_ms : w.end_time_ms;
+        const uint16_t* fp16 = use_start ? w.z_start_fp16.data() : w.z_end_fp16.data();
+        ResolveStatus st = pack_out(w.window_id, aid, w.geom_key, w.role, t_ms,
+                                    w.max_public_release_seq, 0u, use_start ? 1u : 0u, fp16);
+        if (st == ResolveStatus::SUMMARY) return st;
+        if (st == ResolveStatus::INCOMPATIBLE) saw_incompatible = true;
+    }
+
+    // 2. Check cold summaries (exact O(1) cold_index_ when window_id provided, else scan)
+    if (expected_window_id.valid()) {
+        auto it = cold_index_.find(expected_window_id.id);
+        if (it != cold_index_.end() && it->second < cold_summaries_.size()) {
+            const ColdWindowSummary& cs = cold_summaries_[it->second];
+            if (cs.endpoints_exact) {
+                const bool start_match = expected_act_id.valid() &&
+                                         (cs.start_act_id == expected_act_id) &&
+                                         !(cs.end_act_id == expected_act_id);
+                const ActId aid = start_match ? cs.start_act_id : cs.end_act_id;
+                const uint64_t t_ms = start_match ? cs.start_time_ms : cs.end_time_ms;
+                const uint16_t* fp16 = start_match ? cs.z_start_fp16 : cs.z_end_fp16;
+                ResolveStatus st = pack_out(cs.window_id, aid, cs.geom_key, cs.role, t_ms,
+                                            cs.max_public_release_seq, 1u, start_match ? 1u : 0u, fp16);
+                if (st == ResolveStatus::SUMMARY) return st;
+                if (st == ResolveStatus::INCOMPATIBLE) saw_incompatible = true;
+            }
+        }
+    }
+    if (expected_act_id.valid()) {
+        for (size_t idx = cold_summaries_.size(); idx > 0; --idx) {
+            const ColdWindowSummary& cs = cold_summaries_[idx - 1u];
+            if (!cs.endpoints_exact) continue;
+            const bool end_match = (cs.end_act_id == expected_act_id);
+            const bool start_match = (cs.start_act_id == expected_act_id);
+            if (!end_match && !start_match) continue;
+            const bool use_start = start_match && !end_match;
+            const ActId aid = use_start ? cs.start_act_id : cs.end_act_id;
+            const uint64_t t_ms = use_start ? cs.start_time_ms : cs.end_time_ms;
+            const uint16_t* fp16 = use_start ? cs.z_start_fp16 : cs.z_end_fp16;
+            ResolveStatus st = pack_out(cs.window_id, aid, cs.geom_key, cs.role, t_ms,
+                                        cs.max_public_release_seq, 1u, use_start ? 1u : 0u, fp16);
+            if (st == ResolveStatus::SUMMARY) return st;
+            if (st == ResolveStatus::INCOMPATIBLE) saw_incompatible = true;
+        }
+    }
+
+    if (saw_incompatible) {
+        out.status = ResolveStatus::INCOMPATIBLE;
+        return out.status;
+    }
+    if (expected_act_id.valid()) {
+        for (const auto& eid : expired_ids_) {
+            if (eid == expected_act_id.id) {
+                out.status = ResolveStatus::EXPIRED_NOT_RETAINED;
+                return out.status;
+            }
+        }
+    }
+    out.status = ResolveStatus::UNAVAILABLE;
+    return out.status;
+}
+
+uint32_t SlabStore::begin_summary_staging(uint32_t staging_slot) {
+    if (staging_slot >= kNumSummaryStagingSlabs) return V4_NO_SLOT;
+    std::lock_guard<std::shared_mutex> lk(mu_);
+    SummaryStagingSlab& st = staging_slabs_[staging_slot];
+    if (st.active_leases > 0) return V4_NO_SLOT;
+    st.gen += 1ULL;
+    if (st.gen == 0ULL) st.gen = 1ULL;
+    st.valid_len = 0u;
+    st.published = true;
+    return st.slab_id;
+}
+
+bool SlabStore::stage_summary_endpoint(uint32_t staging_slot,
+                                       const SummaryEndpointRecord& rec,
+                                       PhysHint& out_hint) {
+    out_hint = PhysHint{};
+    if (staging_slot >= kNumSummaryStagingSlabs) return false;
+    if (rec.status != ResolveStatus::SUMMARY) return false;
+    if (!vec_finite_f16(rec.z_fp16)) return false;
+
+    std::lock_guard<std::shared_mutex> lk(mu_);
+    SummaryStagingSlab& st = staging_slabs_[staging_slot];
+    if (!st.published || st.active_leases > 0) return false;
+
+    ActId eff_id = rec.logical_act_id;
+    if (!eff_id.valid() && rec.window_id.valid()) {
+        eff_id = ActId(rec.window_id.id);
+    }
+
+    // Deduplicate identical (window_id, logical_act_id) within the same batch staging buffer
+    for (uint32_t r = 0; r < st.valid_len; ++r) {
+        if (st.act_ids[r] == eff_id && st.meta[r].window_id == rec.window_id &&
+            st.meta[r].from_cold == rec.from_cold) {
+            out_hint.slab_id = st.slab_id;
+            out_hint.row_idx = r;
+            out_hint.expected_gen = st.gen;
+            out_hint.flags = PHYS_HINT_VALID | PHYS_HINT_READONLY | PHYS_HINT_COLD_SUMM;
+            out_hint.reserved = 0;
+            return true;
+        }
+    }
+
+    if (st.valid_len >= staging_rows_cap_) return false;
+    const uint32_t row = st.valid_len;
+    st.act_ids[row] = eff_id;
+    std::memcpy(st.z_fp16.data() + static_cast<size_t>(row) * V4_DIM,
+                rec.z_fp16,
+                V4_DIM * sizeof(uint16_t));
+    SummaryStagingRowMeta m{};
+    m.window_id = rec.window_id;
+    m.logical_act_id = eff_id;
+    m.geom_key = rec.geom_key;
+    m.role = rec.role;
+    m.provenance = ResolveStatus::SUMMARY;
+    m.from_cold = rec.from_cold;
+    m.endpoint_time_ms = rec.endpoint_time_ms;
+    m.max_public_release_seq = rec.max_public_release_seq;
+    st.meta[row] = m;
+    st.valid_len += 1u;
+
+    out_hint.slab_id = st.slab_id;
+    out_hint.row_idx = row;
+    out_hint.expected_gen = st.gen;
+    out_hint.flags = PHYS_HINT_VALID | PHYS_HINT_READONLY | PHYS_HINT_COLD_SUMM;
+    out_hint.reserved = 0;
+    return true;
+}
+
+bool SlabStore::get_summary_staging_upload(uint32_t staging_slot,
+                                           uint32_t& out_slab_id,
+                                           uint64_t& out_gen,
+                                           uint32_t& out_valid_len,
+                                           const ActId*& out_act_ids,
+                                           const uint16_t*& out_z_fp16) const {
+    if (staging_slot >= kNumSummaryStagingSlabs) return false;
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    const SummaryStagingSlab& st = staging_slabs_[staging_slot];
+    if (!st.published) return false;
+    out_slab_id = st.slab_id;
+    out_gen = st.gen;
+    out_valid_len = st.valid_len;
+    out_act_ids = st.act_ids.data();
+    out_z_fp16 = st.z_fp16.data();
+    return true;
+}
+
+ResolveStatus SlabStore::resolve_slot_for_context(const ContextSlotRef& slot,
+                                                  const GeometryKey& expected_geom,
+                                                  float out_z_fp32[V4_DIM],
+                                                  SummaryStagingRowMeta* out_summary_meta) const {
+    if (!slot.present) return ResolveStatus::UNAVAILABLE;
+    if ((slot.hint.flags & PHYS_HINT_COLD_SUMM) != 0u || slot.is_summary != 0u) {
+        {
+            std::shared_lock<std::shared_mutex> lk(mu_);
+            if (slot.hint.has_hint() &&
+                slot.hint.slab_id >= cfg_.n_slabs &&
+                slot.hint.slab_id < cfg_.n_slabs + kNumSummaryStagingSlabs) {
+                const SummaryStagingSlab& st = staging_slabs_[slot.hint.slab_id - cfg_.n_slabs];
+                if (st.published && st.gen == slot.hint.expected_gen &&
+                    slot.hint.row_idx < st.valid_len &&
+                    (!slot.act_id.valid() || st.act_ids[slot.hint.row_idx] == slot.act_id)) {
+                    const SummaryStagingRowMeta& rm = st.meta[slot.hint.row_idx];
+                    if (expected_geom.space_id != 0 && rm.geom_key.space_id != 0 &&
+                        !rm.geom_key.compatible(expected_geom)) {
+                        return ResolveStatus::INCOMPATIBLE;
+                    }
+                    if (out_z_fp32) {
+                        const uint16_t* src = st.z_fp16.data() + static_cast<size_t>(slot.hint.row_idx) * V4_DIM;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) out_z_fp32[d] = v4_f16_to_f32(src[d]);
+                    }
+                    if (out_summary_meta) *out_summary_meta = rm;
+                    return ResolveStatus::SUMMARY;
+                }
+            }
+        }
+        SummaryEndpointRecord rec;
+        ResolveStatus rst = resolve_summary_endpoint(slot.act_id, slot.window_id, expected_geom, rec);
+        if (rst == ResolveStatus::SUMMARY) {
+            if (out_z_fp32) std::memcpy(out_z_fp32, rec.z_fp32, sizeof(rec.z_fp32));
+            if (out_summary_meta) {
+                out_summary_meta->window_id = rec.window_id;
+                out_summary_meta->logical_act_id = rec.logical_act_id;
+                out_summary_meta->geom_key = rec.geom_key;
+                out_summary_meta->role = rec.role;
+                out_summary_meta->provenance = ResolveStatus::SUMMARY;
+                out_summary_meta->from_cold = rec.from_cold;
+                out_summary_meta->endpoint_time_ms = rec.endpoint_time_ms;
+                out_summary_meta->max_public_release_seq = rec.max_public_release_seq;
+            }
+        }
+        return rst;
+    }
+    return resolve_occurrence(slot.act_id, slot.hint, out_z_fp32, nullptr);
 }
 
 void SlabStore::serialize_state(std::vector<uint8_t>& out) const {

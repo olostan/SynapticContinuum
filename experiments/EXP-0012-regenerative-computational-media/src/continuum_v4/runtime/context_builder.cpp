@@ -369,7 +369,7 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
 ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
                                                      const TrajectoryHistoryTable& traj_hist,
                                                      const GroupHistoryIndex& grp_hist,
-                                                     const SlabStore& slab_store,
+                                                     SlabStore& slab_store,
                                                      const AssociationStore& assoc_store,
                                                      const A3BridgeStore& a3_store,
                                                      const DispositionStore& disp_store) const {
@@ -398,6 +398,85 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         }
     };
 
+    auto stage_summary_rec = [&](const SummaryEndpointRecord& rec, PhysHint& out_hint) -> bool {
+        if (in.summary_staging_slot == V4_NO_SLOT) {
+            out_hint = PhysHint{};
+            return true;
+        }
+        return slab_store.stage_summary_endpoint(in.summary_staging_slot, rec, out_hint);
+    };
+
+    auto resolve_hot_or_summary = [&](ActId& io_act_id,
+                                      WindowId& io_win_id,
+                                      PhysHint& io_hint,
+                                      float out_z[V4_DIM],
+                                      uint8_t& out_is_summary,
+                                      uint64_t& io_rel_seq,
+                                      OccurrenceMeta* out_meta,
+                                      bool count_recall) -> bool {
+        if (io_act_id.valid() &&
+            slab_store.resolve_occurrence(io_act_id, io_hint, out_z, out_meta) == ResolveStatus::EXACT) {
+            if (!io_hint.has_hint()) {
+                (void)slab_store.lookup_hint(io_act_id, io_hint);
+            }
+            out_is_summary = 0u;
+            return io_hint.has_hint() || in.summary_staging_slot == V4_NO_SLOT;
+        }
+        if (io_win_id.valid() && !cfg_.enable_cold_recall) {
+            // When cold recall is disabled, only permit warm summaries, not cold tier.
+        }
+        SummaryEndpointRecord rec;
+        if (slab_store.resolve_summary_endpoint(io_act_id, io_win_id, in.geom.key, rec) == ResolveStatus::SUMMARY) {
+            if (rec.from_cold && !cfg_.enable_cold_recall) return false;
+            PhysHint sh{};
+            if (!stage_summary_rec(rec, sh)) return false;
+            io_act_id = rec.logical_act_id;
+            io_win_id = rec.window_id;
+            io_hint = sh;
+            out_is_summary = 1u;
+            std::memcpy(out_z, rec.z_fp32, sizeof(float) * V4_DIM);
+            if (rec.max_public_release_seq > io_rel_seq) io_rel_seq = rec.max_public_release_seq;
+            if (out_meta) {
+                *out_meta = OccurrenceMeta{};
+                out_meta->act_id = rec.logical_act_id;
+                out_meta->geom_key = rec.geom_key;
+                out_meta->role = rec.role;
+                out_meta->receipt_lifetime_ms = rec.endpoint_time_ms;
+                out_meta->max_public_release_seq = rec.max_public_release_seq;
+            }
+            if (count_recall) {
+                if (rec.from_cold) out.cold_recalls += 1u;
+                else out.warm_recalls += 1u;
+            }
+            return true;
+        }
+        return false;
+    };
+
+    auto stage_cached_step_fallback = [&](ActId act_id,
+                                          OccRole role,
+                                          uint64_t t_ms,
+                                          uint64_t rel_seq,
+                                          const float z_src[V4_DIM],
+                                          PhysHint& out_hint) -> bool {
+        if (!act_id.valid() || !v4_vec_all_finite(z_src, V4_DIM)) return false;
+        if (v4_vec_norm(z_src, V4_DIM) < V4_NORM_EPS) return false;
+        SummaryEndpointRecord rec{};
+        rec.status = ResolveStatus::SUMMARY;
+        rec.window_id = WindowId(act_id.id);
+        rec.logical_act_id = act_id;
+        rec.geom_key = in.geom.key;
+        rec.role = role;
+        rec.endpoint_time_ms = t_ms;
+        rec.max_public_release_seq = rel_seq;
+        rec.from_cold = 0u;
+        for (uint32_t d = 0; d < V4_DIM; ++d) {
+            rec.z_fp16[d] = v4_f32_to_f16(z_src[d]);
+            rec.z_fp32[d] = v4_f16_to_f32(rec.z_fp16[d]);
+        }
+        return stage_summary_rec(rec, out_hint);
+    };
+
     // 1. Slots 0..3 (OWN): ordered steps from TrajectoryHistoryTable::walk_own
     auto own_steps = traj_hist.walk_own(in.frontier.traj_id, 4u);
     for (size_t i = 0; i < own_steps.size() && i < 4u; ++i) {
@@ -414,7 +493,15 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         cw.same_track = (in.frontier.track_hint != 0 && st.track_hint == in.frontier.track_hint) ? 1u : 0u;
         cw.track_known = (st.track_hint != 0) ? 1u : 0u;
         cw.public_release_seq = st.public_release_seq;
-        std::memcpy(cw.z_anchor, st.z_256, sizeof(cw.z_anchor));
+        if (!resolve_hot_or_summary(cw.anchor_act_id, cw.window_id, cw.anchor_hint,
+                                    cw.z_anchor, cw.is_summary, cw.public_release_seq, nullptr, true)) {
+            std::memcpy(cw.z_anchor, st.z_256, sizeof(cw.z_anchor));
+            if (!stage_cached_step_fallback(cw.anchor_act_id, cw.role, st.source_time_ms,
+                                            cw.public_release_seq, st.z_256, cw.anchor_hint)) {
+                continue;
+            }
+            cw.is_summary = 1u;
+        }
         set_slot(static_cast<uint32_t>(i), cw, 1.0f - 0.05f * static_cast<float>(i));
     }
     if (own_steps.size() >= 2u) {
@@ -438,8 +525,15 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         cw.time_known = 1u;
         cw.rel_time_ms = static_cast<int64_t>(anc.source_time_ms) - static_cast<int64_t>(in.head_time_ms);
         cw.public_release_seq = anc.public_release_seq;
-        std::memcpy(cw.z_anchor, anc.z_256, sizeof(cw.z_anchor));
-        set_slot(4u, cw, 0.7f);
+        bool ok_anc = resolve_hot_or_summary(cw.anchor_act_id, cw.window_id, cw.anchor_hint,
+                                             cw.z_anchor, cw.is_summary, cw.public_release_seq, nullptr, true);
+        if (!ok_anc) {
+            std::memcpy(cw.z_anchor, anc.z_256, sizeof(cw.z_anchor));
+            ok_anc = stage_cached_step_fallback(cw.anchor_act_id, cw.role, anc.source_time_ms,
+                                                cw.public_release_seq, anc.z_256, cw.anchor_hint);
+            if (ok_anc) cw.is_summary = 1u;
+        }
+        if (ok_anc) set_slot(4u, cw, 0.7f);
     }
 
     // 3. Slots 5..6 (A1_PRIMED / A3_BRIDGE): discovered pre-shortlist!
@@ -491,8 +585,13 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
             }
             if (dup) continue;
             CandidateWindow cw{};
+            cw.window_id = pc.key.window_id;
+            cw.anchor_act_id = pc.anchor_act_id;
+            cw.anchor_hint = pc.hint;
+            cw.public_release_seq = pc.max_public_release_seq;
             OccurrenceMeta ameta{};
-            if (slab_store.resolve_occurrence(pc.anchor_act_id, pc.hint, cw.z_anchor, &ameta) != ResolveStatus::EXACT) {
+            if (!resolve_hot_or_summary(cw.anchor_act_id, cw.window_id, cw.anchor_hint,
+                                        cw.z_anchor, cw.is_summary, cw.public_release_seq, &ameta, false)) {
                 continue;
             }
             float rel_a3 = 0.0f;
@@ -514,18 +613,21 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
             const float eff = pc.priming_val * rel;
             if (eff >= cfg_.a1_admit_threshold && eff > best_eff) {
                 best_eff = eff;
-                cw.window_id = pc.key.window_id;
-                cw.anchor_act_id = pc.anchor_act_id;
-                cw.anchor_hint = pc.hint;
                 cw.role = pc.key.role;
                 cw.route = DiscoveryRoute::A1_PRIMED;
                 cw.priming_val = pc.priming_val;
-                cw.public_release_seq = pc.max_public_release_seq;
                 best_cw = cw;
                 have_best = true;
             }
         }
         if (have_best) {
+            if (best_cw.is_summary) {
+                SummaryEndpointRecord srec;
+                if (slab_store.resolve_summary_endpoint(best_cw.anchor_act_id, best_cw.window_id, in.geom.key, srec) == ResolveStatus::SUMMARY) {
+                    if (srec.from_cold) out.cold_recalls += 1u;
+                    else out.warm_recalls += 1u;
+                }
+            }
             set_slot(5u, best_cw, v4_clamp(0.45f + 0.45f * best_eff, 0.0f, 1.0f));
             out.a1_merged_count += 1u;
             out.a1_in_final_slots = true;
@@ -534,10 +636,11 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     if (!brs.empty()) {
         const auto& br = brs[0];
         CandidateWindow cw{};
-        if (slab_store.resolve_occurrence(br.dst_act_id, br.dst_hint, cw.z_anchor) == ResolveStatus::EXACT) {
-            cw.window_id = br.dst_window_id;
-            cw.anchor_act_id = br.dst_act_id;
-            cw.anchor_hint = br.dst_hint;
+        cw.window_id = br.dst_window_id;
+        cw.anchor_act_id = br.dst_act_id;
+        cw.anchor_hint = br.dst_hint;
+        if (resolve_hot_or_summary(cw.anchor_act_id, cw.window_id, cw.anchor_hint,
+                                   cw.z_anchor, cw.is_summary, cw.public_release_seq, nullptr, true)) {
             cw.role = br.origin_role;
             cw.route = DiscoveryRoute::A3_BRIDGE;
             cw.priming_val = br.strength;
@@ -556,13 +659,16 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         for (const auto& p : postings) {
             if (p.act_id == in.frontier.head_act_id) continue;
             CandidateWindow cw{};
-            if (slab_store.resolve_occurrence(p.act_id, p.hint, cw.z_anchor) != ResolveStatus::EXACT) continue;
             cw.window_id = p.window_id;
             cw.anchor_act_id = p.act_id;
             cw.anchor_hint = p.hint;
+            cw.public_release_seq = p.public_release_seq;
+            if (!resolve_hot_or_summary(cw.anchor_act_id, cw.window_id, cw.anchor_hint,
+                                        cw.z_anchor, cw.is_summary, cw.public_release_seq, nullptr, true)) {
+                continue;
+            }
             cw.role = p.role;
             cw.route = DiscoveryRoute::ANN;
-            cw.public_release_seq = p.public_release_seq;
             float sc = v4_clamp(0.5f * (v4_vec_dot(in.z_head, cw.z_anchor, V4_DIM) + 1.0f), 0.0f, 1.0f);
             if (in.evid_view) {
                 EvidenceSummaryStats es;
@@ -578,14 +684,29 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
                 for (size_t k = 1; k < psteps.size(); ++k) {
                     if (psteps[k].act_id == p.act_id &&
                         psteps[k - 1].public_release_seq > psteps[k].public_release_seq) {
-                        cw.has_next = 1u;
-                        cw.next_act_id = psteps[k - 1].act_id;
-                        cw.next_hint = psteps[k - 1].hint;
-                        std::memcpy(cw.z_next, psteps[k - 1].z_256, sizeof(cw.z_next));
-                        int64_t dt = static_cast<int64_t>(psteps[k - 1].source_time_ms) - static_cast<int64_t>(psteps[k].source_time_ms);
-                        cw.dt_ms = dt > 0 ? static_cast<float>(dt) : in.horizon_ms;
-                        if (psteps[k - 1].public_release_seq > out.watermarks.retained_seq) {
-                            out.watermarks.retained_seq = psteps[k - 1].public_release_seq;
+                        ActId ny_id = psteps[k - 1].act_id;
+                        WindowId ny_win{};
+                        PhysHint ny_hint = psteps[k - 1].hint;
+                        uint8_t ny_sum = 0;
+                        uint64_t ny_rel = psteps[k - 1].public_release_seq;
+                        float ny_z[V4_DIM]{};
+                        bool ny_ok = resolve_hot_or_summary(ny_id, ny_win, ny_hint, ny_z, ny_sum, ny_rel, nullptr, false);
+                        if (!ny_ok) {
+                            std::memcpy(ny_z, psteps[k - 1].z_256, sizeof(ny_z));
+                            ny_hint = PhysHint{};  // P1 candidate cleanly falls back to y_inline when hint empty
+                            ny_ok = v4_vec_all_finite(ny_z, V4_DIM);
+                        }
+                        if (ny_ok) {
+                            cw.has_next = 1u;
+                            cw.next_act_id = ny_id;
+                            cw.next_hint = ny_hint;
+                            if (ny_sum) cw.is_summary = 1u;
+                            std::memcpy(cw.z_next, ny_z, sizeof(cw.z_next));
+                            int64_t dt = static_cast<int64_t>(psteps[k - 1].source_time_ms) - static_cast<int64_t>(psteps[k].source_time_ms);
+                            cw.dt_ms = dt > 0 ? static_cast<float>(dt) : in.horizon_ms;
+                            if (ny_rel > out.watermarks.retained_seq) {
+                                out.watermarks.retained_seq = ny_rel;
+                            }
                         }
                         break;
                     }
@@ -617,20 +738,34 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         cw.time_known = 1u;
         cw.rel_time_ms = static_cast<int64_t>(gm.source_time_ms) - static_cast<int64_t>(in.head_time_ms);
         cw.public_release_seq = gm.public_release_seq;
-        std::memcpy(cw.z_anchor, gm.z_256, sizeof(cw.z_anchor));
-        if (gslot < 11u) {
+        bool ok_gm = resolve_hot_or_summary(cw.anchor_act_id, cw.window_id, cw.anchor_hint,
+                                            cw.z_anchor, cw.is_summary, cw.public_release_seq, nullptr, true);
+        if (!ok_gm) {
+            std::memcpy(cw.z_anchor, gm.z_256, sizeof(cw.z_anchor));
+            ok_gm = stage_cached_step_fallback(cw.anchor_act_id, cw.role, gm.source_time_ms,
+                                               cw.public_release_seq, gm.z_256, cw.anchor_hint);
+            if (ok_gm) cw.is_summary = 1u;
+        }
+        if (ok_gm && gslot < 11u) {
             set_slot(gslot++, cw, 0.65f);
         }
     }
     // AUD-V4-017: Pull real P1 transition pairs ONLY from temporal consecutive own steps
-    // (source_time_ms strictly increasing) — never simultaneous ENTITY->SUPPORT members!
+    // (source_time_ms strictly increasing, or sequential post-inquiry QUERY_RESULT step) —
+    // never simultaneous ENTITY->SUPPORT members!
     if (own_steps.size() >= 2u && p1_n < V4_P1_MAX_CANDS &&
-        own_steps[0].source_time_ms > own_steps[1].source_time_ms) {
+        (own_steps[0].source_time_ms > own_steps[1].source_time_ms ||
+         own_steps[0].member_role == MemberRole::QUERY_RESULT)) {
         CandidateWindow pcw{};
         pcw.anchor_act_id = own_steps[1].act_id;
-        pcw.anchor_hint = own_steps[1].hint;
+        pcw.anchor_hint = out.item.slots[1].present && out.item.slots[1].act_id == own_steps[1].act_id
+                              ? out.item.slots[1].hint
+                              : PhysHint{};
         pcw.next_act_id = own_steps[0].act_id;
-        pcw.next_hint = own_steps[0].hint;
+        pcw.next_hint = out.item.slots[0].present && out.item.slots[0].act_id == own_steps[0].act_id
+                            ? out.item.slots[0].hint
+                            : PhysHint{};
+        pcw.is_summary = (out.item.slots[0].is_summary || out.item.slots[1].is_summary) ? 1u : 0u;
         pcw.has_next = 1u;
         std::memcpy(pcw.z_anchor, own_steps[1].z_256, sizeof(pcw.z_anchor));
         std::memcpy(pcw.z_next, own_steps[0].z_256, sizeof(pcw.z_next));
@@ -640,23 +775,172 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         push_p1(pcw, 0.55f);
     }
 
-    // 6. Slot 11 (COLD_SUMMARY): actual cold memory with exact 256D endpoints
-    std::vector<ColdWindowSummary> cold_hits;
-    slab_store.query_cold_catalog(in.z_head, in.now_ms, 1u, cold_hits);
-    if (!cold_hits.empty()) {
-        const auto& cs = cold_hits[0];
-        CandidateWindow cw{};
-        cw.window_id = cs.window_id;
-        cw.anchor_act_id = cs.end_act_id;
-        cw.role = cs.role;
-        cw.route = DiscoveryRoute::COLD_SUMMARY;
-        cw.is_summary = 1u;
-        cw.time_known = 1u;
-        cw.rel_time_ms = static_cast<int64_t>(cs.end_time_ms) - static_cast<int64_t>(in.head_time_ms);
-        cw.public_release_seq = cs.max_public_release_seq;
-        for (uint32_t d = 0; d < V4_DIM; ++d) cw.z_anchor[d] = v4_f16_to_f32(cs.z_end_fp16[d]);
-        set_slot(11u, cw, v4_clamp(0.45f + 0.15f * in.mod.m[5], 0.0f, 1.0f));
-        out.cold_recalls += 1u;
+    // 6. Slot 11 (COLD_SUMMARY / warm summary fallback): staged read-only summary row with exact 256D endpoints
+    auto slot_already_has = [&](ActId aid, WindowId wid) -> bool {
+        if (aid.valid() && aid == in.frontier.head_act_id) return true;
+        for (uint32_t s = 0; s < 11u; ++s) {
+            if (!out.item.slots[s].present) continue;
+            if (aid.valid() && out.item.slots[s].act_id == aid) return true;
+            if (wid.valid() && out.item.slots[s].window_id == wid) return true;
+        }
+        return false;
+    };
+
+    bool placed_slot11 = false;
+    if (cfg_.enable_cold_recall) {
+        std::vector<ColdWindowSummary> cold_hits;
+        slab_store.query_cold_catalog(in.z_head, in.now_ms, 4u, cold_hits, &in.geom.key);
+        for (const auto& cs : cold_hits) {
+            float z_s[V4_DIM], z_e[V4_DIM];
+            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                z_s[d] = v4_f16_to_f32(cs.z_start_fp16[d]);
+                z_e[d] = v4_f16_to_f32(cs.z_end_fp16[d]);
+            }
+            const float dot_s = v4_vec_dot(in.z_head, z_s, V4_DIM);
+            const float dot_e = v4_vec_dot(in.z_head, z_e, V4_DIM);
+            const bool cued_by_start = (dot_s > dot_e + 1e-4f) && cs.start_act_id.valid();
+            // Deliver the window's summary endpoint z_end to Slot 11 F1 (fall back to z_start only if z_end duplicates head)
+            const bool use_start = (!cs.end_act_id.valid() || cs.end_act_id == in.frontier.head_act_id) &&
+                                   cs.start_act_id.valid();
+            const ActId chosen_aid = use_start ? cs.start_act_id : cs.end_act_id;
+            if (slot_already_has(chosen_aid, cs.window_id)) continue;
+
+            SummaryEndpointRecord rec{};
+            rec.status = ResolveStatus::SUMMARY;
+            rec.window_id = cs.window_id;
+            rec.logical_act_id = chosen_aid.valid() ? chosen_aid : ActId(cs.window_id.id);
+            rec.geom_key = cs.geom_key;
+            rec.role = cs.role;
+            rec.endpoint_time_ms = use_start ? cs.start_time_ms : cs.end_time_ms;
+            rec.max_public_release_seq = cs.max_public_release_seq;
+            rec.from_cold = 1u;
+            rec.is_start_endpoint = use_start ? 1u : 0u;
+            std::memcpy(rec.z_fp16, use_start ? cs.z_start_fp16 : cs.z_end_fp16, V4_DIM * sizeof(uint16_t));
+            std::memcpy(rec.z_fp32, use_start ? z_s : z_e, V4_DIM * sizeof(float));
+
+            PhysHint staged_hint{};
+            if (!stage_summary_rec(rec, staged_hint)) continue;
+
+            CandidateWindow cw{};
+            cw.window_id = cs.window_id;
+            cw.anchor_act_id = rec.logical_act_id;
+            cw.anchor_hint = staged_hint;
+            cw.role = cs.role;
+            cw.route = DiscoveryRoute::COLD_SUMMARY;
+            cw.is_summary = 1u;
+            cw.time_known = 1u;
+            cw.rel_time_ms = static_cast<int64_t>(rec.endpoint_time_ms) - static_cast<int64_t>(in.head_time_ms);
+            cw.public_release_seq = cs.max_public_release_seq;
+            std::memcpy(cw.z_anchor, rec.z_fp32, sizeof(cw.z_anchor));
+
+            // If head cues start of a multi-step cold trajectory window, also stage start->end for P1!
+            if (cued_by_start && !use_start && cs.start_act_id != cs.end_act_id &&
+                cs.end_time_ms > cs.start_time_ms && p1_n < V4_P1_MAX_CANDS) {
+                SummaryEndpointRecord start_rec = rec;
+                start_rec.logical_act_id = cs.start_act_id;
+                start_rec.endpoint_time_ms = cs.start_time_ms;
+                start_rec.is_start_endpoint = 1u;
+                std::memcpy(start_rec.z_fp16, cs.z_start_fp16, V4_DIM * sizeof(uint16_t));
+                std::memcpy(start_rec.z_fp32, z_s, V4_DIM * sizeof(float));
+                PhysHint start_hint{};
+                if (stage_summary_rec(start_rec, start_hint)) {
+                    CandidateWindow p1_cw = cw;
+                    p1_cw.anchor_act_id = cs.start_act_id;
+                    p1_cw.anchor_hint = start_hint;
+                    std::memcpy(p1_cw.z_anchor, z_s, sizeof(p1_cw.z_anchor));
+                    p1_cw.has_next = 1u;
+                    p1_cw.next_act_id = cs.end_act_id;
+                    p1_cw.next_hint = staged_hint;
+                    std::memcpy(p1_cw.z_next, z_e, sizeof(p1_cw.z_next));
+                    p1_cw.dt_ms = static_cast<float>(cs.end_time_ms - cs.start_time_ms);
+                    push_p1(p1_cw, v4_clamp(0.45f + 0.25f * std::max(0.0f, dot_s) + 0.15f * in.mod.m[5], 0.0f, 1.0f));
+                }
+            }
+
+            const float best_dot = std::max(dot_s, dot_e);
+            const float sc = v4_clamp(0.45f + 0.25f * std::max(0.0f, best_dot) + 0.15f * in.mod.m[5], 0.0f, 1.0f);
+            set_slot(11u, cw, sc);
+            out.cold_recalls += 1u;
+            placed_slot11 = true;
+            break;
+        }
+    }
+
+    if (!placed_slot11) {
+        std::vector<WarmWindowEntry> warm_hits;
+        slab_store.query_warm_catalog(in.z_head, in.now_ms, 4u, warm_hits, &in.geom.key);
+        for (const auto& w : warm_hits) {
+            if (w.z_start_fp16.size() != V4_DIM || w.z_end_fp16.size() != V4_DIM) continue;
+            float z_s[V4_DIM], z_e[V4_DIM];
+            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                z_s[d] = v4_f16_to_f32(w.z_start_fp16[d]);
+                z_e[d] = v4_f16_to_f32(w.z_end_fp16[d]);
+            }
+            const float dot_s = v4_vec_dot(in.z_head, z_s, V4_DIM);
+            const float dot_e = v4_vec_dot(in.z_head, z_e, V4_DIM);
+            const bool cued_by_start = (dot_s > dot_e + 1e-4f) && w.start_act_id.valid();
+            const bool use_start = (!w.end_act_id.valid() || w.end_act_id == in.frontier.head_act_id) &&
+                                   w.start_act_id.valid();
+            const ActId chosen_aid = use_start ? w.start_act_id : w.end_act_id;
+            if (slot_already_has(chosen_aid, w.window_id)) continue;
+
+            SummaryEndpointRecord rec{};
+            rec.status = ResolveStatus::SUMMARY;
+            rec.window_id = w.window_id;
+            rec.logical_act_id = chosen_aid.valid() ? chosen_aid : ActId(w.window_id.id);
+            rec.geom_key = w.geom_key;
+            rec.role = w.role;
+            rec.endpoint_time_ms = use_start ? w.start_time_ms : w.end_time_ms;
+            rec.max_public_release_seq = w.max_public_release_seq;
+            rec.from_cold = 0u;
+            rec.is_start_endpoint = use_start ? 1u : 0u;
+            std::memcpy(rec.z_fp16, (use_start ? w.z_start_fp16 : w.z_end_fp16).data(), V4_DIM * sizeof(uint16_t));
+            std::memcpy(rec.z_fp32, use_start ? z_s : z_e, V4_DIM * sizeof(float));
+
+            PhysHint staged_hint{};
+            if (!stage_summary_rec(rec, staged_hint)) continue;
+
+            CandidateWindow cw{};
+            cw.window_id = w.window_id;
+            cw.anchor_act_id = rec.logical_act_id;
+            cw.anchor_hint = staged_hint;
+            cw.role = w.role;
+            cw.route = DiscoveryRoute::COLD_SUMMARY;
+            cw.is_summary = 1u;
+            cw.time_known = 1u;
+            cw.rel_time_ms = static_cast<int64_t>(rec.endpoint_time_ms) - static_cast<int64_t>(in.head_time_ms);
+            cw.public_release_seq = w.max_public_release_seq;
+            std::memcpy(cw.z_anchor, rec.z_fp32, sizeof(cw.z_anchor));
+
+            if (cued_by_start && !use_start && w.start_act_id != w.end_act_id &&
+                w.end_time_ms > w.start_time_ms && p1_n < V4_P1_MAX_CANDS) {
+                SummaryEndpointRecord start_rec = rec;
+                start_rec.logical_act_id = w.start_act_id;
+                start_rec.endpoint_time_ms = w.start_time_ms;
+                start_rec.is_start_endpoint = 1u;
+                std::memcpy(start_rec.z_fp16, w.z_start_fp16.data(), V4_DIM * sizeof(uint16_t));
+                std::memcpy(start_rec.z_fp32, z_s, V4_DIM * sizeof(float));
+                PhysHint start_hint{};
+                if (stage_summary_rec(start_rec, start_hint)) {
+                    CandidateWindow p1_cw = cw;
+                    p1_cw.anchor_act_id = w.start_act_id;
+                    p1_cw.anchor_hint = start_hint;
+                    std::memcpy(p1_cw.z_anchor, z_s, sizeof(p1_cw.z_anchor));
+                    p1_cw.has_next = 1u;
+                    p1_cw.next_act_id = w.end_act_id;
+                    p1_cw.next_hint = staged_hint;
+                    std::memcpy(p1_cw.z_next, z_e, sizeof(p1_cw.z_next));
+                    p1_cw.dt_ms = static_cast<float>(w.end_time_ms - w.start_time_ms);
+                    push_p1(p1_cw, v4_clamp(0.45f + 0.25f * std::max(0.0f, dot_s) + 0.15f * in.mod.m[5], 0.0f, 1.0f));
+                }
+            }
+
+            const float best_dot = std::max(dot_s, dot_e);
+            const float sc = v4_clamp(0.45f + 0.25f * std::max(0.0f, best_dot) + 0.15f * in.mod.m[5], 0.0f, 1.0f);
+            set_slot(11u, cw, sc);
+            out.warm_recalls += 1u;
+            break;
+        }
     }
 
     // 7. A2 habituation + D1 disposition offset (smooth context_sig_hash!)
@@ -671,14 +955,14 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         }
     }
 
-    // 8. Project base F1=512 through active ModelPackage::h_basis -> item.h_vec
+    // 8. Compute materialized base F1=512 (shared across device F1, H projection, prospective & training!)
+    v4_compute_f1_base(slot_vecs, out.item.slots, in.geom.proj32_mat,
+                       in.geom.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
+                       in.mod, in.horizon_ms, in.horizon_known != 0, out.f1_base);
+    out.has_f1_base = true;
     if (in.model_pkg && in.model_pkg->h_basis.h_dim() > 0) {
-        float f1[V4_F1_BASE_DIM]{};
-        v4_compute_f1_base(slot_vecs, out.item.slots, in.geom.proj32_mat,
-                           in.geom.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
-                           in.mod, in.horizon_ms, in.horizon_known != 0, f1);
         uint64_t hmask = 0;
-        if (in.model_pkg->h_basis.project(f1, out.item.h_vec, hmask)) {
+        if (in.model_pkg->h_basis.project(out.f1_base, out.item.h_vec, hmask)) {
             out.item.h_mask = hmask;
             out.item.h_dim = in.model_pkg->h_basis.h_dim();
             out.item.h_version = in.model_pkg->h_basis.version();

@@ -138,6 +138,37 @@ Following the PI's 5-part conceptual fidelity review of PR #91 (`a81a411`) and o
 - `cold_recalls=0`, `g_internal_triggers=0`, and sparse `e0_attempts` (`0–1`, thousands withheld) reflect real thresholds under tested durations and RAM bounds.
 - `stale_hint_misses` (`~45–2,622`) reflect benign C5 hint staleness when derived indexes lag slab demotion; zero corruption or nonfinite rejects occurred.
 
+---
+
+## Decision #8 — Bounded Final PI Closure: P0-A, P0-B, and P0-C (PR #91 Comment `7878479763`, 2026-12-20)
+
+### Scope & Changes
+Closed only **P0-A**, **P0-B**, and **P0-C** on `feat/continuum-v4-integrated`, keeping the V4 architecture and frozen GPU batch ABI untouched (0 SASS/MSL atomics, 0 global GPU scans, Go 72-metric API catalog unchanged):
+
+- **P0-A (Cold/Warm Summary Materialization & Provenance)**:
+  - Added `SummaryEndpointRecord`, `SummaryStagingRowMeta`, and `SlabStore::kNumSummaryStagingSlabs = 2` bounded read-only staging slabs (`slab_id = n_slabs + slot`) with explicit `ResolveStatus::SUMMARY`, `PHYS_HINT_COLD_SUMM`, `GeometryKey::compatible` validation, C5 `SlabReadLease`, and transitive `max_public_release_seq` watermark (never promoted to `ResolveStatus::EXACT`).
+  - Updated `ContextBuilder::build_multi_route` to stage cold/warm summaries (`Slot 11` + demoted context references + `P1` `start->end` transitions), sharing the exact materialized `f1_base` across device F1, host `H` projection, prospective `P2` comparison (`finalize_inflight_batch`), and `SampleStore`.
+  - Chunked `ensure_write_slab` demotion into bounded 4-step per-trajectory windows with configurable `max_warm_bytes`, `max_cold_bytes`, and `enable_cold_recall`.
+- **P0-B (Organ Response Two-Phase Commit, Fault Discrimination & Ordering)**:
+  - Implemented two-phase `OrganHub::validate_response_for_commit` → commit `QUERY_RESULT` + `TrajStep` with full historical ancestry (`traj_id`, `primary_parent`, `source_id_hash`, `source_time_ms`, `shared_provenance`) → `commit_resumed_wait` (or bounded retry/`fail_and_release_wait`).
+  - Discriminated `RESOLVED_REFUSED` (`status=2`) and `RESOLVED_TIMEOUT` (`status=1`) before geometry/vector unpacking (zero-norm content rejected), and ingested `LATE_AS_OBSERVATION` as standalone `OccRole::RECALLED` occurrences preserving `shared_provenance`.
+  - Fixed `ContinuumEngine::step` ordering: finalized `inflight_` batches and refreshed `metrics_.in_silence` **before** S4/world ingress, drained organ responses before new observations, anchored `fd.head_source_time_ms` to real sensory time on `QUERY_RESULT` resume (preventing first-track monopolization), and added a bounded duplicate-pending-track ranking penalty.
+- **P0-C (Branch-Local Causal Inquiry & Action vs NOOP Credit)**:
+  - Replaced global metrics/fabricated losses with branch-local `G_c` / `G_internal` vs withhold evaluation, same-context native shadow/NOOP baseline, and bounded `PendingGcEval` resolved on future `track_hint` outcomes (censored on occluded/refused/timeout/fork; `paired_counterfactual=false` on NOOP).
+  - Kept read-only internal memory organs (`effect_class==0`) eligible in silence while strictly suppressing outward actions, `E0`, and external organs (including on the very first silence tick).
+  - Replaced timer-based action firing with native dynamic `M6`/`FmSelfMod`/pre-decision `D1` action vs `NOOP` competition (`PendingActionEval`), strictly separated from optional `scripted_action_control`.
+  - Persisted `pending_organ_resps_`, `pending_gc_evals_`, and `pending_action_evals_` in a backward-compatible `"V4PE"` trailer inside `CheckpointPayload::gc_state`, explicitly censoring inherited evaluations on fork.
+
+### Verification Evidence (Closure Commit on `feat/continuum-v4-integrated`)
+- **`make check-headers`**: PASS (`g++ -Werror` + `nvcc`).
+- **`v4_s0_probe`**: `all_ok: true`, `0` mismatches across all 6 parity cases on both CUDA (`B=4096`: `552.9k items/s`, `126` regs, `16 B` frame, `0` SASS atomics) and Metal (`B=4096`: `767.0k items/s`, `0` MSL atomics).
+- **`v4_suite --gate all` (28 tests incl. `assay_p0a..p0c`)**: **28/28 PASS** on `x299` CPU, `x299` `cuda:0`, `x299` `cuda:1`, and `m5` Metal (**112/112 green**).
+- **Short 45s integrated runs** (`--pred-law P2b --rep-law H1b --silence-after-sec 20 --silence-dur-sec 5`, no 15m re-runs):
+  - `x299` `cuda:0`: `finite_ok=true`, `leaked_rejected=0`, `silence_obs_ingested=0`, **`P2=0.1693 < P0=0.1972 < P1=0.2394`**, `committed=19,542==useful`, `organ=7/7`, `gc_evals=18/96 cens`, `native_actions=1/132 wh`, `scripted=0`, `action_evals=5/37 cens`, `fm_pred_err=0.0020`.
+  - `m5` `metal`: `finite_ok=true`, `leaked_rejected=0`, `silence_obs_ingested=0`, **`P2=0.1450 < P0=0.1921 < P1=0.3095`**, `committed=32,022==useful`, `organ=9/9`, `gc_evals=28/36 cens`, `native_actions=1/126 wh`, `scripted=0`, `action_evals=17/44 cens`, `fm_pred_err=0.0081`.
+- **Historical SHA attribution**: 15-minute Wave D runs remain attributed to `53bd0d6` (incl. pre-`098b948` Metal counter note), post-15m Metal restore to `098b948`, and prior 25/25 suite & 90s holdouts to `581210f`.
+
+
 
 
 

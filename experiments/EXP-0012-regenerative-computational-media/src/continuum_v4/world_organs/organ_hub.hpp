@@ -53,7 +53,8 @@ enum class WaitState : uint8_t {
     REGISTERED = 0,
     RESUMED    = 1,
     EXPIRED    = 2,
-    ABANDONED  = 3
+    ABANDONED  = 3,
+    REFUSED    = 4
 };
 
 struct WaitEntry {
@@ -79,7 +80,10 @@ enum class ResolveOutcome : uint8_t {
     REJECTED_FOREIGN_SPACE   = 4,
     REJECTED_NONFINITE       = 5,
     REJECTED_UNKNOWN_INTENT  = 6,
-    REJECTED_ALREADY_DECIDED = 7
+    REJECTED_ALREADY_DECIDED = 7,
+    RESOLVED_REFUSED         = 8,
+    RESOLVED_TIMEOUT         = 9,
+    VALIDATED_PENDING_COMMIT = 10
 };
 
 struct EpisodicOrganEntry {
@@ -130,6 +134,8 @@ struct OrganHubStats {
     uint64_t feedback_rejected    = 0;
     uint64_t queue_drops          = 0;
     uint64_t expressions_delivered = 0;
+    uint64_t refused_responses    = 0;
+    uint64_t publish_failures     = 0;
     size_t   shadow_pairs_stored  = 0;
     bool     shadow_validated     = false;
 };
@@ -180,6 +186,25 @@ public:
                                     uint64_t now_ms,
                                     ObservationPacket* out_late_obs = nullptr,
                                     uint64_t response_dedup_seq = 0);
+
+    // Two-phase response validation & commit so wait is NEVER marked RESUMED before
+    // the correlated QUERY_RESULT occurrence is committed to SlabStore & TrajectoryHistoryTable.
+    ResolveOutcome validate_response_for_commit(const OrganResponse& resp,
+                                                uint64_t now_ms,
+                                                WaitEntry* out_wait = nullptr,
+                                                ObservationPacket* out_late_obs = nullptr,
+                                                uint64_t response_dedup_seq = 0);
+    bool commit_resumed_wait(IntentId intent_id,
+                             uint64_t wait_generation,
+                             uint32_t winning_status,
+                             uint64_t response_rel_seq,
+                             uint64_t response_dedup_seq);
+    bool fail_and_release_wait(IntentId intent_id,
+                               uint64_t wait_generation,
+                               uint64_t response_rel_seq,
+                               uint64_t response_dedup_seq,
+                               bool terminal_abandon);
+    void record_publish_retry_failure();
 
     size_t expire_due_waits(uint64_t now_ms);
     size_t abandon_inherited_waits();

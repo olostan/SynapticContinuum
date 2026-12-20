@@ -120,6 +120,32 @@ struct WarmWindowEntry {
     std::vector<float>    interior_f32;  // [k * 256] optional exact interior
 };
 
+// Materialized warm/cold summary endpoint with explicit SUMMARY provenance (never promoted to EXACT).
+struct SummaryEndpointRecord {
+    ResolveStatus status                 = ResolveStatus::UNAVAILABLE;
+    WindowId      window_id;
+    ActId         logical_act_id;
+    GeometryKey   geom_key;
+    OccRole       role                   = OccRole::OBSERVED_REPORT;
+    uint64_t      endpoint_time_ms       = 0;
+    uint64_t      max_public_release_seq = 0;
+    uint8_t       from_cold              = 0;  // 0 = warm summary, 1 = cold summary
+    uint8_t       is_start_endpoint      = 0;
+    uint16_t      z_fp16[V4_DIM]{};
+    float         z_fp32[V4_DIM]{};
+};
+
+struct SummaryStagingRowMeta {
+    WindowId      window_id;
+    ActId         logical_act_id;
+    GeometryKey   geom_key;
+    OccRole       role                   = OccRole::OBSERVED_REPORT;
+    ResolveStatus provenance             = ResolveStatus::SUMMARY;
+    uint8_t       from_cold              = 0;
+    uint64_t      endpoint_time_ms       = 0;
+    uint64_t      max_public_release_seq = 0;
+};
+
 struct SlabStoreConfig {
     uint32_t        n_slabs           = 16;
     uint32_t        rows_per_slab     = 4096;
@@ -128,6 +154,7 @@ struct SlabStoreConfig {
     RetentionPolicy retention_policy  = RetentionPolicy::R1_STRATIFIED;
     float           r1_rare_share     = 0.10f;  // ~10% optional slots reserved for rare/contradictory
     uint64_t        initial_ns_epoch  = 1ULL;
+    uint32_t        staging_rows_cap  = 0;      // 0 = max(rows_per_slab, 1024)
 };
 
 struct SlabStoreStats {
@@ -156,6 +183,8 @@ struct LogicalIdHash {
 
 class SlabStore {
 public:
+    static constexpr uint32_t kNumSummaryStagingSlabs = 2u;
+
     explicit SlabStore(const SlabStoreConfig& cfg = SlabStoreConfig{});
 
     // Producer slab lifecycle
@@ -212,7 +241,37 @@ public:
     void query_cold_catalog(const float query_z[V4_DIM],
                             uint64_t now_ms,
                             uint32_t max_k,
-                            std::vector<ColdWindowSummary>& out) const;
+                            std::vector<ColdWindowSummary>& out,
+                            const GeometryKey* expected_geom = nullptr) const;
+    void query_warm_catalog(const float query_z[V4_DIM],
+                            uint64_t now_ms,
+                            uint32_t max_k,
+                            std::vector<WarmWindowEntry>& out,
+                            const GeometryKey* expected_geom = nullptr) const;
+
+    // Resolve demoted warm or cold summary endpoint with explicit SUMMARY provenance (never EXACT).
+    ResolveStatus resolve_summary_endpoint(ActId expected_act_id,
+                                           WindowId expected_window_id,
+                                           const GeometryKey& expected_geom,
+                                           SummaryEndpointRecord& out) const;
+
+    // Bounded read-only per-batch summary staging rows (slab IDs [n_slabs, n_slabs + 1]).
+    uint32_t begin_summary_staging(uint32_t staging_slot);
+    bool stage_summary_endpoint(uint32_t staging_slot,
+                                const SummaryEndpointRecord& rec,
+                                PhysHint& out_hint);
+    bool get_summary_staging_upload(uint32_t staging_slot,
+                                    uint32_t& out_slab_id,
+                                    uint64_t& out_gen,
+                                    uint32_t& out_valid_len,
+                                    const ActId*& out_act_ids,
+                                    const uint16_t*& out_z_fp16) const;
+    ResolveStatus resolve_slot_for_context(const ContextSlotRef& slot,
+                                           const GeometryKey& expected_geom,
+                                           float out_z_fp32[V4_DIM],
+                                           SummaryStagingRowMeta* out_summary_meta = nullptr) const;
+    uint32_t staging_rows_cap() const { return staging_rows_cap_; }
+
     size_t warm_count() const;
     size_t cold_count() const;
 
@@ -263,6 +322,19 @@ private:
     std::vector<ColdWindowSummary>                                 cold_summaries_;
     std::vector<RetentionClass>                                    cold_classes_;
     std::unordered_map<LogicalId, size_t, LogicalIdHash>           cold_index_;
+
+    struct SummaryStagingSlab {
+        uint32_t                           slab_id       = V4_NO_SLOT;
+        uint64_t                           gen           = 1ULL;
+        uint32_t                           valid_len     = 0;
+        uint32_t                           active_leases = 0;
+        bool                               published     = false;
+        std::vector<ActId>                 act_ids;
+        std::vector<uint16_t>              z_fp16;
+        std::vector<SummaryStagingRowMeta> meta;
+    };
+    uint32_t           staging_rows_cap_ = 1024u;
+    SummaryStagingSlab staging_slabs_[kNumSummaryStagingSlabs];
 };
 
 }  // namespace v4
