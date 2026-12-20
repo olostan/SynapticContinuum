@@ -11,6 +11,7 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -458,10 +459,16 @@ private:
             stats->registers_per_thread = regs_per_thread_;
             stats->local_spill_bytes    = local_spill_bytes_;
             stats->vram_allocated_bytes = vram_allocated_bytes_;
-            size_t free_b = 0, total_b = 0;
-            if (cudaMemGetInfo(&free_b, &total_b) == cudaSuccess) {
-                stats->vram_free_bytes = static_cast<uint64_t>(free_b);
+            const auto now_tp = std::chrono::steady_clock::now();
+            if (!vram_free_valid_ || (now_tp - last_vram_query_tp_) >= std::chrono::seconds(1)) {
+                size_t free_b = 0, total_b = 0;
+                if (cudaMemGetInfo(&free_b, &total_b) == cudaSuccess) {
+                    cached_vram_free_bytes_ = static_cast<uint64_t>(free_b);
+                    vram_free_valid_ = true;
+                    last_vram_query_tp_ = now_tp;
+                }
             }
+            stats->vram_free_bytes = cached_vram_free_bytes_;
         }
         slot_busy_[s]        = false;
         slot_ticket_[s]      = 0;
@@ -493,6 +500,9 @@ private:
     uint8_t      proj32_is_identity_scaled_ = 1;
     uint64_t     vram_total_bytes_ = 0;
     uint64_t     vram_allocated_bytes_ = 0;
+    uint64_t     cached_vram_free_bytes_ = 0;
+    bool         vram_free_valid_ = false;
+    std::chrono::steady_clock::time_point last_vram_query_tp_{};
     uint64_t     lease_cap_bytes_ = 0;
     uint32_t     regs_per_thread_ = 0;
     uint32_t     local_spill_bytes_ = 0;

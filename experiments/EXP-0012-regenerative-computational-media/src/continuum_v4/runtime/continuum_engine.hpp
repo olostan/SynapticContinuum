@@ -397,6 +397,8 @@ private:
     std::vector<uint64_t>          abandoned_waits_;
     std::vector<uint8_t>           pending_model_upload_;
     InFlightBatch                  inflight_;
+    std::vector<size_t>            due_idx_scratch_;
+    std::vector<uint32_t>          ref_slabs_scratch_;
     std::mutex                     model_upload_mu_;
     std::deque<std::shared_ptr<const ModelPackage>> model_upload_q_;
 

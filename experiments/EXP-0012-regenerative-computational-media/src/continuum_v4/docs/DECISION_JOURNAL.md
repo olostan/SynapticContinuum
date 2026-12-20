@@ -168,6 +168,43 @@ Closed only **P0-A**, **P0-B**, and **P0-C** on `feat/continuum-v4-integrated`, 
   - `m5` `metal`: `finite_ok=true`, `leaked_rejected=0`, `silence_obs_ingested=0`, **`P2=0.1450 < P0=0.1921 < P1=0.3095`**, `committed=32,022==useful`, `organ=9/9`, `gc_evals=28/36 cens`, `native_actions=1/126 wh`, `scripted=0`, `action_evals=17/44 cens`, `fm_pred_err=0.0081`.
 - **Historical SHA attribution**: 15-minute Wave D runs remain attributed to `53bd0d6` (incl. pre-`098b948` Metal counter note), post-15m Metal restore to `098b948`, and prior 25/25 suite & 90s holdouts to `581210f`.
 
+---
+
+## Decision #9 — Bounded Performance Inspection: Underfilled Native Batches, Not GPU Slowness (PR #91 Comment `7880584518`, 2026-12-20)
+
+### Question
+Why did earlier `lenobox` CPU 120s runs (~1.8k/s) appear faster than 45s `cuda:0` (~434/s) and `m5` Metal (~712/s) runs? Those were nonmatched durations/histories/counters.
+
+### Matched 15s Baseline (`4e970ed`, `seed=94001`, `v4_world_eg2.bin`, `P2b`/`H1b`, `ckpt=999s`)
+| Host / Backend | `mf` / `bt` | Wall (s) | Batches | Realized `avgB` | `imagined+alt` | `act/s` | `prep_ms` | `dev_ms` | `lastB_ms` |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `x299` `cpu` | 64 / 16 | 15.1 | 4,410 | 4.52* | 11,531 | **765.4** | 0.3060 | 0.0282 | 0.1183 |
+| `x299` `cuda:0` | 64 / 16 | 15.5 | 4,298 | **2.72** | 11,706 | **755.1** | 0.3159 | 0.0625 | 0.0893 |
+| `x299` `cpu` | 256 / 128 | 15.1 | 4,514 | 4.53* | 11,801 | **781.6** | 0.5764 | 0.0466 | 0.1367 |
+| `x299` `cuda:0` | 256 / 128 | 15.5 | 4,446 | **2.78** | 12,377 | **796.0** | 1.3952 | 0.0666 | 0.1029 |
+| `x299` `cuda:0` | 1024 / 512 | 15.4 | 4,597 | **2.58** | 11,874 | **768.6** | 0.6141 | 0.0665 | 0.1042 |
+| `m5` `metal` | 64 / 16 | 15.0 | 3,844 | **2.90** | 11,164 | **741.9** | 0.2057 | 0.2360 | 0.8812 |
+| `m5` `metal` | 256 / 128 | 15.1 | 3,191 | **2.27** | 7,255 | **481.5** | 0.0780 | 0.2432 | 0.9945 |
+
+\* On CPU, `useful_candidates` counts submitted/evaluated candidates (incl. non-emitting/parked); on CUDA/Metal it counts emitted `primary+alt`. `imagined+alt / wall` (`act/s`) is the comparable metric across all backends.
+
+### Root Cause
+1. **CPU is not faster than CUDA or Metal in matched runs**: on the same `x299` host, `cpu` (`765–782 act/s`), `cuda:0` (`755–796 act/s`), and `m5` `metal` (`742 act/s` at 64/16) are all **workload-cadence bound at ~740–800 act/s**.
+2. **Severe underfilling of native batches**: realized average batch size is **`2.27–2.90` items/batch** even when `batch_target` is raised to `128` or `512` (occupying ~3–4% of the RTX 3080 Ti's 80 SMs).
+3. **Host preparation dominates kernel time on tiny batches**: `prep_ms` (`0.31–1.40 ms`) is 5×–21× higher than `dev_ms` (`0.06–0.07 ms`) at `avgB ~ 2.7`.
+
+### Applied Low-Risk Optimizations & Retest (`x299`, same seed `94001`, 15s)
+1. Cached `cudaMemGetInfo` at 1s cadence in `backends/cuda_backend.cu` (`finalize_slot`) instead of polling every batch.
+2. Reused `InFlightBatch` vectors plus `due_idx_scratch_` and `ref_slabs_scratch_` in `runtime/continuum_engine.{hpp,cpp}` instead of reallocating/zeroing per batch.
+- **Verification**: `v4_suite --gate p0` = **4/4 PASS** on both `x299` `cpu` and `cuda:0`.
+- **Retest**: `cpu` `64/16` `710.4 act/s`, `256/128` `775.9 act/s`; `cuda:0` `64/16` `736.3 act/s`, `256/128` `736.5 act/s` (`prep_ms 1.40 -> 0.74 ms`), `1024/512` **`785.5 act/s`** (`ticks 21,279 -> 24,101`, `prep_ms 0.61 -> 0.49 ms`).
+- **Honest verdict**: Low-risk host/driver churn is reduced, while end-to-end `act/s` remains flat at ~736–796 act/s because the true ceiling in this 15s EG2 profile is **underfilled native batch size (`avgB ~ 2.6`)**, not GPU compute. Physics-only S0 throughput remains `553k items/s` (`cuda:0`, `B=4096`) and `767k items/s` (`metal`, `B=4096`).
+
+### Next-Step Candidates (Issue #92 scope, not implemented here)
+- Larger multi-entity / multi-episode workloads that naturally sustain hundreds of concurrently active frontiers (`avgB >= 128`).
+- Optional compact slab-hint batch ABI if H2D `PreparedContextItem` (`11,176 B`) dominates once natural `avgB` grows large.
+
+
 
 
 

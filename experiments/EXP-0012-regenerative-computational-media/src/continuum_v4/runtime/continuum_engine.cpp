@@ -1338,7 +1338,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     // Fair round-robin due-time frontier selection
     if (!inflight_.active && !lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::PROPAGATION))) {
         const auto t_prep0 = std::chrono::steady_clock::now();
-        std::vector<size_t> due_idx;
+        auto& due_idx = due_idx_scratch_;
+        due_idx.clear();
         uint32_t cnt_del = 0, cnt_pk = 0, cnt_wt = 0, cnt_rdy = 0;
         {
             std::lock_guard<std::mutex> flk(frontiers_mu_);
@@ -1397,14 +1398,21 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             auto rdv_snap = rdv_index_->snapshot();
             auto evid_view = matcher_->evidence_view();
 
-            inflight_ = InFlightBatch{};
-            inflight_.frontier_indices = due_idx;
+            // Reuse scratch vector capacities across batches (zero per-batch heap churn)
+            inflight_.active = false;
+            inflight_.handle = AsyncBatchHandle{};
+            inflight_.out_slab_id = V4_NO_SLOT;
+            inflight_.out_offset = 0;
+            inflight_.stats = BatchProfileStats{};
+            inflight_.frontier_indices.assign(due_idx.begin(), due_idx.end());
             inflight_.items.resize(due_idx.size());
             inflight_.wms.resize(due_idx.size());
             inflight_.recipes.resize(due_idx.size());
             inflight_.ctx_sigs.resize(due_idx.size());
             inflight_.outs.resize(due_idx.size());
-            std::vector<uint32_t> ref_slabs;
+            inflight_.leases.clear();
+            auto& ref_slabs = ref_slabs_scratch_;
+            ref_slabs.clear();
 
             const uint32_t staging_slot = static_cast<uint32_t>(next_batch_id_ & 1ULL);
             const uint32_t staging_slab = slab_store_->begin_summary_staging(staging_slot);
