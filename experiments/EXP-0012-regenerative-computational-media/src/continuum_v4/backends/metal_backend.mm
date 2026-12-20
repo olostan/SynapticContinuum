@@ -554,11 +554,11 @@ private:
             for (uint32_t i = 0; i < rc && out_items; ++i) {
                 if (out_items[i].emitted_primary) {
                     ++useful;
-                    if (!shadow && out_items[i].primary_row != V4_NO_SLOT) ++committed;
+                    if (!shadow) ++committed;
                 }
                 if (out_items[i].emitted_alt) {
                     ++useful;
-                    if (!shadow && out_items[i].alt_row != V4_NO_SLOT) ++committed;
+                    if (!shadow) ++committed;
                 }
                 stale  += out_items[i].stale_hint_misses;
                 nonfin += out_items[i].nonfinite_rejected;
