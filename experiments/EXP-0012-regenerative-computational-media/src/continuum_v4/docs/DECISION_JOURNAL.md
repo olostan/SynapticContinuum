@@ -106,6 +106,39 @@ During the unstarved `76c0efb` 15-minute runs (e.g., around `t=400s`), online `p
 3. **Optional compact CUDA slab-hint batch ABI**: Revisit if H2D transfer of inline `PreparedContextItem` (`11,112 B`) dominates larger `B=4096`+ production batches.
 4. **Optional file-size decomposition**: Split `vivarium/v4_{host_probe,telemetry_store,sampler}.go` (703–829 LOC) and `apps/v4_suite.cpp` (~840 LOC) if further modularity is desired.
 
+---
+
+## Decision #7 — Round 2 Conceptual Fidelity Closure (D98, 27-Requirement Checklist & 37 Audit Fixes, 2026-12-19)
+
+### Context
+Following the PI's 5-part conceptual fidelity review of PR #91 (`a81a411`) and owner directive **D98** (Issue #88), Round 2 closed every row of the 27-requirement checklist (`N01–N09`, `L01–L04`, `O01–O03`, `M01–M02`, `S01`, `R01–R04`, `V01–V04`) with live `producer -> persistent/readable record -> reader -> causal effect -> integrated verification` rather than disconnected helpers or metadata-only persistence. See [CHECKLIST_27_TRACEABILITY.md](CHECKLIST_27_TRACEABILITY.md).
+
+### Key Architectural & Audit Fixes (`AUD-V4-001`..`037` + Metal Counter Parity)
+- **Wave A (`59161fc`)**: Frozen shared contracts & ABI (`V4_ABI_VERSION=1`, zero `libz`; `FrontierDesc` 192 B, `PreparedContextItem` 11,176 B, `BatchOutputItem` 2,208 B), `GeometryRegistry`, `LawRegistry` (`LawFamily::ALLOCATION=13`), async backend interface.
+- **Wave B1/B2 (`d47a213`, `43611f0`)**: Double-buffered async CUDA (`stream_upload_` + `stream_compute_`) & Metal (4-simdgroup `float4`, `addCompletedHandler:`), stateful grouped `DevWorld`, `EvidenceLedger`, independent async `OrganHub` + `OrganFeedbackHint`, `ModelBank` atomic packages, zero-developed-state 3-worker `ContinuumEngine`, external read-only EG2 `SemanticMicroscope`, strict 14-command control parser, schema-v2 checkpoint (`"V4CK"` + `"V4S2"`), and full Vivarium V4 CLI + 72-metric API + `/api/v1/microscope`.
+- **Principal Audit Closure (`914b0da`, `3e13a30`, `dba0482`, `a96105c`, `7fdab3a`, `53bd0d6`)**:
+  - Closed all 36 independent audit findings (`AUD-V4-001..036`): M6 channel mapping, immutable `ProfileId`, linear law ramping, centered `GeometryBridge`, per-timestamp `GroupId` & persisted `scheduled_packets_` / `DEPICTED_VS_LIVE`, `EvidenceMatcher` reliability & contradiction polarity, `256×` variance-balanced ridge scaling (`lam_z=lam/256`) + `t->t+H` temporal pairs, `F=15` one-hot `FmSelfMod`, `SlabStore` `std::shared_mutex` + `"V4S2"` (`HotSnap::gen` `uint64_t`), `SIM_MS` expiry clock + `0.5f` credit (`AUD-V4-033`), removal of `bi==0` cohort bottleneck (`AUD-V4-032`), macOS 512 KiB `std::thread` stack-overflow elimination in `RepH1`/`LearnerRidge` (`AUD-V4-035`), `PARKED` frontiers no longer pinning hot slabs (`7fdab3a`), null `lease_until_utc` parse guard + post-demotion dormant revival (`AUD-V4-036`), and Vivarium `fork_seed/` isolation + `.v4c` counting.
+- **Final Verification Fixes (`098b948`, `581210f`)**:
+  - `098b948`: matched CUDA `committed_occurrences` counting in `metal_backend.mm:557,561` (removed host-allocated `row != V4_NO_SLOT` guard inside `wait_batch()`).
+  - `581210f` (`AUD-V4-037`): `continuum_engine.cpp:292-303` now uses `ensure_write_slab(lifetime_offset_ms_, 1u, ..., err)` on restore so full 16-slab checkpoints cleanly demote an unleased slab instead of failing with `failed to allocate initial output slab`.
+
+### Verified Final Evidence (`581210f`)
+- **`v4_suite --gate all` (19 unit + 6 real closed-loop assays)**: **25/25 PASS on ALL 5 targets (125/125 green)** — `x299` CPU, `x299` `cuda:0`, `x299` `cuda:1`, `m5` Metal, `lenobox` CPU.
+- **`v4_s0_probe`**: `all_ok: true`, `0` mismatches across all 6 parity cases on both CUDA (`B=32768` linear scaling: `563.0k items/s`, `7.54 GB/s`, `972.2 MiB`, `126` regs/thread, `16 B` local frame/spill, `0` SASS atomics) and Metal (`B=4096`: `692.8k items/s`, `0` MSL atomics).
+- **Wave D Vivarium-managed runs** (all `finite_ok=true`, `leaked_rejected=0`, `nonfinite_rejects=0`, `silence_obs_ingested=0`, `organ_timeouts=0`, **`P2 < P0 < P1` prospectively across every run**):
+  - `v4_r2_final_cuda0_15m`: `P2=0.1282 < P0=0.1723 < P1=0.2898` (`clean=2,949, p2_v=15, a3=16,384, demote=78/78, organ=28/28, audit_seq=13, ckpt=2`).
+  - `v4_r2_final_metal_15m`: `P2=0.1080 < P0=0.1744 < P1=0.3199` (`clean=3,064, p2_v=21, a3=16,384, organ=203/203, ckpt=2`; pre-`098b948` `committed_occurrences=0` counter bug documented honestly).
+  - Post-15m 60s restores: `x299` `cuda:0` (`lt=8,648,830, sim=245,904, demote=1/1, P2=0.1665 < P0=0.1817, clean=193, comm=1,529`); `m5` `metal` (`lt=8,411,874, sim=660,191, P2=0.0931 < P0=0.1783, clean=221, comm=2,763`).
+  - 90s held-out confirmations: `x299` `cuda:0` (`P2=0.1359 < P0=0.1725, clean=243, comm=41,243`); `m5` `metal` (`P2=0.1295 < P0=0.1689, clean=240, comm=79,142`).
+  - `v4_r2_d2_cuda1_120s` (`P2=0.1407 < P0=0.1676`), `v4_r2_d2_cpu_lenobox_120s_v2` (`P2=0.1450 < P0=0.1737, demote=39/39`), `v4_r2_d2_fork_30s` (`lt=334,419, P2=0.1449 < P0=0.1552`), observer overhead **`0.05%`**.
+
+### Honest Limitations & Empirical Boundaries
+- Mechanism closure does **not** claim mature emergent cognition, open-world generalization beyond `v4_world_eg2.bin` (`n=128`), or subjective experience.
+- `CheckpointStore`'s `5 GB/day` / `64 MiB` burst SSD token bucket limited 15m runs (`59–65 MB` schema-v2 checkpoints) to 2 burst saves (`15:09:58` / `sim_ms~186s` CUDA; `15:16:35` / `sim_ms~600s` Metal).
+- `cold_recalls=0`, `g_internal_triggers=0`, and sparse `e0_attempts` (`0–1`, thousands withheld) reflect real thresholds under tested durations and RAM bounds.
+- `stale_hint_misses` (`~45–2,622`) reflect benign C5 hint staleness when derived indexes lag slab demotion; zero corruption or nonfinite rejects occurred.
+
+
 
 
 

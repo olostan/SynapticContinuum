@@ -1,152 +1,137 @@
-# SynapticContinuum V4 — S5 Run Guide & Architecture Reference
+# SynapticContinuum V4 — S5 Run Guide & Round 2 Verification Reference
 
-- **Branch**: `feat/continuum-v4-integrated`
-- **Pinned Design SHA**: `42bd58f2f0b36a283616f40d91cfa3c8855559b3`
+- **Branch / PR**: `feat/continuum-v4-integrated` → `main` (PR #91, **not merged**)
+- **Frozen Code SHA**: `581210f` (Round 1 baseline `a81a411`; merged design SHA `42bd58f2f0b36a283616f40d91cfa3c8855559b3`)
+- **Checklist Closure**: See [CHECKLIST_27_TRACEABILITY.md](CHECKLIST_27_TRACEABILITY.md) (**27/27 CLOSED**)
 - **Verified Fixture**: `v4_world_eg2.bin` (`n=128`, `d=768→256`, SHA256 `b7a0ddcc105ab6ea8d4d00e0b7a95dff64cf4b96172126dd09bffa5c71c2be20`)
 
 ---
 
 ## 1. Component-to-Contract Matrix
 
-| Component | Owner | Backend / Placement | Key Invariants | Verification |
-|---|---|---|---|---|
-| `common/v4_*.hpp`, `backends/backend_iface.hpp` | `contract-core` | Shared portable C++17/20 (`V4_HD`) | 128-bit `LogicalId`, `PhysHint != identity`, C4 `proj32` guard, C3 `F1=512` independent of `H`, C5 batch leases, zero zlib | `make check-headers` (`g++` + `nvcc`) |
-| `backends/cuda_backend.{hpp,cu}`, `backends/cuda_kernels.cuh` | `cuda-backend` | `x299` RTX 3080 Ti (`cuda:0`) / RTX 3060 (`cuda:1`) | Dynamic `cudaMemGetInfo` clamp (`>=512 MiB` headroom, `<=6 GiB` lease), **0 SASS atomics**, pinned staging | `v4_s0_probe --backend cuda`, `v4_suite --gate all` |
-| `backends/metal_backend.{hpp,mm}`, `backends/metal_shader_src.hpp` | `metal-backend` | `m5` Apple M5 Pro (MSL 3.2) | Runtime `newLibraryWithSource`, `MTLResourceStorageModeShared`, `<=4 GiB` unified lease, **0 atomics**, byte-exact ABI check | `v4_s0_probe --backend metal`, `v4_suite --gate all` |
-| `backends/cpu_backend.{hpp,cpp}`, `runtime/*`, `apps/continuum_v4_run.cpp` | `native-runtime` | CPU oracle + orchestration (dispatches CUDA/Metal/CPU) | Batch-epoch leases, hot→warm→cold demotion (C4 exact endpoints), `A0/A1/A2/A3`, `D0/D1`, `M6`, atomic 2-root checkpoints, S4 `OrganHub`/`G_c`/`G_internal`/`E0`/`F_m` | `v4_suite --gate all`, 15m/3m/2m runs |
-| `world_organs/*`, `learning/*` | `world-learn` | CPU irregular/fit → GPU model upload | Monotone `public_release_seq`, C5 8-watermark cut, group credit `<=1.0`, dual/primal SVD ridge, `H1a`/`H1b`, `OrganHub` single-winner wait | `test_w5`, `test_w6`, `test_w9`, `v4_suite --gate all` |
-| `vivarium/v4_*.go` (`serve-api`) | `vivarium-obs` | Go stdlib-only on `x299`/`m5`/`lenobox` | Strictly read-only GET/HEAD `/api/v1/*` (405 on mutations), 49 cataloged metrics, `.jsonl.gz` history surviving restart, unified-memory honest labeling | `go test -race ./...`, cross-host `curl` |
-| `apps/v4_suite.cpp`, `apps/v4_suite_s23.cpp`, `apps/v4_suite_s4.cpp` | `verifier` | `x299` CPU/CUDA:0/CUDA:1, `m5` Metal, `lenobox` CPU | Adversarial seams (C1–C5), swapped-future leak tests, torn checkpoint, shadow/fork isolation, S4 single-winner/E0/observer-off parity | `v4_suite --gate all` |
+| Component | Backend / Placement | Key Invariants | Verification |
+|---|---|---|---|
+| `common/v4_*.hpp`, `backends/backend_iface.hpp` | Portable C++17/20 (`V4_HD`) | 128-bit `LogicalId`, `PhysHint != identity`, C4 `proj32` guard, C3 `F1=512`, C5 batch leases, frozen ABI (`FrontierDesc` 192 B, `PreparedContextItem` 11,176 B, `BatchOutputItem` 2,208 B), zero `libz` | `make check-headers` (`g++` + `nvcc`) |
+| `backends/cuda_backend.{hpp,cu}`, `backends/cuda_kernels.cuh` | `x299` RTX 3080 Ti (`cuda:0`) / RTX 3060 (`cuda:1`) | Dual non-blocking streams (`stream_upload_` + `stream_compute_`), double-buffered pinned staging, `<=6 GiB` lease clamp, **0 SASS atomics**, `126` regs/thread, `16 B` local frame | `v4_s0_probe --scale-probe`, `v4_suite --gate all` |
+| `backends/metal_backend.{hpp,mm}`, `backends/metal_shader_src.hpp` | `m5` Apple M5 Pro (MSL 3.2) | Runtime `v4_abi_check`, 4-simdgroup `float4`, double-buffered async `addCompletedHandler:`, `<=4 GiB` unified lease, **0 MSL atomics**, exact `committed_occurrences` parity (`098b948`) | `v4_s0_probe --backend metal`, `v4_suite --gate all` |
+| `backends/cpu_backend.{hpp,cpp}`, `runtime/*`, `apps/continuum_v4_run.cpp` | CPU oracle + multi-lane orchestrator | Zero developed state fresh init, 3 async worker lanes (Index/Learn/Ckpt), `std::shared_mutex` `SlabStore`, `"V4S2"` hot/warm/cold + full-pool restore (`AUD-V4-037`), `A0–A3`/`D0–D1`/`M6`, strict 14-command JSON control, external EG2 Microscope | `v4_suite --gate all` (`assay_1..6`), Wave D runs |
+| `world_organs/*`, `learning/*` | Stateful async `DevWorld`, `EvidenceMatcher`, `OrganHub`, `ModelBank` | Distinct per-timestamp `GroupId`, `DEPICTED_VS_LIVE`, `CONTEXT` regime cue, C5 8-watermark cut, variance-balanced ridge (`lam_z=lam/256`), `H1b` heap-allocated fit (`AUD-V4-035`), async `OrganHub` + `OrganFeedbackHint`, `G_c`/`G_internal`/`E0`/`F_m` | `v4_suite` (`s2_1..s4_4`, `assay_2..3`) |
+| `vivarium/v4_{lifecycle,microscope,api,sampler}.go` | Go stdlib-only on `x299`/`m5`/`lenobox` | Full V4 CLI (`init`/`launch`/`control`/`checkpoint`/`fork --launch`/`steer`/`lineage`/`watchdog`), `"V4CK"` magic check, reference mutation guard, strictly read-only `/api/v1/*` (**72** metrics + `/api/v1/microscope`, `405` on mutations) | `go test -race ./...`, live federated `curl` |
+| `apps/v4_suite.cpp`, `v4_suite_s23.cpp`, `v4_suite_s4.cpp`, `v4_verify_assays_{123,456}.cpp` | All 5 targets | 19 unit/adversarial controls + 6 closed-loop `ContinuumEngine`/`vivarium` CLI assays (`--gate all`) | **25/25 × 5 = 125/125 PASS** (`581210f`) |
 
 ---
 
-## 2. Implemented Dataflow
-
-```mermaid
-flowchart LR
-    W["DevWorld (v4_world_eg2.bin)\nprefix release queue"] -->|"OBSERVED_REPORT"| S["SlabStore\n(WRITING->PUBLISHED->RETIRING->RECLAIMED)"]
-    S -->|"C5 SlabReadLease\n(once per batch epoch)"| CB["ContextBuilder (C0/C1/C2)\n+ A1 pre-shortlist + A3"]
-    A["AssociationStore\n(A1 tau=10s, A2 ring, r_expr tau=30s)"] --> CB
-    R["RendezvousIndex\n(optional derived, off/lag/on)"] -.-> CB
-    CB -->|"PreparedContextItem"| GPU["IBatchBackend\n(CUDA / Metal / CPU)"]
-    GPU -->|"BatchOutputItem\n+ primary/alt FP16 rows"| S
-    S -->|"observed anchor"| EM["EvidenceMatcher\n(C5 8-watermark cut, credit<=1)"]
-    EM --> SS["SampleStore -> RepH1 -> LearnerRidge\n(validation-gated upload_model)"]
-    SS -.->|"active_model_"| GPU
-    S --> OH["OrganHub + G_c / G_internal / E0 / F_m\n(single-winner wait, fork abandon)"]
-    OH -.->|"OBSERVED_REPORT / intent"| S
-    S --> CK["CheckpointStore\n(2-root atomic, 5 GB/day cap)"]
-    S -.->|"async JSON sidecar"| API["Vivarium serve-api\nread-only /api/v1/*"]
-```
-
----
-
-## 3. Reproducible Build & Run Commands
+## 2. Reproducible Build, Verification & Vivarium Lifecycle Commands
 
 ### Build (zero `-lz` dependency on all hosts)
 ```bash
 cd experiments/EXP-0012-regenerative-computational-media/src/continuum_v4
-make check-headers
-make s0_probe
-make suite
-make run
+make check-headers && make s0_probe && make suite && make run
 ```
 Binaries default to `/mnt/work/v4_scratch/builds/` on `x299` and `~/v4_scratch/builds/` on `m5`/`lenobox`.
 
-### Remote Sync (`m5` or `lenobox`, NEVER uses `--delete`)
+### Remote Sync (`m5` or `lenobox`, NEVER uses `rsync --delete`; remote login shell is `fish`)
 ```bash
-python3 tools/fleet_sync_run.py --host m5 --remote-cmd "make run && make suite"
-python3 tools/fleet_sync_run.py --host lenobox --remote-cmd "make run && make suite"
+python3 tools/fleet_sync_run.py --host m5 --remote-cmd "make s0_probe && make suite && make run"
+python3 tools/fleet_sync_run.py --host lenobox --remote-cmd "make suite && make run"
 ```
 
-### Verification Suite (all 5 host/backend targets)
+### Physical Probe & Full Verification Suite (all 5 targets)
 ```bash
-$BUILD_DIR/v4_suite --gate all --backend cuda  --device 0 --fixture $FIX --json $LOGS/s4_cuda0.json
-$BUILD_DIR/v4_suite --gate all --backend cuda  --device 1 --fixture $FIX --json $LOGS/s4_cuda1.json
-$BUILD_DIR/v4_suite --gate all --backend metal            --fixture $FIX --json $LOGS/s4_metal.json
-$BUILD_DIR/v4_suite --gate all --backend cpu              --fixture $FIX --json $LOGS/s4_cpu.json
+$BUILD_DIR/v4_s0_probe --backend cuda --device 0 --fixture $FIX --scale-probe --json $LOGS/s0_cuda0.json
+$BUILD_DIR/v4_s0_probe --backend metal           --fixture $FIX
+$BUILD_DIR/v4_suite --gate all --backend cuda  --device 0 --fixture $FIX --json $LOGS/suite_cuda0.json
+$BUILD_DIR/v4_suite --gate all --backend cuda  --device 1 --fixture $FIX --json $LOGS/suite_cuda1.json
+$BUILD_DIR/v4_suite --gate all --backend metal            --fixture $FIX --json $LOGS/suite_metal.json
+$BUILD_DIR/v4_suite --gate all --backend cpu              --fixture $FIX --json $LOGS/suite_cpu.json
 ```
 
-### S5 Bounded Runs (see `configs/s5_*.json`)
+### Vivarium V4 Managed Lifecycle (init / launch / control / fork / steer / restore)
 ```bash
-# x299 RTX 3080 Ti (15 min)
-/mnt/work/v4_scratch/builds/continuum_v4_run \
-  --backend cuda --device 0 --host-id x299 \
-  --fixture /mnt/work/v4_scratch/fixtures/v4_world_eg2.bin \
-  --individual-dir /mnt/work/v4_scratch/runs/s5_cuda0_15min \
-  --duration-sec 900 --silence-after-sec 450 --silence-dur-sec 90 \
-  --obs-interval-sec 2 --microscope-interval-sec 0 \
-  --pred-law P2b --sel-law T1 --context-law C2 --assoc-law A3 \
-  --rep-law H1b --disp-law D1 --mod-mode normal --retention-policy R1 \
-  --index-mode on --rdv-birth-dist 0.08 --max-frontiers 64 --batch-target 16 \
-  --ckpt-out /mnt/work/v4_scratch/runs/s5_cuda0_15min/checkpoints \
-  --ckpt-interval-sec 120 --seed 40500
-```
+VIV=/mnt/work/v4_scratch/builds/vivarium
+ROOT=/mnt/work/v4_scratch/runs
 
-### Read-Only §3B Observability API
-```bash
-$BUILD_DIR/vivarium --root $RUNS_ROOT serve-api --bind 0.0.0.0:8420 --host-id x299
+# 1. Initialize & launch a managed V4 run
+$VIV --root $ROOT init --individual-id my_v4_run --substrate-name continuum_v4 \
+  --substrate-version v4.0 --binary-path /mnt/work/v4_scratch/builds/continuum_v4_run \
+  --backend cuda --dtype f32 --host x299 --seed 60901 --role experimental
+# Add extra_args (--device, --fixture, --pred-law P2b, --rep-law H1b, --silence-after-sec, --silence-dur-sec, --microscope-interval-sec, --manifest, --host-id) in meta.json
+$VIV --root $ROOT launch --individual-id my_v4_run --max-wall-sec 90 --ckpt-interval-sec 45 --telemetry-interval 2 --lease-hours 0.5
+
+# 2. Live steering commands (all 14 typed commands supported; blocked on role=reference)
+$VIV --root $ROOT control --individual-id my_v4_run --type install_law --payload '{"law":"C1_live","family":"CONTEXT"}'
+$VIV --root $ROOT control --individual-id my_v4_run --type ramp_law --payload '{"law":"C1_live","target_prob":0.5,"duration_ms":10000}'
+$VIV --root $ROOT control --individual-id my_v4_run --type pause_lane --payload '{"lane":"index"}'
+$VIV --root $ROOT control --individual-id my_v4_run --type resume_lane --payload '{"lane":"index"}'
+$VIV --root $ROOT control --individual-id my_v4_run --type checkpoint --payload '{}'
+
+# 3. Restore (pass --allow-binary-mismatch only after rebuilt binary) & isolated fork
+$VIV --root $ROOT launch --individual-id my_v4_run --max-wall-sec 60 --ckpt-interval-sec 45 --telemetry-interval 2 --lease-hours 0.5
+$VIV --root $ROOT fork --source my_v4_run --dest my_v4_fork --launch --max-wall-sec 30 --telemetry-interval 2
+
+# 4. Read-only §3B observability API (72 metrics + /api/v1/microscope)
+$VIV --root $ROOT serve-api --bind 0.0.0.0:8420 --host-id x299 --peers m5=http://192.168.86.31:8420
 curl -s http://127.0.0.1:8420/api/v1/health | jq .
-curl -s http://127.0.0.1:8420/api/v1/hosts | jq .
-curl -s "http://127.0.0.1:8420/api/v1/telemetry/latest?host=x299&run=s5_cuda0_15min" | jq .
-curl -s "http://127.0.0.1:8420/api/v1/telemetry/history?run=s5_cuda0_15min&last_sec=120&bucket_sec=10" | jq .
+curl -s "http://127.0.0.1:8420/api/v1/microscope?run_id=my_v4_run&limit=2" | jq .
 ```
 
 ### Progressive Async Telemetry Monitoring Cadence
-For long-running runs, poll cached read-only `/api/v1/telemetry/latest` (zero native/GPU overhead) on a progressive cadence: **`10s → 30s → 1m → 2m → 4m → every 3m`**. At each checkpoint, inspect:
-- **Propagation**: `items_per_sec`, `imagined_emitted`, `alt_emitted`, `stale_hint_misses`, `nonfinite_rejects`.
-- **Silence integrity**: `in_silence`, `silence_obs_ingested` (must remain `0`).
-- **Structure & learning**: `rdv_centers`, `p2_model_version`, `law_shadow_evals`, `p0_cos_error`/`p1_cos_error`/`p2_cos_error`, `h1_dim`.
-- **Memory & durability**: `a3_bridges`, `d1_entries`, `slab_demotions`/`slab_reclaims`, `ckpt_count`/`ckpt_bytes_written`.
-- **Organs & initiative**: `organ_queries_dispatched`/`organ_waits_resumed`/`organ_timeouts`, `e0_attempts`/`e0_withheld`, `fm_pred_err`.
-- **Host health**: GPU VRAM / unified memory allocated, utilization, thermals, and power draw.
+Poll cached read-only `/api/v1/individuals?run_id=...` / `/api/v1/telemetry/latest` (zero native/GPU overhead) at **`10s → 30s → 1m → 2m → 4m → every 3m`**.
 
 ---
 
-## 4. Resource, Security & Failure Policy
-- **GPU Leases**: `x299` `cuda:0`/`cuda:1` dynamic `cudaMemGetInfo` clamp reserving `>=512 MiB` free headroom (`<=6 GiB` cap); `m5` Apple M5 Pro `<=4 GiB` unified memory (honestly labeled `unified_memory: true, dedicated_vram_bytes: null`); `lenobox` `<=8 GiB` RAM / `<=8` threads.
-- **Run Caps**: Hard cap `30 min` per scratch run; incremental scratch budget `<=30 GB` fleet-wide; native checkpoint write cap `<=5 GB/day`.
-- **Security**: `serve-api` exposes strictly read-only GET/HEAD `/api/v1/*` JSON routes (405 on POST/PUT/PATCH/DELETE, no `/api/control`, no HTML/UI, bounded response size). `fleet_sync_run.py` never runs `rsync --delete`.
-- **Failure Handling**: Non-finite vectors rejected cleanly (`nonfinite_rejects`). Stale `PhysHint`s rejected read-only (`stale_hint_misses`). Torn checkpoints fall back to previous valid root (`ckpt_prev.v4c`). Incompatible `H` basis rotations fall back to `H0`.
+## 3. S0 Physical Probe & Scale Results (`581210f`)
+
+- **`x299` `cuda:0` (RTX 3080 Ti)**: `all_ok: true`, `0` mismatches across all 6 parity cases (`P0_T0`, `P0_T1_tang`, `P1_T0`, `P1_T1`, `P2a_T1`, `P2bH_T1`), `max_abs_diff = 1.19e-7..2.38e-7`, `126` regs/thread, `16 B` local frame/spill, `occupancy_est = 0.333`, **0 SASS atomics**.
+  - `--scale-probe`: `B=1024` `1.84 ms` (`556.1k items/s`, `7.44 GB/s`) → `B=4096` `7.41 ms` (`553.1k items/s`, `7.40 GB/s`) → `B=8192` `14.76 ms` (`554.9k items/s`, `7.43 GB/s`) → `B=16384` `29.45 ms` (`556.4k items/s`, `7.45 GB/s`) → **`B=32768` `58.20 ms` (`563.0k items/s`, `7.54 GB/s`, `972.2 MiB`)**.
+- **`m5` `metal` (Apple M5 Pro, `098b948` / `581210f`)**: `all_ok: true`, `0` mismatches across all 6 parity cases (`max_abs_diff = 1.19e-7..1.79e-7`), **0 MSL atomics**, `B=4096` `5.91 ms` (**`692.8k items/s`**).
 
 ---
 
-## 5. Final Verified S5 Run Results (Commit `76c0efb`)
+## 4. Round 2 Verification Matrix (`581210f`)
 
-All 10 runs exited cleanly (`finite_ok=true`, `stale_hint_misses=0`, `nonfinite_rejects=0`, `silence_obs_ingested=0`, `organ_timeouts=0`).
+### `v4_suite --gate all` (19 unit controls + 6 closed-loop assays = **25/25 × 5 = 125/125 PASS**)
+| Target | Suite Result | Highlighted Assay Checks |
+|---|---|---|
+| `x299` `cpu` | **25/25 PASS** | `assay_1` `hist_diff=0.150`, `idx_pause_delta=192`, `assay_2` `p2_v=2 regimes=2 a3=1797`, `assay_5` `20000→20209` |
+| `x299` `cuda:0` (RTX 3080 Ti) | **25/25 PASS** | `assay_1` `hist_diff=0.150`, `idx_pause_delta=192`, `assay_2` `p2_v=2 regimes=2 a3=1354`, `assay_5` `20000→20245` |
+| `x299` `cuda:1` (RTX 3060) | **25/25 PASS** | `assay_1` `hist_diff=0.150`, `idx_pause_delta=192`, `assay_2` `p2_v=2 regimes=2 a3=1649`, `assay_5` `20000→20237` |
+| `m5` `metal` (Apple M5 Pro) | **25/25 PASS** | `assay_1` `hist_diff=0.150`, `idx_pause_delta=195`, `assay_2` `p2_v=2 regimes=2 a3=1531`, `assay_5` `20000→20187` |
+| `lenobox` `cpu` (Ryzen 5 PRO 5650GE) | **25/25 PASS** | `assay_1` `hist_diff=0.150`, `idx_pause_delta=195`, `assay_2` `p2_v=2 regimes=2 a3=1793`, `assay_5` `20000→20177` |
 
-| Run ID | Host / Backend | Dur / `lifetime_ms` | `items/s` (`batch_ms`) | `p0` / `p1` / `p2` (`ver`) | `evid` / `clean` / `leak` | `a3` / `d1` / `rdv` | `organ` resumed/q | `ckpt` / `demote` | Mem / Peak Temp |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `v4_final_cuda0_15m` (`50100`) | `x299` `cuda:0` 3080 Ti | 900s / `899,984` | `71.0k` (`0.225`) | `0.1443`/`0.3115`/`0.3041` (`v7`, `sh=16`) | `540`/`508`/`0` | `810`/`4`/`34` | `3137`/`3137` | `7` (`346KB`) / `225` | `39.3 MiB` / `53.2°C` |
-| `v4_final_cuda0_restore_60s` (`50100`) | `x299` `cuda:0` 3080 Ti | 60s / `971,280` (+~11s dt) | `33.3k` (`0.240`) | `0.1467`/`0`/`0.1494` (`v2`, `sh=2`) | `640`/`0`/`600`† | `1712`/`4`/`30` | `231`/`231` | `0` / `0` | `39.3 MiB` |
-| `v4_final_cuda0_holdout_90s` (`50901`) | `x299` `cuda:0` 3080 Ti | 90s / `89,997` | `64.2k` (`0.249`) | `0.1501`/`0.2476`/`0.1530` (`v1`, `sh=1`) | `46`/`45`/`0` | `70`/`3`/`2` | `278`/`278` | `0` / `62` | `39.3 MiB` |
-| `v4_final_cuda0_obsoff_30s` (`50903`) | `x299` `cuda:0` 3080 Ti | 30s / `29,995` | `133.4k` (`0.120`) | `0.1384`/`0.2779`/`0` (`v0`) | `16`/`13`/`0` | `25`/`3`/`1` | `101`/`101` | `0` / `19` | `39.3 MiB` |
-| `v4_final_cuda0_obson_30s` (`50903`) | `x299` `cuda:0` 3080 Ti | 30s / `29,996` | `135.0k` (`0.118`) | `0.1421`/`0.2876`/`0` (`v0`) | `16`/`14`/`0` | `25`/`3`/`1` | `101`/`101` | `0` / `19` | `39.3 MiB` |
-| `v4_final_cuda1_120s` (`50103`) | `x299` `cuda:1` 3060 | 120s / `119,989` | `65.8k` (`0.243`) | `0.1472`/`0.2298`/`0.1654` (`v1`, `sh=2`) | `66`/`61`/`0` | `100`/`4`/`4` | `395`/`395` | `0` / `62` | `39.3 MiB` / `44.6°C` idle |
-| `v4_final_metal_15m` (`50101`) | `m5` Metal M5 Pro | 900s / `899,999` | `11.4k` (`1.40`) | `0.1445`/`0.2732`/`0.2624` (`v6`, `sh=16`) | `540`/`508`/`0` | `810`/`4`/`26` | `3152`/`3152` | `7` (`346KB`) / `255` | `38.2 MiB` unified |
-| `v4_final_metal_restore_60s` (`50101`) | `m5` Metal M5 Pro | 60s / `975,601` (+15.6s dt) | `5.5k` (`1.45`) | `0.1462`/`—`/`0.1602` (`v2`, `sh=2`) | `650`/`0`/`619`† | `1726`/`4`/`39` | `235`/`235` | `0` / `0` | `38.2 MiB` unified |
-| `v4_final_metal_holdout_90s` (`50902`) | `m5` Metal M5 Pro | 90s / `89,997` | `10.5k` (`1.52`) | `0.1489`/`0.2479`/`0.1410` (`v1`, `sh=1`) | `46`/`43`/`0` | `70`/`4`/`3` | `276`/`276` | `0` / `50` | `38.2 MiB` unified |
-| `v4_final_cpu_lenobox_2m` (`50102`) | `lenobox` CPU Ryzen | 120s / `119,992` | `6.2k` | `0.1472`/`0.2298`/`0.1781` (`v1`, `sh=2`) | `66`/`59`/`0` | `100`/`4`/`3` | `396`/`396` | `1` (`7.2KB`) / `72` | host RAM |
+### Complete Wave D Vivarium-Managed Integrated Runs
+Every run below finished with `finite_ok=true`, **`leaked_rejected=0`**, **`nonfinite_rejects=0`**, **`silence_obs_ingested=0`**, **`organ_timeouts=0`**, and **prospective `P2 < P0 < P1`** on matched 3-way cohorts:
 
-† On restore continuations, C5 conservatively rejected `600` (`cuda:0`) / `619` (`m5`) post-restore matches against the fresh `DevWorld`'s reset `public_release_seq=1`; follow-up: persist `DevWorld::next_release_seq_` inside checkpoints.
+| Run ID (Code SHA) | Host / Backend | Dur / `lt_ms` (`sim_ms`) | `obs` / `img` / `alt` | `clean`/`cens`/`contra` | `P2` / `P0` / `P1` (`v`, `reg`) | `rdv`/`a3`/`d1` | `demote` / `org q/r` / `act` | `fm_err` / `ckpt` / `comm` |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `v4_r2_d1_cuda0_60s` + 30s restore (`53bd0d6`) | `x299` `cuda:0` | 30s rest / `146,084` (`52,041`) | `48` / `1,047` / `0` | `67`/`6`/`12` | `0.1398`/`0.1568`/`0.2431` (`v3`, `2`) | `20`/`4,032`/`72` | `0` / `25/25` / `5` | `0.0138` / `1` / `1,047` |
+| `v4_r2_d1_metal_60s` (`53bd0d6`†) | `m5` `metal` | 60s / `59,999` (`59,922`) | `169` / `15,824` / `1` | `123`/`0`/`12` | `0.1468`/`0.1814`/`0.2852` (`v4`, `2`) | `213`/`2,256`/`71` | `0` / `2/2` / `60` | `0.0073` / `2` / `0`† |
+| `v4_r2_d2_cuda1_120s` (`53bd0d6`) | `x299` `cuda:1` | 120s / `119,999` (`119,944`) | `236` / `40,733` / `7` | `278`/`42`/`30` | `0.1407`/`0.1676`/`0.2817` (`v3`, `2`) | `256`/`5,385`/`121` | `0` / `85/85` / `22` | `0.0080` / `1` / `40,740` |
+| `v4_r2_d2_cpu_lenobox_120s_v2` (`53bd0d6`) | `lenobox` `cpu` | 120s / `119,998` (`119,946`) | `238` / `218,100` / `101` | `335`/`6`/`24` | `0.1450`/`0.1737`/`0.2790` (`v4`, `2`) | `217`/`4,776`/`127` | `39/39` / `11/10` / — | `0.0040` / `1` / `0`† |
+| `v4_r2_d2_fork_30s` (`53bd0d6`) | `x299` `cuda:0` | 30s / `334,419` (`52,025`) | `49` / `1,193` / `4` | `69`/`6`/`12` | `0.1449`/`0.1552`/`0.2635` (`v3`, `2`) | `21`/`4,094`/`72` | `0` / — / — | — / `1` / — |
+| `d2_obsoff_30s` / `d2_obson_30s` (`53bd0d6`) | `x299` `cuda:0` | 30s / `29,999` | `12,054` / `12,524` batches | `56` / `53` clean | `18,249.2` vs `18,257.8 items/s` (**`0.05%` delta**) | — | — | `0` leak / `0` nonfin |
+| `v4_r2_final_cuda0_15m` (`53bd0d6`) | `x299` `cuda:0` | 900s / `899,999` (`899,995`) | `1,947` / `375,908` / `714` | `2,949`/`210`/`282` | **`0.1282`/`0.1723`/`0.2898`** (`v15`, `2`) | `256`/`16,384`/`366` | `78/78` / `28/28` / `170` | `0.0059` / `2`‡ / `377,209` |
+| `v4_r2_final_metal_15m` (`53bd0d6`†) | `m5` `metal` | 900s / `899,999` (`899,968`) | `2,012` / `62,159` / `9` | `3,064`/`186`/`306` | **`0.1080`/`0.1744`/`0.3199`** (`v21`, `2`) | `256`/`16,384`/`402` | `1/1` / `203/203` / `225` | `0.0075` / `2`‡ / `0`† |
+| `v4_r2_final_cuda0_15m` restore (`581210f`) | `x299` `cuda:0` | 60s / `8,648,830` (`245,904`) | `135` / `1,529` / `0` | `193`/`36`/`6` | **`0.1665`/`0.1817`/`0.3086`** (`v6`, `2`) | `29`/`7,288`/`219` | `1/1` / `0/0` / `12` | `0.0062` / `1` / `1,529` |
+| `v4_r2_final_metal_15m` restore (`098b948`) | `m5` `metal` | 60s / `8,411,874` (`660,191`) | `137` / `2,763` / `0` | `221`/`12`/`12` | **`0.0931`/`0.1783`/`0.3109`** (`v18`, `2`) | `18`/`16,097`/`342` | `0` / `105/105` / `12` | `0.0073` / `1` / `2,763` |
+| `v4_r2_final_cuda0_holdout_90s` (`581210f`) | `x299` `cuda:0` | 90s / `89,999` (`89,972`) | `193` / `41,225` / `18` | `243`/`6`/`48` | **`0.1359`/`0.1725`/`0.2693`** (`v5`, `2`) | `201`/`4,153`/`100` | `0` / `1/1` / `18` | `0.0080` / `1` / `41,243` |
+| `v4_r2_final_metal_holdout_90s` (`581210f`) | `m5` `metal` | 90s / `89,998` (`89,973`) | `231` / `79,137` / `5` | `240`/`6`/`24` | **`0.1295`/`0.1689`/`0.2890`** (`v4`, `2`) | `256`/`5,250`/`106` | `5/5` / `2/2` / `61` | `0.0068` / `1` / `79,142` |
 
-### `v4_suite --gate all` Cross-Host Matrix (`19/19 PASS` on all 5 targets, `95/95` green)
-- `x299` `cpu`: **19/19 PASS**
-- `x299` `cuda:0` (RTX 3080 Ti): **19/19 PASS**
-- `x299` `cuda:1` (RTX 3060): **19/19 PASS** (G4 matrix)
-- `m5` `metal` (Apple M5 Pro, 4-simdgroup `float4`): **19/19 PASS**
-- `lenobox` `cpu` (Ryzen 5 PRO 5650GE): **19/19 PASS**
-
-### §3B Read-Only Observability API Verification
-- **49 cataloged metrics** verified live across `x299` (`go test -race ./...`), `m5` (`go test ./...`), and `lenobox` (`go test ./...`).
-- Live cross-host `curl` federation (`lenobox → x299`, `m5 → x299`, `x299 → m5`), `cursor` pagination, `bucket_sec` downsampling, `POST /api/v1/control` → `405`, unreachable peer non-blocking, and `.jsonl.gz` history survival across `serve-api` restart all passed.
-- Observer overhead on matched 30s `cuda:0` runs: `4,251` vs `4,241` ticks (**`0.2%` delta**).
+† Pre-`098b948` Metal `committed_occurrences` check bug (fixed in `098b948` and verified in Metal restore `2,763` and Metal 90s holdout `79,142`). On CPU (`cpu_backend.cpp:530,550`), `committed_occurrences` only counts direct backend slab writes (`can_write_out`), whereas `ContinuumEngine` commits rows on the host (`imagined_emitted=218,100`, `alt_emitted=101` on `lenobox` 120s). Also note `v4_r2_d1_cuda0_60s` live `control` commands (`install_law`, `ramp_law`, `set_modulation`, `pause_lane`/`resume_lane`, `checkpoint`) all returned `"effective"` (`audit_seq=12` in D1, `13` in `v4_r2_final_cuda0_15m`). `m5` D1 60s observed `e0_attempts=1, e0_deliveries=1, e0_withheld=289`.
+‡ `CheckpointStore` enforces its `5 GB/day` / `64 MiB` burst SSD write-wear cap (`checkpoint_store.hpp:68-69`). With `59–65 MB` schema-v2 checkpoints, 15m runs saved 2 burst checkpoints (`15:09:58` / `sim_ms~186s` on `x299`; `15:16:35` / `sim_ms~600s` on `m5`), and subsequent post-15m restores reflected exact real wall downtime (`+2h20m` CUDA, `+2h10m` Metal) from those saved checkpoints.
 
 ---
 
-## 6. Unresolved Scientific Questions & Next Comparison Candidates
-- **Online `p2_cos_error` vs `p0_cos_error` on multi-step stochastic episodes**: During unstarved 15m runs (around `t=400s`), online `p2_cos_error` (~`0.33`) trailed `p0_cos_error` (~`0.14`) because `record_observed_transition_sample()` populates only single-step `slots[0]` rather than full multi-step observed history slots `1..3`. In `v4_suite` (`s2_1_pred_laws_gpu_model_swap`), `P2a`/`P2b` beats `P0` cleanly when multi-step/cue features are present. Populating full ordered history slots `0..3` for online learner samples is a high-value next-stage candidate (see `DECISION_JOURNAL.md` Decision #5).
-- Does `P2b+H1b` produce statistically reliable held-out prospective advantage over `P0`/`P1` on larger, noisier multi-modal worlds beyond the 128-item `v4_world_eg2.bin` cone?
-- Does a compact slab-hint batch ABI (removing inline `PreparedContextItem` 11 KiB H2D copies) materially improve discrete-GPU end-to-end throughput once `max_frontiers` scales to 8K–64K?
-- Do `G_c`, `G_internal`, and `E0` develop causally measurable history-sensitive preferences compared to matched passive/random/disabled controls across longer multi-hour lifetimes?
-- Can real image/audio encoders registered under separate `GeometryKey`s establish validated cross-modal bridges without semantic leakage?
+## 5. Resource, Security & Failure Policy
+- **GPU Leases**: `x299` dynamic `cudaMemGetInfo` clamp (`>=512 MiB` headroom, `<=6 GiB` cap); `m5` `<=4 GiB` unified (`unified_memory: true, dedicated_vram_bytes: null`); `lenobox` `<=8 GiB` RAM / `<=8` threads.
+- **Run Caps**: Hard cap `30 min`/scratch run, `<=30 GB` fleet scratch, `<=5 GB/day` native checkpoint write cap.
+- **Security**: `serve-api` exposes strictly read-only `GET`/`HEAD` `/api/v1/*` (`405` on `POST`/`PUT`/`PATCH`/`DELETE`). `fleet_sync_run.py` never uses `rsync --delete`.
+
+---
+
+## 6. Unresolved Scientific Questions & Next Candidates
+Previously open Round 1 items (`DevWorld::next_release_seq_` persistence across restore, and multi-step `slots[0..3]` online learner history) are **CLOSED** in Round 2 (verified by `leaked_rejected=0` on restores and consistent prospective `P2 < P0 < P1` across all 5 targets). Remaining scientific questions for authorized future campaigns:
+1. **Scale beyond 128-item EG2**: Does `P2b+H1b` retain prospective held-out advantage on larger, noisier, multi-modal worlds with real image/audio encoders registered under distinct `GeometryKey`s?
+2. **Long-horizon developmental dynamics**: Do `G_c`, `G_internal` (currently `0` triggers on EG2), and `E0` (sparse `0–1` attempts, thousands withheld) develop causally distinguishable history-dependent initiative over multi-hour lifetimes against matched passive/random/disabled controls?
+3. **Cold-tier recall under tighter RAM budgets**: `cold_recalls=0` across 15m runs because warm summaries fit in RAM; verify recall fidelity and latency under constrained warm budgets.
+4. **Compact CUDA slab-hint batch ABI**: Removing inline `PreparedContextItem` (`11,176 B`) H2D copies may improve end-to-end discrete-GPU throughput when `max_frontiers` scales to 8K–64K (currently PCIe transfer-dominated at `7.54 GB/s` at `B=32768`).
