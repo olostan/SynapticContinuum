@@ -1,0 +1,41 @@
+{
+  "config_id": "s5_metal_15min",
+  "schema_version": 1,
+  "host_id": "m5",
+  "backend": "metal",
+  "device": 0,
+  "vram_lease_mb": 4096,
+  "unified_memory": true,
+  "fixture": "~/v4_scratch/fixtures/v4_world_eg2.bin",
+  "fixture_sha256": "b7a0ddcc105ab6ea8d4d00e0b7a95dff64cf4b96172126dd09bffa5c71c2be20",
+  "duration_sec": 900,
+  "silence_after_sec": 450,
+  "silence_dur_sec": 90,
+  "obs_interval_sec": 2,
+  "microscope_interval_sec": 0,
+  "ckpt_interval_sec": 120,
+  "ckpt_write_cap_gb_per_day": 5.0,
+  "max_frontiers": 64,
+  "batch_target": 16,
+  "laws": {
+    "pred_law": "P2b",
+    "sel_law": "T1",
+    "context_law": "C2",
+    "assoc_law": "A3",
+    "rep_law": "H1b",
+    "disp_law": "D1",
+    "mod_mode": "normal",
+    "retention_policy": "R1",
+    "index_mode": "on",
+    "rdv_birth_dist": 0.08,
+    "organs": {
+      "organ_hub": true,
+      "g_c": true,
+      "g_internal": true,
+      "e0": true,
+      "f_m": true
+    }
+  },
+  "seed": 40501,
+  "notes": "S5 15-minute (900s) Apple M5 Pro Metal MSL 3.2 integrated run with <=4 GiB unified lease, full S0-S4 stack, strict silence 450..540s, checkpoints every 120s."
+}

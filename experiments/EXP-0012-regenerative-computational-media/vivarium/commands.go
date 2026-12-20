@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -329,7 +330,28 @@ func launchIndividual(root, indID string, opts launchOpts) (map[string]any, erro
 	}
 
 	var resolvedResume string
-	if opts.ResumeCkpt != "" {
+	isV4 := isV4Individual(&meta)
+	if isV4 {
+		ckptDir := filepath.Join(indDir, "checkpoints")
+		if opts.ResumeCkpt != "" {
+			rp, err := filepath.Abs(expandUser(opts.ResumeCkpt))
+			if err != nil {
+				return nil, err
+			}
+			dir := rp
+			if fi, statErr := os.Stat(rp); statErr == nil && !fi.IsDir() {
+				dir = filepath.Dir(rp)
+			}
+			if _, err := verifyV4Checkpoint(dir); err != nil {
+				return nil, fmt.Errorf("verify V4 resume checkpoint: %w", err)
+			}
+			resolvedResume = dir
+		} else if !opts.Fresh {
+			if _, err := verifyV4Checkpoint(ckptDir); err == nil {
+				resolvedResume = ckptDir
+			}
+		}
+	} else if opts.ResumeCkpt != "" {
 		rp, err := filepath.Abs(expandUser(opts.ResumeCkpt))
 		if err != nil {
 			return nil, err
@@ -350,7 +372,11 @@ func launchIndividual(root, indID string, opts launchOpts) (map[string]any, erro
 		}
 	}
 
-	cmdArgs := []string{
+	var cmdArgs []string
+	if isV4 {
+		cmdArgs = buildV4LaunchArgs(indDir, &meta, opts, resolvedResume)
+	} else {
+		cmdArgs = []string{
 		"--individual-dir", indDir,
 		"--seed", strconv.FormatUint(meta.Seed, 10),
 		"--mode", opts.Mode,
@@ -393,6 +419,7 @@ func launchIndividual(root, indID string, opts launchOpts) (map[string]any, erro
 	}
 	if opts.SC12Variant != "" {
 		cmdArgs = append(cmdArgs, "--sc12-variant", opts.SC12Variant)
+	}
 	}
 
 	logP := filepath.Join(indDir, "runtime.log")
@@ -605,6 +632,9 @@ func collectIndividualStatusWithTail(root, indID string, telTail []TelemetryRow)
 		}
 	}
 
+	if len(telTail) == 0 && isV4Individual(&meta) {
+		readV4StatusFallback(indDir, &st)
+	}
 	tick := st.Tick
 	finiteOK := st.FiniteOK
 	lastCkptID := st.LastCkptID
@@ -903,11 +933,19 @@ func runSteer(globalRoot string, args []string) error {
 	indDir := filepath.Join(root, indID)
 	meta, err := readJSONFile[Meta](filepath.Join(indDir, "meta.json"))
 	if err != nil {
-		return fmt.Errorf("individual %q not initialized at %s: %w", indID, indDir, err)
+		return fmt.Errorf("individual %q not initialized at %s", indID, indDir)
 	}
 	payload, err := parsePayload(payloadRaw)
 	if err != nil {
 		return err
+	}
+	if isV4Individual(&meta) {
+		out, err := dispatchV4Control(context.Background(), root, indID, meta, cmdType, payload, cmdID, ttlSec, wait, timeoutSec, allowReference)
+		if err != nil {
+			return err
+		}
+		printJSON(out)
+		return nil
 	}
 	if validControlTypes[cmdType] {
 		if err := validateControlPayload(cmdType, payload); err != nil {
@@ -972,8 +1010,49 @@ func runCheckpoint(globalRoot string, args []string) error {
 		return err
 	}
 	indDir := filepath.Join(root, indID)
-	if _, err := os.Stat(filepath.Join(indDir, "meta.json")); err != nil {
+	meta, metaErr := readJSONFile[Meta](filepath.Join(indDir, "meta.json"))
+	if metaErr != nil {
 		return fmt.Errorf("individual %q not initialized at %s", indID, indDir)
+	}
+	if isV4Individual(&meta) {
+		enq, err := enqueueV4Command(indDir, "checkpoint", map[string]any{"milestone": milestone, "reason": reason}, cmdID, ttlSec)
+		if err != nil {
+			return err
+		}
+		if noWait {
+			printJSON(enq)
+			return nil
+		}
+		ack, err := waitForAck(indDir, enq.CmdID, time.Duration(timeoutSec*float64(time.Second)))
+		if err != nil {
+			return err
+		}
+		enq.Ack = ack
+		if ack == nil {
+			printJSON(enq)
+			return fmt.Errorf("timed out waiting for V4 checkpoint ack %s", enq.CmdID)
+		}
+		if ack.Status != "effective" && ack.Status != "applied" && ack.Status != "ok" {
+			printJSON(enq)
+			return fmt.Errorf("V4 checkpoint command %s failed with status %s (%s)", enq.CmdID, ack.Status, ack.Detail)
+		}
+		vp, err := verifyV4Checkpoint(filepath.Join(indDir, "checkpoints"))
+		if err != nil {
+			printJSON(enq)
+			return err
+		}
+		sha, sz, _ := sha256File(vp)
+		printJSON(map[string]any{
+			"cmd_id":         enq.CmdID,
+			"idempotent_hit": enq.IdempotentHit,
+			"ack":            ack,
+			"verified_checkpoint": map[string]any{
+				"ckpt_id":    filepath.Base(vp),
+				"bin_sha256": sha,
+				"bin_bytes":  sz,
+			},
+		})
+		return nil
 	}
 	enq, err := enqueueCommand(
 		indDir,
@@ -1165,6 +1244,17 @@ func runFork(globalRoot string, args []string) error {
 	parentRunning := parentStatus.State == "running" &&
 		(parentStatus.Host == "" || parentStatus.Host == currentHost()) &&
 		isPIDAlive(parentStatus.PID)
+
+	if isV4Individual(&parentMeta) {
+		out, err := runV4Fork(root, parentID, childID, parentMeta, parentRunning, timeoutSec,
+			binPath, binSHA, cfgPath, cfgSHA, subName, subVer, backend, dtype, compiler, seedStr, role,
+			doLaunch, lOpts, leaseUntil, leaseHours, leaseSec)
+		if err != nil {
+			return err
+		}
+		printJSON(out)
+		return nil
+	}
 
 	ckptID := fromCkpt
 	if ckptID == "" && parentRunning && !useLatest {
@@ -1462,6 +1552,15 @@ func runLineage(globalRoot string, args []string) error {
 				"tick":       latestCkpt.Tick,
 				"bin_sha256": latestCkpt.BinSHA256,
 			}
+		} else if isV4Individual(&meta) {
+			if vp, verr := verifyV4Checkpoint(filepath.Join(indDir, "checkpoints")); verr == nil {
+				sha, sz, _ := sha256File(vp)
+				ckptObj = map[string]any{
+					"ckpt_id":    filepath.Base(vp),
+					"bin_sha256": sha,
+					"bin_bytes":  sz,
+				}
+			}
 		}
 		var metObj any = nil
 		if len(telTail) > 0 {
@@ -1473,6 +1572,13 @@ func runLineage(globalRoot string, args []string) error {
 				"experiential_events": lt.ExperientialEvents,
 				"finite_ok":           lt.FiniteOK,
 				"quiet_frac":          lt.QuietFrac,
+			}
+		} else if isV4Individual(&meta) {
+			if raw, rerr := os.ReadFile(filepath.Join(indDir, "v4_telemetry_latest.json")); rerr == nil {
+				var obj map[string]any
+				if json.Unmarshal(raw, &obj) == nil {
+					metObj = obj
+				}
 			}
 		}
 		entries = append(entries, map[string]any{

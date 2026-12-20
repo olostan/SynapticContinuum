@@ -1,0 +1,41 @@
+{
+  "config_id": "s5_cpu_lenobox",
+  "schema_version": 1,
+  "host_id": "lenobox",
+  "backend": "cpu",
+  "device": 0,
+  "ram_lease_mb": 8192,
+  "max_threads": 8,
+  "fixture": "~/v4_scratch/fixtures/v4_world_eg2.bin",
+  "fixture_sha256": "b7a0ddcc105ab6ea8d4d00e0b7a95dff64cf4b96172126dd09bffa5c71c2be20",
+  "duration_sec": 120,
+  "silence_after_sec": 60,
+  "silence_dur_sec": 20,
+  "obs_interval_sec": 2,
+  "microscope_interval_sec": 0,
+  "ckpt_interval_sec": 45,
+  "ckpt_write_cap_gb_per_day": 5.0,
+  "max_frontiers": 32,
+  "batch_target": 8,
+  "laws": {
+    "pred_law": "P2b",
+    "sel_law": "T1",
+    "context_law": "C2",
+    "assoc_law": "A3",
+    "rep_law": "H1b",
+    "disp_law": "D1",
+    "mod_mode": "normal",
+    "retention_policy": "R1",
+    "index_mode": "on",
+    "rdv_birth_dist": 0.08,
+    "organs": {
+      "organ_hub": true,
+      "g_c": true,
+      "g_internal": true,
+      "e0": true,
+      "f_m": true
+    }
+  },
+  "seed": 40502,
+  "notes": "S5 120s lenobox Ryzen CPU oracle/sparse profile (<=8 GiB RAM, <=8 threads, zero zlib dependency)."
+}

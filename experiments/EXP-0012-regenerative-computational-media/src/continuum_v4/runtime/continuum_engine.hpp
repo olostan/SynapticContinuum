@@ -1,0 +1,526 @@
+#pragma once
+// SynapticContinuum V4 — Unified Wave B2 live developmental engine.
+// Closes ALL 27 Round-2 requirements:
+//   - Genuine zero developed state on fresh init (no pre-seeded occurrences/frontiers/RDV).
+//   - Independent async worker lanes (Index, Evidence/Learner, OrganHub, Checkpoint).
+//   - Fair due-time scheduling, uniform-law batching via LawRegistry::sample_route(),
+//     pre-reserved authoritative ActIds, double-buffered submit_batch_async/poll_batch_async.
+//   - Unified prospective cohort (P0/P1/P2 sealed directly from live native AsOfContext).
+//   - Smooth v4_context_sig_hash for A2/A3/D1/E0; real WAITING_FOR_ORGAN & revival.
+//   - Faithful per-trajectory slab demotion & schema v2 full-fidelity checkpoint/fork.
+//   - All 72 Round-2 honest telemetry metrics + strict typed ControlCmd/ACK.
+
+#include "../backends/backend_iface.hpp"
+#include "../common/v4_geometry.hpp"
+#include "../common/v4_law_registry.hpp"
+#include "../learning/learner_ridge.hpp"
+#include "../learning/model_bank.hpp"
+#include "../learning/rep_h1.hpp"
+#include "../learning/sample_store.hpp"
+#include "../world_organs/dev_world.hpp"
+#include "../world_organs/evidence_matcher.hpp"
+#include "../world_organs/initiative_laws.hpp"
+#include "../world_organs/organ_hub.hpp"
+#include "assoc_durable.hpp"
+#include "association_store.hpp"
+#include "checkpoint_store.hpp"
+#include "context_builder.hpp"
+#include "continuum_control.hpp"
+#include "microscope.hpp"
+#include "modulation_alloc.hpp"
+#include "rendezvous_index.hpp"
+#include "slab_store.hpp"
+#include "trajectory_history.hpp"
+
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace v4 {
+
+enum class IndexMode : uint8_t {
+    ON  = 0,
+    LAG = 1,
+    OFF = 2
+};
+
+struct EngineConfig {
+    std::string     backend_name        = "cpu";
+    int             device_index        = 0;
+    uint64_t        vram_lease_bytes    = 0;
+    std::string     fixture_path;
+    std::string     manifest_path;
+    std::string     host_id;
+    std::string     lineage_id          = "v4_main";
+    uint64_t        seed                = 42ULL;
+    uint64_t        initial_ns_epoch    = 1ULL;
+
+    PredLaw         pred_law            = PredLaw::P1;
+    SelLaw          sel_law             = SelLaw::T1;
+    FeatureLaw      feature_law         = FeatureLaw::F1;
+    ContextLaw      context_law         = ContextLaw::C2_DIVERSE;
+    IndexMode       index_mode          = IndexMode::ON;
+    uint64_t        index_lag_ms        = 200ULL;
+    float           rdv_birth_dist      = 0.08f;
+    bool            enable_a1           = true;
+    bool            enable_a2           = true;
+    bool            enable_a3           = true;
+    HBasisMode      rep_mode            = HBasisMode::H1A_VARIANCE;
+    bool            enable_d1           = true;
+    ModMode         mod_mode            = ModMode::NORMAL;
+    RetentionPolicy retention_policy    = RetentionPolicy::R1_STRATIFIED;
+    bool            tangent_control     = false;
+
+    uint32_t        n_slabs             = 16u;
+    uint32_t        rows_per_slab       = 4096u;
+    uint64_t        max_warm_bytes      = 16ULL * 1024ULL * 1024ULL;
+    uint64_t        max_cold_bytes      = 32ULL * 1024ULL * 1024ULL;
+    bool            enable_cold_recall  = true;
+    uint32_t        max_model_slots     = 8u;
+    uint32_t        initial_frontiers   = 8u;
+    uint32_t        max_frontiers       = 64u;
+    uint32_t        batch_target        = 16u;
+    uint32_t        world_step_ms       = 100u;
+    uint32_t        learn_interval_samples = 12u;
+    float           t1_hab_boost        = 3.5f;
+    float           rdv_imagined_dedup_cos = 0.985f;
+    float           a1_admit_threshold  = 0.10f;
+
+    uint64_t        silence_start_ms    = 0;
+    uint64_t        silence_end_ms      = 0;
+
+    std::string     ckpt_in_dir;
+    std::string     ckpt_out_dir;
+    std::string     fork_from_dir;
+    uint64_t        ckpt_interval_ms    = 45000ULL;
+
+    bool            enable_organs       = true;
+    bool            allow_internal_organs_in_silence = true;
+    bool            enable_e0           = true;
+    bool            enable_actions      = true;
+    bool            scripted_action_control = false;
+    bool            observer_enabled    = true;
+    uint64_t        microscope_interval_ms = 0;
+    std::string     microscope_path;
+};
+
+struct EngineMetrics {
+    uint64_t tick                     = 0;
+    uint64_t lifetime_ms              = 0;
+    uint64_t sim_ms                   = 0;
+    bool     in_silence               = false;
+    bool     finite_ok                = true;
+
+    uint64_t observed_ingested        = 0;
+    uint64_t imagined_emitted         = 0;
+    uint64_t alt_emitted              = 0;
+    uint64_t parked_count             = 0;
+    uint64_t batches_executed         = 0;
+    uint64_t stale_hint_misses        = 0;
+    uint64_t nonfinite_rejects        = 0;
+    uint64_t silence_obs_ingested     = 0;
+
+    uint64_t commitments_admitted     = 0;
+    uint64_t evidence_matched         = 0;
+    uint64_t prospective_clean        = 0;
+    uint64_t leaked_rejected          = 0;
+    uint64_t prospective_censored     = 0;
+    uint64_t prospective_contradictions = 0;
+    float    mean_cos_error           = 0.0f;
+    float    p0_cos_error             = 0.0f;
+    float    p1_cos_error             = 0.0f;
+    float    p2_cos_error             = 0.0f;
+    float    prospective_p0_cos_error = 0.0f;
+    float    prospective_p1_cos_error = 0.0f;
+    float    prospective_p2_cos_error = 0.0f;
+    float    mean_mode_dispersion     = 0.0f;
+
+    uint32_t p2_model_version         = 0;
+    uint32_t h1_dim                   = 0;
+    uint64_t learner_fits             = 0;
+    uint32_t active_regime_models     = 0;
+    uint64_t a3_bridges               = 0;
+    uint64_t d1_entries               = 0;
+    uint64_t ckpt_count               = 0;
+    uint64_t ckpt_bytes_written       = 0;
+    uint64_t law_shadow_evals         = 0;
+    uint64_t control_audit_seq        = 0;
+    uint64_t slab_demotions           = 0;
+    uint64_t slab_reclaims            = 0;
+    uint64_t cold_recalls             = 0;
+    uint64_t dormant_revivals         = 0;
+    uint64_t lane_drops               = 0;
+    uint64_t rdv_visits_dropped       = 0;
+    uint64_t protected_declined       = 0;
+
+    uint64_t organ_queries_dispatched = 0;
+    uint64_t organ_waits_resumed      = 0;
+    uint64_t organ_timeouts           = 0;
+    uint64_t organ_refusals           = 0;
+    uint64_t organ_late_recalls       = 0;
+    uint64_t organ_publish_failures   = 0;
+    uint64_t organ_feedback_sent      = 0;
+    uint64_t g_internal_triggers      = 0;
+    uint64_t e0_attempts              = 0;
+    uint64_t e0_withheld              = 0;
+    uint64_t e0_deliveries            = 0;
+    uint64_t e0_replies               = 0;
+    uint64_t action_effects_observed  = 0;
+    uint64_t native_actions_dispatched = 0;
+    uint64_t native_actions_withheld  = 0;
+    uint64_t scripted_actions_dispatched = 0;
+    uint64_t scripted_action_effects  = 0;
+    uint64_t gc_evals_completed       = 0;
+    uint64_t gc_evals_censored        = 0;
+    uint64_t action_evals_completed   = 0;
+    uint64_t action_evals_censored    = 0;
+    float    fm_pred_err              = 0.0f;
+
+    uint32_t active_frontiers         = 0;
+    uint32_t delayed_frontiers        = 0;
+    uint32_t parked_frontiers         = 0;
+    uint32_t waiting_frontiers        = 0;
+    uint32_t ready_breadth            = 0;
+    uint64_t useful_candidates        = 0;
+    uint64_t committed_occurrences    = 0;
+    uint32_t rdv_centers              = 0;
+    uint64_t a1_entries               = 0;
+    uint64_t a1_pre_shortlist_hits    = 0;
+
+    double   last_batch_ms            = 0.0;
+    double   last_compute_ms          = 0.0;
+    double   last_gather_ms           = 0.0;
+    double   prep_ms                  = 0.0;
+    double   device_ms                = 0.0;
+    double   idle_ms                  = 0.0;
+    double   items_per_sec            = 0.0;
+    double   window_items_per_sec     = 0.0;
+    uint64_t vram_allocated_bytes     = 0;
+    uint64_t vram_free_bytes          = 0;
+    uint64_t hot_bytes                = 0;
+    uint64_t warm_bytes               = 0;
+    uint64_t cold_bytes               = 0;
+    float    mod_m[V4_M_DIM]{};
+    uint64_t mod_rev                  = 0;
+
+    std::string backend_name;
+    std::string device_name;
+    std::string host_id;
+    std::string law_profile_str;
+};
+
+struct PendingObsItem {
+    ObservationPacket obs;
+    ActId             published_act_id;
+    PhysHint          hint;
+    uint64_t          ctx_sig_hash = 0;
+};
+
+class ContinuumEngine {
+public:
+    ContinuumEngine();
+    ~ContinuumEngine();
+
+    bool init(const EngineConfig& cfg,
+              std::unique_ptr<IBatchBackend> backend,
+              std::string* err = nullptr);
+
+    void shutdown();
+
+    bool step(uint64_t elapsed_ms, std::string* err = nullptr);
+
+    // Typed live steering (validates bounds, updates LawRegistry/Mod/Lane, returns ACK).
+    ControlAck apply_control_json(const std::string& json, uint64_t lifetime_ms, bool* out_stop = nullptr);
+    void pause_lane(RuntimeLane lane, bool paused);
+    void set_observer_enabled(bool enabled) { cfg_.observer_enabled = enabled; }
+    void set_enable_cold_recall(bool enabled);
+    void enqueue_world_packet(const ObservationPacket& pkt);
+    void set_law_override(PredLaw pred, SelLaw sel, ContextLaw ctx, bool enable_a1, IndexMode idx);
+    void set_modulation(const float m[V4_M_DIM], uint64_t lifetime_ms);
+    void set_silence_window(uint64_t start_ms, uint64_t end_ms);
+    bool save_checkpoint(uint64_t now_wall_ms, bool force = false, std::string* err = nullptr);
+    bool fork_lineage(const std::string& dst_dir, const std::string& new_lineage_id,
+                      uint64_t now_wall_ms, std::string* err = nullptr);
+
+    EngineMetrics metrics() const;
+    std::string telemetry_json(const std::string& wall_utc) const;
+    bool has_ready_work(uint64_t elapsed_ms) const;
+
+    // Accessors for Wave C integrated assays
+    SlabStore& slab_store() { return *slab_store_; }
+    AssociationStore& assoc_store() { return *assoc_store_; }
+    A3BridgeStore& a3_store() { return *a3_store_; }
+    DispositionStore& disp_store() { return *disp_store_; }
+    RendezvousIndex& rdv_index() { return *rdv_index_; }
+    EvidenceMatcher& matcher() { return *matcher_; }
+    DevWorld& world() { return *world_; }
+    ModulationController& mod_ctrl() { return *mod_ctrl_; }
+    DeficitLaneAllocator& lane_alloc() { return *lane_alloc_; }
+    LawRegistry& law_registry() { return *law_reg_; }
+    ModelBank& model_bank() { return *model_bank_; }
+    OrganHub& organ_hub() { return *organ_hub_; }
+    GcLaw& gc_law() { return *gc_law_; }
+    E0Law& e0_law() { return *e0_law_; }
+    FmSelfModPredictor& fm_predictor() { return *fm_pred_; }
+    TrajectoryHistoryTable& traj_history() { return *traj_hist_; }
+    GroupHistoryIndex& group_history() { return *grp_hist_; }
+    SemanticMicroscope& microscope() { return *microscope_; }
+    CheckpointStore& ckpt_store() { return *ckpt_store_; }
+    SampleStore& sample_store() { return *sample_store_; }
+    std::vector<FrontierDesc> snapshot_frontiers() const;
+    size_t pending_gc_eval_count() const;
+    size_t pending_action_eval_count() const;
+    bool initialized() const { return initialized_; }
+
+private:
+    struct InFlightBatch {
+        AsyncBatchHandle                 handle;
+        PreparedWorkQueueDescriptor      desc;
+        std::vector<size_t>              frontier_indices;
+        std::vector<PreparedContextItem> items;
+        std::vector<ContextWatermarks>   wms;
+        std::vector<ContextRecipe>       recipes;
+        std::vector<uint64_t>            ctx_sigs;
+        std::vector<SlabReadLease>       leases;
+        uint32_t                         out_slab_id = V4_NO_SLOT;
+        uint32_t                         out_offset  = 0;
+        std::vector<BatchOutputItem>     outs;
+        BatchProfileStats                stats;
+        bool                             active = false;
+    };
+
+    void start_workers();
+    void stop_workers();
+    void index_worker_loop();
+    void learn_worker_loop();
+    void ckpt_worker_loop();
+
+    void register_default_laws();
+    bool ensure_write_slab(uint64_t now_ms, uint32_t need_rows, uint32_t& out_slab_id, std::string* err);
+    bool sync_slab_delta_to_backend(uint32_t slab_id, std::string* err);
+    void ingest_world_packets(uint64_t lifetime_ms, std::string* err);
+    void finalize_inflight_batch(InFlightBatch& fb, uint64_t lifetime_ms, std::string* err);
+    void seal_prospective_commitment(const ContextRecipe& recipe,
+                                     const ContextWatermarks& wm,
+                                     PredLaw pred_law,
+                                     const float pred_z[V4_DIM],
+                                     float mode_disp,
+                                     uint64_t ctx_sig,
+                                     uint64_t target_track_hint,
+                                     uint64_t anchor_sim_ms,
+                                     uint64_t lifetime_ms);
+    void maybe_revive_dormant(uint64_t lifetime_ms, const ObservationPacket& obs, ActId trig_act, const PhysHint& trig_hint);
+    void process_evidence_and_learn_step(uint64_t now_ms);
+    void run_learner_fit(uint64_t now_ms);
+    void enqueue_checkpoint_async(uint64_t now_wall_ms, bool force);
+    void serialize_frontiers(std::vector<uint8_t>& out) const;
+    bool deserialize_frontiers(const uint8_t* data, size_t len);
+    void apply_restored_payload(const RestoreResult& rr);
+
+    void init_s4();
+    void step_s4_organs_and_initiative(uint64_t lifetime_ms,
+                                       const std::vector<ObservationPacket>& released_obs);
+    void eval_frontier_native_shadow(const FrontierDesc& fd,
+                                     uint64_t lifetime_ms,
+                                     float out_pred_z[V4_DIM]);
+    void resolve_pending_s4_outcomes(uint64_t lifetime_ms,
+                                     const ObservationPacket& obs,
+                                     ActId obs_act_id);
+    void expire_or_censor_pending_s4(uint64_t lifetime_ms, bool force_censor_all);
+    void serialize_pending_s4(std::vector<uint8_t>& io_gc_blob) const;
+    void deserialize_pending_s4(const uint8_t* data, size_t len, bool is_fork, uint64_t downtime_elapsed_ms = 0);
+    uint64_t compute_ctx_sig(const float z[V4_DIM],
+                             const float* z_prev,
+                             OccRole role,
+                             uint8_t member_role = 0,
+                             uint8_t depicted_hint = 0) const;
+
+    EngineConfig                          cfg_;
+    bool                                  initialized_ = false;
+    std::unique_ptr<IBatchBackend>        backend_;
+    GeometryProfile                       geom_;
+
+    std::unique_ptr<SlabStore>            slab_store_;
+    std::unique_ptr<TrajectoryHistoryTable> traj_hist_;
+    std::unique_ptr<GroupHistoryIndex>    grp_hist_;
+    std::unique_ptr<AssociationStore>     assoc_store_;
+    std::unique_ptr<A3BridgeStore>        a3_store_;
+    std::unique_ptr<DispositionStore>     disp_store_;
+    std::unique_ptr<RendezvousIndex>      rdv_index_;
+    std::unique_ptr<ContextBuilder>       ctx_builder_;
+    std::unique_ptr<ModulationController> mod_ctrl_;
+    std::unique_ptr<DeficitLaneAllocator> lane_alloc_;
+    std::unique_ptr<LawRegistry>          law_reg_;
+    std::unique_ptr<SampleStore>          sample_store_;
+    std::unique_ptr<ModelBank>            model_bank_;
+    std::unique_ptr<LearnerRidge>         learner_;
+    std::unique_ptr<RepH1>                rep_h1_;
+    std::unique_ptr<CheckpointStore>      ckpt_store_;
+    std::unique_ptr<DevWorld>             world_;
+    std::unique_ptr<EvidenceMatcher>      matcher_;
+    std::unique_ptr<OrganHub>             organ_hub_;
+    std::unique_ptr<GcLaw>                gc_law_;
+    std::unique_ptr<E0Law>                e0_law_;
+    std::unique_ptr<FmSelfModPredictor>   fm_pred_;
+    std::unique_ptr<SemanticMicroscope>   microscope_;
+
+    // Async worker threads & bounded queues
+    std::atomic<bool>              workers_stop_{false};
+    std::thread                    index_thread_;
+    std::thread                    learn_thread_;
+    std::thread                    ckpt_thread_;
+    std::mutex                     obs_q_mu_;
+    std::deque<PendingObsItem>     obs_evidence_q_;
+    std::mutex                     ckpt_q_mu_;
+    std::condition_variable        ckpt_cv_;
+    bool                           ckpt_pending_ = false;
+    bool                           ckpt_pending_force_ = false;
+    uint64_t                       ckpt_pending_wall_ms_ = 0;
+
+    mutable std::mutex             stats_mu_;
+    mutable std::mutex             frontiers_mu_;
+    mutable std::mutex             backend_upload_mu_;
+
+    std::vector<ObservationPacket> pending_world_pkts_;
+    std::vector<FrontierDesc>      frontiers_;
+    std::vector<uint32_t>          slab_synced_len_;
+    std::unordered_set<uint64_t>   applied_credits_;
+    std::vector<uint64_t>          wait_winners_;
+    std::vector<uint64_t>          abandoned_waits_;
+    std::vector<uint8_t>           pending_model_upload_;
+    InFlightBatch                  inflight_;
+    std::vector<size_t>            due_idx_scratch_;
+    std::vector<uint32_t>          ref_slabs_scratch_;
+    std::mutex                     model_upload_mu_;
+    std::deque<std::shared_ptr<const ModelPackage>> model_upload_q_;
+
+    ProfileId                      prof_p0_, prof_p1_, prof_p2a_, prof_p2b_;
+    ProfileId                      prof_c0_, prof_c1_, prof_c2_;
+    ProfileId                      prof_t0_, prof_t1_, prof_cad0_;
+    uint64_t                       native_regime_key_   = 0;
+    float                          disp_ema_            = 0.0f;
+    float                          recall_hit_ema_      = 0.0f;
+    float                          inquiry_rate_ema_    = 0.0f;
+    float                          overload_ema_        = 0.0f;
+    uint64_t                       last_mod_tick_ms_    = 0;
+    uint64_t                       prev_rdv_dropped_    = 0;
+    uint64_t                       obs_q_drops_         = 0;
+    std::atomic<uint32_t>          lane_prop_budget_{16u};
+    std::atomic<uint32_t>          lane_idx_budget_{64u};
+    std::atomic<uint32_t>          lane_learn_budget_{32u};
+    std::atomic<uint32_t>          lane_revive_budget_{2u};
+    std::unordered_map<uint64_t, std::array<float, V4_DIM>> last_rdv_z_by_traj_;
+    uint32_t                       active_write_slab_   = V4_NO_SLOT;
+    uint32_t                       output_slab_id_      = V4_NO_SLOT;
+    uint64_t                       next_batch_id_       = 1ULL;
+    uint64_t                       last_world_sim_ms_   = 0;
+    uint64_t                       last_rel_seq_        = 0;
+    uint64_t                       last_ckpt_ms_        = 0;
+    uint64_t                       last_learn_count_    = 0;
+    uint64_t                       lifetime_offset_ms_  = 0;
+    size_t                         sched_cursor_        = 0;
+    uint64_t                       last_s4_ms_          = 0;
+    uint64_t                       last_action_ms_      = 0;
+    uint64_t                       last_step_elapsed_ms_ = 0;
+    uint64_t                       sim_clock_ms_        = 0;
+    uint32_t                       pending_fm_action_   = 0;
+    uint64_t                       ctx_sig_at_action_   = 0;
+    float                          m_at_action_[V4_M_DIM]{};
+    float                          pred_err_ema_        = 0.25f;
+    float                          prev_m_for_fm_[V4_M_DIM]{};
+    double                         fm_err_sum_          = 0.0;
+    uint64_t                       fm_err_cnt_          = 0;
+    struct PendingOrganResp {
+        OrganResponse resp;
+        uint8_t       retry_count = 0;
+    };
+    struct PendingGcEval {
+        uint64_t    eval_id            = 0;
+        IntentId    intent_id;
+        uint64_t    wait_generation    = 0;
+        TrajId      traj_id;
+        ActId       pre_head_act_id;
+        ActId       query_result_act_id;
+        uint64_t    track_hint         = 0;
+        uint64_t    ctx_sig            = 0;
+        uint64_t    as_of_release_seq  = 0;
+        uint64_t    created_ms         = 0;
+        uint64_t    deadline_ms        = 0;
+        DispatchArm arm                = DispatchArm::NOOP;
+        uint8_t     organ_kind         = 1;
+        uint8_t     has_query_result   = 0;
+        uint8_t     has_aug_pred       = 0;
+        uint8_t     was_refused_or_to  = 0;
+        float       propensity         = 0.5f;
+        float       features[V4_GC_FEAT_DIM]{};
+        float       z_pre_head[V4_DIM]{};
+        float       z_shadow_noop[V4_DIM]{};
+        float       z_query_result[V4_DIM]{};
+        float       z_aug_pred[V4_DIM]{};
+    };
+    struct PendingActionEval {
+        uint64_t eval_id            = 0;
+        IntentId intent_id;
+        TrajId   traj_id;
+        ActId    source_act_id;
+        uint64_t track_hint         = 0;
+        uint64_t ctx_sig            = 0;
+        uint64_t as_of_release_seq  = 0;
+        uint64_t issued_lifetime_ms = 0;
+        uint64_t issued_sim_ms      = 0;
+        uint64_t deadline_ms        = 0;
+        uint32_t action_code        = 0;
+        uint32_t candidate_action   = 1;
+        uint8_t  is_scripted        = 0;
+        float    propensity         = 0.5f;
+        float    err_before         = 0.25f;
+        float    m_before[V4_M_DIM]{};
+        float    desire_dir[V4_M_DIM]{};
+        float    z_shadow_pred[V4_DIM]{};
+    };
+
+    mutable std::mutex                  s4_eval_mu_;
+    std::deque<PendingOrganResp>        pending_organ_resps_;
+    std::deque<PendingGcEval>           pending_gc_evals_;
+    std::deque<PendingActionEval>       pending_action_evals_;
+    uint64_t                            next_s4_eval_id_     = 1ULL;
+    size_t                              s4_branch_cursor_    = 0;
+
+    struct TrackObsSnap {
+        ActId         act_id;
+        GroupId       group_id;
+        uint64_t      source_time_ms = 0;
+        uint64_t      release_seq    = 0;
+        float         z_256[V4_DIM]{};
+        float         base_f1[V4_F1_BASE_DIM]{};
+        ContextRecipe recipe{};
+        uint8_t       has_recipe     = 0;
+    };
+    std::unordered_map<uint64_t, TrackObsSnap> last_track_obs_;
+
+    uint64_t                       cos_err_count_       = 0;
+    double                         cos_err_sum_         = 0.0;
+    uint64_t                       p0_err_cnt_          = 0;
+    double                         p0_err_sum_          = 0.0;
+    uint64_t                       p1_err_cnt_          = 0;
+    double                         p1_err_sum_          = 0.0;
+    uint64_t                       p2_err_cnt_          = 0;
+    double                         p2_err_sum_          = 0.0;
+    uint64_t                       disp_count_          = 0;
+    double                         disp_sum_            = 0.0;
+    uint64_t                       win_start_ms_        = 0;
+    uint64_t                       win_items_           = 0;
+    float                          last_matched_err_    = -1.0f;
+
+    EngineMetrics                  metrics_;
+};
+
+}  // namespace v4

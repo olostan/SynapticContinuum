@@ -1,0 +1,458 @@
+#pragma once
+// SynapticContinuum V4 — Portable V4_HD math primitives shared by CPU and CUDA.
+// Implements ambient/tangent decode, F0 (128), F1 base (512 independent of H),
+// P0, P1, P2a, P2b (+ optional H residual), T0, T1, and cadence scheduling.
+
+#include "v4_batch_abi.hpp"
+
+#include <cmath>
+
+namespace v4 {
+
+// ---------------------------------------------------------------------------
+// Basic vector helpers
+// ---------------------------------------------------------------------------
+V4_HD float v4_vec_dot(const float* a, const float* b, uint32_t n) {
+    float s = 0.0f;
+    for (uint32_t i = 0; i < n; ++i) s += a[i] * b[i];
+    return s;
+}
+
+V4_HD float v4_vec_norm(const float* a, uint32_t n) {
+    return v4_sqrtf(v4_vec_dot(a, a, n));
+}
+
+V4_HD bool v4_vec_all_finite(const float* a, uint32_t n) {
+    for (uint32_t i = 0; i < n; ++i) {
+        if (!v4_isfinite(a[i])) return false;
+    }
+    return true;
+}
+
+V4_HD bool v4_normalize_safe(const float* src, float* dst, uint32_t n) {
+    float n2 = 0.0f;
+    for (uint32_t i = 0; i < n; ++i) {
+        if (!v4_isfinite(src[i])) return false;
+        n2 += src[i] * src[i];
+    }
+    float norm = v4_sqrtf(n2);
+    if (!v4_isfinite(norm) || norm < V4_NORM_EPS) return false;
+    float inv = 1.0f / norm;
+    for (uint32_t i = 0; i < n; ++i) dst[i] = src[i] * inv;
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Ambient decode N(z + clip(d, 2.0)) and local tangent control T_z(d)
+// ---------------------------------------------------------------------------
+V4_HD bool v4_decode_ambient(const float z[V4_DIM],
+                             const float d[V4_DIM],
+                             float out[V4_DIM]) {
+    float dn = v4_vec_norm(d, V4_DIM);
+    if (!v4_isfinite(dn)) return false;
+    float scale = (dn > V4_CLIP_AMBIENT_D) ? (V4_CLIP_AMBIENT_D / dn) : 1.0f;
+    float tmp[V4_DIM];
+    for (uint32_t i = 0; i < V4_DIM; ++i) tmp[i] = z[i] + d[i] * scale;
+    return v4_normalize_safe(tmp, out, V4_DIM);
+}
+
+V4_HD void v4_project_tangent(const float z[V4_DIM],
+                              const float d[V4_DIM],
+                              float t_out[V4_DIM]) {
+    float zd = v4_vec_dot(z, d, V4_DIM);
+    for (uint32_t i = 0; i < V4_DIM; ++i) t_out[i] = d[i] - zd * z[i];
+}
+
+V4_HD bool v4_decode_tangent(const float z[V4_DIM],
+                             const float d[V4_DIM],
+                             float out[V4_DIM]) {
+    float td[V4_DIM];
+    v4_project_tangent(z, d, td);
+    float tn = v4_vec_norm(td, V4_DIM);
+    if (!v4_isfinite(tn)) return false;
+    float scale = (tn > V4_TANGENT_MAX_R) ? (V4_TANGENT_MAX_R / tn) : 1.0f;
+    float tmp[V4_DIM];
+    for (uint32_t i = 0; i < V4_DIM; ++i) tmp[i] = z[i] + td[i] * scale;
+    return v4_normalize_safe(tmp, out, V4_DIM);
+}
+
+V4_HD bool v4_decode_step(const float z[V4_DIM],
+                          const float d[V4_DIM],
+                          bool tangent_control,
+                          float out[V4_DIM]) {
+    return tangent_control ? v4_decode_tangent(z, d, out)
+                           : v4_decode_ambient(z, d, out);
+}
+
+// ---------------------------------------------------------------------------
+// F0 cheap control (128 features using Q16 scaled by 4.0f)
+// Layout:
+//   [0..63]   4 x Q16 ordered recent own slots (slots 0..3)
+//   [64..95]  2 x Q16 pooled other endpoint & incoming displacement (slots 6..7)
+//   [96..111] Q16 pooled group siblings (slots 8..11)
+//   [112..127] 16 relative times / masks / horizon / M6 modulation codes
+// ---------------------------------------------------------------------------
+V4_HD void v4_proj_q16(const float z[V4_DIM],
+                       const float q16_mat[V4_Q16_DIM * V4_DIM],
+                       float out[V4_Q16_DIM]) {
+    for (uint32_t r = 0; r < V4_Q16_DIM; ++r) {
+        out[r] = v4_vec_dot(q16_mat + r * V4_DIM, z, V4_DIM);
+    }
+}
+
+V4_HD void v4_compute_f0(const float slot_vecs[V4_F1_SLOTS][V4_DIM],
+                         const ContextSlotRef slots[V4_F1_SLOTS],
+                         const float q16_mat[V4_Q16_DIM * V4_DIM],
+                         const ModulationSnapshot& mod,
+                         float horizon_ms,
+                         bool horizon_known,
+                         float out_f0[V4_F0_DIM]) {
+    for (uint32_t i = 0; i < V4_F0_DIM; ++i) out_f0[i] = 0.0f;
+
+    // 4 x Q16 ordered recent
+    for (uint32_t s = 0; s < 4u; ++s) {
+        if (slots[s].present) {
+            v4_proj_q16(slot_vecs[s], q16_mat, out_f0 + s * V4_Q16_DIM);
+        }
+    }
+    // 2 x Q16 pooled other (slots 6,7)
+    for (uint32_t k = 0; k < 2u; ++k) {
+        uint32_t s = 6u + k;
+        if (slots[s].present) {
+            v4_proj_q16(slot_vecs[s], q16_mat, out_f0 + 64u + k * V4_Q16_DIM);
+        }
+    }
+    // Q16 pooled group siblings (slots 8..11)
+    uint32_t g_cnt = 0;
+    float qtmp[V4_Q16_DIM];
+    for (uint32_t s = 8u; s < 12u; ++s) {
+        if (!slots[s].present) continue;
+        v4_proj_q16(slot_vecs[s], q16_mat, qtmp);
+        for (uint32_t r = 0; r < V4_Q16_DIM; ++r) out_f0[96u + r] += qtmp[r];
+        ++g_cnt;
+    }
+    if (g_cnt > 1u) {
+        float inv = 1.0f / static_cast<float>(g_cnt);
+        for (uint32_t r = 0; r < V4_Q16_DIM; ++r) out_f0[96u + r] *= inv;
+    }
+    // 16 metadata/time/M6 codes
+    for (uint32_t i = 0; i < V4_M_DIM; ++i) out_f0[112u + i] = mod.m[i];
+    out_f0[118] = horizon_known ? v4_clamp(horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+    out_f0[119] = horizon_known ? 1.0f : 0.0f;
+    for (uint32_t s = 0; s < 4u; ++s) {
+        out_f0[120u + s] = slots[s].present ? 1.0f : 0.0f;
+        out_f0[124u + s] = slots[s].time_known ? v4_clamp(slots[s].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// F1 ordered base features (512 floats, STRICTLY INDEPENDENT of H!)
+// Layout:
+//   12 slots x 42 = 504 floats:
+//     [0..31]  proj32(slot_vec)
+//     [32]     present
+//     [33]     time_known
+//     [34]     scaled signed relative time (rel_time_ms / 1000, clamped [-10, 10])
+//     [35..39] 5 role one-hot (OBSERVED_REPORT, IMAGINED, RECALLED, INTENT_SELF, OTHER)
+//     [40]     same_track
+//     [41]     track_known
+//   [504..509] 6 M6 modulation values
+//   [510]      horizon_value (horizon_ms / 1000, clamped [-10, 10], 0 if unknown)
+//   [511]      horizon_known
+// ---------------------------------------------------------------------------
+V4_HD void v4_compute_f1_base(const float slot_vecs[V4_F1_SLOTS][V4_DIM],
+                              const ContextSlotRef slots[V4_F1_SLOTS],
+                              const float proj32_mat[V4_PROJ32_DIM * V4_DIM],
+                              bool proj32_is_identity_scaled,
+                              const ModulationSnapshot& mod,
+                              float horizon_ms,
+                              bool horizon_known,
+                              float out_f1[V4_F1_BASE_DIM]) {
+    const float p32_scale = 2.8284271247461903f;  // sqrt(256 / 32)
+    for (uint32_t i = 0; i < V4_F1_BASE_DIM; ++i) out_f1[i] = 0.0f;
+
+    for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+        if (!slots[s].present) continue;
+        float* dst = out_f1 + s * V4_F1_SLOT_WIDTH;
+        if (proj32_is_identity_scaled) {
+            for (uint32_t r = 0; r < V4_PROJ32_DIM; ++r) {
+                dst[r] = slot_vecs[s][r] * p32_scale;
+            }
+        } else {
+            for (uint32_t r = 0; r < V4_PROJ32_DIM; ++r) {
+                dst[r] = v4_vec_dot(proj32_mat + r * V4_DIM, slot_vecs[s], V4_DIM);
+            }
+        }
+        dst[32] = 1.0f;
+        dst[33] = slots[s].time_known ? 1.0f : 0.0f;
+        dst[34] = slots[s].time_known ? v4_clamp(slots[s].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+        uint32_t role_idx = static_cast<uint32_t>(slots[s].role);
+        if (role_idx < 5u) dst[35u + role_idx] = 1.0f;
+        dst[40] = slots[s].same_track ? 1.0f : 0.0f;
+        dst[41] = slots[s].track_known ? 1.0f : 0.0f;
+    }
+
+    for (uint32_t i = 0; i < V4_M_DIM; ++i) out_f1[504u + i] = mod.m[i];
+    out_f1[510] = horizon_known ? v4_clamp(horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+    out_f1[511] = horizon_known ? 1.0f : 0.0f;
+}
+
+// ---------------------------------------------------------------------------
+// Predictive operators P0, P1, P2a, P2b (+ optional H residual)
+// ---------------------------------------------------------------------------
+V4_HD bool v4_eval_p0(const float z[V4_DIM],
+                      const float recent_disp[V4_DIM],
+                      bool has_recent_disp,
+                      float recent_dt_ms,
+                      float horizon_ms,
+                      bool horizon_known,
+                      bool tangent_control,
+                      float out_z[V4_DIM]) {
+    if (!has_recent_disp) {
+        return v4_normalize_safe(z, out_z, V4_DIM);
+    }
+    float ratio = 1.0f;
+    if (horizon_known && recent_dt_ms > 1e-3f) {
+        ratio = v4_clamp(horizon_ms / recent_dt_ms, 0.25f, 4.0f);
+    }
+    float d[V4_DIM];
+    for (uint32_t i = 0; i < V4_DIM; ++i) d[i] = recent_disp[i] * ratio;
+    return v4_decode_step(z, d, tangent_control, out_z);
+}
+
+V4_HD bool v4_eval_p1(const float z[V4_DIM],
+                      const float z_i[V4_DIM],
+                      const float y_i[V4_DIM],
+                      float cand_dt_ms,
+                      float horizon_ms,
+                      bool horizon_known,
+                      bool tangent_control,
+                      float out_z[V4_DIM]) {
+    float ratio = 1.0f;
+    if (horizon_known && cand_dt_ms > 1e-3f) {
+        ratio = v4_clamp(horizon_ms / cand_dt_ms, 0.25f, 4.0f);
+    }
+    float d[V4_DIM];
+    for (uint32_t i = 0; i < V4_DIM; ++i) d[i] = (y_i[i] - z_i[i]) * ratio;
+    return v4_decode_step(z, d, tangent_control, out_z);
+}
+
+V4_HD bool v4_eval_p2a(const float z[V4_DIM],
+                       const float f1_base[V4_F1_BASE_DIM],
+                       const ModelWeightsPacket& w,
+                       bool tangent_control,
+                       float out_z[V4_DIM]) {
+    float cn[V4_F1_BASE_DIM];
+    for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
+        float sd = w.normalizer_std[j];
+        cn[j] = (f1_base[j] - w.normalizer_mean[j]) / (sd > 1e-6f ? sd : 1.0f);
+    }
+    float d[V4_DIM];
+    for (uint32_t i = 0; i < V4_DIM; ++i) {
+        float acc = w.b[i];
+        acc += v4_vec_dot(w.W_z + i * V4_DIM, z, V4_DIM);
+        acc += v4_vec_dot(w.W_c + i * V4_F1_BASE_DIM, cn, V4_F1_BASE_DIM);
+        d[i] = acc;
+    }
+    return v4_decode_step(z, d, tangent_control, out_z);
+}
+
+V4_HD bool v4_eval_p2b(const float z[V4_DIM],
+                       const float f1_base[V4_F1_BASE_DIM],
+                       const float h_vec[V4_H_MAX_DIM],
+                       uint64_t h_mask,
+                       uint32_t h_dim,
+                       const ModelWeightsPacket& w,
+                       bool tangent_control,
+                       float out_z[V4_DIM]) {
+    float cn[V4_F1_BASE_DIM];
+    for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
+        float sd = w.normalizer_std[j];
+        cn[j] = (f1_base[j] - w.normalizer_mean[j]) / (sd > 1e-6f ? sd : 1.0f);
+    }
+    float uz[V4_P2_RANK];
+    float vc[V4_P2_RANK];
+    float g[V4_P2_RANK];
+    if (w.has_p2b_interaction) {
+        for (uint32_t r = 0; r < V4_P2_RANK; ++r) {
+            uz[r] = v4_vec_dot(w.U + r * V4_DIM, z, V4_DIM);
+            vc[r] = v4_vec_dot(w.V + r * V4_F1_BASE_DIM, cn, V4_F1_BASE_DIM);
+            g[r]  = uz[r] * vc[r];
+        }
+    }
+    // Optional H residual
+    const uint32_t hd = (h_dim <= V4_H_MAX_DIM) ? h_dim : V4_H_MAX_DIM;
+    const bool use_h = (w.has_h_residual != 0) && (hd > 0u) && (h_mask != 0ULL);
+    float hm[V4_H_MAX_DIM];
+    float gh[V4_P2_RANK];
+    if (use_h) {
+        for (uint32_t j = 0; j < hd; ++j) {
+            hm[j] = ((h_mask >> j) & 1ULL) ? h_vec[j] : 0.0f;
+        }
+        for (uint32_t r = 0; r < V4_P2_RANK; ++r) {
+            float uzz = v4_vec_dot(w.U_z + r * V4_DIM, z, V4_DIM);
+            float vhh = v4_vec_dot(w.V_h + r * V4_H_MAX_DIM, hm, hd);
+            gh[r] = uzz * vhh;
+        }
+    }
+
+    float d[V4_DIM];
+    for (uint32_t i = 0; i < V4_DIM; ++i) {
+        float acc = w.b[i];
+        acc += v4_vec_dot(w.W_z + i * V4_DIM, z, V4_DIM);
+        acc += v4_vec_dot(w.W_c + i * V4_F1_BASE_DIM, cn, V4_F1_BASE_DIM);
+        if (w.has_p2b_interaction) {
+            acc += v4_vec_dot(w.W_g + i * V4_P2_RANK, g, V4_P2_RANK);
+        }
+        if (use_h) {
+            acc += v4_vec_dot(w.W_h + i * V4_H_MAX_DIM, hm, hd);
+            acc += v4_vec_dot(w.W_gh + i * V4_P2_RANK, gh, V4_P2_RANK);
+        }
+        d[i] = acc;
+    }
+    return v4_decode_step(z, d, tangent_control, out_z);
+}
+
+// ---------------------------------------------------------------------------
+// Selection operators T0, T1 and mode dispersion
+// T1: q = R + 0.1*p - 0.2*r_rep + 0.1*ctx_M + 0.1*d1_disp
+// Weak branch if (1 - dot >= 0.1) and (q_primary - q_alt <= 0.15).
+// PARK if best q <= 0.
+// ---------------------------------------------------------------------------
+struct SelectionResult {
+    int   primary_idx   = -1;
+    int   alt_idx       = -1;
+    float primary_score = 0.0f;
+    float alt_score     = 0.0f;
+    bool  park          = true;
+};
+
+V4_HD float v4_t1_score(float R, float p_prime, float r_rep, float ctx_m, float d1_disp) {
+    return R + 0.1f * p_prime - 0.2f * r_rep + 0.1f * ctx_m + 0.1f * d1_disp;
+}
+
+// Differentiated contextual response to M6 modulation snapshot (01-NATIVE-MODEL.md §6).
+// m[0]=persistence/cadence, m[1]=associative breadth, m[2]=exploration preference,
+// m[3]=learning/retention sensitivity, m[4]=inquiry/action readiness,
+// m[5]=consolidation/recall opportunity.
+V4_HD float v4_ctx_mod_response(const ModulationSnapshot& mod,
+                                uint8_t is_novel_or_distant = 0,
+                                uint8_t is_recalled = 0) {
+    float r = 0.25f * mod.m[0];
+    if (is_novel_or_distant) r += 0.60f * mod.m[2] + 0.25f * mod.m[1];
+    if (is_recalled)         r += 0.75f * mod.m[5];
+    return v4_clamp(r, -1.0f, 1.0f);
+}
+
+V4_HD SelectionResult v4_eval_t0(const float R[V4_P1_MAX_CANDS],
+                                 const uint8_t valid[V4_P1_MAX_CANDS],
+                                 uint32_t count) {
+    SelectionResult res;
+    float best = -1e30f;
+    for (uint32_t i = 0; i < count && i < V4_P1_MAX_CANDS; ++i) {
+        if (!valid[i]) continue;
+        if (R[i] > best) {
+            best = R[i];
+            res.primary_idx = static_cast<int>(i);
+        }
+    }
+    if (res.primary_idx >= 0 && best > 0.0f) {
+        res.primary_score = best;
+        res.park = false;
+    }
+    return res;
+}
+
+V4_HD SelectionResult v4_eval_t1(const float cand_z[V4_P1_MAX_CANDS][V4_DIM],
+                                 const float q_scores[V4_P1_MAX_CANDS],
+                                 const uint8_t valid[V4_P1_MAX_CANDS],
+                                 uint32_t count,
+                                 float alt_margin = 0.15f) {
+    SelectionResult res;
+    float best_q = -1e30f;
+    for (uint32_t i = 0; i < count && i < V4_P1_MAX_CANDS; ++i) {
+        if (!valid[i]) continue;
+        if (q_scores[i] > best_q) {
+            best_q = q_scores[i];
+            res.primary_idx = static_cast<int>(i);
+        }
+    }
+    if (res.primary_idx < 0 || best_q <= 0.0f) {
+        res.park = true;
+        return res;
+    }
+    res.primary_score = best_q;
+    res.park = false;
+
+    // Optional single weak branch: distinct (1 - dot >= 0.1) and within alt_margin score
+    float best_alt_q = -1e30f;
+    const float* pz = cand_z[res.primary_idx];
+    for (uint32_t i = 0; i < count && i < V4_P1_MAX_CANDS; ++i) {
+        if (!valid[i] || static_cast<int>(i) == res.primary_idx) continue;
+        if (q_scores[i] <= 0.0f) continue;
+        if ((best_q - q_scores[i]) > alt_margin) continue;
+        float d = v4_vec_dot(pz, cand_z[i], V4_DIM);
+        if ((1.0f - d) < 0.1f) continue;
+        if (q_scores[i] > best_alt_q) {
+            best_alt_q = q_scores[i];
+            res.alt_idx = static_cast<int>(i);
+        }
+    }
+    if (res.alt_idx >= 0) res.alt_score = best_alt_q;
+    return res;
+}
+
+V4_HD float v4_mode_dispersion(const float cand_z[V4_P1_MAX_CANDS][V4_DIM],
+                               const uint8_t valid[V4_P1_MAX_CANDS],
+                               uint32_t count) {
+    float mean[V4_DIM];
+    for (uint32_t d = 0; d < V4_DIM; ++d) mean[d] = 0.0f;
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < count && i < V4_P1_MAX_CANDS; ++i) {
+        if (!valid[i]) continue;
+        for (uint32_t d = 0; d < V4_DIM; ++d) mean[d] += cand_z[i][d];
+        ++n;
+    }
+    if (n <= 1u) return 0.0f;
+    float inv = 1.0f / static_cast<float>(n);
+    for (uint32_t d = 0; d < V4_DIM; ++d) mean[d] *= inv;
+    return v4_clamp(1.0f - v4_vec_norm(mean, V4_DIM), 0.0f, 1.0f);
+}
+
+// ---------------------------------------------------------------------------
+// Cadence backoff: next_due_ms = t + c0 * (1 + floor(log2(1 + local_steps))),
+// capped at 16 * c0.
+// ---------------------------------------------------------------------------
+// Cadence backoff: next_due_ms = t + c0 * (1 + floor(log2(1 + local_steps))) * m_scale,
+// capped at 16 * c0 (scaled safely and always >= 1ms).
+// AUD-V4-003: cadence_q_grant is handled as multi-step quantum by scheduler, NOT multiplied into delay.
+// m_persist (m[0]) speeds cadence within [0.5x, 1.5x]; m_overload ([0, 2]) slows up to 2.0x.
+V4_HD uint64_t v4_cadence_next_due_ms(uint64_t t_boundary_ms,
+                                      uint32_t local_steps,
+                                      float c0_ms = V4_CADENCE_C0_MS,
+                                      uint32_t cadence_q_grant = 1u,
+                                      float m_persist = 0.0f,
+                                      float m_overload = 0.0f) {
+    (void)cadence_q_grant;
+    uint32_t v = 1u + local_steps;
+    uint32_t fl_log2 = 0u;
+    while (v > 1u) {
+        v >>= 1;
+        ++fl_log2;
+    }
+    uint32_t mult = 1u + fl_log2;
+    if (mult > V4_CADENCE_MAX_MULT) mult = V4_CADENCE_MAX_MULT;
+
+    float pr = v4_isfinite(m_persist) ? v4_clamp(m_persist, -1.0f, 1.0f) : 0.0f;
+    float ov = v4_isfinite(m_overload) ? v4_clamp(m_overload, 0.0f, 2.0f) : 0.0f;
+    float p_scale = v4_clamp(1.0f - 0.5f * pr, 0.5f, 1.5f);
+    float o_scale = v4_clamp(1.0f + 0.5f * ov, 1.0f, 2.0f);
+    float base = v4_isfinite(c0_ms) && c0_ms > 0.0f ? c0_ms : V4_CADENCE_C0_MS;
+    float delta_f = base * static_cast<float>(mult) * p_scale * o_scale;
+    if (!v4_isfinite(delta_f) || delta_f < 1.0f) delta_f = 1.0f;
+    uint64_t delta = static_cast<uint64_t>(delta_f + 0.5f);
+    if (delta == 0u) delta = 1u;
+    return t_boundary_ms + delta;
+}
+
+}  // namespace v4
