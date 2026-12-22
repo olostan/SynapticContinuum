@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <sstream>
 
 namespace v4 {
@@ -15,12 +16,28 @@ namespace v4 {
 namespace {
 
 constexpr uint32_t kEpisodicCapId         = 1u;
+constexpr uint32_t kSemanticCapId         = 2u;
 constexpr uint32_t kInquireDispActionCode = 100u;
+
+SemanticOrganMode parse_semantic_organ_mode(const std::string& s) {
+    if (s == "semantic") return SemanticOrganMode::SEMANTIC;
+    if (s == "mixed") return SemanticOrganMode::MIXED;
+    return SemanticOrganMode::EPISODIC;
+}
+
+const char* cap_name_for_id(uint32_t cap_id) {
+    return (cap_id == kSemanticCapId) ? "semantic_external" : "episodic_ro";
+}
 constexpr size_t   kMaxPendingOrganResps  = 32u;
 constexpr size_t   kMaxPendingGcEvals     = 64u;
 constexpr size_t   kMaxPendingActionEvals = 64u;
 constexpr uint32_t kPendingS4SerMagic     = 0x56345045u;  // "V4PE"
-constexpr uint32_t kPendingS4SerVer       = 1u;
+constexpr uint32_t kPendingS4SerVer       = 2u;
+
+struct PendingOrganRespPod {
+    OrganResponse resp;
+    uint8_t       retry_count = 0;
+};
 
 uint64_t wall_ms_s4() {
     auto now = std::chrono::system_clock::now().time_since_epoch();
@@ -137,6 +154,66 @@ void ContinuumEngine::init_s4() {
     }
 
     organ_hub_->set_simulated_latency_ms(25u);
+
+    // --- Semantic organ & organ_events.jsonl initialization (Worker B, #94) ---
+    organ_events_ = std::make_unique<OrganEventsLogger>();
+    if (!cfg_.organ_events_path.empty()) {
+        std::filesystem::path ep(cfg_.organ_events_path);
+        const std::string run_id = ep.parent_path().filename().string();
+        organ_events_->configure(cfg_.organ_events_path,
+                                 cfg_.host_id.empty() ? "local" : cfg_.host_id,
+                                 run_id.empty() ? "v4_local" : run_id,
+                                 cfg_.lineage_id,
+                                 cfg_.organ_events_max_mb,
+                                 cfg_.organ_events_diagnostic_text);
+    }
+
+    const SemanticOrganMode smode = parse_semantic_organ_mode(cfg_.semantic_organ_mode);
+    if (cfg_.enable_organs && smode != SemanticOrganMode::EPISODIC && !cfg_.semantic_organ_endpoint.empty()) {
+        const uint64_t sem_timeout_ms =
+            static_cast<uint64_t>(std::max<uint32_t>(1u, std::min<uint32_t>(cfg_.semantic_organ_timeout_sec, 120u))) * 1000ULL;
+        CapabilityDesc scap{};
+        scap.cap_id = kSemanticCapId;
+        scap.version = 1u;
+        scap.geom_key = geom_.key;
+        scap.max_outstanding = V4_EXT_ORGAN_QUEUE_CAP;
+        scap.timeout_ms = sem_timeout_ms;
+        scap.effect_class = 1u;  // external stateful semantic model organ
+        scap.enabled = true;
+        std::strncpy(scap.name, "semantic_external", sizeof(scap.name) - 1);
+        organ_hub_->register_capability(scap);
+
+        std::string cerr;
+        if (organ_hub_->configure_external_semantic_organ(
+                cfg_.semantic_organ_endpoint, kSemanticCapId, sem_timeout_ms,
+                cfg_.lineage_id, cfg_.semantic_profile_fingerprint, geom_.key, &cerr)) {
+            SemanticHelloResponse hello;
+            std::string herr;
+            const bool hok = organ_hub_->probe_external_hello(hello, &herr);
+            if (organ_events_ && organ_events_->enabled()) {
+                OrganEventRecord ev;
+                ev.lifetime_ms = 0;
+                ev.phase = hok ? "wait" : "error";
+                ev.capability = "semantic_external";
+                ev.status = (hok && hello.ready) ? "OK" : (hok ? "INCOMPATIBLE" : "ERROR_UNKNOWN");
+                ev.model_profile_fingerprint = hello.profile_fingerprint;
+                if (hello.state_revision > 0) { ev.has_state_revision = true; ev.state_revision = hello.state_revision; }
+                ev.provenance = "derived_shared";
+                ev.reason = hok ? hello.reason : herr;
+                organ_events_->try_emit(std::move(ev));
+            }
+        } else if (organ_events_ && organ_events_->enabled()) {
+            OrganEventRecord ev;
+            ev.lifetime_ms = 0;
+            ev.phase = "error";
+            ev.capability = "semantic_external";
+            ev.status = "INCOMPATIBLE";
+            ev.provenance = "unknown";
+            ev.reason = cerr;
+            organ_events_->try_emit(std::move(ev));
+        }
+    }
+
     if (cfg_.enable_organs) organ_hub_->start_worker();
 
     std::memcpy(prev_m_for_fm_, mod_ctrl_->snapshot().m, sizeof(prev_m_for_fm_));
@@ -214,6 +291,7 @@ void ContinuumEngine::resolve_pending_s4_outcomes(uint64_t lifetime_ms,
 
     struct DeferredFeedback {
         OrganFeedbackHint fb;
+        uint32_t          cap_id = kEpisodicCapId;
     };
     std::vector<DeferredFeedback> to_send_fb;
 
@@ -284,6 +362,7 @@ void ContinuumEngine::resolve_pending_s4_outcomes(uint64_t lifetime_ms,
                 // Evaluate subsequent usefulness separately from organ self-reported confidence!
                 if (benefit > 0.03f && pe.query_result_act_id.valid()) {
                     DeferredFeedback df{};
+                    df.cap_id = pe.cap_id;
                     df.fb.feedback_id = pe.eval_id;
                     df.fb.ref_intent_id = pe.intent_id;
                     df.fb.ref_act_id = pe.query_result_act_id;
@@ -325,9 +404,24 @@ void ContinuumEngine::resolve_pending_s4_outcomes(uint64_t lifetime_ms,
     }
 
     for (const auto& df : to_send_fb) {
-        if (organ_hub_ && organ_hub_->try_send_feedback(df.fb)) {
+        const bool sent = organ_hub_ && (df.cap_id == kSemanticCapId
+                                             ? organ_hub_->try_send_external_feedback(df.fb)
+                                             : organ_hub_->try_send_feedback(df.fb));
+        if (sent) {
             std::lock_guard<std::mutex> slk(stats_mu_);
             metrics_.organ_feedback_sent += 1ULL;
+        }
+        if (organ_events_ && organ_events_->enabled()) {
+            OrganEventRecord ev;
+            ev.lifetime_ms = lifetime_ms;
+            ev.intent_id = df.fb.ref_intent_id;
+            ev.phase = "feedback";
+            ev.capability = cap_name_for_id(df.cap_id);
+            ev.source_act_id = df.fb.ref_act_id;
+            ev.status = sent ? "ACCEPTED" : "DROPPED";
+            ev.provenance = (df.cap_id == kSemanticCapId) ? "derived_shared" : "episodic_ro";
+            ev.reason = "post_outcome_usefulness";
+            organ_events_->try_emit(std::move(ev));
         }
     }
 
@@ -482,7 +576,10 @@ void ContinuumEngine::serialize_pending_s4(std::vector<uint8_t>& io_gc_blob) con
     s4_ser_pod(io_gc_blob, next_s4_eval_id_);
     const uint32_t nr = static_cast<uint32_t>(pending_organ_resps_.size());
     s4_ser_pod(io_gc_blob, nr);
-    for (const auto& pr : pending_organ_resps_) s4_ser_pod(io_gc_blob, pr);
+    for (const auto& pr : pending_organ_resps_) {
+        PendingOrganRespPod pod{pr.resp, pr.retry_count};
+        s4_ser_pod(io_gc_blob, pod);
+    }
     const uint32_t ng = static_cast<uint32_t>(pending_gc_evals_.size());
     s4_ser_pod(io_gc_blob, ng);
     for (const auto& pg : pending_gc_evals_) s4_ser_pod(io_gc_blob, pg);
@@ -506,9 +603,14 @@ void ContinuumEngine::deserialize_pending_s4(const uint8_t* data,
         nr > kMaxPendingOrganResps) return;
     std::deque<PendingOrganResp> tmp_r;
     for (uint32_t i = 0; i < nr; ++i) {
+        PendingOrganRespPod pod{};
+        if (!s4_des_pod(data, len, off, pod)) return;
         PendingOrganResp pr{};
-        if (!s4_des_pod(data, len, off, pr)) return;
-        tmp_r.push_back(pr);
+        pr.resp = pod.resp;
+        pr.retry_count = pod.retry_count;
+        pr.has_bundle = false;
+        pr.cap_id = kEpisodicCapId;
+        tmp_r.push_back(std::move(pr));
     }
     if (!s4_des_pod(data, len, off, ng) || ng > kMaxPendingGcEvals) return;
     std::deque<PendingGcEval> tmp_g;
@@ -572,7 +674,56 @@ void ContinuumEngine::step_s4_organs_and_initiative(
         std::vector<OrganResponse> fresh_resps;
         organ_hub_->drain_responses(16u - work_resps.size(), fresh_resps);
         for (const auto& fr : fresh_resps) {
-            work_resps.push_back(PendingOrganResp{fr, 0u});
+            work_resps.push_back(PendingOrganResp{fr, 0u, false, {}, kEpisodicCapId});
+        }
+    }
+    if (work_resps.size() < 16u && organ_hub_->external_configured()) {
+        std::vector<SemanticReplyBundle> ext_bundles;
+        organ_hub_->drain_external_bundles(16u - work_resps.size(), ext_bundles);
+        for (auto& b : ext_bundles) {
+            OrganResponse prim{};
+            std::string berr;
+            if (!b.to_primary_organ_response(prim, &berr)) {
+                // Convert malformed bundle into explicit non-OK refusal (never zero-vector!)
+                prim = OrganResponse{};
+                prim.intent_id = b.intent_id;
+                prim.wait_generation = b.wait_generation;
+                prim.received_ms = lifetime_ms;
+                prim.public_release_seq = b.max_public_release_seq;
+                prim.organ_kind = b.organ_kind;
+                prim.status = 2u;
+                prim.geom_key = b.geom_key;
+                prim.source_id_hash = b.source_id_hash;
+                prim.response_seq = b.response_seq;
+                prim.shared_provenance = 1u;
+                b.status = SemanticStatus::INCOMPATIBLE;
+                b.members.clear();
+                b.reason = berr;
+            } else {
+                // Use actual native receipt lifetime, never synthesized req.now + fake latency
+                prim.received_ms = lifetime_ms;
+            }
+            if (organ_events_ && organ_events_->enabled()) {
+                OrganEventRecord ev;
+                ev.lifetime_ms = lifetime_ms;
+                ev.intent_id = b.intent_id;
+                ev.wait_generation = b.wait_generation;
+                ev.has_wait_generation = true;
+                ev.phase = "response";
+                ev.capability = "semantic_external";
+                ev.status = semantic_status_name(b.status);
+                ev.has_latency_ms = true;
+                ev.latency_ms = b.latency_ms;
+                ev.model_profile_fingerprint = b.profile_fingerprint;
+                if (b.service_state_revision > 0) {
+                    ev.has_state_revision = true;
+                    ev.state_revision = b.service_state_revision;
+                }
+                ev.provenance = "derived_shared";
+                ev.reason = b.reason;
+                organ_events_->try_emit(std::move(ev));
+            }
+            work_resps.push_back(PendingOrganResp{prim, 0u, true, std::move(b), kSemanticCapId});
         }
     }
 
@@ -624,6 +775,22 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                     {WindowId{1ULL, lm.act_id.id.local_seq}, lm.act_id, lh, OccRole::RECALLED,
                      lifetime_ms, lm.max_public_release_seq, late_traj, GroupId::zero()},
                     late_obs.z_256);
+            }
+            if (organ_events_ && organ_events_->enabled()) {
+                OrganEventRecord ev;
+                ev.lifetime_ms = lifetime_ms;
+                ev.intent_id = wait_snap.intent_id;
+                ev.wait_generation = wait_snap.wait_generation;
+                ev.has_wait_generation = true;
+                ev.phase = "late";
+                ev.capability = cap_name_for_id(wait_snap.cap_id);
+                ev.traj_id = late_traj;
+                ev.source_act_id = wait_snap.source_act_id;
+                ev.result_act_ids.push_back(lm.act_id);
+                ev.status = "LATE";
+                ev.provenance = late_obs.shared_provenance ? "derived_shared" : "episodic_ro";
+                ev.reason = "late_recall_ingested";
+                organ_events_->try_emit(std::move(ev));
             }
             std::lock_guard<std::mutex> slk(stats_mu_);
             metrics_.organ_late_recalls += 1ULL;
@@ -716,8 +883,16 @@ void ContinuumEngine::step_s4_organs_and_initiative(
 
             OccurrenceMeta qm{};
             bool alloc_ok = slab_store_->id_alloc().alloc_typed(qm.act_id);
+            GroupId pub_group_id = req_fd.group_id;
+            const bool is_ext_bundle = item.has_bundle && item.cap_id == kSemanticCapId;
+            if (is_ext_bundle) {
+                GroupId fresh_gid{};
+                if (slab_store_->id_alloc().alloc_typed(fresh_gid)) {
+                    pub_group_id = fresh_gid;
+                }
+            }
             qm.traj_id = req_fd.traj_id;
-            qm.group_id = req_fd.group_id;
+            qm.group_id = pub_group_id;
             qm.profile_id = req_fd.active_profile_id;
             qm.geom_key = r.geom_key;
             qm.primary_parent = req_fd.head_act_id;
@@ -733,16 +908,20 @@ void ContinuumEngine::step_s4_organs_and_initiative(
             qm.source_id_hash = (r.source_id_hash != 0ULL) ? r.source_id_hash : organ_hub_->organ_source_id_hash();
             qm.branch_local_steps = req_fd.branch_local_steps;
             qm.track_hint = req_fd.track_hint;
-            qm.shared_provenance =
-                (r.shared_provenance != 0u || r.hint_influenced != 0u || wait_snap.hint_influenced) ? 1u : 0u;
+            qm.shared_provenance = is_ext_bundle ? 1u :
+                ((r.shared_provenance != 0u || r.hint_influenced != 0u || wait_snap.hint_influenced) ? 1u : 0u);
             qm.reported_confidence = r.confidence;
             qm.mod_rev = mod_ctrl_->snapshot().rev;
+
+            const uint32_t need_rows = is_ext_bundle
+                ? static_cast<uint32_t>(std::max<size_t>(1u, std::min<size_t>(item.bundle.members.size(), V4SO_MAX_REPLY_MEM)))
+                : 1u;
 
             PhysHint qh{};
             std::string pub_err;
             const bool published =
                 alloc_ok &&
-                ensure_write_slab(lifetime_ms, 1u, active_write_slab_, &pub_err) &&
+                ensure_write_slab(lifetime_ms, need_rows, active_write_slab_, &pub_err) &&
                 slab_store_->append_occurrence(active_write_slab_, qm, qz, qh, &pub_err) &&
                 sync_slab_delta_to_backend(active_write_slab_, &pub_err);
 
@@ -756,7 +935,8 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                     std::lock_guard<std::mutex> elk(s4_eval_mu_);
                     if (pending_organ_resps_.size() < kMaxPendingOrganResps) {
                         pending_organ_resps_.push_back(
-                            PendingOrganResp{r, static_cast<uint8_t>(item.retry_count + 1u)});
+                            PendingOrganResp{r, static_cast<uint8_t>(item.retry_count + 1u),
+                                             item.has_bundle, item.bundle, item.cap_id});
                         queued_retry = true;
                     }
                 }
@@ -780,6 +960,21 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                         }
                     }
                     censor_pending_gc_by_intent(r.intent_id, r.wait_generation);
+                    if (organ_events_ && organ_events_->enabled()) {
+                        OrganEventRecord ev;
+                        ev.lifetime_ms = lifetime_ms;
+                        ev.intent_id = r.intent_id;
+                        ev.wait_generation = r.wait_generation;
+                        ev.has_wait_generation = true;
+                        ev.phase = "error";
+                        ev.capability = cap_name_for_id(item.cap_id);
+                        ev.traj_id = req_fd.traj_id;
+                        ev.source_act_id = req_fd.head_act_id;
+                        ev.status = "DROPPED";
+                        ev.provenance = is_ext_bundle ? "derived_shared" : "episodic_ro";
+                        ev.reason = pub_err.empty() ? "publish_failed" : pub_err;
+                        organ_events_->try_emit(std::move(ev));
+                    }
                 }
                 continue;
             }
@@ -790,10 +985,52 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                 continue;
             }
 
+            std::vector<ActId> published_act_ids;
+            published_act_ids.push_back(qm.act_id);
+
+            // Publish up to 3 related semantic bundle members under the same fresh GroupId.
+            if (is_ext_bundle && grp_hist_) {
+                GroupMemberEntry pgme{};
+                pgme.act_id = qm.act_id;
+                pgme.hint = qh;
+                pgme.member_role = MemberRole::QUERY_RESULT;
+                pgme.track_hint = qm.track_hint;
+                pgme.source_time_ms = qm.source_time_ms;
+                pgme.public_release_seq = qm.max_public_release_seq;
+                std::memcpy(pgme.z_256, qz, sizeof(pgme.z_256));
+                grp_hist_->add_member(pub_group_id, pgme);
+
+                for (size_t mi = 0; mi < item.bundle.members.size() && published_act_ids.size() < V4SO_MAX_REPLY_MEM; ++mi) {
+                    const auto& rm = item.bundle.members[mi];
+                    if (rm.is_primary != 0u) continue;
+                    OccurrenceMeta rel_m = qm;
+                    if (!slab_store_->id_alloc().alloc_typed(rel_m.act_id)) break;
+                    rel_m.reported_confidence = v4_clamp(rm.reported_confidence, 0.0f, 1.0f);
+                    rel_m.shared_provenance = 1u;
+                    PhysHint rel_h{};
+                    if (slab_store_->append_occurrence(active_write_slab_, rel_m, rm.vec, rel_h, nullptr)) {
+                        sync_slab_delta_to_backend(active_write_slab_, nullptr);
+                        published_act_ids.push_back(rel_m.act_id);
+                        GroupMemberEntry rgme{};
+                        rgme.act_id = rel_m.act_id;
+                        rgme.hint = rel_h;
+                        rgme.member_role = MemberRole::QUERY_RESULT;
+                        rgme.track_hint = rel_m.track_hint;
+                        rgme.source_time_ms = rel_m.source_time_ms;
+                        rgme.public_release_seq = rel_m.max_public_release_seq;
+                        std::memcpy(rgme.z_256, rm.vec, sizeof(rgme.z_256));
+                        grp_hist_->add_member(pub_group_id, rgme);
+                    }
+                }
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.semantic_resumes += 1ULL;
+                metrics_.semantic_group_members_published += static_cast<uint64_t>(published_act_ids.size());
+            }
+
             TrajStep qts{};
             qts.act_id = qm.act_id;
             qts.hint = qh;
-            qts.group_id = req_fd.group_id;
+            qts.group_id = pub_group_id;
             qts.role = OccRole::RECALLED;
             qts.member_role = MemberRole::QUERY_RESULT;
             qts.source_time_ms = qm.source_time_ms;
@@ -834,8 +1071,40 @@ void ContinuumEngine::step_s4_organs_and_initiative(
             if (rdv_index_ && rdv_index_->enabled()) {
                 rdv_index_->try_enqueue_visit(
                     {WindowId{1ULL, qm.act_id.id.local_seq}, qm.act_id, qh, OccRole::RECALLED,
-                     lifetime_ms, qm.max_public_release_seq, req_fd.traj_id, req_fd.group_id},
+                     lifetime_ms, qm.max_public_release_seq, req_fd.traj_id, pub_group_id},
                     qz);
+            }
+
+            // Emit "resume" event ONLY after confirmed publication + wait commit!
+            if (organ_events_ && organ_events_->enabled()) {
+                OrganEventRecord ev;
+                ev.lifetime_ms = lifetime_ms;
+                ev.intent_id = r.intent_id;
+                ev.wait_generation = r.wait_generation;
+                ev.has_wait_generation = true;
+                ev.phase = "resume";
+                ev.capability = cap_name_for_id(item.cap_id);
+                ev.traj_id = req_fd.traj_id;
+                ev.source_act_id = req_fd.head_act_id;
+                ev.result_act_ids = published_act_ids;
+                ev.group_id = pub_group_id;
+                ev.status = "OK";
+                if (item.has_bundle) {
+                    ev.has_latency_ms = true;
+                    ev.latency_ms = item.bundle.latency_ms;
+                    ev.model_profile_fingerprint = item.bundle.profile_fingerprint;
+                    if (item.bundle.service_state_revision > 0) {
+                        ev.has_state_revision = true;
+                        ev.state_revision = item.bundle.service_state_revision;
+                    }
+                    if (!item.bundle.members.empty() && !item.bundle.members[0].record_id.empty()) {
+                        ev.diagnostic_text = "record=" + item.bundle.members[0].record_id;
+                    }
+                }
+                ev.provenance = is_ext_bundle ? "derived_shared"
+                                              : (qm.shared_provenance ? "episodic_hint_influenced" : "episodic_ro");
+                ev.reason = "committed_and_resumed";
+                organ_events_->try_emit(std::move(ev));
             }
 
             float imm_aug_pred[V4_DIM]{};
@@ -869,9 +1138,26 @@ void ContinuumEngine::step_s4_organs_and_initiative(
             fb.kind = OrganFeedbackKind::CONTEXT_CUE;
             fb.confidence = v4_clamp(0.30f * r.confidence, 0.25f, 0.45f);
             for (uint32_t d = 0; d < V4_DIM; ++d) fb.cue_fp16[d] = v4_f32_to_f16(cue_src[d]);
-            if (organ_hub_->try_send_feedback(fb)) {
+            const bool fb_sent = is_ext_bundle ? organ_hub_->try_send_external_feedback(fb)
+                                               : organ_hub_->try_send_feedback(fb);
+            if (fb_sent) {
                 std::lock_guard<std::mutex> slk(stats_mu_);
                 metrics_.organ_feedback_sent += 1ULL;
+            }
+            if (organ_events_ && organ_events_->enabled()) {
+                OrganEventRecord ev;
+                ev.lifetime_ms = lifetime_ms;
+                ev.intent_id = r.intent_id;
+                ev.wait_generation = r.wait_generation;
+                ev.has_wait_generation = true;
+                ev.phase = "feedback";
+                ev.capability = cap_name_for_id(item.cap_id);
+                ev.traj_id = req_fd.traj_id;
+                ev.source_act_id = qm.act_id;
+                ev.status = fb_sent ? "ACCEPTED" : "DROPPED";
+                ev.provenance = is_ext_bundle ? "derived_shared" : "episodic_ro";
+                ev.reason = "context_cue_feedback";
+                organ_events_->try_emit(std::move(ev));
             }
         } else if (outcome == ResolveOutcome::RESOLVED_REFUSED ||
                    outcome == ResolveOutcome::RESOLVED_TIMEOUT) {
@@ -893,9 +1179,94 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                 }
             }
             censor_pending_gc_by_intent(r.intent_id, r.wait_generation);
+            if (organ_events_ && organ_events_->enabled()) {
+                OrganEventRecord ev;
+                ev.lifetime_ms = lifetime_ms;
+                ev.intent_id = r.intent_id;
+                ev.wait_generation = r.wait_generation;
+                ev.has_wait_generation = true;
+                ev.phase = (outcome == ResolveOutcome::RESOLVED_TIMEOUT) ? "timeout" : "refusal";
+                ev.capability = cap_name_for_id(item.cap_id);
+                ev.status = item.has_bundle ? semantic_status_name(item.bundle.status)
+                                            : ((outcome == ResolveOutcome::RESOLVED_TIMEOUT) ? "TIMEOUT" : "REFUSED");
+                if (item.has_bundle) {
+                    ev.has_latency_ms = true;
+                    ev.latency_ms = item.bundle.latency_ms;
+                    ev.model_profile_fingerprint = item.bundle.profile_fingerprint;
+                    if (item.bundle.service_state_revision > 0) {
+                        ev.has_state_revision = true;
+                        ev.state_revision = item.bundle.service_state_revision;
+                    }
+                    ev.reason = item.bundle.reason;
+                }
+                ev.provenance = (item.cap_id == kSemanticCapId) ? "derived_shared" : "episodic_ro";
+                organ_events_->try_emit(std::move(ev));
+            }
         } else if (outcome == ResolveOutcome::LATE_AS_OBSERVATION) {
             ingest_late_recall(late_obs, wait_snap);
             censor_pending_gc_by_intent(r.intent_id, r.wait_generation);
+        } else if (outcome == ResolveOutcome::REJECTED_FOREIGN_SPACE && item.has_bundle &&
+                   item.bundle.status == SemanticStatus::INCOMPATIBLE) {
+            // External semantic organ explicitly reported INCOMPATIBLE -> release wait cleanly (no zero-vector!)
+            organ_hub_->fail_and_release_wait(r.intent_id, r.wait_generation,
+                                              r.public_release_seq, r.response_seq, true);
+            {
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.organ_refusals += 1ULL;
+            }
+            {
+                std::lock_guard<std::mutex> flk(frontiers_mu_);
+                for (auto& fd : frontiers_) {
+                    if (fd.status == FrontierStatus::WAITING_FOR_ORGAN &&
+                        fd.wait_intent_id == r.intent_id &&
+                        fd.wait_generation == r.wait_generation) {
+                        fd.status = FrontierStatus::DELAYED;
+                        fd.due_lifetime_ms = lifetime_ms + 250ULL;
+                        fd.wait_intent_id = IntentId::zero();
+                        break;
+                    }
+                }
+            }
+            censor_pending_gc_by_intent(r.intent_id, r.wait_generation);
+            if (organ_events_ && organ_events_->enabled()) {
+                OrganEventRecord ev;
+                ev.lifetime_ms = lifetime_ms;
+                ev.intent_id = r.intent_id;
+                ev.wait_generation = r.wait_generation;
+                ev.has_wait_generation = true;
+                ev.phase = "refusal";
+                ev.capability = cap_name_for_id(item.cap_id);
+                ev.status = "INCOMPATIBLE";
+                ev.has_latency_ms = true;
+                ev.latency_ms = item.bundle.latency_ms;
+                ev.model_profile_fingerprint = item.bundle.profile_fingerprint;
+                if (item.bundle.service_state_revision > 0) {
+                    ev.has_state_revision = true;
+                    ev.state_revision = item.bundle.service_state_revision;
+                }
+                ev.provenance = "derived_shared";
+                ev.reason = item.bundle.reason.empty() ? "incompatible_profile_or_encoder" : item.bundle.reason;
+                organ_events_->try_emit(std::move(ev));
+            }
+        } else if (outcome == ResolveOutcome::IGNORED_DUPLICATE ||
+                   outcome == ResolveOutcome::REJECTED_CROSS_BRANCH ||
+                   outcome == ResolveOutcome::REJECTED_FOREIGN_SPACE ||
+                   outcome == ResolveOutcome::REJECTED_NONFINITE ||
+                   outcome == ResolveOutcome::REJECTED_UNKNOWN_INTENT ||
+                   outcome == ResolveOutcome::REJECTED_ALREADY_DECIDED) {
+            if (organ_events_ && organ_events_->enabled()) {
+                OrganEventRecord ev;
+                ev.lifetime_ms = lifetime_ms;
+                ev.intent_id = r.intent_id;
+                ev.wait_generation = r.wait_generation;
+                ev.has_wait_generation = true;
+                ev.phase = "error";
+                ev.capability = cap_name_for_id(item.cap_id);
+                ev.status = "DROPPED";
+                ev.provenance = (item.cap_id == kSemanticCapId) ? "derived_shared" : "episodic_ro";
+                ev.reason = "rejected_outcome_" + std::to_string(static_cast<int>(outcome));
+                organ_events_->try_emit(std::move(ev));
+            }
         }
     }
 
@@ -1096,10 +1467,19 @@ void ContinuumEngine::step_s4_organs_and_initiative(
 
     // 4. Native branch-local Inquiry Selection (G_c / G_internal) vs Withhold/NOOP
     //    Internal read-only organs (effect_class == 0) remain eligible in silence without unsolicited external stimulus!
+    const SemanticOrganMode smode = parse_semantic_organ_mode(cfg_.semantic_organ_mode);
     const CapabilityDesc* ep_cap = organ_hub_->get_capability(kEpisodicCapId);
-    const bool organ_eligible =
+    const CapabilityDesc* sem_cap = organ_hub_->get_capability(kSemanticCapId);
+    const bool ep_eligible =
         cfg_.enable_organs && ep_cap != nullptr && ep_cap->enabled &&
         (!metrics_.in_silence || (ep_cap->effect_class == 0u && cfg_.allow_internal_organs_in_silence));
+    const bool sem_eligible =
+        cfg_.enable_organs && sem_cap != nullptr && sem_cap->enabled && organ_hub_->external_configured() &&
+        !metrics_.in_silence;
+    const bool organ_eligible =
+        (smode == SemanticOrganMode::SEMANTIC) ? sem_eligible :
+        (smode == SemanticOrganMode::MIXED)    ? (ep_eligible || sem_eligible) :
+                                                 ep_eligible;
 
     if (organ_eligible && !cands.empty()) {
         size_t best_ci = 0;
@@ -1146,6 +1526,15 @@ void ContinuumEngine::step_s4_organs_and_initiative(
             eval_frontier_native_shadow(bc.fd, lifetime_ms, z_shadow_noop);
 
             bool submitted = false;
+            uint32_t chosen_cap = kEpisodicCapId;
+            if (smode == SemanticOrganMode::SEMANTIC) {
+                chosen_cap = kSemanticCapId;
+            } else if (smode == SemanticOrganMode::MIXED && sem_eligible && ep_eligible) {
+                const float r_cap = s4_hash_u01(lifetime_ms ^ hash_logical_id(bc.fd.traj_id.id) ^ 0x53454D31ULL, cfg_.seed);
+                chosen_cap = (r_cap < 0.5f) ? kSemanticCapId : kEpisodicCapId;
+            } else if (smode == SemanticOrganMode::MIXED && sem_eligible) {
+                chosen_cap = kSemanticCapId;
+            }
             IntentEnvelope env{};
             {
                 std::lock_guard<std::mutex> flk(frontiers_mu_);
@@ -1158,22 +1547,79 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                         env.source_act_id = fd.head_act_id;
                         env.wait_generation = fd.wait_generation + 1ULL;
                         env.created_ms = lifetime_ms;
-                        env.deadline_ms = lifetime_ms + 2000ULL;
+                        const uint64_t cap_to = (chosen_cap == kSemanticCapId)
+                            ? organ_hub_->external_timeout_ms()
+                            : 2000ULL;
+                        env.deadline_ms = lifetime_ms + cap_to;
                         env.organ_kind = (metrics_.in_silence || internal_go || fd.track_hint == 0ULL) ? 2u : 1u;
                         env.urgency = v4_clamp(bc.gi.q_score, 0.0f, 1.0f);
                         env.expected_info = bc.gc_pred_ben;
                         for (uint32_t d = 0; d < V4_DIM; ++d) env.query_fp16[d] = v4_f32_to_f16(bc.z_head[d]);
                         std::string derr;
-                        if (organ_hub_->try_submit_request(env, kEpisodicCapId, lifetime_ms, false, &derr, last_rel_seq_)) {
+                        if (chosen_cap == kSemanticCapId) {
+                            std::vector<SemanticContextMember> ctx_members;
+                            auto own = traj_hist_->walk_own(fd.traj_id, V4SO_MAX_CTX_MEMBERS);
+                            ctx_members.reserve(own.size());
+                            for (const auto& step : own) {
+                                SemanticContextMember cm;
+                                cm.act_id = step.act_id;
+                                cm.role = static_cast<uint8_t>(step.role);
+                                cm.member_role = static_cast<uint8_t>(step.member_role);
+                                cm.time_known = (step.receipt_ms > 0) ? 1u : 0u;
+                                cm.relative_ms = static_cast<int64_t>(step.receipt_ms) - static_cast<int64_t>(lifetime_ms);
+                                std::memcpy(cm.vec, step.z_256, sizeof(cm.vec));
+                                ctx_members.push_back(cm);
+                            }
+                            if (organ_hub_->try_submit_external_request(env, kSemanticCapId, lifetime_ms,
+                                                                        ctx_members, last_rel_seq_, false, &derr)) {
+                                fd.status = FrontierStatus::WAITING_FOR_ORGAN;
+                                fd.wait_intent_id = env.intent_id;
+                                fd.wait_generation = env.wait_generation;
+                                submitted = true;
+                                std::lock_guard<std::mutex> slk(stats_mu_);
+                                metrics_.semantic_queries_dispatched += 1ULL;
+                            }
+                        } else if (organ_hub_->try_submit_request(env, kEpisodicCapId, lifetime_ms, false, &derr, last_rel_seq_)) {
                             fd.status = FrontierStatus::WAITING_FOR_ORGAN;
                             fd.wait_intent_id = env.intent_id;
                             fd.wait_generation = env.wait_generation;
                             submitted = true;
                         }
+                        if (!submitted && organ_events_ && organ_events_->enabled()) {
+                            OrganEventRecord ev;
+                            ev.lifetime_ms = lifetime_ms;
+                            ev.intent_id = env.intent_id;
+                            ev.wait_generation = env.wait_generation;
+                            ev.has_wait_generation = true;
+                            ev.phase = "error";
+                            ev.capability = cap_name_for_id(chosen_cap);
+                            ev.traj_id = fd.traj_id;
+                            ev.source_act_id = fd.head_act_id;
+                            ev.status = "BUSY";
+                            ev.provenance = (chosen_cap == kSemanticCapId) ? "derived_shared" : "episodic_ro";
+                            ev.reason = derr;
+                            organ_events_->try_emit(std::move(ev));
+                        }
                     }
                 }
             }
             if (submitted) {
+                if (organ_events_ && organ_events_->enabled()) {
+                    OrganEventRecord ev;
+                    ev.lifetime_ms = lifetime_ms;
+                    ev.intent_id = env.intent_id;
+                    ev.wait_generation = env.wait_generation;
+                    ev.has_wait_generation = true;
+                    ev.phase = "dispatch";
+                    ev.capability = cap_name_for_id(chosen_cap);
+                    ev.traj_id = bc.fd.traj_id;
+                    ev.source_act_id = bc.fd.head_act_id;
+                    ev.status = "PENDING";
+                    ev.model_profile_fingerprint = (chosen_cap == kSemanticCapId) ? organ_hub_->external_profile_fingerprint() : "";
+                    ev.provenance = (chosen_cap == kSemanticCapId) ? "derived_shared" : "episodic_ro";
+                    ev.reason = internal_go ? "g_internal" : "g_c";
+                    organ_events_->try_emit(std::move(ev));
+                }
                 inquiry_rate_ema_ = 0.90f * inquiry_rate_ema_ + 0.10f;
                 if (assoc_store_->config().enable_a2) {
                     A2ContextKey inq_a2k{};
@@ -1194,9 +1640,10 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                     pe.ctx_sig = bc.ctx_sig;
                     pe.as_of_release_seq = last_rel_seq_;
                     pe.created_ms = lifetime_ms;
-                    pe.deadline_ms = lifetime_ms + 5000ULL;
+                    pe.deadline_ms = lifetime_ms + ((chosen_cap == kSemanticCapId) ? (organ_hub_->external_timeout_ms() + 2000ULL) : 5000ULL);
                     pe.arm = DispatchArm::ACTUAL;
                     pe.organ_kind = static_cast<uint8_t>(env.organ_kind);
+                    pe.cap_id = chosen_cap;
                     pe.propensity = v4_clamp(p_dispatch, 0.05f, 0.95f);
                     std::memcpy(pe.features, bc.gc_feats, sizeof(pe.features));
                     std::memcpy(pe.z_pre_head, bc.z_head, sizeof(pe.z_pre_head));
@@ -1397,6 +1844,11 @@ void ContinuumEngine::step_s4_organs_and_initiative(
     metrics_.organ_queries_dispatched = ost.dispatched;
     metrics_.organ_waits_resumed = ost.resumed_exact;
     metrics_.organ_timeouts = ost.expired;
+    metrics_.semantic_errors = ost.ext_errors;
+    metrics_.semantic_busy = ost.ext_busy;
+    metrics_.semantic_ext_available = ost.ext_available;
+    metrics_.semantic_ext_state_rev = ost.ext_state_revision;
+    metrics_.semantic_ext_last_latency_ms = ost.ext_last_latency_ms;
 }
 
 void ContinuumEngine::pause_lane(RuntimeLane lane, bool paused) {

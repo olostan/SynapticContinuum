@@ -32,20 +32,26 @@ from typing import Dict, List, Tuple
 
 import numpy as np
 
+# Ensure sibling package `semantic_common` is importable when invoked as a script.
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+
+from semantic_common.eg2_encoder import (  # noqa: E402
+    DEFAULT_SNAPSHOT_DIR,
+    EG2_MODEL_ID as MODEL_ID,
+    EG2_PROMPT_PREFIX as PROMPT_PREFIX,
+    EG2_PROMPT_PROFILE as PROMPT_PROFILE,
+    EG2_SNAPSHOT_REV as SNAPSHOT_REV,
+    EG2_SRC_DIM as SRC_DIM,
+    EG2MLXEncoder,
+    l2_norm_rows,
+    sha256_file,
+)
+
 # Enforce strict offline mode before importing HuggingFace libraries.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-
-MODEL_ID = "mlx-community/embeddinggemma-2-8bit (google/embeddinggemma-2)"
-SNAPSHOT_REV = "7505ef2f8ddef45efef6d060865f27989b3c9cec"
-DEFAULT_SNAPSHOT_DIR = (
-    Path.home()
-    / ".cache/huggingface/hub/models--mlx-community--embeddinggemma-2-8bit/snapshots"
-    / SNAPSHOT_REV
-)
-PROMPT_PREFIX = "task: sentence similarity | query: "
-PROMPT_PROFILE = "STS: 'task: sentence similarity | query: '"
-SRC_DIM = 768
 
 # Curated, reproducible 128-item V4 developmental physical-world curriculum.
 # Each tuple: (id, category, episode_tag, lang, concept_group, text)
@@ -226,225 +232,14 @@ def sha256_file(path: Path) -> str:
 
 
 def load_eg2_text_embeddings_mlx(snapshot_dir: Path, texts: List[str]) -> np.ndarray:
-    """Run exact EmbeddingGemma2TextModel forward pass in MLX from local cached 8-bit safetensors."""
-    import mlx.core as mx
-    from tokenizers import Tokenizer
+    """Delegate exact EmbeddingGemma2TextModel forward pass to shared EG2MLXEncoder."""
+    encoder = EG2MLXEncoder(snapshot_dir=snapshot_dir, prompt_prefix=PROMPT_PREFIX)
 
-    cfg_path = snapshot_dir / "config.json"
-    tok_path = snapshot_dir / "tokenizer.json"
-    weights_path = snapshot_dir / "model.safetensors"
+    def _progress(done: int, total: int, seq_len: int, raw_norm: float) -> None:
+        if done % 32 == 0 or done == total:
+            print(f"[EG2-MLX] Encoded {done}/{total} (last L={seq_len}, raw_norm={raw_norm:.4f})")
 
-    for p in (cfg_path, tok_path, weights_path):
-        if not p.is_file():
-            raise FileNotFoundError(f"Missing cached snapshot file: {p}")
-
-    full_cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    tcfg = full_cfg["text_config"]
-    qcfg = full_cfg.get("quantization") or full_cfg.get("quantization_config") or {}
-    q_bits = int(qcfg.get("bits", 8))
-    q_group = int(qcfg.get("group_size", 64))
-    q_mode = str(qcfg.get("mode", "affine"))
-
-    hidden_size = int(tcfg["hidden_size"])
-    num_layers = int(tcfg["num_hidden_layers"])
-    num_attn_heads = int(tcfg["num_attention_heads"])
-    default_head_dim = int(tcfg["head_dim"])
-    default_kv_heads = int(tcfg["num_key_value_heads"])
-    hidden_ple = int(tcfg["hidden_size_per_layer_input"])
-    rms_eps = float(tcfg["rms_norm_eps"])
-    layer_types = list(tcfg["layer_types"])
-    per_layer_cfg = tcfg.get("per_layer_config", {})
-    rope_params = tcfg["rope_parameters"]
-    embed_dim = int(tcfg["embedding_dim"])
-    embed_scale = math.sqrt(float(hidden_size))
-    ple_scale = float(hidden_size) ** -0.5
-
-    tokenizer = Tokenizer.from_file(str(tok_path))
-
-    raw_weights = mx.load(str(weights_path))
-    lm_w: Dict[str, mx.array] = {
-        k[len("language_model."):]: v
-        for k, v in raw_weights.items()
-        if k.startswith("language_model.")
-    }
-    del raw_weights
-
-    def get_linear_weight(prefix: str) -> mx.array:
-        wk = f"{prefix}.weight"
-        sk = f"{prefix}.scales"
-        bk = f"{prefix}.biases"
-        w = lm_w[wk]
-        if sk in lm_w:
-            b = lm_w.get(bk)
-            w = mx.dequantize(w, lm_w[sk], b, group_size=q_group, bits=q_bits, mode=q_mode)
-        return w.astype(mx.float32)
-
-    def linear(x: mx.array, prefix: str) -> mx.array:
-        return x @ get_linear_weight(prefix).T
-
-    def rms_norm(x: mx.array, weight_key: str | None) -> mx.array:
-        xf = x.astype(mx.float32)
-        ms = mx.mean(xf * xf, axis=-1, keepdims=True) + rms_eps
-        y = xf * mx.rsqrt(ms)
-        if weight_key is not None:
-            y = y * lm_w[weight_key].astype(mx.float32)
-        return y
-
-    def gelu_tanh(x: mx.array) -> mx.array:
-        return 0.5 * x * (1.0 + mx.tanh(math.sqrt(2.0 / math.pi) * (x + 0.044715 * x * x * x)))
-
-    def rotate_half(x: mx.array) -> mx.array:
-        half = x.shape[-1] // 2
-        return mx.concatenate([-x[..., half:], x[..., :half]], axis=-1)
-
-    def rope_cos_sin(seq_len: int, head_dim: int, theta: float) -> Tuple[mx.array, mx.array]:
-        idx = mx.arange(0, head_dim, 2, dtype=mx.float32)
-        inv_freq = 1.0 / (theta ** (idx / float(head_dim)))
-        pos = mx.arange(0, seq_len, dtype=mx.float32)
-        freqs = pos[:, None] * inv_freq[None, :]
-        emb = mx.concatenate([freqs, freqs], axis=-1)
-        return mx.cos(emb)[None, None, :, :], mx.sin(emb)[None, None, :, :]
-
-    # Dequantize embed_tokens once (CPU/GPU unified memory on M5 Pro is tiny: ~500 MiB fp32 -> keep quantized & lookup rows!)
-    et_w = lm_w["embed_tokens.weight"]
-    et_s = lm_w.get("embed_tokens.scales")
-    et_b = lm_w.get("embed_tokens.biases")
-
-    def embed_lookup(ids: List[int]) -> mx.array:
-        idx = mx.array(ids, dtype=mx.int32)
-        if et_s is not None:
-            row_w = mx.take(et_w, idx, axis=0)
-            row_s = mx.take(et_s, idx, axis=0)
-            row_b = mx.take(et_b, idx, axis=0) if et_b is not None else None
-            emb = mx.dequantize(row_w, row_s, row_b, group_size=q_group, bits=q_bits, mode=q_mode)
-        else:
-            emb = mx.take(et_w, idx, axis=0)
-        return (emb.astype(mx.float32) * embed_scale)[None, :, :]  # [1, L, H]
-
-    # Pre-dequantize non-embedding projection weights once for fast extraction.
-    print(f"[EG2-MLX] Loaded {len(lm_w)} language_model tensors from {weights_path.name}")
-    cached_w: Dict[str, mx.array] = {}
-    for k in list(lm_w.keys()):
-        if k.startswith("embed_tokens."):
-            continue
-        if k.endswith(".weight"):
-            prefix = k[:-len(".weight")]
-            if f"{prefix}.scales" in lm_w:
-                cached_w[prefix] = mx.dequantize(
-                    lm_w[k],
-                    lm_w[f"{prefix}.scales"],
-                    lm_w.get(f"{prefix}.biases"),
-                    group_size=q_group,
-                    bits=q_bits,
-                    mode=q_mode,
-                ).astype(mx.float32)
-                mx.eval(cached_w[prefix])
-            else:
-                cached_w[prefix] = lm_w[k].astype(mx.float32)
-
-    def lin(x: mx.array, prefix: str) -> mx.array:
-        return x @ cached_w[prefix].T
-
-    def rmn(x: mx.array, weight_prefix: str | None) -> mx.array:
-        xf = x.astype(mx.float32)
-        ms = mx.mean(xf * xf, axis=-1, keepdims=True) + rms_eps
-        y = xf * mx.rsqrt(ms)
-        if weight_prefix is not None:
-            y = y * cached_w[weight_prefix]
-        return y
-
-    out_vecs: List[np.ndarray] = []
-    for i, text in enumerate(texts):
-        prompted = PROMPT_PREFIX + text
-        enc = tokenizer.encode(prompted, add_special_tokens=True)
-        ids = enc.ids
-        L = len(ids)
-
-        h = embed_lookup(ids)  # [1, L, 512]
-        # Projection-only PLE
-        ple_all = lin(h, "ple.per_layer_model_projection") * ple_scale
-        ple_all = ple_all.reshape(1, L, num_layers, hidden_ple)
-        ple_all = rmn(ple_all, "ple.per_layer_projection_norm")
-
-        rope_cache: Dict[Tuple[int, float], Tuple[mx.array, mx.array]] = {}
-
-        for li in range(num_layers):
-            ltype = layer_types[li]
-            plc = per_layer_cfg.get(f"{li:02d}", {})
-            hdim = int(plc.get("head_dim", default_head_dim))
-            kv_heads = int(plc.get("num_key_value_heads", default_kv_heads))
-            n_rep = num_attn_heads // kv_heads
-            theta = float(rope_params[ltype]["rope_theta"])
-            if (hdim, theta) not in rope_cache:
-                rope_cache[(hdim, theta)] = rope_cos_sin(L, hdim, theta)
-            cos, sin = rope_cache[(hdim, theta)]
-
-            p = f"layers.{li}"
-            # Self-attention (bidirectional, scaling=1.0, q/k/v RMSNorm)
-            res = h
-            x = rmn(h, f"{p}.input_layernorm")
-            q = lin(x, f"{p}.self_attn.q_proj").reshape(1, L, num_attn_heads, hdim).transpose(0, 2, 1, 3)
-            k = lin(x, f"{p}.self_attn.k_proj").reshape(1, L, kv_heads, hdim).transpose(0, 2, 1, 3)
-            v = lin(x, f"{p}.self_attn.v_proj").reshape(1, L, kv_heads, hdim).transpose(0, 2, 1, 3)
-
-            q = rmn(q, f"{p}.self_attn.q_norm")
-            k = rmn(k, f"{p}.self_attn.k_norm")
-            v = rmn(v, None)  # v_norm has with_scale=False
-
-            q = (q * cos) + (rotate_half(q) * sin)
-            k = (k * cos) + (rotate_half(k) * sin)
-
-            if n_rep > 1:
-                k = mx.repeat(k, n_rep, axis=1)
-                v = mx.repeat(v, n_rep, axis=1)
-
-            # scaling = 1.0 (exact match to EmbeddingGemma2Attention)
-            attn_logits = mx.matmul(q, k.transpose(0, 1, 3, 2))
-            attn_w = mx.softmax(attn_logits, axis=-1)
-            attn_out = mx.matmul(attn_w, v).transpose(0, 2, 1, 3).reshape(1, L, num_attn_heads * hdim)
-            attn_out = lin(attn_out, f"{p}.self_attn.o_proj")
-            attn_out = rmn(attn_out, f"{p}.post_attention_layernorm")
-            h = res + attn_out
-
-            # MLP
-            res = h
-            x = rmn(h, f"{p}.pre_feedforward_layernorm")
-            x = lin(gelu_tanh(lin(x, f"{p}.mlp.gate_proj")) * lin(x, f"{p}.mlp.up_proj"), f"{p}.mlp.down_proj")
-            x = rmn(x, f"{p}.post_feedforward_layernorm")
-            h = res + x
-
-            # PLE block
-            res = h
-            pli = ple_all[:, :, li, :]
-            px = gelu_tanh(lin(h, f"{p}.ple_block.per_layer_input_gate")) * pli
-            px = lin(px, f"{p}.ple_block.per_layer_projection")
-            px = rmn(px, f"{p}.ple_block.post_per_layer_input_norm")
-            h = res + px
-
-            # Layer scalar
-            ls = lm_w[f"{p}.layer_scalar"].astype(mx.float32)
-            h = h * ls
-
-        h = rmn(h, "norm")
-        h = lin(h, "embedding_projection")  # [1, L, 768]
-        pooled = mx.mean(h, axis=1)[0]  # [768]
-        mx.eval(pooled)
-        vec = np.array(pooled, dtype=np.float32)
-        if vec.shape != (embed_dim,) or not np.all(np.isfinite(vec)):
-            raise RuntimeError(f"Non-finite or bad-shape embedding at item {i}: shape={vec.shape}")
-        norm = float(np.linalg.norm(vec))
-        if norm < 1e-8:
-            raise RuntimeError(f"Zero-norm embedding at item {i}")
-        out_vecs.append(vec / norm)
-        if (i + 1) % 32 == 0 or (i + 1) == len(texts):
-            print(f"[EG2-MLX] Encoded {i + 1}/{len(texts)} (last L={L}, raw_norm={norm:.4f})")
-
-    return np.stack(out_vecs, axis=0).astype(np.float32)
-
-
-def l2_norm_rows(x: np.ndarray) -> np.ndarray:
-    norms = np.linalg.norm(x, axis=1, keepdims=True)
-    return (x / np.maximum(norms, 1e-12)).astype(np.float32)
+    return encoder.encode_768(texts, progress_cb=_progress)
 
 
 def knn_recall(emb_full: np.ndarray, dim: int, k: int = 5) -> float:

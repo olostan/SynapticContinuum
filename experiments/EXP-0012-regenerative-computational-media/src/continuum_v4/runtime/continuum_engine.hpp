@@ -21,6 +21,9 @@
 #include "../world_organs/evidence_matcher.hpp"
 #include "../world_organs/initiative_laws.hpp"
 #include "../world_organs/organ_hub.hpp"
+// --- Semantic organ (Worker B, #94) ---
+#include "../world_organs/organ_events_logger.hpp"
+#include "../world_organs/semantic_organ_protocol.hpp"
 #include "assoc_durable.hpp"
 #include "association_store.hpp"
 #include "checkpoint_store.hpp"
@@ -110,6 +113,15 @@ struct EngineConfig {
     bool            observer_enabled    = true;
     uint64_t        microscope_interval_ms = 0;
     std::string     microscope_path;
+
+    // --- Semantic organ (Worker B, #94) ---
+    std::string     semantic_organ_endpoint;
+    std::string     semantic_organ_mode        = "episodic";  // episodic|semantic|mixed
+    uint32_t        semantic_organ_timeout_sec = 30u;         // clamped 1..120
+    std::string     semantic_profile_fingerprint;
+    std::string     organ_events_path;
+    uint32_t        organ_events_max_mb        = 32u;
+    bool            organ_events_diagnostic_text = false;
 };
 
 struct EngineMetrics {
@@ -168,6 +180,15 @@ struct EngineMetrics {
     uint64_t organ_late_recalls       = 0;
     uint64_t organ_publish_failures   = 0;
     uint64_t organ_feedback_sent      = 0;
+    // --- Semantic organ (Worker B, #94) ---
+    uint64_t semantic_queries_dispatched = 0;
+    uint64_t semantic_resumes         = 0;
+    uint64_t semantic_errors          = 0;
+    uint64_t semantic_busy            = 0;
+    uint64_t semantic_group_members_published = 0;
+    uint64_t semantic_ext_available   = 0;
+    uint64_t semantic_ext_state_rev   = 0;
+    double   semantic_ext_last_latency_ms = 0.0;
     uint64_t g_internal_triggers      = 0;
     uint64_t e0_attempts              = 0;
     uint64_t e0_withheld              = 0;
@@ -367,6 +388,7 @@ private:
     std::unique_ptr<DevWorld>             world_;
     std::unique_ptr<EvidenceMatcher>      matcher_;
     std::unique_ptr<OrganHub>             organ_hub_;
+    std::unique_ptr<OrganEventsLogger>    organ_events_;
     std::unique_ptr<GcLaw>                gc_law_;
     std::unique_ptr<E0Law>                e0_law_;
     std::unique_ptr<FmSelfModPredictor>   fm_pred_;
@@ -439,8 +461,11 @@ private:
     double                         fm_err_sum_          = 0.0;
     uint64_t                       fm_err_cnt_          = 0;
     struct PendingOrganResp {
-        OrganResponse resp;
-        uint8_t       retry_count = 0;
+        OrganResponse       resp;
+        uint8_t             retry_count = 0;
+        bool                has_bundle  = false;
+        SemanticReplyBundle bundle;
+        uint32_t            cap_id      = 1u;
     };
     struct PendingGcEval {
         uint64_t    eval_id            = 0;
@@ -459,6 +484,7 @@ private:
         uint8_t     has_query_result   = 0;
         uint8_t     has_aug_pred       = 0;
         uint8_t     was_refused_or_to  = 0;
+        uint32_t    cap_id             = 1u;
         float       propensity         = 0.5f;
         float       features[V4_GC_FEAT_DIM]{};
         float       z_pre_head[V4_DIM]{};
