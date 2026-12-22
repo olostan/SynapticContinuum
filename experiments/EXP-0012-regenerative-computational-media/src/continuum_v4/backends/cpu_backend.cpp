@@ -112,6 +112,12 @@ public:
         proj32_is_identity_scaled_ = false;
         proj32_loaded_ = false;
         allocated_bytes_ = slab_bytes + model_bytes + sizeof(proj32_mat_) + sizeof(q16_mat_);
+        telemetry_ = BackendTelemetry{};
+        telemetry_.alloc_bytes = allocated_bytes_;
+        telemetry_.lease_cap_bytes = cfg_.lease_cap_bytes;
+        telemetry_.vram_total_bytes = cfg_.lease_cap_bytes;
+        telemetry_.vram_free_bytes = (cfg_.lease_cap_bytes > allocated_bytes_)
+            ? (cfg_.lease_cap_bytes - allocated_bytes_) : 0ULL;
         initialized_ = true;
         return true;
     }
@@ -574,6 +580,28 @@ public:
         local_stats.stage_compute_ms = compute_ms;
         local_stats.stage_publish_ms = publish_ms;
         local_stats.total_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
+
+        // Update bounded cumulative telemetry
+        telemetry_.batches_submitted += 1u;
+        telemetry_.batches_completed += 1u;
+        if (telemetry_.batches_inflight_max < 1u) telemetry_.batches_inflight_max = 1u;
+        telemetry_.submitted_items += desc.ready_count;
+        telemetry_.evaluated_candidates += local_stats.useful_candidates;
+        telemetry_.discarded_nonfinite += local_stats.nonfinite_rejects;
+        telemetry_.discarded_stale += local_stats.stale_hint_misses;
+        if (desc.ready_count > 0u) {
+            telemetry_.batch_size_hist[v4_batch_hist_bucket(desc.ready_count)] += 1u;
+        }
+        for (uint32_t bi = 0; bi < desc.ready_count; ++bi) {
+            if (out_items[bi].emitted_primary) ++telemetry_.emitted_primary;
+            if (out_items[bi].emitted_alt) ++telemetry_.emitted_alt;
+            if (out_items[bi].new_status == FrontierStatus::PARKED) ++telemetry_.parked_items;
+        }
+        telemetry_.host_prep_ms += gather_ms;
+        telemetry_.kernel_ms += compute_ms;
+        telemetry_.d2h_ms += publish_ms;
+        telemetry_.alloc_bytes = allocated_bytes_;
+
         if (stats) *stats = local_stats;
         return true;
     }
@@ -592,6 +620,17 @@ public:
         m.max_slabs = cfg_.n_slabs;
         m.rows_per_slab = cfg_.rows_per_slab;
         return m;
+    }
+
+    BackendTelemetry query_telemetry() const override { return telemetry_; }
+    void reset_telemetry() override {
+        uint64_t alloc = telemetry_.alloc_bytes;
+        uint64_t cap = telemetry_.lease_cap_bytes;
+        telemetry_ = BackendTelemetry{};
+        telemetry_.alloc_bytes = alloc;
+        telemetry_.lease_cap_bytes = cap;
+        telemetry_.vram_total_bytes = cap;
+        telemetry_.vram_free_bytes = (cap > alloc) ? (cap - alloc) : 0ULL;
     }
 
     bool download_slab_rows(uint32_t slab_id,
@@ -641,6 +680,7 @@ private:
 
     float proj32_mat_[V4_PROJ32_DIM * V4_DIM]{};
     float q16_mat_[V4_Q16_DIM * V4_DIM]{};
+    BackendTelemetry telemetry_{};
 };
 
 }  // namespace

@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -56,14 +57,26 @@ public:
                                                avail_after_headroom);
         vram_total_bytes_ = static_cast<uint64_t>(total_b);
 
+        const char* no_compact_env = std::getenv("V4_CUDA_NO_COMPACT_H2D");
+        use_compact_h2d_ = !(no_compact_env && no_compact_env[0] == '1');
+
         const uint64_t total_rows = static_cast<uint64_t>(cfg.n_slabs) * cfg.rows_per_slab;
+        const uint64_t per_slot_in_bytes = use_compact_h2d_
+            ? static_cast<uint64_t>(cfg.max_batch_items) * sizeof(cuda_detail::CudaCompactContextItem)
+            : static_cast<uint64_t>(cfg.max_batch_items) * sizeof(PreparedContextItem);
+        const uint64_t inline_init_floats = use_compact_h2d_
+            ? std::min<uint64_t>(static_cast<uint64_t>(cfg.max_batch_items) * V4_DIM,
+                                 4ULL * 1024ULL * 1024ULL)  // <= 16 MiB per slot initial inline pool
+            : 0ULL;
         const uint64_t need_bytes =
             static_cast<uint64_t>(cfg.n_slabs) * (sizeof(uint64_t) + sizeof(uint32_t)) +
             total_rows * (sizeof(ActId) + static_cast<uint64_t>(V4_DIM) * sizeof(uint16_t)) +
             static_cast<uint64_t>(cfg.max_model_slots) * sizeof(ModelWeightsPacket) +
             static_cast<uint64_t>(V4_PROJ32_DIM * V4_DIM + V4_Q16_DIM * V4_DIM) * sizeof(float) +
-            static_cast<uint64_t>(kNumAsyncSlots) * static_cast<uint64_t>(cfg.max_batch_items) *
-                (sizeof(PreparedContextItem) + sizeof(BatchOutputItem));
+            static_cast<uint64_t>(kNumAsyncSlots) * (
+                per_slot_in_bytes +
+                inline_init_floats * sizeof(float) +
+                static_cast<uint64_t>(cfg.max_batch_items) * (sizeof(BatchOutputItem) + sizeof(uint32_t)));
 
         if (need_bytes > lease_cap_bytes_) {
             if (err) {
@@ -117,14 +130,32 @@ public:
 
         if (max_batch_items_ > 0) {
             for (uint32_t s = 0; s < kNumAsyncSlots; ++s) {
-                if (!alloc_dev(&d_items_[s], max_batch_items_, "d_items", err)) return false;
+                if (use_compact_h2d_) {
+                    if (!alloc_dev(&d_compact_items_[s], max_batch_items_, "d_compact_items", err)) return false;
+                    if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_compact_pinned_[s]),
+                                               static_cast<size_t>(max_batch_items_) * sizeof(cuda_detail::CudaCompactContextItem),
+                                               cudaHostAllocDefault), "cudaHostAlloc(compact_items)", err)) return false;
+                    if (inline_init_floats > 0) {
+                        if (!alloc_dev(&d_inline_pool_[s], static_cast<size_t>(inline_init_floats), "d_inline_pool", err)) return false;
+                        if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_inline_pinned_[s]),
+                                                   static_cast<size_t>(inline_init_floats) * sizeof(float),
+                                                   cudaHostAllocDefault), "cudaHostAlloc(inline_pool)", err)) return false;
+                        inline_pool_cap_[s] = static_cast<size_t>(inline_init_floats);
+                    }
+                } else {
+                    if (!alloc_dev(&d_items_[s], max_batch_items_, "d_items", err)) return false;
+                    if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_items_pinned_[s]),
+                                               static_cast<size_t>(max_batch_items_) * sizeof(PreparedContextItem),
+                                               cudaHostAllocDefault), "cudaHostAlloc(items)", err)) return false;
+                }
                 if (!alloc_dev(&d_out_items_[s], max_batch_items_, "d_out_items", err)) return false;
-                if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_items_pinned_[s]),
-                                           static_cast<size_t>(max_batch_items_) * sizeof(PreparedContextItem),
-                                           cudaHostAllocDefault), "cudaHostAlloc(items)", err)) return false;
+                if (!alloc_dev(&d_eval_cands_[s], max_batch_items_, "d_eval_cands", err)) return false;
                 if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_out_pinned_[s]),
                                            static_cast<size_t>(max_batch_items_) * sizeof(BatchOutputItem),
                                            cudaHostAllocDefault), "cudaHostAlloc(out_items)", err)) return false;
+                if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_eval_pinned_[s]),
+                                           static_cast<size_t>(max_batch_items_) * sizeof(uint32_t),
+                                           cudaHostAllocDefault), "cudaHostAlloc(eval_cands)", err)) return false;
             }
         }
 
@@ -136,12 +167,15 @@ public:
         upload_pending_ = true;
 
         cudaFuncAttributes attr{};
-        if (cudaFuncGetAttributes(&attr, cuda_detail::v4_batch_kernel) == cudaSuccess) {
+        const void* kptr = use_compact_h2d_
+            ? reinterpret_cast<const void*>(cuda_detail::v4_batch_kernel_compact)
+            : reinterpret_cast<const void*>(cuda_detail::v4_batch_kernel);
+        if (cudaFuncGetAttributes(&attr, kptr) == cudaSuccess) {
             regs_per_thread_   = static_cast<uint32_t>(attr.numRegs);
             local_spill_bytes_ = static_cast<uint32_t>(attr.localSizeBytes);
             int max_blocks = 0;
             if (cudaOccupancyMaxActiveBlocksPerMultiprocessor(
-                    &max_blocks, cuda_detail::v4_batch_kernel, cuda_detail::kBlockThreads, 0) == cudaSuccess) {
+                    &max_blocks, kptr, cuda_detail::kBlockThreads, 0) == cudaSuccess) {
                 const int max_threads_sm = prop.maxThreadsPerMultiProcessor;
                 occupancy_est_ = (max_threads_sm > 0)
                                      ? static_cast<float>(max_blocks * cuda_detail::kBlockThreads) /
@@ -149,6 +183,14 @@ public:
                                      : 0.0f;
             }
         }
+        telemetry_ = BackendTelemetry{};
+        telemetry_.alloc_bytes       = vram_allocated_bytes_;
+        telemetry_.lease_cap_bytes   = lease_cap_bytes_;
+        telemetry_.vram_total_bytes  = vram_total_bytes_;
+        telemetry_.vram_free_bytes   = static_cast<uint64_t>(free_b);
+        telemetry_.occupancy_est     = occupancy_est_;
+        telemetry_.regs_per_thread   = regs_per_thread_;
+        telemetry_.local_spill_bytes = local_spill_bytes_;
         initialized_ = true;
         return true;
     }
@@ -168,9 +210,16 @@ public:
         free_dev(d_q16_);
         for (uint32_t s = 0; s < kNumAsyncSlots; ++s) {
             free_dev(d_items_[s]);
+            free_dev(d_compact_items_[s]);
+            free_dev(d_inline_pool_[s]);
             free_dev(d_out_items_[s]);
-            if (h_items_pinned_[s]) { cudaFreeHost(h_items_pinned_[s]); h_items_pinned_[s] = nullptr; }
-            if (h_out_pinned_[s])   { cudaFreeHost(h_out_pinned_[s]);   h_out_pinned_[s]   = nullptr; }
+            free_dev(d_eval_cands_[s]);
+            if (h_items_pinned_[s])   { cudaFreeHost(h_items_pinned_[s]);   h_items_pinned_[s]   = nullptr; }
+            if (h_compact_pinned_[s]) { cudaFreeHost(h_compact_pinned_[s]); h_compact_pinned_[s] = nullptr; }
+            if (h_inline_pinned_[s])  { cudaFreeHost(h_inline_pinned_[s]);  h_inline_pinned_[s]  = nullptr; }
+            if (h_out_pinned_[s])     { cudaFreeHost(h_out_pinned_[s]);     h_out_pinned_[s]     = nullptr; }
+            if (h_eval_pinned_[s])    { cudaFreeHost(h_eval_pinned_[s]);    h_eval_pinned_[s]    = nullptr; }
+            inline_pool_cap_[s] = 0;
             if (ev_start_[s]) { cudaEventDestroy(ev_start_[s]); ev_start_[s] = nullptr; }
             if (ev_h2d_[s])   { cudaEventDestroy(ev_h2d_[s]);   ev_h2d_[s]   = nullptr; }
             if (ev_kern_[s])  { cudaEventDestroy(ev_kern_[s]);  ev_kern_[s]  = nullptr; }
@@ -203,16 +252,21 @@ public:
         }
         // AUD-V4-012: Strict payload-before-length async ordering on stream_upload_
         // (zero blocking default-stream host sync!).
+        const auto tu0 = std::chrono::steady_clock::now();
+        uint64_t up_bytes = sizeof(uint64_t) + sizeof(uint32_t);
         if (row_count > 0 && act_ids) {
             const size_t off = static_cast<size_t>(slab_id) * rows_per_slab_ + row_offset;
-            if (!cuda_ok(cudaMemcpyAsync(d_slab_act_ids_ + off, act_ids, row_count * sizeof(ActId),
+            const size_t nb = row_count * sizeof(ActId);
+            if (!cuda_ok(cudaMemcpyAsync(d_slab_act_ids_ + off, act_ids, nb,
                                          cudaMemcpyHostToDevice, stream_upload_), "upload act_ids", err)) return false;
+            up_bytes += nb;
         }
         if (row_count > 0 && z_fp16) {
             const size_t off = (static_cast<size_t>(slab_id) * rows_per_slab_ + row_offset) * V4_DIM;
-            if (!cuda_ok(cudaMemcpyAsync(d_slab_z_fp16_ + off, z_fp16,
-                                         static_cast<size_t>(row_count) * V4_DIM * sizeof(uint16_t),
+            const size_t nb = static_cast<size_t>(row_count) * V4_DIM * sizeof(uint16_t);
+            if (!cuda_ok(cudaMemcpyAsync(d_slab_z_fp16_ + off, z_fp16, nb,
                                          cudaMemcpyHostToDevice, stream_upload_), "upload z_fp16", err)) return false;
+            up_bytes += nb;
         }
         h_slab_gen_pinned_[slab_id] = gen;
         h_slab_len_pinned_[slab_id] = valid_len;
@@ -221,6 +275,9 @@ public:
         if (!cuda_ok(cudaMemcpyAsync(d_slab_valid_len_ + slab_id, h_slab_len_pinned_ + slab_id, sizeof(uint32_t),
                                      cudaMemcpyHostToDevice, stream_upload_), "upload valid_len", err)) return false;
         if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
+        const auto tu1 = std::chrono::steady_clock::now();
+        telemetry_.slab_upload_bytes += up_bytes;
+        telemetry_.slab_upload_ms += std::chrono::duration<double, std::milli>(tu1 - tu0).count();
         upload_pending_ = true;
         return true;
     }
@@ -230,9 +287,13 @@ public:
             if (err) *err = "invalid model_slot_idx or uninitialized CUDA backend";
             return false;
         }
+        const auto tu0 = std::chrono::steady_clock::now();
         if (!cuda_ok(cudaMemcpyAsync(d_models_ + model_slot_idx, &weights, sizeof(weights),
                                      cudaMemcpyHostToDevice, stream_upload_), "upload model", err)) return false;
         if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
+        const auto tu1 = std::chrono::steady_clock::now();
+        telemetry_.model_upload_bytes += sizeof(weights);
+        telemetry_.model_upload_ms += std::chrono::duration<double, std::milli>(tu1 - tu0).count();
         upload_pending_ = true;
         return true;
     }
@@ -249,6 +310,7 @@ public:
         if (!cuda_ok(cudaMemcpyAsync(d_q16_, geom.q16_mat, sizeof(geom.q16_mat),
                                      cudaMemcpyHostToDevice, stream_upload_), "upload q16", err)) return false;
         if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
+        telemetry_.proj32_upload_bytes += sizeof(geom.proj32_mat) + sizeof(geom.q16_mat);
         upload_pending_ = true;
         return true;
     }
@@ -279,30 +341,37 @@ public:
         }
         next_slot_ = (slot + 1u) % kNumAsyncSlots;
 
+        const bool other_busy = slot_busy_[(slot + 1u) % kNumAsyncSlots];
+        const uint32_t inflight_now = other_busy ? 2u : 1u;
+
         slot_busy_[slot]        = true;
         slot_ticket_[slot]      = ++ticket_seq_;
         slot_ready_count_[slot] = desc.ready_count;
         slot_shadow_only_[slot] = (desc.shadow_only != 0u);
+        slot_h2d_bytes_[slot]   = 0u;
+        slot_h2d_raw_equiv_[slot] = static_cast<uint64_t>(desc.ready_count) * sizeof(PreparedContextItem);
         out_handle.ticket_id    = slot_ticket_[slot];
         out_handle.slot         = slot;
         out_handle.valid        = true;
 
+        telemetry_.batches_submitted += 1u;
+        telemetry_.submitted_items += desc.ready_count;
+        if (inflight_now > telemetry_.batches_inflight_max) telemetry_.batches_inflight_max = inflight_now;
+        if (other_busy) telemetry_.overlap_batches += 1u;
+        if (desc.ready_count > 0u) {
+            telemetry_.batch_size_hist[v4_batch_hist_bucket(desc.ready_count)] += 1u;
+        }
+
         if (desc.ready_count == 0u) return true;
 
-        const size_t h2d_bytes = static_cast<size_t>(desc.ready_count) * sizeof(PreparedContextItem);
         const size_t d2h_bytes = static_cast<size_t>(desc.ready_count) * sizeof(BatchOutputItem);
+        const size_t eval_bytes = static_cast<size_t>(desc.ready_count) * sizeof(uint32_t);
 
         // Order compute stream strictly after any queued slab/model/proj32 upload (zero host sync!)
         if (upload_pending_) {
             if (!cuda_ok(cudaStreamWaitEvent(stream_compute_, ev_upload_done_, 0), "wait ev_upload_done", err)) return false;
             upload_pending_ = false;
         }
-
-        std::memcpy(h_items_pinned_[slot], items, h2d_bytes);
-        cudaEventRecord(ev_start_[slot], stream_compute_);
-        if (!cuda_ok(cudaMemcpyAsync(d_items_[slot], h_items_pinned_[slot], h2d_bytes,
-                                     cudaMemcpyHostToDevice, stream_compute_), "H2D items", err)) return false;
-        cudaEventRecord(ev_h2d_[slot], stream_compute_);
 
         SlabDeviceView view{};
         view.n_slabs        = n_slabs_;
@@ -312,15 +381,138 @@ public:
         view.slab_act_ids   = d_slab_act_ids_;
         view.slab_z_fp16    = d_slab_z_fp16_;
 
-        cuda_detail::v4_batch_kernel<<<desc.ready_count, cuda_detail::kBlockThreads, 0, stream_compute_>>>(
-            desc, view, d_slab_act_ids_, d_slab_z_fp16_,
-            d_items_[slot], d_models_, max_model_slots_,
-            d_proj32_, proj32_is_identity_scaled_, d_q16_, d_out_items_[slot]);
+        const auto tp0 = std::chrono::steady_clock::now();
+        if (use_compact_h2d_) {
+            const uint32_t n = desc.ready_count;
+            const bool need_p0_disp = (desc.pred_law == PredLaw::P0);
+            const bool need_p1 = (desc.pred_law == PredLaw::P1 ||
+                                  desc.pred_law == PredLaw::P2A ||
+                                  desc.pred_law == PredLaw::P2B);
+            const uint32_t p1_slots = (desc.pred_law == PredLaw::P1) ? V4_P1_MAX_CANDS : 3u;
+
+            // Pass 1: count needed inline floats & pack compact headers into pinned memory
+            size_t inline_count = 0u;
+            cuda_detail::CudaCompactContextItem* dst_hdr = h_compact_pinned_[slot];
+            for (uint32_t i = 0; i < n; ++i) {
+                const PreparedContextItem& s = items[i];
+                if (need_p1) {
+                    for (uint32_t k = 0; k < p1_slots; ++k) {
+                        const P1CandidateItem& pc = s.p1_candidates[k];
+                        if (!pc.valid) continue;
+                        if (!pc.z_hint.has_hint()) inline_count += V4_DIM;
+                        if (!pc.y_hint.has_hint()) inline_count += V4_DIM;
+                    }
+                }
+                if (need_p0_disp && s.has_recent_disp) inline_count += V4_DIM;
+            }
+            if (inline_count > inline_pool_cap_[slot]) {
+                if (!grow_inline_pool(slot, inline_count, err)) return false;
+            }
+            float* dst_pool = h_inline_pinned_[slot];
+            size_t pool_cursor = 0u;
+            for (uint32_t i = 0; i < n; ++i) {
+                const PreparedContextItem& s = items[i];
+                cuda_detail::CudaCompactContextItem& d = dst_hdr[i];
+                d.frontier = s.frontier;
+                std::memcpy(d.slots, s.slots, sizeof(s.slots));
+                for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+                    const P1CandidateItem& pc = s.p1_candidates[k];
+                    cuda_detail::CudaCompactP1Meta& dp = d.p1_candidates[k];
+                    dp.z_hint     = pc.z_hint;
+                    dp.z_act_id   = pc.z_act_id;
+                    dp.y_hint     = pc.y_hint;
+                    dp.y_act_id   = pc.y_act_id;
+                    dp.dt_ms      = pc.dt_ms;
+                    dp.score      = pc.score;
+                    dp.valid      = pc.valid;
+                    dp.is_summary = pc.is_summary;
+                    dp.reserved   = 0u;
+                    if (need_p1 && k < p1_slots && pc.valid && !pc.z_hint.has_hint()) {
+                        dp.z_inline_off = static_cast<uint32_t>(pool_cursor);
+                        std::memcpy(dst_pool + pool_cursor, pc.z_inline, V4_DIM * sizeof(float));
+                        pool_cursor += V4_DIM;
+                    } else {
+                        dp.z_inline_off = cuda_detail::kNoInlineOff;
+                    }
+                    if (need_p1 && k < p1_slots && pc.valid && !pc.y_hint.has_hint()) {
+                        dp.y_inline_off = static_cast<uint32_t>(pool_cursor);
+                        std::memcpy(dst_pool + pool_cursor, pc.y_inline, V4_DIM * sizeof(float));
+                        pool_cursor += V4_DIM;
+                    } else {
+                        dp.y_inline_off = cuda_detail::kNoInlineOff;
+                    }
+                }
+                std::memcpy(d.p1_dt_ms, s.p1_dt_ms, sizeof(s.p1_dt_ms));
+                std::memcpy(d.a1_priming, s.a1_priming, sizeof(s.a1_priming));
+                d.a2_rep_hab     = s.a2_rep_hab;
+                d.d1_disp_offset = s.d1_disp_offset;
+                if (desc.pred_law == PredLaw::P2B && s.h_dim > 0u && s.h_mask != 0ULL) {
+                    std::memcpy(d.h_vec, s.h_vec, sizeof(s.h_vec));
+                }
+                d.h_mask          = s.h_mask;
+                d.h_dim           = s.h_dim;
+                d.h_version       = s.h_version;
+                d.horizon_ms      = s.horizon_ms;
+                d.horizon_known   = s.horizon_known;
+                d.has_recent_disp = s.has_recent_disp;
+                d.reserved        = 0u;
+                d.model_slot_idx  = s.model_slot_idx;
+                d.recent_dt_ms    = s.recent_dt_ms;
+                if (need_p0_disp && s.has_recent_disp) {
+                    d.recent_disp_off = static_cast<uint32_t>(pool_cursor);
+                    std::memcpy(dst_pool + pool_cursor, s.recent_disp, V4_DIM * sizeof(float));
+                    pool_cursor += V4_DIM;
+                } else {
+                    d.recent_disp_off = cuda_detail::kNoInlineOff;
+                }
+            }
+            const auto tp1 = std::chrono::steady_clock::now();
+            telemetry_.host_prep_ms += std::chrono::duration<double, std::milli>(tp1 - tp0).count();
+
+            const size_t hdr_bytes = static_cast<size_t>(n) * sizeof(cuda_detail::CudaCompactContextItem);
+            const size_t pool_bytes = pool_cursor * sizeof(float);
+            slot_h2d_bytes_[slot] = hdr_bytes + pool_bytes;
+
+            cudaEventRecord(ev_start_[slot], stream_compute_);
+            if (!cuda_ok(cudaMemcpyAsync(d_compact_items_[slot], h_compact_pinned_[slot], hdr_bytes,
+                                         cudaMemcpyHostToDevice, stream_compute_), "H2D compact items", err)) return false;
+            if (pool_bytes > 0u) {
+                if (!cuda_ok(cudaMemcpyAsync(d_inline_pool_[slot], h_inline_pinned_[slot], pool_bytes,
+                                             cudaMemcpyHostToDevice, stream_compute_), "H2D inline pool", err)) return false;
+            }
+            cudaEventRecord(ev_h2d_[slot], stream_compute_);
+
+            cuda_detail::v4_batch_kernel_compact<<<n, cuda_detail::kBlockThreads, 0, stream_compute_>>>(
+                desc, view, d_slab_act_ids_, d_slab_z_fp16_,
+                d_compact_items_[slot], (pool_bytes > 0u ? d_inline_pool_[slot] : nullptr),
+                d_models_, max_model_slots_,
+                d_proj32_, proj32_is_identity_scaled_, d_q16_,
+                d_out_items_[slot], d_eval_cands_[slot]);
+        } else {
+            const size_t h2d_bytes = static_cast<size_t>(desc.ready_count) * sizeof(PreparedContextItem);
+            std::memcpy(h_items_pinned_[slot], items, h2d_bytes);
+            const auto tp1 = std::chrono::steady_clock::now();
+            telemetry_.host_prep_ms += std::chrono::duration<double, std::milli>(tp1 - tp0).count();
+            slot_h2d_bytes_[slot] = h2d_bytes;
+
+            cudaEventRecord(ev_start_[slot], stream_compute_);
+            if (!cuda_ok(cudaMemcpyAsync(d_items_[slot], h_items_pinned_[slot], h2d_bytes,
+                                         cudaMemcpyHostToDevice, stream_compute_), "H2D items", err)) return false;
+            cudaEventRecord(ev_h2d_[slot], stream_compute_);
+
+            cuda_detail::v4_batch_kernel<<<desc.ready_count, cuda_detail::kBlockThreads, 0, stream_compute_>>>(
+                desc, view, d_slab_act_ids_, d_slab_z_fp16_,
+                d_items_[slot], d_models_, max_model_slots_,
+                d_proj32_, proj32_is_identity_scaled_, d_q16_,
+                d_out_items_[slot], d_eval_cands_[slot]);
+        }
         if (!cuda_ok(cudaGetLastError(), "v4_batch_kernel launch", err)) return false;
         cudaEventRecord(ev_kern_[slot], stream_compute_);
 
         if (!cuda_ok(cudaMemcpyAsync(h_out_pinned_[slot], d_out_items_[slot], d2h_bytes,
                                      cudaMemcpyDeviceToHost, stream_compute_), "D2H out_items", err)) return false;
+        if (!cuda_ok(cudaMemcpyAsync(h_eval_pinned_[slot], d_eval_cands_[slot], eval_bytes,
+                                     cudaMemcpyDeviceToHost, stream_compute_), "D2H eval_cands", err)) return false;
         cudaEventRecord(ev_d2h_[slot], stream_compute_);
         return true;
     }
@@ -336,12 +528,22 @@ public:
             if (err) *err = "invalid or already consumed CUDA AsyncBatchHandle";
             return false;
         }
+        const auto tw0 = std::chrono::steady_clock::now();
+        telemetry_.poll_calls += 1u;
         const uint32_t s = handle.slot;
         if (slot_ready_count_[s] > 0u) {
             cudaError_t q = cudaEventQuery(ev_d2h_[s]);
-            if (q == cudaErrorNotReady) { out_done = false; return true; }
+            if (q == cudaErrorNotReady) {
+                telemetry_.poll_not_ready += 1u;
+                const auto tw1 = std::chrono::steady_clock::now();
+                telemetry_.poll_wait_ms += std::chrono::duration<double, std::milli>(tw1 - tw0).count();
+                out_done = false;
+                return true;
+            }
             if (!cuda_ok(q, "cudaEventQuery(d2h)", err)) return false;
         }
+        const auto tw1 = std::chrono::steady_clock::now();
+        telemetry_.poll_wait_ms += std::chrono::duration<double, std::milli>(tw1 - tw0).count();
         finalize_slot(s, out_items, stats);
         out_done = true;
         return true;
@@ -356,10 +558,13 @@ public:
             if (err) *err = "invalid or already consumed CUDA AsyncBatchHandle";
             return false;
         }
+        const auto tw0 = std::chrono::steady_clock::now();
         const uint32_t s = handle.slot;
         if (slot_ready_count_[s] > 0u) {
             if (!cuda_ok(cudaEventSynchronize(ev_d2h_[s]), "cudaEventSynchronize(d2h)", err)) return false;
         }
+        const auto tw1 = std::chrono::steady_clock::now();
+        telemetry_.poll_wait_ms += std::chrono::duration<double, std::milli>(tw1 - tw0).count();
         finalize_slot(s, out_items, stats);
         return true;
     }
@@ -397,6 +602,29 @@ public:
         return m;
     }
 
+    BackendTelemetry query_telemetry() const override {
+        BackendTelemetry t = telemetry_;
+        t.alloc_bytes       = vram_allocated_bytes_;
+        t.lease_cap_bytes   = lease_cap_bytes_;
+        t.vram_total_bytes  = vram_total_bytes_;
+        t.vram_free_bytes   = cached_vram_free_bytes_;
+        t.occupancy_est     = occupancy_est_;
+        t.regs_per_thread   = regs_per_thread_;
+        t.local_spill_bytes = local_spill_bytes_;
+        return t;
+    }
+
+    void reset_telemetry() override {
+        telemetry_ = BackendTelemetry{};
+        telemetry_.alloc_bytes       = vram_allocated_bytes_;
+        telemetry_.lease_cap_bytes   = lease_cap_bytes_;
+        telemetry_.vram_total_bytes  = vram_total_bytes_;
+        telemetry_.vram_free_bytes   = cached_vram_free_bytes_;
+        telemetry_.occupancy_est     = occupancy_est_;
+        telemetry_.regs_per_thread   = regs_per_thread_;
+        telemetry_.local_spill_bytes = local_spill_bytes_;
+    }
+
     bool download_slab_rows(uint32_t slab_id, uint32_t row_offset, uint32_t row_count,
                             ActId* out_act_ids, uint16_t* out_z_fp16,
                             std::string* err) override {
@@ -427,33 +655,85 @@ public:
     }
 
 private:
+    bool grow_inline_pool(uint32_t s, size_t need_floats, std::string* err) {
+        size_t new_cap = std::max(need_floats, inline_pool_cap_[s] * 2u);
+        const uint64_t new_bytes = static_cast<uint64_t>(new_cap) * sizeof(float);
+        const uint64_t cur_bytes = static_cast<uint64_t>(inline_pool_cap_[s]) * sizeof(float);
+        if (vram_allocated_bytes_ - cur_bytes + new_bytes > lease_cap_bytes_) {
+            if (err) *err = "CUDA inline pool growth exceeds lease_cap_bytes";
+            return false;
+        }
+        float* new_d = nullptr;
+        float* new_h = nullptr;
+        if (!cuda_ok(cudaMalloc(reinterpret_cast<void**>(&new_d), new_bytes), "grow d_inline_pool", err)) return false;
+        if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&new_h), new_bytes, cudaHostAllocDefault),
+                     "grow h_inline_pool", err)) {
+            cudaFree(new_d);
+            return false;
+        }
+        if (d_inline_pool_[s]) {
+            cudaFree(d_inline_pool_[s]);
+            vram_allocated_bytes_ -= cur_bytes;
+        }
+        if (h_inline_pinned_[s]) cudaFreeHost(h_inline_pinned_[s]);
+        d_inline_pool_[s] = new_d;
+        h_inline_pinned_[s] = new_h;
+        inline_pool_cap_[s] = new_cap;
+        vram_allocated_bytes_ += new_bytes;
+        return true;
+    }
+
     void finalize_slot(uint32_t s, BatchOutputItem* out_items, BatchProfileStats* stats) {
         const uint32_t n = slot_ready_count_[s];
         const bool shadow = slot_shadow_only_[s];
         if (n > 0u && out_items) {
             std::memcpy(out_items, h_out_pinned_[s], static_cast<size_t>(n) * sizeof(BatchOutputItem));
         }
+        telemetry_.batches_completed += 1u;
+        float h2d_ms = 0.0f, kern_ms = 0.0f, d2h_ms = 0.0f, tot_ms = 0.0f;
+        uint32_t stale_sum = 0u, nonfin_sum = 0u, eval_sum = 0u, prim_sum = 0u, alt_sum = 0u, park_sum = 0u;
+        if (n > 0u) {
+            cudaEventElapsedTime(&h2d_ms, ev_start_[s], ev_h2d_[s]);
+            cudaEventElapsedTime(&kern_ms, ev_h2d_[s], ev_kern_[s]);
+            cudaEventElapsedTime(&d2h_ms, ev_kern_[s], ev_d2h_[s]);
+            cudaEventElapsedTime(&tot_ms, ev_start_[s], ev_d2h_[s]);
+            const uint64_t d2h_b = static_cast<uint64_t>(n) * (sizeof(BatchOutputItem) + sizeof(uint32_t));
+            telemetry_.h2d_ms            += h2d_ms;
+            telemetry_.kernel_ms         += kern_ms;
+            telemetry_.d2h_ms            += d2h_ms;
+            telemetry_.h2d_bytes         += slot_h2d_bytes_[s];
+            telemetry_.h2d_bytes_raw_equiv += slot_h2d_raw_equiv_[s];
+            telemetry_.d2h_bytes         += d2h_b;
+            const BatchOutputItem* src = h_out_pinned_[s];
+            const uint32_t* evs = h_eval_pinned_[s];
+            for (uint32_t i = 0; i < n; ++i) {
+                stale_sum += src[i].stale_hint_misses;
+                if (src[i].nonfinite_rejected) ++nonfin_sum;
+                if (src[i].emitted_primary) ++prim_sum;
+                if (src[i].emitted_alt)     ++alt_sum;
+                if (src[i].new_status == FrontierStatus::PARKED) ++park_sum;
+                eval_sum += evs[i];
+            }
+            telemetry_.evaluated_candidates += eval_sum;
+            telemetry_.emitted_primary      += prim_sum;
+            telemetry_.emitted_alt          += alt_sum;
+            telemetry_.discarded_nonfinite  += nonfin_sum;
+            telemetry_.discarded_stale      += stale_sum;
+            telemetry_.parked_items         += park_sum;
+        }
         if (stats) {
             *stats = BatchProfileStats{};
             if (n > 0u) {
-                float h2d_ms = 0.0f, kern_ms = 0.0f, d2h_ms = 0.0f, tot_ms = 0.0f;
-                cudaEventElapsedTime(&h2d_ms, ev_start_[s], ev_h2d_[s]);
-                cudaEventElapsedTime(&kern_ms, ev_h2d_[s], ev_kern_[s]);
-                cudaEventElapsedTime(&d2h_ms, ev_kern_[s], ev_d2h_[s]);
-                cudaEventElapsedTime(&tot_ms, ev_start_[s], ev_d2h_[s]);
                 stats->stage_upload_ms  = h2d_ms;
                 stats->stage_compute_ms = kern_ms;
                 stats->stage_publish_ms = d2h_ms;
                 stats->total_ms         = tot_ms;
-                stats->bytes_h2d        = static_cast<uint64_t>(n) * sizeof(PreparedContextItem);
-                stats->bytes_d2h        = static_cast<uint64_t>(n) * sizeof(BatchOutputItem);
-                const BatchOutputItem* src = h_out_pinned_[s];
-                for (uint32_t i = 0; i < n; ++i) {
-                    stats->stale_hint_misses += src[i].stale_hint_misses;
-                    if (src[i].nonfinite_rejected) ++stats->nonfinite_rejects;
-                    if (src[i].emitted_primary) { ++stats->useful_candidates; if (!shadow) ++stats->committed_occurrences; }
-                    if (src[i].emitted_alt)     { ++stats->useful_candidates; if (!shadow) ++stats->committed_occurrences; }
-                }
+                stats->bytes_h2d        = slot_h2d_bytes_[s];
+                stats->bytes_d2h        = static_cast<uint64_t>(n) * (sizeof(BatchOutputItem) + sizeof(uint32_t));
+                stats->stale_hint_misses = stale_sum;
+                stats->nonfinite_rejects = nonfin_sum;
+                stats->useful_candidates = eval_sum;
+                if (!shadow) stats->committed_occurrences = prim_sum + alt_sum;
             }
             stats->occupancy_est        = occupancy_est_;
             stats->registers_per_thread = regs_per_thread_;
@@ -491,6 +771,7 @@ private:
 
     bool         initialized_ = false;
     bool         upload_pending_ = false;
+    bool         use_compact_h2d_ = true;
     int          device_index_ = 0;
     std::string  device_name_;
     uint32_t     n_slabs_ = 0;
@@ -518,6 +799,8 @@ private:
     uint64_t     slot_ticket_[kNumAsyncSlots]{};
     uint32_t     slot_ready_count_[kNumAsyncSlots]{};
     bool         slot_shadow_only_[kNumAsyncSlots]{};
+    uint64_t     slot_h2d_bytes_[kNumAsyncSlots]{};
+    uint64_t     slot_h2d_raw_equiv_[kNumAsyncSlots]{};
     cudaEvent_t  ev_start_[kNumAsyncSlots]{};
     cudaEvent_t  ev_h2d_[kNumAsyncSlots]{};
     cudaEvent_t  ev_kern_[kNumAsyncSlots]{};
@@ -534,9 +817,17 @@ private:
     uint64_t*            h_slab_gen_pinned_ = nullptr;
     uint32_t*            h_slab_len_pinned_ = nullptr;
     PreparedContextItem* d_items_[kNumAsyncSlots]{};
+    cuda_detail::CudaCompactContextItem* d_compact_items_[kNumAsyncSlots]{};
+    float*               d_inline_pool_[kNumAsyncSlots]{};
+    size_t               inline_pool_cap_[kNumAsyncSlots]{};
     BatchOutputItem*     d_out_items_[kNumAsyncSlots]{};
+    uint32_t*            d_eval_cands_[kNumAsyncSlots]{};
     PreparedContextItem* h_items_pinned_[kNumAsyncSlots]{};
+    cuda_detail::CudaCompactContextItem* h_compact_pinned_[kNumAsyncSlots]{};
+    float*               h_inline_pinned_[kNumAsyncSlots]{};
     BatchOutputItem*     h_out_pinned_[kNumAsyncSlots]{};
+    uint32_t*            h_eval_pinned_[kNumAsyncSlots]{};
+    BackendTelemetry     telemetry_{};
 };
 
 }  // namespace

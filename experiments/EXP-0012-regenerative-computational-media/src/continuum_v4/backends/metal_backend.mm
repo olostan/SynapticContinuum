@@ -335,6 +335,16 @@ public:
         slot_done_[s].store(false, std::memory_order_relaxed);
         slot_busy_[s]        = true;
 
+        const bool other_busy = slot_busy_[(s + 1u) % kAsyncSlots];
+        const uint32_t inflight_now = other_busy ? 2u : 1u;
+        telemetry_.batches_submitted += 1u;
+        telemetry_.submitted_items += desc.ready_count;
+        if (inflight_now > telemetry_.batches_inflight_max) telemetry_.batches_inflight_max = inflight_now;
+        if (other_busy) telemetry_.overlap_batches += 1u;
+        if (desc.ready_count > 0u) {
+            telemetry_.batch_size_hist[v4_batch_hist_bucket(desc.ready_count)] += 1u;
+        }
+
         if (desc.ready_count == 0u) {
             slot_t_up_[s]   = slot_t0_[s];
             slot_t_kern_[s] = slot_t0_[s];
@@ -429,9 +439,16 @@ public:
             return false;
         }
         const uint32_t s = handle.slot;
+        const auto tw0 = std::chrono::steady_clock::now();
+        telemetry_.poll_calls += 1u;
         if (!slot_done_[s].load(std::memory_order_acquire)) {
+            telemetry_.poll_not_ready += 1u;
+            const auto tw1 = std::chrono::steady_clock::now();
+            telemetry_.poll_wait_ms += std::chrono::duration<double, std::milli>(tw1 - tw0).count();
             return true;
         }
+        const auto tw1 = std::chrono::steady_clock::now();
+        telemetry_.poll_wait_ms += std::chrono::duration<double, std::milli>(tw1 - tw0).count();
         out_done = true;
         return finalize_slot(s, out_items, stats, err);
     }
@@ -446,10 +463,13 @@ public:
             return false;
         }
         const uint32_t s = handle.slot;
+        const auto tw0 = std::chrono::steady_clock::now();
         {
             std::unique_lock<std::mutex> lk(mu_);
             cv_.wait(lk, [&]() { return slot_done_[s].load(std::memory_order_acquire); });
         }
+        const auto tw1 = std::chrono::steady_clock::now();
+        telemetry_.poll_wait_ms += std::chrono::duration<double, std::milli>(tw1 - tw0).count();
         return finalize_slot(s, out_items, stats, err);
     }
 
@@ -483,6 +503,23 @@ public:
                 ? (m.vram_total_bytes - m.vram_allocated_bytes) : 0ULL;
         }
         return m;
+    }
+
+    BackendTelemetry query_telemetry() const override {
+        BackendTelemetry t = telemetry_;
+        t.alloc_bytes = current_allocated_bytes();
+        t.lease_cap_bytes = lease_cap_bytes_;
+        if (device_ && [device_ respondsToSelector:@selector(recommendedMaxWorkingSetSize)]) {
+            t.vram_total_bytes = static_cast<uint64_t>([device_ recommendedMaxWorkingSetSize]);
+            t.vram_free_bytes = (t.vram_total_bytes > t.alloc_bytes)
+                ? (t.vram_total_bytes - t.alloc_bytes) : 0ULL;
+        }
+        return t;
+    }
+
+    void reset_telemetry() override {
+        telemetry_ = BackendTelemetry{};
+        telemetry_.lease_cap_bytes = lease_cap_bytes_;
     }
 
     bool download_slab_rows(uint32_t slab_id,
@@ -535,16 +572,41 @@ private:
         slot_cb_[s]   = nil;
         slot_busy_[s] = false;
 
+        const double up_ms   = std::chrono::duration<double, std::milli>(t_up - t0).count();
+        const double kern_ms = (gpu_ms > 0.0)
+            ? gpu_ms
+            : std::chrono::duration<double, std::milli>(t_kern - t_up).count();
+        const double pub_ms  = std::chrono::duration<double, std::milli>(t_end - t_kern).count();
+        const uint64_t h2d_b = uint64_t(bytes_items + sizeof(V4MetalParamsHost));
+        const uint64_t d2h_b = uint64_t(bytes_out);
+
+        telemetry_.batches_completed += 1u;
+        telemetry_.host_prep_ms      += up_ms;
+        telemetry_.h2d_ms            += up_ms;
+        telemetry_.kernel_ms         += kern_ms;
+        telemetry_.d2h_ms            += pub_ms;
+        telemetry_.h2d_bytes         += h2d_b;
+        telemetry_.h2d_bytes_raw_equiv += h2d_b;
+        telemetry_.d2h_bytes         += d2h_b;
+        if (rc > 0) {
+            const auto* src = out_items ? out_items : static_cast<const BatchOutputItem*>([buf_out_[s] contents]);
+            for (uint32_t i = 0; i < rc; ++i) {
+                if (src[i].emitted_primary) ++telemetry_.emitted_primary;
+                if (src[i].emitted_alt)     ++telemetry_.emitted_alt;
+                if (src[i].new_status == FrontierStatus::PARKED) ++telemetry_.parked_items;
+                telemetry_.discarded_stale     += src[i].stale_hint_misses;
+                telemetry_.discarded_nonfinite += src[i].nonfinite_rejected;
+            }
+        }
+
         if (stats) {
             *stats = BatchProfileStats{};
-            stats->stage_upload_ms  = std::chrono::duration<double, std::milli>(t_up - t0).count();
-            stats->stage_compute_ms = (gpu_ms > 0.0)
-                ? gpu_ms
-                : std::chrono::duration<double, std::milli>(t_kern - t_up).count();
-            stats->stage_publish_ms = std::chrono::duration<double, std::milli>(t_end - t_kern).count();
+            stats->stage_upload_ms  = up_ms;
+            stats->stage_compute_ms = kern_ms;
+            stats->stage_publish_ms = pub_ms;
             stats->total_ms         = std::chrono::duration<double, std::milli>(t_end - t0).count();
-            stats->bytes_h2d        = uint64_t(bytes_items + sizeof(V4MetalParamsHost));
-            stats->bytes_d2h        = uint64_t(bytes_out);
+            stats->bytes_h2d        = h2d_b;
+            stats->bytes_d2h        = d2h_b;
             stats->occupancy_est    = std::min(1.0f, float(rc) / 64.0f);
             stats->vram_allocated_bytes = current_allocated_bytes();
             stats->vram_free_bytes = (lease_cap_bytes_ > stats->vram_allocated_bytes)
@@ -658,6 +720,7 @@ private:
     bool ready_ = false;
     std::vector<uint64_t> host_slab_gen_;
     std::vector<uint32_t> host_slab_len_;
+    BackendTelemetry      telemetry_{};
 };
 
 }  // namespace

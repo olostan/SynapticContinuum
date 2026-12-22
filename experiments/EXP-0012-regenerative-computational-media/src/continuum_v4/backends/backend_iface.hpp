@@ -12,6 +12,75 @@
 
 namespace v4 {
 
+// Exact 12-bucket batch-size histogram edges agreed across gpu-d, laws-b, obs-e:
+// [1, 2..4, 5..8, 9..16, 17..32, 33..64, 65..128, 129..256, 257..512, 513..1024, 1025..4096, >4096]
+constexpr uint32_t kBatchHistBuckets = 12u;
+
+inline uint32_t v4_batch_hist_bucket(uint32_t n) {
+    if (n <= 1u)    return 0u;
+    if (n <= 4u)    return 1u;
+    if (n <= 8u)    return 2u;
+    if (n <= 16u)   return 3u;
+    if (n <= 32u)   return 4u;
+    if (n <= 64u)   return 5u;
+    if (n <= 128u)  return 6u;
+    if (n <= 256u)  return 7u;
+    if (n <= 512u)  return 8u;
+    if (n <= 1024u) return 9u;
+    if (n <= 4096u) return 10u;
+    return 11u;
+}
+
+// Additive, observer-neutral backend telemetry snapshot (zero extra sync barriers).
+// Keeps common/v4_batch_abi.hpp untouched.
+struct BackendTelemetry {
+    // Counts (cumulative)
+    uint64_t submitted_items          = 0;
+    uint64_t evaluated_candidates     = 0;
+    uint64_t emitted_primary          = 0;
+    uint64_t emitted_alt              = 0;
+    uint64_t discarded_nonfinite      = 0;
+    uint64_t discarded_stale          = 0;
+    uint64_t parked_items             = 0;
+
+    // Batch & inflight overlap
+    uint64_t batches_submitted        = 0;
+    uint64_t batches_completed        = 0;
+    uint32_t batches_inflight_max     = 0;
+    uint64_t overlap_batches          = 0;
+    uint64_t batch_size_hist[kBatchHistBuckets]{};
+
+    // Stage timings (cumulative ms)
+    double   host_prep_ms             = 0.0;
+    double   h2d_ms                   = 0.0;
+    double   kernel_ms                = 0.0;
+    double   d2h_ms                   = 0.0;
+    double   poll_wait_ms             = 0.0;
+    double   slab_upload_ms           = 0.0;
+    double   model_upload_ms          = 0.0;
+
+    // Transfer bytes (cumulative)
+    uint64_t h2d_bytes                = 0;
+    uint64_t h2d_bytes_raw_equiv      = 0;
+    uint64_t d2h_bytes                = 0;
+    uint64_t slab_upload_bytes        = 0;
+    uint64_t model_upload_bytes       = 0;
+    uint64_t proj32_upload_bytes      = 0;
+
+    // Async poll stats
+    uint64_t poll_calls               = 0;
+    uint64_t poll_not_ready           = 0;
+
+    // Resource & occupancy snapshot
+    uint64_t alloc_bytes              = 0;
+    uint64_t lease_cap_bytes          = 0;
+    uint64_t vram_free_bytes          = 0;
+    uint64_t vram_total_bytes         = 0;
+    float    occupancy_est            = 0.0f;
+    uint32_t regs_per_thread          = 0;
+    uint32_t local_spill_bytes        = 0;
+};
+
 struct AsyncBatchHandle {
     uint64_t ticket_id = 0;
     uint32_t slot      = 0;
@@ -75,6 +144,10 @@ public:
                                std::string* err = nullptr) = 0;
 
     virtual DeviceMetrics query_device_metrics() const = 0;
+
+    // Optional observer-neutral cumulative telemetry (zero extra GPU sync barriers).
+    virtual BackendTelemetry query_telemetry() const { return BackendTelemetry{}; }
+    virtual void reset_telemetry() {}
 
     virtual bool download_slab_rows(uint32_t slab_id,
                                     uint32_t row_offset,
