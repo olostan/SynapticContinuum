@@ -107,8 +107,9 @@ python3 experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/t
 
 # 4. Forward port 18742 (if organ runs on m5) and point the child V4 run at 127.0.0.1:18742
 ssh -N -L 18742:127.0.0.1:18742 m5
-# Launch child with:
-#   --lineage-id v4_fork
+# Note: child lineage_id is carried by the forked native checkpoint (vivarium fork);
+# launch child with:
+#   --ckpt-in /path/to/child_ckpt
 #   --semantic-organ-endpoint 127.0.0.1:18742
 #   --semantic-profile-fingerprint <commissioned_hex_fingerprint>
 ```
