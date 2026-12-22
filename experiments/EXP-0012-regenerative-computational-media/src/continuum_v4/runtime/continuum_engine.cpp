@@ -209,8 +209,14 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     matcher_ = std::make_unique<EvidenceMatcher>(cfg_.initial_ns_epoch + 1000ULL);
 
     microscope_ = std::make_unique<SemanticMicroscope>();
-    microscope_->configure(cfg_.microscope_path, cfg_.microscope_interval_ms,
-                           cfg_.fixture_path, cfg_.manifest_path, geom_);
+    microscope_->configure(cfg_.microscope_path,
+                           cfg_.observer_enabled ? cfg_.microscope_interval_ms : 0ULL,
+                           cfg_.fixture_path, cfg_.manifest_path, geom_,
+                           cfg_.microscope_max_bytes,
+                           cfg_.initial_ns_epoch,
+                           cfg_.host_id,
+                           cfg_.microscope_run_id,
+                           cfg_.lineage_id);
 
     DeviceMetrics dm = backend_->query_device_metrics();
     metrics_ = EngineMetrics{};
@@ -371,6 +377,7 @@ void ContinuumEngine::shutdown() {
         inflight_.active = false;
     }
     stop_workers();
+    if (microscope_) microscope_->stop();
     if (organ_hub_) organ_hub_->stop_worker();
     if (backend_) {
         backend_->shutdown();
@@ -742,6 +749,71 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             traj_hist_->append_step(obs_traj, ts);
         }
 
+        // Optional external Microscope ingress capture (OBSERVED_REPORT; zero copy when disabled!)
+        if (cfg_.observer_enabled && microscope_ && microscope_->should_sample_role(om.role, lifetime_ms)) {
+            MicroscopeCaptureV2 cap;
+            cap.lifetime_ms = lifetime_ms;
+            cap.in_silence = in_sil;
+            cap.act_id = om.act_id;
+            cap.traj_id = obs_traj;
+            cap.group_id = p.group_id;
+            cap.role = om.role;
+            cap.member_role = static_cast<MemberRole>(p.member_role);
+            cap.depicted_hint = p.depicted_hint;
+            cap.track_hint = p.track_hint;
+            cap.geom_key = p.geom_key;
+            cap.model_version = om.model_version;
+            cap.h_version = om.h_version;
+            cap.mod_rev = mod_ctrl_->snapshot().rev;
+            cap.source_time_ms = p.source_time_ms;
+            cap.source_time_known = true;
+            cap.time_domain = p.time_domain;
+            cap.source_id_hash = p.source_id_hash;
+            cap.source_id_hash_known = (p.source_id_hash != 0ULL);
+            cap.max_public_release_seq = p.public_release_seq;
+            cap.has_primary_z = true;
+            std::memcpy(cap.primary_z, p.z_256, sizeof(cap.primary_z));
+            std::memcpy(cap.mod_m, mod_ctrl_->snapshot().m, sizeof(cap.mod_m));
+            cap.active_law_weights = metrics_.law_profile_str;
+            if (obs_traj.valid() && traj_hist_) {
+                auto hist = traj_hist_->walk_own(obs_traj, MicroscopeCaptureV2::kMaxHistory);
+                cap.history_newest_first = true;
+                cap.history_truncated = (hist.size() >= MicroscopeCaptureV2::kMaxHistory);
+                cap.history_count = static_cast<uint8_t>(std::min(hist.size(), MicroscopeCaptureV2::kMaxHistory));
+                for (uint8_t hi = 0; hi < cap.history_count; ++hi) {
+                    const auto& hs = hist[hi];
+                    auto& hp = cap.history[hi];
+                    hp.act_id = hs.act_id;
+                    hp.group_id = hs.group_id;
+                    hp.role = hs.role;
+                    hp.member_role = hs.member_role;
+                    hp.depicted_hint = hs.depicted_hint;
+                    hp.source_time_ms = hs.source_time_ms;
+                    hp.source_time_known = (hs.source_time_ms > 0ULL);
+                    hp.receipt_ms = hs.receipt_ms;
+                    hp.public_release_seq = hs.public_release_seq;
+                    hp.has_vec = true;
+                    std::memcpy(hp.z_256, hs.z_256, sizeof(hp.z_256));
+                }
+            }
+            if (matcher_) {
+                if (auto ev = matcher_->evidence_view()) {
+                    EvidenceSummaryStats es{};
+                    if (ev->lookup_act(om.act_id, es)) {
+                        cap.specific_evidence.has_exact = true;
+                        cap.specific_evidence.support_count = es.support_count;
+                        cap.specific_evidence.contradiction_count = es.contradiction_count;
+                        cap.specific_evidence.censored_count = es.censored_count;
+                        cap.specific_evidence.mean_cos_err = es.mean_cos_err;
+                        cap.specific_evidence.mean_uncertainty = es.mean_uncertainty;
+                    }
+                }
+            }
+            cap.has_run_global_err = (last_matched_err_ >= 0.0f);
+            cap.run_global_last_matched_err = last_matched_err_;
+            (void)microscope_->try_capture(cap);
+        }
+
         // AUD-V4-017: True temporal t -> t+H transition sampling per track_hint (never simultaneous ENTITY->SUPPORT!)
         const bool is_temporal_role =
             (p.member_role == static_cast<uint8_t>(MemberRole::ENTITY) ||
@@ -905,7 +977,12 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
     }
 
     uint32_t batch_imag = 0, batch_park = 0;
-    for (size_t bi = 0; bi < fb.items.size(); ++bi) {
+    const size_t n_batch_items = fb.items.size();
+    const size_t ms_pick_idx = (n_batch_items > 0)
+        ? ((microscope_cursor_ + static_cast<size_t>(cfg_.seed & 0xFFFFu)) % n_batch_items)
+        : 0u;
+    bool ms_captured_this_batch = false;
+    for (size_t bi = 0; bi < n_batch_items; ++bi) {
         const BatchOutputItem& bo = fb.outs[bi];
         // Use the batch input's submitted TrajId/head ActId as authoritative provenance —
         // never resolve solely by vector index (ingress/S4 may erase, advance, wait, or resume concurrently).
@@ -1113,24 +1190,17 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
             }
         }
 
-        // Optional external Microscope sample (zero cost when disabled!)
-        if (microscope_->should_sample(lifetime_ms) && bi == 0) {
-            MicroscopeSample ms;
-            ms.lifetime_ms = lifetime_ms;
-            ms.in_silence = metrics_.in_silence;
-            ms.act_id = om.act_id; ms.traj_id = fd.traj_id; ms.group_id = fd.group_id;
-            ms.role = om.role; ms.profile_id = fb.desc.law_profile_ref;
-            ms.model_version = om.model_version; ms.h_version = om.h_version;
-            ms.context_contributors = fb.recipes[bi].slot_count;
-            ms.has_alt = bo.emitted_alt != 0;
-            ms.matched_obs_cos_err = last_matched_err_;
-            for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) ms.parents[k] = bo.contributing_parents[k];
-            std::memcpy(ms.primary_z, bo.primary_z_fp32, sizeof(ms.primary_z));
-            std::memcpy(ms.alt_z, bo.alt_z_fp32, sizeof(ms.alt_z));
-            std::memcpy(ms.mod_m, fb.desc.mod.m, sizeof(ms.mod_m));
-            ms.active_law_weights = metrics_.law_profile_str;
-            microscope_->emit_sample(ms);
+        // Optional external Microscope v2 capture (zero copy when disabled; rotating ready-item index!)
+        bool ms_want_this_item = false;
+        if (cfg_.observer_enabled && microscope_ && !ms_captured_this_batch &&
+            microscope_->should_sample_role(om.role, lifetime_ms)) {
+            if (bi >= ms_pick_idx || n_batch_items == 1u) {
+                ms_want_this_item = true;
+            }
         }
+        ActId committed_alt_act_id{};
+        TrajId committed_alt_traj_id{};
+        bool alt_was_committed = false;
 
         {
             std::lock_guard<std::mutex> flk(frontiers_mu_);
@@ -1167,10 +1237,139 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                         child.status = FrontierStatus::DELAYED; child.last_role = OccRole::IMAGINED;
                         traj_hist_->register_branch(child.traj_id, fd.traj_id, aom.act_id, ah, lifetime_ms);
                         frontiers_.push_back(child);
+                        committed_alt_act_id = aom.act_id;
+                        committed_alt_traj_id = child.traj_id;
+                        alt_was_committed = true;
                         std::lock_guard<std::mutex> slk(stats_mu_);
                         metrics_.alt_emitted += 1ULL;
                     }
                 }
+            }
+        }
+        if (ms_want_this_item) {
+            MicroscopeCaptureV2 cap;
+            cap.lifetime_ms = lifetime_ms;
+            cap.in_silence = metrics_.in_silence;
+            cap.act_id = om.act_id;
+            cap.traj_id = fd.traj_id;
+            cap.group_id = fd.group_id;
+            cap.role = om.role;
+            cap.member_role = static_cast<MemberRole>(om.member_role);
+            cap.depicted_hint = om.depicted_hint;
+            cap.track_hint = fd.track_hint;
+            cap.geom_key = om.geom_key;
+            cap.profile_id = fb.desc.law_profile_ref;
+            cap.model_version = om.model_version;
+            cap.h_version = om.h_version;
+            cap.mod_rev = om.mod_rev;
+            cap.source_time_ms = fd.head_source_time_ms;
+            cap.source_time_known = (fd.head_source_time_ms > 0ULL);
+            cap.time_domain = om.time_domain;
+            cap.source_id_hash = om.source_id_hash;
+            cap.source_id_hash_known = (om.source_id_hash != 0ULL);
+            cap.max_public_release_seq = om.max_public_release_seq;
+            cap.branch_local_steps = om.branch_local_steps;
+
+            // Material parents (distinct from selected context recipe slots)
+            cap.primary_parent = om.primary_parent;
+            cap.extra_parent_count = om.extra_parent_count;
+            for (uint8_t k = 0; k < om.extra_parent_count && k < V4_EXTRA_PARENTS_MAX; ++k) {
+                cap.extra_parents[k] = om.extra_parents[k];
+            }
+            cap.has_contributing_parents = true;
+            for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+                cap.contributing_parents[k] = bo.contributing_parents[k];
+                cap.cand_scores[k] = bo.cand_scores[k];
+            }
+
+            // Actual context recipe slots
+            const auto& rec = fb.recipes[bi];
+            cap.context_contributors = rec.slot_count;
+            uint8_t sc = 0;
+            for (uint32_t si = 0; si < V4_F1_SLOTS && sc < V4_F1_SLOTS; ++si) {
+                const auto& sl = rec.slots[si];
+                if (!sl.present) continue;
+                auto& dst = cap.slots[sc++];
+                dst.slot_idx = static_cast<uint8_t>(si);
+                dst.present = true;
+                dst.act_id = sl.act_id;
+                dst.window_id = sl.window_id;
+                dst.discovery_route = sl.discovery_route;
+                dst.role = sl.role;
+                dst.member_role = static_cast<MemberRole>(sl.member_role);
+                dst.rel_time_ms = sl.rel_time_ms;
+                dst.time_known = (sl.time_known != 0);
+                dst.same_track = (sl.same_track != 0);
+                dst.track_known = (sl.track_known != 0);
+                dst.is_summary = (sl.is_summary != 0);
+                dst.evidence_flags = sl.evidence_flags;
+                dst.score = sl.score;
+                dst.priming_val = sl.priming_val;
+                dst.public_release_seq = sl.public_release_seq;
+            }
+            cap.slot_count = sc;
+
+            // Actual retained trajectory history via walk_own (newest -> oldest)
+            if (traj_hist_) {
+                auto hist = traj_hist_->walk_own(fd.traj_id, MicroscopeCaptureV2::kMaxHistory);
+                cap.history_newest_first = true;
+                cap.history_truncated = (hist.size() >= MicroscopeCaptureV2::kMaxHistory);
+                cap.history_count = static_cast<uint8_t>(std::min(hist.size(), MicroscopeCaptureV2::kMaxHistory));
+                for (uint8_t hi = 0; hi < cap.history_count; ++hi) {
+                    const auto& hs = hist[hi];
+                    auto& hp = cap.history[hi];
+                    hp.act_id = hs.act_id;
+                    hp.group_id = hs.group_id;
+                    hp.role = hs.role;
+                    hp.member_role = hs.member_role;
+                    hp.depicted_hint = hs.depicted_hint;
+                    hp.source_time_ms = hs.source_time_ms;
+                    hp.source_time_known = (hs.source_time_ms > 0ULL);
+                    hp.receipt_ms = hs.receipt_ms;
+                    hp.public_release_seq = hs.public_release_seq;
+                    hp.has_vec = true;
+                    std::memcpy(hp.z_256, hs.z_256, sizeof(hp.z_256));
+                }
+            }
+
+            cap.has_primary_z = true;
+            std::memcpy(cap.primary_z, bo.primary_z_fp32, sizeof(cap.primary_z));
+
+            // Alternatives: committed occurrence vs candidate
+            if (bo.emitted_alt != 0) {
+                const uint16_t alt_cidx = static_cast<uint16_t>((bo.selected_cand_packed >> 16) & 0xFFFFu);
+                auto& ac = cap.alternatives[cap.alt_count++];
+                ac.is_committed = alt_was_committed;
+                ac.act_id = committed_alt_act_id;
+                ac.traj_id = committed_alt_traj_id;
+                ac.cand_index = (alt_cidx == 0xFFFFu) ? 0xFFFFFFFFu : static_cast<uint32_t>(alt_cidx);
+                if (alt_cidx < V4_P1_MAX_CANDS) ac.score = bo.cand_scores[alt_cidx];
+                ac.has_vec = true;
+                std::memcpy(ac.z_256, bo.alt_z_fp32, sizeof(ac.z_256));
+            }
+
+            // Exact per-occurrence evidence link (null if unavailable; global error kept separate)
+            if (matcher_) {
+                if (auto ev = matcher_->evidence_view()) {
+                    EvidenceSummaryStats es{};
+                    if (ev->lookup_act(om.act_id, es)) {
+                        cap.specific_evidence.has_exact = true;
+                        cap.specific_evidence.support_count = es.support_count;
+                        cap.specific_evidence.contradiction_count = es.contradiction_count;
+                        cap.specific_evidence.censored_count = es.censored_count;
+                        cap.specific_evidence.mean_cos_err = es.mean_cos_err;
+                        cap.specific_evidence.mean_uncertainty = es.mean_uncertainty;
+                    }
+                }
+            }
+            cap.has_run_global_err = (last_matched_err_ >= 0.0f);
+            cap.run_global_last_matched_err = last_matched_err_;
+
+            std::memcpy(cap.mod_m, fb.desc.mod.m, sizeof(cap.mod_m));
+            cap.active_law_weights = metrics_.law_profile_str;
+            if (microscope_->try_capture(cap)) {
+                ms_captured_this_batch = true;
+                microscope_cursor_ = (microscope_cursor_ + 1u);
             }
         }
         if (assoc_store_->config().enable_a2) {

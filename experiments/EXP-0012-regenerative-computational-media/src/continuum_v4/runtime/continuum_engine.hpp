@@ -110,6 +110,9 @@ struct EngineConfig {
     bool            observer_enabled    = true;
     uint64_t        microscope_interval_ms = 0;
     std::string     microscope_path;
+    // [microscope v2 config — worker-a]
+    uint64_t        microscope_max_bytes = 32ULL * 1024ULL * 1024ULL;
+    std::string     microscope_run_id;
 };
 
 struct EngineMetrics {
@@ -240,7 +243,10 @@ public:
     // Typed live steering (validates bounds, updates LawRegistry/Mod/Lane, returns ACK).
     ControlAck apply_control_json(const std::string& json, uint64_t lifetime_ms, bool* out_stop = nullptr);
     void pause_lane(RuntimeLane lane, bool paused);
-    void set_observer_enabled(bool enabled) { cfg_.observer_enabled = enabled; }
+    void set_observer_enabled(bool enabled) {
+        cfg_.observer_enabled = enabled;
+        if (microscope_) microscope_->set_enabled(enabled);
+    }
     void set_enable_cold_recall(bool enabled);
     void enqueue_world_packet(const ObservationPacket& pkt);
     void set_law_override(PredLaw pred, SelLaw sel, ContextLaw ctx, bool enable_a1, IndexMode idx);
@@ -519,6 +525,7 @@ private:
     uint64_t                       win_start_ms_        = 0;
     uint64_t                       win_items_           = 0;
     float                          last_matched_err_    = -1.0f;
+    size_t                         microscope_cursor_   = 0;
 
     EngineMetrics                  metrics_;
 };
