@@ -34,7 +34,61 @@ bool deser_pod(const uint8_t* d, size_t len, size_t& off, T& v) {
     return true;
 }
 
+uint32_t batch_hist_bucket(uint32_t bsz) {
+    // Edges: [1, 2..4, 5..8, 9..16, 17..32, 33..64, 65..128, 129..256, 257..512, 513..1024, 1025..4096, >4096]
+    if (bsz <= 1u) return 0u;
+    if (bsz <= 4u) return 1u;
+    if (bsz <= 8u) return 2u;
+    if (bsz <= 16u) return 3u;
+    if (bsz <= 32u) return 4u;
+    if (bsz <= 64u) return 5u;
+    if (bsz <= 128u) return 6u;
+    if (bsz <= 256u) return 7u;
+    if (bsz <= 512u) return 8u;
+    if (bsz <= 1024u) return 9u;
+    if (bsz <= 4096u) return 10u;
+    return 11u;
+}
+
+void compute_quantiles_u32(const uint32_t* ring, size_t n,
+                           uint32_t& out_p50, uint32_t& out_p95, uint32_t& out_max) {
+    out_p50 = out_p95 = out_max = 0u;
+    if (!ring || n == 0u) return;
+    std::vector<uint32_t> tmp(ring, ring + n);
+    std::sort(tmp.begin(), tmp.end());
+    out_p50 = tmp[(n - 1u) * 50u / 100u];
+    out_p95 = tmp[(n - 1u) * 95u / 100u];
+    out_max = tmp[n - 1u];
+}
+
 }  // namespace
+
+void ContinuumEngine::record_batch_size_sample(uint32_t bsz) {
+    metrics_.batch_size_hist[batch_hist_bucket(bsz)] += 1ULL;
+    batch_size_ring_[batch_size_ring_pos_] = bsz;
+    batch_size_ring_pos_ = (batch_size_ring_pos_ + 1u) % kHistRingCap;
+    if (batch_size_ring_n_ < kHistRingCap) ++batch_size_ring_n_;
+    if (bsz > metrics_.batch_size_max) metrics_.batch_size_max = bsz;
+}
+
+void ContinuumEngine::record_ready_queue_sample(uint32_t qd) {
+    ready_q_ring_[ready_q_ring_pos_] = qd;
+    ready_q_ring_pos_ = (ready_q_ring_pos_ + 1u) % kHistRingCap;
+    if (ready_q_ring_n_ < kHistRingCap) ++ready_q_ring_n_;
+    if (qd > metrics_.ready_queue_depth_max) metrics_.ready_queue_depth_max = qd;
+}
+
+void ContinuumEngine::update_quantile_metrics_locked() {
+    uint32_t p50 = 0, p95 = 0, mx = 0;
+    compute_quantiles_u32(batch_size_ring_, batch_size_ring_n_, p50, p95, mx);
+    metrics_.batch_size_p50 = p50;
+    metrics_.batch_size_p95 = p95;
+    if (mx > metrics_.batch_size_max) metrics_.batch_size_max = mx;
+    compute_quantiles_u32(ready_q_ring_, ready_q_ring_n_, p50, p95, mx);
+    metrics_.ready_queue_depth_p50 = p50;
+    metrics_.ready_queue_depth_p95 = p95;
+    if (mx > metrics_.ready_queue_depth_max) metrics_.ready_queue_depth_max = mx;
+}
 
 uint64_t ContinuumEngine::compute_ctx_sig(const float z[V4_DIM],
                                           const float* z_prev,
@@ -166,6 +220,7 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
     if (n < need) {
         return;
     }
+    const auto t_lrn0 = std::chrono::steady_clock::now();
     last_learn_count_ = n;
 
     const std::vector<StoredSample> all_samples = sample_store_->samples();
@@ -193,13 +248,45 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
                 bool ok = false;
                 if (cfg_.rep_mode == HBasisMode::H1B_MIXED_CONTRAST && f1_ptrs.size() >= 14u) {
                     std::vector<ContrastPair> pairs;
-                    for (size_t i = 0; i + 1 < f1_ptrs.size() && pairs.size() < 16; i += 2) {
-                        ContrastPair cp;
-                        std::memcpy(cp.g1, f1_ptrs[i], sizeof(cp.g1));
-                        std::memcpy(cp.g2, f1_ptrs[i + 1], sizeof(cp.g2));
-                        cp.role = roles[i];
-                        cp.public_release_seq = std::max(rseqs[i], rseqs[i + 1]);
-                        pairs.push_back(cp);
+                    if (cfg_.h1b_contrast_mode == H1bContrastMode::REGIME) {
+                        // Prefer contrasting samples with matching role and distinct regime/group
+                        std::vector<size_t> f1_sample_idx;
+                        f1_sample_idx.reserve(fit_samples.size());
+                        for (size_t si = 0; si < fit_samples.size(); ++si) {
+                            if (fit_samples[si].has_f1) f1_sample_idx.push_back(si);
+                        }
+                        for (size_t i = 0; i < f1_sample_idx.size() && pairs.size() < 16; ++i) {
+                            const auto& s1 = fit_samples[f1_sample_idx[i]];
+                            size_t best_j = f1_sample_idx.size();
+                            for (size_t j = i + 1; j < f1_sample_idx.size(); ++j) {
+                                const auto& s2 = fit_samples[f1_sample_idx[j]];
+                                if (s1.anchor_role != s2.anchor_role) continue;
+                                if (s1.recipe.regime_key != s2.recipe.regime_key) { best_j = j; break; }
+                                if (best_j == f1_sample_idx.size() &&
+                                    s1.recipe.independent_group_key != s2.recipe.independent_group_key) {
+                                    best_j = j;
+                                }
+                            }
+                            if (best_j < f1_sample_idx.size()) {
+                                const auto& s2 = fit_samples[f1_sample_idx[best_j]];
+                                ContrastPair cp;
+                                std::memcpy(cp.g1, s1.base_f1, sizeof(cp.g1));
+                                std::memcpy(cp.g2, s2.base_f1, sizeof(cp.g2));
+                                cp.role = s1.anchor_role;
+                                cp.public_release_seq = std::max(s1.target_release_seq, s2.target_release_seq);
+                                pairs.push_back(cp);
+                            }
+                        }
+                    }
+                    if (pairs.empty()) {
+                        for (size_t i = 0; i + 1 < f1_ptrs.size() && pairs.size() < 16; i += 2) {
+                            ContrastPair cp;
+                            std::memcpy(cp.g1, f1_ptrs[i], sizeof(cp.g1));
+                            std::memcpy(cp.g2, f1_ptrs[i + 1], sizeof(cp.g2));
+                            cp.role = roles[i];
+                            cp.public_release_seq = std::max(rseqs[i], rseqs[i + 1]);
+                            pairs.push_back(cp);
+                        }
                     }
                     ok = cand_h.fit_h1b(f1_ptrs, roles, rseqs, pairs, 16u, next_ver);
                 } else {
@@ -250,8 +337,13 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
         pkg->regime_key = regime_key;
         pkg->device_slot = 0u;
 
-        const bool improved = !incumbent || (fm.accepted && fm.val_cos_err <= incumbent->val_cos_err &&
-                                             fm.val_cos_err <= fm.p0_val_cos_err * 1.15f);
+        // Only compare val_cos_err directly against incumbent when both belong to the SAME regime.
+        // A brand-new specialist for a different regime must beat the local P0 baseline.
+        const bool same_regime_incumbent = incumbent && (incumbent->regime_key == regime_key);
+        const bool improved = !same_regime_incumbent
+                                  ? (fm.accepted && fm.val_cos_err <= fm.p0_val_cos_err * 1.15f)
+                                  : (fm.accepted && fm.val_cos_err <= incumbent->val_cos_err &&
+                                     fm.val_cos_err <= fm.p0_val_cos_err * 1.15f);
         if (improved) {
             if (regime_key == 0) *rep_h1_ = cand_h;
             if (model_bank_->install_package(pkg)) {
@@ -282,6 +374,10 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
             fit_one(reg_samples, cur_reg);
         }
     }
+    const double lrn_dt = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - t_lrn0).count();
+    std::lock_guard<std::mutex> lk(stats_mu_);
+    metrics_.learn_ms += lrn_dt;
 }
 
 void ContinuumEngine::enqueue_checkpoint_async(uint64_t now_wall_ms, bool force) {
@@ -518,8 +614,35 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
 }
 
 EngineMetrics ContinuumEngine::metrics() const {
-    std::lock_guard<std::mutex> lk(stats_mu_);
-    return metrics_;
+    EngineMetrics out;
+    {
+        std::lock_guard<std::mutex> lk(stats_mu_);
+        const_cast<ContinuumEngine*>(this)->update_quantile_metrics_locked();
+        out = metrics_;
+    }
+    if (law_reg_) {
+        bool any_ramping = false;
+        for (const auto& sn : law_reg_->snapshot_all()) {
+            const auto& d = sn.desc;
+            if (d.ramp_end_ms > d.ramp_start_ms) {
+                any_ramping = true;
+                out.law_ramp_state = "ramping";
+                out.law_ramp_start_ms = d.ramp_start_ms;
+                out.law_ramp_end_ms = d.ramp_end_ms;
+                const float denom = static_cast<float>(d.ramp_end_ms - d.ramp_start_ms);
+                const float num = (out.lifetime_ms > d.ramp_start_ms)
+                                      ? static_cast<float>(out.lifetime_ms - d.ramp_start_ms)
+                                      : 0.0f;
+                out.law_ramp_progress = v4_clamp(num / denom, 0.0f, 1.0f);
+                break;
+            }
+        }
+        if (!any_ramping && out.law_ramp_state == "ramping") {
+            out.law_ramp_state = "complete";
+            out.law_ramp_progress = 1.0f;
+        }
+    }
+    return out;
 }
 
 std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
@@ -609,9 +732,27 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"parked_frontiers\":" << m.parked_frontiers
        << ",\"waiting_frontiers\":" << m.waiting_frontiers
        << ",\"ready_breadth\":" << m.ready_breadth
+       << ",\"ready_queue_depth\":" << m.ready_queue_depth
+       << ",\"ready_queue_depth_p50\":" << m.ready_queue_depth_p50
+       << ",\"ready_queue_depth_p95\":" << m.ready_queue_depth_p95
+       << ",\"ready_queue_depth_max\":" << m.ready_queue_depth_max
+       << ",\"batch_size_p50\":" << m.batch_size_p50
+       << ",\"batch_size_p95\":" << m.batch_size_p95
+       << ",\"batch_size_max\":" << m.batch_size_max
+       << ",\"batch_size_hist\":[";
+    for (size_t hi = 0; hi < 12u; ++hi) {
+        if (hi > 0) os << ",";
+        os << m.batch_size_hist[hi];
+    }
+    os << "]"
+       << ",\"submitted_items\":" << m.submitted_items
+       << ",\"evaluated_candidates\":" << m.evaluated_candidates
        << ",\"useful_candidates\":" << m.useful_candidates
        << ",\"backend_emitted_candidates\":" << m.backend_emitted_candidates
        << ",\"committed_occurrences\":" << m.committed_occurrences
+       << ",\"committed_primary\":" << m.committed_primary
+       << ",\"committed_alt\":" << m.committed_alt
+       << ",\"discarded_total\":" << m.discarded_total
        << ",\"invalid_identity_discards\":" << m.invalid_identity_discards
        << ",\"stale_async_discards\":" << m.stale_async_discards
        << ",\"commit_append_failures\":" << m.commit_append_failures
@@ -624,8 +765,20 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"last_compute_ms\":" << m.last_compute_ms
        << ",\"last_gather_ms\":" << m.last_gather_ms
        << ",\"prep_ms\":" << m.prep_ms
+       << ",\"host_prep_ms\":" << m.host_prep_ms
+       << ",\"h2d_ms\":" << m.h2d_ms
+       << ",\"h2d_bytes\":" << m.h2d_bytes
+       << ",\"kernel_ms\":" << m.kernel_ms
+       << ",\"d2h_ms\":" << m.d2h_ms
+       << ",\"d2h_bytes\":" << m.d2h_bytes
+       << ",\"poll_wait_ms\":" << m.poll_wait_ms
+       << ",\"publish_index_ms\":" << m.publish_index_ms
+       << ",\"learn_ms\":" << m.learn_ms
+       << ",\"organ_wait_ms\":" << m.organ_wait_ms
        << ",\"device_ms\":" << m.device_ms
        << ",\"idle_ms\":" << m.idle_ms
+       << ",\"no_ready_work_ms\":" << m.no_ready_work_ms
+       << ",\"stall_ms\":" << m.stall_ms
        << ",\"items_per_sec\":" << m.items_per_sec
        << ",\"window_items_per_sec\":" << m.window_items_per_sec
        << ",\"vram_allocated_bytes\":" << m.vram_allocated_bytes
@@ -634,6 +787,17 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"warm_bytes\":" << m.warm_bytes
        << ",\"cold_bytes\":" << m.cold_bytes
        << ",\"mod_rev\":" << m.mod_rev
+       << ",\"active_law_profile\":\"" << m.law_profile_str << "\""
+       << ",\"law_profile_rev\":" << m.law_profile_rev
+       << ",\"law_ramp_state\":\"" << m.law_ramp_state << "\""
+       << ",\"law_ramp_progress\":" << m.law_ramp_progress
+       << ",\"law_ramp_start_ms\":" << m.law_ramp_start_ms
+       << ",\"law_ramp_end_ms\":" << m.law_ramp_end_ms
+       << ",\"law_ramp_rollback_count\":" << m.law_ramp_rollback_count
+       << ",\"law_ramp_batches_influenced\":" << m.law_ramp_batches_influenced
+       << ",\"law_ramp_items_influenced\":" << m.law_ramp_items_influenced
+       << ",\"m6_mod_batches_influenced\":" << m.m6_mod_batches_influenced
+       << ",\"m6_mod_items_influenced\":" << m.m6_mod_items_influenced
        << "}";
     return os.str();
 }

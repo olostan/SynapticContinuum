@@ -55,6 +55,11 @@ enum class IndexMode : uint8_t {
     OFF = 2
 };
 
+enum class H1bContrastMode : uint8_t {
+    CONSECUTIVE = 0,
+    REGIME      = 1
+};
+
 struct EngineConfig {
     std::string     backend_name        = "cpu";
     int             device_index        = 0;
@@ -81,6 +86,10 @@ struct EngineConfig {
     ModMode         mod_mode            = ModMode::NORMAL;
     RetentionPolicy retention_policy    = RetentionPolicy::R1_STRATIFIED;
     bool            tangent_control     = false;
+    bool            ablate_history      = false;
+    bool            ablate_context      = false;
+    H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
+    uint32_t        n_tracks            = 0u;  // 0 = fixture default (metadata hook for @world-a)
 
     uint32_t        n_slabs             = 16u;
     uint32_t        rows_per_slab       = 4096u;
@@ -216,9 +225,22 @@ struct EngineMetrics {
     uint32_t parked_frontiers         = 0;
     uint32_t waiting_frontiers        = 0;
     uint32_t ready_breadth            = 0;
+    uint32_t ready_queue_depth        = 0;
+    uint32_t ready_queue_depth_p50    = 0;
+    uint32_t ready_queue_depth_p95    = 0;
+    uint32_t ready_queue_depth_max    = 0;
+    uint32_t batch_size_p50           = 0;
+    uint32_t batch_size_p95           = 0;
+    uint32_t batch_size_max           = 0;
+    uint64_t batch_size_hist[12]{};
+    uint64_t submitted_items             = 0;
+    uint64_t evaluated_candidates        = 0;
     uint64_t useful_candidates           = 0;
     uint64_t backend_emitted_candidates  = 0;
     uint64_t committed_occurrences       = 0;
+    uint64_t committed_primary           = 0;
+    uint64_t committed_alt               = 0;
+    uint64_t discarded_total             = 0;
     uint64_t invalid_identity_discards   = 0;
     uint64_t stale_async_discards        = 0;
     uint64_t commit_append_failures      = 0;
@@ -232,8 +254,20 @@ struct EngineMetrics {
     double   last_compute_ms          = 0.0;
     double   last_gather_ms           = 0.0;
     double   prep_ms                  = 0.0;
+    double   host_prep_ms             = 0.0;
+    double   h2d_ms                   = 0.0;
+    double   kernel_ms                = 0.0;
+    double   d2h_ms                   = 0.0;
+    uint64_t h2d_bytes                = 0;
+    uint64_t d2h_bytes                = 0;
+    double   poll_wait_ms             = 0.0;
+    double   publish_index_ms         = 0.0;
+    double   learn_ms                 = 0.0;
+    double   organ_wait_ms            = 0.0;
     double   device_ms                = 0.0;
     double   idle_ms                  = 0.0;
+    double   no_ready_work_ms         = 0.0;
+    double   stall_ms                 = 0.0;
     double   items_per_sec            = 0.0;
     double   window_items_per_sec     = 0.0;
     uint64_t vram_allocated_bytes     = 0;
@@ -243,6 +277,16 @@ struct EngineMetrics {
     uint64_t cold_bytes               = 0;
     float    mod_m[V4_M_DIM]{};
     uint64_t mod_rev                  = 0;
+    uint64_t law_profile_rev          = 0;
+    std::string law_ramp_state        = "idle";
+    float    law_ramp_progress        = 0.0f;
+    uint64_t law_ramp_start_ms        = 0;
+    uint64_t law_ramp_end_ms          = 0;
+    uint64_t law_ramp_rollback_count  = 0;
+    uint64_t law_ramp_batches_influenced = 0;
+    uint64_t law_ramp_items_influenced   = 0;
+    uint64_t m6_mod_batches_influenced   = 0;
+    uint64_t m6_mod_items_influenced     = 0;
 
     std::string backend_name;
     std::string device_name;
@@ -562,6 +606,21 @@ private:
     uint64_t                       win_items_           = 0;
     float                          last_matched_err_    = -1.0f;
     size_t                         microscope_cursor_   = 0;
+
+    // Bounded quantile ring buffers for batch size & ready-queue depth (zero heap churn)
+    static constexpr size_t        kHistRingCap = 1024u;
+    uint32_t                       batch_size_ring_[kHistRingCap]{};
+    size_t                         batch_size_ring_n_   = 0;
+    size_t                         batch_size_ring_pos_ = 0;
+    uint32_t                       ready_q_ring_[kHistRingCap]{};
+    size_t                         ready_q_ring_n_      = 0;
+    size_t                         ready_q_ring_pos_    = 0;
+    uint64_t                       last_step_idle_wall_ms_ = 0;
+    bool                           has_last_step_idle_wall_ = false;
+
+    void record_batch_size_sample(uint32_t bsz);
+    void record_ready_queue_sample(uint32_t qd);
+    void update_quantile_metrics_locked();
 
     EngineMetrics                  metrics_;
 };

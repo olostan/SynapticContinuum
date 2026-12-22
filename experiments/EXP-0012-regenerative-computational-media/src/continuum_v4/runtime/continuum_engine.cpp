@@ -157,6 +157,14 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     traj_hist_ = std::make_unique<TrajectoryHistoryTable>();
     grp_hist_ = std::make_unique<GroupHistoryIndex>();
 
+    if (cfg_.ablate_context) {
+        cfg_.context_law = ContextLaw::C0_ENDPOINT;
+        cfg_.enable_a1 = false;
+        cfg_.enable_a2 = false;
+        cfg_.enable_a3 = false;
+        cfg_.enable_d1 = false;
+    }
+
     AssociationConfig acfg;
     acfg.enable_a1 = cfg_.enable_a1;
     acfg.enable_a2 = cfg_.enable_a2;
@@ -177,6 +185,7 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     cbcfg.t1_hab_boost = cfg_.t1_hab_boost;
     cbcfg.a1_admit_threshold = cfg_.a1_admit_threshold;
     cbcfg.enable_cold_recall = cfg_.enable_cold_recall;
+    cbcfg.ablate_history = cfg_.ablate_history;
     ctx_builder_ = std::make_unique<ContextBuilder>(cbcfg);
 
     ModControllerConfig mcfg;
@@ -948,6 +957,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
 }
 
 void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifetime_ms, std::string* err) {
+    const auto t_pub0 = std::chrono::steady_clock::now();
     struct LeaseReleaseGuard {
         SlabStore* store;
         std::vector<SlabReadLease>& leases;
@@ -968,6 +978,11 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         metrics_.last_compute_ms = fb.stats.stage_compute_ms;
         metrics_.last_gather_ms = fb.stats.stage_gather_ms;
         metrics_.device_ms = fb.stats.stage_compute_ms;
+        metrics_.kernel_ms += fb.stats.stage_compute_ms;
+        metrics_.h2d_ms += fb.stats.stage_upload_ms;
+        metrics_.d2h_ms += fb.stats.stage_publish_ms;
+        metrics_.h2d_bytes += fb.stats.bytes_h2d;
+        metrics_.d2h_bytes += fb.stats.bytes_d2h;
         metrics_.items_per_sec = (fb.stats.total_ms > 1e-6) ? (fb.desc.ready_count * 1000.0 / fb.stats.total_ms) : 0.0;
         metrics_.vram_allocated_bytes = fb.stats.vram_allocated_bytes;
         metrics_.vram_free_bytes = fb.stats.vram_free_bytes;
@@ -1431,14 +1446,24 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         ++batch_imag;
     }
     sync_slab_delta_to_backend(fb.out_slab_id, err);
+    const double pub_ms = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - t_pub0).count();
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.imagined_emitted += batch_imag;
+        metrics_.committed_primary += batch_committed_primary;
+        metrics_.committed_alt += batch_committed_alt;
         metrics_.committed_occurrences += (batch_committed_primary + batch_committed_alt);
         metrics_.invalid_identity_discards += batch_invalid_id;
         metrics_.stale_async_discards += batch_stale_async;
         metrics_.commit_append_failures += batch_append_fail;
         metrics_.alt_cap_discards += batch_alt_cap;
+        metrics_.discarded_total = metrics_.invalid_identity_discards +
+                                   metrics_.stale_async_discards +
+                                   metrics_.commit_append_failures +
+                                   metrics_.alt_cap_discards +
+                                   metrics_.nonfinite_rejects;
+        metrics_.publish_index_ms += pub_ms;
     }
 
     // AUD-V4-030: Update windowed EMAs for CognitiveDrives
@@ -1520,7 +1545,15 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     // before new world ingress or S4 WAITING_FOR_ORGAN transitions run!
     if (inflight_.active) {
         bool done = false;
-        if (!backend_->poll_batch_async(inflight_.handle, done, inflight_.outs.data(), &inflight_.stats, err)) {
+        const auto t_poll0 = std::chrono::steady_clock::now();
+        bool poll_ok = backend_->poll_batch_async(inflight_.handle, done, inflight_.outs.data(), &inflight_.stats, err);
+        const double poll_dt = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - t_poll0).count();
+        {
+            std::lock_guard<std::mutex> lk(stats_mu_);
+            metrics_.poll_wait_ms += poll_dt;
+        }
+        if (!poll_ok) {
             slab_store_->release_batch_leases(inflight_.leases);
             inflight_.active = false;
             return false;
@@ -1598,6 +1631,29 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             metrics_.parked_frontiers = cnt_pk;
             metrics_.waiting_frontiers = cnt_wt;
             metrics_.ready_breadth = cnt_rdy;
+            metrics_.ready_queue_depth = cnt_rdy;
+            record_ready_queue_sample(cnt_rdy);
+        }
+
+        // Honest idle decomposition when no batch is launched on this step
+        if (due_idx.empty()) {
+            const uint64_t now_w = wall_ms_now();
+            if (has_last_step_idle_wall_ && now_w >= last_step_idle_wall_ms_) {
+                const double dt = static_cast<double>(now_w - last_step_idle_wall_ms_);
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.idle_ms += dt;
+                if (cnt_wt > 0 && cnt_rdy == 0) {
+                    metrics_.organ_wait_ms += dt;
+                } else if (cnt_rdy == 0) {
+                    metrics_.no_ready_work_ms += dt;
+                } else {
+                    metrics_.stall_ms += dt;
+                }
+            }
+            last_step_idle_wall_ms_ = now_w;
+            has_last_step_idle_wall_ = true;
+        } else {
+            has_last_step_idle_wall_ = false;
         }
 
         if (!due_idx.empty()) {
@@ -1621,6 +1677,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 cbc.t1_hab_boost = cfg_.t1_hab_boost;
                 cbc.a1_admit_threshold = cfg_.a1_admit_threshold;
                 cbc.enable_cold_recall = cfg_.enable_cold_recall;
+                cbc.ablate_history = cfg_.ablate_history;
                 ctx_builder_->set_config(cbc);
             }
             auto model_pkg = model_bank_->route_for_regime(native_regime_key_);
@@ -1749,9 +1806,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             inflight_.out_offset = osh.valid_len;
 
             const auto t_prep1 = std::chrono::steady_clock::now();
+            const double prep_dt = std::chrono::duration<double, std::milli>(t_prep1 - t_prep0).count();
             {
                 std::lock_guard<std::mutex> lk(stats_mu_);
-                metrics_.prep_ms = std::chrono::duration<double, std::milli>(t_prep1 - t_prep0).count();
+                metrics_.prep_ms = prep_dt;
+                metrics_.host_prep_ms += prep_dt;
             }
 
             if (backend_->submit_batch_async(inflight_.desc, inflight_.items.data(),
@@ -1759,6 +1818,26 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                                              static_cast<uint32_t>(inflight_.leases.size()),
                                              inflight_.handle, err)) {
                 inflight_.active = true;
+                const bool routed_is_ramping =
+                    (routed && routed->ramp_end_ms > routed->ramp_start_ms) ||
+                    (routed_ctx && routed_ctx->ramp_end_ms > routed_ctx->ramp_start_ms) ||
+                    (routed_sel && routed_sel->ramp_end_ms > routed_sel->ramp_start_ms);
+                bool m6_nonzero = false;
+                for (uint32_t mi = 0; mi < V4_M_DIM; ++mi) {
+                    if (std::fabs(mod.m[mi]) > 1e-6f) { m6_nonzero = true; break; }
+                }
+                const uint32_t bsz = inflight_.desc.ready_count;
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.submitted_items += bsz;
+                record_batch_size_sample(bsz);
+                if (routed_is_ramping) {
+                    metrics_.law_ramp_batches_influenced += 1ULL;
+                    metrics_.law_ramp_items_influenced += bsz;
+                }
+                if (m6_nonzero) {
+                    metrics_.m6_mod_batches_influenced += 1ULL;
+                    metrics_.m6_mod_items_influenced += bsz;
+                }
             } else {
                 slab_store_->release_batch_leases(inflight_.leases);
                 return false;

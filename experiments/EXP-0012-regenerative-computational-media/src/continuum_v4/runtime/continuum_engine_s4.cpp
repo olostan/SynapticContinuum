@@ -2068,6 +2068,12 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
                 }
                 ack.status = ControlCmdStatus::EFFECTIVE;
                 ack.detail = "ramp_scheduled";
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.law_profile_rev += 1ULL;
+                metrics_.law_ramp_state = "ramping";
+                metrics_.law_ramp_start_ms = lifetime_ms;
+                metrics_.law_ramp_end_ms = lifetime_ms + cmd.duration_ms;
+                metrics_.law_ramp_progress = (cmd.duration_ms == 0u) ? 1.0f : 0.0f;
             } else {
                 ack.status = ControlCmdStatus::REJECTED;
                 ack.detail = err.empty() ? "invalid_ramp_args" : err;
@@ -2091,11 +2097,26 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
             break;
         case ControlCmdKind::ROLLBACK_LAW: {
             LawFamily lf;
-            if (parse_law_family_name(cmd.family_name, lf)) {
+            bool have_fam = parse_law_family_name(cmd.family_name, lf);
+            if (!have_fam && cmd.has_profile_seq) {
+                for (const auto& s : law_reg_->snapshot_all()) {
+                    if (s.desc.profile_id == pid) {
+                        lf = s.desc.family;
+                        have_fam = true;
+                        break;
+                    }
+                }
+            }
+            if (have_fam) {
                 law_reg_->cancel_ramp(pid, lifetime_ms);
                 law_reg_->begin_drain(pid);
                 ack.status = ControlCmdStatus::EFFECTIVE;
                 ack.detail = "rolled_back_to_fallback";
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.law_profile_rev += 1ULL;
+                metrics_.law_ramp_rollback_count += 1ULL;
+                metrics_.law_ramp_state = "rolled_back";
+                metrics_.law_ramp_progress = 0.0f;
             } else {
                 ack.status = ControlCmdStatus::REJECTED;
                 ack.detail = "unknown_family";
@@ -2173,6 +2194,16 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
 
     std::lock_guard<std::mutex> slk(stats_mu_);
     metrics_.control_audit_seq = ack.audit_seq;
+    if (ack.status == ControlCmdStatus::EFFECTIVE &&
+        (cmd.kind == ControlCmdKind::INSTALL_LAW ||
+         cmd.kind == ControlCmdKind::PAUSE_LAW ||
+         cmd.kind == ControlCmdKind::RESUME_LAW ||
+         cmd.kind == ControlCmdKind::DRAIN_LAW ||
+         cmd.kind == ControlCmdKind::RETIRE_LAW ||
+         cmd.kind == ControlCmdKind::SET_PARAM ||
+         cmd.kind == ControlCmdKind::SET_LAW_LEGACY)) {
+        metrics_.law_profile_rev += 1ULL;
+    }
     return ack;
 }
 

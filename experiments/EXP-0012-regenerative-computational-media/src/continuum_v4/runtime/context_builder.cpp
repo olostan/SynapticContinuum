@@ -478,7 +478,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     };
 
     // 1. Slots 0..3 (OWN): ordered steps from TrajectoryHistoryTable::walk_own
-    auto own_steps = traj_hist.walk_own(in.frontier.traj_id, 4u);
+    auto own_steps = traj_hist.walk_own(in.frontier.traj_id, cfg_.ablate_history ? 1u : 4u);
     for (size_t i = 0; i < own_steps.size() && i < 4u; ++i) {
         const auto& st = own_steps[i];
         CandidateWindow cw{};
@@ -515,7 +515,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
 
     // 2. Slot 4 (OLDER_ANCHOR): older own step or fork parent ancestor
     TrajStep anc;
-    if (traj_hist.walk_ancestor(in.frontier.traj_id, anc, 4u)) {
+    if (!cfg_.ablate_history && traj_hist.walk_ancestor(in.frontier.traj_id, anc, 4u)) {
         CandidateWindow cw{};
         cw.anchor_act_id = anc.act_id;
         cw.anchor_hint = anc.hint;
@@ -723,7 +723,8 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     }
 
     // 5. Slots 9..10 (GROUP): simultaneous co-members from GroupHistoryIndex
-    auto grp_members = grp_hist.get_members(in.frontier.group_id, 3u);
+    auto grp_members = cfg_.ablate_history ? std::vector<GroupMemberEntry>{}
+                                           : grp_hist.get_members(in.frontier.group_id, 3u);
     uint32_t gslot = 9u;
     for (const auto& gm : grp_members) {
         if (gslot >= 11u) break;
