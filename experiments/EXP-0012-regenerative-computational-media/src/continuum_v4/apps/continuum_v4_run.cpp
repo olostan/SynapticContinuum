@@ -241,6 +241,7 @@ void print_usage(const char* argv0) {
               << "  --no-organs\n"
               << "  --no-e0\n"
               << "  --microscope-interval-sec SEC (default: 0 = OFF)\n"
+              << "  --microscope-max-mb MB     (default: 32)\n"
               << "  --seed N                   (default: 42)\n"
               << "  --batch-target N           (default: 16)\n"
               << "  --max-steps N              (default: 0 = unlimited)\n";
@@ -296,6 +297,11 @@ int main(int argc, char** argv) {
         else if (arg == "--no-e0") cfg.enable_e0 = false;
         else if (arg == "--microscope-interval-sec") {
             cfg.microscope_interval_ms = static_cast<uint64_t>(std::stod(need("--microscope-interval-sec")) * 1000.0);
+        }
+        // [microscope v2 flags — worker-a]
+        else if (arg == "--microscope-max-mb") {
+            const uint64_t mb = std::stoull(need("--microscope-max-mb"));
+            cfg.microscope_max_bytes = (mb > 0 ? mb : 1ULL) * 1024ULL * 1024ULL;
         }
         else if (arg == "--host-id") cfg.host_id = need("--host-id");
         else if (arg == "--rdv-birth-dist") cfg.rdv_birth_dist = std::stof(need("--rdv-birth-dist"));
@@ -381,8 +387,12 @@ int main(int argc, char** argv) {
             }
         }
     }
-    if (!ind_dir_str.empty() && cfg.microscope_interval_ms > 0 && !no_telemetry) {
+    if (!ind_dir_str.empty() && cfg.observer_enabled && cfg.microscope_interval_ms > 0 && !no_telemetry) {
         cfg.microscope_path = (fs::path(ind_dir_str) / "microscope_samples.jsonl").string();
+        cfg.microscope_run_id = fs::path(ind_dir_str).filename().string();
+    } else if (!cfg.observer_enabled || no_telemetry) {
+        cfg.microscope_interval_ms = 0;
+        cfg.microscope_path.clear();
     }
     v4::ContinuumEngine engine;
     std::string err;
