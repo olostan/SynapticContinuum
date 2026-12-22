@@ -858,8 +858,11 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
         // Enqueue for async Evidence & Learner worker with real published ActId
         const uint64_t ctx_sig = compute_ctx_sig(p.z_256, z_prev_ptr, p.role, p.member_role, p.depicted_hint);
         {
+            const size_t obs_q_cap = (cfg_.n_tracks > 1u)
+                ? std::min<size_t>(4096u, std::max<size_t>(256u, static_cast<size_t>(cfg_.n_tracks) * 8u))
+                : 256u;
             std::lock_guard<std::mutex> qlk(obs_q_mu_);
-            if (obs_evidence_q_.size() < 256u) {
+            if (obs_evidence_q_.size() < obs_q_cap) {
                 obs_evidence_q_.push_back(PendingObsItem{p, om.act_id, h, ctx_sig});
             } else {
                 obs_q_drops_ += 1ULL;
