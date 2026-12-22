@@ -392,6 +392,28 @@ void test_hub_external_transport_and_golden_dump() {
     assert(!hub_bad_cfg.configure_external_semantic_organ("127.0.0.1:18741", 2, 5000, "lin_test", "", gk, &err));
     assert(!hub_bad_cfg.configure_external_semantic_organ("127.0.0.1:18741", 2, 5000, "", "fp_test", gk, &err));
 
+    // 5b. Strict sensory silence separation: external semantic queries suppressed, internal recall allowed
+    hub.set_external_queries_enabled(false);
+    assert(!hub.external_queries_enabled());
+    IntentEnvelope silence_env = env;
+    silence_env.intent_id = IntentId{1, 199};
+    silence_env.wait_generation = 1;
+    assert(!hub.try_submit_external_request(silence_env, 2, 350, {}, 10, false, &err));
+    assert(hub.ext_silence_suppressed() == 1u);
+    assert(err.find("silence") != std::string::npos);
+    // Internal episodic recall stays allowed during silence
+    EpisodicOrganEntry mem_e;
+    mem_e.window_id = WindowId{1, 1};
+    mem_e.geom_key = gk;
+    mem_e.public_release_seq = 5;
+    mem_e.observed_ms = 50;
+    make_unit_vec(mem_e.z_256, 0.1f);
+    hub.ingest_public_memory(mem_e);
+    OrganResponse internal_resp{};
+    assert(hub.query_episodic_organ(silence_env, 10, 350, false, internal_resp));
+    assert(internal_resp.status == 0u);
+    hub.set_external_queries_enabled(true);
+
     // 6. Concurrent checkpoint + external request/feedback pressure (no lock inversion / deadlock, P0 #1)
     return_wrong_fp.store(false);
     return_refuse.store(false);
@@ -478,7 +500,7 @@ void test_hub_external_transport_and_golden_dump() {
 
 void test_organ_events_logger() {
     namespace fs = std::filesystem;
-    const fs::path p = "/mnt/work/v4_scratch/work_b/test_organ_events.jsonl";
+    const fs::path p = fs::temp_directory_path() / "v4_test_organ_events.jsonl";
     std::error_code ec;
     fs::remove(p, ec);
     OrganEventsLogger log;

@@ -31,7 +31,7 @@ struct OrganEventRecord {
     ActId                    source_act_id;
     std::vector<ActId>       result_act_ids;
     GroupId                  group_id;
-    std::string              status;      // OK|TIMEOUT|REFUSED|INCOMPATIBLE|BUSY|ERROR_UNKNOWN|PENDING|DROPPED|LATE|ACCEPTED|REJECTED
+    std::string              status;      // OK|TIMEOUT|REFUSED|INCOMPATIBLE|BUSY|ERROR_UNKNOWN|PENDING|QUEUED|APPLIED|DROPPED|LATE|ACCEPTED|REJECTED
     bool                     has_latency_ms = false;
     double                   latency_ms     = 0.0;
     std::string              model_profile_fingerprint;
