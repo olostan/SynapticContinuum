@@ -1719,27 +1719,42 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             const uint32_t staging_slot = static_cast<uint32_t>(next_batch_id_ & 1ULL);
             const uint32_t staging_slab = slab_store_->begin_summary_staging(staging_slot);
 
+            // Hoist batch-invariant lookups outside per-frontier loop (avoids 32 KiB+ GeometryProfile copy,
+            // repeated A1 map sort/copy, and empty warm/cold catalog locks per frontier).
+            uint64_t batch_a1_wm = 0;
+            std::vector<ActivePrimedCandidate> batch_a1_primed;
+            if (assoc_store_->config().enable_a1) {
+                batch_a1_primed = assoc_store_->publish_active_primed(lifetime_ms, 8u, &batch_a1_wm);
+            }
+            const bool batch_has_warm = slab_store_->warm_count() > 0u;
+            const bool batch_has_cold = cfg_.enable_cold_recall && (slab_store_->cold_count() > 0u);
+
+            MultiRouteInput mri{};
+            mri.now_ms = lifetime_ms;
+            mri.regime_key = native_regime_key_;
+            mri.summary_staging_slot = (staging_slab != V4_NO_SLOT) ? staging_slot : V4_NO_SLOT;
+            mri.mod = mod;
+            mri.geom_ptr = &geom_;
+            mri.model_pkg = model_pkg;
+            mri.rdv_snap = rdv_snap;
+            mri.evid_view = evid_view;
+            mri.pre_published_a1 = assoc_store_->config().enable_a1 ? &batch_a1_primed : nullptr;
+            mri.pre_published_a1_wm = batch_a1_wm;
+            mri.has_warm_entries = batch_has_warm;
+            mri.has_cold_entries = batch_has_cold;
+            mri.a2_key.role = OccRole::IMAGINED;
+            mri.a2_key.space_id = geom_.key.space_id;
+
             for (size_t bi = 0; bi < due_idx.size(); ++bi) {
                 FrontierDesc fd;
                 { std::lock_guard<std::mutex> flk(frontiers_mu_); fd = frontiers_[due_idx[bi]]; }
-                MultiRouteInput mri;
                 mri.frontier = fd;
                 mri.head_time_ms = fd.head_source_time_ms;
                 mri.head_release_seq = fd.head_release_seq;
-                mri.now_ms = lifetime_ms;
-                mri.regime_key = native_regime_key_;
-                mri.summary_staging_slot = (staging_slab != V4_NO_SLOT) ? staging_slot : V4_NO_SLOT;
-                mri.mod = mod;
-                mri.geom = geom_;
-                mri.model_pkg = model_pkg;
-                mri.rdv_snap = rdv_snap;
-                mri.evid_view = evid_view;
                 if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, mri.z_head) != ResolveStatus::EXACT) {
                     std::memset(mri.z_head, 0, sizeof(mri.z_head));
                 }
                 mri.ctx_sig_hash = compute_ctx_sig(mri.z_head, nullptr, fd.last_role, 0, 0);
-                mri.a2_key.role = OccRole::IMAGINED;
-                mri.a2_key.space_id = geom_.key.space_id;
                 mri.a2_key.ordered_fp = mri.ctx_sig_hash;
 
                 auto cbo = ctx_builder_->build_multi_route(mri, *traj_hist_, *grp_hist_,
