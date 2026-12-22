@@ -19,6 +19,11 @@ HOST_ID="$(hostname -s)"
 FIXTURE=""
 MANIFEST=""
 MICROSCOPE_SEC="1"
+MICROSCOPE_MAX_MB="32"
+SEMANTIC_MODE="episodic"
+SEMANTIC_ENDPOINT=""
+SEMANTIC_TIMEOUT_SEC="30"
+ORGAN_EVENTS_MAX_MB="32"
 MAX_RING_MB="64"
 MAX_DISK_MB="128"
 DRY_RUN="0"
@@ -43,6 +48,11 @@ Optional:
   --fixture PATH            EG2 fixture binary path
   --manifest PATH           EG2 manifest JSON path
   --microscope-sec N        Microscope sample interval in seconds (default: 1, 0=off)
+  --microscope-max-mb N     Microscope rotation cap MiB (default: 32)
+  --semantic-mode MODE      episodic|semantic|mixed (default: episodic)
+  --semantic-endpoint HP    Loopback V4SO/1 endpoint, e.g. 127.0.0.1:18741
+  --semantic-timeout-sec N  Semantic organ timeout sec (default: 30, max: 120)
+  --organ-events-max-mb N   organ_events.jsonl rotation cap MiB (default: 32)
   --max-ring-mb N           API telemetry ring cap MiB (default: 64)
   --max-disk-mb N           API gzip history disk cap MiB (default: 128)
   --dry-run                 Print plan and exit without starting processes
@@ -63,6 +73,11 @@ while [[ $# -gt 0 ]]; do
     --fixture) FIXTURE="$2"; shift 2 ;;
     --manifest) MANIFEST="$2"; shift 2 ;;
     --microscope-sec) MICROSCOPE_SEC="$2"; shift 2 ;;
+    --microscope-max-mb) MICROSCOPE_MAX_MB="$2"; shift 2 ;;
+    --semantic-mode) SEMANTIC_MODE="$2"; shift 2 ;;
+    --semantic-endpoint) SEMANTIC_ENDPOINT="$2"; shift 2 ;;
+    --semantic-timeout-sec) SEMANTIC_TIMEOUT_SEC="$2"; shift 2 ;;
+    --organ-events-max-mb) ORGAN_EVENTS_MAX_MB="$2"; shift 2 ;;
     --max-ring-mb) MAX_RING_MB="$2"; shift 2 ;;
     --max-disk-mb) MAX_DISK_MB="$2"; shift 2 ;;
     --dry-run) DRY_RUN="1"; shift ;;
@@ -117,7 +132,8 @@ echo "storage_caps:     ring=${MAX_RING_MB}MiB disk=${MAX_DISK_MB}MiB"
 echo "v4_bin_sha256:    ${V4_SHA}"
 echo "fixture_sha256:   ${FIX_SHA}"
 echo "manifest_sha256:  ${MAN_SHA}"
-echo "microscope_sec:   ${MICROSCOPE_SEC}"
+echo "microscope_sec:   ${MICROSCOPE_SEC} (max=${MICROSCOPE_MAX_MB}MiB)"
+echo "semantic_organ:   mode=${SEMANTIC_MODE} endpoint=${SEMANTIC_ENDPOINT:-<none>} timeout=${SEMANTIC_TIMEOUT_SEC}s events_max=${ORGAN_EVENTS_MAX_MB}MiB"
 echo "extra_args:       ${EXTRA_ARGS[*]:-<none>}"
 echo "======================================================"
 
@@ -163,8 +179,14 @@ META_EXTRA=()
 [[ -n "${FIXTURE}" ]] && META_EXTRA+=(--fixture "${FIXTURE}")
 [[ -n "${MANIFEST}" ]] && META_EXTRA+=(--manifest "${MANIFEST}")
 if [[ "${MICROSCOPE_SEC}" != "0" ]]; then
-  META_EXTRA+=(--microscope-interval-sec "${MICROSCOPE_SEC}")
+  META_EXTRA+=(--microscope-interval-sec "${MICROSCOPE_SEC}" --microscope-max-mb "${MICROSCOPE_MAX_MB}")
 fi
+if [[ -n "${SEMANTIC_ENDPOINT}" ]]; then
+  META_EXTRA+=(--semantic-organ-mode "${SEMANTIC_MODE}" --semantic-organ-endpoint "${SEMANTIC_ENDPOINT}" --semantic-organ-timeout-sec "${SEMANTIC_TIMEOUT_SEC}")
+elif [[ "${SEMANTIC_MODE}" != "episodic" ]]; then
+  META_EXTRA+=(--semantic-organ-mode "${SEMANTIC_MODE}")
+fi
+META_EXTRA+=(--organ-events-max-mb "${ORGAN_EVENTS_MAX_MB}")
 if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
   META_EXTRA+=("${EXTRA_ARGS[@]}")
 fi

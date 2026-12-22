@@ -61,12 +61,25 @@ chmod +x experiments/EXP-0012-regenerative-computational-media/tools/run_develop
   --root /mnt/work/v4_scratch/my_run \
   --individual-id v4_smoke_01 \
   --fixture /mnt/work/v4_scratch/fixtures/v4_world_eg2.bin \
-  --manifest /mnt/work/v4_scratch/fixtures/eg2_manifest.json \
+  --manifest experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/configs/v4_world_eg2_manifest.json \
   --microscope-sec 1 \
+  --microscope-max-mb 32 \
+  --semantic-mode mixed \
+  --semantic-endpoint 127.0.0.1:18741 \
+  --semantic-timeout-sec 30 \
+  --organ-events-max-mb 32 \
   --duration-sec 60 \
   --lease-sec 180 \
   --dry-run
 ```
+
+> **Note on EG2 Manifest & Runtime Status:** For the 128-item `v4_world_eg2.bin` fixture (`sha256=b7a0ddcc...`), always pass `src/continuum_v4/configs/v4_world_eg2_manifest.json` (which contains all 128 `items[]` entries) rather than the 48-item `eg2_manifest.json` summary manifest. When `m5` / EG2 MLX weights (`7505ef2f8ddef45efef6d060865f27989b3c9cec`) are unreachable, the semantic organ service honestly reports `INCOMPATIBLE`/encoder-unavailable instead of mocking EG2 or mixing `Qwen3-Embedding` vectors into EG2 geometry; episodic organ interactions and Strategy 1/2 microscope interpretation run fully end-to-end on real pre-extracted EG2 fixtures.
+
+## Reconciled V4 Native Flags
+
+- Microscope (#93): `--microscope-interval-sec SEC`, `--microscope-max-mb MB`, `--observer-off` (strictly suppresses capture)
+- Semantic organ (#94): `--semantic-organ-endpoint 127.0.0.1:18741`, `--semantic-organ-mode episodic|semantic|mixed` (default `episodic`), `--semantic-organ-timeout-sec SEC` (default `30`, max `120`), `--semantic-profile-fingerprint HEX`, `--organ-events-max-mb MB` (default `32`), `--organ-events-diagnostic-text` (opt-in only)
+- Companion docs: `docs/V4_SEMANTIC_MICROSCOPE_SCHEMA.md`, `src/continuum_v4/docs/SEMANTIC_ORGAN_V4.md`
 
 ## Trusted Local CLI Commands (Verified)
 

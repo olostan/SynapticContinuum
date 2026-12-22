@@ -11,6 +11,7 @@
 //   - Quarantined shadow paired-anchor commissioning lane + full binary serialize/deserialize.
 
 #include "dev_world.hpp"
+#include "semantic_organ_protocol.hpp"
 
 #include <atomic>
 #include <condition_variable>
@@ -30,6 +31,7 @@ constexpr size_t V4_MAX_OUTSTANDING_PER_CAP = 8u;
 constexpr size_t V4_MAX_SHADOW_PAIRS        = 256u;
 constexpr size_t V4_ORGAN_QUEUE_CAP         = 64u;
 constexpr size_t V4_ORGAN_TOMBSTONE_CAP     = 4096u;
+constexpr size_t V4_EXT_ORGAN_QUEUE_CAP     = 8u;
 
 enum class OrganFaultMode : uint8_t {
     NONE    = 0,
@@ -138,6 +140,16 @@ struct OrganHubStats {
     uint64_t publish_failures     = 0;
     size_t   shadow_pairs_stored  = 0;
     bool     shadow_validated     = false;
+    // External semantic organ transport counters (host-only, Worker B #94)
+    uint64_t ext_requests_sent    = 0;
+    uint64_t ext_queue_drops      = 0;
+    uint64_t ext_errors           = 0;
+    uint64_t ext_busy             = 0;
+    uint64_t ext_feedback_sent    = 0;
+    uint64_t ext_feedback_drops   = 0;
+    uint64_t ext_state_revision   = 0;
+    uint8_t  ext_available        = 0;
+    double   ext_last_latency_ms  = 0.0;
 };
 
 class OrganHub {
@@ -154,6 +166,29 @@ public:
     void set_paused(bool paused) { paused_.store(paused, std::memory_order_relaxed); }
     bool is_paused() const { return paused_.load(std::memory_order_relaxed); }
     bool worker_running() const { return worker_running_.load(std::memory_order_relaxed); }
+
+    // Separate external semantic organ transport worker (strictly off OrganHub::mu_)
+    bool configure_external_semantic_organ(const std::string& endpoint,
+                                           uint32_t cap_id,
+                                           uint64_t timeout_ms,
+                                           const std::string& lineage_id,
+                                           const std::string& profile_fingerprint,
+                                           const GeometryKey& geom_key,
+                                           std::string* err = nullptr);
+    bool external_configured() const { return ext_configured_.load(std::memory_order_relaxed); }
+    uint32_t external_cap_id() const { return ext_cap_id_.load(std::memory_order_relaxed); }
+    uint64_t external_timeout_ms() const { return ext_timeout_ms_.load(std::memory_order_relaxed); }
+    const std::string& external_profile_fingerprint() const { return ext_profile_fp_; }
+    bool probe_external_hello(SemanticHelloResponse& out_hello, std::string* err = nullptr);
+    bool try_submit_external_request(const IntentEnvelope& env,
+                                     uint32_t cap_id,
+                                     uint64_t now_ms,
+                                     const std::vector<SemanticContextMember>& context_members,
+                                     uint64_t as_of_release_seq,
+                                     bool hint_influenced = false,
+                                     std::string* err = nullptr);
+    size_t drain_external_bundles(size_t max_n, std::vector<SemanticReplyBundle>& out);
+    bool try_send_external_feedback(const OrganFeedbackHint& hint);
     void set_simulated_latency_ms(uint32_t ms) { sim_latency_ms_.store(ms, std::memory_order_relaxed); }
     void set_fault_mode(OrganFaultMode mode) { fault_mode_.store(static_cast<uint8_t>(mode), std::memory_order_relaxed); }
     uint64_t organ_state_version() const { return state_version_.load(std::memory_order_relaxed); }
@@ -242,6 +277,15 @@ private:
         bool           hint_influenced   = false;
     };
 
+    struct ExtQueuedRequest {
+        SemanticQueryPacket query;
+        uint64_t            timeout_ms = 30000;
+    };
+
+    void ext_worker_loop();
+    void stop_ext_worker();
+    void start_ext_worker_locked();
+
     size_t count_open_for_cap_locked(uint32_t cap_id) const;
     size_t open_wait_count_locked() const;
     bool   record_tombstone_locked(uint64_t key);
@@ -278,6 +322,25 @@ private:
     std::deque<ExpressionDelivery>               expression_inbox_;
     bool                                         shadow_validated_ = false;
     OrganHubStats                                stats_;
+
+    // External semantic organ worker & queues (all socket I/O runs strictly unlocked!)
+    mutable std::mutex                           ext_mu_;
+    std::condition_variable                      ext_cv_;
+    std::thread                                  ext_worker_;
+    std::atomic<bool>                            ext_stop_{false};
+    std::atomic<bool>                            ext_running_{false};
+    std::atomic<bool>                            ext_configured_{false};
+    std::atomic<uint32_t>                        ext_cap_id_{0};
+    std::atomic<uint64_t>                        ext_timeout_ms_{30000};
+    LoopbackEndpoint                             ext_endpoint_;
+    std::string                                  ext_endpoint_str_;
+    std::string                                  ext_lineage_id_;
+    std::string                                  ext_profile_fp_;
+    GeometryKey                                  ext_geom_key_;
+    uint64_t                                     ext_last_state_rev_ = 0;
+    std::deque<ExtQueuedRequest>                 ext_request_outbox_;
+    std::deque<SemanticReplyBundle>              ext_result_inbox_;
+    std::deque<SemanticFeedbackPacket>           ext_feedback_outbox_;
 };
 
 }  // namespace v4

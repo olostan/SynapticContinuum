@@ -240,6 +240,13 @@ void print_usage(const char* argv0) {
               << "  --fork-from DIR\n"
               << "  --no-organs\n"
               << "  --no-e0\n"
+              // --- Semantic organ (Worker B, #94) ---
+              << "  --semantic-organ-endpoint HOST:PORT  (loopback V4SO/1 endpoint)\n"
+              << "  --semantic-organ-mode episodic|semantic|mixed (default: episodic)\n"
+              << "  --semantic-organ-timeout-sec SEC     (default: 30, max: 120)\n"
+              << "  --semantic-profile-fingerprint HEX\n"
+              << "  --organ-events-max-mb M              (default: 32)\n"
+              << "  --organ-events-diagnostic-text\n"
               << "  --microscope-interval-sec SEC (default: 0 = OFF)\n"
               << "  --microscope-max-mb MB     (default: 32)\n"
               << "  --seed N                   (default: 42)\n"
@@ -295,6 +302,17 @@ int main(int argc, char** argv) {
         else if (arg == "--fork-from") cfg.fork_from_dir = need("--fork-from");
         else if (arg == "--no-organs") cfg.enable_organs = false;
         else if (arg == "--no-e0") cfg.enable_e0 = false;
+        // --- Semantic organ (Worker B, #94) ---
+        else if (arg == "--semantic-organ-endpoint") cfg.semantic_organ_endpoint = need("--semantic-organ-endpoint");
+        else if (arg == "--semantic-organ-mode") cfg.semantic_organ_mode = need("--semantic-organ-mode");
+        else if (arg == "--semantic-organ-timeout-sec") {
+            cfg.semantic_organ_timeout_sec = static_cast<uint32_t>(std::stoul(need("--semantic-organ-timeout-sec")));
+        }
+        else if (arg == "--semantic-profile-fingerprint") cfg.semantic_profile_fingerprint = need("--semantic-profile-fingerprint");
+        else if (arg == "--organ-events-max-mb") {
+            cfg.organ_events_max_mb = static_cast<uint32_t>(std::stoul(need("--organ-events-max-mb")));
+        }
+        else if (arg == "--organ-events-diagnostic-text") cfg.organ_events_diagnostic_text = true;
         else if (arg == "--microscope-interval-sec") {
             cfg.microscope_interval_ms = static_cast<uint64_t>(std::stod(need("--microscope-interval-sec")) * 1000.0);
         }
@@ -393,6 +411,11 @@ int main(int argc, char** argv) {
     } else if (!cfg.observer_enabled || no_telemetry) {
         cfg.microscope_interval_ms = 0;
         cfg.microscope_path.clear();
+    }
+    // --- Semantic organ (Worker B, #94) ---
+    if (cfg.host_id.empty()) cfg.host_id = get_hostname();
+    if (!ind_dir_str.empty() && cfg.enable_organs && !no_telemetry && cfg.organ_events_path.empty()) {
+        cfg.organ_events_path = (fs::path(ind_dir_str) / "organ_events.jsonl").string();
     }
     v4::ContinuumEngine engine;
     std::string err;
