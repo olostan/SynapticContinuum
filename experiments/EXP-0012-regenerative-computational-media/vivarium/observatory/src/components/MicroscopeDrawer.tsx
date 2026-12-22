@@ -29,12 +29,28 @@ export function MicroscopeDrawer({
   const schema = raw.schema ?? 1;
   const anchors = Array.isArray(raw.top3_anchors) ? raw.top3_anchors : [];
   const parents = Array.isArray(raw.parents) ? raw.parents : [];
+  const materialParents = Array.isArray(raw.material_parents) ? raw.material_parents : [];
   const history = Array.isArray(raw.history) ? raw.history : [];
   const slots = Array.isArray(raw.context_slots) ? raw.context_slots : [];
   const alts = Array.isArray(raw.alternatives) ? raw.alternatives : [];
   const vec = Array.isArray(raw.primary_z) ? raw.primary_z : null;
   const geom = raw.geometry && typeof raw.geometry === 'object' ? (raw.geometry as Record<string, unknown>) : null;
   const interp = sample.interpretation ?? raw.interpretation;
+  const specificEv = raw.specific_evidence && typeof raw.specific_evidence === 'object'
+    ? (raw.specific_evidence as Record<string, unknown>)
+    : null;
+  const hasOrganChain =
+    role === 'QUERY_RESULT' ||
+    asStrId(raw.member_role) === 'QUERY_RESULT' ||
+    (groupId !== '—' && groupId !== '0:0') ||
+    (raw.source_id_hash !== undefined && raw.source_id_hash !== null);
+  const gapNotes: string[] = [];
+  if (raw.history_truncated === true) gapNotes.push('history_truncated (older steps evicted or outside kMaxHistory)');
+  if (raw.history_vectors_dropped === true) gapNotes.push('history_vectors_dropped (size cap)');
+  if (raw.capture_status === 'partial') {
+    gapNotes.push(`partial_capture (${asStrId(raw.capture_reason) || 'size cap'})`);
+  }
+  if (!specificEv) gapNotes.push('specific_evidence unavailable for this ActId');
 
   return (
     <aside
@@ -96,11 +112,25 @@ export function MicroscopeDrawer({
             <KVRow k="Model / H ver" v={`${raw.model_version ?? '—'} / ${raw.h_version ?? '—'}`} mono />
             <KVRow k="Law weights" v={asStrId(raw.active_law_weights) || '—'} mono />
             <KVRow k="Capture status" v={asStrId(raw.capture_status) || 'legacy'} mono />
-            <KVRow k="Specific evidence" v={raw.specific_evidence ? 'present' : 'null (unavailable)'} mono />
+            <KVRow k="Specific evidence" v={specificEv ? `sup=${asStrId(specificEv.support_count)} con=${asStrId(specificEv.contradiction_count)} cen=${asStrId(specificEv.censored_count)}` : 'null (unavailable)'} mono />
+            {raw.run_global_last_matched_err !== undefined && raw.run_global_last_matched_err !== null && (
+              <KVRow
+                k="Run-global err (not this act)"
+                v={raw.run_global_last_matched_err < 0 ? '— (none)' : fmtNumber(raw.run_global_last_matched_err, 4)}
+                mono
+              />
+            )}
             {raw.matched_obs_cos_err !== undefined && raw.matched_obs_cos_err !== null && (
               <KVRow
-                k="Run-level cos err"
+                k="Act cos err"
                 v={raw.matched_obs_cos_err < 0 ? '— (none)' : fmtNumber(raw.matched_obs_cos_err, 4)}
+                mono
+              />
+            )}
+            {hasOrganChain && (
+              <KVRow
+                k="Organ / group chain"
+                v={`group=${groupId}${raw.source_id_hash ? ` · src=${asStrId(raw.source_id_hash)}` : ''}`}
                 mono
               />
             )}
@@ -112,6 +142,16 @@ export function MicroscopeDrawer({
               />
             )}
           </div>
+          {gapNotes.length > 0 && (
+            <div className="mt-2 rounded border border-[var(--stream-stale)]/50 bg-[var(--stream-stale)]/10 px-2.5 py-1.5 text-[10px] text-[var(--stream-stale)]">
+              <div className="font-semibold uppercase tracking-wider text-[9px]">Explicit gaps / omissions</div>
+              <ul className="mt-0.5 list-disc pl-4 space-y-0.5">
+                {gapNotes.map((g, idx) => (
+                  <li key={idx}>{g}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
         {/* Approximate anchor interpretations (never labeled as decoded thought) */}
@@ -169,9 +209,32 @@ export function MicroscopeDrawer({
         {/* Parents */}
         <section>
           <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Material parents ({parents.length})
+            Material parents ({materialParents.length || parents.length}) — distinct from context slots
           </h3>
-          {parents.length === 0 ? (
+          {materialParents.length > 0 ? (
+            <div className="space-y-1">
+              {materialParents.map((mp, idx) => {
+                const pid = asStrId(mp.act_id);
+                return (
+                  <div key={`${pid}-${idx}`} className="flex items-center justify-between gap-2 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-2 py-1 text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => onSelectActId(pid)}
+                      className="font-mono text-[var(--accent)] hover:underline"
+                    >
+                      {pid}
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Badge tone="observed">{asStrId(mp.kind) || 'material'}</Badge>
+                      {mp.score !== undefined && mp.score !== null && (
+                        <span className="font-mono text-[var(--text-muted)]">{mp.score.toFixed(3)}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : parents.length === 0 ? (
             <div className="text-[11px] text-[var(--text-muted)]">None recorded.</div>
           ) : (
             <div className="flex flex-wrap gap-1.5">
@@ -195,7 +258,7 @@ export function MicroscopeDrawer({
         {/* Chronological retained trajectory history */}
         <section>
           <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Retained history steps ({history.length})
+            Ordered own/ancestor history ({history.length}) {raw.history_newest_first === true ? '· newest→oldest' : ''}
           </h3>
           {history.length === 0 ? (
             <div className="text-[11px] text-[var(--text-muted)]">
@@ -205,6 +268,10 @@ export function MicroscopeDrawer({
             <ol className="space-y-1 border-l border-[var(--border-strong)] pl-3 text-[11px]">
               {history.map((h, i) => {
                 const hid = asStrId(h.act_id);
+                const tCur = typeof h.source_time_ms === 'number' ? h.source_time_ms : (typeof h.receipt_ms === 'number' ? h.receipt_ms : null);
+                const prev = i > 0 ? history[i - 1] : null;
+                const tPrev = prev ? (typeof prev.source_time_ms === 'number' ? prev.source_time_ms : (typeof prev.receipt_ms === 'number' ? prev.receipt_ms : null)) : null;
+                const dt = tCur !== null && tPrev !== null ? Math.abs(tCur - tPrev) : null;
                 return (
                   <li key={`${hid}-${i}`} className="flex items-center justify-between gap-2">
                     <div className="min-w-0 truncate">
@@ -220,11 +287,13 @@ export function MicroscopeDrawer({
                         <span className="font-mono text-[var(--text-muted)]">step {i}</span>
                       )}
                       {h.role && <span className="ml-1.5 text-[10px] text-[var(--text-muted)]">{h.role}</span>}
+                      {h.has_vec === false && <span className="ml-1 text-[9px] text-[var(--stream-stale)]">[no vec]</span>}
                     </div>
                     <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+                      {dt !== null ? `Δ${dt}ms · ` : ''}
                       {h.rel_time_ms !== undefined && h.rel_time_ms !== null
                         ? `${h.rel_time_ms}ms`
-                        : fmtDurationMs(h.lifetime_ms)}
+                        : fmtDurationMs(h.lifetime_ms ?? tCur)}
                     </span>
                   </li>
                 );

@@ -482,12 +482,24 @@ func TestV4APIS23MetricsAndHostIDAlignment(t *testing.T) {
 		"organ_queries_dispatched", "organ_waits_resumed", "organ_timeouts",
 		"g_internal_triggers", "e0_attempts", "e0_withheld",
 		"action_effects_observed", "fm_pred_err",
+		// Campaign 01 metrics
+		"submitted_items", "evaluated_candidates", "committed_primary", "committed_alt",
+		"discarded_total", "parked_count", "ready_queue_depth",
+		"batch_size_p50", "batch_size_p95", "batch_size_max",
+		"host_prep_ms", "h2d_ms", "h2d_bytes", "kernel_ms", "d2h_ms", "d2h_bytes",
+		"poll_wait_ms", "publish_index_ms", "learn_ms", "organ_wait_ms",
+		"no_ready_work_ms", "stall_ms",
+		"active_law_profile", "law_profile_rev", "law_ramp_state", "law_ramp_progress",
+		"law_ramp_rollback_count", "law_ramp_batches_influenced", "law_ramp_items_influenced",
+		"m6_mod_batches_influenced", "m6_mod_items_influenced",
+		"ckpt_failure_count", "ckpt_last_failure_reason", "ckpt_write_rate_bps",
+		"ckpt_daily_cap_bytes", "ckpt_available_credits_bytes", "ckpt_used_prev_fallback",
 	} {
 		if !seen[want] {
 			t.Fatalf("metric %q missing from catalog", want)
 		}
 	}
-	if len(catResp.Metrics) != 80 {
-		t.Fatalf("expected 80 cataloged metrics, got %d", len(catResp.Metrics))
+	if len(catResp.Metrics) != 130 {
+		t.Fatalf("expected 130 cataloged metrics, got %d", len(catResp.Metrics))
 	}
 }
