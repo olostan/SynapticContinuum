@@ -79,7 +79,39 @@ chmod +x experiments/EXP-0012-regenerative-computational-media/tools/run_develop
 
 - Microscope (#93): `--microscope-interval-sec SEC`, `--microscope-max-mb MB`, `--observer-off` (strictly suppresses capture)
 - Semantic organ (#94): `--semantic-organ-endpoint 127.0.0.1:18741`, `--semantic-organ-mode episodic|semantic|mixed` (default `episodic`), `--semantic-organ-timeout-sec SEC` (default `30`, max `120`), `--semantic-profile-fingerprint HEX`, `--organ-events-max-mb MB` (default `32`), `--organ-events-diagnostic-text` (opt-in only)
+- Checkpoint & commit accounting: `--ckpt-burst-mb MB` (default `64`; skipped checkpoints exposed via `ckpt_skipped_count` / `ckpt_last_skip_reason`). Backend-emitted candidates (`backend_emitted_candidates`) are tracked separately from host-published native commits (`committed_occurrences == imagined_emitted + alt_emitted`), with explicit counters for `invalid_identity_discards`, `stale_async_discards`, `commit_append_failures`, `alt_cap_discards`, and `shadow_batches_skipped`.
 - Companion docs: `docs/V4_SEMANTIC_MICROSCOPE_SCHEMA.md`, `src/continuum_v4/docs/SEMANTIC_ORGAN_V4.md`
+
+## Lineage Isolation, Commissioned Geometry & Forking (`fork-state`)
+
+Each semantic organ SQLite DB is bound strictly to **one** `lineage_id` (verified on open, query, and feedback; mismatches are rejected rather than sharing corpus or association state across parent/child lineages). Both server and client strictly require a verified commissioned geometry key and non-empty exact `profile_fingerprint` — blank fingerprints are never treated as wildcards, and foreign same-dimension geometries are rejected before replay or encoding.
+
+To fork a live individual with isolated semantic organ state, give the child its own SQLite DB **and** its own loopback organ endpoint (never point a forked child at the parent's live DB or port):
+
+```bash
+# 1. Fork the native Vivarium individual checkpoint/lineage
+./vivarium --root $ROOT fork --parent-id $ID --child-id ${ID}_fork --role fork
+
+# 2. Fork the semantic organ SQLite DB via consistent online backup (new lineage_id)
+python3 experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/tools/semantic_organ/cli.py fork-state \
+  --src-db /path/to/organ/parent.sqlite --src-lineage v4_main \
+  --dst-db /path/to/organ/child.sqlite  --dst-lineage v4_fork
+
+# 3. Serve the child DB on a dedicated loopback port (e.g. 18742) with verified fixture/manifest
+python3 experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/tools/semantic_organ/cli.py serve \
+  --host 127.0.0.1 --port 18742 \
+  --db /path/to/organ/child.sqlite --lineage-id v4_fork \
+  --verify-fixture /path/to/v4_world_eg2.bin \
+  --verify-manifest experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/configs/v4_world_eg2_manifest.json \
+  --llm-url http://127.0.0.1:8080/v1 --model qwen3
+
+# 4. Forward port 18742 (if organ runs on m5) and point the child V4 run at 127.0.0.1:18742
+ssh -N -L 18742:127.0.0.1:18742 m5
+# Launch child with:
+#   --lineage-id v4_fork
+#   --semantic-organ-endpoint 127.0.0.1:18742
+#   --semantic-profile-fingerprint <commissioned_hex_fingerprint>
+```
 
 ## Trusted Local CLI Commands (Verified)
 

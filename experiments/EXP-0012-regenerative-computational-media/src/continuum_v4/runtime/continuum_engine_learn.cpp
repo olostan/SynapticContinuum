@@ -610,7 +610,13 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"waiting_frontiers\":" << m.waiting_frontiers
        << ",\"ready_breadth\":" << m.ready_breadth
        << ",\"useful_candidates\":" << m.useful_candidates
+       << ",\"backend_emitted_candidates\":" << m.backend_emitted_candidates
        << ",\"committed_occurrences\":" << m.committed_occurrences
+       << ",\"invalid_identity_discards\":" << m.invalid_identity_discards
+       << ",\"stale_async_discards\":" << m.stale_async_discards
+       << ",\"commit_append_failures\":" << m.commit_append_failures
+       << ",\"alt_cap_discards\":" << m.alt_cap_discards
+       << ",\"shadow_batches_skipped\":" << m.shadow_batches_skipped
        << ",\"rdv_centers\":" << m.rdv_centers
        << ",\"a1_entries\":" << m.a1_entries
        << ",\"a1_pre_shortlist_hits\":" << m.a1_pre_shortlist_hits

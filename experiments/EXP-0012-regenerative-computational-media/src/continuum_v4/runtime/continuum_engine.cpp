@@ -962,7 +962,8 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         metrics_.stale_hint_misses += fb.stats.stale_hint_misses;
         metrics_.nonfinite_rejects += fb.stats.nonfinite_rejects;
         metrics_.useful_candidates += fb.stats.useful_candidates;
-        metrics_.committed_occurrences += fb.stats.committed_occurrences;
+        // Keep backend-emitted primary+alt candidates distinct from actual host commits.
+        metrics_.backend_emitted_candidates += fb.stats.committed_occurrences;
         metrics_.last_batch_ms = fb.stats.total_ms;
         metrics_.last_compute_ms = fb.stats.stage_compute_ms;
         metrics_.last_gather_ms = fb.stats.stage_gather_ms;
@@ -980,7 +981,17 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         }
     }
 
+    // Shadow batches never publish to host slabs or count as committed occurrences.
+    if (fb.desc.shadow_only != 0u) {
+        std::lock_guard<std::mutex> lk(stats_mu_);
+        metrics_.shadow_batches_skipped += 1ULL;
+        return;
+    }
+
     uint32_t batch_imag = 0, batch_park = 0;
+    uint64_t batch_committed_primary = 0, batch_committed_alt = 0;
+    uint64_t batch_invalid_id = 0, batch_stale_async = 0;
+    uint64_t batch_append_fail = 0, batch_alt_cap = 0;
     const size_t n_batch_items = fb.items.size();
     const size_t ms_pick_idx = (n_batch_items > 0)
         ? ((microscope_cursor_ + static_cast<size_t>(cfg_.seed & 0xFFFFu)) % n_batch_items)
@@ -991,7 +1002,10 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         // Use the batch input's submitted TrajId/head ActId as authoritative provenance —
         // never resolve solely by vector index (ingress/S4 may erase, advance, wait, or resume concurrently).
         const FrontierDesc& sub_fd = fb.items[bi].frontier;
-        if (!sub_fd.traj_id.valid() || !sub_fd.head_act_id.valid()) continue;
+        if (!sub_fd.traj_id.valid() || !sub_fd.head_act_id.valid()) {
+            ++batch_invalid_id;
+            continue;
+        }
 
         auto is_compatible_state = [](const FrontierDesc& cur, const FrontierDesc& sub) -> bool {
             return cur.traj_id == sub.traj_id &&
@@ -1021,6 +1035,7 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         }
         if (!compatible) {
             // Obsolete async completion (head advanced, erased, parked, waiting, or resumed): discard safely.
+            ++batch_stale_async;
             continue;
         }
         {
@@ -1068,7 +1083,11 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         om.mod_rev = fb.desc.mod.rev;
 
         PhysHint new_hint{};
-        if (!slab_store_->append_occurrence(fb.out_slab_id, om, bo.primary_z_fp32, new_hint, err)) continue;
+        if (!slab_store_->append_occurrence(fb.out_slab_id, om, bo.primary_z_fp32, new_hint, err)) {
+            ++batch_append_fail;
+            continue;
+        }
+        ++batch_committed_primary;
 
         TrajStep ts;
         ts.act_id = om.act_id; ts.hint = new_hint; ts.group_id = fd.group_id;
@@ -1244,9 +1263,14 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                         committed_alt_act_id = aom.act_id;
                         committed_alt_traj_id = child.traj_id;
                         alt_was_committed = true;
+                        ++batch_committed_alt;
                         std::lock_guard<std::mutex> slk(stats_mu_);
                         metrics_.alt_emitted += 1ULL;
+                    } else {
+                        ++batch_append_fail;
                     }
+                } else {
+                    ++batch_alt_cap;
                 }
             }
         }
@@ -1410,6 +1434,11 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.imagined_emitted += batch_imag;
+        metrics_.committed_occurrences += (batch_committed_primary + batch_committed_alt);
+        metrics_.invalid_identity_discards += batch_invalid_id;
+        metrics_.stale_async_discards += batch_stale_async;
+        metrics_.commit_append_failures += batch_append_fail;
+        metrics_.alt_cap_discards += batch_alt_cap;
     }
 
     // AUD-V4-030: Update windowed EMAs for CognitiveDrives

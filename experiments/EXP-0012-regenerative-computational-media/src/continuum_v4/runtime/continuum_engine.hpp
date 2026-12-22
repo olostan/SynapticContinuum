@@ -216,8 +216,14 @@ struct EngineMetrics {
     uint32_t parked_frontiers         = 0;
     uint32_t waiting_frontiers        = 0;
     uint32_t ready_breadth            = 0;
-    uint64_t useful_candidates        = 0;
-    uint64_t committed_occurrences    = 0;
+    uint64_t useful_candidates           = 0;
+    uint64_t backend_emitted_candidates  = 0;
+    uint64_t committed_occurrences       = 0;
+    uint64_t invalid_identity_discards   = 0;
+    uint64_t stale_async_discards        = 0;
+    uint64_t commit_append_failures      = 0;
+    uint64_t alt_cap_discards            = 0;
+    uint64_t shadow_batches_skipped      = 0;
     uint32_t rdv_centers              = 0;
     uint64_t a1_entries               = 0;
     uint64_t a1_pre_shortlist_hits    = 0;
@@ -311,6 +317,7 @@ public:
     bool initialized() const { return initialized_; }
 
 private:
+    friend struct ContinuumEngineTestPeer;
     struct InFlightBatch {
         AsyncBatchHandle                 handle;
         PreparedWorkQueueDescriptor      desc;
