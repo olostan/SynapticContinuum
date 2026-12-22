@@ -179,7 +179,7 @@ def main() -> int:
     ps.add_argument("--llm-url", default="http://127.0.0.1:8080/v1")
     ps.add_argument("--llm-model", default="qwen4")
     ps.add_argument("--llm-timeout-sec", type=float, default=25.0)
-    ps.add_argument("--llm-max-tokens", type=int, default=256)
+    ps.add_argument("--llm-max-tokens", type=int, default=512)
     ps.add_argument("--snapshot-dir", type=Path, default=DEFAULT_SNAPSHOT_DIR)
     ps.add_argument("--verify-fixture", type=Path, default=None)
     ps.add_argument("--verify-manifest", type=Path, default=None)

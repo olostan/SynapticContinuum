@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -77,7 +80,9 @@ type SSEBroadcaster struct {
 	subs          map[uint64]*sseSubscriber
 	replay        []sseMessage
 	lastMicroKey  string
+	lastMicroStat string
 	lastOrganKey  string
+	lastOrganStat string
 	lastHealthSeq uint64
 
 	totalConns    atomic.Uint64
@@ -249,7 +254,43 @@ func compactMicroscopeSummary(s MicroscopeSample) map[string]any {
 	return out
 }
 
+func (b *SSEBroadcaster) sidecarFilesFingerprint(filename string) string {
+	ids, err := discoverIndividualIDs(b.sampler.root)
+	if err != nil {
+		return ""
+	}
+	sort.Strings(ids)
+	var sb strings.Builder
+	for _, id := range ids {
+		p := filepath.Join(b.sampler.root, id, filename)
+		if info, serr := os.Stat(p); serr == nil && !info.IsDir() {
+			sb.WriteString(id)
+			sb.WriteByte(':')
+			sb.WriteString(strconv.FormatInt(info.Size(), 10))
+			sb.WriteByte(':')
+			sb.WriteString(strconv.FormatInt(info.ModTime().UnixNano(), 10))
+			sb.WriteByte(';')
+		}
+	}
+	return sb.String()
+}
+
 func (b *SSEBroadcaster) publishMicroscopeDelta(now string) {
+	// Skip full JSONL re-parse when no microscope file changed (mtime+size check).
+	fp := b.sidecarFilesFingerprint("microscope_samples.jsonl")
+	b.mu.RLock()
+	prevStat := b.lastMicroStat
+	b.mu.RUnlock()
+	if fp == prevStat {
+		return
+	}
+	b.mu.Lock()
+	b.lastMicroStat = fp
+	b.mu.Unlock()
+	if fp == "" {
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	samples, _ := b.sampler.QueryMicroscope(ctx, MicroscopeFilter{Limit: 10})
@@ -284,6 +325,21 @@ func (b *SSEBroadcaster) publishMicroscopeDelta(now string) {
 }
 
 func (b *SSEBroadcaster) publishOrganDelta(now string) {
+	// Skip full JSONL re-parse when no organ_events file changed (mtime+size check).
+	fp := b.sidecarFilesFingerprint("organ_events.jsonl")
+	b.mu.RLock()
+	prevStat := b.lastOrganStat
+	b.mu.RUnlock()
+	if fp == prevStat {
+		return
+	}
+	b.mu.Lock()
+	b.lastOrganStat = fp
+	b.mu.Unlock()
+	if fp == "" {
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	events, _, _ := b.sampler.QueryOrganEvents(ctx, OrganEventsFilter{Limit: 10, LocalOnly: true})

@@ -237,6 +237,7 @@ void print_usage(const char* argv0) {
               << "  --ckpt-in DIR\n"
               << "  --ckpt-out DIR\n"
               << "  --ckpt-interval-sec SEC    (default: 45)\n"
+              << "  --ckpt-burst-mb MB         (default: 64)\n"
               << "  --fork-from DIR\n"
               << "  --no-organs\n"
               << "  --no-e0\n"
@@ -297,6 +298,7 @@ int main(int argc, char** argv) {
         else if (arg == "--telemetry-interval") obs_interval_sec = std::stod(need("--telemetry-interval"));
         else if (arg == "--mode") { (void)need(arg.c_str()); }
         else if (arg == "--ckpt-interval-sec") cfg.ckpt_interval_ms = static_cast<uint64_t>(std::stod(need("--ckpt-interval-sec")) * 1000.0);
+        else if (arg == "--ckpt-burst-mb") cfg.ckpt_burst_bytes = static_cast<uint64_t>(std::stoull(need("--ckpt-burst-mb"))) * 1024ULL * 1024ULL;
         else if (arg == "--ckpt-in") cfg.ckpt_in_dir = need("--ckpt-in");
         else if (arg == "--ckpt-out") cfg.ckpt_out_dir = need("--ckpt-out");
         else if (arg == "--fork-from") cfg.fork_from_dir = need("--fork-from");

@@ -171,6 +171,9 @@ class LocalOpenAIChatClient:
 
 def _strip_code_fences(text: str) -> str:
     s = text.strip()
+    if "<think>" in s and "</think>" in s:
+        import re
+        s = re.sub(r"<think>.*?</think>", "", s, flags=re.DOTALL).strip()
     if s.startswith("```"):
         lines = s.splitlines()
         if lines and lines[0].startswith("```"):

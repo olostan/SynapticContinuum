@@ -532,7 +532,8 @@ def rerank_candidates_llm(
         "model": llm_model or "local",
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0.2,
-        "max_tokens": 300,
+        "max_tokens": 400,
+        "chat_template_kwargs": {"enable_thinking": False},
     }
     endpoint = llm_base_url.rstrip("/") + "/chat/completions"
     req = urllib.request.Request(
@@ -544,13 +545,30 @@ def rerank_candidates_llm(
     try:
         with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
-        content = payload["choices"][0]["message"]["content"].strip()
+        content = str(payload["choices"][0]["message"]["content"] or "").strip()
+        if "<think>" in content and "</think>" in content:
+            import re
+            content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
         if content.startswith("```"):
-            content = content.strip("`").lstrip("json").strip()
+            lines = content.splitlines()
+            if lines and lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+            content = "\n".join(lines).strip()
+        start = content.find("[")
+        end = content.rfind("]")
+        if start != -1 and end != -1 and end > start:
+            content = content[start : end + 1]
         cand_texts = json.loads(content)
         if not isinstance(cand_texts, list):
             raise ValueError("LLM did not return a JSON list")
-        cand_texts = [str(t).strip() for t in cand_texts if str(t).strip()][:mc]
+        parsed_list = []
+        for item in cand_texts:
+            s = str(item.get("description") or item.get("text") or "").strip() if isinstance(item, dict) else str(item).strip()
+            if s and s not in parsed_list:
+                parsed_list.append(s)
+        cand_texts = parsed_list[:mc]
     except (urllib.error.URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
         return {
             "method": "llm_candidate_rerank",

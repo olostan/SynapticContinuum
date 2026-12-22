@@ -5,6 +5,7 @@
 #include "continuum_engine.hpp"
 
 #include "../common/v4_math_hd.hpp"
+#include <iostream>
 
 #include <algorithm>
 #include <chrono>
@@ -194,6 +195,7 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
 
     CheckpointConfig ckcfg;
     ckcfg.dir = cfg_.ckpt_out_dir;
+    if (cfg_.ckpt_burst_bytes > 0) ckcfg.burst_cap_bytes = cfg_.ckpt_burst_bytes;
     ckpt_store_ = std::make_unique<CheckpointStore>(ckcfg);
 
     world_ = std::make_unique<DevWorld>();
@@ -366,7 +368,9 @@ void ContinuumEngine::ckpt_worker_loop() {
             ckpt_pending_force_ = false;
         }
         std::string err;
-        (void)save_checkpoint(wms, force, &err);
+        if (!save_checkpoint(wms, force, &err) && !err.empty()) {
+            std::cerr << "[checkpoint] auto-save skipped: " << err << "\n";
+        }
     }
 }
 

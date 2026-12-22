@@ -104,6 +104,7 @@ struct EngineConfig {
     std::string     ckpt_out_dir;
     std::string     fork_from_dir;
     uint64_t        ckpt_interval_ms    = 45000ULL;
+    uint64_t        ckpt_burst_bytes    = 64ULL * 1024ULL * 1024ULL;  // default 64 MiB (override via --ckpt-burst-mb)
 
     bool            enable_organs       = true;
     bool            allow_internal_organs_in_silence = true;
