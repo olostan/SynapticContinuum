@@ -150,10 +150,15 @@ struct MultiRouteInput {
     uint8_t                                    horizon_known     = 1;
     ModulationSnapshot                         mod;
     GeometryProfile                            geom;
+    const GeometryProfile*                     geom_ptr          = nullptr;  // fast path: avoids 32 KiB+ copy per frontier
     A2ContextKey                               a2_key;
     std::shared_ptr<const ModelPackage>        model_pkg;
     std::shared_ptr<const RendezvousSnapshot>  rdv_snap;
     std::shared_ptr<const EvidenceView>        evid_view;
+    const std::vector<ActivePrimedCandidate>*  pre_published_a1    = nullptr;  // hoisted once per batch
+    uint64_t                                   pre_published_a1_wm = 0;
+    bool                                       has_warm_entries    = true;
+    bool                                       has_cold_entries    = true;
 };
 
 class ContextBuilder {
