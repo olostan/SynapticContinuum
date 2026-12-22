@@ -375,11 +375,15 @@ bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::str
     fm_pred_->serialize_state(p.fm_state);
 
     bool ok = ckpt_store_->save(p, p.saved_wall_epoch_ms, force, err);
-    if (ok) {
+    {
         std::lock_guard<std::mutex> lk(stats_mu_);
-        metrics_.ckpt_count = ckpt_store_->ckpt_count();
-        metrics_.ckpt_bytes_written = ckpt_store_->bytes_written();
-        last_ckpt_ms_ = metrics_.lifetime_ms;
+        metrics_.ckpt_skipped_count = ckpt_store_->skipped_count();
+        metrics_.ckpt_last_skip_reason = ckpt_store_->last_skip_reason();
+        if (ok) {
+            metrics_.ckpt_count = ckpt_store_->ckpt_count();
+            metrics_.ckpt_bytes_written = ckpt_store_->bytes_written();
+            last_ckpt_ms_ = metrics_.lifetime_ms;
+        }
     }
     return ok;
 }
@@ -556,7 +560,19 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"d1_entries\":" << m.d1_entries
        << ",\"ckpt_count\":" << m.ckpt_count
        << ",\"ckpt_bytes_written\":" << m.ckpt_bytes_written
-       << ",\"law_shadow_evals\":" << m.law_shadow_evals
+       << ",\"ckpt_skipped_count\":" << m.ckpt_skipped_count
+       << ",\"ckpt_last_skip_reason\":";
+    if (m.ckpt_last_skip_reason.empty()) {
+        os << "null";
+    } else {
+        os << "\"";
+        for (char c : m.ckpt_last_skip_reason) {
+            if (c == '"' || c == '\\') os << '\\' << c;
+            else if (static_cast<unsigned char>(c) >= 0x20) os << c;
+        }
+        os << "\"";
+    }
+    os << ",\"law_shadow_evals\":" << m.law_shadow_evals
        << ",\"control_audit_seq\":" << m.control_audit_seq
        << ",\"slab_demotions\":" << m.slab_demotions
        << ",\"slab_reclaims\":" << m.slab_reclaims
@@ -594,7 +610,13 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"waiting_frontiers\":" << m.waiting_frontiers
        << ",\"ready_breadth\":" << m.ready_breadth
        << ",\"useful_candidates\":" << m.useful_candidates
+       << ",\"backend_emitted_candidates\":" << m.backend_emitted_candidates
        << ",\"committed_occurrences\":" << m.committed_occurrences
+       << ",\"invalid_identity_discards\":" << m.invalid_identity_discards
+       << ",\"stale_async_discards\":" << m.stale_async_discards
+       << ",\"commit_append_failures\":" << m.commit_append_failures
+       << ",\"alt_cap_discards\":" << m.alt_cap_discards
+       << ",\"shadow_batches_skipped\":" << m.shadow_batches_skipped
        << ",\"rdv_centers\":" << m.rdv_centers
        << ",\"a1_entries\":" << m.a1_entries
        << ",\"a1_pre_shortlist_hits\":" << m.a1_pre_shortlist_hits

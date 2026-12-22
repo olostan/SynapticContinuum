@@ -523,6 +523,22 @@ func (s *V4Sampler) scanIndividuals(now time.Time) (map[string]IndividualDetailR
 					Source:      rec.Source,
 				})
 			}
+			if reason, ok := rec.LatestNative["ckpt_last_skip_reason"].(string); ok && reason != "" {
+				samples = append(samples, MetricSample{
+					WallUTC:     tsUTC,
+					WallEpochMs: tsMs,
+					LifetimeMs:  rec.LifetimeMs,
+					Scope:       "individual",
+					Host:        rec.Host,
+					RunID:       id,
+					Metric:      "ckpt_last_skip_reason",
+					Value:       nil,
+					TextValue:   reason,
+					Unit:        "text",
+					Kind:        "gauge",
+					Source:      rec.Source,
+				})
+			}
 		}
 	}
 	return out, samples
@@ -800,6 +816,8 @@ func MetricsCatalog() []MetricCatalogEntry {
 		{Metric: "d1_entries", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Active D1 scoped contingency disposition entries."},
 		{Metric: "ckpt_count", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative consistent checkpoints committed."},
 		{Metric: "ckpt_bytes_written", Unit: "bytes", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative bytes written by checkpoints (write-cap tracking)."},
+		{Metric: "ckpt_skipped_count", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative automatic or manual checkpoints skipped/rejected (e.g. write-credit budget exhaustion or I/O failure)."},
+		{Metric: "ckpt_last_skip_reason", Unit: "text", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Human-readable reason for the most recent skipped/rejected checkpoint (exposed via latest_native and text_value; null when none)."},
 		{Metric: "law_shadow_evals", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Zero-influence shadow law evaluations completed."},
 		{Metric: "slab_demotions", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Hot-to-warm slab demotions completed."},
 		{Metric: "slab_reclaims", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Retired slabs reclaimed with bumped generation."},
@@ -823,8 +841,14 @@ func MetricsCatalog() []MetricCatalogEntry {
 		{Metric: "device_ms", Unit: "ms", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Device kernel execution time in milliseconds."},
 		{Metric: "idle_ms", Unit: "ms", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Time spent lawfully idle/quiet in the sampling window."},
 		{Metric: "ready_breadth", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Number of ready frontiers eligible in the batch window."},
-		{Metric: "useful_candidates", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Distinct useful continuation candidates evaluated."},
-		{Metric: "committed_occurrences", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Occurrences committed to published slabs."},
+		{Metric: "useful_candidates", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Distinct useful continuation candidates evaluated by backend."},
+		{Metric: "backend_emitted_candidates", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Non-shadow primary+alt candidates emitted by the backend prior to host guards and slab publication."},
+		{Metric: "committed_occurrences", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Native host-published primary+alt occurrences actually committed to SlabStore (equals imagined_emitted + alt_emitted)."},
+		{Metric: "invalid_identity_discards", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Backend batch items discarded before publication due to invalid TrajId or head ActId."},
+		{Metric: "stale_async_discards", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Obsolete async batch completions discarded because frontier head/status changed while in flight."},
+		{Metric: "commit_append_failures", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Primary or alt host SlabStore::append_occurrence publication failures."},
+		{Metric: "alt_cap_discards", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Emitted alt branch candidates dropped because active frontiers reached max_frontiers."},
+		{Metric: "shadow_batches_skipped", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Shadow-only batches withheld from host slab publication and commit accounting."},
 		{Metric: "cold_recalls", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Context recalls resolved from cold window summaries."},
 		{Metric: "dormant_revivals", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Dormant or cold-summarized trajectories revived by cues."},
 		{Metric: "organ_feedback_sent", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Bounded OrganFeedbackHint messages dispatched."},

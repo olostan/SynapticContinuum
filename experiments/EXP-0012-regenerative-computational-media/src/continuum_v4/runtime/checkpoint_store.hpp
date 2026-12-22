@@ -11,6 +11,7 @@
 #include "assoc_durable.hpp"
 
 #include <cstdint>
+#include <mutex>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -101,6 +102,14 @@ public:
     uint64_t bytes_written() const { return bytes_written_; }
     uint64_t last_generation() const { return last_gen_; }
     uint64_t budget_rejected() const { return budget_rejected_; }
+    uint64_t skipped_count() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return skipped_count_;
+    }
+    std::string last_skip_reason() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return last_skip_reason_;
+    }
     double   available_write_credits(uint64_t now_wall_ms) const;
 
     void set_dir(const std::string& dir) { cfg_.dir = dir; }
@@ -118,6 +127,9 @@ private:
     uint64_t         bytes_written_    = 0;
     uint64_t         last_gen_         = 0;
     uint64_t         budget_rejected_  = 0;
+    uint64_t         skipped_count_    = 0;
+    std::string      last_skip_reason_;
+    mutable std::mutex meta_mu_;
     mutable double   credits_bytes_    = 0.0;
     mutable uint64_t last_credit_ms_   = 0;
 };

@@ -21,6 +21,9 @@
 #include "../world_organs/evidence_matcher.hpp"
 #include "../world_organs/initiative_laws.hpp"
 #include "../world_organs/organ_hub.hpp"
+// --- Semantic organ (Worker B, #94) ---
+#include "../world_organs/organ_events_logger.hpp"
+#include "../world_organs/semantic_organ_protocol.hpp"
 #include "assoc_durable.hpp"
 #include "association_store.hpp"
 #include "checkpoint_store.hpp"
@@ -101,6 +104,7 @@ struct EngineConfig {
     std::string     ckpt_out_dir;
     std::string     fork_from_dir;
     uint64_t        ckpt_interval_ms    = 45000ULL;
+    uint64_t        ckpt_burst_bytes    = 64ULL * 1024ULL * 1024ULL;  // default 64 MiB (override via --ckpt-burst-mb)
 
     bool            enable_organs       = true;
     bool            allow_internal_organs_in_silence = true;
@@ -110,6 +114,18 @@ struct EngineConfig {
     bool            observer_enabled    = true;
     uint64_t        microscope_interval_ms = 0;
     std::string     microscope_path;
+    // [microscope v2 config — worker-a]
+    uint64_t        microscope_max_bytes = 32ULL * 1024ULL * 1024ULL;
+    std::string     microscope_run_id;
+
+    // --- Semantic organ (Worker B, #94) ---
+    std::string     semantic_organ_endpoint;
+    std::string     semantic_organ_mode        = "episodic";  // episodic|semantic|mixed
+    uint32_t        semantic_organ_timeout_sec = 30u;         // clamped 1..120
+    std::string     semantic_profile_fingerprint;
+    std::string     organ_events_path;
+    uint32_t        organ_events_max_mb        = 32u;
+    bool            organ_events_diagnostic_text = false;
 };
 
 struct EngineMetrics {
@@ -151,6 +167,8 @@ struct EngineMetrics {
     uint64_t d1_entries               = 0;
     uint64_t ckpt_count               = 0;
     uint64_t ckpt_bytes_written       = 0;
+    uint64_t ckpt_skipped_count       = 0;
+    std::string ckpt_last_skip_reason;
     uint64_t law_shadow_evals         = 0;
     uint64_t control_audit_seq        = 0;
     uint64_t slab_demotions           = 0;
@@ -168,6 +186,15 @@ struct EngineMetrics {
     uint64_t organ_late_recalls       = 0;
     uint64_t organ_publish_failures   = 0;
     uint64_t organ_feedback_sent      = 0;
+    // --- Semantic organ (Worker B, #94) ---
+    uint64_t semantic_queries_dispatched = 0;
+    uint64_t semantic_resumes         = 0;
+    uint64_t semantic_errors          = 0;
+    uint64_t semantic_busy            = 0;
+    uint64_t semantic_group_members_published = 0;
+    uint64_t semantic_ext_available   = 0;
+    uint64_t semantic_ext_state_rev   = 0;
+    double   semantic_ext_last_latency_ms = 0.0;
     uint64_t g_internal_triggers      = 0;
     uint64_t e0_attempts              = 0;
     uint64_t e0_withheld              = 0;
@@ -189,8 +216,14 @@ struct EngineMetrics {
     uint32_t parked_frontiers         = 0;
     uint32_t waiting_frontiers        = 0;
     uint32_t ready_breadth            = 0;
-    uint64_t useful_candidates        = 0;
-    uint64_t committed_occurrences    = 0;
+    uint64_t useful_candidates           = 0;
+    uint64_t backend_emitted_candidates  = 0;
+    uint64_t committed_occurrences       = 0;
+    uint64_t invalid_identity_discards   = 0;
+    uint64_t stale_async_discards        = 0;
+    uint64_t commit_append_failures      = 0;
+    uint64_t alt_cap_discards            = 0;
+    uint64_t shadow_batches_skipped      = 0;
     uint32_t rdv_centers              = 0;
     uint64_t a1_entries               = 0;
     uint64_t a1_pre_shortlist_hits    = 0;
@@ -240,7 +273,10 @@ public:
     // Typed live steering (validates bounds, updates LawRegistry/Mod/Lane, returns ACK).
     ControlAck apply_control_json(const std::string& json, uint64_t lifetime_ms, bool* out_stop = nullptr);
     void pause_lane(RuntimeLane lane, bool paused);
-    void set_observer_enabled(bool enabled) { cfg_.observer_enabled = enabled; }
+    void set_observer_enabled(bool enabled) {
+        cfg_.observer_enabled = enabled;
+        if (microscope_) microscope_->set_enabled(enabled);
+    }
     void set_enable_cold_recall(bool enabled);
     void enqueue_world_packet(const ObservationPacket& pkt);
     void set_law_override(PredLaw pred, SelLaw sel, ContextLaw ctx, bool enable_a1, IndexMode idx);
@@ -281,6 +317,7 @@ public:
     bool initialized() const { return initialized_; }
 
 private:
+    friend struct ContinuumEngineTestPeer;
     struct InFlightBatch {
         AsyncBatchHandle                 handle;
         PreparedWorkQueueDescriptor      desc;
@@ -367,6 +404,7 @@ private:
     std::unique_ptr<DevWorld>             world_;
     std::unique_ptr<EvidenceMatcher>      matcher_;
     std::unique_ptr<OrganHub>             organ_hub_;
+    std::unique_ptr<OrganEventsLogger>    organ_events_;
     std::unique_ptr<GcLaw>                gc_law_;
     std::unique_ptr<E0Law>                e0_law_;
     std::unique_ptr<FmSelfModPredictor>   fm_pred_;
@@ -439,8 +477,11 @@ private:
     double                         fm_err_sum_          = 0.0;
     uint64_t                       fm_err_cnt_          = 0;
     struct PendingOrganResp {
-        OrganResponse resp;
-        uint8_t       retry_count = 0;
+        OrganResponse       resp;
+        uint8_t             retry_count = 0;
+        bool                has_bundle  = false;
+        SemanticReplyBundle bundle;
+        uint32_t            cap_id      = 1u;
     };
     struct PendingGcEval {
         uint64_t    eval_id            = 0;
@@ -459,6 +500,7 @@ private:
         uint8_t     has_query_result   = 0;
         uint8_t     has_aug_pred       = 0;
         uint8_t     was_refused_or_to  = 0;
+        uint32_t    cap_id             = 1u;
         float       propensity         = 0.5f;
         float       features[V4_GC_FEAT_DIM]{};
         float       z_pre_head[V4_DIM]{};
@@ -519,6 +561,7 @@ private:
     uint64_t                       win_start_ms_        = 0;
     uint64_t                       win_items_           = 0;
     float                          last_matched_err_    = -1.0f;
+    size_t                         microscope_cursor_   = 0;
 
     EngineMetrics                  metrics_;
 };
