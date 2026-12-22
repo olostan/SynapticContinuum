@@ -689,7 +689,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
                 }
             }
             // Pull valid successor from trajectory history for real P1 candidate (z_i -> y_i)!
-            if (p.traj_id.valid()) {
+            if (p1_n < V4_P1_MAX_CANDS && p.traj_id.valid()) {
                 auto psteps = traj_hist.walk_own(p.traj_id, 4u);
                 for (size_t k = 1; k < psteps.size(); ++k) {
                     if (psteps[k].act_id == p.act_id &&
