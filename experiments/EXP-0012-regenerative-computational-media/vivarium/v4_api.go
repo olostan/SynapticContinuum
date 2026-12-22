@@ -32,6 +32,9 @@ type V4APIConfig struct {
 	MaxRingBytes   int64
 	MaxDiskBytes   int64
 	Peers          []PeerConfig
+	Observatory    bool
+	SSEMaxConns    int
+	SSE            *SSEBroadcaster
 }
 
 type apiErrorBody struct {
@@ -147,6 +150,43 @@ func parseMetricSet(raw string) map[string]bool {
 	return set
 }
 
+func (s *V4Sampler) individualDetailScoped(ctx context.Context, id, hostFilter string, localOnly bool) (any, bool) {
+	if det, ok := s.IndividualDetail(id); ok {
+		if hostFilter == "" || det.Host == hostFilter {
+			return det, true
+		}
+	}
+	if localOnly || len(s.peers) == 0 {
+		return nil, false
+	}
+	for _, p := range s.peers {
+		if hostFilter != "" && p.Name != hostFilter {
+			continue
+		}
+		pCtx, cancel := context.WithTimeout(ctx, 1200*time.Millisecond)
+		u := strings.TrimRight(p.URL, "/") + "/api/v1/individuals/" + url.PathEscape(id) + "?_local=1"
+		if hostFilter != "" {
+			u += "&host=" + url.QueryEscape(hostFilter)
+		}
+		var remote map[string]any
+		err := s.fetchPeerJSON(pCtx, u, &remote)
+		cancel()
+		if err != nil || remote == nil {
+			continue
+		}
+		if _, hasErr := remote["error"]; hasErr {
+			continue
+		}
+		if hostFilter != "" {
+			if rh, _ := remote["host"].(string); rh != "" && rh != hostFilter {
+				continue
+			}
+		}
+		return remote, true
+	}
+	return nil, false
+}
+
 func NewV4APIHandler(sampler *V4Sampler, store *TelemetryStore, cfg V4APIConfig) http.Handler {
 	staleAfter := cfg.StaleAfter
 	if staleAfter <= 0 {
@@ -180,7 +220,11 @@ func NewV4APIHandler(sampler *V4Sampler, store *TelemetryStore, cfg V4APIConfig)
 
 		switch {
 		case path == "/api/v1/health":
-			writeAPIJSON(w, http.StatusOK, sampler.HealthSnapshot(cfg.Bind))
+			h := sampler.HealthSnapshot(cfg.Bind)
+			if cfg.SSE != nil {
+				h["sse"] = cfg.SSE.Stats()
+			}
+			writeAPIJSON(w, http.StatusOK, h)
 
 		case path == "/api/v1/hosts":
 			hosts := sampler.HostsSnapshot()
@@ -220,7 +264,7 @@ func NewV4APIHandler(sampler *V4Sampler, store *TelemetryStore, cfg V4APIConfig)
 				writeAPIError(w, http.StatusBadRequest, "invalid_individual_id", err.Error(), map[string]string{"id": id})
 				return
 			}
-			det, ok := sampler.IndividualDetail(id)
+			det, ok := sampler.individualDetailScoped(r.Context(), id, strings.TrimSpace(q.Get("host")), q.Get("_local") == "1")
 			if !ok {
 				writeAPIError(w, http.StatusNotFound, "individual_not_found", fmt.Sprintf("individual %q not found", id), map[string]string{"id": id})
 				return
@@ -270,6 +314,16 @@ func NewV4APIHandler(sampler *V4Sampler, store *TelemetryStore, cfg V4APIConfig)
 
 		case path == "/api/v1/microscope":
 			sampler.HandleMicroscope(w, r)
+
+		case path == "/api/v1/organ/events":
+			sampler.HandleOrganEvents(w, r)
+
+		case path == "/api/v1/events":
+			if cfg.SSE == nil {
+				writeAPIError(w, http.StatusNotFound, "sse_disabled", "SSE stream is not enabled on this API instance", nil)
+				return
+			}
+			cfg.SSE.ServeHTTP(w, r)
 
 		default:
 			writeAPIError(w, http.StatusNotFound, "not_found", "route not found", map[string]string{"path": path})
@@ -352,6 +406,8 @@ func runServeAPI(globalRoot string, args []string) error {
 		maxRingMB   int64
 		maxDiskMB   int64
 		peersRaw    string
+		observatory bool
+		sseMaxConns int
 	)
 	fs.StringVar(&bind, "bind", "127.0.0.1:8420", "Listen address (e.g. 127.0.0.1:8420 or 0.0.0.0:8420)")
 	fs.StringVar(&hostID, "host-id", "", "Logical host ID (defaults to hostname)")
@@ -361,6 +417,8 @@ func runServeAPI(globalRoot string, args []string) error {
 	fs.Int64Var(&maxRingMB, "max-ring-mb", 64, "Max in-memory telemetry ring buffer size in MiB")
 	fs.Int64Var(&maxDiskMB, "max-disk-mb", 128, "Max rotating gzip history archive size in MiB")
 	fs.StringVar(&peersRaw, "peers", "", "Optional comma-separated peers: name=http://ip:8420,...")
+	fs.BoolVar(&observatory, "observatory", false, "Serve embedded read-only React live observatory UI and SSE stream")
+	fs.IntVar(&sseMaxConns, "sse-max-conns", defaultSSEMaxConns, "Max concurrent SSE subscriber connections")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -413,6 +471,15 @@ func runServeAPI(globalRoot string, args []string) error {
 	sampler.Start(ctx)
 	defer sampler.Stop()
 
+	var sse *SSEBroadcaster
+	if observatory {
+		sse = NewSSEBroadcaster(sampler, store, bind, SSEConfig{
+			MaxConns: sseMaxConns,
+		})
+		sse.Start(ctx)
+		defer sse.Stop()
+	}
+
 	cfg := V4APIConfig{
 		Bind:           bind,
 		HostID:         hostID,
@@ -422,11 +489,23 @@ func runServeAPI(globalRoot string, args []string) error {
 		MaxRingBytes:   maxRingMB * 1024 * 1024,
 		MaxDiskBytes:   maxDiskMB * 1024 * 1024,
 		Peers:          peers,
+		Observatory:    observatory,
+		SSEMaxConns:    sseMaxConns,
+		SSE:            sse,
+	}
+
+	handler := NewV4APIHandler(sampler, store, cfg)
+	if observatory {
+		obsHandler, oerr := NewObservatoryHandler(handler)
+		if oerr != nil {
+			return fmt.Errorf("init observatory handler: %w", oerr)
+		}
+		handler = obsHandler
 	}
 
 	srv := &http.Server{
 		Addr:              bind,
-		Handler:           NewV4APIHandler(sampler, store, cfg),
+		Handler:           handler,
 		ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout:       5 * time.Second,
 		WriteTimeout:      10 * time.Second,
@@ -440,7 +519,11 @@ func runServeAPI(globalRoot string, args []string) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		fmt.Fprintf(os.Stderr, "vivarium serve-api listening on http://%s (host=%s, root=%s, read-only)\n", bind, hostID, root)
+		mode := "api-only"
+		if observatory {
+			mode = "api+observatory+sse"
+		}
+		fmt.Fprintf(os.Stderr, "vivarium serve-api listening on http://%s (host=%s, root=%s, mode=%s, read-only)\n", bind, hostID, root, mode)
 		errCh <- srv.ListenAndServe()
 	}()
 
