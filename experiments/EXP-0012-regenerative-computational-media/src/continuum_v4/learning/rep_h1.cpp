@@ -255,24 +255,24 @@ bool RepH1::project(const float f1_base[V4_F1_BASE_DIM],
         return false;
     }
     const uint32_t hd = (state_.h_dim <= V4_H_MAX_DIM) ? state_.h_dim : V4_H_MAX_DIM;
+    // Standardize & finite-check f1_base ONCE instead of hd times (enables vectorizable float dot products).
+    float scaled[V4_F1_BASE_DIM];
+    for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
+        const float v = f1_base[j];
+        if (!v4_isfinite(v)) {
+            return false;
+        }
+        scaled[j] = (v - state_.mu[j]) * state_.inv_std[j];
+    }
     uint64_t mask = 0ULL;
     for (uint32_t k = 0; k < hd; ++k) {
         const float* row = state_.K + static_cast<size_t>(k) * V4_F1_BASE_DIM;
-        double acc = 0.0;
+        float acc = 0.0f;
         for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
-            const float v = f1_base[j];
-            if (!v4_isfinite(v)) {
-                std::memset(out_h, 0, sizeof(float) * V4_H_MAX_DIM);
-                out_mask = 0ULL;
-                return false;
-            }
-            acc += static_cast<double>(row[j]) *
-                   (static_cast<double>(v) - static_cast<double>(state_.mu[j])) *
-                   static_cast<double>(state_.inv_std[j]);
+            acc += row[j] * scaled[j];
         }
-        const float val = static_cast<float>(acc);
-        if (v4_isfinite(val)) {
-            out_h[k] = val;
+        if (v4_isfinite(acc)) {
+            out_h[k] = acc;
             mask |= (1ULL << k);
         }
     }
