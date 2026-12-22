@@ -348,6 +348,155 @@ class TestStateAndServer(unittest.TestCase):
                 srv.server_close()
                 store.close()
 
+    def test_lineage_geometry_history_concurrency_and_bounds(self):
+        """Regression tests for PI findings #3, #4, #7."""
+        from semantic_organ.model import CandidateStatement, ModelGenResult
+
+        class _CapturingLLM:
+            def __init__(self):
+                self.model = "capture-test"
+                self.calls = []
+                self._lock = threading.Lock()
+
+            def probe_available(self):
+                return True, "ok"
+
+            def generate_candidates(self, hits, context_summary, prior_notes=None):
+                time.sleep(0.08)  # widen race window for simultaneous same-key test
+                with self._lock:
+                    self.calls.append((hits, context_summary, list(prior_notes or [])))
+                    idx = len(self.calls)
+                return ModelGenResult(
+                    decision="OK",
+                    candidates=[CandidateStatement(f"Derived note {idx} grounded.", [hits[0].row.source_id], 0.7, True)],
+                    latency_ms=5.0,
+                    model_used=self.model,
+                )
+
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "strict.sqlite"
+            prof = default_eg2_profile()
+            fp = prof.fingerprint()
+            store = OrganStateStore(db, "lin_strict", max_associations=32, max_feedback=64)
+
+            # P0 #3: Opening same DB with a DIFFERENT lineage MUST fail loudly!
+            with self.assertRaises(ValueError):
+                OrganStateStore(db, "lin_other")
+
+            enc = _TestOnlyDeterministicEncoder(prof)
+            va = enc.encode_256(["A glass vase rests on a narrow shelf."])[0]
+            vb = enc.encode_256(["A thick soft cushion sits on the floor."])[0]
+            vc = enc.encode_256(["A red ball rolls past a wooden barrier."])[0]
+            store.upsert_corpus("ref:vase", 1, "Glass vase on shelf.", va, fp)
+            store.upsert_corpus("ref:cushion", 1, "Soft cushion on floor.", vb, fp)
+            store.upsert_corpus("ref:ball", 1, "Red ball rolls.", vc, fp)
+
+            llm = _CapturingLLM()
+            diag_path = Path(td) / "diag.jsonl"
+            eng = SemanticOrganEngine(
+                store, llm, enc, profile=prof, min_top_cos=-1.0,
+                diagnostic_log_path=diag_path, diagnostic_log_max_bytes=65536,
+            )
+
+            def _dec_r(frame: bytes):
+                return decode_response(frame[FRAME_HEADER_SIZE:])
+
+            # P0 #3: Foreign lineage, blank fp, and foreign same-dim geom_key rejected BEFORE replay/encoding
+            q_wrong_lin = QueryPacket(
+                "lin_intruder", LogicalId(1, 1), LogicalId(1, 1), LogicalId(1, 1), 1, 0, 5000, 1, 1, 2,
+                eng.geom_key, fp, 0.5, 0.5, va.tolist(),
+            )
+            r = _dec_r(eng.handle_query(encode_query(q_wrong_lin)[FRAME_HEADER_SIZE:]))
+            self.assertEqual(r.status, STATUS_INCOMPATIBLE)
+
+            q_blank_fp = QueryPacket(
+                "lin_strict", LogicalId(1, 2), LogicalId(1, 1), LogicalId(1, 1), 1, 0, 5000, 1, 1, 2,
+                eng.geom_key, "", 0.5, 0.5, va.tolist(),
+            )
+            r = _dec_r(eng.handle_query(encode_query(q_blank_fp)[FRAME_HEADER_SIZE:]))
+            self.assertEqual(r.status, STATUS_INCOMPATIBLE)
+
+            q_foreign_geom = QueryPacket(
+                "lin_strict", LogicalId(1, 3), LogicalId(1, 1), LogicalId(1, 1), 1, 0, 5000, 1, 1, 2,
+                GeometryKey(99, 1, 256, 12345), fp, 0.5, 0.5, va.tolist(),
+            )
+            r = _dec_r(eng.handle_query(encode_query(q_foreign_geom)[FRAME_HEADER_SIZE:]))
+            self.assertEqual(r.status, STATUS_INCOMPATIBLE)
+            self.assertEqual(r.geom_key, eng.geom_key)  # never echoes foreign key
+
+            # Documented native continuum_engine.cpp EG2 key (1,1,256,0) IS accepted
+            native_gk = GeometryKey(1, 1, 256, 0)
+            self.assertIn(native_gk, eng.allowed_geom_keys)
+
+            # Wrong-lineage feedback rejected
+            fb_wrong = FeedbackPacket("lin_intruder", 1, LogicalId(1, 1), LogicalId(1, 1), 0, 1, 3, 0.8, 1.0, 0, va.tolist())
+            fack = decode_ack(eng.handle_feedback(encode_feedback(fb_wrong)[FRAME_HEADER_SIZE:])[FRAME_HEADER_SIZE:])
+            self.assertEqual(fack.accepted, 0)
+            self.assertEqual(fack.reason, "lineage_mismatch")
+            self.assertEqual(len(llm.calls), 0)
+
+            # P0 #4: Same query_vec + two different ordered histories -> distinguishable context_summary & prior_notes
+            q_h1 = QueryPacket(
+                "lin_strict", LogicalId(1, 10), LogicalId(1, 1), LogicalId(1, 2), 1, 100, 5000, 5, 1, 2,
+                native_gk, fp, 0.5, 0.5, va.tolist(),
+                context_members=[ContextMember(LogicalId(1, 2), 0, 0, 1, -200, vb.tolist())],
+            )
+            r_h1 = _dec_r(eng.handle_query(encode_query(q_h1)[FRAME_HEADER_SIZE:]))
+            self.assertEqual(r_h1.status, STATUS_OK)
+
+            q_h2 = QueryPacket(
+                "lin_strict", LogicalId(1, 11), LogicalId(1, 1), LogicalId(1, 3), 1, 200, 5000, 6, 1, 2,
+                native_gk, fp, 0.5, 0.5, va.tolist(),
+                context_members=[ContextMember(LogicalId(1, 3), 0, 0, 1, -100, vc.tolist())],
+            )
+            r_h2 = _dec_r(eng.handle_query(encode_query(q_h2)[FRAME_HEADER_SIZE:]))
+            self.assertEqual(r_h2.status, STATUS_OK)
+            self.assertEqual(len(llm.calls), 2)
+            ctx1_ids = [m["source_id"] for cm in llm.calls[0][1] for m in cm["approx_matches"]]
+            ctx2_ids = [m["source_id"] for cm in llm.calls[1][1] for m in cm["approx_matches"]]
+            self.assertIn("ref:cushion", ctx1_ids)
+            self.assertIn("ref:ball", ctx2_ids)
+            self.assertNotEqual(ctx1_ids, ctx2_ids)
+            self.assertGreaterEqual(len(llm.calls[1][2]), 1)  # same-lineage prior_notes passed on 2nd query!
+
+            # P1 #7: Simultaneous same-key retries invoke LLM EXACTLY ONCE & return identical frame
+            q_race = QueryPacket(
+                "lin_strict", LogicalId(1, 20), LogicalId(1, 1), LogicalId(1, 2), 1, 300, 5000, 7, 1, 2,
+                native_gk, fp, 0.5, 0.5, va.tolist(),
+                context_members=[ContextMember(LogicalId(1, 2), 0, 0, 1, -50, vb.tolist())],
+            )
+            payload_race = encode_query(q_race)[FRAME_HEADER_SIZE:]
+            results = []
+            threads = [threading.Thread(target=lambda: results.append(eng.handle_query(payload_race))) for _ in range(3)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            self.assertEqual(len(llm.calls), 3)  # only +1 LLM call across 3 concurrent identical retries!
+            self.assertEqual(results[0], results[1])
+            self.assertEqual(results[1], results[2])
+
+            # P1 #7: Conflicting same-key payload rejected without overwriting first transaction
+            q_conflict = QueryPacket(
+                "lin_strict", LogicalId(1, 20), LogicalId(1, 1), LogicalId(1, 2), 1, 300, 5000, 7, 1, 2,
+                native_gk, fp, 0.5, 0.5, vb.tolist(),  # different query_vec!
+            )
+            rc = _dec_r(eng.handle_query(encode_query(q_conflict)[FRAME_HEADER_SIZE:]))
+            self.assertEqual(rc.status, STATUS_INCOMPATIBLE)
+            # Replay original still returns original OK frame
+            ro = _dec_r(eng.handle_query(payload_race))
+            self.assertEqual(ro.status, STATUS_OK)
+
+            # P1 #7: Early feedback rejection pruning respects max_feedback cap (64)
+            for i in range(80):
+                store.record_feedback(
+                    feedback_id=f"low:{i}", lineage="lin_strict",
+                    ref_intent_id="1:1", ref_act_id="1:1", context_sig_hash="0",
+                    kind=0, confidence=0.1, desired_granularity=1.0,
+                )
+            self.assertLessEqual(store.stats()["feedback_rows"], 64)
+            store.close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

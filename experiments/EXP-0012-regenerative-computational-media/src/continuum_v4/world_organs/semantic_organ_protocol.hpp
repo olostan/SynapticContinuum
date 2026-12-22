@@ -466,6 +466,60 @@ inline bool v4so_encode_query(const SemanticQueryPacket& q, std::vector<uint8_t>
     return v4so_encode_frame(V4SO_KIND_QUERY, w.bytes(), out, err);
 }
 
+inline bool v4so_encode_response(const SemanticReplyBundle& resp, std::vector<uint8_t>& out, std::string* err = nullptr) {
+    if (!is_valid_semantic_status(static_cast<uint32_t>(resp.status))) {
+        if (err) *err = "invalid semantic status";
+        return false;
+    }
+    if (resp.members.size() > V4SO_MAX_REPLY_MEM) {
+        if (err) *err = "too many reply members (>4)";
+        return false;
+    }
+    size_t primary_count = 0;
+    for (const auto& m : resp.members) {
+        if (m.is_primary != 0u) ++primary_count;
+    }
+    if (resp.status == SemanticStatus::OK) {
+        if (resp.members.empty() || primary_count != 1u) {
+            if (err) *err = "OK response must have 1..4 members with exactly 1 primary";
+            return false;
+        }
+    } else if (!resp.members.empty()) {
+        if (err) *err = "non-OK response must have 0 members";
+        return false;
+    }
+    V4soWriter w;
+    if (!w.str_u16(resp.lineage_id)) { if (err) *err = "lineage_id too long"; return false; }
+    w.lid(resp.intent_id.id);
+    w.u64(resp.wait_generation);
+    w.u32(static_cast<uint32_t>(resp.status));
+    w.u64(resp.service_state_revision);
+    w.u64(resp.response_seq);
+    w.u64(resp.source_id_hash);
+    w.u64(resp.max_public_release_seq);
+    w.geom(resp.geom_key);
+    if (!w.str_u16(resp.profile_fingerprint)) { if (err) *err = "profile_fingerprint too long"; return false; }
+    w.u8(static_cast<uint8_t>(resp.members.size()));
+    for (const auto& m : resp.members) {
+        if (m.external_refs.size() > V4SO_MAX_SRC_REFS) { if (err) *err = "too many external refs (>4)"; return false; }
+        if (!v4so_check_nonzero_norm(m.vec)) { if (err) *err = "zero or non-finite member vector"; return false; }
+        if (!v4_isfinite(m.reported_confidence)) { if (err) *err = "non-finite confidence"; return false; }
+        w.u8(m.semantic_role);
+        w.u8(m.is_primary ? 1u : 0u);
+        w.u8(m.shared_dependency ? 1u : 0u);
+        if (!w.f32(v4_clamp(m.reported_confidence, 0.0f, 1.0f)) || !w.vec256(m.vec)) {
+            if (err) *err = "non-finite float in member";
+            return false;
+        }
+        if (!w.str_u16(m.record_id)) { if (err) *err = "record_id too long"; return false; }
+        w.u8(static_cast<uint8_t>(m.external_refs.size()));
+        for (const auto& ref : m.external_refs) {
+            if (!w.str_u16(ref)) { if (err) *err = "external_ref too long"; return false; }
+        }
+    }
+    return v4so_encode_frame(V4SO_KIND_RESPONSE, w.bytes(), out, err);
+}
+
 inline bool v4so_decode_response(const uint8_t* payload, size_t len, SemanticReplyBundle& out, std::string* err = nullptr) {
     V4soReader r(payload, len);
     uint32_t raw_status = 0;

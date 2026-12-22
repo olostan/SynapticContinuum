@@ -120,6 +120,17 @@ struct ExpressionDelivery {
     bool     got_reply    = false;
 };
 
+struct ExtFeedbackAckEvent {
+    uint64_t    feedback_id     = 0;
+    IntentId    ref_intent_id;
+    ActId       ref_act_id;
+    uint64_t    wait_generation = 0;
+    uint8_t     accepted        = 0;
+    uint8_t     dropped         = 0;
+    uint64_t    state_revision  = 0;
+    std::string reason;
+};
+
 struct OrganHubStats {
     size_t   open_waits           = 0;
     uint64_t dispatched           = 0;
@@ -147,6 +158,8 @@ struct OrganHubStats {
     uint64_t ext_busy             = 0;
     uint64_t ext_feedback_sent    = 0;
     uint64_t ext_feedback_drops   = 0;
+    uint64_t ext_feedback_applied = 0;
+    uint64_t ext_feedback_refused = 0;
     uint64_t ext_state_revision   = 0;
     uint8_t  ext_available        = 0;
     double   ext_last_latency_ms  = 0.0;
@@ -188,7 +201,8 @@ public:
                                      bool hint_influenced = false,
                                      std::string* err = nullptr);
     size_t drain_external_bundles(size_t max_n, std::vector<SemanticReplyBundle>& out);
-    bool try_send_external_feedback(const OrganFeedbackHint& hint);
+    bool try_send_external_feedback(const OrganFeedbackHint& hint, uint64_t wait_generation = 0);
+    size_t drain_external_feedback_acks(size_t max_n, std::vector<ExtFeedbackAckEvent>& out);
     void set_simulated_latency_ms(uint32_t ms) { sim_latency_ms_.store(ms, std::memory_order_relaxed); }
     void set_fault_mode(OrganFaultMode mode) { fault_mode_.store(static_cast<uint8_t>(mode), std::memory_order_relaxed); }
     uint64_t organ_state_version() const { return state_version_.load(std::memory_order_relaxed); }
@@ -338,9 +352,15 @@ private:
     std::string                                  ext_profile_fp_;
     GeometryKey                                  ext_geom_key_;
     uint64_t                                     ext_last_state_rev_ = 0;
+    struct ExtQueuedFeedback {
+        SemanticFeedbackPacket pkt;
+        uint64_t               wait_generation = 0;
+    };
+
     std::deque<ExtQueuedRequest>                 ext_request_outbox_;
     std::deque<SemanticReplyBundle>              ext_result_inbox_;
-    std::deque<SemanticFeedbackPacket>           ext_feedback_outbox_;
+    std::deque<ExtQueuedFeedback>                ext_feedback_outbox_;
+    std::deque<ExtFeedbackAckEvent>              ext_feedback_ack_inbox_;
 };
 
 }  // namespace v4

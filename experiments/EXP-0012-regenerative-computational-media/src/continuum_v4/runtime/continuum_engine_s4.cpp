@@ -32,7 +32,10 @@ constexpr size_t   kMaxPendingOrganResps  = 32u;
 constexpr size_t   kMaxPendingGcEvals     = 64u;
 constexpr size_t   kMaxPendingActionEvals = 64u;
 constexpr uint32_t kPendingS4SerMagic     = 0x56345045u;  // "V4PE"
-constexpr uint32_t kPendingS4SerVer       = 2u;
+constexpr uint32_t kPendingS4SerVer       = 3u;
+// Canonical SHA-256 of default_eg2_profile().canonical_payload() (snapshot 7505ef2f...)
+constexpr const char* kCommissionedEg2ProfileFp =
+    "79708badeb53239476c1ffab0a2a5fd1b45418b53eab8f69ea85d9c083968ee7";
 
 struct PendingOrganRespPod {
     OrganResponse resp;
@@ -183,10 +186,16 @@ void ContinuumEngine::init_s4() {
         std::strncpy(scap.name, "semantic_external", sizeof(scap.name) - 1);
         organ_hub_->register_capability(scap);
 
+        std::string bound_fp = cfg_.semantic_profile_fingerprint;
+        if (bound_fp.empty() && geom_.is_matryoshka && geom_.key.space_id == 1u &&
+            geom_.key.version == 1u && geom_.key.dim == V4_DIM &&
+            geom_.model_id == "mlx-community/embeddinggemma-2-8bit") {
+            bound_fp = kCommissionedEg2ProfileFp;
+        }
         std::string cerr;
-        if (organ_hub_->configure_external_semantic_organ(
+        if (!bound_fp.empty() && organ_hub_->configure_external_semantic_organ(
                 cfg_.semantic_organ_endpoint, kSemanticCapId, sem_timeout_ms,
-                cfg_.lineage_id, cfg_.semantic_profile_fingerprint, geom_.key, &cerr)) {
+                cfg_.lineage_id, bound_fp, geom_.key, &cerr)) {
             SemanticHelloResponse hello;
             std::string herr;
             const bool hok = organ_hub_->probe_external_hello(hello, &herr);
@@ -363,7 +372,7 @@ void ContinuumEngine::resolve_pending_s4_outcomes(uint64_t lifetime_ms,
                 if (benefit > 0.03f && pe.query_result_act_id.valid()) {
                     DeferredFeedback df{};
                     df.cap_id = pe.cap_id;
-                    df.fb.feedback_id = pe.eval_id;
+                    df.fb.feedback_id = hash_logical_id(pe.intent_id.id) ^ (pe.wait_generation * 0x9E3779B97F4A7C15ULL);
                     df.fb.ref_intent_id = pe.intent_id;
                     df.fb.ref_act_id = pe.query_result_act_id;
                     df.fb.context_sig_hash = pe.ctx_sig;
@@ -404,10 +413,11 @@ void ContinuumEngine::resolve_pending_s4_outcomes(uint64_t lifetime_ms,
     }
 
     for (const auto& df : to_send_fb) {
-        const bool sent = organ_hub_ && (df.cap_id == kSemanticCapId
-                                             ? organ_hub_->try_send_external_feedback(df.fb)
+        const bool is_ext = (df.cap_id == kSemanticCapId);
+        const bool sent = organ_hub_ && (is_ext
+                                             ? organ_hub_->try_send_external_feedback(df.fb, 0u)
                                              : organ_hub_->try_send_feedback(df.fb));
-        if (sent) {
+        if (sent && !is_ext) {
             std::lock_guard<std::mutex> slk(stats_mu_);
             metrics_.organ_feedback_sent += 1ULL;
         }
@@ -418,8 +428,8 @@ void ContinuumEngine::resolve_pending_s4_outcomes(uint64_t lifetime_ms,
             ev.phase = "feedback";
             ev.capability = cap_name_for_id(df.cap_id);
             ev.source_act_id = df.fb.ref_act_id;
-            ev.status = sent ? "ACCEPTED" : "DROPPED";
-            ev.provenance = (df.cap_id == kSemanticCapId) ? "derived_shared" : "episodic_ro";
+            ev.status = sent ? (is_ext ? "QUEUED" : "ACCEPTED") : "DROPPED";
+            ev.provenance = is_ext ? "derived_shared" : "episodic_ro";
             ev.reason = "post_outcome_usefulness";
             organ_events_->try_emit(std::move(ev));
         }
@@ -579,6 +589,25 @@ void ContinuumEngine::serialize_pending_s4(std::vector<uint8_t>& io_gc_blob) con
     for (const auto& pr : pending_organ_resps_) {
         PendingOrganRespPod pod{pr.resp, pr.retry_count};
         s4_ser_pod(io_gc_blob, pod);
+        s4_ser_pod(io_gc_blob, pr.cap_id);
+        uint8_t hb = pr.has_bundle ? 1u : 0u;
+        std::vector<uint8_t> bframe;
+        if (hb) {
+            std::string berr;
+            if (!v4so_encode_response(pr.bundle, bframe, &berr) || bframe.size() > V4SO_PAYLOAD_CAP + V4SO_HEADER_SIZE) {
+                hb = 0u;
+                bframe.clear();
+            }
+        }
+        s4_ser_pod(io_gc_blob, hb);
+        if (hb) {
+            const uint32_t blen = static_cast<uint32_t>(bframe.size());
+            s4_ser_pod(io_gc_blob, blen);
+            io_gc_blob.insert(io_gc_blob.end(), bframe.begin(), bframe.end());
+            s4_ser_pod(io_gc_blob, pr.bundle.receipt_lifetime_ms);
+            s4_ser_pod(io_gc_blob, pr.bundle.latency_ms);
+            s4_ser_pod(io_gc_blob, pr.bundle.organ_kind);
+        }
     }
     const uint32_t ng = static_cast<uint32_t>(pending_gc_evals_.size());
     s4_ser_pod(io_gc_blob, ng);
@@ -596,7 +625,7 @@ void ContinuumEngine::deserialize_pending_s4(const uint8_t* data,
     size_t off = 0;
     uint32_t magic = 0, ver = 0;
     if (!s4_des_pod(data, len, off, magic) || !s4_des_pod(data, len, off, ver)) return;
-    if (magic != kPendingS4SerMagic || ver != kPendingS4SerVer) return;
+    if (magic != kPendingS4SerMagic || (ver != 2u && ver != kPendingS4SerVer)) return;
     uint64_t next_id = 1ULL;
     uint32_t nr = 0, ng = 0, na = 0;
     if (!s4_des_pod(data, len, off, next_id) || !s4_des_pod(data, len, off, nr) ||
@@ -608,9 +637,56 @@ void ContinuumEngine::deserialize_pending_s4(const uint8_t* data,
         PendingOrganResp pr{};
         pr.resp = pod.resp;
         pr.retry_count = pod.retry_count;
-        pr.has_bundle = false;
-        pr.cap_id = kEpisodicCapId;
-        tmp_r.push_back(std::move(pr));
+        if (ver >= 3u) {
+            uint8_t hb = 0u;
+            if (!s4_des_pod(data, len, off, pr.cap_id) || !s4_des_pod(data, len, off, hb)) return;
+            if (hb != 0u) {
+                uint32_t blen = 0u;
+                if (!s4_des_pod(data, len, off, blen) ||
+                    blen < V4SO_HEADER_SIZE || blen > V4SO_PAYLOAD_CAP + V4SO_HEADER_SIZE ||
+                    off + blen > len) return;
+                uint16_t bkind = 0u;
+                uint32_t bplen = 0u;
+                std::string berr;
+                const uint8_t* bp = data + off;
+                off += blen;
+                uint64_t rcpt_ms = 0, okind = 0;
+                uint32_t okind32 = 0;
+                double lat_ms = 0.0;
+                if (!s4_des_pod(data, len, off, rcpt_ms) ||
+                    !s4_des_pod(data, len, off, lat_ms) ||
+                    !s4_des_pod(data, len, off, okind32)) return;
+                (void)okind;
+                if (!is_fork &&
+                    v4so_decode_header(bp, bkind, bplen, &berr) &&
+                    bkind == V4SO_KIND_RESPONSE &&
+                    bplen + V4SO_HEADER_SIZE == blen &&
+                    v4so_decode_response(bp + V4SO_HEADER_SIZE, bplen, pr.bundle, &berr)) {
+                    // Reject foreign-lineage bundle on restore cleanly rather than reinterpreting!
+                    if (pr.bundle.lineage_id == cfg_.lineage_id) {
+                        pr.has_bundle = true;
+                        pr.bundle.cap_id = pr.cap_id;
+                        pr.bundle.receipt_lifetime_ms = rcpt_ms;
+                        pr.bundle.latency_ms = lat_ms;
+                        pr.bundle.organ_kind = okind32;
+                        tmp_r.push_back(std::move(pr));
+                    }
+                }
+                // If decode/lineage check failed or is_fork, drop explicitly — NEVER reinterpret as episodic!
+                continue;
+            }
+            if (pr.cap_id != kEpisodicCapId) {
+                // External pending entry without valid bundle bytes -> drop cleanly!
+                continue;
+            }
+            pr.has_bundle = false;
+            tmp_r.push_back(std::move(pr));
+        } else {
+            // Legacy v2 cannot carry bundle provenance; only keep entries with zero external ambiguity.
+            pr.has_bundle = false;
+            pr.cap_id = kEpisodicCapId;
+            tmp_r.push_back(std::move(pr));
+        }
     }
     if (!s4_des_pod(data, len, off, ng) || ng > kMaxPendingGcEvals) return;
     std::deque<PendingGcEval> tmp_g;
@@ -1129,7 +1205,7 @@ void ContinuumEngine::step_s4_organs_and_initiative(
 
             // Weak defeasible context-cue feedback only (usefulness is evaluated separately on future outcome!)
             OrganFeedbackHint fb{};
-            fb.feedback_id = qm.act_id.id.local_seq;
+            fb.feedback_id = hash_logical_id(qm.act_id.id);
             fb.ref_intent_id = r.intent_id;
             fb.ref_act_id = qm.act_id;
             const float* cue_src = have_pre_head ? pre_inquiry_head : qz;
@@ -1138,9 +1214,9 @@ void ContinuumEngine::step_s4_organs_and_initiative(
             fb.kind = OrganFeedbackKind::CONTEXT_CUE;
             fb.confidence = v4_clamp(0.30f * r.confidence, 0.25f, 0.45f);
             for (uint32_t d = 0; d < V4_DIM; ++d) fb.cue_fp16[d] = v4_f32_to_f16(cue_src[d]);
-            const bool fb_sent = is_ext_bundle ? organ_hub_->try_send_external_feedback(fb)
+            const bool fb_sent = is_ext_bundle ? organ_hub_->try_send_external_feedback(fb, r.wait_generation)
                                                : organ_hub_->try_send_feedback(fb);
-            if (fb_sent) {
+            if (fb_sent && !is_ext_bundle) {
                 std::lock_guard<std::mutex> slk(stats_mu_);
                 metrics_.organ_feedback_sent += 1ULL;
             }
@@ -1154,7 +1230,7 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                 ev.capability = cap_name_for_id(item.cap_id);
                 ev.traj_id = req_fd.traj_id;
                 ev.source_act_id = qm.act_id;
-                ev.status = fb_sent ? "ACCEPTED" : "DROPPED";
+                ev.status = fb_sent ? (is_ext_bundle ? "QUEUED" : "ACCEPTED") : "DROPPED";
                 ev.provenance = is_ext_bundle ? "derived_shared" : "episodic_ro";
                 ev.reason = "context_cue_feedback";
                 organ_events_->try_emit(std::move(ev));
@@ -1265,6 +1341,36 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                 ev.status = "DROPPED";
                 ev.provenance = (item.cap_id == kSemanticCapId) ? "derived_shared" : "episodic_ro";
                 ev.reason = "rejected_outcome_" + std::to_string(static_cast<int>(outcome));
+                organ_events_->try_emit(std::move(ev));
+            }
+        }
+    }
+
+    // Drain external semantic feedback ACKs (actual APPLIED/REFUSED/DROPPED vs QUEUED)
+    if (organ_hub_->external_configured()) {
+        std::vector<ExtFeedbackAckEvent> fbacks;
+        organ_hub_->drain_external_feedback_acks(32u, fbacks);
+        for (const auto& fa : fbacks) {
+            if (fa.accepted) {
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.organ_feedback_sent += 1ULL;
+            }
+            if (organ_events_ && organ_events_->enabled()) {
+                OrganEventRecord ev;
+                ev.lifetime_ms = lifetime_ms;
+                ev.intent_id = fa.ref_intent_id;
+                ev.wait_generation = fa.wait_generation;
+                ev.has_wait_generation = (fa.wait_generation > 0u);
+                ev.phase = "feedback";
+                ev.capability = "semantic_external";
+                ev.source_act_id = fa.ref_act_id;
+                ev.status = fa.dropped ? "DROPPED" : (fa.accepted ? "APPLIED" : "REFUSED");
+                if (fa.state_revision > 0u) {
+                    ev.has_state_revision = true;
+                    ev.state_revision = fa.state_revision;
+                }
+                ev.provenance = "derived_shared";
+                ev.reason = fa.reason.empty() ? "feedback_ack" : fa.reason;
                 organ_events_->try_emit(std::move(ev));
             }
         }
