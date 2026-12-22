@@ -88,6 +88,7 @@ class SemanticOrganEngine:
         queue_cap: int = 8,
         min_top_cos: float = 0.20,
         diagnostic_log_path: Optional[Path] = None,
+        diagnostic_log_max_bytes: int = 4 * 1024 * 1024,
     ) -> None:
         self.store = store
         self.llm = llm_client
@@ -101,10 +102,22 @@ class SemanticOrganEngine:
             dim=int(gk["dim"]),
             prompt_profile_hash=int(gk["prompt_profile_hash"]),
         )
+        # Strict commissioned geometry key set: exact profile key, plus the single documented
+        # native continuum_engine.cpp:130 EG2 key (space=1, ver=1, dim=256, prompt_hash=0) ONLY
+        # for commissioned EG2 profiles.
+        self.allowed_geom_keys = {self.geom_key}
+        if (
+            self.profile.is_eg2_compatible
+            and self.geom_key.space_id == 1
+            and self.geom_key.version == 1
+            and self.geom_key.dim == EG2_NATIVE_DIM
+        ):
+            self.allowed_geom_keys.add(GeometryKey(1, 1, EG2_NATIVE_DIM, 0))
         self.queue_cap = max(1, min(int(queue_cap), 8))
         self.min_top_cos = float(min_top_cos)
         self.source_id_hash = _fnv1a64(SOURCE_ID_HASH_SEED + ":" + self.store.lineage_id)
         self.diagnostic_log_path = Path(diagnostic_log_path) if diagnostic_log_path else None
+        self.diagnostic_log_max_bytes = max(65536, int(diagnostic_log_max_bytes))
 
         self._queue_lock = threading.Lock()
         self._inflight_or_queued = 0
@@ -152,10 +165,21 @@ class SemanticOrganEngine:
     def _write_diag(self, rec: Dict[str, Any]) -> None:
         if not self.diagnostic_log_path:
             return
-        with self._diag_lock:
-            self.diagnostic_log_path.parent.mkdir(parents=True, exist_ok=True)
-            with self.diagnostic_log_path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        try:
+            with self._diag_lock:
+                self.diagnostic_log_path.parent.mkdir(parents=True, exist_ok=True)
+                line = json.dumps(rec, ensure_ascii=False) + "\n"
+                if (
+                    self.diagnostic_log_path.exists()
+                    and self.diagnostic_log_path.stat().st_size + len(line.encode("utf-8")) > self.diagnostic_log_max_bytes
+                ):
+                    bak = self.diagnostic_log_path.with_suffix(self.diagnostic_log_path.suffix + ".1")
+                    os.replace(self.diagnostic_log_path, bak)
+                with self.diagnostic_log_path.open("a", encoding="utf-8") as f:
+                    f.write(line)
+        except Exception:
+            # Optional observer/diagnostic log must NEVER fail native requests
+            return
 
     def _non_ok_response(
         self,
@@ -178,7 +202,7 @@ class SemanticOrganEngine:
             response_seq=rseq,
             source_id_hash=self.source_id_hash,
             max_public_release_seq=q.as_of_public_release_seq,
-            geom_key=q.geom_key,
+            geom_key=q.geom_key if q.geom_key in self.allowed_geom_keys else self.geom_key,
             profile_fingerprint=self.profile_fingerprint,
             members=[],
         )
@@ -215,30 +239,56 @@ class SemanticOrganEngine:
         return frame
 
     def _req_fingerprint(self, q: QueryPacket) -> str:
+        """Full canonical request fingerprint covering lineage, IDs, geometry, query, and ordered context."""
         h = hashlib.sha256()
-        h.update(q.lineage_id.encode("utf-8"))
-        h.update(q.intent_id.as_str().encode("utf-8"))
-        h.update(str(q.wait_generation).encode("utf-8"))
+        meta = (
+            f"{q.lineage_id}|{q.intent_id.as_str()}|{q.wait_generation}|"
+            f"{q.traj_id.as_str()}|{q.source_act_id.as_str()}|{q.as_of_public_release_seq}|"
+            f"{q.organ_kind}|{q.cap_id}|"
+            f"{q.geom_key.space_id}:{q.geom_key.version}:{q.geom_key.dim}:{q.geom_key.prompt_profile_hash}|"
+            f"{q.profile_fingerprint}|{len(q.context_members)}"
+        )
+        h.update(meta.encode("utf-8"))
         h.update(np.asarray(q.query_vec, dtype="<f4").tobytes())
+        for cm in q.context_members:
+            cm_meta = f"|{cm.act_id.as_str()}:{cm.role}:{cm.member_role}:{cm.time_known}:{cm.relative_ms}"
+            h.update(cm_meta.encode("utf-8"))
+            h.update(np.asarray(cm.vec, dtype="<f4").tobytes())
         return h.hexdigest()
+
+    def _replay_or_conflict(self, q: QueryPacket, req_fp: str) -> Optional[bytes]:
+        existing = self.store.get_transaction(q.lineage_id, q.intent_id.as_str(), q.wait_generation)
+        if existing is None:
+            return None
+        if existing.request_fingerprint != req_fp:
+            return self._non_ok_response(
+                q, STATUS_INCOMPATIBLE, "idempotency_key_conflict", persist=False, req_fp=req_fp
+            )
+        return existing.response_frame
 
     def handle_query(self, payload: bytes) -> bytes:
         t0 = time.monotonic()
         q = decode_query(payload)
         req_fp = self._req_fingerprint(q)
 
-        # 1. Idempotency lookup by (lineage, intent_id, wait_generation)
-        existing = self.store.get_transaction(q.lineage_id, q.intent_id.as_str(), q.wait_generation)
-        if existing is not None:
-            return existing.response_frame
-
-        # 2. Strict geometry/profile check before queueing
-        if q.geom_key.dim != EG2_NATIVE_DIM:
-            return self._non_ok_response(q, STATUS_INCOMPATIBLE, "dim_mismatch", persist=False, req_fp=req_fp)
-        if q.profile_fingerprint and q.profile_fingerprint != self.profile_fingerprint:
+        # 1. Strict lineage, geometry & profile admission BEFORE replay/queue/encoding!
+        if not q.lineage_id or q.lineage_id != self.store.lineage_id:
+            return self._non_ok_response(
+                q, STATUS_INCOMPATIBLE, "lineage_mismatch", persist=False, req_fp=req_fp
+            )
+        if not q.profile_fingerprint or q.profile_fingerprint != self.profile_fingerprint:
             return self._non_ok_response(
                 q, STATUS_INCOMPATIBLE, "profile_fingerprint_mismatch", persist=False, req_fp=req_fp
             )
+        if q.geom_key not in self.allowed_geom_keys:
+            return self._non_ok_response(
+                q, STATUS_INCOMPATIBLE, "geometry_key_mismatch", persist=False, req_fp=req_fp
+            )
+
+        # 2. Fast idempotency check (rechecked inside _model_sem to prevent concurrent duplicate LLM calls)
+        replay = self._replay_or_conflict(q, req_fp)
+        if replay is not None:
+            return replay
 
         # 3. Check real encoder availability (NEVER mock or silently substitute!)
         enc_ok, enc_reason = self._encoder_status()
@@ -255,6 +305,10 @@ class SemanticOrganEngine:
 
         try:
             with self._model_sem:
+                # Serialized replay recheck prevents simultaneous same-key double execution!
+                replay = self._replay_or_conflict(q, req_fp)
+                if replay is not None:
+                    return replay
                 return self._execute_query_locked(q, req_fp, t0)
         finally:
             with self._queue_lock:
@@ -262,7 +316,15 @@ class SemanticOrganEngine:
 
     def _execute_query_locked(self, q: QueryPacket, req_fp: str, t0: float) -> bytes:
         corpus = self.store.load_corpus(self.profile_fingerprint)
-        ctx_key = str(q.source_act_id.local_seq) if q.source_act_id.valid() else "*"
+        # Compute deterministic semantic cue key matching state.py record_feedback() ("cue:<nearest_source_id>").
+        raw_hits = bounded_retrieve(
+            np.asarray(q.query_vec, dtype=np.float32),
+            corpus,
+            None,
+            top_k=1,
+            min_raw_cos=-1.0,
+        )
+        ctx_key = f"cue:{raw_hits[0].row.source_id}" if raw_hits else "*"
         weight_map = self.store.get_memory_weight_map(ctx_key)
         hits = bounded_retrieve(
             np.asarray(q.query_vec, dtype=np.float32),
@@ -281,17 +343,44 @@ class SemanticOrganEngine:
                 latency_ms=(time.monotonic() - t0) * 1000.0,
             )
 
-        ctx_summary = [
-            {
-                "act_id": cm.act_id.as_str(),
-                "role": int(cm.role),
-                "member_role": int(cm.member_role),
-                "time_known": bool(cm.time_known),
-                "relative_ms": int(cm.relative_ms),
-            }
-            for cm in q.context_members
-        ]
-        gen = self.llm.generate_candidates(hits, ctx_summary)
+        # Bounded per-context-member vector retrieval so ordered native history is semantically consumed.
+        ctx_summary: List[Dict[str, Any]] = []
+        seen_ctx_sources: set = set()
+        for order_idx, cm in enumerate(q.context_members[:8]):
+            cm_hits = bounded_retrieve(
+                np.asarray(cm.vec, dtype=np.float32),
+                corpus,
+                weight_map,
+                top_k=2,
+                min_raw_cos=-1.0,
+            )
+            approx_matches: List[Dict[str, Any]] = []
+            for ch in cm_hits:
+                if ch.row.source_id in seen_ctx_sources and len(cm_hits) > 1:
+                    continue
+                seen_ctx_sources.add(ch.row.source_id)
+                approx_matches.append(
+                    {
+                        "source_id": ch.row.source_id,
+                        "independent": bool(ch.row.independent_flag),
+                        "cos": round(ch.raw_cosine, 4),
+                        "text": ch.row.text[:220],
+                    }
+                )
+            ctx_summary.append(
+                {
+                    "order_idx": order_idx,
+                    "act_id": cm.act_id.as_str(),
+                    "role": int(cm.role),
+                    "member_role": int(cm.member_role),
+                    "time_known": bool(cm.time_known),
+                    "relative_ms": int(cm.relative_ms),
+                    "approx_matches": approx_matches,
+                }
+            )
+
+        prior_notes = self.store.get_recent_prior_notes(q.lineage_id, limit=4)
+        gen = self.llm.generate_candidates(hits, ctx_summary, prior_notes=prior_notes)
         latency_ms = (time.monotonic() - t0) * 1000.0
 
         if gen.decision == "UNKNOWN":
@@ -376,7 +465,7 @@ class SemanticOrganEngine:
             "top_hit_id": hits[0].row.source_id,
             "members_text": [c.text for c in gen.candidates[:len(members)]],
         }
-        self.store.put_transaction(
+        inserted = self.store.put_transaction(
             TransactionRow(
                 lineage=q.lineage_id,
                 intent_id=q.intent_id.as_str(),
@@ -392,6 +481,10 @@ class SemanticOrganEngine:
                 diagnostic=diag,
             )
         )
+        if not inserted:
+            replay = self._replay_or_conflict(q, req_fp)
+            if replay is not None:
+                return replay
         # Store generated primary statement as derived (independent_flag=0) memory, never independent fact!
         try:
             self.store.upsert_corpus(
@@ -422,6 +515,15 @@ class SemanticOrganEngine:
 
     def handle_feedback(self, payload: bytes) -> bytes:
         fb = decode_feedback(payload)
+        if not fb.lineage_id or fb.lineage_id != self.store.lineage_id:
+            ack = FeedbackAck(
+                lineage_id=fb.lineage_id,
+                feedback_id=fb.feedback_id,
+                accepted=0,
+                state_revision=self.store.state_revision(),
+                reason="lineage_mismatch",
+            )
+            return encode_ack(ack)
         accepted, rev, reason = self.store.record_feedback(
             feedback_id=f"{fb.lineage_id}:{fb.feedback_id}",
             lineage=fb.lineage_id,

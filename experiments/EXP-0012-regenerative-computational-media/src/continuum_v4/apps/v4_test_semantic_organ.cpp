@@ -208,6 +208,7 @@ void test_hub_external_transport_and_golden_dump() {
     std::atomic<bool> stop{false};
     std::atomic<bool> return_wrong_fp{false};
     std::atomic<bool> return_refuse{false};
+    std::atomic<bool> return_fb_reject{false};
     std::atomic<uint64_t> req_count{0};
 
     std::thread srv([&]() {
@@ -276,7 +277,8 @@ void test_hub_external_transport_and_golden_dump() {
                 uint64_t fbid;
                 assert(r.str_u16(lin) && r.u64(fbid));
                 V4soWriter w;
-                w.str_u16(lin); w.u64(fbid); w.u8(1); w.u64(6); w.str_u16("ok");
+                const uint8_t acc = return_fb_reject.load() ? 0u : 1u;
+                w.str_u16(lin); w.u64(fbid); w.u8(acc); w.u64(6); w.str_u16(acc ? "ok" : "rejected_test");
                 std::vector<uint8_t> out;
                 assert(v4so_encode_frame(V4SO_KIND_ACK, w.bytes(), out));
                 write_all(cfd, out.data(), out.size());
@@ -358,25 +360,97 @@ void test_hub_external_transport_and_golden_dump() {
     assert(bundles[0].to_primary_organ_response(prim, &err));
     assert(hub.validate_response_for_commit(prim, 320, nullptr, nullptr, prim.response_seq) == ResolveOutcome::RESOLVED_REFUSED);
 
-    // 4. Feedback send
+    // 4. Feedback send: distinguish APPLIED vs REFUSED ACK & drain ack events
     OrganFeedbackHint fb{};
     fb.feedback_id = 77;
     fb.ref_intent_id = IntentId{1, 100};
     fb.ref_act_id = ActId{1, 5};
     fb.confidence = 0.6f;
     for (uint32_t d = 0; d < V4_DIM; ++d) fb.cue_fp16[d] = v4_f32_to_f16(qv[d]);
-    assert(hub.try_send_external_feedback(fb));
-    for (int i = 0; i < 100 && hub.stats().ext_feedback_sent == 0; ++i) {
+    assert(hub.try_send_external_feedback(fb, 1));
+    std::vector<ExtFeedbackAckEvent> fbacks;
+    for (int i = 0; i < 100 && fbacks.empty(); ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        hub.drain_external_feedback_acks(8, fbacks);
     }
-    assert(hub.stats().ext_feedback_sent >= 1);
+    assert(fbacks.size() == 1 && fbacks[0].accepted == 1 && fbacks[0].dropped == 0 && fbacks[0].wait_generation == 1);
+    assert(hub.stats().ext_feedback_applied == 1 && hub.stats().ext_feedback_refused == 0);
 
-    // 5. Checkpoint v3 serialize/deserialize preserves external metadata & state_revision
+    return_fb_reject.store(true);
+    fb.feedback_id = 78;
+    assert(hub.try_send_external_feedback(fb, 2));
+    fbacks.clear();
+    for (int i = 0; i < 100 && fbacks.empty(); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        hub.drain_external_feedback_acks(8, fbacks);
+    }
+    assert(fbacks.size() == 1 && fbacks[0].accepted == 0 && fbacks[0].dropped == 0 && fbacks[0].wait_generation == 2);
+    assert(hub.stats().ext_feedback_applied == 1 && hub.stats().ext_feedback_refused == 1);
+
+    // 5. Reject blank profile_fingerprint / lineage_id on configure (P0 #3)
+    OrganHub hub_bad_cfg;
+    assert(!hub_bad_cfg.configure_external_semantic_organ("127.0.0.1:18741", 2, 5000, "lin_test", "", gk, &err));
+    assert(!hub_bad_cfg.configure_external_semantic_organ("127.0.0.1:18741", 2, 5000, "", "fp_test", gk, &err));
+
+    // 6. Concurrent checkpoint + external request/feedback pressure (no lock inversion / deadlock, P0 #1)
+    return_wrong_fp.store(false);
+    return_refuse.store(false);
+    return_fb_reject.store(false);
+    std::atomic<bool> stress_done{false};
+    std::thread ckpt_thr([&]() {
+        for (int i = 0; i < 40; ++i) {
+            std::vector<uint8_t> tmp;
+            hub.serialize_state(tmp);
+            assert(!tmp.empty());
+        }
+        stress_done.store(true);
+    });
+    for (int i = 0; i < 32; ++i) {
+        IntentEnvelope e = env;
+        e.intent_id = IntentId{1, static_cast<uint64_t>(200 + i)};
+        e.wait_generation = 1;
+        hub.try_submit_external_request(e, 2, 500 + i, {}, 10, false, nullptr);
+        OrganFeedbackHint fbi = fb;
+        fbi.feedback_id = static_cast<uint64_t>(100 + i);
+        hub.try_send_external_feedback(fbi, 1);
+    }
+    ckpt_thr.join();
+    assert(stress_done.load());
+
+    // 7. Checkpoint v4 serialize/deserialize preserves external metadata & expires non-requeued ext waits (P0 #2)
     std::vector<uint8_t> blob;
     hub.serialize_state(blob);
     OrganHub hub2;
     assert(hub2.deserialize_state(blob.data(), blob.size()));
-    assert(hub2.stats().ext_feedback_sent >= 1);
+    assert(hub2.stats().ext_feedback_applied >= 1);
+    assert(hub2.stats().ext_feedback_refused >= 1);
+    assert(hub2.open_wait_count() == 0);  // external REGISTERED waits deliberately EXPIRED on restore
+
+    // 8. v4so_encode_response / v4so_decode_response multi-member bundle roundtrip (P0 #2)
+    SemanticReplyBundle orig_b;
+    orig_b.lineage_id = "lin_test";
+    orig_b.intent_id = IntentId{1, 555};
+    orig_b.wait_generation = 9;
+    orig_b.status = SemanticStatus::OK;
+    orig_b.service_state_revision = 42;
+    orig_b.response_seq = 123;
+    orig_b.source_id_hash = 999;
+    orig_b.max_public_release_seq = 77;
+    orig_b.geom_key = gk;
+    orig_b.profile_fingerprint = "fp_test";
+    SemanticReplyMember m0, m1;
+    m0.is_primary = 1; m0.shared_dependency = 1; m0.reported_confidence = 0.8f; m0.record_id = "so:123:0";
+    m0.external_refs = {"ref:a"}; make_unit_vec(m0.vec, 0.4f);
+    m1.is_primary = 0; m1.shared_dependency = 1; m1.reported_confidence = 0.5f; m1.record_id = "so:123:1";
+    make_unit_vec(m1.vec, 0.9f);
+    orig_b.members = {m0, m1};
+    std::vector<uint8_t> bframe;
+    assert(v4so_encode_response(orig_b, bframe, &err));
+    uint16_t bk = 0; uint32_t bp = 0;
+    assert(v4so_decode_header(bframe.data(), bk, bp, &err) && bk == V4SO_KIND_RESPONSE);
+    SemanticReplyBundle dec_b;
+    assert(v4so_decode_response(bframe.data() + V4SO_HEADER_SIZE, bp, dec_b, &err));
+    assert(dec_b.members.size() == 2 && dec_b.members[0].external_refs[0] == "ref:a" && dec_b.members[1].is_primary == 0);
 
     hub.stop_worker();
     stop.store(true);

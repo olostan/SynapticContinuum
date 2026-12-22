@@ -10,7 +10,38 @@ namespace v4 {
 namespace {
 
 constexpr uint32_t kOrganSerMagic = 0x4F523456u;  // "V4RO"
-constexpr uint32_t kOrganSerVer   = 3u;
+constexpr uint32_t kOrganSerVer   = 4u;
+
+struct OrganHubStatsV3 {
+    size_t   open_waits            = 0;
+    uint64_t dispatched            = 0;
+    uint64_t admitted_refused      = 0;
+    uint64_t resumed_exact         = 0;
+    uint64_t expired               = 0;
+    uint64_t abandoned             = 0;
+    uint64_t late_as_obs           = 0;
+    uint64_t duplicates_dropped    = 0;
+    uint64_t cross_branch_rejects  = 0;
+    uint64_t foreign_rejects       = 0;
+    uint64_t nonfinite_rejects     = 0;
+    uint64_t feedback_applied      = 0;
+    uint64_t feedback_rejected     = 0;
+    uint64_t queue_drops           = 0;
+    uint64_t expressions_delivered = 0;
+    uint64_t refused_responses     = 0;
+    uint64_t publish_failures      = 0;
+    size_t   shadow_pairs_stored   = 0;
+    bool     shadow_validated      = false;
+    uint64_t ext_requests_sent     = 0;
+    uint64_t ext_queue_drops       = 0;
+    uint64_t ext_errors            = 0;
+    uint64_t ext_busy              = 0;
+    uint64_t ext_feedback_sent     = 0;
+    uint64_t ext_feedback_drops    = 0;
+    uint64_t ext_state_revision    = 0;
+    uint8_t  ext_available         = 0;
+    double   ext_last_latency_ms   = 0.0;
+};
 
 struct OrganHubStatsV2 {
     size_t   open_waits            = 0;
@@ -163,6 +194,14 @@ bool OrganHub::configure_external_semantic_organ(const std::string& endpoint,
         if (err) *err = "external cap_id must be non-zero";
         return false;
     }
+    if (lineage_id.empty()) {
+        if (err) *err = "external semantic organ requires non-empty lineage_id";
+        return false;
+    }
+    if (profile_fingerprint.empty()) {
+        if (err) *err = "external semantic organ requires commissioned profile_fingerprint";
+        return false;
+    }
     const uint64_t clamped_to = std::max<uint64_t>(500u, std::min<uint64_t>(timeout_ms, 120000u));
     {
         std::lock_guard<std::mutex> lk(ext_mu_);
@@ -241,19 +280,24 @@ bool OrganHub::try_submit_external_request(const IntentEnvelope& env,
     std::string profile_fp;
     GeometryKey geom_key;
     uint64_t timeout_ms = 30000u;
+    bool ext_full_pre = false;
     {
         std::lock_guard<std::mutex> lk(ext_mu_);
         if (ext_request_outbox_.size() >= V4_EXT_ORGAN_QUEUE_CAP) {
-            std::lock_guard<std::mutex> slk(mu_);
-            ++stats_.ext_queue_drops;
-            ++stats_.ext_busy;
-            if (err) *err = "external semantic organ queue full (BUSY)";
-            return false;
+            ext_full_pre = true;
+        } else {
+            lineage_id = ext_lineage_id_;
+            profile_fp = ext_profile_fp_;
+            geom_key = ext_geom_key_;
+            timeout_ms = ext_timeout_ms_.load(std::memory_order_relaxed);
         }
-        lineage_id = ext_lineage_id_;
-        profile_fp = ext_profile_fp_;
-        geom_key = ext_geom_key_;
-        timeout_ms = ext_timeout_ms_.load(std::memory_order_relaxed);
+    }
+    if (ext_full_pre) {
+        std::lock_guard<std::mutex> slk(mu_);
+        ++stats_.ext_queue_drops;
+        ++stats_.ext_busy;
+        if (err) *err = "external semantic organ queue full (BUSY)";
+        return false;
     }
     if (!register_wait_and_dispatch(env, cap_id, now_ms, hint_influenced, err)) {
         return false;
@@ -323,44 +367,62 @@ size_t OrganHub::drain_external_bundles(size_t max_n, std::vector<SemanticReplyB
     return n;
 }
 
-bool OrganHub::try_send_external_feedback(const OrganFeedbackHint& hint) {
+bool OrganHub::try_send_external_feedback(const OrganFeedbackHint& hint, uint64_t wait_generation) {
     if (!ext_configured_.load(std::memory_order_relaxed)) return false;
-    SemanticFeedbackPacket fb;
+    ExtQueuedFeedback qfb;
+    bool fb_full = false;
     {
         std::lock_guard<std::mutex> lk(ext_mu_);
         if (ext_feedback_outbox_.size() >= V4_ORGAN_QUEUE_CAP) {
-            std::lock_guard<std::mutex> slk(mu_);
-            ++stats_.ext_feedback_drops;
-            return false;
+            fb_full = true;
+        } else {
+            qfb.wait_generation = wait_generation;
+            qfb.pkt.lineage_id = ext_lineage_id_;
+            qfb.pkt.feedback_id = hint.feedback_id;
+            qfb.pkt.ref_intent_id = hint.ref_intent_id;
+            qfb.pkt.ref_act_id = hint.ref_act_id;
+            qfb.pkt.context_sig_hash = hint.context_sig_hash;
+            qfb.pkt.created_ms = hint.created_ms;
+            qfb.pkt.kind = static_cast<uint8_t>(hint.kind);
+            qfb.pkt.confidence = v4_isfinite(hint.confidence) ? hint.confidence : 0.0f;
+            qfb.pkt.desired_granularity = v4_isfinite(hint.desired_granularity) ? hint.desired_granularity : 1.0f;
+            qfb.pkt.corrected_track_hint = hint.corrected_track_hint;
+            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                const float v = v4_f16_to_f32(hint.cue_fp16[d]);
+                qfb.pkt.cue_vec[d] = v4_isfinite(v) ? v : 0.0f;
+            }
+            ext_feedback_outbox_.push_back(std::move(qfb));
+            ext_cv_.notify_one();
         }
-        fb.lineage_id = ext_lineage_id_;
-        fb.feedback_id = hint.feedback_id;
-        fb.ref_intent_id = hint.ref_intent_id;
-        fb.ref_act_id = hint.ref_act_id;
-        fb.context_sig_hash = hint.context_sig_hash;
-        fb.created_ms = hint.created_ms;
-        fb.kind = static_cast<uint8_t>(hint.kind);
-        fb.confidence = v4_isfinite(hint.confidence) ? hint.confidence : 0.0f;
-        fb.desired_granularity = v4_isfinite(hint.desired_granularity) ? hint.desired_granularity : 1.0f;
-        fb.corrected_track_hint = hint.corrected_track_hint;
-        for (uint32_t d = 0; d < V4_DIM; ++d) {
-            const float v = v4_f16_to_f32(hint.cue_fp16[d]);
-            fb.cue_vec[d] = v4_isfinite(v) ? v : 0.0f;
-        }
-        ext_feedback_outbox_.push_back(std::move(fb));
-        ext_cv_.notify_one();
+    }
+    if (fb_full) {
+        std::lock_guard<std::mutex> slk(mu_);
+        ++stats_.ext_feedback_drops;
+        return false;
     }
     return true;
+}
+
+size_t OrganHub::drain_external_feedback_acks(size_t max_n, std::vector<ExtFeedbackAckEvent>& out) {
+    std::lock_guard<std::mutex> lk(ext_mu_);
+    size_t n = 0;
+    while (n < max_n && !ext_feedback_ack_inbox_.empty()) {
+        out.push_back(std::move(ext_feedback_ack_inbox_.front()));
+        ext_feedback_ack_inbox_.pop_front();
+        ++n;
+    }
+    return n;
 }
 
 void OrganHub::ext_worker_loop() {
     while (true) {
         ExtQueuedRequest req;
         bool has_req = false;
-        SemanticFeedbackPacket fb;
+        ExtQueuedFeedback qfb;
         bool has_fb = false;
         LoopbackEndpoint ep;
         std::string expected_fp;
+        std::string expected_lineage;
         {
             std::unique_lock<std::mutex> lk(ext_mu_);
             ext_cv_.wait_for(lk, std::chrono::milliseconds(10), [&]() {
@@ -372,8 +434,9 @@ void OrganHub::ext_worker_loop() {
             if (paused_.load(std::memory_order_relaxed)) continue;
             ep = ext_endpoint_;
             expected_fp = ext_profile_fp_;
+            expected_lineage = ext_lineage_id_;
             if (!ext_feedback_outbox_.empty()) {
-                fb = std::move(ext_feedback_outbox_.front());
+                qfb = std::move(ext_feedback_outbox_.front());
                 ext_feedback_outbox_.pop_front();
                 has_fb = true;
             }
@@ -388,24 +451,59 @@ void OrganHub::ext_worker_loop() {
         if (has_fb) {
             std::vector<uint8_t> frame;
             std::string ferr;
-            if (v4so_encode_feedback(fb, frame, &ferr)) {
+            ExtFeedbackAckEvent aev;
+            aev.feedback_id = qfb.pkt.feedback_id;
+            aev.ref_intent_id = qfb.pkt.ref_intent_id;
+            aev.ref_act_id = qfb.pkt.ref_act_id;
+            aev.wait_generation = qfb.wait_generation;
+            bool transport_ok = false;
+            bool accepted = false;
+            uint64_t ack_rev = 0;
+            if (v4so_encode_feedback(qfb.pkt, frame, &ferr)) {
                 uint16_t kind = 0;
                 std::vector<uint8_t> payload;
                 bool to = false;
                 if (v4so_tcp_exchange(ep, frame, 5000u, kind, payload, &to, &ferr) &&
                     kind == V4SO_KIND_ACK) {
                     SemanticFeedbackAck ack;
-                    if (v4so_decode_ack(payload.data(), payload.size(), ack, &ferr)) {
-                        std::lock_guard<std::mutex> lk(mu_);
-                        ++stats_.ext_feedback_sent;
-                        if (ack.state_revision > stats_.ext_state_revision) {
-                            stats_.ext_state_revision = ack.state_revision;
-                        }
+                    if (v4so_decode_ack(payload.data(), payload.size(), ack, &ferr) &&
+                        ack.lineage_id == expected_lineage &&
+                        ack.feedback_id == qfb.pkt.feedback_id) {
+                        transport_ok = true;
+                        accepted = (ack.accepted != 0u);
+                        ack_rev = ack.state_revision;
+                        aev.accepted = ack.accepted ? 1u : 0u;
+                        aev.state_revision = ack.state_revision;
+                        aev.reason = ack.reason;
+                    } else {
+                        aev.dropped = 1u;
+                        aev.reason = ferr.empty() ? "feedback_ack_mismatch" : ferr;
                     }
                 } else {
-                    std::lock_guard<std::mutex> lk(mu_);
+                    aev.dropped = 1u;
+                    aev.reason = ferr.empty() ? "feedback_transport_error" : ferr;
+                }
+            } else {
+                aev.dropped = 1u;
+                aev.reason = ferr.empty() ? "feedback_encode_error" : ferr;
+            }
+            {
+                std::lock_guard<std::mutex> lk(mu_);
+                if (transport_ok) {
+                    ++stats_.ext_feedback_sent;
+                    if (accepted) ++stats_.ext_feedback_applied;
+                    else ++stats_.ext_feedback_refused;
+                    if (ack_rev > stats_.ext_state_revision) stats_.ext_state_revision = ack_rev;
+                } else {
                     ++stats_.ext_feedback_drops;
                 }
+            }
+            {
+                std::lock_guard<std::mutex> lk(ext_mu_);
+                if (ext_feedback_ack_inbox_.size() >= V4_ORGAN_QUEUE_CAP) {
+                    ext_feedback_ack_inbox_.pop_front();
+                }
+                ext_feedback_ack_inbox_.push_back(std::move(aev));
             }
         }
 
@@ -435,12 +533,13 @@ void OrganHub::ext_worker_loop() {
                     if (resp_kind == V4SO_KIND_RESPONSE) {
                         ok_wire = v4so_decode_response(payload.data(), payload.size(), bundle, &qerr);
                         if (ok_wire) {
-                            // Verify exact echo of lineage, intent, generation, geometry, and profile
+                            // Verify exact echo of lineage, intent, generation, geometry, and non-empty profile
                             if (bundle.lineage_id != req.query.lineage_id ||
                                 !(bundle.intent_id == req.query.intent_id) ||
                                 bundle.wait_generation != req.query.wait_generation ||
                                 !(bundle.geom_key == req.query.geom_key) ||
-                                (!expected_fp.empty() && bundle.profile_fingerprint != expected_fp)) {
+                                expected_fp.empty() ||
+                                bundle.profile_fingerprint != expected_fp) {
                                 bundle.status = SemanticStatus::INCOMPATIBLE;
                                 bundle.members.clear();
                                 bundle.reason = "response_echo_or_profile_mismatch";
@@ -488,6 +587,7 @@ void OrganHub::ext_worker_loop() {
                 }
             }
 
+            bool dropped_result = false;
             {
                 std::lock_guard<std::mutex> lk(ext_mu_);
                 if (bundle.service_state_revision > ext_last_state_rev_) {
@@ -495,10 +595,13 @@ void OrganHub::ext_worker_loop() {
                 }
                 if (ext_result_inbox_.size() >= V4_ORGAN_QUEUE_CAP) {
                     ext_result_inbox_.pop_front();
-                    std::lock_guard<std::mutex> slk(mu_);
-                    ++stats_.ext_queue_drops;
+                    dropped_result = true;
                 }
                 ext_result_inbox_.push_back(std::move(bundle));
+            }
+            if (dropped_result) {
+                std::lock_guard<std::mutex> slk(mu_);
+                ++stats_.ext_queue_drops;
             }
         }
     }
@@ -1139,6 +1242,20 @@ bool OrganHub::validate_shadow_commissioning(size_t min_pairs, float min_mean_co
 }
 
 void OrganHub::serialize_state(std::vector<uint8_t>& out) const {
+    // Take external metadata snapshot FIRST under ext_mu_, release it, THEN lock mu_.
+    // Strict invariant: mu_ and ext_mu_ are NEVER nested!
+    std::string ep_str, lin_str, fp_str;
+    GeometryKey egk{};
+    uint64_t erev = 0;
+    {
+        std::lock_guard<std::mutex> elk(ext_mu_);
+        ep_str = ext_endpoint_str_;
+        lin_str = ext_lineage_id_;
+        fp_str = ext_profile_fp_;
+        egk = ext_geom_key_;
+        erev = ext_last_state_rev_;
+    }
+
     std::lock_guard<std::mutex> lk(mu_);
     ser_pod(out, kOrganSerMagic);
     ser_pod(out, kOrganSerVer);
@@ -1158,7 +1275,7 @@ void OrganHub::serialize_state(std::vector<uint8_t>& out) const {
     const uint32_t nsp = static_cast<uint32_t>(shadow_pairs_.size());
     ser_pod(out, nsp);
     for (const auto& sp : shadow_pairs_) ser_pod(out, sp);
-    // V3 external semantic organ reference metadata (never socket handles/process state)
+    // External semantic organ reference metadata (never socket handles/process state)
     uint8_t has_ext = ext_configured_.load(std::memory_order_relaxed) ? 1u : 0u;
     ser_pod(out, has_ext);
     uint32_t ecap = ext_cap_id_.load(std::memory_order_relaxed);
@@ -1170,146 +1287,190 @@ void OrganHub::serialize_state(std::vector<uint8_t>& out) const {
         ser_pod(out, n);
         out.insert(out.end(), s.begin(), s.begin() + n);
     };
-    std::lock_guard<std::mutex> elk(ext_mu_);
-    ser_str(ext_endpoint_str_);
-    ser_str(ext_lineage_id_);
-    ser_str(ext_profile_fp_);
-    ser_pod(out, ext_geom_key_);
-    ser_pod(out, ext_last_state_rev_);
+    ser_str(ep_str);
+    ser_str(lin_str);
+    ser_str(fp_str);
+    ser_pod(out, egk);
+    ser_pod(out, erev);
 }
 
 bool OrganHub::deserialize_state(const uint8_t* data, size_t len) {
     size_t off = 0;
     uint32_t magic = 0, ver = 0;
     if (!des_pod(data, len, off, magic) || !des_pod(data, len, off, ver)) return false;
-    if (magic != kOrganSerMagic || (ver != 1u && ver != 2u && ver != kOrganSerVer)) return false;
-    std::lock_guard<std::mutex> lk(mu_);
-    uint64_t sv = 1;
-    if (!des_pod(data, len, off, sv) ||
-        !des_pod(data, len, off, response_seq_)) return false;
-    if (ver == 1u) {
-        OrganHubStatsV1 sv1{};
-        if (!des_pod(data, len, off, sv1)) return false;
-        stats_ = OrganHubStats{};
-        stats_.open_waits = sv1.open_waits;
-        stats_.dispatched = sv1.dispatched;
-        stats_.admitted_refused = sv1.admitted_refused;
-        stats_.resumed_exact = sv1.resumed_exact;
-        stats_.expired = sv1.expired;
-        stats_.abandoned = sv1.abandoned;
-        stats_.late_as_obs = sv1.late_as_obs;
-        stats_.duplicates_dropped = sv1.duplicates_dropped;
-        stats_.cross_branch_rejects = sv1.cross_branch_rejects;
-        stats_.foreign_rejects = sv1.foreign_rejects;
-        stats_.nonfinite_rejects = sv1.nonfinite_rejects;
-        stats_.feedback_applied = sv1.feedback_applied;
-        stats_.feedback_rejected = sv1.feedback_rejected;
-        stats_.queue_drops = sv1.queue_drops;
-        stats_.expressions_delivered = sv1.expressions_delivered;
-        stats_.shadow_pairs_stored = sv1.shadow_pairs_stored;
-        stats_.shadow_validated = sv1.shadow_validated;
-    } else if (ver == 2u) {
-        OrganHubStatsV2 sv2{};
-        if (!des_pod(data, len, off, sv2)) return false;
-        stats_ = OrganHubStats{};
-        stats_.open_waits = sv2.open_waits;
-        stats_.dispatched = sv2.dispatched;
-        stats_.admitted_refused = sv2.admitted_refused;
-        stats_.resumed_exact = sv2.resumed_exact;
-        stats_.expired = sv2.expired;
-        stats_.abandoned = sv2.abandoned;
-        stats_.late_as_obs = sv2.late_as_obs;
-        stats_.duplicates_dropped = sv2.duplicates_dropped;
-        stats_.cross_branch_rejects = sv2.cross_branch_rejects;
-        stats_.foreign_rejects = sv2.foreign_rejects;
-        stats_.nonfinite_rejects = sv2.nonfinite_rejects;
-        stats_.feedback_applied = sv2.feedback_applied;
-        stats_.feedback_rejected = sv2.feedback_rejected;
-        stats_.queue_drops = sv2.queue_drops;
-        stats_.expressions_delivered = sv2.expressions_delivered;
-        stats_.refused_responses = sv2.refused_responses;
-        stats_.publish_failures = sv2.publish_failures;
-        stats_.shadow_pairs_stored = sv2.shadow_pairs_stored;
-        stats_.shadow_validated = sv2.shadow_validated;
-    } else {
-        if (!des_pod(data, len, off, stats_)) return false;
-    }
-    state_version_.store(sv, std::memory_order_relaxed);
-    uint32_t nw = 0;
-    if (!des_pod(data, len, off, nw) || nw > 4096u) return false;
-    waits_.resize(nw);
-    for (uint32_t i = 0; i < nw; ++i) {
-        if (!des_pod(data, len, off, waits_[i])) return false;
-    }
-    uint32_t nt = 0;
-    if (!des_pod(data, len, off, nt) || nt > V4_ORGAN_TOMBSTONE_CAP) return false;
-    tombstone_ring_.clear();
-    tombstone_set_.clear();
-    for (uint32_t i = 0; i < nt; ++i) {
-        uint64_t t = 0;
-        if (!des_pod(data, len, off, t)) return false;
-        tombstone_ring_.push_back(t);
-        tombstone_set_.insert(t);
-    }
-    uint32_t nm = 0;
-    if (!des_pod(data, len, off, nm) || nm > 4096u) return false;
-    episodic_mem_.resize(nm);
-    for (uint32_t i = 0; i < nm; ++i) {
-        if (!des_pod(data, len, off, episodic_mem_[i])) return false;
-    }
-    shadow_pairs_.clear();
-    if (off + sizeof(uint32_t) <= len) {
-        uint32_t nsp = 0;
-        if (!des_pod(data, len, off, nsp) || nsp > V4_MAX_SHADOW_PAIRS) return false;
-        shadow_pairs_.resize(nsp);
-        for (uint32_t i = 0; i < nsp; ++i) {
-            if (!des_pod(data, len, off, shadow_pairs_[i])) return false;
+    if (magic != kOrganSerMagic || (ver != 1u && ver != 2u && ver != 3u && ver != kOrganSerVer)) return false;
+
+    uint8_t has_ext = 0;
+    uint32_t ecap = 0;
+    uint64_t eto = 30000u, erev = 0;
+    std::string ep_str, lin_str, fp_str;
+    GeometryKey egk{};
+    bool got_ext_meta = false;
+
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        uint64_t sv = 1;
+        if (!des_pod(data, len, off, sv) ||
+            !des_pod(data, len, off, response_seq_)) return false;
+        if (ver == 1u) {
+            OrganHubStatsV1 sv1{};
+            if (!des_pod(data, len, off, sv1)) return false;
+            stats_ = OrganHubStats{};
+            stats_.open_waits = sv1.open_waits;
+            stats_.dispatched = sv1.dispatched;
+            stats_.admitted_refused = sv1.admitted_refused;
+            stats_.resumed_exact = sv1.resumed_exact;
+            stats_.expired = sv1.expired;
+            stats_.abandoned = sv1.abandoned;
+            stats_.late_as_obs = sv1.late_as_obs;
+            stats_.duplicates_dropped = sv1.duplicates_dropped;
+            stats_.cross_branch_rejects = sv1.cross_branch_rejects;
+            stats_.foreign_rejects = sv1.foreign_rejects;
+            stats_.nonfinite_rejects = sv1.nonfinite_rejects;
+            stats_.feedback_applied = sv1.feedback_applied;
+            stats_.feedback_rejected = sv1.feedback_rejected;
+            stats_.queue_drops = sv1.queue_drops;
+            stats_.expressions_delivered = sv1.expressions_delivered;
+            stats_.shadow_pairs_stored = sv1.shadow_pairs_stored;
+            stats_.shadow_validated = sv1.shadow_validated;
+        } else if (ver == 2u) {
+            OrganHubStatsV2 sv2{};
+            if (!des_pod(data, len, off, sv2)) return false;
+            stats_ = OrganHubStats{};
+            stats_.open_waits = sv2.open_waits;
+            stats_.dispatched = sv2.dispatched;
+            stats_.admitted_refused = sv2.admitted_refused;
+            stats_.resumed_exact = sv2.resumed_exact;
+            stats_.expired = sv2.expired;
+            stats_.abandoned = sv2.abandoned;
+            stats_.late_as_obs = sv2.late_as_obs;
+            stats_.duplicates_dropped = sv2.duplicates_dropped;
+            stats_.cross_branch_rejects = sv2.cross_branch_rejects;
+            stats_.foreign_rejects = sv2.foreign_rejects;
+            stats_.nonfinite_rejects = sv2.nonfinite_rejects;
+            stats_.feedback_applied = sv2.feedback_applied;
+            stats_.feedback_rejected = sv2.feedback_rejected;
+            stats_.queue_drops = sv2.queue_drops;
+            stats_.expressions_delivered = sv2.expressions_delivered;
+            stats_.refused_responses = sv2.refused_responses;
+            stats_.publish_failures = sv2.publish_failures;
+            stats_.shadow_pairs_stored = sv2.shadow_pairs_stored;
+            stats_.shadow_validated = sv2.shadow_validated;
+        } else if (ver == 3u) {
+            OrganHubStatsV3 sv3{};
+            if (!des_pod(data, len, off, sv3)) return false;
+            stats_ = OrganHubStats{};
+            stats_.open_waits = sv3.open_waits;
+            stats_.dispatched = sv3.dispatched;
+            stats_.admitted_refused = sv3.admitted_refused;
+            stats_.resumed_exact = sv3.resumed_exact;
+            stats_.expired = sv3.expired;
+            stats_.abandoned = sv3.abandoned;
+            stats_.late_as_obs = sv3.late_as_obs;
+            stats_.duplicates_dropped = sv3.duplicates_dropped;
+            stats_.cross_branch_rejects = sv3.cross_branch_rejects;
+            stats_.foreign_rejects = sv3.foreign_rejects;
+            stats_.nonfinite_rejects = sv3.nonfinite_rejects;
+            stats_.feedback_applied = sv3.feedback_applied;
+            stats_.feedback_rejected = sv3.feedback_rejected;
+            stats_.queue_drops = sv3.queue_drops;
+            stats_.expressions_delivered = sv3.expressions_delivered;
+            stats_.refused_responses = sv3.refused_responses;
+            stats_.publish_failures = sv3.publish_failures;
+            stats_.shadow_pairs_stored = sv3.shadow_pairs_stored;
+            stats_.shadow_validated = sv3.shadow_validated;
+            stats_.ext_requests_sent = sv3.ext_requests_sent;
+            stats_.ext_queue_drops = sv3.ext_queue_drops;
+            stats_.ext_errors = sv3.ext_errors;
+            stats_.ext_busy = sv3.ext_busy;
+            stats_.ext_feedback_sent = sv3.ext_feedback_sent;
+            stats_.ext_feedback_drops = sv3.ext_feedback_drops;
+            stats_.ext_state_revision = sv3.ext_state_revision;
+            stats_.ext_available = sv3.ext_available;
+            stats_.ext_last_latency_ms = sv3.ext_last_latency_ms;
+        } else {
+            if (!des_pod(data, len, off, stats_)) return false;
         }
-        stats_.shadow_pairs_stored = shadow_pairs_.size();
-    }
-    if (ver >= 3u && off < len) {
-        auto des_str = [&](std::string& s) -> bool {
-            uint16_t n = 0;
-            if (!des_pod(data, len, off, n) || off + n > len) return false;
-            s.assign(reinterpret_cast<const char*>(data + off), n);
-            off += n;
-            return true;
-        };
-        uint8_t has_ext = 0;
-        uint32_t ecap = 0;
-        uint64_t eto = 30000u, erev = 0;
-        std::string ep_str, lin_str, fp_str;
-        GeometryKey gk{};
-        if (des_pod(data, len, off, has_ext) &&
-            des_pod(data, len, off, ecap) &&
-            des_pod(data, len, off, eto) &&
-            des_str(ep_str) && des_str(lin_str) && des_str(fp_str) &&
-            des_pod(data, len, off, gk) &&
-            des_pod(data, len, off, erev)) {
-            std::lock_guard<std::mutex> elk(ext_mu_);
-            if (has_ext && !ep_str.empty() && !ext_configured_.load(std::memory_order_relaxed)) {
-                ext_endpoint_str_ = ep_str;
-                ext_lineage_id_ = lin_str;
-                ext_profile_fp_ = fp_str;
-                ext_geom_key_ = gk;
-                ext_cap_id_.store(ecap, std::memory_order_relaxed);
-                ext_timeout_ms_.store(eto, std::memory_order_relaxed);
+        state_version_.store(sv, std::memory_order_relaxed);
+        uint32_t nw = 0;
+        if (!des_pod(data, len, off, nw) || nw > 4096u) return false;
+        waits_.resize(nw);
+        for (uint32_t i = 0; i < nw; ++i) {
+            if (!des_pod(data, len, off, waits_[i])) return false;
+        }
+        uint32_t nt = 0;
+        if (!des_pod(data, len, off, nt) || nt > V4_ORGAN_TOMBSTONE_CAP) return false;
+        tombstone_ring_.clear();
+        tombstone_set_.clear();
+        for (uint32_t i = 0; i < nt; ++i) {
+            uint64_t t = 0;
+            if (!des_pod(data, len, off, t)) return false;
+            tombstone_ring_.push_back(t);
+            tombstone_set_.insert(t);
+        }
+        uint32_t nm = 0;
+        if (!des_pod(data, len, off, nm) || nm > 4096u) return false;
+        episodic_mem_.resize(nm);
+        for (uint32_t i = 0; i < nm; ++i) {
+            if (!des_pod(data, len, off, episodic_mem_[i])) return false;
+        }
+        shadow_pairs_.clear();
+        if (off + sizeof(uint32_t) <= len) {
+            uint32_t nsp = 0;
+            if (!des_pod(data, len, off, nsp) || nsp > V4_MAX_SHADOW_PAIRS) return false;
+            shadow_pairs_.resize(nsp);
+            for (uint32_t i = 0; i < nsp; ++i) {
+                if (!des_pod(data, len, off, shadow_pairs_[i])) return false;
             }
-            if (erev > ext_last_state_rev_) ext_last_state_rev_ = erev;
+            stats_.shadow_pairs_stored = shadow_pairs_.size();
         }
-    }
-    // Re-enqueue in-flight REGISTERED episodic waits into request_outbox_ so they survive checkpoint/restore.
-    // External semantic waits are NOT blindly re-injected into the episodic store!
-    request_outbox_.clear();
-    const uint32_t ext_cap = ext_cap_id_.load(std::memory_order_relaxed);
-    for (const auto& w : waits_) {
-        if (w.state == WaitState::REGISTERED && w.cap_id != ext_cap &&
-            request_outbox_.size() < V4_ORGAN_QUEUE_CAP) {
-            request_outbox_.push_back(QueuedRequest{
-                w.env, w.cap_id, w.created_ms, w.as_of_release_seq, w.hint_influenced});
+        if (ver >= 3u && off < len) {
+            auto des_str = [&](std::string& s) -> bool {
+                uint16_t n = 0;
+                if (!des_pod(data, len, off, n) || off + n > len) return false;
+                s.assign(reinterpret_cast<const char*>(data + off), n);
+                off += n;
+                return true;
+            };
+            if (des_pod(data, len, off, has_ext) &&
+                des_pod(data, len, off, ecap) &&
+                des_pod(data, len, off, eto) &&
+                des_str(ep_str) && des_str(lin_str) && des_str(fp_str) &&
+                des_pod(data, len, off, egk) &&
+                des_pod(data, len, off, erev)) {
+                got_ext_meta = true;
+            }
         }
+        // Re-enqueue in-flight REGISTERED episodic waits into request_outbox_.
+        // Non-requeued external semantic waits deliberately EXPIRE on restore (never silently dangling!).
+        request_outbox_.clear();
+        const uint32_t active_ext_cap = (ecap != 0u) ? ecap : ext_cap_id_.load(std::memory_order_relaxed);
+        for (auto& w : waits_) {
+            if (w.state != WaitState::REGISTERED) continue;
+            if (active_ext_cap != 0u && w.cap_id == active_ext_cap) {
+                w.state = WaitState::EXPIRED;
+                w.winning_status = 1u;
+                ++stats_.expired;
+            } else if (request_outbox_.size() < V4_ORGAN_QUEUE_CAP) {
+                request_outbox_.push_back(QueuedRequest{
+                    w.env, w.cap_id, w.created_ms, w.as_of_release_seq, w.hint_influenced});
+            }
+        }
+        stats_.open_waits = open_wait_count_locked();
+    }  // mu_ released BEFORE acquiring ext_mu_!
+
+    if (got_ext_meta) {
+        std::lock_guard<std::mutex> elk(ext_mu_);
+        if (has_ext && !ep_str.empty() && !ext_configured_.load(std::memory_order_relaxed)) {
+            ext_endpoint_str_ = ep_str;
+            ext_lineage_id_ = lin_str;
+            ext_profile_fp_ = fp_str;
+            ext_geom_key_ = egk;
+            ext_cap_id_.store(ecap, std::memory_order_relaxed);
+            ext_timeout_ms_.store(eto, std::memory_order_relaxed);
+        }
+        if (erev > ext_last_state_rev_) ext_last_state_rev_ = erev;
     }
-    stats_.open_waits = open_wait_count_locked();
     return true;
 }
 

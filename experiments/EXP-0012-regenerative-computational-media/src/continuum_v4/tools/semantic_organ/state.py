@@ -21,6 +21,7 @@ SCHEMA_VERSION = 1
 DEFAULT_MAX_CORPUS = 4096
 DEFAULT_MAX_TX = 2048
 DEFAULT_MAX_FEEDBACK = 4096
+DEFAULT_MAX_ASSOCIATIONS = 2048
 
 
 @dataclass
@@ -76,12 +77,16 @@ class OrganStateStore:
         max_corpus: int = DEFAULT_MAX_CORPUS,
         max_tx: int = DEFAULT_MAX_TX,
         max_feedback: int = DEFAULT_MAX_FEEDBACK,
+        max_associations: int = DEFAULT_MAX_ASSOCIATIONS,
     ) -> None:
         self.db_path = Path(db_path)
-        self.lineage_id = lineage_id
+        self.lineage_id = str(lineage_id).strip()
+        if not self.lineage_id:
+            raise ValueError("lineage_id must be non-empty")
         self.max_corpus = max(16, int(max_corpus))
         self.max_tx = max(64, int(max_tx))
         self.max_feedback = max(64, int(max_feedback))
+        self.max_associations = max(32, int(max_associations))
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False, timeout=15.0)
@@ -173,6 +178,15 @@ class OrganStateStore:
                 self._conn.execute(
                     "INSERT OR IGNORE INTO organ_meta(key, value) VALUES (?, ?)",
                     (k, v),
+                )
+            existing_lin = self._conn.execute(
+                "SELECT value FROM organ_meta WHERE key='lineage_id'"
+            ).fetchone()
+            if existing_lin is not None and str(existing_lin["value"]) != self.lineage_id:
+                stored = str(existing_lin["value"])
+                self._conn.close()
+                raise ValueError(
+                    f"DB lineage mismatch: store bound to {stored!r}, requested {self.lineage_id!r}"
                 )
             self._conn.commit()
 
@@ -269,6 +283,36 @@ class OrganStateStore:
             self._conn.commit()
             return rev
 
+    def _prune_associations_locked(self) -> None:
+        # Remove associations referencing corpus IDs that no longer exist.
+        self._conn.execute(
+            "DELETE FROM associations WHERE memory_id NOT IN (SELECT DISTINCT source_id FROM corpus)"
+        )
+        cnt = int(self._conn.execute("SELECT COUNT(*) FROM associations").fetchone()[0])
+        if cnt <= self.max_associations:
+            return
+        excess = cnt - self.max_associations
+        self._conn.execute(
+            """
+            DELETE FROM associations WHERE rowid IN (
+                SELECT rowid FROM associations
+                ORDER BY updated_ms ASC, last_reused_ms ASC
+                LIMIT ?
+            )
+            """,
+            (excess,),
+        )
+
+    def _prune_feedback_locked(self) -> None:
+        cnt = int(self._conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0])
+        if cnt <= self.max_feedback:
+            return
+        excess = cnt - self.max_feedback
+        self._conn.execute(
+            "DELETE FROM feedback WHERE rowid IN (SELECT rowid FROM feedback ORDER BY created_ms ASC LIMIT ?)",
+            (excess,),
+        )
+
     def _prune_corpus_locked(self) -> None:
         # Preferentially retain independent reference corpus rows over derived session memories.
         cnt = int(self._conn.execute("SELECT COUNT(*) FROM corpus").fetchone()[0])
@@ -285,6 +329,7 @@ class OrganStateStore:
             """,
             (excess,),
         )
+        self._prune_associations_locked()
 
     def load_corpus(self, geom_fingerprint: Optional[str] = None) -> List[CorpusRow]:
         with self._lock:
@@ -336,11 +381,14 @@ class OrganStateStore:
                 diagnostic=json.loads(str(r["diagnostic_json"])),
             )
 
-    def put_transaction(self, tx: TransactionRow) -> None:
+    def put_transaction(self, tx: TransactionRow) -> bool:
+        """Persist first transaction for (lineage, intent_id, wait_generation) without overwriting."""
+        if tx.lineage != self.lineage_id:
+            raise ValueError(f"Transaction lineage mismatch: {tx.lineage!r} != {self.lineage_id!r}")
         with self._lock:
-            self._conn.execute(
+            cur = self._conn.execute(
                 """
-                INSERT OR REPLACE INTO transactions(
+                INSERT OR IGNORE INTO transactions(
                     lineage, intent_id, wait_generation, request_fingerprint, decision,
                     response_frame, created_ms, settled_ms, result_state, state_revision,
                     source_refs_json, diagnostic_json
@@ -361,6 +409,7 @@ class OrganStateStore:
                     json.dumps(tx.diagnostic, ensure_ascii=False),
                 ),
             )
+            inserted = cur.rowcount > 0
             cnt = int(self._conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0])
             if cnt > self.max_tx:
                 excess = cnt - self.max_tx
@@ -373,6 +422,41 @@ class OrganStateStore:
                     (excess,),
                 )
             self._conn.commit()
+            return inserted
+
+    def get_recent_prior_notes(self, lineage: str, limit: int = 4) -> List[str]:
+        """Return bounded derived interaction summaries for the SAME lineage only."""
+        if lineage != self.lineage_id or limit <= 0:
+            return []
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT intent_id, wait_generation, state_revision, source_refs_json, diagnostic_json
+                FROM transactions
+                WHERE lineage=? AND result_state='STATUS_0'
+                ORDER BY settled_ms DESC
+                LIMIT ?
+                """,
+                (lineage, int(limit)),
+            ).fetchall()
+            notes: List[str] = []
+            for r in rows:
+                try:
+                    diag = json.loads(str(r["diagnostic_json"]))
+                except Exception:
+                    diag = {}
+                try:
+                    refs = json.loads(str(r["source_refs_json"]))
+                except Exception:
+                    refs = []
+                mtxt = diag.get("members_text") or []
+                excerpt = str(mtxt[0])[:160] if mtxt else ""
+                if excerpt:
+                    ref_str = ",".join(str(x) for x in refs[:3])
+                    notes.append(
+                        f"[derived prior intent={r['intent_id']} wg={r['wait_generation']} rev={r['state_revision']} refs={ref_str}] {excerpt}"
+                    )
+            return notes
 
     def load_associations(self, context_key: Optional[str] = None) -> Dict[Tuple[str, str], float]:
         with self._lock:
@@ -415,6 +499,8 @@ class OrganStateStore:
         geom_fingerprint: Optional[str] = None,
     ) -> Tuple[bool, int, str]:
         now_ms = int(time.time() * 1000)
+        if lineage != self.lineage_id:
+            return False, self.state_revision(), "lineage_mismatch"
         with self._lock:
             existing = self._conn.execute(
                 "SELECT accepted, reason FROM feedback WHERE feedback_id=?",
@@ -432,6 +518,7 @@ class OrganStateStore:
                     """,
                     (feedback_id, lineage, ref_intent_id, ref_act_id, context_sig_hash, kind, confidence, desired_granularity, now_ms),
                 )
+                self._prune_feedback_locked()
                 self._conn.commit()
                 return False, self.state_revision(), "confidence_below_threshold"
 
@@ -440,6 +527,19 @@ class OrganStateStore:
                 "UPDATE associations SET weight = MAX(0.25, MIN(3.0, 0.98 * weight + 0.02)), updated_ms=?",
                 (now_ms,),
             )
+
+            # Determine deterministic semantic cue key shared with retrieval (cue:<nearest_corpus_id>).
+            semantic_cue_key = ""
+            crows_for_cue: List[CorpusRow] = []
+            if cue_vec is not None:
+                crows_for_cue = self.load_corpus(geom_fingerprint)
+                if crows_for_cue:
+                    cue = np.asarray(cue_vec, dtype=np.float32)
+                    nrm = float(np.linalg.norm(cue))
+                    if nrm > 1e-8 and np.all(np.isfinite(cue)):
+                        cue = cue / nrm
+                        best_cue = max(crows_for_cue, key=lambda cr: float(np.dot(cue, cr.vec_256)))
+                        semantic_cue_key = f"cue:{best_cue.source_id}"
 
             # Find target memory_id(s): prefer source_refs recorded for ref_intent_id,
             # else nearest corpus entry by cue_vec if provided.
@@ -452,15 +552,8 @@ class OrganStateStore:
                 refs = json.loads(str(tx_row["source_refs_json"]))
                 targets = [str(r) for r in refs if r]
 
-            if not targets and cue_vec is not None:
-                crows = self.load_corpus(geom_fingerprint)
-                if crows:
-                    cue = np.asarray(cue_vec, dtype=np.float32)
-                    nrm = float(np.linalg.norm(cue))
-                    if nrm > 1e-8 and np.all(np.isfinite(cue)):
-                        cue = cue / nrm
-                        best = max(crows, key=lambda cr: float(np.dot(cue, cr.vec_256)))
-                        targets = [best.source_id]
+            if not targets and semantic_cue_key:
+                targets = [semantic_cue_key[len("cue:"):]]
 
             if not targets:
                 self._conn.execute(
@@ -471,12 +564,14 @@ class OrganStateStore:
                     """,
                     (feedback_id, lineage, ref_intent_id, ref_act_id, context_sig_hash, kind, confidence, desired_granularity, now_ms),
                 )
+                self._prune_feedback_locked()
                 self._conn.commit()
                 return False, self.state_revision(), "no_matching_memory_target"
 
             # Weak bounded boost (never claims truth, only shifts future retrieval salience).
+            # Unified context key: global "*" + deterministic semantic cue key ("cue:<nearest_source_id>").
             delta = 0.25 * float(confidence)
-            ctx_keys = ["*", str(context_sig_hash)] if context_sig_hash and context_sig_hash != "0" else ["*"]
+            ctx_keys = ["*", semantic_cue_key] if semantic_cue_key else ["*"]
             for ck in ctx_keys:
                 for mid in targets[:4]:
                     cur = self._conn.execute(
@@ -496,6 +591,7 @@ class OrganStateStore:
                         """,
                         (ck, mid, new_w, float(confidence), now_ms, now_ms),
                     )
+            self._prune_associations_locked()
 
             self._conn.execute(
                 """
@@ -503,15 +599,9 @@ class OrganStateStore:
                                      kind, confidence, desired_granularity, accepted, reason, created_ms)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'applied_weak_salience', ?)
                 """,
-                (feedback_id, lineage, ref_intent_id, ref_act_id, context_sig_hash, kind, confidence, desired_granularity, now_ms),
+                (feedback_id, lineage, ref_intent_id, ref_act_id, semantic_cue_key or context_sig_hash, kind, confidence, desired_granularity, now_ms),
             )
-            cnt = int(self._conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0])
-            if cnt > self.max_feedback:
-                excess = cnt - self.max_feedback
-                self._conn.execute(
-                    "DELETE FROM feedback WHERE rowid IN (SELECT rowid FROM feedback ORDER BY created_ms ASC LIMIT ?)",
-                    (excess,),
-                )
+            self._prune_feedback_locked()
             rev = self.bump_revision_locked()
             self._conn.commit()
             return True, rev, "applied_weak_salience"

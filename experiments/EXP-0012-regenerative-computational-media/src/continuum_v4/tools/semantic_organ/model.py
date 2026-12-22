@@ -107,9 +107,14 @@ class LocalOpenAIChatClient:
                     "text": h.row.text,
                 }
             )
+        for cm in context_summary:
+            for am in cm.get("approx_matches") or []:
+                sid = am.get("source_id")
+                if sid:
+                    allowed_ids.add(str(sid))
         user_payload = {
             "retrieved_sources": sources_block,
-            "native_context_meta": context_summary,
+            "native_context_history": context_summary,
             "prior_derived_notes": prior_notes or [],
             "instruction": (
                 "Respond ONLY with valid JSON: "
@@ -117,6 +122,7 @@ class LocalOpenAIChatClient:
                 '"candidates":[{"text":"concise factual or hypothesis statement",'
                 '"cited_source_ids":["..."],"confidence":0.0-1.0,"is_inference":true|false}]}. '
                 "Return 1-4 concise statements when decision=OK, or 0 candidates when UNKNOWN/REFUSE. "
+                "Consider the ordered native_context_history hypotheses (independent vs derived) and prior_derived_notes (fallible same-lineage history). "
                 "Distinguish source-grounded reports from context-derived inference. Do not invent source IDs."
             ),
         }
