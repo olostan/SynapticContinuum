@@ -275,6 +275,11 @@ bool OrganHub::try_submit_external_request(const IntentEnvelope& env,
         if (err) *err = "external semantic organ not configured";
         return false;
     }
+    if (!ext_queries_enabled_.load(std::memory_order_relaxed)) {
+        ext_silence_suppressed_.fetch_add(1ULL, std::memory_order_relaxed);
+        if (err) *err = "external semantic query disabled during sensory silence";
+        return false;
+    }
     // Check bounded external queue capacity BEFORE registering wait so BUSY never strands a waiter.
     std::string lineage_id;
     std::string profile_fp;

@@ -189,6 +189,11 @@ public:
                                            const GeometryKey& geom_key,
                                            std::string* err = nullptr);
     bool external_configured() const { return ext_configured_.load(std::memory_order_relaxed); }
+    // Strict separation: allows disabling external semantic queries (e.g. during sensory silence)
+    // while keeping internal episodic recall completely enabled.
+    void set_external_queries_enabled(bool enabled) { ext_queries_enabled_.store(enabled, std::memory_order_relaxed); }
+    bool external_queries_enabled() const { return ext_queries_enabled_.load(std::memory_order_relaxed); }
+    uint64_t ext_silence_suppressed() const { return ext_silence_suppressed_.load(std::memory_order_relaxed); }
     uint32_t external_cap_id() const { return ext_cap_id_.load(std::memory_order_relaxed); }
     uint64_t external_timeout_ms() const { return ext_timeout_ms_.load(std::memory_order_relaxed); }
     const std::string& external_profile_fingerprint() const { return ext_profile_fp_; }
@@ -344,6 +349,8 @@ private:
     std::atomic<bool>                            ext_stop_{false};
     std::atomic<bool>                            ext_running_{false};
     std::atomic<bool>                            ext_configured_{false};
+    std::atomic<bool>                            ext_queries_enabled_{true};
+    std::atomic<uint64_t>                        ext_silence_suppressed_{0};
     std::atomic<uint32_t>                        ext_cap_id_{0};
     std::atomic<uint64_t>                        ext_timeout_ms_{30000};
     LoopbackEndpoint                             ext_endpoint_;

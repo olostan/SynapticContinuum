@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections import deque
 import hashlib
 import ipaddress
 import json
 import os
 from pathlib import Path
 import socketserver
+import struct
 import sys
 import threading
 import time
@@ -87,6 +89,7 @@ class SemanticOrganEngine:
         profile: Optional[EmbeddingProfile] = None,
         queue_cap: int = 8,
         min_top_cos: float = 0.20,
+        feedback_mode: str = "real",
         diagnostic_log_path: Optional[Path] = None,
         diagnostic_log_max_bytes: int = 4 * 1024 * 1024,
     ) -> None:
@@ -95,6 +98,9 @@ class SemanticOrganEngine:
         self.encoder = encoder
         self.profile = profile if profile is not None else default_eg2_profile()
         self.profile_fingerprint = self.profile.fingerprint()
+        if feedback_mode not in ("real", "sham", "disabled"):
+            raise ValueError(f"Unsupported feedback_mode: {feedback_mode!r}")
+        self.feedback_mode = feedback_mode
         gk = self.profile.to_geometry_key_dict()
         self.geom_key = GeometryKey(
             space_id=int(gk["space_id"]),
@@ -123,9 +129,50 @@ class SemanticOrganEngine:
         self._inflight_or_queued = 0
         self._model_sem = threading.Semaphore(1)  # concurrency = 1
         self._diag_lock = threading.Lock()
+        self._diag_counters: Dict[str, int] = {
+            "queries_total": 0,
+            "queries_ok": 0,
+            "queries_replayed": 0,
+            "queries_repeated_vec": 0,
+            "queries_refused": 0,
+            "queries_busy": 0,
+            "queries_incompatible": 0,
+            "queries_error": 0,
+            "feedback_total": 0,
+            "feedback_applied": 0,
+            "feedback_refused": 0,
+            "feedback_sham": 0,
+        }
+        self._refusal_reasons: Dict[str, int] = {}
+        self._recent_vec_hashes: deque = deque(maxlen=64)
 
         self.store.set_meta("model_id", self.llm.model)
         self.store.set_meta("profile_fingerprint", self.profile_fingerprint)
+        self.store.set_meta("feedback_mode", self.feedback_mode)
+
+    def diagnostics_summary(self) -> Dict[str, Any]:
+        with self._diag_lock:
+            return {
+                "counters": dict(self._diag_counters),
+                "refusal_reasons": dict(self._refusal_reasons),
+                "feedback_mode": self.feedback_mode,
+                "state_revision": self.store.state_revision(),
+            }
+
+    def _bump_diag(self, key: str, refusal_reason: str = "") -> None:
+        with self._diag_lock:
+            self._diag_counters[key] = self._diag_counters.get(key, 0) + 1
+            if refusal_reason:
+                self._refusal_reasons[refusal_reason] = self._refusal_reasons.get(refusal_reason, 0) + 1
+
+    def _record_vec_hash(self, qvec: List[float]) -> bool:
+        vh = hashlib.blake2b(np.asarray(qvec, dtype="<f4").tobytes(), digest_size=8).hexdigest()
+        with self._diag_lock:
+            is_repeat = vh in self._recent_vec_hashes
+            self._recent_vec_hashes.append(vh)
+            if is_repeat:
+                self._diag_counters["queries_repeated_vec"] += 1
+            return is_repeat
 
     def _encoder_status(self) -> Tuple[bool, str]:
         if self.encoder is None:
@@ -225,6 +272,14 @@ class SemanticOrganEngine:
                     diagnostic={"reason": reason, "latency_ms": round(latency_ms, 2)},
                 )
             )
+        if status == STATUS_REFUSED:
+            self._bump_diag("queries_refused", refusal_reason=reason)
+        elif status == STATUS_BUSY:
+            self._bump_diag("queries_busy", refusal_reason=reason)
+        elif status == STATUS_INCOMPATIBLE:
+            self._bump_diag("queries_incompatible", refusal_reason=reason)
+        else:
+            self._bump_diag("queries_error", refusal_reason=reason)
         self._write_diag(
             {
                 "lineage": q.lineage_id,
@@ -239,16 +294,18 @@ class SemanticOrganEngine:
         return frame
 
     def _req_fingerprint(self, q: QueryPacket) -> str:
-        """Full canonical request fingerprint covering lineage, IDs, geometry, query, and ordered context."""
+        """Full canonical request fingerprint covering lineage, IDs, scheduling envelope, geometry, query, and ordered context."""
         h = hashlib.sha256()
         meta = (
             f"{q.lineage_id}|{q.intent_id.as_str()}|{q.wait_generation}|"
-            f"{q.traj_id.as_str()}|{q.source_act_id.as_str()}|{q.as_of_public_release_seq}|"
+            f"{q.traj_id.as_str()}|{q.source_act_id.as_str()}|"
+            f"{q.created_lifetime_ms}|{q.deadline_lifetime_ms}|{q.as_of_public_release_seq}|"
             f"{q.organ_kind}|{q.cap_id}|"
             f"{q.geom_key.space_id}:{q.geom_key.version}:{q.geom_key.dim}:{q.geom_key.prompt_profile_hash}|"
             f"{q.profile_fingerprint}|{len(q.context_members)}"
         )
         h.update(meta.encode("utf-8"))
+        h.update(struct.pack("<ff", float(q.urgency), float(q.expected_info)))
         h.update(np.asarray(q.query_vec, dtype="<f4").tobytes())
         for cm in q.context_members:
             cm_meta = f"|{cm.act_id.as_str()}:{cm.role}:{cm.member_role}:{cm.time_known}:{cm.relative_ms}"
@@ -264,11 +321,13 @@ class SemanticOrganEngine:
             return self._non_ok_response(
                 q, STATUS_INCOMPATIBLE, "idempotency_key_conflict", persist=False, req_fp=req_fp
             )
+        self._bump_diag("queries_replayed")
         return existing.response_frame
 
     def handle_query(self, payload: bytes) -> bytes:
         t0 = time.monotonic()
         q = decode_query(payload)
+        self._bump_diag("queries_total")
         req_fp = self._req_fingerprint(q)
 
         # 1. Strict lineage, geometry & profile admission BEFORE replay/queue/encoding!
@@ -315,6 +374,7 @@ class SemanticOrganEngine:
                 self._inflight_or_queued = max(0, self._inflight_or_queued - 1)
 
     def _execute_query_locked(self, q: QueryPacket, req_fp: str, t0: float) -> bytes:
+        is_repeat_vec = self._record_vec_hash(q.query_vec)
         corpus = self.store.load_corpus(self.profile_fingerprint)
         # Compute deterministic semantic cue key matching state.py record_feedback() ("cue:<nearest_source_id>").
         raw_hits = bounded_retrieve(
@@ -411,6 +471,7 @@ class SemanticOrganEngine:
 
         rseq = self.store.next_response_seq()
         members: List[ReplyMember] = []
+        kept_texts: List[str] = []
         all_refs: List[str] = []
         for idx, cand in enumerate(gen.candidates[:4]):
             v = vecs_256[idx]
@@ -421,6 +482,7 @@ class SemanticOrganEngine:
             rec_id = f"so:{rseq}:{idx}"
             refs = cand.cited_source_ids[:4]
             all_refs.extend(refs)
+            kept_texts.append(cand.text)
             members.append(
                 ReplyMember(
                     semantic_role=2,  # OccRole::RECALLED
@@ -463,7 +525,8 @@ class SemanticOrganEngine:
             "llm_latency_ms": round(gen.latency_ms, 2),
             "top_hit_cos": round(hits[0].raw_cosine, 4),
             "top_hit_id": hits[0].row.source_id,
-            "members_text": [c.text for c in gen.candidates[:len(members)]],
+            "repeat_query_vec": is_repeat_vec,
+            "members_text": kept_texts,
         }
         inserted = self.store.put_transaction(
             TransactionRow(
@@ -490,7 +553,7 @@ class SemanticOrganEngine:
             self.store.upsert_corpus(
                 source_id=f"derived:{q.lineage_id}:{rseq}:0",
                 revision=1,
-                text=gen.candidates[0].text,
+                text=kept_texts[0],
                 vec_256=np.asarray(members[0].vec, dtype=np.float32),
                 geom_fingerprint=self.profile_fingerprint,
                 source_lineage=q.lineage_id,
@@ -499,6 +562,7 @@ class SemanticOrganEngine:
             )
         except Exception:
             pass
+        self._bump_diag("queries_ok")
         self._write_diag(
             {
                 "lineage": q.lineage_id,
@@ -515,13 +579,35 @@ class SemanticOrganEngine:
 
     def handle_feedback(self, payload: bytes) -> bytes:
         fb = decode_feedback(payload)
+        self._bump_diag("feedback_total")
         if not fb.lineage_id or fb.lineage_id != self.store.lineage_id:
+            self._bump_diag("feedback_refused")
             ack = FeedbackAck(
                 lineage_id=fb.lineage_id,
                 feedback_id=fb.feedback_id,
                 accepted=0,
                 state_revision=self.store.state_revision(),
                 reason="lineage_mismatch",
+            )
+            return encode_ack(ack)
+        if self.feedback_mode == "sham":
+            self._bump_diag("feedback_sham")
+            ack = FeedbackAck(
+                lineage_id=fb.lineage_id,
+                feedback_id=fb.feedback_id,
+                accepted=0,
+                state_revision=self.store.state_revision(),
+                reason="sham_control_no_update",
+            )
+            return encode_ack(ack)
+        if self.feedback_mode == "disabled":
+            self._bump_diag("feedback_refused")
+            ack = FeedbackAck(
+                lineage_id=fb.lineage_id,
+                feedback_id=fb.feedback_id,
+                accepted=0,
+                state_revision=self.store.state_revision(),
+                reason="feedback_disabled",
             )
             return encode_ack(ack)
         accepted, rev, reason = self.store.record_feedback(
@@ -536,6 +622,7 @@ class SemanticOrganEngine:
             cue_vec=np.asarray(fb.cue_vec, dtype=np.float32),
             geom_fingerprint=self.profile_fingerprint,
         )
+        self._bump_diag("feedback_applied" if accepted else "feedback_refused")
         ack = FeedbackAck(
             lineage_id=fb.lineage_id,
             feedback_id=fb.feedback_id,
