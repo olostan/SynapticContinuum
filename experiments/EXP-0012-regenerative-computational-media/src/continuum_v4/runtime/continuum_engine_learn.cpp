@@ -152,15 +152,20 @@ void ContinuumEngine::seal_prospective_commitment(const ContextRecipe& recipe,
 void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
     if (lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::EVIDENCE_LEARN))) return;
     std::vector<PendingObsItem> batch;
+    size_t remaining_obs_q = 0;
     {
         std::lock_guard<std::mutex> qlk(obs_q_mu_);
-        const size_t max_take = std::max<size_t>(4u, lane_learn_budget_.load(std::memory_order_relaxed));
+        size_t max_take = std::max<size_t>(4u, lane_learn_budget_.load(std::memory_order_relaxed));
+        if (obs_evidence_q_.size() > 256u) {
+            max_take = std::max<size_t>(max_take, 256u);
+        }
         const size_t take = std::min<size_t>(max_take, obs_evidence_q_.size());
         batch.reserve(take);
         for (size_t i = 0; i < take; ++i) {
             batch.push_back(std::move(obs_evidence_q_.front()));
             obs_evidence_q_.pop_front();
         }
+        remaining_obs_q = obs_evidence_q_.size();
     }
 
     for (const auto& item : batch) {
@@ -210,13 +215,19 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
 
     matcher_->expire_open_before(metrics().sim_ms, TimeDomain::SIM_MS, 600ULL);
     matcher_->expire_open_before(now_ms, TimeDomain::LIFETIME_MS, 600ULL);
-    run_learner_fit(now_ms);
+    // Under heavy multi-track ingress burst, prioritize draining evidence queue before refitting.
+    if (remaining_obs_q <= 512u) {
+        run_learner_fit(now_ms);
+    }
 }
 
 void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
     const size_t n = sample_store_->size();
+    const size_t delta = (cfg_.n_tracks > 1u)
+        ? std::max<size_t>(8u, std::min<size_t>(128u, last_learn_count_ / 4u))
+        : 8u;
     const size_t need = (last_learn_count_ == 0) ? static_cast<size_t>(cfg_.learn_interval_samples)
-                                                 : (last_learn_count_ + 8u);
+                                                 : (last_learn_count_ + delta);
     if (n < need) {
         return;
     }
