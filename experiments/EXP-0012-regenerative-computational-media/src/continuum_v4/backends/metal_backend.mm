@@ -18,6 +18,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -56,12 +57,50 @@ struct V4MetalParamsHost {
     uint32_t reserved1[2]         = {0, 0};
 };
 
+constexpr uint32_t kNoInlineOff = 0xFFFFFFFFu;
+
+struct MetalCompactP1Meta {
+    PhysHint z_hint;
+    ActId    z_act_id;
+    PhysHint y_hint;
+    ActId    y_act_id;
+    float    dt_ms        = 0.0f;
+    float    score        = 0.0f;
+    uint8_t  valid        = 0;
+    uint8_t  is_summary   = 0;
+    uint16_t reserved     = 0;
+    uint32_t z_inline_off = kNoInlineOff;
+    uint32_t y_inline_off = kNoInlineOff;
+};
+
+struct MetalCompactContextItem {
+    FrontierDesc       frontier;
+    ContextSlotRef     slots[V4_F1_SLOTS];
+    MetalCompactP1Meta p1_candidates[V4_P1_MAX_CANDS];
+    float              p1_dt_ms[V4_P1_MAX_CANDS];
+    float              a1_priming[V4_A1_SLOT_CAP];
+    float              a2_rep_hab;
+    float              d1_disp_offset;
+    float              h_vec[V4_H_MAX_DIM];
+    uint64_t           h_mask;
+    uint32_t           h_dim;
+    uint32_t           h_version;
+    float              horizon_ms;
+    uint8_t            horizon_known;
+    uint8_t            has_recent_disp;
+    uint16_t           reserved;
+    uint32_t           model_slot_idx;
+    float              recent_dt_ms;
+    uint32_t           recent_disp_off;
+};
+
 // Frozen Wave A ABI static assertions
 static_assert(sizeof(V4MetalParamsHost)   == 128,   "V4MetalParamsHost size mismatch");
 static_assert(sizeof(FrontierDesc)        == 192,   "FrontierDesc size mismatch");
 static_assert(sizeof(ContextSlotRef)      == 88,    "ContextSlotRef size mismatch");
 static_assert(sizeof(PreparedContextItem) == 11176, "PreparedContextItem size mismatch");
 static_assert(sizeof(BatchOutputItem)     == 2208,  "BatchOutputItem size mismatch");
+static_assert(sizeof(MetalCompactContextItem) < 2048, "MetalCompactContextItem too large");
 
 class MetalBatchBackend final : public IBatchBackend {
 public:
@@ -126,9 +165,13 @@ public:
                 return pso;
             };
 
-            pso_abi_check_ = make_pso("v4_abi_check");
-            pso_exec_      = make_pso("v4_execute_batch_kernel");
-            if (!pso_abi_check_ || !pso_exec_) return false;
+            pso_abi_check_    = make_pso("v4_abi_check");
+            pso_exec_         = make_pso("v4_execute_batch_kernel");
+            pso_exec_compact_ = make_pso("v4_execute_batch_compact_kernel");
+            if (!pso_abi_check_ || !pso_exec_ || !pso_exec_compact_) return false;
+
+            const char* no_compact_env = std::getenv("V4_METAL_NO_COMPACT_H2D");
+            use_compact_h2d_ = !(no_compact_env && no_compact_env[0] == '1');
 
             if (!verify_msl_abi(err)) {
                 shutdown();
@@ -154,10 +197,17 @@ public:
             const size_t b_p32   = V4_PROJ32_DIM * V4_DIM * sizeof(float);
             const size_t b_q16   = V4_Q16_DIM * V4_DIM * sizeof(float);
             const size_t b_mod   = size_t(cfg.max_model_slots) * sizeof(ModelWeightsPacket);
-            const size_t b_items = size_t(cfg.max_batch_items) * sizeof(PreparedContextItem);
+            const size_t b_items = use_compact_h2d_
+                ? (size_t(cfg.max_batch_items) * sizeof(MetalCompactContextItem))
+                : (size_t(cfg.max_batch_items) * sizeof(PreparedContextItem));
+            const size_t init_inline_floats = use_compact_h2d_
+                ? std::min<size_t>(size_t(cfg.max_batch_items) * V4_DIM, 4ULL * 1024ULL * 1024ULL)
+                : 0u;
             const size_t b_out   = size_t(cfg.max_batch_items) * sizeof(BatchOutputItem);
+            const size_t b_eval  = size_t(cfg.max_batch_items) * sizeof(uint32_t);
             const size_t total_req = b_gen + b_vlen + b_ids + b_z + b_p32 + b_q16 + b_mod +
-                                     kAsyncSlots * (sizeof(V4MetalParamsHost) + b_items + b_out);
+                                     kAsyncSlots * (sizeof(V4MetalParamsHost) + b_items +
+                                                    init_inline_floats * sizeof(float) + b_out + b_eval);
 
             if (total_req > lease_cap_bytes_) {
                 if (err) {
@@ -189,7 +239,11 @@ public:
                 buf_params_[s] = mk(sizeof(V4MetalParamsHost));
                 buf_items_[s]  = mk(b_items);
                 buf_out_[s]    = mk(b_out);
-                ok = ok && (buf_params_[s] && buf_items_[s] && buf_out_[s]);
+                buf_eval_[s]   = mk(b_eval);
+                buf_inline_pool_[s] = use_compact_h2d_ ? mk(init_inline_floats * sizeof(float)) : nil;
+                inline_pool_cap_[s] = use_compact_h2d_ ? init_inline_floats : 0u;
+                ok = ok && (buf_params_[s] && buf_items_[s] && buf_out_[s] && buf_eval_[s]);
+                if (use_compact_h2d_) ok = ok && (buf_inline_pool_[s] != nil);
             }
             if (!ok) {
                 if (err) *err = "Failed to allocate Metal shared buffers";
@@ -218,19 +272,23 @@ public:
         }
         @autoreleasepool {
             for (uint32_t s = 0; s < kAsyncSlots; ++s) {
-                buf_params_[s] = nil;
-                buf_items_[s]  = nil;
-                buf_out_[s]    = nil;
+                buf_params_[s]      = nil;
+                buf_items_[s]       = nil;
+                buf_out_[s]         = nil;
+                buf_eval_[s]        = nil;
+                buf_inline_pool_[s] = nil;
+                inline_pool_cap_[s] = 0u;
             }
-            buf_slab_gen_  = nil;
-            buf_slab_len_  = nil;
-            buf_slab_ids_  = nil;
-            buf_slab_z_    = nil;
-            buf_proj32_    = nil;
-            buf_q16_       = nil;
-            buf_models_    = nil;
-            pso_abi_check_ = nil;
-            pso_exec_      = nil;
+            buf_slab_gen_     = nil;
+            buf_slab_len_     = nil;
+            buf_slab_ids_     = nil;
+            buf_slab_z_       = nil;
+            buf_proj32_       = nil;
+            buf_q16_          = nil;
+            buf_models_       = nil;
+            pso_abi_check_    = nil;
+            pso_exec_         = nil;
+            pso_exec_compact_ = nil;
             queue_         = nil;
             device_        = nil;
             ready_         = false;
@@ -376,15 +434,100 @@ public:
         P.cadence_c0_ms        = desc.cadence_c0_ms;
         P.t1_alt_margin        = desc.t1_alt_margin;
 
-        const size_t bytes_items = size_t(desc.ready_count) * sizeof(PreparedContextItem);
+        size_t bytes_items = size_t(desc.ready_count) * sizeof(PreparedContextItem);
         std::memcpy([buf_params_[s] contents], &P, sizeof(P));
-        std::memcpy([buf_items_[s] contents], items, bytes_items);
+        if (use_compact_h2d_) {
+            const uint32_t n = desc.ready_count;
+            const bool need_p0_disp = (desc.pred_law == PredLaw::P0);
+            const bool need_p1 = (desc.pred_law == PredLaw::P1 ||
+                                  desc.pred_law == PredLaw::P2A ||
+                                  desc.pred_law == PredLaw::P2B);
+            const uint32_t p1_slots = (desc.pred_law == PredLaw::P1) ? V4_P1_MAX_CANDS : 3u;
+            size_t inline_count = 0u;
+            for (uint32_t i = 0; i < n; ++i) {
+                const PreparedContextItem& it = items[i];
+                if (need_p1) {
+                    for (uint32_t k = 0; k < p1_slots; ++k) {
+                        const P1CandidateItem& pc = it.p1_candidates[k];
+                        if (!pc.valid) continue;
+                        if (!pc.z_hint.has_hint()) inline_count += V4_DIM;
+                        if (!pc.y_hint.has_hint()) inline_count += V4_DIM;
+                    }
+                }
+                if (need_p0_disp && it.has_recent_disp) inline_count += V4_DIM;
+            }
+            if (inline_count > inline_pool_cap_[s]) {
+                size_t new_cap = std::max(inline_count, inline_pool_cap_[s] * 2u);
+                id<MTLBuffer> nb = [device_ newBufferWithLength:new_cap * sizeof(float)
+                                                        options:MTLResourceStorageModeShared];
+                if (!nb) {
+                    if (err) *err = "Failed to grow Metal inline pool buffer";
+                    slot_busy_[s] = false;
+                    return false;
+                }
+                buf_inline_pool_[s] = nb;
+                inline_pool_cap_[s] = new_cap;
+            }
+            auto* dst_hdr = static_cast<MetalCompactContextItem*>([buf_items_[s] contents]);
+            auto* dst_pool = static_cast<float*>([buf_inline_pool_[s] contents]);
+            size_t pool_cursor = 0u;
+            for (uint32_t i = 0; i < n; ++i) {
+                const PreparedContextItem& it = items[i];
+                MetalCompactContextItem& d = dst_hdr[i];
+                d.frontier = it.frontier;
+                std::memcpy(d.slots, it.slots, sizeof(it.slots));
+                for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+                    const P1CandidateItem& pc = it.p1_candidates[k];
+                    MetalCompactP1Meta& dp = d.p1_candidates[k];
+                    dp.z_hint = pc.z_hint; dp.z_act_id = pc.z_act_id;
+                    dp.y_hint = pc.y_hint; dp.y_act_id = pc.y_act_id;
+                    dp.dt_ms = pc.dt_ms; dp.score = pc.score;
+                    dp.valid = pc.valid; dp.is_summary = pc.is_summary; dp.reserved = 0u;
+                    if (need_p1 && k < p1_slots && pc.valid && !pc.z_hint.has_hint()) {
+                        dp.z_inline_off = static_cast<uint32_t>(pool_cursor);
+                        std::memcpy(dst_pool + pool_cursor, pc.z_inline, V4_DIM * sizeof(float));
+                        pool_cursor += V4_DIM;
+                    } else {
+                        dp.z_inline_off = kNoInlineOff;
+                    }
+                    if (need_p1 && k < p1_slots && pc.valid && !pc.y_hint.has_hint()) {
+                        dp.y_inline_off = static_cast<uint32_t>(pool_cursor);
+                        std::memcpy(dst_pool + pool_cursor, pc.y_inline, V4_DIM * sizeof(float));
+                        pool_cursor += V4_DIM;
+                    } else {
+                        dp.y_inline_off = kNoInlineOff;
+                    }
+                }
+                std::memcpy(d.p1_dt_ms, it.p1_dt_ms, sizeof(it.p1_dt_ms));
+                std::memcpy(d.a1_priming, it.a1_priming, sizeof(it.a1_priming));
+                d.a2_rep_hab = it.a2_rep_hab; d.d1_disp_offset = it.d1_disp_offset;
+                if (desc.pred_law == PredLaw::P2B && it.h_dim > 0u && it.h_mask != 0ULL) {
+                    std::memcpy(d.h_vec, it.h_vec, sizeof(it.h_vec));
+                }
+                d.h_mask = it.h_mask; d.h_dim = it.h_dim; d.h_version = it.h_version;
+                d.horizon_ms = it.horizon_ms; d.horizon_known = it.horizon_known;
+                d.has_recent_disp = it.has_recent_disp; d.reserved = 0u;
+                d.model_slot_idx = it.model_slot_idx; d.recent_dt_ms = it.recent_dt_ms;
+                if (need_p0_disp && it.has_recent_disp) {
+                    d.recent_disp_off = static_cast<uint32_t>(pool_cursor);
+                    std::memcpy(dst_pool + pool_cursor, it.recent_disp, V4_DIM * sizeof(float));
+                    pool_cursor += V4_DIM;
+                } else {
+                    d.recent_disp_off = kNoInlineOff;
+                }
+            }
+            bytes_items = size_t(n) * sizeof(MetalCompactContextItem) + pool_cursor * sizeof(float);
+        } else {
+            std::memcpy([buf_items_[s] contents], items, bytes_items);
+        }
+        slot_h2d_bytes_[s] = uint64_t(bytes_items + sizeof(V4MetalParamsHost));
+        slot_h2d_raw_equiv_[s] = uint64_t(size_t(desc.ready_count) * sizeof(PreparedContextItem) + sizeof(V4MetalParamsHost));
         slot_t_up_[s] = std::chrono::steady_clock::now();
 
         @autoreleasepool {
             id<MTLCommandBuffer> cb = [queue_ commandBuffer];
             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
-            [enc setComputePipelineState:pso_exec_];
+            [enc setComputePipelineState:(use_compact_h2d_ ? pso_exec_compact_ : pso_exec_)];
             [enc setBuffer:buf_params_[s] offset:0 atIndex:0];
             [enc setBuffer:buf_slab_gen_  offset:0 atIndex:1];
             [enc setBuffer:buf_slab_len_  offset:0 atIndex:2];
@@ -395,6 +538,10 @@ public:
             [enc setBuffer:buf_models_    offset:0 atIndex:7];
             [enc setBuffer:buf_items_[s]  offset:0 atIndex:8];
             [enc setBuffer:buf_out_[s]    offset:0 atIndex:9];
+            [enc setBuffer:buf_eval_[s]   offset:0 atIndex:10];
+            if (use_compact_h2d_) {
+                [enc setBuffer:buf_inline_pool_[s] offset:0 atIndex:11];
+            }
 
             MTLSize grid = MTLSizeMake(desc.ready_count, 1, 1);
             MTLSize tgsz = MTLSizeMake(128, 1, 1);  // 4 simdgroups per batch item
@@ -562,7 +709,6 @@ private:
             return false;
         }
 
-        const size_t bytes_items = size_t(rc) * sizeof(PreparedContextItem);
         const size_t bytes_out   = size_t(rc) * sizeof(BatchOutputItem);
         if (rc > 0 && out_items) {
             std::memcpy(out_items, [buf_out_[s] contents], bytes_out);
@@ -577,8 +723,9 @@ private:
             ? gpu_ms
             : std::chrono::duration<double, std::milli>(t_kern - t_up).count();
         const double pub_ms  = std::chrono::duration<double, std::milli>(t_end - t_kern).count();
-        const uint64_t h2d_b = uint64_t(bytes_items + sizeof(V4MetalParamsHost));
-        const uint64_t d2h_b = uint64_t(bytes_out);
+        const uint64_t h2d_b = slot_h2d_bytes_[s];
+        const uint64_t h2d_raw = slot_h2d_raw_equiv_[s];
+        const uint64_t d2h_b = uint64_t(bytes_out + size_t(rc) * sizeof(uint32_t));
 
         telemetry_.batches_completed += 1u;
         telemetry_.host_prep_ms      += up_ms;
@@ -586,17 +733,21 @@ private:
         telemetry_.kernel_ms         += kern_ms;
         telemetry_.d2h_ms            += pub_ms;
         telemetry_.h2d_bytes         += h2d_b;
-        telemetry_.h2d_bytes_raw_equiv += h2d_b;
+        telemetry_.h2d_bytes_raw_equiv += h2d_raw;
         telemetry_.d2h_bytes         += d2h_b;
+        uint32_t eval_sum = 0u;
         if (rc > 0) {
             const auto* src = out_items ? out_items : static_cast<const BatchOutputItem*>([buf_out_[s] contents]);
+            const auto* evs = static_cast<const uint32_t*>([buf_eval_[s] contents]);
             for (uint32_t i = 0; i < rc; ++i) {
                 if (src[i].emitted_primary) ++telemetry_.emitted_primary;
                 if (src[i].emitted_alt)     ++telemetry_.emitted_alt;
                 if (src[i].new_status == FrontierStatus::PARKED) ++telemetry_.parked_items;
                 telemetry_.discarded_stale     += src[i].stale_hint_misses;
                 telemetry_.discarded_nonfinite += src[i].nonfinite_rejected;
+                eval_sum += evs[i];
             }
+            telemetry_.evaluated_candidates += eval_sum;
         }
 
         if (stats) {
@@ -612,20 +763,14 @@ private:
             stats->vram_free_bytes = (lease_cap_bytes_ > stats->vram_allocated_bytes)
                 ? (lease_cap_bytes_ - stats->vram_allocated_bytes) : 0ULL;
 
-            uint32_t useful = 0, committed = 0, stale = 0, nonfin = 0;
+            uint32_t committed = 0, stale = 0, nonfin = 0;
             for (uint32_t i = 0; i < rc && out_items; ++i) {
-                if (out_items[i].emitted_primary) {
-                    ++useful;
-                    if (!shadow) ++committed;
-                }
-                if (out_items[i].emitted_alt) {
-                    ++useful;
-                    if (!shadow) ++committed;
-                }
+                if (out_items[i].emitted_primary && !shadow) ++committed;
+                if (out_items[i].emitted_alt && !shadow) ++committed;
                 stale  += out_items[i].stale_hint_misses;
                 nonfin += out_items[i].nonfinite_rejected;
             }
-            stats->useful_candidates     = useful;
+            stats->useful_candidates     = eval_sum;
             stats->committed_occurrences = committed;
             stats->stale_hint_misses     = stale;
             stats->nonfinite_rejects     = nonfin;
@@ -652,7 +797,7 @@ private:
         [cb commit];
         [cb waitUntilCompleted];
         const auto* s = static_cast<const uint32_t*>([tmp contents]);
-        const uint32_t expected[9] = {
+        const uint32_t expected[10] = {
             uint32_t(sizeof(ActId)),
             uint32_t(sizeof(PhysHint)),
             uint32_t(sizeof(FrontierDesc)),
@@ -662,13 +807,14 @@ private:
             uint32_t(sizeof(ModelWeightsPacket)),
             uint32_t(sizeof(BatchOutputItem)),
             uint32_t(sizeof(V4MetalParamsHost)),
+            uint32_t(sizeof(MetalCompactContextItem)),
         };
-        const char* names[9] = {
+        const char* names[10] = {
             "LogicalId", "PhysHint", "FrontierDesc", "ContextSlotRef",
             "P1CandidateItem", "PreparedContextItem", "ModelWeightsPacket",
-            "BatchOutputItem", "V4MetalParams"
+            "BatchOutputItem", "V4MetalParams", "MetalCompactContextItem"
         };
-        for (int i = 0; i < 9; ++i) {
+        for (int i = 0; i < 10; ++i) {
             if (s[i] != expected[i]) {
                 if (err) {
                     *err = std::string("MSL ABI size mismatch for ") + names[i] +
@@ -682,8 +828,9 @@ private:
 
     id<MTLDevice>               device_        = nil;
     id<MTLCommandQueue>         queue_         = nil;
-    id<MTLComputePipelineState> pso_abi_check_ = nil;
-    id<MTLComputePipelineState> pso_exec_      = nil;
+    id<MTLComputePipelineState> pso_abi_check_    = nil;
+    id<MTLComputePipelineState> pso_exec_         = nil;
+    id<MTLComputePipelineState> pso_exec_compact_ = nil;
 
     id<MTLBuffer> buf_slab_gen_ = nil;
     id<MTLBuffer> buf_slab_len_ = nil;
@@ -693,9 +840,15 @@ private:
     id<MTLBuffer> buf_q16_      = nil;
     id<MTLBuffer> buf_models_   = nil;
 
-    id<MTLBuffer>        buf_params_[kAsyncSlots] = {nil, nil};
-    id<MTLBuffer>        buf_items_[kAsyncSlots]  = {nil, nil};
-    id<MTLBuffer>        buf_out_[kAsyncSlots]    = {nil, nil};
+    id<MTLBuffer>        buf_params_[kAsyncSlots]      = {nil, nil};
+    id<MTLBuffer>        buf_items_[kAsyncSlots]       = {nil, nil};
+    id<MTLBuffer>        buf_inline_pool_[kAsyncSlots] = {nil, nil};
+    id<MTLBuffer>        buf_out_[kAsyncSlots]         = {nil, nil};
+    id<MTLBuffer>        buf_eval_[kAsyncSlots]        = {nil, nil};
+    size_t               inline_pool_cap_[kAsyncSlots]{};
+    uint64_t             slot_h2d_bytes_[kAsyncSlots]{};
+    uint64_t             slot_h2d_raw_equiv_[kAsyncSlots]{};
+    bool                 use_compact_h2d_ = true;
     id<MTLCommandBuffer> slot_cb_[kAsyncSlots]    = {nil, nil};
     bool                 slot_busy_[kAsyncSlots]{};
     std::atomic<bool>    slot_done_[kAsyncSlots];

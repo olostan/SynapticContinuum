@@ -91,16 +91,17 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     tag = f"{args.backend}{args.device}"
 
-    if args.ab_compact and args.backend == "cuda":
+    if args.ab_compact and args.backend in ("cuda", "metal"):
+        env_key = "V4_CUDA_NO_COMPACT_H2D" if args.backend == "cuda" else "V4_METAL_NO_COMPACT_H2D"
         legacy = run_probe(
             args.binary, args.backend, args.device, args.buckets, args.fixture,
-            out_dir / f"{tag}_legacy.json", {"V4_CUDA_NO_COMPACT_H2D": "1"},
+            out_dir / f"{tag}_legacy.json", {env_key: "1"},
         )
         compact = run_probe(
             args.binary, args.backend, args.device, args.buckets, args.fixture,
-            out_dir / f"{tag}_compact.json", {"V4_CUDA_NO_COMPACT_H2D": "0"},
+            out_dir / f"{tag}_compact.json", {env_key: "0"},
         )
-        print_comparison(f"CUDA A/B ({tag}: {compact.get('device_name', '')})", legacy, compact)
+        print_comparison(f"{args.backend.upper()} A/B ({tag}: {compact.get('device_name', '')})", legacy, compact)
         summary = {
             "backend": args.backend,
             "device": args.device,
