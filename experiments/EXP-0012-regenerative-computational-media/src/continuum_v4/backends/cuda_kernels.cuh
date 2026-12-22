@@ -14,6 +14,47 @@ namespace cuda_detail {
 
 constexpr uint32_t kBlockThreads  = 128u;
 constexpr uint32_t kWarpsPerBlock = kBlockThreads / 32u;
+constexpr uint32_t kNoInlineOff   = 0xFFFFFFFFu;
+
+// Compact GPU-internal wire layout (zero change to common/v4_batch_abi.hpp).
+// Strips unused 256D inline fallback vectors (8,192 B P1 + 1,024 B recent_disp)
+// and appends them into a tight `inline_pool` buffer only when !has_hint() or P0.
+struct CudaCompactP1Meta {
+    PhysHint z_hint;
+    ActId    z_act_id;
+    PhysHint y_hint;
+    ActId    y_act_id;
+    float    dt_ms        = 0.0f;
+    float    score        = 0.0f;
+    uint8_t  valid        = 0;
+    uint8_t  is_summary   = 0;
+    uint16_t reserved     = 0;
+    uint32_t z_inline_off = kNoInlineOff;  // offset in floats into inline_pool
+    uint32_t y_inline_off = kNoInlineOff;  // offset in floats into inline_pool
+};
+
+struct CudaCompactContextItem {
+    FrontierDesc      frontier;
+    ContextSlotRef    slots[V4_F1_SLOTS];
+    CudaCompactP1Meta p1_candidates[V4_P1_MAX_CANDS];
+    float             p1_dt_ms[V4_P1_MAX_CANDS];
+    float             a1_priming[V4_A1_SLOT_CAP];
+    float             a2_rep_hab;
+    float             d1_disp_offset;
+    float             h_vec[V4_H_MAX_DIM];
+    uint64_t          h_mask;
+    uint32_t          h_dim;
+    uint32_t          h_version;
+    float             horizon_ms;
+    uint8_t           horizon_known;
+    uint8_t           has_recent_disp;
+    uint16_t          reserved;
+    uint32_t          model_slot_idx;
+    float             recent_dt_ms;
+    uint32_t          recent_disp_off;  // offset in floats into inline_pool
+};
+
+static_assert(sizeof(CudaCompactContextItem) < 2048u, "CudaCompactContextItem should stay < 2 KiB");
 
 // Block-cooperative reduction using shared memory (zero atomics).
 __device__ __forceinline__ float block_reduce_sum(float val, float* warp_smem) {
@@ -155,36 +196,43 @@ struct KernelShared {
     float    q_scores[V4_P1_MAX_CANDS];
 };
 
-// Helper to evaluate a single P1 candidate into cand_z[dst_slot].
-__device__ __forceinline__ bool eval_p1_candidate(const SlabDeviceView& slabs,
-                                                  const PreparedContextItem& it,
-                                                  const P1CandidateItem& pc,
-                                                  uint32_t pc_idx,
-                                                  uint32_t dst_slot,
-                                                  bool tang,
-                                                  const ModulationSnapshot& mod,
-                                                  KernelShared& sm) {
+// Helper to evaluate a single P1 candidate into cand_z[dst_slot] (supports both full & compact items).
+template <typename P1MetaT>
+__device__ __forceinline__ bool eval_p1_candidate_generic(const SlabDeviceView& slabs,
+                                                          const P1MetaT& pc,
+                                                          const float* z_inline,
+                                                          const float* y_inline,
+                                                          float p1_dt_override,
+                                                          float a1_priming_val,
+                                                          float a2_rep_hab,
+                                                          float d1_disp_offset,
+                                                          float horizon_ms,
+                                                          uint8_t horizon_known,
+                                                          uint32_t dst_slot,
+                                                          bool tang,
+                                                          const ModulationSnapshot& mod,
+                                                          KernelShared& sm) {
     const uint32_t tid = threadIdx.x;
     if (!pc.valid || dst_slot >= V4_P1_MAX_CANDS) return false;
     bool z_ok = false;
     if (pc.z_hint.has_hint()) {
         z_ok = block_gather_readonly(slabs, pc.z_hint, pc.z_act_id, sm.slot_tmp, &sm.stale_misses, sm.warp);
-    } else {
-        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.slot_tmp[i] = pc.z_inline[i];
+    } else if (z_inline != nullptr) {
+        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.slot_tmp[i] = z_inline[i];
         __syncthreads();
         z_ok = block_all_finite_256(sm.slot_tmp, sm.warp);
     }
     bool y_ok = false;
     if (pc.y_hint.has_hint()) {
         y_ok = block_gather_readonly(slabs, pc.y_hint, pc.y_act_id, sm.y_tmp, &sm.stale_misses, sm.warp);
-    } else {
-        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.y_tmp[i] = pc.y_inline[i];
+    } else if (y_inline != nullptr) {
+        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.y_tmp[i] = y_inline[i];
         __syncthreads();
         y_ok = block_all_finite_256(sm.y_tmp, sm.warp);
     }
     if (!z_ok || !y_ok) return false;
-    const float dt = (it.p1_dt_ms[pc_idx] > 0.0f) ? it.p1_dt_ms[pc_idx] : pc.dt_ms;
-    const float ratio = (it.horizon_known && dt > 1e-3f) ? v4_clamp(it.horizon_ms / dt, 0.25f, 4.0f) : 1.0f;
+    const float dt = (p1_dt_override > 0.0f) ? p1_dt_override : pc.dt_ms;
+    const float ratio = (horizon_known && dt > 1e-3f) ? v4_clamp(horizon_ms / dt, 0.25f, 4.0f) : 1.0f;
     for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.d_tmp[i] = (sm.y_tmp[i] - sm.slot_tmp[i]) * ratio;
     __syncthreads();
     if (!block_decode_step(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[dst_slot], sm.warp)) {
@@ -193,15 +241,74 @@ __device__ __forceinline__ bool eval_p1_candidate(const SlabDeviceView& slabs,
     }
     if (tid == 0u) {
         const uint8_t is_novel = (dst_slot > 0u || pc.is_summary != 0u || sm.has_distant_slot != 0u) ? 1u : 0u;
-        const uint8_t is_rec   = (it.a1_priming[pc_idx] > 0.0f || pc.is_summary != 0u) ? 1u : 0u;
+        const uint8_t is_rec   = (a1_priming_val > 0.0f || pc.is_summary != 0u) ? 1u : 0u;
         const float ctx_m = v4_ctx_mod_response(mod, is_novel, is_rec);
         sm.cand_valid[dst_slot] = 1u;
         sm.R_scores[dst_slot]   = pc.score;
-        sm.q_scores[dst_slot]   = v4_t1_score(pc.score, it.a1_priming[pc_idx], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
+        sm.q_scores[dst_slot]   = v4_t1_score(pc.score, a1_priming_val, a2_rep_hab, ctx_m, d1_disp_offset);
     }
     __syncthreads();
     return true;
 }
+
+__device__ __forceinline__ bool eval_p1_candidate(const SlabDeviceView& slabs,
+                                                  const PreparedContextItem& it,
+                                                  const P1CandidateItem& pc,
+                                                  uint32_t pc_idx,
+                                                  uint32_t dst_slot,
+                                                  bool tang,
+                                                  const ModulationSnapshot& mod,
+                                                  KernelShared& sm) {
+    return eval_p1_candidate_generic(slabs, pc, pc.z_inline, pc.y_inline,
+                                     it.p1_dt_ms[pc_idx], it.a1_priming[pc_idx],
+                                     it.a2_rep_hab, it.d1_disp_offset,
+                                     it.horizon_ms, it.horizon_known,
+                                     dst_slot, tang, mod, sm);
+}
+
+__device__ __forceinline__ bool eval_p1_candidate_compact(const SlabDeviceView& slabs,
+                                                          const CudaCompactContextItem& it,
+                                                          const CudaCompactP1Meta& pc,
+                                                          const float* inline_pool,
+                                                          uint32_t pc_idx,
+                                                          uint32_t dst_slot,
+                                                          bool tang,
+                                                          const ModulationSnapshot& mod,
+                                                          KernelShared& sm) {
+    const float* zi = (inline_pool && pc.z_inline_off != kNoInlineOff) ? (inline_pool + pc.z_inline_off) : nullptr;
+    const float* yi = (inline_pool && pc.y_inline_off != kNoInlineOff) ? (inline_pool + pc.y_inline_off) : nullptr;
+    return eval_p1_candidate_generic(slabs, pc, zi, yi,
+                                     it.p1_dt_ms[pc_idx], it.a1_priming[pc_idx],
+                                     it.a2_rep_hab, it.d1_disp_offset,
+                                     it.horizon_ms, it.horizon_known,
+                                     dst_slot, tang, mod, sm);
+}
+
+// Inline pointer traits for templated batch kernel (zero math duplication).
+template <typename ItemT> struct ItemTraits;
+
+template <> struct ItemTraits<PreparedContextItem> {
+    __device__ static __forceinline__ const float* recent_disp_ptr(const PreparedContextItem& it, const float*) {
+        return it.has_recent_disp ? it.recent_disp : nullptr;
+    }
+    __device__ static __forceinline__ bool eval_p1(const SlabDeviceView& slabs, const PreparedContextItem& it,
+                                                   const float*, uint32_t pc_idx, uint32_t dst_slot,
+                                                   bool tang, const ModulationSnapshot& mod, KernelShared& sm) {
+        return eval_p1_candidate(slabs, it, it.p1_candidates[pc_idx], pc_idx, dst_slot, tang, mod, sm);
+    }
+};
+
+template <> struct ItemTraits<CudaCompactContextItem> {
+    __device__ static __forceinline__ const float* recent_disp_ptr(const CudaCompactContextItem& it, const float* pool) {
+        return (it.has_recent_disp && pool && it.recent_disp_off != kNoInlineOff)
+            ? (pool + it.recent_disp_off) : nullptr;
+    }
+    __device__ static __forceinline__ bool eval_p1(const SlabDeviceView& slabs, const CudaCompactContextItem& it,
+                                                   const float* pool, uint32_t pc_idx, uint32_t dst_slot,
+                                                   bool tang, const ModulationSnapshot& mod, KernelShared& sm) {
+        return eval_p1_candidate_compact(slabs, it, it.p1_candidates[pc_idx], pool, pc_idx, dst_slot, tang, mod, sm);
+    }
+};
 
 // Helper to append a unique valid ActId into out.contributing_parents[0..3].
 __device__ __forceinline__ void push_unique_parent(ActId parents[V4_P1_MAX_CANDS], uint32_t& count, const ActId& id) {
@@ -212,19 +319,22 @@ __device__ __forceinline__ void push_unique_parent(ActId parents[V4_P1_MAX_CANDS
     parents[count++] = id;
 }
 
-// Main V4 Batch Kernel (1 block = 128 threads = 1 PreparedContextItem)
-__global__ __launch_bounds__(kBlockThreads, 4)
-void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
-                     SlabDeviceView slabs,
-                     ActId*    out_slab_act_ids,
-                     uint16_t* out_slab_z_fp16,
-                     const PreparedContextItem* items,
-                     const ModelWeightsPacket* models,
-                     uint32_t max_model_slots,
-                     const float* proj32_mat,
-                     uint8_t proj32_is_identity_scaled,
-                     const float* q16_mat,
-                     BatchOutputItem* out_items) {
+// Shared templated body for both full PreparedContextItem and compact wire format.
+template <typename ItemT>
+__device__ __forceinline__ void v4_batch_kernel_body(
+    const PreparedWorkQueueDescriptor& desc,
+    const SlabDeviceView& slabs,
+    ActId*    out_slab_act_ids,
+    uint16_t* out_slab_z_fp16,
+    const ItemT* items,
+    const float* inline_pool,
+    const ModelWeightsPacket* models,
+    uint32_t max_model_slots,
+    const float* proj32_mat,
+    uint8_t proj32_is_identity_scaled,
+    const float* q16_mat,
+    BatchOutputItem* out_items,
+    uint32_t* out_eval_cands) {
     const uint32_t item_idx = blockIdx.x;
     if (item_idx >= desc.ready_count) return;
     const uint32_t tid = threadIdx.x;
@@ -236,6 +346,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
         sm.primed_mask       = 0u;
         sm.has_distant_slot  = 0u;
         sm.has_recalled_slot = 0u;
+        if (out_eval_cands) out_eval_cands[item_idx] = 0u;
         for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
             sm.cand_valid[k] = 0u;
             sm.R_scores[k]   = 0.0f;
@@ -246,7 +357,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
     for (uint32_t i = tid; i < V4_F0_DIM; i += kBlockThreads) sm.f0[i] = 0.0f;
     __syncthreads();
 
-    const PreparedContextItem& it = items[item_idx];
+    const ItemT& it = items[item_idx];
     BatchOutputItem& out = out_items[item_idx];
 
     if (tid == 0u) {
@@ -375,10 +486,11 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
 
     if (desc.pred_law == PredLaw::P0) {
         bool ok = false;
-        if (it.has_recent_disp) {
+        const float* rdisp = ItemTraits<ItemT>::recent_disp_ptr(it, inline_pool);
+        if (it.has_recent_disp && rdisp != nullptr) {
             float ratio = (it.horizon_known && it.recent_dt_ms > 1e-3f)
                               ? v4_clamp(it.horizon_ms / it.recent_dt_ms, 0.25f, 4.0f) : 1.0f;
-            for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.d_tmp[i] = it.recent_disp[i] * ratio;
+            for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.d_tmp[i] = rdisp[i] * ratio;
             __syncthreads();
             ok = block_decode_step(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[0], sm.warp);
         } else {
@@ -387,7 +499,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
         if (!ok) {
             if (tid == 0u) sm.nonfinite = 1u;
         } else if (tid == 0u) {
-            const float p0_r = it.has_recent_disp ? 0.5f : 0.0f;
+            const float p0_r = (it.has_recent_disp && rdisp != nullptr) ? 0.5f : 0.0f;
             const float ctx_m = v4_ctx_mod_response(desc.mod, sm.has_distant_slot, sm.has_recalled_slot);
             sm.cand_valid[0] = 1u;
             sm.R_scores[0] = p0_r;
@@ -397,7 +509,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
     } else if (desc.pred_law == PredLaw::P1) {
         cand_count = V4_P1_MAX_CANDS;
         for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
-            eval_p1_candidate(slabs, it, it.p1_candidates[k], k, k, tang, desc.mod, sm);
+            ItemTraits<ItemT>::eval_p1(slabs, it, inline_pool, k, k, tang, desc.mod, sm);
         }
     } else if (it.model_slot_idx < max_model_slots && models != nullptr) {
         const ModelWeightsPacket& w = models[it.model_slot_idx];
@@ -466,7 +578,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
         if (any_p1 && sm.nonfinite == 0u) {
             cand_count = V4_P1_MAX_CANDS;
             for (uint32_t k = 0; k < 3u; ++k) {
-                eval_p1_candidate(slabs, it, it.p1_candidates[k], k, k + 1u, tang, desc.mod, sm);
+                ItemTraits<ItemT>::eval_p1(slabs, it, inline_pool, k, k + 1u, tang, desc.mod, sm);
             }
         }
     }
@@ -529,6 +641,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
     if (tid == 0u) {
         out.stale_hint_misses = sm.stale_misses;
         out.primed_used_mask  = sm.primed_mask;
+        if (out_eval_cands) out_eval_cands[item_idx] = valid_n;
     }
 
     const int a_idx = static_cast<int>(sm.d_tmp[1]);
@@ -579,7 +692,7 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
             sel_p1 = p_idx - 1;
         }
         if (sel_p1 >= 0) {
-            const P1CandidateItem& sp = it.p1_candidates[sel_p1];
+            const auto& sp = it.p1_candidates[sel_p1];
             push_unique_parent(out.contributing_parents, pcnt, sp.y_act_id.valid() ? sp.y_act_id : sp.z_act_id);
         }
         // AUD-V4-009a: non-OWN material contributors only (score + priming_val > 0.15f)
@@ -628,6 +741,49 @@ void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
             out_slab_z_fp16[base + i] = v4_f32_to_f16(sm.cand_z[a_idx][i]);
         }
     }
+}
+
+// Legacy full-struct kernel entry point (used when V4_CUDA_NO_COMPACT_H2D=1 for matched A/B).
+__global__ __launch_bounds__(kBlockThreads, 4)
+void v4_batch_kernel(PreparedWorkQueueDescriptor desc,
+                     SlabDeviceView slabs,
+                     ActId*    out_slab_act_ids,
+                     uint16_t* out_slab_z_fp16,
+                     const PreparedContextItem* items,
+                     const ModelWeightsPacket* models,
+                     uint32_t max_model_slots,
+                     const float* proj32_mat,
+                     uint8_t proj32_is_identity_scaled,
+                     const float* q16_mat,
+                     BatchOutputItem* out_items,
+                     uint32_t* out_eval_cands) {
+    v4_batch_kernel_body<PreparedContextItem>(
+        desc, slabs, out_slab_act_ids, out_slab_z_fp16,
+        items, nullptr, models, max_model_slots,
+        proj32_mat, proj32_is_identity_scaled, q16_mat,
+        out_items, out_eval_cands);
+}
+
+// Compact wire-format kernel entry point (5.8x smaller H2D when slab hints are valid).
+__global__ __launch_bounds__(kBlockThreads, 4)
+void v4_batch_kernel_compact(PreparedWorkQueueDescriptor desc,
+                             SlabDeviceView slabs,
+                             ActId*    out_slab_act_ids,
+                             uint16_t* out_slab_z_fp16,
+                             const CudaCompactContextItem* items,
+                             const float* inline_pool,
+                             const ModelWeightsPacket* models,
+                             uint32_t max_model_slots,
+                             const float* proj32_mat,
+                             uint8_t proj32_is_identity_scaled,
+                             const float* q16_mat,
+                             BatchOutputItem* out_items,
+                             uint32_t* out_eval_cands) {
+    v4_batch_kernel_body<CudaCompactContextItem>(
+        desc, slabs, out_slab_act_ids, out_slab_z_fp16,
+        items, inline_pool, models, max_model_slots,
+        proj32_mat, proj32_is_identity_scaled, q16_mat,
+        out_items, out_eval_cands);
 }
 
 }  // namespace cuda_detail

@@ -469,6 +469,7 @@ int main(int argc, char** argv) {
     }
 
     // 5. Bucket timing sweep (P1_T1)
+    dut->reset_telemetry();
     std::vector<BucketResult> bucket_results;
     for (uint32_t b : args.buckets) {
         std::vector<PreparedContextItem> b_items(b);
@@ -507,6 +508,7 @@ int main(int argc, char** argv) {
         bucket_results.push_back(br);
     }
 
+    BackendTelemetry tel = dut->query_telemetry();
     DeviceMetrics dm = dut->query_device_metrics();
     bool all_parity_ok = true;
     for (const auto& pr : parity_results) all_parity_ok = all_parity_ok && pr.ok;
@@ -560,7 +562,33 @@ int main(int argc, char** argv) {
            << ", \"occupancy_est\": " << br.occupancy_est << "}"
            << (i + 1 < bucket_results.size() ? "," : "") << "\n";
     }
-    js << "  ]";
+    js << "  ],\n  \"telemetry\": {\n"
+       << "    \"submitted_items\": " << tel.submitted_items << ",\n"
+       << "    \"evaluated_candidates\": " << tel.evaluated_candidates << ",\n"
+       << "    \"emitted_primary\": " << tel.emitted_primary << ",\n"
+       << "    \"emitted_alt\": " << tel.emitted_alt << ",\n"
+       << "    \"discarded_nonfinite\": " << tel.discarded_nonfinite << ",\n"
+       << "    \"discarded_stale\": " << tel.discarded_stale << ",\n"
+       << "    \"parked_items\": " << tel.parked_items << ",\n"
+       << "    \"batches_submitted\": " << tel.batches_submitted << ",\n"
+       << "    \"batches_completed\": " << tel.batches_completed << ",\n"
+       << "    \"batches_inflight_max\": " << tel.batches_inflight_max << ",\n"
+       << "    \"overlap_batches\": " << tel.overlap_batches << ",\n"
+       << "    \"host_prep_ms\": " << tel.host_prep_ms << ",\n"
+       << "    \"h2d_ms\": " << tel.h2d_ms << ",\n"
+       << "    \"kernel_ms\": " << tel.kernel_ms << ",\n"
+       << "    \"d2h_ms\": " << tel.d2h_ms << ",\n"
+       << "    \"poll_wait_ms\": " << tel.poll_wait_ms << ",\n"
+       << "    \"h2d_bytes\": " << tel.h2d_bytes << ",\n"
+       << "    \"h2d_bytes_raw_equiv\": " << tel.h2d_bytes_raw_equiv << ",\n"
+       << "    \"d2h_bytes\": " << tel.d2h_bytes << ",\n"
+       << "    \"poll_calls\": " << tel.poll_calls << ",\n"
+       << "    \"poll_not_ready\": " << tel.poll_not_ready << ",\n"
+       << "    \"batch_size_hist\": [";
+    for (uint32_t hi = 0; hi < kBatchHistBuckets; ++hi) {
+        js << tel.batch_size_hist[hi] << (hi + 1u < kBatchHistBuckets ? ", " : "");
+    }
+    js << "]\n  }";
 
     // Optional --scale-probe: B = 1024, 4096, 8192, 16384, 32768 within VRAM lease cap
     if (args.scale_probe) {
