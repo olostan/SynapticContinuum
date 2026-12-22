@@ -474,6 +474,7 @@ func TestV4APIS23MetricsAndHostIDAlignment(t *testing.T) {
 	for _, want := range []string{
 		"p0_cos_error", "p1_cos_error", "p2_cos_error", "p2_model_version",
 		"h1_dim", "a3_bridges", "d1_entries", "ckpt_count", "ckpt_bytes_written",
+		"ckpt_skipped_count", "ckpt_last_skip_reason",
 		"law_shadow_evals", "slab_demotions", "slab_reclaims",
 		"organ_queries_dispatched", "organ_waits_resumed", "organ_timeouts",
 		"g_internal_triggers", "e0_attempts", "e0_withheld",
@@ -483,7 +484,7 @@ func TestV4APIS23MetricsAndHostIDAlignment(t *testing.T) {
 			t.Fatalf("metric %q missing from catalog", want)
 		}
 	}
-	if len(catResp.Metrics) != 72 {
-		t.Fatalf("expected 72 cataloged metrics, got %d", len(catResp.Metrics))
+	if len(catResp.Metrics) != 74 {
+		t.Fatalf("expected 74 cataloged metrics, got %d", len(catResp.Metrics))
 	}
 }

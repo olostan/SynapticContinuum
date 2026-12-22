@@ -290,7 +290,13 @@ bool CheckpointStore::save(const CheckpointPayload& payload,
     auto bytes = serialize(copy);
     if (!force && available_write_credits(now_wall_ms) < static_cast<double>(bytes.size())) {
         budget_rejected_ += 1ULL;
-        if (err) *err = "checkpoint write-credit budget exhausted";
+        const std::string reason = "checkpoint write-credit budget exhausted";
+        {
+            std::lock_guard<std::mutex> lk(meta_mu_);
+            skipped_count_ += 1ULL;
+            last_skip_reason_ = reason;
+        }
+        if (err) *err = reason;
         return false;
     }
 
@@ -306,7 +312,14 @@ bool CheckpointStore::save(const CheckpointPayload& payload,
             fs::rename(latest_path, prev_path, ec);
         }
     }
-    if (!write_atomic_file(latest_path, bytes.data(), bytes.size(), err)) {
+    std::string write_err;
+    if (!write_atomic_file(latest_path, bytes.data(), bytes.size(), &write_err)) {
+        {
+            std::lock_guard<std::mutex> lk(meta_mu_);
+            skipped_count_ += 1ULL;
+            last_skip_reason_ = write_err.empty() ? "checkpoint write failed" : write_err;
+        }
+        if (err) *err = write_err;
         return false;
     }
 

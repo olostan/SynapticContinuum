@@ -167,6 +167,8 @@ struct EngineMetrics {
     uint64_t d1_entries               = 0;
     uint64_t ckpt_count               = 0;
     uint64_t ckpt_bytes_written       = 0;
+    uint64_t ckpt_skipped_count       = 0;
+    std::string ckpt_last_skip_reason;
     uint64_t law_shadow_evals         = 0;
     uint64_t control_audit_seq        = 0;
     uint64_t slab_demotions           = 0;

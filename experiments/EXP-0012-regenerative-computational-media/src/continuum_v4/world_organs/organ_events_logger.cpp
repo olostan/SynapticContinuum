@@ -106,8 +106,9 @@ bool OrganEventsLogger::try_emit(OrganEventRecord rec) {
     if (rec.run_id.empty()) rec.run_id = run_id_;
     if (rec.lineage_id.empty()) rec.lineage_id = lineage_id_;
 
-    std::unique_lock<std::mutex> lk(mu_, std::try_to_lock);
-    if (!lk.owns_lock() || queue_.size() >= kQueueCap) {
+    // Lock only covers bounded in-memory push (disk I/O and JSON formatting run outside mu_).
+    std::lock_guard<std::mutex> lk(mu_);
+    if (queue_.size() >= kQueueCap) {
         dropped_.fetch_add(1ULL, std::memory_order_relaxed);
         return false;
     }

@@ -32,6 +32,7 @@ type MetricSample struct {
 	RunID         string   `json:"run_id,omitempty"`
 	Metric        string   `json:"metric"`
 	Value         *float64 `json:"value"`
+	TextValue     string   `json:"text_value,omitempty"`
 	Unit          string   `json:"unit,omitempty"`
 	Kind          string   `json:"kind,omitempty"`
 	MissingReason string   `json:"missing_reason,omitempty"`

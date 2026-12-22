@@ -338,3 +338,76 @@ func TestV4SSEBroadcasterReconnectGapSlowSubscriberAndLimits(t *testing.T) {
 		t.Fatalf("expected gap+snapshot on evicted Last-Event-ID, got gap=%v snap=%v", seenGap, seenSnap)
 	}
 }
+
+func TestV4APICkptSkipTelemetryExposure(t *testing.T) {
+	root, sampler, _, h := setupTestV4API(t, nil)
+	indDir := filepath.Join(root, "run-ckpt-skip")
+	if err := os.MkdirAll(indDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeJSONAtomic(filepath.Join(indDir, "meta.json"), Meta{
+		SchemaVersion: SchemaVersion, IndividualID: "run-ckpt-skip", RootID: "run-ckpt-skip",
+		SubstrateName: "CONTINUUM_V4", Backend: "cpu", Host: "x299-test", CreatedUTC: utcNowISO(), Role: "experimental",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeJSONAtomic(filepath.Join(indDir, "status.json"), Status{
+		SchemaVersion: SchemaVersion, IndividualID: "run-ckpt-skip", Host: "x299-test", State: "running", LastHeartbeatUTC: utcNowISO(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	latest := map[string]any{
+		"wall_utc":              utcNowISO(),
+		"lifetime_ms":           12000,
+		"tick":                  150,
+		"finite_ok":             true,
+		"backend":               "cpu",
+		"host_id":               "x299-test",
+		"committed_occurrences": 42,
+		"ckpt_count":            0,
+		"ckpt_skipped_count":    2,
+		"ckpt_last_skip_reason": "checkpoint write-credit budget exhausted",
+	}
+	if err := writeJSONAtomic(filepath.Join(indDir, "v4_telemetry_latest.json"), latest); err != nil {
+		t.Fatal(err)
+	}
+	sampler.sampleOnce(context.Background())
+
+	detRec := doReq(h, http.MethodGet, "/api/v1/individuals/run-ckpt-skip")
+	if detRec.Code != http.StatusOK {
+		t.Fatalf("individual detail failed: %d", detRec.Code)
+	}
+	var det struct {
+		LatestNative map[string]any `json:"latest_native"`
+	}
+	if err := json.Unmarshal(detRec.Body.Bytes(), &det); err != nil {
+		t.Fatal(err)
+	}
+	if det.LatestNative["ckpt_last_skip_reason"] != "checkpoint write-credit budget exhausted" {
+		t.Fatalf("expected skip reason in individual detail, got %+v", det.LatestNative)
+	}
+
+	latRec := doReq(h, http.MethodGet, "/api/v1/telemetry/latest?run=run-ckpt-skip&metric=ckpt_skipped_count,ckpt_last_skip_reason,committed_occurrences")
+	if latRec.Code != http.StatusOK {
+		t.Fatalf("latest failed: %d", latRec.Code)
+	}
+	var lat struct {
+		Count   int            `json:"count"`
+		Samples []MetricSample `json:"samples"`
+	}
+	if err := json.Unmarshal(latRec.Body.Bytes(), &lat); err != nil {
+		t.Fatal(err)
+	}
+	if lat.Count != 3 {
+		t.Fatalf("expected 3 samples, got %d (%+v)", lat.Count, lat.Samples)
+	}
+	foundReason := false
+	for _, s := range lat.Samples {
+		if s.Metric == "ckpt_last_skip_reason" && s.TextValue == "checkpoint write-credit budget exhausted" && s.Value == nil {
+			foundReason = true
+		}
+	}
+	if !foundReason {
+		t.Fatalf("expected ckpt_last_skip_reason text_value with null numeric value, got %+v", lat.Samples)
+	}
+}

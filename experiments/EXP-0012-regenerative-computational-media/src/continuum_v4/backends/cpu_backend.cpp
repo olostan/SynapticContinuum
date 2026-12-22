@@ -537,6 +537,8 @@ public:
                         slab_valid_len_[desc.output_slab_id] = row + 1u;
                     }
                     out.primary_row = row;
+                }
+                if (!shadow) {
                     local_stats.committed_occurrences += 1u;
                 }
 
@@ -557,6 +559,8 @@ public:
                             slab_valid_len_[desc.output_slab_id] = row + 1u;
                         }
                         out.alt_row = row;
+                    }
+                    if (!shadow) {
                         local_stats.committed_occurrences += 1u;
                     }
                 }

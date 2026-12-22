@@ -523,6 +523,22 @@ func (s *V4Sampler) scanIndividuals(now time.Time) (map[string]IndividualDetailR
 					Source:      rec.Source,
 				})
 			}
+			if reason, ok := rec.LatestNative["ckpt_last_skip_reason"].(string); ok && reason != "" {
+				samples = append(samples, MetricSample{
+					WallUTC:     tsUTC,
+					WallEpochMs: tsMs,
+					LifetimeMs:  rec.LifetimeMs,
+					Scope:       "individual",
+					Host:        rec.Host,
+					RunID:       id,
+					Metric:      "ckpt_last_skip_reason",
+					Value:       nil,
+					TextValue:   reason,
+					Unit:        "text",
+					Kind:        "gauge",
+					Source:      rec.Source,
+				})
+			}
 		}
 	}
 	return out, samples
@@ -800,6 +816,8 @@ func MetricsCatalog() []MetricCatalogEntry {
 		{Metric: "d1_entries", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Active D1 scoped contingency disposition entries."},
 		{Metric: "ckpt_count", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative consistent checkpoints committed."},
 		{Metric: "ckpt_bytes_written", Unit: "bytes", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative bytes written by checkpoints (write-cap tracking)."},
+		{Metric: "ckpt_skipped_count", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative automatic or manual checkpoints skipped/rejected (e.g. write-credit budget exhaustion or I/O failure)."},
+		{Metric: "ckpt_last_skip_reason", Unit: "text", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Human-readable reason for the most recent skipped/rejected checkpoint (exposed via latest_native and text_value; null when none)."},
 		{Metric: "law_shadow_evals", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Zero-influence shadow law evaluations completed."},
 		{Metric: "slab_demotions", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Hot-to-warm slab demotions completed."},
 		{Metric: "slab_reclaims", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Retired slabs reclaimed with bumped generation."},
