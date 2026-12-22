@@ -47,6 +47,17 @@ export function FleetHealthTab({
               <KVRow k="Total ingested" v={fmtInt(health.retention.total_ingested)} mono />
               <KVRow k="Evicted / dropped" v={`${fmtInt(health.retention.ring_evicted)} / ${fmtInt(health.retention.dropped_samples)}`} mono />
               <KVRow k="Gaps / flush errs" v={`${fmtInt(health.retention.gaps_detected)} / ${fmtInt(health.retention.flush_errors)}`} mono />
+              {health.storage_tier && (
+                <div className="mt-2 border-t border-[var(--border)] pt-2 text-[10px] text-[var(--text-muted)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold uppercase tracking-wider">12TB HDD</span>
+                    <Badge tone={health.storage_tier.cold_hdd_attached ? 'ok' : 'stale'}>
+                      {health.storage_tier.cold_hdd_attached ? 'attached' : 'not attached'}
+                    </Badge>
+                  </div>
+                  <div className="mt-1 font-mono text-[9px] break-all">scratch: {health.storage_tier.active_scratch}</div>
+                </div>
+              )}
             </div>
           )}
         </Card>

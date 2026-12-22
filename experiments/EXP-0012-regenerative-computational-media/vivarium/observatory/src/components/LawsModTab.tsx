@@ -114,6 +114,13 @@ export function LawsModTab({ individual, rawHistory, microscopeSamples }: LawsMo
             <KVRow k="Self-mod F_m pred err" v={fmtNumber(numField('fm_pred_err'), 4)} mono />
             <KVRow k="Prospective censored" v={fmtInt(numField('prospective_censored'))} mono />
             <KVRow k="Prospective contradictions" v={fmtInt(numField('prospective_contradictions'))} mono />
+            <div className="my-1.5 border-t border-[var(--border)]" />
+            <KVRow k="Law profile rev" v={fmtInt(numField('law_profile_rev'))} mono />
+            <KVRow k="Ramp state" v={typeof native.law_ramp_state === 'string' ? native.law_ramp_state : '—'} mono />
+            <KVRow k="Ramp progress" v={numField('law_ramp_progress') !== null ? `${((numField('law_ramp_progress') ?? 0) * 100).toFixed(1)}%` : '—'} mono />
+            <KVRow k="Ramp rollbacks" v={fmtInt(numField('law_ramp_rollback_count'))} mono />
+            <KVRow k="Ramp batches / items" v={`${fmtInt(numField('law_ramp_batches_influenced'))} / ${fmtInt(numField('law_ramp_items_influenced'))}`} mono />
+            <KVRow k="M6 mod batches / items" v={`${fmtInt(numField('m6_mod_batches_influenced'))} / ${fmtInt(numField('m6_mod_items_influenced'))}`} mono />
           </div>
         </Card>
 

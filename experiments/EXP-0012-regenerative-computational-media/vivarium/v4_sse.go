@@ -243,8 +243,9 @@ func compactMicroscopeSummary(s MicroscopeSample) map[string]any {
 		// Never broadcast raw 256D vectors in SSE stream.
 		for _, k := range []string{
 			"schema", "sample_id", "act_id", "group_id", "role",
-			"model_version", "h_version", "capture_status", "in_silence",
-			"active_law_weights", "top3_anchors", "interpretation",
+			"model_version", "h_version", "capture_status", "capture_reason", "in_silence",
+			"active_law_weights", "material_parents", "history_truncated", "history_newest_first",
+			"specific_evidence", "top3_anchors", "interpretation",
 		} {
 			if v, ok := s.Raw[k]; ok {
 				out[k] = v

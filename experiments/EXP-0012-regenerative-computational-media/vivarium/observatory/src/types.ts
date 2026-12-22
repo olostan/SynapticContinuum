@@ -66,6 +66,11 @@ export interface HealthResponse {
   retention: StoreStats;
   peers: PeerStatus[];
   sse?: SSEStats;
+  storage_tier?: {
+    cold_hdd_attached: boolean;
+    cold_hdd_note: string;
+    active_scratch: string;
+  };
 }
 
 export interface GPUDeviceSnapshot {
@@ -274,12 +279,24 @@ export interface ContextSlot {
 export interface HistoryStep {
   act_id?: string;
   traj_id?: string;
+  group_id?: string;
   role?: string;
+  member_role?: string;
+  source_time_ms?: number | null;
+  receipt_ms?: number | null;
   lifetime_ms?: number | null;
   rel_time_ms?: number | null;
+  public_release_seq?: string;
+  has_vec?: boolean;
   parents?: string[];
   top_anchor?: string;
   [k: string]: unknown;
+}
+
+export interface MaterialParent {
+  act_id?: string;
+  kind?: string;
+  score?: number | null;
 }
 
 export interface AlternativeItem {
@@ -310,19 +327,27 @@ export interface MicroscopeRaw {
   traj_id?: string;
   group_id?: string;
   role?: string;
+  member_role?: string;
   profile_id?: string | number;
   profile_id_full?: string;
   model_version?: number;
   h_version?: number;
+  mod_rev?: string | number;
   source_time_ms?: number | null;
   time_domain?: string;
   source_id_hash?: string | null;
   max_public_release_seq?: string;
+  branch_local_steps?: number;
   context_contributors?: number;
+  history_newest_first?: boolean;
+  history_truncated?: boolean;
+  history_vectors_dropped?: boolean;
   has_alt?: boolean;
   matched_obs_cos_err?: number | null;
+  run_global_last_matched_err?: number | null;
   specific_evidence?: Record<string, unknown> | null;
   parents?: string[];
+  material_parents?: MaterialParent[];
   history?: HistoryStep[];
   context_slots?: ContextSlot[];
   alternatives?: AlternativeItem[];

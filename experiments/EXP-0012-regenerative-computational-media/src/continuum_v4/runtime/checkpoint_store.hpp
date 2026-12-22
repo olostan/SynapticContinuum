@@ -71,6 +71,15 @@ struct CheckpointConfig {
     uint64_t    min_interval_ms       = 1000ULL;
 };
 
+struct CheckpointRetentionInfo {
+    bool     has_latest     = false;
+    bool     has_prev       = false;
+    uint64_t latest_bytes   = 0;
+    uint64_t prev_bytes     = 0;
+    uint64_t total_bytes    = 0;
+    bool     cold_recall_ready = false;
+};
+
 class CheckpointStore {
 public:
     explicit CheckpointStore(const CheckpointConfig& cfg = CheckpointConfig{});
@@ -110,6 +119,22 @@ public:
         std::lock_guard<std::mutex> lk(meta_mu_);
         return last_skip_reason_;
     }
+    uint64_t failure_count() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return failure_count_;
+    }
+    std::string last_failure_reason() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return last_failure_reason_;
+    }
+    bool last_used_prev_fallback() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return last_used_prev_fallback_;
+    }
+    uint64_t daily_write_cap_bytes() const { return cfg_.daily_write_cap_bytes; }
+    uint64_t last_save_wall_ms() const { return last_save_wall_ms_; }
+    double   write_rate_bps(uint64_t now_wall_ms) const;
+    CheckpointRetentionInfo retention_info() const;
     double   available_write_credits(uint64_t now_wall_ms) const;
 
     void set_dir(const std::string& dir) { cfg_.dir = dir; }
@@ -128,7 +153,12 @@ private:
     uint64_t         last_gen_         = 0;
     uint64_t         budget_rejected_  = 0;
     uint64_t         skipped_count_    = 0;
+    uint64_t         failure_count_    = 0;
+    uint64_t         first_save_wall_ms_ = 0;
+    uint64_t         last_save_wall_ms_  = 0;
+    mutable bool     last_used_prev_fallback_ = false;
     std::string      last_skip_reason_;
+    std::string      last_failure_reason_;
     mutable std::mutex meta_mu_;
     mutable double   credits_bytes_    = 0.0;
     mutable uint64_t last_credit_ms_   = 0;
