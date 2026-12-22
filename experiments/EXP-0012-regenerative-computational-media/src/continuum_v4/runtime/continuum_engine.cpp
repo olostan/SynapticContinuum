@@ -217,6 +217,18 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         if (!loaded) { if (err) *err = "continuum_engine: no fixture found (pass --fixture)"; return false; }
     }
     world_->reset(cfg_.seed, 1ULL, cfg_.silence_start_ms, cfg_.silence_end_ms);
+    if (cfg_.world_split == "train_dev") world_->set_split(WorldSplit::TRAIN_DEV);
+    else if (cfg_.world_split == "holdout_episode") world_->set_split(WorldSplit::HOLDOUT_EPISODE);
+    else if (cfg_.world_split == "holdout_combo") world_->set_split(WorldSplit::HOLDOUT_COMBO);
+    else if (cfg_.world_split == "holdout_regime") world_->set_split(WorldSplit::HOLDOUT_REGIME);
+    else if (cfg_.world_split == "holdout_xling") world_->set_split(WorldSplit::HOLDOUT_XLING);
+    else world_->set_split(WorldSplit::ALL);
+    if (cfg_.n_tracks > 1u) {
+        TrackConfig tc{};
+        tc.num_tracks = cfg_.n_tracks;
+        tc.diverse_regimes = world_->is_c01_384();
+        world_->configure_multi_track(tc);
+    }
     matcher_ = std::make_unique<EvidenceMatcher>(cfg_.initial_ns_epoch + 1000ULL);
 
     microscope_ = std::make_unique<SemanticMicroscope>();
@@ -1562,9 +1574,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     }
 
     // Refresh silence window state BEFORE draining/evaluating S4 so outward actions/E0
-    // are strictly suppressed on the very first tick of silence.
+    // and external semantic queries are strictly suppressed on the very first tick of silence.
     {
         const bool in_sil_now = world_->in_silence_window(sim_clock_ms_);
+        if (organ_hub_) organ_hub_->set_external_queries_enabled(!in_sil_now);
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.in_silence = in_sil_now;
     }

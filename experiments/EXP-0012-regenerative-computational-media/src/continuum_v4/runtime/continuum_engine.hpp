@@ -89,7 +89,8 @@ struct EngineConfig {
     bool            ablate_history      = false;
     bool            ablate_context      = false;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
-    uint32_t        n_tracks            = 0u;  // 0 = fixture default (metadata hook for @world-a)
+    uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
+    std::string     world_split         = "all";  // all|train_dev|holdout_episode|holdout_combo|holdout_regime|holdout_xling
 
     uint32_t        n_slabs             = 16u;
     uint32_t        rows_per_slab       = 4096u;
@@ -178,6 +179,12 @@ struct EngineMetrics {
     uint64_t ckpt_bytes_written       = 0;
     uint64_t ckpt_skipped_count       = 0;
     std::string ckpt_last_skip_reason;
+    uint64_t ckpt_failure_count       = 0;
+    std::string ckpt_last_failure_reason;
+    double   ckpt_write_rate_bps      = 0.0;
+    uint64_t ckpt_daily_cap_bytes     = 0;
+    double   ckpt_available_credits_bytes = 0.0;
+    bool     ckpt_used_prev_fallback  = false;
     uint64_t law_shadow_evals         = 0;
     uint64_t control_audit_seq        = 0;
     uint64_t slab_demotions           = 0;
@@ -235,6 +242,14 @@ struct EngineMetrics {
     uint64_t batch_size_hist[12]{};
     uint64_t submitted_items             = 0;
     uint64_t evaluated_candidates        = 0;
+    uint64_t emitted_primary             = 0;
+    uint64_t emitted_alt                 = 0;
+    uint64_t discarded_nonfinite         = 0;
+    uint64_t discarded_stale             = 0;
+    uint64_t batches_submitted           = 0;
+    uint64_t batches_completed           = 0;
+    uint32_t batches_inflight_max        = 0;
+    uint64_t overlap_batches             = 0;
     uint64_t useful_candidates           = 0;
     uint64_t backend_emitted_candidates  = 0;
     uint64_t committed_occurrences       = 0;

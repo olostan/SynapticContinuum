@@ -237,7 +237,8 @@ void print_usage(const char* argv0) {
               << "  --ablate-context           (matched control: C0 + disable A1/A2/A3/D1)\n"
               << "  --no-cold-recall           (matched control: disable cold tier recall)\n"
               << "  --h1b-contrast-mode consecutive|regime (default: consecutive)\n"
-              << "  --n-tracks N               (default: 0 = fixture default)\n"
+              << "  --n-tracks N               (default: 0 = legacy single-track)\n"
+              << "  --world-split all|train_dev|holdout_episode|holdout_combo|holdout_regime|holdout_xling\n"
               << "  --host-id ID\n"
               << "  --ckpt-in DIR\n"
               << "  --ckpt-out DIR\n"
@@ -340,6 +341,7 @@ int main(int argc, char** argv) {
                                                     : v4::H1bContrastMode::CONSECUTIVE;
         }
         else if (arg == "--n-tracks") cfg.n_tracks = static_cast<uint32_t>(std::stoul(need("--n-tracks")));
+        else if (arg == "--world-split") cfg.world_split = need("--world-split");
         else if (arg == "--rep-law") {
             std::string v = need("--rep-law");
             if (v == "H0") cfg.rep_mode = v4::HBasisMode::H0_ABSENT;

@@ -620,6 +620,35 @@ EngineMetrics ContinuumEngine::metrics() const {
         const_cast<ContinuumEngine*>(this)->update_quantile_metrics_locked();
         out = metrics_;
     }
+    if (backend_) {
+        const BackendTelemetry bt = backend_->query_telemetry();
+        out.evaluated_candidates = bt.evaluated_candidates;
+        out.emitted_primary      = bt.emitted_primary;
+        out.emitted_alt          = bt.emitted_alt;
+        out.discarded_nonfinite  = bt.discarded_nonfinite;
+        out.discarded_stale      = bt.discarded_stale;
+        out.batches_submitted    = bt.batches_submitted;
+        out.batches_completed    = bt.batches_completed;
+        out.batches_inflight_max = bt.batches_inflight_max;
+        out.overlap_batches      = bt.overlap_batches;
+        if (bt.batches_submitted > 0) {
+            out.h2d_ms       = bt.h2d_ms;
+            out.h2d_bytes    = bt.h2d_bytes;
+            out.kernel_ms    = bt.kernel_ms;
+            out.d2h_ms       = bt.d2h_ms;
+            out.d2h_bytes    = bt.d2h_bytes;
+            out.poll_wait_ms = bt.poll_wait_ms;
+        }
+    }
+    if (ckpt_store_) {
+        const uint64_t now_w = wall_now_ms();
+        out.ckpt_failure_count           = ckpt_store_->failure_count();
+        out.ckpt_last_failure_reason     = ckpt_store_->last_failure_reason();
+        out.ckpt_write_rate_bps          = ckpt_store_->write_rate_bps(now_w);
+        out.ckpt_daily_cap_bytes         = ckpt_store_->daily_write_cap_bytes();
+        out.ckpt_available_credits_bytes = ckpt_store_->available_write_credits(now_w);
+        out.ckpt_used_prev_fallback      = ckpt_store_->last_used_prev_fallback();
+    }
     if (law_reg_) {
         bool any_ramping = false;
         for (const auto& sn : law_reg_->snapshot_all()) {
@@ -695,6 +724,22 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
         }
         os << "\"";
     }
+    os << ",\"ckpt_failure_count\":" << m.ckpt_failure_count
+       << ",\"ckpt_last_failure_reason\":";
+    if (m.ckpt_last_failure_reason.empty()) {
+        os << "null";
+    } else {
+        os << "\"";
+        for (char c : m.ckpt_last_failure_reason) {
+            if (c == '"' || c == '\\') os << '\\' << c;
+            else if (static_cast<unsigned char>(c) >= 0x20) os << c;
+        }
+        os << "\"";
+    }
+    os << ",\"ckpt_write_rate_bps\":" << m.ckpt_write_rate_bps
+       << ",\"ckpt_daily_cap_bytes\":" << m.ckpt_daily_cap_bytes
+       << ",\"ckpt_available_credits_bytes\":" << m.ckpt_available_credits_bytes
+       << ",\"ckpt_used_prev_fallback\":" << (m.ckpt_used_prev_fallback ? "true" : "false");
     os << ",\"law_shadow_evals\":" << m.law_shadow_evals
        << ",\"control_audit_seq\":" << m.control_audit_seq
        << ",\"slab_demotions\":" << m.slab_demotions
@@ -747,6 +792,14 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
     os << "]"
        << ",\"submitted_items\":" << m.submitted_items
        << ",\"evaluated_candidates\":" << m.evaluated_candidates
+       << ",\"emitted_primary\":" << m.emitted_primary
+       << ",\"emitted_alt\":" << m.emitted_alt
+       << ",\"discarded_nonfinite\":" << m.discarded_nonfinite
+       << ",\"discarded_stale\":" << m.discarded_stale
+       << ",\"batches_submitted\":" << m.batches_submitted
+       << ",\"batches_completed\":" << m.batches_completed
+       << ",\"batches_inflight_max\":" << m.batches_inflight_max
+       << ",\"overlap_batches\":" << m.overlap_batches
        << ",\"useful_candidates\":" << m.useful_candidates
        << ",\"backend_emitted_candidates\":" << m.backend_emitted_candidates
        << ",\"committed_occurrences\":" << m.committed_occurrences
