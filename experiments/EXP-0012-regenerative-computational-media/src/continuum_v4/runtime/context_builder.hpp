@@ -93,6 +93,7 @@ struct ContextBuilderConfig {
     float      t1_hab_boost        = 3.5f;
     float      a1_admit_threshold  = 0.10f;
     bool       enable_cold_recall  = true;
+    bool       ablate_history      = false;
 };
 
 struct ContextBuildInput {
