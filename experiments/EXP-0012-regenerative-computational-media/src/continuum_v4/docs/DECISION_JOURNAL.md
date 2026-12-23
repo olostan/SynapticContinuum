@@ -204,6 +204,58 @@ Why did earlier `lenobox` CPU 120s runs (~1.8k/s) appear faster than 45s `cuda:0
 - Larger multi-entity / multi-episode workloads that naturally sustain hundreds of concurrently active frontiers (`avgB >= 128`).
 - Optional compact slab-hint batch ABI if H2D `PreparedContextItem` (`11,176 B`) dominates once natural `avgB` grows large.
 
+---
+
+## Decision #10 — V4 Developmental Campaign 01: Shared Telemetry, Richer EG2 World & Compact H2D/Staging (2026-12-22, PR #97)
+
+### Context & Baseline (`main` `5445731`, merging PR #96 head `69de66f6`)
+- `llama-server` (`qwen3` loaded on `127.0.0.1:8080`, PID `2300036`) occupied `~10.4 GiB` on `x299 cuda:0` (`1.49 GiB` free) and `~9.7 GiB` on `cuda:1` (`2.19 GiB` free). All Campaign 01 CUDA runs stayed untouched within strict dynamic VRAM leases (`cuda:0 <= 1.0 GiB`, `cuda:1 <= 1.5 GiB`).
+- Baseline 60s `cuda:1` run on legacy 128-item `v4_world_eg2.bin` (`seed=70101`, silence `25..35s`): `obs=106`, `imagined=30,744`, `batches=6,989` (~4.4/batch), `P2=0.1478 < P0=0.1796 < P1=0.2969`, `clean=127`, `cold_recalls=0`, `g_internal=0`, `e0=0/66 wh`, `leaked=0`, `nonfinite=0`.
+- 12TB HDD absent on `x299` (`lsblk`: `sda1` 954G `/mnt/data`, `nvme0n1p1` 938G `/mnt/work`, `nvme1n1` 238G `/`); detect-only policy honored.
+
+### Decisions & Implemented Changes (Zero ABI Breakage — `common/v4_batch_abi.hpp` untouched)
+1. **Richer 384-item EG2 Campaign 01 World (`world-a`, `62680ff`)**: Generated offline on `m5` via cached `mlx-community/embeddinggemma-2-8bit@7505ef2f` (zero downloads, SHA256 `ac06446a5c196220eb06d88f1c1452d485418a2f415d8245adf2e1da768d8a6a`, verified identical across `x299`, `m5`, `lenobox`; `0..127` parity `min_cos=1.0, mean_cos=1.0`). Added `HIGH_FRICTION=2`, `REVERSE_GRAVITY=3`, disjoint `WorldSplit` pools (`train_dev=112, holdout_combo=68, holdout_episode=36, holdout_regime=32, holdout_xling=8`), and `configure_multi_track()` (`64/256/1024+` tracks). `v4_test_dev_world_c01`: **12/12 PASS**.
+2. **Additive `BackendTelemetry` & Compact H2D/Staging (`gpu-d`, `f3049d0`, `3648af5`, `d76e610`)**: Stripped the unused 9,216 B (**82.5%**) inline fallback vectors from `PreparedContextItem` (`11,176 B`) into compact `< 2 KiB` items + lazy `inline_pool[]` across BOTH CUDA and Metal (zero atomics, 100% parity): **5.59× less transfer bytes (`45.78 → 8.19 MB`)**, **2.03–2.04× less VRAM/unified alloc**, **`cuda:0 B=4096`: 5.55× faster H2D / 2.77× total (`1.53M/s`)**, **`cuda:1 B=4096`: 5.52× faster H2D / 2.38× total (`1.00M/s`)**, **`m5 metal B=4096`: 1.20× total (`1.52M/s`)**. Fixed Metal `evaluated_candidates` (`0 → 48,456`) and Metal `d2h_ms` timer (`70,757ms` host poll lag → `0.998ms` pure copy-out memcpy).
+3. **Hardened Semantic Organ & Controls (`organ-c`, `d2edf47`)**: Added `set_external_queries_enabled(bool)` silence gate (keeping internal episodic recall active), extended `_req_fingerprint` with scheduling envelope fields (PR #96 note), bounded diagnostics, and `--feedback-mode real|sham|disabled`. Live `qwen3` + `EG2MLXEncoder` verified end-to-end across `x299 ↔ m5` SSH tunnel.
+4. **Longitudinal Observatory & Storage (`obs-e`, `30e53b4`)**: Expanded read-only API catalog `80 → 130` metrics, added `storage_tier` (12TB HDD absent), upgraded SSE summaries & Observatory React UI components, added `build_causal_trajectory_view`, and added mutex-guarded `CheckpointStore` failure/write-rate/retention accessors.
+5. **Runtime Laws, Bug Fixes & Telemetry Wiring (`laws-b`, `2fefeb4`, `b8342d6`, `12426a2`, `67e3a49`, `bea1b02`, `83c8271`)**:
+   - Fixed specialist regime acceptance (compare new regime against local `p0_val_cos_err * 1.15`, not another regime's incumbent) and `ROLLBACK_LAW` family inference/tracking.
+   - Hoisted `GeometryProfile` pointer (`>1.1 GiB`/4s wasted memcpy removed), `publish_active_primed`, and empty warm/cold checks (`-20.8% host_prep`/item, `+20.4%` win_ips).
+   - Fixed 256-track evidence queue burst overflow (`obs_evidence_q_` 256 → scale-aware cap up to 4096 + burst drain/deferral): `lane_drops: 769 → 0`, `p2_cos_error: 0.3884 → 0.2129`.
+   - Bit-exact `LearnerRidge` optimization (`83c8271`): precomputed `X^T W X` / `X^T W Y` once across `kLamGrid[5]` instead of 5×, directly resolving the Wave 3A `445.9s` learner stall (`~4.4s/fit`).
+
+---
+
+## Decision #11 — Wave 3A–3D Root-Cause Diagnosis: CPU Ceiling, `P1` Multi-Track Scaling & Learner Burst Bias (2026-12-22)
+
+### Key Empirical Findings
+1. **GPU is `< 1%` of integrated wall time at all tested natural scales (`07efe85`)**: On 15s `x299 cuda:1` probes, `h2d+kern+d2h` was **`123.3ms (0.8%)`** at 64 tracks, **`78.2ms (0.5%)`** at 256 tracks, and **`38.7ms (0.26%)`** at 1024 tracks. End-to-end throughput is **76×–127× CPU-bound** by `host_prep` (`rdv_shortlist` 37.5%, `a1_a3` 22.1%, `h_proj` 16.1%, `a2_d1` 14.9%), `publish_index`, and learner-thread burst contention.
+2. **Why `P1` exploded from `0.31` (legacy) to `0.70–0.89` (C01 multi-track)**: Already `0.793` at `t=30s` when `cold_recalls == 0`. `v4_eval_p1` scales candidate displacement `(y_i - z_i)` by `clamp(horizon_ms / cand_dt_ms, 0.25, 4.0)`. On multi-track C01 with staggered delays, cross-track/conflicting-regime neighbors with tiny `cand_dt_ms` amplify wrong displacements up to `4×`.
+3. **Why Wave 3A 15m cumulative `P2` trailed `P0` (`0.257–0.269 > 0.200`)**: `59.3%` of all `clean` samples (`5,749/9,700`) landed in the first 30s before the learner caught up; after `t=30s`, `445.9s` of `learn_ms` starved the evidence queue (`53,097 lane_drops`), locking the cumulative mean at the untrained early value. Fixing `LearnerRidge` (`83c8271`) jumped `x299` `clean` from `9,700` (15m) to `13,943` (5m) and achieved **`P2=0.1859 < P0=0.1979 << P1=0.8208`** on `lenobox` `holdout_combo` (5m, `clean=20,400`).
+4. **Honest same-host organ 3-way (`x299 cuda:1`, 5m, `seed=71101`)**: Aggregate 5m `P2` was flat (`0.2200` organ_on* / `0.2242` sham / `0.2211` organ_off), while **`g_internal_triggers = 9 / 25 / 0`** proved endogenous non-horizon inquiry occurred only with the organ pathway active. (Note: `organ_on` experienced an unplanned mid-run remote EOF after query #17 and absorbed 47 connection errors without crashing or hanging; healthy organ success rate was `81.2%–89.5%` across `val2m`, Wave 3A, Wave 3C, and Phase 4.)
+5. **Live law ramp & rollback proven (`c01_p3c_organ_sham_5m`, `c01_long_cuda1`)**: `install_law` (`C1`, `CONTEXT`) → `ramp_law` (`target_prob=0.5`, requiring `law`+`family`+`profile_seq`) actually altered batches (`73 batches / 4,868 items` in Wave 3C; `28 batches / 1,820 items` in Phase 4a) and halted cleanly on `rollback_law` (`rollback_count=1`, `law_ramp_state="rolled_back"`).
+6. **Observer overhead**: Matched 2m `x299 cuda:1` (`seed=71201`) yielded **`+0.13%` submitted** and **`+0.48%` committed** (within noise).
+
+---
+
+## Decision #12 — Phase 4 Longitudinal Lifetime, Checkpointing, Fork & Restore Continuity (2026-12-22, `e1cca05`)
+
+- **Phase 4a (`c01_long_cuda1`, 35m, `RC=0`)**: `obs=300,806`, `comm=145,449`, `cold_recalls=108,178`, `slab_demotions=97`, `dormant_revivals=405`, `a3_bridges=16,384`, `d1_entries=1,228`, `fm_pred_err=0.0090`, `leaked=0`, `nonfinite=0`, `silence_obs=0`, `ext_dispatch_in_silence=0`, disk `5.7 MB` (`~0.24 GB/day`), `cuda:1` finished at `44.66°C`. Controlled 30s `semantic_organ` outage (`t=1050..1080s`) absorbed cleanly and recovered (`148q/137r/10 ref/0 to/137 APPLIED`, `g_internal=38`). Note: `--ckpt-out` is required for automatic `.v4c` writes (`checkpoint` control cleanly returned `checkpoint_failed` when omitted).
+- **Phase 4b/4c (10m parent + 150s downtime + 2m fork + 10m restore onto `holdout_regime`, `RC=0`)**:
+  - Live Observatory UI (`--observatory`): `UI_HTTP=200`, `SSE_BYTES=473,947` (`health`, `metrics_delta`, `microscope_sample`, `organ_event`, `snapshot`), `POST -> 405`.
+  - Real `.v4c` checkpoint rotation: `ckpt_prev.v4c` (`110 MB`) + `ckpt_latest.v4c` (`107 MB`), SSD wear-budget skips logged honestly (`2` parent / `3` restore), **`ckpt_failure_count=0`**.
+  - `vivarium fork --parent-id c01_ckpt_parent --child-id c01_ckpt_fork_check --use-latest` (SHA256 `9371b097...`) + `semantic_organ fork-state` (`v4_fork`) + 2m `fork_2m` (`holdout_combo`, `lt=723,867`) verified isolated lineage divergence.
+  - Restored `c01_ckpt_parent` after `150s` downtime onto `holdout_regime` (`lt=597,763 → 1,353,879`, `sim_ms=779,502`, `d1=883 → 1,005`, `a3=16,384`, `regimes=8`, **`P2=0.1657 < P0=0.1871 < P1=0.2266`**, `clean=763`, `leaked=0`, `nonfinite=0`).
+- **Final scoped regressions on exact HEAD `e1cca05162ffc8164a0d6b1dcb6dc590ac873a34`**: `v4_suite --gate all` **29/29 × 5 = 145/145 PASS** (`x299 cpu`, `cuda:1`, `cuda:0`, `m5 metal`, `lenobox cpu`), `v4_test_dev_world_c01` **12/12 PASS**, `v4_test_semantic_organ` **5/5 PASS**, `go test -race ./...` **PASS**, `py_microscope` **8/8 OK**, `py_organ` **OK (skipped=1)**.
+
+
+
+
+
+
+
+
+
 
 
 
