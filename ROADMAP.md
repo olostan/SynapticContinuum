@@ -10,6 +10,10 @@ The path is no longer presumed to be scaling a fixed substrate. Across stages in
 
 ---
 
+## Next developmental direction (2026-12-22, no gate promotion)
+
+After the accepted V4 campaign #97, prefer experiments in richer independently authored sequential experiences (e.g. stories with delayed consequences, competing reports and cross-context associations), with native prediction and optional asynchronous pretrained appraisal as separable experimental processes. Compare experience-only and evaluator-supported learning; measure actual prospective outcomes, plausible alternatives, cross-story transfer and endogenous causal effects, not model agreement alone. Pretrained sensory/inquiry organs remain supported; teacher-derived knowledge is a labeled comparator rather than the default source of native predictions. Minecraft embodiment (#98) remains a deferred complementary opportunity, not the central developmental objective. See [I50](ideas/experience-first-predictive-validation.md). This is a priority refinement, not an execution charter or revision of historical gate claims.
+
 ## Earlier material — retain scoped evidence and compatible principles
 
 Living research compass, 2026-12-06. Read with [VISION.md](VISION.md), [THEORY.md](THEORY.md), [AGENTS.md](AGENTS.md), [EXPERIMENTATION.md](EXPERIMENTATION.md). Provenance: [partner agreement v3](https://github.com/olostan/SynapticContinuum/issues/38#issuecomment-7461850877), [practical alignment v4](https://github.com/olostan/SynapticContinuum/issues/38#issuecomment-7468642620), [exploration and knowledge v4.1](https://github.com/olostan/SynapticContinuum/issues/38#issuecomment-7468751931), [long-range roadmap](https://github.com/olostan/SynapticContinuum/issues/38#issuecomment-7468864699). These are research aspirations, not achievements, settled architecture, or promises of feasibility.
