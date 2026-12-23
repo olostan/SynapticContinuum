@@ -31,6 +31,7 @@
 #include "continuum_control.hpp"
 #include "microscope.hpp"
 #include "modulation_alloc.hpp"
+#include "relation_store.hpp"
 #include "rendezvous_index.hpp"
 #include "slab_store.hpp"
 #include "trajectory_history.hpp"
@@ -88,6 +89,11 @@ struct EngineConfig {
     bool            tangent_control     = false;
     bool            ablate_history      = false;
     bool            ablate_context      = false;
+    bool            ablate_relations    = false;
+    bool            ablate_epistemic    = false;
+    bool            ablate_scope        = false;
+    bool            ablate_multiscale_time = false;
+    bool            inhibit_endogenous_prop = false;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -172,7 +178,19 @@ struct EngineMetrics {
     float    prospective_p0_cos_error = 0.0f;
     float    prospective_p1_cos_error = 0.0f;
     float    prospective_p2_cos_error = 0.0f;
+    uint64_t cos_err_count            = 0;
+    uint64_t p0_err_cnt               = 0;
+    uint64_t p1_err_cnt               = 0;
+    uint64_t p2_err_cnt               = 0;
+    uint64_t sel_pol_err_cnt          = 0;
     float    mean_mode_dispersion     = 0.0f;
+    uint64_t scopes_count             = 0;
+    uint64_t relations_count          = 0;
+    uint64_t revisions_count          = 0;
+    uint64_t relation_route_hits      = 0;
+    uint64_t revision_route_hits      = 0;
+    uint64_t p1_scope_rejected        = 0;
+    bool     endogenous_inhibited     = false;
 
     uint64_t p2_batch_selected_p2     = 0;
     uint64_t p2_batch_selected_p1_alt = 0;
@@ -362,6 +380,10 @@ public:
         if (microscope_) microscope_->set_enabled(enabled);
     }
     void set_enable_cold_recall(bool enabled);
+    void set_inhibit_endogenous_prop(bool inhibit);
+    bool ingest_scope(const ScopeRecord& rec);
+    bool ingest_relation(const RelationRecord& rec);
+    bool ingest_revision(const EpistemicRevision& rev);
     void enqueue_world_packet(const ObservationPacket& pkt);
     void set_law_override(PredLaw pred, SelLaw sel, ContextLaw ctx, bool enable_a1, IndexMode idx);
     void set_modulation(const float m[V4_M_DIM], uint64_t lifetime_ms);
@@ -392,6 +414,12 @@ public:
     FmSelfModPredictor& fm_predictor() { return *fm_pred_; }
     TrajectoryHistoryTable& traj_history() { return *traj_hist_; }
     GroupHistoryIndex& group_history() { return *grp_hist_; }
+    ScopeStore& scope_store() { return *scope_store_; }
+    RelationStore& relation_store() { return *relation_store_; }
+    EpistemicRevisionStore& revision_store() { return *revision_store_; }
+    const ScopeStore& scope_store() const { return *scope_store_; }
+    const RelationStore& relation_store() const { return *relation_store_; }
+    const EpistemicRevisionStore& revision_store() const { return *revision_store_; }
     SemanticMicroscope& microscope() { return *microscope_; }
     CheckpointStore& ckpt_store() { return *ckpt_store_; }
     SampleStore& sample_store() { return *sample_store_; }
@@ -487,6 +515,10 @@ private:
     std::unique_ptr<SlabStore>            slab_store_;
     std::unique_ptr<TrajectoryHistoryTable> traj_hist_;
     std::unique_ptr<GroupHistoryIndex>    grp_hist_;
+    std::unique_ptr<ScopeStore>           scope_store_;
+    std::unique_ptr<RelationStore>        relation_store_;
+    std::unique_ptr<EpistemicRevisionStore> revision_store_;
+    std::atomic<bool>                     inhibit_endogenous_prop_{false};
     std::unique_ptr<AssociationStore>     assoc_store_;
     std::unique_ptr<A3BridgeStore>        a3_store_;
     std::unique_ptr<DispositionStore>     disp_store_;

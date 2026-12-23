@@ -245,6 +245,10 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
 
     traj_hist_ = std::make_unique<TrajectoryHistoryTable>();
     grp_hist_ = std::make_unique<GroupHistoryIndex>();
+    scope_store_ = std::make_unique<ScopeStore>();
+    relation_store_ = std::make_unique<RelationStore>();
+    revision_store_ = std::make_unique<EpistemicRevisionStore>();
+    inhibit_endogenous_prop_.store(cfg_.inhibit_endogenous_prop, std::memory_order_relaxed);
 
     if (cfg_.ablate_context) {
         cfg_.context_law = ContextLaw::C0_ENDPOINT;
@@ -275,6 +279,11 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     cbcfg.a1_admit_threshold = cfg_.a1_admit_threshold;
     cbcfg.enable_cold_recall = cfg_.enable_cold_recall;
     cbcfg.ablate_history = cfg_.ablate_history;
+    cbcfg.ablate_context = cfg_.ablate_context;
+    cbcfg.ablate_relations = cfg_.ablate_relations;
+    cbcfg.ablate_epistemic = cfg_.ablate_epistemic;
+    cbcfg.ablate_scope = cfg_.ablate_scope;
+    cbcfg.ablate_multiscale_time = cfg_.ablate_multiscale_time;
     ctx_builder_ = std::make_unique<ContextBuilder>(cbcfg);
 
     ModControllerConfig mcfg;
@@ -1925,8 +1934,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         lane_revive_budget_.store(static_cast<uint32_t>(v4_clamp(2.0f * w_rev, 1.0f, 4.0f)), std::memory_order_relaxed);
     }
 
-    // Fair round-robin due-time frontier selection
-    if (!inflight_.active && !lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::PROPAGATION))) {
+    // Fair round-robin due-time frontier selection (suppressed during silence if endogenous prop inhibited)
+    const bool suppress_endogenous = metrics_.in_silence && inhibit_endogenous_prop_.load(std::memory_order_relaxed);
+    if (!inflight_.active && !suppress_endogenous &&
+        !lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::PROPAGATION))) {
         const auto t_prep0 = std::chrono::steady_clock::now();
         auto& due_idx = due_idx_scratch_;
         due_idx.clear();
@@ -2003,6 +2014,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 cbc.a1_admit_threshold = cfg_.a1_admit_threshold;
                 cbc.enable_cold_recall = cfg_.enable_cold_recall;
                 cbc.ablate_history = cfg_.ablate_history;
+                cbc.ablate_context = cfg_.ablate_context;
+                cbc.ablate_relations = cfg_.ablate_relations;
+                cbc.ablate_epistemic = cfg_.ablate_epistemic;
+                cbc.ablate_scope = cfg_.ablate_scope;
+                cbc.ablate_multiscale_time = cfg_.ablate_multiscale_time;
                 ctx_builder_->set_config(cbc);
             }
             // Capture ONE immutable generation-consistent model snapshot for the entire batch
@@ -2013,6 +2029,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             }
             auto rdv_snap = rdv_index_->snapshot();
             auto evid_view = matcher_->evidence_view();
+            auto scope_view = scope_store_ ? scope_store_->snapshot() : nullptr;
+            auto rel_view = relation_store_ ? relation_store_->snapshot() : nullptr;
+            auto interp_view = revision_store_ ? revision_store_->snapshot() : nullptr;
 
             // Reuse scratch vector capacities across batches (zero per-batch heap churn)
             inflight_.active = false;
@@ -2053,6 +2072,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             mri.geom_ptr = &geom_;
             mri.rdv_snap = rdv_snap;
             mri.evid_view = evid_view;
+            mri.scope_view = scope_view;
+            mri.rel_view = rel_view;
+            mri.interp_view = interp_view;
             mri.pre_published_a1 = assoc_store_->config().enable_a1 ? &batch_a1_primed : nullptr;
             mri.pre_published_a1_wm = batch_a1_wm;
             mri.has_warm_entries = batch_has_warm;
@@ -2067,6 +2089,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 std::shared_ptr<const ModelPackage> item_model_pkg =
                     dispatch_snap.route_for_regime(item_rk);
                 mri.frontier = fd;
+                mri.frontier_scope_id = fd.scope_id;
+                mri.frontier_time_domain_id = fd.time_domain_id ? fd.time_domain_id : 1u;
+                mri.horizon_time_domain_id = mri.frontier_time_domain_id;
                 mri.regime_key = item_rk;
                 mri.model_pkg = item_model_pkg;
                 mri.head_time_ms = fd.head_source_time_ms;
@@ -2099,10 +2124,15 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                         it_tr->second.has_recipe = 1u;
                     }
                 }
-                if (cbo.a1_merged_count > 0 || cbo.cold_recalls > 0) {
+                if (cbo.a1_merged_count > 0 || cbo.cold_recalls > 0 ||
+                    cbo.relation_route_hits > 0 || cbo.revision_route_hits > 0 ||
+                    cbo.p1_scope_rejected > 0) {
                     std::lock_guard<std::mutex> lk(stats_mu_);
                     metrics_.a1_pre_shortlist_hits += cbo.a1_merged_count;
                     metrics_.cold_recalls += cbo.cold_recalls;
+                    metrics_.relation_route_hits += cbo.relation_route_hits;
+                    metrics_.revision_route_hits += cbo.revision_route_hits;
+                    metrics_.p1_scope_rejected += cbo.p1_scope_rejected;
                 }
                 if (fd.head_hint.has_hint()) ref_slabs.push_back(fd.head_hint.slab_id);
                 for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
@@ -2251,6 +2281,40 @@ void ContinuumEngine::set_enable_cold_recall(bool enabled) {
         c.enable_cold_recall = enabled;
         ctx_builder_->set_config(c);
     }
+}
+
+void ContinuumEngine::set_inhibit_endogenous_prop(bool inhibit) {
+    cfg_.inhibit_endogenous_prop = inhibit;
+    inhibit_endogenous_prop_.store(inhibit, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> lk(stats_mu_);
+    metrics_.endogenous_inhibited = inhibit;
+}
+
+bool ContinuumEngine::ingest_scope(const ScopeRecord& rec) {
+    if (!scope_store_) return false;
+    bool ok = scope_store_->register_scope(rec);
+    if (ok && rec.max_public_release_seq > last_rel_seq_) {
+        last_rel_seq_ = rec.max_public_release_seq;
+    }
+    return ok;
+}
+
+bool ContinuumEngine::ingest_relation(const RelationRecord& rec) {
+    if (!relation_store_) return false;
+    bool ok = relation_store_->add_relation(rec, scope_store_.get());
+    if (ok && rec.max_public_release_seq > last_rel_seq_) {
+        last_rel_seq_ = rec.max_public_release_seq;
+    }
+    return ok;
+}
+
+bool ContinuumEngine::ingest_revision(const EpistemicRevision& rev) {
+    if (!revision_store_) return false;
+    bool ok = revision_store_->append_revision(rev);
+    if (ok && rev.max_public_release_seq > last_rel_seq_) {
+        last_rel_seq_ = rev.max_public_release_seq;
+    }
+    return ok;
 }
 
 void ContinuumEngine::enqueue_world_packet(const ObservationPacket& pkt) {

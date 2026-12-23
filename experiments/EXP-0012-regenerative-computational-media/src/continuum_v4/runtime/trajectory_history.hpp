@@ -26,6 +26,9 @@ struct TrajStep {
     uint64_t   receipt_ms         = 0;
     uint64_t   public_release_seq = 0;
     uint64_t   track_hint         = 0;
+    ScopeId    scope_id;
+    uint32_t   time_domain_id     = 1u;
+    uint32_t   pad_td             = 0u;
     float      z_256[V4_DIM];
 
     TrajStep() { std::memset(z_256, 0, sizeof(z_256)); }

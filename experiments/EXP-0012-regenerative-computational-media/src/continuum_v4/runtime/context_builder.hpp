@@ -7,11 +7,13 @@
 #include "../world_organs/evidence_matcher.hpp"
 #include "assoc_durable.hpp"
 #include "association_store.hpp"
+#include "relation_store.hpp"
 #include "rendezvous_index.hpp"
 #include "slab_store.hpp"
 #include "trajectory_history.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace v4 {
@@ -49,8 +51,25 @@ struct CandidateWindow {
     uint8_t        is_summary            = 0;
     uint8_t        member_role           = 0;
     uint8_t        depicted_hint         = 0;
-    uint8_t        evidence_flags        = 0;
-    uint8_t        reserved              = 0;
+    uint8_t        evidence_flags          = 0;
+    uint8_t        reserved                = 0;
+    // Gen-2 F2 candidate metadata
+    ScopeId        scope_id;
+    uint32_t       time_domain_id          = 1u;
+    uint8_t        scope_kind              = 0;
+    uint8_t        domain_compatible       = 1;
+    uint8_t        same_scope              = 0;
+    uint8_t        scope_nested            = 0;
+    uint8_t        relation_role_match     = 0;
+    uint8_t        is_revision_target      = 0;
+    uint8_t        rel_flags               = 0;
+    uint8_t        pad_cw                  = 0;
+    float          signed_log_dt           = 0.0f;
+    float          fine_lag_dt             = 0.0f;
+    float          support_mass            = 0.0f;
+    float          contradict_mass         = 0.0f;
+    float          ambiguity_mass          = 0.0f;
+    float          effective_applicability = 1.0f;
 };
 
 // C5 conservative transitive watermark summary across all consumed derived views.
@@ -66,6 +85,9 @@ struct ContextWatermarks {
     uint64_t mod_seq       = 0;
     uint64_t model_seq     = 0;
     uint64_t organ_seq     = 0;
+    uint64_t rel_seq       = 0;
+    uint64_t scope_seq     = 0;
+    uint64_t interp_seq    = 0;
 
     uint64_t max_all() const {
         uint64_t m = own_seq;
@@ -79,45 +101,64 @@ struct ContextWatermarks {
         if (mod_seq      > m) m = mod_seq;
         if (model_seq    > m) m = model_seq;
         if (organ_seq    > m) m = organ_seq;
+        if (rel_seq      > m) m = rel_seq;
+        if (scope_seq    > m) m = scope_seq;
+        if (interp_seq   > m) m = interp_seq;
         return m;
     }
 };
 
 struct ContextBuilderConfig {
-    ContextLaw law                 = ContextLaw::C2_DIVERSE;
-    uint32_t   shortlist_cap       = 32u;
-    uint32_t   a1_merge_cap        = 16u;
-    uint32_t   a3_merge_cap        = 8u;
-    float      a1_score_boost      = 0.15f;
-    float      a3_score_boost      = 0.12f;
-    float      t1_hab_boost        = 3.5f;
-    float      a1_admit_threshold  = 0.10f;
-    bool       enable_cold_recall  = true;
-    bool       ablate_history      = false;
+    ContextLaw law                    = ContextLaw::C2_DIVERSE;
+    uint32_t   shortlist_cap          = 32u;
+    uint32_t   a1_merge_cap           = 16u;
+    uint32_t   a3_merge_cap           = 8u;
+    uint32_t   rel_merge_cap          = 16u;
+    uint32_t   rev_merge_cap          = 16u;
+    float      a1_score_boost         = 0.15f;
+    float      a3_score_boost         = 0.12f;
+    float      rel_score_boost        = 0.18f;
+    float      rev_score_boost        = 0.22f;
+    float      t1_hab_boost           = 3.5f;
+    float      a1_admit_threshold     = 0.10f;
+    bool       enable_cold_recall     = true;
+    bool       ablate_history         = false;
+    bool       ablate_context         = false;
+    bool       ablate_relations       = false;
+    bool       ablate_epistemic       = false;
+    bool       ablate_scope           = false;
+    bool       ablate_multiscale_time = false;
 };
 
 struct ContextBuildInput {
-    FrontierDesc                 frontier;
-    float                        z_head[V4_DIM]{};
-    float                        z_prev[V4_DIM]{};
-    uint8_t                      has_prev               = 0;
-    uint64_t                     now_ms                 = 0;
-    uint64_t                     head_release_seq       = 0;
-    uint64_t                     a3_src_key_hash        = 0;
-    uint64_t                     d1_key_hash            = 0;
-    uint32_t                     d1_action_code         = 0;
-    uint32_t                     model_slot_idx         = V4_NO_MODEL_SLOT;
-    uint64_t                     model_release_seq      = 0;
-    float                        horizon_ms             = 0.0f;
-    uint8_t                      horizon_known          = 0;
-    uint64_t                     mod_release_seq        = 0;
-    float                        h_vec[V4_H_MAX_DIM]{};
-    uint64_t                     h_mask                 = 0;
-    uint32_t                     h_dim                  = 0;
-    uint32_t                     h_version              = 0;
-    uint64_t                     h_release_seq          = 0;
-    A2ContextKey                 a2_key;
-    std::vector<CandidateWindow> pool;
+    FrontierDesc                               frontier;
+    float                                      z_head[V4_DIM]{};
+    float                                      z_prev[V4_DIM]{};
+    uint8_t                                    has_prev               = 0;
+    uint64_t                                   now_ms                 = 0;
+    uint64_t                                   head_release_seq       = 0;
+    uint64_t                                   a3_src_key_hash        = 0;
+    uint64_t                                   d1_key_hash            = 0;
+    uint32_t                                   d1_action_code         = 0;
+    uint32_t                                   model_slot_idx         = V4_NO_MODEL_SLOT;
+    uint64_t                                   model_release_seq      = 0;
+    float                                      horizon_ms             = 0.0f;
+    uint8_t                                    horizon_known          = 0;
+    uint64_t                                   mod_release_seq        = 0;
+    float                                      h_vec[V4_H_MAX_DIM]{};
+    uint64_t                                   h_mask                 = 0;
+    uint32_t                                   h_dim                  = 0;
+    uint32_t                                   h_version              = 0;
+    uint64_t                                   h_release_seq          = 0;
+    A2ContextKey                               a2_key;
+    std::vector<CandidateWindow>               pool;
+    // Gen-2 immutable views & frontier scope/time domain
+    std::shared_ptr<const ScopeView>           scope_view;
+    std::shared_ptr<const RelationView>        rel_view;
+    std::shared_ptr<const InterpretationView>  interp_view;
+    ScopeId                                    frontier_scope_id;
+    uint32_t                                   frontier_time_domain_id = 1u;
+    uint32_t                                   horizon_time_domain_id  = 1u;
 };
 
 struct ContextBuildOutput {
@@ -128,6 +169,9 @@ struct ContextBuildOutput {
     uint32_t            pre_shortlist_count = 0;
     uint32_t            a1_merged_count     = 0;
     uint32_t            a3_merged_count     = 0;
+    uint32_t            relation_route_hits = 0;
+    uint32_t            revision_route_hits = 0;
+    uint32_t            p1_scope_rejected   = 0;
     uint32_t            cold_recalls        = 0;
     uint32_t            warm_recalls        = 0;
     bool                has_f1_base         = false;
@@ -155,6 +199,12 @@ struct MultiRouteInput {
     std::shared_ptr<const ModelPackage>        model_pkg;
     std::shared_ptr<const RendezvousSnapshot>  rdv_snap;
     std::shared_ptr<const EvidenceView>        evid_view;
+    std::shared_ptr<const ScopeView>           scope_view;
+    std::shared_ptr<const RelationView>        rel_view;
+    std::shared_ptr<const InterpretationView>  interp_view;
+    ScopeId                                    frontier_scope_id;
+    uint32_t                                   frontier_time_domain_id = 1u;
+    uint32_t                                   horizon_time_domain_id  = 1u;
     const std::vector<ActivePrimedCandidate>*  pre_published_a1    = nullptr;  // hoisted once per batch
     uint64_t                                   pre_published_a1_wm = 0;
     bool                                       has_warm_entries    = true;
