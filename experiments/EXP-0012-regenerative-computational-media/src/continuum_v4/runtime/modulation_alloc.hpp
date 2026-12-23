@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <mutex>
 #include <vector>
 
 namespace v4 {
@@ -101,10 +102,13 @@ public:
     // Select next ready unpaused lane using work-conserving deficit round-robin.
     int pick_next_lane(const ModulationSnapshot& mod, double cost_debit = 1.0);
 
-    size_t lane_count() const { return lanes_.size(); }
+    size_t lane_count() const;
     const LaneDesc& lane(size_t idx) const { return lanes_[idx]; }
 
 private:
+    float effective_weight_locked(size_t idx, const ModulationSnapshot& mod) const;
+
+    mutable std::mutex    mu_;
     std::vector<LaneDesc> lanes_;
 };
 

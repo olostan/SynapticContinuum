@@ -167,6 +167,7 @@ bool DispositionStore::record(uint64_t key_hash,
                               bool is_noop,
                               uint64_t now_ms,
                               uint64_t public_release_seq) {
+    std::lock_guard<std::mutex> lk(mu_);
     if (!cfg_.enabled) return false;
     const uint64_t k = fnv1a64(&action_code, sizeof(action_code), key_hash);
     if (buckets_.find(k) == buckets_.end() && buckets_.size() >= cfg_.max_buckets) {
@@ -212,6 +213,7 @@ bool DispositionStore::record(uint64_t key_hash,
 }
 
 float DispositionStore::query_offset(uint64_t key_hash, uint32_t action_code) const {
+    std::lock_guard<std::mutex> lk(mu_);
     if (!cfg_.enabled) return 0.0f;
     const uint64_t k = fnv1a64(&action_code, sizeof(action_code), key_hash);
     auto it = buckets_.find(k);
@@ -223,6 +225,7 @@ float DispositionStore::query_offset(uint64_t key_hash, uint32_t action_code) co
 }
 
 bool DispositionStore::get_stats(uint64_t key_hash, uint32_t action_code, DispositionStats& out) const {
+    std::lock_guard<std::mutex> lk(mu_);
     const uint64_t k = fnv1a64(&action_code, sizeof(action_code), key_hash);
     auto it = buckets_.find(k);
     if (it == buckets_.end()) return false;
@@ -230,12 +233,34 @@ bool DispositionStore::get_stats(uint64_t key_hash, uint32_t action_code, Dispos
     return true;
 }
 
+void DispositionStore::set_enabled(bool en) {
+    std::lock_guard<std::mutex> lk(mu_);
+    cfg_.enabled = en;
+}
+
+bool DispositionStore::enabled() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return cfg_.enabled;
+}
+
+size_t DispositionStore::size() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return buckets_.size();
+}
+
+uint64_t DispositionStore::max_public_release_seq() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return max_wm_;
+}
+
 void DispositionStore::clear() {
+    std::lock_guard<std::mutex> lk(mu_);
     buckets_.clear();
     max_wm_ = 0;
 }
 
 std::vector<DispositionStats> DispositionStore::snapshot_all() const {
+    std::lock_guard<std::mutex> lk(mu_);
     std::vector<DispositionStats> out;
     out.reserve(buckets_.size());
     for (const auto& kv : buckets_) out.push_back(kv.second);
@@ -243,6 +268,7 @@ std::vector<DispositionStats> DispositionStore::snapshot_all() const {
 }
 
 void DispositionStore::restore_all(const std::vector<DispositionStats>& items, uint64_t max_wm) {
+    std::lock_guard<std::mutex> lk(mu_);
     buckets_.clear();
     for (const auto& ds : items) {
         const uint64_t k = fnv1a64(&ds.action_code, sizeof(ds.action_code), ds.key_hash);

@@ -7,6 +7,7 @@
 #include "../common/v4_records.hpp"
 
 #include <cstdint>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -100,15 +101,16 @@ public:
     float query_offset(uint64_t key_hash, uint32_t action_code) const;
 
     bool get_stats(uint64_t key_hash, uint32_t action_code, DispositionStats& out) const;
-    void set_enabled(bool en) { cfg_.enabled = en; }
-    bool enabled() const { return cfg_.enabled; }
-    size_t size() const { return buckets_.size(); }
-    uint64_t max_public_release_seq() const { return max_wm_; }
+    void set_enabled(bool en);
+    bool enabled() const;
+    size_t size() const;
+    uint64_t max_public_release_seq() const;
     void clear();
     std::vector<DispositionStats> snapshot_all() const;
     void restore_all(const std::vector<DispositionStats>& items, uint64_t max_wm);
 
 private:
+    mutable std::mutex                                mu_;
     DispositionConfig                                 cfg_;
     std::unordered_map<uint64_t, DispositionStats>    buckets_;
     uint64_t                                          max_wm_ = 0;

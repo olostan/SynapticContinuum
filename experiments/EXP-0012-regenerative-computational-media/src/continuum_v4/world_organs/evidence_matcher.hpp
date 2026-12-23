@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -209,18 +210,18 @@ public:
                                                          uint64_t target_release_seq);
 
     // Immutable bounded ledger view for ContextBuilder, ModulationController, ModelBank.
-    std::shared_ptr<const EvidenceView> evidence_view() const { return published_view_; }
+    std::shared_ptr<const EvidenceView> evidence_view() const;
 
     // Persistence of open commitments, reliability priors, group credits, bounded ledger.
     void serialize_state(std::vector<uint8_t>& out) const;
     bool deserialize_state(const uint8_t* data, size_t len);
 
-    const DenominatorStats& stats() const { return stats_; }
+    DenominatorStats stats() const;
     SourceReliability reliability(uint64_t source_id_hash) const;
     float group_credit_used(uint32_t independent_group_key) const;
-    size_t open_count() const { return open_.size(); }
-    size_t evidence_count() const { return evidence_log_.size(); }
-    const std::vector<EvidenceRecord>& evidence_log() const { return evidence_log_; }
+    size_t open_count() const;
+    size_t evidence_count() const;
+    std::vector<EvidenceRecord> evidence_log() const;
     void reset(uint64_t ns_epoch = 1ULL);
 
 private:
@@ -235,9 +236,13 @@ private:
                        const ObservationPacket& obs,
                        ActId published_act_id,
                        EvidenceRecord& out_ev);
+    void ingest_observation_locked(const ObservationPacket& obs,
+                                   ActId published_act_id,
+                                   std::vector<EvidenceRecord>& out_records);
     void append_ledger(const EvidenceRecord& ev, uint64_t ctx_sig_hash);
     void rebuild_view();
 
+    mutable std::mutex                               mu_;
     uint64_t ns_epoch_     = 1ULL;
     uint64_t evid_seq_     = 0;
     uint64_t view_version_ = 0;
