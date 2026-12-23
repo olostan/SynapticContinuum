@@ -494,12 +494,19 @@ func TestV4APIS23MetricsAndHostIDAlignment(t *testing.T) {
 		"m6_mod_batches_influenced", "m6_mod_items_influenced",
 		"ckpt_failure_count", "ckpt_last_failure_reason", "ckpt_write_rate_bps",
 		"ckpt_daily_cap_bytes", "ckpt_available_credits_bytes", "ckpt_used_prev_fallback",
+		// Campaign 01 PI-closure metrics
+		"sample_store_count", "sample_store_accepted_count", "sample_store_evictions",
+		"learner_fits_accepted", "learner_fits_rejected",
+		"effective_world_split", "effective_n_tracks",
+		"restore_transition_applied", "restore_prev_world_split",
+		"restore_drained_pending_packets", "restore_transition_release_seq",
+		"learning_frozen", "rolling_window_batches", "batch_size_whole_run_max",
 	} {
 		if !seen[want] {
 			t.Fatalf("metric %q missing from catalog", want)
 		}
 	}
-	if len(catResp.Metrics) != 130 {
-		t.Fatalf("expected 130 cataloged metrics, got %d", len(catResp.Metrics))
+	if len(catResp.Metrics) != 144 {
+		t.Fatalf("expected 144 cataloged metrics, got %d", len(catResp.Metrics))
 	}
 }

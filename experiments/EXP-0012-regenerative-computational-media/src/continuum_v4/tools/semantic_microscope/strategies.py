@@ -687,6 +687,9 @@ def build_causal_trajectory_view(
 
     context_slots = list(sample.get("context_slots") or [])
     specific_ev = sample.get("specific_evidence")
+    specific_ev_status = sample.get("specific_evidence_status")
+    if not specific_ev_status:
+        specific_ev_status = "linked" if specific_ev is not None else "unavailable_at_capture"
     if specific_ev is None:
         gaps.append("specific_evidence_unavailable")
 
@@ -726,6 +729,7 @@ def build_causal_trajectory_view(
         "context_slots_count": len(context_slots),
         "context_slots": context_slots,
         "specific_evidence": specific_ev,
+        "specific_evidence_status": specific_ev_status,
         "run_global_last_matched_err": sample.get("run_global_last_matched_err"),
         "organ_chain": {
             "present": has_organ_chain,
@@ -736,6 +740,23 @@ def build_causal_trajectory_view(
         "gaps": gaps,
         "top_candidates": top_candidates,
         "claim_boundary": "approximate_external_hypotheses_not_literal_thoughts",
+    }
+
+
+def summarize_specific_evidence_gaps(records: Sequence[Dict[str, Any]]) -> Dict[str, int]:
+    """Count linked vs unavailable specific_evidence statuses across a batch of samples or views."""
+    linked = 0
+    unavailable = 0
+    for rec in records:
+        ev = rec.get("specific_evidence")
+        status = rec.get("specific_evidence_status")
+        if status == "linked" or (status is None and ev is not None):
+            linked += 1
+        else:
+            unavailable += 1
+    return {
+        "specific_evidence_linked_count": linked,
+        "specific_evidence_unavailable_count": unavailable,
     }
 
 
@@ -811,6 +832,7 @@ def interpret_sample_v2(
         sample_geom=sample_geom,
     )
 
+    traj_view = build_causal_trajectory_view(sample, nn)
     result: Dict[str, Any] = {
         "sample_id": sample_id,
         "act_id": sample.get("act_id"),
@@ -826,7 +848,8 @@ def interpret_sample_v2(
         "history_signature_sha256": beam["history_signature_sha256"],
         "nearest_anchors": nn,
         "window_beam": beam,
-        "trajectory_view": build_causal_trajectory_view(sample, nn),
+        "trajectory_view": traj_view,
+        "specific_evidence_status": traj_view["specific_evidence_status"],
         "geometry_fingerprint": anchor_set.geometry_fingerprint,
         "collection_version": anchor_set.collection_version,
         "approximate_only": True,

@@ -539,7 +539,7 @@ func (s *V4Sampler) scanIndividuals(now time.Time) (map[string]IndividualDetailR
 					Source:      rec.Source,
 				})
 			}
-			for _, tk := range []string{"ckpt_last_failure_reason", "law_ramp_state", "active_law_profile"} {
+			for _, tk := range []string{"ckpt_last_failure_reason", "law_ramp_state", "active_law_profile", "effective_world_split", "restore_prev_world_split"} {
 				if tv, ok := rec.LatestNative[tk].(string); ok && tv != "" {
 					samples = append(samples, MetricSample{
 						WallUTC:     tsUTC,
@@ -936,6 +936,21 @@ func MetricsCatalog() []MetricCatalogEntry {
 		{Metric: "ckpt_daily_cap_bytes", Unit: "bytes", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Configured daily SSD checkpoint write cap in bytes."},
 		{Metric: "ckpt_available_credits_bytes", Unit: "bytes", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Currently available checkpoint write-credit budget in bytes."},
 		{Metric: "ckpt_used_prev_fallback", Unit: "bool", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Whether last checkpoint restore fell back to previous valid root (1=true, 0=false)."},
+		// Campaign 01 PI-closure metrics (additive, nullable)
+		{Metric: "sample_store_count", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Current number of samples retained in the bounded learner sample store."},
+		{Metric: "sample_store_accepted_count", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative samples accepted into the learner sample store."},
+		{Metric: "sample_store_evictions", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative samples evicted from the bounded learner sample store."},
+		{Metric: "learner_fits_accepted", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative background learner fits accepted into the live model."},
+		{Metric: "learner_fits_rejected", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative background learner fits rejected by validation gates."},
+		{Metric: "effective_world_split", Unit: "text", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Effective active world split name after CLI/restore resolution."},
+		{Metric: "effective_n_tracks", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Effective active world track count after CLI/restore resolution."},
+		{Metric: "restore_transition_applied", Unit: "bool", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Whether a checkpoint restore split/topology transition was applied (1=true, 0=false)."},
+		{Metric: "restore_prev_world_split", Unit: "text", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Previous world split name recorded prior to a restore transition."},
+		{Metric: "restore_drained_pending_packets", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Pending world packets drained during checkpoint restore transition."},
+		{Metric: "restore_transition_release_seq", Unit: "seq", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Public release sequence boundary established by a restore transition."},
+		{Metric: "learning_frozen", Unit: "bool", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Whether online learning updates are currently frozen (1=true, 0=false)."},
+		{Metric: "rolling_window_batches", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Window size in batches used to compute rolling batch_size_p50/p95/max quantiles."},
+		{Metric: "batch_size_whole_run_max", Unit: "items", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Maximum realized backend batch size observed over the entire run (distinct from rolling window max)."},
 	}
 }
 

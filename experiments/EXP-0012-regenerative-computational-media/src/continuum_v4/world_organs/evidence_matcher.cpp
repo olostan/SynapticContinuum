@@ -96,7 +96,13 @@ void EvidenceMatcher::rebuild_view() {
     v->version = ++view_version_;
     for (const auto& rec : ledger_) {
         if (rec.ev.anchor_act_id.valid()) {
-            accumulate_summary(v->by_act_hash[hash_logical_id(rec.ev.anchor_act_id.id)], rec.ev);
+            const uint64_t ah = hash_logical_id(rec.ev.anchor_act_id.id);
+            EvidenceSummaryStats& st = v->by_act_hash[ah];
+            accumulate_summary(st, rec.ev);
+            EvidenceLinkRecord& lr = v->link_by_act_hash[ah];
+            lr.pred_id            = rec.ev.pred_id;
+            lr.matched_obs_act_id = rec.ev.observed_act_id;
+            lr.stats              = st;
         }
         if (rec.ctx_sig_hash != 0) {
             accumulate_summary(v->by_ctx_hash[rec.ctx_sig_hash], rec.ev);
