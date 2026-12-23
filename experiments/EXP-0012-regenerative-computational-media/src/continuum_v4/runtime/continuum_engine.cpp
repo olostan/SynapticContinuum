@@ -791,12 +791,29 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
         if (!ensure_write_slab(lifetime_ms, static_cast<uint32_t>(c02_pkts.size()), active_write_slab_, err)) return;
         for (const auto& cp : c02_pkts) {
             if (in_sil) { std::lock_guard<std::mutex> lk(stats_mu_); metrics_.silence_obs_ingested += 1ULL; }
-            if (cp.has_scope) (void)ingest_scope(cp.scope);
-            if (cp.has_relation) (void)ingest_relation(cp.relation);
-            if (cp.has_revision) (void)ingest_revision(cp.revision);
 
             OccurrenceMeta om{};
             if (!slab_store_->id_alloc().alloc_typed(om.act_id)) continue;
+            if (cp.has_scope) (void)ingest_scope(cp.scope);
+            if (cp.has_relation) {
+                RelationRecord rel = cp.relation;
+                rel.anchor_act_id = om.act_id;
+                for (uint32_t pi = 0; pi < rel.participant_count && pi < V4_REL_PARTICIPANTS_MAX; ++pi) {
+                    if (rel.participants[pi].target.kind == RefKind::ACT &&
+                        rel.participants[pi].target.id == cp.act_id.id) {
+                        rel.participants[pi].target.id = om.act_id.id;
+                    }
+                }
+                (void)ingest_relation(rel);
+            }
+            if (cp.has_revision) {
+                EpistemicRevision rev = cp.revision;
+                rev.evidence_act_id = om.act_id;
+                if (rev.target_ref.kind == RefKind::ACT && rev.target_ref.id == cp.act_id.id) {
+                    rev.target_ref.id = om.act_id.id;
+                }
+                (void)ingest_revision(rev);
+            }
             om.geom_key = cp.geom_key;
             om.group_id = cp.group_id;
             om.role = cp.role;

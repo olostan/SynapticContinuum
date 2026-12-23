@@ -933,8 +933,18 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
                                                rr.payload.revision_store_state.size());
         }
         if (c02_world_ && c02_world_->loaded() && !rr.payload.dev_world_c02_state.empty()) {
-            c02_world_->deserialize_state(rr.payload.dev_world_c02_state.data(),
-                                          rr.payload.dev_world_c02_state.size());
+            const bool split_override = (!cfg_.c02_split.empty() && cfg_.c02_split != "all" &&
+                                         !cfg_.ckpt_in_dir.empty());
+            if (!split_override) {
+                c02_world_->deserialize_state(rr.payload.dev_world_c02_state.data(),
+                                              rr.payload.dev_world_c02_state.size());
+            } else {
+                // Prospective held-out transition: keep restored native/store state, advance new split cleanly.
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.restore_transition_applied = true;
+                metrics_.restore_prev_world_split = "c02_saved";
+                metrics_.restore_transition_release_seq = last_rel_seq_;
+            }
         }
     }
     metrics_.a3_bridges = a3_store_->size();
@@ -974,7 +984,10 @@ EngineMetrics ContinuumEngine::metrics() const {
         out.sample_store_evictions = ss.evictions;
     }
     out.learning_frozen = cfg_.freeze_learning;
-    if (world_) {
+    if (c02_world_ && c02_world_->loaded()) {
+        out.effective_world_split = "c02:" + cfg_.c02_split;
+        out.effective_n_tracks = std::max<uint32_t>(1u, cfg_.n_tracks);
+    } else if (world_) {
         out.effective_world_split = world_split_name_compat(world_effective_split_compat(*world_));
         out.effective_n_tracks = world_effective_tracks_compat(*world_);
     }
