@@ -16,9 +16,10 @@
 - **Why:** Fastest end-to-end vertical slice across CPU, CUDA, and Metal while preserving direct linear (`P2a`) vs bilinear (`P2b`) comparison (motivated by I15 showing Hadamard binding unlocks dual-context discrimination).
 - **Pivot trigger:** If Stage 1 microscopic causal assays fail to show strong causal separation across relation/scope/time/revision contrasts under `P2b`, pause long sweeps and add an explicit relational-gating head or cross-slot attention pooling.
 
-## D-C02-003 — Fleet & Resource Baseline Verified at Launch (`13:40 PST`)
-- `x299`: `RTX 3080 Ti` (`cuda:0`, 1321 MiB free around `llama-server`), `RTX 3060` (`cuda:1`, 975 MiB free around `llama-server`). `llama-server` healthy (`{"status":"ok"}`) on `127.0.0.1:8080`, **untouched**.
-- **Risk noted:** GPU free VRAM is tight (`~1.3 GiB` on `cuda:0`, `~0.95 GiB` on `cuda:1`) while `llama-server` is resident. Keep V4 CUDA batch buffers and model slots compact (`max_model_slots <= 16` → `~18 MiB`, staging `< 50 MiB`). Monitor VRAM closely during CUDA runs.
+## D-C02-003 — Fleet & Resource Baseline Verified at Launch (`13:40 PST`; Updated `13:52 PST`)
+- `x299` (initial `13:40 PST`): `RTX 3080 Ti` (`cuda:0`, 1321 MiB free), `RTX 3060` (`cuda:1`, 975 MiB free) around `llama-server`.
+- **Owner authorization (`13:52 PST`):** Exclusively authorized to use **full GPU power on all available machines**, including unloading any loaded model via `llama-server` router (`POST http://127.0.0.1:8080/models/unload` with `{"model": "<id>"}`) before starting GPU jobs on `x299`.
+- **Verified `nvidia-smi` (`13:52 PST`):** `cuda:0` (RTX 3080 Ti) **`11,928 MiB` free** (`4 MiB` used); `cuda:1` (RTX 3060) **`11,926 MiB` free** (`4 MiB` used). Always re-check `nvidia-smi` before launching any GPU job on `x299`.
 - `m5`: Apple M5 Pro reachable via SSH, arm64, cached `EG2` available.
 - `lenobox`: x86_64 12t reachable via SSH, 28 GiB RAM available.
 - Quota at launch: **99% remaining** across Gemini models.
