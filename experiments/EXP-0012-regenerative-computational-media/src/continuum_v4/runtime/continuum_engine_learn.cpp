@@ -291,20 +291,58 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
     }
 }
 
+static bool floats_finite_bounded(const float* p, size_t n, float max_abs = 1e4f) {
+    for (size_t i = 0; i < n; ++i) {
+        if (!v4_isfinite(p[i]) || std::fabs(p[i]) > max_abs) return false;
+    }
+    return true;
+}
+
+static bool weights_all_finite_bounded(const ModelWeightsPacket& w) {
+    if (!floats_finite_bounded(w.b, V4_DIM) ||
+        !floats_finite_bounded(w.normalizer_mean, V4_F1_BASE_DIM) ||
+        !floats_finite_bounded(w.normalizer_std, V4_F1_BASE_DIM) ||
+        !floats_finite_bounded(w.W_z, static_cast<size_t>(V4_DIM) * V4_DIM) ||
+        !floats_finite_bounded(w.W_c, static_cast<size_t>(V4_DIM) * V4_F1_BASE_DIM)) {
+        return false;
+    }
+    if (w.has_p2b_interaction) {
+        if (!floats_finite_bounded(w.W_g, static_cast<size_t>(V4_DIM) * V4_P2_RANK) ||
+            !floats_finite_bounded(w.U, static_cast<size_t>(V4_P2_RANK) * V4_DIM) ||
+            !floats_finite_bounded(w.V, static_cast<size_t>(V4_P2_RANK) * V4_F1_BASE_DIM)) {
+            return false;
+        }
+    }
+    if (w.has_h_residual) {
+        if (!floats_finite_bounded(w.W_h, static_cast<size_t>(V4_DIM) * V4_H_MAX_DIM) ||
+            !floats_finite_bounded(w.W_gh, static_cast<size_t>(V4_DIM) * V4_P2_RANK) ||
+            !floats_finite_bounded(w.U_z, static_cast<size_t>(V4_P2_RANK) * V4_DIM) ||
+            !floats_finite_bounded(w.V_h, static_cast<size_t>(V4_P2_RANK) * V4_H_MAX_DIM)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
     if (cfg_.freeze_learning) {
         return;
+    }
+    bool have_base = false;
+    {
+        std::lock_guard<std::mutex> mlk(model_bank_mu_);
+        have_base = (model_bank_->base_package() != nullptr);
     }
     const uint64_t accepted = sample_store_->accepted_count();
     const uint64_t n = static_cast<uint64_t>(sample_store_->size());
     const uint64_t delta = (cfg_.n_tracks > 1u)
         ? std::clamp<uint64_t>(n / 4u, 8u, 128u)
         : 8u;
-    const uint64_t need = (last_learn_accepted_ == 0ULL && !model_bank_->base_package())
+    const uint64_t need = (last_learn_accepted_ == 0ULL && !have_base)
                               ? static_cast<uint64_t>(cfg_.learn_interval_samples)
                               : (last_learn_accepted_ + delta);
     const bool force_initial_base = (n >= static_cast<uint64_t>(cfg_.learn_interval_samples) &&
-                                     !model_bank_->base_package());
+                                     !have_base);
     if (accepted < need && !force_initial_base) {
         return;
     }
@@ -396,8 +434,12 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
             }
         }
 
-        auto incumbent = (regime_key == 0) ? model_bank_->base_package()
-                                           : model_bank_->route_for_regime(regime_key);
+        std::shared_ptr<const ModelPackage> incumbent;
+        {
+            std::lock_guard<std::mutex> mlk(model_bank_mu_);
+            incumbent = (regime_key == 0) ? model_bank_->base_package()
+                                          : model_bank_->route_for_regime(regime_key);
+        }
         const uint32_t next_mver = incumbent ? (incumbent->model_version + 1u) : 1u;
         RidgeFitConfig rcfg;
         rcfg.fit_p2b = (cfg_.pred_law == PredLaw::P2B);
@@ -436,18 +478,29 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
                                   ? (fm.accepted && fm.val_cos_err <= fm.p0_val_cos_err * 1.15f)
                                   : (fm.accepted && fm.val_cos_err <= incumbent->val_cos_err &&
                                      fm.val_cos_err <= fm.p0_val_cos_err * 1.15f);
-        if (improved && model_bank_->install_package(pkg)) {
+        const bool finite_ok = weights_all_finite_bounded(pkg->weights);
+        std::shared_ptr<const ModelPackage> installed;
+        uint32_t active_models = 0u;
+        bool did_install = false;
+        if (improved && finite_ok) {
+            std::lock_guard<std::mutex> mlk(model_bank_mu_);
+            if (model_bank_->install_package(pkg)) {
+                installed = model_bank_->route_for_regime(regime_key);
+                if (!installed) installed = pkg;
+                active_models = static_cast<uint32_t>(model_bank_->count());
+                did_install = true;
+            }
+        }
+        if (did_install) {
             if (regime_key == 0) *rep_h1_ = cand_h;
             // AUD-V4-028: Upload the installed package with its assigned device_slot!
-            auto installed = model_bank_->route_for_regime(regime_key);
-            if (!installed) installed = pkg;
             std::lock_guard<std::mutex> ulk(model_upload_mu_);
             model_upload_q_.push_back(installed);
             std::lock_guard<std::mutex> slk(stats_mu_);
             metrics_.learner_fits_accepted += 1ULL;
             metrics_.p2_model_version = installed->model_version;
             metrics_.h1_dim = installed->h_dim;
-            metrics_.active_regime_models = static_cast<uint32_t>(model_bank_->count());
+            metrics_.active_regime_models = active_models;
         } else {
             std::lock_guard<std::mutex> slk(stats_mu_);
             metrics_.learner_fits_rejected += 1ULL;
@@ -602,7 +655,10 @@ bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::str
     world_->serialize_state(p.dev_world_state);
     matcher_->serialize_state(p.evidence_matcher_state);
     organ_hub_->serialize_state(p.organ_hub_state);
-    model_bank_->serialize_state(p.model_bank_state);
+    {
+        std::lock_guard<std::mutex> mlk(model_bank_mu_);
+        model_bank_->serialize_state(p.model_bank_state);
+    }
     sample_store_->serialize_state(p.sample_store_state);
     slab_store_->serialize_state(p.slab_store_state);
     traj_hist_->serialize_state(p.trajectory_history_state);
@@ -689,6 +745,7 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
             organ_hub_->deserialize_state(rr.payload.organ_hub_state.data(), rr.payload.organ_hub_state.size());
         }
         if (!rr.payload.model_bank_state.empty()) {
+            std::lock_guard<std::mutex> mlk(model_bank_mu_);
             if (model_bank_->deserialize_state(rr.payload.model_bank_state.data(), rr.payload.model_bank_state.size())) {
                 for (const auto& pkg : model_bank_->active_packages()) {
                     std::lock_guard<std::mutex> ulk(model_upload_mu_);
@@ -773,7 +830,10 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
     }
     metrics_.a3_bridges = a3_store_->size();
     metrics_.d1_entries = disp_store_->size();
-    metrics_.active_regime_models = static_cast<uint32_t>(model_bank_->count());
+    {
+        std::lock_guard<std::mutex> mlk(model_bank_mu_);
+        metrics_.active_regime_models = static_cast<uint32_t>(model_bank_->count());
+    }
     metrics_.mod_rev = mod_ctrl_->snapshot().rev;
     std::memcpy(metrics_.mod_m, mod_ctrl_->snapshot().m, sizeof(metrics_.mod_m));
 }

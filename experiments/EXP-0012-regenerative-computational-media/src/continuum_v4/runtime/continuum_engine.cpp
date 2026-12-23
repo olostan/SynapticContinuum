@@ -1342,7 +1342,7 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], fb.desc.pred_law,
                                                 bo.primary_z_fp32, bo.mode_dispersion, fb.ctx_sigs[bi],
                                                 fd.track_hint, sim_clock_ms_, lifetime_ms);
-                } else if (auto mp = model_bank_->route_for_regime(fb.recipes[bi].regime_key)) {
+                } else if (auto mp = [&]() { std::lock_guard<std::mutex> mlk(model_bank_mu_); return model_bank_->route_for_regime(fb.recipes[bi].regime_key); }()) {
                     ContextSlotRef eff_slots[V4_F1_SLOTS];
                     float slot_vecs[V4_F1_SLOTS][V4_DIM]{};
                     for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
@@ -1662,19 +1662,6 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.lifetime_ms = lifetime_ms;
     }
 
-    // Drain any pending async ModelPackage uploads onto GPU safely
-    {
-        std::shared_ptr<const ModelPackage> upkg;
-        {
-            std::lock_guard<std::mutex> ulk(model_upload_mu_);
-            if (!model_upload_q_.empty()) { upkg = model_upload_q_.front(); model_upload_q_.pop_front(); }
-        }
-        if (upkg) {
-            std::lock_guard<std::mutex> blk(backend_upload_mu_);
-            backend_->upload_model(upkg->device_slot, upkg->weights, nullptr);
-        }
-    }
-
     law_reg_->advance_ramps(lifetime_ms);
     // AUD-V4-030: Tick ModulationController even when idle (so TEMPORARY_OVERRIDE expires during silence)
     if (lifetime_ms >= last_mod_tick_ms_ + 100ULL) {
@@ -1706,6 +1693,32 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             return false;
         }
         if (done) finalize_inflight_batch(inflight_, lifetime_ms, err);
+    }
+
+    // Drain ALL pending async ModelPackage uploads onto backend only when no batch is in-flight
+    // so (a) slots are never overwritten mid-flight and (b) newly allocated/evicted specialist slots
+    // are resident before batch prep routes any item to them.
+    if (!inflight_.active) {
+        std::vector<std::shared_ptr<const ModelPackage>> pending_uploads;
+        {
+            std::lock_guard<std::mutex> ulk(model_upload_mu_);
+            while (!model_upload_q_.empty()) {
+                pending_uploads.push_back(std::move(model_upload_q_.front()));
+                model_upload_q_.pop_front();
+            }
+        }
+        if (!pending_uploads.empty()) {
+            std::lock_guard<std::mutex> blk(backend_upload_mu_);
+            for (const auto& upkg : pending_uploads) {
+                if (!upkg) continue;
+                if (backend_->upload_model(upkg->device_slot, upkg->weights, nullptr)) {
+                    if (upkg->device_slot >= uploaded_model_slots_.size()) {
+                        uploaded_model_slots_.resize(static_cast<size_t>(upkg->device_slot) + 1u, 0u);
+                    }
+                    uploaded_model_slots_[upkg->device_slot] = 1u;
+                }
+            }
+        }
     }
 
     // Refresh silence window state BEFORE draining/evaluating S4 so outward actions/E0
@@ -1828,8 +1841,14 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 cbc.ablate_history = cfg_.ablate_history;
                 ctx_builder_->set_config(cbc);
             }
-            auto base_pkg_check = model_bank_->base_package();
-            if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) && !base_pkg_check) {
+            std::shared_ptr<const ModelPackage> base_pkg_check;
+            {
+                std::lock_guard<std::mutex> mlk(model_bank_mu_);
+                base_pkg_check = model_bank_->base_package();
+            }
+            if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) &&
+                (!base_pkg_check || base_pkg_check->device_slot >= uploaded_model_slots_.size() ||
+                 !uploaded_model_slots_[base_pkg_check->device_slot])) {
                 batch_pred = PredLaw::P1;
             }
             auto rdv_snap = rdv_index_->snapshot();
@@ -1882,7 +1901,16 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 FrontierDesc fd;
                 { std::lock_guard<std::mutex> flk(frontiers_mu_); fd = frontiers_[due_idx[bi]]; }
                 const uint64_t item_rk = lookup_regime_key(fd.track_hint, fd.traj_id);
-                auto item_model_pkg = model_bank_->route_for_regime(item_rk);
+                std::shared_ptr<const ModelPackage> item_model_pkg;
+                {
+                    std::lock_guard<std::mutex> mlk(model_bank_mu_);
+                    item_model_pkg = model_bank_->route_for_regime(item_rk);
+                }
+                if (item_model_pkg &&
+                    (item_model_pkg->device_slot >= uploaded_model_slots_.size() ||
+                     !uploaded_model_slots_[item_model_pkg->device_slot])) {
+                    item_model_pkg.reset();
+                }
                 mri.frontier = fd;
                 mri.regime_key = item_rk;
                 mri.model_pkg = item_model_pkg;
