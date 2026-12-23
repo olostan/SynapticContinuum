@@ -68,43 +68,83 @@ void ModelBank::clear() {
     next_slot_   = 1u;
 }
 
-uint32_t ModelBank::allocate_regime_slot(uint64_t regime_key) {
+uint32_t ModelBank::preview_slot_for_regime(uint64_t regime_key) const {
+    if (regime_key == 0u) return 0u;
     auto it = regimes_.find(regime_key);
-    if (it != regimes_.end() && it->second) {
+    if (it != regimes_.end() && it->second && it->second->device_slot < max_model_slots_) {
         return it->second->device_slot;
     }
     if (max_model_slots_ <= 1u) return 0u;
-    if (next_slot_ < max_model_slots_) {
-        return next_slot_++;
+    // Find first unoccupied slot in [1, max_model_slots_)
+    std::vector<uint8_t> occupied(max_model_slots_, 0u);
+    occupied[0] = 1u;
+    for (const auto& kv : regimes_) {
+        if (kv.second && kv.second->device_slot < max_model_slots_) {
+            occupied[kv.second->device_slot] = 1u;
+        }
     }
-    // Evict lowest-support regime package when slots are full
+    for (uint32_t s = 1u; s < max_model_slots_; ++s) {
+        if (!occupied[s]) return s;
+    }
+    // All slots full: pick lowest-support victim slot (tie-break deterministically by regime_key)
     uint64_t victim_key = 0;
     uint32_t victim_sup = UINT32_MAX;
     uint32_t victim_slot = 1u;
     for (const auto& kv : regimes_) {
-        if (kv.second && kv.second->support_episodes < victim_sup) {
+        if (!kv.second) continue;
+        const bool better = (kv.second->support_episodes < victim_sup) ||
+                            (kv.second->support_episodes == victim_sup &&
+                             (victim_key == 0 || kv.first < victim_key));
+        if (better) {
             victim_sup  = kv.second->support_episodes;
             victim_key  = kv.first;
             victim_slot = kv.second->device_slot;
         }
     }
-    if (victim_key != 0) regimes_.erase(victim_key);
     return victim_slot;
+}
+
+uint32_t ModelBank::allocate_regime_slot(uint64_t regime_key) {
+    return preview_slot_for_regime(regime_key);
+}
+
+std::shared_ptr<const ModelPackage> ModelBank::install_at_slot(std::shared_ptr<const ModelPackage> pkg,
+                                                               uint32_t assigned_slot) {
+    if (!pkg || assigned_slot >= max_model_slots_) return nullptr;
+    auto copy = std::make_shared<ModelPackage>(*pkg);
+    if (copy->package_id == 0) {
+        copy->package_id = next_pkg_id_++;
+    } else if (copy->package_id >= next_pkg_id_) {
+        next_pkg_id_ = copy->package_id + 1u;
+    }
+    if (copy->regime_key == 0u) {
+        copy->device_slot = 0u;
+        base_ = copy;
+    } else {
+        // Evict any OTHER regime currently occupying assigned_slot so two regimes never share a slot.
+        for (auto it = regimes_.begin(); it != regimes_.end(); ) {
+            if (it->second && it->second->device_slot == assigned_slot && it->first != copy->regime_key) {
+                it = regimes_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        copy->device_slot = assigned_slot;
+        regimes_[copy->regime_key] = copy;
+        if (assigned_slot + 1u > next_slot_ && assigned_slot + 1u <= max_model_slots_) {
+            next_slot_ = assigned_slot + 1u;
+        }
+    }
+    return copy;
 }
 
 bool ModelBank::install_package(std::shared_ptr<const ModelPackage> pkg,
                                 uint32_t* out_device_slot) {
     if (!pkg) return false;
-    auto copy = std::make_shared<ModelPackage>(*pkg);
-    if (copy->package_id == 0) copy->package_id = next_pkg_id_++;
-    if (copy->regime_key == 0) {
-        copy->device_slot = 0u;
-        base_ = copy;
-    } else {
-        copy->device_slot = allocate_regime_slot(copy->regime_key);
-        regimes_[copy->regime_key] = copy;
-    }
-    if (out_device_slot) *out_device_slot = copy->device_slot;
+    const uint32_t slot = preview_slot_for_regime(pkg->regime_key);
+    auto installed = install_at_slot(pkg, slot);
+    if (!installed) return false;
+    if (out_device_slot) *out_device_slot = installed->device_slot;
     return true;
 }
 

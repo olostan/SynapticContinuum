@@ -289,6 +289,18 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     sscfg.max_samples = std::max<size_t>(16u, cfg_.sample_store_max_samples);
     sample_store_ = std::make_unique<SampleStore>(sscfg);
     model_bank_ = std::make_unique<ModelBank>(cfg_.max_model_slots);
+    {
+        std::lock_guard<std::mutex> mlk(model_bank_mu_);
+        resident_slot_pkgs_.clear();
+        model_publication_gen_ = 0ULL;
+    }
+    {
+        std::lock_guard<std::mutex> ulk(model_upload_mu_);
+        model_upload_q_.clear();
+        pending_candidates_by_regime_.clear();
+    }
+    next_model_pkg_id_.store(1u, std::memory_order_relaxed);
+    next_h_version_.store(1u, std::memory_order_relaxed);
     learner_ = std::make_unique<LearnerRidge>();
     rep_h1_ = std::make_unique<RepH1>();
     rep_h1_->reset_h0();
@@ -1294,32 +1306,75 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         // OBSERVED_REPORT anchor with track_hint != 0 (AUD-V4-032b: no bi == 0 gate!)
         if (fd.last_role == OccRole::OBSERVED_REPORT && fd.track_hint != 0ULL) {
             const auto& item = fb.items[bi];
+            const std::shared_ptr<const ModelPackage> mp =
+                (bi < fb.model_pkgs.size()) ? fb.model_pkgs[bi] : nullptr;
+            const bool mp_matches_slot =
+                (mp != nullptr && item.model_slot_idx == mp->device_slot);
+
+            const uint16_t primary_idx = static_cast<uint16_t>(bo.selected_cand_packed & 0xFFFFu);
+            PredLaw selected_law = PredLaw::P0;
+            bool selected_valid = false;
+            bool selected_was_p2 = false;
+            if (fb.desc.pred_law == PredLaw::P0) {
+                if (primary_idx == 0u) {
+                    selected_law = PredLaw::P0;
+                    selected_valid = true;
+                }
+            } else if (fb.desc.pred_law == PredLaw::P1) {
+                if (primary_idx < V4_P1_MAX_CANDS) {
+                    selected_law = PredLaw::P1;
+                    selected_valid = true;
+                }
+            } else if (fb.desc.pred_law == PredLaw::P2A || fb.desc.pred_law == PredLaw::P2B) {
+                if (primary_idx == 0u && mp_matches_slot) {
+                    selected_law = fb.desc.pred_law;
+                    selected_valid = true;
+                    selected_was_p2 = true;
+                    std::lock_guard<std::mutex> slk(stats_mu_);
+                    metrics_.p2_batch_selected_p2 += 1ULL;
+                } else if (primary_idx >= 1u && primary_idx < V4_P1_MAX_CANDS) {
+                    selected_law = PredLaw::P1;
+                    selected_valid = true;
+                    selected_was_p2 = false;
+                    std::lock_guard<std::mutex> slk(stats_mu_);
+                    metrics_.p2_batch_selected_p1_alt += 1ULL;
+                } else {
+                    selected_valid = false;
+                }
+            }
+
             float z_head[V4_DIM]{};
             const bool have_head = (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, z_head) == ResolveStatus::EXACT);
             if (have_head) {
-                // P0
+                // P0 matched forecast
                 float p0_z[V4_DIM]{};
                 bool have_p0 = false;
-                if (fb.desc.pred_law == PredLaw::P0) {
+                bool p0_is_shadow = true;
+                if (selected_valid && selected_law == PredLaw::P0) {
                     std::memcpy(p0_z, bo.primary_z_fp32, sizeof(p0_z));
                     have_p0 = true;
+                    p0_is_shadow = false;
                 } else {
                     have_p0 = v4_eval_p0(z_head, item.recent_disp, item.has_recent_disp != 0,
                                          item.recent_dt_ms, item.horizon_ms, item.horizon_known != 0,
                                          cfg_.tangent_control, p0_z);
+                    p0_is_shadow = true;
                 }
                 if (have_p0) {
                     seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], PredLaw::P0,
                                                 p0_z, 0.0f, fb.ctx_sigs[bi],
-                                                fd.track_hint, sim_clock_ms_, lifetime_ms);
+                                                fd.track_hint, sim_clock_ms_, lifetime_ms,
+                                                p0_is_shadow);
                 }
 
-                // P1
+                // P1 matched forecast
                 float p1_z[V4_DIM]{};
                 bool have_p1 = false;
-                if (fb.desc.pred_law == PredLaw::P1) {
+                bool p1_is_shadow = true;
+                if (selected_valid && selected_law == PredLaw::P1) {
                     std::memcpy(p1_z, bo.primary_z_fp32, sizeof(p1_z));
                     have_p1 = true;
+                    p1_is_shadow = false;
                 } else if (item.p1_candidates[0].valid) {
                     const auto& c0 = item.p1_candidates[0];
                     float zi[V4_DIM]{}, yi[V4_DIM]{};
@@ -1333,46 +1388,69 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     }
                     have_p1 = v4_eval_p1(z_head, zi, yi, c0.dt_ms, item.horizon_ms,
                                          item.horizon_known != 0, cfg_.tangent_control, p1_z);
+                    p1_is_shadow = true;
                 }
                 if (have_p1) {
                     seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], PredLaw::P1,
                                                 p1_z, bo.mode_dispersion, fb.ctx_sigs[bi],
-                                                fd.track_hint, sim_clock_ms_, lifetime_ms);
+                                                fd.track_hint, sim_clock_ms_, lifetime_ms,
+                                                p1_is_shadow);
                 }
 
-                // P2 (a/b) when model resident
-                if (fb.desc.pred_law == PredLaw::P2A || fb.desc.pred_law == PredLaw::P2B) {
-                    seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], fb.desc.pred_law,
-                                                bo.primary_z_fp32, bo.mode_dispersion, fb.ctx_sigs[bi],
-                                                fd.track_hint, sim_clock_ms_, lifetime_ms);
-                } else if (auto mp = [&]() { std::lock_guard<std::mutex> mlk(model_bank_mu_); return model_bank_->route_for_regime(fb.recipes[bi].regime_key); }()) {
-                    ContextSlotRef eff_slots[V4_F1_SLOTS];
-                    float slot_vecs[V4_F1_SLOTS][V4_DIM]{};
-                    for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
-                        eff_slots[s] = item.slots[s];
-                        if (item.slots[s].present) {
-                            ResolveStatus sst = slab_store_->resolve_slot_for_context(
-                                item.slots[s], geom_.key, slot_vecs[s], nullptr);
-                            if (sst != ResolveStatus::EXACT && sst != ResolveStatus::SUMMARY) {
-                                eff_slots[s].present = 0u;
+                // P2 (a/b) matched transformation forecast — strictly from pinned fb.model_pkgs[bi]
+                if (mp_matches_slot) {
+                    const PredLaw pl = (fb.desc.pred_law == PredLaw::P2A || fb.desc.pred_law == PredLaw::P2B)
+                                           ? fb.desc.pred_law
+                                           : ((cfg_.pred_law == PredLaw::P2B) ? PredLaw::P2B : PredLaw::P2A);
+                    if (selected_valid && selected_was_p2) {
+                        seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], fb.desc.pred_law,
+                                                    bo.primary_z_fp32, bo.mode_dispersion, fb.ctx_sigs[bi],
+                                                    fd.track_hint, sim_clock_ms_, lifetime_ms,
+                                                    false);
+                    } else {
+                        const bool has_pinned_f1 =
+                            (bi < fb.has_f1_base.size() && fb.has_f1_base[bi] != 0u && bi < fb.f1_bases.size());
+                        float f1_base_local[V4_F1_BASE_DIM]{};
+                        const float* f1_ptr = nullptr;
+                        if (has_pinned_f1) {
+                            f1_ptr = fb.f1_bases[bi].data();
+                        } else {
+                            ContextSlotRef eff_slots[V4_F1_SLOTS];
+                            float slot_vecs[V4_F1_SLOTS][V4_DIM]{};
+                            for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+                                eff_slots[s] = item.slots[s];
+                                if (item.slots[s].present) {
+                                    ResolveStatus sst = slab_store_->resolve_slot_for_context(
+                                        item.slots[s], geom_.key, slot_vecs[s], nullptr);
+                                    if (sst != ResolveStatus::EXACT && sst != ResolveStatus::SUMMARY) {
+                                        eff_slots[s].present = 0u;
+                                    }
+                                }
                             }
+                            v4_compute_f1_base(slot_vecs, eff_slots, geom_.proj32_mat,
+                                               geom_.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
+                                               fb.desc.mod, item.horizon_ms, item.horizon_known != 0,
+                                               f1_base_local);
+                            f1_ptr = f1_base_local;
+                        }
+                        float p2_z[V4_DIM]{};
+                        const bool ok_p2 = (pl == PredLaw::P2B)
+                            ? v4_eval_p2b(z_head, f1_ptr, item.h_vec, item.h_mask, item.h_dim,
+                                          mp->weights, cfg_.tangent_control, p2_z)
+                            : v4_eval_p2a(z_head, f1_ptr, mp->weights, cfg_.tangent_control, p2_z);
+                        if (ok_p2) {
+                            seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], pl,
+                                                        p2_z, bo.mode_dispersion, fb.ctx_sigs[bi],
+                                                        fd.track_hint, sim_clock_ms_, lifetime_ms,
+                                                        true);
+                        } else {
+                            std::lock_guard<std::mutex> slk(stats_mu_);
+                            metrics_.p2_forecast_unavailable += 1ULL;
                         }
                     }
-                    float f1_base[V4_F1_BASE_DIM]{};
-                    v4_compute_f1_base(slot_vecs, eff_slots, geom_.proj32_mat,
-                                       geom_.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
-                                       fb.desc.mod, item.horizon_ms, item.horizon_known != 0, f1_base);
-                    float p2_z[V4_DIM]{};
-                    const PredLaw pl = (cfg_.pred_law == PredLaw::P2B) ? PredLaw::P2B : PredLaw::P2A;
-                    const bool ok_p2 = (pl == PredLaw::P2B)
-                        ? v4_eval_p2b(z_head, f1_base, item.h_vec, item.h_mask, item.h_dim,
-                                      mp->weights, cfg_.tangent_control, p2_z)
-                        : v4_eval_p2a(z_head, f1_base, mp->weights, cfg_.tangent_control, p2_z);
-                    if (ok_p2) {
-                        seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], pl,
-                                                    p2_z, bo.mode_dispersion, fb.ctx_sigs[bi],
-                                                    fd.track_hint, sim_clock_ms_, lifetime_ms);
-                    }
+                } else {
+                    std::lock_guard<std::mutex> slk(stats_mu_);
+                    metrics_.p2_forecast_unavailable += 1ULL;
                 }
             }
         }
@@ -1640,6 +1718,98 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
     last_mod_tick_ms_ = lifetime_ms;
 }
 
+void ContinuumEngine::publish_pending_models_if_idle() {
+    if (inflight_.active || !backend_ || !model_bank_) return;
+    std::vector<PendingModelUpload> pending_uploads;
+    {
+        std::lock_guard<std::mutex> ulk(model_upload_mu_);
+        while (!model_upload_q_.empty()) {
+            PendingModelUpload pmu = std::move(model_upload_q_.front());
+            model_upload_q_.pop_front();
+            if (pmu.pkg) {
+                auto it = pending_candidates_by_regime_.find(pmu.pkg->regime_key);
+                if (it != pending_candidates_by_regime_.end() &&
+                    it->second.get() == pmu.pkg.get()) {
+                    pending_candidates_by_regime_.erase(it);
+                }
+            }
+            pending_uploads.push_back(std::move(pmu));
+        }
+    }
+    if (pending_uploads.empty()) return;
+
+    for (const auto& pmu : pending_uploads) {
+        if (!pmu.pkg) continue;
+        uint32_t target_slot = 0u;
+        if (pmu.pkg->regime_key == 0u) {
+            target_slot = 0u;
+        } else if (pmu.preserve_slot && pmu.pkg->device_slot < model_bank_->max_model_slots()) {
+            target_slot = pmu.pkg->device_slot;
+        } else {
+            std::lock_guard<std::mutex> mlk(model_bank_mu_);
+            target_slot = model_bank_->preview_slot_for_regime(pmu.pkg->regime_key);
+        }
+
+        auto prepared = std::make_shared<ModelPackage>(*pmu.pkg);
+        if (prepared->package_id == 0u) {
+            prepared->package_id = next_model_pkg_id_.fetch_add(1u, std::memory_order_relaxed);
+        }
+        prepared->device_slot = target_slot;
+
+        bool uploaded = false;
+        {
+            std::lock_guard<std::mutex> blk(backend_upload_mu_);
+            uploaded = backend_->upload_model(target_slot, prepared->weights, nullptr);
+        }
+        if (!uploaded) {
+            std::lock_guard<std::mutex> slk(stats_mu_);
+            metrics_.model_upload_failures += 1ULL;
+            continue;
+        }
+
+        std::shared_ptr<const ModelPackage> pub;
+        uint64_t pub_gen = 0ULL;
+        uint32_t active_models = 0u;
+        {
+            std::lock_guard<std::mutex> mlk(model_bank_mu_);
+            pub = model_bank_->install_at_slot(prepared, target_slot);
+            if (!pub) {
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.model_upload_failures += 1ULL;
+                continue;
+            }
+            if (target_slot >= resident_slot_pkgs_.size()) {
+                resident_slot_pkgs_.resize(static_cast<size_t>(target_slot) + 1u);
+            }
+            resident_slot_pkgs_[target_slot] = pub;
+            ++model_publication_gen_;
+            pub_gen = model_publication_gen_;
+            active_models = static_cast<uint32_t>(model_bank_->count());
+            if (pub->regime_key == 0u && rep_h1_) {
+                *rep_h1_ = pub->h_basis;
+            }
+        }
+        {
+            std::lock_guard<std::mutex> slk(stats_mu_);
+            metrics_.p2_model_version = pub->model_version;
+            metrics_.h1_dim = pub->h_dim;
+            metrics_.active_regime_models = active_models;
+            metrics_.model_publication_gen = pub_gen;
+        }
+    }
+}
+
+ModelBankSnapshot ContinuumEngine::snapshot_published_models() const {
+    ModelBankSnapshot snap;
+    if (!model_bank_) return snap;
+    std::lock_guard<std::mutex> mlk(model_bank_mu_);
+    snap.publication_gen = model_publication_gen_;
+    snap.base = model_bank_->base_package();
+    snap.regimes = model_bank_->regimes();
+    snap.slot_resident = resident_slot_pkgs_;
+    return snap;
+}
+
 bool ContinuumEngine::has_ready_work(uint64_t elapsed_ms) const {
     const uint64_t lifetime_ms = lifetime_offset_ms_ + elapsed_ms;
     if (inflight_.active) return true;
@@ -1702,26 +1872,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     // so (a) slots are never overwritten mid-flight and (b) newly allocated/evicted specialist slots
     // are resident before batch prep routes any item to them.
     if (!inflight_.active) {
-        std::vector<std::shared_ptr<const ModelPackage>> pending_uploads;
-        {
-            std::lock_guard<std::mutex> ulk(model_upload_mu_);
-            while (!model_upload_q_.empty()) {
-                pending_uploads.push_back(std::move(model_upload_q_.front()));
-                model_upload_q_.pop_front();
-            }
-        }
-        if (!pending_uploads.empty()) {
-            std::lock_guard<std::mutex> blk(backend_upload_mu_);
-            for (const auto& upkg : pending_uploads) {
-                if (!upkg) continue;
-                if (backend_->upload_model(upkg->device_slot, upkg->weights, nullptr)) {
-                    if (upkg->device_slot >= uploaded_model_slots_.size()) {
-                        uploaded_model_slots_.resize(static_cast<size_t>(upkg->device_slot) + 1u, 0u);
-                    }
-                    uploaded_model_slots_[upkg->device_slot] = 1u;
-                }
-            }
-        }
+        publish_pending_models_if_idle();
     }
 
     // Refresh silence window state BEFORE draining/evaluating S4 so outward actions/E0
@@ -1844,14 +1995,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 cbc.ablate_history = cfg_.ablate_history;
                 ctx_builder_->set_config(cbc);
             }
-            std::shared_ptr<const ModelPackage> base_pkg_check;
-            {
-                std::lock_guard<std::mutex> mlk(model_bank_mu_);
-                base_pkg_check = model_bank_->base_package();
-            }
-            if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) &&
-                (!base_pkg_check || base_pkg_check->device_slot >= uploaded_model_slots_.size() ||
-                 !uploaded_model_slots_[base_pkg_check->device_slot])) {
+            // Capture ONE immutable generation-consistent model snapshot for the entire batch
+            const ModelBankSnapshot dispatch_snap = snapshot_published_models();
+            std::shared_ptr<const ModelPackage> base_pkg_check = dispatch_snap.route_for_regime(0ULL);
+            if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) && !base_pkg_check) {
                 batch_pred = PredLaw::P1;
             }
             auto rdv_snap = rdv_index_->snapshot();
@@ -1868,6 +2015,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             inflight_.wms.resize(due_idx.size());
             inflight_.recipes.resize(due_idx.size());
             inflight_.ctx_sigs.resize(due_idx.size());
+            inflight_.model_pkgs.assign(due_idx.size(), nullptr);
+            inflight_.f1_bases.resize(due_idx.size());
+            inflight_.has_f1_base.assign(due_idx.size(), 0u);
             inflight_.outs.resize(due_idx.size());
             inflight_.leases.clear();
             auto& ref_slabs = ref_slabs_scratch_;
@@ -1904,16 +2054,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 FrontierDesc fd;
                 { std::lock_guard<std::mutex> flk(frontiers_mu_); fd = frontiers_[due_idx[bi]]; }
                 const uint64_t item_rk = lookup_regime_key(fd.track_hint, fd.traj_id);
-                std::shared_ptr<const ModelPackage> item_model_pkg;
-                {
-                    std::lock_guard<std::mutex> mlk(model_bank_mu_);
-                    item_model_pkg = model_bank_->route_for_regime(item_rk);
-                }
-                if (item_model_pkg &&
-                    (item_model_pkg->device_slot >= uploaded_model_slots_.size() ||
-                     !uploaded_model_slots_[item_model_pkg->device_slot])) {
-                    item_model_pkg.reset();
-                }
+                std::shared_ptr<const ModelPackage> item_model_pkg =
+                    dispatch_snap.route_for_regime(item_rk);
                 mri.frontier = fd;
                 mri.regime_key = item_rk;
                 mri.model_pkg = item_model_pkg;
@@ -1932,6 +2074,13 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 inflight_.recipes[bi] = cbo.recipe;
                 inflight_.recipes[bi].regime_key = item_rk;
                 inflight_.ctx_sigs[bi] = mri.ctx_sig_hash;
+                inflight_.model_pkgs[bi] = item_model_pkg;
+                if (cbo.has_f1_base) {
+                    std::memcpy(inflight_.f1_bases[bi].data(), cbo.f1_base, sizeof(cbo.f1_base));
+                    inflight_.has_f1_base[bi] = 1u;
+                } else {
+                    inflight_.has_f1_base[bi] = 0u;
+                }
                 if (fd.last_role == OccRole::OBSERVED_REPORT && fd.track_hint != 0ULL && cbo.has_f1_base) {
                     auto it_tr = last_track_obs_.find(fd.track_hint);
                     if (it_tr != last_track_obs_.end() && it_tr->second.act_id == fd.head_act_id) {

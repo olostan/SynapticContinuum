@@ -242,6 +242,7 @@ bool EvidenceMatcher::evaluate_pair(CommitmentEntry& entry,
     out_ev.group_id           = obs.group_id;
     out_ev.kind               = entry.commit.kind;
     out_ev.pred_law           = entry.commit.pred_law;
+    out_ev.is_shadow          = entry.commit.is_shadow;
     out_ev.model_version      = entry.commit.model_version;
     out_ev.target_release_seq = obs.public_release_seq;
     out_ev.matched_time_ms    = obs.source_time_ms;

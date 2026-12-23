@@ -168,10 +168,17 @@ struct EngineMetrics {
     float    p0_cos_error             = 0.0f;
     float    p1_cos_error             = 0.0f;
     float    p2_cos_error             = 0.0f;
+    float    selected_policy_cos_error = 0.0f;
     float    prospective_p0_cos_error = 0.0f;
     float    prospective_p1_cos_error = 0.0f;
     float    prospective_p2_cos_error = 0.0f;
     float    mean_mode_dispersion     = 0.0f;
+
+    uint64_t p2_batch_selected_p2     = 0;
+    uint64_t p2_batch_selected_p1_alt = 0;
+    uint64_t p2_forecast_unavailable  = 0;
+    uint64_t model_upload_failures    = 0;
+    uint64_t model_publication_gen    = 0;
 
     uint32_t p2_model_version         = 0;
     uint32_t h1_dim                   = 0;
@@ -403,12 +410,20 @@ private:
         std::vector<ContextWatermarks>   wms;
         std::vector<ContextRecipe>       recipes;
         std::vector<uint64_t>            ctx_sigs;
+        std::vector<std::shared_ptr<const ModelPackage>> model_pkgs;
+        std::vector<std::array<float, V4_F1_BASE_DIM>>   f1_bases;
+        std::vector<uint8_t>             has_f1_base;
         std::vector<SlabReadLease>       leases;
         uint32_t                         out_slab_id = V4_NO_SLOT;
         uint32_t                         out_offset  = 0;
         std::vector<BatchOutputItem>     outs;
         BatchProfileStats                stats;
         bool                             active = false;
+    };
+
+    struct PendingModelUpload {
+        std::shared_ptr<const ModelPackage> pkg;
+        bool                                preserve_slot = false;
     };
 
     void start_workers();
@@ -430,10 +445,13 @@ private:
                                      uint64_t ctx_sig,
                                      uint64_t target_track_hint,
                                      uint64_t anchor_sim_ms,
-                                     uint64_t lifetime_ms);
+                                     uint64_t lifetime_ms,
+                                     bool is_shadow = false);
     void maybe_revive_dormant(uint64_t lifetime_ms, const ObservationPacket& obs, ActId trig_act, const PhysHint& trig_hint);
     void process_evidence_and_learn_step(uint64_t now_ms);
     void run_learner_fit(uint64_t now_ms);
+    void publish_pending_models_if_idle();
+    ModelBankSnapshot snapshot_published_models() const;
     void enqueue_checkpoint_async(uint64_t now_wall_ms, bool force);
     void serialize_frontiers(std::vector<uint8_t>& out) const;
     bool deserialize_frontiers(const uint8_t* data, size_t len);
@@ -519,8 +537,12 @@ private:
     mutable std::mutex             sample_store_mu_;
     mutable std::mutex             model_bank_mu_;
     std::mutex                     model_upload_mu_;
-    std::deque<std::shared_ptr<const ModelPackage>> model_upload_q_;
-    std::vector<uint8_t>           uploaded_model_slots_;
+    std::deque<PendingModelUpload> model_upload_q_;
+    std::unordered_map<uint64_t, std::shared_ptr<const ModelPackage>> pending_candidates_by_regime_;
+    std::vector<std::shared_ptr<const ModelPackage>> resident_slot_pkgs_;
+    uint64_t                       model_publication_gen_ = 0ULL;
+    std::atomic<uint32_t>          next_model_pkg_id_{1u};
+    std::atomic<uint32_t>          next_h_version_{1u};
 
     ProfileId                      prof_p0_, prof_p1_, prof_p2a_, prof_p2b_;
     ProfileId                      prof_c0_, prof_c1_, prof_c2_;
@@ -644,6 +666,8 @@ private:
     double                         p1_err_sum_          = 0.0;
     uint64_t                       p2_err_cnt_          = 0;
     double                         p2_err_sum_          = 0.0;
+    uint64_t                       sel_pol_err_cnt_     = 0;
+    double                         sel_pol_err_sum_     = 0.0;
     uint64_t                       disp_count_          = 0;
     double                         disp_sum_            = 0.0;
     uint64_t                       win_start_ms_        = 0;

@@ -220,7 +220,7 @@ struct EvidenceRecord {
     EvidenceStatus status           = EvidenceStatus::MATCHED_CLEAN;
     uint8_t        is_revision      = 0;
     PredLaw        pred_law         = PredLaw::P0;
-    uint8_t        pad_ev           = 0;
+    uint8_t        is_shadow        = 0;
     uint32_t       model_version    = 0;
     EvidId         supersedes_evid_id;
     ActId          anchor_act_id;
