@@ -18,7 +18,7 @@
 
 namespace v4 {
 
-struct LogicalIdHash {
+struct RelLogicalIdHash {
     size_t operator()(const LogicalId& id) const noexcept {
         return static_cast<size_t>(hash_logical_id(id));
     }
@@ -38,7 +38,7 @@ struct ScopeView {
     uint64_t max_public_release_seq = 0;
     std::vector<ScopeRecord> records;
     std::vector<int32_t>     parent_idx;  // -1 if no parent or parent not retained
-    std::unordered_map<LogicalId, uint32_t, LogicalIdHash> id_to_idx;
+    std::unordered_map<LogicalId, uint32_t, RelLogicalIdHash> id_to_idx;
 
     bool lookup(ScopeId id, ScopeRecord& out) const noexcept;
     // Zero heap allocations; walks at most V4_SCOPE_MAX_DEPTH (8) parent links with cycle guard.
@@ -79,7 +79,7 @@ private:
     uint64_t                                           max_wm_ = 0;
     uint64_t                                           evicted_ = 0;
     std::deque<LogicalId>                              fifo_;
-    std::unordered_map<LogicalId, ScopeRecord, LogicalIdHash> map_;
+    std::unordered_map<LogicalId, ScopeRecord, RelLogicalIdHash> map_;
     mutable std::shared_ptr<const ScopeView>           cached_view_;
 };
 
@@ -90,11 +90,11 @@ struct RelationView {
     uint64_t version_seq            = 0;
     uint64_t max_public_release_seq = 0;
     std::vector<RelationRecord> records;
-    std::unordered_map<LogicalId, uint32_t, LogicalIdHash>              by_rel_id;
+    std::unordered_map<LogicalId, uint32_t, RelLogicalIdHash>              by_rel_id;
     std::unordered_map<TaggedRef, std::vector<uint32_t>, TaggedRefHash> by_participant_ref;
-    std::unordered_map<LogicalId, std::vector<uint32_t>, LogicalIdHash> by_scope;
+    std::unordered_map<LogicalId, std::vector<uint32_t>, RelLogicalIdHash> by_scope;
     std::unordered_map<uint64_t, std::vector<uint32_t>>                 by_source;
-    std::unordered_map<LogicalId, std::vector<uint32_t>, LogicalIdHash> by_anchor_act;
+    std::unordered_map<LogicalId, std::vector<uint32_t>, RelLogicalIdHash> by_anchor_act;
 
     bool find(RelId rel_id, RelationRecord& out) const noexcept;
     void query_by_participant(const TaggedRef& ref,
@@ -156,11 +156,11 @@ private:
     uint64_t                                                            max_wm_ = 0;
     uint64_t                                                            evicted_ = 0;
     std::deque<LogicalId>                                               fifo_;
-    std::unordered_map<LogicalId, RelationRecord, LogicalIdHash>        by_rel_id_;
+    std::unordered_map<LogicalId, RelationRecord, RelLogicalIdHash>        by_rel_id_;
     std::unordered_map<TaggedRef, std::vector<LogicalId>, TaggedRefHash> by_participant_ref_;
-    std::unordered_map<LogicalId, std::vector<LogicalId>, LogicalIdHash> by_scope_;
+    std::unordered_map<LogicalId, std::vector<LogicalId>, RelLogicalIdHash> by_scope_;
     std::unordered_map<uint64_t, std::vector<LogicalId>>                by_source_;
-    std::unordered_map<LogicalId, std::vector<LogicalId>, LogicalIdHash> by_anchor_act_;
+    std::unordered_map<LogicalId, std::vector<LogicalId>, RelLogicalIdHash> by_anchor_act_;
     mutable std::shared_ptr<const RelationView>                         cached_view_;
 };
 
@@ -214,7 +214,7 @@ private:
     uint64_t                                                            max_wm_ = 0;
     uint64_t                                                            evicted_ = 0;
     std::deque<LogicalId>                                               fifo_;
-    std::unordered_map<LogicalId, EpistemicRevision, LogicalIdHash>     by_rev_id_;
+    std::unordered_map<LogicalId, EpistemicRevision, RelLogicalIdHash>     by_rev_id_;
     std::unordered_map<TaggedRef, std::vector<LogicalId>, TaggedRefHash> by_target_ref_;
     std::unordered_map<TaggedRef, TargetInterpretation, TaggedRefHash>  interp_by_target_;
     mutable std::shared_ptr<const InterpretationView>                   cached_view_;
