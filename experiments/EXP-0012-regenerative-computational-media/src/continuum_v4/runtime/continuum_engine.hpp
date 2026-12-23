@@ -103,6 +103,10 @@ struct EngineConfig {
     std::string     c02_items_path;
     std::string     c02_split           = "all";  // all|train_dev|holdout_relation|holdout_scope|holdout_time|holdout_suffix_swap
     uint8_t         c02_suffix_swap_arm = 0u;     // 0=A, 1=B
+    bool            c02_strip_metadata  = false;  // Track 2a: strip world relations/revisions & set ScopeKind::UNKNOWN
+    uint8_t         c02_flip_source_reliability = 0u;  // Track 2a: swap source_id_hash reliability in train_dev only
+    bool            enable_native_acquisition   = false;  // Track 2b: native experience-driven reliability/revisions
+    std::string     organ_hints_jsonl;            // Track 2c: attributed prefix-only organ hints JSONL path
     size_t          sample_store_max_samples = 8192u;
     bool            freeze_learning     = false;
 
@@ -195,6 +199,11 @@ struct EngineMetrics {
     uint64_t revision_route_hits      = 0;
     uint64_t p1_scope_rejected        = 0;
     bool     endogenous_inhibited     = false;
+    uint64_t native_acq_revisions       = 0;
+    uint64_t native_acq_relations       = 0;
+    uint64_t native_acq_sources_tracked = 0;
+    uint64_t organ_hints_ingested       = 0;
+    uint64_t organ_hints_rejected_leak  = 0;
 
     uint64_t p2_batch_selected_p2     = 0;
     uint64_t p2_batch_selected_p1_alt = 0;
@@ -480,6 +489,10 @@ private:
                                      uint64_t lifetime_ms,
                                      bool is_shadow = false);
     void maybe_revive_dormant(uint64_t lifetime_ms, const ObservationPacket& obs, ActId trig_act, const PhysHint& trig_hint);
+    void on_native_acq_observe(const OccurrenceMeta& om, const float z256[V4_DIM], uint64_t lifetime_ms);
+    void on_native_acq_evidence(const EvidenceRecord& ev);
+    bool load_organ_hints_jsonl(const std::string& path, std::string* err);
+    void ingest_organ_hints_step(uint64_t lifetime_ms);
     void process_evidence_and_learn_step(uint64_t now_ms);
     void run_learner_fit(uint64_t now_ms);
     void publish_pending_models_if_idle();
@@ -732,6 +745,48 @@ private:
     void record_batch_size_sample(uint32_t bsz);
     void record_ready_queue_sample(uint32_t qd);
     void update_quantile_metrics_locked();
+
+    // Track 2b: Native experience-driven source reliability & revision acquisition state.
+    struct NativeAcqSourceState {
+        float    err_ema        = 0.25f;
+        float    trust          = 0.5f;
+        uint64_t obs_count      = 0;
+        uint64_t evid_count     = 0;
+        uint64_t contradict_cnt = 0;
+    };
+    struct NativeAcqObsEntry {
+        ActId    act_id;
+        GroupId  group_id;
+        ScopeId  scope_id;
+        uint64_t source_id_hash = 0;
+        uint64_t release_seq    = 0;
+        uint64_t sim_time_ms    = 0;
+        float    trust_at_obs   = 0.5f;
+        float    z256[V4_DIM]{};
+    };
+    mutable std::mutex                                 native_acq_mu_;
+    std::unordered_map<uint64_t, NativeAcqSourceState> native_acq_sources_;
+    std::unordered_map<uint64_t, NativeAcqObsEntry>    native_acq_last_by_group_;
+    std::unordered_map<uint64_t, NativeAcqObsEntry>    native_acq_last_by_track_;
+    uint64_t                                           native_acq_seq_ = 1ULL;
+
+    // Track 2c: Attributed prefix-only organ hints JSONL queue & counters.
+    struct OrganRelHintItem {
+        RelAssessmentRole role               = RelAssessmentRole::NEUTRAL_ASSERT;
+        float             confidence         = 0.5f;
+        uint64_t          target_release_seq = 0;
+    };
+    struct OrganHintEntry {
+        uint64_t                      public_release_seq = 0;
+        ScopeKind                     scope_kind         = ScopeKind::UNKNOWN;
+        float                         confidence         = 0.5f;
+        uint64_t                      source_id_hash     = 0;
+        std::vector<OrganRelHintItem> rel_hints;
+        bool                          ingested           = false;
+    };
+    mutable std::mutex          organ_hints_mu_;
+    std::vector<OrganHintEntry> organ_hints_;
+    uint64_t                    organ_hint_rel_seq_ = 1ULL;
 
     EngineMetrics                  metrics_;
 };

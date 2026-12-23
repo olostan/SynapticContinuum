@@ -40,9 +40,10 @@ struct C02WorldConfig {
     uint32_t    num_tracks       = 1u;
     uint32_t    step_interval_ms = 1000u;
     C02Split    split            = C02Split::ALL;
-    uint8_t     suffix_swap_arm  = 0u;  // 0 = branch "A", 1 = branch "B"
-    uint8_t     pad_c[2]         = {0, 0};
-    bool        record_truths    = true;
+    uint8_t     suffix_swap_arm         = 0u;  // 0 = branch "A", 1 = branch "B"
+    bool        strip_metadata          = false;
+    uint8_t     flip_source_reliability = 0u;  // 1 = swap source_id_hash reliability in train_dev only
+    bool        record_truths           = true;
     GeometryKey geom_key{};
 };
 

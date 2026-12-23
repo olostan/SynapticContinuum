@@ -243,6 +243,10 @@ void print_usage(const char* argv0) {
               << "  --c02-items PATH           (C02 catalog JSON; enables DevWorldC02 ingress)\n"
               << "  --c02-split SPLIT          (all|train_dev|holdout_relation|holdout_scope|holdout_time|holdout_suffix_swap)\n"
               << "  --c02-suffix-swap-arm 0|1  (branch A or B for suffix-swap pairs)\n"
+              << "  --c02-strip-metadata       (strip world relations/revisions; set scope UNKNOWN)\n"
+              << "  --c02-flip-source-reliability [0|1] (flip source reliability in train_dev only)\n"
+              << "  --enable-native-acquisition (track empirical source trust & emit native revisions)\n"
+              << "  --organ-hints-jsonl PATH   (inject attributed prefix-only organ hints, origin_flags=2)\n"
               << "  --no-cold-recall           (matched control: disable cold tier recall)\n"
               << "  --h1b-contrast-mode consecutive|regime (default: consecutive)\n"
               << "  --n-tracks N               (default: 0 = legacy single-track)\n"
@@ -354,6 +358,16 @@ int main(int argc, char** argv) {
         else if (arg == "--c02-suffix-swap-arm") {
             cfg.c02_suffix_swap_arm = static_cast<uint8_t>(std::stoul(need("--c02-suffix-swap-arm")) & 1u);
         }
+        else if (arg == "--c02-strip-metadata") cfg.c02_strip_metadata = true;
+        else if (arg == "--c02-flip-source-reliability") {
+            if (i + 1 < argc && (std::string(argv[i + 1]) == "0" || std::string(argv[i + 1]) == "1")) {
+                cfg.c02_flip_source_reliability = static_cast<uint8_t>(std::stoul(argv[++i]) & 1u);
+            } else {
+                cfg.c02_flip_source_reliability = 1u;
+            }
+        }
+        else if (arg == "--enable-native-acquisition") cfg.enable_native_acquisition = true;
+        else if (arg == "--organ-hints-jsonl") cfg.organ_hints_jsonl = need("--organ-hints-jsonl");
         else if (arg == "--no-cold-recall") cfg.enable_cold_recall = false;
         else if (arg == "--h1b-contrast-mode") {
             std::string v = need("--h1b-contrast-mode");

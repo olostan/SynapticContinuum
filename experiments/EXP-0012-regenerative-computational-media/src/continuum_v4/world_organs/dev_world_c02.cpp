@@ -451,6 +451,22 @@ C02ObservationPacket DevWorldC02::build_packet(const C02CatalogItem& it,
     pkt.source_id_hash = prefix_only
                              ? fnv1a64_cstr("shared_prefix_src")
                              : fnv1a64(it.source_id.data(), it.source_id.size());
+    // Two-History Divergent-Experience Twin Test (Track 2a):
+    // Deterministically swap source_id_hash between reliable and contradicted/unreliable
+    // histories in train_dev ONLY. Holdout/test splits remain 100% bit-identical across arms.
+    if (!prefix_only && cfg_.flip_source_reliability != 0u && it.split == "train_dev") {
+        if (it.source_id.rfind("registry_", 0) == 0 || it.source_id.rfind("auditor_", 0) == 0) {
+            pkt.source_id_hash = fnv1a64_cstr("world_obs");
+        } else if (it.source_id == "world_obs" && it.is_revision && it.revision_kind_id == 0) {
+            const uint32_t k = it.id % 4u;
+            const std::string swapped = "registry_" + std::to_string(k);
+            pkt.source_id_hash = fnv1a64(swapped.data(), swapped.size());
+        } else if (it.source_id == "world_obs" && (it.id & 1u) == 1u) {
+            const uint32_t k = (it.id >> 1) % 4u;
+            const std::string swapped = "registry_" + std::to_string(k);
+            pkt.source_id_hash = fnv1a64(swapped.data(), swapped.size());
+        }
+    }
     pkt.item_idx = prefix_only ? 0xFFFFFF00u : it.id;
     pkt.role = OccRole::OBSERVED_REPORT;
     pkt.member_role = (it.family == "F2") ? MemberRole::RELATION : MemberRole::ENTITY;
@@ -535,6 +551,18 @@ C02ObservationPacket DevWorldC02::build_packet(const C02CatalogItem& it,
         pkt.revision.is_self_echo = it.is_self_echo;
         pkt.revision.confidence = it.is_self_echo ? 0.0f : 0.9f;
         pkt.revision.weight = it.is_self_echo ? 0.0f : 1.0f;
+    }
+
+    // Stripped raw-experience mode (Track 2a / PI Finding #2):
+    // Remove world-supplied relation/revision metadata and set scope.kind = UNKNOWN.
+    // Preserves z256, source_id_hash, sim_time_ms, public_release_seq, group_id,
+    // track_hint, item_idx, role, rep_time, and scientist-only truths.
+    if (cfg_.strip_metadata) {
+        pkt.has_relation = 0u;
+        pkt.has_revision = 0u;
+        pkt.relation = RelationRecord{};
+        pkt.revision = EpistemicRevision{};
+        pkt.scope.kind = ScopeKind::UNKNOWN;
     }
 
     // Vector payload
