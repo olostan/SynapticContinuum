@@ -688,8 +688,17 @@ def build_causal_trajectory_view(
     context_slots = list(sample.get("context_slots") or [])
     specific_ev = sample.get("specific_evidence")
     specific_ev_status = sample.get("specific_evidence_status")
+    status_reason = sample.get("status_reason")
+    if isinstance(specific_ev, dict) and not status_reason:
+        status_reason = specific_ev.get("status_reason")
     if not specific_ev_status:
         specific_ev_status = "linked" if specific_ev is not None else "unavailable_at_capture"
+    if not status_reason:
+        status_reason = "matched_evid_id" if isinstance(specific_ev, dict) and specific_ev.get("evid_id") else (
+            "revision_linked" if isinstance(specific_ev, dict) and specific_ev.get("has_revision_link") else (
+                "expired_unavailable" if specific_ev_status == "expired_unavailable" else "pending_outcome"
+            )
+        )
     if specific_ev is None:
         gaps.append("specific_evidence_unavailable")
 
@@ -730,6 +739,14 @@ def build_causal_trajectory_view(
         "context_slots": context_slots,
         "specific_evidence": specific_ev,
         "specific_evidence_status": specific_ev_status,
+        "status_reason": status_reason,
+        "scope_id": sample.get("scope_id"),
+        "scope_kind": sample.get("scope_kind"),
+        "scope_kind_name": sample.get("scope_kind_name"),
+        "rep_time": sample.get("rep_time"),
+        "origin_kind": sample.get("origin_kind"),
+        "relation_route_hits": sample.get("relation_route_hits"),
+        "revision_route_hits": sample.get("revision_route_hits"),
         "run_global_last_matched_err": sample.get("run_global_last_matched_err"),
         "organ_chain": {
             "present": has_organ_chain,
@@ -838,6 +855,12 @@ def interpret_sample_v2(
         "act_id": sample.get("act_id"),
         "traj_id": sample.get("traj_id"),
         "role": sample.get("role"),
+        "schema": sample.get("schema", 2),
+        "scope_id": sample.get("scope_id"),
+        "scope_kind": sample.get("scope_kind"),
+        "scope_kind_name": sample.get("scope_kind_name"),
+        "rep_time": sample.get("rep_time"),
+        "origin_kind": sample.get("origin_kind"),
         "status": nn["status"],
         "strategy": "nearest_anchors_cosine+ordered_window_beam",
         "top_label": nn["hits"][0]["text"] if nn["hits"] else None,
@@ -850,6 +873,7 @@ def interpret_sample_v2(
         "window_beam": beam,
         "trajectory_view": traj_view,
         "specific_evidence_status": traj_view["specific_evidence_status"],
+        "status_reason": traj_view["status_reason"],
         "geometry_fingerprint": anchor_set.geometry_fingerprint,
         "collection_version": anchor_set.collection_version,
         "approximate_only": True,

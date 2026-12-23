@@ -1,5 +1,7 @@
 #include "evidence_matcher.hpp"
 
+#include "../runtime/relation_store.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -73,6 +75,8 @@ void EvidenceMatcher::reset(uint64_t ns_epoch) {
     ns_epoch_ = ns_epoch ? ns_epoch : 1ULL;
     evid_seq_ = 0;
     view_version_ = 0;
+    ledger_evicted_ = 0;
+    ledger_total_ = 0;
     open_.clear();
     evidence_log_.clear();
     ledger_.clear();
@@ -94,16 +98,44 @@ void EvidenceMatcher::bump_reject(ProspectiveRejectReason r) {
 
 void EvidenceMatcher::rebuild_view() {
     auto v = std::make_shared<EvidenceView>();
-    v->version = ++view_version_;
+    v->version       = ++view_version_;
+    v->evicted_count = ledger_evicted_;
+    v->total_linked  = ledger_total_;
     for (const auto& rec : ledger_) {
         if (rec.ev.anchor_act_id.valid()) {
             const uint64_t ah = hash_logical_id(rec.ev.anchor_act_id.id);
             EvidenceSummaryStats& st = v->by_act_hash[ah];
             accumulate_summary(st, rec.ev);
             EvidenceLinkRecord& lr = v->link_by_act_hash[ah];
+            lr.evid_id            = rec.ev.evid_id;
             lr.pred_id            = rec.ev.pred_id;
             lr.matched_obs_act_id = rec.ev.observed_act_id;
+            lr.status             = rec.ev.status;
+            lr.is_shadow          = rec.ev.is_shadow;
+            lr.model_version      = rec.ev.model_version;
+            lr.cosine_error       = rec.ev.cosine_error;
+            lr.confidence         = rec.ev.confidence;
+            lr.uncertainty        = rec.ev.uncertainty;
+            lr.target_release_seq = rec.ev.target_release_seq;
             lr.stats              = st;
+        }
+        if (rec.ev.observed_act_id.valid()) {
+            const uint64_t oh = hash_logical_id(rec.ev.observed_act_id.id);
+            EvidenceLinkRecord& lr = v->link_by_obs_act_hash[oh];
+            lr.evid_id            = rec.ev.evid_id;
+            lr.pred_id            = rec.ev.pred_id;
+            lr.matched_obs_act_id = rec.ev.observed_act_id;
+            lr.status             = rec.ev.status;
+            lr.is_shadow          = rec.ev.is_shadow;
+            lr.model_version      = rec.ev.model_version;
+            lr.cosine_error       = rec.ev.cosine_error;
+            lr.confidence         = rec.ev.confidence;
+            lr.uncertainty        = rec.ev.uncertainty;
+            lr.target_release_seq = rec.ev.target_release_seq;
+            if (rec.ev.anchor_act_id.valid()) {
+                auto it_st = v->by_act_hash.find(hash_logical_id(rec.ev.anchor_act_id.id));
+                if (it_st != v->by_act_hash.end()) lr.stats = it_st->second;
+            }
         }
         if (rec.ctx_sig_hash != 0) {
             accumulate_summary(v->by_ctx_hash[rec.ctx_sig_hash], rec.ev);
@@ -115,9 +147,24 @@ void EvidenceMatcher::rebuild_view() {
 void EvidenceMatcher::append_ledger(const EvidenceRecord& ev, uint64_t ctx_sig_hash) {
     if (ledger_.size() >= V4_MAX_EVIDENCE_LEDGER) {
         ledger_.pop_front();
+        ++ledger_evicted_;
     }
+    ++ledger_total_;
     ledger_.push_back(LedgerRecord{ev, ctx_sig_hash});
     rebuild_view();
+}
+
+bool EvidenceView::lookup_revisions_for_ref(TaggedRef ref,
+                                            const InterpretationView* interp_view,
+                                            TargetInterpretation& out) {
+    if (interp_view == nullptr || !ref.valid()) return false;
+    return interp_view->lookup(ref, out);
+}
+
+bool EvidenceMatcher::lookup_revisions_for_ref(TaggedRef ref,
+                                               const InterpretationView* interp_view,
+                                               TargetInterpretation& out) {
+    return EvidenceView::lookup_revisions_for_ref(ref, interp_view, out);
 }
 
 ProspectiveRejectReason EvidenceMatcher::check_prospective_cut(const PredictionCommitment& commit,
@@ -137,6 +184,9 @@ ProspectiveRejectReason EvidenceMatcher::check_prospective_cut(const PredictionC
     if (wms.mod_wm >= target_release_seq)       return ProspectiveRejectReason::WATERMARK_CONTAMINATED_MOD;
     if (wms.organ_wm >= target_release_seq)     return ProspectiveRejectReason::WATERMARK_CONTAMINATED_ORGAN;
     if (wms.admission_wm >= target_release_seq) return ProspectiveRejectReason::WATERMARK_CONTAMINATED_ADMISSION;
+    if (wms.rel_wm >= target_release_seq)       return ProspectiveRejectReason::WATERMARK_CONTAMINATED_REL;
+    if (wms.scope_wm >= target_release_seq)     return ProspectiveRejectReason::WATERMARK_CONTAMINATED_SCOPE;
+    if (wms.interp_wm >= target_release_seq)    return ProspectiveRejectReason::WATERMARK_CONTAMINATED_INTERP;
     if (commit.max_public_release_seq >= target_release_seq) {
         return ProspectiveRejectReason::WATERMARK_CONTAMINATED_MODEL;
     }
