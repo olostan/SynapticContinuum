@@ -347,16 +347,17 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
     const uint64_t delta = (cfg_.n_tracks > 1u)
         ? std::clamp<uint64_t>(n / 4u, 8u, 128u)
         : 8u;
-    const uint64_t need = (last_learn_accepted_ == 0ULL && !have_base)
+    const uint64_t lla = last_learn_accepted_.load(std::memory_order_relaxed);
+    const uint64_t need = (lla == 0ULL && !have_base)
                               ? static_cast<uint64_t>(cfg_.learn_interval_samples)
-                              : (last_learn_accepted_ + delta);
+                              : (lla + delta);
     const bool force_initial_base = (n >= static_cast<uint64_t>(cfg_.learn_interval_samples) &&
                                      !have_base);
     if (accepted < need && !force_initial_base) {
         return;
     }
     const auto t_lrn0 = std::chrono::steady_clock::now();
-    last_learn_accepted_ = accepted;
+    last_learn_accepted_.store(accepted, std::memory_order_relaxed);
 
     {
         std::lock_guard<std::mutex> slk(sample_store_mu_);
@@ -581,7 +582,8 @@ void ContinuumEngine::serialize_frontiers(std::vector<uint8_t>& out) const {
         const uint32_t pi_ver   = 1u;
         ser_pod(out, pi_magic);
         ser_pod(out, pi_ver);
-        ser_pod(out, last_learn_accepted_);
+        const uint64_t lla_ser = last_learn_accepted_.load(std::memory_order_relaxed);
+        ser_pod(out, lla_ser);
         ser_pod(out, native_regime_key_);
         const uint32_t nr = static_cast<uint32_t>(track_regime_key_.size());
         ser_pod(out, nr);
@@ -631,7 +633,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
                 }
                 if (ok) {
                     std::lock_guard<std::mutex> lk(regime_mu_);
-                    last_learn_accepted_ = lla;
+                    last_learn_accepted_.store(lla, std::memory_order_relaxed);
                     native_regime_key_ = nrk;
                     track_regime_key_ = std::move(restored_trk);
                     saw_pi_trailer = true;
@@ -641,7 +643,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
     }
     if (!saw_pi_trailer && sample_store_) {
         std::lock_guard<std::mutex> slk(sample_store_mu_);
-        last_learn_accepted_ = sample_store_->accepted_count();
+        last_learn_accepted_.store(sample_store_->accepted_count(), std::memory_order_relaxed);
     }
     return true;
 }

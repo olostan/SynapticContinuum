@@ -35,10 +35,10 @@ struct ContinuumEngineTestPeer {
         return e.lookup_regime_key(track_hint, tid);
     }
     static uint64_t last_learn_accepted(const ContinuumEngine& e) {
-        return e.last_learn_accepted_;
+        return e.last_learn_accepted_.load(std::memory_order_relaxed);
     }
     static void set_last_learn_accepted(ContinuumEngine& e, uint64_t v) {
-        e.last_learn_accepted_ = v;
+        e.last_learn_accepted_.store(v, std::memory_order_relaxed);
     }
     static void ingest_now(ContinuumEngine& e, uint64_t lifetime_ms) {
         if (lifetime_ms > e.sim_clock_ms_) e.sim_clock_ms_ = lifetime_ms;

@@ -549,7 +549,7 @@ private:
     uint64_t                       last_world_sim_ms_   = 0;
     uint64_t                       last_rel_seq_        = 0;
     uint64_t                       last_ckpt_ms_        = 0;
-    uint64_t                       last_learn_accepted_ = 0;
+    std::atomic<uint64_t>          last_learn_accepted_{0};
     uint64_t                       lifetime_offset_ms_  = 0;
     size_t                         sched_cursor_        = 0;
     uint64_t                       last_s4_ms_          = 0;
