@@ -1,0 +1,40 @@
+{
+  "campaign": "V4 Developmental Campaign 02 (Issue #101)",
+  "base_main_sha": "9dcc822e0e26467e76e511301ccb07e79a2e41b4",
+  "branch": "feat/v4-dev-campaign-02",
+  "abi_version": 2,
+  "checkpoint_magic": "V4C2",
+  "checkpoint_schema_version": 3,
+  "fixtures": {
+    "v4_world_dev_c02_eg2.bin": {
+      "items": 512,
+      "model": "mlx-community/embeddinggemma-2-8bit@7505ef2f8ddef45efef6d060865f27989b3c9cec",
+      "sha256": "cb67784d6cf6dc9b37979d1ab4607cae393afafc9785fa2ce50b65e4e268d2bd",
+      "bytes": 1574920,
+      "local_paths": [
+        "m5:~/v4_scratch/campaign02/",
+        "x299:/mnt/work/v4_scratch/campaign02/",
+        "lenobox:~/v4_scratch/campaign02/"
+      ]
+    },
+    "v4_world_dev_c02_prefixes_eg2.bin": {
+      "items": 38,
+      "model": "mlx-community/embeddinggemma-2-8bit@7505ef2f8ddef45efef6d060865f27989b3c9cec",
+      "sha256": "03e3d768b80bca4a5b9af4c7a22a14514290e310c6ddd4b5de07236af3987488",
+      "bytes": 116896,
+      "zero_suffix_verified": true
+    }
+  },
+  "multi_node_allocation": {
+    "x299_cuda0_rtx3080ti": "E2 law comparison (P2b/P2a/P1/P0, n=4) + RTX 3080 Ti Gen-2 scaling profile (nt=8,64,256) + Stage 4 qwen4 host",
+    "x299_cuda1_rtx3060": "E3 sibling silence-intervention forks (n=4 roots x 3 siblings) + V4C2 prospective held-out transfer (6 splits/arms)",
+    "lenobox_cpu_12c": "7-arm feature ablations (n=4) + E5 retention/disposition/selection/context comparisons (n=4)",
+    "m5_pro_metal_mps": "Real EG2 corpus & 38-prefix extraction + Metal scaling profile (nt=8,64,256) + M6 modulation/H-basis/A0/index-off matrix (n=4)"
+  },
+  "seeds": {
+    "e1_e1b_e2_e2b_orig": "20261223..20261230",
+    "e2b_e2c_confirm": "20262001..20262008",
+    "live_runs_and_forks": "20261223..20261226"
+  },
+  "raw_scratch_retention": "Bulky .v4c checkpoints and raw JSONL logs retained locally in /mnt/work/v4_scratch/campaign02/ (x299) and ~/v4_scratch/campaign02/ (m5, lenobox); excluded from git."
+}

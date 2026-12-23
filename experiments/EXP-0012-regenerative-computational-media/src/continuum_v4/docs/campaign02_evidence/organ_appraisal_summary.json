@@ -1,0 +1,463 @@
+{
+  "dry_run": false,
+  "model": "qwen4",
+  "reader": {
+    "n_samples": 24,
+    "minimal_llm_calls": 0,
+    "contextual_llm_calls": 24,
+    "contextual_errors": 4,
+    "mean_latency_ms": 2269.84,
+    "scope_kind_distribution": {
+      "DEPICTED_MEDIA": 2,
+      "FICTIONAL_WORLD": 8,
+      "UNKNOWN": 11,
+      "RECORDING_ARCHIVE": 2,
+      "REPORTED_CLAIM": 1
+    },
+    "family_distribution": {
+      "F1": 7,
+      "F2": 2,
+      "F3": 7,
+      "F4": 6,
+      "F5": 2
+    }
+  },
+  "i50_appraisal": {
+    "n_samples": 16,
+    "observer_llm_calls": 16,
+    "sham_llm_calls": 0,
+    "observer_errors": 0,
+    "mean_plausibility": 0.3137,
+    "mean_uncertainty": 0.85,
+    "mean_abs_diff_vs_sham": 0.245,
+    "wall_ms": 24053.24
+  },
+  "reader_rows": [
+    {
+      "sample_id": "pfx_pair_f1_01",
+      "family": "F1",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "DEPICTED_MEDIA",
+      "n_rel_hints": 3,
+      "referent_uncertainty": 0.4,
+      "latency_ms": 6639.78,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f1_02",
+      "family": "F1",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "FICTIONAL_WORLD",
+      "n_rel_hints": 3,
+      "referent_uncertainty": 0.35,
+      "latency_ms": 1257.51,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f2_01",
+      "family": "F2",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "FICTIONAL_WORLD",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.6,
+      "latency_ms": 2033.72,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f2_02",
+      "family": "F2",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "FICTIONAL_WORLD",
+      "n_rel_hints": 4,
+      "referent_uncertainty": 0.7,
+      "latency_ms": 1494.21,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f3_01",
+      "family": "F3",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 0,
+      "referent_uncertainty": 1.0,
+      "latency_ms": 3096.12,
+      "error": "Expecting ',' delimiter: line 1 column 1235 (char 1234)"
+    },
+    {
+      "sample_id": "pfx_pair_f3_02",
+      "family": "F3",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 0,
+      "referent_uncertainty": 1.0,
+      "latency_ms": 3128.52,
+      "error": "Expecting ',' delimiter: line 1 column 1201 (char 1200)"
+    },
+    {
+      "sample_id": "pfx_pair_f4_01",
+      "family": "F4",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.6,
+      "latency_ms": 2750.61,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f4_02",
+      "family": "F4",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 4,
+      "referent_uncertainty": 0.75,
+      "latency_ms": 1522.82,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f5_01",
+      "family": "F5",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "FICTIONAL_WORLD",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.7,
+      "latency_ms": 1942.96,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f5_02",
+      "family": "F5",
+      "split": "holdout_suffix_swap_prefix",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.7,
+      "latency_ms": 2130.91,
+      "error": ""
+    },
+    {
+      "sample_id": "item_64",
+      "family": "F1",
+      "split": "holdout_relation",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 0,
+      "referent_uncertainty": 1.0,
+      "latency_ms": 2981.63,
+      "error": "Expecting ',' delimiter: line 45 column 6 (char 1067)"
+    },
+    {
+      "sample_id": "item_65",
+      "family": "F1",
+      "split": "holdout_relation",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 0,
+      "referent_uncertainty": 1.0,
+      "latency_ms": 2959.81,
+      "error": "Expecting ',' delimiter: line 45 column 6 (char 949)"
+    },
+    {
+      "sample_id": "item_66",
+      "family": "F1",
+      "split": "holdout_relation",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "FICTIONAL_WORLD",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.55,
+      "latency_ms": 2055.46,
+      "error": ""
+    },
+    {
+      "sample_id": "item_67",
+      "family": "F1",
+      "split": "holdout_relation",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "FICTIONAL_WORLD",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.45,
+      "latency_ms": 2316.29,
+      "error": ""
+    },
+    {
+      "sample_id": "item_68",
+      "family": "F1",
+      "split": "holdout_relation",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "RECORDING_ARCHIVE",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.3,
+      "latency_ms": 2052.46,
+      "error": ""
+    },
+    {
+      "sample_id": "item_288",
+      "family": "F3",
+      "split": "holdout_scope",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.3,
+      "latency_ms": 2161.41,
+      "error": ""
+    },
+    {
+      "sample_id": "item_289",
+      "family": "F3",
+      "split": "holdout_scope",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "DEPICTED_MEDIA",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.35,
+      "latency_ms": 2171.42,
+      "error": ""
+    },
+    {
+      "sample_id": "item_290",
+      "family": "F3",
+      "split": "holdout_scope",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "RECORDING_ARCHIVE",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.6,
+      "latency_ms": 2414.86,
+      "error": ""
+    },
+    {
+      "sample_id": "item_291",
+      "family": "F3",
+      "split": "holdout_scope",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "FICTIONAL_WORLD",
+      "n_rel_hints": 3,
+      "referent_uncertainty": 0.7,
+      "latency_ms": 1291.34,
+      "error": ""
+    },
+    {
+      "sample_id": "item_292",
+      "family": "F3",
+      "split": "holdout_scope",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "REPORTED_CLAIM",
+      "n_rel_hints": 5,
+      "referent_uncertainty": 0.7,
+      "latency_ms": 1762.33,
+      "error": ""
+    },
+    {
+      "sample_id": "item_392",
+      "family": "F4",
+      "split": "holdout_time",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 3,
+      "referent_uncertainty": 0.75,
+      "latency_ms": 1269.44,
+      "error": ""
+    },
+    {
+      "sample_id": "item_393",
+      "family": "F4",
+      "split": "holdout_time",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 4,
+      "referent_uncertainty": 0.7,
+      "latency_ms": 1468.02,
+      "error": ""
+    },
+    {
+      "sample_id": "item_394",
+      "family": "F4",
+      "split": "holdout_time",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "UNKNOWN",
+      "n_rel_hints": 4,
+      "referent_uncertainty": 0.7,
+      "latency_ms": 1441.87,
+      "error": ""
+    },
+    {
+      "sample_id": "item_395",
+      "family": "F4",
+      "split": "holdout_time",
+      "minimal_scope": "UNKNOWN",
+      "contextual_scope": "FICTIONAL_WORLD",
+      "n_rel_hints": 6,
+      "referent_uncertainty": 0.6,
+      "latency_ms": 2132.76,
+      "error": ""
+    }
+  ],
+  "appraisal_rows": [
+    {
+      "sample_id": "pfx_pair_f1_01",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.1,
+      "obs_novelty": 0.0,
+      "obs_uncertainty": 0.95,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f1_02",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.15,
+      "obs_novelty": 0.05,
+      "obs_uncertainty": 0.95,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f2_01",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.35,
+      "obs_novelty": 0.1,
+      "obs_uncertainty": 0.85,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f2_02",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.35,
+      "obs_novelty": 0.7,
+      "obs_uncertainty": 0.85,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f3_01",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.1,
+      "obs_novelty": 0.0,
+      "obs_uncertainty": 0.95,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f3_02",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.15,
+      "obs_novelty": 0.0,
+      "obs_uncertainty": 0.95,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f4_01",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.3,
+      "obs_novelty": 0.1,
+      "obs_uncertainty": 0.85,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f4_02",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.3,
+      "obs_novelty": 0.1,
+      "obs_uncertainty": 0.85,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f5_01",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.72,
+      "obs_novelty": 0.15,
+      "obs_uncertainty": 0.65,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "pfx_pair_f5_02",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.75,
+      "obs_novelty": 0.2,
+      "obs_uncertainty": 0.55,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "item_64",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.3,
+      "obs_novelty": 0.1,
+      "obs_uncertainty": 0.85,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "item_65",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.35,
+      "obs_novelty": 0.1,
+      "obs_uncertainty": 0.85,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "item_66",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.35,
+      "obs_novelty": 0.1,
+      "obs_uncertainty": 0.85,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "item_288",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.3,
+      "obs_novelty": 0.1,
+      "obs_uncertainty": 0.85,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "item_289",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.3,
+      "obs_novelty": 0.1,
+      "obs_uncertainty": 0.85,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    },
+    {
+      "sample_id": "item_290",
+      "source": "synthetic_fallback_for_dry_run",
+      "obs_plausibility": 0.15,
+      "obs_novelty": 0.0,
+      "obs_uncertainty": 0.95,
+      "sham_plausibility": 0.5,
+      "sham_uncertainty": 1.0,
+      "error": ""
+    }
+  ]
+}
