@@ -8,6 +8,12 @@ Read [RESEARCH_METHOD.md](RESEARCH_METHOD.md) and [VIVARIUM.md](VIVARIUM.md) alo
 
 ---
 
+## Research-fleet breadth first (2026-12-23)
+
+Per enduring owner directive ([issue #101 comment 8011177098](https://github.com/olostan/SynapticContinuum/issues/101#issuecomment-8011177098)): follow **discovery → engineering → meaningful results → targeted confirmation/qualification**. Use multiple hosts and independent GPUs primarily to investigate *distinct* hypotheses, laws, architectures, and conditions in parallel—not to mirror identical parity/regression runs across CPU, CUDA, and Metal during exploration. Distinguish scientific replication/matched controls from redundant hardware parity; preserve exact provenance, integrity/no-leak checks, and negative results from the first run; defer cross-platform parity until a mechanism earns qualification. See [RESEARCH_METHOD.md](RESEARCH_METHOD.md) and [RESEARCH_FLEET.md](RESEARCH_FLEET.md).
+
+---
+
 ## Current developmental preference (2026-12-22)
 
 For future charters, prioritize independently unfolding experiences (e.g. a continuous story, real observations, independent causal worlds) rather than bulk LLM knowledge import. Native Continuum generates predictions; actual outcomes supply prospective evidence; optional pretrained models appraise already committed native predictions as fallible, separately attributed, asynchronous feedback. A plausible alternative need not match the actual continuation. A judge must not author native forecasts, invent ground truth, become a hidden scheduler or force conventional thought. Keep sensory model priors and explicitly solicited organ hypotheses distinct from native predictions; compare evaluator-free and sham/outcome-only conditions and guard against memorized story suffixes. Read [I50](ideas/experience-first-predictive-validation.md). Preserve accepted charters and frozen evidence; no new execution or retasking implied.
