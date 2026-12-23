@@ -248,14 +248,16 @@ void ContinuumEngine::eval_frontier_native_shadow(const FrontierDesc& fd,
     }
     if (!have_head) return;
 
-    auto model_pkg = model_bank_->route_for_regime(native_regime_key_);
+    const uint64_t item_rk = lookup_regime_key(fd.track_hint, fd.traj_id);
+    std::shared_ptr<const ModelPackage> model_pkg =
+        snapshot_published_models().route_for_regime(item_rk);
     MultiRouteInput mri;
     mri.frontier = fd;
     std::memcpy(mri.z_head, z_head, sizeof(z_head));
     mri.head_time_ms = fd.head_source_time_ms;
     mri.head_release_seq = fd.head_release_seq;
     mri.now_ms = lifetime_ms;
-    mri.regime_key = native_regime_key_;
+    mri.regime_key = item_rk;
     mri.summary_staging_slot = V4_NO_SLOT;  // Pure host evaluation without mutating batch staging
     mri.mod = mod_ctrl_->snapshot();
     mri.geom = geom_;
@@ -1924,7 +1926,8 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                         pae.propensity = (chosen_act != 0u)
                             ? v4_clamp(p_act, 0.05f, 0.95f)
                             : v4_clamp(1.0f - p_act, 0.05f, 1.0f);
-                        pae.err_before = (last_matched_err_ >= 0.0f) ? last_matched_err_ : pred_err_ema_;
+                        const float lme = last_matched_err_.load(std::memory_order_relaxed);
+                        pae.err_before = (lme >= 0.0f) ? lme : pred_err_ema_.load(std::memory_order_relaxed);
                         std::memcpy(pae.m_before, mod.m, sizeof(pae.m_before));
                         std::memcpy(pae.desire_dir, desire_dir, sizeof(pae.desire_dir));
                         std::memcpy(pae.z_shadow_pred, z_shadow_pred, sizeof(pae.z_shadow_pred));
@@ -2068,6 +2071,12 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
                 }
                 ack.status = ControlCmdStatus::EFFECTIVE;
                 ack.detail = "ramp_scheduled";
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.law_profile_rev += 1ULL;
+                metrics_.law_ramp_state = "ramping";
+                metrics_.law_ramp_start_ms = lifetime_ms;
+                metrics_.law_ramp_end_ms = lifetime_ms + cmd.duration_ms;
+                metrics_.law_ramp_progress = (cmd.duration_ms == 0u) ? 1.0f : 0.0f;
             } else {
                 ack.status = ControlCmdStatus::REJECTED;
                 ack.detail = err.empty() ? "invalid_ramp_args" : err;
@@ -2091,11 +2100,26 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
             break;
         case ControlCmdKind::ROLLBACK_LAW: {
             LawFamily lf;
-            if (parse_law_family_name(cmd.family_name, lf)) {
+            bool have_fam = parse_law_family_name(cmd.family_name, lf);
+            if (!have_fam && cmd.has_profile_seq) {
+                for (const auto& s : law_reg_->snapshot_all()) {
+                    if (s.desc.profile_id == pid) {
+                        lf = s.desc.family;
+                        have_fam = true;
+                        break;
+                    }
+                }
+            }
+            if (have_fam) {
                 law_reg_->cancel_ramp(pid, lifetime_ms);
                 law_reg_->begin_drain(pid);
                 ack.status = ControlCmdStatus::EFFECTIVE;
                 ack.detail = "rolled_back_to_fallback";
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.law_profile_rev += 1ULL;
+                metrics_.law_ramp_rollback_count += 1ULL;
+                metrics_.law_ramp_state = "rolled_back";
+                metrics_.law_ramp_progress = 0.0f;
             } else {
                 ack.status = ControlCmdStatus::REJECTED;
                 ack.detail = "unknown_family";
@@ -2173,6 +2197,16 @@ ControlAck ContinuumEngine::apply_control_json(const std::string& json,
 
     std::lock_guard<std::mutex> slk(stats_mu_);
     metrics_.control_audit_seq = ack.audit_seq;
+    if (ack.status == ControlCmdStatus::EFFECTIVE &&
+        (cmd.kind == ControlCmdKind::INSTALL_LAW ||
+         cmd.kind == ControlCmdKind::PAUSE_LAW ||
+         cmd.kind == ControlCmdKind::RESUME_LAW ||
+         cmd.kind == ControlCmdKind::DRAIN_LAW ||
+         cmd.kind == ControlCmdKind::RETIRE_LAW ||
+         cmd.kind == ControlCmdKind::SET_PARAM ||
+         cmd.kind == ControlCmdKind::SET_LAW_LEGACY)) {
+        metrics_.law_profile_rev += 1ULL;
+    }
     return ack;
 }
 

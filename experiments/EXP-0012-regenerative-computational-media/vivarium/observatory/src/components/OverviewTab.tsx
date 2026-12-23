@@ -154,6 +154,11 @@ export function OverviewTab({
   const usefulCand = numField('useful_candidates');
   const itemsPerSec = numField('items_per_sec');
   const lastBatchMs = numField('last_batch_ms') ?? numField('batch_ms');
+  const batchHistEdges = ['1', '2–4', '5–8', '9–16', '17–32', '33–64', '65–128', '129–256', '257–512', '513–1024', '1025–4096', '>4096'];
+  const batchHistRaw = Array.isArray(native.batch_size_hist) && native.batch_size_hist.length === 12
+    ? (native.batch_size_hist as number[])
+    : null;
+  const batchHistMax = batchHistRaw ? Math.max(1, ...batchHistRaw.map((v) => Number(v) || 0)) : 1;
 
   return (
     <div className="space-y-4">
@@ -344,6 +349,72 @@ export function OverviewTab({
           </div>
         )}
       </Card>
+
+      {/* Campaign 01 pipeline funnel, batch histogram & stage breakdown */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Card
+          title="Pipeline funnel & batch-size histogram"
+          subtitle="True submitted / evaluated / emitted / committed counts (null = unavailable)"
+        >
+          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <MetricTile label="Submitted" value={fmtInt(numField('submitted_items'))} />
+            <MetricTile label="Evaluated" value={fmtInt(numField('evaluated_candidates'))} />
+            <MetricTile label="Emitted" value={fmtInt(numField('backend_emitted_candidates'))} />
+            <MetricTile label="Committed" value={fmtInt(committed)} sub={`${fmtInt(numField('committed_primary'))} pri / ${fmtInt(numField('committed_alt'))} alt`} />
+            <MetricTile label="Discarded" value={fmtInt(numField('discarded_total'))} tone={(numField('discarded_total') ?? 0) > 0 ? 'recalled' : undefined} />
+            <MetricTile label="Parked / Queue" value={`${fmtInt(numField('parked_count'))} / ${fmtInt(numField('ready_queue_depth'))}`} />
+          </div>
+          <div className="mb-2 flex flex-wrap items-center gap-3 font-mono text-[10px] text-[var(--text-secondary)]">
+            <span>batch (rolling {fmtInt(numField('rolling_window_batches') ?? 1024)}) p50: {fmtInt(numField('batch_size_p50'))}</span>
+            <span>p95: {fmtInt(numField('batch_size_p95'))}</span>
+            <span>max: {fmtInt(numField('batch_size_max'))}</span>
+            <span>whole-run max: {fmtInt(numField('batch_size_whole_run_max'))}</span>
+            <span>inflight max: {fmtInt(numField('batches_inflight_max'))}</span>
+            <span>overlap: {fmtInt(numField('overlap_batches'))}</span>
+          </div>
+          {batchHistRaw ? (
+            <div className="grid grid-cols-12 gap-1 items-end h-[72px] pt-2 border-t border-[var(--border)]">
+              {batchHistRaw.map((cnt, i) => {
+                const hPct = Math.max(2, Math.round(((Number(cnt) || 0) / batchHistMax) * 100));
+                return (
+                  <div key={batchHistEdges[i]} className="flex flex-col items-center gap-0.5" title={`batch ${batchHistEdges[i]}: ${cnt}`}>
+                    <div className="w-full rounded-t bg-[var(--accent)]/80" style={{ height: `${hPct}%` }} />
+                    <span className="text-[8px] font-mono text-[var(--text-muted)] truncate w-full text-center">
+                      {batchHistEdges[i].split('–')[0]}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="text-[10px] text-[var(--text-muted)] border-t border-[var(--border)] pt-2">
+              12-bucket batch_size_hist not yet exported in latest snapshot.
+            </div>
+          )}
+        </Card>
+
+        <Card
+          title="Stage breakdown timings & bytes"
+          subtitle="Cumulative ms & transfer bytes (observer-neutral; no extra sync barriers)"
+        >
+          <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+            <div className="space-y-0.5">
+              <KVRow k="Host prep" v={numField('host_prep_ms') !== null ? `${fmtNumber(numField('host_prep_ms'), 1)} ms` : '—'} mono />
+              <KVRow k="H2D time / bytes" v={`${fmtNumber(numField('h2d_ms'), 1)} ms / ${fmtBytes(numField('h2d_bytes'))}`} mono />
+              <KVRow k="Kernel time" v={numField('kernel_ms') !== null ? `${fmtNumber(numField('kernel_ms'), 1)} ms` : numField('device_ms') !== null ? `${fmtNumber(numField('device_ms'), 1)} ms` : '—'} mono />
+              <KVRow k="D2H time / bytes" v={`${fmtNumber(numField('d2h_ms'), 1)} ms / ${fmtBytes(numField('d2h_bytes'))}`} mono />
+              <KVRow k="Poll / wait" v={numField('poll_wait_ms') !== null ? `${fmtNumber(numField('poll_wait_ms'), 1)} ms` : '—'} mono />
+            </div>
+            <div className="space-y-0.5">
+              <KVRow k="Publish / index" v={numField('publish_index_ms') !== null ? `${fmtNumber(numField('publish_index_ms'), 1)} ms` : '—'} mono />
+              <KVRow k="Learn / fit" v={numField('learn_ms') !== null ? `${fmtNumber(numField('learn_ms'), 1)} ms` : '—'} mono />
+              <KVRow k="Organ wait" v={numField('organ_wait_ms') !== null ? `${fmtNumber(numField('organ_wait_ms'), 1)} ms` : '—'} mono />
+              <KVRow k="No ready work" v={numField('no_ready_work_ms') !== null ? `${fmtNumber(numField('no_ready_work_ms'), 1)} ms` : '—'} mono />
+              <KVRow k="Idle / stall" v={`${fmtNumber(numField('idle_ms'), 1)} / ${fmtNumber(numField('stall_ms'), 1)} ms`} mono />
+            </div>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

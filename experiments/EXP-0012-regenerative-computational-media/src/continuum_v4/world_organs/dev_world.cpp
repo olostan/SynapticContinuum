@@ -9,7 +9,8 @@ namespace v4 {
 namespace {
 
 constexpr uint32_t kWorldSerMagic = 0x57344456u;  // "VD4W"
-constexpr uint32_t kWorldSerVer   = 1u;
+constexpr uint32_t kWorldSerVerV1 = 1u;
+constexpr uint32_t kWorldSerVer   = 2u;
 
 template <typename T>
 inline void ser_pod(std::vector<uint8_t>& out, const T& v) {
@@ -68,6 +69,7 @@ bool DevWorld::load_fixture(const std::string& fixture_path,
     }
     profile_ = profile;
     is_world_eg2_128_ = (fixture_.n_items >= 128u);
+    is_c01_384_       = (fixture_.n_items >= 384u);
     loaded_ = true;
     return true;
 }
@@ -87,7 +89,11 @@ void DevWorld::reset(uint64_t seed,
     silence_end_ms_        = silence_end_ms;
     silence_emitted_       = 0;
     regime_                = WorldRegime::NORMAL_GRAVITY;
+    split_                 = WorldSplit::ALL;
     holdout_split_         = false;
+    multi_track_enabled_   = false;
+    track_cfg_             = TrackConfig{};
+    tracks_.clear();
     entity_                = WorldEntityState{};
     pending_actions_.clear();
     scheduled_packets_.clear();
@@ -99,33 +105,213 @@ void DevWorld::set_regime(WorldRegime regime) {
     entity_.low_gravity_regime = (regime == WorldRegime::LOW_GRAVITY) ? 1u : 0u;
 }
 
-uint64_t DevWorld::next_rand() { return splitmix64(rng_state_); }
+const char* DevWorld::split_name(WorldSplit s) {
+    switch (s) {
+        case WorldSplit::ALL:             return "all";
+        case WorldSplit::TRAIN_DEV:       return "train_dev";
+        case WorldSplit::HOLDOUT_EPISODE: return "holdout_episode";
+        case WorldSplit::HOLDOUT_COMBO:   return "holdout_combo";
+        case WorldSplit::HOLDOUT_REGIME:  return "holdout_regime";
+        case WorldSplit::HOLDOUT_XLING:   return "holdout_xling";
+    }
+    return "unknown";
+}
 
-uint32_t DevWorld::pick_in_range(uint32_t lo, uint32_t hi_inclusive) {
+DevWorld::WorldTransitionResult DevWorld::apply_prospective_transition(WorldSplit new_split,
+                                                                       uint32_t new_n_tracks,
+                                                                       bool diverse_regimes) {
+    WorldTransitionResult res;
+    res.prev_split = split_;
+    res.prev_tracks = effective_num_tracks();
+    res.drained_pending_packets = static_cast<uint32_t>(scheduled_packets_.size());
+    res.drained_pending_actions = static_cast<uint32_t>(pending_actions_.size());
+
+    scheduled_packets_.clear();
+    pending_actions_.clear();
+    entity_.pending_action = 0u;
+    entity_.action_due_sim_ms = 0ULL;
+
+    split_ = new_split;
+    holdout_split_ = (new_split != WorldSplit::TRAIN_DEV && new_split != WorldSplit::ALL);
+
+    // Derive distinct post-transition RNG state from current rng_state_ and sim_ms_,
+    // while keeping release_seq_, sim_ms_, packet_seq_, and episode_seq_ strictly monotone.
+    uint64_t trans_seed = rng_state_ ^ (sim_ms_ * 0x9E3779B97F4A7C15ULL) ^
+                          (static_cast<uint64_t>(new_split) * 0xBF58476D1CE4E5B9ULL) ^
+                          (static_cast<uint64_t>(new_n_tracks) * 0x94D049BB133111EBULL);
+    splitmix64(trans_seed);
+    rng_state_ = trans_seed;
+
+    if (new_n_tracks > 1u) {
+        TrackConfig cfg = track_cfg_;
+        cfg.num_tracks = new_n_tracks;
+        cfg.diverse_regimes = diverse_regimes;
+        configure_multi_track(cfg);
+    } else if (multi_track_enabled_) {
+        disable_multi_track();
+    }
+
+    res.effective_split = split_;
+    res.effective_tracks = effective_num_tracks();
+    // release_seq_ is the last emitted public_release_seq (0 if none emitted yet).
+    res.release_watermark = release_seq_;
+    res.applied = true;
+    return res;
+}
+
+uint64_t DevWorld::next_rand() { return splitmix64(rng_state_); }
+uint64_t DevWorld::next_rand_state(uint64_t& state) { return splitmix64(state); }
+
+uint32_t DevWorld::pick_in_range_with(uint64_t& state, uint32_t lo, uint32_t hi_inclusive) const {
     if (!loaded_ || fixture_.n_items == 0) return 0u;
     if (!is_world_eg2_128_) {
         const uint32_t span = (hi_inclusive >= lo) ? (hi_inclusive - lo + 1u) : 1u;
-        return (lo + static_cast<uint32_t>(next_rand() % span)) % fixture_.n_items;
+        return (lo + static_cast<uint32_t>(splitmix64(state) % span)) % fixture_.n_items;
     }
     if (hi_inclusive >= fixture_.n_items) hi_inclusive = fixture_.n_items - 1u;
     if (lo > hi_inclusive) lo = 0u;
     const uint32_t span = hi_inclusive - lo + 1u;
-    if (span >= 2u) {
-        // Disjoint parity split when holdout_split_ is enabled for transfer tests.
+    if (span >= 2u && !is_c01_384_) {
+        // Legacy 128-item parity split when holdout_split_ is enabled.
         const uint32_t half = span / 2u;
-        const uint32_t sub_off = static_cast<uint32_t>(next_rand() % half);
+        const uint32_t sub_off = static_cast<uint32_t>(splitmix64(state) % half);
         return holdout_split_ ? (lo + half + sub_off) : (lo + sub_off);
     }
-    return lo;
+    return lo + static_cast<uint32_t>(splitmix64(state) % span);
 }
 
-uint32_t DevWorld::pick_distractor(uint32_t exclude_a, uint32_t exclude_b) {
+uint32_t DevWorld::pick_in_range(uint32_t lo, uint32_t hi_inclusive) {
+    return pick_in_range_with(rng_state_, lo, hi_inclusive);
+}
+
+uint32_t DevWorld::pick_distractor_with(uint64_t& state, uint32_t exclude_a, uint32_t exclude_b) const {
     if (!loaded_ || fixture_.n_items <= 2u) return 0u;
     for (int tries = 0; tries < 16; ++tries) {
-        uint32_t cand = static_cast<uint32_t>(next_rand() % fixture_.n_items);
+        uint32_t cand = static_cast<uint32_t>(splitmix64(state) % fixture_.n_items);
         if (cand != exclude_a && cand != exclude_b) return cand;
     }
     return (exclude_a + 17u) % fixture_.n_items;
+}
+
+uint32_t DevWorld::pick_distractor(uint32_t exclude_a, uint32_t exclude_b) {
+    return pick_distractor_with(rng_state_, exclude_a, exclude_b);
+}
+
+// Disjoint Campaign 01 (384-item) range picker keyed by (split_, role_tag, regime).
+uint32_t DevWorld::pick_c01_item(uint64_t& state, const char* role_tag, WorldRegime reg, uint8_t variant) const {
+    if (!is_c01_384_) return pick_in_range_with(state, 0u, 7u);
+    const bool is_ho_ep  = (split_ == WorldSplit::HOLDOUT_EPISODE);
+    const bool is_ho_cb  = (split_ == WorldSplit::HOLDOUT_COMBO);
+    const bool is_ho_reg = (split_ == WorldSplit::HOLDOUT_REGIME);
+    const bool is_ho_xl  = (split_ == WorldSplit::HOLDOUT_XLING);
+    const bool is_train  = (split_ == WorldSplit::TRAIN_DEV);
+
+    auto r = [&](uint32_t lo, uint32_t hi) { return pick_in_range_with(state, lo, hi); };
+
+    if (std::strcmp(role_tag, "entity") == 0) {
+        if (is_ho_cb)  return (variant & 1u) ? r(376u, 383u) : r(140u, 151u);
+        if (is_ho_reg) return (reg == WorldRegime::LOW_GRAVITY) ? r(288u, 295u)
+                            : (reg == WorldRegime::HIGH_FRICTION) ? r(310u, 311u)
+                            : (reg == WorldRegime::REVERSE_GRAVITY) ? r(318u, 319u)
+                            : r(140u, 151u);
+        if (is_ho_xl)  return (reg == WorldRegime::HIGH_FRICTION) ? r(372u, 375u) : r(368u, 371u);
+        if (is_ho_ep)  return r(188u, 199u);
+        if (is_train)  return r(128u, 139u);
+        return (variant & 1u) ? r(128u, 139u) : r(0u, 7u);
+    }
+    if (std::strcmp(role_tag, "support") == 0) {
+        if (is_ho_cb || is_ho_reg || is_ho_xl) return r(212u, 223u);
+        if (is_train) return r(200u, 211u);
+        return r(200u, 211u);
+    }
+    if (std::strcmp(role_tag, "relation") == 0) {
+        if (is_ho_cb || is_ho_reg || is_ho_xl) return r(164u, 175u);
+        return r(152u, 163u);
+    }
+    if (std::strcmp(role_tag, "motion") == 0) {
+        if (reg == WorldRegime::LOW_GRAVITY) {
+            if (is_ho_xl) return r(368u, 371u);
+            return (is_ho_reg || is_ho_cb) ? r(282u, 287u) : r(274u, 277u);
+        }
+        if (reg == WorldRegime::HIGH_FRICTION) {
+            if (is_ho_xl) return r(372u, 375u);
+            return (is_ho_reg || is_ho_cb) ? r(306u, 309u) : r(297u, 298u);
+        }
+        if (reg == WorldRegime::REVERSE_GRAVITY) {
+            return (is_ho_reg || is_ho_cb) ? r(314u, 317u) : r(301u, 302u);
+        }
+        return is_ho_ep ? r(188u, 199u) : r(176u, 187u);
+    }
+    if (std::strcmp(role_tag, "context") == 0) {
+        if (reg == WorldRegime::LOW_GRAVITY)     return (is_ho_reg || is_ho_xl) ? r(280u, 281u) : r(272u, 273u);
+        if (reg == WorldRegime::HIGH_FRICTION)   return (is_ho_reg || is_ho_xl) ? r(304u, 305u) : r(296u, 296u);
+        if (reg == WorldRegime::REVERSE_GRAVITY) return (is_ho_reg || is_ho_xl) ? r(312u, 313u) : r(300u, 300u);
+        return r(112u, 114u);
+    }
+    if (std::strcmp(role_tag, "occluded") == 0) {
+        return is_ho_ep ? r(236u, 247u) : r(224u, 235u);
+    }
+    if (std::strcmp(role_tag, "confirm") == 0) {
+        return is_ho_ep ? r(260u, 265u) : r(248u, 253u);
+    }
+    if (std::strcmp(role_tag, "contradict") == 0) {
+        return is_ho_ep ? r(266u, 271u) : r(254u, 259u);
+    }
+    if (std::strcmp(role_tag, "depicted") == 0) {
+        return (is_ho_cb || is_ho_ep) ? r(332u, 337u) : r(320u, 325u);
+    }
+    if (std::strcmp(role_tag, "physical") == 0) {
+        return (is_ho_cb || is_ho_ep) ? r(338u, 343u) : r(326u, 331u);
+    }
+    if (std::strcmp(role_tag, "action_effect") == 0) {
+        return (is_ho_cb || is_ho_reg || is_ho_xl) ? r(356u, 367u) : r(344u, 355u);
+    }
+    return r(128u, 139u);
+}
+
+void DevWorld::configure_multi_track(const TrackConfig& cfg) {
+    track_cfg_ = cfg;
+    if (track_cfg_.num_tracks == 0u) track_cfg_.num_tracks = 1u;
+    if (track_cfg_.step_interval_ms == 0u) track_cfg_.step_interval_ms = 1000u;
+    if (track_cfg_.horizon_ms == 0u) track_cfg_.horizon_ms = 500u;
+    if (track_cfg_.max_delay_ms < track_cfg_.min_delay_ms) {
+        track_cfg_.max_delay_ms = track_cfg_.min_delay_ms;
+    }
+
+    multi_track_enabled_ = true;
+    tracks_.assign(track_cfg_.num_tracks, TrackRuntimeState{});
+    const uint64_t root = rng_state_ ? rng_state_ : 0x517CC1B727220A95ULL;
+    for (uint32_t ti = 0; ti < track_cfg_.num_tracks; ++ti) {
+        auto& tr = tracks_[ti];
+        tr.rng_state = root ^ (static_cast<uint64_t>(ti + 1u) * 0x9E3779B97F4A7C15ULL);
+        splitmix64(tr.rng_state);
+        tr.episode_seq = 0u;
+        tr.active = 1u;
+        if (track_cfg_.stagger_start && track_cfg_.num_tracks > 1u) {
+            const uint64_t offset = (static_cast<uint64_t>(ti) * track_cfg_.step_interval_ms) / track_cfg_.num_tracks;
+            tr.next_due_sim_ms = sim_ms_ + offset;
+        } else {
+            tr.next_due_sim_ms = sim_ms_;
+        }
+        if (track_cfg_.diverse_regimes) {
+            tr.regime = static_cast<uint8_t>(ti % 4u);
+        } else {
+            tr.regime = static_cast<uint8_t>(regime_);
+        }
+        tr.entity.low_gravity_regime = (tr.regime == static_cast<uint8_t>(WorldRegime::LOW_GRAVITY)) ? 1u : 0u;
+    }
+}
+
+void DevWorld::disable_multi_track() {
+    multi_track_enabled_ = false;
+    tracks_.clear();
+}
+
+void DevWorld::set_track_regime(uint32_t track_idx, WorldRegime regime) {
+    if (track_idx < tracks_.size()) {
+        tracks_[track_idx].regime = static_cast<uint8_t>(regime);
+        tracks_[track_idx].entity.low_gravity_regime = (regime == WorldRegime::LOW_GRAVITY) ? 1u : 0u;
+    }
 }
 
 const float* DevWorld::item_vector(uint32_t idx) const {
@@ -491,9 +677,154 @@ GroupId DevWorld::apply_action(WorldAction action,
     return gid;
 }
 
+void DevWorld::emit_track_episode(uint32_t track_idx,
+                                  uint64_t sim_ms,
+                                  uint64_t lifetime_ms,
+                                  std::vector<ObservationPacket>& out_packets) {
+    TrackRuntimeState& tr = tracks_[track_idx];
+    const uint64_t local_ep = ++tr.episode_seq;
+    ++episode_seq_;
+
+    // Strictly unique GroupIds and track_hint across all independent tracks.
+    const uint64_t g_base = (static_cast<uint64_t>(track_idx + 1u) << 32) | (local_ep * 4ULL);
+    const GroupId gid_t0{world_epoch_, g_base + 1ULL};
+    const GroupId gid_t1{world_epoch_, g_base + 2ULL};
+    const GroupId gid_t2{world_epoch_, g_base + 3ULL};
+    const uint64_t track_hint = (static_cast<uint64_t>(track_idx + 1u) << 20) | (local_ep & 0xFFFFFULL);
+    const WorldRegime reg = static_cast<WorldRegime>(tr.regime);
+
+    auto rand_f = [&]() -> float {
+        return static_cast<float>(splitmix64(tr.rng_state) >> 40) * (1.0f / 16777216.0f);
+    };
+    const uint32_t delay_span = track_cfg_.max_delay_ms - track_cfg_.min_delay_ms;
+    const uint32_t jitter = track_cfg_.min_delay_ms +
+        (delay_span > 0u ? static_cast<uint32_t>(splitmix64(tr.rng_state) % (delay_span + 1u)) : 0u);
+    const uint64_t t1_ms = sim_ms + track_cfg_.horizon_ms + jitter;
+    const uint64_t t2_ms = t1_ms + track_cfg_.horizon_ms;
+
+    const bool occluded = (rand_f() < track_cfg_.occlusion_prob);
+    const bool multi_inst = (rand_f() < track_cfg_.multi_instance_prob);
+    const bool depicted_ep = (splitmix64(tr.rng_state) % 10ULL == 0ULL);
+    const uint8_t depicted = depicted_ep ? 2u : 1u;
+    // Passive multi-track episodes MUST NOT stamp random non-zero action_code (1..6)
+    // or ACTION_EFFECT outcomes; apply_action() is the sole source of agent-selected actions.
+    constexpr uint32_t action = 0u;
+
+    const uint32_t ent_idx  = depicted_ep ? pick_c01_item(tr.rng_state, "depicted", reg, 0)
+                                          : pick_c01_item(tr.rng_state, "entity", reg, 0);
+    const uint32_t ent2_idx = depicted_ep ? pick_c01_item(tr.rng_state, "physical", reg, 1)
+                                          : pick_c01_item(tr.rng_state, "entity", reg, 1);
+    const uint32_t sup_idx  = pick_c01_item(tr.rng_state, "support", reg, 0);
+    const uint32_t rel_idx  = pick_c01_item(tr.rng_state, "relation", reg, 0);
+    const uint32_t ctx_idx  = pick_c01_item(tr.rng_state, "context", reg, 0);
+    const uint32_t t1_idx   = occluded ? pick_c01_item(tr.rng_state, "occluded", reg, 0)
+                                       : pick_c01_item(tr.rng_state, "motion", reg, 0);
+    const uint32_t t2_idx   = pick_c01_item(tr.rng_state, "confirm", reg, 0);
+
+    tr.entity.occluded = occluded ? 1u : 0u;
+    tr.entity.depicted_mode = depicted;
+    tr.entity.last_action_code = action;
+    tr.entity.episode_step = 0u;
+
+    auto p0 = make_packet(ent_idx, sim_ms, lifetime_ms, gid_t0, track_hint, action, depicted, 0, 0.95f,
+                          static_cast<uint8_t>(MemberRole::ENTITY));
+    out_packets.push_back(p0);
+    if (multi_inst) {
+        out_packets.push_back(make_packet(ent2_idx, sim_ms, lifetime_ms, gid_t0, track_hint, action,
+                                          depicted_ep ? 1u : depicted, 0, 0.91f,
+                                          static_cast<uint8_t>(MemberRole::ENTITY)));
+        out_packets.push_back(make_packet(rel_idx, sim_ms, lifetime_ms, gid_t0, track_hint, action,
+                                          depicted, 0, 0.89f,
+                                          static_cast<uint8_t>(MemberRole::RELATION)));
+    }
+    out_packets.push_back(make_packet(sup_idx, sim_ms, lifetime_ms, gid_t0, track_hint, action, depicted, 0, 0.90f,
+                                      static_cast<uint8_t>(MemberRole::SUPPORT)));
+    out_packets.push_back(make_packet(ctx_idx, sim_ms, lifetime_ms, gid_t0, track_hint, action, depicted, 0, 0.90f,
+                                      static_cast<uint8_t>(MemberRole::CONTEXT)));
+
+    int32_t tr1_idx = -1;
+    int32_t tr2_idx = -1;
+    if (track_cfg_.record_truths) {
+        const uint32_t hidden_entity = (track_idx << 16) ^ static_cast<uint32_t>(local_ep & 0xFFFFu);
+        const uint32_t switch_state = static_cast<uint32_t>(reg);
+        const uint32_t indep_grp = static_cast<uint32_t>((track_idx + 1u) * 100003u + local_ep);
+        tr1_idx = static_cast<int32_t>(truths_.size());
+        record_truth(p0.public_release_seq, 0ULL, sim_ms, t1_ms,
+                     t1_ms - sim_ms, EpisodeKind::MOTION_ROLL_DROP,
+                     hidden_entity, switch_state, indep_grp, t1_idx, occluded);
+        tr2_idx = static_cast<int32_t>(truths_.size());
+        record_truth(0ULL, 0ULL, t1_ms, t2_ms,
+                     t2_ms - t1_ms, EpisodeKind::MOTION_ROLL_DROP,
+                     hidden_entity, switch_state, indep_grp, t2_idx, false);
+    }
+
+    scheduled_packets_.push_back(ScheduledPacket{
+        t1_ms, t1_idx, action, gid_t1, track_hint, 0ULL,
+        static_cast<uint8_t>(MemberRole::ENTITY), depicted, static_cast<uint8_t>(occluded ? 1u : 0u), 0u,
+        occluded ? 0.42f : 0.92f, tr1_idx});
+    scheduled_packets_.push_back(ScheduledPacket{
+        t1_ms, t1_idx, action, gid_t1, track_hint, 0ULL,
+        static_cast<uint8_t>(MemberRole::MOTION), depicted, static_cast<uint8_t>(occluded ? 1u : 0u), 0u,
+        0.88f, -1});
+
+    const float alt_r = rand_f();
+    if (alt_r < track_cfg_.alt_source_prob) {
+        const bool is_contra = (rand_f() < track_cfg_.contradiction_prob);
+        const uint32_t alt_item = is_contra ? pick_c01_item(tr.rng_state, "contradict", reg, 0)
+                                            : pick_c01_item(tr.rng_state, "confirm", reg, 0);
+        scheduled_packets_.push_back(ScheduledPacket{
+            t1_ms + (is_contra ? (track_cfg_.horizon_ms / 4u) : 0u),
+            alt_item, action, gid_t1, track_hint, alt_source_hash_,
+            static_cast<uint8_t>(MemberRole::ENTITY), depicted, 0u, static_cast<uint8_t>(is_contra ? 1u : 0u),
+            is_contra ? 0.74f : 0.86f, -1});
+    }
+
+    scheduled_packets_.push_back(ScheduledPacket{
+        t2_ms, t2_idx, action, gid_t2, track_hint, 0ULL,
+        static_cast<uint8_t>(MemberRole::ENTITY), depicted, 0u, 0u,
+        0.91f, tr2_idx});
+}
+
+void DevWorld::advance_multi_track(uint64_t sim_ms,
+                                   uint64_t lifetime_ms,
+                                   std::vector<ObservationPacket>& out_packets) {
+    if (sim_ms > sim_ms_) sim_ms_ = sim_ms;
+    emit_due_actions(sim_ms, lifetime_ms, out_packets);
+    emit_due_scheduled(sim_ms, lifetime_ms, out_packets);
+
+    if (in_silence_window(sim_ms)) return;
+
+    // Collect all due track ticks ordered strictly by (due_sim_ms, track_idx).
+    struct DueTick { uint64_t due_ms; uint32_t track_idx; };
+    std::vector<DueTick> due;
+    due.reserve(tracks_.size());
+    for (uint32_t ti = 0; ti < tracks_.size(); ++ti) {
+        if (!tracks_[ti].active) continue;
+        while (tracks_[ti].next_due_sim_ms <= sim_ms) {
+            const uint64_t t = tracks_[ti].next_due_sim_ms;
+            if (!in_silence_window(t)) {
+                due.push_back(DueTick{t, ti});
+            }
+            tracks_[ti].next_due_sim_ms += track_cfg_.step_interval_ms;
+        }
+    }
+    std::sort(due.begin(), due.end(), [](const DueTick& a, const DueTick& b) {
+        return (a.due_ms != b.due_ms) ? (a.due_ms < b.due_ms) : (a.track_idx < b.track_idx);
+    });
+    for (const auto& d : due) {
+        emit_track_episode(d.track_idx, d.due_ms, lifetime_ms, out_packets);
+    }
+    // Emit any scheduled packets that are already due by sim_ms (e.g. step jumped > horizon).
+    emit_due_scheduled(sim_ms, lifetime_ms, out_packets);
+}
+
 void DevWorld::advance_to(uint64_t sim_ms,
                           uint64_t lifetime_ms,
                           std::vector<ObservationPacket>& out_packets) {
+    if (multi_track_enabled_) {
+        advance_multi_track(sim_ms, lifetime_ms, out_packets);
+        return;
+    }
     if (sim_ms > sim_ms_) sim_ms_ = sim_ms;
     emit_due_actions(sim_ms, lifetime_ms, out_packets);
     emit_due_scheduled(sim_ms, lifetime_ms, out_packets);
@@ -567,13 +898,22 @@ void DevWorld::serialize_state(std::vector<uint8_t>& out) const {
     const uint32_t n_sp = static_cast<uint32_t>(scheduled_packets_.size());
     ser_pod(out, n_sp);
     for (const auto& sp : scheduled_packets_) ser_pod(out, sp);
+    // Version 2 tail: split selector + multi-track config/state.
+    const uint8_t split_b = static_cast<uint8_t>(split_);
+    const uint8_t mt_b    = multi_track_enabled_ ? 1u : 0u;
+    ser_pod(out, split_b);
+    ser_pod(out, mt_b);
+    ser_pod(out, track_cfg_);
+    const uint32_t n_tr = static_cast<uint32_t>(tracks_.size());
+    ser_pod(out, n_tr);
+    for (const auto& tr : tracks_) ser_pod(out, tr);
 }
 
 bool DevWorld::deserialize_state(const uint8_t* data, size_t len) {
     size_t off = 0;
     uint32_t magic = 0, ver = 0;
     if (!des_pod(data, len, off, magic) || !des_pod(data, len, off, ver)) return false;
-    if (magic != kWorldSerMagic || ver != kWorldSerVer) return false;
+    if (magic != kWorldSerMagic || (ver != kWorldSerVerV1 && ver != kWorldSerVer)) return false;
     if (!des_pod(data, len, off, rng_state_) ||
         !des_pod(data, len, off, world_epoch_) ||
         !des_pod(data, len, off, release_seq_) ||
@@ -588,6 +928,7 @@ bool DevWorld::deserialize_state(const uint8_t* data, size_t len) {
     if (!des_pod(data, len, off, reg_b) || !des_pod(data, len, off, ho_b)) return false;
     regime_ = static_cast<WorldRegime>(reg_b);
     holdout_split_ = (ho_b != 0);
+    split_ = holdout_split_ ? WorldSplit::HOLDOUT_EPISODE : WorldSplit::ALL;
     if (!des_pod(data, len, off, entity_)) return false;
     uint32_t n_pa = 0;
     if (!des_pod(data, len, off, n_pa) || n_pa > 1024u) return false;
@@ -601,12 +942,29 @@ bool DevWorld::deserialize_state(const uint8_t* data, size_t len) {
     scheduled_packets_.clear();
     if (off + sizeof(uint32_t) <= len) {
         uint32_t n_sp = 0;
-        if (!des_pod(data, len, off, n_sp) || n_sp > 16384u) return false;
+        if (!des_pod(data, len, off, n_sp) || n_sp > 262144u) return false;
         scheduled_packets_.reserve(n_sp);
         for (uint32_t i = 0; i < n_sp; ++i) {
             ScheduledPacket sp;
             if (!des_pod(data, len, off, sp)) return false;
             scheduled_packets_.push_back(sp);
+        }
+    }
+    multi_track_enabled_ = false;
+    tracks_.clear();
+    if (ver >= kWorldSerVer && off < len) {
+        uint8_t split_b = 0, mt_b = 0;
+        if (!des_pod(data, len, off, split_b) || !des_pod(data, len, off, mt_b)) return false;
+        split_ = static_cast<WorldSplit>(split_b);
+        multi_track_enabled_ = (mt_b != 0);
+        if (!des_pod(data, len, off, track_cfg_)) return false;
+        uint32_t n_tr = 0;
+        if (!des_pod(data, len, off, n_tr) || n_tr > 65536u) return false;
+        tracks_.reserve(n_tr);
+        for (uint32_t i = 0; i < n_tr; ++i) {
+            TrackRuntimeState tr;
+            if (!des_pod(data, len, off, tr)) return false;
+            tracks_.push_back(tr);
         }
     }
     return true;
@@ -615,6 +973,11 @@ bool DevWorld::deserialize_state(const uint8_t* data, size_t len) {
 DevWorld DevWorld::clone_for_swapped_future(uint64_t new_seed) const {
     DevWorld copy = *this;
     copy.rng_state_ = new_seed ? new_seed : (rng_state_ ^ 0xA5A5A5A55A5A5A5AULL);
+    for (size_t ti = 0; ti < copy.tracks_.size(); ++ti) {
+        copy.tracks_[ti].rng_state =
+            copy.rng_state_ ^ (static_cast<uint64_t>(ti + 1u) * 0x9E3779B97F4A7C15ULL);
+        splitmix64(copy.tracks_[ti].rng_state);
+    }
     return copy;
 }
 

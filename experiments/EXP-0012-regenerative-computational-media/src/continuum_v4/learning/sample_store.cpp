@@ -65,6 +65,7 @@ void SampleStore::evict_until_within_budget() {
 }
 
 bool SampleStore::add_sample(const StoredSample& sample) {
+    std::lock_guard<std::mutex> lk(mu_);
     if (!check_finite(sample)) return false;
     const uint64_t h = sample.recipe_hash ? sample.recipe_hash : compute_recipe_hash(sample);
     if (seen_hashes_.count(h) > 0) {
@@ -101,6 +102,7 @@ bool SampleStore::add_sample(const StoredSample& sample) {
     descriptor_bytes_ += sizeof(StoredSample);
     dep_bytes_        += copy.dep_bytes;
     total_bytes_      += copy.entry_bytes;
+    ++accepted_count_;
 
     evict_until_within_budget();
     return true;
@@ -111,11 +113,15 @@ bool SampleStore::rematerialize_as_of(size_t sample_idx,
                                       float out_anchor_z[V4_DIM],
                                       float out_slot_vecs[V4_F1_SLOTS][V4_DIM],
                                       ResolveStatus& out_status) const {
-    if (sample_idx >= samples_.size()) {
-        out_status = ResolveStatus::UNAVAILABLE;
-        return false;
+    StoredSample s;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (sample_idx >= samples_.size()) {
+            out_status = ResolveStatus::UNAVAILABLE;
+            return false;
+        }
+        s = samples_[sample_idx];
     }
-    const StoredSample& s = samples_[sample_idx];
     std::vector<uint32_t> unique_slabs;
     auto push_slab = [&](const PhysHint& h) {
         if (!h.has_hint()) return;
@@ -194,9 +200,26 @@ bool SampleStore::rematerialize_as_of(size_t sample_idx,
     return ok;
 }
 
+std::vector<StoredSample> SampleStore::samples() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return samples_;
+}
+
+size_t SampleStore::size() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return samples_.size();
+}
+
+uint64_t SampleStore::accepted_count() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return accepted_count_;
+}
+
 SampleStoreStats SampleStore::stats() const {
+    std::lock_guard<std::mutex> lk(mu_);
     SampleStoreStats st;
     st.count            = samples_.size();
+    st.accepted_count   = accepted_count_;
     st.total_bytes      = total_bytes_;
     st.descriptor_bytes = descriptor_bytes_;
     st.dependency_bytes = dep_bytes_;
@@ -212,11 +235,13 @@ SampleStoreStats SampleStore::stats() const {
 }
 
 float SampleStore::group_credit_used(uint32_t independent_group_key) const {
+    std::lock_guard<std::mutex> lk(mu_);
     auto it = group_credit_.find(independent_group_key);
     return it == group_credit_.end() ? 0.0f : it->second;
 }
 
 void SampleStore::clear() {
+    std::lock_guard<std::mutex> lk(mu_);
     samples_.clear();
     seen_hashes_.clear();
     group_credit_.clear();
@@ -226,6 +251,7 @@ void SampleStore::clear() {
 }
 
 void SampleStore::serialize_state(std::vector<uint8_t>& out) const {
+    std::lock_guard<std::mutex> lk(mu_);
     auto ser = [&](const auto& v) {
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
         out.insert(out.end(), p, p + sizeof(v));
@@ -243,9 +269,16 @@ void SampleStore::serialize_state(std::vector<uint8_t>& out) const {
     const uint32_t n = static_cast<uint32_t>(samples_.size());
     ser(n);
     for (const auto& s : samples_) ser(s);
+    // Backward-compatible versioned tail carrying monotonic accepted_count_.
+    const uint32_t tail_magic = 0x41433456u;  // "V4AC"
+    const uint32_t tail_ver   = 1u;
+    ser(tail_magic);
+    ser(tail_ver);
+    ser(accepted_count_);
 }
 
 bool SampleStore::deserialize_state(const uint8_t* data, size_t len) {
+    std::lock_guard<std::mutex> lk(mu_);
     size_t off = 0;
     auto des = [&](auto& v) -> bool {
         if (off + sizeof(v) > len) return false;
@@ -267,6 +300,20 @@ bool SampleStore::deserialize_state(const uint8_t* data, size_t len) {
         seen_hashes_.insert(samples_[i].recipe_hash);
         group_credit_[samples_[i].recipe.independent_group_key] +=
             samples_[i].recipe.effective_credit;
+    }
+    accepted_count_ = static_cast<uint64_t>(samples_.size());
+    if (off + sizeof(uint32_t) * 2u + sizeof(uint64_t) <= len) {
+        uint32_t tail_magic = 0, tail_ver = 0;
+        std::memcpy(&tail_magic, data + off, sizeof(uint32_t));
+        if (tail_magic == 0x41433456u) {
+            off += sizeof(uint32_t);
+            std::memcpy(&tail_ver, data + off, sizeof(uint32_t));
+            off += sizeof(uint32_t);
+            if (tail_ver == 1u) {
+                uint64_t ac = 0;
+                if (des(ac)) accepted_count_ = ac;
+            }
+        }
     }
     return true;
 }

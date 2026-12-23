@@ -55,6 +55,11 @@ enum class IndexMode : uint8_t {
     OFF = 2
 };
 
+enum class H1bContrastMode : uint8_t {
+    CONSECUTIVE = 0,
+    REGIME      = 1
+};
+
 struct EngineConfig {
     std::string     backend_name        = "cpu";
     int             device_index        = 0;
@@ -81,6 +86,15 @@ struct EngineConfig {
     ModMode         mod_mode            = ModMode::NORMAL;
     RetentionPolicy retention_policy    = RetentionPolicy::R1_STRATIFIED;
     bool            tangent_control     = false;
+    bool            ablate_history      = false;
+    bool            ablate_context      = false;
+    H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
+    uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
+    bool            n_tracks_explicit   = false;
+    std::string     world_split         = "all";  // all|train_dev|holdout_episode|holdout_combo|holdout_regime|holdout_xling
+    bool            world_split_explicit = false;
+    size_t          sample_store_max_samples = 8192u;
+    bool            freeze_learning     = false;
 
     uint32_t        n_slabs             = 16u;
     uint32_t        rows_per_slab       = 4096u;
@@ -154,21 +168,46 @@ struct EngineMetrics {
     float    p0_cos_error             = 0.0f;
     float    p1_cos_error             = 0.0f;
     float    p2_cos_error             = 0.0f;
+    float    selected_policy_cos_error = 0.0f;
     float    prospective_p0_cos_error = 0.0f;
     float    prospective_p1_cos_error = 0.0f;
     float    prospective_p2_cos_error = 0.0f;
     float    mean_mode_dispersion     = 0.0f;
 
+    uint64_t p2_batch_selected_p2     = 0;
+    uint64_t p2_batch_selected_p1_alt = 0;
+    uint64_t p2_forecast_unavailable  = 0;
+    uint64_t model_upload_failures    = 0;
+    uint64_t model_publication_gen    = 0;
+
     uint32_t p2_model_version         = 0;
     uint32_t h1_dim                   = 0;
     uint64_t learner_fits             = 0;
+    uint64_t learner_fits_accepted    = 0;
+    uint64_t learner_fits_rejected    = 0;
+    uint64_t sample_store_count       = 0;
+    uint64_t sample_store_accepted_count = 0;
+    uint64_t sample_store_evictions   = 0;
+    bool     learning_frozen          = false;
     uint32_t active_regime_models     = 0;
+    std::string effective_world_split = "all";
+    uint32_t effective_n_tracks       = 1u;
+    bool     restore_transition_applied = false;
+    std::string restore_prev_world_split;
+    uint32_t restore_drained_pending_packets = 0;
+    uint64_t restore_transition_release_seq = 0;
     uint64_t a3_bridges               = 0;
     uint64_t d1_entries               = 0;
     uint64_t ckpt_count               = 0;
     uint64_t ckpt_bytes_written       = 0;
     uint64_t ckpt_skipped_count       = 0;
     std::string ckpt_last_skip_reason;
+    uint64_t ckpt_failure_count       = 0;
+    std::string ckpt_last_failure_reason;
+    double   ckpt_write_rate_bps      = 0.0;
+    uint64_t ckpt_daily_cap_bytes     = 0;
+    double   ckpt_available_credits_bytes = 0.0;
+    bool     ckpt_used_prev_fallback  = false;
     uint64_t law_shadow_evals         = 0;
     uint64_t control_audit_seq        = 0;
     uint64_t slab_demotions           = 0;
@@ -216,9 +255,32 @@ struct EngineMetrics {
     uint32_t parked_frontiers         = 0;
     uint32_t waiting_frontiers        = 0;
     uint32_t ready_breadth            = 0;
+    uint32_t ready_queue_depth        = 0;
+    uint32_t ready_queue_depth_p50    = 0;
+    uint32_t ready_queue_depth_p95    = 0;
+    uint32_t ready_queue_depth_max    = 0;
+    uint32_t batch_size_p50           = 0;
+    uint32_t batch_size_p95           = 0;
+    uint32_t batch_size_max           = 0;
+    uint32_t batch_size_whole_run_max = 0;
+    uint32_t rolling_window_batches   = 1024u;
+    uint64_t batch_size_hist[12]{};
+    uint64_t submitted_items             = 0;
+    uint64_t evaluated_candidates        = 0;
+    uint64_t emitted_primary             = 0;
+    uint64_t emitted_alt                 = 0;
+    uint64_t discarded_nonfinite         = 0;
+    uint64_t discarded_stale             = 0;
+    uint64_t batches_submitted           = 0;
+    uint64_t batches_completed           = 0;
+    uint32_t batches_inflight_max        = 0;
+    uint64_t overlap_batches             = 0;
     uint64_t useful_candidates           = 0;
     uint64_t backend_emitted_candidates  = 0;
     uint64_t committed_occurrences       = 0;
+    uint64_t committed_primary           = 0;
+    uint64_t committed_alt               = 0;
+    uint64_t discarded_total             = 0;
     uint64_t invalid_identity_discards   = 0;
     uint64_t stale_async_discards        = 0;
     uint64_t commit_append_failures      = 0;
@@ -232,8 +294,20 @@ struct EngineMetrics {
     double   last_compute_ms          = 0.0;
     double   last_gather_ms           = 0.0;
     double   prep_ms                  = 0.0;
+    double   host_prep_ms             = 0.0;
+    double   h2d_ms                   = 0.0;
+    double   kernel_ms                = 0.0;
+    double   d2h_ms                   = 0.0;
+    uint64_t h2d_bytes                = 0;
+    uint64_t d2h_bytes                = 0;
+    double   poll_wait_ms             = 0.0;
+    double   publish_index_ms         = 0.0;
+    double   learn_ms                 = 0.0;
+    double   organ_wait_ms            = 0.0;
     double   device_ms                = 0.0;
     double   idle_ms                  = 0.0;
+    double   no_ready_work_ms         = 0.0;
+    double   stall_ms                 = 0.0;
     double   items_per_sec            = 0.0;
     double   window_items_per_sec     = 0.0;
     uint64_t vram_allocated_bytes     = 0;
@@ -243,6 +317,16 @@ struct EngineMetrics {
     uint64_t cold_bytes               = 0;
     float    mod_m[V4_M_DIM]{};
     uint64_t mod_rev                  = 0;
+    uint64_t law_profile_rev          = 0;
+    std::string law_ramp_state        = "idle";
+    float    law_ramp_progress        = 0.0f;
+    uint64_t law_ramp_start_ms        = 0;
+    uint64_t law_ramp_end_ms          = 0;
+    uint64_t law_ramp_rollback_count  = 0;
+    uint64_t law_ramp_batches_influenced = 0;
+    uint64_t law_ramp_items_influenced   = 0;
+    uint64_t m6_mod_batches_influenced   = 0;
+    uint64_t m6_mod_items_influenced     = 0;
 
     std::string backend_name;
     std::string device_name;
@@ -326,12 +410,20 @@ private:
         std::vector<ContextWatermarks>   wms;
         std::vector<ContextRecipe>       recipes;
         std::vector<uint64_t>            ctx_sigs;
+        std::vector<std::shared_ptr<const ModelPackage>> model_pkgs;
+        std::vector<std::array<float, V4_F1_BASE_DIM>>   f1_bases;
+        std::vector<uint8_t>             has_f1_base;
         std::vector<SlabReadLease>       leases;
         uint32_t                         out_slab_id = V4_NO_SLOT;
         uint32_t                         out_offset  = 0;
         std::vector<BatchOutputItem>     outs;
         BatchProfileStats                stats;
         bool                             active = false;
+    };
+
+    struct PendingModelUpload {
+        std::shared_ptr<const ModelPackage> pkg;
+        bool                                preserve_slot = false;
     };
 
     void start_workers();
@@ -353,14 +445,21 @@ private:
                                      uint64_t ctx_sig,
                                      uint64_t target_track_hint,
                                      uint64_t anchor_sim_ms,
-                                     uint64_t lifetime_ms);
+                                     uint64_t lifetime_ms,
+                                     bool is_shadow = false);
     void maybe_revive_dormant(uint64_t lifetime_ms, const ObservationPacket& obs, ActId trig_act, const PhysHint& trig_hint);
     void process_evidence_and_learn_step(uint64_t now_ms);
     void run_learner_fit(uint64_t now_ms);
+    void publish_pending_models_if_idle();
+    ModelBankSnapshot snapshot_published_models() const;
+    std::shared_ptr<const CheckpointPayload> capture_checkpoint_payload(uint64_t now_wall_ms) const;
+    bool persist_checkpoint_payload(const CheckpointPayload& p, bool force, std::string* err);
     void enqueue_checkpoint_async(uint64_t now_wall_ms, bool force);
     void serialize_frontiers(std::vector<uint8_t>& out) const;
     bool deserialize_frontiers(const uint8_t* data, size_t len);
     void apply_restored_payload(const RestoreResult& rr);
+    uint64_t lookup_regime_key(uint64_t track_hint, TrajId traj_id) const;
+    void bind_regime_key(uint64_t track_hint, TrajId traj_id, uint64_t rk);
 
     void init_s4();
     void step_s4_organs_and_initiative(uint64_t lifetime_ms,
@@ -417,11 +516,12 @@ private:
     std::thread                    ckpt_thread_;
     std::mutex                     obs_q_mu_;
     std::deque<PendingObsItem>     obs_evidence_q_;
-    std::mutex                     ckpt_q_mu_;
-    std::condition_variable        ckpt_cv_;
-    bool                           ckpt_pending_ = false;
-    bool                           ckpt_pending_force_ = false;
-    uint64_t                       ckpt_pending_wall_ms_ = 0;
+    std::mutex                               ckpt_q_mu_;
+    std::condition_variable                  ckpt_cv_;
+    std::shared_ptr<const CheckpointPayload> ckpt_pending_payload_;
+    bool                                     ckpt_pending_force_ = false;
+    bool                                     ckpt_in_flight_     = false;
+    std::mutex                               ckpt_write_mu_;  // single authoritative disk writer/rotator
 
     mutable std::mutex             stats_mu_;
     mutable std::mutex             frontiers_mu_;
@@ -437,13 +537,25 @@ private:
     InFlightBatch                  inflight_;
     std::vector<size_t>            due_idx_scratch_;
     std::vector<uint32_t>          ref_slabs_scratch_;
+    mutable std::mutex             sample_store_mu_;
+    mutable std::mutex             model_bank_mu_;
     std::mutex                     model_upload_mu_;
-    std::deque<std::shared_ptr<const ModelPackage>> model_upload_q_;
+    std::deque<PendingModelUpload> model_upload_q_;
+    std::unordered_map<uint64_t, std::shared_ptr<const ModelPackage>> pending_candidates_by_regime_;
+    std::vector<std::shared_ptr<const ModelPackage>> resident_slot_pkgs_;
+    uint64_t                       model_publication_gen_ = 0ULL;
+    std::atomic<uint32_t>          next_model_pkg_id_{1u};
+    std::atomic<uint32_t>          next_h_version_{1u};
 
     ProfileId                      prof_p0_, prof_p1_, prof_p2a_, prof_p2b_;
     ProfileId                      prof_c0_, prof_c1_, prof_c2_;
     ProfileId                      prof_t0_, prof_t1_, prof_cad0_;
     uint64_t                       native_regime_key_   = 0;
+    static constexpr size_t        kMaxRegimeBindings   = 4096u;
+    mutable std::mutex             regime_mu_;
+    std::unordered_map<uint64_t, uint64_t> track_regime_key_;
+    std::unordered_map<uint64_t, uint64_t> traj_regime_key_;
+    size_t                         regime_fit_cursor_   = 0;
     float                          disp_ema_            = 0.0f;
     float                          recall_hit_ema_      = 0.0f;
     float                          inquiry_rate_ema_    = 0.0f;
@@ -462,17 +574,20 @@ private:
     uint64_t                       last_world_sim_ms_   = 0;
     uint64_t                       last_rel_seq_        = 0;
     uint64_t                       last_ckpt_ms_        = 0;
-    uint64_t                       last_learn_count_    = 0;
+    std::atomic<uint64_t>          last_learn_accepted_{0};
     uint64_t                       lifetime_offset_ms_  = 0;
     size_t                         sched_cursor_        = 0;
     uint64_t                       last_s4_ms_          = 0;
     uint64_t                       last_action_ms_      = 0;
     uint64_t                       last_step_elapsed_ms_ = 0;
     uint64_t                       sim_clock_ms_        = 0;
+    std::atomic<uint64_t>          current_lifetime_ms_{0ULL};
+    std::atomic<uint64_t>          current_sim_ms_{0ULL};
+    std::mutex                     learn_fit_mu_;
     uint32_t                       pending_fm_action_   = 0;
     uint64_t                       ctx_sig_at_action_   = 0;
     float                          m_at_action_[V4_M_DIM]{};
-    float                          pred_err_ema_        = 0.25f;
+    std::atomic<float>             pred_err_ema_{0.25f};
     float                          prev_m_for_fm_[V4_M_DIM]{};
     double                         fm_err_sum_          = 0.0;
     uint64_t                       fm_err_cnt_          = 0;
@@ -541,6 +656,7 @@ private:
         GroupId       group_id;
         uint64_t      source_time_ms = 0;
         uint64_t      release_seq    = 0;
+        uint64_t      regime_key     = 0;
         float         z_256[V4_DIM]{};
         float         base_f1[V4_F1_BASE_DIM]{};
         ContextRecipe recipe{};
@@ -556,12 +672,29 @@ private:
     double                         p1_err_sum_          = 0.0;
     uint64_t                       p2_err_cnt_          = 0;
     double                         p2_err_sum_          = 0.0;
+    uint64_t                       sel_pol_err_cnt_     = 0;
+    double                         sel_pol_err_sum_     = 0.0;
     uint64_t                       disp_count_          = 0;
     double                         disp_sum_            = 0.0;
     uint64_t                       win_start_ms_        = 0;
     uint64_t                       win_items_           = 0;
-    float                          last_matched_err_    = -1.0f;
+    std::atomic<float>             last_matched_err_{-1.0f};
     size_t                         microscope_cursor_   = 0;
+
+    // Bounded quantile ring buffers for batch size & ready-queue depth (zero heap churn)
+    static constexpr size_t        kHistRingCap = 1024u;
+    uint32_t                       batch_size_ring_[kHistRingCap]{};
+    size_t                         batch_size_ring_n_   = 0;
+    size_t                         batch_size_ring_pos_ = 0;
+    uint32_t                       ready_q_ring_[kHistRingCap]{};
+    size_t                         ready_q_ring_n_      = 0;
+    size_t                         ready_q_ring_pos_    = 0;
+    uint64_t                       last_step_idle_wall_ms_ = 0;
+    bool                           has_last_step_idle_wall_ = false;
+
+    void record_batch_size_sample(uint32_t bsz);
+    void record_ready_queue_sample(uint32_t qd);
+    void update_quantile_metrics_locked();
 
     EngineMetrics                  metrics_;
 };

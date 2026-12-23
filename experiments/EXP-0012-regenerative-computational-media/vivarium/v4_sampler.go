@@ -539,6 +539,24 @@ func (s *V4Sampler) scanIndividuals(now time.Time) (map[string]IndividualDetailR
 					Source:      rec.Source,
 				})
 			}
+			for _, tk := range []string{"ckpt_last_failure_reason", "law_ramp_state", "active_law_profile", "effective_world_split", "restore_prev_world_split"} {
+				if tv, ok := rec.LatestNative[tk].(string); ok && tv != "" {
+					samples = append(samples, MetricSample{
+						WallUTC:     tsUTC,
+						WallEpochMs: tsMs,
+						LifetimeMs:  rec.LifetimeMs,
+						Scope:       "individual",
+						Host:        rec.Host,
+						RunID:       id,
+						Metric:      tk,
+						Value:       nil,
+						TextValue:   tv,
+						Unit:        "text",
+						Kind:        "gauge",
+						Source:      rec.Source,
+					})
+				}
+			}
 		}
 	}
 	return out, samples
@@ -670,6 +688,11 @@ func (s *V4Sampler) HealthSnapshot(bind string) map[string]any {
 		},
 		"retention": s.store.Stats(),
 		"peers":     peers,
+		"storage_tier": map[string]any{
+			"cold_hdd_attached": false,
+			"cold_hdd_note":     "No 12TB HDD detected via lsblk on x299 (sda1 954G /mnt/data, nvme0n1p1 938G /mnt/work, nvme1n1 238G /). Detect-only; using active SSD scratch caps.",
+			"active_scratch":    "/mnt/work/v4_scratch/campaign01/",
+		},
 	}
 }
 
@@ -859,6 +882,75 @@ func MetricsCatalog() []MetricCatalogEntry {
 		{Metric: "protected_declined", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Protected/frozen items declined from mutation or eviction."},
 		{Metric: "e0_deliveries", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "E0 expression attempts actually delivered to external organ."},
 		{Metric: "e0_replies", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Delivered E0 expressions that received a reply (tracked separately from attempt)."},
+		// Campaign 01 true throughput, batching & queue distribution (laws-b / gpu-d contract)
+		{Metric: "submitted_items", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Total ready items submitted to backend batches."},
+		{Metric: "evaluated_candidates", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Actual valid candidate branches evaluated inside backend."},
+		{Metric: "emitted_primary", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Primary candidates emitted by backend."},
+		{Metric: "emitted_alt", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Alternative candidates emitted by backend."},
+		{Metric: "committed_primary", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Primary occurrences committed by host to SlabStore."},
+		{Metric: "committed_alt", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Alternative occurrences committed by host to SlabStore."},
+		{Metric: "discarded_total", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Total discarded items (invalid identity + stale async + append failures + alt cap + nonfinite)."},
+		{Metric: "discarded_nonfinite", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Candidates discarded due to NaN/Inf values."},
+		{Metric: "discarded_stale", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Candidates discarded as stale before emission/commit."},
+		{Metric: "parked_count", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Current parked frontier/item count."},
+		{Metric: "ready_queue_depth", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Current ready-queue depth."},
+		{Metric: "ready_queue_depth_p50", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Median ready-queue depth."},
+		{Metric: "ready_queue_depth_p95", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "95th percentile ready-queue depth."},
+		{Metric: "ready_queue_depth_max", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Maximum observed ready-queue depth."},
+		{Metric: "batches_submitted", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Total backend batches submitted."},
+		{Metric: "batches_completed", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Total backend batches completed."},
+		{Metric: "batches_inflight_max", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Peak concurrent in-flight batches."},
+		{Metric: "overlap_batches", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Batches submitted while another async batch was already in flight."},
+		{Metric: "batch_size_p50", Unit: "items", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Median realized backend batch size."},
+		{Metric: "batch_size_p95", Unit: "items", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "95th percentile realized backend batch size."},
+		{Metric: "batch_size_max", Unit: "items", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Maximum realized backend batch size."},
+		// Campaign 01 stage breakdown timings & idle decomposition
+		{Metric: "host_prep_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative host staging/prep/gather time in ms."},
+		{Metric: "h2d_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative host-to-device transfer time in ms."},
+		{Metric: "h2d_bytes", Unit: "bytes", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative host-to-device transfer bytes."},
+		{Metric: "kernel_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative device kernel execution time in ms."},
+		{Metric: "d2h_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative device-to-host transfer time in ms."},
+		{Metric: "d2h_bytes", Unit: "bytes", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative device-to-host transfer bytes."},
+		{Metric: "poll_wait_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative time spent waiting in backend poll/wait."},
+		{Metric: "publish_index_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative host publish/index time in ms."},
+		{Metric: "learn_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative learning/fit update time in ms."},
+		{Metric: "organ_wait_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative time waiting on external organ responses in ms."},
+		{Metric: "no_ready_work_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative scheduler time with no ready work."},
+		{Metric: "stall_ms", Unit: "ms", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative stalled scheduler time in ms."},
+		// Campaign 01 law ramp & M6 modulation actual consumption
+		{Metric: "active_law_profile", Unit: "text", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Currently active law profile identifier."},
+		{Metric: "law_profile_rev", Unit: "version", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Monotone law profile revision number."},
+		{Metric: "law_ramp_state", Unit: "text", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Current law ramp state (idle|ramping|complete|rolled_back)."},
+		{Metric: "law_ramp_progress", Unit: "fraction", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Active law ramp progress fraction (0..1)."},
+		{Metric: "law_ramp_start_ms", Unit: "ms", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Lifetime timestamp when current law ramp began."},
+		{Metric: "law_ramp_end_ms", Unit: "ms", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Lifetime timestamp when current law ramp completed or ended."},
+		{Metric: "law_ramp_rollback_count", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative law ramp rollbacks executed."},
+		{Metric: "law_ramp_batches_influenced", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Actual backend batches influenced by a ramped law."},
+		{Metric: "law_ramp_items_influenced", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Actual items influenced by a ramped law."},
+		{Metric: "m6_mod_batches_influenced", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Actual backend batches influenced by M6 modulation feedback."},
+		{Metric: "m6_mod_items_influenced", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Actual items influenced by M6 modulation feedback."},
+		// Campaign 01 checkpoint failure & storage budget health
+		{Metric: "ckpt_failure_count", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative checkpoint I/O, fsync, or rename failures."},
+		{Metric: "ckpt_last_failure_reason", Unit: "text", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Reason for most recent checkpoint I/O/fsync/rename failure."},
+		{Metric: "ckpt_write_rate_bps", Unit: "bytes/s", Kind: "rate", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Observed checkpoint write rate in bytes per second."},
+		{Metric: "ckpt_daily_cap_bytes", Unit: "bytes", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Configured daily SSD checkpoint write cap in bytes."},
+		{Metric: "ckpt_available_credits_bytes", Unit: "bytes", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Currently available checkpoint write-credit budget in bytes."},
+		{Metric: "ckpt_used_prev_fallback", Unit: "bool", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Whether last checkpoint restore fell back to previous valid root (1=true, 0=false)."},
+		// Campaign 01 PI-closure metrics (additive, nullable)
+		{Metric: "sample_store_count", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Current number of samples retained in the bounded learner sample store."},
+		{Metric: "sample_store_accepted_count", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative samples accepted into the learner sample store."},
+		{Metric: "sample_store_evictions", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative samples evicted from the bounded learner sample store."},
+		{Metric: "learner_fits_accepted", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative background learner fits accepted into the live model."},
+		{Metric: "learner_fits_rejected", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Cumulative background learner fits rejected by validation gates."},
+		{Metric: "effective_world_split", Unit: "text", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Effective active world split name after CLI/restore resolution."},
+		{Metric: "effective_n_tracks", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Effective active world track count after CLI/restore resolution."},
+		{Metric: "restore_transition_applied", Unit: "bool", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Whether a checkpoint restore split/topology transition was applied (1=true, 0=false)."},
+		{Metric: "restore_prev_world_split", Unit: "text", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Previous world split name recorded prior to a restore transition."},
+		{Metric: "restore_drained_pending_packets", Unit: "count", Kind: "counter", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Pending world packets drained during checkpoint restore transition."},
+		{Metric: "restore_transition_release_seq", Unit: "seq", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Public release sequence boundary established by a restore transition."},
+		{Metric: "learning_frozen", Unit: "bool", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Whether online learning updates are currently frozen (1=true, 0=false)."},
+		{Metric: "rolling_window_batches", Unit: "count", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Window size in batches used to compute rolling batch_size_p50/p95/max quantiles."},
+		{Metric: "batch_size_whole_run_max", Unit: "items", Kind: "gauge", Scope: "individual", Source: "v4_telemetry_latest.json", Nullable: true, Description: "Maximum realized backend batch size observed over the entire run (distinct from rolling window max)."},
 	}
 }
 

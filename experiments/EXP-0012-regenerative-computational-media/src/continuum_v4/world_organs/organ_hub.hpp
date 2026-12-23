@@ -189,6 +189,11 @@ public:
                                            const GeometryKey& geom_key,
                                            std::string* err = nullptr);
     bool external_configured() const { return ext_configured_.load(std::memory_order_relaxed); }
+    // Strict separation: allows disabling external semantic queries (e.g. during sensory silence)
+    // while keeping internal episodic recall completely enabled.
+    void set_external_queries_enabled(bool enabled) { ext_queries_enabled_.store(enabled, std::memory_order_relaxed); }
+    bool external_queries_enabled() const { return ext_queries_enabled_.load(std::memory_order_relaxed); }
+    uint64_t ext_silence_suppressed() const { return ext_silence_suppressed_.load(std::memory_order_relaxed); }
     uint32_t external_cap_id() const { return ext_cap_id_.load(std::memory_order_relaxed); }
     uint64_t external_timeout_ms() const { return ext_timeout_ms_.load(std::memory_order_relaxed); }
     const std::string& external_profile_fingerprint() const { return ext_profile_fp_; }
@@ -201,6 +206,7 @@ public:
                                      bool hint_influenced = false,
                                      std::string* err = nullptr);
     size_t drain_external_bundles(size_t max_n, std::vector<SemanticReplyBundle>& out);
+    std::string lookup_response_reason(IntentId intent_id, uint64_t wait_generation) const;
     bool try_send_external_feedback(const OrganFeedbackHint& hint, uint64_t wait_generation = 0);
     size_t drain_external_feedback_acks(size_t max_n, std::vector<ExtFeedbackAckEvent>& out);
     void set_simulated_latency_ms(uint32_t ms) { sim_latency_ms_.store(ms, std::memory_order_relaxed); }
@@ -344,6 +350,8 @@ private:
     std::atomic<bool>                            ext_stop_{false};
     std::atomic<bool>                            ext_running_{false};
     std::atomic<bool>                            ext_configured_{false};
+    std::atomic<bool>                            ext_queries_enabled_{true};
+    std::atomic<uint64_t>                        ext_silence_suppressed_{0};
     std::atomic<uint32_t>                        ext_cap_id_{0};
     std::atomic<uint64_t>                        ext_timeout_ms_{30000};
     LoopbackEndpoint                             ext_endpoint_;
@@ -361,6 +369,10 @@ private:
     std::deque<SemanticReplyBundle>              ext_result_inbox_;
     std::deque<ExtQueuedFeedback>                ext_feedback_outbox_;
     std::deque<ExtFeedbackAckEvent>              ext_feedback_ack_inbox_;
+    // Host-side bounded reason cache keyed by (intent_id, wait_generation) — strictly under ext_mu_.
+    void record_ext_reason_locked(IntentId intent_id, uint64_t wait_generation, const std::string& reason);
+    std::deque<uint64_t>                         ext_reason_ring_;
+    std::unordered_map<uint64_t, std::string>    ext_reason_map_;
 };
 
 }  // namespace v4

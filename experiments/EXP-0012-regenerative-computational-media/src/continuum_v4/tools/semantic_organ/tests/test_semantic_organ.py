@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
 import sys
@@ -197,6 +198,22 @@ class TestV4SOProtocol(unittest.TestCase):
         with self.assertRaises(ProtocolError):
             encode_response(ResponsePacket("x", LogicalId(1, 1), 1, STATUS_OK, 1, 1, 1, 0, gk, "fp", []))
 
+        # Non-OK response carries optional reason string; trailing garbage rejected
+        ref_r = ResponsePacket("x", LogicalId(1, 2), 3, STATUS_REFUSED, 4, 5, 6, 7, gk, "fp", [], reason="insufficient_corpus_relevance")
+        ref_frame = encode_response(ref_r)
+        rk, rlen = decode_frame_header(ref_frame[:FRAME_HEADER_SIZE])
+        self.assertEqual(rk, 2)
+        ref_dec = decode_response(ref_frame[FRAME_HEADER_SIZE:FRAME_HEADER_SIZE + rlen])
+        self.assertEqual(ref_dec.status, STATUS_REFUSED)
+        self.assertEqual(ref_dec.reason, "insufficient_corpus_relevance")
+
+        ref_empty = encode_response(ResponsePacket("x", LogicalId(1, 2), 3, STATUS_REFUSED, 4, 5, 6, 7, gk, "fp", [], reason=""))
+        _rk2, rlen2 = decode_frame_header(ref_empty[:FRAME_HEADER_SIZE])
+        self.assertEqual(decode_response(ref_empty[FRAME_HEADER_SIZE:FRAME_HEADER_SIZE + rlen2]).reason, "")
+
+        with self.assertRaises(ProtocolError):
+            decode_response(ref_frame[FRAME_HEADER_SIZE:FRAME_HEADER_SIZE + rlen] + b"\xaa")
+
 
 class TestStateAndServer(unittest.TestCase):
     def test_idempotency_feedback_restart_and_fork_isolation(self):
@@ -293,7 +310,8 @@ class TestStateAndServer(unittest.TestCase):
                 store.close()
 
     def test_live_local_llm_inference_and_idempotency(self):
-        llm = LocalOpenAIChatClient("http://127.0.0.1:8080/v1", "qwen4", timeout_sec=30.0, max_tokens=384)
+        llm_model = os.environ.get("V4_TEST_LLM_MODEL", "qwen3")
+        llm = LocalOpenAIChatClient("http://127.0.0.1:8080/v1", llm_model, timeout_sec=30.0, max_tokens=384)
         ok, reason = llm.probe_available()
         if not ok:
             self.skipTest(f"Local llama-server unavailable: {reason}")
@@ -495,7 +513,52 @@ class TestStateAndServer(unittest.TestCase):
                     kind=0, confidence=0.1, desired_granularity=1.0,
                 )
             self.assertLessEqual(store.stats()["feedback_rows"], 64)
+
+            # PR #96 scheduling envelope fingerprint conflict detection
+            q_sched_conflict = QueryPacket(
+                "lin_strict", LogicalId(1, 20), LogicalId(1, 1), LogicalId(1, 2), 1, 300, 9999, 7, 1, 2,
+                native_gk, fp, 0.5, 0.5, va.tolist(),
+                context_members=[ContextMember(LogicalId(1, 2), 0, 0, 1, -50, vb.tolist())],
+            )
+            rs = _dec_r(eng.handle_query(encode_query(q_sched_conflict)[FRAME_HEADER_SIZE:]))
+            self.assertEqual(rs.status, STATUS_INCOMPATIBLE)
+
+            q_urg_conflict = QueryPacket(
+                "lin_strict", LogicalId(1, 20), LogicalId(1, 1), LogicalId(1, 2), 1, 300, 5000, 7, 1, 2,
+                native_gk, fp, 0.99, 0.5, va.tolist(),
+                context_members=[ContextMember(LogicalId(1, 2), 0, 0, 1, -50, vb.tolist())],
+            )
+            ru = _dec_r(eng.handle_query(encode_query(q_urg_conflict)[FRAME_HEADER_SIZE:]))
+            self.assertEqual(ru.status, STATUS_INCOMPATIBLE)
+
+            # Repetitive query / refusal-reason diagnostics summary populated
+            ds = eng.diagnostics_summary()
+            self.assertGreaterEqual(ds["counters"]["queries_ok"], 3)
+            self.assertGreaterEqual(ds["counters"]["queries_replayed"], 1)
+            self.assertGreaterEqual(ds["counters"]["queries_repeated_vec"], 1)
+            self.assertGreaterEqual(ds["refusal_reasons"].get("idempotency_key_conflict", 0), 3)
             store.close()
+
+    def test_feedback_sham_and_disabled_modes(self):
+        with tempfile.TemporaryDirectory() as td:
+            prof = default_eg2_profile()
+            fp = prof.fingerprint()
+            enc = _TestOnlyDeterministicEncoder(prof)
+            va = enc.encode_256(["A glass vase rests on a shelf."])[0]
+            llm = LocalOpenAIChatClient("http://127.0.0.1:8080/v1", "qwen3", timeout_sec=5.0)
+
+            for mode, expected_reason in [("sham", "sham_control_no_update"), ("disabled", "feedback_disabled")]:
+                store = OrganStateStore(Path(td) / f"{mode}.sqlite", f"lin_{mode}")
+                store.upsert_corpus("ref:vase", 1, "Glass vase.", va, fp)
+                rev_before = store.state_revision()
+                eng = SemanticOrganEngine(store, llm, enc, profile=prof, feedback_mode=mode)
+                fb = FeedbackPacket(f"lin_{mode}", 1, LogicalId(1, 1), LogicalId(1, 1), 0, 100, 3, 0.9, 1.0, 0, va.tolist())
+                ack = decode_ack(eng.handle_feedback(encode_feedback(fb)[FRAME_HEADER_SIZE:])[FRAME_HEADER_SIZE:])
+                self.assertEqual(ack.accepted, 0)
+                self.assertEqual(ack.reason, expected_reason)
+                self.assertEqual(store.state_revision(), rev_before)
+                self.assertEqual(store.stats()["associations"], 0)
+                store.close()
 
 
 if __name__ == "__main__":

@@ -67,6 +67,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
         profile=profile,
         queue_cap=args.queue_cap,
         min_top_cos=args.min_top_cos,
+        feedback_mode=args.feedback_mode,
         diagnostic_log_path=args.diag_log,
     )
     srv = SemanticOrganTCPServer(args.host, args.port, engine)
@@ -83,6 +84,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
                 "encoder_available": enc_ok,
                 "llm_url": args.llm_url,
                 "llm_model": args.llm_model,
+                "feedback_mode": args.feedback_mode,
             }
         ),
         flush=True,
@@ -185,6 +187,7 @@ def main() -> int:
     ps.add_argument("--verify-manifest", type=Path, default=None)
     ps.add_argument("--queue-cap", type=int, default=8)
     ps.add_argument("--min-top-cos", type=float, default=0.20)
+    ps.add_argument("--feedback-mode", choices=["real", "sham", "disabled"], default="real")
     ps.add_argument("--diag-log", type=Path, default=None)
     ps.set_defaults(func=cmd_serve)
 

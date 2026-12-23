@@ -19,6 +19,8 @@
 
 namespace v4 {
 
+struct EvidenceView;
+
 // Backward-compatible legacy sample struct (still supported via emit_sample).
 struct MicroscopeSample {
     uint64_t    lifetime_ms        = 0;
@@ -84,12 +86,15 @@ struct MicroscopeAltCandidate {
 };
 
 struct MicroscopeEvidenceLink {
-    bool     has_exact           = false;
-    uint32_t support_count       = 0;
-    uint32_t contradiction_count = 0;
-    uint32_t censored_count      = 0;
-    float    mean_cos_err        = 0.0f;
-    float    mean_uncertainty    = 0.0f;
+    bool        has_exact           = false;
+    uint32_t    support_count       = 0;
+    uint32_t    contradiction_count = 0;
+    uint32_t    censored_count      = 0;
+    float       mean_cos_err        = 0.0f;
+    float       mean_uncertainty    = 0.0f;
+    PredId      pred_id;
+    ActId       matched_obs_act_id;
+    std::string link_basis = "none_at_capture";  // "exact_act_id" | "primary_parent_anchor" | "none_at_capture"
 };
 
 struct MicroscopeCaptureV2 {
@@ -228,6 +233,8 @@ public:
     // Producer-safe non-blocking capture: try-lock queue, drop on full/contended.
     // Returns true if enqueued; false if disabled, throttled, contended, or full.
     bool try_capture(const MicroscopeCaptureV2& capture);
+    // Optional EvidenceView overload that populates specific_evidence only when a real link exists.
+    bool try_capture(const MicroscopeCaptureV2& capture, const EvidenceView* ev_view);
 
     // Legacy synchronous wrapper forwarding into try_capture().
     void emit_sample(const MicroscopeSample& sample);

@@ -260,7 +260,7 @@ bool CheckpointStore::try_load_root(const std::string& path,
     return deserialize(bytes, out, err);
 }
 
-double CheckpointStore::available_write_credits(uint64_t now_wall_ms) const {
+double CheckpointStore::available_write_credits_locked(uint64_t now_wall_ms) const {
     if (last_credit_ms_ == 0) {
         last_credit_ms_ = now_wall_ms;
         return credits_bytes_;
@@ -275,6 +275,11 @@ double CheckpointStore::available_write_credits(uint64_t now_wall_ms) const {
     return credits_bytes_;
 }
 
+double CheckpointStore::available_write_credits(uint64_t now_wall_ms) const {
+    std::lock_guard<std::mutex> lk(meta_mu_);
+    return available_write_credits_locked(now_wall_ms);
+}
+
 bool CheckpointStore::save(const CheckpointPayload& payload,
                            uint64_t now_wall_ms,
                            bool force,
@@ -284,24 +289,37 @@ bool CheckpointStore::save(const CheckpointPayload& payload,
         return false;
     }
     CheckpointPayload copy = payload;
-    copy.generation = last_gen_ + 1ULL;
+    {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        copy.generation = last_gen_ + 1ULL;
+    }
     if (copy.saved_wall_epoch_ms == 0) copy.saved_wall_epoch_ms = now_wall_ms;
 
     auto bytes = serialize(copy);
-    if (!force && available_write_credits(now_wall_ms) < static_cast<double>(bytes.size())) {
-        budget_rejected_ += 1ULL;
-        const std::string reason = "checkpoint write-credit budget exhausted";
-        {
-            std::lock_guard<std::mutex> lk(meta_mu_);
+    if (!force) {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        if (available_write_credits_locked(now_wall_ms) < static_cast<double>(bytes.size())) {
+            budget_rejected_ += 1ULL;
+            const std::string reason = "checkpoint write-credit budget exhausted";
             skipped_count_ += 1ULL;
             last_skip_reason_ = reason;
+            if (err) *err = reason;
+            return false;
         }
-        if (err) *err = reason;
-        return false;
     }
 
     std::error_code ec;
     fs::create_directories(cfg_.dir, ec);
+    if (ec) {
+        const std::string reason = "checkpoint mkdir failed: " + ec.message();
+        {
+            std::lock_guard<std::mutex> lk(meta_mu_);
+            failure_count_ += 1ULL;
+            last_failure_reason_ = reason;
+        }
+        if (err) *err = reason;
+        return false;
+    }
     const std::string latest_path = (fs::path(cfg_.dir) / "ckpt_latest.v4c").string();
     const std::string prev_path   = (fs::path(cfg_.dir) / "ckpt_prev.v4c").string();
 
@@ -309,24 +327,38 @@ bool CheckpointStore::save(const CheckpointPayload& payload,
     if (fs::exists(latest_path, ec)) {
         CheckpointPayload check;
         if (try_load_root(latest_path, check, nullptr)) {
-            fs::rename(latest_path, prev_path, ec);
+            std::error_code rec;
+            fs::rename(latest_path, prev_path, rec);
+            if (rec) {
+                std::lock_guard<std::mutex> lk(meta_mu_);
+                failure_count_ += 1ULL;
+                last_failure_reason_ = "checkpoint rotate rename failed: " + rec.message();
+            }
         }
     }
     std::string write_err;
     if (!write_atomic_file(latest_path, bytes.data(), bytes.size(), &write_err)) {
+        const std::string reason = write_err.empty() ? "checkpoint write failed" : write_err;
         {
             std::lock_guard<std::mutex> lk(meta_mu_);
             skipped_count_ += 1ULL;
-            last_skip_reason_ = write_err.empty() ? "checkpoint write failed" : write_err;
+            last_skip_reason_ = reason;
+            failure_count_ += 1ULL;
+            last_failure_reason_ = reason;
         }
-        if (err) *err = write_err;
+        if (err) *err = reason;
         return false;
     }
 
-    credits_bytes_ = std::max(0.0, credits_bytes_ - static_cast<double>(bytes.size()));
-    last_gen_ = copy.generation;
-    ckpt_count_ += 1ULL;
-    bytes_written_ += static_cast<uint64_t>(bytes.size());
+    {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        credits_bytes_ = std::max(0.0, available_write_credits_locked(now_wall_ms) - static_cast<double>(bytes.size()));
+        last_gen_ = copy.generation;
+        ckpt_count_ += 1ULL;
+        bytes_written_ += static_cast<uint64_t>(bytes.size());
+        if (first_save_wall_ms_ == 0) first_save_wall_ms_ = now_wall_ms;
+        last_save_wall_ms_ = now_wall_ms;
+    }
     return true;
 }
 
@@ -349,6 +381,10 @@ RestoreResult CheckpointStore::restore(uint64_t now_wall_ms) const {
     } else {
         res.error = "both roots invalid (latest: " + e1 + "; prev: " + e2 + ")";
         return res;
+    }
+    {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        last_used_prev_fallback_ = res.used_previous_fallback;
     }
 
     res.restored_gen = res.payload.generation;
@@ -403,6 +439,42 @@ bool CheckpointStore::is_credit_applied(const std::unordered_set<uint64_t>& appl
 bool CheckpointStore::apply_credit_once(std::unordered_set<uint64_t>& applied,
                                         uint64_t credit_id) {
     return applied.insert(credit_id).second;
+}
+
+double CheckpointStore::write_rate_bps(uint64_t now_wall_ms) const {
+    std::lock_guard<std::mutex> lk(meta_mu_);
+    if (bytes_written_ == 0 || first_save_wall_ms_ == 0 || now_wall_ms <= first_save_wall_ms_) {
+        return 0.0;
+    }
+    const double elapsed_sec = static_cast<double>(now_wall_ms - first_save_wall_ms_) * 0.001;
+    if (elapsed_sec <= 0.0) return 0.0;
+    return static_cast<double>(bytes_written_) / elapsed_sec;
+}
+
+CheckpointRetentionInfo CheckpointStore::retention_info() const {
+    CheckpointRetentionInfo info;
+    if (cfg_.dir.empty()) return info;
+    std::error_code ec;
+    const fs::path latest_p = fs::path(cfg_.dir) / "ckpt_latest.v4c";
+    const fs::path prev_p   = fs::path(cfg_.dir) / "ckpt_prev.v4c";
+    if (fs::exists(latest_p, ec) && !ec) {
+        uint64_t sz = fs::file_size(latest_p, ec);
+        if (!ec) {
+            info.has_latest = true;
+            info.latest_bytes = sz;
+        }
+    }
+    ec.clear();
+    if (fs::exists(prev_p, ec) && !ec) {
+        uint64_t sz = fs::file_size(prev_p, ec);
+        if (!ec) {
+            info.has_prev = true;
+            info.prev_bytes = sz;
+        }
+    }
+    info.total_bytes = info.latest_bytes + info.prev_bytes;
+    info.cold_recall_ready = info.has_latest || info.has_prev;
+    return info;
 }
 
 }  // namespace v4

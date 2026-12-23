@@ -374,6 +374,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
                                                      const A3BridgeStore& a3_store,
                                                      const DispositionStore& disp_store) const {
     ContextBuildOutput out;
+    const GeometryProfile& geom_ref = in.geom_ptr ? *in.geom_ptr : in.geom;
     out.item = PreparedContextItem{};
     out.item.frontier = in.frontier;
     out.item.horizon_ms = in.horizon_ms;
@@ -426,7 +427,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
             // When cold recall is disabled, only permit warm summaries, not cold tier.
         }
         SummaryEndpointRecord rec;
-        if (slab_store.resolve_summary_endpoint(io_act_id, io_win_id, in.geom.key, rec) == ResolveStatus::SUMMARY) {
+        if (slab_store.resolve_summary_endpoint(io_act_id, io_win_id, geom_ref.key, rec) == ResolveStatus::SUMMARY) {
             if (rec.from_cold && !cfg_.enable_cold_recall) return false;
             PhysHint sh{};
             if (!stage_summary_rec(rec, sh)) return false;
@@ -465,7 +466,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         rec.status = ResolveStatus::SUMMARY;
         rec.window_id = WindowId(act_id.id);
         rec.logical_act_id = act_id;
-        rec.geom_key = in.geom.key;
+        rec.geom_key = geom_ref.key;
         rec.role = role;
         rec.endpoint_time_ms = t_ms;
         rec.max_public_release_seq = rel_seq;
@@ -478,7 +479,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     };
 
     // 1. Slots 0..3 (OWN): ordered steps from TrajectoryHistoryTable::walk_own
-    auto own_steps = traj_hist.walk_own(in.frontier.traj_id, 4u);
+    auto own_steps = traj_hist.walk_own(in.frontier.traj_id, cfg_.ablate_history ? 1u : 4u);
     for (size_t i = 0; i < own_steps.size() && i < 4u; ++i) {
         const auto& st = own_steps[i];
         CandidateWindow cw{};
@@ -515,7 +516,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
 
     // 2. Slot 4 (OLDER_ANCHOR): older own step or fork parent ancestor
     TrajStep anc;
-    if (traj_hist.walk_ancestor(in.frontier.traj_id, anc, 4u)) {
+    if (!cfg_.ablate_history && traj_hist.walk_ancestor(in.frontier.traj_id, anc, 4u)) {
         CandidateWindow cw{};
         cw.anchor_act_id = anc.act_id;
         cw.anchor_hint = anc.hint;
@@ -569,13 +570,22 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     // AUD-V4-025R: Multi-pathway A1 relevance (A3 bridge, group/track/ancestry, geom cosine)
     if (assoc_store.config().enable_a1) {
         uint64_t a1_wm = 0;
-        auto primed = assoc_store.publish_active_primed(in.now_ms, 8u, &a1_wm);
+        std::vector<ActivePrimedCandidate> local_primed;
+        const std::vector<ActivePrimedCandidate>* primed_ptr = in.pre_published_a1;
+        if (primed_ptr) {
+            a1_wm = in.pre_published_a1_wm;
+        } else {
+            local_primed = assoc_store.publish_active_primed(in.now_ms, 8u, &a1_wm);
+            primed_ptr = &local_primed;
+        }
         if (a1_wm > out.watermarks.a1_seq) out.watermarks.a1_seq = a1_wm;
         float best_eff = -1.0f;
         CandidateWindow best_cw{};
         bool have_best = false;
-        for (const auto& pc : primed) {
+        for (const auto& pc : *primed_ptr) {
             if (!pc.anchor_act_id.valid() || pc.anchor_act_id == in.frontier.head_act_id) continue;
+            // Exact-math early skip: rel <= 1.0 so eff = priming_val * rel <= priming_val.
+            if (pc.priming_val < cfg_.a1_admit_threshold || pc.priming_val <= best_eff) continue;
             bool dup = false;
             for (uint32_t s = 0; s < 5u; ++s) {
                 if (out.item.slots[s].present && out.item.slots[s].act_id == pc.anchor_act_id) {
@@ -623,7 +633,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         if (have_best) {
             if (best_cw.is_summary) {
                 SummaryEndpointRecord srec;
-                if (slab_store.resolve_summary_endpoint(best_cw.anchor_act_id, best_cw.window_id, in.geom.key, srec) == ResolveStatus::SUMMARY) {
+                if (slab_store.resolve_summary_endpoint(best_cw.anchor_act_id, best_cw.window_id, geom_ref.key, srec) == ResolveStatus::SUMMARY) {
                     if (srec.from_cold) out.cold_recalls += 1u;
                     else out.warm_recalls += 1u;
                 }
@@ -679,7 +689,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
                 }
             }
             // Pull valid successor from trajectory history for real P1 candidate (z_i -> y_i)!
-            if (p.traj_id.valid()) {
+            if (p1_n < V4_P1_MAX_CANDS && p.traj_id.valid()) {
                 auto psteps = traj_hist.walk_own(p.traj_id, 4u);
                 for (size_t k = 1; k < psteps.size(); ++k) {
                     if (psteps[k].act_id == p.act_id &&
@@ -723,7 +733,8 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     }
 
     // 5. Slots 9..10 (GROUP): simultaneous co-members from GroupHistoryIndex
-    auto grp_members = grp_hist.get_members(in.frontier.group_id, 3u);
+    auto grp_members = cfg_.ablate_history ? std::vector<GroupMemberEntry>{}
+                                           : grp_hist.get_members(in.frontier.group_id, 3u);
     uint32_t gslot = 9u;
     for (const auto& gm : grp_members) {
         if (gslot >= 11u) break;
@@ -787,9 +798,9 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     };
 
     bool placed_slot11 = false;
-    if (cfg_.enable_cold_recall) {
+    if (cfg_.enable_cold_recall && in.has_cold_entries) {
         std::vector<ColdWindowSummary> cold_hits;
-        slab_store.query_cold_catalog(in.z_head, in.now_ms, 4u, cold_hits, &in.geom.key);
+        slab_store.query_cold_catalog(in.z_head, in.now_ms, 4u, cold_hits, &geom_ref.key);
         for (const auto& cs : cold_hits) {
             float z_s[V4_DIM], z_e[V4_DIM];
             for (uint32_t d = 0; d < V4_DIM; ++d) {
@@ -866,9 +877,9 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         }
     }
 
-    if (!placed_slot11) {
+    if (!placed_slot11 && in.has_warm_entries) {
         std::vector<WarmWindowEntry> warm_hits;
-        slab_store.query_warm_catalog(in.z_head, in.now_ms, 4u, warm_hits, &in.geom.key);
+        slab_store.query_warm_catalog(in.z_head, in.now_ms, 4u, warm_hits, &geom_ref.key);
         for (const auto& w : warm_hits) {
             if (w.z_start_fp16.size() != V4_DIM || w.z_end_fp16.size() != V4_DIM) continue;
             float z_s[V4_DIM], z_e[V4_DIM];
@@ -956,8 +967,8 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     }
 
     // 8. Compute materialized base F1=512 (shared across device F1, H projection, prospective & training!)
-    v4_compute_f1_base(slot_vecs, out.item.slots, in.geom.proj32_mat,
-                       in.geom.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
+    v4_compute_f1_base(slot_vecs, out.item.slots, geom_ref.proj32_mat,
+                       geom_ref.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
                        in.mod, in.horizon_ms, in.horizon_known != 0, out.f1_base);
     out.has_f1_base = true;
     if (in.model_pkg && in.model_pkg->h_basis.h_dim() > 0) {
@@ -972,7 +983,7 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     // 9. Populate immutable ContextRecipe for training / prospective commitments
     out.recipe.anchor_act_id = in.frontier.head_act_id;
     out.recipe.profile_id = in.frontier.active_profile_id;
-    out.recipe.geom_key = in.geom.key;
+    out.recipe.geom_key = geom_ref.key;
     out.recipe.group_id = in.frontier.group_id;
     out.recipe.lifetime_ms = in.now_ms;
     out.recipe.max_public_release_seq = out.watermarks.max_all();

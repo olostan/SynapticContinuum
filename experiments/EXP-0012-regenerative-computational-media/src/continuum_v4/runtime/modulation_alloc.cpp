@@ -116,6 +116,7 @@ void ModulationController::set_snapshot(const ModulationSnapshot& snap) {
 }
 
 void DeficitLaneAllocator::configure_default_lanes() {
+    std::lock_guard<std::mutex> lk(mu_);
     lanes_.clear();
     lanes_.resize(static_cast<size_t>(RuntimeLane::COUNT));
     for (size_t i = 0; i < lanes_.size(); ++i) {
@@ -133,55 +134,68 @@ void DeficitLaneAllocator::configure_default_lanes() {
 }
 
 void DeficitLaneAllocator::set_lane_paused(size_t idx, bool paused) {
+    std::lock_guard<std::mutex> lk(mu_);
     if (idx < lanes_.size()) lanes_[idx].paused = paused;
 }
 
 bool DeficitLaneAllocator::is_lane_paused(size_t idx) const {
+    std::lock_guard<std::mutex> lk(mu_);
     return idx < lanes_.size() ? lanes_[idx].paused : false;
 }
 
 void DeficitLaneAllocator::record_lane_admitted(size_t idx, uint64_t n) {
+    std::lock_guard<std::mutex> lk(mu_);
     if (idx < lanes_.size()) lanes_[idx].admitted_work += n;
 }
 
 void DeficitLaneAllocator::record_lane_dropped(size_t idx, uint64_t n) {
+    std::lock_guard<std::mutex> lk(mu_);
     if (idx < lanes_.size()) lanes_[idx].dropped_work += n;
 }
 
 uint64_t DeficitLaneAllocator::total_dropped() const {
+    std::lock_guard<std::mutex> lk(mu_);
     uint64_t s = 0;
     for (const auto& l : lanes_) s += l.dropped_work;
     return s;
 }
 
+size_t DeficitLaneAllocator::lane_count() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return lanes_.size();
+}
+
 void DeficitLaneAllocator::grant_all(const ModulationSnapshot& mod, uint32_t total_budget) {
+    std::lock_guard<std::mutex> lk(mu_);
     double sum_w = 0.0;
     for (size_t i = 0; i < lanes_.size(); ++i) {
         lanes_[i].granted_budget = 0;
         if (lanes_[i].paused || lanes_[i].ready == 0) continue;
-        sum_w += static_cast<double>(effective_weight(i, mod));
+        sum_w += static_cast<double>(effective_weight_locked(i, mod));
     }
     if (sum_w <= 1e-9 || total_budget == 0) return;
     for (size_t i = 0; i < lanes_.size(); ++i) {
         if (lanes_[i].paused || lanes_[i].ready == 0) continue;
-        double share = static_cast<double>(effective_weight(i, mod)) / sum_w;
+        double share = static_cast<double>(effective_weight_locked(i, mod)) / sum_w;
         uint32_t g = static_cast<uint32_t>(share * static_cast<double>(total_budget));
         lanes_[i].granted_budget = g > 0 ? g : 1u;
     }
 }
 
 size_t DeficitLaneAllocator::add_lane(const LaneDesc& lane) {
+    std::lock_guard<std::mutex> lk(mu_);
     lanes_.push_back(lane);
     return lanes_.size() - 1u;
 }
 
 void DeficitLaneAllocator::set_lane_ready(size_t idx, uint32_t ready_count, float demand_hint) {
+    std::lock_guard<std::mutex> lk(mu_);
     if (idx >= lanes_.size()) return;
     lanes_[idx].ready = ready_count;
     lanes_[idx].demand = v4_clamp(demand_hint, 0.5f, 2.0f);
 }
 
-float DeficitLaneAllocator::effective_weight(size_t idx, const ModulationSnapshot& mod) const {
+float DeficitLaneAllocator::effective_weight_locked(size_t idx, const ModulationSnapshot& mod) const {
     if (idx >= lanes_.size()) return 0.0f;
     const LaneDesc& l = lanes_[idx];
     float dot = 0.0f;
@@ -191,12 +205,18 @@ float DeficitLaneAllocator::effective_weight(size_t idx, const ModulationSnapsho
     return v4_clamp(raw, 0.25f * l.w0, 4.0f * l.w0);
 }
 
+float DeficitLaneAllocator::effective_weight(size_t idx, const ModulationSnapshot& mod) const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return effective_weight_locked(idx, mod);
+}
+
 int DeficitLaneAllocator::pick_next_lane(const ModulationSnapshot& mod, double cost_debit) {
+    std::lock_guard<std::mutex> lk(mu_);
     int best = -1;
     double best_def = -1e30;
     for (size_t i = 0; i < lanes_.size(); ++i) {
         if (lanes_[i].ready == 0 || lanes_[i].paused) continue;
-        lanes_[i].deficit += static_cast<double>(effective_weight(i, mod));
+        lanes_[i].deficit += static_cast<double>(effective_weight_locked(i, mod));
         if (lanes_[i].deficit > best_def) {
             best_def = lanes_[i].deficit;
             best = static_cast<int>(i);

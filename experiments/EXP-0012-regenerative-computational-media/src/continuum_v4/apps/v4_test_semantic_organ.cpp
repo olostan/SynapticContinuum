@@ -392,6 +392,28 @@ void test_hub_external_transport_and_golden_dump() {
     assert(!hub_bad_cfg.configure_external_semantic_organ("127.0.0.1:18741", 2, 5000, "lin_test", "", gk, &err));
     assert(!hub_bad_cfg.configure_external_semantic_organ("127.0.0.1:18741", 2, 5000, "", "fp_test", gk, &err));
 
+    // 5b. Strict sensory silence separation: external semantic queries suppressed, internal recall allowed
+    hub.set_external_queries_enabled(false);
+    assert(!hub.external_queries_enabled());
+    IntentEnvelope silence_env = env;
+    silence_env.intent_id = IntentId{1, 199};
+    silence_env.wait_generation = 1;
+    assert(!hub.try_submit_external_request(silence_env, 2, 350, {}, 10, false, &err));
+    assert(hub.ext_silence_suppressed() == 1u);
+    assert(err.find("silence") != std::string::npos);
+    // Internal episodic recall stays allowed during silence
+    EpisodicOrganEntry mem_e;
+    mem_e.window_id = WindowId{1, 1};
+    mem_e.geom_key = gk;
+    mem_e.public_release_seq = 5;
+    mem_e.observed_ms = 50;
+    make_unit_vec(mem_e.z_256, 0.1f);
+    hub.ingest_public_memory(mem_e);
+    OrganResponse internal_resp{};
+    assert(hub.query_episodic_organ(silence_env, 10, 350, false, internal_resp));
+    assert(internal_resp.status == 0u);
+    hub.set_external_queries_enabled(true);
+
     // 6. Concurrent checkpoint + external request/feedback pressure (no lock inversion / deadlock, P0 #1)
     return_wrong_fp.store(false);
     return_refuse.store(false);
@@ -478,7 +500,7 @@ void test_hub_external_transport_and_golden_dump() {
 
 void test_organ_events_logger() {
     namespace fs = std::filesystem;
-    const fs::path p = "/mnt/work/v4_scratch/work_b/test_organ_events.jsonl";
+    const fs::path p = fs::temp_directory_path() / "v4_test_organ_events.jsonl";
     std::error_code ec;
     fs::remove(p, ec);
     OrganEventsLogger log;
@@ -519,12 +541,189 @@ void test_organ_events_logger() {
 
 }  // namespace
 
+void test_refusal_reason_propagation() {
+    namespace fs = std::filesystem;
+    int lfd = ::socket(AF_INET, SOCK_STREAM, 0);
+    assert(lfd >= 0);
+    int opt = 1;
+    setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    struct sockaddr_in sa{};
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    sa.sin_port = 0;
+    assert(::bind(lfd, reinterpret_cast<struct sockaddr*>(&sa), sizeof(sa)) == 0);
+    assert(::listen(lfd, 8) == 0);
+    socklen_t sl = sizeof(sa);
+    assert(::getsockname(lfd, reinterpret_cast<struct sockaddr*>(&sa), &sl) == 0);
+    uint16_t port = ntohs(sa.sin_port);
+
+    std::atomic<bool> stop{false};
+    std::atomic<int> mode{0};  // 0=reason string, 1=empty str_u16(""), 2=legacy omitted, 3=bad trailing byte
+    std::thread srv([&]() {
+        while (!stop.load()) {
+            struct pollfd pfd{lfd, POLLIN, 0};
+            if (::poll(&pfd, 1, 50) <= 0) continue;
+            int cfd = ::accept(lfd, nullptr, nullptr);
+            if (cfd < 0) continue;
+            uint8_t hdr[V4SO_HEADER_SIZE];
+            read_all(cfd, hdr, V4SO_HEADER_SIZE);
+            uint16_t kind = 0;
+            uint32_t plen = 0;
+            std::string e;
+            assert(v4so_decode_header(hdr, kind, plen, &e));
+            std::vector<uint8_t> payload(plen);
+            if (plen > 0) read_all(cfd, payload.data(), plen);
+            if (kind == V4SO_KIND_QUERY) {
+                V4soReader r(payload.data(), payload.size());
+                std::string lin, fp;
+                LogicalId iid, tid, sid;
+                uint64_t wgen, cms, dms, asof;
+                uint32_t okind, cid;
+                GeometryKey gk;
+                assert(r.str_u16(lin) && r.lid(iid) && r.lid(tid) && r.lid(sid) &&
+                       r.u64(wgen) && r.u64(cms) && r.u64(dms) && r.u64(asof) &&
+                       r.u32(okind) && r.u32(cid) && r.geom(gk) && r.str_u16(fp));
+                V4soWriter rw;
+                rw.str_u16(lin);
+                rw.lid(iid);
+                rw.u64(wgen);
+                rw.u32(static_cast<uint32_t>(SemanticStatus::REFUSED));
+                rw.u64(7); rw.u64(1); rw.u64(1234); rw.u64(asof);
+                rw.geom(gk);
+                rw.str_u16("fp_test");
+                rw.u8(0);
+                const int m = mode.load();
+                if (m == 0) {
+                    rw.str_u16("insufficient_corpus_relevance");
+                } else if (m == 1) {
+                    rw.str_u16("");
+                } else if (m == 3) {
+                    rw.u8(0xAA);
+                }
+                std::vector<uint8_t> out;
+                assert(v4so_encode_frame(V4SO_KIND_RESPONSE, rw.bytes(), out));
+                write_all(cfd, out.data(), out.size());
+            }
+            ::close(cfd);
+        }
+    });
+
+    OrganHub hub;
+    GeometryKey gk{1, 1, V4_DIM, 55};
+    CapabilityDesc cap;
+    cap.cap_id = 2;
+    cap.geom_key = gk;
+    cap.timeout_ms = 5000;
+    cap.max_outstanding = 8;
+    cap.enabled = true;
+    assert(hub.register_capability(cap));
+    std::string err;
+    assert(hub.configure_external_semantic_organ(
+        "127.0.0.1:" + std::to_string(port), 2, 5000, "lin_test", "fp_test", gk, &err));
+    hub.start_worker();
+
+    const fs::path p = fs::temp_directory_path() / "v4_test_refusal_reasons.jsonl";
+    std::error_code ec;
+    fs::remove(p, ec);
+    OrganEventsLogger log;
+    assert(log.configure(p.string(), "x299", "run_refusal_test", "lin_test", 1u, false));
+
+    auto run_case = [&](int m, uint64_t seq, uint64_t wgen) -> SemanticReplyBundle {
+        mode.store(m);
+        IntentEnvelope env{};
+        env.intent_id = IntentId{1, seq};
+        env.traj_id = TrajId{1, 1};
+        env.source_act_id = ActId{1, 2};
+        env.wait_generation = wgen;
+        env.created_ms = 100;
+        env.deadline_ms = 5100;
+        env.organ_kind = 1;
+        float qv[V4_DIM];
+        make_unit_vec(qv, 0.2f);
+        for (uint32_t d = 0; d < V4_DIM; ++d) env.query_fp16[d] = v4_f32_to_f16(qv[d]);
+        assert(hub.try_submit_external_request(env, 2, 100 + seq, {}, 10, false, &err));
+        std::vector<SemanticReplyBundle> bundles;
+        for (int i = 0; i < 100 && bundles.empty(); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            hub.drain_external_bundles(8, bundles);
+        }
+        assert(bundles.size() == 1);
+        OrganEventRecord ev;
+        ev.lifetime_ms = 200 + seq;
+        ev.intent_id = bundles[0].intent_id;
+        ev.wait_generation = bundles[0].wait_generation;
+        ev.has_wait_generation = true;
+        ev.phase = "refusal";
+        ev.capability = "semantic_external";
+        ev.status = semantic_status_name(bundles[0].status);
+        ev.provenance = "derived_shared";
+        ev.reason = bundles[0].reason;
+        assert(log.try_emit(ev));
+        return bundles[0];
+    };
+
+    // Case 0: wire REFUSED with "insufficient_corpus_relevance"
+    auto b0 = run_case(0, 901, 1);
+    assert(b0.status == SemanticStatus::REFUSED);
+    assert(b0.reason == "insufficient_corpus_relevance");
+    assert(hub.lookup_response_reason(b0.intent_id, b0.wait_generation) == "insufficient_corpus_relevance");
+
+    // Case 1: wire REFUSED with explicit empty string ""
+    auto b1 = run_case(1, 902, 2);
+    assert(b1.status == SemanticStatus::REFUSED);
+    assert(b1.reason == "unavailable");
+    assert(hub.lookup_response_reason(b1.intent_id, b1.wait_generation) == "unavailable");
+
+    // Case 2: legacy V4SO/1 wire REFUSED omitting reason entirely
+    auto b2 = run_case(2, 903, 3);
+    assert(b2.status == SemanticStatus::REFUSED);
+    assert(b2.reason == "unavailable");
+
+    // Case 3: malformed trailing byte rejected as ERROR_UNKNOWN (not silently accepted)
+    auto b3 = run_case(3, 904, 4);
+    assert(b3.status == SemanticStatus::ERROR_UNKNOWN);
+    assert(!b3.reason.empty());
+
+    // Direct logger check: empty reason emits "unavailable" for refusal/non-OK, null for dispatch
+    OrganEventRecord empty_disp;
+    empty_disp.phase = "dispatch";
+    empty_disp.capability = "semantic_external";
+    empty_disp.status = "PENDING";
+    assert(OrganEventsLogger::format_json_line(10, empty_disp, false).find("\"reason\":null") != std::string::npos);
+    OrganEventRecord empty_ref;
+    empty_ref.phase = "refusal";
+    empty_ref.capability = "semantic_external";
+    empty_ref.status = "REFUSED";
+    assert(OrganEventsLogger::format_json_line(11, empty_ref, false).find("\"reason\":\"unavailable\"") != std::string::npos);
+
+    hub.stop_worker();
+    log.stop();
+    stop.store(true);
+    srv.join();
+    ::close(lfd);
+
+    std::ifstream ifs(p);
+    std::string l0, l1, l2, l3;
+    assert(std::getline(ifs, l0) && std::getline(ifs, l1) && std::getline(ifs, l2) && std::getline(ifs, l3));
+    assert(l0.find("\"phase\":\"refusal\"") != std::string::npos);
+    assert(l0.find("\"reason\":\"insufficient_corpus_relevance\"") != std::string::npos);
+    assert(l1.find("\"phase\":\"refusal\"") != std::string::npos);
+    assert(l1.find("\"reason\":\"unavailable\"") != std::string::npos);
+    assert(l2.find("\"phase\":\"refusal\"") != std::string::npos);
+    assert(l2.find("\"reason\":\"unavailable\"") != std::string::npos);
+    assert(l3.find("\"status\":\"ERROR_UNKNOWN\"") != std::string::npos);
+    fs::remove(p, ec);
+
+    std::cout << "[PASS] organ refusal reason propagation (wire reason, empty->unavailable, legacy, malformed)\n";
+}
+
 int main() {
     test_loopback_validation();
     test_status_mapping();
     test_codec_and_malformed();
     test_hub_external_transport_and_golden_dump();
     test_organ_events_logger();
+    test_refusal_reason_propagation();
     std::cout << "ALL C++ SEMANTIC ORGAN TESTS PASSED\n";
     return 0;
 }

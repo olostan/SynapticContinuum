@@ -233,6 +233,14 @@ void print_usage(const char* argv0) {
               << "  --retention-policy R0|R1   (default: R1)\n"
               << "  --rdv-birth-dist FLOAT     (default: 0.08)\n"
               << "  --max-frontiers N          (default: 64)\n"
+              << "  --ablate-history           (matched control: drop own/ancestor/group history)\n"
+              << "  --ablate-context           (matched control: C0 + disable A1/A2/A3/D1)\n"
+              << "  --no-cold-recall           (matched control: disable cold tier recall)\n"
+              << "  --h1b-contrast-mode consecutive|regime (default: consecutive)\n"
+              << "  --n-tracks N               (default: 0 = legacy single-track)\n"
+              << "  --world-split all|train_dev|holdout_episode|holdout_combo|holdout_regime|holdout_xling\n"
+              << "  --sample-store-max N       (default: 8192)\n"
+              << "  --freeze-learning          (disable learner refits & model updates)\n"
               << "  --host-id ID\n"
               << "  --ckpt-in DIR\n"
               << "  --ckpt-out DIR\n"
@@ -326,6 +334,28 @@ int main(int argc, char** argv) {
         else if (arg == "--host-id") cfg.host_id = need("--host-id");
         else if (arg == "--rdv-birth-dist") cfg.rdv_birth_dist = std::stof(need("--rdv-birth-dist"));
         else if (arg == "--max-frontiers") cfg.max_frontiers = static_cast<uint32_t>(std::stoul(need("--max-frontiers")));
+        else if (arg == "--ablate-history") cfg.ablate_history = true;
+        else if (arg == "--ablate-context") cfg.ablate_context = true;
+        else if (arg == "--no-cold-recall") cfg.enable_cold_recall = false;
+        else if (arg == "--h1b-contrast-mode") {
+            std::string v = need("--h1b-contrast-mode");
+            cfg.h1b_contrast_mode = (v == "regime") ? v4::H1bContrastMode::REGIME
+                                                    : v4::H1bContrastMode::CONSECUTIVE;
+        }
+        else if (arg == "--n-tracks") {
+            cfg.n_tracks = static_cast<uint32_t>(std::stoul(need("--n-tracks")));
+            cfg.n_tracks_explicit = true;
+        }
+        else if (arg == "--world-split") {
+            cfg.world_split = need("--world-split");
+            cfg.world_split_explicit = true;
+        }
+        else if (arg == "--sample-store-max") {
+            cfg.sample_store_max_samples = static_cast<size_t>(std::stoull(need("--sample-store-max")));
+        }
+        else if (arg == "--freeze-learning") {
+            cfg.freeze_learning = true;
+        }
         else if (arg == "--rep-law") {
             std::string v = need("--rep-law");
             if (v == "H0") cfg.rep_mode = v4::HBasisMode::H0_ABSENT;

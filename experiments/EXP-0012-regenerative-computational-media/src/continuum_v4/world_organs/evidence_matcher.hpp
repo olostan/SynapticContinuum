@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -119,15 +120,34 @@ struct EvidenceSummaryStats {
     float    mean_uncertainty    = 0.0f;
 };
 
+struct EvidenceLinkRecord {
+    PredId               pred_id;
+    ActId                matched_obs_act_id;
+    EvidenceSummaryStats stats;
+};
+
 struct EvidenceView {
     uint64_t version = 0;
     std::unordered_map<uint64_t, EvidenceSummaryStats> by_act_hash;
     std::unordered_map<uint64_t, EvidenceSummaryStats> by_ctx_hash;
+    std::unordered_map<uint64_t, EvidenceLinkRecord>   link_by_act_hash;
 
     bool lookup_act(ActId id, EvidenceSummaryStats& out) const {
         auto it = by_act_hash.find(hash_logical_id(id.id));
         if (it == by_act_hash.end()) return false;
         out = it->second;
+        return true;
+    }
+    bool lookup_for_act(const ActId& act_id,
+                        PredId& out_pred_id,
+                        ActId& out_obs_act_id,
+                        EvidenceSummaryStats& out_stats) const {
+        if (!act_id.valid()) return false;
+        auto it = link_by_act_hash.find(hash_logical_id(act_id.id));
+        if (it == link_by_act_hash.end()) return false;
+        out_pred_id    = it->second.pred_id;
+        out_obs_act_id = it->second.matched_obs_act_id;
+        out_stats      = it->second.stats;
         return true;
     }
     bool lookup_ctx(uint64_t ctx_sig_hash, EvidenceSummaryStats& out) const {
@@ -190,18 +210,18 @@ public:
                                                          uint64_t target_release_seq);
 
     // Immutable bounded ledger view for ContextBuilder, ModulationController, ModelBank.
-    std::shared_ptr<const EvidenceView> evidence_view() const { return published_view_; }
+    std::shared_ptr<const EvidenceView> evidence_view() const;
 
     // Persistence of open commitments, reliability priors, group credits, bounded ledger.
     void serialize_state(std::vector<uint8_t>& out) const;
     bool deserialize_state(const uint8_t* data, size_t len);
 
-    const DenominatorStats& stats() const { return stats_; }
+    DenominatorStats stats() const;
     SourceReliability reliability(uint64_t source_id_hash) const;
     float group_credit_used(uint32_t independent_group_key) const;
-    size_t open_count() const { return open_.size(); }
-    size_t evidence_count() const { return evidence_log_.size(); }
-    const std::vector<EvidenceRecord>& evidence_log() const { return evidence_log_; }
+    size_t open_count() const;
+    size_t evidence_count() const;
+    std::vector<EvidenceRecord> evidence_log() const;
     void reset(uint64_t ns_epoch = 1ULL);
 
 private:
@@ -216,9 +236,13 @@ private:
                        const ObservationPacket& obs,
                        ActId published_act_id,
                        EvidenceRecord& out_ev);
+    void ingest_observation_locked(const ObservationPacket& obs,
+                                   ActId published_act_id,
+                                   std::vector<EvidenceRecord>& out_records);
     void append_ledger(const EvidenceRecord& ev, uint64_t ctx_sig_hash);
     void rebuild_view();
 
+    mutable std::mutex                               mu_;
     uint64_t ns_epoch_     = 1ULL;
     uint64_t evid_seq_     = 0;
     uint64_t view_version_ = 0;

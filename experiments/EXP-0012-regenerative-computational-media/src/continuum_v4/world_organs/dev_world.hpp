@@ -29,9 +29,39 @@ enum class WorldAction : uint32_t {
 };
 
 enum class WorldRegime : uint8_t {
-    NORMAL_GRAVITY = 0,
-    LOW_GRAVITY    = 1
+    NORMAL_GRAVITY  = 0,
+    LOW_GRAVITY     = 1,
+    HIGH_FRICTION   = 2,
+    REVERSE_GRAVITY = 3
 };
+
+// Explicit disjoint dataset split selector (Campaign 01 384-item fixture).
+enum class WorldSplit : uint8_t {
+    ALL             = 0,
+    TRAIN_DEV       = 1,
+    HOLDOUT_EPISODE = 2,
+    HOLDOUT_COMBO   = 3,
+    HOLDOUT_REGIME  = 4,
+    HOLDOUT_XLING   = 5
+};
+
+// Natural-scale multi-track configuration (e.g. 64 / 256 / 1024+ independent active tracks).
+struct TrackConfig {
+    uint32_t num_tracks          = 1;
+    uint32_t step_interval_ms    = 3000;
+    uint32_t horizon_ms          = 1000;
+    uint32_t min_delay_ms        = 0;
+    uint32_t max_delay_ms        = 400;
+    float    alt_source_prob     = 0.35f;
+    float    contradiction_prob  = 0.15f;
+    float    occlusion_prob      = 0.15f;
+    float    multi_instance_prob = 0.50f;
+    bool     stagger_start       = true;
+    bool     diverse_regimes     = false;
+    bool     record_truths       = true;
+};
+
+struct TrackRuntimeState;
 
 enum class EpisodeKind : uint8_t {
     SUPPORT_REST            = 0,
@@ -61,6 +91,16 @@ struct WorldEntityState {
     uint64_t    action_due_sim_ms  = 0;
     uint32_t    last_action_code   = 0;
     uint32_t    episode_step       = 0;
+};
+
+struct TrackRuntimeState {
+    uint64_t         rng_state       = 0;
+    uint64_t         episode_seq     = 0;
+    uint64_t         next_due_sim_ms = 0;
+    uint8_t          regime          = 0;
+    uint8_t          active          = 1;
+    uint16_t         pad             = 0;
+    WorldEntityState entity;
 };
 
 struct PendingWorldAction {
@@ -195,9 +235,42 @@ public:
 
     void set_regime(WorldRegime regime);
     WorldRegime regime() const { return regime_; }
-    void set_holdout_split(bool holdout) { holdout_split_ = holdout; }
+    void set_holdout_split(bool holdout) {
+        holdout_split_ = holdout;
+        split_ = holdout ? WorldSplit::HOLDOUT_EPISODE : WorldSplit::ALL;
+    }
     bool holdout_split() const { return holdout_split_; }
+    void set_split(WorldSplit split) {
+        split_ = split;
+        holdout_split_ = (split != WorldSplit::ALL && split != WorldSplit::TRAIN_DEV);
+    }
+    WorldSplit split() const { return split_; }
+    struct WorldTransitionResult {
+        WorldSplit prev_split = WorldSplit::ALL;
+        WorldSplit effective_split = WorldSplit::ALL;
+        uint32_t   prev_tracks = 1u;
+        uint32_t   effective_tracks = 1u;
+        uint32_t   drained_pending_packets = 0u;
+        uint32_t   drained_pending_actions = 0u;
+        uint64_t   release_watermark = 0ULL;
+        bool       applied = false;
+    };
+    WorldTransitionResult apply_prospective_transition(WorldSplit new_split,
+                                                       uint32_t new_n_tracks,
+                                                       bool diverse_regimes);
+    WorldSplit effective_split() const { return split_; }
+    uint32_t effective_num_tracks() const { return multi_track_enabled_ ? static_cast<uint32_t>(tracks_.size()) : 1u; }
+    static const char* split_name(WorldSplit s);
     const WorldEntityState& entity_state() const { return entity_; }
+
+    // Configure naturally scaled independent concurrent active tracks (Campaign 01).
+    void configure_multi_track(const TrackConfig& cfg);
+    void disable_multi_track();
+    void set_track_regime(uint32_t track_idx, WorldRegime regime);
+    uint32_t track_count() const { return multi_track_enabled_ ? static_cast<uint32_t>(tracks_.size()) : 1u; }
+    bool multi_track_enabled() const { return multi_track_enabled_; }
+    const TrackConfig& track_config() const { return track_cfg_; }
+    bool is_c01_384() const { return is_c01_384_; }
 
     // Emit a raw synthetic/unit-test observation packet with monotone release_seq.
     ObservationPacket emit_custom_packet(const float z_256[V4_DIM],
@@ -242,8 +315,19 @@ public:
 
 private:
     uint64_t next_rand();
+    uint64_t next_rand_state(uint64_t& state);
     uint32_t pick_in_range(uint32_t lo, uint32_t hi_inclusive);
+    uint32_t pick_in_range_with(uint64_t& state, uint32_t lo, uint32_t hi_inclusive) const;
+    uint32_t pick_c01_item(uint64_t& state, const char* role_tag, WorldRegime reg, uint8_t variant = 0) const;
     uint32_t pick_distractor(uint32_t exclude_a, uint32_t exclude_b);
+    uint32_t pick_distractor_with(uint64_t& state, uint32_t exclude_a, uint32_t exclude_b) const;
+    void advance_multi_track(uint64_t sim_ms,
+                             uint64_t lifetime_ms,
+                             std::vector<ObservationPacket>& out_packets);
+    void emit_track_episode(uint32_t track_idx,
+                            uint64_t sim_ms,
+                            uint64_t lifetime_ms,
+                            std::vector<ObservationPacket>& pending_emit);
     ObservationPacket make_packet(uint32_t item_idx,
                                   uint64_t sim_ms,
                                   uint64_t lifetime_ms,
@@ -279,6 +363,7 @@ private:
     GeometryFixture            fixture_;
     bool                       loaded_ = false;
     bool                       is_world_eg2_128_ = false;
+    bool                       is_c01_384_ = false;
 
     uint64_t                   rng_state_ = 0x517CC1B727220A95ULL;
     uint64_t                   world_epoch_ = 1;
@@ -294,7 +379,11 @@ private:
     uint64_t                   alt_source_hash_ = 0;
 
     WorldRegime                regime_ = WorldRegime::NORMAL_GRAVITY;
+    WorldSplit                 split_  = WorldSplit::ALL;
     bool                       holdout_split_ = false;
+    bool                       multi_track_enabled_ = false;
+    TrackConfig                track_cfg_;
+    std::vector<TrackRuntimeState> tracks_;
     WorldEntityState                entity_;
     std::vector<PendingWorldAction> pending_actions_;
     std::vector<ScheduledPacket>    scheduled_packets_;

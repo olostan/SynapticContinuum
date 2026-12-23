@@ -29,31 +29,55 @@ V4_HD bool v4_vec_all_finite(const float* a, uint32_t n) {
     return true;
 }
 
-V4_HD bool v4_normalize_safe(const float* src, float* dst, uint32_t n) {
+// Status returned by safe normalization and decode primitives.
+// Distinguishes finite-input norm collapse (DEGENERATE_NORM) from genuine
+// NaN/Inf non-finite inputs or intermediates (NONFINITE).
+enum class DecodeStatus : uint8_t {
+    OK              = 0,
+    DEGENERATE_NORM = 1,
+    NONFINITE       = 2
+};
+
+V4_HD DecodeStatus v4_normalize_status(const float* src, float* dst, uint32_t n) {
     float n2 = 0.0f;
     for (uint32_t i = 0; i < n; ++i) {
-        if (!v4_isfinite(src[i])) return false;
+        if (!v4_isfinite(src[i])) return DecodeStatus::NONFINITE;
         n2 += src[i] * src[i];
     }
+    if (!v4_isfinite(n2)) return DecodeStatus::NONFINITE;
     float norm = v4_sqrtf(n2);
-    if (!v4_isfinite(norm) || norm < V4_NORM_EPS) return false;
+    if (!v4_isfinite(norm)) return DecodeStatus::NONFINITE;
+    if (norm < V4_NORM_EPS) return DecodeStatus::DEGENERATE_NORM;
     float inv = 1.0f / norm;
     for (uint32_t i = 0; i < n; ++i) dst[i] = src[i] * inv;
-    return true;
+    return DecodeStatus::OK;
+}
+
+V4_HD bool v4_normalize_safe(const float* src, float* dst, uint32_t n) {
+    return v4_normalize_status(src, dst, n) == DecodeStatus::OK;
 }
 
 // ---------------------------------------------------------------------------
 // Ambient decode N(z + clip(d, 2.0)) and local tangent control T_z(d)
 // ---------------------------------------------------------------------------
-V4_HD bool v4_decode_ambient(const float z[V4_DIM],
-                             const float d[V4_DIM],
-                             float out[V4_DIM]) {
+V4_HD DecodeStatus v4_decode_ambient_status(const float z[V4_DIM],
+                                            const float d[V4_DIM],
+                                            float out[V4_DIM]) {
+    if (!v4_vec_all_finite(z, V4_DIM) || !v4_vec_all_finite(d, V4_DIM)) {
+        return DecodeStatus::NONFINITE;
+    }
     float dn = v4_vec_norm(d, V4_DIM);
-    if (!v4_isfinite(dn)) return false;
+    if (!v4_isfinite(dn)) return DecodeStatus::NONFINITE;
     float scale = (dn > V4_CLIP_AMBIENT_D) ? (V4_CLIP_AMBIENT_D / dn) : 1.0f;
     float tmp[V4_DIM];
     for (uint32_t i = 0; i < V4_DIM; ++i) tmp[i] = z[i] + d[i] * scale;
-    return v4_normalize_safe(tmp, out, V4_DIM);
+    return v4_normalize_status(tmp, out, V4_DIM);
+}
+
+V4_HD bool v4_decode_ambient(const float z[V4_DIM],
+                             const float d[V4_DIM],
+                             float out[V4_DIM]) {
+    return v4_decode_ambient_status(z, d, out) == DecodeStatus::OK;
 }
 
 V4_HD void v4_project_tangent(const float z[V4_DIM],
@@ -63,25 +87,41 @@ V4_HD void v4_project_tangent(const float z[V4_DIM],
     for (uint32_t i = 0; i < V4_DIM; ++i) t_out[i] = d[i] - zd * z[i];
 }
 
-V4_HD bool v4_decode_tangent(const float z[V4_DIM],
-                             const float d[V4_DIM],
-                             float out[V4_DIM]) {
+V4_HD DecodeStatus v4_decode_tangent_status(const float z[V4_DIM],
+                                            const float d[V4_DIM],
+                                            float out[V4_DIM]) {
+    if (!v4_vec_all_finite(z, V4_DIM) || !v4_vec_all_finite(d, V4_DIM)) {
+        return DecodeStatus::NONFINITE;
+    }
     float td[V4_DIM];
     v4_project_tangent(z, d, td);
     float tn = v4_vec_norm(td, V4_DIM);
-    if (!v4_isfinite(tn)) return false;
+    if (!v4_isfinite(tn)) return DecodeStatus::NONFINITE;
     float scale = (tn > V4_TANGENT_MAX_R) ? (V4_TANGENT_MAX_R / tn) : 1.0f;
     float tmp[V4_DIM];
     for (uint32_t i = 0; i < V4_DIM; ++i) tmp[i] = z[i] + td[i] * scale;
-    return v4_normalize_safe(tmp, out, V4_DIM);
+    return v4_normalize_status(tmp, out, V4_DIM);
+}
+
+V4_HD bool v4_decode_tangent(const float z[V4_DIM],
+                             const float d[V4_DIM],
+                             float out[V4_DIM]) {
+    return v4_decode_tangent_status(z, d, out) == DecodeStatus::OK;
+}
+
+V4_HD DecodeStatus v4_decode_step_status(const float z[V4_DIM],
+                                         const float d[V4_DIM],
+                                         bool tangent_control,
+                                         float out[V4_DIM]) {
+    return tangent_control ? v4_decode_tangent_status(z, d, out)
+                           : v4_decode_ambient_status(z, d, out);
 }
 
 V4_HD bool v4_decode_step(const float z[V4_DIM],
                           const float d[V4_DIM],
                           bool tangent_control,
                           float out[V4_DIM]) {
-    return tangent_control ? v4_decode_tangent(z, d, out)
-                           : v4_decode_ambient(z, d, out);
+    return v4_decode_step_status(z, d, tangent_control, out) == DecodeStatus::OK;
 }
 
 // ---------------------------------------------------------------------------
@@ -200,6 +240,26 @@ V4_HD void v4_compute_f1_base(const float slot_vecs[V4_F1_SLOTS][V4_DIM],
 // ---------------------------------------------------------------------------
 // Predictive operators P0, P1, P2a, P2b (+ optional H residual)
 // ---------------------------------------------------------------------------
+V4_HD DecodeStatus v4_eval_p0_status(const float z[V4_DIM],
+                                      const float recent_disp[V4_DIM],
+                                      bool has_recent_disp,
+                                      float recent_dt_ms,
+                                      float horizon_ms,
+                                      bool horizon_known,
+                                      bool tangent_control,
+                                      float out_z[V4_DIM]) {
+    if (!has_recent_disp) {
+        return v4_normalize_status(z, out_z, V4_DIM);
+    }
+    float ratio = 1.0f;
+    if (horizon_known && recent_dt_ms > 1e-3f) {
+        ratio = v4_clamp(horizon_ms / recent_dt_ms, 0.25f, 4.0f);
+    }
+    float d[V4_DIM];
+    for (uint32_t i = 0; i < V4_DIM; ++i) d[i] = recent_disp[i] * ratio;
+    return v4_decode_step_status(z, d, tangent_control, out_z);
+}
+
 V4_HD bool v4_eval_p0(const float z[V4_DIM],
                       const float recent_disp[V4_DIM],
                       bool has_recent_disp,
@@ -208,16 +268,25 @@ V4_HD bool v4_eval_p0(const float z[V4_DIM],
                       bool horizon_known,
                       bool tangent_control,
                       float out_z[V4_DIM]) {
-    if (!has_recent_disp) {
-        return v4_normalize_safe(z, out_z, V4_DIM);
-    }
+    return v4_eval_p0_status(z, recent_disp, has_recent_disp, recent_dt_ms,
+                             horizon_ms, horizon_known, tangent_control, out_z) == DecodeStatus::OK;
+}
+
+V4_HD DecodeStatus v4_eval_p1_status(const float z[V4_DIM],
+                                      const float z_i[V4_DIM],
+                                      const float y_i[V4_DIM],
+                                      float cand_dt_ms,
+                                      float horizon_ms,
+                                      bool horizon_known,
+                                      bool tangent_control,
+                                      float out_z[V4_DIM]) {
     float ratio = 1.0f;
-    if (horizon_known && recent_dt_ms > 1e-3f) {
-        ratio = v4_clamp(horizon_ms / recent_dt_ms, 0.25f, 4.0f);
+    if (horizon_known && cand_dt_ms > 1e-3f) {
+        ratio = v4_clamp(horizon_ms / cand_dt_ms, 0.25f, 4.0f);
     }
     float d[V4_DIM];
-    for (uint32_t i = 0; i < V4_DIM; ++i) d[i] = recent_disp[i] * ratio;
-    return v4_decode_step(z, d, tangent_control, out_z);
+    for (uint32_t i = 0; i < V4_DIM; ++i) d[i] = (y_i[i] - z_i[i]) * ratio;
+    return v4_decode_step_status(z, d, tangent_control, out_z);
 }
 
 V4_HD bool v4_eval_p1(const float z[V4_DIM],
@@ -228,20 +297,15 @@ V4_HD bool v4_eval_p1(const float z[V4_DIM],
                       bool horizon_known,
                       bool tangent_control,
                       float out_z[V4_DIM]) {
-    float ratio = 1.0f;
-    if (horizon_known && cand_dt_ms > 1e-3f) {
-        ratio = v4_clamp(horizon_ms / cand_dt_ms, 0.25f, 4.0f);
-    }
-    float d[V4_DIM];
-    for (uint32_t i = 0; i < V4_DIM; ++i) d[i] = (y_i[i] - z_i[i]) * ratio;
-    return v4_decode_step(z, d, tangent_control, out_z);
+    return v4_eval_p1_status(z, z_i, y_i, cand_dt_ms, horizon_ms, horizon_known,
+                             tangent_control, out_z) == DecodeStatus::OK;
 }
 
-V4_HD bool v4_eval_p2a(const float z[V4_DIM],
-                       const float f1_base[V4_F1_BASE_DIM],
-                       const ModelWeightsPacket& w,
-                       bool tangent_control,
-                       float out_z[V4_DIM]) {
+V4_HD DecodeStatus v4_eval_p2a_status(const float z[V4_DIM],
+                                       const float f1_base[V4_F1_BASE_DIM],
+                                       const ModelWeightsPacket& w,
+                                       bool tangent_control,
+                                       float out_z[V4_DIM]) {
     float cn[V4_F1_BASE_DIM];
     for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
         float sd = w.normalizer_std[j];
@@ -254,17 +318,25 @@ V4_HD bool v4_eval_p2a(const float z[V4_DIM],
         acc += v4_vec_dot(w.W_c + i * V4_F1_BASE_DIM, cn, V4_F1_BASE_DIM);
         d[i] = acc;
     }
-    return v4_decode_step(z, d, tangent_control, out_z);
+    return v4_decode_step_status(z, d, tangent_control, out_z);
 }
 
-V4_HD bool v4_eval_p2b(const float z[V4_DIM],
+V4_HD bool v4_eval_p2a(const float z[V4_DIM],
                        const float f1_base[V4_F1_BASE_DIM],
-                       const float h_vec[V4_H_MAX_DIM],
-                       uint64_t h_mask,
-                       uint32_t h_dim,
                        const ModelWeightsPacket& w,
                        bool tangent_control,
                        float out_z[V4_DIM]) {
+    return v4_eval_p2a_status(z, f1_base, w, tangent_control, out_z) == DecodeStatus::OK;
+}
+
+V4_HD DecodeStatus v4_eval_p2b_status(const float z[V4_DIM],
+                                       const float f1_base[V4_F1_BASE_DIM],
+                                       const float h_vec[V4_H_MAX_DIM],
+                                       uint64_t h_mask,
+                                       uint32_t h_dim,
+                                       const ModelWeightsPacket& w,
+                                       bool tangent_control,
+                                       float out_z[V4_DIM]) {
     float cn[V4_F1_BASE_DIM];
     for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
         float sd = w.normalizer_std[j];
@@ -310,7 +382,19 @@ V4_HD bool v4_eval_p2b(const float z[V4_DIM],
         }
         d[i] = acc;
     }
-    return v4_decode_step(z, d, tangent_control, out_z);
+    return v4_decode_step_status(z, d, tangent_control, out_z);
+}
+
+V4_HD bool v4_eval_p2b(const float z[V4_DIM],
+                       const float f1_base[V4_F1_BASE_DIM],
+                       const float h_vec[V4_H_MAX_DIM],
+                       uint64_t h_mask,
+                       uint32_t h_dim,
+                       const ModelWeightsPacket& w,
+                       bool tangent_control,
+                       float out_z[V4_DIM]) {
+    return v4_eval_p2b_status(z, f1_base, h_vec, h_mask, h_dim, w,
+                              tangent_control, out_z) == DecodeStatus::OK;
 }
 
 // ---------------------------------------------------------------------------

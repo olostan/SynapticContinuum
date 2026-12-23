@@ -622,6 +622,144 @@ def rerank_candidates_llm(
     }
 
 
+def build_causal_trajectory_view(
+    sample: Dict[str, Any],
+    nn_result: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Build a focused causal trajectory microscope view for one selected ActId.
+
+    Explicitly separates:
+      - Material parents vs context recipe slots (candidate inputs, not guaranteed contributors)
+      - Ordered own/ancestor history (oldest -> newest) with explicit Δt time gaps
+      - Associated per-occurrence evidence vs run-global last error
+      - Organ chain metadata when present
+      - Explicit missing / evicted / truncated / vector-dropped gaps
+      - Top candidate interpretations (explicitly NOT literal thoughts)
+    """
+    raw_hist = list(sample.get("history") or [])
+    if sample.get("history_newest_first", True):
+        raw_hist.reverse()
+
+    ordered_history: List[Dict[str, Any]] = []
+    gaps: List[str] = []
+    prev_t: Optional[int] = None
+    for idx, pt in enumerate(raw_hist):
+        t_cur = pt.get("source_time_ms")
+        if t_cur is None:
+            t_cur = pt.get("receipt_ms")
+        if t_cur is None:
+            t_cur = pt.get("lifetime_ms")
+        t_int: Optional[int] = int(t_cur) if isinstance(t_cur, (int, float)) else None
+        dt_ms: Optional[int] = None
+        if prev_t is not None and t_int is not None:
+            dt_ms = t_int - prev_t
+        elif idx > 0:
+            gaps.append(f"history_step_{idx}_missing_time_gap")
+        has_vec = pt.get("z_256") is not None or bool(pt.get("has_vec"))
+        if not has_vec:
+            gaps.append(f"history_step_{idx}_missing_vector")
+        ordered_history.append(
+            {
+                "step": idx,
+                "act_id": pt.get("act_id"),
+                "group_id": pt.get("group_id"),
+                "role": pt.get("role"),
+                "member_role": pt.get("member_role"),
+                "time_ms": t_int,
+                "delta_time_ms": dt_ms,
+                "public_release_seq": pt.get("public_release_seq"),
+                "has_vec": has_vec,
+            }
+        )
+        if t_int is not None:
+            prev_t = t_int
+
+    if sample.get("history_truncated"):
+        gaps.append("history_truncated")
+    if sample.get("history_vectors_dropped"):
+        gaps.append("history_vectors_dropped")
+    if sample.get("capture_status") == "partial":
+        gaps.append(f"partial_capture:{sample.get('capture_reason') or 'size_cap'}")
+
+    material_parents = list(sample.get("material_parents") or [])
+    if not material_parents and sample.get("parents"):
+        material_parents = [{"act_id": p, "kind": "parent"} for p in (sample.get("parents") or [])]
+
+    context_slots = list(sample.get("context_slots") or [])
+    specific_ev = sample.get("specific_evidence")
+    specific_ev_status = sample.get("specific_evidence_status")
+    if not specific_ev_status:
+        specific_ev_status = "linked" if specific_ev is not None else "unavailable_at_capture"
+    if specific_ev is None:
+        gaps.append("specific_evidence_unavailable")
+
+    group_id = sample.get("group_id")
+    has_organ_chain = (
+        sample.get("role") == "QUERY_RESULT"
+        or sample.get("member_role") == "QUERY_RESULT"
+        or (group_id not in (None, "", "0:0"))
+        or sample.get("source_id_hash") is not None
+    )
+
+    top_candidates: List[Dict[str, Any]] = []
+    if nn_result and isinstance(nn_result.get("hits"), list):
+        margin = nn_result.get("top1_top2_margin")
+        ambig = bool(nn_result.get("ambiguous"))
+        for hit in nn_result["hits"][:5]:
+            top_candidates.append(
+                {
+                    "rank": hit.get("rank"),
+                    "text": hit.get("text"),
+                    "category": hit.get("category"),
+                    "cosine": hit.get("cosine"),
+                    "top1_top2_margin": margin,
+                    "ambiguous": ambig,
+                    "role": sample.get("role"),
+                    "provenance": hit.get("provenance") or "verified_anchor_fixture",
+                    "literal_thought": False,
+                }
+            )
+
+    return {
+        "act_id": sample.get("act_id"),
+        "traj_id": sample.get("traj_id"),
+        "role": sample.get("role"),
+        "ordered_history": ordered_history,
+        "material_parents": material_parents,
+        "context_slots_count": len(context_slots),
+        "context_slots": context_slots,
+        "specific_evidence": specific_ev,
+        "specific_evidence_status": specific_ev_status,
+        "run_global_last_matched_err": sample.get("run_global_last_matched_err"),
+        "organ_chain": {
+            "present": has_organ_chain,
+            "group_id": group_id,
+            "source_id_hash": sample.get("source_id_hash"),
+            "member_role": sample.get("member_role"),
+        },
+        "gaps": gaps,
+        "top_candidates": top_candidates,
+        "claim_boundary": "approximate_external_hypotheses_not_literal_thoughts",
+    }
+
+
+def summarize_specific_evidence_gaps(records: Sequence[Dict[str, Any]]) -> Dict[str, int]:
+    """Count linked vs unavailable specific_evidence statuses across a batch of samples or views."""
+    linked = 0
+    unavailable = 0
+    for rec in records:
+        ev = rec.get("specific_evidence")
+        status = rec.get("specific_evidence_status")
+        if status == "linked" or (status is None and ev is not None):
+            linked += 1
+        else:
+            unavailable += 1
+    return {
+        "specific_evidence_linked_count": linked,
+        "specific_evidence_unavailable_count": unavailable,
+    }
+
+
 def interpret_sample_v2(
     sample: Dict[str, Any],
     anchor_set: AnchorSet,
@@ -694,6 +832,7 @@ def interpret_sample_v2(
         sample_geom=sample_geom,
     )
 
+    traj_view = build_causal_trajectory_view(sample, nn)
     result: Dict[str, Any] = {
         "sample_id": sample_id,
         "act_id": sample.get("act_id"),
@@ -709,6 +848,8 @@ def interpret_sample_v2(
         "history_signature_sha256": beam["history_signature_sha256"],
         "nearest_anchors": nn,
         "window_beam": beam,
+        "trajectory_view": traj_view,
+        "specific_evidence_status": traj_view["specific_evidence_status"],
         "geometry_fingerprint": anchor_set.geometry_fingerprint,
         "collection_version": anchor_set.collection_version,
         "approximate_only": True,

@@ -52,6 +52,95 @@ const char* rep_name(HBasisMode h) {
     return "H0";
 }
 
+WorldSplit parse_world_split_str(const std::string& s) {
+    if (s == "train_dev")       return WorldSplit::TRAIN_DEV;
+    if (s == "holdout_episode") return WorldSplit::HOLDOUT_EPISODE;
+    if (s == "holdout_combo")   return WorldSplit::HOLDOUT_COMBO;
+    if (s == "holdout_regime")  return WorldSplit::HOLDOUT_REGIME;
+    if (s == "holdout_xling")   return WorldSplit::HOLDOUT_XLING;
+    return WorldSplit::ALL;
+}
+
+template <typename W = DevWorld>
+const char* world_split_to_cstr(WorldSplit s) {
+    if constexpr (requires { W::split_name(s); }) {
+        return W::split_name(s);
+    } else {
+        switch (s) {
+            case WorldSplit::TRAIN_DEV:       return "train_dev";
+            case WorldSplit::HOLDOUT_EPISODE: return "holdout_episode";
+            case WorldSplit::HOLDOUT_COMBO:   return "holdout_combo";
+            case WorldSplit::HOLDOUT_REGIME:  return "holdout_regime";
+            case WorldSplit::HOLDOUT_XLING:   return "holdout_xling";
+            case WorldSplit::ALL:
+            default:                          return "all";
+        }
+    }
+}
+
+template <typename W>
+WorldSplit world_effective_split_of(const W& w) {
+    if constexpr (requires { w.effective_split(); }) {
+        return w.effective_split();
+    } else {
+        return w.split();
+    }
+}
+
+template <typename W>
+uint32_t world_effective_tracks_of(const W& w) {
+    if constexpr (requires { w.effective_num_tracks(); }) {
+        return w.effective_num_tracks();
+    } else {
+        return w.track_count();
+    }
+}
+
+struct CompatTransitionOutcome {
+    WorldSplit prev_split = WorldSplit::ALL;
+    WorldSplit effective_split = WorldSplit::ALL;
+    uint32_t   prev_tracks = 1u;
+    uint32_t   effective_tracks = 1u;
+    uint32_t   drained_pending_packets = 0u;
+    uint32_t   drained_pending_actions = 0u;
+    uint64_t   release_watermark = 0ULL;
+    bool       applied = false;
+};
+
+template <typename W>
+CompatTransitionOutcome apply_world_transition_compat(W& w,
+                                                      WorldSplit target_split,
+                                                      uint32_t target_tracks,
+                                                      bool diverse_regimes) {
+    CompatTransitionOutcome out{};
+    if constexpr (requires { w.apply_prospective_transition(target_split, target_tracks, diverse_regimes); }) {
+        auto tr = w.apply_prospective_transition(target_split, target_tracks, diverse_regimes);
+        out.prev_split = tr.prev_split;
+        out.effective_split = tr.effective_split;
+        out.prev_tracks = tr.prev_tracks;
+        out.effective_tracks = tr.effective_tracks;
+        out.drained_pending_packets = tr.drained_pending_packets;
+        out.drained_pending_actions = tr.drained_pending_actions;
+        out.release_watermark = tr.release_watermark;
+        out.applied = tr.applied;
+    } else {
+        out.prev_split = w.split();
+        out.prev_tracks = w.track_count();
+        w.set_split(target_split);
+        if (target_tracks > 1u) {
+            TrackConfig tc{};
+            tc.num_tracks = target_tracks;
+            tc.diverse_regimes = diverse_regimes;
+            w.configure_multi_track(tc);
+        }
+        out.effective_split = w.split();
+        out.effective_tracks = w.track_count();
+        out.release_watermark = w.current_public_release_seq();
+        out.applied = true;
+    }
+    return out;
+}
+
 std::string build_profile_str(const EngineConfig& cfg) {
     std::string s = std::string(pred_name(cfg.pred_law)) + "_" + sel_name(cfg.sel_law) + "_" +
                     ctx_name(cfg.context_law) + "_" + (cfg.enable_a3 ? "A3" : (cfg.enable_a1 ? "A1" : "A0")) +
@@ -157,6 +246,14 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     traj_hist_ = std::make_unique<TrajectoryHistoryTable>();
     grp_hist_ = std::make_unique<GroupHistoryIndex>();
 
+    if (cfg_.ablate_context) {
+        cfg_.context_law = ContextLaw::C0_ENDPOINT;
+        cfg_.enable_a1 = false;
+        cfg_.enable_a2 = false;
+        cfg_.enable_a3 = false;
+        cfg_.enable_d1 = false;
+    }
+
     AssociationConfig acfg;
     acfg.enable_a1 = cfg_.enable_a1;
     acfg.enable_a2 = cfg_.enable_a2;
@@ -177,6 +274,7 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     cbcfg.t1_hab_boost = cfg_.t1_hab_boost;
     cbcfg.a1_admit_threshold = cfg_.a1_admit_threshold;
     cbcfg.enable_cold_recall = cfg_.enable_cold_recall;
+    cbcfg.ablate_history = cfg_.ablate_history;
     ctx_builder_ = std::make_unique<ContextBuilder>(cbcfg);
 
     ModControllerConfig mcfg;
@@ -187,8 +285,22 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
 
     law_reg_ = std::make_unique<LawRegistry>();
     register_default_laws();
-    sample_store_ = std::make_unique<SampleStore>();
+    SampleStoreConfig sscfg;
+    sscfg.max_samples = std::max<size_t>(16u, cfg_.sample_store_max_samples);
+    sample_store_ = std::make_unique<SampleStore>(sscfg);
     model_bank_ = std::make_unique<ModelBank>(cfg_.max_model_slots);
+    {
+        std::lock_guard<std::mutex> mlk(model_bank_mu_);
+        resident_slot_pkgs_.clear();
+        model_publication_gen_ = 0ULL;
+    }
+    {
+        std::lock_guard<std::mutex> ulk(model_upload_mu_);
+        model_upload_q_.clear();
+        pending_candidates_by_regime_.clear();
+    }
+    next_model_pkg_id_.store(1u, std::memory_order_relaxed);
+    next_h_version_.store(1u, std::memory_order_relaxed);
     learner_ = std::make_unique<LearnerRidge>();
     rep_h1_ = std::make_unique<RepH1>();
     rep_h1_->reset_h0();
@@ -208,6 +320,14 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         if (!loaded) { if (err) *err = "continuum_engine: no fixture found (pass --fixture)"; return false; }
     }
     world_->reset(cfg_.seed, 1ULL, cfg_.silence_start_ms, cfg_.silence_end_ms);
+    const WorldSplit requested_split = parse_world_split_str(cfg_.world_split);
+    world_->set_split(requested_split);
+    if (cfg_.n_tracks > 1u) {
+        TrackConfig tc{};
+        tc.num_tracks = cfg_.n_tracks;
+        tc.diverse_regimes = world_->is_c01_384();
+        world_->configure_multi_track(tc);
+    }
     matcher_ = std::make_unique<EvidenceMatcher>(cfg_.initial_ns_epoch + 1000ULL);
 
     microscope_ = std::make_unique<SemanticMicroscope>();
@@ -250,9 +370,33 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     }
 
     sim_clock_ms_ = world_->current_sim_ms();
+    current_sim_ms_.store(sim_clock_ms_, std::memory_order_relaxed);
+    current_lifetime_ms_.store(lifetime_offset_ms_, std::memory_order_relaxed);
     last_step_elapsed_ms_ = 0ULL;
 
     if (restored) {
+        // Finding #3: Prospective transition ONLY when --world-split or --n-tracks was explicitly given.
+        if (cfg_.world_split_explicit || cfg_.n_tracks_explicit) {
+            const WorldSplit prev_split = world_effective_split_of(*world_);
+            const uint32_t prev_tracks = world_effective_tracks_of(*world_);
+            const WorldSplit target_split = cfg_.world_split_explicit ? requested_split : prev_split;
+            const uint32_t target_tracks = cfg_.n_tracks_explicit ? cfg_.n_tracks : prev_tracks;
+            auto tr = apply_world_transition_compat(*world_, target_split, target_tracks, world_->is_c01_384());
+            if (tr.effective_split != tr.prev_split) {
+                if (matcher_) {
+                    matcher_->expire_open_before(UINT64_MAX, TimeDomain::SIM_MS, 0ULL);
+                    matcher_->expire_open_before(UINT64_MAX, TimeDomain::LIFETIME_MS, 0ULL);
+                }
+            }
+            last_rel_seq_ = std::max(last_rel_seq_, tr.release_watermark);
+            metrics_.restore_transition_applied = tr.applied;
+            metrics_.restore_prev_world_split = world_split_to_cstr(tr.prev_split);
+            metrics_.restore_drained_pending_packets = tr.drained_pending_packets;
+            metrics_.restore_transition_release_seq = tr.release_watermark;
+        }
+        metrics_.effective_world_split = world_split_to_cstr(world_effective_split_of(*world_));
+        metrics_.effective_n_tracks = world_effective_tracks_of(*world_);
+
         // AUD-V4-019: Re-upload ALL non-empty restored PUBLISHED/WRITING slabs to backend
         active_write_slab_ = V4_NO_SLOT;
         output_slab_id_ = V4_NO_SLOT;
@@ -316,6 +460,10 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         }
     }
 
+    // Always report effective world split / track count from DevWorld (never raw CLI flag).
+    metrics_.effective_world_split = world_split_to_cstr(world_effective_split_of(*world_));
+    metrics_.effective_n_tracks = world_effective_tracks_of(*world_);
+
     // Genuine zero developed state on fresh init: 0 occurrences, 0 frontiers, 0 RDV centers!
     // Only real sensory releases from DevWorld create initial trajectories.
     start_workers();
@@ -348,7 +496,7 @@ void ContinuumEngine::index_worker_loop() {
 
 void ContinuumEngine::learn_worker_loop() {
     while (!workers_stop_.load()) {
-        const uint64_t now_ms = metrics().lifetime_ms;
+        const uint64_t now_ms = current_lifetime_ms_.load(std::memory_order_relaxed);
         process_evidence_and_learn_step(now_ms);
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
@@ -356,20 +504,24 @@ void ContinuumEngine::learn_worker_loop() {
 
 void ContinuumEngine::ckpt_worker_loop() {
     while (true) {
-        uint64_t wms = 0;
+        std::shared_ptr<const CheckpointPayload> payload;
         bool force = false;
         {
             std::unique_lock<std::mutex> lk(ckpt_q_mu_);
-            ckpt_cv_.wait(lk, [&]() { return ckpt_pending_ || workers_stop_.load(); });
-            if (!ckpt_pending_ && workers_stop_.load()) break;
-            wms = ckpt_pending_wall_ms_;
+            ckpt_cv_.wait(lk, [&]() { return ckpt_pending_payload_ != nullptr || workers_stop_.load(); });
+            if (!ckpt_pending_payload_ && workers_stop_.load()) break;
+            payload = std::move(ckpt_pending_payload_);
             force = ckpt_pending_force_;
-            ckpt_pending_ = false;
             ckpt_pending_force_ = false;
+            ckpt_in_flight_ = true;
         }
         std::string err;
-        if (!save_checkpoint(wms, force, &err) && !err.empty()) {
+        if (payload && !persist_checkpoint_payload(*payload, force, &err) && !err.empty()) {
             std::cerr << "[checkpoint] auto-save skipped: " << err << "\n";
+        }
+        {
+            std::lock_guard<std::mutex> lk(ckpt_q_mu_);
+            ckpt_in_flight_ = false;
         }
     }
 }
@@ -671,9 +823,25 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
         std::memcpy(gm.z_256, p.z_256, sizeof(gm.z_256));
         grp_hist_->add_member(p.group_id, gm);
 
-        // AUD-V4-028: Track native contextual regime hash from observed CONTEXT packets (no oracle peek!)
+        // Finding #2: Per-track contextual specialist identity strictly from public CONTEXT packets.
         if (p.member_role == static_cast<uint8_t>(MemberRole::CONTEXT)) {
-            native_regime_key_ = coarse_context_regime_hash(p.z_256);
+            const uint64_t rk = coarse_context_regime_hash(p.z_256);
+            bind_regime_key(p.track_hint, TrajId::zero(), rk);
+            if (p.track_hint != 0ULL) {
+                auto it_obs = last_track_obs_.find(p.track_hint);
+                if (it_obs != last_track_obs_.end() && it_obs->second.group_id == p.group_id) {
+                    it_obs->second.regime_key = rk;
+                }
+                std::lock_guard<std::mutex> flk(frontiers_mu_);
+                for (const auto& fd : frontiers_) {
+                    if (fd.status != FrontierStatus::PARKED &&
+                        fd.last_role == OccRole::OBSERVED_REPORT &&
+                        fd.track_hint == p.track_hint &&
+                        fd.traj_id.valid()) {
+                        bind_regime_key(p.track_hint, fd.traj_id, rk);
+                    }
+                }
+            }
         }
 
         // AUD-V4-023R: Continuous sensory assimilation (advance matching OBSERVED_REPORT tracker,
@@ -813,9 +981,11 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                     }
                 }
             }
-            cap.has_run_global_err = (last_matched_err_ >= 0.0f);
-            cap.run_global_last_matched_err = last_matched_err_;
-            (void)microscope_->try_capture(cap);
+            const float lme = last_matched_err_.load(std::memory_order_relaxed);
+            cap.has_run_global_err = (lme >= 0.0f);
+            cap.run_global_last_matched_err = lme;
+            const auto ms_ev_view = matcher_ ? matcher_->evidence_view() : nullptr;
+            (void)microscope_->try_capture(cap, ms_ev_view.get());
         }
 
         // AUD-V4-017: True temporal t -> t+H transition sampling per track_hint (never simultaneous ENTITY->SUPPORT!)
@@ -837,8 +1007,11 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
         // Enqueue for async Evidence & Learner worker with real published ActId
         const uint64_t ctx_sig = compute_ctx_sig(p.z_256, z_prev_ptr, p.role, p.member_role, p.depicted_hint);
         {
+            const size_t obs_q_cap = (cfg_.n_tracks > 1u)
+                ? std::min<size_t>(4096u, std::max<size_t>(256u, static_cast<size_t>(cfg_.n_tracks) * 8u))
+                : 256u;
             std::lock_guard<std::mutex> qlk(obs_q_mu_);
-            if (obs_evidence_q_.size() < 256u) {
+            if (obs_evidence_q_.size() < obs_q_cap) {
                 obs_evidence_q_.push_back(PendingObsItem{p, om.act_id, h, ctx_sig});
             } else {
                 obs_q_drops_ += 1ULL;
@@ -857,7 +1030,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             ss.recipe.anchor_act_id = prev_snap.act_id;
             ss.recipe.group_id = prev_snap.group_id;
             ss.recipe.geom_key = p.geom_key;
-            ss.recipe.regime_key = native_regime_key_;
+            ss.recipe.regime_key = prev_snap.regime_key;
             ss.recipe.lifetime_ms = prev_snap.source_time_ms;
             ss.recipe.max_public_release_seq = std::max(ss.recipe.max_public_release_seq, prev_snap.release_seq);
             ss.recipe.effective_credit = 0.5f;  // AUD-V4-033b: allows both t0->t1 and t1->t2 while keeping sum <= 1.0
@@ -869,7 +1042,10 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             std::memcpy(ss.target_y, p.z_256, sizeof(ss.target_y));
             std::memcpy(ss.base_f1, prev_snap.base_f1, sizeof(ss.base_f1));
             ss.has_f1 = 1u;
-            sample_store_->add_sample(ss);
+            {
+                std::lock_guard<std::mutex> slk(sample_store_mu_);
+                sample_store_->add_sample(ss);
+            }
 
             // Seed temporal t->t+H pair into traj_hist_ so P1 gets real temporal candidates
             TrajStep pts{};
@@ -906,6 +1082,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             cur.group_id = p.group_id;
             cur.source_time_ms = p.source_time_ms;
             cur.release_seq = p.public_release_seq;
+            cur.regime_key = lookup_regime_key(p.track_hint, obs_traj);
             std::memcpy(cur.z_256, p.z_256, sizeof(cur.z_256));
             ContextSlotRef slots[V4_F1_SLOTS]{};
             float svecs[V4_F1_SLOTS][V4_DIM]{};
@@ -948,6 +1125,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
 }
 
 void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifetime_ms, std::string* err) {
+    const auto t_pub0 = std::chrono::steady_clock::now();
     struct LeaseReleaseGuard {
         SlabStore* store;
         std::vector<SlabReadLease>& leases;
@@ -968,6 +1146,11 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         metrics_.last_compute_ms = fb.stats.stage_compute_ms;
         metrics_.last_gather_ms = fb.stats.stage_gather_ms;
         metrics_.device_ms = fb.stats.stage_compute_ms;
+        metrics_.kernel_ms += fb.stats.stage_compute_ms;
+        metrics_.h2d_ms += fb.stats.stage_upload_ms;
+        metrics_.d2h_ms += fb.stats.stage_publish_ms;
+        metrics_.h2d_bytes += fb.stats.bytes_h2d;
+        metrics_.d2h_bytes += fb.stats.bytes_d2h;
         metrics_.items_per_sec = (fb.stats.total_ms > 1e-6) ? (fb.desc.ready_count * 1000.0 / fb.stats.total_ms) : 0.0;
         metrics_.vram_allocated_bytes = fb.stats.vram_allocated_bytes;
         metrics_.vram_free_bytes = fb.stats.vram_free_bytes;
@@ -1130,32 +1313,75 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         // OBSERVED_REPORT anchor with track_hint != 0 (AUD-V4-032b: no bi == 0 gate!)
         if (fd.last_role == OccRole::OBSERVED_REPORT && fd.track_hint != 0ULL) {
             const auto& item = fb.items[bi];
+            const std::shared_ptr<const ModelPackage> mp =
+                (bi < fb.model_pkgs.size()) ? fb.model_pkgs[bi] : nullptr;
+            const bool mp_matches_slot =
+                (mp != nullptr && item.model_slot_idx == mp->device_slot);
+
+            const uint16_t primary_idx = static_cast<uint16_t>(bo.selected_cand_packed & 0xFFFFu);
+            PredLaw selected_law = PredLaw::P0;
+            bool selected_valid = false;
+            bool selected_was_p2 = false;
+            if (fb.desc.pred_law == PredLaw::P0) {
+                if (primary_idx == 0u) {
+                    selected_law = PredLaw::P0;
+                    selected_valid = true;
+                }
+            } else if (fb.desc.pred_law == PredLaw::P1) {
+                if (primary_idx < V4_P1_MAX_CANDS) {
+                    selected_law = PredLaw::P1;
+                    selected_valid = true;
+                }
+            } else if (fb.desc.pred_law == PredLaw::P2A || fb.desc.pred_law == PredLaw::P2B) {
+                if (primary_idx == 0u && mp_matches_slot) {
+                    selected_law = fb.desc.pred_law;
+                    selected_valid = true;
+                    selected_was_p2 = true;
+                    std::lock_guard<std::mutex> slk(stats_mu_);
+                    metrics_.p2_batch_selected_p2 += 1ULL;
+                } else if (primary_idx >= 1u && primary_idx < V4_P1_MAX_CANDS) {
+                    selected_law = PredLaw::P1;
+                    selected_valid = true;
+                    selected_was_p2 = false;
+                    std::lock_guard<std::mutex> slk(stats_mu_);
+                    metrics_.p2_batch_selected_p1_alt += 1ULL;
+                } else {
+                    selected_valid = false;
+                }
+            }
+
             float z_head[V4_DIM]{};
             const bool have_head = (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, z_head) == ResolveStatus::EXACT);
             if (have_head) {
-                // P0
+                // P0 matched forecast
                 float p0_z[V4_DIM]{};
                 bool have_p0 = false;
-                if (fb.desc.pred_law == PredLaw::P0) {
+                bool p0_is_shadow = true;
+                if (selected_valid && selected_law == PredLaw::P0) {
                     std::memcpy(p0_z, bo.primary_z_fp32, sizeof(p0_z));
                     have_p0 = true;
+                    p0_is_shadow = false;
                 } else {
                     have_p0 = v4_eval_p0(z_head, item.recent_disp, item.has_recent_disp != 0,
                                          item.recent_dt_ms, item.horizon_ms, item.horizon_known != 0,
                                          cfg_.tangent_control, p0_z);
+                    p0_is_shadow = true;
                 }
                 if (have_p0) {
                     seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], PredLaw::P0,
                                                 p0_z, 0.0f, fb.ctx_sigs[bi],
-                                                fd.track_hint, sim_clock_ms_, lifetime_ms);
+                                                fd.track_hint, sim_clock_ms_, lifetime_ms,
+                                                p0_is_shadow);
                 }
 
-                // P1
+                // P1 matched forecast
                 float p1_z[V4_DIM]{};
                 bool have_p1 = false;
-                if (fb.desc.pred_law == PredLaw::P1) {
+                bool p1_is_shadow = true;
+                if (selected_valid && selected_law == PredLaw::P1) {
                     std::memcpy(p1_z, bo.primary_z_fp32, sizeof(p1_z));
                     have_p1 = true;
+                    p1_is_shadow = false;
                 } else if (item.p1_candidates[0].valid) {
                     const auto& c0 = item.p1_candidates[0];
                     float zi[V4_DIM]{}, yi[V4_DIM]{};
@@ -1169,46 +1395,69 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     }
                     have_p1 = v4_eval_p1(z_head, zi, yi, c0.dt_ms, item.horizon_ms,
                                          item.horizon_known != 0, cfg_.tangent_control, p1_z);
+                    p1_is_shadow = true;
                 }
                 if (have_p1) {
                     seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], PredLaw::P1,
                                                 p1_z, bo.mode_dispersion, fb.ctx_sigs[bi],
-                                                fd.track_hint, sim_clock_ms_, lifetime_ms);
+                                                fd.track_hint, sim_clock_ms_, lifetime_ms,
+                                                p1_is_shadow);
                 }
 
-                // P2 (a/b) when model resident
-                if (fb.desc.pred_law == PredLaw::P2A || fb.desc.pred_law == PredLaw::P2B) {
-                    seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], fb.desc.pred_law,
-                                                bo.primary_z_fp32, bo.mode_dispersion, fb.ctx_sigs[bi],
-                                                fd.track_hint, sim_clock_ms_, lifetime_ms);
-                } else if (auto mp = model_bank_->route_for_regime(native_regime_key_)) {
-                    ContextSlotRef eff_slots[V4_F1_SLOTS];
-                    float slot_vecs[V4_F1_SLOTS][V4_DIM]{};
-                    for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
-                        eff_slots[s] = item.slots[s];
-                        if (item.slots[s].present) {
-                            ResolveStatus sst = slab_store_->resolve_slot_for_context(
-                                item.slots[s], geom_.key, slot_vecs[s], nullptr);
-                            if (sst != ResolveStatus::EXACT && sst != ResolveStatus::SUMMARY) {
-                                eff_slots[s].present = 0u;
+                // P2 (a/b) matched transformation forecast — strictly from pinned fb.model_pkgs[bi]
+                if (mp_matches_slot) {
+                    const PredLaw pl = (fb.desc.pred_law == PredLaw::P2A || fb.desc.pred_law == PredLaw::P2B)
+                                           ? fb.desc.pred_law
+                                           : ((cfg_.pred_law == PredLaw::P2B) ? PredLaw::P2B : PredLaw::P2A);
+                    if (selected_valid && selected_was_p2) {
+                        seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], fb.desc.pred_law,
+                                                    bo.primary_z_fp32, bo.mode_dispersion, fb.ctx_sigs[bi],
+                                                    fd.track_hint, sim_clock_ms_, lifetime_ms,
+                                                    false);
+                    } else {
+                        const bool has_pinned_f1 =
+                            (bi < fb.has_f1_base.size() && fb.has_f1_base[bi] != 0u && bi < fb.f1_bases.size());
+                        float f1_base_local[V4_F1_BASE_DIM]{};
+                        const float* f1_ptr = nullptr;
+                        if (has_pinned_f1) {
+                            f1_ptr = fb.f1_bases[bi].data();
+                        } else {
+                            ContextSlotRef eff_slots[V4_F1_SLOTS];
+                            float slot_vecs[V4_F1_SLOTS][V4_DIM]{};
+                            for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+                                eff_slots[s] = item.slots[s];
+                                if (item.slots[s].present) {
+                                    ResolveStatus sst = slab_store_->resolve_slot_for_context(
+                                        item.slots[s], geom_.key, slot_vecs[s], nullptr);
+                                    if (sst != ResolveStatus::EXACT && sst != ResolveStatus::SUMMARY) {
+                                        eff_slots[s].present = 0u;
+                                    }
+                                }
                             }
+                            v4_compute_f1_base(slot_vecs, eff_slots, geom_.proj32_mat,
+                                               geom_.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
+                                               fb.desc.mod, item.horizon_ms, item.horizon_known != 0,
+                                               f1_base_local);
+                            f1_ptr = f1_base_local;
+                        }
+                        float p2_z[V4_DIM]{};
+                        const bool ok_p2 = (pl == PredLaw::P2B)
+                            ? v4_eval_p2b(z_head, f1_ptr, item.h_vec, item.h_mask, item.h_dim,
+                                          mp->weights, cfg_.tangent_control, p2_z)
+                            : v4_eval_p2a(z_head, f1_ptr, mp->weights, cfg_.tangent_control, p2_z);
+                        if (ok_p2) {
+                            seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], pl,
+                                                        p2_z, bo.mode_dispersion, fb.ctx_sigs[bi],
+                                                        fd.track_hint, sim_clock_ms_, lifetime_ms,
+                                                        true);
+                        } else {
+                            std::lock_guard<std::mutex> slk(stats_mu_);
+                            metrics_.p2_forecast_unavailable += 1ULL;
                         }
                     }
-                    float f1_base[V4_F1_BASE_DIM]{};
-                    v4_compute_f1_base(slot_vecs, eff_slots, geom_.proj32_mat,
-                                       geom_.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
-                                       fb.desc.mod, item.horizon_ms, item.horizon_known != 0, f1_base);
-                    float p2_z[V4_DIM]{};
-                    const PredLaw pl = (cfg_.pred_law == PredLaw::P2B) ? PredLaw::P2B : PredLaw::P2A;
-                    const bool ok_p2 = (pl == PredLaw::P2B)
-                        ? v4_eval_p2b(z_head, f1_base, item.h_vec, item.h_mask, item.h_dim,
-                                      mp->weights, cfg_.tangent_control, p2_z)
-                        : v4_eval_p2a(z_head, f1_base, mp->weights, cfg_.tangent_control, p2_z);
-                    if (ok_p2) {
-                        seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], pl,
-                                                    p2_z, bo.mode_dispersion, fb.ctx_sigs[bi],
-                                                    fd.track_hint, sim_clock_ms_, lifetime_ms);
-                    }
+                } else {
+                    std::lock_guard<std::mutex> slk(stats_mu_);
+                    metrics_.p2_forecast_unavailable += 1ULL;
                 }
             }
         }
@@ -1390,12 +1639,14 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     }
                 }
             }
-            cap.has_run_global_err = (last_matched_err_ >= 0.0f);
-            cap.run_global_last_matched_err = last_matched_err_;
+            const float lme = last_matched_err_.load(std::memory_order_relaxed);
+            cap.has_run_global_err = (lme >= 0.0f);
+            cap.run_global_last_matched_err = lme;
 
             std::memcpy(cap.mod_m, fb.desc.mod.m, sizeof(cap.mod_m));
             cap.active_law_weights = metrics_.law_profile_str;
-            if (microscope_->try_capture(cap)) {
+            const auto ms_ev_view = matcher_ ? matcher_->evidence_view() : nullptr;
+            if (microscope_->try_capture(cap, ms_ev_view.get())) {
                 ms_captured_this_batch = true;
                 microscope_cursor_ = (microscope_cursor_ + 1u);
             }
@@ -1431,14 +1682,24 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         ++batch_imag;
     }
     sync_slab_delta_to_backend(fb.out_slab_id, err);
+    const double pub_ms = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - t_pub0).count();
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.imagined_emitted += batch_imag;
+        metrics_.committed_primary += batch_committed_primary;
+        metrics_.committed_alt += batch_committed_alt;
         metrics_.committed_occurrences += (batch_committed_primary + batch_committed_alt);
         metrics_.invalid_identity_discards += batch_invalid_id;
         metrics_.stale_async_discards += batch_stale_async;
         metrics_.commit_append_failures += batch_append_fail;
         metrics_.alt_cap_discards += batch_alt_cap;
+        metrics_.discarded_total = metrics_.invalid_identity_discards +
+                                   metrics_.stale_async_discards +
+                                   metrics_.commit_append_failures +
+                                   metrics_.alt_cap_discards +
+                                   metrics_.nonfinite_rejects;
+        metrics_.publish_index_ms += pub_ms;
     }
 
     // AUD-V4-030: Update windowed EMAs for CognitiveDrives
@@ -1457,12 +1718,104 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
     const float denom = static_cast<float>(std::max<uint32_t>(1u, batch_imag + batch_park));
     drives.activity_rate = static_cast<float>(batch_imag) / denom;
     drives.mode_dispersion = disp_ema_;
-    drives.residual_err = pred_err_ema_;
+    drives.residual_err = pred_err_ema_.load(std::memory_order_relaxed);
     drives.recall_gain = recall_hit_ema_;
     drives.inquiry_rate = inquiry_rate_ema_;
     drives.overload_rate = overload_ema_;
     mod_ctrl_->update(lifetime_ms, drives, last_rel_seq_, false);
     last_mod_tick_ms_ = lifetime_ms;
+}
+
+void ContinuumEngine::publish_pending_models_if_idle() {
+    if (inflight_.active || !backend_ || !model_bank_) return;
+    std::vector<PendingModelUpload> pending_uploads;
+    {
+        std::lock_guard<std::mutex> ulk(model_upload_mu_);
+        while (!model_upload_q_.empty()) {
+            PendingModelUpload pmu = std::move(model_upload_q_.front());
+            model_upload_q_.pop_front();
+            if (pmu.pkg) {
+                auto it = pending_candidates_by_regime_.find(pmu.pkg->regime_key);
+                if (it != pending_candidates_by_regime_.end() &&
+                    it->second.get() == pmu.pkg.get()) {
+                    pending_candidates_by_regime_.erase(it);
+                }
+            }
+            pending_uploads.push_back(std::move(pmu));
+        }
+    }
+    if (pending_uploads.empty()) return;
+
+    for (const auto& pmu : pending_uploads) {
+        if (!pmu.pkg) continue;
+        uint32_t target_slot = 0u;
+        if (pmu.pkg->regime_key == 0u) {
+            target_slot = 0u;
+        } else if (pmu.preserve_slot && pmu.pkg->device_slot < model_bank_->max_model_slots()) {
+            target_slot = pmu.pkg->device_slot;
+        } else {
+            std::lock_guard<std::mutex> mlk(model_bank_mu_);
+            target_slot = model_bank_->preview_slot_for_regime(pmu.pkg->regime_key);
+        }
+
+        auto prepared = std::make_shared<ModelPackage>(*pmu.pkg);
+        if (prepared->package_id == 0u) {
+            prepared->package_id = next_model_pkg_id_.fetch_add(1u, std::memory_order_relaxed);
+        }
+        prepared->device_slot = target_slot;
+
+        bool uploaded = false;
+        {
+            std::lock_guard<std::mutex> blk(backend_upload_mu_);
+            uploaded = backend_->upload_model(target_slot, prepared->weights, nullptr);
+        }
+        if (!uploaded) {
+            std::lock_guard<std::mutex> slk(stats_mu_);
+            metrics_.model_upload_failures += 1ULL;
+            continue;
+        }
+
+        std::shared_ptr<const ModelPackage> pub;
+        uint64_t pub_gen = 0ULL;
+        uint32_t active_models = 0u;
+        {
+            std::lock_guard<std::mutex> mlk(model_bank_mu_);
+            pub = model_bank_->install_at_slot(prepared, target_slot);
+            if (!pub) {
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.model_upload_failures += 1ULL;
+                continue;
+            }
+            if (target_slot >= resident_slot_pkgs_.size()) {
+                resident_slot_pkgs_.resize(static_cast<size_t>(target_slot) + 1u);
+            }
+            resident_slot_pkgs_[target_slot] = pub;
+            ++model_publication_gen_;
+            pub_gen = model_publication_gen_;
+            active_models = static_cast<uint32_t>(model_bank_->count());
+            if (pub->regime_key == 0u && rep_h1_) {
+                *rep_h1_ = pub->h_basis;
+            }
+        }
+        {
+            std::lock_guard<std::mutex> slk(stats_mu_);
+            metrics_.p2_model_version = pub->model_version;
+            metrics_.h1_dim = pub->h_dim;
+            metrics_.active_regime_models = active_models;
+            metrics_.model_publication_gen = pub_gen;
+        }
+    }
+}
+
+ModelBankSnapshot ContinuumEngine::snapshot_published_models() const {
+    ModelBankSnapshot snap;
+    if (!model_bank_) return snap;
+    std::lock_guard<std::mutex> mlk(model_bank_mu_);
+    snap.publication_gen = model_publication_gen_;
+    snap.base = model_bank_->base_package();
+    snap.regimes = model_bank_->regimes();
+    snap.slot_resident = resident_slot_pkgs_;
+    return snap;
 }
 
 bool ContinuumEngine::has_ready_work(uint64_t elapsed_ms) const {
@@ -1484,23 +1837,12 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     last_step_elapsed_ms_ = elapsed_ms;
     sim_clock_ms_ += step_delta_ms;
     const uint64_t lifetime_ms = lifetime_offset_ms_ + elapsed_ms;
+    current_sim_ms_.store(sim_clock_ms_, std::memory_order_relaxed);
+    current_lifetime_ms_.store(lifetime_ms, std::memory_order_relaxed);
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.tick += 1ULL;
         metrics_.lifetime_ms = lifetime_ms;
-    }
-
-    // Drain any pending async ModelPackage uploads onto GPU safely
-    {
-        std::shared_ptr<const ModelPackage> upkg;
-        {
-            std::lock_guard<std::mutex> ulk(model_upload_mu_);
-            if (!model_upload_q_.empty()) { upkg = model_upload_q_.front(); model_upload_q_.pop_front(); }
-        }
-        if (upkg) {
-            std::lock_guard<std::mutex> blk(backend_upload_mu_);
-            backend_->upload_model(upkg->device_slot, upkg->weights, nullptr);
-        }
     }
 
     law_reg_->advance_ramps(lifetime_ms);
@@ -1509,7 +1851,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         CognitiveDrives drives;
         drives.activity_rate = 0.0f;
         drives.mode_dispersion = disp_ema_;
-        drives.residual_err = pred_err_ema_;
+        drives.residual_err = pred_err_ema_.load(std::memory_order_relaxed);
         drives.recall_gain = recall_hit_ema_;
         drives.inquiry_rate = inquiry_rate_ema_;
         drives.overload_rate = overload_ema_;
@@ -1520,7 +1862,15 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     // before new world ingress or S4 WAITING_FOR_ORGAN transitions run!
     if (inflight_.active) {
         bool done = false;
-        if (!backend_->poll_batch_async(inflight_.handle, done, inflight_.outs.data(), &inflight_.stats, err)) {
+        const auto t_poll0 = std::chrono::steady_clock::now();
+        bool poll_ok = backend_->poll_batch_async(inflight_.handle, done, inflight_.outs.data(), &inflight_.stats, err);
+        const double poll_dt = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - t_poll0).count();
+        {
+            std::lock_guard<std::mutex> lk(stats_mu_);
+            metrics_.poll_wait_ms += poll_dt;
+        }
+        if (!poll_ok) {
             slab_store_->release_batch_leases(inflight_.leases);
             inflight_.active = false;
             return false;
@@ -1528,10 +1878,18 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         if (done) finalize_inflight_batch(inflight_, lifetime_ms, err);
     }
 
+    // Drain ALL pending async ModelPackage uploads onto backend only when no batch is in-flight
+    // so (a) slots are never overwritten mid-flight and (b) newly allocated/evicted specialist slots
+    // are resident before batch prep routes any item to them.
+    if (!inflight_.active) {
+        publish_pending_models_if_idle();
+    }
+
     // Refresh silence window state BEFORE draining/evaluating S4 so outward actions/E0
-    // are strictly suppressed on the very first tick of silence.
+    // and external semantic queries are strictly suppressed on the very first tick of silence.
     {
         const bool in_sil_now = world_->in_silence_window(sim_clock_ms_);
+        if (organ_hub_) organ_hub_->set_external_queries_enabled(!in_sil_now);
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.in_silence = in_sil_now;
     }
@@ -1598,6 +1956,29 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             metrics_.parked_frontiers = cnt_pk;
             metrics_.waiting_frontiers = cnt_wt;
             metrics_.ready_breadth = cnt_rdy;
+            metrics_.ready_queue_depth = cnt_rdy;
+            record_ready_queue_sample(cnt_rdy);
+        }
+
+        // Honest idle decomposition when no batch is launched on this step
+        if (due_idx.empty()) {
+            const uint64_t now_w = wall_ms_now();
+            if (has_last_step_idle_wall_ && now_w >= last_step_idle_wall_ms_) {
+                const double dt = static_cast<double>(now_w - last_step_idle_wall_ms_);
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.idle_ms += dt;
+                if (cnt_wt > 0 && cnt_rdy == 0) {
+                    metrics_.organ_wait_ms += dt;
+                } else if (cnt_rdy == 0) {
+                    metrics_.no_ready_work_ms += dt;
+                } else {
+                    metrics_.stall_ms += dt;
+                }
+            }
+            last_step_idle_wall_ms_ = now_w;
+            has_last_step_idle_wall_ = true;
+        } else {
+            has_last_step_idle_wall_ = false;
         }
 
         if (!due_idx.empty()) {
@@ -1621,10 +2002,13 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 cbc.t1_hab_boost = cfg_.t1_hab_boost;
                 cbc.a1_admit_threshold = cfg_.a1_admit_threshold;
                 cbc.enable_cold_recall = cfg_.enable_cold_recall;
+                cbc.ablate_history = cfg_.ablate_history;
                 ctx_builder_->set_config(cbc);
             }
-            auto model_pkg = model_bank_->route_for_regime(native_regime_key_);
-            if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) && !model_pkg) {
+            // Capture ONE immutable generation-consistent model snapshot for the entire batch
+            const ModelBankSnapshot dispatch_snap = snapshot_published_models();
+            std::shared_ptr<const ModelPackage> base_pkg_check = dispatch_snap.route_for_regime(0ULL);
+            if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) && !base_pkg_check) {
                 batch_pred = PredLaw::P1;
             }
             auto rdv_snap = rdv_index_->snapshot();
@@ -1641,6 +2025,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             inflight_.wms.resize(due_idx.size());
             inflight_.recipes.resize(due_idx.size());
             inflight_.ctx_sigs.resize(due_idx.size());
+            inflight_.model_pkgs.assign(due_idx.size(), nullptr);
+            inflight_.f1_bases.resize(due_idx.size());
+            inflight_.has_f1_base.assign(due_idx.size(), 0u);
             inflight_.outs.resize(due_idx.size());
             inflight_.leases.clear();
             auto& ref_slabs = ref_slabs_scratch_;
@@ -1649,27 +2036,45 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             const uint32_t staging_slot = static_cast<uint32_t>(next_batch_id_ & 1ULL);
             const uint32_t staging_slab = slab_store_->begin_summary_staging(staging_slot);
 
+            // Hoist batch-invariant lookups outside per-frontier loop (avoids 32 KiB+ GeometryProfile copy,
+            // repeated A1 map sort/copy, and empty warm/cold catalog locks per frontier).
+            uint64_t batch_a1_wm = 0;
+            std::vector<ActivePrimedCandidate> batch_a1_primed;
+            if (assoc_store_->config().enable_a1) {
+                batch_a1_primed = assoc_store_->publish_active_primed(lifetime_ms, 8u, &batch_a1_wm);
+            }
+            const bool batch_has_warm = slab_store_->warm_count() > 0u;
+            const bool batch_has_cold = cfg_.enable_cold_recall && (slab_store_->cold_count() > 0u);
+
+            MultiRouteInput mri{};
+            mri.now_ms = lifetime_ms;
+            mri.summary_staging_slot = (staging_slab != V4_NO_SLOT) ? staging_slot : V4_NO_SLOT;
+            mri.mod = mod;
+            mri.geom_ptr = &geom_;
+            mri.rdv_snap = rdv_snap;
+            mri.evid_view = evid_view;
+            mri.pre_published_a1 = assoc_store_->config().enable_a1 ? &batch_a1_primed : nullptr;
+            mri.pre_published_a1_wm = batch_a1_wm;
+            mri.has_warm_entries = batch_has_warm;
+            mri.has_cold_entries = batch_has_cold;
+            mri.a2_key.role = OccRole::IMAGINED;
+            mri.a2_key.space_id = geom_.key.space_id;
+
             for (size_t bi = 0; bi < due_idx.size(); ++bi) {
                 FrontierDesc fd;
                 { std::lock_guard<std::mutex> flk(frontiers_mu_); fd = frontiers_[due_idx[bi]]; }
-                MultiRouteInput mri;
+                const uint64_t item_rk = lookup_regime_key(fd.track_hint, fd.traj_id);
+                std::shared_ptr<const ModelPackage> item_model_pkg =
+                    dispatch_snap.route_for_regime(item_rk);
                 mri.frontier = fd;
+                mri.regime_key = item_rk;
+                mri.model_pkg = item_model_pkg;
                 mri.head_time_ms = fd.head_source_time_ms;
                 mri.head_release_seq = fd.head_release_seq;
-                mri.now_ms = lifetime_ms;
-                mri.regime_key = native_regime_key_;
-                mri.summary_staging_slot = (staging_slab != V4_NO_SLOT) ? staging_slot : V4_NO_SLOT;
-                mri.mod = mod;
-                mri.geom = geom_;
-                mri.model_pkg = model_pkg;
-                mri.rdv_snap = rdv_snap;
-                mri.evid_view = evid_view;
                 if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, mri.z_head) != ResolveStatus::EXACT) {
                     std::memset(mri.z_head, 0, sizeof(mri.z_head));
                 }
                 mri.ctx_sig_hash = compute_ctx_sig(mri.z_head, nullptr, fd.last_role, 0, 0);
-                mri.a2_key.role = OccRole::IMAGINED;
-                mri.a2_key.space_id = geom_.key.space_id;
                 mri.a2_key.ordered_fp = mri.ctx_sig_hash;
 
                 auto cbo = ctx_builder_->build_multi_route(mri, *traj_hist_, *grp_hist_,
@@ -1677,7 +2082,15 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 inflight_.items[bi] = cbo.item;
                 inflight_.wms[bi] = cbo.watermarks;
                 inflight_.recipes[bi] = cbo.recipe;
+                inflight_.recipes[bi].regime_key = item_rk;
                 inflight_.ctx_sigs[bi] = mri.ctx_sig_hash;
+                inflight_.model_pkgs[bi] = item_model_pkg;
+                if (cbo.has_f1_base) {
+                    std::memcpy(inflight_.f1_bases[bi].data(), cbo.f1_base, sizeof(cbo.f1_base));
+                    inflight_.has_f1_base[bi] = 1u;
+                } else {
+                    inflight_.has_f1_base[bi] = 0u;
+                }
                 if (fd.last_role == OccRole::OBSERVED_REPORT && fd.track_hint != 0ULL && cbo.has_f1_base) {
                     auto it_tr = last_track_obs_.find(fd.track_hint);
                     if (it_tr != last_track_obs_.end() && it_tr->second.act_id == fd.head_act_id) {
@@ -1749,9 +2162,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             inflight_.out_offset = osh.valid_len;
 
             const auto t_prep1 = std::chrono::steady_clock::now();
+            const double prep_dt = std::chrono::duration<double, std::milli>(t_prep1 - t_prep0).count();
             {
                 std::lock_guard<std::mutex> lk(stats_mu_);
-                metrics_.prep_ms = std::chrono::duration<double, std::milli>(t_prep1 - t_prep0).count();
+                metrics_.prep_ms = prep_dt;
+                metrics_.host_prep_ms += prep_dt;
             }
 
             if (backend_->submit_batch_async(inflight_.desc, inflight_.items.data(),
@@ -1759,6 +2174,26 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                                              static_cast<uint32_t>(inflight_.leases.size()),
                                              inflight_.handle, err)) {
                 inflight_.active = true;
+                const bool routed_is_ramping =
+                    (routed && routed->ramp_end_ms > routed->ramp_start_ms) ||
+                    (routed_ctx && routed_ctx->ramp_end_ms > routed_ctx->ramp_start_ms) ||
+                    (routed_sel && routed_sel->ramp_end_ms > routed_sel->ramp_start_ms);
+                bool m6_nonzero = false;
+                for (uint32_t mi = 0; mi < V4_M_DIM; ++mi) {
+                    if (std::fabs(mod.m[mi]) > 1e-6f) { m6_nonzero = true; break; }
+                }
+                const uint32_t bsz = inflight_.desc.ready_count;
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.submitted_items += bsz;
+                record_batch_size_sample(bsz);
+                if (routed_is_ramping) {
+                    metrics_.law_ramp_batches_influenced += 1ULL;
+                    metrics_.law_ramp_items_influenced += bsz;
+                }
+                if (m6_nonzero) {
+                    metrics_.m6_mod_batches_influenced += 1ULL;
+                    metrics_.m6_mod_items_influenced += bsz;
+                }
             } else {
                 slab_store_->release_batch_leases(inflight_.leases);
                 return false;

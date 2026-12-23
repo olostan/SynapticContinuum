@@ -1,0 +1,115 @@
+{
+  "base_main_sha": "5445731",
+  "pr100_docs_sha": "f700352",
+  "tested_shas": {
+    "pre_pi_review_code": "e1cca05162ffc8164a0d6b1dcb6dc590ac873a34",
+    "pi_fixes_cpu_metal": "02d9210b88e1320f62acae8257e4529950976899",
+    "pi_fixes_cuda_final": "80cf608"
+  },
+  "embedding_model": {
+    "id": "mlx-community/embeddinggemma-2-8bit@7505ef2f",
+    "profile_fingerprint": "79708badeb53239476c1ffab0a2a5fd1b45418b53eab8f69ea85d9c083968ee7",
+    "fixture_legacy_sha256": "b7a0ddcc105ab6ea8d4d00e0b7a95dff64cf4b96172126dd09bffa5c71c2be20",
+    "fixture_c01_sha256": "ac06446a5c196220eb06d88f1c1452d485418a2f415d8245adf2e1da768d8a6a",
+    "manifest_path": "experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/configs/v4_world_dev_c01_manifest.json"
+  },
+  "llm_model": {
+    "id": "qwen3",
+    "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
+    "endpoint": "x299 127.0.0.1:8080 (reverse-tunneled to m5 127.0.0.1:18080)"
+  },
+  "observatory_bundle": {
+    "index_js": "index-CkJvaE1S.js",
+    "index_css": "index-D9CXfarM.css",
+    "api_catalog_metrics": 144,
+    "verified_strings_over_http": [
+      "batch_size_hist",
+      "batch_size_whole_run_max",
+      "law_ramp_batches_influenced",
+      "material_parents",
+      "unavailable_at_capture"
+    ]
+  },
+  "pi_closure_runs": [
+    {
+      "id": "pi_r1_parent_2m",
+      "host": "x299 cuda:1",
+      "sha": "80cf608",
+      "seed": 73101,
+      "dur_s": 120,
+      "cli_split": "train_dev",
+      "effective_split": "train_dev",
+      "sample_store_max": 1024,
+      "n_tracks": 64,
+      "pred_law": "P2b",
+      "rep_law": "H1b"
+    },
+    {
+      "id": "pi_r1_a_no_override_1m",
+      "host": "x299 cuda:1",
+      "sha": "80cf608",
+      "seed": 73101,
+      "dur_s": 60,
+      "cli_split": "(omitted)",
+      "effective_split": "train_dev",
+      "transition_applied": false
+    },
+    {
+      "id": "pi_r1_b_frozen_holdout_1m",
+      "host": "x299 cuda:1",
+      "sha": "80cf608",
+      "seed": 73101,
+      "dur_s": 60,
+      "cli_split": "holdout_regime",
+      "effective_split": "holdout_regime",
+      "transition_applied": true,
+      "learning_frozen": true
+    },
+    {
+      "id": "pi_r1_c_adapt_holdout_2m",
+      "host": "x299 cuda:1",
+      "sha": "80cf608",
+      "seed": 73101,
+      "dur_s": 120,
+      "cli_split": "holdout_regime",
+      "effective_split": "holdout_regime",
+      "transition_applied": true,
+      "learning_frozen": false
+    },
+    {
+      "id": "pi_r2_organ_on_2m",
+      "host": "x299 cuda:1 + m5 organ",
+      "sha": "80cf608",
+      "seed": 73001,
+      "dur_s": 120,
+      "silence_s": "60..80",
+      "organ_mode": "semantic (real)",
+      "law_ramp": false
+    },
+    {
+      "id": "pi_r2_organ_sham_2m",
+      "host": "x299 cuda:1 + m5 organ",
+      "sha": "80cf608",
+      "seed": 73001,
+      "dur_s": 120,
+      "silence_s": "60..80",
+      "organ_mode": "semantic (sham)",
+      "law_ramp": false
+    },
+    {
+      "id": "pi_r2_organ_off_2m",
+      "host": "x299 cuda:1",
+      "sha": "80cf608",
+      "seed": 73001,
+      "dur_s": 120,
+      "silence_s": "60..80",
+      "organ_mode": "disabled",
+      "law_ramp": false
+    }
+  ],
+  "comparator_confounds_disclosed": [
+    "Wave 3B c01_p3b_organ_on_5m lost remote semantic_organ after query #17 (13 OK / 47 connection-refused).",
+    "Wave 3C c01_p3c_organ_sham_5m also underwent live install_law -> ramp_law -> rollback_law.",
+    "Phase 4c restore_10m (pre-PI-fix) silently continued train_dev despite --world-split holdout_regime because DevWorld::deserialize_state overwrote split_ (superseded by R1-B/R1-C)."
+  ]
+}

@@ -112,6 +112,12 @@ public:
         proj32_is_identity_scaled_ = false;
         proj32_loaded_ = false;
         allocated_bytes_ = slab_bytes + model_bytes + sizeof(proj32_mat_) + sizeof(q16_mat_);
+        telemetry_ = BackendTelemetry{};
+        telemetry_.alloc_bytes = allocated_bytes_;
+        telemetry_.lease_cap_bytes = cfg_.lease_cap_bytes;
+        telemetry_.vram_total_bytes = cfg_.lease_cap_bytes;
+        telemetry_.vram_free_bytes = (cfg_.lease_cap_bytes > allocated_bytes_)
+            ? (cfg_.lease_cap_bytes - allocated_bytes_) : 0ULL;
         initialized_ = true;
         return true;
     }
@@ -397,8 +403,10 @@ public:
                 if (!z_ok || !y_ok) return;
 
                 float dt = (it.p1_dt_ms[p1_idx] > 0.0f) ? it.p1_dt_ms[p1_idx] : pc.dt_ms;
-                if (v4_eval_p1(z, zi, yi, dt, it.horizon_ms, it.horizon_known != 0,
-                               tangent, cand_z[dst_idx])) {
+                const DecodeStatus ds = v4_eval_p1_status(
+                    z, zi, yi, dt, it.horizon_ms, it.horizon_known != 0,
+                    tangent, cand_z[dst_idx]);
+                if (ds == DecodeStatus::OK) {
                     const uint8_t is_nov = (dst_idx > 0u || pc.is_summary != 0u || has_distant_slot != 0u) ? 1u : 0u;
                     const uint8_t is_rec = (it.a1_priming[p1_idx] > 0.0f || pc.is_summary != 0u) ? 1u : 0u;
                     const float ctx_m = cpu_ctx_mod_response(desc.mod, is_nov, is_rec);
@@ -406,23 +414,24 @@ public:
                     cand_R[dst_idx] = pc.score;
                     cand_q[dst_idx] = v4_t1_score(cand_R[dst_idx], it.a1_priming[p1_idx],
                                                   it.a2_rep_hab, ctx_m, it.d1_disp_offset);
-                } else {
+                } else if (ds == DecodeStatus::NONFINITE) {
                     out.nonfinite_rejected = 1u;
                     local_stats.nonfinite_rejects += 1u;
                 }
             };
 
             if (desc.pred_law == PredLaw::P0) {
-                bool ok = v4_eval_p0(z, it.recent_disp, it.has_recent_disp != 0,
-                                     it.recent_dt_ms, it.horizon_ms, it.horizon_known != 0,
-                                     tangent, cand_z[0]);
-                if (ok) {
+                const DecodeStatus ds = v4_eval_p0_status(
+                    z, it.recent_disp, it.has_recent_disp != 0,
+                    it.recent_dt_ms, it.horizon_ms, it.horizon_known != 0,
+                    tangent, cand_z[0]);
+                cand_count = 1u;
+                if (ds == DecodeStatus::OK) {
                     const float ctx_m = cpu_ctx_mod_response(desc.mod, has_distant_slot, has_recalled_slot);
                     cand_valid[0] = 1u;
                     cand_R[0] = it.has_recent_disp ? 0.5f : 0.0f;
                     cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
-                    cand_count = 1u;
-                } else {
+                } else if (ds == DecodeStatus::NONFINITE) {
                     out.nonfinite_rejected = 1u;
                     local_stats.nonfinite_rejects += 1u;
                 }
@@ -434,13 +443,15 @@ public:
                     std::memset(f1_vec, 0, sizeof(f1_vec));
                     std::memcpy(f1_vec, f0_vec, sizeof(f0_vec));
                 }
-                if (v4_eval_p2a(z, f1_vec, models_[it.model_slot_idx], tangent, cand_z[0])) {
+                const DecodeStatus ds = v4_eval_p2a_status(
+                    z, f1_vec, models_[it.model_slot_idx], tangent, cand_z[0]);
+                cand_count = 1u;
+                if (ds == DecodeStatus::OK) {
                     const float ctx_m = cpu_ctx_mod_response(desc.mod, has_distant_slot, has_recalled_slot);
                     cand_valid[0] = 1u;
                     cand_R[0] = 0.75f;
                     cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
-                    cand_count = 1u;
-                } else {
+                } else if (ds == DecodeStatus::NONFINITE) {
                     out.nonfinite_rejected = 1u;
                     local_stats.nonfinite_rejects += 1u;
                 }
@@ -455,14 +466,16 @@ public:
                     std::memset(f1_vec, 0, sizeof(f1_vec));
                     std::memcpy(f1_vec, f0_vec, sizeof(f0_vec));
                 }
-                if (v4_eval_p2b(z, f1_vec, it.h_vec, it.h_mask, it.h_dim,
-                                models_[it.model_slot_idx], tangent, cand_z[0])) {
+                const DecodeStatus ds = v4_eval_p2b_status(
+                    z, f1_vec, it.h_vec, it.h_mask, it.h_dim,
+                    models_[it.model_slot_idx], tangent, cand_z[0]);
+                cand_count = 1u;
+                if (ds == DecodeStatus::OK) {
                     const float ctx_m = cpu_ctx_mod_response(desc.mod, has_distant_slot, has_recalled_slot);
                     cand_valid[0] = 1u;
                     cand_R[0] = 0.75f;
                     cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
-                    cand_count = 1u;
-                } else {
+                } else if (ds == DecodeStatus::NONFINITE) {
                     out.nonfinite_rejected = 1u;
                     local_stats.nonfinite_rejects += 1u;
                 }
@@ -574,6 +587,28 @@ public:
         local_stats.stage_compute_ms = compute_ms;
         local_stats.stage_publish_ms = publish_ms;
         local_stats.total_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
+
+        // Update bounded cumulative telemetry
+        telemetry_.batches_submitted += 1u;
+        telemetry_.batches_completed += 1u;
+        if (telemetry_.batches_inflight_max < 1u) telemetry_.batches_inflight_max = 1u;
+        telemetry_.submitted_items += desc.ready_count;
+        telemetry_.evaluated_candidates += local_stats.useful_candidates;
+        telemetry_.discarded_nonfinite += local_stats.nonfinite_rejects;
+        telemetry_.discarded_stale += local_stats.stale_hint_misses;
+        if (desc.ready_count > 0u) {
+            telemetry_.batch_size_hist[v4_batch_hist_bucket(desc.ready_count)] += 1u;
+        }
+        for (uint32_t bi = 0; bi < desc.ready_count; ++bi) {
+            if (out_items[bi].emitted_primary) ++telemetry_.emitted_primary;
+            if (out_items[bi].emitted_alt) ++telemetry_.emitted_alt;
+            if (out_items[bi].new_status == FrontierStatus::PARKED) ++telemetry_.parked_items;
+        }
+        telemetry_.host_prep_ms += gather_ms;
+        telemetry_.kernel_ms += compute_ms;
+        telemetry_.d2h_ms += publish_ms;
+        telemetry_.alloc_bytes = allocated_bytes_;
+
         if (stats) *stats = local_stats;
         return true;
     }
@@ -592,6 +627,17 @@ public:
         m.max_slabs = cfg_.n_slabs;
         m.rows_per_slab = cfg_.rows_per_slab;
         return m;
+    }
+
+    BackendTelemetry query_telemetry() const override { return telemetry_; }
+    void reset_telemetry() override {
+        uint64_t alloc = telemetry_.alloc_bytes;
+        uint64_t cap = telemetry_.lease_cap_bytes;
+        telemetry_ = BackendTelemetry{};
+        telemetry_.alloc_bytes = alloc;
+        telemetry_.lease_cap_bytes = cap;
+        telemetry_.vram_total_bytes = cap;
+        telemetry_.vram_free_bytes = (cap > alloc) ? (cap - alloc) : 0ULL;
     }
 
     bool download_slab_rows(uint32_t slab_id,
@@ -641,6 +687,7 @@ private:
 
     float proj32_mat_[V4_PROJ32_DIM * V4_DIM]{};
     float q16_mat_[V4_Q16_DIM * V4_DIM]{};
+    BackendTelemetry telemetry_{};
 };
 
 }  // namespace
