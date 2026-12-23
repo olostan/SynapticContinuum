@@ -400,13 +400,15 @@ V4_HD float v4_signed_log_dt(double dt_ms) {
 #endif
 }
 
-// Fine local lag discriminates 0.5s vs 5s vs 20s cleanly
+// Fine local lag discriminates 0.5s vs 5s vs 20s cleanly (clamped [-20, 20] for MSL tanh NaN safety)
 V4_HD float v4_fine_lag_dt(double dt_ms) {
-    double dt_s = dt_ms * 0.001;
+    double x = dt_ms * 0.001 / 5.0;
+    if (x > 20.0) x = 20.0;
+    else if (x < -20.0) x = -20.0;
 #if defined(__CUDA_ARCH__)
-    return tanhf(static_cast<float>(dt_s) / 5.0f);
+    return tanhf(static_cast<float>(x));
 #else
-    return static_cast<float>(std::tanh(dt_s / 5.0));
+    return static_cast<float>(std::tanh(x));
 #endif
 }
 

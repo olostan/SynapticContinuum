@@ -24,13 +24,14 @@ struct CudaCompactP1Meta {
     ActId    z_act_id;
     PhysHint y_hint;
     ActId    y_act_id;
-    float    dt_ms        = 0.0f;
-    float    score        = 0.0f;
-    uint8_t  valid        = 0;
-    uint8_t  is_summary   = 0;
-    uint16_t reserved     = 0;
-    uint32_t z_inline_off = kNoInlineOff;  // offset in floats into inline_pool
-    uint32_t y_inline_off = kNoInlineOff;  // offset in floats into inline_pool
+    float    dt_ms             = 0.0f;
+    float    score             = 0.0f;
+    uint8_t  valid             = 0;
+    uint8_t  is_summary        = 0;
+    uint8_t  scope_compatible  = 1;
+    uint8_t  domain_compatible = 1;
+    uint32_t z_inline_off      = kNoInlineOff;  // offset in floats into inline_pool
+    uint32_t y_inline_off      = kNoInlineOff;  // offset in floats into inline_pool
 };
 
 struct CudaCompactContextItem {
@@ -52,9 +53,18 @@ struct CudaCompactContextItem {
     uint32_t          model_slot_idx;
     float             recent_dt_ms;
     uint32_t          recent_disp_off;  // offset in floats into inline_pool
+    // Gen-2 F2 tail metadata
+    float             horizon_log_dt;
+    float             horizon_fine_dt;
+    uint8_t           horizon_domain_compat;
+    uint8_t           frontier_scope_kind;
+    uint8_t           active_rel_flags;
+    uint8_t           reserved_f2;
+    float             rel_summary[8];
+    float             route_density[V4_DISCOVERY_ROUTE_COUNT];
 };
 
-static_assert(sizeof(CudaCompactContextItem) < 2048u, "CudaCompactContextItem should stay < 2 KiB");
+static_assert(sizeof(CudaCompactContextItem) < 2560u, "CudaCompactContextItem should stay < 2.5 KiB");
 
 // Block-cooperative reduction using shared memory (zero atomics).
 __device__ __forceinline__ float block_reduce_sum(float val, float* warp_smem) {
@@ -231,7 +241,7 @@ __device__ __forceinline__ bool eval_p1_candidate_generic(const SlabDeviceView& 
                                                           const ModulationSnapshot& mod,
                                                           KernelShared& sm) {
     const uint32_t tid = threadIdx.x;
-    if (!pc.valid || dst_slot >= V4_P1_MAX_CANDS) return false;
+    if (!pc.valid || !pc.scope_compatible || !pc.domain_compatible || dst_slot >= V4_P1_MAX_CANDS) return false;
     bool z_ok = false;
     if (pc.z_hint.has_hint()) {
         const bool z_gathered = block_gather_readonly(slabs, pc.z_hint, pc.z_act_id, sm.slot_tmp, &sm.stale_misses, sm.warp);
@@ -258,7 +268,12 @@ __device__ __forceinline__ bool eval_p1_candidate_generic(const SlabDeviceView& 
     }
     if (!z_ok || !y_ok) return false;
     const float dt = (p1_dt_override > 0.0f) ? p1_dt_override : pc.dt_ms;
-    const float ratio = (horizon_known && dt > 1e-3f) ? v4_clamp(horizon_ms / dt, 0.25f, 4.0f) : 1.0f;
+    float ratio = 1.0f;
+    if (horizon_known) {
+        // D-C02-004: floor cand_dt_ms >= 50ms and clamp ratio to [0.25, 2.0]
+        const float safe_dt = (dt >= 50.0f) ? dt : 50.0f;
+        ratio = v4_clamp(horizon_ms / safe_dt, 0.25f, 2.0f);
+    }
     for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.d_tmp[i] = (sm.y_tmp[i] - sm.slot_tmp[i]) * ratio;
     __syncthreads();
     const DecodeStatus ds = block_decode_step_status(
@@ -474,13 +489,44 @@ __device__ __forceinline__ void v4_batch_kernel_body(
                 }
             }
             if (tid == 0u) {
+                const bool dcompat = (sr.domain_compatible != 0u);
+                const bool tk      = (sr.time_known != 0u) && dcompat;
+                float slog_dt = 0.0f;
+                float flag_dt = 0.0f;
+                if (tk) {
+                    if (sr.signed_log_dt != 0.0f || sr.fine_lag_dt != 0.0f) {
+                        slog_dt = sr.signed_log_dt;
+                        flag_dt = sr.fine_lag_dt;
+                    } else if (sr.rel_time_ms != 0.0f) {
+                        slog_dt = v4_signed_log_dt(static_cast<double>(sr.rel_time_ms));
+                        flag_dt = v4_fine_lag_dt(static_cast<double>(sr.rel_time_ms));
+                    }
+                }
                 sm.f1_base[base + 32u] = 1.0f;
-                sm.f1_base[base + 33u] = sr.time_known ? 1.0f : 0.0f;
-                sm.f1_base[base + 34u] = sr.time_known ? v4_clamp(sr.rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+                sm.f1_base[base + 33u] = tk ? 1.0f : 0.0f;
+                sm.f1_base[base + 34u] = dcompat ? 1.0f : 0.0f;
+                sm.f1_base[base + 35u] = slog_dt;
+                sm.f1_base[base + 36u] = flag_dt;
                 uint32_t ridx = static_cast<uint32_t>(sr.role);
-                if (ridx < 5u) sm.f1_base[base + 35u + ridx] = 1.0f;
-                sm.f1_base[base + 40u] = sr.same_track ? 1.0f : 0.0f;
-                sm.f1_base[base + 41u] = sr.track_known ? 1.0f : 0.0f;
+                if (ridx < 5u) sm.f1_base[base + 37u + ridx] = 1.0f;
+                sm.f1_base[base + 42u] = sr.same_track ? 1.0f : 0.0f;
+                sm.f1_base[base + 43u] = sr.track_known ? 1.0f : 0.0f;
+                sm.f1_base[base + 44u] = sr.same_scope ? 1.0f : 0.0f;
+                sm.f1_base[base + 45u] = sr.scope_nested ? 1.0f : 0.0f;
+                float sk4[4];
+                v4_scope_kind_group(sr.scope_kind, sk4);
+                sm.f1_base[base + 46u] = sk4[0];
+                sm.f1_base[base + 47u] = sk4[1];
+                sm.f1_base[base + 48u] = sk4[2];
+                sm.f1_base[base + 49u] = sk4[3];
+                float sm_m = v4_maxf(0.0f, sr.support_mass);
+                float cm_m = v4_maxf(0.0f, sr.contradict_mass);
+                sm.f1_base[base + 50u] = sm_m / (1.0f + sm_m);
+                sm.f1_base[base + 51u] = cm_m / (1.0f + cm_m);
+                sm.f1_base[base + 52u] = v4_clamp(sr.ambiguity_mass, 0.0f, 1.0f);
+                sm.f1_base[base + 53u] = v4_clamp(sr.effective_applicability, 0.0f, 1.0f);
+                sm.f1_base[base + 54u] = sr.relation_role_match ? 1.0f : 0.0f;
+                sm.f1_base[base + 55u] = sr.is_revision_target ? 1.0f : 0.0f;
             }
         }
         __syncthreads();
@@ -500,9 +546,35 @@ __device__ __forceinline__ void v4_batch_kernel_body(
             }
         }
     } else if (tid == 0u) {
-        for (uint32_t i = 0; i < V4_M_DIM; ++i) sm.f1_base[504u + i] = desc.mod.m[i];
-        sm.f1_base[510u] = it.horizon_known ? v4_clamp(it.horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
-        sm.f1_base[511u] = it.horizon_known ? 1.0f : 0.0f;
+        const uint32_t tail = V4_F1_SLOTS * V4_F1_SLOT_WIDTH;  // 672
+        for (uint32_t i = 0; i < V4_M_DIM; ++i) sm.f1_base[tail + i] = desc.mod.m[i];
+        const bool hdcompat = (it.horizon_domain_compat != 0u);
+        const bool hok      = (it.horizon_known != 0u) && hdcompat;
+        float h_log  = 0.0f;
+        float h_fine = 0.0f;
+        if (hok) {
+            if (it.horizon_log_dt != 0.0f || it.horizon_fine_dt != 0.0f) {
+                h_log  = it.horizon_log_dt;
+                h_fine = it.horizon_fine_dt;
+            } else if (it.horizon_ms != 0.0f) {
+                h_log  = v4_signed_log_dt(static_cast<double>(it.horizon_ms));
+                h_fine = v4_fine_lag_dt(static_cast<double>(it.horizon_ms));
+            }
+        }
+        sm.f1_base[tail + 6u] = h_log;
+        sm.f1_base[tail + 7u] = h_fine;
+        sm.f1_base[tail + 8u] = hok ? 1.0f : 0.0f;
+        sm.f1_base[tail + 9u] = hdcompat ? 1.0f : 0.0f;
+        float fsk4[4];
+        v4_scope_kind_group(it.frontier_scope_kind, fsk4);
+        sm.f1_base[tail + 10u] = fsk4[0];
+        sm.f1_base[tail + 11u] = fsk4[1];
+        sm.f1_base[tail + 12u] = fsk4[2];
+        sm.f1_base[tail + 13u] = fsk4[3];
+        for (uint32_t i = 0; i < 8u; ++i) sm.f1_base[tail + 14u + i] = it.rel_summary[i];
+        for (uint32_t i = 0; i < V4_DISCOVERY_ROUTE_COUNT; ++i) {
+            sm.f1_base[tail + 22u + i] = it.route_density[i];
+        }
     }
     __syncthreads();
 

@@ -337,6 +337,29 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         tc.diverse_regimes = world_->is_c01_384();
         world_->configure_multi_track(tc);
     }
+    if (!cfg_.c02_items_path.empty()) {
+        c02_world_ = std::make_unique<DevWorldC02>();
+        C02WorldConfig wcfg{};
+        wcfg.seed = cfg_.seed;
+        wcfg.ns_epoch = cfg_.initial_ns_epoch + 200ULL;
+        wcfg.num_tracks = std::max<uint32_t>(1u, cfg_.n_tracks);
+        wcfg.step_interval_ms = std::max<uint32_t>(50u, cfg_.world_step_ms);
+        wcfg.suffix_swap_arm = cfg_.c02_suffix_swap_arm;
+        wcfg.geom_key = geom_.key;
+        if (cfg_.c02_split == "train_dev") wcfg.split = C02Split::TRAIN_DEV;
+        else if (cfg_.c02_split == "holdout_relation") wcfg.split = C02Split::HOLDOUT_RELATION;
+        else if (cfg_.c02_split == "holdout_scope") wcfg.split = C02Split::HOLDOUT_SCOPE;
+        else if (cfg_.c02_split == "holdout_time") wcfg.split = C02Split::HOLDOUT_TIME;
+        else if (cfg_.c02_split == "holdout_suffix_swap") wcfg.split = C02Split::HOLDOUT_SUFFIX_SWAP;
+        else wcfg.split = C02Split::ALL;
+        if (!c02_world_->load(cfg_.fixture_path, cfg_.c02_items_path, wcfg)) {
+            if (err) *err = "continuum_engine: failed to load C02 world from " + cfg_.c02_items_path;
+            return false;
+        }
+        if (cfg_.silence_end_ms > cfg_.silence_start_ms) {
+            c02_world_->set_silence_window(cfg_.silence_start_ms, cfg_.silence_end_ms);
+        }
+    }
     matcher_ = std::make_unique<EvidenceMatcher>(cfg_.initial_ns_epoch + 1000ULL);
 
     microscope_ = std::make_unique<SemanticMicroscope>();
@@ -752,6 +775,256 @@ void ContinuumEngine::maybe_revive_dormant(uint64_t lifetime_ms,
 
 void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* err) {
     if (lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::INGRESS))) return;
+    if (c02_world_ && c02_world_->loaded()) {
+        const bool in_sil = c02_world_->in_silence_window(sim_clock_ms_);
+        {
+            std::lock_guard<std::mutex> lk(stats_mu_);
+            metrics_.in_silence = in_sil;
+            metrics_.sim_ms = sim_clock_ms_;
+        }
+        auto c02_pkts = c02_world_->step_until(sim_clock_ms_);
+        if (c02_pkts.empty()) {
+            std::vector<ObservationPacket> empty_pkts;
+            step_s4_organs_and_initiative(lifetime_ms, empty_pkts);
+            return;
+        }
+        if (!ensure_write_slab(lifetime_ms, static_cast<uint32_t>(c02_pkts.size()), active_write_slab_, err)) return;
+        for (const auto& cp : c02_pkts) {
+            if (in_sil) { std::lock_guard<std::mutex> lk(stats_mu_); metrics_.silence_obs_ingested += 1ULL; }
+
+            OccurrenceMeta om{};
+            if (!slab_store_->id_alloc().alloc_typed(om.act_id)) continue;
+            if (cp.has_scope) (void)ingest_scope(cp.scope);
+            if (cp.has_relation) {
+                RelationRecord rel = cp.relation;
+                rel.anchor_act_id = om.act_id;
+                for (uint32_t pi = 0; pi < rel.participant_count && pi < V4_REL_PARTICIPANTS_MAX; ++pi) {
+                    if (rel.participants[pi].target.kind == RefKind::ACT &&
+                        rel.participants[pi].target.id == cp.act_id.id) {
+                        rel.participants[pi].target.id = om.act_id.id;
+                    }
+                }
+                (void)ingest_relation(rel);
+            }
+            if (cp.has_revision) {
+                EpistemicRevision rev = cp.revision;
+                rev.evidence_act_id = om.act_id;
+                if (rev.target_ref.kind == RefKind::ACT && rev.target_ref.id == cp.act_id.id) {
+                    rev.target_ref.id = om.act_id.id;
+                }
+                (void)ingest_revision(rev);
+            }
+            om.geom_key = cp.geom_key;
+            om.group_id = cp.group_id;
+            om.role = cp.role;
+            om.member_role = static_cast<uint8_t>(cp.member_role);
+            om.track_hint = cp.track_hint;
+            om.source_id_hash = cp.source_id_hash;
+            om.source_time_ms = cp.sim_time_ms;
+            om.receipt_lifetime_ms = lifetime_ms;
+            om.public_release_seq = cp.public_release_seq;
+            om.max_public_release_seq = cp.public_release_seq;
+            om.scope_id = cp.has_scope ? cp.scope.scope_id : ScopeId{};
+            om.rep_time = cp.rep_time;
+            om.rep_time.receipt_lifetime_ms = lifetime_ms;
+            om.rep_time.public_release_seq = cp.public_release_seq;
+
+            PhysHint h{};
+            if (!slab_store_->append_occurrence(active_write_slab_, om, cp.z256, h, err)) {
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.nonfinite_rejects += 1ULL;
+                continue;
+            }
+            {
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.observed_ingested += 1ULL;
+            }
+            last_rel_seq_ = std::max(last_rel_seq_, cp.public_release_seq);
+
+            // Feed evidence matcher as ObservationPacket (for prospective settlement)
+            ObservationPacket compat_obs{};
+            compat_obs.public_release_seq = cp.public_release_seq;
+            compat_obs.world_epoch = 1ULL;
+            compat_obs.source_id_hash = cp.source_id_hash;
+            compat_obs.geom_key = cp.geom_key;
+            compat_obs.source_time_ms = cp.sim_time_ms;
+            compat_obs.receipt_lifetime_ms = lifetime_ms;
+            compat_obs.time_domain = TimeDomain::SIM_MS;
+            compat_obs.role = cp.role;
+            compat_obs.group_id = cp.group_id;
+            compat_obs.track_hint = cp.track_hint;
+            compat_obs.member_role = static_cast<uint8_t>(cp.member_role);
+            compat_obs.is_correction = cp.has_revision ? 1u : 0u;
+            std::memcpy(compat_obs.z_256, cp.z256, sizeof(compat_obs.z_256));
+            const uint64_t ctx_sig = compute_ctx_sig(cp.z256, nullptr, cp.role,
+                                                     static_cast<uint8_t>(cp.member_role), 0u);
+            {
+                std::lock_guard<std::mutex> qlk(obs_q_mu_);
+                obs_evidence_q_.push_back(PendingObsItem{compat_obs, om.act_id, h, ctx_sig});
+            }
+
+            // Record temporal transition sample with live Gen-2 F2 features for native learning!
+            if (cp.track_hint != 0ULL) {
+                auto it_prev = last_track_obs_.find(cp.track_hint);
+                if (it_prev != last_track_obs_.end()) {
+                    const TrackObsSnap& prev_snap = it_prev->second;
+                    StoredSample ss{};
+                    if (prev_snap.has_recipe && prev_snap.recipe.max_public_release_seq <= cp.public_release_seq) {
+                        ss.recipe = prev_snap.recipe;
+                    }
+                    ss.recipe.anchor_act_id = prev_snap.act_id;
+                    ss.recipe.group_id = prev_snap.group_id;
+                    ss.recipe.geom_key = cp.geom_key;
+                    ss.recipe.regime_key = prev_snap.regime_key;
+                    ss.recipe.lifetime_ms = prev_snap.source_time_ms;
+                    ss.recipe.max_public_release_seq = std::max(ss.recipe.max_public_release_seq, prev_snap.release_seq);
+                    ss.recipe.effective_credit = 0.5f;
+                    ss.recipe.independent_group_key = static_cast<uint32_t>(cp.track_hint);
+                    ss.target_release_seq = cp.public_release_seq;
+                    ss.sample_time_ms = lifetime_ms;
+                    ss.anchor_role = OccRole::OBSERVED_REPORT;
+                    std::memcpy(ss.anchor_z, prev_snap.z_256, sizeof(ss.anchor_z));
+                    std::memcpy(ss.target_y, cp.z256, sizeof(ss.target_y));
+                    std::memcpy(ss.base_f1, prev_snap.base_f1, sizeof(ss.base_f1));
+                    ss.has_f1 = 1u;
+                    {
+                        std::lock_guard<std::mutex> slk(sample_store_mu_);
+                        sample_store_->add_sample(ss);
+                    }
+                }
+            }
+
+            TrajId obs_traj;
+            for (auto& fd : frontiers_) {
+                if (fd.status != FrontierStatus::WAITING_FOR_ORGAN &&
+                    fd.track_hint != 0 && cp.track_hint != 0 &&
+                    fd.track_hint == cp.track_hint) {
+                    obs_traj = fd.traj_id;
+                    fd.prev_act_id = fd.head_act_id;
+                    fd.head_act_id = om.act_id;
+                    fd.head_hint = h;
+                    fd.group_id = cp.group_id;
+                    fd.scope_id = om.scope_id;
+                    fd.scope_kind = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
+                    fd.time_domain_id = cp.rep_time.time_domain_id;
+                    fd.head_source_time_ms = cp.sim_time_ms;
+                    fd.head_release_seq = cp.public_release_seq;
+                    fd.due_lifetime_ms = lifetime_ms;
+                    fd.status = FrontierStatus::READY;
+                    break;
+                }
+            }
+            if (!obs_traj.valid() && frontiers_.size() < cfg_.max_frontiers) {
+                slab_store_->id_alloc().alloc_typed(obs_traj);
+                FrontierDesc fd{};
+                fd.traj_id = obs_traj; fd.head_act_id = om.act_id; fd.head_hint = h;
+                fd.group_id = cp.group_id; fd.track_hint = cp.track_hint;
+                fd.scope_id = om.scope_id;
+                fd.scope_kind = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
+                fd.time_domain_id = cp.rep_time.time_domain_id;
+                fd.head_source_time_ms = cp.sim_time_ms; fd.head_release_seq = cp.public_release_seq;
+                fd.due_lifetime_ms = lifetime_ms; fd.status = FrontierStatus::READY;
+                fd.last_role = OccRole::OBSERVED_REPORT;
+                frontiers_.push_back(fd);
+                traj_hist_->register_branch(obs_traj, TrajId::zero(), om.act_id, h, lifetime_ms);
+            }
+            if (obs_traj.valid()) {
+                TrajStep ts{};
+                ts.act_id = om.act_id; ts.hint = h; ts.group_id = cp.group_id;
+                ts.role = cp.role; ts.member_role = cp.member_role;
+                ts.source_time_ms = cp.sim_time_ms; ts.receipt_ms = lifetime_ms;
+                ts.public_release_seq = cp.public_release_seq;
+                ts.track_hint = cp.track_hint;
+                ts.scope_id = om.scope_id;
+                ts.time_domain_id = cp.rep_time.time_domain_id;
+                std::memcpy(ts.z_256, cp.z256, sizeof(ts.z_256));
+                traj_hist_->append_step(obs_traj, ts);
+            }
+            if (cp.track_hint != 0ULL) {
+                TrackObsSnap cur{};
+                cur.act_id = om.act_id;
+                cur.group_id = cp.group_id;
+                cur.source_time_ms = cp.sim_time_ms;
+                cur.release_seq = cp.public_release_seq;
+                cur.regime_key = cp.has_scope ? static_cast<uint64_t>(cp.scope.kind) : 0ULL;
+                std::memcpy(cur.z_256, cp.z256, sizeof(cur.z_256));
+                if (obs_traj.valid() && ctx_builder_) {
+                    MultiRouteInput mr{};
+                    mr.frontier.traj_id = obs_traj;
+                    mr.frontier.head_act_id = om.act_id;
+                    mr.frontier.head_hint = h;
+                    mr.frontier.group_id = cp.group_id;
+                    mr.frontier.track_hint = cp.track_hint;
+                    mr.frontier.scope_id = om.scope_id;
+                    mr.frontier.scope_kind = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
+                    mr.frontier.time_domain_id = cp.rep_time.time_domain_id;
+                    mr.frontier_scope_id = om.scope_id;
+                    mr.frontier_time_domain_id = cp.rep_time.time_domain_id;
+                    std::memcpy(mr.z_head, cp.z256, sizeof(mr.z_head));
+                    mr.head_time_ms = cp.sim_time_ms;
+                    mr.head_release_seq = cp.public_release_seq;
+                    mr.now_ms = lifetime_ms;
+                    mr.ctx_sig_hash = ctx_sig;
+                    mr.regime_key = cur.regime_key;
+                    mr.horizon_ms = static_cast<float>(std::max<uint32_t>(50u, cfg_.world_step_ms));
+                    mr.horizon_known = 1u;
+                    mr.mod = mod_ctrl_->snapshot();
+                    mr.geom_ptr = &geom_;
+                    mr.scope_view = scope_store_ ? scope_store_->snapshot() : nullptr;
+                    mr.rel_view = relation_store_ ? relation_store_->snapshot() : nullptr;
+                    mr.interp_view = revision_store_ ? revision_store_->snapshot() : nullptr;
+                    mr.evid_view = matcher_ ? matcher_->evidence_view() : nullptr;
+                    const auto cbo = ctx_builder_->build_multi_route(mr, *traj_hist_, *grp_hist_, *slab_store_,
+                                                                     *assoc_store_, *a3_store_, *disp_store_);
+                    cur.has_recipe = true;
+                    cur.recipe = cbo.recipe;
+                    if (cbo.has_f1_base) {
+                        std::memcpy(cur.base_f1, cbo.f1_base, sizeof(cur.base_f1));
+                    } else {
+                        float dummy_vecs[V4_F1_SLOTS][V4_DIM]{};
+                        v4_compute_f1_base(dummy_vecs, cbo.item.slots, geom_.proj32_mat,
+                                           geom_.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
+                                           mr.mod, mr.horizon_ms, true, cur.base_f1,
+                                           cbo.item.rel_summary, cbo.item.route_density,
+                                           cbo.item.horizon_domain_compat, cbo.item.frontier_scope_kind,
+                                           cbo.item.horizon_log_dt, cbo.item.horizon_fine_dt);
+                    }
+                }
+                last_track_obs_[cp.track_hint] = cur;
+            }
+            if (cfg_.observer_enabled && microscope_ && microscope_->should_sample_role(om.role, lifetime_ms)) {
+                MicroscopeCaptureV2 cap;
+                cap.lifetime_ms = lifetime_ms;
+                cap.in_silence = in_sil;
+                cap.act_id = om.act_id;
+                cap.traj_id = obs_traj;
+                cap.group_id = cp.group_id;
+                cap.role = om.role;
+                cap.member_role = cp.member_role;
+                cap.track_hint = cp.track_hint;
+                cap.geom_key = cp.geom_key;
+                cap.scope_id = om.scope_id;
+                cap.scope_kind = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
+                cap.rep_time = om.rep_time;
+                cap.origin_kind = cp.has_revision ? "external_revision" : "external_obs";
+                if (cp.has_relation) cap.linked_rel_id = cp.relation.rel_id;
+                cap.source_time_ms = cp.sim_time_ms;
+                cap.source_time_known = true;
+                cap.source_id_hash = cp.source_id_hash;
+                cap.source_id_hash_known = (cp.source_id_hash != 0ULL);
+                cap.max_public_release_seq = cp.public_release_seq;
+                cap.has_primary_z = true;
+                std::memcpy(cap.primary_z, cp.z256, sizeof(cap.primary_z));
+                const auto ms_ev_view = matcher_ ? matcher_->evidence_view() : nullptr;
+                const auto ms_iv_view = revision_store_ ? revision_store_->snapshot() : nullptr;
+                (void)microscope_->try_capture(cap, ms_ev_view.get(), ms_iv_view.get());
+            }
+        }
+        (void)sync_slab_delta_to_backend(active_write_slab_, err);
+        std::vector<ObservationPacket> empty_pkts;
+        step_s4_organs_and_initiative(lifetime_ms, empty_pkts);
+        return;
+    }
     const bool in_sil = world_->in_silence_window(sim_clock_ms_);
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
@@ -994,7 +1267,9 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             cap.has_run_global_err = (lme >= 0.0f);
             cap.run_global_last_matched_err = lme;
             const auto ms_ev_view = matcher_ ? matcher_->evidence_view() : nullptr;
-            (void)microscope_->try_capture(cap, ms_ev_view.get());
+            const auto ms_iv_view = revision_store_ ? revision_store_->snapshot() : nullptr;
+            cap.origin_kind = "external_obs";
+            (void)microscope_->try_capture(cap, ms_ev_view.get(), ms_iv_view.get());
         }
 
         // AUD-V4-017: True temporal t -> t+H transition sampling per track_hint (never simultaneous ENTITY->SUPPORT!)
@@ -1655,7 +1930,18 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
             std::memcpy(cap.mod_m, fb.desc.mod.m, sizeof(cap.mod_m));
             cap.active_law_weights = metrics_.law_profile_str;
             const auto ms_ev_view = matcher_ ? matcher_->evidence_view() : nullptr;
-            if (microscope_->try_capture(cap, ms_ev_view.get())) {
+            const auto ms_iv_view = revision_store_ ? revision_store_->snapshot() : nullptr;
+            cap.scope_id = fd.scope_id;
+            cap.scope_kind = fd.scope_kind;
+            cap.origin_kind = cap.in_silence ? "endogenous_prop" : "imagined";
+            uint8_t rel_hits = 0, rev_hits = 0;
+            for (uint8_t si = 0; si < cap.slot_count; ++si) {
+                if (cap.slots[si].discovery_route == DiscoveryRoute::RELATION_REF) ++rel_hits;
+                else if (cap.slots[si].discovery_route == DiscoveryRoute::REVISION_TARGET) ++rev_hits;
+            }
+            cap.relation_route_hits = rel_hits;
+            cap.revision_route_hits = rev_hits;
+            if (microscope_->try_capture(cap, ms_ev_view.get(), ms_iv_view.get())) {
                 ms_captured_this_batch = true;
                 microscope_cursor_ = (microscope_cursor_ + 1u);
             }
@@ -1897,7 +2183,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     // Refresh silence window state BEFORE draining/evaluating S4 so outward actions/E0
     // and external semantic queries are strictly suppressed on the very first tick of silence.
     {
-        const bool in_sil_now = world_->in_silence_window(sim_clock_ms_);
+        const bool in_sil_now = (c02_world_ && c02_world_->loaded())
+                                    ? c02_world_->in_silence_window(sim_clock_ms_)
+                                    : world_->in_silence_window(sim_clock_ms_);
         if (organ_hub_) organ_hub_->set_external_queries_enabled(!in_sil_now);
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.in_silence = in_sil_now;

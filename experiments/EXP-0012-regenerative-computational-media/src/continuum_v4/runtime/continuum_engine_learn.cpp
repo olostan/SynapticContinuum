@@ -192,6 +192,14 @@ void ContinuumEngine::seal_prospective_commitment(const ContextRecipe& recipe,
     pc.target_time_ms = anchor_sim_ms + static_cast<uint64_t>(recipe.horizon_ms);
     pc.horizon_ms = static_cast<uint64_t>(recipe.horizon_ms);
     pc.tolerance_ms = 300ULL;
+    if (c02_world_ && c02_world_->loaded()) {
+        const uint64_t c02_cadence_ms =
+            static_cast<uint64_t>(std::max<uint32_t>(1u, cfg_.n_tracks)) *
+            static_cast<uint64_t>(std::max<uint32_t>(50u, cfg_.world_step_ms));
+        pc.horizon_ms = c02_cadence_ms;
+        pc.target_time_ms = anchor_sim_ms + c02_cadence_ms;
+        pc.tolerance_ms = std::max<uint64_t>(400ULL, c02_cadence_ms / 2ULL);
+    }
     pc.model_version = recipe.model_version;
     pc.h_version = recipe.h_version;
     pc.pred_law = pred_law;
@@ -298,6 +306,11 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
 
     matcher_->expire_open_before(current_sim_ms_.load(std::memory_order_relaxed), TimeDomain::SIM_MS, 600ULL);
     matcher_->expire_open_before(now_ms, TimeDomain::LIFETIME_MS, 600ULL);
+    if (cfg_.observer_enabled && microscope_) {
+        const auto ev_v = matcher_->evidence_view();
+        const auto iv_v = revision_store_ ? revision_store_->snapshot() : nullptr;
+        (void)microscope_->try_resolve_pending_evidence(ev_v.get(), iv_v.get(), now_ms, 60000ULL);
+    }
     // Under heavy multi-track ingress burst, prioritize draining evidence queue before refitting.
     if (remaining_obs_q <= 512u) {
         run_learner_fit(now_ms);
@@ -371,7 +384,7 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
                               ? static_cast<uint64_t>(cfg_.learn_interval_samples)
                               : (lla + delta);
     const bool force_initial_base = (n >= static_cast<uint64_t>(cfg_.learn_interval_samples) &&
-                                     !have_base);
+                                     !have_base && accepted > lla);
     if (accepted < need && !force_initial_base) {
         return;
     }
@@ -725,9 +738,10 @@ std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_pay
         for (const auto& s : snaps) ser_pod(p.law_registry_state, s);
     }
     serialize_frontiers(p.frontiers_state);
-    // C02-INTEGRATE: wire scope/relation/revision store serialize into CheckpointPayload
-    // if (scope_store_) scope_store_->serialize_state(p.scope_store_state);
-    // if (relation_store_) relation_store_->serialize_state(p.relation_store_state);
+    if (scope_store_) scope_store_->serialize_state(p.scope_store_state);
+    if (relation_store_) relation_store_->serialize_state(p.relation_store_state);
+    if (revision_store_) revision_store_->serialize_state(p.revision_store_state);
+    if (c02_world_ && c02_world_->loaded()) c02_world_->serialize_state(p.dev_world_c02_state);
     // if (revision_store_) revision_store_->serialize_state(p.revision_store_state);
     gc_law_->serialize_state(p.gc_state);
     serialize_pending_s4(p.gc_state);
@@ -914,10 +928,32 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
         if (!rr.payload.fm_state.empty()) {
             fm_pred_->deserialize_state(rr.payload.fm_state.data(), rr.payload.fm_state.size());
         }
-        // C02-INTEGRATE: wire scope/relation/revision store deserialize from CheckpointPayload
-        // if (scope_store_ && !rr.payload.scope_store_state.empty()) scope_store_->deserialize_state(...);
-        // if (relation_store_ && !rr.payload.relation_store_state.empty()) relation_store_->deserialize_state(...);
-        // if (revision_store_ && !rr.payload.revision_store_state.empty()) revision_store_->deserialize_state(...);
+        if (scope_store_ && !rr.payload.scope_store_state.empty()) {
+            scope_store_->deserialize_state(rr.payload.scope_store_state.data(),
+                                            rr.payload.scope_store_state.size());
+        }
+        if (relation_store_ && !rr.payload.relation_store_state.empty()) {
+            relation_store_->deserialize_state(rr.payload.relation_store_state.data(),
+                                               rr.payload.relation_store_state.size());
+        }
+        if (revision_store_ && !rr.payload.revision_store_state.empty()) {
+            revision_store_->deserialize_state(rr.payload.revision_store_state.data(),
+                                               rr.payload.revision_store_state.size());
+        }
+        if (c02_world_ && c02_world_->loaded() && !rr.payload.dev_world_c02_state.empty()) {
+            const bool split_override = (!cfg_.c02_split.empty() && cfg_.c02_split != "all" &&
+                                         !cfg_.ckpt_in_dir.empty());
+            if (!split_override) {
+                c02_world_->deserialize_state(rr.payload.dev_world_c02_state.data(),
+                                              rr.payload.dev_world_c02_state.size());
+            } else {
+                // Prospective held-out transition: keep restored native/store state, advance new split cleanly.
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.restore_transition_applied = true;
+                metrics_.restore_prev_world_split = "c02_saved";
+                metrics_.restore_transition_release_seq = last_rel_seq_;
+            }
+        }
     }
     metrics_.a3_bridges = a3_store_->size();
     metrics_.d1_entries = disp_store_->size();
@@ -956,7 +992,10 @@ EngineMetrics ContinuumEngine::metrics() const {
         out.sample_store_evictions = ss.evictions;
     }
     out.learning_frozen = cfg_.freeze_learning;
-    if (world_) {
+    if (c02_world_ && c02_world_->loaded()) {
+        out.effective_world_split = "c02:" + cfg_.c02_split;
+        out.effective_n_tracks = std::max<uint32_t>(1u, cfg_.n_tracks);
+    } else if (world_) {
         out.effective_world_split = world_split_name_compat(world_effective_split_compat(*world_));
         out.effective_n_tracks = world_effective_tracks_compat(*world_);
     }
