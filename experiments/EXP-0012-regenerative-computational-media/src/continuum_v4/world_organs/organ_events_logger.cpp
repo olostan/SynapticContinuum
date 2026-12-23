@@ -49,6 +49,15 @@ void json_str_or_null(std::ostringstream& os, const std::string& s) {
     else json_escape_append(os, s);
 }
 
+bool needs_explicit_reason(const OrganEventRecord& rec) {
+    if (rec.phase == "refusal" || rec.phase == "timeout" || rec.phase == "error") return true;
+    return rec.status == "REFUSED" ||
+           rec.status == "ERROR_UNKNOWN" ||
+           rec.status == "BUSY" ||
+           rec.status == "INCOMPATIBLE" ||
+           rec.status == "TIMEOUT";
+}
+
 void json_lid_or_null(std::ostringstream& os, LogicalId id) {
     if (!id.valid()) {
         os << "null";
@@ -164,7 +173,14 @@ std::string OrganEventsLogger::format_json_line(uint64_t event_seq,
         os << "null";
     }
     os << ",\"provenance\":"; json_escape_append(os, rec.provenance.empty() ? "unknown" : rec.provenance);
-    os << ",\"reason\":"; json_str_or_null(os, rec.reason);
+    os << ",\"reason\":";
+    if (!rec.reason.empty()) {
+        json_escape_append(os, rec.reason);
+    } else if (needs_explicit_reason(rec)) {
+        json_escape_append(os, "unavailable");
+    } else {
+        os << "null";
+    }
     os << ",\"diagnostic_text\":";
     if (allow_diagnostic_text && !rec.diagnostic_text.empty()) {
         json_escape_append(os, rec.diagnostic_text.substr(0, 256));

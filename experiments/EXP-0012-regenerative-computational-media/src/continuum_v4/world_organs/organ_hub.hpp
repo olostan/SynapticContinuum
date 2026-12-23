@@ -206,6 +206,7 @@ public:
                                      bool hint_influenced = false,
                                      std::string* err = nullptr);
     size_t drain_external_bundles(size_t max_n, std::vector<SemanticReplyBundle>& out);
+    std::string lookup_response_reason(IntentId intent_id, uint64_t wait_generation) const;
     bool try_send_external_feedback(const OrganFeedbackHint& hint, uint64_t wait_generation = 0);
     size_t drain_external_feedback_acks(size_t max_n, std::vector<ExtFeedbackAckEvent>& out);
     void set_simulated_latency_ms(uint32_t ms) { sim_latency_ms_.store(ms, std::memory_order_relaxed); }
@@ -368,6 +369,10 @@ private:
     std::deque<SemanticReplyBundle>              ext_result_inbox_;
     std::deque<ExtQueuedFeedback>                ext_feedback_outbox_;
     std::deque<ExtFeedbackAckEvent>              ext_feedback_ack_inbox_;
+    // Host-side bounded reason cache keyed by (intent_id, wait_generation) — strictly under ext_mu_.
+    void record_ext_reason_locked(IntentId intent_id, uint64_t wait_generation, const std::string& reason);
+    std::deque<uint64_t>                         ext_reason_ring_;
+    std::unordered_map<uint64_t, std::string>    ext_reason_map_;
 };
 
 }  // namespace v4
