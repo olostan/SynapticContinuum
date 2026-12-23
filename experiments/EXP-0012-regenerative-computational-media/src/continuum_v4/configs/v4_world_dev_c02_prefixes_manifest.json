@@ -1,0 +1,330 @@
+{
+  "schema": "synaptic_continuum_v4_eg2_prefixes_c02_v1",
+  "source_items_json": "v4_world_dev_c02_items.json",
+  "model_id": "mlx-community/embeddinggemma-2-8bit (google/embeddinggemma-2)",
+  "snapshot_rev": "7505ef2f8ddef45efef6d060865f27989b3c9cec",
+  "prompt_profile": "STS: 'task: sentence similarity | query: '",
+  "prompt_prefix": "task: sentence similarity | query: ",
+  "normalization": "L2_unit_sphere",
+  "n_prefixes": 38,
+  "src_dim": 768,
+  "native_dim": 256,
+  "binary_bytes": 116896,
+  "fixture_bin": "/Users/olostan/v4_scratch/campaign02/v4_world_dev_c02_prefixes_eg2.bin",
+  "fixture_sha256": "03e3d768b80bca4a5b9af4c7a22a14514290e310c6ddd4b5de07236af3987488",
+  "zero_suffix_verified": true,
+  "max_unit_norm_err_768d": 1.2e-07,
+  "max_unit_norm_err_256d": 6e-08,
+  "pairwise_cos_256d": {
+    "min": 0.7144,
+    "mean": 0.7965,
+    "std": 0.0273,
+    "max": 0.91
+  },
+  "prefixes": [
+    {
+      "id": 0,
+      "suffix_swap_pair_id": "pair_f1_01",
+      "family": "F1",
+      "prefix_hash": "e4c3a1a328f68359dd5f28b035af031ed3270cff5240a39e7876c98076996d79",
+      "item_id_a": 80,
+      "item_id_b": 81
+    },
+    {
+      "id": 1,
+      "suffix_swap_pair_id": "pair_f1_02",
+      "family": "F1",
+      "prefix_hash": "66f55bdffb286277e8e94b41e2cbdfb7c4534cfbd7bc7ba96859ed54f210a6fb",
+      "item_id_a": 82,
+      "item_id_b": 83
+    },
+    {
+      "id": 2,
+      "suffix_swap_pair_id": "pair_f1_03",
+      "family": "F1",
+      "prefix_hash": "2de46437a647d034322636a67d8895bfa98dc32cb6ff95bbd205c4ffae732410",
+      "item_id_a": 84,
+      "item_id_b": 85
+    },
+    {
+      "id": 3,
+      "suffix_swap_pair_id": "pair_f1_04",
+      "family": "F1",
+      "prefix_hash": "9c42a34ee70f81256389373bf377eab8a35c3ae1f817ff20a16ccde7d34815b3",
+      "item_id_a": 86,
+      "item_id_b": 87
+    },
+    {
+      "id": 4,
+      "suffix_swap_pair_id": "pair_f1_05",
+      "family": "F1",
+      "prefix_hash": "3b80ff5af611073c27916e461da80a980116170ae34f5fd88e0ebe0c195b0baf",
+      "item_id_a": 88,
+      "item_id_b": 89
+    },
+    {
+      "id": 5,
+      "suffix_swap_pair_id": "pair_f1_06",
+      "family": "F1",
+      "prefix_hash": "fcfd0477084b013c383d018936f4d8bfd572709921d353ce8bf4be5d78cbffe3",
+      "item_id_a": 90,
+      "item_id_b": 91
+    },
+    {
+      "id": 6,
+      "suffix_swap_pair_id": "pair_f1_07",
+      "family": "F1",
+      "prefix_hash": "b9d84850fb1aa32b431ea0b297be180301741bfb3b7dabc7c47271823ca5d7c7",
+      "item_id_a": 92,
+      "item_id_b": 93
+    },
+    {
+      "id": 7,
+      "suffix_swap_pair_id": "pair_f1_08",
+      "family": "F1",
+      "prefix_hash": "3bd4f88f0e960985902eccf2b89a4363b2378483b3795645c3d04cdc8cf286d3",
+      "item_id_a": 94,
+      "item_id_b": 95
+    },
+    {
+      "id": 8,
+      "suffix_swap_pair_id": "pair_f2_01",
+      "family": "F2",
+      "prefix_hash": "3b9ab22f7c02092b4cdcd2f1d189fa37c528e9ce545cab50f1da9d337e3d1d4c",
+      "item_id_a": 208,
+      "item_id_b": 209
+    },
+    {
+      "id": 9,
+      "suffix_swap_pair_id": "pair_f2_02",
+      "family": "F2",
+      "prefix_hash": "86608b1d1c35343ba4ab850d31a8bd5e2cddd5bed3f621609b030770f51699dc",
+      "item_id_a": 210,
+      "item_id_b": 211
+    },
+    {
+      "id": 10,
+      "suffix_swap_pair_id": "pair_f2_03",
+      "family": "F2",
+      "prefix_hash": "e5cea1b587c4a0020392f6907fad6155f615a8c0cc6cd2190c0776d7445fd637",
+      "item_id_a": 212,
+      "item_id_b": 213
+    },
+    {
+      "id": 11,
+      "suffix_swap_pair_id": "pair_f2_04",
+      "family": "F2",
+      "prefix_hash": "d6489efe1a4f46163473baf8556317655a50053e14c06eaf6ec1ebf16ff466bd",
+      "item_id_a": 214,
+      "item_id_b": 215
+    },
+    {
+      "id": 12,
+      "suffix_swap_pair_id": "pair_f2_05",
+      "family": "F2",
+      "prefix_hash": "15ea11a855276857f72d172e620fdd8d39191004ab95cfe90986dbef20adabb1",
+      "item_id_a": 216,
+      "item_id_b": 217
+    },
+    {
+      "id": 13,
+      "suffix_swap_pair_id": "pair_f2_06",
+      "family": "F2",
+      "prefix_hash": "2645f9ddf43e77c607efd6bb9cb218ae2003411409befddcd3786b8deb53a824",
+      "item_id_a": 218,
+      "item_id_b": 219
+    },
+    {
+      "id": 14,
+      "suffix_swap_pair_id": "pair_f2_07",
+      "family": "F2",
+      "prefix_hash": "90ce28f6a8377148beb1538ec4f956a87d6515006d3fe7aabee66f5757c98836",
+      "item_id_a": 220,
+      "item_id_b": 221
+    },
+    {
+      "id": 15,
+      "suffix_swap_pair_id": "pair_f2_08",
+      "family": "F2",
+      "prefix_hash": "47269a9927b40a75957c6d54798b6636d06b422e09b8334ea861fe431c387778",
+      "item_id_a": 222,
+      "item_id_b": 223
+    },
+    {
+      "id": 16,
+      "suffix_swap_pair_id": "pair_f3_01",
+      "family": "F3",
+      "prefix_hash": "e77c850f1fc315cf86f5a2656543af216d77b3393ec9052162ad2f09553a475e",
+      "item_id_a": 320,
+      "item_id_b": 321
+    },
+    {
+      "id": 17,
+      "suffix_swap_pair_id": "pair_f3_02",
+      "family": "F3",
+      "prefix_hash": "2021542293f4b2260eb9b288c8cdd7c01f7673e73f956481cd9b659a7cddd645",
+      "item_id_a": 322,
+      "item_id_b": 323
+    },
+    {
+      "id": 18,
+      "suffix_swap_pair_id": "pair_f3_03",
+      "family": "F3",
+      "prefix_hash": "ecdbadc2c61d1c6230de157ff96574350f376ec00fe86bc301b4fbf4cca85fcb",
+      "item_id_a": 324,
+      "item_id_b": 325
+    },
+    {
+      "id": 19,
+      "suffix_swap_pair_id": "pair_f3_04",
+      "family": "F3",
+      "prefix_hash": "8875a958756ee96c1de180e8555b8181d314e4fd351056e5d80afdaf58deb079",
+      "item_id_a": 326,
+      "item_id_b": 327
+    },
+    {
+      "id": 20,
+      "suffix_swap_pair_id": "pair_f3_05",
+      "family": "F3",
+      "prefix_hash": "a805858b5ef368b75c9e4bdfc27e46a17e7e095c940cda9336b3bed4a61c14f9",
+      "item_id_a": 328,
+      "item_id_b": 329
+    },
+    {
+      "id": 21,
+      "suffix_swap_pair_id": "pair_f3_06",
+      "family": "F3",
+      "prefix_hash": "11714e664f7ec8a5a75ded7c210323f41b3efa026ff38d9efe4181299bea564b",
+      "item_id_a": 330,
+      "item_id_b": 331
+    },
+    {
+      "id": 22,
+      "suffix_swap_pair_id": "pair_f3_07",
+      "family": "F3",
+      "prefix_hash": "7441a3247a4d417c04896b63f674243ecc92e9e388b5bfa2d82fcd9c8f86d363",
+      "item_id_a": 332,
+      "item_id_b": 333
+    },
+    {
+      "id": 23,
+      "suffix_swap_pair_id": "pair_f3_08",
+      "family": "F3",
+      "prefix_hash": "335d0449632bf18667f0a3b4371f3562000b9b0b8d77ff9e0cb76bb8ebfed224",
+      "item_id_a": 334,
+      "item_id_b": 335
+    },
+    {
+      "id": 24,
+      "suffix_swap_pair_id": "pair_f4_01",
+      "family": "F4",
+      "prefix_hash": "d98a8aa4ed6f0e6b0cd7893fa237d8169504e7a09be978014cd4f810fe3f4f36",
+      "item_id_a": 420,
+      "item_id_b": 421
+    },
+    {
+      "id": 25,
+      "suffix_swap_pair_id": "pair_f4_02",
+      "family": "F4",
+      "prefix_hash": "9d0d32ad51b5ab1eea9b71cedf610e8e9aef9586763751bb35c442131169a4dd",
+      "item_id_a": 422,
+      "item_id_b": 423
+    },
+    {
+      "id": 26,
+      "suffix_swap_pair_id": "pair_f4_03",
+      "family": "F4",
+      "prefix_hash": "af04b98af83793dcc9ac4f0ff244229046a61778ce850098f16c6bf6fffe7e5d",
+      "item_id_a": 424,
+      "item_id_b": 425
+    },
+    {
+      "id": 27,
+      "suffix_swap_pair_id": "pair_f4_04",
+      "family": "F4",
+      "prefix_hash": "830bd15da5ddf7c05b94b2c90420fb0ce594e73da0ce5aef4c923c5b7d30d473",
+      "item_id_a": 426,
+      "item_id_b": 427
+    },
+    {
+      "id": 28,
+      "suffix_swap_pair_id": "pair_f4_05",
+      "family": "F4",
+      "prefix_hash": "7faac672fc50d8aa773b893997666e0d82378a7b99f06fe0ca208b4f12a8fea3",
+      "item_id_a": 428,
+      "item_id_b": 429
+    },
+    {
+      "id": 29,
+      "suffix_swap_pair_id": "pair_f4_06",
+      "family": "F4",
+      "prefix_hash": "11ec086985af3a0f4613d84fa24fc8a49bd6957f3ca71380a55fbbafda1aa000",
+      "item_id_a": 430,
+      "item_id_b": 431
+    },
+    {
+      "id": 30,
+      "suffix_swap_pair_id": "pair_f5_01",
+      "family": "F5",
+      "prefix_hash": "895c8185c711d0b92a475435bba4262ef3ef3b24058551a298930292a8ee8f9c",
+      "item_id_a": 496,
+      "item_id_b": 497
+    },
+    {
+      "id": 31,
+      "suffix_swap_pair_id": "pair_f5_02",
+      "family": "F5",
+      "prefix_hash": "e112ddb96d857fa6e663151a68c49ffa3818f0123a0aba6c3d53f5ec92bbd5cb",
+      "item_id_a": 498,
+      "item_id_b": 499
+    },
+    {
+      "id": 32,
+      "suffix_swap_pair_id": "pair_f5_03",
+      "family": "F5",
+      "prefix_hash": "63adcdc21f2d365307ca8e58d3fd55a135f3fadda0d44e890136b9d5b0461eaf",
+      "item_id_a": 500,
+      "item_id_b": 501
+    },
+    {
+      "id": 33,
+      "suffix_swap_pair_id": "pair_f5_04",
+      "family": "F5",
+      "prefix_hash": "a10512e515feaaf6bdc6f9ade190bf360606fcc25969a8df5f84b15181be823a",
+      "item_id_a": 502,
+      "item_id_b": 503
+    },
+    {
+      "id": 34,
+      "suffix_swap_pair_id": "pair_f5_05",
+      "family": "F5",
+      "prefix_hash": "c4c4b1333cd88aa0aeb85a57fbaf7eb67087095f9873aa1817b77c0166bfd717",
+      "item_id_a": 504,
+      "item_id_b": 505
+    },
+    {
+      "id": 35,
+      "suffix_swap_pair_id": "pair_f5_06",
+      "family": "F5",
+      "prefix_hash": "728cdf3f710b965c00065a6d6470be18b7bf338da7731030bd639fc5f7ca3f16",
+      "item_id_a": 506,
+      "item_id_b": 507
+    },
+    {
+      "id": 36,
+      "suffix_swap_pair_id": "pair_f5_07",
+      "family": "F5",
+      "prefix_hash": "a574aa78ae222a7e180329271c1753704d3a446a045e4923160b00cca228c580",
+      "item_id_a": 508,
+      "item_id_b": 509
+    },
+    {
+      "id": 37,
+      "suffix_swap_pair_id": "pair_f5_08",
+      "family": "F5",
+      "prefix_hash": "6eff1bc9da2909ba4b011693e3438032c87e2b6a00adf348cf67bca8a0e53c4b",
+      "item_id_a": 510,
+      "item_id_b": 511
+    }
+  ]
+}
