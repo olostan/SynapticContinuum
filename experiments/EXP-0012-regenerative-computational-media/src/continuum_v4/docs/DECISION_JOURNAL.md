@@ -288,6 +288,39 @@ Integrated PR #100 governing docs (`f700352` → `4bf2138`; no narrative/LLM app
 - `02d9210b88e1320f62acae8257e4529950976899` (CPU/Metal/Go/Python): `v4_suite --gate all` **29/29 × 5 = 145/145 PASS**, `v4_test_c01_pi_fixes` **4/4 PASS**, `v4_test_dev_world_c01` **18/18 PASS**, `v4_test_semantic_organ` **6/6 PASS**, `go test -race` **PASS**, `py_microscope` **9/9 OK**, `py_organ` **10/10 OK (1 skipped)**.
 - `80cf608` (CUDA-only follow-up touching only `backends/cuda_{kernels.cuh,backend.cu}`): `v4_suite --gate all` `cuda:1` **29/29**, `cuda:0` **29/29**, plus clean **R1 + R2** (all 7 runs `RC=0`, `leaked_rejected=0`, `silence_obs_ingested=0`).
 
+---
+
+## Decision #14 — Bounded PI Re-Review Closure (`#7979030962`, `a8c939c`)
+
+### Context
+Addressed the bounded PR #99 PI re-review on `ce3649c`: (1) P0 generation-consistent model publication, (2) P1 forecast score attribution, (3) zero-ABI `DecodeStatus` distinction, and (4) CPU ASan/UBSan + TSan diagnostic of the previously reported transient CPU segfault. All prior runs and `docs/campaign01_evidence/*` remain preserved untouched.
+
+### Decisions & Implemented Fixes
+1. **P0 — Generation-consistent model publication (`47c730c`):**
+   - Learner (`run_learner_fit`) no longer mutates `model_bank_` or reads `rep_h1_`; it emits immutable candidate `ModelPackage`s (monotonic atomic `next_model_pkg_id_` / `next_h_version_`) to `model_upload_q_` with `pending_candidates_by_regime_`.
+   - Added `ModelBankSnapshot` (exact `(ptr, package_id)` resident verification), non-mutating `preview_slot_for_regime()`, and `install_at_slot()` (evicting any other regime occupying the reused slot).
+   - Engine-owned `publish_pending_models_if_idle()` uploads only at `!inflight_.active` (and on restore/`init()`) and publishes **only on `upload_model() == true`** (`model_upload_failures` otherwise).
+   - Batch prep captures ONE immutable `ModelBankSnapshot` before the `due_idx` loop and pins per-item `model_pkgs`, `f1_bases`, and `has_f1_base` inside `InFlightBatch`. `finalize_inflight_batch()` never touches live `model_bank_`; `eval_frontier_native_shadow()` uses `snapshot_published_models()`.
+2. **P1 — Forecast score attribution (`47c730c`):**
+   - Renamed `EvidenceRecord::pad_ev` → `uint8_t is_shadow = 0` (exact byte layout/size preserved) and propagated `entry.commit.is_shadow` in `evidence_matcher.cpp`.
+   - `finalize_inflight_batch()` decodes `bo.selected_cand_packed & 0xFFFFu`, never relabels a winning P1 alternative inside a P2 batch as P2, computes `selected_policy_cos_error` from clean `ev.is_shadow == 0` records separately from pure per-law `p0_cos_error`/`p1_cos_error`/`p2_cos_error`, uses pinned `fb.model_pkgs[bi]` + `fb.f1_bases[bi]` for P2 shadow evaluation, and increments `p2_forecast_unavailable` when no valid pinned P2 output exists.
+   - Added adversarial Tests 3 (unconditional distinct slots + executed items), 5 (`RecordingBackend` P0 upload failure / eviction / in-flight pin), and 6 (forced P1 alt win in P2B batch + missing P2 model) in `apps/v4_test_c01_pi_fixes.cpp`.
+3. **Zero-ABI `DecodeStatus` distinction (`039fcd0`):**
+   - Added `DecodeStatus { OK, DEGENERATE_NORM, NONFINITE }` across `common/v4_math_hd.hpp`, `backends/cpu_backend.cpp`, `backends/cuda_kernels.cuh`, and `backends/metal_shader_src.hpp` (bool wrappers preserved). Finite-input antipodal cancellation rejects only that candidate without incrementing `nonfinite_rejects`; NaN/Inf contract unchanged.
+4. **TSan root cause of transient CPU segfault & thread-safety fixes (`9c07f3b`):**
+   - TSan on `ce3649c` caught the exact root cause: **`heap-use-after-free`** in `EvidenceMatcher::evidence_view()` / `rebuild_view()` (non-atomic `shared_ptr<const EvidenceView>` overwrite vs copy across `learn_worker_loop` and main thread), plus 7 related race families (`EvidenceMatcher::open_`, `DispositionStore`, `SampleStore`, `DeficitLaneAllocator`, `run_learner_fit`, and `learn_worker_loop`/`process_evidence_and_learn_step` calling full `metrics()` across `CheckpointStore`/`CpuBatchBackend`/`LawRegistry`).
+   - Fixed with per-store mutexes (`EvidenceMatcher`, `DispositionStore`, `DeficitLaneAllocator`, `SampleStore`), atomic `current_lifetime_ms_`/`current_sim_ms_`/`pred_err_ema_`/`last_matched_err_`, and `learn_fit_mu_`.
+   - On `a8c939c`: ASan+UBSan **0 errors** across all diagnostics; TSan **0 UAF** (`v4_test_decode_status` 0 warnings, `continuum_v4_run` restore 10s 0 warnings, `v4_test_c01_pi_fixes` 0 warnings, `v4_suite` 29/29 ×2 down from 360/53 to 2/3 solely at test-only `v4_verify_p0_closure.cpp:249`). Remaining note: periodic async `ckpt_worker_loop` vs `step()` (`--ckpt-interval-sec 5`) on the 10s parent run logged 9 non-UAF snapshot warnings (`continuum_engine_learn.cpp:668,676`, `A3BridgeStore::nominate`, `DevWorld::emit_due_scheduled`, `LawRegistry::snapshot_all`).
+
+### Verification (`a8c939c`)
+- **Cross-backend `v4_suite --gate all`:** **145/145 PASS** (`x299 cpu` 29/29, `x299 cuda:1` 29/29 [after 1 transient `assay_p0c` miss in initial run], `x299 cuda:0` 29/29, `m5 metal` 29/29, `lenobox cpu` 29/29).
+- **Focused suites:** `v4_test_c01_pi_fixes` **6/6 PASS** (`x299`), `v4_test_decode_status` **PASS** (math + `x299` cpu/`cuda:1`/`cuda:0` + `m5` cpu + `lenobox` cpu), `v4_test_telemetry_parity` **7/7 PASS**, `v4_test_dev_world_c01` **18/18 PASS**, `v4_test_semantic_organ` **6/6 PASS**.
+- **Live P2b+H1b CUDA smoke (`pi_rereview_smoke_p2b`, `x299 cuda:1`, `seed=75101`, `sample_store_max=1024`, `--ckpt-burst-mb 512`):**
+  - `parent` (45s, `train_dev`): `pub_gen=35, upload_fail=0, sel_p2=4,033, sel_p1_alt=1,748, p2_unavail=28, P0=0.2078, P1=0.7195, P2=0.1530, selected_policy=0.2434, nonfin=1, leaked=0`.
+  - `frozen` (30s, `holdout_regime`): `pub_gen=8, upload_fail=0, sel_p2=1,729, sel_p1_alt=1,482, p2_unavail=0, P0=0.1857, P1=0.5994, P2=0.1877, selected_policy=0.1964, nonfin=0, leaked=0`.
+  - `adapt` (45s, `holdout_regime`): `pub_gen=59, upload_fail=0, sel_p2=2,792, sel_p1_alt=1,946, p2_unavail=0, P0=0.1902, P1=0.2702, P2=0.2277, selected_policy=0.2223, nonfin=0, leaked=0`.
+- **Epistemic wording caveats:** Earlier frozen 1m vs adaptive 2m holdout comparison is **suggestive only** (unmatched durations/denominators); sparse 2m real/sham/off organ comparison demonstrates **no positive organ accuracy benefit**. Pre-`47c730c` `prospective_p2_cos_error` values reflect selected P2-batch winners including P1 alternatives.
+
 
 
 

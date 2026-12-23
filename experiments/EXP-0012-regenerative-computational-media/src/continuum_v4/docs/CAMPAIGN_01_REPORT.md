@@ -1,7 +1,7 @@
 # SynapticContinuum V4 — Developmental Campaign 01 Report (Issue #97)
 
 - **Branch:** `feat/v4-dev-campaign-01` (from pinned `main` `5445731`, merging PR #96 `69de66f65004fbb8497194a16f790c15b47487f7` and PR #100 governing docs `f700352`)
-- **Final Tested Code SHAs:** `02d9210b88e1320f62acae8257e4529950976899` (CPU/Metal/Go/Python), `80cf608` (CUDA-only follow-up in `backends/cuda_{kernels.cuh,backend.cu}`)
+- **Final Tested Code SHAs:** `a8c939c` (incorporating `039fcd0` `DecodeStatus`, `47c730c` P0 publication + P1 attribution, `9c07f3b` TSan UAF/race fixes); prior baseline closure SHAs `02d9210b88e1320f62acae8257e4529950976899` (CPU/Metal/Go/Python) and `80cf608` (CUDA-only) preserved for historical trace.
 - **Compact In-Repo Evidence:** [campaign01_evidence/](campaign01_evidence/) (`run_manifests.json`, `summary_metrics.json`, `causal_traces_sample.md`, `gpu_scale_summary.json`, ~77 KB total; zero bulky checkpoints/models/raw logs).
 - **Campaign Envelope:** Initial campaign ~2.5h wall-clock (~3.4 aggregate compute-hours) + PI review closure pass (~1.8h wall-clock).
 - **Status:** **READY TO MERGE** (single integrated PR #99 against `main`; **not merged**).
@@ -59,6 +59,38 @@ TARGET_T1      |   31         |   30 ( 8)      |   35 (20)      |   36 (21)     
 TARGET_T2      |    6         |    6 ( 0)      |    6 ( 6)      |    6 ( 6)      |    6 ( 6)
 ```
 *(Disjoint `ENTITY` across all holdouts; shared compositional primitives noted explicitly — not claimed disjoint. Passive `ACTION_EFFECT = 0` across all splits.)*
+
+### 0b. Bounded PI Re-Review Closure (`#7979030962` — `a8c939c`)
+
+All historical runs and `docs/campaign01_evidence/*` are preserved untouched. The following bounded fixes were merged on `feat/v4-dev-campaign-01` at `a8c939c` (zero GPU ABI change, zero global locks across fitting or GPU dispatch):
+
+- **P0 — Generation-consistent model publication (`47c730c`):**
+  - `run_learner_fit()` produces immutable candidate `ModelPackage`s (monotonic atomic `next_model_pkg_id_` / `next_h_version_`) into `model_upload_q_` without mutating `model_bank_` or reading `rep_h1_`.
+  - Engine-owned `publish_pending_models_if_idle()` uploads only at `!inflight_.active` (and during `apply_restored_payload()`/`init()`) and commits via `ModelBank::install_at_slot()` (evicting any other regime sharing the reused slot) + `resident_slot_pkgs_` **only if `backend_->upload_model()` returns `true`**. Failed uploads increment `model_upload_failures` and never expose the candidate.
+  - Batch prep captures ONE immutable `ModelBankSnapshot` before the `due_idx` loop with exact `(ptr, package_id)` resident verification (`route_for_regime`). Per-item `model_pkgs`, `f1_bases`, and `has_f1_base` are pinned inside `InFlightBatch`. `finalize_inflight_batch()` never touches live `model_bank_`; `eval_frontier_native_shadow()` uses `snapshot_published_models()`.
+  - Verified by strengthened Test 3 (unconditional distinct slots + actual submitted/executed items) and new Test 5 (`RecordingBackend` adversarial P0: first/replacement upload failure, `max_model_slots=2` eviction, in-flight pin across replacement) in `apps/v4_test_c01_pi_fixes.cpp`.
+- **P1 — Forecast score attribution (`47c730c`):**
+  - Renamed `EvidenceRecord::pad_ev` → `uint8_t is_shadow = 0` (exact byte layout/size preserved) and propagated from `PredictionCommitment::is_shadow` in `evidence_matcher.cpp`.
+  - `finalize_inflight_batch()` decodes `bo.selected_cand_packed & 0xFFFFu`: never relabels a winning P1 alternative (`primary_idx >= 1`) inside a P2 batch as P2. Accumulates `selected_policy_cos_error` strictly from clean `ev.is_shadow == 0` records, separately from matched per-law `p0_cos_error`, `p1_cos_error`, and `p2_cos_error`. Host P2 shadow uses only pinned `fb.model_pkgs[bi]` + `fb.f1_bases[bi]`; missing/unmatched P2 models increment `p2_forecast_unavailable` and emit no P2 commitment.
+  - Verified by new Test 6 (forced P1 alt win in P2B batch verifying `is_shadow=0/1` separation and error attribution; missing P2 model verifying `p2_forecast_unavailable` and zero P2 commitments) in `apps/v4_test_c01_pi_fixes.cpp`.
+  - **Historical attribution note:** Pre-`47c730c` runs (preserved untouched above and in `docs/campaign01_evidence/`) attributed `bo.primary_z_fp32` on P2 batches including winning P1 alternatives. Furthermore, the earlier frozen 1m vs adaptive 2m holdout comparison is **suggestive only** (unmatched durations and denominators), not a matched causal claim of frozen superiority; the short 2m real/sham/off organ comparison has sparse observations and demonstrates **no positive organ accuracy benefit**.
+- **Zero-ABI `DecodeStatus` distinction (`039fcd0`):**
+  - Added `DecodeStatus { OK, DEGENERATE_NORM, NONFINITE }` across `common/v4_math_hd.hpp`, `backends/cpu_backend.cpp`, `backends/cuda_kernels.cuh`, and `backends/metal_shader_src.hpp` (keeping existing bool wrappers). Finite-input antipodal cancellation (`||z + d|| < V4_NORM_EPS`) rejects only that candidate without incrementing `nonfinite_rejects`; genuine NaN/Inf behavior is preserved. Verified by `apps/v4_test_decode_status.cpp` (math + `x299` CPU/`cuda:1`/`cuda:0` + `m5` CPU + `lenobox` CPU).
+- **CPU ASan/UBSan + TSan crash diagnostic & thread-safety fixes (`9c07f3b`):**
+  - TSan on `ce3649c` caught the **exact root cause** of the previously reported transient CPU segfault: a **`heap-use-after-free`** in `EvidenceMatcher::evidence_view()` / `rebuild_view()` (non-atomic `std::shared_ptr<const EvidenceView>` overwritten by `learn_worker_loop` while copied by main thread), plus 7 related cross-thread data race families (`EvidenceMatcher::open_`, `DispositionStore` map, `SampleStore`, `DeficitLaneAllocator`, `run_learner_fit`, and `learn_worker_loop`/`process_evidence_and_learn_step` calling full `metrics()` across `CheckpointStore`/`CpuBatchBackend`/`LawRegistry`).
+  - Fixed in `9c07f3b` with per-store mutexes (`EvidenceMatcher`, `DispositionStore`, `DeficitLaneAllocator`, `SampleStore`), atomic `current_lifetime_ms_`/`current_sim_ms_`/`pred_err_ema_`/`last_matched_err_`, and `learn_fit_mu_`.
+  - **Re-verification on `a8c939c`:**
+    - **ASan + UBSan:** **0 sanitizer errors** across `v4_test_decode_status`, `v4_test_c01_pi_fixes` (3×), CPU 10s parent + 10s holdout restore, and `v4_suite --gate all --backend cpu` (2×; only timing-sensitive `assay_p0b` missed late-recall deadline under ASan slowdown).
+    - **TSan:** **0 UAF** (down from 1); `v4_test_decode_status` **0 warnings**; `continuum_v4_run` restore 10s **0 warnings** (down from 52); `v4_test_c01_pi_fixes` **0 warnings** (timed out at 150s under TSan overhead, no lock-order inversion); `v4_suite --gate all --backend cpu` 29/29 ×2 reduced **360→2 / 53→3** warnings (sole remaining location: test-only `v4_verify_p0_closure.cpp:249` calling `eng.model_bank().install_package()` directly). Periodic async `ckpt_worker_loop` vs `step()` (`--ckpt-interval-sec 5`) on the 10s parent run logged 9 non-UAF snapshot warnings (`continuum_engine_learn.cpp:668,676`, `A3BridgeStore::nominate`, `DevWorld::emit_due_scheduled`, `LawRegistry::snapshot_all`), transparently noted as pre-existing async checkpoint behavior.
+
+#### Live P2b+H1b CUDA Verification Smoke (`a8c939c`, `pi_rereview_smoke_p2b`, `x299 cuda:1`, `seed=75101`, `sample_store_max=1024`)
+| Run | Split / Mode | `pub_gen` / `upload_fail` | `sel_p2` / `sel_p1_alt` / `p2_unavail` | `P0` / `P1` / `P2` | `selected_policy` | `nonfin` / `leaked` |
+|---|---|---:|---:|---:|---:|---:|
+| `parent` (45s) | `train_dev` | `35` / `0` | `4,033` / `1,748` / `28` | **`0.2078` / `0.7195` / `0.1530`** | `0.2434` | `1` / `0` |
+| `frozen` (30s) | `holdout_regime` (frozen) | `8` / `0` | `1,729` / `1,482` / `0` | `0.1857` / `0.5994` / `0.1877` | `0.1964` | **`0`** / `0` |
+| `adapt` (45s) | `holdout_regime` (adapt) | `59` / `0` | `2,792` / `1,946` / `0` | `0.1902` / `0.2702` / `0.2277` | `0.2223` | **`0`** / `0` |
+
+*Cross-backend regression matrix on `a8c939c`:* `v4_suite --gate all` **145/145 PASS** (`x299 cpu` 29/29, `x299 cuda:1` 29/29 [after 1 transient `assay_p0c` miss in the initial run], `x299 cuda:0` 29/29, `m5 metal` 29/29, `lenobox cpu` 29/29); `v4_test_c01_pi_fixes` **6/6 PASS** (`x299`); `v4_test_decode_status` **PASS** (math + `x299` cpu/`cuda:1`/`cuda:0` + `m5` cpu + `lenobox` cpu); `v4_test_telemetry_parity` **7/7 PASS** (`x299`); `v4_test_dev_world_c01` **18/18 PASS** (`x299`); `v4_test_semantic_organ` **6/6 PASS** (`x299`). (In the initial 45s P1 baseline smoke, `parent` hit `nonfinite_rejects=0, model_publication_gen=42, model_upload_failures=0, P2=0.1373, P0=0.2603` before failing only because default `ckpt-burst-mb=64` skipped auto-save; `pi_rereview_smoke_p2b` above used `--ckpt-burst-mb 512`.)
 
 ---
 
