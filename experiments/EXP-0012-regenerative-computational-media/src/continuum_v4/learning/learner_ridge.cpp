@@ -385,11 +385,94 @@ RidgeFitMetrics LearnerRidge::fit(const std::vector<StoredSample>& samples,
     double best_lam = scale;
     std::vector<double> best_W;
 
+    // Precompute Gram/normal matrix & RHS ONCE across all 5 lambda grid points (bit-exact 5x speedup!).
+    const uint32_t n_tr = static_cast<uint32_t>(train_idx.size());
+    std::vector<double> mat_base;
+    std::vector<double> rhs_base;
+    std::vector<double> sw_dual;
+    if (use_dual) {
+        sw_dual.assign(n_tr, 0.0);
+        for (uint32_t i = 0; i < n_tr; ++i) sw_dual[i] = std::sqrt(w_train[i] > 0.0 ? w_train[i] : 0.0);
+        mat_base.assign(static_cast<size_t>(n_tr) * n_tr, 0.0);
+        for (uint32_t i = 0; i < n_tr; ++i) {
+            const double* xi = X_tr.data() + static_cast<size_t>(i) * f_total;
+            for (uint32_t j = i; j < n_tr; ++j) {
+                const double* xj = X_tr.data() + static_cast<size_t>(j) * f_total;
+                double dot = 0.0;
+                for (uint32_t c = 0; c < f_total; ++c) dot += xi[c] * xj[c];
+                const double val = dot * sw_dual[i] * sw_dual[j];
+                mat_base[static_cast<size_t>(i) * n_tr + j] = val;
+                mat_base[static_cast<size_t>(j) * n_tr + i] = val;
+            }
+        }
+        rhs_base.assign(static_cast<size_t>(n_tr) * V4_DIM, 0.0);
+        for (uint32_t i = 0; i < n_tr; ++i) {
+            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                rhs_base[static_cast<size_t>(i) * V4_DIM + d] =
+                    sw_dual[i] * Y_tr[static_cast<size_t>(i) * V4_DIM + d];
+            }
+        }
+    } else {
+        mat_base.assign(static_cast<size_t>(f_total) * f_total, 0.0);
+        for (uint32_t i = 0; i < n_tr; ++i) {
+            const double wi = w_train[i];
+            if (wi <= 0.0) continue;
+            const double* xi = X_tr.data() + static_cast<size_t>(i) * f_total;
+            for (uint32_t a = 0; a < f_total; ++a) {
+                const double wxa = wi * xi[a];
+                if (wxa == 0.0) continue;
+                double* hr = mat_base.data() + static_cast<size_t>(a) * f_total;
+                for (uint32_t b = a; b < f_total; ++b) hr[b] += wxa * xi[b];
+            }
+        }
+        for (uint32_t a = 0; a < f_total; ++a) {
+            for (uint32_t b = 0; b < a; ++b) {
+                mat_base[static_cast<size_t>(a) * f_total + b] =
+                    mat_base[static_cast<size_t>(b) * f_total + a];
+            }
+        }
+        rhs_base.assign(static_cast<size_t>(f_total) * V4_DIM, 0.0);
+        for (uint32_t i = 0; i < n_tr; ++i) {
+            const double wi = w_train[i];
+            if (wi <= 0.0) continue;
+            const double* xi = X_tr.data() + static_cast<size_t>(i) * f_total;
+            const double* yi = Y_tr.data() + static_cast<size_t>(i) * V4_DIM;
+            for (uint32_t a = 0; a < f_total; ++a) {
+                const double wxa = wi * xi[a];
+                if (wxa == 0.0) continue;
+                double* rr = rhs_base.data() + static_cast<size_t>(a) * V4_DIM;
+                for (uint32_t d = 0; d < V4_DIM; ++d) rr[d] += wxa * yi[d];
+            }
+        }
+    }
+
     for (double mult : kLamGrid) {
         const double lam = mult * scale;
         std::vector<double> W_cand;
-        solve_weighted_ridge_multi(X_tr, Y_tr, w_train, static_cast<uint32_t>(train_idx.size()),
-                                   f_total, V4_DIM, lam, use_dual, W_cand);
+        if (use_dual) {
+            std::vector<double> G = mat_base;
+            std::vector<double> rhs = rhs_base;
+            for (uint32_t i = 0; i < n_tr; ++i) G[static_cast<size_t>(i) * n_tr + i] += lam;
+            if (solve_cholesky(G, n_tr, rhs, V4_DIM)) {
+                W_cand.assign(static_cast<size_t>(f_total) * V4_DIM, 0.0);
+                for (uint32_t c = 0; c < f_total; ++c) {
+                    double* wr = W_cand.data() + static_cast<size_t>(c) * V4_DIM;
+                    for (uint32_t i = 0; i < n_tr; ++i) {
+                        const double coeff = sw_dual[i] * X_tr[static_cast<size_t>(i) * f_total + c];
+                        if (coeff == 0.0) continue;
+                        const double* ar = rhs.data() + static_cast<size_t>(i) * V4_DIM;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) wr[d] += coeff * ar[d];
+                    }
+                }
+            }
+        } else {
+            std::vector<double> H = mat_base;
+            std::vector<double> rhs = rhs_base;
+            for (uint32_t a = 0; a < f_total; ++a) H[static_cast<size_t>(a) * f_total + a] += lam;
+            if (solve_cholesky(H, f_total, rhs, V4_DIM)) {
+                W_cand.swap(rhs);
+            }
+        }
         if (!W_cand.empty()) {
             for (uint32_t c = 0; c < f_total; ++c) {
                 const double sc = col_scale[c];
