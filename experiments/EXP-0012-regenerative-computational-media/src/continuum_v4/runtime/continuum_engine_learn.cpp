@@ -333,8 +333,14 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
         std::lock_guard<std::mutex> mlk(model_bank_mu_);
         have_base = (model_bank_->base_package() != nullptr);
     }
-    const uint64_t accepted = sample_store_->accepted_count();
-    const uint64_t n = static_cast<uint64_t>(sample_store_->size());
+    uint64_t accepted = 0ULL;
+    uint64_t n = 0ULL;
+    std::vector<StoredSample> all_samples;
+    {
+        std::lock_guard<std::mutex> slk(sample_store_mu_);
+        accepted = sample_store_->accepted_count();
+        n = static_cast<uint64_t>(sample_store_->size());
+    }
     const uint64_t delta = (cfg_.n_tracks > 1u)
         ? std::clamp<uint64_t>(n / 4u, 8u, 128u)
         : 8u;
@@ -349,7 +355,10 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
     const auto t_lrn0 = std::chrono::steady_clock::now();
     last_learn_accepted_ = accepted;
 
-    const std::vector<StoredSample> all_samples = sample_store_->samples();
+    {
+        std::lock_guard<std::mutex> slk(sample_store_mu_);
+        all_samples = sample_store_->samples();
+    }
     auto fit_one = [&](const std::vector<StoredSample>& fit_samples_in, uint64_t regime_key) {
         if (fit_samples_in.size() < 12u) return;
         std::vector<StoredSample> fit_samples = fit_samples_in;
@@ -628,6 +637,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
         }
     }
     if (!saw_pi_trailer && sample_store_) {
+        std::lock_guard<std::mutex> slk(sample_store_mu_);
         last_learn_accepted_ = sample_store_->accepted_count();
     }
     return true;
@@ -659,7 +669,10 @@ bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::str
         std::lock_guard<std::mutex> mlk(model_bank_mu_);
         model_bank_->serialize_state(p.model_bank_state);
     }
-    sample_store_->serialize_state(p.sample_store_state);
+    {
+        std::lock_guard<std::mutex> slk(sample_store_mu_);
+        sample_store_->serialize_state(p.sample_store_state);
+    }
     slab_store_->serialize_state(p.slab_store_state);
     traj_hist_->serialize_state(p.trajectory_history_state);
     {
@@ -759,6 +772,7 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
             }
         }
         if (!rr.payload.sample_store_state.empty()) {
+            std::lock_guard<std::mutex> slk(sample_store_mu_);
             sample_store_->deserialize_state(rr.payload.sample_store_state.data(), rr.payload.sample_store_state.size());
         }
         if (!rr.payload.slab_store_state.empty()) {
@@ -846,7 +860,11 @@ EngineMetrics ContinuumEngine::metrics() const {
         out = metrics_;
     }
     if (sample_store_) {
-        const auto ss = sample_store_->stats();
+        SampleStoreStats ss;
+        {
+            std::lock_guard<std::mutex> slk(sample_store_mu_);
+            ss = sample_store_->stats();
+        }
         out.sample_store_count = static_cast<uint64_t>(ss.count);
         out.sample_store_accepted_count = ss.accepted_count;
         out.sample_store_evictions = ss.evictions;

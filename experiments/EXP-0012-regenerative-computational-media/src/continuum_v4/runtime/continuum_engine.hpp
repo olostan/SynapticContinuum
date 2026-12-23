@@ -516,6 +516,7 @@ private:
     InFlightBatch                  inflight_;
     std::vector<size_t>            due_idx_scratch_;
     std::vector<uint32_t>          ref_slabs_scratch_;
+    mutable std::mutex             sample_store_mu_;
     mutable std::mutex             model_bank_mu_;
     std::mutex                     model_upload_mu_;
     std::deque<std::shared_ptr<const ModelPackage>> model_upload_q_;
