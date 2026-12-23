@@ -13,6 +13,12 @@
 
 ---
 
+## Experience and appraisal separation (owner/PI, 2026-12-22)
+
+- **Experience precedes native prediction; validation follows commitment.** Native trajectories and acquired transformations are the primary source of predictions. Prefer independently unfolding experiences and permit internal hypothesis formation without model-generated conclusions as the default training stream.
+- **External appraisals are fallible sidecars.** Distinguish actual future outcome, compatibility with available prior evidence, plausible alternatives, significance and uncertainty. Optional model feedback may modulate subsequent learning asynchronously through selectable laws, not replace a native prediction or rewrite immutable occurrences. No evaluator on every propagation step or single fluency reward. Preserve independent evidence versus derived reports and allow unfamiliar possibilities.
+- Separate encoder/organ priors, explicitly requested organ hypotheses, native learning and prospective feedback. A stateful reading organ preserves original temporal/source/role provenance and withholds future narrative. Pretrained models may remember a story even without its suffix in context: test independent unfamiliar material and changed futures, compare no-evaluator, outcome-only and sham feedback. See [I50](ideas/experience-first-predictive-validation.md). This is a current direction, not a new claimed scientific result or mandatory implementation.
+
 ## Earlier material — retain scoped evidence and compatible principles
 
 **Living orientation · revised 2026-10-30 · provisional hypotheses, not a settled architecture**
