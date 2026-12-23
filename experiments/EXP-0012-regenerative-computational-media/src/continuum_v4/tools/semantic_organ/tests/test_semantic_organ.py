@@ -198,6 +198,22 @@ class TestV4SOProtocol(unittest.TestCase):
         with self.assertRaises(ProtocolError):
             encode_response(ResponsePacket("x", LogicalId(1, 1), 1, STATUS_OK, 1, 1, 1, 0, gk, "fp", []))
 
+        # Non-OK response carries optional reason string; trailing garbage rejected
+        ref_r = ResponsePacket("x", LogicalId(1, 2), 3, STATUS_REFUSED, 4, 5, 6, 7, gk, "fp", [], reason="insufficient_corpus_relevance")
+        ref_frame = encode_response(ref_r)
+        rk, rlen = decode_frame_header(ref_frame[:FRAME_HEADER_SIZE])
+        self.assertEqual(rk, 2)
+        ref_dec = decode_response(ref_frame[FRAME_HEADER_SIZE:FRAME_HEADER_SIZE + rlen])
+        self.assertEqual(ref_dec.status, STATUS_REFUSED)
+        self.assertEqual(ref_dec.reason, "insufficient_corpus_relevance")
+
+        ref_empty = encode_response(ResponsePacket("x", LogicalId(1, 2), 3, STATUS_REFUSED, 4, 5, 6, 7, gk, "fp", [], reason=""))
+        _rk2, rlen2 = decode_frame_header(ref_empty[:FRAME_HEADER_SIZE])
+        self.assertEqual(decode_response(ref_empty[FRAME_HEADER_SIZE:FRAME_HEADER_SIZE + rlen2]).reason, "")
+
+        with self.assertRaises(ProtocolError):
+            decode_response(ref_frame[FRAME_HEADER_SIZE:FRAME_HEADER_SIZE + rlen] + b"\xaa")
+
 
 class TestStateAndServer(unittest.TestCase):
     def test_idempotency_feedback_restart_and_fork_isolation(self):

@@ -113,6 +113,53 @@ inline uint64_t resp_dedup_key(const OrganResponse& resp, uint64_t seq) {
     return resp_dedup_key_parts(resp.intent_id, resp.wait_generation, resp.public_release_seq, seq);
 }
 
+inline uint64_t ext_reason_key(IntentId intent_id, uint64_t wait_generation) {
+    uint64_t h = hash_logical_id(intent_id.id);
+    return fnv1a64(&wait_generation, sizeof(wait_generation), h);
+}
+
+// Decode a V4SO/1 RESPONSE frame, plus accept an optional trailing str_u16(reason)
+// strictly on non-OK responses so wire refusal reasons propagate without breaking
+// legacy V4SO/1 frames that omit reason.
+inline bool decode_ext_response_with_optional_reason(const uint8_t* payload,
+                                                     size_t len,
+                                                     SemanticReplyBundle& out,
+                                                     std::string* err) {
+    if (v4so_decode_response(payload, len, out, err)) {
+        return true;
+    }
+    V4soReader r(payload, len);
+    uint32_t raw_status = 0;
+    uint8_t n_mem = 0;
+    SemanticReplyBundle tmp;
+    if (!r.str_u16(tmp.lineage_id) ||
+        !r.lid(tmp.intent_id.id) ||
+        !r.u64(tmp.wait_generation) ||
+        !r.u32(raw_status) ||
+        !r.u64(tmp.service_state_revision) ||
+        !r.u64(tmp.response_seq) ||
+        !r.u64(tmp.source_id_hash) ||
+        !r.u64(tmp.max_public_release_seq) ||
+        !r.geom(tmp.geom_key) ||
+        !r.str_u16(tmp.profile_fingerprint) ||
+        !r.u8(n_mem)) {
+        return false;
+    }
+    if (!is_valid_semantic_status(raw_status)) return false;
+    const auto st = static_cast<SemanticStatus>(raw_status);
+    if (st == SemanticStatus::OK || n_mem != 0u) return false;
+    std::string reason;
+    if (!r.str_u16(reason, V4SO_MAX_STR_LEN) || !r.finish()) {
+        return false;
+    }
+    tmp.status = st;
+    tmp.members.clear();
+    tmp.reason = std::move(reason);
+    out = std::move(tmp);
+    if (err) err->clear();
+    return true;
+}
+
 inline bool unpack_check_finite_fp16(const uint16_t src[V4_DIM], float dst[V4_DIM]) {
     float n2 = 0.0f;
     for (uint32_t i = 0; i < V4_DIM; ++i) {
@@ -372,6 +419,29 @@ size_t OrganHub::drain_external_bundles(size_t max_n, std::vector<SemanticReplyB
     return n;
 }
 
+void OrganHub::record_ext_reason_locked(IntentId intent_id, uint64_t wait_generation, const std::string& reason) {
+    constexpr size_t kExtReasonCap = 512u;
+    const uint64_t key = ext_reason_key(intent_id, wait_generation);
+    auto it = ext_reason_map_.find(key);
+    if (it != ext_reason_map_.end()) {
+        it->second = reason;
+        return;
+    }
+    if (ext_reason_ring_.size() >= kExtReasonCap) {
+        const uint64_t old = ext_reason_ring_.front();
+        ext_reason_ring_.pop_front();
+        ext_reason_map_.erase(old);
+    }
+    ext_reason_ring_.push_back(key);
+    ext_reason_map_[key] = reason;
+}
+
+std::string OrganHub::lookup_response_reason(IntentId intent_id, uint64_t wait_generation) const {
+    std::lock_guard<std::mutex> lk(ext_mu_);
+    auto it = ext_reason_map_.find(ext_reason_key(intent_id, wait_generation));
+    return (it == ext_reason_map_.end()) ? std::string() : it->second;
+}
+
 bool OrganHub::try_send_external_feedback(const OrganFeedbackHint& hint, uint64_t wait_generation) {
     if (!ext_configured_.load(std::memory_order_relaxed)) return false;
     ExtQueuedFeedback qfb;
@@ -536,7 +606,8 @@ void OrganHub::ext_worker_loop() {
                 }
                 if (v4so_tcp_exchange(ep, qframe, req.timeout_ms, resp_kind, payload, &timed_out, &qerr)) {
                     if (resp_kind == V4SO_KIND_RESPONSE) {
-                        ok_wire = v4so_decode_response(payload.data(), payload.size(), bundle, &qerr);
+                        ok_wire = decode_ext_response_with_optional_reason(
+                            payload.data(), payload.size(), bundle, &qerr);
                         if (ok_wire) {
                             // Verify exact echo of lineage, intent, generation, geometry, and non-empty profile
                             if (bundle.lineage_id != req.query.lineage_id ||
@@ -583,6 +654,9 @@ void OrganHub::ext_worker_loop() {
                 stats_.ext_available = 0u;
                 stats_.ext_last_latency_ms = lat_ms;
             } else {
+                if (bundle.status != SemanticStatus::OK && bundle.reason.empty()) {
+                    bundle.reason = "unavailable";
+                }
                 std::lock_guard<std::mutex> lk(mu_);
                 stats_.ext_last_latency_ms = lat_ms;
                 stats_.ext_available = 1u;
@@ -595,6 +669,9 @@ void OrganHub::ext_worker_loop() {
             bool dropped_result = false;
             {
                 std::lock_guard<std::mutex> lk(ext_mu_);
+                if (bundle.status != SemanticStatus::OK && !bundle.reason.empty()) {
+                    record_ext_reason_locked(bundle.intent_id, bundle.wait_generation, bundle.reason);
+                }
                 if (bundle.service_state_revision > ext_last_state_rev_) {
                     ext_last_state_rev_ = bundle.service_state_revision;
                 }
