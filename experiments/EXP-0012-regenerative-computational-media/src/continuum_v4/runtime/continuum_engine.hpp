@@ -18,6 +18,7 @@
 #include "../learning/rep_h1.hpp"
 #include "../learning/sample_store.hpp"
 #include "../world_organs/dev_world.hpp"
+#include "../world_organs/dev_world_c02.hpp"
 #include "../world_organs/evidence_matcher.hpp"
 #include "../world_organs/initiative_laws.hpp"
 #include "../world_organs/organ_hub.hpp"
@@ -99,6 +100,9 @@ struct EngineConfig {
     bool            n_tracks_explicit   = false;
     std::string     world_split         = "all";  // all|train_dev|holdout_episode|holdout_combo|holdout_regime|holdout_xling
     bool            world_split_explicit = false;
+    std::string     c02_items_path;
+    std::string     c02_split           = "all";  // all|train_dev|holdout_relation|holdout_scope|holdout_time|holdout_suffix_swap
+    uint8_t         c02_suffix_swap_arm = 0u;     // 0=A, 1=B
     size_t          sample_store_max_samples = 8192u;
     bool            freeze_learning     = false;
 
@@ -533,6 +537,7 @@ private:
     std::unique_ptr<RepH1>                rep_h1_;
     std::unique_ptr<CheckpointStore>      ckpt_store_;
     std::unique_ptr<DevWorld>             world_;
+    std::unique_ptr<DevWorldC02>          c02_world_;
     std::unique_ptr<EvidenceMatcher>      matcher_;
     std::unique_ptr<OrganHub>             organ_hub_;
     std::unique_ptr<OrganEventsLogger>    organ_events_;

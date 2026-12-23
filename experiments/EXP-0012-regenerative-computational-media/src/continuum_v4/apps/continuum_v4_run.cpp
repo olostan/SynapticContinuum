@@ -235,6 +235,14 @@ void print_usage(const char* argv0) {
               << "  --max-frontiers N          (default: 64)\n"
               << "  --ablate-history           (matched control: drop own/ancestor/group history)\n"
               << "  --ablate-context           (matched control: C0 + disable A1/A2/A3/D1)\n"
+              << "  --ablate-relations         (C02 control: disable RELATION_REF & rel features)\n"
+              << "  --ablate-epistemic         (C02 control: disable REVISION_TARGET & epistemic features)\n"
+              << "  --ablate-scope             (C02 control: disable scope/nested-scope features)\n"
+              << "  --ablate-multiscale-time   (C02 control: revert to Gen-1 [-10s,10s] clamp)\n"
+              << "  --inhibit-endogenous-prop  (C02 silence control: pause endogenous propagation)\n"
+              << "  --c02-items PATH           (C02 catalog JSON; enables DevWorldC02 ingress)\n"
+              << "  --c02-split SPLIT          (all|train_dev|holdout_relation|holdout_scope|holdout_time|holdout_suffix_swap)\n"
+              << "  --c02-suffix-swap-arm 0|1  (branch A or B for suffix-swap pairs)\n"
               << "  --no-cold-recall           (matched control: disable cold tier recall)\n"
               << "  --h1b-contrast-mode consecutive|regime (default: consecutive)\n"
               << "  --n-tracks N               (default: 0 = legacy single-track)\n"
@@ -336,6 +344,16 @@ int main(int argc, char** argv) {
         else if (arg == "--max-frontiers") cfg.max_frontiers = static_cast<uint32_t>(std::stoul(need("--max-frontiers")));
         else if (arg == "--ablate-history") cfg.ablate_history = true;
         else if (arg == "--ablate-context") cfg.ablate_context = true;
+        else if (arg == "--ablate-relations") cfg.ablate_relations = true;
+        else if (arg == "--ablate-epistemic") cfg.ablate_epistemic = true;
+        else if (arg == "--ablate-scope") cfg.ablate_scope = true;
+        else if (arg == "--ablate-multiscale-time") cfg.ablate_multiscale_time = true;
+        else if (arg == "--inhibit-endogenous-prop") cfg.inhibit_endogenous_prop = true;
+        else if (arg == "--c02-items") cfg.c02_items_path = need("--c02-items");
+        else if (arg == "--c02-split") cfg.c02_split = need("--c02-split");
+        else if (arg == "--c02-suffix-swap-arm") {
+            cfg.c02_suffix_swap_arm = static_cast<uint8_t>(std::stoul(need("--c02-suffix-swap-arm")) & 1u);
+        }
         else if (arg == "--no-cold-recall") cfg.enable_cold_recall = false;
         else if (arg == "--h1b-contrast-mode") {
             std::string v = need("--h1b-contrast-mode");
