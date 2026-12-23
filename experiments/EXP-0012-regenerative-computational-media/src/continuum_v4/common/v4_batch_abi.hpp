@@ -64,9 +64,10 @@ struct P1CandidateItem {
     ActId    y_act_id;
     float    dt_ms      = 0.0f;
     float    score      = 0.0f;
-    uint8_t  valid      = 0;
-    uint8_t  is_summary = 0;
-    uint16_t reserved   = 0;
+    uint8_t  valid             = 0;
+    uint8_t  is_summary        = 0;
+    uint8_t  scope_compatible  = 1;
+    uint8_t  domain_compatible = 1;
     float    z_inline[V4_DIM];  // optional inline fallback when hint unavailable
     float    y_inline[V4_DIM];  // optional inline fallback when hint unavailable
 };
@@ -91,6 +92,15 @@ struct PreparedContextItem {
     uint32_t        model_slot_idx                = V4_NO_MODEL_SLOT;
     float           recent_disp[V4_DIM];          // optional P0 secant displacement
     float           recent_dt_ms                  = 0.0f;
+    // Gen-2 F2 tail metadata
+    float           horizon_log_dt                = 0.0f;
+    float           horizon_fine_dt               = 0.0f;
+    uint8_t         horizon_domain_compat         = 1;
+    uint8_t         frontier_scope_kind           = 0;
+    uint8_t         active_rel_flags              = 0;
+    uint8_t         reserved_f2                   = 0;
+    float           rel_summary[8]                = {0, 0, 0, 0, 0, 0, 0, 0};
+    float           route_density[V4_DISCOVERY_ROUTE_COUNT] = {0};
 };
 
 // Compact model weights packet for P2a / P2b + optional H residual.
@@ -175,11 +185,11 @@ struct BatchProfileStats {
     uint64_t vram_free_bytes       = 0;
 };
 
-// Frozen D98 GPU-shared ABI layout assertions (mirror 1:1 in Metal MSL & CUDA).
-static_assert(sizeof(FrontierDesc)                == 192u,   "FrontierDesc ABI mismatch");
-static_assert(sizeof(ContextSlotRef)              == 88u,    "ContextSlotRef ABI mismatch");
+// Frozen Gen-2 GPU-shared ABI layout assertions (mirror 1:1 in Metal MSL & CUDA).
+static_assert(sizeof(FrontierDesc)                == 216u,   "FrontierDesc ABI mismatch");
+static_assert(sizeof(ContextSlotRef)              == 120u,   "ContextSlotRef ABI mismatch");
 static_assert(sizeof(PreparedWorkQueueDescriptor) == 160u,   "PreparedWorkQueueDescriptor ABI mismatch");
-static_assert(sizeof(PreparedContextItem)         == 11176u, "PreparedContextItem ABI mismatch");
+static_assert(sizeof(PreparedContextItem)         == 11672u, "PreparedContextItem ABI mismatch");
 static_assert(sizeof(BatchOutputItem)             == 2208u,  "BatchOutputItem ABI mismatch");
 
 }  // namespace v4
