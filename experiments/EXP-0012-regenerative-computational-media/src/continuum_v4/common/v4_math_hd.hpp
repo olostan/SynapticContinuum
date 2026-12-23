@@ -186,19 +186,68 @@ V4_HD void v4_compute_f0(const float slot_vecs[V4_F1_SLOTS][V4_DIM],
 }
 
 // ---------------------------------------------------------------------------
-// F1 ordered base features (512 floats, STRICTLY INDEPENDENT of H!)
-// Layout:
-//   12 slots x 42 = 504 floats:
-//     [0..31]  proj32(slot_vec)
-//     [32]     present
-//     [33]     time_known
-//     [34]     scaled signed relative time (rel_time_ms / 1000, clamped [-10, 10])
-//     [35..39] 5 role one-hot (OBSERVED_REPORT, IMAGINED, RECALLED, INTENT_SELF, OTHER)
-//     [40]     same_track
-//     [41]     track_known
-//   [504..509] 6 M6 modulation values
-//   [510]      horizon_value (horizon_ms / 1000, clamped [-10, 10], 0 if unknown)
-//   [511]      horizon_known
+// Gen-2 ScopeKind group encoding:
+//   [0] direct observed
+//   [1] reported claim
+//   [2] depicted / fictional / recording archive
+//   [3] hypothetical / recollection
+// ---------------------------------------------------------------------------
+V4_HD void v4_scope_kind_group(uint8_t scope_kind, float out4[4]) {
+    out4[0] = 0.0f;
+    out4[1] = 0.0f;
+    out4[2] = 0.0f;
+    out4[3] = 0.0f;
+    switch (static_cast<ScopeKind>(scope_kind)) {
+        case ScopeKind::DIRECT_OBSERVED:
+            out4[0] = 1.0f;
+            break;
+        case ScopeKind::REPORTED_CLAIM:
+            out4[1] = 1.0f;
+            break;
+        case ScopeKind::DEPICTED_MEDIA:
+        case ScopeKind::FICTIONAL_WORLD:
+        case ScopeKind::RECORDING_ARCHIVE:
+            out4[2] = 1.0f;
+            break;
+        case ScopeKind::HYPOTHETICAL_NATIVE:
+        case ScopeKind::RECOLLECTION:
+            out4[3] = 1.0f;
+            break;
+        default:
+            break;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Gen-2 F2 ordered base features (704 floats, STRICTLY INDEPENDENT of H!)
+// Per-slot layout (12 slots x 56 = 672 floats):
+//   [0..31]  proj32(slot_vec)
+//   [32]     present
+//   [33]     time_known (0 if unknown OR incompatible domain)
+//   [34]     domain_compatible
+//   [35]     signed_log_dt
+//   [36]     fine_lag_dt
+//   [37..41] 5 OccRole one-hot
+//   [42]     same_track
+//   [43]     track_known
+//   [44]     same_scope
+//   [45]     scope_nested
+//   [46..49] 4 ScopeKind group encoding
+//   [50]     support_mass / (1 + support_mass)
+//   [51]     contradict_mass / (1 + contradict_mass)
+//   [52]     ambiguity_mass [0, 1]
+//   [53]     effective_applicability [0, 1]
+//   [54]     relation_role_match
+//   [55]     is_revision_target
+// Tail layout (32 floats, indices 672..703):
+//   [672..677] 6 M6 modulation values
+//   [678]      horizon_log_dt
+//   [679]      horizon_fine_dt
+//   [680]      horizon_known
+//   [681]      horizon_domain_compat
+//   [682..685] Active frontier ScopeKind group encoding
+//   [686..693] 8 active relation/revision summary floats
+//   [694..703] 10 pre-shortlist discovery-route normalized densities
 // ---------------------------------------------------------------------------
 V4_HD void v4_compute_f1_base(const float slot_vecs[V4_F1_SLOTS][V4_DIM],
                               const ContextSlotRef slots[V4_F1_SLOTS],
@@ -207,7 +256,13 @@ V4_HD void v4_compute_f1_base(const float slot_vecs[V4_F1_SLOTS][V4_DIM],
                               const ModulationSnapshot& mod,
                               float horizon_ms,
                               bool horizon_known,
-                              float out_f1[V4_F1_BASE_DIM]) {
+                              float out_f1[V4_F1_BASE_DIM],
+                              const float* rel_summary = nullptr,
+                              const float* route_density = nullptr,
+                              uint8_t horizon_domain_compat = 1u,
+                              uint8_t frontier_scope_kind = 0u,
+                              float horizon_log_dt = 0.0f,
+                              float horizon_fine_dt = 0.0f) {
     const float p32_scale = 2.8284271247461903f;  // sqrt(256 / 32)
     for (uint32_t i = 0; i < V4_F1_BASE_DIM; ++i) out_f1[i] = 0.0f;
 
@@ -223,18 +278,79 @@ V4_HD void v4_compute_f1_base(const float slot_vecs[V4_F1_SLOTS][V4_DIM],
                 dst[r] = v4_vec_dot(proj32_mat + r * V4_DIM, slot_vecs[s], V4_DIM);
             }
         }
+        const bool dcompat = (slots[s].domain_compatible != 0u);
+        const bool tk      = (slots[s].time_known != 0u) && dcompat;
+        float slog_dt = 0.0f;
+        float flag_dt = 0.0f;
+        if (tk) {
+            if (slots[s].signed_log_dt != 0.0f || slots[s].fine_lag_dt != 0.0f) {
+                slog_dt = slots[s].signed_log_dt;
+                flag_dt = slots[s].fine_lag_dt;
+            } else if (slots[s].rel_time_ms != 0.0f) {
+                slog_dt = v4_signed_log_dt(static_cast<double>(slots[s].rel_time_ms));
+                flag_dt = v4_fine_lag_dt(static_cast<double>(slots[s].rel_time_ms));
+            }
+        }
         dst[32] = 1.0f;
-        dst[33] = slots[s].time_known ? 1.0f : 0.0f;
-        dst[34] = slots[s].time_known ? v4_clamp(slots[s].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+        dst[33] = tk ? 1.0f : 0.0f;
+        dst[34] = dcompat ? 1.0f : 0.0f;
+        dst[35] = slog_dt;
+        dst[36] = flag_dt;
         uint32_t role_idx = static_cast<uint32_t>(slots[s].role);
-        if (role_idx < 5u) dst[35u + role_idx] = 1.0f;
-        dst[40] = slots[s].same_track ? 1.0f : 0.0f;
-        dst[41] = slots[s].track_known ? 1.0f : 0.0f;
+        if (role_idx < 5u) dst[37u + role_idx] = 1.0f;
+        dst[42] = slots[s].same_track ? 1.0f : 0.0f;
+        dst[43] = slots[s].track_known ? 1.0f : 0.0f;
+        dst[44] = slots[s].same_scope ? 1.0f : 0.0f;
+        dst[45] = slots[s].scope_nested ? 1.0f : 0.0f;
+        float sk4[4];
+        v4_scope_kind_group(slots[s].scope_kind, sk4);
+        dst[46] = sk4[0];
+        dst[47] = sk4[1];
+        dst[48] = sk4[2];
+        dst[49] = sk4[3];
+        float sm = v4_maxf(0.0f, slots[s].support_mass);
+        float cm = v4_maxf(0.0f, slots[s].contradict_mass);
+        dst[50] = sm / (1.0f + sm);
+        dst[51] = cm / (1.0f + cm);
+        dst[52] = v4_clamp(slots[s].ambiguity_mass, 0.0f, 1.0f);
+        dst[53] = v4_clamp(slots[s].effective_applicability, 0.0f, 1.0f);
+        dst[54] = slots[s].relation_role_match ? 1.0f : 0.0f;
+        dst[55] = slots[s].is_revision_target ? 1.0f : 0.0f;
     }
 
-    for (uint32_t i = 0; i < V4_M_DIM; ++i) out_f1[504u + i] = mod.m[i];
-    out_f1[510] = horizon_known ? v4_clamp(horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
-    out_f1[511] = horizon_known ? 1.0f : 0.0f;
+    const uint32_t tail = V4_F1_SLOTS * V4_F1_SLOT_WIDTH;  // 672
+    for (uint32_t i = 0; i < V4_M_DIM; ++i) out_f1[tail + i] = mod.m[i];
+    const bool hdcompat = (horizon_domain_compat != 0u);
+    const bool hok      = horizon_known && hdcompat;
+    float h_log  = 0.0f;
+    float h_fine = 0.0f;
+    if (hok) {
+        if (horizon_log_dt != 0.0f || horizon_fine_dt != 0.0f) {
+            h_log  = horizon_log_dt;
+            h_fine = horizon_fine_dt;
+        } else if (horizon_ms != 0.0f) {
+            h_log  = v4_signed_log_dt(static_cast<double>(horizon_ms));
+            h_fine = v4_fine_lag_dt(static_cast<double>(horizon_ms));
+        }
+    }
+    out_f1[tail + 6u] = h_log;              // 678
+    out_f1[tail + 7u] = h_fine;             // 679
+    out_f1[tail + 8u] = hok ? 1.0f : 0.0f;  // 680
+    out_f1[tail + 9u] = hdcompat ? 1.0f : 0.0f;  // 681
+    float fsk4[4];
+    v4_scope_kind_group(frontier_scope_kind, fsk4);
+    out_f1[tail + 10u] = fsk4[0];  // 682
+    out_f1[tail + 11u] = fsk4[1];  // 683
+    out_f1[tail + 12u] = fsk4[2];  // 684
+    out_f1[tail + 13u] = fsk4[3];  // 685
+    if (rel_summary) {
+        for (uint32_t i = 0; i < 8u; ++i) out_f1[tail + 14u + i] = rel_summary[i];  // 686..693
+    }
+    if (route_density) {
+        for (uint32_t i = 0; i < V4_DISCOVERY_ROUTE_COUNT; ++i) {
+            out_f1[tail + 22u + i] = route_density[i];  // 694..703
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -281,8 +397,10 @@ V4_HD DecodeStatus v4_eval_p1_status(const float z[V4_DIM],
                                       bool tangent_control,
                                       float out_z[V4_DIM]) {
     float ratio = 1.0f;
-    if (horizon_known && cand_dt_ms > 1e-3f) {
-        ratio = v4_clamp(horizon_ms / cand_dt_ms, 0.25f, 4.0f);
+    if (horizon_known) {
+        // D-C02-004: floor cand_dt_ms >= 50ms and clamp ratio to [0.25, 2.0]
+        float safe_dt = (cand_dt_ms >= 50.0f) ? cand_dt_ms : 50.0f;
+        ratio = v4_clamp(horizon_ms / safe_dt, 0.25f, 2.0f);
     }
     float d[V4_DIM];
     for (uint32_t i = 0; i < V4_DIM; ++i) d[i] = (y_i[i] - z_i[i]) * ratio;
