@@ -452,6 +452,8 @@ private:
     void run_learner_fit(uint64_t now_ms);
     void publish_pending_models_if_idle();
     ModelBankSnapshot snapshot_published_models() const;
+    std::shared_ptr<const CheckpointPayload> capture_checkpoint_payload(uint64_t now_wall_ms) const;
+    bool persist_checkpoint_payload(const CheckpointPayload& p, bool force, std::string* err);
     void enqueue_checkpoint_async(uint64_t now_wall_ms, bool force);
     void serialize_frontiers(std::vector<uint8_t>& out) const;
     bool deserialize_frontiers(const uint8_t* data, size_t len);
@@ -514,11 +516,12 @@ private:
     std::thread                    ckpt_thread_;
     std::mutex                     obs_q_mu_;
     std::deque<PendingObsItem>     obs_evidence_q_;
-    std::mutex                     ckpt_q_mu_;
-    std::condition_variable        ckpt_cv_;
-    bool                           ckpt_pending_ = false;
-    bool                           ckpt_pending_force_ = false;
-    uint64_t                       ckpt_pending_wall_ms_ = 0;
+    std::mutex                               ckpt_q_mu_;
+    std::condition_variable                  ckpt_cv_;
+    std::shared_ptr<const CheckpointPayload> ckpt_pending_payload_;
+    bool                                     ckpt_pending_force_ = false;
+    bool                                     ckpt_in_flight_     = false;
+    std::mutex                               ckpt_write_mu_;  // single authoritative disk writer/rotator
 
     mutable std::mutex             stats_mu_;
     mutable std::mutex             frontiers_mu_;

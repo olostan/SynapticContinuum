@@ -504,20 +504,24 @@ void ContinuumEngine::learn_worker_loop() {
 
 void ContinuumEngine::ckpt_worker_loop() {
     while (true) {
-        uint64_t wms = 0;
+        std::shared_ptr<const CheckpointPayload> payload;
         bool force = false;
         {
             std::unique_lock<std::mutex> lk(ckpt_q_mu_);
-            ckpt_cv_.wait(lk, [&]() { return ckpt_pending_ || workers_stop_.load(); });
-            if (!ckpt_pending_ && workers_stop_.load()) break;
-            wms = ckpt_pending_wall_ms_;
+            ckpt_cv_.wait(lk, [&]() { return ckpt_pending_payload_ != nullptr || workers_stop_.load(); });
+            if (!ckpt_pending_payload_ && workers_stop_.load()) break;
+            payload = std::move(ckpt_pending_payload_);
             force = ckpt_pending_force_;
-            ckpt_pending_ = false;
             ckpt_pending_force_ = false;
+            ckpt_in_flight_ = true;
         }
         std::string err;
-        if (!save_checkpoint(wms, force, &err) && !err.empty()) {
+        if (payload && !persist_checkpoint_payload(*payload, force, &err) && !err.empty()) {
             std::cerr << "[checkpoint] auto-save skipped: " << err << "\n";
+        }
+        {
+            std::lock_guard<std::mutex> lk(ckpt_q_mu_);
+            ckpt_in_flight_ = false;
         }
     }
 }

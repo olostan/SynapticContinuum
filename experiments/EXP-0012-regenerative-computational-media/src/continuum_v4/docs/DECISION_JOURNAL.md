@@ -321,6 +321,26 @@ Addressed the bounded PR #99 PI re-review on `ce3649c`: (1) P0 generation-consis
   - `adapt` (45s, `holdout_regime`): `pub_gen=59, upload_fail=0, sel_p2=2,792, sel_p1_alt=1,946, p2_unavail=0, P0=0.1902, P1=0.2702, P2=0.2277, selected_policy=0.2223, nonfin=0, leaked=0`.
 - **Epistemic wording caveats:** Earlier frozen 1m vs adaptive 2m holdout comparison is **suggestive only** (unmatched durations/denominators); sparse 2m real/sham/off organ comparison demonstrates **no positive organ accuracy benefit**. Pre-`47c730c` `prospective_p2_cos_error` values reflect selected P2-batch winners including P1 alternatives.
 
+---
+
+## Decision #15 — Final Periodic-Checkpoint Thread-Safety Fix (`#7981025330`)
+
+### Context
+Final PI review on `5da8e37` accepted all publication, attribution, `DecodeStatus`, and `EvidenceMatcher` UAF fixes, leaving one bounded merge-safety requirement: eliminate data races in production periodic checkpointing (`ckpt_worker_loop` vs `step()`, `last_ckpt_ms_`, and `CheckpointStore` metadata/credits) without removing async disk writing or altering V4 behavior.
+
+### Fix
+- **`runtime/checkpoint_store.{hpp,cpp}`:** Guarded metadata/credits (`ckpt_count_`, `bytes_written_`, `last_gen_`, `budget_rejected_`, `last_save_wall_ms_`, `first_save_wall_ms_`, `credits_bytes_`, `last_credit_ms_`) with `meta_mu_` (never held across `serialize()`, directory rotation, or atomic file IO); added `available_write_credits_locked()`.
+- **`runtime/continuum_engine.{hpp,cpp,learn.cpp}`:**
+  - Owner-thread `capture_checkpoint_payload()` builds an immutable `std::shared_ptr<const CheckpointPayload>` (never called on `ckpt_thread_`; removed dead duplicate `traj_hist_->serialize_state` call).
+  - Single-writer `persist_checkpoint_payload()` serializes `ckpt_store_->save()` and `fork_lineage()`'s `fork_from()` under `ckpt_write_mu_` with zero engine locks held across disk IO.
+  - `enqueue_checkpoint_async()` skips redundant capture while `!force && (ckpt_in_flight_ || ckpt_pending_payload_)`.
+  - `save_checkpoint()` drops any older unstarted `ckpt_pending_payload_` before capturing/persisting and keeps `last_ckpt_ms_` owner-thread-exclusive.
+
+### Verification
+- **TSan periodic-checkpoint parent (`14s`, `ckpt_interval_sec=5`, `ckpt_burst_mb=512`, `train_dev`):** `RC=0`, **`ckpt_count=2`** (`ckpt_latest.v4c` 16M + `ckpt_prev.v4c` 7.2M, `23,326,993` B, `skipped=0`, `failures=0`), **`0` TSan warnings**.
+- **TSan periodic-checkpoint restore (`10s`, `ckpt_interval_sec=5`, `ckpt_burst_mb=512`, `holdout_regime`):** `restore_transition_applied=true`, **`ckpt_count=2`** (`ckpt_latest.v4c` 19M + `ckpt_prev.v4c` 15M, `35,258,587` B, `skipped=0`, `failures=0`), **`0` checkpoint TSan warnings** (3 unrelated pre-existing `telemetry_json()` reads of `cos_err_count_`/`p1_err_cnt_`/`p2_err_cnt_` outside `stats_mu_` disclosed honestly and left out of scope).
+- **Focused `-O2` regressions:** `v4_test_c01_pi_fixes` **6/6 PASS**, `v4_test_telemetry_parity` **7/7 PASS**, `v4_suite --gate all --backend cpu` **29/29 PASS**, `v4_suite --gate all --backend cuda --device 1` **29/29 PASS**.
+
 
 
 

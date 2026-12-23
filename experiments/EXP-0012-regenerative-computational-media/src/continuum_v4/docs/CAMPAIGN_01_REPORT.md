@@ -1,7 +1,7 @@
 # SynapticContinuum V4 — Developmental Campaign 01 Report (Issue #97)
 
 - **Branch:** `feat/v4-dev-campaign-01` (from pinned `main` `5445731`, merging PR #96 `69de66f65004fbb8497194a16f790c15b47487f7` and PR #100 governing docs `f700352`)
-- **Final Tested Code SHAs:** `a8c939c` (incorporating `039fcd0` `DecodeStatus`, `47c730c` P0 publication + P1 attribution, `9c07f3b` TSan UAF/race fixes); prior baseline closure SHAs `02d9210b88e1320f62acae8257e4529950976899` (CPU/Metal/Go/Python) and `80cf608` (CUDA-only) preserved for historical trace.
+- **Final Tested Code SHAs:** Periodic-checkpoint thread-safety fix (see §0c below, on top of `5da8e37` / `a8c939c` incorporating `039fcd0` `DecodeStatus`, `47c730c` P0 publication + P1 attribution, `9c07f3b` TSan UAF/race fixes); prior baseline closure SHAs `02d9210b88e1320f62acae8257e4529950976899` (CPU/Metal/Go/Python) and `80cf608` (CUDA-only) preserved for historical trace.
 - **Compact In-Repo Evidence:** [campaign01_evidence/](campaign01_evidence/) (`run_manifests.json`, `summary_metrics.json`, `causal_traces_sample.md`, `gpu_scale_summary.json`, ~77 KB total; zero bulky checkpoints/models/raw logs).
 - **Campaign Envelope:** Initial campaign ~2.5h wall-clock (~3.4 aggregate compute-hours) + PI review closure pass (~1.8h wall-clock).
 - **Status:** **READY TO MERGE** (single integrated PR #99 against `main`; **not merged**).
@@ -91,6 +91,22 @@ All historical runs and `docs/campaign01_evidence/*` are preserved untouched. Th
 | `adapt` (45s) | `holdout_regime` (adapt) | `59` / `0` | `2,792` / `1,946` / `0` | `0.1902` / `0.2702` / `0.2277` | `0.2223` | **`0`** / `0` |
 
 *Cross-backend regression matrix on `a8c939c`:* `v4_suite --gate all` **145/145 PASS** (`x299 cpu` 29/29, `x299 cuda:1` 29/29 [after 1 transient `assay_p0c` miss in the initial run], `x299 cuda:0` 29/29, `m5 metal` 29/29, `lenobox cpu` 29/29); `v4_test_c01_pi_fixes` **6/6 PASS** (`x299`); `v4_test_decode_status` **PASS** (math + `x299` cpu/`cuda:1`/`cuda:0` + `m5` cpu + `lenobox` cpu); `v4_test_telemetry_parity` **7/7 PASS** (`x299`); `v4_test_dev_world_c01` **18/18 PASS** (`x299`); `v4_test_semantic_organ` **6/6 PASS** (`x299`). (In the initial 45s P1 baseline smoke, `parent` hit `nonfinite_rejects=0, model_publication_gen=42, model_upload_failures=0, P2=0.1373, P0=0.2603` before failing only because default `ckpt-burst-mb=64` skipped auto-save; `pi_rereview_smoke_p2b` above used `--ckpt-burst-mb 512`.)
+
+### 0c. Final Periodic-Checkpoint Thread-Safety Closure (`#7981025330`)
+
+Preserved asynchronous disk writing, eventual consistency, immutable snapshots, and existing V4 checkpoint/restore/fork behavior with zero schema or GPU ABI changes:
+
+- **`runtime/checkpoint_store.{hpp,cpp}`:** Guarded metadata and credit counters (`ckpt_count_`, `bytes_written_`, `last_gen_`, `budget_rejected_`, `last_save_wall_ms_`, `first_save_wall_ms_`, `credits_bytes_`, `last_credit_ms_`) with existing `meta_mu_` (never held across `serialize()`, `create_directories()`, `latest -> prev` rename rotation, or `write_atomic_file()`). Added private `available_write_credits_locked()`.
+- **`runtime/continuum_engine.{hpp,cpp,learn.cpp}`:**
+  - Replaced `ckpt_pending_` / `ckpt_pending_wall_ms_` with owner-captured `std::shared_ptr<const CheckpointPayload> ckpt_pending_payload_`, `bool ckpt_in_flight_`, and single-writer `std::mutex ckpt_write_mu_`.
+  - Added `capture_checkpoint_payload()` (called **exclusively on the engine owner thread**, never on `ckpt_thread_`, reading `metrics_` scalars/string under `stats_mu_`, removing the duplicate `traj_hist_->serialize_state` call).
+  - Added `persist_checkpoint_payload()` (serializes disk IO & rotation via `ckpt_write_mu_` with no engine locks held across IO; updates `metrics_.ckpt_*` under `stats_mu_`).
+  - `enqueue_checkpoint_async()` skips redundant capture while `!force && (ckpt_in_flight_ || ckpt_pending_payload_)`, captures immutable payload on owner thread, and hands it to `ckpt_worker_loop()`.
+  - `save_checkpoint()` drops any older unstarted `ckpt_pending_payload_` before capturing/persisting and is the only writer of `last_ckpt_ms_` alongside `step()`. `fork_lineage()` holds `ckpt_write_mu_` around `fork_from()`.
+- **Verification (periodic-checkpoint TSan + focused `-O2` regressions):**
+  - **TSan parent (`14s`, `--n-tracks 16 --sample-store-max 256 --seed 74001 --world-split train_dev --ckpt-interval-sec 5 --ckpt-burst-mb 512 --no-organs`):** `RC=0`, **`ckpt_count=2`** (`ckpt_latest.v4c` 16M + `ckpt_prev.v4c` 7.2M, `23,326,993` B, `skipped=0`, `failures=0`), **`0` TSan warnings**.
+  - **TSan restore (`10s`, `--world-split holdout_regime --ckpt-in ... --ckpt-interval-sec 5 --ckpt-burst-mb 512 --no-organs`):** `restore_transition_applied=true`, **`ckpt_count=2`** (`ckpt_latest.v4c` 19M + `ckpt_prev.v4c` 15M, `35,258,587` B, `skipped=0`, `failures=0`), **`0` checkpoint TSan warnings**. Disclosed non-checkpoint finding: 3 pre-existing TSan warnings in `telemetry_json()` (`continuum_engine_learn.cpp:1020,1022,1023`) reading `cos_err_count_` / `p1_err_cnt_` / `p2_err_cnt_` outside `stats_mu_` while `learn_worker_loop` updated them under `stats_mu_` (left untouched to keep this patch strictly scoped to periodic checkpointing).
+  - **Focused `-O2` regressions:** `v4_test_c01_pi_fixes` **6/6 PASS**, `v4_test_telemetry_parity` **7/7 PASS**, `v4_suite --gate all --backend cpu` **29/29 PASS**, `v4_suite --gate all --backend cuda --device 1` **29/29 PASS**.
 
 ---
 

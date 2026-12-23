@@ -260,7 +260,7 @@ bool CheckpointStore::try_load_root(const std::string& path,
     return deserialize(bytes, out, err);
 }
 
-double CheckpointStore::available_write_credits(uint64_t now_wall_ms) const {
+double CheckpointStore::available_write_credits_locked(uint64_t now_wall_ms) const {
     if (last_credit_ms_ == 0) {
         last_credit_ms_ = now_wall_ms;
         return credits_bytes_;
@@ -275,6 +275,11 @@ double CheckpointStore::available_write_credits(uint64_t now_wall_ms) const {
     return credits_bytes_;
 }
 
+double CheckpointStore::available_write_credits(uint64_t now_wall_ms) const {
+    std::lock_guard<std::mutex> lk(meta_mu_);
+    return available_write_credits_locked(now_wall_ms);
+}
+
 bool CheckpointStore::save(const CheckpointPayload& payload,
                            uint64_t now_wall_ms,
                            bool force,
@@ -284,20 +289,23 @@ bool CheckpointStore::save(const CheckpointPayload& payload,
         return false;
     }
     CheckpointPayload copy = payload;
-    copy.generation = last_gen_ + 1ULL;
+    {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        copy.generation = last_gen_ + 1ULL;
+    }
     if (copy.saved_wall_epoch_ms == 0) copy.saved_wall_epoch_ms = now_wall_ms;
 
     auto bytes = serialize(copy);
-    if (!force && available_write_credits(now_wall_ms) < static_cast<double>(bytes.size())) {
-        budget_rejected_ += 1ULL;
-        const std::string reason = "checkpoint write-credit budget exhausted";
-        {
-            std::lock_guard<std::mutex> lk(meta_mu_);
+    if (!force) {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        if (available_write_credits_locked(now_wall_ms) < static_cast<double>(bytes.size())) {
+            budget_rejected_ += 1ULL;
+            const std::string reason = "checkpoint write-credit budget exhausted";
             skipped_count_ += 1ULL;
             last_skip_reason_ = reason;
+            if (err) *err = reason;
+            return false;
         }
-        if (err) *err = reason;
-        return false;
     }
 
     std::error_code ec;
@@ -342,12 +350,15 @@ bool CheckpointStore::save(const CheckpointPayload& payload,
         return false;
     }
 
-    credits_bytes_ = std::max(0.0, credits_bytes_ - static_cast<double>(bytes.size()));
-    last_gen_ = copy.generation;
-    ckpt_count_ += 1ULL;
-    bytes_written_ += static_cast<uint64_t>(bytes.size());
-    if (first_save_wall_ms_ == 0) first_save_wall_ms_ = now_wall_ms;
-    last_save_wall_ms_ = now_wall_ms;
+    {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        credits_bytes_ = std::max(0.0, available_write_credits_locked(now_wall_ms) - static_cast<double>(bytes.size()));
+        last_gen_ = copy.generation;
+        ckpt_count_ += 1ULL;
+        bytes_written_ += static_cast<uint64_t>(bytes.size());
+        if (first_save_wall_ms_ == 0) first_save_wall_ms_ = now_wall_ms;
+        last_save_wall_ms_ = now_wall_ms;
+    }
     return true;
 }
 
@@ -431,6 +442,7 @@ bool CheckpointStore::apply_credit_once(std::unordered_set<uint64_t>& applied,
 }
 
 double CheckpointStore::write_rate_bps(uint64_t now_wall_ms) const {
+    std::lock_guard<std::mutex> lk(meta_mu_);
     if (bytes_written_ == 0 || first_save_wall_ms_ == 0 || now_wall_ms <= first_save_wall_ms_) {
         return 0.0;
     }

@@ -570,9 +570,14 @@ void ContinuumEngine::enqueue_checkpoint_async(uint64_t now_wall_ms, bool force)
     if (!ckpt_store_ || ckpt_store_->dir().empty()) return;
     {
         std::lock_guard<std::mutex> lk(ckpt_q_mu_);
-        ckpt_pending_ = true;
+        if (!force && (ckpt_in_flight_ || ckpt_pending_payload_)) return;
+    }
+    auto payload = capture_checkpoint_payload(now_wall_ms);
+    if (!payload) return;
+    {
+        std::lock_guard<std::mutex> lk(ckpt_q_mu_);
+        ckpt_pending_payload_ = std::move(payload);
         ckpt_pending_force_ = ckpt_pending_force_ || force;
-        ckpt_pending_wall_ms_ = now_wall_ms;
     }
     ckpt_cv_.notify_one();
 }
@@ -659,16 +664,20 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
     return true;
 }
 
-bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::string* err) {
-    if (!ckpt_store_ || ckpt_store_->dir().empty()) return false;
-    CheckpointPayload p;
+std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_payload(uint64_t now_wall_ms) const {
+    auto pp = std::make_shared<CheckpointPayload>();
+    CheckpointPayload& p = *pp;
     p.schema_version = 2u;
     p.ns_epoch = slab_store_->id_alloc().ns_epoch();
     p.saved_wall_epoch_ms = now_wall_ms ? now_wall_ms : wall_now_ms();
-    p.lifetime_ms = metrics_.lifetime_ms;
+    {
+        std::lock_guard<std::mutex> lk(stats_mu_);
+        p.lifetime_ms = metrics_.lifetime_ms;
+        p.model_version = metrics_.p2_model_version;
+        p.h1_dim = metrics_.h1_dim;
+        p.law_profile = metrics_.law_profile_str;
+    }
     p.max_public_rel_seq = last_rel_seq_;
-    p.model_version = metrics_.p2_model_version;
-    p.h1_dim = metrics_.h1_dim;
     p.mod = mod_ctrl_->snapshot();
     p.applied_credit_ids.assign(applied_credits_.begin(), applied_credits_.end());
     p.wait_winners = wait_winners_;
@@ -676,7 +685,6 @@ bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::str
     p.a3_bridges = a3_store_->all();
     p.d1_stats = disp_store_->snapshot_all();
     p.lineage_id = cfg_.lineage_id;
-    p.law_profile = metrics_.law_profile_str;
 
     world_->serialize_state(p.dev_world_state);
     matcher_->serialize_state(p.evidence_matcher_state);
@@ -690,7 +698,6 @@ bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::str
         sample_store_->serialize_state(p.sample_store_state);
     }
     slab_store_->serialize_state(p.slab_store_state);
-    traj_hist_->serialize_state(p.trajectory_history_state);
     {
         std::vector<uint8_t> traj_bytes, grp_bytes;
         traj_hist_->serialize_state(traj_bytes);
@@ -719,8 +726,15 @@ bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::str
     serialize_pending_s4(p.gc_state);
     e0_law_->serialize_state(p.e0_state);
     fm_pred_->serialize_state(p.fm_state);
+    return pp;
+}
 
-    bool ok = ckpt_store_->save(p, p.saved_wall_epoch_ms, force, err);
+bool ContinuumEngine::persist_checkpoint_payload(const CheckpointPayload& p, bool force, std::string* err) {
+    bool ok = false;
+    {
+        std::lock_guard<std::mutex> wlk(ckpt_write_mu_);
+        ok = ckpt_store_->save(p, p.saved_wall_epoch_ms, force, err);
+    }
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.ckpt_skipped_count = ckpt_store_->skipped_count();
@@ -728,9 +742,21 @@ bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::str
         if (ok) {
             metrics_.ckpt_count = ckpt_store_->ckpt_count();
             metrics_.ckpt_bytes_written = ckpt_store_->bytes_written();
-            last_ckpt_ms_ = metrics_.lifetime_ms;
         }
     }
+    return ok;
+}
+
+bool ContinuumEngine::save_checkpoint(uint64_t now_wall_ms, bool force, std::string* err) {
+    if (!ckpt_store_ || ckpt_store_->dir().empty()) return false;
+    {
+        std::lock_guard<std::mutex> lk(ckpt_q_mu_);
+        ckpt_pending_payload_.reset();
+        ckpt_pending_force_ = false;
+    }
+    auto payload = capture_checkpoint_payload(now_wall_ms);
+    bool ok = persist_checkpoint_payload(*payload, force, err);
+    if (ok) last_ckpt_ms_ = payload->lifetime_ms;
     return ok;
 }
 
@@ -739,6 +765,7 @@ bool ContinuumEngine::fork_lineage(const std::string& dst_dir,
                                    uint64_t now_wall_ms,
                                    std::string* err) {
     if (!save_checkpoint(now_wall_ms, true, err)) return false;
+    std::lock_guard<std::mutex> wlk(ckpt_write_mu_);
     auto rr = ckpt_store_->fork_from(ckpt_store_->dir(), dst_dir, new_lineage_id, now_wall_ms);
     if (!rr.ok) {
         if (err) *err = rr.error;

@@ -107,10 +107,22 @@ public:
     static bool apply_credit_once(std::unordered_set<uint64_t>& applied, uint64_t credit_id);
 
     // Current write-credit status
-    uint64_t ckpt_count() const { return ckpt_count_; }
-    uint64_t bytes_written() const { return bytes_written_; }
-    uint64_t last_generation() const { return last_gen_; }
-    uint64_t budget_rejected() const { return budget_rejected_; }
+    uint64_t ckpt_count() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return ckpt_count_;
+    }
+    uint64_t bytes_written() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return bytes_written_;
+    }
+    uint64_t last_generation() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return last_gen_;
+    }
+    uint64_t budget_rejected() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return budget_rejected_;
+    }
     uint64_t skipped_count() const {
         std::lock_guard<std::mutex> lk(meta_mu_);
         return skipped_count_;
@@ -132,7 +144,10 @@ public:
         return last_used_prev_fallback_;
     }
     uint64_t daily_write_cap_bytes() const { return cfg_.daily_write_cap_bytes; }
-    uint64_t last_save_wall_ms() const { return last_save_wall_ms_; }
+    uint64_t last_save_wall_ms() const {
+        std::lock_guard<std::mutex> lk(meta_mu_);
+        return last_save_wall_ms_;
+    }
     double   write_rate_bps(uint64_t now_wall_ms) const;
     CheckpointRetentionInfo retention_info() const;
     double   available_write_credits(uint64_t now_wall_ms) const;
@@ -146,6 +161,7 @@ private:
     static bool write_atomic_file(const std::string& path, const uint8_t* data, size_t len, std::string* err);
     static bool read_file_bytes(const std::string& path, std::vector<uint8_t>& out);
     static bool try_load_root(const std::string& path, CheckpointPayload& out, std::string* err);
+    double available_write_credits_locked(uint64_t now_wall_ms) const;
 
     CheckpointConfig cfg_;
     uint64_t         ckpt_count_       = 0;
