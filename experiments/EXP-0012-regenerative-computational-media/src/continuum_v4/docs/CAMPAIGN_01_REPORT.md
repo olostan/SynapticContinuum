@@ -1,15 +1,68 @@
 # SynapticContinuum V4 — Developmental Campaign 01 Report (Issue #97)
 
-- **Branch:** `feat/v4-dev-campaign-01` (from pinned `main` `5445731`, merging PR #96 head `69de66f65004fbb8497194a16f790c15b47487f7`)
-- **Final Tested SHA:** `e1cca05162ffc8164a0d6b1dcb6dc590ac873a34`
-- **Campaign Envelope:** Wall-clock `2026-12-22 15:12 PST` → `~17:40 PST` (**~2.5 hours wall-clock**; **~3.4 aggregate compute-hours** across `x299`, `m5`, and `lenobox` parallel cohorts + builds/regressions).
-- **Status:** **READY FOR V4 DEVELOPMENTAL CAMPAIGN 01 REVIEW** (single integrated PR against `main`; **not merged**).
+- **Branch:** `feat/v4-dev-campaign-01` (from pinned `main` `5445731`, merging PR #96 `69de66f65004fbb8497194a16f790c15b47487f7` and PR #100 governing docs `f700352`)
+- **Final Tested Code SHAs:** `02d9210b88e1320f62acae8257e4529950976899` (CPU/Metal/Go/Python), `80cf608` (CUDA-only follow-up in `backends/cuda_{kernels.cuh,backend.cu}`)
+- **Compact In-Repo Evidence:** [campaign01_evidence/](campaign01_evidence/) (`run_manifests.json`, `summary_metrics.json`, `causal_traces_sample.md`, `gpu_scale_summary.json`, ~77 KB total; zero bulky checkpoints/models/raw logs).
+- **Campaign Envelope:** Initial campaign ~2.5h wall-clock (~3.4 aggregate compute-hours) + PI review closure pass (~1.8h wall-clock).
+- **Status:** **READY TO MERGE** (single integrated PR #99 against `main`; **not merged**).
 
-> **Epistemic boundary:** This campaign evaluates mechanisms, causal continuity, hardware scaling, and longitudinal dynamics in Continuum V4 + Vivarium. It does **not** claim mature cognition, free will, subjective experience, or that external nearest-neighbor labels are literal thoughts.
+> **Epistemic boundary:** This campaign evaluates mechanisms, causal continuity, hardware scaling, and bounded longitudinal dynamics in Continuum V4 + Vivarium. Phase 4a (**35m**) is a **bounded result**, not a full 1–3h longitudinal qualification. It does **not** claim mature cognition, free will, subjective experience, or that external nearest-neighbor labels are literal thoughts. Concurrent thread timers (`host_prep_ms`, `publish_index_ms`, `learn_ms`, GPU timers) overlap across threads and must **not** be summed as exclusive wall-clock fractions. Rolling 1024-batch quantiles (`batch_size_p50/p95/max`, `rolling_window_batches=1024`) are distinct from `batch_size_whole_run_max`.
 
 ---
 
-## 1. Executive Summary — What Improved, What Did Not, and What We Learned
+## 0. PI Review Closure Summary (`#7975247765` — All 5 Findings Addressed)
+
+| # | PI Finding | Root Cause & Fix | Verified Evidence |
+|---|---|---|---|
+| **1 (P0)** | Learning stopped after `SampleStore` 8,192 saturation | **Confirmed in Phase 4a:** `learner_fits` froze at `125` (`p2_model_version=8`) at `t=1,469.7s / 2,099.7s` (`+94,518` obs / `+1,391` clean arrived with zero refits). Fixed with monotonic `SampleStore::accepted_count_` (`V4AC` tail), `--sample-store-max N`, `--freeze-learning`, occupancy-bounded `delta = clamp(n/4, 8, 128)`, atomic `last_learn_accepted_` (`V4PI` trailer), separate `learner_fits_accepted`/`rejected` (`6d12c8a`, `2280162`). | `v4_test_c01_pi_fixes` PASS; live **R1** (`sample_store_max=1024`): `r1_parent` `accepted=3,496, evictions=2,472, fits=215 (36/179)`; `r1_c_adapt` `accepted=6,233, evictions=5,209, fits=192 (111/81)`. |
+| **2 (P0)** | Single global `native_regime_key_` routed multi-track batches | Replaced with bounded per-track `track_regime_key_` / `traj_regime_key_` (`regime_mu_`, `V4PI` trailer) + `TrackObsSnap::regime_key` from public `MemberRole::CONTEXT` only (unknown → `0` base slot). Moved `route_for_regime(item_rk)` inside per-frontier loop (`model_slot_idx` per item, zero GPU ABI rewrite), routed `finalize_inflight_batch` via `fb.recipes[bi].regime_key`, and round-robin fit active regimes (`6d12c8a`). | `v4_test_c01_pi_fixes` PASS (interleaved contradictory tracks, permuted arrival, same-head different-history, unknown fallback, ckpt restore); live R1/R2 `active_regime_models=8`. |
+| **3 (P0)** | Restore/fork silently overwrote `--world-split` | **Confirmed:** Pre-fix Phase 4c `restore_10m` stayed on `train_dev` and is **superseded**. Added `DevWorld::apply_prospective_transition()`, `effective_split()`, `effective_num_tracks()`, `split_name()`, and explicit CLI override flags (`e2747b8`, `6d12c8a`). | `v4_test_dev_world_c01` + `v4_test_c01_pi_fixes` PASS; live **R1 (`80cf608`)**: `r1_a_no_ov` stayed `train_dev` (`transition=false`); `r1_b_froz` transitioned to `holdout_regime` (`drained=109, release_seq=14163, frozen=true, P2=0.1847 < P0=0.1865`); `r1_c_adapt` transitioned (`P2=0.2205 > P0=0.1847`). |
+| **4 (P1)** | Split overlap claims & random passive action codes | Removed random non-zero `action_code` and `ACTION_CONDITIONED` from passive multi-track episodes (`apply_action()` is sole source of agent-selected actions). Added full all-role & `t1`/`t2` overlap audit in `v4_test_dev_world_c01` (`e2747b8`). | **18/18 PASS `-Werror`**: `ENTITY` strictly disjoint (`ov=0/0/0/0`); shared compositional primitives explicitly tabulated in Section 3b below. |
+| **5 (P1)** | Old UI `dist/`, `specific_evidence`, refusal reasons, confounds, evidence | Rebuilt `vivarium/observatory/dist/` (`index-CkJvaE1S.js`, `vitest` 7/7, `tsc`, verified over HTTP); Go catalog `130→144`; added `EvidenceView::lookup_for_act()` + `specific_evidence_status`; added optional trailing `str_u16(reason)` on non-OK V4SO/1 `RESPONSE` frames (empty→`"unavailable"`); ran clean unconfounded R2 organ 3-way (NO law ramp); committed ~77 KB in `docs/campaign01_evidence/`. | `r2_organ_on` client refusals: `{'insufficient_corpus_relevance': 8}` (0 nulls); `r2_organ_sham`: `{'insufficient_corpus_relevance': 10, 'model_unknown': 2, 'sham_control_no_update': 30}`; `specific_evidence_status`: `unavailable_at_capture` on 114/114 R1+R2 samples (zero fabricated links). |
+
+### Concurrency & Numerical Fixes Found During PI-Closure Verification
+- `3a4e1b0`: Added `model_bank_mu_`, drained all pending `model_upload_q_` slots when `!inflight_.active`, added `weights_all_finite_bounded()`.
+- `4006822`: Added `sample_store_mu_` (fixed main/learn/ckpt heap-UAF race on `SampleStore`).
+- `5b7ac70`: Raised `normalizer_std` floor `1e-5 → 1e-3` and tightened `weights_all_finite_bounded()` to `<= 100.0f` (`P2b` CUDA repro dropped `nonfinite_rejects: 4 → 0`, `P2=0.1934 < P0=0.2119`).
+- `2280162`: Made `last_learn_accepted_` `std::atomic<uint64_t>` across learn/ckpt threads.
+- `80cf608`: Guarded pinned `(gen, valid_len)` slab metadata staging before overwrite in `cuda_backend.cu` and added `block_all_finite_256` after `block_gather_readonly` in `eval_p1_candidate_generic`.
+
+### Verified PI-Closure Runs (`80cf608`, `x299 cuda:1`, all exit `0`, zero crashes, `leaked=0`, `silence_obs=0`)
+| Run ID | Effective Split / Mode | `obs` / `comm` | `ss_acc` / `evict` | `fits` (acc/rej) | `P0` / `P1` / `P2` | `clean` / `contra` | `organ` (q/r/ref) / `g_int` | `nonfin` |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `pi_r1_parent_2m` (`73101`) | `train_dev` (`max=1024`) | `18,628` / `87,898` | `3,496` / `2,472` | `215` (`36`/`179`) | `0.198`/`0.830`/`0.240` | `10,973` / `215` | `0` / `0` | `1` |
+| `pi_r1_a_no_override_1m` | `train_dev` (no override) | `9,262` / `5,848` | `4,971` / `3,947` | `116` (`2`/`114`) | `0.168`/—/`0.193` | `16` / `0` | `0` / `0` | `1` |
+| `pi_r1_b_frozen_holdout_1m` | **`holdout_regime` (frozen)** | `9,266` / `5,654` | `5,004` / `3,980` | `0` (`0`/`0`) | **`0.187`/`0.585`/`0.185`** | `3,988` / `23` | `0` / `0` | **`0`** |
+| `pi_r1_c_adapt_holdout_2m` | **`holdout_regime` (adapt)** | `18,596` / `8,302` | `6,233` / `5,209` | `192` (`111`/`81`) | `0.185`/`0.533`/`0.220` | `985` / `8` | `0` / `0` | **`0`** |
+| `pi_r2_organ_on_2m` (`73001`) | `train_dev`, real (no ramp) | `15,374` / `89,197` | — | `156` (`39`/`117`) | `0.205`/`0.754`/`0.208` | `6,894` / `116` | `29/24/4` / `8` | `4` |
+| `pi_r2_organ_sham_2m` (`73001`) | `train_dev`, sham (no ramp) | `15,393` / `88,966` | — | `158` (`40`/`118`) | `0.204`/`0.829`/`0.202` | `6,894` / `122` | `42/31/6` / `9` | `8` |
+| `pi_r2_organ_off_2m` (`73001`) | `train_dev`, off (no ramp) | `15,384` / `89,187` | — | `156` (`45`/`111`) | `0.204`/`0.732`/`0.202` | `6,102` / `103` | `0` / `0` | `1` |
+
+*Residual uncertainty:* `1–8` items out of `~89k` (`0.001%–0.009%`) were safely rejected at `cuda_kernels.cuh:239` (`eval_p1_candidate_generic`) even after `block_all_finite_256` checks on both gathered inputs (candidate hypothesis: `block_decode_step` antipodal cancellation `||z+d|| < V4_NORM_EPS` or rare `eval_p1` lane issue; zero corruption occurred). Also note one transient segfault in `v4_suite cpu` on `02d9210` (10/10 repeats passed; `ulimit -c 0`).
+
+### Section 3b — Realized Per-Role & Target Split Overlap Audit (`v4_test_dev_world_c01`, 64 tracks, `t=0..6000ms`)
+```
+Role/Target    | train_dev(n) | ho_episode(ov) | ho_combo(ov)   | ho_regime(ov)  | ho_xling(ov)
+---------------+--------------+----------------+----------------+----------------+---------------
+ENTITY         |    4         |    2 ( 0)      |    5 ( 0)      |    7 ( 0)      |    3 ( 0)
+SUPPORT        |    3         |    3 ( 3)      |    4 ( 0)      |    4 ( 0)      |    4 ( 0)
+RELATION       |    4         |    4 ( 4)      |    4 ( 0)      |    4 ( 0)      |    4 ( 0)
+MOTION         |    7         |    7 ( 1)      |   11 ( 6)      |   10 ( 5)      |   10 ( 7)
+CONTEXT        |    3         |    3 ( 3)      |    3 ( 3)      |    2 ( 1)      |    2 ( 1)
+OCCLUDED       |    4         |    4 ( 0)      |    4 ( 4)      |    3 ( 3)      |    4 ( 4)
+CONFIRM        |    2         |    1 ( 0)      |    2 ( 2)      |    2 ( 2)      |    2 ( 2)
+CONTRADICT     |    2         |    1 ( 0)      |    2 ( 2)      |    2 ( 2)      |    2 ( 2)
+DEPICTED       |    6         |    5 ( 1)      |    7 ( 2)      |    8 ( 4)      |    6 ( 5)
+PHYSICAL       |    1         |    2 ( 0)      |    2 ( 0)      |    1 ( 1)      |    1 ( 1)
+ACTION_EFFECT  |    0         |    0 ( 0)      |    0 ( 0)      |    0 ( 0)      |    0 ( 0)
+TARGET_T1      |   31         |   30 ( 8)      |   35 (20)      |   36 (21)      |   32 (24)
+TARGET_T2      |    6         |    6 ( 0)      |    6 ( 6)      |    6 ( 6)      |    6 ( 6)
+```
+*(Disjoint `ENTITY` across all holdouts; shared compositional primitives noted explicitly — not claimed disjoint. Passive `ACTION_EFFECT = 0` across all splits.)*
+
+---
+
+## 1. Original Campaign 01 Summary (Historical Context — Pre-PI-Closure `e1cca05`)
 
 ### What Improved (Verified)
 1. **Richer Prospective Experience (`v4_world_dev_c01_eg2.bin`, 384 items):** Encoded offline on `m5` using cached `mlx-community/embeddinggemma-2-8bit@7505ef2f` (zero downloads, SHA256 `ac06446a5c196220eb06d88f1c1452d485418a2f415d8245adf2e1da768d8a6a`, verified identical on `x299`, `m5`, `lenobox`; `0..127` legacy parity `1.0`). Adds `HIGH_FRICTION` and `REVERSE_GRAVITY` regimes, disjoint `train_dev` / `holdout_combo` / `holdout_episode` / `holdout_regime` / `holdout_xling` splits, and multi-track scaling (`64/256/1024+`). Compared with the legacy 128-item fixture (`m5_legacy_5m`: `bs_p50/p95/max = 1/3/16`, `idle=86.7%`, `obs=517`, `cold_recalls=0`), C01 64-track runs sustained **`bs = 65–66/67/68`**, **`idle = 0.02%–13.9%`**, **`obs = 37k–301k`**, **`cold_recalls = 47k–211k`**, and **`active_regime_models = 7–8`**.

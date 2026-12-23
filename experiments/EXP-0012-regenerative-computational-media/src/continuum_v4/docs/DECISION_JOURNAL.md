@@ -248,6 +248,54 @@ Why did earlier `lenobox` CPU 120s runs (~1.8k/s) appear faster than 45s `cuda:0
   - Restored `c01_ckpt_parent` after `150s` downtime onto `holdout_regime` (`lt=597,763 → 1,353,879`, `sim_ms=779,502`, `d1=883 → 1,005`, `a3=16,384`, `regimes=8`, **`P2=0.1657 < P0=0.1871 < P1=0.2266`**, `clean=763`, `leaked=0`, `nonfinite=0`).
 - **Final scoped regressions on exact HEAD `e1cca05162ffc8164a0d6b1dcb6dc590ac873a34`**: `v4_suite --gate all` **29/29 × 5 = 145/145 PASS** (`x299 cpu`, `cuda:1`, `cuda:0`, `m5 metal`, `lenobox cpu`), `v4_test_dev_world_c01` **12/12 PASS**, `v4_test_semantic_organ` **5/5 PASS**, `go test -race ./...` **PASS**, `py_microscope` **8/8 OK**, `py_organ` **OK (skipped=1)**.
 
+---
+
+## Decision #13 — PR #99 PI Review Closure: Findings #1–#5, Data Races & CUDA P1 Diagnosis (2026-12-22, PR #100 integrated)
+
+### Context
+Integrated PR #100 governing docs (`f700352` → `4bf2138`; no narrative/LLM appraisal code implemented in this round) and addressed all 5 PI review findings from PR #99 comment `#7975247765`. Compact reproducible evidence committed under `docs/campaign01_evidence/` (`run_manifests.json`, `summary_metrics.json`, `causal_traces_sample.md`, `gpu_scale_summary.json`; ~77 KB total).
+
+### Fixes & Verified Evidence
+1. **Finding #1 (P0 — Continuous learning after `SampleStore` saturation, `6d12c8a`):**
+   - **Factual check on Phase 4a (`c01_long_cuda1`):** Confirmed — `learner_fits` plateaued at `125` (`p2_model_version=8`) at **`t=1,469.7s / 2,099.7s`**; **`+94,518` further observations and `+1,391` clean evaluations** arrived during the final 10.5 min with zero refits.
+   - **Fix:** Added monotonic `SampleStore::accepted_count_` (never decremented on eviction; persisted in backward-compatible `V4AC` tail), `--sample-store-max N`, `--freeze-learning`, occupancy-bounded `delta = clamp(n/4, 8, 128)`, atomic `last_learn_accepted_` (`2280162`, persisted in `V4PI` trailer), and separate `learner_fits_accepted` / `learner_fits_rejected`.
+   - **Verified live (`80cf608` R1):** `r1_parent` (`--sample-store-max 1024`) reached `count=1024, accepted=3,496, evictions=2,472, learner_fits=215 (36 acc / 179 rej)`; `r1_c_adapt` reached `accepted=6,233, evictions=5,209, fits=192 (111 acc / 81 rej)`.
+2. **Finding #2 (P0 — Per-track contextual specialist identity, `6d12c8a`):**
+   - Replaced global `native_regime_key_` multi-track coupling with bounded per-track `track_regime_key_` / `traj_regime_key_` (cap 4096, `regime_mu_`-guarded, persisted in `V4PI` trailer) + `TrackObsSnap::regime_key` strictly from public `MemberRole::CONTEXT` packets (unknown → `0` base fallback). Moved `model_bank_->route_for_regime(item_rk)` inside the per-frontier loop (`model_slot_idx` per item, zero GPU ABI rewrite), routed `finalize_inflight_batch` via `fb.recipes[bi].regime_key`, and updated `run_learner_fit()` to fit base + round-robin active regimes (`>= 12` samples). Separated `rolling_window_batches=1024` from `batch_size_whole_run_max`.
+3. **Finding #3 (P0 — Explicit restore/fork holdout transition, `e2747b8` + `6d12c8a`):**
+   - Added `DevWorld::apply_prospective_transition()`, `effective_split()`, `effective_num_tracks()`, and `split_name()`, plus engine `world_split_explicit`/`n_tracks_explicit` tracking. Default restore preserves exact saved split (`restore_transition_applied=false`). Explicit override drains pending old-world packets/actions, maintains monotone `release_seq_`, and expires pre-transition open commitments.
+   - **Corrected claim:** Pre-fix Phase 4c (`restore_10m`) silently stayed on `train_dev` despite `--world-split holdout_regime` and is superseded by **R1 (`80cf608`)**:
+     - `r1_a_no_ov`: `effective_world_split="train_dev"`, `transition_applied=false`, `drained=0`.
+     - `r1_b_froz` (`--world-split holdout_regime --freeze-learning`): `effective_world_split="holdout_regime"`, `transition_applied=true`, `drained=109`, `release_seq=14163`, `learning_frozen=true`, **`P2=0.1847 < P0=0.1865 << P1=0.5846`** (`clean=3,988`, `nonfinite=0`).
+     - `r1_c_adapt` (`--world-split holdout_regime`): `effective_world_split="holdout_regime"`, `transition_applied=true`, `learning_frozen=false`, `fits=192 (111/81)`, `P2=0.2205 > P0=0.1847` (`clean=985`, `nonfinite=0` — honest finding: frozen transfer beat early online adaptation under rapid shift at `sample_store_max=1024`).
+4. **Finding #4 (P1 — Split fidelity & passive vs agent-selected action separation, `e2747b8`):**
+   - Removed random non-zero `action_code` and `EpisodeKind::ACTION_CONDITIONED` from passive multi-track episodes (`nonzero_act=0, act_eff_role=0, act_cond_truths=0`; `apply_action()` is sole source of agent-selected actions).
+   - Full all-role + `t1`/`t2` overlap audit in `v4_test_dev_world_c01` (**18/18 PASS `-Werror`**): `ENTITY` strictly disjoint (`ov=0/0/0/0`); compositional primitives (`SUPPORT`, `RELATION`, `CONTEXT` `112..114`, `MOTION`, `OCCLUDED`/`CONFIRM`/`CONTRADICT`, `DEPICTED`/`PHYSICAL`, `TARGET_T1`/`TARGET_T2`) explicitly disclosed as shared where applicable.
+5. **Finding #5 (P1 — Rebuilt UI, wire refusal reasons, `specific_evidence_status`, unconfounded R2, concurrency fixes):**
+   - **Observatory frontend (`830a765`):** `npm ci`, `tsc --noEmit`, `vitest run` (7/7), `vite build` → fresh `dist/assets/index-CkJvaE1S.js` verified live over HTTP (`batch_size_hist`, `batch_size_whole_run_max`, `law_ramp_batches_influenced`, `material_parents`, `unavailable_at_capture`); Go catalog `130 → 144` metrics (`go test -race`: PASS).
+   - **Wire refusal reasons (`afe843b`, `c99c19d`):** Added backward-compatible optional trailing `str_u16(reason)` on non-OK `RESPONSE` frames (empty → `"unavailable"`). Verified live in R2 client `organ_events.jsonl`: `r2_organ_on` `{'insufficient_corpus_relevance': 8}`, `r2_organ_sham` `{'insufficient_corpus_relevance': 10, 'model_unknown': 2, 'sham_control_no_update': 30}` (0 `null`s).
+   - **`specific_evidence` linkage (`830a765`, `fe89891`):** Passed `EvidenceView*` to both `try_capture` sites; added `lookup_for_act()`, `link_basis`, `specific_evidence_status`, and `summarize_specific_evidence_gaps()`. Across all 7 R1+R2 runs (`n=114`), `unavailable_at_capture: 114/114` (commitments resolve asynchronously after capture; zero fabricated links).
+   - **Clean unconfounded R2 organ 3-way (`80cf608`, NO law ramp, seed `73001`, 2m each):** `P2` flat across arms (`r2_on=0.2077`, `r2_sham=0.2018`, `r2_off=0.2023`; `P0=0.2038–0.2049`), while `g_internal_triggers = 8 / 9 / 0` and silence gate held (`0` external dispatches in `60..80s`). Wave 3B/3C confounds explicitly disclosed.
+   - **Concurrency & conditioning fixes caught during live R1:** `model_bank_mu_` + full `model_upload_q_` drain when `!inflight_.active` + `weights_all_finite_bounded()` (`3a4e1b0`), `sample_store_mu_` heap-UAF fix (`4006822`), `normalizer_std` floor `1e-5 → 1e-3` + `|w| <= 100.0f` (`5b7ac70`), atomic `last_learn_accepted_` (`2280162`), CUDA pinned slab-meta upload sync + P1 `block_all_finite_256` (`80cf608`). Note: one transient segfault occurred in `v4_suite cpu` on `02d9210` (10/10 subsequent repeats passed; `ulimit -c 0`); all 7 final `80cf608` R1+R2 runs completed `RC=0` with zero crashes.
+
+### Remaining Honest Empirical Uncertainties
+- Small residual `nonfinite_rejects` (`0.001%–0.009%` of items: `r1_parent=1, r1_a=1, r1_b=0, r1_c=0, r2_on=4, r2_sham=8, r2_off=1`) remained on CUDA inside `cuda_kernels.cuh:239` (`eval_p1_candidate_generic`) even after `block_all_finite_256` checks on both `block_gather_readonly` inputs; safely rejected with zero corruption (likely `block_decode_step` antipodal cancellation `||z + d|| < V4_NORM_EPS` or rare `eval_p1` lane arithmetic — follow-up diagnostic test recommended).
+- Phase 4a (`35m`) is a **bounded developmental result**, not a full 1–3h longitudinal qualification.
+- Phase timers (`host_prep_ms`, `publish_index_ms`, `learn_ms`, GPU timers) overlap across concurrent threads and must not be summed as exclusive wall-clock fractions.
+- Multi-track `P1` displacement amplification (`0.53–0.90`) remains an open follow-up candidate law.
+
+### Final Tested SHAs
+- `02d9210b88e1320f62acae8257e4529950976899` (CPU/Metal/Go/Python): `v4_suite --gate all` **29/29 × 5 = 145/145 PASS**, `v4_test_c01_pi_fixes` **4/4 PASS**, `v4_test_dev_world_c01` **18/18 PASS**, `v4_test_semantic_organ` **6/6 PASS**, `go test -race` **PASS**, `py_microscope` **9/9 OK**, `py_organ` **10/10 OK (1 skipped)**.
+- `80cf608` (CUDA-only follow-up touching only `backends/cuda_{kernels.cuh,backend.cu}`): `v4_suite --gate all` `cuda:1` **29/29**, `cuda:0` **29/29**, plus clean **R1 + R2** (all 7 runs `RC=0`, `leaked_rejected=0`, `silence_obs_ingested=0`).
+
+
+
+
+
+
+
+
+
 
 
 

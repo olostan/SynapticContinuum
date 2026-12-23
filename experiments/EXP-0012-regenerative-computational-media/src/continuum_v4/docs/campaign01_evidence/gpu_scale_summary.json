@@ -1,0 +1,175 @@
+{
+  "source_sha": "07efe85",
+  "metal_d2h_fix_sha": "d76e610",
+  "fixture": "v4_world_dev_c01_eg2.bin (n=384)",
+  "ab_compact_p1_t1": [
+    {
+      "target": "x299 cuda:0 (3080 Ti)",
+      "B": 128,
+      "h2d_ms_old": 0.19,
+      "h2d_ms_new": 0.039,
+      "total_ms_old": 0.284,
+      "total_ms_new": 0.127,
+      "speedup": 2.24,
+      "bytes_mb_old": 1.43,
+      "bytes_mb_new": 0.26
+    },
+    {
+      "target": "x299 cuda:0 (3080 Ti)",
+      "B": 512,
+      "h2d_ms_old": 0.742,
+      "h2d_ms_new": 0.136,
+      "total_ms_old": 0.98,
+      "total_ms_new": 0.373,
+      "speedup": 2.63,
+      "bytes_mb_old": 5.72,
+      "bytes_mb_new": 1.02
+    },
+    {
+      "target": "x299 cuda:0 (3080 Ti)",
+      "B": 4096,
+      "h2d_ms_old": 5.746,
+      "h2d_ms_new": 1.035,
+      "total_ms_old": 7.406,
+      "total_ms_new": 2.671,
+      "speedup": 2.77,
+      "items_per_sec_new": 1533508,
+      "bytes_mb_old": 45.78,
+      "bytes_mb_new": 8.19
+    },
+    {
+      "target": "x299 cuda:1 (3060)",
+      "B": 128,
+      "h2d_ms_old": 0.222,
+      "h2d_ms_new": 0.045,
+      "total_ms_old": 0.361,
+      "total_ms_new": 0.178,
+      "speedup": 2.03,
+      "bytes_mb_old": 1.43,
+      "bytes_mb_new": 0.26
+    },
+    {
+      "target": "x299 cuda:1 (3060)",
+      "B": 512,
+      "h2d_ms_old": 0.864,
+      "h2d_ms_new": 0.161,
+      "total_ms_old": 1.255,
+      "total_ms_new": 0.546,
+      "speedup": 2.3,
+      "bytes_mb_old": 5.72,
+      "bytes_mb_new": 1.02
+    },
+    {
+      "target": "x299 cuda:1 (3060)",
+      "B": 4096,
+      "h2d_ms_old": 6.856,
+      "h2d_ms_new": 1.238,
+      "total_ms_old": 9.726,
+      "total_ms_new": 4.079,
+      "speedup": 2.38,
+      "items_per_sec_new": 1004168,
+      "bytes_mb_old": 45.78,
+      "bytes_mb_new": 8.19
+    },
+    {
+      "target": "m5 metal (M5 Pro)",
+      "B": 128,
+      "h2d_ms_old": 0.026,
+      "h2d_ms_new": 0.008,
+      "total_ms_old": 0.191,
+      "total_ms_new": 0.195,
+      "speedup": 0.98,
+      "bytes_mb_old": 1.43,
+      "bytes_mb_new": 0.26
+    },
+    {
+      "target": "m5 metal (M5 Pro)",
+      "B": 512,
+      "h2d_ms_old": 0.177,
+      "h2d_ms_new": 0.074,
+      "total_ms_old": 0.504,
+      "total_ms_new": 0.396,
+      "speedup": 1.27,
+      "bytes_mb_old": 5.72,
+      "bytes_mb_new": 1.02
+    },
+    {
+      "target": "m5 metal (M5 Pro)",
+      "B": 4096,
+      "h2d_ms_old": 1.749,
+      "h2d_ms_new": 1.343,
+      "total_ms_old": 3.252,
+      "total_ms_new": 2.7,
+      "speedup": 1.2,
+      "items_per_sec_new": 1517037,
+      "bytes_mb_old": 45.78,
+      "bytes_mb_new": 8.19
+    },
+    {
+      "target": "x299 cpu",
+      "B": 4096,
+      "total_ms_new": 47.436,
+      "items_per_sec_new": 86348
+    },
+    {
+      "target": "lenobox cpu",
+      "B": 4096,
+      "total_ms_new": 37.357,
+      "items_per_sec_new": 109645
+    }
+  ],
+  "integrated_15s_cuda1_probes": [
+    {
+      "n_tracks": 64,
+      "bt": 64,
+      "mf": 128,
+      "submitted": 63808,
+      "bs_p50_p95_max": [
+        65,
+        65,
+        66
+      ],
+      "host_prep_ms": 9324.5,
+      "gpu_ms": 123.3,
+      "gpu_pct_wall": 0.8,
+      "learn_ms": 4028.4,
+      "lane_drops": 0,
+      "vram_mb": 45.8
+    },
+    {
+      "n_tracks": 256,
+      "bt": 256,
+      "mf": 512,
+      "submitted": 61603,
+      "bs_p50_p95_max": [
+        262,
+        263,
+        264
+      ],
+      "host_prep_ms": 9930.9,
+      "gpu_ms": 78.2,
+      "gpu_pct_wall": 0.5,
+      "learn_ms": 10554.4,
+      "lane_drops": 723,
+      "vram_mb": 105.3
+    },
+    {
+      "n_tracks": 1024,
+      "bt": 256,
+      "mf": 1024,
+      "submitted": 35286,
+      "bs_p50_p95_max": [
+        260,
+        264,
+        264
+      ],
+      "host_prep_ms": 2376.2,
+      "gpu_ms": 38.7,
+      "gpu_pct_wall": 0.26,
+      "learn_ms": 9103.4,
+      "lane_drops": 17466,
+      "vram_mb": 203.2
+    }
+  ],
+  "timer_overlap_note": "host_prep_ms, publish_index_ms, learn_ms, and GPU timers overlap across concurrent engine threads and must not be summed as exclusive wall-clock fractions."
+}
