@@ -20,6 +20,7 @@
 namespace v4 {
 
 struct EvidenceView;
+struct InterpretationView;
 
 // Backward-compatible legacy sample struct (still supported via emit_sample).
 struct MicroscopeSample {
@@ -86,15 +87,24 @@ struct MicroscopeAltCandidate {
 };
 
 struct MicroscopeEvidenceLink {
-    bool        has_exact           = false;
-    uint32_t    support_count       = 0;
-    uint32_t    contradiction_count = 0;
-    uint32_t    censored_count      = 0;
-    float       mean_cos_err        = 0.0f;
-    float       mean_uncertainty    = 0.0f;
+    bool        has_exact               = false;
+    uint32_t    support_count           = 0;
+    uint32_t    contradiction_count     = 0;
+    uint32_t    censored_count          = 0;
+    float       mean_cos_err            = 0.0f;
+    float       mean_uncertainty        = 0.0f;
     PredId      pred_id;
     ActId       matched_obs_act_id;
-    std::string link_basis = "none_at_capture";  // "exact_act_id" | "primary_parent_anchor" | "none_at_capture"
+    EvidId      evid_id;
+    RevId       latest_rev_id;
+    RelId       linked_rel_id;
+    float       support_mass            = 0.0f;
+    float       contradict_mass         = 0.0f;
+    float       ambiguity_mass          = 0.0f;
+    float       effective_applicability = 1.0f;
+    bool        has_revision_link       = false;
+    std::string link_basis    = "none_at_capture";  // "exact_act_id" | "primary_parent_anchor" | "revision_target" | "none_at_capture"
+    std::string status_reason = "pending_outcome";  // "matched_evid_id" | "revision_linked" | "pending_outcome" | "expired_unavailable"
 };
 
 struct MicroscopeCaptureV2 {
@@ -156,6 +166,15 @@ struct MicroscopeCaptureV2 {
     uint8_t     alt_count              = 0;
     MicroscopeAltCandidate alternatives[kMaxAlts];
 
+    // Gen-2 scope, multi-domain temporal ref, route hits, and origin
+    ScopeId     scope_id;
+    uint8_t     scope_kind             = 0;
+    TemporalRef rep_time;
+    uint8_t     relation_route_hits    = 0;
+    uint8_t     revision_route_hits    = 0;
+    RelId       linked_rel_id;
+    std::string origin_kind;  // "external_obs" | "endogenous_prop" | "recalled" | "organ_hint" | "imagined"
+
     // Exact per-occurrence evidence link (separate from global run metric!)
     MicroscopeEvidenceLink specific_evidence;
     bool        has_run_global_err     = false;
@@ -184,6 +203,8 @@ struct MicroscopeStats {
     uint64_t dropped_contended  = 0;
     uint64_t write_errors       = 0;
     uint64_t partial_records    = 0;
+    uint64_t evidence_updates_written = 0;
+    uint64_t pending_evidence_count   = 0;
     uint64_t bytes_total        = 0;
     bool     manifest_valid     = false;
     bool     anchors_loaded     = false;
@@ -194,6 +215,7 @@ struct MicroscopeStats {
 class SemanticMicroscope {
 public:
     static constexpr size_t   kQueueCap           = 32u;
+    static constexpr size_t   kPendingLinkCap     = 1024u;
     static constexpr size_t   kMaxRecordBytes     = 32u * 1024u;
     static constexpr size_t   kDefaultMaxTotalMB  = 32u;
     static constexpr size_t   kMaxRotatedFiles    = 8u;
@@ -233,8 +255,23 @@ public:
     // Producer-safe non-blocking capture: try-lock queue, drop on full/contended.
     // Returns true if enqueued; false if disabled, throttled, contended, or full.
     bool try_capture(const MicroscopeCaptureV2& capture);
-    // Optional EvidenceView overload that populates specific_evidence only when a real link exists.
+    // Optional EvidenceView / InterpretationView overloads that populate specific_evidence only when a real link exists.
     bool try_capture(const MicroscopeCaptureV2& capture, const EvidenceView* ev_view);
+    bool try_capture(const MicroscopeCaptureV2& capture,
+                     const EvidenceView* ev_view,
+                     const InterpretationView* interp_view);
+
+    // Deferred evidence-linkage resolution for commitments that settle AFTER initial capture.
+    // Enqueues compact JSONL v3 evidence_update records to evidence_updates.jsonl (non-blocking).
+    size_t try_resolve_pending_evidence(const EvidenceView* ev_view,
+                                        const InterpretationView* interp_view = nullptr,
+                                        uint64_t now_lifetime_ms = 0,
+                                        uint64_t max_age_ms = 0);
+
+    void set_evidence_updates_path(const std::string& path) { evidence_updates_path_ = path; }
+    const std::string& evidence_updates_path() const { return evidence_updates_path_; }
+    size_t pending_evidence_count() const;
+    uint64_t evidence_updates_written() const { return evidence_updates_written_.load(std::memory_order_relaxed); }
 
     // Legacy synchronous wrapper forwarding into try_capture().
     void emit_sample(const MicroscopeSample& sample);
@@ -262,8 +299,19 @@ public:
 
 private:
     struct QueuedRecord {
-        uint64_t            sample_seq = 0;
+        bool                is_evidence_update = false;
+        uint64_t            sample_seq         = 0;
         MicroscopeCaptureV2 cap;
+        std::string         preformatted_line;
+    };
+
+    struct PendingEvidenceEntry {
+        uint64_t sample_seq                  = 0;
+        ActId    act_id;
+        ActId    primary_parent;
+        RelId    linked_rel_id;
+        uint64_t captured_lifetime_ms        = 0;
+        uint64_t evidence_evicted_at_capture = 0;
     };
 
     bool load_and_validate_manifest(const std::string& manifest_path,
@@ -283,10 +331,16 @@ private:
                                    uint64_t sample_seq,
                                    bool* out_partial) const;
     void write_line_with_rotation(const std::string& line);
+    void write_evidence_update_line(const std::string& line);
+    std::string format_evidence_update_json(uint64_t sample_seq,
+                                            const ActId& act_id,
+                                            const MicroscopeEvidenceLink& ev,
+                                            uint64_t resolved_lifetime_ms) const;
     void rotate_files_locked();
     void refresh_total_bytes_locked();
 
     std::string              output_path_;
+    std::string              evidence_updates_path_;
     uint64_t                 interval_ms_     = 0;
     uint64_t                 max_total_bytes_ = kDefaultMaxTotalMB * 1024ULL * 1024ULL;
     uint64_t                 max_file_bytes_  = 8ULL * 1024ULL * 1024ULL;
@@ -309,6 +363,7 @@ private:
     std::atomic<uint64_t>    dropped_contended_{0};
     std::atomic<uint64_t>    write_errors_{0};
     std::atomic<uint64_t>    partial_records_{0};
+    std::atomic<uint64_t>    evidence_updates_written_{0};
     std::atomic<uint64_t>    bytes_total_{0};
 
     uint64_t                 active_file_bytes_ = 0;
@@ -328,9 +383,10 @@ private:
 
     mutable std::mutex       queue_mu_;
     std::condition_variable  queue_cv_;
-    std::deque<QueuedRecord> queue_;
-    std::atomic<bool>        writer_stop_{false};
-    std::thread              writer_thread_;
+    std::deque<QueuedRecord>         queue_;
+    std::deque<PendingEvidenceEntry> pending_links_;
+    std::atomic<bool>                writer_stop_{false};
+    std::thread                      writer_thread_;
 };
 
 }  // namespace v4
