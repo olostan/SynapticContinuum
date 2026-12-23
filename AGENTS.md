@@ -8,6 +8,10 @@ Read [RESEARCH_METHOD.md](RESEARCH_METHOD.md) and [VIVARIUM.md](VIVARIUM.md) alo
 
 ---
 
+## Current developmental preference (2026-12-22)
+
+For future charters, prioritize independently unfolding experiences (e.g. a continuous story, real observations, independent causal worlds) rather than bulk LLM knowledge import. Native Continuum generates predictions; actual outcomes supply prospective evidence; optional pretrained models appraise already committed native predictions as fallible, separately attributed, asynchronous feedback. A plausible alternative need not match the actual continuation. A judge must not author native forecasts, invent ground truth, become a hidden scheduler or force conventional thought. Keep sensory model priors and explicitly solicited organ hypotheses distinct from native predictions; compare evaluator-free and sham/outcome-only conditions and guard against memorized story suffixes. Read [I50](ideas/experience-first-predictive-validation.md). Preserve accepted charters and frozen evidence; no new execution or retasking implied.
+
 ## Earlier material — retain scoped evidence and compatible principles
 
 **Revision 2026-10-30.** This is an open scientific exploration, not a roadmap to implement a settled architecture. The **first required read** is [VISION.md](VISION.md), then [THEORY.md](THEORY.md), [FOUNDATIONS.md](FOUNDATIONS.md), [ATLAS.md](ATLAS.md), this guide, [SOURCES.md](SOURCES.md), [research prior art](research/findings/) and the relevant existing [reports](experiments/). The [2026-10-30 dialogue synthesis](notes/2026-10-30-predictive-dynamics-synthesis.md) preserves provenance and unresolved objections. Older [atlas](archive/ATLAS-2026-10-22.md) and [idea papers](ideas/) preserve historical alternatives.
