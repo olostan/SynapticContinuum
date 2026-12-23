@@ -101,6 +101,7 @@ bool SampleStore::add_sample(const StoredSample& sample) {
     descriptor_bytes_ += sizeof(StoredSample);
     dep_bytes_        += copy.dep_bytes;
     total_bytes_      += copy.entry_bytes;
+    ++accepted_count_;
 
     evict_until_within_budget();
     return true;
@@ -197,6 +198,7 @@ bool SampleStore::rematerialize_as_of(size_t sample_idx,
 SampleStoreStats SampleStore::stats() const {
     SampleStoreStats st;
     st.count            = samples_.size();
+    st.accepted_count   = accepted_count_;
     st.total_bytes      = total_bytes_;
     st.descriptor_bytes = descriptor_bytes_;
     st.dependency_bytes = dep_bytes_;
@@ -243,6 +245,12 @@ void SampleStore::serialize_state(std::vector<uint8_t>& out) const {
     const uint32_t n = static_cast<uint32_t>(samples_.size());
     ser(n);
     for (const auto& s : samples_) ser(s);
+    // Backward-compatible versioned tail carrying monotonic accepted_count_.
+    const uint32_t tail_magic = 0x41433456u;  // "V4AC"
+    const uint32_t tail_ver   = 1u;
+    ser(tail_magic);
+    ser(tail_ver);
+    ser(accepted_count_);
 }
 
 bool SampleStore::deserialize_state(const uint8_t* data, size_t len) {
@@ -267,6 +275,20 @@ bool SampleStore::deserialize_state(const uint8_t* data, size_t len) {
         seen_hashes_.insert(samples_[i].recipe_hash);
         group_credit_[samples_[i].recipe.independent_group_key] +=
             samples_[i].recipe.effective_credit;
+    }
+    accepted_count_ = static_cast<uint64_t>(samples_.size());
+    if (off + sizeof(uint32_t) * 2u + sizeof(uint64_t) <= len) {
+        uint32_t tail_magic = 0, tail_ver = 0;
+        std::memcpy(&tail_magic, data + off, sizeof(uint32_t));
+        if (tail_magic == 0x41433456u) {
+            off += sizeof(uint32_t);
+            std::memcpy(&tail_ver, data + off, sizeof(uint32_t));
+            off += sizeof(uint32_t);
+            if (tail_ver == 1u) {
+                uint64_t ac = 0;
+                if (des(ac)) accepted_count_ = ac;
+            }
+        }
     }
     return true;
 }

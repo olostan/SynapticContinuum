@@ -52,6 +52,95 @@ const char* rep_name(HBasisMode h) {
     return "H0";
 }
 
+WorldSplit parse_world_split_str(const std::string& s) {
+    if (s == "train_dev")       return WorldSplit::TRAIN_DEV;
+    if (s == "holdout_episode") return WorldSplit::HOLDOUT_EPISODE;
+    if (s == "holdout_combo")   return WorldSplit::HOLDOUT_COMBO;
+    if (s == "holdout_regime")  return WorldSplit::HOLDOUT_REGIME;
+    if (s == "holdout_xling")   return WorldSplit::HOLDOUT_XLING;
+    return WorldSplit::ALL;
+}
+
+template <typename W = DevWorld>
+const char* world_split_to_cstr(WorldSplit s) {
+    if constexpr (requires { W::split_name(s); }) {
+        return W::split_name(s);
+    } else {
+        switch (s) {
+            case WorldSplit::TRAIN_DEV:       return "train_dev";
+            case WorldSplit::HOLDOUT_EPISODE: return "holdout_episode";
+            case WorldSplit::HOLDOUT_COMBO:   return "holdout_combo";
+            case WorldSplit::HOLDOUT_REGIME:  return "holdout_regime";
+            case WorldSplit::HOLDOUT_XLING:   return "holdout_xling";
+            case WorldSplit::ALL:
+            default:                          return "all";
+        }
+    }
+}
+
+template <typename W>
+WorldSplit world_effective_split_of(const W& w) {
+    if constexpr (requires { w.effective_split(); }) {
+        return w.effective_split();
+    } else {
+        return w.split();
+    }
+}
+
+template <typename W>
+uint32_t world_effective_tracks_of(const W& w) {
+    if constexpr (requires { w.effective_num_tracks(); }) {
+        return w.effective_num_tracks();
+    } else {
+        return w.track_count();
+    }
+}
+
+struct CompatTransitionOutcome {
+    WorldSplit prev_split = WorldSplit::ALL;
+    WorldSplit effective_split = WorldSplit::ALL;
+    uint32_t   prev_tracks = 1u;
+    uint32_t   effective_tracks = 1u;
+    uint32_t   drained_pending_packets = 0u;
+    uint32_t   drained_pending_actions = 0u;
+    uint64_t   release_watermark = 0ULL;
+    bool       applied = false;
+};
+
+template <typename W>
+CompatTransitionOutcome apply_world_transition_compat(W& w,
+                                                      WorldSplit target_split,
+                                                      uint32_t target_tracks,
+                                                      bool diverse_regimes) {
+    CompatTransitionOutcome out{};
+    if constexpr (requires { w.apply_prospective_transition(target_split, target_tracks, diverse_regimes); }) {
+        auto tr = w.apply_prospective_transition(target_split, target_tracks, diverse_regimes);
+        out.prev_split = tr.prev_split;
+        out.effective_split = tr.effective_split;
+        out.prev_tracks = tr.prev_tracks;
+        out.effective_tracks = tr.effective_tracks;
+        out.drained_pending_packets = tr.drained_pending_packets;
+        out.drained_pending_actions = tr.drained_pending_actions;
+        out.release_watermark = tr.release_watermark;
+        out.applied = tr.applied;
+    } else {
+        out.prev_split = w.split();
+        out.prev_tracks = w.track_count();
+        w.set_split(target_split);
+        if (target_tracks > 1u) {
+            TrackConfig tc{};
+            tc.num_tracks = target_tracks;
+            tc.diverse_regimes = diverse_regimes;
+            w.configure_multi_track(tc);
+        }
+        out.effective_split = w.split();
+        out.effective_tracks = w.track_count();
+        out.release_watermark = w.current_public_release_seq();
+        out.applied = true;
+    }
+    return out;
+}
+
 std::string build_profile_str(const EngineConfig& cfg) {
     std::string s = std::string(pred_name(cfg.pred_law)) + "_" + sel_name(cfg.sel_law) + "_" +
                     ctx_name(cfg.context_law) + "_" + (cfg.enable_a3 ? "A3" : (cfg.enable_a1 ? "A1" : "A0")) +
@@ -196,7 +285,9 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
 
     law_reg_ = std::make_unique<LawRegistry>();
     register_default_laws();
-    sample_store_ = std::make_unique<SampleStore>();
+    SampleStoreConfig sscfg;
+    sscfg.max_samples = std::max<size_t>(16u, cfg_.sample_store_max_samples);
+    sample_store_ = std::make_unique<SampleStore>(sscfg);
     model_bank_ = std::make_unique<ModelBank>(cfg_.max_model_slots);
     learner_ = std::make_unique<LearnerRidge>();
     rep_h1_ = std::make_unique<RepH1>();
@@ -217,12 +308,8 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         if (!loaded) { if (err) *err = "continuum_engine: no fixture found (pass --fixture)"; return false; }
     }
     world_->reset(cfg_.seed, 1ULL, cfg_.silence_start_ms, cfg_.silence_end_ms);
-    if (cfg_.world_split == "train_dev") world_->set_split(WorldSplit::TRAIN_DEV);
-    else if (cfg_.world_split == "holdout_episode") world_->set_split(WorldSplit::HOLDOUT_EPISODE);
-    else if (cfg_.world_split == "holdout_combo") world_->set_split(WorldSplit::HOLDOUT_COMBO);
-    else if (cfg_.world_split == "holdout_regime") world_->set_split(WorldSplit::HOLDOUT_REGIME);
-    else if (cfg_.world_split == "holdout_xling") world_->set_split(WorldSplit::HOLDOUT_XLING);
-    else world_->set_split(WorldSplit::ALL);
+    const WorldSplit requested_split = parse_world_split_str(cfg_.world_split);
+    world_->set_split(requested_split);
     if (cfg_.n_tracks > 1u) {
         TrackConfig tc{};
         tc.num_tracks = cfg_.n_tracks;
@@ -274,6 +361,28 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     last_step_elapsed_ms_ = 0ULL;
 
     if (restored) {
+        // Finding #3: Prospective transition ONLY when --world-split or --n-tracks was explicitly given.
+        if (cfg_.world_split_explicit || cfg_.n_tracks_explicit) {
+            const WorldSplit prev_split = world_effective_split_of(*world_);
+            const uint32_t prev_tracks = world_effective_tracks_of(*world_);
+            const WorldSplit target_split = cfg_.world_split_explicit ? requested_split : prev_split;
+            const uint32_t target_tracks = cfg_.n_tracks_explicit ? cfg_.n_tracks : prev_tracks;
+            auto tr = apply_world_transition_compat(*world_, target_split, target_tracks, world_->is_c01_384());
+            if (tr.effective_split != tr.prev_split) {
+                if (matcher_) {
+                    matcher_->expire_open_before(UINT64_MAX, TimeDomain::SIM_MS, 0ULL);
+                    matcher_->expire_open_before(UINT64_MAX, TimeDomain::LIFETIME_MS, 0ULL);
+                }
+            }
+            last_rel_seq_ = std::max(last_rel_seq_, tr.release_watermark);
+            metrics_.restore_transition_applied = tr.applied;
+            metrics_.restore_prev_world_split = world_split_to_cstr(tr.prev_split);
+            metrics_.restore_drained_pending_packets = tr.drained_pending_packets;
+            metrics_.restore_transition_release_seq = tr.release_watermark;
+        }
+        metrics_.effective_world_split = world_split_to_cstr(world_effective_split_of(*world_));
+        metrics_.effective_n_tracks = world_effective_tracks_of(*world_);
+
         // AUD-V4-019: Re-upload ALL non-empty restored PUBLISHED/WRITING slabs to backend
         active_write_slab_ = V4_NO_SLOT;
         output_slab_id_ = V4_NO_SLOT;
@@ -336,6 +445,10 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
             return false;
         }
     }
+
+    // Always report effective world split / track count from DevWorld (never raw CLI flag).
+    metrics_.effective_world_split = world_split_to_cstr(world_effective_split_of(*world_));
+    metrics_.effective_n_tracks = world_effective_tracks_of(*world_);
 
     // Genuine zero developed state on fresh init: 0 occurrences, 0 frontiers, 0 RDV centers!
     // Only real sensory releases from DevWorld create initial trajectories.
@@ -692,9 +805,25 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
         std::memcpy(gm.z_256, p.z_256, sizeof(gm.z_256));
         grp_hist_->add_member(p.group_id, gm);
 
-        // AUD-V4-028: Track native contextual regime hash from observed CONTEXT packets (no oracle peek!)
+        // Finding #2: Per-track contextual specialist identity strictly from public CONTEXT packets.
         if (p.member_role == static_cast<uint8_t>(MemberRole::CONTEXT)) {
-            native_regime_key_ = coarse_context_regime_hash(p.z_256);
+            const uint64_t rk = coarse_context_regime_hash(p.z_256);
+            bind_regime_key(p.track_hint, TrajId::zero(), rk);
+            if (p.track_hint != 0ULL) {
+                auto it_obs = last_track_obs_.find(p.track_hint);
+                if (it_obs != last_track_obs_.end() && it_obs->second.group_id == p.group_id) {
+                    it_obs->second.regime_key = rk;
+                }
+                std::lock_guard<std::mutex> flk(frontiers_mu_);
+                for (const auto& fd : frontiers_) {
+                    if (fd.status != FrontierStatus::PARKED &&
+                        fd.last_role == OccRole::OBSERVED_REPORT &&
+                        fd.track_hint == p.track_hint &&
+                        fd.traj_id.valid()) {
+                        bind_regime_key(p.track_hint, fd.traj_id, rk);
+                    }
+                }
+            }
         }
 
         // AUD-V4-023R: Continuous sensory assimilation (advance matching OBSERVED_REPORT tracker,
@@ -881,7 +1010,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             ss.recipe.anchor_act_id = prev_snap.act_id;
             ss.recipe.group_id = prev_snap.group_id;
             ss.recipe.geom_key = p.geom_key;
-            ss.recipe.regime_key = native_regime_key_;
+            ss.recipe.regime_key = prev_snap.regime_key;
             ss.recipe.lifetime_ms = prev_snap.source_time_ms;
             ss.recipe.max_public_release_seq = std::max(ss.recipe.max_public_release_seq, prev_snap.release_seq);
             ss.recipe.effective_credit = 0.5f;  // AUD-V4-033b: allows both t0->t1 and t1->t2 while keeping sum <= 1.0
@@ -930,6 +1059,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             cur.group_id = p.group_id;
             cur.source_time_ms = p.source_time_ms;
             cur.release_seq = p.public_release_seq;
+            cur.regime_key = lookup_regime_key(p.track_hint, obs_traj);
             std::memcpy(cur.z_256, p.z_256, sizeof(cur.z_256));
             ContextSlotRef slots[V4_F1_SLOTS]{};
             float svecs[V4_F1_SLOTS][V4_DIM]{};
@@ -1211,7 +1341,7 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     seal_prospective_commitment(fb.recipes[bi], fb.wms[bi], fb.desc.pred_law,
                                                 bo.primary_z_fp32, bo.mode_dispersion, fb.ctx_sigs[bi],
                                                 fd.track_hint, sim_clock_ms_, lifetime_ms);
-                } else if (auto mp = model_bank_->route_for_regime(native_regime_key_)) {
+                } else if (auto mp = model_bank_->route_for_regime(fb.recipes[bi].regime_key)) {
                     ContextSlotRef eff_slots[V4_F1_SLOTS];
                     float slot_vecs[V4_F1_SLOTS][V4_DIM]{};
                     for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
@@ -1696,8 +1826,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 cbc.ablate_history = cfg_.ablate_history;
                 ctx_builder_->set_config(cbc);
             }
-            auto model_pkg = model_bank_->route_for_regime(native_regime_key_);
-            if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) && !model_pkg) {
+            auto base_pkg_check = model_bank_->base_package();
+            if ((batch_pred == PredLaw::P2A || batch_pred == PredLaw::P2B) && !base_pkg_check) {
                 batch_pred = PredLaw::P1;
             }
             auto rdv_snap = rdv_index_->snapshot();
@@ -1734,11 +1864,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
 
             MultiRouteInput mri{};
             mri.now_ms = lifetime_ms;
-            mri.regime_key = native_regime_key_;
             mri.summary_staging_slot = (staging_slab != V4_NO_SLOT) ? staging_slot : V4_NO_SLOT;
             mri.mod = mod;
             mri.geom_ptr = &geom_;
-            mri.model_pkg = model_pkg;
             mri.rdv_snap = rdv_snap;
             mri.evid_view = evid_view;
             mri.pre_published_a1 = assoc_store_->config().enable_a1 ? &batch_a1_primed : nullptr;
@@ -1751,7 +1879,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             for (size_t bi = 0; bi < due_idx.size(); ++bi) {
                 FrontierDesc fd;
                 { std::lock_guard<std::mutex> flk(frontiers_mu_); fd = frontiers_[due_idx[bi]]; }
+                const uint64_t item_rk = lookup_regime_key(fd.track_hint, fd.traj_id);
+                auto item_model_pkg = model_bank_->route_for_regime(item_rk);
                 mri.frontier = fd;
+                mri.regime_key = item_rk;
+                mri.model_pkg = item_model_pkg;
                 mri.head_time_ms = fd.head_source_time_ms;
                 mri.head_release_seq = fd.head_release_seq;
                 if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, mri.z_head) != ResolveStatus::EXACT) {
@@ -1765,6 +1897,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 inflight_.items[bi] = cbo.item;
                 inflight_.wms[bi] = cbo.watermarks;
                 inflight_.recipes[bi] = cbo.recipe;
+                inflight_.recipes[bi].regime_key = item_rk;
                 inflight_.ctx_sigs[bi] = mri.ctx_sig_hash;
                 if (fd.last_role == OccRole::OBSERVED_REPORT && fd.track_hint != 0ULL && cbo.has_f1_base) {
                     auto it_tr = last_track_obs_.find(fd.track_hint);

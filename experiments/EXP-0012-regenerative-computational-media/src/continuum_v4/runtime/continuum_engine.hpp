@@ -90,7 +90,11 @@ struct EngineConfig {
     bool            ablate_context      = false;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
+    bool            n_tracks_explicit   = false;
     std::string     world_split         = "all";  // all|train_dev|holdout_episode|holdout_combo|holdout_regime|holdout_xling
+    bool            world_split_explicit = false;
+    size_t          sample_store_max_samples = 8192u;
+    bool            freeze_learning     = false;
 
     uint32_t        n_slabs             = 16u;
     uint32_t        rows_per_slab       = 4096u;
@@ -172,7 +176,19 @@ struct EngineMetrics {
     uint32_t p2_model_version         = 0;
     uint32_t h1_dim                   = 0;
     uint64_t learner_fits             = 0;
+    uint64_t learner_fits_accepted    = 0;
+    uint64_t learner_fits_rejected    = 0;
+    uint64_t sample_store_count       = 0;
+    uint64_t sample_store_accepted_count = 0;
+    uint64_t sample_store_evictions   = 0;
+    bool     learning_frozen          = false;
     uint32_t active_regime_models     = 0;
+    std::string effective_world_split = "all";
+    uint32_t effective_n_tracks       = 1u;
+    bool     restore_transition_applied = false;
+    std::string restore_prev_world_split;
+    uint32_t restore_drained_pending_packets = 0;
+    uint64_t restore_transition_release_seq = 0;
     uint64_t a3_bridges               = 0;
     uint64_t d1_entries               = 0;
     uint64_t ckpt_count               = 0;
@@ -239,6 +255,8 @@ struct EngineMetrics {
     uint32_t batch_size_p50           = 0;
     uint32_t batch_size_p95           = 0;
     uint32_t batch_size_max           = 0;
+    uint32_t batch_size_whole_run_max = 0;
+    uint32_t rolling_window_batches   = 1024u;
     uint64_t batch_size_hist[12]{};
     uint64_t submitted_items             = 0;
     uint64_t evaluated_candidates        = 0;
@@ -420,6 +438,8 @@ private:
     void serialize_frontiers(std::vector<uint8_t>& out) const;
     bool deserialize_frontiers(const uint8_t* data, size_t len);
     void apply_restored_payload(const RestoreResult& rr);
+    uint64_t lookup_regime_key(uint64_t track_hint, TrajId traj_id) const;
+    void bind_regime_key(uint64_t track_hint, TrajId traj_id, uint64_t rk);
 
     void init_s4();
     void step_s4_organs_and_initiative(uint64_t lifetime_ms,
@@ -503,6 +523,11 @@ private:
     ProfileId                      prof_c0_, prof_c1_, prof_c2_;
     ProfileId                      prof_t0_, prof_t1_, prof_cad0_;
     uint64_t                       native_regime_key_   = 0;
+    static constexpr size_t        kMaxRegimeBindings   = 4096u;
+    mutable std::mutex             regime_mu_;
+    std::unordered_map<uint64_t, uint64_t> track_regime_key_;
+    std::unordered_map<uint64_t, uint64_t> traj_regime_key_;
+    size_t                         regime_fit_cursor_   = 0;
     float                          disp_ema_            = 0.0f;
     float                          recall_hit_ema_      = 0.0f;
     float                          inquiry_rate_ema_    = 0.0f;
@@ -521,7 +546,7 @@ private:
     uint64_t                       last_world_sim_ms_   = 0;
     uint64_t                       last_rel_seq_        = 0;
     uint64_t                       last_ckpt_ms_        = 0;
-    uint64_t                       last_learn_count_    = 0;
+    uint64_t                       last_learn_accepted_ = 0;
     uint64_t                       lifetime_offset_ms_  = 0;
     size_t                         sched_cursor_        = 0;
     uint64_t                       last_s4_ms_          = 0;
@@ -600,6 +625,7 @@ private:
         GroupId       group_id;
         uint64_t      source_time_ms = 0;
         uint64_t      release_seq    = 0;
+        uint64_t      regime_key     = 0;
         float         z_256[V4_DIM]{};
         float         base_f1[V4_F1_BASE_DIM]{};
         ContextRecipe recipe{};

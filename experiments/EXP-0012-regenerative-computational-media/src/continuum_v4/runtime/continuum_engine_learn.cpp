@@ -63,12 +63,47 @@ void compute_quantiles_u32(const uint32_t* ring, size_t n,
 
 }  // namespace
 
+template <typename W = DevWorld>
+static const char* world_split_name_compat(WorldSplit s) {
+    if constexpr (requires { W::split_name(s); }) {
+        return W::split_name(s);
+    } else {
+        switch (s) {
+            case WorldSplit::TRAIN_DEV:       return "train_dev";
+            case WorldSplit::HOLDOUT_EPISODE: return "holdout_episode";
+            case WorldSplit::HOLDOUT_COMBO:   return "holdout_combo";
+            case WorldSplit::HOLDOUT_REGIME:  return "holdout_regime";
+            case WorldSplit::HOLDOUT_XLING:   return "holdout_xling";
+            case WorldSplit::ALL:
+            default:                          return "all";
+        }
+    }
+}
+
+template <typename W>
+static WorldSplit world_effective_split_compat(const W& w) {
+    if constexpr (requires { w.effective_split(); }) {
+        return w.effective_split();
+    } else {
+        return w.split();
+    }
+}
+
+template <typename W>
+static uint32_t world_effective_tracks_compat(const W& w) {
+    if constexpr (requires { w.effective_num_tracks(); }) {
+        return w.effective_num_tracks();
+    } else {
+        return w.track_count();
+    }
+}
+
 void ContinuumEngine::record_batch_size_sample(uint32_t bsz) {
     metrics_.batch_size_hist[batch_hist_bucket(bsz)] += 1ULL;
     batch_size_ring_[batch_size_ring_pos_] = bsz;
     batch_size_ring_pos_ = (batch_size_ring_pos_ + 1u) % kHistRingCap;
     if (batch_size_ring_n_ < kHistRingCap) ++batch_size_ring_n_;
-    if (bsz > metrics_.batch_size_max) metrics_.batch_size_max = bsz;
+    if (bsz > metrics_.batch_size_whole_run_max) metrics_.batch_size_whole_run_max = bsz;
 }
 
 void ContinuumEngine::record_ready_queue_sample(uint32_t qd) {
@@ -83,11 +118,46 @@ void ContinuumEngine::update_quantile_metrics_locked() {
     compute_quantiles_u32(batch_size_ring_, batch_size_ring_n_, p50, p95, mx);
     metrics_.batch_size_p50 = p50;
     metrics_.batch_size_p95 = p95;
-    if (mx > metrics_.batch_size_max) metrics_.batch_size_max = mx;
+    metrics_.batch_size_max = mx;  // strictly rolling 1024-batch window max
+    metrics_.rolling_window_batches = static_cast<uint32_t>(kHistRingCap);
     compute_quantiles_u32(ready_q_ring_, ready_q_ring_n_, p50, p95, mx);
     metrics_.ready_queue_depth_p50 = p50;
     metrics_.ready_queue_depth_p95 = p95;
     if (mx > metrics_.ready_queue_depth_max) metrics_.ready_queue_depth_max = mx;
+}
+
+uint64_t ContinuumEngine::lookup_regime_key(uint64_t track_hint, TrajId traj_id) const {
+    std::lock_guard<std::mutex> lk(regime_mu_);
+    if (track_hint != 0ULL) {
+        auto it = track_regime_key_.find(track_hint);
+        return (it != track_regime_key_.end()) ? it->second : 0ULL;
+    }
+    if (traj_id.valid()) {
+        auto it = traj_regime_key_.find(hash_logical_id(traj_id.id));
+        if (it != traj_regime_key_.end()) return it->second;
+    }
+    return native_regime_key_;
+}
+
+void ContinuumEngine::bind_regime_key(uint64_t track_hint, TrajId traj_id, uint64_t rk) {
+    std::lock_guard<std::mutex> lk(regime_mu_);
+    if (track_hint != 0ULL) {
+        if (track_regime_key_.size() >= kMaxRegimeBindings &&
+            track_regime_key_.find(track_hint) == track_regime_key_.end()) {
+            track_regime_key_.erase(track_regime_key_.begin());
+        }
+        track_regime_key_[track_hint] = rk;
+    } else {
+        native_regime_key_ = rk;
+    }
+    if (traj_id.valid()) {
+        const uint64_t tk = hash_logical_id(traj_id.id);
+        if (traj_regime_key_.size() >= kMaxRegimeBindings &&
+            traj_regime_key_.find(tk) == traj_regime_key_.end()) {
+            traj_regime_key_.erase(traj_regime_key_.begin());
+        }
+        traj_regime_key_[tk] = rk;
+    }
 }
 
 uint64_t ContinuumEngine::compute_ctx_sig(const float z[V4_DIM],
@@ -222,17 +292,24 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
 }
 
 void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
-    const size_t n = sample_store_->size();
-    const size_t delta = (cfg_.n_tracks > 1u)
-        ? std::max<size_t>(8u, std::min<size_t>(128u, last_learn_count_ / 4u))
+    if (cfg_.freeze_learning) {
+        return;
+    }
+    const uint64_t accepted = sample_store_->accepted_count();
+    const uint64_t n = static_cast<uint64_t>(sample_store_->size());
+    const uint64_t delta = (cfg_.n_tracks > 1u)
+        ? std::clamp<uint64_t>(n / 4u, 8u, 128u)
         : 8u;
-    const size_t need = (last_learn_count_ == 0) ? static_cast<size_t>(cfg_.learn_interval_samples)
-                                                 : (last_learn_count_ + delta);
-    if (n < need) {
+    const uint64_t need = (last_learn_accepted_ == 0ULL && !model_bank_->base_package())
+                              ? static_cast<uint64_t>(cfg_.learn_interval_samples)
+                              : (last_learn_accepted_ + delta);
+    const bool force_initial_base = (n >= static_cast<uint64_t>(cfg_.learn_interval_samples) &&
+                                     !model_bank_->base_package());
+    if (accepted < need && !force_initial_base) {
         return;
     }
     const auto t_lrn0 = std::chrono::steady_clock::now();
-    last_learn_count_ = n;
+    last_learn_accepted_ = accepted;
 
     const std::vector<StoredSample> all_samples = sample_store_->samples();
     auto fit_one = [&](const std::vector<StoredSample>& fit_samples_in, uint64_t regime_key) {
@@ -336,7 +413,11 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
             metrics_.learner_fits += 1ULL;
             metrics_.law_shadow_evals += 1ULL;
         }
-        if (fm.n_train == 0) return;
+        if (fm.n_train == 0) {
+            std::lock_guard<std::mutex> lk(stats_mu_);
+            metrics_.learner_fits_rejected += 1ULL;
+            return;
+        }
         pkg->model_version = pkg->weights.version;
         pkg->h_basis = cand_h;
         pkg->h_version = cand_h.version();
@@ -355,35 +436,52 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
                                   ? (fm.accepted && fm.val_cos_err <= fm.p0_val_cos_err * 1.15f)
                                   : (fm.accepted && fm.val_cos_err <= incumbent->val_cos_err &&
                                      fm.val_cos_err <= fm.p0_val_cos_err * 1.15f);
-        if (improved) {
+        if (improved && model_bank_->install_package(pkg)) {
             if (regime_key == 0) *rep_h1_ = cand_h;
-            if (model_bank_->install_package(pkg)) {
-                // AUD-V4-028: Upload the installed package with its assigned device_slot!
-                auto installed = model_bank_->route_for_regime(regime_key);
-                if (!installed) installed = pkg;
-                std::lock_guard<std::mutex> ulk(model_upload_mu_);
-                model_upload_q_.push_back(installed);
-                std::lock_guard<std::mutex> slk(stats_mu_);
-                metrics_.p2_model_version = installed->model_version;
-                metrics_.h1_dim = installed->h_dim;
-                metrics_.active_regime_models = static_cast<uint32_t>(model_bank_->count());
-            }
+            // AUD-V4-028: Upload the installed package with its assigned device_slot!
+            auto installed = model_bank_->route_for_regime(regime_key);
+            if (!installed) installed = pkg;
+            std::lock_guard<std::mutex> ulk(model_upload_mu_);
+            model_upload_q_.push_back(installed);
+            std::lock_guard<std::mutex> slk(stats_mu_);
+            metrics_.learner_fits_accepted += 1ULL;
+            metrics_.p2_model_version = installed->model_version;
+            metrics_.h1_dim = installed->h_dim;
+            metrics_.active_regime_models = static_cast<uint32_t>(model_bank_->count());
+        } else {
+            std::lock_guard<std::mutex> slk(stats_mu_);
+            metrics_.learner_fits_rejected += 1ULL;
         }
     };
 
     // Always keep base model (regime_key = 0) up to date
     fit_one(all_samples, 0ULL);
 
-    // Fit specialist when native contextual regime has >= 16 samples
-    const uint64_t cur_reg = native_regime_key_;
-    if (cur_reg != 0ULL) {
-        std::vector<StoredSample> reg_samples;
-        for (const auto& s : all_samples) {
-            if (s.recipe.regime_key == cur_reg) reg_samples.push_back(s);
+    // Fit specialists across distinct non-zero regime_keys present in all_samples (>= 12 samples),
+    // bounded round-robin up to (max_model_slots - 1) active regimes per fit cycle.
+    std::unordered_map<uint64_t, std::vector<StoredSample>> by_regime;
+    for (const auto& s : all_samples) {
+        if (s.recipe.regime_key != 0ULL) {
+            by_regime[s.recipe.regime_key].push_back(s);
         }
-        if (reg_samples.size() >= 16u) {
-            fit_one(reg_samples, cur_reg);
+    }
+    std::vector<uint64_t> eligible_regimes;
+    eligible_regimes.reserve(by_regime.size());
+    for (const auto& kv : by_regime) {
+        if (kv.second.size() >= 12u) {
+            eligible_regimes.push_back(kv.first);
         }
+    }
+    std::sort(eligible_regimes.begin(), eligible_regimes.end());
+    if (!eligible_regimes.empty()) {
+        const size_t max_specialists = (cfg_.max_model_slots > 1u) ? (cfg_.max_model_slots - 1u) : 1u;
+        const size_t n_fit = std::min(eligible_regimes.size(), max_specialists);
+        const size_t start = regime_fit_cursor_ % eligible_regimes.size();
+        for (size_t i = 0; i < n_fit; ++i) {
+            const uint64_t rk = eligible_regimes[(start + i) % eligible_regimes.size()];
+            fit_one(by_regime[rk], rk);
+        }
+        regime_fit_cursor_ = (start + n_fit) % eligible_regimes.size();
     }
     const double lrn_dt = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - t_lrn0).count();
@@ -403,12 +501,30 @@ void ContinuumEngine::enqueue_checkpoint_async(uint64_t now_wall_ms, bool force)
 }
 
 void ContinuumEngine::serialize_frontiers(std::vector<uint8_t>& out) const {
-    std::lock_guard<std::mutex> lk(frontiers_mu_);
-    const uint32_t magic = 0x56344652u;  // "V4FR"
-    ser_pod(out, magic);
-    const uint32_t n = static_cast<uint32_t>(frontiers_.size());
-    ser_pod(out, n);
-    for (const auto& f : frontiers_) ser_pod(out, f);
+    {
+        std::lock_guard<std::mutex> lk(frontiers_mu_);
+        const uint32_t magic = 0x56344652u;  // "V4FR"
+        ser_pod(out, magic);
+        const uint32_t n = static_cast<uint32_t>(frontiers_.size());
+        ser_pod(out, n);
+        for (const auto& f : frontiers_) ser_pod(out, f);
+    }
+    // Backward-compatible tagged trailer ("V4PI") carrying last_learn_accepted_ & track_regime_key_.
+    {
+        std::lock_guard<std::mutex> lk(regime_mu_);
+        const uint32_t pi_magic = 0x56345049u;  // "V4PI"
+        const uint32_t pi_ver   = 1u;
+        ser_pod(out, pi_magic);
+        ser_pod(out, pi_ver);
+        ser_pod(out, last_learn_accepted_);
+        ser_pod(out, native_regime_key_);
+        const uint32_t nr = static_cast<uint32_t>(track_regime_key_.size());
+        ser_pod(out, nr);
+        for (const auto& kv : track_regime_key_) {
+            ser_pod(out, kv.first);
+            ser_pod(out, kv.second);
+        }
+    }
 }
 
 bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
@@ -421,8 +537,46 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
     for (uint32_t i = 0; i < n; ++i) {
         if (!deser_pod(data, len, off, tmp[i])) return false;
     }
-    std::lock_guard<std::mutex> lk(frontiers_mu_);
-    frontiers_ = std::move(tmp);
+    {
+        std::lock_guard<std::mutex> lk(frontiers_mu_);
+        frontiers_ = std::move(tmp);
+    }
+    // Parse optional backward-compatible "V4PI" trailer.
+    bool saw_pi_trailer = false;
+    if (off + sizeof(uint32_t) <= len) {
+        uint32_t pi_magic = 0;
+        std::memcpy(&pi_magic, data + off, sizeof(uint32_t));
+        if (pi_magic == 0x56345049u) {
+            off += sizeof(uint32_t);
+            uint32_t pi_ver = 0, nr = 0;
+            uint64_t lla = 0, nrk = 0;
+            if (deser_pod(data, len, off, pi_ver) && pi_ver == 1u &&
+                deser_pod(data, len, off, lla) &&
+                deser_pod(data, len, off, nrk) &&
+                deser_pod(data, len, off, nr) && nr <= kMaxRegimeBindings) {
+                std::unordered_map<uint64_t, uint64_t> restored_trk;
+                bool ok = true;
+                for (uint32_t i = 0; i < nr; ++i) {
+                    uint64_t k = 0, v = 0;
+                    if (!deser_pod(data, len, off, k) || !deser_pod(data, len, off, v)) {
+                        ok = false;
+                        break;
+                    }
+                    restored_trk[k] = v;
+                }
+                if (ok) {
+                    std::lock_guard<std::mutex> lk(regime_mu_);
+                    last_learn_accepted_ = lla;
+                    native_regime_key_ = nrk;
+                    track_regime_key_ = std::move(restored_trk);
+                    saw_pi_trailer = true;
+                }
+            }
+        }
+    }
+    if (!saw_pi_trailer && sample_store_) {
+        last_learn_accepted_ = sample_store_->accepted_count();
+    }
     return true;
 }
 
@@ -631,6 +785,17 @@ EngineMetrics ContinuumEngine::metrics() const {
         const_cast<ContinuumEngine*>(this)->update_quantile_metrics_locked();
         out = metrics_;
     }
+    if (sample_store_) {
+        const auto ss = sample_store_->stats();
+        out.sample_store_count = static_cast<uint64_t>(ss.count);
+        out.sample_store_accepted_count = ss.accepted_count;
+        out.sample_store_evictions = ss.evictions;
+    }
+    out.learning_frozen = cfg_.freeze_learning;
+    if (world_) {
+        out.effective_world_split = world_split_name_compat(world_effective_split_compat(*world_));
+        out.effective_n_tracks = world_effective_tracks_compat(*world_);
+    }
     if (backend_) {
         const BackendTelemetry bt = backend_->query_telemetry();
         out.evaluated_candidates = bt.evaluated_candidates;
@@ -718,7 +883,21 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
     os << ",\"p2_model_version\":" << m.p2_model_version
        << ",\"h1_dim\":" << m.h1_dim
        << ",\"learner_fits\":" << m.learner_fits
+       << ",\"learner_fits_accepted\":" << m.learner_fits_accepted
+       << ",\"learner_fits_rejected\":" << m.learner_fits_rejected
+       << ",\"sample_store_count\":" << m.sample_store_count
+       << ",\"sample_store_accepted_count\":" << m.sample_store_accepted_count
+       << ",\"sample_store_evictions\":" << m.sample_store_evictions
+       << ",\"learning_frozen\":" << (m.learning_frozen ? "true" : "false")
        << ",\"active_regime_models\":" << m.active_regime_models
+       << ",\"effective_world_split\":\"" << m.effective_world_split << "\""
+       << ",\"effective_n_tracks\":" << m.effective_n_tracks
+       << ",\"restore_transition_applied\":" << (m.restore_transition_applied ? "true" : "false")
+       << ",\"restore_prev_world_split\":";
+    if (m.restore_prev_world_split.empty()) os << "null";
+    else os << "\"" << m.restore_prev_world_split << "\"";
+    os << ",\"restore_drained_pending_packets\":" << m.restore_drained_pending_packets
+       << ",\"restore_transition_release_seq\":" << m.restore_transition_release_seq
        << ",\"a3_bridges\":" << m.a3_bridges
        << ",\"d1_entries\":" << m.d1_entries
        << ",\"ckpt_count\":" << m.ckpt_count
@@ -795,6 +974,8 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"batch_size_p50\":" << m.batch_size_p50
        << ",\"batch_size_p95\":" << m.batch_size_p95
        << ",\"batch_size_max\":" << m.batch_size_max
+       << ",\"batch_size_whole_run_max\":" << m.batch_size_whole_run_max
+       << ",\"rolling_window_batches\":" << m.rolling_window_batches
        << ",\"batch_size_hist\":[";
     for (size_t hi = 0; hi < 12u; ++hi) {
         if (hi > 0) os << ",";

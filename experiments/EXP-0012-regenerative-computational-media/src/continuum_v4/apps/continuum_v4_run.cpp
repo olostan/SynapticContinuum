@@ -239,6 +239,8 @@ void print_usage(const char* argv0) {
               << "  --h1b-contrast-mode consecutive|regime (default: consecutive)\n"
               << "  --n-tracks N               (default: 0 = legacy single-track)\n"
               << "  --world-split all|train_dev|holdout_episode|holdout_combo|holdout_regime|holdout_xling\n"
+              << "  --sample-store-max N       (default: 8192)\n"
+              << "  --freeze-learning          (disable learner refits & model updates)\n"
               << "  --host-id ID\n"
               << "  --ckpt-in DIR\n"
               << "  --ckpt-out DIR\n"
@@ -340,8 +342,20 @@ int main(int argc, char** argv) {
             cfg.h1b_contrast_mode = (v == "regime") ? v4::H1bContrastMode::REGIME
                                                     : v4::H1bContrastMode::CONSECUTIVE;
         }
-        else if (arg == "--n-tracks") cfg.n_tracks = static_cast<uint32_t>(std::stoul(need("--n-tracks")));
-        else if (arg == "--world-split") cfg.world_split = need("--world-split");
+        else if (arg == "--n-tracks") {
+            cfg.n_tracks = static_cast<uint32_t>(std::stoul(need("--n-tracks")));
+            cfg.n_tracks_explicit = true;
+        }
+        else if (arg == "--world-split") {
+            cfg.world_split = need("--world-split");
+            cfg.world_split_explicit = true;
+        }
+        else if (arg == "--sample-store-max") {
+            cfg.sample_store_max_samples = static_cast<size_t>(std::stoull(need("--sample-store-max")));
+        }
+        else if (arg == "--freeze-learning") {
+            cfg.freeze_learning = true;
+        }
         else if (arg == "--rep-law") {
             std::string v = need("--rep-law");
             if (v == "H0") cfg.rep_mode = v4::HBasisMode::H0_ABSENT;
