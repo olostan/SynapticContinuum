@@ -112,7 +112,7 @@ export function MicroscopeDrawer({
             <KVRow k="Model / H ver" v={`${raw.model_version ?? '—'} / ${raw.h_version ?? '—'}`} mono />
             <KVRow k="Law weights" v={asStrId(raw.active_law_weights) || '—'} mono />
             <KVRow k="Capture status" v={asStrId(raw.capture_status) || 'legacy'} mono />
-            <KVRow k="Specific evidence" v={specificEv ? `sup=${asStrId(specificEv.support_count)} con=${asStrId(specificEv.contradiction_count)} cen=${asStrId(specificEv.censored_count)}` : 'null (unavailable)'} mono />
+            <KVRow k="Specific evidence" v={specificEv ? `sup=${asStrId(specificEv.support_count)} con=${asStrId(specificEv.contradiction_count)} cen=${asStrId(specificEv.censored_count)}${specificEv.link_basis ? ` · ${asStrId(specificEv.link_basis)}` : ''}` : `null (${asStrId(raw.specific_evidence_status) || 'unavailable_at_capture'})`} mono />
             {raw.run_global_last_matched_err !== undefined && raw.run_global_last_matched_err !== null && (
               <KVRow
                 k="Run-global err (not this act)"

@@ -119,15 +119,34 @@ struct EvidenceSummaryStats {
     float    mean_uncertainty    = 0.0f;
 };
 
+struct EvidenceLinkRecord {
+    PredId               pred_id;
+    ActId                matched_obs_act_id;
+    EvidenceSummaryStats stats;
+};
+
 struct EvidenceView {
     uint64_t version = 0;
     std::unordered_map<uint64_t, EvidenceSummaryStats> by_act_hash;
     std::unordered_map<uint64_t, EvidenceSummaryStats> by_ctx_hash;
+    std::unordered_map<uint64_t, EvidenceLinkRecord>   link_by_act_hash;
 
     bool lookup_act(ActId id, EvidenceSummaryStats& out) const {
         auto it = by_act_hash.find(hash_logical_id(id.id));
         if (it == by_act_hash.end()) return false;
         out = it->second;
+        return true;
+    }
+    bool lookup_for_act(const ActId& act_id,
+                        PredId& out_pred_id,
+                        ActId& out_obs_act_id,
+                        EvidenceSummaryStats& out_stats) const {
+        if (!act_id.valid()) return false;
+        auto it = link_by_act_hash.find(hash_logical_id(act_id.id));
+        if (it == link_by_act_hash.end()) return false;
+        out_pred_id    = it->second.pred_id;
+        out_obs_act_id = it->second.matched_obs_act_id;
+        out_stats      = it->second.stats;
         return true;
     }
     bool lookup_ctx(uint64_t ctx_sig_hash, EvidenceSummaryStats& out) const {

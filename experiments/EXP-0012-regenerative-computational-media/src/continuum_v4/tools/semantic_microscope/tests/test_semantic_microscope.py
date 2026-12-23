@@ -28,6 +28,7 @@ from semantic_microscope import (  # noqa: E402
     load_verified_anchor_set,
     make_cache_key,
     rerank_candidates_llm,
+    summarize_specific_evidence_gaps,
     write_sidecar_atomic,
 )
 from semantic_microscope.strategies import history_signature_sha256  # noqa: E402
@@ -205,6 +206,31 @@ class TestSemanticMicroscope(unittest.TestCase):
             loaded = json.loads(sc.read_text(encoding="utf-8").strip())
             self.assertEqual(loaded["sample_id"], "1:7")
             self.assertEqual(loaded["window_beam"]["hypotheses"][0]["category_sequence"], ["ball_on_table", "ball_rolling"])
+            self.assertEqual(loaded["specific_evidence_status"], "unavailable_at_capture")
+            self.assertEqual(loaded["trajectory_view"]["specific_evidence_status"], "unavailable_at_capture")
+            self.assertIn("specific_evidence_unavailable", loaded["trajectory_view"]["gaps"])
+
+    def test_specific_evidence_gap_summary(self) -> None:
+        from semantic_microscope.strategies import build_causal_trajectory_view
+
+        v_unavail = build_causal_trajectory_view({"act_id": "1:1", "role": "IMAGINED", "specific_evidence": None})
+        v_linked = build_causal_trajectory_view(
+            {
+                "act_id": "1:2",
+                "role": "IMAGINED",
+                "specific_evidence": {"support_count": 1, "link_basis": "exact_act_id"},
+            }
+        )
+        self.assertEqual(v_unavail["specific_evidence_status"], "unavailable_at_capture")
+        self.assertEqual(v_linked["specific_evidence_status"], "linked")
+        summary = summarize_specific_evidence_gaps([v_unavail, v_linked])
+        self.assertEqual(
+            summary,
+            {
+                "specific_evidence_linked_count": 1,
+                "specific_evidence_unavailable_count": 1,
+            },
+        )
 
 
 if __name__ == "__main__":

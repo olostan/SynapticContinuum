@@ -365,9 +365,10 @@ export function OverviewTab({
             <MetricTile label="Parked / Queue" value={`${fmtInt(numField('parked_count'))} / ${fmtInt(numField('ready_queue_depth'))}`} />
           </div>
           <div className="mb-2 flex flex-wrap items-center gap-3 font-mono text-[10px] text-[var(--text-secondary)]">
-            <span>batch p50: {fmtInt(numField('batch_size_p50'))}</span>
+            <span>batch (rolling {fmtInt(numField('rolling_window_batches') ?? 1024)}) p50: {fmtInt(numField('batch_size_p50'))}</span>
             <span>p95: {fmtInt(numField('batch_size_p95'))}</span>
             <span>max: {fmtInt(numField('batch_size_max'))}</span>
+            <span>whole-run max: {fmtInt(numField('batch_size_whole_run_max'))}</span>
             <span>inflight max: {fmtInt(numField('batches_inflight_max'))}</span>
             <span>overlap: {fmtInt(numField('overlap_batches'))}</span>
           </div>

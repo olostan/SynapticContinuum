@@ -33,6 +33,7 @@ from .strategies import (
     interpret_sample_v2,
     interpret_window_beam,
     rerank_candidates_llm,
+    summarize_specific_evidence_gaps,
     try_load_eg2_encoder,
 )
 
@@ -57,6 +58,7 @@ __all__ = [
     "load_verified_anchor_set",
     "make_cache_key",
     "rerank_candidates_llm",
+    "summarize_specific_evidence_gaps",
     "try_load_eg2_encoder",
     "validate_vector_256",
     "write_sidecar_atomic",

@@ -3,6 +3,7 @@
 #include "microscope.hpp"
 
 #include "../common/v4_math_hd.hpp"
+#include "../world_organs/evidence_matcher.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -697,6 +698,10 @@ bool SemanticMicroscope::should_sample_role(OccRole role, uint64_t lifetime_ms) 
 }
 
 bool SemanticMicroscope::try_capture(const MicroscopeCaptureV2& capture) {
+    return try_capture(capture, nullptr);
+}
+
+bool SemanticMicroscope::try_capture(const MicroscopeCaptureV2& capture, const EvidenceView* ev_view) {
     if (!enabled()) return false;
 
     std::unique_lock<std::mutex> lk(queue_mu_, std::try_to_lock);
@@ -720,6 +725,35 @@ bool SemanticMicroscope::try_capture(const MicroscopeCaptureV2& capture) {
     QueuedRecord qr;
     qr.sample_seq = next_seq_.fetch_add(1ULL, std::memory_order_relaxed);
     qr.cap = capture;
+    if (ev_view != nullptr && !qr.cap.specific_evidence.has_exact) {
+        PredId pid;
+        ActId obs_aid;
+        EvidenceSummaryStats es;
+        if (ev_view->lookup_for_act(qr.cap.act_id, pid, obs_aid, es)) {
+            qr.cap.specific_evidence.has_exact           = true;
+            qr.cap.specific_evidence.support_count       = es.support_count;
+            qr.cap.specific_evidence.contradiction_count = es.contradiction_count;
+            qr.cap.specific_evidence.censored_count      = es.censored_count;
+            qr.cap.specific_evidence.mean_cos_err        = es.mean_cos_err;
+            qr.cap.specific_evidence.mean_uncertainty    = es.mean_uncertainty;
+            qr.cap.specific_evidence.pred_id             = pid;
+            qr.cap.specific_evidence.matched_obs_act_id  = obs_aid;
+            qr.cap.specific_evidence.link_basis          = "exact_act_id";
+        } else if (qr.cap.primary_parent.valid() &&
+                   ev_view->lookup_for_act(qr.cap.primary_parent, pid, obs_aid, es)) {
+            qr.cap.specific_evidence.has_exact           = true;
+            qr.cap.specific_evidence.support_count       = es.support_count;
+            qr.cap.specific_evidence.contradiction_count = es.contradiction_count;
+            qr.cap.specific_evidence.censored_count      = es.censored_count;
+            qr.cap.specific_evidence.mean_cos_err        = es.mean_cos_err;
+            qr.cap.specific_evidence.mean_uncertainty    = es.mean_uncertainty;
+            qr.cap.specific_evidence.pred_id             = pid;
+            qr.cap.specific_evidence.matched_obs_act_id  = obs_aid;
+            qr.cap.specific_evidence.link_basis          = "primary_parent_anchor";
+        } else {
+            qr.cap.specific_evidence.link_basis = "none_at_capture";
+        }
+    }
     if (qr.cap.wall_epoch_ms == 0) qr.cap.wall_epoch_ms = now_wall_ms();
     if (qr.cap.host_id.empty()) qr.cap.host_id = host_id_;
     if (qr.cap.run_id.empty()) qr.cap.run_id = run_id_;
@@ -1024,14 +1058,26 @@ std::string SemanticMicroscope::format_record_v2(const MicroscopeCaptureV2& c,
     // Exact per-occurrence evidence link (null if unavailable; global error kept separate!)
     os << ",\"specific_evidence\":";
     if (c.specific_evidence.has_exact) {
+        const std::string& basis = (c.specific_evidence.link_basis.empty() ||
+                                    c.specific_evidence.link_basis == "none_at_capture")
+                                       ? std::string("exact_act_id")
+                                       : c.specific_evidence.link_basis;
         os << "{\"support_count\":" << c.specific_evidence.support_count
            << ",\"contradiction_count\":" << c.specific_evidence.contradiction_count
            << ",\"censored_count\":" << c.specific_evidence.censored_count
            << ",\"mean_cos_err\":"; write_finite_float(os, c.specific_evidence.mean_cos_err, 6);
         os << ",\"mean_uncertainty\":"; write_finite_float(os, c.specific_evidence.mean_uncertainty, 6);
-        os << "}";
+        os << ",\"pred_id\":";
+        if (c.specific_evidence.pred_id.valid()) write_id_str(os, c.specific_evidence.pred_id.id);
+        else os << "null";
+        os << ",\"matched_obs_act_id\":";
+        if (c.specific_evidence.matched_obs_act_id.valid()) write_id_str(os, c.specific_evidence.matched_obs_act_id.id);
+        else os << "null";
+        os << ",\"link_basis\":\"" << escape_json_string(basis) << "\""
+           << "}"
+           << ",\"specific_evidence_status\":\"linked\"";
     } else {
-        os << "null";
+        os << "null,\"specific_evidence_status\":\"unavailable_at_capture\"";
     }
     os << ",\"matched_obs_cos_err\":";
     if (c.specific_evidence.has_exact) {
