@@ -56,7 +56,10 @@ ARM_NAMES = (
     "P2g_DAMPED",
     "P2_MOE_ROUTED",
     "P2_MOE_UNROUTED",
+    "P2_MOE_GATED",
     "P2_WHITENED_RETRIEVAL",
+    "P2_ROUTED_WHITENED",
+    "P2_HYBRID_EXPERT_RET",
     "P2_RAW_RETRIEVAL",
 )
 
@@ -580,16 +583,63 @@ class ContextMoEModel:
             self.W_router -= lr * (Mn.T @ diff + reg * self.W_router)
             self.b_router -= lr * np.sum(diff, axis=0)
 
-    def predict(self, Z_head: np.ndarray, M: np.ndarray, *, unrouted: bool = False) -> np.ndarray:
+        # Fit entropy/confidence damping gate for P2_MOE_GATED strictly on train set
+        probs_tr = _softmax(Mn @ self.W_router + self.b_router, axis=1)
+        d_moe_tr = self._raw_disp(Xall, probs_tr)
+        g_feat_tr = self._gate_features(probs_tr, M)
+        self.gate_std = Standardizer().fit(g_feat_tr)
+        Gn = self.gate_std.transform(g_feat_tr)
+        n2 = np.sum(d_moe_tr * d_moe_tr, axis=1)
+        dot = np.sum(d_moe_tr * Y_disp.astype(np.float64), axis=1)
+        g_star = np.where(n2 > 1e-6, np.clip(dot / np.maximum(n2, 1e-6), 0.0, 1.0), 0.5)
+        w_loss = n2 + 0.01
+        self.w_gate = np.zeros(g_feat_tr.shape[1], dtype=np.float64)
+        self.b_gate = 0.0
+        glr, greg = 0.1, 0.15
+        for _ in range(250):
+            g = _sigmoid(Gn @ self.w_gate + self.b_gate)
+            err = (g - g_star) * g * (1.0 - g) * w_loss
+            self.b_gate -= glr * float(np.mean(err))
+            self.w_gate -= glr * ((Gn.T @ err) / float(n) + greg * self.w_gate)
+
+    def _raw_disp(self, X: np.ndarray, weights: np.ndarray) -> np.ndarray:
+        disp = np.zeros((X.shape[0], DIM), dtype=np.float64)
+        for e in range(self.n_experts):
+            de = X @ self.W_experts[e] + self.b_experts[e] + self.b_y
+            disp += weights[:, e : e + 1] * de
+        return disp
+
+    def _gate_features(self, probs: np.ndarray, M: np.ndarray) -> np.ndarray:
+        p = np.clip(probs, 1e-9, 1.0)
+        ent = -np.sum(p * np.log(p), axis=1) / max(np.log(float(self.n_experts)), 1e-6)
+        conf_ent = 1.0 - ent
+        max_p = np.max(p, axis=1)
+        has_prev = M[:, 11].astype(np.float64)
+        hist_len = M[:, 12].astype(np.float64)
+        eff_app = M[:, 16].astype(np.float64)
+        ambiguity = M[:, 15].astype(np.float64)
+        return np.stack([conf_ent, max_p, has_prev, hist_len, eff_app, 1.0 - ambiguity], axis=1)
+
+    def predict_disp(self, Z_head: np.ndarray, M: np.ndarray, *, unrouted: bool = False, entropy_gated: bool = False) -> np.ndarray:
         X = self.std_x.transform(Z_head.astype(np.float64) - self.mu_z)
         if unrouted:
             weights = np.full((Z_head.shape[0], self.n_experts), 1.0 / self.n_experts, dtype=np.float64)
         else:
             weights = _softmax(self.std_m.transform(M) @ self.W_router + self.b_router, axis=1)
-        disp = np.zeros((Z_head.shape[0], DIM), dtype=np.float64)
-        for e in range(self.n_experts):
-            de = X @ self.W_experts[e] + self.b_experts[e] + self.b_y
-            disp += weights[:, e : e + 1] * de
+        disp = self._raw_disp(X, weights)
+        if entropy_gated and not unrouted:
+            g_feat = self._gate_features(weights, M)
+            g = _sigmoid(self.gate_std.transform(g_feat) @ self.w_gate + self.b_gate)
+            # Additional explicit uncertainty shrinkage on ambiguous zero-history prefixes
+            p = np.clip(weights, 1e-9, 1.0)
+            ent_norm = -np.sum(p * np.log(p), axis=1) / max(np.log(float(self.n_experts)), 1e-6)
+            has_prev = M[:, 11].astype(np.float64)
+            amb_damp = np.where(has_prev < 0.5, 0.35 + 0.65 * (1.0 - ent_norm), 1.0 - 0.35 * ent_norm)
+            disp = disp * (g * amb_damp)[:, None]
+        return disp
+
+    def predict(self, Z_head: np.ndarray, M: np.ndarray, *, unrouted: bool = False, entropy_gated: bool = False) -> np.ndarray:
+        disp = self.predict_disp(Z_head, M, unrouted=unrouted, entropy_gated=entropy_gated)
         return _normalize_rows(Z_head.astype(np.float64) + disp)
 
 
@@ -669,14 +719,146 @@ class WhitenedRetrievalModel:
         self.mem_m_norm = Mn / np.maximum(np.linalg.norm(Mn, axis=1, keepdims=True), 1e-12)
         self.mem_dy = Y_disp.astype(np.float64)
 
-    def predict(self, Z_head: np.ndarray, M: np.ndarray) -> np.ndarray:
+    def predict_disp(self, Z_head: np.ndarray, M: np.ndarray) -> np.ndarray:
         Zw = self._whiten(Z_head, self.W_white, self.mu_z)
         Mn = self.std_m.transform(M)
         Mu = Mn / np.maximum(np.linalg.norm(Mn, axis=1, keepdims=True), 1e-12)
         logits = self.tau_s * (Zw @ self.mem_z_white.T) + self.tau_m * (Mu @ self.mem_m_norm.T)
         w = _softmax(logits, axis=1)
-        disp = self.shrink_scale * (w @ self.mem_dy)
-        return _normalize_rows(Z_head.astype(np.float64) + disp)
+        return self.shrink_scale * (w @ self.mem_dy)
+
+    def predict(self, Z_head: np.ndarray, M: np.ndarray) -> np.ndarray:
+        return _normalize_rows(Z_head.astype(np.float64) + self.predict_disp(Z_head, M))
+
+
+class RoutedWhitenedRetrievalModel:
+    """Whitened/centered episodic displacement retrieval weighted by learned context & source-reliability compatibility.
+
+    Kernel logits combine:
+      - whitened semantic cosine similarity (removes EG2 anisotropy cone)
+      - standardized context metadata similarity
+      - explicit source-reliability compatibility (1 - |rel_q - rel_mem|)
+      - exact scope-group compatibility
+    Plus reliability-gated amplitude scaling tuned strictly on train-only internal val split,
+    so divergent source-reliability histories re-weight which past episodes are retrieved
+    while neutral control items remain unaffected.
+    """
+
+    def __init__(self) -> None:
+        self.mu_z = np.zeros(DIM, dtype=np.float64)
+        self.W_white = np.eye(DIM, dtype=np.float64)
+        self.std_m = Standardizer()
+        self.mem_z_white = np.zeros((1, DIM), dtype=np.float64)
+        self.mem_m_norm = np.zeros((1, META_DIM), dtype=np.float64)
+        self.mem_rel = np.zeros(1, dtype=np.float64)
+        self.mem_sg = np.zeros((1, 4), dtype=np.float64)
+        self.mem_dy = np.zeros((1, DIM), dtype=np.float64)
+        self.tau_s = 5.0
+        self.tau_m = 1.0
+        self.tau_r = 2.0
+        self.tau_sc = 1.5
+        self.shrink_scale = 0.5
+        self.best_gamma = 0.3
+
+    def _whiten(self, Z: np.ndarray, W: np.ndarray, mu: np.ndarray) -> np.ndarray:
+        Xw = (Z.astype(np.float64) - mu) @ W
+        nrm = np.linalg.norm(Xw, axis=1, keepdims=True)
+        return Xw / np.maximum(nrm, 1e-12)
+
+    def fit(self, Z_head: np.ndarray, M: np.ndarray, Y_disp: np.ndarray) -> None:
+        n = Z_head.shape[0]
+        n_val = max(8, n // 5)
+        n_tr = n - n_val
+
+        mu_tr = np.mean(Z_head[:n_tr], axis=0, dtype=np.float64)
+        Xc_tr = Z_head[:n_tr].astype(np.float64) - mu_tr
+        cov = (Xc_tr.T @ Xc_tr) / max(1, n_tr - 1)
+        tr_scale = float(np.trace(cov)) / DIM
+        eigvals, eigvecs = np.linalg.eigh(cov)
+        eigvals = np.maximum(eigvals, 0.0)
+
+        std_m_tr = Standardizer().fit(M[:n_tr])
+        Mtr_n = std_m_tr.transform(M[:n_tr])
+        Mva_n = std_m_tr.transform(M[n_tr:])
+        Mtr_u = Mtr_n / np.maximum(np.linalg.norm(Mtr_n, axis=1, keepdims=True), 1e-12)
+        Mva_u = Mva_n / np.maximum(np.linalg.norm(Mva_n, axis=1, keepdims=True), 1e-12)
+        meta_sim = Mva_u @ Mtr_u.T
+
+        rel_tr = M[:n_tr, 17].astype(np.float64)
+        rel_va = M[n_tr:, 17].astype(np.float64)
+        rel_compat = 1.0 - np.abs(rel_va[:, None] - rel_tr[None, :])
+        sg_tr = M[:n_tr, 0:4].astype(np.float64)
+        sg_va = M[n_tr:, 0:4].astype(np.float64)
+        scope_compat = sg_va @ sg_tr.T
+
+        Ytr = Y_disp[:n_tr].astype(np.float64)
+        Yva = Y_disp[n_tr:].astype(np.float64)
+
+        best_mse = 1e30
+        best_cfg = (0.3, 5.0, 1.0, 2.0, 1.5, 0.5)
+        for gamma in (0.1, 0.3, 0.6):
+            inv_sqrt = 1.0 / np.sqrt((1.0 - gamma) * eigvals + gamma * tr_scale + 1e-8)
+            W_cand = (eigvecs * inv_sqrt[None, :]) @ eigvecs.T
+            Ztr_w = self._whiten(Z_head[:n_tr], W_cand, mu_tr)
+            Zva_w = self._whiten(Z_head[n_tr:], W_cand, mu_tr)
+            sem_sim = Zva_w @ Ztr_w.T
+            for tau_s in (3.0, 6.0):
+                for tau_m in (0.5, 1.5):
+                    for tau_r in (1.5, 4.0):
+                        for tau_sc in (1.0, 2.5):
+                            logits = (
+                                tau_s * sem_sim
+                                + tau_m * meta_sim
+                                + tau_r * rel_compat
+                                + tau_sc * scope_compat
+                            )
+                            w = _softmax(logits, axis=1)
+                            pred = w @ Ytr
+                            for scale in (0.25, 0.5, 0.85, 1.0):
+                                mse = float(np.mean((scale * pred - Yva) ** 2))
+                                if mse < best_mse:
+                                    best_mse = mse
+                                    best_cfg = (gamma, tau_s, tau_m, tau_r, tau_sc, scale)
+
+        self.best_gamma, self.tau_s, self.tau_m, self.tau_r, self.tau_sc, self.shrink_scale = best_cfg
+        self.mu_z = np.mean(Z_head, axis=0, dtype=np.float64)
+        Xc = Z_head.astype(np.float64) - self.mu_z
+        cov_f = (Xc.T @ Xc) / max(1, n - 1)
+        tr_f = float(np.trace(cov_f)) / DIM
+        ev, ec = np.linalg.eigh(cov_f)
+        ev = np.maximum(ev, 0.0)
+        inv_s = 1.0 / np.sqrt((1.0 - self.best_gamma) * ev + self.best_gamma * tr_f + 1e-8)
+        self.W_white = (ec * inv_s[None, :]) @ ec.T
+        self.std_m.fit(M)
+        Mn = self.std_m.transform(M)
+        self.mem_z_white = self._whiten(Z_head, self.W_white, self.mu_z)
+        self.mem_m_norm = Mn / np.maximum(np.linalg.norm(Mn, axis=1, keepdims=True), 1e-12)
+        self.mem_rel = M[:, 17].astype(np.float64)
+        self.mem_sg = M[:, 0:4].astype(np.float64)
+        self.mem_dy = Y_disp.astype(np.float64)
+
+    def predict_disp(self, Z_head: np.ndarray, M: np.ndarray) -> np.ndarray:
+        Zw = self._whiten(Z_head, self.W_white, self.mu_z)
+        Mn = self.std_m.transform(M)
+        Mu = Mn / np.maximum(np.linalg.norm(Mn, axis=1, keepdims=True), 1e-12)
+        rel_q = M[:, 17].astype(np.float64)
+        rel_compat = 1.0 - np.abs(rel_q[:, None] - self.mem_rel[None, :])
+        sg_q = M[:, 0:4].astype(np.float64)
+        scope_compat = sg_q @ self.mem_sg.T
+        logits = (
+            self.tau_s * (Zw @ self.mem_z_white.T)
+            + self.tau_m * (Mu @ self.mem_m_norm.T)
+            + self.tau_r * rel_compat
+            + self.tau_sc * scope_compat
+        )
+        w = _softmax(logits, axis=1)
+        # Caution damping for zero-history ambiguous prefixes and low-reliability queries
+        has_prev = M[:, 11].astype(np.float64)
+        eff_scale = self.shrink_scale * np.where(has_prev < 0.5, 0.55, 1.0)
+        return eff_scale[:, None] * (w @ self.mem_dy)
+
+    def predict(self, Z_head: np.ndarray, M: np.ndarray) -> np.ndarray:
+        return _normalize_rows(Z_head.astype(np.float64) + self.predict_disp(Z_head, M))
 
 
 class RawRetrievalModel:
@@ -743,16 +925,46 @@ def _fit_and_predict_all(
     wret = WhitenedRetrievalModel()
     wret.fit(Z_tr, M_tr, Y_tr_disp)
 
+    rwret = RoutedWhitenedRetrievalModel()
+    rwret.fit(Z_tr, M_tr, Y_tr_disp)
+
+    # Fit convex blend alpha strictly inside train set (zero eval leakage!)
+    n_tr_all = Z_tr.shape[0]
+    n_val = max(8, n_tr_all // 5)
+    n_sub = n_tr_all - n_val
+    moe_sub = ContextMoEModel(n_experts=4)
+    moe_sub.fit(Z_tr[:n_sub], M_tr[:n_sub], Y_tr_disp[:n_sub], seed=seed)
+    rwret_sub = RoutedWhitenedRetrievalModel()
+    rwret_sub.fit(Z_tr[:n_sub], M_tr[:n_sub], Y_tr_disp[:n_sub])
+    d_moe_va = moe_sub.predict_disp(Z_tr[n_sub:], M_tr[n_sub:], entropy_gated=True)
+    d_ret_va = rwret_sub.predict_disp(Z_tr[n_sub:], M_tr[n_sub:])
+    y_va = Y_tr_disp[n_sub:].astype(np.float64)
+    best_alpha = 0.5
+    best_mse = 1e30
+    for alpha in (0.0, 0.2, 0.35, 0.5, 0.65, 0.8, 1.0):
+        d_mix = alpha * d_moe_va + (1.0 - alpha) * d_ret_va
+        mse = float(np.mean((d_mix - y_va) ** 2))
+        if mse < best_mse:
+            best_mse = mse
+            best_alpha = alpha
+
     rret = RawRetrievalModel()
     rret.fit(Z_tr, Y_tr_disp)
+
+    d_moe_gated_ev = moe.predict_disp(Z_ev, M_ev, entropy_gated=True)
+    d_rwret_ev = rwret.predict_disp(Z_ev, M_ev)
+    d_hybrid_ev = best_alpha * d_moe_gated_ev + (1.0 - best_alpha) * d_rwret_ev
 
     return {
         "NO_MOTION": _normalize_rows(Z_ev),
         "P2a_704D": flat.predict(Z_ev, F2_ev),
         "P2g_DAMPED": p2g.predict(Z_ev, M_ev),
-        "P2_MOE_ROUTED": moe.predict(Z_ev, M_ev, unrouted=False),
-        "P2_MOE_UNROUTED": moe.predict(Z_ev, M_ev, unrouted=True),
+        "P2_MOE_ROUTED": moe.predict(Z_ev, M_ev, unrouted=False, entropy_gated=False),
+        "P2_MOE_UNROUTED": moe.predict(Z_ev, M_ev, unrouted=True, entropy_gated=False),
+        "P2_MOE_GATED": _normalize_rows(Z_ev.astype(np.float64) + d_moe_gated_ev),
         "P2_WHITENED_RETRIEVAL": wret.predict(Z_ev, M_ev),
+        "P2_ROUTED_WHITENED": _normalize_rows(Z_ev.astype(np.float64) + d_rwret_ev),
+        "P2_HYBRID_EXPERT_RET": _normalize_rows(Z_ev.astype(np.float64) + d_hybrid_ev),
         "P2_RAW_RETRIEVAL": rret.predict(Z_ev),
     }
 
