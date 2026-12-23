@@ -311,10 +311,151 @@ RidgeFitMetrics LearnerRidge::fit(const std::vector<StoredSample>& samples,
         }
     }
 
-    // 3. Seeded fixed U,V for P2b interaction
+    // 3. Seeded fixed U,V (default) or train-only residual-aligned U,V (E1b) for P2b interaction
     if (cfg.fit_p2b) {
         out_model.has_p2b_interaction = 1;
         init_seeded_uv(cfg.seed, out_model.U, out_model.V);
+        if (cfg.align_p2b_uv && train_idx.size() >= 4u) {
+            const size_t ntr = train_idx.size();
+            double z_mean[V4_DIM];
+            std::memset(z_mean, 0, sizeof(z_mean));
+            for (size_t i = 0; i < ntr; ++i) {
+                const StoredSample& s = samples[train_idx[i]];
+                const double w = static_cast<double>(s.recipe.effective_credit);
+                for (uint32_t d = 0; d < V4_DIM; ++d) z_mean[d] += w * static_cast<double>(s.anchor_z[d]);
+            }
+            for (uint32_t d = 0; d < V4_DIM; ++d) z_mean[d] /= wsum;
+
+            std::vector<double> z_c(ntr * V4_DIM, 0.0);
+            std::vector<double> cn_tr(ntr * V4_F1_BASE_DIM, 0.0);
+            std::vector<double> r_tr(ntr * V4_DIM, 0.0);
+            for (size_t i = 0; i < ntr; ++i) {
+                const StoredSample& s = samples[train_idx[i]];
+                for (uint32_t d = 0; d < V4_DIM; ++d) {
+                    z_c[i * V4_DIM + d] = static_cast<double>(s.anchor_z[d]) - z_mean[d];
+                    r_tr[i * V4_DIM + d] = static_cast<double>(s.target_y[d] - s.anchor_z[d]) -
+                                           static_cast<double>(out_model.b[d]);
+                }
+                for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
+                    const double sd = static_cast<double>(out_model.normalizer_std[j]);
+                    cn_tr[i * V4_F1_BASE_DIM + j] =
+                        (static_cast<double>(s.base_f1[j]) - static_cast<double>(out_model.normalizer_mean[j])) /
+                        (sd > 1e-6 ? sd : 1.0);
+                }
+            }
+
+            auto unit_norm = [](std::vector<double>& v) -> bool {
+                double n2 = 0.0;
+                for (double x : v) {
+                    if (!std::isfinite(x)) return false;
+                    n2 += x * x;
+                }
+                const double nm = std::sqrt(n2);
+                if (!std::isfinite(nm) || nm < 1e-9) return false;
+                const double inv = 1.0 / nm;
+                for (double& x : v) x *= inv;
+                return true;
+            };
+
+            std::vector<double> qk(V4_DIM), uk(V4_DIM), vk(V4_F1_BASE_DIM), proj_r(ntr), proj_u(ntr), proj_v(ntr);
+            for (uint32_t k = 0; k < V4_P2_RANK; ++k) {
+                // Init qk from train sample with largest residual norm
+                size_t best_i = 0;
+                double best_n2 = -1.0;
+                for (size_t i = 0; i < ntr; ++i) {
+                    double n2 = 0.0;
+                    const double* ri = r_tr.data() + i * V4_DIM;
+                    for (uint32_t d = 0; d < V4_DIM; ++d) n2 += ri[d] * ri[d];
+                    if (n2 > best_n2) { best_n2 = n2; best_i = i; }
+                }
+                bool ok = (best_n2 > 1e-18);
+                if (ok) {
+                    const double* ri = r_tr.data() + best_i * V4_DIM;
+                    for (uint32_t d = 0; d < V4_DIM; ++d) qk[d] = ri[d];
+                    ok = unit_norm(qk);
+                }
+                if (!ok) continue;  // fallback keeps seeded init_seeded_uv row k
+
+                bool mode_ok = true;
+                for (int sweep = 0; sweep < 2 && mode_ok; ++sweep) {
+                    // proj_r[i] = qk^T r_i
+                    for (size_t i = 0; i < ntr; ++i) {
+                        double acc = 0.0;
+                        const double* ri = r_tr.data() + i * V4_DIM;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) acc += qk[d] * ri[d];
+                        proj_r[i] = acc;
+                    }
+                    // uk ∝ Σ w_i * (qk^T r_i) * z_c[i]
+                    std::fill(uk.begin(), uk.end(), 0.0);
+                    for (size_t i = 0; i < ntr; ++i) {
+                        const double c = static_cast<double>(samples[train_idx[i]].recipe.effective_credit) * proj_r[i];
+                        const double* zi = z_c.data() + i * V4_DIM;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) uk[d] += c * zi[d];
+                    }
+                    if (!unit_norm(uk)) { mode_ok = false; break; }
+
+                    // proj_u[i] = uk^T z_c[i]
+                    for (size_t i = 0; i < ntr; ++i) {
+                        double acc = 0.0;
+                        const double* zi = z_c.data() + i * V4_DIM;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) acc += uk[d] * zi[d];
+                        proj_u[i] = acc;
+                    }
+                    // vk ∝ Σ w_i * (qk^T r_i) * (uk^T z_c[i]) * cn[i]
+                    std::fill(vk.begin(), vk.end(), 0.0);
+                    for (size_t i = 0; i < ntr; ++i) {
+                        const double c = static_cast<double>(samples[train_idx[i]].recipe.effective_credit) * proj_r[i] * proj_u[i];
+                        const double* ci = cn_tr.data() + i * V4_F1_BASE_DIM;
+                        for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) vk[j] += c * ci[j];
+                    }
+                    if (!unit_norm(vk)) { mode_ok = false; break; }
+
+                    // proj_v[i] = vk^T cn[i]
+                    for (size_t i = 0; i < ntr; ++i) {
+                        double acc = 0.0;
+                        const double* ci = cn_tr.data() + i * V4_F1_BASE_DIM;
+                        for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) acc += vk[j] * ci[j];
+                        proj_v[i] = acc;
+                    }
+                    // uk ∝ Σ w_i * (qk^T r_i) * (vk^T cn[i]) * z_c[i]
+                    std::fill(uk.begin(), uk.end(), 0.0);
+                    for (size_t i = 0; i < ntr; ++i) {
+                        const double c = static_cast<double>(samples[train_idx[i]].recipe.effective_credit) * proj_r[i] * proj_v[i];
+                        const double* zi = z_c.data() + i * V4_DIM;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) uk[d] += c * zi[d];
+                    }
+                    if (!unit_norm(uk)) { mode_ok = false; break; }
+
+                    // qk ∝ Σ w_i * (uk^T z_c[i]) * (vk^T cn[i]) * r_i
+                    std::fill(qk.begin(), qk.end(), 0.0);
+                    for (size_t i = 0; i < ntr; ++i) {
+                        double pu = 0.0;
+                        const double* zi = z_c.data() + i * V4_DIM;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) pu += uk[d] * zi[d];
+                        const double c = static_cast<double>(samples[train_idx[i]].recipe.effective_credit) * pu * proj_v[i];
+                        const double* ri = r_tr.data() + i * V4_DIM;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) qk[d] += c * ri[d];
+                    }
+                    if (!unit_norm(qk)) { mode_ok = false; break; }
+                }
+
+                if (mode_ok) {
+                    for (uint32_t d = 0; d < V4_DIM; ++d) {
+                        out_model.U[k * V4_DIM + d] = static_cast<float>(uk[d]);
+                    }
+                    for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
+                        out_model.V[k * V4_F1_BASE_DIM + j] = static_cast<float>(vk[j]);
+                    }
+                    // Deflate r_i -= (r_i^T qk) * qk
+                    for (size_t i = 0; i < ntr; ++i) {
+                        double* ri = r_tr.data() + i * V4_DIM;
+                        double dot = 0.0;
+                        for (uint32_t d = 0; d < V4_DIM; ++d) dot += ri[d] * qk[d];
+                        for (uint32_t d = 0; d < V4_DIM; ++d) ri[d] -= dot * qk[d];
+                    }
+                }
+            }
+        }
         f_active += V4_P2_RANK;
     }
     const uint32_t f_total = V4_DIM + V4_F1_BASE_DIM + (cfg.fit_p2b ? V4_P2_RANK : 0u);
