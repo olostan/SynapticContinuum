@@ -291,7 +291,7 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
     }
 }
 
-static bool floats_finite_bounded(const float* p, size_t n, float max_abs = 1e4f) {
+static bool floats_finite_bounded(const float* p, size_t n, float max_abs = 100.0f) {
     for (size_t i = 0; i < n; ++i) {
         if (!v4_isfinite(p[i]) || std::fabs(p[i]) > max_abs) return false;
     }
@@ -305,6 +305,9 @@ static bool weights_all_finite_bounded(const ModelWeightsPacket& w) {
         !floats_finite_bounded(w.W_z, static_cast<size_t>(V4_DIM) * V4_DIM) ||
         !floats_finite_bounded(w.W_c, static_cast<size_t>(V4_DIM) * V4_F1_BASE_DIM)) {
         return false;
+    }
+    for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
+        if (w.normalizer_std[j] < 1e-3f) return false;
     }
     if (w.has_p2b_interaction) {
         if (!floats_finite_bounded(w.W_g, static_cast<size_t>(V4_DIM) * V4_P2_RANK) ||

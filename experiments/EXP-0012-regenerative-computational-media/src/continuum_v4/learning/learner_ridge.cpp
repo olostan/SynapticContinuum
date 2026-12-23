@@ -303,7 +303,7 @@ RidgeFitMetrics LearnerRidge::fit(const std::vector<StoredSample>& samples,
     uint32_t f_active = V4_DIM;
     for (uint32_t j = 0; j < V4_F1_BASE_DIM; ++j) {
         const double sd = std::sqrt(var_f1[j] / wsum);
-        if (sd > 1e-5) {
+        if (std::isfinite(sd) && sd > 1e-3) {
             out_model.normalizer_std[j] = static_cast<float>(sd);
             ++f_active;
         } else {
