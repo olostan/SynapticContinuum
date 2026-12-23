@@ -27,3 +27,12 @@
 ## D-C02-004 — `P1` Scope-Safety & `cand_dt_ms` Floor
 - **Decision:** Reject `P1` candidates when `scope_compatible == 0` or `domain_compatible == 0`, floor `cand_dt_ms >= 50.0f`, and clamp `ratio` to `[0.25f, 2.0f]` (down from `4.0f`).
 - **Why:** Addresses Campaign 01's `P1` displacement amplification (`0.628–0.896`) and prevents depicted/cross-domain events from directly extrapolating physical trajectories.
+- **Verified in E1 (real `EG2`, 8 seeds):** `P1_SCOPE_SAFE` rejected `29/182 (15.9%)` incompatible cross-scope/domain NN matches and beat `P1_UNSAFE` overall (`0.5234` vs `0.5251`), `h_rel` (`0.2140` vs `0.2211`), and `h_scope` (`0.0894` vs `0.0933`).
+
+## D-C02-005 — Experiment E1b: Train-Only Residual-Aligned `U, V` in `LearnerRidge` (Honest Negative)
+- **Hypothesis:** In E1 (`n=8` seeds, real 512-item `EG2`), `P2b_FULL` (`0.4917`) with fixed random Gaussian `U, V` tied `P2a_FULL` (`0.4916`) within `0.0001`. Replacing random `U, V` with train-only deflated alternating power iteration (`align_p2b_uv = true`) might unlock stronger semantic×context bilinear interactions.
+- **Observed Result (`eval_c02_real_e1b.json`, 8 seeds):** **Negative.** `P2b_ALIGNED` scored `0.4935 ± 0.0008` (`h_rel=0.1422`, `h_scope=0.0815`, `h_time=0.1579`), slightly **worse** than both `P2a_FULL` (`0.4916`, `h_rel=0.1403`, `h_scope=0.0814`, `h_time=0.1552`) and `P2b_RANDOM` (`0.4917`, `h_rel=0.1403`, `h_scope=0.0815`, `h_time=0.1551`).
+- **Diagnosis & Decision:** Greedy deflated power iteration on the largest train residual vectors overfits small-`N` (`N=218`) anisotropic `EG2` noise. Keep `align_p2b_uv = false` as default (preserving the option for larger-`N` regimes) and pivot to **anisotropy-centered residuals, explicit contextual-applicability gating (`P2g`), and cross-slot attention pooling (`F2-Attn`)** in parallel via `@laws-context`.
+
+## D-C02-006 — Multi-Node Research Fan-Out (No Duplicate Cross-Host Runs)
+- **Owner guidance (`14:15 PST`):** Cross-platform parity is already verified (`1e-7` across CPU, `cuda:0`, `cuda:1`, and `m5` Metal). Assign **distinct scientific investigations** to each node (`x299 cuda:0` law/transfer matrix, `x299 cuda:1` sibling silence-intervention forks, `lenobox` 6 matched feature ablations, `m5` real-text prefix `EG2` encoding + high-track Metal profiling) to maximize research velocity.

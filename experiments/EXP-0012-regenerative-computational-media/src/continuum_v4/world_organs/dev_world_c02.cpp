@@ -447,7 +447,7 @@ C02ObservationPacket DevWorldC02::build_packet(const C02CatalogItem& it,
     pkt.geom_key = cfg_.geom_key;
     pkt.public_release_seq = seq;
     pkt.sim_time_ms = sim_time_ms;
-    pkt.track_hint = track_idx;
+    pkt.track_hint = 1ULL + track_idx;  // 0 is reserved for unknown track_hint in V4 runtime
     pkt.source_id_hash = prefix_only
                              ? fnv1a64_cstr("shared_prefix_src")
                              : fnv1a64(it.source_id.data(), it.source_id.size());

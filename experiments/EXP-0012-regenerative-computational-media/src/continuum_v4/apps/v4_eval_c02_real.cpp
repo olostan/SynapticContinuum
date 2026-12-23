@@ -44,6 +44,9 @@ enum ArmId : int {
     ARM_P2B_ABL_SCOPE,
     ARM_P2B_ABL_TIME,
     ARM_P2B_ABL_HIST,
+    ARM_P2B_ALIGNED,
+    ARM_P2B_ALIGNED_ABL_EPI,
+    ARM_P2B_ALIGNED_ABL_SCOPE,
     ARM_COUNT
 };
 
@@ -59,7 +62,10 @@ const char* kArmNames[ARM_COUNT] = {
     "P2b_ABL_EPI",
     "P2b_ABL_SCOPE",
     "P2b_ABL_TIME",
-    "P2b_ABL_HIST"
+    "P2b_ABL_HIST",
+    "P2b_ALIGNED",
+    "P2b_ALIGNED_ABL_EPI",
+    "P2b_ALIGNED_ABL_SCOPE"
 };
 
 float cos_err(const float a[V4_DIM], const float b[V4_DIM]) {
@@ -166,8 +172,10 @@ ContextBuilderConfig arm_cb_cfg(ArmId arm) {
     cfg.shortlist_cap = 16u;
     switch (arm) {
         case ARM_P2B_ABL_REL:   cfg.ablate_relations       = true; break;
-        case ARM_P2B_ABL_EPI:   cfg.ablate_epistemic       = true; break;
-        case ARM_P2B_ABL_SCOPE: cfg.ablate_scope           = true; break;
+        case ARM_P2B_ABL_EPI:
+        case ARM_P2B_ALIGNED_ABL_EPI:   cfg.ablate_epistemic = true; break;
+        case ARM_P2B_ABL_SCOPE:
+        case ARM_P2B_ALIGNED_ABL_SCOPE: cfg.ablate_scope     = true; break;
         case ARM_P2B_ABL_TIME:  cfg.ablate_multiscale_time = true; break;
         case ARM_P2B_ABL_HIST:  cfg.ablate_history         = true; break;
         default: break;
@@ -455,7 +463,8 @@ int main(int argc, char** argv) {
         bool model_ok[ARM_COUNT]{};
         static const ArmId kLearnedArms[] = {
             ARM_P2A_FULL, ARM_P2B_FULL, ARM_P2B_ABL_REL, ARM_P2B_ABL_EPI,
-            ARM_P2B_ABL_SCOPE, ARM_P2B_ABL_TIME, ARM_P2B_ABL_HIST
+            ARM_P2B_ABL_SCOPE, ARM_P2B_ABL_TIME, ARM_P2B_ABL_HIST,
+            ARM_P2B_ALIGNED, ARM_P2B_ALIGNED_ABL_EPI, ARM_P2B_ALIGNED_ABL_SCOPE
         };
         LearnerRidge learner;
         for (ArmId arm : kLearnedArms) {
@@ -481,6 +490,9 @@ int main(int argc, char** argv) {
             }
             RidgeFitConfig rcfg{};
             rcfg.fit_p2b = (arm != ARM_P2A_FULL);
+            rcfg.align_p2b_uv = (arm == ARM_P2B_ALIGNED ||
+                                 arm == ARM_P2B_ALIGNED_ABL_EPI ||
+                                 arm == ARM_P2B_ALIGNED_ABL_SCOPE);
             rcfg.model_version = 1u;
             rcfg.seed = static_cast<uint32_t>(seed ^ (static_cast<uint64_t>(arm) * 0x9E3779B9u));
             auto fm = learner.fit(samples, rcfg, models[arm]);
