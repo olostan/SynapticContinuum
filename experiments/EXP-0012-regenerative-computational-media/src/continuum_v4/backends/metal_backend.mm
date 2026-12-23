@@ -710,6 +710,7 @@ private:
         }
 
         const size_t bytes_out   = size_t(rc) * sizeof(BatchOutputItem);
+        const auto t_copy0 = std::chrono::steady_clock::now();
         if (rc > 0 && out_items) {
             std::memcpy(out_items, [buf_out_[s] contents], bytes_out);
         }
@@ -722,7 +723,8 @@ private:
         const double kern_ms = (gpu_ms > 0.0)
             ? gpu_ms
             : std::chrono::duration<double, std::milli>(t_kern - t_up).count();
-        const double pub_ms  = std::chrono::duration<double, std::milli>(t_end - t_kern).count();
+        // Pure host copy-out time (excludes async host poll/scheduling lag between GPU completion and finalize_slot).
+        const double pub_ms  = std::chrono::duration<double, std::milli>(t_end - t_copy0).count();
         const uint64_t h2d_b = slot_h2d_bytes_[s];
         const uint64_t h2d_raw = slot_h2d_raw_equiv_[s];
         const uint64_t d2h_b = uint64_t(bytes_out + size_t(rc) * sizeof(uint32_t));
