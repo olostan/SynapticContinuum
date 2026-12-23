@@ -25,6 +25,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -337,6 +338,314 @@ static void test_serialize_roundtrip(const std::string& fixture_path, const Geom
           " next_pkts=" + std::to_string(n1.size()));
 }
 
+static std::unordered_map<uint64_t, uint32_t> build_fp_to_idx(const DevWorld& w) {
+    std::unordered_map<uint64_t, uint32_t> m;
+    for (uint32_t i = 0; i < w.item_count(); ++i) {
+        const float* v = w.item_vector(i);
+        if (v) m[vec_fingerprint(v)] = i;
+    }
+    return m;
+}
+
+static std::string format_idx_set(const std::set<uint32_t>& s) {
+    if (s.empty()) return "{}";
+    std::string out = "{";
+    uint32_t start = *s.begin(), prev = start;
+    bool first = true;
+    auto flush = [&](uint32_t a, uint32_t b) {
+        if (!first) out += ",";
+        first = false;
+        if (a == b) out += std::to_string(a);
+        else out += std::to_string(a) + "-" + std::to_string(b);
+    };
+    for (auto it = std::next(s.begin()); it != s.end(); ++it) {
+        if (*it == prev + 1u) {
+            prev = *it;
+        } else {
+            flush(start, prev);
+            start = prev = *it;
+        }
+    }
+    flush(start, prev);
+    out += "}";
+    return out;
+}
+
+static void test_role_and_target_split_audit(const std::string& fixture_path, const GeometryProfile& gp) {
+    std::printf("\n--- Realized Per-Role & Target Item-Index Audit (Finding #4) ---\n");
+    const WorldSplit splits[] = {
+        WorldSplit::TRAIN_DEV,
+        WorldSplit::HOLDOUT_EPISODE,
+        WorldSplit::HOLDOUT_COMBO,
+        WorldSplit::HOLDOUT_REGIME,
+        WorldSplit::HOLDOUT_XLING
+    };
+    const std::vector<std::string> role_keys = {
+        "ENTITY", "SUPPORT", "RELATION", "MOTION", "CONTEXT",
+        "OCCLUDED", "CONFIRM", "CONTRADICT", "DEPICTED", "PHYSICAL",
+        "ACTION_EFFECT", "TARGET_T1", "TARGET_T2"
+    };
+
+    // Map: split_idx -> role_key -> set of realized item indices
+    std::map<std::string, std::map<std::string, std::set<uint32_t>>> realized;
+
+    for (WorldSplit sp : splits) {
+        DevWorld w;
+        std::string err;
+        w.load_fixture(fixture_path, gp, &err);
+        w.reset(202601ULL + static_cast<uint64_t>(sp), 1ULL);
+        w.set_split(sp);
+        auto fp2idx = build_fp_to_idx(w);
+
+        TrackConfig cfg;
+        cfg.num_tracks = 64u;
+        cfg.step_interval_ms = 2000u;
+        cfg.horizon_ms = 500u;
+        cfg.min_delay_ms = 0u;
+        cfg.max_delay_ms = 100u;
+        cfg.alt_source_prob = 0.5f;
+        cfg.contradiction_prob = 0.4f;
+        cfg.occlusion_prob = 0.25f;
+        cfg.multi_instance_prob = 1.0f;
+        cfg.stagger_start = true;
+        cfg.diverse_regimes = true;
+        cfg.record_truths = true;
+        w.configure_multi_track(cfg);
+
+        std::vector<ObservationPacket> pkts;
+        for (uint64_t t = 0; t <= 6000ULL; t += 250ULL) {
+            w.advance_to(t, t, pkts);
+        }
+
+        const std::string sname = DevWorld::split_name(sp);
+        const uint64_t alt_hash = w.alt_sensor_hash();
+        for (const auto& p : pkts) {
+            auto it = fp2idx.find(vec_fingerprint(p.z_256));
+            if (it == fp2idx.end()) continue;
+            const uint32_t idx = it->second;
+            const MemberRole mr = static_cast<MemberRole>(p.member_role);
+
+            if (p.source_id_hash == alt_hash) {
+                if (p.is_correction) realized[sname]["CONTRADICT"].insert(idx);
+                else realized[sname]["CONFIRM"].insert(idx);
+                continue;
+            }
+            if (p.occluded_flag && mr == MemberRole::ENTITY) {
+                realized[sname]["OCCLUDED"].insert(idx);
+            }
+            if (mr == MemberRole::SUPPORT) {
+                realized[sname]["SUPPORT"].insert(idx);
+            } else if (mr == MemberRole::RELATION) {
+                realized[sname]["RELATION"].insert(idx);
+            } else if (mr == MemberRole::MOTION) {
+                realized[sname]["MOTION"].insert(idx);
+            } else if (mr == MemberRole::CONTEXT) {
+                realized[sname]["CONTEXT"].insert(idx);
+            } else if (mr == MemberRole::ACTION_EFFECT) {
+                realized[sname]["ACTION_EFFECT"].insert(idx);
+            } else if (mr == MemberRole::ENTITY) {
+                if (p.depicted_hint == 2u) realized[sname]["DEPICTED"].insert(idx);
+                else if (idx >= 326u && idx <= 331u) realized[sname]["PHYSICAL"].insert(idx);
+                else if (idx >= 338u && idx <= 343u) realized[sname]["PHYSICAL"].insert(idx);
+                else if (!p.occluded_flag && (p.group_id.id.local_seq % 4ULL) == 1ULL) {
+                    realized[sname]["ENTITY"].insert(idx);
+                }
+            }
+        }
+
+        // Collect realized released future targets (t1: horizon <= 600ms, t2: target_time_ms - anchor_time_ms == 500ms after t1)
+        // Use truth ordering: even truths are t1, odd truths are t2 in emit_track_episode.
+        const auto& trs = w.scientist_truths();
+        for (size_t ti = 0; ti < trs.size(); ++ti) {
+            if (trs[ti].target_release_seq == 0ULL) continue;
+            if ((ti % 2u) == 0u) realized[sname]["TARGET_T1"].insert(trs[ti].true_item_idx);
+            else realized[sname]["TARGET_T2"].insert(trs[ti].true_item_idx);
+        }
+    }
+
+    const std::string tr_name = DevWorld::split_name(WorldSplit::TRAIN_DEV);
+    std::printf("%-14s | %-12s | %-14s | %-14s | %-14s | %-14s\n",
+                "Role/Target", "train_dev(n)", "ho_episode(ov)", "ho_combo(ov)", "ho_regime(ov)", "ho_xling(ov)");
+    std::printf("---------------+--------------+----------------+----------------+----------------+---------------\n");
+    auto ov_cnt = [](const std::set<uint32_t>& a, const std::set<uint32_t>& b) -> size_t {
+        size_t c = 0;
+        for (uint32_t x : b) if (a.count(x)) ++c;
+        return c;
+    };
+    for (const auto& rk : role_keys) {
+        const auto& tr_s = realized[tr_name][rk];
+        const auto& ep_s = realized[DevWorld::split_name(WorldSplit::HOLDOUT_EPISODE)][rk];
+        const auto& cb_s = realized[DevWorld::split_name(WorldSplit::HOLDOUT_COMBO)][rk];
+        const auto& rg_s = realized[DevWorld::split_name(WorldSplit::HOLDOUT_REGIME)][rk];
+        const auto& xl_s = realized[DevWorld::split_name(WorldSplit::HOLDOUT_XLING)][rk];
+        std::printf("%-14s | %4zu         | %4zu (%2zu)      | %4zu (%2zu)      | %4zu (%2zu)      | %4zu (%2zu)\n",
+                    rk.c_str(), tr_s.size(),
+                    ep_s.size(), ov_cnt(tr_s, ep_s),
+                    cb_s.size(), ov_cnt(tr_s, cb_s),
+                    rg_s.size(), ov_cnt(tr_s, rg_s),
+                    xl_s.size(), ov_cnt(tr_s, xl_s));
+    }
+    std::printf("\nRealized index ranges:\n");
+    for (const auto& rk : role_keys) {
+        std::printf("  %s:\n", rk.c_str());
+        for (WorldSplit sp : splits) {
+            const std::string sn = DevWorld::split_name(sp);
+            const auto& s = realized[sn][rk];
+            if (!s.empty()) std::printf("    %-16s: %s\n", sn.c_str(), format_idx_set(s).c_str());
+        }
+    }
+
+    // Core check: ENTITY pool is strictly disjoint from train_dev across all 4 holdouts.
+    const auto& tr_ent = realized[tr_name]["ENTITY"];
+    const size_t ent_ov_ep = ov_cnt(tr_ent, realized["holdout_episode"]["ENTITY"]);
+    const size_t ent_ov_cb = ov_cnt(tr_ent, realized["holdout_combo"]["ENTITY"]);
+    const size_t ent_ov_rg = ov_cnt(tr_ent, realized["holdout_regime"]["ENTITY"]);
+    const size_t ent_ov_xl = ov_cnt(tr_ent, realized["holdout_xling"]["ENTITY"]);
+    check(ent_ov_ep == 0 && ent_ov_cb == 0 && ent_ov_rg == 0 && ent_ov_xl == 0 &&
+          !tr_ent.empty(),
+          "audit_entity_strictly_disjoint",
+          "ov(ep/cb/rg/xl)=" + std::to_string(ent_ov_ep) + "/" + std::to_string(ent_ov_cb) +
+          "/" + std::to_string(ent_ov_rg) + "/" + std::to_string(ent_ov_xl));
+}
+
+static void test_passive_vs_action_separation(const std::string& fixture_path, const GeometryProfile& gp) {
+    DevWorld w;
+    std::string err;
+    w.load_fixture(fixture_path, gp, &err);
+    w.reset(5555ULL, 1ULL);
+    w.set_split(WorldSplit::TRAIN_DEV);
+    TrackConfig cfg;
+    cfg.num_tracks = 32u;
+    cfg.step_interval_ms = 2000u;
+    cfg.horizon_ms = 500u;
+    cfg.alt_source_prob = 0.4f;
+    cfg.contradiction_prob = 0.25f;
+    cfg.multi_instance_prob = 0.8f;
+    cfg.diverse_regimes = true;
+    cfg.record_truths = true;
+    w.configure_multi_track(cfg);
+
+    std::vector<ObservationPacket> passive_pkts;
+    for (uint64_t t = 0; t <= 4000ULL; t += 500ULL) {
+        w.advance_to(t, t, passive_pkts);
+    }
+
+    uint32_t nonzero_passive_action = 0;
+    uint32_t passive_action_effect_role = 0;
+    for (const auto& p : passive_pkts) {
+        if (p.action_code != 0u) ++nonzero_passive_action;
+        if (p.member_role == static_cast<uint8_t>(MemberRole::ACTION_EFFECT)) ++passive_action_effect_role;
+    }
+    uint32_t passive_action_conditioned_truths = 0;
+    for (const auto& tr : w.scientist_truths()) {
+        if (tr.episode_kind == EpisodeKind::ACTION_CONDITIONED) ++passive_action_conditioned_truths;
+    }
+
+    check(!passive_pkts.empty() && nonzero_passive_action == 0u &&
+          passive_action_effect_role == 0u && passive_action_conditioned_truths == 0u,
+          "passive_multitrack_zero_action_codes",
+          "pkts=" + std::to_string(passive_pkts.size()) +
+          " nonzero_act=" + std::to_string(nonzero_passive_action) +
+          " act_eff_role=" + std::to_string(passive_action_effect_role) +
+          " act_cond_truths=" + std::to_string(passive_action_conditioned_truths));
+
+    // Real agent-selected action via apply_action() must still emit action_code > 0 and ACTION_EFFECT.
+    std::vector<ObservationPacket> act_pkts;
+    w.apply_action(WorldAction::PUSH, 4500ULL, 4500ULL, act_pkts);
+    bool has_act_code = false, has_act_effect = false;
+    for (const auto& p : act_pkts) {
+        if (p.action_code == static_cast<uint32_t>(WorldAction::PUSH)) has_act_code = true;
+        if (p.member_role == static_cast<uint8_t>(MemberRole::ACTION_EFFECT)) has_act_effect = true;
+    }
+    check(has_act_code && has_act_effect, "apply_action_emits_real_action_and_effect",
+          "act_pkts=" + std::to_string(act_pkts.size()));
+}
+
+static void test_prospective_transition(const std::string& fixture_path, const GeometryProfile& gp) {
+    DevWorld w1;
+    std::string err;
+    w1.load_fixture(fixture_path, gp, &err);
+    w1.reset(9991ULL, 1ULL);
+    w1.set_split(WorldSplit::TRAIN_DEV);
+    TrackConfig cfg;
+    cfg.num_tracks = 16u;
+    cfg.step_interval_ms = 2000u;
+    cfg.horizon_ms = 500u;
+    cfg.diverse_regimes = false;
+    cfg.record_truths = true;
+    w1.configure_multi_track(cfg);
+
+    // Advance so pending t1/t2 scheduled packets exist.
+    std::vector<ObservationPacket> pre_pkts;
+    w1.advance_to(1000ULL, 1000ULL, pre_pkts);
+    w1.enqueue_action(WorldAction::LIFT, 1000ULL, 500ULL);
+    const uint64_t rel_before = w1.current_public_release_seq();
+
+    // Serialize train_dev state.
+    std::vector<uint8_t> blob;
+    w1.serialize_state(blob);
+
+    // Deserialize with NO override -> must stay TRAIN_DEV with 16 tracks.
+    DevWorld w2;
+    w2.load_fixture(fixture_path, gp, &err);
+    const bool deser_ok = w2.deserialize_state(blob.data(), blob.size());
+    check(deser_ok &&
+          w2.effective_split() == WorldSplit::TRAIN_DEV &&
+          w2.effective_num_tracks() == 16u &&
+          w2.current_public_release_seq() == rel_before,
+          "transition_deserialize_no_override_stays_train_dev",
+          std::string("split=") + DevWorld::split_name(w2.effective_split()) +
+          " tracks=" + std::to_string(w2.effective_num_tracks()));
+
+    // Apply prospective transition to HOLDOUT_REGIME, 64 tracks, diverse_regimes=true.
+    auto tr_res = w2.apply_prospective_transition(WorldSplit::HOLDOUT_REGIME, 64u, true);
+    check(tr_res.applied &&
+          tr_res.prev_split == WorldSplit::TRAIN_DEV &&
+          tr_res.effective_split == WorldSplit::HOLDOUT_REGIME &&
+          tr_res.prev_tracks == 16u &&
+          tr_res.effective_tracks == 64u &&
+          tr_res.drained_pending_packets > 0u &&
+          tr_res.drained_pending_actions == 1u &&
+          tr_res.release_watermark == rel_before &&
+          w2.effective_split() == WorldSplit::HOLDOUT_REGIME &&
+          w2.effective_num_tracks() == 64u,
+          "apply_prospective_transition_metadata",
+          "drained_pkts=" + std::to_string(tr_res.drained_pending_packets) +
+          " drained_acts=" + std::to_string(tr_res.drained_pending_actions) +
+          " watermark=" + std::to_string(tr_res.release_watermark));
+
+    // Advance after transition; release_seq must remain strictly monotone > watermark,
+    // and emitted ENTITY items must be actual holdout_regime indices (zero 128..139 train_dev entity indices!).
+    auto fp2idx = build_fp_to_idx(w2);
+    std::vector<ObservationPacket> post_pkts;
+    w2.advance_to(3000ULL, 3000ULL, post_pkts);
+    bool mono = !post_pkts.empty();
+    uint64_t prev_rel = tr_res.release_watermark;
+    uint32_t train_dev_entity_leak = 0;
+    uint32_t holdout_regime_entity_cnt = 0;
+    for (const auto& p : post_pkts) {
+        if (p.public_release_seq <= prev_rel) mono = false;
+        prev_rel = p.public_release_seq;
+        if (p.member_role == static_cast<uint8_t>(MemberRole::ENTITY) && p.depicted_hint == 1u && !p.occluded_flag) {
+            auto it = fp2idx.find(vec_fingerprint(p.z_256));
+            if (it != fp2idx.end()) {
+                const uint32_t idx = it->second;
+                if (idx >= 128u && idx <= 139u) ++train_dev_entity_leak;
+                if ((idx >= 288u && idx <= 295u) || (idx >= 310u && idx <= 311u) ||
+                    (idx >= 318u && idx <= 319u) || (idx >= 140u && idx <= 151u)) {
+                    ++holdout_regime_entity_cnt;
+                }
+            }
+        }
+    }
+    check(mono && train_dev_entity_leak == 0u && holdout_regime_entity_cnt > 0u,
+          "post_transition_monotone_and_holdout_regime_items",
+          "post_pkts=" + std::to_string(post_pkts.size()) +
+          " first_rel=" + std::to_string(post_pkts.empty() ? 0 : post_pkts.front().public_release_seq) +
+          " td_ent_leak=" + std::to_string(train_dev_entity_leak) +
+          " ho_reg_ent=" + std::to_string(holdout_regime_entity_cnt));
+}
+
 int main(int argc, char** argv) {
     std::string fixture_path;
     for (int i = 1; i < argc; ++i) {
@@ -361,6 +670,9 @@ int main(int argc, char** argv) {
     test_multi_track_scale(fixture_path, gp, 1024u);
     test_disjoint_splits(fixture_path, gp);
     test_serialize_roundtrip(fixture_path, gp);
+    test_role_and_target_split_audit(fixture_path, gp);
+    test_passive_vs_action_separation(fixture_path, gp);
+    test_prospective_transition(fixture_path, gp);
 
     std::printf("=== Summary: %d failure(s) ===\n", g_failures);
     return g_failures == 0 ? 0 : 1;

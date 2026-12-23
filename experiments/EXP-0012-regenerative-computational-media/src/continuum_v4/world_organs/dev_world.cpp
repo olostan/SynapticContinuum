@@ -105,6 +105,60 @@ void DevWorld::set_regime(WorldRegime regime) {
     entity_.low_gravity_regime = (regime == WorldRegime::LOW_GRAVITY) ? 1u : 0u;
 }
 
+const char* DevWorld::split_name(WorldSplit s) {
+    switch (s) {
+        case WorldSplit::ALL:             return "all";
+        case WorldSplit::TRAIN_DEV:       return "train_dev";
+        case WorldSplit::HOLDOUT_EPISODE: return "holdout_episode";
+        case WorldSplit::HOLDOUT_COMBO:   return "holdout_combo";
+        case WorldSplit::HOLDOUT_REGIME:  return "holdout_regime";
+        case WorldSplit::HOLDOUT_XLING:   return "holdout_xling";
+    }
+    return "unknown";
+}
+
+DevWorld::WorldTransitionResult DevWorld::apply_prospective_transition(WorldSplit new_split,
+                                                                       uint32_t new_n_tracks,
+                                                                       bool diverse_regimes) {
+    WorldTransitionResult res;
+    res.prev_split = split_;
+    res.prev_tracks = effective_num_tracks();
+    res.drained_pending_packets = static_cast<uint32_t>(scheduled_packets_.size());
+    res.drained_pending_actions = static_cast<uint32_t>(pending_actions_.size());
+
+    scheduled_packets_.clear();
+    pending_actions_.clear();
+    entity_.pending_action = 0u;
+    entity_.action_due_sim_ms = 0ULL;
+
+    split_ = new_split;
+    holdout_split_ = (new_split != WorldSplit::TRAIN_DEV && new_split != WorldSplit::ALL);
+
+    // Derive distinct post-transition RNG state from current rng_state_ and sim_ms_,
+    // while keeping release_seq_, sim_ms_, packet_seq_, and episode_seq_ strictly monotone.
+    uint64_t trans_seed = rng_state_ ^ (sim_ms_ * 0x9E3779B97F4A7C15ULL) ^
+                          (static_cast<uint64_t>(new_split) * 0xBF58476D1CE4E5B9ULL) ^
+                          (static_cast<uint64_t>(new_n_tracks) * 0x94D049BB133111EBULL);
+    splitmix64(trans_seed);
+    rng_state_ = trans_seed;
+
+    if (new_n_tracks > 1u) {
+        TrackConfig cfg = track_cfg_;
+        cfg.num_tracks = new_n_tracks;
+        cfg.diverse_regimes = diverse_regimes;
+        configure_multi_track(cfg);
+    } else if (multi_track_enabled_) {
+        disable_multi_track();
+    }
+
+    res.effective_split = split_;
+    res.effective_tracks = effective_num_tracks();
+    // release_seq_ is the last emitted public_release_seq (0 if none emitted yet).
+    res.release_watermark = release_seq_;
+    res.applied = true;
+    return res;
+}
+
 uint64_t DevWorld::next_rand() { return splitmix64(rng_state_); }
 uint64_t DevWorld::next_rand_state(uint64_t& state) { return splitmix64(state); }
 
@@ -652,7 +706,9 @@ void DevWorld::emit_track_episode(uint32_t track_idx,
     const bool multi_inst = (rand_f() < track_cfg_.multi_instance_prob);
     const bool depicted_ep = (splitmix64(tr.rng_state) % 10ULL == 0ULL);
     const uint8_t depicted = depicted_ep ? 2u : 1u;
-    const uint32_t action = static_cast<uint32_t>(splitmix64(tr.rng_state) % 7ULL);
+    // Passive multi-track episodes MUST NOT stamp random non-zero action_code (1..6)
+    // or ACTION_EFFECT outcomes; apply_action() is the sole source of agent-selected actions.
+    constexpr uint32_t action = 0u;
 
     const uint32_t ent_idx  = depicted_ep ? pick_c01_item(tr.rng_state, "depicted", reg, 0)
                                           : pick_c01_item(tr.rng_state, "entity", reg, 0);
@@ -663,8 +719,7 @@ void DevWorld::emit_track_episode(uint32_t track_idx,
     const uint32_t ctx_idx  = pick_c01_item(tr.rng_state, "context", reg, 0);
     const uint32_t t1_idx   = occluded ? pick_c01_item(tr.rng_state, "occluded", reg, 0)
                                        : pick_c01_item(tr.rng_state, "motion", reg, 0);
-    const uint32_t t2_idx   = (action != 0u) ? pick_c01_item(tr.rng_state, "action_effect", reg, 0)
-                                             : pick_c01_item(tr.rng_state, "confirm", reg, 0);
+    const uint32_t t2_idx   = pick_c01_item(tr.rng_state, "confirm", reg, 0);
 
     tr.entity.occluded = occluded ? 1u : 0u;
     tr.entity.depicted_mode = depicted;
@@ -699,7 +754,7 @@ void DevWorld::emit_track_episode(uint32_t track_idx,
                      hidden_entity, switch_state, indep_grp, t1_idx, occluded);
         tr2_idx = static_cast<int32_t>(truths_.size());
         record_truth(0ULL, 0ULL, t1_ms, t2_ms,
-                     t2_ms - t1_ms, EpisodeKind::ACTION_CONDITIONED,
+                     t2_ms - t1_ms, EpisodeKind::MOTION_ROLL_DROP,
                      hidden_entity, switch_state, indep_grp, t2_idx, false);
     }
 

@@ -245,6 +245,22 @@ public:
         holdout_split_ = (split != WorldSplit::ALL && split != WorldSplit::TRAIN_DEV);
     }
     WorldSplit split() const { return split_; }
+    struct WorldTransitionResult {
+        WorldSplit prev_split = WorldSplit::ALL;
+        WorldSplit effective_split = WorldSplit::ALL;
+        uint32_t   prev_tracks = 1u;
+        uint32_t   effective_tracks = 1u;
+        uint32_t   drained_pending_packets = 0u;
+        uint32_t   drained_pending_actions = 0u;
+        uint64_t   release_watermark = 0ULL;
+        bool       applied = false;
+    };
+    WorldTransitionResult apply_prospective_transition(WorldSplit new_split,
+                                                       uint32_t new_n_tracks,
+                                                       bool diverse_regimes);
+    WorldSplit effective_split() const { return split_; }
+    uint32_t effective_num_tracks() const { return multi_track_enabled_ ? static_cast<uint32_t>(tracks_.size()) : 1u; }
+    static const char* split_name(WorldSplit s);
     const WorldEntityState& entity_state() const { return entity_; }
 
     // Configure naturally scaled independent concurrent active tracks (Campaign 01).
