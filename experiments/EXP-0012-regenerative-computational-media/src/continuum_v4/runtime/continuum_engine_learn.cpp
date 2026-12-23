@@ -255,6 +255,9 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
         std::vector<EvidenceRecord> evs;
         matcher_->ingest_observation(item.obs, item.published_act_id, evs);
         for (const auto& ev : evs) {
+            if (ev.valid_prospective) {
+                on_native_acq_evidence(ev);
+            }
             std::lock_guard<std::mutex> lk(stats_mu_);
             metrics_.evidence_matched += 1ULL;
             if (ev.status == EvidenceStatus::CENSORED_UNKNOWN) {
@@ -1090,7 +1093,12 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"relation_route_hits\":" << m.relation_route_hits
        << ",\"revision_route_hits\":" << m.revision_route_hits
        << ",\"p1_scope_rejected\":" << m.p1_scope_rejected
-       << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false");
+       << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
+       << ",\"native_acq_revisions\":" << m.native_acq_revisions
+       << ",\"native_acq_relations\":" << m.native_acq_relations
+       << ",\"native_acq_sources_tracked\":" << m.native_acq_sources_tracked
+       << ",\"organ_hints_ingested\":" << m.organ_hints_ingested
+       << ",\"organ_hints_rejected_leak\":" << m.organ_hints_rejected_leak;
     os << ",\"p2_batch_selected_p2\":" << m.p2_batch_selected_p2
        << ",\"p2_batch_selected_p1_alt\":" << m.p2_batch_selected_p1_alt
        << ",\"p2_forecast_unavailable\":" << m.p2_forecast_unavailable

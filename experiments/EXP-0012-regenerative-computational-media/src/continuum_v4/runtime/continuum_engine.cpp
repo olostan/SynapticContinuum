@@ -345,6 +345,8 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         wcfg.num_tracks = std::max<uint32_t>(1u, cfg_.n_tracks);
         wcfg.step_interval_ms = std::max<uint32_t>(50u, cfg_.world_step_ms);
         wcfg.suffix_swap_arm = cfg_.c02_suffix_swap_arm;
+        wcfg.strip_metadata = cfg_.c02_strip_metadata;
+        wcfg.flip_source_reliability = cfg_.c02_flip_source_reliability;
         wcfg.geom_key = geom_.key;
         if (cfg_.c02_split == "train_dev") wcfg.split = C02Split::TRAIN_DEV;
         else if (cfg_.c02_split == "holdout_relation") wcfg.split = C02Split::HOLDOUT_RELATION;
@@ -358,6 +360,11 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         }
         if (cfg_.silence_end_ms > cfg_.silence_start_ms) {
             c02_world_->set_silence_window(cfg_.silence_start_ms, cfg_.silence_end_ms);
+        }
+    }
+    if (!cfg_.organ_hints_jsonl.empty()) {
+        if (!load_organ_hints_jsonl(cfg_.organ_hints_jsonl, err)) {
+            return false;
         }
     }
     matcher_ = std::make_unique<EvidenceMatcher>(cfg_.initial_ns_epoch + 1000ULL);
@@ -840,6 +847,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 metrics_.observed_ingested += 1ULL;
             }
             last_rel_seq_ = std::max(last_rel_seq_, cp.public_release_seq);
+            on_native_acq_observe(om, cp.z256, lifetime_ms);
 
             // Feed evidence matcher as ObservationPacket (for prospective settlement)
             ObservationPacket compat_obs{};
@@ -2194,6 +2202,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     // Drain any already-completed OrganHub responses before ingesting new future observations
     step_s4_organs_and_initiative(lifetime_ms, {});
     ingest_world_packets(lifetime_ms, err);
+    if (!cfg_.organ_hints_jsonl.empty()) {
+        ingest_organ_hints_step(lifetime_ms);
+    }
 
     // AUD-V4-030: Publish DeficitLaneAllocator budgets from current modulation snapshot
     {
