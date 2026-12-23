@@ -36,3 +36,14 @@
 
 ## D-C02-006 — Multi-Node Research Fan-Out (No Duplicate Cross-Host Runs)
 - **Owner guidance (`14:15 PST`):** Cross-platform parity is already verified (`1e-7` across CPU, `cuda:0`, `cuda:1`, and `m5` Metal). Assign **distinct scientific investigations** to each node (`x299 cuda:0` law/transfer matrix, `x299 cuda:1` sibling silence-intervention forks, `lenobox` 6 matched feature ablations, `m5` real-text prefix `EG2` encoding + high-track Metal profiling) to maximize research velocity.
+
+## D-C02-007 — Experiment E2: Alternative Contextual Laws (`P2g_GATED`, `F2_ATTN`, Centered Cosine)
+- **Motivation:** After E1b (`P2b_ALIGNED`) showed small-`N` overfitting against `P2a_FULL`, `@laws-context` tested 3 genuinely distinct contextual mechanisms (`apps/v4_eval_c02_alt_laws.cpp`, `n=8` seeds, real 512-item `EG2`, zero leakage).
+- **Key Findings (`eval_c02_alt_laws.json`):**
+  1. **Anisotropy trap caught:** Removing `EG2`'s shared `0.79±0.03` cone via train-only `mu_z` revealed that raw `F2_ATTN_P2a` (`0.4673`) won raw overall largely by shrinking hash-derived orthogonal `h_sswap` prefixes toward the train mean (`1.0015 -> 0.9417`); centered `h_sswap ≈ 1.00` on all arms.
+  2. **Heterogeneous winners:** **`P2g_GATED`** (smooth learned applicability gate `sigmoid(w^T c_meta + b)`, zero hardcoded rules!) won **`holdout_relation` (`0.1344` std / `0.6845` cen)** and **`holdout_time` (`0.1421` std / `0.7007` cen)** — **breaking `NO_MOTION` (`0.1542`) on `h_time` for the first time (`-0.0121`)** while spontaneously learning `gate(contradict)=0.5829 > gate(corroborate)=0.4935`. **`P2a_FULL`/`P2a_CENTERED`** remained strongest on **`holdout_scope` (`0.0814` std / `0.3870` cen vs `NO_MOTION 0.5237`, `-26.1%` cone-removed error)**. **`F2_ATTN_P2a`** cut context 8× (`704D -> 88D`) and **doubled epistemic revision sensitivity (`0.18714 ± 0.04178` vs `0.09045 ± 0.00720`, `ablate_epi = 0.00000`)**.
+- **Follow-up:** Running E2b with **real `EG2`-embedded 38 released text prefixes** (`v4_world_dev_c02_prefixes_eg2.bin`) + fresh confirmation seed band `20262001..20262008`.
+- **Metal profiling discovery (`e2_scale_metal`):** On `m5` Metal (`nt=8`), `kernel_ms=8,662.4 ms` vs `host_prep_ms=760.9 ms` (`h2d=5.7 ms`, `d2h=3.9 ms`) — GPU kernel time dominates because removing `float4*` vectorization in MSL (to avoid unaligned load UB at `ModelWeightsPacket` offset `24 % 16 == 8`) slowed the 704D dot loop by ~7×. Trivial future fix: pad `ModelWeightsPacket` header from 24 B to 32 B for 16-byte aligned `float4` loads.
+
+## D-C02-008 — Real Live `V4C2` Bug Caught & Fixed (`743d1ad`)
+- First live `ckpt-in` restore (`sibA_active_s20261223`) caught `continuum_engine_learn.cpp:686` writing `p.schema_version = 2u` instead of `3u`; `CheckpointStore::deserialize()` rightly rejected it. Fixed to `3u` (`743d1ad`) and rebuilt cleanly into `build_v4c2`.
