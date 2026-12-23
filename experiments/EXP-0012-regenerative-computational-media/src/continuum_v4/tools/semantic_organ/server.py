@@ -252,6 +252,7 @@ class SemanticOrganEngine:
             geom_key=q.geom_key if q.geom_key in self.allowed_geom_keys else self.geom_key,
             profile_fingerprint=self.profile_fingerprint,
             members=[],
+            reason=str(reason)[:128],
         )
         frame = encode_response(rp)
         if persist and req_fp:

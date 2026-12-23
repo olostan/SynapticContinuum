@@ -141,6 +141,7 @@ class ResponsePacket:
     geom_key: GeometryKey
     profile_fingerprint: str
     members: List[ReplyMember] = field(default_factory=list)
+    reason: str = ""
 
 
 @dataclass
@@ -447,6 +448,8 @@ def encode_response(resp: ResponsePacket) -> bytes:
         w.u8(len(m.external_refs))
         for ref in m.external_refs:
             w.str_u16(ref, MAX_STR_LEN)
+    if resp.status != STATUS_OK:
+        w.str_u16((resp.reason or "")[:MAX_STR_LEN], MAX_STR_LEN)
     return encode_frame(MSG_RESPONSE, bytes(w.buf))
 
 
@@ -483,6 +486,9 @@ def decode_response(payload: bytes) -> ResponsePacket:
         members.append(
             ReplyMember(srole, prim, shared, max(0.0, min(1.0, conf)), vec, rec_id, refs)
         )
+    reason = ""
+    if status != STATUS_OK and r.remaining() > 0:
+        reason = r.str_u16(MAX_STR_LEN)
     r.finish()
     if status == STATUS_OK:
         if len(members) < 1:
@@ -503,6 +509,7 @@ def decode_response(payload: bytes) -> ResponsePacket:
         geom_key=geom_key,
         profile_fingerprint=profile_fp,
         members=members,
+        reason=reason,
     )
 
 
