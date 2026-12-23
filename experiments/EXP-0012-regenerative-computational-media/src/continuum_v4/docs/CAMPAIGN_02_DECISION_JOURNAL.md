@@ -47,3 +47,20 @@
 
 ## D-C02-008 — Real Live `V4C2` Bug Caught & Fixed (`743d1ad`)
 - First live `ckpt-in` restore (`sibA_active_s20261223`) caught `continuum_engine_learn.cpp:686` writing `p.schema_version = 2u` instead of `3u`; `CheckpointStore::deserialize()` rightly rejected it. Fixed to `3u` (`743d1ad`) and rebuilt cleanly into `build_v4c2`.
+
+## D-C02-009 — Experiment E2b: Real-`EG2` 38-Prefix Prospective Confirmation (`ec17e42`)
+- Replaced hash-derived orthogonal `holdout_suffix_swap` prefixes with real `m5`-extracted `EG2` released-prefix vectors (`v4_world_dev_c02_prefixes_eg2.bin`, SHA256 `03e3d768...`, `zero_suffix_verified=true`) across **both** original (`20261223..20261230`) and **fresh confirmation** (`20262001..20262008`) 8-seed bands.
+- **Result (`eval_c02_alt_laws_realprefix*.json`):**
+  - **`P2g_GATED` won #1 decisively on BOTH standard & anisotropy-centered cosine across BOTH 8-seed bands:**
+    - Original: `0.0854±0.0002` std / `0.4346±0.0013` cen (`h_rel=0.1344`, `h_scope=0.0840`, `h_time=0.1421`, `h_sswap=0.0355`)
+    - Confirm: **`0.0856±0.0002` std / `0.4352±0.0013` cen** vs `P2a_FULL` (`0.0926±0.0069` / `0.4480±0.0286`), `P2b_FULL` (`0.0951±0.0090` / `0.4577±0.0365`), `NO_MOTION` (`0.0936` / `0.4381`), and `P0_SECANT` (`0.1557` / `0.4914`) — **35–45× lower seed variance!**
+  - **`F2_ATTN_P2a` artifact exposed:** fell to dead last (`0.1009±0.0167` std / `0.5057±0.0546` cen) once real `EG2` prefixes replaced orthogonal hashes.
+  - **Epistemic gate reproducible across both bands:** `gate(contradict)=0.5829/0.5820 > gate(corroborate)=0.4935/0.4965`, `ablate_epi=0.00000`.
+  - **Zero suffix leakage confirmed:** `ss_acc=0.500` across all 9 arms on both bands.
+- **Follow-up (`E2c`):** Dissecting `P2g_GATED` with leave-one-out ablations + `GATE_FIXED_0.5` + `GATE_SHUFFLED` controls and inspecting learned `w_gate` weights by scope/epistemic/time group.
+
+## D-C02-010 — Experiment E2c: Honest Control Dissection of `P2g_GATED` (`e86b4b5`)
+- **Critical Control Result (`eval_c02_p2g_dissect.json`, fresh confirm band `20262001..20262008`, `n=8`):**
+  - `P2g_GATE_1.0` (`0.0950±0.0004` std / `0.4907±0.0030` cen) → `P2g_GATE_FIXED_0.5` (`0.0858±0.0002` / `0.4355±0.0012`) → `P2g_GATE_SHUFFLED` (`0.0858±0.0002` / `0.4364±0.0013`) → **`P2g_FULL` (`0.0856±0.0002` / `0.4352±0.0013`)**.
+  - **Honest attribution:** **~97.5%** of `P2g_GATED`'s gain comes from **decoupling 256D semantic prediction from 704D overfitting + conservative step-size damping (`g ≈ 0.5`)**. The learned 44D metadata gate adds a **small, consistent, interpretable edge** (`-0.0002` std, `-0.0017` cen vs `GATE_FIXED_MEAN`, `-0.0013` on `h_scope` vs `GATE_FIXED_0.5`).
+  - **Top-10 learned gate weights** are exclusively epistemic & scope signals (`tail.max_contradict +0.0171`, `tail.min_applicability -0.0162`, `slot.eff_applicability -0.0158`, `slot.sk_reported +0.0157`, `slot.sk_direct -0.0155`, `slot.contradict_mass +0.0155`, `tail.fsk_direct -0.0118`, `slot.scope_nested +0.0110`, `slot.same_scope -0.0107`, `tail.fsk_reported +0.0106`), spontaneously ordering **`contradict=0.5820 > clean=0.5115 > corroborate=0.4965`** and **`REPORTED_CLAIM=0.5692 > RECORDING=0.5489 > DEPICTED=0.5347 > DIRECT=0.5121`** with **zero hardcoded rules**.
