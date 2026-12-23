@@ -217,14 +217,23 @@ def build_summary(run_dir: Optional[Path], url: Optional[str]) -> Dict[str, Any]
         "health": _first_present(srcs, "checkpoint_health", "ckpt_health", default="unavailable"),
         "last_saved_ms": _first_present(srcs, "last_checkpoint_ms", "ckpt_last_saved_ms"),
         "magic": _first_present(srcs, "checkpoint_magic", "ckpt_magic"),
+        "ckpt_count": _first_present(srcs, "ckpt_count"),
+        "ckpt_bytes_written": _first_present(srcs, "ckpt_bytes_written"),
+        "ckpt_failure_count": _first_present(srcs, "ckpt_failure_count", default=0),
     }
     if run_dir is not None and run_dir.is_dir():
-        ckpts = sorted(run_dir.glob("*.v4c2")) + sorted(run_dir.glob("checkpoint*.bin"))
+        ckpts = (sorted(run_dir.glob("*.v4c2")) + sorted(run_dir.glob("checkpoints/*.v4c"))
+                 + sorted(run_dir.glob("checkpoint*.bin")))
         if ckpts:
             ckpt_info["files"] = [str(p.name) for p in ckpts[-5:]]
             ckpt_info["latest_bytes"] = ckpts[-1].stat().st_size
             if ckpt_info["health"] == "unavailable":
-                ckpt_info["health"] = "present"
+                ckpt_info["health"] = "ok" if (ckpt_info["ckpt_failure_count"] or 0) == 0 else "degraded"
+            if ckpt_info["magic"] is None:
+                try:
+                    ckpt_info["magic"] = ckpts[-1].read_bytes()[:4].decode("ascii", errors="replace")
+                except OSError:
+                    pass
 
     errs = telemetry.get("law_errors") if isinstance(telemetry.get("law_errors"), dict) else {}
     return {
@@ -236,15 +245,15 @@ def build_summary(run_dir: Optional[Path], url: Optional[str]) -> Dict[str, Any]
             "sim_ms": _first_present(srcs, "sim_ms", "world_sim_ms"),
             "downtime_ms": _first_present(srcs, "downtime_ms", "total_downtime_ms", default=0),
         },
-        "effective_split": _first_present(srcs, "effective_split", "split", default="unavailable"),
-        "law_publication_gen": _first_present(srcs, "law_publication_gen", "law_gen", "model_gen"),
-        "model_version": _first_present(srcs, "model_version"),
+        "effective_split": _first_present(srcs, "effective_world_split", "effective_split", "split", default="unavailable"),
+        "law_publication_gen": _first_present(srcs, "model_publication_gen", "law_publication_gen", "law_gen", "model_gen"),
+        "model_version": _first_present(srcs, "p2_model_version", "model_version"),
         "errors": {
-            "P0": _first_present([errs, telemetry], "P0", "p0_err", "p0_cos_err"),
-            "P1": _first_present([errs, telemetry], "P1", "p1_err", "p1_cos_err"),
-            "P2": _first_present([errs, telemetry], "P2", "p2_err", "p2_cos_err", "p2b_cos_err"),
+            "P0": _first_present([errs, telemetry], "p0_cos_error", "prospective_p0_cos_error", "P0", "p0_err", "p0_cos_err"),
+            "P1": _first_present([errs, telemetry], "p1_cos_error", "prospective_p1_cos_error", "P1", "p1_err", "p1_cos_err"),
+            "P2": _first_present([errs, telemetry], "p2_cos_error", "prospective_p2_cos_error", "P2", "p2_err", "p2_cos_err", "p2b_cos_err"),
             "selected_policy": _first_present(
-                [errs, telemetry], "selected_policy", "selected_err", "selected_cos_err"
+                [errs, telemetry], "selected_policy_cos_error", "selected_policy", "selected_err", "selected_cos_err"
             ),
         },
         "stores": {

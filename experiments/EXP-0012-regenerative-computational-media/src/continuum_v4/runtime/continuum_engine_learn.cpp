@@ -192,6 +192,14 @@ void ContinuumEngine::seal_prospective_commitment(const ContextRecipe& recipe,
     pc.target_time_ms = anchor_sim_ms + static_cast<uint64_t>(recipe.horizon_ms);
     pc.horizon_ms = static_cast<uint64_t>(recipe.horizon_ms);
     pc.tolerance_ms = 300ULL;
+    if (c02_world_ && c02_world_->loaded()) {
+        const uint64_t c02_cadence_ms =
+            static_cast<uint64_t>(std::max<uint32_t>(1u, cfg_.n_tracks)) *
+            static_cast<uint64_t>(std::max<uint32_t>(50u, cfg_.world_step_ms));
+        pc.horizon_ms = c02_cadence_ms;
+        pc.target_time_ms = anchor_sim_ms + c02_cadence_ms;
+        pc.tolerance_ms = std::max<uint64_t>(400ULL, c02_cadence_ms / 2ULL);
+    }
     pc.model_version = recipe.model_version;
     pc.h_version = recipe.h_version;
     pc.pred_law = pred_law;
