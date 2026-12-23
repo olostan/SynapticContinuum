@@ -64,3 +64,28 @@
   - `P2g_GATE_1.0` (`0.0950±0.0004` std / `0.4907±0.0030` cen) → `P2g_GATE_FIXED_0.5` (`0.0858±0.0002` / `0.4355±0.0012`) → `P2g_GATE_SHUFFLED` (`0.0858±0.0002` / `0.4364±0.0013`) → **`P2g_FULL` (`0.0856±0.0002` / `0.4352±0.0013`)**.
   - **Honest attribution:** **~97.5%** of `P2g_GATED`'s gain comes from **decoupling 256D semantic prediction from 704D overfitting + conservative step-size damping (`g ≈ 0.5`)**. The learned 44D metadata gate adds a **small, consistent, interpretable edge** (`-0.0002` std, `-0.0017` cen vs `GATE_FIXED_MEAN`, `-0.0013` on `h_scope` vs `GATE_FIXED_0.5`).
   - **Top-10 learned gate weights** are exclusively epistemic & scope signals (`tail.max_contradict +0.0171`, `tail.min_applicability -0.0162`, `slot.eff_applicability -0.0158`, `slot.sk_reported +0.0157`, `slot.sk_direct -0.0155`, `slot.contradict_mass +0.0155`, `tail.fsk_direct -0.0118`, `slot.scope_nested +0.0110`, `slot.same_scope -0.0107`, `tail.fsk_reported +0.0106`), spontaneously ordering **`contradict=0.5820 > clean=0.5115 > corroborate=0.4965`** and **`REPORTED_CLAIM=0.5692 > RECORDING=0.5489 > DEPICTED=0.5347 > DIRECT=0.5121`** with **zero hardcoded rules**.
+
+---
+
+## D-C02-011 — Correction of Silent Synthetic Fallback in `eval_c02_organ_appraisal.py` (`b3e5fd81`, PI Finding #1)
+- **Root cause:** `_load_appraisal_samples()` mismatched JSONL v3 field names and silently fell back to `"synthetic_fallback_for_dry_run"` even with `--dry-run=false`.
+- **Decision:** Raise `RuntimeError` loudly if non-dry-run lacks real native records; parse real JSONL v3 `microscope_samples.jsonl` (strictly prefix-mapped, zero suffix access) and join sibling `evidence_updates.jsonl` strictly post-hoc (withheld from organ prompt). Re-ran live `qwen4` appraisal: `synthetic_fallback_count=0`, `source_counts={"native_jsonl": 16}`, right-signed preliminary correlations (`n=9`: `r=-0.1455` / `ρ=-0.3208` plausibility vs `cos_err`).
+
+## D-C02-012 — Fix of Three Stacked Split-Transition Settlement Bugs (`b5528b4c`, PI Finding #4)
+- **Found & fixed:** (1) `DevWorldC02::set_release_seq_floor(last_rel_seq_, floor_sim_ms)` on `split_override`; (2) missing `fd.last_role = cp.role;` on `DevWorldC02` ingress (`commits: 0 → 50`); (3) backward `tolerance_ms = std::max(400, c02_cadence_ms / 2)` (`leaked_rejected: 128 → 0` after tightening to `std::max(10, c02_cadence_ms / 2)`).
+- **Verified live on CUDA:** All 44 Phase 2 post-restore `holdout_scope` runs settled `evidence_matched = 68..79` with `leaked_rejected = 0`.
+
+## D-C02-013 — Track 1: Endogenous Silence Consolidation & Ruthless Exact-Match Control (`b5528b4c`)
+- **Decision:** Enable durable consolidation during silence (`--enable-silence-consolidation`: revives already-observed episodes, creates `A3` bridges + attributed `origin_flags=4` native relational hypotheses, refreshes learner) vs `--inhibit-endogenous-prop` and `--silence-sham-replay`.
+- **Critical methodological catch:** Loose matching on `max_public_release_seq` conflated async frontier timing (even `inhibit` vs `downtime` appeared to differ). Exact `(max_public_release_seq, branch_local_steps, source_time_ms)` matching (identical `model_version` on all pairs) showed `inhibit vs downtime`: `3/3` exact zero (`slot_J=1.000`); `sham vs inhibit` (`116` random bridges): `1-cos=0.000029`, `slot_J=0.7418`; `active_consol vs inhibit` (`4` targeted bridges): `1-cos=0.001190` (**`41×` stronger than sham**), `slot_J=0.6704` (sparse: `2/15` diverged, accuracy neutral).
+
+## D-C02-014 — Track 2: Stripped-Experience Acquisition & Live Phase Transition (`8027ac4c`)
+- **Decision:** Test `--c02-strip-metadata` across `RAW_NO_ACQ`, `RAW_NATIVE_ACQ`, `MINIMAL_ORGAN_HINTED`, `LIVE_ORGAN_HINTED` (real fallible `qwen4`: `27.08%` exact scope match, `11/48` parse errors, `FICTIONAL_WORLD` bias), and `WORLD_SUPPLIED_ORACLE` (`n=4` seeds on `cuda:0`), plus Two-History Twins (`--c02-flip-source-reliability 0|1`).
+- **Discovery:** Native acquisition filled `12/12` slots (`68%` native `REVISION_TARGET`) with `reg=1` (no fragmentation vs `WORLD_SUPPLIED_ORACLE` `reg=2`), causing **16/16** runs with `nrev=4 && learner_fits_accepted==1` to collapse `P2` from `0.58–0.62` → `0.145–0.247` (`15/16` beating `P0`). Real fallible `qwen4` hints did not beat zero-LLM minimal hints (`0.2484` vs `0.1851`). Flipped histories `H1` vs `H0` acquired **22.5% fewer epistemic revisions** (`23.25` vs `30.0`, `4/4` seeds consistent).
+
+## D-C02-015 — Track 3: Moving Beyond `P2g_DAMPED` to `P2_HYBRID_EXPERT_RET` (`c091a605`)
+- **Discovery (`lenobox`, 8 seeds):** `P2g_DAMPED` achieved best raw cosine (`0.0857`) at the cost of **total history blindness** (`Twin L2 = 0.000017`) and worse centered cosine (`0.4371` vs `P2a 0.4284`).
+- **Hypothesis revision:** Combining `EG2` anisotropy whitening (`P2_ROUTED_WHITENED`: **`0.4043` cen**, winning at every sample budget `k=54..218`) with entropy-gated context-routed experts (`P2_HYBRID_EXPERT_RET`, train-only CV) achieved raw **`0.0855`**, centered **`0.4070`**, `h_sswap=0.0326` (better than `NO_MOTION 0.0328`), and **`8.6×` selective divergent-history sensitivity** (`>1,380×` higher L2 than `P2g_DAMPED`).
+
+## D-C02-016 — Thread Safety & Final Closeout (`2548d67`)
+- Unified CUDA+CPU build passes `v4_test_c02_{foundations,world_leak,causal,discovery,acquisition}`, `tools/test_c02_organ_and_corpus.py` (`8/8`), and focused TSan (`DISC_TSAN=0`, `ACQ_TSAN=0`). All GPUs unloaded and idle. Ready for scientific/architectural review on PR #102 (NO self-merge).

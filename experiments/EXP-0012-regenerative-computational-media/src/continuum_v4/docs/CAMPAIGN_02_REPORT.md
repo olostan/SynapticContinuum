@@ -8,6 +8,9 @@
 - **Durable Idea Paper:** **`I51`** — [contextual-applicability-and-retrospective-reinterpretation.md](../../../../../ideas/contextual-applicability-and-retrospective-reinterpretation.md)
 - **Architecture & Decision Ledger:** [CAMPAIGN_02_ARCHITECTURE.md](CAMPAIGN_02_ARCHITECTURE.md), [CAMPAIGN_02_DECISION_JOURNAL.md](CAMPAIGN_02_DECISION_JOURNAL.md)
 
+> [!WARNING]
+> **Correction & Scientific Discovery Continuation (2026-12-23, Phase 2 — see §6 below):** Following PI review of initial commit `72efebd`, this continuation **discovered and corrected two integrity bugs** in Phase 1: (1) all 16 rows in the original `organ_appraisal_summary.json` had silently fallen back to `"synthetic_fallback_for_dry_run"` despite §3.4 describing real native forecasts (replaced below with honest non-fallback `qwen4` appraisal, `synthetic_fallback_count=0`), and (2) `V4C2` split-transition restore had three stacked bugs (`release_seq_` restart, missing `fd.last_role = cp.role;`, and backward `tolerance_ms` window) that prevented post-restore commitment settlement in §3.3. See **§6** for the corrected record and major new scientific discoveries across Tracks 1–4.
+
 > **Epistemic boundary & scope separation:** Scope completion (Gen-2 representational foundation, causal consumption, persistence, real-hardware parity, live observation, organ/appraisal separation, and permanent governance docs) is strictly distinct from mature cognition. This report does **not** claim humanlike thought, subjective experience, or automatic roadmap gate promotion. All negative results, honest nulls, and artifacts are preserved alongside positives.
 
 ---
@@ -115,3 +118,107 @@ Per the enduring owner/PI directive ([issue #101 comment 8011177098](https://git
 2. Pad `ModelWeightsPacket` header from 24 B to 32 B to restore 16-byte aligned `float4` vectorization in Metal MSL.
 3. Wire live `contextual_reader.py` hints (tagged `origin_flags=bit0`) into a controlled native-only vs contextual-organ vs sham comparative study after native-only baselines are established on the larger narrative stream.
 4. Once meaningful days-long individuals exist, design durable cross-generation migration (`V4C2 -> V4C3`).
+
+---
+
+## 6. Scientific Discovery Continuation (Phase 2 — Investigating PI Findings #1–#6)
+
+After initial Campaign 02 delivery (`72efebd`), the PI and owner asked us to shift from implementation verification to **original scientific discovery**, investigating six concrete findings. Every item below is backed by compact, reproducible evidence in [campaign02_evidence/](campaign02_evidence/) (`organ_appraisal_summary.json`, `twin_divergence_summary.json`, `acquisition_comparison_summary.json`, `contextual_laws_summary.json`).
+
+### 6.1 Corrections to Phase 1 Integrity Bugs (PI Findings #1 & #4)
+
+1. **Bug A — Silent Synthetic Fallback in `eval_c02_organ_appraisal.py` (PI Finding #1):**
+   - **Root cause:** `_load_appraisal_samples()` looked for fields (`committed_native_forecast`, `public_prefix`) not present in JSONL v3 `microscope_samples.jsonl`, silently fell back to `"synthetic_fallback_for_dry_run"`, and wrote all 16 rows as synthetic even when `--dry-run` was `false`.
+   - **Fix (`b3e5fd81`):** Hard-removed silent fallback when `--dry-run` is false (`RuntimeError` on missing/empty/short JSONL). Added native JSONL v3 parsing (`rep_time.public_release_seq` mapped strictly to released prefix text, zero suffix access) and post-hoc join against sibling `evidence_updates.jsonl` (**strictly withheld from the organ prompt**). Verified `8/8` unit tests in `tools/test_c02_organ_and_corpus.py`.
+   - **Corrected §3.4 Record:** Original `organ_appraisal_summary.json` is superseded by the honest live `qwen4` run in **§6.5** below (`synthetic_fallback_count=0`, `source_counts={"native_jsonl": 16}`).
+
+2. **Bug B — Three Stacked Split-Transition Settlement Bugs (PI Finding #4):**
+   - **Root cause 1 (`DevWorldC02` watermark reset):** On `V4C2` `split_override` restore, `last_rel_seq_` was restored while `DevWorldC02::release_seq_` restarted from `0`, so post-restore observations fell below the watermark and failed `EvidenceMatcher`. Fixed via `DevWorldC02::set_release_seq_floor(last_rel_seq_, floor_sim_ms)` (`b5528b4c`).
+   - **Root cause 2 (missing `fd.last_role = cp.role;`):** On `DevWorldC02` ingress in `runtime/continuum_engine.cpp`, frontier updates omitted `fd.last_role = cp.role;`, leaving restored frontiers stuck at `OccRole::IMAGINED` and sealing `0` commitments (`commits: 0 → 50`).
+   - **Root cause 3 (backward `tolerance_ms` leak):** `seal_prospective_commitment` used `std::max(400, c02_cadence_ms / 2)`, which stretched 300 ms backward at 100 ms cadence (`leaked_rejected: 128 → 0` after tightening to `std::max(10, c02_cadence_ms / 2)`).
+   - **Live CUDA verification:** Across **all 44** Phase 2 post-restore `holdout_scope` runs (Track 1 + Track 2), **`evidence_matched = 68..79`** (up from `0`!) with **`leaked_rejected = 0`** and live settled `P0`/`P2` cosine errors!
+
+### 6.2 Track 1 — Why Silence Was Null & Exact-Matched Endogenous Divergence (PI Finding #3)
+
+- **Why Phase 1 silence forks were near-null:** Across all Phase 1 runs, **`a3_bridges = 0`, `dormant_revivals = 0`, `cold_recalls = 0`**, and zero native `is_native_hypothesis=1` relations were ever created during silence — imagined steps ran and parked without writing any durable state change.
+- **Mechanism built (`b5528b4c`):** `--enable-silence-consolidation` revives high-surprise/revised *already-observed* episodes (`max_public_release_seq <= last_rel_seq_`, zero hallucinated targets, zero self-echo credit), nominates durable `A3` bridges, emits attributed native relational hypotheses (`is_native_hypothesis=1`, `origin_flags=4`, `RelAssessmentRole::REFERENT_LINK`), and triggers bounded offline `run_learner_fit`. `--silence-sham-replay` provides a compute-matched random-pair control (`native_silence_sham_replay`).
+- **Live 4-arm × 4-seed sweep (`x299 cuda:1`, `holdout_scope`, `silence_window=[0.2s, 6.2s]`, [twin_divergence_summary.json](campaign02_evidence/twin_divergence_summary.json)):**
+  - `twin_active_consol`: `consol=30.0`, `revivals=120.0`, `a3=4.0`, `nhyp=4.0`, `ev=76.2`, `leak=0`, `p0=0.22244`, `p2=0.61740`.
+  - `twin_inhibit`: `consol=0`, `revivals=0`, `a3=0`, `nhyp=0`, `ev=75.0`, `leak=0`, `p0=0.22132`, `p2=0.61685`.
+  - `twin_sham`: `consol=30.0`, `revivals=120.0`, `a3=116.0`, `nhyp=117.0`, `ev=76.2`, `leak=0`, `p0=0.22193`, `p2=0.61648`.
+  - `twin_downtime` (no silence window): `ev=75.0`, `leak=0`, `p0=0.21987`, `p2=0.61597`.
+- **Critical control catch & exact-matched `IMAGINED` prediction divergence:** Loose matching on `max_public_release_seq` alone conflated async frontier timing (even `twin_inhibit` vs `twin_downtime` appeared to differ). Restricting strictly to **exact `(max_public_release_seq, branch_local_steps, source_time_ms)`** pairs (where **`model_version` is 100% identical** on every matched pair):
+
+| Exact-Matched Comparison (`role == IMAGINED`) | `n` (same `mv`) | Exact Zero | Diverged | Mean `1 - cos` | Max `1 - cos` | Mean `L2` | Context-Slot Jaccard |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`twin_inhibit` vs `twin_downtime`** (zero-consol control) | `3` (`3`) | `3` | `0` | **`0.000000`** | `0.000000` | `0.000000` | **`1.0000`** |
+| `twin_sham` vs `twin_inhibit` (`116` random bridges) | `7` (`7`) | `4` | `3` | `0.000029` | `0.000187` | `0.003978` | `0.7418` |
+| **`twin_active_consol` vs `twin_inhibit`** (`4` targeted bridges) | `15` (`15`) | `13` | `2` | **`0.001190`** (**`41×` vs sham**) | **`0.017832`** (**`95×` vs sham**) | **`0.013126`** | **`0.6704`** (`33%` slot turnover) |
+| `twin_active_consol` vs `twin_sham` | `17` (`17`) | `14` | `3` | `0.006405` | `0.108868` | `0.028276` | `0.5428` |
+
+- **Honest interpretation:** Endogenous silence consolidation **does** causally rewire post-silence retrieval (`slot_J: 1.000 → 0.670`) and shift native predictions **`41×` more strongly than `29×` as many random sham bridges** (`4` vs `116`), with zero leaks. **However**, the effect remains sparse (`2/15` non-zero `IMAGINED` shifts; `n=3` for the zero-consol control is small) and accuracy-neutral (`p2=0.61740` vs `0.61685`), largely because global `P2a` ridge still overfits small-`N` streaming (~`2.8×` worse than `P0=0.222`).
+
+### 6.3 Track 2 — Experience-Driven Acquisition Beats World-Supplied Metadata & Produces Divergent Twins (PI Findings #2 & #6)
+
+- **Mechanisms built (`8027ac4c`):** `--c02-strip-metadata` removes all world-supplied relations, revisions, and scopes (`ScopeKind::UNKNOWN`). `--c02-flip-source-reliability [0|1]` swaps source reliability strictly inside `train_dev` while keeping all 4 holdouts bit-identical. `--enable-native-acquisition` tracks per-`source_id_hash` empirical prediction-error EMAs and emits attributed native `RelationRecord`/`EpistemicRevision` (`origin_flags=4`, `is_native_hypothesis=1`, `kDivergenceThresh=0.18f` calibrated from real `EG2`). `--organ-hints-jsonl` injects watermark-gated `origin_flags=2` prefix hints (strictly rejecting future watermarks).
+- **Track 2A — 5-Arm Acquisition (`x299 cuda:0`, `n=4` seeds, `holdout_scope`, `leak=0` everywhere, [acquisition_comparison_summary.json](campaign02_evidence/acquisition_comparison_summary.json)):**
+
+| Arm (`n=4` seeds) | Native Acq `rels / revs` | Organ Hints (`in / rej`) | `avg_slots` (route mix) | Regimes | `ev_match` | `P0` cos err | **`P2` cos err** | Mean cos err |
+|---|---:|---:|---|---:|---:|---:|---:|---:|
+| `RAW_NO_ACQ` | `0.0 / 0.0` | `0 / 0` | `6.7/12` (`OWN+ANN+OLD`, 0 `REV`) | `1` | `78.0` | `0.2291` | `0.5810` | `0.4051` |
+| `WORLD_SUPPLIED_ORACLE` | `0.0 / 0.0` | `0 / 0` | `12.0/12` (`OWN+REV`) | **`2`** (frag.) | `74.2` | **`0.2243`** | `0.6207` | `0.4220` |
+| **`RAW_NATIVE_ACQ`** | **`38.0 / 31.0`** | `0 / 0` | **`12.0/12`** (`61 OWN + 131 REV`) | **`1`** | `76.0` | `0.2452` | **`0.2762`** (`0.163–0.177` on `3/3` acc=1!) | **`0.2607`** |
+| `LIVE_ORGAN_HINTED` (`qwen4`, 27% exact!) | `37.8 / 30.8` | `27 / 21` | `12.0/12` (`OWN+REV`) | `1` | `77.5` | `0.2492` | **`0.2484`** (`0.157–0.177` on `3/3` acc=1!) | **`0.2488`** |
+| **`MINIMAL_ORGAN_HINTED`** (zero-LLM) | `38.2 / 31.2` | `27 / 21` | `12.0/12` (`OWN+REV`) | `1` | `76.5` | `0.2498` | **`0.1851`** (`4/4` acc=1: `0.148–0.247`) | **`0.2174`** |
+
+- **Sharp, reproducible phase transition across all 28/28 Track 2 runs:**
+  - **100% (`16/16`)** of runs with `enable_native_acquisition` (`nrev=4` in eval) **AND** `learner_fits_accepted == 1` collapsed `P2` cosine error into **`[0.1453, 0.2468]`** (`15/16` **beat `P0 ≈ 0.249`**, lowering `evidence_updates.jsonl` mean error `0.423 → 0.223` and `mean_mode_dispersion` `7×` from `0.041 → 0.006`, unit norm `1.0000` preserved).
+  - **100% (`12/12`)** of runs lacking either stayed in **`[0.4190, 0.6263]`**.
+  - **Why?** Two coupled structural factors: (1) `RAW_NO_ACQ` left half the context window empty (`6.7/12`, zero `REVISION_TARGET`), whereas native acquisition saturated `12.0/12` slots (`68%` native-acquired `REVISION_TARGET`); (2) `WORLD_SUPPLIED_ORACLE` fragmented `ModelBank` into `2` separate regimes (`reg=2`, doubling `tr_fits=16/8`), whereas `RAW_NATIVE_ACQ` kept a unified single regime (`reg=1`).
+  - **Real fallible `qwen4` organ lesson (PI Finding #6):** Prefix-only `qwen4` hints (`48` items, `11/48` parse errors, **`27.08%` exact scope match**, heavy `FICTIONAL_WORLD` bias: `21/48` vs `3/48` truth) strictly rejected `21` future-watermark hints (`leak=0`), and did **not** outperform zero-LLM `MINIMAL_ORGAN_HINTED` (`0.1851`) or native-only `RAW_NATIVE_ACQ` (`0.163–0.177` when accepted) — validating `I50`'s warning against uncalibrated LLM hints.
+- **Track 2B — Live Two-History Divergent-Experience Twins (`H0` vs `H1`, `n=4` seeds):**
+  - **4/4 seeds directionally consistent:** Flipping source reliability strictly inside `train_dev` caused `H1` to acquire **22.5% fewer epistemic revisions** than `H0` (`23.25` vs `30.0`, paired `Δ = -6.75`: `24 vs 29`, `24 vs 29`, `21 vs 30`, `24 vs 32`), shifting `ev_rev_hit` (`4,797` vs `5,588`) and settled `P2` (`0.2238` vs `0.2722`) on the identical stripped `holdout_scope` stream. (Async CUDA step timing yielded `0` exact `(seq, step, source_time_ms)` matches between `H0`/`H1` for micro-vector comparison — an honest instrumentation gap for deterministic twin replay in Campaign 03.)
+
+### 6.4 Track 3 — Rethinking `P2g_DAMPED`: Dissociation & Best-of-All-Worlds `P2_HYBRID_EXPERT_RET` (PI Finding #5)
+
+- **Hypothesis & 8-seed `lenobox` confirmation** (real `EG2` + real `EG2` prefixes, `train=218, eval=182, sswap=76`, [contextual_laws_summary.json](campaign02_evidence/contextual_laws_summary.json)):
+
+| Arm (`n=8` seeds, `lenobox`) | Std Overall | Cen Overall | `h_rel` | `h_scope` | `h_time` | `h_sswap` | Twin `Src L2` | Twin `Ctrl L2` | `Src/Ctrl` Selectivity |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `NO_MOTION` | `0.0936` | `0.4381` | `0.1460` | `0.1103` | `0.1542` | `0.0328` | `0.000000` | `0.000000` | — |
+| `P2a_704D` | `0.0919` | `0.4284` | `0.1456` | `0.0837` | `0.1622` | `0.0378` | `0.003967` | `0.003057` | `1.3×` |
+| `P2g_DAMPED` | `0.0857` | `0.4371` | **`0.1341`** | `0.0844` | **`0.1419`** | `0.0363` | **`0.000017`** | `0.000010` | blind! |
+| `P2_MOE_ROUTED` | `0.0892` | `0.4478` | `0.1376` | **`0.0722`** (`0.3482` cen) | `0.1504` | `0.0448` | `0.061964` | `0.027813` | `4.5×` |
+| `P2_MOE_UNROUTED` (ablation) | `0.0881` | `0.4455` | `0.1367` | `0.0899` | `0.1442` | `0.0373` | `0.045772` | `0.042184` | `1.2×` |
+| `P2_MOE_GATED` (entropy-gated) | `0.0862` | `0.4263` | `0.1361` | `0.0863` | `0.1473` | `0.0338` | `0.029306` | `0.010102` | **`8.4×`** |
+| `P2_WHITENED_RETRIEVAL` | `0.0869` | `0.4071` | `0.1422` | **`0.0713`** | `0.1554` | `0.0350` | `0.001224` | `0.000817` | `1.0×` |
+| `P2_RAW_RETRIEVAL` (ablation) | `0.0922` | `0.4346` | `0.1442` | `0.1074` | `0.1524` | `0.0325` | `0.000000` | `0.000000` | — |
+| **`P2_ROUTED_WHITENED`** | `0.0861` | **`0.4043 ± 0.0015`** | `0.1420` | `0.0731` | `0.1548` | `0.0328` | `0.000333` | `0.000099` | `3.4×` (L2) |
+| **`P2_HYBRID_EXPERT_RET`** (train-only CV) | **`0.0855`** | **`0.4070`** | `0.1400` | `0.0748` | `0.1524` | **`0.0326`** | **`0.023478`** | `0.008075` | **`8.6×`** |
+
+- **Why this revised our beliefs about `P2g_DAMPED`:** `P2g_DAMPED`'s raw cosine win (`0.0857`) masked a **severe developmental blindness**: conservative damping toward `NO_MOTION` erased sensitivity to divergent source-reliability histories (`Twin L2 = 0.000017`) and underperformed `P2a_704D` on centered cosine (`0.4371` vs `0.4284`). Removing `EG2` anisotropy via whitening (`P2_ROUTED_WHITENED`: **`0.4043` cen**, winning at **every sample size `k=54, 109, 164, 218`** in an 8-seed scaling curve!) and adding entropy-gated context-routed experts (`P2_HYBRID_EXPERT_RET`) delivered **simultaneous** raw accuracy (`0.0855`), centered accuracy (`0.4070`), `h_sswap` safety (`0.0326`), and **`8.6×` selective divergent-history sensitivity** (`>1,380×` higher L2 divergence than `P2g_DAMPED`).
+
+### 6.5 Track 4 — Honest Non-Fallback Live `qwen4` `I50` Appraisal (Corrected §3.4)
+
+- **Source:** 16 real committed native forecasts from fixed `2a_RAW_NATIVE_ACQ_eval/microscope_samples.jsonl` (post-restore `holdout_scope`, sibling `evidence_updates.jsonl` strictly withheld from the organ prompt; [organ_appraisal_summary.json](campaign02_evidence/organ_appraisal_summary.json)).
+- **Integrity verification:** `dry_run=false`, **`synthetic_fallback_count=0`**, **`source_counts={"native_jsonl": 16}`**, `observer_llm_calls=16`, `observer_errors=0`, `sham_llm_calls=0`.
+- **Appraisal & post-hoc empirical join:** `mean_plausibility=0.5687`, `mean_uncertainty=0.6675`, `mean_abs_diff_vs_sham=0.2188`. On the `n=9` forecasts with joined post-hoc `evidence_updates.jsonl` (`mean_empirical_cos_err=0.2160`), correlations are **right-signed but weak/preliminary**: `plausibility` vs `cos_err` (`r = -0.1455`, Spearman `ρ = -0.3208`) and `uncertainty` vs `cos_err` (`r = +0.1509`, Spearman `ρ = +0.1224`).
+- **Companion `contextual_reader.py` (`n=12` prefixes, `qwen4`):** `3/12` parse errors, `2,290.7 ms` mean latency (`UNKNOWN=7, FICTIONAL_WORLD=4, DEPICTED_MEDIA=1`).
+
+### 6.6 Thread Safety & Final Phase 2 Verification
+
+- **ThreadSanitizer (`tsan_cont`):** **`DISC_TSAN=0`, `ACQ_TSAN=0`** across both `v4_test_c02_discovery` and `v4_test_c02_acquisition`.
+- **Unit & regression tests:** `v4_test_c02_discovery` (`ALL PASSED`), `v4_test_c02_acquisition` (`ALL PASSED`), `v4_test_c02_foundations`, `v4_test_c02_world_leak`, `v4_test_c02_causal`, and `tools/test_c02_organ_and_corpus.py` (`8/8 OK`).
+
+### 6.7 What We Now Believe, Why Our Beliefs Changed & Campaign 03 Recommendations
+
+1. **What changed our beliefs:**
+   - **Damping is not intelligence:** `P2g_DAMPED` taught us not to mistake variance-shrinking conservatism for contextual understanding; **anisotropy whitening + entropy-gated context routing (`P2_HYBRID_EXPERT_RET`)** solves both accuracy and divergent-history sensitivity.
+   - **Experience-driven acquisition can outperform explicit world metadata:** Stripping explicit metadata and letting the Continuum acquire its own `EpistemicRevision`s (`RAW_NATIVE_ACQ`) eliminated regime fragmentation, saturated the context window (`12/12`), and beat `WORLD_SUPPLIED_ORACLE` (`0.163–0.177` vs `0.621`) when fits were accepted.
+   - **Endogenous activity needs durable write pathways to matter:** Once silence consolidation could write attributed `A3` bridges and native hypotheses, exact-matched twins diverged (`41×` above sham), whereas pure imagined rollouts without durable consolidation did nothing.
+   - **Fallible LLM organs can hurt uncalibrated loops:** Real `qwen4` scored `27.08%` exact scope match (`FICTIONAL_WORLD` bias) and did not beat zero-LLM `MINIMAL_ORGAN_HINTED`.
+2. **Concrete Campaign 03 Recommendations:**
+   - Integrate **`P2_ROUTED_WHITENED` / `P2_HYBRID_EXPERT_RET`** natively into C++/CUDA/Metal (`LearnerRidge` + `ModelWeightsPacket`, padding the 24 B header to 32 B to restore MSL `float4` vectorization!).
+   - Add a **deterministic replay clock/step mode** for live twin comparisons so `H0` vs `H1` produce exact `(seq, step, source_time_ms)` pairs on CUDA for vector-level divergence audits.
+   - Scale experience streams from `N=296` to `10³–10⁴+` multi-chapter narratives with longer endogenous consolidation windows (testing whether sparse `2/15` shifts compound into measurable accuracy and developmental advantages) and investigate why `ModelBank` fragmented `WORLD_SUPPLIED_ORACLE` into `reg=2`.
+   - Keep `I50` appraisal strictly observer-only and expand post-hoc correlation tests past `n=9` before considering any organ-to-native calibration feedback.
