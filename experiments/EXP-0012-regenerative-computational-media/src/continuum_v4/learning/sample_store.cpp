@@ -65,6 +65,7 @@ void SampleStore::evict_until_within_budget() {
 }
 
 bool SampleStore::add_sample(const StoredSample& sample) {
+    std::lock_guard<std::mutex> lk(mu_);
     if (!check_finite(sample)) return false;
     const uint64_t h = sample.recipe_hash ? sample.recipe_hash : compute_recipe_hash(sample);
     if (seen_hashes_.count(h) > 0) {
@@ -112,11 +113,15 @@ bool SampleStore::rematerialize_as_of(size_t sample_idx,
                                       float out_anchor_z[V4_DIM],
                                       float out_slot_vecs[V4_F1_SLOTS][V4_DIM],
                                       ResolveStatus& out_status) const {
-    if (sample_idx >= samples_.size()) {
-        out_status = ResolveStatus::UNAVAILABLE;
-        return false;
+    StoredSample s;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (sample_idx >= samples_.size()) {
+            out_status = ResolveStatus::UNAVAILABLE;
+            return false;
+        }
+        s = samples_[sample_idx];
     }
-    const StoredSample& s = samples_[sample_idx];
     std::vector<uint32_t> unique_slabs;
     auto push_slab = [&](const PhysHint& h) {
         if (!h.has_hint()) return;
@@ -195,7 +200,23 @@ bool SampleStore::rematerialize_as_of(size_t sample_idx,
     return ok;
 }
 
+std::vector<StoredSample> SampleStore::samples() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return samples_;
+}
+
+size_t SampleStore::size() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return samples_.size();
+}
+
+uint64_t SampleStore::accepted_count() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return accepted_count_;
+}
+
 SampleStoreStats SampleStore::stats() const {
+    std::lock_guard<std::mutex> lk(mu_);
     SampleStoreStats st;
     st.count            = samples_.size();
     st.accepted_count   = accepted_count_;
@@ -214,11 +235,13 @@ SampleStoreStats SampleStore::stats() const {
 }
 
 float SampleStore::group_credit_used(uint32_t independent_group_key) const {
+    std::lock_guard<std::mutex> lk(mu_);
     auto it = group_credit_.find(independent_group_key);
     return it == group_credit_.end() ? 0.0f : it->second;
 }
 
 void SampleStore::clear() {
+    std::lock_guard<std::mutex> lk(mu_);
     samples_.clear();
     seen_hashes_.clear();
     group_credit_.clear();
@@ -228,6 +251,7 @@ void SampleStore::clear() {
 }
 
 void SampleStore::serialize_state(std::vector<uint8_t>& out) const {
+    std::lock_guard<std::mutex> lk(mu_);
     auto ser = [&](const auto& v) {
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
         out.insert(out.end(), p, p + sizeof(v));
@@ -254,6 +278,7 @@ void SampleStore::serialize_state(std::vector<uint8_t>& out) const {
 }
 
 bool SampleStore::deserialize_state(const uint8_t* data, size_t len) {
+    std::lock_guard<std::mutex> lk(mu_);
     size_t off = 0;
     auto des = [&](auto& v) -> bool {
         if (off + sizeof(v) > len) return false;

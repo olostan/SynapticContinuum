@@ -199,7 +199,7 @@ void ContinuumEngine::seal_prospective_commitment(const ContextRecipe& recipe,
     pc.target_member_role = static_cast<uint8_t>(MemberRole::ENTITY);
     pc.target_track_hint = target_track_hint;
     pc.mode_dispersion = mode_disp;
-    pc.uncertainty = v4_clamp(pred_err_ema_ + 0.5f * mode_disp, 0.0f, 2.0f);
+    pc.uncertainty = v4_clamp(pred_err_ema_.load(std::memory_order_relaxed) + 0.5f * mode_disp, 0.0f, 2.0f);
     pc.context_regime_hash = ctx_sig;
     std::memcpy(pc.predicted_z, pred_z, sizeof(pc.predicted_z));
     (void)lifetime_ms;
@@ -252,8 +252,9 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
                 metrics_.prospective_contradictions += 1ULL;
             } else if (ev.valid_prospective) {
                 metrics_.prospective_clean += 1ULL;
-                last_matched_err_ = ev.cosine_error;
-                pred_err_ema_ = 0.85f * pred_err_ema_ + 0.15f * ev.cosine_error;
+                last_matched_err_.store(ev.cosine_error, std::memory_order_relaxed);
+                const float prev_ema = pred_err_ema_.load(std::memory_order_relaxed);
+                pred_err_ema_.store(0.85f * prev_ema + 0.15f * ev.cosine_error, std::memory_order_relaxed);
                 cos_err_sum_ += ev.cosine_error;
                 cos_err_count_ += 1ULL;
                 metrics_.mean_cos_error = static_cast<float>(cos_err_sum_ / cos_err_count_);
@@ -283,7 +284,8 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
         // D1 passive observation stats for expression context (action_code == 0);
         // candidate actions 1..6 and their NOOP counterfactuals are credited under pre-decision ctx_sig!
         if (cfg_.enable_d1 && item.ctx_sig_hash != 0ULL && item.obs.action_code == 0u) {
-            const float disc = (last_matched_err_ >= 0.0f && last_matched_err_ < 0.25f) ? 1.0f : 0.0f;
+            const float lme = last_matched_err_.load(std::memory_order_relaxed);
+            const float disc = (lme >= 0.0f && lme < 0.25f) ? 1.0f : 0.0f;
             disp_store_->record(item.ctx_sig_hash, 0u,
                                 item.obs.group_id.id.local_seq,
                                 item.obs.occluded_flag ? NAN : 1.0f, disc, 1.0f, 0.0f,
@@ -291,7 +293,7 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
         }
     }
 
-    matcher_->expire_open_before(metrics().sim_ms, TimeDomain::SIM_MS, 600ULL);
+    matcher_->expire_open_before(current_sim_ms_.load(std::memory_order_relaxed), TimeDomain::SIM_MS, 600ULL);
     matcher_->expire_open_before(now_ms, TimeDomain::LIFETIME_MS, 600ULL);
     // Under heavy multi-track ingress burst, prioritize draining evidence queue before refitting.
     if (remaining_obs_q <= 512u) {
@@ -336,6 +338,7 @@ static bool weights_all_finite_bounded(const ModelWeightsPacket& w) {
 }
 
 void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
+    std::lock_guard<std::mutex> flk(learn_fit_mu_);
     if (cfg_.freeze_learning) {
         return;
     }
@@ -748,6 +751,7 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
     slab_store_->id_alloc().reset_for_new_epoch(rr.new_ns_epoch, 1ULL);
     lifetime_offset_ms_ = rr.new_lifetime_ms;
     metrics_.lifetime_ms = rr.new_lifetime_ms;
+    current_lifetime_ms_.store(rr.new_lifetime_ms, std::memory_order_relaxed);
     mod_ctrl_->set_snapshot(rr.payload.mod);
     if (rr.downtime_elapsed_ms > 0) {
         mod_ctrl_->update(rr.new_lifetime_ms, CognitiveDrives{}, rr.payload.max_public_rel_seq, true);

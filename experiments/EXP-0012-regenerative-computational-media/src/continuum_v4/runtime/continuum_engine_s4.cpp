@@ -1926,7 +1926,8 @@ void ContinuumEngine::step_s4_organs_and_initiative(
                         pae.propensity = (chosen_act != 0u)
                             ? v4_clamp(p_act, 0.05f, 0.95f)
                             : v4_clamp(1.0f - p_act, 0.05f, 1.0f);
-                        pae.err_before = (last_matched_err_ >= 0.0f) ? last_matched_err_ : pred_err_ema_;
+                        const float lme = last_matched_err_.load(std::memory_order_relaxed);
+                        pae.err_before = (lme >= 0.0f) ? lme : pred_err_ema_.load(std::memory_order_relaxed);
                         std::memcpy(pae.m_before, mod.m, sizeof(pae.m_before));
                         std::memcpy(pae.desire_dir, desire_dir, sizeof(pae.desire_dir));
                         std::memcpy(pae.z_shadow_pred, z_shadow_pred, sizeof(pae.z_shadow_pred));

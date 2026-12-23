@@ -578,10 +578,13 @@ private:
     uint64_t                       last_action_ms_      = 0;
     uint64_t                       last_step_elapsed_ms_ = 0;
     uint64_t                       sim_clock_ms_        = 0;
+    std::atomic<uint64_t>          current_lifetime_ms_{0ULL};
+    std::atomic<uint64_t>          current_sim_ms_{0ULL};
+    std::mutex                     learn_fit_mu_;
     uint32_t                       pending_fm_action_   = 0;
     uint64_t                       ctx_sig_at_action_   = 0;
     float                          m_at_action_[V4_M_DIM]{};
-    float                          pred_err_ema_        = 0.25f;
+    std::atomic<float>             pred_err_ema_{0.25f};
     float                          prev_m_for_fm_[V4_M_DIM]{};
     double                         fm_err_sum_          = 0.0;
     uint64_t                       fm_err_cnt_          = 0;
@@ -672,7 +675,7 @@ private:
     double                         disp_sum_            = 0.0;
     uint64_t                       win_start_ms_        = 0;
     uint64_t                       win_items_           = 0;
-    float                          last_matched_err_    = -1.0f;
+    std::atomic<float>             last_matched_err_{-1.0f};
     size_t                         microscope_cursor_   = 0;
 
     // Bounded quantile ring buffers for batch size & ready-queue depth (zero heap churn)

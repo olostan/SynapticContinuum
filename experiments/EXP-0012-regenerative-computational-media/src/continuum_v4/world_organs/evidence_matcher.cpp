@@ -69,6 +69,7 @@ EvidenceMatcher::EvidenceMatcher(uint64_t ns_epoch)
       published_view_(std::make_shared<EvidenceView>()) {}
 
 void EvidenceMatcher::reset(uint64_t ns_epoch) {
+    std::lock_guard<std::mutex> lk(mu_);
     ns_epoch_ = ns_epoch ? ns_epoch : 1ULL;
     evid_seq_ = 0;
     view_version_ = 0;
@@ -150,6 +151,7 @@ bool EvidenceMatcher::admit_commitment(const PredictionCommitment& commit,
                                        uint64_t world_epoch,
                                        float baseline_cos_error,
                                        ProspectiveRejectReason* out_reason) {
+    std::lock_guard<std::mutex> lk(mu_);
     ++stats_.offered;
     float norm = 0.0f;
     if (!commit.valid_flag || !commit.pred_id.valid() ||
@@ -344,9 +346,9 @@ bool EvidenceMatcher::evaluate_pair(CommitmentEntry& entry,
     return true;
 }
 
-void EvidenceMatcher::ingest_observation(const ObservationPacket& obs,
-                                         ActId published_act_id,
-                                         std::vector<EvidenceRecord>& out_records) {
+void EvidenceMatcher::ingest_observation_locked(const ObservationPacket& obs,
+                                                ActId published_act_id,
+                                                std::vector<EvidenceRecord>& out_records) {
     for (auto& entry : open_) {
         EvidenceRecord ev;
         if (evaluate_pair(entry, obs, published_act_id, ev)) {
@@ -360,20 +362,30 @@ void EvidenceMatcher::ingest_observation(const ObservationPacket& obs,
 }
 
 void EvidenceMatcher::ingest_observation(const ObservationPacket& obs,
+                                         ActId published_act_id,
                                          std::vector<EvidenceRecord>& out_records) {
-    ingest_observation(obs, ActId{obs.world_epoch, obs.packet_seq}, out_records);
+    std::lock_guard<std::mutex> lk(mu_);
+    ingest_observation_locked(obs, published_act_id, out_records);
+}
+
+void EvidenceMatcher::ingest_observation(const ObservationPacket& obs,
+                                         std::vector<EvidenceRecord>& out_records) {
+    std::lock_guard<std::mutex> lk(mu_);
+    ingest_observation_locked(obs, ActId{obs.world_epoch, obs.packet_seq}, out_records);
 }
 
 void EvidenceMatcher::ingest_batch(const std::vector<ObservationPacket>& obs_batch,
                                    std::vector<EvidenceRecord>& out_records) {
+    std::lock_guard<std::mutex> lk(mu_);
     for (const auto& obs : obs_batch) {
-        ingest_observation(obs, ActId{obs.world_epoch, obs.packet_seq}, out_records);
+        ingest_observation_locked(obs, ActId{obs.world_epoch, obs.packet_seq}, out_records);
     }
 }
 
 size_t EvidenceMatcher::expire_open_before(uint64_t now_time_ms,
                                            TimeDomain domain,
                                            uint64_t grace_ms) {
+    std::lock_guard<std::mutex> lk(mu_);
     const size_t before = open_.size();
     open_.erase(std::remove_if(open_.begin(), open_.end(),
                                [&](const CommitmentEntry& e) {
@@ -393,7 +405,13 @@ size_t EvidenceMatcher::expire_open_before(uint64_t now_time_ms,
     return before - open_.size();
 }
 
+std::shared_ptr<const EvidenceView> EvidenceMatcher::evidence_view() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return published_view_;
+}
+
 void EvidenceMatcher::serialize_state(std::vector<uint8_t>& out) const {
+    std::lock_guard<std::mutex> lk(mu_);
     ser_pod(out, kEvidSerMagic);
     ser_pod(out, kEvidSerVer);
     ser_pod(out, ns_epoch_);
@@ -415,6 +433,7 @@ void EvidenceMatcher::serialize_state(std::vector<uint8_t>& out) const {
 }
 
 bool EvidenceMatcher::deserialize_state(const uint8_t* data, size_t len) {
+    std::lock_guard<std::mutex> lk(mu_);
     size_t off = 0;
     uint32_t magic = 0, ver = 0;
     if (!des_pod(data, len, off, magic) || !des_pod(data, len, off, ver)) return false;
@@ -457,14 +476,36 @@ bool EvidenceMatcher::deserialize_state(const uint8_t* data, size_t len) {
     return true;
 }
 
+DenominatorStats EvidenceMatcher::stats() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return stats_;
+}
+
 SourceReliability EvidenceMatcher::reliability(uint64_t source_id_hash) const {
+    std::lock_guard<std::mutex> lk(mu_);
     auto it = reliability_.find(source_id_hash);
     return it == reliability_.end() ? SourceReliability{} : it->second;
 }
 
 float EvidenceMatcher::group_credit_used(uint32_t independent_group_key) const {
+    std::lock_guard<std::mutex> lk(mu_);
     auto it = group_credit_.find(independent_group_key);
     return it == group_credit_.end() ? 0.0f : it->second;
+}
+
+size_t EvidenceMatcher::open_count() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return open_.size();
+}
+
+size_t EvidenceMatcher::evidence_count() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return evidence_log_.size();
+}
+
+std::vector<EvidenceRecord> EvidenceMatcher::evidence_log() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return evidence_log_;
 }
 
 }  // namespace v4

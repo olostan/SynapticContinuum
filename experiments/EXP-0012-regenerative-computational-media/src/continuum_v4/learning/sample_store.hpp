@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -75,9 +76,9 @@ public:
     void serialize_state(std::vector<uint8_t>& out) const;
     bool deserialize_state(const uint8_t* data, size_t len);
 
-    const std::vector<StoredSample>& samples() const { return samples_; }
-    size_t size() const { return samples_.size(); }
-    uint64_t accepted_count() const { return accepted_count_; }
+    std::vector<StoredSample> samples() const;
+    size_t size() const;
+    uint64_t accepted_count() const;
     SampleStoreStats stats() const;
     float group_credit_used(uint32_t independent_group_key) const;
     void clear();
@@ -86,6 +87,7 @@ private:
     bool check_finite(const StoredSample& s) const;
     void evict_until_within_budget();
 
+    mutable std::mutex                 mu_;
     SampleStoreConfig                  cfg_;
     std::vector<StoredSample>          samples_;
     std::unordered_set<uint64_t>       seen_hashes_;

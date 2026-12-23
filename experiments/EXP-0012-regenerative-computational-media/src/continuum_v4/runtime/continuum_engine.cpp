@@ -370,6 +370,8 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     }
 
     sim_clock_ms_ = world_->current_sim_ms();
+    current_sim_ms_.store(sim_clock_ms_, std::memory_order_relaxed);
+    current_lifetime_ms_.store(lifetime_offset_ms_, std::memory_order_relaxed);
     last_step_elapsed_ms_ = 0ULL;
 
     if (restored) {
@@ -494,7 +496,7 @@ void ContinuumEngine::index_worker_loop() {
 
 void ContinuumEngine::learn_worker_loop() {
     while (!workers_stop_.load()) {
-        const uint64_t now_ms = metrics().lifetime_ms;
+        const uint64_t now_ms = current_lifetime_ms_.load(std::memory_order_relaxed);
         process_evidence_and_learn_step(now_ms);
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
@@ -975,8 +977,9 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                     }
                 }
             }
-            cap.has_run_global_err = (last_matched_err_ >= 0.0f);
-            cap.run_global_last_matched_err = last_matched_err_;
+            const float lme = last_matched_err_.load(std::memory_order_relaxed);
+            cap.has_run_global_err = (lme >= 0.0f);
+            cap.run_global_last_matched_err = lme;
             const auto ms_ev_view = matcher_ ? matcher_->evidence_view() : nullptr;
             (void)microscope_->try_capture(cap, ms_ev_view.get());
         }
@@ -1632,8 +1635,9 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     }
                 }
             }
-            cap.has_run_global_err = (last_matched_err_ >= 0.0f);
-            cap.run_global_last_matched_err = last_matched_err_;
+            const float lme = last_matched_err_.load(std::memory_order_relaxed);
+            cap.has_run_global_err = (lme >= 0.0f);
+            cap.run_global_last_matched_err = lme;
 
             std::memcpy(cap.mod_m, fb.desc.mod.m, sizeof(cap.mod_m));
             cap.active_law_weights = metrics_.law_profile_str;
@@ -1710,7 +1714,7 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
     const float denom = static_cast<float>(std::max<uint32_t>(1u, batch_imag + batch_park));
     drives.activity_rate = static_cast<float>(batch_imag) / denom;
     drives.mode_dispersion = disp_ema_;
-    drives.residual_err = pred_err_ema_;
+    drives.residual_err = pred_err_ema_.load(std::memory_order_relaxed);
     drives.recall_gain = recall_hit_ema_;
     drives.inquiry_rate = inquiry_rate_ema_;
     drives.overload_rate = overload_ema_;
@@ -1829,6 +1833,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     last_step_elapsed_ms_ = elapsed_ms;
     sim_clock_ms_ += step_delta_ms;
     const uint64_t lifetime_ms = lifetime_offset_ms_ + elapsed_ms;
+    current_sim_ms_.store(sim_clock_ms_, std::memory_order_relaxed);
+    current_lifetime_ms_.store(lifetime_ms, std::memory_order_relaxed);
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.tick += 1ULL;
@@ -1841,7 +1847,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         CognitiveDrives drives;
         drives.activity_rate = 0.0f;
         drives.mode_dispersion = disp_ema_;
-        drives.residual_err = pred_err_ema_;
+        drives.residual_err = pred_err_ema_.load(std::memory_order_relaxed);
         drives.recall_gain = recall_hit_ema_;
         drives.inquiry_rate = inquiry_rate_ema_;
         drives.overload_rate = overload_ema_;
