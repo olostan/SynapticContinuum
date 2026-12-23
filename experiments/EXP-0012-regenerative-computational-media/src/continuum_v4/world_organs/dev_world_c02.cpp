@@ -689,4 +689,9 @@ bool DevWorldC02::deserialize_state(const uint8_t* data, size_t len) {
     return true;
 }
 
+void DevWorldC02::set_release_seq_floor(uint64_t min_seq, uint64_t start_sim_ms) {
+    release_seq_ = std::max(release_seq_, min_seq);
+    next_due_ms_ = std::max(next_due_ms_, start_sim_ms);
+}
+
 }  // namespace v4

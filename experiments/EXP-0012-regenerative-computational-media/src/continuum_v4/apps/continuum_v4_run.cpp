@@ -240,6 +240,8 @@ void print_usage(const char* argv0) {
               << "  --ablate-scope             (C02 control: disable scope/nested-scope features)\n"
               << "  --ablate-multiscale-time   (C02 control: revert to Gen-1 [-10s,10s] clamp)\n"
               << "  --inhibit-endogenous-prop  (C02 silence control: pause endogenous propagation)\n"
+              << "  --enable-silence-consolidation (enable endogenous consolidation during silence)\n"
+              << "  --silence-sham-replay      (sham control: random unrelated replay during silence)\n"
               << "  --c02-items PATH           (C02 catalog JSON; enables DevWorldC02 ingress)\n"
               << "  --c02-split SPLIT          (all|train_dev|holdout_relation|holdout_scope|holdout_time|holdout_suffix_swap)\n"
               << "  --c02-suffix-swap-arm 0|1  (branch A or B for suffix-swap pairs)\n"
@@ -353,6 +355,8 @@ int main(int argc, char** argv) {
         else if (arg == "--ablate-scope") cfg.ablate_scope = true;
         else if (arg == "--ablate-multiscale-time") cfg.ablate_multiscale_time = true;
         else if (arg == "--inhibit-endogenous-prop") cfg.inhibit_endogenous_prop = true;
+        else if (arg == "--enable-silence-consolidation") cfg.enable_silence_consolidation = true;
+        else if (arg == "--silence-sham-replay") cfg.silence_sham_replay = true;
         else if (arg == "--c02-items") cfg.c02_items_path = need("--c02-items");
         else if (arg == "--c02-split") cfg.c02_split = need("--c02-split");
         else if (arg == "--c02-suffix-swap-arm") {
