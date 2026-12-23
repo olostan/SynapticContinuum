@@ -249,7 +249,11 @@ void ContinuumEngine::eval_frontier_native_shadow(const FrontierDesc& fd,
     if (!have_head) return;
 
     const uint64_t item_rk = lookup_regime_key(fd.track_hint, fd.traj_id);
-    auto model_pkg = model_bank_->route_for_regime(item_rk);
+    std::shared_ptr<const ModelPackage> model_pkg;
+    {
+        std::lock_guard<std::mutex> mlk(model_bank_mu_);
+        model_pkg = model_bank_->route_for_regime(item_rk);
+    }
     MultiRouteInput mri;
     mri.frontier = fd;
     std::memcpy(mri.z_head, z_head, sizeof(z_head));
