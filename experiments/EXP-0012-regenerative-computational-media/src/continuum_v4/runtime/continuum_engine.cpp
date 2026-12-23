@@ -965,7 +965,8 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             }
             cap.has_run_global_err = (last_matched_err_ >= 0.0f);
             cap.run_global_last_matched_err = last_matched_err_;
-            (void)microscope_->try_capture(cap);
+            const auto ms_ev_view = matcher_ ? matcher_->evidence_view() : nullptr;
+            (void)microscope_->try_capture(cap, ms_ev_view.get());
         }
 
         // AUD-V4-017: True temporal t -> t+H transition sampling per track_hint (never simultaneous ENTITY->SUPPORT!)
@@ -1555,7 +1556,8 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
 
             std::memcpy(cap.mod_m, fb.desc.mod.m, sizeof(cap.mod_m));
             cap.active_law_weights = metrics_.law_profile_str;
-            if (microscope_->try_capture(cap)) {
+            const auto ms_ev_view = matcher_ ? matcher_->evidence_view() : nullptr;
+            if (microscope_->try_capture(cap, ms_ev_view.get())) {
                 ms_captured_this_batch = true;
                 microscope_cursor_ = (microscope_cursor_ + 1u);
             }
