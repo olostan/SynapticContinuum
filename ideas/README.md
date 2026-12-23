@@ -8,6 +8,10 @@ The [morphogenesis and contextual consolidation paper](developmental-morphogenes
 
 ---
 
+## V4 owner direction (2026-12-22)
+
+- **I50 — [Experience-first native learning and fallible pretrained predictive validation](experience-first-predictive-validation.md):** proposed, unexecuted. Prefer independently unfolding experiences (including continuous stories), native forecasts and separate optional evaluator feedback; compare against independent outcomes and no-evaluator controls, guard against memorized outcomes and evaluator takeover. Retain earlier semantic inheritance as a labeled alternative; Minecraft #98 remains optional/deferred. No change to campaign #97 or gate promotion.
+
 ## Earlier material — retain scoped evidence and compatible principles
 
 Read this alongside [VISION](../VISION.md), [THEORY](../THEORY.md), [ROADMAP](../ROADMAP.md), [AGENTS](../AGENTS.md) and [EXPERIMENTATION](../EXPERIMENTATION.md). The ideas are competing hypotheses, not a backlog of mandatory implementations, a replacement for the roadmap, or evidence of cognition. Scientific source of truth for tested claims is frozen specifications, raw evidence and reviewed reports.
