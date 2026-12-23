@@ -212,6 +212,9 @@ void ContinuumEngine::seal_prospective_commitment(const ContextRecipe& recipe,
     wb.index_wm = wm.index_seq;
     wb.mod_wm = wm.mod_seq;
     wb.organ_wm = wm.organ_seq;
+    wb.rel_wm = wm.rel_seq;
+    wb.scope_wm = wm.scope_seq;
+    wb.interp_wm = wm.interp_seq;
 
     if (matcher_->admit_commitment(pc, wb, recipe.geom_key,
                                    static_cast<uint32_t>(recipe.group_id.id.local_seq),
@@ -722,6 +725,10 @@ std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_pay
         for (const auto& s : snaps) ser_pod(p.law_registry_state, s);
     }
     serialize_frontiers(p.frontiers_state);
+    // C02-INTEGRATE: wire scope/relation/revision store serialize into CheckpointPayload
+    // if (scope_store_) scope_store_->serialize_state(p.scope_store_state);
+    // if (relation_store_) relation_store_->serialize_state(p.relation_store_state);
+    // if (revision_store_) revision_store_->serialize_state(p.revision_store_state);
     gc_law_->serialize_state(p.gc_state);
     serialize_pending_s4(p.gc_state);
     e0_law_->serialize_state(p.e0_state);
@@ -907,6 +914,10 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
         if (!rr.payload.fm_state.empty()) {
             fm_pred_->deserialize_state(rr.payload.fm_state.data(), rr.payload.fm_state.size());
         }
+        // C02-INTEGRATE: wire scope/relation/revision store deserialize from CheckpointPayload
+        // if (scope_store_ && !rr.payload.scope_store_state.empty()) scope_store_->deserialize_state(...);
+        // if (relation_store_ && !rr.payload.relation_store_state.empty()) relation_store_->deserialize_state(...);
+        // if (revision_store_ && !rr.payload.revision_store_state.empty()) revision_store_->deserialize_state(...);
     }
     metrics_.a3_bridges = a3_store_->size();
     metrics_.d1_entries = disp_store_->size();
@@ -924,7 +935,16 @@ EngineMetrics ContinuumEngine::metrics() const {
         std::lock_guard<std::mutex> lk(stats_mu_);
         const_cast<ContinuumEngine*>(this)->update_quantile_metrics_locked();
         out = metrics_;
+        out.cos_err_count = cos_err_count_;
+        out.p0_err_cnt = p0_err_cnt_;
+        out.p1_err_cnt = p1_err_cnt_;
+        out.p2_err_cnt = p2_err_cnt_;
+        out.sel_pol_err_cnt = sel_pol_err_cnt_;
+        out.endogenous_inhibited = inhibit_endogenous_prop_.load(std::memory_order_relaxed);
     }
+    if (scope_store_) out.scopes_count = static_cast<uint64_t>(scope_store_->size());
+    if (relation_store_) out.relations_count = static_cast<uint64_t>(relation_store_->size());
+    if (revision_store_) out.revisions_count = static_cast<uint64_t>(revision_store_->size());
     if (sample_store_) {
         SampleStoreStats ss;
         {
@@ -1017,14 +1037,21 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"leaked_rejected\":" << m.leaked_rejected
        << ",\"prospective_censored\":" << m.prospective_censored
        << ",\"prospective_contradictions\":" << m.prospective_contradictions
-       << ",\"mean_cos_error\":"; if (cos_err_count_ > 0) os << m.mean_cos_error; else os << "null";
-    os << ",\"p0_cos_error\":"; if (p0_err_cnt_ > 0) os << m.p0_cos_error; else os << "null";
-    os << ",\"p1_cos_error\":"; if (p1_err_cnt_ > 0) os << m.p1_cos_error; else os << "null";
-    os << ",\"p2_cos_error\":"; if (p2_err_cnt_ > 0) os << m.p2_cos_error; else os << "null";
-    os << ",\"selected_policy_cos_error\":"; if (sel_pol_err_cnt_ > 0) os << m.selected_policy_cos_error; else os << "null";
-    os << ",\"prospective_p0_cos_error\":"; if (p0_err_cnt_ > 0) os << m.prospective_p0_cos_error; else os << "null";
-    os << ",\"prospective_p1_cos_error\":"; if (p1_err_cnt_ > 0) os << m.prospective_p1_cos_error; else os << "null";
-    os << ",\"prospective_p2_cos_error\":"; if (p2_err_cnt_ > 0) os << m.prospective_p2_cos_error; else os << "null";
+       << ",\"mean_cos_error\":"; if (m.cos_err_count > 0) os << m.mean_cos_error; else os << "null";
+    os << ",\"p0_cos_error\":"; if (m.p0_err_cnt > 0) os << m.p0_cos_error; else os << "null";
+    os << ",\"p1_cos_error\":"; if (m.p1_err_cnt > 0) os << m.p1_cos_error; else os << "null";
+    os << ",\"p2_cos_error\":"; if (m.p2_err_cnt > 0) os << m.p2_cos_error; else os << "null";
+    os << ",\"selected_policy_cos_error\":"; if (m.sel_pol_err_cnt > 0) os << m.selected_policy_cos_error; else os << "null";
+    os << ",\"prospective_p0_cos_error\":"; if (m.p0_err_cnt > 0) os << m.prospective_p0_cos_error; else os << "null";
+    os << ",\"prospective_p1_cos_error\":"; if (m.p1_err_cnt > 0) os << m.prospective_p1_cos_error; else os << "null";
+    os << ",\"prospective_p2_cos_error\":"; if (m.p2_err_cnt > 0) os << m.prospective_p2_cos_error; else os << "null";
+    os << ",\"scopes_count\":" << m.scopes_count
+       << ",\"relations_count\":" << m.relations_count
+       << ",\"revisions_count\":" << m.revisions_count
+       << ",\"relation_route_hits\":" << m.relation_route_hits
+       << ",\"revision_route_hits\":" << m.revision_route_hits
+       << ",\"p1_scope_rejected\":" << m.p1_scope_rejected
+       << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false");
     os << ",\"p2_batch_selected_p2\":" << m.p2_batch_selected_p2
        << ",\"p2_batch_selected_p1_alt\":" << m.p2_batch_selected_p1_alt
        << ",\"p2_forecast_unavailable\":" << m.p2_forecast_unavailable
