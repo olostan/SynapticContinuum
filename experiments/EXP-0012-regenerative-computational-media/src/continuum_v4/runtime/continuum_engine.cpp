@@ -1003,6 +1003,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 (void)microscope_->try_capture(cap, ms_ev_view.get(), ms_iv_view.get());
             }
         }
+        (void)sync_slab_delta_to_backend(active_write_slab_, err);
         std::vector<ObservationPacket> empty_pkts;
         step_s4_organs_and_initiative(lifetime_ms, empty_pkts);
         return;

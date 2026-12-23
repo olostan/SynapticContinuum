@@ -121,12 +121,17 @@ def _load_run_sources(
 
     if run_dir is not None and run_dir.is_dir():
         if not telemetry:
-            for name in ("telemetry.json", "final_telemetry.json", "metrics.json", "summary.json"):
+            for name in ("v4_telemetry_latest.json", "telemetry.json", "final_telemetry.json", "metrics.json", "summary.json"):
                 t = _read_json_file(run_dir / name)
                 if t is not None:
                     telemetry = t
                     prov["telemetry"] = str(run_dir / name)
                     break
+        if not telemetry:
+            tjl = _read_jsonl_file(run_dir / "telemetry.jsonl", limit=1)
+            if tjl:
+                telemetry = tjl[-1]
+                prov["telemetry"] = str(run_dir / "telemetry.jsonl")
         for name in ("run_manifest.json", "manifest.json", "config.json"):
             m = _read_json_file(run_dir / name)
             if m is not None:

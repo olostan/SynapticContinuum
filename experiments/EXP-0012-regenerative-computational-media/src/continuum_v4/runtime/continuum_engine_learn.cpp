@@ -376,7 +376,7 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
                               ? static_cast<uint64_t>(cfg_.learn_interval_samples)
                               : (lla + delta);
     const bool force_initial_base = (n >= static_cast<uint64_t>(cfg_.learn_interval_samples) &&
-                                     !have_base);
+                                     !have_base && accepted > lla);
     if (accepted < need && !force_initial_base) {
         return;
     }
