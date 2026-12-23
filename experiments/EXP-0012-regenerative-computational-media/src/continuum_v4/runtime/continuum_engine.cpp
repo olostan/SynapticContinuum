@@ -1023,7 +1023,10 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             std::memcpy(ss.target_y, p.z_256, sizeof(ss.target_y));
             std::memcpy(ss.base_f1, prev_snap.base_f1, sizeof(ss.base_f1));
             ss.has_f1 = 1u;
-            sample_store_->add_sample(ss);
+            {
+                std::lock_guard<std::mutex> slk(sample_store_mu_);
+                sample_store_->add_sample(ss);
+            }
 
             // Seed temporal t->t+H pair into traj_hist_ so P1 gets real temporal candidates
             TrajStep pts{};
