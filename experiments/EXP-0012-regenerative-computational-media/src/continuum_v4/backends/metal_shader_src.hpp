@@ -381,15 +381,50 @@ inline float tg_dot_dev_512(device const float* a, threadgroup const float* b, u
     return simd_sum(s);
 }
 
-inline bool tg_normalize_256(threadgroup const float* src, threadgroup float* dst, uint lane) {
-    if (!tg_all_finite_256(src, lane)) return false;
+constant uint DECODE_OK              = 0u;
+constant uint DECODE_DEGENERATE_NORM = 1u;
+constant uint DECODE_NONFINITE       = 2u;
+
+inline uint tg_normalize_256_status(threadgroup const float* src, threadgroup float* dst, uint lane) {
+    if (!tg_all_finite_256(src, lane)) return DECODE_NONFINITE;
     float n2 = tg_dot_256(src, src, lane);
+    if (!isfinite(n2)) return DECODE_NONFINITE;
     float norm = sqrt(n2);
-    if (!isfinite(norm) || norm < V4_NORM_EPS) return false;
+    if (!isfinite(norm)) return DECODE_NONFINITE;
+    if (norm < V4_NORM_EPS) return DECODE_DEGENERATE_NORM;
     float inv = 1.0f / norm;
     for (uint d = lane; d < V4_DIM; d += 32u) dst[d] = src[d] * inv;
     simdgroup_barrier(mem_flags::mem_threadgroup);
-    return true;
+    return DECODE_OK;
+}
+
+inline bool tg_normalize_256(threadgroup const float* src, threadgroup float* dst, uint lane) {
+    return tg_normalize_256_status(src, dst, lane) == DECODE_OK;
+}
+
+inline uint tg_decode_step_status(threadgroup const float* z,
+                                  threadgroup const float* disp,
+                                  bool tangent_control,
+                                  uint lane,
+                                  threadgroup float* out,
+                                  threadgroup float* scratch) {
+    if (!tg_all_finite_256(z, lane) || !tg_all_finite_256(disp, lane)) return DECODE_NONFINITE;
+    if (tangent_control) {
+        float zd = tg_dot_256(z, disp, lane);
+        for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = disp[d] - zd * z[d];
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+        float tn = sqrt(tg_dot_256(scratch, scratch, lane));
+        if (!isfinite(tn)) return DECODE_NONFINITE;
+        float sc = (tn > V4_TAN_MAX_R) ? (V4_TAN_MAX_R / tn) : 1.0f;
+        for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = z[d] + scratch[d] * sc;
+    } else {
+        float dn = sqrt(tg_dot_256(disp, disp, lane));
+        if (!isfinite(dn)) return DECODE_NONFINITE;
+        float sc = (dn > V4_CLIP_AMB) ? (V4_CLIP_AMB / dn) : 1.0f;
+        for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = z[d] + disp[d] * sc;
+    }
+    simdgroup_barrier(mem_flags::mem_threadgroup);
+    return tg_normalize_256_status(scratch, out, lane);
 }
 
 inline bool tg_decode_step(threadgroup const float* z,
@@ -398,23 +433,7 @@ inline bool tg_decode_step(threadgroup const float* z,
                            uint lane,
                            threadgroup float* out,
                            threadgroup float* scratch) {
-    if (!tg_all_finite_256(disp, lane)) return false;
-    if (tangent_control) {
-        float zd = tg_dot_256(z, disp, lane);
-        for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = disp[d] - zd * z[d];
-        simdgroup_barrier(mem_flags::mem_threadgroup);
-        float tn = sqrt(tg_dot_256(scratch, scratch, lane));
-        if (!isfinite(tn)) return false;
-        float sc = (tn > V4_TAN_MAX_R) ? (V4_TAN_MAX_R / tn) : 1.0f;
-        for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = z[d] + scratch[d] * sc;
-    } else {
-        float dn = sqrt(tg_dot_256(disp, disp, lane));
-        if (!isfinite(dn)) return false;
-        float sc = (dn > V4_CLIP_AMB) ? (V4_CLIP_AMB / dn) : 1.0f;
-        for (uint d = lane; d < V4_DIM; d += 32u) scratch[d] = z[d] + disp[d] * sc;
-    }
-    simdgroup_barrier(mem_flags::mem_threadgroup);
-    return tg_normalize_256(scratch, out, lane);
+    return tg_decode_step_status(z, disp, tangent_control, lane, out, scratch) == DECODE_OK;
 }
 
 inline bool try_append_parent(MLogicalId id, thread MLogicalId* parents, thread uint& pc) {
@@ -746,7 +765,7 @@ inline void v4_execute_batch_impl(
     uchar has_distant_slot  = has_distant_shared;
 
     if (P.pred_law == PRED_P0) {
-        bool ok = false;
+        uint ds = DECODE_NONFINITE;
         (void)is_compact;
         device const float* rdisp = get_recent_disp(it, inline_pool);
         if (it.has_recent_disp && rdisp != nullptr) {
@@ -756,17 +775,17 @@ inline void v4_execute_batch_impl(
             }
             for (uint d = lane; d < V4_DIM; d += 32u) disp[d] = rdisp[d] * ratio;
             simdgroup_barrier(mem_flags::mem_threadgroup);
-            ok = tg_decode_step(z_cur, disp, tan, lane, cand_z[0], scratch);
+            ds = tg_decode_step_status(z_cur, disp, tan, lane, cand_z[0], scratch);
         } else {
-            ok = tg_normalize_256(z_cur, cand_z[0], lane);
+            ds = tg_normalize_256_status(z_cur, cand_z[0], lane);
         }
-        if (ok) {
+        if (ds == DECODE_OK) {
             cand_valid[0] = 1u;
             R_scores[0] = (it.has_recent_disp && rdisp != nullptr) ? 0.5f : 0.0f;
             float ctx_m = v4_ctx_mod_resp(P.mod_m, has_distant_slot, has_recalled_slot);
             q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
                         + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
-        } else {
+        } else if (ds == DECODE_NONFINITE) {
             if (lane == 0u) out.nonfinite_rejected = 1u;
         }
     } else if (P.pred_law == PRED_P1) {
@@ -790,7 +809,8 @@ inline void v4_execute_batch_impl(
             if (it.horizon_known && dt > 1e-3f) ratio = v4_clamp_f(it.horizon_ms / dt, 0.25f, 4.0f);
             for (uint d = lane; d < V4_DIM; d += 32u) disp[d] = (scratch[d] - tmp_vec[d]) * ratio;
             simdgroup_barrier(mem_flags::mem_threadgroup);
-            if (tg_decode_step(z_cur, disp, tan, lane, cand_z[c], scratch)) {
+            uint ds = tg_decode_step_status(z_cur, disp, tan, lane, cand_z[c], scratch);
+            if (ds == DECODE_OK) {
                 cand_valid[c] = 1u;
                 cand_p1_idx[c] = (uchar)c;
                 R_scores[c] = it.p1_candidates[c].score;
@@ -799,19 +819,20 @@ inline void v4_execute_batch_impl(
                 float ctx_m = v4_ctx_mod_resp(P.mod_m, is_nov, is_rec);
                 q_scores[c] = R_scores[c] + 0.1f * it.a1_priming[c] - 0.2f * it.a2_rep_hab
                             + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
-            } else {
+            } else if (ds == DECODE_NONFINITE) {
                 if (lane == 0u) out.nonfinite_rejected = 1u;
             }
         }
     } else {
         // Multi-possibility P2a/P2b: P2 prediction as cand 0 (R=0.75f), plus up to 3 valid P1 cands as 1..3
-        if (tg_decode_step(z_cur, disp, tan, lane, cand_z[0], scratch)) {
+        uint ds0 = tg_decode_step_status(z_cur, disp, tan, lane, cand_z[0], scratch);
+        if (ds0 == DECODE_OK) {
             cand_valid[0] = 1u;
             R_scores[0] = 0.75f;
             float ctx_m = v4_ctx_mod_resp(P.mod_m, has_distant_slot, has_recalled_slot);
             q_scores[0] = R_scores[0] + 0.1f * it.a1_priming[0] - 0.2f * it.a2_rep_hab
                         + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
-        } else {
+        } else if (ds0 == DECODE_NONFINITE) {
             if (lane == 0u) out.nonfinite_rejected = 1u;
         }
         cand_count = V4_P1_MAX_CANDS;
@@ -835,7 +856,8 @@ inline void v4_execute_batch_impl(
             if (it.horizon_known && dt > 1e-3f) ratio = v4_clamp_f(it.horizon_ms / dt, 0.25f, 4.0f);
             for (uint d = lane; d < V4_DIM; d += 32u) disp[d] = (scratch[d] - tmp_vec[d]) * ratio;
             simdgroup_barrier(mem_flags::mem_threadgroup);
-            if (tg_decode_step(z_cur, disp, tan, lane, cand_z[c], scratch)) {
+            uint ds = tg_decode_step_status(z_cur, disp, tan, lane, cand_z[c], scratch);
+            if (ds == DECODE_OK) {
                 cand_valid[c] = 1u;
                 cand_p1_idx[c] = (uchar)p_i;
                 R_scores[c] = it.p1_candidates[p_i].score;
@@ -843,7 +865,7 @@ inline void v4_execute_batch_impl(
                 float ctx_m = v4_ctx_mod_resp(P.mod_m, 1u, is_rec);
                 q_scores[c] = R_scores[c] + 0.1f * it.a1_priming[p_i] - 0.2f * it.a2_rep_hab
                             + 0.1f * ctx_m + 0.1f * it.d1_disp_offset;
-            } else {
+            } else if (ds == DECODE_NONFINITE) {
                 if (lane == 0u) out.nonfinite_rejected = 1u;
             }
         }

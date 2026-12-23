@@ -91,7 +91,7 @@ __device__ __forceinline__ bool block_all_finite_256(const float* a, float* warp
     return block_reduce_sum(static_cast<float>(bad), warp_smem) == 0.0f;
 }
 
-__device__ __forceinline__ bool block_normalize_safe(const float* src, float* dst, float* warp_smem) {
+__device__ __forceinline__ DecodeStatus block_normalize_status(const float* src, float* dst, float* warp_smem) {
     uint32_t bad = 0u;
     float n2 = 0.0f;
     for (uint32_t i = threadIdx.x; i < V4_DIM; i += kBlockThreads) {
@@ -99,13 +99,20 @@ __device__ __forceinline__ bool block_normalize_safe(const float* src, float* ds
         if (!v4_isfinite(v)) bad = 1u;
         n2 += v * v;
     }
-    if (block_reduce_sum(static_cast<float>(bad), warp_smem) > 0.0f) return false;
-    float norm = v4_sqrtf(block_reduce_sum(n2, warp_smem));
-    if (!v4_isfinite(norm) || norm < V4_NORM_EPS) return false;
+    if (block_reduce_sum(static_cast<float>(bad), warp_smem) > 0.0f) return DecodeStatus::NONFINITE;
+    float n2_sum = block_reduce_sum(n2, warp_smem);
+    if (!v4_isfinite(n2_sum)) return DecodeStatus::NONFINITE;
+    float norm = v4_sqrtf(n2_sum);
+    if (!v4_isfinite(norm)) return DecodeStatus::NONFINITE;
+    if (norm < V4_NORM_EPS) return DecodeStatus::DEGENERATE_NORM;
     float inv = 1.0f / norm;
     for (uint32_t i = threadIdx.x; i < V4_DIM; i += kBlockThreads) dst[i] = src[i] * inv;
     __syncthreads();
-    return true;
+    return DecodeStatus::OK;
+}
+
+__device__ __forceinline__ bool block_normalize_safe(const float* src, float* dst, float* warp_smem) {
+    return block_normalize_status(src, dst, warp_smem) == DecodeStatus::OK;
 }
 
 // Pure read-only C5 gather: ZERO atomics, checks slab_id, gen, valid_len, ActId.
@@ -145,30 +152,41 @@ __device__ __forceinline__ bool block_gather_readonly(const SlabDeviceView& view
     return true;
 }
 
+__device__ __forceinline__ DecodeStatus block_decode_step_status(const float* z,
+                                                                   const float* d,
+                                                                   bool tangent_control,
+                                                                   float* tmp,
+                                                                   float* out_z,
+                                                                   float* warp_smem) {
+    const uint32_t tid = threadIdx.x;
+    if (!block_all_finite_256(z, warp_smem) || !block_all_finite_256(d, warp_smem)) {
+        return DecodeStatus::NONFINITE;
+    }
+    if (tangent_control) {
+        float zd = block_dot(z, d, V4_DIM, warp_smem);
+        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) tmp[i] = d[i] - zd * z[i];
+        __syncthreads();
+        float tn = v4_sqrtf(block_dot(tmp, tmp, V4_DIM, warp_smem));
+        if (!v4_isfinite(tn)) return DecodeStatus::NONFINITE;
+        float scale = (tn > V4_TANGENT_MAX_R) ? (V4_TANGENT_MAX_R / tn) : 1.0f;
+        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) tmp[i] = z[i] + tmp[i] * scale;
+    } else {
+        float dn = v4_sqrtf(block_dot(d, d, V4_DIM, warp_smem));
+        if (!v4_isfinite(dn)) return DecodeStatus::NONFINITE;
+        float scale = (dn > V4_CLIP_AMBIENT_D) ? (V4_CLIP_AMBIENT_D / dn) : 1.0f;
+        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) tmp[i] = z[i] + d[i] * scale;
+    }
+    __syncthreads();
+    return block_normalize_status(tmp, out_z, warp_smem);
+}
+
 __device__ __forceinline__ bool block_decode_step(const float* z,
                                                   const float* d,
                                                   bool tangent_control,
                                                   float* tmp,
                                                   float* out_z,
                                                   float* warp_smem) {
-    const uint32_t tid = threadIdx.x;
-    if (!block_all_finite_256(d, warp_smem)) return false;
-    if (tangent_control) {
-        float zd = block_dot(z, d, V4_DIM, warp_smem);
-        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) tmp[i] = d[i] - zd * z[i];
-        __syncthreads();
-        float tn = v4_sqrtf(block_dot(tmp, tmp, V4_DIM, warp_smem));
-        if (!v4_isfinite(tn)) return false;
-        float scale = (tn > V4_TANGENT_MAX_R) ? (V4_TANGENT_MAX_R / tn) : 1.0f;
-        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) tmp[i] = z[i] + tmp[i] * scale;
-    } else {
-        float dn = v4_sqrtf(block_dot(d, d, V4_DIM, warp_smem));
-        if (!v4_isfinite(dn)) return false;
-        float scale = (dn > V4_CLIP_AMBIENT_D) ? (V4_CLIP_AMBIENT_D / dn) : 1.0f;
-        for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) tmp[i] = z[i] + d[i] * scale;
-    }
-    __syncthreads();
-    return block_normalize_safe(tmp, out_z, warp_smem);
+    return block_decode_step_status(z, d, tangent_control, tmp, out_z, warp_smem) == DecodeStatus::OK;
 }
 
 struct KernelShared {
@@ -216,8 +234,11 @@ __device__ __forceinline__ bool eval_p1_candidate_generic(const SlabDeviceView& 
     if (!pc.valid || dst_slot >= V4_P1_MAX_CANDS) return false;
     bool z_ok = false;
     if (pc.z_hint.has_hint()) {
-        z_ok = block_gather_readonly(slabs, pc.z_hint, pc.z_act_id, sm.slot_tmp, &sm.stale_misses, sm.warp);
-        if (z_ok) z_ok = block_all_finite_256(sm.slot_tmp, sm.warp);
+        const bool z_gathered = block_gather_readonly(slabs, pc.z_hint, pc.z_act_id, sm.slot_tmp, &sm.stale_misses, sm.warp);
+        if (z_gathered) {
+            z_ok = block_all_finite_256(sm.slot_tmp, sm.warp);
+            if (!z_ok && tid == 0u) sm.nonfinite = 1u;
+        }
     } else if (z_inline != nullptr) {
         for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.slot_tmp[i] = z_inline[i];
         __syncthreads();
@@ -225,8 +246,11 @@ __device__ __forceinline__ bool eval_p1_candidate_generic(const SlabDeviceView& 
     }
     bool y_ok = false;
     if (pc.y_hint.has_hint()) {
-        y_ok = block_gather_readonly(slabs, pc.y_hint, pc.y_act_id, sm.y_tmp, &sm.stale_misses, sm.warp);
-        if (y_ok) y_ok = block_all_finite_256(sm.y_tmp, sm.warp);
+        const bool y_gathered = block_gather_readonly(slabs, pc.y_hint, pc.y_act_id, sm.y_tmp, &sm.stale_misses, sm.warp);
+        if (y_gathered) {
+            y_ok = block_all_finite_256(sm.y_tmp, sm.warp);
+            if (!y_ok && tid == 0u) sm.nonfinite = 1u;
+        }
     } else if (y_inline != nullptr) {
         for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.y_tmp[i] = y_inline[i];
         __syncthreads();
@@ -237,8 +261,13 @@ __device__ __forceinline__ bool eval_p1_candidate_generic(const SlabDeviceView& 
     const float ratio = (horizon_known && dt > 1e-3f) ? v4_clamp(horizon_ms / dt, 0.25f, 4.0f) : 1.0f;
     for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.d_tmp[i] = (sm.y_tmp[i] - sm.slot_tmp[i]) * ratio;
     __syncthreads();
-    if (!block_decode_step(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[dst_slot], sm.warp)) {
+    const DecodeStatus ds = block_decode_step_status(
+        sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[dst_slot], sm.warp);
+    if (ds == DecodeStatus::NONFINITE) {
         if (tid == 0u) sm.nonfinite = 1u;
+        return false;
+    }
+    if (ds != DecodeStatus::OK) {
         return false;
     }
     if (tid == 0u) {
@@ -487,20 +516,20 @@ __device__ __forceinline__ void v4_batch_kernel_body(
     uint32_t cand_count = 1u;
 
     if (desc.pred_law == PredLaw::P0) {
-        bool ok = false;
+        DecodeStatus ds = DecodeStatus::NONFINITE;
         const float* rdisp = ItemTraits<ItemT>::recent_disp_ptr(it, inline_pool);
         if (it.has_recent_disp && rdisp != nullptr) {
             float ratio = (it.horizon_known && it.recent_dt_ms > 1e-3f)
                               ? v4_clamp(it.horizon_ms / it.recent_dt_ms, 0.25f, 4.0f) : 1.0f;
             for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.d_tmp[i] = rdisp[i] * ratio;
             __syncthreads();
-            ok = block_decode_step(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[0], sm.warp);
+            ds = block_decode_step_status(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[0], sm.warp);
         } else {
-            ok = block_normalize_safe(sm.z, sm.cand_z[0], sm.warp);
+            ds = block_normalize_status(sm.z, sm.cand_z[0], sm.warp);
         }
-        if (!ok) {
+        if (ds == DecodeStatus::NONFINITE) {
             if (tid == 0u) sm.nonfinite = 1u;
-        } else if (tid == 0u) {
+        } else if (ds == DecodeStatus::OK && tid == 0u) {
             const float p0_r = (it.has_recent_disp && rdisp != nullptr) ? 0.5f : 0.0f;
             const float ctx_m = v4_ctx_mod_response(desc.mod, sm.has_distant_slot, sm.has_recalled_slot);
             sm.cand_valid[0] = 1u;
@@ -563,9 +592,11 @@ __device__ __forceinline__ void v4_batch_kernel_body(
             sm.d_tmp[i] = acc;
         }
         __syncthreads();
-        if (!block_decode_step(sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[0], sm.warp)) {
+        const DecodeStatus ds = block_decode_step_status(
+            sm.z, sm.d_tmp, tang, sm.slot_tmp, sm.cand_z[0], sm.warp);
+        if (ds == DecodeStatus::NONFINITE) {
             if (tid == 0u) sm.nonfinite = 1u;
-        } else if (tid == 0u) {
+        } else if (ds == DecodeStatus::OK && tid == 0u) {
             const float ctx_m = v4_ctx_mod_response(desc.mod, sm.has_distant_slot, sm.has_recalled_slot);
             sm.cand_valid[0] = 1u;
             sm.R_scores[0]   = 0.75f;
