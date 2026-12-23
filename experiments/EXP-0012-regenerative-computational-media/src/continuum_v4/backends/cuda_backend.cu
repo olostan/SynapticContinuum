@@ -250,8 +250,12 @@ public:
             if (err) *err = "slab upload out of bounds";
             return false;
         }
-        // AUD-V4-012: Strict payload-before-length async ordering on stream_upload_
-        // (zero blocking default-stream host sync!).
+        // AUD-V4-012: Strict payload-before-length async ordering on stream_upload_.
+        // Wait for any prior async slab upload before mutating pinned (gen, valid_len) staging.
+        if (upload_pending_) {
+            (void)cudaEventSynchronize(ev_upload_done_);
+            upload_pending_ = false;
+        }
         const auto tu0 = std::chrono::steady_clock::now();
         uint64_t up_bytes = sizeof(uint64_t) + sizeof(uint32_t);
         if (row_count > 0 && act_ids) {

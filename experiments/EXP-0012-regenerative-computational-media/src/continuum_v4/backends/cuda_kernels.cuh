@@ -217,6 +217,7 @@ __device__ __forceinline__ bool eval_p1_candidate_generic(const SlabDeviceView& 
     bool z_ok = false;
     if (pc.z_hint.has_hint()) {
         z_ok = block_gather_readonly(slabs, pc.z_hint, pc.z_act_id, sm.slot_tmp, &sm.stale_misses, sm.warp);
+        if (z_ok) z_ok = block_all_finite_256(sm.slot_tmp, sm.warp);
     } else if (z_inline != nullptr) {
         for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.slot_tmp[i] = z_inline[i];
         __syncthreads();
@@ -225,6 +226,7 @@ __device__ __forceinline__ bool eval_p1_candidate_generic(const SlabDeviceView& 
     bool y_ok = false;
     if (pc.y_hint.has_hint()) {
         y_ok = block_gather_readonly(slabs, pc.y_hint, pc.y_act_id, sm.y_tmp, &sm.stale_misses, sm.warp);
+        if (y_ok) y_ok = block_all_finite_256(sm.y_tmp, sm.warp);
     } else if (y_inline != nullptr) {
         for (uint32_t i = tid; i < V4_DIM; i += kBlockThreads) sm.y_tmp[i] = y_inline[i];
         __syncthreads();
