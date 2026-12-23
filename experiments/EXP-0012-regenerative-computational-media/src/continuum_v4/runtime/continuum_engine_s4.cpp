@@ -248,14 +248,15 @@ void ContinuumEngine::eval_frontier_native_shadow(const FrontierDesc& fd,
     }
     if (!have_head) return;
 
-    auto model_pkg = model_bank_->route_for_regime(native_regime_key_);
+    const uint64_t item_rk = lookup_regime_key(fd.track_hint, fd.traj_id);
+    auto model_pkg = model_bank_->route_for_regime(item_rk);
     MultiRouteInput mri;
     mri.frontier = fd;
     std::memcpy(mri.z_head, z_head, sizeof(z_head));
     mri.head_time_ms = fd.head_source_time_ms;
     mri.head_release_seq = fd.head_release_seq;
     mri.now_ms = lifetime_ms;
-    mri.regime_key = native_regime_key_;
+    mri.regime_key = item_rk;
     mri.summary_staging_slot = V4_NO_SLOT;  // Pure host evaluation without mutating batch staging
     mri.mod = mod_ctrl_->snapshot();
     mri.geom = geom_;

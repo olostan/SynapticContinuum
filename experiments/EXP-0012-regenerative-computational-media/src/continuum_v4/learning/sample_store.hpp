@@ -42,6 +42,7 @@ struct StoredSample {
 
 struct SampleStoreStats {
     size_t   count                = 0;
+    uint64_t accepted_count       = 0;
     uint64_t total_bytes          = 0;
     uint64_t descriptor_bytes     = 0;
     uint64_t dependency_bytes     = 0;
@@ -76,6 +77,7 @@ public:
 
     const std::vector<StoredSample>& samples() const { return samples_; }
     size_t size() const { return samples_.size(); }
+    uint64_t accepted_count() const { return accepted_count_; }
     SampleStoreStats stats() const;
     float group_credit_used(uint32_t independent_group_key) const;
     void clear();
@@ -94,6 +96,7 @@ private:
     uint64_t                           dedup_rejected_    = 0;
     uint64_t                           credit_capped_     = 0;
     uint64_t                           evictions_         = 0;
+    uint64_t                           accepted_count_    = 0;
 };
 
 }  // namespace v4
