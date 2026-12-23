@@ -9,7 +9,9 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -17,6 +19,7 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
+import eval_c02_organ_appraisal as eval_app  # noqa: E402
 from extract_v4_world_dev_c02_eg2 import (  # noqa: E402
     audit_corpus_metadata,
     build_c02_corpus,
@@ -248,6 +251,210 @@ class TestC02CorpusAndOrgans(unittest.TestCase):
         self.assertEqual(rep_s.model_id, "sham")
         self.assertEqual(rep_s.prefix_plausibility, 0.5)
         self.assertEqual(rep_s.uncertainty, 1.0)
+
+    def test_eval_appraisal_non_dry_run_raises_on_missing_empty_or_short_jsonl(self) -> None:
+        if not ITEMS_JSON.is_file():
+            self.skipTest(f"Missing {ITEMS_JSON}")
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            missing = td_path / "does_not_exist.jsonl"
+            empty = td_path / "empty.jsonl"
+            empty.write_text("", encoding="utf-8")
+            one_line = td_path / "one.jsonl"
+            one_line.write_text(
+                json.dumps(
+                    {
+                        "schema": 3,
+                        "sample_id": "1:1",
+                        "scope_kind_name": "DIRECT_OBSERVED",
+                        "rep_time": {"public_release_seq": "1"},
+                        "max_public_release_seq": "1",
+                        "relation_route_hits": 0,
+                        "revision_route_hits": 0,
+                        "in_silence": False,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            # None / missing / empty / insufficient all MUST raise RuntimeError when fallback disabled
+            for bad_path in (None, missing, empty, one_line):
+                with self.assertRaises(RuntimeError):
+                    eval_app._load_appraisal_samples(
+                        bad_path,
+                        ITEMS_JSON,
+                        n_samples=2,
+                        allow_synthetic_fallback=False,
+                    )
+
+            # CLI main() without --dry-run must also raise RuntimeError instead of falling back silently
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "eval_c02_organ_appraisal.py",
+                    "--items-json",
+                    str(ITEMS_JSON),
+                    "--samples-jsonl",
+                    str(missing),
+                    "--n-appraisal",
+                    "2",
+                ],
+            ):
+                with self.assertRaises(RuntimeError):
+                    eval_app.main()
+
+            # Dry-run MAY explicitly fall back to synthetic records
+            syn = eval_app._load_appraisal_samples(
+                None,
+                ITEMS_JSON,
+                n_samples=2,
+                allow_synthetic_fallback=True,
+            )
+            self.assertEqual(len(syn), 2)
+            self.assertTrue(all(s["source"] == "synthetic_fallback_for_dry_run" for s in syn))
+
+    def test_eval_appraisal_parses_v3_microscope_and_withholds_posthoc_evidence(self) -> None:
+        if not ITEMS_JSON.is_file():
+            self.skipTest(f"Missing {ITEMS_JSON}")
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            ms_path = td_path / "microscope_samples.jsonl"
+            ev_path = td_path / "evidence_updates.jsonl"
+
+            ms_rows = [
+                {
+                    "schema": 3,
+                    "sample_id": "1:1",
+                    "scope_kind_name": "DIRECT_OBSERVED",
+                    "role": "OBSERVED_REPORT",
+                    "origin_kind": "external_obs",
+                    "in_silence": False,
+                    "rep_time": {"public_release_seq": "1"},
+                    "max_public_release_seq": "1",
+                    "relation_route_hits": 0,
+                    "revision_route_hits": 0,
+                    "context_contributors": 2,
+                    "has_alt": False,
+                    "geometry": {"space_id": "1", "dim": 256},
+                    "mod_m": [0.0, 0.0, 0.02, 0.01, 0.02, 0.0],
+                    "top3_anchors": [{"idx": 0, "cos": 0.991}],
+                    "active_law_weights": "P2a_test",
+                    "matched_obs_cos_err": 0.77777,
+                },
+                {
+                    "schema": 3,
+                    "sample_id": "1:3",
+                    "scope_kind_name": "REPORTED_CLAIM",
+                    "role": "PREDICTION",
+                    "origin_kind": "native_pred",
+                    "in_silence": False,
+                    "rep_time": {"public_release_seq": "0"},
+                    "max_public_release_seq": "9",
+                    "relation_route_hits": 1,
+                    "revision_route_hits": 2,
+                    "context_contributors": 3,
+                    "has_alt": True,
+                    "geometry": {"space_id": "1", "dim": 256},
+                    "mod_m": [0.0, 0.01, 0.03, 0.02, 0.01, 0.0],
+                    "top3_anchors": [{"idx": 8, "cos": 0.888}],
+                    "active_law_weights": "P2a_test",
+                },
+            ]
+            ev_rows = [
+                {
+                    "schema": 3,
+                    "record_type": "evidence_update",
+                    "sample_id": "1:1",
+                    "has_exact": True,
+                    "mean_cos_err": 0.12345,
+                    "support_count": 3,
+                    "contradiction_count": 0,
+                    "status_reason": "matched_evid_id",
+                },
+                {
+                    "schema": 3,
+                    "record_type": "evidence_update",
+                    "sample_id": "1:3",
+                    "has_exact": True,
+                    "mean_cos_err": 0.45678,
+                    "support_count": 1,
+                    "contradiction_count": 2,
+                    "status_reason": "matched_evid_id",
+                },
+            ]
+            ms_path.write_text("\n".join(json.dumps(r) for r in ms_rows) + "\n", encoding="utf-8")
+            ev_path.write_text("\n".join(json.dumps(r) for r in ev_rows) + "\n", encoding="utf-8")
+
+            loaded = eval_app._load_appraisal_samples(
+                ms_path,
+                ITEMS_JSON,
+                n_samples=2,
+                allow_synthetic_fallback=False,
+            )
+            self.assertEqual(len(loaded), 2)
+            self.assertTrue(all(s["source"] == "native_jsonl" for s in loaded))
+            self.assertEqual(loaded[0]["prefix_release_seq"], 1)
+            self.assertEqual(loaded[1]["prefix_release_seq"], 9)  # fallback to max_public_release_seq
+
+            # Verify sibling evidence joined separately
+            self.assertEqual(loaded[0]["posthoc_evidence"]["mean_cos_err"], 0.12345)
+            self.assertEqual(loaded[1]["posthoc_evidence"]["contradiction_count"], 2)
+
+            # Verify NO post-hoc evidence or leaked matched_obs_cos_err reaches the organ prompt
+            seen_prompts = []
+
+            def _fake_llm(body):
+                seen_prompts.append(json.dumps(body))
+                return {
+                    "model": "mock-qwen",
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {
+                                        "prefix_plausibility": 0.8 if len(seen_prompts) == 1 else 0.3,
+                                        "novelty": 0.4,
+                                        "uncertainty": 0.2 if len(seen_prompts) == 1 else 0.7,
+                                        "rationale": "stub",
+                                    }
+                                )
+                            }
+                        }
+                    ],
+                }
+
+            sidecar = I50AppraisalSidecar(mode="observer_only", llm_transport=_fake_llm)
+            for s in loaded:
+                rep = sidecar.appraise(
+                    committed_native_forecast=s["committed_native_forecast"],
+                    public_prefix=s["public_prefix"],
+                    prefix_release_seq=s["prefix_release_seq"],
+                )
+                self.assertEqual(rep.error, "")
+
+            for p in seen_prompts:
+                for forbidden in ("0.12345", "0.45678", "0.77777", "mean_cos_err", "matched_evid_id", "matched_obs_cos_err", "suffix_text"):
+                    self.assertNotIn(forbidden, p)
+
+            # Run real P2a_s20261225 fixture if present on this host
+            real_ms = Path("/mnt/work/v4_scratch/campaign02/runs/e2_laws_cuda0/P2a_s20261225/microscope_samples.jsonl")
+            if real_ms.is_file():
+                real_samples = eval_app._load_appraisal_samples(
+                    real_ms,
+                    ITEMS_JSON,
+                    n_samples=16,
+                    allow_synthetic_fallback=False,
+                )
+                self.assertEqual(len(real_samples), 16)
+                self.assertTrue(all(s["source"] == "native_jsonl" for s in real_samples))
+                n_with_err = sum(
+                    1
+                    for s in real_samples
+                    if s.get("posthoc_evidence") and s["posthoc_evidence"].get("mean_cos_err") is not None
+                )
+                self.assertGreater(n_with_err, 0, "Expected sibling evidence_updates.jsonl join on real P2a run")
 
 
 def run_live_smoke(base_url: str, model: str) -> None:
