@@ -879,7 +879,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                     ss.recipe.lifetime_ms = prev_snap.source_time_ms;
                     ss.recipe.max_public_release_seq = std::max(ss.recipe.max_public_release_seq, prev_snap.release_seq);
                     ss.recipe.effective_credit = 0.5f;
-                    ss.recipe.independent_group_key = static_cast<uint32_t>(cp.track_hint);
+                    ss.recipe.independent_group_key = static_cast<uint32_t>(hash_logical_id(cp.group_id.id));
                     ss.target_release_seq = cp.public_release_seq;
                     ss.sample_time_ms = lifetime_ms;
                     ss.anchor_role = OccRole::OBSERVED_REPORT;
