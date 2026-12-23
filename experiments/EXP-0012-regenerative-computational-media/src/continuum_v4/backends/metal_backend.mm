@@ -64,13 +64,14 @@ struct MetalCompactP1Meta {
     ActId    z_act_id;
     PhysHint y_hint;
     ActId    y_act_id;
-    float    dt_ms        = 0.0f;
-    float    score        = 0.0f;
-    uint8_t  valid        = 0;
-    uint8_t  is_summary   = 0;
-    uint16_t reserved     = 0;
-    uint32_t z_inline_off = kNoInlineOff;
-    uint32_t y_inline_off = kNoInlineOff;
+    float    dt_ms             = 0.0f;
+    float    score             = 0.0f;
+    uint8_t  valid             = 0;
+    uint8_t  is_summary        = 0;
+    uint8_t  scope_compatible  = 1;
+    uint8_t  domain_compatible = 1;
+    uint32_t z_inline_off      = kNoInlineOff;
+    uint32_t y_inline_off      = kNoInlineOff;
 };
 
 struct MetalCompactContextItem {
@@ -92,15 +93,24 @@ struct MetalCompactContextItem {
     uint32_t           model_slot_idx;
     float              recent_dt_ms;
     uint32_t           recent_disp_off;
+    // Gen-2 F2 tail metadata
+    float              horizon_log_dt;
+    float              horizon_fine_dt;
+    uint8_t            horizon_domain_compat;
+    uint8_t            frontier_scope_kind;
+    uint8_t            active_rel_flags;
+    uint8_t            reserved_f2;
+    float              rel_summary[8];
+    float              route_density[V4_DISCOVERY_ROUTE_COUNT];
 };
 
-// Frozen Wave A ABI static assertions
+// Frozen Gen-2 ABI static assertions
 static_assert(sizeof(V4MetalParamsHost)   == 128,   "V4MetalParamsHost size mismatch");
-static_assert(sizeof(FrontierDesc)        == 192,   "FrontierDesc size mismatch");
-static_assert(sizeof(ContextSlotRef)      == 88,    "ContextSlotRef size mismatch");
-static_assert(sizeof(PreparedContextItem) == 11176, "PreparedContextItem size mismatch");
+static_assert(sizeof(FrontierDesc)        == 216,   "FrontierDesc size mismatch");
+static_assert(sizeof(ContextSlotRef)      == 120,   "ContextSlotRef size mismatch");
+static_assert(sizeof(PreparedContextItem) == 11672, "PreparedContextItem size mismatch");
 static_assert(sizeof(BatchOutputItem)     == 2208,  "BatchOutputItem size mismatch");
-static_assert(sizeof(MetalCompactContextItem) < 2048, "MetalCompactContextItem too large");
+static_assert(sizeof(MetalCompactContextItem) < 2560, "MetalCompactContextItem too large");
 
 class MetalBatchBackend final : public IBatchBackend {
 public:
@@ -449,7 +459,7 @@ public:
                 if (need_p1) {
                     for (uint32_t k = 0; k < p1_slots; ++k) {
                         const P1CandidateItem& pc = it.p1_candidates[k];
-                        if (!pc.valid) continue;
+                        if (!pc.valid || !pc.scope_compatible || !pc.domain_compatible) continue;
                         if (!pc.z_hint.has_hint()) inline_count += V4_DIM;
                         if (!pc.y_hint.has_hint()) inline_count += V4_DIM;
                     }
@@ -482,15 +492,16 @@ public:
                     dp.z_hint = pc.z_hint; dp.z_act_id = pc.z_act_id;
                     dp.y_hint = pc.y_hint; dp.y_act_id = pc.y_act_id;
                     dp.dt_ms = pc.dt_ms; dp.score = pc.score;
-                    dp.valid = pc.valid; dp.is_summary = pc.is_summary; dp.reserved = 0u;
-                    if (need_p1 && k < p1_slots && pc.valid && !pc.z_hint.has_hint()) {
+                    dp.valid = pc.valid; dp.is_summary = pc.is_summary;
+                    dp.scope_compatible = pc.scope_compatible; dp.domain_compatible = pc.domain_compatible;
+                    if (need_p1 && k < p1_slots && pc.valid && pc.scope_compatible && pc.domain_compatible && !pc.z_hint.has_hint()) {
                         dp.z_inline_off = static_cast<uint32_t>(pool_cursor);
                         std::memcpy(dst_pool + pool_cursor, pc.z_inline, V4_DIM * sizeof(float));
                         pool_cursor += V4_DIM;
                     } else {
                         dp.z_inline_off = kNoInlineOff;
                     }
-                    if (need_p1 && k < p1_slots && pc.valid && !pc.y_hint.has_hint()) {
+                    if (need_p1 && k < p1_slots && pc.valid && pc.scope_compatible && pc.domain_compatible && !pc.y_hint.has_hint()) {
                         dp.y_inline_off = static_cast<uint32_t>(pool_cursor);
                         std::memcpy(dst_pool + pool_cursor, pc.y_inline, V4_DIM * sizeof(float));
                         pool_cursor += V4_DIM;
@@ -515,6 +526,14 @@ public:
                 } else {
                     d.recent_disp_off = kNoInlineOff;
                 }
+                d.horizon_log_dt        = it.horizon_log_dt;
+                d.horizon_fine_dt       = it.horizon_fine_dt;
+                d.horizon_domain_compat = it.horizon_domain_compat;
+                d.frontier_scope_kind   = it.frontier_scope_kind;
+                d.active_rel_flags      = it.active_rel_flags;
+                d.reserved_f2           = 0u;
+                std::memcpy(d.rel_summary, it.rel_summary, sizeof(it.rel_summary));
+                std::memcpy(d.route_density, it.route_density, sizeof(it.route_density));
             }
             bytes_items = size_t(n) * sizeof(MetalCompactContextItem) + pool_cursor * sizeof(float);
         } else {
