@@ -168,6 +168,10 @@ public:
     void serialize_state(std::vector<uint8_t>& out) const;
     bool deserialize_state(const uint8_t* data, size_t len);
 
+    // Ensure post-restore split transitions advance release_seq_ and next_due_ms_
+    // monotonically above restored watermarks and simulation clock.
+    void set_release_seq_floor(uint64_t min_seq, uint64_t start_sim_ms);
+
 private:
     void rebuild_active_schedule();
     C02ObservationPacket build_packet(const C02CatalogItem& it,

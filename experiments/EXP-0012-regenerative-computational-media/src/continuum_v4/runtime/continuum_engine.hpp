@@ -95,6 +95,8 @@ struct EngineConfig {
     bool            ablate_scope        = false;
     bool            ablate_multiscale_time = false;
     bool            inhibit_endogenous_prop = false;
+    bool            enable_silence_consolidation = false;
+    bool            silence_sham_replay = false;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -236,6 +238,9 @@ struct EngineMetrics {
     uint64_t slab_reclaims            = 0;
     uint64_t cold_recalls             = 0;
     uint64_t dormant_revivals         = 0;
+    uint64_t silence_consol_steps     = 0;
+    uint64_t native_hyp_relations_emitted = 0;
+    uint64_t silence_replay_refreshes = 0;
     uint64_t lane_drops               = 0;
     uint64_t rdv_visits_dropped       = 0;
     uint64_t protected_declined       = 0;
@@ -480,6 +485,7 @@ private:
                                      uint64_t lifetime_ms,
                                      bool is_shadow = false);
     void maybe_revive_dormant(uint64_t lifetime_ms, const ObservationPacket& obs, ActId trig_act, const PhysHint& trig_hint);
+    void run_silence_consolidation_step(uint64_t lifetime_ms);
     void process_evidence_and_learn_step(uint64_t now_ms);
     void run_learner_fit(uint64_t now_ms);
     void publish_pending_models_if_idle();
@@ -611,6 +617,9 @@ private:
     uint64_t                       last_world_sim_ms_   = 0;
     uint64_t                       last_rel_seq_        = 0;
     uint64_t                       last_ckpt_ms_        = 0;
+    uint64_t                       last_silence_consol_ms_ = 0;
+    uint64_t                       silence_sham_rng_    = 0x511E4C35EEDULL;
+    std::unordered_set<uint64_t>   silence_consol_seen_pairs_;
     std::atomic<uint64_t>          last_learn_accepted_{0};
     uint64_t                       lifetime_offset_ms_  = 0;
     size_t                         sched_cursor_        = 0;

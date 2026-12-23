@@ -911,6 +911,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                     fd.head_release_seq = cp.public_release_seq;
                     fd.due_lifetime_ms = lifetime_ms;
                     fd.status = FrontierStatus::READY;
+                    fd.last_role = cp.role;
                     break;
                 }
             }
@@ -2224,6 +2225,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
 
     // Fair round-robin due-time frontier selection (suppressed during silence if endogenous prop inhibited)
     const bool suppress_endogenous = metrics_.in_silence && inhibit_endogenous_prop_.load(std::memory_order_relaxed);
+    if (metrics_.in_silence && !suppress_endogenous &&
+        (cfg_.enable_silence_consolidation || cfg_.silence_sham_replay)) {
+        run_silence_consolidation_step(lifetime_ms);
+    }
     if (!inflight_.active && !suppress_endogenous &&
         !lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::PROPAGATION))) {
         const auto t_prep0 = std::chrono::steady_clock::now();
