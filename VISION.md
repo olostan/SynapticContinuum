@@ -22,6 +22,12 @@ Long-horizon aspiration: a continuing individual can progressively construct rel
 
 ---
 
+## Owner priority (2026-12-22) — experience first, native predictions, fallible external validation
+
+The current developmental preference is to learn from **independently unfolding experience**, not primarily to inherit the conclusions of pretrained language models. Our goal is the native process that develops meaningful trajectories, predictive transformations and dispositions, not access to a compressed store of conclusions. A continuous independently authored story, with relationships, incomplete information and delayed consequences, may supply more useful developmental material than an empty physical simulator or bulk model-generated facts. Books are one sensory source, not an internal text ontology; perception and meaning remain separable.
+
+Pretrained models are especially promising as **fallible evaluators of independently generated native predictions**. A model can appraise plausibility without reconstructing the original experiences that shaped its weights. This is a research hypothesis, not perfect validation: actual future observations remain the primary evidence for prospective forecasts. Plausibility, actuality, significance, and novelty are distinct; do not let a judge author the next native thought, enforce conformity or become the arbiter of truth. Pretrained sensory and independently queried organs remain legitimate and their supplied content is explicitly attributed. Preserve the older inheritance alternatives as research comparators, not default developmental goals. See [I50](ideas/experience-first-predictive-validation.md). This refinement does not alter accepted campaign #97 or authorize implementation.
+
 ## Earlier material — retain scoped evidence and compatible principles
 
 **Living vision · revised 2026-10-30 · exploratory, not a claim of achievement**
