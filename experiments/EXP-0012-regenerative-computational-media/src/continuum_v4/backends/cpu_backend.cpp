@@ -351,7 +351,10 @@ public:
             } else {
                 v4_compute_f1_base(slot_vecs, eff_slots, proj32_mat_,
                                    proj32_is_identity_scaled_, desc.mod,
-                                   it.horizon_ms, it.horizon_known != 0, f1_vec);
+                                   it.horizon_ms, it.horizon_known != 0, f1_vec,
+                                   it.rel_summary, it.route_density,
+                                   it.horizon_domain_compat, it.frontier_scope_kind,
+                                   it.horizon_log_dt, it.horizon_fine_dt);
             }
 
             float cand_z[V4_P1_MAX_CANDS][V4_DIM];
@@ -367,7 +370,7 @@ public:
 
             auto eval_p1_slot = [&](uint32_t p1_idx, uint32_t dst_idx) {
                 const P1CandidateItem& pc = it.p1_candidates[p1_idx];
-                if (!pc.valid) return;
+                if (!pc.valid || !pc.scope_compatible || !pc.domain_compatible) return;
                 float zi[V4_DIM], yi[V4_DIM];
                 bool z_ok = false, y_ok = false;
                 if (pc.z_hint.has_hint()) {

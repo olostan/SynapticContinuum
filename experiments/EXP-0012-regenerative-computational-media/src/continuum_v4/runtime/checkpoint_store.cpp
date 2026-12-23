@@ -17,15 +17,18 @@ namespace v4 {
 
 namespace {
 
-constexpr uint32_t kCkptMagic = 0x5634434Bu;  // "V4CK"
+constexpr uint32_t kCkptMagicV4C2   = 0x56344332u;  // "V4C2"
+constexpr uint32_t kCkptMagicV4C1   = 0x56344331u;  // "V4C1" (explicitly rejected)
+constexpr uint32_t kCkptMagicLegacy = 0x5634434Bu;  // "V4CK" (explicitly rejected)
+constexpr uint32_t kCkptSchemaV4C2  = 3u;
 
 struct CkptHeader {
-    uint32_t magic          = kCkptMagic;
-    uint32_t schema_version = 1u;
+    uint32_t magic          = kCkptMagicV4C2;
+    uint32_t schema_version = kCkptSchemaV4C2;
     uint64_t payload_len    = 0;
     uint64_t fnv1a_64       = 0;
     uint32_t crc32          = 0;
-    uint32_t reserved       = 0;
+    uint32_t abi_version    = V4_ABI_VERSION;
 };
 
 template <typename T>
@@ -126,13 +129,20 @@ std::vector<uint8_t> CheckpointStore::serialize(const CheckpointPayload& p) {
         append_vec(body, p.e0_state);
         append_vec(body, p.fm_state);
     }
+    if (p.schema_version >= kCkptSchemaV4C2) {
+        append_vec(body, p.scope_store_state);
+        append_vec(body, p.relation_store_state);
+        append_vec(body, p.revision_store_state);
+        append_vec(body, p.dev_world_c02_state);
+    }
 
     CkptHeader hdr;
-    hdr.magic = kCkptMagic;
+    hdr.magic = kCkptMagicV4C2;
     hdr.schema_version = p.schema_version;
     hdr.payload_len = static_cast<uint64_t>(body.size());
     hdr.fnv1a_64 = fnv1a64(body.data(), body.size());
     hdr.crc32 = crc32_ieee(body.data(), body.size());
+    hdr.abi_version = V4_ABI_VERSION;
 
     std::vector<uint8_t> full;
     full.reserve(sizeof(CkptHeader) + body.size());
@@ -150,8 +160,29 @@ bool CheckpointStore::deserialize(const std::vector<uint8_t>& buf,
     }
     CkptHeader hdr;
     std::memcpy(&hdr, buf.data(), sizeof(CkptHeader));
-    if (hdr.magic != kCkptMagic) {
-        if (err) *err = "checkpoint magic mismatch";
+    if (hdr.magic == kCkptMagicV4C1 || hdr.magic == kCkptMagicLegacy) {
+        if (err) {
+            *err = "unsupported legacy checkpoint format (V4C1/V4CK rejected; "
+                   "V4C2 with schema_version>=3 and abi_version=2 required, no legacy migration)";
+        }
+        return false;
+    }
+    if (hdr.magic != kCkptMagicV4C2) {
+        if (err) *err = "checkpoint magic mismatch (expected V4C2)";
+        return false;
+    }
+    if (hdr.schema_version < kCkptSchemaV4C2) {
+        if (err) {
+            *err = "checkpoint schema_version < 3 rejected: V4C2 requires schema_version >= 3 (got " +
+                   std::to_string(hdr.schema_version) + ")";
+        }
+        return false;
+    }
+    if (hdr.abi_version != V4_ABI_VERSION) {
+        if (err) {
+            *err = "checkpoint abi_version mismatch: expected " + std::to_string(V4_ABI_VERSION) +
+                   ", got " + std::to_string(hdr.abi_version);
+        }
         return false;
     }
     if (sizeof(CkptHeader) + hdr.payload_len != buf.size()) {
@@ -184,6 +215,13 @@ bool CheckpointStore::deserialize(const std::vector<uint8_t>& buf,
               read_vec(buf, off, out.opaque_model_blob) &&
               read_str(buf, off, out.lineage_id) &&
               read_str(buf, off, out.law_profile);
+    if (ok && out.schema_version < kCkptSchemaV4C2) {
+        if (err) {
+            *err = "checkpoint payload schema_version < 3 rejected: V4C2 requires schema_version >= 3 (got " +
+                   std::to_string(out.schema_version) + ")";
+        }
+        return false;
+    }
     if (ok && out.schema_version >= 2u) {
         ok = read_vec(buf, off, out.dev_world_state) &&
              read_vec(buf, off, out.evidence_matcher_state) &&
@@ -197,6 +235,12 @@ bool CheckpointStore::deserialize(const std::vector<uint8_t>& buf,
              read_vec(buf, off, out.gc_state) &&
              read_vec(buf, off, out.e0_state) &&
              read_vec(buf, off, out.fm_state);
+    }
+    if (ok && out.schema_version >= kCkptSchemaV4C2) {
+        ok = read_vec(buf, off, out.scope_store_state) &&
+             read_vec(buf, off, out.relation_store_state) &&
+             read_vec(buf, off, out.revision_store_state) &&
+             read_vec(buf, off, out.dev_world_c02_state);
     }
     if (!ok && err) *err = "checkpoint body parse failed";
     return ok;
