@@ -29,7 +29,55 @@ using namespace v4;
 namespace {
 
 constexpr uint32_t kNumSeeds  = 8u;
-constexpr uint64_t kSeedBase  = 20261223ULL;
+uint64_t g_seed_base = 20261223ULL;
+
+bool load_real_prefix_vecs(const std::string& bin_path,
+                           const std::string& manifest_path,
+                           std::unordered_map<std::string, std::array<float, V4_DIM>>& out_map) {
+    out_map.clear();
+    std::ifstream bf(bin_path, std::ios::binary);
+    if (!bf) return false;
+    uint32_t n = 0, src_dim = 0;
+    bf.read(reinterpret_cast<char*>(&n), sizeof(n));
+    bf.read(reinterpret_cast<char*>(&src_dim), sizeof(src_dim));
+    if (!bf || n == 0 || src_dim < V4_DIM || n > 10000u || src_dim > 8192u) return false;
+    std::vector<float> raw(static_cast<size_t>(n) * src_dim);
+    bf.read(reinterpret_cast<char*>(raw.data()), static_cast<std::streamsize>(raw.size() * sizeof(float)));
+    if (!bf) return false;
+
+    std::ifstream mf(manifest_path);
+    if (!mf) return false;
+    std::string text((std::istreambuf_iterator<char>(mf)), std::istreambuf_iterator<char>());
+    // Parse entries matching "id": <int> followed by "suffix_swap_pair_id": "<str>"
+    size_t pos = text.find("\"prefixes\"");
+    if (pos == std::string::npos) return false;
+    while (true) {
+        size_t id_pos = text.find("\"id\"", pos);
+        if (id_pos == std::string::npos) break;
+        size_t colon = text.find(':', id_pos);
+        if (colon == std::string::npos) break;
+        size_t num_start = colon + 1;
+        while (num_start < text.size() && (text[num_start] == ' ' || text[num_start] == '\t')) ++num_start;
+        char* endp = nullptr;
+        unsigned long idx = std::strtoul(text.c_str() + num_start, &endp, 10);
+        size_t pid_pos = text.find("\"suffix_swap_pair_id\"", static_cast<size_t>(endp - text.c_str()));
+        if (pid_pos == std::string::npos) break;
+        size_t q1 = text.find('"', text.find(':', pid_pos) + 1);
+        size_t q2 = (q1 != std::string::npos) ? text.find('"', q1 + 1) : std::string::npos;
+        if (q1 == std::string::npos || q2 == std::string::npos) break;
+        std::string pid = text.substr(q1 + 1, q2 - q1 - 1);
+        pos = q2 + 1;
+        if (idx < n) {
+            std::array<float, V4_DIM> v{};
+            const float* src = raw.data() + static_cast<size_t>(idx) * src_dim;
+            std::memcpy(v.data(), src, sizeof(float) * V4_DIM);
+            if (v4_normalize_safe(v.data(), v.data(), V4_DIM)) {
+                out_map[pid] = v;
+            }
+        }
+    }
+    return out_map.size() == n;
+}
 constexpr uint32_t kAttnDim   = V4_F1_SLOT_WIDTH + 32u;  // 56 + 32 = 88D
 constexpr uint32_t kMetaDim   = 44u;  // pooled Gen-2 metadata: 24 slot meta + 20 tail meta
 
@@ -541,14 +589,30 @@ void mean_std(const std::vector<double>& xs, double& m, double& sd) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string bin_path   = "/mnt/work/v4_scratch/campaign02/v4_world_dev_c02_eg2.bin";
-    std::string items_path = "configs/v4_world_dev_c02_items.json";
-    std::string out_json   = "/mnt/work/v4_scratch/campaign02/eval_c02_alt_laws.json";
+    std::string bin_path        = "/mnt/work/v4_scratch/campaign02/v4_world_dev_c02_eg2.bin";
+    std::string items_path      = "configs/v4_world_dev_c02_items.json";
+    std::string prefix_bin      = "";
+    std::string prefix_manifest = "";
+    std::string out_json        = "/mnt/work/v4_scratch/campaign02/eval_c02_alt_laws.json";
     for (int i = 1; i + 1 < argc; ++i) {
         std::string a = argv[i];
         if (a == "--fixture") bin_path = argv[++i];
         else if (a == "--items") items_path = argv[++i];
+        else if (a == "--prefix-bin") prefix_bin = argv[++i];
+        else if (a == "--prefix-manifest") prefix_manifest = argv[++i];
+        else if (a == "--seed-base") g_seed_base = std::strtoull(argv[++i], nullptr, 10);
         else if (a == "--out") out_json = argv[++i];
+    }
+
+    std::unordered_map<std::string, std::array<float, V4_DIM>> real_prefix_vecs;
+    const bool use_real_prefixes = (!prefix_bin.empty() && !prefix_manifest.empty());
+    if (use_real_prefixes) {
+        if (!load_real_prefix_vecs(prefix_bin, prefix_manifest, real_prefix_vecs)) {
+            std::fprintf(stderr, "ERROR: failed to load real prefix EG2 vectors (%s, %s)\n",
+                         prefix_bin.c_str(), prefix_manifest.c_str());
+            return 1;
+        }
+        std::printf("Loaded %zu real EG2 released-prefix vectors (zero suffix text).\n", real_prefix_vecs.size());
     }
 
     GeometryProfile geom;
@@ -556,7 +620,7 @@ int main(int argc, char** argv) {
 
     DevWorldC02 world;
     C02WorldConfig wcfg{};
-    wcfg.seed = kSeedBase;
+    wcfg.seed = g_seed_base;
     wcfg.geom_key = geom.key;
     wcfg.split = C02Split::ALL;
     wcfg.record_truths = true;
@@ -611,6 +675,13 @@ int main(int argc, char** argv) {
         C02ObservationPacket pa{}, oa{}, pb{}, ob{};
         if (!world.emit_suffix_swap_pair(pid, 0u, 50000ULL, pa, oa)) continue;
         if (!world.emit_suffix_swap_pair(pid, 1u, 50000ULL, pb, ob)) continue;
+        if (use_real_prefixes) {
+            auto pit = real_prefix_vecs.find(pid);
+            if (pit != real_prefix_vecs.end()) {
+                std::memcpy(pa.z256, pit->second.data(), sizeof(pa.z256));
+                std::memcpy(pb.z256, pit->second.data(), sizeof(pb.z256));
+            }
+        }
         C02ScientistTruth tr{}; tr.split = "holdout_suffix_swap";
         TransitionCase ca{}; ca.split = tr.split; ca.is_sswap = true; ca.anchor = EpStep{pa, tr};
         std::memcpy(ca.z_head, pa.z256, sizeof(ca.z_head)); std::memcpy(ca.z_target, oa.z256, sizeof(ca.z_target)); std::memcpy(ca.z_wrong, ob.z256, sizeof(ca.z_wrong));
@@ -633,7 +704,7 @@ int main(int argc, char** argv) {
     }();
 
     for (uint32_t si = 0; si < kNumSeeds; ++si) {
-        const uint64_t seed = kSeedBase + si;
+        const uint64_t seed = g_seed_base + si;
         std::mt19937_64 rng(seed);
         SeedRes& sr = all_sr[si];
 
