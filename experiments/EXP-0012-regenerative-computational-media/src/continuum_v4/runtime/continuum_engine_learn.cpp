@@ -939,7 +939,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
 std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_payload(uint64_t now_wall_ms) const {
     auto pp = std::make_shared<CheckpointPayload>();
     CheckpointPayload& p = *pp;
-    p.schema_version = 6u;
+    p.schema_version = 9u;
     p.ns_epoch = slab_store_->id_alloc().ns_epoch();
     p.saved_wall_epoch_ms = now_wall_ms ? now_wall_ms : wall_now_ms();
     {
@@ -1001,6 +1001,7 @@ std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_pay
     serialize_native_acq_state(p.native_acq_state);
     serialize_silence_consol_state(p.silence_consol_state);
     if (activity_silent_) activity_silent_->serialize(p.activity_silent_state);
+    if (significance_field_) significance_field_->serialize(p.significance_field_state);
     // if (revision_store_) revision_store_->serialize_state(p.revision_store_state);
     gc_law_->serialize_state(p.gc_state);
     serialize_pending_s4(p.gc_state);
@@ -1235,6 +1236,26 @@ bool ContinuumEngine::apply_restored_payload(const RestoreResult& rr, std::strin
             }
             last_ast_sweep_ms_ = activity_silent_->last_sweep_ms();
         }
+        // Fail-closed C04 SignificanceField restore (schema_version >= 8)
+        if (significance_field_ && significance_field_->enabled()) {
+            if (rr.payload.significance_field_state.empty()) {
+                if (err) *err = "restore failed: checkpoint missing required significance_field_state";
+                return false;
+            }
+            if (!significance_field_->deserialize(rr.payload.significance_field_state.data(),
+                                                  rr.payload.significance_field_state.size())) {
+                if (err) *err = "restore failed: corrupt or incompatible significance_field_state (V4SF v1 required)";
+                return false;
+            }
+            last_sig_sweep_ms_ = significance_field_->last_sweep_ms();
+        } else if (significance_field_ && !rr.payload.significance_field_state.empty()) {
+            if (!significance_field_->deserialize(rr.payload.significance_field_state.data(),
+                                                  rr.payload.significance_field_state.size())) {
+                if (err) *err = "restore failed: corrupt or incompatible significance_field_state payload";
+                return false;
+            }
+            last_sig_sweep_ms_ = significance_field_->last_sweep_ms();
+        }
         if (c02_world_ && c02_world_->loaded() && !rr.payload.dev_world_c02_state.empty()) {
             auto parse_c02_split_name = [](const std::string& s, C02Split& out) -> bool {
                 if (s == "all") { out = C02Split::ALL; return true; }
@@ -1460,6 +1481,28 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"rdv_cross_traj_collisions\":" << m.rdv_cross_traj_collisions
        << ",\"ast_w_obs_frob\":" << m.ast_w_obs_frob
        << ",\"ast_w_endo_frob\":" << m.ast_w_endo_frob
+       << ",\"cmod_obs_writes\":" << m.cmod_obs_writes
+       << ",\"cmod_revision_updates\":" << m.cmod_revision_updates
+       << ",\"cmod_native_conflicts\":" << m.cmod_native_conflicts
+       << ",\"cmod_retro_sweeps\":" << m.cmod_retro_sweeps
+       << ",\"cmod_retro_quiet_skips\":" << m.cmod_retro_quiet_skips
+       << ",\"cmod_endo_dormant_revivals\":" << m.cmod_endo_dormant_revivals
+       << ",\"cmod_deep_revivals\":" << m.cmod_deep_revivals
+       << ",\"cmod_cross_traj_transfers\":" << m.cmod_cross_traj_transfers
+       << ",\"cmod_cross_traj_rejects\":" << m.cmod_cross_traj_rejects
+       << ",\"cmod_scope_rejects\":" << m.cmod_scope_rejects
+       << ",\"cmod_meta_updates\":" << m.cmod_meta_updates
+       << ",\"cmod_query_hits\":" << m.cmod_query_hits
+       << ",\"cmod_priority_reorders\":" << m.cmod_priority_reorders
+       << ",\"cmod_active_concerns\":" << m.cmod_active_concerns
+       << ",\"cmod_active_causes\":" << m.cmod_active_causes
+       << ",\"cmod_deep_reservoir_size\":" << m.cmod_deep_reservoir_size
+       << ",\"cmod_mean_active_sig\":" << m.cmod_mean_active_sig
+       << ",\"cmod_w_rev_frob\":" << m.cmod_w_rev_frob
+       << ",\"cmod_w_endo_frob\":" << m.cmod_w_endo_frob
+       << ",\"cmod_meta_law_w\":[" << m.cmod_meta_law_w[0] << "," << m.cmod_meta_law_w[1] << ","
+       << m.cmod_meta_law_w[2] << "," << m.cmod_meta_law_w[3] << ","
+       << m.cmod_meta_law_w[4] << "," << m.cmod_meta_law_w[5] << "]"
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

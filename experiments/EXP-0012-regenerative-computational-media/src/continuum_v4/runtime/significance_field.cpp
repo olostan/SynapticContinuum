@@ -1,0 +1,1446 @@
+// SynapticContinuum V4 — Campaign 04 (Reopened) Unified SignificanceField (V4SF v2).
+// Direct-256D retrograde residual memory, Hot-64 + Budgeted Deep-1024 associative reservoir,
+// native revision-free epistemic conflict discovery (Familiarity x PredErr),
+// and GPU-native warp-uniform Learned Heterogeneous Law Router (MetaLawRouter).
+
+#include "significance_field.hpp"
+
+#include "../common/v4_math_hd.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace v4 {
+
+namespace {
+
+inline float dot_n(const float* a, const float* b, uint32_t n) {
+    double s = 0.0;
+    for (uint32_t i = 0; i < n; ++i) s += static_cast<double>(a[i]) * static_cast<double>(b[i]);
+    return static_cast<float>(s);
+}
+
+inline float norm_n(const float* a, uint32_t n) {
+    return std::sqrt(v4_maxf(dot_n(a, a, n), 0.0f));
+}
+
+inline void normalize_n(float* a, uint32_t n) {
+    const float l = norm_n(a, n);
+    if (l > 1e-8f) {
+        const float inv = 1.0f / l;
+        for (uint32_t i = 0; i < n; ++i) a[i] *= inv;
+    } else {
+        std::memset(a, 0, sizeof(float) * n);
+    }
+}
+
+inline uint64_t splitmix64_next(uint64_t& state) {
+    uint64_t z = (state += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+inline void rand_unit_vec(uint64_t& rng, float* out, uint32_t n) {
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint64_t rv = splitmix64_next(rng);
+        out[i] = static_cast<float>(static_cast<int32_t>(rv & 0xFFFFu) - 32768) / 32768.0f;
+    }
+    normalize_n(out, n);
+}
+
+inline void append_bytes(std::vector<uint8_t>& out, const void* ptr, size_t n) {
+    const auto* p = static_cast<const uint8_t*>(ptr);
+    out.insert(out.end(), p, p + n);
+}
+
+template <typename T>
+inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
+    if (off + sizeof(T) > len) return false;
+    std::memcpy(&dst, data + off, sizeof(T));
+    off += sizeof(T);
+    return true;
+}
+
+constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
+constexpr uint32_t kV4SFVersion = 2u;           // V4SF v2: W_endo_256 + deep_cues + theta_meta
+
+}  // namespace
+
+SignificanceField::SignificanceField(const SignificanceConfig& cfg)
+    : cfg_(cfg), sham_rng_(cfg.sham_seed ? cfg.sham_seed : 0xC04516F1ULL) {}
+
+void SignificanceField::set_config(const SignificanceConfig& cfg) {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    cfg_ = cfg;
+}
+
+SignificanceConfig SignificanceField::config() const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    return cfg_;
+}
+
+uint8_t SignificanceField::scope_bucket_of(uint8_t scope_kind) {
+    switch (scope_kind) {
+        case 1u: return 1u;  // DIRECT_OBSERVED
+        case 2u: return 2u;  // REPORTED_CLAIM
+        case 3u:             // DEPICTED_MEDIA
+        case 4u: return 3u;  // FICTIONAL_WORLD
+        case 5u: return 4u;  // RECORDING_ARCHIVE
+        default: return 0u;  // UNKNOWN / HYPOTHETICAL / RECOLLECTION
+    }
+}
+
+SignificanceField::ContextBank* SignificanceField::find_bank_locked(uint8_t sb, uint32_t td) {
+    for (auto& b : banks_) {
+        if (b.scope_bucket == sb && b.time_domain_id == td) return &b;
+    }
+    return nullptr;
+}
+
+const SignificanceField::ContextBank* SignificanceField::find_bank_locked(uint8_t sb, uint32_t td) const {
+    for (const auto& b : banks_) {
+        if (b.scope_bucket == sb && b.time_domain_id == td) return &b;
+    }
+    return nullptr;
+}
+
+SignificanceField::ContextBank* SignificanceField::get_or_create_bank_locked(uint8_t sb, uint32_t td) {
+    if (auto* b = find_bank_locked(sb, td)) return b;
+    if (banks_.size() >= kMaxBanks) {
+        size_t victim = 0u;
+        for (size_t i = 1u; i < banks_.size(); ++i) {
+            const bool v_dir = (banks_[victim].scope_bucket == 1u);
+            const bool i_dir = (banks_[i].scope_bucket == 1u);
+            if (v_dir && !i_dir) { victim = i; continue; }
+            if (!v_dir && i_dir) continue;
+            if (banks_[i].obs_writes < banks_[victim].obs_writes) victim = i;
+        }
+        banks_[victim] = ContextBank{};
+        banks_[victim].scope_bucket = sb;
+        banks_[victim].time_domain_id = td;
+        for (uint32_t l = 0; l < kSigMetaOps; ++l) banks_[victim].last_meta_w[l] = 1.0f / static_cast<float>(kSigMetaOps);
+        return &banks_[victim];
+    }
+    ContextBank nb{};
+    nb.scope_bucket = sb;
+    nb.time_domain_id = td;
+    for (uint32_t l = 0; l < kSigMetaOps; ++l) nb.last_meta_w[l] = 1.0f / static_cast<float>(kSigMetaOps);
+    banks_.push_back(std::move(nb));
+    return &banks_.back();
+}
+
+void SignificanceField::clear() {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    banks_.clear();
+    sham_rng_ = cfg_.sham_seed ? cfg_.sham_seed : 0xC04516F1ULL;
+    last_sweep_ms_ = 0;
+    stats_ = SignificanceStats{};
+    atomic_queries_.store(0ULL, std::memory_order_relaxed);
+    atomic_query_hits_.store(0ULL, std::memory_order_relaxed);
+    atomic_scope_rejects_.store(0ULL, std::memory_order_relaxed);
+}
+
+void SignificanceField::update_mu(ContextBank& b, const float z[V4_DIM]) {
+    b.mu_count += 1ULL;
+    const float alpha = (b.mu_count < 32ULL) ? (1.0f / static_cast<float>(b.mu_count)) : 0.03f;
+    for (uint32_t i = 0; i < V4_DIM; ++i) {
+        b.mu256[i] = (1.0f - alpha) * b.mu256[i] + alpha * z[i];
+    }
+}
+
+void SignificanceField::proj_c(const ContextBank& b, const float z[V4_DIM], float out[kCDim]) {
+    const bool use_c = (b.mu_count >= 2ULL);
+    for (uint32_t i = 0; i < kCDim; ++i) {
+        out[i] = use_c ? (z[i] - b.mu256[i]) : z[i];
+    }
+    normalize_n(out, kCDim);
+}
+
+void SignificanceField::center_256(const ContextBank& b, const float z[V4_DIM], float out[V4_DIM]) {
+    const bool use_c = (b.mu_count >= 2ULL);
+    for (uint32_t i = 0; i < V4_DIM; ++i) {
+        out[i] = use_c ? (z[i] - b.mu256[i]) : z[i];
+    }
+    normalize_n(out, V4_DIM);
+}
+
+float SignificanceField::mat_vec(const float* W, const float* x, float* out, uint32_t rows, uint32_t cols) {
+    for (uint32_t r = 0; r < rows; ++r) {
+        const float* row = W + r * cols;
+        float s = 0.0f;
+        for (uint32_t c = 0; c < cols; ++c) s += row[c] * x[c];
+        out[r] = s;
+    }
+    return norm_n(out, rows);
+}
+
+void SignificanceField::gated_delta_write(float* W, const float* key, const float* val,
+                                          uint32_t rows, uint32_t cols, float alpha, float beta) {
+    float cur[V4_DIM]{};
+    mat_vec(W, key, cur, rows, cols);
+    for (uint32_t r = 0; r < rows; ++r) {
+        const float err = val[r] - alpha * cur[r];
+        float* row = W + r * cols;
+        for (uint32_t c = 0; c < cols; ++c) {
+            row[c] = alpha * row[c] + beta * err * key[c];
+        }
+    }
+}
+
+float SignificanceField::frob_norm(const float* W, uint32_t n) {
+    double s = 0.0;
+    for (uint32_t i = 0; i < n; ++i) s += static_cast<double>(W[i]) * static_cast<double>(W[i]);
+    return static_cast<float>(std::sqrt(s));
+}
+
+void SignificanceField::cap_frob(float* W, uint32_t n, float max_f) {
+    const float f = frob_norm(W, n);
+    if (f > max_f && f > 1e-8f) {
+        const float sc = max_f / f;
+        for (uint32_t i = 0; i < n; ++i) W[i] *= sc;
+    }
+}
+
+void SignificanceField::lift_to_256(const ContextBank& b, const float y64[kCDim],
+                                    const float fallback_head[V4_DIM], float out_z256[V4_DIM]) const {
+    float c256[V4_DIM]{};
+    const float ln = mat_vec(b.L_up, y64, c256, V4_DIM, kCDim);
+    const bool use_c = (b.mu_count >= 2ULL);
+    if (ln > 1e-4f) {
+        normalize_n(c256, V4_DIM);
+        for (uint32_t i = 0; i < V4_DIM; ++i) {
+            out_z256[i] = use_c ? (b.mu256[i] + 0.46f * c256[i]) : c256[i];
+        }
+    } else {
+        for (uint32_t i = 0; i < V4_DIM; ++i) {
+            out_z256[i] = (i < kCDim) ? (use_c ? (b.mu256[i] + 0.46f * y64[i]) : y64[i])
+                                      : (fallback_head ? 0.50f * fallback_head[i] : 0.0f);
+        }
+    }
+    v4_normalize_safe(out_z256, out_z256, V4_DIM);
+}
+
+float SignificanceField::detect_native_conflict_locked(const ContextBank& b,
+                                                       const float z_curr[V4_DIM],
+                                                       float& out_fam,
+                                                       float& out_pred_err) const {
+    out_fam = 0.0f;
+    out_pred_err = 0.0f;
+    if (b.cues.empty() && b.deep_cues.empty()) return 0.0f;
+    float xc[kCDim]{};
+    proj_c(b, z_curr, xc);
+
+    float best_fam = -1.0f;
+    float best_err = 0.0f;
+    auto scan = [&](const std::vector<DormantCue>& pool, size_t max_n) {
+        const size_t n = std::min(pool.size(), max_n);
+        for (size_t i = 0; i < n; ++i) {
+            float xf[kCDim]{}, xt[kCDim]{};
+            proj_c(b, pool[i].z_from, xf);
+            proj_c(b, pool[i].z_to, xt);
+            const float sf = dot_n(xc, xf, kCDim);
+            const float st = dot_n(xc, xt, kCDim);
+            const float fam = v4_maxf(sf, st);
+            if (fam > best_fam) {
+                best_fam = fam;
+                float pred[kCDim]{};
+                const float pn = mat_vec(b.W_fwd, sf >= st ? xf : xt, pred, kCDim, kCDim);
+                if (pn > 1e-4f) {
+                    normalize_n(pred, kCDim);
+                    best_err = v4_clamp(1.0f - dot_n(pred, xc, kCDim), 0.0f, 2.0f);
+                } else {
+                    best_err = v4_clamp(1.0f - v4_minf(sf, st), 0.0f, 2.0f);
+                }
+            }
+        }
+    };
+    scan(b.cues, b.cues.size());
+    if (cfg_.enable_deep_reservoir && !b.deep_cues.empty()) {
+        scan(b.deep_cues, std::min<size_t>(b.deep_cues.size(), 64u));
+    }
+    out_fam = v4_clamp(best_fam, 0.0f, 1.0f);
+    out_pred_err = v4_clamp(best_err, 0.0f, 2.0f);
+    return out_fam * out_pred_err;
+}
+
+void SignificanceField::build_cond_vec_locked(const ContextBank& b,
+                                              const float z_head[V4_DIM],
+                                              bool in_silence,
+                                              float out_cond[kSigMetaCond]) const {
+    std::memset(out_cond, 0, sizeof(float) * kSigMetaCond);
+    float xq[kCDim]{};
+    proj_c(b, z_head, xq);
+
+    float fam = 0.0f, perr = 0.0f;
+    const float conf = detect_native_conflict_locked(b, z_head, fam, perr);
+
+    float con_sig = 0.0f, con_hab = 0.0f;
+    for (const auto& c : b.concerns) {
+        const float sim = dot_n(xq, c.dir, kCDim);
+        if (sim > 0.30f) {
+            con_sig = v4_maxf(con_sig, sim * c.sig);
+            con_hab = v4_maxf(con_hab, sim * c.hab);
+        }
+    }
+
+    // Cause posterior entropy (ambiguity signal)
+    float cause_ent = 0.0f;
+    if (b.causes.size() >= 2u) {
+        float wsum = 0.0f;
+        float cw[kMaxCauses]{};
+        for (size_t m = 0; m < b.causes.size(); ++m) {
+            float s = v4_maxf(0.0f, dot_n(xq, b.causes[m].key, kCDim));
+            cw[m] = std::exp(2.0f * s + 0.3f * b.causes[m].log_pi);
+            wsum += cw[m];
+        }
+        if (wsum > 1e-6f) {
+            float h = 0.0f;
+            for (size_t m = 0; m < b.causes.size(); ++m) {
+                const float p = cw[m] / wsum;
+                if (p > 1e-5f) h -= p * std::log(p);
+            }
+            cause_ent = v4_clamp(h / std::log(static_cast<float>(b.causes.size())), 0.0f, 1.0f);
+        }
+    }
+
+    float y_endo[V4_DIM]{};
+    const float retro_n = mat_vec(b.W_endo_256, xq, y_endo, V4_DIM, kCDim);
+    const float retro_conf = v4_clamp(retro_n, 0.0f, 1.0f);
+
+    // Zero-centered features [-0.5, +0.5] + bias=0.25 prevent single-bias collapse!
+    out_cond[0] = fam - 0.5f;
+    out_cond[1] = v4_clamp(perr * 0.5f, 0.0f, 1.0f) - 0.5f;
+    out_cond[2] = v4_clamp(conf, 0.0f, 1.0f) - 0.5f;
+    out_cond[3] = v4_clamp(con_sig, 0.0f, 1.0f) - 0.5f;
+    out_cond[4] = cause_ent - 0.5f;
+    out_cond[5] = retro_conf - 0.5f;
+    out_cond[6] = v4_clamp(con_hab, 0.0f, 1.0f) - 0.5f;
+    out_cond[7] = (b.scope_bucket == 1u) ? 0.5f : -0.5f;
+    out_cond[8] = in_silence ? 0.5f : -0.5f;
+    out_cond[9] = 0.25f;  // small bias
+}
+
+void SignificanceField::route_meta_locked(const ContextBank& b,
+                                          const float cond[kSigMetaCond],
+                                          float out_w[kSigMetaOps]) const {
+    float logits[kSigMetaOps]{};
+    float mx = -1e9f;
+    const float temp = v4_maxf(cfg_.meta_temp, 0.1f);
+    for (uint32_t l = 0; l < kSigMetaOps; ++l) {
+        float s = 0.0f;
+        for (uint32_t j = 0; j < kSigMetaCond; ++j) s += b.theta_meta[l * kSigMetaCond + j] * cond[j];
+        logits[l] = s / temp;
+        if (logits[l] > mx) mx = logits[l];
+    }
+    float sum = 0.0f;
+    for (uint32_t l = 0; l < kSigMetaOps; ++l) {
+        out_w[l] = std::exp(logits[l] - mx);
+        sum += out_w[l];
+    }
+    constexpr float eps = 0.04f;
+    for (uint32_t l = 0; l < kSigMetaOps; ++l) {
+        out_w[l] = (1.0f - eps) * (out_w[l] / v4_maxf(sum, 1e-8f)) + (eps / static_cast<float>(kSigMetaOps));
+    }
+}
+
+void SignificanceField::eval_basis_ops_locked(const ContextBank& b,
+                                              const float z_head[V4_DIM],
+                                              float out_ops[kSigMetaOps][V4_DIM],
+                                              float& out_concern_bias) const {
+    out_concern_bias = 0.0f;
+    // OP 0 (INERT): stay at z_head (legitimate quiet / persistence)
+    std::memcpy(out_ops[0], z_head, sizeof(float) * V4_DIM);
+
+    // OP 1 (ROUTINE): smooth damped pull toward bank mean (consolidated slow baseline)
+    for (uint32_t i = 0; i < V4_DIM; ++i) {
+        out_ops[1][i] = (b.mu_count >= 2ULL) ? (0.75f * z_head[i] + 0.25f * b.mu256[i]) : z_head[i];
+    }
+    v4_normalize_safe(out_ops[1], out_ops[1], V4_DIM);
+
+    float xq[kCDim]{};
+    proj_c(b, z_head, xq);
+
+    // OP 2 (ASSOC): fast 1-shot forward associative delta weight W_fwd
+    float y_fwd[kCDim]{};
+    const float nf = mat_vec(b.W_fwd, xq, y_fwd, kCDim, kCDim);
+    if (nf > 0.10f) {
+        normalize_n(y_fwd, kCDim);
+        lift_to_256(b, y_fwd, z_head, out_ops[2]);
+    } else {
+        std::memcpy(out_ops[2], z_head, sizeof(float) * V4_DIM);
+    }
+
+    // OP 3 (RETRO): Direct-256D retrograde residual bridge W_endo_256 + matched concern target
+    float c256[V4_DIM]{};
+    const float ne = mat_vec(b.W_endo_256, xq, c256, V4_DIM, kCDim);
+    bool has_retro = false;
+    if (ne > 0.12f) {
+        normalize_n(c256, V4_DIM);
+        const bool uc = (b.mu_count >= 2ULL);
+        for (uint32_t i = 0; i < V4_DIM; ++i) out_ops[3][i] = uc ? (b.mu256[i] + 0.46f * c256[i]) : c256[i];
+        v4_normalize_safe(out_ops[3], out_ops[3], V4_DIM);
+        has_retro = true;
+    } else {
+        std::memcpy(out_ops[3], out_ops[2], sizeof(float) * V4_DIM);
+    }
+
+    float best_cw = 0.0f;
+    const ConcernSlot* matched_c = nullptr;
+    for (const auto& c : b.concerns) {
+        const float sim = dot_n(xq, c.dir, kCDim);
+        if (sim > 0.35f) {
+            const float w = (sim - 0.28f) * c.sig;
+            if (w > best_cw) { best_cw = w; matched_c = &c; }
+        }
+    }
+    if (matched_c && matched_c->has_target && cfg_.mode != SigLawMode::SHAM_CMOD) {
+        const float g = v4_clamp(0.45f + 0.50f * matched_c->sig, 0.40f, 0.92f);
+        if (has_retro) {
+            for (uint32_t i = 0; i < V4_DIM; ++i) out_ops[3][i] = (1.0f - g) * out_ops[3][i] + g * matched_c->z_target[i];
+        } else {
+            std::memcpy(out_ops[3], matched_c->z_target, sizeof(float) * V4_DIM);
+        }
+        v4_normalize_safe(out_ops[3], out_ops[3], V4_DIM);
+    }
+
+    // OP 4 (LATENT): Situational Latent-Cause posterior attractor
+    float best_lw = 0.0f;
+    const LatentCauseSlot* matched_lc = nullptr;
+    for (const auto& lc : b.causes) {
+        float sim = dot_n(xq, lc.key, kCDim);
+        for (uint32_t j = 0; j < lc.member_count; ++j) {
+            float mk[kCDim]{};
+            proj_c(b, lc.member_z[j], mk);
+            sim = v4_maxf(sim, dot_n(xq, mk, kCDim));
+        }
+        if (sim > 0.32f) {
+            const float w = (sim - 0.25f) * (0.30f + lc.sig) * (1.0f + 0.25f * lc.log_pi);
+            if (w > best_lw) { best_lw = w; matched_lc = &lc; }
+        }
+    }
+    if (matched_lc) {
+        std::memcpy(out_ops[4], matched_lc->delta_full, sizeof(float) * V4_DIM);
+    } else {
+        std::memcpy(out_ops[4], out_ops[2], sizeof(float) * V4_DIM);
+    }
+
+    // OP 5 (EXPLORE): Orthogonalized competing alternative (retro vs assoc contrast)
+    float diff[V4_DIM]{};
+    for (uint32_t i = 0; i < V4_DIM; ++i) diff[i] = out_ops[4][i] - out_ops[2][i];
+    if (norm_n(diff, V4_DIM) > 0.05f) {
+        for (uint32_t i = 0; i < V4_DIM; ++i) out_ops[5][i] = z_head[i] + 0.50f * diff[i];
+        v4_normalize_safe(out_ops[5], out_ops[5], V4_DIM);
+    } else {
+        std::memcpy(out_ops[5], out_ops[3], sizeof(float) * V4_DIM);
+    }
+
+    out_concern_bias = v4_clamp(v4_maxf(best_cw, best_lw) * 1.5f, 0.0f, 1.0f);
+}
+
+void SignificanceField::deposit_concern_locked(ContextBank& b,
+                                               const float z_anchor[V4_DIM],
+                                               const float dir[kCDim],
+                                               float sig_boost,
+                                               float cred_val,
+                                               const float* z_target,
+                                               bool is_secondary,
+                                               uint64_t lifetime_ms,
+                                               uint64_t release_seq) {
+    int best = -1;
+    float best_sim = 0.55f;
+    for (size_t i = 0; i < b.concerns.size(); ++i) {
+        const float sim = dot_n(b.concerns[i].dir, dir, kCDim);
+        if (sim > best_sim) { best_sim = sim; best = static_cast<int>(i); }
+    }
+    if (best >= 0) {
+        ConcernSlot& c = b.concerns[static_cast<size_t>(best)];
+        for (uint32_t i = 0; i < kCDim; ++i) c.dir[i] = 0.70f * c.dir[i] + 0.30f * dir[i];
+        normalize_n(c.dir, kCDim);
+        if (z_anchor) std::memcpy(c.z_anchor, z_anchor, sizeof(c.z_anchor));
+        c.sig = v4_clamp(c.sig + sig_boost, 0.0f, 1.0f);
+        c.cred = v4_clamp(0.50f * c.cred + 0.50f * cred_val, -1.0f, 1.0f);
+        if (sig_boost > 0.25f) c.hab *= 0.25f;
+        if (z_target) { std::memcpy(c.z_target, z_target, sizeof(c.z_target)); c.has_target = 1u; }
+        c.is_secondary = is_secondary ? 1u : 0u;
+        c.last_ms = lifetime_ms;
+        c.last_decay_ms = lifetime_ms;
+        if (release_seq > c.release_seq) c.release_seq = release_seq;
+        return;
+    }
+
+    ConcernSlot nc{};
+    std::memcpy(nc.dir, dir, sizeof(nc.dir));
+    if (z_anchor) std::memcpy(nc.z_anchor, z_anchor, sizeof(nc.z_anchor));
+    nc.sig = v4_clamp(sig_boost, 0.0f, 1.0f);
+    nc.cred = v4_clamp(cred_val, -1.0f, 1.0f);
+    nc.hab = is_secondary ? 0.25f : 0.0f;
+    if (z_target) { std::memcpy(nc.z_target, z_target, sizeof(nc.z_target)); nc.has_target = 1u; }
+    nc.is_secondary = is_secondary ? 1u : 0u;
+    nc.last_ms = lifetime_ms;
+    nc.last_decay_ms = lifetime_ms;
+    nc.release_seq = release_seq;
+
+    if (b.concerns.size() < kMaxConcerns) {
+        b.concerns.push_back(nc);
+    } else {
+        size_t vic = 0u;
+        float low = 1e9f;
+        for (size_t i = 0; i < b.concerns.size(); ++i) {
+            const float eff = b.concerns[i].sig * (1.0f - b.concerns[i].hab);
+            if (eff < low) { low = eff; vic = i; }
+        }
+        b.concerns[vic] = nc;
+    }
+}
+
+void SignificanceField::update_latent_causes_locked(ContextBank& b,
+                                                    const float z_from[V4_DIM],
+                                                    const float z_to[V4_DIM],
+                                                    const float xf[kCDim],
+                                                    const float xt[kCDim],
+                                                    float surprise,
+                                                    bool is_revision,
+                                                    float revision_sign,
+                                                    uint64_t lifetime_ms,
+                                                    uint64_t release_seq) {
+    int best_m = -1;
+    float best_sim = 0.40f;
+    for (size_t m = 0; m < b.causes.size(); ++m) {
+        float s = v4_maxf(dot_n(b.causes[m].key, xf, kCDim), dot_n(b.causes[m].key, xt, kCDim));
+        for (uint32_t j = 0; j < b.causes[m].member_count; ++j) {
+            float mk[kCDim]{};
+            proj_c(b, b.causes[m].member_z[j], mk);
+            s = v4_maxf(s, dot_n(mk, xf, kCDim));
+        }
+        if (s > best_sim) { best_sim = s; best_m = static_cast<int>(m); }
+    }
+
+    if (best_m >= 0) {
+        LatentCauseSlot& lc = b.causes[static_cast<size_t>(best_m)];
+        lc.log_pi = v4_minf(3.0f, lc.log_pi + (is_revision ? 1.2f : 0.25f));
+        if (is_revision) {
+            lc.cred = v4_clamp(revision_sign, -1.0f, 1.0f);
+            lc.sig  = 0.90f;
+            lc.hab  = 0.0f;
+            std::memcpy(lc.delta, xt, sizeof(lc.delta));
+            std::memcpy(lc.delta_full, z_to, sizeof(lc.delta_full));
+        } else {
+            if (surprise < 0.45f) lc.hab = v4_minf(0.95f, lc.hab + 0.25f);
+            for (uint32_t i = 0; i < kCDim; ++i) lc.delta[i] = 0.60f * lc.delta[i] + 0.40f * xt[i];
+            normalize_n(lc.delta, kCDim);
+            for (uint32_t i = 0; i < V4_DIM; ++i) lc.delta_full[i] = 0.50f * lc.delta_full[i] + 0.50f * z_to[i];
+            v4_normalize_safe(lc.delta_full, lc.delta_full, V4_DIM);
+        }
+        if (lc.member_count < kMaxMembers) {
+            std::memcpy(lc.member_z[lc.member_count], z_from, sizeof(float) * V4_DIM);
+            lc.member_count += 1u;
+        }
+        lc.last_ms = lifetime_ms;
+        lc.last_decay_ms = lifetime_ms;
+        if (release_seq > lc.release_seq) lc.release_seq = release_seq;
+        return;
+    }
+
+    LatentCauseSlot nc{};
+    std::memcpy(nc.key, xt, sizeof(nc.key));
+    std::memcpy(nc.delta, xt, sizeof(nc.delta));
+    std::memcpy(nc.delta_full, z_to, sizeof(nc.delta_full));
+    nc.log_pi = 0.5f;
+    nc.cred = is_revision ? v4_clamp(revision_sign, -1.0f, 1.0f) : 0.2f;
+    nc.sig = (is_revision || surprise > 0.75f) ? 0.80f : 0.15f;
+    nc.hab = 0.0f;
+    nc.last_ms = lifetime_ms;
+    nc.last_decay_ms = lifetime_ms;
+    nc.release_seq = release_seq;
+    nc.member_count = 1u;
+    std::memcpy(nc.member_z[0], z_from, sizeof(float) * V4_DIM);
+
+    if (b.causes.size() < kMaxCauses) {
+        b.causes.push_back(nc);
+    } else {
+        size_t vic = 0u;
+        float low = 1e9f;
+        for (size_t m = 0; m < b.causes.size(); ++m) {
+            const float sc = b.causes[m].sig * (1.0f - b.causes[m].hab);
+            if (sc < low) { low = sc; vic = m; }
+        }
+        b.causes[vic] = nc;
+    }
+}
+
+void SignificanceField::refresh_stats_locked() {
+    double s_rev = 0.0, s_endo = 0.0, sig_sum = 0.0;
+    uint32_t n_con = 0u, n_cau = 0u, n_deep = 0u;
+    float mw_sum[kSigMetaOps]{};
+    uint32_t mw_cnt = 0u;
+    for (const auto& b : banks_) {
+        const double fr = static_cast<double>(frob_norm(b.W_rev, kCDim * kCDim));
+        const double fe = static_cast<double>(frob_norm(b.W_endo_256, V4_DIM * kCDim));
+        s_rev += fr * fr;
+        s_endo += fe * fe;
+        n_deep += static_cast<uint32_t>(b.deep_cues.size());
+        for (const auto& c : b.concerns) {
+            const float eff = c.sig * (1.0f - c.hab);
+            if (eff >= cfg_.priority_threshold) { n_con += 1u; sig_sum += static_cast<double>(eff); }
+        }
+        for (const auto& lc : b.causes) {
+            if (lc.sig * (1.0f - lc.hab) >= cfg_.priority_threshold) n_cau += 1u;
+        }
+        if (b.obs_writes > 0ULL) {
+            for (uint32_t l = 0; l < kSigMetaOps; ++l) mw_sum[l] += b.last_meta_w[l];
+            mw_cnt += 1u;
+        }
+    }
+    stats_.w_rev_frob = static_cast<float>(std::sqrt(s_rev));
+    stats_.w_endo_frob = static_cast<float>(std::sqrt(s_endo));
+    stats_.active_concerns = n_con;
+    stats_.active_causes = n_cau;
+    stats_.deep_reservoir_size = n_deep;
+    stats_.mean_active_sig = (n_con > 0u) ? static_cast<float>(sig_sum / static_cast<double>(n_con)) : 0.0f;
+    if (mw_cnt > 0u) {
+        for (uint32_t l = 0; l < kSigMetaOps; ++l) stats_.meta_law_w[l] = mw_sum[l] / static_cast<float>(mw_cnt);
+    }
+}
+
+float SignificanceField::observe_transition(const float z_prev[V4_DIM],
+                                            const float z_curr[V4_DIM],
+                                            uint32_t prev_time_domain_id,
+                                            uint8_t prev_scope_kind,
+                                            uint32_t curr_time_domain_id,
+                                            uint8_t curr_scope_kind,
+                                            bool is_revision,
+                                            float revision_sign,
+                                            uint64_t lifetime_ms,
+                                            uint64_t public_release_seq) {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    if (cfg_.mode == SigLawMode::OFF || !z_prev || !z_curr) return 0.0f;
+
+    const uint32_t ptd = (prev_time_domain_id == 0u) ? 1u : prev_time_domain_id;
+    const uint32_t ctd = (curr_time_domain_id == 0u) ? 1u : curr_time_domain_id;
+    const uint8_t psb = scope_bucket_of(prev_scope_kind);
+    const uint8_t csb = scope_bucket_of(curr_scope_kind);
+    if (psb != csb || ptd != ctd) {
+        stats_.scope_domain_rejects += 1ULL;
+        return 0.0f;
+    }
+
+    ContextBank* bank = get_or_create_bank_locked(csb, ctd);
+
+    // 1. Online prospective MetaLawRouter update BEFORE learning from z_curr (zero future leak!)
+    if ((cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) &&
+        !cfg_.freeze_meta_router && bank->obs_writes >= 2ULL) {
+        float cond[kSigMetaCond]{};
+        build_cond_vec_locked(*bank, z_prev, false, cond);
+        if (cfg_.mode == SigLawMode::META_SHAM) {
+            for (uint32_t i = kSigMetaCond - 2u; i > 0u; --i) {
+                uint32_t j = static_cast<uint32_t>(splitmix64_next(sham_rng_) % (i + 1u));
+                std::swap(cond[i], cond[j]);
+            }
+        }
+        float w[kSigMetaOps]{};
+        route_meta_locked(*bank, cond, w);
+        std::memcpy(bank->last_meta_w, w, sizeof(w));
+
+        float ops[kSigMetaOps][V4_DIM]{};
+        float dummy_bias = 0.0f;
+        eval_basis_ops_locked(*bank, z_prev, ops, dummy_bias);
+
+        float zc_ref[V4_DIM]{};
+        center_256(*bank, z_curr, zc_ref);
+        float err_l[kSigMetaOps]{};
+        float mean_e = 0.0f;
+        for (uint32_t l = 0; l < kSigMetaOps; ++l) {
+            float op_c[V4_DIM]{};
+            center_256(*bank, ops[l], op_c);
+            err_l[l] = v4_clamp(1.0f - dot_n(op_c, zc_ref, V4_DIM), 0.0f, 2.0f);
+            mean_e += w[l] * err_l[l];
+        }
+        // Unbiased contextual Hedge update
+        for (uint32_t l = 0; l < kSigMetaOps; ++l) {
+            const float adv = mean_e - err_l[l];
+            for (uint32_t j = 0; j < kSigMetaCond; ++j) {
+                const float lr = (j == kSigMetaCond - 1u) ? (0.35f * cfg_.eta_meta) : cfg_.eta_meta;
+                bank->theta_meta[l * kSigMetaCond + j] = v4_clamp(
+                    0.998f * bank->theta_meta[l * kSigMetaCond + j] + lr * adv * cond[j],
+                    -4.0f, 4.0f);
+            }
+        }
+        stats_.meta_updates += 1ULL;
+    }
+
+    // 2. Native revision-free epistemic conflict detection BEFORE updating W_fwd!
+    bool native_conflict_fired = false;
+    if (cfg_.enable_native_conflict && !is_revision && bank->obs_writes >= 4ULL) {
+        float fam = 0.0f, perr = 0.0f;
+        const float conf = detect_native_conflict_locked(*bank, z_curr, fam, perr);
+        if (fam >= 0.52f && perr >= 0.62f && conf >= 0.38f) {
+            native_conflict_fired = true;
+            stats_.native_conflicts += 1ULL;
+        }
+    }
+
+    update_mu(*bank, z_prev);
+    update_mu(*bank, z_curr);
+
+    float xf[kCDim]{}, xt[kCDim]{};
+    proj_c(*bank, z_prev, xf);
+    proj_c(*bank, z_curr, xt);
+
+    float zc_256[V4_DIM]{};
+    center_256(*bank, z_curr, zc_256);
+    gated_delta_write(bank->L_up, xt, zc_256, V4_DIM, kCDim, 0.996f, 0.75f);
+    cap_frob(bank->L_up, V4_DIM * kCDim, 14.0f);
+
+    float pred[kCDim]{};
+    const float pn = mat_vec(bank->W_fwd, xf, pred, kCDim, kCDim);
+    float surprise = 0.5f;
+    if (pn > 1e-4f) {
+        normalize_n(pred, kCDim);
+        surprise = v4_clamp(1.0f - dot_n(pred, xt, kCDim), 0.0f, 2.0f);
+    }
+
+    const float gate = v4_clamp(0.40f + 0.60f * surprise, 0.30f, 1.0f);
+    gated_delta_write(bank->W_fwd, xf, xt, kCDim, kCDim, cfg_.alpha_fwd, cfg_.eta_fwd * gate);
+    cap_frob(bank->W_fwd, kCDim * kCDim, cfg_.max_frob_norm);
+
+    gated_delta_write(bank->W_rev, xt, xf, kCDim, kCDim, cfg_.alpha_rev, cfg_.eta_rev);
+    cap_frob(bank->W_rev, kCDim * kCDim, cfg_.max_frob_norm);
+
+    // Push to Hot-64 ring; graduate evicted cues into Budgeted Deep-1024 Associative Reservoir!
+    DormantCue dc{};
+    std::memcpy(dc.z_from, z_prev, sizeof(dc.z_from));
+    std::memcpy(dc.z_to, z_curr, sizeof(dc.z_to));
+    dc.hab = 0.0f;
+    dc.salience = (is_revision || native_conflict_fired) ? 0.90f : v4_clamp(0.40f * surprise, 0.05f, 0.60f);
+    dc.release_seq = public_release_seq;
+    dc.last_ms = lifetime_ms;
+    dc.last_decay_ms = lifetime_ms;
+    if (bank->cues.size() < kHotCues) {
+        bank->cues.push_back(dc);
+    } else {
+        const DormantCue evicted = bank->cues[bank->cue_cursor % kHotCues];
+        bank->cues[bank->cue_cursor % kHotCues] = dc;
+        if (cfg_.enable_deep_reservoir) {
+            if (bank->deep_cues.size() < kDeepCues) {
+                bank->deep_cues.push_back(evicted);
+            } else {
+                const size_t idx = static_cast<size_t>(splitmix64_next(sham_rng_) % kDeepCues);
+                if (evicted.salience >= bank->deep_cues[idx].salience * 0.5f) {
+                    bank->deep_cues[idx] = evicted;
+                }
+            }
+        }
+    }
+    bank->cue_cursor = (bank->cue_cursor + 1u) % kHotCues;
+
+    const bool eff_rev = is_revision || native_conflict_fired;
+    const float eff_sign = is_revision ? revision_sign : (native_conflict_fired ? -0.75f : 0.0f);
+    const bool is_conseq = eff_rev || (surprise > 0.78f);
+
+    if (cfg_.mode == SigLawMode::CMOD_BIAST || cfg_.mode == SigLawMode::HYBRID_DYN ||
+        cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) {
+        if (is_conseq) {
+            const float sig_b = eff_rev ? 0.85f : v4_clamp(0.42f * surprise, 0.20f, 0.68f);
+            const float cred_v = eff_rev ? eff_sign : 0.15f;
+            deposit_concern_locked(*bank, z_prev, xf, sig_b, cred_v, z_curr, false, lifetime_ms, public_release_seq);
+        } else {
+            for (auto& c : bank->concerns) {
+                if (dot_n(c.dir, xf, kCDim) > 0.50f) {
+                    c.hab = v4_minf(0.95f, c.hab + 0.30f);
+                    c.sig *= 0.82f;
+                }
+            }
+        }
+    } else if (cfg_.mode == SigLawMode::SHAM_CMOD && is_conseq) {
+        float rdir[kCDim]{};
+        rand_unit_vec(sham_rng_, rdir, kCDim);
+        deposit_concern_locked(*bank, z_prev, rdir, 0.85f, eff_sign, z_curr, false, lifetime_ms, public_release_seq);
+    }
+
+    if (cfg_.mode == SigLawMode::LATENT_INTERP || cfg_.mode == SigLawMode::HYBRID_DYN ||
+        cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) {
+        update_latent_causes_locked(*bank, z_prev, z_curr, xf, xt, surprise,
+                                    eff_rev, eff_sign, lifetime_ms, public_release_seq);
+    }
+
+    bank->obs_writes += 1ULL;
+    if (public_release_seq > bank->max_public_release_seq) bank->max_public_release_seq = public_release_seq;
+    stats_.obs_writes += 1ULL;
+    if (is_revision) stats_.revision_updates += 1ULL;
+    if (public_release_seq > stats_.max_public_release_seq) stats_.max_public_release_seq = public_release_seq;
+    refresh_stats_locked();
+    return surprise;
+}
+
+void SignificanceField::observe_epistemic_event(const float z_anchor[V4_DIM],
+                                                const float z_outcome[V4_DIM],
+                                                uint32_t time_domain_id,
+                                                uint8_t scope_kind,
+                                                float sig_boost,
+                                                float cred_signal,
+                                                uint64_t lifetime_ms,
+                                                uint64_t public_release_seq) {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    if (cfg_.mode == SigLawMode::OFF || !z_anchor) return;
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    ContextBank* bank = get_or_create_bank_locked(sb, td);
+    update_mu(*bank, z_anchor);
+    if (z_outcome) update_mu(*bank, z_outcome);
+
+    float xa[kCDim]{};
+    proj_c(*bank, z_anchor, xa);
+    if (cfg_.mode == SigLawMode::SHAM_CMOD) rand_unit_vec(sham_rng_, xa, kCDim);
+    deposit_concern_locked(*bank, z_anchor, xa, sig_boost, cred_signal, z_outcome,
+                           false, lifetime_ms, public_release_seq);
+
+    if (z_outcome && (cfg_.mode == SigLawMode::LATENT_INTERP || cfg_.mode == SigLawMode::HYBRID_DYN ||
+                      cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM)) {
+        float xo[kCDim]{};
+        proj_c(*bank, z_outcome, xo);
+        update_latent_causes_locked(*bank, z_anchor, z_outcome, xa, xo, 1.0f,
+                                    true, cred_signal, lifetime_ms, public_release_seq);
+    }
+    stats_.revision_updates += 1ULL;
+    if (public_release_seq > bank->max_public_release_seq) bank->max_public_release_seq = public_release_seq;
+    if (public_release_seq > stats_.max_public_release_seq) stats_.max_public_release_seq = public_release_seq;
+    refresh_stats_locked();
+}
+
+bool SignificanceField::observe_cross_traj_transfer(const float z_self[V4_DIM],
+                                                    const float z_other_from[V4_DIM],
+                                                    const float z_other_to[V4_DIM],
+                                                    uint32_t self_time_domain_id,
+                                                    uint8_t self_scope_kind,
+                                                    uint32_t other_time_domain_id,
+                                                    uint8_t other_scope_kind,
+                                                    uint64_t lifetime_ms,
+                                                    uint64_t max_public_release_seq) {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    if (cfg_.mode == SigLawMode::OFF || !z_self || !z_other_from || !z_other_to) return false;
+    const uint32_t std_id = (self_time_domain_id == 0u) ? 1u : self_time_domain_id;
+    const uint32_t otd_id = (other_time_domain_id == 0u) ? 1u : other_time_domain_id;
+    const uint8_t ssb = scope_bucket_of(self_scope_kind);
+    const uint8_t osb = scope_bucket_of(other_scope_kind);
+    if (ssb != osb || std_id != otd_id) {
+        stats_.scope_domain_rejects += 1ULL;
+        stats_.cross_traj_rejects += 1ULL;
+        return false;
+    }
+    ContextBank* bank = find_bank_locked(ssb, std_id);
+    if (!bank || bank->obs_writes < 2ULL) {
+        stats_.cross_traj_rejects += 1ULL;
+        return false;
+    }
+
+    float xs[kCDim]{}, xof[kCDim]{}, xot[kCDim]{};
+    proj_c(*bank, z_self, xs);
+    proj_c(*bank, z_other_from, xof);
+    proj_c(*bank, z_other_to, xot);
+
+    const float meet_sim = dot_n(xs, xof, kCDim);
+    if (meet_sim < 0.35f || dot_n(xof, xot, kCDim) > 0.985f) {
+        stats_.cross_traj_rejects += 1ULL;
+        return false;
+    }
+
+    float zot_c256[V4_DIM]{};
+    if (cfg_.mode == SigLawMode::SHAM_CMOD) {
+        rand_unit_vec(sham_rng_, zot_c256, V4_DIM);
+    } else {
+        center_256(*bank, z_other_to, zot_c256);
+    }
+    gated_delta_write(bank->W_endo_256, xs, zot_c256, V4_DIM, kCDim, cfg_.alpha_endo, cfg_.eta_cross_traj * meet_sim);
+    cap_frob(bank->W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+    (void)lifetime_ms;
+    if (max_public_release_seq > bank->max_public_release_seq) bank->max_public_release_seq = max_public_release_seq;
+    if (max_public_release_seq > stats_.max_public_release_seq) stats_.max_public_release_seq = max_public_release_seq;
+    stats_.cross_traj_transfers += 1ULL;
+    refresh_stats_locked();
+    return true;
+}
+
+RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_ms, uint64_t seq_cap) {
+    RetroRevivalResult out{};
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    if (cfg_.mode == SigLawMode::OFF || cfg_.inhibit_silence || banks_.empty()) return out;
+    stats_.retro_checks += 1ULL;
+
+    ContextBank* best_bank = nullptr;
+    int best_c_idx = -1;
+    float best_prio = 0.0f;
+
+    const float tau = v4_maxf(cfg_.hab_tau_sec, 1.0f);
+    for (auto& b : banks_) {
+        for (size_t ci = 0; ci < b.concerns.size(); ++ci) {
+            auto& c = b.concerns[ci];
+            if (lifetime_ms > c.last_decay_ms) {
+                const float dt_s = static_cast<float>(lifetime_ms - c.last_decay_ms) * 0.001f;
+                c.hab *= std::exp(-dt_s / tau);
+                c.last_decay_ms = lifetime_ms;
+            }
+            if (seq_cap > 0ULL && c.release_seq > seq_cap) continue;
+            if (c.is_secondary) continue;
+            const float pr = c.sig * (1.0f - v4_clamp(c.hab, 0.0f, 0.95f));
+            if (pr > best_prio) { best_prio = pr; best_bank = &b; best_c_idx = static_cast<int>(ci); }
+        }
+        for (auto& q : b.cues) {
+            if (lifetime_ms > q.last_decay_ms) {
+                const float dt_s = static_cast<float>(lifetime_ms - q.last_decay_ms) * 0.001f;
+                q.hab *= std::exp(-dt_s / tau);
+                q.last_decay_ms = lifetime_ms;
+            }
+        }
+    }
+
+    if (cfg_.mode == SigLawMode::LATENT_INTERP) {
+        ContextBank* cb = nullptr;
+        int best_m = -1;
+        float best_p = 0.0f;
+        for (auto& b : banks_) {
+            for (size_t m = 0; m < b.causes.size(); ++m) {
+                auto& lc = b.causes[m];
+                if (lifetime_ms > lc.last_decay_ms) {
+                    const float dt_s = static_cast<float>(lifetime_ms - lc.last_decay_ms) * 0.001f;
+                    lc.hab *= std::exp(-dt_s / tau);
+                    lc.last_decay_ms = lifetime_ms;
+                }
+                if (seq_cap > 0ULL && lc.release_seq > seq_cap) continue;
+                const float pr = lc.sig * (1.0f - v4_clamp(lc.hab, 0.0f, 0.95f));
+                if (pr > best_p) { best_p = pr; cb = &b; best_m = static_cast<int>(m); }
+            }
+        }
+        if (!cb || best_m < 0 || best_p < cfg_.priority_threshold) {
+            stats_.retro_quiet_skips += 1ULL;
+            return out;
+        }
+        auto& lc = cb->causes[static_cast<size_t>(best_m)];
+        float zt_c256[V4_DIM]{};
+        center_256(*cb, lc.delta_full, zt_c256);
+        for (uint32_t j = 0; j < lc.member_count; ++j) {
+            float mk[kCDim]{};
+            proj_c(*cb, lc.member_z[j], mk);
+            gated_delta_write(cb->W_endo_256, mk, zt_c256, V4_DIM, kCDim, cfg_.alpha_endo, 0.70f);
+        }
+        cap_frob(cb->W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+        lc.hab = v4_minf(0.95f, lc.hab + 0.50f);
+        last_sweep_ms_ = lifetime_ms;
+        stats_.retro_sweeps += 1ULL;
+        if (lc.member_count > 0u) {
+            out.revived = true;
+            out.scope_bucket = cb->scope_bucket;
+            out.time_domain_id = cb->time_domain_id;
+            out.max_public_rel_seq = cb->max_public_release_seq;
+            out.revival_score = best_p;
+            std::memcpy(out.revived_z, lc.member_z[0], sizeof(out.revived_z));
+            std::memcpy(out.target_z, lc.delta_full, sizeof(out.target_z));
+        }
+        refresh_stats_locked();
+        return out;
+    }
+
+    if (!best_bank || best_c_idx < 0 || best_prio < cfg_.priority_threshold ||
+        (best_bank->cues.empty() && best_bank->deep_cues.empty())) {
+        stats_.retro_quiet_skips += 1ULL;
+        return out;
+    }
+
+    // PI-1 Memory Safety: snapshot concern fields by value BEFORE any mutation of best_bank->concerns!
+    const size_t con_idx = static_cast<size_t>(best_c_idx);
+    const float con_sig = best_bank->concerns[con_idx].sig;
+    const float con_cred = best_bank->concerns[con_idx].cred;
+    const uint8_t con_has_target = best_bank->concerns[con_idx].has_target;
+    float con_dir[kCDim]{};
+    float con_z_anchor[V4_DIM]{};
+    float con_z_target[V4_DIM]{};
+    std::memcpy(con_dir, best_bank->concerns[con_idx].dir, sizeof(con_dir));
+    std::memcpy(con_z_anchor, best_bank->concerns[con_idx].z_anchor, sizeof(con_z_anchor));
+    std::memcpy(con_z_target, best_bank->concerns[con_idx].z_target, sizeof(con_z_target));
+
+    float retro_a[kCDim]{};
+    float rn = mat_vec(best_bank->W_rev, con_dir, retro_a, kCDim, kCDim);
+    if (cfg_.mode == SigLawMode::SHAM_CMOD) {
+        rand_unit_vec(sham_rng_, retro_a, kCDim);
+        rn = 1.0f;
+    }
+    const float retro_conf = v4_clamp((rn - cfg_.retro_conf_floor) / 0.35f, 0.0f, 1.0f);
+    if (retro_conf > 0.0f) normalize_n(retro_a, kCDim);
+
+    DormantCue* best_cue_ptr = nullptr;
+    bool from_deep = false;
+    float best_sc = 0.0f;
+    float best_xf[kCDim]{};
+
+    auto eval_cue = [&](DormantCue& q, bool is_deep) {
+        if (seq_cap > 0ULL && q.release_seq > seq_cap) return;
+        float cxf[kCDim]{}, cxt[kCDim]{};
+        proj_c(*best_bank, q.z_from, cxf);
+        proj_c(*best_bank, q.z_to, cxt);
+        if (dot_n(cxf, con_dir, kCDim) > 0.70f) return;
+        const float align_retro = (retro_conf > 0.0f) ? retro_conf * v4_maxf(0.0f, dot_n(cxf, retro_a, kCDim)) : 0.0f;
+        const float align_to    = v4_maxf(0.0f, dot_n(cxt, con_dir, kCDim));
+        const float need = v4_maxf(align_retro, align_to);
+        if (need < 0.35f) return;
+
+        float gain = 1.0f;
+        if (con_has_target) {
+            float zt_c256[V4_DIM]{}, ep[V4_DIM]{};
+            center_256(*best_bank, con_z_target, zt_c256);
+            const float ne = mat_vec(best_bank->W_endo_256, cxf, ep, V4_DIM, kCDim);
+            if (ne > 1e-4f) {
+                normalize_n(ep, V4_DIM);
+                gain = v4_clamp(1.0f - dot_n(ep, zt_c256, V4_DIM), 0.0f, 2.0f);
+            }
+        }
+        const float sc = need * gain * (1.0f - v4_clamp(q.hab, 0.0f, 0.95f));
+        if (sc > best_sc) {
+            best_sc = sc;
+            best_cue_ptr = &q;
+            from_deep = is_deep;
+            std::memcpy(best_xf, cxf, sizeof(best_xf));
+        }
+    };
+
+    for (auto& q : best_bank->cues) eval_cue(q, false);
+    if (cfg_.enable_deep_reservoir && !best_bank->deep_cues.empty()) {
+        const size_t n_probe = std::min(best_bank->deep_cues.size(), kDeepProbeBudget);
+        for (size_t k = 0; k < n_probe; ++k) {
+            eval_cue(best_bank->deep_cues[(best_bank->deep_scan_cursor + k) % best_bank->deep_cues.size()], true);
+        }
+        best_bank->deep_scan_cursor = (best_bank->deep_scan_cursor + n_probe) % best_bank->deep_cues.size();
+    }
+
+    if (!best_cue_ptr || best_sc < cfg_.priority_threshold) {
+        best_bank->concerns[con_idx].hab = v4_minf(0.95f, best_bank->concerns[con_idx].hab + 0.45f);
+        stats_.retro_quiet_skips += 1ULL;
+        refresh_stats_locked();
+        return out;
+    }
+
+    // Direct-256D retrograde write (ZERO L_up blur!)
+    float zt_c256[V4_DIM]{};
+    if (cfg_.mode == SigLawMode::SHAM_CMOD) {
+        rand_unit_vec(sham_rng_, zt_c256, V4_DIM);
+    } else if (con_has_target) {
+        center_256(*best_bank, con_z_target, zt_c256);
+    } else {
+        center_256(*best_bank, con_z_anchor, zt_c256);
+    }
+    gated_delta_write(best_bank->W_endo_256, best_xf, zt_c256, V4_DIM, kCDim, cfg_.alpha_endo, cfg_.eta_endo);
+    cap_frob(best_bank->W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+
+    float revived_z_copy[V4_DIM]{};
+    std::memcpy(revived_z_copy, best_cue_ptr->z_from, sizeof(revived_z_copy));
+    best_cue_ptr->hab = v4_minf(0.95f, best_cue_ptr->hab + 0.65f);
+    best_cue_ptr->last_ms = lifetime_ms;
+    best_cue_ptr->last_decay_ms = lifetime_ms;
+    best_bank->concerns[con_idx].hab = v4_minf(0.95f, best_bank->concerns[con_idx].hab + 0.45f);
+
+    if (cfg_.mode != SigLawMode::SHAM_CMOD) {
+        deposit_concern_locked(*best_bank, revived_z_copy, best_xf, 0.60f * con_sig, con_cred,
+                               con_has_target ? con_z_target : nullptr,
+                               true, lifetime_ms, best_bank->max_public_release_seq);
+    }
+    last_sweep_ms_ = lifetime_ms;
+    stats_.retro_sweeps += 1ULL;
+    if (from_deep) stats_.deep_revivals += 1ULL;
+
+    out.revived = true;
+    out.from_deep_reservoir = from_deep;
+    out.scope_bucket = best_bank->scope_bucket;
+    out.time_domain_id = best_bank->time_domain_id;
+    out.max_public_rel_seq = best_bank->max_public_release_seq;
+    out.revival_score = best_sc;
+    std::memcpy(out.revived_z, revived_z_copy, sizeof(out.revived_z));
+    if (con_has_target) std::memcpy(out.target_z, con_z_target, sizeof(out.target_z));
+    else std::memcpy(out.target_z, con_z_anchor, sizeof(out.target_z));
+
+    refresh_stats_locked();
+    return out;
+}
+
+float SignificanceField::query_frontier_priority(const float z_head[V4_DIM],
+                                                 uint32_t time_domain_id,
+                                                 uint8_t scope_kind) const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    if (cfg_.mode == SigLawMode::OFF || !z_head) return 0.0f;
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    const ContextBank* bank = find_bank_locked(sb, td);
+    if (!bank || bank->obs_writes < 1ULL) return 0.0f;
+
+    float xq[kCDim]{};
+    proj_c(*bank, z_head, xq);
+    float best = 0.0f;
+    for (const auto& c : bank->concerns) {
+        const float sim = dot_n(xq, c.dir, kCDim);
+        if (sim > 0.35f) best = v4_maxf(best, sim * c.sig * (1.0f - 0.50f * c.hab));
+    }
+    if (cfg_.mode == SigLawMode::LATENT_INTERP || cfg_.mode == SigLawMode::HYBRID_DYN ||
+        cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) {
+        for (const auto& lc : bank->causes) {
+            float s = dot_n(xq, lc.key, kCDim);
+            for (uint32_t j = 0; j < lc.member_count; ++j) {
+                float mk[kCDim]{};
+                proj_c(*bank, lc.member_z[j], mk);
+                s = v4_maxf(s, dot_n(xq, mk, kCDim));
+            }
+            if (s > 0.35f) best = v4_maxf(best, s * lc.sig * (1.0f - 0.50f * lc.hab));
+        }
+    }
+    return v4_clamp(best, 0.0f, 1.0f);
+}
+
+bool SignificanceField::query_interpretation(const float z_head[V4_DIM],
+                                             uint32_t time_domain_id,
+                                             uint8_t scope_kind,
+                                             float out_z256[V4_DIM],
+                                             float& out_strength,
+                                             float& out_concern_bias,
+                                             uint64_t* out_watermark,
+                                             bool in_silence,
+                                             float* out_law_w) const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    out_strength = 0.0f;
+    out_concern_bias = 0.0f;
+    if (out_watermark) *out_watermark = 0ULL;
+    if (cfg_.mode == SigLawMode::OFF || !z_head || !out_z256) return false;
+    atomic_queries_.fetch_add(1ULL, std::memory_order_relaxed);
+
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    const ContextBank* bank = find_bank_locked(sb, td);
+    if (!bank || bank->obs_writes < 1ULL) {
+        if (stats_.obs_writes >= 1ULL) atomic_scope_rejects_.fetch_add(1ULL, std::memory_order_relaxed);
+        return false;
+    }
+
+    // META_AUTO / META_SHAM: GPU-native warp-uniform learned linear combination of L=6 operators!
+    if (cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) {
+        float cond[kSigMetaCond]{};
+        build_cond_vec_locked(*bank, z_head, in_silence, cond);
+        if (cfg_.mode == SigLawMode::META_SHAM) {
+            // Deterministic per-query permutation (thread-safe const)
+            uint64_t h = static_cast<uint64_t>(bank->obs_writes * 1315423911ULL) ^
+                         static_cast<uint64_t>(std::fabs(z_head[0]) * 1e6f);
+            for (uint32_t i = kSigMetaCond - 2u; i > 0u; --i) {
+                uint32_t j = static_cast<uint32_t>(splitmix64_next(h) % (i + 1u));
+                std::swap(cond[i], cond[j]);
+            }
+        }
+        float w[kSigMetaOps]{};
+        route_meta_locked(*bank, cond, w);
+        if (out_law_w) std::memcpy(out_law_w, w, sizeof(w));
+
+        float ops[kSigMetaOps][V4_DIM]{};
+        float cbias = 0.0f;
+        eval_basis_ops_locked(*bank, z_head, ops, cbias);
+
+        std::memset(out_z256, 0, sizeof(float) * V4_DIM);
+        for (uint32_t l = 0; l < kSigMetaOps; ++l) {
+            for (uint32_t d = 0; d < V4_DIM; ++d) out_z256[d] += w[l] * ops[l][d];
+        }
+        v4_normalize_safe(out_z256, out_z256, V4_DIM);
+
+        // Active non-inert weight controls strength (so high w[OP_INERT] yields legitimate quiet!)
+        const float active_w = 1.0f - w[0];
+        out_strength = v4_clamp(active_w, 0.10f, 1.0f);
+        out_concern_bias = v4_clamp(cbias * (w[3] + w[4] + 0.5f * w[2]), 0.0f, 1.0f);
+        if (out_watermark) *out_watermark = bank->max_public_release_seq;
+        atomic_query_hits_.fetch_add(1ULL, std::memory_order_relaxed);
+        return true;
+    }
+
+    // Legacy CMOD_BIAST / LATENT_INTERP / HYBRID_DYN / SHAM_CMOD (now backed by blur-free W_endo_256!)
+    float xq[kCDim]{};
+    proj_c(*bank, z_head, xq);
+
+    float best_cw = 0.0f;
+    const ConcernSlot* matched_c = nullptr;
+    for (const auto& c : bank->concerns) {
+        const float sim = dot_n(xq, c.dir, kCDim);
+        if (sim > 0.35f) {
+            const float w = (sim - 0.28f) * c.sig;
+            if (w > best_cw) { best_cw = w; matched_c = &c; }
+        }
+    }
+
+    float best_lw = 0.0f;
+    const LatentCauseSlot* matched_lc = nullptr;
+    if (cfg_.mode == SigLawMode::LATENT_INTERP || cfg_.mode == SigLawMode::HYBRID_DYN) {
+        for (const auto& lc : bank->causes) {
+            float sim = dot_n(xq, lc.key, kCDim);
+            for (uint32_t j = 0; j < lc.member_count; ++j) {
+                float mk[kCDim]{};
+                proj_c(*bank, lc.member_z[j], mk);
+                sim = v4_maxf(sim, dot_n(xq, mk, kCDim));
+            }
+            if (sim > 0.32f) {
+                const float w = (sim - 0.25f) * (0.30f + lc.sig) * (1.0f + 0.25f * lc.log_pi);
+                if (w > best_lw) { best_lw = w; matched_lc = &lc; }
+            }
+        }
+    }
+
+    float c256[V4_DIM]{};
+    const float ne = mat_vec(bank->W_endo_256, xq, c256, V4_DIM, kCDim);
+    if (ne < 0.12f && !matched_c && !matched_lc) return false;
+
+    float cand[V4_DIM]{};
+    bool has_cand = false;
+    if (ne >= 0.12f) {
+        normalize_n(c256, V4_DIM);
+        const bool uc = (bank->mu_count >= 2ULL);
+        for (uint32_t i = 0; i < V4_DIM; ++i) cand[i] = uc ? (bank->mu256[i] + 0.46f * c256[i]) : c256[i];
+        v4_normalize_safe(cand, cand, V4_DIM);
+        has_cand = true;
+    }
+
+    if (matched_c && matched_c->has_target && cfg_.mode != SigLawMode::SHAM_CMOD) {
+        const float g = v4_clamp(0.45f + 0.50f * matched_c->sig, 0.40f, 0.90f);
+        if (has_cand) {
+            for (uint32_t i = 0; i < V4_DIM; ++i) cand[i] = (1.0f - g) * cand[i] + g * matched_c->z_target[i];
+        } else {
+            std::memcpy(cand, matched_c->z_target, sizeof(cand));
+            has_cand = true;
+        }
+        v4_normalize_safe(cand, cand, V4_DIM);
+    }
+
+    if (matched_lc && (cfg_.mode == SigLawMode::LATENT_INTERP || cfg_.mode == SigLawMode::HYBRID_DYN)) {
+        const float w_lc = (cfg_.mode == SigLawMode::LATENT_INTERP)
+                               ? v4_clamp(0.50f + 0.45f * matched_lc->sig, 0.40f, 0.95f)
+                               : v4_clamp(0.35f * matched_lc->sig, 0.0f, 0.55f);
+        if (has_cand) {
+            for (uint32_t i = 0; i < V4_DIM; ++i) cand[i] = (1.0f - w_lc) * cand[i] + w_lc * matched_lc->delta_full[i];
+        } else {
+            std::memcpy(cand, matched_lc->delta_full, sizeof(cand));
+            has_cand = true;
+        }
+        v4_normalize_safe(cand, cand, V4_DIM);
+    }
+
+    if (!has_cand) return false;
+    std::memcpy(out_z256, cand, sizeof(float) * V4_DIM);
+    out_strength = v4_clamp(v4_maxf(ne, v4_maxf(best_cw, best_lw)), 0.10f, 1.0f);
+    out_concern_bias = v4_clamp(v4_maxf(best_cw, best_lw) * 1.5f, 0.0f, 1.0f);
+    if (out_watermark) *out_watermark = bank->max_public_release_seq;
+    atomic_query_hits_.fetch_add(1ULL, std::memory_order_relaxed);
+    return true;
+}
+
+float SignificanceField::centered_cosine(const float a[V4_DIM],
+                                         const float b[V4_DIM],
+                                         uint32_t time_domain_id,
+                                         uint8_t scope_kind) const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    if (!a || !b) return 0.0f;
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    const ContextBank* bank = find_bank_locked(sb, td);
+    if (!bank || bank->mu_count < 2ULL) return dot_n(a, b, V4_DIM);
+    float ca[V4_DIM]{}, cb[V4_DIM]{};
+    center_256(*bank, a, ca);
+    center_256(*bank, b, cb);
+    return dot_n(ca, cb, V4_DIM);
+}
+
+SignificanceStats SignificanceField::stats() const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    SignificanceStats s = stats_;
+    s.queries += atomic_queries_.load(std::memory_order_relaxed);
+    s.query_hits += atomic_query_hits_.load(std::memory_order_relaxed);
+    s.scope_domain_rejects += atomic_scope_rejects_.load(std::memory_order_relaxed);
+    return s;
+}
+
+uint64_t SignificanceField::last_sweep_ms() const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    return last_sweep_ms_;
+}
+
+bool SignificanceField::query_meta_regime_profile(uint32_t time_domain_id,
+                                                  uint8_t scope_kind,
+                                                  float out_w[5][kSigMetaOps],
+                                                  float& out_mean_tv) const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    out_mean_tv = 0.0f;
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    const ContextBank* b = find_bank_locked(sb, td);
+    if (!b) return false;
+    // 5 canonical zero-centered internal condition probes (matching build_cond_vec_locked):
+    // [fam, perr, conf, con_sig, cause_ent, retro_conf, con_hab, direct_scope, in_silence, bias=0.25]
+    const float probes[5][kSigMetaCond] = {
+        { 0.35f, -0.40f, -0.45f, -0.45f, -0.40f, -0.45f,  0.40f,  0.50f,  0.50f, 0.25f}, // 0: QUIET_HAB
+        { 0.35f, -0.35f, -0.40f, -0.40f, -0.35f, -0.35f, -0.30f,  0.50f, -0.50f, 0.25f}, // 1: ROUTINE_FAM
+        { 0.30f,  0.35f,  0.40f,  0.45f,  0.10f,  0.40f, -0.45f,  0.50f, -0.50f, 0.25f}, // 2: ACTIVE_CONCERN
+        {-0.45f,  0.40f, -0.30f, -0.20f,  0.10f, -0.40f, -0.45f,  0.50f, -0.50f, 0.25f}, // 3: HIGH_NOVELTY
+        { 0.10f,  0.10f,  0.00f,  0.15f,  0.45f,  0.10f, -0.20f,  0.50f, -0.50f, 0.25f}, // 4: HIGH_AMBIG
+    };
+    for (int r = 0; r < 5; ++r) route_meta_locked(*b, probes[r], out_w[r]);
+    double tv_sum = 0.0;
+    int pairs = 0;
+    for (int a = 0; a < 5; ++a) {
+        for (int c = a + 1; c < 5; ++c) {
+            double tv = 0.0;
+            for (uint32_t l = 0; l < kSigMetaOps; ++l) {
+                tv += std::fabs(static_cast<double>(out_w[a][l]) - static_cast<double>(out_w[c][l]));
+            }
+            tv_sum += 0.5 * tv;
+            ++pairs;
+        }
+    }
+    out_mean_tv = (pairs > 0) ? static_cast<float>(tv_sum / static_cast<double>(pairs)) : 0.0f;
+    return true;
+}
+
+void SignificanceField::serialize(std::vector<uint8_t>& out) const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    out.clear();
+    SignificanceStats s = stats_;
+    s.queries += atomic_queries_.load(std::memory_order_relaxed);
+    s.query_hits += atomic_query_hits_.load(std::memory_order_relaxed);
+    s.scope_domain_rejects += atomic_scope_rejects_.load(std::memory_order_relaxed);
+
+    append_bytes(out, &kV4SFMagic, sizeof(kV4SFMagic));
+    append_bytes(out, &kV4SFVersion, sizeof(kV4SFVersion));
+    append_bytes(out, &sham_rng_, sizeof(sham_rng_));
+    append_bytes(out, &last_sweep_ms_, sizeof(last_sweep_ms_));
+    append_bytes(out, &s, sizeof(s));
+    const uint32_t n_banks = static_cast<uint32_t>(banks_.size());
+    append_bytes(out, &n_banks, sizeof(n_banks));
+    for (const auto& b : banks_) {
+        append_bytes(out, &b.scope_bucket, sizeof(b.scope_bucket));
+        append_bytes(out, &b.time_domain_id, sizeof(b.time_domain_id));
+        append_bytes(out, &b.mu_count, sizeof(b.mu_count));
+        append_bytes(out, &b.obs_writes, sizeof(b.obs_writes));
+        append_bytes(out, &b.max_public_release_seq, sizeof(b.max_public_release_seq));
+        append_bytes(out, b.mu256, sizeof(b.mu256));
+        append_bytes(out, b.W_fwd, sizeof(b.W_fwd));
+        append_bytes(out, b.W_rev, sizeof(b.W_rev));
+        append_bytes(out, b.W_endo_256, sizeof(b.W_endo_256));
+        append_bytes(out, b.L_up, sizeof(b.L_up));
+        append_bytes(out, b.theta_meta, sizeof(b.theta_meta));
+        append_bytes(out, b.last_meta_w, sizeof(b.last_meta_w));
+        const uint64_t cur = static_cast<uint64_t>(b.cue_cursor);
+        const uint64_t dcur = static_cast<uint64_t>(b.deep_scan_cursor);
+        append_bytes(out, &cur, sizeof(cur));
+        append_bytes(out, &dcur, sizeof(dcur));
+        const uint32_t nc = static_cast<uint32_t>(b.cues.size());
+        append_bytes(out, &nc, sizeof(nc));
+        if (nc > 0u) append_bytes(out, b.cues.data(), nc * sizeof(DormantCue));
+        const uint32_t ndc = static_cast<uint32_t>(b.deep_cues.size());
+        append_bytes(out, &ndc, sizeof(ndc));
+        if (ndc > 0u) append_bytes(out, b.deep_cues.data(), ndc * sizeof(DormantCue));
+        const uint32_t ncon = static_cast<uint32_t>(b.concerns.size());
+        append_bytes(out, &ncon, sizeof(ncon));
+        if (ncon > 0u) append_bytes(out, b.concerns.data(), ncon * sizeof(ConcernSlot));
+        const uint32_t ncau = static_cast<uint32_t>(b.causes.size());
+        append_bytes(out, &ncau, sizeof(ncau));
+        if (ncau > 0u) append_bytes(out, b.causes.data(), ncau * sizeof(LatentCauseSlot));
+    }
+}
+
+bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    if (!data || len < 16u) return false;
+    size_t off = 0;
+    uint32_t magic = 0, ver = 0;
+    if (!read_pod(data, len, off, magic) || !read_pod(data, len, off, ver)) return false;
+    if (magic != kV4SFMagic || ver != kV4SFVersion) return false;
+
+    uint64_t sham_rng = 0, last_sw = 0;
+    SignificanceStats st{};
+    uint32_t n_banks = 0;
+    if (!read_pod(data, len, off, sham_rng)) return false;
+    if (!read_pod(data, len, off, last_sw)) return false;
+    if (!read_pod(data, len, off, st)) return false;
+    if (!read_pod(data, len, off, n_banks) || n_banks > kMaxBanks) return false;
+
+    std::vector<ContextBank> loaded;
+    loaded.reserve(n_banks);
+    for (uint32_t bi = 0; bi < n_banks; ++bi) {
+        ContextBank b{};
+        uint64_t cur = 0, dcur = 0;
+        uint32_t nc = 0, ndc = 0, ncon = 0, ncau = 0;
+        if (!read_pod(data, len, off, b.scope_bucket)) return false;
+        if (!read_pod(data, len, off, b.time_domain_id)) return false;
+        if (!read_pod(data, len, off, b.mu_count)) return false;
+        if (!read_pod(data, len, off, b.obs_writes)) return false;
+        if (!read_pod(data, len, off, b.max_public_release_seq)) return false;
+        const size_t mat_bytes = sizeof(b.mu256) + sizeof(b.W_fwd) + sizeof(b.W_rev) +
+                                 sizeof(b.W_endo_256) + sizeof(b.L_up) +
+                                 sizeof(b.theta_meta) + sizeof(b.last_meta_w);
+        if (off + mat_bytes > len) return false;
+        std::memcpy(b.mu256, data + off, sizeof(b.mu256)); off += sizeof(b.mu256);
+        std::memcpy(b.W_fwd, data + off, sizeof(b.W_fwd)); off += sizeof(b.W_fwd);
+        std::memcpy(b.W_rev, data + off, sizeof(b.W_rev)); off += sizeof(b.W_rev);
+        std::memcpy(b.W_endo_256, data + off, sizeof(b.W_endo_256)); off += sizeof(b.W_endo_256);
+        std::memcpy(b.L_up, data + off, sizeof(b.L_up)); off += sizeof(b.L_up);
+        std::memcpy(b.theta_meta, data + off, sizeof(b.theta_meta)); off += sizeof(b.theta_meta);
+        std::memcpy(b.last_meta_w, data + off, sizeof(b.last_meta_w)); off += sizeof(b.last_meta_w);
+        if (!read_pod(data, len, off, cur)) return false;
+        if (!read_pod(data, len, off, dcur)) return false;
+        if (!read_pod(data, len, off, nc) || nc > kHotCues) return false;
+        if (off + nc * sizeof(DormantCue) > len) return false;
+        b.cues.resize(nc);
+        if (nc > 0u) { std::memcpy(b.cues.data(), data + off, nc * sizeof(DormantCue)); off += nc * sizeof(DormantCue); }
+        b.cue_cursor = static_cast<size_t>(cur % kHotCues);
+        if (!read_pod(data, len, off, ndc) || ndc > kDeepCues) return false;
+        if (off + ndc * sizeof(DormantCue) > len) return false;
+        b.deep_cues.resize(ndc);
+        if (ndc > 0u) { std::memcpy(b.deep_cues.data(), data + off, ndc * sizeof(DormantCue)); off += ndc * sizeof(DormantCue); }
+        b.deep_scan_cursor = ndc > 0u ? static_cast<size_t>(dcur % ndc) : 0u;
+        if (!read_pod(data, len, off, ncon) || ncon > kMaxConcerns) return false;
+        if (off + ncon * sizeof(ConcernSlot) > len) return false;
+        b.concerns.resize(ncon);
+        if (ncon > 0u) { std::memcpy(b.concerns.data(), data + off, ncon * sizeof(ConcernSlot)); off += ncon * sizeof(ConcernSlot); }
+        if (!read_pod(data, len, off, ncau) || ncau > kMaxCauses) return false;
+        if (off + ncau * sizeof(LatentCauseSlot) > len) return false;
+        b.causes.resize(ncau);
+        if (ncau > 0u) { std::memcpy(b.causes.data(), data + off, ncau * sizeof(LatentCauseSlot)); off += ncau * sizeof(LatentCauseSlot); }
+        loaded.push_back(std::move(b));
+    }
+    if (off != len) return false;
+
+    banks_ = std::move(loaded);
+    sham_rng_ = sham_rng;
+    last_sweep_ms_ = last_sw;
+    stats_ = st;
+    atomic_queries_.store(0ULL, std::memory_order_relaxed);
+    atomic_query_hits_.store(0ULL, std::memory_order_relaxed);
+    atomic_scope_rejects_.store(0ULL, std::memory_order_relaxed);
+    refresh_stats_locked();
+    return true;
+}
+
+bool SignificanceField::transplant_part(const uint8_t* donor_data, size_t donor_len, SigTransplantPart part) {
+    if (part == SigTransplantPart::FULL) return deserialize(donor_data, donor_len);
+    SignificanceField donor(cfg_);
+    if (!donor.deserialize(donor_data, donor_len)) return false;
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    for (const auto& db : donor.banks_) {
+        ContextBank* rb = find_bank_locked(db.scope_bucket, db.time_domain_id);
+        if (!rb) continue;
+        if (part == SigTransplantPart::WENDO_ONLY || part == SigTransplantPart::ENDO_ALL) {
+            std::memcpy(rb->W_endo_256, db.W_endo_256, sizeof(rb->W_endo_256));
+        }
+        if (part == SigTransplantPart::CONCERNS_ONLY || part == SigTransplantPart::ENDO_ALL) {
+            rb->concerns = db.concerns;
+        }
+        if (part == SigTransplantPart::CAUSES_ONLY || part == SigTransplantPart::ENDO_ALL) {
+            rb->causes = db.causes;
+        }
+        if (part == SigTransplantPart::META_ONLY) {
+            std::memcpy(rb->theta_meta, db.theta_meta, sizeof(rb->theta_meta));
+            std::memcpy(rb->last_meta_w, db.last_meta_w, sizeof(rb->last_meta_w));
+        }
+    }
+    refresh_stats_locked();
+    return true;
+}
+
+}  // namespace v4

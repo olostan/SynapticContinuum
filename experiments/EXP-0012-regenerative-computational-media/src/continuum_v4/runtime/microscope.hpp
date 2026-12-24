@@ -138,6 +138,12 @@ struct MicroscopeCaptureV2 {
     bool        source_id_hash_known   = false;
     uint64_t    max_public_release_seq = 0;
     uint32_t    branch_local_steps     = 0;
+    // Revival instrumentation metadata (distinguished from nearest historical-anchor projection;
+    // revival_source_seq is the matched parked frontier's head_release_seq, not reservoir cue event ID)
+    uint8_t     revival_origin_kind    = 0;     // 0=none, 1=rdv_dormant, 2=cmod_endo_retro
+    bool        revival_from_deep      = false;
+    uint64_t    revival_source_seq     = 0;
+    float       revival_sim            = 0.0f;
 
     // Material parents (distinct from context_slots!)
     ActId       primary_parent;

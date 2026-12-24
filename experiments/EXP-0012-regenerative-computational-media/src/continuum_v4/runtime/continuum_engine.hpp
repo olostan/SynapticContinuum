@@ -26,6 +26,7 @@
 #include "../world_organs/organ_events_logger.hpp"
 #include "../world_organs/semantic_organ_protocol.hpp"
 #include "activity_silent_trace.hpp"
+#include "significance_field.hpp"
 #include "assoc_durable.hpp"
 #include "association_store.hpp"
 #include "checkpoint_store.hpp"
@@ -107,6 +108,12 @@ struct EngineConfig {
     bool            c03_activity_silent_sham    = false;
     bool            c03_activity_silent_inhibit = false;
     std::string     transplant_ast_from_dir;  // counterfactual twin AST state transplant source
+    // Campaign 04 Content-Conditioned Significance Field, BiAST & LatentInterp controls (default OFF)
+    SigLawMode      c04_sig_mode                = SigLawMode::OFF;
+    bool            c04_sig_inhibit_silence     = false;
+    bool            c04_freeze_meta_router      = false;
+    std::string     transplant_sig_from_dir;    // counterfactual twin SignificanceField transplant source
+    SigTransplantPart transplant_sig_part       = SigTransplantPart::FULL;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -403,6 +410,27 @@ struct EngineMetrics {
     uint64_t law_ramp_items_influenced   = 0;
     uint64_t m6_mod_batches_influenced   = 0;
     uint64_t m6_mod_items_influenced     = 0;
+    // Campaign 04 SignificanceField / BiAST / LatentInterp / MetaLawRouter metrics
+    uint64_t cmod_obs_writes             = 0;
+    uint64_t cmod_revision_updates       = 0;
+    uint64_t cmod_native_conflicts       = 0;
+    uint64_t cmod_retro_sweeps           = 0;
+    uint64_t cmod_retro_quiet_skips      = 0;
+    uint64_t cmod_endo_dormant_revivals  = 0;
+    uint64_t cmod_deep_revivals          = 0;
+    uint64_t cmod_cross_traj_transfers   = 0;
+    uint64_t cmod_cross_traj_rejects     = 0;
+    uint64_t cmod_scope_rejects          = 0;
+    uint64_t cmod_meta_updates           = 0;
+    uint64_t cmod_query_hits             = 0;
+    uint64_t cmod_priority_reorders      = 0;
+    uint32_t cmod_active_concerns        = 0;
+    uint32_t cmod_active_causes          = 0;
+    uint32_t cmod_deep_reservoir_size    = 0;
+    float    cmod_mean_active_sig        = 0.0f;
+    float    cmod_w_rev_frob             = 0.0f;
+    float    cmod_w_endo_frob            = 0.0f;
+    float    cmod_meta_law_w[kSigMetaOps]{};
 
     std::string backend_name;
     std::string device_name;
@@ -592,6 +620,9 @@ private:
     std::unique_ptr<A3BridgeStore>        a3_store_;
     std::unique_ptr<ActivitySilentTrace>  activity_silent_;
     uint64_t                              last_ast_sweep_ms_ = 0;
+    std::unique_ptr<SignificanceField>    significance_field_;
+    uint64_t                              last_sig_sweep_ms_ = 0;
+    void maybe_revive_dormant_endogenous(uint64_t lifetime_ms, const RetroRevivalResult& rev);
     std::unique_ptr<DispositionStore>     disp_store_;
     std::unique_ptr<RendezvousIndex>      rdv_index_;
     std::unique_ptr<ContextBuilder>       ctx_builder_;
@@ -658,6 +689,41 @@ private:
 
     std::vector<ObservationPacket> pending_world_pkts_;
     std::vector<FrontierDesc>      frontiers_;
+    struct RevivalProv {
+        uint8_t  origin_kind = 0u;  // 1=rdv_dormant, 2=cmod_endo_retro
+        bool     from_deep   = false;
+        uint64_t source_seq  = 0ULL; // matched parked frontier's head_release_seq (not reservoir cue event ID)
+        float    sim         = 0.0f;
+    };
+    struct TrajProvKey {
+        uint64_t ns_epoch  = 0ULL;
+        uint64_t local_seq = 0ULL;
+        bool operator==(const TrajProvKey& o) const {
+            return ns_epoch == o.ns_epoch && local_seq == o.local_seq;
+        }
+    };
+    struct TrajProvKeyHash {
+        size_t operator()(const TrajProvKey& k) const noexcept {
+            return std::hash<uint64_t>{}(k.ns_epoch) ^ (std::hash<uint64_t>{}(k.local_seq) * 0x9E3779B97F4A7C15ULL);
+        }
+    };
+    static constexpr size_t kMaxRevivalProv = 512u;
+    std::unordered_map<TrajProvKey, RevivalProv, TrajProvKeyHash> revival_prov_by_traj_;
+    std::deque<TrajProvKey> revival_prov_order_;
+    void record_revival_prov(const TrajId& tid, const RevivalProv& prov) {
+        const TrajProvKey key{tid.id.ns_epoch, tid.id.local_seq};
+        auto it = revival_prov_by_traj_.find(key);
+        if (it != revival_prov_by_traj_.end()) {
+            it->second = prov;
+            return;
+        }
+        while (revival_prov_order_.size() >= kMaxRevivalProv) {
+            revival_prov_by_traj_.erase(revival_prov_order_.front());
+            revival_prov_order_.pop_front();
+        }
+        revival_prov_by_traj_.emplace(key, prov);
+        revival_prov_order_.push_back(key);
+    }
     std::vector<uint32_t>          slab_synced_len_;
     std::unordered_set<uint64_t>   applied_credits_;
     std::vector<uint64_t>          wait_winners_;

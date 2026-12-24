@@ -271,6 +271,13 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     astcfg.inhibit_sweeps = cfg_.c03_activity_silent_inhibit || cfg_.inhibit_endogenous_prop;
     activity_silent_ = std::make_unique<ActivitySilentTrace>(astcfg);
     last_ast_sweep_ms_ = 0;
+    SignificanceConfig sigcfg{};
+    sigcfg.mode = cfg_.c04_sig_mode;
+    sigcfg.inhibit_silence = cfg_.c04_sig_inhibit_silence || cfg_.inhibit_endogenous_prop;
+    sigcfg.freeze_meta_router = cfg_.c04_freeze_meta_router || cfg_.freeze_learning;
+    sigcfg.sham_seed = static_cast<uint32_t>(cfg_.seed ^ 0xC04516F1ULL);
+    significance_field_ = std::make_unique<SignificanceField>(sigcfg);
+    last_sig_sweep_ms_ = 0;
     disp_store_ = std::make_unique<DispositionStore>(DispositionConfig{cfg_.enable_d1});
 
     RendezvousConfig rcfg;
@@ -440,6 +447,34 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
             return false;
         }
         last_ast_sweep_ms_ = activity_silent_->last_sweep_ms();
+    }
+
+    if (restored && !cfg_.transplant_sig_from_dir.empty() && significance_field_) {
+        CheckpointConfig tcfg = ckcfg;
+        tcfg.dir = cfg_.transplant_sig_from_dir;
+        CheckpointStore tstore(tcfg);
+        auto trr = tstore.restore(wall_ms_now());
+        if (!trr.ok) {
+            if (err) *err = "transplant-sig-from failed: " + trr.error;
+            return false;
+        }
+        if (trr.payload.significance_field_state.empty()) {
+            if (err) *err = "transplant-sig-from failed: donor checkpoint has empty significance_field_state";
+            return false;
+        }
+        if (trr.payload.max_public_rel_seq > last_rel_seq_) {
+            if (err) *err = "transplant-sig-from failed: donor release watermark exceeds recipient (cross-prefix leak)";
+            return false;
+        }
+        const bool ok_tx = significance_field_->transplant_part(
+            trr.payload.significance_field_state.data(),
+            trr.payload.significance_field_state.size(),
+            cfg_.transplant_sig_part);
+        if (!ok_tx) {
+            if (err) *err = "transplant-sig-from failed: corrupt or incompatible significance_field_state payload";
+            return false;
+        }
+        last_sig_sweep_ms_ = significance_field_->last_sweep_ms();
     }
 
     sim_clock_ms_ = (restored && c02_world_ && c02_world_->loaded() && !metrics_.restore_transition_applied)
@@ -874,6 +909,10 @@ void ContinuumEngine::maybe_revive_dormant(uint64_t lifetime_ms,
             }
             child.group_id = obs.group_id;
             child.track_hint = obs.track_hint;
+            child.scope_id = fd.scope_id;
+            child.scope_kind = fd.scope_kind;
+            child.time_domain_id = fd.time_domain_id;
+            child.head_release_seq = fd.head_release_seq;
             child.branch_local_steps = std::min<uint32_t>(4u, fd.branch_local_steps / 2u + fd.wake_count);
             child.due_lifetime_ms = lifetime_ms;
             child.status = FrontierStatus::READY;
@@ -902,6 +941,70 @@ void ContinuumEngine::maybe_revive_dormant(uint64_t lifetime_ms,
             return;
         }
     }
+}
+
+void ContinuumEngine::maybe_revive_dormant_endogenous(uint64_t lifetime_ms, const RetroRevivalResult& rev) {
+    if (!rev.revived || !significance_field_ || !significance_field_->enabled()) return;
+    if (lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::RECALL_REVIVAL))) return;
+    const uint32_t rev_budget = std::max<uint32_t>(1u, std::min<uint32_t>(4u, lane_revive_budget_.load(std::memory_order_relaxed)));
+    std::lock_guard<std::mutex> flk(frontiers_mu_);
+    uint32_t active_np = 0;
+    for (const auto& fd : frontiers_) if (fd.status != FrontierStatus::PARKED) ++active_np;
+    if (active_np >= cfg_.max_frontiers) return;
+
+    int best_idx = -1;
+    float best_sim = 0.42f;
+    float best_pz[V4_DIM]{};
+    for (size_t i = 0; i < frontiers_.size(); ++i) {
+        const auto& fd = frontiers_[i];
+        if (fd.status != FrontierStatus::PARKED) continue;
+        if (lifetime_ms < fd.last_step_ms + 250ULL) continue;
+        const uint32_t ftd = (fd.time_domain_id == 0u) ? 1u : fd.time_domain_id;
+        if (ftd != rev.time_domain_id ||
+            SignificanceField::scope_bucket_of(fd.scope_kind) != rev.scope_bucket) {
+            continue;
+        }
+        float pz[V4_DIM];
+        bool have_pz = (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, pz) == ResolveStatus::EXACT);
+        if (!have_pz) {
+            auto own = traj_hist_->walk_own(fd.traj_id, 1);
+            if (!own.empty()) { std::memcpy(pz, own[0].z_256, sizeof(pz)); have_pz = true; }
+        }
+        if (!have_pz) continue;
+        const float csim = significance_field_->centered_cosine(pz, rev.revived_z, fd.time_domain_id, fd.scope_kind);
+        if (csim > best_sim) {
+            best_sim = csim;
+            best_idx = static_cast<int>(i);
+            std::memcpy(best_pz, pz, sizeof(best_pz));
+        }
+    }
+    if (best_idx < 0 || rev_budget == 0u) return;
+
+    const FrontierDesc& fd = frontiers_[static_cast<size_t>(best_idx)];
+    FrontierDesc child{};
+    if (!slab_store_->id_alloc().alloc_typed(child.traj_id)) return;
+    child.head_act_id = fd.head_act_id;
+    child.head_hint = fd.head_hint;
+    child.prev_act_id = fd.prev_act_id;
+    child.group_id = fd.group_id;
+    child.track_hint = fd.track_hint;
+    child.scope_id = fd.scope_id;
+    child.scope_kind = fd.scope_kind;
+    child.time_domain_id = fd.time_domain_id;
+    child.head_release_seq = fd.head_release_seq;
+    child.head_source_time_ms = fd.head_source_time_ms;
+    child.branch_local_steps = std::min<uint32_t>(4u, fd.branch_local_steps / 2u + fd.wake_count);
+    child.due_lifetime_ms = lifetime_ms;
+    child.status = FrontierStatus::READY;
+    child.last_role = OccRole::RECALLED;
+    const uint64_t parked_head_seq = fd.head_release_seq;
+    traj_hist_->register_branch(child.traj_id, fd.traj_id, fd.head_act_id, fd.head_hint, lifetime_ms);
+    record_revival_prov(child.traj_id,
+                        RevivalProv{2u, rev.from_deep_reservoir, parked_head_seq, best_sim});
+    frontiers_.push_back(child); // Note: fd reference must NOT be accessed after push_back
+    std::lock_guard<std::mutex> slk(stats_mu_);
+    metrics_.dormant_revivals += 1ULL;
+    metrics_.cmod_endo_dormant_revivals += 1ULL;
 }
 
 void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* err) {
@@ -944,6 +1047,9 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                     rev.target_ref.id = om.act_id.id;
                 }
                 (void)ingest_revision(rev);
+                // Note: significance_field_->observe_epistemic_event() is intentionally deferred
+                // until strictly AFTER observe_transition() below so MetaLawRouter evaluates its
+                // pre-outcome candidates against cp.z256 with zero prior mutation from cp.z256.
             }
             om.geom_key = cp.geom_key;
             om.group_id = cp.group_id;
@@ -1010,6 +1116,19 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                             cp.rep_time.time_domain_id, sk,
                             lifetime_ms, cp.public_release_seq);
                     }
+                    if (significance_field_ && significance_field_->enabled()) {
+                        const uint8_t sk = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
+                        float rev_sign = 0.0f;
+                        if (cp.has_revision) {
+                            rev_sign = (cp.revision.kind == RevisionKind::CORROBORATE) ? 1.0f : -1.0f;
+                        }
+                        (void)significance_field_->observe_transition(
+                            prev_snap.z_256, cp.z256,
+                            prev_snap.time_domain_id, prev_snap.scope_kind,
+                            cp.rep_time.time_domain_id, sk,
+                            cp.has_revision, rev_sign,
+                            lifetime_ms, cp.public_release_seq);
+                    }
                     StoredSample ss{};
                     if (prev_snap.has_recipe && prev_snap.recipe.max_public_release_seq <= cp.public_release_seq) {
                         ss.recipe = prev_snap.recipe;
@@ -1034,6 +1153,16 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                         sample_store_->add_sample(ss);
                     }
                 }
+            }
+            // Post-outcome epistemic concern deposition (strictly AFTER prospective observe_transition!)
+            if (cp.has_revision && significance_field_ && significance_field_->enabled()) {
+                const uint8_t sk = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
+                const float cred_sig = (cp.revision.kind == RevisionKind::CORROBORATE) ? 1.0f : -1.0f;
+                significance_field_->observe_epistemic_event(
+                    cp.z256, cp.z256,
+                    cp.rep_time.time_domain_id, sk,
+                    0.85f, cred_sig,
+                    lifetime_ms, cp.public_release_seq);
             }
 
             TrajId obs_traj;
@@ -1080,6 +1209,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 ts.track_hint = cp.track_hint;
                 ts.scope_id = om.scope_id;
                 ts.time_domain_id = cp.rep_time.time_domain_id;
+                ts.scope_kind = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
                 std::memcpy(ts.z_256, cp.z256, sizeof(ts.z_256));
                 traj_hist_->append_step(obs_traj, ts);
             }
@@ -1777,6 +1907,9 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         ts.act_id = om.act_id; ts.hint = new_hint; ts.group_id = fd.group_id;
         ts.role = OccRole::IMAGINED; ts.source_time_ms = lifetime_ms; ts.receipt_ms = lifetime_ms;
         ts.public_release_seq = om.max_public_release_seq;
+        ts.scope_id = fd.scope_id;
+        ts.time_domain_id = fd.time_domain_id;
+        ts.scope_kind = fd.scope_kind;
         std::memcpy(ts.z_256, bo.primary_z_fp32, sizeof(ts.z_256));
         traj_hist_->append_step(fd.traj_id, ts);
 
@@ -2007,6 +2140,12 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                         record_touched_slab(commit_slab_id);
                         child.head_act_id = aom.act_id; child.head_hint = ah;
                         child.prev_act_id = fd.head_act_id; child.group_id = fd.group_id;
+                        child.track_hint = fd.track_hint;
+                        child.scope_id = fd.scope_id;
+                        child.scope_kind = fd.scope_kind;
+                        child.time_domain_id = fd.time_domain_id;
+                        child.head_release_seq = aom.max_public_release_seq;
+                        child.head_source_time_ms = aom.source_time_ms;
                         child.branch_local_steps = 0u; child.due_lifetime_ms = bo.next_due_ms;
                         child.status = FrontierStatus::DELAYED; child.last_role = OccRole::IMAGINED;
                         traj_hist_->register_branch(child.traj_id, fd.traj_id, aom.act_id, ah, lifetime_ms);
@@ -2048,6 +2187,14 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
             cap.source_id_hash_known = (om.source_id_hash != 0ULL);
             cap.max_public_release_seq = om.max_public_release_seq;
             cap.branch_local_steps = om.branch_local_steps;
+            if (auto it_rp = revival_prov_by_traj_.find(
+                    TrajProvKey{fd.traj_id.id.ns_epoch, fd.traj_id.id.local_seq});
+                it_rp != revival_prov_by_traj_.end()) {
+                cap.revival_origin_kind = it_rp->second.origin_kind;
+                cap.revival_from_deep = it_rp->second.from_deep;
+                cap.revival_source_seq = it_rp->second.source_seq;
+                cap.revival_sim = it_rp->second.sim;
+            }
 
             // Material parents (distinct from selected context recipe slots)
             cap.primary_parent = om.primary_parent;
@@ -2207,6 +2354,54 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                                         fd.time_domain_id, fd.scope_kind,
                                         om.rep_time.time_domain_id, fd.scope_kind,
                                         lifetime_ms, om.max_public_release_seq);
+                                }
+                            }
+                            // C04 true content-transferring cross-trajectory encounter:
+                            // resolve the encountered trajectory's actual continuation and transfer it!
+                            if (significance_field_ && significance_field_->enabled()) {
+                                auto other_steps = traj_hist_->walk_own(hp.traj_id, 2u);
+                                if (other_steps.size() >= 2u) {
+                                    // other_steps[0] is latest, other_steps[1] is predecessor
+                                    const auto& o_to = other_steps[0];
+                                    const auto& o_from = other_steps[1];
+                                    // PI-2 Strict Provenance Integrity: NEVER substitute recipient fd's context
+                                    // for missing donor scope_kind or time_domain_id! Require explicit matching
+                                    // provenance on both donor endpoints (o_from and o_to) or fail closed.
+                                    if (o_to.public_release_seq <= last_rel_seq_ &&
+                                        o_from.public_release_seq <= last_rel_seq_) {
+                                        uint8_t other_sk = o_to.scope_kind;
+                                        if (other_sk == 0u && scope_store_ && o_to.scope_id.valid()) {
+                                            auto sv = scope_store_->snapshot();
+                                            ScopeRecord sr{};
+                                            if (sv && sv->lookup(o_to.scope_id, sr)) {
+                                                other_sk = static_cast<uint8_t>(sr.kind);
+                                            }
+                                        }
+                                        uint8_t other_from_sk = o_from.scope_kind;
+                                        if (other_from_sk == 0u && scope_store_ && o_from.scope_id.valid()) {
+                                            auto sv = scope_store_->snapshot();
+                                            ScopeRecord sr{};
+                                            if (sv && sv->lookup(o_from.scope_id, sr)) {
+                                                other_from_sk = static_cast<uint8_t>(sr.kind);
+                                            }
+                                        }
+                                        const uint32_t other_td = o_to.time_domain_id;
+                                        const bool donor_prov_ok =
+                                            (other_sk != 0u) && (other_from_sk != 0u) &&
+                                            (other_td != 0u) && (o_from.time_domain_id == other_td) &&
+                                            (SignificanceField::scope_bucket_of(other_from_sk) ==
+                                             SignificanceField::scope_bucket_of(other_sk));
+                                        if (donor_prov_ok) {
+                                            const uint64_t xfer_wm = std::max(
+                                                om.max_public_release_seq,
+                                                std::max(o_to.public_release_seq, o_from.public_release_seq));
+                                            (void)significance_field_->observe_cross_traj_transfer(
+                                                bo.primary_z_fp32, o_from.z_256, o_to.z_256,
+                                                fd.time_domain_id, fd.scope_kind,
+                                                other_td, other_sk,
+                                                lifetime_ms, xfer_wm);
+                                        }
+                                    }
                                 }
                             }
                             break;
@@ -2566,6 +2761,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 // Split already-granted work across 2 overlap slots without exceeding base_budget.
                 eff_budget = std::max<uint32_t>(4u, (eff_budget + 1u) / 2u);
             }
+            const bool cmod_prio_on = (significance_field_ && significance_field_->enabled());
+            std::vector<std::pair<float, size_t>> cmod_ready_cand;
+            if (cmod_prio_on) cmod_ready_cand.reserve(n);
             for (size_t off = 0; off < n; ++off) {
                 const size_t idx = (sched_cursor_ + off) % n;
                 const auto& fd = frontiers_[idx];
@@ -2579,9 +2777,31 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                         continue;
                     }
                     ++cnt_rdy;
-                    if (due_idx.size() < eff_budget) due_idx.push_back(idx);
+                    if (cmod_prio_on) {
+                        float fz[V4_DIM]{};
+                        float sig_p = 0.0f;
+                        if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, fz) == ResolveStatus::EXACT) {
+                            sig_p = significance_field_->query_frontier_priority(fz, fd.time_domain_id, fd.scope_kind);
+                        }
+                        const float fair = 1.0f - static_cast<float>(off) / static_cast<float>(std::max<size_t>(1u, n));
+                        cmod_ready_cand.push_back({0.80f * sig_p + 0.20f * fair, idx});
+                    } else {
+                        if (due_idx.size() < eff_budget) due_idx.push_back(idx);
+                    }
                 } else {
                     ++cnt_del;
+                }
+            }
+            if (cmod_prio_on && !cmod_ready_cand.empty()) {
+                const size_t top_first_rr = cmod_ready_cand[0].second;
+                std::stable_sort(cmod_ready_cand.begin(), cmod_ready_cand.end(),
+                                 [](const auto& a, const auto& b) { return a.first > b.first; });
+                if (cmod_ready_cand[0].second != top_first_rr) {
+                    std::lock_guard<std::mutex> slk(stats_mu_);
+                    metrics_.cmod_priority_reorders += 1ULL;
+                }
+                for (size_t k = 0; k < cmod_ready_cand.size() && due_idx.size() < eff_budget; ++k) {
+                    due_idx.push_back(cmod_ready_cand[k].second);
                 }
             }
             if (!due_idx.empty()) sched_cursor_ = (due_idx.back() + 1u) % std::max<size_t>(1u, n);
@@ -2868,6 +3088,40 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                             pc_out.ast_hits = 1u;
                         }
                     }
+                    if (significance_field_ && significance_field_->enabled()) {
+                        float sig_z[V4_DIM]{};
+                        float sig_str = 0.0f;
+                        float sig_bias = 0.0f;
+                        uint64_t sig_wm = 0ULL;
+                        if (significance_field_->query_interpretation(local_mri.z_head, fd.time_domain_id, fd.scope_kind,
+                                                                      sig_z, sig_str, sig_bias, &sig_wm,
+                                                                      metrics_.in_silence) &&
+                            sig_wm <= batch_last_rel_seq) {
+                            uint32_t slot_k = V4_P1_MAX_CANDS - 1u;
+                            for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+                                if (!cur_fb.items[bi].p1_candidates[k].valid) { slot_k = k; break; }
+                            }
+                            P1CandidateItem& pc = cur_fb.items[bi].p1_candidates[slot_k];
+                            pc = P1CandidateItem{};
+                            pc.valid = 1u;
+                            pc.scope_compatible = 1u;
+                            pc.domain_compatible = 1u;
+                            pc.dt_ms = local_mri.horizon_ms > 50.0f ? local_mri.horizon_ms : 100.0f;
+                            // Concern-gated heterogeneous law selection: stay below P2b (0.75) on routine
+                            // unconcerned steps so P2b leads routine prediction; surpass P2b only when
+                            // an acquired concern / epistemic revision yields high sig_bias!
+                            pc.score = v4_clamp(0.55f + 0.30f * sig_bias, 0.55f, 0.88f);
+                            std::memcpy(pc.z_inline, local_mri.z_head, sizeof(pc.z_inline));
+                            std::memcpy(pc.y_inline, sig_z, sizeof(pc.y_inline));
+                            cur_fb.items[bi].p1_dt_ms[slot_k] = pc.dt_ms;
+                            cur_fb.items[bi].a1_priming[slot_k] = v4_clamp(0.30f * sig_str + 0.70f * sig_bias, 0.0f, 1.2f);
+                            cur_fb.items[bi].d1_disp_offset = v4_clamp(cur_fb.items[bi].d1_disp_offset + 0.35f * sig_bias, -1.0f, 1.0f);
+                            if (sig_wm > cur_fb.wms[bi].a3_seq) cur_fb.wms[bi].a3_seq = sig_wm;
+                            if (sig_wm > cur_fb.recipes[bi].max_public_release_seq) {
+                                cur_fb.recipes[bi].max_public_release_seq = sig_wm;
+                            }
+                        }
+                    }
                     if (cbo.has_f1_base) {
                         std::memcpy(cur_fb.f1_bases[bi].data(), cbo.f1_base, sizeof(cbo.f1_base));
                         cur_fb.has_f1_base[bi] = 1u;
@@ -3040,6 +3294,16 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         (void)activity_silent_->maybe_tension_sweep(lifetime_ms, last_rel_seq_);
     }
 
+    if (significance_field_ && significance_field_->enabled() &&
+        !inhibit_endogenous_prop_.load(std::memory_order_relaxed) &&
+        (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL)) {
+        last_sig_sweep_ms_ = lifetime_ms;
+        auto rev = significance_field_->maybe_retrograde_sweep(lifetime_ms, last_rel_seq_);
+        if (rev.revived) {
+            maybe_revive_dormant_endogenous(lifetime_ms, rev);
+        }
+    }
+
     auto ss = slab_store_->stats();
     std::lock_guard<std::mutex> lk(stats_mu_);
     if (activity_silent_ && activity_silent_->enabled()) {
@@ -3051,6 +3315,27 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.ast_scope_domain_rejects = asts.scope_domain_rejects;
         metrics_.ast_w_obs_frob = asts.w_obs_frob;
         metrics_.ast_w_endo_frob = asts.w_endo_frob;
+    }
+    if (significance_field_ && significance_field_->enabled()) {
+        auto sfs = significance_field_->stats();
+        metrics_.cmod_obs_writes = sfs.obs_writes;
+        metrics_.cmod_revision_updates = sfs.revision_updates;
+        metrics_.cmod_native_conflicts = sfs.native_conflicts;
+        metrics_.cmod_retro_sweeps = sfs.retro_sweeps;
+        metrics_.cmod_retro_quiet_skips = sfs.retro_quiet_skips;
+        metrics_.cmod_deep_revivals = sfs.deep_revivals;
+        metrics_.cmod_cross_traj_transfers = sfs.cross_traj_transfers;
+        metrics_.cmod_cross_traj_rejects = sfs.cross_traj_rejects;
+        metrics_.cmod_scope_rejects = sfs.scope_domain_rejects;
+        metrics_.cmod_meta_updates = sfs.meta_updates;
+        metrics_.cmod_query_hits = sfs.query_hits;
+        metrics_.cmod_active_concerns = sfs.active_concerns;
+        metrics_.cmod_active_causes = sfs.active_causes;
+        metrics_.cmod_deep_reservoir_size = sfs.deep_reservoir_size;
+        metrics_.cmod_mean_active_sig = sfs.mean_active_sig;
+        metrics_.cmod_w_rev_frob = sfs.w_rev_frob;
+        metrics_.cmod_w_endo_frob = sfs.w_endo_frob;
+        std::memcpy(metrics_.cmod_meta_law_w, sfs.meta_law_w, sizeof(metrics_.cmod_meta_law_w));
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;
