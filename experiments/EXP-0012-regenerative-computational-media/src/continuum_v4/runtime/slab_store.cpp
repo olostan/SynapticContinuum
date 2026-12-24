@@ -3,8 +3,15 @@
 #include "slab_store.hpp"
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstring>
+
+#if defined(__AVX2__)
+#include <immintrin.h>
+#elif defined(__ARM_NEON) || defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 
 namespace v4 {
 
@@ -233,6 +240,7 @@ bool SlabStore::acquire_batch_leases(const uint32_t* slab_ids,
     bool all_ok = true;
     for (uint32_t sid : unique_ids) {
         if (sid >= cfg_.n_slabs && sid < cfg_.n_slabs + kNumSummaryStagingSlabs) {
+            std::lock_guard<std::shared_mutex> slk(staging_mu_);
             SummaryStagingSlab& st = staging_slabs_[sid - cfg_.n_slabs];
             if (!st.published || st.valid_len == 0) {
                 lease_refusals_ += 1ULL;
@@ -278,6 +286,7 @@ void SlabStore::release_batch_leases(const std::vector<SlabReadLease>& leases) {
     for (const auto& l : leases) {
         if (l.flags == 0) continue;
         if (l.slab_id >= cfg_.n_slabs && l.slab_id < cfg_.n_slabs + kNumSummaryStagingSlabs) {
+            std::lock_guard<std::shared_mutex> slk(staging_mu_);
             SummaryStagingSlab& st = staging_slabs_[l.slab_id - cfg_.n_slabs];
             if (st.active_leases > 0) st.active_leases -= 1u;
             continue;
@@ -405,6 +414,206 @@ const SlabRecord* SlabStore::get_slab(uint32_t slab_id) const {
     return &slabs_[slab_id];
 }
 
+namespace {
+
+inline void quantize_fp16_to_i8(const uint16_t* src_fp16, int8_t* dst_q8) {
+    for (uint32_t d = 0; d < V4_DIM; ++d) {
+        float v = v4_clamp(v4_f16_to_f32(src_fp16[d]), -1.0f, 1.0f);
+        int32_t q = static_cast<int32_t>(std::lrint(v * 127.0f));
+        dst_q8[d] = static_cast<int8_t>(q < -127 ? -127 : (q > 127 ? 127 : q));
+    }
+}
+
+inline void quantize_f32_to_i8(const float* src_f32, int8_t* dst_q8) {
+    for (uint32_t d = 0; d < V4_DIM; ++d) {
+        float v = v4_clamp(src_f32[d], -1.0f, 1.0f);
+        int32_t q = static_cast<int32_t>(std::lrint(v * 127.0f));
+        dst_q8[d] = static_cast<int8_t>(q < -127 ? -127 : (q > 127 ? 127 : q));
+    }
+}
+
+inline int32_t dot_i8_256(const int8_t* __restrict a, const int8_t* __restrict b) {
+#if defined(__AVX2__)
+    __m256i acc0 = _mm256_setzero_si256();
+    __m256i acc1 = _mm256_setzero_si256();
+    for (uint32_t d = 0; d < V4_DIM; d += 32u) {
+        __m128i a_lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(a + d));
+        __m128i b_lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(b + d));
+        __m128i a_hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(a + d + 16u));
+        __m128i b_hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(b + d + 16u));
+        __m256i a0 = _mm256_cvtepi8_epi16(a_lo);
+        __m256i b0 = _mm256_cvtepi8_epi16(b_lo);
+        __m256i a1 = _mm256_cvtepi8_epi16(a_hi);
+        __m256i b1 = _mm256_cvtepi8_epi16(b_hi);
+        acc0 = _mm256_add_epi32(acc0, _mm256_madd_epi16(a0, b0));
+        acc1 = _mm256_add_epi32(acc1, _mm256_madd_epi16(a1, b1));
+    }
+    __m256i sum256 = _mm256_add_epi32(acc0, acc1);
+    __m128i lo = _mm256_castsi256_si128(sum256);
+    __m128i hi = _mm256_extracti128_si256(sum256, 1);
+    __m128i s128 = _mm_add_epi32(lo, hi);
+    s128 = _mm_add_epi32(s128, _mm_shuffle_epi32(s128, _MM_SHUFFLE(2, 3, 0, 1)));
+    s128 = _mm_add_epi32(s128, _mm_shuffle_epi32(s128, _MM_SHUFFLE(1, 0, 3, 2)));
+    return _mm_cvtsi128_si32(s128);
+#elif defined(__ARM_NEON) || defined(__aarch64__)
+    int32x4_t acc0 = vdupq_n_s32(0);
+    int32x4_t acc1 = vdupq_n_s32(0);
+    for (uint32_t d = 0; d < V4_DIM; d += 16u) {
+        int8x16_t va = vld1q_s8(a + d);
+        int8x16_t vb = vld1q_s8(b + d);
+        int16x8_t p0 = vmull_s8(vget_low_s8(va), vget_low_s8(vb));
+        int16x8_t p1 = vmull_s8(vget_high_s8(va), vget_high_s8(vb));
+        acc0 = vpadalq_s16(acc0, p0);
+        acc1 = vpadalq_s16(acc1, p1);
+    }
+    int32x4_t s = vaddq_s32(acc0, acc1);
+    return vaddvq_s32(s);
+#else
+    int32_t s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+    for (uint32_t d = 0; d < V4_DIM; d += 4u) {
+        s0 += static_cast<int32_t>(a[d + 0u]) * static_cast<int32_t>(b[d + 0u]);
+        s1 += static_cast<int32_t>(a[d + 1u]) * static_cast<int32_t>(b[d + 1u]);
+        s2 += static_cast<int32_t>(a[d + 2u]) * static_cast<int32_t>(b[d + 2u]);
+        s3 += static_cast<int32_t>(a[d + 3u]) * static_cast<int32_t>(b[d + 3u]);
+    }
+    return (s0 + s1) + (s2 + s3);
+#endif
+}
+
+inline void dot_i8_256_x4(const int8_t* __restrict q0,
+                          const int8_t* __restrict q1,
+                          const int8_t* __restrict q2,
+                          const int8_t* __restrict q3,
+                          const int8_t* __restrict v,
+                          int32_t& out0, int32_t& out1, int32_t& out2, int32_t& out3) {
+#if defined(__AVX2__)
+    __m256i a0 = _mm256_setzero_si256();
+    __m256i a1 = _mm256_setzero_si256();
+    __m256i a2 = _mm256_setzero_si256();
+    __m256i a3 = _mm256_setzero_si256();
+    for (uint32_t d = 0; d < V4_DIM; d += 16u) {
+        __m256i vv = _mm256_cvtepi8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(v + d)));
+        a0 = _mm256_add_epi32(a0, _mm256_madd_epi16(_mm256_cvtepi8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(q0 + d))), vv));
+        a1 = _mm256_add_epi32(a1, _mm256_madd_epi16(_mm256_cvtepi8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(q1 + d))), vv));
+        a2 = _mm256_add_epi32(a2, _mm256_madd_epi16(_mm256_cvtepi8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(q2 + d))), vv));
+        a3 = _mm256_add_epi32(a3, _mm256_madd_epi16(_mm256_cvtepi8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(q3 + d))), vv));
+    }
+    auto hsum = [](__m256i s256) -> int32_t {
+        __m128i s128 = _mm_add_epi32(_mm256_castsi256_si128(s256), _mm256_extracti128_si256(s256, 1));
+        s128 = _mm_add_epi32(s128, _mm_shuffle_epi32(s128, _MM_SHUFFLE(2, 3, 0, 1)));
+        s128 = _mm_add_epi32(s128, _mm_shuffle_epi32(s128, _MM_SHUFFLE(1, 0, 3, 2)));
+        return _mm_cvtsi128_si32(s128);
+    };
+    out0 = hsum(a0); out1 = hsum(a1); out2 = hsum(a2); out3 = hsum(a3);
+#else
+    out0 = dot_i8_256(q0, v);
+    out1 = dot_i8_256(q1, v);
+    out2 = dot_i8_256(q2, v);
+    out3 = dot_i8_256(q3, v);
+#endif
+}
+
+struct TopKCands {
+    struct Entry { size_t idx; int32_t score; };
+    std::vector<Entry> buf;
+    size_t cap = 32u;
+    int32_t min_score = INT32_MIN;
+    size_t min_pos = 0u;
+
+    void init(size_t k) {
+        cap = k;
+        buf.clear();
+        buf.reserve(k);
+        min_score = INT32_MIN;
+        min_pos = 0u;
+    }
+
+    inline void offer(size_t idx, int32_t score) {
+        if (buf.size() < cap) {
+            buf.push_back(Entry{idx, score});
+            if (buf.size() == cap) recompute_min();
+        } else if (score > min_score) {
+            buf[min_pos] = Entry{idx, score};
+            recompute_min();
+        }
+    }
+
+    void recompute_min() {
+        min_score = buf[0].score;
+        min_pos = 0u;
+        for (size_t i = 1u; i < buf.size(); ++i) {
+            if (buf[i].score < min_score) {
+                min_score = buf[i].score;
+                min_pos = i;
+            }
+        }
+    }
+};
+
+}  // namespace
+
+void SlabStore::rebuild_warm_caches_locked() {
+    const size_t n = warm_entries_.size();
+    warm_z_start_q8_.resize(n * V4_DIM);
+    warm_z_end_q8_.resize(n * V4_DIM);
+    warm_act_index_.clear();
+    warm_act_index_.reserve(n * 3u + 16u);
+    warm_opt_cnt_ = 0u;
+    warm_rare_cnt_ = 0u;
+    warm_evict_cursor_ = 0u;
+    for (size_t i = 0; i < n; ++i) {
+        const auto& w = warm_entries_[i];
+        if (w.rclass != RetentionClass::PROTECTED) {
+            ++warm_opt_cnt_;
+            if (w.rclass == RetentionClass::RARE_CONTRADICTORY) ++warm_rare_cnt_;
+        }
+        if (w.z_start_fp16.size() == V4_DIM && w.z_end_fp16.size() == V4_DIM) {
+            quantize_fp16_to_i8(w.z_start_fp16.data(), warm_z_start_q8_.data() + i * V4_DIM);
+            quantize_fp16_to_i8(w.z_end_fp16.data(), warm_z_end_q8_.data() + i * V4_DIM);
+        } else {
+            std::memset(warm_z_start_q8_.data() + i * V4_DIM, 0, V4_DIM);
+            std::memset(warm_z_end_q8_.data() + i * V4_DIM, 0, V4_DIM);
+        }
+        if (w.window_id.valid()) warm_act_index_[w.window_id.id] = i;
+        if (w.start_act_id.valid()) warm_act_index_[w.start_act_id.id] = i;
+        if (w.end_act_id.valid()) warm_act_index_[w.end_act_id.id] = i;
+    }
+}
+
+void SlabStore::rebuild_cold_caches_locked() {
+    const size_t n = cold_summaries_.size();
+    cold_exact_flags_.resize(n);
+    cold_geom_keys_.resize(n);
+    cold_z_start_q8_.resize(n * V4_DIM);
+    cold_z_end_q8_.resize(n * V4_DIM);
+    cold_index_.clear();
+    cold_act_index_.clear();
+    cold_index_.reserve(n + 16u);
+    cold_act_index_.reserve(n * 2u + 16u);
+    cold_opt_cnt_ = 0u;
+    cold_rare_cnt_ = 0u;
+    cold_evict_cursor_ = 0u;
+    for (size_t i = 0; i < n; ++i) {
+        const auto& cs = cold_summaries_[i];
+        cold_exact_flags_[i] = cs.endpoints_exact ? 1u : 0u;
+        cold_geom_keys_[i] = cs.geom_key;
+        if (i < cold_classes_.size() && cold_classes_[i] != RetentionClass::PROTECTED) {
+            ++cold_opt_cnt_;
+            if (cold_classes_[i] == RetentionClass::RARE_CONTRADICTORY) ++cold_rare_cnt_;
+        }
+        if (cs.endpoints_exact) {
+            quantize_fp16_to_i8(cs.z_start_fp16, cold_z_start_q8_.data() + i * V4_DIM);
+            quantize_fp16_to_i8(cs.z_end_fp16, cold_z_end_q8_.data() + i * V4_DIM);
+        } else {
+            std::memset(cold_z_start_q8_.data() + i * V4_DIM, 0, V4_DIM);
+            std::memset(cold_z_end_q8_.data() + i * V4_DIM, 0, V4_DIM);
+        }
+        cold_index_[cs.window_id.id] = i;
+        if (cs.start_act_id.valid()) cold_act_index_[cs.start_act_id.id] = i;
+        if (cs.end_act_id.valid()) cold_act_index_[cs.end_act_id.id] = i;
+    }
+}
+
 bool SlabStore::store_warm_window(const WarmWindowEntry& entry, const GeometryProfile* geom) {
     if (entry.z_start_fp16.size() != V4_DIM || entry.z_end_fp16.size() != V4_DIM) {
         return false;
@@ -415,7 +624,19 @@ bool SlabStore::store_warm_window(const WarmWindowEntry& entry, const GeometryPr
         sizeof(WarmWindowEntry) +
         (w.z_start_fp16.size() + w.z_end_fp16.size()) * sizeof(uint16_t) +
         w.interior_f32.size() * sizeof(float));
+    const size_t idx = warm_entries_.size();
     warm_entries_.push_back(w);
+    if (w.rclass != RetentionClass::PROTECTED) {
+        ++warm_opt_cnt_;
+        if (w.rclass == RetentionClass::RARE_CONTRADICTORY) ++warm_rare_cnt_;
+    }
+    warm_z_start_q8_.resize((idx + 1u) * V4_DIM);
+    warm_z_end_q8_.resize((idx + 1u) * V4_DIM);
+    quantize_fp16_to_i8(w.z_start_fp16.data(), warm_z_start_q8_.data() + idx * V4_DIM);
+    quantize_fp16_to_i8(w.z_end_fp16.data(), warm_z_end_q8_.data() + idx * V4_DIM);
+    if (w.window_id.valid()) warm_act_index_[w.window_id.id] = idx;
+    if (w.start_act_id.valid()) warm_act_index_[w.start_act_id.id] = idx;
+    if (w.end_act_id.valid()) warm_act_index_[w.end_act_id.id] = idx;
     warm_bytes_ += w.byte_size;
     enforce_warm_budget_locked(geom);
     return true;
@@ -454,61 +675,68 @@ bool SlabStore::convert_warm_to_cold_locked(const WarmWindowEntry& w, const Geom
     size_t idx = cold_summaries_.size();
     cold_summaries_.push_back(cs);
     cold_classes_.push_back(w.rclass);
+    cold_exact_flags_.push_back(cs.endpoints_exact ? 1u : 0u);
+    cold_geom_keys_.push_back(cs.geom_key);
+    if (w.rclass != RetentionClass::PROTECTED) {
+        ++cold_opt_cnt_;
+        if (w.rclass == RetentionClass::RARE_CONTRADICTORY) ++cold_rare_cnt_;
+    }
+    cold_z_start_q8_.resize((idx + 1u) * V4_DIM);
+    cold_z_end_q8_.resize((idx + 1u) * V4_DIM);
+    quantize_fp16_to_i8(cs.z_start_fp16, cold_z_start_q8_.data() + idx * V4_DIM);
+    quantize_fp16_to_i8(cs.z_end_fp16, cold_z_end_q8_.data() + idx * V4_DIM);
     cold_index_[cs.window_id.id] = idx;
+    if (cs.start_act_id.valid()) cold_act_index_[cs.start_act_id.id] = idx;
+    if (cs.end_act_id.valid()) cold_act_index_[cs.end_act_id.id] = idx;
     cold_bytes_ += sizeof(ColdWindowSummary);
     enforce_cold_budget_locked();
     return true;
 }
 
 size_t SlabStore::pick_warm_victim_locked() const {
-    if (warm_entries_.empty()) return SIZE_MAX;
+    const size_t n = warm_entries_.size();
+    if (n == 0u) return SIZE_MAX;
     if (cfg_.retention_policy == RetentionPolicy::R0_RING) {
-        return 0;  // FIFO ring eviction
+        return warm_evict_cursor_ % n;
     }
-    // R1 stratified: protect PROTECTED and reserve ~10% optional slots for RARE_CONTRADICTORY
-    size_t rare_cnt = 0;
-    size_t opt_cnt = 0;
-    for (const auto& w : warm_entries_) {
-        if (w.rclass == RetentionClass::PROTECTED) continue;
-        ++opt_cnt;
-        if (w.rclass == RetentionClass::RARE_CONTRADICTORY) ++rare_cnt;
-    }
-    if (opt_cnt == 0) return SIZE_MAX;  // ALL entries PROTECTED — never overwrite index 0!
+    if (warm_opt_cnt_ == 0u) return SIZE_MAX;
     const size_t rare_floor = static_cast<size_t>(
-        std::ceil(static_cast<float>(opt_cnt) * cfg_.r1_rare_share));
-    const bool protect_rare = (rare_cnt <= rare_floor);
+        std::ceil(static_cast<float>(warm_opt_cnt_) * cfg_.r1_rare_share));
+    const bool protect_rare = (warm_rare_cnt_ <= rare_floor);
 
-    for (size_t i = 0; i < warm_entries_.size(); ++i) {
-        if (warm_entries_[i].rclass == RetentionClass::PROTECTED) continue;
-        if (protect_rare && warm_entries_[i].rclass == RetentionClass::RARE_CONTRADICTORY) continue;
+    const size_t start = warm_evict_cursor_ % n;
+    for (size_t off = 0u; off < n; ++off) {
+        const size_t i = (start + off) % n;
+        const RetentionClass rc = warm_entries_[i].rclass;
+        if (rc == RetentionClass::PROTECTED) continue;
+        if (protect_rare && rc == RetentionClass::RARE_CONTRADICTORY) continue;
         return i;
     }
-    for (size_t i = 0; i < warm_entries_.size(); ++i) {
+    for (size_t off = 0u; off < n; ++off) {
+        const size_t i = (start + off) % n;
         if (warm_entries_[i].rclass != RetentionClass::PROTECTED) return i;
     }
     return SIZE_MAX;
 }
 
 size_t SlabStore::pick_cold_victim_locked() const {
-    if (cold_summaries_.empty()) return SIZE_MAX;
-    if (cfg_.retention_policy == RetentionPolicy::R0_RING) return 0;
-    size_t rare_cnt = 0;
-    size_t opt_cnt = 0;
-    for (RetentionClass rc : cold_classes_) {
-        if (rc == RetentionClass::PROTECTED) continue;
-        ++opt_cnt;
-        if (rc == RetentionClass::RARE_CONTRADICTORY) ++rare_cnt;
-    }
-    if (opt_cnt == 0) return SIZE_MAX;  // ALL entries PROTECTED — never overwrite index 0!
+    const size_t n = cold_summaries_.size();
+    if (n == 0u) return SIZE_MAX;
+    if (cfg_.retention_policy == RetentionPolicy::R0_RING) return cold_evict_cursor_ % n;
+    if (cold_opt_cnt_ == 0u) return SIZE_MAX;
     const size_t rare_floor = static_cast<size_t>(
-        std::ceil(static_cast<float>(opt_cnt) * cfg_.r1_rare_share));
-    const bool protect_rare = (rare_cnt <= rare_floor);
-    for (size_t i = 0; i < cold_classes_.size(); ++i) {
-        if (cold_classes_[i] == RetentionClass::PROTECTED) continue;
-        if (protect_rare && cold_classes_[i] == RetentionClass::RARE_CONTRADICTORY) continue;
+        std::ceil(static_cast<float>(cold_opt_cnt_) * cfg_.r1_rare_share));
+    const bool protect_rare = (cold_rare_cnt_ <= rare_floor);
+    const size_t start = cold_evict_cursor_ % n;
+    for (size_t off = 0u; off < n; ++off) {
+        const size_t i = (start + off) % n;
+        const RetentionClass rc = cold_classes_[i];
+        if (rc == RetentionClass::PROTECTED) continue;
+        if (protect_rare && rc == RetentionClass::RARE_CONTRADICTORY) continue;
         return i;
     }
-    for (size_t i = 0; i < cold_classes_.size(); ++i) {
+    for (size_t off = 0u; off < n; ++off) {
+        const size_t i = (start + off) % n;
         if (cold_classes_[i] != RetentionClass::PROTECTED) return i;
     }
     return SIZE_MAX;
@@ -522,8 +750,36 @@ void SlabStore::enforce_warm_budget_locked(const GeometryProfile* geom) {
             break;
         }
         WarmWindowEntry victim = std::move(warm_entries_[vidx]);
+        if (victim.rclass != RetentionClass::PROTECTED) {
+            if (warm_opt_cnt_ > 0u) --warm_opt_cnt_;
+            if (victim.rclass == RetentionClass::RARE_CONTRADICTORY && warm_rare_cnt_ > 0u) --warm_rare_cnt_;
+        }
         warm_bytes_ -= std::min<uint64_t>(warm_bytes_, victim.byte_size);
-        warm_entries_.erase(warm_entries_.begin() + static_cast<ptrdiff_t>(vidx));
+        auto erase_if_eq = [&](const LogicalId& id, size_t expected_idx) {
+            if (!id.valid()) return;
+            auto it = warm_act_index_.find(id);
+            if (it != warm_act_index_.end() && it->second == expected_idx) warm_act_index_.erase(it);
+        };
+        erase_if_eq(victim.window_id.id, vidx);
+        erase_if_eq(victim.start_act_id.id, vidx);
+        erase_if_eq(victim.end_act_id.id, vidx);
+
+        const size_t last = warm_entries_.size() - 1u;
+        if (vidx != last) {
+            warm_entries_[vidx] = std::move(warm_entries_[last]);
+            std::memcpy(warm_z_start_q8_.data() + vidx * V4_DIM,
+                        warm_z_start_q8_.data() + last * V4_DIM, V4_DIM);
+            std::memcpy(warm_z_end_q8_.data() + vidx * V4_DIM,
+                        warm_z_end_q8_.data() + last * V4_DIM, V4_DIM);
+            const auto& moved = warm_entries_[vidx];
+            if (moved.window_id.valid()) warm_act_index_[moved.window_id.id] = vidx;
+            if (moved.start_act_id.valid()) warm_act_index_[moved.start_act_id.id] = vidx;
+            if (moved.end_act_id.valid()) warm_act_index_[moved.end_act_id.id] = vidx;
+        }
+        warm_entries_.pop_back();
+        warm_z_start_q8_.resize(warm_entries_.size() * V4_DIM);
+        warm_z_end_q8_.resize(warm_entries_.size() * V4_DIM);
+        warm_evict_cursor_ = warm_entries_.empty() ? 0u : ((vidx + 1u) % warm_entries_.size());
         warm_evictions_ += 1ULL;
         convert_warm_to_cold_locked(victim, geom);
     }
@@ -536,15 +792,45 @@ void SlabStore::enforce_cold_budget_locked() {
             protected_declined_ += 1ULL;
             break;
         }
-        LogicalId vid = cold_summaries_[vidx].window_id.id;
-        cold_index_.erase(vid);
-        cold_summaries_.erase(cold_summaries_.begin() + static_cast<ptrdiff_t>(vidx));
-        cold_classes_.erase(cold_classes_.begin() + static_cast<ptrdiff_t>(vidx));
-        cold_bytes_ -= std::min<uint64_t>(cold_bytes_, sizeof(ColdWindowSummary));
-        cold_evictions_ += 1ULL;
-        for (size_t i = vidx; i < cold_summaries_.size(); ++i) {
-            cold_index_[cold_summaries_[i].window_id.id] = i;
+        const ColdWindowSummary victim = cold_summaries_[vidx];
+        const RetentionClass vrc = cold_classes_[vidx];
+        if (vrc != RetentionClass::PROTECTED) {
+            if (cold_opt_cnt_ > 0u) --cold_opt_cnt_;
+            if (vrc == RetentionClass::RARE_CONTRADICTORY && cold_rare_cnt_ > 0u) --cold_rare_cnt_;
         }
+        cold_index_.erase(victim.window_id.id);
+        auto erase_cold_act = [&](const LogicalId& id, size_t expected_idx) {
+            if (!id.valid()) return;
+            auto it = cold_act_index_.find(id);
+            if (it != cold_act_index_.end() && it->second == expected_idx) cold_act_index_.erase(it);
+        };
+        erase_cold_act(victim.start_act_id.id, vidx);
+        erase_cold_act(victim.end_act_id.id, vidx);
+
+        const size_t last = cold_summaries_.size() - 1u;
+        if (vidx != last) {
+            cold_summaries_[vidx] = cold_summaries_[last];
+            cold_classes_[vidx] = cold_classes_[last];
+            cold_exact_flags_[vidx] = cold_exact_flags_[last];
+            cold_geom_keys_[vidx] = cold_geom_keys_[last];
+            std::memcpy(cold_z_start_q8_.data() + vidx * V4_DIM,
+                        cold_z_start_q8_.data() + last * V4_DIM, V4_DIM);
+            std::memcpy(cold_z_end_q8_.data() + vidx * V4_DIM,
+                        cold_z_end_q8_.data() + last * V4_DIM, V4_DIM);
+            const auto& moved = cold_summaries_[vidx];
+            cold_index_[moved.window_id.id] = vidx;
+            if (moved.start_act_id.valid()) cold_act_index_[moved.start_act_id.id] = vidx;
+            if (moved.end_act_id.valid()) cold_act_index_[moved.end_act_id.id] = vidx;
+        }
+        cold_summaries_.pop_back();
+        cold_classes_.pop_back();
+        cold_exact_flags_.pop_back();
+        cold_geom_keys_.pop_back();
+        cold_z_start_q8_.resize(cold_summaries_.size() * V4_DIM);
+        cold_z_end_q8_.resize(cold_summaries_.size() * V4_DIM);
+        cold_bytes_ -= std::min<uint64_t>(cold_bytes_, sizeof(ColdWindowSummary));
+        cold_evict_cursor_ = cold_summaries_.empty() ? 0u : ((vidx + 1u) % cold_summaries_.size());
+        cold_evictions_ += 1ULL;
     }
 }
 
@@ -556,80 +842,246 @@ bool SlabStore::get_cold_summary(WindowId id, ColdWindowSummary& out) const {
     return true;
 }
 
+void SlabStore::query_cold_catalog_batch(const float* queries_z,
+                                         uint32_t n_queries,
+                                         uint64_t /*now_ms*/,
+                                         uint32_t max_k,
+                                         std::vector<std::vector<ColdWindowSummary>>& out_per_query,
+                                         const GeometryKey* expected_geom,
+                                         const std::function<void(size_t, const std::function<void(size_t, size_t)>&)>& parallel_chunks) const {
+    out_per_query.assign(n_queries, {});
+    if (!queries_z || n_queries == 0u || max_k == 0u) return;
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    const size_t n_cold = cold_summaries_.size();
+    if (n_cold == 0u) return;
+
+    std::vector<int8_t> q8(static_cast<size_t>(n_queries) * V4_DIM);
+    for (uint32_t q = 0; q < n_queries; ++q) {
+        quantize_f32_to_i8(queries_z + static_cast<size_t>(q) * V4_DIM,
+                           q8.data() + static_cast<size_t>(q) * V4_DIM);
+    }
+    const size_t k_cand = std::min<size_t>(n_cold, std::max<size_t>(static_cast<size_t>(max_k) * 8u, 32u));
+    const bool check_geom = (expected_geom && expected_geom->space_id != 0);
+    const uint8_t* exact_base = cold_exact_flags_.data();
+    const GeometryKey* geom_base = cold_geom_keys_.data();
+    const int8_t* s_base = cold_z_start_q8_.data();
+    const int8_t* e_base = cold_z_end_q8_.data();
+
+    std::vector<TopKCands> heaps(n_queries);
+    for (uint32_t q = 0; q < n_queries; ++q) heaps[q].init(k_cand);
+
+    if (parallel_chunks && n_cold >= 1024u) {
+        std::mutex merge_mu;
+        parallel_chunks(n_cold, [&](size_t beg, size_t end) {
+            std::vector<TopKCands> local_heaps(n_queries);
+            for (uint32_t q = 0; q < n_queries; ++q) local_heaps[q].init(k_cand);
+            for (size_t i = beg; i < end; ++i) {
+                if (!exact_base[i]) continue;
+                if (check_geom && !geom_base[i].compatible(*expected_geom)) continue;
+                const int8_t* zs = s_base + i * V4_DIM;
+                const int8_t* ze = e_base + i * V4_DIM;
+                uint32_t q = 0u;
+                for (; q + 4u <= n_queries; q += 4u) {
+                    const int8_t* q0 = q8.data() + static_cast<size_t>(q + 0u) * V4_DIM;
+                    const int8_t* q1 = q8.data() + static_cast<size_t>(q + 1u) * V4_DIM;
+                    const int8_t* q2 = q8.data() + static_cast<size_t>(q + 2u) * V4_DIM;
+                    const int8_t* q3 = q8.data() + static_cast<size_t>(q + 3u) * V4_DIM;
+                    int32_t s0, s1, s2, s3, e0, e1, e2, e3;
+                    dot_i8_256_x4(q0, q1, q2, q3, zs, s0, s1, s2, s3);
+                    dot_i8_256_x4(q0, q1, q2, q3, ze, e0, e1, e2, e3);
+                    local_heaps[q + 0u].offer(i, s0 > e0 ? s0 : e0);
+                    local_heaps[q + 1u].offer(i, s1 > e1 ? s1 : e1);
+                    local_heaps[q + 2u].offer(i, s2 > e2 ? s2 : e2);
+                    local_heaps[q + 3u].offer(i, s3 > e3 ? s3 : e3);
+                }
+                for (; q < n_queries; ++q) {
+                    const int8_t* qptr = q8.data() + static_cast<size_t>(q) * V4_DIM;
+                    const int32_t ds = dot_i8_256(qptr, zs);
+                    const int32_t de = dot_i8_256(qptr, ze);
+                    local_heaps[q].offer(i, ds > de ? ds : de);
+                }
+            }
+            std::lock_guard<std::mutex> mlk(merge_mu);
+            for (uint32_t q = 0; q < n_queries; ++q) {
+                for (const auto& e : local_heaps[q].buf) heaps[q].offer(e.idx, e.score);
+            }
+        });
+    } else {
+        for (size_t i = 0; i < n_cold; ++i) {
+            if (!exact_base[i]) continue;
+            if (check_geom && !geom_base[i].compatible(*expected_geom)) continue;
+            const int8_t* zs = s_base + i * V4_DIM;
+            const int8_t* ze = e_base + i * V4_DIM;
+            for (uint32_t q = 0; q < n_queries; ++q) {
+                const int8_t* qptr = q8.data() + static_cast<size_t>(q) * V4_DIM;
+                const int32_t ds = dot_i8_256(qptr, zs);
+                const int32_t de = dot_i8_256(qptr, ze);
+                heaps[q].offer(i, ds > de ? ds : de);
+            }
+        }
+    }
+
+    struct Scored { size_t idx; float sim; };
+    std::vector<Scored> ranked;
+    ranked.reserve(k_cand);
+    for (uint32_t q = 0; q < n_queries; ++q) {
+        const auto& cands = heaps[q].buf;
+        if (cands.empty()) continue;
+        ranked.clear();
+        const float* qz = queries_z + static_cast<size_t>(q) * V4_DIM;
+        for (const auto& ce : cands) {
+            const ColdWindowSummary& cs = cold_summaries_[ce.idx];
+            float dot_end = 0.0f;
+            float dot_start = 0.0f;
+            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                dot_end += qz[d] * v4_f16_to_f32(cs.z_end_fp16[d]);
+                dot_start += qz[d] * v4_f16_to_f32(cs.z_start_fp16[d]);
+            }
+            ranked.push_back(Scored{ce.idx, std::max(dot_end, dot_start)});
+        }
+        const size_t k = std::min<size_t>(max_k, ranked.size());
+        std::partial_sort(ranked.begin(), ranked.begin() + static_cast<ptrdiff_t>(k), ranked.end(),
+                          [](const Scored& a, const Scored& b) {
+                              if (std::fabs(a.sim - b.sim) > 1e-6f) return a.sim > b.sim;
+                              return a.idx > b.idx;
+                          });
+        auto& dst = out_per_query[q];
+        dst.reserve(k);
+        for (size_t i = 0; i < k; ++i) dst.push_back(cold_summaries_[ranked[i].idx]);
+    }
+}
+
 void SlabStore::query_cold_catalog(const float query_z[V4_DIM],
-                                   uint64_t /*now_ms*/,
+                                   uint64_t now_ms,
                                    uint32_t max_k,
                                    std::vector<ColdWindowSummary>& out,
                                    const GeometryKey* expected_geom) const {
     out.clear();
-    if (!query_z || max_k == 0) return;
+    if (!query_z || max_k == 0u) return;
+    std::vector<std::vector<ColdWindowSummary>> batch_out;
+    query_cold_catalog_batch(query_z, 1u, now_ms, max_k, batch_out, expected_geom, nullptr);
+    if (!batch_out.empty()) out = std::move(batch_out[0]);
+}
+
+void SlabStore::query_warm_catalog_batch(const float* queries_z,
+                                         uint32_t n_queries,
+                                         uint64_t /*now_ms*/,
+                                         uint32_t max_k,
+                                         std::vector<std::vector<WarmWindowEntry>>& out_per_query,
+                                         const GeometryKey* expected_geom,
+                                         const std::function<void(size_t, const std::function<void(size_t, size_t)>&)>& parallel_chunks) const {
+    out_per_query.assign(n_queries, {});
+    if (!queries_z || n_queries == 0u || max_k == 0u) return;
     std::shared_lock<std::shared_mutex> lk(mu_);
-    if (cold_summaries_.empty()) return;
+    const size_t n_warm = warm_entries_.size();
+    if (n_warm == 0u) return;
+
+    std::vector<int8_t> q8(static_cast<size_t>(n_queries) * V4_DIM);
+    for (uint32_t q = 0; q < n_queries; ++q) {
+        quantize_f32_to_i8(queries_z + static_cast<size_t>(q) * V4_DIM,
+                           q8.data() + static_cast<size_t>(q) * V4_DIM);
+    }
+    const size_t k_cand = std::min<size_t>(n_warm, std::max<size_t>(static_cast<size_t>(max_k) * 8u, 32u));
+    const bool check_geom = (expected_geom && expected_geom->space_id != 0);
+    const int8_t* s_base = warm_z_start_q8_.data();
+    const int8_t* e_base = warm_z_end_q8_.data();
+
+    std::vector<TopKCands> heaps(n_queries);
+    for (uint32_t q = 0; q < n_queries; ++q) heaps[q].init(k_cand);
+
+    if (parallel_chunks && n_warm >= 1024u) {
+        std::mutex merge_mu;
+        parallel_chunks(n_warm, [&](size_t beg, size_t end) {
+            std::vector<TopKCands> local_heaps(n_queries);
+            for (uint32_t q = 0; q < n_queries; ++q) local_heaps[q].init(k_cand);
+            for (size_t i = beg; i < end; ++i) {
+                const WarmWindowEntry& w = warm_entries_[i];
+                if (w.z_end_fp16.size() != V4_DIM || w.z_start_fp16.size() != V4_DIM) continue;
+                if (check_geom && !w.geom_key.compatible(*expected_geom)) continue;
+                const int8_t* zs = s_base + i * V4_DIM;
+                const int8_t* ze = e_base + i * V4_DIM;
+                uint32_t q = 0u;
+                for (; q + 4u <= n_queries; q += 4u) {
+                    const int8_t* q0 = q8.data() + static_cast<size_t>(q + 0u) * V4_DIM;
+                    const int8_t* q1 = q8.data() + static_cast<size_t>(q + 1u) * V4_DIM;
+                    const int8_t* q2 = q8.data() + static_cast<size_t>(q + 2u) * V4_DIM;
+                    const int8_t* q3 = q8.data() + static_cast<size_t>(q + 3u) * V4_DIM;
+                    int32_t s0, s1, s2, s3, e0, e1, e2, e3;
+                    dot_i8_256_x4(q0, q1, q2, q3, zs, s0, s1, s2, s3);
+                    dot_i8_256_x4(q0, q1, q2, q3, ze, e0, e1, e2, e3);
+                    local_heaps[q + 0u].offer(i, s0 > e0 ? s0 : e0);
+                    local_heaps[q + 1u].offer(i, s1 > e1 ? s1 : e1);
+                    local_heaps[q + 2u].offer(i, s2 > e2 ? s2 : e2);
+                    local_heaps[q + 3u].offer(i, s3 > e3 ? s3 : e3);
+                }
+                for (; q < n_queries; ++q) {
+                    const int8_t* qptr = q8.data() + static_cast<size_t>(q) * V4_DIM;
+                    const int32_t ds = dot_i8_256(qptr, zs);
+                    const int32_t de = dot_i8_256(qptr, ze);
+                    local_heaps[q].offer(i, ds > de ? ds : de);
+                }
+            }
+            std::lock_guard<std::mutex> mlk(merge_mu);
+            for (uint32_t q = 0; q < n_queries; ++q) {
+                for (const auto& e : local_heaps[q].buf) heaps[q].offer(e.idx, e.score);
+            }
+        });
+    } else {
+        for (size_t i = 0; i < n_warm; ++i) {
+            const WarmWindowEntry& w = warm_entries_[i];
+            if (w.z_end_fp16.size() != V4_DIM || w.z_start_fp16.size() != V4_DIM) continue;
+            if (check_geom && !w.geom_key.compatible(*expected_geom)) continue;
+            const int8_t* zs = s_base + i * V4_DIM;
+            const int8_t* ze = e_base + i * V4_DIM;
+            for (uint32_t q = 0; q < n_queries; ++q) {
+                const int8_t* qptr = q8.data() + static_cast<size_t>(q) * V4_DIM;
+                const int32_t ds = dot_i8_256(qptr, zs);
+                const int32_t de = dot_i8_256(qptr, ze);
+                heaps[q].offer(i, ds > de ? ds : de);
+            }
+        }
+    }
+
     struct Scored { size_t idx; float sim; };
     std::vector<Scored> ranked;
-    ranked.reserve(cold_summaries_.size());
-    for (size_t i = 0; i < cold_summaries_.size(); ++i) {
-        const ColdWindowSummary& cs = cold_summaries_[i];
-        if (!cs.endpoints_exact) continue;
-        if (expected_geom && expected_geom->space_id != 0 &&
-            !cs.geom_key.compatible(*expected_geom)) {
-            continue;
+    ranked.reserve(k_cand);
+    for (uint32_t q = 0; q < n_queries; ++q) {
+        const auto& cands = heaps[q].buf;
+        if (cands.empty()) continue;
+        ranked.clear();
+        const float* qz = queries_z + static_cast<size_t>(q) * V4_DIM;
+        for (const auto& ce : cands) {
+            const WarmWindowEntry& w = warm_entries_[ce.idx];
+            float dot_end = 0.0f;
+            float dot_start = 0.0f;
+            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                dot_end += qz[d] * v4_f16_to_f32(w.z_end_fp16[d]);
+                dot_start += qz[d] * v4_f16_to_f32(w.z_start_fp16[d]);
+            }
+            ranked.push_back(Scored{ce.idx, std::max(dot_end, dot_start)});
         }
-        float dot_end = 0.0f;
-        float dot_start = 0.0f;
-        for (uint32_t d = 0; d < V4_DIM; ++d) {
-            dot_end += query_z[d] * v4_f16_to_f32(cs.z_end_fp16[d]);
-            dot_start += query_z[d] * v4_f16_to_f32(cs.z_start_fp16[d]);
-        }
-        ranked.push_back(Scored{i, std::max(dot_end, dot_start)});
+        const size_t k = std::min<size_t>(max_k, ranked.size());
+        std::partial_sort(ranked.begin(), ranked.begin() + static_cast<ptrdiff_t>(k), ranked.end(),
+                          [](const Scored& a, const Scored& b) {
+                              if (std::fabs(a.sim - b.sim) > 1e-6f) return a.sim > b.sim;
+                              return a.idx > b.idx;
+                          });
+        auto& dst = out_per_query[q];
+        dst.reserve(k);
+        for (size_t i = 0; i < k; ++i) dst.push_back(warm_entries_[ranked[i].idx]);
     }
-    if (ranked.empty()) return;
-    const size_t k = std::min<size_t>(max_k, ranked.size());
-    std::partial_sort(ranked.begin(), ranked.begin() + static_cast<ptrdiff_t>(k), ranked.end(),
-                      [](const Scored& a, const Scored& b) {
-                          if (std::fabs(a.sim - b.sim) > 1e-6f) return a.sim > b.sim;
-                          return a.idx > b.idx;
-                      });
-    out.reserve(k);
-    for (size_t i = 0; i < k; ++i) out.push_back(cold_summaries_[ranked[i].idx]);
 }
 
 void SlabStore::query_warm_catalog(const float query_z[V4_DIM],
-                                   uint64_t /*now_ms*/,
+                                   uint64_t now_ms,
                                    uint32_t max_k,
                                    std::vector<WarmWindowEntry>& out,
                                    const GeometryKey* expected_geom) const {
     out.clear();
-    if (!query_z || max_k == 0) return;
-    std::shared_lock<std::shared_mutex> lk(mu_);
-    if (warm_entries_.empty()) return;
-    struct Scored { size_t idx; float sim; };
-    std::vector<Scored> ranked;
-    ranked.reserve(warm_entries_.size());
-    for (size_t i = 0; i < warm_entries_.size(); ++i) {
-        const WarmWindowEntry& w = warm_entries_[i];
-        if (w.z_end_fp16.size() != V4_DIM || w.z_start_fp16.size() != V4_DIM) continue;
-        if (expected_geom && expected_geom->space_id != 0 &&
-            !w.geom_key.compatible(*expected_geom)) {
-            continue;
-        }
-        float dot_end = 0.0f;
-        float dot_start = 0.0f;
-        for (uint32_t d = 0; d < V4_DIM; ++d) {
-            dot_end += query_z[d] * v4_f16_to_f32(w.z_end_fp16[d]);
-            dot_start += query_z[d] * v4_f16_to_f32(w.z_start_fp16[d]);
-        }
-        ranked.push_back(Scored{i, std::max(dot_end, dot_start)});
-    }
-    if (ranked.empty()) return;
-    const size_t k = std::min<size_t>(max_k, ranked.size());
-    std::partial_sort(ranked.begin(), ranked.begin() + static_cast<ptrdiff_t>(k), ranked.end(),
-                      [](const Scored& a, const Scored& b) {
-                          if (std::fabs(a.sim - b.sim) > 1e-6f) return a.sim > b.sim;
-                          return a.idx > b.idx;
-                      });
-    out.reserve(k);
-    for (size_t i = 0; i < k; ++i) out.push_back(warm_entries_[ranked[i].idx]);
+    if (!query_z || max_k == 0u) return;
+    std::vector<std::vector<WarmWindowEntry>> batch_out;
+    query_warm_catalog_batch(query_z, 1u, now_ms, max_k, batch_out, expected_geom, nullptr);
+    if (!batch_out.empty()) out = std::move(batch_out[0]);
 }
 
 ResolveStatus SlabStore::resolve_summary_endpoint(ActId expected_act_id,
@@ -668,26 +1120,41 @@ ResolveStatus SlabStore::resolve_summary_endpoint(ActId expected_act_id,
         return out.status;
     };
 
-    // 1. Check warm summaries first (reverse chronological for freshest demoted window)
+    // 1. Check warm summaries first (O(1) hash lookup by act_id/window_id)
     bool saw_incompatible = false;
-    for (size_t idx = warm_entries_.size(); idx > 0; --idx) {
-        const WarmWindowEntry& w = warm_entries_[idx - 1u];
-        if (w.z_end_fp16.size() != V4_DIM || w.z_start_fp16.size() != V4_DIM) continue;
+    auto try_warm_idx = [&](size_t idx) -> ResolveStatus {
+        if (idx >= warm_entries_.size()) return ResolveStatus::UNAVAILABLE;
+        const WarmWindowEntry& w = warm_entries_[idx];
+        if (w.z_end_fp16.size() != V4_DIM || w.z_start_fp16.size() != V4_DIM) return ResolveStatus::UNAVAILABLE;
         const bool win_match = expected_window_id.valid() && (w.window_id == expected_window_id);
         const bool end_match = expected_act_id.valid() && (w.end_act_id == expected_act_id);
         const bool start_match = expected_act_id.valid() && (w.start_act_id == expected_act_id);
-        if (!win_match && !end_match && !start_match) continue;
+        if (!win_match && !end_match && !start_match) return ResolveStatus::UNAVAILABLE;
         const bool use_start = start_match && !end_match;
         const ActId aid = use_start ? w.start_act_id : w.end_act_id;
         const uint64_t t_ms = use_start ? w.start_time_ms : w.end_time_ms;
         const uint16_t* fp16 = use_start ? w.z_start_fp16.data() : w.z_end_fp16.data();
-        ResolveStatus st = pack_out(w.window_id, aid, w.geom_key, w.role, t_ms,
-                                    w.max_public_release_seq, 0u, use_start ? 1u : 0u, fp16);
-        if (st == ResolveStatus::SUMMARY) return st;
-        if (st == ResolveStatus::INCOMPATIBLE) saw_incompatible = true;
+        return pack_out(w.window_id, aid, w.geom_key, w.role, t_ms,
+                        w.max_public_release_seq, 0u, use_start ? 1u : 0u, fp16);
+    };
+    if (expected_act_id.valid()) {
+        auto it = warm_act_index_.find(expected_act_id.id);
+        if (it != warm_act_index_.end()) {
+            ResolveStatus st = try_warm_idx(it->second);
+            if (st == ResolveStatus::SUMMARY) return st;
+            if (st == ResolveStatus::INCOMPATIBLE) saw_incompatible = true;
+        }
+    }
+    if (expected_window_id.valid()) {
+        auto it = warm_act_index_.find(expected_window_id.id);
+        if (it != warm_act_index_.end()) {
+            ResolveStatus st = try_warm_idx(it->second);
+            if (st == ResolveStatus::SUMMARY) return st;
+            if (st == ResolveStatus::INCOMPATIBLE) saw_incompatible = true;
+        }
     }
 
-    // 2. Check cold summaries (exact O(1) cold_index_ when window_id provided, else scan)
+    // 2. Check cold summaries (O(1) cold_index_ by window_id, O(1) cold_act_index_ by act_id)
     if (expected_window_id.valid()) {
         auto it = cold_index_.find(expected_window_id.id);
         if (it != cold_index_.end() && it->second < cold_summaries_.size()) {
@@ -707,20 +1174,23 @@ ResolveStatus SlabStore::resolve_summary_endpoint(ActId expected_act_id,
         }
     }
     if (expected_act_id.valid()) {
-        for (size_t idx = cold_summaries_.size(); idx > 0; --idx) {
-            const ColdWindowSummary& cs = cold_summaries_[idx - 1u];
-            if (!cs.endpoints_exact) continue;
-            const bool end_match = (cs.end_act_id == expected_act_id);
-            const bool start_match = (cs.start_act_id == expected_act_id);
-            if (!end_match && !start_match) continue;
-            const bool use_start = start_match && !end_match;
-            const ActId aid = use_start ? cs.start_act_id : cs.end_act_id;
-            const uint64_t t_ms = use_start ? cs.start_time_ms : cs.end_time_ms;
-            const uint16_t* fp16 = use_start ? cs.z_start_fp16 : cs.z_end_fp16;
-            ResolveStatus st = pack_out(cs.window_id, aid, cs.geom_key, cs.role, t_ms,
-                                        cs.max_public_release_seq, 1u, use_start ? 1u : 0u, fp16);
-            if (st == ResolveStatus::SUMMARY) return st;
-            if (st == ResolveStatus::INCOMPATIBLE) saw_incompatible = true;
+        auto it = cold_act_index_.find(expected_act_id.id);
+        if (it != cold_act_index_.end() && it->second < cold_summaries_.size()) {
+            const ColdWindowSummary& cs = cold_summaries_[it->second];
+            if (cs.endpoints_exact) {
+                const bool end_match = (cs.end_act_id == expected_act_id);
+                const bool start_match = (cs.start_act_id == expected_act_id);
+                if (end_match || start_match) {
+                    const bool use_start = start_match && !end_match;
+                    const ActId aid = use_start ? cs.start_act_id : cs.end_act_id;
+                    const uint64_t t_ms = use_start ? cs.start_time_ms : cs.end_time_ms;
+                    const uint16_t* fp16 = use_start ? cs.z_start_fp16 : cs.z_end_fp16;
+                    ResolveStatus st = pack_out(cs.window_id, aid, cs.geom_key, cs.role, t_ms,
+                                                cs.max_public_release_seq, 1u, use_start ? 1u : 0u, fp16);
+                    if (st == ResolveStatus::SUMMARY) return st;
+                    if (st == ResolveStatus::INCOMPATIBLE) saw_incompatible = true;
+                }
+            }
         }
     }
 
@@ -742,7 +1212,7 @@ ResolveStatus SlabStore::resolve_summary_endpoint(ActId expected_act_id,
 
 uint32_t SlabStore::begin_summary_staging(uint32_t staging_slot) {
     if (staging_slot >= kNumSummaryStagingSlabs) return V4_NO_SLOT;
-    std::lock_guard<std::shared_mutex> lk(mu_);
+    std::lock_guard<std::shared_mutex> lk(staging_mu_);
     SummaryStagingSlab& st = staging_slabs_[staging_slot];
     if (st.active_leases > 0) return V4_NO_SLOT;
     st.gen += 1ULL;
@@ -760,7 +1230,7 @@ bool SlabStore::stage_summary_endpoint(uint32_t staging_slot,
     if (rec.status != ResolveStatus::SUMMARY) return false;
     if (!vec_finite_f16(rec.z_fp16)) return false;
 
-    std::lock_guard<std::shared_mutex> lk(mu_);
+    std::lock_guard<std::shared_mutex> lk(staging_mu_);
     SummaryStagingSlab& st = staging_slabs_[staging_slot];
     if (!st.published || st.active_leases > 0) return false;
 
@@ -815,7 +1285,7 @@ bool SlabStore::get_summary_staging_upload(uint32_t staging_slot,
                                            const ActId*& out_act_ids,
                                            const uint16_t*& out_z_fp16) const {
     if (staging_slot >= kNumSummaryStagingSlabs) return false;
-    std::shared_lock<std::shared_mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(staging_mu_);
     const SummaryStagingSlab& st = staging_slabs_[staging_slot];
     if (!st.published) return false;
     out_slab_id = st.slab_id;
@@ -833,7 +1303,7 @@ ResolveStatus SlabStore::resolve_slot_for_context(const ContextSlotRef& slot,
     if (!slot.present) return ResolveStatus::UNAVAILABLE;
     if ((slot.hint.flags & PHYS_HINT_COLD_SUMM) != 0u || slot.is_summary != 0u) {
         {
-            std::shared_lock<std::shared_mutex> lk(mu_);
+            std::shared_lock<std::shared_mutex> lk(staging_mu_);
             if (slot.hint.has_hint() &&
                 slot.hint.slab_id >= cfg_.n_slabs &&
                 slot.hint.slab_id < cfg_.n_slabs + kNumSummaryStagingSlabs) {
@@ -1028,14 +1498,12 @@ bool SlabStore::deserialize_state(const uint8_t* data, size_t len) {
     std::lock_guard<std::shared_mutex> lk(mu_);
     cold_summaries_ = std::move(ctmp);
     cold_classes_ = std::move(rtmp);
-    cold_index_.clear();
-    for (size_t i = 0; i < cold_summaries_.size(); ++i) {
-        cold_index_[cold_summaries_[i].window_id.id] = i;
-    }
+    rebuild_cold_caches_locked();
     cold_bytes_ = static_cast<uint64_t>(cold_summaries_.size()) * sizeof(ColdWindowSummary);
 
     if (magic == 0x56345332u) {
         warm_entries_ = std::move(wtmp);
+        rebuild_warm_caches_locked();
         warm_bytes_ = 0;
         for (const auto& w : warm_entries_) {
             warm_bytes_ += sizeof(WarmWindowEntry) +

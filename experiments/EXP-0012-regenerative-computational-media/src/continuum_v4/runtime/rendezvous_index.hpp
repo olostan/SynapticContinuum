@@ -11,6 +11,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -131,6 +132,9 @@ private:
     uint32_t                       next_center_id_ = 1u;
     uint64_t                       gen_ = 0;
     uint64_t                       max_wm_ = 0;
+    size_t                         dirty_visits_since_pub_ = 0;
+    size_t                         last_published_centers_ = 0;
+    std::chrono::steady_clock::time_point last_publish_tp_{};
     std::vector<RendezvousCenter>  centers_;
     std::vector<PendingUncovered>  pending_;
 

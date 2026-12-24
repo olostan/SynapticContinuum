@@ -22,8 +22,10 @@
 
 #include "../common/v4_types.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <shared_mutex>
 #include <vector>
 
 namespace v4 {
@@ -177,12 +179,15 @@ private:
     static void cap_frob_norm(float W[kDim * kDim], float max_norm);
     void refresh_aggregate_norms_locked();
 
-    mutable std::mutex mu_;
+    mutable std::shared_mutex mu_;
     ActivitySilentConfig cfg_;
     std::vector<ContextBank> banks_;
     uint64_t sham_rng_ = 0xC03A5715ULL;
     uint64_t last_sweep_ms_ = 0;
     mutable ActivitySilentStats stats_{};
+    mutable std::atomic<uint64_t> atomic_queries_{0ULL};
+    mutable std::atomic<uint64_t> atomic_query_hits_{0ULL};
+    mutable std::atomic<uint64_t> atomic_scope_rejects_{0ULL};
 };
 
 }  // namespace v4

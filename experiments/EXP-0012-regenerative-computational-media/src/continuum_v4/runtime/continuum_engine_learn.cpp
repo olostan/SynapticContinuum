@@ -1609,6 +1609,12 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"last_gather_ms\":" << m.last_gather_ms
        << ",\"prep_ms\":" << m.prep_ms
        << ",\"host_prep_ms\":" << m.host_prep_ms
+       << ",\"prep_zhead_ms\":" << m.prep_zhead_ms
+       << ",\"prep_catalog_ms\":" << m.prep_catalog_ms
+       << ",\"prep_ctx_ms\":" << m.prep_ctx_ms
+       << ",\"prep_agg_ms\":" << m.prep_agg_ms
+       << ",\"prep_staging_ms\":" << m.prep_staging_ms
+       << ",\"prep_slab_ms\":" << m.prep_slab_ms
        << ",\"h2d_ms\":" << m.h2d_ms
        << ",\"h2d_bytes\":" << m.h2d_bytes
        << ",\"kernel_ms\":" << m.kernel_ms

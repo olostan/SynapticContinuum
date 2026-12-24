@@ -262,6 +262,7 @@ struct MModelWeightsPacket {
     uchar has_p2b_interaction;
     uchar has_h_residual;
     ushort flags;
+    uint  pad_align[3];  // 32-byte header for 16-byte float4 vector load alignment
     float W_z[V4_DIM * V4_DIM];
     float W_c[V4_DIM * V4_F1_BASE_DIM];
     float W_g[V4_DIM * V4_P2_RANK];
@@ -451,17 +452,25 @@ inline float tg_dot_256(threadgroup const float* a, threadgroup const float* b, 
 }
 
 inline float tg_dot_dev_256(device const float* a, threadgroup const float* b, uint lane) {
+    device const float4* a4 = (device const float4*)a;
     float s = 0.0f;
-    for (uint k = lane; k < V4_DIM; k += 32u) {
-        s += a[k] * b[k];
+    for (uint v = lane; v < (V4_DIM / 4u); v += 32u) {
+        float4 av = a4[v];
+        uint k = v * 4u;
+        float4 bv = float4(b[k], b[k + 1u], b[k + 2u], b[k + 3u]);
+        s += dot(av, bv);
     }
     return simd_sum(s);
 }
 
 inline float tg_dot_dev_512(device const float* a, threadgroup const float* b, uint lane) {
+    device const float4* a4 = (device const float4*)a;
     float s = 0.0f;
-    for (uint k = lane; k < V4_F1_BASE_DIM; k += 32u) {
-        s += a[k] * b[k];
+    for (uint v = lane; v < (V4_F1_BASE_DIM / 4u); v += 32u) {
+        float4 av = a4[v];
+        uint k = v * 4u;
+        float4 bv = float4(b[k], b[k + 1u], b[k + 2u], b[k + 3u]);
+        s += dot(av, bv);
     }
     return simd_sum(s);
 }

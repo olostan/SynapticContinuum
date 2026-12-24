@@ -113,6 +113,7 @@ struct ModelWeightsPacket {
     uint8_t  has_p2b_interaction    = 0;
     uint8_t  has_h_residual         = 0;
     uint16_t flags                  = 0;
+    uint32_t pad_align[3]           = {0u, 0u, 0u};  // pad header to 32 B for 16-byte float4 alignment
 
     // Shared affine block: P2a uses W_z*z + W_c*c + b; P2b adds W_g*((U*z) ⊙ (V*c))
     float W_z[V4_DIM * V4_DIM];             // [256][256]  = 256 KiB
@@ -191,5 +192,7 @@ static_assert(sizeof(ContextSlotRef)              == 120u,   "ContextSlotRef ABI
 static_assert(sizeof(PreparedWorkQueueDescriptor) == 160u,   "PreparedWorkQueueDescriptor ABI mismatch");
 static_assert(sizeof(PreparedContextItem)         == 11672u, "PreparedContextItem ABI mismatch");
 static_assert(sizeof(BatchOutputItem)             == 2208u,  "BatchOutputItem ABI mismatch");
+static_assert(offsetof(ModelWeightsPacket, W_z)   == 32u,    "ModelWeightsPacket W_z 16-byte alignment");
+static_assert(sizeof(ModelWeightsPacket) % 16u    == 0u,     "ModelWeightsPacket 16-byte stride");
 
 }  // namespace v4

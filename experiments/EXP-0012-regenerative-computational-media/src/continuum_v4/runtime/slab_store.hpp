@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <shared_mutex>
 #include <unordered_map>
@@ -248,6 +249,22 @@ public:
                             uint32_t max_k,
                             std::vector<WarmWindowEntry>& out,
                             const GeometryKey* expected_geom = nullptr) const;
+    // Batched multi-query catalog search: reads flat quantized endpoint cache ONCE per batch
+    // under a single shared_lock and reranks top candidates with exact FP16 dot products.
+    void query_cold_catalog_batch(const float* queries_z,
+                                  uint32_t n_queries,
+                                  uint64_t now_ms,
+                                  uint32_t max_k,
+                                  std::vector<std::vector<ColdWindowSummary>>& out_per_query,
+                                  const GeometryKey* expected_geom = nullptr,
+                                  const std::function<void(size_t, const std::function<void(size_t, size_t)>&)>& parallel_chunks = nullptr) const;
+    void query_warm_catalog_batch(const float* queries_z,
+                                  uint32_t n_queries,
+                                  uint64_t now_ms,
+                                  uint32_t max_k,
+                                  std::vector<std::vector<WarmWindowEntry>>& out_per_query,
+                                  const GeometryKey* expected_geom = nullptr,
+                                  const std::function<void(size_t, const std::function<void(size_t, size_t)>&)>& parallel_chunks = nullptr) const;
 
     // Resolve demoted warm or cold summary endpoint with explicit SUMMARY provenance (never EXACT).
     ResolveStatus resolve_summary_endpoint(ActId expected_act_id,
@@ -318,10 +335,27 @@ private:
     std::unordered_map<LogicalId, ExtraParentEntry, LogicalIdHash> extra_parents_;
     std::deque<LogicalId>                                          expired_ids_;  // bounded ring
 
+    void rebuild_warm_caches_locked();
+    void rebuild_cold_caches_locked();
+
+    size_t                                                         warm_evict_cursor_ = 0u;
+    size_t                                                         warm_opt_cnt_      = 0u;
+    size_t                                                         warm_rare_cnt_     = 0u;
+    size_t                                                         cold_evict_cursor_ = 0u;
+    size_t                                                         cold_opt_cnt_      = 0u;
+    size_t                                                         cold_rare_cnt_     = 0u;
     std::vector<WarmWindowEntry>                                   warm_entries_;
+    std::vector<int8_t>                                            warm_z_start_q8_;  // [N_warm * V4_DIM]
+    std::vector<int8_t>                                            warm_z_end_q8_;    // [N_warm * V4_DIM]
+    std::unordered_map<LogicalId, size_t, LogicalIdHash>           warm_act_index_;   // act_id/window_id -> newest idx
     std::vector<ColdWindowSummary>                                 cold_summaries_;
     std::vector<RetentionClass>                                    cold_classes_;
+    std::vector<uint8_t>                                           cold_exact_flags_; // [N_cold] compact SoA
+    std::vector<GeometryKey>                                       cold_geom_keys_;   // [N_cold] compact SoA
+    std::vector<int8_t>                                            cold_z_start_q8_;  // [N_cold * V4_DIM]
+    std::vector<int8_t>                                            cold_z_end_q8_;    // [N_cold * V4_DIM]
     std::unordered_map<LogicalId, size_t, LogicalIdHash>           cold_index_;
+    std::unordered_map<LogicalId, size_t, LogicalIdHash>           cold_act_index_;   // act_id -> newest idx
 
     struct SummaryStagingSlab {
         uint32_t                           slab_id       = V4_NO_SLOT;
@@ -333,6 +367,7 @@ private:
         std::vector<uint16_t>              z_fp16;
         std::vector<SummaryStagingRowMeta> meta;
     };
+    mutable std::shared_mutex staging_mu_;
     uint32_t           staging_rows_cap_ = 1024u;
     SummaryStagingSlab staging_slabs_[kNumSummaryStagingSlabs];
 };

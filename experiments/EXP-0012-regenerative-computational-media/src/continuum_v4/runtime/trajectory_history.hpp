@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -81,7 +82,7 @@ private:
 
     void evict_oldest_locked();
 
-    mutable std::mutex mu_;
+    mutable std::shared_mutex mu_;
     std::unordered_map<LogicalId, TrajBranchRecord, IdHash> table_;
 };
 
@@ -125,7 +126,7 @@ private:
         std::vector<GroupMemberEntry> members;
     };
 
-    mutable std::mutex mu_;
+    mutable std::shared_mutex mu_;
     std::unordered_map<LogicalId, GroupBucket, IdHash> groups_;
 };
 

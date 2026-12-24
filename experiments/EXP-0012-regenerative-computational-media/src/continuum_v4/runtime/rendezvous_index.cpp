@@ -99,6 +99,9 @@ void RendezvousIndex::publish_snapshot_locked() {
     }
     std::lock_guard<std::mutex> slk(snap_mu_);
     snap_ = std::move(s);
+    dirty_visits_since_pub_ = 0;
+    last_published_centers_ = centers_.size();
+    last_publish_tp_ = std::chrono::steady_clock::now();
 }
 
 std::shared_ptr<const RendezvousSnapshot> RendezvousIndex::snapshot() const {
@@ -138,7 +141,16 @@ size_t RendezvousIndex::process_visit_batch(size_t max_n) {
     for (const auto& qv : batch) {
         observe_visit_locked(qv.posting, qv.coord);
     }
-    publish_snapshot_locked();
+    dirty_visits_since_pub_ += batch.size();
+    const auto now_tp = std::chrono::steady_clock::now();
+    const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now_tp - last_publish_tp_).count();
+    // Eventual-consistency coalesced snapshot publication: avoid deep-copying
+    // all centers/postings on every tiny batch while keeping new center births prompt.
+    if (dirty_visits_since_pub_ >= 128u ||
+        centers_.size() != last_published_centers_ ||
+        elapsed_ms >= 20) {
+        publish_snapshot_locked();
+    }
     return batch.size();
 }
 

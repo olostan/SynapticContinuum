@@ -41,7 +41,7 @@ void TrajectoryHistoryTable::register_branch(TrajId traj_id,
                                              const PhysHint& fork_hint,
                                              uint64_t created_ms) {
     if (!traj_id.valid()) return;
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     auto it = table_.find(traj_id.id);
     if (it != table_.end()) return;
     evict_oldest_locked();
@@ -57,7 +57,7 @@ void TrajectoryHistoryTable::register_branch(TrajId traj_id,
 
 void TrajectoryHistoryTable::append_step(TrajId traj_id, const TrajStep& step) {
     if (!traj_id.valid()) return;
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     auto it = table_.find(traj_id.id);
     if (it == table_.end()) {
         evict_oldest_locked();
@@ -78,7 +78,7 @@ void TrajectoryHistoryTable::append_step(TrajId traj_id, const TrajStep& step) {
 std::vector<TrajStep> TrajectoryHistoryTable::walk_own(TrajId traj_id, size_t max_k) const {
     std::vector<TrajStep> out;
     if (!traj_id.valid() || max_k == 0) return out;
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     auto it = table_.find(traj_id.id);
     if (it == table_.end()) return out;
     const auto& steps = it->second.steps;
@@ -94,7 +94,7 @@ bool TrajectoryHistoryTable::walk_ancestor(TrajId traj_id,
                                            TrajStep& out_step,
                                            size_t skip_recent) const {
     if (!traj_id.valid()) return false;
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     auto it = table_.find(traj_id.id);
     if (it == table_.end()) return false;
     const auto& rec = it->second;
@@ -120,22 +120,22 @@ bool TrajectoryHistoryTable::walk_ancestor(TrajId traj_id,
 }
 
 bool TrajectoryHistoryTable::has_trajectory(TrajId traj_id) const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     return table_.find(traj_id.id) != table_.end();
 }
 
 size_t TrajectoryHistoryTable::size() const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     return table_.size();
 }
 
 void TrajectoryHistoryTable::clear() {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     table_.clear();
 }
 
 void TrajectoryHistoryTable::serialize_state(std::vector<uint8_t>& out) const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     const uint32_t magic = 0x56345448u;  // "V4TH"
     ser_pod(out, magic);
     const uint32_t n = static_cast<uint32_t>(table_.size());
@@ -179,7 +179,7 @@ bool TrajectoryHistoryTable::deserialize_state(const uint8_t* data, size_t len) 
         }
         tmp.emplace(r.traj_id.id, std::move(r));
     }
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     table_ = std::move(tmp);
     return true;
 }
@@ -189,7 +189,7 @@ bool TrajectoryHistoryTable::deserialize_state(const uint8_t* data, size_t len) 
 // ---------------------------------------------------------------------------
 void GroupHistoryIndex::add_member(GroupId group_id, const GroupMemberEntry& entry) {
     if (!group_id.valid()) return;
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     auto it = groups_.find(group_id.id);
     if (it == groups_.end()) {
         while (groups_.size() >= kMaxGroups && !groups_.empty()) {
@@ -212,7 +212,7 @@ void GroupHistoryIndex::add_member(GroupId group_id, const GroupMemberEntry& ent
 std::vector<GroupMemberEntry> GroupHistoryIndex::get_members(GroupId group_id, size_t max_k) const {
     std::vector<GroupMemberEntry> out;
     if (!group_id.valid() || max_k == 0) return out;
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     auto it = groups_.find(group_id.id);
     if (it == groups_.end()) return out;
     const auto& ms = it->second.members;
@@ -222,17 +222,17 @@ std::vector<GroupMemberEntry> GroupHistoryIndex::get_members(GroupId group_id, s
 }
 
 size_t GroupHistoryIndex::size() const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     return groups_.size();
 }
 
 void GroupHistoryIndex::clear() {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     groups_.clear();
 }
 
 void GroupHistoryIndex::serialize_state(std::vector<uint8_t>& out) const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     const uint32_t magic = 0x56344748u;  // "V4GH"
     ser_pod(out, magic);
     const uint32_t n = static_cast<uint32_t>(groups_.size());
@@ -269,7 +269,7 @@ bool GroupHistoryIndex::deserialize_state(const uint8_t* data, size_t len) {
         }
         tmp.emplace(gid, std::move(b));
     }
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     groups_ = std::move(tmp);
     return true;
 }

@@ -234,6 +234,7 @@ public:
         if (stream_compute_) { cudaStreamDestroy(stream_compute_); stream_compute_ = nullptr; }
         vram_allocated_bytes_ = 0;
         upload_pending_ = false;
+        upload_event_busy_ = false;
         n_slabs_ = rows_per_slab_ = max_model_slots_ = max_batch_items_ = 0;
         initialized_ = false;
     }
@@ -252,8 +253,9 @@ public:
         }
         // AUD-V4-012: Strict payload-before-length async ordering on stream_upload_.
         // Wait for any prior async slab upload before mutating pinned (gen, valid_len) staging.
-        if (upload_pending_) {
+        if (upload_event_busy_) {
             (void)cudaEventSynchronize(ev_upload_done_);
+            upload_event_busy_ = false;
             upload_pending_ = false;
         }
         const auto tu0 = std::chrono::steady_clock::now();
@@ -283,6 +285,7 @@ public:
         telemetry_.slab_upload_bytes += up_bytes;
         telemetry_.slab_upload_ms += std::chrono::duration<double, std::milli>(tu1 - tu0).count();
         upload_pending_ = true;
+        upload_event_busy_ = true;
         return true;
     }
 
@@ -299,6 +302,7 @@ public:
         telemetry_.model_upload_bytes += sizeof(weights);
         telemetry_.model_upload_ms += std::chrono::duration<double, std::milli>(tu1 - tu0).count();
         upload_pending_ = true;
+        upload_event_busy_ = true;
         return true;
     }
 
@@ -784,6 +788,7 @@ private:
 
     bool         initialized_ = false;
     bool         upload_pending_ = false;
+    bool         upload_event_busy_ = false;
     bool         use_compact_h2d_ = true;
     int          device_index_ = 0;
     std::string  device_name_;

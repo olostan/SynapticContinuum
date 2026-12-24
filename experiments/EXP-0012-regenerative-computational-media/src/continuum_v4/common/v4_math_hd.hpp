@@ -7,15 +7,74 @@
 
 #include <cmath>
 
+#if !defined(__CUDA_ARCH__)
+#if defined(__AVX2__)
+#include <immintrin.h>
+#elif defined(__ARM_NEON) || defined(__aarch64__)
+#include <arm_neon.h>
+#endif
+#endif
+
 namespace v4 {
 
 // ---------------------------------------------------------------------------
 // Basic vector helpers
 // ---------------------------------------------------------------------------
 V4_HD float v4_vec_dot(const float* a, const float* b, uint32_t n) {
+#if !defined(__CUDA_ARCH__) && defined(__AVX2__)
+    uint32_t i = 0u;
+    __m256 acc0 = _mm256_setzero_ps();
+    __m256 acc1 = _mm256_setzero_ps();
+    for (; i + 16u <= n; i += 16u) {
+        __m256 a0 = _mm256_loadu_ps(a + i);
+        __m256 b0 = _mm256_loadu_ps(b + i);
+        __m256 a1 = _mm256_loadu_ps(a + i + 8u);
+        __m256 b1 = _mm256_loadu_ps(b + i + 8u);
+#if defined(__FMA__)
+        acc0 = _mm256_fmadd_ps(a0, b0, acc0);
+        acc1 = _mm256_fmadd_ps(a1, b1, acc1);
+#else
+        acc0 = _mm256_add_ps(acc0, _mm256_mul_ps(a0, b0));
+        acc1 = _mm256_add_ps(acc1, _mm256_mul_ps(a1, b1));
+#endif
+    }
+    __m256 sum8 = _mm256_add_ps(acc0, acc1);
+    for (; i + 8u <= n; i += 8u) {
+        __m256 av = _mm256_loadu_ps(a + i);
+        __m256 bv = _mm256_loadu_ps(b + i);
+#if defined(__FMA__)
+        sum8 = _mm256_fmadd_ps(av, bv, sum8);
+#else
+        sum8 = _mm256_add_ps(sum8, _mm256_mul_ps(av, bv));
+#endif
+    }
+    __m128 lo = _mm256_castps256_ps128(sum8);
+    __m128 hi = _mm256_extractf128_ps(sum8, 1);
+    __m128 s4 = _mm_add_ps(lo, hi);
+    __m128 shuf = _mm_movehdup_ps(s4);
+    __m128 sums = _mm_add_ps(s4, shuf);
+    shuf = _mm_movehl_ps(shuf, sums);
+    sums = _mm_add_ss(sums, shuf);
+    float s = _mm_cvtss_f32(sums);
+    for (; i < n; ++i) s += a[i] * b[i];
+    return s;
+#elif !defined(__CUDA_ARCH__) && (defined(__ARM_NEON) || defined(__aarch64__))
+    uint32_t i = 0u;
+    float32x4_t acc0 = vdupq_n_f32(0.0f);
+    float32x4_t acc1 = vdupq_n_f32(0.0f);
+    for (; i + 8u <= n; i += 8u) {
+        acc0 = vfmaq_f32(acc0, vld1q_f32(a + i), vld1q_f32(b + i));
+        acc1 = vfmaq_f32(acc1, vld1q_f32(a + i + 4u), vld1q_f32(b + i + 4u));
+    }
+    float32x4_t s4 = vaddq_f32(acc0, acc1);
+    float s = vaddvq_f32(s4);
+    for (; i < n; ++i) s += a[i] * b[i];
+    return s;
+#else
     float s = 0.0f;
     for (uint32_t i = 0; i < n; ++i) s += a[i] * b[i];
     return s;
+#endif
 }
 
 V4_HD float v4_vec_norm(const float* a, uint32_t n) {

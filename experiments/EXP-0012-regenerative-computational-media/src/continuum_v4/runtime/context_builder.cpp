@@ -1376,9 +1376,13 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
 
     bool placed_slot11 = false;
     if (cfg_.enable_cold_recall && in.has_cold_entries) {
-        std::vector<ColdWindowSummary> cold_hits;
-        slab_store.query_cold_catalog(in.z_head, in.now_ms, 4u, cold_hits, &geom_ref.key);
-        for (const auto& cs : cold_hits) {
+        std::vector<ColdWindowSummary> cold_hits_local;
+        const std::vector<ColdWindowSummary>* cold_hits_ptr = in.pre_queried_cold;
+        if (!cold_hits_ptr) {
+            slab_store.query_cold_catalog(in.z_head, in.now_ms, 4u, cold_hits_local, &geom_ref.key);
+            cold_hits_ptr = &cold_hits_local;
+        }
+        for (const auto& cs : *cold_hits_ptr) {
             float z_s[V4_DIM], z_e[V4_DIM];
             for (uint32_t d = 0; d < V4_DIM; ++d) {
                 z_s[d] = v4_f16_to_f32(cs.z_start_fp16[d]);
@@ -1455,9 +1459,13 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     }
 
     if (!placed_slot11 && in.has_warm_entries) {
-        std::vector<WarmWindowEntry> warm_hits;
-        slab_store.query_warm_catalog(in.z_head, in.now_ms, 4u, warm_hits, &geom_ref.key);
-        for (const auto& w : warm_hits) {
+        std::vector<WarmWindowEntry> warm_hits_local;
+        const std::vector<WarmWindowEntry>* warm_hits_ptr = in.pre_queried_warm;
+        if (!warm_hits_ptr) {
+            slab_store.query_warm_catalog(in.z_head, in.now_ms, 4u, warm_hits_local, &geom_ref.key);
+            warm_hits_ptr = &warm_hits_local;
+        }
+        for (const auto& w : *warm_hits_ptr) {
             if (w.z_start_fp16.size() != V4_DIM || w.z_end_fp16.size() != V4_DIM) continue;
             float z_s[V4_DIM], z_e[V4_DIM];
             for (uint32_t d = 0; d < V4_DIM; ++d) {

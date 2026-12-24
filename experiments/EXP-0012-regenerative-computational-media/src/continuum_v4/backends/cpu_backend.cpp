@@ -5,9 +5,14 @@
 
 #include "../common/v4_math_hd.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstring>
+#include <functional>
+#include <mutex>
+#include <thread>
 #include <vector>
 
 namespace v4 {
@@ -78,6 +83,7 @@ void cpu_add_parent_unique(ActId parents[V4_P1_MAX_CANDS], uint32_t& pcnt, ActId
 
 class CpuBatchBackend final : public IBatchBackend {
 public:
+    ~CpuBatchBackend() override { stop_pool(); }
     const char* name() const override { return "cpu"; }
 
     bool init(const BackendInitConfig& cfg, std::string* err) override {
@@ -118,6 +124,7 @@ public:
         telemetry_.vram_total_bytes = cfg_.lease_cap_bytes;
         telemetry_.vram_free_bytes = (cfg_.lease_cap_bytes > allocated_bytes_)
             ? (cfg_.lease_cap_bytes - allocated_bytes_) : 0ULL;
+        start_pool();
         initialized_ = true;
         return true;
     }
@@ -251,7 +258,15 @@ public:
         double publish_ms = 0.0;
         const float alt_margin = v4_clamp(desc.t1_alt_margin + 0.05f * desc.mod.m[1] + 0.10f * desc.mod.m[2], 0.05f, 0.40f);
 
-        for (uint32_t bi = 0; bi < desc.ready_count; ++bi) {
+        std::atomic<uint32_t> par_useful{0u};
+        std::atomic<uint32_t> par_nonfinite{0u};
+        std::atomic<uint32_t> par_stale{0u};
+        std::atomic<uint32_t> par_committed{0u};
+        const auto t_par0 = std::chrono::steady_clock::now();
+
+        parallel_for_items(desc.ready_count, [&](uint32_t beg, uint32_t end) {
+            uint32_t loc_useful = 0u, loc_nonfinite = 0u, loc_stale = 0u, loc_committed = 0u;
+            for (uint32_t bi = beg; bi < end; ++bi) {
             const PreparedContextItem& it = items[bi];
             BatchOutputItem& out = out_items[bi];
             out = BatchOutputItem{};
@@ -267,7 +282,6 @@ public:
                                                      desc.mod.m[0], 0.0f);
 
             // --- Gather stage ---
-            const auto tg0 = std::chrono::steady_clock::now();
             float z[V4_DIM];
             bool head_leased = cpu_check_lease_covers(
                 leases, lease_count, it.frontier.head_hint.slab_id, it.frontier.head_hint.expected_gen);
@@ -277,25 +291,21 @@ public:
             }
             if (hgs == GatherStatus::NONFINITE) {
                 out.nonfinite_rejected = 1u;
-                local_stats.nonfinite_rejects += 1u;
+                loc_nonfinite += 1u;
                 out.new_status = FrontierStatus::PARKED;
-                const auto tg1 = std::chrono::steady_clock::now();
-                gather_ms += std::chrono::duration<double, std::milli>(tg1 - tg0).count();
                 continue;
             }
             if (hgs != GatherStatus::OK) {
                 out.stale_hint_misses += 1u;
-                local_stats.stale_hint_misses += 1u;
+                loc_stale += 1u;
                 out.new_status = FrontierStatus::PARKED;
-                const auto tg1 = std::chrono::steady_clock::now();
-                gather_ms += std::chrono::duration<double, std::milli>(tg1 - tg0).count();
                 continue;
             }
 
             float z_norm = v4_vec_norm(z, V4_DIM);
             if (!v4_isfinite(z_norm) || z_norm < V4_NORM_EPS) {
                 out.nonfinite_rejected = 1u;
-                local_stats.nonfinite_rejects += 1u;
+                loc_nonfinite += 1u;
                 continue;
             }
 
@@ -317,10 +327,10 @@ public:
                     eff_slots[s].present = 0u;
                     if (sgs == GatherStatus::NONFINITE) {
                         out.nonfinite_rejected = 1u;
-                        local_stats.nonfinite_rejects += 1u;
+                        loc_nonfinite += 1u;
                     } else {
                         out.stale_hint_misses += 1u;
-                        local_stats.stale_hint_misses += 1u;
+                        loc_stale += 1u;
                     }
                 } else {
                     const auto rt = eff_slots[s].discovery_route;
@@ -338,11 +348,8 @@ public:
                 }
             }
             out.primed_used_mask = primed_mask;
-            const auto tg1 = std::chrono::steady_clock::now();
-            gather_ms += std::chrono::duration<double, std::milli>(tg1 - tg0).count();
 
             // --- Compute stage ---
-            const auto tc0 = std::chrono::steady_clock::now();
             float f0_vec[V4_F0_DIM];
             float f1_vec[V4_F1_BASE_DIM];
             if (desc.feature_law == FeatureLaw::F0) {
@@ -379,10 +386,10 @@ public:
                     z_ok = (gs == GatherStatus::OK);
                     if (gs == GatherStatus::NONFINITE) {
                         out.nonfinite_rejected = 1u;
-                        local_stats.nonfinite_rejects += 1u;
+                        loc_nonfinite += 1u;
                     } else if (!z_ok) {
                         out.stale_hint_misses += 1u;
-                        local_stats.stale_hint_misses += 1u;
+                        loc_stale += 1u;
                     }
                 } else {
                     std::memcpy(zi, pc.z_inline, sizeof(zi));
@@ -394,10 +401,10 @@ public:
                     y_ok = (gs == GatherStatus::OK);
                     if (gs == GatherStatus::NONFINITE) {
                         out.nonfinite_rejected = 1u;
-                        local_stats.nonfinite_rejects += 1u;
+                        loc_nonfinite += 1u;
                     } else if (!y_ok) {
                         out.stale_hint_misses += 1u;
-                        local_stats.stale_hint_misses += 1u;
+                        loc_stale += 1u;
                     }
                 } else {
                     std::memcpy(yi, pc.y_inline, sizeof(yi));
@@ -419,7 +426,7 @@ public:
                                                   it.a2_rep_hab, ctx_m, it.d1_disp_offset);
                 } else if (ds == DecodeStatus::NONFINITE) {
                     out.nonfinite_rejected = 1u;
-                    local_stats.nonfinite_rejects += 1u;
+                    loc_nonfinite += 1u;
                 }
             };
 
@@ -436,7 +443,7 @@ public:
                     cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
                 } else if (ds == DecodeStatus::NONFINITE) {
                     out.nonfinite_rejected = 1u;
-                    local_stats.nonfinite_rejects += 1u;
+                    loc_nonfinite += 1u;
                 }
             } else if (desc.pred_law == PredLaw::P1) {
                 cand_count = V4_P1_MAX_CANDS;
@@ -456,7 +463,7 @@ public:
                     cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
                 } else if (ds == DecodeStatus::NONFINITE) {
                     out.nonfinite_rejected = 1u;
-                    local_stats.nonfinite_rejects += 1u;
+                    loc_nonfinite += 1u;
                 }
                 bool any_p1 = false;
                 for (uint32_t k = 0; k < 3u; ++k) if (it.p1_candidates[k].valid) any_p1 = true;
@@ -480,7 +487,7 @@ public:
                     cand_q[0] = v4_t1_score(cand_R[0], it.a1_priming[0], it.a2_rep_hab, ctx_m, it.d1_disp_offset);
                 } else if (ds == DecodeStatus::NONFINITE) {
                     out.nonfinite_rejected = 1u;
-                    local_stats.nonfinite_rejects += 1u;
+                    loc_nonfinite += 1u;
                 }
                 bool any_p1 = false;
                 for (uint32_t k = 0; k < 3u; ++k) if (it.p1_candidates[k].valid) any_p1 = true;
@@ -495,18 +502,15 @@ public:
                 if (cand_valid[k]) ++valid_cands;
                 out.cand_scores[k] = (desc.sel_law == SelLaw::T0) ? cand_R[k] : cand_q[k];
             }
-            local_stats.useful_candidates += valid_cands;
+            loc_useful += valid_cands;
             out.mode_dispersion = v4_mode_dispersion(cand_z, cand_valid, cand_count);
 
             SelectionResult sel =
                 (desc.sel_law == SelLaw::T0)
                     ? v4_eval_t0(cand_R, cand_valid, cand_count)
                     : v4_eval_t1(cand_z, cand_q, cand_valid, cand_count, alt_margin);
-            const auto tc1 = std::chrono::steady_clock::now();
-            compute_ms += std::chrono::duration<double, std::milli>(tc1 - tc0).count();
 
             // --- Publish stage ---
-            const auto tp0 = std::chrono::steady_clock::now();
             if (!sel.park && sel.primary_idx >= 0) {
                 out.emitted_primary = 1u;
                 out.new_status = FrontierStatus::DELAYED;
@@ -543,19 +547,8 @@ public:
                     ? ActId{desc.reserved_id_ns_epoch, desc.reserved_id_base_seq + static_cast<uint64_t>(bi) * 2ULL}
                     : ActId{desc.batch_id + 1u, static_cast<uint64_t>(bi) * 2ULL + 1ULL};
                 out.primary_act_id = res_pid;
-                if (can_write_out && out_cursor < out_limit_u) {
-                    const uint32_t row = out_cursor++;
-                    const size_t flat = static_cast<size_t>(desc.output_slab_id) * cfg_.rows_per_slab + row;
-                    slab_act_ids_[flat] = res_pid;
-                    uint16_t* dst = slab_z_fp16_.data() + flat * V4_DIM;
-                    for (uint32_t d = 0; d < V4_DIM; ++d) dst[d] = v4_f32_to_f16(out.primary_z_fp32[d]);
-                    if (row + 1u > slab_valid_len_[desc.output_slab_id]) {
-                        slab_valid_len_[desc.output_slab_id] = row + 1u;
-                    }
-                    out.primary_row = row;
-                }
                 if (!shadow) {
-                    local_stats.committed_occurrences += 1u;
+                    loc_committed += 1u;
                 }
 
                 if (sel.alt_idx >= 0) {
@@ -565,25 +558,55 @@ public:
                         ? ActId{desc.reserved_id_ns_epoch, desc.reserved_id_base_seq + static_cast<uint64_t>(bi) * 2ULL + 1ULL}
                         : ActId{desc.batch_id + 1u, static_cast<uint64_t>(bi) * 2ULL + 2ULL};
                     out.alt_act_id = res_aid;
-                    if (can_write_out && out_cursor < out_limit_u) {
-                        const uint32_t row = out_cursor++;
-                        const size_t flat = static_cast<size_t>(desc.output_slab_id) * cfg_.rows_per_slab + row;
-                        slab_act_ids_[flat] = res_aid;
-                        uint16_t* dst = slab_z_fp16_.data() + flat * V4_DIM;
-                        for (uint32_t d = 0; d < V4_DIM; ++d) dst[d] = v4_f32_to_f16(out.alt_z_fp32[d]);
-                        if (row + 1u > slab_valid_len_[desc.output_slab_id]) {
-                            slab_valid_len_[desc.output_slab_id] = row + 1u;
-                        }
-                        out.alt_row = row;
-                    }
                     if (!shadow) {
-                        local_stats.committed_occurrences += 1u;
+                        loc_committed += 1u;
                     }
                 }
             }
-            const auto tp1 = std::chrono::steady_clock::now();
-            publish_ms += std::chrono::duration<double, std::milli>(tp1 - tp0).count();
+            }  // for bi
+            par_useful.fetch_add(loc_useful, std::memory_order_relaxed);
+            par_nonfinite.fetch_add(loc_nonfinite, std::memory_order_relaxed);
+            par_stale.fetch_add(loc_stale, std::memory_order_relaxed);
+            par_committed.fetch_add(loc_committed, std::memory_order_relaxed);
+        });
+
+        const auto t_par1 = std::chrono::steady_clock::now();
+        compute_ms = std::chrono::duration<double, std::milli>(t_par1 - t_par0).count();
+        local_stats.useful_candidates = par_useful.load(std::memory_order_relaxed);
+        local_stats.nonfinite_rejects = par_nonfinite.load(std::memory_order_relaxed);
+        local_stats.stale_hint_misses = par_stale.load(std::memory_order_relaxed);
+        local_stats.committed_occurrences = par_committed.load(std::memory_order_relaxed);
+
+        const auto tp_ser0 = std::chrono::steady_clock::now();
+        if (can_write_out) {
+            for (uint32_t bi = 0; bi < desc.ready_count; ++bi) {
+                BatchOutputItem& out = out_items[bi];
+                if (out.emitted_primary && out_cursor < out_limit_u) {
+                    const uint32_t row = out_cursor++;
+                    const size_t flat = static_cast<size_t>(desc.output_slab_id) * cfg_.rows_per_slab + row;
+                    slab_act_ids_[flat] = out.primary_act_id;
+                    uint16_t* dst = slab_z_fp16_.data() + flat * V4_DIM;
+                    for (uint32_t d = 0; d < V4_DIM; ++d) dst[d] = v4_f32_to_f16(out.primary_z_fp32[d]);
+                    if (row + 1u > slab_valid_len_[desc.output_slab_id]) {
+                        slab_valid_len_[desc.output_slab_id] = row + 1u;
+                    }
+                    out.primary_row = row;
+                }
+                if (out.emitted_alt && out_cursor < out_limit_u) {
+                    const uint32_t row = out_cursor++;
+                    const size_t flat = static_cast<size_t>(desc.output_slab_id) * cfg_.rows_per_slab + row;
+                    slab_act_ids_[flat] = out.alt_act_id;
+                    uint16_t* dst = slab_z_fp16_.data() + flat * V4_DIM;
+                    for (uint32_t d = 0; d < V4_DIM; ++d) dst[d] = v4_f32_to_f16(out.alt_z_fp32[d]);
+                    if (row + 1u > slab_valid_len_[desc.output_slab_id]) {
+                        slab_valid_len_[desc.output_slab_id] = row + 1u;
+                    }
+                    out.alt_row = row;
+                }
+            }
         }
+        const auto tp_ser1 = std::chrono::steady_clock::now();
+        publish_ms = std::chrono::duration<double, std::milli>(tp_ser1 - tp_ser0).count();
 
         const auto t_end = std::chrono::steady_clock::now();
         local_stats.stage_gather_ms = gather_ms;
@@ -674,11 +697,102 @@ public:
     }
 
 private:
+    void start_pool() {
+        stop_pool();
+        const unsigned hw = std::thread::hardware_concurrency();
+        pool_num_threads_ = std::min<uint32_t>(6u, std::max<uint32_t>(1u, hw / 2u));
+        pool_stop_ = false;
+        pool_epoch_ = 0ULL;
+        if (pool_num_threads_ > 1u) {
+            const uint32_t n_bg = pool_num_threads_ - 1u;
+            pool_workers_.reserve(n_bg);
+            for (uint32_t wi = 0u; wi < n_bg; ++wi) {
+                const uint32_t widx = wi + 1u;
+                pool_workers_.emplace_back([this, widx]() {
+                    uint64_t my_ep = 0ULL;
+                    while (true) {
+                        uint32_t beg = 0u, end = 0u;
+                        const std::function<void(uint32_t, uint32_t)>* fn = nullptr;
+                        {
+                            std::unique_lock<std::mutex> lk(pool_mu_);
+                            pool_cv_start_.wait(lk, [&]() { return pool_stop_ || pool_epoch_ != my_ep; });
+                            if (pool_stop_) return;
+                            my_ep = pool_epoch_;
+                            const uint32_t total = pool_total_;
+                            const uint32_t nw = pool_active_nw_;
+                            fn = pool_fn_;
+                            if (widx < nw && fn && total > 0u) {
+                                beg = (total * widx) / nw;
+                                end = (total * (widx + 1u)) / nw;
+                            }
+                        }
+                        if (fn && beg < end) (*fn)(beg, end);
+                        {
+                            std::lock_guard<std::mutex> lk(pool_mu_);
+                            if (pool_remaining_ > 0u && --pool_remaining_ == 0u) {
+                                pool_cv_done_.notify_one();
+                            }
+                        }
+                    }
+                });
+            }
+        }
+    }
+
+    void stop_pool() {
+        {
+            std::lock_guard<std::mutex> lk(pool_mu_);
+            pool_stop_ = true;
+        }
+        pool_cv_start_.notify_all();
+        for (auto& t : pool_workers_) {
+            if (t.joinable()) t.join();
+        }
+        pool_workers_.clear();
+    }
+
+    void parallel_for_items(uint32_t total, const std::function<void(uint32_t, uint32_t)>& fn) {
+        if (total == 0u) return;
+        if (pool_workers_.empty() || total < 4u) {
+            fn(0u, total);
+            return;
+        }
+        const uint32_t nw = std::min<uint32_t>(pool_num_threads_, total);
+        {
+            std::lock_guard<std::mutex> lk(pool_mu_);
+            pool_total_ = total;
+            pool_active_nw_ = nw;
+            pool_fn_ = &fn;
+            pool_remaining_ = static_cast<uint32_t>(pool_workers_.size());
+            pool_epoch_ += 1ULL;
+        }
+        pool_cv_start_.notify_all();
+        const uint32_t end0 = total / nw;
+        if (end0 > 0u) fn(0u, end0);
+        {
+            std::unique_lock<std::mutex> lk(pool_mu_);
+            pool_cv_done_.wait(lk, [&]() { return pool_remaining_ == 0u; });
+            pool_fn_ = nullptr;
+        }
+    }
+
     BackendInitConfig cfg_;
     bool initialized_ = false;
     bool proj32_loaded_ = false;
     bool proj32_is_identity_scaled_ = false;
     uint64_t allocated_bytes_ = 0;
+
+    std::vector<std::thread> pool_workers_;
+    std::mutex               pool_mu_;
+    std::condition_variable  pool_cv_start_;
+    std::condition_variable  pool_cv_done_;
+    uint64_t                 pool_epoch_ = 0ULL;
+    uint32_t                 pool_total_ = 0u;
+    uint32_t                 pool_active_nw_ = 1u;
+    uint32_t                 pool_remaining_ = 0u;
+    uint32_t                 pool_num_threads_ = 1u;
+    bool                     pool_stop_ = false;
+    const std::function<void(uint32_t, uint32_t)>* pool_fn_ = nullptr;
 
     std::vector<uint64_t> slab_gen_;
     std::vector<uint32_t> slab_valid_len_;
