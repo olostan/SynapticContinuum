@@ -250,12 +250,90 @@ bool test_endogenous_p1_internal_ordering() {
     return true;
 }
 
+bool test_mixed_history_context_isolation() {
+    // PI Review B1 & B3: test direct -> depicted/reported/archive -> direct (with encounters & sweeps)
+    // and assert bit-exact identical direct readout vs control without foreign episodes,
+    // plus fail-closed deserialization on empty/corrupt/truncated blobs.
+    std::mt19937 rng(20261226u);
+    float x[V4_DIM], y[V4_DIM], z[V4_DIM], f1[V4_DIM], f2[V4_DIM], f3[V4_DIM], e_to[V4_DIM];
+    rand_unit256(rng, x); rand_unit256(rng, y); rand_unit256(rng, z);
+    rand_unit256(rng, f1); rand_unit256(rng, f2); rand_unit256(rng, f3);
+    rand_unit256(rng, e_to);
+
+    ActivitySilentConfig cfg{};
+    cfg.enabled = true;
+    cfg.tension_threshold = 0.05f;
+
+    // Control: DIRECT_OBSERVED (scope=1, td=1) only
+    ActivitySilentTrace ctrl(cfg);
+    ctrl.observe_transition(x, y, 1u, 1u, 1000ULL, 1ULL);
+    ctrl.observe_transition(y, z, 1u, 1u, 2000ULL, 2ULL);
+    ctrl.observe_endogenous_encounter(x, e_to, 0.75f, 1u, 1u, 2500ULL, 2ULL);
+    (void)ctrl.maybe_tension_sweep(3000ULL, 10ULL);
+
+    // Mixed: DIRECT -> DEPICTED(3) + REPORTED(2) + ARCHIVE(5, td=2) -> DIRECT
+    ActivitySilentTrace mix(cfg);
+    mix.observe_transition(x, y, 1u, 1u, 1000ULL, 1ULL);
+    mix.observe_transition(x, f1, 1u, 3u, 1200ULL, 2ULL);  // DEPICTED_MEDIA
+    mix.observe_transition(f1, f2, 1u, 3u, 1300ULL, 3ULL);
+    mix.observe_endogenous_encounter(x, f2, 0.9f, 1u, 3u, 1350ULL, 3ULL);
+    mix.observe_transition(x, f2, 1u, 2u, 1400ULL, 4ULL);  // REPORTED_CLAIM
+    mix.observe_transition(f2, f3, 1u, 2u, 1500ULL, 5ULL);
+    mix.observe_endogenous_encounter(x, f3, 0.9f, 1u, 2u, 1550ULL, 5ULL);
+    mix.observe_transition(x, f3, 2u, 5u, 1600ULL, 6ULL);  // RECORDING_ARCHIVE td=2
+    mix.observe_transition(f3, f1, 2u, 5u, 1700ULL, 7ULL);
+    mix.observe_endogenous_encounter(x, f1, 0.9f, 2u, 5u, 1750ULL, 7ULL);
+    // Return to DIRECT_OBSERVED (same direct transitions & timestamps as ctrl)
+    mix.observe_transition(y, z, 1u, 1u, 2000ULL, 8ULL);
+    mix.observe_endogenous_encounter(x, e_to, 0.75f, 1u, 1u, 2500ULL, 8ULL);
+    for (int k = 0; k < 4; ++k) (void)mix.maybe_tension_sweep(3000ULL, 10ULL);
+
+    float out_ctrl[V4_DIM]{}, out_mix[V4_DIM]{};
+    float str_ctrl = 0.0f, str_mix = 0.0f;
+    uint64_t wm_ctrl = 0, wm_mix = 0;
+    if (!ctrl.query_continuation(x, 1u, 1u, out_ctrl, str_ctrl, &wm_ctrl) ||
+        !mix.query_continuation(x, 1u, 1u, out_mix, str_mix, &wm_mix)) {
+        std::fprintf(stderr, "FAIL: direct query returned false in mixed-history test\n");
+        return false;
+    }
+    float max_diff = 0.0f;
+    for (uint32_t i = 0; i < V4_DIM; ++i) max_diff = std::max(max_diff, std::fabs(out_ctrl[i] - out_mix[i]));
+    if (max_diff > 1e-6f) {
+        std::fprintf(stderr, "FAIL: foreign scope contaminated direct AST bank! max_diff=%.6f\n", max_diff);
+        return false;
+    }
+    float out_rej[V4_DIM]{};
+    float str_rej = 0.0f;
+    if (ctrl.query_continuation(x, 99u, 4u, out_rej, str_rej) || ctrl.stats().scope_domain_rejects == 0ULL) {
+        std::fprintf(stderr, "FAIL: unpopulated scope/domain did not reject\n");
+        return false;
+    }
+    std::vector<uint8_t> good_blob;
+    ctrl.serialize(good_blob);
+    ActivitySilentTrace bad(cfg);
+    if (bad.deserialize(nullptr, 0u) ||
+        bad.deserialize(good_blob.data(), good_blob.size() / 2u)) {
+        std::fprintf(stderr, "FAIL: deserialize accepted null or truncated blob\n");
+        return false;
+    }
+    std::vector<uint8_t> corrupt = good_blob;
+    corrupt[0] ^= 0xFFu;
+    if (bad.deserialize(corrupt.data(), corrupt.size())) {
+        std::fprintf(stderr, "FAIL: deserialize accepted corrupt magic\n");
+        return false;
+    }
+    std::printf("PASS test_mixed_history_context_isolation (direct_diff=%.1e rej=%llu fail_closed=ok)\n",
+                max_diff, static_cast<unsigned long long>(ctrl.stats().scope_domain_rejects));
+    return true;
+}
+
 }  // namespace
 
 int main() {
     bool ok = true;
     ok = test_activity_silent_2hop_and_quiet() && ok;
     ok = test_endogenous_p1_internal_ordering() && ok;
+    ok = test_mixed_history_context_isolation() && ok;
     if (!ok) return 1;
     std::printf("ALL C03 FOUNDATIONS TESTS PASSED\n");
     return 0;

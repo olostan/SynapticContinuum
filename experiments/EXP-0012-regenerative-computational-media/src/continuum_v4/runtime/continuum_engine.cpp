@@ -425,11 +425,21 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
             if (err) *err = "transplant-ast-from failed: " + trr.error;
             return false;
         }
-        if (!trr.payload.activity_silent_state.empty()) {
-            (void)activity_silent_->deserialize(trr.payload.activity_silent_state.data(),
-                                                trr.payload.activity_silent_state.size());
-            last_ast_sweep_ms_ = activity_silent_->last_sweep_ms();
+        if (trr.payload.activity_silent_state.empty()) {
+            if (err) *err = "transplant-ast-from failed: donor checkpoint has empty activity_silent_state";
+            return false;
         }
+        // Fail closed on cross-prefix future leakage (donor watermark > recipient watermark)
+        if (trr.payload.max_public_rel_seq > last_rel_seq_) {
+            if (err) *err = "transplant-ast-from failed: donor release watermark exceeds recipient (cross-prefix leak)";
+            return false;
+        }
+        if (!activity_silent_->deserialize(trr.payload.activity_silent_state.data(),
+                                           trr.payload.activity_silent_state.size())) {
+            if (err) *err = "transplant-ast-from failed: corrupt or incompatible activity_silent_state payload";
+            return false;
+        }
+        last_ast_sweep_ms_ = activity_silent_->last_sweep_ms();
     }
 
     sim_clock_ms_ = (restored && c02_world_ && c02_world_->loaded() && !metrics_.restore_transition_applied)
@@ -2042,7 +2052,9 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     last_rdv_z_by_traj_.erase(last_rdv_z_by_traj_.begin());
                 }
                 last_rdv_z_by_traj_[tkey] = zarr;
-                // Block 2: detect live cross-trajectory Rendezvous collision & feed reciprocal plasticity!
+                // Block 2: other-trajectory Rendezvous shortlist hit -> triggers bounded own-transition
+                // feedback write into the frontier's own context bank (note: counter tracks other-trajectory
+                // shortlist hits after dedup, not proven simultaneous-live collisions or content transfer).
                 if (auto rsnap = rdv_index_->snapshot()) {
                     auto hits = rsnap->query_shortlist(bo.primary_z_fp32, lifetime_ms, 4u, nullptr);
                     for (const auto& hp : hits) {

@@ -2,6 +2,13 @@
 
 **Owner/PI operating agreement, revised 2026-12-14.** Governs future authorized campaigns. Existing frozen protocols and SO18 charter remain unchanged. No active next campaign; #83 withdrawn.
 
+## Enduring developmental iteration directive (2026-12-23)
+
+- **Core loop:** **run → observe → analyze → rethink → improve → run again.**
+- **Hypotheses are disposable; the vision is durable.** Treat specific candidate mechanisms, mathematical laws, and intermediate metrics as replaceable instruments—they earn their place only through genuine developmental consequences in an integrated individual.
+- **Negative results are information for the next iteration.** Preserve rigorous falsification, matched causal controls, and honest null/inconclusive outcomes without suppression or retrospective reframing.
+- **Study the developing individual, not isolated machinery.** Prioritize observing how integrated individuals live, consolidate, remain quiet, reactivate, and acquire new experiences over time rather than optimizing isolated component benchmarks.
+
 ## Research-fleet breadth first; verification and parity after discovery (2026-12-23)
 
 Enduring owner/PI directive ([issue #101 comment 8011177098](https://github.com/olostan/SynapticContinuum/issues/101#issuecomment-8011177098)): **Discovery → engineering → meaningful results → targeted confirmation/qualification.** The multi-node research fleet exists primarily to amplify the breadth and speed of scientific discovery, not to mirror identical verification runs across platforms during exploration.

@@ -86,7 +86,16 @@
 
 ## Decision 8 — Holding Back `I50` Feedback Modulation After Observer-Only Sham Failure (`i50_observer_appraisal_t40m.json`)
 
-- **Experiment:** Ran observer-only `Qwen3.5-9B-MLX-4bit` on `m5` over 12 real prefix-only exact-ledger moments from `L0_LIVING_REF` vs 12 sham-shuffled anchor controls (zero future leakage).
-- **Result:** `real_coherence_mean = 0.3667` (`unc = 0.7383`) vs `sham_coherence_mean = 0.4625` (`unc = 0.6458`), `real - sham = -0.0958`.
-- **Root cause:** Deep endogenous imagined vectors sit in an internal superposed subspace (`centered_cos ≈ 0.05–0.07` to individual past sentences), so single-vector nearest-anchor text projection loses ~94% of their variance.
-- **Decision:** **NOT READY for `I50` feedback modulation.** Refuse to wire LLM appraisal into live plasticity/prioritization until a trajectory-level or causal-perturbation microscope beats sham controls and correlates with independent prospective evidence.
+- **Experiment:** Ran observer-only `Qwen3.5-9B-MLX-4bit` on `m5` over 12 real moments from `L0_LIVING_REF` vs 12 sham-shuffled controls (`real = 0.3667` vs `sham = 0.4625`, `0` paired prospective errors).
+- **PI Review B5 correction:** The original pilot sampled sham anchors across later moments and carried foreign cosine/age metadata, so `zero_future_leakage: true` was invalid for that pilot. We preserve the pilot as **inconclusive/negative** without claiming superposition as the demonstrated cause, fixed `c03_i50_observer_appraisal.py` + `c03_exact_microscope.py` to sample sham anchors strictly within each sample's own prefix, and keep `I50` feedback withheld.
+
+---
+
+## Decision 9 — Bounded Corrective Closeout After PI Review of `396c3e7`
+
+- **B1 (Context isolation):** Upgraded `ActivitySilentTrace` to `V4AS v3` isolated `ContextBank`s keyed by `(scope_bucket(scope_kind), time_domain_id)` so `DIRECT_OBSERVED`, `REPORTED_CLAIM`, `DEPICTED/FICTIONAL`, `RECORDING_ARCHIVE`, and `OTHER` never share `mu32`, `W_obs`, `W_endo`, or consolidation sweeps. Verified `direct_diff = 0.0e+00` on `direct -> depicted/reported/archive -> direct` under TSan (`0` warnings).
+- **B2 (Exact-watermark microscope reanalysis):** Reanalyzed preserved `L0_LIVING_REF` logs using actual `max_public_release_seq`, explicit `role == "IMAGINED"`, and `z_256` alternative vectors (`5` alt vectors present, `mean_alt_branch_centered_div = 0.3439`). Relabeled sparse-sample metrics accurately (`old_chapter_nearest_anchor_rate = 52.75%` with `median cos = 0.1121`, `sampled_traj_reappearance_ge_60s_gap = 120/240` distinct from `13` runtime `dormant_revivals`, `max_sampled_traj_span_sec = 5,441.4s`).
+- **B3 (Transplant downgrade & fail-closed guard):** Relabeled `CF1–CF7` honestly as an exploratory **whole-AST transplant sensitivity pilot** (noting `t≈3m` vs `t≈6m` donor mismatch, differing prospective cohorts, and baseline-subtracted post-fork deltas). Hardened `--transplant-ast-from` to fail closed on absent/corrupt payloads or donor release watermark > recipient watermark.
+- **B4 (Accurate feedback counter labeling):** Documented `rdv_cross_traj_collisions` accurately as other-trajectory Rendezvous shortlist hits triggering own-transition feedback writes (distinguishing trigger vs content contribution and reporting both `74.8×` count and `91.2×` normalized-rate ratios).
+- **B5 (Runtime epistemic quarantine):** Quarantined raw cosine-threshold `RevisionKind::CONTRADICT` emission and trust updates in `runtime/continuum_engine_acq.cpp`; historical `78` revisions in `L0_LIVING_REF` are reclassified as unvalidated geometric reconsideration candidates.
+- **Methodology:** Updated `RESEARCH_METHOD.md` with the enduring developmental iteration directive (**run → observe → analyze → rethink → improve → run again**).

@@ -85,7 +85,6 @@ def main() -> None:
         raise RuntimeError("No curated_ledger_moments in microscope JSON")
 
     rng = random.Random(args.seed)
-    anchor_pool = [a for m in moments for a in m.get("top_anchors", [])]
 
     model, tokenizer = load(args.model)
 
@@ -109,7 +108,14 @@ def main() -> None:
     sham_rows = []
     for m in moments:
         real_ans = ask(build_prompt(m, m["top_anchors"]))
-        sham_anchors = rng.sample(anchor_pool, k=min(3, len(anchor_pool)))
+        # PI Review B5 fix: sample sham anchors STRICTLY from the same moment's own
+        # already-released prefix (same-prefix sham_pool exported by c03_exact_microscope.py,
+        # with fresh prefix-relative age and cosine; zero future anchors or foreign metadata).
+        prefix_pool = m.get("same_prefix_sham_anchors") or []
+        if len(prefix_pool) >= 3:
+            sham_anchors = rng.sample(prefix_pool, k=3)
+        else:
+            sham_anchors = list(prefix_pool) if prefix_pool else list(m["top_anchors"])
         sham_ans = ask(build_prompt(m, sham_anchors))
         real_rows.append({
             "sample_id": m["sample_id"],

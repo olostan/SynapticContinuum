@@ -1,18 +1,24 @@
 #pragma once
-// SynapticContinuum V4 — Campaign 03 Block 2 Unified Activity-Silent Associative Trace.
+// SynapticContinuum V4 — Campaign 03 Unified Activity-Silent Associative Trace (V4AS v3).
 //
-// True reciprocal plasticity between living endogenous trajectories and the medium:
-//   - W_obs_  (32x32, 4 KB): updated by surprise-gated delta rule on observed transitions.
-//   - W_endo_ (32x32, 4 KB): updated BOTH by (a) actual living endogenous cross-trajectory /
-//     rendezvous encounters (observe_endogenous_encounter) AND (b) state-dependent tension-driven
-//     2-hop consolidation sweeps, strictly provenance-capped (max_endo_frob_norm) with zero
-//     external evidence credit.
+// Conservative per-context isolation (PI Review B1):
+//   - All associative state (mu32_, W_obs_, W_endo_, cue ring, cursor, watermark) is strictly
+//     partitioned into isolated ContextBanks keyed by (scope_bucket(scope_kind), time_domain_id).
+//   - DIRECT_OBSERVED (1), REPORTED_CLAIM (2), DEPICTED/FICTIONAL (3), RECORDING_ARCHIVE (4),
+//     and OTHER/UNKNOWN (0) never share matrices, running means, or consolidation sweeps.
+//   - A mixed history direct -> depicted/reported/archive -> direct cannot contaminate direct
+//     queries, endogenous encounters, or consolidation sweeps.
 //
-// Block 2 integrity guarantees:
+// Reciprocal feedback plasticity:
+//   - W_obs_  (32x32 per bank): updated by surprise-gated delta rule on observed transitions.
+//   - W_endo_ (32x32 per bank): updated by (a) living IMAGINED endogenous feedback triggers
+//     (observe_endogenous_encounter, writing own head->output transition within the frontier's
+//     own context bank) and (b) state-dependent tension-driven 2-hop consolidation sweeps,
+//     strictly provenance-capped (max_endo_frob_norm) with zero external evidence credit.
+//
+// Integrity guarantees:
 //   - Cadence-invariant habituation decay (tracks last_decay_ms independently per cue).
-//   - Complete behavioral state serialization (V4AS v2: matrices, ring, cursor, RNG, scheduling,
-//     scope/domain state, and stats) for faithful restore, fork, and twin state transplant.
-//   - Scope, time-domain, and prospective watermark guards on every readout candidate.
+//   - Complete behavioral state serialization (V4AS v3) with fail-closed deserialization.
 
 #include "../common/v4_types.hpp"
 
@@ -30,7 +36,7 @@ struct ActivitySilentConfig {
     float decay_endo          = 0.998f;
     float eta_obs             = 0.65f;
     float eta_endo            = 0.45f;
-    float eta_encounter       = 0.25f;  // bounded step size for living cross-trajectory encounters
+    float eta_encounter       = 0.25f;  // bounded step size for living endogenous feedback writes
     float alpha_endo_read     = 0.65f;
     float tension_threshold   = 0.30f;
     float max_endo_frob_norm  = 3.5f;   // hard provenance cap: prevents self-confirming runaway
@@ -54,8 +60,9 @@ struct ActivitySilentStats {
 
 class ActivitySilentTrace {
 public:
-    static constexpr uint32_t kDim = V4_PROJ32_DIM;  // 32
-    static constexpr size_t   kMaxCues = 64u;
+    static constexpr uint32_t kDim      = V4_PROJ32_DIM;  // 32
+    static constexpr size_t   kMaxCues  = 64u;
+    static constexpr size_t   kMaxBanks = 16u;
 
     explicit ActivitySilentTrace(const ActivitySilentConfig& cfg = ActivitySilentConfig{});
 
@@ -63,7 +70,10 @@ public:
     void set_config(const ActivitySilentConfig& cfg);
     ActivitySilentConfig config() const;
 
-    // Record an observed transition z_prev -> z_curr (strictly external OBSERVED_REPORT).
+    // Conservative scope bucket mapping: strictly isolates DIRECT, REPORTED, DEPICTED/FICTIONAL, ARCHIVE, OTHER.
+    static uint8_t scope_bucket_of(uint8_t scope_kind);
+
+    // Record an observed transition z_prev -> z_curr strictly within its (scope_bucket, time_domain_id) bank.
     float observe_transition(const float z_prev[V4_DIM],
                              const float z_curr[V4_DIM],
                              uint32_t time_domain_id,
@@ -71,8 +81,8 @@ public:
                              uint64_t lifetime_ms,
                              uint64_t public_release_seq);
 
-    // True reciprocal write: an actual living IMAGINED cross-trajectory / RDV encounter
-    // writes a bounded, provenance-capped update directly into W_endo_.
+    // Reciprocal feedback write: living IMAGINED transition writes a bounded, provenance-capped
+    // update into W_endo_ strictly within its own (scope_bucket, time_domain_id) bank.
     bool observe_endogenous_encounter(const float z_from[V4_DIM],
                                       const float z_to[V4_DIM],
                                       float encounter_strength,
@@ -81,10 +91,11 @@ public:
                                       uint64_t lifetime_ms,
                                       uint64_t max_public_release_seq);
 
-    // State-dependent endogenous opportunity with cadence-invariant habituation decay.
+    // State-dependent endogenous consolidation with cadence-invariant habituation decay.
+    // Sweeps strictly within each isolated context bank (never mixes across banks).
     bool maybe_tension_sweep(uint64_t lifetime_ms, uint64_t seq_cap);
 
-    // Query continuous activity-silent continuation with scope/time-domain/watermark guards.
+    // Query continuous activity-silent continuation strictly from the matching context bank.
     bool query_continuation(const float z_head[V4_DIM],
                             uint32_t frontier_time_domain_id,
                             uint8_t frontier_scope_kind,
@@ -111,26 +122,36 @@ private:
         uint8_t  pad[3]         = {0};
     };
 
-    void project_centered_locked(const float z[V4_DIM], float out[kDim]) const;
-    void update_mean_locked(const float z[V4_DIM]);
-    static bool scope_compatible(uint8_t a, uint8_t b);
+    struct ContextBank {
+        uint8_t  scope_bucket           = 0u;
+        uint8_t  pad[3]                 = {0};
+        uint32_t time_domain_id         = 1u;
+        uint64_t mu_count               = 0;
+        uint64_t obs_writes             = 0;
+        uint64_t max_public_release_seq = 0;
+        float    mu32[kDim]{};
+        float    W_obs[kDim * kDim]{};
+        float    W_endo[kDim * kDim]{};
+        std::vector<CueEntry> cues;
+        size_t   cue_cursor             = 0;
+    };
+
+    ContextBank* find_bank_locked(uint8_t scope_bucket, uint32_t time_domain_id);
+    const ContextBank* find_bank_locked(uint8_t scope_bucket, uint32_t time_domain_id) const;
+    ContextBank* get_or_create_bank_locked(uint8_t scope_bucket, uint32_t time_domain_id);
+    static void project_centered(const ContextBank& bank, const float z[V4_DIM], float out[kDim]);
+    static void update_mean(ContextBank& bank, const float z[V4_DIM]);
     static float apply_mat(const float W[kDim * kDim], const float x[kDim], float out[kDim]);
     static void delta_write(float W[kDim * kDim], const float key[kDim], const float val[kDim], float eta);
     static float frob_norm(const float W[kDim * kDim]);
     static void cap_frob_norm(float W[kDim * kDim], float max_norm);
+    void refresh_aggregate_norms_locked();
 
     mutable std::mutex mu_;
     ActivitySilentConfig cfg_;
-    float mu32_[kDim]{};
-    uint64_t mu_count_ = 0;
-    float W_obs_[kDim * kDim]{};
-    float W_endo_[kDim * kDim]{};
-    std::vector<CueEntry> cues_;
-    size_t cue_cursor_ = 0;
+    std::vector<ContextBank> banks_;
     uint64_t sham_rng_ = 0xC03A5715ULL;
     uint64_t last_sweep_ms_ = 0;
-    uint32_t dominant_time_domain_id_ = 1u;
-    uint8_t  last_scope_kind_ = 0u;
     mutable ActivitySilentStats stats_{};
 };
 

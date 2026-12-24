@@ -1,0 +1,22 @@
+{
+  "/mnt/work/v4_scratch/campaign03/runs/L0_LIVING_REF/telemetry.jsonl": {
+    "size_bytes": 1954708,
+    "sha256": "1f2f4d1d103087e4879bb6c96f41cbfdb7548a3949221e9d71dd6e94120163c9"
+  },
+  "/mnt/work/v4_scratch/campaign03/runs/L0_LIVING_REF/microscope_samples.jsonl": {
+    "size_bytes": 10594347,
+    "sha256": "d9431ed15c54bb270cc00571c6f7ed02440c9937bb0998a0920ce18dded569e2"
+  },
+  "/mnt/work/v4_scratch/campaign03/runs/L0_LIVING_REF/snapshots/ckpt_t22m/ckpt_latest.v4c": {
+    "size_bytes": 59659494,
+    "sha256": "94964ab76dfc95b036a54dcd8f5b951c257166cd0d6b3105aece6adbe5d557c7"
+  },
+  "/mnt/work/v4_scratch/campaign03/runs/L1_DIVERGENT_INHIBIT/telemetry.jsonl": {
+    "size_bytes": 451995,
+    "sha256": "ded95aa4287fe86b38961992dd590eb56365e78d9e9708cfe4e2acfbdac00700"
+  },
+  "/mnt/work/v4_scratch/campaign03/runs/L1_DIVERGENT_INHIBIT/ckpt_live/ckpt_latest.v4c": {
+    "size_bytes": 57215470,
+    "sha256": "701b1e8fbad9c1ae3463a659e7e9fd2daf4c86d316eac3517fdcb796fab41609"
+  }
+}

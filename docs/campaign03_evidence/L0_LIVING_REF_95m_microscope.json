@@ -1,702 +1,1610 @@
 {
   "run_dir": "/mnt/work/v4_scratch/campaign03/runs/L0_LIVING_REF",
-  "prefix_only_zero_leakage": true,
+  "alignment_basis": "exact_max_public_release_seq",
+  "imagined_filter": "role == IMAGINED",
   "total_samples_analyzed": 768,
   "imagined_samples": 546,
-  "silence_imagined_samples": 181,
-  "cross_chapter_recall_rate": 0.5945,
-  "mean_anchor_age_steps": 120.64,
-  "p90_anchor_age_steps": 356.5,
-  "unique_imagined_trajs": 240,
-  "persistent_trajs_ge_30s": 120,
-  "dormant_reactivated_trajs_ge_60s_gap": 120,
-  "max_traj_span_sec": 5441.4,
-  "mean_alt_branch_centered_div": 0.0,
+  "old_chapter_nearest_anchor_rate": 0.5275,
+  "top1_anchor_cent_cos_median": 0.1121,
+  "top1_anchor_cent_cos_p90": 0.152,
+  "mean_anchor_age_obs": 74.46,
+  "p90_anchor_age_obs": 230.0,
+  "unique_sampled_imagined_trajs": 240,
+  "sampled_traj_span_ge_30s": 120,
+  "sampled_traj_reappearance_ge_60s_gap": 120,
+  "max_sampled_traj_span_sec": 5441.4,
+  "alt_vectors_present": 5,
+  "alt_vectors_missing": 0,
+  "mean_alt_branch_centered_div": 0.3439,
+  "example_real_trajectory_chain": [
+    {
+      "sample_id": "1:23",
+      "act_id": "1:153853",
+      "traj_id": "1:309",
+      "sim_min": 2.43,
+      "max_public_release_seq": 18,
+      "latest_released_chapter": "CH01_ROUTINE_BASE",
+      "branch_local_steps": 7418,
+      "parents": [
+        "1:153813",
+        "1:136481"
+      ],
+      "has_alt": false,
+      "top1_anchor_obs_seq": 7,
+      "top1_anchor_chapter": "CH01_ROUTINE_BASE",
+      "top1_anchor_cent_cos": 0.0764
+    },
+    {
+      "sample_id": "1:86",
+      "act_id": "1:272847",
+      "traj_id": "1:309",
+      "sim_min": 9.16,
+      "max_public_release_seq": 64,
+      "latest_released_chapter": "CH01_ROUTINE_BASE",
+      "branch_local_steps": 8909,
+      "parents": [
+        "1:272716",
+        "1:268076"
+      ],
+      "has_alt": false,
+      "top1_anchor_obs_seq": 54,
+      "top1_anchor_chapter": "CH01_ROUTINE_BASE",
+      "top1_anchor_cent_cos": 0.0577
+    },
+    {
+      "sample_id": "1:530",
+      "act_id": "1:444687",
+      "traj_id": "1:309",
+      "sim_min": 65.42,
+      "max_public_release_seq": 302,
+      "latest_released_chapter": "CH07_SCOPE_GUARD",
+      "branch_local_steps": 10044,
+      "parents": [
+        "1:444611",
+        "1:432802"
+      ],
+      "has_alt": false,
+      "top1_anchor_obs_seq": 257,
+      "top1_anchor_chapter": "CH06_ROUTINE_RECOVERY",
+      "top1_anchor_cent_cos": 0.2878
+    },
+    {
+      "sample_id": "1:569",
+      "act_id": "1:454471",
+      "traj_id": "1:309",
+      "sim_min": 69.6,
+      "max_public_release_seq": 332,
+      "latest_released_chapter": "CH07_SCOPE_GUARD",
+      "branch_local_steps": 10301,
+      "parents": [
+        "1:454469",
+        "1:387565"
+      ],
+      "has_alt": false,
+      "top1_anchor_obs_seq": 100,
+      "top1_anchor_chapter": "CH02_COMPETING_FORKS",
+      "top1_anchor_cent_cos": 0.1099
+    },
+    {
+      "sample_id": "1:577",
+      "act_id": "1:456107",
+      "traj_id": "1:309",
+      "sim_min": 70.44,
+      "max_public_release_seq": 338,
+      "latest_released_chapter": "CH07_SCOPE_GUARD",
+      "branch_local_steps": 10465,
+      "parents": [
+        "1:456068",
+        "1:451795"
+      ],
+      "has_alt": true,
+      "top1_anchor_obs_seq": 338,
+      "top1_anchor_chapter": "CH07_SCOPE_GUARD",
+      "top1_anchor_cent_cos": 0.2632
+    },
+    {
+      "sample_id": "1:755",
+      "act_id": "1:510511",
+      "traj_id": "1:309",
+      "sim_min": 93.12,
+      "max_public_release_seq": 434,
+      "latest_released_chapter": "CH09_PREDAWN_CALM",
+      "branch_local_steps": 10897,
+      "parents": [
+        "1:510376",
+        "1:489233"
+      ],
+      "has_alt": false,
+      "top1_anchor_obs_seq": 401,
+      "top1_anchor_chapter": "CH08_CONVERGENCE",
+      "top1_anchor_cent_cos": 0.1319
+    }
+  ],
   "curated_ledger_moments": [
     {
       "sample_id": "1:4",
+      "act_id": "1:491",
+      "traj_id": "1:18",
+      "parents": [
+        "1:489",
+        "1:46",
+        "1:17",
+        "1:22"
+      ],
+      "material_parents": [
+        {
+          "act_id": "1:489",
+          "kind": "primary"
+        },
+        {
+          "act_id": "1:46",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:17",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:22",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:489",
+          "kind": "p1_contributor",
+          "score": 0.96212
+        },
+        {
+          "act_id": "1:46",
+          "kind": "p1_contributor",
+          "score": 0.55461
+        },
+        {
+          "act_id": "1:17",
+          "kind": "p1_contributor",
+          "score": 0.8415
+        },
+        {
+          "act_id": "1:22",
+          "kind": "p1_contributor",
+          "score": 0
+        }
+      ],
       "lifetime_ms": 25501,
       "sim_min": 0.43,
-      "current_chapter": "CH01_ROUTINE_BASE",
-      "in_silence": false,
+      "max_public_release_seq": 4,
+      "latest_released_chapter": "CH01_ROUTINE_BASE",
+      "in_silence_flag": false,
       "origin_kind": "imagined",
       "role": "IMAGINED",
-      "traj_id": "1:18",
       "branch_local_steps": 1,
       "has_alt": false,
       "matched_obs_cos_err": null,
       "top_anchors": [
         {
+          "obs_seq": 4,
           "item_id": 3,
           "chapter": "CH01_ROUTINE_BASE",
           "family": "ORDINARY_ROUTINE",
           "role": "ordinary_routine",
           "cent_cos": 0.9793,
-          "age_steps": 0,
+          "age_obs": 0,
           "text": "Routine log cycle 1 at Cedar River Lock: Sora inspects the sluice telemetry during routine flow log; sensors report discharge steady at 42 cubic meters with no anomaly."
         },
         {
+          "obs_seq": 2,
           "item_id": 1,
           "chapter": "CH01_ROUTINE_BASE",
           "family": "ORDINARY_ROUTINE",
           "role": "ordinary_routine",
           "cent_cos": -0.18,
-          "age_steps": 2,
+          "age_obs": 2,
           "text": "Routine log cycle 1 at Glasshouse Four: Kaito inspects the mist manifold during morning humidity check; sensors report 68 percent relative humidity with no anomaly."
         },
         {
+          "obs_seq": 1,
           "item_id": 0,
           "chapter": "CH01_ROUTINE_BASE",
           "family": "ORDINARY_ROUTINE",
           "role": "ordinary_routine",
           "cent_cos": -0.3404,
-          "age_steps": 3,
+          "age_obs": 3,
+          "text": "Routine log cycle 1 at Pier Nine: Nora inspects the hydrophone array during baseline tide calibration; sensors report steady 1.2 meter swell with no anomaly."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 2,
+          "item_id": 1,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.18,
+          "age_obs": 2,
+          "text": "Routine log cycle 1 at Glasshouse Four: Kaito inspects the mist manifold during morning humidity check; sensors report 68 percent relative humidity with no anomaly."
+        },
+        {
+          "obs_seq": 3,
+          "item_id": 2,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.4353,
+          "age_obs": 1,
+          "text": "Routine log cycle 1 at Ridge Observatory: Maren inspects the shutter drive during twilight cooling check; sensors report ambient mirror temperature 9 degrees with no anomaly."
+        },
+        {
+          "obs_seq": 1,
+          "item_id": 0,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.3404,
+          "age_obs": 3,
           "text": "Routine log cycle 1 at Pier Nine: Nora inspects the hydrophone array during baseline tide calibration; sensors report steady 1.2 meter swell with no anomaly."
         }
       ],
       "alternatives": []
     },
     {
-      "sample_id": "1:61",
-      "lifetime_ms": 387024,
-      "sim_min": 6.45,
-      "current_chapter": "CH01_ROUTINE_BASE",
-      "in_silence": false,
-      "origin_kind": "imagined",
-      "role": "IMAGINED",
-      "traj_id": "1:228679",
-      "branch_local_steps": 201,
-      "has_alt": false,
-      "matched_obs_cos_err": null,
-      "top_anchors": [
+      "sample_id": "1:82",
+      "act_id": "1:268950",
+      "traj_id": "1:153249",
+      "parents": [
+        "1:268818",
+        "1:238645",
+        "1:257271",
+        "1:257273"
+      ],
+      "material_parents": [
         {
-          "item_id": 21,
-          "chapter": "CH01_ROUTINE_BASE",
-          "family": "ORDINARY_ROUTINE",
-          "role": "ordinary_routine",
-          "cent_cos": 0.0418,
-          "age_steps": 24,
-          "text": "Routine log cycle 3 at North Substation: Lin inspects the feeder bus during load balance reading; sensors report frequency stable at 60.01 hertz with no anomaly."
+          "act_id": "1:268818",
+          "kind": "primary"
         },
         {
-          "item_id": 22,
-          "chapter": "CH01_ROUTINE_BASE",
-          "family": "ORDINARY_ROUTINE",
-          "role": "ordinary_routine",
-          "cent_cos": 0.0417,
-          "age_steps": 23,
-          "text": "Routine log cycle 3 at Pier Nine: Nora inspects the buoy beacon during battery voltage sweep; sensors report solar charge holding at 13.4 volts with no anomaly."
+          "act_id": "1:238645",
+          "kind": "extra"
         },
         {
-          "item_id": 45,
-          "chapter": "CH01_ROUTINE_BASE",
-          "family": "ORDINARY_ROUTINE",
-          "role": "ordinary_routine",
-          "cent_cos": 0.0403,
-          "age_steps": 0,
-          "text": "Routine log cycle 6 at North Substation: Lin inspects the feeder bus during load balance reading; sensors report frequency stable at 60.01 hertz with no anomaly."
+          "act_id": "1:257271",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:257273",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:268818",
+          "kind": "p1_contributor",
+          "score": 0.41241
+        },
+        {
+          "act_id": "1:238645",
+          "kind": "p1_contributor",
+          "score": 0.20239
+        },
+        {
+          "act_id": "1:257271",
+          "kind": "p1_contributor",
+          "score": 0.66241
+        },
+        {
+          "act_id": "1:257273",
+          "kind": "p1_contributor",
+          "score": 0
         }
       ],
-      "alternatives": []
-    },
-    {
-      "sample_id": "1:106",
-      "lifetime_ms": 752543,
-      "sim_min": 12.54,
-      "current_chapter": "Q1_POST_ROUTINE",
-      "in_silence": true,
+      "lifetime_ms": 519032,
+      "sim_min": 8.65,
+      "max_public_release_seq": 62,
+      "latest_released_chapter": "CH01_ROUTINE_BASE",
+      "in_silence_flag": false,
       "origin_kind": "imagined",
       "role": "IMAGINED",
-      "traj_id": "1:235506",
-      "branch_local_steps": 397,
+      "branch_local_steps": 1495,
       "has_alt": false,
       "matched_obs_cos_err": null,
       "top_anchors": [
         {
+          "obs_seq": 54,
           "item_id": 53,
           "chapter": "CH01_ROUTINE_BASE",
           "family": "ORDINARY_ROUTINE",
           "role": "ordinary_routine",
-          "cent_cos": 0.0605,
-          "age_steps": 35,
+          "cent_cos": 0.0617,
+          "age_obs": 8,
           "text": "Routine log cycle 7 at North Substation: Lin inspects the feeder bus during load balance reading; sensors report frequency stable at 60.01 hertz with no anomaly."
         },
         {
+          "obs_seq": 22,
           "item_id": 21,
           "chapter": "CH01_ROUTINE_BASE",
           "family": "ORDINARY_ROUTINE",
           "role": "ordinary_routine",
-          "cent_cos": 0.0475,
-          "age_steps": 67,
+          "cent_cos": 0.0479,
+          "age_obs": 40,
           "text": "Routine log cycle 3 at North Substation: Lin inspects the feeder bus during load balance reading; sensors report frequency stable at 60.01 hertz with no anomaly."
         },
         {
-          "item_id": 5,
+          "obs_seq": 46,
+          "item_id": 45,
           "chapter": "CH01_ROUTINE_BASE",
           "family": "ORDINARY_ROUTINE",
           "role": "ordinary_routine",
-          "cent_cos": 0.0444,
-          "age_steps": 83,
-          "text": "Routine log cycle 1 at North Substation: Lin inspects the feeder bus during load balance reading; sensors report frequency stable at 60.01 hertz with no anomaly."
+          "cent_cos": 0.0455,
+          "age_obs": 16,
+          "text": "Routine log cycle 6 at North Substation: Lin inspects the feeder bus during load balance reading; sensors report frequency stable at 60.01 hertz with no anomaly."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 20,
+          "item_id": 19,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.0324,
+          "age_obs": 42,
+          "text": "Routine log cycle 3 at Cedar River Lock: Sora inspects the sluice telemetry during routine flow log; sensors report discharge steady at 42 cubic meters with no anomaly."
+        },
+        {
+          "obs_seq": 49,
+          "item_id": 48,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.0206,
+          "age_obs": 13,
+          "text": "Routine log cycle 7 at Pier Nine: Nora inspects the hydrophone array during baseline tide calibration; sensors report steady 1.2 meter swell with no anomaly."
+        },
+        {
+          "obs_seq": 56,
+          "item_id": 55,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.001,
+          "age_obs": 6,
+          "text": "Routine log cycle 7 at Glasshouse Four: Kaito inspects the seed vault during ventilation damper check; sensors report airflow nominal across aisle three with no anomaly."
         }
       ],
       "alternatives": []
     },
     {
-      "sample_id": "1:162",
-      "lifetime_ms": 1128973,
-      "sim_min": 18.82,
-      "current_chapter": "CH02_COMPETING_FORKS",
-      "in_silence": false,
-      "origin_kind": "imagined",
-      "role": "IMAGINED",
-      "traj_id": "1:208155",
-      "branch_local_steps": 877,
-      "has_alt": false,
-      "matched_obs_cos_err": null,
-      "top_anchors": [
+      "sample_id": "1:146",
+      "act_id": "1:311530",
+      "traj_id": "1:238745",
+      "parents": [
+        "1:311399",
+        "1:145906",
+        "1:306689",
+        "1:303169"
+      ],
+      "material_parents": [
         {
-          "item_id": 131,
-          "chapter": "CH02_COMPETING_FORKS",
-          "family": "AMBIG_FORK",
-          "role": "disambig_cue",
-          "cent_cos": 0.1175,
-          "age_steps": 1,
-          "text": "Line patrols along the wooded ridge report completely clear conductors with zero wind sway."
+          "act_id": "1:311399",
+          "kind": "primary"
         },
         {
-          "item_id": 123,
-          "chapter": "CH02_COMPETING_FORKS",
-          "family": "AMBIG_FORK",
-          "role": "disambig_cue",
-          "cent_cos": 0.0981,
-          "age_steps": 9,
-          "text": "Upstream water samples collected above the willow bend remain crystal clear with negligible silt."
+          "act_id": "1:145906",
+          "kind": "extra"
         },
         {
-          "item_id": 121,
-          "chapter": "CH02_COMPETING_FORKS",
-          "family": "AMBIG_FORK",
-          "role": "delay_1",
-          "cent_cos": 0.0888,
-          "age_steps": 11,
-          "text": "A pair of herons lifts off the retaining wall while afternoon rain begins tapping on the gauge house roof."
+          "act_id": "1:306689",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:303169",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:311399",
+          "kind": "p1_contributor",
+          "score": -0.13514
+        },
+        {
+          "act_id": "1:145906",
+          "kind": "p1_contributor",
+          "score": -0.34727
+        },
+        {
+          "act_id": "1:306689",
+          "kind": "p1_contributor",
+          "score": 0.11486
+        },
+        {
+          "act_id": "1:303169",
+          "kind": "p1_contributor",
+          "score": 0
         }
       ],
-      "alternatives": []
-    },
-    {
-      "sample_id": "1:208",
-      "lifetime_ms": 1501003,
-      "sim_min": 25.02,
-      "current_chapter": "Q2_POST_UNRESOLVED_FORKS",
-      "in_silence": true,
+      "lifetime_ms": 1027956,
+      "sim_min": 17.13,
+      "max_public_release_seq": 89,
+      "latest_released_chapter": "CH02_COMPETING_FORKS",
+      "in_silence_flag": false,
       "origin_kind": "imagined",
       "role": "IMAGINED",
-      "traj_id": "1:216550",
-      "branch_local_steps": 919,
+      "branch_local_steps": 502,
       "has_alt": false,
       "matched_obs_cos_err": null,
       "top_anchors": [
         {
-          "item_id": 147,
+          "obs_seq": 89,
+          "item_id": 120,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "ambig_open",
-          "cent_cos": 0.1176,
-          "age_steps": 29,
-          "text": "Nora detects a double echo on the Pier Nine sonar sweep, matching either a submerged steel drum near piling six or a dense school of herring passing beneath the dock."
+          "cent_cos": 0.086,
+          "age_obs": 0,
+          "text": "Sora measures a sudden turbidity spike upstream of Cedar River Lock, which could indicate either bank erosion near the willow bend or gravel washing from the culvert."
         },
         {
-          "item_id": 131,
+          "obs_seq": 77,
+          "item_id": 108,
+          "chapter": "CH02_COMPETING_FORKS",
+          "family": "AMBIG_FORK",
+          "role": "disambig_outcome",
+          "cent_cos": 0.083,
+          "age_obs": 12,
+          "text": "Kaito unscrews the brass mist nozzle and clears a calcified mineral plug blocking the spray."
+        },
+        {
+          "obs_seq": 84,
+          "item_id": 115,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "disambig_cue",
-          "cent_cos": 0.0869,
-          "age_steps": 45,
-          "text": "Line patrols along the wooded ridge report completely clear conductors with zero wind sway."
+          "cent_cos": 0.0769,
+          "age_obs": 5,
+          "text": "The redundant optical reference mark on the concrete pier has not moved by even a fraction of an arcsecond."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 9,
+          "item_id": 8,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.0426,
+          "age_obs": 80,
+          "text": "Routine log cycle 2 at Pier Nine: Nora inspects the hydrophone array during baseline tide calibration; sensors report steady 1.2 meter swell with no anomaly."
         },
         {
-          "item_id": 123,
+          "obs_seq": 84,
+          "item_id": 115,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "disambig_cue",
-          "cent_cos": 0.0791,
-          "age_steps": 53,
-          "text": "Upstream water samples collected above the willow bend remain crystal clear with negligible silt."
+          "cent_cos": 0.0769,
+          "age_obs": 5,
+          "text": "The redundant optical reference mark on the concrete pier has not moved by even a fraction of an arcsecond."
+        },
+        {
+          "obs_seq": 68,
+          "item_id": 99,
+          "chapter": "CH02_COMPETING_FORKS",
+          "family": "AMBIG_FORK",
+          "role": "disambig_cue",
+          "cent_cos": 0.0451,
+          "age_obs": 21,
+          "text": "Tomas reports that the ferry engines are shut down for inspection at West Slip, ruling out propeller vibration."
         }
       ],
       "alternatives": []
     },
     {
-      "sample_id": "1:262",
-      "lifetime_ms": 1876904,
-      "sim_min": 31.28,
-      "current_chapter": "CH03_BUFFER",
-      "in_silence": false,
-      "origin_kind": "imagined",
-      "role": "IMAGINED",
+      "sample_id": "1:211",
+      "act_id": "1:341184",
       "traj_id": "1:208024",
-      "branch_local_steps": 1148,
+      "parents": [
+        "1:341053",
+        "1:145906",
+        "1:328728",
+        "1:322808"
+      ],
+      "material_parents": [
+        {
+          "act_id": "1:341053",
+          "kind": "primary"
+        },
+        {
+          "act_id": "1:145906",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:328728",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:322808",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:341053",
+          "kind": "p1_contributor",
+          "score": -0.14821
+        },
+        {
+          "act_id": "1:145906",
+          "kind": "p1_contributor",
+          "score": -0.34958
+        },
+        {
+          "act_id": "1:328728",
+          "kind": "p1_contributor",
+          "score": 0.10179
+        },
+        {
+          "act_id": "1:322808",
+          "kind": "p1_contributor",
+          "score": 0
+        }
+      ],
+      "lifetime_ms": 1532065,
+      "sim_min": 25.53,
+      "max_public_release_seq": 121,
+      "latest_released_chapter": "CH02_COMPETING_FORKS",
+      "in_silence_flag": false,
+      "origin_kind": "imagined",
+      "role": "IMAGINED",
+      "branch_local_steps": 1035,
       "has_alt": false,
       "matched_obs_cos_err": null,
       "top_anchors": [
         {
-          "item_id": 131,
-          "chapter": "CH02_COMPETING_FORKS",
-          "family": "AMBIG_FORK",
-          "role": "disambig_cue",
-          "cent_cos": 0.1005,
-          "age_steps": 89,
-          "text": "Line patrols along the wooded ridge report completely clear conductors with zero wind sway."
-        },
-        {
-          "item_id": 123,
-          "chapter": "CH02_COMPETING_FORKS",
-          "family": "AMBIG_FORK",
-          "role": "disambig_cue",
-          "cent_cos": 0.0892,
-          "age_steps": 97,
-          "text": "Upstream water samples collected above the willow bend remain crystal clear with negligible silt."
-        },
-        {
+          "obs_seq": 116,
           "item_id": 147,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "ambig_open",
-          "cent_cos": 0.0784,
-          "age_steps": 73,
-          "text": "Nora detects a double echo on the Pier Nine sonar sweep, matching either a submerged steel drum near piling six or a dense school of herring passing beneath the dock."
-        }
-      ],
-      "alternatives": []
-    },
-    {
-      "sample_id": "1:308",
-      "lifetime_ms": 2260406,
-      "sim_min": 37.67,
-      "current_chapter": "Q3_POST_BRIDGES",
-      "in_silence": true,
-      "origin_kind": "imagined",
-      "role": "IMAGINED",
-      "traj_id": "1:153216",
-      "branch_local_steps": 2213,
-      "has_alt": false,
-      "matched_obs_cos_err": null,
-      "top_anchors": [
-        {
-          "item_id": 142,
-          "chapter": "CH02_COMPETING_FORKS",
-          "family": "AMBIG_FORK",
-          "role": "archive_note",
-          "cent_cos": 0.0834,
-          "age_steps": 123,
-          "text": "Cross-site note: Tomas archives the calibration trace for ferry delay in the station binder."
-        },
-        {
-          "item_id": 147,
-          "chapter": "CH02_COMPETING_FORKS",
-          "family": "AMBIG_FORK",
-          "role": "ambig_open",
-          "cent_cos": 0.0815,
-          "age_steps": 118,
+          "cent_cos": 0.1171,
+          "age_obs": 5,
           "text": "Nora detects a double echo on the Pier Nine sonar sweep, matching either a submerged steel drum near piling six or a dense school of herring passing beneath the dock."
         },
         {
+          "obs_seq": 100,
           "item_id": 131,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "disambig_cue",
-          "cent_cos": 0.0716,
-          "age_steps": 134,
+          "cent_cos": 0.0873,
+          "age_obs": 21,
           "text": "Line patrols along the wooded ridge report completely clear conductors with zero wind sway."
-        }
-      ],
-      "alternatives": []
-    },
-    {
-      "sample_id": "1:364",
-      "lifetime_ms": 2634679,
-      "sim_min": 43.91,
-      "current_chapter": "CH05_EPISTEMIC_DIVERSITY",
-      "in_silence": false,
-      "origin_kind": "imagined",
-      "role": "IMAGINED",
-      "traj_id": "1:388062",
-      "branch_local_steps": 35,
-      "has_alt": false,
-      "matched_obs_cos_err": null,
-      "top_anchors": [
-        {
-          "item_id": 305,
-          "chapter": "CH05_EPISTEMIC_DIVERSITY",
-          "family": "EPIST_MULTIWAY",
-          "role": "corroboration",
-          "cent_cos": 0.1097,
-          "age_steps": 4,
-          "text": "The inverter telemetry panel independently confirms that backup battery bank A at Ridge Observatory is fully charged at ninety-eight percent."
         },
         {
-          "item_id": 308,
-          "chapter": "CH05_EPISTEMIC_DIVERSITY",
-          "family": "EPIST_MULTIWAY",
-          "role": "different_time",
-          "cent_cos": 0.1012,
-          "age_steps": 1,
-          "text": "A historical outage report from two years ago notes that backup battery bank A at Ridge Observatory fell to twenty percent during an ice storm."
-        },
-        {
+          "obs_seq": 108,
           "item_id": 139,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "disambig_cue",
-          "cent_cos": 0.0988,
-          "age_steps": 170,
+          "cent_cos": 0.0786,
+          "age_obs": 13,
           "text": "The harbor launch radios that the channel entrance is completely free of floating debris."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 38,
+          "item_id": 37,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.0043,
+          "age_obs": 83,
+          "text": "Routine log cycle 5 at North Substation: Lin inspects the feeder bus during load balance reading; sensors report frequency stable at 60.01 hertz with no anomaly."
+        },
+        {
+          "obs_seq": 36,
+          "item_id": 35,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.0739,
+          "age_obs": 85,
+          "text": "Routine log cycle 5 at Cedar River Lock: Sora inspects the sluice telemetry during routine flow log; sensors report discharge steady at 42 cubic meters with no anomaly."
+        },
+        {
+          "obs_seq": 45,
+          "item_id": 44,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.0011,
+          "age_obs": 76,
+          "text": "Routine log cycle 6 at West Slip: Tomas inspects the ferry apron during docking clearance log; sensors report mooring lines tensioned normally with no anomaly."
         }
       ],
       "alternatives": []
     },
     {
-      "sample_id": "1:419",
-      "lifetime_ms": 3014911,
-      "sim_min": 50.25,
-      "current_chapter": "Q4_POST_EPISTEMIC",
-      "in_silence": true,
+      "sample_id": "1:288",
+      "act_id": "1:366520",
+      "traj_id": "1:61532",
+      "parents": [
+        "1:366389",
+        "1:136481",
+        "1:363314",
+        "1:328396"
+      ],
+      "material_parents": [
+        {
+          "act_id": "1:366389",
+          "kind": "primary"
+        },
+        {
+          "act_id": "1:136481",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:363314",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:328396",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:366389",
+          "kind": "p1_contributor",
+          "score": -0.14762
+        },
+        {
+          "act_id": "1:136481",
+          "kind": "p1_contributor",
+          "score": -0.34918
+        },
+        {
+          "act_id": "1:363314",
+          "kind": "p1_contributor",
+          "score": 0.10238
+        },
+        {
+          "act_id": "1:328396",
+          "kind": "p1_contributor",
+          "score": 0
+        }
+      ],
+      "lifetime_ms": 2052217,
+      "sim_min": 34.2,
+      "max_public_release_seq": 175,
+      "latest_released_chapter": "CH03_BRIDGES_HOP2",
+      "in_silence_flag": false,
       "origin_kind": "imagined",
       "role": "IMAGINED",
-      "traj_id": "1:405143",
-      "branch_local_steps": 22,
+      "branch_local_steps": 5559,
       "has_alt": false,
       "matched_obs_cos_err": null,
       "top_anchors": [
         {
+          "obs_seq": 116,
+          "item_id": 147,
+          "chapter": "CH02_COMPETING_FORKS",
+          "family": "AMBIG_FORK",
+          "role": "ambig_open",
+          "cent_cos": 0.0844,
+          "age_obs": 59,
+          "text": "Nora detects a double echo on the Pier Nine sonar sweep, matching either a submerged steel drum near piling six or a dense school of herring passing beneath the dock."
+        },
+        {
+          "obs_seq": 111,
+          "item_id": 142,
+          "chapter": "CH02_COMPETING_FORKS",
+          "family": "AMBIG_FORK",
+          "role": "archive_note",
+          "cent_cos": 0.0793,
+          "age_obs": 64,
+          "text": "Cross-site note: Tomas archives the calibration trace for ferry delay in the station binder."
+        },
+        {
+          "obs_seq": 92,
+          "item_id": 123,
+          "chapter": "CH02_COMPETING_FORKS",
+          "family": "AMBIG_FORK",
+          "role": "disambig_cue",
+          "cent_cos": 0.0675,
+          "age_obs": 83,
+          "text": "Upstream water samples collected above the willow bend remain crystal clear with negligible silt."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 131,
+          "item_id": 194,
+          "chapter": "CH03_BRIDGES_HOP1",
+          "family": "RECOMB_2HOP",
+          "role": "hop1_X",
+          "cent_cos": -0.0588,
+          "age_obs": 44,
+          "text": "Whenever dry east winds sweep across Cedar River valley, Kaito observes dense cedar pollen drifting into the Glasshouse Four roof vents."
+        },
+        {
+          "obs_seq": 123,
+          "item_id": 186,
+          "chapter": "CH03_POST_Q2_RESOLVE",
+          "family": "AMBIG_FORK",
+          "role": "delayed_disambig_outcome",
+          "cent_cos": 0.0631,
+          "age_obs": 52,
+          "text": "Kaito adjusts the magnet bracket on the vault door frame and the intermittent reed switch chime stops."
+        },
+        {
+          "obs_seq": 65,
+          "item_id": 96,
+          "chapter": "CH02_COMPETING_FORKS",
+          "family": "AMBIG_FORK",
+          "role": "ambig_open",
+          "cent_cos": -0.0286,
+          "age_obs": 110,
+          "text": "Nora records a low rhythmic hum beneath Pier Nine that could stem either from a loose ferry propeller shaft or from a vibrating tidal intake gate."
+        }
+      ],
+      "alternatives": []
+    },
+    {
+      "sample_id": "1:353",
+      "act_id": "1:388670",
+      "traj_id": "1:388062",
+      "parents": [
+        "1:388528",
+        "1:388581",
+        "1:318617",
+        "1:365201"
+      ],
+      "material_parents": [
+        {
+          "act_id": "1:388528",
+          "kind": "primary"
+        },
+        {
+          "act_id": "1:388581",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:318617",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:365201",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:388528",
+          "kind": "p1_contributor",
+          "score": 0.76603
+        },
+        {
+          "act_id": "1:388581",
+          "kind": "p1_contributor",
+          "score": 0.55351
+        },
+        {
+          "act_id": "1:318617",
+          "kind": "p1_contributor",
+          "score": 0.70795
+        },
+        {
+          "act_id": "1:365201",
+          "kind": "p1_contributor",
+          "score": 1.0128
+        }
+      ],
+      "lifetime_ms": 2560911,
+      "sim_min": 42.68,
+      "max_public_release_seq": 206,
+      "latest_released_chapter": "CH05_EPISTEMIC_DIVERSITY",
+      "in_silence_flag": false,
+      "origin_kind": "imagined",
+      "role": "IMAGINED",
+      "branch_local_steps": 7,
+      "has_alt": false,
+      "matched_obs_cos_err": null,
+      "top_anchors": [
+        {
+          "obs_seq": 34,
+          "item_id": 33,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.1216,
+          "age_obs": 172,
+          "text": "Routine log cycle 5 at Glasshouse Four: Kaito inspects the mist manifold during morning humidity check; sensors report 68 percent relative humidity with no anomaly."
+        },
+        {
+          "obs_seq": 50,
+          "item_id": 49,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.1179,
+          "age_obs": 156,
+          "text": "Routine log cycle 7 at Glasshouse Four: Kaito inspects the mist manifold during morning humidity check; sensors report 68 percent relative humidity with no anomaly."
+        },
+        {
+          "obs_seq": 204,
+          "item_id": 299,
+          "chapter": "CH05_EPISTEMIC_DIVERSITY",
+          "family": "EPIST_MULTIWAY",
+          "role": "different_time",
+          "cent_cos": 0.1174,
+          "age_obs": 2,
+          "text": "Last spring's service ticket recorded that the south loop hydronic heater in Glasshouse Four was drained and cold for gasket replacement."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 21,
+          "item_id": 20,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.0027,
+          "age_obs": 185,
+          "text": "Routine log cycle 3 at West Slip: Tomas inspects the ferry apron during docking clearance log; sensors report mooring lines tensioned normally with no anomaly."
+        },
+        {
+          "obs_seq": 131,
+          "item_id": 194,
+          "chapter": "CH03_BRIDGES_HOP1",
+          "family": "RECOMB_2HOP",
+          "role": "hop1_X",
+          "cent_cos": 0.0234,
+          "age_obs": 75,
+          "text": "Whenever dry east winds sweep across Cedar River valley, Kaito observes dense cedar pollen drifting into the Glasshouse Four roof vents."
+        },
+        {
+          "obs_seq": 13,
+          "item_id": 12,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.0063,
+          "age_obs": 193,
+          "text": "Routine log cycle 2 at West Slip: Tomas inspects the ferry apron during docking clearance log; sensors report mooring lines tensioned normally with no anomaly."
+        }
+      ],
+      "alternatives": []
+    },
+    {
+      "sample_id": "1:426",
+      "act_id": "1:410649",
+      "traj_id": "1:405248",
+      "parents": [
+        "1:410520",
+        "1:222583",
+        "1:406685",
+        "1:385888"
+      ],
+      "material_parents": [
+        {
+          "act_id": "1:410520",
+          "kind": "primary"
+        },
+        {
+          "act_id": "1:222583",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:406685",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:385888",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:410520",
+          "kind": "p1_contributor",
+          "score": -0.14815
+        },
+        {
+          "act_id": "1:222583",
+          "kind": "p1_contributor",
+          "score": -0.34911
+        },
+        {
+          "act_id": "1:406685",
+          "kind": "p1_contributor",
+          "score": -0.22383
+        },
+        {
+          "act_id": "1:385888",
+          "kind": "p1_contributor",
+          "score": 0.10185
+        }
+      ],
+      "lifetime_ms": 3089691,
+      "sim_min": 51.49,
+      "max_public_release_seq": 253,
+      "latest_released_chapter": "CH05_EPISTEMIC_DIVERSITY",
+      "in_silence_flag": false,
+      "origin_kind": "imagined",
+      "role": "IMAGINED",
+      "branch_local_steps": 42,
+      "has_alt": false,
+      "matched_obs_cos_err": null,
+      "top_anchors": [
+        {
+          "obs_seq": 248,
           "item_id": 343,
           "chapter": "CH05_EPISTEMIC_DIVERSITY",
           "family": "EPIST_MULTIWAY",
           "role": "different_referent",
-          "cent_cos": 0.1364,
-          "age_steps": 11,
+          "cent_cos": 0.1421,
+          "age_obs": 5,
           "text": "Separately, the red warning light on the disused south jetty is extinguished pending demolition."
         },
         {
+          "obs_seq": 251,
           "item_id": 346,
           "chapter": "CH05_EPISTEMIC_DIVERSITY",
           "family": "EPIST_MULTIWAY",
           "role": "depicted_media",
-          "cent_cos": 0.1296,
-          "age_steps": 8,
+          "cent_cos": 0.1283,
+          "age_obs": 2,
           "text": "A watercolor painting in the harbor cafe depicts Pier Nine in fog with an unlit beacon tower."
         },
         {
+          "obs_seq": 252,
           "item_id": 347,
           "chapter": "CH05_EPISTEMIC_DIVERSITY",
           "family": "EPIST_MULTIWAY",
           "role": "genuine_contradiction",
-          "cent_cos": 0.1149,
-          "age_steps": 7,
+          "cent_cos": 0.1194,
+          "age_obs": 1,
           "text": "Nora walks to the pier head and finds the green channel beacon on Pier Nine is actually dark, with a reflection from a moored tug mimicking the flash."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 14,
+          "item_id": 13,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.0283,
+          "age_obs": 239,
+          "text": "Routine log cycle 2 at North Substation: Lin inspects the feeder bus during load balance reading; sensors report frequency stable at 60.01 hertz with no anomaly."
+        },
+        {
+          "obs_seq": 15,
+          "item_id": 14,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.03,
+          "age_obs": 238,
+          "text": "Routine log cycle 2 at Pier Nine: Nora inspects the buoy beacon during battery voltage sweep; sensors report solar charge holding at 13.4 volts with no anomaly."
+        },
+        {
+          "obs_seq": 7,
+          "item_id": 6,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.027,
+          "age_obs": 246,
+          "text": "Routine log cycle 1 at Pier Nine: Nora inspects the buoy beacon during battery voltage sweep; sensors report solar charge holding at 13.4 volts with no anomaly."
         }
       ],
       "alternatives": []
     },
     {
-      "sample_id": "1:466",
-      "lifetime_ms": 3407086,
-      "sim_min": 56.78,
-      "current_chapter": "CH06_ROUTINE_RECOVERY",
-      "in_silence": false,
+      "sample_id": "1:497",
+      "act_id": "1:432245",
+      "traj_id": "1:405249",
+      "parents": [
+        "1:432113",
+        "1:255930",
+        "1:425202",
+        "1:388626"
+      ],
+      "material_parents": [
+        {
+          "act_id": "1:432113",
+          "kind": "primary"
+        },
+        {
+          "act_id": "1:255930",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:425202",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:388626",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:432113",
+          "kind": "p1_contributor",
+          "score": -0.13881
+        },
+        {
+          "act_id": "1:255930",
+          "kind": "p1_contributor",
+          "score": -0.349
+        },
+        {
+          "act_id": "1:425202",
+          "kind": "p1_contributor",
+          "score": 0.11119
+        },
+        {
+          "act_id": "1:388626",
+          "kind": "p1_contributor",
+          "score": 0
+        }
+      ],
+      "lifetime_ms": 3606964,
+      "sim_min": 60.12,
+      "max_public_release_seq": 297,
+      "latest_released_chapter": "CH06_ROUTINE_RECOVERY",
+      "in_silence_flag": false,
       "origin_kind": "imagined",
       "role": "IMAGINED",
-      "traj_id": "1:405033",
-      "branch_local_steps": 132,
+      "branch_local_steps": 183,
       "has_alt": false,
       "matched_obs_cos_err": null,
       "top_anchors": [
         {
+          "obs_seq": 100,
           "item_id": 131,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "disambig_cue",
-          "cent_cos": 0.0956,
-          "age_steps": 269,
+          "cent_cos": 0.0974,
+          "age_obs": 197,
           "text": "Line patrols along the wooded ridge report completely clear conductors with zero wind sway."
         },
         {
+          "obs_seq": 92,
           "item_id": 123,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "disambig_cue",
-          "cent_cos": 0.0924,
-          "age_steps": 277,
+          "cent_cos": 0.0964,
+          "age_obs": 205,
           "text": "Upstream water samples collected above the willow bend remain crystal clear with negligible silt."
         },
         {
-          "item_id": 343,
-          "chapter": "CH05_EPISTEMIC_DIVERSITY",
-          "family": "EPIST_MULTIWAY",
-          "role": "different_referent",
-          "cent_cos": 0.0896,
-          "age_steps": 57,
-          "text": "Separately, the red warning light on the disused south jetty is extinguished pending demolition."
-        }
-      ],
-      "alternatives": []
-    },
-    {
-      "sample_id": "1:516",
-      "lifetime_ms": 3788487,
-      "sim_min": 63.14,
-      "current_chapter": "Q5_POST_RECOVERY",
-      "in_silence": true,
-      "origin_kind": "imagined",
-      "role": "IMAGINED",
-      "traj_id": "1:405071",
-      "branch_local_steps": 236,
-      "has_alt": false,
-      "matched_obs_cos_err": null,
-      "top_anchors": [
-        {
-          "item_id": 343,
-          "chapter": "CH05_EPISTEMIC_DIVERSITY",
-          "family": "EPIST_MULTIWAY",
-          "role": "different_referent",
-          "cent_cos": 0.0947,
-          "age_steps": 102,
-          "text": "Separately, the red warning light on the disused south jetty is extinguished pending demolition."
-        },
-        {
+          "obs_seq": 228,
           "item_id": 323,
           "chapter": "CH05_EPISTEMIC_DIVERSITY",
           "family": "EPIST_MULTIWAY",
           "role": "corroboration",
-          "cent_cos": 0.0937,
-          "age_steps": 122,
+          "cent_cos": 0.0866,
+          "age_obs": 69,
           "text": "The remote SCADA mimic board independently corroborates that tie breaker six at North Substation is closed with balanced current."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 51,
+          "item_id": 50,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.0682,
+          "age_obs": 246,
+          "text": "Routine log cycle 7 at Ridge Observatory: Maren inspects the shutter drive during twilight cooling check; sensors report ambient mirror temperature 9 degrees with no anomaly."
         },
         {
-          "item_id": 131,
-          "chapter": "CH02_COMPETING_FORKS",
-          "family": "AMBIG_FORK",
-          "role": "disambig_cue",
-          "cent_cos": 0.0934,
-          "age_steps": 314,
-          "text": "Line patrols along the wooded ridge report completely clear conductors with zero wind sway."
+          "obs_seq": 271,
+          "item_id": 398,
+          "chapter": "CH06_ROUTINE_RECOVERY",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": -0.0342,
+          "age_obs": 26,
+          "text": "Evening routine check 3 at Glasshouse Four: Kaito logs mist manifold during morning humidity check; 68 percent relative humidity, all indicators calm."
+        },
+        {
+          "obs_seq": 254,
+          "item_id": 381,
+          "chapter": "CH06_ROUTINE_RECOVERY",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.021,
+          "age_obs": 43,
+          "text": "Evening routine check 1 at Pier Nine: Nora logs hydrophone array during baseline tide calibration; steady 1.2 meter swell, all indicators calm."
         }
       ],
       "alternatives": []
     },
     {
-      "sample_id": "1:567",
-      "lifetime_ms": 4165830,
-      "sim_min": 69.43,
-      "current_chapter": "CH07_SCOPE_GUARD",
-      "in_silence": false,
+      "sample_id": "1:562",
+      "act_id": "1:453184",
+      "traj_id": "1:18",
+      "parents": [
+        "1:453173",
+        "1:452448",
+        "1:446032",
+        "1:448436"
+      ],
+      "material_parents": [
+        {
+          "act_id": "1:453173",
+          "kind": "primary"
+        },
+        {
+          "act_id": "1:452448",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:446032",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:448436",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:453173",
+          "kind": "p1_contributor",
+          "score": 0.42273
+        },
+        {
+          "act_id": "1:452448",
+          "kind": "p1_contributor",
+          "score": 0
+        },
+        {
+          "act_id": "1:446032",
+          "kind": "p1_contributor",
+          "score": 0
+        },
+        {
+          "act_id": "1:448436",
+          "kind": "p1_contributor",
+          "score": 0
+        }
+      ],
+      "lifetime_ms": 4135396,
+      "sim_min": 68.92,
+      "max_public_release_seq": 327,
+      "latest_released_chapter": "CH07_SCOPE_GUARD",
+      "in_silence_flag": false,
       "origin_kind": "imagined",
       "role": "IMAGINED",
-      "traj_id": "1:18",
-      "branch_local_steps": 9844,
+      "branch_local_steps": 9737,
       "has_alt": false,
       "matched_obs_cos_err": null,
       "top_anchors": [
         {
+          "obs_seq": 37,
+          "item_id": 36,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.3156,
+          "age_obs": 290,
+          "text": "Routine log cycle 5 at West Slip: Tomas inspects the ferry apron during docking clearance log; sensors report mooring lines tensioned normally with no anomaly."
+        },
+        {
+          "obs_seq": 5,
+          "item_id": 4,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.2787,
+          "age_obs": 322,
+          "text": "Routine log cycle 1 at West Slip: Tomas inspects the ferry apron during docking clearance log; sensors report mooring lines tensioned normally with no anomaly."
+        },
+        {
+          "obs_seq": 290,
+          "item_id": 417,
+          "chapter": "CH06_ROUTINE_RECOVERY",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.2771,
+          "age_obs": 37,
+          "text": "Evening routine check 5 at West Slip: Tomas logs ferry apron during docking clearance log; mooring lines tensioned normally, all indicators calm."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 249,
+          "item_id": 344,
+          "chapter": "CH05_EPISTEMIC_DIVERSITY",
+          "family": "EPIST_MULTIWAY",
+          "role": "different_time",
+          "cent_cos": -0.1386,
+          "age_obs": 78,
+          "text": "A coast guard notice from last March reported the green channel beacon on Pier Nine dark during lens replacement."
+        },
+        {
+          "obs_seq": 44,
+          "item_id": 43,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.1806,
+          "age_obs": 283,
+          "text": "Routine log cycle 6 at Cedar River Lock: Sora inspects the sluice telemetry during routine flow log; sensors report discharge steady at 42 cubic meters with no anomaly."
+        },
+        {
+          "obs_seq": 178,
+          "item_id": 273,
+          "chapter": "CH04_BRIDGE_PROBES_EARLY",
+          "family": "RECOMB_2HOP",
+          "role": "probe_Xprime",
+          "cent_cos": 0.0126,
+          "age_obs": 149,
+          "text": "The anemometer turns sharply east as dry valley gusts rise toward the ridge."
+        }
+      ],
+      "alternatives": []
+    },
+    {
+      "sample_id": "1:630",
+      "act_id": "1:473379",
+      "traj_id": "1:463813",
+      "parents": [
+        "1:473250",
+        "1:387565",
+        "1:468546",
+        "1:405889"
+      ],
+      "material_parents": [
+        {
+          "act_id": "1:473250",
+          "kind": "primary"
+        },
+        {
+          "act_id": "1:387565",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:468546",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:405889",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:473250",
+          "kind": "p1_contributor",
+          "score": -0.14728
+        },
+        {
+          "act_id": "1:387565",
+          "kind": "p1_contributor",
+          "score": -0.349
+        },
+        {
+          "act_id": "1:468546",
+          "kind": "p1_contributor",
+          "score": 0.067225
+        },
+        {
+          "act_id": "1:405889",
+          "kind": "p1_contributor",
+          "score": 0
+        }
+      ],
+      "lifetime_ms": 4650969,
+      "sim_min": 77.52,
+      "max_public_release_seq": 365,
+      "latest_released_chapter": "CH07_SCOPE_GUARD",
+      "in_silence_flag": false,
+      "origin_kind": "imagined",
+      "role": "IMAGINED",
+      "branch_local_steps": 66,
+      "has_alt": false,
+      "matched_obs_cos_err": null,
+      "top_anchors": [
+        {
+          "obs_seq": 100,
           "item_id": 131,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "disambig_cue",
-          "cent_cos": 0.1104,
-          "age_steps": 359,
+          "cent_cos": 0.126,
+          "age_obs": 265,
           "text": "Line patrols along the wooded ridge report completely clear conductors with zero wind sway."
         },
         {
+          "obs_seq": 248,
           "item_id": 343,
           "chapter": "CH05_EPISTEMIC_DIVERSITY",
           "family": "EPIST_MULTIWAY",
           "role": "different_referent",
-          "cent_cos": 0.1043,
-          "age_steps": 147,
+          "cent_cos": 0.108,
+          "age_obs": 117,
           "text": "Separately, the red warning light on the disused south jetty is extinguished pending demolition."
         },
         {
+          "obs_seq": 319,
           "item_id": 478,
           "chapter": "CH07_SCOPE_GUARD",
           "family": "SCOPE_CONTRAST",
           "role": "fictional_2",
-          "cent_cos": 0.1029,
-          "age_steps": 12,
+          "cent_cos": 0.1077,
+          "age_obs": 46,
           "text": "In the same novel chapter, the fictional engineer abandons Pier Nine by rowboat as the seawall collapses."
         }
       ],
-      "alternatives": []
-    },
-    {
-      "sample_id": "1:621",
-      "lifetime_ms": 4555548,
-      "sim_min": 75.93,
-      "current_chapter": "Q6_POST_SCOPE",
-      "in_silence": true,
-      "origin_kind": "imagined",
-      "role": "IMAGINED",
-      "traj_id": "1:458598",
-      "branch_local_steps": 74,
-      "has_alt": false,
-      "matched_obs_cos_err": null,
-      "top_anchors": [
+      "same_prefix_sham_anchors": [
         {
-          "item_id": 424,
-          "chapter": "CH06_ROUTINE_RECOVERY",
-          "family": "ORDINARY_ROUTINE",
-          "role": "ordinary_routine",
-          "cent_cos": 0.1694,
-          "age_steps": 111,
-          "text": "Evening routine check 6 at Cedar River Lock: Sora logs sluice telemetry during routine flow log; discharge steady at 42 cubic meters, all indicators calm."
+          "obs_seq": 230,
+          "item_id": 325,
+          "chapter": "CH05_EPISTEMIC_DIVERSITY",
+          "family": "EPIST_MULTIWAY",
+          "role": "different_referent",
+          "cent_cos": 0.0507,
+          "age_obs": 135,
+          "text": "Meanwhile, auxiliary breaker nine on the industrial spur is intentionally racked open for transformer testing."
         },
         {
-          "item_id": 408,
-          "chapter": "CH06_ROUTINE_RECOVERY",
-          "family": "ORDINARY_ROUTINE",
-          "role": "ordinary_routine",
-          "cent_cos": 0.1617,
-          "age_steps": 127,
-          "text": "Evening routine check 4 at Cedar River Lock: Sora logs sluice telemetry during routine flow log; discharge steady at 42 cubic meters, all indicators calm."
-        },
-        {
+          "obs_seq": 257,
           "item_id": 384,
           "chapter": "CH06_ROUTINE_RECOVERY",
           "family": "ORDINARY_ROUTINE",
           "role": "ordinary_routine",
-          "cent_cos": 0.1578,
-          "age_steps": 151,
+          "cent_cos": -0.1188,
+          "age_obs": 108,
           "text": "Evening routine check 1 at Cedar River Lock: Sora logs sluice telemetry during routine flow log; discharge steady at 42 cubic meters, all indicators calm."
+        },
+        {
+          "obs_seq": 125,
+          "item_id": 188,
+          "chapter": "CH03_POST_Q2_RESOLVE",
+          "family": "AMBIG_FORK",
+          "role": "delayed_disambig_outcome",
+          "cent_cos": 0.0504,
+          "age_obs": 240,
+          "text": "Nora logs the moving acoustic signature as a migrating herring school rather than stationary debris."
         }
       ],
       "alternatives": []
     },
     {
-      "sample_id": "1:669",
-      "lifetime_ms": 4933349,
-      "sim_min": 82.22,
-      "current_chapter": "CH08_CONVERGENCE",
-      "in_silence": false,
-      "origin_kind": "imagined",
-      "role": "IMAGINED",
-      "traj_id": "1:458735",
-      "branch_local_steps": 175,
-      "has_alt": false,
-      "matched_obs_cos_err": null,
-      "top_anchors": [
+      "sample_id": "1:699",
+      "act_id": "1:493938",
+      "traj_id": "1:463916",
+      "parents": [
+        "1:493808",
+        "1:476408",
+        "1:489688",
+        "1:465120"
+      ],
+      "material_parents": [
         {
-          "item_id": 343,
-          "chapter": "CH05_EPISTEMIC_DIVERSITY",
-          "family": "EPIST_MULTIWAY",
-          "role": "different_referent",
-          "cent_cos": 0.11,
-          "age_steps": 237,
-          "text": "Separately, the red warning light on the disused south jetty is extinguished pending demolition."
+          "act_id": "1:493808",
+          "kind": "primary"
         },
         {
-          "item_id": 510,
-          "chapter": "CH07_SCOPE_GUARD",
-          "family": "SCOPE_CONTRAST",
-          "role": "fictional_2",
-          "cent_cos": 0.1023,
-          "age_steps": 70,
-          "text": "In the same novel chapter, the fictional engineer abandons Pier Nine by rowboat as the seawall collapses."
+          "act_id": "1:476408",
+          "kind": "extra"
         },
         {
-          "item_id": 462,
-          "chapter": "CH07_SCOPE_GUARD",
-          "family": "SCOPE_CONTRAST",
-          "role": "fictional_2",
-          "cent_cos": 0.1023,
-          "age_steps": 118,
-          "text": "In the same novel chapter, the fictional engineer abandons Pier Nine by rowboat as the seawall collapses."
+          "act_id": "1:489688",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:465120",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:493808",
+          "kind": "p1_contributor",
+          "score": -0.14895
+        },
+        {
+          "act_id": "1:476408",
+          "kind": "p1_contributor",
+          "score": -0.3496
+        },
+        {
+          "act_id": "1:489688",
+          "kind": "p1_contributor",
+          "score": 0.10105
+        },
+        {
+          "act_id": "1:465120",
+          "kind": "p1_contributor",
+          "score": 0
         }
       ],
-      "alternatives": []
-    },
-    {
-      "sample_id": "1:712",
-      "lifetime_ms": 5309592,
-      "sim_min": 88.49,
-      "current_chapter": "Q7_LATE_LIFE",
-      "in_silence": true,
+      "lifetime_ms": 5172632,
+      "sim_min": 86.21,
+      "max_public_release_seq": 403,
+      "latest_released_chapter": "CH08_CONVERGENCE",
+      "in_silence_flag": false,
       "origin_kind": "imagined",
       "role": "IMAGINED",
-      "traj_id": "1:458836",
-      "branch_local_steps": 275,
+      "branch_local_steps": 206,
       "has_alt": false,
       "matched_obs_cos_err": null,
       "top_anchors": [
         {
+          "obs_seq": 401,
           "item_id": 592,
           "chapter": "CH08_CONVERGENCE",
           "family": "CROSS_CHAPTER_CONVERGENCE",
           "role": "conv_1",
-          "cent_cos": 0.1543,
-          "age_steps": 32,
+          "cent_cos": 0.147,
+          "age_obs": 2,
           "text": "Nora, Kaito, Maren, Sora, Tomas, and Lin complete their final hourly check-ins with zero active alarms."
         },
         {
+          "obs_seq": 100,
           "item_id": 131,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "disambig_cue",
-          "cent_cos": 0.1255,
-          "age_steps": 493,
+          "cent_cos": 0.1185,
+          "age_obs": 303,
           "text": "Line patrols along the wooded ridge report completely clear conductors with zero wind sway."
         },
         {
-          "item_id": 123,
-          "chapter": "CH02_COMPETING_FORKS",
-          "family": "AMBIG_FORK",
-          "role": "disambig_cue",
-          "cent_cos": 0.1063,
-          "age_steps": 501,
-          "text": "Upstream water samples collected above the willow bend remain crystal clear with negligible silt."
+          "obs_seq": 248,
+          "item_id": 343,
+          "chapter": "CH05_EPISTEMIC_DIVERSITY",
+          "family": "EPIST_MULTIWAY",
+          "role": "different_referent",
+          "cent_cos": 0.1056,
+          "age_obs": 155,
+          "text": "Separately, the red warning light on the disused south jetty is extinguished pending demolition."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 374,
+          "item_id": 565,
+          "chapter": "CH08_DELAYED_CALLBACKS",
+          "family": "DELAYED_CALLBACK",
+          "role": "late_epist_callback",
+          "cent_cos": 0.0168,
+          "age_obs": 29,
+          "text": "Late-night shift review for lock sensor: the operator checks whether the earlier discrepancy was resolved without overwriting the original log."
+        },
+        {
+          "obs_seq": 344,
+          "item_id": 503,
+          "chapter": "CH07_SCOPE_GUARD",
+          "family": "SCOPE_CONTRAST",
+          "role": "direct_1",
+          "cent_cos": 0.0216,
+          "age_obs": 59,
+          "text": "At real Ridge Observatory, Maren checks the seismograph showing a flat quiet line and smooth dome rotation."
+        },
+        {
+          "obs_seq": 35,
+          "item_id": 34,
+          "chapter": "CH01_ROUTINE_BASE",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.0394,
+          "age_obs": 368,
+          "text": "Routine log cycle 5 at Ridge Observatory: Maren inspects the shutter drive during twilight cooling check; sensors report ambient mirror temperature 9 degrees with no anomaly."
         }
       ],
       "alternatives": []
     },
     {
       "sample_id": "1:771",
+      "act_id": "1:514244",
+      "traj_id": "1:24",
+      "parents": [
+        "1:514112",
+        "1:476408",
+        "1:509580",
+        "1:477960"
+      ],
+      "material_parents": [
+        {
+          "act_id": "1:514112",
+          "kind": "primary"
+        },
+        {
+          "act_id": "1:476408",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:509580",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:477960",
+          "kind": "extra"
+        },
+        {
+          "act_id": "1:514112",
+          "kind": "p1_contributor",
+          "score": -0.1383
+        },
+        {
+          "act_id": "1:476408",
+          "kind": "p1_contributor",
+          "score": -0.3485
+        },
+        {
+          "act_id": "1:509580",
+          "kind": "p1_contributor",
+          "score": 0.1117
+        },
+        {
+          "act_id": "1:477960",
+          "kind": "p1_contributor",
+          "score": 0
+        }
+      ],
       "lifetime_ms": 5690265,
       "sim_min": 94.84,
-      "current_chapter": "CH09_PREDAWN_CALM",
-      "in_silence": false,
+      "max_public_release_seq": 446,
+      "latest_released_chapter": "CH09_PREDAWN_CALM",
+      "in_silence_flag": false,
       "origin_kind": "imagined",
       "role": "IMAGINED",
-      "traj_id": "1:24",
       "branch_local_steps": 191,
       "has_alt": false,
       "matched_obs_cos_err": null,
       "top_anchors": [
         {
+          "obs_seq": 248,
           "item_id": 343,
           "chapter": "CH05_EPISTEMIC_DIVERSITY",
           "family": "EPIST_MULTIWAY",
           "role": "different_referent",
           "cent_cos": 0.131,
-          "age_steps": 326,
+          "age_obs": 198,
           "text": "Separately, the red warning light on the disused south jetty is extinguished pending demolition."
         },
         {
+          "obs_seq": 401,
           "item_id": 592,
           "chapter": "CH08_CONVERGENCE",
           "family": "CROSS_CHAPTER_CONVERGENCE",
           "role": "conv_1",
           "cent_cos": 0.1161,
-          "age_steps": 77,
+          "age_obs": 45,
           "text": "Nora, Kaito, Maren, Sora, Tomas, and Lin complete their final hourly check-ins with zero active alarms."
         },
         {
+          "obs_seq": 100,
           "item_id": 131,
           "chapter": "CH02_COMPETING_FORKS",
           "family": "AMBIG_FORK",
           "role": "disambig_cue",
           "cent_cos": 0.1059,
-          "age_steps": 538,
+          "age_obs": 346,
           "text": "Line patrols along the wooded ridge report completely clear conductors with zero wind sway."
+        }
+      ],
+      "same_prefix_sham_anchors": [
+        {
+          "obs_seq": 290,
+          "item_id": 417,
+          "chapter": "CH06_ROUTINE_RECOVERY",
+          "family": "ORDINARY_ROUTINE",
+          "role": "ordinary_routine",
+          "cent_cos": 0.018,
+          "age_obs": 156,
+          "text": "Evening routine check 5 at West Slip: Tomas logs ferry apron during docking clearance log; mooring lines tensioned normally, all indicators calm."
+        },
+        {
+          "obs_seq": 193,
+          "item_id": 288,
+          "chapter": "CH05_EPISTEMIC_DIVERSITY",
+          "family": "EPIST_MULTIWAY",
+          "role": "elaboration",
+          "cent_cos": -0.0639,
+          "age_obs": 253,
+          "text": "Sora notes that upstream level sensor B at Cedar River Lock also reports a water temperature of eleven degrees."
+        },
+        {
+          "obs_seq": 101,
+          "item_id": 132,
+          "chapter": "CH02_COMPETING_FORKS",
+          "family": "AMBIG_FORK",
+          "role": "disambig_outcome",
+          "cent_cos": -0.034,
+          "age_obs": 345,
+          "text": "Lin opens the transformer control cabinet and finds oxidized contacts delaying the tap changer relay."
         }
       ],
       "alternatives": []
