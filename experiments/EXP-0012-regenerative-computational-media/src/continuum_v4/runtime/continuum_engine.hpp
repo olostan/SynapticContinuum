@@ -18,6 +18,7 @@
 #include "../learning/rep_h1.hpp"
 #include "../learning/sample_store.hpp"
 #include "../world_organs/dev_world.hpp"
+#include "../world_organs/dev_world_c02.hpp"
 #include "../world_organs/evidence_matcher.hpp"
 #include "../world_organs/initiative_laws.hpp"
 #include "../world_organs/organ_hub.hpp"
@@ -31,6 +32,7 @@
 #include "continuum_control.hpp"
 #include "microscope.hpp"
 #include "modulation_alloc.hpp"
+#include "relation_store.hpp"
 #include "rendezvous_index.hpp"
 #include "slab_store.hpp"
 #include "trajectory_history.hpp"
@@ -88,11 +90,27 @@ struct EngineConfig {
     bool            tangent_control     = false;
     bool            ablate_history      = false;
     bool            ablate_context      = false;
+    bool            ablate_relations    = false;
+    bool            ablate_epistemic    = false;
+    bool            ablate_scope        = false;
+    bool            ablate_multiscale_time = false;
+    bool            inhibit_endogenous_prop = false;
+    bool            enable_silence_consolidation = false;
+    bool            silence_sham_replay = false;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
     std::string     world_split         = "all";  // all|train_dev|holdout_episode|holdout_combo|holdout_regime|holdout_xling
     bool            world_split_explicit = false;
+    std::string     c02_items_path;
+    std::string     c02_split           = "all";  // all|train_dev|holdout_relation|holdout_scope|holdout_time|holdout_suffix_swap
+    bool            c02_split_explicit  = false;
+    uint8_t         c02_suffix_swap_arm = 0u;     // 0=A, 1=B
+    bool            c02_suffix_swap_arm_explicit = false;
+    bool            c02_strip_metadata  = false;  // Track 2a: strip world relations/revisions & set ScopeKind::UNKNOWN
+    uint8_t         c02_flip_source_reliability = 0u;  // Track 2a: swap source_id_hash reliability in train_dev only
+    bool            enable_native_acquisition   = false;  // Track 2b: native experience-driven reliability/revisions
+    std::string     organ_hints_jsonl;            // Track 2c: attributed prefix-only organ hints JSONL path
     size_t          sample_store_max_samples = 8192u;
     bool            freeze_learning     = false;
 
@@ -172,7 +190,30 @@ struct EngineMetrics {
     float    prospective_p0_cos_error = 0.0f;
     float    prospective_p1_cos_error = 0.0f;
     float    prospective_p2_cos_error = 0.0f;
+    uint64_t cos_err_count            = 0;
+    uint64_t p0_err_cnt               = 0;
+    uint64_t p1_err_cnt               = 0;
+    uint64_t p2_err_cnt               = 0;
+    uint64_t sel_pol_err_cnt          = 0;
     float    mean_mode_dispersion     = 0.0f;
+    uint64_t scopes_count             = 0;
+    uint64_t relations_count          = 0;
+    uint64_t revisions_count          = 0;
+    uint64_t relation_route_hits      = 0;
+    uint64_t revision_route_hits      = 0;
+    uint64_t p1_scope_rejected        = 0;
+    bool     endogenous_inhibited     = false;
+    uint64_t native_acq_revisions           = 0;
+    uint64_t native_acq_relations           = 0;
+    uint64_t native_acq_revisions_attempted = 0;
+    uint64_t native_acq_relations_attempted = 0;
+    uint64_t native_acq_sources_tracked     = 0;
+    uint64_t organ_hints_ingested           = 0;
+    uint64_t organ_hints_rejected_leak      = 0;
+    uint64_t organ_hints_scopes_admitted    = 0;
+    uint64_t organ_hints_rels_attempted     = 0;
+    uint64_t organ_hints_rels_admitted      = 0;
+    uint64_t organ_hints_silence_suppressed = 0;
 
     uint64_t p2_batch_selected_p2     = 0;
     uint64_t p2_batch_selected_p1_alt = 0;
@@ -214,6 +255,9 @@ struct EngineMetrics {
     uint64_t slab_reclaims            = 0;
     uint64_t cold_recalls             = 0;
     uint64_t dormant_revivals         = 0;
+    uint64_t silence_consol_steps     = 0;
+    uint64_t native_hyp_relations_emitted = 0;
+    uint64_t silence_replay_refreshes = 0;
     uint64_t lane_drops               = 0;
     uint64_t rdv_visits_dropped       = 0;
     uint64_t protected_declined       = 0;
@@ -362,6 +406,10 @@ public:
         if (microscope_) microscope_->set_enabled(enabled);
     }
     void set_enable_cold_recall(bool enabled);
+    void set_inhibit_endogenous_prop(bool inhibit);
+    bool ingest_scope(const ScopeRecord& rec);
+    bool ingest_relation(const RelationRecord& rec);
+    bool ingest_revision(const EpistemicRevision& rev);
     void enqueue_world_packet(const ObservationPacket& pkt);
     void set_law_override(PredLaw pred, SelLaw sel, ContextLaw ctx, bool enable_a1, IndexMode idx);
     void set_modulation(const float m[V4_M_DIM], uint64_t lifetime_ms);
@@ -392,6 +440,13 @@ public:
     FmSelfModPredictor& fm_predictor() { return *fm_pred_; }
     TrajectoryHistoryTable& traj_history() { return *traj_hist_; }
     GroupHistoryIndex& group_history() { return *grp_hist_; }
+    ScopeStore& scope_store() { return *scope_store_; }
+    RelationStore& relation_store() { return *relation_store_; }
+    EpistemicRevisionStore& revision_store() { return *revision_store_; }
+    const ScopeStore& scope_store() const { return *scope_store_; }
+    const RelationStore& relation_store() const { return *relation_store_; }
+    const EpistemicRevisionStore& revision_store() const { return *revision_store_; }
+    const DevWorldC02* c02_world() const { return c02_world_.get(); }
     SemanticMicroscope& microscope() { return *microscope_; }
     CheckpointStore& ckpt_store() { return *ckpt_store_; }
     SampleStore& sample_store() { return *sample_store_; }
@@ -448,6 +503,15 @@ private:
                                      uint64_t lifetime_ms,
                                      bool is_shadow = false);
     void maybe_revive_dormant(uint64_t lifetime_ms, const ObservationPacket& obs, ActId trig_act, const PhysHint& trig_hint);
+    void on_native_acq_observe(const OccurrenceMeta& om, const float z256[V4_DIM], uint64_t lifetime_ms);
+    void on_native_acq_evidence(const EvidenceRecord& ev);
+    void serialize_native_acq_state(std::vector<uint8_t>& out) const;
+    bool deserialize_native_acq_state(const uint8_t* data, size_t len);
+    void serialize_silence_consol_state(std::vector<uint8_t>& out) const;
+    bool deserialize_silence_consol_state(const uint8_t* data, size_t len);
+    bool load_organ_hints_jsonl(const std::string& path, std::string* err);
+    void ingest_organ_hints_step(uint64_t lifetime_ms);
+    void run_silence_consolidation_step(uint64_t lifetime_ms);
     void process_evidence_and_learn_step(uint64_t now_ms);
     void run_learner_fit(uint64_t now_ms);
     void publish_pending_models_if_idle();
@@ -487,6 +551,10 @@ private:
     std::unique_ptr<SlabStore>            slab_store_;
     std::unique_ptr<TrajectoryHistoryTable> traj_hist_;
     std::unique_ptr<GroupHistoryIndex>    grp_hist_;
+    std::unique_ptr<ScopeStore>           scope_store_;
+    std::unique_ptr<RelationStore>        relation_store_;
+    std::unique_ptr<EpistemicRevisionStore> revision_store_;
+    std::atomic<bool>                     inhibit_endogenous_prop_{false};
     std::unique_ptr<AssociationStore>     assoc_store_;
     std::unique_ptr<A3BridgeStore>        a3_store_;
     std::unique_ptr<DispositionStore>     disp_store_;
@@ -501,6 +569,7 @@ private:
     std::unique_ptr<RepH1>                rep_h1_;
     std::unique_ptr<CheckpointStore>      ckpt_store_;
     std::unique_ptr<DevWorld>             world_;
+    std::unique_ptr<DevWorldC02>          c02_world_;
     std::unique_ptr<EvidenceMatcher>      matcher_;
     std::unique_ptr<OrganHub>             organ_hub_;
     std::unique_ptr<OrganEventsLogger>    organ_events_;
@@ -574,6 +643,9 @@ private:
     uint64_t                       last_world_sim_ms_   = 0;
     uint64_t                       last_rel_seq_        = 0;
     uint64_t                       last_ckpt_ms_        = 0;
+    uint64_t                       last_silence_consol_ms_ = 0;
+    uint64_t                       silence_sham_rng_    = 0x511E4C35EEDULL;
+    std::unordered_set<uint64_t>   silence_consol_seen_pairs_;
     std::atomic<uint64_t>          last_learn_accepted_{0};
     uint64_t                       lifetime_offset_ms_  = 0;
     size_t                         sched_cursor_        = 0;
@@ -695,6 +767,48 @@ private:
     void record_batch_size_sample(uint32_t bsz);
     void record_ready_queue_sample(uint32_t qd);
     void update_quantile_metrics_locked();
+
+    // Track 2b: Native experience-driven source reliability & revision acquisition state.
+    struct NativeAcqSourceState {
+        float    err_ema        = 0.25f;
+        float    trust          = 0.5f;
+        uint64_t obs_count      = 0;
+        uint64_t evid_count     = 0;
+        uint64_t contradict_cnt = 0;
+    };
+    struct NativeAcqObsEntry {
+        ActId    act_id;
+        GroupId  group_id;
+        ScopeId  scope_id;
+        uint64_t source_id_hash = 0;
+        uint64_t release_seq    = 0;
+        uint64_t sim_time_ms    = 0;
+        float    trust_at_obs   = 0.5f;
+        float    z256[V4_DIM]{};
+    };
+    mutable std::mutex                                 native_acq_mu_;
+    std::unordered_map<uint64_t, NativeAcqSourceState> native_acq_sources_;
+    std::unordered_map<uint64_t, NativeAcqObsEntry>    native_acq_last_by_group_;
+    std::unordered_map<uint64_t, NativeAcqObsEntry>    native_acq_last_by_track_;
+    uint64_t                                           native_acq_seq_ = 1ULL;
+
+    // Track 2c: Attributed prefix-only organ hints JSONL queue & counters.
+    struct OrganRelHintItem {
+        RelAssessmentRole role               = RelAssessmentRole::NEUTRAL_ASSERT;
+        float             confidence         = 0.5f;
+        uint64_t          target_release_seq = 0;
+    };
+    struct OrganHintEntry {
+        uint64_t                      public_release_seq = 0;
+        ScopeKind                     scope_kind         = ScopeKind::UNKNOWN;
+        float                         confidence         = 0.5f;
+        uint64_t                      source_id_hash     = 0;
+        std::vector<OrganRelHintItem> rel_hints;
+        bool                          ingested           = false;
+    };
+    mutable std::mutex          organ_hints_mu_;
+    std::vector<OrganHintEntry> organ_hints_;
+    uint64_t                    organ_hint_rel_seq_ = 1ULL;
 
     EngineMetrics                  metrics_;
 };

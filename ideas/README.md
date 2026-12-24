@@ -8,9 +8,10 @@ The [morphogenesis and contextual consolidation paper](developmental-morphogenes
 
 ---
 
-## V4 owner direction (2026-12-22)
+## V4 owner direction (2026-12-22 / 2026-12-23)
 
-- **I50 — [Experience-first native learning and fallible pretrained predictive validation](experience-first-predictive-validation.md):** proposed, unexecuted. Prefer independently unfolding experiences (including continuous stories), native forecasts and separate optional evaluator feedback; compare against independent outcomes and no-evaluator controls, guard against memorized outcomes and evaluator takeover. Retain earlier semantic inheritance as a labeled alternative; Minecraft #98 remains optional/deferred. No change to campaign #97 or gate promotion.
+- **I50 — [Experience-first native learning and fallible pretrained predictive validation](experience-first-predictive-validation.md):** proposed, initial observer-only sidecar & evaluation in Campaign 02 (`#101`). Prefer independently unfolding experiences (including continuous stories), native forecasts and separate optional evaluator feedback; compare against independent outcomes and no-evaluator controls, guard against memorized outcomes and evaluator takeover. Retain earlier semantic inheritance as a labeled alternative; Minecraft #98 remains optional/deferred.
+- **I51 — [Contextual applicability, composable relationships, nested scopes, and retrospective epistemic reinterpretation](contextual-applicability-and-retrospective-reinterpretation.md):** **Scoped Gen-2 implementation & evidence (V4 Campaign 02 `#101`, `feat/v4-dev-campaign-02`):** `TaggedRef`/`RelationStore` (incl. relation-to-relation), `ScopeStore` (nested depth ≤ 8, zero hardcoded `DEPICTED => false`), `TemporalRef` (multi-domain signed log + fine lag), `EpistemicRevisionStore` (credit-deduped append-only views), pre-shortlist `RELATION_REF`/`REVISION_TARGET` discovery, scope-safe `P1` (`29/182` rejected), deferred `Microscope` v3 `EvidId`/`RevId` linkage, and honest `E2b`/`E2c` control dissection of `P2g_GATED` (~97.5% damped decoupled semantic head, ~2.5% interpretable epistemic/scope metadata gate).
 
 ## Earlier material — retain scoped evidence and compatible principles
 

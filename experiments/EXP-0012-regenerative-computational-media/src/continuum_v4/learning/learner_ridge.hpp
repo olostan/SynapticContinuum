@@ -36,11 +36,12 @@ struct Rn0ComparisonResult {
 };
 
 struct RidgeFitConfig {
-    bool     fit_p2b        = false;
-    bool     fit_h_residual = false;
-    uint32_t seed           = 0xC0471234u;
-    uint32_t model_version  = 1u;
-    float    val_fraction   = 0.20f;
+    bool     fit_p2b         = false;
+    bool     align_p2b_uv    = false;
+    bool     fit_h_residual  = false;
+    uint32_t seed            = 0xC0471234u;
+    uint32_t model_version   = 1u;
+    float    val_fraction    = 0.20f;
     bool     tangent_control = false;
 };
 

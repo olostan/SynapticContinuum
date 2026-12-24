@@ -24,6 +24,101 @@ struct PhysHint {
     }
 };
 
+// ---------------------------------------------------------------------------
+// Gen-2 nested scope, multi-domain temporal ref, composable relation,
+// immutable epistemic revision, and derived TargetInterpretation.
+// ---------------------------------------------------------------------------
+struct ScopeRecord {
+    ScopeId     scope_id;
+    ScopeId     parent_scope_id;          // zero if root; room -> TV -> movie, narrator -> character
+    ScopeKind   kind                     = ScopeKind::UNKNOWN;
+    uint8_t     flags                    = 0;
+    uint16_t    pad_s                    = 0;
+    uint32_t    time_domain_id           = 1u;  // 0=unknown, 1=lifetime, 2=sim, 3=source_epoch, 4+=narrative
+    uint64_t    domain_epoch_id          = 0;
+    uint64_t    source_id_hash           = 0;
+    uint64_t    public_release_seq       = 0;
+    uint64_t    max_public_release_seq   = 0;
+    float       source_reliability_prior = 0.5f;  // defeasible prior, NOT authoritative truth
+    uint32_t    depth                    = 0;     // bounded <= V4_SCOPE_MAX_DEPTH (8)
+};
+
+struct TemporalRef {
+    int64_t         rep_time_ms         = 0;      // signed; supports pre-birth & far future
+    int64_t         utterance_time_ms   = 0;      // reference anchor for relative claims
+    uint64_t        rep_uncertainty_ms  = 0;
+    uint64_t        receipt_lifetime_ms = 0;      // monotonic native lifetime
+    uint64_t        public_release_seq  = 0;      // public availability cut
+    uint32_t        time_domain_id      = 0;      // 0=UNKNOWN, 1=LIFETIME, 2=SIM, 3=SOURCE_EPOCH, 4+=narrative
+    uint8_t         rep_time_known      = 0;
+    uint8_t         utterance_known     = 0;
+    TimeRelationOrd ordinal_hint        = TimeRelationOrd::UNKNOWN;
+    uint8_t         flags               = 0;      // bit0=interval_approx, bit1=relative_to_utterance
+};
+
+struct RelParticipant {
+    TaggedRef target;
+    uint8_t   role_tag                = 0;   // opaque numeric slot tag (0=subj,1=obj,2=ctx,3=meta)
+    uint8_t   referent_uncertainty_q8 = 0;   // 0=certain, 255=maximally uncertain
+    uint16_t  flags                   = 0;   // bit0=negated_applicability, bit1=optional_ellipsis, bit2=organ_hint
+};
+
+struct RelationRecord {
+    RelId             rel_id;
+    ScopeId           scope_id;
+    ActId             anchor_act_id;           // situated occurrence asserting/bearing this relation
+    ActId             rel_vec_act_id;          // optional continuous 256D descriptor occurrence
+    PhysHint          rel_vec_hint;            // read-only hint to 256D slab vector
+    uint64_t          source_id_hash           = 0;
+    uint64_t          independent_group_key    = 0;  // prevents self-echo / duplicate credit
+    uint64_t          public_release_seq       = 0;
+    uint64_t          max_public_release_seq   = 0;  // transitive over participants + scope + anchor
+    TemporalRef       rep_time;
+    RelAssessmentRole assessment_role          = RelAssessmentRole::NEUTRAL_ASSERT;
+    uint8_t           participant_count        = 0;
+    uint8_t           is_native_hypothesis     = 0;  // 0=external/organ observation, 1=native generated
+    uint8_t           origin_flags             = 0;  // bit0=organ_hint, bit1=world_obs, bit2=imagined
+    float             confidence               = 1.0f;
+    float             uncertainty              = 0.0f;
+    RelParticipant    participants[V4_REL_PARTICIPANTS_MAX];
+};
+
+struct EpistemicRevision {
+    RevId        rev_id;
+    TaggedRef    target_ref;               // may target ACT, RELATION, GROUP, WINDOW, or SCOPE
+    ScopeId      scope_id;
+    ActId        evidence_act_id;          // situated occurrence carrying this revision
+    RevId        supersedes_rev_id;
+    uint64_t     source_id_hash            = 0;
+    uint64_t     independent_group_key     = 0;  // credit dedup!
+    uint64_t     public_release_seq        = 0;
+    uint64_t     max_public_release_seq    = 0;
+    TemporalRef  rep_time;
+    RevisionKind kind                      = RevisionKind::CORROBORATE;
+    uint8_t      origin_flags              = 0;  // bit0=independent_obs, bit1=organ_appraisal, bit2=native_self
+    uint8_t      is_self_echo              = 0;  // if 1, zero confidence credit added
+    uint8_t      pad_er                    = 0;
+    float        confidence                = 1.0f;
+    float        weight                    = 1.0f;
+};
+
+struct TargetInterpretation {
+    TaggedRef target_ref;
+    RevId     latest_rev_id;
+    uint64_t  latest_rev_seq          = 0;
+    uint64_t  max_public_release_seq  = 0;
+    uint32_t  revision_count          = 0;
+    uint32_t  independent_source_cnt  = 0;
+    uint8_t   has_referent_unify      = 0;
+    uint8_t   has_referent_split      = 0;
+    uint8_t   has_scope_reclassify    = 0;
+    uint8_t   withdrawn               = 0;
+    float     support_mass            = 0.0f;  // deduped by independent_group_key
+    float     contradict_mass         = 0.0f;  // deduped by independent_group_key
+    float     ambiguity_mass          = 0.0f;  // high when both support & contradict present, or referent split
+    float     effective_applicability = 1.0f;  // smooth [0, 1] derived view; NEVER overwrites source record
+};
+
 // SoA companion metadata to contiguous [rows][256] FP16 coordinates.
 // <= 1 primary parent + <= 3 extra material contributors.
 struct OccurrenceMeta {
@@ -57,6 +152,9 @@ struct OccurrenceMeta {
     uint8_t     is_correction           = 0;
     uint8_t     shared_provenance       = 0;
     float       reported_confidence     = 1.0f;
+    // Gen-2 scope & multi-domain temporal provenance
+    ScopeId     scope_id;
+    TemporalRef rep_time;
 };
 
 // Mutable continuation frontier descriptor (branch_local_steps starts 0 on child branch).
@@ -83,27 +181,47 @@ struct FrontierDesc {
     uint64_t       track_hint          = 0;
     uint32_t       cadence_q_grant     = 1;
     uint32_t       wake_count          = 0;
+    // Gen-2 scope & time domain (8-byte aligned: +24 bytes -> 216u)
+    ScopeId        scope_id;
+    uint32_t       time_domain_id      = 1u;
+    uint8_t        scope_kind          = 0;
+    uint8_t        pad_fd2[3]          = {0, 0, 0};
 };
 
-// Context slot reference passed to F1/P1 (discovery_route 0..7).
+// Context slot reference passed to F2/P1 (discovery_route 0..9, 120 bytes).
 struct ContextSlotRef {
     ActId          act_id;
     WindowId       window_id;
     PhysHint       hint;
-    float          rel_time_ms     = 0.0f;
-    float          score           = 0.0f;
-    float          priming_val     = 0.0f;
-    OccRole        role            = OccRole::OBSERVED_REPORT;
-    DiscoveryRoute discovery_route = DiscoveryRoute::OWN;
-    uint8_t        present         = 0;
-    uint8_t        time_known      = 0;
-    uint8_t        same_track      = 0;
-    uint8_t        track_known     = 0;
-    uint8_t        is_summary      = 0;
-    uint8_t        member_role     = 0;
-    uint8_t        depicted_hint   = 0;
-    uint8_t        evidence_flags  = 0;
-    uint64_t       public_release_seq = 0;
+    float          rel_time_ms             = 0.0f;
+    float          score                   = 0.0f;
+    float          priming_val             = 0.0f;
+    OccRole        role                    = OccRole::OBSERVED_REPORT;
+    DiscoveryRoute discovery_route         = DiscoveryRoute::OWN;
+    uint8_t        present                 = 0;
+    uint8_t        time_known              = 0;
+    uint8_t        same_track              = 0;
+    uint8_t        track_known             = 0;
+    uint8_t        is_summary              = 0;
+    uint8_t        member_role             = 0;
+    uint8_t        depicted_hint           = 0;
+    uint8_t        evidence_flags          = 0;
+    uint64_t       public_release_seq      = 0;
+    // Gen-2 F2 per-slot fields (+32 bytes -> 120u)
+    float          signed_log_dt           = 0.0f;
+    float          fine_lag_dt             = 0.0f;
+    float          support_mass            = 0.0f;
+    float          contradict_mass         = 0.0f;
+    float          ambiguity_mass          = 0.0f;
+    float          effective_applicability = 1.0f;
+    uint8_t        domain_compatible       = 1;
+    uint8_t        same_scope              = 0;
+    uint8_t        scope_nested            = 0;
+    uint8_t        scope_kind              = 0;
+    uint8_t        relation_role_match     = 0;
+    uint8_t        is_revision_target      = 0;
+    uint8_t        rel_flags               = 0;
+    uint8_t        pad_f2                  = 0;
 };
 
 // Compact immutable as-of context descriptor for training / prospective commitments.
@@ -130,6 +248,10 @@ struct ContextRecipe {
     uint64_t       index_wm               = 0;
     uint64_t       assoc_wm               = 0;
     uint64_t       organ_wm               = 0;
+    // Gen-2 watermarks
+    uint64_t       rel_wm                 = 0;
+    uint64_t       scope_wm               = 0;
+    uint64_t       interp_wm              = 0;
     uint64_t       regime_key             = 0;
     float          horizon_ms             = 0.0f;
     uint8_t        horizon_known          = 0;

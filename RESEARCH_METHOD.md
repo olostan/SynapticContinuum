@@ -2,6 +2,15 @@
 
 **Owner/PI operating agreement, revised 2026-12-14.** Governs future authorized campaigns. Existing frozen protocols and SO18 charter remain unchanged. No active next campaign; #83 withdrawn.
 
+## Research-fleet breadth first; verification and parity after discovery (2026-12-23)
+
+Enduring owner/PI directive ([issue #101 comment 8011177098](https://github.com/olostan/SynapticContinuum/issues/101#issuecomment-8011177098)): **Discovery → engineering → meaningful results → targeted confirmation/qualification.** The multi-node research fleet exists primarily to amplify the breadth and speed of scientific discovery, not to mirror identical verification runs across platforms during exploration.
+
+- **Distribute distinct hypotheses:** During exploratory campaigns, assign distinct useful hypotheses, alternative laws, architectures, and experience/learning conditions across independent hosts and independent GPUs. Do not default to mirroring an experiment on CPU, CUDA, and Metal, running the full test matrix on every host, or launching redundant parity runs simply because a host is idle.
+- **Keep integrity non-negotiable from run 1:** Record exact code/config/data/model/seed/root/host provenance and causal/evidence traces from the first exploratory run; preserve negative results. Mandatory integrity checks (isolation/no-leak, truthfulness, safe operation, focused compile/smoke on the backend actually used) remain required. Never claim confirmation or cross-platform parity that has not been tested.
+- **Separate replication from hardware parity:** Repeated trials and matched causal controls on a suitable platform evaluate a *particular hypothesis* and are distinct from redundant hardware parity. Duplicates require an explicit scientific or engineering rationale.
+- **Defer parity until earned:** Once a promising mechanism yields meaningful results, plan bounded prospective confirmation, reproducibility, and cross-platform parity/qualification appropriate to that mechanism. Report which differing hypotheses each host/device explored and why that allocation was useful.
+
 ## Mission and roles
 Owner sets vision, resources and consequential decisions; PI maintains conceptual coherence, proposes goal-oriented charters, independently critiques evidence, accepts scope and merges only with owner authorization. Neon is autonomous scientific co-investigator/director, not laborant; challenges owner/PI, discovers alternatives, allocates work and follows evidence. Hydrogen workers handle routine literature, implementation, experiments, deterministic monitoring, statistics and documentation; independent critic separate from implementer where feasible. Use expensive reasoning for actual scientific decisions, not continuous polling. Report quota if available, otherwise unknown; delegation targets not token guarantees.
 

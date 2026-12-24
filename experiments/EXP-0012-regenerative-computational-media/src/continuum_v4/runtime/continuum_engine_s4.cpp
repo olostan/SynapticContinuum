@@ -264,6 +264,12 @@ void ContinuumEngine::eval_frontier_native_shadow(const FrontierDesc& fd,
     mri.model_pkg = model_pkg;
     mri.rdv_snap = rdv_index_ ? rdv_index_->snapshot() : nullptr;
     mri.evid_view = matcher_ ? matcher_->evidence_view() : nullptr;
+    mri.scope_view = scope_store_ ? scope_store_->snapshot() : nullptr;
+    mri.rel_view = relation_store_ ? relation_store_->snapshot() : nullptr;
+    mri.interp_view = revision_store_ ? revision_store_->snapshot() : nullptr;
+    mri.frontier_scope_id = fd.scope_id;
+    mri.frontier_time_domain_id = fd.time_domain_id ? fd.time_domain_id : 1u;
+    mri.horizon_time_domain_id = mri.frontier_time_domain_id;
     mri.ctx_sig_hash = compute_ctx_sig(z_head, nullptr, fd.last_role, 0, 0);
     mri.a2_key.role = OccRole::IMAGINED;
     mri.a2_key.space_id = geom_.key.space_id;

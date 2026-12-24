@@ -2,6 +2,17 @@
 
 **Owner/PI revision, 2026-12-14 — the morphogenetic, heterogeneous era.** The revised north star and governing research direction below take precedence over older *prospective* architecture choices and campaign suggestions. Earlier evidence, hypotheses and accepted campaign charters remain historically scoped and immutable. SO-18 (#82) continues unchanged pending owner/PI review; #83 is withdrawn, no SO-19 or parallel launch authorized. See [VISION.md](VISION.md), [VIVARIUM.md](VIVARIUM.md), [RESEARCH_METHOD.md](RESEARCH_METHOD.md), and the [transition record](notes/2026-12-14-morphogenetic-era.md).
 
+## Fleet breadth-first allocation principle (2026-12-23)
+
+Enduring owner directive ([issue #101 comment 8011177098](https://github.com/olostan/SynapticContinuum/issues/101#issuecomment-8011177098)): **multiple research nodes exist to amplify discovery breadth and speed, not to duplicate verification across platforms.**
+
+- Assign *distinct* hypotheses, candidate laws, architectures, ablations, or experience/learning conditions to each independent host and independent GPU (`x299` `cuda:0`, `x299` `cuda:1`, `m5`, `lenobox`, etc.).
+- Do **not** launch redundant parity runs across CPU/CUDA/Metal merely because a host is idle, and do **not** treat exploratory runs as cross-platform qualification. Keep a focused compile/smoke check on the backend actually executing a run; defer cross-platform numeric/behavioral parity until a promising mechanism earns targeted confirmation/qualification.
+- Separate scientific replication / matched causal controls (often on one suitable platform) from redundant hardware parity; justify any deliberate duplicate run explicitly.
+- In campaign reports, explicitly state **which differing hypotheses each host/device explored and why that allocation was useful**.
+
+---
+
 ## Operational clarification (2026-12-14)
 
 x299 relocated to cold garage per owner; verify real power/thermal/condensation conditions, free capacity and leases before future use. Existing SO18 resource leases take priority and remain unchanged. Vivarium should run native individuals independently of research-agent availability inside explicit leases, with bounded deterministic supervision, checkpoint and safe-stop. No additional campaign or indefinite operation authorized. #83 withdrawn, wait for SO18 review. All below timing records are historical measurements, not present availability guarantees.

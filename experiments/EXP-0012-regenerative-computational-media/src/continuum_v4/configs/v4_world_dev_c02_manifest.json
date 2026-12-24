@@ -1,0 +1,87 @@
+{
+  "schema": "synaptic_continuum_v4_eg2_fixture_v3_c02",
+  "corpus_version": "v4_world_dev_c02_v1",
+  "generator_seed": 20261223,
+  "source_extractor": "experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/tools/extract_v4_world_dev_c02_eg2.py",
+  "source_extractor_sha256": "f4f19f1917c14020dd50d6fa289811963a475891c4afbeef7a649392888c21ac",
+  "model_id": "mlx-community/embeddinggemma-2-8bit (google/embeddinggemma-2)",
+  "snapshot_rev": "7505ef2f8ddef45efef6d060865f27989b3c9cec",
+  "prompt_profile": "STS: 'task: sentence similarity | query: '",
+  "prompt_prefix": "task: sentence similarity | query: ",
+  "normalization": "L2_unit_sphere",
+  "n_items": 512,
+  "n_text": 512,
+  "n_image": 0,
+  "src_dim": 768,
+  "native_dim": 256,
+  "binary_format": "uint32 n_items, uint32 src_dim, float32[n_items*src_dim], uint32 modality[n_items]",
+  "binary_bytes": 1574920,
+  "fixture_bin": "/Users/olostan/v4_scratch/campaign02/v4_world_dev_c02_eg2.bin",
+  "fixture_sha256": "cb67784d6cf6dc9b37979d1ab4607cae393afafc9785fa2ce50b65e4e268d2bd",
+  "items_catalog": "configs/v4_world_dev_c02_items.json",
+  "metadata_audit": {
+    "n_items": 512,
+    "split_counts": {
+      "train_dev": 296,
+      "holdout_relation": 72,
+      "holdout_suffix_swap": 76,
+      "holdout_scope": 40,
+      "holdout_time": 28
+    },
+    "family_counts": {
+      "F1": 96,
+      "F2": 128,
+      "F3": 112,
+      "F4": 96,
+      "F5": 80
+    },
+    "scope_counts": {
+      "DIRECT_OBSERVED": 395,
+      "DEPICTED_MEDIA": 19,
+      "RECORDING_ARCHIVE": 21,
+      "FICTIONAL_WORLD": 26,
+      "REPORTED_CLAIM": 32,
+      "HYPOTHETICAL_NATIVE": 10,
+      "RECOLLECTION": 9
+    },
+    "time_domain_counts": {
+      "LIFETIME": 420,
+      "SOURCE_EPOCH": 22,
+      "NARRATIVE_A": 14,
+      "UNKNOWN": 9,
+      "SIM": 43,
+      "NARRATIVE_B": 4
+    },
+    "n_suffix_swap_pairs": 38,
+    "train_vs_holdout_exact_text_overlap": {
+      "holdout_relation": 0,
+      "holdout_scope": 0,
+      "holdout_time": 0,
+      "holdout_suffix_swap": 0
+    },
+    "n_revisions": 35,
+    "n_self_echo": 10,
+    "n_silence": 16
+  },
+  "embedding_audit": {
+    "max_unit_norm_err_768d": 1.8e-07,
+    "max_unit_norm_err_256d": 1.2e-07,
+    "pairwise_cos_256d": {
+      "min": 0.6765,
+      "mean": 0.7917,
+      "std": 0.0313,
+      "max": 1.0
+    },
+    "suffix_swap_pair_cos_256d": {
+      "min": 0.9067,
+      "mean": 0.9564,
+      "max": 0.9965
+    },
+    "matryoshka_knn5_recall_vs_768d": {
+      "256d": 0.8648,
+      "128d": 0.7371,
+      "32d": 0.4785
+    },
+    "collapsed_warning": false
+  }
+}

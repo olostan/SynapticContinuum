@@ -23,6 +23,9 @@
 
 namespace v4 {
 
+struct InterpretationView;
+struct TargetInterpretation;
+
 constexpr size_t V4_MAX_OPEN_COMMITMENTS = 4096u;
 constexpr size_t V4_MAX_EVIDENCE_LEDGER  = 4096u;
 constexpr float  V4_RELIABILITY_CAP      = 64.0f;
@@ -36,6 +39,10 @@ struct WatermarkBundle {
     uint64_t mod_wm       = 0;
     uint64_t organ_wm     = 0;
     uint64_t admission_wm = 0;
+    // Gen-2 transitive watermarks
+    uint64_t rel_wm       = 0;
+    uint64_t scope_wm     = 0;
+    uint64_t interp_wm    = 0;
 
     uint64_t max_wm() const {
         uint64_t m = a_trace_wm;
@@ -46,32 +53,38 @@ struct WatermarkBundle {
         if (mod_wm > m) m = mod_wm;
         if (organ_wm > m) m = organ_wm;
         if (admission_wm > m) m = admission_wm;
+        if (rel_wm > m) m = rel_wm;
+        if (scope_wm > m) m = scope_wm;
+        if (interp_wm > m) m = interp_wm;
         return m;
     }
 };
 
 enum class ProspectiveRejectReason : uint8_t {
-    NONE                           = 0,
-    TABLE_FULL                     = 1,
-    INVALID_COMMITMENT             = 2,
-    RECEIPT_NOT_BEFORE_TARGET      = 3,
-    WATERMARK_CONTAMINATED_A       = 4,
-    WATERMARK_CONTAMINATED_H       = 5,
-    WATERMARK_CONTAMINATED_D       = 6,
-    WATERMARK_CONTAMINATED_MODEL   = 7,
-    WATERMARK_CONTAMINATED_INDEX   = 8,
-    WATERMARK_CONTAMINATED_MOD     = 9,
-    WATERMARK_CONTAMINATED_ORGAN   = 10,
+    NONE                            = 0,
+    TABLE_FULL                      = 1,
+    INVALID_COMMITMENT              = 2,
+    RECEIPT_NOT_BEFORE_TARGET       = 3,
+    WATERMARK_CONTAMINATED_A        = 4,
+    WATERMARK_CONTAMINATED_H        = 5,
+    WATERMARK_CONTAMINATED_D        = 6,
+    WATERMARK_CONTAMINATED_MODEL    = 7,
+    WATERMARK_CONTAMINATED_INDEX    = 8,
+    WATERMARK_CONTAMINATED_MOD      = 9,
+    WATERMARK_CONTAMINATED_ORGAN    = 10,
     WATERMARK_CONTAMINATED_ADMISSION = 11,
-    FOREIGN_SPACE                  = 12,
-    WRONG_TIME_DOMAIN              = 13,
-    MISSING_OCCLUDED               = 14,
-    AMBIGUOUS_TIE                  = 15,
-    DUPLICATE_SOURCE_EVENT         = 16,
-    NON_PROSPECTIVE_KIND           = 17,
-    EXPIRED_NO_TARGET              = 18,
-    NOT_DISCERNIBLE                = 19,
-    COUNT                          = 20
+    FOREIGN_SPACE                   = 12,
+    WRONG_TIME_DOMAIN               = 13,
+    MISSING_OCCLUDED                = 14,
+    AMBIGUOUS_TIE                   = 15,
+    DUPLICATE_SOURCE_EVENT          = 16,
+    NON_PROSPECTIVE_KIND            = 17,
+    EXPIRED_NO_TARGET               = 18,
+    NOT_DISCERNIBLE                 = 19,
+    WATERMARK_CONTAMINATED_REL      = 20,
+    WATERMARK_CONTAMINATED_SCOPE    = 21,
+    WATERMARK_CONTAMINATED_INTERP   = 22,
+    COUNT                           = 23
 };
 
 struct DenominatorStats {
@@ -121,16 +134,27 @@ struct EvidenceSummaryStats {
 };
 
 struct EvidenceLinkRecord {
+    EvidId               evid_id;
     PredId               pred_id;
     ActId                matched_obs_act_id;
+    EvidenceStatus       status             = EvidenceStatus::MATCHED_CLEAN;
+    uint8_t              is_shadow          = 0;
+    uint32_t             model_version      = 0;
+    float                cosine_error       = 0.0f;
+    float                confidence         = 0.0f;
+    float                uncertainty        = 0.0f;
+    uint64_t             target_release_seq = 0;
     EvidenceSummaryStats stats;
 };
 
 struct EvidenceView {
-    uint64_t version = 0;
+    uint64_t version       = 0;
+    uint64_t evicted_count = 0;
+    uint64_t total_linked  = 0;
     std::unordered_map<uint64_t, EvidenceSummaryStats> by_act_hash;
     std::unordered_map<uint64_t, EvidenceSummaryStats> by_ctx_hash;
     std::unordered_map<uint64_t, EvidenceLinkRecord>   link_by_act_hash;
+    std::unordered_map<uint64_t, EvidenceLinkRecord>   link_by_obs_act_hash;
 
     bool lookup_act(ActId id, EvidenceSummaryStats& out) const {
         auto it = by_act_hash.find(hash_logical_id(id.id));
@@ -138,16 +162,29 @@ struct EvidenceView {
         out = it->second;
         return true;
     }
+    bool lookup_for_act(const ActId& act_id, EvidenceLinkRecord& out) const {
+        if (!act_id.valid()) return false;
+        auto it = link_by_act_hash.find(hash_logical_id(act_id.id));
+        if (it != link_by_act_hash.end()) {
+            out = it->second;
+            return true;
+        }
+        auto it_obs = link_by_obs_act_hash.find(hash_logical_id(act_id.id));
+        if (it_obs != link_by_obs_act_hash.end()) {
+            out = it_obs->second;
+            return true;
+        }
+        return false;
+    }
     bool lookup_for_act(const ActId& act_id,
                         PredId& out_pred_id,
                         ActId& out_obs_act_id,
                         EvidenceSummaryStats& out_stats) const {
-        if (!act_id.valid()) return false;
-        auto it = link_by_act_hash.find(hash_logical_id(act_id.id));
-        if (it == link_by_act_hash.end()) return false;
-        out_pred_id    = it->second.pred_id;
-        out_obs_act_id = it->second.matched_obs_act_id;
-        out_stats      = it->second.stats;
+        EvidenceLinkRecord lr;
+        if (!lookup_for_act(act_id, lr)) return false;
+        out_pred_id    = lr.pred_id;
+        out_obs_act_id = lr.matched_obs_act_id;
+        out_stats      = lr.stats;
         return true;
     }
     bool lookup_ctx(uint64_t ctx_sig_hash, EvidenceSummaryStats& out) const {
@@ -156,6 +193,9 @@ struct EvidenceView {
         out = it->second;
         return true;
     }
+    static bool lookup_revisions_for_ref(TaggedRef ref,
+                                         const InterpretationView* interp_view,
+                                         TargetInterpretation& out);
 };
 
 struct CommitmentEntry {
@@ -209,6 +249,10 @@ public:
                                                          const WatermarkBundle& wms,
                                                          uint64_t target_release_seq);
 
+    static bool lookup_revisions_for_ref(TaggedRef ref,
+                                         const InterpretationView* interp_view,
+                                         TargetInterpretation& out);
+
     // Immutable bounded ledger view for ContextBuilder, ModulationController, ModelBank.
     std::shared_ptr<const EvidenceView> evidence_view() const;
 
@@ -243,9 +287,11 @@ private:
     void rebuild_view();
 
     mutable std::mutex                               mu_;
-    uint64_t ns_epoch_     = 1ULL;
-    uint64_t evid_seq_     = 0;
-    uint64_t view_version_ = 0;
+    uint64_t ns_epoch_       = 1ULL;
+    uint64_t evid_seq_       = 0;
+    uint64_t view_version_   = 0;
+    uint64_t ledger_evicted_ = 0;
+    uint64_t ledger_total_   = 0;
 
     std::vector<CommitmentEntry>                     open_;
     std::vector<EvidenceRecord>                      evidence_log_;

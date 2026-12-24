@@ -21,15 +21,15 @@ namespace v4 {
 // ---------------------------------------------------------------------------
 // Fixed native geometry & ABI constants
 // ---------------------------------------------------------------------------
-constexpr uint32_t V4_ABI_VERSION        = 1u;
+constexpr uint32_t V4_ABI_VERSION        = 2u;
 constexpr uint32_t V4_DIM                = 256u;
 constexpr uint32_t V4_PROJ32_DIM         = 32u;
 constexpr uint32_t V4_Q16_DIM            = 16u;
 constexpr float    V4_Q16_SCALE          = 4.0f;  // sqrt(256 / 16)
 constexpr uint32_t V4_F0_DIM             = 128u;
 constexpr uint32_t V4_F1_SLOTS           = 12u;
-constexpr uint32_t V4_F1_SLOT_WIDTH      = 42u;
-constexpr uint32_t V4_F1_BASE_DIM        = 512u;  // 12 * 42 + 6 M + 2 horizon
+constexpr uint32_t V4_F1_SLOT_WIDTH      = 56u;
+constexpr uint32_t V4_F1_BASE_DIM        = 704u;  // 12 * 56 + 32 tail (Gen-2 F2)
 constexpr uint32_t V4_M_DIM              = 6u;
 constexpr uint32_t V4_H_MAX_DIM          = 64u;
 constexpr uint32_t V4_P1_MAX_CANDS       = 4u;
@@ -37,6 +37,9 @@ constexpr uint32_t V4_P2_RANK            = 16u;
 constexpr uint32_t V4_EXTRA_PARENTS_MAX  = 3u;
 constexpr uint32_t V4_INTERIOR_SAMPLES   = 4u;
 constexpr uint32_t V4_A1_SLOT_CAP        = 4u;
+constexpr uint32_t V4_REL_PARTICIPANTS_MAX  = 4u;
+constexpr uint32_t V4_SCOPE_MAX_DEPTH       = 8u;
+constexpr uint32_t V4_REL_COMPOSE_MAX_DEPTH = 4u;
 constexpr float    V4_CLIP_AMBIENT_D     = 2.0f;
 constexpr float    V4_TANGENT_MAX_R      = 0.5f;
 constexpr float    V4_CADENCE_C0_MS      = 1.0f;
@@ -91,6 +94,9 @@ struct WindowTag {};
 struct GroupTag {};
 struct TransformTag {};
 struct ProfileTag {};
+struct RelTag {};
+struct ScopeTag {};
+struct RevTag {};
 
 using ActId       = TypedId<ActTag>;
 using TrajId      = TypedId<TrajTag>;
@@ -101,6 +107,38 @@ using WindowId    = TypedId<WindowTag>;
 using GroupId     = TypedId<GroupTag>;
 using TransformId = TypedId<TransformTag>;
 using ProfileId   = TypedId<ProfileTag>;
+using RelId       = TypedId<RelTag>;
+using ScopeId     = TypedId<ScopeTag>;
+using RevId       = TypedId<RevTag>;
+
+// ---------------------------------------------------------------------------
+// Gen-2 TaggedRef (addressable ACT, GROUP, WINDOW, RELATION, or SCOPE)
+// ---------------------------------------------------------------------------
+enum class RefKind : uint8_t {
+    NONE     = 0,
+    ACT      = 1,
+    GROUP    = 2,
+    WINDOW   = 3,
+    RELATION = 4,
+    SCOPE    = 5
+};
+
+struct TaggedRef {
+    LogicalId id{0, 0};
+    RefKind   kind   = RefKind::NONE;
+    uint8_t   pad[7] = {0, 0, 0, 0, 0, 0, 0};
+
+    V4_HD bool valid() const { return kind != RefKind::NONE && id.valid(); }
+    V4_HD bool operator==(const TaggedRef& o) const {
+        return kind == o.kind && id == o.id;
+    }
+    V4_HD bool operator!=(const TaggedRef& o) const { return !(*this == o); }
+    V4_HD bool operator<(const TaggedRef& o) const {
+        return (kind != o.kind)
+                   ? (static_cast<uint8_t>(kind) < static_cast<uint8_t>(o.kind))
+                   : (id < o.id);
+    }
+};
 
 // ---------------------------------------------------------------------------
 // Core enums
@@ -151,16 +189,63 @@ enum class SlabLifecycle : uint8_t {
     RECLAIMED = 3
 };
 
-// Context slot discovery_route (0..7)
+// Context slot discovery_route (0..9)
 enum class DiscoveryRoute : uint8_t {
-    OWN          = 0,
-    OLDER_ANCHOR = 1,
-    ANN          = 2,
-    A1_PRIMED    = 3,
-    A3_BRIDGE    = 4,
-    CO_CONTEXT   = 5,
-    GROUP        = 6,
-    COLD_SUMMARY = 7
+    OWN             = 0,
+    OLDER_ANCHOR    = 1,
+    ANN             = 2,
+    A1_PRIMED       = 3,
+    A3_BRIDGE       = 4,
+    CO_CONTEXT      = 5,
+    GROUP           = 6,
+    COLD_SUMMARY    = 7,
+    RELATION_REF    = 8,  // targeted historical relation/participant lookup
+    REVISION_TARGET = 9   // targeted epistemic revision lookup (outside ANN shortlist)
+};
+constexpr uint32_t V4_DISCOVERY_ROUTE_COUNT = 10u;
+
+// Gen-2 nested scope kinds (no hardcoded truth labels!)
+enum class ScopeKind : uint8_t {
+    UNKNOWN             = 0,
+    DIRECT_OBSERVED     = 1,
+    REPORTED_CLAIM      = 2,
+    DEPICTED_MEDIA      = 3,
+    FICTIONAL_WORLD     = 4,
+    RECORDING_ARCHIVE   = 5,
+    HYPOTHETICAL_NATIVE = 6,
+    RECOLLECTION        = 7
+};
+
+// Gen-2 ordinal temporal relation hints
+enum class TimeRelationOrd : uint8_t {
+    UNKNOWN      = 0,
+    BEFORE       = 1,
+    SIMULTANEOUS = 2,
+    AFTER        = 3,
+    CONTAINS     = 4,
+    DURING       = 5
+};
+
+// Gen-2 relation assessment roles (no negation-by-minus-vector hack)
+enum class RelAssessmentRole : uint8_t {
+    NEUTRAL_ASSERT        = 0,
+    SUPPORT               = 1,
+    CONTRADICT            = 2,
+    ABSENT_UNKNOWN        = 3,
+    DISPUTE_APPLICABILITY = 4,
+    REFERENT_LINK         = 5,  // hypothesized identity link (NOT equivalence closure)
+    REFERENT_SPLIT        = 6   // explicit distinctness ("another cat")
+};
+
+// Gen-2 immutable epistemic revision kinds
+enum class RevisionKind : uint8_t {
+    CORROBORATE      = 0,
+    CONTRADICT       = 1,
+    SUPERSEDE        = 2,
+    SCOPE_RECLASSIFY = 3,
+    REFERENT_UNIFY   = 4,
+    REFERENT_SPLIT   = 5,
+    WITHDRAW         = 6
 };
 
 enum class PredLaw : uint8_t {
@@ -301,6 +386,32 @@ V4_HD float v4_sqrtf(float x) {
 #endif
 }
 
+// Gen-2 multiscale portable time encodings (CUDA/host safe)
+// Signed log-time spans seconds to decades smoothly:
+//   5s -> 0.112, 60s -> 0.257, 1h -> 0.512, 5y -> 1.18
+V4_HD float v4_signed_log_dt(double dt_ms) {
+    double dt_s = dt_ms * 0.001;
+    double sgn  = (dt_s < 0.0) ? -1.0 : 1.0;
+#if defined(__CUDA_ARCH__)
+    float adt = fabsf(static_cast<float>(dt_s));
+    return static_cast<float>(sgn) * log1pf(adt) / 16.0f;
+#else
+    return static_cast<float>(sgn * std::log1p(std::fabs(dt_s)) / 16.0);
+#endif
+}
+
+// Fine local lag discriminates 0.5s vs 5s vs 20s cleanly (clamped [-20, 20] for MSL tanh NaN safety)
+V4_HD float v4_fine_lag_dt(double dt_ms) {
+    double x = dt_ms * 0.001 / 5.0;
+    if (x > 20.0) x = 20.0;
+    else if (x < -20.0) x = -20.0;
+#if defined(__CUDA_ARCH__)
+    return tanhf(static_cast<float>(x));
+#else
+    return static_cast<float>(std::tanh(x));
+#endif
+}
+
 // ---------------------------------------------------------------------------
 // Portable IEEE 754 binary32 <-> binary16 conversions (host & device safe)
 // ---------------------------------------------------------------------------
@@ -406,6 +517,13 @@ V4_HD uint32_t crc32_ieee(const void* data, size_t len, uint32_t seed = 0u) {
 V4_HD uint64_t hash_logical_id(LogicalId id) {
     uint64_t h = fnv1a64(&id.ns_epoch, sizeof(id.ns_epoch));
     return fnv1a64(&id.local_seq, sizeof(id.local_seq), h);
+}
+
+V4_HD uint64_t hash_tagged_ref(const TaggedRef& ref) {
+    uint8_t k = static_cast<uint8_t>(ref.kind);
+    uint64_t h = fnv1a64(&k, sizeof(k));
+    h = fnv1a64(&ref.id.ns_epoch, sizeof(ref.id.ns_epoch), h);
+    return fnv1a64(&ref.id.local_seq, sizeof(ref.id.local_seq), h);
 }
 
 // Smooth locality-sensitive context signature hash shared across distinct ActId/TrajId.

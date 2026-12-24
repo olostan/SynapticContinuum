@@ -20,8 +20,9 @@ constant uint V4_PROJ32_DIM   = 32u;
 constant uint V4_Q16_DIM      = 16u;
 constant uint V4_F0_DIM       = 128u;
 constant uint V4_F1_SLOTS     = 12u;
-constant uint V4_F1_SLOT_W    = 42u;
-constant uint V4_F1_BASE_DIM  = 512u;
+constant uint V4_F1_SLOT_W    = 56u;
+constant uint V4_F1_BASE_DIM  = 704u;
+constant uint V4_DISCOVERY_ROUTE_COUNT = 10u;
 constant uint V4_M_DIM        = 6u;
 constant uint V4_H_MAX_DIM    = 64u;
 constant uint V4_P1_MAX_CANDS = 4u;
@@ -119,6 +120,11 @@ struct MFrontierDesc {
     ulong      track_hint;
     uint       cadence_q_grant;
     uint       wake_count;
+    // Gen-2 scope & time domain (8-byte aligned: +24 bytes -> 216 B total)
+    MLogicalId scope_id;
+    uint       time_domain_id;
+    uchar      scope_kind;
+    uchar      pad_fd2[3];
 };
 
 struct MContextSlotRef {
@@ -138,8 +144,23 @@ struct MContextSlotRef {
     uchar      member_role;
     uchar      depicted_hint;
     uchar      evidence_flags;
-    // 2 bytes implicit padding before ulong on LP64 -> 88 B total
+    // 2 bytes implicit padding before ulong on LP64 -> 88 B
     ulong      public_release_seq;
+    // Gen-2 F2 per-slot fields (+32 bytes -> 120 B total)
+    float      signed_log_dt;
+    float      fine_lag_dt;
+    float      support_mass;
+    float      contradict_mass;
+    float      ambiguity_mass;
+    float      effective_applicability;
+    uchar      domain_compatible;
+    uchar      same_scope;
+    uchar      scope_nested;
+    uchar      scope_kind;
+    uchar      relation_role_match;
+    uchar      is_revision_target;
+    uchar      rel_flags;
+    uchar      pad_f2;
 };
 
 struct MP1CandidateItem {
@@ -151,7 +172,8 @@ struct MP1CandidateItem {
     float      score;
     uchar      valid;
     uchar      is_summary;
-    ushort     reserved;
+    uchar      scope_compatible;
+    uchar      domain_compatible;
     float      z_inline[V4_DIM];
     float      y_inline[V4_DIM];
 };
@@ -175,6 +197,15 @@ struct MPreparedContextItem {
     uint             model_slot_idx;
     float            recent_disp[V4_DIM];
     float            recent_dt_ms;
+    // Gen-2 F2 tail metadata
+    float            horizon_log_dt;
+    float            horizon_fine_dt;
+    uchar            horizon_domain_compat;
+    uchar            frontier_scope_kind;
+    uchar            active_rel_flags;
+    uchar            reserved_f2;
+    float            rel_summary[8];
+    float            route_density[V4_DISCOVERY_ROUTE_COUNT];
 };
 
 constant uint V4_NO_INLINE_OFF = 0xFFFFFFFFu;
@@ -188,7 +219,8 @@ struct MCompactP1Meta {
     float      score;
     uchar      valid;
     uchar      is_summary;
-    ushort     reserved;
+    uchar      scope_compatible;
+    uchar      domain_compatible;
     uint       z_inline_off;
     uint       y_inline_off;
 };
@@ -212,6 +244,15 @@ struct MCompactContextItem {
     uint            model_slot_idx;
     float           recent_dt_ms;
     uint            recent_disp_off;
+    // Gen-2 F2 tail metadata
+    float           horizon_log_dt;
+    float           horizon_fine_dt;
+    uchar           horizon_domain_compat;
+    uchar           frontier_scope_kind;
+    uchar           active_rel_flags;
+    uchar           reserved_f2;
+    float           rel_summary[8];
+    float           route_density[V4_DISCOVERY_ROUTE_COUNT];
 };
 
 struct MModelWeightsPacket {
@@ -283,6 +324,54 @@ inline bool id_valid(MLogicalId a) {
 
 inline float v4_clamp_f(float x, float lo, float hi) {
     return x < lo ? lo : (x > hi ? hi : x);
+}
+
+inline float v4_max_f(float a, float b) {
+    return a > b ? a : b;
+}
+
+// Gen-2 multiscale portable time encodings (MSL float mirror of common/v4_types.hpp)
+inline float v4_signed_log_dt_f(float dt_ms) {
+    float dt_s = dt_ms * 0.001f;
+    float sgn  = (dt_s < 0.0f) ? -1.0f : 1.0f;
+    float adt  = fabs(dt_s);
+    float t    = 1.0f + adt;
+    float lp   = (t == 1.0f) ? adt : (log(t) * (adt / (t - 1.0f)));
+    return sgn * lp / 16.0f;
+}
+
+inline float v4_fine_lag_dt_f(float dt_ms) {
+    float x = (dt_ms * 0.001f) / 5.0f;
+    if (x > 20.0f) return 1.0f;
+    if (x < -20.0f) return -1.0f;
+    return tanh(x);
+}
+
+// Gen-2 ScopeKind group encoding mirror of common/v4_math_hd.hpp
+inline void v4_scope_kind_group_m(uchar scope_kind, thread float* out4) {
+    out4[0] = 0.0f;
+    out4[1] = 0.0f;
+    out4[2] = 0.0f;
+    out4[3] = 0.0f;
+    switch ((uint)scope_kind) {
+        case 1u: // DIRECT_OBSERVED
+            out4[0] = 1.0f;
+            break;
+        case 2u: // REPORTED_CLAIM
+            out4[1] = 1.0f;
+            break;
+        case 3u: // DEPICTED_MEDIA
+        case 4u: // FICTIONAL_WORLD
+        case 5u: // RECORDING_ARCHIVE
+            out4[2] = 1.0f;
+            break;
+        case 6u: // HYPOTHETICAL_NATIVE
+        case 7u: // RECOLLECTION
+            out4[3] = 1.0f;
+            break;
+        default:
+            break;
+    }
 }
 
 // Exact mirror of common/v4_math_hd.hpp::v4_ctx_mod_response (AUD-V4-001)
@@ -362,21 +451,17 @@ inline float tg_dot_256(threadgroup const float* a, threadgroup const float* b, 
 }
 
 inline float tg_dot_dev_256(device const float* a, threadgroup const float* b, uint lane) {
-    device const float4* a4 = (device const float4*)a;
-    threadgroup const float4* b4 = (threadgroup const float4*)b;
     float s = 0.0f;
-    for (uint k = lane; k < (V4_DIM >> 2); k += 32u) {
-        s += dot(a4[k], b4[k]);
+    for (uint k = lane; k < V4_DIM; k += 32u) {
+        s += a[k] * b[k];
     }
     return simd_sum(s);
 }
 
 inline float tg_dot_dev_512(device const float* a, threadgroup const float* b, uint lane) {
-    device const float4* a4 = (device const float4*)a;
-    threadgroup const float4* b4 = (threadgroup const float4*)b;
     float s = 0.0f;
-    for (uint k = lane; k < (V4_F1_BASE_DIM >> 2); k += 32u) {
-        s += dot(a4[k], b4[k]);
+    for (uint k = lane; k < V4_F1_BASE_DIM; k += 32u) {
+        s += a[k] * b[k];
     }
     return simd_sum(s);
 }
@@ -643,13 +728,44 @@ inline void v4_execute_batch_impl(
                             }
                         }
                         if (lane == 0u) {
+                            bool dcompat = (it.slots[s].domain_compatible != 0u);
+                            bool tk      = (it.slots[s].time_known != 0u) && dcompat;
+                            float slog_dt = 0.0f;
+                            float flag_dt = 0.0f;
+                            if (tk) {
+                                if (it.slots[s].signed_log_dt != 0.0f || it.slots[s].fine_lag_dt != 0.0f) {
+                                    slog_dt = it.slots[s].signed_log_dt;
+                                    flag_dt = it.slots[s].fine_lag_dt;
+                                } else if (it.slots[s].rel_time_ms != 0.0f) {
+                                    slog_dt = v4_signed_log_dt_f(it.slots[s].rel_time_ms);
+                                    flag_dt = v4_fine_lag_dt_f(it.slots[s].rel_time_ms);
+                                }
+                            }
                             f1_base[base + 32u] = 1.0f;
-                            f1_base[base + 33u] = it.slots[s].time_known ? 1.0f : 0.0f;
-                            f1_base[base + 34u] = it.slots[s].time_known ? v4_clamp_f(it.slots[s].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
+                            f1_base[base + 33u] = tk ? 1.0f : 0.0f;
+                            f1_base[base + 34u] = dcompat ? 1.0f : 0.0f;
+                            f1_base[base + 35u] = slog_dt;
+                            f1_base[base + 36u] = flag_dt;
                             uint ridx = (uint)it.slots[s].role;
-                            if (ridx < 5u) f1_base[base + 35u + ridx] = 1.0f;
-                            f1_base[base + 40u] = it.slots[s].same_track ? 1.0f : 0.0f;
-                            f1_base[base + 41u] = it.slots[s].track_known ? 1.0f : 0.0f;
+                            if (ridx < 5u) f1_base[base + 37u + ridx] = 1.0f;
+                            f1_base[base + 42u] = it.slots[s].same_track ? 1.0f : 0.0f;
+                            f1_base[base + 43u] = it.slots[s].track_known ? 1.0f : 0.0f;
+                            f1_base[base + 44u] = it.slots[s].same_scope ? 1.0f : 0.0f;
+                            f1_base[base + 45u] = it.slots[s].scope_nested ? 1.0f : 0.0f;
+                            float sk4[4];
+                            v4_scope_kind_group_m(it.slots[s].scope_kind, sk4);
+                            f1_base[base + 46u] = sk4[0];
+                            f1_base[base + 47u] = sk4[1];
+                            f1_base[base + 48u] = sk4[2];
+                            f1_base[base + 49u] = sk4[3];
+                            float sm_m = v4_max_f(0.0f, it.slots[s].support_mass);
+                            float cm_m = v4_max_f(0.0f, it.slots[s].contradict_mass);
+                            f1_base[base + 50u] = sm_m / (1.0f + sm_m);
+                            f1_base[base + 51u] = cm_m / (1.0f + cm_m);
+                            f1_base[base + 52u] = v4_clamp_f(it.slots[s].ambiguity_mass, 0.0f, 1.0f);
+                            f1_base[base + 53u] = v4_clamp_f(it.slots[s].effective_applicability, 0.0f, 1.0f);
+                            f1_base[base + 54u] = it.slots[s].relation_role_match ? 1.0f : 0.0f;
+                            f1_base[base + 55u] = it.slots[s].is_revision_target ? 1.0f : 0.0f;
                         }
                     }
                     simdgroup_barrier(mem_flags::mem_threadgroup);
@@ -670,10 +786,36 @@ inline void v4_execute_batch_impl(
                         f1_base[124u + lane] = it.slots[lane].time_known ? v4_clamp_f(it.slots[lane].rel_time_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
                     }
                 } else {
-                    if (lane < V4_M_DIM) f1_base[504u + lane] = P.mod_m[lane];
+                    const uint tail = V4_F1_SLOTS * V4_F1_SLOT_W; // 672
+                    if (lane < V4_M_DIM) f1_base[tail + lane] = P.mod_m[lane];
                     if (lane == 0u) {
-                        f1_base[510u] = it.horizon_known ? v4_clamp_f(it.horizon_ms * 0.001f, -10.0f, 10.0f) : 0.0f;
-                        f1_base[511u] = it.horizon_known ? 1.0f : 0.0f;
+                        bool hdcompat = (it.horizon_domain_compat != 0u);
+                        bool hok      = (it.horizon_known != 0u) && hdcompat;
+                        float h_log  = 0.0f;
+                        float h_fine = 0.0f;
+                        if (hok) {
+                            if (it.horizon_log_dt != 0.0f || it.horizon_fine_dt != 0.0f) {
+                                h_log  = it.horizon_log_dt;
+                                h_fine = it.horizon_fine_dt;
+                            } else if (it.horizon_ms != 0.0f) {
+                                h_log  = v4_signed_log_dt_f(it.horizon_ms);
+                                h_fine = v4_fine_lag_dt_f(it.horizon_ms);
+                            }
+                        }
+                        f1_base[tail + 6u] = h_log;
+                        f1_base[tail + 7u] = h_fine;
+                        f1_base[tail + 8u] = hok ? 1.0f : 0.0f;
+                        f1_base[tail + 9u] = hdcompat ? 1.0f : 0.0f;
+                        float fsk4[4];
+                        v4_scope_kind_group_m(it.frontier_scope_kind, fsk4);
+                        f1_base[tail + 10u] = fsk4[0];
+                        f1_base[tail + 11u] = fsk4[1];
+                        f1_base[tail + 12u] = fsk4[2];
+                        f1_base[tail + 13u] = fsk4[3];
+                        for (uint i = 0u; i < 8u; ++i) f1_base[tail + 14u + i] = it.rel_summary[i];
+                        for (uint i = 0u; i < V4_DISCOVERY_ROUTE_COUNT; ++i) {
+                            f1_base[tail + 22u + i] = it.route_density[i];
+                        }
                     }
                 }
             }
@@ -791,7 +933,7 @@ inline void v4_execute_batch_impl(
     } else if (P.pred_law == PRED_P1) {
         cand_count = V4_P1_MAX_CANDS;
         for (uint c = 0u; c < V4_P1_MAX_CANDS; ++c) {
-            if (!it.p1_candidates[c].valid) continue;
+            if (!it.p1_candidates[c].valid || !it.p1_candidates[c].scope_compatible || !it.p1_candidates[c].domain_compatible) continue;
             bool got_z = gather_hint_vec(it.p1_candidates[c].z_hint, it.p1_candidates[c].z_act_id, P,
                                          slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, tmp_vec);
             if (!got_z) {
@@ -806,7 +948,10 @@ inline void v4_execute_batch_impl(
             }
             float dt = (it.p1_dt_ms[c] > 0.0f) ? it.p1_dt_ms[c] : it.p1_candidates[c].dt_ms;
             float ratio = 1.0f;
-            if (it.horizon_known && dt > 1e-3f) ratio = v4_clamp_f(it.horizon_ms / dt, 0.25f, 4.0f);
+            if (it.horizon_known) {
+                float safe_dt = (dt >= 50.0f) ? dt : 50.0f;
+                ratio = v4_clamp_f(it.horizon_ms / safe_dt, 0.25f, 2.0f);
+            }
             for (uint d = lane; d < V4_DIM; d += 32u) disp[d] = (scratch[d] - tmp_vec[d]) * ratio;
             simdgroup_barrier(mem_flags::mem_threadgroup);
             uint ds = tg_decode_step_status(z_cur, disp, tan, lane, cand_z[c], scratch);
@@ -838,7 +983,7 @@ inline void v4_execute_batch_impl(
         cand_count = V4_P1_MAX_CANDS;
         for (uint p_i = 0u; p_i < 3u; ++p_i) {
             uint c = p_i + 1u;
-            if (!it.p1_candidates[p_i].valid) continue;
+            if (!it.p1_candidates[p_i].valid || !it.p1_candidates[p_i].scope_compatible || !it.p1_candidates[p_i].domain_compatible) continue;
             bool got_z = gather_hint_vec(it.p1_candidates[p_i].z_hint, it.p1_candidates[p_i].z_act_id, P,
                                          slab_gen, slab_valid_len, slab_act_ids, slab_z_fp16, lane, tmp_vec);
             if (!got_z) {
@@ -853,7 +998,10 @@ inline void v4_execute_batch_impl(
             }
             float dt = (it.p1_dt_ms[p_i] > 0.0f) ? it.p1_dt_ms[p_i] : it.p1_candidates[p_i].dt_ms;
             float ratio = 1.0f;
-            if (it.horizon_known && dt > 1e-3f) ratio = v4_clamp_f(it.horizon_ms / dt, 0.25f, 4.0f);
+            if (it.horizon_known) {
+                float safe_dt = (dt >= 50.0f) ? dt : 50.0f;
+                ratio = v4_clamp_f(it.horizon_ms / safe_dt, 0.25f, 2.0f);
+            }
             for (uint d = lane; d < V4_DIM; d += 32u) disp[d] = (scratch[d] - tmp_vec[d]) * ratio;
             simdgroup_barrier(mem_flags::mem_threadgroup);
             uint ds = tg_decode_step_status(z_cur, disp, tan, lane, cand_z[c], scratch);

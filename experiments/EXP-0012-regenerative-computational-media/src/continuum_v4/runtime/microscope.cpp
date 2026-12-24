@@ -4,6 +4,7 @@
 
 #include "../common/v4_math_hd.hpp"
 #include "../world_organs/evidence_matcher.hpp"
+#include "relation_store.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -57,16 +58,121 @@ const char* member_role_str(MemberRole r) {
 
 const char* discovery_route_str(DiscoveryRoute d) {
     switch (d) {
-        case DiscoveryRoute::OWN:          return "OWN";
-        case DiscoveryRoute::OLDER_ANCHOR: return "OLDER_ANCHOR";
-        case DiscoveryRoute::ANN:          return "ANN";
-        case DiscoveryRoute::A1_PRIMED:    return "A1_PRIMED";
-        case DiscoveryRoute::A3_BRIDGE:    return "A3_BRIDGE";
-        case DiscoveryRoute::CO_CONTEXT:   return "CO_CONTEXT";
-        case DiscoveryRoute::GROUP:        return "GROUP";
-        case DiscoveryRoute::COLD_SUMMARY: return "COLD_SUMMARY";
+        case DiscoveryRoute::OWN:             return "OWN";
+        case DiscoveryRoute::OLDER_ANCHOR:    return "OLDER_ANCHOR";
+        case DiscoveryRoute::ANN:             return "ANN";
+        case DiscoveryRoute::A1_PRIMED:       return "A1_PRIMED";
+        case DiscoveryRoute::A3_BRIDGE:       return "A3_BRIDGE";
+        case DiscoveryRoute::CO_CONTEXT:      return "CO_CONTEXT";
+        case DiscoveryRoute::GROUP:           return "GROUP";
+        case DiscoveryRoute::COLD_SUMMARY:    return "COLD_SUMMARY";
+        case DiscoveryRoute::RELATION_REF:    return "RELATION_REF";
+        case DiscoveryRoute::REVISION_TARGET: return "REVISION_TARGET";
     }
     return "OWN";
+}
+
+const char* scope_kind_str(uint8_t k) {
+    switch (static_cast<ScopeKind>(k)) {
+        case ScopeKind::UNKNOWN:             return "UNKNOWN";
+        case ScopeKind::DIRECT_OBSERVED:     return "DIRECT_OBSERVED";
+        case ScopeKind::REPORTED_CLAIM:      return "REPORTED_CLAIM";
+        case ScopeKind::DEPICTED_MEDIA:      return "DEPICTED_MEDIA";
+        case ScopeKind::FICTIONAL_WORLD:     return "FICTIONAL_WORLD";
+        case ScopeKind::RECORDING_ARCHIVE:   return "RECORDING_ARCHIVE";
+        case ScopeKind::HYPOTHETICAL_NATIVE: return "HYPOTHETICAL_NATIVE";
+        case ScopeKind::RECOLLECTION:        return "RECOLLECTION";
+    }
+    return "UNKNOWN";
+}
+
+const char* default_origin_kind_str(OccRole r) {
+    switch (r) {
+        case OccRole::OBSERVED_REPORT: return "external_obs";
+        case OccRole::IMAGINED:        return "imagined";
+        case OccRole::RECALLED:        return "recalled";
+        case OccRole::INTENT_SELF:     return "endogenous_prop";
+        case OccRole::OTHER:           return "imagined";
+    }
+    return "imagined";
+}
+
+bool populate_evidence_link_from_views(MicroscopeEvidenceLink& dst,
+                                       const ActId& act_id,
+                                       const ActId& primary_parent,
+                                       const RelId& linked_rel_id,
+                                       const EvidenceView* ev_view,
+                                       const InterpretationView* interp_view) {
+    bool changed = false;
+    if (ev_view != nullptr && !dst.has_exact) {
+        EvidenceLinkRecord lr;
+        if (ev_view->lookup_for_act(act_id, lr)) {
+            dst.has_exact           = true;
+            dst.support_count       = lr.stats.support_count;
+            dst.contradiction_count = lr.stats.contradiction_count;
+            dst.censored_count      = lr.stats.censored_count;
+            dst.mean_cos_err        = (lr.stats.support_count + lr.stats.contradiction_count > 0)
+                                          ? lr.stats.mean_cos_err
+                                          : lr.cosine_error;
+            dst.mean_uncertainty    = (lr.stats.support_count + lr.stats.contradiction_count > 0)
+                                          ? lr.stats.mean_uncertainty
+                                          : lr.uncertainty;
+            dst.pred_id             = lr.pred_id;
+            dst.matched_obs_act_id  = lr.matched_obs_act_id;
+            dst.evid_id             = lr.evid_id;
+            dst.link_basis          = "exact_act_id";
+            dst.status_reason       = "matched_evid_id";
+            changed = true;
+        } else if (primary_parent.valid() && ev_view->lookup_for_act(primary_parent, lr)) {
+            dst.has_exact           = true;
+            dst.support_count       = lr.stats.support_count;
+            dst.contradiction_count = lr.stats.contradiction_count;
+            dst.censored_count      = lr.stats.censored_count;
+            dst.mean_cos_err        = (lr.stats.support_count + lr.stats.contradiction_count > 0)
+                                          ? lr.stats.mean_cos_err
+                                          : lr.cosine_error;
+            dst.mean_uncertainty    = (lr.stats.support_count + lr.stats.contradiction_count > 0)
+                                          ? lr.stats.mean_uncertainty
+                                          : lr.uncertainty;
+            dst.pred_id             = lr.pred_id;
+            dst.matched_obs_act_id  = lr.matched_obs_act_id;
+            dst.evid_id             = lr.evid_id;
+            dst.link_basis          = "primary_parent_anchor";
+            dst.status_reason       = "matched_evid_id";
+            changed = true;
+        }
+    }
+    if (interp_view != nullptr && !dst.has_revision_link) {
+        TargetInterpretation ti;
+        bool hit = false;
+        if (linked_rel_id.valid()) {
+            TaggedRef rref{linked_rel_id.id, RefKind::RELATION};
+            hit = EvidenceView::lookup_revisions_for_ref(rref, interp_view, ti);
+            if (hit) dst.linked_rel_id = linked_rel_id;
+        }
+        if (!hit && act_id.valid()) {
+            TaggedRef aref{act_id.id, RefKind::ACT};
+            hit = EvidenceView::lookup_revisions_for_ref(aref, interp_view, ti);
+        }
+        if (hit) {
+            dst.has_revision_link       = true;
+            dst.latest_rev_id           = ti.latest_rev_id;
+            dst.support_mass            = ti.support_mass;
+            dst.contradict_mass         = ti.contradict_mass;
+            dst.ambiguity_mass          = ti.ambiguity_mass;
+            dst.effective_applicability = ti.effective_applicability;
+            if (!dst.has_exact) {
+                dst.link_basis    = "revision_target";
+                dst.status_reason = "revision_linked";
+            }
+            changed = true;
+        }
+    }
+    if (!dst.has_exact && !dst.has_revision_link && dst.status_reason.empty()) {
+        dst.link_basis    = "none_at_capture";
+        dst.status_reason = "pending_outcome";
+    }
+    return changed;
 }
 
 const char* time_domain_str(TimeDomain d) {
@@ -594,6 +700,14 @@ bool SemanticMicroscope::configure(const std::string& output_path,
     stop();
 
     output_path_ = output_path;
+    if (evidence_updates_path_.empty() && !output_path_.empty()) {
+        fs::path op(output_path_);
+        if (op.has_parent_path()) {
+            evidence_updates_path_ = (op.parent_path() / "evidence_updates.jsonl").string();
+        } else {
+            evidence_updates_path_ = "evidence_updates.jsonl";
+        }
+    }
     interval_ms_ = interval_ms;
     max_total_bytes_ = std::max<uint64_t>(max_total_bytes, 64ULL * 1024ULL);
     max_files_ = 4u;
@@ -614,7 +728,12 @@ bool SemanticMicroscope::configure(const std::string& output_path,
     dropped_contended_.store(0, std::memory_order_relaxed);
     write_errors_.store(0, std::memory_order_relaxed);
     partial_records_.store(0, std::memory_order_relaxed);
+    evidence_updates_written_.store(0, std::memory_order_relaxed);
     bytes_total_.store(0, std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> lk(queue_mu_);
+        pending_links_.clear();
+    }
     active_file_bytes_ = 0;
     consec_write_errs_ = 0;
     err_backoff_until_ms_ = 0;
@@ -698,10 +817,16 @@ bool SemanticMicroscope::should_sample_role(OccRole role, uint64_t lifetime_ms) 
 }
 
 bool SemanticMicroscope::try_capture(const MicroscopeCaptureV2& capture) {
-    return try_capture(capture, nullptr);
+    return try_capture(capture, nullptr, nullptr);
 }
 
 bool SemanticMicroscope::try_capture(const MicroscopeCaptureV2& capture, const EvidenceView* ev_view) {
+    return try_capture(capture, ev_view, nullptr);
+}
+
+bool SemanticMicroscope::try_capture(const MicroscopeCaptureV2& capture,
+                                     const EvidenceView* ev_view,
+                                     const InterpretationView* interp_view) {
     if (!enabled()) return false;
 
     std::unique_lock<std::mutex> lk(queue_mu_, std::try_to_lock);
@@ -725,33 +850,54 @@ bool SemanticMicroscope::try_capture(const MicroscopeCaptureV2& capture, const E
     QueuedRecord qr;
     qr.sample_seq = next_seq_.fetch_add(1ULL, std::memory_order_relaxed);
     qr.cap = capture;
-    if (ev_view != nullptr && !qr.cap.specific_evidence.has_exact) {
-        PredId pid;
-        ActId obs_aid;
-        EvidenceSummaryStats es;
-        if (ev_view->lookup_for_act(qr.cap.act_id, pid, obs_aid, es)) {
-            qr.cap.specific_evidence.has_exact           = true;
-            qr.cap.specific_evidence.support_count       = es.support_count;
-            qr.cap.specific_evidence.contradiction_count = es.contradiction_count;
-            qr.cap.specific_evidence.censored_count      = es.censored_count;
-            qr.cap.specific_evidence.mean_cos_err        = es.mean_cos_err;
-            qr.cap.specific_evidence.mean_uncertainty    = es.mean_uncertainty;
-            qr.cap.specific_evidence.pred_id             = pid;
-            qr.cap.specific_evidence.matched_obs_act_id  = obs_aid;
-            qr.cap.specific_evidence.link_basis          = "exact_act_id";
-        } else if (qr.cap.primary_parent.valid() &&
-                   ev_view->lookup_for_act(qr.cap.primary_parent, pid, obs_aid, es)) {
-            qr.cap.specific_evidence.has_exact           = true;
-            qr.cap.specific_evidence.support_count       = es.support_count;
-            qr.cap.specific_evidence.contradiction_count = es.contradiction_count;
-            qr.cap.specific_evidence.censored_count      = es.censored_count;
-            qr.cap.specific_evidence.mean_cos_err        = es.mean_cos_err;
-            qr.cap.specific_evidence.mean_uncertainty    = es.mean_uncertainty;
-            qr.cap.specific_evidence.pred_id             = pid;
-            qr.cap.specific_evidence.matched_obs_act_id  = obs_aid;
-            qr.cap.specific_evidence.link_basis          = "primary_parent_anchor";
-        } else {
-            qr.cap.specific_evidence.link_basis = "none_at_capture";
+    if (qr.cap.linked_rel_id.valid() && !qr.cap.specific_evidence.linked_rel_id.valid()) {
+        qr.cap.specific_evidence.linked_rel_id = qr.cap.linked_rel_id;
+    }
+    if (ev_view != nullptr || interp_view != nullptr) {
+        (void)populate_evidence_link_from_views(qr.cap.specific_evidence,
+                                                qr.cap.act_id,
+                                                qr.cap.primary_parent,
+                                                qr.cap.linked_rel_id,
+                                                ev_view,
+                                                interp_view);
+    }
+    if (qr.cap.specific_evidence.has_exact &&
+        (qr.cap.specific_evidence.status_reason.empty() ||
+         qr.cap.specific_evidence.status_reason == "pending_outcome")) {
+        qr.cap.specific_evidence.status_reason = "matched_evid_id";
+    } else if (qr.cap.specific_evidence.has_revision_link &&
+               (qr.cap.specific_evidence.status_reason.empty() ||
+                qr.cap.specific_evidence.status_reason == "pending_outcome")) {
+        qr.cap.specific_evidence.status_reason = "revision_linked";
+    } else if (!qr.cap.specific_evidence.has_exact && !qr.cap.specific_evidence.has_revision_link) {
+        if (qr.cap.specific_evidence.status_reason.empty()) {
+            qr.cap.specific_evidence.status_reason = "pending_outcome";
+        }
+        if (qr.cap.specific_evidence.status_reason == "pending_outcome" && qr.cap.act_id.valid()) {
+            if (pending_links_.size() >= kPendingLinkCap) {
+                const PendingEvidenceEntry evicted = pending_links_.front();
+                pending_links_.pop_front();
+                if (queue_.size() < kQueueCap) {
+                    MicroscopeEvidenceLink exp_ev;
+                    exp_ev.linked_rel_id = evicted.linked_rel_id;
+                    exp_ev.link_basis    = "none_at_capture";
+                    exp_ev.status_reason = "expired_unavailable";
+                    QueuedRecord urec;
+                    urec.is_evidence_update = true;
+                    urec.sample_seq         = evicted.sample_seq;
+                    urec.preformatted_line  = format_evidence_update_json(
+                        evicted.sample_seq, evicted.act_id, exp_ev, qr.cap.lifetime_ms);
+                    queue_.push_back(std::move(urec));
+                }
+            }
+            PendingEvidenceEntry pe;
+            pe.sample_seq                  = qr.sample_seq;
+            pe.act_id                      = qr.cap.act_id;
+            pe.primary_parent              = qr.cap.primary_parent;
+            pe.linked_rel_id               = qr.cap.linked_rel_id;
+            pe.captured_lifetime_ms        = qr.cap.lifetime_ms;
+            pe.evidence_evicted_at_capture = ev_view ? ev_view->evicted_count : 0;
+            pending_links_.push_back(pe);
         }
     }
     if (qr.cap.wall_epoch_ms == 0) qr.cap.wall_epoch_ms = now_wall_ms();
@@ -762,6 +908,114 @@ bool SemanticMicroscope::try_capture(const MicroscopeCaptureV2& capture, const E
     lk.unlock();
     queue_cv_.notify_one();
     return true;
+}
+
+std::string SemanticMicroscope::format_evidence_update_json(uint64_t sample_seq,
+                                                            const ActId& act_id,
+                                                            const MicroscopeEvidenceLink& ev,
+                                                            uint64_t resolved_lifetime_ms) const {
+    std::ostringstream os;
+    os << "{\"schema\":3"
+       << ",\"record_type\":\"evidence_update\""
+       << ",\"sample_id\":\"" << ns_epoch_ << ":" << sample_seq << "\""
+       << ",\"resolved_lifetime_ms\":" << resolved_lifetime_ms
+       << ",\"act_id\":"; write_id_str(os, act_id.id);
+    os << ",\"evid_id\":";
+    if (ev.evid_id.valid()) write_id_str(os, ev.evid_id.id);
+    else os << "null";
+    os << ",\"pred_id\":";
+    if (ev.pred_id.valid()) write_id_str(os, ev.pred_id.id);
+    else os << "null";
+    os << ",\"matched_obs_act_id\":";
+    if (ev.matched_obs_act_id.valid()) write_id_str(os, ev.matched_obs_act_id.id);
+    else os << "null";
+    os << ",\"latest_rev_id\":";
+    if (ev.latest_rev_id.valid()) write_id_str(os, ev.latest_rev_id.id);
+    else os << "null";
+    os << ",\"linked_rel_id\":";
+    if (ev.linked_rel_id.valid()) write_id_str(os, ev.linked_rel_id.id);
+    else os << "null";
+    os << ",\"has_exact\":" << (ev.has_exact ? "true" : "false")
+       << ",\"has_revision_link\":" << (ev.has_revision_link ? "true" : "false")
+       << ",\"mean_cos_err\":";
+    if (ev.has_exact) write_finite_float(os, ev.mean_cos_err, 6);
+    else os << "null";
+    os << ",\"mean_uncertainty\":";
+    if (ev.has_exact) write_finite_float(os, ev.mean_uncertainty, 6);
+    else os << "null";
+    os << ",\"support_count\":" << ev.support_count
+       << ",\"contradiction_count\":" << ev.contradiction_count
+       << ",\"censored_count\":" << ev.censored_count
+       << ",\"support_mass\":"; write_finite_float(os, ev.support_mass, 5);
+    os << ",\"contradict_mass\":"; write_finite_float(os, ev.contradict_mass, 5);
+    os << ",\"ambiguity_mass\":"; write_finite_float(os, ev.ambiguity_mass, 5);
+    os << ",\"effective_applicability\":"; write_finite_float(os, ev.effective_applicability, 5);
+    os << ",\"link_basis\":\"" << escape_json_string(ev.link_basis) << "\""
+       << ",\"status_reason\":\"" << escape_json_string(ev.status_reason) << "\""
+       << "}\n";
+    return os.str();
+}
+
+size_t SemanticMicroscope::try_resolve_pending_evidence(const EvidenceView* ev_view,
+                                                        const InterpretationView* interp_view,
+                                                        uint64_t now_lifetime_ms,
+                                                        uint64_t max_age_ms) {
+    if (!enabled()) return 0;
+    std::unique_lock<std::mutex> lk(queue_mu_, std::try_to_lock);
+    if (!lk.owns_lock()) return 0;
+    if (pending_links_.empty()) return 0;
+
+    size_t resolved_count = 0;
+    std::deque<PendingEvidenceEntry> remaining;
+    while (!pending_links_.empty()) {
+        PendingEvidenceEntry pe = pending_links_.front();
+        pending_links_.pop_front();
+
+        MicroscopeEvidenceLink ev;
+        ev.linked_rel_id = pe.linked_rel_id;
+        ev.status_reason = "pending_outcome";
+        bool matched = populate_evidence_link_from_views(
+            ev, pe.act_id, pe.primary_parent, pe.linked_rel_id, ev_view, interp_view);
+
+        bool expired = false;
+        if (!matched) {
+            if (ev_view != nullptr && ev_view->evicted_count > pe.evidence_evicted_at_capture) {
+                expired = true;
+            } else if (max_age_ms > 0 && now_lifetime_ms > pe.captured_lifetime_ms + max_age_ms) {
+                expired = true;
+            }
+        }
+
+        if (matched || expired) {
+            if (expired) {
+                ev.link_basis    = "none_at_capture";
+                ev.status_reason = "expired_unavailable";
+            }
+            if (queue_.size() < kQueueCap) {
+                QueuedRecord urec;
+                urec.is_evidence_update = true;
+                urec.sample_seq         = pe.sample_seq;
+                urec.preformatted_line  = format_evidence_update_json(
+                    pe.sample_seq, pe.act_id, ev, now_lifetime_ms);
+                queue_.push_back(std::move(urec));
+                ++resolved_count;
+            } else {
+                dropped_full_.fetch_add(1ULL, std::memory_order_relaxed);
+                if (!expired) remaining.push_back(pe);
+            }
+        } else {
+            remaining.push_back(pe);
+        }
+    }
+    pending_links_ = std::move(remaining);
+    lk.unlock();
+    if (resolved_count > 0) queue_cv_.notify_one();
+    return resolved_count;
+}
+
+size_t SemanticMicroscope::pending_evidence_count() const {
+    std::lock_guard<std::mutex> lk(queue_mu_);
+    return pending_links_.size();
 }
 
 void SemanticMicroscope::emit_sample(const MicroscopeSample& s) {
@@ -813,6 +1067,10 @@ void SemanticMicroscope::writer_loop() {
             queue_.pop_front();
         }
 
+        if (qr.is_evidence_update) {
+            write_evidence_update_line(qr.preformatted_line);
+            continue;
+        }
         bool partial = false;
         std::string line = build_bounded_line(qr.cap, qr.sample_seq, &partial);
         if (partial) partial_records_.fetch_add(1ULL, std::memory_order_relaxed);
@@ -864,11 +1122,30 @@ std::string SemanticMicroscope::format_record_v2(const MicroscopeCaptureV2& c,
                                                  const char* status,
                                                  const char* reason) const {
     std::ostringstream os;
-    os << "{\"schema\":2"
+    const std::string effective_origin = c.origin_kind.empty()
+                                             ? std::string(default_origin_kind_str(c.role))
+                                             : c.origin_kind;
+    os << "{\"schema\":3"
        << ",\"sample_id\":\"" << ns_epoch_ << ":" << sample_seq << "\""
        << ",\"wall_epoch_ms\":" << c.wall_epoch_ms
        << ",\"lifetime_ms\":" << c.lifetime_ms
-       << ",\"in_silence\":" << (c.in_silence ? "true" : "false");
+       << ",\"in_silence\":" << (c.in_silence ? "true" : "false")
+       << ",\"scope_id\":"; write_id_str(os, c.scope_id.id);
+    os << ",\"scope_kind\":" << static_cast<uint32_t>(c.scope_kind)
+       << ",\"scope_kind_name\":\"" << scope_kind_str(c.scope_kind) << "\""
+       << ",\"rep_time\":{"
+       << "\"rep_time_ms\":" << c.rep_time.rep_time_ms
+       << ",\"utterance_time_ms\":" << c.rep_time.utterance_time_ms
+       << ",\"rep_uncertainty_ms\":" << c.rep_time.rep_uncertainty_ms
+       << ",\"receipt_lifetime_ms\":" << c.rep_time.receipt_lifetime_ms
+       << ",\"public_release_seq\":\"" << c.rep_time.public_release_seq << "\""
+       << ",\"time_domain_id\":" << c.rep_time.time_domain_id
+       << ",\"rep_time_known\":" << static_cast<uint32_t>(c.rep_time.rep_time_known)
+       << ",\"utterance_known\":" << static_cast<uint32_t>(c.rep_time.utterance_known)
+       << "}"
+       << ",\"relation_route_hits\":" << static_cast<uint32_t>(c.relation_route_hits)
+       << ",\"revision_route_hits\":" << static_cast<uint32_t>(c.revision_route_hits)
+       << ",\"origin_kind\":\"" << escape_json_string(effective_origin) << "\"";
     if (!c.host_id.empty()) os << ",\"host_id\":\"" << escape_json_string(c.host_id) << "\"";
     if (!c.run_id.empty()) os << ",\"run_id\":\"" << escape_json_string(c.run_id) << "\"";
     if (!c.lineage_id.empty()) os << ",\"lineage_id\":\"" << escape_json_string(c.lineage_id) << "\"";
@@ -1056,28 +1333,61 @@ std::string SemanticMicroscope::format_record_v2(const MicroscopeCaptureV2& c,
     os << "]";
 
     // Exact per-occurrence evidence link (null if unavailable; global error kept separate!)
+    const std::string& sr = c.specific_evidence.status_reason.empty()
+                                ? (c.specific_evidence.has_exact
+                                       ? std::string("matched_evid_id")
+                                       : (c.specific_evidence.has_revision_link
+                                              ? std::string("revision_linked")
+                                              : std::string("pending_outcome")))
+                                : c.specific_evidence.status_reason;
     os << ",\"specific_evidence\":";
-    if (c.specific_evidence.has_exact) {
+    if (c.specific_evidence.has_exact || c.specific_evidence.has_revision_link) {
         const std::string& basis = (c.specific_evidence.link_basis.empty() ||
                                     c.specific_evidence.link_basis == "none_at_capture")
-                                       ? std::string("exact_act_id")
+                                       ? (c.specific_evidence.has_exact
+                                              ? std::string("exact_act_id")
+                                              : std::string("revision_target"))
                                        : c.specific_evidence.link_basis;
         os << "{\"support_count\":" << c.specific_evidence.support_count
            << ",\"contradiction_count\":" << c.specific_evidence.contradiction_count
            << ",\"censored_count\":" << c.specific_evidence.censored_count
-           << ",\"mean_cos_err\":"; write_finite_float(os, c.specific_evidence.mean_cos_err, 6);
-        os << ",\"mean_uncertainty\":"; write_finite_float(os, c.specific_evidence.mean_uncertainty, 6);
+           << ",\"mean_cos_err\":";
+        if (c.specific_evidence.has_exact) write_finite_float(os, c.specific_evidence.mean_cos_err, 6);
+        else os << "null";
+        os << ",\"mean_uncertainty\":";
+        if (c.specific_evidence.has_exact) write_finite_float(os, c.specific_evidence.mean_uncertainty, 6);
+        else os << "null";
         os << ",\"pred_id\":";
         if (c.specific_evidence.pred_id.valid()) write_id_str(os, c.specific_evidence.pred_id.id);
         else os << "null";
         os << ",\"matched_obs_act_id\":";
         if (c.specific_evidence.matched_obs_act_id.valid()) write_id_str(os, c.specific_evidence.matched_obs_act_id.id);
         else os << "null";
-        os << ",\"link_basis\":\"" << escape_json_string(basis) << "\""
+        os << ",\"evid_id\":";
+        if (c.specific_evidence.evid_id.valid()) write_id_str(os, c.specific_evidence.evid_id.id);
+        else os << "null";
+        os << ",\"latest_rev_id\":";
+        if (c.specific_evidence.latest_rev_id.valid()) write_id_str(os, c.specific_evidence.latest_rev_id.id);
+        else os << "null";
+        os << ",\"linked_rel_id\":";
+        if (c.specific_evidence.linked_rel_id.valid()) write_id_str(os, c.specific_evidence.linked_rel_id.id);
+        else os << "null";
+        os << ",\"support_mass\":"; write_finite_float(os, c.specific_evidence.support_mass, 5);
+        os << ",\"contradict_mass\":"; write_finite_float(os, c.specific_evidence.contradict_mass, 5);
+        os << ",\"ambiguity_mass\":"; write_finite_float(os, c.specific_evidence.ambiguity_mass, 5);
+        os << ",\"effective_applicability\":"; write_finite_float(os, c.specific_evidence.effective_applicability, 5);
+        os << ",\"has_revision_link\":" << (c.specific_evidence.has_revision_link ? "true" : "false")
+           << ",\"link_basis\":\"" << escape_json_string(basis) << "\""
+           << ",\"status_reason\":\"" << escape_json_string(sr) << "\""
            << "}"
-           << ",\"specific_evidence_status\":\"linked\"";
+           << ",\"specific_evidence_status\":\"linked\""
+           << ",\"status_reason\":\"" << escape_json_string(sr) << "\"";
     } else {
-        os << "null,\"specific_evidence_status\":\"unavailable_at_capture\"";
+        const char* legacy_status = (sr == "expired_unavailable")
+                                        ? "expired_unavailable"
+                                        : "unavailable_at_capture";
+        os << "null,\"specific_evidence_status\":\"" << legacy_status << "\""
+           << ",\"status_reason\":\"" << escape_json_string(sr) << "\"";
     }
     os << ",\"matched_obs_cos_err\":";
     if (c.specific_evidence.has_exact) {
@@ -1228,6 +1538,26 @@ void SemanticMicroscope::write_line_with_rotation(const std::string& line) {
     samples_written_.fetch_add(1ULL, std::memory_order_relaxed);
 }
 
+void SemanticMicroscope::write_evidence_update_line(const std::string& line) {
+    if (evidence_updates_path_.empty() || line.empty()) return;
+    std::error_code ec;
+    fs::path p(evidence_updates_path_);
+    if (p.has_parent_path()) fs::create_directories(p.parent_path(), ec);
+    std::ofstream ofs(evidence_updates_path_, std::ios::binary | std::ios::app);
+    if (!ofs) {
+        write_errors_.fetch_add(1ULL, std::memory_order_relaxed);
+        return;
+    }
+    ofs.write(line.data(), static_cast<std::streamsize>(line.size()));
+    ofs.flush();
+    if (!ofs) {
+        write_errors_.fetch_add(1ULL, std::memory_order_relaxed);
+        return;
+    }
+    bytes_total_.fetch_add(static_cast<uint64_t>(line.size()), std::memory_order_relaxed);
+    evidence_updates_written_.fetch_add(1ULL, std::memory_order_relaxed);
+}
+
 MicroscopeStats SemanticMicroscope::stats() const {
     MicroscopeStats st;
     st.samples_written = samples_written_.load(std::memory_order_relaxed);
@@ -1236,6 +1566,11 @@ MicroscopeStats SemanticMicroscope::stats() const {
     st.samples_dropped = st.dropped_full + st.dropped_contended;
     st.write_errors = write_errors_.load(std::memory_order_relaxed);
     st.partial_records = partial_records_.load(std::memory_order_relaxed);
+    st.evidence_updates_written = evidence_updates_written_.load(std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> lk(queue_mu_);
+        st.pending_evidence_count = pending_links_.size();
+    }
     st.bytes_total = bytes_total_.load(std::memory_order_relaxed);
     st.manifest_valid = manifest_valid_;
     st.anchors_loaded = anchors_loaded_;

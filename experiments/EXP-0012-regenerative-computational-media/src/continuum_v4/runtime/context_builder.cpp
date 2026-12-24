@@ -49,6 +49,10 @@ float ContextBuilder::score_candidate(const float z_head[V4_DIM],
         base += cfg_.a1_score_boost * v4_clamp(cand.priming_val, 0.0f, 1.0f);
     } else if (cand.route == DiscoveryRoute::A3_BRIDGE) {
         base += cfg_.a3_score_boost;
+    } else if (cand.route == DiscoveryRoute::RELATION_REF) {
+        base += cfg_.rel_score_boost;
+    } else if (cand.route == DiscoveryRoute::REVISION_TARGET) {
+        base += cfg_.rev_score_boost;
     }
     return v4_clamp(base, 0.0f, 1.0f);
 }
@@ -59,6 +63,154 @@ bool same_cand_ref(const CandidateWindow& a, const CandidateWindow& b) {
     if (a.window_id.valid() && b.window_id.valid() && a.window_id == b.window_id) return true;
     if (a.anchor_act_id.valid() && b.anchor_act_id.valid() && a.anchor_act_id == b.anchor_act_id) return true;
     return false;
+}
+
+inline bool is_depicted_or_fictional_kind(uint8_t kind) {
+    const auto k = static_cast<ScopeKind>(kind);
+    return k == ScopeKind::DEPICTED_MEDIA || k == ScopeKind::FICTIONAL_WORLD;
+}
+
+inline bool is_direct_observed_kind(uint8_t kind) {
+    return static_cast<ScopeKind>(kind) == ScopeKind::DIRECT_OBSERVED;
+}
+
+uint8_t lookup_scope_kind(const ScopeView* scope_view, ScopeId sid, uint8_t fallback_kind, uint64_t& io_scope_wm) {
+    if (scope_view && sid.valid()) {
+        ScopeRecord rec{};
+        if (scope_view->lookup(sid, rec)) {
+            if (rec.max_public_release_seq > io_scope_wm) io_scope_wm = rec.max_public_release_seq;
+            return static_cast<uint8_t>(rec.kind);
+        }
+    }
+    return fallback_kind;
+}
+
+void compute_scope_domain_compat(ScopeId f_sid,
+                                 uint8_t f_skind,
+                                 uint32_t f_td,
+                                 ScopeId c_sid,
+                                 uint8_t c_skind,
+                                 uint32_t c_td,
+                                 const ScopeView* scope_view,
+                                 bool ablate_scope,
+                                 uint8_t& out_scope_compat,
+                                 uint8_t& out_domain_compat) {
+    out_domain_compat = (f_td != 0u && c_td != 0u && f_td == c_td) ? 1u : 0u;
+    if (ablate_scope) {
+        out_scope_compat = 1u;
+        return;
+    }
+    if (f_sid.valid() && c_sid.valid()) {
+        if (f_sid == c_sid) {
+            out_scope_compat = 1u;
+            return;
+        }
+        if (scope_view &&
+            (scope_view->is_nested_ancestor(f_sid, c_sid) || scope_view->is_nested_ancestor(c_sid, f_sid))) {
+            out_scope_compat = 1u;
+            return;
+        }
+    }
+    if ((is_depicted_or_fictional_kind(f_skind) && is_direct_observed_kind(c_skind)) ||
+        (is_depicted_or_fictional_kind(c_skind) && is_direct_observed_kind(f_skind))) {
+        out_scope_compat = 0u;
+        return;
+    }
+    out_scope_compat = 1u;
+}
+
+void populate_gen2_slot_fields(ContextSlotRef& dst,
+                               const CandidateWindow& c,
+                               const ContextBuilderConfig& cfg,
+                               ScopeId frontier_scope_id,
+                               uint32_t frontier_td,
+                               const ScopeView* scope_view,
+                               const RelationView* rel_view,
+                               const InterpretationView* interp_view,
+                               ContextWatermarks& wm) {
+    // 1. Domain compatibility & multiscale time encoding
+    const uint32_t c_td = c.time_domain_id;
+    const bool dcompat = (frontier_td != 0u && c_td != 0u && frontier_td == c_td);
+    dst.domain_compatible = dcompat ? 1u : 0u;
+    if (!dcompat || c.time_known == 0u) {
+        dst.time_known = 0u;
+        dst.signed_log_dt = 0.0f;
+        dst.fine_lag_dt = 0.0f;
+    } else if (cfg.ablate_multiscale_time) {
+        dst.time_known = 1u;
+        const float clamped_s = v4_clamp(static_cast<float>(c.rel_time_ms) * 0.001f, -10.0f, 10.0f);
+        dst.signed_log_dt = clamped_s / 16.0f;
+        dst.fine_lag_dt = 0.0f;
+    } else {
+        dst.time_known = 1u;
+        dst.signed_log_dt = v4_signed_log_dt(static_cast<double>(c.rel_time_ms));
+        dst.fine_lag_dt = v4_fine_lag_dt(static_cast<double>(c.rel_time_ms));
+    }
+
+    // 2. Scope fields
+    if (cfg.ablate_scope) {
+        dst.same_scope = 0u;
+        dst.scope_nested = 0u;
+        dst.scope_kind = 0u;
+    } else {
+        dst.scope_kind = lookup_scope_kind(scope_view, c.scope_id, c.scope_kind, wm.scope_seq);
+        const bool same = frontier_scope_id.valid() && c.scope_id.valid() && (frontier_scope_id == c.scope_id);
+        dst.same_scope = same ? 1u : 0u;
+        bool nested = false;
+        if (!same && scope_view && frontier_scope_id.valid() && c.scope_id.valid()) {
+            nested = scope_view->is_nested_ancestor(frontier_scope_id, c.scope_id) ||
+                     scope_view->is_nested_ancestor(c.scope_id, frontier_scope_id);
+        }
+        dst.scope_nested = nested ? 1u : 0u;
+    }
+
+    // 3. Epistemic revision fields
+    if (cfg.ablate_epistemic) {
+        dst.support_mass = 0.0f;
+        dst.contradict_mass = 0.0f;
+        dst.ambiguity_mass = 0.0f;
+        dst.effective_applicability = 1.0f;
+        dst.is_revision_target = 0u;
+    } else {
+        dst.support_mass = c.support_mass;
+        dst.contradict_mass = c.contradict_mass;
+        dst.ambiguity_mass = c.ambiguity_mass;
+        dst.effective_applicability = c.effective_applicability;
+        dst.is_revision_target = c.is_revision_target;
+        if (interp_view && c.anchor_act_id.valid()) {
+            TargetInterpretation ti{};
+            TaggedRef act_ref{c.anchor_act_id.id, RefKind::ACT, {}};
+            if (interp_view->lookup(act_ref, ti) && ti.revision_count > 0u) {
+                dst.is_revision_target = 1u;
+                dst.support_mass = std::max(dst.support_mass, ti.support_mass);
+                dst.contradict_mass = std::max(dst.contradict_mass, ti.contradict_mass);
+                dst.ambiguity_mass = std::max(dst.ambiguity_mass, ti.ambiguity_mass);
+                dst.effective_applicability = std::min(dst.effective_applicability, ti.effective_applicability);
+                if (ti.max_public_release_seq > wm.interp_seq) wm.interp_seq = ti.max_public_release_seq;
+                if (ti.max_public_release_seq > dst.public_release_seq) dst.public_release_seq = ti.max_public_release_seq;
+            }
+        }
+    }
+
+    // 4. Relation role match flags
+    if (cfg.ablate_relations) {
+        dst.relation_role_match = 0u;
+        dst.rel_flags = 0u;
+    } else {
+        dst.relation_role_match = c.relation_role_match;
+        dst.rel_flags = c.rel_flags;
+        if (!dst.relation_role_match && rel_view && c.anchor_act_id.valid()) {
+            std::vector<RelationRecord> rtmp;
+            rel_view->query_by_participant(TaggedRef{c.anchor_act_id.id, RefKind::ACT, {}}, rtmp, 1u);
+            if (rtmp.empty()) rel_view->query_by_anchor(c.anchor_act_id, rtmp, 1u);
+            if (!rtmp.empty()) {
+                dst.relation_role_match = 1u;
+                if (rtmp[0].max_public_release_seq > wm.rel_seq) wm.rel_seq = rtmp[0].max_public_release_seq;
+                if (rtmp[0].assessment_role == RelAssessmentRole::REFERENT_SPLIT) dst.rel_flags |= 1u;
+                if (rtmp[0].assessment_role == RelAssessmentRole::REFERENT_LINK)  dst.rel_flags |= 2u;
+            }
+        }
+    }
 }
 
 void fill_slot_ref(ContextSlotRef& dst, const CandidateWindow& c, float score) {
@@ -79,6 +231,243 @@ void fill_slot_ref(ContextSlotRef& dst, const CandidateWindow& c, float score) {
     dst.depicted_hint = c.depicted_hint;
     dst.evidence_flags = c.evidence_flags;
     dst.public_release_seq = c.public_release_seq;
+    dst.domain_compatible = c.domain_compatible;
+    dst.signed_log_dt = c.signed_log_dt;
+    dst.fine_lag_dt = c.fine_lag_dt;
+    dst.same_scope = c.same_scope;
+    dst.scope_nested = c.scope_nested;
+    dst.scope_kind = c.scope_kind;
+    dst.support_mass = c.support_mass;
+    dst.contradict_mass = c.contradict_mass;
+    dst.ambiguity_mass = c.ambiguity_mass;
+    dst.effective_applicability = c.effective_applicability;
+    dst.relation_role_match = c.relation_role_match;
+    dst.is_revision_target = c.is_revision_target;
+    dst.rel_flags = c.rel_flags;
+}
+
+void populate_tail_metadata(PreparedContextItem& item,
+                            const ContextBuilderConfig& cfg,
+                            uint32_t frontier_td,
+                            uint32_t horizon_td,
+                            uint8_t frontier_scope_kind,
+                            uint32_t active_rel_count,
+                            bool has_ref_split,
+                            bool has_ref_unify,
+                            bool has_nested_depiction) {
+    // Horizon domain compatibility & multiscale time
+    const bool hdcompat = (frontier_td != 0u && horizon_td != 0u && frontier_td == horizon_td);
+    item.horizon_domain_compat = hdcompat ? 1u : 0u;
+    if (item.horizon_known && hdcompat) {
+        if (cfg.ablate_multiscale_time) {
+            const float clamped_s = v4_clamp(item.horizon_ms * 0.001f, -10.0f, 10.0f);
+            item.horizon_log_dt = clamped_s / 16.0f;
+            item.horizon_fine_dt = 0.0f;
+        } else {
+            item.horizon_log_dt = v4_signed_log_dt(static_cast<double>(item.horizon_ms));
+            item.horizon_fine_dt = v4_fine_lag_dt(static_cast<double>(item.horizon_ms));
+        }
+    } else {
+        item.horizon_log_dt = 0.0f;
+        item.horizon_fine_dt = 0.0f;
+    }
+
+    item.frontier_scope_kind = cfg.ablate_scope ? 0u : frontier_scope_kind;
+
+    // Route densities across all 10 DiscoveryRoute lanes + slot summary stats
+    uint32_t route_counts[V4_DISCOVERY_ROUTE_COUNT]{};
+    uint32_t total_present = 0u;
+    float max_sup = 0.0f, max_con = 0.0f, max_amb = 0.0f;
+    float min_app = 1.0f;
+    uint8_t active_flags = 0u;
+    for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+        const auto& sl = item.slots[s];
+        if (!sl.present) continue;
+        ++total_present;
+        const uint32_t rt = static_cast<uint32_t>(sl.discovery_route);
+        if (rt < V4_DISCOVERY_ROUTE_COUNT) route_counts[rt] += 1u;
+        if (sl.support_mass > max_sup) max_sup = sl.support_mass;
+        if (sl.contradict_mass > max_con) max_con = sl.contradict_mass;
+        if (sl.ambiguity_mass > max_amb) max_amb = sl.ambiguity_mass;
+        if (sl.effective_applicability < min_app) min_app = sl.effective_applicability;
+        active_flags |= sl.rel_flags;
+        if (!cfg.ablate_scope && is_depicted_or_fictional_kind(sl.scope_kind)) {
+            has_nested_depiction = true;
+        }
+        if (sl.rel_flags & 1u) has_ref_split = true;
+        if (sl.rel_flags & 2u) has_ref_unify = true;
+    }
+    item.active_rel_flags = cfg.ablate_relations ? 0u : active_flags;
+    const float inv_tot = (total_present > 0u) ? (1.0f / static_cast<float>(total_present)) : 0.0f;
+    for (uint32_t r = 0; r < V4_DISCOVERY_ROUTE_COUNT; ++r) {
+        item.route_density[r] = static_cast<float>(route_counts[r]) * inv_tot;
+    }
+
+    // rel_summary[8]:
+    // [0] active_rel_count_norm, [1] max_support, [2] max_contradict, [3] max_ambiguity,
+    // [4] min_applicability, [5] has_referent_split, [6] has_referent_unify, [7] has_nested_depiction
+    const float rc_f = static_cast<float>(active_rel_count);
+    item.rel_summary[0] = cfg.ablate_relations ? 0.0f : (rc_f / (1.0f + rc_f));
+    item.rel_summary[1] = cfg.ablate_epistemic ? 0.0f : (max_sup / (1.0f + max_sup));
+    item.rel_summary[2] = cfg.ablate_epistemic ? 0.0f : (max_con / (1.0f + max_con));
+    item.rel_summary[3] = cfg.ablate_epistemic ? 0.0f : v4_clamp(max_amb, 0.0f, 1.0f);
+    item.rel_summary[4] = cfg.ablate_epistemic ? 1.0f : v4_clamp(min_app, 0.0f, 1.0f);
+    item.rel_summary[5] = (!cfg.ablate_relations && has_ref_split) ? 1.0f : 0.0f;
+    item.rel_summary[6] = (!cfg.ablate_relations && has_ref_unify) ? 1.0f : 0.0f;
+    item.rel_summary[7] = (!cfg.ablate_scope && has_nested_depiction) ? 1.0f : 0.0f;
+}
+
+// Collect relation-discovered candidates including nested relation-to-relation links
+// up to V4_REL_COMPOSE_MAX_DEPTH.
+void discover_relation_refs(ActId head_act_id,
+                            const RelationView* rel_view,
+                            const InterpretationView* interp_view,
+                            uint32_t max_items,
+                            bool ablate_relations,
+                            bool ablate_epistemic,
+                            std::vector<CandidateWindow>& out_cands,
+                            uint64_t& io_rel_wm,
+                            uint64_t& io_interp_wm,
+                            uint32_t& out_active_rel_count,
+                            bool& out_has_ref_split,
+                            bool& out_has_ref_unify) {
+    out_active_rel_count = 0u;
+    if (ablate_relations || !rel_view || !head_act_id.valid()) return;
+
+    std::vector<RelationRecord> frontier_rels;
+    std::vector<RelationRecord> tmp;
+    rel_view->query_by_participant(TaggedRef{head_act_id.id, RefKind::ACT, {}}, frontier_rels, max_items);
+    rel_view->query_by_anchor(head_act_id, tmp, max_items);
+    frontier_rels.insert(frontier_rels.end(), tmp.begin(), tmp.end());
+
+    std::vector<LogicalId> seen_rels;
+    auto rel_seen = [&](LogicalId id) {
+        for (const auto& s : seen_rels) if (s == id) return true;
+        return false;
+    };
+
+    for (uint32_t depth = 0; depth < V4_REL_COMPOSE_MAX_DEPTH && !frontier_rels.empty(); ++depth) {
+        std::vector<RelationRecord> next_rels;
+        for (const auto& rec : frontier_rels) {
+            if (!rec.rel_id.valid() || rel_seen(rec.rel_id.id)) continue;
+            seen_rels.push_back(rec.rel_id.id);
+            ++out_active_rel_count;
+            if (rec.max_public_release_seq > io_rel_wm) io_rel_wm = rec.max_public_release_seq;
+            if (rec.assessment_role == RelAssessmentRole::REFERENT_SPLIT) out_has_ref_split = true;
+            if (rec.assessment_role == RelAssessmentRole::REFERENT_LINK)  out_has_ref_unify = true;
+
+            // Check epistemic revision attached directly to this RELATION ref
+            float r_sup = 0.0f, r_con = 0.0f, r_amb = 0.0f, r_app = 1.0f;
+            uint8_t r_rev = 0u;
+            uint64_t r_wm = rec.max_public_release_seq;
+            if (!ablate_epistemic && interp_view) {
+                TargetInterpretation rti{};
+                if (interp_view->lookup(TaggedRef{rec.rel_id.id, RefKind::RELATION, {}}, rti) &&
+                    rti.revision_count > 0u) {
+                    r_sup = rti.support_mass;
+                    r_con = rti.contradict_mass;
+                    r_amb = rti.ambiguity_mass;
+                    r_app = rti.effective_applicability;
+                    r_rev = 1u;
+                    if (rti.max_public_release_seq > io_interp_wm) io_interp_wm = rti.max_public_release_seq;
+                    if (rti.max_public_release_seq > r_wm) r_wm = rti.max_public_release_seq;
+                    if (rti.has_referent_split) out_has_ref_split = true;
+                    if (rti.has_referent_unify) out_has_ref_unify = true;
+                }
+            }
+
+            auto emit_act = [&](ActId aid) {
+                if (!aid.valid() || aid == head_act_id || out_cands.size() >= max_items) return;
+                CandidateWindow cw{};
+                cw.anchor_act_id = aid;
+                cw.scope_id = rec.scope_id;
+                cw.time_domain_id = rec.rep_time.time_domain_id ? rec.rep_time.time_domain_id : 1u;
+                cw.time_known = rec.rep_time.rep_time_known;
+                cw.route = DiscoveryRoute::RELATION_REF;
+                cw.relation_role_match = 1u;
+                cw.public_release_seq = r_wm;
+                cw.is_revision_target = r_rev;
+                cw.support_mass = r_sup;
+                cw.contradict_mass = r_con;
+                cw.ambiguity_mass = r_amb;
+                cw.effective_applicability = r_app;
+                if (rec.assessment_role == RelAssessmentRole::REFERENT_SPLIT) cw.rel_flags |= 1u;
+                if (rec.assessment_role == RelAssessmentRole::REFERENT_LINK)  cw.rel_flags |= 2u;
+                out_cands.push_back(cw);
+            };
+
+            emit_act(rec.anchor_act_id);
+            for (uint32_t pi = 0; pi < rec.participant_count && pi < V4_REL_PARTICIPANTS_MAX; ++pi) {
+                const auto& pt = rec.participants[pi];
+                if (!pt.target.valid()) continue;
+                if (pt.target.kind == RefKind::ACT) {
+                    emit_act(ActId(pt.target.id));
+                } else if (pt.target.kind == RefKind::RELATION) {
+                    RelationRecord target_rel{};
+                    if (rel_view->find(RelId(pt.target.id), target_rel)) {
+                        next_rels.push_back(target_rel);
+                    }
+                }
+            }
+
+            // Also follow meta-relations targeting this relation
+            std::vector<RelationRecord> meta;
+            rel_view->query_meta_relations(rec.rel_id, meta, 8u);
+            next_rels.insert(next_rels.end(), meta.begin(), meta.end());
+        }
+        frontier_rels = std::move(next_rels);
+    }
+}
+
+void discover_revision_targets(ActId head_act_id,
+                               const RelationView* rel_view,
+                               const InterpretationView* interp_view,
+                               uint32_t max_items,
+                               bool ablate_epistemic,
+                               std::vector<CandidateWindow>& out_cands,
+                               uint64_t& io_interp_wm,
+                               bool& out_has_ref_split,
+                               bool& out_has_ref_unify) {
+    if (ablate_epistemic || !interp_view) return;
+    for (const auto& kv : interp_view->by_target) {
+        if (out_cands.size() >= max_items) break;
+        const TargetInterpretation& ti = kv.second;
+        if (ti.revision_count == 0u) continue;
+        ActId target_act{};
+        ScopeId target_scope{};
+        uint32_t target_td = 1u;
+        uint8_t rel_match = 0u;
+        if (kv.first.kind == RefKind::ACT) {
+            target_act = ActId(kv.first.id);
+        } else if (kv.first.kind == RefKind::RELATION && rel_view) {
+            RelationRecord rec{};
+            if (rel_view->find(RelId(kv.first.id), rec)) {
+                target_act = rec.anchor_act_id;
+                target_scope = rec.scope_id;
+                target_td = rec.rep_time.time_domain_id ? rec.rep_time.time_domain_id : 1u;
+                rel_match = 1u;
+            }
+        }
+        if (!target_act.valid() || target_act == head_act_id) continue;
+        if (ti.max_public_release_seq > io_interp_wm) io_interp_wm = ti.max_public_release_seq;
+        if (ti.has_referent_split) out_has_ref_split = true;
+        if (ti.has_referent_unify) out_has_ref_unify = true;
+
+        CandidateWindow cw{};
+        cw.anchor_act_id = target_act;
+        cw.scope_id = target_scope;
+        cw.time_domain_id = target_td;
+        cw.route = DiscoveryRoute::REVISION_TARGET;
+        cw.is_revision_target = 1u;
+        cw.relation_role_match = rel_match;
+        cw.support_mass = ti.support_mass;
+        cw.contradict_mass = ti.contradict_mass;
+        cw.ambiguity_mass = ti.ambiguity_mass;
+        cw.effective_applicability = ti.effective_applicability;
+        cw.public_release_seq = ti.max_public_release_seq;
+        cw.is_rare_or_contradict = (ti.contradict_mass > 0.0f) ? 1u : 0u;
+        out_cands.push_back(cw);
+    }
 }
 
 }  // namespace
@@ -239,6 +628,121 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
         }
     }
 
+    // 4b. Pre-shortlist RELATION_REF discovery lane (including nested relation-to-relation links).
+    const ScopeId f_scope_id = in.frontier_scope_id.valid() ? in.frontier_scope_id : in.frontier.scope_id;
+    const uint32_t f_td = in.frontier_time_domain_id ? in.frontier_time_domain_id
+                                                     : (in.frontier.time_domain_id ? in.frontier.time_domain_id : 1u);
+    const uint8_t f_scope_kind = cfg_.ablate_scope
+                                     ? 0u
+                                     : lookup_scope_kind(in.scope_view.get(), f_scope_id,
+                                                         in.frontier.scope_kind, out.watermarks.scope_seq);
+    uint32_t active_rel_count = 0u;
+    bool has_ref_split = false;
+    bool has_ref_unify = false;
+    bool has_nested_depiction = (!cfg_.ablate_scope && is_depicted_or_fictional_kind(f_scope_kind));
+
+    auto resolve_cw_vec = [&](CandidateWindow& cw) -> bool {
+        if (retained_lookup) {
+            for (const auto& r : *retained_lookup) {
+                if ((cw.window_id.valid() && r.window_id == cw.window_id) ||
+                    (cw.anchor_act_id.valid() && r.anchor_act_id == cw.anchor_act_id)) {
+                    std::memcpy(cw.z_anchor, r.z_anchor, sizeof(cw.z_anchor));
+                    cw.anchor_hint = r.anchor_hint;
+                    cw.window_id = r.window_id;
+                    cw.role = r.role;
+                    cw.rel_time_ms = r.rel_time_ms;
+                    if (!cw.scope_id.valid()) cw.scope_id = r.scope_id;
+                    if (cw.scope_kind == 0u) cw.scope_kind = r.scope_kind;
+                    if (r.time_domain_id != 0u && cw.time_domain_id == 1u) cw.time_domain_id = r.time_domain_id;
+                    cw.time_known = r.time_known;
+                    if (r.has_next) {
+                        cw.has_next = r.has_next;
+                        cw.next_act_id = r.next_act_id;
+                        cw.next_hint = r.next_hint;
+                        cw.dt_ms = r.dt_ms;
+                        std::memcpy(cw.z_next, r.z_next, sizeof(cw.z_next));
+                    }
+                    return true;
+                }
+            }
+        }
+        if (slab_store && cw.anchor_act_id.valid()) {
+            OccurrenceMeta m{};
+            if (slab_store->resolve_occurrence(cw.anchor_act_id, cw.anchor_hint, cw.z_anchor, &m) == ResolveStatus::EXACT) {
+                cw.role = m.role;
+                if (!cw.scope_id.valid()) cw.scope_id = m.scope_id;
+                if (m.rep_time.time_domain_id != 0u) cw.time_domain_id = m.rep_time.time_domain_id;
+                return true;
+            }
+        }
+        return false;
+    };
+
+    if (!cfg_.ablate_relations && in.rel_view) {
+        std::vector<CandidateWindow> rel_cands;
+        discover_relation_refs(in.frontier.head_act_id, in.rel_view.get(), in.interp_view.get(),
+                               cfg_.rel_merge_cap, cfg_.ablate_relations, cfg_.ablate_epistemic,
+                               rel_cands, out.watermarks.rel_seq, out.watermarks.interp_seq,
+                               active_rel_count, has_ref_split, has_ref_unify);
+        for (auto& cw : rel_cands) {
+            if (!resolve_cw_vec(cw)) continue;
+            bool found = false;
+            for (auto& e : merged) {
+                if (same_cand_ref(cw, e)) {
+                    e.relation_role_match = 1u;
+                    e.rel_flags |= cw.rel_flags;
+                    if (cw.is_revision_target) {
+                        e.is_revision_target = 1u;
+                        e.support_mass = std::max(e.support_mass, cw.support_mass);
+                        e.contradict_mass = std::max(e.contradict_mass, cw.contradict_mass);
+                        e.ambiguity_mass = std::max(e.ambiguity_mass, cw.ambiguity_mass);
+                        e.effective_applicability = std::min(e.effective_applicability, cw.effective_applicability);
+                    }
+                    if (cw.public_release_seq > e.public_release_seq) e.public_release_seq = cw.public_release_seq;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                merged.push_back(cw);
+            }
+            out.relation_route_hits += 1u;
+        }
+    }
+
+    // 4c. Pre-shortlist REVISION_TARGET discovery lane (pulls revised claims even outside ANN shortlist!).
+    if (!cfg_.ablate_epistemic && in.interp_view) {
+        std::vector<CandidateWindow> rev_cands;
+        discover_revision_targets(in.frontier.head_act_id, in.rel_view.get(), in.interp_view.get(),
+                                  cfg_.rev_merge_cap, cfg_.ablate_epistemic,
+                                  rev_cands, out.watermarks.interp_seq,
+                                  has_ref_split, has_ref_unify);
+        for (auto& cw : rev_cands) {
+            if (!resolve_cw_vec(cw)) continue;
+            bool found = false;
+            for (auto& e : merged) {
+                if (same_cand_ref(cw, e)) {
+                    e.is_revision_target = 1u;
+                    e.support_mass = std::max(e.support_mass, cw.support_mass);
+                    e.contradict_mass = std::max(e.contradict_mass, cw.contradict_mass);
+                    e.ambiguity_mass = std::max(e.ambiguity_mass, cw.ambiguity_mass);
+                    e.effective_applicability = std::min(e.effective_applicability, cw.effective_applicability);
+                    e.relation_role_match = static_cast<uint8_t>(e.relation_role_match | cw.relation_role_match);
+                    if (e.route == DiscoveryRoute::ANN || e.route == DiscoveryRoute::CO_CONTEXT) {
+                        e.route = DiscoveryRoute::REVISION_TARGET;
+                    }
+                    if (cw.public_release_seq > e.public_release_seq) e.public_release_seq = cw.public_release_seq;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                merged.push_back(cw);
+            }
+            out.revision_route_hits += 1u;
+        }
+    }
+
     out.pre_shortlist_count = static_cast<uint32_t>(merged.size());
 
     // 5. Score & rank merged pool.
@@ -255,26 +759,27 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
         return a.score > b.score;
     });
 
-    // Truncate to shortlist cap while preserving eligible A1_PRIMED / A3_BRIDGE candidates
-    // discovered pre-shortlist so distant active primed windows aren't wiped out by endpoint top-K.
+    // Truncate to shortlist cap while preserving eligible A1_PRIMED / A3_BRIDGE /
+    // RELATION_REF / REVISION_TARGET candidates discovered pre-shortlist so distant
+    // active/revised/linked windows aren't wiped out by endpoint top-K.
+    auto is_priority_lane = [](DiscoveryRoute rt) {
+        return rt == DiscoveryRoute::A1_PRIMED || rt == DiscoveryRoute::A3_BRIDGE ||
+               rt == DiscoveryRoute::RELATION_REF || rt == DiscoveryRoute::REVISION_TARGET;
+    };
     if (ranked.size() > cfg_.shortlist_cap) {
         std::vector<Scored> kept;
         kept.reserve(cfg_.shortlist_cap);
-        // Reserve top active A1_PRIMED and A3_BRIDGE candidates first (bounded by shortlist_cap/4)
-        const size_t lane_cap = std::max<size_t>(2u, cfg_.shortlist_cap / 4u);
+        const size_t lane_cap = std::max<size_t>(4u, cfg_.shortlist_cap / 2u);
         size_t reserved_n = 0;
         for (const auto& sc : ranked) {
-            const auto rt = merged[sc.idx].route;
-            if ((rt == DiscoveryRoute::A1_PRIMED || rt == DiscoveryRoute::A3_BRIDGE) &&
-                reserved_n < lane_cap) {
+            if (is_priority_lane(merged[sc.idx].route) && reserved_n < lane_cap) {
                 kept.push_back(sc);
                 ++reserved_n;
             }
         }
         for (const auto& sc : ranked) {
             if (kept.size() >= cfg_.shortlist_cap) break;
-            const auto rt = merged[sc.idx].route;
-            if (rt == DiscoveryRoute::A1_PRIMED || rt == DiscoveryRoute::A3_BRIDGE) {
+            if (is_priority_lane(merged[sc.idx].route)) {
                 bool already = false;
                 for (const auto& k : kept) {
                     if (k.idx == sc.idx) { already = true; break; }
@@ -286,11 +791,15 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
         ranked = std::move(kept);
     }
 
-    // 6. Populate up to 12 ordered F1 slots + up to 4 P1 candidates.
+    // 6. Populate up to 12 ordered F1/F2 slots + up to 4 P1 candidates.
     std::vector<uint8_t> used(ranked.size(), 0u);
     auto place_slot = [&](uint32_t slot_idx, size_t rpos) {
         const CandidateWindow& c = merged[ranked[rpos].idx];
         fill_slot_ref(out.item.slots[slot_idx], c, ranked[rpos].score);
+        populate_gen2_slot_fields(out.item.slots[slot_idx], c, cfg_,
+                                  f_scope_id, f_td,
+                                  in.scope_view.get(), in.rel_view.get(), in.interp_view.get(),
+                                  out.watermarks);
         if (c.public_release_seq > out.watermarks.retained_seq) {
             out.watermarks.retained_seq = c.public_release_seq;
         }
@@ -310,7 +819,8 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
         } else if (c.route == DiscoveryRoute::GROUP && group_pos < 12u) {
             place_slot(group_pos++, r);
         } else if ((c.route == DiscoveryRoute::A1_PRIMED || c.route == DiscoveryRoute::A3_BRIDGE ||
-                    c.route == DiscoveryRoute::ANN || c.route == DiscoveryRoute::CO_CONTEXT) &&
+                    c.route == DiscoveryRoute::ANN || c.route == DiscoveryRoute::CO_CONTEXT ||
+                    c.route == DiscoveryRoute::RELATION_REF || c.route == DiscoveryRoute::REVISION_TARGET) &&
                    other_pos < 8u) {
             place_slot(other_pos++, r);
         }
@@ -326,7 +836,7 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
         }
     }
 
-    // Populate P1 candidates (up to 4) + A1 priming offsets.
+    // Populate P1 candidates (up to 4) + A1 priming offsets + scope/domain guards.
     uint32_t p1_n = 0;
     for (size_t r = 0; r < ranked.size() && p1_n < V4_P1_MAX_CANDS; ++r) {
         const CandidateWindow& c = merged[ranked[r].idx];
@@ -334,6 +844,12 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
         P1CandidateItem& pc = out.item.p1_candidates[p1_n];
         pc.valid = 1u;
         pc.is_summary = c.is_summary;
+        const uint8_t c_skind = lookup_scope_kind(in.scope_view.get(), c.scope_id, c.scope_kind, out.watermarks.scope_seq);
+        compute_scope_domain_compat(f_scope_id, f_scope_kind, f_td,
+                                    c.scope_id, c_skind, c.time_domain_id,
+                                    in.scope_view.get(), cfg_.ablate_scope,
+                                    pc.scope_compatible, pc.domain_compatible);
+        if (!pc.scope_compatible || !pc.domain_compatible) out.p1_scope_rejected += 1u;
         pc.z_hint = c.anchor_hint;
         pc.z_act_id = c.anchor_act_id;
         pc.y_hint = c.next_hint;
@@ -363,6 +879,27 @@ ContextBuildOutput ContextBuilder::build(const ContextBuildInput& in,
         }
     }
 
+    // 8. Populate Gen-2 tail metadata + ContextRecipe watermarks.
+    const uint32_t h_td = in.horizon_time_domain_id ? in.horizon_time_domain_id : f_td;
+    populate_tail_metadata(out.item, cfg_, f_td, h_td, f_scope_kind,
+                           active_rel_count, has_ref_split, has_ref_unify, has_nested_depiction);
+    out.recipe.anchor_act_id = in.frontier.head_act_id;
+    out.recipe.profile_id = in.frontier.active_profile_id;
+    out.recipe.group_id = in.frontier.group_id;
+    out.recipe.lifetime_ms = in.now_ms;
+    out.recipe.rel_wm = out.watermarks.rel_seq;
+    out.recipe.scope_wm = out.watermarks.scope_seq;
+    out.recipe.interp_wm = out.watermarks.interp_seq;
+    out.recipe.max_public_release_seq = out.watermarks.max_all();
+    out.recipe.horizon_ms = in.horizon_ms;
+    out.recipe.horizon_known = in.horizon_known;
+    uint8_t sc = 0u;
+    for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+        out.recipe.slots[s] = out.item.slots[s];
+        if (out.item.slots[s].present) ++sc;
+    }
+    out.recipe.slot_count = sc;
+
     return out;
 }
 
@@ -389,13 +926,29 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         out.watermarks.h_seq = in.model_pkg->h_basis.max_public_release_seq();
     }
 
+    const ScopeId f_scope_id = in.frontier_scope_id.valid() ? in.frontier_scope_id : in.frontier.scope_id;
+    const uint32_t f_td = in.frontier_time_domain_id ? in.frontier_time_domain_id
+                                                     : (in.frontier.time_domain_id ? in.frontier.time_domain_id : 1u);
+    const uint8_t f_scope_kind = cfg_.ablate_scope
+                                     ? 0u
+                                     : lookup_scope_kind(in.scope_view.get(), f_scope_id,
+                                                         in.frontier.scope_kind, out.watermarks.scope_seq);
+    uint32_t active_rel_count = 0u;
+    bool has_ref_split = false;
+    bool has_ref_unify = false;
+    bool has_nested_depiction = (!cfg_.ablate_scope && is_depicted_or_fictional_kind(f_scope_kind));
+
     float slot_vecs[V4_F1_SLOTS][V4_DIM]{};
     auto set_slot = [&](uint32_t idx, const CandidateWindow& c, float score) {
         if (idx >= V4_F1_SLOTS) return;
         fill_slot_ref(out.item.slots[idx], c, score);
+        populate_gen2_slot_fields(out.item.slots[idx], c, cfg_,
+                                  f_scope_id, f_td,
+                                  in.scope_view.get(), in.rel_view.get(), in.interp_view.get(),
+                                  out.watermarks);
         std::memcpy(slot_vecs[idx], c.z_anchor, sizeof(slot_vecs[idx]));
-        if (c.public_release_seq > out.watermarks.retained_seq) {
-            out.watermarks.retained_seq = c.public_release_seq;
+        if (out.item.slots[idx].public_release_seq > out.watermarks.retained_seq) {
+            out.watermarks.retained_seq = out.item.slots[idx].public_release_seq;
         }
     };
 
@@ -494,6 +1047,8 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         cw.same_track = (in.frontier.track_hint != 0 && st.track_hint == in.frontier.track_hint) ? 1u : 0u;
         cw.track_known = (st.track_hint != 0) ? 1u : 0u;
         cw.public_release_seq = st.public_release_seq;
+        cw.scope_id = st.scope_id.valid() ? st.scope_id : f_scope_id;
+        cw.time_domain_id = st.time_domain_id ? st.time_domain_id : f_td;
         if (!resolve_hot_or_summary(cw.anchor_act_id, cw.window_id, cw.anchor_hint,
                                     cw.z_anchor, cw.is_summary, cw.public_release_seq, nullptr, true)) {
             std::memcpy(cw.z_anchor, st.z_256, sizeof(cw.z_anchor));
@@ -544,6 +1099,12 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         P1CandidateItem& pc = out.item.p1_candidates[p1_n];
         pc.valid = 1u;
         pc.is_summary = c.is_summary;
+        const uint8_t c_skind = lookup_scope_kind(in.scope_view.get(), c.scope_id, c.scope_kind, out.watermarks.scope_seq);
+        compute_scope_domain_compat(f_scope_id, f_scope_kind, f_td,
+                                    c.scope_id, c_skind, c.time_domain_id,
+                                    in.scope_view.get(), cfg_.ablate_scope,
+                                    pc.scope_compatible, pc.domain_compatible);
+        if (!pc.scope_compatible || !pc.domain_compatible) out.p1_scope_rejected += 1u;
         pc.z_hint = c.anchor_hint;
         pc.z_act_id = c.anchor_act_id;
         pc.y_hint = c.next_hint;
@@ -954,6 +1515,113 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         }
     }
 
+    // 6b. Gen-2 pre-shortlist RELATION_REF & REVISION_TARGET lanes (guaranteed slot access even outside ANN shortlist!)
+    auto pick_gen2_slot = [&]() -> uint32_t {
+        for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+            if (!out.item.slots[s].present) return s;
+        }
+        // Prefer replacing non-OWN, non-GEN2 slots from back to front (11, 10, 8, 7, 6, 5, 4)
+        static constexpr uint32_t kEvictOrder[] = {11u, 10u, 9u, 8u, 7u, 6u, 5u, 4u};
+        for (uint32_t s : kEvictOrder) {
+            const auto rt = out.item.slots[s].discovery_route;
+            if (rt != DiscoveryRoute::REVISION_TARGET && rt != DiscoveryRoute::RELATION_REF) {
+                return s;
+            }
+        }
+        return V4_NO_SLOT;
+    };
+
+    if (!cfg_.ablate_relations && in.rel_view) {
+        std::vector<CandidateWindow> rel_cands;
+        discover_relation_refs(in.frontier.head_act_id, in.rel_view.get(), in.interp_view.get(),
+                               cfg_.rel_merge_cap, cfg_.ablate_relations, cfg_.ablate_epistemic,
+                               rel_cands, out.watermarks.rel_seq, out.watermarks.interp_seq,
+                               active_rel_count, has_ref_split, has_ref_unify);
+        for (auto& cw : rel_cands) {
+            OccurrenceMeta ameta{};
+            if (!resolve_hot_or_summary(cw.anchor_act_id, cw.window_id, cw.anchor_hint,
+                                        cw.z_anchor, cw.is_summary, cw.public_release_seq, &ameta, false)) {
+                continue;
+            }
+            cw.role = ameta.role;
+            if (!cw.scope_id.valid()) cw.scope_id = ameta.scope_id;
+            if (ameta.rep_time.time_domain_id != 0u) cw.time_domain_id = ameta.rep_time.time_domain_id;
+            if (ameta.receipt_lifetime_ms > 0u) {
+                cw.rel_time_ms = static_cast<int64_t>(ameta.source_time_ms ? ameta.source_time_ms : ameta.receipt_lifetime_ms)
+                               - static_cast<int64_t>(in.head_time_ms);
+            }
+            bool updated_existing = false;
+            for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+                if (out.item.slots[s].present && out.item.slots[s].act_id == cw.anchor_act_id) {
+                    out.item.slots[s].relation_role_match = 1u;
+                    out.item.slots[s].rel_flags |= cw.rel_flags;
+                    if (cw.is_revision_target) {
+                        out.item.slots[s].is_revision_target = 1u;
+                        out.item.slots[s].support_mass = std::max(out.item.slots[s].support_mass, cw.support_mass);
+                        out.item.slots[s].contradict_mass = std::max(out.item.slots[s].contradict_mass, cw.contradict_mass);
+                        out.item.slots[s].ambiguity_mass = std::max(out.item.slots[s].ambiguity_mass, cw.ambiguity_mass);
+                        out.item.slots[s].effective_applicability = std::min(out.item.slots[s].effective_applicability, cw.effective_applicability);
+                    }
+                    updated_existing = true;
+                    break;
+                }
+            }
+            if (!updated_existing) {
+                const uint32_t dst_slot = pick_gen2_slot();
+                if (dst_slot != V4_NO_SLOT) {
+                    set_slot(dst_slot, cw, v4_clamp(0.55f + cfg_.rel_score_boost, 0.0f, 1.0f));
+                }
+            }
+            out.relation_route_hits += 1u;
+        }
+    }
+
+    if (!cfg_.ablate_epistemic && in.interp_view) {
+        std::vector<CandidateWindow> rev_cands;
+        discover_revision_targets(in.frontier.head_act_id, in.rel_view.get(), in.interp_view.get(),
+                                  cfg_.rev_merge_cap, cfg_.ablate_epistemic,
+                                  rev_cands, out.watermarks.interp_seq,
+                                  has_ref_split, has_ref_unify);
+        for (auto& cw : rev_cands) {
+            OccurrenceMeta ameta{};
+            if (!resolve_hot_or_summary(cw.anchor_act_id, cw.window_id, cw.anchor_hint,
+                                        cw.z_anchor, cw.is_summary, cw.public_release_seq, &ameta, false)) {
+                continue;
+            }
+            cw.role = ameta.role;
+            if (!cw.scope_id.valid()) cw.scope_id = ameta.scope_id;
+            if (ameta.rep_time.time_domain_id != 0u) cw.time_domain_id = ameta.rep_time.time_domain_id;
+            if (ameta.receipt_lifetime_ms > 0u) {
+                cw.rel_time_ms = static_cast<int64_t>(ameta.source_time_ms ? ameta.source_time_ms : ameta.receipt_lifetime_ms)
+                               - static_cast<int64_t>(in.head_time_ms);
+            }
+            bool updated_existing = false;
+            for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
+                if (out.item.slots[s].present && out.item.slots[s].act_id == cw.anchor_act_id) {
+                    out.item.slots[s].is_revision_target = 1u;
+                    out.item.slots[s].support_mass = std::max(out.item.slots[s].support_mass, cw.support_mass);
+                    out.item.slots[s].contradict_mass = std::max(out.item.slots[s].contradict_mass, cw.contradict_mass);
+                    out.item.slots[s].ambiguity_mass = std::max(out.item.slots[s].ambiguity_mass, cw.ambiguity_mass);
+                    out.item.slots[s].effective_applicability = std::min(out.item.slots[s].effective_applicability, cw.effective_applicability);
+                    out.item.slots[s].relation_role_match = static_cast<uint8_t>(out.item.slots[s].relation_role_match | cw.relation_role_match);
+                    if (out.item.slots[s].discovery_route == DiscoveryRoute::ANN ||
+                        out.item.slots[s].discovery_route == DiscoveryRoute::CO_CONTEXT) {
+                        out.item.slots[s].discovery_route = DiscoveryRoute::REVISION_TARGET;
+                    }
+                    updated_existing = true;
+                    break;
+                }
+            }
+            if (!updated_existing) {
+                const uint32_t dst_slot = pick_gen2_slot();
+                if (dst_slot != V4_NO_SLOT) {
+                    set_slot(dst_slot, cw, v4_clamp(0.60f + cfg_.rev_score_boost, 0.0f, 1.0f));
+                }
+            }
+            out.revision_route_hits += 1u;
+        }
+    }
+
     // 7. A2 habituation + D1 disposition offset (smooth context_sig_hash!)
     uint64_t a2_wm = 0;
     const float raw_a2 = assoc_store.query_a2(in.a2_key, in.z_head, in.now_ms, &a2_wm);
@@ -966,10 +1634,16 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
         }
     }
 
-    // 8. Compute materialized base F1=512 (shared across device F1, H projection, prospective & training!)
+    // 8. Populate Gen-2 tail metadata and compute materialized base F2=704
+    const uint32_t h_td = in.horizon_time_domain_id ? in.horizon_time_domain_id : f_td;
+    populate_tail_metadata(out.item, cfg_, f_td, h_td, f_scope_kind,
+                           active_rel_count, has_ref_split, has_ref_unify, has_nested_depiction);
     v4_compute_f1_base(slot_vecs, out.item.slots, geom_ref.proj32_mat,
                        geom_ref.proj32_mode == Proj32Mode::IDENTITY_SLICE_SCALED,
-                       in.mod, in.horizon_ms, in.horizon_known != 0, out.f1_base);
+                       in.mod, in.horizon_ms, in.horizon_known != 0, out.f1_base,
+                       out.item.rel_summary, out.item.route_density,
+                       out.item.horizon_domain_compat, out.item.frontier_scope_kind,
+                       out.item.horizon_log_dt, out.item.horizon_fine_dt);
     out.has_f1_base = true;
     if (in.model_pkg && in.model_pkg->h_basis.h_dim() > 0) {
         uint64_t hmask = 0;
@@ -993,6 +1667,9 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     out.recipe.index_wm = out.watermarks.index_seq;
     out.recipe.assoc_wm = std::max(out.watermarks.a1_seq, std::max(out.watermarks.a2_seq, out.watermarks.a3_seq));
     out.recipe.organ_wm = out.watermarks.organ_seq;
+    out.recipe.rel_wm = out.watermarks.rel_seq;
+    out.recipe.scope_wm = out.watermarks.scope_seq;
+    out.recipe.interp_wm = out.watermarks.interp_seq;
     out.recipe.regime_key = in.regime_key;
     out.recipe.horizon_ms = in.horizon_ms;
     out.recipe.horizon_known = in.horizon_known;

@@ -19,7 +19,7 @@
 namespace v4 {
 
 struct CheckpointPayload {
-    uint32_t schema_version      = 2u;
+    uint32_t schema_version      = 4u;
     uint64_t generation          = 0;
     uint64_t ns_epoch            = 1ULL;
     uint64_t saved_wall_epoch_ms = 0;
@@ -51,6 +51,16 @@ struct CheckpointPayload {
     std::vector<uint8_t>            gc_state;
     std::vector<uint8_t>            e0_state;
     std::vector<uint8_t>            fm_state;
+
+    // Gen-2 (V4C2 / schema v3+) subsystem state blobs
+    std::vector<uint8_t>            scope_store_state;
+    std::vector<uint8_t>            relation_store_state;
+    std::vector<uint8_t>            revision_store_state;
+    std::vector<uint8_t>            dev_world_c02_state;
+
+    // Gen-2 (V4C2 / schema v4) acquisition & silence consolidation state blobs
+    std::vector<uint8_t>            native_acq_state;
+    std::vector<uint8_t>            silence_consol_state;
 };
 
 struct RestoreResult {

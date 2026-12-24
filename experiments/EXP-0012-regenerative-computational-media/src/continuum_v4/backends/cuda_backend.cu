@@ -402,7 +402,7 @@ public:
                 if (need_p1) {
                     for (uint32_t k = 0; k < p1_slots; ++k) {
                         const P1CandidateItem& pc = s.p1_candidates[k];
-                        if (!pc.valid) continue;
+                        if (!pc.valid || !pc.scope_compatible || !pc.domain_compatible) continue;
                         if (!pc.z_hint.has_hint()) inline_count += V4_DIM;
                         if (!pc.y_hint.has_hint()) inline_count += V4_DIM;
                     }
@@ -428,17 +428,18 @@ public:
                     dp.y_act_id   = pc.y_act_id;
                     dp.dt_ms      = pc.dt_ms;
                     dp.score      = pc.score;
-                    dp.valid      = pc.valid;
-                    dp.is_summary = pc.is_summary;
-                    dp.reserved   = 0u;
-                    if (need_p1 && k < p1_slots && pc.valid && !pc.z_hint.has_hint()) {
+                    dp.valid             = pc.valid;
+                    dp.is_summary        = pc.is_summary;
+                    dp.scope_compatible  = pc.scope_compatible;
+                    dp.domain_compatible = pc.domain_compatible;
+                    if (need_p1 && k < p1_slots && pc.valid && pc.scope_compatible && pc.domain_compatible && !pc.z_hint.has_hint()) {
                         dp.z_inline_off = static_cast<uint32_t>(pool_cursor);
                         std::memcpy(dst_pool + pool_cursor, pc.z_inline, V4_DIM * sizeof(float));
                         pool_cursor += V4_DIM;
                     } else {
                         dp.z_inline_off = cuda_detail::kNoInlineOff;
                     }
-                    if (need_p1 && k < p1_slots && pc.valid && !pc.y_hint.has_hint()) {
+                    if (need_p1 && k < p1_slots && pc.valid && pc.scope_compatible && pc.domain_compatible && !pc.y_hint.has_hint()) {
                         dp.y_inline_off = static_cast<uint32_t>(pool_cursor);
                         std::memcpy(dst_pool + pool_cursor, pc.y_inline, V4_DIM * sizeof(float));
                         pool_cursor += V4_DIM;
@@ -469,6 +470,14 @@ public:
                 } else {
                     d.recent_disp_off = cuda_detail::kNoInlineOff;
                 }
+                d.horizon_log_dt        = s.horizon_log_dt;
+                d.horizon_fine_dt       = s.horizon_fine_dt;
+                d.horizon_domain_compat = s.horizon_domain_compat;
+                d.frontier_scope_kind   = s.frontier_scope_kind;
+                d.active_rel_flags      = s.active_rel_flags;
+                d.reserved_f2           = 0u;
+                std::memcpy(d.rel_summary, s.rel_summary, sizeof(s.rel_summary));
+                std::memcpy(d.route_density, s.route_density, sizeof(s.route_density));
             }
             const auto tp1 = std::chrono::steady_clock::now();
             telemetry_.host_prep_ms += std::chrono::duration<double, std::milli>(tp1 - tp0).count();

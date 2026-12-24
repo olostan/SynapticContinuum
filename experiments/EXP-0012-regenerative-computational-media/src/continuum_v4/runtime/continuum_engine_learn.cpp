@@ -192,6 +192,14 @@ void ContinuumEngine::seal_prospective_commitment(const ContextRecipe& recipe,
     pc.target_time_ms = anchor_sim_ms + static_cast<uint64_t>(recipe.horizon_ms);
     pc.horizon_ms = static_cast<uint64_t>(recipe.horizon_ms);
     pc.tolerance_ms = 300ULL;
+    if (c02_world_ && c02_world_->loaded()) {
+        const uint64_t c02_cadence_ms =
+            static_cast<uint64_t>(std::max<uint32_t>(1u, cfg_.n_tracks)) *
+            static_cast<uint64_t>(std::max<uint32_t>(50u, cfg_.world_step_ms));
+        pc.horizon_ms = c02_cadence_ms;
+        pc.target_time_ms = anchor_sim_ms + c02_cadence_ms;
+        pc.tolerance_ms = std::max<uint64_t>(10ULL, c02_cadence_ms / 2ULL);
+    }
     pc.model_version = recipe.model_version;
     pc.h_version = recipe.h_version;
     pc.pred_law = pred_law;
@@ -212,6 +220,9 @@ void ContinuumEngine::seal_prospective_commitment(const ContextRecipe& recipe,
     wb.index_wm = wm.index_seq;
     wb.mod_wm = wm.mod_seq;
     wb.organ_wm = wm.organ_seq;
+    wb.rel_wm = wm.rel_seq;
+    wb.scope_wm = wm.scope_seq;
+    wb.interp_wm = wm.interp_seq;
 
     if (matcher_->admit_commitment(pc, wb, recipe.geom_key,
                                    static_cast<uint32_t>(recipe.group_id.id.local_seq),
@@ -244,6 +255,9 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
         std::vector<EvidenceRecord> evs;
         matcher_->ingest_observation(item.obs, item.published_act_id, evs);
         for (const auto& ev : evs) {
+            if (ev.valid_prospective) {
+                on_native_acq_evidence(ev);
+            }
             std::lock_guard<std::mutex> lk(stats_mu_);
             metrics_.evidence_matched += 1ULL;
             if (ev.status == EvidenceStatus::CENSORED_UNKNOWN) {
@@ -295,6 +309,11 @@ void ContinuumEngine::process_evidence_and_learn_step(uint64_t now_ms) {
 
     matcher_->expire_open_before(current_sim_ms_.load(std::memory_order_relaxed), TimeDomain::SIM_MS, 600ULL);
     matcher_->expire_open_before(now_ms, TimeDomain::LIFETIME_MS, 600ULL);
+    if (cfg_.observer_enabled && microscope_) {
+        const auto ev_v = matcher_->evidence_view();
+        const auto iv_v = revision_store_ ? revision_store_->snapshot() : nullptr;
+        (void)microscope_->try_resolve_pending_evidence(ev_v.get(), iv_v.get(), now_ms, 60000ULL);
+    }
     // Under heavy multi-track ingress burst, prioritize draining evidence queue before refitting.
     if (remaining_obs_q <= 512u) {
         run_learner_fit(now_ms);
@@ -337,6 +356,259 @@ static bool weights_all_finite_bounded(const ModelWeightsPacket& w) {
     return true;
 }
 
+void ContinuumEngine::run_silence_consolidation_step(uint64_t lifetime_ms) {
+    if (!cfg_.enable_silence_consolidation && !cfg_.silence_sham_replay) return;
+    if (!metrics_.in_silence || inhibit_endogenous_prop_.load(std::memory_order_relaxed)) return;
+    if (last_silence_consol_ms_ != 0ULL && lifetime_ms < last_silence_consol_ms_ + 200ULL) return;
+    last_silence_consol_ms_ = lifetime_ms;
+
+    const bool sham_mode = cfg_.silence_sham_replay;
+    const uint64_t seq_cap = last_rel_seq_;
+    if (seq_cap == 0ULL) return;
+
+    struct ObsEp {
+        ActId    act_id;
+        GroupId  group_id;
+        ScopeId  scope_id;
+        PhysHint hint;
+        uint64_t release_seq = 0;
+        uint64_t ctx_sig     = 0;
+        float    surprise    = 0.0f;
+        uint8_t  has_rev     = 0;
+        float    z[V4_DIM]{};
+    };
+
+    auto cos_sim_fn = [](const float a[V4_DIM], const float b[V4_DIM]) -> float {
+        double dot = 0.0, na = 0.0, nb = 0.0;
+        for (uint32_t d = 0; d < V4_DIM; ++d) {
+            if (!v4_isfinite(a[d]) || !v4_isfinite(b[d])) return -2.0f;
+            dot += static_cast<double>(a[d]) * static_cast<double>(b[d]);
+            na += static_cast<double>(a[d]) * static_cast<double>(a[d]);
+            nb += static_cast<double>(b[d]) * static_cast<double>(b[d]);
+        }
+        if (na < 1e-12 || nb < 1e-12) return -2.0f;
+        return static_cast<float>(dot / std::sqrt(na * nb));
+    };
+
+    std::vector<ObsEp> eps;
+    std::shared_ptr<const InterpretationView> interp_view =
+        revision_store_ ? revision_store_->snapshot() : nullptr;
+
+    // 1. Prefer already-observed transitions from SampleStore (strictly seq <= last_rel_seq_).
+    bool have_sample_transitions = false;
+    if (sample_store_) {
+        std::vector<StoredSample> samples;
+        {
+            std::lock_guard<std::mutex> slk(sample_store_mu_);
+            samples = sample_store_->samples();
+        }
+        eps.reserve(std::min<size_t>(samples.size(), 128u));
+        const size_t start = (samples.size() > 128u) ? (samples.size() - 128u) : 0u;
+        for (size_t i = start; i < samples.size(); ++i) {
+            const auto& ss = samples[i];
+            if (ss.anchor_role != OccRole::OBSERVED_REPORT) continue;
+            if (!ss.recipe.anchor_act_id.valid()) continue;
+            if (ss.recipe.max_public_release_seq > seq_cap || ss.target_release_seq > seq_cap) continue;
+            const float self_sim = cos_sim_fn(ss.anchor_z, ss.target_y);
+            if (self_sim < -1.5f) continue;
+
+            ObsEp ep;
+            ep.act_id = ss.recipe.anchor_act_id;
+            ep.group_id = ss.recipe.group_id;
+            ep.release_seq = std::max(ss.recipe.max_public_release_seq, ss.target_release_seq);
+            ep.surprise = v4_clamp(1.0f - self_sim, 0.0f, 2.0f);
+            std::memcpy(ep.z, ss.anchor_z, sizeof(ep.z));
+            ep.ctx_sig = compute_ctx_sig(ep.z, nullptr, OccRole::OBSERVED_REPORT, 0u, 0u);
+            if (slab_store_) {
+                (void)slab_store_->lookup_hint(ep.act_id, ep.hint);
+                OccurrenceMeta om{};
+                if (ep.hint.has_hint() &&
+                    slab_store_->resolve_occurrence(ep.act_id, ep.hint, ep.z, &om) == ResolveStatus::EXACT) {
+                    ep.scope_id = om.scope_id;
+                }
+            }
+            if (interp_view) {
+                TargetInterpretation ti;
+                TaggedRef tref{ep.act_id.id, RefKind::ACT, {0}};
+                if (interp_view->lookup(tref, ti) && ti.revision_count > 0u) {
+                    ep.has_rev = 1u;
+                }
+            }
+            eps.push_back(ep);
+        }
+        have_sample_transitions = (eps.size() >= 2u);
+    }
+
+    // 2. Fallback: scan already-observed SlabStore entries when fewer than 2 SampleStore transitions.
+    if (eps.size() < 2u && slab_store_) {
+        eps.clear();
+        const uint32_t ns = slab_store_->n_slabs();
+        for (uint32_t sid = 0; sid < ns && eps.size() < 128u; ++sid) {
+            const SlabRecord* sr = slab_store_->get_slab(sid);
+            if (!sr || sr->valid_len == 0u) continue;
+            if (sr->lifecycle != SlabLifecycle::WRITING && sr->lifecycle != SlabLifecycle::PUBLISHED) continue;
+            for (uint32_t r = 0; r < sr->valid_len && eps.size() < 128u; ++r) {
+                const auto& om = sr->meta[r];
+                if (om.role != OccRole::OBSERVED_REPORT || !om.act_id.valid()) continue;
+                if (om.public_release_seq > seq_cap || om.max_public_release_seq > seq_cap) continue;
+                ObsEp ep;
+                ep.act_id = om.act_id;
+                ep.group_id = om.group_id;
+                ep.scope_id = om.scope_id;
+                ep.hint = PhysHint{sid, r, sr->gen, PHYS_HINT_VALID | PHYS_HINT_READONLY, 0u};
+                ep.release_seq = om.max_public_release_seq ? om.max_public_release_seq : om.public_release_seq;
+                const uint16_t* src16 = sr->z_fp16.data() + static_cast<size_t>(r) * V4_DIM;
+                for (uint32_t d = 0; d < V4_DIM; ++d) ep.z[d] = v4_f16_to_f32(src16[d]);
+                ep.ctx_sig = compute_ctx_sig(ep.z, nullptr, OccRole::OBSERVED_REPORT, om.member_role, om.depicted_hint);
+                if (interp_view) {
+                    TargetInterpretation ti;
+                    TaggedRef tref{ep.act_id.id, RefKind::ACT, {0}};
+                    if (interp_view->lookup(tref, ti) && ti.revision_count > 0u) {
+                        ep.has_rev = 1u;
+                    }
+                }
+                eps.push_back(ep);
+            }
+        }
+    }
+
+    if (eps.size() < 2u) return;
+
+    auto next_rand = [&]() -> uint64_t {
+        uint64_t x = silence_sham_rng_;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        silence_sham_rng_ = x;
+        return x;
+    };
+
+    const size_t kMaxAnchors = std::min<size_t>(4u, eps.size());
+    std::vector<size_t> anchor_order(eps.size());
+    for (size_t i = 0; i < eps.size(); ++i) anchor_order[i] = i;
+
+    if (!sham_mode) {
+        std::sort(anchor_order.begin(), anchor_order.end(), [&](size_t a, size_t b) {
+            const float sa = eps[a].surprise + (eps[a].has_rev ? 0.5f : 0.0f);
+            const float sb = eps[b].surprise + (eps[b].has_rev ? 0.5f : 0.0f);
+            if (sa != sb) return sa > sb;
+            return eps[a].release_seq < eps[b].release_seq;
+        });
+    } else {
+        // Compute-matched random selection (no surprise/revision prioritization).
+        for (size_t i = 0; i < kMaxAnchors; ++i) {
+            const size_t j = i + static_cast<size_t>(next_rand() % (eps.size() - i));
+            std::swap(anchor_order[i], anchor_order[j]);
+        }
+    }
+
+    uint64_t revived_this_step = 0ULL;
+    uint64_t hyps_this_step = 0ULL;
+    const uint64_t hyp_src_hash = sham_mode
+                                      ? fnv1a64_cstr("native_silence_sham_replay")
+                                      : fnv1a64_cstr("native_silence_consolidation");
+
+    for (size_t ai = 0; ai < kMaxAnchors; ++ai) {
+        const size_t i = anchor_order[ai];
+        const ObsEp& ep_a = eps[i];
+        ++revived_this_step;
+
+        size_t best_j = eps.size();
+        float best_sim = -2.0f;
+
+        if (!sham_mode) {
+            // Cross-episode similarity search over already-observed entries.
+            for (size_t j = 0; j < eps.size(); ++j) {
+                if (j == i) continue;
+                if (ep_a.group_id.valid() && eps[j].group_id.valid() &&
+                    ep_a.group_id == eps[j].group_id) {
+                    continue;
+                }
+                const float sim = cos_sim_fn(ep_a.z, eps[j].z);
+                if (sim > best_sim) {
+                    best_sim = sim;
+                    best_j = j;
+                }
+            }
+            if (best_j >= eps.size() || best_sim < 0.35f) continue;
+        } else {
+            // Sham control: random unrelated observed partner without similarity filtering.
+            size_t pick = static_cast<size_t>(next_rand() % (eps.size() - 1u));
+            if (pick >= i) ++pick;
+            best_j = pick;
+            best_sim = 0.5f;
+        }
+
+        const ObsEp& ep_b = eps[best_j];
+        const uint64_t ha = hash_logical_id(ep_a.act_id.id);
+        const uint64_t hb = hash_logical_id(ep_b.act_id.id);
+        const uint64_t pkey = fnv1a64(&hb, sizeof(hb), ha);
+        if (silence_consol_seen_pairs_.count(pkey) > 0) continue;
+        if (silence_consol_seen_pairs_.size() >= 4096u) silence_consol_seen_pairs_.clear();
+        silence_consol_seen_pairs_.insert(pkey);
+
+        const uint64_t pair_rel_seq = std::min(seq_cap, std::max(ep_a.release_seq, ep_b.release_seq));
+
+        // (1) Nominate & consolidate durable A3 bridge across distinct episodes.
+        if (a3_store_) {
+            const WindowId dst_win{ep_b.act_id.id.ns_epoch, ep_b.act_id.id.local_seq};
+            const uint64_t ep_key_a = ep_a.group_id.valid() ? hash_logical_id(ep_a.group_id.id) : ha;
+            const uint64_t ep_key_b = ep_b.group_id.valid() ? hash_logical_id(ep_b.group_id.id) : (hb ^ 0x1u);
+            (void)a3_store_->nominate(ep_a.ctx_sig, 1u, dst_win, ep_b.act_id, ep_b.hint,
+                                      OccRole::OBSERVED_REPORT, ep_key_a, lifetime_ms, pair_rel_seq);
+            (void)a3_store_->record_reuse(ep_a.ctx_sig, dst_win,
+                                          (ep_key_b != ep_key_a) ? ep_key_b : (ep_key_a ^ 0x9E3779B97F4A7C15ULL),
+                                          lifetime_ms, pair_rel_seq);
+        }
+
+        // (2) Emit attributed native relational hypothesis into RelationStore
+        //     (enters future ContextBuilder shortlists via RELATION_REF).
+        if (relation_store_) {
+            RelationRecord rel{};
+            if (slab_store_->id_alloc().alloc_typed(rel.rel_id)) {
+                rel.anchor_act_id = ep_a.act_id;
+                rel.scope_id = ep_a.scope_id;
+                rel.source_id_hash = hyp_src_hash;
+                rel.independent_group_key = fnv1a64(&rel.rel_id.id, sizeof(rel.rel_id.id), 0x511E4CE0ULL);
+                rel.public_release_seq = pair_rel_seq;
+                rel.max_public_release_seq = pair_rel_seq;
+                rel.rep_time.receipt_lifetime_ms = lifetime_ms;
+                rel.rep_time.public_release_seq = pair_rel_seq;
+                rel.rep_time.time_domain_id = 1u;
+                rel.assessment_role = RelAssessmentRole::REFERENT_LINK;
+                rel.is_native_hypothesis = 1u;
+                rel.origin_flags = 4u;  // bit2 = imagined / native hypothesis
+                rel.confidence = v4_clamp(best_sim, 0.0f, 1.0f);
+                rel.uncertainty = v4_clamp(1.0f - rel.confidence, 0.0f, 1.0f);
+                rel.participant_count = 2u;
+                rel.participants[0].target = TaggedRef{ep_a.act_id.id, RefKind::ACT, {0}};
+                rel.participants[0].role_tag = 0u;
+                rel.participants[1].target = TaggedRef{ep_b.act_id.id, RefKind::ACT, {0}};
+                rel.participants[1].role_tag = 1u;
+                if (ingest_relation(rel)) {
+                    ++hyps_this_step;
+                }
+            }
+        }
+    }
+
+    // (3) Bounded offline replay weight refresh using already-observed transitions only.
+    uint64_t refreshed_this_step = 0ULL;
+    if (have_sample_transitions && !cfg_.freeze_learning && revived_this_step > 0ULL) {
+        run_learner_fit(lifetime_ms);
+        refreshed_this_step = 1ULL;
+    }
+
+    {
+        std::lock_guard<std::mutex> lk(stats_mu_);
+        metrics_.silence_consol_steps += 1ULL;
+        metrics_.dormant_revivals += revived_this_step;
+        metrics_.native_hyp_relations_emitted += hyps_this_step;
+        metrics_.silence_replay_refreshes += refreshed_this_step;
+        if (a3_store_) metrics_.a3_bridges = static_cast<uint64_t>(a3_store_->size());
+    }
+}
+
 void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
     std::lock_guard<std::mutex> flk(learn_fit_mu_);
     if (cfg_.freeze_learning) {
@@ -368,7 +640,7 @@ void ContinuumEngine::run_learner_fit(uint64_t /*now_ms*/) {
                               ? static_cast<uint64_t>(cfg_.learn_interval_samples)
                               : (lla + delta);
     const bool force_initial_base = (n >= static_cast<uint64_t>(cfg_.learn_interval_samples) &&
-                                     !have_base);
+                                     !have_base && accepted > lla);
     if (accepted < need && !force_initial_base) {
         return;
     }
@@ -667,7 +939,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
 std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_payload(uint64_t now_wall_ms) const {
     auto pp = std::make_shared<CheckpointPayload>();
     CheckpointPayload& p = *pp;
-    p.schema_version = 2u;
+    p.schema_version = 4u;
     p.ns_epoch = slab_store_->id_alloc().ns_epoch();
     p.saved_wall_epoch_ms = now_wall_ms ? now_wall_ms : wall_now_ms();
     {
@@ -722,6 +994,13 @@ std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_pay
         for (const auto& s : snaps) ser_pod(p.law_registry_state, s);
     }
     serialize_frontiers(p.frontiers_state);
+    if (scope_store_) scope_store_->serialize_state(p.scope_store_state);
+    if (relation_store_) relation_store_->serialize_state(p.relation_store_state);
+    if (revision_store_) revision_store_->serialize_state(p.revision_store_state);
+    if (c02_world_ && c02_world_->loaded()) c02_world_->serialize_state(p.dev_world_c02_state);
+    serialize_native_acq_state(p.native_acq_state);
+    serialize_silence_consol_state(p.silence_consol_state);
+    // if (revision_store_) revision_store_->serialize_state(p.revision_store_state);
     gc_law_->serialize_state(p.gc_state);
     serialize_pending_s4(p.gc_state);
     e0_law_->serialize_state(p.e0_state);
@@ -907,6 +1186,93 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
         if (!rr.payload.fm_state.empty()) {
             fm_pred_->deserialize_state(rr.payload.fm_state.data(), rr.payload.fm_state.size());
         }
+        if (scope_store_ && !rr.payload.scope_store_state.empty()) {
+            scope_store_->deserialize_state(rr.payload.scope_store_state.data(),
+                                            rr.payload.scope_store_state.size());
+        }
+        if (relation_store_ && !rr.payload.relation_store_state.empty()) {
+            relation_store_->deserialize_state(rr.payload.relation_store_state.data(),
+                                               rr.payload.relation_store_state.size());
+        }
+        if (revision_store_ && !rr.payload.revision_store_state.empty()) {
+            revision_store_->deserialize_state(rr.payload.revision_store_state.data(),
+                                               rr.payload.revision_store_state.size());
+        }
+        if (!rr.payload.native_acq_state.empty()) {
+            (void)deserialize_native_acq_state(rr.payload.native_acq_state.data(),
+                                               rr.payload.native_acq_state.size());
+        }
+        if (!rr.payload.silence_consol_state.empty()) {
+            (void)deserialize_silence_consol_state(rr.payload.silence_consol_state.data(),
+                                                   rr.payload.silence_consol_state.size());
+        }
+        if (c02_world_ && c02_world_->loaded() && !rr.payload.dev_world_c02_state.empty()) {
+            auto parse_c02_split_name = [](const std::string& s, C02Split& out) -> bool {
+                if (s == "all") { out = C02Split::ALL; return true; }
+                if (s == "train_dev") { out = C02Split::TRAIN_DEV; return true; }
+                if (s == "holdout_relation") { out = C02Split::HOLDOUT_RELATION; return true; }
+                if (s == "holdout_scope") { out = C02Split::HOLDOUT_SCOPE; return true; }
+                if (s == "holdout_time") { out = C02Split::HOLDOUT_TIME; return true; }
+                if (s == "holdout_suffix_swap") { out = C02Split::HOLDOUT_SUFFIX_SWAP; return true; }
+                return false;
+            };
+            auto c02_split_to_str = [](C02Split sp) -> const char* {
+                switch (sp) {
+                    case C02Split::TRAIN_DEV: return "train_dev";
+                    case C02Split::HOLDOUT_RELATION: return "holdout_relation";
+                    case C02Split::HOLDOUT_SCOPE: return "holdout_scope";
+                    case C02Split::HOLDOUT_TIME: return "holdout_time";
+                    case C02Split::HOLDOUT_SUFFIX_SWAP: return "holdout_suffix_swap";
+                    default: return "all";
+                }
+            };
+            C02Split saved_split = C02Split::ALL;
+            uint8_t saved_arm = 0u;
+            const bool have_saved = DevWorldC02::peek_saved_split_arm(
+                rr.payload.dev_world_c02_state.data(),
+                rr.payload.dev_world_c02_state.size(),
+                saved_split,
+                saved_arm);
+            C02Split req_split = saved_split;
+            const bool have_req = !cfg_.c02_split.empty() && parse_c02_split_name(cfg_.c02_split, req_split);
+            const bool split_requested = cfg_.c02_split_explicit ||
+                                         (!cfg_.c02_split.empty() && cfg_.c02_split != "all");
+            const bool arm_requested = cfg_.c02_suffix_swap_arm_explicit;
+            const C02Split target_split = (split_requested && have_req) ? req_split : saved_split;
+            const uint8_t target_arm = arm_requested
+                                           ? static_cast<uint8_t>(cfg_.c02_suffix_swap_arm & 1u)
+                                           : static_cast<uint8_t>(saved_arm & 1u);
+            const bool is_split_transition =
+                have_saved &&
+                ((split_requested && have_req && req_split != saved_split) ||
+                 (arm_requested && target_split == C02Split::HOLDOUT_SUFFIX_SWAP &&
+                  target_arm != static_cast<uint8_t>(saved_arm & 1u)));
+
+            if (!is_split_transition) {
+                // Faithful same-split continuation (shared across --ckpt-in and --fork-from):
+                // inherit saved split/arm, cursor, release_seq, next_due_ms, last_sim_ms,
+                // and all pending eligible open EvidenceMatcher commitments.
+                (void)c02_world_->deserialize_state(rr.payload.dev_world_c02_state.data(),
+                                                    rr.payload.dev_world_c02_state.size());
+                if (cfg_.silence_end_ms > cfg_.silence_start_ms) {
+                    c02_world_->set_silence_window(cfg_.silence_start_ms, cfg_.silence_end_ms);
+                }
+            } else {
+                // Explicit distinct split/arm transition (shared across --ckpt-in and --fork-from):
+                // keep restored native/store state, configure target split/arm, advance cleanly.
+                c02_world_->select_split_arm(target_split, target_arm);
+                const uint64_t floor_sim_ms = std::max<uint64_t>(sim_clock_ms_, world_ ? world_->current_sim_ms() : uint64_t{0});
+                c02_world_->set_release_seq_floor(last_rel_seq_, floor_sim_ms);
+                if (matcher_) {
+                    matcher_->expire_open_before(UINT64_MAX, TimeDomain::SIM_MS, 0ULL);
+                    matcher_->expire_open_before(UINT64_MAX, TimeDomain::LIFETIME_MS, 0ULL);
+                }
+                std::lock_guard<std::mutex> lk(stats_mu_);
+                metrics_.restore_transition_applied = true;
+                metrics_.restore_prev_world_split = std::string("c02:") + c02_split_to_str(saved_split);
+                metrics_.restore_transition_release_seq = last_rel_seq_;
+            }
+        }
     }
     metrics_.a3_bridges = a3_store_->size();
     metrics_.d1_entries = disp_store_->size();
@@ -924,7 +1290,16 @@ EngineMetrics ContinuumEngine::metrics() const {
         std::lock_guard<std::mutex> lk(stats_mu_);
         const_cast<ContinuumEngine*>(this)->update_quantile_metrics_locked();
         out = metrics_;
+        out.cos_err_count = cos_err_count_;
+        out.p0_err_cnt = p0_err_cnt_;
+        out.p1_err_cnt = p1_err_cnt_;
+        out.p2_err_cnt = p2_err_cnt_;
+        out.sel_pol_err_cnt = sel_pol_err_cnt_;
+        out.endogenous_inhibited = inhibit_endogenous_prop_.load(std::memory_order_relaxed);
     }
+    if (scope_store_) out.scopes_count = static_cast<uint64_t>(scope_store_->size());
+    if (relation_store_) out.relations_count = static_cast<uint64_t>(relation_store_->size());
+    if (revision_store_) out.revisions_count = static_cast<uint64_t>(revision_store_->size());
     if (sample_store_) {
         SampleStoreStats ss;
         {
@@ -936,7 +1311,20 @@ EngineMetrics ContinuumEngine::metrics() const {
         out.sample_store_evictions = ss.evictions;
     }
     out.learning_frozen = cfg_.freeze_learning;
-    if (world_) {
+    if (c02_world_ && c02_world_->loaded()) {
+        auto c02_sp_name = [](C02Split sp) -> const char* {
+            switch (sp) {
+                case C02Split::TRAIN_DEV: return "train_dev";
+                case C02Split::HOLDOUT_RELATION: return "holdout_relation";
+                case C02Split::HOLDOUT_SCOPE: return "holdout_scope";
+                case C02Split::HOLDOUT_TIME: return "holdout_time";
+                case C02Split::HOLDOUT_SUFFIX_SWAP: return "holdout_suffix_swap";
+                default: return "all";
+            }
+        };
+        out.effective_world_split = std::string("c02:") + c02_sp_name(c02_world_->split());
+        out.effective_n_tracks = std::max<uint32_t>(1u, cfg_.n_tracks);
+    } else if (world_) {
         out.effective_world_split = world_split_name_compat(world_effective_split_compat(*world_));
         out.effective_n_tracks = world_effective_tracks_compat(*world_);
     }
@@ -1017,14 +1405,32 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"leaked_rejected\":" << m.leaked_rejected
        << ",\"prospective_censored\":" << m.prospective_censored
        << ",\"prospective_contradictions\":" << m.prospective_contradictions
-       << ",\"mean_cos_error\":"; if (cos_err_count_ > 0) os << m.mean_cos_error; else os << "null";
-    os << ",\"p0_cos_error\":"; if (p0_err_cnt_ > 0) os << m.p0_cos_error; else os << "null";
-    os << ",\"p1_cos_error\":"; if (p1_err_cnt_ > 0) os << m.p1_cos_error; else os << "null";
-    os << ",\"p2_cos_error\":"; if (p2_err_cnt_ > 0) os << m.p2_cos_error; else os << "null";
-    os << ",\"selected_policy_cos_error\":"; if (sel_pol_err_cnt_ > 0) os << m.selected_policy_cos_error; else os << "null";
-    os << ",\"prospective_p0_cos_error\":"; if (p0_err_cnt_ > 0) os << m.prospective_p0_cos_error; else os << "null";
-    os << ",\"prospective_p1_cos_error\":"; if (p1_err_cnt_ > 0) os << m.prospective_p1_cos_error; else os << "null";
-    os << ",\"prospective_p2_cos_error\":"; if (p2_err_cnt_ > 0) os << m.prospective_p2_cos_error; else os << "null";
+       << ",\"mean_cos_error\":"; if (m.cos_err_count > 0) os << m.mean_cos_error; else os << "null";
+    os << ",\"p0_cos_error\":"; if (m.p0_err_cnt > 0) os << m.p0_cos_error; else os << "null";
+    os << ",\"p1_cos_error\":"; if (m.p1_err_cnt > 0) os << m.p1_cos_error; else os << "null";
+    os << ",\"p2_cos_error\":"; if (m.p2_err_cnt > 0) os << m.p2_cos_error; else os << "null";
+    os << ",\"selected_policy_cos_error\":"; if (m.sel_pol_err_cnt > 0) os << m.selected_policy_cos_error; else os << "null";
+    os << ",\"prospective_p0_cos_error\":"; if (m.p0_err_cnt > 0) os << m.prospective_p0_cos_error; else os << "null";
+    os << ",\"prospective_p1_cos_error\":"; if (m.p1_err_cnt > 0) os << m.prospective_p1_cos_error; else os << "null";
+    os << ",\"prospective_p2_cos_error\":"; if (m.p2_err_cnt > 0) os << m.prospective_p2_cos_error; else os << "null";
+    os << ",\"scopes_count\":" << m.scopes_count
+       << ",\"relations_count\":" << m.relations_count
+       << ",\"revisions_count\":" << m.revisions_count
+       << ",\"relation_route_hits\":" << m.relation_route_hits
+       << ",\"revision_route_hits\":" << m.revision_route_hits
+       << ",\"p1_scope_rejected\":" << m.p1_scope_rejected
+       << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
+       << ",\"native_acq_revisions\":" << m.native_acq_revisions
+       << ",\"native_acq_relations\":" << m.native_acq_relations
+       << ",\"native_acq_revisions_attempted\":" << m.native_acq_revisions_attempted
+       << ",\"native_acq_relations_attempted\":" << m.native_acq_relations_attempted
+       << ",\"native_acq_sources_tracked\":" << m.native_acq_sources_tracked
+       << ",\"organ_hints_ingested\":" << m.organ_hints_ingested
+       << ",\"organ_hints_rejected_leak\":" << m.organ_hints_rejected_leak
+       << ",\"organ_hints_scopes_admitted\":" << m.organ_hints_scopes_admitted
+       << ",\"organ_hints_rels_attempted\":" << m.organ_hints_rels_attempted
+       << ",\"organ_hints_rels_admitted\":" << m.organ_hints_rels_admitted
+       << ",\"organ_hints_silence_suppressed\":" << m.organ_hints_silence_suppressed;
     os << ",\"p2_batch_selected_p2\":" << m.p2_batch_selected_p2
        << ",\"p2_batch_selected_p1_alt\":" << m.p2_batch_selected_p1_alt
        << ",\"p2_forecast_unavailable\":" << m.p2_forecast_unavailable
@@ -1086,6 +1492,9 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"slab_reclaims\":" << m.slab_reclaims
        << ",\"cold_recalls\":" << m.cold_recalls
        << ",\"dormant_revivals\":" << m.dormant_revivals
+       << ",\"silence_consol_steps\":" << m.silence_consol_steps
+       << ",\"native_hyp_relations_emitted\":" << m.native_hyp_relations_emitted
+       << ",\"silence_replay_refreshes\":" << m.silence_replay_refreshes
        << ",\"lane_drops\":" << m.lane_drops
        << ",\"rdv_visits_dropped\":" << m.rdv_visits_dropped
        << ",\"protected_declined\":" << m.protected_declined
