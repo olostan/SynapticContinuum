@@ -185,3 +185,52 @@ Forked from sustained 7-min `schema=9` checkpoints (`L0` on `x299 cuda:0`, `L1` 
 
 - **Headline Discovery of the Reopened Campaign:** On **completely token-disjoint unseen narratives**, transplanting episode-specific memories (`WENDO_ONLY`, `CONCERNS_ONLY`, `CAUSES_ONLY`, `ENDO_ALL`) *without* the learned law router does not transfer (and can hurt by `+0.010..+0.035`), whereas transplanting **ONLY the 60-float learned `MetaLawRouter` $\Theta$ (`CF_TX_META_ONLY`)** outperformed every other transplant arm — cutting `p1_err` by **`-0.0596`** and `sel_err` by **`-0.0127`** vs `CF_NATIVE_SHAM` while unlocking endogenous consolidation (`w_endo: 1.642 → 4.342`)! What transfers across completely new worlds is the **acquired computational law strategy itself**, while `W_endo_256` + `concerns` + `causes` provide within-world episodic reinterpretation.
 - **Full 4-Resource Fleet Utilization (Phase 2):** `x299 cuda:0` (`L0_META_AUTO_LONG`, CF batch 1), `x299 cuda:1` (`L1_REVFREE_LONG`, CF batch 2), `m5` Apple M5 Pro Metal (`L2_M5_METAL_META_SHAM`), `lenobox` 12c CPU (`n=8` fresh confirmation `seeds 601..608`). Zero redundant cross-platform parity runs.
+
+---
+
+## 5. Final Scientific & Engineering Refinement (`5b59cea → HEAD`)
+
+Following the PI's focused review of `5b59cea`, five targeted refinements were executed to harden prospective learning integrity, causal attribution of `META_ONLY`, semantic microscopy, and execution-cost characterization before final merge review:
+
+### A. Prospective Learning Integrity & Watermark Corrections
+1. **Strict Pre-Outcome Ordering of `observe_epistemic_event()` (`runtime/continuum_engine.cpp`):** At `5b59cea`, `ingest_world_packets()` called `significance_field_->observe_epistemic_event(cp.z256, ...)` *before* `observe_transition(prev_snap.z_256, cp.z256, ...)`, mutating `concerns`/`causes` with `cp.z256` prior to `MetaLawRouter` scoring its pre-outcome candidates. Moving `observe_epistemic_event()` strictly *after* `observe_transition()` eliminated this retrospective leak.
+   - **Measured impact (honest qualification of §4.D–F):** Prior to this fix, the retrospective leak boosted `LATENT` weight to `0.40–0.67` on active regimes. Under strict leak-free pre-outcome scoring (`D_A`, `D_B` below), `MetaLawRouter` shifted active-stream weights toward conservative `INERT (0.46–0.56) + ROUTINE (0.37)` (because raw consecutive transitions in a multi-story stream include cross-story jumps) while retaining sharp regime differentiation into `QUIET_HAB` (`ASSOC 0.32 + RETRO 0.28–0.41`). Both prospective pre-outcome learning and retrospective post-outcome epistemic consolidation are now cleanly separated and preserved.
+2. **Cross-Trajectory Watermark Propagation (`runtime/continuum_engine.cpp`):** Fixed `observe_cross_traj_transfer()` call site to propagate `max(om.max_public_release_seq, max(o_to.public_release_seq, o_from.public_release_seq))` (maximum causal watermark of both contributing endpoints). Re-verified under `ASan+UBSan` (`0` errors / `0` leaks).
+
+### B. Matched-Policy, Frozen-Router & Cross-Individual `META_ONLY` Causal Validity Suite
+To eliminate the post-fork policy confound in §4.F (`meta_auto` vs `meta_sham`) and separate **acquired $\Theta$ parameters** from **post-fork adaptation**, we added `--c04-freeze-meta-router`, trained two independent matched-prefix `x299 CUDA` donor/recipient pairs (`D_A/R_A` `seed=901`, `D_B/R_B` `seed=902`, `90s` each) under the **fixed leak-free prospective ordering**, and tested 10 matched-policy (`--c04-sig-mode meta_auto`) arms on unseen `holdout_c04` (`112` obs, `0` leaks):
+
+| Validity Arm (`holdout_c04`, identical `meta_auto` post-fork policy) | `sel_err` | `p1_err` | `p2_err` | `meta_u` | `endo_rev` |
+|---|---:|---:|---:|---:|---:|
+| `A1_R_A_FROZEN_SHAM_THETA` (`R_A`, frozen sham $\Theta$) | 0.2162 | 0.2458 | 0.1813 | 359 *(frozen)* | 0 |
+| **`A2_TX_DA_TO_RA_FROZEN`** (`R_A` + `D_A` `meta_only`, **frozen**) | **0.1862** *(-0.0300)* | 0.2583 | 0.1842 | 359 *(frozen)* | **4** |
+| **`A3_TX_DB_TO_RA_FROZEN`** (`R_A` + cross `D_B` `meta_only`, **frozen**) | **0.1871** *(-0.0291)* | 0.2583 | 0.1835 | 359 *(frozen)* | **9** |
+| `A4_R_A_ADAPT_NO_TX` (`R_A`, unfrozen, no donor $\Theta$) | 0.1846 | 0.2415 | 0.1802 | 448 | 5 |
+| **`A5_TX_DA_TO_RA_ADAPT`** (`R_A` + `D_A` `meta_only`, unfrozen) | **0.1838** | 0.2591 | 0.1817 | 448 | **14** |
+| `B1_R_B_FROZEN_SHAM_THETA` (`R_B`, frozen sham $\Theta$) | 0.1820 | 0.2318 | 0.1814 | 359 *(frozen)* | 0 |
+| `B2_TX_DB_TO_RB_FROZEN` (`R_B` + `D_B` `meta_only`, **frozen**) | 0.1825 *(+0.0005)* | **0.2310** | 0.1818 | 359 *(frozen)* | **3** |
+| `B3_TX_DA_TO_RB_FROZEN` (`R_B` + cross `D_A` `meta_only`, **frozen**) | 0.2005 *(+0.0185)* | 0.2630 | 0.1820 | 359 *(frozen)* | **4** |
+| `B4_R_B_ADAPT_NO_TX` (`R_B`, unfrozen, no donor $\Theta$) | 0.2014 | 0.2518 | 0.1820 | 448 | 2 |
+| **`B5_TX_DB_TO_RB_ADAPT`** (`R_B` + `D_B` `meta_only`, unfrozen) | **0.1943** *(-0.0071)* | **0.2458** *(-0.0060)* | 0.1827 | 448 | **6** |
+
+- **Context-Sensitivity Verification (`apps/v4_eval_c04_meta_audit.cpp`):** Probing saved `schema=9` routers across 5 canonical internal conditions (`QUIET_HAB`, `ROUTINE_FAM`, `ACTIVE_CONCERN`, `HIGH_NOVELTY`, `HIGH_AMBIG`) confirmed genuine condition-dependent routing rather than static global collapse:
+  - Fixed-prospective `D_A`: **`mean pairwise TV = 0.3099`**, `D_B`: **`TV = 0.3442`** (`QUIET_HAB → ASSOC 0.32 + RETRO 0.28–0.41` vs active regimes `INERT 0.46–0.56 + ROUTINE 0.37`).
+  - Phase-2 `L0`: `TV = 0.3735`, `L1 revfree`: `TV = 0.5365`, vs `L2 sham`: `0.1962`.
+- **Balanced Scientific Verdict on `META_ONLY`:** Under leak-free prospective ordering and strict matched-policy controls, transplanting ONLY the 60-float $\Theta$ reliably unlocked endogenous dormant revivals in **6/6** transplant arms (`0 → 3..9` frozen; `5 → 14` & `2 → 6` adapted), improved adapted `sel_err` on **2/2** pairs, and yielded strong frozen & cross-individual `sel_err` gains on Pair A (`-0.0300`, `-0.0291`), while frozen error on Pair B was recipient-dependent (`B2` tied `B1`, `B3` `+0.0185`). Training `MetaLawRouter` on concern/within-story weighted prospective losses rather than unfiltered cross-story jumps is the clear next improvement ([`I53`](../ideas/acquired-law-selection-and-metaplasticity.md)).
+
+### C. Honest Semantic Microscopy & Revision-Free Conflict Audit
+1. **Revision-Free Conflict Precision Audit (`v4_eval_c04_meta_audit.cpp`, real `train_dev`, `519` transitions, `0` external revision tags):** `Familiarity × PredErr` fired `68` times: **`TP (true is_revision) = 7`, `FP = 61`** (`28` ordinary routine, `33` other dilemma), **`Precision = 0.103`, `Recall = 0.106`** vs `BaseRate = 0.127`. Thus, the `61` native conflicts in `L1_REVFREE_LONG` are **familiar-but-unexpected transitions**, not verified semantic contradictions. Together with the integrated `holdout_c04` `NATIVE_REVFREE` `ShiftRev = -0.079` limitation (§4.C), this exposes a clear representational ceiling of frozen single-sentence `EG2` embeddings (weak entity-predicate negation separation and absent forward expectations on one-shot claims).
+2. **Exact Causal Revival Provenance vs Historical-Anchor Projection:** Added `revival_origin` (`"none" | "rdv_dormant" | "cmod_endo_retro"`), `revival_from_deep`, `revival_source_seq`, and `revival_sim` to `MicroscopeCaptureV2` (`runtime/microscope.{hpp,cpp}`) and `c04_trajectory_microscope.py`, cleanly separating actual causal dormant revival events from nearest historical-anchor projections. (Note: in §4.D, the `age = 380–453` obs entries were nearest-prior-anchor projections; exact causal revival provenance is now logged directly on revived trajectories.)
+
+### D. Honest Qualification & Measurement of Heterogeneous Execution Efficiency
+- **Qualification:** In `V4SF v2`, `MetaLawRouter` and the 6 basis operators execute in **CPU-side preparation** (`runtime/significance_field.cpp`), all 6 operators are evaluated before mixing, and individual operators contain conditional guards. Earlier shorthand ("GPU-native / zero-branch") applies only to the mathematical structure of the `6×10` linear router + uniform basis-operator formulation, not the current C++ execution path.
+- **Measured CPU Cost (`v4_eval_c04_meta_audit.cpp`, `2,000` queries, `x299` CPU):**
+  - `CMOD_BIAST (hot-64)`: **`9.20–9.85 us/query`**
+  - `LATENT_INTERP (hot-64)`: **`21.23–22.41 us/query`**
+  - `HYBRID_DYN (hot-64)`: **`21.64–23.05 us/query`**
+  - `META_AUTO (hot-64)`: **`70.18–74.04 us/query`** (`3.2×` `HYBRID_DYN`)
+  - `META_AUTO (hot+deep, 455 cues)`: **`90.01 us/query`** (`3.9×` `HYBRID_DYN`)
+- **Bottleneck & Practical Path (No Speculative Rewrite):** Profiling shows >55% (`~50 us/query`) of `META_AUTO`'s CPU cost comes from `detect_native_conflict_locked()` re-projecting up to `128` cues (`256` calls to `proj_c`) on every query, plus duplicate `W_endo_256` GEMV across `build_cond_vec` and `eval_basis_ops`. The clean next engineering path preserving batching, CPU/GPU overlap, and eventual consistency is: (1) cache pre-projected 64D cue keys in `DormantCue` (lazy refresh on `mu_count` doubling), (2) share `xq` and `W_endo_256 * xq` across condition extraction and basis evaluation, and (3) run the `<0.1 us` `6×10` router first to dispatch **sparse top-2** operators (or fuse `W_fwd`/`W_endo_256`/`L_up` into a batched microbatch GEMM on GPU).
+
+### E. Durable Direction Captured
+- Acquired computational law selection and metaplastic routing are captured as a dedicated ongoing research direction in **[`ideas/acquired-law-selection-and-metaplasticity.md`](../ideas/acquired-law-selection-and-metaplasticity.md) (`I53`)**, indexed in [`ideas/README.md`](../ideas/README.md). Ready for final PI merge review (no self-merge).

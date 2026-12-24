@@ -180,6 +180,10 @@ def analyze_run(run_dir: Path, emb: List[List[float]], items: List[Dict[str, Any
             "anchor_dilemma": anchor_it.get("c04_dilemma", ""),
             "anchor_text": anchor_it.get("text", "")[:95],
             "alt_cent_div": round(alt_div, 4) if alt_div is not None else None,
+            "causal_revival_origin": s.get("revival_origin", "none"),
+            "causal_revival_from_deep": bool(s.get("revival_from_deep", False)),
+            "causal_revival_source_seq": int(s.get("revival_source_seq", 0)),
+            "causal_revival_sim": round(float(s.get("revival_sim", 0.0)), 4),
         }
         by_traj.setdefault(tid, []).append(rec)
 

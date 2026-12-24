@@ -629,7 +629,8 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
     ContextBank* bank = get_or_create_bank_locked(csb, ctd);
 
     // 1. Online prospective MetaLawRouter update BEFORE learning from z_curr (zero future leak!)
-    if ((cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) && bank->obs_writes >= 2ULL) {
+    if ((cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) &&
+        !cfg_.freeze_meta_router && bank->obs_writes >= 2ULL) {
         float cond[kSigMetaCond]{};
         build_cond_vec_locked(*bank, z_prev, false, cond);
         if (cfg_.mode == SigLawMode::META_SHAM) {
@@ -1258,6 +1259,42 @@ SignificanceStats SignificanceField::stats() const {
 uint64_t SignificanceField::last_sweep_ms() const {
     std::shared_lock<std::shared_mutex> lk(mu_);
     return last_sweep_ms_;
+}
+
+bool SignificanceField::query_meta_regime_profile(uint32_t time_domain_id,
+                                                  uint8_t scope_kind,
+                                                  float out_w[5][kSigMetaOps],
+                                                  float& out_mean_tv) const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    out_mean_tv = 0.0f;
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    const ContextBank* b = find_bank_locked(sb, td);
+    if (!b) return false;
+    // 5 canonical zero-centered internal condition probes (matching build_cond_vec_locked):
+    // [fam, perr, conf, con_sig, cause_ent, retro_conf, con_hab, direct_scope, in_silence, bias=0.25]
+    const float probes[5][kSigMetaCond] = {
+        { 0.35f, -0.40f, -0.45f, -0.45f, -0.40f, -0.45f,  0.40f,  0.50f,  0.50f, 0.25f}, // 0: QUIET_HAB
+        { 0.35f, -0.35f, -0.40f, -0.40f, -0.35f, -0.35f, -0.30f,  0.50f, -0.50f, 0.25f}, // 1: ROUTINE_FAM
+        { 0.30f,  0.35f,  0.40f,  0.45f,  0.10f,  0.40f, -0.45f,  0.50f, -0.50f, 0.25f}, // 2: ACTIVE_CONCERN
+        {-0.45f,  0.40f, -0.30f, -0.20f,  0.10f, -0.40f, -0.45f,  0.50f, -0.50f, 0.25f}, // 3: HIGH_NOVELTY
+        { 0.10f,  0.10f,  0.00f,  0.15f,  0.45f,  0.10f, -0.20f,  0.50f, -0.50f, 0.25f}, // 4: HIGH_AMBIG
+    };
+    for (int r = 0; r < 5; ++r) route_meta_locked(*b, probes[r], out_w[r]);
+    double tv_sum = 0.0;
+    int pairs = 0;
+    for (int a = 0; a < 5; ++a) {
+        for (int c = a + 1; c < 5; ++c) {
+            double tv = 0.0;
+            for (uint32_t l = 0; l < kSigMetaOps; ++l) {
+                tv += std::fabs(static_cast<double>(out_w[a][l]) - static_cast<double>(out_w[c][l]));
+            }
+            tv_sum += 0.5 * tv;
+            ++pairs;
+        }
+    }
+    out_mean_tv = (pairs > 0) ? static_cast<float>(tv_sum / static_cast<double>(pairs)) : 0.0f;
+    return true;
 }
 
 void SignificanceField::serialize(std::vector<uint8_t>& out) const {

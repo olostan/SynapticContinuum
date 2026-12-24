@@ -111,6 +111,7 @@ struct EngineConfig {
     // Campaign 04 Content-Conditioned Significance Field, BiAST & LatentInterp controls (default OFF)
     SigLawMode      c04_sig_mode                = SigLawMode::OFF;
     bool            c04_sig_inhibit_silence     = false;
+    bool            c04_freeze_meta_router      = false;
     std::string     transplant_sig_from_dir;    // counterfactual twin SignificanceField transplant source
     SigTransplantPart transplant_sig_part       = SigTransplantPart::FULL;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
@@ -688,6 +689,13 @@ private:
 
     std::vector<ObservationPacket> pending_world_pkts_;
     std::vector<FrontierDesc>      frontiers_;
+    struct RevivalProv {
+        uint8_t  origin_kind = 0u;  // 1=rdv_dormant, 2=cmod_endo_retro
+        bool     from_deep   = false;
+        uint64_t source_seq  = 0ULL;
+        float    sim         = 0.0f;
+    };
+    std::unordered_map<uint64_t, RevivalProv> revival_prov_by_traj_;
     std::vector<uint32_t>          slab_synced_len_;
     std::unordered_set<uint64_t>   applied_credits_;
     std::vector<uint64_t>          wait_winners_;

@@ -274,6 +274,7 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     SignificanceConfig sigcfg{};
     sigcfg.mode = cfg_.c04_sig_mode;
     sigcfg.inhibit_silence = cfg_.c04_sig_inhibit_silence || cfg_.inhibit_endogenous_prop;
+    sigcfg.freeze_meta_router = cfg_.c04_freeze_meta_router || cfg_.freeze_learning;
     sigcfg.sham_seed = static_cast<uint32_t>(cfg_.seed ^ 0xC04516F1ULL);
     significance_field_ = std::make_unique<SignificanceField>(sigcfg);
     last_sig_sweep_ms_ = 0;
@@ -998,6 +999,8 @@ void ContinuumEngine::maybe_revive_dormant_endogenous(uint64_t lifetime_ms, cons
     child.last_role = OccRole::RECALLED;
     traj_hist_->register_branch(child.traj_id, fd.traj_id, fd.head_act_id, fd.head_hint, lifetime_ms);
     frontiers_.push_back(child);
+    revival_prov_by_traj_[child.traj_id.id.local_seq] =
+        RevivalProv{2u, rev.from_deep_reservoir, fd.head_release_seq, best_sim};
     std::lock_guard<std::mutex> slk(stats_mu_);
     metrics_.dormant_revivals += 1ULL;
     metrics_.cmod_endo_dormant_revivals += 1ULL;
@@ -1043,15 +1046,9 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                     rev.target_ref.id = om.act_id.id;
                 }
                 (void)ingest_revision(rev);
-                if (significance_field_ && significance_field_->enabled()) {
-                    const uint8_t sk = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
-                    const float cred_sig = (rev.kind == RevisionKind::CORROBORATE) ? 1.0f : -1.0f;
-                    significance_field_->observe_epistemic_event(
-                        cp.z256, cp.z256,
-                        cp.rep_time.time_domain_id, sk,
-                        0.85f, cred_sig,
-                        lifetime_ms, cp.public_release_seq);
-                }
+                // Note: significance_field_->observe_epistemic_event() is intentionally deferred
+                // until strictly AFTER observe_transition() below so MetaLawRouter evaluates its
+                // pre-outcome candidates against cp.z256 with zero prior mutation from cp.z256.
             }
             om.geom_key = cp.geom_key;
             om.group_id = cp.group_id;
@@ -1155,6 +1152,16 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                         sample_store_->add_sample(ss);
                     }
                 }
+            }
+            // Post-outcome epistemic concern deposition (strictly AFTER prospective observe_transition!)
+            if (cp.has_revision && significance_field_ && significance_field_->enabled()) {
+                const uint8_t sk = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
+                const float cred_sig = (cp.revision.kind == RevisionKind::CORROBORATE) ? 1.0f : -1.0f;
+                significance_field_->observe_epistemic_event(
+                    cp.z256, cp.z256,
+                    cp.rep_time.time_domain_id, sk,
+                    0.85f, cred_sig,
+                    lifetime_ms, cp.public_release_seq);
             }
 
             TrajId obs_traj;
@@ -2179,6 +2186,13 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
             cap.source_id_hash_known = (om.source_id_hash != 0ULL);
             cap.max_public_release_seq = om.max_public_release_seq;
             cap.branch_local_steps = om.branch_local_steps;
+            if (auto it_rp = revival_prov_by_traj_.find(fd.traj_id.id.local_seq);
+                it_rp != revival_prov_by_traj_.end()) {
+                cap.revival_origin_kind = it_rp->second.origin_kind;
+                cap.revival_from_deep = it_rp->second.from_deep;
+                cap.revival_source_seq = it_rp->second.source_seq;
+                cap.revival_sim = it_rp->second.sim;
+            }
 
             // Material parents (distinct from selected context recipe slots)
             cap.primary_parent = om.primary_parent;
@@ -2376,11 +2390,14 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                                             (SignificanceField::scope_bucket_of(other_from_sk) ==
                                              SignificanceField::scope_bucket_of(other_sk));
                                         if (donor_prov_ok) {
+                                            const uint64_t xfer_wm = std::max(
+                                                om.max_public_release_seq,
+                                                std::max(o_to.public_release_seq, o_from.public_release_seq));
                                             (void)significance_field_->observe_cross_traj_transfer(
                                                 bo.primary_z_fp32, o_from.z_256, o_to.z_256,
                                                 fd.time_domain_id, fd.scope_kind,
                                                 other_td, other_sk,
-                                                lifetime_ms, om.max_public_release_seq);
+                                                lifetime_ms, xfer_wm);
                                         }
                                     }
                                 }

@@ -250,6 +250,7 @@ void print_usage(const char* argv0) {
               << "  --c03-activity-silent-inhibit (C03 H1 control: observe W_obs only, zero endogenous sweeps)\n"
               << "  --c04-sig-mode <off|cmod|latent|hybrid|sham|meta_auto|meta_sham> (C04 significance / learned MetaLawRouter)\n"
               << "  --c04-sig-inhibit-silence (C04 control: inhibit retrograde silence consolidation sweeps)\n"
+              << "  --c04-freeze-meta-router  (C04 control: freeze MetaLawRouter Theta after load/transplant)\n"
               << "  --transplant-sig-from <dir> (C04 counterfactual twin SignificanceField transplant)\n"
               << "  --transplant-sig-part <full|wendo_only|concerns_only|causes_only|endo_all|meta_only> (surgical transplant part)\n"
               << "  --transplant-sig-wendo-only (alias for --transplant-sig-part wendo_only)\n"
@@ -392,6 +393,7 @@ int main(int argc, char** argv) {
             else if (sm == "meta_sham") cfg.c04_sig_mode = v4::SigLawMode::META_SHAM;
         }
         else if (arg == "--c04-sig-inhibit-silence") cfg.c04_sig_inhibit_silence = true;
+        else if (arg == "--c04-freeze-meta-router") cfg.c04_freeze_meta_router = true;
         else if (arg == "--transplant-sig-from" && i + 1 < argc) cfg.transplant_sig_from_dir = argv[++i];
         else if (arg == "--transplant-sig-wendo-only") cfg.transplant_sig_part = v4::SigTransplantPart::WENDO_ONLY;
         else if (arg == "--transplant-sig-part" && i + 1 < argc) {

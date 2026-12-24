@@ -47,6 +47,7 @@ constexpr uint32_t kSigMetaCond = 10u; // 10D strictly internal condition vector
 struct SignificanceConfig {
     SigLawMode mode               = SigLawMode::OFF;
     bool       inhibit_silence    = false;  // Control: disable retrograde silence sweeps
+    bool       freeze_meta_router = false;  // Control: use acquired Theta without post-fork updates
     bool       enable_native_conflict = true; // Native Familiarity x PredErr conflict discovery
     bool       enable_deep_reservoir  = true; // Hot-64 + Budgeted Deep-1024 associative reservoir
     float      alpha_fwd          = 0.995f;
@@ -174,6 +175,14 @@ public:
 
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
+
+    // Diagnostic: probe learned MetaLawRouter Theta across 5 canonical internal conditions
+    // (0=QUIET_HAB, 1=ROUTINE_FAM, 2=ACTIVE_CONCERN, 3=HIGH_NOVELTY, 4=HIGH_AMBIG)
+    // and compute mean pairwise Total Variation (TV) distance across regimes.
+    bool query_meta_regime_profile(uint32_t time_domain_id,
+                                   uint8_t scope_kind,
+                                   float out_w[5][kSigMetaOps],
+                                   float& out_mean_tv) const;
 
     void serialize(std::vector<uint8_t>& out) const;
     bool deserialize(const uint8_t* data, size_t len);
