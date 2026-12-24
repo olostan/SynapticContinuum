@@ -7,7 +7,7 @@
 - **S0 Physical Probe (closure SHA)**: `v4_s0_probe` `all_ok: true`, `0` mismatches across all 6 parity cases & fields (`max_abs_diff = 1.19e-7..2.38e-7`); CUDA `B=4096` (`552,952 items/s`, `126` regs/thread, `16 B` local frame/spill, `0` SASS atomics); Metal `B=4096` (`767,017 items/s`, 4 simdgroups `float4`, `0` MSL atomics). Prior `581210f` CUDA `B=32768` linear scaling (`563,027 items/s`, `7.54 GB/s`, `972.2 MiB`) preserved as historical baseline.
 - **Scope Honesty**: Every row marks a **live, operational mechanism** (`producer -> persistent/readable record -> reader -> causal effect -> integrated verification`). This certifies architectural and engineering closure, **not** mature emergent cognition or subjective experience.
 
-All paths below are relative to `experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/` unless prefixed with `vivarium/`.
+All paths below are relative to `v4/` (relocated from `experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/` on 2026-12-24) unless prefixed with `vivarium/`.
 
 | ID | Requirement & Design Ref | Live Causal Chain (`producer → record → reader → causal effect`) | Verified Production Anchors (`581210f`) | Integrated Verification Evidence | Backends | Status |
 |---|---|---|---|---|---|---|

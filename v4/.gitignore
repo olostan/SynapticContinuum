@@ -1,0 +1,12 @@
+build/
+*.o
+*.d
+*.dylib
+*.air
+*.metallib
+*.bin
+*.ckpt
+*.npz
+*.pt
+*.log
+.DS_Store

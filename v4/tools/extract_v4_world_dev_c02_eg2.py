@@ -1495,7 +1495,7 @@ def main() -> int:
         "schema": "synaptic_continuum_v4_eg2_fixture_v3_c02",
         "corpus_version": CORPUS_VERSION,
         "generator_seed": GENERATOR_SEED,
-        "source_extractor": "experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/tools/extract_v4_world_dev_c02_eg2.py",
+        "source_extractor": "v4/tools/extract_v4_world_dev_c02_eg2.py",
         "source_extractor_sha256": source_sha,
         "model_id": MODEL_ID,
         "snapshot_rev": SNAPSHOT_REV,

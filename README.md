@@ -24,7 +24,8 @@ Activity changes acquired organization, acquired organization changes activity. 
 4. [RESEARCH_METHOD](RESEARCH_METHOD.md), [AGENTS](AGENTS.md), [EXPERIMENTATION](EXPERIMENTATION.md) — roles, adaptive discovery and evidence discipline.
 5. [ROADMAP](ROADMAP.md) — capability gates and scoped evidence; not a fixed implementation sequence.
 6. [Ideas](ideas/README.md), [SOURCES](SOURCES.md), [RESEARCH_LANDSCAPE](RESEARCH_LANDSCAPE.md), [RESEARCH_FLEET](RESEARCH_FLEET.md) — research commons and constraints.
-7. [Experiments](experiments/), [findings](research/findings/), [prototypes](prototypes/), [notes](notes/), [archive](archive/) — original evidence and history.
+7. **[Continuum V4](v4/)** — active V4 runtime, backends (CPU/CUDA/Metal), apps, and tools (relocated from `experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/`).
+8. [Experiments](experiments/), [findings](research/findings/), [prototypes](prototypes/), [notes](notes/), [archive](archive/) — original evidence and history.
 
 The [December 14 transition record](notes/2026-12-14-morphogenetic-era.md) captures the owner/PI reasoning. Pre-revision documents remain accessible in [archive index](archive/README-2026-12-14.md) and Git history. Existing frozen experiments, original lineages, and negative evidence remain intact.
 

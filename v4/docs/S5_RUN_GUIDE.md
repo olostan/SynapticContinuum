@@ -25,7 +25,7 @@
 
 ### Build (zero `-lz` dependency on all hosts)
 ```bash
-cd experiments/EXP-0012-regenerative-computational-media/src/continuum_v4
+cd v4
 make check-headers && make s0_probe && make suite && make run
 ```
 Binaries default to `/mnt/work/v4_scratch/builds/` on `x299` and `~/v4_scratch/builds/` on `m5`/`lenobox`.

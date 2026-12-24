@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Safe scoped rsync + SSH remote build/run helper for SynapticContinuum V4.
 
-Syncs ONLY `src/continuum_v4/` (and optionally `vivarium/` when requested) to
+Syncs ONLY `v4/` (and optionally `vivarium/` when requested) to
 `m5:~/v4_scratch/src/` or `lenobox:~/v4_scratch/src/`.
 SAFETY: Never uses `--delete` against existing checkouts or reference directories.
 """
@@ -15,8 +15,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-EXP_ROOT = Path(__file__).resolve().parents[3]
-CONTINUUM_V4_DIR = EXP_ROOT / "src" / "continuum_v4"
+CONTINUUM_V4_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = CONTINUUM_V4_DIR.parent
+EXP_ROOT = REPO_ROOT / "experiments" / "EXP-0012-regenerative-computational-media"
 VIVARIUM_DIR = EXP_ROOT / "vivarium"
 
 ALLOWED_HOSTS = {

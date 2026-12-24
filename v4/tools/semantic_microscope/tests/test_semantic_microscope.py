@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-# Ensure src/continuum_v4/tools is importable
+# Ensure v4/tools is importable
 _TOOLS_DIR = Path(__file__).resolve().parents[2]
 if str(_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_TOOLS_DIR))
