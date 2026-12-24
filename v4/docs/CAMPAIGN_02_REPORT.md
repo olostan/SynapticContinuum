@@ -1,11 +1,13 @@
 # SynapticContinuum V4 — Developmental Campaign 02 Report (Issue #101)
 
+> **Path relocation notice (2026-12-24):** `experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/` was relocated to repository-root `v4/`. Historical findings and frozen manifests remain preserved intact.
+
 - **Branch:** `feat/v4-dev-campaign-02` (base `origin/main` `9dcc822e0e26467e76e511301ccb07e79a2e41b4`, PR #99 merged)
 - **Status:** **READY FOR SCIENTIFIC / ARCHITECTURAL REVIEW** (single integrated PR against `main`; **no self-merge**)
 - **Generation / ABI:** **`V4_ABI_VERSION = 2u`**, checkpoint magic **`V4C2`** (`schema_version = 3u`, explicitly rejects `V4C1` / `V4CK` / old schema / old ABI; zero legacy migration adapters per 2026-12-23 owner directive)
 - **Campaign Envelope:** `2026-12-23 13:40 PST` start, `17:40 PST` hard deadline (completed in ~1h wall-clock with full 4-node parallel fan-out; ~99% starting quota)
 - **Compact In-Repo Evidence:** [campaign02_evidence/](campaign02_evidence/) (`run_manifests.json`, `summary_metrics.json`, `causal_traces_sample.md`, `gpu_scale_summary.json`, `organ_appraisal_summary.json`; zero bulky `.v4c` checkpoints or raw logs in git)
-- **Durable Idea Paper:** **`I51`** — [contextual-applicability-and-retrospective-reinterpretation.md](../../../../../ideas/contextual-applicability-and-retrospective-reinterpretation.md)
+- **Durable Idea Paper:** **`I51`** — [contextual-applicability-and-retrospective-reinterpretation.md](../../ideas/contextual-applicability-and-retrospective-reinterpretation.md)
 - **Architecture & Decision Ledger:** [CAMPAIGN_02_ARCHITECTURE.md](CAMPAIGN_02_ARCHITECTURE.md), [CAMPAIGN_02_DECISION_JOURNAL.md](CAMPAIGN_02_DECISION_JOURNAL.md)
 
 > [!WARNING]
@@ -17,7 +19,7 @@
 
 ## 1. Enduring Governance & Multi-Node Research Allocation (2026-12-23 Directive)
 
-Per the enduring owner/PI directive ([issue #101 comment 8011177098](https://github.com/olostan/SynapticContinuum/issues/101#issuecomment-8011177098)), permanently incorporated into [RESEARCH_METHOD.md](../../../../../RESEARCH_METHOD.md), [AGENTS.md](../../../../../AGENTS.md), and [RESEARCH_FLEET.md](../../../../../RESEARCH_FLEET.md) in this PR (**Discovery → engineering → meaningful results → targeted confirmation/qualification**), after initial Gen-2 bring-up parity, each node investigated **distinct** scientific questions rather than mirroring identical runs:
+Per the enduring owner/PI directive ([issue #101 comment 8011177098](https://github.com/olostan/SynapticContinuum/issues/101#issuecomment-8011177098)), permanently incorporated into [RESEARCH_METHOD.md](../../RESEARCH_METHOD.md), [AGENTS.md](../../AGENTS.md), and [RESEARCH_FLEET.md](../../RESEARCH_FLEET.md) in this PR (**Discovery → engineering → meaningful results → targeted confirmation/qualification**), after initial Gen-2 bring-up parity, each node investigated **distinct** scientific questions rather than mirroring identical runs:
 
 | Node / Device | Distinct Hypotheses & Investigations Assigned | Why This Allocation Was Useful |
 |---|---|---|
