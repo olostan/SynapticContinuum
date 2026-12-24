@@ -3069,12 +3069,15 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                             pc.scope_compatible = 1u;
                             pc.domain_compatible = 1u;
                             pc.dt_ms = local_mri.horizon_ms > 50.0f ? local_mri.horizon_ms : 100.0f;
-                            pc.score = v4_clamp(0.58f + 0.37f * sig_str, 0.0f, 1.0f);
+                            // Concern-gated heterogeneous law selection: stay below P2b (0.75) on routine
+                            // unconcerned steps so P2b leads routine prediction; surpass P2b only when
+                            // an acquired concern / epistemic revision yields high sig_bias!
+                            pc.score = v4_clamp(0.55f + 0.30f * sig_bias, 0.55f, 0.88f);
                             std::memcpy(pc.z_inline, local_mri.z_head, sizeof(pc.z_inline));
                             std::memcpy(pc.y_inline, sig_z, sizeof(pc.y_inline));
                             cur_fb.items[bi].p1_dt_ms[slot_k] = pc.dt_ms;
-                            cur_fb.items[bi].a1_priming[slot_k] = v4_clamp(sig_str + 0.50f * sig_bias, 0.0f, 1.5f);
-                            cur_fb.items[bi].d1_disp_offset = v4_clamp(cur_fb.items[bi].d1_disp_offset + 0.45f * sig_bias, -1.0f, 1.0f);
+                            cur_fb.items[bi].a1_priming[slot_k] = v4_clamp(0.30f * sig_str + 0.70f * sig_bias, 0.0f, 1.2f);
+                            cur_fb.items[bi].d1_disp_offset = v4_clamp(cur_fb.items[bi].d1_disp_offset + 0.35f * sig_bias, -1.0f, 1.0f);
                             if (sig_wm > cur_fb.wms[bi].a3_seq) cur_fb.wms[bi].a3_seq = sig_wm;
                             if (sig_wm > cur_fb.recipes[bi].max_public_release_seq) {
                                 cur_fb.recipes[bi].max_public_release_seq = sig_wm;
