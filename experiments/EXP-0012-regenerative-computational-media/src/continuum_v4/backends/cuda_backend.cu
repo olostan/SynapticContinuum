@@ -110,8 +110,6 @@ public:
         max_model_slots_ = cfg.max_model_slots;
         max_batch_items_ = cfg.max_batch_items;
 
-        if (!alloc_dev(&d_slab_gen_, n_slabs_, "d_slab_gen", err)) return false;
-        if (!alloc_dev(&d_slab_valid_len_, n_slabs_, "d_slab_valid_len", err)) return false;
         if (n_slabs_ > 0) {
             if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_slab_gen_pinned_),
                                        static_cast<size_t>(n_slabs_) * sizeof(uint64_t),
@@ -121,6 +119,18 @@ public:
                                        cudaHostAllocDefault), "cudaHostAlloc(slab_len)", err)) return false;
             std::memset(h_slab_gen_pinned_, 0, static_cast<size_t>(n_slabs_) * sizeof(uint64_t));
             std::memset(h_slab_len_pinned_, 0, static_cast<size_t>(n_slabs_) * sizeof(uint32_t));
+            for (uint32_t s = 0; s < kNumAsyncSlots; ++s) {
+                if (!alloc_dev(&d_slab_gen_slot_[s], n_slabs_, "d_slab_gen_slot", err)) return false;
+                if (!alloc_dev(&d_slab_valid_len_slot_[s], n_slabs_, "d_slab_valid_len_slot", err)) return false;
+                if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_slab_gen_slot_[s]),
+                                           static_cast<size_t>(n_slabs_) * sizeof(uint64_t),
+                                           cudaHostAllocDefault), "cudaHostAlloc(slab_gen_slot)", err)) return false;
+                if (!cuda_ok(cudaHostAlloc(reinterpret_cast<void**>(&h_slab_len_slot_[s]),
+                                           static_cast<size_t>(n_slabs_) * sizeof(uint32_t),
+                                           cudaHostAllocDefault), "cudaHostAlloc(slab_len_slot)", err)) return false;
+                std::memset(h_slab_gen_slot_[s], 0, static_cast<size_t>(n_slabs_) * sizeof(uint64_t));
+                std::memset(h_slab_len_slot_[s], 0, static_cast<size_t>(n_slabs_) * sizeof(uint32_t));
+            }
         }
         if (!alloc_dev(&d_slab_act_ids_, total_rows, "d_slab_act_ids", err)) return false;
         if (!alloc_dev(&d_slab_z_fp16_, total_rows * V4_DIM, "d_slab_z_fp16", err)) return false;
@@ -159,8 +169,10 @@ public:
             }
         }
 
-        if (!cuda_ok(cudaMemsetAsync(d_slab_gen_, 0, n_slabs_ * sizeof(uint64_t), stream_upload_), "memset gen", err)) return false;
-        if (!cuda_ok(cudaMemsetAsync(d_slab_valid_len_, 0, n_slabs_ * sizeof(uint32_t), stream_upload_), "memset valid_len", err)) return false;
+        for (uint32_t s = 0; s < kNumAsyncSlots; ++s) {
+            if (d_slab_gen_slot_[s] && !cuda_ok(cudaMemsetAsync(d_slab_gen_slot_[s], 0, n_slabs_ * sizeof(uint64_t), stream_upload_), "memset gen_slot", err)) return false;
+            if (d_slab_valid_len_slot_[s] && !cuda_ok(cudaMemsetAsync(d_slab_valid_len_slot_[s], 0, n_slabs_ * sizeof(uint32_t), stream_upload_), "memset valid_len_slot", err)) return false;
+        }
         if (!cuda_ok(cudaMemsetAsync(d_proj32_, 0, V4_PROJ32_DIM * V4_DIM * sizeof(float), stream_upload_), "memset proj32", err)) return false;
         if (!cuda_ok(cudaMemsetAsync(d_q16_, 0, V4_Q16_DIM * V4_DIM * sizeof(float), stream_upload_), "memset q16", err)) return false;
         if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
@@ -201,14 +213,16 @@ public:
             if (stream_upload_) cudaStreamSynchronize(stream_upload_);
             if (stream_compute_) cudaStreamSynchronize(stream_compute_);
         }
-        free_dev(d_slab_gen_);
-        free_dev(d_slab_valid_len_);
         free_dev(d_slab_act_ids_);
         free_dev(d_slab_z_fp16_);
         free_dev(d_models_);
         free_dev(d_proj32_);
         free_dev(d_q16_);
         for (uint32_t s = 0; s < kNumAsyncSlots; ++s) {
+            free_dev(d_slab_gen_slot_[s]);
+            free_dev(d_slab_valid_len_slot_[s]);
+            if (h_slab_gen_slot_[s]) { cudaFreeHost(h_slab_gen_slot_[s]); h_slab_gen_slot_[s] = nullptr; }
+            if (h_slab_len_slot_[s]) { cudaFreeHost(h_slab_len_slot_[s]); h_slab_len_slot_[s] = nullptr; }
             free_dev(d_items_[s]);
             free_dev(d_compact_items_[s]);
             free_dev(d_inline_pool_[s]);
@@ -276,10 +290,6 @@ public:
         }
         h_slab_gen_pinned_[slab_id] = gen;
         h_slab_len_pinned_[slab_id] = valid_len;
-        if (!cuda_ok(cudaMemcpyAsync(d_slab_gen_ + slab_id, h_slab_gen_pinned_ + slab_id, sizeof(uint64_t),
-                                     cudaMemcpyHostToDevice, stream_upload_), "upload gen", err)) return false;
-        if (!cuda_ok(cudaMemcpyAsync(d_slab_valid_len_ + slab_id, h_slab_len_pinned_ + slab_id, sizeof(uint32_t),
-                                     cudaMemcpyHostToDevice, stream_upload_), "upload valid_len", err)) return false;
         if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
         const auto tu1 = std::chrono::steady_clock::now();
         telemetry_.slab_upload_bytes += up_bytes;
@@ -380,12 +390,24 @@ public:
             if (!cuda_ok(cudaStreamWaitEvent(stream_compute_, ev_upload_done_, 0), "wait ev_upload_done", err)) return false;
             upload_pending_ = false;
         }
+        // Snapshot slab metadata into this slot's immutable device arrays on stream_compute_
+        // so concurrent upload_slab_meta_and_rows never races with in-flight kernels!
+        if (n_slabs_ > 0) {
+            std::memcpy(h_slab_gen_slot_[slot], h_slab_gen_pinned_, static_cast<size_t>(n_slabs_) * sizeof(uint64_t));
+            std::memcpy(h_slab_len_slot_[slot], h_slab_len_pinned_, static_cast<size_t>(n_slabs_) * sizeof(uint32_t));
+            if (!cuda_ok(cudaMemcpyAsync(d_slab_gen_slot_[slot], h_slab_gen_slot_[slot],
+                                         static_cast<size_t>(n_slabs_) * sizeof(uint64_t),
+                                         cudaMemcpyHostToDevice, stream_compute_), "upload slot gen", err)) return false;
+            if (!cuda_ok(cudaMemcpyAsync(d_slab_valid_len_slot_[slot], h_slab_len_slot_[slot],
+                                         static_cast<size_t>(n_slabs_) * sizeof(uint32_t),
+                                         cudaMemcpyHostToDevice, stream_compute_), "upload slot valid_len", err)) return false;
+        }
 
         SlabDeviceView view{};
         view.n_slabs        = n_slabs_;
         view.rows_per_slab  = rows_per_slab_;
-        view.slab_gen       = d_slab_gen_;
-        view.slab_valid_len = d_slab_valid_len_;
+        view.slab_gen       = d_slab_gen_slot_[slot];
+        view.slab_valid_len = d_slab_valid_len_slot_[slot];
         view.slab_act_ids   = d_slab_act_ids_;
         view.slab_z_fp16    = d_slab_z_fp16_;
 
@@ -824,8 +846,8 @@ private:
     cudaEvent_t  ev_kern_[kNumAsyncSlots]{};
     cudaEvent_t  ev_d2h_[kNumAsyncSlots]{};
 
-    uint64_t*            d_slab_gen_       = nullptr;
-    uint32_t*            d_slab_valid_len_ = nullptr;
+    uint64_t*            d_slab_gen_slot_[kNumAsyncSlots]{};
+    uint32_t*            d_slab_valid_len_slot_[kNumAsyncSlots]{};
     ActId*               d_slab_act_ids_   = nullptr;
     uint16_t*            d_slab_z_fp16_    = nullptr;
     ModelWeightsPacket*  d_models_         = nullptr;
@@ -834,6 +856,8 @@ private:
 
     uint64_t*            h_slab_gen_pinned_ = nullptr;
     uint32_t*            h_slab_len_pinned_ = nullptr;
+    uint64_t*            h_slab_gen_slot_[kNumAsyncSlots]{};
+    uint32_t*            h_slab_len_slot_[kNumAsyncSlots]{};
     PreparedContextItem* d_items_[kNumAsyncSlots]{};
     cuda_detail::CudaCompactContextItem* d_compact_items_[kNumAsyncSlots]{};
     float*               d_inline_pool_[kNumAsyncSlots]{};

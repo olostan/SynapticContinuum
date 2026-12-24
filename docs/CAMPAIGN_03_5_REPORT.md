@@ -1,11 +1,13 @@
 # SynapticContinuum V4 — Campaign 03.5 Final Report: Heterogeneous Execution Efficiency
 
-**Issue:** [#105](https://github.com/olostan/SynapticContinuum/issues/105)  
-**Pinned Baseline:** `dec38ccd8bd96e5a0ec3ea27eba7ede2f0e60f19` (merged C03 `main`, `V4AS v3 / V4C2 schema=6`)  
+**Issue:** [#105](https://github.com/olostan/SynapticContinuum/issues/105) / **PR:** [#106](https://github.com/olostan/SynapticContinuum/pull/106)  
+**Pinned Baseline:** `dec38ccd8bd96e5a0ec3ea27eba7ede2f0e60f19` (merged C03 `main`, `V4AS v3 / V4C2 schema=6 / abi=2`)  
+**Updated Format / ABI:** `V4_ABI_VERSION = 3`, `V4C2 schema_version = 7`, `ModelBank kBankSerVer = 2` (aligned 32 B-header `ModelWeightsPacket`; fails closed on older `schema <= 6` / `abi <= 2`)  
 **Branch:** `feat/v4-dev-campaign-03-5`  
 **Roadmap Stage:** Infrastructure & Heterogeneous Systems Enablement (between Campaign 03 Stage 4/5 exploration and Campaign 04; no developmental gate promotion claimed)  
 **Decision Journal:** [`docs/CAMPAIGN_03_5_DECISION_JOURNAL.md`](CAMPAIGN_03_5_DECISION_JOURNAL.md)  
-**Status:** `READY FOR ENGINEERING / PI REVIEW`
+**Evidence Manifest:** [`docs/campaign03_5_evidence_manifest.json`](campaign03_5_evidence_manifest.json)  
+**Status:** `READY FOR ENGINEERING / PI REVIEW (PI B1–B4 Integrity Fixes Complete)`
 
 ---
 
@@ -13,13 +15,18 @@
 
 Campaign 03.5 investigated why `continuum_v4` slowed drastically during long developmental lifetimes (collapsing to `17.26 items/s` late in Campaign 03's 95-minute `L0_LIVING_REF` run) and delivered focused, reversible heterogeneous execution improvements across our 3-host fleet (`x299` dual-GPU CUDA, `m5` Apple M5 Pro Metal, `lenobox` Ryzen CPU) without compromising Continuum's native laws, causal watermarks, scope guards, plasticity, modulation, legitimate quiet, or checkpoint/fork semantics.
 
-### Headline Before / After Results (`V4AS v3 / schema=6`, 60s Live Workload)
+### Headline Before / After Results (`V4AS v3`, 60s Live Workload)
 
-> **Provenance distinction:** Historical `L0_LIVING_REF` (`95m`, `w_ips = 17.26/s`, `host_prep_ms = 5,013.7 s` = `88.0%`, `kernel_ms = 4.57 s` = `0.08%`) ran on `V4AS v2 / schema=5`. All before/after comparisons below were measured fresh on **`V4AS v3 / schema=6`** (`dec38cc`) with identical workload, seed, and `P2b/T1/C2/A3/index-on/c03-*` flags.
+> **Provenance & metric semantics (PI Review Amendments):**
+> - **Whole-run committed speedup** is **~3.66–4.89×** across hosts; **late-window evaluated items/s** (`window_items_per_sec`, which increments on evaluated `ready_count`, *not* committed primary+alt) is **~16–68×** over `dec38cc` baselines at full bounded `32 MiB` cold capacity. Historical `L0_LIVING_REF` (`95m`, `V4AS v2 / schema=5`, `17.26/s`) is cited as illustrative context only, not a matched comparison.
+> - **`overlap_batches`** counts batches submitted while a prior slot is still outstanding (`2` slots in flight), **not** proof of simultaneous GPU kernel concurrency on the device.
+> - **`idle_ms` / `no_ready_work_ms` / `ready_queue_depth p95=0`** measure **available-ready host idle** (skipping frontiers currently reserved in-flight on another slot), which includes dependency/slot waiting and must not be equated with cognitive quiescence.
+> - **CPU `kernel_ms`** after adding `CpuBatchBackend` parallel execution includes parallel dispatch/gather work (different timer semantics than pre-change scalar `kernel_ms`).
+> - **Flat late-window throughput** is demonstrated at the **bounded `32 MiB` cold tier** (`~22–30k` summaries), not uncapped multi-day history.
 
 | Host / Device & Workload | Metric | Baseline (`dec38cc`) | Final (Iter 4/5) | Speedup / Delta |
 |---|---|---:|---:|---:|
-| **`x299` RTX 3080 Ti** (`cuda:0`, dual-GPU concurrent, `active_60s`, `B=16`, `n-tracks=3`, Iter 5) | `window_items_per_sec` (`w_ips`) | `106.2 /s` (`dem=3`) | **`7,244.5 /s`** (`dem=57`, 33.5 MB cold) | **`68.2×`** (`420×` vs C03 late-life) |
+| **`x299` RTX 3080 Ti** (`cuda:0`, dual-GPU concurrent, `active_60s`, `B=16`, `n-tracks=3`, Iter 5) | `window_items_per_sec` (evaluated `ready_count/s`) | `106.2 /s` (`dem=3`) | **`7,244.5 /s`** (`dem=57`, 33.5 MB cold) | **`68.2×`** (illustrative only vs C03 `17.3/s`) |
 | | `committed_occurrences` (60s) | `70,813` | **`292,410`** | **`4.13×`** |
 | | `host_prep_ms` / `idle_ms` | `49,482 ms` / `—` | `28,509 ms` / **`7,342 ms`** | `7.17×` less prep/item |
 | | Overlap (`inflight_max` / `overlap_batches`) | `1` / `0` | **`2` / `6,812`** (37.5%) | Double-buffered CUDA |
@@ -84,28 +91,36 @@ Profiling exposed a **three-layer bottleneck** (documented in detail in [`CAMPAI
 
 ---
 
-## 3. Verification, Integrity & Causal Audits
+## 3. PI Engineering Review Repairs (B1–B4) & Verification Audits
 
-1. **Header & Static Checks:** `make check-headers` (`g++ -std=c++20 -Wall -Wextra -Werror` + `nvcc -std=c++17 -arch=sm_86`) — **PASS**.
-2. **Foundations & Parity Unit Tests:**
-   - `v4_test_c03_foundations`: **ALL PASS** (2-hop consolidation `0.2813 > -0.0865`, legitimate quiet `9` skips, `0.0e+00` mixed-history bank diff).
-   - `v4_test_c02_parity_ckpt` (`x299` CPU + `cuda:0` + `cuda:1`): **ALL PASS** (`max_abs_diff <= 2.83e-7`, `exact_dec = 1`, `sizeof(ModelWeightsPacket) = 1,169,952` aligned, `V4C2 schema_version = 6` save/restore/fork + `activity_silent_state` round-trip + explicit rejection of `schema_version = 2, 3, 4, 5` and `abi_version = 1`).
-   - `v4_test_c02_parity_ckpt` (`m5` CPU + Metal parity & rejection checks): **PASS** (`max_abs_diff <= 1.04e-7`, `exact_dec = 1`, `schema_version = 2..5` rejected).
-3. **CUDA Memory & Synchronization Safety (`compute-sanitizer --tool memcheck`):**
-   - `v4_s0_probe --backend cuda`: **0 errors**.
-   - Live 6s `continuum_v4_run --backend cuda --device 0` with 2-slot overlap active (`batches_inflight_max = 2`, `1,642 / 2,596` overlapped batches): **`ERROR SUMMARY: 0 errors`**.
-4. **Concurrency & Data-Race Safety (ThreadSanitizer `-fsanitize=thread`):**
-   - Live 8s CPU run (`--prep-threads 4`, `210` batches, `3,159` committed, all async workers + `PrepWorkerPool` + `CpuBatchBackend` pool + `shared_mutex` + `staging_mu_`, `halt_on_error=1:second_deadlock_stack=1`): **0 data races, 0 deadlocks**.
-5. **Matched 3-Arm Causal Ablation (`x299` RTX 3080 Ti, 30s, seed 301, identical world stream):**
+Following PI static review of `fe3bead`, four focused integrity/behavioral issues were repaired and verified with dedicated regressions (`apps/v4_test_c03_5_integrity.cpp`):
 
-| Arm | `committed` | `host_prep_ms` | `prep_catalog_ms` | `idle_ms` | `prospective_clean` | `p2_cos_err` | `sel_cos_err` | `ast_sweeps` / `quiet_skips` | `leaked` / `nonfinite` |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `strict` (`--prep-threads 1 --no-adaptive-batch --no-overlap --no-stale-cache`) | `100,122` | `10,171 ms` | `3,291 ms` | `3,900 ms` | `138` | `0.0900` | `0.2496` | `54` / `188` | `0` / `0` |
-| `exact` (`--no-stale-cache`) | `108,148` | `9,349 ms` | `3,965 ms` | `4,951 ms` | `141` | `0.0960` | `0.2517` | `49` / `192` | `0` / `0` |
-| `ec` (full Iter 5 default) | `106,003` | `7,986 ms` | **`2,410 ms`** | **`6,514 ms`** | `139` | `0.0981` | `0.2534` | `48` / `193` | `0` / `0` |
-
-6. **Live Checkpoint Save / Resume & Scaling Check (`x299`, `schema_version = 6`):**
-   - Saved `ckpt_prev.v4c` (**26 MiB** at `t=8s`, `dem=0`) and `ckpt_latest.v4c` (**58 MiB** at `t=16s`, `dem=2`) with `ckpt_failure_count = 0`; live `--ckpt-in` resume ran 5s cleanly with `exit 0`, `leaked_rejected = 0`, `nonfinite_rejects = 0`. Directly confirms why segmented cold archives are needed at 100× multi-day scale (see Decision Journal §7).
+1. **B1 — Checkpoint ABI/Schema Compatibility & Full Cold-Tier Restore (`common/v4_types.hpp`, `learning/model_bank.cpp`, `runtime/checkpoint_store.*`, `runtime/continuum_engine_learn.cpp`, `runtime/slab_store.cpp`):**
+   - Bumped `V4_ABI_VERSION` `2 → 3`, `CheckpointPayload::schema_version` / `kCkptSchemaV4C2` `6 → 7` (header and body checks strictly agree), and `ModelBank` `kBankSerVer` `1 → 2` (recording `sizeof(ModelWeightsPacket)`). Old populated `schema=6/abi=2` and `kBankSerVer=1` checkpoints fail closed.
+   - `ContinuumEngine` restore now **fails closed** on incompatible/corrupt `model_bank_state` or `slab_store_state` rather than silently continuing.
+   - Removed the pre-existing `nc > 16384` cap in `SlabStore::deserialize_state` (replacing it with overflow-checked capacity + declared-record-byte bounds) and fixed `WarmWindowEntry::byte_size` reconstruction on restore.
+   - *Known capacity limits documented:* `SlabStore::serialize_state` retains at most `16` most-recent hot slabs (`AUD-V4-031b`); `ModelBank` caps specialist regimes at `256`.
+   - **Verified (`test_b1_ckpt_and_30k_cold_restore`):** Old `kBankSerVer=1` fails closed; new `schema=7/abi=3` populated base+specialist `ModelBank` + **30,000-entry cold-tier `SlabStore`** + `ActivitySilentTrace` save → restore & fork match exact counts (`30,000`), weights, versions, endpoints, and cold retrieval (`window #15000`).
+2. **B2 — Ordered-Commit Output Slab Capacity & Per-Slot Immutable GPU Metadata (`runtime/continuum_engine.cpp`, `backends/cuda_backend.cu`, `backends/metal_backend.mm`):**
+   - Moved output-slab acquisition to ordered commit time in `finalize_inflight_batch` (tracking `touched_out_slabs` across rollovers), released completed batch read leases before commit, and added tiny-slab backpressure before admitting a second overlapping slot — zero global barrier, zero output overfill.
+   - Replaced shared mutable `d_slab_gen_`/`d_slab_valid_len_` (CUDA) and `buf_slab_gen_`/`buf_slab_len_` (Metal) with **per-slot immutable metadata snapshots** (`d_slab_gen_slot_[2]` / `buf_slab_gen_[2]`), eliminating cross-stream / cross-command-buffer metadata races while keeping row payloads append-only and lease-protected.
+   - **Verified (`test_b2_tiny_slab_overlap_rollover` + live CUDA `compute-sanitizer`):** Tiny-slab (`rows_per_slab=8`, `n_slabs=6`) run committed `42` primaries + `1` alt across `2` slab rollovers with **`commit_append_failures == 0`**, `invalid_identity_discards == 0`, `stale_async_discards == 0`; live CUDA `compute-sanitizer --tool memcheck` passed with **0 errors**.
+3. **B3 — Exact Chronological R0/R1 Retention Order (`runtime/slab_store.*`):**
+   - Preserved `O(1)` flat SoA swap-with-last physical storage while tracking exact logical insertion order via monotonic sequence IDs + per-class deques (`all`, `normal`, `rare`) and serializing warm/cold tiers in chronological order.
+   - **Verified (`test_b3_exact_retention_order`):** Exact R0 FIFO (including `[1,2,3]+4 → save/restore → +5` evicting `#2`, not `#4`) and R1 mixed-class (`PROTECTED`, `RARE_CONTRADICTORY`, `ORDINARY_OBSERVED`, variable sizes) eviction parity.
+4. **B4 — Respecting M6 Lane Budget & Full-Catalog FP16 Reference (`runtime/continuum_engine.cpp`, `runtime/slab_store.*`, `apps/continuum_v4_run.cpp`):**
+   - Removed `eff_budget` inflation to `32/64`; total in-flight items now strictly obey M6's granted `lane_prop_budget_` (with `adaptive_microbatch` splitting *already-granted* work across overlap slots).
+   - Added `--exact-cold-scan` full-catalog FP16 diagnostic toggle and honestly documented that bounded-staleness cached cold shortlists (`--no-stale-cache` to disable) stage retained immutable snapshots directly without re-resolving presence (preserving `SUMMARY` provenance, IDs, and watermarks).
+   - **Verified:**
+     - **M6 allocation sensitivity (`x299` `cuda:0`, 10s, seed 301):** `normal` (`5,612` committed, `bs max=8`, `mod_rev=49`, `m6_batches=2,237`), `fixed` (`7,421`, `bs max=12`, `mod_rev=0`, `m6_batches=0`), `shuffled` (`11,036`, `bs max=15`, `mod_rev=49`, `m6_batches=2,538`), all with `commit_append_failures == 0` and `leaked_rejected == 0`.
+     - **Full-catalog FP16 vs `int8`+FP16-rerank cone reference (`N=4,000` cone vectors, `Q=64`):** **`top1 = 1.0000`**, **`recall@4 = 1.0000`**, **`mean_regret = 0.000000`**, **`max_regret = 0.000000`**, **`96.04 ms → 6.89 ms` (`13.93×` faster)**; evicted-during-cache snapshot staging preserves `SUMMARY` provenance, `window_id`, and `max_public_release_seq`.
+     - **Post-fix performance preserved (`x299` `cuda:0`, 30s, seed 301):** `104,119` committed (`98.2%` of pre-fix `106,003`), `window_items_per_sec = 5,404/s`, `commit_append_failures = 0`, `p2_cos_error = 0.0947`, `selected_policy_cos_error = 0.2393`, `leaked_rejected = 0`, `nonfinite_rejects = 0`.
+5. **Cross-Host Parity & Concurrency Suites:**
+   - `make check-headers` (`g++ -Wall -Wextra -Werror` + `nvcc`): **PASS**.
+   - `v4_test_c03_foundations`: **ALL PASS**.
+   - `v4_test_c02_parity_ckpt` (`x299` CPU ↔ `cuda:0`/`cuda:1` `max_abs_diff <= 2.83e-7`; `m5` CPU ↔ Metal `max_abs_diff <= 1.04e-7`; `exact_dec = 1`; `schema=7/abi=3` round-trip + rejection of `schema=2..6` and `abi=2`): **ALL PASS**.
+   - ThreadSanitizer (`-fsanitize=thread`, `--prep-threads 4`, 210 batches): **0 data races, 0 deadlocks**.
+   - Full machine-readable evidence manifest with fixture & telemetry SHA-256 hashes: [`docs/campaign03_5_evidence_manifest.json`](campaign03_5_evidence_manifest.json).
 
 ---
 

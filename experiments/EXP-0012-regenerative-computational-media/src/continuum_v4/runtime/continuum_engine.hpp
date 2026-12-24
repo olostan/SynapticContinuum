@@ -134,9 +134,10 @@ struct EngineConfig {
     uint32_t        max_frontiers       = 64u;
     uint32_t        batch_target        = 16u;
     uint32_t        prep_threads        = 0u;   // 0=auto min(8, hw/3); 1=single-threaded deterministic
-    bool            adaptive_microbatch = true; // dispatch already-ready frontiers up to adaptive cap
+    bool            adaptive_microbatch = true; // split already-granted budget across overlap slots without exceeding M6 grant
     bool            enable_overlap      = true; // 2-slot CPU/GPU double-buffered overlap on disjoint frontiers
     bool            enable_stale_cache  = true; // eventual-consistency bounded-staleness per-traj cold retrieval cache
+    bool            exact_cold_scan     = false; // diagnostic toggle: exact full-catalog FP16 cold scan (no int8 shortlist)
     uint32_t        world_step_ms       = 100u;
     uint32_t        learn_interval_samples = 12u;
     float           t1_hab_boost        = 3.5f;

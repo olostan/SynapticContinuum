@@ -326,6 +326,7 @@ int main(int argc, char** argv) {
         else if (arg == "--no-adaptive-batch") cfg.adaptive_microbatch = false;
         else if (arg == "--no-overlap") cfg.enable_overlap = false;
         else if (arg == "--no-stale-cache") cfg.enable_stale_cache = false;
+        else if (arg == "--exact-cold-scan") cfg.exact_cold_scan = true;
         else if (arg == "--max-steps" || arg == "--max-ticks") max_steps = std::stoull(need(arg.c_str()));
         // Legacy vivarium launch compatibility aliases
         else if (arg == "--max-wall-sec") duration_sec = std::stod(need("--max-wall-sec"));

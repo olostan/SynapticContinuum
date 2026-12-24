@@ -21,7 +21,7 @@ namespace v4 {
 // ---------------------------------------------------------------------------
 // Fixed native geometry & ABI constants
 // ---------------------------------------------------------------------------
-constexpr uint32_t V4_ABI_VERSION        = 2u;
+constexpr uint32_t V4_ABI_VERSION        = 3u;
 constexpr uint32_t V4_DIM                = 256u;
 constexpr uint32_t V4_PROJ32_DIM         = 32u;
 constexpr uint32_t V4_Q16_DIM            = 16u;

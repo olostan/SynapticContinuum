@@ -7,7 +7,7 @@ namespace v4 {
 namespace {
 
 constexpr uint32_t kBankSerMagic = 0x4D423456u;  // "V4BM"
-constexpr uint32_t kBankSerVer   = 1u;
+constexpr uint32_t kBankSerVer   = 2u;           // v2: aligned 32B-header ModelWeightsPacket (V4_ABI_VERSION=3)
 
 template <typename T>
 inline void ser_pod(std::vector<uint8_t>& out, const T& v) {
@@ -172,6 +172,8 @@ size_t ModelBank::count() const {
 void ModelBank::serialize_state(std::vector<uint8_t>& out) const {
     ser_pod(out, kBankSerMagic);
     ser_pod(out, kBankSerVer);
+    const uint32_t pkt_bytes = static_cast<uint32_t>(sizeof(ModelWeightsPacket));
+    ser_pod(out, pkt_bytes);
     ser_pod(out, max_model_slots_);
     ser_pod(out, next_pkg_id_);
     ser_pod(out, next_slot_);
@@ -188,9 +190,9 @@ void ModelBank::serialize_state(std::vector<uint8_t>& out) const {
 
 bool ModelBank::deserialize_state(const uint8_t* data, size_t len) {
     size_t off = 0;
-    uint32_t magic = 0, ver = 0;
-    if (!des_pod(data, len, off, magic) || !des_pod(data, len, off, ver)) return false;
-    if (magic != kBankSerMagic || ver != kBankSerVer) return false;
+    uint32_t magic = 0, ver = 0, pkt_bytes = 0;
+    if (!des_pod(data, len, off, magic) || !des_pod(data, len, off, ver) || !des_pod(data, len, off, pkt_bytes)) return false;
+    if (magic != kBankSerMagic || ver != kBankSerVer || pkt_bytes != static_cast<uint32_t>(sizeof(ModelWeightsPacket))) return false;
     uint8_t has_base = 0;
     uint32_t nr = 0;
     if (!des_pod(data, len, off, max_model_slots_) ||

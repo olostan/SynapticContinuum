@@ -1587,13 +1587,11 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
 
 void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifetime_ms, std::string* err) {
     const auto t_pub0 = std::chrono::steady_clock::now();
-    struct LeaseReleaseGuard {
-        SlabStore* store;
-        std::vector<SlabReadLease>& leases;
-        ~LeaseReleaseGuard() {
-            if (store && !leases.empty()) store->release_batch_leases(leases);
-        }
-    } lease_guard{slab_store_.get(), fb.leases};
+    // Release this completed batch's GPU read leases immediately before commit so
+    // ensure_write_slab() can reclaim any slab no longer leased by another in-flight batch.
+    if (slab_store_ && !fb.leases.empty()) {
+        slab_store_->release_batch_leases(fb.leases);
+    }
     fb.active = false;
     {
         std::lock_guard<std::mutex> lk(stats_mu_);
@@ -1641,6 +1639,15 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         ? ((microscope_cursor_ + static_cast<size_t>(cfg_.seed & 0xFFFFu)) % n_batch_items)
         : 0u;
     bool ms_captured_this_batch = false;
+    std::vector<uint32_t> touched_out_slabs;
+    touched_out_slabs.reserve(4u);
+    auto record_touched_slab = [&](uint32_t sid) {
+        if (sid == V4_NO_SLOT) return;
+        for (uint32_t x : touched_out_slabs) {
+            if (x == sid) return;
+        }
+        touched_out_slabs.push_back(sid);
+    };
     for (size_t bi = 0; bi < n_batch_items; ++bi) {
         const BatchOutputItem& bo = fb.outs[bi];
         // Use the batch input's submitted TrajId/head ActId as authoritative provenance —
@@ -1727,10 +1734,12 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         om.mod_rev = fb.desc.mod.rev;
 
         PhysHint new_hint{};
-        if (!slab_store_->append_occurrence(fb.out_slab_id, om, bo.primary_z_fp32, new_hint, err)) {
+        if (!ensure_write_slab(lifetime_ms, 1u, output_slab_id_, err) ||
+            !slab_store_->append_occurrence(output_slab_id_, om, bo.primary_z_fp32, new_hint, err)) {
             ++batch_append_fail;
             continue;
         }
+        record_touched_slab(output_slab_id_);
         ++batch_committed_primary;
 
         TrajStep ts;
@@ -1963,7 +1972,9 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     aom.traj_id = child.traj_id;
                     aom.branch_local_steps = 0u;
                     PhysHint ah{};
-                    if (slab_store_->append_occurrence(fb.out_slab_id, aom, bo.alt_z_fp32, ah, err)) {
+                    if (ensure_write_slab(lifetime_ms, 1u, output_slab_id_, err) &&
+                        slab_store_->append_occurrence(output_slab_id_, aom, bo.alt_z_fp32, ah, err)) {
+                        record_touched_slab(output_slab_id_);
                         child.head_act_id = aom.act_id; child.head_hint = ah;
                         child.prev_act_id = fd.head_act_id; child.group_id = fd.group_id;
                         child.branch_local_steps = 0u; child.due_lifetime_ms = bo.next_due_ms;
@@ -2190,7 +2201,9 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         }
         ++batch_imag;
     }
-    sync_slab_delta_to_backend(fb.out_slab_id, err);
+    for (uint32_t sid : touched_out_slabs) {
+        sync_slab_delta_to_backend(sid, err);
+    }
     const double pub_ms = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - t_pub0).count();
     {
@@ -2480,8 +2493,30 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     uint32_t free_slot = kMaxInFlightSlots;
     if (inflight_order_.size() < max_slots &&
         (!has_any_inflight() || !has_pending_model_uploads())) {
-        for (uint32_t s = 0u; s < max_slots; ++s) {
-            if (!inflight_[s].active) { free_slot = s; break; }
+        // Safe tiny-slab backpressure: before admitting a second overlapping slot, ensure
+        // at least one slab is unleased/available (or output_slab_id_ has headroom) so
+        // ordered commit of slot 0 can never starve for write capacity.
+        bool slab_headroom_ok = true;
+        if (has_any_inflight()) {
+            uint32_t unleased_non_active = 0u;
+            SlabHeader osh{};
+            bool out_has_room = slab_store_->get_slab_header(output_slab_id_, osh) &&
+                                (osh.valid_len + cfg_.batch_target * 2u <= cfg_.rows_per_slab);
+            if (!out_has_room) {
+                for (uint32_t sid = 0u; sid < cfg_.n_slabs; ++sid) {
+                    if (sid == active_write_slab_ || sid == output_slab_id_) continue;
+                    SlabHeader sh{};
+                    if (slab_store_->get_slab_header(sid, sh) && sh.active_leases == 0u) {
+                        ++unleased_non_active;
+                    }
+                }
+                slab_headroom_ok = (unleased_non_active >= 2u);
+            }
+        }
+        if (slab_headroom_ok) {
+            for (uint32_t s = 0u; s < max_slots; ++s) {
+                if (!inflight_[s].active) { free_slot = s; break; }
+            }
         }
     }
     if (free_slot < kMaxInFlightSlots && !suppress_endogenous &&
@@ -2494,14 +2529,15 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             std::lock_guard<std::mutex> flk(frontiers_mu_);
             const size_t n = frontiers_.size();
             const uint32_t base_budget = lane_prop_budget_.load(std::memory_order_relaxed);
-            uint32_t eff_budget = base_budget;
-            if (cfg_.adaptive_microbatch) {
-                // When 2-slot overlap is enabled, cap per-slot batch to 32..64 so disjoint
-                // ready frontiers can immediately feed the second slot while slot 0 executes!
-                const uint32_t slot_cap = (max_slots > 1u)
-                    ? std::min<uint32_t>(cfg_.max_frontiers, std::max<uint32_t>(base_budget, 32u))
-                    : std::min<uint32_t>(cfg_.max_frontiers, std::max<uint32_t>(base_budget, 64u));
-                eff_budget = slot_cap;
+            uint32_t inflight_items = 0u;
+            for (uint32_t s = 0u; s < kMaxInFlightSlots; ++s) {
+                if (inflight_[s].active) inflight_items += inflight_[s].desc.ready_count;
+            }
+            // Strictly respect M6-derived lane propagation budget (never inflate beyond base_budget).
+            uint32_t eff_budget = (base_budget > inflight_items) ? (base_budget - inflight_items) : 0u;
+            if (cfg_.adaptive_microbatch && max_slots > 1u && inflight_items == 0u && eff_budget >= 8u) {
+                // Split already-granted work across 2 overlap slots without exceeding base_budget.
+                eff_budget = std::max<uint32_t>(4u, (eff_budget + 1u) / 2u);
             }
             for (size_t off = 0; off < n; ++off) {
                 const size_t idx = (sched_cursor_ + off) % n;
@@ -2704,7 +2740,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     if (!miss_idx.empty()) {
                         std::vector<std::vector<ColdWindowSummary>> miss_hits;
                         slab_store_->query_cold_catalog_batch(miss_z.data(), static_cast<uint32_t>(miss_idx.size()),
-                                                              lifetime_ms, 4u, miss_hits, &geom_.key, chunk_runner);
+                                                              lifetime_ms, 4u, miss_hits, &geom_.key, chunk_runner,
+                                                              cfg_.exact_cold_scan);
                         if (traj_cold_cache_.size() > 512u) traj_cold_cache_.clear();
                         for (size_t mi = 0; mi < miss_idx.size(); ++mi) {
                             const size_t bi = miss_idx[mi];
@@ -2720,7 +2757,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     }
                 } else {
                     slab_store_->query_cold_catalog_batch(batch_z_heads.data(), static_cast<uint32_t>(n_due),
-                                                          lifetime_ms, 4u, batch_cold_hits, &geom_.key, chunk_runner);
+                                                          lifetime_ms, 4u, batch_cold_hits, &geom_.key, chunk_runner,
+                                                          cfg_.exact_cold_scan);
                 }
             }
             if (batch_has_warm && !batch_has_cold) {
@@ -2885,9 +2923,6 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
 
             const auto ts_slb0 = std::chrono::steady_clock::now();
             const uint32_t need_out = static_cast<uint32_t>(due_idx.size()) * 2u;
-            if (!ensure_write_slab(lifetime_ms, need_out, output_slab_id_, err)) return false;
-            SlabHeader osh;
-            slab_store_->get_slab_header(output_slab_id_, osh);
             slab_store_->acquire_batch_leases(ref_slabs.data(), static_cast<uint32_t>(ref_slabs.size()), cur_fb.leases);
 
             LogicalId base_id;
@@ -2910,8 +2945,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             cur_fb.desc.batch_max_public_release_seq = last_rel_seq_;
             cur_fb.desc.reserved_id_ns_epoch = base_id.ns_epoch;
             cur_fb.desc.reserved_id_base_seq = base_id.local_seq;
-            cur_fb.out_slab_id = output_slab_id_;
-            cur_fb.out_offset = osh.valid_len;
+            // Output slab capacity is obtained at ordered commit time in finalize_inflight_batch
+            // so overlapping in-flight batches never overfill or race on a rotated write slab.
+            cur_fb.out_slab_id = V4_NO_SLOT;
+            cur_fb.out_offset = 0u;
 
             const auto t_prep1 = std::chrono::steady_clock::now();
             const double prep_dt = std::chrono::duration<double, std::milli>(t_prep1 - t_prep0).count();

@@ -436,7 +436,7 @@ bool test_v4c2_checkpoint() {
     v4::CheckpointStore store(cfg);
 
     v4::CheckpointPayload p1;
-    p1.schema_version = 6u;
+    p1.schema_version = 7u;
     p1.ns_epoch = 42ULL;
     p1.saved_wall_epoch_ms = 100000ULL;
     p1.lifetime_ms = 5000ULL;
@@ -516,9 +516,11 @@ bool test_v4c2_checkpoint() {
     ok &= test_reject(0x5634434Bu, 2u, 1u, "fabricated V4CK legacy header");
     ok &= test_reject(0x56344332u, 2u, 2u, "V4C2 header with schema_version=2");
     ok &= test_reject(0x56344332u, 3u, 2u, "V4C2 header with schema_version=3");
-    ok &= test_reject(0x56344332u, 4u, 2u, "V4C2 header with schema_version=4 (< 6)");
-    ok &= test_reject(0x56344332u, 5u, 2u, "V4C2 header with schema_version=5 (< 6)");
-    ok &= test_reject(0x56344332u, 6u, 1u, "V4C2 header with abi_version=1");
+    ok &= test_reject(0x56344332u, 4u, 2u, "V4C2 header with schema_version=4 (< 7)");
+    ok &= test_reject(0x56344332u, 5u, 2u, "V4C2 header with schema_version=5 (< 7)");
+    ok &= test_reject(0x56344332u, 6u, 2u, "V4C2 C03 schema_version=6 abi_version=2 (incompatible ModelWeightsPacket)");
+    ok &= test_reject(0x56344332u, 6u, 3u, "V4C2 header with schema_version=6 (< 7)");
+    ok &= test_reject(0x56344332u, 7u, 2u, "V4C2 header with abi_version=2 (!= 3)");
 
     fs::remove_all(base, ec);
     std::cout << "[V4C2] checkpoint suite: " << (ok ? "PASS" : "FAIL") << "\n";

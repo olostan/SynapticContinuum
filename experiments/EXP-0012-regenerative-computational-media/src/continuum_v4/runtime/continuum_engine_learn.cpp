@@ -1083,39 +1083,41 @@ bool ContinuumEngine::apply_restored_payload(const RestoreResult& rr, std::strin
         }
         if (!rr.payload.model_bank_state.empty()) {
             ModelBank tmp_bank(cfg_.max_model_slots);
-            if (tmp_bank.deserialize_state(rr.payload.model_bank_state.data(), rr.payload.model_bank_state.size())) {
-                {
-                    std::lock_guard<std::mutex> mlk(model_bank_mu_);
-                    model_bank_->clear();
-                    resident_slot_pkgs_.clear();
-                }
-                uint32_t max_pkg_id = 0u;
-                uint32_t max_h_ver = 0u;
-                {
-                    std::lock_guard<std::mutex> ulk(model_upload_mu_);
-                    model_upload_q_.clear();
-                    pending_candidates_by_regime_.clear();
-                    // Enqueue base first, then specialists (preserving slots)
-                    if (auto bp = tmp_bank.base_package()) {
-                        max_pkg_id = std::max(max_pkg_id, bp->package_id);
-                        max_h_ver = std::max(max_h_ver, bp->h_version);
-                        model_upload_q_.push_back(PendingModelUpload{bp, true});
-                    }
-                    for (const auto& kv : tmp_bank.regimes()) {
-                        if (!kv.second) continue;
-                        max_pkg_id = std::max(max_pkg_id, kv.second->package_id);
-                        max_h_ver = std::max(max_h_ver, kv.second->h_version);
-                        model_upload_q_.push_back(PendingModelUpload{kv.second, true});
-                    }
-                }
-                uint32_t cur_pid = next_model_pkg_id_.load(std::memory_order_relaxed);
-                while (cur_pid <= max_pkg_id &&
-                       !next_model_pkg_id_.compare_exchange_weak(cur_pid, max_pkg_id + 1u, std::memory_order_relaxed)) {}
-                uint32_t cur_hv = next_h_version_.load(std::memory_order_relaxed);
-                while (cur_hv <= max_h_ver &&
-                       !next_h_version_.compare_exchange_weak(cur_hv, max_h_ver + 1u, std::memory_order_relaxed)) {}
-                publish_pending_models_if_idle();
+            if (!tmp_bank.deserialize_state(rr.payload.model_bank_state.data(), rr.payload.model_bank_state.size())) {
+                if (err) *err = "checkpoint restore failed: incompatible or corrupt model_bank_state";
+                return false;
             }
+            {
+                std::lock_guard<std::mutex> mlk(model_bank_mu_);
+                model_bank_->clear();
+                resident_slot_pkgs_.clear();
+            }
+            uint32_t max_pkg_id = 0u;
+            uint32_t max_h_ver = 0u;
+            {
+                std::lock_guard<std::mutex> ulk(model_upload_mu_);
+                model_upload_q_.clear();
+                pending_candidates_by_regime_.clear();
+                // Enqueue base first, then specialists (preserving slots)
+                if (auto bp = tmp_bank.base_package()) {
+                    max_pkg_id = std::max(max_pkg_id, bp->package_id);
+                    max_h_ver = std::max(max_h_ver, bp->h_version);
+                    model_upload_q_.push_back(PendingModelUpload{bp, true});
+                }
+                for (const auto& kv : tmp_bank.regimes()) {
+                    if (!kv.second) continue;
+                    max_pkg_id = std::max(max_pkg_id, kv.second->package_id);
+                    max_h_ver = std::max(max_h_ver, kv.second->h_version);
+                    model_upload_q_.push_back(PendingModelUpload{kv.second, true});
+                }
+            }
+            uint32_t cur_pid = next_model_pkg_id_.load(std::memory_order_relaxed);
+            while (cur_pid <= max_pkg_id &&
+                   !next_model_pkg_id_.compare_exchange_weak(cur_pid, max_pkg_id + 1u, std::memory_order_relaxed)) {}
+            uint32_t cur_hv = next_h_version_.load(std::memory_order_relaxed);
+            while (cur_hv <= max_h_ver &&
+                   !next_h_version_.compare_exchange_weak(cur_hv, max_h_ver + 1u, std::memory_order_relaxed)) {}
+            publish_pending_models_if_idle();
         }
         if (!rr.payload.sample_store_state.empty()) {
             std::lock_guard<std::mutex> slk(sample_store_mu_);
@@ -1123,8 +1125,8 @@ bool ContinuumEngine::apply_restored_payload(const RestoreResult& rr, std::strin
         }
         if (!rr.payload.slab_store_state.empty()) {
             if (!slab_store_->deserialize_state(rr.payload.slab_store_state.data(), rr.payload.slab_store_state.size())) {
-                metrics_.finite_ok = false;
-                metrics_.nonfinite_rejects += 1ULL;
+                if (err) *err = "checkpoint restore failed: incompatible or corrupt slab_store_state";
+                return false;
             }
         }
         if (!rr.payload.trajectory_history_state.empty()) {

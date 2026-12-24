@@ -32,7 +32,7 @@ static int g_failures = 0;
     } while (0)
 
 static void test_abi_and_sizes() {
-    CHECK(V4_ABI_VERSION == 2u, "V4_ABI_VERSION must be 2");
+    CHECK(V4_ABI_VERSION == 3u, "V4_ABI_VERSION must be 3");
     CHECK(V4_F1_SLOTS == 12u, "V4_F1_SLOTS must be 12");
     CHECK(V4_F1_SLOT_WIDTH == 56u, "V4_F1_SLOT_WIDTH must be 56");
     CHECK(V4_F1_BASE_DIM == 704u, "V4_F1_BASE_DIM must be 704");

@@ -257,7 +257,8 @@ public:
                                   uint32_t max_k,
                                   std::vector<std::vector<ColdWindowSummary>>& out_per_query,
                                   const GeometryKey* expected_geom = nullptr,
-                                  const std::function<void(size_t, const std::function<void(size_t, size_t)>&)>& parallel_chunks = nullptr) const;
+                                  const std::function<void(size_t, const std::function<void(size_t, size_t)>&)>& parallel_chunks = nullptr,
+                                  bool exact_fp16_scan = false) const;
     void query_warm_catalog_batch(const float* queries_z,
                                   uint32_t n_queries,
                                   uint64_t now_ms,
@@ -313,8 +314,6 @@ private:
     bool convert_warm_to_cold_locked(const WarmWindowEntry& w, const GeometryProfile* geom);
     void enforce_warm_budget_locked(const GeometryProfile* geom);
     void enforce_cold_budget_locked();
-    size_t pick_warm_victim_locked() const;
-    size_t pick_cold_victim_locked() const;
 
     SlabStoreConfig    cfg_;
     LogicalIdAllocator id_alloc_;
@@ -337,19 +336,31 @@ private:
 
     void rebuild_warm_caches_locked();
     void rebuild_cold_caches_locked();
+    size_t pick_warm_victim_locked();
+    size_t pick_cold_victim_locked();
 
-    size_t                                                         warm_evict_cursor_ = 0u;
+    uint64_t                                                       next_warm_seq_     = 1ULL;
+    uint64_t                                                       next_cold_seq_     = 1ULL;
     size_t                                                         warm_opt_cnt_      = 0u;
     size_t                                                         warm_rare_cnt_     = 0u;
-    size_t                                                         cold_evict_cursor_ = 0u;
     size_t                                                         cold_opt_cnt_      = 0u;
     size_t                                                         cold_rare_cnt_     = 0u;
     std::vector<WarmWindowEntry>                                   warm_entries_;
+    std::vector<uint64_t>                                          warm_seqs_;        // logical insertion order
+    std::unordered_map<uint64_t, size_t>                           warm_seq_to_idx_;
+    std::deque<uint64_t>                                           warm_all_q_;
+    std::deque<uint64_t>                                           warm_normal_q_;
+    std::deque<uint64_t>                                           warm_rare_q_;
     std::vector<int8_t>                                            warm_z_start_q8_;  // [N_warm * V4_DIM]
     std::vector<int8_t>                                            warm_z_end_q8_;    // [N_warm * V4_DIM]
     std::unordered_map<LogicalId, size_t, LogicalIdHash>           warm_act_index_;   // act_id/window_id -> newest idx
     std::vector<ColdWindowSummary>                                 cold_summaries_;
     std::vector<RetentionClass>                                    cold_classes_;
+    std::vector<uint64_t>                                          cold_seqs_;        // logical insertion order
+    std::unordered_map<uint64_t, size_t>                           cold_seq_to_idx_;
+    std::deque<uint64_t>                                           cold_all_q_;
+    std::deque<uint64_t>                                           cold_normal_q_;
+    std::deque<uint64_t>                                           cold_rare_q_;
     std::vector<uint8_t>                                           cold_exact_flags_; // [N_cold] compact SoA
     std::vector<GeometryKey>                                       cold_geom_keys_;   // [N_cold] compact SoA
     std::vector<int8_t>                                            cold_z_start_q8_;  // [N_cold * V4_DIM]
