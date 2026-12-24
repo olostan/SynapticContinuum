@@ -1419,6 +1419,14 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"relation_route_hits\":" << m.relation_route_hits
        << ",\"revision_route_hits\":" << m.revision_route_hits
        << ",\"p1_scope_rejected\":" << m.p1_scope_rejected
+       << ",\"endogenous_p1_candidates\":" << m.endogenous_p1_candidates
+       << ",\"a3_pre_shortlist_hits\":" << m.a3_pre_shortlist_hits
+       << ",\"ast_obs_writes\":" << m.ast_obs_writes
+       << ",\"ast_tension_sweeps\":" << m.ast_tension_sweeps
+       << ",\"ast_tension_quiet_skips\":" << m.ast_tension_quiet_skips
+       << ",\"ast_query_hits\":" << m.ast_query_hits
+       << ",\"ast_w_obs_frob\":" << m.ast_w_obs_frob
+       << ",\"ast_w_endo_frob\":" << m.ast_w_endo_frob
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

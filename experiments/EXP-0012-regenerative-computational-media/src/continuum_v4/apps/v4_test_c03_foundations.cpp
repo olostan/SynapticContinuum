@@ -1,0 +1,231 @@
+// SynapticContinuum V4 — Campaign 03 Foundations & Integrity Unit Tests.
+// Verifies:
+//   1. ActivitySilentTrace non-verbatim 2-hop consolidation vs inhibited & sham.
+//   2. State-dependent legitimate quiet (tension_quiet_skips > 0 once resolved/habituated).
+//   3. Provenance Frobenius norm cap on W_endo_ (zero runaway / self-confirming hallucination).
+//   4. Exact serialize/deserialize round-trip parity.
+//   5. ContextBuilder internal causal ordering for same-watermark endogenous P1
+//      without violating external public_release_seq watermark safeguards.
+
+#include "../common/v4_math_hd.hpp"
+#include "../runtime/activity_silent_trace.hpp"
+#include "../runtime/context_builder.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <random>
+#include <vector>
+
+using namespace v4;
+
+namespace {
+
+void rand_unit256(std::mt19937& rng, float out[V4_DIM]) {
+    std::normal_distribution<float> nd(0.0f, 1.0f);
+    for (uint32_t i = 0; i < V4_DIM; ++i) out[i] = nd(rng);
+    v4_normalize_safe(out, out, V4_DIM);
+}
+
+void mix_unit256(const float a[V4_DIM], float wa, const float b[V4_DIM], float wb, float out[V4_DIM]) {
+    for (uint32_t i = 0; i < V4_DIM; ++i) out[i] = wa * a[i] + wb * b[i];
+    v4_normalize_safe(out, out, V4_DIM);
+}
+
+float cos256(const float a[V4_DIM], const float b[V4_DIM]) {
+    return v4_vec_dot(a, b, V4_DIM);
+}
+
+bool test_activity_silent_2hop_and_quiet() {
+    std::mt19937 rng(20261224u);
+    float x[V4_DIM], y[V4_DIM], z[V4_DIM], n1[V4_DIM], n2[V4_DIM], yp[V4_DIM], xp[V4_DIM];
+    rand_unit256(rng, x);
+    rand_unit256(rng, y);
+    rand_unit256(rng, z);
+    rand_unit256(rng, n1);
+    rand_unit256(rng, n2);
+    mix_unit256(y, 0.80f, n1, 0.60f, yp);
+    mix_unit256(x, 0.82f, n2, 0.57f, xp);
+
+    ActivitySilentConfig cfg{};
+    cfg.enabled = true;
+    ActivitySilentTrace active(cfg);
+
+    ActivitySilentConfig cfg_inh = cfg;
+    cfg_inh.inhibit_sweeps = true;
+    ActivitySilentTrace inhibited(cfg_inh);
+
+    // Observe X -> Y and Y' -> Z
+    active.observe_transition(x, y, 1000ULL, 10ULL);
+    active.observe_transition(yp, z, 2000ULL, 20ULL);
+    inhibited.observe_transition(x, y, 1000ULL, 10ULL);
+    inhibited.observe_transition(yp, z, 2000ULL, 20ULL);
+
+    // Run 10 tension checks: should sweep early, then settle into legitimate quiet!
+    int swept = 0;
+    for (int t = 0; t < 10; ++t) {
+        if (active.maybe_tension_sweep(3000ULL + static_cast<uint64_t>(t) * 200ULL, 20ULL)) ++swept;
+        (void)inhibited.maybe_tension_sweep(3000ULL + static_cast<uint64_t>(t) * 200ULL, 20ULL);
+    }
+
+    auto st = active.stats();
+    if (swept == 0 || st.tension_quiet_skips == 0) {
+        std::fprintf(stderr, "FAIL: expected sweeps>0 (%d) and quiet_skips>0 (%llu)\n",
+                     swept, static_cast<unsigned long long>(st.tension_quiet_skips));
+        return false;
+    }
+    if (st.w_endo_frob > cfg.max_endo_frob_norm + 1e-4f) {
+        std::fprintf(stderr, "FAIL: w_endo_frob %.4f exceeded cap %.4f\n",
+                     st.w_endo_frob, cfg.max_endo_frob_norm);
+        return false;
+    }
+
+    // Query partial cue X' -> should move closer to Z in active than inhibited!
+    float out_act[V4_DIM]{}, out_inh[V4_DIM]{};
+    float str_act = 0.0f, str_inh = 0.0f;
+    uint64_t wm_act = 0ULL;
+    bool ok_act = active.query_continuation(xp, out_act, str_act, &wm_act);
+    bool ok_inh = inhibited.query_continuation(xp, out_inh, str_inh, nullptr);
+    if (!ok_act || !ok_inh || wm_act > 20ULL) {
+        std::fprintf(stderr, "FAIL: query_continuation failed or watermark leaked (wm=%llu)\n",
+                     static_cast<unsigned long long>(wm_act));
+        return false;
+    }
+    const float sim_act = cos256(out_act, z);
+    const float sim_inh = cos256(out_inh, z);
+    if (sim_act <= sim_inh) {
+        std::fprintf(stderr, "FAIL: active 2-hop sim (%.4f) did not beat inhibited (%.4f)\n",
+                     sim_act, sim_inh);
+        return false;
+    }
+
+    // Serialize / deserialize round-trip parity
+    std::vector<uint8_t> blob;
+    active.serialize(blob);
+    ActivitySilentTrace restored(cfg);
+    if (!restored.deserialize(blob.data(), blob.size())) {
+        std::fprintf(stderr, "FAIL: ActivitySilentTrace deserialize failed\n");
+        return false;
+    }
+    float out_res[V4_DIM]{};
+    float str_res = 0.0f;
+    restored.query_continuation(xp, out_res, str_res, nullptr);
+    float max_diff = 0.0f;
+    for (uint32_t i = 0; i < V4_DIM; ++i) max_diff = std::max(max_diff, std::fabs(out_act[i] - out_res[i]));
+    if (max_diff > 1e-6f) {
+        std::fprintf(stderr, "FAIL: serialize/deserialize diff %.6e\n", max_diff);
+        return false;
+    }
+
+    std::printf("PASS test_activity_silent_2hop_and_quiet (swept=%d quiet_skips=%llu sim_act=%.4f > sim_inh=%.4f frob=%.3f diff=%.1e)\n",
+                swept, static_cast<unsigned long long>(st.tension_quiet_skips),
+                sim_act, sim_inh, st.w_endo_frob, max_diff);
+    return true;
+}
+
+bool test_endogenous_p1_internal_ordering() {
+    SlabStoreConfig scfg{};
+    scfg.n_slabs = 4; scfg.rows_per_slab = 64;
+    SlabStore slabs(scfg);
+    TrajectoryHistoryTable th;
+    GroupHistoryIndex gh;
+    AssociationStore assoc;
+    A3BridgeStore a3;
+    DispositionStore disp;
+    RendezvousConfig rcfg{};
+    rcfg.enabled = true;
+    rcfg.lag_ms = 0ULL;
+    rcfg.birth_min_support = 2u;
+    rcfg.birth_cos_dist = 0.5f;
+    RendezvousIndex rdv(rcfg);
+    GeometryProfile geom;
+    geom.init_matryoshka_identity_scaled(1ULL, 1u);
+
+    std::mt19937 rng(20261225u);
+    float z0[V4_DIM], z1[V4_DIM];
+    rand_unit256(rng, z0);
+    mix_unit256(z0, 0.90f, z0, 0.10f, z1);
+    z1[5] += 0.25f;
+    v4_normalize_safe(z1, z1, V4_DIM);
+
+    TrajId tid{1ULL, 100ULL};
+    ActId a0{1ULL, 10ULL}, a1{1ULL, 11ULL}, head{1ULL, 12ULL};
+    uint32_t sid = slabs.allocate_writing_slab(1000ULL);
+    OccurrenceMeta om0{};
+    om0.act_id = a0; om0.traj_id = tid; om0.role = OccRole::IMAGINED;
+    om0.geom_key = geom.key; om0.receipt_lifetime_ms = 1000ULL; om0.public_release_seq = 50ULL;
+    PhysHint h0{};
+    slabs.append_occurrence(sid, om0, z0, h0);
+    OccurrenceMeta om1 = om0;
+    om1.act_id = a1; om1.receipt_lifetime_ms = 1200ULL;
+    PhysHint h1{};
+    slabs.append_occurrence(sid, om1, z1, h1);
+
+    th.register_branch(tid, TrajId::zero(), a0, h0, 1000ULL);
+    // Two consecutive IMAGINED steps sharing the EXACT SAME public_release_seq = 50!
+    TrajStep s0{};
+    s0.act_id = a0; s0.hint = h0; s0.role = OccRole::IMAGINED; s0.source_time_ms = 1000ULL;
+    s0.receipt_ms = 1000ULL; s0.public_release_seq = 50ULL;
+    std::memcpy(s0.z_256, z0, sizeof(z0));
+    TrajStep s1{};
+    s1.act_id = a1; s1.hint = h1; s1.role = OccRole::IMAGINED; s1.source_time_ms = 1200ULL;
+    s1.receipt_ms = 1200ULL; s1.public_release_seq = 50ULL;  // same sensory watermark!
+    std::memcpy(s1.z_256, z1, sizeof(z1));
+    th.append_step(tid, s0);
+    th.append_step(tid, s1);
+
+    // Put a0 into RendezvousIndex (2 visits to satisfy coherent cluster birth threshold)
+    rdv.observe_visit({WindowId{1ULL, 10ULL}, a0, h0, OccRole::IMAGINED, 1000ULL, 50ULL, tid, GroupId::zero()}, z0);
+    rdv.observe_visit({WindowId{1ULL, 11ULL}, a1, h1, OccRole::IMAGINED, 1200ULL, 50ULL, tid, GroupId::zero()}, z1);
+    rdv.observe_visit({WindowId{1ULL, 10ULL}, a0, h0, OccRole::IMAGINED, 1000ULL, 50ULL, tid, GroupId::zero()}, z0);
+    auto rdv_snap = rdv.snapshot();
+
+    MultiRouteInput mri{};
+    mri.frontier.traj_id = TrajId{1ULL, 200ULL};
+    mri.frontier.head_act_id = head;
+    std::memcpy(mri.z_head, z0, sizeof(z0));
+    mri.head_time_ms = 1500ULL;
+    mri.head_release_seq = 50ULL;
+    mri.now_ms = 1500ULL;
+    mri.geom_ptr = &geom;
+    mri.rdv_snap = rdv_snap;
+
+    // 1. Default C02 (c03_endogenous_p1=false): should find 0 endogenous P1 candidates
+    ContextBuilderConfig cb_off{};
+    cb_off.c03_endogenous_p1 = false;
+    ContextBuilder b_off(cb_off);
+    auto out_off = b_off.build_multi_route(mri, th, gh, slabs, assoc, a3, disp);
+
+    // 2. C03 H0 (c03_endogenous_p1=true): should find >=1 endogenous P1 candidate with watermark <= 50!
+    ContextBuilderConfig cb_on{};
+    cb_on.c03_endogenous_p1 = true;
+    ContextBuilder b_on(cb_on);
+    auto out_on = b_on.build_multi_route(mri, th, gh, slabs, assoc, a3, disp);
+
+    if (out_off.endogenous_p1_candidates != 0u || out_on.endogenous_p1_candidates == 0u) {
+        std::fprintf(stderr, "FAIL: endo_p1 off=%u on=%u\n",
+                     out_off.endogenous_p1_candidates, out_on.endogenous_p1_candidates);
+        return false;
+    }
+    if (out_on.watermarks.max_all() > 50ULL) {
+        std::fprintf(stderr, "FAIL: watermark leaked (%llu > 50)\n",
+                     static_cast<unsigned long long>(out_on.watermarks.max_all()));
+        return false;
+    }
+
+    std::printf("PASS test_endogenous_p1_internal_ordering (off=%u on=%u wm=%llu<=50)\n",
+                out_off.endogenous_p1_candidates, out_on.endogenous_p1_candidates,
+                static_cast<unsigned long long>(out_on.watermarks.max_all()));
+    return true;
+}
+
+}  // namespace
+
+int main() {
+    bool ok = true;
+    ok = test_activity_silent_2hop_and_quiet() && ok;
+    ok = test_endogenous_p1_internal_ordering() && ok;
+    if (!ok) return 1;
+    std::printf("ALL C03 FOUNDATIONS TESTS PASSED\n");
+    return 0;
+}

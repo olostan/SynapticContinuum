@@ -128,6 +128,9 @@ struct ContextBuilderConfig {
     bool       ablate_epistemic       = false;
     bool       ablate_scope           = false;
     bool       ablate_multiscale_time = false;
+    // Campaign 03 H0 explicit toggleable interventions (default false for exact C02 baseline parity)
+    bool       c03_endogenous_p1      = false;
+    bool       c03_protect_assoc_slots = false;
 };
 
 struct ContextBuildInput {
@@ -171,8 +174,9 @@ struct ContextBuildOutput {
     uint32_t            a3_merged_count     = 0;
     uint32_t            relation_route_hits = 0;
     uint32_t            revision_route_hits = 0;
-    uint32_t            p1_scope_rejected   = 0;
-    uint32_t            cold_recalls        = 0;
+    uint32_t            p1_scope_rejected      = 0;
+    uint32_t            endogenous_p1_candidates = 0;
+    uint32_t            cold_recalls           = 0;
     uint32_t            warm_recalls        = 0;
     bool                has_f1_base         = false;
     bool                a1_in_final_slots   = false;

@@ -1250,11 +1250,21 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
                 }
             }
             // Pull valid successor from trajectory history for real P1 candidate (z_i -> y_i)!
+            // PI distinction: separate external evidence-release ordering (public_release_seq >)
+            // from internal causal ordering for endogenous steps sharing the same sensory watermark.
             if (p1_n < V4_P1_MAX_CANDS && p.traj_id.valid()) {
                 auto psteps = traj_hist.walk_own(p.traj_id, 4u);
                 for (size_t k = 1; k < psteps.size(); ++k) {
-                    if (psteps[k].act_id == p.act_id &&
-                        psteps[k - 1].public_release_seq > psteps[k].public_release_seq) {
+                    if (psteps[k].act_id != p.act_id) continue;
+                    const bool ext_adv = (psteps[k - 1].public_release_seq > psteps[k].public_release_seq);
+                    const bool endo_adv =
+                        cfg_.c03_endogenous_p1 &&
+                        (psteps[k - 1].public_release_seq == psteps[k].public_release_seq) &&
+                        (psteps[k - 1].public_release_seq <= in.head_release_seq) &&
+                        (psteps[k - 1].role == OccRole::IMAGINED || psteps[k - 1].role == OccRole::RECALLED) &&
+                        (psteps[k - 1].receipt_ms >= psteps[k].receipt_ms) &&
+                        (psteps[k - 1].act_id != psteps[k].act_id);
+                    if (ext_adv || endo_adv) {
                         ActId ny_id = psteps[k - 1].act_id;
                         WindowId ny_win{};
                         PhysHint ny_hint = psteps[k - 1].hint;
@@ -1274,9 +1284,15 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
                             if (ny_sum) cw.is_summary = 1u;
                             std::memcpy(cw.z_next, ny_z, sizeof(cw.z_next));
                             int64_t dt = static_cast<int64_t>(psteps[k - 1].source_time_ms) - static_cast<int64_t>(psteps[k].source_time_ms);
+                            if (dt <= 0 && endo_adv) {
+                                dt = static_cast<int64_t>(psteps[k - 1].receipt_ms) - static_cast<int64_t>(psteps[k].receipt_ms);
+                            }
                             cw.dt_ms = dt > 0 ? static_cast<float>(dt) : in.horizon_ms;
                             if (ny_rel > out.watermarks.retained_seq) {
                                 out.watermarks.retained_seq = ny_rel;
+                            }
+                            if (endo_adv) {
+                                out.endogenous_p1_candidates += 1u;
                             }
                         }
                         break;
@@ -1519,6 +1535,22 @@ ContextBuildOutput ContextBuilder::build_multi_route(const MultiRouteInput& in,
     auto pick_gen2_slot = [&]() -> uint32_t {
         for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
             if (!out.item.slots[s].present) return s;
+        }
+        if (cfg_.c03_protect_assoc_slots) {
+            // Explicit experimental intervention: protect active A1(5), A3(6), primary ANN(7),
+            // and COLD_SUMMARY(11) from being overwritten by REVISION_TARGET/RELATION_REF floods.
+            static constexpr uint32_t kProtectedEvictOrder[] = {10u, 9u, 8u, 4u};
+            for (uint32_t s : kProtectedEvictOrder) {
+                const auto rt = out.item.slots[s].discovery_route;
+                if (rt != DiscoveryRoute::REVISION_TARGET &&
+                    rt != DiscoveryRoute::RELATION_REF &&
+                    rt != DiscoveryRoute::A1_PRIMED &&
+                    rt != DiscoveryRoute::A3_BRIDGE &&
+                    rt != DiscoveryRoute::COLD_SUMMARY) {
+                    return s;
+                }
+            }
+            return V4_NO_SLOT;
         }
         // Prefer replacing non-OWN, non-GEN2 slots from back to front (11, 10, 8, 7, 6, 5, 4)
         static constexpr uint32_t kEvictOrder[] = {11u, 10u, 9u, 8u, 7u, 6u, 5u, 4u};
