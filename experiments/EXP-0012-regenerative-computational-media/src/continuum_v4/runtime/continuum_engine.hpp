@@ -692,10 +692,38 @@ private:
     struct RevivalProv {
         uint8_t  origin_kind = 0u;  // 1=rdv_dormant, 2=cmod_endo_retro
         bool     from_deep   = false;
-        uint64_t source_seq  = 0ULL;
+        uint64_t source_seq  = 0ULL; // matched parked frontier's head_release_seq (not reservoir cue event ID)
         float    sim         = 0.0f;
     };
-    std::unordered_map<uint64_t, RevivalProv> revival_prov_by_traj_;
+    struct TrajProvKey {
+        uint64_t ns_epoch  = 0ULL;
+        uint64_t local_seq = 0ULL;
+        bool operator==(const TrajProvKey& o) const {
+            return ns_epoch == o.ns_epoch && local_seq == o.local_seq;
+        }
+    };
+    struct TrajProvKeyHash {
+        size_t operator()(const TrajProvKey& k) const noexcept {
+            return std::hash<uint64_t>{}(k.ns_epoch) ^ (std::hash<uint64_t>{}(k.local_seq) * 0x9E3779B97F4A7C15ULL);
+        }
+    };
+    static constexpr size_t kMaxRevivalProv = 512u;
+    std::unordered_map<TrajProvKey, RevivalProv, TrajProvKeyHash> revival_prov_by_traj_;
+    std::deque<TrajProvKey> revival_prov_order_;
+    void record_revival_prov(const TrajId& tid, const RevivalProv& prov) {
+        const TrajProvKey key{tid.id.ns_epoch, tid.id.local_seq};
+        auto it = revival_prov_by_traj_.find(key);
+        if (it != revival_prov_by_traj_.end()) {
+            it->second = prov;
+            return;
+        }
+        while (revival_prov_order_.size() >= kMaxRevivalProv) {
+            revival_prov_by_traj_.erase(revival_prov_order_.front());
+            revival_prov_order_.pop_front();
+        }
+        revival_prov_by_traj_.emplace(key, prov);
+        revival_prov_order_.push_back(key);
+    }
     std::vector<uint32_t>          slab_synced_len_;
     std::unordered_set<uint64_t>   applied_credits_;
     std::vector<uint64_t>          wait_winners_;

@@ -997,10 +997,11 @@ void ContinuumEngine::maybe_revive_dormant_endogenous(uint64_t lifetime_ms, cons
     child.due_lifetime_ms = lifetime_ms;
     child.status = FrontierStatus::READY;
     child.last_role = OccRole::RECALLED;
+    const uint64_t parked_head_seq = fd.head_release_seq;
     traj_hist_->register_branch(child.traj_id, fd.traj_id, fd.head_act_id, fd.head_hint, lifetime_ms);
-    frontiers_.push_back(child);
-    revival_prov_by_traj_[child.traj_id.id.local_seq] =
-        RevivalProv{2u, rev.from_deep_reservoir, fd.head_release_seq, best_sim};
+    record_revival_prov(child.traj_id,
+                        RevivalProv{2u, rev.from_deep_reservoir, parked_head_seq, best_sim});
+    frontiers_.push_back(child); // Note: fd reference must NOT be accessed after push_back
     std::lock_guard<std::mutex> slk(stats_mu_);
     metrics_.dormant_revivals += 1ULL;
     metrics_.cmod_endo_dormant_revivals += 1ULL;
@@ -2186,7 +2187,8 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
             cap.source_id_hash_known = (om.source_id_hash != 0ULL);
             cap.max_public_release_seq = om.max_public_release_seq;
             cap.branch_local_steps = om.branch_local_steps;
-            if (auto it_rp = revival_prov_by_traj_.find(fd.traj_id.id.local_seq);
+            if (auto it_rp = revival_prov_by_traj_.find(
+                    TrajProvKey{fd.traj_id.id.ns_epoch, fd.traj_id.id.local_seq});
                 it_rp != revival_prov_by_traj_.end()) {
                 cap.revival_origin_kind = it_rp->second.origin_kind;
                 cap.revival_from_deep = it_rp->second.from_deep;
