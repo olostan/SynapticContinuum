@@ -104,7 +104,9 @@ struct EngineConfig {
     bool            world_split_explicit = false;
     std::string     c02_items_path;
     std::string     c02_split           = "all";  // all|train_dev|holdout_relation|holdout_scope|holdout_time|holdout_suffix_swap
+    bool            c02_split_explicit  = false;
     uint8_t         c02_suffix_swap_arm = 0u;     // 0=A, 1=B
+    bool            c02_suffix_swap_arm_explicit = false;
     bool            c02_strip_metadata  = false;  // Track 2a: strip world relations/revisions & set ScopeKind::UNKNOWN
     uint8_t         c02_flip_source_reliability = 0u;  // Track 2a: swap source_id_hash reliability in train_dev only
     bool            enable_native_acquisition   = false;  // Track 2b: native experience-driven reliability/revisions

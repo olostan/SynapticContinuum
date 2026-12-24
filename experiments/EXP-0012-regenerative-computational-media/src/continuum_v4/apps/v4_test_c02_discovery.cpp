@@ -414,12 +414,213 @@ void test_same_split_continuation(const std::string& fixture_path,
     fs::remove_all(ckpt_dir, ec);
 }
 
+void test_fork_from_distinct_split(const std::string& fixture_path,
+                                   const std::string& items_path,
+                                   const std::string& tmp_root) {
+    const std::string ckpt_dir = tmp_root + "/b2_fork_parent_ckpt";
+    std::error_code ec;
+    fs::remove_all(ckpt_dir, ec);
+    fs::create_directories(ckpt_dir, ec);
+
+    uint64_t p1_rel_seq = 0;
+    {
+        EngineConfig cfg = make_base_cfg(fixture_path, items_path, "train_dev");
+        cfg.c02_split_explicit = true;
+        cfg.ckpt_out_dir = ckpt_dir;
+        ContinuumEngine eng;
+        std::string err;
+        if (!eng.init(cfg, create_cpu_backend(), &err)) {
+            std::printf("[FAIL] b2_fork phase1 init: %s\n", err.c_str());
+            ++g_failures;
+            return;
+        }
+        uint64_t t_ms = 0;
+        for (int i = 0; i < 65; ++i) {
+            t_ms += 25ULL;
+            if (!eng.step(t_ms, &err)) {
+                std::printf("[FAIL] b2_fork phase1 step %d: %s\n", i, err.c_str());
+                ++g_failures;
+                eng.shutdown();
+                return;
+            }
+        }
+        p1_rel_seq = eng.c02_world() ? eng.c02_world()->public_release_seq() : 0ULL;
+        const uint64_t real_wall_ms = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count());
+        if (!eng.save_checkpoint(real_wall_ms, /*force=*/true, &err)) {
+            std::printf("[FAIL] b2_fork save_checkpoint: %s\n", err.c_str());
+            ++g_failures;
+            eng.shutdown();
+            return;
+        }
+        eng.shutdown();
+    }
+
+    // Fork using ONLY fork_from_dir + ckpt_out_dir (ckpt_in_dir empty) with explicit distinct split holdout_scope
+    const std::string child_ckpt_dir = tmp_root + "/b2_fork_child_ckpt";
+    fs::remove_all(child_ckpt_dir, ec);
+    fs::create_directories(child_ckpt_dir, ec);
+    {
+        EngineConfig cfg = make_base_cfg(fixture_path, items_path, "holdout_scope");
+        cfg.c02_split_explicit = true;
+        cfg.ckpt_in_dir = "";
+        cfg.fork_from_dir = ckpt_dir;
+        cfg.ckpt_out_dir = child_ckpt_dir;
+        ContinuumEngine eng;
+        std::string err;
+        if (!eng.init(cfg, create_cpu_backend(), &err)) {
+            std::printf("[FAIL] b2_fork child init: %s\n", err.c_str());
+            ++g_failures;
+            return;
+        }
+        const EngineMetrics m0 = eng.metrics();
+        check(m0.restore_transition_applied, "b2_fork_distinct: restore_transition_applied == true");
+        check(eng.c02_world() && eng.c02_world()->split() == C02Split::HOLDOUT_SCOPE,
+              "b2_fork_distinct: active schedule is HOLDOUT_SCOPE");
+        check(m0.effective_world_split == "c02:holdout_scope",
+              "b2_fork_distinct: effective_world_split == c02:holdout_scope");
+        check(m0.restore_transition_release_seq >= p1_rel_seq,
+              "b2_fork_distinct: transition release_seq >= parent");
+
+        uint64_t t_ms = 0;
+        for (int i = 0; i < 160; ++i) {
+            t_ms += 25ULL;
+            if (!eng.step(t_ms, &err)) {
+                std::printf("[FAIL] b2_fork child step %d: %s\n", i, err.c_str());
+                ++g_failures;
+                eng.shutdown();
+                return;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        for (int w = 0; w < 40 && eng.metrics().evidence_matched == 0; ++w) {
+            t_ms += 25ULL;
+            (void)eng.step(t_ms, &err);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        const EngineMetrics m2 = eng.metrics();
+        std::printf("  b2_fork_distinct: eff=%s obs=%llu ev=%llu leak=%llu\n",
+                    m2.effective_world_split.c_str(),
+                    static_cast<unsigned long long>(m2.observed_ingested),
+                    static_cast<unsigned long long>(m2.evidence_matched),
+                    static_cast<unsigned long long>(m2.leaked_rejected));
+        check(m2.observed_ingested > 0, "b2_fork_distinct: ingested holdout_scope obs");
+        check(m2.evidence_matched > 0, "b2_fork_distinct: settled evidence_matched > 0");
+        check(m2.leaked_rejected == 0, "b2_fork_distinct: leaked_rejected == 0");
+        eng.shutdown();
+    }
+
+    fs::remove_all(ckpt_dir, ec);
+    fs::remove_all(child_ckpt_dir, ec);
+}
+
+void test_restore_omitted_split_inherits_saved(const std::string& fixture_path,
+                                               const std::string& items_path,
+                                               const std::string& tmp_root) {
+    const std::string ckpt_dir = tmp_root + "/b2_inherit_ckpt";
+    std::error_code ec;
+    fs::remove_all(ckpt_dir, ec);
+    fs::create_directories(ckpt_dir, ec);
+
+    uint64_t p1_obs = 0;
+    uint64_t p1_rel_seq = 0;
+    {
+        EngineConfig cfg = make_base_cfg(fixture_path, items_path, "train_dev");
+        cfg.c02_split_explicit = true;
+        cfg.ckpt_out_dir = ckpt_dir;
+        ContinuumEngine eng;
+        std::string err;
+        if (!eng.init(cfg, create_cpu_backend(), &err)) {
+            std::printf("[FAIL] b2_inherit phase1 init: %s\n", err.c_str());
+            ++g_failures;
+            return;
+        }
+        uint64_t t_ms = 0;
+        for (int i = 0; i < 65; ++i) {
+            t_ms += 25ULL;
+            if (!eng.step(t_ms, &err)) {
+                std::printf("[FAIL] b2_inherit phase1 step %d: %s\n", i, err.c_str());
+                ++g_failures;
+                eng.shutdown();
+                return;
+            }
+        }
+        p1_obs = eng.metrics().observed_ingested;
+        p1_rel_seq = eng.c02_world() ? eng.c02_world()->public_release_seq() : 0ULL;
+        const uint64_t real_wall_ms = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count());
+        if (!eng.save_checkpoint(real_wall_ms, /*force=*/true, &err)) {
+            std::printf("[FAIL] b2_inherit save_checkpoint: %s\n", err.c_str());
+            ++g_failures;
+            eng.shutdown();
+            return;
+        }
+        eng.shutdown();
+    }
+
+    // Ordinary restore with omitted --c02-split / --c02-suffix-swap-arm (defaults: "all", 0, explicit=false)
+    {
+        EngineConfig cfg = make_base_cfg(fixture_path, items_path, "all");
+        cfg.c02_split_explicit = false;
+        cfg.c02_suffix_swap_arm = 0u;
+        cfg.c02_suffix_swap_arm_explicit = false;
+        cfg.ckpt_in_dir = ckpt_dir;
+        ContinuumEngine eng;
+        std::string err;
+        if (!eng.init(cfg, create_cpu_backend(), &err)) {
+            std::printf("[FAIL] b2_inherit restore init: %s\n", err.c_str());
+            ++g_failures;
+            return;
+        }
+        const EngineMetrics m0 = eng.metrics();
+        const size_t cur0 = eng.c02_world() ? eng.c02_world()->active_cursor() : 0u;
+        const uint64_t rel0 = eng.c02_world() ? eng.c02_world()->public_release_seq() : 0ULL;
+        check(!m0.restore_transition_applied, "b2_inherit: restore_transition_applied == false");
+        check(eng.c02_world() && eng.c02_world()->split() == C02Split::TRAIN_DEV,
+              "b2_inherit: inherited saved TRAIN_DEV split");
+        check(m0.effective_world_split == "c02:train_dev",
+              "b2_inherit: effective_world_split == c02:train_dev");
+        check(cur0 == p1_obs, "b2_inherit: cursor preserved exactly");
+        check(rel0 == p1_rel_seq, "b2_inherit: release_seq preserved exactly");
+
+        uint64_t t_ms = 0;
+        for (int i = 0; i < 40; ++i) {
+            t_ms += 25ULL;
+            if (!eng.step(t_ms, &err)) {
+                std::printf("[FAIL] b2_inherit step %d: %s\n", i, err.c_str());
+                ++g_failures;
+                eng.shutdown();
+                return;
+            }
+        }
+        const EngineMetrics m2 = eng.metrics();
+        const size_t cur2 = eng.c02_world() ? eng.c02_world()->active_cursor() : 0u;
+        const uint64_t rel2 = eng.c02_world() ? eng.c02_world()->public_release_seq() : 0ULL;
+        std::printf("  b2_inherit: eff=%s cur=%zu->%zu rel=%llu->%llu new_obs=%llu leak=%llu\n",
+                    m2.effective_world_split.c_str(),
+                    cur0, cur2,
+                    static_cast<unsigned long long>(rel0),
+                    static_cast<unsigned long long>(rel2),
+                    static_cast<unsigned long long>(m2.observed_ingested),
+                    static_cast<unsigned long long>(m2.leaked_rejected));
+        check(m2.observed_ingested > 0, "b2_inherit: continued ingesting train_dev");
+        check(cur2 == p1_obs + m2.observed_ingested, "b2_inherit: cursor monotonic (zero replay/skip)");
+        check(rel2 == p1_rel_seq + m2.observed_ingested, "b2_inherit: release_seq monotonic");
+        check(m2.leaked_rejected == 0, "b2_inherit: leaked_rejected == 0");
+        eng.shutdown();
+    }
+
+    fs::remove_all(ckpt_dir, ec);
+}
+
 }  // namespace
 
 int main() {
     const std::string fixture_path = "/mnt/work/v4_scratch/campaign02/v4_world_dev_c02_eg2.bin";
     const std::string items_path = "configs/v4_world_dev_c02_items.json";
-    const std::string tmp_root = "/mnt/work/v4_scratch/campaign02/build_v4c2_gate";
+    const std::string tmp_root = "/mnt/work/v4_scratch/campaign02/build_v4c2_b2fix";
 
     if (!fs::exists(fixture_path) || !fs::exists(items_path)) {
         std::printf("[FAIL] missing fixtures: %s or %s\n", fixture_path.c_str(), items_path.c_str());
@@ -428,6 +629,8 @@ int main() {
 
     test_split_transition_restore(fixture_path, items_path, tmp_root);
     test_same_split_continuation(fixture_path, items_path, tmp_root);
+    test_fork_from_distinct_split(fixture_path, items_path, tmp_root);
+    test_restore_omitted_split_inherits_saved(fixture_path, items_path, tmp_root);
     test_silence_consolidation(fixture_path, items_path);
 
     if (g_failures == 0) {

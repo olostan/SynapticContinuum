@@ -1235,14 +1235,22 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
                 saved_arm);
             C02Split req_split = saved_split;
             const bool have_req = !cfg_.c02_split.empty() && parse_c02_split_name(cfg_.c02_split, req_split);
+            const bool split_requested = cfg_.c02_split_explicit ||
+                                         (!cfg_.c02_split.empty() && cfg_.c02_split != "all");
+            const bool arm_requested = cfg_.c02_suffix_swap_arm_explicit;
+            const C02Split target_split = (split_requested && have_req) ? req_split : saved_split;
+            const uint8_t target_arm = arm_requested
+                                           ? static_cast<uint8_t>(cfg_.c02_suffix_swap_arm & 1u)
+                                           : static_cast<uint8_t>(saved_arm & 1u);
             const bool is_split_transition =
-                have_saved && !cfg_.ckpt_in_dir.empty() &&
-                ((have_req && req_split != saved_split) ||
-                 (saved_split == C02Split::HOLDOUT_SUFFIX_SWAP &&
-                  (cfg_.c02_suffix_swap_arm & 1u) != (saved_arm & 1u)));
+                have_saved &&
+                ((split_requested && have_req && req_split != saved_split) ||
+                 (arm_requested && target_split == C02Split::HOLDOUT_SUFFIX_SWAP &&
+                  target_arm != static_cast<uint8_t>(saved_arm & 1u)));
 
             if (!is_split_transition) {
-                // Faithful same-split continuation: preserve cursor, release_seq, next_due_ms, last_sim_ms,
+                // Faithful same-split continuation (shared across --ckpt-in and --fork-from):
+                // inherit saved split/arm, cursor, release_seq, next_due_ms, last_sim_ms,
                 // and all pending eligible open EvidenceMatcher commitments.
                 (void)c02_world_->deserialize_state(rr.payload.dev_world_c02_state.data(),
                                                     rr.payload.dev_world_c02_state.size());
@@ -1250,7 +1258,9 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
                     c02_world_->set_silence_window(cfg_.silence_start_ms, cfg_.silence_end_ms);
                 }
             } else {
-                // Explicit distinct split/arm transition: keep restored native/store state, advance new split cleanly.
+                // Explicit distinct split/arm transition (shared across --ckpt-in and --fork-from):
+                // keep restored native/store state, configure target split/arm, advance cleanly.
+                c02_world_->select_split_arm(target_split, target_arm);
                 const uint64_t floor_sim_ms = std::max<uint64_t>(sim_clock_ms_, world_ ? world_->current_sim_ms() : uint64_t{0});
                 c02_world_->set_release_seq_floor(last_rel_seq_, floor_sim_ms);
                 if (matcher_) {
@@ -1302,7 +1312,17 @@ EngineMetrics ContinuumEngine::metrics() const {
     }
     out.learning_frozen = cfg_.freeze_learning;
     if (c02_world_ && c02_world_->loaded()) {
-        out.effective_world_split = "c02:" + cfg_.c02_split;
+        auto c02_sp_name = [](C02Split sp) -> const char* {
+            switch (sp) {
+                case C02Split::TRAIN_DEV: return "train_dev";
+                case C02Split::HOLDOUT_RELATION: return "holdout_relation";
+                case C02Split::HOLDOUT_SCOPE: return "holdout_scope";
+                case C02Split::HOLDOUT_TIME: return "holdout_time";
+                case C02Split::HOLDOUT_SUFFIX_SWAP: return "holdout_suffix_swap";
+                default: return "all";
+            }
+        };
+        out.effective_world_split = std::string("c02:") + c02_sp_name(c02_world_->split());
         out.effective_n_tracks = std::max<uint32_t>(1u, cfg_.n_tracks);
     } else if (world_) {
         out.effective_world_split = world_split_name_compat(world_effective_split_compat(*world_));

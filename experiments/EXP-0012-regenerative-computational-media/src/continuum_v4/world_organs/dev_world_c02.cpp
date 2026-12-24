@@ -720,4 +720,11 @@ void DevWorldC02::set_release_seq_floor(uint64_t min_seq, uint64_t start_sim_ms)
     next_due_ms_ = std::max(next_due_ms_, start_sim_ms);
 }
 
+void DevWorldC02::select_split_arm(C02Split split, uint8_t arm) {
+    cfg_.split = split;
+    cfg_.suffix_swap_arm = static_cast<uint8_t>(arm & 1u);
+    rebuild_active_schedule();
+    active_cursor_ = 0;
+}
+
 }  // namespace v4

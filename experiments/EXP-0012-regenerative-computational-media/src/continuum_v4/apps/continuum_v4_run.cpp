@@ -358,9 +358,10 @@ int main(int argc, char** argv) {
         else if (arg == "--enable-silence-consolidation") cfg.enable_silence_consolidation = true;
         else if (arg == "--silence-sham-replay") cfg.silence_sham_replay = true;
         else if (arg == "--c02-items") cfg.c02_items_path = need("--c02-items");
-        else if (arg == "--c02-split") cfg.c02_split = need("--c02-split");
+        else if (arg == "--c02-split") { cfg.c02_split = need("--c02-split"); cfg.c02_split_explicit = true; }
         else if (arg == "--c02-suffix-swap-arm") {
             cfg.c02_suffix_swap_arm = static_cast<uint8_t>(std::stoul(need("--c02-suffix-swap-arm")) & 1u);
+            cfg.c02_suffix_swap_arm_explicit = true;
         }
         else if (arg == "--c02-strip-metadata") cfg.c02_strip_metadata = true;
         else if (arg == "--c02-flip-source-reliability") {
