@@ -939,7 +939,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
 std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_payload(uint64_t now_wall_ms) const {
     auto pp = std::make_shared<CheckpointPayload>();
     CheckpointPayload& p = *pp;
-    p.schema_version = 8u;
+    p.schema_version = 9u;
     p.ns_epoch = slab_store_->id_alloc().ns_epoch();
     p.saved_wall_epoch_ms = now_wall_ms ? now_wall_ms : wall_now_ms();
     {
@@ -1483,19 +1483,26 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"ast_w_endo_frob\":" << m.ast_w_endo_frob
        << ",\"cmod_obs_writes\":" << m.cmod_obs_writes
        << ",\"cmod_revision_updates\":" << m.cmod_revision_updates
+       << ",\"cmod_native_conflicts\":" << m.cmod_native_conflicts
        << ",\"cmod_retro_sweeps\":" << m.cmod_retro_sweeps
        << ",\"cmod_retro_quiet_skips\":" << m.cmod_retro_quiet_skips
        << ",\"cmod_endo_dormant_revivals\":" << m.cmod_endo_dormant_revivals
+       << ",\"cmod_deep_revivals\":" << m.cmod_deep_revivals
        << ",\"cmod_cross_traj_transfers\":" << m.cmod_cross_traj_transfers
        << ",\"cmod_cross_traj_rejects\":" << m.cmod_cross_traj_rejects
        << ",\"cmod_scope_rejects\":" << m.cmod_scope_rejects
+       << ",\"cmod_meta_updates\":" << m.cmod_meta_updates
        << ",\"cmod_query_hits\":" << m.cmod_query_hits
        << ",\"cmod_priority_reorders\":" << m.cmod_priority_reorders
        << ",\"cmod_active_concerns\":" << m.cmod_active_concerns
        << ",\"cmod_active_causes\":" << m.cmod_active_causes
+       << ",\"cmod_deep_reservoir_size\":" << m.cmod_deep_reservoir_size
        << ",\"cmod_mean_active_sig\":" << m.cmod_mean_active_sig
        << ",\"cmod_w_rev_frob\":" << m.cmod_w_rev_frob
        << ",\"cmod_w_endo_frob\":" << m.cmod_w_endo_frob
+       << ",\"cmod_meta_law_w\":[" << m.cmod_meta_law_w[0] << "," << m.cmod_meta_law_w[1] << ","
+       << m.cmod_meta_law_w[2] << "," << m.cmod_meta_law_w[3] << ","
+       << m.cmod_meta_law_w[4] << "," << m.cmod_meta_law_w[5] << "]"
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

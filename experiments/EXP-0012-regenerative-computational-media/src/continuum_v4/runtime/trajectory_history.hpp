@@ -29,7 +29,8 @@ struct TrajStep {
     uint64_t   track_hint         = 0;
     ScopeId    scope_id;
     uint32_t   time_domain_id     = 1u;
-    uint32_t   pad_td             = 0u;
+    uint8_t    scope_kind         = 0u;  // Explicit ScopeKind provenance (0=UNKNOWN -> fail-closed on cross-traj!)
+    uint8_t    pad_td[3]          = {0u, 0u, 0u};
     float      z_256[V4_DIM];
 
     TrajStep() { std::memset(z_256, 0, sizeof(z_256)); }

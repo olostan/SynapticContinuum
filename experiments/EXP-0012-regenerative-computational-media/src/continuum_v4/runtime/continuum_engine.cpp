@@ -465,11 +465,10 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
             if (err) *err = "transplant-sig-from failed: donor release watermark exceeds recipient (cross-prefix leak)";
             return false;
         }
-        const bool ok_tx = cfg_.transplant_sig_wendo_only
-            ? significance_field_->transplant_wendo_only(trr.payload.significance_field_state.data(),
-                                                         trr.payload.significance_field_state.size())
-            : significance_field_->deserialize(trr.payload.significance_field_state.data(),
-                                               trr.payload.significance_field_state.size());
+        const bool ok_tx = significance_field_->transplant_part(
+            trr.payload.significance_field_state.data(),
+            trr.payload.significance_field_state.size(),
+            cfg_.transplant_sig_part);
         if (!ok_tx) {
             if (err) *err = "transplant-sig-from failed: corrupt or incompatible significance_field_state payload";
             return false;
@@ -1202,6 +1201,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 ts.track_hint = cp.track_hint;
                 ts.scope_id = om.scope_id;
                 ts.time_domain_id = cp.rep_time.time_domain_id;
+                ts.scope_kind = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
                 std::memcpy(ts.z_256, cp.z256, sizeof(ts.z_256));
                 traj_hist_->append_step(obs_traj, ts);
             }
@@ -1899,6 +1899,9 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         ts.act_id = om.act_id; ts.hint = new_hint; ts.group_id = fd.group_id;
         ts.role = OccRole::IMAGINED; ts.source_time_ms = lifetime_ms; ts.receipt_ms = lifetime_ms;
         ts.public_release_seq = om.max_public_release_seq;
+        ts.scope_id = fd.scope_id;
+        ts.time_domain_id = fd.time_domain_id;
+        ts.scope_kind = fd.scope_kind;
         std::memcpy(ts.z_256, bo.primary_z_fp32, sizeof(ts.z_256));
         traj_hist_->append_step(fd.traj_id, ts);
 
@@ -2345,25 +2348,40 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                                     // other_steps[0] is latest, other_steps[1] is predecessor
                                     const auto& o_to = other_steps[0];
                                     const auto& o_from = other_steps[1];
+                                    // PI-2 Strict Provenance Integrity: NEVER substitute recipient fd's context
+                                    // for missing donor scope_kind or time_domain_id! Require explicit matching
+                                    // provenance on both donor endpoints (o_from and o_to) or fail closed.
                                     if (o_to.public_release_seq <= last_rel_seq_ &&
                                         o_from.public_release_seq <= last_rel_seq_) {
-                                        uint8_t other_sk = 0u;
-                                        if (scope_store_ && o_to.scope_id.valid()) {
+                                        uint8_t other_sk = o_to.scope_kind;
+                                        if (other_sk == 0u && scope_store_ && o_to.scope_id.valid()) {
                                             auto sv = scope_store_->snapshot();
                                             ScopeRecord sr{};
                                             if (sv && sv->lookup(o_to.scope_id, sr)) {
                                                 other_sk = static_cast<uint8_t>(sr.kind);
                                             }
-                                        } else if (o_to.depicted_hint != 0u) {
-                                            other_sk = static_cast<uint8_t>(ScopeKind::DEPICTED_MEDIA);
-                                        } else {
-                                            other_sk = fd.scope_kind;
                                         }
-                                        (void)significance_field_->observe_cross_traj_transfer(
-                                            bo.primary_z_fp32, o_from.z_256, o_to.z_256,
-                                            fd.time_domain_id, fd.scope_kind,
-                                            fd.time_domain_id, other_sk,
-                                            lifetime_ms, om.max_public_release_seq);
+                                        uint8_t other_from_sk = o_from.scope_kind;
+                                        if (other_from_sk == 0u && scope_store_ && o_from.scope_id.valid()) {
+                                            auto sv = scope_store_->snapshot();
+                                            ScopeRecord sr{};
+                                            if (sv && sv->lookup(o_from.scope_id, sr)) {
+                                                other_from_sk = static_cast<uint8_t>(sr.kind);
+                                            }
+                                        }
+                                        const uint32_t other_td = o_to.time_domain_id;
+                                        const bool donor_prov_ok =
+                                            (other_sk != 0u) && (other_from_sk != 0u) &&
+                                            (other_td != 0u) && (o_from.time_domain_id == other_td) &&
+                                            (SignificanceField::scope_bucket_of(other_from_sk) ==
+                                             SignificanceField::scope_bucket_of(other_sk));
+                                        if (donor_prov_ok) {
+                                            (void)significance_field_->observe_cross_traj_transfer(
+                                                bo.primary_z_fp32, o_from.z_256, o_to.z_256,
+                                                fd.time_domain_id, fd.scope_kind,
+                                                other_td, other_sk,
+                                                lifetime_ms, om.max_public_release_seq);
+                                        }
                                     }
                                 }
                             }
@@ -3057,7 +3075,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                         float sig_bias = 0.0f;
                         uint64_t sig_wm = 0ULL;
                         if (significance_field_->query_interpretation(local_mri.z_head, fd.time_domain_id, fd.scope_kind,
-                                                                      sig_z, sig_str, sig_bias, &sig_wm) &&
+                                                                      sig_z, sig_str, sig_bias, &sig_wm,
+                                                                      metrics_.in_silence) &&
                             sig_wm <= batch_last_rel_seq) {
                             uint32_t slot_k = V4_P1_MAX_CANDS - 1u;
                             for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
@@ -3282,17 +3301,22 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         auto sfs = significance_field_->stats();
         metrics_.cmod_obs_writes = sfs.obs_writes;
         metrics_.cmod_revision_updates = sfs.revision_updates;
+        metrics_.cmod_native_conflicts = sfs.native_conflicts;
         metrics_.cmod_retro_sweeps = sfs.retro_sweeps;
         metrics_.cmod_retro_quiet_skips = sfs.retro_quiet_skips;
+        metrics_.cmod_deep_revivals = sfs.deep_revivals;
         metrics_.cmod_cross_traj_transfers = sfs.cross_traj_transfers;
         metrics_.cmod_cross_traj_rejects = sfs.cross_traj_rejects;
         metrics_.cmod_scope_rejects = sfs.scope_domain_rejects;
+        metrics_.cmod_meta_updates = sfs.meta_updates;
         metrics_.cmod_query_hits = sfs.query_hits;
         metrics_.cmod_active_concerns = sfs.active_concerns;
         metrics_.cmod_active_causes = sfs.active_causes;
+        metrics_.cmod_deep_reservoir_size = sfs.deep_reservoir_size;
         metrics_.cmod_mean_active_sig = sfs.mean_active_sig;
         metrics_.cmod_w_rev_frob = sfs.w_rev_frob;
         metrics_.cmod_w_endo_frob = sfs.w_endo_frob;
+        std::memcpy(metrics_.cmod_meta_law_w, sfs.meta_law_w, sizeof(metrics_.cmod_meta_law_w));
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

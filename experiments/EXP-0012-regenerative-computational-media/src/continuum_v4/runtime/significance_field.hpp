@@ -1,21 +1,16 @@
 #pragma once
-// SynapticContinuum V4 — Campaign 04 Content-Conditioned Significance Field,
-// Bi-Directional Gated Activity-Silent Trace & Situational Latent-Cause Interpretation (V4SF v1).
-//
-// Strictly partitioned into isolated ContextBanks keyed by (scope_bucket(scope_kind), time_domain_id)
-// so DEPICTED/FICTIONAL/REPORTED/ARCHIVE never contaminate DIRECT_OBSERVED.
-//
-// Core capabilities:
+// SynapticContinuum V4 — Campaign 04 (Reopened) Unified SignificanceField (V4SF v2):
 //   1. Content-conditioned significance/concern prototypes (CMod) separating priority (sig),
 //      epistemic credibility (cred), and cadence-invariant habituation (hab).
-//   2. Bi-directional Gated Delta Fast-Weights (W_fwd, W_rev, W_endo) in centered 64D subspace
-//      with online 64D->256D lift (L_up) and unnormalized-norm confidence gating on W_rev.
-//   3. Mattar & Daw Need x Gain retrograde dormant revival during silence (returns revived_z[256]
-//      to spontaneously awaken matching dormant PARKED frontiers without external recall prompt).
-//   4. Gershman-inspired competing situational latent causes (LatentInterp) with retrospective
-//      revaluation and P2g-style epistemic/concern gating.
-//   5. True content-transferring cross-trajectory encounter coupling (requiring semantic floor).
-//   6. Full V4SF v1 binary serialization + fail-closed restore + W_endo-only / full transplant.
+//   2. Bi-directional Gated Delta Fast-Weights (W_fwd, W_rev) + Direct-256D Retrograde
+//      Residual Memory (W_endo_256[256x64], eliminating L_up blur!).
+//   3. Two-timescale Hot-64 + Budgeted Deep-1024 Associative Reservoir (strictly O(1) K=64
+//      probe budget per silence sweep, breaking the 64-cue ring ceiling!).
+//   4. Native revision-free epistemic conflict discovery (Familiarity x Pred-Residual).
+//   5. GPU-native, warp-uniform Learned Heterogeneous Law Router (MetaLawRouter, Theta[6x10]
+//      updated online via unbiased contextual Hedge from actual prospective outcomes!).
+//   6. Strictly partitioned by (scope_bucket(scope_kind), time_domain_id); full V4SF v2
+//      serialization + fail-closed restore + surgical part-specific transplants.
 
 #include "../common/v4_types.hpp"
 
@@ -31,24 +26,42 @@ enum class SigLawMode : uint8_t {
     OFF           = 0,  // Disabled (exact C03.5 baseline behavior)
     CMOD_BIAST    = 1,  // Law L1: Content-Conditioned Concerns + Bi-Directional Gated Delta AST
     LATENT_INTERP = 2,  // Law L2: Gershman Latent-Cause Situational Interpretation
-    HYBRID_DYN    = 3,  // Law L3: Dynamic State-Dependent Composition (BiAST+CMod + LatentInterp)
-    SHAM_CMOD     = 4   // Control: Compute-matched random concern direction / random retrograde target
+    HYBRID_DYN    = 3,  // Law L3: Static/heuristic Hybrid (BiAST+CMod + LatentInterp)
+    SHAM_CMOD     = 4,  // Control: Compute-matched random concern direction / random retrograde target
+    META_AUTO     = 5,  // Law L4: Self-learned MetaLawRouter over L=6 heterogeneous operators!
+    META_SHAM     = 6   // Control: MetaLawRouter with shuffled internal condition vector
 };
+
+enum class SigTransplantPart : uint8_t {
+    FULL          = 0,  // Entire SignificanceField state
+    WENDO_ONLY    = 1,  // Surgical: ONLY W_endo_256 fast retrograde matrix
+    CONCERNS_ONLY = 2,  // Surgical: ONLY CMod concern prototypes
+    CAUSES_ONLY   = 3,  // Surgical: ONLY LatentInterp causes
+    ENDO_ALL      = 4,  // Combined: W_endo_256 + concerns + causes
+    META_ONLY     = 5   // Surgical: ONLY learned MetaLawRouter Theta[6x10]
+};
+
+constexpr uint32_t kSigMetaOps  = 6u;  // 0=INERT, 1=ROUTINE, 2=ASSOC, 3=RETRO, 4=LATENT, 5=EXPLORE
+constexpr uint32_t kSigMetaCond = 10u; // 10D strictly internal condition vector (zero oracle)
 
 struct SignificanceConfig {
     SigLawMode mode               = SigLawMode::OFF;
     bool       inhibit_silence    = false;  // Control: disable retrograde silence sweeps
-    float      alpha_fwd          = 0.994f;
-    float      alpha_rev          = 0.995f;
+    bool       enable_native_conflict = true; // Native Familiarity x PredErr conflict discovery
+    bool       enable_deep_reservoir  = true; // Hot-64 + Budgeted Deep-1024 associative reservoir
+    float      alpha_fwd          = 0.995f;
+    float      alpha_rev          = 0.996f;
     float      alpha_endo         = 0.996f;
     float      eta_fwd            = 0.72f;
     float      eta_rev            = 0.72f;
-    float      eta_endo           = 0.80f;
+    float      eta_endo           = 0.85f;
     float      eta_cross_traj     = 0.35f;
+    float      eta_meta           = 0.45f;
+    float      meta_temp          = 0.70f;
     float      max_frob_norm      = 6.0f;
-    float      max_endo_frob_norm = 5.0f;
+    float      max_endo_frob_norm = 12.0f;  // 256x64 direct retrograde norm cap
     float      hab_tau_sec        = 45.0f;
-    float      retro_conf_floor   = 0.20f;  // Unnormalized ||W_rev * c|| floor (blocks crosstalk hallucination)
+    float      retro_conf_floor   = 0.18f;
     float      priority_threshold = 0.18f;
     uint32_t   sham_seed          = 0xC04516F1u;
 };
@@ -56,40 +69,48 @@ struct SignificanceConfig {
 struct SignificanceStats {
     uint64_t obs_writes              = 0;
     uint64_t revision_updates        = 0;
+    uint64_t native_conflicts        = 0;
     uint64_t retro_checks            = 0;
     uint64_t retro_sweeps            = 0;
     uint64_t retro_quiet_skips       = 0;
+    uint64_t deep_revivals           = 0;
     uint64_t cross_traj_transfers    = 0;
     uint64_t cross_traj_rejects      = 0;
     uint64_t scope_domain_rejects    = 0;
+    uint64_t meta_updates            = 0;
     uint64_t queries                 = 0;
     uint64_t query_hits              = 0;
     uint32_t active_concerns         = 0;
     uint32_t active_causes           = 0;
+    uint32_t deep_reservoir_size     = 0;
     float    mean_active_sig         = 0.0f;
     float    w_rev_frob              = 0.0f;
     float    w_endo_frob             = 0.0f;
+    float    meta_law_w[kSigMetaOps]{};  // Latest learned law mixture weights [INERT..EXPLORE]
     uint64_t max_public_release_seq  = 0;
 };
 
 struct RetroRevivalResult {
     bool     revived             = false;
+    bool     from_deep_reservoir = false;
     uint8_t  scope_bucket        = 0u;
     uint32_t time_domain_id      = 1u;
     uint64_t max_public_rel_seq  = 0ULL;
     float    revival_score       = 0.0f;
-    float    revived_z[V4_DIM]{};   // Dormant predecessor A's 256D representation
-    float    target_z[V4_DIM]{};    // Newly linked revised target B_rev
+    float    revived_z[V4_DIM]{};
+    float    target_z[V4_DIM]{};
 };
 
 class SignificanceField {
 public:
-    static constexpr uint32_t kCDim        = 64u;
-    static constexpr size_t   kMaxBanks    = 16u;
-    static constexpr size_t   kMaxConcerns = 12u;
-    static constexpr size_t   kMaxCauses   = 8u;
-    static constexpr size_t   kMaxCues     = 64u;
-    static constexpr size_t   kMaxMembers  = 16u;
+    static constexpr uint32_t kCDim            = 64u;
+    static constexpr size_t   kMaxBanks        = 16u;
+    static constexpr size_t   kMaxConcerns     = 12u;
+    static constexpr size_t   kMaxCauses       = 8u;
+    static constexpr size_t   kHotCues         = 64u;
+    static constexpr size_t   kDeepCues        = 1024u;
+    static constexpr size_t   kDeepProbeBudget = 64u;
+    static constexpr size_t   kMaxMembers      = 16u;
 
     explicit SignificanceField(const SignificanceConfig& cfg = SignificanceConfig{});
 
@@ -100,8 +121,6 @@ public:
 
     static uint8_t scope_bucket_of(uint8_t scope_kind);
 
-    // Record an observed transition z_prev -> z_curr (strictly same-bank; declines mixed-bank).
-    // Returns computed 1-step surprise in [0, 2].
     float observe_transition(const float z_prev[V4_DIM],
                              const float z_curr[V4_DIM],
                              uint32_t prev_time_domain_id,
@@ -109,23 +128,19 @@ public:
                              uint32_t curr_time_domain_id,
                              uint8_t curr_scope_kind,
                              bool is_revision,
-                             float revision_sign,  // -1=contradict, +1=corroborate, 0=neutral
+                             float revision_sign,
                              uint64_t lifetime_ms,
                              uint64_t public_release_seq);
 
-    // Record an explicit epistemic revision or prospective surprise event targeting z_anchor -> z_outcome.
     void observe_epistemic_event(const float z_anchor[V4_DIM],
                                  const float z_outcome[V4_DIM],
                                  uint32_t time_domain_id,
                                  uint8_t scope_kind,
                                  float sig_boost,
-                                 float cred_signal,  // -1=contradict, +1=corroborate
+                                 float cred_signal,
                                  uint64_t lifetime_ms,
                                  uint64_t public_release_seq);
 
-    // True content-transferring cross-trajectory encounter:
-    // Requires same (scope_bucket, time_domain_id) bank and semantic proximity floor.
-    // Writes encountered trajectory's actual continuation (z_other_from -> z_other_to) into W_endo.
     bool observe_cross_traj_transfer(const float z_self[V4_DIM],
                                      const float z_other_from[V4_DIM],
                                      const float z_other_to[V4_DIM],
@@ -136,25 +151,22 @@ public:
                                      uint64_t lifetime_ms,
                                      uint64_t max_public_release_seq);
 
-    // Silence / between-input retrograde consolidation sweep (Mattar & Daw Need x Gain).
-    // Returns RetroRevivalResult with revived_z[256] when a dormant cue is reactivated.
     RetroRevivalResult maybe_retrograde_sweep(uint64_t lifetime_ms, uint64_t seq_cap);
 
-    // Content-conditioned frontier priority score in [0, 1] for selective scheduling.
     float query_frontier_priority(const float z_head[V4_DIM],
                                   uint32_t time_domain_id,
                                   uint8_t scope_kind) const;
 
-    // Query content-bearing revised/reinterpreted continuation for P1/T1 injection.
     bool query_interpretation(const float z_head[V4_DIM],
                               uint32_t time_domain_id,
                               uint8_t scope_kind,
                               float out_z256[V4_DIM],
                               float& out_strength,
                               float& out_concern_bias,
-                              uint64_t* out_watermark = nullptr) const;
+                              uint64_t* out_watermark = nullptr,
+                              bool in_silence = false,
+                              float* out_law_w = nullptr) const;
 
-    // Centered cosine between two 256D vectors in a given bank's coordinate frame (for endogenous revival).
     float centered_cosine(const float a[V4_DIM],
                           const float b[V4_DIM],
                           uint32_t time_domain_id,
@@ -165,8 +177,10 @@ public:
 
     void serialize(std::vector<uint8_t>& out) const;
     bool deserialize(const uint8_t* data, size_t len);
-    // Surgical W_endo + concerns-only transplant from serialized donor blob (leaves W_fwd/W_rev/cues/mu intact!).
-    bool transplant_wendo_only(const uint8_t* donor_data, size_t donor_len);
+    bool transplant_part(const uint8_t* donor_data, size_t donor_len, SigTransplantPart part);
+    bool transplant_wendo_only(const uint8_t* donor_data, size_t donor_len) {
+        return transplant_part(donor_data, donor_len, SigTransplantPart::WENDO_ONLY);
+    }
     void clear();
 
 private:
@@ -178,7 +192,7 @@ private:
         float    cred           = 0.0f;
         float    hab            = 0.0f;
         uint8_t  has_target     = 0u;
-        uint8_t  is_secondary   = 0u;  // 1 if created by retrograde revival (prevents cascade loop)
+        uint8_t  is_secondary   = 0u;
         uint8_t  pad[2]         = {0};
         uint64_t last_ms        = 0;
         uint64_t last_decay_ms  = 0;
@@ -204,6 +218,7 @@ private:
         float    z_from[V4_DIM]{};
         float    z_to[V4_DIM]{};
         float    hab            = 0.0f;
+        float    salience       = 0.0f;
         uint64_t release_seq    = 0;
         uint64_t last_ms        = 0;
         uint64_t last_decay_ms  = 0;
@@ -219,10 +234,14 @@ private:
         float    mu256[V4_DIM]{};
         float    W_fwd[kCDim * kCDim]{};
         float    W_rev[kCDim * kCDim]{};
-        float    W_endo[kCDim * kCDim]{};
-        float    L_up[V4_DIM * kCDim]{};
-        std::vector<DormantCue>      cues;
+        float    W_endo_256[V4_DIM * kCDim]{};  // Direct 256x64 retrograde bridge (zero L_up blur!)
+        float    L_up[V4_DIM * kCDim]{};        // 64->256 lift for forward W_fwd
+        float    theta_meta[kSigMetaOps * kSigMetaCond]{};  // Learned MetaLawRouter (60 floats!)
+        float    last_meta_w[kSigMetaOps]{};
+        std::vector<DormantCue>      cues;       // Hot-64 ring
         size_t                       cue_cursor = 0;
+        std::vector<DormantCue>      deep_cues;  // Budgeted Deep-1024 associative reservoir
+        size_t                       deep_scan_cursor = 0;
         std::vector<ConcernSlot>     concerns;
         std::vector<LatentCauseSlot> causes;
     };
@@ -241,6 +260,15 @@ private:
     static void cap_frob(float* W, uint32_t n, float max_f);
     void lift_to_256(const ContextBank& b, const float y64[kCDim],
                      const float fallback_head[V4_DIM], float out_z256[V4_DIM]) const;
+    void build_cond_vec_locked(const ContextBank& b, const float z_head[V4_DIM],
+                               bool in_silence, float out_cond[kSigMetaCond]) const;
+    void route_meta_locked(const ContextBank& b, const float cond[kSigMetaCond],
+                           float out_w[kSigMetaOps]) const;
+    void eval_basis_ops_locked(const ContextBank& b, const float z_head[V4_DIM],
+                               float out_ops[kSigMetaOps][V4_DIM],
+                               float& out_concern_bias) const;
+    float detect_native_conflict_locked(const ContextBank& b, const float z_curr[V4_DIM],
+                                        float& out_fam, float& out_pred_err) const;
     void deposit_concern_locked(ContextBank& b,
                                 const float z_anchor[V4_DIM],
                                 const float dir[kCDim],

@@ -112,7 +112,7 @@ struct EngineConfig {
     SigLawMode      c04_sig_mode                = SigLawMode::OFF;
     bool            c04_sig_inhibit_silence     = false;
     std::string     transplant_sig_from_dir;    // counterfactual twin SignificanceField transplant source
-    bool            transplant_sig_wendo_only   = false;  // surgical W_endo+concerns-only transplant
+    SigTransplantPart transplant_sig_part       = SigTransplantPart::FULL;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -409,22 +409,27 @@ struct EngineMetrics {
     uint64_t law_ramp_items_influenced   = 0;
     uint64_t m6_mod_batches_influenced   = 0;
     uint64_t m6_mod_items_influenced     = 0;
-    // Campaign 04 SignificanceField / BiAST / LatentInterp metrics
+    // Campaign 04 SignificanceField / BiAST / LatentInterp / MetaLawRouter metrics
     uint64_t cmod_obs_writes             = 0;
     uint64_t cmod_revision_updates       = 0;
+    uint64_t cmod_native_conflicts       = 0;
     uint64_t cmod_retro_sweeps           = 0;
     uint64_t cmod_retro_quiet_skips      = 0;
     uint64_t cmod_endo_dormant_revivals  = 0;
+    uint64_t cmod_deep_revivals          = 0;
     uint64_t cmod_cross_traj_transfers   = 0;
     uint64_t cmod_cross_traj_rejects     = 0;
     uint64_t cmod_scope_rejects          = 0;
+    uint64_t cmod_meta_updates           = 0;
     uint64_t cmod_query_hits             = 0;
     uint64_t cmod_priority_reorders      = 0;
     uint32_t cmod_active_concerns        = 0;
     uint32_t cmod_active_causes          = 0;
+    uint32_t cmod_deep_reservoir_size    = 0;
     float    cmod_mean_active_sig        = 0.0f;
     float    cmod_w_rev_frob             = 0.0f;
     float    cmod_w_endo_frob            = 0.0f;
+    float    cmod_meta_law_w[kSigMetaOps]{};
 
     std::string backend_name;
     std::string device_name;

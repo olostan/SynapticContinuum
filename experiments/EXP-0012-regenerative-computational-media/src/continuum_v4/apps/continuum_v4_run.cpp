@@ -248,10 +248,11 @@ void print_usage(const char* argv0) {
               << "  --c03-activity-silent      (C03 H1: enable unified ActivitySilentTrace W_obs + tension-driven W_endo)\n"
               << "  --c03-activity-silent-sham (C03 H1 sham: random-target endogenous consolidation)\n"
               << "  --c03-activity-silent-inhibit (C03 H1 control: observe W_obs only, zero endogenous sweeps)\n"
-              << "  --c04-sig-mode <off|cmod|latent|hybrid|sham> (C04 content-conditioned significance/BiAST/LatentInterp)\n"
+              << "  --c04-sig-mode <off|cmod|latent|hybrid|sham|meta_auto|meta_sham> (C04 significance / learned MetaLawRouter)\n"
               << "  --c04-sig-inhibit-silence (C04 control: inhibit retrograde silence consolidation sweeps)\n"
               << "  --transplant-sig-from <dir> (C04 counterfactual twin SignificanceField transplant)\n"
-              << "  --transplant-sig-wendo-only (C04 surgical W_endo+concerns-only transplant)\n"
+              << "  --transplant-sig-part <full|wendo_only|concerns_only|causes_only|endo_all|meta_only> (surgical transplant part)\n"
+              << "  --transplant-sig-wendo-only (alias for --transplant-sig-part wendo_only)\n"
               << "  --transplant-ast-from DIR  (C03 Block 2: transplant ActivitySilentTrace state from checkpoint dir)\n"
               << "  --world-step-ms MS         (world observation pacing in ms, default: 100)\n"
               << "  --c02-items PATH           (C02 catalog JSON; enables DevWorldC02 ingress)\n"
@@ -387,10 +388,21 @@ int main(int argc, char** argv) {
             else if (sm == "latent") cfg.c04_sig_mode = v4::SigLawMode::LATENT_INTERP;
             else if (sm == "hybrid") cfg.c04_sig_mode = v4::SigLawMode::HYBRID_DYN;
             else if (sm == "sham") cfg.c04_sig_mode = v4::SigLawMode::SHAM_CMOD;
+            else if (sm == "meta_auto") cfg.c04_sig_mode = v4::SigLawMode::META_AUTO;
+            else if (sm == "meta_sham") cfg.c04_sig_mode = v4::SigLawMode::META_SHAM;
         }
         else if (arg == "--c04-sig-inhibit-silence") cfg.c04_sig_inhibit_silence = true;
         else if (arg == "--transplant-sig-from" && i + 1 < argc) cfg.transplant_sig_from_dir = argv[++i];
-        else if (arg == "--transplant-sig-wendo-only") cfg.transplant_sig_wendo_only = true;
+        else if (arg == "--transplant-sig-wendo-only") cfg.transplant_sig_part = v4::SigTransplantPart::WENDO_ONLY;
+        else if (arg == "--transplant-sig-part" && i + 1 < argc) {
+            std::string tp = argv[++i];
+            if (tp == "full") cfg.transplant_sig_part = v4::SigTransplantPart::FULL;
+            else if (tp == "wendo_only") cfg.transplant_sig_part = v4::SigTransplantPart::WENDO_ONLY;
+            else if (tp == "concerns_only") cfg.transplant_sig_part = v4::SigTransplantPart::CONCERNS_ONLY;
+            else if (tp == "causes_only") cfg.transplant_sig_part = v4::SigTransplantPart::CAUSES_ONLY;
+            else if (tp == "endo_all") cfg.transplant_sig_part = v4::SigTransplantPart::ENDO_ALL;
+            else if (tp == "meta_only") cfg.transplant_sig_part = v4::SigTransplantPart::META_ONLY;
+        }
         else if (arg == "--transplant-ast-from") cfg.transplant_ast_from_dir = need("--transplant-ast-from");
         else if (arg == "--world-step-ms") cfg.world_step_ms = static_cast<uint32_t>(std::stoul(need("--world-step-ms")));
         else if (arg == "--c02-items") cfg.c02_items_path = need("--c02-items");
