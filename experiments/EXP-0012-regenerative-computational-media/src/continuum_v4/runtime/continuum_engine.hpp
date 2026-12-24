@@ -26,6 +26,7 @@
 #include "../world_organs/organ_events_logger.hpp"
 #include "../world_organs/semantic_organ_protocol.hpp"
 #include "activity_silent_trace.hpp"
+#include "significance_field.hpp"
 #include "assoc_durable.hpp"
 #include "association_store.hpp"
 #include "checkpoint_store.hpp"
@@ -107,6 +108,11 @@ struct EngineConfig {
     bool            c03_activity_silent_sham    = false;
     bool            c03_activity_silent_inhibit = false;
     std::string     transplant_ast_from_dir;  // counterfactual twin AST state transplant source
+    // Campaign 04 Content-Conditioned Significance Field, BiAST & LatentInterp controls (default OFF)
+    SigLawMode      c04_sig_mode                = SigLawMode::OFF;
+    bool            c04_sig_inhibit_silence     = false;
+    std::string     transplant_sig_from_dir;    // counterfactual twin SignificanceField transplant source
+    bool            transplant_sig_wendo_only   = false;  // surgical W_endo+concerns-only transplant
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -403,6 +409,22 @@ struct EngineMetrics {
     uint64_t law_ramp_items_influenced   = 0;
     uint64_t m6_mod_batches_influenced   = 0;
     uint64_t m6_mod_items_influenced     = 0;
+    // Campaign 04 SignificanceField / BiAST / LatentInterp metrics
+    uint64_t cmod_obs_writes             = 0;
+    uint64_t cmod_revision_updates       = 0;
+    uint64_t cmod_retro_sweeps           = 0;
+    uint64_t cmod_retro_quiet_skips      = 0;
+    uint64_t cmod_endo_dormant_revivals  = 0;
+    uint64_t cmod_cross_traj_transfers   = 0;
+    uint64_t cmod_cross_traj_rejects     = 0;
+    uint64_t cmod_scope_rejects          = 0;
+    uint64_t cmod_query_hits             = 0;
+    uint64_t cmod_priority_reorders      = 0;
+    uint32_t cmod_active_concerns        = 0;
+    uint32_t cmod_active_causes          = 0;
+    float    cmod_mean_active_sig        = 0.0f;
+    float    cmod_w_rev_frob             = 0.0f;
+    float    cmod_w_endo_frob            = 0.0f;
 
     std::string backend_name;
     std::string device_name;
@@ -592,6 +614,9 @@ private:
     std::unique_ptr<A3BridgeStore>        a3_store_;
     std::unique_ptr<ActivitySilentTrace>  activity_silent_;
     uint64_t                              last_ast_sweep_ms_ = 0;
+    std::unique_ptr<SignificanceField>    significance_field_;
+    uint64_t                              last_sig_sweep_ms_ = 0;
+    void maybe_revive_dormant_endogenous(uint64_t lifetime_ms, const RetroRevivalResult& rev);
     std::unique_ptr<DispositionStore>     disp_store_;
     std::unique_ptr<RendezvousIndex>      rdv_index_;
     std::unique_ptr<ContextBuilder>       ctx_builder_;
