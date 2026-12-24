@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SynapticContinuum V4 — Campaign 04 Trajectory-Level Semantic Microscope (Read-Only).
+SynapticContinuum V4 — Campaign 04 Trajectory-Level Semantic Microscope (Read-Only, Pure Python).
 
 Exposes WHAT particular internal processes acquire, develop, and influence inside a
 living Continuum individual (strictly read-only, zero future leakage):
@@ -10,24 +10,32 @@ living Continuum individual (strictly read-only, zero future leakage):
      retrograde sweep vs legitimate quiet ratio.
   3. Concrete individual trajectory case studies from microscope_samples.jsonl:
      strictly prefix-aligned (anchor_seq <= max_public_release_seq), reporting
-     nearest prior-only narrative text, chapter, anchor age, parent lineage,
-     and competing alternative semantic divergence.
+     nearest prior-only narrative text, dilemma type, anchor age, and competing
+     alternative semantic divergence.
 """
 
 from __future__ import annotations
 
 import argparse
+import array
 import json
+import math
 import struct
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-import numpy as np
-
 OP_NAMES = ["INERT", "ROUTINE", "ASSOC", "RETRO", "LATENT", "EXPLORE"]
 
 
-def load_corpus(bin_path: Path, items_path: Path) -> Tuple[np.ndarray, List[Dict[str, Any]], np.ndarray]:
+def vec_norm(v: List[float]) -> float:
+    return math.sqrt(sum(x * x for x in v))
+
+
+def vec_dot(a: List[float], b: List[float]) -> float:
+    return sum(x * y for x, y in zip(a, b))
+
+
+def load_corpus(bin_path: Path, items_path: Path) -> Tuple[List[List[float]], List[Dict[str, Any]], List[float]]:
     items = json.loads(items_path.read_text(encoding="utf-8"))["items"]
     raw = bin_path.read_bytes()
     if raw[:4] == b"V4WG":
@@ -36,27 +44,39 @@ def load_corpus(bin_path: Path, items_path: Path) -> Tuple[np.ndarray, List[Dict
     else:
         n, src_dim = struct.unpack_from("<II", raw, 0)
         off = 8
-    emb = np.frombuffer(raw, dtype="<f4", count=n * src_dim, offset=off).reshape((n, src_dim))[:, :256].copy()
-    norms = np.linalg.norm(emb, axis=1, keepdims=True)
-    emb /= np.maximum(norms, 1e-8)
-    mu = np.mean(emb, axis=0)
+    arr = array.array("f")
+    arr.frombytes(raw[off : off + n * src_dim * 4])
+    emb: List[List[float]] = []
+    mu = [0.0] * 256
+    for i in range(n):
+        base = i * src_dim
+        v = [float(arr[base + d]) for d in range(256)]
+        nv = vec_norm(v)
+        if nv > 1e-8:
+            inv = 1.0 / nv
+            v = [x * inv for x in v]
+        emb.append(v)
+        for d in range(256):
+            mu[d] += v[d]
+    if n > 0:
+        inv_n = 1.0 / n
+        mu = [x * inv_n for x in mu]
     return emb, items, mu
 
 
-def centered_cos(a: np.ndarray, b: np.ndarray, mu: np.ndarray) -> float:
-    ca = a - mu
-    cb = b - mu
-    na = float(np.linalg.norm(ca))
-    nb = float(np.linalg.norm(cb))
+def centered_cos(a: List[float], b: List[float], mu: List[float]) -> float:
+    ca = [x - m for x, m in zip(a, mu)]
+    cb = [x - m for x, m in zip(b, mu)]
+    na = vec_norm(ca)
+    nb = vec_norm(cb)
     if na < 1e-8 or nb < 1e-8:
         return 0.0
-    return float(np.dot(ca, cb) / (na * nb))
+    return vec_dot(ca, cb) / (na * nb)
 
 
-def analyze_run(run_dir: Path, emb: np.ndarray, items: List[Dict[str, Any]], mu: np.ndarray) -> Dict[str, Any]:
+def analyze_run(run_dir: Path, emb: List[List[float]], items: List[Dict[str, Any]], mu: List[float]) -> Dict[str, Any]:
     tel_path = run_dir / "telemetry.jsonl"
     ms_path = run_dir / "microscope_samples.jsonl"
-    out_log = run_dir / "stdout.log"
 
     tel_rows: List[Dict[str, Any]] = []
     if tel_path.is_file():
@@ -67,14 +87,7 @@ def analyze_run(run_dir: Path, emb: np.ndarray, items: List[Dict[str, Any]], mu:
                     tel_rows.append(json.loads(line))
                 except Exception:
                     pass
-    final_row = None
-    if out_log.is_file():
-        for line in reversed(out_log.read_text(encoding="utf-8").splitlines()):
-            if line.strip().startswith("{"):
-                final_row = json.loads(line)
-                break
-    if final_row is None and tel_rows:
-        final_row = tel_rows[-1]
+    final_row = tel_rows[-1] if tel_rows else None
 
     # 1. Learned MetaLawRouter trajectory across early / mid / late / silence windows
     meta_timeline = []
@@ -103,10 +116,13 @@ def analyze_run(run_dir: Path, emb: np.ndarray, items: List[Dict[str, Any]], mu:
                 except Exception:
                     pass
 
-    # Map train_dev items in order (1-indexed public_release_seq approximation bounded by obs_ingested)
     td_items = [it for it in items if it.get("split") == "train_dev" and not it.get("is_silence")]
-    td_ids = [int(it["id"]) for it in td_items]
-    td_emb = emb[td_ids] if td_ids else emb
+    td_cent: List[Tuple[List[float], float]] = []
+    for it in td_items:
+        v = emb[int(it["id"])]
+        c = [x - m for x, m in zip(v, mu)]
+        nc = vec_norm(c)
+        td_cent.append((c, nc if nc > 1e-8 else 1.0))
 
     by_traj: Dict[str, List[Dict[str, Any]]] = {}
     alt_divs: List[float] = []
@@ -116,51 +132,57 @@ def analyze_run(run_dir: Path, emb: np.ndarray, items: List[Dict[str, Any]], mu:
     for s in samples:
         if s.get("role") != "IMAGINED":
             continue
-        z_raw = s.get("z_256")
+        z_raw = s.get("primary_z") or s.get("z_256")
         if not z_raw or len(z_raw) != 256:
             continue
-        z = np.asarray(z_raw, dtype=np.float32)
+        z = [float(x) for x in z_raw]
         wm = int(s.get("max_public_release_seq", 0))
         prefix_n = min(len(td_items), max(1, wm))
-        # Strict prefix-only nearest anchor (ZERO future leakage!)
-        cand_mat = td_emb[:prefix_n] - mu[None, :]
-        cand_n = np.linalg.norm(cand_mat, axis=1)
-        zc = z - mu
-        zn = float(np.linalg.norm(zc))
+        zc = [x - m for x, m in zip(z, mu)]
+        zn = vec_norm(zc)
+        best_i, best_sim, anchor_age = 0, -2.0, 0
         if zn > 1e-8 and prefix_n > 0:
-            sims = (cand_mat @ zc) / np.maximum(cand_n * zn, 1e-8)
-            best_i = int(np.argmax(sims))
-            best_sim = float(sims[best_i])
+            for idx in range(prefix_n):
+                cc, cn = td_cent[idx]
+                sim = vec_dot(cc, zc) / (cn * zn)
+                if sim > best_sim:
+                    best_sim = sim
+                    best_i = idx
             anchor_age = max(0, prefix_n - 1 - best_i)
             old_anchor_ages.append(anchor_age)
             anchor_it = td_items[best_i]
         else:
-            best_i, best_sim, anchor_age, anchor_it = 0, 0.0, 0, td_items[0]
+            best_sim = 0.0
+            anchor_it = td_items[0]
 
         alt_div = None
-        alt_raw = s.get("alt_z_256") or (s.get("alternatives", [{}])[0].get("z_256") if s.get("alternatives") else None)
+        alts = s.get("alternatives") or []
+        alt_raw = s.get("alt_z_256") or (
+            (alts[0].get("z") or alts[0].get("primary_z") or alts[0].get("z_256")) if alts else None
+        )
         if alt_raw and len(alt_raw) == 256:
-            az = np.asarray(alt_raw, dtype=np.float32)
+            az = [float(x) for x in alt_raw]
             alt_div = 1.0 - centered_cos(z, az, mu)
             alt_divs.append(alt_div)
 
         tid = str(s.get("traj_id", ""))
+        sim_ms_val = s.get("lifetime_ms", s.get("sim_ms", 0))
         rec = {
             "sample_id": s.get("sample_id"),
             "traj_id": tid,
-            "sim_s": round(s.get("sim_ms", 0) / 1000.0, 2),
+            "sim_s": round(float(sim_ms_val) / 1000.0, 2),
+            "scope": s.get("scope_kind_name", ""),
             "wm_seq": wm,
             "local_steps": s.get("branch_local_steps", 0),
             "anchor_idx": best_i,
             "anchor_age_obs": anchor_age,
             "anchor_cent_cos": round(best_sim, 4),
             "anchor_dilemma": anchor_it.get("c04_dilemma", ""),
-            "anchor_text": anchor_it.get("text", "")[:90],
+            "anchor_text": anchor_it.get("text", "")[:95],
             "alt_cent_div": round(alt_div, 4) if alt_div is not None else None,
         }
         by_traj.setdefault(tid, []).append(rec)
 
-    # Pick top recurring trajectories spanning >= 20s for human-readable case studies
     recurring = sorted(
         [(tid, recs) for tid, recs in by_traj.items() if len(recs) >= 3],
         key=lambda kv: (kv[1][-1]["sim_s"] - kv[1][0]["sim_s"], len(kv[1])),
@@ -176,14 +198,24 @@ def analyze_run(run_dir: Path, emb: np.ndarray, items: List[Dict[str, Any]], mu:
             "last": recs[-1],
         })
 
+    old_sorted = sorted(old_anchor_ages)
+    p90 = old_sorted[int(0.9 * (len(old_sorted) - 1))] if old_sorted else 0.0
+    mean_age = (sum(old_anchor_ages) / len(old_anchor_ages)) if old_anchor_ages else 0.0
+    mean_div = (sum(alt_divs) / len(alt_divs)) if alt_divs else None
+
+    # Sample 5 evenly spaced points of meta_timeline
+    tl_summary = []
+    if meta_timeline:
+        idxs = sorted(set([0, len(meta_timeline)//4, len(meta_timeline)//2, (3*len(meta_timeline))//4, len(meta_timeline)-1]))
+        tl_summary = [meta_timeline[i] for i in idxs]
+
     return {
         "run_dir": str(run_dir),
         "final": {
+            "backend": final_row.get("backend") if final_row else None,
             "obs": final_row.get("observed_ingested") if final_row else None,
             "sel_err": final_row.get("selected_policy_cos_error") if final_row else None,
-            "p1_err": final_row.get("p1_cos_error") if final_row else None,
-            "p2_err": final_row.get("p2_cos_error") if final_row else None,
-            "revisions": final_row.get("revisions_count") if final_row else None,
+            "p1_err": final_row.get("prospective_p1_cos_error") if final_row else None,
             "native_conflicts": final_row.get("cmod_native_conflicts") if final_row else None,
             "deep_reservoir": final_row.get("cmod_deep_reservoir_size") if final_row else None,
             "deep_revivals": final_row.get("cmod_deep_revivals") if final_row else None,
@@ -197,11 +229,10 @@ def analyze_run(run_dir: Path, emb: np.ndarray, items: List[Dict[str, Any]], mu:
         },
         "imagined_samples": sum(len(v) for v in by_traj.values()),
         "unique_trajs": len(by_traj),
-        "mean_anchor_age_obs": round(float(np.mean(old_anchor_ages)), 2) if old_anchor_ages else 0.0,
-        "p90_anchor_age_obs": round(float(np.percentile(old_anchor_ages, 90)), 2) if old_anchor_ages else 0.0,
-        "mean_alt_cent_div": round(float(np.mean(alt_divs)), 4) if alt_divs else None,
-        "meta_timeline_samples": len(meta_timeline),
-        "meta_timeline_head_tail": (meta_timeline[:3] + meta_timeline[-3:]) if len(meta_timeline) > 6 else meta_timeline,
+        "mean_anchor_age_obs": round(mean_age, 2),
+        "p90_anchor_age_obs": round(float(p90), 2),
+        "mean_alt_cent_div": round(mean_div, 4) if mean_div is not None else None,
+        "meta_timeline_milestones": tl_summary,
         "case_studies": case_studies,
     }
 

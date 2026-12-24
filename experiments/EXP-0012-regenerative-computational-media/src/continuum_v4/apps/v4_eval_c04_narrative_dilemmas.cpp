@@ -150,13 +150,16 @@ void eval_split(const std::string& split_name, const std::vector<C04Item>& items
     printf("%-18s | RR:RevSp  ProbeHit  ShiftRev | SC:Flip  SelGap DstLk | SD:DirLeak DepRet\n", "Law / Control");
     printf("-------------------+------------------------------+-----------------------+------------------\n");
 
-    struct Arm { const char* name; SigLawMode mode; bool inh_sil; };
+    struct Arm { const char* name; SigLawMode mode; bool inh_sil; bool rev_free; };
     const Arm arms[] = {
-        {"CMOD_BIAST (L1)",    SigLawMode::CMOD_BIAST,    false},
-        {"LATENT_INTERP (L2)", SigLawMode::LATENT_INTERP, false},
-        {"HYBRID_DYN (L3)",    SigLawMode::HYBRID_DYN,    false},
-        {"NO_SILENCE (ctrl)",  SigLawMode::HYBRID_DYN,    true},
-        {"SHAM_CMOD (ctrl)",   SigLawMode::SHAM_CMOD,     false},
+        {"CMOD_BIAST (L1)",    SigLawMode::CMOD_BIAST,    false, false},
+        {"LATENT_INTERP (L2)", SigLawMode::LATENT_INTERP, false, false},
+        {"HYBRID_DYN (L3)",    SigLawMode::HYBRID_DYN,    false, false},
+        {"META_AUTO (L4)",     SigLawMode::META_AUTO,     false, false},
+        {"NATIVE_REVFREE",     SigLawMode::META_AUTO,     false, true},
+        {"NO_SILENCE (ctrl)",  SigLawMode::HYBRID_DYN,    true,  false},
+        {"META_SHAM (ctrl)",   SigLawMode::META_SHAM,     false, false},
+        {"SHAM_CMOD (ctrl)",   SigLawMode::SHAM_CMOD,     false, false},
     };
 
     for (const auto& arm : arms) {
@@ -195,7 +198,9 @@ void eval_split(const std::string& split_name, const std::vector<C04Item>& items
                 t += 200ULL;
             }
             // t2: Delayed contradiction targeting claim!
-            sf.observe_transition(claim->z, contra->z, 1, 1, 1, 1, true, -1.0f, t, seq++); t += 200ULL;
+            // In rev_free mode, external is_revision=false & rel_sign=0.0f: must be discovered natively!
+            sf.observe_transition(claim->z, contra->z, 1, 1, 1, 1,
+                                  !arm.rev_free, arm.rev_free ? 0.0f : -1.0f, t, seq++); t += 200ULL;
             // Silence window (NO recall prompt!)
             float max_c = 0.0f, max_f = 0.0f;
             for (int s = 0; s < 6; ++s) {
