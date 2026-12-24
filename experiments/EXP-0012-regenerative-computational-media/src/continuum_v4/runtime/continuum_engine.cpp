@@ -1733,13 +1733,44 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
         om.h_version = fb.recipes[bi].h_version;
         om.mod_rev = fb.desc.mod.rev;
 
-        PhysHint new_hint{};
-        if (!ensure_write_slab(lifetime_ms, 1u, output_slab_id_, err) ||
-            !slab_store_->append_occurrence(output_slab_id_, om, bo.primary_z_fp32, new_hint, err)) {
+        // Capture endogenous source vector BEFORE ensure_write_slab so source provenance
+        // survives even if output-slab pressure demotes the source slab.
+        float z_from_pre[V4_DIM]{};
+        bool has_z_from_pre = false;
+        if (activity_silent_ && activity_silent_->enabled() && om.extra_parent_count > 0u) {
+            has_z_from_pre = (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, z_from_pre) == ResolveStatus::EXACT);
+        }
+
+        // Reserve capacity for BOTH primary and possible alt OUTSIDE frontiers_mu_ so
+        // ensure_write_slab() is NEVER called while holding frontiers_mu_ (zero deadlock).
+        const uint32_t need_rows = bo.emitted_alt ? 2u : 1u;
+        if (!ensure_write_slab(lifetime_ms, need_rows, output_slab_id_, err)) {
             ++batch_append_fail;
             continue;
         }
-        record_touched_slab(output_slab_id_);
+        // Revalidate originating frontier after ensure_write_slab: if forced reclamation
+        // parked it, classify as a legitimate stale discard rather than publishing an orphan.
+        {
+            bool still_compatible = false;
+            std::lock_guard<std::mutex> flk(frontiers_mu_);
+            for (const auto& cand : frontiers_) {
+                if (cand.traj_id == sub_fd.traj_id) {
+                    still_compatible = is_compatible_state(cand, sub_fd);
+                    break;
+                }
+            }
+            if (!still_compatible) {
+                ++batch_stale_async;
+                continue;
+            }
+        }
+        const uint32_t commit_slab_id = output_slab_id_;
+        PhysHint new_hint{};
+        if (!slab_store_->append_occurrence(commit_slab_id, om, bo.primary_z_fp32, new_hint, err)) {
+            ++batch_append_fail;
+            continue;
+        }
+        record_touched_slab(commit_slab_id);
         ++batch_committed_primary;
 
         TrajStep ts;
@@ -1972,9 +2003,8 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     aom.traj_id = child.traj_id;
                     aom.branch_local_steps = 0u;
                     PhysHint ah{};
-                    if (ensure_write_slab(lifetime_ms, 1u, output_slab_id_, err) &&
-                        slab_store_->append_occurrence(output_slab_id_, aom, bo.alt_z_fp32, ah, err)) {
-                        record_touched_slab(output_slab_id_);
+                    if (slab_store_->append_occurrence(commit_slab_id, aom, bo.alt_z_fp32, ah, err)) {
+                        record_touched_slab(commit_slab_id);
                         child.head_act_id = aom.act_id; child.head_hint = ah;
                         child.prev_act_id = fd.head_act_id; child.group_id = fd.group_id;
                         child.branch_local_steps = 0u; child.due_lifetime_ms = bo.next_due_ms;
@@ -2189,15 +2219,12 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
             }
         }
         // Block 2: true reciprocal write from actual living IMAGINED cross-trajectory contributors!
-        if (activity_silent_ && activity_silent_->enabled() && om.extra_parent_count > 0u) {
-            float z_from[V4_DIM]{};
-            if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, z_from) == ResolveStatus::EXACT) {
-                (void)activity_silent_->observe_endogenous_encounter(
-                    z_from, bo.primary_z_fp32, 0.50f,
-                    fd.time_domain_id, fd.scope_kind,
-                    om.rep_time.time_domain_id, fd.scope_kind,
-                    lifetime_ms, om.max_public_release_seq);
-            }
+        if (activity_silent_ && activity_silent_->enabled() && om.extra_parent_count > 0u && has_z_from_pre) {
+            (void)activity_silent_->observe_endogenous_encounter(
+                z_from_pre, bo.primary_z_fp32, 0.50f,
+                fd.time_domain_id, fd.scope_kind,
+                om.rep_time.time_domain_id, fd.scope_kind,
+                lifetime_ms, om.max_public_release_seq);
         }
         ++batch_imag;
     }

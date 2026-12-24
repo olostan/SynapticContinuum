@@ -7,7 +7,7 @@
 **Roadmap Stage:** Infrastructure & Heterogeneous Systems Enablement (between Campaign 03 Stage 4/5 exploration and Campaign 04; no developmental gate promotion claimed)  
 **Decision Journal:** [`docs/CAMPAIGN_03_5_DECISION_JOURNAL.md`](CAMPAIGN_03_5_DECISION_JOURNAL.md)  
 **Evidence Manifest:** [`docs/campaign03_5_evidence_manifest.json`](campaign03_5_evidence_manifest.json)  
-**Status:** `READY FOR ENGINEERING / PI REVIEW (PI B1–B4 Integrity Fixes Complete)`
+**Status:** `READY TO MERGE (PI B1–B4 + R1–R2 Integrity Fixes Complete)`
 
 ---
 
@@ -113,9 +113,13 @@ Following PI static review of `fe3bead`, four focused integrity/behavioral issue
    - Added `--exact-cold-scan` full-catalog FP16 diagnostic toggle and honestly documented that bounded-staleness cached cold shortlists (`--no-stale-cache` to disable) stage retained immutable snapshots directly without re-resolving presence (preserving `SUMMARY` provenance, IDs, and watermarks).
    - **Verified:**
      - **M6 allocation sensitivity (`x299` `cuda:0`, 10s, seed 301):** `normal` (`5,612` committed, `bs max=8`, `mod_rev=49`, `m6_batches=2,237`), `fixed` (`7,421`, `bs max=12`, `mod_rev=0`, `m6_batches=0`), `shuffled` (`11,036`, `bs max=15`, `mod_rev=49`, `m6_batches=2,538`), all with `commit_append_failures == 0` and `leaked_rejected == 0`.
-     - **Full-catalog FP16 vs `int8`+FP16-rerank cone reference (`N=4,000` cone vectors, `Q=64`):** **`top1 = 1.0000`**, **`recall@4 = 1.0000`**, **`mean_regret = 0.000000`**, **`max_regret = 0.000000`**, **`96.04 ms → 6.89 ms` (`13.93×` faster)**; evicted-during-cache snapshot staging preserves `SUMMARY` provenance, `window_id`, and `max_public_release_seq`.
+     - **Full-catalog FP16 vs `int8`+FP16-rerank synthetic anisotropic cone reference (`N=4,000` authored cone vectors, `Q=64`, not historical `EG2` corpus):** **`top1 = 1.0000`**, **`recall@4 = 1.0000`**, **`mean_regret = 0.000000`**, **`max_regret = 0.000000`**, **`94.02 ms → 6.15 ms` (`15.29×` faster)**; evicted-during-cache snapshot staging preserves `SUMMARY` provenance, `window_id`, and `max_public_release_seq`.
      - **Post-fix performance preserved (`x299` `cuda:0`, 30s, seed 301):** `104,119` committed (`98.2%` of pre-fix `106,003`), `window_items_per_sec = 5,404/s`, `commit_append_failures = 0`, `p2_cos_error = 0.0947`, `selected_policy_cos_error = 0.2393`, `leaked_rejected = 0`, `nonfinite_rejects = 0`.
-5. **Cross-Host Parity & Concurrency Suites:**
+5. **Final Re-Review Corrections (R1–R2) & Enduring Principle:**
+   - **R1 (Alt-commit deadlock & source provenance):** `finalize_inflight_batch` now captures endogenous `z_from_pre` and reserves `need_rows = bo.emitted_alt ? 2 : 1` via `ensure_write_slab()` *outside* `frontiers_mu_`, revalidating the originating frontier before appending primary (preventing recursive-lock deadlocks, orphaned primaries, or lost source provenance on demotion). Verified (`test_r1_alt_commit_under_slab_pressure`, `rows_per_slab=4, n_slabs=4`, 30s timeout): `143` primaries, `3` alts, `35` forced rollovers, `commit_append_failures == 0`, `invalid_identity_discards == 0`.
+   - **R2 (Zero-tombstone retention lists):** Replaced lazy-tombstone `std::deque` retention queues with exact `O(1)` `std::list` handle-erased queues (`warm_all_list_`, `warm_normal_list_`, `warm_rare_list_` and cold equivalents). Verified (`test_r2_retention_churn_zero_tombstones`, 200 churn inserts + restore + 50 more under R0 & R1 with `PROTECTED` earliest entry `#1`): `warm=4, aux=7..8`, `cold=8, aux=16` (strictly `<= 2× live`, zero tombstone leak).
+   - **Enduring architectural principle recorded:** Added *lifetime-independent computational cost* ($O(1)$ local / $O(\log N)$ or bounded-budget discovery; bounded retention distinct from arbitrary destruction of development) to [`VISION.md`](../VISION.md).
+6. **Cross-Host Parity & Concurrency Suites:**
    - `make check-headers` (`g++ -Wall -Wextra -Werror` + `nvcc`): **PASS**.
    - `v4_test_c03_foundations`: **ALL PASS**.
    - `v4_test_c02_parity_ckpt` (`x299` CPU ↔ `cuda:0`/`cuda:1` `max_abs_diff <= 2.83e-7`; `m5` CPU ↔ Metal `max_abs_diff <= 1.04e-7`; `exact_dec = 1`; `schema=7/abi=3` round-trip + rejection of `schema=2..6` and `abi=2`): **ALL PASS**.

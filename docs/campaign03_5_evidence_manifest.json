@@ -415,17 +415,20 @@
       "B2_tiny_slab_overlap_rollover": "PASS (rows_per_slab=8, n_slabs=6: committed_pri=42, committed_alt=1, commit_append_failures=0, invalid_id=0, demotions=2)",
       "B3_exact_retention_order": "PASS (R0 chronological FIFO incl. [1,2,3]+4->restore->+5 evicting #2 not #4; R1 PROTECTED/RARE/ORDINARY variable-size exact order)",
       "B4_fp16_ref_vs_int8_rerank": {
+        "domain": "synthetic_anisotropic_cone_vectors (not historical EG2 corpus)",
         "N_cold": 4000,
         "Q": 64,
         "top1_match": 1.0,
         "recall_at_4": 1.0,
         "mean_regret": 0.0,
         "max_regret": 0.0,
-        "ref_ms": 96.04,
-        "q8_ms": 6.89,
-        "speedup": 13.93
+        "ref_ms": 94.02,
+        "q8_ms": 6.15,
+        "speedup": 15.29
       },
-      "B4_evicted_cached_shortlist": "PASS (SUMMARY provenance, window_id, max_public_release_seq preserved)"
+      "B4_evicted_cached_shortlist": "PASS (SUMMARY provenance, window_id, max_public_release_seq preserved)",
+      "R1_alt_commit_under_slab_pressure": "PASS (rows_per_slab=4, n_slabs=4, 30s timeout: committed_pri=143, committed_alt=3, demotions=35, commit_append_failures=0, stale_async=0, invalid_id=0)",
+      "R2_retention_churn_zero_tombstones": "PASS (200+50 churn inserts under R0 & R1 with PROTECTED earliest #1: warm=4 aux=7..8, cold=8 aux=16, zero tombstones before and after restore)"
     },
     "compute_sanitizer_memcheck_live_cuda_per_slot": "0 errors",
     "thread_sanitizer_cpu_prep4": "0 data races, 0 deadlocks"

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <list>
 #include <mutex>
 #include <shared_mutex>
 #include <unordered_map>
@@ -292,6 +293,8 @@ public:
 
     size_t warm_count() const;
     size_t cold_count() const;
+    size_t warm_aux_queue_size() const;
+    size_t cold_aux_queue_size() const;
 
     void serialize_state(std::vector<uint8_t>& out) const;
     bool deserialize_state(const uint8_t* data, size_t len);
@@ -339,6 +342,11 @@ private:
     size_t pick_warm_victim_locked();
     size_t pick_cold_victim_locked();
 
+    struct RetListHandles {
+        std::list<uint64_t>::iterator all_it;
+        std::list<uint64_t>::iterator cls_it;
+        uint8_t                       cls_kind = 0u;  // 0=protected/none, 1=normal, 2=rare
+    };
     uint64_t                                                       next_warm_seq_     = 1ULL;
     uint64_t                                                       next_cold_seq_     = 1ULL;
     size_t                                                         warm_opt_cnt_      = 0u;
@@ -347,20 +355,22 @@ private:
     size_t                                                         cold_rare_cnt_     = 0u;
     std::vector<WarmWindowEntry>                                   warm_entries_;
     std::vector<uint64_t>                                          warm_seqs_;        // logical insertion order
+    std::vector<RetListHandles>                                    warm_handles_;     // O(1) exact list handles
     std::unordered_map<uint64_t, size_t>                           warm_seq_to_idx_;
-    std::deque<uint64_t>                                           warm_all_q_;
-    std::deque<uint64_t>                                           warm_normal_q_;
-    std::deque<uint64_t>                                           warm_rare_q_;
+    std::list<uint64_t>                                            warm_all_list_;
+    std::list<uint64_t>                                            warm_normal_list_;
+    std::list<uint64_t>                                            warm_rare_list_;
     std::vector<int8_t>                                            warm_z_start_q8_;  // [N_warm * V4_DIM]
     std::vector<int8_t>                                            warm_z_end_q8_;    // [N_warm * V4_DIM]
     std::unordered_map<LogicalId, size_t, LogicalIdHash>           warm_act_index_;   // act_id/window_id -> newest idx
     std::vector<ColdWindowSummary>                                 cold_summaries_;
     std::vector<RetentionClass>                                    cold_classes_;
     std::vector<uint64_t>                                          cold_seqs_;        // logical insertion order
+    std::vector<RetListHandles>                                    cold_handles_;     // O(1) exact list handles
     std::unordered_map<uint64_t, size_t>                           cold_seq_to_idx_;
-    std::deque<uint64_t>                                           cold_all_q_;
-    std::deque<uint64_t>                                           cold_normal_q_;
-    std::deque<uint64_t>                                           cold_rare_q_;
+    std::list<uint64_t>                                            cold_all_list_;
+    std::list<uint64_t>                                            cold_normal_list_;
+    std::list<uint64_t>                                            cold_rare_list_;
     std::vector<uint8_t>                                           cold_exact_flags_; // [N_cold] compact SoA
     std::vector<GeometryKey>                                       cold_geom_keys_;   // [N_cold] compact SoA
     std::vector<int8_t>                                            cold_z_start_q8_;  // [N_cold * V4_DIM]

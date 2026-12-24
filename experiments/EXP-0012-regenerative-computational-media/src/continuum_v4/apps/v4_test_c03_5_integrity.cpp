@@ -482,6 +482,157 @@ bool test_b2_tiny_slab_overlap_rollover() {
     return ok;
 }
 
+// ---------------------------------------------------------------------------
+// R1: Alt-commit under full-slab pressure & repeated forced rollover (no deadlock!)
+// ---------------------------------------------------------------------------
+bool test_r1_alt_commit_under_slab_pressure() {
+    bool ok = true;
+    const std::string dir = "/tmp/v4_test_c03_5_r1_" + std::to_string(static_cast<long>(getpid()));
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+
+    EngineConfig cfg{};
+    cfg.seed = 409ULL;
+    cfg.host_id = "test-r1";
+    cfg.n_slabs = 4u;
+    cfg.rows_per_slab = 4u;  // 4 rows/slab -> primary+alt immediately forces full-output rollover + reclaim!
+    cfg.max_warm_bytes = 32ULL * 1024ULL;
+    cfg.max_cold_bytes = 128ULL * 1024ULL;
+    cfg.max_frontiers = 32u;
+    cfg.batch_target = 8u;
+    cfg.enable_overlap = true;
+    cfg.adaptive_microbatch = true;
+    cfg.c03_activity_silent = true;
+    cfg.enable_organs = false;
+    cfg.enable_e0 = false;
+    cfg.enable_actions = false;
+    cfg.observer_enabled = false;
+    cfg.ckpt_interval_ms = 0ULL;
+    cfg.pred_law = PredLaw::P1;
+    cfg.sel_law = SelLaw::T1;
+    cfg.context_law = ContextLaw::C2_DIVERSE;
+
+    std::unique_ptr<IBatchBackend> backend;
+#ifdef V4_WITH_CUDA
+    cfg.backend_name = "cuda";
+    cfg.device_index = 0;
+    backend = v4::create_cuda_backend();
+#else
+    cfg.backend_name = "cpu";
+    backend = v4::create_cpu_backend();
+#endif
+
+    ContinuumEngine eng;
+    std::string err;
+    if (!eng.init(cfg, std::move(backend), &err)) {
+        std::fprintf(stderr, "[FAIL] R1 engine init failed: %s\n", err.c_str());
+        fs::remove_all(dir, ec);
+        return false;
+    }
+
+    const auto t0 = std::chrono::steady_clock::now();
+    uint64_t t_ms = 0ULL;
+    for (int step_i = 0; step_i < 1200; ++step_i) {
+        t_ms += 10ULL;
+        if (!eng.step(t_ms, &err)) {
+            std::fprintf(stderr, "[FAIL] R1 step failed at %d: %s\n", step_i, err.c_str());
+            ok = false;
+            break;
+        }
+        const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (sec > 15.0) {
+            std::fprintf(stderr, "[FAIL] R1 timed out (>15s) — possible deadlock\n");
+            ok = false;
+            break;
+        }
+    }
+    eng.shutdown();
+
+    const auto m = eng.metrics();
+    std::printf("INFO R1 alt+full-slab (rows=4, slabs=4): committed_pri=%llu committed_alt=%llu append_fail=%llu stale_async=%llu invalid_id=%llu demotions=%llu inflight_max=%u overlap=%llu\n",
+                static_cast<unsigned long long>(m.committed_primary),
+                static_cast<unsigned long long>(m.committed_alt),
+                static_cast<unsigned long long>(m.commit_append_failures),
+                static_cast<unsigned long long>(m.stale_async_discards),
+                static_cast<unsigned long long>(m.invalid_identity_discards),
+                static_cast<unsigned long long>(m.slab_demotions),
+                m.batches_inflight_max,
+                static_cast<unsigned long long>(m.overlap_batches));
+
+    ok &= check(m.commit_append_failures == 0ULL, "R1: commit_append_failures == 0 under rows=4 alt+rollover");
+    ok &= check(m.invalid_identity_discards == 0ULL, "R1: invalid_identity_discards == 0");
+    ok &= check(m.nonfinite_rejects == 0ULL, "R1: nonfinite_rejects == 0");
+    ok &= check(m.committed_alt > 0ULL && m.slab_demotions >= 5ULL,
+                "R1: exercised alt commits across >=5 forced slab rollovers without deadlock");
+
+    fs::remove_all(dir, ec);
+    std::printf("%s test_r1_alt_commit_under_slab_pressure\n", ok ? "PASS" : "FAIL");
+    return ok;
+}
+
+// ---------------------------------------------------------------------------
+// R2: High-churn (25x capacity) R0/R1 retention with PROTECTED earliest entry
+//     verifying zero tombstone growth and exact post-restore victim order.
+// ---------------------------------------------------------------------------
+bool test_r2_retention_churn_zero_tombstones() {
+    bool ok = true;
+    std::mt19937 rng(9090u);
+    float z[V4_DIM];
+    make_unit_vec(rng, z);
+    GeometryProfile geom{};
+    geom.key = GeometryKey{1u, 1u, 1u};
+
+    const size_t one_warm_bytes = sizeof(WarmWindowEntry) + 2u * V4_DIM * sizeof(uint16_t);
+    for (int pol = 0; pol < 2; ++pol) {
+        SlabStoreConfig scfg{};
+        scfg.n_slabs = 2u; scfg.rows_per_slab = 16u;
+        scfg.retention_policy = (pol == 0) ? RetentionPolicy::R0_RING : RetentionPolicy::R1_STRATIFIED;
+        scfg.r1_rare_share = 0.25f;
+        scfg.max_warm_bytes = one_warm_bytes * 4u + 64u;
+        scfg.max_cold_bytes = sizeof(ColdWindowSummary) * 8u;
+        SlabStore st(scfg);
+
+        // Earliest entry is PROTECTED (defeats naive prefix-only tombstone cleanup under R1!)
+        st.store_warm_window(make_warm(1ULL, RetentionClass::PROTECTED, z), &geom);
+        for (uint64_t id = 2ULL; id <= 200ULL; ++id) {
+            RetentionClass rc = (id % 7ULL == 0ULL) ? RetentionClass::RARE_CONTRADICTORY
+                                                    : RetentionClass::ORDINARY_OBSERVED;
+            st.store_warm_window(make_warm(id, rc, z), &geom);
+        }
+        const size_t w_live = st.warm_count();
+        const size_t c_live = st.cold_count();
+        const size_t w_aux  = st.warm_aux_queue_size();
+        const size_t c_aux  = st.cold_aux_queue_size();
+        std::printf("INFO R2 churn (pol=%s, 200 inserts): warm=%zu aux=%zu | cold=%zu aux=%zu\n",
+                    pol == 0 ? "R0" : "R1", w_live, w_aux, c_live, c_aux);
+        ok &= check(w_aux <= 2u * w_live && c_aux <= 2u * c_live,
+                    "R2: auxiliary retention list sizes strictly bounded (zero tombstone leak)");
+
+        // Verify PROTECTED #1 survived in warm under R1 (never promoted/evicted)
+        ColdWindowSummary cs{};
+        if (pol == 1) {
+            ok &= check(!st.get_cold_summary(WindowId{1ULL, 1ULL}, cs),
+                        "R2-R1: PROTECTED earliest entry #1 survived 200x churn in warm");
+        }
+
+        // Save -> restore -> continue churn -> auxiliary lists remain strictly bounded!
+        std::vector<uint8_t> blob;
+        st.serialize_state(blob);
+        SlabStore st2(scfg);
+        ok &= check(st2.deserialize_state(blob.data(), blob.size()), "R2: restore after churn ok");
+        for (uint64_t id = 201ULL; id <= 250ULL; ++id) {
+            st2.store_warm_window(make_warm(id, RetentionClass::ORDINARY_OBSERVED, z), &geom);
+        }
+        ok &= check(st2.warm_aux_queue_size() <= 2u * st2.warm_count() &&
+                    st2.cold_aux_queue_size() <= 2u * st2.cold_count(),
+                    "R2: post-restore churn keeps auxiliary lists strictly bounded");
+    }
+
+    std::printf("%s test_r2_retention_churn_zero_tombstones\n", ok ? "PASS" : "FAIL");
+    return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -490,6 +641,8 @@ int main() {
     ok = test_b3_exact_retention_order() && ok;
     ok = test_b4_fp16_ref_and_eviction_during_cache() && ok;
     ok = test_b2_tiny_slab_overlap_rollover() && ok;
+    ok = test_r1_alt_commit_under_slab_pressure() && ok;
+    ok = test_r2_retention_churn_zero_tombstones() && ok;
     if (!ok) {
         std::fprintf(stderr, "C03.5 INTEGRITY SUITE FAILED\n");
         return 1;

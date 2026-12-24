@@ -555,11 +555,12 @@ struct TopKCands {
 void SlabStore::rebuild_warm_caches_locked() {
     const size_t n = warm_entries_.size();
     warm_seqs_.resize(n);
+    warm_handles_.resize(n);
     warm_seq_to_idx_.clear();
     warm_seq_to_idx_.reserve(n + 16u);
-    warm_all_q_.clear();
-    warm_normal_q_.clear();
-    warm_rare_q_.clear();
+    warm_all_list_.clear();
+    warm_normal_list_.clear();
+    warm_rare_list_.clear();
     warm_z_start_q8_.resize(n * V4_DIM);
     warm_z_end_q8_.resize(n * V4_DIM);
     warm_act_index_.clear();
@@ -572,16 +573,20 @@ void SlabStore::rebuild_warm_caches_locked() {
         const uint64_t seq = next_warm_seq_++;
         warm_seqs_[i] = seq;
         warm_seq_to_idx_[seq] = i;
-        warm_all_q_.push_back(seq);
+        RetListHandles h{};
+        h.all_it = warm_all_list_.insert(warm_all_list_.end(), seq);
         if (w.rclass != RetentionClass::PROTECTED) {
             ++warm_opt_cnt_;
             if (w.rclass == RetentionClass::RARE_CONTRADICTORY) {
                 ++warm_rare_cnt_;
-                warm_rare_q_.push_back(seq);
+                h.cls_it = warm_rare_list_.insert(warm_rare_list_.end(), seq);
+                h.cls_kind = 2u;
             } else {
-                warm_normal_q_.push_back(seq);
+                h.cls_it = warm_normal_list_.insert(warm_normal_list_.end(), seq);
+                h.cls_kind = 1u;
             }
         }
+        warm_handles_[i] = h;
         if (w.z_start_fp16.size() == V4_DIM && w.z_end_fp16.size() == V4_DIM) {
             quantize_fp16_to_i8(w.z_start_fp16.data(), warm_z_start_q8_.data() + i * V4_DIM);
             quantize_fp16_to_i8(w.z_end_fp16.data(), warm_z_end_q8_.data() + i * V4_DIM);
@@ -598,11 +603,12 @@ void SlabStore::rebuild_warm_caches_locked() {
 void SlabStore::rebuild_cold_caches_locked() {
     const size_t n = cold_summaries_.size();
     cold_seqs_.resize(n);
+    cold_handles_.resize(n);
     cold_seq_to_idx_.clear();
     cold_seq_to_idx_.reserve(n + 16u);
-    cold_all_q_.clear();
-    cold_normal_q_.clear();
-    cold_rare_q_.clear();
+    cold_all_list_.clear();
+    cold_normal_list_.clear();
+    cold_rare_list_.clear();
     cold_exact_flags_.resize(n);
     cold_geom_keys_.resize(n);
     cold_z_start_q8_.resize(n * V4_DIM);
@@ -619,18 +625,22 @@ void SlabStore::rebuild_cold_caches_locked() {
         const uint64_t seq = next_cold_seq_++;
         cold_seqs_[i] = seq;
         cold_seq_to_idx_[seq] = i;
-        cold_all_q_.push_back(seq);
+        RetListHandles h{};
+        h.all_it = cold_all_list_.insert(cold_all_list_.end(), seq);
         cold_exact_flags_[i] = cs.endpoints_exact ? 1u : 0u;
         cold_geom_keys_[i] = cs.geom_key;
         if (i < cold_classes_.size() && cold_classes_[i] != RetentionClass::PROTECTED) {
             ++cold_opt_cnt_;
             if (cold_classes_[i] == RetentionClass::RARE_CONTRADICTORY) {
                 ++cold_rare_cnt_;
-                cold_rare_q_.push_back(seq);
+                h.cls_it = cold_rare_list_.insert(cold_rare_list_.end(), seq);
+                h.cls_kind = 2u;
             } else {
-                cold_normal_q_.push_back(seq);
+                h.cls_it = cold_normal_list_.insert(cold_normal_list_.end(), seq);
+                h.cls_kind = 1u;
             }
         }
+        cold_handles_[i] = h;
         if (cs.endpoints_exact) {
             quantize_fp16_to_i8(cs.z_start_fp16, cold_z_start_q8_.data() + i * V4_DIM);
             quantize_fp16_to_i8(cs.z_end_fp16, cold_z_end_q8_.data() + i * V4_DIM);
@@ -659,16 +669,20 @@ bool SlabStore::store_warm_window(const WarmWindowEntry& entry, const GeometryPr
     warm_entries_.push_back(w);
     warm_seqs_.push_back(seq);
     warm_seq_to_idx_[seq] = idx;
-    warm_all_q_.push_back(seq);
+    RetListHandles h{};
+    h.all_it = warm_all_list_.insert(warm_all_list_.end(), seq);
     if (w.rclass != RetentionClass::PROTECTED) {
         ++warm_opt_cnt_;
         if (w.rclass == RetentionClass::RARE_CONTRADICTORY) {
             ++warm_rare_cnt_;
-            warm_rare_q_.push_back(seq);
+            h.cls_it = warm_rare_list_.insert(warm_rare_list_.end(), seq);
+            h.cls_kind = 2u;
         } else {
-            warm_normal_q_.push_back(seq);
+            h.cls_it = warm_normal_list_.insert(warm_normal_list_.end(), seq);
+            h.cls_kind = 1u;
         }
     }
+    warm_handles_.push_back(h);
     warm_z_start_q8_.resize((idx + 1u) * V4_DIM);
     warm_z_end_q8_.resize((idx + 1u) * V4_DIM);
     quantize_fp16_to_i8(w.z_start_fp16.data(), warm_z_start_q8_.data() + idx * V4_DIM);
@@ -717,18 +731,22 @@ bool SlabStore::convert_warm_to_cold_locked(const WarmWindowEntry& w, const Geom
     cold_classes_.push_back(w.rclass);
     cold_seqs_.push_back(seq);
     cold_seq_to_idx_[seq] = idx;
-    cold_all_q_.push_back(seq);
+    RetListHandles h{};
+    h.all_it = cold_all_list_.insert(cold_all_list_.end(), seq);
     cold_exact_flags_.push_back(cs.endpoints_exact ? 1u : 0u);
     cold_geom_keys_.push_back(cs.geom_key);
     if (w.rclass != RetentionClass::PROTECTED) {
         ++cold_opt_cnt_;
         if (w.rclass == RetentionClass::RARE_CONTRADICTORY) {
             ++cold_rare_cnt_;
-            cold_rare_q_.push_back(seq);
+            h.cls_it = cold_rare_list_.insert(cold_rare_list_.end(), seq);
+            h.cls_kind = 2u;
         } else {
-            cold_normal_q_.push_back(seq);
+            h.cls_it = cold_normal_list_.insert(cold_normal_list_.end(), seq);
+            h.cls_kind = 1u;
         }
     }
+    cold_handles_.push_back(h);
     cold_z_start_q8_.resize((idx + 1u) * V4_DIM);
     cold_z_end_q8_.resize((idx + 1u) * V4_DIM);
     quantize_fp16_to_i8(cs.z_start_fp16, cold_z_start_q8_.data() + idx * V4_DIM);
@@ -741,71 +759,58 @@ bool SlabStore::convert_warm_to_cold_locked(const WarmWindowEntry& w, const Geom
     return true;
 }
 
-namespace {
-inline bool peek_live_front(std::deque<uint64_t>& q,
-                            const std::unordered_map<uint64_t, size_t>& seq_to_idx,
-                            uint64_t& out_seq,
-                            size_t& out_idx) {
-    while (!q.empty()) {
-        const uint64_t s = q.front();
-        auto it = seq_to_idx.find(s);
-        if (it != seq_to_idx.end()) {
-            out_seq = s;
-            out_idx = it->second;
-            return true;
-        }
-        q.pop_front();
-    }
-    return false;
-}
-}  // namespace
-
 size_t SlabStore::pick_warm_victim_locked() {
     if (warm_entries_.empty()) return SIZE_MAX;
     if (cfg_.retention_policy == RetentionPolicy::R0_RING) {
-        uint64_t s = 0; size_t idx = SIZE_MAX;
-        return peek_live_front(warm_all_q_, warm_seq_to_idx_, s, idx) ? idx : SIZE_MAX;
+        if (warm_all_list_.empty()) return SIZE_MAX;
+        auto it = warm_seq_to_idx_.find(warm_all_list_.front());
+        return (it != warm_seq_to_idx_.end()) ? it->second : SIZE_MAX;
     }
     if (warm_opt_cnt_ == 0u) return SIZE_MAX;
     const size_t rare_floor = static_cast<size_t>(
         std::ceil(static_cast<float>(warm_opt_cnt_) * cfg_.r1_rare_share));
     const bool protect_rare = (warm_rare_cnt_ <= rare_floor);
 
-    uint64_t ns = 0, rs = 0;
-    size_t nidx = SIZE_MAX, ridx = SIZE_MAX;
-    const bool has_n = peek_live_front(warm_normal_q_, warm_seq_to_idx_, ns, nidx);
-    const bool has_r = peek_live_front(warm_rare_q_, warm_seq_to_idx_, rs, ridx);
+    const bool has_n = !warm_normal_list_.empty();
+    const bool has_r = !warm_rare_list_.empty();
     if (protect_rare) {
-        if (has_n) return nidx;
-        return has_r ? ridx : SIZE_MAX;
+        if (has_n) return warm_seq_to_idx_.at(warm_normal_list_.front());
+        return has_r ? warm_seq_to_idx_.at(warm_rare_list_.front()) : SIZE_MAX;
     }
-    if (has_n && has_r) return (ns <= rs) ? nidx : ridx;
-    if (has_n) return nidx;
-    return has_r ? ridx : SIZE_MAX;
+    if (has_n && has_r) {
+        return (warm_normal_list_.front() <= warm_rare_list_.front())
+            ? warm_seq_to_idx_.at(warm_normal_list_.front())
+            : warm_seq_to_idx_.at(warm_rare_list_.front());
+    }
+    if (has_n) return warm_seq_to_idx_.at(warm_normal_list_.front());
+    return has_r ? warm_seq_to_idx_.at(warm_rare_list_.front()) : SIZE_MAX;
 }
 
 size_t SlabStore::pick_cold_victim_locked() {
     if (cold_summaries_.empty()) return SIZE_MAX;
     if (cfg_.retention_policy == RetentionPolicy::R0_RING) {
-        uint64_t s = 0; size_t idx = SIZE_MAX;
-        return peek_live_front(cold_all_q_, cold_seq_to_idx_, s, idx) ? idx : SIZE_MAX;
+        if (cold_all_list_.empty()) return SIZE_MAX;
+        auto it = cold_seq_to_idx_.find(cold_all_list_.front());
+        return (it != cold_seq_to_idx_.end()) ? it->second : SIZE_MAX;
     }
     if (cold_opt_cnt_ == 0u) return SIZE_MAX;
     const size_t rare_floor = static_cast<size_t>(
         std::ceil(static_cast<float>(cold_opt_cnt_) * cfg_.r1_rare_share));
     const bool protect_rare = (cold_rare_cnt_ <= rare_floor);
 
-    uint64_t ns = 0, rs = 0;
-    size_t nidx = SIZE_MAX, ridx = SIZE_MAX;
-    const bool has_n = peek_live_front(cold_normal_q_, cold_seq_to_idx_, ns, nidx);
-    const bool has_r = peek_live_front(cold_rare_q_, cold_seq_to_idx_, rs, ridx);
+    const bool has_n = !cold_normal_list_.empty();
+    const bool has_r = !cold_rare_list_.empty();
     if (protect_rare) {
-        if (has_n) return nidx;
-        return has_r ? ridx : SIZE_MAX;
+        if (has_n) return cold_seq_to_idx_.at(cold_normal_list_.front());
+        return has_r ? cold_seq_to_idx_.at(cold_rare_list_.front()) : SIZE_MAX;
     }
-    if (has_n && has_r) return (ns <= rs) ? nidx : ridx;
-    if (has_n) return nidx;
-    return has_r ? ridx : SIZE_MAX;
+    if (has_n && has_r) {
+        return (cold_normal_list_.front() <= cold_rare_list_.front())
+            ? cold_seq_to_idx_.at(cold_normal_list_.front())
+            : cold_seq_to_idx_.at(cold_rare_list_.front());
+    }
+    if (has_n) return cold_seq_to_idx_.at(cold_normal_list_.front());
+    return has_r ? cold_seq_to_idx_.at(cold_rare_list_.front()) : SIZE_MAX;
 }
 
 void SlabStore::enforce_warm_budget_locked(const GeometryProfile* geom) {
@@ -817,6 +822,10 @@ void SlabStore::enforce_warm_budget_locked(const GeometryProfile* geom) {
         }
         WarmWindowEntry victim = std::move(warm_entries_[vidx]);
         const uint64_t vseq = warm_seqs_[vidx];
+        const RetListHandles vh = warm_handles_[vidx];
+        warm_all_list_.erase(vh.all_it);
+        if (vh.cls_kind == 1u) warm_normal_list_.erase(vh.cls_it);
+        else if (vh.cls_kind == 2u) warm_rare_list_.erase(vh.cls_it);
         warm_seq_to_idx_.erase(vseq);
         if (victim.rclass != RetentionClass::PROTECTED) {
             if (warm_opt_cnt_ > 0u) --warm_opt_cnt_;
@@ -836,6 +845,7 @@ void SlabStore::enforce_warm_budget_locked(const GeometryProfile* geom) {
         if (vidx != last) {
             warm_entries_[vidx] = std::move(warm_entries_[last]);
             warm_seqs_[vidx] = warm_seqs_[last];
+            warm_handles_[vidx] = warm_handles_[last];
             warm_seq_to_idx_[warm_seqs_[vidx]] = vidx;
             std::memcpy(warm_z_start_q8_.data() + vidx * V4_DIM,
                         warm_z_start_q8_.data() + last * V4_DIM, V4_DIM);
@@ -848,6 +858,7 @@ void SlabStore::enforce_warm_budget_locked(const GeometryProfile* geom) {
         }
         warm_entries_.pop_back();
         warm_seqs_.pop_back();
+        warm_handles_.pop_back();
         warm_z_start_q8_.resize(warm_entries_.size() * V4_DIM);
         warm_z_end_q8_.resize(warm_entries_.size() * V4_DIM);
         warm_evictions_ += 1ULL;
@@ -865,6 +876,10 @@ void SlabStore::enforce_cold_budget_locked() {
         const ColdWindowSummary victim = cold_summaries_[vidx];
         const RetentionClass vrc = cold_classes_[vidx];
         const uint64_t vseq = cold_seqs_[vidx];
+        const RetListHandles vh = cold_handles_[vidx];
+        cold_all_list_.erase(vh.all_it);
+        if (vh.cls_kind == 1u) cold_normal_list_.erase(vh.cls_it);
+        else if (vh.cls_kind == 2u) cold_rare_list_.erase(vh.cls_it);
         cold_seq_to_idx_.erase(vseq);
         if (vrc != RetentionClass::PROTECTED) {
             if (cold_opt_cnt_ > 0u) --cold_opt_cnt_;
@@ -884,6 +899,7 @@ void SlabStore::enforce_cold_budget_locked() {
             cold_summaries_[vidx] = cold_summaries_[last];
             cold_classes_[vidx] = cold_classes_[last];
             cold_seqs_[vidx] = cold_seqs_[last];
+            cold_handles_[vidx] = cold_handles_[last];
             cold_seq_to_idx_[cold_seqs_[vidx]] = vidx;
             cold_exact_flags_[vidx] = cold_exact_flags_[last];
             cold_geom_keys_[vidx] = cold_geom_keys_[last];
@@ -899,6 +915,7 @@ void SlabStore::enforce_cold_budget_locked() {
         cold_summaries_.pop_back();
         cold_classes_.pop_back();
         cold_seqs_.pop_back();
+        cold_handles_.pop_back();
         cold_exact_flags_.pop_back();
         cold_geom_keys_.pop_back();
         cold_z_start_q8_.resize(cold_summaries_.size() * V4_DIM);
@@ -1690,6 +1707,16 @@ size_t SlabStore::warm_count() const {
 size_t SlabStore::cold_count() const {
     std::shared_lock<std::shared_mutex> lk(mu_);
     return cold_summaries_.size();
+}
+
+size_t SlabStore::warm_aux_queue_size() const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    return warm_all_list_.size() + warm_normal_list_.size() + warm_rare_list_.size();
+}
+
+size_t SlabStore::cold_aux_queue_size() const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    return cold_all_list_.size() + cold_normal_list_.size() + cold_rare_list_.size();
 }
 
 SlabStoreStats SlabStore::stats() const {
