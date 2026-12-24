@@ -322,8 +322,50 @@ bool test_mixed_history_context_isolation() {
         std::fprintf(stderr, "FAIL: deserialize accepted corrupt magic\n");
         return false;
     }
-    std::printf("PASS test_mixed_history_context_isolation (direct_diff=%.1e rej=%llu fail_closed=ok)\n",
-                max_diff, static_cast<unsigned long long>(ctrl.stats().scope_domain_rejects));
+    // R1 same-track two-endpoint regression: direct -> depicted -> direct AND td=1 -> td=2 -> td=1
+    // Both boundary transitions MUST be conservatively declined, leaving direct bank untouched!
+    ActivitySilentTrace track_ast(cfg);
+    track_ast.observe_transition(x, y, 1u, 1u, 1u, 1u, 1000ULL, 1ULL);
+    track_ast.observe_transition(y, z, 1u, 1u, 1u, 1u, 1500ULL, 2ULL);
+    float out_before[V4_DIM]{};
+    float str_before = 0.0f;
+    if (!track_ast.query_continuation(x, 1u, 1u, out_before, str_before)) {
+        std::fprintf(stderr, "FAIL: R1 baseline direct query returned false\n");
+        return false;
+    }
+    const uint64_t rej0 = track_ast.stats().scope_domain_rejects;
+    // Simulate same-track ingress: prev=DIRECT(td=1) -> curr=DEPICTED(td=1), then prev=DEPICTED -> curr=DIRECT
+    track_ast.observe_transition(z, f1, 1u, 1u, 1u, 3u, 2000ULL, 3ULL);
+    track_ast.observe_transition(f1, x, 1u, 3u, 1u, 1u, 2500ULL, 4ULL);
+    // Simulate same-track time-domain switch: prev=DIRECT(td=1) -> curr=DIRECT(td=2), then back
+    track_ast.observe_transition(x, f2, 1u, 1u, 2u, 1u, 3000ULL, 5ULL);
+    track_ast.observe_transition(f2, y, 2u, 1u, 1u, 1u, 3500ULL, 6ULL);
+    // Also mixed-bank endogenous encounter must be declined
+    if (track_ast.observe_endogenous_encounter(x, f1, 0.8f, 1u, 1u, 1u, 3u, 3600ULL, 6ULL)) {
+        std::fprintf(stderr, "FAIL: R1 mixed-bank endogenous encounter was accepted\n");
+        return false;
+    }
+    const uint64_t rej1 = track_ast.stats().scope_domain_rejects;
+    if (rej1 != rej0 + 5ULL) {
+        std::fprintf(stderr, "FAIL: R1 expected 5 mixed-endpoint rejects, got %llu\n",
+                     static_cast<unsigned long long>(rej1 - rej0));
+        return false;
+    }
+    float out_after[V4_DIM]{};
+    float str_after = 0.0f;
+    if (!track_ast.query_continuation(x, 1u, 1u, out_after, str_after)) {
+        std::fprintf(stderr, "FAIL: R1 post-mixed direct query returned false\n");
+        return false;
+    }
+    float r1_diff = 0.0f;
+    for (uint32_t i = 0; i < V4_DIM; ++i) r1_diff = std::max(r1_diff, std::fabs(out_before[i] - out_after[i]));
+    if (r1_diff > 0.0f) {
+        std::fprintf(stderr, "FAIL: R1 mixed-endpoint same-track sequence mutated direct bank (diff=%.6f)\n", r1_diff);
+        return false;
+    }
+
+    std::printf("PASS test_mixed_history_context_isolation (direct_diff=%.1e r1_two_end_diff=%.1e rej=%llu fail_closed=ok)\n",
+                max_diff, r1_diff, static_cast<unsigned long long>(rej1 - rej0));
     return true;
 }
 

@@ -542,7 +542,7 @@ private:
     void enqueue_checkpoint_async(uint64_t now_wall_ms, bool force);
     void serialize_frontiers(std::vector<uint8_t>& out) const;
     bool deserialize_frontiers(const uint8_t* data, size_t len);
-    void apply_restored_payload(const RestoreResult& rr);
+    bool apply_restored_payload(const RestoreResult& rr, std::string* err = nullptr);
     uint64_t lookup_regime_key(uint64_t track_hint, TrajId traj_id) const;
     void bind_regime_key(uint64_t track_hint, TrajId traj_id, uint64_t rk);
 
@@ -752,6 +752,8 @@ private:
         uint64_t      source_time_ms = 0;
         uint64_t      release_seq    = 0;
         uint64_t      regime_key     = 0;
+        uint32_t      time_domain_id = 1u;
+        uint8_t       scope_kind     = 0u;
         float         z_256[V4_DIM]{};
         float         base_f1[V4_F1_BASE_DIM]{};
         ContextRecipe recipe{};

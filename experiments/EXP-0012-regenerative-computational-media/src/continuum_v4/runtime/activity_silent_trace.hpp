@@ -74,22 +74,52 @@ public:
     static uint8_t scope_bucket_of(uint8_t scope_kind);
 
     // Record an observed transition z_prev -> z_curr strictly within its (scope_bucket, time_domain_id) bank.
+    // Conservatively declines mixed-bank transitions when prev and curr differ in scope_bucket or time_domain_id.
+    float observe_transition(const float z_prev[V4_DIM],
+                             const float z_curr[V4_DIM],
+                             uint32_t prev_time_domain_id,
+                             uint8_t prev_scope_kind,
+                             uint32_t curr_time_domain_id,
+                             uint8_t curr_scope_kind,
+                             uint64_t lifetime_ms,
+                             uint64_t public_release_seq);
+
+    // Convenience overload when both endpoints are known to share (time_domain_id, scope_kind).
     float observe_transition(const float z_prev[V4_DIM],
                              const float z_curr[V4_DIM],
                              uint32_t time_domain_id,
                              uint8_t scope_kind,
                              uint64_t lifetime_ms,
-                             uint64_t public_release_seq);
+                             uint64_t public_release_seq) {
+        return observe_transition(z_prev, z_curr, time_domain_id, scope_kind,
+                                  time_domain_id, scope_kind, lifetime_ms, public_release_seq);
+    }
 
     // Reciprocal feedback write: living IMAGINED transition writes a bounded, provenance-capped
     // update into W_endo_ strictly within its own (scope_bucket, time_domain_id) bank.
+    // Conservatively declines mixed-bank encounters when from and to differ in scope_bucket or time_domain_id.
+    bool observe_endogenous_encounter(const float z_from[V4_DIM],
+                                      const float z_to[V4_DIM],
+                                      float encounter_strength,
+                                      uint32_t from_time_domain_id,
+                                      uint8_t from_scope_kind,
+                                      uint32_t to_time_domain_id,
+                                      uint8_t to_scope_kind,
+                                      uint64_t lifetime_ms,
+                                      uint64_t max_public_release_seq);
+
     bool observe_endogenous_encounter(const float z_from[V4_DIM],
                                       const float z_to[V4_DIM],
                                       float encounter_strength,
                                       uint32_t time_domain_id,
                                       uint8_t scope_kind,
                                       uint64_t lifetime_ms,
-                                      uint64_t max_public_release_seq);
+                                      uint64_t max_public_release_seq) {
+        return observe_endogenous_encounter(z_from, z_to, encounter_strength,
+                                            time_domain_id, scope_kind,
+                                            time_domain_id, scope_kind,
+                                            lifetime_ms, max_public_release_seq);
+    }
 
     // State-dependent endogenous consolidation with cadence-invariant habituation decay.
     // Sweeps strictly within each isolated context bank (never mixes across banks).

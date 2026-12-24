@@ -208,15 +208,28 @@ void ActivitySilentTrace::refresh_aggregate_norms_locked() {
 
 float ActivitySilentTrace::observe_transition(const float z_prev[V4_DIM],
                                               const float z_curr[V4_DIM],
-                                              uint32_t time_domain_id,
-                                              uint8_t scope_kind,
+                                              uint32_t prev_time_domain_id,
+                                              uint8_t prev_scope_kind,
+                                              uint32_t curr_time_domain_id,
+                                              uint8_t curr_scope_kind,
                                               uint64_t lifetime_ms,
                                               uint64_t public_release_seq) {
     std::lock_guard<std::mutex> lk(mu_);
     if (!cfg_.enabled || !z_prev || !z_curr) return 0.0f;
 
-    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
-    const uint8_t sb = scope_bucket_of(scope_kind);
+    const uint32_t prev_td = (prev_time_domain_id == 0u) ? 1u : prev_time_domain_id;
+    const uint32_t curr_td = (curr_time_domain_id == 0u) ? 1u : curr_time_domain_id;
+    const uint8_t prev_sb = scope_bucket_of(prev_scope_kind);
+    const uint8_t curr_sb = scope_bucket_of(curr_scope_kind);
+    if (prev_sb != curr_sb || prev_td != curr_td) {
+        // Conservatively decline mixed-bank transition (prev and curr differ in scope or time domain).
+        stats_.scope_domain_rejects += 1ULL;
+        return 0.0f;
+    }
+
+    const uint32_t td = curr_td;
+    const uint8_t sb = curr_sb;
+    const uint8_t scope_kind = curr_scope_kind;
     ContextBank* bank = get_or_create_bank_locked(sb, td);
 
     update_mean(*bank, z_prev);
@@ -276,15 +289,27 @@ float ActivitySilentTrace::observe_transition(const float z_prev[V4_DIM],
 bool ActivitySilentTrace::observe_endogenous_encounter(const float z_from[V4_DIM],
                                                        const float z_to[V4_DIM],
                                                        float encounter_strength,
-                                                       uint32_t time_domain_id,
-                                                       uint8_t scope_kind,
+                                                       uint32_t from_time_domain_id,
+                                                       uint8_t from_scope_kind,
+                                                       uint32_t to_time_domain_id,
+                                                       uint8_t to_scope_kind,
                                                        uint64_t lifetime_ms,
                                                        uint64_t max_public_release_seq) {
     std::lock_guard<std::mutex> lk(mu_);
     if (!cfg_.enabled || cfg_.inhibit_sweeps || !z_from || !z_to) return false;
 
-    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
-    const uint8_t sb = scope_bucket_of(scope_kind);
+    const uint32_t from_td = (from_time_domain_id == 0u) ? 1u : from_time_domain_id;
+    const uint32_t to_td   = (to_time_domain_id == 0u) ? 1u : to_time_domain_id;
+    const uint8_t from_sb  = scope_bucket_of(from_scope_kind);
+    const uint8_t to_sb    = scope_bucket_of(to_scope_kind);
+    if (from_sb != to_sb || from_td != to_td) {
+        // Conservatively decline mixed-bank endogenous encounter write.
+        stats_.scope_domain_rejects += 1ULL;
+        return false;
+    }
+
+    const uint32_t td = to_td;
+    const uint8_t sb = to_sb;
     ContextBank* bank = find_bank_locked(sb, td);
     if (!bank || bank->obs_writes < 2ULL) return false;
 

@@ -939,7 +939,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
 std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_payload(uint64_t now_wall_ms) const {
     auto pp = std::make_shared<CheckpointPayload>();
     CheckpointPayload& p = *pp;
-    p.schema_version = 5u;
+    p.schema_version = 6u;
     p.ns_epoch = slab_store_->id_alloc().ns_epoch();
     p.saved_wall_epoch_ms = now_wall_ms ? now_wall_ms : wall_now_ms();
     {
@@ -1054,7 +1054,7 @@ bool ContinuumEngine::fork_lineage(const std::string& dst_dir,
     return true;
 }
 
-void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
+bool ContinuumEngine::apply_restored_payload(const RestoreResult& rr, std::string* err) {
     slab_store_->id_alloc().reset_for_new_epoch(rr.new_ns_epoch, 1ULL);
     lifetime_offset_ms_ = rr.new_lifetime_ms;
     metrics_.lifetime_ms = rr.new_lifetime_ms;
@@ -1207,9 +1207,30 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
             (void)deserialize_silence_consol_state(rr.payload.silence_consol_state.data(),
                                                    rr.payload.silence_consol_state.size());
         }
-        if (activity_silent_ && !rr.payload.activity_silent_state.empty()) {
-            (void)activity_silent_->deserialize(rr.payload.activity_silent_state.data(),
-                                                rr.payload.activity_silent_state.size());
+        // R2 fail-closed AST restore: never silently discard incompatible/corrupt/missing AST state!
+        if (activity_silent_ && activity_silent_->enabled()) {
+            if (rr.payload.schema_version >= 5u && rr.payload.activity_silent_state.empty()) {
+                if (err) *err = "restore failed: checkpoint missing required activity_silent_state";
+                return false;
+            }
+            if (!rr.payload.activity_silent_state.empty()) {
+                if (!activity_silent_->deserialize(rr.payload.activity_silent_state.data(),
+                                                   rr.payload.activity_silent_state.size())) {
+                    if (err) {
+                        *err = "restore failed: incompatible or corrupt activity_silent_state "
+                               "(schema_version=" + std::to_string(rr.payload.schema_version) +
+                               ", V4AS v3 required)";
+                    }
+                    return false;
+                }
+                last_ast_sweep_ms_ = activity_silent_->last_sweep_ms();
+            }
+        } else if (activity_silent_ && !rr.payload.activity_silent_state.empty()) {
+            if (!activity_silent_->deserialize(rr.payload.activity_silent_state.data(),
+                                               rr.payload.activity_silent_state.size())) {
+                if (err) *err = "restore failed: corrupt or incompatible activity_silent_state payload";
+                return false;
+            }
             last_ast_sweep_ms_ = activity_silent_->last_sweep_ms();
         }
         if (c02_world_ && c02_world_->loaded() && !rr.payload.dev_world_c02_state.empty()) {
@@ -1288,6 +1309,7 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
     }
     metrics_.mod_rev = mod_ctrl_->snapshot().rev;
     std::memcpy(metrics_.mod_m, mod_ctrl_->snapshot().m, sizeof(metrics_.mod_m));
+    return true;
 }
 
 EngineMetrics ContinuumEngine::metrics() const {

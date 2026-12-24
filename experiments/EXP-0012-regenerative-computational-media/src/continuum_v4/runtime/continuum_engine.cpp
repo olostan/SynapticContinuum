@@ -404,7 +404,7 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     if (!cfg_.fork_from_dir.empty() && !cfg_.ckpt_out_dir.empty()) {
         auto rr = ckpt_store_->fork_from(cfg_.fork_from_dir, cfg_.ckpt_out_dir, cfg_.lineage_id, wall_ms_now());
         if (!rr.ok) { if (err) *err = "fork failed: " + rr.error; return false; }
-        apply_restored_payload(rr);
+        if (!apply_restored_payload(rr, err)) return false;
         restored = true;
     } else if (!cfg_.ckpt_in_dir.empty()) {
         CheckpointConfig icfg = ckcfg;
@@ -412,7 +412,7 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         CheckpointStore instore(icfg);
         auto rr = instore.restore(wall_ms_now());
         if (!rr.ok) { if (err) *err = "restore failed: " + rr.error; return false; }
-        apply_restored_payload(rr);
+        if (!apply_restored_payload(rr, err)) return false;
         restored = true;
     }
 
@@ -914,8 +914,12 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                     const TrackObsSnap& prev_snap = it_prev->second;
                     if (activity_silent_ && activity_silent_->enabled()) {
                         const uint8_t sk = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
+                        // R1: pass BOTH prev_snap and current scope/time_domain so mixed-bank
+                        // transitions on the same track are conservatively declined!
                         (void)activity_silent_->observe_transition(
-                            prev_snap.z_256, cp.z256, cp.rep_time.time_domain_id, sk,
+                            prev_snap.z_256, cp.z256,
+                            prev_snap.time_domain_id, prev_snap.scope_kind,
+                            cp.rep_time.time_domain_id, sk,
                             lifetime_ms, cp.public_release_seq);
                     }
                     StoredSample ss{};
@@ -998,6 +1002,8 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 cur.source_time_ms = cp.sim_time_ms;
                 cur.release_seq = cp.public_release_seq;
                 cur.regime_key = cp.has_scope ? static_cast<uint64_t>(cp.scope.kind) : 0ULL;
+                cur.time_domain_id = cp.rep_time.time_domain_id;
+                cur.scope_kind = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
                 std::memcpy(cur.z_256, cp.z256, sizeof(cur.z_256));
                 if (obs_traj.valid() && ctx_builder_) {
                     MultiRouteInput mr{};
@@ -2070,6 +2076,7 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                                     (void)activity_silent_->observe_endogenous_encounter(
                                         z_from, bo.primary_z_fp32, 0.75f,
                                         fd.time_domain_id, fd.scope_kind,
+                                        om.rep_time.time_domain_id, fd.scope_kind,
                                         lifetime_ms, om.max_public_release_seq);
                                 }
                             }
@@ -2089,6 +2096,7 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                 (void)activity_silent_->observe_endogenous_encounter(
                     z_from, bo.primary_z_fp32, 0.50f,
                     fd.time_domain_id, fd.scope_kind,
+                    om.rep_time.time_domain_id, fd.scope_kind,
                     lifetime_ms, om.max_public_release_seq);
             }
         }
