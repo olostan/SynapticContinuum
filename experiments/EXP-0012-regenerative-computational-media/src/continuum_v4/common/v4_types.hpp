@@ -21,7 +21,7 @@ namespace v4 {
 // ---------------------------------------------------------------------------
 // Fixed native geometry & ABI constants
 // ---------------------------------------------------------------------------
-constexpr uint32_t V4_ABI_VERSION        = 2u;
+constexpr uint32_t V4_ABI_VERSION        = 3u;
 constexpr uint32_t V4_DIM                = 256u;
 constexpr uint32_t V4_PROJ32_DIM         = 32u;
 constexpr uint32_t V4_Q16_DIM            = 16u;
@@ -459,7 +459,7 @@ V4_HD uint16_t v4_f32_to_f16(float value) {
     return static_cast<uint16_t>(res + round_bit);
 }
 
-V4_HD float v4_f16_to_f32(uint16_t h) {
+V4_HD float v4_f16_to_f32_slow(uint16_t h) {
     uint32_t sign = (static_cast<uint32_t>(h) & 0x8000u) << 16;
     uint32_t exp  = (static_cast<uint32_t>(h) >> 10) & 0x1Fu;
     uint32_t mant = static_cast<uint32_t>(h) & 0x03FFu;
@@ -481,6 +481,29 @@ V4_HD float v4_f16_to_f32(uint16_t h) {
     }
     uint32_t f_exp = (exp - 15u + 127u) << 23;
     return v4_bits_f32(sign | f_exp | (mant << 13));
+}
+
+#if !defined(__CUDA_ARCH__)
+inline const float* v4_f16_lut() {
+    struct Lut {
+        float tbl[65536];
+        Lut() {
+            for (uint32_t i = 0; i < 65536u; ++i) {
+                tbl[i] = v4_f16_to_f32_slow(static_cast<uint16_t>(i));
+            }
+        }
+    };
+    static const Lut kLut;
+    return kLut.tbl;
+}
+#endif
+
+V4_HD float v4_f16_to_f32(uint16_t h) {
+#if defined(__CUDA_ARCH__)
+    return v4_f16_to_f32_slow(h);
+#else
+    return v4_f16_lut()[h];
+#endif
 }
 
 // ---------------------------------------------------------------------------

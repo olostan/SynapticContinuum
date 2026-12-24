@@ -133,6 +133,11 @@ struct EngineConfig {
     uint32_t        initial_frontiers   = 8u;
     uint32_t        max_frontiers       = 64u;
     uint32_t        batch_target        = 16u;
+    uint32_t        prep_threads        = 0u;   // 0=auto min(8, hw/3); 1=single-threaded deterministic
+    bool            adaptive_microbatch = true; // split already-granted budget across overlap slots without exceeding M6 grant
+    bool            enable_overlap      = true; // 2-slot CPU/GPU double-buffered overlap on disjoint frontiers
+    bool            enable_stale_cache  = true; // eventual-consistency bounded-staleness per-traj cold retrieval cache
+    bool            exact_cold_scan     = false; // diagnostic toggle: exact full-catalog FP16 cold scan (no int8 shortlist)
     uint32_t        world_step_ms       = 100u;
     uint32_t        learn_interval_samples = 12u;
     float           t1_hab_boost        = 3.5f;
@@ -360,6 +365,12 @@ struct EngineMetrics {
     double   last_gather_ms           = 0.0;
     double   prep_ms                  = 0.0;
     double   host_prep_ms             = 0.0;
+    double   prep_zhead_ms            = 0.0;
+    double   prep_catalog_ms          = 0.0;
+    double   prep_ctx_ms              = 0.0;
+    double   prep_agg_ms              = 0.0;
+    double   prep_staging_ms          = 0.0;
+    double   prep_slab_ms             = 0.0;
     double   h2d_ms                   = 0.0;
     double   kernel_ms                = 0.0;
     double   d2h_ms                   = 0.0;
@@ -507,6 +518,7 @@ private:
     void index_worker_loop();
     void learn_worker_loop();
     void ckpt_worker_loop();
+    void parallel_for_chunks(size_t total, const std::function<void(size_t, size_t)>& fn) const;
 
     void register_default_laws();
     bool ensure_write_slab(uint64_t now_ms, uint32_t need_rows, uint32_t& out_slab_id, std::string* err);
@@ -601,11 +613,36 @@ private:
     std::unique_ptr<FmSelfModPredictor>   fm_pred_;
     std::unique_ptr<SemanticMicroscope>   microscope_;
 
+    // Eventual-consistency bounded-staleness per-trajectory cold retrieval cache
+    struct TrajColdCacheEntry {
+        float                          z_head[V4_DIM]{};
+        GeometryKey                    geom{};
+        uint64_t                       cached_ms   = 0ULL;
+        uint32_t                       reuse_count = 0u;
+        std::vector<ColdWindowSummary> hits;
+    };
+    std::unordered_map<uint64_t, TrajColdCacheEntry> traj_cold_cache_;
+
     // Async worker threads & bounded queues
     std::atomic<bool>              workers_stop_{false};
     std::thread                    index_thread_;
     std::thread                    learn_thread_;
     std::thread                    ckpt_thread_;
+    // Reusable bounded CPU preparation worker pool (main thread participates as worker 0)
+    struct PrepPool {
+        std::vector<std::thread>                workers;
+        mutable std::mutex                      mu;
+        mutable std::condition_variable         cv_start;
+        mutable std::condition_variable         cv_done;
+        uint64_t                                epoch      = 0ULL;
+        size_t                                  total_work = 0u;
+        size_t                                  active_workers = 0u;
+        size_t                                  remaining  = 0u;
+        bool                                    stop       = false;
+        const std::function<void(size_t, size_t)>* cur_fn  = nullptr;
+        uint32_t                                num_threads = 1u;
+    };
+    mutable PrepPool               prep_pool_;
     std::mutex                     obs_q_mu_;
     std::deque<PendingObsItem>     obs_evidence_q_;
     std::mutex                               ckpt_q_mu_;
@@ -626,12 +663,19 @@ private:
     std::vector<uint64_t>          wait_winners_;
     std::vector<uint64_t>          abandoned_waits_;
     std::vector<uint8_t>           pending_model_upload_;
-    InFlightBatch                  inflight_;
+    bool has_any_inflight() const { return !inflight_order_.empty(); }
+    bool has_pending_model_uploads() const;
+    void release_inflight_slot_reservations(uint32_t slot);
+
+    static constexpr uint32_t      kMaxInFlightSlots = 2u;
+    InFlightBatch                  inflight_[kMaxInFlightSlots];
+    std::deque<uint32_t>           inflight_order_;
+    std::unordered_set<uint64_t>   inflight_traj_keys_;
     std::vector<size_t>            due_idx_scratch_;
     std::vector<uint32_t>          ref_slabs_scratch_;
     mutable std::mutex             sample_store_mu_;
     mutable std::mutex             model_bank_mu_;
-    std::mutex                     model_upload_mu_;
+    mutable std::mutex             model_upload_mu_;
     std::deque<PendingModelUpload> model_upload_q_;
     std::unordered_map<uint64_t, std::shared_ptr<const ModelPackage>> pending_candidates_by_regime_;
     std::vector<std::shared_ptr<const ModelPackage>> resident_slot_pkgs_;

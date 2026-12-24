@@ -322,6 +322,11 @@ int main(int argc, char** argv) {
         else if (arg == "--no-telemetry") no_telemetry = true;
         else if (arg == "--seed") cfg.seed = std::stoull(need("--seed"));
         else if (arg == "--batch-target") cfg.batch_target = static_cast<uint32_t>(std::stoul(need("--batch-target")));
+        else if (arg == "--prep-threads") cfg.prep_threads = static_cast<uint32_t>(std::stoul(need("--prep-threads")));
+        else if (arg == "--no-adaptive-batch") cfg.adaptive_microbatch = false;
+        else if (arg == "--no-overlap") cfg.enable_overlap = false;
+        else if (arg == "--no-stale-cache") cfg.enable_stale_cache = false;
+        else if (arg == "--exact-cold-scan") cfg.exact_cold_scan = true;
         else if (arg == "--max-steps" || arg == "--max-ticks") max_steps = std::stoull(need(arg.c_str()));
         // Legacy vivarium launch compatibility aliases
         else if (arg == "--max-wall-sec") duration_sec = std::stod(need("--max-wall-sec"));
@@ -537,6 +542,7 @@ int main(int argc, char** argv) {
 
     const auto t_start = std::chrono::steady_clock::now();
     auto t_last_obs = t_start;
+    auto t_last_cmd = t_start;
     uint64_t step_num = 0;
     const uint64_t dur_ms = static_cast<uint64_t>(duration_sec * 1000.0);
     const double obs_ms = obs_interval_sec * 1000.0;
@@ -557,9 +563,13 @@ int main(int argc, char** argv) {
         ++step_num;
 
         if (!ind_dir.empty()) {
-            bool cmd_stop = false;
-            poll_commands(ind_dir, engine, elapsed_ms, cmd_stop);
-            if (cmd_stop) g_stop_requested.store(true);
+            const double since_cmd_ms = std::chrono::duration<double, std::milli>(now - t_last_cmd).count();
+            if (since_cmd_ms >= 50.0 || step_num == 1ULL) {
+                bool cmd_stop = false;
+                poll_commands(ind_dir, engine, elapsed_ms, cmd_stop);
+                if (cmd_stop) g_stop_requested.store(true);
+                t_last_cmd = now;
+            }
         }
 
         double since_obs_ms = std::chrono::duration<double, std::milli>(now - t_last_obs).count();

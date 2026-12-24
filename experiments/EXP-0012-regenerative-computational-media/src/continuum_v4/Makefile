@@ -11,11 +11,13 @@ BUILD_DIR ?= $(if $(wildcard /mnt/work),/mnt/work/v4_scratch/builds,$(HOME)/v4_s
 ifeq ($(UNAME_S),Darwin)
   CXX       ?= clang++
   METAL_LDFLAGS := -framework Metal -framework Foundation -framework CoreFoundation
+  HOST_ARCH_FLAGS ?= -mcpu=native
 else
   METAL_LDFLAGS :=
+  HOST_ARCH_FLAGS ?= -march=native
 endif
 
-CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -I. -pthread
+CXXFLAGS ?= -std=c++20 -O2 $(HOST_ARCH_FLAGS) -Wall -Wextra -I. -pthread
 NVCCFLAGS ?= -std=c++17 -O2 -arch=$(CUDA_ARCH) --fmad=false -I. -Xcompiler "-Wall -Wextra -pthread"
 LDFLAGS  ?= -pthread
 

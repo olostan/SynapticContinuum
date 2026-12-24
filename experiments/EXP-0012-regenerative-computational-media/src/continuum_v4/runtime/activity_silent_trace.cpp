@@ -63,12 +63,12 @@ constexpr uint32_t kV4ASVersion = 3u;
 ActivitySilentTrace::ActivitySilentTrace(const ActivitySilentConfig& cfg) : cfg_(cfg) {}
 
 void ActivitySilentTrace::set_config(const ActivitySilentConfig& cfg) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     cfg_ = cfg;
 }
 
 ActivitySilentConfig ActivitySilentTrace::config() const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     return cfg_;
 }
 
@@ -125,11 +125,14 @@ ActivitySilentTrace::ContextBank* ActivitySilentTrace::get_or_create_bank_locked
 }
 
 void ActivitySilentTrace::clear() {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     banks_.clear();
     sham_rng_ = 0xC03A5715ULL;
     last_sweep_ms_ = 0;
     stats_ = ActivitySilentStats{};
+    atomic_queries_.store(0ULL, std::memory_order_relaxed);
+    atomic_query_hits_.store(0ULL, std::memory_order_relaxed);
+    atomic_scope_rejects_.store(0ULL, std::memory_order_relaxed);
 }
 
 void ActivitySilentTrace::update_mean(ContextBank& bank, const float z[V4_DIM]) {
@@ -214,7 +217,7 @@ float ActivitySilentTrace::observe_transition(const float z_prev[V4_DIM],
                                               uint8_t curr_scope_kind,
                                               uint64_t lifetime_ms,
                                               uint64_t public_release_seq) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     if (!cfg_.enabled || !z_prev || !z_curr) return 0.0f;
 
     const uint32_t prev_td = (prev_time_domain_id == 0u) ? 1u : prev_time_domain_id;
@@ -295,7 +298,7 @@ bool ActivitySilentTrace::observe_endogenous_encounter(const float z_from[V4_DIM
                                                        uint8_t to_scope_kind,
                                                        uint64_t lifetime_ms,
                                                        uint64_t max_public_release_seq) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     if (!cfg_.enabled || cfg_.inhibit_sweeps || !z_from || !z_to) return false;
 
     const uint32_t from_td = (from_time_domain_id == 0u) ? 1u : from_time_domain_id;
@@ -353,7 +356,7 @@ bool ActivitySilentTrace::observe_endogenous_encounter(const float z_from[V4_DIM
 }
 
 bool ActivitySilentTrace::maybe_tension_sweep(uint64_t lifetime_ms, uint64_t seq_cap) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     if (!cfg_.enabled || cfg_.inhibit_sweeps || banks_.empty()) return false;
     stats_.tension_checks += 1ULL;
 
@@ -442,19 +445,18 @@ bool ActivitySilentTrace::query_continuation(const float z_head[V4_DIM],
                                              float out_z256[V4_DIM],
                                              float& out_strength,
                                              uint64_t* out_watermark) const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     out_strength = 0.0f;
     if (out_watermark) *out_watermark = 0ULL;
     if (!cfg_.enabled || !z_head || !out_z256) return false;
-    stats_.queries += 1ULL;
+    atomic_queries_.fetch_add(1ULL, std::memory_order_relaxed);
 
     const uint32_t td = (frontier_time_domain_id == 0u) ? 1u : frontier_time_domain_id;
     const uint8_t sb = scope_bucket_of(frontier_scope_kind);
     const ContextBank* bank = find_bank_locked(sb, td);
     if (!bank || bank->obs_writes < 2ULL) {
-        // If any OTHER context bank is populated, record a context isolation reject.
         if (stats_.obs_writes >= 2ULL) {
-            stats_.scope_domain_rejects += 1ULL;
+            atomic_scope_rejects_.fetch_add(1ULL, std::memory_order_relaxed);
         }
         return false;
     }
@@ -478,7 +480,6 @@ bool ActivitySilentTrace::query_continuation(const float z_head[V4_DIM],
     if (cn < 1e-4f) return false;
     normalize32(comb);
 
-    // Lift centered 32D readout back into 256D unit sphere preserving bank's mean & residual tail
     const bool use_center = (bank->mu_count >= 16ULL);
     for (uint32_t i = 0; i < V4_DIM; ++i) {
         if (i < kDim) {
@@ -491,28 +492,36 @@ bool ActivitySilentTrace::query_continuation(const float z_head[V4_DIM],
 
     out_strength = v4_clamp(cn, 0.0f, 1.0f);
     if (out_watermark) *out_watermark = bank->max_public_release_seq;
-    stats_.query_hits += 1ULL;
+    atomic_query_hits_.fetch_add(1ULL, std::memory_order_relaxed);
     return true;
 }
 
 ActivitySilentStats ActivitySilentTrace::stats() const {
-    std::lock_guard<std::mutex> lk(mu_);
-    return stats_;
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    ActivitySilentStats s = stats_;
+    s.queries += atomic_queries_.load(std::memory_order_relaxed);
+    s.query_hits += atomic_query_hits_.load(std::memory_order_relaxed);
+    s.scope_domain_rejects += atomic_scope_rejects_.load(std::memory_order_relaxed);
+    return s;
 }
 
 uint64_t ActivitySilentTrace::last_sweep_ms() const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     return last_sweep_ms_;
 }
 
 void ActivitySilentTrace::serialize(std::vector<uint8_t>& out) const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     out.clear();
+    ActivitySilentStats s = stats_;
+    s.queries += atomic_queries_.load(std::memory_order_relaxed);
+    s.query_hits += atomic_query_hits_.load(std::memory_order_relaxed);
+    s.scope_domain_rejects += atomic_scope_rejects_.load(std::memory_order_relaxed);
     append_bytes(out, &kV4ASMagic, sizeof(kV4ASMagic));
     append_bytes(out, &kV4ASVersion, sizeof(kV4ASVersion));
     append_bytes(out, &sham_rng_, sizeof(sham_rng_));
     append_bytes(out, &last_sweep_ms_, sizeof(last_sweep_ms_));
-    append_bytes(out, &stats_, sizeof(stats_));
+    append_bytes(out, &s, sizeof(s));
     const uint32_t n_banks = static_cast<uint32_t>(banks_.size());
     append_bytes(out, &n_banks, sizeof(n_banks));
     for (const auto& b : banks_) {
@@ -533,7 +542,7 @@ void ActivitySilentTrace::serialize(std::vector<uint8_t>& out) const {
 }
 
 bool ActivitySilentTrace::deserialize(const uint8_t* data, size_t len) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     if (!data || len < 16u) return false;
     size_t off = 0;
     uint32_t magic = 0, ver = 0;
@@ -580,6 +589,9 @@ bool ActivitySilentTrace::deserialize(const uint8_t* data, size_t len) {
     sham_rng_ = sham_rng;
     last_sweep_ms_ = last_sweep_ms;
     stats_ = st;
+    atomic_queries_.store(0ULL, std::memory_order_relaxed);
+    atomic_query_hits_.store(0ULL, std::memory_order_relaxed);
+    atomic_scope_rejects_.store(0ULL, std::memory_order_relaxed);
     refresh_aggregate_norms_locked();
     return true;
 }

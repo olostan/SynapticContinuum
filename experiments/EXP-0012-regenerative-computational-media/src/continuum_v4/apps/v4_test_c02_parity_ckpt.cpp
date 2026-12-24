@@ -436,7 +436,7 @@ bool test_v4c2_checkpoint() {
     v4::CheckpointStore store(cfg);
 
     v4::CheckpointPayload p1;
-    p1.schema_version = 4u;
+    p1.schema_version = 7u;
     p1.ns_epoch = 42ULL;
     p1.saved_wall_epoch_ms = 100000ULL;
     p1.lifetime_ms = 5000ULL;
@@ -444,10 +444,11 @@ bool test_v4c2_checkpoint() {
     p1.law_profile = "f2-p2b";
     p1.wait_winners = {111ULL, 222ULL};
     p1.applied_credit_ids = {1ULL, 2ULL, 3ULL};
-    p1.scope_store_state    = {0x10, 0x20, 0x30, 0x40};
-    p1.relation_store_state = {0xAA, 0xBB, 0xCC};
-    p1.revision_store_state = {0xDE, 0xAD, 0xBE, 0xEF};
-    p1.dev_world_c02_state  = {0x01, 0x02, 0x03, 0x04, 0x05};
+    p1.scope_store_state     = {0x10, 0x20, 0x30, 0x40};
+    p1.relation_store_state  = {0xAA, 0xBB, 0xCC};
+    p1.revision_store_state  = {0xDE, 0xAD, 0xBE, 0xEF};
+    p1.dev_world_c02_state   = {0x01, 0x02, 0x03, 0x04, 0x05};
+    p1.activity_silent_state = {0x51, 0x52, 0x53};
 
     std::string err;
     bool ok = check_eq(store.save(p1, 100000ULL, true, &err), "V4C2 save gen 1");
@@ -468,6 +469,7 @@ bool test_v4c2_checkpoint() {
     ok &= check_eq(r1.payload.relation_store_state == p2.relation_store_state, "V4C2 relation_store_state round-trip");
     ok &= check_eq(r1.payload.revision_store_state == p2.revision_store_state, "V4C2 revision_store_state round-trip");
     ok &= check_eq(r1.payload.dev_world_c02_state == p2.dev_world_c02_state, "V4C2 dev_world_c02_state round-trip");
+    ok &= check_eq(r1.payload.activity_silent_state == p2.activity_silent_state, "V4C2 activity_silent_state round-trip");
 
     // Corrupt latest -> torn fallback to prev (gen 1)
     {
@@ -514,7 +516,11 @@ bool test_v4c2_checkpoint() {
     ok &= test_reject(0x5634434Bu, 2u, 1u, "fabricated V4CK legacy header");
     ok &= test_reject(0x56344332u, 2u, 2u, "V4C2 header with schema_version=2");
     ok &= test_reject(0x56344332u, 3u, 2u, "V4C2 header with schema_version=3");
-    ok &= test_reject(0x56344332u, 4u, 1u, "V4C2 header with abi_version=1");
+    ok &= test_reject(0x56344332u, 4u, 2u, "V4C2 header with schema_version=4 (< 7)");
+    ok &= test_reject(0x56344332u, 5u, 2u, "V4C2 header with schema_version=5 (< 7)");
+    ok &= test_reject(0x56344332u, 6u, 2u, "V4C2 C03 schema_version=6 abi_version=2 (incompatible ModelWeightsPacket)");
+    ok &= test_reject(0x56344332u, 6u, 3u, "V4C2 header with schema_version=6 (< 7)");
+    ok &= test_reject(0x56344332u, 7u, 2u, "V4C2 header with abi_version=2 (!= 3)");
 
     fs::remove_all(base, ec);
     std::cout << "[V4C2] checkpoint suite: " << (ok ? "PASS" : "FAIL") << "\n";

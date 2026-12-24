@@ -20,7 +20,7 @@ namespace {
 constexpr uint32_t kCkptMagicV4C2   = 0x56344332u;  // "V4C2"
 constexpr uint32_t kCkptMagicV4C1   = 0x56344331u;  // "V4C1" (explicitly rejected)
 constexpr uint32_t kCkptMagicLegacy = 0x5634434Bu;  // "V4CK" (explicitly rejected)
-constexpr uint32_t kCkptSchemaV4C2  = 5u;
+constexpr uint32_t kCkptSchemaV4C2  = 7u;  // Gen-2 V4C2 + C03.5 aligned ModelWeightsPacket (V4_ABI_VERSION=3)
 
 struct CkptHeader {
     uint32_t magic          = kCkptMagicV4C2;
@@ -166,7 +166,7 @@ bool CheckpointStore::deserialize(const std::vector<uint8_t>& buf,
     if (hdr.magic == kCkptMagicV4C1 || hdr.magic == kCkptMagicLegacy) {
         if (err) {
             *err = "unsupported legacy checkpoint format (V4C1/V4CK rejected; "
-                   "V4C2 with schema_version>=4 and abi_version=2 required, no legacy migration)";
+                   "V4C2 with schema_version>=7 and abi_version=3 required, no legacy migration)";
         }
         return false;
     }
@@ -176,7 +176,7 @@ bool CheckpointStore::deserialize(const std::vector<uint8_t>& buf,
     }
     if (hdr.schema_version < kCkptSchemaV4C2) {
         if (err) {
-            *err = "checkpoint schema_version < 4 rejected: V4C2 requires schema_version >= 4 (got " +
+            *err = "checkpoint schema_version < 7 rejected: V4C2 requires schema_version >= 7 (got " +
                    std::to_string(hdr.schema_version) + ")";
         }
         return false;
@@ -218,10 +218,10 @@ bool CheckpointStore::deserialize(const std::vector<uint8_t>& buf,
               read_vec(buf, off, out.opaque_model_blob) &&
               read_str(buf, off, out.lineage_id) &&
               read_str(buf, off, out.law_profile);
-    if (ok && out.schema_version < kCkptSchemaV4C2) {
+    if (ok && (out.schema_version < kCkptSchemaV4C2 || out.schema_version != hdr.schema_version)) {
         if (err) {
-            *err = "checkpoint payload schema_version < 4 rejected: V4C2 requires schema_version >= 4 (got " +
-                   std::to_string(out.schema_version) + ")";
+            *err = "checkpoint payload schema_version rejected: V4C2 requires schema_version >= 7 matching header (hdr=" +
+                   std::to_string(hdr.schema_version) + ", body=" + std::to_string(out.schema_version) + ")";
         }
         return false;
     }

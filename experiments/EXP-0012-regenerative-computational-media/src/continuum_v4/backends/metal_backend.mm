@@ -235,24 +235,24 @@ public:
                 return buf;
             };
 
-            buf_slab_gen_ = mk(b_gen);
-            buf_slab_len_ = mk(b_vlen);
             buf_slab_ids_ = mk(b_ids);
             buf_slab_z_   = mk(b_z);
             buf_proj32_   = mk(b_p32);
             buf_q16_      = mk(b_q16);
             buf_models_   = mk(b_mod);
 
-            bool ok = (buf_slab_gen_ && buf_slab_len_ && buf_slab_ids_ &&
-                       buf_slab_z_ && buf_proj32_ && buf_q16_ && buf_models_);
+            bool ok = (buf_slab_ids_ && buf_slab_z_ && buf_proj32_ && buf_q16_ && buf_models_);
             for (uint32_t s = 0; s < kAsyncSlots; ++s) {
+                buf_slab_gen_[s] = mk(b_gen);
+                buf_slab_len_[s] = mk(b_vlen);
                 buf_params_[s] = mk(sizeof(V4MetalParamsHost));
                 buf_items_[s]  = mk(b_items);
                 buf_out_[s]    = mk(b_out);
                 buf_eval_[s]   = mk(b_eval);
                 buf_inline_pool_[s] = use_compact_h2d_ ? mk(init_inline_floats * sizeof(float)) : nil;
                 inline_pool_cap_[s] = use_compact_h2d_ ? init_inline_floats : 0u;
-                ok = ok && (buf_params_[s] && buf_items_[s] && buf_out_[s] && buf_eval_[s]);
+                ok = ok && (buf_slab_gen_[s] && buf_slab_len_[s] &&
+                            buf_params_[s] && buf_items_[s] && buf_out_[s] && buf_eval_[s]);
                 if (use_compact_h2d_) ok = ok && (buf_inline_pool_[s] != nil);
             }
             if (!ok) {
@@ -282,6 +282,8 @@ public:
         }
         @autoreleasepool {
             for (uint32_t s = 0; s < kAsyncSlots; ++s) {
+                buf_slab_gen_[s]    = nil;
+                buf_slab_len_[s]    = nil;
                 buf_params_[s]      = nil;
                 buf_items_[s]       = nil;
                 buf_out_[s]         = nil;
@@ -289,8 +291,6 @@ public:
                 buf_inline_pool_[s] = nil;
                 inline_pool_cap_[s] = 0u;
             }
-            buf_slab_gen_     = nil;
-            buf_slab_len_     = nil;
             buf_slab_ids_     = nil;
             buf_slab_z_       = nil;
             buf_proj32_       = nil;
@@ -321,10 +321,6 @@ public:
             if (err) *err = "slab row span out of range";
             return false;
         }
-        auto* d_gen = static_cast<uint64_t*>([buf_slab_gen_ contents]);
-        auto* d_len = static_cast<uint32_t*>([buf_slab_len_ contents]);
-        d_gen[slab_id] = gen;
-        d_len[slab_id] = valid_len;
         host_slab_gen_[slab_id] = gen;
         host_slab_len_[slab_id] = valid_len;
 
@@ -445,6 +441,9 @@ public:
         P.t1_alt_margin        = desc.t1_alt_margin;
 
         size_t bytes_items = size_t(desc.ready_count) * sizeof(PreparedContextItem);
+        // Per-slot immutable slab metadata snapshot (zero cross-command-buffer race)
+        std::memcpy([buf_slab_gen_[s] contents], host_slab_gen_.data(), host_slab_gen_.size() * sizeof(uint64_t));
+        std::memcpy([buf_slab_len_[s] contents], host_slab_len_.data(), host_slab_len_.size() * sizeof(uint32_t));
         std::memcpy([buf_params_[s] contents], &P, sizeof(P));
         if (use_compact_h2d_) {
             const uint32_t n = desc.ready_count;
@@ -547,9 +546,9 @@ public:
             id<MTLCommandBuffer> cb = [queue_ commandBuffer];
             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
             [enc setComputePipelineState:(use_compact_h2d_ ? pso_exec_compact_ : pso_exec_)];
-            [enc setBuffer:buf_params_[s] offset:0 atIndex:0];
-            [enc setBuffer:buf_slab_gen_  offset:0 atIndex:1];
-            [enc setBuffer:buf_slab_len_  offset:0 atIndex:2];
+            [enc setBuffer:buf_params_[s]    offset:0 atIndex:0];
+            [enc setBuffer:buf_slab_gen_[s]  offset:0 atIndex:1];
+            [enc setBuffer:buf_slab_len_[s]  offset:0 atIndex:2];
             [enc setBuffer:buf_slab_ids_  offset:0 atIndex:3];
             [enc setBuffer:buf_slab_z_    offset:0 atIndex:4];
             [enc setBuffer:buf_proj32_    offset:0 atIndex:5];
@@ -853,14 +852,14 @@ private:
     id<MTLComputePipelineState> pso_exec_         = nil;
     id<MTLComputePipelineState> pso_exec_compact_ = nil;
 
-    id<MTLBuffer> buf_slab_gen_ = nil;
-    id<MTLBuffer> buf_slab_len_ = nil;
     id<MTLBuffer> buf_slab_ids_ = nil;
     id<MTLBuffer> buf_slab_z_   = nil;
     id<MTLBuffer> buf_proj32_   = nil;
     id<MTLBuffer> buf_q16_      = nil;
     id<MTLBuffer> buf_models_   = nil;
 
+    id<MTLBuffer>        buf_slab_gen_[kAsyncSlots]    = {nil, nil};
+    id<MTLBuffer>        buf_slab_len_[kAsyncSlots]    = {nil, nil};
     id<MTLBuffer>        buf_params_[kAsyncSlots]      = {nil, nil};
     id<MTLBuffer>        buf_items_[kAsyncSlots]       = {nil, nil};
     id<MTLBuffer>        buf_inline_pool_[kAsyncSlots] = {nil, nil};

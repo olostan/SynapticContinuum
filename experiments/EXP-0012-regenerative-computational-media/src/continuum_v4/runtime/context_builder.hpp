@@ -213,6 +213,8 @@ struct MultiRouteInput {
     uint64_t                                   pre_published_a1_wm = 0;
     bool                                       has_warm_entries    = true;
     bool                                       has_cold_entries    = true;
+    const std::vector<ColdWindowSummary>*      pre_queried_cold    = nullptr;  // optional batch pre-queried top-k
+    const std::vector<WarmWindowEntry>*        pre_queried_warm    = nullptr;  // optional batch pre-queried top-k
 };
 
 class ContextBuilder {
