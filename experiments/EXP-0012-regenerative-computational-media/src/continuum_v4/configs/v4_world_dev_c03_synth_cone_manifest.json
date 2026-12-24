@@ -1,0 +1,24 @@
+{
+  "corpus_version": "v4_world_dev_c03_v1",
+  "mode": "synth",
+  "cone_mix": 0.79,
+  "seed": 20261224,
+  "n_items": 512,
+  "src_dim": 768,
+  "bin_sha256": "59a5c3ca4bdf153f30b71213a23652667e850ba88b70b3d2ebd30cfc32723389",
+  "pairwise_cos_256d_mean": 0.79194,
+  "pairwise_cos_256d_std": 0.02548,
+  "splits": {
+    "holdout_relation": 64,
+    "holdout_scope": 64,
+    "holdout_suffix_swap": 48,
+    "holdout_time": 48,
+    "train_dev": 288
+  },
+  "families": {
+    "D1_AMBIG_FORK": 160,
+    "D2_RECOMB_2HOP": 128,
+    "D3_EPISTEMIC_VS_SHIFT": 112,
+    "D4_TWIN_HISTORY": 112
+  }
+}

@@ -242,6 +242,14 @@ void print_usage(const char* argv0) {
               << "  --inhibit-endogenous-prop  (C02 silence control: pause endogenous propagation)\n"
               << "  --enable-silence-consolidation (enable endogenous consolidation during silence)\n"
               << "  --silence-sham-replay      (sham control: random unrelated replay during silence)\n"
+              << "  --c03-reconnect-ingress    (C03 H0: reconnect DevWorldC02 ingress to Group/RDV/A1/A3/revival)\n"
+              << "  --c03-endogenous-p1        (C03 H0: enable internal causal ordering for same-watermark endogenous P1)\n"
+              << "  --c03-protect-assoc-slots  (C03 H0: protect A1/A3/ANN/COLD slots from REVISION_TARGET eviction)\n"
+              << "  --c03-activity-silent      (C03 H1: enable unified ActivitySilentTrace W_obs + tension-driven W_endo)\n"
+              << "  --c03-activity-silent-sham (C03 H1 sham: random-target endogenous consolidation)\n"
+              << "  --c03-activity-silent-inhibit (C03 H1 control: observe W_obs only, zero endogenous sweeps)\n"
+              << "  --transplant-ast-from DIR  (C03 Block 2: transplant ActivitySilentTrace state from checkpoint dir)\n"
+              << "  --world-step-ms MS         (world observation pacing in ms, default: 100)\n"
               << "  --c02-items PATH           (C02 catalog JSON; enables DevWorldC02 ingress)\n"
               << "  --c02-split SPLIT          (all|train_dev|holdout_relation|holdout_scope|holdout_time|holdout_suffix_swap)\n"
               << "  --c02-suffix-swap-arm 0|1  (branch A or B for suffix-swap pairs)\n"
@@ -357,6 +365,14 @@ int main(int argc, char** argv) {
         else if (arg == "--inhibit-endogenous-prop") cfg.inhibit_endogenous_prop = true;
         else if (arg == "--enable-silence-consolidation") cfg.enable_silence_consolidation = true;
         else if (arg == "--silence-sham-replay") cfg.silence_sham_replay = true;
+        else if (arg == "--c03-reconnect-ingress") cfg.c03_reconnect_ingress = true;
+        else if (arg == "--c03-endogenous-p1") cfg.c03_endogenous_p1 = true;
+        else if (arg == "--c03-protect-assoc-slots") cfg.c03_protect_assoc_slots = true;
+        else if (arg == "--c03-activity-silent") cfg.c03_activity_silent = true;
+        else if (arg == "--c03-activity-silent-sham") { cfg.c03_activity_silent = true; cfg.c03_activity_silent_sham = true; }
+        else if (arg == "--c03-activity-silent-inhibit") { cfg.c03_activity_silent = true; cfg.c03_activity_silent_inhibit = true; }
+        else if (arg == "--transplant-ast-from") cfg.transplant_ast_from_dir = need("--transplant-ast-from");
+        else if (arg == "--world-step-ms") cfg.world_step_ms = static_cast<uint32_t>(std::stoul(need("--world-step-ms")));
         else if (arg == "--c02-items") cfg.c02_items_path = need("--c02-items");
         else if (arg == "--c02-split") { cfg.c02_split = need("--c02-split"); cfg.c02_split_explicit = true; }
         else if (arg == "--c02-suffix-swap-arm") {

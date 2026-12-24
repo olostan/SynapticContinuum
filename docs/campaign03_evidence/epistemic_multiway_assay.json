@@ -1,0 +1,120 @@
+{
+  "assay": "C03_B2_EPISTEMIC_MULTIWAY_OPEN_HISTORY",
+  "episode_oracle_used": false,
+  "summary_by_role": {
+    "corroboration": {
+      "n": 8,
+      "raw_max_cos_mean": 0.9265,
+      "cent_max_cos_mean": 0.6086,
+      "same_ep_retrieval_rate_cent": 1.0,
+      "provenance_eligible_rate": 1.0,
+      "tension_geom_mean": 0.9152,
+      "tension_guarded_mean": 0.9152
+    },
+    "elaboration": {
+      "n": 8,
+      "raw_max_cos_mean": 0.9285,
+      "cent_max_cos_mean": 0.6177,
+      "same_ep_retrieval_rate_cent": 1.0,
+      "provenance_eligible_rate": 1.0,
+      "tension_geom_mean": 0.9144,
+      "tension_guarded_mean": 0.9144
+    },
+    "different_referent": {
+      "n": 8,
+      "raw_max_cos_mean": 0.8727,
+      "cent_max_cos_mean": 0.374,
+      "same_ep_retrieval_rate_cent": 0.375,
+      "provenance_eligible_rate": 1.0,
+      "tension_geom_mean": 0.9246,
+      "tension_guarded_mean": 0.9246
+    },
+    "different_time": {
+      "n": 8,
+      "raw_max_cos_mean": 0.8901,
+      "cent_max_cos_mean": 0.4496,
+      "same_ep_retrieval_rate_cent": 0.875,
+      "provenance_eligible_rate": 0.0,
+      "tension_geom_mean": 0.9772,
+      "tension_guarded_mean": 0.0
+    },
+    "reported_claim": {
+      "n": 8,
+      "raw_max_cos_mean": 0.9018,
+      "cent_max_cos_mean": 0.5025,
+      "same_ep_retrieval_rate_cent": 1.0,
+      "provenance_eligible_rate": 0.0,
+      "tension_geom_mean": 0.9769,
+      "tension_guarded_mean": 0.0
+    },
+    "depicted_media": {
+      "n": 8,
+      "raw_max_cos_mean": 0.8711,
+      "cent_max_cos_mean": 0.4136,
+      "same_ep_retrieval_rate_cent": 0.375,
+      "provenance_eligible_rate": 0.0,
+      "tension_geom_mean": 0.9375,
+      "tension_guarded_mean": 0.0
+    },
+    "genuine_contradiction": {
+      "n": 8,
+      "raw_max_cos_mean": 0.9236,
+      "cent_max_cos_mean": 0.5742,
+      "same_ep_retrieval_rate_cent": 1.0,
+      "provenance_eligible_rate": 1.0,
+      "tension_geom_mean": 0.9435,
+      "tension_guarded_mean": 0.9435
+    },
+    "topic_shift": {
+      "n": 8,
+      "raw_max_cos_mean": 0.8896,
+      "cent_max_cos_mean": 0.4344,
+      "same_ep_retrieval_rate_cent": 0.0,
+      "provenance_eligible_rate": 1.0,
+      "tension_geom_mean": 0.9755,
+      "tension_guarded_mean": 0.9755
+    }
+  },
+  "pairwise_auroc_contra_vs_role": {
+    "corroboration": {
+      "auroc_cent_max_cos": 0.4062,
+      "auroc_tension_geom": 0.6406,
+      "auroc_tension_guarded": 0.6406
+    },
+    "elaboration": {
+      "auroc_cent_max_cos": 0.3438,
+      "auroc_tension_geom": 0.7188,
+      "auroc_tension_guarded": 0.7188
+    },
+    "different_referent": {
+      "auroc_cent_max_cos": 1.0,
+      "auroc_tension_geom": 0.7344,
+      "auroc_tension_guarded": 0.7344
+    },
+    "different_time": {
+      "auroc_cent_max_cos": 0.8906,
+      "auroc_tension_geom": 0.4844,
+      "auroc_tension_guarded": 1.0
+    },
+    "reported_claim": {
+      "auroc_cent_max_cos": 0.7188,
+      "auroc_tension_geom": 0.4844,
+      "auroc_tension_guarded": 1.0
+    },
+    "depicted_media": {
+      "auroc_cent_max_cos": 0.9062,
+      "auroc_tension_geom": 0.6719,
+      "auroc_tension_guarded": 1.0
+    },
+    "topic_shift": {
+      "auroc_cent_max_cos": 0.9688,
+      "auroc_tension_geom": 0.5312,
+      "auroc_tension_guarded": 0.5312
+    }
+  },
+  "pooled_auroc_contra_vs_all_other": {
+    "auroc_cent_max_cos": 0.7478,
+    "auroc_tension_geom": 0.6094,
+    "auroc_tension_guarded": 0.8036
+  }
+}

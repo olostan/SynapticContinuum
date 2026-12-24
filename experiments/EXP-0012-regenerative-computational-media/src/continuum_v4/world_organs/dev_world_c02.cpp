@@ -614,6 +614,12 @@ std::vector<C02ObservationPacket> DevWorldC02::step_until(uint64_t now_ms) {
             next_due_ms_ = silence_end_ms_;
             if (next_due_ms_ > now_ms) break;
         }
+        const uint32_t peek_idx = active_indices_[active_cursor_];
+        if (items_[peek_idx].is_silence != 0u) {
+            ++active_cursor_;
+            next_due_ms_ += std::max<uint32_t>(1u, cfg_.step_interval_ms);
+            continue;
+        }
         C02ObservationPacket pkt;
         if (emit_next(pkt, next_due_ms_)) {
             out.push_back(std::move(pkt));

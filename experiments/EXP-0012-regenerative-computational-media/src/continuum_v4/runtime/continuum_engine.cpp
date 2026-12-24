@@ -265,6 +265,12 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     acfg.enable_d1 = cfg_.enable_d1;
     assoc_store_ = std::make_unique<AssociationStore>(acfg);
     a3_store_ = std::make_unique<A3BridgeStore>(A3BridgeConfig{cfg_.enable_a3});
+    ActivitySilentConfig astcfg{};
+    astcfg.enabled = cfg_.c03_activity_silent;
+    astcfg.sham_sweep = cfg_.c03_activity_silent_sham;
+    astcfg.inhibit_sweeps = cfg_.c03_activity_silent_inhibit || cfg_.inhibit_endogenous_prop;
+    activity_silent_ = std::make_unique<ActivitySilentTrace>(astcfg);
+    last_ast_sweep_ms_ = 0;
     disp_store_ = std::make_unique<DispositionStore>(DispositionConfig{cfg_.enable_d1});
 
     RendezvousConfig rcfg;
@@ -284,6 +290,8 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     cbcfg.ablate_epistemic = cfg_.ablate_epistemic;
     cbcfg.ablate_scope = cfg_.ablate_scope;
     cbcfg.ablate_multiscale_time = cfg_.ablate_multiscale_time;
+    cbcfg.c03_endogenous_p1 = cfg_.c03_endogenous_p1;
+    cbcfg.c03_protect_assoc_slots = cfg_.c03_protect_assoc_slots;
     ctx_builder_ = std::make_unique<ContextBuilder>(cbcfg);
 
     ModControllerConfig mcfg;
@@ -396,7 +404,7 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     if (!cfg_.fork_from_dir.empty() && !cfg_.ckpt_out_dir.empty()) {
         auto rr = ckpt_store_->fork_from(cfg_.fork_from_dir, cfg_.ckpt_out_dir, cfg_.lineage_id, wall_ms_now());
         if (!rr.ok) { if (err) *err = "fork failed: " + rr.error; return false; }
-        apply_restored_payload(rr);
+        if (!apply_restored_payload(rr, err)) return false;
         restored = true;
     } else if (!cfg_.ckpt_in_dir.empty()) {
         CheckpointConfig icfg = ckcfg;
@@ -404,8 +412,34 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         CheckpointStore instore(icfg);
         auto rr = instore.restore(wall_ms_now());
         if (!rr.ok) { if (err) *err = "restore failed: " + rr.error; return false; }
-        apply_restored_payload(rr);
+        if (!apply_restored_payload(rr, err)) return false;
         restored = true;
+    }
+
+    if (restored && !cfg_.transplant_ast_from_dir.empty() && activity_silent_) {
+        CheckpointConfig tcfg = ckcfg;
+        tcfg.dir = cfg_.transplant_ast_from_dir;
+        CheckpointStore tstore(tcfg);
+        auto trr = tstore.restore(wall_ms_now());
+        if (!trr.ok) {
+            if (err) *err = "transplant-ast-from failed: " + trr.error;
+            return false;
+        }
+        if (trr.payload.activity_silent_state.empty()) {
+            if (err) *err = "transplant-ast-from failed: donor checkpoint has empty activity_silent_state";
+            return false;
+        }
+        // Fail closed on cross-prefix future leakage (donor watermark > recipient watermark)
+        if (trr.payload.max_public_rel_seq > last_rel_seq_) {
+            if (err) *err = "transplant-ast-from failed: donor release watermark exceeds recipient (cross-prefix leak)";
+            return false;
+        }
+        if (!activity_silent_->deserialize(trr.payload.activity_silent_state.data(),
+                                           trr.payload.activity_silent_state.size())) {
+            if (err) *err = "transplant-ast-from failed: corrupt or incompatible activity_silent_state payload";
+            return false;
+        }
+        last_ast_sweep_ms_ = activity_silent_->last_sweep_ms();
     }
 
     sim_clock_ms_ = (restored && c02_world_ && c02_world_->loaded() && !metrics_.restore_transition_applied)
@@ -878,6 +912,16 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 auto it_prev = last_track_obs_.find(cp.track_hint);
                 if (it_prev != last_track_obs_.end()) {
                     const TrackObsSnap& prev_snap = it_prev->second;
+                    if (activity_silent_ && activity_silent_->enabled()) {
+                        const uint8_t sk = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
+                        // R1: pass BOTH prev_snap and current scope/time_domain so mixed-bank
+                        // transitions on the same track are conservatively declined!
+                        (void)activity_silent_->observe_transition(
+                            prev_snap.z_256, cp.z256,
+                            prev_snap.time_domain_id, prev_snap.scope_kind,
+                            cp.rep_time.time_domain_id, sk,
+                            lifetime_ms, cp.public_release_seq);
+                    }
                     StoredSample ss{};
                     if (prev_snap.has_recipe && prev_snap.recipe.max_public_release_seq <= cp.public_release_seq) {
                         ss.recipe = prev_snap.recipe;
@@ -958,6 +1002,8 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 cur.source_time_ms = cp.sim_time_ms;
                 cur.release_seq = cp.public_release_seq;
                 cur.regime_key = cp.has_scope ? static_cast<uint64_t>(cp.scope.kind) : 0ULL;
+                cur.time_domain_id = cp.rep_time.time_domain_id;
+                cur.scope_kind = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
                 std::memcpy(cur.z_256, cp.z256, sizeof(cur.z_256));
                 if (obs_traj.valid() && ctx_builder_) {
                     MultiRouteInput mr{};
@@ -1029,6 +1075,38 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 const auto ms_ev_view = matcher_ ? matcher_->evidence_view() : nullptr;
                 const auto ms_iv_view = revision_store_ ? revision_store_->snapshot() : nullptr;
                 (void)microscope_->try_capture(cap, ms_ev_view.get(), ms_iv_view.get());
+            }
+
+            // Campaign 03 H0: reconnect severed DevWorldC02 ingress to GroupHistory, RendezvousIndex,
+            // A1 priming, A3 nomination, and dormant frontier revival (matching original DevWorld ingress).
+            if (cfg_.c03_reconnect_ingress) {
+                GroupMemberEntry gm{};
+                gm.act_id = om.act_id;
+                gm.hint = h;
+                gm.member_role = cp.member_role;
+                gm.depicted_hint = (cp.has_scope && cp.scope.kind == ScopeKind::DEPICTED_MEDIA) ? 1u : 0u;
+                gm.track_hint = cp.track_hint;
+                gm.source_time_ms = cp.sim_time_ms;
+                gm.public_release_seq = cp.public_release_seq;
+                std::memcpy(gm.z_256, cp.z256, sizeof(gm.z_256));
+                grp_hist_->add_member(cp.group_id, gm);
+
+                if (rdv_index_->enabled()) {
+                    rdv_index_->try_enqueue_visit(
+                        {WindowId{1ULL, om.act_id.id.local_seq}, om.act_id, h, cp.role,
+                         lifetime_ms, cp.public_release_seq, obs_traj, cp.group_id},
+                        cp.z256);
+                }
+                if (assoc_store_->config().enable_a1) {
+                    A1PrimeKey pk{WindowId{1ULL, om.act_id.id.local_seq}, cp.role, {0, 0, 0}, 1u};
+                    assoc_store_->pulse_a1(pk, om.act_id, h, lifetime_ms, om.act_id.id, cp.public_release_seq);
+                }
+                if (cfg_.enable_a3) {
+                    a3_store_->nominate(ctx_sig, 1u, WindowId{1ULL, om.act_id.id.local_seq},
+                                        om.act_id, h, cp.role, cp.group_id.id.local_seq,
+                                        lifetime_ms, cp.public_release_seq);
+                }
+                maybe_revive_dormant(lifetime_ms, compat_obs, om.act_id, h);
             }
         }
         (void)sync_slab_delta_to_backend(active_write_slab_, err);
@@ -1980,9 +2058,46 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                     last_rdv_z_by_traj_.erase(last_rdv_z_by_traj_.begin());
                 }
                 last_rdv_z_by_traj_[tkey] = zarr;
+                // Block 2: other-trajectory Rendezvous shortlist hit -> triggers bounded own-transition
+                // feedback write into the frontier's own context bank (note: counter tracks other-trajectory
+                // shortlist hits after dedup, not proven simultaneous-live collisions or content transfer).
+                if (auto rsnap = rdv_index_->snapshot()) {
+                    auto hits = rsnap->query_shortlist(bo.primary_z_fp32, lifetime_ms, 4u, nullptr);
+                    for (const auto& hp : hits) {
+                        if (hp.traj_id.valid() && hp.traj_id != fd.traj_id &&
+                            hp.public_release_seq <= last_rel_seq_) {
+                            {
+                                std::lock_guard<std::mutex> slk(stats_mu_);
+                                metrics_.rdv_cross_traj_collisions += 1ULL;
+                            }
+                            if (activity_silent_ && activity_silent_->enabled()) {
+                                float z_from[V4_DIM]{};
+                                if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, z_from) == ResolveStatus::EXACT) {
+                                    (void)activity_silent_->observe_endogenous_encounter(
+                                        z_from, bo.primary_z_fp32, 0.75f,
+                                        fd.time_domain_id, fd.scope_kind,
+                                        om.rep_time.time_domain_id, fd.scope_kind,
+                                        lifetime_ms, om.max_public_release_seq);
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
                 rdv_index_->try_enqueue_visit(
                     {WindowId{1ULL, om.act_id.id.local_seq}, om.act_id, new_hint, OccRole::IMAGINED, lifetime_ms, om.max_public_release_seq, fd.traj_id, fd.group_id},
                     bo.primary_z_fp32);
+            }
+        }
+        // Block 2: true reciprocal write from actual living IMAGINED cross-trajectory contributors!
+        if (activity_silent_ && activity_silent_->enabled() && om.extra_parent_count > 0u) {
+            float z_from[V4_DIM]{};
+            if (slab_store_->resolve_occurrence(fd.head_act_id, fd.head_hint, z_from) == ResolveStatus::EXACT) {
+                (void)activity_silent_->observe_endogenous_encounter(
+                    z_from, bo.primary_z_fp32, 0.50f,
+                    fd.time_domain_id, fd.scope_kind,
+                    om.rep_time.time_domain_id, fd.scope_kind,
+                    lifetime_ms, om.max_public_release_seq);
             }
         }
         ++batch_imag;
@@ -2331,6 +2446,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 cbc.ablate_epistemic = cfg_.ablate_epistemic;
                 cbc.ablate_scope = cfg_.ablate_scope;
                 cbc.ablate_multiscale_time = cfg_.ablate_multiscale_time;
+                cbc.c03_endogenous_p1 = cfg_.c03_endogenous_p1;
+                cbc.c03_protect_assoc_slots = cfg_.c03_protect_assoc_slots;
                 ctx_builder_->set_config(cbc);
             }
             // Capture ONE immutable generation-consistent model snapshot for the entire batch
@@ -2422,6 +2539,38 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 inflight_.recipes[bi].regime_key = item_rk;
                 inflight_.ctx_sigs[bi] = mri.ctx_sig_hash;
                 inflight_.model_pkgs[bi] = item_model_pkg;
+                // Campaign 03 H1 (Block 2): scope/domain/watermark-guarded ActivitySilentTrace readout
+                if (activity_silent_ && activity_silent_->enabled()) {
+                    float ast_z[V4_DIM]{};
+                    float ast_str = 0.0f;
+                    uint64_t ast_wm = 0ULL;
+                    if (activity_silent_->query_continuation(mri.z_head, fd.time_domain_id, fd.scope_kind,
+                                                             ast_z, ast_str, &ast_wm) &&
+                        ast_wm <= last_rel_seq_) {
+                        // Pick first unused P1 candidate slot, or replace lowest-score slot (index V4_P1_MAX_CANDS-1)
+                        uint32_t slot_k = V4_P1_MAX_CANDS - 1u;
+                        for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+                            if (!inflight_.items[bi].p1_candidates[k].valid) { slot_k = k; break; }
+                        }
+                        P1CandidateItem& pc = inflight_.items[bi].p1_candidates[slot_k];
+                        pc = P1CandidateItem{};
+                        pc.valid = 1u;
+                        pc.scope_compatible = 1u;
+                        pc.domain_compatible = 1u;
+                        pc.dt_ms = mri.horizon_ms > 50.0f ? mri.horizon_ms : 100.0f;
+                        pc.score = v4_clamp(0.55f + 0.35f * ast_str, 0.0f, 1.0f);
+                        std::memcpy(pc.z_inline, mri.z_head, sizeof(pc.z_inline));
+                        std::memcpy(pc.y_inline, ast_z, sizeof(pc.y_inline));
+                        inflight_.items[bi].p1_dt_ms[slot_k] = pc.dt_ms;
+                        inflight_.items[bi].a1_priming[slot_k] = ast_str;
+                        if (ast_wm > inflight_.wms[bi].a3_seq) inflight_.wms[bi].a3_seq = ast_wm;
+                        if (ast_wm > inflight_.recipes[bi].max_public_release_seq) {
+                            inflight_.recipes[bi].max_public_release_seq = ast_wm;
+                        }
+                        std::lock_guard<std::mutex> slk(stats_mu_);
+                        metrics_.ast_query_hits += 1ULL;
+                    }
+                }
                 if (cbo.has_f1_base) {
                     std::memcpy(inflight_.f1_bases[bi].data(), cbo.f1_base, sizeof(cbo.f1_base));
                     inflight_.has_f1_base[bi] = 1u;
@@ -2436,15 +2585,17 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                         it_tr->second.has_recipe = 1u;
                     }
                 }
-                if (cbo.a1_merged_count > 0 || cbo.cold_recalls > 0 ||
+                if (cbo.a1_merged_count > 0 || cbo.a3_merged_count > 0 || cbo.cold_recalls > 0 ||
                     cbo.relation_route_hits > 0 || cbo.revision_route_hits > 0 ||
-                    cbo.p1_scope_rejected > 0) {
+                    cbo.p1_scope_rejected > 0 || cbo.endogenous_p1_candidates > 0) {
                     std::lock_guard<std::mutex> lk(stats_mu_);
                     metrics_.a1_pre_shortlist_hits += cbo.a1_merged_count;
+                    metrics_.a3_pre_shortlist_hits += cbo.a3_merged_count;
                     metrics_.cold_recalls += cbo.cold_recalls;
                     metrics_.relation_route_hits += cbo.relation_route_hits;
                     metrics_.revision_route_hits += cbo.revision_route_hits;
                     metrics_.p1_scope_rejected += cbo.p1_scope_rejected;
+                    metrics_.endogenous_p1_candidates += cbo.endogenous_p1_candidates;
                 }
                 if (fd.head_hint.has_hint()) ref_slabs.push_back(fd.head_hint.slab_id);
                 for (uint32_t s = 0; s < V4_F1_SLOTS; ++s) {
@@ -2549,8 +2700,25 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         last_ckpt_ms_ = lifetime_ms;
     }
 
+    if (activity_silent_ && activity_silent_->enabled() &&
+        !inhibit_endogenous_prop_.load(std::memory_order_relaxed) &&
+        (last_ast_sweep_ms_ == 0ULL || lifetime_ms >= last_ast_sweep_ms_ + 100ULL)) {
+        last_ast_sweep_ms_ = lifetime_ms;
+        (void)activity_silent_->maybe_tension_sweep(lifetime_ms, last_rel_seq_);
+    }
+
     auto ss = slab_store_->stats();
     std::lock_guard<std::mutex> lk(stats_mu_);
+    if (activity_silent_ && activity_silent_->enabled()) {
+        auto asts = activity_silent_->stats();
+        metrics_.ast_obs_writes = asts.obs_writes;
+        metrics_.ast_endo_encounters = asts.endo_encounters_written;
+        metrics_.ast_tension_sweeps = asts.tension_sweeps;
+        metrics_.ast_tension_quiet_skips = asts.tension_quiet_skips;
+        metrics_.ast_scope_domain_rejects = asts.scope_domain_rejects;
+        metrics_.ast_w_obs_frob = asts.w_obs_frob;
+        metrics_.ast_w_endo_frob = asts.w_endo_frob;
+    }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;
     metrics_.cold_bytes = ss.cold_bytes;

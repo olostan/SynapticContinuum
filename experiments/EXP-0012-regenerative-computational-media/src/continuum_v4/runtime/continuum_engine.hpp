@@ -25,6 +25,7 @@
 // --- Semantic organ (Worker B, #94) ---
 #include "../world_organs/organ_events_logger.hpp"
 #include "../world_organs/semantic_organ_protocol.hpp"
+#include "activity_silent_trace.hpp"
 #include "assoc_durable.hpp"
 #include "association_store.hpp"
 #include "checkpoint_store.hpp"
@@ -97,6 +98,15 @@ struct EngineConfig {
     bool            inhibit_endogenous_prop = false;
     bool            enable_silence_consolidation = false;
     bool            silence_sham_replay = false;
+    // Campaign 03 H0 toggleable reconnection controls (default false for exact C02 parity)
+    bool            c03_reconnect_ingress   = false;
+    bool            c03_endogenous_p1       = false;
+    bool            c03_protect_assoc_slots = false;
+    // Campaign 03 H1 unified activity-silent trace controls (default false)
+    bool            c03_activity_silent         = false;
+    bool            c03_activity_silent_sham    = false;
+    bool            c03_activity_silent_inhibit = false;
+    std::string     transplant_ast_from_dir;  // counterfactual twin AST state transplant source
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -202,6 +212,17 @@ struct EngineMetrics {
     uint64_t relation_route_hits      = 0;
     uint64_t revision_route_hits      = 0;
     uint64_t p1_scope_rejected        = 0;
+    uint64_t endogenous_p1_candidates = 0;
+    uint64_t a3_pre_shortlist_hits    = 0;
+    uint64_t ast_obs_writes           = 0;
+    uint64_t ast_endo_encounters      = 0;
+    uint64_t ast_tension_sweeps       = 0;
+    uint64_t ast_tension_quiet_skips  = 0;
+    uint64_t ast_query_hits           = 0;
+    uint64_t ast_scope_domain_rejects = 0;
+    uint64_t rdv_cross_traj_collisions = 0;
+    float    ast_w_obs_frob           = 0.0f;
+    float    ast_w_endo_frob          = 0.0f;
     bool     endogenous_inhibited     = false;
     uint64_t native_acq_revisions           = 0;
     uint64_t native_acq_relations           = 0;
@@ -521,7 +542,7 @@ private:
     void enqueue_checkpoint_async(uint64_t now_wall_ms, bool force);
     void serialize_frontiers(std::vector<uint8_t>& out) const;
     bool deserialize_frontiers(const uint8_t* data, size_t len);
-    void apply_restored_payload(const RestoreResult& rr);
+    bool apply_restored_payload(const RestoreResult& rr, std::string* err = nullptr);
     uint64_t lookup_regime_key(uint64_t track_hint, TrajId traj_id) const;
     void bind_regime_key(uint64_t track_hint, TrajId traj_id, uint64_t rk);
 
@@ -557,6 +578,8 @@ private:
     std::atomic<bool>                     inhibit_endogenous_prop_{false};
     std::unique_ptr<AssociationStore>     assoc_store_;
     std::unique_ptr<A3BridgeStore>        a3_store_;
+    std::unique_ptr<ActivitySilentTrace>  activity_silent_;
+    uint64_t                              last_ast_sweep_ms_ = 0;
     std::unique_ptr<DispositionStore>     disp_store_;
     std::unique_ptr<RendezvousIndex>      rdv_index_;
     std::unique_ptr<ContextBuilder>       ctx_builder_;
@@ -729,6 +752,8 @@ private:
         uint64_t      source_time_ms = 0;
         uint64_t      release_seq    = 0;
         uint64_t      regime_key     = 0;
+        uint32_t      time_domain_id = 1u;
+        uint8_t       scope_kind     = 0u;
         float         z_256[V4_DIM]{};
         float         base_f1[V4_F1_BASE_DIM]{};
         ContextRecipe recipe{};

@@ -1,0 +1,12 @@
+{
+  "assay": "C03_B2_CENTERED_HOPFIELD_REAL_EG2_DISAMBIG",
+  "n_holdout": 8,
+  "mean_cos_err": {
+    "single_ridge_disambig": 0.11807,
+    "hopfield_raw_b12_disambig": 0.11764,
+    "hopfield_cent_b4_disambig": 0.11778,
+    "hopfield_cent_b8_disambig": 0.12555,
+    "hopfield_cent_b16_disambig": 0.14522,
+    "copy_cue_baseline": 0.15286
+  }
+}

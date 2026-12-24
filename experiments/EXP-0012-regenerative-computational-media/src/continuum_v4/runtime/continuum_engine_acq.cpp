@@ -289,17 +289,18 @@ void ContinuumEngine::on_native_acq_observe(const OccurrenceMeta& om,
             const float cos_sim = v4_clamp(dot256_acq(z256, prev_ptr->z256), -1.0f, 1.0f);
             const float cos_err = 1.0f - cos_sim;
 
-            // Update observation-level surprise EMA gently when repeated observations arrive.
-            st.err_ema = 0.90f * st.err_ema + 0.10f * v4_clamp(cos_err, 0.0f, 2.0f);
-            st.trust = v4_clamp(1.0f - st.err_ema, 0.05f, 0.99f);
-
-            const bool contradicts =
+            // PI Review B5 quarantine (Campaign 03): raw adjacent cosine dissimilarity identifies
+            // a same-topic reconsideration candidate, NOT a validated epistemic contradiction.
+            // Do NOT decrement source trust or emit RevisionKind::CONTRADICT from raw cosine alone;
+            // only emit an explicit non-contradiction candidate relation (ABSENT_UNKNOWN / SUPPORT)
+            // so geometric discrepancy never earns unvalidated epistemic contradiction credit.
+            const bool geom_reconsider =
                 (cos_err > kDivergenceThresh) &&
                 (cur_trust >= prev_ptr->trust_at_obs - 0.05f || cos_err > kStrongDivergence);
             const bool corroborates =
                 (cos_err <= kCorrobThresh) && (prev_ptr->source_id_hash != om.source_id_hash);
 
-            if (contradicts || corroborates) {
+            if (geom_reconsider || corroborates) {
                 ++native_acq_seq_;
                 RelId alloc_rel{};
                 if (slab_store_ && slab_store_->id_alloc().alloc_typed(alloc_rel)) {
@@ -313,40 +314,17 @@ void ContinuumEngine::on_native_acq_observe(const OccurrenceMeta& om,
                     rel.max_public_release_seq = om.public_release_seq;
                     rel.rep_time = om.rep_time;
                     rel.rep_time.receipt_lifetime_ms = lifetime_ms;
-                    rel.assessment_role = contradicts ? RelAssessmentRole::CONTRADICT
-                                                      : RelAssessmentRole::SUPPORT;
+                    rel.assessment_role = geom_reconsider ? RelAssessmentRole::ABSENT_UNKNOWN
+                                                          : RelAssessmentRole::SUPPORT;
                     rel.participant_count = 2u;
                     rel.participants[0].target = TaggedRef{om.act_id.id, RefKind::ACT, {0}};
                     rel.participants[0].role_tag = 0u;
                     rel.participants[1].target = TaggedRef{prev_ptr->act_id.id, RefKind::ACT, {0}};
                     rel.participants[1].role_tag = 3u;
                     rel.is_native_hypothesis = 1u;
-                    rel.origin_flags = 4u;  // native hypothesis
-                    rel.confidence = v4_clamp(contradicts ? (st.trust * cos_err) : (st.trust * cos_sim), 0.1f, 0.95f);
+                    rel.origin_flags = 4u;  // native hypothesis (reconsideration candidate only)
+                    rel.confidence = v4_clamp(geom_reconsider ? (st.trust * cos_err) : (st.trust * cos_sim), 0.1f, 0.95f);
                     rel.uncertainty = v4_clamp(1.0f - rel.confidence, 0.05f, 0.9f);
-                }
-
-                if (contradicts) {
-                    RevId alloc_rev{};
-                    if (slab_store_ && slab_store_->id_alloc().alloc_typed(alloc_rev)) {
-                        st.contradict_cnt += 1ULL;
-                        emit_rev = true;
-                        rev.rev_id = alloc_rev;
-                        rev.target_ref = TaggedRef{prev_ptr->act_id.id, RefKind::ACT, {0}};
-                        rev.scope_id = om.scope_id;
-                        rev.evidence_act_id = om.act_id;
-                        rev.source_id_hash = om.source_id_hash;
-                        rev.independent_group_key = rel.independent_group_key;
-                        rev.public_release_seq = om.public_release_seq;
-                        rev.max_public_release_seq = om.public_release_seq;
-                        rev.rep_time = emit_rel ? rel.rep_time : om.rep_time;
-                        rev.rep_time.receipt_lifetime_ms = lifetime_ms;
-                        rev.kind = RevisionKind::CONTRADICT;
-                        rev.origin_flags = 4u;  // native self / hypothesis
-                        rev.is_self_echo = 0u;
-                        rev.confidence = v4_clamp(st.trust, 0.1f, 0.95f);
-                        rev.weight = v4_clamp(cos_err, 0.1f, 1.0f);
-                    }
                 }
             }
         }
