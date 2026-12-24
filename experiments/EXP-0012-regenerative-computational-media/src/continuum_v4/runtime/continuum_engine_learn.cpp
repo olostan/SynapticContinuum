@@ -939,7 +939,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
 std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_payload(uint64_t now_wall_ms) const {
     auto pp = std::make_shared<CheckpointPayload>();
     CheckpointPayload& p = *pp;
-    p.schema_version = 4u;
+    p.schema_version = 5u;
     p.ns_epoch = slab_store_->id_alloc().ns_epoch();
     p.saved_wall_epoch_ms = now_wall_ms ? now_wall_ms : wall_now_ms();
     {
@@ -1000,6 +1000,7 @@ std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_pay
     if (c02_world_ && c02_world_->loaded()) c02_world_->serialize_state(p.dev_world_c02_state);
     serialize_native_acq_state(p.native_acq_state);
     serialize_silence_consol_state(p.silence_consol_state);
+    if (activity_silent_) activity_silent_->serialize(p.activity_silent_state);
     // if (revision_store_) revision_store_->serialize_state(p.revision_store_state);
     gc_law_->serialize_state(p.gc_state);
     serialize_pending_s4(p.gc_state);
@@ -1205,6 +1206,11 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
         if (!rr.payload.silence_consol_state.empty()) {
             (void)deserialize_silence_consol_state(rr.payload.silence_consol_state.data(),
                                                    rr.payload.silence_consol_state.size());
+        }
+        if (activity_silent_ && !rr.payload.activity_silent_state.empty()) {
+            (void)activity_silent_->deserialize(rr.payload.activity_silent_state.data(),
+                                                rr.payload.activity_silent_state.size());
+            last_ast_sweep_ms_ = activity_silent_->last_sweep_ms();
         }
         if (c02_world_ && c02_world_->loaded() && !rr.payload.dev_world_c02_state.empty()) {
             auto parse_c02_split_name = [](const std::string& s, C02Split& out) -> bool {
@@ -1422,9 +1428,12 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"endogenous_p1_candidates\":" << m.endogenous_p1_candidates
        << ",\"a3_pre_shortlist_hits\":" << m.a3_pre_shortlist_hits
        << ",\"ast_obs_writes\":" << m.ast_obs_writes
+       << ",\"ast_endo_encounters\":" << m.ast_endo_encounters
        << ",\"ast_tension_sweeps\":" << m.ast_tension_sweeps
        << ",\"ast_tension_quiet_skips\":" << m.ast_tension_quiet_skips
        << ",\"ast_query_hits\":" << m.ast_query_hits
+       << ",\"ast_scope_domain_rejects\":" << m.ast_scope_domain_rejects
+       << ",\"rdv_cross_traj_collisions\":" << m.rdv_cross_traj_collisions
        << ",\"ast_w_obs_frob\":" << m.ast_w_obs_frob
        << ",\"ast_w_endo_frob\":" << m.ast_w_endo_frob
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")

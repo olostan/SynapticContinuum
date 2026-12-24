@@ -56,10 +56,10 @@ bool test_activity_silent_2hop_and_quiet() {
     ActivitySilentTrace inhibited(cfg_inh);
 
     // Observe X -> Y and Y' -> Z
-    active.observe_transition(x, y, 1000ULL, 10ULL);
-    active.observe_transition(yp, z, 2000ULL, 20ULL);
-    inhibited.observe_transition(x, y, 1000ULL, 10ULL);
-    inhibited.observe_transition(yp, z, 2000ULL, 20ULL);
+    active.observe_transition(x, y, 1u, static_cast<uint8_t>(ScopeKind::DIRECT_OBSERVED), 1000ULL, 10ULL);
+    active.observe_transition(yp, z, 1u, static_cast<uint8_t>(ScopeKind::DIRECT_OBSERVED), 2000ULL, 20ULL);
+    inhibited.observe_transition(x, y, 1u, static_cast<uint8_t>(ScopeKind::DIRECT_OBSERVED), 1000ULL, 10ULL);
+    inhibited.observe_transition(yp, z, 1u, static_cast<uint8_t>(ScopeKind::DIRECT_OBSERVED), 2000ULL, 20ULL);
 
     // Run 10 tension checks: should sweep early, then settle into legitimate quiet!
     int swept = 0;
@@ -84,11 +84,19 @@ bool test_activity_silent_2hop_and_quiet() {
     float out_act[V4_DIM]{}, out_inh[V4_DIM]{};
     float str_act = 0.0f, str_inh = 0.0f;
     uint64_t wm_act = 0ULL;
-    bool ok_act = active.query_continuation(xp, out_act, str_act, &wm_act);
-    bool ok_inh = inhibited.query_continuation(xp, out_inh, str_inh, nullptr);
+    bool ok_act = active.query_continuation(xp, 1u, static_cast<uint8_t>(ScopeKind::DIRECT_OBSERVED), out_act, str_act, &wm_act);
+    bool ok_inh = inhibited.query_continuation(xp, 1u, static_cast<uint8_t>(ScopeKind::DIRECT_OBSERVED), out_inh, str_inh, nullptr);
     if (!ok_act || !ok_inh || wm_act > 20ULL) {
         std::fprintf(stderr, "FAIL: query_continuation failed or watermark leaked (wm=%llu)\n",
                      static_cast<unsigned long long>(wm_act));
+        return false;
+    }
+    // Verify scope & time-domain rejection (no unconditional bypass!)
+    float out_rej[V4_DIM]{};
+    float str_rej = 0.0f;
+    if (active.query_continuation(xp, 2u, static_cast<uint8_t>(ScopeKind::DIRECT_OBSERVED), out_rej, str_rej, nullptr) ||
+        active.query_continuation(xp, 1u, static_cast<uint8_t>(ScopeKind::DEPICTED_MEDIA), out_rej, str_rej, nullptr)) {
+        std::fprintf(stderr, "FAIL: cross-domain or depicted<->direct query was not rejected\n");
         return false;
     }
     const float sim_act = cos256(out_act, z);
@@ -99,7 +107,7 @@ bool test_activity_silent_2hop_and_quiet() {
         return false;
     }
 
-    // Serialize / deserialize round-trip parity
+    // Serialize / deserialize CONTINUED BEHAVIOR parity (not just immediate query!)
     std::vector<uint8_t> blob;
     active.serialize(blob);
     ActivitySilentTrace restored(cfg);
@@ -107,19 +115,42 @@ bool test_activity_silent_2hop_and_quiet() {
         std::fprintf(stderr, "FAIL: ActivitySilentTrace deserialize failed\n");
         return false;
     }
-    float out_res[V4_DIM]{};
-    float str_res = 0.0f;
-    restored.query_continuation(xp, out_res, str_res, nullptr);
+    // Feed identical subsequent endogenous encounter + tension sweeps to both!
+    bool e1 = active.observe_endogenous_encounter(xp, z, 0.7f, 1u, 1u, 6000ULL, 20ULL);
+    bool e2 = restored.observe_endogenous_encounter(xp, z, 0.7f, 1u, 1u, 6000ULL, 20ULL);
+    bool s1 = active.maybe_tension_sweep(8000ULL, 20ULL);
+    bool s2 = restored.maybe_tension_sweep(8000ULL, 20ULL);
+    if (!e1 || e1 != e2 || s1 != s2) {
+        std::fprintf(stderr, "FAIL: continued behavior diverged after restore (e=%d/%d s=%d/%d)\n", e1, e2, s1, s2);
+        return false;
+    }
+    float out_a2[V4_DIM]{}, out_r2[V4_DIM]{};
+    float sa2 = 0.0f, sr2 = 0.0f;
+    active.query_continuation(xp, 1u, 1u, out_a2, sa2, nullptr);
+    restored.query_continuation(xp, 1u, 1u, out_r2, sr2, nullptr);
     float max_diff = 0.0f;
-    for (uint32_t i = 0; i < V4_DIM; ++i) max_diff = std::max(max_diff, std::fabs(out_act[i] - out_res[i]));
+    for (uint32_t i = 0; i < V4_DIM; ++i) max_diff = std::max(max_diff, std::fabs(out_a2[i] - out_r2[i]));
     if (max_diff > 1e-6f) {
-        std::fprintf(stderr, "FAIL: serialize/deserialize diff %.6e\n", max_diff);
+        std::fprintf(stderr, "FAIL: continued behavior post-restore diff %.6e\n", max_diff);
         return false;
     }
 
-    std::printf("PASS test_activity_silent_2hop_and_quiet (swept=%d quiet_skips=%llu sim_act=%.4f > sim_inh=%.4f frob=%.3f diff=%.1e)\n",
+    // Cadence-invariant habituation decay check: 1x 4000ms jump vs 8x 500ms checks!
+    ActivitySilentTrace cad_fast(cfg), cad_slow(cfg);
+    cad_fast.deserialize(blob.data(), blob.size());
+    cad_slow.deserialize(blob.data(), blob.size());
+    for (int k = 1; k <= 8; ++k) (void)cad_fast.maybe_tension_sweep(5000ULL + static_cast<uint64_t>(k) * 500ULL, 20ULL);
+    (void)cad_slow.maybe_tension_sweep(9000ULL, 20ULL);
+    float t_fast = cad_fast.stats().last_tension;
+    float t_slow = cad_slow.stats().last_tension;
+    if (std::fabs(t_fast - t_slow) > 1e-3f) {
+        std::fprintf(stderr, "FAIL: cadence-dependent decay detected (fast=%.5f vs slow=%.5f)\n", t_fast, t_slow);
+        return false;
+    }
+
+    std::printf("PASS test_activity_silent_2hop_and_quiet (swept=%d quiet_skips=%llu sim_act=%.4f > sim_inh=%.4f frob=%.3f cont_diff=%.1e cad_diff=%.1e)\n",
                 swept, static_cast<unsigned long long>(st.tension_quiet_skips),
-                sim_act, sim_inh, st.w_endo_frob, max_diff);
+                sim_act, sim_inh, st.w_endo_frob, max_diff, std::fabs(t_fast - t_slow));
     return true;
 }
 

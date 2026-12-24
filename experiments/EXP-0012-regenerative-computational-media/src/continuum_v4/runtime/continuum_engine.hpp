@@ -106,6 +106,7 @@ struct EngineConfig {
     bool            c03_activity_silent         = false;
     bool            c03_activity_silent_sham    = false;
     bool            c03_activity_silent_inhibit = false;
+    std::string     transplant_ast_from_dir;  // counterfactual twin AST state transplant source
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -214,9 +215,12 @@ struct EngineMetrics {
     uint64_t endogenous_p1_candidates = 0;
     uint64_t a3_pre_shortlist_hits    = 0;
     uint64_t ast_obs_writes           = 0;
+    uint64_t ast_endo_encounters      = 0;
     uint64_t ast_tension_sweeps       = 0;
     uint64_t ast_tension_quiet_skips  = 0;
     uint64_t ast_query_hits           = 0;
+    uint64_t ast_scope_domain_rejects = 0;
+    uint64_t rdv_cross_traj_collisions = 0;
     float    ast_w_obs_frob           = 0.0f;
     float    ast_w_endo_frob          = 0.0f;
     bool     endogenous_inhibited     = false;

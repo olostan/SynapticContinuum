@@ -20,7 +20,7 @@ namespace {
 constexpr uint32_t kCkptMagicV4C2   = 0x56344332u;  // "V4C2"
 constexpr uint32_t kCkptMagicV4C1   = 0x56344331u;  // "V4C1" (explicitly rejected)
 constexpr uint32_t kCkptMagicLegacy = 0x5634434Bu;  // "V4CK" (explicitly rejected)
-constexpr uint32_t kCkptSchemaV4C2  = 4u;
+constexpr uint32_t kCkptSchemaV4C2  = 5u;
 
 struct CkptHeader {
     uint32_t magic          = kCkptMagicV4C2;
@@ -136,6 +136,7 @@ std::vector<uint8_t> CheckpointStore::serialize(const CheckpointPayload& p) {
         append_vec(body, p.dev_world_c02_state);
         append_vec(body, p.native_acq_state);
         append_vec(body, p.silence_consol_state);
+        append_vec(body, p.activity_silent_state);
     }
 
     CkptHeader hdr;
@@ -244,7 +245,8 @@ bool CheckpointStore::deserialize(const std::vector<uint8_t>& buf,
              read_vec(buf, off, out.revision_store_state) &&
              read_vec(buf, off, out.dev_world_c02_state) &&
              read_vec(buf, off, out.native_acq_state) &&
-             read_vec(buf, off, out.silence_consol_state);
+             read_vec(buf, off, out.silence_consol_state) &&
+             read_vec(buf, off, out.activity_silent_state);
     }
     if (!ok && err) *err = "checkpoint body parse failed";
     return ok;

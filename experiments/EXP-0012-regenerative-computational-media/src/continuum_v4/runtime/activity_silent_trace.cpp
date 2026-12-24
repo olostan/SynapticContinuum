@@ -1,8 +1,9 @@
-// SynapticContinuum V4 — Campaign 03 Unified Activity-Silent Associative Trace implementation.
+// SynapticContinuum V4 — Campaign 03 Block 2 Unified Activity-Silent Associative Trace.
 
 #include "activity_silent_trace.hpp"
 
 #include "../common/v4_math_hd.hpp"
+#include "../common/v4_records.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,7 @@ namespace v4 {
 namespace {
 
 constexpr uint32_t kAstMagic = 0x56344153u;  // "V4AS"
-constexpr uint32_t kAstVer   = 1u;
+constexpr uint32_t kAstVer   = 2u;           // Block 2 complete behavioral state
 
 float dot32(const float* a, const float* b) {
     float s = 0.0f;
@@ -77,7 +78,23 @@ void ActivitySilentTrace::clear() {
     std::memset(W_endo_, 0, sizeof(W_endo_));
     cues_.clear();
     cue_cursor_ = 0;
+    sham_rng_ = 0xC03A5715ULL;
+    last_sweep_ms_ = 0;
+    dominant_time_domain_id_ = 1u;
+    last_scope_kind_ = 0u;
     stats_ = ActivitySilentStats{};
+}
+
+bool ActivitySilentTrace::scope_compatible(uint8_t a, uint8_t b) {
+    auto is_dep = [](uint8_t k) {
+        const auto sk = static_cast<ScopeKind>(k);
+        return sk == ScopeKind::DEPICTED_MEDIA || sk == ScopeKind::FICTIONAL_WORLD;
+    };
+    auto is_dir = [](uint8_t k) {
+        return static_cast<ScopeKind>(k) == ScopeKind::DIRECT_OBSERVED;
+    };
+    if ((is_dep(a) && is_dir(b)) || (is_dep(b) && is_dir(a))) return false;
+    return true;
 }
 
 void ActivitySilentTrace::update_mean_locked(const float z[V4_DIM]) {
@@ -147,6 +164,8 @@ void ActivitySilentTrace::cap_frob_norm(float W[kDim * kDim], float max_norm) {
 
 float ActivitySilentTrace::observe_transition(const float z_prev[V4_DIM],
                                               const float z_curr[V4_DIM],
+                                              uint32_t time_domain_id,
+                                              uint8_t scope_kind,
                                               uint64_t lifetime_ms,
                                               uint64_t public_release_seq) {
     std::lock_guard<std::mutex> lk(mu_);
@@ -162,18 +181,22 @@ float ActivitySilentTrace::observe_transition(const float z_prev[V4_DIM],
     float pnm = apply_mat(W_obs_, x, pred);
     const float surprise = (pnm > 0.05f) ? v4_clamp(1.0f - cos32(pred, y), 0.0f, 2.0f) : 1.0f;
 
-    // Gentle decay + surprise-gated delta write
     for (uint32_t i = 0; i < kDim * kDim; ++i) W_obs_[i] *= cfg_.decay_obs;
     const float eff_eta = cfg_.eta_obs * v4_clamp(surprise, 0.10f, 1.0f);
     delta_write(W_obs_, x, y, eff_eta);
     cap_frob_norm(W_obs_, 6.0f);
 
-    // Record cue in bounded ring for state-dependent tension sweeps
+    if (time_domain_id != 0u) dominant_time_domain_id_ = time_domain_id;
+    last_scope_kind_ = scope_kind;
+
     CueEntry ce{};
     std::memcpy(ce.x, x, sizeof(ce.x));
     ce.hab = 0.0f;
     ce.release_seq = public_release_seq;
     ce.last_ms = lifetime_ms;
+    ce.last_decay_ms = lifetime_ms;
+    ce.time_domain_id = time_domain_id ? time_domain_id : 1u;
+    ce.scope_kind = scope_kind;
     if (cues_.size() < kMaxCues) {
         cues_.push_back(ce);
     } else {
@@ -190,12 +213,56 @@ float ActivitySilentTrace::observe_transition(const float z_prev[V4_DIM],
     return surprise;
 }
 
+bool ActivitySilentTrace::observe_endogenous_encounter(const float z_from[V4_DIM],
+                                                       const float z_to[V4_DIM],
+                                                       float encounter_strength,
+                                                       uint32_t time_domain_id,
+                                                       uint8_t scope_kind,
+                                                       uint64_t lifetime_ms,
+                                                       uint64_t max_public_release_seq) {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (!cfg_.enabled || cfg_.inhibit_sweeps || !z_from || !z_to || mu_count_ < 2u) return false;
+    if (encounter_strength < 0.10f) return false;
+
+    float xf[kDim]{}, xt[kDim]{};
+    project_centered_locked(z_from, xf);
+    project_centered_locked(z_to, xt);
+
+    // Reject trivial self-echo (cos > 0.985) so repeated idling never reinforces itself!
+    if (cos32(xf, xt) > 0.985f) return false;
+
+    float target[kDim]{};
+    if (cfg_.sham_sweep && !cues_.empty()) {
+        sham_rng_ ^= sham_rng_ << 13;
+        sham_rng_ ^= sham_rng_ >> 7;
+        sham_rng_ ^= sham_rng_ << 17;
+        std::memcpy(target, cues_[static_cast<size_t>(sham_rng_ % cues_.size())].x, sizeof(target));
+    } else {
+        std::memcpy(target, xt, sizeof(target));
+    }
+
+    for (uint32_t i = 0; i < kDim * kDim; ++i) W_endo_[i] *= cfg_.decay_endo;
+    const float eff_eta = cfg_.eta_encounter * v4_clamp(encounter_strength, 0.1f, 1.0f);
+    delta_write(W_endo_, xf, target, eff_eta);
+    cap_frob_norm(W_endo_, cfg_.max_endo_frob_norm);
+
+    (void)time_domain_id;
+    (void)scope_kind;
+    (void)lifetime_ms;
+    stats_.endo_encounters_written += 1ULL;
+    stats_.w_endo_frob = frob_norm(W_endo_);
+    if (max_public_release_seq > stats_.max_public_release_seq) {
+        stats_.max_public_release_seq = max_public_release_seq;
+    }
+    return true;
+}
+
 bool ActivitySilentTrace::maybe_tension_sweep(uint64_t lifetime_ms, uint64_t seq_cap) {
     std::lock_guard<std::mutex> lk(mu_);
     if (!cfg_.enabled || cfg_.inhibit_sweeps || cues_.size() < 2u) return false;
     stats_.tension_checks += 1ULL;
+    last_sweep_ms_ = lifetime_ms;
 
-    // Pick cue with highest unresolved 2-hop tension (excluding habituated or future-watermark cues)
     int best_i = -1;
     float best_tension = -1e9f;
     float best_z2[kDim]{};
@@ -204,10 +271,11 @@ bool ActivitySilentTrace::maybe_tension_sweep(uint64_t lifetime_ms, uint64_t seq
     for (size_t i = 0; i < cues_.size(); ++i) {
         auto& c = cues_[i];
         if (c.release_seq > seq_cap) continue;
-        // Decay habituation gently over time
-        if (lifetime_ms > c.last_ms) {
-            float dt_s = static_cast<float>(lifetime_ms - c.last_ms) * 0.001f;
+        // Cadence-invariant habituation decay: advance last_decay_ms on EVERY check!
+        if (lifetime_ms > c.last_decay_ms) {
+            const float dt_s = static_cast<float>(lifetime_ms - c.last_decay_ms) * 0.001f;
             c.hab *= std::exp(-dt_s / 8.0f);
+            c.last_decay_ms = lifetime_ms;
         }
         float y_hat[kDim]{}, z_hat[kDim]{}, cur_endo[kDim]{};
         float yn = apply_mat(W_obs_, c.x, y_hat);
@@ -228,13 +296,12 @@ bool ActivitySilentTrace::maybe_tension_sweep(uint64_t lifetime_ms, uint64_t seq
     stats_.last_tension = (best_i >= 0) ? best_tension : 0.0f;
     if (best_i < 0 || best_tension <= cfg_.tension_threshold) {
         stats_.tension_quiet_skips += 1ULL;
-        return false;  // Legitimate quiet!
+        return false;
     }
 
     auto& chosen = cues_[static_cast<size_t>(best_i)];
     float target[kDim]{};
     if (cfg_.sham_sweep) {
-        // Compute-matched random-target sham control
         sham_rng_ ^= sham_rng_ << 13;
         sham_rng_ ^= sham_rng_ >> 7;
         sham_rng_ ^= sham_rng_ << 17;
@@ -247,10 +314,12 @@ bool ActivitySilentTrace::maybe_tension_sweep(uint64_t lifetime_ms, uint64_t seq
         std::memcpy(target, best_z2, sizeof(target));
     }
 
+    for (uint32_t i = 0; i < kDim * kDim; ++i) W_endo_[i] *= cfg_.decay_endo;
     delta_write(W_endo_, chosen.x, target, cfg_.eta_endo);
     cap_frob_norm(W_endo_, cfg_.max_endo_frob_norm);
     chosen.hab = std::min(1.0f, chosen.hab + 0.60f);
     chosen.last_ms = lifetime_ms;
+    chosen.last_decay_ms = lifetime_ms;
 
     stats_.tension_sweeps += 1ULL;
     stats_.w_endo_frob = frob_norm(W_endo_);
@@ -261,6 +330,8 @@ bool ActivitySilentTrace::maybe_tension_sweep(uint64_t lifetime_ms, uint64_t seq
 }
 
 bool ActivitySilentTrace::query_continuation(const float z_head[V4_DIM],
+                                             uint32_t frontier_time_domain_id,
+                                             uint8_t frontier_scope_kind,
                                              float out_z256[V4_DIM],
                                              float& out_strength,
                                              uint64_t* out_watermark) const {
@@ -268,6 +339,18 @@ bool ActivitySilentTrace::query_continuation(const float z_head[V4_DIM],
     out_strength = 0.0f;
     if (out_watermark) *out_watermark = 0ULL;
     if (!cfg_.enabled || !z_head || mu_count_ < 2u) return false;
+    stats_.queries += 1ULL;
+
+    // Enforce temporal-domain and scope compatibility (no unconditional bypass!)
+    if (frontier_time_domain_id != 0u && dominant_time_domain_id_ != 0u &&
+        frontier_time_domain_id != dominant_time_domain_id_) {
+        stats_.scope_domain_rejects += 1ULL;
+        return false;
+    }
+    if (!scope_compatible(frontier_scope_kind, last_scope_kind_)) {
+        stats_.scope_domain_rejects += 1ULL;
+        return false;
+    }
 
     float x[kDim]{};
     project_centered_locked(z_head, x);
@@ -278,8 +361,6 @@ bool ActivitySilentTrace::query_continuation(const float z_head[V4_DIM],
     if (n_obs < 0.10f && n_endo < 0.10f) return false;
 
     float comb[kDim]{};
-    // When consolidated W_endo_ is active for this cue, weight it strongly so 2-hop
-    // shortcuts are not drowned out by 1-hop W_obs_.
     const float w_e = (n_endo >= 0.15f) ? (cfg_.alpha_endo_read * 1.5f * n_endo) : 0.0f;
     const float w_o = (n_endo >= 0.15f) ? (0.35f * n_obs) : n_obs;
     for (uint32_t i = 0; i < kDim; ++i) {
@@ -289,7 +370,6 @@ bool ActivitySilentTrace::query_continuation(const float z_head[V4_DIM],
     if (cnm < 0.15f) return false;
     unit32(comb);
 
-    // Lift centered 32D direction back into 256D ambient step on z_head
     constexpr float inv_p32_scale = 1.0f / 2.8284271247461903f;
     const float use_mu = (mu_count_ >= 16u) ? 1.0f : 0.0f;
     float d[V4_DIM]{};
@@ -302,6 +382,7 @@ bool ActivitySilentTrace::query_continuation(const float z_head[V4_DIM],
     if (!v4_decode_ambient(z_head, d, out_z256)) return false;
 
     out_strength = v4_clamp(cnm, 0.0f, 1.0f);
+    stats_.query_hits += 1ULL;
     if (out_watermark) *out_watermark = stats_.max_public_release_seq;
     return true;
 }
@@ -309,6 +390,11 @@ bool ActivitySilentTrace::query_continuation(const float z_head[V4_DIM],
 ActivitySilentStats ActivitySilentTrace::stats() const {
     std::lock_guard<std::mutex> lk(mu_);
     return stats_;
+}
+
+uint64_t ActivitySilentTrace::last_sweep_ms() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return last_sweep_ms_;
 }
 
 void ActivitySilentTrace::serialize(std::vector<uint8_t>& out) const {
@@ -320,7 +406,12 @@ void ActivitySilentTrace::serialize(std::vector<uint8_t>& out) const {
     ast_ser(out, mu32_);
     ast_ser(out, W_obs_);
     ast_ser(out, W_endo_);
-    ast_ser(out, stats_.max_public_release_seq);
+    ast_ser(out, cue_cursor_);
+    ast_ser(out, sham_rng_);
+    ast_ser(out, last_sweep_ms_);
+    ast_ser(out, dominant_time_domain_id_);
+    ast_ser(out, last_scope_kind_);
+    ast_ser(out, stats_);
     const uint32_t nc = static_cast<uint32_t>(cues_.size());
     ast_ser(out, nc);
     for (const auto& c : cues_) ast_ser(out, c);
@@ -336,14 +427,18 @@ bool ActivitySilentTrace::deserialize(const uint8_t* data, size_t len) {
     if (!ast_deser(data, len, off, mu32_)) return false;
     if (!ast_deser(data, len, off, W_obs_)) return false;
     if (!ast_deser(data, len, off, W_endo_)) return false;
-    if (!ast_deser(data, len, off, stats_.max_public_release_seq)) return false;
+    if (!ast_deser(data, len, off, cue_cursor_)) return false;
+    if (!ast_deser(data, len, off, sham_rng_)) return false;
+    if (!ast_deser(data, len, off, last_sweep_ms_)) return false;
+    if (!ast_deser(data, len, off, dominant_time_domain_id_)) return false;
+    if (!ast_deser(data, len, off, last_scope_kind_)) return false;
+    if (!ast_deser(data, len, off, stats_)) return false;
     uint32_t nc = 0;
     if (!ast_deser(data, len, off, nc) || nc > kMaxCues) return false;
     cues_.resize(nc);
     for (uint32_t i = 0; i < nc; ++i) {
         if (!ast_deser(data, len, off, cues_[i])) return false;
     }
-    cue_cursor_ = nc;
     stats_.w_obs_frob = frob_norm(W_obs_);
     stats_.w_endo_frob = frob_norm(W_endo_);
     return true;

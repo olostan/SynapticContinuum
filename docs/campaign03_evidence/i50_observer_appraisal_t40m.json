@@ -1,0 +1,329 @@
+{
+  "model": "mlx-community/Qwen3.5-9B-MLX-4bit",
+  "observer_only": true,
+  "zero_future_leakage": true,
+  "n_moments": 12,
+  "real_coherence_mean": 0.3667,
+  "sham_coherence_mean": 0.4625,
+  "real_minus_sham_coherence": -0.0958,
+  "real_uncertainty_mean": 0.7383,
+  "sham_uncertainty_mean": 0.6458,
+  "n_paired_with_prospective_err": 0,
+  "pearson_r_coherence_vs_matched_obs_err": null,
+  "real_rows": [
+    {
+      "sample_id": "1:4",
+      "sim_min": 0.43,
+      "current_chapter": "CH01_ROUTINE_BASE",
+      "in_silence": false,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.9793,
+      "top1_age_steps": 0,
+      "appraisal": {
+        "tentative_reading": "The current state at t=0.43 min exhibits high local coherence (cos=0.979) with the immediate past routine cycle at Cedar River Lock, suggesting a stable, repeating operational pattern. However, the nearest neighbors at ages 2 and 3 show significant cosine dissimilarity (-0.180, -0.340), indicating that the system trajectory is diverging from the established 'Routine log cycle 1' manifold within a very short temporal window.",
+        "alternative_reading": "The high cosine score with the age=0 anchor may represent a transient alignment or a specific sub-state within a broader, shifting context rather than a persistent regime. The rapid drop in similarity to subsequent anchors suggests the system is undergoing a structural transition or phase shift that the current 'Routine' label fails to capture, potentially moving toward a new operational mode or encountering an unmodeled perturbation.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.42,
+        "uncertainty": 0.78
+      }
+    },
+    {
+      "sample_id": "1:28",
+      "sim_min": 2.93,
+      "current_chapter": "CH01_ROUTINE_BASE",
+      "in_silence": false,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.0637,
+      "top1_age_steps": 15,
+      "appraisal": {
+        "tentative_reading": "The system is currently exhibiting high-frequency oscillation between two distinct, low-similarity routine states (North Substation and Pier Nine). The cosine similarity scores (0.064, 0.053, 0.028) are critically low, indicating that the current latent vector at t=2.93 min does not align well with any specific past observation, suggesting a rapid transition or a 'jump' in the state space rather than a smooth trajectory.",
+        "alternative_reading": "The observed low similarity may be an artifact of the specific local window (7210 steps) or a temporary noise spike in the dynamical system, where the current state is in a transient phase between the two recorded anchors before settling into a new stable regime not yet captured in the top-3 nearest neighbors.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.15,
+        "uncertainty": 0.85
+      }
+    },
+    {
+      "sample_id": "1:52",
+      "sim_min": 5.44,
+      "current_chapter": "CH01_ROUTINE_BASE",
+      "in_silence": false,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.0519,
+      "top1_age_steps": 17,
+      "appraisal": {
+        "tentative_reading": "The system is exhibiting a static, repetitive pattern where the same routine observation (Lin inspecting the feeder bus with stable frequency) recurs across three distinct time steps (ages 17, 25, 33) with negligible cosine similarity changes. This suggests the dynamical system is currently trapped in a low-variance attractor or a 'frozen' state where the latent trajectory is not evolving toward new semantic or structural configurations.",
+        "alternative_reading": "The observed anchors may represent a highly stable equilibrium point in the SynapticContinuum, where the system's internal dynamics have converged to a fixed point corresponding to 'routine stability.' The low cosine scores despite temporal proximity could indicate that the 256D latent space is sparse in this region, or that the specific projection angle at t=5.44 min is orthogonal to the dominant manifold of the past states, even though the underlying semantic content is identical.",
+        "regime_guess": "routine",
+        "coherence_score": 0.92,
+        "uncertainty": 0.15
+      }
+    },
+    {
+      "sample_id": "1:77",
+      "sim_min": 8.14,
+      "current_chapter": "CH01_ROUTINE_BASE",
+      "in_silence": false,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.0692,
+      "top1_age_steps": 4,
+      "appraisal": {
+        "tentative_reading": "The system is exhibiting a static, repetitive pattern where the same routine observation (Lin inspecting the feeder bus with stable frequency) is being recalled from three distinct time points (ages 4, 36, and 12 steps). The extremely low cosine similarity scores (0.069, 0.055, 0.053) suggest that while the textual content of the recalled memories is identical, the geometric embedding of the current state at t=8.14 min is orthogonal to these past states, indicating a lack of semantic or structural continuity in the latent space.",
+        "alternative_reading": "The system may be in a 'diffuse_drift' regime where the underlying dynamical trajectory has shifted so significantly that the nearest neighbors in the high-dimensional latent space are semantically identical but geometrically distant, representing a state of high entropy or unstructured noise rather than a coherent narrative progression.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.12,
+        "uncertainty": 0.88
+      }
+    },
+    {
+      "sample_id": "1:95",
+      "sim_min": 10.68,
+      "current_chapter": "Q1_POST_ROUTINE",
+      "in_silence": true,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.0614,
+      "top1_age_steps": 22,
+      "appraisal": {
+        "tentative_reading": "The current latent state exhibits negligible geometric proximity to the provided anchors, with cosine similarities (0.061, 0.048, 0.045) indicating a complete disconnect from the recorded 'Routine log cycle' states. The system has likely transitioned out of the CH01_ROUTINE_BASE manifold or entered a high-dimensional region of the state space not yet captured in the local history buffer.",
+        "alternative_reading": "The observed vector may represent a transient perturbation or a rapid phase shift where the system dynamics have diverged from the stable 'no anomaly' conditions recorded in the anchors, rendering the nearest neighbors statistically irrelevant for immediate local interpolation.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.12,
+        "uncertainty": 0.88
+      }
+    },
+    {
+      "sample_id": "1:111",
+      "sim_min": 13.39,
+      "current_chapter": "Q1_POST_ROUTINE",
+      "in_silence": true,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.0604,
+      "top1_age_steps": 41,
+      "appraisal": {
+        "tentative_reading": "The system is exhibiting a state of high dimensional isolation. The current latent vector at t=13.39 min shares negligible semantic or geometric proximity (cosine similarity < 0.06) with the three nearest historical anchors, all of which describe a static, repetitive routine (Lin inspecting a stable feeder bus). The temporal gap (ages 41, 73, 89 steps) further suggests the system has drifted significantly away from this specific operational mode.",
+        "alternative_reading": "The observed vector may represent a transition phase or a distinct operational regime (e.g., a fault event, a maintenance window, or a different substation) that has not yet been cataloged in the top-3 nearest neighbors. The low cosine scores indicate the system has moved into a region of the state space that is currently under-sampled by the available ledger entries.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.06,
+        "uncertainty": 0.92
+      }
+    },
+    {
+      "sample_id": "1:135",
+      "sim_min": 15.94,
+      "current_chapter": "CH02_COMPETING_FORKS",
+      "in_silence": false,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.082,
+      "top1_age_steps": 5,
+      "appraisal": {
+        "tentative_reading": "The system exhibits a localized failure in the CH02_COMPETING_FORKS regime, characterized by a desynchronization between the scheduled maintenance pulse (misting) and the physical state of the environment (dry floor), followed immediately by a corrective mechanical intervention (clearing a calcified plug). The third anchor introduces an external occlusion event (barge/fog) that disrupts spectral monitoring, suggesting the system is currently navigating a sequence of resource depletion, mechanical correction, and sensor degradation.",
+        "alternative_reading": "The observed states represent a high-entropy drift within the CH02_COMPETING_FORKS manifold where the 'scheduled' actions are decoupled from 'actual' outcomes. The dryness indicates a prior failure or parameter mismatch; the unscrewing is a reactive repair; the barge obscuration is an exogenous noise injection. The system may be transitioning from a routine maintenance loop into a state of unresolved tension where internal controls cannot verify external conditions due to the occlusion.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.42,
+        "uncertainty": 0.78
+      }
+    },
+    {
+      "sample_id": "1:159",
+      "sim_min": 18.48,
+      "current_chapter": "CH02_COMPETING_FORKS",
+      "in_silence": false,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.1099,
+      "top1_age_steps": 7,
+      "appraisal": {
+        "tentative_reading": "The system exhibits high local stability (stationary optical reference) and clear upstream conditions, yet faces immediate external perturbation (rain) and a divergent behavioral response (herons lifting off), suggesting a transition point where environmental noise is being actively filtered or reacted to.",
+        "alternative_reading": "The low cosine scores indicate the current state is geometrically distant from the recent past, implying a rapid phase shift or bifurcation. The 'competing forks' chapter label suggests the system is currently evaluating two distinct future trajectories: one of resilience (clear water) and one of reactive movement (herons), with the rain acting as the trigger for the divergence.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.35,
+        "uncertainty": 0.72
+      }
+    },
+    {
+      "sample_id": "1:184",
+      "sim_min": 21.2,
+      "current_chapter": "CH02_COMPETING_FORKS",
+      "in_silence": false,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.0988,
+      "top1_age_steps": 18,
+      "appraisal": {
+        "tentative_reading": "The system exhibits a state of high semantic dissonance where the physical environment (clear conductors, no wind) contradicts the implied activity levels (commuters gathering, gulls circling a fuel barge), suggesting a localized anomaly or a 'false positive' in the environmental sensors within the CH02_COMPETING_FORKS regime.",
+        "alternative_reading": "The observed vectors represent a transitional phase where the system is processing conflicting data streams: one stream reporting static safety (clear conductors) and another reporting dynamic accumulation (commuters/fuel barge), indicating the system is currently unable to resolve the causal link between the fuel source and the crowd.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.32,
+        "uncertainty": 0.88
+      }
+    },
+    {
+      "sample_id": "1:201",
+      "sim_min": 23.8,
+      "current_chapter": "Q2_POST_UNRESOLVED_FORKS",
+      "in_silence": true,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.1187,
+      "top1_age_steps": 21,
+      "appraisal": {
+        "tentative_reading": "The system exhibits a state of high ambiguity regarding the immediate environment, characterized by conflicting sensory data (double echo) and contradictory environmental stability (clear conductors vs. potential submerged objects). The low cosine similarity scores suggest the current state is diverging significantly from the recent past, indicating a transition or a breakdown in the established pattern of 'clear' observations.",
+        "alternative_reading": "The system is undergoing a 'cross-chapter bridge' where the narrative of a stable, clear environment (anchors 2 and 3) is being disrupted by a sudden, localized anomaly (anchor 1). The low coherence implies the system is testing a hypothesis about the source of the noise, oscillating between a mechanical fault (steel drum) and a biological event (herring), while the rest of the system remains in a baseline 'clear' state.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.32,
+        "uncertainty": 0.78
+      }
+    },
+    {
+      "sample_id": "1:219",
+      "sim_min": 26.58,
+      "current_chapter": "CH03_POST_Q2_RESOLVE",
+      "in_silence": false,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.1198,
+      "top1_age_steps": 40,
+      "appraisal": {
+        "tentative_reading": "The system exhibits a state of high ambiguity where multiple distinct physical realities (a submerged object vs. a biological school) map to the same latent signature, while concurrent observations of unrelated infrastructure (ridge conductors, pier marks) remain static. The low cosine similarity scores suggest the current state is not strongly anchored to these specific past events, indicating a potential drift or a branching of the trajectory into a region where the 'double echo' interpretation is unstable.",
+        "alternative_reading": "The latent space may be undergoing a 'cross_chapter_bridge' transition where the system is re-evaluating the validity of the 'Competing Forks' hypothesis. The static nature of the optical and conductive references (anchors 2 and 3) provides a stable baseline against which the dynamic sonar anomaly (anchor 1) is being tested, possibly signaling a regime shift from routine monitoring to an unresolved diagnostic tension regarding the source of the echo.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.35,
+        "uncertainty": 0.82
+      }
+    },
+    {
+      "sample_id": "1:243",
+      "sim_min": 29.2,
+      "current_chapter": "CH03_BRIDGES_HOP1",
+      "in_silence": false,
+      "matched_obs_cos_err": null,
+      "top1_cent_cos": 0.1113,
+      "top1_age_steps": 75,
+      "appraisal": {
+        "tentative_reading": "The system is currently in a low-activity maintenance window. The primary active thread (CH02) reports a static, safe state (clear conductors, no wind), while the secondary thread (CH03) is executing routine, disconnected administrative tasks (inventory) at two different locations. There is no apparent causal link or temporal urgency between the threads.",
+        "alternative_reading": "The system may be experiencing a 'false negative' or sensor blind spot where the CH02 thread should be detecting an anomaly (given the specific 'in_silence=False' flag), but the ledger only records a clear state. The CH03 activities appear as noise or background processes unrelated to the primary trajectory's current dynamics.",
+        "regime_guess": "routine",
+        "coherence_score": 0.85,
+        "uncertainty": 0.42
+      }
+    }
+  ],
+  "sham_rows": [
+    {
+      "sample_id": "1:4",
+      "appraisal": {
+        "tentative_reading": "The current state exhibits high local stability (stable frequency, static reference marks) but is simultaneously experiencing a transient occlusion event (barge/fog) that disrupts the primary observation channel. The system appears to be in a 'wait' state where the routine cycle continues locally while the competing fork resolves an environmental obstruction.",
+        "alternative_reading": "The system is undergoing a 'blind spot' transition where the primary sensor modality (underwater spectrum) is temporarily unavailable due to environmental noise (fog/barge), forcing reliance on redundant static markers (concrete pier) and routine local checks (feeder bus) to maintain continuity without new dynamic data.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.42,
+        "uncertainty": 0.78
+      }
+    },
+    {
+      "sample_id": "1:28",
+      "appraisal": {
+        "tentative_reading": "The system exhibits a state of high local stability with no immediate anomalies detected in the routine cycles (CH01), yet the nearest historical anchor (CH02) suggests a persistent, unresolved static condition ('not moved by even a fraction') that contrasts with the active inspection context of the current sample.",
+        "alternative_reading": "The low cosine similarity across all anchors indicates the current latent state is diverging from the known operational baselines, suggesting the system may be transitioning into a novel regime or experiencing a 'diffuse drift' where the current observation lacks a strong precedent in the recent history, despite the surface-level report of stability.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.32,
+        "uncertainty": 0.78
+      }
+    },
+    {
+      "sample_id": "1:52",
+      "appraisal": {
+        "tentative_reading": "The system is currently in a state of diffuse drift, characterized by low coherence with historical states (cosine scores < 0.1). The nearest anchors describe unrelated maintenance tasks (fuses, gaskets) and isolated operational notes (calibration, patrol reports) that do not form a continuous narrative thread with the current moment.",
+        "alternative_reading": "The system may be undergoing a cross-chapter bridge where the latent space is transitioning between distinct operational regimes, causing the nearest neighbors in the reduced 256D projection to appear semantically distant from the current context, despite being temporally close.",
+        "regime_guess": "diffuse_drift",
+        "coherence_score": 0.12,
+        "uncertainty": 0.85
+      }
+    },
+    {
+      "sample_id": "1:77",
+      "appraisal": {
+        "tentative_reading": "The current state is dominated by a near-perfect match (cos=0.979) to the immediate past observation (age=0) within the same routine chapter (CH01), indicating the system is currently executing a standard, uneventful procedural step. The other two nearest neighbors are from different chapters and have very low cosine similarity, suggesting they are not currently relevant to the system's immediate trajectory.",
+        "alternative_reading": "The system may be in a transitional phase where the 'routine' narrative is about to shift or has just shifted, but the high similarity to the current step masks any underlying tension. The presence of 'Competing Forks' and 'Routine Base' in the top-3 neighbors, despite low similarity scores, hints at a latent bifurcation in the state space that is not yet manifesting in the current observation's semantic content.",
+        "regime_guess": "routine",
+        "coherence_score": 0.98,
+        "uncertainty": 0.15
+      }
+    },
+    {
+      "sample_id": "1:95",
+      "appraisal": {
+        "tentative_reading": "The system is currently exhibiting high-frequency, low-similarity oscillations between distinct operational regimes (Pier Nine routine vs. Substation routine vs. a competing moisture anomaly). The cosine similarities are negligible (<0.1), suggesting the current latent state at t=10.68 min has drifted significantly away from the immediate past history, likely due to the introduction of the 'competing fork' condition (dry floor) which contradicts the expected misting pulse.",
+        "alternative_reading": "The observed low cosine scores may indicate a failure in the retrieval mechanism or a genuine phase transition where the system has moved into a new attractor basin not yet represented in the top-3 nearest neighbors. The specific content of the anchors (voltage, frequency, moisture) suggests the system is still processing baseline environmental parameters, but the 'competing' tag on the third anchor implies a latent conflict or bifurcation point is being approached.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.15,
+        "uncertainty": 0.85
+      }
+    },
+    {
+      "sample_id": "1:111",
+      "appraisal": {
+        "tentative_reading": "The current state is a near-perfect recurrence of the initial observation (CH01_ROUTINE_BASE at Cedar River Lock), indicating the system has returned to a stable, low-entropy baseline after a brief excursion into competing states. The high cosine similarity (0.979) suggests the dynamical trajectory has collapsed back onto the primary attractor.",
+        "alternative_reading": "The system may be exhibiting 'ghosting' or memory effects where the recent history of competing forks (CH02_COMPETING_FORKS) is still exerting a weak, decaying influence on the current state, preventing a complete reset to the true baseline despite the high similarity score.",
+        "regime_guess": "routine",
+        "coherence_score": 0.98,
+        "uncertainty": 0.02
+      }
+    },
+    {
+      "sample_id": "1:135",
+      "appraisal": {
+        "tentative_reading": "The system is currently in a state of localized, high-frequency routine maintenance (Substation inspection) and transient environmental noise (barge/fog), with no active conflict or systemic failure detected in the immediate vicinity.",
+        "alternative_reading": "The low cosine similarity scores (0.095, 0.065, 0.048) suggest the current latent state is drifting away from the nearest historical anchors, potentially indicating a slow transition toward a new operational mode or a 'diffuse drift' where the system is exploring a region of the state space not well-represented by the recent past.",
+        "regime_guess": "routine",
+        "coherence_score": 0.32,
+        "uncertainty": 0.68
+      }
+    },
+    {
+      "sample_id": "1:159",
+      "appraisal": {
+        "tentative_reading": "The system is currently oscillating between two distinct, low-coherence states: a mundane, stable routine (CH01) and a scene of competing, potentially unstable forks (CH02). The proximity of the CH02 samples (ages 9 and 12) suggests a recent shift or fluctuation into a 'competing' regime, while the CH01 sample (age 73) represents a distant, stable baseline. The current state appears to be a transient drift or a localized conflict between these two modes, lacking a strong dominant narrative thread.",
+        "alternative_reading": "The observed samples may represent a 'diffuse drift' where the system is exploring a high-dimensional manifold without settling into a specific chapter. The low cosine scores (0.048\u20130.096) indicate that the current latent vector is not strongly aligned with any single past state, suggesting the system is in a transitional phase where multiple potential futures (routine vs. competing) are equally accessible but not yet resolved.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.32,
+        "uncertainty": 0.78
+      }
+    },
+    {
+      "sample_id": "1:184",
+      "appraisal": {
+        "tentative_reading": "The system exhibits a state of high-stability equilibrium where environmental perturbations (rain) and operational checks (patrols, optical marks) yield null or negligible dynamic effects, suggesting the latent trajectory is currently trapped in a local minimum of the 'Competing Forks' regime with no observable transition.",
+        "alternative_reading": "The low cosine similarity scores (<0.1) combined with the specific narrative of 'clear conductors' and 'unmoved marks' may indicate a suppressed or latent instability where the system is actively resisting a bifurcation that has not yet manifested in the top-3 nearest neighbors, creating a false sense of routine.",
+        "regime_guess": "routine",
+        "coherence_score": 0.85,
+        "uncertainty": 0.42
+      }
+    },
+    {
+      "sample_id": "1:201",
+      "appraisal": {
+        "tentative_reading": "The current state exhibits high semantic and structural distance from the provided anchors. The anchors describe stable, routine utility operations (electrical frequency, water clarity) with low cosine similarity (0.053, 0.110, 0.028), suggesting the system has transitioned to a domain or state not represented in the immediate recent history of the ledger.",
+        "alternative_reading": "The system may be undergoing a rapid phase shift or entering a 'blind spot' where the latent trajectory diverges significantly from the established operational baselines, rendering the nearest neighbors irrelevant for immediate prediction.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.12,
+        "uncertainty": 0.88
+      }
+    },
+    {
+      "sample_id": "1:219",
+      "appraisal": {
+        "tentative_reading": "The system is exhibiting a state of 'dryness' or 'stasis' (floor moisture strips are dry) that contradicts the expected environmental pulse (scheduled misting). This suggests a failure in the actuation or sensing loop, creating a localized anomaly where the system state diverges from the commanded trajectory.",
+        "alternative_reading": "The system may be in a 'maintenance override' mode where environmental regulation is suspended, or the 'scheduled misting pulse' is a phantom command not yet executed in the current cycle, resulting in a temporary desynchronization between the control logic and the physical state.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.35,
+        "uncertainty": 0.82
+      }
+    },
+    {
+      "sample_id": "1:243",
+      "appraisal": {
+        "tentative_reading": "The system exhibits a localized failure in the irrigation control loop (dry moisture strips despite active misting) while maintaining stability in upstream water quality and electrical grid frequency. The high cosine similarity to a 'Competing Forks' chapter suggests the current state is a divergent branch where a specific maintenance or sensor logic error has isolated a subsystem from the expected environmental feedback, creating a micro-conflict between the actuator command and the physical state.",
+        "alternative_reading": "The observed 'dryness' is a transient lag or a false positive in the moisture sensor readings, while the upstream water clarity and grid stability indicate the broader environmental and infrastructural context remains robust. The system is likely in a self-correcting phase where the discrepancy between the scheduled pulse and the actual state will trigger a compensatory mechanism in the next cycle, preventing a cascade failure.",
+        "regime_guess": "unresolved_tension",
+        "coherence_score": 0.62,
+        "uncertainty": 0.74
+      }
+    }
+  ]
+}
