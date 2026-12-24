@@ -1,5 +1,7 @@
 # SynapticContinuum V4 — Campaign 03 Final Scientific Report
 
+> **Path relocation notice (2026-12-24):** `experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/` was relocated to repository-root [`v4/`](../v4/). Historical paths in this report are preserved intact.
+
 **Issue:** [#103](https://github.com/olostan/SynapticContinuum/issues/103)  
 **Branch:** `feat/v4-dev-campaign-03`  
 **Roadmap Stage:** Developmental Stage 4 / 5 Exploration — *Endogenous Reciprocal Dynamics, Activity-Silent Traces, and Longitudinal Individual Development* (exploratory; no automatic gate promotion claimed)  

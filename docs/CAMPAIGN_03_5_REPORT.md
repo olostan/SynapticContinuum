@@ -1,5 +1,7 @@
 # SynapticContinuum V4 — Campaign 03.5 Final Report: Heterogeneous Execution Efficiency
 
+> **Path relocation notice (2026-12-24):** `experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/` was relocated to repository-root [`v4/`](../v4/). Historical paths in this report are preserved intact.
+
 **Issue:** [#105](https://github.com/olostan/SynapticContinuum/issues/105) / **PR:** [#106](https://github.com/olostan/SynapticContinuum/pull/106)  
 **Pinned Baseline:** `dec38ccd8bd96e5a0ec3ea27eba7ede2f0e60f19` (merged C03 `main`, `V4AS v3 / V4C2 schema=6 / abi=2`)  
 **Updated Format / ABI:** `V4_ABI_VERSION = 3`, `V4C2 schema_version = 7`, `ModelBank kBankSerVer = 2` (aligned 32 B-header `ModelWeightsPacket`; fails closed on older `schema <= 6` / `abi <= 2`)  

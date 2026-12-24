@@ -576,7 +576,7 @@ def main() -> int:
         },
         "fixture_bin": str(args.out_bin),
         "fixture_sha256": bin_sha256,
-        "extractor": "src/continuum_v4/tools/extract_v4_world_dev_c01_eg2.py",
+        "extractor": "v4/tools/extract_v4_world_dev_c01_eg2.py",
         "items": [
             {
                 "id": ev[0],

@@ -1,5 +1,7 @@
 # SynapticContinuum V4 — Campaign 04 Scientific & Developmental Report
 
+> **Path relocation notice (2026-12-24):** `experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/` was relocated to repository-root [`v4/`](../v4/) after Campaign 04 merged. Historical paths in this report are preserved as recorded at closeout.
+
 **Issue:** [#107](https://github.com/olostan/SynapticContinuum/issues/107)  
 **Branch:** `feat/v4-dev-campaign-04`  
 **Pinned Starting Main:** `6f1a8798d0aa6dec7ada1119723ea2e830e172ff`  

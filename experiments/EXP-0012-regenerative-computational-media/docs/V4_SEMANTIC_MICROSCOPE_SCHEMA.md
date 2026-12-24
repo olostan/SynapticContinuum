@@ -201,7 +201,7 @@ Vectors abbreviated as `"<256 floats>"` below for readability; full arrays are s
 
 ---
 
-## 4. Python Interpreter (`src/continuum_v4/tools/semantic_microscope/`)
+## 4. Python Interpreter (`v4/tools/semantic_microscope/`)
 
 Imports shared encoder primitives from `tools/semantic_common/eg2_encoder.py` when present on the integrated branch, and validates EG2 fixture SHA-256 + row IDs standalone when run on this branch.
 
@@ -213,7 +213,7 @@ Imports shared encoder primitives from `tools/semantic_common/eg2_encoder.py` wh
 ### CLI Examples
 ```bash
 PY=/mnt/work/sc13_venv/.venv/bin/python
-cd experiments/EXP-0012-regenerative-computational-media/src/continuum_v4
+cd v4
 
 PYTHONPATH=tools $PY -m semantic_microscope.cli verify-fixture \
   --fixture /mnt/work/v4_scratch/fixtures/v4_world_eg2.bin \

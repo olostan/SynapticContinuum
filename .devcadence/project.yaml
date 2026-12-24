@@ -1,0 +1,27 @@
+schema_version: 1
+modules: []
+kb:
+  exclude:
+    # Legacy top-level archives, build artifacts & early prototypes
+    - "archive/**"
+    - "build/**"
+    - "prototypes/**"
+    - "results/**"
+    - "runs/**"
+
+    # Historical EXP-0001 through EXP-0011 (fully pruned without directory walk)
+    - "experiments/EXP-000*/**"
+    - "experiments/EXP-0010-*/**"
+    - "experiments/EXP-0011-*/**"
+    - "experiments/E00*.md"
+
+    # Legacy SO01–SO19 substrates & historical run/result dumps inside EXP-0012
+    # (Continuum V4 now lives at repository-root v4/; Vivarium & V4 docs remain indexed)
+    - "experiments/EXP-0012-regenerative-computational-media/runs/**"
+    - "experiments/EXP-0012-regenerative-computational-media/results/**"
+    - "experiments/EXP-0012-regenerative-computational-media/configs/**"
+    - "experiments/EXP-0012-regenerative-computational-media/src/**"
+    - "experiments/EXP-0012-regenerative-computational-media/SO*"
+    - "experiments/EXP-0012-regenerative-computational-media/so*"
+    - "experiments/EXP-0012-regenerative-computational-media/WP*"
+    - "experiments/EXP-0012-regenerative-computational-media/wp*"
