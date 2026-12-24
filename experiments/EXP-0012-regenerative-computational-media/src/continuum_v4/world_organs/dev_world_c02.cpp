@@ -210,7 +210,7 @@ uint64_t read_le_u64(const uint8_t* p) {
 }
 
 constexpr uint32_t kC02StateMagic = 0x32433057u;  // "W0C2"
-constexpr uint32_t kC02StateVer   = 1u;
+constexpr uint32_t kC02StateVer   = 2u;
 
 }  // namespace
 
@@ -598,6 +598,7 @@ bool DevWorldC02::emit_next(C02ObservationPacket& out, uint64_t sim_time_ms) {
     if (!loaded_ || active_cursor_ >= active_indices_.size()) return false;
     const uint32_t idx = active_indices_[active_cursor_++];
     const uint64_t track = (active_cursor_ - 1) % std::max<uint32_t>(1u, cfg_.num_tracks);
+    last_sim_ms_ = std::max(last_sim_ms_, sim_time_ms);
     out = build_packet(items_[idx], sim_time_ms, track, /*prefix_only=*/false);
     return true;
 }
@@ -605,6 +606,7 @@ bool DevWorldC02::emit_next(C02ObservationPacket& out, uint64_t sim_time_ms) {
 std::vector<C02ObservationPacket> DevWorldC02::step_until(uint64_t now_ms) {
     std::vector<C02ObservationPacket> out;
     if (!loaded_) return out;
+    last_sim_ms_ = std::max(last_sim_ms_, now_ms);
     // Strict silence window: emit ZERO packets while now_ms is inside [silence_start_ms, silence_end_ms).
     if (in_silence_window(now_ms)) return out;
     while (active_cursor_ < active_indices_.size() && next_due_ms_ <= now_ms) {
@@ -639,9 +641,30 @@ bool DevWorldC02::emit_suffix_swap_pair(const std::string& pair_id,
     return false;
 }
 
+bool DevWorldC02::peek_saved_split_arm(const uint8_t* data,
+                                         size_t len,
+                                         C02Split& out_split,
+                                         uint8_t& out_arm) {
+    if (!data) return false;
+    size_t off = 0;
+    uint32_t magic = 0, ver = 0, sp = 0, arm = 0;
+    uint64_t cur = 0, rseq = 0, nid = 0, ndue = 0;
+    if (!read_u32(data, len, off, magic) || magic != kC02StateMagic) return false;
+    if (!read_u32(data, len, off, ver) || ver != kC02StateVer) return false;
+    if (!read_u64(data, len, off, cur)) return false;
+    if (!read_u64(data, len, off, rseq)) return false;
+    if (!read_u64(data, len, off, nid)) return false;
+    if (!read_u64(data, len, off, ndue)) return false;
+    if (!read_u32(data, len, off, sp)) return false;
+    if (!read_u32(data, len, off, arm)) return false;
+    out_split = static_cast<C02Split>(sp);
+    out_arm = static_cast<uint8_t>(arm & 1u);
+    return true;
+}
+
 void DevWorldC02::serialize_state(std::vector<uint8_t>& out) const {
     out.clear();
-    out.reserve(64);
+    out.reserve(72);
     write_u32(out, kC02StateMagic);
     write_u32(out, kC02StateVer);
     write_u64(out, static_cast<uint64_t>(active_cursor_));
@@ -654,13 +677,14 @@ void DevWorldC02::serialize_state(std::vector<uint8_t>& out) const {
     write_u32(out, 0u);
     write_u64(out, silence_start_ms_);
     write_u64(out, silence_end_ms_);
+    write_u64(out, last_sim_ms_);
 }
 
 bool DevWorldC02::deserialize_state(const uint8_t* data, size_t len) {
     if (!data || !loaded_) return false;
     size_t off = 0;
     uint32_t magic = 0, ver = 0, sp = 0, arm = 0, sil = 0, pad = 0;
-    uint64_t cur = 0, rseq = 0, nid = 0, ndue = 0, s0 = 0, s1 = 0;
+    uint64_t cur = 0, rseq = 0, nid = 0, ndue = 0, s0 = 0, s1 = 0, lsim = 0;
     if (!read_u32(data, len, off, magic) || magic != kC02StateMagic) return false;
     if (!read_u32(data, len, off, ver) || ver != kC02StateVer) return false;
     if (!read_u64(data, len, off, cur)) return false;
@@ -673,6 +697,7 @@ bool DevWorldC02::deserialize_state(const uint8_t* data, size_t len) {
     if (!read_u32(data, len, off, pad)) return false;
     if (!read_u64(data, len, off, s0)) return false;
     if (!read_u64(data, len, off, s1)) return false;
+    if (!read_u64(data, len, off, lsim)) return false;
     if (off != len) return false;
 
     cfg_.split = static_cast<C02Split>(sp);
@@ -686,6 +711,7 @@ bool DevWorldC02::deserialize_state(const uint8_t* data, size_t len) {
     silence_active_ = (sil != 0u);
     silence_start_ms_ = s0;
     silence_end_ms_ = s1;
+    last_sim_ms_ = lsim;
     return true;
 }
 

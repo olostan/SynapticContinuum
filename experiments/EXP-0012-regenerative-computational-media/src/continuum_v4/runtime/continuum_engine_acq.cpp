@@ -300,46 +300,53 @@ void ContinuumEngine::on_native_acq_observe(const OccurrenceMeta& om,
                 (cos_err <= kCorrobThresh) && (prev_ptr->source_id_hash != om.source_id_hash);
 
             if (contradicts || corroborates) {
-                const uint64_t id_seq = native_acq_seq_++;
-                emit_rel = true;
-                rel.rel_id = RelId{cfg_.initial_ns_epoch + 800ULL, id_seq};
-                rel.scope_id = om.scope_id;
-                rel.anchor_act_id = om.act_id;
-                rel.source_id_hash = om.source_id_hash;
-                rel.independent_group_key = (gkey != 0ULL ? gkey : hash_logical_id(om.act_id.id)) ^ om.source_id_hash;
-                rel.public_release_seq = om.public_release_seq;
-                rel.max_public_release_seq = om.public_release_seq;
-                rel.rep_time = om.rep_time;
-                rel.rep_time.receipt_lifetime_ms = lifetime_ms;
-                rel.assessment_role = contradicts ? RelAssessmentRole::CONTRADICT
-                                                  : RelAssessmentRole::SUPPORT;
-                rel.participant_count = 2u;
-                rel.participants[0].target = TaggedRef{om.act_id.id, RefKind::ACT, {0}};
-                rel.participants[0].role_tag = 0u;
-                rel.participants[1].target = TaggedRef{prev_ptr->act_id.id, RefKind::ACT, {0}};
-                rel.participants[1].role_tag = 3u;
-                rel.is_native_hypothesis = 1u;
-                rel.origin_flags = 4u;  // native hypothesis
-                rel.confidence = v4_clamp(contradicts ? (st.trust * cos_err) : (st.trust * cos_sim), 0.1f, 0.95f);
-                rel.uncertainty = v4_clamp(1.0f - rel.confidence, 0.05f, 0.9f);
+                ++native_acq_seq_;
+                RelId alloc_rel{};
+                if (slab_store_ && slab_store_->id_alloc().alloc_typed(alloc_rel)) {
+                    emit_rel = true;
+                    rel.rel_id = alloc_rel;
+                    rel.scope_id = om.scope_id;
+                    rel.anchor_act_id = om.act_id;
+                    rel.source_id_hash = om.source_id_hash;
+                    rel.independent_group_key = (gkey != 0ULL ? gkey : hash_logical_id(om.act_id.id)) ^ om.source_id_hash;
+                    rel.public_release_seq = om.public_release_seq;
+                    rel.max_public_release_seq = om.public_release_seq;
+                    rel.rep_time = om.rep_time;
+                    rel.rep_time.receipt_lifetime_ms = lifetime_ms;
+                    rel.assessment_role = contradicts ? RelAssessmentRole::CONTRADICT
+                                                      : RelAssessmentRole::SUPPORT;
+                    rel.participant_count = 2u;
+                    rel.participants[0].target = TaggedRef{om.act_id.id, RefKind::ACT, {0}};
+                    rel.participants[0].role_tag = 0u;
+                    rel.participants[1].target = TaggedRef{prev_ptr->act_id.id, RefKind::ACT, {0}};
+                    rel.participants[1].role_tag = 3u;
+                    rel.is_native_hypothesis = 1u;
+                    rel.origin_flags = 4u;  // native hypothesis
+                    rel.confidence = v4_clamp(contradicts ? (st.trust * cos_err) : (st.trust * cos_sim), 0.1f, 0.95f);
+                    rel.uncertainty = v4_clamp(1.0f - rel.confidence, 0.05f, 0.9f);
+                }
 
                 if (contradicts) {
-                    st.contradict_cnt += 1ULL;
-                    emit_rev = true;
-                    rev.rev_id = RevId{cfg_.initial_ns_epoch + 801ULL, id_seq};
-                    rev.target_ref = TaggedRef{prev_ptr->act_id.id, RefKind::ACT, {0}};
-                    rev.scope_id = om.scope_id;
-                    rev.evidence_act_id = om.act_id;
-                    rev.source_id_hash = om.source_id_hash;
-                    rev.independent_group_key = rel.independent_group_key;
-                    rev.public_release_seq = om.public_release_seq;
-                    rev.max_public_release_seq = om.public_release_seq;
-                    rev.rep_time = rel.rep_time;
-                    rev.kind = RevisionKind::CONTRADICT;
-                    rev.origin_flags = 4u;  // native self / hypothesis
-                    rev.is_self_echo = 0u;
-                    rev.confidence = v4_clamp(st.trust, 0.1f, 0.95f);
-                    rev.weight = v4_clamp(cos_err, 0.1f, 1.0f);
+                    RevId alloc_rev{};
+                    if (slab_store_ && slab_store_->id_alloc().alloc_typed(alloc_rev)) {
+                        st.contradict_cnt += 1ULL;
+                        emit_rev = true;
+                        rev.rev_id = alloc_rev;
+                        rev.target_ref = TaggedRef{prev_ptr->act_id.id, RefKind::ACT, {0}};
+                        rev.scope_id = om.scope_id;
+                        rev.evidence_act_id = om.act_id;
+                        rev.source_id_hash = om.source_id_hash;
+                        rev.independent_group_key = rel.independent_group_key;
+                        rev.public_release_seq = om.public_release_seq;
+                        rev.max_public_release_seq = om.public_release_seq;
+                        rev.rep_time = emit_rel ? rel.rep_time : om.rep_time;
+                        rev.rep_time.receipt_lifetime_ms = lifetime_ms;
+                        rev.kind = RevisionKind::CONTRADICT;
+                        rev.origin_flags = 4u;  // native self / hypothesis
+                        rev.is_self_echo = 0u;
+                        rev.confidence = v4_clamp(st.trust, 0.1f, 0.95f);
+                        rev.weight = v4_clamp(cos_err, 0.1f, 1.0f);
+                    }
                 }
             }
         }
@@ -370,18 +377,168 @@ void ContinuumEngine::on_native_acq_observe(const OccurrenceMeta& om,
         }
     }
 
+    bool rel_admitted = false;
+    bool rev_admitted = false;
     if (emit_rel) {
-        (void)ingest_relation(rel);
+        rel_admitted = ingest_relation(rel);
     }
     if (emit_rev) {
-        (void)ingest_revision(rev);
+        rev_admitted = ingest_revision(rev);
     }
     {
         std::lock_guard<std::mutex> slk(stats_mu_);
         metrics_.native_acq_sources_tracked = sources_tracked;
-        if (emit_rel) metrics_.native_acq_relations += 1ULL;
-        if (emit_rev) metrics_.native_acq_revisions += 1ULL;
+        if (emit_rel) {
+            metrics_.native_acq_relations_attempted += 1ULL;
+            if (rel_admitted) metrics_.native_acq_relations += 1ULL;
+        }
+        if (emit_rev) {
+            metrics_.native_acq_revisions_attempted += 1ULL;
+            if (rev_admitted) metrics_.native_acq_revisions += 1ULL;
+        }
     }
+}
+
+namespace {
+template <typename T>
+void acq_ser_pod(std::vector<uint8_t>& out, const T& v) {
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
+    out.insert(out.end(), p, p + sizeof(T));
+}
+template <typename T>
+bool acq_deser_pod(const uint8_t* d, size_t len, size_t& off, T& v) {
+    if (off + sizeof(T) > len) return false;
+    std::memcpy(&v, d + off, sizeof(T));
+    off += sizeof(T);
+    return true;
+}
+constexpr uint32_t kNativeAcqMagic = 0x56344E41u;  // "V4NA"
+constexpr uint32_t kNativeAcqVer   = 1u;
+constexpr uint32_t kSilConsolMagic = 0x56345343u;  // "V4SC"
+constexpr uint32_t kSilConsolVer   = 1u;
+}  // namespace
+
+void ContinuumEngine::serialize_native_acq_state(std::vector<uint8_t>& out) const {
+    out.clear();
+    std::lock_guard<std::mutex> lk(native_acq_mu_);
+    acq_ser_pod(out, kNativeAcqMagic);
+    acq_ser_pod(out, kNativeAcqVer);
+    acq_ser_pod(out, native_acq_seq_);
+
+    const uint32_t ns = static_cast<uint32_t>(native_acq_sources_.size());
+    acq_ser_pod(out, ns);
+    for (const auto& kv : native_acq_sources_) {
+        acq_ser_pod(out, kv.first);
+        acq_ser_pod(out, kv.second);
+    }
+
+    const uint32_t ng = static_cast<uint32_t>(native_acq_last_by_group_.size());
+    acq_ser_pod(out, ng);
+    for (const auto& kv : native_acq_last_by_group_) {
+        acq_ser_pod(out, kv.first);
+        acq_ser_pod(out, kv.second);
+    }
+
+    const uint32_t nt = static_cast<uint32_t>(native_acq_last_by_track_.size());
+    acq_ser_pod(out, nt);
+    for (const auto& kv : native_acq_last_by_track_) {
+        acq_ser_pod(out, kv.first);
+        acq_ser_pod(out, kv.second);
+    }
+}
+
+bool ContinuumEngine::deserialize_native_acq_state(const uint8_t* data, size_t len) {
+    if (!data || len == 0) return false;
+    size_t off = 0;
+    uint32_t magic = 0, ver = 0;
+    uint64_t seq = 1ULL;
+    if (!acq_deser_pod(data, len, off, magic) || magic != kNativeAcqMagic) return false;
+    if (!acq_deser_pod(data, len, off, ver) || ver != kNativeAcqVer) return false;
+    if (!acq_deser_pod(data, len, off, seq)) return false;
+
+    uint32_t ns = 0;
+    if (!acq_deser_pod(data, len, off, ns) || ns > 65536u) return false;
+    std::unordered_map<uint64_t, NativeAcqSourceState> srcs;
+    srcs.reserve(ns);
+    for (uint32_t i = 0; i < ns; ++i) {
+        uint64_t k = 0;
+        NativeAcqSourceState st{};
+        if (!acq_deser_pod(data, len, off, k) || !acq_deser_pod(data, len, off, st)) return false;
+        srcs.emplace(k, st);
+    }
+
+    uint32_t ng = 0;
+    if (!acq_deser_pod(data, len, off, ng) || ng > 65536u) return false;
+    std::unordered_map<uint64_t, NativeAcqObsEntry> by_g;
+    by_g.reserve(ng);
+    for (uint32_t i = 0; i < ng; ++i) {
+        uint64_t k = 0;
+        NativeAcqObsEntry e{};
+        if (!acq_deser_pod(data, len, off, k) || !acq_deser_pod(data, len, off, e)) return false;
+        by_g.emplace(k, e);
+    }
+
+    uint32_t nt = 0;
+    if (!acq_deser_pod(data, len, off, nt) || nt > 65536u) return false;
+    std::unordered_map<uint64_t, NativeAcqObsEntry> by_t;
+    by_t.reserve(nt);
+    for (uint32_t i = 0; i < nt; ++i) {
+        uint64_t k = 0;
+        NativeAcqObsEntry e{};
+        if (!acq_deser_pod(data, len, off, k) || !acq_deser_pod(data, len, off, e)) return false;
+        by_t.emplace(k, e);
+    }
+    if (off != len) return false;
+
+    size_t n_sources = 0;
+    {
+        std::lock_guard<std::mutex> lk(native_acq_mu_);
+        native_acq_seq_ = std::max<uint64_t>(1ULL, seq);
+        native_acq_sources_ = std::move(srcs);
+        native_acq_last_by_group_ = std::move(by_g);
+        native_acq_last_by_track_ = std::move(by_t);
+        n_sources = native_acq_sources_.size();
+    }
+    std::lock_guard<std::mutex> slk(stats_mu_);
+    metrics_.native_acq_sources_tracked = n_sources;
+    return true;
+}
+
+void ContinuumEngine::serialize_silence_consol_state(std::vector<uint8_t>& out) const {
+    out.clear();
+    acq_ser_pod(out, kSilConsolMagic);
+    acq_ser_pod(out, kSilConsolVer);
+    acq_ser_pod(out, last_silence_consol_ms_);
+    acq_ser_pod(out, silence_sham_rng_);
+    const uint32_t np = static_cast<uint32_t>(silence_consol_seen_pairs_.size());
+    acq_ser_pod(out, np);
+    for (uint64_t p : silence_consol_seen_pairs_) {
+        acq_ser_pod(out, p);
+    }
+}
+
+bool ContinuumEngine::deserialize_silence_consol_state(const uint8_t* data, size_t len) {
+    if (!data || len == 0) return false;
+    size_t off = 0;
+    uint32_t magic = 0, ver = 0, np = 0;
+    uint64_t last_ms = 0, rng = 0;
+    if (!acq_deser_pod(data, len, off, magic) || magic != kSilConsolMagic) return false;
+    if (!acq_deser_pod(data, len, off, ver) || ver != kSilConsolVer) return false;
+    if (!acq_deser_pod(data, len, off, last_ms)) return false;
+    if (!acq_deser_pod(data, len, off, rng)) return false;
+    if (!acq_deser_pod(data, len, off, np) || np > 65536u) return false;
+    std::unordered_set<uint64_t> seen;
+    seen.reserve(np);
+    for (uint32_t i = 0; i < np; ++i) {
+        uint64_t p = 0;
+        if (!acq_deser_pod(data, len, off, p)) return false;
+        seen.insert(p);
+    }
+    if (off != len) return false;
+    last_silence_consol_ms_ = last_ms;
+    silence_sham_rng_ = rng;
+    silence_consol_seen_pairs_ = std::move(seen);
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -471,9 +628,10 @@ void ContinuumEngine::ingest_organ_hints_step(uint64_t lifetime_ms) {
             }
             h.ingested = true;
             ingested_delta += 1ULL;
-            const uint64_t seq_id = organ_hint_rel_seq_++;
-            const ScopeId sid{cfg_.initial_ns_epoch + 900ULL, seq_id};
-            if (h.scope_kind != ScopeKind::UNKNOWN) {
+            ++organ_hint_rel_seq_;
+            ScopeId sid = ScopeId::zero();
+            if (h.scope_kind != ScopeKind::UNKNOWN && slab_store_ &&
+                slab_store_->id_alloc().alloc_typed(sid)) {
                 ScopeRecord sr{};
                 sr.scope_id = sid;
                 sr.kind = h.scope_kind;
@@ -490,8 +648,10 @@ void ContinuumEngine::ingest_organ_hints_step(uint64_t lifetime_ms) {
                     future_rejected += 1ULL;
                     continue;
                 }
+                RelId rid{};
+                if (!slab_store_ || !slab_store_->id_alloc().alloc_typed(rid)) continue;
                 RelationRecord rr{};
-                rr.rel_id = RelId{cfg_.initial_ns_epoch + 901ULL, organ_hint_rel_seq_++};
+                rr.rel_id = rid;
                 rr.scope_id = (h.scope_kind != ScopeKind::UNKNOWN) ? sid : ScopeId::zero();
                 rr.source_id_hash = h.source_id_hash;
                 rr.independent_group_key = h.source_id_hash ^ h.public_release_seq;
@@ -510,30 +670,42 @@ void ContinuumEngine::ingest_organ_hints_step(uint64_t lifetime_ms) {
             // If no rel_hints were given, still emit a neutral attributed marker relation
             // with origin_flags = 2u so downstream audits/tests can inspect origin attribution.
             if (h.rel_hints.empty()) {
-                RelationRecord rr{};
-                rr.rel_id = RelId{cfg_.initial_ns_epoch + 901ULL, organ_hint_rel_seq_++};
-                rr.scope_id = (h.scope_kind != ScopeKind::UNKNOWN) ? sid : ScopeId::zero();
-                rr.source_id_hash = h.source_id_hash;
-                rr.independent_group_key = h.source_id_hash ^ h.public_release_seq;
-                rr.public_release_seq = h.public_release_seq;
-                rr.max_public_release_seq = h.public_release_seq;
-                rr.rep_time.receipt_lifetime_ms = lifetime_ms;
-                rr.rep_time.public_release_seq = h.public_release_seq;
-                rr.assessment_role = RelAssessmentRole::NEUTRAL_ASSERT;
-                rr.is_native_hypothesis = 0u;
-                rr.origin_flags = 2u;
-                rr.confidence = h.confidence;
-                rr.uncertainty = v4_clamp(1.0f - h.confidence, 0.0f, 1.0f);
-                rels_to_add.push_back(rr);
+                RelId rid{};
+                if (slab_store_ && slab_store_->id_alloc().alloc_typed(rid)) {
+                    RelationRecord rr{};
+                    rr.rel_id = rid;
+                    rr.scope_id = (h.scope_kind != ScopeKind::UNKNOWN) ? sid : ScopeId::zero();
+                    rr.source_id_hash = h.source_id_hash;
+                    rr.independent_group_key = h.source_id_hash ^ h.public_release_seq;
+                    rr.public_release_seq = h.public_release_seq;
+                    rr.max_public_release_seq = h.public_release_seq;
+                    rr.rep_time.receipt_lifetime_ms = lifetime_ms;
+                    rr.rep_time.public_release_seq = h.public_release_seq;
+                    rr.assessment_role = RelAssessmentRole::NEUTRAL_ASSERT;
+                    rr.is_native_hypothesis = 0u;
+                    rr.origin_flags = 2u;
+                    rr.confidence = h.confidence;
+                    rr.uncertainty = v4_clamp(1.0f - h.confidence, 0.0f, 1.0f);
+                    rels_to_add.push_back(rr);
+                }
             }
         }
     }
-    for (const auto& sr : scopes_to_add) (void)ingest_scope(sr);
-    for (const auto& rr : rels_to_add) (void)ingest_relation(rr);
+    uint64_t scopes_admitted = 0;
+    uint64_t rels_admitted = 0;
+    for (const auto& sr : scopes_to_add) {
+        if (ingest_scope(sr)) ++scopes_admitted;
+    }
+    for (const auto& rr : rels_to_add) {
+        if (ingest_relation(rr)) ++rels_admitted;
+    }
     {
         std::lock_guard<std::mutex> slk(stats_mu_);
         metrics_.organ_hints_ingested += ingested_delta;
         metrics_.organ_hints_rejected_leak = future_rejected;
+        metrics_.organ_hints_scopes_admitted += scopes_admitted;
+        metrics_.organ_hints_rels_attempted += static_cast<uint64_t>(rels_to_add.size());
+        metrics_.organ_hints_rels_admitted += rels_admitted;
     }
 }
 

@@ -939,7 +939,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
 std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_payload(uint64_t now_wall_ms) const {
     auto pp = std::make_shared<CheckpointPayload>();
     CheckpointPayload& p = *pp;
-    p.schema_version = 3u;
+    p.schema_version = 4u;
     p.ns_epoch = slab_store_->id_alloc().ns_epoch();
     p.saved_wall_epoch_ms = now_wall_ms ? now_wall_ms : wall_now_ms();
     {
@@ -998,6 +998,8 @@ std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_pay
     if (relation_store_) relation_store_->serialize_state(p.relation_store_state);
     if (revision_store_) revision_store_->serialize_state(p.revision_store_state);
     if (c02_world_ && c02_world_->loaded()) c02_world_->serialize_state(p.dev_world_c02_state);
+    serialize_native_acq_state(p.native_acq_state);
+    serialize_silence_consol_state(p.silence_consol_state);
     // if (revision_store_) revision_store_->serialize_state(p.revision_store_state);
     gc_law_->serialize_state(p.gc_state);
     serialize_pending_s4(p.gc_state);
@@ -1196,14 +1198,59 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
             revision_store_->deserialize_state(rr.payload.revision_store_state.data(),
                                                rr.payload.revision_store_state.size());
         }
+        if (!rr.payload.native_acq_state.empty()) {
+            (void)deserialize_native_acq_state(rr.payload.native_acq_state.data(),
+                                               rr.payload.native_acq_state.size());
+        }
+        if (!rr.payload.silence_consol_state.empty()) {
+            (void)deserialize_silence_consol_state(rr.payload.silence_consol_state.data(),
+                                                   rr.payload.silence_consol_state.size());
+        }
         if (c02_world_ && c02_world_->loaded() && !rr.payload.dev_world_c02_state.empty()) {
-            const bool split_override = (!cfg_.c02_split.empty() && cfg_.c02_split != "all" &&
-                                         !cfg_.ckpt_in_dir.empty());
-            if (!split_override) {
-                c02_world_->deserialize_state(rr.payload.dev_world_c02_state.data(),
-                                              rr.payload.dev_world_c02_state.size());
+            auto parse_c02_split_name = [](const std::string& s, C02Split& out) -> bool {
+                if (s == "all") { out = C02Split::ALL; return true; }
+                if (s == "train_dev") { out = C02Split::TRAIN_DEV; return true; }
+                if (s == "holdout_relation") { out = C02Split::HOLDOUT_RELATION; return true; }
+                if (s == "holdout_scope") { out = C02Split::HOLDOUT_SCOPE; return true; }
+                if (s == "holdout_time") { out = C02Split::HOLDOUT_TIME; return true; }
+                if (s == "holdout_suffix_swap") { out = C02Split::HOLDOUT_SUFFIX_SWAP; return true; }
+                return false;
+            };
+            auto c02_split_to_str = [](C02Split sp) -> const char* {
+                switch (sp) {
+                    case C02Split::TRAIN_DEV: return "train_dev";
+                    case C02Split::HOLDOUT_RELATION: return "holdout_relation";
+                    case C02Split::HOLDOUT_SCOPE: return "holdout_scope";
+                    case C02Split::HOLDOUT_TIME: return "holdout_time";
+                    case C02Split::HOLDOUT_SUFFIX_SWAP: return "holdout_suffix_swap";
+                    default: return "all";
+                }
+            };
+            C02Split saved_split = C02Split::ALL;
+            uint8_t saved_arm = 0u;
+            const bool have_saved = DevWorldC02::peek_saved_split_arm(
+                rr.payload.dev_world_c02_state.data(),
+                rr.payload.dev_world_c02_state.size(),
+                saved_split,
+                saved_arm);
+            C02Split req_split = saved_split;
+            const bool have_req = !cfg_.c02_split.empty() && parse_c02_split_name(cfg_.c02_split, req_split);
+            const bool is_split_transition =
+                have_saved && !cfg_.ckpt_in_dir.empty() &&
+                ((have_req && req_split != saved_split) ||
+                 (saved_split == C02Split::HOLDOUT_SUFFIX_SWAP &&
+                  (cfg_.c02_suffix_swap_arm & 1u) != (saved_arm & 1u)));
+
+            if (!is_split_transition) {
+                // Faithful same-split continuation: preserve cursor, release_seq, next_due_ms, last_sim_ms,
+                // and all pending eligible open EvidenceMatcher commitments.
+                (void)c02_world_->deserialize_state(rr.payload.dev_world_c02_state.data(),
+                                                    rr.payload.dev_world_c02_state.size());
+                if (cfg_.silence_end_ms > cfg_.silence_start_ms) {
+                    c02_world_->set_silence_window(cfg_.silence_start_ms, cfg_.silence_end_ms);
+                }
             } else {
-                // Prospective held-out transition: keep restored native/store state, advance new split cleanly.
+                // Explicit distinct split/arm transition: keep restored native/store state, advance new split cleanly.
                 const uint64_t floor_sim_ms = std::max<uint64_t>(sim_clock_ms_, world_ ? world_->current_sim_ms() : uint64_t{0});
                 c02_world_->set_release_seq_floor(last_rel_seq_, floor_sim_ms);
                 if (matcher_) {
@@ -1212,7 +1259,7 @@ void ContinuumEngine::apply_restored_payload(const RestoreResult& rr) {
                 }
                 std::lock_guard<std::mutex> lk(stats_mu_);
                 metrics_.restore_transition_applied = true;
-                metrics_.restore_prev_world_split = "c02_saved";
+                metrics_.restore_prev_world_split = std::string("c02:") + c02_split_to_str(saved_split);
                 metrics_.restore_transition_release_seq = last_rel_seq_;
             }
         }
@@ -1355,9 +1402,15 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations
+       << ",\"native_acq_revisions_attempted\":" << m.native_acq_revisions_attempted
+       << ",\"native_acq_relations_attempted\":" << m.native_acq_relations_attempted
        << ",\"native_acq_sources_tracked\":" << m.native_acq_sources_tracked
        << ",\"organ_hints_ingested\":" << m.organ_hints_ingested
-       << ",\"organ_hints_rejected_leak\":" << m.organ_hints_rejected_leak;
+       << ",\"organ_hints_rejected_leak\":" << m.organ_hints_rejected_leak
+       << ",\"organ_hints_scopes_admitted\":" << m.organ_hints_scopes_admitted
+       << ",\"organ_hints_rels_attempted\":" << m.organ_hints_rels_attempted
+       << ",\"organ_hints_rels_admitted\":" << m.organ_hints_rels_admitted
+       << ",\"organ_hints_silence_suppressed\":" << m.organ_hints_silence_suppressed;
     os << ",\"p2_batch_selected_p2\":" << m.p2_batch_selected_p2
        << ",\"p2_batch_selected_p1_alt\":" << m.p2_batch_selected_p1_alt
        << ",\"p2_forecast_unavailable\":" << m.p2_forecast_unavailable

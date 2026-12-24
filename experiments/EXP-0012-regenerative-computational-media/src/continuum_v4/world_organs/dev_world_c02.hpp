@@ -136,6 +136,13 @@ public:
     size_t active_cursor() const { return active_cursor_; }
     size_t active_count() const { return active_indices_.size(); }
     uint64_t public_release_seq() const { return release_seq_; }
+    uint64_t saved_sim_ms() const { return last_sim_ms_; }
+    C02Split split() const { return cfg_.split; }
+    uint8_t suffix_swap_arm() const { return cfg_.suffix_swap_arm; }
+    static bool peek_saved_split_arm(const uint8_t* data,
+                                     size_t len,
+                                     C02Split& out_split,
+                                     uint8_t& out_arm);
 
     // Configure strict silence window [start_ms, end_ms): step_until emits 0 packets inside.
     void set_silence_window(uint64_t start_ms, uint64_t end_ms);
@@ -195,6 +202,7 @@ private:
     uint64_t                      release_seq_   = 0;
     uint64_t                      next_id_seq_   = 1;
     uint64_t                      next_due_ms_   = 0;
+    uint64_t                      last_sim_ms_   = 0;
     uint64_t                      silence_start_ms_ = 0;
     uint64_t                      silence_end_ms_   = 0;
     bool                          silence_active_   = false;

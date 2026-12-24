@@ -520,6 +520,7 @@ def main() -> int:
             "family_distribution": dict(Counter(r["family"] for r in reader_rows)),
         },
         "i50_appraisal": {
+            "appraisal_scope": "metadata_interface_pilot_not_semantic_forecast",
             "n_samples": len(app_rows),
             "synthetic_fallback_count": synthetic_fallback_count,
             "source_counts": source_counts,

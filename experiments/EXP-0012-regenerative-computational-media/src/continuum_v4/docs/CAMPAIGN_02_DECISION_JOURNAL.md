@@ -89,3 +89,8 @@
 
 ## D-C02-016 — Thread Safety & Final Closeout (`2548d67`)
 - Unified CUDA+CPU build passes `v4_test_c02_{foundations,world_leak,causal,discovery,acquisition}`, `tools/test_c02_organ_and_corpus.py` (`8/8`), and focused TSan (`DISC_TSAN=0`, `ACQ_TSAN=0`). All GPUs unloaded and idle. Ready for scientific/architectural review on PR #102 (NO self-merge).
+
+## D-C02-017 — Final PI Merge-Gate Closure: B1, B2, B3 (`V4C2 schema_version = 4`)
+- **B1:** Bumped `V4C2` `schema_version` `3u → 4u` (no legacy adapters); added `native_acq_state` (`V4NA`) & `silence_consol_state` (`V4SC`) persistence; switched native acquisition & organ-hint IDs to `slab_store_->id_alloc().alloc_typed(...)`; tracked admitted vs attempted counts separately. Amended Track 2 report to disclose pre-fix post-restore ID collisions & reset source state.
+- **B2:** Replaced blanket `split_override` with exact `saved_split/arm` comparison via `DevWorldC02::peek_saved_split_arm()` + `last_sim_ms_` persistence (`kC02StateVer = 2u`). Same-split continuation preserves cursor, `release_seq`, `next_due_ms`, `sim_clock_ms_`, and open eligible commitments (`restore_transition_applied == false`).
+- **B3:** Relabeled `i50_appraisal` as `metadata_interface_pilot_not_semantic_forecast` (withdrawing semantic correlation claims pending C03); noted `organ_hints_jsonl` emits unlinked marker relations (withdrawing general claims against intelligent organs); enforced strict silence gate suppressing `ingest_organ_hints_step()` during silence.

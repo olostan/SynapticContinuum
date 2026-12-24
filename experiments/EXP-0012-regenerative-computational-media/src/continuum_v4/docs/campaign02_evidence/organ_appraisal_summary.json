@@ -21,6 +21,8 @@
     }
   },
   "i50_appraisal": {
+    "appraisal_scope": "metadata_interface_pilot_not_semantic_forecast",
+    "scientific_status_amendment": "Real non-fallback qwen4 metadata/interface pilot (zero synthetic fallback). Catalog lookup maps nearest prior train_dev prefix and formats metadata/anchor stats rather than a sealed semantic forecast; semantic predictive correlation claims are withdrawn and deferred to C03.",
     "n_samples": 16,
     "synthetic_fallback_count": 0,
     "source_counts": {

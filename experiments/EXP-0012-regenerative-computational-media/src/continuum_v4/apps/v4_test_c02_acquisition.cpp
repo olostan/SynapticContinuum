@@ -12,6 +12,7 @@
 //      (organ_hints_rejected_leak > 0).
 
 #include "../backends/cpu_backend.hpp"
+#include "../runtime/checkpoint_store.hpp"
 #include "../runtime/continuum_engine.hpp"
 #include "../world_organs/dev_world_c02.hpp"
 
@@ -20,8 +21,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 using namespace v4;
@@ -290,6 +293,221 @@ void test_organ_hints_jsonl(const std::string& bin_path, const std::string& json
     std::remove(hints_path.c_str());
 }
 
+void test_b1_restore_fork_persistence_and_ids(const std::string& bin_path, const std::string& json_path) {
+    const std::string root_dir = "/tmp/v4_test_c02_b1_ckpt";
+    std::error_code ec;
+    std::filesystem::remove_all(root_dir, ec);
+
+    uint64_t parent_rel_count = 0;
+    uint64_t parent_rev_count = 0;
+    uint64_t parent_sources = 0;
+    uint64_t parent_max_rel_epoch = 0;
+    std::unordered_set<uint64_t> parent_rel_hashes;
+    std::unordered_set<uint64_t> parent_rev_hashes;
+    uint64_t parent_consol_steps = 0;
+
+    // 1. Train parent with native acquisition + stripped metadata + brief silence consolidation window.
+    {
+        EngineConfig cfg;
+        cfg.backend_name = "cpu";
+        cfg.fixture_path = bin_path;
+        cfg.c02_items_path = json_path;
+        cfg.c02_split = "train_dev";
+        cfg.c02_strip_metadata = true;
+        cfg.enable_native_acquisition = true;
+        cfg.enable_silence_consolidation = true;
+        cfg.silence_start_ms = 2400ULL;
+        cfg.silence_end_ms = 3600ULL;
+        cfg.n_tracks = 2u;
+        cfg.world_step_ms = 50u;
+        cfg.enable_organs = false;
+        cfg.enable_e0 = false;
+        cfg.observer_enabled = false;
+        cfg.seed = 20261251ULL;
+        cfg.ckpt_out_dir = root_dir;
+        cfg.ckpt_interval_ms = 60000ULL;
+
+        ContinuumEngine eng;
+        std::string err;
+        assert(eng.init(cfg, create_cpu_backend(), &err));
+        for (uint64_t s = 0; s < 70; ++s) {
+            assert(eng.step(s * 50ULL, &err));
+        }
+        const auto m = eng.metrics();
+        assert(m.native_acq_sources_tracked > 0);
+        assert(m.native_acq_relations > 0);
+        assert(m.native_acq_relations == m.native_acq_relations_attempted);
+        assert(m.native_acq_revisions > 0);
+        assert(m.native_acq_revisions == m.native_acq_revisions_attempted);
+        parent_sources = m.native_acq_sources_tracked;
+        parent_consol_steps = m.silence_consol_steps;
+        assert(parent_consol_steps > 0);
+
+        const auto rv = eng.relation_store().snapshot();
+        parent_rel_count = rv->records.size();
+        for (const auto& r : rv->records) {
+            const uint64_t h = r.rel_id.id.ns_epoch ^ (r.rel_id.id.local_seq * 0x9E3779B97F4A7C15ULL);
+            assert(parent_rel_hashes.insert(h).second && "duplicate rel_id in parent");
+            if (r.rel_id.id.ns_epoch > parent_max_rel_epoch) parent_max_rel_epoch = r.rel_id.id.ns_epoch;
+        }
+        const auto iv = eng.revision_store().snapshot();
+        parent_rev_count = eng.revision_store().size();
+        for (const auto& kv : iv->by_target) {
+            for (const auto& r : eng.revision_store().latest_revisions_for(kv.first, 64u)) {
+                const uint64_t h = r.rev_id.id.ns_epoch ^ (r.rev_id.id.local_seq * 0x9E3779B97F4A7C15ULL);
+                assert(parent_rev_hashes.insert(h).second && "duplicate rev_id in parent");
+            }
+        }
+        assert(eng.save_checkpoint(200000ULL, /*force=*/true, &err));
+        eng.shutdown();
+    }
+
+    // Verify raw V4C2 schema v4 checkpoint payload contains non-empty native_acq & silence_consol blobs.
+    {
+        CheckpointConfig ccfg;
+        ccfg.dir = root_dir;
+        CheckpointStore cs(ccfg);
+        auto rr = cs.restore(205000ULL);
+        assert(rr.ok);
+        assert(rr.payload.schema_version == 4u);
+        assert(!rr.payload.native_acq_state.empty());
+        assert(!rr.payload.silence_consol_state.empty());
+    }
+
+    // 2. Restore two distinct siblings onto holdout_scope (flip 0 vs flip 1) and verify zero ID collisions,
+    //    source-state continuity, and exact admitted == store delta.
+    auto run_sibling = [&](uint8_t flip_arm, uint64_t seed_off) -> std::pair<uint64_t, uint64_t> {
+        EngineConfig cfg;
+        cfg.backend_name = "cpu";
+        cfg.fixture_path = bin_path;
+        cfg.c02_items_path = json_path;
+        cfg.c02_split = "holdout_scope";
+        cfg.c02_strip_metadata = true;
+        cfg.c02_flip_source_reliability = flip_arm;
+        cfg.enable_native_acquisition = true;
+        cfg.n_tracks = 2u;
+        cfg.world_step_ms = 50u;
+        cfg.enable_organs = false;
+        cfg.enable_e0 = false;
+        cfg.observer_enabled = false;
+        cfg.seed = 20261251ULL + seed_off;
+        cfg.ckpt_in_dir = root_dir;
+
+        ContinuumEngine eng;
+        std::string err;
+        assert(eng.init(cfg, create_cpu_backend(), &err));
+        const auto m0 = eng.metrics();
+        assert(m0.restore_transition_applied);
+        assert(m0.native_acq_sources_tracked == parent_sources);
+
+        for (uint64_t s = 0; s < 50; ++s) {
+            assert(eng.step(s * 60ULL, &err));
+        }
+        const auto m = eng.metrics();
+        assert(m.native_acq_relations_attempted == m.native_acq_relations);
+        assert(m.native_acq_revisions_attempted == m.native_acq_revisions);
+
+        const auto rv = eng.relation_store().snapshot();
+        const auto iv = eng.revision_store().snapshot();
+        const uint64_t rel_delta = rv->records.size() - parent_rel_count;
+        const uint64_t rev_delta = eng.revision_store().size() - parent_rev_count;
+        assert(rel_delta == m.native_acq_relations);
+        assert(rev_delta == m.native_acq_revisions);
+
+        // Verify ALL new post-restore IDs are collision-free and carry a fresh ns_epoch.
+        std::unordered_set<uint64_t> seen_rel, seen_rev;
+        uint64_t fresh_rel = 0, fresh_rev = 0;
+        for (const auto& r : rv->records) {
+            const uint64_t h = r.rel_id.id.ns_epoch ^ (r.rel_id.id.local_seq * 0x9E3779B97F4A7C15ULL);
+            assert(seen_rel.insert(h).second && "duplicate rel_id after restore");
+            if (parent_rel_hashes.count(h) == 0) {
+                assert(r.rel_id.id.ns_epoch > parent_max_rel_epoch);
+                ++fresh_rel;
+            }
+        }
+        for (const auto& kv : iv->by_target) {
+            for (const auto& r : eng.revision_store().latest_revisions_for(kv.first, 64u)) {
+                const uint64_t h = r.rev_id.id.ns_epoch ^ (r.rev_id.id.local_seq * 0x9E3779B97F4A7C15ULL);
+                assert(seen_rev.insert(h).second && "duplicate rev_id after restore");
+                if (parent_rev_hashes.count(h) == 0) {
+                    assert(r.rev_id.id.ns_epoch > parent_max_rel_epoch);
+                    ++fresh_rev;
+                }
+            }
+        }
+        assert(fresh_rel == rel_delta);
+        assert(fresh_rev == rev_delta);
+        eng.shutdown();
+        return {rel_delta, rev_delta};
+    };
+
+    const auto d0 = run_sibling(0u, 1ULL);
+    const auto d1 = run_sibling(1u, 2ULL);
+    std::printf("[PASS] (e) B1 restore/fork schema=4: sources=%llu consol=%llu sib0(+%llu rel,+%llu rev) sib1(+%llu rel,+%llu rev) zero collisions\n",
+                static_cast<unsigned long long>(parent_sources),
+                static_cast<unsigned long long>(parent_consol_steps),
+                static_cast<unsigned long long>(d0.first),
+                static_cast<unsigned long long>(d0.second),
+                static_cast<unsigned long long>(d1.first),
+                static_cast<unsigned long long>(d1.second));
+    std::filesystem::remove_all(root_dir, ec);
+}
+
+void test_b3_organ_hints_silence_gate(const std::string& bin_path, const std::string& json_path) {
+    const std::string hints_path = "/tmp/v4_test_c02_b3_silence_hints.jsonl";
+    {
+        std::ofstream ofs(hints_path, std::ios::trunc);
+        assert(ofs.is_open());
+        ofs << "{\"public_release_seq\":0,\"scope_kind\":\"REPORTED_CLAIM\",\"confidence\":0.8,\"origin\":\"organ_hint\",\"rel_hints\":[{\"role\":\"SUPPORT\",\"confidence\":0.8,\"target_release_seq\":0}]}\n";
+    }
+    EngineConfig cfg;
+    cfg.backend_name = "cpu";
+    cfg.fixture_path = bin_path;
+    cfg.c02_items_path = json_path;
+    cfg.c02_split = "train_dev";
+    cfg.c02_strip_metadata = true;
+    cfg.enable_native_acquisition = false;
+    cfg.organ_hints_jsonl = hints_path;
+    cfg.silence_start_ms = 0ULL;
+    cfg.silence_end_ms = 600ULL;
+    cfg.world_step_ms = 50u;
+    cfg.enable_organs = false;
+    cfg.enable_e0 = false;
+    cfg.observer_enabled = false;
+    cfg.seed = 20261252ULL;
+
+    ContinuumEngine eng;
+    std::string err;
+    assert(eng.init(cfg, create_cpu_backend(), &err));
+    // During strict silence [0, 600): hint MUST be suppressed!
+    for (uint64_t s = 0; s < 10; ++s) {
+        assert(eng.step(s * 50ULL, &err));
+    }
+    const auto msil = eng.metrics();
+    assert(msil.in_silence);
+    assert(msil.organ_hints_ingested == 0u);
+    assert(msil.organ_hints_silence_suppressed > 0u);
+    assert(eng.relation_store().snapshot()->records.empty());
+
+    // After silence ends (>= 600ms): hint is ingested with exact admission accounting.
+    for (uint64_t s = 12; s < 18; ++s) {
+        assert(eng.step(s * 50ULL, &err));
+    }
+    const auto mpost = eng.metrics();
+    assert(!mpost.in_silence);
+    assert(mpost.organ_hints_ingested == 1u);
+    assert(mpost.organ_hints_rels_admitted == 1u);
+    assert(mpost.organ_hints_rels_attempted == 1u);
+    assert(mpost.organ_hints_scopes_admitted == 1u);
+    assert(eng.relation_store().snapshot()->records.size() == 1u);
+
+    std::printf("[PASS] (f) B3 organ-hint silence gate: suppressed=%llu during silence, ingested=%llu after silence\n",
+                static_cast<unsigned long long>(msil.organ_hints_silence_suppressed),
+                static_cast<unsigned long long>(mpost.organ_hints_ingested));
+    eng.shutdown();
+    std::remove(hints_path.c_str());
+}
+
 }  // namespace
 
 int main() {
@@ -300,6 +518,8 @@ int main() {
     test_flip_source_reliability(bin_path, json_path);
     test_native_acquisition(bin_path, json_path);
     test_organ_hints_jsonl(bin_path, json_path);
+    test_b1_restore_fork_persistence_and_ids(bin_path, json_path);
+    test_b3_organ_hints_silence_gate(bin_path, json_path);
 
     std::printf("ALL v4_test_c02_acquisition TESTS PASSED\n");
     return 0;

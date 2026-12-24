@@ -408,7 +408,9 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
         restored = true;
     }
 
-    sim_clock_ms_ = world_->current_sim_ms();
+    sim_clock_ms_ = (restored && c02_world_ && c02_world_->loaded() && !metrics_.restore_transition_applied)
+                        ? c02_world_->saved_sim_ms()
+                        : world_->current_sim_ms();
     current_sim_ms_.store(sim_clock_ms_, std::memory_order_relaxed);
     current_lifetime_ms_.store(lifetime_offset_ms_, std::memory_order_relaxed);
     last_step_elapsed_ms_ = 0ULL;
@@ -2191,10 +2193,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
 
     // Refresh silence window state BEFORE draining/evaluating S4 so outward actions/E0
     // and external semantic queries are strictly suppressed on the very first tick of silence.
+    bool in_sil_now = false;
     {
-        const bool in_sil_now = (c02_world_ && c02_world_->loaded())
-                                    ? c02_world_->in_silence_window(sim_clock_ms_)
-                                    : world_->in_silence_window(sim_clock_ms_);
+        in_sil_now = (c02_world_ && c02_world_->loaded())
+                         ? c02_world_->in_silence_window(sim_clock_ms_)
+                         : world_->in_silence_window(sim_clock_ms_);
         if (organ_hub_) organ_hub_->set_external_queries_enabled(!in_sil_now);
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.in_silence = in_sil_now;
@@ -2204,7 +2207,12 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     step_s4_organs_and_initiative(lifetime_ms, {});
     ingest_world_packets(lifetime_ms, err);
     if (!cfg_.organ_hints_jsonl.empty()) {
-        ingest_organ_hints_step(lifetime_ms);
+        if (!in_sil_now) {
+            ingest_organ_hints_step(lifetime_ms);
+        } else {
+            std::lock_guard<std::mutex> lk(stats_mu_);
+            metrics_.organ_hints_silence_suppressed += 1ULL;
+        }
     }
 
     // AUD-V4-030: Publish DeficitLaneAllocator budgets from current modulation snapshot

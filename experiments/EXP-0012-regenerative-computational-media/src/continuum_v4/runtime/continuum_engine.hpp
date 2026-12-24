@@ -201,11 +201,17 @@ struct EngineMetrics {
     uint64_t revision_route_hits      = 0;
     uint64_t p1_scope_rejected        = 0;
     bool     endogenous_inhibited     = false;
-    uint64_t native_acq_revisions       = 0;
-    uint64_t native_acq_relations       = 0;
-    uint64_t native_acq_sources_tracked = 0;
-    uint64_t organ_hints_ingested       = 0;
-    uint64_t organ_hints_rejected_leak  = 0;
+    uint64_t native_acq_revisions           = 0;
+    uint64_t native_acq_relations           = 0;
+    uint64_t native_acq_revisions_attempted = 0;
+    uint64_t native_acq_relations_attempted = 0;
+    uint64_t native_acq_sources_tracked     = 0;
+    uint64_t organ_hints_ingested           = 0;
+    uint64_t organ_hints_rejected_leak      = 0;
+    uint64_t organ_hints_scopes_admitted    = 0;
+    uint64_t organ_hints_rels_attempted     = 0;
+    uint64_t organ_hints_rels_admitted      = 0;
+    uint64_t organ_hints_silence_suppressed = 0;
 
     uint64_t p2_batch_selected_p2     = 0;
     uint64_t p2_batch_selected_p1_alt = 0;
@@ -438,6 +444,7 @@ public:
     const ScopeStore& scope_store() const { return *scope_store_; }
     const RelationStore& relation_store() const { return *relation_store_; }
     const EpistemicRevisionStore& revision_store() const { return *revision_store_; }
+    const DevWorldC02* c02_world() const { return c02_world_.get(); }
     SemanticMicroscope& microscope() { return *microscope_; }
     CheckpointStore& ckpt_store() { return *ckpt_store_; }
     SampleStore& sample_store() { return *sample_store_; }
@@ -496,6 +503,10 @@ private:
     void maybe_revive_dormant(uint64_t lifetime_ms, const ObservationPacket& obs, ActId trig_act, const PhysHint& trig_hint);
     void on_native_acq_observe(const OccurrenceMeta& om, const float z256[V4_DIM], uint64_t lifetime_ms);
     void on_native_acq_evidence(const EvidenceRecord& ev);
+    void serialize_native_acq_state(std::vector<uint8_t>& out) const;
+    bool deserialize_native_acq_state(const uint8_t* data, size_t len);
+    void serialize_silence_consol_state(std::vector<uint8_t>& out) const;
+    bool deserialize_silence_consol_state(const uint8_t* data, size_t len);
     bool load_organ_hints_jsonl(const std::string& path, std::string* err);
     void ingest_organ_hints_step(uint64_t lifetime_ms);
     void run_silence_consolidation_step(uint64_t lifetime_ms);
