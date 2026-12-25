@@ -22,6 +22,11 @@ import urllib.request
 
 from .model import validate_loopback_base_url
 
+try:
+    from ..rlease_lease import llm_lease
+except ImportError:  # `tools/` itself is on sys.path
+    from rlease_lease import llm_lease
+
 FORBIDDEN_FUTURE_FIELDS = frozenset(
     {
         "suffix",
@@ -232,7 +237,11 @@ class I50AppraisalSidecar:
         }
         self._call_count += 1
         try:
-            raw = self._post_chat(req_body)
+            if self._llm_transport is None:
+                with llm_lease(self.base_url, self.model):
+                    raw = self._post_chat(req_body)
+            else:
+                raw = self._post_chat(req_body)
             content = str(raw["choices"][0]["message"]["content"] or "")
             obj = json.loads(_strip_json(content))
             return I50AppraisalReport(

@@ -25,6 +25,11 @@ import urllib.request
 
 from .model import validate_loopback_base_url
 
+try:
+    from ..rlease_lease import llm_lease
+except ImportError:  # `tools/` itself is on sys.path
+    from rlease_lease import llm_lease
+
 FORBIDDEN_FUTURE_KEYS = frozenset(
     {
         "suffix",
@@ -258,9 +263,15 @@ class ContextualReaderOrgan:
             "chat_template_kwargs": {"enable_thinking": False},
         }
         self._call_count += 1
+        lease_wait_sec = 0.0  # kept out of latency_ms
         try:
-            raw = self._post_chat(req_body)
-            latency_ms = (time.monotonic() - t0) * 1000.0
+            if self._llm_transport is None:
+                with llm_lease(self.base_url, self.model) as lease:
+                    lease_wait_sec = lease.waited_sec
+                    raw = self._post_chat(req_body)
+            else:
+                raw = self._post_chat(req_body)
+            latency_ms = (time.monotonic() - t0 - lease_wait_sec) * 1000.0
             content = str(raw["choices"][0]["message"]["content"] or "")
             parsed = json.loads(_strip_json_object(content))
             sk = str(parsed.get("scope_kind", "UNKNOWN")).upper()
@@ -307,7 +318,7 @@ class ContextualReaderOrgan:
                 referent_uncertainty=1.0,
                 model_id=self.model,
                 prompt_hash=prompt_hash,
-                latency_ms=(time.monotonic() - t0) * 1000.0,
+                latency_ms=(time.monotonic() - t0 - lease_wait_sec) * 1000.0,
                 eg2_vec_256=vec_256,
                 error=str(exc)[:160],
             )
