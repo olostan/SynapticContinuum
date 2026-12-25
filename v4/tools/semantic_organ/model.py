@@ -18,9 +18,9 @@ import urllib.request
 from .retrieval import RetrievalHit
 
 try:
-    from ..rlease_lease import llm_lease
+    from ..rlease_lease import llm_lease, urlopen as leased_urlopen
 except ImportError:  # `tools/` itself is on sys.path
-    from rlease_lease import llm_lease
+    from rlease_lease import llm_lease, urlopen as leased_urlopen
 
 
 def validate_loopback_base_url(url: str) -> str:
@@ -74,7 +74,6 @@ class LocalOpenAIChatClient:
         self.max_tokens = max(32, min(int(max_tokens), 768))
         self.temperature = max(0.0, min(float(temperature), 1.0))
         self._lock = threading.Lock()
-        self.lease_wait_cap_sec: Optional[float] = None  # set by servers with a reply deadline
         self.call_count = 0
         self.error_count = 0
 
@@ -165,9 +164,9 @@ class LocalOpenAIChatClient:
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with llm_lease(self.base_url, self.model, wait_cap_sec=self.lease_wait_cap_sec) as lease:
+            with llm_lease(self.base_url, self.model) as lease:
                 lease_wait_sec = lease.waited_sec
-                with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+                with leased_urlopen(req, timeout=self.timeout_sec) as resp:
                     raw_json = json.loads(resp.read().decode("utf-8"))
             latency_ms = (time.monotonic() - t0 - lease_wait_sec) * 1000.0
             content = str(raw_json["choices"][0]["message"]["content"] or "").strip()

@@ -21,9 +21,9 @@ import urllib.request
 import numpy as np
 
 try:
-    from ..rlease_lease import llm_lease
+    from ..rlease_lease import llm_lease, urlopen as leased_urlopen
 except ImportError:  # `tools/` itself is on sys.path
-    from rlease_lease import llm_lease
+    from rlease_lease import llm_lease, urlopen as leased_urlopen
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
@@ -658,7 +658,7 @@ class OpenAICompatEmbeddingClient:
             method="POST",
         )
         with llm_lease(self.base_url, self.model):
-            with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+            with leased_urlopen(req, timeout=self.timeout_sec) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
         rows = sorted(body["data"], key=lambda r: int(r["index"]))
         mat = np.asarray([r["embedding"] for r in rows], dtype=np.float32)
