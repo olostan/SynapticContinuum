@@ -4,6 +4,7 @@
 //   index <proc_dir> <bus_id>   print pci_index()
 //   hold <idx>[,<idx>...] ...   acquire each group in order (concurrently from two
 //                               threads), print rc, then wait for stdin EOF
+//                               (exits 76 by itself if a lease is lost)
 #include "../backends/gpu_lease.hpp"
 
 #include <iostream>
@@ -28,6 +29,7 @@ int main(int argc, char** argv) {
         t.join();
         if (rc != 0 || other != 0) return rc != 0 ? rc : other;
     }
+    lease::set_loss_hook([] { std::cerr << "loss-hook" << std::endl; });
     std::cout << "held" << std::endl;
     for (std::string line; std::getline(std::cin, line);) {}
     return 0;

@@ -213,6 +213,7 @@ public:
 
     void shutdown() override {
         if (initialized_) {
+            gpu_lease::check();  // exits here if the lease was lost, before results are reported
             cudaSetDevice(device_index_);
             if (stream_upload_) cudaStreamSynchronize(stream_upload_);
             if (stream_compute_) cudaStreamSynchronize(stream_compute_);
@@ -343,6 +344,7 @@ public:
                             uint32_t /*lease_count*/,
                             AsyncBatchHandle& out_handle,
                             std::string* err) override {
+        gpu_lease::park_if_lost();  // no new GPU work while the process is exiting
         if (!initialized_) {
             if (err) *err = "uninitialized CUDA backend";
             return false;
@@ -879,8 +881,13 @@ private:
 }  // namespace
 
 int cuda_reserve_gpus(const std::vector<int>& ordinals) {
-    std::string err;
-    if (gpu_lease::lease_required(&err) == 0) return 0;  // no extra CUDA calls without a daemon
+    std::string sock, err;
+    const int need = gpu_lease::discover(&sock, &err);  // the one discovery decision
+    if (need == 0) return 0;  // no extra CUDA calls without a daemon
+    if (need < 0) {
+        std::fprintf(stderr, "[gpu-lease] ERROR: %s\n", err.c_str());
+        return gpu_lease::kExitError;
+    }
     std::vector<int> physical;
     for (const int ordinal : ordinals) {
         // Querying the PCI bus id creates no CUDA context. It already accounts for
@@ -893,15 +900,13 @@ int cuda_reserve_gpus(const std::vector<int>& ordinals) {
         }
         const int index = (e == cudaSuccess) ? gpu_lease::pci_index(bus_id) : -1;
         if (index < 0) {
-            std::fprintf(stderr, "[gpu-lease] ERROR: cannot identify CUDA device %d (%s); "
-                                 "V4_GPU_LEASE=off bypasses leasing.\n",
+            std::fprintf(stderr, "[gpu-lease] ERROR: cannot identify CUDA device %d (%s).\n",
                          ordinal, e == cudaSuccess ? bus_id : cudaGetErrorString(e));
             return gpu_lease::kExitError;
         }
         physical.push_back(index);
     }
-    // Also reports a bad V4_GPU_LEASE value or a missing required daemon.
-    return gpu_lease::acquire(physical);
+    return gpu_lease::acquire_on(sock, physical);
 }
 
 std::unique_ptr<IBatchBackend> create_cuda_backend() {
