@@ -550,6 +550,8 @@ int main() {
     constexpr float kMaxTol = 1e-4f;
 
 #ifdef V4_WITH_CUDA
+    // Both GPUs are used: lease them up front, in order.
+    if (const int rc = v4::cuda_reserve_gpus({0, 1})) return rc;
     for (int dev : {1, 0}) {
         std::string label = "cuda:" + std::to_string(dev);
         auto cu = v4::create_cuda_backend();
