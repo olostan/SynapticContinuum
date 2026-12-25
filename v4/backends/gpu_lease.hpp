@@ -7,9 +7,11 @@
 //
 // No daemon socket => nothing happens. Daemon present => a lease is required.
 // Leases are bound to the connection (hold_connection) and kept until the process
-// exits, because the CUDA context (and its VRAM) lives that long too.
+// exits, because the CUDA context (and its VRAM) lives that long too. Each granted
+// connection is watched: if the daemon ends it, the process exits with kExitLost.
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cerrno>
 #include <chrono>
@@ -17,9 +19,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <dirent.h>
@@ -36,6 +40,7 @@ namespace gpu_lease {
 
 constexpr int kExitBusy  = 75;  // busy, or the wait timed out
 constexpr int kExitError = 1;   // daemon unusable or bad configuration
+constexpr int kExitLost  = 76;  // a granted lease ended under us; discard the run's output
 
 inline std::string env_or(const char* name, const std::string& fallback) {
     const char* v = std::getenv(name);
@@ -62,18 +67,24 @@ inline std::string socket_path() {
     return "/tmp/resource-leased-" + uid + ".sock";
 }
 
-// 1: a lease is required. 0: proceed without one. -1: bad configuration (*err set).
-inline int lease_required(std::string* err) {
+// Discovery. 1: lease through *sock. 0: proceed without a lease. -1: bad
+// configuration (*err set). Once a daemon has been seen, this process stays
+// managed on that socket: its disappearance is an error, never a downgrade.
+inline int discover(std::string* sock, std::string* err) {
+    static std::mutex mu;
+    static std::string pinned;
+    std::lock_guard<std::mutex> lock(mu);
+    if (!pinned.empty()) { *sock = pinned; return 1; }
     const std::string mode = env_or("V4_GPU_LEASE", "auto");
     if (mode == "off") return 0;
     if (mode != "auto" && mode != "required") {
         *err = "V4_GPU_LEASE must be auto, off or required, got '" + mode + "'";
         return -1;
     }
-    const std::string sock = socket_path();
-    if (path_exists(sock)) return 1;
+    const std::string path = socket_path();
+    if (path_exists(path)) { pinned = *sock = path; return 1; }
     if (mode == "required") {
-        *err = "V4_GPU_LEASE=required but there is no resource-leased socket at " + sock;
+        *err = "V4_GPU_LEASE=required but there is no resource-leased socket at " + path;
         return -1;
     }
     return 0;
@@ -160,6 +171,7 @@ inline std::string owner_label() {
 struct Registry {
     std::mutex mu;
     std::map<int, int> fds;  // physical index -> connection holding its lease
+    std::function<void()> on_loss;
 };
 
 // Deliberately leaked: the kernel closes the connections at process exit.
@@ -168,17 +180,64 @@ inline Registry& registry() {
     return *r;
 }
 
+inline std::atomic<bool>& lost_flag() {
+    static std::atomic<bool> lost{false};
+    return lost;
+}
+
+[[noreturn]] inline void park() {
+    for (;;) ::pause();
+}
+
+// The daemon ended a granted lease (released through its API, or it stopped):
+// someone else may be given the GPU now, so this process must go.
+[[noreturn]] inline void lose(int index) {
+    if (lost_flag().exchange(true)) park();  // another thread is already exiting
+    std::fprintf(stderr,
+                 "[gpu-lease] FATAL: lost the lease on gpu%d (released, or resource-leased stopped). "
+                 "Exiting with status %d; do not use this run's results.\n",
+                 index, kExitLost);
+    std::function<void()> hook;
+    {
+        std::lock_guard<std::mutex> lock(registry().mu);
+        hook = registry().on_loss;
+    }
+    if (hook) {  // best effort, and never allowed to delay the exit for long
+        static std::atomic<bool> done{false};
+        std::thread([hook] { hook(); done = true; }).detach();
+        for (int i = 0; i < 100 && !done.load(); ++i) ::usleep(10000);
+    }
+    ::_exit(kExitLost);  // no destructors or atexit: nothing more gets written
+}
+
+// After a grant the daemon sends nothing until the lease is over.
+inline bool stream_ended(int fd, int timeout_ms) {
+    for (;;) {
+        pollfd p{fd, POLLIN, 0};
+        const int rc = ::poll(&p, 1, timeout_ms);
+        if (rc < 0 && errno == EINTR) continue;
+        return rc != 0;
+    }
+}
+
+inline void watch(int index, int fd) {
+    std::thread([index, fd] {
+        stream_ended(fd, -1);
+        lose(index);
+    }).detach();
+}
+
 inline int unusable(const std::string& sock, const std::string& what) {
     std::fprintf(stderr,
                  "[gpu-lease] ERROR: resource-leased at %s is unusable (%s). Refusing to use the GPU "
-                 "without a lease. Fix the daemon, or set V4_GPU_LEASE=off to bypass leasing.\n",
+                 "without a lease; check `systemctl --user status resource-leased`.\n",
                  sock.c_str(), what.c_str());
     return kExitError;
 }
 
-// Acquires one stream-bound lease. Returns 0 and stores the connection fd, or an exit code.
-inline int acquire_one(int index, long wait_s, int* out_fd) {
-    const std::string sock = socket_path();
+// One stream-bound acquire. Returns 0 and the connection fd, kExitBusy (quietly,
+// *busy_why says why) or kExitError (reported).
+inline int acquire_one(const std::string& sock, int index, long wait_ms, int* out_fd, std::string* busy_why) {
     const std::string name = "gpu" + std::to_string(index);
 
     sockaddr_un addr{};
@@ -199,7 +258,7 @@ inline int acquire_one(int index, long wait_s, int* out_fd) {
                        json_escape(owner_label()) + "\",\"ttl\":\"" +
                        json_escape(env_or("V4_GPU_LEASE_TTL", "30m")) + "\",\"priority\":\"" +
                        json_escape(env_or("V4_GPU_LEASE_PRIORITY", "normal")) + "\"";
-    if (wait_s > 0) body += ",\"wait\":\"" + std::to_string(wait_s) + "s\"";
+    if (wait_ms > 0) body += ",\"wait\":\"" + std::to_string(wait_ms) + "ms\"";
     body += "}";
     // HTTP/1.0: the streamed reply is plain lines, with no chunked framing.
     const std::string req = "POST /v1/acquire HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: " +
@@ -216,7 +275,7 @@ inline int acquire_one(int index, long wait_s, int* out_fd) {
     }
 
     // The daemon may spend up to 60s unloading a model server before it grants.
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(wait_s + 75);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(wait_ms + 75000);
     std::string buf;
     bool in_body = false;
     for (;;) {
@@ -229,22 +288,28 @@ inline int acquire_one(int index, long wait_s, int* out_fd) {
                 continue;
             }
             if (field(line, "acquired") == "true") {
-                std::fprintf(stderr, "[gpu-lease] holding %s until process exit\n", name.c_str());
+                // The daemon's own idea of this GPU must agree with ours.
+                const std::string visible = field(line, "CUDA_VISIBLE_DEVICES");
+                if (!visible.empty() && visible != std::to_string(index)) {
+                    std::fprintf(stderr,
+                                 "[gpu-lease] ERROR: resource %s is configured for CUDA_VISIBLE_DEVICES=%s, "
+                                 "not PCI-bus index %d. Refusing to guess which GPU it covers.\n",
+                                 name.c_str(), visible.c_str(), index);
+                    return fail(kExitError);
+                }
+                if (!buf.empty()) return fail(unusable(sock, "lease on " + name + " ended as it was granted"));
                 *out_fd = fd;
                 return 0;
             }
             if (field(line, "queued") == "true") {
-                std::fprintf(stderr, "[gpu-lease] waiting for %s (up to %lds): queue position %s, held by \"%s\"\n",
-                             name.c_str(), wait_s, field(line, "position").c_str(), field(line, "owner").c_str());
+                std::fprintf(stderr, "[gpu-lease] waiting for %s (up to %.1fs): queue position %s, held by \"%s\"\n",
+                             name.c_str(), wait_ms / 1000.0, field(line, "position").c_str(),
+                             field(line, "owner").c_str());
                 continue;
             }
             const std::string error = field(line, "error");
             if (error == "busy") {
-                std::fprintf(stderr,
-                             "[gpu-lease] ERROR: %s: %s; gave up after waiting %lds. See `rlease status`. "
-                             "V4_GPU_LEASE_WAIT sets the wait; V4_GPU_LEASE=off bypasses leasing (for example "
-                             "when an outer `rlease acquire` already holds this GPU for you).\n",
-                             name.c_str(), field(line, "message").c_str(), wait_s);
+                *busy_why = field(line, "message");
                 return fail(kExitBusy);
             }
             return fail(unusable(sock, error + ": " + field(line, "message")));
@@ -273,36 +338,117 @@ inline int acquire_one(int index, long wait_s, int* out_fd) {
 
 }  // namespace detail
 
-// Holds a lease on every listed physical GPU for the rest of the process.
-// Idempotent and thread-safe; returns 0, kExitBusy or kExitError (already reported).
-//
-// No deadlock: GPUs are taken in ascending order, and a GPU below one already
-// held is only tried without waiting, so no process ever waits "downwards".
-// A process that needs several GPUs should list them all in its first call.
-inline int acquire(std::vector<int> indices) {
-    std::string err;
-    const int need = lease_required(&err);
-    if (need < 0) {
-        std::fprintf(stderr, "[gpu-lease] ERROR: %s\n", err.c_str());
-        return kExitError;
+// Called (briefly, from a watcher thread) before the process exits on a lost lease.
+inline void set_loss_hook(std::function<void()> hook) {
+    std::lock_guard<std::mutex> lock(detail::registry().mu);
+    detail::registry().on_loss = std::move(hook);
+}
+
+// Never returns once a lease is lost; cheap enough for every submission.
+inline void park_if_lost() {
+    if (detail::lost_flag().load(std::memory_order_relaxed)) detail::park();
+}
+
+// Synchronous check for use before publishing results: does not return if any
+// held lease has ended.
+inline void check() {
+    park_if_lost();
+    int ended = -1;
+    {
+        std::lock_guard<std::mutex> lock(detail::registry().mu);
+        for (const auto& [index, fd] : detail::registry().fds) {
+            if (detail::stream_ended(fd, 0)) ended = index;
+        }
     }
-    if (need == 0) return 0;
+    if (ended >= 0) detail::lose(ended);
+}
+
+// Leases every listed physical GPU through `sock`, all or none; returns 0,
+// kExitBusy or kExitError (already reported). Idempotent and thread-safe.
+//
+// It never waits while holding anything it could give back: it queues for one
+// GPU, takes the others only if free right now, and otherwise releases them all
+// and queues for the one that was busy, within one V4_GPU_LEASE_WAIT deadline.
+// A process that already holds a GPU only tries further ones without waiting.
+inline int acquire_on(const std::string& sock, std::vector<int> indices) {
     const long wait_s = parse_duration_s(env_or("V4_GPU_LEASE_WAIT", "5m"));
     if (wait_s < 0) {
         std::fprintf(stderr, "[gpu-lease] ERROR: V4_GPU_LEASE_WAIT is not a duration (e.g. 0, 90s, 10m, 1h)\n");
         return kExitError;
     }
     std::sort(indices.begin(), indices.end());
+    indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
+    check();  // a cached lease counts only while its connection is alive
+
+    static std::mutex acquiring;
+    std::lock_guard<std::mutex> one_at_a_time(acquiring);
     detail::Registry& reg = detail::registry();
-    std::lock_guard<std::mutex> lock(reg.mu);
-    for (const int index : indices) {
-        if (reg.fds.count(index) != 0) continue;
-        const bool holds_higher = !reg.fds.empty() && reg.fds.rbegin()->first > index;
-        int fd = -1;
-        if (const int rc = detail::acquire_one(index, holds_higher ? 0 : wait_s, &fd)) return rc;
-        reg.fds[index] = fd;
+    bool holding;
+    {
+        std::lock_guard<std::mutex> lock(reg.mu);
+        holding = !reg.fds.empty();
+        indices.erase(std::remove_if(indices.begin(), indices.end(),
+                                     [&](int i) { return reg.fds.count(i) != 0; }),
+                      indices.end());
     }
-    return 0;
+    if (indices.empty()) return 0;
+
+    using clock = std::chrono::steady_clock;
+    const auto deadline = clock::now() + std::chrono::seconds(wait_s);
+    auto left_ms = [&] {
+        return static_cast<long>(std::max<long long>(
+            0, std::chrono::duration_cast<std::chrono::milliseconds>(deadline - clock::now()).count()));
+    };
+    long backoff_ms = 100;
+    size_t first = 0;
+    for (;;) {
+        std::map<int, int> got;
+        std::string why;
+        size_t failed = 0;
+        int rc = 0;
+        for (size_t k = 0; k < indices.size(); ++k) {
+            failed = (first + k) % indices.size();
+            const long wait_ms = (k == 0 && !holding) ? left_ms() : 0;
+            int fd = -1;
+            rc = detail::acquire_one(sock, indices[failed], wait_ms, &fd, &why);
+            if (rc != 0) break;
+            got[indices[failed]] = fd;
+        }
+        if (rc == 0) {
+            std::lock_guard<std::mutex> lock(reg.mu);
+            for (const auto& [index, fd] : got) {
+                reg.fds[index] = fd;
+                detail::watch(index, fd);
+                std::fprintf(stderr, "[gpu-lease] holding gpu%d until process exit\n", index);
+            }
+            return 0;
+        }
+        for (const auto& held : got) ::close(held.second);  // roll back: no partial holds
+        if (rc != kExitBusy) return rc;
+        if (holding || left_ms() == 0) {
+            std::fprintf(stderr,
+                         "[gpu-lease] ERROR: gpu%d: %s; gave up (V4_GPU_LEASE_WAIT=%lds). See `rlease status`. "
+                         "If your own outer `rlease acquire` covers exactly the GPUs this process uses, run it "
+                         "with V4_GPU_LEASE=off.\n",
+                         indices[failed], why.c_str(), wait_s);
+            return kExitBusy;
+        }
+        first = failed;  // next round, queue for the busy one while holding nothing
+        const long jitter = static_cast<long>(::getpid() % 50);
+        ::usleep(static_cast<useconds_t>(std::min(backoff_ms + jitter, left_ms())) * 1000u);
+        backoff_ms = std::min(backoff_ms * 2, 2000L);
+    }
+}
+
+// Discovery followed by acquire_on().
+inline int acquire(std::vector<int> indices) {
+    std::string sock, err;
+    const int need = discover(&sock, &err);
+    if (need < 0) {
+        std::fprintf(stderr, "[gpu-lease] ERROR: %s\n", err.c_str());
+        return kExitError;
+    }
+    return need == 0 ? 0 : acquire_on(sock, std::move(indices));
 }
 
 }  // namespace gpu_lease
