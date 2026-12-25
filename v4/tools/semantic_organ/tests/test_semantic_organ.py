@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -28,11 +29,13 @@ from semantic_common.eg2_encoder import (  # noqa: E402
     EG2MLXEncoder,
     EmbeddingProfile,
     EncoderUnavailableError,
+    OpenAICompatEmbeddingClient,
     default_eg2_profile,
     project_768_to_256,
     verify_fixture_manifest,
 )
-from rlease_lease import EXIT_BUSY, LeaseError, llm_lease  # noqa: E402
+from rlease_lease import LeaseError, deadline as lease_deadline, lease_socket, llm_lease  # noqa: E402
+from test_gpu_lease import DAEMON, Daemon, FakeModelServer, clean_env, fresh_process_state, release, wait_until  # noqa: E402
 from semantic_organ.model import LocalOpenAIChatClient  # noqa: E402
 from semantic_organ.protocol import (  # noqa: E402
     FRAME_HEADER_SIZE,
@@ -48,9 +51,11 @@ from semantic_organ.protocol import (  # noqa: E402
     ReplyMember,
     ResponsePacket,
     STATUS_BUSY,
+    STATUS_ERROR_UNKNOWN,
     STATUS_INCOMPATIBLE,
     STATUS_OK,
     STATUS_REFUSED,
+    STATUS_TIMEOUT,
     decode_ack,
     decode_frame_header,
     decode_hello,
@@ -317,10 +322,10 @@ class TestStateAndServer(unittest.TestCase):
         if not ok:
             self.skipTest(f"Local llama-server unavailable: {reason}")
         try:  # another tenant holding the GPUs is not a test failure
-            with llm_lease(llm.base_url, llm.model, wait_cap_sec=0):
+            with lease_deadline(time.monotonic() + 1.0), llm_lease(llm.base_url, llm.model):
                 pass
         except LeaseError as exc:
-            if exc.code != EXIT_BUSY:
+            if exc.kind != "busy":
                 raise
             self.skipTest(f"GPU lease busy: {exc}")
         with tempfile.TemporaryDirectory() as td:
@@ -567,6 +572,102 @@ class TestStateAndServer(unittest.TestCase):
                 self.assertEqual(store.state_revision(), rev_before)
                 self.assertEqual(store.stats()["associations"], 0)
                 store.close()
+
+
+@unittest.skipUnless(DAEMON, "resource-leased binary not found")
+class TestOrganQueryLeases(unittest.TestCase):
+    """Lease failures at the server query boundary: real chat and embedding
+    clients, fake loopback model servers, private daemon."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="rlso")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.chat, self.embed = FakeModelServer(), FakeModelServer()
+        self.addCleanup(self.chat.stop)
+        self.addCleanup(self.embed.stop)
+        self.daemon = Daemon(self.root, router=self.chat.port, embed=self.embed.port)
+        self.addCleanup(self.daemon.stop)
+        env = clean_env(RLEASE_SOCKET=self.daemon.socket, V4_GPU_LEASE_WAIT="60s")
+        patcher = mock.patch.dict(os.environ, env, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        fresh_process_state(self)
+        prof = default_eg2_profile()
+        self.store = OrganStateStore(self.root / "s.sqlite", "lin")
+        self.addCleanup(self.store.close)
+        vec = _TestOnlyDeterministicEncoder(prof).encode_256(["A glass vase rests on a shelf."])[0]
+        self.store.upsert_corpus("ref:vase", 1, "Glass vase.", vec, prof.fingerprint())
+        self.engine = SemanticOrganEngine(
+            self.store,
+            LocalOpenAIChatClient(self.chat.url, "chat-model", timeout_sec=30.0),
+            OpenAICompatEmbeddingClient(self.embed.url, "embed", prof, timeout_sec=30.0),
+            profile=prof,
+            min_top_cos=-1.0,
+        )
+        self.vec = vec
+
+    def query(self, budget_ms=3000):
+        q = QueryPacket(
+            "lin", LogicalId(1, 1), LogicalId(1, 1), LogicalId(1, 1), 1, 0, budget_ms, 0, 1, 2,
+            self.engine.geom_key, self.engine.profile_fingerprint, 0.5, 0.5, self.vec.tolist(),
+        )
+        started = time.monotonic()
+        frame = self.engine.handle_query(encode_query(q)[FRAME_HEADER_SIZE:])
+        self.assertLess(time.monotonic() - started, budget_ms / 1000.0 + 1.0)
+        return decode_response(frame[FRAME_HEADER_SIZE:])
+
+    def assert_refused(self, resp, status, reason):
+        self.assertEqual((resp.status, resp.reason, len(resp.members)), (status, reason, 0))
+        self.assertIsNone(self.store.get_transaction("lin", LogicalId(1, 1).as_str(), 1))
+        self.assertEqual(len(self.store.load_corpus(self.engine.profile_fingerprint)), 1)
+
+    def test_granted(self):
+        resp = self.query()
+        self.assertEqual((resp.status, len(resp.members)), (STATUS_OK, 1))
+        self.assertEqual((len(self.chat.requests), len(self.embed.requests)), (1, 1))
+
+    def test_busy_embedding_after_chat_success(self):
+        other = self.daemon.take("embed")
+        self.addCleanup(release, other)
+        self.assert_refused(self.query(), STATUS_BUSY, "gpu_lease_busy")
+        self.assertEqual((len(self.chat.requests), len(self.embed.requests)), (1, 0))
+
+    def test_host_without_daemon_is_unchanged(self):
+        self.daemon.stop()
+        self.assertEqual(self.query().status, STATUS_OK)
+
+    def test_unavailable_daemon(self):
+        self.assertEqual(lease_socket(), self.daemon.socket)  # seen once: managed from now on
+        self.daemon.stop()
+        self.assert_refused(self.query(), STATUS_ERROR_UNKNOWN, "gpu_lease_error")
+        self.assertEqual(self.chat.requests, [])
+
+    def test_delayed_grant_within_budget(self):
+        other = self.daemon.take("gpu0")
+        threading.Timer(0.5, release, (other,)).start()
+        self.assertEqual(self.query().status, STATUS_OK)
+
+    def test_grant_later_than_budget(self):
+        other = self.daemon.take("gpu0")
+        self.addCleanup(release, other)
+        self.assert_refused(self.query(budget_ms=1000), STATUS_BUSY, "gpu_lease_busy")
+        self.assertEqual(self.chat.requests, [])
+
+    def test_slow_embedding_hits_the_end_to_end_deadline(self):
+        self.embed.delay = 30.0
+        self.assert_refused(self.query(budget_ms=1500), STATUS_TIMEOUT, "gpu_lease_deadline")
+
+    def test_lease_lost_during_chat(self):
+        self.chat.delay = 30.0
+
+        def revoke():
+            wait_until(lambda: self.chat.requests)
+            self.daemon.release_by_api("llm")
+
+        threading.Thread(target=revoke, daemon=True).start()
+        self.assert_refused(self.query(budget_ms=20000), STATUS_ERROR_UNKNOWN, "gpu_lease_lost")
+        self.assertEqual(self.embed.requests, [])
 
 
 if __name__ == "__main__":
