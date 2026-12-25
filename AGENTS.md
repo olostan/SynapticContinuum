@@ -14,6 +14,10 @@ Per enduring owner directive ([issue #101 comment 8011177098](https://github.com
 
 ---
 
+**GPU work on leased hosts.** On a host running [`resource-leased`](https://github.com/olostan/resource-leased), all GPU work goes through that one daemon, including legacy CUDA and PyTorch jobs outside `v4/`: for example `rlease acquire gpu0` before the job (restricted to that device) and `rlease release gpu0` after it. v4 binaries and tools lease by themselves ([v4/docs/GPU_LEASE.md](v4/docs/GPU_LEASE.md)). Hosts without the daemon are unchanged.
+
+---
+
 ## Current developmental preference (2026-12-22)
 
 For future charters, prioritize independently unfolding experiences (e.g. a continuous story, real observations, independent causal worlds) rather than bulk LLM knowledge import. Native Continuum generates predictions; actual outcomes supply prospective evidence; optional pretrained models appraise already committed native predictions as fallible, separately attributed, asynchronous feedback. A plausible alternative need not match the actual continuation. A judge must not author native forecasts, invent ground truth, become a hidden scheduler or force conventional thought. Keep sensory model priors and explicitly solicited organ hypotheses distinct from native predictions; compare evaluator-free and sham/outcome-only conditions and guard against memorized story suffixes. Read [I50](ideas/experience-first-predictive-validation.md). Preserve accepted charters and frozen evidence; no new execution or retasking implied.

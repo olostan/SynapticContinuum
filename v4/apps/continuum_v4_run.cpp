@@ -7,6 +7,7 @@
 
 #ifdef V4_WITH_CUDA
 #include "../backends/cuda_backend.hpp"
+#include "../backends/gpu_lease.hpp"
 #endif
 #ifdef V4_WITH_METAL
 #include "../backends/metal_backend.hpp"
@@ -22,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -74,7 +76,10 @@ std::string read_file_str(const fs::path& path) {
     return ss.str();
 }
 
-void write_status_json(const fs::path& ind_dir,
+// Serializes status.json writers; taken for good once a GPU lease is lost.
+std::mutex g_status_mutex;
+
+void write_status_json_unlocked(const fs::path& ind_dir,
                        const std::string& ind_id,
                        const std::string& state,
                        const std::string& host,
@@ -95,6 +100,17 @@ void write_status_json(const fs::path& ind_dir,
        << "\"finite_ok\":" << (m.finite_ok ? "true" : "false")
        << "}";
     atomic_write_file(ind_dir / "status.json", os.str());
+}
+
+void write_status_json(const fs::path& ind_dir,
+                       const std::string& ind_id,
+                       const std::string& state,
+                       const std::string& host,
+                       const v4::EngineMetrics& m,
+                       const std::string& wall_utc,
+                       const std::string& lease_until_utc = "") {
+    const std::lock_guard<std::mutex> lock(g_status_mutex);
+    write_status_json_unlocked(ind_dir, ind_id, state, host, m, wall_utc, lease_until_utc);
 }
 
 std::string read_existing_lease_until(const fs::path& status_path) {
@@ -499,7 +515,28 @@ int main(int argc, char** argv) {
         backend = v4::create_cpu_backend();
     } else if (cfg.backend_name == "cuda") {
 #ifdef V4_WITH_CUDA
+        // Lease before the engine starts, so a busy GPU is recorded as a failed run
+        // and lease waiting never counts against --duration-sec.
+        if (const int rc = v4::cuda_reserve_gpus({cfg.device_index})) {
+            if (!ind_dir_str.empty() && !no_telemetry) {
+                const fs::path idp(ind_dir_str);
+                std::error_code ec;
+                fs::create_directories(idp, ec);
+                write_status_json(idp, idp.filename().string(), "failed", get_hostname(), v4::EngineMetrics{}, now_utc_iso());
+            }
+            return rc;
+        }
         backend = v4::create_cuda_backend();
+        if (!ind_dir_str.empty() && !no_telemetry) {
+            // A lost lease ends the process: record the run as failed on the way out.
+            v4::gpu_lease::set_loss_hook([dir = fs::path(ind_dir_str)] {
+                g_status_mutex.lock();  // never unlocked: no later "running"/"stopped" write
+                std::error_code ec;
+                fs::create_directories(dir, ec);
+                write_status_json_unlocked(dir, dir.filename().string(), "failed", get_hostname(),
+                                           v4::EngineMetrics{}, now_utc_iso());
+            });
+        }
 #else
         std::cerr << "CUDA backend not compiled in this binary.\n";
         return 1;
@@ -622,6 +659,9 @@ int main(int argc, char** argv) {
         }
     }
 
+#ifdef V4_WITH_CUDA
+    v4::gpu_lease::check();  // no final "stopped" results after a lost lease
+#endif
     std::string final_wu = now_utc_iso();
     auto fm = engine.metrics();
     std::string final_tj = engine.telemetry_json(final_wu);
