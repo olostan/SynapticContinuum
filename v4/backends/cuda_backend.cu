@@ -7,6 +7,7 @@
 
 #include "cuda_backend.hpp"
 #include "cuda_kernels.cuh"
+#include "gpu_lease.hpp"
 
 #include <cuda_runtime.h>
 
@@ -40,6 +41,9 @@ public:
 
     bool init(const BackendInitConfig& cfg, std::string* err) override {
         shutdown();
+        // Lease before any CUDA context. A refusal ends the process here, so no
+        // caller can carry on without the GPU it asked for.
+        if (const int rc = cuda_reserve_gpus({cfg.device_index})) std::exit(rc);
         if (!cuda_ok(cudaSetDevice(cfg.device_index), "cudaSetDevice", err)) return false;
 
         cudaDeviceProp prop{};
@@ -873,6 +877,32 @@ private:
 };
 
 }  // namespace
+
+int cuda_reserve_gpus(const std::vector<int>& ordinals) {
+    std::string err;
+    if (gpu_lease::lease_required(&err) == 0) return 0;  // no extra CUDA calls without a daemon
+    std::vector<int> physical;
+    for (const int ordinal : ordinals) {
+        // Querying the PCI bus id creates no CUDA context. It already accounts for
+        // CUDA_VISIBLE_DEVICES and CUDA_DEVICE_ORDER.
+        char bus_id[32] = {};
+        const cudaError_t e = cudaDeviceGetPCIBusId(bus_id, static_cast<int>(sizeof(bus_id)), ordinal);
+        if (e == cudaErrorInvalidDevice || e == cudaErrorNoDevice) {
+            (void)cudaGetLastError();
+            continue;  // no such GPU: cudaSetDevice reports it
+        }
+        const int index = (e == cudaSuccess) ? gpu_lease::pci_index(bus_id) : -1;
+        if (index < 0) {
+            std::fprintf(stderr, "[gpu-lease] ERROR: cannot identify CUDA device %d (%s); "
+                                 "V4_GPU_LEASE=off bypasses leasing.\n",
+                         ordinal, e == cudaSuccess ? bus_id : cudaGetErrorString(e));
+            return gpu_lease::kExitError;
+        }
+        physical.push_back(index);
+    }
+    // Also reports a bad V4_GPU_LEASE value or a missing required daemon.
+    return gpu_lease::acquire(physical);
+}
 
 std::unique_ptr<IBatchBackend> create_cuda_backend() {
     return std::unique_ptr<IBatchBackend>(new CudaBatchBackend());

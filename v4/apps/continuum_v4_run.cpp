@@ -499,6 +499,17 @@ int main(int argc, char** argv) {
         backend = v4::create_cpu_backend();
     } else if (cfg.backend_name == "cuda") {
 #ifdef V4_WITH_CUDA
+        // Lease before the engine starts, so a busy GPU is recorded as a failed run
+        // and lease waiting never counts against --duration-sec.
+        if (const int rc = v4::cuda_reserve_gpus({cfg.device_index})) {
+            if (!ind_dir_str.empty() && !no_telemetry) {
+                const fs::path idp(ind_dir_str);
+                std::error_code ec;
+                fs::create_directories(idp, ec);
+                write_status_json(idp, idp.filename().string(), "failed", get_hostname(), v4::EngineMetrics{}, now_utc_iso());
+            }
+            return rc;
+        }
         backend = v4::create_cuda_backend();
 #else
         std::cerr << "CUDA backend not compiled in this binary.\n";

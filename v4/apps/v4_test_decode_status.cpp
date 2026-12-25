@@ -307,6 +307,8 @@ int main() {
     }
 
 #ifdef V4_WITH_CUDA
+    // Both GPUs are used: lease them up front, in order.
+    if (const int rc = cuda_reserve_gpus({0, 1})) return rc;
     {
         auto cuda1 = create_cuda_backend();
         run_backend_tests(*cuda1, "cuda", 1);
