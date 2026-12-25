@@ -17,6 +17,11 @@ import urllib.request
 
 from .retrieval import RetrievalHit
 
+try:
+    from ..rlease_lease import llm_lease
+except ImportError:  # `tools/` itself is on sys.path
+    from rlease_lease import llm_lease
+
 
 def validate_loopback_base_url(url: str) -> str:
     parsed = urllib.parse.urlparse(url)
@@ -69,6 +74,7 @@ class LocalOpenAIChatClient:
         self.max_tokens = max(32, min(int(max_tokens), 768))
         self.temperature = max(0.0, min(float(temperature), 1.0))
         self._lock = threading.Lock()
+        self.lease_wait_cap_sec: Optional[float] = None  # set by servers with a reply deadline
         self.call_count = 0
         self.error_count = 0
 
@@ -151,6 +157,7 @@ class LocalOpenAIChatClient:
         with self._lock:
             self.call_count += 1
 
+        lease_wait_sec = 0.0  # kept out of latency_ms
         try:
             req = urllib.request.Request(
                 f"{self.base_url}/chat/completions",
@@ -158,9 +165,11 @@ class LocalOpenAIChatClient:
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
-                raw_json = json.loads(resp.read().decode("utf-8"))
-            latency_ms = (time.monotonic() - t0) * 1000.0
+            with llm_lease(self.base_url, self.model, wait_cap_sec=self.lease_wait_cap_sec) as lease:
+                lease_wait_sec = lease.waited_sec
+                with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+                    raw_json = json.loads(resp.read().decode("utf-8"))
+            latency_ms = (time.monotonic() - t0 - lease_wait_sec) * 1000.0
             content = str(raw_json["choices"][0]["message"]["content"] or "").strip()
             return _parse_model_output(content, allowed_ids, latency_ms, str(raw_json.get("model", self.model)))
         except Exception as exc:
@@ -169,7 +178,7 @@ class LocalOpenAIChatClient:
             return ModelGenResult(
                 decision="ERROR",
                 candidates=[],
-                latency_ms=(time.monotonic() - t0) * 1000.0,
+                latency_ms=(time.monotonic() - t0 - lease_wait_sec) * 1000.0,
                 model_used=self.model,
                 error=str(exc),
             )

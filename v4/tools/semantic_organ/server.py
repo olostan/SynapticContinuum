@@ -30,6 +30,10 @@ from semantic_common.eg2_encoder import (  # noqa: E402
 )
 
 from .model import LocalOpenAIChatClient  # noqa: E402
+try:  # same module object as model.py's import
+    from ..rlease_lease import LeaseError  # noqa: E402
+except ImportError:
+    from rlease_lease import LeaseError  # noqa: E402
 from .protocol import (  # noqa: E402
     FRAME_VERSION,
     MSG_FEEDBACK,
@@ -95,6 +99,8 @@ class SemanticOrganEngine:
     ) -> None:
         self.store = store
         self.llm = llm_client
+        # A queued query still has a caller waiting: never wait for a lease longer than for the model.
+        self.llm.lease_wait_cap_sec = getattr(llm_client, "timeout_sec", None)
         self.encoder = encoder
         self.profile = profile if profile is not None else default_eg2_profile()
         self.profile_fingerprint = self.profile.fingerprint()
@@ -441,7 +447,13 @@ class SemanticOrganEngine:
             )
 
         prior_notes = self.store.get_recent_prior_notes(q.lineage_id, limit=4)
-        gen = self.llm.generate_candidates(hits, ctx_summary, prior_notes=prior_notes)
+        try:
+            gen = self.llm.generate_candidates(hits, ctx_summary, prior_notes=prior_notes)
+        except LeaseError:  # already reported; the model was not called
+            return self._non_ok_response(
+                q, STATUS_BUSY, "gpu_lease_unavailable", persist=False, req_fp=req_fp,
+                latency_ms=(time.monotonic() - t0) * 1000.0,
+            )
         latency_ms = (time.monotonic() - t0) * 1000.0
 
         if gen.decision == "UNKNOWN":

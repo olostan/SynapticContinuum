@@ -25,6 +25,10 @@ from .anchors import (
     ReferenceWindow,
     validate_vector_256,
 )
+try:
+    from ..rlease_lease import llm_lease
+except ImportError:  # `tools/` itself is on sys.path
+    from rlease_lease import llm_lease
 
 try:
     from ..semantic_common.eg2_encoder import (  # type: ignore[import-not-found]
@@ -543,8 +547,9 @@ def rerank_candidates_llm(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
+        with llm_lease(llm_base_url, body["model"]):
+            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
         content = str(payload["choices"][0]["message"]["content"] or "").strip()
         if "<think>" in content and "</think>" in content:
             import re

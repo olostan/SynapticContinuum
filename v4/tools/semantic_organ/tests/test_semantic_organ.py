@@ -32,6 +32,7 @@ from semantic_common.eg2_encoder import (  # noqa: E402
     project_768_to_256,
     verify_fixture_manifest,
 )
+from rlease_lease import EXIT_BUSY, LeaseError, llm_lease  # noqa: E402
 from semantic_organ.model import LocalOpenAIChatClient  # noqa: E402
 from semantic_organ.protocol import (  # noqa: E402
     FRAME_HEADER_SIZE,
@@ -315,6 +316,13 @@ class TestStateAndServer(unittest.TestCase):
         ok, reason = llm.probe_available()
         if not ok:
             self.skipTest(f"Local llama-server unavailable: {reason}")
+        try:  # another tenant holding the GPUs is not a test failure
+            with llm_lease(llm.base_url, llm.model, wait_cap_sec=0):
+                pass
+        except LeaseError as exc:
+            if exc.code != EXIT_BUSY:
+                raise
+            self.skipTest(f"GPU lease busy: {exc}")
         with tempfile.TemporaryDirectory() as td:
             store = OrganStateStore(Path(td) / "live.sqlite", "lin_live")
             prof = default_eg2_profile()
