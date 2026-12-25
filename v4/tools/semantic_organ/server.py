@@ -31,9 +31,9 @@ from semantic_common.eg2_encoder import (  # noqa: E402
 
 from .model import LocalOpenAIChatClient  # noqa: E402
 try:  # same module object as model.py's import
-    from ..rlease_lease import LeaseError  # noqa: E402
+    from ..rlease_lease import LeaseError, deadline as lease_deadline  # noqa: E402
 except ImportError:
-    from rlease_lease import LeaseError  # noqa: E402
+    from rlease_lease import LeaseError, deadline as lease_deadline  # noqa: E402
 from .protocol import (  # noqa: E402
     FRAME_VERSION,
     MSG_FEEDBACK,
@@ -50,6 +50,7 @@ from .protocol import (  # noqa: E402
     STATUS_INCOMPATIBLE,
     STATUS_OK,
     STATUS_REFUSED,
+    STATUS_TIMEOUT,
     decode_feedback,
     decode_query,
     encode_ack,
@@ -99,8 +100,6 @@ class SemanticOrganEngine:
     ) -> None:
         self.store = store
         self.llm = llm_client
-        # A queued query still has a caller waiting: never wait for a lease longer than for the model.
-        self.llm.lease_wait_cap_sec = getattr(llm_client, "timeout_sec", None)
         self.encoder = encoder
         self.profile = profile if profile is not None else default_eg2_profile()
         self.profile_fingerprint = self.profile.fingerprint()
@@ -334,6 +333,27 @@ class SemanticOrganEngine:
     def handle_query(self, payload: bytes) -> bytes:
         t0 = time.monotonic()
         q = decode_query(payload)
+        # One end-to-end budget for every lease wait and leased request (chat and
+        # embeddings): the caller's own, capped by the model timeout, less a margin to reply.
+        budget = float(getattr(self.llm, "timeout_sec", 25.0))
+        asked = (q.deadline_lifetime_ms - q.created_lifetime_ms) / 1000.0
+        if asked > 0:
+            budget = min(budget, asked)
+        try:
+            with lease_deadline(t0 + 0.9 * budget):
+                return self._handle_query(q, t0)
+        except LeaseError as exc:  # already reported; nothing is persisted
+            status, reason = {
+                "busy": (STATUS_BUSY, "gpu_lease_busy"),
+                "deadline": (STATUS_TIMEOUT, "gpu_lease_deadline"),
+                "lost": (STATUS_ERROR_UNKNOWN, "gpu_lease_lost"),
+            }.get(exc.kind, (STATUS_ERROR_UNKNOWN, "gpu_lease_error"))
+            return self._non_ok_response(
+                q, status, reason, persist=False, req_fp=self._req_fingerprint(q),
+                latency_ms=(time.monotonic() - t0) * 1000.0,
+            )
+
+    def _handle_query(self, q: QueryPacket, t0: float) -> bytes:
         self._bump_diag("queries_total")
         req_fp = self._req_fingerprint(q)
 
@@ -447,13 +467,7 @@ class SemanticOrganEngine:
             )
 
         prior_notes = self.store.get_recent_prior_notes(q.lineage_id, limit=4)
-        try:
-            gen = self.llm.generate_candidates(hits, ctx_summary, prior_notes=prior_notes)
-        except LeaseError:  # already reported; the model was not called
-            return self._non_ok_response(
-                q, STATUS_BUSY, "gpu_lease_unavailable", persist=False, req_fp=req_fp,
-                latency_ms=(time.monotonic() - t0) * 1000.0,
-            )
+        gen = self.llm.generate_candidates(hits, ctx_summary, prior_notes=prior_notes)
         latency_ms = (time.monotonic() - t0) * 1000.0
 
         if gen.decision == "UNKNOWN":

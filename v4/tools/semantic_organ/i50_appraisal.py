@@ -23,9 +23,9 @@ import urllib.request
 from .model import validate_loopback_base_url
 
 try:
-    from ..rlease_lease import llm_lease
+    from ..rlease_lease import llm_lease, urlopen as leased_urlopen
 except ImportError:  # `tools/` itself is on sys.path
-    from rlease_lease import llm_lease
+    from rlease_lease import llm_lease, urlopen as leased_urlopen
 
 FORBIDDEN_FUTURE_FIELDS = frozenset(
     {
@@ -156,7 +156,7 @@ class I50AppraisalSidecar:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+        with leased_urlopen(req, timeout=self.timeout_sec) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
     def appraise(
