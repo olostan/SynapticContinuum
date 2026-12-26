@@ -3,6 +3,7 @@
 // Zero external dependencies; clean virtual ABI for S0–S5.
 
 #include "../common/v4_batch_abi.hpp"
+#include "../common/v4_sig_device.hpp"
 #include "../common/v4_geometry.hpp"
 
 #include <cstdint>
@@ -148,6 +149,20 @@ public:
     // Optional observer-neutral cumulative telemetry (zero extra GPU sync barriers).
     virtual BackendTelemetry query_telemetry() const { return BackendTelemetry{}; }
     virtual void reset_telemetry() {}
+
+    // Wave 5: Optional versioned device-resident batched GPU SignificanceField evaluation!
+    // Uploads unchanged matrices ZERO times per batch (eventual consistency via bank_version).
+    virtual bool supports_device_sig() const { return false; }
+    virtual bool sync_sig_bank_snapshot(const DeviceSigBankSnapshot& /*snap*/, std::string* /*err*/ = nullptr) {
+        return false;
+    }
+    virtual bool eval_sig_batch_device(const float* /*z_heads_host*/,
+                                       uint32_t /*count*/,
+                                       bool /*in_silence*/,
+                                       DeviceSigQueryResult* /*out_host*/,
+                                       std::string* /*err*/ = nullptr) {
+        return false;
+    }
 
     virtual bool download_slab_rows(uint32_t slab_id,
                                     uint32_t row_offset,

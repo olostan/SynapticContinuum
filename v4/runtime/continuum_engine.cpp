@@ -3178,17 +3178,65 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 std::vector<float> sig_biases(n_due, 0.0f);
                 std::vector<uint64_t> sig_wms(n_due, 0ULL);
                 std::vector<uint8_t> sig_from_ep(n_due, 0u);
-                // Parallel batched evaluation across prep_pool_ (shared_lock allows concurrent readers!)
-                parallel_for_chunks(n_due, [&](size_t beg, size_t end) {
-                    if (end <= beg) return;
-                    significance_field_->query_interpretation_batch(
-                        batch_z_heads.data() + beg * V4_DIM,
-                        sig_tds.data() + beg, sig_sks.data() + beg, end - beg,
-                        metrics_.in_silence,
-                        sig_valid.data() + beg, sig_zs.data() + beg * V4_DIM,
-                        sig_strs.data() + beg, sig_biases.data() + beg,
-                        sig_wms.data() + beg, sig_from_ep.data() + beg);
-                });
+                // Wave 5: Adaptive GPU/CPU batched SignificanceField dispatch!
+                // When CUDA device-resident SignificanceField is available and all items share
+                // the primary bank (td=1, sb=1), sync versioned snapshot ONLY on version change
+                // (zero per-batch matrix transfers!) and execute warp-uniform kernel on GPU!
+                bool ran_gpu_sig = false;
+                if (backend_ && backend_->supports_device_sig() &&
+                    significance_field_->mode() == SigLawMode::META_AUTO && n_due >= 8u) {
+                    bool all_primary_bank = true;
+                    for (size_t bi = 0; bi < n_due; ++bi) {
+                        const uint32_t td = sig_tds[bi] ? sig_tds[bi] : 1u;
+                        if (td != 1u || SignificanceField::scope_bucket_of(sig_sks[bi]) != 1u) {
+                            all_primary_bank = false;
+                            break;
+                        }
+                    }
+                    if (all_primary_bank) {
+                        const uint64_t cur_ver = significance_field_->bank_version();
+                        bool snap_ok = (cur_ver == last_gpu_sig_ver_ && cur_ver != 0ULL);
+                        if (!snap_ok) {
+                            if (significance_field_->export_device_snapshot(1u, 1u, gpu_sig_snap_scratch_) &&
+                                backend_->sync_sig_bank_snapshot(gpu_sig_snap_scratch_, nullptr)) {
+                                last_gpu_sig_ver_ = cur_ver;
+                                snap_ok = true;
+                            }
+                        }
+                        if (snap_ok) {
+                            std::vector<DeviceSigQueryResult> dev_out(n_due);
+                            if (backend_->eval_sig_batch_device(batch_z_heads.data(),
+                                                                static_cast<uint32_t>(n_due),
+                                                                metrics_.in_silence,
+                                                                dev_out.data(), nullptr)) {
+                                for (size_t bi = 0; bi < n_due; ++bi) {
+                                    sig_valid[bi] = dev_out[bi].valid;
+                                    if (dev_out[bi].valid) {
+                                        std::memcpy(sig_zs.data() + bi * V4_DIM, dev_out[bi].out_z256, sizeof(float) * V4_DIM);
+                                        sig_strs[bi] = dev_out[bi].out_strength;
+                                        sig_biases[bi] = dev_out[bi].out_concern_bias;
+                                        sig_wms[bi] = dev_out[bi].out_watermark;
+                                        sig_from_ep[bi] = dev_out[bi].from_inquiry;
+                                    }
+                                }
+                                ran_gpu_sig = true;
+                            }
+                        }
+                    }
+                }
+                if (!ran_gpu_sig) {
+                    // Parallel batched CPU fallback across prep_pool_ (shared_lock allows concurrent readers!)
+                    parallel_for_chunks(n_due, [&](size_t beg, size_t end) {
+                        if (end <= beg) return;
+                        significance_field_->query_interpretation_batch(
+                            batch_z_heads.data() + beg * V4_DIM,
+                            sig_tds.data() + beg, sig_sks.data() + beg, end - beg,
+                            metrics_.in_silence,
+                            sig_valid.data() + beg, sig_zs.data() + beg * V4_DIM,
+                            sig_strs.data() + beg, sig_biases.data() + beg,
+                            sig_wms.data() + beg, sig_from_ep.data() + beg);
+                    });
+                }
                 for (size_t bi = 0; bi < n_due; ++bi) {
                     if (!sig_valid[bi] || sig_wms[bi] > batch_last_rel_seq) continue;
                     uint32_t slot_k = V4_P1_MAX_CANDS - 1u;

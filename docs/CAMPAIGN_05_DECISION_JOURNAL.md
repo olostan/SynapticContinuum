@@ -136,3 +136,14 @@
   - Cross-stream reciprocal influence is live (`xrdv=4`, `xsig=2,646`; `3/24` hits vs. `1/27` random), **but** 3-seed mean `sel_err` did not beat `off` (`native 0.6081` vs. `off 0.5488`, `tot_prosp=8`) because premature concern closure on false-positive unseen discoveries halved `endo_rev` (`9 → 4`). Recorded honestly as the next scientific target (soft confidence-graded closure + denser multi-chapter holdout).
 - **Verification:** `nvcc check-headers`, ASan+UBSan, TSan, and `v4_test_c04_engine_revival_asan` (`steps=12720`, `max_frontiers=64`, `leaks=0`, `nf=0`) all **PASS**.
 - **Disposition:** Commit Wave 4 cleanly and push to PR #112 (no self-merge).
+
+---
+
+### D011 — Wave 5: Differentiated Curiosity-Amplifying Appraisal, Device-Resident GPU `SignificanceField` & 3-Seed *Riverbend Almanac* Breakthrough (2026-12-26 ~03:20 PST)
+- **Stage / Gate:** Campaign 05 Wave 5 milestone (device-resident GPU `SignificanceField` + differentiated epistemic appraisal + rich 18-chapter holdout; exploratory/confirmed multi-seed evidence, no automatic gate promotion).
+- **Key Breakthroughs:**
+  1. **W4 Quiet Resolved:** Per-interval telemetry confirmed `W4_PAR_SIG`'s `23.05 s` quiet was genuine post-story completion (`act=0, del=0, infl=0.05 s`) after *Meadowbrook*'s 61 events ended at `t ≈ 29 s`.
+  2. **Device-Resident GPU `SignificanceField` (`cuda_sig_kernels.cuh`, zero per-batch matrix transfers):** Cut `prep_ctx_sig_ms` **`2.07×`** (`9.37 s → 4.53 s`), lifted GPU SM% to **`19.7%` avg (`39%` peak)** on the continuous 18-chapter *Riverbend Almanac*, and matched/beat CPU predictive accuracy (`sel_err 0.4120` vs `0.4389`).
+  3. **3-Seed 18-Chapter *Riverbend Almanac* (`tot_prosp = 348`):** Wave 5 `native` (differentiated `g_settle`/`g_deepen`/`g_disengage`, genuine `OBSERVED_REPORT` coexisting stream + `A3` bridges, strict `from_inquiry` `xsig`) beat BOTH `off` and `random` on **`sel_err` (`0.4088` vs `0.4201`/`0.4498`), `p1_err` (`0.5150` vs `0.5544`/`0.5554`, `3/3` seeds!), and `p2_err` (`0.3961` vs `0.4121`/`0.4322`, `3/3` seeds!)**, achieved `60.0%` inquiry target precision, `11×` higher inquiry-only `xsig` (`55` vs `5`), and completely cured Wave 4's `endo_rev` suppression (`11` vs `11`).
+- **Verification:** `nvcc check-headers`, ASan+UBSan, TSan, and `v4_test_c04_engine_revival_asan` (`steps=14820`, `max_frontiers=64`, `leaks=0`, `nf=0`) all **PASS**.
+- **Disposition:** Commit Wave 5 cleanly and push to PR #112 (no self-merge).

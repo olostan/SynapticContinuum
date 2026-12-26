@@ -667,6 +667,7 @@ void SignificanceField::update_latent_causes_locked(ContextBank& b,
 }
 
 void SignificanceField::refresh_stats_locked() {
+    bank_version_.fetch_add(1ULL, std::memory_order_release);
     double s_rev = 0.0, s_endo = 0.0, sig_sum = 0.0, ten_sum = 0.0;
     double eta_sum = 0.0, hab_sum = 0.0;
     uint32_t n_con = 0u, n_cau = 0u, n_deep = 0u, n_ten = 0u;
@@ -1450,10 +1451,11 @@ float SignificanceField::record_inquiry_outcome(const float z_query[V4_DIM],
             }
             return v4_clamp(h / std::log(static_cast<float>(bank->causes.size())), 0.0f, 1.0f);
         };
-        const float dh_drop = v4_maxf(0.0f, cause_H(xq) - cause_H(xo));
+        const float dh_signed = cause_H(xq) - cause_H(xo);
+        const float dh_drop = v4_maxf(0.0f, dh_signed);
 
         // Self-calibrated native threshold: adapts automatically to any world's embedding scale!
-        // Uses running bank EMA mean + 0.55 * std (floored at 0.11 to avoid noise triggers on early checks).
+        // Uses running bank EMA mean + 0.65 * std (floored at 0.15 to avoid noise triggers on early checks).
         const float ig_std = std::sqrt(v4_maxf(bank->ema_ig_var, 1e-4f));
         const float adaptive_thresh = (bank->ig_obs_count >= 3ULL)
                                           ? v4_maxf(0.15f, bank->ema_ig_mean + 0.65f * ig_std)
@@ -1485,31 +1487,58 @@ float SignificanceField::record_inquiry_outcome(const float z_query[V4_DIM],
             bank->ema_ig_var = (1.0f - alpha_ig) * bank->ema_ig_var + alpha_ig * diff_ig * diff_ig;
         }
 
+        // Wave 5: Differentiated, acquired epistemic appraisal law (theta_epist[3x4])!
+        // Computes continuous [g_settle, g_deepen, g_disengage] from 4D internal evidence:
+        //   Discovery with residual ambiguity or new competing hypotheses AMPLIFIES curiosity
+        //   rather than prematurely extinguishing open tension!
+        const float open_t_now = (con_bank && best_ci >= 0)
+                                     ? (con_bank->concerns[static_cast<size_t>(best_ci)].tension *
+                                        (1.0f - con_bank->concerns[static_cast<size_t>(best_ci)].resolution))
+                                     : 0.5f;
+        const float e_cond[4] = {relev, novelty, v4_clamp(dh_signed, -1.0f, 1.0f), open_t_now};
+        float e_gates[3]{};
+        const float e_bias[3] = {-0.85f, -0.55f, 0.35f};
+        for (uint32_t r = 0; r < 3u; ++r) {
+            float z = e_bias[r];
+            for (uint32_t j = 0; j < 4u; ++j) z += bank->theta_epist[r * 4u + j] * e_cond[j];
+            e_gates[r] = 1.0f / (1.0f + std::exp(-v4_clamp(z, -6.0f, 6.0f)));
+        }
+        std::memcpy(bank->last_epist_cond, e_cond, sizeof(e_cond));
+        std::memcpy(bank->last_epist_gates, e_gates, sizeof(e_gates));
+        bank->has_last_epist = 1u;
+
         if (recognized) {
             stats_.native_info_discoveries += 1ULL;
-            // Wave 3 (Coexisting Streams): Non-overwriting epistemic consolidation!
-            // Consolidate into W_endo_256 + DormantCue associative reservoir + close open concern,
-            // WITHOUT calling observe_transition() so the narrative stream's W_fwd and MetaLawRouter
-            // experiential continuity is never overwritten by out-of-band inquiry jumps!
+            const float g_settle = e_gates[0];
+            const float g_deepen = e_gates[1];
+            // Non-overwriting epistemic consolidation into W_endo_256 + DormantCue (never W_fwd!)
             gated_delta_write(bank->W_endo_256, xq, zc_obs, V4_DIM, kCDim, cfg_.alpha_endo, 0.75f);
             if (con_bank && best_ci >= 0) {
                 auto& c = con_bank->concerns[static_cast<size_t>(best_ci)];
                 gated_delta_write(bank->W_endo_256, c.dir, zc_obs, V4_DIM, kCDim, cfg_.alpha_endo, 0.90f);
                 std::memcpy(c.z_target, z_obs, sizeof(c.z_target));
                 c.has_target = 1u;
-                c.resolution = v4_clamp(c.resolution + 0.75f, 0.0f, 1.0f);
-                c.tension *= 0.15f;
-                stats_.tension_closures += 1ULL;
+                c.from_inquiry = 1u; // Strictly inquiry-derived provenance!
+                if (g_deepen > g_settle && dh_signed <= 0.05f) {
+                    // Curiosity-amplifying discovery: clue opens/deepens mystery instead of closing it!
+                    c.tension = v4_clamp(c.tension + 0.25f * g_deepen, 0.0f, 1.0f);
+                    c.hab *= (1.0f - 0.45f * g_deepen);
+                    c.resolution = v4_clamp(c.resolution + 0.10f * g_settle, 0.0f, 0.60f);
+                } else {
+                    // Soft confidence-graded confirmatory settlement (proportional to g_settle!)
+                    c.resolution = v4_clamp(c.resolution + 0.55f * g_settle, 0.0f, 1.0f);
+                    c.tension *= (1.0f - 0.55f * g_settle);
+                    if (g_settle >= 0.45f) stats_.tension_closures += 1ULL;
+                }
             }
             cap_frob(bank->W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
-            // Deposit high-significance DormantCue so future narrative beats can reciprocally revive/retrieve it
             DormantCue dc{};
             std::memcpy(dc.z_from, z_query, sizeof(dc.z_from));
             std::memcpy(dc.z_to, z_obs, sizeof(dc.z_to));
             std::memcpy(dc.key_from, xq, sizeof(dc.key_from));
             std::memcpy(dc.key_to, xo, sizeof(dc.key_to));
             dc.cached_mu_count = bank->mu_count;
-            dc.salience = 0.85f;
+            dc.salience = v4_clamp(0.65f + 0.30f * v4_maxf(g_settle, g_deepen), 0.50f, 1.0f);
             dc.last_ms = lifetime_ms;
             dc.last_decay_ms = lifetime_ms;
             dc.release_seq = public_release_seq;
@@ -1527,21 +1556,24 @@ float SignificanceField::record_inquiry_outcome(const float z_query[V4_DIM],
             if (public_release_seq > bank->max_public_release_seq) {
                 bank->max_public_release_seq = public_release_seq;
             }
-            // Also close any closely aligned direct concern
-            for (auto& c : bank->concerns) {
-                if (dot_n(c.dir, xq, kCDim) > 0.35f || dot_n(c.dir, xo, kCDim) > 0.35f) {
-                    c.resolution = v4_clamp(c.resolution + 0.70f, 0.0f, 1.0f);
-                    c.tension *= 0.20f;
-                    stats_.tension_closures += 1ULL;
+            // Gently update only strongly aligned concerns proportionally to g_settle (never blanket-extinguish!)
+            if (g_settle > g_deepen) {
+                for (auto& c : bank->concerns) {
+                    if (dot_n(c.dir, xq, kCDim) > 0.45f || dot_n(c.dir, xo, kCDim) > 0.45f) {
+                        c.resolution = v4_clamp(c.resolution + 0.40f * g_settle, 0.0f, 1.0f);
+                        c.tension *= (1.0f - 0.40f * g_settle);
+                    }
                 }
             }
         } else {
             // Uninformative / empty check: DO NOT pollute W_fwd! Instead update native IOR repulsion!
             stats_.native_empty_rejects += 1ULL;
+            const float g_dis = e_gates[2];
             if (con_bank && best_ci >= 0) {
                 auto& c = con_bank->concerns[static_cast<size_t>(best_ci)];
+                const float ior_w = v4_clamp(0.45f + 0.40f * g_dis, 0.30f, 0.85f);
                 for (uint32_t i = 0; i < V4_DIM; ++i) {
-                    c.ior_accum[i] = 0.75f * c.ior_accum[i] + 0.65f * zc_obs[i];
+                    c.ior_accum[i] = 0.75f * c.ior_accum[i] + ior_w * zc_obs[i];
                 }
                 const float inorm = norm_n(c.ior_accum, V4_DIM);
                 if (inorm > 1.2f) {
@@ -1549,14 +1581,15 @@ float SignificanceField::record_inquiry_outcome(const float z_query[V4_DIM],
                     for (uint32_t i = 0; i < V4_DIM; ++i) c.ior_accum[i] *= inv;
                 }
                 c.empty_checks += 1u;
-                // Native unresolvable disengagement (e.g. Brass Key / Glass Marble!)
-                if (c.empty_checks >= 3u) {
-                    c.tension *= 0.30f;
-                    c.hab = v4_maxf(c.hab, 0.85f);
+                // Native unresolvable disengagement (modulated by acquired g_disengage)
+                if (c.empty_checks >= 3u && g_dis >= 0.35f) {
+                    c.tension *= (1.0f - 0.55f * g_dis);
+                    c.hab = v4_maxf(c.hab, v4_clamp(0.65f + 0.25f * g_dis, 0.65f, 0.92f));
                     stats_.native_disengagements += 1ULL;
                 }
             }
         }
+        bank_version_.fetch_add(1ULL, std::memory_order_release);
         refresh_stats_locked();
     }
 
@@ -1851,10 +1884,11 @@ void SignificanceField::query_interpretation_batch(const float* z_heads,
             float cbias = 0.0f;
             eval_basis_ops_locked(*bank, z_head, ops, cbias, xq, y_endo, ne, w);
 
-            // Check if a resolved epistemic concern (from live inquiry) strongly resonated with xq
+            // Wave 5 (PI Instrumentation Fix): Strictly count ONLY genuinely inquiry-derived concerns
+            // (c.from_inquiry == 1u), NEVER generic resolved narrative concerns!
             if (out_from_epistemic) {
                 for (const auto& c : bank->concerns) {
-                    if (c.has_target && c.resolution >= 0.50f && dot_n(xq, c.dir, kCDim) > 0.35f) {
+                    if (c.from_inquiry && c.has_target && dot_n(xq, c.dir, kCDim) > 0.35f) {
                         out_from_epistemic[bi] = 1u;
                         break;
                     }
@@ -1919,6 +1953,55 @@ SignificanceStats SignificanceField::stats() const {
 uint64_t SignificanceField::last_sweep_ms() const {
     std::shared_lock<std::shared_mutex> lk(mu_);
     return last_sweep_ms_;
+}
+
+bool SignificanceField::export_device_snapshot(uint32_t time_domain_id,
+                                               uint8_t scope_kind,
+                                               DeviceSigBankSnapshot& out) const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    const ContextBank* bank = find_bank_locked(sb, td);
+    if (!bank || bank->obs_writes < 1ULL) return false;
+    out = DeviceSigBankSnapshot{};
+    out.version = bank_version_.load(std::memory_order_acquire);
+    out.mu_count = bank->mu_count;
+    out.obs_writes = bank->obs_writes;
+    out.max_public_rel_seq = bank->max_public_release_seq;
+    out.time_domain_id = td;
+    out.scope_bucket = sb;
+    out.use_full256_proj = cfg_.use_full256_proj ? 1u : 0u;
+    out.meta_temp = cfg_.meta_temp;
+    std::memcpy(out.mu256, bank->mu256, sizeof(out.mu256));
+    std::memcpy(out.W_fwd, bank->W_fwd, sizeof(out.W_fwd));
+    std::memcpy(out.W_endo_256, bank->W_endo_256, sizeof(out.W_endo_256));
+    std::memcpy(out.L_up, bank->L_up, sizeof(out.L_up));
+    std::memcpy(out.theta_meta, bank->theta_meta, sizeof(out.theta_meta));
+    const size_t nc = std::min<size_t>(bank->concerns.size(), kDevSigMaxConcerns);
+    out.n_concerns = static_cast<uint8_t>(nc);
+    for (size_t i = 0; i < nc; ++i) {
+        const auto& c = bank->concerns[i];
+        std::memcpy(out.con_dir[i], c.dir, sizeof(out.con_dir[i]));
+        std::memcpy(out.con_target[i], c.z_target, sizeof(out.con_target[i]));
+        out.con_sig[i] = c.sig;
+        out.con_hab[i] = c.hab;
+        out.con_tension[i] = c.tension;
+        out.con_resolution[i] = c.resolution;
+        out.con_has_target[i] = c.has_target;
+        out.con_is_secondary[i] = c.is_secondary;
+        out.con_from_inquiry[i] = c.from_inquiry;
+    }
+    const size_t nl = std::min<size_t>(bank->causes.size(), kDevSigMaxCauses);
+    out.n_causes = static_cast<uint8_t>(nl);
+    for (size_t i = 0; i < nl; ++i) {
+        const auto& lc = bank->causes[i];
+        std::memcpy(out.cause_key[i], lc.key, sizeof(out.cause_key[i]));
+        std::memcpy(out.cause_delta_full[i], lc.delta_full, sizeof(out.cause_delta_full[i]));
+        out.cause_sig[i] = lc.sig;
+        out.cause_hab[i] = lc.hab;
+        out.cause_log_pi[i] = lc.log_pi;
+    }
+    return true;
 }
 
 bool SignificanceField::query_meta_regime_profile(uint32_t time_domain_id,
@@ -2009,6 +2092,12 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, &ncau, sizeof(ncau));
         if (ncau > 0u) append_bytes(out, b.causes.data(), ncau * sizeof(LatentCauseSlot));
     }
+    // Wave 5 backward-compatible trailer ("V5EP") persisting acquired theta_epist[3x4] per bank!
+    const uint32_t v5_magic = 0x50453556u; // "V5EP"
+    append_bytes(out, &v5_magic, sizeof(v5_magic));
+    for (const auto& b : banks_) {
+        append_bytes(out, b.theta_epist, sizeof(b.theta_epist));
+    }
 }
 
 bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
@@ -2082,9 +2171,24 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         if (ncau > 0u) { std::memcpy(b.causes.data(), data + off, ncau * sizeof(LatentCauseSlot)); off += ncau * sizeof(LatentCauseSlot); }
         loaded.push_back(std::move(b));
     }
-    if (off != len) return false;
 
+    // Optional Wave 5 backward-compatible trailer ("V5EP") for theta_epist[3x4]
+    if (off + sizeof(uint32_t) <= len) {
+        uint32_t v5_magic = 0;
+        std::memcpy(&v5_magic, data + off, sizeof(uint32_t));
+        if (v5_magic == 0x50453556u) {
+            off += sizeof(uint32_t);
+            const size_t ep_bytes = loaded.size() * sizeof(ContextBank::theta_epist);
+            if (off + ep_bytes > len) return false;
+            for (auto& b : loaded) {
+                std::memcpy(b.theta_epist, data + off, sizeof(b.theta_epist));
+                off += sizeof(b.theta_epist);
+            }
+        }
+    }
+    if (off != len) return false;
     banks_ = std::move(loaded);
+    bank_version_.fetch_add(1ULL, std::memory_order_release);
     sham_rng_ = sham_rng;
     last_sweep_ms_ = last_sw;
     stats_ = st;

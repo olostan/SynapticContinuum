@@ -13,6 +13,7 @@
 //      serialization + fail-closed restore + surgical part-specific transplants.
 
 #include "../common/v4_types.hpp"
+#include "../common/v4_sig_device.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -251,6 +252,10 @@ public:
 
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
+    uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
+    bool export_device_snapshot(uint32_t time_domain_id,
+                                uint8_t scope_kind,
+                                DeviceSigBankSnapshot& out) const;
 
     // Diagnostic: probe learned MetaLawRouter Theta across 5 canonical internal conditions
     // (0=QUIET_HAB, 1=ROUTINE_FAM, 2=ACTIVE_CONCERN, 3=HIGH_NOVELTY, 4=HIGH_AMBIG)
@@ -283,7 +288,8 @@ private:
         uint32_t empty_checks   = 0u;    // C05 Wave 2: uninformative inquiry checks (drives disengagement)
         uint8_t  has_target     = 0u;
         uint8_t  is_secondary   = 0u;
-        uint8_t  pad[2]         = {0};
+        uint8_t  from_inquiry   = 0u;    // Wave 5: strictly inquiry-derived provenance (never generic narrative!)
+        uint8_t  pad[1]         = {0};
         uint64_t last_ms        = 0;
         uint64_t last_decay_ms  = 0;
         uint64_t release_seq    = 0;
@@ -333,6 +339,17 @@ private:
         float    L_up[V4_DIM * kCDim]{};        // 64->256 lift for forward W_fwd
         float    theta_meta[kSigMetaOps * kSigMetaCond]{};  // Learned MetaLawRouter (60 floats!)
         float    theta_plast[2u * kSigMetaCond]{};          // C05: Metaplastic [eta_scale, hab_scale] (20 floats)
+        // Wave 5: Acquired differentiated epistemic appraisal law [3 x 4]:
+        //   row 0 = settle (satisfaction), row 1 = deepen (curiosity amplification), row 2 = disengage (IOR)
+        //   cols  = [relev, novelty, dh_signed, open_tension]
+        float    theta_epist[3u * 4u] = {
+             2.2f, -0.4f,  2.4f, -0.3f,   // settle: high relevance + entropy drop (confirmatory)
+             2.0f,  1.2f, -2.2f,  0.5f,   // deepen: high relevance + new ambiguity/novelty (curiosity-amplifying!)
+            -2.6f,  0.2f, -0.2f, -0.4f    // disengage: low relevance (empty check)
+        };
+        float    last_epist_cond[4]{};
+        float    last_epist_gates[3]{};
+        uint8_t  has_last_epist         = 0u;
         float    ema_meta_err           = 0.50f;            // C05: baseline error EMA for metaplastic advantage
         float    ema_ig_mean            = 0.10f;            // C05 Wave 2: self-calibrated native info-gain baseline
         float    ema_ig_var             = 0.0025f;          // C05 Wave 2: running variance for scale-invariant z-threshold
@@ -411,6 +428,7 @@ private:
     mutable std::atomic<uint64_t> atomic_queries_{0ULL};
     mutable std::atomic<uint64_t> atomic_query_hits_{0ULL};
     mutable std::atomic<uint64_t> atomic_scope_rejects_{0ULL};
+    std::atomic<uint64_t>         bank_version_{1ULL}; // Wave 5: versioned device-resident GPU snapshot counter
 };
 
 }  // namespace v4

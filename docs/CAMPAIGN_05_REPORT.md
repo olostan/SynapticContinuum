@@ -256,3 +256,43 @@ Acting on the owner & PI review of Wave 2 / E1–E3, we resolved both the cognit
 - `make -C v4 check-headers` (`nvcc` OK) and `make -C v4 run` (CUDA binary OK).
 - `v4_test_c04_significance`: **PASS** under **ASan+UBSan** and **ThreadSanitizer** (`0` errors/races).
 - `v4_test_c04_engine_revival_asan`: **PASS** under **ASan+UBSan** (`steps=12720`, `+111%` vs. W2; `max_frontiers=64`, `endo_revivals=2`, `dormant_revivals=144`, `leaks=0`, `nonfinite=0`).
+
+---
+
+## 7. Wave 5 — Differentiated Epistemic Appraisal, Device-Resident GPU `SignificanceField` & The 18-Chapter *Riverbend Almanac* Holdout
+
+### 7.1 Architectural Breakthroughs ([wave5_gpu_sig_and_riverbend.json](campaign05_evidence/wave5_gpu_sig_and_riverbend.json))
+1. **W4 Quiet Diagnosis:** Confirmed via per-interval frontier telemetry that `W4_PAR_SIG`'s `23.05 s` `no_ready_work_ms` (`act=0, del=0, infl=0.05 s`) was genuine post-story quiet because all 61 *Meadowbrook* events ended at `t ≈ 29 s` and `W4_PAR_SIG` finished endogenous propagation by `t ≈ 36.9 s` (`15.1%` active-phase SM% diluted over `60 s` to `9.26%`).
+2. **Differentiated, Acquired Epistemic Appraisal Law (`theta_epist[3×4]`, `V5EP` trailer, `significance_field.{hpp,cpp}`):**
+   - Replaced Wave 4's binary tension-closure reflex with a continuous 3-response appraisal law `[g_settle, g_deepen, g_disengage]` over the 4D internal evidence vector `[relev, novelty, dh_signed, open_tension]`.
+   - **Curiosity-amplifying discovery:** Relevant observations that leave or increase cause ambiguity (`dh_signed <= 0.05`, `g_deepen > g_settle`) *increase* epistemic tension and reset habituation rather than extinguishing curiosity; confirmatory entropy-dropping observations settle tension proportionally to `g_settle`.
+   - **Strict inquiry-only `xsig` provenance:** Added `ConcernSlot::from_inquiry` so `c05_cross_stream_sig_hits` counts exclusively inquiry-derived resonance (dropping generic `82,612` down to clean inquiry-only `55–110`).
+3. **Versioned Device-Resident GPU `SignificanceField` (`v4/common/v4_sig_device.hpp`, `v4/backends/cuda_sig_kernels.cuh`, `cuda_backend.cu`):**
+   - Implemented a warp-uniform 128-thread/item fused CUDA kernel (`sig_query_batch_kernel`) reading a ~188 KiB `DeviceSigBankSnapshot` resident in RTX 3080 Ti L2 cache, uploaded **only when `bank_version_` changes** (zero per-batch weight transfers!).
+4. **Rich 18-Chapter Narrative Holdout — *The Riverbend Almanac* (`v4/tools/extract_v4_world_dev_c05_long.py`):**
+   - Completely disjoint world (`108` chronological events + `54` silence beats + `6` nonlinguistic look locations, train-only *Meadowbrook* PCA) covering confirmatory solvable mysteries, multi-hop deepening mysteries, unanswerable threads, and `FICTIONAL_WORLD` folktales, yielding **`81–139` clean prospective transitions per 60s run** (`316–348` across 3 seeds).
+
+### 7.2 Empirical Results
+- **Matched 60s GPU vs. CPU `SignificanceField` A/B on 18-Chapter *Riverbend Almanac* (`x299 gpu0`, `world_step_ms=350`, `obs=108`, `leaks=0`, `nf=0`):**
+
+| Arm | `prosp` | Wall / Active Comm/s | `dmon` SM% (max) | `prep_ctx_sig` | `prep_catalog` | `overlap%` | `sel_err` / `p1_err` / `p2_err` | Inq. Hits | `endo` / `xrdv` / `xsig` |
+|---|---:|---|---:|---:|---:|---:|---|---:|---|
+| **`W5_GPU_SIG`** | `81` | `4,828 / 5,045` | **`19.7% (39%)`** | **`4.53 s (2.07×)`** | `9.83 s` | `60.3%` | **`0.4120`** / `0.5324` / `0.4217` | **`7 / 10 (70.0%)`** | `3 / 2 / 110` |
+| `W5_CPU_PAR_SIG` | `95` | `5,172 / 5,384` | `16.9% (26%)` | `9.37 s` | `10.63 s` | `68.8%` | `0.4389` / `0.5600` / `0.4031` | `8 / 12 (66.7%)` | `2 / 0 / 64` |
+
+*(Measured crossover insight: `W5_GPU_SIG` cuts `prep_ctx_sig_ms` `2.07×` and lifts SM% to `19.7%` peak `39%`; chaining `stream_sig_` into `stream_compute_` via `cudaStreamWaitEvent` instead of host sync is the clear next step to recover the remaining `8.5%` overlap.)*
+
+- **3-Seed 18-Chapter *Riverbend Almanac* Developmental Evaluation (`x299 gpu1`, seeds `961–963`, forked from 15-min `W2_L0`, `leaks=0`, `nf=0`):**
+
+| Mode (3-Seed Mean / Total) | Total `prosp` | Mean `sel_err` | Mean `p1_err` | Mean `p2_err` | Inq. Hits (Prec.) | `coex` / `xrdv` / `xsig` | Total `endo_rev` |
+|---|---:|---:|---:|---:|---:|---|---:|
+| **`native` (W5 differentiated + coexisting)** | **`348`** | **`0.4088`** | **`0.5150` (3/3 seeds!)** | **`0.3961` (3/3 seeds!)** | **`15 / 25 (60.0%)`** | **`6 / 2 / 55`** | **`11`** |
+| `off` (no inquiry) | `316` | `0.4201` | `0.5544` | `0.4121` | `0 / 0` | `0 / 0 / 0` | `11` |
+| `random` (random foraging) | `317` | `0.4498` | `0.5554` | `0.4322` | `6 / 14 (42.9%)` | `7 / 1 / 5` | `11` |
+
+**Decisive Wave 5 Milestone:** Across **`348` clean prospective transitions** on a completely unseen 18-chapter narrative world, the integrated Wave 5 `native` individual beat BOTH `off` and `random` on **`sel_err` (`0.4088` vs. `0.4201`/`0.4498`), `p1_err` (`0.5150` vs. `0.5544`/`0.5554`, `3/3` seeds!), and `p2_err` (`0.3961` vs. `0.4121`/`0.4322`, `3/3` seeds!)**, achieved **`60.0%` inquiry target precision** and **`11×` higher inquiry-derived cross-stream modulation (`xsig = 55` vs. `5`)**, and **completely eliminated Wave 4's `endo_rev` suppression** (`endo = 11` matching `off = 11`).
+
+### 7.3 Wave 5 Verification
+- `make -C v4 check-headers` (`nvcc` OK with `v4_sig_device.hpp` and `cuda_sig_kernels.cuh`) and `make -C v4 run` (CUDA binary OK).
+- `v4_test_c04_significance`: **PASS** under **ASan+UBSan** and **ThreadSanitizer** (`0` errors/races, `"V5EP"` round-trip verified).
+- `v4_test_c04_engine_revival_asan`: **PASS** under **ASan+UBSan** (`steps=14820`, `+146%` vs. W2; `max_frontiers=64`, `endo_revivals=2`, `dormant_revivals=82`, `leaks=0`, `nonfinite=0`).

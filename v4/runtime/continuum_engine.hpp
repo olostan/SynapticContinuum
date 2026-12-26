@@ -717,6 +717,10 @@ private:
     mutable std::mutex             frontiers_mu_;
     mutable std::mutex             backend_upload_mu_;
 
+    // Wave 5: Versioned device-resident GPU SignificanceField snapshot tracking
+    uint64_t                       last_gpu_sig_ver_ = 0ULL;
+    DeviceSigBankSnapshot          gpu_sig_snap_scratch_{};
+
     std::vector<ObservationPacket> pending_world_pkts_;
     std::vector<FrontierDesc>      frontiers_;
     static constexpr size_t        kMaxDormantFrontiers = 512u;
