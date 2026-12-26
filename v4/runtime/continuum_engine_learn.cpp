@@ -1556,6 +1556,13 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c05_epist_law_updates\":" << m.c05_epist_law_updates
        << ",\"gpu_sig_uploads\":" << m.gpu_sig_uploads
        << ",\"gpu_sig_upload_bytes\":" << m.gpu_sig_upload_bytes
+       << ",\"c06_active_assemblies\":" << m.c06_active_assemblies
+       << ",\"c06_wide_disp\":[" << m.c06_wide_disp[0] << "," << m.c06_wide_disp[1] << "," << m.c06_wide_disp[2] << "," << m.c06_wide_disp[3] << "]"
+       << ",\"c06_mean_hist_divergence\":" << m.c06_mean_hist_divergence
+       << ",\"c06_mean_coupling_strength\":" << m.c06_mean_coupling_strength
+       << ",\"c06_reciprocal_cascades\":" << m.c06_reciprocal_cascades
+       << ",\"c06_native_expr_events\":" << m.c06_native_expr_events
+       << ",\"c06_native_expr_quiet_skips\":" << m.c06_native_expr_quiet_skips
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

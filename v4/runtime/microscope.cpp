@@ -1187,8 +1187,9 @@ std::string SemanticMicroscope::format_record_v2(const MicroscopeCaptureV2& c,
     os << ",\"max_public_release_seq\":\"" << c.max_public_release_seq << "\""
        << ",\"branch_local_steps\":" << c.branch_local_steps
        << ",\"revival_origin\":\""
-       << (c.revival_origin_kind == 2u ? "cmod_endo_retro"
-                                       : (c.revival_origin_kind == 1u ? "rdv_dormant" : "none"))
+       << (c.revival_origin_kind == 3u ? "c06_native_expr"
+           : (c.revival_origin_kind == 2u ? "cmod_endo_retro"
+                                          : (c.revival_origin_kind == 1u ? "rdv_dormant" : "none")))
        << "\""
        << ",\"revival_from_deep\":" << (c.revival_from_deep ? "true" : "false")
        << ",\"revival_source_seq\":" << c.revival_source_seq

@@ -34,12 +34,25 @@ enum class SigLawMode : uint8_t {
 };
 
 enum class SigTransplantPart : uint8_t {
-    FULL          = 0,  // Entire SignificanceField state
-    WENDO_ONLY    = 1,  // Surgical: ONLY W_endo_256 fast retrograde matrix
-    CONCERNS_ONLY = 2,  // Surgical: ONLY CMod concern prototypes
-    CAUSES_ONLY   = 3,  // Surgical: ONLY LatentInterp causes
-    ENDO_ALL      = 4,  // Combined: W_endo_256 + concerns + causes
-    META_ONLY     = 5   // Surgical: ONLY learned MetaLawRouter Theta[6x10]
+    FULL               = 0,  // Entire SignificanceField state
+    WENDO_ONLY         = 1,  // Surgical: ONLY W_endo_256 fast retrograde matrix
+    CONCERNS_ONLY      = 2,  // Surgical: ONLY CMod concern prototypes
+    CAUSES_ONLY        = 3,  // Surgical: ONLY LatentInterp causes
+    ENDO_ALL           = 4,  // Combined: W_endo_256 + concerns + causes
+    META_ONLY          = 5,  // Surgical: ONLY learned MetaLawRouter Theta[6x14]
+    DISP_LOCAL_M_ONLY  = 6,  // C06 Surgical: ONLY local assembly m_fast/m_slow/m_hist dispositions
+    DISP_RECEPTORS_ONLY = 7, // C06 Surgical: ONLY learned receptor vectors rec_r
+    DISP_COUPLING_ONLY = 8,  // C06 Surgical: ONLY cross-assembly C_couple matrix
+    DISP_WIDE_ONLY     = 9   // C06 Surgical: ONLY wider collective field M_wide
+};
+
+// C06: Competing architectural laws for functional disposition & multiscale reciprocal organization
+enum class DispositionLaw : uint8_t {
+    OFF             = 0,  // C05 V4SF v4 baseline (zero disposition modulation)
+    GLOBAL_ONLY     = 1,  // Control 1: bank-global 4D momentum vector M_wide only (no local m_k, no receptors)
+    RECEPTOR_ONLY   = 2,  // Control 2: learned per-assembly receptors r_k reading global M_wide (no local m_k, no C_jk)
+    MULTISCALE_FULL = 3,  // Candidate: overlapping assemblies + dual-timescale local m_k + m_hist + r_k + M_wide + C_jk
+    SHAM_DISP       = 4   // Control 3: compute-matched permuted/random disposition & coupling
 };
 
 // C05 Wave 2: Competing native laws for recognizing informative inquiry observations
@@ -51,11 +64,17 @@ enum class InfoGainLaw : uint8_t {
     ORACLE_EXTERNAL   = 3  // External-label comparator ONLY (upper bound)
 };
 
-constexpr uint32_t kSigMetaOps  = 6u;  // 0=INERT, 1=ROUTINE, 2=ASSOC, 3=RETRO, 4=LATENT, 5=EXPLORE
-constexpr uint32_t kSigMetaCond = 10u; // 10D strictly internal condition vector (zero oracle)
+constexpr uint32_t kSigMetaOps     = 6u;  // 0=INERT, 1=ROUTINE, 2=ASSOC, 3=RETRO, 4=LATENT, 5=EXPLORE
+constexpr uint32_t kSigDispDim     = 4u;  // C06: 4D unnamed functional disposition coordinates
+constexpr uint32_t kSigMetaCond    = 14u; // C06: 10D C05 internal condition + 4D evoked disposition
+constexpr size_t   kSigMaxAssemblies = 12u; // C06: overlapping dynamic assemblies (Simmball/reciprocal field)
 
 struct SignificanceConfig {
     SigLawMode mode               = SigLawMode::OFF;
+    DispositionLaw disp_law       = DispositionLaw::OFF; // C06: competing disposition / multiscale organization laws
+    bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
+    bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
+    float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
     bool       inhibit_silence    = false;  // Control: disable retrograde silence sweeps
     bool       freeze_meta_router = false;  // Control: use acquired Theta without post-fork updates
     bool       enable_native_conflict = true; // Native Familiarity x PredErr conflict discovery
@@ -113,7 +132,45 @@ struct SignificanceStats {
     uint64_t native_empty_rejects    = 0;     // C05 Wave 2: uninformative observations rejected (IOR updated, no W_fwd pollution)
     uint64_t native_disengagements   = 0;     // C05 Wave 2: unresolvable threads cleanly disengaged to quiet
     uint64_t epist_law_updates       = 0;     // C05 Wave 6: native developmental updates to acquired theta_epist[3x4]
+    uint32_t active_assemblies       = 0;     // C06: active overlapping dynamic assemblies
+    float    wide_disp[kSigDispDim]{};        // C06: wider collective modulatory field M_wide[4]
+    float    mean_hist_divergence    = 0.0f;  // C06: mean ||m_slow - m_hist|| across assemblies with preserved history
+    float    mean_coupling_strength  = 0.0f;  // C06: mean |C_jk| across nonzero sparse cross-assembly links
+    uint64_t reciprocal_cascades     = 0;     // C06: count of significant cross-assembly return modulations
+    uint64_t native_expr_events      = 0;     // C06: count of native prelinguistic expressive events emitted
+    uint64_t native_expr_quiet_skips = 0;     // C06: count of legitimate silent abstentions on expression checks
     uint64_t max_public_release_seq  = 0;
+};
+
+// C06: Read-only diagnostic & microscope snapshot of the evoked disposition for a cue
+struct DispositionReadout {
+    bool     valid               = false;
+    int      top_assembly        = -1;
+    uint32_t active_overlap      = 0u;    // number of overlapping assemblies recruited simultaneously (>1 => overlap!)
+    float    m_local[kSigDispDim]{};      // evoked effective local+return disposition
+    float    m_slow[kSigDispDim]{};       // evoked tonic acquired disposition
+    float    m_hist[kSigDispDim]{};       // preserved earliest strong historical disposition
+    float    m_wide[kSigDispDim]{};       // bank wider collective field M_wide
+    float    m_return[kSigDispDim]{};     // pure macro->micro + cross-assembly return component
+    float    hist_divergence     = 0.0f;  // ||m_slow - m_hist|| (nonzero after revision without erasure!)
+    float    eff_meta_temp       = 0.70f; // Shine-inspired dynamic attractor temperature
+    float    priority_boost      = 0.0f;  // disposition-driven memory/frontier accessibility boost
+    float    inquiry_mult        = 1.0f;  // disposition-driven inquiry willingness multiplier
+};
+
+// C06: Native prelinguistic expressive event (zero LLM, zero timer, efference-copy habituated)
+struct NativeExpressionEvent {
+    bool     wants_to_express    = false;
+    uint8_t  scope_bucket        = 0u;
+    uint32_t time_domain_id      = 1u;
+    int      assembly_id         = -1;
+    float    drive               = 0.0f;
+    float    hist_divergence     = 0.0f;
+    float    local_m[kSigDispDim]{};
+    float    wide_m[kSigDispDim]{};
+    float    hist_m[kSigDispDim]{};
+    uint64_t source_cue_seq      = 0ULL;
+    float    payload_z256[V4_DIM]{};
 };
 
 struct NativeInquiryProposal {
@@ -251,6 +308,22 @@ public:
                           uint32_t time_domain_id,
                           uint8_t scope_kind) const;
 
+    // C06: Query evoked functional disposition for any observation/cue (microscope & causal tests)
+    DispositionReadout query_disposition(const float z_cue[V4_DIM],
+                                         uint32_t time_domain_id,
+                                         uint8_t scope_kind) const;
+
+    // C06: Native prelinguistic expressive initiative (efference-copy habituated, legitimate silence)
+    NativeExpressionEvent query_native_expression(uint64_t lifetime_ms,
+                                                  uint32_t time_domain_id,
+                                                  uint8_t scope_kind,
+                                                  uint64_t seq_cap = 0ULL);
+
+    // C06: Direct perturbation of wider collective field M_wide (for causal macro->micro intervention tests)
+    void perturb_wide_disposition(uint32_t time_domain_id,
+                                  uint8_t scope_kind,
+                                  const float delta_m[kSigDispDim]);
+
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
@@ -326,6 +399,26 @@ private:
         uint64_t last_decay_ms  = 0;
     };
 
+    // C06: Overlapping Dynamic Assembly (Simmball / Multiscale Reciprocal Disposition Field)
+    struct AssemblySlot {
+        float    proto[kCDim]{};             // Drifting radial prototype in 64D Hadamard space
+        float    z_anchor[V4_DIM]{};         // Representative 256D anchor for native expressive payload
+        float    m_fast[kSigDispDim]{};      // Fast phasic functional condition (tau ~ 20s)
+        float    m_slow[kSigDispDim]{};      // Slow tonic acquired disposition (tau ~ 600s, persists across silence)
+        float    m_hist[kSigDispDim]{};      // Preserved earliest strong historical disposition (revision without erasure!)
+        float    m_ret[kSigDispDim]{};       // Latest macro->micro + cross-assembly return modulation
+        float    rec_r[kSigDispDim]{};       // Learned receptor vector to wider field M_wide
+        float    activity_ema   = 0.0f;      // Recent activation EMA (for lagged Hebbian C_couple learning)
+        float    pred_err_ema   = 0.50f;     // Local predictability baseline for Eldar-style momentum
+        float    expr_hab       = 0.0f;      // Efference-copy expressive habituation (prevents spamming)
+        uint32_t exposure_count = 0u;
+        uint8_t  has_hist       = 0u;        // 1 once m_hist captured a strong initial disposition
+        uint8_t  pad[3]         = {0};
+        uint64_t last_ms        = 0ULL;
+        uint64_t last_decay_ms  = 0ULL;
+        uint64_t release_seq    = 0ULL;
+    };
+
     struct ContextBank {
         uint8_t  scope_bucket           = 0u;
         uint8_t  pad[3]                 = {0};
@@ -364,6 +457,12 @@ private:
         size_t                       deep_scan_cursor = 0;
         std::vector<ConcernSlot>     concerns;
         std::vector<LatentCauseSlot> causes;
+        // C06: Overlapping Dynamic Assemblies + Wider Collective Field + Sparse Cross-Assembly Coupling
+        std::vector<AssemblySlot>    assemblies;
+        float                        M_wide[kSigDispDim]{};
+        float                        C_couple[kSigMaxAssemblies * kSigMaxAssemblies]{};
+        uint64_t                     last_wide_decay_ms = 0ULL;
+        uint64_t                     last_expr_ms       = 0ULL;
     };
 
     ContextBank* find_bank_locked(uint8_t sb, uint32_t td);
@@ -418,6 +517,20 @@ private:
                                      float revision_sign,
                                      uint64_t lifetime_ms,
                                      uint64_t release_seq);
+    void update_assemblies_locked(ContextBank& b,
+                                  const float z_from[V4_DIM],
+                                  const float z_to[V4_DIM],
+                                  const float xf[kCDim],
+                                  const float xt[kCDim],
+                                  float surprise,
+                                  float pre_fam,
+                                  bool eff_rev,
+                                  float eff_sign,
+                                  uint64_t lifetime_ms,
+                                  uint64_t release_seq);
+    void eval_disposition_locked(const ContextBank& b,
+                                 const float xq[kCDim],
+                                 DispositionReadout& out) const;
     void refresh_stats_locked();
 
     mutable std::shared_mutex mu_;

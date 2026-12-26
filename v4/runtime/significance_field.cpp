@@ -64,7 +64,7 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 4u;           // V4SF v4: Zero-Oracle InfoGain + Native IOR + Cached LC keys
+constexpr uint32_t kV4SFVersion = 5u;           // V4SF v5: C06 Reciprocal Disposition & Assembly Field + Native Expression
 
 }  // namespace
 
@@ -358,6 +358,12 @@ void SignificanceField::build_cond_vec_locked(const ContextBank& b,
     out_cond[7] = (b.scope_bucket == 1u) ? 0.5f : -0.5f;
     out_cond[8] = in_silence ? 0.5f : -0.5f;
     out_cond[9] = 0.25f;  // small bias
+    // C06: Evoked 4D functional disposition coordinates [10..13]
+    DispositionReadout disp{};
+    eval_disposition_locked(b, xq, disp);
+    for (uint32_t d = 0; d < kSigDispDim; ++d) {
+        out_cond[10u + d] = v4_clamp(disp.m_local[d] * 0.5f, -0.5f, 0.5f);
+    }
 }
 
 void SignificanceField::route_meta_locked(const ContextBank& b,
@@ -365,7 +371,14 @@ void SignificanceField::route_meta_locked(const ContextBank& b,
                                           float out_w[kSigMetaOps]) const {
     float logits[kSigMetaOps]{};
     float mx = -1e9f;
-    const float temp = v4_maxf(cfg_.meta_temp, 0.1f);
+    // C06: Shine-inspired dynamic attractor temperature from evoked disposition cond[10..11]
+    // High volatility (cond[11] > 0) or negative momentum (cond[10] < 0) flattens attractor landscape!
+    float temp = v4_maxf(cfg_.meta_temp, 0.1f);
+    if (cfg_.disp_law != DispositionLaw::OFF) {
+        const float m_mom = cond[10] * 2.0f;
+        const float m_vol = cond[11] * 2.0f;
+        temp = v4_clamp(temp * std::exp(0.45f * m_vol - 0.30f * m_mom), 0.35f, 1.60f);
+    }
     for (uint32_t l = 0; l < kSigMetaOps; ++l) {
         float s = 0.0f;
         for (uint32_t j = 0; j < kSigMetaCond; ++j) s += b.theta_meta[l * kSigMetaCond + j] * cond[j];
@@ -666,6 +679,293 @@ void SignificanceField::update_latent_causes_locked(ContextBank& b,
     }
 }
 
+void SignificanceField::eval_disposition_locked(const ContextBank& b,
+                                                const float xq[kCDim],
+                                                DispositionReadout& out) const {
+    out = DispositionReadout{};
+    out.eff_meta_temp = v4_maxf(cfg_.meta_temp, 0.1f);
+    for (uint32_t d = 0; d < kSigDispDim; ++d) out.m_wide[d] = b.M_wide[d];
+    if (cfg_.disp_law == DispositionLaw::OFF) return;
+
+    if (cfg_.disp_law == DispositionLaw::GLOBAL_ONLY) {
+        out.valid = true;
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            out.m_local[d] = b.M_wide[d];
+            out.m_slow[d]  = b.M_wide[d];
+            out.m_return[d] = b.M_wide[d];
+        }
+    } else if (!b.assemblies.empty()) {
+        float weights[kSigMaxAssemblies]{};
+        float wsum = 0.0f;
+        float best_s = -1e9f;
+        int best_k = -1;
+        uint32_t overlap = 0u;
+        const size_t K = std::min(b.assemblies.size(), kSigMaxAssemblies);
+        for (size_t k = 0; k < K; ++k) {
+            const float s = dot_n(xq, b.assemblies[k].proto, kCDim);
+            if (s > best_s) { best_s = s; best_k = static_cast<int>(k); }
+            if (s > 0.25f) {
+                weights[k] = std::exp(4.0f * (s - 0.25f));
+                wsum += weights[k];
+                overlap += 1u;
+            }
+        }
+        if (wsum <= 1e-6f && best_k >= 0 && best_s > 0.12f) {
+            weights[static_cast<size_t>(best_k)] = 1.0f;
+            wsum = 1.0f;
+            overlap = 1u;
+        }
+        out.top_assembly = best_k;
+        out.active_overlap = overlap;
+        if (wsum > 1e-6f) {
+            out.valid = true;
+            for (size_t k = 0; k < K; ++k) {
+                if (weights[k] <= 0.0f) continue;
+                const float wk = weights[k] / wsum;
+                const auto& a = b.assemblies[k];
+                for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                    if (cfg_.disp_law == DispositionLaw::RECEPTOR_ONLY) {
+                        const float rv = std::tanh(a.rec_r[d] * b.M_wide[d]);
+                        out.m_local[d]  += wk * rv;
+                        out.m_slow[d]   += wk * rv;
+                        out.m_return[d] += wk * rv;
+                    } else {
+                        const float ret_d = cfg_.sever_coupling
+                                                ? std::tanh(a.rec_r[d] * b.M_wide[d])
+                                                : a.m_ret[d];
+                        const float eff_d = v4_clamp(0.45f * a.m_fast[d] + 0.55f * a.m_slow[d] + 0.30f * ret_d,
+                                                     -1.0f, 1.0f);
+                        out.m_local[d]  += wk * eff_d;
+                        out.m_slow[d]   += wk * a.m_slow[d];
+                        out.m_hist[d]   += wk * (a.has_hist ? a.m_hist[d] : a.m_slow[d]);
+                        out.m_return[d] += wk * ret_d;
+                    }
+                }
+            }
+            if (cfg_.disp_law == DispositionLaw::SHAM_DISP) {
+                uint64_t h = static_cast<uint64_t>(b.obs_writes * 2654435761ULL) ^
+                             static_cast<uint64_t>(std::fabs(xq[0]) * 1e6f);
+                for (uint32_t d = kSigDispDim - 1u; d > 0u; --d) {
+                    uint32_t j = static_cast<uint32_t>(splitmix64_next(h) % (d + 1u));
+                    std::swap(out.m_local[d], out.m_local[j]);
+                }
+                const float flip = ((splitmix64_next(h) & 1ULL) == 0ULL) ? 1.0f : -1.0f;
+                for (uint32_t d = 0; d < kSigDispDim; ++d) out.m_local[d] *= flip;
+            }
+        }
+    }
+
+    double hd_sq = 0.0;
+    for (uint32_t d = 0; d < kSigDispDim; ++d) {
+        const double diff = static_cast<double>(out.m_slow[d]) - static_cast<double>(out.m_hist[d]);
+        hd_sq += diff * diff;
+    }
+    out.hist_divergence = static_cast<float>(std::sqrt(hd_sq));
+    out.eff_meta_temp = v4_clamp(
+        v4_maxf(cfg_.meta_temp, 0.1f) * std::exp(0.45f * out.m_local[1] - 0.30f * out.m_local[0]),
+        0.35f, 1.60f);
+    out.priority_boost = v4_clamp(
+        0.38f * v4_maxf(0.0f, out.m_local[1] - 0.35f * out.m_local[0] + 0.30f * out.m_local[3]),
+        0.0f, 0.50f);
+    out.inquiry_mult = v4_clamp(
+        1.0f + 0.65f * out.m_local[1] - 0.45f * out.m_local[0] + 0.30f * out.m_local[3],
+        0.35f, 1.85f);
+}
+
+void SignificanceField::update_assemblies_locked(ContextBank& b,
+                                                 const float z_from[V4_DIM],
+                                                 const float z_to[V4_DIM],
+                                                 const float xf[kCDim],
+                                                 const float xt[kCDim],
+                                                 float surprise,
+                                                 float pre_fam,
+                                                 bool eff_rev,
+                                                 float eff_sign,
+                                                 uint64_t lifetime_ms,
+                                                 uint64_t release_seq) {
+    if (cfg_.disp_law == DispositionLaw::OFF || cfg_.freeze_disposition) return;
+    (void)xt;
+
+    // 1. Decay wider field M_wide and existing assembly fast/slow/hab states
+    if (b.last_wide_decay_ms > 0ULL && lifetime_ms > b.last_wide_decay_ms) {
+        const float dt_s = static_cast<float>(lifetime_ms - b.last_wide_decay_ms) * 0.001f;
+        const float dec_w = std::exp(-dt_s / 30.0f);
+        for (uint32_t d = 0; d < kSigDispDim; ++d) b.M_wide[d] *= dec_w;
+    }
+    b.last_wide_decay_ms = lifetime_ms;
+
+    float prev_act[kSigMaxAssemblies]{};
+    float prev_eff[kSigMaxAssemblies][kSigDispDim]{};
+    const size_t K0 = std::min(b.assemblies.size(), kSigMaxAssemblies);
+    for (size_t k = 0; k < K0; ++k) {
+        auto& a = b.assemblies[k];
+        if (a.last_decay_ms > 0ULL && lifetime_ms > a.last_decay_ms) {
+            const float dt_s = static_cast<float>(lifetime_ms - a.last_decay_ms) * 0.001f;
+            const float df = std::exp(-dt_s / 20.0f);
+            const float ds = std::exp(-dt_s / 600.0f);
+            const float dh = std::exp(-dt_s / 35.0f);
+            const float da = std::exp(-dt_s / 15.0f);
+            for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                a.m_fast[d] *= df;
+                a.m_slow[d] *= ds;
+            }
+            a.expr_hab *= dh;
+            a.activity_ema *= da;
+        }
+        a.last_decay_ms = lifetime_ms;
+        prev_act[k] = a.activity_ema;
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            prev_eff[k][d] = v4_clamp(0.45f * a.m_fast[d] + 0.55f * a.m_slow[d] + 0.30f * a.m_ret[d], -1.0f, 1.0f);
+        }
+    }
+
+    // 2. Soft overlapping recruitment by radial prototype similarity to xf (anchor cue)
+    float max_sim = -1.0f;
+    float act_w[kSigMaxAssemblies]{};
+    float act_sum = 0.0f;
+    for (size_t k = 0; k < K0; ++k) {
+        const float s = dot_n(xf, b.assemblies[k].proto, kCDim);
+        if (s > max_sim) max_sim = s;
+        if (s > 0.32f) {
+            act_w[k] = std::exp(4.0f * (s - 0.32f));
+            act_sum += act_w[k];
+        }
+    }
+
+    // Spawn a new assembly if the cue is distinct from existing radial prototypes
+    if (max_sim < 0.48f) {
+        AssemblySlot na{};
+        std::memcpy(na.proto, xf, sizeof(na.proto));
+        if (z_from) std::memcpy(na.z_anchor, z_from, sizeof(na.z_anchor));
+        // Seed weakly heterogeneous receptors (Marder-style diversity, deterministic from prototype hash)
+        uint64_t rh = static_cast<uint64_t>(b.assemblies.size() + 1u) * 0x9E3779B97F4A7C15ULL ^
+                      static_cast<uint64_t>(std::fabs(xf[0]) * 1e6f);
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            const float rv = static_cast<float>(static_cast<int32_t>(splitmix64_next(rh) & 0xFFFFu) - 32768) / 32768.0f;
+            na.rec_r[d] = 0.35f * rv;
+        }
+        na.last_ms = lifetime_ms;
+        na.last_decay_ms = lifetime_ms;
+        na.release_seq = release_seq;
+        size_t slot_idx = b.assemblies.size();
+        if (b.assemblies.size() < kSigMaxAssemblies) {
+            b.assemblies.push_back(na);
+        } else {
+            size_t vic = 0u;
+            float low = 1e9f;
+            for (size_t k = 0; k < kSigMaxAssemblies; ++k) {
+                const float score = b.assemblies[k].activity_ema + 0.5f * norm_n(b.assemblies[k].m_slow, kSigDispDim);
+                if (score < low) { low = score; vic = k; }
+            }
+            slot_idx = vic;
+            b.assemblies[vic] = na;
+            for (size_t j = 0; j < kSigMaxAssemblies; ++j) {
+                b.C_couple[vic * kSigMaxAssemblies + j] = 0.0f;
+                b.C_couple[j * kSigMaxAssemblies + vic] = 0.0f;
+            }
+        }
+        act_w[slot_idx] = 1.0f;
+        act_sum += 1.0f;
+    }
+
+    const size_t K = std::min(b.assemblies.size(), kSigMaxAssemblies);
+    if (act_sum <= 1e-6f) return;
+
+    // 3. Update recruited assemblies: local 4D functional drive, macro->micro return, m_hist preservation, C_couple
+    float emit_wide[kSigDispDim]{};
+    for (size_t k = 0; k < K; ++k) {
+        if (act_w[k] <= 0.0f) continue;
+        const float ak = act_w[k] / act_sum;
+        auto& a = b.assemblies[k];
+
+        // Gentle radial prototype drift toward cue
+        for (uint32_t i = 0; i < kCDim; ++i) a.proto[i] = (1.0f - 0.12f * ak) * a.proto[i] + (0.12f * ak) * xf[i];
+        normalize_n(a.proto, kCDim);
+        if (z_to && ak > 0.45f) std::memcpy(a.z_anchor, z_to, sizeof(a.z_anchor));
+
+        // 4D unnamed functional drive u[0..3] — self-calibrated against bank baseline ema_meta_err!
+        //   u[0]: Eldar predictability momentum (positive when calmer/more predictable than baseline, negative when erratic)
+        //   u[1]: Volatility / epistemic tension (high on surprising familiar breaks or contradictions; cools on calm predictability)
+        //   u[2]: Grounded familiarity / comfort
+        //   u[3]: Macro->micro + sparse cross-assembly reciprocal return
+        const float base_err = v4_clamp(0.50f * b.ema_meta_err + 0.50f * a.pred_err_ema, 0.25f, 0.90f);
+        const float err_delta = base_err - surprise; // >0 = calmer/more predictable than baseline; <0 = erratic!
+        const float mom_raw = 2.20f * err_delta + (eff_rev ? 0.55f * eff_sign : 0.0f);
+        const float u0 = v4_clamp(mom_raw, -1.0f, 1.0f);
+        const float vol_raw = (eff_rev && eff_sign <= 0.0f ? 0.85f : 0.0f) +
+                              2.00f * v4_maxf(0.0f, -err_delta) * (0.45f + 0.55f * pre_fam) -
+                              1.40f * v4_maxf(0.0f, err_delta);
+        const float u1 = v4_clamp(vol_raw, -0.70f, 1.0f);
+        const float u2 = v4_clamp((0.35f + 0.65f * pre_fam) * (err_delta >= 0.0f ? 0.90f : 0.15f), 0.0f, 1.0f);
+
+        // Compute macro->micro + sparse cross-assembly return modulation
+        float cross_ret[kSigDispDim]{};
+        if (cfg_.disp_law == DispositionLaw::MULTISCALE_FULL && !cfg_.sever_coupling) {
+            for (size_t j = 0; j < K0; ++j) {
+                if (j == k || prev_act[j] < 0.05f) continue;
+                const float ckj = b.C_couple[k * kSigMaxAssemblies + j];
+                if (std::fabs(ckj) < 0.03f) continue;
+                for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                    cross_ret[d] += ckj * prev_act[j] * prev_eff[j][d];
+                }
+            }
+        }
+        const float cross_norm = norm_n(cross_ret, kSigDispDim);
+        if (cross_norm > 0.06f) stats_.reciprocal_cascades += 1ULL;
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            a.m_ret[d] = std::tanh(a.rec_r[d] * b.M_wide[d] + 0.55f * cross_ret[d]);
+        }
+        const float u3 = v4_clamp(0.50f * (a.m_ret[1] - a.m_ret[0]) + 0.50f * cross_norm, -1.0f, 1.0f);
+        const float u[kSigDispDim] = {u0, u1, u2, u3};
+
+        const float af = v4_clamp(0.45f * ak, 0.05f, 0.55f);
+        const float as = v4_clamp(0.24f * ak, 0.04f, 0.32f);
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            a.m_fast[d] = v4_clamp((1.0f - af) * a.m_fast[d] + af * u[d], -1.0f, 1.0f);
+            a.m_slow[d] = v4_clamp((1.0f - as) * a.m_slow[d] + as * u[d], -1.0f, 1.0f);
+            // Adapt receptor weights r_k online from correlation of M_wide with local predictability momentum
+            a.rec_r[d] = v4_clamp(0.995f * a.rec_r[d] + 0.10f * ak * u0 * b.M_wide[d], -1.0f, 1.0f);
+        }
+        a.pred_err_ema = 0.80f * a.pred_err_ema + 0.20f * v4_clamp(surprise, 0.0f, 1.5f);
+        a.activity_ema = v4_clamp(0.65f * a.activity_ema + 0.35f * ak, 0.0f, 1.0f);
+        // Event-driven efference-copy recovery: new experience on this assembly restores expressive readiness!
+        a.expr_hab *= (1.0f - 0.65f * ak);
+        a.exposure_count += 1u;
+        a.last_ms = lifetime_ms;
+        if (release_seq > a.release_seq) a.release_seq = release_seq;
+
+        // Preserve earliest strong acquired disposition in m_hist (NEVER overwritten on later revision!)
+        if (!a.has_hist && a.exposure_count >= 3u && norm_n(a.m_slow, kSigDispDim) >= 0.18f) {
+            std::memcpy(a.m_hist, a.m_slow, sizeof(a.m_hist));
+            a.has_hist = 1u;
+        }
+
+        // Compact micro->macro emission into wider collective field
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            const float eff_d = v4_clamp(0.45f * a.m_fast[d] + 0.55f * a.m_slow[d] + 0.30f * a.m_ret[d], -1.0f, 1.0f);
+            emit_wide[d] += ak * eff_d;
+        }
+
+        // Sparse lagged Hebbian cross-assembly coupling C[k <- j]
+        if (cfg_.disp_law == DispositionLaw::MULTISCALE_FULL && !cfg_.sever_coupling && ak >= 0.15f) {
+            for (size_t j = 0; j < K0; ++j) {
+                if (j == k) continue;
+                float& ckj = b.C_couple[k * kSigMaxAssemblies + j];
+                ckj *= 0.992f;
+                if (prev_act[j] >= 0.06f) {
+                    ckj = v4_clamp(ckj + 0.22f * ak * prev_act[j], -0.85f, 0.85f);
+                }
+                if (std::fabs(ckj) < 0.02f) ckj = 0.0f;
+            }
+        }
+    }
+
+    // Update wider collective field M_wide
+    for (uint32_t d = 0; d < kSigDispDim; ++d) {
+        b.M_wide[d] = v4_clamp(0.84f * b.M_wide[d] + 0.16f * emit_wide[d], -1.0f, 1.0f);
+    }
+}
+
 void SignificanceField::refresh_stats_locked() {
     bank_version_.fetch_add(1ULL, std::memory_order_release);
     double s_rev = 0.0, s_endo = 0.0, sig_sum = 0.0, ten_sum = 0.0;
@@ -706,6 +1006,39 @@ void SignificanceField::refresh_stats_locked() {
         for (uint32_t l = 0; l < kSigMetaOps; ++l) stats_.meta_law_w[l] = mw_sum[l] / static_cast<float>(mw_cnt);
         stats_.meta_eta_scale = static_cast<float>(eta_sum / static_cast<double>(mw_cnt));
         stats_.meta_hab_scale = static_cast<float>(hab_sum / static_cast<double>(mw_cnt));
+    }
+    // C06: Aggregate assembly & disposition statistics
+    uint32_t n_asm = 0u, n_hist = 0u, n_cpl = 0u;
+    double hd_sum = 0.0, cpl_sum = 0.0;
+    float wide_sum[kSigDispDim]{};
+    uint32_t wide_cnt = 0u;
+    for (const auto& b : banks_) {
+        n_asm += static_cast<uint32_t>(b.assemblies.size());
+        if (b.obs_writes > 0ULL) {
+            for (uint32_t d = 0; d < kSigDispDim; ++d) wide_sum[d] += b.M_wide[d];
+            wide_cnt += 1u;
+        }
+        for (const auto& a : b.assemblies) {
+            if (a.has_hist) {
+                double sq = 0.0;
+                for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                    const double df = static_cast<double>(a.m_slow[d]) - static_cast<double>(a.m_hist[d]);
+                    sq += df * df;
+                }
+                hd_sum += std::sqrt(sq);
+                n_hist += 1u;
+            }
+        }
+        for (size_t i = 0; i < kSigMaxAssemblies * kSigMaxAssemblies; ++i) {
+            const float av = std::fabs(b.C_couple[i]);
+            if (av >= 0.03f) { cpl_sum += static_cast<double>(av); n_cpl += 1u; }
+        }
+    }
+    stats_.active_assemblies = n_asm;
+    stats_.mean_hist_divergence = (n_hist > 0u) ? static_cast<float>(hd_sum / static_cast<double>(n_hist)) : 0.0f;
+    stats_.mean_coupling_strength = (n_cpl > 0u) ? static_cast<float>(cpl_sum / static_cast<double>(n_cpl)) : 0.0f;
+    for (uint32_t d = 0; d < kSigDispDim; ++d) {
+        stats_.wide_disp[d] = (wide_cnt > 0u) ? (wide_sum[d] / static_cast<float>(wide_cnt)) : 0.0f;
     }
 }
 
@@ -849,6 +1182,13 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
         surprise = v4_clamp(1.0f - dot_n(pred, xt, kCDim), 0.0f, 2.0f);
     }
 
+    // C06: Local disposition causally modulates write plasticity (volatile => faster adaptation; calm => consolidation)
+    if (cfg_.disp_law != DispositionLaw::OFF && bank->obs_writes >= 2ULL) {
+        DispositionReadout dr_p{};
+        eval_disposition_locked(*bank, xf, dr_p);
+        eta_scale = v4_clamp(eta_scale * (1.0f + 0.35f * dr_p.m_local[1] - 0.25f * dr_p.m_local[0]), 0.40f, 1.95f);
+    }
+
     const float gate = v4_clamp(0.40f + 0.60f * surprise, 0.30f, 1.0f) * eta_scale;
     gated_delta_write(bank->W_fwd, xf, xt, kCDim, kCDim, cfg_.alpha_fwd, v4_clamp(cfg_.eta_fwd * gate, 0.15f, 1.15f));
     cap_frob(bank->W_fwd, kCDim * kCDim, cfg_.max_frob_norm);
@@ -946,6 +1286,12 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
         cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) {
         update_latent_causes_locked(*bank, z_prev, z_curr, xf, xt, surprise,
                                     eff_rev, eff_sign, lifetime_ms, public_release_seq);
+    }
+
+    // C06: Update overlapping dynamic assemblies & multiscale reciprocal disposition field
+    if (cfg_.disp_law != DispositionLaw::OFF) {
+        update_assemblies_locked(*bank, z_prev, z_curr, xf, xt, surprise, pre_fam,
+                                 eff_rev, eff_sign, lifetime_ms, public_release_seq);
     }
 
     // Wave 6: Native developmental learning for theta_epist[3x4] from lived subsequent evidence!
@@ -1330,7 +1676,13 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
             if (seq_cap > 0ULL && c.release_seq > seq_cap) continue;
             if (c.is_secondary) continue;
             const float sat = std::exp(-static_cast<float>(c.revisit_count) / 8.0f);
-            const float urg = lead_weight * c.tension * (1.0f - c.resolution) *
+            float disp_mult = 1.0f;
+            if (cfg_.disp_law != DispositionLaw::OFF) {
+                DispositionReadout dr{};
+                eval_disposition_locked(*b, c.dir, dr);
+                disp_mult = dr.inquiry_mult;
+            }
+            const float urg = lead_weight * disp_mult * c.tension * (1.0f - c.resolution) *
                               (1.0f - v4_clamp(c.hab, 0.0f, 0.95f)) * sat;
             if (urg > best_urg) {
                 best_urg = urg;
@@ -1663,7 +2015,10 @@ void SignificanceField::query_frontier_priority_batch(const float* z_heads,
         float best = 0.0f;
         for (const auto& c : bank->concerns) {
             const float sim = dot_n(xq, c.dir, kCDim);
-            if (sim > 0.35f) best = v4_maxf(best, sim * c.sig * (1.0f - 0.50f * c.hab));
+            if (sim > 0.35f) {
+                const float open_t = cfg_.enable_tension_dynamics ? (c.tension * (1.0f - c.resolution)) : 0.0f;
+                best = v4_maxf(best, sim * (c.sig + 0.50f * open_t) * (1.0f - 0.50f * c.hab));
+            }
         }
         if (use_causes) {
             for (const auto& lc : bank->causes) {
@@ -1679,6 +2034,11 @@ void SignificanceField::query_frontier_priority_batch(const float* z_heads,
                 }
                 if (s > 0.35f) best = v4_maxf(best, s * lc.sig * (1.0f - 0.50f * lc.hab));
             }
+        }
+        if (cfg_.disp_law != DispositionLaw::OFF) {
+            DispositionReadout dr{};
+            eval_disposition_locked(*bank, xq, dr);
+            best = v4_clamp(best + dr.priority_boost, 0.0f, 1.0f);
         }
         out_priorities[i] = v4_clamp(best, 0.0f, 1.0f);
     }
@@ -1699,7 +2059,10 @@ float SignificanceField::query_frontier_priority(const float z_head[V4_DIM],
     float best = 0.0f;
     for (const auto& c : bank->concerns) {
         const float sim = dot_n(xq, c.dir, kCDim);
-        if (sim > 0.35f) best = v4_maxf(best, sim * c.sig * (1.0f - 0.50f * c.hab));
+        if (sim > 0.35f) {
+            const float open_t = cfg_.enable_tension_dynamics ? (c.tension * (1.0f - c.resolution)) : 0.0f;
+            best = v4_maxf(best, sim * (c.sig + 0.50f * open_t) * (1.0f - 0.50f * c.hab));
+        }
     }
     if (cfg_.mode == SigLawMode::LATENT_INTERP || cfg_.mode == SigLawMode::HYBRID_DYN ||
         cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) {
@@ -1717,7 +2080,147 @@ float SignificanceField::query_frontier_priority(const float z_head[V4_DIM],
             if (s > 0.35f) best = v4_maxf(best, s * lc.sig * (1.0f - 0.50f * lc.hab));
         }
     }
+    if (cfg_.disp_law != DispositionLaw::OFF) {
+        DispositionReadout dr{};
+        eval_disposition_locked(*bank, xq, dr);
+        best = v4_clamp(best + dr.priority_boost, 0.0f, 1.0f);
+    }
     return v4_clamp(best, 0.0f, 1.0f);
+}
+
+DispositionReadout SignificanceField::query_disposition(const float z_cue[V4_DIM],
+                                                        uint32_t time_domain_id,
+                                                        uint8_t scope_kind) const {
+    DispositionReadout out{};
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    if (!z_cue) return out;
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    const ContextBank* bank = find_bank_locked(sb, td);
+    if (!bank || bank->obs_writes < 1ULL) return out;
+    float xq[kCDim]{};
+    proj_c(*bank, z_cue, xq);
+    eval_disposition_locked(*bank, xq, out);
+    return out;
+}
+
+NativeExpressionEvent SignificanceField::query_native_expression(uint64_t lifetime_ms,
+                                                                 uint32_t time_domain_id,
+                                                                 uint8_t scope_kind,
+                                                                 uint64_t seq_cap) {
+    NativeExpressionEvent out{};
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    if (cfg_.mode == SigLawMode::OFF || cfg_.disp_law == DispositionLaw::OFF) return out;
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    ContextBank* bank = find_bank_locked(sb, td);
+    if (!bank || bank->assemblies.empty()) {
+        stats_.native_expr_quiet_skips += 1ULL;
+        return out;
+    }
+    // Bank-level efference-copy refractory (prevents multi-assembly chattering, preserves legitimate quiet!)
+    if (bank->last_expr_ms > 0ULL && lifetime_ms < bank->last_expr_ms + 6000ULL) {
+        stats_.native_expr_quiet_skips += 1ULL;
+        return out;
+    }
+
+    int best_k = -1;
+    float best_drive = 0.0f;
+    float best_hd = 0.0f;
+    float best_loc[kSigDispDim]{};
+    for (size_t k = 0; k < bank->assemblies.size(); ++k) {
+        auto& a = bank->assemblies[k];
+        if (a.last_decay_ms > 0ULL && lifetime_ms > a.last_decay_ms) {
+            const float dt_s = static_cast<float>(lifetime_ms - a.last_decay_ms) * 0.001f;
+            const float df = std::exp(-dt_s / 20.0f);
+            for (uint32_t d = 0; d < kSigDispDim; ++d) a.m_fast[d] *= df;
+            // NOTE (C06 Wave 3): expr_hab does NOT decay on wall-clock silence!
+            // It only recovers when new experience/revival perturbs the assembly — guaranteeing
+            // 100% legitimate quiet after expressing a state once (zero repetitive chattering)!
+            a.last_decay_ms = lifetime_ms;
+        }
+        if (seq_cap > 0ULL && a.release_seq > seq_cap) continue;
+        float loc[kSigDispDim]{};
+        double hd_sq = 0.0;
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            const float ret_d = cfg_.sever_coupling ? std::tanh(a.rec_r[d] * bank->M_wide[d]) : a.m_ret[d];
+            loc[d] = (cfg_.disp_law == DispositionLaw::GLOBAL_ONLY)
+                         ? bank->M_wide[d]
+                         : (cfg_.disp_law == DispositionLaw::RECEPTOR_ONLY
+                                ? std::tanh(a.rec_r[d] * bank->M_wide[d])
+                                : v4_clamp(0.45f * a.m_fast[d] + 0.55f * a.m_slow[d] + 0.30f * ret_d, -1.0f, 1.0f));
+            const double df = static_cast<double>(a.m_slow[d]) - static_cast<double>(a.has_hist ? a.m_hist[d] : a.m_slow[d]);
+            hd_sq += df * df;
+        }
+        const float hd = static_cast<float>(std::sqrt(hd_sq));
+        const float shift = std::fabs(a.m_fast[1] - a.m_slow[1]) + 0.5f * std::fabs(a.m_fast[0] - a.m_slow[0]);
+        // Check if any open concern aligns with this assembly (amplifies expressive urgency)
+        float open_c = 0.0f;
+        for (const auto& c : bank->concerns) {
+            if (dot_n(a.proto, c.dir, kCDim) > 0.35f) {
+                open_c = v4_maxf(open_c, c.tension * (1.0f - c.resolution) * (1.0f - c.hab));
+            }
+        }
+        const float drive = v4_clamp(
+            0.25f * shift + 0.45f * v4_maxf(0.0f, loc[1]) + 0.25f * v4_maxf(0.0f, -loc[0]) +
+            0.35f * std::fabs(loc[3]) + 0.20f * hd + 0.35f * open_c - 0.70f * a.expr_hab,
+            0.0f, 1.0f);
+        if (drive > best_drive) {
+            best_drive = drive;
+            best_k = static_cast<int>(k);
+            best_hd = hd;
+            std::memcpy(best_loc, loc, sizeof(best_loc));
+        }
+    }
+
+    if (best_k < 0 || best_drive < cfg_.expr_threshold) {
+        stats_.native_expr_quiet_skips += 1ULL;
+        return out;
+    }
+
+    auto& a = bank->assemblies[static_cast<size_t>(best_k)];
+    out.wants_to_express = true;
+    out.scope_bucket = bank->scope_bucket;
+    out.time_domain_id = bank->time_domain_id;
+    out.assembly_id = best_k;
+    out.drive = best_drive;
+    out.hist_divergence = best_hd;
+    out.source_cue_seq = a.release_seq;
+    std::memcpy(out.local_m, best_loc, sizeof(out.local_m));
+    std::memcpy(out.wide_m, bank->M_wide, sizeof(out.wide_m));
+    std::memcpy(out.hist_m, a.has_hist ? a.m_hist : a.m_slow, sizeof(out.hist_m));
+    if (cfg_.disp_law == DispositionLaw::SHAM_DISP) {
+        rand_unit_vec(sham_rng_, out.payload_z256, V4_DIM);
+    } else {
+        std::memcpy(out.payload_z256, a.z_anchor, sizeof(out.payload_z256));
+    }
+    // Event-driven efference-copy habituation: silences this assembly until genuinely new experience arrives!
+    a.expr_hab = 1.0f;
+    bank->last_expr_ms = lifetime_ms;
+    stats_.native_expr_events += 1ULL;
+    refresh_stats_locked();
+    return out;
+}
+
+void SignificanceField::perturb_wide_disposition(uint32_t time_domain_id,
+                                                 uint8_t scope_kind,
+                                                 const float delta_m[kSigDispDim]) {
+    if (!delta_m) return;
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    ContextBank* bank = find_bank_locked(sb, td);
+    if (!bank) return;
+    for (uint32_t d = 0; d < kSigDispDim; ++d) {
+        bank->M_wide[d] = v4_clamp(bank->M_wide[d] + delta_m[d], -1.0f, 1.0f);
+    }
+    // Propagate macro perturbation immediately into receptive assembly m_ret!
+    for (auto& a : bank->assemblies) {
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            a.m_ret[d] = std::tanh(a.rec_r[d] * bank->M_wide[d]);
+        }
+    }
+    refresh_stats_locked();
 }
 
 bool SignificanceField::query_interpretation(const float z_head[V4_DIM],
@@ -2010,7 +2513,20 @@ bool SignificanceField::export_device_snapshot(uint32_t time_domain_id,
     out.scope_bucket = sb;
     out.use_full256_proj = cfg_.use_full256_proj ? 1u : 0u;
     out.enable_tension_dyn = cfg_.enable_tension_dynamics ? 1u : 0u;
+    out.disp_law = static_cast<uint8_t>(cfg_.disp_law);
     out.meta_temp = cfg_.meta_temp;
+    std::memcpy(out.M_wide, bank->M_wide, sizeof(out.M_wide));
+    const size_t na = std::min<size_t>(bank->assemblies.size(), kDevSigMaxAssemblies);
+    out.n_assemblies = static_cast<uint8_t>(na);
+    for (size_t k = 0; k < na; ++k) {
+        const auto& a = bank->assemblies[k];
+        std::memcpy(out.asm_proto[k], a.proto, sizeof(out.asm_proto[k]));
+        std::memcpy(out.asm_rec_r[k], a.rec_r, sizeof(out.asm_rec_r[k]));
+        for (uint32_t d = 0; d < kDevSigDispDim; ++d) {
+            const float ret_d = cfg_.sever_coupling ? std::tanh(a.rec_r[d] * bank->M_wide[d]) : a.m_ret[d];
+            out.asm_m_eff[k][d] = v4_clamp(0.45f * a.m_fast[d] + 0.55f * a.m_slow[d] + 0.30f * ret_d, -1.0f, 1.0f);
+        }
+    }
     std::memcpy(out.mu256, bank->mu256, sizeof(out.mu256));
     std::memcpy(out.W_fwd, bank->W_fwd, sizeof(out.W_fwd));
     std::memcpy(out.W_endo_256, bank->W_endo_256, sizeof(out.W_endo_256));
@@ -2075,13 +2591,13 @@ bool SignificanceField::query_meta_regime_profile(uint32_t time_domain_id,
     const ContextBank* b = find_bank_locked(sb, td);
     if (!b) return false;
     // 5 canonical zero-centered internal condition probes (matching build_cond_vec_locked):
-    // [fam, perr, conf, con_sig, cause_ent, retro_conf, con_hab, direct_scope, in_silence, bias=0.25]
+    // [fam, perr, conf, con_sig, cause_ent, retro_conf, con_hab, direct_scope, in_silence, bias=0.25, disp[0..3]]
     const float probes[5][kSigMetaCond] = {
-        { 0.35f, -0.40f, -0.45f, -0.45f, -0.40f, -0.45f,  0.40f,  0.50f,  0.50f, 0.25f}, // 0: QUIET_HAB
-        { 0.35f, -0.35f, -0.40f, -0.40f, -0.35f, -0.35f, -0.30f,  0.50f, -0.50f, 0.25f}, // 1: ROUTINE_FAM
-        { 0.30f,  0.35f,  0.40f,  0.45f,  0.10f,  0.40f, -0.45f,  0.50f, -0.50f, 0.25f}, // 2: ACTIVE_CONCERN
-        {-0.45f,  0.40f, -0.30f, -0.20f,  0.10f, -0.40f, -0.45f,  0.50f, -0.50f, 0.25f}, // 3: HIGH_NOVELTY
-        { 0.10f,  0.10f,  0.00f,  0.15f,  0.45f,  0.10f, -0.20f,  0.50f, -0.50f, 0.25f}, // 4: HIGH_AMBIG
+        { 0.35f, -0.40f, -0.45f, -0.45f, -0.40f, -0.45f,  0.40f,  0.50f,  0.50f, 0.25f,  0.20f, -0.20f,  0.25f,  0.00f}, // 0: QUIET_HAB
+        { 0.35f, -0.35f, -0.40f, -0.40f, -0.35f, -0.35f, -0.30f,  0.50f, -0.50f, 0.25f,  0.25f, -0.15f,  0.30f,  0.00f}, // 1: ROUTINE_FAM
+        { 0.30f,  0.35f,  0.40f,  0.45f,  0.10f,  0.40f, -0.45f,  0.50f, -0.50f, 0.25f, -0.25f,  0.35f,  0.10f,  0.20f}, // 2: ACTIVE_CONCERN
+        {-0.45f,  0.40f, -0.30f, -0.20f,  0.10f, -0.40f, -0.45f,  0.50f, -0.50f, 0.25f,  0.00f,  0.10f, -0.20f,  0.00f}, // 3: HIGH_NOVELTY
+        { 0.10f,  0.10f,  0.00f,  0.15f,  0.45f,  0.10f, -0.20f,  0.50f, -0.50f, 0.25f, -0.10f,  0.25f,  0.00f,  0.15f}, // 4: HIGH_AMBIG
     };
     for (int r = 0; r < 5; ++r) route_meta_locked(*b, probes[r], out_w[r]);
     double tv_sum = 0.0;
@@ -2151,6 +2667,13 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         const uint32_t ncau = static_cast<uint32_t>(b.causes.size());
         append_bytes(out, &ncau, sizeof(ncau));
         if (ncau > 0u) append_bytes(out, b.causes.data(), ncau * sizeof(LatentCauseSlot));
+        // C06 V4SF v5: Persist overlapping dynamic assemblies, wider field & cross-assembly couplings
+        append_bytes(out, b.M_wide, sizeof(b.M_wide));
+        append_bytes(out, b.C_couple, sizeof(b.C_couple));
+        append_bytes(out, &b.last_wide_decay_ms, sizeof(b.last_wide_decay_ms));
+        const uint32_t nasm = static_cast<uint32_t>(b.assemblies.size());
+        append_bytes(out, &nasm, sizeof(nasm));
+        if (nasm > 0u) append_bytes(out, b.assemblies.data(), nasm * sizeof(AssemblySlot));
     }
     // Wave 5 backward-compatible trailer ("V5EP") persisting acquired theta_epist[3x4] per bank!
     const uint32_t v5_magic = 0x50453556u; // "V5EP"
@@ -2229,6 +2752,17 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         if (off + ncau * sizeof(LatentCauseSlot) > len) return false;
         b.causes.resize(ncau);
         if (ncau > 0u) { std::memcpy(b.causes.data(), data + off, ncau * sizeof(LatentCauseSlot)); off += ncau * sizeof(LatentCauseSlot); }
+        // C06 V4SF v5: Restore overlapping dynamic assemblies, wider field & cross-assembly couplings
+        const size_t disp_bytes = sizeof(b.M_wide) + sizeof(b.C_couple) + sizeof(b.last_wide_decay_ms);
+        if (off + disp_bytes > len) return false;
+        std::memcpy(b.M_wide, data + off, sizeof(b.M_wide)); off += sizeof(b.M_wide);
+        std::memcpy(b.C_couple, data + off, sizeof(b.C_couple)); off += sizeof(b.C_couple);
+        std::memcpy(&b.last_wide_decay_ms, data + off, sizeof(b.last_wide_decay_ms)); off += sizeof(b.last_wide_decay_ms);
+        uint32_t nasm = 0u;
+        if (!read_pod(data, len, off, nasm) || nasm > kSigMaxAssemblies) return false;
+        if (off + nasm * sizeof(AssemblySlot) > len) return false;
+        b.assemblies.resize(nasm);
+        if (nasm > 0u) { std::memcpy(b.assemblies.data(), data + off, nasm * sizeof(AssemblySlot)); off += nasm * sizeof(AssemblySlot); }
         loaded.push_back(std::move(b));
     }
 
@@ -2283,6 +2817,41 @@ bool SignificanceField::transplant_part(const uint8_t* donor_data, size_t donor_
             rb->last_eta_scale = db.last_eta_scale;
             rb->last_hab_scale = db.last_hab_scale;
             std::memcpy(rb->last_meta_w, db.last_meta_w, sizeof(rb->last_meta_w));
+        }
+        if (part == SigTransplantPart::DISP_LOCAL_M_ONLY) {
+            // Surgical: transplant ONLY local m_fast/m_slow/m_hist/m_ret onto nearest matching recipient assembly!
+            for (auto& ra : rb->assemblies) {
+                float best_s = 0.25f;
+                const AssemblySlot* best_da = nullptr;
+                for (const auto& da : db.assemblies) {
+                    const float s = dot_n(ra.proto, da.proto, kCDim);
+                    if (s > best_s) { best_s = s; best_da = &da; }
+                }
+                if (best_da) {
+                    std::memcpy(ra.m_fast, best_da->m_fast, sizeof(ra.m_fast));
+                    std::memcpy(ra.m_slow, best_da->m_slow, sizeof(ra.m_slow));
+                    std::memcpy(ra.m_hist, best_da->m_hist, sizeof(ra.m_hist));
+                    std::memcpy(ra.m_ret,  best_da->m_ret,  sizeof(ra.m_ret));
+                    ra.has_hist = best_da->has_hist;
+                }
+            }
+        }
+        if (part == SigTransplantPart::DISP_RECEPTORS_ONLY) {
+            for (auto& ra : rb->assemblies) {
+                float best_s = 0.25f;
+                const AssemblySlot* best_da = nullptr;
+                for (const auto& da : db.assemblies) {
+                    const float s = dot_n(ra.proto, da.proto, kCDim);
+                    if (s > best_s) { best_s = s; best_da = &da; }
+                }
+                if (best_da) std::memcpy(ra.rec_r, best_da->rec_r, sizeof(ra.rec_r));
+            }
+        }
+        if (part == SigTransplantPart::DISP_COUPLING_ONLY) {
+            std::memcpy(rb->C_couple, db.C_couple, sizeof(rb->C_couple));
+        }
+        if (part == SigTransplantPart::DISP_WIDE_ONLY) {
+            std::memcpy(rb->M_wide, db.M_wide, sizeof(rb->M_wide));
         }
     }
     refresh_stats_locked();

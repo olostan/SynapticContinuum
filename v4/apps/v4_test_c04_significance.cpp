@@ -186,38 +186,38 @@ void test_scope_isolation_and_retrograde_revival() {
            best_rev_cos, c_full, c_inh, c_sh, c_tx, max_rt);
 }
 
-void test_ckpt_schema11_fail_closed() {
+void test_ckpt_schema12_fail_closed() {
     CheckpointConfig ccfg{};
-    ccfg.dir = "/tmp/v4_c05_ckpt_schema11_test";
+    ccfg.dir = "/tmp/v4_c06_ckpt_schema12_test";
     CheckpointStore store(ccfg);
     CheckpointPayload p{};
-    p.schema_version = 11u;
-    p.lineage_id = "c05_v4_test";
+    p.schema_version = 12u;
+    p.lineage_id = "c06_v5_test";
     p.significance_field_state = {1, 2, 3, 4};
     std::string err;
     assert(store.save(p, 1000ULL, true, &err));
     auto rr = store.restore(2000ULL);
     assert(rr.ok);
-    assert(rr.payload.schema_version == 11u);
+    assert(rr.payload.schema_version == 12u);
     assert(rr.payload.significance_field_state.size() == 4u);
 
-    // Schema 10 written to disk must be rejected fail-closed on restore
-    CheckpointConfig ccfg10{};
-    ccfg10.dir = "/tmp/v4_c05_ckpt_schema10_reject_test";
-    CheckpointStore store10(ccfg10);
-    CheckpointPayload p10{};
-    p10.schema_version = 10u;
-    assert(store10.save(p10, 1000ULL, true, &err));
-    auto rr10 = store10.restore(2000ULL);
-    assert(!rr10.ok);
-    printf("PASS test_ckpt_schema11_fail_closed (schema11=ok schema10_rejected=%s)\n", rr10.error.c_str());
+    // Schema 11 written to disk must be rejected fail-closed on restore
+    CheckpointConfig ccfg11{};
+    ccfg11.dir = "/tmp/v4_c06_ckpt_schema11_reject_test";
+    CheckpointStore store11(ccfg11);
+    CheckpointPayload p11{};
+    p11.schema_version = 11u;
+    assert(store11.save(p11, 1000ULL, true, &err));
+    auto rr11 = store11.restore(2000ULL);
+    assert(!rr11.ok);
+    printf("PASS test_ckpt_schema12_fail_closed (schema12=ok schema11_rejected=%s)\n", rr11.error.c_str());
 }
 
 }  // namespace
 
 int main() {
     test_scope_isolation_and_retrograde_revival();
-    test_ckpt_schema11_fail_closed();
-    printf("ALL C05 SIGNIFICANCE V4 TESTS PASSED\n");
+    test_ckpt_schema12_fail_closed();
+    printf("ALL C06 SIGNIFICANCE V5 TESTS PASSED\n");
     return 0;
 }

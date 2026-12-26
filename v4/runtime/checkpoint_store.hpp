@@ -19,7 +19,7 @@
 namespace v4 {
 
 struct CheckpointPayload {
-    uint32_t schema_version      = 11u;
+    uint32_t schema_version      = 12u;
     uint64_t generation          = 0;
     uint64_t ns_epoch            = 1ULL;
     uint64_t saved_wall_epoch_ms = 0;
