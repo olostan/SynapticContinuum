@@ -15,7 +15,7 @@ This is not a chatbot project. It is not a demonstrated artificial mind, either.
 ## Start here
 
 - [Research in brief](RESEARCH.md) — the questions, a concrete experiment, findings and limitations.
-- [How the research is done](RESEARCH_COLLABORATION.md) — the role of the human investigator, AI research tools and experimental verification.
+- [How the research is done](RESEARCH_COLLABORATION.md) — the role of the human investigator, AI research tools and experimental verification. See also the [record of research contributions](RESEARCH_CONTRIBUTIONS.md).
 - [V4 runtime](v4/) and [Makefile](v4/Makefile) — the current implementation, including CPU, CUDA and Metal backends.
 - [Vivarium](VIVARIUM.md) — the environment for observing, intervening in and comparing experimental instances.
 
