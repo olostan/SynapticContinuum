@@ -886,12 +886,13 @@ void ContinuumEngine::serialize_frontiers(std::vector<uint8_t>& out) const {
     {
         std::lock_guard<std::mutex> lk(frontiers_mu_);
         const uint32_t ep_magic = 0x56344550u;  // "V4EP"
-        const uint32_t ep_ver   = 1u;
+        const uint32_t ep_ver   = 2u;           // Wave 4 (PI B2): also persists last_c06_expr_ms_!
         ser_pod(out, ep_magic);
         ser_pod(out, ep_ver);
         ser_pod(out, c05_epistemic_traj_id_);
         ser_pod(out, c05_epistemic_head_act_id_);
         ser_pod(out, c05_epistemic_group_id_);
+        ser_pod(out, last_c06_expr_ms_);
     }
 }
 
@@ -964,14 +965,17 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
             off += sizeof(uint32_t);
             uint32_t ep_ver = 0;
             TrajId et{}; ActId eh{}; GroupId eg{};
-            if (deser_pod(data, len, off, ep_ver) && ep_ver == 1u &&
+            if (deser_pod(data, len, off, ep_ver) && (ep_ver == 1u || ep_ver == 2u) &&
                 deser_pod(data, len, off, et) &&
                 deser_pod(data, len, off, eh) &&
                 deser_pod(data, len, off, eg)) {
+                uint64_t lexpr = 0ULL;
+                if (ep_ver == 2u) (void)deser_pod(data, len, off, lexpr);
                 std::lock_guard<std::mutex> lk(frontiers_mu_);
                 c05_epistemic_traj_id_ = et;
                 c05_epistemic_head_act_id_ = eh;
                 c05_epistemic_group_id_ = eg;
+                if (ep_ver == 2u) last_c06_expr_ms_ = lexpr;
             }
         }
     }
@@ -981,7 +985,7 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
 std::shared_ptr<const CheckpointPayload> ContinuumEngine::capture_checkpoint_payload(uint64_t now_wall_ms) const {
     auto pp = std::make_shared<CheckpointPayload>();
     CheckpointPayload& p = *pp;
-    p.schema_version = 9u;
+    // p.schema_version defaults to CheckpointPayload::schema_version (13u) in checkpoint_store.hpp
     p.ns_epoch = slab_store_->id_alloc().ns_epoch();
     p.saved_wall_epoch_ms = now_wall_ms ? now_wall_ms : wall_now_ms();
     {
@@ -1561,7 +1565,9 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c06_mean_hist_divergence\":" << m.c06_mean_hist_divergence
        << ",\"c06_mean_coupling_strength\":" << m.c06_mean_coupling_strength
        << ",\"c06_reciprocal_cascades\":" << m.c06_reciprocal_cascades
+       << ",\"c06_endo_silence_cascades\":" << m.c06_endo_silence_cascades
        << ",\"c06_native_expr_events\":" << m.c06_native_expr_events
+       << ",\"c06_native_expr_endo_synth\":" << m.c06_native_expr_endo_synth
        << ",\"c06_native_expr_quiet_skips\":" << m.c06_native_expr_quiet_skips
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions

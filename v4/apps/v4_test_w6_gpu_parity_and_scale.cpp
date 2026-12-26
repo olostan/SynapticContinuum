@@ -108,37 +108,54 @@ int main() {
     }
     std::vector<uint32_t> tds(B, 1u);
     std::vector<uint8_t> sks(B, 1u);
-    std::vector<uint8_t> cpu_valid(B, 0u), cpu_ep(B, 0u);
-    std::vector<float> cpu_z(B * V4_DIM, 0.0f), cpu_str(B, 0.0f), cpu_bias(B, 0.0f);
-    std::vector<uint64_t> cpu_wm(B, 0ULL);
 
-    sf.query_interpretation_batch(qz.data(), tds.data(), sks.data(), B, false,
-                                  cpu_valid.data(), cpu_z.data(), cpu_str.data(),
-                                  cpu_bias.data(), cpu_wm.data(), cpu_ep.data());
+    // Wave 4 (PI B4): Verify exact GPU-vs-CPU parity across ALL 4 GPU-accelerated DispositionLaws!
+    const DispositionLaw gpu_laws[] = {
+        DispositionLaw::OFF, DispositionLaw::GLOBAL_ONLY,
+        DispositionLaw::RECEPTOR_ONLY, DispositionLaw::MULTISCALE_FULL
+    };
+    const char* gpu_law_names[] = {"OFF", "GLOBAL_ONLY", "RECEPTOR_ONLY", "MULTISCALE_FULL"};
+    for (int li = 0; li < 4; ++li) {
+        SignificanceConfig lcfg = sf.config();
+        lcfg.disp_law = gpu_laws[li];
+        sf.set_config(lcfg);
+        DeviceSigBankSnapshot lsnap{};
+        assert(sf.export_device_snapshot(1u, 1u, lsnap));
+        assert(be->sync_sig_bank_snapshot(lsnap, &err));
 
-    std::vector<DeviceSigQueryResult> gpu_out(B);
-    assert(be->eval_sig_batch_device(qz.data(), B, false, gpu_out.data(), &err));
+        std::vector<uint8_t> cpu_valid(B, 0u), cpu_ep(B, 0u);
+        std::vector<float> cpu_z(B * V4_DIM, 0.0f), cpu_str(B, 0.0f), cpu_bias(B, 0.0f);
+        std::vector<uint64_t> cpu_wm(B, 0ULL);
+        sf.query_interpretation_batch(qz.data(), tds.data(), sks.data(), B, false,
+                                      cpu_valid.data(), cpu_z.data(), cpu_str.data(),
+                                      cpu_bias.data(), cpu_wm.data(), cpu_ep.data());
 
-    float min_cos = 1.0f;
-    float max_str_diff = 0.0f;
-    float max_bias_diff = 0.0f;
-    uint32_t ep_mismatches = 0u;
-    for (uint32_t bi = 0; bi < B; ++bi) {
-        assert(cpu_valid[bi] == gpu_out[bi].valid);
-        if (cpu_valid[bi]) {
-            const float c = vec_cos(cpu_z.data() + bi * V4_DIM, gpu_out[bi].out_z256);
-            min_cos = std::min(min_cos, c);
-            max_str_diff = std::max(max_str_diff, std::fabs(cpu_str[bi] - gpu_out[bi].out_strength));
-            max_bias_diff = std::max(max_bias_diff, std::fabs(cpu_bias[bi] - gpu_out[bi].out_concern_bias));
-            if (cpu_ep[bi] != gpu_out[bi].from_inquiry) ++ep_mismatches;
+        std::vector<DeviceSigQueryResult> gpu_out(B);
+        assert(be->eval_sig_batch_device(qz.data(), B, false, gpu_out.data(), &err));
+
+        float min_cos = 1.0f, max_str_diff = 0.0f, max_bias_diff = 0.0f;
+        uint32_t valid_cnt = 0u, ep_mismatches = 0u, wm_mismatches = 0u;
+        for (uint32_t bi = 0; bi < B; ++bi) {
+            assert(cpu_valid[bi] == gpu_out[bi].valid);
+            if (cpu_valid[bi]) {
+                ++valid_cnt;
+                const float c = vec_cos(cpu_z.data() + bi * V4_DIM, gpu_out[bi].out_z256);
+                min_cos = std::min(min_cos, c);
+                max_str_diff = std::max(max_str_diff, std::fabs(cpu_str[bi] - gpu_out[bi].out_strength));
+                max_bias_diff = std::max(max_bias_diff, std::fabs(cpu_bias[bi] - gpu_out[bi].out_concern_bias));
+                if (cpu_ep[bi] != gpu_out[bi].from_inquiry) ++ep_mismatches;
+                if (cpu_wm[bi] != gpu_out[bi].out_watermark) ++wm_mismatches;
+            }
         }
+        std::printf("[2.%d] GPU-vs-CPU Parity (%-15s B=%u valid=%u): min_cos=%.6f max_str=%.6f max_bias=%.6f wm_mis=%u ep_mis=%u\n",
+                    li, gpu_law_names[li], B, valid_cnt, min_cos, max_str_diff, max_bias_diff, wm_mismatches, ep_mismatches);
+        assert(valid_cnt == B);
+        assert(min_cos >= 0.9999f);
+        assert(max_str_diff <= 1e-4f);
+        assert(max_bias_diff <= 1e-4f);
+        assert(wm_mismatches == 0u);
+        assert(ep_mismatches == 0u);
     }
-    std::printf("[2] GPU-vs-CPU Parity (B=%u): min_cos=%.6f max_str_diff=%.6f max_bias_diff=%.6f ep_mismatches=%u\n",
-                B, min_cos, max_str_diff, max_bias_diff, ep_mismatches);
-    assert(min_cos >= 0.999f);
-    assert(max_str_diff <= 1e-3f);
-    assert(max_bias_diff <= 1e-3f);
-    assert(ep_mismatches == 0u);
     be->shutdown();
 
     // --- 3. Large-History SlabStore Scaling Test (N_cold = 500, 5,000, 25,000) ---

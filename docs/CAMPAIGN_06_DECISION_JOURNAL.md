@@ -78,3 +78,26 @@ Consulting primary literature — Eldar, Rutledge, Dolan & Niv (2016, *Trends Co
 - **Next Opportunity:** Harvest `m5` 15-min longitudinal individual (`L4_M5_LONG_15M`) and `x299` real-engine ASan+UBSan verification, finalize `CAMPAIGN_06_REPORT.md`, commit cleanly on `feat/v4-dev-campaign-06`, and open a reviewable PR (no self-merge).
 
 
+
+---
+
+## D004 — Wave 4: PI Review Closure (`B1`–`B4`), `V4SF v6` (`schema=13`), Endogenous Silence-Driven Reciprocal Cascades & Real Matched-Prefix Forks (2026-12-26 10:25 PST)
+
+Responding to the PI review on PR #114 (`#issuecomment-8099408497`) and Valentyn's deeper architectural question (*can endogenous activity during silence — without new sensory input — change functional modulation, evoke other assemblies, receive reciprocal return, and generate a non-copied reason to express?*):
+
+1. **B1 (`--fork-from` Fail-Closed + Pre-Existing `schema_version = 9u` Bug Fix):**
+   - Made `--fork-from` without `--ckpt-out` fail closed (`"fork failed: --fork-from requires non-empty --ckpt-out (refusing silent cold start)"`).
+   - Discovered and fixed a pre-existing bug in `ContinuumEngine::capture_checkpoint_payload()` (`v4/runtime/continuum_engine_learn.cpp:988`) that hardcoded `p.schema_version = 9u;` instead of inheriting `CheckpointPayload::schema_version` (`13u`). Preserved and explicitly relabeled Wave 3's `wave3_pinehollow_forks.json` as cold-start *Pinehollow* runs.
+2. **B2 (Unified Non-Mutating Analytical Time Decay, Event-Only Habituation & Checkpoint Refractory Continuity):**
+   - Bumped `V4C2 schema_version = 13`, `V4SF v6`, and `V4EP v2`; added read-only `now_ms` analytical decay to `query_disposition()` and `query_native_expression()` (zero state mutation on polling); removed wall-clock `expr_hab` decay in `update_assemblies_locked()`; persisted `last_expr_ms`, `last_epist_*`, and `last_c06_expr_ms_`.
+   - Verified **`E8` poll-cadence invariance = `0.000000`** (`20×` vs `0×` poll), **`E8` post-expr checkpoint refractory = `NO`**, real 30s analytical silence decay (`57.2%` persistence vs `18.7%` global / `16.3%` receptor; `55.43×` Pip/Kettle selectivity, `5.34×` Pip/Mittens), and `v4_test_c04_significance` **ASan+UBSan + TSan (`0` races, fail-closed `schema=12` rejection)**.
+3. **B3 + Valentyn's Endogenous Silence-Driven Reciprocal Cascade (`V4SF v6`):**
+   - Separated `AssemblySlot::anchor_release_seq` (written only when `z_anchor` updates) from recruitment watermark `release_seq`.
+   - Implemented `SignificanceField::endo_update_assemblies_locked()` inside `maybe_retrograde_sweep()`: silence revival perturbs recruited assembly modulation, emits into `M_wide` + sparse `C_couple`, evokes receptive partner assemblies, sends reciprocal return back onto the revived assembly, bridges `W_endo_256`, and synthesizes a non-copied cross-assembly payload `z_endo_synth = normalize(0.55*a_k.z_anchor + 0.45*a_j.z_anchor)` (`revival_origin_kind = 4`, `"c06_endo_synth_expr"`).
+   - Verified in `E7` (`SIL_INTACT`: `23` cascades, `4/4` `endo_synth` vs `SIL_SEVCPL`: `0` new cascades, `0` `endo_synth`), live *Riverbend* (`472` silence cascades, `5/5` `endo_synth`), and live 40s zero-input pure-silence fork `CF1_MULTISCALE_INTACT` (`observed_ingested = 0`, `4` silence cascades, `2` `c06_endo_synth_expr` bridging Mary's footbridge contradiction + Hannah's safe green wagon at `cos=0.7479`, vs `0` on all five controls `CF2..CF6`).
+4. **B4 (Shared Math, Index Audit, Victim Eviction, All-4-Law GPU Parity, Baseline Harness):**
+   - Fixed stale `kSigMetaCond - 1` bias index (`j == 9u`, `META_SHAM` preserving `cond[9]=0.25f`), fixed victim eviction in `update_assemblies_locked()`, explicitly routed `SHAM_DISP` to CPU, incremented `bank_version_` inside `set_config()`, and fixed `v4_eval_c06_baselines_and_expr.cpp` (`Pine_HO = 0.4359` vs `0.4382` off, honestly retaining `B2_ONLINE_GATED_RNN 0.4259`).
+   - Verified **all 4 GPU-accelerated laws** (`OFF`, `GLOBAL_ONLY`, `RECEPTOR_ONLY`, `MULTISCALE_FULL`, `B=16`) in `v4_test_w6_gpu_parity_and_scale`: **`min_cos = 1.000000`, `max_str = 0.000000`, `max_bias = 0.000000`, `wm_mis = 0`, `ep_mis = 0`**, **`0` `racecheck` hazards**.
+5. **Real `schema=13` Matched-Prefix Unseen *Pinehollow* Forks (`PF1..PF6`, `wave4b_real_pinehollow_forks.json`):**
+   - Inheriting `D0_MULTISCALE` (*Alderbrook* 45s) onto unseen *Pinehollow* (`holdout_relation`), **`PF1_MULTISCALE_INTACT` (`sel_err = 0.4871`, `p2_err = 0.4380`, `silC = 23`, `endo_synth = 4`) beat EVERY ablation and competing law by `0.046–0.099` cosine error** (`PF2_SEVCPL 0.5449`, `PF3_FREEZE 0.5860`, `PF4_GLOBAL 0.5388`, `PF5_RECEPTOR 0.5331`, `PF6_OFF 0.5575`), with active GPU `SignificanceField` uploads (`7..152`).
+- **Closeout:** All hardware leases verified free; ready to commit, push, and return PR #114 for PI/owner review (no self-merge).

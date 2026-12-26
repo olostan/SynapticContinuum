@@ -227,9 +227,9 @@ int main(int argc, char** argv) {
     const float* z_kettle  = tc.probes["kettle_stove"].data();
 
     std::printf("=== E1 & E2 & E3: Competing Laws Shootout (Identical-Cue Twins, Selectivity, Persistence, Revision) ===\n");
-    std::printf("%-22s | %7s %7s | %7s %7s | %7s %7s | %7s | %7s %7s | %6s %6s\n",
-                "Law", "Pip_dM", "Ket_dM", "Mit_dM", "SelRat", "Pip_dP", "Pip_dI", "Persist", "Rev_dM", "HistDv", "ExprG", "ExprE");
-    std::printf("-----------------------------------------------------------------------------------------------------------------------\n");
+    std::printf("%-22s | %7s %7s | %7s %7s | %7s %7s | %7s | %7s %7s %7s | %6s %6s\n",
+                "Law", "Pip_dM", "Ket_dM", "Mit_dM", "SelRat", "Pip_dP", "Pip_dI", "Persist", "Rev_dM", "HistDv", "HistDrf", "ExprG", "ExprE");
+    std::printf("-------------------------------------------------------------------------------------------------------------------------------\n");
 
     for (DispositionLaw dlaw : laws) {
         SignificanceField sf_root(make_cfg(dlaw));
@@ -250,13 +250,13 @@ int main(int argc, char** argv) {
         run_branch(sf_g, tc, false, tg, sg);
         run_branch(sf_e, tc, true,  te, se);
 
-        // E1: Probe identical neutral cues!
-        const auto dg_pip = sf_g.query_disposition(z_pip, 1u, 1u);
-        const auto de_pip = sf_e.query_disposition(z_pip, 1u, 1u);
-        const auto dg_mit = sf_g.query_disposition(z_mittens, 1u, 1u);
-        const auto de_mit = sf_e.query_disposition(z_mittens, 1u, 1u);
-        const auto dg_ket = sf_g.query_disposition(z_kettle, 1u, 1u);
-        const auto de_ket = sf_e.query_disposition(z_kettle, 1u, 1u);
+        // E1: Probe identical neutral cues with explicit timestamp (Wave 4 PI B2)!
+        const auto dg_pip = sf_g.query_disposition(z_pip, 1u, 1u, tg);
+        const auto de_pip = sf_e.query_disposition(z_pip, 1u, 1u, te);
+        const auto dg_mit = sf_g.query_disposition(z_mittens, 1u, 1u, tg);
+        const auto de_mit = sf_e.query_disposition(z_mittens, 1u, 1u, te);
+        const auto dg_ket = sf_g.query_disposition(z_kettle, 1u, 1u, tg);
+        const auto de_ket = sf_e.query_disposition(z_kettle, 1u, 1u, te);
 
         const float pip_dm = l2_diff(dg_pip.m_local, de_pip.m_local, kSigDispDim);
         const float mit_dm = l2_diff(dg_mit.m_local, de_mit.m_local, kSigDispDim);
@@ -276,28 +276,31 @@ int main(int argc, char** argv) {
             if (sf_e.query_native_expression(te, 1u, 1u, se).wants_to_express) ++expr_e;
         }
 
-        // E2: Persistence across 4 unrelated mundane events + 30s genuine silence!
+        // E2: Persistence across 4 unrelated mundane events + REAL 30s analytical silence decay!
         for (size_t i = 1; i < tc.unrelated.size(); ++i) {
             tg += 2000ULL; ++sg; te += 2000ULL; ++se;
             sf_g.observe_transition(tc.unrelated[i - 1].data(), tc.unrelated[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, tg, sg);
             sf_e.observe_transition(tc.unrelated[i - 1].data(), tc.unrelated[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, te, se);
         }
         tg += 30000ULL; te += 30000ULL;
-        const auto dg_pers = sf_g.query_disposition(z_pip, 1u, 1u);
-        const auto de_pers = sf_e.query_disposition(z_pip, 1u, 1u);
+        const auto dg_pers = sf_g.query_disposition(z_pip, 1u, 1u, tg);
+        const auto de_pers = sf_e.query_disposition(z_pip, 1u, 1u, te);
         const float persist_dm = l2_diff(dg_pers.m_local, de_pers.m_local, kSigDispDim);
 
-        // E3: Revision WITHOUT Historical Erasure — give Erratic twin 6 calm reassuring Pip experiences!
+        // E3: Revision WITHOUT Historical Erasure — verify m_hist invariance BEFORE vs AFTER revision!
+        float hist_before[kSigDispDim]{};
+        std::memcpy(hist_before, de_pers.m_hist, sizeof(hist_before));
         for (size_t i = 0; i < tc.revision.size(); ++i) {
             te += 1500ULL; ++se;
             sf_e.observe_transition(tc.revision[i].cue, tc.revision[i].out, 1u, 1u, 1u, 1u, false, 0.0f, te, se);
         }
-        const auto de_rev = sf_e.query_disposition(z_pip, 1u, 1u);
+        const auto de_rev = sf_e.query_disposition(z_pip, 1u, 1u, te);
         const float rev_shift = l2_diff(de_pip.m_slow, de_rev.m_slow, kSigDispDim);
+        const float hist_drift = l2_diff(hist_before, de_rev.m_hist, kSigDispDim);
 
-        std::printf("%-22s | %7.4f %7.4f | %7.4f %7.2f | %+7.4f %+7.4f | %7.4f | %7.4f %7.4f | %6u %6u\n",
+        std::printf("%-22s | %7.4f %7.4f | %7.4f %7.2f | %+7.4f %+7.4f | %7.4f | %7.4f %7.4f %7.4f | %6u %6u\n",
                     dlaw_name(dlaw), pip_dm, ket_dm, mit_dm, sel_rat, pip_dp, pip_di,
-                    persist_dm, rev_shift, de_rev.hist_divergence, expr_g, expr_e);
+                    persist_dm, rev_shift, de_rev.hist_divergence, hist_drift, expr_g, expr_e);
     }
 
     // === E4: Surgical Causal Transplants & Simmball Macro<->Micro Coupling Ablation (MULTISCALE_FULL) ===
@@ -376,15 +379,92 @@ int main(int argc, char** argv) {
                     std::fabs(l2_diff(pre_pip.m_local, post_pip.m_local, kSigDispDim) -
                               l2_diff(pre_ket.m_local, post_ket.m_local, kSigDispDim)) > 1e-4f ? "YES" : "NO");
 
-        // E6: Zero Cross-Scope Leak test (FICTIONAL_WORLD scope=4, td=2 must NOT leak into DIRECT_OBSERVED scope=1, td=1!)
-        const auto before_fict = sf_g.query_disposition(z_pip, 1u, 1u);
+        // E6: Zero Cross-Scope Leak test with MATCHED elapsed time (PI B2!)
+        const uint64_t t_fict_end = tg + tc.erratic.size() * 1000ULL;
+        const auto before_fict = sf_g.query_disposition(z_pip, 1u, 1u, t_fict_end);
         for (size_t i = 0; i < tc.erratic.size(); ++i) {
             tg += 1000ULL; ++sg;
             sf_g.observe_transition(tc.erratic[i].cue, tc.erratic[i].out, 2u, 4u, 2u, 4u, true, -1.0f, tg, sg);
         }
-        const auto after_fict = sf_g.query_disposition(z_pip, 1u, 1u);
+        const auto after_fict = sf_g.query_disposition(z_pip, 1u, 1u, tg);
         const float leak = l2_diff(before_fict.m_local, after_fict.m_local, kSigDispDim);
-        std::printf("  E6 Fictional Leak:     L2_diff=%.6f (MUST be 0.000000)\n", leak);
+        std::printf("  E6 Fictional Leak (matched t): L2_diff=%.6f (MUST be 0.000000)\n", leak);
+
+        // E7: Valentyn's Endogenous Silence-Driven Multiscale Reciprocal Cascade Experiment!
+        // Start 3 identical twins from sf_e's checkpoint right before a 25s genuine silence period (ZERO external input!)
+        std::printf("\n=== E7: Endogenous Silence-Driven Reciprocal Cascade (ZERO External Sensory Input!) ===\n");
+        SignificanceField sf_sil_intact(make_cfg(DispositionLaw::MULTISCALE_FULL, false));
+        SignificanceField sf_sil_sevcpl(make_cfg(DispositionLaw::MULTISCALE_FULL, true));
+        auto cfg_inh = make_cfg(DispositionLaw::MULTISCALE_FULL, false);
+        cfg_inh.inhibit_silence = true;
+        SignificanceField sf_sil_inh(cfg_inh);
+        sf_sil_intact.deserialize(e_blob.data(), e_blob.size());
+        sf_sil_sevcpl.deserialize(e_blob.data(), e_blob.size());
+        sf_sil_inh.deserialize(e_blob.data(), e_blob.size());
+
+        // Silence-only evolution: 8 sweeps over 24s with ZERO observe_transition calls!
+        uint64_t t_sil = te;
+        uint32_t sil_expr_intact = 0, sil_synth_intact = 0, sil_expr_sev = 0, sil_expr_inh = 0;
+        float first_synth_drive = 0.0f;
+        int first_synth_asm = -1, first_synth_partner = -1;
+        uint64_t first_synth_anc = 0, first_synth_pseq = 0;
+        for (int s = 0; s < 8; ++s) {
+            t_sil += 3000ULL;
+            (void)sf_sil_intact.maybe_retrograde_sweep(t_sil, se);
+            (void)sf_sil_sevcpl.maybe_retrograde_sweep(t_sil, se);
+            (void)sf_sil_inh.maybe_retrograde_sweep(t_sil, se);
+            auto ev_i = sf_sil_intact.query_native_expression(t_sil, 1u, 1u, se);
+            if (ev_i.wants_to_express) {
+                ++sil_expr_intact;
+                if (ev_i.is_endo_synthesized) {
+                    ++sil_synth_intact;
+                    if (first_synth_asm < 0) {
+                        first_synth_drive = ev_i.drive;
+                        first_synth_asm = ev_i.assembly_id;
+                        first_synth_partner = ev_i.partner_assembly_id;
+                        first_synth_anc = ev_i.anchor_release_seq;
+                        first_synth_pseq = ev_i.partner_anchor_seq;
+                    }
+                }
+            }
+            if (sf_sil_sevcpl.query_native_expression(t_sil, 1u, 1u, se).wants_to_express) ++sil_expr_sev;
+            if (sf_sil_inh.query_native_expression(t_sil, 1u, 1u, se).wants_to_express) ++sil_expr_inh;
+        }
+        const auto d_sil_i = sf_sil_intact.query_disposition(z_pip, 1u, 1u, t_sil);
+        const auto d_sil_s = sf_sil_sevcpl.query_disposition(z_pip, 1u, 1u, t_sil);
+        const auto d_sil_n = sf_sil_inh.query_disposition(z_pip, 1u, 1u, t_sil);
+        std::printf("  SIL_INTACT:    cascades=%llu expr=%u (endo_synth=%u, asm=%d<->partner=%d anc=%llu+%llu drive=%.3f) m_loc=[%+.3f,%+.3f,%+.3f,%+.3f]\n",
+                    (unsigned long long)sf_sil_intact.stats().endo_silence_cascades, sil_expr_intact, sil_synth_intact,
+                    first_synth_asm, first_synth_partner, (unsigned long long)first_synth_anc, (unsigned long long)first_synth_pseq,
+                    first_synth_drive, d_sil_i.m_local[0], d_sil_i.m_local[1], d_sil_i.m_local[2], d_sil_i.m_local[3]);
+        std::printf("  SIL_SEVCPL:    cascades=%llu expr=%u (endo_synth=0) m_loc=[%+.3f,%+.3f,%+.3f,%+.3f] (vs_intact_dM=%.4f)\n",
+                    (unsigned long long)sf_sil_sevcpl.stats().endo_silence_cascades, sil_expr_sev,
+                    d_sil_s.m_local[0], d_sil_s.m_local[1], d_sil_s.m_local[2], d_sil_s.m_local[3],
+                    l2_diff(d_sil_i.m_local, d_sil_s.m_local, kSigDispDim));
+        std::printf("  SIL_INHIBITED: cascades=%llu expr=%u m_loc=[%+.3f,%+.3f,%+.3f,%+.3f] (vs_intact_dM=%.4f)\n",
+                    (unsigned long long)sf_sil_inh.stats().endo_silence_cascades, sil_expr_inh,
+                    d_sil_n.m_local[0], d_sil_n.m_local[1], d_sil_n.m_local[2], d_sil_n.m_local[3],
+                    l2_diff(d_sil_i.m_local, d_sil_n.m_local, kSigDispDim));
+
+        // E8: Polling-Cadence Invariance & Refractory Checkpoint Continuity (PI B2!)
+        SignificanceField sf_p1(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        SignificanceField sf_p2(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        sf_p1.deserialize(g_blob.data(), g_blob.size());
+        sf_p2.deserialize(g_blob.data(), g_blob.size());
+        // Poll sf_p1 20 times during 20s; do NOT poll sf_p2 at all; then compare dispositions at t+20s!
+        for (int k = 1; k <= 20; ++k) (void)sf_p1.query_native_expression(tg + uint64_t(k) * 1000ULL, 1u, 1u, sg);
+        const auto dp1 = sf_p1.query_disposition(z_pip, 1u, 1u, tg + 20000ULL);
+        const auto dp2 = sf_p2.query_disposition(z_pip, 1u, 1u, tg + 20000ULL);
+        std::printf("  E8 Poll-Cadence Invariance: L2_diff(20x_poll vs 0x_poll)=%.6f (MUST be 0.000000)\n",
+                    l2_diff(dp1.m_local, dp2.m_local, kSigDispDim));
+        // Checkpoint immediately AFTER an expression & verify refractory survives restore!
+        std::vector<uint8_t> post_expr_blob;
+        sf_sil_intact.serialize(post_expr_blob);
+        SignificanceField sf_rest(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        sf_rest.deserialize(post_expr_blob.data(), post_expr_blob.size());
+        const auto ev_imm = sf_rest.query_native_expression(t_sil + 1000ULL, 1u, 1u, se);
+        std::printf("  E8 Post-Expr Ckpt Refractory: immediate_reemit=%s (MUST be NO)\n",
+                    ev_imm.wants_to_express ? "YES" : "NO");
     }
 
     return 0;

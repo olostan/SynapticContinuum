@@ -414,9 +414,14 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
 
     init_s4();
 
-    // Optional restore or fork from saved checkpoint root (schema v2 full-fidelity)
+    // Optional restore or fork from saved checkpoint root (schema v2+ full-fidelity)
+    // PI B1 Integrity Guard: --fork-from without --ckpt-out MUST fail closed, never silently cold-start!
     bool restored = false;
-    if (!cfg_.fork_from_dir.empty() && !cfg_.ckpt_out_dir.empty()) {
+    if (!cfg_.fork_from_dir.empty()) {
+        if (cfg_.ckpt_out_dir.empty()) {
+            if (err) *err = "fork failed: --fork-from requires non-empty --ckpt-out (refusing silent cold start)";
+            return false;
+        }
         auto rr = ckpt_store_->fork_from(cfg_.fork_from_dir, cfg_.ckpt_out_dir, cfg_.lineage_id, wall_ms_now());
         if (!rr.ok) { if (err) *err = "fork failed: " + rr.error; return false; }
         if (!apply_restored_payload(rr, err)) return false;
@@ -3187,7 +3192,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 // (zero per-batch matrix transfers!) and execute warp-uniform kernel on GPU!
                 bool ran_gpu_sig = false;
                 if (backend_ && backend_->supports_device_sig() &&
-                    significance_field_->mode() == SigLawMode::META_AUTO && n_due >= 8u) {
+                    significance_field_->mode() == SigLawMode::META_AUTO &&
+                    cfg_.c06_disp_law != DispositionLaw::SHAM_DISP && n_due >= 8u) {
                     bool all_primary_bank = true;
                     for (size_t bi = 0; bi < n_due; ++bi) {
                         const uint32_t td = sig_tds[bi] ? sig_tds[bi] : 1u;
@@ -3597,9 +3603,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             cap.host_id = cfg_.host_id;
             cap.lineage_id = cfg_.lineage_id;
             cap.max_public_release_seq = last_rel_seq_;
-            cap.revival_cue_seq = expr.source_cue_seq;
+            cap.revival_cue_seq = expr.anchor_release_seq ? expr.anchor_release_seq : expr.source_cue_seq;
             cap.in_silence = in_sil_now;
-            cap.revival_origin_kind = 3u; // c06_native_expr
+            cap.revival_origin_kind = expr.is_endo_synthesized ? 4u : 3u; // 4=c06_endo_synth_expr, 3=c06_native_expr
             cap.revival_sim = expr.drive;
             cap.has_primary_z = true;
             std::memcpy(cap.primary_z, expr.payload_z256, sizeof(cap.primary_z));
@@ -3650,7 +3656,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c06_mean_hist_divergence = sfs.mean_hist_divergence;
         metrics_.c06_mean_coupling_strength = sfs.mean_coupling_strength;
         metrics_.c06_reciprocal_cascades = sfs.reciprocal_cascades;
+        metrics_.c06_endo_silence_cascades = sfs.endo_silence_cascades;
         metrics_.c06_native_expr_events = sfs.native_expr_events;
+        metrics_.c06_native_expr_endo_synth = sfs.native_expr_endo_synth;
         metrics_.c06_native_expr_quiet_skips = sfs.native_expr_quiet_skips;
     }
     metrics_.hot_bytes = ss.hot_bytes;

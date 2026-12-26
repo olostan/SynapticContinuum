@@ -56,6 +56,7 @@ struct LedgerItem {
     std::string state;
     uint8_t is_silence = 0;
     uint8_t is_revision = 0;
+    int revision_kind_id = -1;
     uint8_t scope_kind_id = 1;
 };
 
@@ -106,6 +107,7 @@ bool load_ledger_items(const std::string& path, std::vector<LedgerItem>& out) {
         it.state = get_str(obj, "ledger_state");
         it.is_silence = static_cast<uint8_t>(get_int(obj, "is_silence", 0));
         it.is_revision = static_cast<uint8_t>(get_int(obj, "is_revision", 0));
+        it.revision_kind_id = get_int(obj, "revision_kind_id", -1);
         it.scope_kind_id = static_cast<uint8_t>(get_int(obj, "scope_kind_id", 1));
         out.push_back(std::move(it));
         cur = oe + 1;
@@ -201,6 +203,8 @@ int main(int argc, char** argv) {
         std::mt19937 rng(60601u);
         uint64_t t_ms = 0, seq = 0;
         int prev_idx = -1;
+        uint8_t prev_scope = 1u;
+        uint32_t prev_td = 1u;
         std::string prev_ep;
         std::string last_state = "mundane";
         int last_obs_idx = -1;
@@ -217,7 +221,6 @@ int main(int argc, char** argv) {
                     auto ev = sf.query_native_expression(t_ms, 1u, 1u, seq);
                     if (ev.wants_to_express) {
                         if (is_ten) ++res.expr_tension; else ++res.expr_mundane;
-                        // Payload semantic fidelity: cosine to the recent active event vs random past event!
                         res.payload_cos_sum += dot256(ev.payload_z256, emb.data() + size_t(last_obs_idx) * V4_DIM);
                         if (!seen_obs.empty()) {
                             int ridx = seen_obs[rng() % seen_obs.size()];
@@ -231,26 +234,31 @@ int main(int argc, char** argv) {
             ++seq;
             const float* zc = emb.data() + size_t(it.id) * V4_DIM;
             const uint32_t td = (it.scope_kind_id == 4u) ? 2u : 1u;
-            if (prev_idx >= 0 && prev_ep == it.episode_id && it.scope_kind_id == 1u) {
+            // Wave 4 (PI B4): Use actual revision_kind_id (0=CORROBORATE +1, 1=CONTRADICT -1, 3=REFERENT_SPLIT -0.5)
+            // AND pass actual prev endpoint (prev_td, prev_scope) instead of copying curr!
+            const float rsign = it.is_revision
+                                    ? (it.revision_kind_id == 0 ? 1.0f : (it.revision_kind_id == 1 ? -1.0f : -0.5f))
+                                    : 0.0f;
+            if (prev_idx >= 0 && prev_ep == it.episode_id && it.scope_kind_id == 1u && prev_scope == 1u) {
                 const float* zp = emb.data() + size_t(prev_idx) * V4_DIM;
-                // Strictly prospective pre-outcome prediction!
                 float pred[V4_DIM]{}, str = 0.0f, cb = 0.0f;
                 if (sf.query_interpretation(zp, td, it.scope_kind_id, pred, str, cb, nullptr, false)) {
                     const float err = 1.0f - dot256(pred, zc);
                     if (it.split == "train_dev") { res.tr_err += err; ++res.tr_n; }
                     else { res.ho_err += err; ++res.ho_n; }
                 }
-                const float rsign = it.is_revision ? ((it.state == "resolution") ? 1.0f : -1.0f) : 0.0f;
-                sf.observe_transition(zp, zc, td, it.scope_kind_id, td, it.scope_kind_id,
+                sf.observe_transition(zp, zc, prev_td, prev_scope, td, it.scope_kind_id,
                                       it.is_revision != 0u, rsign, t_ms, seq);
-            } else if (prev_idx >= 0 && it.scope_kind_id != 1u) {
+            } else if (prev_idx >= 0 && prev_ep == it.episode_id) {
                 const float* zp = emb.data() + size_t(prev_idx) * V4_DIM;
-                sf.observe_transition(zp, zc, td, it.scope_kind_id, td, it.scope_kind_id,
-                                      false, 0.0f, t_ms, seq);
+                sf.observe_transition(zp, zc, prev_td, prev_scope, td, it.scope_kind_id,
+                                      it.is_revision != 0u, rsign, t_ms, seq);
             }
+            prev_idx = static_cast<int>(it.id);
+            prev_scope = it.scope_kind_id;
+            prev_td = td;
+            prev_ep = it.episode_id;
             if (it.scope_kind_id == 1u) {
-                prev_idx = static_cast<int>(it.id);
-                prev_ep = it.episode_id;
                 last_state = it.state;
                 last_obs_idx = static_cast<int>(it.id);
                 seen_obs.push_back(last_obs_idx);

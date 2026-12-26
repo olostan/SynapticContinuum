@@ -1,6 +1,6 @@
 # I55 — Reciprocal Functional Dispositions, Overlapping Dynamic Assemblies (Simmball Field), and Native Prelinguistic Expressive Initiative
 
-**Status:** Proposed, implemented (`V4SF v5`, `V4C2 schema=12`), and under active experimental evaluation in V4 Campaign 06 (*The Developing Individual*, `#113`, `2026-12-26`, branch `feat/v4-dev-campaign-06`). Builds on [I54](epistemic-tension-and-nonlinguistic-inquiry.md), [I53](acquired-law-selection-and-metaplasticity.md), [I52](content-conditioned-significance-and-retrograde-revival.md), [I01/I02](modulation-overlapping-regions-and-radial-prototypes.md), [I22](endogenous-itinerancy-mood-and-volition.md), [I29](temporal-validity-and-experiential-reevaluation.md), and [endogenous-expressive-activation.md](endogenous-expressive-activation.md). No claim of subjective experience or human emotion.
+**Status:** Proposed, implemented (`V4SF v6`, `V4C2 schema=13`), and experimentally evaluated in V4 Campaign 06 (*The Developing Individual*, `#113`, `2026-12-26`, branch `feat/v4-dev-campaign-06`). Builds on [I54](epistemic-tension-and-nonlinguistic-inquiry.md), [I53](acquired-law-selection-and-metaplasticity.md), [I52](content-conditioned-significance-and-retrograde-revival.md), [I01/I02](modulation-overlapping-regions-and-radial-prototypes.md), [I22](endogenous-itinerancy-mood-and-volition.md), [I29](temporal-validity-and-experiential-reevaluation.md), and [endogenous-expressive-activation.md](endogenous-expressive-activation.md). No claim of subjective experience or human emotion.
 
 ## Scientific Question
 
@@ -10,7 +10,7 @@ How can accumulated, unlabeled lived experiences change not only *what* Continuu
 3. Subsequent reassuring experiences revise the *present* disposition without erasing the earliest strong historical trace (`m_hist`); and
 4. Overlapping local assemblies emit compact collective signals into a wider field and across sparse learned couplings to evoke receptive computation elsewhere and receive return modulation (Hofstadter's *simmball* / I01–I02 intuition), all within a warp-uniform GPU-compatible L2-resident contract?
 
-## Competing Mathematical Laws (`DispositionLaw` inside `V4SF v5`)
+## Competing Mathematical Laws (`DispositionLaw` inside `V4SF v6`)
 
 Rather than assuming a single architecture, we implement four directly comparable laws inside `SignificanceField::ContextBank`:
 - **`DISP_OFF`:** C05 `V4SF v4` baseline (zero disposition/assembly coupling).
@@ -24,7 +24,8 @@ Rather than assuming a single architecture, we implement four directly comparabl
      - Feeds evoked 4D disposition into `MetaLawRouter` (`cond[14]`, `theta_meta[6×14]`) and `theta_plast[2×14]`.
      - Shine-inspired dynamic attractor temperature $\tau_{\text{eff}} = \text{clamp}(\tau_0 \exp(0.45\, m_{\text{loc}}[1] - 0.30\, m_{\text{loc}}[0]), 0.35, 1.60)$.
      - Selective memory/frontier priority boost and inquiry willingness multiplier (`inquiry_mult`).
-     - **Native Prelinguistic Expressive Initiative (`query_native_expression`):** Efference-copy habituated drive emitting content-bearing `(assembly_id, drive, local_m, wide_m, hist_m, payload_z256, source_cue_seq)` events with legitimate quiet abstention.
+     - **Native Prelinguistic Expressive Initiative (`query_native_expression`):** Non-mutating, event-driven efference-copy habituated drive (`0.000000` poll-cadence invariance) emitting content-bearing `(assembly_id, drive, local_m, wide_m, hist_m, payload_z256, anchor_release_seq)` events with legitimate quiet abstention and full checkpoint refractory continuity (`V4SF v6` + `V4EP v2`).
+  5. **Endogenous Silence-Driven Reciprocal Cascade (`endo_update_assemblies_locked`, `V4SF v6`):** During genuine silence (ZERO new external sensory input), retrograde revival of a dormant unresolved memory perturbs recruited assembly modulation, emits into $M_{\text{wide}}$ and sparse $C_{jk}$, evokes receptive partner assemblies $j \neq k$, sends reciprocal return back onto the revived assembly $k$, bridges `W_endo_256` across the coupled pair, and can synthesize a **non-copied** cross-assembly expressive payload $z_{\text{endo}} = \text{normalize}(0.55\, z_{\text{anchor},k} + 0.45\, z_{\text{anchor},j})$ (`revival_origin_kind = 4`, `"c06_endo_synth_expr"`). Severing $C_{jk}$ eliminates silence-driven cross-assembly cascades and synthesized payloads (`0`).
 - **`SHAM_DISP`:** Compute-matched permuted/random disposition control.
 
 ## Nearest Published Antecedents & Falsifiers

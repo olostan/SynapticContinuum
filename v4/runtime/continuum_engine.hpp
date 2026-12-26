@@ -469,7 +469,9 @@ struct EngineMetrics {
     float    c06_mean_hist_divergence    = 0.0f;
     float    c06_mean_coupling_strength  = 0.0f;
     uint64_t c06_reciprocal_cascades     = 0;
+    uint64_t c06_endo_silence_cascades   = 0;
     uint64_t c06_native_expr_events      = 0;
+    uint64_t c06_native_expr_endo_synth  = 0;
     uint64_t c06_native_expr_quiet_skips = 0;
 
     std::string backend_name;

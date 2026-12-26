@@ -35,17 +35,18 @@ def main() -> None:
     ap.add_argument("--microscope", required=True, help="Path to microscope.jsonl")
     ap.add_argument("--bin", required=True, help="Path to storyworld_c06_mv.bin")
     ap.add_argument("--ledger", required=True, help="Path to storyworld_c06_ledger.json")
+    ap.add_argument("--split", default="train_dev", help="Split name in ledger (train_dev | holdout_c06)")
     ap.add_argument("--max-vignettes", type=int, default=8)
     args = ap.parse_args()
 
     emb = load_v4_bin(Path(args.bin))
     ledger = json.loads(Path(args.ledger).read_text())
     items_by_id: Dict[int, Dict[str, Any]] = {int(it["id"]): it for it in ledger["items"]}
-    # Map 1-based non-silence public_release_seq -> ledger item (DevWorldC02 releases non-silence observations sequentially)
+    # Map 1-based non-silence public_release_seq -> ledger item for the requested split
     items_by_rel_seq: Dict[int, Dict[str, Any]] = {}
     rseq = 0
     for it in ledger["items"]:
-        if it.get("split") == "train_dev" and it.get("is_silence", 0) == 0:
+        if it.get("split") == args.split and it.get("is_silence", 0) == 0:
             rseq += 1
             items_by_rel_seq[rseq] = it
 
@@ -63,7 +64,7 @@ def main() -> None:
                 continue
             orig = rec.get("revival_origin", "none")
             counts[orig] = counts.get(orig, 0) + 1
-            if orig not in ("cmod_endo_retro", "c06_native_expr"):
+            if orig not in ("cmod_endo_retro", "c06_native_expr", "c06_endo_synth_expr"):
                 continue
             z = rec.get("primary_z")
             if not z or len(z) != 256:

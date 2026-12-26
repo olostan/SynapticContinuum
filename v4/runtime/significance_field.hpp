@@ -137,7 +137,9 @@ struct SignificanceStats {
     float    mean_hist_divergence    = 0.0f;  // C06: mean ||m_slow - m_hist|| across assemblies with preserved history
     float    mean_coupling_strength  = 0.0f;  // C06: mean |C_jk| across nonzero sparse cross-assembly links
     uint64_t reciprocal_cascades     = 0;     // C06: count of significant cross-assembly return modulations
+    uint64_t endo_silence_cascades   = 0;     // C06 Wave 4: count of genuine silence-only cross-assembly reciprocal cascades
     uint64_t native_expr_events      = 0;     // C06: count of native prelinguistic expressive events emitted
+    uint64_t native_expr_endo_synth  = 0;     // C06 Wave 4: count of expressive events carrying silence-synthesized payloads
     uint64_t native_expr_quiet_skips = 0;     // C06: count of legitimate silent abstentions on expression checks
     uint64_t max_public_release_seq  = 0;
 };
@@ -161,15 +163,19 @@ struct DispositionReadout {
 // C06: Native prelinguistic expressive event (zero LLM, zero timer, efference-copy habituated)
 struct NativeExpressionEvent {
     bool     wants_to_express    = false;
+    bool     is_endo_synthesized = false; // Wave 4: true when payload was synthesized by a silence cross-assembly cascade
     uint8_t  scope_bucket        = 0u;
     uint32_t time_domain_id      = 1u;
     int      assembly_id         = -1;
+    int      partner_assembly_id = -1;    // Wave 4: evoked partner assembly in silence cascade (-1 if none)
     float    drive               = 0.0f;
     float    hist_divergence     = 0.0f;
     float    local_m[kSigDispDim]{};
     float    wide_m[kSigDispDim]{};
     float    hist_m[kSigDispDim]{};
-    uint64_t source_cue_seq      = 0ULL;
+    uint64_t anchor_release_seq  = 0ULL;  // Wave 4 (PI B3): exact origin of z_anchor (distinct from latest influence!)
+    uint64_t partner_anchor_seq  = 0ULL;  // Wave 4: exact origin of cascade partner anchor (0 if none)
+    uint64_t source_cue_seq      = 0ULL;  // latest recruitment/influence watermark on this assembly
     float    payload_z256[V4_DIM]{};
 };
 
@@ -308,10 +314,11 @@ public:
                           uint32_t time_domain_id,
                           uint8_t scope_kind) const;
 
-    // C06: Query evoked functional disposition for any observation/cue (microscope & causal tests)
+    // C06: Query evoked functional disposition for any observation/cue (read-only; optional now_ms for exact lazy decay!)
     DispositionReadout query_disposition(const float z_cue[V4_DIM],
                                          uint32_t time_domain_id,
-                                         uint8_t scope_kind) const;
+                                         uint8_t scope_kind,
+                                         uint64_t now_ms = 0ULL) const;
 
     // C06: Native prelinguistic expressive initiative (efference-copy habituated, legitimate silence)
     NativeExpressionEvent query_native_expression(uint64_t lifetime_ms,
@@ -402,7 +409,8 @@ private:
     // C06: Overlapping Dynamic Assembly (Simmball / Multiscale Reciprocal Disposition Field)
     struct AssemblySlot {
         float    proto[kCDim]{};             // Drifting radial prototype in 64D Hadamard space
-        float    z_anchor[V4_DIM]{};         // Representative 256D anchor for native expressive payload
+        float    z_anchor[V4_DIM]{};         // Representative 256D anchor (exact origin = anchor_release_seq)
+        float    z_endo_synth[V4_DIM]{};     // Wave 4: non-copied cross-assembly payload synthesized during silence cascade!
         float    m_fast[kSigDispDim]{};      // Fast phasic functional condition (tau ~ 20s)
         float    m_slow[kSigDispDim]{};      // Slow tonic acquired disposition (tau ~ 600s, persists across silence)
         float    m_hist[kSigDispDim]{};      // Preserved earliest strong historical disposition (revision without erasure!)
@@ -410,13 +418,17 @@ private:
         float    rec_r[kSigDispDim]{};       // Learned receptor vector to wider field M_wide
         float    activity_ema   = 0.0f;      // Recent activation EMA (for lagged Hebbian C_couple learning)
         float    pred_err_ema   = 0.50f;     // Local predictability baseline for Eldar-style momentum
-        float    expr_hab       = 0.0f;      // Efference-copy expressive habituation (prevents spamming)
+        float    expr_hab       = 0.0f;      // Event-driven efference-copy expressive habituation (NO wall-clock decay!)
         uint32_t exposure_count = 0u;
+        int32_t  endo_partner_id = -1;       // Wave 4: evoked partner assembly in silence cascade
         uint8_t  has_hist       = 0u;        // 1 once m_hist captured a strong initial disposition
-        uint8_t  pad[3]         = {0};
+        uint8_t  has_endo_synth = 0u;        // 1 once z_endo_synth holds a silence-synthesized cross-assembly payload
+        uint8_t  pad[2]         = {0};
         uint64_t last_ms        = 0ULL;
         uint64_t last_decay_ms  = 0ULL;
-        uint64_t release_seq    = 0ULL;
+        uint64_t anchor_release_seq  = 0ULL; // Wave 4 (PI B3): exact release_seq when z_anchor was set
+        uint64_t endo_partner_seq    = 0ULL; // Wave 4: exact anchor_release_seq of partner assembly
+        uint64_t release_seq         = 0ULL; // latest recruitment/influence watermark
     };
 
     struct ContextBank {
@@ -528,9 +540,17 @@ private:
                                   float eff_sign,
                                   uint64_t lifetime_ms,
                                   uint64_t release_seq);
+    void endo_update_assemblies_locked(ContextBank& b,
+                                       const float z_revived[V4_DIM],
+                                       const float xr[kCDim],
+                                       float con_sig,
+                                       float open_tension,
+                                       uint64_t lifetime_ms,
+                                       uint64_t seq_watermark);
     void eval_disposition_locked(const ContextBank& b,
                                  const float xq[kCDim],
-                                 DispositionReadout& out) const;
+                                 DispositionReadout& out,
+                                 uint64_t now_ms = 0ULL) const;
     void refresh_stats_locked();
 
     mutable std::shared_mutex mu_;
