@@ -992,12 +992,33 @@ void SlabStore::query_cold_catalog_batch(const float* queries_z,
     std::vector<TopKCands> heaps(n_queries);
     for (uint32_t q = 0; q < n_queries; ++q) heaps[q].init(k_cand);
 
-    if (parallel_chunks && n_cold >= 1024u) {
+    // E2: Lifetime-independent O(1) synchronous cold scan budget (2048 recent + 2048 rotating deeper slice).
+    // Preserves --exact-cold-scan (exact_fp16_scan=true) for full exact reference comparison.
+    constexpr size_t kColdSyncBudget = 4096u;
+    constexpr size_t kColdRecentKeep = 2048u;
+    size_t scan_n = n_cold;
+    size_t rot_off = 0u;
+    size_t deep_span = 0u;
+    const bool use_bounded_o1 = (n_cold > kColdSyncBudget);
+    if (use_bounded_o1) {
+        scan_n = kColdSyncBudget;
+        deep_span = n_cold - kColdRecentKeep;
+        const size_t rot_step = kColdSyncBudget - kColdRecentKeep;
+        rot_off = cold_rot_cursor_.fetch_add(rot_step, std::memory_order_relaxed) % deep_span;
+    }
+    auto map_cold_idx = [&](size_t s_i) -> size_t {
+        if (!use_bounded_o1) return s_i;
+        if (s_i < kColdRecentKeep) return (n_cold - kColdRecentKeep) + s_i;
+        return (rot_off + (s_i - kColdRecentKeep)) % deep_span;
+    };
+
+    if (parallel_chunks && scan_n >= 1024u) {
         std::mutex merge_mu;
-        parallel_chunks(n_cold, [&](size_t beg, size_t end) {
+        parallel_chunks(scan_n, [&](size_t beg, size_t end) {
             std::vector<TopKCands> local_heaps(n_queries);
             for (uint32_t q = 0; q < n_queries; ++q) local_heaps[q].init(k_cand);
-            for (size_t i = beg; i < end; ++i) {
+            for (size_t s_i = beg; s_i < end; ++s_i) {
+                const size_t i = map_cold_idx(s_i);
                 if (!exact_base[i]) continue;
                 if (check_geom && !geom_base[i].compatible(*expected_geom)) continue;
                 const int8_t* zs = s_base + i * V4_DIM;
@@ -1029,7 +1050,8 @@ void SlabStore::query_cold_catalog_batch(const float* queries_z,
             }
         });
     } else {
-        for (size_t i = 0; i < n_cold; ++i) {
+        for (size_t s_i = 0; s_i < scan_n; ++s_i) {
+            const size_t i = map_cold_idx(s_i);
             if (!exact_base[i]) continue;
             if (check_geom && !geom_base[i].compatible(*expected_geom)) continue;
             const int8_t* zs = s_base + i * V4_DIM;

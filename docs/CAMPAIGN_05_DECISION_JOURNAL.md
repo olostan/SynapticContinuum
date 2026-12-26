@@ -71,3 +71,43 @@
   1. **`lenobox` Precommitted `n=8` (`seeds 701..708`, `32/32` runs, `0` leaks/non-finites):** `hybrid` (`V4SF v3`) led short-run `sel_err`/`p1_err` (`0.5328 ± 0.0053` / `0.5364 ± 0.0067` vs `off` `0.6085` / `0.6185`), while `meta_auto` led `p2_err` (`0.5188`), endogenous revivals (`0.88` vs `0.00` `off`), alt branches (`593.9`), and specialized to `LATENT = 0.601` (vs `meta_sham` `0.176`).
   2. **6-Arm Matched-Policy Surgical Forks onto Unseen *Willowcreek* (`obs=22`, exact matched `prosp=4`, `0` leaks/non-finites):** `CF1_D0_NATIVE` (`0.4955`) crushed `CF2_D0_NO_SILENCE` (`0.6887`, a **`-0.1932`** causal silence yield!). Unfrozen `CF5_TX_META_ONLY_ADAPT` (`0.6240`, `prio=1,193`) beat matched-policy `CF6_R0_ADAPT_NO_TX` (`0.6436`, `prio=532`), while frozen `CF4` (`0.6322`) did not beat `CF3` (`0.5528`) on the tiny `prosp=4` unseen cohort.
 - **Decision:** Close Campaign 05 cleanly well within the 4-hour lease (~36 min elapsed active work, all GPUs and leases released), capture all compact evidence in `docs/campaign05_evidence/`, write `docs/CAMPAIGN_05_REPORT.md`, index `I54` in `ideas/README.md`, verify `git status` and commit on `feat/v4-dev-campaign-05` for owner/PI review (no self-merge, no automatic gate promotion).
+
+---
+
+## D006 — Wave 2 Reopened: Zero-Oracle Informative Recognition Shootout, Native IOR & Live `ContinuumEngine` Integration (2026-12-25 22:45 PST)
+
+- **Scientific Question:** Following owner encouragement to push deeper within the remaining ~2h envelope, we asked: *How can Continuum natively recognize an informative inquiry observation vs. an empty "nothing here" check WITHOUT any external correctness signal, and what happens when zero-oracle foraging is integrated live inside `ContinuumEngine`?*
+- **Observation (`v4_eval_c05_infogain_shootout`, `V4SF v4`, `schema=11`, ASan+UBSan `0` errors):**
+  1. **Competing-Laws Shootout (`IG1` vs `IG2` vs `IG3` vs `IG0` Oracle):**
+     - **`IG1_RELEV_NOVELTY` (`Relev(z_obs, open_concern) × Novelty(z_obs) × (1 + ΔH)`)** was the **only** zero-oracle law positively calibrated (`IG_Hit > IG_Emp`) on BOTH *Meadowbrook* (`0.323` vs `0.170`, **`1.90×`**) AND completely unseen *Willowcreek* (`0.168` vs `0.159`; `Hit/Opp = 3/5 = 60%` vs `RANDOM_EQ 1/4 = 25%`, and `2/3 = 66.7%, F1=0.400` under tighter calibration).
+     - Both **`IG2_LEARNING_PROGRESS`** (Oudeyer-Kaplan 1-step error drop: `0.136 < 0.186` Meadowbrook; `0.138 < 0.205` Willowcreek) and **`IG3_PURE_SURPRISE`** (Itti-Baldi raw surprise: `0.310 < 0.394` Meadowbrook; `0.251 < 0.422` Willowcreek) **systematically inverted** on narrative worlds because irrelevant empty locations are *more* surprising to a local forward predictor than a relevant discovery sharing entities with the active concern!
+  2. **Native IOR Repulsion + Unresolvable Disengagement:** Rejecting uninformative empty checks (updating `ConcernSlot::ior_accum` instead of polluting `W_fwd`, and disengaging cleanly after 3 empty checks) cut `REACTIVE_ALWAYS` held-out error from `0.3567 → 0.2136` (`-0.143`) and boosted *Willowcreek* target hits from `2/6 (33%) → 3/4..3/5 (60–75%)` vs `25%` random.
+  3. **Heterogeneous Efficiency (`LatentCauseSlot::member_key` cache):** Cut `C05_META_V4_FULL` CPU latency nearly in half (`71.75 → 37.15 µs/q`, `2.42×` faster than C04 §5.D's `90.0 µs/q`), matching `trunc64` (`35.25 µs/q`).
+- **Decision:** Wire `LookChannel` + zero-oracle `IG1_RELEV_NOVELTY` + native IOR directly into live `ContinuumEngine` (`--c05-inquiry-mode <off|native|random|reactive>`), and launch **4-host living integrated individuals** (15-min continuous lives with live zero-oracle foraging!) plus matched-prefix causal forks and `n=16` statistical confirmation.
+- **Next Opportunity:** Observe live zero-oracle foraging inside living `ContinuumEngine` individuals across all 4 fleet resources.
+
+---
+
+## D007 — Live Hardware Profiling of Active Wave 2 Individuals (PI Advisory Ground-Truth, 2026-12-25 22:47 PST)
+
+- **Observation (non-intrusive `nvidia-smi dmon -s pucm -c 8` + live `v4_telemetry_latest.json` on `W2_L0_NATIVE_FORAGE` `gpu0` and `W2_L1_NO_INQUIRY` `gpu1` at `t=105s`, zero interruption):**
+  - **GPU utilization:** `gpu0` (RTX 3080 Ti) `sm = 5–8%`, `mem = 0%`, `fb = 306 MB`; `gpu1` (RTX 3060) `sm = 4–5%`, `mem = 0%`, `fb = 159 MB`.
+  - **Exact wall-time breakdown (`t=105s`, `~300k` committed, `bs_p50 = bs_p95 = 8`, `rq_p50 = 23`):**
+    - `host_prep_ms = 53.1–58.3 s` (**51–56% of wall time**), dominated by `prep_catalog_ms = 32.0–33.0 s` (**31%**, synchronous linear cold catalog scan) and `prep_ctx_ms = 14.6–19.2 s` (**14–18%**, CPU `ContextBuilder` + `SignificanceField`).
+    - `publish_index_ms = 17.7–19.7 s` (**17–19%**, serialized linear frontier lookups in `finalize_inflight_batch`).
+    - `idle_ms = 20.1–22.6 s` (**19–22%**, slot/frontier waiting).
+    - `kernel_ms = 2.71–2.96 s` (**only 2.6–2.8% of wall time!**), launching tiny 8-block kernels (`bs_p50=8`) on an 80-SM GPU despite `ready_queue_depth_p50 = 23`.
+- **Decision (Zero Interruption to Living Individuals):** Let all four 15-min Wave 2 living individuals finish cleanly (~22:59 PST). Then run surgical *Willowcreek* forks AND test three targeted, profiling-grounded architectural fixes: (E1) O(1) frontier lookup map in `finalize_inflight_batch`, (E2) bounded $O(1)$ rotating cold-catalog sync budget (`kColdSyncBudget=4096`, preserving `--exact-cold-scan`), and (E3) full-width GPU batching without inflating M6 budget — measuring real `dmon` + throughput + accuracy parity before/after.
+- **Next Opportunity:** Harvest `W2_L0..L3` at ~22:59 PST, run surgical *Willowcreek* forks, and execute the E1–E3 efficiency & scaling experiment.
+
+---
+
+### D008 — Wave 2 Harvest, Unseen *Willowcreek* Live-Foraging Diagnosis & E1–E3 Efficiency Verdict (2026-12-25 ~23:10 PST)
+- **Stage / Gate:** Campaign 05 Wave 2 + PI Engineering Advisory closeout (exploratory; no automatic gate promotion).
+- **Evidence Harvested:**
+  1. **Zero-Oracle Shootout (`V4SF v4`, `schema=11`):** `IG1_RELEV_NOVELTY` was the only zero-oracle law positively calibrated on both *Meadowbrook* (`0.323` vs `0.170`) and unseen *Willowcreek* (`0.168` vs `0.159`); `IG2` (learning progress) and `IG3` (pure surprise) both inverted on narrative worlds. Cached `LatentCauseSlot` keys cut `SignificanceField` latency `1.93×` (`71.75 → 37.15 µs/q`).
+  2. **4×15-Min Living Individuals (`W2_L0..L3`):** Only `W2_L0_NATIVE_FORAGE` achieved `endo_rev = 4` (vs `0` in `NO_INQUIRY`, `RANDOM`, and `REACTIVE`), while executing `9` selective inquiries (`3` zero-oracle discoveries / `6` empty rejects) vs `1,801` reactive polls (`97.7%` rejected by `IG1`).
+  3. **Unseen *Willowcreek* Live-Foraging Forks (`CF_native|off|random|reactive`, `prosp=4`):** `CF_native` achieved `50%` target-hit precision and `100%` zero-oracle calibration (`1/2` hit, `1` disc / `1` emp) vs `CF_random` (`0%` hits), **but** `CF_off` (`sel_err=0.4127`, `endo_rev=1`) beat `CF_native` (`0.7614`) because inline injection of `LookChannel` returns into `ingest_observation()` perturbs the active narrative track's 1-step forward state. **Recorded as a primary architectural discovery:** epistemic inquiry outcomes must land on a decoupled associative/epistemic channel rather than overwriting the main narrative frontier.
+  4. **PI Advisory E1–E3 Matched 60s GPU Benchmark (`gpu0`, `seed=901`):** `AFTER_E123` achieved `+28.5%` active throughput (`6,133` vs `4,774` active comm/s), `4.8×` lower end-of-run `prep_ms` (`0.331` vs `1.585 ms/batch`; `236×` vs `--exact-cold-scan`'s `78.19 ms`), `-56%` `prep_catalog_ms`, `-41%` `publish_index_ms`, `-39%` kernel µs/item (`16.8` vs `27.6 µs`), **better** `sel_err` (`0.5405` vs `0.5764`), and `28.97 s` of genuine `no_ready_work` quiet (`0` leaks/non-finites). Also confirmed that raising `split_floor` reduces double-buffer overlap (`61.4% → 28.0%`), motivating asynchronous deep-memory discovery and batched GPU `SignificanceField` operators as the next architectural frontier.
+- **Verification:** `make -C v4 check-headers` OK; `v4_test_c04_significance` PASS under ASan+UBSan and TSan (`0` errors/races); `v4_test_c04_engine_revival_asan` verified under ASan+UBSan.
+- **Disposition:** Commit Wave 2 + E1–E3 code, compact evidence JSONs, and updated report/journal/I54 cleanly to `feat/v4-dev-campaign-05` and push to PR #112 (no self-merge).

@@ -1,0 +1,129 @@
+{
+  "campaign": "C05_WAVE_2",
+  "schema_version": 11,
+  "seed_living": 901,
+  "seed_willowcreek_cf": 951,
+  "living_15m": {
+    "W2_L2_RANDOM_FORAGE": {
+      "host": "m5_metal",
+      "duration_s": 900.0,
+      "committed_occurrences": 2434510,
+      "selected_policy_cos_error": 0.5126,
+      "p2_cos_error": 0.5074,
+      "endo_dormant_revivals": 0,
+      "c05_live_inquiries": 12,
+      "c05_native_info_discoveries": 1,
+      "c05_native_empty_rejects": 11,
+      "latent_law_share": 0.857,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "W2_L3_REACTIVE_FORAGE": {
+      "host": "lenobox_cpu",
+      "duration_s": 900.0,
+      "committed_occurrences": 2549891,
+      "selected_policy_cos_error": 0.5209,
+      "p2_cos_error": 0.5076,
+      "endo_dormant_revivals": 0,
+      "c05_live_inquiries": 1801,
+      "c05_native_empty_rejects": 1760,
+      "latent_law_share": 0.86,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    }
+  },
+  "willowcreek_live_foraging_cf": {
+    "CF_native": {
+      "observed_ingested": 16,
+      "prospective_clean": 4,
+      "selected_policy_cos_error": 0.761407,
+      "p1_cos_error": 0.761407,
+      "p2_cos_error": null,
+      "c05_live_inquiries": 2,
+      "c05_native_info_discoveries": 1,
+      "c05_native_empty_rejects": 1,
+      "c05_inquiry_target_hits": 1,
+      "endo_dormant_revivals": 0,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "CF_off": {
+      "observed_ingested": 16,
+      "prospective_clean": 4,
+      "selected_policy_cos_error": 0.412732,
+      "p1_cos_error": 0.412732,
+      "p2_cos_error": null,
+      "c05_live_inquiries": 0,
+      "c05_native_info_discoveries": 0,
+      "c05_native_empty_rejects": 0,
+      "c05_inquiry_target_hits": 0,
+      "endo_dormant_revivals": 1,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "CF_random": {
+      "observed_ingested": 16,
+      "prospective_clean": 4,
+      "selected_policy_cos_error": 0.79988,
+      "p1_cos_error": 0.79988,
+      "p2_cos_error": null,
+      "c05_live_inquiries": 3,
+      "c05_native_info_discoveries": 2,
+      "c05_native_empty_rejects": 1,
+      "c05_inquiry_target_hits": 0,
+      "endo_dormant_revivals": 0,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "CF_reactive": {
+      "observed_ingested": 16,
+      "prospective_clean": 4,
+      "selected_policy_cos_error": 0.525229,
+      "p1_cos_error": 0.525229,
+      "p2_cos_error": null,
+      "c05_live_inquiries": 63,
+      "c05_native_info_discoveries": 2,
+      "c05_native_empty_rejects": 52,
+      "c05_inquiry_target_hits": 16,
+      "endo_dormant_revivals": 0,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    }
+  },
+  "infogain_shootout_summary": {
+    "meadowbrook_ig_hit_vs_emp": {
+      "IG1_RELEV_NOVELTY": [
+        0.323,
+        0.17
+      ],
+      "IG2_LEARNING_PROGRESS": [
+        0.136,
+        0.186
+      ],
+      "IG3_PURE_SURPRISE": [
+        0.31,
+        0.394
+      ]
+    },
+    "willowcreek_unseen_ig_hit_vs_emp": {
+      "IG1_RELEV_NOVELTY": [
+        0.168,
+        0.159
+      ],
+      "IG2_LEARNING_PROGRESS": [
+        0.138,
+        0.205
+      ],
+      "IG3_PURE_SURPRISE": [
+        0.251,
+        0.422
+      ]
+    },
+    "significance_field_us_per_query": {
+      "C04_baseline": 90.0,
+      "C05_W1_V4SF_v3": 71.75,
+      "C05_W2_V4SF_v4_cached_cause_keys": 37.15,
+      "trunc64_reference": 35.25
+    }
+  }
+}

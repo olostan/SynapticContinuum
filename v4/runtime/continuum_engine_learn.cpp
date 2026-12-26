@@ -1503,6 +1503,11 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"cmod_meta_law_w\":[" << m.cmod_meta_law_w[0] << "," << m.cmod_meta_law_w[1] << ","
        << m.cmod_meta_law_w[2] << "," << m.cmod_meta_law_w[3] << ","
        << m.cmod_meta_law_w[4] << "," << m.cmod_meta_law_w[5] << "]"
+       << ",\"c05_live_inquiries\":" << m.c05_live_inquiries
+       << ",\"c05_native_info_discoveries\":" << m.c05_native_info_discoveries
+       << ",\"c05_native_empty_rejects\":" << m.c05_native_empty_rejects
+       << ",\"c05_native_disengagements\":" << m.c05_native_disengagements
+       << ",\"c05_inquiry_target_hits\":" << m.c05_inquiry_target_hits
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

@@ -19,6 +19,7 @@
 #include "../learning/sample_store.hpp"
 #include "../world_organs/dev_world.hpp"
 #include "../world_organs/dev_world_c02.hpp"
+#include "../world_organs/look_channel.hpp"
 #include "../world_organs/evidence_matcher.hpp"
 #include "../world_organs/initiative_laws.hpp"
 #include "../world_organs/organ_hub.hpp"
@@ -62,6 +63,13 @@ enum class IndexMode : uint8_t {
 enum class H1bContrastMode : uint8_t {
     CONSECUTIVE = 0,
     REGIME      = 1
+};
+
+enum class C05InquiryMode : uint8_t {
+    OFF      = 0,
+    NATIVE   = 1,
+    RANDOM   = 2,
+    REACTIVE = 3
 };
 
 struct EngineConfig {
@@ -114,6 +122,10 @@ struct EngineConfig {
     bool            c04_freeze_meta_router      = false;
     std::string     transplant_sig_from_dir;    // counterfactual twin SignificanceField transplant source
     SigTransplantPart transplant_sig_part       = SigTransplantPart::FULL;
+    // Campaign 05 Wave 2: Live zero-oracle native epistemic inquiry via bounded LookChannel
+    C05InquiryMode  c05_inquiry_mode            = C05InquiryMode::OFF;
+    std::string     c05_look_ledger_path;
+    bool            c05_look_single_view        = false;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -431,6 +443,12 @@ struct EngineMetrics {
     float    cmod_w_rev_frob             = 0.0f;
     float    cmod_w_endo_frob            = 0.0f;
     float    cmod_meta_law_w[kSigMetaOps]{};
+    // Campaign 05 Wave 2 live zero-oracle inquiry metrics
+    uint64_t c05_live_inquiries          = 0;
+    uint64_t c05_native_info_discoveries = 0;
+    uint64_t c05_native_empty_rejects    = 0;
+    uint64_t c05_native_disengagements   = 0;
+    uint64_t c05_inquiry_target_hits     = 0;  // scientist-only audit counter (never seen by learner)
 
     std::string backend_name;
     std::string device_name;
@@ -622,6 +640,12 @@ private:
     uint64_t                              last_ast_sweep_ms_ = 0;
     std::unique_ptr<SignificanceField>    significance_field_;
     uint64_t                              last_sig_sweep_ms_ = 0;
+    uint64_t                              last_c05_inquiry_ms_ = 0;
+    uint64_t                              c05_inquiry_rng_ = 0xC051A712ULL;
+    uint32_t                              last_c02_item_idx_ = 0u;
+    bool                                  has_last_c02_z_ = false;
+    float                                 last_c02_z256_[V4_DIM]{};
+    std::unique_ptr<LookChannel>          c05_look_channel_;
     void maybe_revive_dormant_endogenous(uint64_t lifetime_ms, const RetroRevivalResult& rev);
     std::unique_ptr<DispositionStore>     disp_store_;
     std::unique_ptr<RendezvousIndex>      rdv_index_;

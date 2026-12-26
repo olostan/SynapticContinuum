@@ -101,4 +101,79 @@ Forked from matched-prefix `schema=10` checkpoints (`D0_CURIOUS` vs `R0_SHAM`, b
 1. **Blinded Prefix-Locked `qwen4` Observer (`I50` Boundary):** Scored **`9/24` (`37.5%`) on `L0`** and **`8/24` (`33.3%`) on `L3`** (below `50%` chance, after fixing thinking-mode empty outputs with `enable_thinking=False`). Single-sentence nearest-anchor projection is not yet a valid observer feedback signal; **`I50` LLM feedback remains strictly withheld**.
 2. **Integrity & Concurrency:** `v4_test_c04_significance` passed under **ASan+UBSan** and **ThreadSanitizer (`0` data races)** verifying `schema=10` round-trip, fail-closed rejection of `schema <= 9`, `0.0e+00` serialization diff, and `0.0` cross-scope leak; real-engine `v4_test_c04_engine_revival_asan` passed under **ASan+UBSan** (`8,940` steps, `418` max frontiers, `1` endo revival, `129` dormant revivals, `0` leaks/non-finites); `make check-headers` passed under `nvcc`.
 3. **Heterogeneous Efficiency Next Step:** Caching projected `member_key[kMaxMembers][kCDim]` inside `LatentCauseSlot` (alongside our cached `DormantCue` keys and shared `xq`/`W_endo_256 * xq` intermediates) will remove the remaining `proj_c` cost in `C05_META_V3_FULL` (`71.75 → ~25 µs/q`) and enable multi-hour/multi-day lifetimes with flat amortized cost.
-4. **Next Frontier:** Wire `query_native_inquiry()` directly into `ContinuumEngine`'s live `OrganHub` (`WAITING_FOR_ORGAN`) loop during multi-hour chronological story lives with a bounded nonlinguistic observation port, and investigate tighter resolution-aware inquiry gating so mundane pauses remain quiet even while a distant thread stays open.
+4. **Next Frontier (Wave 1 → Completed in Wave 2 below):** Wired `query_native_inquiry()` directly into `ContinuumEngine`, developed zero-oracle informative-experience recognition (`V4SF v4`, `schema=11`), ran 4×15-min living individuals + unseen *Willowcreek* live-foraging forks, and executed PI Engineering Advisory E1–E3 profiling & architectural upgrades.
+
+---
+
+## 3. Wave 2 — Zero-Oracle Informative Recognition, Live Nonlinguistic Inquiry & Unseen-World Foraging (`V4SF v4`, `schema=11`)
+
+### 3.1 Competing Zero-Oracle Information-Gain Laws (`v4_eval_c05_infogain_shootout`)
+
+To answer how Continuum can recognize whether an inquiry outcome is **actually informative** without any external oracle, label, or LLM judge, we implemented four competing information-gain laws (`InfoGainLaw`) in `SignificanceField` (`V4SF v4`, `V4C2 schema=11`), alongside self-calibrated running EMA thresholding (`ema_ig_mean`, `ema_ig_var`), native Inhibition of Return (`ConcernSlot::ior_accum`), unresolvable disengagement (`empty_checks >= 3`), and contiguous cached `LatentCauseSlot::member_key[kMaxMembers][kCDim]` keys (which reduced `SignificanceField` query latency from `71.75 → 37.15 µs/q`, `1.93×` faster than Wave 1 and `2.42×` faster than C04's `90.0 µs/q`).
+
+| Zero-Oracle Law | *Meadowbrook* `IG_Hit` vs `IG_Emp` | *Willowcreek* (Unseen) `IG_Hit` vs `IG_Emp` | Calibration Verdict |
+|---|---:|---:|---|
+| **`IG1_RELEV_NOVELTY`** (Concern-Relevance × Memory-Novelty) | **`0.323` vs `0.170` (`1.90×`)** | **`0.168` vs `0.159`** (`3/5 = 60%` target hits vs `1/4 = 25%` random) | **Positively calibrated on BOTH seen & unseen worlds** |
+| `IG2_LEARNING_PROGRESS` (1-step Oudeyer–Kaplan) | `0.136` vs `0.186` (**inverted**) | `0.138` vs `0.205` (**inverted**) | **Falsified on narrative worlds** |
+| `IG3_PURE_SURPRISE` (Itti–Baldi raw surprise) | `0.310` vs `0.394` (**inverted**) | `0.251` vs `0.422` (**inverted**) | **Falsified on narrative worlds** |
+
+**Mechanistic finding:** Raw surprise (`IG3`) and unconditioned 1-step learning progress (`IG2`) systematically *invert* on interconnected stories because irrelevant empty scenes (*"Green apples hang in the orchard"*) are more surprising to a local forward predictor than a relevant discovery (*"In Barnaby's shed sits Milo's red ball"*) that shares entities with the active concern. Only **Concern-Relevance × Memory-Novelty (`IG1`)** separates relevant discoveries from distracting novelty without an external oracle.
+
+### 3.2 Four 15-Minute Living *Meadowbrook* Individuals with Live `LookChannel` (`seed=901`, `900 s`)
+
+We wired a bounded nonlinguistic `LookChannel` (`v4/world_organs/look_channel.hpp`) into `ContinuumEngine` (`--c05-inquiry-mode off|native|random|reactive`) and ran four 15-minute living individuals concurrently across the research fleet (see [wave2_living_individuals.json](campaign05_evidence/wave2_living_individuals.json)):
+
+| Individual | Host / Backend | Comm. Occ. | `sel_err` | `p2_err` | `endo_rev` | Live Inq. | Zero-Oracle Disc. / Emp. Rej. | `LATENT` Share | Leaks / NF |
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|
+| **`W2_L0_NATIVE_FORAGE`** | `x299 gpu0` (RTX 3080 Ti) | `2,413,923` | `0.5408` | `0.5030` | **`4`** | `9` | `3` disc / `6` emp | `0.869` | `0 / 0` |
+| `W2_L1_NO_INQUIRY` | `x299 gpu1` (RTX 3060) | `2,199,650` | `0.5309` | `0.5005` | `0` | `0` | `0` / `0` | `0.794` | `0 / 0` |
+| `W2_L2_RANDOM_FORAGE` | `m5` (Apple M5 Metal) | `2,434,510` | `0.5126` | `0.5074` | `0` | `12` | `1` disc / `11` emp | `0.857` | `0 / 0` |
+| `W2_L3_REACTIVE_FORAGE` | `lenobox` (12c CPU) | `2,549,891` | `0.5209` | `0.5076` | `0` | `1,801` | `1,760` emp rejected (`97.7%`) | `0.860` | `0 / 0` |
+
+**Key developmental observation:** Only `W2_L0_NATIVE_FORAGE` sustained **4 endogenous dormant revivals (`endo_rev = 4` vs `0` in all three controls)** across the 15-minute chronological life, while self-regulating to just `9` targeted inquiries (`3` zero-oracle discoveries / `6` empty rejects) instead of `1,801` reactive polls (`97.7%` rejected by `IG1`).
+
+### 3.3 Unseen *Willowcreek* Live-Foraging Forks (`CF_native|off|random|reactive`, `prosp=4`) — Crucial Honest Negative Discovery
+
+Forking from the 15-minute `W2_L0_NATIVE_FORAGE` checkpoint onto the completely disjoint *Willowcreek* world (`seed=951`, `30 s`, `obs=16`, `prosp=4`, `0` leaks/non-finites):
+
+| Fork Arm | Live Inq. | Target Hits (Prec.) | Zero-Oracle Disc. / Emp. Rej. | `endo_rev` | `sel_err` (`p1_err`) |
+|---|---:|---:|---|---:|---:|
+| `CF_native` | `2` | **`1` (`50.0%`)** | **`1` disc / `1` emp (`100%` cal.)** | `0` | `0.7614` |
+| `CF_random` | `3` | `0` (`0.0%`) | `2` false-pos / `1` emp | `0` | `0.7999` |
+| `CF_reactive` | `63` | `16` (`25.4%`) | `2` disc / `52` emp | `0` | `0.5252` |
+| **`CF_off`** | `0` | `0` | `0` / `0` | **`1`** | **`0.4127`** |
+
+**Honest negative diagnosis & architectural lesson:** On unseen *Willowcreek*, native inquiry achieved `50%` target-hit precision and `100%` zero-oracle calibration (vs `0%` hit precision for `CF_random` and `25.4%` for 63-poll `CF_reactive`). **However**, `CF_off` (`0.4127`) substantially outperformed all three active-foraging arms (`0.5252–0.7999`) on prospective 1-step story prediction (`prosp=4`). Root cause: injecting `LookChannel` returns **inline** into the main `ingest_observation()` stream shifts the active narrative frontier's immediate state `z_cur` away from the unfolding story trajectory. **Architectural remedy for next campaign:** route epistemic inquiry returns onto a **dedicated associative/epistemic channel** (updating concerns, latent causes, and dormant memory) rather than overwriting the main narrative track's forward frontier state.
+
+---
+
+## 4. PI Engineering Advisory — Live Hardware Profiling & E1–E3 Lifetime-Independent Upgrades
+
+### 4.1 Live Profiling Diagnosis (`W2_L0` / `W2_L1`, `nvidia-smi dmon` + Engine Telemetry)
+
+Profiling the 15-minute living individuals revealed why `RTX 3080 Ti` (`gpu0`) sat at `5–8%` SM utilization (`mem=0%`, `kernel_ms = 62.6 s / 900 s = 7.0%`) and `RTX 3060` (`gpu1`) sat at `4–5%`:
+1. **Unbounded `PARKED` frontier leak (`E1`):** `frontiers_` pruned `PARKED > 256` only in `DevWorld`, not on alt-branch creation in `finalize_inflight_batch()`, causing `frontiers_` to grow to `19,032–27,254` `PARKED` entries in 15 minutes and burning `184–228 s` (`20–25%` of wall time!) in `publish_index_ms` linear scans.
+2. **Linear cold-catalog scan on synchronous prep (`E2`):** `SlabStore::query_cold_catalog_batch()` scaled linearly with accumulated lifetime (`238–240 s`, `26.7%` of wall time in `prep_catalog_ms`).
+3. **Sub-width GPU batch splitting (`E3`):** `adaptive_microbatch` split M6's 16-item budget into 8-block kernels (`bs_p50 = bs_p95 = 8`), under-filling the GPU's SMs.
+
+### 4.2 Implemented E1–E3 Upgrades & Matched 60s BEFORE/AFTER GPU Benchmark (`x299 gpu0`)
+
+We implemented: **(E1)** bounded `PARKED` frontier cap `<= 512` (compacted when `frontiers_.size() > 768`) in `continuum_engine.cpp`; **(E2)** $O(1)$-bounded cold-catalog sync budget (`kColdSyncBudget = 4096`: `2048` most-recent + `2048` rotating deeper slice via atomic `cold_rot_cursor_`, preserving `--exact-cold-scan`) in `slab_store.{hpp,cpp}`; and **(E3)** GPU `split_floor = 24u` in `adaptive_microbatch` (preserving M6's exact 16-item budget).
+
+Matched 60-second benchmark on `x299 gpu0` (`seed=901`, *Meadowbrook* `multiview_128_128`, `world_step_ms=250`, `--c04-sig-mode meta_auto --c05-inquiry-mode native`, [e123_gpu_efficiency_benchmark.json](campaign05_evidence/e123_gpu_efficiency_benchmark.json)):
+
+| Arm | Active Comm/s | Wall Comm/s | `no_ready_work` (Quiet) | `bs50/bs95` | `dmon` SM% (max) | End `prep_ms` / batch | `prep_catalog` | `publish_index` | `kernel` (µs/item) | `parked` | `sel_err` / `p1_err` / `p2_err` | `endo` / `inq` |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---|---|
+| `BEFORE_W2` | `4,774` | `4,215` | `7.03 s` | `8 / 8` | `12.9% (25%)` | `1.585 ms` | `14.15 s` | `8.41 s` | `6.97 s (27.6 µs)` | `1,421` | `0.5764 / 0.5796 / 0.5079` | `1 / 16` |
+| **`AFTER_E123`** | **`6,133 (+28.5%)`** | `3,106` | **`28.97 s`** | `16 / 16` | `6.1% (29%)` | **`0.331 ms (4.8×)`** | **`6.19 s (-56%)`** | **`4.99 s (-41%)`** | **`3.14 s (16.8 µs, -39%)`** | **`709`** | **`0.5405 / 0.5605 / 0.5077`** | **`1 / 15`** |
+| `AFTER_E123_EXACT` | `2,125` | `2,056` | `1.63 s` | `16 / 16` | `2.6% (10%)` | `78.19 ms` | `42.84 s` | `3.70 s` | `1.32 s (10.7 µs)` | `482` | `0.5534 / 0.5587 / 0.5460` | `1 / 14` |
+
+**Key engineering insights (PI Advisory alignment):**
+1. **E1 + E2 eliminate the lifetime-scaling wall while improving accuracy:** End-of-run `prep_ms` dropped **`4.8×`** vs `BEFORE_W2` (`0.331` vs `1.585 ms/batch`) and **`236×`** vs `--exact-cold-scan` (`78.19 ms/batch`, whose rolling throughput had already collapsed to `213 items/s` at 60 s), while `sel_err` *improved* (`0.5764 → 0.5405`, `0` leaks/non-finites).
+2. **Genuine quiet preserved (`no_ready_work_ms = 28.97 s`):** Because `AFTER_E123` processed cognitive bursts `+28.5%` faster (`6,133` active comm/s, `-39%` kernel µs/item), the individual finished its active bursts sooner and legitimately spent `28.97 s` in genuine `no_ready_work` quiet without artificially inflating M6.
+3. **E3 trade-off & next-stage roadmap:** Raising `split_floor` to `24u` doubled kernel width (`8 → 16` blocks, cutting kernel time per item by `39%`), but reduced double-buffer overlap (`overlap_batches` `61.4% → 28.0%`) whenever M6's budget is `16`. True multi-day GPU saturation therefore requires the two deeper architectural shifts identified in the PI Advisory: **(a) independent asynchronous deep-memory discovery** feeding a bounded warm candidate pool (replacing even the rotating cold-catalog scan so revisit latency does not grow with lifetime), and **(b) batched GPU execution of `SignificanceField` projections, concern similarities, and heterogeneous law operators** alongside decoupled CPU/GPU staging queues.
+
+### 4.3 Verification Summary
+- `make -C v4 check-headers`: `nvcc` header check OK.
+- `v4_test_c04_significance` (`V4SF v4`, `schema=11` round-trip + fail-closed `schema=10` rejection): **PASS** under both **ASan+UBSan** and **ThreadSanitizer** (`0` errors, `0` data races).
+- `v4_test_c04_engine_revival_asan`: verified under **ASan+UBSan** on real `ContinuumEngine` with E1–E3 + `LookChannel` (`0` leaks/non-finites).

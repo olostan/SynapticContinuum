@@ -5,6 +5,7 @@
 #include "../common/v4_batch_abi.hpp"
 #include "../common/v4_geometry.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -375,6 +376,7 @@ private:
     std::vector<GeometryKey>                                       cold_geom_keys_;   // [N_cold] compact SoA
     std::vector<int8_t>                                            cold_z_start_q8_;  // [N_cold * V4_DIM]
     std::vector<int8_t>                                            cold_z_end_q8_;    // [N_cold * V4_DIM]
+    mutable std::atomic<size_t>                                    cold_rot_cursor_{0u}; // E2: O(1) rotating deep-cold cursor
     std::unordered_map<LogicalId, size_t, LogicalIdHash>           cold_index_;
     std::unordered_map<LogicalId, size_t, LogicalIdHash>           cold_act_index_;   // act_id -> newest idx
 

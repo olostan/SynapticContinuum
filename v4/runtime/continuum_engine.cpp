@@ -277,6 +277,11 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     sigcfg.freeze_meta_router = cfg_.c04_freeze_meta_router || cfg_.freeze_learning;
     sigcfg.sham_seed = static_cast<uint32_t>(cfg_.seed ^ 0xC04516F1ULL);
     significance_field_ = std::make_unique<SignificanceField>(sigcfg);
+    c05_inquiry_rng_ = cfg_.seed * 0x9E3779B97F4A7C15ULL + 0xC051A712ULL;
+    if (cfg_.c05_inquiry_mode != C05InquiryMode::OFF && !cfg_.c05_look_ledger_path.empty()) {
+        c05_look_channel_ = std::make_unique<LookChannel>();
+        (void)c05_look_channel_->load(cfg_.c05_look_ledger_path, cfg_.c02_split, cfg_.c05_look_single_view);
+    }
     last_sig_sweep_ms_ = 0;
     disp_store_ = std::make_unique<DispositionStore>(DispositionConfig{cfg_.enable_d1});
 
@@ -1155,6 +1160,9 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
                 }
             }
             // Post-outcome epistemic concern deposition (strictly AFTER prospective observe_transition!)
+            last_c02_item_idx_ = cp.item_idx;
+            std::memcpy(last_c02_z256_, cp.z256, sizeof(last_c02_z256_));
+            has_last_c02_z_ = true;
             if (cp.has_revision && significance_field_ && significance_field_->enabled()) {
                 const uint8_t sk = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
                 const float cred_sig = (cp.revision.kind == RevisionKind::CORROBORATE) ? 1.0f : -1.0f;
@@ -2150,6 +2158,24 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                         child.status = FrontierStatus::DELAYED; child.last_role = OccRole::IMAGINED;
                         traj_hist_->register_branch(child.traj_id, fd.traj_id, aom.act_id, ah, lifetime_ms);
                         frontiers_.push_back(child);
+                        // E1: Keep frontiers_ strictly O(1)-bounded independent of lifetime!
+                        // Retain all non-PARKED frontiers + the 512 most-recent PARKED frontiers.
+                        if (frontiers_.size() > 768u) {
+                            size_t keep_parked = 512u;
+                            std::vector<FrontierDesc> kept;
+                            kept.reserve(640u);
+                            size_t total_parked = 0u;
+                            for (const auto& ff : frontiers_) if (ff.status == FrontierStatus::PARKED) ++total_parked;
+                            size_t skip_parked = (total_parked > keep_parked) ? (total_parked - keep_parked) : 0u;
+                            for (auto& ff : frontiers_) {
+                                if (ff.status == FrontierStatus::PARKED && skip_parked > 0u) {
+                                    --skip_parked;
+                                    continue;
+                                }
+                                kept.push_back(std::move(ff));
+                            }
+                            frontiers_.swap(kept);
+                        }
                         committed_alt_act_id = aom.act_id;
                         committed_alt_traj_id = child.traj_id;
                         alt_was_committed = true;
@@ -2758,8 +2784,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
             }
             // Strictly respect M6-derived lane propagation budget (never inflate beyond base_budget).
             uint32_t eff_budget = (base_budget > inflight_items) ? (base_budget - inflight_items) : 0u;
-            if (cfg_.adaptive_microbatch && max_slots > 1u && inflight_items == 0u && eff_budget >= 8u) {
-                // Split already-granted work across 2 overlap slots without exceeding base_budget.
+            // E3: On GPU backends, avoid chopping M6's 16-item budget down to 8-block kernels;
+            // only microbatch-split when eff_budget >= 24 so GPU launches keep full parallel width.
+            const bool is_gpu_be = (cfg_.backend_name == "cuda" || cfg_.backend_name == "metal");
+            const uint32_t split_floor = is_gpu_be ? 24u : 8u;
+            if (cfg_.adaptive_microbatch && max_slots > 1u && inflight_items == 0u && eff_budget >= split_floor) {
                 eff_budget = std::max<uint32_t>(4u, (eff_budget + 1u) / 2u);
             }
             const bool cmod_prio_on = (significance_field_ && significance_field_->enabled());
@@ -3305,6 +3334,36 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         }
     }
 
+    // Campaign 05 Wave 2: Live zero-oracle native epistemic inquiry via bounded LookChannel!
+    if (cfg_.c05_inquiry_mode != C05InquiryMode::OFF &&
+        c05_look_channel_ && c05_look_channel_->loaded() &&
+        significance_field_ && significance_field_->enabled() &&
+        has_last_c02_z_ &&
+        !inhibit_endogenous_prop_.load(std::memory_order_relaxed) &&
+        (last_c05_inquiry_ms_ == 0ULL || lifetime_ms >= last_c05_inquiry_ms_ + 500ULL)) {
+        last_c05_inquiry_ms_ = lifetime_ms;
+        auto prop = significance_field_->query_native_inquiry(lifetime_ms, 1u, 1u, last_rel_seq_);
+        const bool do_inq = (cfg_.c05_inquiry_mode == C05InquiryMode::REACTIVE) ? true : prop.wants_to_inquire;
+        if (do_inq) {
+            const float* qvec = (cfg_.c05_inquiry_mode == C05InquiryMode::REACTIVE || !prop.wants_to_inquire)
+                                    ? last_c02_z256_
+                                    : prop.query_z256;
+            const bool rand_pick = (cfg_.c05_inquiry_mode == C05InquiryMode::RANDOM);
+            float obs_256[V4_DIM]{};
+            bool sci_hit = false;
+            if (c05_look_channel_->inspect(qvec, *significance_field_, last_c02_item_idx_,
+                                           rand_pick, c05_inquiry_rng_, obs_256, sci_hit)) {
+                bool native_rec = false;
+                // Strictly ZERO-ORACLE: external_oracle_hint=false is ignored by IG1_RELEV_NOVELTY!
+                (void)significance_field_->record_inquiry_outcome(
+                    qvec, obs_256, 1u, 1u, false, lifetime_ms, last_rel_seq_, &native_rec);
+                std::lock_guard<std::mutex> ilk(stats_mu_);
+                metrics_.c05_live_inquiries += 1ULL;
+                if (sci_hit) metrics_.c05_inquiry_target_hits += 1ULL;
+            }
+        }
+    }
+
     auto ss = slab_store_->stats();
     std::lock_guard<std::mutex> lk(stats_mu_);
     if (activity_silent_ && activity_silent_->enabled()) {
@@ -3337,6 +3396,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.cmod_w_rev_frob = sfs.w_rev_frob;
         metrics_.cmod_w_endo_frob = sfs.w_endo_frob;
         std::memcpy(metrics_.cmod_meta_law_w, sfs.meta_law_w, sizeof(metrics_.cmod_meta_law_w));
+        metrics_.c05_native_info_discoveries = sfs.native_info_discoveries;
+        metrics_.c05_native_empty_rejects = sfs.native_empty_rejects;
+        metrics_.c05_native_disengagements = sfs.native_disengagements;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;
