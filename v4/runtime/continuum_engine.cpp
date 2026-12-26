@@ -3145,40 +3145,6 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                             pc_out.ast_hits = 1u;
                         }
                     }
-                    if (significance_field_ && significance_field_->enabled()) {
-                        float sig_z[V4_DIM]{};
-                        float sig_str = 0.0f;
-                        float sig_bias = 0.0f;
-                        uint64_t sig_wm = 0ULL;
-                        if (significance_field_->query_interpretation(local_mri.z_head, fd.time_domain_id, fd.scope_kind,
-                                                                      sig_z, sig_str, sig_bias, &sig_wm,
-                                                                      metrics_.in_silence) &&
-                            sig_wm <= batch_last_rel_seq) {
-                            uint32_t slot_k = V4_P1_MAX_CANDS - 1u;
-                            for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
-                                if (!cur_fb.items[bi].p1_candidates[k].valid) { slot_k = k; break; }
-                            }
-                            P1CandidateItem& pc = cur_fb.items[bi].p1_candidates[slot_k];
-                            pc = P1CandidateItem{};
-                            pc.valid = 1u;
-                            pc.scope_compatible = 1u;
-                            pc.domain_compatible = 1u;
-                            pc.dt_ms = local_mri.horizon_ms > 50.0f ? local_mri.horizon_ms : 100.0f;
-                            // Concern-gated heterogeneous law selection: stay below P2b (0.75) on routine
-                            // unconcerned steps so P2b leads routine prediction; surpass P2b only when
-                            // an acquired concern / epistemic revision yields high sig_bias!
-                            pc.score = v4_clamp(0.55f + 0.30f * sig_bias, 0.55f, 0.88f);
-                            std::memcpy(pc.z_inline, local_mri.z_head, sizeof(pc.z_inline));
-                            std::memcpy(pc.y_inline, sig_z, sizeof(pc.y_inline));
-                            cur_fb.items[bi].p1_dt_ms[slot_k] = pc.dt_ms;
-                            cur_fb.items[bi].a1_priming[slot_k] = v4_clamp(0.30f * sig_str + 0.70f * sig_bias, 0.0f, 1.2f);
-                            cur_fb.items[bi].d1_disp_offset = v4_clamp(cur_fb.items[bi].d1_disp_offset + 0.35f * sig_bias, -1.0f, 1.0f);
-                            if (sig_wm > cur_fb.wms[bi].a3_seq) cur_fb.wms[bi].a3_seq = sig_wm;
-                            if (sig_wm > cur_fb.recipes[bi].max_public_release_seq) {
-                                cur_fb.recipes[bi].max_public_release_seq = sig_wm;
-                            }
-                        }
-                    }
                     if (cbo.has_f1_base) {
                         std::memcpy(cur_fb.f1_bases[bi].data(), cbo.f1_base, sizeof(cbo.f1_base));
                         cur_fb.has_f1_base[bi] = 1u;
@@ -3194,9 +3160,88 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     pc_out.endo_p1 = cbo.endogenous_p1_candidates;
                 }
             });
+            const auto ts_sig0 = std::chrono::steady_clock::now();
 
-            // Serial deterministic aggregation of track obs cache, metrics, and slab lease refs
+            // Wave 4 (PI Advisory): Batched SignificanceField evaluation under a SINGLE shared_lock!
+            uint64_t batch_xrdv_hits = 0ULL;
+            uint64_t batch_xsig_hits = 0ULL;
+            if (significance_field_ && significance_field_->enabled() && n_due > 0u) {
+                std::vector<uint32_t> sig_tds(n_due, 1u);
+                std::vector<uint8_t> sig_sks(n_due, 0u);
+                for (size_t bi = 0; bi < n_due; ++bi) {
+                    sig_tds[bi] = batch_fds[bi].time_domain_id;
+                    sig_sks[bi] = batch_fds[bi].scope_kind;
+                }
+                std::vector<uint8_t> sig_valid(n_due, 0u);
+                std::vector<float> sig_zs(n_due * V4_DIM, 0.0f);
+                std::vector<float> sig_strs(n_due, 0.0f);
+                std::vector<float> sig_biases(n_due, 0.0f);
+                std::vector<uint64_t> sig_wms(n_due, 0ULL);
+                std::vector<uint8_t> sig_from_ep(n_due, 0u);
+                // Parallel batched evaluation across prep_pool_ (shared_lock allows concurrent readers!)
+                parallel_for_chunks(n_due, [&](size_t beg, size_t end) {
+                    if (end <= beg) return;
+                    significance_field_->query_interpretation_batch(
+                        batch_z_heads.data() + beg * V4_DIM,
+                        sig_tds.data() + beg, sig_sks.data() + beg, end - beg,
+                        metrics_.in_silence,
+                        sig_valid.data() + beg, sig_zs.data() + beg * V4_DIM,
+                        sig_strs.data() + beg, sig_biases.data() + beg,
+                        sig_wms.data() + beg, sig_from_ep.data() + beg);
+                });
+                for (size_t bi = 0; bi < n_due; ++bi) {
+                    if (!sig_valid[bi] || sig_wms[bi] > batch_last_rel_seq) continue;
+                    uint32_t slot_k = V4_P1_MAX_CANDS - 1u;
+                    for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+                        if (!cur_fb.items[bi].p1_candidates[k].valid) { slot_k = k; break; }
+                    }
+                    P1CandidateItem& pc = cur_fb.items[bi].p1_candidates[slot_k];
+                    pc = P1CandidateItem{};
+                    pc.valid = 1u;
+                    pc.scope_compatible = 1u;
+                    pc.domain_compatible = 1u;
+                    pc.dt_ms = cur_fb.items[bi].horizon_ms > 50.0f ? cur_fb.items[bi].horizon_ms : 100.0f;
+                    pc.score = v4_clamp(0.55f + 0.30f * sig_biases[bi], 0.55f, 0.88f);
+                    std::memcpy(pc.z_inline, batch_z_heads.data() + bi * V4_DIM, sizeof(pc.z_inline));
+                    std::memcpy(pc.y_inline, sig_zs.data() + bi * V4_DIM, sizeof(pc.y_inline));
+                    cur_fb.items[bi].p1_dt_ms[slot_k] = pc.dt_ms;
+                    cur_fb.items[bi].a1_priming[slot_k] = v4_clamp(0.30f * sig_strs[bi] + 0.70f * sig_biases[bi], 0.0f, 1.2f);
+                    cur_fb.items[bi].d1_disp_offset = v4_clamp(cur_fb.items[bi].d1_disp_offset + 0.35f * sig_biases[bi], -1.0f, 1.0f);
+                    if (sig_wms[bi] > cur_fb.wms[bi].a3_seq) cur_fb.wms[bi].a3_seq = sig_wms[bi];
+                    if (sig_wms[bi] > cur_fb.recipes[bi].max_public_release_seq) {
+                        cur_fb.recipes[bi].max_public_release_seq = sig_wms[bi];
+                    }
+                    if (batch_fds[bi].track_hint != 0ULL && sig_from_ep[bi]) {
+                        ++batch_xsig_hits;
+                    }
+                }
+            }
+            // Count reciprocal cross-stream retrieval across ALL P1 candidate slots (A1/A3/Rdv)
+            if (!c05_epistemic_act_hashes_.empty()) {
+                for (size_t bi = 0; bi < n_due; ++bi) {
+                    if (batch_fds[bi].track_hint == 0ULL) continue;
+                    for (uint32_t k = 0; k < V4_P1_MAX_CANDS; ++k) {
+                        const auto& pc = cur_fb.items[bi].p1_candidates[k];
+                        if (!pc.valid) continue;
+                        if ((pc.z_act_id.valid() && c05_epistemic_act_hashes_.count(hash_logical_id(pc.z_act_id.id))) ||
+                            (pc.y_act_id.valid() && c05_epistemic_act_hashes_.count(hash_logical_id(pc.y_act_id.id)))) {
+                            ++batch_xrdv_hits;
+                            break;
+                        }
+                    }
+                }
+            }
             const auto ts_agg0 = std::chrono::steady_clock::now();
+            if (batch_xrdv_hits > 0ULL || batch_xsig_hits > 0ULL) {
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.c05_cross_stream_rdv_hits += batch_xrdv_hits;
+                metrics_.c05_cross_stream_sig_hits += batch_xsig_hits;
+            }
+            {
+                std::lock_guard<std::mutex> slk(stats_mu_);
+                metrics_.prep_ctx_build_ms += std::chrono::duration<double, std::milli>(ts_sig0 - ts_ctx0).count();
+                metrics_.prep_ctx_sig_ms += std::chrono::duration<double, std::milli>(ts_agg0 - ts_sig0).count();
+            }
             uint64_t sum_a1 = 0, sum_a3 = 0, sum_cold = 0, sum_rel = 0, sum_rev = 0, sum_p1s = 0, sum_ep1 = 0, sum_ast = 0;
             for (size_t bi = 0; bi < n_due; ++bi) {
                 const FrontierDesc& fd = batch_fds[bi];
@@ -3401,16 +3446,17 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     eom.primary_parent = c05_epistemic_head_act_id_;
                     eom.geom_key = geom_.key;
                     eom.group_id = c05_epistemic_group_id_;
-                    eom.role = OccRole::IMAGINED;
+                    // PI Review Fix: Preserve genuine organ observations as externally acquired evidence
+                    // (OBSERVED_REPORT, distinct from IMAGINED), while track_hint=0 keeps it completely
+                    // separate from the narrative stream's sequential prospective learning!
+                    eom.role = OccRole::OBSERVED_REPORT;
                     eom.time_domain = TimeDomain::LIFETIME_MS;
                     eom.receipt_lifetime_ms = lifetime_ms;
                     eom.max_public_release_seq = last_rel_seq_;
                     PhysHint eh{};
                     if (slab_store_->append_occurrence(active_write_slab_, eom, obs_256, eh, err)) {
                         c05_epistemic_head_act_id_ = eom.act_id;
-                        if (c05_epistemic_act_hashes_.size() < 4096u) {
-                            c05_epistemic_act_hashes_.insert(hash_logical_id(eom.act_id.id));
-                        }
+                        record_epistemic_act_hash(hash_logical_id(eom.act_id.id));
                         if (rdv_index_ && rdv_index_->enabled()) {
                             rdv_index_->try_enqueue_visit(
                                 {WindowId{1ULL, eom.act_id.id.local_seq}, eom.act_id, eh, eom.role,
@@ -3420,6 +3466,15 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                         if (assoc_store_ && assoc_store_->config().enable_a1) {
                             A1PrimeKey pk{WindowId{1ULL, eom.act_id.id.local_seq}, eom.role, {0, 0, 0}, 1u};
                             assoc_store_->pulse_a1(pk, eom.act_id, eh, lifetime_ms, eom.act_id.id, last_rel_seq_);
+                        }
+                        // Wave 4: Deposit cross-stream A3 bridge linking the querying concern's context
+                        // signature directly to the epistemic organ discovery so the narrative stream
+                        // can reciprocally retrieve it whenever the story returns to that topic!
+                        if (cfg_.enable_a3 && a3_store_) {
+                            const uint64_t q_ctx_sig = compute_ctx_sig(qvec, nullptr, OccRole::OBSERVED_REPORT, 0, 0);
+                            a3_store_->nominate(q_ctx_sig, 1u, WindowId{1ULL, eom.act_id.id.local_seq},
+                                                eom.act_id, eh, eom.role, eom.group_id.id.local_seq,
+                                                lifetime_ms, last_rel_seq_);
                         }
                         if (traj_hist_) {
                             TrajStep es{};
@@ -3451,7 +3506,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                                 ef.head_release_seq = last_rel_seq_;
                                 ef.due_lifetime_ms = lifetime_ms;
                                 ef.status = FrontierStatus::READY;
-                                ef.last_role = OccRole::IMAGINED;
+                                ef.last_role = OccRole::OBSERVED_REPORT;
                                 frontiers_.push_back(ef);
                                 frontier_idx_by_traj_[hash_logical_id(ef.traj_id.id)] = frontiers_.size() - 1u;
                             }

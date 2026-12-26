@@ -220,3 +220,39 @@ Acting on the owner & PI review of Wave 2 / E1–E3, we resolved both the cognit
 - `make -C v4 check-headers` (`nvcc` OK) and `make -C v4 run` (CUDA binary OK).
 - `v4_test_c04_significance`: **PASS** under **ASan+UBSan** and **ThreadSanitizer** (`0` errors/races).
 - `v4_test_c04_engine_revival_asan`: **PASS** under **ASan+UBSan** (`steps=8760`, `max_frontiers=64`, `endo_revivals=3`, `dormant_revivals=74`, `leaks=0`, `nonfinite=0`, clean `~SlabStore()` background thread shutdown).
+
+---
+
+## 6. Wave 4 — PI Code Review Hardening, Parallel Batched `SignificanceField`, Lock-Free Diverse Deep Discovery & 3-Seed Unseen *Willowcreek* Evaluation
+
+### 6.1 Architectural & PI Review Upgrades ([wave4_par_sig_and_mseed_willow.json](campaign05_evidence/wave4_par_sig_and_mseed_willow.json))
+1. **Checkpoint Continuity (`continuum_engine_learn.cpp`):** `serialize_frontiers()` now persists both `frontiers_` and `dormant_frontiers_`, plus a backward-compatible `"V4EP"` trailer restoring `c05_epistemic_traj_id_`, `c05_epistemic_head_act_id_`, and `c05_epistemic_group_id_`. Verified via `W4_RESTORE` (`140` dormant frontiers restored immediately at `t=0`, `0` leaks/non-finites).
+2. **Multi-Query Diverse, Lock-Free Chunked Async Deep Discovery (`slab_store.{hpp,cpp}`):** Replaced single query-0 publication with a rotating 8-slot query ring scored 4-at-a-time via SIMD `dot_i8_256_x4`. `deep_disc_worker_loop()` copies 512-entry cold chunks under a microsecond `shared_lock(mu_)` and runs all SIMD scoring 100% lock-free outside `mu_`.
+3. **Genuine Organ Evidence Role, Cross-Stream `A3` Bridges & Lifetime-Independent Provenance (`continuum_engine.{hpp,cpp}`):** Preserved `LookChannel` discoveries as `OccRole::OBSERVED_REPORT` (externally acquired evidence, distinct from `IMAGINED`, while `track_hint=0` keeps narrative sequential learning untouched); added cross-stream `A3` bridges from the querying concern's context signature; replaced the first-4096 tracking cap with a FIFO ring-backed set (`record_epistemic_act_hash`); instrumented both `c05_cross_stream_rdv_hits` and `c05_cross_stream_sig_hits`.
+4. **Parallel Batched `SignificanceField::query_interpretation_batch()` & `prep_ctx_ms` Sub-Profiling:** Evaluated under `parallel_for_chunks` (`shared_lock` concurrent readers) with explicit `prep_ctx_build_ms` vs. `prep_ctx_sig_ms` timers.
+
+### 6.2 Empirical Results
+- **Matched 60s `x299 gpu0` Sub-Profiled Efficiency Benchmark (`seed=901`, `leaks=0`, `nf=0`):**
+
+| Arm | Rolling IPS | Active Comm/s | `host_prep` | `prep_catalog` | `prep_ctx_build` | `prep_ctx_sig` | `publish` | `inflight_wait` / `stall` | `no_ready_work` (Quiet) | `endo` / `coex` / `xrdv` / `xsig` |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---|
+| `W2_BASELINE` | `3,000.0` | `3,940` | `39.95 s` | `18.01 s` | — | — | `9.75 s` | `0.00 s / 0.00 s` | `2.58 s` | `2 / 0 / 0 / 0` |
+| `W4_SERIAL_SIG` | `3,536.9` | `4,463` | `47.35 s` | `8.35 s` | `13.74 s` | `19.09 s` | `6.17 s` | `0.03 s / 0.00 s` | `1.13 s` | `4 / 6 / 5 / 65,845` |
+| **`W4_PAR_SIG`** | **`5,381.0 (+79.4%)`** | **`5,386`** | **`25.11 s (-47%)`** | **`6.92 s (-62%)`** | **`7.65 s`** | **`5.80 s (3.29×)`** | **`6.20 s`** | **`0.047 s / 0.000 s`** | **`23.05 s`** | **`4 / 5 / 8 / 82,612`** |
+
+- **3-Seed Unseen *Willowcreek* Coexisting-Stream Reciprocal-Influence Experiment (`x299 gpu1`, seeds `951–953`, `obs=22`, `leaks=0`, `nf=0`):**
+
+| Mode (3-Seed Mean / Total) | Mean `sel_err` | Total `prosp` | Total Inq. | Target Hits | `coex` Commits | `xrdv` Hits | `xsig` Hits | Total `endo_rev` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `native` (W4 coexisting + A3) | `0.6081` | `8` | `24` | **`3` (`12.5%`)** | `9` | **`4`** | `2,646` | `4` |
+| `off` (no inquiry) | **`0.5488`** | `8` | `0` | `0` | `0` | `0` | `0` | **`9`** |
+| `random` (random foraging) | `0.5850` | `6` | `27` | `1` (`3.7%`) | `8` | `1` | `49,571` | `4` |
+
+**Honest Multi-Seed Scientific Verdict:**
+1. **Verified positive:** Cross-stream reciprocal influence is now live on unseen *Willowcreek* (`xrdv=4`, `xsig=2,646`; `s952_native 0.5725` beat `s952_off 0.5874`), and native inquiry target precision (`3/24`) is `3.4×` higher than random (`1/27`).
+2. **Honest negative (refuting premature single-seed optimism):** Across 3 seeds, `native` (`0.6081`) did **not** beat `off` (`0.5488`) on *Willowcreek*'s small `prosp=8` prospective cohort, and premature concern closure (`c.tension *= 0.15f`) on false-positive unseen discoveries halved endogenous dormant revivals (`endo_rev: 9 → 4`). **Next scientific direction:** keep concern closure strictly proportional to calibrated epistemic confidence (so uncertain unseen-world discoveries do not extinguish open tension or suppress endogenous revival) and build a dedicated multi-chapter holdout with `>= 25` prospective transitions per run.
+
+### 6.3 Wave 4 Verification
+- `make -C v4 check-headers` (`nvcc` OK) and `make -C v4 run` (CUDA binary OK).
+- `v4_test_c04_significance`: **PASS** under **ASan+UBSan** and **ThreadSanitizer** (`0` errors/races).
+- `v4_test_c04_engine_revival_asan`: **PASS** under **ASan+UBSan** (`steps=12720`, `+111%` vs. W2; `max_frontiers=64`, `endo_revivals=2`, `dormant_revivals=144`, `leaks=0`, `nonfinite=0`).

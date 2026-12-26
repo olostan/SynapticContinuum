@@ -387,6 +387,8 @@ struct EngineMetrics {
     double   prep_zhead_ms            = 0.0;
     double   prep_catalog_ms          = 0.0;
     double   prep_ctx_ms              = 0.0;
+    double   prep_ctx_build_ms        = 0.0;  // Wave 4 sub-profile: ContextBuilder::build_multi_route
+    double   prep_ctx_sig_ms          = 0.0;  // Wave 4 sub-profile: batched SignificanceField query_interpretation
     double   prep_agg_ms              = 0.0;
     double   prep_staging_ms          = 0.0;
     double   prep_slab_ms             = 0.0;
@@ -451,7 +453,8 @@ struct EngineMetrics {
     uint64_t c05_native_disengagements   = 0;
     uint64_t c05_inquiry_target_hits     = 0;  // scientist-only audit counter (never seen by learner)
     uint64_t c05_coexisting_stream_commits = 0; // Wave 3: epistemic inquiry discoveries committed on own coexisting stream
-    uint64_t c05_cross_stream_rdv_hits   = 0;   // Wave 3: narrative frontiers retrieving epistemic-stream occurrences via rendezvous
+    uint64_t c05_cross_stream_rdv_hits   = 0;   // Wave 3/4: narrative frontiers retrieving epistemic-stream occurrences via rdv/A3/p1
+    uint64_t c05_cross_stream_sig_hits   = 0;   // Wave 4: narrative frontiers modulated by SignificanceField epistemic discoveries
 
     std::string backend_name;
     std::string device_name;
@@ -720,11 +723,22 @@ private:
     std::deque<FrontierDesc>       dormant_frontiers_;       // PI Advisory: non-destructive dormant pool outside hot schedule
     std::unordered_map<uint64_t, size_t> frontier_idx_by_traj_; // PI Advisory: O(1) frontier lookup by traj_id hash
 
-    // Wave 3: Coexisting epistemic inquiry stream identity & cross-stream rendezvous audit set
+    // Wave 3/4: Coexisting epistemic inquiry stream identity & lifetime-independent cross-stream audit ring
     TrajId                         c05_epistemic_traj_id_{};
     ActId                          c05_epistemic_head_act_id_{};
     GroupId                        c05_epistemic_group_id_{};
+    static constexpr size_t        kMaxEpistemicActRing = 4096u;
+    std::deque<uint64_t>           c05_epistemic_act_ring_;
     std::unordered_set<uint64_t>   c05_epistemic_act_hashes_;
+    void record_epistemic_act_hash(uint64_t h) {
+        if (c05_epistemic_act_hashes_.insert(h).second) {
+            c05_epistemic_act_ring_.push_back(h);
+            while (c05_epistemic_act_ring_.size() > kMaxEpistemicActRing) {
+                c05_epistemic_act_hashes_.erase(c05_epistemic_act_ring_.front());
+                c05_epistemic_act_ring_.pop_front();
+            }
+        }
+    }
 
     void rebuild_frontier_index_locked() {
         frontier_idx_by_traj_.clear();

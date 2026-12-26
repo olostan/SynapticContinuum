@@ -859,9 +859,11 @@ void ContinuumEngine::serialize_frontiers(std::vector<uint8_t>& out) const {
         std::lock_guard<std::mutex> lk(frontiers_mu_);
         const uint32_t magic = 0x56344652u;  // "V4FR"
         ser_pod(out, magic);
-        const uint32_t n = static_cast<uint32_t>(frontiers_.size());
+        // PI Review Fix: serialize BOTH active frontiers_ AND non-destructive dormant_frontiers_!
+        const uint32_t n = static_cast<uint32_t>(frontiers_.size() + dormant_frontiers_.size());
         ser_pod(out, n);
         for (const auto& f : frontiers_) ser_pod(out, f);
+        for (const auto& f : dormant_frontiers_) ser_pod(out, f);
     }
     // Backward-compatible tagged trailer ("V4PI") carrying last_learn_accepted_ & track_regime_key_.
     {
@@ -880,6 +882,17 @@ void ContinuumEngine::serialize_frontiers(std::vector<uint8_t>& out) const {
             ser_pod(out, kv.second);
         }
     }
+    // Backward-compatible tagged trailer ("V4EP") preserving coexisting epistemic stream identity across restore!
+    {
+        std::lock_guard<std::mutex> lk(frontiers_mu_);
+        const uint32_t ep_magic = 0x56344550u;  // "V4EP"
+        const uint32_t ep_ver   = 1u;
+        ser_pod(out, ep_magic);
+        ser_pod(out, ep_ver);
+        ser_pod(out, c05_epistemic_traj_id_);
+        ser_pod(out, c05_epistemic_head_act_id_);
+        ser_pod(out, c05_epistemic_group_id_);
+    }
 }
 
 bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
@@ -894,7 +907,17 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
     }
     {
         std::lock_guard<std::mutex> lk(frontiers_mu_);
-        frontiers_ = std::move(tmp);
+        frontiers_.clear();
+        dormant_frontiers_.clear();
+        for (auto& f : tmp) {
+            if (f.status == FrontierStatus::PARKED) {
+                dormant_frontiers_.push_back(std::move(f));
+                while (dormant_frontiers_.size() > kMaxDormantFrontiers) dormant_frontiers_.pop_front();
+            } else {
+                frontiers_.push_back(std::move(f));
+            }
+        }
+        rebuild_frontier_index_locked();
     }
     // Parse optional backward-compatible "V4PI" trailer.
     bool saw_pi_trailer = false;
@@ -932,6 +955,25 @@ bool ContinuumEngine::deserialize_frontiers(const uint8_t* data, size_t len) {
     if (!saw_pi_trailer && sample_store_) {
         std::lock_guard<std::mutex> slk(sample_store_mu_);
         last_learn_accepted_.store(sample_store_->accepted_count(), std::memory_order_relaxed);
+    }
+    // Parse optional backward-compatible "V4EP" epistemic-stream identity trailer.
+    if (off + sizeof(uint32_t) <= len) {
+        uint32_t ep_magic = 0;
+        std::memcpy(&ep_magic, data + off, sizeof(uint32_t));
+        if (ep_magic == 0x56344550u) {
+            off += sizeof(uint32_t);
+            uint32_t ep_ver = 0;
+            TrajId et{}; ActId eh{}; GroupId eg{};
+            if (deser_pod(data, len, off, ep_ver) && ep_ver == 1u &&
+                deser_pod(data, len, off, et) &&
+                deser_pod(data, len, off, eh) &&
+                deser_pod(data, len, off, eg)) {
+                std::lock_guard<std::mutex> lk(frontiers_mu_);
+                c05_epistemic_traj_id_ = et;
+                c05_epistemic_head_act_id_ = eh;
+                c05_epistemic_group_id_ = eg;
+            }
+        }
     }
     return true;
 }
@@ -1510,6 +1552,7 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c05_inquiry_target_hits\":" << m.c05_inquiry_target_hits
        << ",\"c05_coexisting_stream_commits\":" << m.c05_coexisting_stream_commits
        << ",\"c05_cross_stream_rdv_hits\":" << m.c05_cross_stream_rdv_hits
+       << ",\"c05_cross_stream_sig_hits\":" << m.c05_cross_stream_sig_hits
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations
@@ -1664,6 +1707,8 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"prep_zhead_ms\":" << m.prep_zhead_ms
        << ",\"prep_catalog_ms\":" << m.prep_catalog_ms
        << ",\"prep_ctx_ms\":" << m.prep_ctx_ms
+       << ",\"prep_ctx_build_ms\":" << m.prep_ctx_build_ms
+       << ",\"prep_ctx_sig_ms\":" << m.prep_ctx_sig_ms
        << ",\"prep_agg_ms\":" << m.prep_agg_ms
        << ",\"prep_staging_ms\":" << m.prep_staging_ms
        << ",\"prep_slab_ms\":" << m.prep_slab_ms

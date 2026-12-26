@@ -124,3 +124,15 @@
   - `x299 gpu1` (5-arm unseen *Willowcreek*): `CF_W3_COEXIST` (`sel_err=0.4788`, `4,821.2 comm/s`, `+48.6%` vs `W2`) beat `CF_W2_INLINE` (`0.7470`), `CF_W3_OFF` (`0.6184`), `CF_W3_REACTIVE` (`0.5481`, `xrdv=20`), and `CF_W3_RANDOM` (`0.8557`).
   - Verification: `nvcc check-headers`, ASan+UBSan, TSan, and real-engine `v4_test_c04_engine_revival_asan` (`max_frontiers=64`, `endo_revivals=3`, `leaks=0`, `nf=0`) all **PASS**.
 - **Disposition:** Commit Wave 3 cleanly and push to PR #112 (no self-merge).
+
+---
+
+### D010 — Wave 4: PI Review Hardening, Parallel Batched `SignificanceField` (`5,381 items/s`) & Honest 3-Seed *Willowcreek* Diagnosis (2026-12-26 ~00:55 PST)
+- **Stage / Gate:** Campaign 05 Wave 4 closeout (all PI code-review items resolved; exploratory multi-seed evaluation, no automatic gate promotion).
+- **Engineering Breakthrough:**
+  - Resolved all 5 PI code-review items (`dormant_frontiers_` + `"V4EP"` checkpoint restore verified in `W4_RESTORE`; 8-slot diverse multi-query ring + lock-free 512-entry chunked `dot_i8_256_x4` deep discovery; `OccRole::OBSERVED_REPORT` organ evidence + cross-stream `A3` bridges; FIFO ring-backed epistemic provenance).
+  - Parallel batched `SignificanceField::query_interpretation_batch()` cut `prep_ctx_sig_ms` `3.29×` (`19.09 s → 5.80 s`), `prep_catalog_ms` dropped `-62%` vs. W2 (`18.01 s → 6.92 s`), rolling throughput jumped **`+79.4%`** (`3,000 → 5,381 items/s`), and honest idle decomposition confirmed `inflight_wait_ms = 0.047 s`, `stall_ms = 0.000 s`, and `23.05 s` of genuine cognitive quiet headroom.
+- **Honest 3-Seed Scientific Finding (*Willowcreek*, seeds `951–953`):**
+  - Cross-stream reciprocal influence is live (`xrdv=4`, `xsig=2,646`; `3/24` hits vs. `1/27` random), **but** 3-seed mean `sel_err` did not beat `off` (`native 0.6081` vs. `off 0.5488`, `tot_prosp=8`) because premature concern closure on false-positive unseen discoveries halved `endo_rev` (`9 → 4`). Recorded honestly as the next scientific target (soft confidence-graded closure + denser multi-chapter holdout).
+- **Verification:** `nvcc check-headers`, ASan+UBSan, TSan, and `v4_test_c04_engine_revival_asan` (`steps=12720`, `max_frontiers=64`, `leaks=0`, `nf=0`) all **PASS**.
+- **Disposition:** Commit Wave 4 cleanly and push to PR #112 (no self-merge).

@@ -229,6 +229,21 @@ public:
                               bool in_silence = false,
                               float* out_law_w = nullptr) const;
 
+    // PI Advisory (Wave 4): Batched interpretation evaluation under a single shared_lock!
+    // Evaluates all B frontiers in contiguous SoA layout, reusing bank lookup and L1-resident weights,
+    // and flags out_from_epistemic[i] when a resolved epistemic inquiry concern contributed.
+    void query_interpretation_batch(const float* z_heads,
+                                    const uint32_t* time_domain_ids,
+                                    const uint8_t* scope_kinds,
+                                    size_t count,
+                                    bool in_silence,
+                                    uint8_t* out_valid,
+                                    float* out_z256,
+                                    float* out_strength,
+                                    float* out_concern_bias,
+                                    uint64_t* out_watermark,
+                                    uint8_t* out_from_epistemic = nullptr) const;
+
     float centered_cosine(const float a[V4_DIM],
                           const float b[V4_DIM],
                           uint32_t time_domain_id,

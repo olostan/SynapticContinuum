@@ -1794,6 +1794,103 @@ bool SignificanceField::query_interpretation(const float z_head[V4_DIM],
     return true;
 }
 
+void SignificanceField::query_interpretation_batch(const float* z_heads,
+                                                   const uint32_t* time_domain_ids,
+                                                   const uint8_t* scope_kinds,
+                                                   size_t count,
+                                                   bool in_silence,
+                                                   uint8_t* out_valid,
+                                                   float* out_z256,
+                                                   float* out_strength,
+                                                   float* out_concern_bias,
+                                                   uint64_t* out_watermark,
+                                                   uint8_t* out_from_epistemic) const {
+    if (count == 0u || !out_valid || !out_z256 || !out_strength || !out_concern_bias) return;
+    std::memset(out_valid, 0, count);
+    if (out_from_epistemic) std::memset(out_from_epistemic, 0, count);
+    if (cfg_.mode == SigLawMode::OFF || !z_heads) return;
+
+    // Acquire shared_lock ONCE for the entire batch (zero per-item lock churn!)
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    atomic_queries_.fetch_add(static_cast<uint64_t>(count), std::memory_order_relaxed);
+    uint64_t batch_hits = 0ULL;
+    uint32_t last_td = 0u;
+    uint8_t last_sb = 255u;
+    const ContextBank* bank = nullptr;
+
+    for (size_t bi = 0; bi < count; ++bi) {
+        const float* z_head = z_heads + bi * V4_DIM;
+        const uint32_t td = (time_domain_ids && time_domain_ids[bi] != 0u) ? time_domain_ids[bi] : 1u;
+        const uint8_t sb = scope_kinds ? scope_bucket_of(scope_kinds[bi]) : 0u;
+        if (td != last_td || sb != last_sb) {
+            bank = find_bank_locked(sb, td);
+            last_td = td;
+            last_sb = sb;
+        }
+        if (!bank || bank->obs_writes < 1ULL) continue;
+
+        float* dst_z = out_z256 + bi * V4_DIM;
+        if (cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM) {
+            float cond[kSigMetaCond]{};
+            float xq[kCDim]{};
+            float y_endo[V4_DIM]{};
+            float ne = 0.0f;
+            build_cond_vec_locked(*bank, z_head, in_silence, cond, xq, y_endo, &ne);
+            if (cfg_.mode == SigLawMode::META_SHAM) {
+                uint64_t h = static_cast<uint64_t>(bank->obs_writes * 1315423911ULL) ^
+                             static_cast<uint64_t>(std::fabs(z_head[0]) * 1e6f);
+                for (uint32_t i = kSigMetaCond - 2u; i > 0u; --i) {
+                    uint32_t j = static_cast<uint32_t>(splitmix64_next(h) % (i + 1u));
+                    std::swap(cond[i], cond[j]);
+                }
+            }
+            float w[kSigMetaOps]{};
+            route_meta_locked(*bank, cond, w);
+
+            float ops[kSigMetaOps][V4_DIM]{};
+            float cbias = 0.0f;
+            eval_basis_ops_locked(*bank, z_head, ops, cbias, xq, y_endo, ne, w);
+
+            // Check if a resolved epistemic concern (from live inquiry) strongly resonated with xq
+            if (out_from_epistemic) {
+                for (const auto& c : bank->concerns) {
+                    if (c.has_target && c.resolution >= 0.50f && dot_n(xq, c.dir, kCDim) > 0.35f) {
+                        out_from_epistemic[bi] = 1u;
+                        break;
+                    }
+                }
+            }
+
+            std::memset(dst_z, 0, sizeof(float) * V4_DIM);
+            for (uint32_t l = 0; l < kSigMetaOps; ++l) {
+                for (uint32_t d = 0; d < V4_DIM; ++d) dst_z[d] += w[l] * ops[l][d];
+            }
+            v4_normalize_safe(dst_z, dst_z, V4_DIM);
+            const float active_w = 1.0f - w[0];
+            out_valid[bi] = 1u;
+            out_strength[bi] = v4_clamp(active_w, 0.10f, 1.0f);
+            out_concern_bias[bi] = v4_clamp(cbias * (w[3] + w[4] + 0.5f * w[2]), 0.0f, 1.0f);
+            if (out_watermark) out_watermark[bi] = bank->max_public_release_seq;
+            ++batch_hits;
+        } else {
+            // Fallback for non-meta modes
+            lk.unlock();
+            float s = 0.0f, b = 0.0f;
+            uint64_t wm = 0ULL;
+            if (query_interpretation(z_head, td, scope_kinds ? scope_kinds[bi] : 0u,
+                                     dst_z, s, b, &wm, in_silence)) {
+                out_valid[bi] = 1u;
+                out_strength[bi] = s;
+                out_concern_bias[bi] = b;
+                if (out_watermark) out_watermark[bi] = wm;
+            }
+            lk.lock();
+            bank = find_bank_locked(sb, td);
+        }
+    }
+    if (batch_hits > 0ULL) atomic_query_hits_.fetch_add(batch_hits, std::memory_order_relaxed);
+}
+
 float SignificanceField::centered_cosine(const float a[V4_DIM],
                                          const float b[V4_DIM],
                                          uint32_t time_domain_id,
