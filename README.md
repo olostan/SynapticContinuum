@@ -23,7 +23,7 @@ The rest of this repository is primarily a research notebook. It includes compet
 
 ## About the work
 
-AI tools are involved extensively in this project, from scientific exploration and software development to analysis, critique and writing (including these introductory pages). Their role is described openly in the [collaboration note](RESEARCH_COLLABORATION.md).
+The research is human-directed and extensively AI-assisted. Valentyn originates and refines the research questions; AI assistants help turn them into mathematical proposals, consult related literature, explore competing mechanisms, implement experiments and critically review the results. They also help write the documentation, including this page. See [how the research is done](RESEARCH_COLLABORATION.md) and the [contribution record](RESEARCH_CONTRIBUTIONS.md).
 
 The findings are preliminary and have not yet been independently validated by outside researchers. Pointers to related work, simpler competing mechanisms and experiments that could disprove our interpretations are particularly welcome. You can open an [issue](https://github.com/olostan/SynapticContinuum/issues) or contact Valentyn through his [profile](https://github.com/olostan).
 
