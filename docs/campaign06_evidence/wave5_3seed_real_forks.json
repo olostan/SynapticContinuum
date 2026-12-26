@@ -1,0 +1,227 @@
+{
+  "schema_version": 13,
+  "donor_ckpt_sha256_16": "5c5b9f43f1146acf",
+  "seeds": [
+    5061,
+    5062,
+    5063
+  ],
+  "arms": {
+    "INTACT": {
+      "mean_sel_err": 0.5143236666666667,
+      "mean_p2_err": 0.4638386666666667,
+      "runs": [
+        {
+          "seed": 5061,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "f0e73dc350e5a56f",
+          "prosp": 34,
+          "sel_err": 0.496609,
+          "p2_err": 0.457987,
+          "asm": 17,
+          "cpl": 0.192436,
+          "silC": 133,
+          "expr": 5,
+          "syn": 4,
+          "gpu_up": 176,
+          "hd": 0.124934,
+          "leaks": 0
+        },
+        {
+          "seed": 5062,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "5285a5eaa0417178",
+          "prosp": 40,
+          "sel_err": 0.511073,
+          "p2_err": 0.472446,
+          "asm": 17,
+          "cpl": 0.19678,
+          "silC": 127,
+          "expr": 5,
+          "syn": 4,
+          "gpu_up": 106,
+          "hd": 0.125262,
+          "leaks": 0
+        },
+        {
+          "seed": 5063,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "56bcbb3ba3ba0ab5",
+          "prosp": 43,
+          "sel_err": 0.535289,
+          "p2_err": 0.461083,
+          "asm": 17,
+          "cpl": 0.19534,
+          "silC": 129,
+          "expr": 5,
+          "syn": 3,
+          "gpu_up": 114,
+          "hd": 0.106501,
+          "leaks": 0
+        }
+      ]
+    },
+    "SEVCPL": {
+      "mean_sel_err": 0.566761,
+      "mean_p2_err": 0.461859,
+      "runs": [
+        {
+          "seed": 5061,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "311e66cd637ebadf",
+          "prosp": 37,
+          "sel_err": 0.559311,
+          "p2_err": 0.467303,
+          "asm": 17,
+          "cpl": 0.221371,
+          "silC": 0,
+          "expr": 5,
+          "syn": 0,
+          "gpu_up": 61,
+          "hd": 0.128841,
+          "leaks": 0
+        },
+        {
+          "seed": 5062,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "f8dd15d08d652720",
+          "prosp": 40,
+          "sel_err": 0.531283,
+          "p2_err": 0.447224,
+          "asm": 17,
+          "cpl": 0.186382,
+          "silC": 0,
+          "expr": 5,
+          "syn": 0,
+          "gpu_up": 89,
+          "hd": 0.131189,
+          "leaks": 0
+        },
+        {
+          "seed": 5063,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "18820159449c80f7",
+          "prosp": 37,
+          "sel_err": 0.609689,
+          "p2_err": 0.47105,
+          "asm": 17,
+          "cpl": 0.235637,
+          "silC": 0,
+          "expr": 5,
+          "syn": 0,
+          "gpu_up": 70,
+          "hd": 0.129843,
+          "leaks": 0
+        }
+      ]
+    },
+    "FREEZE": {
+      "mean_sel_err": 0.545709,
+      "mean_p2_err": 0.47176066666666666,
+      "runs": [
+        {
+          "seed": 5061,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "eda969d1167c7d66",
+          "prosp": 34,
+          "sel_err": 0.534046,
+          "p2_err": 0.465416,
+          "asm": 13,
+          "cpl": 0.163894,
+          "silC": 0,
+          "expr": 5,
+          "syn": 0,
+          "gpu_up": 62,
+          "hd": 0.111317,
+          "leaks": 0
+        },
+        {
+          "seed": 5062,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "981a8d0ee9720fca",
+          "prosp": 37,
+          "sel_err": 0.55773,
+          "p2_err": 0.473385,
+          "asm": 13,
+          "cpl": 0.163894,
+          "silC": 0,
+          "expr": 5,
+          "syn": 0,
+          "gpu_up": 64,
+          "hd": 0.111317,
+          "leaks": 0
+        },
+        {
+          "seed": 5063,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "b6c8fc21aebfb23c",
+          "prosp": 40,
+          "sel_err": 0.545351,
+          "p2_err": 0.476481,
+          "asm": 13,
+          "cpl": 0.163894,
+          "silC": 0,
+          "expr": 5,
+          "syn": 0,
+          "gpu_up": 72,
+          "hd": 0.111317,
+          "leaks": 0
+        }
+      ]
+    },
+    "OFF": {
+      "mean_sel_err": 0.552221,
+      "mean_p2_err": 0.45810599999999996,
+      "runs": [
+        {
+          "seed": 5061,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "e7db17a3b7d786e2",
+          "prosp": 40,
+          "sel_err": 0.561535,
+          "p2_err": 0.45153,
+          "asm": 13,
+          "cpl": 0.163894,
+          "silC": 0,
+          "expr": 0,
+          "syn": 0,
+          "gpu_up": 82,
+          "hd": 0.111317,
+          "leaks": 0
+        },
+        {
+          "seed": 5062,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "33e211ac59f394d2",
+          "prosp": 37,
+          "sel_err": 0.511352,
+          "p2_err": 0.463458,
+          "asm": 13,
+          "cpl": 0.163894,
+          "silC": 0,
+          "expr": 0,
+          "syn": 0,
+          "gpu_up": 82,
+          "hd": 0.111317,
+          "leaks": 0
+        },
+        {
+          "seed": 5063,
+          "restore_transition_applied": true,
+          "post_ckpt_sha256_16": "503f519124415293",
+          "prosp": 31,
+          "sel_err": 0.583776,
+          "p2_err": 0.45933,
+          "asm": 13,
+          "cpl": 0.163894,
+          "silC": 0,
+          "expr": 0,
+          "syn": 0,
+          "gpu_up": 72,
+          "hd": 0.111317,
+          "leaks": 0
+        }
+      ]
+    }
+  }
+}

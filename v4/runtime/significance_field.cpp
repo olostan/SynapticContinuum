@@ -1054,105 +1054,236 @@ void SignificanceField::endo_update_assemblies_locked(ContextBank& b,
     }
     if (act_sum <= 1e-6f) return;
 
-    // 3. Step 1 of Silence Cascade: Revived memory perturbs recruited assembly modulation & emits into M_wide
-    float rev_eff[kSigMaxAssemblies][kSigDispDim]{};
-    float emit_wide[kSigDispDim]{};
+    // 3. Coupled Multi-Assembly Dynamical Field Relaxation (T=5 steps, ZERO hardcoded reinterpretation rule!):
+    // An active silence revival excites overlapping assemblies, propagates across BOTH learned C_couple
+    // and semantic prototype affinity S_jk, relaxes the 4D disposition manifold via coupled self-anchored
+    // equilibrium dynamics, durably consolidates coherent cross-assembly shifts into m_slow (NEVER modifying
+    // write-once m_hist!), forms transitive C_couple & W_endo_256 associations, and produces an emergent
+    // coalition-weighted non-copied expressive payload z_endo_synth.
+    constexpr int kRelaxSteps = 5;
+    float a_cur[kSigMaxAssemblies]{};
+    float h_cur[kSigMaxAssemblies][kSigDispDim]{};
+    float h_init[kSigMaxAssemblies][kSigDispDim]{};
+    float w_self[kSigMaxAssemblies]{};
+    float W_eff[kSigMaxAssemblies * kSigMaxAssemblies]{};
+    float m_wide_cur[kSigDispDim]{};
+    std::memcpy(m_wide_cur, b.M_wide, sizeof(m_wide_cur));
+
+    const bool allow_cross = (cfg_.disp_law == DispositionLaw::MULTISCALE_FULL && !cfg_.sever_coupling);
+
     for (size_t k = 0; k < K; ++k) {
-        if (act_w[k] <= 0.0f) continue;
-        const float ak = act_w[k] / act_sum;
-        auto& a = b.assemblies[k];
-        const float u_mom = v4_clamp(-0.35f * open_tension, -0.60f, 0.20f);
-        const float u_vol = v4_clamp(0.40f * con_sig + 0.55f * open_tension, 0.15f, 0.90f);
-        const float af = v4_clamp(0.40f * ak, 0.08f, 0.45f);
-        const float as = v4_clamp(0.10f * ak, 0.02f, 0.14f);
-        a.m_fast[0] = v4_clamp((1.0f - af) * a.m_fast[0] + af * u_mom, -1.0f, 1.0f);
-        a.m_fast[1] = v4_clamp((1.0f - af) * a.m_fast[1] + af * u_vol, -1.0f, 1.0f);
-        a.m_slow[0] = v4_clamp((1.0f - as) * a.m_slow[0] + as * u_mom, -1.0f, 1.0f);
-        a.m_slow[1] = v4_clamp((1.0f - as) * a.m_slow[1] + as * u_vol, -1.0f, 1.0f);
-        a.activity_ema = v4_clamp(a.activity_ema + 0.45f * ak, 0.0f, 1.0f);
-        // Native silence revival is a genuine internal event -> recovers expressive readiness!
-        a.expr_hab *= (1.0f - 0.55f * ak);
-        a.last_ms = lifetime_ms;
-        if (seq_watermark > a.release_seq) a.release_seq = seq_watermark;
+        const auto& a = b.assemblies[k];
+        a_cur[k] = (act_w[k] > 0.0f) ? (act_w[k] / act_sum) : 0.0f;
+        w_self[k] = 0.28f + 0.52f * v4_clamp(static_cast<float>(a.exposure_count) / 8.0f, 0.0f, 1.0f);
         for (uint32_t d = 0; d < kSigDispDim; ++d) {
-            rev_eff[k][d] = v4_clamp(0.45f * a.m_fast[d] + 0.55f * a.m_slow[d] + 0.30f * a.m_ret[d], -1.0f, 1.0f);
-            emit_wide[d] += ak * rev_eff[k][d];
+            h_cur[k][d] = v4_clamp(0.45f * a.m_fast[d] + 0.55f * a.m_slow[d] + 0.25f * a.m_ret[d], -1.0f, 1.0f);
+            h_init[k][d] = h_cur[k][d];
         }
-    }
-    for (uint32_t d = 0; d < kSigDispDim; ++d) {
-        b.M_wide[d] = v4_clamp(0.84f * b.M_wide[d] + 0.16f * emit_wide[d], -1.0f, 1.0f);
+        // Light initial spark from the revived unresolved tension on directly matched assemblies
+        if (a_cur[k] > 0.0f) {
+            h_cur[k][0] = v4_clamp(h_cur[k][0] - 0.12f * a_cur[k] * open_tension, -1.0f, 1.0f);
+            h_cur[k][1] = v4_clamp(h_cur[k][1] + 0.15f * a_cur[k] * (0.40f * con_sig + 0.60f * open_tension), -1.0f, 1.0f);
+        }
+        if (allow_cross) {
+            for (size_t j = 0; j < K; ++j) {
+                if (j == k) continue;
+                const float ckj = b.C_couple[k * kSigMaxAssemblies + j];
+                const float sim_kj = v4_maxf(0.0f, dot_n(a.proto, b.assemblies[j].proto, kCDim) - 0.28f);
+                W_eff[k * kSigMaxAssemblies + j] = ckj + 0.75f * sim_kj;
+            }
+        }
     }
 
-    // 4. Step 2 & 3 of Silence Cascade (Simmball Multiscale Reciprocal Influence):
-    // Compact emission evokes receptive partner assemblies j via sparse C_couple + M_wide;
-    // the strongest evoked partner sends reciprocal return back to top_k & synthesizes z_endo_synth!
-    if (cfg_.disp_law == DispositionLaw::MULTISCALE_FULL && !cfg_.sever_coupling && top_k >= 0) {
-        int best_partner = -1;
-        float best_partner_norm = 0.06f;
-        float partner_ret[kSigMaxAssemblies][kSigDispDim]{};
+    float last_pull[kSigMaxAssemblies][kSigDispDim]{};
+    float last_pull_w[kSigMaxAssemblies]{};
+    for (int step = 0; step < kRelaxSteps; ++step) {
+        // 3a. Update wider collective field M_wide from active coalition
+        float emit_wide[kSigDispDim]{};
+        for (size_t k = 0; k < K; ++k) {
+            if (a_cur[k] <= 1e-4f) continue;
+            for (uint32_t d = 0; d < kSigDispDim; ++d) emit_wide[d] += a_cur[k] * h_cur[k][d];
+        }
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            m_wide_cur[d] = v4_clamp(0.85f * m_wide_cur[d] + 0.15f * emit_wide[d], -1.0f, 1.0f);
+        }
+
+        // 3b. Multi-hop activity propagation with lateral normalization
+        float a_next[kSigMaxAssemblies]{};
+        float a_next_sum = 0.0f;
         for (size_t j = 0; j < K; ++j) {
-            if (static_cast<int>(j) == top_k) continue;
-            float cross[kSigDispDim]{};
-            for (size_t k = 0; k < K; ++k) {
-                if (k == j || act_w[k] <= 0.0f) continue;
-                const float ak = act_w[k] / act_sum;
-                const float cjk = b.C_couple[j * kSigMaxAssemblies + k];
-                if (std::fabs(cjk) < 0.02f) continue;
-                for (uint32_t d = 0; d < kSigDispDim; ++d) {
-                    cross[d] += cjk * ak * rev_eff[k][d];
+            float drive_j = 0.0f;
+            if (allow_cross) {
+                for (size_t k = 0; k < K; ++k) {
+                    if (k == j || a_cur[k] <= 1e-4f) continue;
+                    const float wjk = W_eff[j * kSigMaxAssemblies + k];
+                    if (wjk > 0.01f) drive_j += wjk * a_cur[k];
+                }
+                float wide_res = 0.0f;
+                for (uint32_t d = 0; d < kSigDispDim; ++d) wide_res += b.assemblies[j].rec_r[d] * m_wide_cur[d];
+                drive_j += 0.20f * v4_maxf(0.0f, wide_res);
+            }
+            const float raw = 0.58f * a_cur[j] + 0.42f * std::tanh(v4_maxf(0.0f, 2.20f * drive_j));
+            if (raw > 0.08f) {
+                a_next[j] = raw;
+                a_next_sum += raw;
+            }
+        }
+        if (a_next_sum > 1e-6f) {
+            for (size_t j = 0; j < K; ++j) a_cur[j] = a_next[j] / a_next_sum;
+        }
+
+        // 3c. Coupled disposition settling (self-anchored + reciprocal coalition pull + wide receptor)
+        float h_next[kSigMaxAssemblies][kSigDispDim]{};
+        for (size_t k = 0; k < K; ++k) {
+            std::memcpy(h_next[k], h_cur[k], sizeof(h_next[k]));
+            last_pull_w[k] = 0.0f;
+            for (uint32_t d = 0; d < kSigDispDim; ++d) last_pull[k][d] = 0.0f;
+            if (a_cur[k] <= 0.04f) continue;
+
+            float pull[kSigDispDim]{};
+            float pw = 0.0f;
+            if (allow_cross) {
+                for (size_t j = 0; j < K; ++j) {
+                    if (j == k || a_cur[j] <= 0.04f) continue;
+                    const float wkj = W_eff[k * kSigMaxAssemblies + j];
+                    if (std::fabs(wkj) < 0.01f) continue;
+                    const float wt = wkj * a_cur[j];
+                    pw += std::fabs(wt);
+                    for (uint32_t d = 0; d < kSigDispDim; ++d) pull[d] += wt * h_cur[j][d];
                 }
             }
-            const auto& aj = b.assemblies[j];
+            last_pull_w[k] = pw;
+            std::memcpy(last_pull[k], pull, sizeof(pull));
+
+            const auto& ak = b.assemblies[k];
+            const float denom = w_self[k] + 1.35f * pw + 0.25f;
             for (uint32_t d = 0; d < kSigDispDim; ++d) {
-                partner_ret[j][d] = std::tanh(0.45f * aj.rec_r[d] * b.M_wide[d] + 0.85f * cross[d]);
+                const float num = w_self[k] * ak.m_slow[d] + 1.35f * pull[d] + 0.25f * ak.rec_r[d] * m_wide_cur[d];
+                const float h_eq = std::tanh(num / denom);
+                h_next[k][d] = v4_clamp(0.55f * h_cur[k][d] + 0.45f * h_eq, -1.0f, 1.0f);
             }
-            const float pn = norm_n(partner_ret[j], kSigDispDim);
-            if (pn > 0.06f) {
-                auto& ajm = b.assemblies[j];
-                for (uint32_t d = 0; d < kSigDispDim; ++d) {
-                    ajm.m_ret[d] = v4_clamp(0.50f * ajm.m_ret[d] + 0.50f * partner_ret[j][d], -1.0f, 1.0f);
-                    ajm.m_fast[d] = v4_clamp(0.75f * ajm.m_fast[d] + 0.25f * partner_ret[j][d], -1.0f, 1.0f);
-                }
-                ajm.activity_ema = v4_clamp(ajm.activity_ema + 0.25f * pn, 0.0f, 1.0f);
-                ajm.expr_hab *= 0.65f;
+        }
+        std::memcpy(h_cur, h_next, sizeof(h_cur));
+    }
+
+    // Commit settled M_wide
+    std::memcpy(b.M_wide, m_wide_cur, sizeof(b.M_wide));
+
+    // 4. Post-Settling Durable Consolidation (m_hist NEVER modified!), Transitive Discovery & Coalition Payload
+    int best_partner = -1;
+    float best_partner_score = 0.06f;
+    uint32_t n_coalition = 0u;
+    float delta_norm[kSigMaxAssemblies]{};
+
+    for (size_t k = 0; k < K; ++k) {
+        if (a_cur[k] <= 0.05f) continue;
+        ++n_coalition;
+        auto& ak = b.assemblies[k];
+        float d2 = 0.0f;
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            const float dd = h_cur[k][d] - h_init[k][d];
+            d2 += dd * dd;
+        }
+        delta_norm[k] = std::sqrt(d2);
+
+        const float pw = last_pull_w[k];
+        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+            const float ret_d = std::tanh(last_pull[k][d] + 0.35f * ak.rec_r[d] * b.M_wide[d]);
+            ak.m_ret[d] = v4_clamp(0.45f * ak.m_ret[d] + 0.55f * ret_d, -1.0f, 1.0f);
+            ak.m_fast[d] = v4_clamp(0.40f * ak.m_fast[d] + 0.60f * h_cur[k][d], -1.0f, 1.0f);
+        }
+        // Durable m_slow consolidation ONLY when genuine cross-assembly reciprocal pull occurred!
+        // Note: ak.m_hist is write-once immutable and is NEVER overwritten here!
+        if (allow_cross && pw > 0.05f) {
+            const float cons_rate = v4_clamp(0.35f * a_cur[k] * v4_clamp(pw, 0.0f, 1.0f), 0.0f, 0.32f);
+            for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                ak.m_slow[d] = v4_clamp((1.0f - cons_rate) * ak.m_slow[d] + cons_rate * h_cur[k][d], -1.0f, 1.0f);
+            }
+            if (static_cast<int>(k) != top_k && a_cur[k] > 0.08f) {
                 stats_.endo_silence_cascades += 1ULL;
-                if (pn > best_partner_norm) {
-                    best_partner_norm = pn;
-                    best_partner = static_cast<int>(j);
+                const float pscore = a_cur[k] * (0.50f + delta_norm[k] + pw);
+                if (pscore > best_partner_score) {
+                    best_partner_score = pscore;
+                    best_partner = static_cast<int>(k);
                 }
             }
         }
-        // Reciprocal return (partner j* -> revived assembly top_k): alters top_k's condition,
-        // bridges W_endo_256 associatively, and constructs NON-COPIED synthesized payload z_endo_synth!
-        if (best_partner >= 0) {
-            auto& ak = b.assemblies[static_cast<size_t>(top_k)];
-            const auto& aj = b.assemblies[static_cast<size_t>(best_partner)];
-            const float c_back = b.C_couple[static_cast<size_t>(top_k) * kSigMaxAssemblies + static_cast<size_t>(best_partner)];
-            const float back_gain = v4_clamp(0.45f + 0.55f * std::fabs(c_back), 0.35f, 1.0f);
-            for (uint32_t d = 0; d < kSigDispDim; ++d) {
-                const float ret_back = std::tanh(back_gain * partner_ret[static_cast<size_t>(best_partner)][d]);
-                ak.m_ret[d] = v4_clamp(0.45f * ak.m_ret[d] + 0.55f * ret_back, -1.0f, 1.0f);
-                ak.m_fast[d] = v4_clamp(0.75f * ak.m_fast[d] + 0.25f * ret_back, -1.0f, 1.0f);
+        ak.activity_ema = v4_clamp(ak.activity_ema + 0.35f * a_cur[k], 0.0f, 1.0f);
+        // Native silence cascade is a genuine internal event -> recovers expressive readiness
+        ak.expr_hab *= (1.0f - 0.45f * a_cur[k]);
+        ak.last_ms = lifetime_ms;
+        if (seq_watermark > ak.release_seq) ak.release_seq = seq_watermark;
+    }
+
+    // 5. Emergent Transitive Association Discovery (new C_couple edges + W_endo_256 bridge) & Coalition Payload
+    if (allow_cross && top_k >= 0 && n_coalition >= 2u && best_partner >= 0) {
+        // Hebbian co-activity plasticity during silence forms NEW transitive C_couple edges!
+        for (size_t k = 0; k < K; ++k) {
+            if (a_cur[k] <= 0.08f) continue;
+            for (size_t j = 0; j < K; ++j) {
+                if (j == k || a_cur[j] <= 0.08f) continue;
+                float& ckj = b.C_couple[k * kSigMaxAssemblies + j];
+                ckj = v4_clamp(ckj + 0.18f * a_cur[k] * a_cur[j], -0.85f, 0.85f);
             }
-            ak.m_fast[3] = v4_clamp(ak.m_fast[3] + 0.45f * best_partner_norm, -1.0f, 1.0f);
-            ak.m_slow[3] = v4_clamp(ak.m_slow[3] + 0.15f * best_partner_norm, -1.0f, 1.0f);
-            // Associative bridge in W_endo_256 linking revived cue -> evoked partner anchor!
-            if (z_revived) {
-                float zp_c256[V4_DIM]{};
-                center_256(b, aj.z_anchor, zp_c256);
-                gated_delta_write(b.W_endo_256, xr, zp_c256, V4_DIM, kCDim, cfg_.alpha_endo, 0.35f * best_partner_norm);
-                cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
-            }
-            // Synthesize NON-COPIED cross-assembly payload combining revived assembly & evoked partner!
-            for (uint32_t i = 0; i < V4_DIM; ++i) {
-                ak.z_endo_synth[i] = 0.55f * ak.z_anchor[i] + 0.45f * aj.z_anchor[i];
-            }
-            v4_normalize_safe(ak.z_endo_synth, ak.z_endo_synth, V4_DIM);
+        }
+        auto& ak = b.assemblies[static_cast<size_t>(top_k)];
+        const auto& aj = b.assemblies[static_cast<size_t>(best_partner)];
+        // Bridge W_endo_256 from revived cue -> newly recruited partner anchor
+        if (z_revived) {
+            float zp_c256[V4_DIM]{};
+            center_256(b, aj.z_anchor, zp_c256);
+            gated_delta_write(b.W_endo_256, xr, zp_c256, V4_DIM, kCDim, cfg_.alpha_endo,
+                              v4_clamp(0.40f * best_partner_score, 0.05f, 0.45f));
+            cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+        }
+        // Emergent coalition-attractor payload weighted by settled activity * (0.30 + ||Delta_j||)
+        float z_coal[V4_DIM]{};
+        float w_sum = 0.0f;
+        for (size_t j = 0; j < K; ++j) {
+            if (a_cur[j] <= 0.06f) continue;
+            const float wj = a_cur[j] * (0.30f + delta_norm[j]);
+            w_sum += wj;
+            for (uint32_t i = 0; i < V4_DIM; ++i) z_coal[i] += wj * b.assemblies[j].z_anchor[i];
+        }
+        if (w_sum > 1e-6f) {
+            v4_normalize_safe(z_coal, ak.z_endo_synth, V4_DIM);
             ak.has_endo_synth = 1u;
             ak.endo_partner_id = best_partner;
             ak.endo_partner_seq = aj.anchor_release_seq;
         }
     }
+}
+
+bool SignificanceField::inspect_bank_assemblies(uint32_t time_domain_id,
+                                                uint8_t scope_kind,
+                                                BankAssemblyDiag& out) const {
+    out = BankAssemblyDiag{};
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    const ContextBank* b = find_bank_locked(time_domain_id, sb);
+    if (!b) return false;
+    const size_t K = std::min(b->assemblies.size(), kSigMaxAssemblies);
+    out.n_assemblies = static_cast<uint32_t>(K);
+    for (size_t k = 0; k < K; ++k) {
+        const auto& a = b->assemblies[k];
+        auto& dst = out.slots[k];
+        dst.exposure_count = a.exposure_count;
+        dst.has_hist = a.has_hist;
+        dst.has_endo_synth = a.has_endo_synth;
+        dst.endo_partner_id = a.endo_partner_id;
+        dst.anchor_release_seq = a.anchor_release_seq;
+        std::memcpy(dst.m_slow, a.m_slow, sizeof(dst.m_slow));
+        std::memcpy(dst.m_hist, a.m_hist, sizeof(dst.m_hist));
+        for (size_t j = 0; j < K; ++j) {
+            if (j == k) continue;
+            const float c = std::fabs(b->C_couple[k * kSigMaxAssemblies + j]);
+            if (c >= 0.02f) {
+                out.n_nonzero_couplings += 1u;
+                out.sum_abs_coupling += c;
+            }
+        }
+    }
+    return true;
 }
 
 void SignificanceField::refresh_stats_locked() {

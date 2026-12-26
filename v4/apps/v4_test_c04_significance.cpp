@@ -213,11 +213,63 @@ void test_ckpt_schema13_fail_closed() {
     printf("PASS test_ckpt_schema13_fail_closed (schema13=ok schema12_rejected=%s)\n", rr12.error.c_str());
 }
 
+void test_per_assembly_m_hist_immutability_and_silence_relaxation() {
+    SignificanceConfig cfg{};
+    cfg.mode = SigLawMode::META_AUTO;
+    cfg.disp_law = DispositionLaw::MULTISCALE_FULL;
+    SignificanceField sf(cfg);
+
+    std::vector<std::array<float, V4_DIM>> v;
+    std::array<float, V4_DIM> mu{};
+    make_cone_vecs(v, mu, 10, 707);
+
+    uint64_t t = 1000ULL, seq = 1ULL;
+    // Build initial strong disposition on v[0]->v[1] (latches m_hist) and contrasting v[2]->v[3]
+    for (int i = 0; i < 6; ++i) {
+        t += 1500ULL; ++seq;
+        sf.observe_transition(v[0].data(), v[1].data(), 1u, 1u, 1u, 1u, true, -1.0f, t, seq);
+        t += 1500ULL; ++seq;
+        sf.observe_transition(v[2].data(), v[3].data(), 1u, 1u, 1u, 1u, false, 0.0f, t, seq);
+    }
+
+    SignificanceField::BankAssemblyDiag before{};
+    assert(sf.inspect_bank_assemblies(1u, 1u, before));
+    assert(before.n_assemblies >= 2u);
+    uint32_t latched = 0u;
+    for (uint32_t k = 0; k < before.n_assemblies; ++k) {
+        if (before.slots[k].has_hist) ++latched;
+    }
+    assert(latched >= 1u);
+
+    // Run 6 silence sweeps + 6 opposing revision events on v[0]->v[1]
+    for (int s = 0; s < 6; ++s) {
+        t += 3000ULL;
+        (void)sf.maybe_retrograde_sweep(t, seq);
+    }
+    for (int i = 0; i < 6; ++i) {
+        t += 1500ULL; ++seq;
+        sf.observe_transition(v[0].data(), v[1].data(), 1u, 1u, 1u, 1u, true, +1.0f, t, seq);
+    }
+
+    SignificanceField::BankAssemblyDiag after{};
+    assert(sf.inspect_bank_assemblies(1u, 1u, after));
+    for (uint32_t k = 0; k < std::min(before.n_assemblies, after.n_assemblies); ++k) {
+        if (before.slots[k].has_hist) {
+            assert(after.slots[k].has_hist == 1u);
+            for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                assert(std::fabs(before.slots[k].m_hist[d] - after.slots[k].m_hist[d]) == 0.0f);
+            }
+        }
+    }
+    printf("PASS test_per_assembly_m_hist_immutability_and_silence_relaxation (latched=%u, max_drift=0.000000)\n", latched);
+}
+
 }  // namespace
 
 int main() {
     test_scope_isolation_and_retrograde_revival();
     test_ckpt_schema13_fail_closed();
+    test_per_assembly_m_hist_immutability_and_silence_relaxation();
     printf("ALL C06 SIGNIFICANCE V6 TESTS PASSED\n");
     return 0;
 }

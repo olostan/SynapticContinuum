@@ -331,6 +331,27 @@ public:
                                   uint8_t scope_kind,
                                   const float delta_m[kSigDispDim]);
 
+    // C06 Wave 4/5 diagnostic: read-only snapshot of per-assembly m_slow/m_hist & coupling edge count
+    // for exact per-assembly m_hist immutability and transitive silence-discovery verification.
+    struct AssemblyDiag {
+        uint32_t exposure_count = 0u;
+        uint8_t  has_hist = 0u;
+        uint8_t  has_endo_synth = 0u;
+        int32_t  endo_partner_id = -1;
+        uint64_t anchor_release_seq = 0ULL;
+        float    m_slow[kSigDispDim]{};
+        float    m_hist[kSigDispDim]{};
+    };
+    struct BankAssemblyDiag {
+        uint32_t n_assemblies = 0u;
+        uint32_t n_nonzero_couplings = 0u;
+        float    sum_abs_coupling = 0.0f;
+        AssemblyDiag slots[kSigMaxAssemblies]{};
+    };
+    bool inspect_bank_assemblies(uint32_t time_domain_id,
+                                 uint8_t scope_kind,
+                                 BankAssemblyDiag& out) const;
+
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }

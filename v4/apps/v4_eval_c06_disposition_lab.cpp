@@ -465,6 +465,148 @@ int main(int argc, char** argv) {
         const auto ev_imm = sf_rest.query_native_expression(t_sil + 1000ULL, 1u, 1u, se);
         std::printf("  E8 Post-Expr Ckpt Refractory: immediate_reemit=%s (MUST be NO)\n",
                     ev_imm.wants_to_express ? "YES" : "NO");
+
+        // === E9: Emergent Endogenous Reinterpretation Through Multi-Assembly Reciprocal Modulation ===
+        // ZERO new Pip observations during silence! Tests:
+        // (P1) Durable stance shift (m_slow, temp, inq_mult, prio) after 30s silence + 30s quiet + 4 unrelated events;
+        // (P2) Bit-exact per-assembly m_hist immutability (max_slot_hist_drift == 0.000000) while hist_divergence rises;
+        // (P3) Emergent transitive C_couple edge discovery & W_endo_256 predictive shift;
+        // (P4) Clean causal ablation vs REINT_SEVCPL and REINT_INHIBITED;
+        // (P5) Non-spurious isolation control (erratic Pip alone without calm coalition).
+        std::printf("\n=== E9: Emergent Endogenous Reinterpretation Through Multi-Assembly Silence Relaxation ===\n");
+        SignificanceField sf_re_base(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        uint64_t tr = 0, sr = 0;
+        run_common_root(sf_re_base, tc, tr, sr);
+        // First build calm, predictable neutral/Mittens/porch experiences (ZERO Pip revision!)
+        for (int rep = 0; rep < 2; ++rep) {
+            for (size_t i = 1; i < tc.neutrals.size(); ++i) {
+                tr += 1500ULL; ++sr;
+                sf_re_base.observe_transition(tc.neutrals[i - 1].data(), tc.neutrals[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, tr, sr);
+            }
+        }
+        // Then experience Erratic Pip so Pip starts genuinely erratic/vigilant right before silence!
+        for (const auto& ep : tc.erratic) {
+            tr += 1500ULL; ++sr;
+            sf_re_base.observe_transition(ep.cue, ep.out, 1u, 1u, 1u, 1u, false, 0.0f, tr, sr);
+        }
+        // Also build isolation-only control (root + erratic Pip ONLY, no calm extra neutral coalition)
+        SignificanceField sf_iso_base(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        uint64_t t_iso0 = 0, s_iso0 = 0;
+        run_common_root(sf_iso_base, tc, t_iso0, s_iso0);
+        for (const auto& ep : tc.erratic) {
+            t_iso0 += 1500ULL; ++s_iso0;
+            sf_iso_base.observe_transition(ep.cue, ep.out, 1u, 1u, 1u, 1u, false, 0.0f, t_iso0, s_iso0);
+        }
+        std::vector<uint8_t> iso_blob;
+        sf_iso_base.serialize(iso_blob);
+
+        SignificanceField::BankAssemblyDiag diag_pre{};
+        sf_re_base.inspect_bank_assemblies(1u, 1u, diag_pre);
+        const auto d_pre = sf_re_base.query_disposition(z_pip, 1u, 1u, tr);
+        const float prio_pre = sf_re_base.query_frontier_priority(z_pip, 1u, 1u);
+        float z_pred_pre[V4_DIM]{};
+        float str_pre = 0.0f, bias_pre = 0.0f;
+        uint64_t wm_pre = 0ULL;
+        (void)sf_re_base.query_interpretation(z_pip, 1u, 1u, z_pred_pre, str_pre, bias_pre, &wm_pre, false);
+
+        std::vector<uint8_t> re_blob;
+        sf_re_base.serialize(re_blob);
+
+        auto cfg_intact = make_cfg(DispositionLaw::MULTISCALE_FULL);
+        auto cfg_sevcpl = make_cfg(DispositionLaw::MULTISCALE_FULL); cfg_sevcpl.sever_coupling = true;
+        auto cfg_inhib  = make_cfg(DispositionLaw::MULTISCALE_FULL); cfg_inhib.inhibit_silence = true;
+
+        SignificanceField sf_ri(cfg_intact), sf_rs(cfg_sevcpl), sf_rn(cfg_inhib);
+        sf_ri.deserialize(re_blob.data(), re_blob.size());
+        sf_rs.deserialize(re_blob.data(), re_blob.size());
+        sf_rn.deserialize(re_blob.data(), re_blob.size());
+
+        // Phase 1: 30s PURE SILENCE (ZERO external observations!) with retrograde sweeps
+        uint64_t t_re = tr;
+        for (int s = 0; s < 10; ++s) {
+            t_re += 3000ULL;
+            (void)sf_ri.maybe_retrograde_sweep(t_re, sr);
+            (void)sf_rs.maybe_retrograde_sweep(t_re, sr);
+            (void)sf_rn.maybe_retrograde_sweep(t_re, sr);
+        }
+        // Phase 2: Additional 30s GENUINE QUIET (no sweeps, no input -> m_fast decays away!)
+        t_re += 30000ULL;
+        // Phase 3: 4 unrelated mundane events (testing survival into later unrelated experiences!)
+        uint64_t s_re = sr;
+        for (size_t i = 1; i < tc.unrelated.size(); ++i) {
+            t_re += 2000ULL; ++s_re;
+            sf_ri.observe_transition(tc.unrelated[i - 1].data(), tc.unrelated[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, t_re, s_re);
+            sf_rs.observe_transition(tc.unrelated[i - 1].data(), tc.unrelated[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, t_re, s_re);
+            sf_rn.observe_transition(tc.unrelated[i - 1].data(), tc.unrelated[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, t_re, s_re);
+        }
+
+        SignificanceField::BankAssemblyDiag diag_ri{}, diag_rs{};
+        sf_ri.inspect_bank_assemblies(1u, 1u, diag_ri);
+        sf_rs.inspect_bank_assemblies(1u, 1u, diag_rs);
+        float max_slot_hist_drift = 0.0f;
+        uint32_t checked_hist_slots = 0u;
+        for (uint32_t k = 0; k < std::min(diag_pre.n_assemblies, diag_ri.n_assemblies); ++k) {
+            if (diag_pre.slots[k].has_hist && diag_ri.slots[k].has_hist) {
+                const float dr = l2_diff(diag_pre.slots[k].m_hist, diag_ri.slots[k].m_hist, kSigDispDim);
+                if (dr > max_slot_hist_drift) max_slot_hist_drift = dr;
+                ++checked_hist_slots;
+            }
+        }
+
+        const auto d_ri = sf_ri.query_disposition(z_pip, 1u, 1u, t_re);
+        const auto d_rs = sf_rs.query_disposition(z_pip, 1u, 1u, t_re);
+        const auto d_rn = sf_rn.query_disposition(z_pip, 1u, 1u, t_re);
+        const auto dk_ri = sf_ri.query_disposition(z_kettle, 1u, 1u, t_re);
+        const auto dk_rs = sf_rs.query_disposition(z_kettle, 1u, 1u, t_re);
+        const float prio_ri = sf_ri.query_frontier_priority(z_pip, 1u, 1u);
+        const float prio_rs = sf_rs.query_frontier_priority(z_pip, 1u, 1u);
+        const float prio_rn = sf_rn.query_frontier_priority(z_pip, 1u, 1u);
+
+        float z_pred_ri[V4_DIM]{}, z_pred_rs[V4_DIM]{};
+        float str_ri = 0.0f, bias_ri = 0.0f, str_rs = 0.0f, bias_rs = 0.0f;
+        uint64_t wm_ri = 0ULL, wm_rs = 0ULL;
+        (void)sf_ri.query_interpretation(z_pip, 1u, 1u, z_pred_ri, str_ri, bias_ri, &wm_ri, false);
+        (void)sf_rs.query_interpretation(z_pip, 1u, 1u, z_pred_rs, str_rs, bias_rs, &wm_rs, false);
+        float pred_cos_ri = 0.0f, pred_cos_rs = 0.0f;
+        for (uint32_t i = 0; i < V4_DIM; ++i) {
+            pred_cos_ri += z_pred_pre[i] * z_pred_ri[i];
+            pred_cos_rs += z_pred_pre[i] * z_pred_rs[i];
+        }
+
+        std::printf("  PRE-SILENCE:   m_slow=[%+.3f,%+.3f,%+.3f,%+.3f] temp=%.3f inq=%.3f prio=%.3f hd=%.3f edges=%u\n",
+                    d_pre.m_slow[0], d_pre.m_slow[1], d_pre.m_slow[2], d_pre.m_slow[3],
+                    d_pre.eff_meta_temp, d_pre.inquiry_mult, prio_pre, d_pre.hist_divergence, diag_pre.n_nonzero_couplings);
+        std::printf("  REINT_INTACT:  m_slow=[%+.3f,%+.3f,%+.3f,%+.3f] temp=%.3f inq=%.3f prio=%.3f hd=%.3f edges=%u (+%d) silC=%llu pred_shift=%.4f\n",
+                    d_ri.m_slow[0], d_ri.m_slow[1], d_ri.m_slow[2], d_ri.m_slow[3],
+                    d_ri.eff_meta_temp, d_ri.inquiry_mult, prio_ri, d_ri.hist_divergence,
+                    diag_ri.n_nonzero_couplings, int(diag_ri.n_nonzero_couplings) - int(diag_pre.n_nonzero_couplings),
+                    (unsigned long long)sf_ri.stats().endo_silence_cascades, 1.0f - pred_cos_ri);
+        std::printf("  REINT_SEVCPL:  m_slow=[%+.3f,%+.3f,%+.3f,%+.3f] temp=%.3f inq=%.3f prio=%.3f hd=%.3f edges=%u silC=%llu pred_shift=%.4f (vs_intact_dMslow=%.4f ket_dM=%.4f)\n",
+                    d_rs.m_slow[0], d_rs.m_slow[1], d_rs.m_slow[2], d_rs.m_slow[3],
+                    d_rs.eff_meta_temp, d_rs.inquiry_mult, prio_rs, d_rs.hist_divergence,
+                    diag_rs.n_nonzero_couplings, (unsigned long long)sf_rs.stats().endo_silence_cascades, 1.0f - pred_cos_rs,
+                    l2_diff(d_ri.m_slow, d_rs.m_slow, kSigDispDim), l2_diff(dk_ri.m_slow, dk_rs.m_slow, kSigDispDim));
+        std::printf("  REINT_INHIBIT: m_slow=[%+.3f,%+.3f,%+.3f,%+.3f] temp=%.3f inq=%.3f prio=%.3f hd=%.3f (vs_intact_dMslow=%.4f)\n",
+                    d_rn.m_slow[0], d_rn.m_slow[1], d_rn.m_slow[2], d_rn.m_slow[3],
+                    d_rn.eff_meta_temp, d_rn.inquiry_mult, prio_rn, d_rn.hist_divergence,
+                    l2_diff(d_ri.m_slow, d_rn.m_slow, kSigDispDim));
+        std::printf("  Per-Assembly m_hist Immutability: checked=%u slots, max_L2_drift=%.6f (MUST be 0.000000)\n",
+                    checked_hist_slots, max_slot_hist_drift);
+
+        // E9b: Non-Spurious Isolation Control (erratic Pip WITHOUT calm contextual coalition)
+        SignificanceField sf_iso(cfg_intact);
+        sf_iso.deserialize(iso_blob.data(), iso_blob.size());
+        const auto d_iso_pre = sf_iso.query_disposition(z_pip, 1u, 1u, t_iso0);
+        uint64_t t_iso = t_iso0;
+        for (int s = 0; s < 10; ++s) {
+            t_iso += 3000ULL;
+            (void)sf_iso.maybe_retrograde_sweep(t_iso, s_iso0);
+        }
+        t_iso += 30000ULL;
+        const auto d_iso_post = sf_iso.query_disposition(z_pip, 1u, 1u, t_iso);
+        std::printf("  E9b Isolation Control (no calm coalition): mom %+.3f->%+.3f vol %+.3f->%+.3f temp %.3f->%.3f\n",
+                    d_iso_pre.m_slow[0], d_iso_post.m_slow[0], d_iso_pre.m_slow[1], d_iso_post.m_slow[1],
+                    d_iso_pre.eff_meta_temp, d_iso_post.eff_meta_temp);
     }
 
     return 0;
