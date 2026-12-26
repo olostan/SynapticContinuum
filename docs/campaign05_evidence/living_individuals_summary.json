@@ -1,0 +1,327 @@
+{
+  "L0_C05_CURIOUS_MV": {
+    "host_id": "x299",
+    "backend": "cuda",
+    "device": "NVIDIA GeForce RTX 3080 Ti",
+    "lifetime_ms": 599994,
+    "observed_ingested": 61,
+    "committed_occurrences": 1604910,
+    "alt_emitted": 20749,
+    "selected_policy_cos_error": 0.552014,
+    "p1_cos_error": 0.562395,
+    "p2_cos_error": 0.539663,
+    "cmod_native_conflicts": 10,
+    "cmod_retro_sweeps": 76,
+    "cmod_retro_quiet_skips": 5718,
+    "cmod_endo_dormant_revivals": 1,
+    "cmod_cross_traj_transfers": 54292,
+    "cmod_priority_reorders": 36737,
+    "cmod_meta_law_w": [
+      0.0531034,
+      0.0323859,
+      0.0191399,
+      0.0143341,
+      0.836674,
+      0.0443625
+    ],
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "lane_drops": 0,
+    "microscope": {
+      "total_samples": 149,
+      "imagined_samples": 117,
+      "n_alt_branches": 14,
+      "mean_alt_cent_div": 0.363,
+      "median_top1_cent_cos": 0.3364,
+      "old_chapter_proj_rate": 0.7692,
+      "n_exact_cmod_endo_revivals": 2,
+      "exact_revivals_sample": [
+        {
+          "sim_ms": 0,
+          "max_public_release_seq": 14,
+          "latest_episode": "mb_ch02_missing_ball",
+          "revival_from_deep": false,
+          "revival_sim": 0.837,
+          "revival_cue_seq": 4,
+          "revived_cue_episode": "mb_ch01_morning",
+          "revived_cue_state": "mundane",
+          "revived_cue_text": "His striped orange cat Pip wore a green collar and stretched lazily on the porch steps.",
+          "parked_source_seq": 4,
+          "parked_source_text": "His striped orange cat Pip wore a green collar and stretched lazily on the porch steps.",
+          "nearest_prefix_episode": "mb_ch01_morning",
+          "nearest_prefix_text": "Milo had a small red ball that he kept in a woven basket on the porch.",
+          "nearest_prefix_cos": 0.3808
+        },
+        {
+          "sim_ms": 0,
+          "max_public_release_seq": 29,
+          "latest_episode": "mb_ch05_picture_book",
+          "revival_from_deep": false,
+          "revival_sim": 0.837,
+          "revival_cue_seq": 4,
+          "revived_cue_episode": "mb_ch01_morning",
+          "revived_cue_state": "mundane",
+          "revived_cue_text": "His striped orange cat Pip wore a green collar and stretched lazily on the porch steps.",
+          "parked_source_seq": 4,
+          "parked_source_text": "His striped orange cat Pip wore a green collar and stretched lazily on the porch steps.",
+          "nearest_prefix_episode": "mb_ch01_morning",
+          "nearest_prefix_text": "Milo had a small red ball that he kept in a woven basket on the porch.",
+          "nearest_prefix_cos": 0.3476
+        }
+      ]
+    },
+    "blinded_llm_eval": {
+      "model": "qwen4",
+      "total_judged": 24,
+      "correct": 9,
+      "blinded_acc": 0.375,
+      "details": [
+        {
+          "seq": 12,
+          "real_is_a": false,
+          "ans": "B",
+          "correct": true
+        },
+        {
+          "seq": 13,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        },
+        {
+          "seq": 14,
+          "real_is_a": false,
+          "ans": "A",
+          "correct": false
+        },
+        {
+          "seq": 14,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        },
+        {
+          "seq": 14,
+          "real_is_a": false,
+          "ans": "A",
+          "correct": false
+        },
+        {
+          "seq": 14,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        },
+        {
+          "seq": 14,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        },
+        {
+          "seq": 14,
+          "real_is_a": false,
+          "ans": "B",
+          "correct": true
+        },
+        {
+          "seq": 16,
+          "real_is_a": false,
+          "ans": "A",
+          "correct": false
+        },
+        {
+          "seq": 17,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        }
+      ]
+    }
+  },
+  "L1_C05_REVFREE_MV": {
+    "host_id": "x299",
+    "backend": "cuda",
+    "device": "NVIDIA GeForce RTX 3060",
+    "lifetime_ms": 599998,
+    "observed_ingested": 61,
+    "committed_occurrences": 1646999,
+    "alt_emitted": 2455,
+    "selected_policy_cos_error": 0.524002,
+    "p1_cos_error": 0.527764,
+    "p2_cos_error": 0.464312,
+    "cmod_native_conflicts": 13,
+    "cmod_retro_sweeps": 78,
+    "cmod_retro_quiet_skips": 5718,
+    "cmod_endo_dormant_revivals": 0,
+    "cmod_cross_traj_transfers": 0,
+    "cmod_priority_reorders": 29943,
+    "cmod_meta_law_w": [
+      0.0469673,
+      0.0286321,
+      0.0249305,
+      0.00724634,
+      0.862565,
+      0.029659
+    ],
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "lane_drops": 0,
+    "microscope": {
+      "total_samples": 150,
+      "imagined_samples": 118,
+      "n_alt_branches": 3,
+      "mean_alt_cent_div": 0.2477,
+      "median_top1_cent_cos": 0.3196,
+      "old_chapter_proj_rate": 0.7373,
+      "n_exact_cmod_endo_revivals": 0,
+      "exact_revivals_sample": []
+    }
+  },
+  "L2_C05_SINGLE_SENT": {
+    "host_id": "lenobox",
+    "backend": "cpu",
+    "device": "host-cpu-oracle",
+    "lifetime_ms": 599999,
+    "observed_ingested": 61,
+    "committed_occurrences": 2225132,
+    "alt_emitted": 3466,
+    "selected_policy_cos_error": 0.606216,
+    "p1_cos_error": 0.611393,
+    "p2_cos_error": 0.601007,
+    "cmod_native_conflicts": 8,
+    "cmod_retro_sweeps": 68,
+    "cmod_retro_quiet_skips": 5791,
+    "cmod_endo_dormant_revivals": 2,
+    "cmod_cross_traj_transfers": 193586,
+    "cmod_priority_reorders": 11621,
+    "cmod_meta_law_w": [
+      0.0224037,
+      0.0166503,
+      0.053477,
+      0.0208956,
+      0.866434,
+      0.0201389
+    ],
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "lane_drops": 0,
+    "microscope": {
+      "total_samples": 122,
+      "imagined_samples": 90,
+      "n_alt_branches": 6,
+      "mean_alt_cent_div": 0.6189,
+      "median_top1_cent_cos": 0.5517,
+      "old_chapter_proj_rate": 0.7222,
+      "n_exact_cmod_endo_revivals": 0,
+      "exact_revivals_sample": []
+    }
+  },
+  "L3_C05_META_SHAM_MV": {
+    "host_id": "m5",
+    "backend": "metal",
+    "device": "Apple M5 Pro",
+    "lifetime_ms": 599999,
+    "observed_ingested": 61,
+    "committed_occurrences": 2014776,
+    "alt_emitted": 5799,
+    "selected_policy_cos_error": 0.523499,
+    "p1_cos_error": 0.53518,
+    "p2_cos_error": 0.536191,
+    "cmod_native_conflicts": 10,
+    "cmod_retro_sweeps": 66,
+    "cmod_retro_quiet_skips": 5796,
+    "cmod_endo_dormant_revivals": 0,
+    "cmod_cross_traj_transfers": 125517,
+    "cmod_priority_reorders": 15962,
+    "cmod_meta_law_w": [
+      0.198632,
+      0.222441,
+      0.0837201,
+      0.0854553,
+      0.189642,
+      0.22011
+    ],
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "lane_drops": 0,
+    "microscope": {
+      "total_samples": 113,
+      "imagined_samples": 81,
+      "n_alt_branches": 8,
+      "mean_alt_cent_div": 0.5685,
+      "median_top1_cent_cos": 0.35,
+      "old_chapter_proj_rate": 0.716,
+      "n_exact_cmod_endo_revivals": 0,
+      "exact_revivals_sample": []
+    },
+    "blinded_llm_eval": {
+      "model": "qwen4",
+      "total_judged": 24,
+      "correct": 8,
+      "blinded_acc": 0.3333,
+      "details": [
+        {
+          "seq": 12,
+          "real_is_a": false,
+          "ans": "B",
+          "correct": true
+        },
+        {
+          "seq": 13,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        },
+        {
+          "seq": 14,
+          "real_is_a": false,
+          "ans": "A",
+          "correct": false
+        },
+        {
+          "seq": 14,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        },
+        {
+          "seq": 14,
+          "real_is_a": false,
+          "ans": "A",
+          "correct": false
+        },
+        {
+          "seq": 14,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        },
+        {
+          "seq": 14,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        },
+        {
+          "seq": 15,
+          "real_is_a": false,
+          "ans": "A",
+          "correct": false
+        },
+        {
+          "seq": 16,
+          "real_is_a": false,
+          "ans": "A",
+          "correct": false
+        },
+        {
+          "seq": 17,
+          "real_is_a": true,
+          "ans": "A",
+          "correct": true
+        }
+      ]
+    }
+  }
+}

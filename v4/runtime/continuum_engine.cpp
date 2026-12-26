@@ -1000,7 +1000,7 @@ void ContinuumEngine::maybe_revive_dormant_endogenous(uint64_t lifetime_ms, cons
     const uint64_t parked_head_seq = fd.head_release_seq;
     traj_hist_->register_branch(child.traj_id, fd.traj_id, fd.head_act_id, fd.head_hint, lifetime_ms);
     record_revival_prov(child.traj_id,
-                        RevivalProv{2u, rev.from_deep_reservoir, parked_head_seq, best_sim});
+                        RevivalProv{2u, rev.from_deep_reservoir, parked_head_seq, best_sim, rev.revived_cue_release_seq});
     frontiers_.push_back(child); // Note: fd reference must NOT be accessed after push_back
     std::lock_guard<std::mutex> slk(stats_mu_);
     metrics_.dormant_revivals += 1ULL;
@@ -2193,6 +2193,7 @@ void ContinuumEngine::finalize_inflight_batch(InFlightBatch& fb, uint64_t lifeti
                 cap.revival_origin_kind = it_rp->second.origin_kind;
                 cap.revival_from_deep = it_rp->second.from_deep;
                 cap.revival_source_seq = it_rp->second.source_seq;
+                cap.revival_cue_seq = it_rp->second.cue_seq;
                 cap.revival_sim = it_rp->second.sim;
             }
 

@@ -692,8 +692,9 @@ private:
     struct RevivalProv {
         uint8_t  origin_kind = 0u;  // 1=rdv_dormant, 2=cmod_endo_retro
         bool     from_deep   = false;
-        uint64_t source_seq  = 0ULL; // matched parked frontier's head_release_seq (not reservoir cue event ID)
+        uint64_t source_seq  = 0ULL; // matched parked frontier's head_release_seq
         float    sim         = 0.0f;
+        uint64_t cue_seq     = 0ULL; // C05: exact revived DormantCue release_seq genealogy
     };
     struct TrajProvKey {
         uint64_t ns_epoch  = 0ULL;

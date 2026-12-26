@@ -1192,6 +1192,7 @@ std::string SemanticMicroscope::format_record_v2(const MicroscopeCaptureV2& c,
        << "\""
        << ",\"revival_from_deep\":" << (c.revival_from_deep ? "true" : "false")
        << ",\"revival_source_seq\":" << c.revival_source_seq
+       << ",\"revival_cue_seq\":" << c.revival_cue_seq
        << ",\"revival_sim\":" << c.revival_sim;
 
     // Backward-compatible parents array (material parent IDs only)

@@ -50,6 +50,10 @@ struct SignificanceConfig {
     bool       freeze_meta_router = false;  // Control: use acquired Theta without post-fork updates
     bool       enable_native_conflict = true; // Native Familiarity x PredErr conflict discovery
     bool       enable_deep_reservoir  = true; // Hot-64 + Budgeted Deep-1024 associative reservoir
+    bool       use_full256_proj       = true; // C05: full-256D orthonormal 4-fold Hadamard proj (vs z[0..63] trunc)
+    bool       enable_tension_dynamics = true; // C05: open epistemic tension persistence, closure & satiation
+    bool       enable_metaplasticity  = true; // C05: continuity-weighted MetaLawRouter + learned eta/hab modulation
+    float      inquiry_threshold      = 0.22f; // C05: native inquiry urgency threshold (below => legitimate quiet)
     float      alpha_fwd          = 0.995f;
     float      alpha_rev          = 0.996f;
     float      alpha_endo         = 0.996f;
@@ -88,16 +92,33 @@ struct SignificanceStats {
     float    w_rev_frob              = 0.0f;
     float    w_endo_frob             = 0.0f;
     float    meta_law_w[kSigMetaOps]{};  // Latest learned law mixture weights [INERT..EXPLORE]
+    float    mean_open_tension       = 0.0f;  // C05: mean unresolved epistemic tension across active concerns
+    float    meta_eta_scale          = 1.0f;  // C05: learned metaplastic plasticity gain multiplier
+    float    meta_hab_scale          = 1.0f;  // C05: learned metaplastic habituation rate multiplier
+    uint64_t tension_closures        = 0;     // C05: count of selective tension closures on resolving evidence
+    uint64_t inquiry_proposals       = 0;     // C05: count of native content-bearing inquiry proposals
     uint64_t max_public_release_seq  = 0;
 };
 
+struct NativeInquiryProposal {
+    bool     wants_to_inquire = false;
+    uint8_t  scope_bucket     = 0u;
+    uint32_t time_domain_id   = 1u;
+    float    urgency          = 0.0f;
+    float    tension          = 0.0f;
+    float    habituation      = 0.0f;
+    uint64_t source_cue_seq   = 0ULL;
+    float    query_z256[V4_DIM]{};
+};
+
 struct RetroRevivalResult {
-    bool     revived             = false;
-    bool     from_deep_reservoir = false;
-    uint8_t  scope_bucket        = 0u;
-    uint32_t time_domain_id      = 1u;
-    uint64_t max_public_rel_seq  = 0ULL;
-    float    revival_score       = 0.0f;
+    bool     revived                = false;
+    bool     from_deep_reservoir    = false;
+    uint8_t  scope_bucket           = 0u;
+    uint32_t time_domain_id         = 1u;
+    uint64_t max_public_rel_seq     = 0ULL;
+    uint64_t revived_cue_release_seq = 0ULL;  // C05: exact revived DormantCue release_seq genealogy!
+    float    revival_score          = 0.0f;
     float    revived_z[V4_DIM]{};
     float    target_z[V4_DIM]{};
 };
@@ -154,6 +175,21 @@ public:
 
     RetroRevivalResult maybe_retrograde_sweep(uint64_t lifetime_ms, uint64_t seq_cap);
 
+    // C05: Native, content-bearing inquiry proposal (returns wants_to_inquire=false for legitimate quiet).
+    NativeInquiryProposal query_native_inquiry(uint64_t lifetime_ms,
+                                               uint32_t time_domain_id,
+                                               uint8_t scope_kind,
+                                               uint64_t seq_cap = 0ULL);
+
+    // C05: Assimilate observation returned from a bounded nonlinguistic inquiry channel.
+    float record_inquiry_outcome(const float z_query[V4_DIM],
+                                 const float z_obs[V4_DIM],
+                                 uint32_t time_domain_id,
+                                 uint8_t scope_kind,
+                                 bool informative,
+                                 uint64_t lifetime_ms,
+                                 uint64_t public_release_seq);
+
     float query_frontier_priority(const float z_head[V4_DIM],
                                   uint32_t time_domain_id,
                                   uint8_t scope_kind) const;
@@ -200,6 +236,9 @@ private:
         float    sig            = 0.0f;
         float    cred           = 0.0f;
         float    hab            = 0.0f;
+        float    tension        = 0.0f;  // C05: open unresolved epistemic tension [0,1]
+        float    resolution     = 0.0f;  // C05: selective closure score [0,1]
+        uint32_t revisit_count  = 0u;    // C05: silent revisits without closure (drives satiation)
         uint8_t  has_target     = 0u;
         uint8_t  is_secondary   = 0u;
         uint8_t  pad[2]         = {0};
@@ -226,6 +265,9 @@ private:
     struct DormantCue {
         float    z_from[V4_DIM]{};
         float    z_to[V4_DIM]{};
+        float    key_from[kCDim]{};      // C05: cached full-256D projected key (eliminates per-query re-proj!)
+        float    key_to[kCDim]{};        // C05: cached full-256D projected key
+        uint64_t cached_mu_count = 0ULL; // C05: mu_count at cache time
         float    hab            = 0.0f;
         float    salience       = 0.0f;
         uint64_t release_seq    = 0;
@@ -246,6 +288,10 @@ private:
         float    W_endo_256[V4_DIM * kCDim]{};  // Direct 256x64 retrograde bridge (zero L_up blur!)
         float    L_up[V4_DIM * kCDim]{};        // 64->256 lift for forward W_fwd
         float    theta_meta[kSigMetaOps * kSigMetaCond]{};  // Learned MetaLawRouter (60 floats!)
+        float    theta_plast[2u * kSigMetaCond]{};          // C05: Metaplastic [eta_scale, hab_scale] (20 floats)
+        float    ema_meta_err           = 0.50f;            // C05: baseline error EMA for metaplastic advantage
+        float    last_eta_scale         = 1.0f;
+        float    last_hab_scale         = 1.0f;
         float    last_meta_w[kSigMetaOps]{};
         std::vector<DormantCue>      cues;       // Hot-64 ring
         size_t                       cue_cursor = 0;
@@ -260,7 +306,9 @@ private:
     ContextBank* get_or_create_bank_locked(uint8_t sb, uint32_t td);
 
     static void update_mu(ContextBank& b, const float z[V4_DIM]);
-    static void proj_c(const ContextBank& b, const float z[V4_DIM], float out[kCDim]);
+    void proj_c(const ContextBank& b, const float z[V4_DIM], float out[kCDim]) const;
+    void cue_keys_readonly(const ContextBank& b, const DormantCue& q, float kf[kCDim], float kt[kCDim]) const;
+    void refresh_cue_keys(const ContextBank& b, DormantCue& q) const;
     static void center_256(const ContextBank& b, const float z[V4_DIM], float out[V4_DIM]);
     static float mat_vec(const float* W, const float* x, float* out, uint32_t rows, uint32_t cols);
     static void gated_delta_write(float* W, const float* key, const float* val,
@@ -270,12 +318,19 @@ private:
     void lift_to_256(const ContextBank& b, const float y64[kCDim],
                      const float fallback_head[V4_DIM], float out_z256[V4_DIM]) const;
     void build_cond_vec_locked(const ContextBank& b, const float z_head[V4_DIM],
-                               bool in_silence, float out_cond[kSigMetaCond]) const;
+                               bool in_silence, float out_cond[kSigMetaCond],
+                               float* out_xq = nullptr,
+                               float* out_y_endo = nullptr,
+                               float* out_ne = nullptr) const;
     void route_meta_locked(const ContextBank& b, const float cond[kSigMetaCond],
                            float out_w[kSigMetaOps]) const;
     void eval_basis_ops_locked(const ContextBank& b, const float z_head[V4_DIM],
                                float out_ops[kSigMetaOps][V4_DIM],
-                               float& out_concern_bias) const;
+                               float& out_concern_bias,
+                               const float* pre_xq = nullptr,
+                               const float* pre_y_endo = nullptr,
+                               float pre_ne = -1.0f,
+                               const float* active_w = nullptr) const;
     float detect_native_conflict_locked(const ContextBank& b, const float z_curr[V4_DIM],
                                         float& out_fam, float& out_pred_err) const;
     void deposit_concern_locked(ContextBank& b,
@@ -286,7 +341,8 @@ private:
                                 const float* z_target,
                                 bool is_secondary,
                                 uint64_t lifetime_ms,
-                                uint64_t release_seq);
+                                uint64_t release_seq,
+                                float tension_boost = 0.0f);
     void update_latent_causes_locked(ContextBank& b,
                                      const float z_from[V4_DIM],
                                      const float z_to[V4_DIM],
