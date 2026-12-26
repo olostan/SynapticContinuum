@@ -1553,6 +1553,9 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c05_coexisting_stream_commits\":" << m.c05_coexisting_stream_commits
        << ",\"c05_cross_stream_rdv_hits\":" << m.c05_cross_stream_rdv_hits
        << ",\"c05_cross_stream_sig_hits\":" << m.c05_cross_stream_sig_hits
+       << ",\"c05_epist_law_updates\":" << m.c05_epist_law_updates
+       << ",\"gpu_sig_uploads\":" << m.gpu_sig_uploads
+       << ",\"gpu_sig_upload_bytes\":" << m.gpu_sig_upload_bytes
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

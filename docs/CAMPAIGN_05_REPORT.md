@@ -296,3 +296,25 @@ Acting on the owner & PI review of Wave 2 / E1–E3, we resolved both the cognit
 - `make -C v4 check-headers` (`nvcc` OK with `v4_sig_device.hpp` and `cuda_sig_kernels.cuh`) and `make -C v4 run` (CUDA binary OK).
 - `v4_test_c04_significance`: **PASS** under **ASan+UBSan** and **ThreadSanitizer** (`0` errors/races, `"V5EP"` round-trip verified).
 - `v4_test_c04_engine_revival_asan`: **PASS** under **ASan+UBSan** (`steps=14820`, `+146%` vs. W2; `max_frontiers=64`, `endo_revivals=2`, `dormant_revivals=82`, `leaks=0`, `nonfinite=0`).
+
+---
+
+## 8. Wave 6 — Unified GPU/CPU Mathematical Contract, `racecheck` Safety, Controlled Staleness, Acquired `theta_epist` & 25K-Entry History Scaling
+
+### 8.1 Unified Mathematical Contract & Verification ([wave6_gpu_contract_and_scale.json](campaign05_evidence/wave6_gpu_contract_and_scale.json))
+Addressing the PI review of Wave 5's GPU kernel:
+1. **Exact Shared Mathematical Contract (`v4_sig_device.hpp`, `cuda_sig_kernels.cuh`):** Unified GPU `sig_query_batch_kernel` to evaluate the **exact** CPU formulas for `cond[0..9]` (zero-centered `[-0.5, +0.5]` + `0.25` bias), `route_meta` (`eps=0.04`), `OP 0..5` (including `ROUTINE = normalize(0.75*z + 0.25*mu)`, `ASSOC = lift_to_256(W_fwd * xq)`, `RETRO`, `LATENT` with all `8×16` cached `member_key`s, and `EXPLORE`), and hot+deep `128`-cue conflict detection.
+2. **Parallel Threadblock Scans & `racecheck` Safety:** Replaced serial thread-0 inner dot loops with 128-thread parallel cue, concern, and `8×16` latent-cause member scans, and fixed the shared-memory reuse barrier in `block_reduce_sum_128`.
+   - **`v4_test_w6_gpu_parity_and_scale` (`B = 16`, `89` cues, `12` concerns, `8` multi-member causes):** **`min_cos = 1.000000`**, `max_str_diff = 0.000000`, `max_bias_diff = 0.000000`, `ep_mismatches = 0`.
+   - **NVIDIA `compute-sanitizer --tool racecheck`:** **`0 hazards displayed (0 errors, 0 warnings)`**.
+3. **Controlled Snapshot Staleness & Upload Telemetry (`continuum_engine.cpp`, `cuda_backend.cu`):** Added a `100 ms` controlled staleness window (`V4_GPU_SIG_STALE_MS`). On 60s *Riverbend* (`W6_GPU_UNIFIED`, `39,032` batches), only **`326` snapshot uploads (`0.83%` of batches, `84.88 MiB` total = `1.41 MiB/s`)** occurred — keeping `prep_ctx_sig_ms = 4.71 s` (**`2.0×` faster than 4-core CPU** even with the full 128-cue + 128-member contract!), `4,946.6` wall comm/s (`5,131.5` active), `19.9%` GPU SM% (`max 33%`), `inflight_wait = 0.07 s`, `quiet = 2.04 s`, `leaks = 0`, `nf = 0`.
+4. **Native Developmental Learning for `theta_epist[3×4]` (`significance_field.cpp`):** Implemented zero-oracle causal adaptation in `observe_transition()` driven by lived subsequent surprise on inquiry-derived concerns (`c05_epist_law_updates = 2` on 60s *Riverbend*, lifting `endo_rev = 5`, `hits = 7/11 = 63.6%`, `xsig = 406`).
+5. **Large-History `SlabStore` Scaling (`N_cold = 500 → 5,000 → 25,000`):** Verified flat $O(1)$ synchronous latency for lock-free multi-query async deep-memory discovery vs. linear `--exact-cold-scan`:
+   - `N_cold = 500`: `0.445` vs. `1.225 ms/batch` (`2.8×`)
+   - `N_cold = 5,000`: `0.517` vs. `12.880 ms/batch` (`24.9×`)
+   - `N_cold = 25,000`: **`0.531` vs. `79.436 ms/batch` (`149.7×`)**
+
+### 8.2 Wave 6 Verification
+- `make -C v4 check-headers` (`nvcc` OK) and `make -C v4 run` (CUDA binary OK).
+- `v4_test_c04_significance`: **PASS** under **ASan+UBSan** and **ThreadSanitizer** (`0` errors/races).
+- `v4_test_w6_gpu_parity_and_scale`: **PASS** (`min_cos = 1.000000`, `0` racecheck hazards, `149.7×` scaling at `25K` cold summaries).

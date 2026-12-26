@@ -3194,12 +3194,24 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                         }
                     }
                     if (all_primary_bank) {
+                        // Wave 6: Controlled snapshot staleness (default 100ms, override V4_GPU_SIG_STALE_MS=0)
+                        // Avoids re-uploading ~265 KiB DeviceSigBankSnapshot on every minor write!
+                        static const uint64_t kStaleMs = []() -> uint64_t {
+                            const char* e = std::getenv("V4_GPU_SIG_STALE_MS");
+                            return e ? static_cast<uint64_t>(std::strtoull(e, nullptr, 10)) : 100ULL;
+                        }();
                         const uint64_t cur_ver = significance_field_->bank_version();
-                        bool snap_ok = (cur_ver == last_gpu_sig_ver_ && cur_ver != 0ULL);
+                        const bool within_stale = (last_gpu_sig_ver_ != 0ULL) &&
+                                                  (cur_ver == last_gpu_sig_ver_ ||
+                                                   (kStaleMs > 0ULL && lifetime_ms < last_gpu_sig_sync_ms_ + kStaleMs));
+                        bool snap_ok = within_stale;
                         if (!snap_ok) {
                             if (significance_field_->export_device_snapshot(1u, 1u, gpu_sig_snap_scratch_) &&
                                 backend_->sync_sig_bank_snapshot(gpu_sig_snap_scratch_, nullptr)) {
                                 last_gpu_sig_ver_ = cur_ver;
+                                last_gpu_sig_sync_ms_ = lifetime_ms;
+                                gpu_sig_uploads_ += 1ULL;
+                                gpu_sig_upload_bytes_ += sizeof(DeviceSigBankSnapshot);
                                 snap_ok = true;
                             }
                         }
@@ -3605,6 +3617,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c05_native_info_discoveries = sfs.native_info_discoveries;
         metrics_.c05_native_empty_rejects = sfs.native_empty_rejects;
         metrics_.c05_native_disengagements = sfs.native_disengagements;
+        metrics_.c05_epist_law_updates = sfs.epist_law_updates;
+        metrics_.gpu_sig_uploads = gpu_sig_uploads_;
+        metrics_.gpu_sig_upload_bytes = gpu_sig_upload_bytes_;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

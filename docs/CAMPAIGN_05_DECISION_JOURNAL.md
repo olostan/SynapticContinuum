@@ -147,3 +147,15 @@
   3. **3-Seed 18-Chapter *Riverbend Almanac* (`tot_prosp = 348`):** Wave 5 `native` (differentiated `g_settle`/`g_deepen`/`g_disengage`, genuine `OBSERVED_REPORT` coexisting stream + `A3` bridges, strict `from_inquiry` `xsig`) beat BOTH `off` and `random` on **`sel_err` (`0.4088` vs `0.4201`/`0.4498`), `p1_err` (`0.5150` vs `0.5544`/`0.5554`, `3/3` seeds!), and `p2_err` (`0.3961` vs `0.4121`/`0.4322`, `3/3` seeds!)**, achieved `60.0%` inquiry target precision, `11×` higher inquiry-only `xsig` (`55` vs `5`), and completely cured Wave 4's `endo_rev` suppression (`11` vs `11`).
 - **Verification:** `nvcc check-headers`, ASan+UBSan, TSan, and `v4_test_c04_engine_revival_asan` (`steps=14820`, `max_frontiers=64`, `leaks=0`, `nf=0`) all **PASS**.
 - **Disposition:** Commit Wave 5 cleanly and push to PR #112 (no self-merge).
+
+---
+
+### D012 — Wave 6: Unified GPU/CPU Math Contract (`cos=1.000000`), `racecheck` Clean, Acquired `theta_epist` & 25K-Entry Scaling (2026-12-26 ~05:20 PST)
+- **Stage / Gate:** Campaign 05 Wave 6 architectural refinement (unified heterogeneous law contract + race-free GPU verification + large-history scaling; no automatic gate promotion).
+- **Resolved PI Findings:**
+  1. **Exact GPU/CPU Mathematical Parity:** Unified `sig_query_batch_kernel` (`cond[0..9]`, `eps=0.04`, `OP 0..5`, 128-cue conflict scan, `8×16` latent-cause member scan) and verified **`min_cos = 1.000000`**, `max_str_diff = 0.000000`, `max_bias_diff = 0.000000`, `ep_mismatches = 0`.
+  2. **Shared-Memory Safety:** Verified **`0 hazards (0 errors, 0 warnings)`** under `compute-sanitizer --tool racecheck`.
+  3. **Controlled Snapshot Staleness (`100 ms`):** `326` uploads across `39,032` batches (`0.83%`, `84.88 MiB` total = `1.41 MiB/s`), `prep_ctx_sig_ms = 4.71 s` (`2.0×` vs. 4-core CPU), `4,946.6` wall comm/s, `19.9%` GPU SM%.
+  4. **Native Developmental `theta_epist` Learning:** Zero-oracle causal updates from lived subsequent surprise on inquiry-derived concerns (`c05_epist_law_updates = 2`, `endo = 5`, `hits = 7/11 = 63.6%`).
+  5. **Large-History Cold Scaling:** `async_O1` stayed flat (`0.445 → 0.517 → 0.531 ms/batch`) from `500` to `25,000` cold summaries (`149.7×` faster than `exact_fp16`'s `79.436 ms/batch`).
+- **Disposition:** Commit Wave 6 cleanly and push to PR #112 (no self-merge).

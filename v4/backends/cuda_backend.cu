@@ -918,6 +918,7 @@ private:
             return false;
         }
         uploaded_sig_version_ = snap.version;
+        telemetry_.h2d_bytes += sizeof(DeviceSigBankSnapshot);
         return true;
     }
 

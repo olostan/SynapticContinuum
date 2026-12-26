@@ -1,8 +1,11 @@
 #pragma once
 // SynapticContinuum V4 — Warp-Uniform Device-Resident Batched GPU SignificanceField Kernel (sm_86).
-// Zero per-batch weight transfers: reads versioned DeviceSigBankSnapshot directly from GPU L2 cache.
-// 1 threadblock (128 threads = 4 warps) per frontier item in batch [0..B-1].
-// Prefers warp-uniform arithmetic masks & shared intermediates over divergent control flow.
+// Wave 6:
+//   - 100% shared mathematical contract with CPU SignificanceField::build_cond_vec_locked(),
+//     route_meta_locked(), and eval_basis_ops_locked()!
+//   - Parallel cue scan (128 threads = 1 cue/thread), parallel concern scan, and parallel
+//     latent-cause member scan (8 causes x 16 members = 128 threads = 1 member/thread)!
+//   - Race-free shared-memory reductions (verified under NVIDIA compute-sanitizer --tool racecheck).
 
 #include "../common/v4_sig_device.hpp"
 #include <cuda_runtime.h>
@@ -19,6 +22,8 @@ __device__ __forceinline__ float warp_reduce_sum(float v) {
     return v;
 }
 
+// Race-free 128-thread block reduction: final __syncthreads() guarantees all threads have read
+// smem_w[0] into registers before any subsequent call can overwrite smem_w[warp]!
 __device__ __forceinline__ float block_reduce_sum_128(float v, float smem_w[4]) {
     const uint32_t lane = threadIdx.x & 31u;
     const uint32_t warp = threadIdx.x >> 5;
@@ -29,7 +34,9 @@ __device__ __forceinline__ float block_reduce_sum_128(float v, float smem_w[4]) 
     if (warp == 0u) out = warp_reduce_sum(out);
     if (threadIdx.x == 0u) smem_w[0] = out;
     __syncthreads();
-    return smem_w[0];
+    const float res = smem_w[0];
+    __syncthreads();
+    return res;
 }
 
 __global__ void sig_query_batch_kernel(const DeviceSigBankSnapshot* __restrict__ bank,
@@ -45,28 +52,43 @@ __global__ void sig_query_batch_kernel(const DeviceSigBankSnapshot* __restrict__
     __shared__ float s_zc[V4_DIM];
     __shared__ float s_xq[kDevSigCDim];
     __shared__ float s_y_endo[V4_DIM];
-    __shared__ float s_pfwd[kDevSigCDim];
-    __shared__ float s_op_rout[V4_DIM];
-    __shared__ float s_op_assoc[V4_DIM];
-    __shared__ float s_op_retro[V4_DIM];
-    __shared__ float s_op_lat[V4_DIM];
-    __shared__ float s_op_exp[V4_DIM];
-    __shared__ float s_cond[kDevSigMetaCond];
-    __shared__ float s_w[kDevSigMetaOps];
+    __shared__ float s_y_fwd[kDevSigCDim];
+    __shared__ float s_op1[V4_DIM];
+    __shared__ float s_op2[V4_DIM];
+    __shared__ float s_op3[V4_DIM];
+    __shared__ float s_op4[V4_DIM];
+    __shared__ float s_op5[V4_DIM];
     __shared__ float s_red[4];
-    __shared__ float s_con_best_w;
-    __shared__ int   s_con_best_i;
+
+    // Parallel scan scratchpads (zero serial thread-0 inner dot loops!)
+    __shared__ float   s_cue_fam[kDevSigMaxCues];
+    __shared__ float   s_cue_min[kDevSigMaxCues];
+    __shared__ uint8_t s_cue_use_f[kDevSigMaxCues];
+    __shared__ float   s_con_sim[kDevSigMaxConcerns];
+    __shared__ float   s_lc_base_sim[kDevSigMaxCauses];
+    __shared__ float   s_lc_mem_sim[kDevSigMaxCauses * kDevSigMaxMembers];
+    __shared__ float   s_pred_cue[kDevSigCDim];
+
+    __shared__ float   s_cond[kDevSigMetaCond];
+    __shared__ float   s_w[kDevSigMetaOps];
+    __shared__ int     s_best_cue;
+    __shared__ float   s_fam;
+    __shared__ float   s_perr;
+    __shared__ float   s_ne;
+    __shared__ float   s_best_cw;
+    __shared__ int     s_best_ci;
+    __shared__ float   s_lc_w1;
+    __shared__ float   s_lc_w2;
+    __shared__ int     s_lc_i1;
+    __shared__ int     s_lc_i2;
     __shared__ uint8_t s_from_inq;
-    __shared__ float s_lc_w1, s_lc_w2;
-    __shared__ int   s_lc_i1, s_lc_i2;
-    __shared__ float s_ne;
 
     if (bank->obs_writes < 1ULL) {
         if (tid == 0u) { outs[bi].valid = 0u; outs[bi].from_inquiry = 0u; }
         return;
     }
 
-    // 1. Load z_head[256] & center against bank->mu256 (2 elements per thread, coalesced)
+    // 1. Load z_head[256] & center against bank->mu256 (exact CPU center_256)
     const float* z_in = z_heads + static_cast<size_t>(bi) * V4_DIM;
     const bool use_c = (bank->mu_count >= 2ULL);
     float sq_zc = 0.0f;
@@ -82,7 +104,7 @@ __global__ void sig_query_batch_kernel(const DeviceSigBankSnapshot* __restrict__
     for (uint32_t i = tid; i < V4_DIM; i += 128u) s_zc[i] *= inv_zc;
     __syncthreads();
 
-    // 2. Exact-isometry 4-fold Hadamard projection zc[256] -> xq[64] (warp-uniform!)
+    // 2. Exact-isometry 4-fold Hadamard projection zc[256] -> xq[64] (exact CPU proj_c)
     float sq_xq = 0.0f;
     if (tid < kDevSigCDim) {
         float x = 0.0f;
@@ -107,7 +129,87 @@ __global__ void sig_query_batch_kernel(const DeviceSigBankSnapshot* __restrict__
     if (tid < kDevSigCDim) s_xq[tid] *= inv_xq;
     __syncthreads();
 
-    // 3. Shared intermediate GEMV: y_endo[256] = W_endo_256[256x64] * xq[64] (2 rows/thread!)
+    // 3. Parallel Cue Scan (128 threads = 1 cue/thread!) for exact detect_native_conflict_locked()
+    if (tid < bank->n_cues) {
+        float sf = 0.0f, st = 0.0f;
+        const float* kf = bank->cue_key_from[tid];
+        const float* kt = bank->cue_key_to[tid];
+        #pragma unroll 4
+        for (uint32_t d = 0; d < kDevSigCDim; ++d) {
+            const float xv = s_xq[d];
+            sf += xv * kf[d];
+            st += xv * kt[d];
+        }
+        s_cue_fam[tid] = fmaxf(sf, st);
+        s_cue_min[tid] = fminf(sf, st);
+        s_cue_use_f[tid] = (sf >= st) ? 1u : 0u;
+    }
+
+    // 4. Parallel Concern & Cause Base Scans (threads 0..11 concerns, 12..19 cause keys)
+    if (tid < bank->n_concerns) {
+        float sim = 0.0f;
+        const float* cd = bank->con_dir[tid];
+        #pragma unroll 4
+        for (uint32_t d = 0; d < kDevSigCDim; ++d) sim += s_xq[d] * cd[d];
+        s_con_sim[tid] = sim;
+    }
+    if (tid >= 16u && tid < 16u + bank->n_causes) {
+        const uint32_t ci = tid - 16u;
+        float sim = 0.0f;
+        const float* ck = bank->cause_key[ci];
+        #pragma unroll 4
+        for (uint32_t d = 0; d < kDevSigCDim; ++d) sim += s_xq[d] * ck[d];
+        s_lc_base_sim[ci] = sim;
+    }
+    __syncthreads();
+
+    // 5. Parallel Latent-Cause Member Scan (8 causes x 16 members = 128 threads = 1 member/thread!)
+    {
+        const uint32_t ci = tid >> 4;   // 0..7
+        const uint32_t mj = tid & 15u;  // 0..15
+        float msim = -1e9f;
+        if (ci < bank->n_causes && mj < bank->cause_member_count[ci]) {
+            const float* mk = bank->cause_member_key[ci][mj];
+            float acc = 0.0f;
+            #pragma unroll 4
+            for (uint32_t d = 0; d < kDevSigCDim; ++d) acc += s_xq[d] * mk[d];
+            msim = acc;
+        }
+        s_lc_mem_sim[tid] = msim;
+    }
+
+    // 6. Select winning cue (thread 0 scans <=128 floats in shared memory)
+    if (tid == 0u) {
+        int best_c = -1;
+        float best_f = -1.0f;
+        for (uint32_t i = 0; i < bank->n_cues; ++i) {
+            if (s_cue_fam[i] > best_f) { best_f = s_cue_fam[i]; best_c = static_cast<int>(i); }
+        }
+        s_best_cue = best_c;
+        s_fam = (best_c >= 0) ? fminf(1.0f, fmaxf(0.0f, best_f)) : 0.0f;
+    }
+    __syncthreads();
+
+    // 7. Parallel W_fwd * winning_cue_key for exact perr (threads 0..63)
+    float sq_pc = 0.0f;
+    const int bc = s_best_cue;
+    if (bc >= 0 && tid < kDevSigCDim) {
+        const float* wkey = s_cue_use_f[bc] ? bank->cue_key_from[bc] : bank->cue_key_to[bc];
+        const float* row = bank->W_fwd + tid * kDevSigCDim;
+        float acc = 0.0f;
+        #pragma unroll 4
+        for (uint32_t c = 0; c < kDevSigCDim; ++c) acc += row[c] * wkey[c];
+        s_pred_cue[tid] = acc;
+        sq_pc = acc * acc;
+    }
+    const float pn_cue = sqrtf(block_reduce_sum_128(sq_pc, s_red));
+    float dot_pc = 0.0f;
+    if (bc >= 0 && pn_cue > 1e-4f && tid < kDevSigCDim) {
+        dot_pc = (s_pred_cue[tid] / pn_cue) * s_xq[tid];
+    }
+    const float pc_cos = block_reduce_sum_128(dot_pc, s_red);
+
+    // 8. Parallel Shared Intermediate GEMV: y_endo[256] = W_endo_256[256x64] * xq[64]
     float sq_ye = 0.0f;
     for (uint32_t r = tid; r < V4_DIM; r += 128u) {
         const float* row = bank->W_endo_256 + r * kDevSigCDim;
@@ -118,69 +220,102 @@ __global__ void sig_query_batch_kernel(const DeviceSigBankSnapshot* __restrict__
         sq_ye += acc * acc;
     }
     const float ne = sqrtf(block_reduce_sum_128(sq_ye, s_red));
-    if (tid == 0u) s_ne = ne;
 
-    // 4. Shared intermediate GEMV: pfwd[64] = W_fwd[64x64] * xq[64] (threads 0..63)
-    float sq_pf = 0.0f;
+    // 9. Parallel GEMV: y_fwd[64] = W_fwd[64x64] * xq[64] (for OP 2 ASSOC)
+    float sq_yf = 0.0f;
     if (tid < kDevSigCDim) {
         const float* row = bank->W_fwd + tid * kDevSigCDim;
         float acc = 0.0f;
         #pragma unroll 4
         for (uint32_t c = 0; c < kDevSigCDim; ++c) acc += row[c] * s_xq[c];
-        s_pfwd[tid] = acc;
-        sq_pf = acc * acc;
+        s_y_fwd[tid] = acc;
+        sq_yf = acc * acc;
     }
-    const float pf_norm = sqrtf(block_reduce_sum_128(sq_pf, s_red));
+    const float nf = sqrtf(block_reduce_sum_128(sq_yf, s_red));
 
-    // 5. Concerns & Causes similarity scan (warp-uniform in thread 0 over tiny 12+8 slots)
+    // 10. Exact CPU build_cond_vec_locked() + route_meta_locked() + concern/cause reduction (thread 0 on tiny shared arrays)
     if (tid == 0u) {
-        float best_cw = 0.0f, max_csim = 0.0f, max_hab = 0.0f, max_ten = 0.0f;
+        s_ne = ne;
+        float perr = 0.0f;
+        if (bc >= 0) {
+            perr = (pn_cue > 1e-4f)
+                       ? fminf(2.0f, fmaxf(0.0f, 1.0f - pc_cos))
+                       : fminf(2.0f, fmaxf(0.0f, 1.0f - s_cue_min[bc]));
+        }
+        s_perr = perr;
+        const float conf = s_fam * perr;
+
+        float con_sig = 0.0f, con_hab = 0.0f;
+        float best_cw = 0.0f;
         int best_ci = -1;
         uint8_t finq = 0u;
         for (uint32_t i = 0; i < bank->n_concerns; ++i) {
-            float sim = 0.0f;
-            for (uint32_t d = 0; d < kDevSigCDim; ++d) sim += s_xq[d] * bank->con_dir[i][d];
-            if (sim > max_csim) max_csim = sim;
+            const float sim = s_con_sim[i];
+            if (sim > 0.30f) {
+                con_sig = fmaxf(con_sig, sim * bank->con_sig[i]);
+                con_hab = fmaxf(con_hab, sim * bank->con_hab[i]);
+            }
             if (bank->con_from_inquiry[i] && bank->con_has_target[i] && sim > 0.35f) finq = 1u;
             if (sim > 0.35f) {
-                const float w = (sim - 0.28f) * bank->con_sig[i] * (1.0f - 0.50f * bank->con_hab[i]);
+                const float w = (sim - 0.28f) * bank->con_sig[i];
                 if (w > best_cw) { best_cw = w; best_ci = static_cast<int>(i); }
-                if (bank->con_hab[i] > max_hab) max_hab = bank->con_hab[i];
-                const float ot = bank->con_tension[i] * (1.0f - bank->con_resolution[i]);
-                if (ot > max_ten) max_ten = ot;
             }
         }
-        s_con_best_w = best_cw;
-        s_con_best_i = best_ci;
+        s_best_cw = best_cw;
+        s_best_ci = best_ci;
         s_from_inq = finq;
 
-        float w1 = 0.0f, w2 = 0.0f, max_lsim = 0.0f;
+        // Exact cause posterior entropy (using base key, matching CPU build_cond_vec_locked lines 326-342)
+        float cause_ent = 0.0f;
+        if (bank->n_causes >= 2u) {
+            float wsum = 0.0f;
+            float cw[kDevSigMaxCauses];
+            for (uint32_t m = 0; m < bank->n_causes; ++m) {
+                const float s = fmaxf(0.0f, s_lc_base_sim[m]);
+                cw[m] = expf(2.0f * s + 0.3f * bank->cause_log_pi[m]);
+                wsum += cw[m];
+            }
+            if (wsum > 1e-6f) {
+                float h = 0.0f;
+                for (uint32_t m = 0; m < bank->n_causes; ++m) {
+                    const float p = cw[m] / wsum;
+                    if (p > 1e-5f) h -= p * logf(p);
+                }
+                cause_ent = fminf(1.0f, fmaxf(0.0f, h / logf(static_cast<float>(bank->n_causes))));
+            }
+        }
+
+        // Exact OP 4/5 latent-cause matching WITH member keys!
+        float w1 = 0.0f, w2 = 0.0f;
         int i1 = -1, i2 = -1;
-        for (uint32_t i = 0; i < bank->n_causes; ++i) {
-            float sim = 0.0f;
-            for (uint32_t d = 0; d < kDevSigCDim; ++d) sim += s_xq[d] * bank->cause_key[i][d];
-            if (sim > max_lsim) max_lsim = sim;
+        for (uint32_t m = 0; m < bank->n_causes; ++m) {
+            float sim = s_lc_base_sim[m];
+            const uint32_t mc = bank->cause_member_count[m];
+            for (uint32_t j = 0; j < mc; ++j) {
+                sim = fmaxf(sim, s_lc_mem_sim[m * kDevSigMaxMembers + j]);
+            }
             if (sim > 0.32f) {
-                const float w = (sim - 0.25f) * (0.30f + bank->cause_sig[i]) * (1.0f + 0.25f * bank->cause_log_pi[i]);
-                if (w > w1) { w2 = w1; i2 = i1; w1 = w; i1 = static_cast<int>(i); }
-                else if (w > w2) { w2 = w; i2 = static_cast<int>(i); }
+                const float w = (sim - 0.25f) * (0.30f + bank->cause_sig[m]) * (1.0f + 0.25f * bank->cause_log_pi[m]);
+                if (w > w1) { w2 = w1; i2 = i1; w1 = w; i1 = static_cast<int>(m); }
+                else if (w > w2) { w2 = w; i2 = static_cast<int>(m); }
             }
         }
         s_lc_w1 = w1; s_lc_i1 = i1;
         s_lc_w2 = w2; s_lc_i2 = i2;
 
-        // Build 10D strictly internal condition vector & MetaLawRouter softmax
-        s_cond[0] = fminf(1.0f, fmaxf(0.0f, pf_norm));
-        s_cond[1] = fminf(1.0f, fmaxf(0.0f, 1.0f - fmaxf(max_csim, max_lsim)));
-        s_cond[2] = fminf(1.0f, fmaxf(0.0f, best_cw * 2.0f));
-        s_cond[3] = fminf(1.0f, fmaxf(0.0f, w1 * 2.0f));
-        s_cond[4] = fminf(1.0f, fmaxf(0.0f, (w1 > 1e-4f) ? (w2 / w1) : 0.0f));
-        s_cond[5] = fminf(1.0f, fmaxf(0.0f, ne * 0.5f));
-        s_cond[6] = fminf(1.0f, fmaxf(0.0f, max_hab));
-        s_cond[7] = in_silence ? 1.0f : 0.0f;
-        s_cond[8] = fminf(1.0f, fmaxf(0.0f, max_ten));
-        s_cond[9] = 1.0f;
+        // Exact zero-centered CPU condition vector [-0.5, +0.5] + bias=0.25!
+        s_cond[0] = s_fam - 0.5f;
+        s_cond[1] = fminf(1.0f, fmaxf(0.0f, perr * 0.5f)) - 0.5f;
+        s_cond[2] = fminf(1.0f, fmaxf(0.0f, conf)) - 0.5f;
+        s_cond[3] = fminf(1.0f, fmaxf(0.0f, con_sig)) - 0.5f;
+        s_cond[4] = cause_ent - 0.5f;
+        s_cond[5] = fminf(1.0f, fmaxf(0.0f, ne)) - 0.5f;
+        s_cond[6] = fminf(1.0f, fmaxf(0.0f, con_hab)) - 0.5f;
+        s_cond[7] = (bank->scope_bucket == 1u) ? 0.5f : -0.5f;
+        s_cond[8] = in_silence ? 0.5f : -0.5f;
+        s_cond[9] = 0.25f;
 
+        // Exact CPU route_meta_locked (with eps = 0.04f exploration floor!)
         const float inv_t = 1.0f / fmaxf(0.10f, bank->meta_temp);
         float max_l = -1e9f;
         float logits[kDevSigMetaOps];
@@ -197,89 +332,134 @@ __global__ void sig_query_batch_kernel(const DeviceSigBankSnapshot* __restrict__
             s_w[l] = expf(logits[l] - max_l);
             esum += s_w[l];
         }
-        const float inv_e = (esum > 1e-8f) ? (1.0f / esum) : (1.0f / static_cast<float>(kDevSigMetaOps));
-        for (uint32_t l = 0; l < kDevSigMetaOps; ++l) s_w[l] *= inv_e;
+        constexpr float eps = 0.04f;
+        const float inv_e = 1.0f / fmaxf(esum, 1e-8f);
+        for (uint32_t l = 0; l < kDevSigMetaOps; ++l) {
+            s_w[l] = (1.0f - eps) * (s_w[l] * inv_e) + (eps / static_cast<float>(kDevSigMetaOps));
+        }
     }
     __syncthreads();
 
-    // 6. Warp-uniform basis operator evaluation (all 128 threads across 256D, arithmetic masks!)
-    const float inv_pf = (pf_norm > 1e-4f) ? (1.0f / pf_norm) : 0.0f;
-    const float inv_ye = (s_ne > 0.12f) ? (1.0f / s_ne) : 0.0f;
-    float sq_rout = 0.0f, sq_assoc = 0.0f, sq_retro = 0.0f, sq_lat = 0.0f, sq_exp = 0.0f;
-
+    // 11. Exact CPU eval_basis_ops_locked() across all 128 threads (2 dims/thread, warp-uniform!)
+    // OP 1 (ROUTINE): normalize(0.75 * z_head + 0.25 * mu256)
+    float sq_op1 = 0.0f;
     for (uint32_t r = tid; r < V4_DIM; r += 128u) {
-        const float zv = s_z[r];
-        const float mv = bank->mu256[r];
+        const float v = (s_w[1] >= 0.04f && use_c) ? (0.75f * s_z[r] + 0.25f * bank->mu256[r]) : s_z[r];
+        s_op1[r] = v;
+        sq_op1 += v * v;
+    }
+    const float n_op1 = sqrtf(block_reduce_sum_128(sq_op1, s_red));
+    const float inv_op1 = (n_op1 > 1e-6f) ? (1.0f / n_op1) : 0.0f;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) s_op1[r] *= inv_op1;
 
-        // OP 1 (ROUTINE): L_up * (pfwd / pf_norm)
+    // OP 2 (ASSOC): lift_to_256(b, normalize(W_fwd * xq), z_head)
+    const float inv_nf = (nf > 0.10f) ? (1.0f / nf) : 0.0f;
+    float sq_lr = 0.0f;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) {
         float lr = 0.0f;
-        if (pf_norm > 1e-4f) {
+        if (nf > 0.10f) {
             const float* lrow = bank->L_up + r * kDevSigCDim;
             #pragma unroll 4
-            for (uint32_t c = 0; c < kDevSigCDim; ++c) lr += lrow[c] * (s_pfwd[c] * inv_pf);
+            for (uint32_t c = 0; c < kDevSigCDim; ++c) lr += lrow[c] * (s_y_fwd[c] * inv_nf);
         }
-        const float v_rout = (pf_norm > 1e-4f) ? (use_c ? (mv + 0.46f * lr) : lr) : zv;
-        s_op_rout[r] = v_rout;
-        sq_rout += v_rout * v_rout;
-
-        // OP 2 (ASSOC): mu + 0.46 * norm(y_endo)
-        const float ye_n = s_y_endo[r] * inv_ye;
-        const float v_assoc = (s_ne > 0.12f) ? (use_c ? (mv + 0.46f * ye_n) : ye_n) : zv;
-        s_op_assoc[r] = v_assoc;
-        sq_assoc += v_assoc * v_assoc;
-
-        // OP 3 (RETRO): concern target blend
-        const int ci = s_con_best_i;
-        float v_retro = v_assoc;
-        if (ci >= 0 && bank->con_has_target[ci]) {
-            const float g = fminf(0.90f, fmaxf(0.40f, 0.45f + 0.50f * bank->con_sig[ci]));
-            v_retro = (s_ne > 0.12f) ? ((1.0f - g) * v_assoc + g * bank->con_target[ci][r])
-                                     : bank->con_target[ci][r];
+        s_op2[r] = lr;
+        sq_lr += lr * lr;
+    }
+    const float n_lr = sqrtf(block_reduce_sum_128(sq_lr, s_red));
+    float sq_op2 = 0.0f;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) {
+        float v = s_z[r];
+        if (nf > 0.10f) {
+            if (n_lr > 0.08f) {
+                const float ln = s_op2[r] / n_lr;
+                v = use_c ? (bank->mu256[r] + 0.46f * ln) : ln;
+            } else {
+                v = (r < kDevSigCDim) ? (use_c ? (bank->mu256[r] + 0.46f * (s_y_fwd[r] * inv_nf)) : (s_y_fwd[r] * inv_nf))
+                                      : (0.50f * s_z[r]);
+            }
         }
-        s_op_retro[r] = v_retro;
-        sq_retro += v_retro * v_retro;
+        s_op2[r] = v;
+        sq_op2 += v * v;
+    }
+    const float n_op2 = sqrtf(block_reduce_sum_128(sq_op2, s_red));
+    const float inv_op2 = (n_op2 > 1e-6f) ? (1.0f / n_op2) : 0.0f;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) s_op2[r] *= inv_op2;
 
-        // OP 4 (LATENT): top latent cause
-        const int l1 = s_lc_i1;
-        const float v_lat = (l1 >= 0) ? bank->cause_delta_full[l1][r] : v_retro;
-        s_op_lat[r] = v_lat;
-        sq_lat += v_lat * v_lat;
+    // OP 3 (RETRO): normalize(mu + 0.46 * norm(y_endo)), then blend concern target if matched!
+    const bool has_retro = (s_ne > 0.12f);
+    const float inv_ye = has_retro ? (1.0f / s_ne) : 0.0f;
+    float sq_op3a = 0.0f;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) {
+        const float v = has_retro ? (use_c ? (bank->mu256[r] + 0.46f * (s_y_endo[r] * inv_ye)) : (s_y_endo[r] * inv_ye))
+                                  : s_op2[r];
+        s_op3[r] = v;
+        sq_op3a += v * v;
+    }
+    const float n_op3a = sqrtf(block_reduce_sum_128(sq_op3a, s_red));
+    const float inv_op3a = (n_op3a > 1e-6f) ? (1.0f / n_op3a) : 0.0f;
+    const int ci = s_best_ci;
+    const bool has_ct = (ci >= 0 && bank->con_has_target[ci]);
+    const float cg = has_ct ? fminf(0.92f, fmaxf(0.40f, 0.45f + 0.50f * bank->con_sig[ci])) : 0.0f;
+    float sq_op3b = 0.0f;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) {
+        float v = s_op3[r] * inv_op3a;
+        if (has_ct) {
+            v = has_retro ? ((1.0f - cg) * v + cg * bank->con_target[ci][r]) : bank->con_target[ci][r];
+        }
+        s_op3[r] = v;
+        sq_op3b += v * v;
+    }
+    const float n_op3b = sqrtf(block_reduce_sum_128(sq_op3b, s_red));
+    const float inv_op3b = (n_op3b > 1e-6f) ? (1.0f / n_op3b) : 0.0f;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) s_op3[r] *= inv_op3b;
 
-        // OP 5 (EXPLORE): non-averaging competing 2nd latent cause
-        const int l2 = s_lc_i2;
-        const float v_exp = (l2 >= 0 && s_lc_w2 >= 0.40f * s_lc_w1)
-                                ? bank->cause_delta_full[l2][r] : v_lat;
-        s_op_exp[r] = v_exp;
-        sq_exp += v_exp * v_exp;
+    // OP 4 (LATENT): matched_lc->delta_full else op2
+    const int l1 = s_lc_i1;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) {
+        s_op4[r] = (l1 >= 0) ? bank->cause_delta_full[l1][r] : s_op2[r];
     }
 
-    const float n_rout  = sqrtf(block_reduce_sum_128(sq_rout, s_red));
-    const float n_assoc = sqrtf(block_reduce_sum_128(sq_assoc, s_red));
-    const float n_retro = sqrtf(block_reduce_sum_128(sq_retro, s_red));
-    const float n_lat   = sqrtf(block_reduce_sum_128(sq_lat, s_red));
-    const float n_exp   = sqrtf(block_reduce_sum_128(sq_exp, s_red));
+    // OP 5 (EXPLORE): 2nd competing cause if competitive, else normalize(z_head + 0.5*(op4 - op2)) if ||diff||>0.05 else op3!
+    const int l2 = s_lc_i2;
+    const bool use_l2 = (bank->enable_tension_dyn && l2 >= 0 && s_lc_w2 >= 0.40f * s_lc_w1);
+    float sq_diff = 0.0f;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) {
+        const float d = s_op4[r] - s_op2[r];
+        sq_diff += d * d;
+    }
+    const float n_diff = sqrtf(block_reduce_sum_128(sq_diff, s_red));
+    float sq_op5 = 0.0f;
+    for (uint32_t r = tid; r < V4_DIM; r += 128u) {
+        float v = s_op3[r];
+        if (use_l2) v = bank->cause_delta_full[l2][r];
+        else if (n_diff > 0.05f) v = s_z[r] + 0.50f * (s_op4[r] - s_op2[r]);
+        s_op5[r] = v;
+        sq_op5 += v * v;
+    }
+    const float n_op5 = sqrtf(block_reduce_sum_128(sq_op5, s_red));
+    const float inv_op5 = (n_op5 > 1e-6f) ? (1.0f / n_op5) : 0.0f;
 
-    // 7. Blend all 6 ops with learned router weights s_w[0..5] & normalize output!
+    // 12. Blend all 6 ops with exact s_w[0..5] & normalize output!
     float sq_out = 0.0f;
     for (uint32_t r = tid; r < V4_DIM; r += 128u) {
         const float blend =
             s_w[0] * s_z[r] +
-            s_w[1] * (n_rout  > 1e-6f ? s_op_rout[r]  / n_rout  : s_z[r]) +
-            s_w[2] * (n_assoc > 1e-6f ? s_op_assoc[r] / n_assoc : s_z[r]) +
-            s_w[3] * (n_retro > 1e-6f ? s_op_retro[r] / n_retro : s_z[r]) +
-            s_w[4] * (n_lat   > 1e-6f ? s_op_lat[r]   / n_lat   : s_z[r]) +
-            s_w[5] * (n_exp   > 1e-6f ? s_op_exp[r]   / n_exp   : s_z[r]);
-        s_op_rout[r] = blend;
+            s_w[1] * s_op1[r] +
+            s_w[2] * s_op2[r] +
+            s_w[3] * s_op3[r] +
+            s_w[4] * s_op4[r] +
+            s_w[5] * (s_op5[r] * inv_op5);
+        s_op1[r] = blend;
         sq_out += blend * blend;
     }
     const float n_out = sqrtf(block_reduce_sum_128(sq_out, s_red));
     const float inv_out = (n_out > 1e-6f) ? (1.0f / n_out) : 0.0f;
     for (uint32_t r = tid; r < V4_DIM; r += 128u) {
-        outs[bi].out_z256[r] = s_op_rout[r] * inv_out;
+        outs[bi].out_z256[r] = s_op1[r] * inv_out;
     }
     if (tid == 0u) {
         const float active_w = 1.0f - s_w[0];
-        const float cbias = fminf(1.0f, fmaxf(0.0f, fmaxf(s_con_best_w, s_lc_w1) * 1.5f));
+        const float cbias = fminf(1.0f, fmaxf(0.0f, fmaxf(s_best_cw, s_lc_w1) * 1.5f));
         outs[bi].out_strength = fminf(1.0f, fmaxf(0.10f, active_w));
         outs[bi].out_concern_bias = fminf(1.0f, fmaxf(0.0f, cbias * (s_w[3] + s_w[4] + 0.5f * s_w[2])));
         outs[bi].out_watermark = bank->max_public_rel_seq;

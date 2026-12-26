@@ -112,6 +112,7 @@ struct SignificanceStats {
     uint64_t native_info_discoveries = 0;     // C05 Wave 2: zero-oracle informative observations recognized natively
     uint64_t native_empty_rejects    = 0;     // C05 Wave 2: uninformative observations rejected (IOR updated, no W_fwd pollution)
     uint64_t native_disengagements   = 0;     // C05 Wave 2: unresolvable threads cleanly disengaged to quiet
+    uint64_t epist_law_updates       = 0;     // C05 Wave 6: native developmental updates to acquired theta_epist[3x4]
     uint64_t max_public_release_seq  = 0;
 };
 

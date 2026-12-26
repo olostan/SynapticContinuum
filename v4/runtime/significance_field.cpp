@@ -948,6 +948,44 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
                                     eff_rev, eff_sign, lifetime_ms, public_release_seq);
     }
 
+    // Wave 6: Native developmental learning for theta_epist[3x4] from lived subsequent evidence!
+    // Strictly zero-oracle: updates only when a later lived observation resonates with an
+    // inquiry-derived concern, comparing lived surprise against running baseline ema_meta_err.
+    if (bank->has_last_epist && !cfg_.freeze_meta_router) {
+        bool touched_inq_con = false;
+        for (const auto& c : bank->concerns) {
+            if (c.from_inquiry && (dot_n(xt, c.dir, kCDim) > 0.35f || dot_n(xf, c.dir, kCDim) > 0.35f)) {
+                touched_inq_con = true;
+                break;
+            }
+        }
+        if (touched_inq_con) {
+            const float adv = v4_clamp(bank->ema_meta_err - surprise, -0.50f, 0.50f);
+            constexpr float lr_ep = 0.08f;
+            float d_settle = 0.0f, d_deepen = 0.0f, d_dis = 0.0f;
+            if (surprise > 0.55f) {
+                // World is still surprising on this inquiry concern -> penalize premature settle, boost deepen!
+                d_settle = -lr_ep;
+                d_deepen = +lr_ep;
+            } else if (adv > 0.02f) {
+                // Inquiry appraisal reduced subsequent surprise -> reinforce active gate!
+                d_settle = lr_ep * adv * (bank->last_epist_gates[0] - 0.5f);
+                d_deepen = lr_ep * adv * (bank->last_epist_gates[1] - 0.5f);
+                d_dis    = lr_ep * adv * (bank->last_epist_gates[2] - 0.5f);
+            }
+            const float dg[3] = {d_settle, d_deepen, d_dis};
+            for (uint32_t r = 0; r < 3u; ++r) {
+                for (uint32_t j = 0; j < 4u; ++j) {
+                    bank->theta_epist[r * 4u + j] = v4_clamp(
+                        bank->theta_epist[r * 4u + j] + dg[r] * bank->last_epist_cond[j],
+                        -3.5f, 3.5f);
+                }
+            }
+            bank->has_last_epist = 0u;
+            stats_.epist_law_updates += 1ULL;
+        }
+    }
+
     bank->obs_writes += 1ULL;
     if (public_release_seq > bank->max_public_release_seq) bank->max_public_release_seq = public_release_seq;
     stats_.obs_writes += 1ULL;
@@ -1971,12 +2009,25 @@ bool SignificanceField::export_device_snapshot(uint32_t time_domain_id,
     out.time_domain_id = td;
     out.scope_bucket = sb;
     out.use_full256_proj = cfg_.use_full256_proj ? 1u : 0u;
+    out.enable_tension_dyn = cfg_.enable_tension_dynamics ? 1u : 0u;
     out.meta_temp = cfg_.meta_temp;
     std::memcpy(out.mu256, bank->mu256, sizeof(out.mu256));
     std::memcpy(out.W_fwd, bank->W_fwd, sizeof(out.W_fwd));
     std::memcpy(out.W_endo_256, bank->W_endo_256, sizeof(out.W_endo_256));
     std::memcpy(out.L_up, bank->L_up, sizeof(out.L_up));
     std::memcpy(out.theta_meta, bank->theta_meta, sizeof(out.theta_meta));
+    // Export hot + deep probe cues for exact GPU detect_native_conflict_locked()
+    uint32_t ci_out = 0u;
+    for (size_t i = 0; i < bank->cues.size() && ci_out < kDevSigMaxCues; ++i, ++ci_out) {
+        cue_keys_readonly(*bank, bank->cues[i], out.cue_key_from[ci_out], out.cue_key_to[ci_out]);
+    }
+    if (cfg_.enable_deep_reservoir) {
+        const size_t nd = std::min<size_t>(bank->deep_cues.size(), 64u);
+        for (size_t i = 0; i < nd && ci_out < kDevSigMaxCues; ++i, ++ci_out) {
+            cue_keys_readonly(*bank, bank->deep_cues[i], out.cue_key_from[ci_out], out.cue_key_to[ci_out]);
+        }
+    }
+    out.n_cues = static_cast<uint8_t>(ci_out);
     const size_t nc = std::min<size_t>(bank->concerns.size(), kDevSigMaxConcerns);
     out.n_concerns = static_cast<uint8_t>(nc);
     for (size_t i = 0; i < nc; ++i) {
@@ -2000,6 +2051,15 @@ bool SignificanceField::export_device_snapshot(uint32_t time_domain_id,
         out.cause_sig[i] = lc.sig;
         out.cause_hab[i] = lc.hab;
         out.cause_log_pi[i] = lc.log_pi;
+        const uint32_t mc = std::min<uint32_t>(lc.member_count, kDevSigMaxMembers);
+        out.cause_member_count[i] = static_cast<uint8_t>(mc);
+        for (uint32_t j = 0; j < mc; ++j) {
+            if (lc.cached_mu_count > 0ULL) {
+                std::memcpy(out.cause_member_key[i][j], lc.member_key[j], sizeof(out.cause_member_key[i][j]));
+            } else {
+                proj_c(*bank, lc.member_z[j], out.cause_member_key[i][j]);
+            }
+        }
     }
     return true;
 }

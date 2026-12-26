@@ -454,7 +454,10 @@ struct EngineMetrics {
     uint64_t c05_inquiry_target_hits     = 0;  // scientist-only audit counter (never seen by learner)
     uint64_t c05_coexisting_stream_commits = 0; // Wave 3: epistemic inquiry discoveries committed on own coexisting stream
     uint64_t c05_cross_stream_rdv_hits   = 0;   // Wave 3/4: narrative frontiers retrieving epistemic-stream occurrences via rdv/A3/p1
-    uint64_t c05_cross_stream_sig_hits   = 0;   // Wave 4: narrative frontiers modulated by SignificanceField epistemic discoveries
+    uint64_t c05_cross_stream_sig_hits   = 0;   // Wave 4/5: narrative frontiers modulated by inquiry-derived concerns
+    uint64_t c05_epist_law_updates       = 0;   // Wave 6: native developmental updates to acquired theta_epist[3x4]
+    uint64_t gpu_sig_uploads             = 0;   // Wave 6: device-resident SignificanceField snapshot upload count
+    uint64_t gpu_sig_upload_bytes        = 0;   // Wave 6: total bytes uploaded for SignificanceField snapshots
 
     std::string backend_name;
     std::string device_name;
@@ -717,8 +720,11 @@ private:
     mutable std::mutex             frontiers_mu_;
     mutable std::mutex             backend_upload_mu_;
 
-    // Wave 5: Versioned device-resident GPU SignificanceField snapshot tracking
+    // Wave 5/6: Versioned device-resident GPU SignificanceField snapshot with controlled staleness
     uint64_t                       last_gpu_sig_ver_ = 0ULL;
+    uint64_t                       last_gpu_sig_sync_ms_ = 0ULL;
+    uint64_t                       gpu_sig_uploads_ = 0ULL;
+    uint64_t                       gpu_sig_upload_bytes_ = 0ULL;
     DeviceSigBankSnapshot          gpu_sig_snap_scratch_{};
 
     std::vector<ObservationPacket> pending_world_pkts_;

@@ -760,6 +760,40 @@ bool SlabStore::convert_warm_to_cold_locked(const WarmWindowEntry& w, const Geom
     return true;
 }
 
+void SlabStore::inject_cold_summary_for_test(const ColdWindowSummary& cs, RetentionClass rclass) {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    const size_t idx = cold_summaries_.size();
+    const uint64_t seq = next_cold_seq_++;
+    cold_summaries_.push_back(cs);
+    cold_classes_.push_back(rclass);
+    cold_seqs_.push_back(seq);
+    cold_seq_to_idx_[seq] = idx;
+    RetListHandles h{};
+    h.all_it = cold_all_list_.insert(cold_all_list_.end(), seq);
+    cold_exact_flags_.push_back(cs.endpoints_exact ? 1u : 0u);
+    cold_geom_keys_.push_back(cs.geom_key);
+    if (rclass != RetentionClass::PROTECTED) {
+        ++cold_opt_cnt_;
+        if (rclass == RetentionClass::RARE_CONTRADICTORY) {
+            ++cold_rare_cnt_;
+            h.cls_it = cold_rare_list_.insert(cold_rare_list_.end(), seq);
+            h.cls_kind = 2u;
+        } else {
+            h.cls_it = cold_normal_list_.insert(cold_normal_list_.end(), seq);
+            h.cls_kind = 1u;
+        }
+    }
+    cold_handles_.push_back(h);
+    cold_z_start_q8_.resize((idx + 1u) * V4_DIM);
+    cold_z_end_q8_.resize((idx + 1u) * V4_DIM);
+    quantize_fp16_to_i8(cs.z_start_fp16, cold_z_start_q8_.data() + idx * V4_DIM);
+    quantize_fp16_to_i8(cs.z_end_fp16, cold_z_end_q8_.data() + idx * V4_DIM);
+    cold_index_[cs.window_id.id] = idx;
+    if (cs.start_act_id.valid()) cold_act_index_[cs.start_act_id.id] = idx;
+    if (cs.end_act_id.valid()) cold_act_index_[cs.end_act_id.id] = idx;
+    cold_bytes_ += sizeof(ColdWindowSummary);
+}
+
 size_t SlabStore::pick_warm_victim_locked() {
     if (warm_entries_.empty()) return SIZE_MAX;
     if (cfg_.retention_policy == RetentionPolicy::R0_RING) {

@@ -319,6 +319,9 @@ public:
                         std::vector<ActId>& act_ids,
                         std::vector<uint16_t>& z_fp16) const;
 
+    // Test-only helper for large-history cold catalog scaling benchmarks
+    void inject_cold_summary_for_test(const ColdWindowSummary& cs, RetentionClass rclass);
+
 private:
     bool convert_warm_to_cold_locked(const WarmWindowEntry& w, const GeometryProfile* geom);
     void enforce_warm_budget_locked(const GeometryProfile* geom);

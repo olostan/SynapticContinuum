@@ -1,0 +1,63 @@
+{
+  "campaign": "C05_WAVE_6_UNIFIED_GPU_CONTRACT_RACECHECK_AND_SCALE",
+  "gpu_vs_cpu_parity": {
+    "batch_size": 16,
+    "snapshot_bytes": 273016,
+    "n_cues": 89,
+    "n_concerns": 12,
+    "n_causes": 8,
+    "min_cos": 1.0,
+    "max_str_diff": 0.0,
+    "max_bias_diff": 0.0,
+    "ep_mismatches": 0
+  },
+  "compute_sanitizer_racecheck": {
+    "hazards": 0,
+    "errors": 0,
+    "warnings": 0
+  },
+  "large_history_slab_store_scaling_ms_per_batch": {
+    "N_cold_500": {
+      "async_O1_ms": 0.445,
+      "exact_fp16_ms": 1.225,
+      "speedup": 2.8
+    },
+    "N_cold_5000": {
+      "async_O1_ms": 0.517,
+      "exact_fp16_ms": 12.88,
+      "speedup": 24.9
+    },
+    "N_cold_25000": {
+      "async_O1_ms": 0.531,
+      "exact_fp16_ms": 79.436,
+      "speedup": 149.7
+    }
+  },
+  "w6_gpu_unified_60s_riverbend": {
+    "observed_ingested": 108,
+    "prospective_clean": 76,
+    "wall_comm_per_s": 4946.6,
+    "active_comm_per_s": 5131.5,
+    "batches_completed": 39032,
+    "overlap_pct": 61.7,
+    "dmon_sm_avg_pct": 19.93,
+    "dmon_sm_max_pct": 33,
+    "prep_catalog_ms": 9934.4,
+    "prep_ctx_build_ms": 14469.4,
+    "prep_ctx_sig_ms": 4710.26,
+    "publish_index_ms": 10652.1,
+    "kernel_ms": 9107.33,
+    "inflight_wait_ms": 71,
+    "no_ready_work_ms": 2035,
+    "gpu_sig_uploads": 326,
+    "gpu_sig_upload_bytes": 89003216,
+    "gpu_sig_upload_batch_pct": 0.84,
+    "c05_epist_law_updates": 2,
+    "endo_dormant_revivals": 5,
+    "c05_live_inquiries": 11,
+    "c05_inquiry_target_hits": 7,
+    "c05_cross_stream_sig_hits": 406,
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0
+  }
+}
