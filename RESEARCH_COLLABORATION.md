@@ -1,6 +1,6 @@
 # How the research is done
 
-SynapticContinuum is a personal research project led by Valentyn Shybanov. It is also an experiment in working with AI systems as research tools, rather than only as coding assistants.
+SynapticContinuum is a personal research project led by Valentyn Shybanov. The research questions and direction are human-led. AI systems are used as research assistants and collaborators, not only as coding tools. The collaboration itself is also a subject we may study.
 
 AI has been involved in scientific ideation, mathematical and architectural proposals, literature investigation, writing and reviewing code, designing and executing experiments, interpreting results, and drafting documentation. It would be inaccurate to describe its role as proofreading or to present the repository as entirely human-written.
 
@@ -11,6 +11,14 @@ Valentyn originated the project and determines its scientific direction. He asks
 Different AI sessions are given different jobs. ChatGPT has often acted as an architectural interlocutor and critic. Antigravity sessions using Gemini models have led exploratory implementation and experimental work, sometimes with other models assisting or reviewing. The exact models, tools and responsibilities may change between campaigns. Internal role names such as “PI” and “co-investigator” describe this working arrangement; they are not academic positions or formal authorship.
 
 The computational system under study is separate from these research assistants. A model that helps design the experiment is not necessarily a component of the runtime. When a pretrained model supplies an observation, embedding, appraisal or other experimental input, its contribution must be accounted for separately.
+
+## How a research question becomes an investigation
+
+The work often begins with a question, thought experiment or objection from Valentyn, not a request for a finished paper or a predefined software feature. Examples from everyday experience are useful here: they expose distinctions a plausible computational design may have missed. They are prompts for formalization and experiment, not evidence that the medium already has the corresponding capability.
+
+The assistants help make such questions precise: identify related scientific work, expose assumptions, suggest competing mechanisms and mathematical formulations, propose discriminating experiments, and explain the consequences of different design choices. Valentyn can question that analysis in turn, introduce another counterexample, revise the goal or reject the proposed direction. A candidate may also originate with an AI assistant or external research; in that case its origin should be recorded as such. Related publications remain the work of their original researchers, and an AI-suggested citation or analogy is a lead to verify, not scientific authority.
+
+Once a research direction is agreed, the implementation-oriented AI session is given room to explore and change mechanisms within the agreed scope and resource budget. It is not expected to seek approval for every detail or merely follow a checklist. [The V4 implementation charter](https://github.com/olostan/SynapticContinuum/issues/90) is a concrete example of this division: one authorized integrated investigation, autonomous work within bounds, and a final review rather than dozens of intermediate approvals. It did not authorize the implementation session to merge its own work or independently launch a new scientific campaign. Human approval governs the project's consequential decisions; it cannot turn an unsupported result into a finding.
 
 ## Why separate the roles?
 
