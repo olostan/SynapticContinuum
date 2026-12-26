@@ -143,6 +143,7 @@ struct MicroscopeCaptureV2 {
     uint8_t     revival_origin_kind    = 0;     // 0=none, 1=rdv_dormant, 2=cmod_endo_retro
     bool        revival_from_deep      = false;
     uint64_t    revival_source_seq     = 0;
+    uint64_t    revival_cue_seq        = 0;  // C05: exact revived DormantCue release_seq genealogy!
     float       revival_sim            = 0.0f;
 
     // Material parents (distinct from context_slots!)

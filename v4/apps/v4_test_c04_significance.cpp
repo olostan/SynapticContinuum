@@ -186,38 +186,38 @@ void test_scope_isolation_and_retrograde_revival() {
            best_rev_cos, c_full, c_inh, c_sh, c_tx, max_rt);
 }
 
-void test_ckpt_schema9_fail_closed() {
+void test_ckpt_schema11_fail_closed() {
     CheckpointConfig ccfg{};
-    ccfg.dir = "/tmp/v4_c04_ckpt_schema9_test";
+    ccfg.dir = "/tmp/v4_c05_ckpt_schema11_test";
     CheckpointStore store(ccfg);
     CheckpointPayload p{};
-    p.schema_version = 9u;
-    p.lineage_id = "c04_v2_test";
+    p.schema_version = 11u;
+    p.lineage_id = "c05_v4_test";
     p.significance_field_state = {1, 2, 3, 4};
     std::string err;
     assert(store.save(p, 1000ULL, true, &err));
     auto rr = store.restore(2000ULL);
     assert(rr.ok);
-    assert(rr.payload.schema_version == 9u);
+    assert(rr.payload.schema_version == 11u);
     assert(rr.payload.significance_field_state.size() == 4u);
 
-    // Schema 8 written to disk must be rejected fail-closed on restore
-    CheckpointConfig ccfg8{};
-    ccfg8.dir = "/tmp/v4_c04_ckpt_schema8_reject_test";
-    CheckpointStore store8(ccfg8);
-    CheckpointPayload p8{};
-    p8.schema_version = 8u;
-    assert(store8.save(p8, 1000ULL, true, &err));
-    auto rr8 = store8.restore(2000ULL);
-    assert(!rr8.ok);
-    printf("PASS test_ckpt_schema9_fail_closed (schema9=ok schema8_rejected=%s)\n", rr8.error.c_str());
+    // Schema 10 written to disk must be rejected fail-closed on restore
+    CheckpointConfig ccfg10{};
+    ccfg10.dir = "/tmp/v4_c05_ckpt_schema10_reject_test";
+    CheckpointStore store10(ccfg10);
+    CheckpointPayload p10{};
+    p10.schema_version = 10u;
+    assert(store10.save(p10, 1000ULL, true, &err));
+    auto rr10 = store10.restore(2000ULL);
+    assert(!rr10.ok);
+    printf("PASS test_ckpt_schema11_fail_closed (schema11=ok schema10_rejected=%s)\n", rr10.error.c_str());
 }
 
 }  // namespace
 
 int main() {
     test_scope_isolation_and_retrograde_revival();
-    test_ckpt_schema9_fail_closed();
-    printf("ALL C04 SIGNIFICANCE V2 TESTS PASSED\n");
+    test_ckpt_schema11_fail_closed();
+    printf("ALL C05 SIGNIFICANCE V4 TESTS PASSED\n");
     return 0;
 }

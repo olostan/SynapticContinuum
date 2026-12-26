@@ -1,0 +1,162 @@
+{
+  "D0_CURIOUS": {
+    "observed_ingested": 50,
+    "prospective_clean": 43,
+    "selected_policy_cos_error": 0.578456,
+    "p1_cos_error": 0.576614,
+    "p2_cos_error": 0.527372,
+    "cmod_endo_dormant_revivals": 0,
+    "cmod_retro_sweeps": 54,
+    "cmod_priority_reorders": 1720,
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "cmod_meta_law_w": [
+      0.0603829,
+      0.0323619,
+      0.0206364,
+      0.0159288,
+      0.821129,
+      0.0495613
+    ]
+  },
+  "R0_SHAM": {
+    "observed_ingested": 50,
+    "prospective_clean": 43,
+    "selected_policy_cos_error": 0.554026,
+    "p1_cos_error": 0.558283,
+    "p2_cos_error": 0.493221,
+    "cmod_endo_dormant_revivals": 1,
+    "cmod_retro_sweeps": 54,
+    "cmod_priority_reorders": 3951,
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "cmod_meta_law_w": [
+      0.165063,
+      0.169553,
+      0.267556,
+      0.169467,
+      0.139223,
+      0.0891371
+    ]
+  },
+  "CF1_D0_NATIVE": {
+    "observed_ingested": 22,
+    "prospective_clean": 4,
+    "selected_policy_cos_error": 0.495542,
+    "p1_cos_error": 0.495542,
+    "p2_cos_error": null,
+    "cmod_endo_dormant_revivals": 0,
+    "cmod_retro_sweeps": 15,
+    "cmod_priority_reorders": 2107,
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "cmod_meta_law_w": [
+      0.111927,
+      0.0992039,
+      0.460761,
+      0.08279,
+      0.119925,
+      0.125393
+    ]
+  },
+  "CF2_D0_NO_SILENCE": {
+    "observed_ingested": 22,
+    "prospective_clean": 4,
+    "selected_policy_cos_error": 0.688691,
+    "p1_cos_error": 0.688691,
+    "p2_cos_error": null,
+    "cmod_endo_dormant_revivals": 0,
+    "cmod_retro_sweeps": 0,
+    "cmod_priority_reorders": 2595,
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "cmod_meta_law_w": [
+      0.0836633,
+      0.0714748,
+      0.596485,
+      0.0670139,
+      0.0903572,
+      0.0910061
+    ]
+  },
+  "CF3_R0_SHAM_FROZEN": {
+    "observed_ingested": 22,
+    "prospective_clean": 4,
+    "selected_policy_cos_error": 0.552792,
+    "p1_cos_error": 0.552792,
+    "p2_cos_error": null,
+    "cmod_endo_dormant_revivals": 0,
+    "cmod_retro_sweeps": 13,
+    "cmod_priority_reorders": 1951,
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "cmod_meta_law_w": [
+      0.166667,
+      0.166667,
+      0.166667,
+      0.166667,
+      0.166667,
+      0.166667
+    ]
+  },
+  "CF4_TX_META_ONLY_FROZEN": {
+    "observed_ingested": 22,
+    "prospective_clean": 4,
+    "selected_policy_cos_error": 0.632167,
+    "p1_cos_error": 0.632167,
+    "p2_cos_error": null,
+    "cmod_endo_dormant_revivals": 0,
+    "cmod_retro_sweeps": 15,
+    "cmod_priority_reorders": 571,
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "cmod_meta_law_w": [
+      0.166667,
+      0.166667,
+      0.166667,
+      0.166667,
+      0.166667,
+      0.166667
+    ]
+  },
+  "CF5_TX_META_ONLY_ADAPT": {
+    "observed_ingested": 22,
+    "prospective_clean": 4,
+    "selected_policy_cos_error": 0.623964,
+    "p1_cos_error": 0.623964,
+    "p2_cos_error": null,
+    "cmod_endo_dormant_revivals": 0,
+    "cmod_retro_sweeps": 16,
+    "cmod_priority_reorders": 1193,
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "cmod_meta_law_w": [
+      0.0939151,
+      0.081901,
+      0.458674,
+      0.15782,
+      0.101472,
+      0.106217
+    ]
+  },
+  "CF6_R0_ADAPT_NO_TX": {
+    "observed_ingested": 22,
+    "prospective_clean": 4,
+    "selected_policy_cos_error": 0.643561,
+    "p1_cos_error": 0.643561,
+    "p2_cos_error": null,
+    "cmod_endo_dormant_revivals": 0,
+    "cmod_retro_sweeps": 14,
+    "cmod_priority_reorders": 532,
+    "leaked_rejected": 0,
+    "nonfinite_rejects": 0,
+    "cmod_meta_law_w": [
+      0.102344,
+      0.0904122,
+      0.453854,
+      0.131801,
+      0.109756,
+      0.111833
+    ]
+  }
+}

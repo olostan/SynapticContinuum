@@ -19,6 +19,7 @@
 #include "../learning/sample_store.hpp"
 #include "../world_organs/dev_world.hpp"
 #include "../world_organs/dev_world_c02.hpp"
+#include "../world_organs/look_channel.hpp"
 #include "../world_organs/evidence_matcher.hpp"
 #include "../world_organs/initiative_laws.hpp"
 #include "../world_organs/organ_hub.hpp"
@@ -62,6 +63,13 @@ enum class IndexMode : uint8_t {
 enum class H1bContrastMode : uint8_t {
     CONSECUTIVE = 0,
     REGIME      = 1
+};
+
+enum class C05InquiryMode : uint8_t {
+    OFF      = 0,
+    NATIVE   = 1,
+    RANDOM   = 2,
+    REACTIVE = 3
 };
 
 struct EngineConfig {
@@ -114,6 +122,10 @@ struct EngineConfig {
     bool            c04_freeze_meta_router      = false;
     std::string     transplant_sig_from_dir;    // counterfactual twin SignificanceField transplant source
     SigTransplantPart transplant_sig_part       = SigTransplantPart::FULL;
+    // Campaign 05 Wave 2: Live zero-oracle native epistemic inquiry via bounded LookChannel
+    C05InquiryMode  c05_inquiry_mode            = C05InquiryMode::OFF;
+    std::string     c05_look_ledger_path;
+    bool            c05_look_single_view        = false;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -375,6 +387,8 @@ struct EngineMetrics {
     double   prep_zhead_ms            = 0.0;
     double   prep_catalog_ms          = 0.0;
     double   prep_ctx_ms              = 0.0;
+    double   prep_ctx_build_ms        = 0.0;  // Wave 4 sub-profile: ContextBuilder::build_multi_route
+    double   prep_ctx_sig_ms          = 0.0;  // Wave 4 sub-profile: batched SignificanceField query_interpretation
     double   prep_agg_ms              = 0.0;
     double   prep_staging_ms          = 0.0;
     double   prep_slab_ms             = 0.0;
@@ -389,6 +403,7 @@ struct EngineMetrics {
     double   organ_wait_ms            = 0.0;
     double   device_ms                = 0.0;
     double   idle_ms                  = 0.0;
+    double   inflight_wait_ms         = 0.0;  // PI Advisory: GPU/slot busy wait (NOT genuine cognitive quiet!)
     double   no_ready_work_ms         = 0.0;
     double   stall_ms                 = 0.0;
     double   items_per_sec            = 0.0;
@@ -431,6 +446,18 @@ struct EngineMetrics {
     float    cmod_w_rev_frob             = 0.0f;
     float    cmod_w_endo_frob            = 0.0f;
     float    cmod_meta_law_w[kSigMetaOps]{};
+    // Campaign 05 Wave 2 live zero-oracle inquiry metrics
+    uint64_t c05_live_inquiries          = 0;
+    uint64_t c05_native_info_discoveries = 0;
+    uint64_t c05_native_empty_rejects    = 0;
+    uint64_t c05_native_disengagements   = 0;
+    uint64_t c05_inquiry_target_hits     = 0;  // scientist-only audit counter (never seen by learner)
+    uint64_t c05_coexisting_stream_commits = 0; // Wave 3: epistemic inquiry discoveries committed on own coexisting stream
+    uint64_t c05_cross_stream_rdv_hits   = 0;   // Wave 3/4: narrative frontiers retrieving epistemic-stream occurrences via rdv/A3/p1
+    uint64_t c05_cross_stream_sig_hits   = 0;   // Wave 4/5: narrative frontiers modulated by inquiry-derived concerns
+    uint64_t c05_epist_law_updates       = 0;   // Wave 6: native developmental updates to acquired theta_epist[3x4]
+    uint64_t gpu_sig_uploads             = 0;   // Wave 6: device-resident SignificanceField snapshot upload count
+    uint64_t gpu_sig_upload_bytes        = 0;   // Wave 6: total bytes uploaded for SignificanceField snapshots
 
     std::string backend_name;
     std::string device_name;
@@ -622,6 +649,12 @@ private:
     uint64_t                              last_ast_sweep_ms_ = 0;
     std::unique_ptr<SignificanceField>    significance_field_;
     uint64_t                              last_sig_sweep_ms_ = 0;
+    uint64_t                              last_c05_inquiry_ms_ = 0;
+    uint64_t                              c05_inquiry_rng_ = 0xC051A712ULL;
+    uint32_t                              last_c02_item_idx_ = 0u;
+    bool                                  has_last_c02_z_ = false;
+    float                                 last_c02_z256_[V4_DIM]{};
+    std::unique_ptr<LookChannel>          c05_look_channel_;
     void maybe_revive_dormant_endogenous(uint64_t lifetime_ms, const RetroRevivalResult& rev);
     std::unique_ptr<DispositionStore>     disp_store_;
     std::unique_ptr<RendezvousIndex>      rdv_index_;
@@ -687,13 +720,89 @@ private:
     mutable std::mutex             frontiers_mu_;
     mutable std::mutex             backend_upload_mu_;
 
+    // Wave 5/6: Versioned device-resident GPU SignificanceField snapshot with controlled staleness
+    uint64_t                       last_gpu_sig_ver_ = 0ULL;
+    uint64_t                       last_gpu_sig_sync_ms_ = 0ULL;
+    uint64_t                       gpu_sig_uploads_ = 0ULL;
+    uint64_t                       gpu_sig_upload_bytes_ = 0ULL;
+    DeviceSigBankSnapshot          gpu_sig_snap_scratch_{};
+
     std::vector<ObservationPacket> pending_world_pkts_;
     std::vector<FrontierDesc>      frontiers_;
+    static constexpr size_t        kMaxDormantFrontiers = 512u;
+    std::deque<FrontierDesc>       dormant_frontiers_;       // PI Advisory: non-destructive dormant pool outside hot schedule
+    std::unordered_map<uint64_t, size_t> frontier_idx_by_traj_; // PI Advisory: O(1) frontier lookup by traj_id hash
+
+    // Wave 3/4: Coexisting epistemic inquiry stream identity & lifetime-independent cross-stream audit ring
+    TrajId                         c05_epistemic_traj_id_{};
+    ActId                          c05_epistemic_head_act_id_{};
+    GroupId                        c05_epistemic_group_id_{};
+    static constexpr size_t        kMaxEpistemicActRing = 4096u;
+    std::deque<uint64_t>           c05_epistemic_act_ring_;
+    std::unordered_set<uint64_t>   c05_epistemic_act_hashes_;
+    void record_epistemic_act_hash(uint64_t h) {
+        if (c05_epistemic_act_hashes_.insert(h).second) {
+            c05_epistemic_act_ring_.push_back(h);
+            while (c05_epistemic_act_ring_.size() > kMaxEpistemicActRing) {
+                c05_epistemic_act_hashes_.erase(c05_epistemic_act_ring_.front());
+                c05_epistemic_act_ring_.pop_front();
+            }
+        }
+    }
+
+    void rebuild_frontier_index_locked() {
+        frontier_idx_by_traj_.clear();
+        frontier_idx_by_traj_.reserve(frontiers_.size() * 2u + 16u);
+        for (size_t i = 0; i < frontiers_.size(); ++i) {
+            if (frontiers_[i].traj_id.valid()) {
+                frontier_idx_by_traj_[hash_logical_id(frontiers_[i].traj_id.id)] = i;
+            }
+        }
+    }
+    FrontierDesc* find_frontier_locked(const TrajId& tid) {
+        if (!tid.valid()) return nullptr;
+        if (frontier_idx_by_traj_.size() != frontiers_.size()) rebuild_frontier_index_locked();
+        auto it = frontier_idx_by_traj_.find(hash_logical_id(tid.id));
+        if (it != frontier_idx_by_traj_.end() && it->second < frontiers_.size() &&
+            frontiers_[it->second].traj_id == tid) {
+            return &frontiers_[it->second];
+        }
+        // Fallback once on hash collision or external mutation, then resync map
+        for (size_t i = 0; i < frontiers_.size(); ++i) {
+            if (frontiers_[i].traj_id == tid) {
+                frontier_idx_by_traj_[hash_logical_id(tid.id)] = i;
+                return &frontiers_[i];
+            }
+        }
+        return nullptr;
+    }
+    void archive_parked_frontiers_locked() {
+        bool any_parked = false;
+        for (const auto& f : frontiers_) {
+            if (f.status == FrontierStatus::PARKED) { any_parked = true; break; }
+        }
+        if (!any_parked) return;
+        std::vector<FrontierDesc> hot;
+        hot.reserve(frontiers_.size());
+        for (auto& f : frontiers_) {
+            if (f.status == FrontierStatus::PARKED) {
+                dormant_frontiers_.push_back(std::move(f));
+                while (dormant_frontiers_.size() > kMaxDormantFrontiers) {
+                    dormant_frontiers_.pop_front();
+                }
+            } else {
+                hot.push_back(std::move(f));
+            }
+        }
+        frontiers_.swap(hot);
+        rebuild_frontier_index_locked();
+    }
     struct RevivalProv {
         uint8_t  origin_kind = 0u;  // 1=rdv_dormant, 2=cmod_endo_retro
         bool     from_deep   = false;
-        uint64_t source_seq  = 0ULL; // matched parked frontier's head_release_seq (not reservoir cue event ID)
+        uint64_t source_seq  = 0ULL; // matched parked frontier's head_release_seq
         float    sim         = 0.0f;
+        uint64_t cue_seq     = 0ULL; // C05: exact revived DormantCue release_seq genealogy
     };
     struct TrajProvKey {
         uint64_t ns_epoch  = 0ULL;

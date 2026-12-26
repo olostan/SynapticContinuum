@@ -6,6 +6,7 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
+#include <unordered_set>
 
 #if defined(__AVX2__)
 #include <immintrin.h>
@@ -759,6 +760,40 @@ bool SlabStore::convert_warm_to_cold_locked(const WarmWindowEntry& w, const Geom
     return true;
 }
 
+void SlabStore::inject_cold_summary_for_test(const ColdWindowSummary& cs, RetentionClass rclass) {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    const size_t idx = cold_summaries_.size();
+    const uint64_t seq = next_cold_seq_++;
+    cold_summaries_.push_back(cs);
+    cold_classes_.push_back(rclass);
+    cold_seqs_.push_back(seq);
+    cold_seq_to_idx_[seq] = idx;
+    RetListHandles h{};
+    h.all_it = cold_all_list_.insert(cold_all_list_.end(), seq);
+    cold_exact_flags_.push_back(cs.endpoints_exact ? 1u : 0u);
+    cold_geom_keys_.push_back(cs.geom_key);
+    if (rclass != RetentionClass::PROTECTED) {
+        ++cold_opt_cnt_;
+        if (rclass == RetentionClass::RARE_CONTRADICTORY) {
+            ++cold_rare_cnt_;
+            h.cls_it = cold_rare_list_.insert(cold_rare_list_.end(), seq);
+            h.cls_kind = 2u;
+        } else {
+            h.cls_it = cold_normal_list_.insert(cold_normal_list_.end(), seq);
+            h.cls_kind = 1u;
+        }
+    }
+    cold_handles_.push_back(h);
+    cold_z_start_q8_.resize((idx + 1u) * V4_DIM);
+    cold_z_end_q8_.resize((idx + 1u) * V4_DIM);
+    quantize_fp16_to_i8(cs.z_start_fp16, cold_z_start_q8_.data() + idx * V4_DIM);
+    quantize_fp16_to_i8(cs.z_end_fp16, cold_z_end_q8_.data() + idx * V4_DIM);
+    cold_index_[cs.window_id.id] = idx;
+    if (cs.start_act_id.valid()) cold_act_index_[cs.start_act_id.id] = idx;
+    if (cs.end_act_id.valid()) cold_act_index_[cs.end_act_id.id] = idx;
+    cold_bytes_ += sizeof(ColdWindowSummary);
+}
+
 size_t SlabStore::pick_warm_victim_locked() {
     if (warm_entries_.empty()) return SIZE_MAX;
     if (cfg_.retention_policy == RetentionPolicy::R0_RING) {
@@ -925,6 +960,146 @@ void SlabStore::enforce_cold_budget_locked() {
     }
 }
 
+SlabStore::~SlabStore() {
+    {
+        std::lock_guard<std::mutex> dlk(async_disc_mu_);
+        async_disc_stop_ = true;
+    }
+    async_disc_cv_.notify_all();
+    if (deep_disc_thread_.joinable()) deep_disc_thread_.join();
+}
+
+void SlabStore::ensure_deep_disc_started() const {
+    if (!async_disc_started_ && !async_disc_stop_) {
+        async_disc_started_ = true;
+        deep_disc_thread_ = std::thread([this]() { deep_disc_worker_loop(); });
+    }
+}
+
+void SlabStore::deep_disc_worker_loop() const {
+    uint64_t seen_epoch = 0ULL;
+    // Reusable chunk buffers (allocated once on background thread; zero per-wake churn)
+    constexpr size_t kChunkSize = 512u;
+    constexpr size_t kChunksPerWake = 8u; // 4096 total entries per wake, releasing mu_ every 512!
+    constexpr size_t kPromotePerQ = 16u;
+    constexpr size_t kMaxWarmPool = 256u;
+    std::vector<uint64_t> c_seqs;
+    std::vector<uint8_t> c_exact;
+    std::vector<GeometryKey> c_geom;
+    std::vector<int8_t> c_zs;
+    std::vector<int8_t> c_ze;
+    c_seqs.reserve(kChunkSize);
+    c_exact.reserve(kChunkSize);
+    c_geom.reserve(kChunkSize);
+    c_zs.reserve(kChunkSize * V4_DIM);
+    c_ze.reserve(kChunkSize * V4_DIM);
+
+    while (true) {
+        int8_t local_q4[4][V4_DIM]{};
+        uint32_t n_q = 0u;
+        GeometryKey local_geom{};
+        bool local_has_geom = false;
+        {
+            std::unique_lock<std::mutex> dlk(async_disc_mu_);
+            async_disc_cv_.wait(dlk, [&]() {
+                return async_disc_stop_ || async_query_epoch_ != seen_epoch;
+            });
+            if (async_disc_stop_) return;
+            seen_epoch = async_query_epoch_;
+            n_q = std::min<uint32_t>(4u, async_query_ring_count_);
+            for (uint32_t qi = 0; qi < n_q; ++qi) {
+                const uint32_t slot = (async_worker_q_cursor_ + qi) % async_query_ring_count_;
+                std::memcpy(local_q4[qi], async_query_ring_[slot], V4_DIM);
+            }
+            if (async_query_ring_count_ > 0u) {
+                async_worker_q_cursor_ = (async_worker_q_cursor_ + n_q) % async_query_ring_count_;
+            }
+            local_geom = async_query_geom_;
+            local_has_geom = async_query_has_geom_;
+        }
+        if (n_q == 0u) continue;
+        // Pad remaining lanes of 4-way SIMD query block if n_q < 4
+        for (uint32_t qi = n_q; qi < 4u; ++qi) std::memcpy(local_q4[qi], local_q4[0], V4_DIM);
+
+        TopKCands topk[4];
+        for (uint32_t qi = 0; qi < n_q; ++qi) topk[qi].init(kPromotePerQ);
+        std::vector<uint64_t> seq_pool;
+        seq_pool.reserve(kChunksPerWake * kChunkSize);
+
+        for (size_t ch = 0; ch < kChunksPerWake; ++ch) {
+            c_seqs.clear(); c_exact.clear(); c_geom.clear(); c_zs.clear(); c_ze.clear();
+            {
+                // Short microsecond shared_lock ONLY for chunk memcpy — zero long lock hold!
+                std::shared_lock<std::shared_mutex> lk(mu_);
+                const size_t n_cold = cold_summaries_.size();
+                if (n_cold <= 512u) break;
+                const size_t span = std::min<size_t>(kChunkSize, n_cold);
+                const size_t start = cold_rot_cursor_.fetch_add(span, std::memory_order_relaxed) % n_cold;
+                c_seqs.resize(span);
+                c_exact.resize(span);
+                c_geom.resize(span);
+                c_zs.resize(span * V4_DIM);
+                c_ze.resize(span * V4_DIM);
+                const size_t first_part = std::min<size_t>(span, n_cold - start);
+                const size_t second_part = span - first_part;
+                std::memcpy(c_seqs.data(), cold_seqs_.data() + start, first_part * sizeof(uint64_t));
+                std::memcpy(c_exact.data(), cold_exact_flags_.data() + start, first_part * sizeof(uint8_t));
+                std::memcpy(c_geom.data(), cold_geom_keys_.data() + start, first_part * sizeof(GeometryKey));
+                std::memcpy(c_zs.data(), cold_z_start_q8_.data() + start * V4_DIM, first_part * V4_DIM);
+                std::memcpy(c_ze.data(), cold_z_end_q8_.data() + start * V4_DIM, first_part * V4_DIM);
+                if (second_part > 0u) {
+                    std::memcpy(c_seqs.data() + first_part, cold_seqs_.data(), second_part * sizeof(uint64_t));
+                    std::memcpy(c_exact.data() + first_part, cold_exact_flags_.data(), second_part * sizeof(uint8_t));
+                    std::memcpy(c_geom.data() + first_part, cold_geom_keys_.data(), second_part * sizeof(GeometryKey));
+                    std::memcpy(c_zs.data() + first_part * V4_DIM, cold_z_start_q8_.data(), second_part * V4_DIM);
+                    std::memcpy(c_ze.data() + first_part * V4_DIM, cold_z_end_q8_.data(), second_part * V4_DIM);
+                }
+            }
+            // 100% lock-free 4-way SIMD scan across diverse concerns outside mu_!
+            const size_t base_id = seq_pool.size();
+            seq_pool.insert(seq_pool.end(), c_seqs.begin(), c_seqs.end());
+            for (size_t k = 0; k < c_seqs.size(); ++k) {
+                if (!c_exact[k]) continue;
+                if (local_has_geom && !c_geom[k].compatible(local_geom)) continue;
+                int32_t s0, s1, s2, s3, e0, e1, e2, e3;
+                dot_i8_256_x4(local_q4[0], local_q4[1], local_q4[2], local_q4[3],
+                              c_zs.data() + k * V4_DIM, s0, s1, s2, s3);
+                dot_i8_256_x4(local_q4[0], local_q4[1], local_q4[2], local_q4[3],
+                              c_ze.data() + k * V4_DIM, e0, e1, e2, e3);
+                const int32_t sc[4] = {
+                    s0 > e0 ? s0 : e0, s1 > e1 ? s1 : e1,
+                    s2 > e2 ? s2 : e2, s3 > e3 ? s3 : e3
+                };
+                for (uint32_t qi = 0; qi < n_q; ++qi) {
+                    topk[qi].offer(base_id + k, sc[qi]);
+                }
+            }
+        }
+
+        std::vector<uint64_t> promoted;
+        promoted.reserve(n_q * kPromotePerQ);
+        for (uint32_t qi = 0; qi < n_q; ++qi) {
+            for (const auto& e : topk[qi].buf) {
+                if (e.idx < seq_pool.size()) promoted.push_back(seq_pool[e.idx]);
+            }
+        }
+        if (!promoted.empty()) {
+            std::lock_guard<std::mutex> dlk(async_disc_mu_);
+            if (async_disc_stop_) return;
+            for (uint64_t seq : promoted) {
+                bool exists = false;
+                for (uint64_t x : async_warm_pool_) { if (x == seq) { exists = true; break; } }
+                if (!exists) async_warm_pool_.push_back(seq);
+            }
+            if (async_warm_pool_.size() > kMaxWarmPool) {
+                const size_t drop = async_warm_pool_.size() - kMaxWarmPool;
+                async_warm_pool_.erase(async_warm_pool_.begin(),
+                                       async_warm_pool_.begin() + static_cast<ptrdiff_t>(drop));
+            }
+        }
+    }
+}
+
 bool SlabStore::get_cold_summary(WindowId id, ColdWindowSummary& out) const {
     std::shared_lock<std::shared_mutex> lk(mu_);
     auto it = cold_index_.find(id.id);
@@ -992,12 +1167,73 @@ void SlabStore::query_cold_catalog_batch(const float* queries_z,
     std::vector<TopKCands> heaps(n_queries);
     for (uint32_t q = 0; q < n_queries; ++q) heaps[q].init(k_cand);
 
-    if (parallel_chunks && n_cold >= 1024u) {
+    // PI Advisory (Async Hot/Warm/Cold Deep-Memory Discovery):
+    // When n_cold > 1024, NEVER scan linear history synchronously!
+    // Instead, assemble an O(1)-bounded candidate list from:
+    //   (1) True chronologically newest 512 cold entries via cold_all_list_.rbegin() (immune to swap-pop!),
+    //   (2) Up to 256 asynchronously discovered deep-memory cold_seqs from async_warm_pool_,
+    // and asynchronously wake deep_disc_thread_ to explore deeper cold history in the background.
+    // Preserves --exact-cold-scan (exact_fp16_scan=true) for full exact reference comparison.
+    constexpr size_t kColdFastCutoff = 1024u;
+    constexpr size_t kColdChronoRecency = 512u;
+    std::vector<size_t> cand_indices;
+    const bool use_async_bounded = (n_cold > kColdFastCutoff);
+    if (use_async_bounded) {
+        cand_indices.reserve(kColdChronoRecency + 256u);
+        std::unordered_set<size_t> seen_idx;
+        seen_idx.reserve(1024u);
+        // 1. Chronologically newest 512 entries via cold_all_list_ (exact chronological order!)
+        size_t added = 0u;
+        for (auto rit = cold_all_list_.rbegin(); rit != cold_all_list_.rend() && added < kColdChronoRecency; ++rit) {
+            auto it = cold_seq_to_idx_.find(*rit);
+            if (it != cold_seq_to_idx_.end() && it->second < n_cold) {
+                if (seen_idx.insert(it->second).second) {
+                    cand_indices.push_back(it->second);
+                    ++added;
+                }
+            }
+        }
+        // 2. Merge asynchronously discovered deep-memory candidates & notify background worker
+        {
+            std::lock_guard<std::mutex> dlk(async_disc_mu_);
+            for (uint64_t seq : async_warm_pool_) {
+                auto it = cold_seq_to_idx_.find(seq);
+                if (it != cold_seq_to_idx_.end() && it->second < n_cold) {
+                    if (seen_idx.insert(it->second).second) {
+                        cand_indices.push_back(it->second);
+                    }
+                }
+            }
+            // Deposit up to 4 diverse queries from this batch (rotating offset) into the 8-slot ring
+            // so EVERY independently evolving concern receives fair deep-memory discovery!
+            const uint32_t n_push = std::min<uint32_t>(4u, n_queries);
+            const uint32_t q_off = async_batch_q_rot_.fetch_add(n_push, std::memory_order_relaxed) % n_queries;
+            for (uint32_t p = 0; p < n_push; ++p) {
+                const uint32_t qi = (q_off + p) % n_queries;
+                std::memcpy(async_query_ring_[async_query_ring_head_],
+                            q8.data() + static_cast<size_t>(qi) * V4_DIM, V4_DIM);
+                async_query_ring_head_ = (async_query_ring_head_ + 1u) % kAsyncQueryRing;
+                if (async_query_ring_count_ < kAsyncQueryRing) ++async_query_ring_count_;
+            }
+            async_query_has_geom_ = check_geom;
+            if (check_geom) async_query_geom_ = *expected_geom;
+            async_query_epoch_ += 1ULL;
+            ensure_deep_disc_started();
+        }
+        async_disc_cv_.notify_one();
+    }
+    const size_t scan_n = use_async_bounded ? cand_indices.size() : n_cold;
+    auto map_cold_idx = [&](size_t s_i) -> size_t {
+        return use_async_bounded ? cand_indices[s_i] : s_i;
+    };
+
+    if (parallel_chunks && scan_n >= 1024u) {
         std::mutex merge_mu;
-        parallel_chunks(n_cold, [&](size_t beg, size_t end) {
+        parallel_chunks(scan_n, [&](size_t beg, size_t end) {
             std::vector<TopKCands> local_heaps(n_queries);
             for (uint32_t q = 0; q < n_queries; ++q) local_heaps[q].init(k_cand);
-            for (size_t i = beg; i < end; ++i) {
+            for (size_t s_i = beg; s_i < end; ++s_i) {
+                const size_t i = map_cold_idx(s_i);
                 if (!exact_base[i]) continue;
                 if (check_geom && !geom_base[i].compatible(*expected_geom)) continue;
                 const int8_t* zs = s_base + i * V4_DIM;
@@ -1029,7 +1265,8 @@ void SlabStore::query_cold_catalog_batch(const float* queries_z,
             }
         });
     } else {
-        for (size_t i = 0; i < n_cold; ++i) {
+        for (size_t s_i = 0; s_i < scan_n; ++s_i) {
+            const size_t i = map_cold_idx(s_i);
             if (!exact_base[i]) continue;
             if (check_geom && !geom_base[i].compatible(*expected_geom)) continue;
             const int8_t* zs = s_base + i * V4_DIM;

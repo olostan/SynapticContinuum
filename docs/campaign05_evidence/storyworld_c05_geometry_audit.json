@@ -1,0 +1,153 @@
+{
+  "created_utc": "2026-12-26T04:38:21Z",
+  "embed_model": "Qwen3-Embedding-0.6B-Q8_0 (CPU loopback)",
+  "sha256": {
+    "single": "9e02b8c05eadd3c3da6ddfd1bcd8cda4354fbe3fadb0f816ad5da33e2d870f80",
+    "ctx": "cb846ba9602f2a0badbcc7bca951aa35f7078a5fa38d37d726bad505a18c6d80",
+    "mv": "abe1da09699ff2744f2eb8765ea48a6d5f3c37773f4c8a4b322899f65bc05e48"
+  },
+  "single_sent": {
+    "name": "single_sent",
+    "n_train_events": 61,
+    "raw_cos_mean": 0.2691,
+    "raw_cos_std": 0.1494,
+    "cen_cos_mean": -0.016,
+    "cen_cos_std": 0.169,
+    "trunc64_vs_256_corr": 1.0,
+    "within_ch_cen_cos_by_state": {
+      "contradiction": {
+        "n": 1,
+        "mean": 0.1759
+      },
+      "depicted": {
+        "n": 3,
+        "mean": 0.3126
+      },
+      "lookalike": {
+        "n": 1,
+        "mean": 0.4516
+      },
+      "mundane": {
+        "n": 22,
+        "mean": 0.1466
+      },
+      "open_tension": {
+        "n": 11,
+        "mean": 0.0866
+      },
+      "resolution": {
+        "n": 8,
+        "mean": 0.2686
+      },
+      "unanswered": {
+        "n": 3,
+        "mean": 0.3169
+      }
+    },
+    "key_pairs_cen_cos": {
+      "ball_gone_vs_ball_found": 0.1873,
+      "ball_gone_vs_ball_intro": 0.319,
+      "toby_bridge_vs_bridge_ok": 0.5711,
+      "toby_kite_vs_kite_found": 0.1312,
+      "barnaby_kite_vs_kite_found": -0.086,
+      "pip_intro_vs_mittens_id": 0.3761,
+      "ball_gone_vs_key_found": 0.0008
+    }
+  },
+  "ctx_prefix": {
+    "name": "ctx_prefix",
+    "n_train_events": 61,
+    "raw_cos_mean": 0.4585,
+    "raw_cos_std": 0.163,
+    "cen_cos_mean": -0.0152,
+    "cen_cos_std": 0.2261,
+    "trunc64_vs_256_corr": 1.0,
+    "within_ch_cen_cos_by_state": {
+      "contradiction": {
+        "n": 1,
+        "mean": 0.8382
+      },
+      "depicted": {
+        "n": 3,
+        "mean": 0.7779
+      },
+      "lookalike": {
+        "n": 1,
+        "mean": 0.6734
+      },
+      "mundane": {
+        "n": 22,
+        "mean": 0.7235
+      },
+      "open_tension": {
+        "n": 11,
+        "mean": 0.7388
+      },
+      "resolution": {
+        "n": 8,
+        "mean": 0.761
+      },
+      "unanswered": {
+        "n": 3,
+        "mean": 0.7984
+      }
+    },
+    "key_pairs_cen_cos": {
+      "ball_gone_vs_ball_found": 0.0652,
+      "ball_gone_vs_ball_intro": 0.5163,
+      "toby_bridge_vs_bridge_ok": 0.6477,
+      "toby_kite_vs_kite_found": 0.0504,
+      "barnaby_kite_vs_kite_found": 0.0536,
+      "pip_intro_vs_mittens_id": 0.4064,
+      "ball_gone_vs_key_found": -0.1663
+    }
+  },
+  "multiview_128_128": {
+    "name": "multiview_128_128",
+    "n_train_events": 61,
+    "raw_cos_mean": 0.3178,
+    "raw_cos_std": 0.1447,
+    "cen_cos_mean": -0.0161,
+    "cen_cos_std": 0.1682,
+    "trunc64_vs_256_corr": 0.8774,
+    "within_ch_cen_cos_by_state": {
+      "contradiction": {
+        "n": 1,
+        "mean": 0.457
+      },
+      "depicted": {
+        "n": 3,
+        "mean": 0.5133
+      },
+      "lookalike": {
+        "n": 1,
+        "mean": 0.5498
+      },
+      "mundane": {
+        "n": 22,
+        "mean": 0.3707
+      },
+      "open_tension": {
+        "n": 11,
+        "mean": 0.3573
+      },
+      "resolution": {
+        "n": 8,
+        "mean": 0.4882
+      },
+      "unanswered": {
+        "n": 3,
+        "mean": 0.5313
+      }
+    },
+    "key_pairs_cen_cos": {
+      "ball_gone_vs_ball_found": 0.1341,
+      "ball_gone_vs_ball_intro": 0.3919,
+      "toby_bridge_vs_bridge_ok": 0.603,
+      "toby_kite_vs_kite_found": 0.0931,
+      "barnaby_kite_vs_kite_found": -0.0232,
+      "pip_intro_vs_mittens_id": 0.3854,
+      "ball_gone_vs_key_found": -0.0669
+    }
+  }
+}

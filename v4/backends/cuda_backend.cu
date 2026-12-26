@@ -7,6 +7,7 @@
 
 #include "cuda_backend.hpp"
 #include "cuda_kernels.cuh"
+#include "cuda_sig_kernels.cuh"
 
 #include <cuda_runtime.h>
 
@@ -246,6 +247,14 @@ public:
         if (ev_upload_done_) { cudaEventDestroy(ev_upload_done_); ev_upload_done_ = nullptr; }
         if (stream_upload_)  { cudaStreamDestroy(stream_upload_);  stream_upload_  = nullptr; }
         if (stream_compute_) { cudaStreamDestroy(stream_compute_); stream_compute_ = nullptr; }
+        if (stream_sig_)     { cudaStreamDestroy(stream_sig_);     stream_sig_     = nullptr; }
+        if (d_sig_snap_)     { cudaFree(d_sig_snap_);              d_sig_snap_     = nullptr; }
+        if (d_sig_z_)        { cudaFree(d_sig_z_);                 d_sig_z_        = nullptr; }
+        if (d_sig_out_)      { cudaFree(d_sig_out_);               d_sig_out_      = nullptr; }
+        if (h_sig_z_pinned_) { cudaFreeHost(h_sig_z_pinned_);      h_sig_z_pinned_ = nullptr; }
+        if (h_sig_out_pinned_){ cudaFreeHost(h_sig_out_pinned_);   h_sig_out_pinned_= nullptr; }
+        sig_batch_cap_ = 0u;
+        uploaded_sig_version_ = 0ULL;
         vram_allocated_bytes_ = 0;
         upload_pending_ = false;
         upload_event_busy_ = false;
@@ -869,7 +878,81 @@ private:
     float*               h_inline_pinned_[kNumAsyncSlots]{};
     BatchOutputItem*     h_out_pinned_[kNumAsyncSlots]{};
     uint32_t*            h_eval_pinned_[kNumAsyncSlots]{};
+    bool supports_device_sig() const override {
+        const char* dis = std::getenv("V4_DISABLE_GPU_SIG");
+        return initialized_ && !(dis && dis[0] == '1');
+    }
+
+    bool ensure_sig_buffers(uint32_t need_count, std::string* err) {
+        if (!stream_sig_) {
+            if (!cuda_ok(cudaStreamCreateWithFlags(&stream_sig_, cudaStreamNonBlocking), "create stream_sig", err)) {
+                return false;
+            }
+        }
+        if (!d_sig_snap_) {
+            if (!cuda_ok(cudaMalloc(&d_sig_snap_, sizeof(DeviceSigBankSnapshot)), "cudaMalloc(d_sig_snap)", err)) {
+                return false;
+            }
+        }
+        if (need_count > sig_batch_cap_) {
+            const uint32_t new_cap = std::max<uint32_t>(64u, need_count);
+            if (d_sig_z_)         { cudaFree(d_sig_z_);            d_sig_z_         = nullptr; }
+            if (d_sig_out_)       { cudaFree(d_sig_out_);          d_sig_out_       = nullptr; }
+            if (h_sig_z_pinned_)  { cudaFreeHost(h_sig_z_pinned_); h_sig_z_pinned_  = nullptr; }
+            if (h_sig_out_pinned_){ cudaFreeHost(h_sig_out_pinned_); h_sig_out_pinned_ = nullptr; }
+            if (!cuda_ok(cudaMalloc(&d_sig_z_, static_cast<size_t>(new_cap) * V4_DIM * sizeof(float)), "cudaMalloc(d_sig_z)", err)) return false;
+            if (!cuda_ok(cudaMalloc(&d_sig_out_, static_cast<size_t>(new_cap) * sizeof(DeviceSigQueryResult)), "cudaMalloc(d_sig_out)", err)) return false;
+            if (!cuda_ok(cudaHostAlloc(&h_sig_z_pinned_, static_cast<size_t>(new_cap) * V4_DIM * sizeof(float), cudaHostAllocDefault), "cudaHostAlloc(h_sig_z)", err)) return false;
+            if (!cuda_ok(cudaHostAlloc(&h_sig_out_pinned_, static_cast<size_t>(new_cap) * sizeof(DeviceSigQueryResult), cudaHostAllocDefault), "cudaHostAlloc(h_sig_out)", err)) return false;
+            sig_batch_cap_ = new_cap;
+        }
+        return true;
+    }
+
+    bool sync_sig_bank_snapshot(const DeviceSigBankSnapshot& snap, std::string* err) override {
+        if (!initialized_) return false;
+        if (snap.version != 0ULL && snap.version == uploaded_sig_version_ && d_sig_snap_) return true;
+        if (!ensure_sig_buffers(64u, err)) return false;
+        if (!cuda_ok(cudaMemcpyAsync(d_sig_snap_, &snap, sizeof(DeviceSigBankSnapshot),
+                                     cudaMemcpyHostToDevice, stream_sig_), "upload d_sig_snap", err)) {
+            return false;
+        }
+        uploaded_sig_version_ = snap.version;
+        telemetry_.h2d_bytes += sizeof(DeviceSigBankSnapshot);
+        return true;
+    }
+
+    bool eval_sig_batch_device(const float* z_heads_host,
+                               uint32_t count,
+                               bool in_silence,
+                               DeviceSigQueryResult* out_host,
+                               std::string* err) override {
+        if (!initialized_ || !d_sig_snap_ || !z_heads_host || !out_host || count == 0u) return false;
+        if (!ensure_sig_buffers(count, err)) return false;
+        const size_t z_bytes = static_cast<size_t>(count) * V4_DIM * sizeof(float);
+        const size_t o_bytes = static_cast<size_t>(count) * sizeof(DeviceSigQueryResult);
+        std::memcpy(h_sig_z_pinned_, z_heads_host, z_bytes);
+        if (!cuda_ok(cudaMemcpyAsync(d_sig_z_, h_sig_z_pinned_, z_bytes,
+                                     cudaMemcpyHostToDevice, stream_sig_), "sig H2D", err)) return false;
+        cuda_detail::sig_query_batch_kernel<<<count, 128u, 0, stream_sig_>>>(
+            d_sig_snap_, d_sig_z_, count, in_silence ? 1u : 0u, d_sig_out_);
+        if (!cuda_ok(cudaGetLastError(), "sig_query_batch_kernel launch", err)) return false;
+        if (!cuda_ok(cudaMemcpyAsync(h_sig_out_pinned_, d_sig_out_, o_bytes,
+                                     cudaMemcpyDeviceToHost, stream_sig_), "sig D2H", err)) return false;
+        if (!cuda_ok(cudaStreamSynchronize(stream_sig_), "sig stream sync", err)) return false;
+        std::memcpy(out_host, h_sig_out_pinned_, o_bytes);
+        return true;
+    }
+
     BackendTelemetry     telemetry_{};
+    cudaStream_t         stream_sig_           = nullptr;
+    DeviceSigBankSnapshot* d_sig_snap_         = nullptr;
+    float*               d_sig_z_              = nullptr;
+    DeviceSigQueryResult* d_sig_out_           = nullptr;
+    float*               h_sig_z_pinned_       = nullptr;
+    DeviceSigQueryResult* h_sig_out_pinned_    = nullptr;
+    uint32_t             sig_batch_cap_        = 0u;
+    uint64_t             uploaded_sig_version_ = 0ULL;
 };
 
 }  // namespace
