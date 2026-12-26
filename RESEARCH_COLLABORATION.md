@@ -22,6 +22,8 @@ One example is [Campaign 06's review](https://github.com/olostan/SynapticContinu
 
 This correction is useful evidence about the workflow, but not proof that it reliably catches every mistake.
 
+Another recurring limitation is practical planning: an AI session may propose a technically valid experiment without adequately accounting for its calendar time, memory growth, hardware occupancy or the investigator's time spent waiting. The owner has repeatedly challenged those assumptions and distinguished efficiency that enables a scientific experiment from benchmark improvement as an end in itself. The [contribution record](RESEARCH_CONTRIBUTIONS.md#time-hardware-and-scientific-feasibility) gives concrete examples. This is an observation about our collaboration, not a general finding about AI cognition.
+
 ## What makes a result worth sharing?
 
 The goal is to produce evidence a reader can examine without trusting the research assistants.
