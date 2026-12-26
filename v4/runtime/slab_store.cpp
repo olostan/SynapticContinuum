@@ -6,6 +6,7 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
+#include <unordered_set>
 
 #if defined(__AVX2__)
 #include <immintrin.h>
@@ -925,6 +926,87 @@ void SlabStore::enforce_cold_budget_locked() {
     }
 }
 
+SlabStore::~SlabStore() {
+    {
+        std::lock_guard<std::mutex> dlk(async_disc_mu_);
+        async_disc_stop_ = true;
+    }
+    async_disc_cv_.notify_all();
+    if (deep_disc_thread_.joinable()) deep_disc_thread_.join();
+}
+
+void SlabStore::ensure_deep_disc_started() const {
+    if (!async_disc_started_ && !async_disc_stop_) {
+        async_disc_started_ = true;
+        deep_disc_thread_ = std::thread([this]() { deep_disc_worker_loop(); });
+    }
+}
+
+void SlabStore::deep_disc_worker_loop() const {
+    uint64_t seen_epoch = 0ULL;
+    while (true) {
+        int8_t local_q8[V4_DIM]{};
+        GeometryKey local_geom{};
+        bool local_has_geom = false;
+        {
+            std::unique_lock<std::mutex> dlk(async_disc_mu_);
+            async_disc_cv_.wait(dlk, [&]() {
+                return async_disc_stop_ || async_query_epoch_ != seen_epoch;
+            });
+            if (async_disc_stop_) return;
+            seen_epoch = async_query_epoch_;
+            std::memcpy(local_q8, async_query_q8_, sizeof(local_q8));
+            local_geom = async_query_geom_;
+            local_has_geom = async_query_has_geom_;
+        }
+        // Budgeted deep cold scan (4096 entries per wake, advancing cursor across entire cold history)
+        constexpr size_t kDeepStepBudget = 4096u;
+        constexpr size_t kPromoteTopK = 64u;
+        constexpr size_t kMaxWarmPool = 256u;
+        std::vector<uint64_t> promoted;
+        {
+            std::shared_lock<std::shared_mutex> lk(mu_);
+            const size_t n_cold = cold_summaries_.size();
+            if (n_cold > 512u) {
+                const size_t span = std::min<size_t>(kDeepStepBudget, n_cold);
+                const size_t start = cold_rot_cursor_.fetch_add(span, std::memory_order_relaxed) % n_cold;
+                const uint8_t* exact_base = cold_exact_flags_.data();
+                const GeometryKey* geom_base = cold_geom_keys_.data();
+                const int8_t* s_base = cold_z_start_q8_.data();
+                const int8_t* e_base = cold_z_end_q8_.data();
+                TopKCands topk;
+                topk.init(kPromoteTopK);
+                for (size_t k = 0; k < span; ++k) {
+                    const size_t i = (start + k) % n_cold;
+                    if (!exact_base[i]) continue;
+                    if (local_has_geom && !geom_base[i].compatible(local_geom)) continue;
+                    const int32_t ds = dot_i8_256(local_q8, s_base + i * V4_DIM);
+                    const int32_t de = dot_i8_256(local_q8, e_base + i * V4_DIM);
+                    topk.offer(i, ds > de ? ds : de);
+                }
+                promoted.reserve(topk.buf.size());
+                for (const auto& e : topk.buf) {
+                    if (e.idx < cold_seqs_.size()) promoted.push_back(cold_seqs_[e.idx]);
+                }
+            }
+        }
+        if (!promoted.empty()) {
+            std::lock_guard<std::mutex> dlk(async_disc_mu_);
+            if (async_disc_stop_) return;
+            for (uint64_t seq : promoted) {
+                bool exists = false;
+                for (uint64_t x : async_warm_pool_) { if (x == seq) { exists = true; break; } }
+                if (!exists) async_warm_pool_.push_back(seq);
+            }
+            if (async_warm_pool_.size() > kMaxWarmPool) {
+                const size_t drop = async_warm_pool_.size() - kMaxWarmPool;
+                async_warm_pool_.erase(async_warm_pool_.begin(),
+                                       async_warm_pool_.begin() + static_cast<ptrdiff_t>(drop));
+            }
+        }
+    }
+}
+
 bool SlabStore::get_cold_summary(WindowId id, ColdWindowSummary& out) const {
     std::shared_lock<std::shared_mutex> lk(mu_);
     auto it = cold_index_.find(id.id);
@@ -992,24 +1074,55 @@ void SlabStore::query_cold_catalog_batch(const float* queries_z,
     std::vector<TopKCands> heaps(n_queries);
     for (uint32_t q = 0; q < n_queries; ++q) heaps[q].init(k_cand);
 
-    // E2: Lifetime-independent O(1) synchronous cold scan budget (2048 recent + 2048 rotating deeper slice).
+    // PI Advisory (Async Hot/Warm/Cold Deep-Memory Discovery):
+    // When n_cold > 1024, NEVER scan linear history synchronously!
+    // Instead, assemble an O(1)-bounded candidate list from:
+    //   (1) True chronologically newest 512 cold entries via cold_all_list_.rbegin() (immune to swap-pop!),
+    //   (2) Up to 256 asynchronously discovered deep-memory cold_seqs from async_warm_pool_,
+    // and asynchronously wake deep_disc_thread_ to explore deeper cold history in the background.
     // Preserves --exact-cold-scan (exact_fp16_scan=true) for full exact reference comparison.
-    constexpr size_t kColdSyncBudget = 4096u;
-    constexpr size_t kColdRecentKeep = 2048u;
-    size_t scan_n = n_cold;
-    size_t rot_off = 0u;
-    size_t deep_span = 0u;
-    const bool use_bounded_o1 = (n_cold > kColdSyncBudget);
-    if (use_bounded_o1) {
-        scan_n = kColdSyncBudget;
-        deep_span = n_cold - kColdRecentKeep;
-        const size_t rot_step = kColdSyncBudget - kColdRecentKeep;
-        rot_off = cold_rot_cursor_.fetch_add(rot_step, std::memory_order_relaxed) % deep_span;
+    constexpr size_t kColdFastCutoff = 1024u;
+    constexpr size_t kColdChronoRecency = 512u;
+    std::vector<size_t> cand_indices;
+    const bool use_async_bounded = (n_cold > kColdFastCutoff);
+    if (use_async_bounded) {
+        cand_indices.reserve(kColdChronoRecency + 256u);
+        std::unordered_set<size_t> seen_idx;
+        seen_idx.reserve(1024u);
+        // 1. Chronologically newest 512 entries via cold_all_list_ (exact chronological order!)
+        size_t added = 0u;
+        for (auto rit = cold_all_list_.rbegin(); rit != cold_all_list_.rend() && added < kColdChronoRecency; ++rit) {
+            auto it = cold_seq_to_idx_.find(*rit);
+            if (it != cold_seq_to_idx_.end() && it->second < n_cold) {
+                if (seen_idx.insert(it->second).second) {
+                    cand_indices.push_back(it->second);
+                    ++added;
+                }
+            }
+        }
+        // 2. Merge asynchronously discovered deep-memory candidates & notify background worker
+        {
+            std::lock_guard<std::mutex> dlk(async_disc_mu_);
+            for (uint64_t seq : async_warm_pool_) {
+                auto it = cold_seq_to_idx_.find(seq);
+                if (it != cold_seq_to_idx_.end() && it->second < n_cold) {
+                    if (seen_idx.insert(it->second).second) {
+                        cand_indices.push_back(it->second);
+                    }
+                }
+            }
+            // Publish query 0 (or batch mean) to background deep-discovery worker
+            std::memcpy(async_query_q8_, q8.data(), V4_DIM);
+            async_query_has_geom_ = check_geom;
+            if (check_geom) async_query_geom_ = *expected_geom;
+            async_query_epoch_ += 1ULL;
+            ensure_deep_disc_started();
+        }
+        async_disc_cv_.notify_one();
     }
+    const size_t scan_n = use_async_bounded ? cand_indices.size() : n_cold;
     auto map_cold_idx = [&](size_t s_i) -> size_t {
-        if (!use_bounded_o1) return s_i;
-        if (s_i < kColdRecentKeep) return (n_cold - kColdRecentKeep) + s_i;
-        return (rot_off + (s_i - kColdRecentKeep)) % deep_span;
+        return use_async_bounded ? cand_indices[s_i] : s_i;
     };
 
     if (parallel_chunks && scan_n >= 1024u) {

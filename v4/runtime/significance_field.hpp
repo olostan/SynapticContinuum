@@ -211,6 +211,14 @@ public:
                                   uint32_t time_domain_id,
                                   uint8_t scope_kind) const;
 
+    // PI Advisory: Batched priority evaluation under a single shared_lock (avoids N lock acquisitions
+    // and enables moving priority scoring completely outside ContinuumEngine::frontiers_mu_).
+    void query_frontier_priority_batch(const float* z_heads,
+                                       const uint32_t* time_domain_ids,
+                                       const uint8_t* scope_kinds,
+                                       size_t count,
+                                       float* out_priorities) const;
+
     bool query_interpretation(const float z_head[V4_DIM],
                               uint32_t time_domain_id,
                               uint8_t scope_kind,

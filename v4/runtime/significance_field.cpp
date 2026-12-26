@@ -1363,7 +1363,6 @@ float SignificanceField::record_inquiry_outcome(const float z_query[V4_DIM],
 
     float info_gain = 0.0f;
     bool recognized = false;
-    bool need_assimilate = false;
 
     {
         std::unique_lock<std::shared_mutex> lk(mu_);
@@ -1488,17 +1487,45 @@ float SignificanceField::record_inquiry_outcome(const float z_query[V4_DIM],
 
         if (recognized) {
             stats_.native_info_discoveries += 1ULL;
-            need_assimilate = true;
-            // Direct native conclusion consolidation into W_endo_256 + selective tension closure!
+            // Wave 3 (Coexisting Streams): Non-overwriting epistemic consolidation!
+            // Consolidate into W_endo_256 + DormantCue associative reservoir + close open concern,
+            // WITHOUT calling observe_transition() so the narrative stream's W_fwd and MetaLawRouter
+            // experiential continuity is never overwritten by out-of-band inquiry jumps!
+            gated_delta_write(bank->W_endo_256, xq, zc_obs, V4_DIM, kCDim, cfg_.alpha_endo, 0.75f);
             if (con_bank && best_ci >= 0) {
                 auto& c = con_bank->concerns[static_cast<size_t>(best_ci)];
                 gated_delta_write(bank->W_endo_256, c.dir, zc_obs, V4_DIM, kCDim, cfg_.alpha_endo, 0.90f);
-                cap_frob(bank->W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
                 std::memcpy(c.z_target, z_obs, sizeof(c.z_target));
                 c.has_target = 1u;
                 c.resolution = v4_clamp(c.resolution + 0.75f, 0.0f, 1.0f);
                 c.tension *= 0.15f;
                 stats_.tension_closures += 1ULL;
+            }
+            cap_frob(bank->W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+            // Deposit high-significance DormantCue so future narrative beats can reciprocally revive/retrieve it
+            DormantCue dc{};
+            std::memcpy(dc.z_from, z_query, sizeof(dc.z_from));
+            std::memcpy(dc.z_to, z_obs, sizeof(dc.z_to));
+            std::memcpy(dc.key_from, xq, sizeof(dc.key_from));
+            std::memcpy(dc.key_to, xo, sizeof(dc.key_to));
+            dc.cached_mu_count = bank->mu_count;
+            dc.salience = 0.85f;
+            dc.last_ms = lifetime_ms;
+            dc.last_decay_ms = lifetime_ms;
+            dc.release_seq = public_release_seq;
+            bank->cues.push_back(dc);
+            if (bank->cues.size() > kHotCues) {
+                DormantCue evicted = bank->cues.front();
+                bank->cues.erase(bank->cues.begin());
+                if (cfg_.enable_deep_reservoir) {
+                    bank->deep_cues.push_back(evicted);
+                    if (bank->deep_cues.size() > kDeepCues) {
+                        bank->deep_cues.erase(bank->deep_cues.begin());
+                    }
+                }
+            }
+            if (public_release_seq > bank->max_public_release_seq) {
+                bank->max_public_release_seq = public_release_seq;
             }
             // Also close any closely aligned direct concern
             for (auto& c : bank->concerns) {
@@ -1533,15 +1560,57 @@ float SignificanceField::record_inquiry_outcome(const float z_query[V4_DIM],
         refresh_stats_locked();
     }
 
-    if (need_assimilate) {
-        (void)observe_transition(z_query, z_obs,
-                                 time_domain_id, scope_kind,
-                                 time_domain_id, scope_kind,
-                                 true, +1.0f,
-                                 lifetime_ms, public_release_seq);
-    }
     if (out_recognized) *out_recognized = recognized;
     return info_gain;
+}
+
+void SignificanceField::query_frontier_priority_batch(const float* z_heads,
+                                                      const uint32_t* time_domain_ids,
+                                                      const uint8_t* scope_kinds,
+                                                      size_t count,
+                                                      float* out_priorities) const {
+    if (!out_priorities || count == 0u) return;
+    for (size_t i = 0; i < count; ++i) out_priorities[i] = 0.0f;
+    if (cfg_.mode == SigLawMode::OFF || !z_heads) return;
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    const bool use_causes = (cfg_.mode == SigLawMode::LATENT_INTERP || cfg_.mode == SigLawMode::HYBRID_DYN ||
+                             cfg_.mode == SigLawMode::META_AUTO || cfg_.mode == SigLawMode::META_SHAM);
+    uint32_t last_td = 0u;
+    uint8_t last_sb = 255u;
+    const ContextBank* bank = nullptr;
+    for (size_t i = 0; i < count; ++i) {
+        const uint32_t td = (time_domain_ids && time_domain_ids[i] != 0u) ? time_domain_ids[i] : 1u;
+        const uint8_t sb = scope_kinds ? scope_bucket_of(scope_kinds[i]) : 0u;
+        if (td != last_td || sb != last_sb) {
+            bank = find_bank_locked(sb, td);
+            last_td = td;
+            last_sb = sb;
+        }
+        if (!bank || bank->obs_writes < 1ULL) continue;
+        float xq[kCDim]{};
+        proj_c(*bank, z_heads + i * V4_DIM, xq);
+        float best = 0.0f;
+        for (const auto& c : bank->concerns) {
+            const float sim = dot_n(xq, c.dir, kCDim);
+            if (sim > 0.35f) best = v4_maxf(best, sim * c.sig * (1.0f - 0.50f * c.hab));
+        }
+        if (use_causes) {
+            for (const auto& lc : bank->causes) {
+                float s = dot_n(xq, lc.key, kCDim);
+                for (uint32_t j = 0; j < lc.member_count; ++j) {
+                    if (lc.cached_mu_count > 0ULL) {
+                        s = v4_maxf(s, dot_n(xq, lc.member_key[j], kCDim));
+                    } else {
+                        float mk[kCDim]{};
+                        proj_c(*bank, lc.member_z[j], mk);
+                        s = v4_maxf(s, dot_n(xq, mk, kCDim));
+                    }
+                }
+                if (s > 0.35f) best = v4_maxf(best, s * lc.sig * (1.0f - 0.50f * lc.hab));
+            }
+        }
+        out_priorities[i] = v4_clamp(best, 0.0f, 1.0f);
+    }
 }
 
 float SignificanceField::query_frontier_priority(const float z_head[V4_DIM],

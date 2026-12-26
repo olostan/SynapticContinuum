@@ -1508,6 +1508,8 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c05_native_empty_rejects\":" << m.c05_native_empty_rejects
        << ",\"c05_native_disengagements\":" << m.c05_native_disengagements
        << ",\"c05_inquiry_target_hits\":" << m.c05_inquiry_target_hits
+       << ",\"c05_coexisting_stream_commits\":" << m.c05_coexisting_stream_commits
+       << ",\"c05_cross_stream_rdv_hits\":" << m.c05_cross_stream_rdv_hits
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations
@@ -1676,6 +1678,7 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"organ_wait_ms\":" << m.organ_wait_ms
        << ",\"device_ms\":" << m.device_ms
        << ",\"idle_ms\":" << m.idle_ms
+       << ",\"inflight_wait_ms\":" << m.inflight_wait_ms
        << ",\"no_ready_work_ms\":" << m.no_ready_work_ms
        << ",\"stall_ms\":" << m.stall_ms
        << ",\"items_per_sec\":" << m.items_per_sec

@@ -6,12 +6,14 @@
 #include "../common/v4_geometry.hpp"
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <deque>
 #include <functional>
 #include <list>
 #include <mutex>
 #include <shared_mutex>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -189,6 +191,9 @@ public:
     static constexpr uint32_t kNumSummaryStagingSlabs = 2u;
 
     explicit SlabStore(const SlabStoreConfig& cfg = SlabStoreConfig{});
+    ~SlabStore();
+    SlabStore(const SlabStore&) = delete;
+    SlabStore& operator=(const SlabStore&) = delete;
 
     // Producer slab lifecycle
     uint32_t allocate_writing_slab(uint64_t now_ms = 0);
@@ -376,7 +381,21 @@ private:
     std::vector<GeometryKey>                                       cold_geom_keys_;   // [N_cold] compact SoA
     std::vector<int8_t>                                            cold_z_start_q8_;  // [N_cold * V4_DIM]
     std::vector<int8_t>                                            cold_z_end_q8_;    // [N_cold * V4_DIM]
-    mutable std::atomic<size_t>                                    cold_rot_cursor_{0u}; // E2: O(1) rotating deep-cold cursor
+    mutable std::atomic<size_t>                                    cold_rot_cursor_{0u}; // Deep-cold scan cursor
+    // PI Advisory: True asynchronous deep-memory discovery feeding a bounded warm candidate pool!
+    // Stores logical cold_seq values (immune to swap-pop physical reordering or eviction).
+    mutable std::mutex                                             async_disc_mu_;
+    mutable std::condition_variable                                async_disc_cv_;
+    mutable bool                                                   async_disc_stop_    = false;
+    mutable bool                                                   async_disc_started_ = false;
+    mutable uint64_t                                               async_query_epoch_  = 0ULL;
+    mutable int8_t                                                 async_query_q8_[V4_DIM]{};
+    mutable GeometryKey                                            async_query_geom_{};
+    mutable bool                                                   async_query_has_geom_ = false;
+    mutable std::vector<uint64_t>                                  async_warm_pool_;   // bounded <= 256 cold_seqs
+    mutable std::thread                                            deep_disc_thread_;
+    void ensure_deep_disc_started() const;
+    void deep_disc_worker_loop() const;
     std::unordered_map<LogicalId, size_t, LogicalIdHash>           cold_index_;
     std::unordered_map<LogicalId, size_t, LogicalIdHash>           cold_act_index_;   // act_id -> newest idx
 

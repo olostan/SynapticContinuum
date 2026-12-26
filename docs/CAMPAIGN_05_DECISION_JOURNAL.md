@@ -111,3 +111,16 @@
   4. **PI Advisory E1–E3 Matched 60s GPU Benchmark (`gpu0`, `seed=901`):** `AFTER_E123` achieved `+28.5%` active throughput (`6,133` vs `4,774` active comm/s), `4.8×` lower end-of-run `prep_ms` (`0.331` vs `1.585 ms/batch`; `236×` vs `--exact-cold-scan`'s `78.19 ms`), `-56%` `prep_catalog_ms`, `-41%` `publish_index_ms`, `-39%` kernel µs/item (`16.8` vs `27.6 µs`), **better** `sel_err` (`0.5405` vs `0.5764`), and `28.97 s` of genuine `no_ready_work` quiet (`0` leaks/non-finites). Also confirmed that raising `split_floor` reduces double-buffer overlap (`61.4% → 28.0%`), motivating asynchronous deep-memory discovery and batched GPU `SignificanceField` operators as the next architectural frontier.
 - **Verification:** `make -C v4 check-headers` OK; `v4_test_c04_significance` PASS under ASan+UBSan and TSan (`0` errors/races); `v4_test_c04_engine_revival_asan` verified under ASan+UBSan.
 - **Disposition:** Commit Wave 2 + E1–E3 code, compact evidence JSONs, and updated report/journal/I54 cleanly to `feat/v4-dev-campaign-05` and push to PR #112 (no self-merge).
+
+---
+
+### D009 — Wave 3: Coexisting Epistemic Streams, $O(1)$ Dormant Pool & True Async Deep-Memory Discovery (2026-12-26 ~00:15 PST)
+- **Stage / Gate:** Campaign 05 Wave 3 (coexisting streams + PI architectural efficiency; exploratory, no automatic gate promotion).
+- **Root-Cause & Architectural Resolution:**
+  1. Diagnosed Wave 2's inline inquiry interference to `record_inquiry_outcome()` calling `observe_transition()` on the shared narrative `W_fwd` + `MetaLawRouter`. Replaced with non-overwriting epistemic consolidation (`W_endo_256` + `DormantCue`) plus a **coexisting epistemic trajectory** (`track_hint=0`) in `SlabStore` + `RendezvousIndex` + `AssocStore`.
+  2. Diagnosed E3's `28.97 s` fake `no_ready_work_ms` to `split_floor=24u` starving double-buffer overlap and mislabeling `inflight_items > 0` as cognitive quiet. Restored `2 × 8` overlap, added honest `inflight_wait_ms`, replaced linear `frontiers_` lookups with $O(1)$ `frontier_idx_by_traj_` + non-destructive `dormant_frontiers_` (`<= 512`), moved batched `query_frontier_priority_batch()` outside `frontiers_mu_`, and replaced E2's synchronous rotating cold scan with a true chronological `cold_all_list_.rbegin()` slice (`512`) + `async_warm_pool_` (`256`) refreshed by an independent `deep_disc_thread_`.
+- **Empirical Evidence:**
+  - `x299 gpu0` (60s matched): `4,573.9` vs `3,768.4 comm/s` (`+21.4%`), `dmon` SM% `11.2% → 14.3%` (`+27.7%`), overlap `55.4% → 67.4%`, `inflight_wait=0.06s`, `quiet=2.83s`, `parked=512`, `coex=6`, `xrdv=5`. Next exposed bottleneck: `prep_ctx_ms=22.98s` (`38%` wall time).
+  - `x299 gpu1` (5-arm unseen *Willowcreek*): `CF_W3_COEXIST` (`sel_err=0.4788`, `4,821.2 comm/s`, `+48.6%` vs `W2`) beat `CF_W2_INLINE` (`0.7470`), `CF_W3_OFF` (`0.6184`), `CF_W3_REACTIVE` (`0.5481`, `xrdv=20`), and `CF_W3_RANDOM` (`0.8557`).
+  - Verification: `nvcc check-headers`, ASan+UBSan, TSan, and real-engine `v4_test_c04_engine_revival_asan` (`max_frontiers=64`, `endo_revivals=3`, `leaks=0`, `nf=0`) all **PASS**.
+- **Disposition:** Commit Wave 3 cleanly and push to PR #112 (no self-merge).

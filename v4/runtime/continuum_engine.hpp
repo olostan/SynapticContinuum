@@ -401,6 +401,7 @@ struct EngineMetrics {
     double   organ_wait_ms            = 0.0;
     double   device_ms                = 0.0;
     double   idle_ms                  = 0.0;
+    double   inflight_wait_ms         = 0.0;  // PI Advisory: GPU/slot busy wait (NOT genuine cognitive quiet!)
     double   no_ready_work_ms         = 0.0;
     double   stall_ms                 = 0.0;
     double   items_per_sec            = 0.0;
@@ -449,6 +450,8 @@ struct EngineMetrics {
     uint64_t c05_native_empty_rejects    = 0;
     uint64_t c05_native_disengagements   = 0;
     uint64_t c05_inquiry_target_hits     = 0;  // scientist-only audit counter (never seen by learner)
+    uint64_t c05_coexisting_stream_commits = 0; // Wave 3: epistemic inquiry discoveries committed on own coexisting stream
+    uint64_t c05_cross_stream_rdv_hits   = 0;   // Wave 3: narrative frontiers retrieving epistemic-stream occurrences via rendezvous
 
     std::string backend_name;
     std::string device_name;
@@ -713,6 +716,63 @@ private:
 
     std::vector<ObservationPacket> pending_world_pkts_;
     std::vector<FrontierDesc>      frontiers_;
+    static constexpr size_t        kMaxDormantFrontiers = 512u;
+    std::deque<FrontierDesc>       dormant_frontiers_;       // PI Advisory: non-destructive dormant pool outside hot schedule
+    std::unordered_map<uint64_t, size_t> frontier_idx_by_traj_; // PI Advisory: O(1) frontier lookup by traj_id hash
+
+    // Wave 3: Coexisting epistemic inquiry stream identity & cross-stream rendezvous audit set
+    TrajId                         c05_epistemic_traj_id_{};
+    ActId                          c05_epistemic_head_act_id_{};
+    GroupId                        c05_epistemic_group_id_{};
+    std::unordered_set<uint64_t>   c05_epistemic_act_hashes_;
+
+    void rebuild_frontier_index_locked() {
+        frontier_idx_by_traj_.clear();
+        frontier_idx_by_traj_.reserve(frontiers_.size() * 2u + 16u);
+        for (size_t i = 0; i < frontiers_.size(); ++i) {
+            if (frontiers_[i].traj_id.valid()) {
+                frontier_idx_by_traj_[hash_logical_id(frontiers_[i].traj_id.id)] = i;
+            }
+        }
+    }
+    FrontierDesc* find_frontier_locked(const TrajId& tid) {
+        if (!tid.valid()) return nullptr;
+        if (frontier_idx_by_traj_.size() != frontiers_.size()) rebuild_frontier_index_locked();
+        auto it = frontier_idx_by_traj_.find(hash_logical_id(tid.id));
+        if (it != frontier_idx_by_traj_.end() && it->second < frontiers_.size() &&
+            frontiers_[it->second].traj_id == tid) {
+            return &frontiers_[it->second];
+        }
+        // Fallback once on hash collision or external mutation, then resync map
+        for (size_t i = 0; i < frontiers_.size(); ++i) {
+            if (frontiers_[i].traj_id == tid) {
+                frontier_idx_by_traj_[hash_logical_id(tid.id)] = i;
+                return &frontiers_[i];
+            }
+        }
+        return nullptr;
+    }
+    void archive_parked_frontiers_locked() {
+        bool any_parked = false;
+        for (const auto& f : frontiers_) {
+            if (f.status == FrontierStatus::PARKED) { any_parked = true; break; }
+        }
+        if (!any_parked) return;
+        std::vector<FrontierDesc> hot;
+        hot.reserve(frontiers_.size());
+        for (auto& f : frontiers_) {
+            if (f.status == FrontierStatus::PARKED) {
+                dormant_frontiers_.push_back(std::move(f));
+                while (dormant_frontiers_.size() > kMaxDormantFrontiers) {
+                    dormant_frontiers_.pop_front();
+                }
+            } else {
+                hot.push_back(std::move(f));
+            }
+        }
+        frontiers_.swap(hot);
+        rebuild_frontier_index_locked();
+    }
     struct RevivalProv {
         uint8_t  origin_kind = 0u;  // 1=rdv_dormant, 2=cmod_endo_retro
         bool     from_deep   = false;

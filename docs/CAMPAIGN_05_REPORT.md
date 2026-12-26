@@ -177,3 +177,46 @@ Matched 60-second benchmark on `x299 gpu0` (`seed=901`, *Meadowbrook* `multiview
 - `make -C v4 check-headers`: `nvcc` header check OK.
 - `v4_test_c04_significance` (`V4SF v4`, `schema=11` round-trip + fail-closed `schema=10` rejection): **PASS** under both **ASan+UBSan** and **ThreadSanitizer** (`0` errors, `0` data races).
 - `v4_test_c04_engine_revival_asan`: verified under **ASan+UBSan** on real `ContinuumEngine` with E1–E3 + `LookChannel` (`0` leaks/non-finites).
+
+---
+
+## 5. Wave 3 — Coexisting Epistemic Streams, Reciprocal Rendezvous & Asynchronous Deep-Memory Architecture
+
+Acting on the owner & PI review of Wave 2 / E1–E3, we resolved both the cognitive interference finding and the architectural scheduling/retrieval bottlenecks in a single unified Wave 3 iteration ([wave3_coexisting_and_efficiency.json](campaign05_evidence/wave3_coexisting_and_efficiency.json)):
+
+### 5.1 Architectural Changes
+1. **Coexisting Epistemic Stream & Reciprocal Rendezvous (`significance_field.cpp`, `continuum_engine.cpp`):**
+   - Removed `observe_transition()` from `SignificanceField::record_inquiry_outcome()` so out-of-band inquiry jumps never overwrite the narrative stream's `W_fwd` sequential predictor or `MetaLawRouter`.
+   - Recognized zero-oracle inquiry discoveries now consolidate into `W_endo_256` + `DormantCue` and commit onto their **own coexisting epistemic trajectory** (`track_hint = 0`, `OccRole::IMAGINED`) in `SlabStore`, `RendezvousIndex`, and `AssocStore`, with `c05_coexisting_stream_commits` and `c05_cross_stream_rdv_hits` directly measuring cross-stream retrieval by narrative frontiers.
+2. **$O(1)$ Frontier Addressing, Non-Destructive Dormant Pool, Batched Priority & Honest Idle Decomposition (`continuum_engine.{hpp,cpp}`):**
+   - Replaced linear `frontiers_` scans in `finalize_inflight_batch()` with $O(1)$ `frontier_idx_by_traj_` lookups and moved `PARKED` trajectories out of the hot scheduling vector into a non-destructive bounded `dormant_frontiers_` pool (`<= 512`), keeping hot `frontiers_.size() <= 64`.
+   - Added batched `SignificanceField::query_frontier_priority_batch()` executed **outside `frontiers_mu_`** under a single `shared_lock`.
+   - Restored double-buffered `2 × 8` overlap (fixing E3's overlap starvation) and decomposed idle time honestly into `inflight_wait_ms` (GPU/slot busy wait) vs. genuine cognitive quiet `no_ready_work_ms`.
+3. **True Asynchronous Deep-Memory Discovery (`slab_store.{hpp,cpp}`):**
+   - Replaced E2's synchronous rotating scan with an $O(1)$ hot candidate list combining the **true chronologically newest `512` cold entries** (`cold_all_list_.rbegin()`, immune to swap-pop reordering) and a `256`-entry `async_warm_pool_` continuously refreshed by an independent background deep-discovery worker (`deep_disc_thread_`), preserving `--exact-cold-scan`.
+
+### 5.2 Empirical Results
+- **Matched 60s `x299 gpu0` Efficiency & Honest-Idle Benchmark (`seed=901`, `leaks=0`, `nf=0`):**
+
+| Arm | Wall Comm/s | Rolling IPS | Overlap% | `dmon` SM% | `prep_catalog` | `prep_ctx` | `publish` | `kernel` | `inflight_wait` / `quiet` | `parked` | `coex` / `xrdv` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---|
+| `W2_BASELINE` | `3,768.4` | `3,000.0` | `55.4%` | `11.2%` | `18.01 s` | `14.64 s` | `9.75 s` | `6.03 s` | `0.00 s / 2.58 s` | `3,733` | `0 / 0` |
+| **`W3_ASYNC_O1_COEXIST`** | **`4,573.9 (+21.4%)`** | **`3,368.0`** | **`67.4%`** | **`14.3% (+27.7%)`** | **`11.05 s (-39%)`** | `22.98 s` | **`7.99 s (-33%/item)`** | **`7.69 s`** | **`0.06 s / 2.83 s`** | **`512`** | **`6 / 5`** |
+| `W3_EXACT_COLD` | `2,130.4` | `180.1` | `61.0%` | `4.9%` | `41.12 s` | `6.92 s` | `3.36 s` | `2.48 s` | `0.03 s / 1.25 s` | `512` | `6 / 1` |
+
+- **5-Arm Unseen *Willowcreek* Coexisting-Stream Forks (`x299 gpu1`, `obs=22`, `60 s`, `world_step_ms=500`, `leaks=0`, `nf=0`):**
+
+| Fork Arm | `prosp` | `sel_err` (`p1_err`) | Wall Comm/s (`RTX 3060`) | Inq. | Disc. / Emp. | Hits | `coex` / `xrdv` |
+|---|---:|---:|---:|---:|---|---:|---|
+| **`CF_W3_COEXIST`** | `2` | **`0.4788`** | **`4,821.2 (+48.6% vs W2)`** | `8` | `3` / `5` | `1` | `3 / 0` |
+| `CF_W2_INLINE` | `4` | `0.7470` | `3,244.5` | `8` | `3` / `5` | `1` | `0 / 0` |
+| `CF_W3_OFF` | `2` | `0.6184` | `4,876.8` | `0` | `0` / `0` | `0` | `0 / 0` |
+| `CF_W3_REACTIVE` | `2` | `0.5481` | `4,693.5` | `123` | `4` / `113` | `8` | `4 / 20` |
+| `CF_W3_RANDOM` | `4` | `0.8557` | `3,983.2` | `9` | `3` / `6` | `0` | `3 / 0` |
+
+**Interpretation & Next Frontier:** Separating epistemic inquiry onto its own coexisting trajectory completely eliminated the Wave 2 inline interference (`CF_W3_COEXIST 0.4788` vs. `CF_W2_INLINE 0.7470` and `CF_W3_OFF 0.6184`; exploratory small-`prosp` scope noted for multi-seed follow-up), while proving live reciprocal cross-stream rendezvous (`xrdv=5` on *Meadowbrook*, `xrdv=20` on *Willowcreek* reactive). On the hardware side, Wave 3 lifted wall-clock throughput `+21.4%` on `RTX 3080 Ti` and `+48.6%` on `RTX 3060`, lifted GPU SM% `+27.7%`, and cleanly exposed `prep_ctx_ms = 22.98 s` (`38%` of wall time) as the #1 remaining host bottleneck — pointing directly to **batched GPU `SignificanceField` & heterogeneous law execution** as the next major architectural leap.
+
+### 5.3 Wave 3 Verification
+- `make -C v4 check-headers` (`nvcc` OK) and `make -C v4 run` (CUDA binary OK).
+- `v4_test_c04_significance`: **PASS** under **ASan+UBSan** and **ThreadSanitizer** (`0` errors/races).
+- `v4_test_c04_engine_revival_asan`: **PASS** under **ASan+UBSan** (`steps=8760`, `max_frontiers=64`, `endo_revivals=3`, `dormant_revivals=74`, `leaks=0`, `nonfinite=0`, clean `~SlabStore()` background thread shutdown).
