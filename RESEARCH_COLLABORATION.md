@@ -6,7 +6,7 @@ AI has been involved in scientific ideation, mathematical and architectural prop
 
 ## Who does what?
 
-Valentyn originated the project and determines its scientific direction. He asks questions, challenges proposed mechanisms, sets practical constraints, decides which lines of investigation to pursue, and approves consequential changes. His background is in mathematics and systems engineering, not experimental neuroscience.
+Valentyn originated the project and determines its scientific direction. He asks questions, challenges proposed mechanisms, sets practical constraints, decides which lines of investigation to pursue, and approves consequential changes. His background is in mathematics and systems engineering, not experimental neuroscience. The [research contribution record](RESEARCH_CONTRIBUTIONS.md) traces specific examples of his conceptual proposals and course corrections to the project's dated decisions, and distinguishes them from AI-generated work.
 
 Different AI sessions are given different jobs. ChatGPT has often acted as an architectural interlocutor and critic. Antigravity sessions using Gemini models have led exploratory implementation and experimental work, sometimes with other models assisting or reviewing. The exact models, tools and responsibilities may change between campaigns. Internal role names such as “PI” and “co-investigator” describe this working arrangement; they are not academic positions or formal authorship.
 
