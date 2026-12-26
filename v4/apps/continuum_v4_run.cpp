@@ -406,6 +406,17 @@ int main(int argc, char** argv) {
         }
         else if (arg == "--c05-look-ledger") cfg.c05_look_ledger_path = need("--c05-look-ledger");
         else if (arg == "--c05-look-single-view") cfg.c05_look_single_view = true;
+        else if (arg == "--c06-disp-law" && i + 1 < argc) {
+            std::string dl = argv[++i];
+            if (dl == "off") cfg.c06_disp_law = v4::DispositionLaw::OFF;
+            else if (dl == "global") cfg.c06_disp_law = v4::DispositionLaw::GLOBAL_ONLY;
+            else if (dl == "receptor") cfg.c06_disp_law = v4::DispositionLaw::RECEPTOR_ONLY;
+            else if (dl == "multiscale") cfg.c06_disp_law = v4::DispositionLaw::MULTISCALE_FULL;
+            else if (dl == "sham") cfg.c06_disp_law = v4::DispositionLaw::SHAM_DISP;
+        }
+        else if (arg == "--c06-sever-coupling") cfg.c06_sever_coupling = true;
+        else if (arg == "--c06-freeze-disp") cfg.c06_freeze_disp = true;
+        else if (arg == "--c06-native-expr") cfg.c06_enable_native_expr = true;
         else if (arg == "--transplant-sig-from" && i + 1 < argc) cfg.transplant_sig_from_dir = argv[++i];
         else if (arg == "--transplant-sig-wendo-only") cfg.transplant_sig_part = v4::SigTransplantPart::WENDO_ONLY;
         else if (arg == "--transplant-sig-part" && i + 1 < argc) {
@@ -416,6 +427,10 @@ int main(int argc, char** argv) {
             else if (tp == "causes_only") cfg.transplant_sig_part = v4::SigTransplantPart::CAUSES_ONLY;
             else if (tp == "endo_all") cfg.transplant_sig_part = v4::SigTransplantPart::ENDO_ALL;
             else if (tp == "meta_only") cfg.transplant_sig_part = v4::SigTransplantPart::META_ONLY;
+            else if (tp == "disp_local_m") cfg.transplant_sig_part = v4::SigTransplantPart::DISP_LOCAL_M_ONLY;
+            else if (tp == "disp_receptors") cfg.transplant_sig_part = v4::SigTransplantPart::DISP_RECEPTORS_ONLY;
+            else if (tp == "disp_coupling") cfg.transplant_sig_part = v4::SigTransplantPart::DISP_COUPLING_ONLY;
+            else if (tp == "disp_wide") cfg.transplant_sig_part = v4::SigTransplantPart::DISP_WIDE_ONLY;
         }
         else if (arg == "--transplant-ast-from") cfg.transplant_ast_from_dir = need("--transplant-ast-from");
         else if (arg == "--world-step-ms") cfg.world_step_ms = static_cast<uint32_t>(std::stoul(need("--world-step-ms")));

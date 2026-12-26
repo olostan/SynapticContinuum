@@ -126,6 +126,11 @@ struct EngineConfig {
     C05InquiryMode  c05_inquiry_mode            = C05InquiryMode::OFF;
     std::string     c05_look_ledger_path;
     bool            c05_look_single_view        = false;
+    // Campaign 06: Reciprocal Disposition & Multiscale Assembly Field + Native Expressive Initiative
+    DispositionLaw  c06_disp_law                = DispositionLaw::OFF;
+    bool            c06_sever_coupling          = false;
+    bool            c06_freeze_disp             = false;
+    bool            c06_enable_native_expr      = false;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -458,6 +463,14 @@ struct EngineMetrics {
     uint64_t c05_epist_law_updates       = 0;   // Wave 6: native developmental updates to acquired theta_epist[3x4]
     uint64_t gpu_sig_uploads             = 0;   // Wave 6: device-resident SignificanceField snapshot upload count
     uint64_t gpu_sig_upload_bytes        = 0;   // Wave 6: total bytes uploaded for SignificanceField snapshots
+    // Campaign 06: Reciprocal Disposition, Simmball Assemblies & Native Expressive Initiative
+    uint32_t c06_active_assemblies       = 0;
+    float    c06_wide_disp[kSigDispDim]{};
+    float    c06_mean_hist_divergence    = 0.0f;
+    float    c06_mean_coupling_strength  = 0.0f;
+    uint64_t c06_reciprocal_cascades     = 0;
+    uint64_t c06_native_expr_events      = 0;
+    uint64_t c06_native_expr_quiet_skips = 0;
 
     std::string backend_name;
     std::string device_name;
@@ -650,6 +663,7 @@ private:
     std::unique_ptr<SignificanceField>    significance_field_;
     uint64_t                              last_sig_sweep_ms_ = 0;
     uint64_t                              last_c05_inquiry_ms_ = 0;
+    uint64_t                              last_c06_expr_ms_ = 0;
     uint64_t                              c05_inquiry_rng_ = 0xC051A712ULL;
     uint32_t                              last_c02_item_idx_ = 0u;
     bool                                  has_last_c02_z_ = false;

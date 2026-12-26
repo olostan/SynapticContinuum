@@ -1,0 +1,391 @@
+// SynapticContinuum V4 — Campaign 06 Reciprocal Disposition & Multiscale Assembly Lab
+// Evaluates 5 competing laws (DISP_OFF, DISP_GLOBAL_ONLY, DISP_RECEPTOR_ONLY,
+// DISP_MULTISCALE_FULL, SHAM_DISP) on StoryWorld C06 (Hearth & Harbor + Alderbrook/Pinehollow):
+//   E1: Identical-Cue / Different-History Twins ("Pip appeared at the window.") + Selectivity
+//       vs Similar-Entity Control ("Mittens sat on the porch rail.") & Unrelated Control ("The brass kettle...")
+//   E2: Persistence across unrelated mundane events + genuine silence
+//   E3: Disposition Revision WITHOUT Historical Erasure (Erratic -> 6 Gentle interactions: m_slow revises, m_hist survives!)
+//   E4: Surgical Causal Transplants (DISP_LOCAL_M_ONLY, DISP_RECEPTORS_ONLY, DISP_COUPLING_ONLY, DISP_WIDE_ONLY)
+//       + Severed Cross-Assembly Coupling (C_jk = 0) & Macro->Micro Perturbation Test
+//   E5: Native Prelinguistic Expressive Initiative (divergent twins vs mundane quiet habituation vs periodic/random control)
+//   E6: Zero Cross-Scope Leak on Alderbrook Fictional Movie Car Crash (FICTIONAL_WORLD -> DIRECT_OBSERVED = 0.000000)
+
+#include "../common/v4_math_hd.hpp"
+#include "../runtime/significance_field.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+using namespace v4;
+
+namespace {
+
+float dot256(const float* a, const float* b) {
+    double s = 0.0;
+    for (uint32_t i = 0; i < V4_DIM; ++i) s += double(a[i]) * double(b[i]);
+    return static_cast<float>(s);
+}
+
+float l2_diff(const float* a, const float* b, uint32_t n) {
+    double s = 0.0;
+    for (uint32_t i = 0; i < n; ++i) { double d = double(a[i]) - double(b[i]); s += d * d; }
+    return static_cast<float>(std::sqrt(s));
+}
+
+bool parse_vec256_at(const std::string& src, size_t pos, float out[V4_DIM], size_t* end_pos = nullptr) {
+    size_t p = src.find('[', pos);
+    if (p == std::string::npos) return false;
+    ++p;
+    uint32_t k = 0;
+    const char* base = src.c_str();
+    const char* cur = base + p;
+    while (k < V4_DIM && *cur && *cur != ']') {
+        while (*cur == ' ' || *cur == '\t' || *cur == '\n' || *cur == ',') ++cur;
+        if (*cur == ']') break;
+        char* ep = nullptr;
+        out[k++] = std::strtof(cur, &ep);
+        if (ep == cur) break;
+        cur = ep;
+    }
+    if (end_pos) *end_pos = static_cast<size_t>(cur - base);
+    return k == V4_DIM;
+}
+
+struct VecPair {
+    float cue[V4_DIM]{};
+    float out[V4_DIM]{};
+};
+
+struct TwinCorpus {
+    std::vector<std::array<float, V4_DIM>> root;
+    std::vector<std::array<float, V4_DIM>> neutrals;
+    std::vector<VecPair> gentle;
+    std::vector<VecPair> erratic;
+    std::vector<std::array<float, V4_DIM>> unrelated;
+    std::vector<VecPair> revision;
+    std::unordered_map<std::string, std::array<float, V4_DIM>> probes;
+};
+
+bool load_twin_corpus(const std::string& path, TwinCorpus& tc) {
+    std::ifstream f(path);
+    if (!f) return false;
+    std::stringstream ss; ss << f.rdbuf();
+    const std::string s = ss.str();
+
+    auto parse_vec_array = [&](const std::string& sec_key, std::vector<std::array<float, V4_DIM>>& dst) {
+        size_t p = s.find("\"" + sec_key + "\"");
+        if (p == std::string::npos) return;
+        size_t arr_start = s.find('[', p);
+        size_t next_sec = s.find("],", arr_start);
+        // Find matching section end by scanning for "mv_256" inside section
+        size_t cur = arr_start;
+        // Bound by next top-level key
+        size_t limit = s.size();
+        for (const char* k : {"\"root\"", "\"neutrals\"", "\"gentle_pairs\"", "\"erratic_pairs\"",
+                              "\"probes\"", "\"unrelated_filler\"", "\"revision_pairs\""}) {
+            size_t kp = s.find(k, p + sec_key.size() + 2);
+            if (kp != std::string::npos && kp < limit) limit = kp;
+        }
+        (void)next_sec;
+        while (true) {
+            size_t mp = s.find("\"mv_256\"", cur);
+            if (mp == std::string::npos || mp >= limit) break;
+            std::array<float, V4_DIM> v{};
+            size_t ep = 0;
+            if (!parse_vec256_at(s, mp + 8, v.data(), &ep)) break;
+            dst.push_back(v);
+            cur = ep;
+        }
+    };
+
+    auto parse_pair_array = [&](const std::string& sec_key, std::vector<VecPair>& dst) {
+        size_t p = s.find("\"" + sec_key + "\"");
+        if (p == std::string::npos) return;
+        size_t limit = s.size();
+        for (const char* k : {"\"root\"", "\"neutrals\"", "\"gentle_pairs\"", "\"erratic_pairs\"",
+                              "\"probes\"", "\"unrelated_filler\"", "\"revision_pairs\""}) {
+            size_t kp = s.find(k, p + sec_key.size() + 2);
+            if (kp != std::string::npos && kp < limit) limit = kp;
+        }
+        size_t cur = p;
+        while (true) {
+            size_t cp = s.find("\"cue_mv_256\"", cur);
+            if (cp == std::string::npos || cp >= limit) break;
+            VecPair vp{};
+            size_t ep1 = 0, ep2 = 0;
+            if (!parse_vec256_at(s, cp + 12, vp.cue, &ep1)) break;
+            size_t op = s.find("\"out_mv_256\"", ep1);
+            if (op == std::string::npos || op >= limit) break;
+            if (!parse_vec256_at(s, op + 12, vp.out, &ep2)) break;
+            dst.push_back(vp);
+            cur = ep2;
+        }
+    };
+
+    parse_vec_array("root", tc.root);
+    parse_vec_array("neutrals", tc.neutrals);
+    parse_pair_array("gentle_pairs", tc.gentle);
+    parse_pair_array("erratic_pairs", tc.erratic);
+    parse_vec_array("unrelated_filler", tc.unrelated);
+    parse_pair_array("revision_pairs", tc.revision);
+
+    for (const char* pname : {"pip_window", "mittens_porch", "kettle_stove",
+                              "pip_expected_calm", "pip_expected_erratic"}) {
+        size_t pp = s.find(std::string("\"") + pname + "\"");
+        if (pp == std::string::npos) continue;
+        size_t mp = s.find("\"mv_256\"", pp);
+        if (mp == std::string::npos) continue;
+        std::array<float, V4_DIM> v{};
+        if (parse_vec256_at(s, mp + 8, v.data())) tc.probes[pname] = v;
+    }
+    return !tc.root.empty() && !tc.gentle.empty() && !tc.erratic.empty() && tc.probes.size() == 5u;
+}
+
+SignificanceConfig make_cfg(DispositionLaw dlaw, bool sever_cpl = false) {
+    SignificanceConfig cfg{};
+    cfg.mode = SigLawMode::META_AUTO;
+    cfg.disp_law = dlaw;
+    cfg.sever_coupling = sever_cpl;
+    cfg.use_full256_proj = true;
+    cfg.enable_tension_dynamics = true;
+    cfg.enable_metaplasticity = true;
+    cfg.enable_native_conflict = true;
+    cfg.enable_deep_reservoir = true;
+    return cfg;
+}
+
+const char* dlaw_name(DispositionLaw d) {
+    switch (d) {
+        case DispositionLaw::OFF:             return "DISP_OFF";
+        case DispositionLaw::GLOBAL_ONLY:     return "DISP_GLOBAL_ONLY";
+        case DispositionLaw::RECEPTOR_ONLY:   return "DISP_RECEPTOR_ONLY";
+        case DispositionLaw::MULTISCALE_FULL: return "DISP_MULTISCALE_FULL";
+        case DispositionLaw::SHAM_DISP:       return "SHAM_DISP";
+    }
+    return "UNKNOWN";
+}
+
+void run_common_root(SignificanceField& sf, const TwinCorpus& tc, uint64_t& t_ms, uint64_t& seq) {
+    for (size_t i = 1; i < tc.root.size(); ++i) {
+        t_ms += 1000ULL; ++seq;
+        sf.observe_transition(tc.root[i - 1].data(), tc.root[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq);
+    }
+}
+
+void run_branch(SignificanceField& sf, const TwinCorpus& tc, bool erratic, uint64_t& t_ms, uint64_t& seq) {
+    const auto& pairs = erratic ? tc.erratic : tc.gentle;
+    for (size_t i = 0; i < pairs.size(); ++i) {
+        // Interleave identical neutral transition BEFORE each Pip episode (matched exposure!)
+        if (i < tc.neutrals.size()) {
+            const float* prev_n = (i == 0) ? tc.root.back().data() : tc.neutrals[i - 1].data();
+            t_ms += 1000ULL; ++seq;
+            sf.observe_transition(prev_n, tc.neutrals[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq);
+        }
+        // Pip cue -> outcome (ZERO valence/emotion tags!)
+        t_ms += 1000ULL; ++seq;
+        sf.observe_transition(pairs[i].cue, pairs[i].out, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq);
+        // Brief silence sweep
+        t_ms += 1500ULL;
+        (void)sf.maybe_retrograde_sweep(t_ms, seq);
+    }
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    const std::string twin_path = (argc > 1)
+        ? argv[1]
+        : "/mnt/work/v4_scratch/campaign06/corpus/storyworld_c06_twins.json";
+
+    TwinCorpus tc;
+    if (!load_twin_corpus(twin_path, tc)) {
+        std::fprintf(stderr, "Failed to load twin corpus: %s\n", twin_path.c_str());
+        return 1;
+    }
+    std::printf("[C06 Disposition Lab] Loaded Hearth & Harbor: root=%zu neutrals=%zu gentle=%zu erratic=%zu rev=%zu probes=%zu\n\n",
+                tc.root.size(), tc.neutrals.size(), tc.gentle.size(), tc.erratic.size(), tc.revision.size(), tc.probes.size());
+
+    const DispositionLaw laws[] = {
+        DispositionLaw::OFF,
+        DispositionLaw::GLOBAL_ONLY,
+        DispositionLaw::RECEPTOR_ONLY,
+        DispositionLaw::MULTISCALE_FULL,
+        DispositionLaw::SHAM_DISP
+    };
+
+    const float* z_pip     = tc.probes["pip_window"].data();
+    const float* z_mittens = tc.probes["mittens_porch"].data();
+    const float* z_kettle  = tc.probes["kettle_stove"].data();
+
+    std::printf("=== E1 & E2 & E3: Competing Laws Shootout (Identical-Cue Twins, Selectivity, Persistence, Revision) ===\n");
+    std::printf("%-22s | %7s %7s | %7s %7s | %7s %7s | %7s | %7s %7s | %6s %6s\n",
+                "Law", "Pip_dM", "Ket_dM", "Mit_dM", "SelRat", "Pip_dP", "Pip_dI", "Persist", "Rev_dM", "HistDv", "ExprG", "ExprE");
+    std::printf("-----------------------------------------------------------------------------------------------------------------------\n");
+
+    for (DispositionLaw dlaw : laws) {
+        SignificanceField sf_root(make_cfg(dlaw));
+        uint64_t t_root = 0, seq_root = 0;
+        run_common_root(sf_root, tc, t_root, seq_root);
+        std::vector<uint8_t> root_blob;
+        sf_root.serialize(root_blob);
+
+        // Fork identical root into Twin A (Gentle Pip) and Twin B (Erratic Pip)
+        SignificanceField sf_g(make_cfg(dlaw)), sf_e(make_cfg(dlaw));
+        if (!sf_g.deserialize(root_blob.data(), root_blob.size()) ||
+            !sf_e.deserialize(root_blob.data(), root_blob.size())) {
+            std::fprintf(stderr, "FAIL: serialize/deserialize roundtrip failed for %s\n", dlaw_name(dlaw));
+            return 2;
+        }
+        uint64_t tg = t_root, sg = seq_root;
+        uint64_t te = t_root, se = seq_root;
+        run_branch(sf_g, tc, false, tg, sg);
+        run_branch(sf_e, tc, true,  te, se);
+
+        // E1: Probe identical neutral cues!
+        const auto dg_pip = sf_g.query_disposition(z_pip, 1u, 1u);
+        const auto de_pip = sf_e.query_disposition(z_pip, 1u, 1u);
+        const auto dg_mit = sf_g.query_disposition(z_mittens, 1u, 1u);
+        const auto de_mit = sf_e.query_disposition(z_mittens, 1u, 1u);
+        const auto dg_ket = sf_g.query_disposition(z_kettle, 1u, 1u);
+        const auto de_ket = sf_e.query_disposition(z_kettle, 1u, 1u);
+
+        const float pip_dm = l2_diff(dg_pip.m_local, de_pip.m_local, kSigDispDim);
+        const float mit_dm = l2_diff(dg_mit.m_local, de_mit.m_local, kSigDispDim);
+        const float ket_dm = l2_diff(dg_ket.m_local, de_ket.m_local, kSigDispDim);
+        const float sel_rat = pip_dm / std::max(ket_dm, 1e-4f);
+
+        const float prio_g = sf_g.query_frontier_priority(z_pip, 1u, 1u);
+        const float prio_e = sf_e.query_frontier_priority(z_pip, 1u, 1u);
+        const float pip_dp = prio_e - prio_g;
+        const float pip_di = de_pip.inquiry_mult - dg_pip.inquiry_mult;
+
+        // Native expressive events right after divergent experience (before habituating)
+        uint32_t expr_g = 0, expr_e = 0;
+        for (int k = 0; k < 5; ++k) {
+            tg += 2000ULL; te += 2000ULL;
+            if (sf_g.query_native_expression(tg, 1u, 1u, sg).wants_to_express) ++expr_g;
+            if (sf_e.query_native_expression(te, 1u, 1u, se).wants_to_express) ++expr_e;
+        }
+
+        // E2: Persistence across 4 unrelated mundane events + 30s genuine silence!
+        for (size_t i = 1; i < tc.unrelated.size(); ++i) {
+            tg += 2000ULL; ++sg; te += 2000ULL; ++se;
+            sf_g.observe_transition(tc.unrelated[i - 1].data(), tc.unrelated[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, tg, sg);
+            sf_e.observe_transition(tc.unrelated[i - 1].data(), tc.unrelated[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, te, se);
+        }
+        tg += 30000ULL; te += 30000ULL;
+        const auto dg_pers = sf_g.query_disposition(z_pip, 1u, 1u);
+        const auto de_pers = sf_e.query_disposition(z_pip, 1u, 1u);
+        const float persist_dm = l2_diff(dg_pers.m_local, de_pers.m_local, kSigDispDim);
+
+        // E3: Revision WITHOUT Historical Erasure — give Erratic twin 6 calm reassuring Pip experiences!
+        for (size_t i = 0; i < tc.revision.size(); ++i) {
+            te += 1500ULL; ++se;
+            sf_e.observe_transition(tc.revision[i].cue, tc.revision[i].out, 1u, 1u, 1u, 1u, false, 0.0f, te, se);
+        }
+        const auto de_rev = sf_e.query_disposition(z_pip, 1u, 1u);
+        const float rev_shift = l2_diff(de_pip.m_slow, de_rev.m_slow, kSigDispDim);
+
+        std::printf("%-22s | %7.4f %7.4f | %7.4f %7.2f | %+7.4f %+7.4f | %7.4f | %7.4f %7.4f | %6u %6u\n",
+                    dlaw_name(dlaw), pip_dm, ket_dm, mit_dm, sel_rat, pip_dp, pip_di,
+                    persist_dm, rev_shift, de_rev.hist_divergence, expr_g, expr_e);
+    }
+
+    // === E4: Surgical Causal Transplants & Simmball Macro<->Micro Coupling Ablation (MULTISCALE_FULL) ===
+    std::printf("\n=== E4: Surgical Transplants, Severed Coupling & Macro->Micro Perturbation (MULTISCALE_FULL) ===\n");
+    {
+        SignificanceField sf_root(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        uint64_t t_root = 0, seq_root = 0;
+        run_common_root(sf_root, tc, t_root, seq_root);
+        std::vector<uint8_t> root_blob;
+        sf_root.serialize(root_blob);
+
+        SignificanceField sf_g(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        SignificanceField sf_e(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        SignificanceField sf_sev(make_cfg(DispositionLaw::MULTISCALE_FULL, /*sever_cpl=*/true));
+        sf_g.deserialize(root_blob.data(), root_blob.size());
+        sf_e.deserialize(root_blob.data(), root_blob.size());
+        sf_sev.deserialize(root_blob.data(), root_blob.size());
+
+        uint64_t tg = t_root, sg = seq_root, te = t_root, se = seq_root, ts = t_root, ss = seq_root;
+        run_branch(sf_g, tc, false, tg, sg);
+        run_branch(sf_e, tc, true,  te, se);
+        run_branch(sf_sev, tc, true, ts, ss);
+
+        std::vector<uint8_t> g_blob, e_blob;
+        sf_g.serialize(g_blob);
+        sf_e.serialize(e_blob);
+
+        // Surgical transplant: Gentle recipient + Erratic donor's DISP_LOCAL_M_ONLY!
+        SignificanceField sf_tx_loc(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        sf_tx_loc.deserialize(g_blob.data(), g_blob.size());
+        sf_tx_loc.transplant_part(e_blob.data(), e_blob.size(), SigTransplantPart::DISP_LOCAL_M_ONLY);
+
+        // Surgical transplant: Gentle recipient + Erratic donor's DISP_WIDE_ONLY!
+        SignificanceField sf_tx_wide(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        sf_tx_wide.deserialize(g_blob.data(), g_blob.size());
+        sf_tx_wide.transplant_part(e_blob.data(), e_blob.size(), SigTransplantPart::DISP_WIDE_ONLY);
+
+        const auto dg = sf_g.query_disposition(z_pip, 1u, 1u);
+        const auto de = sf_e.query_disposition(z_pip, 1u, 1u);
+        const auto d_tx_loc = sf_tx_loc.query_disposition(z_pip, 1u, 1u);
+        const auto d_tx_wide = sf_tx_wide.query_disposition(z_pip, 1u, 1u);
+        const auto d_sev = sf_sev.query_disposition(z_pip, 1u, 1u);
+
+        std::printf("  Intact Gentle Pip:     m_loc=[%+.3f,%+.3f,%+.3f,%+.3f] temp=%.3f inq_mult=%.3f prio=%.3f overlap=%u\n",
+                    dg.m_local[0], dg.m_local[1], dg.m_local[2], dg.m_local[3],
+                    dg.eff_meta_temp, dg.inquiry_mult, sf_g.query_frontier_priority(z_pip, 1u, 1u), dg.active_overlap);
+        std::printf("  Intact Erratic Pip:    m_loc=[%+.3f,%+.3f,%+.3f,%+.3f] temp=%.3f inq_mult=%.3f prio=%.3f overlap=%u cascades=%llu cpl=%.3f\n",
+                    de.m_local[0], de.m_local[1], de.m_local[2], de.m_local[3],
+                    de.eff_meta_temp, de.inquiry_mult, sf_e.query_frontier_priority(z_pip, 1u, 1u), de.active_overlap,
+                    (unsigned long long)sf_e.stats().reciprocal_cascades, sf_e.stats().mean_coupling_strength);
+        std::printf("  TX(LOCAL_M_ONLY G<-E): m_loc=[%+.3f,%+.3f,%+.3f,%+.3f] temp=%.3f inq_mult=%.3f prio=%.3f (shift=%.4f)\n",
+                    d_tx_loc.m_local[0], d_tx_loc.m_local[1], d_tx_loc.m_local[2], d_tx_loc.m_local[3],
+                    d_tx_loc.eff_meta_temp, d_tx_loc.inquiry_mult, sf_tx_loc.query_frontier_priority(z_pip, 1u, 1u),
+                    l2_diff(dg.m_local, d_tx_loc.m_local, kSigDispDim));
+        std::printf("  TX(WIDE_ONLY G<-E):    m_loc=[%+.3f,%+.3f,%+.3f,%+.3f] temp=%.3f inq_mult=%.3f prio=%.3f (shift=%.4f)\n",
+                    d_tx_wide.m_local[0], d_tx_wide.m_local[1], d_tx_wide.m_local[2], d_tx_wide.m_local[3],
+                    d_tx_wide.eff_meta_temp, d_tx_wide.inquiry_mult, sf_tx_wide.query_frontier_priority(z_pip, 1u, 1u),
+                    l2_diff(dg.m_local, d_tx_wide.m_local, kSigDispDim));
+        std::printf("  Severed C_jk Erratic:  m_ret=[%+.3f,%+.3f,%+.3f,%+.3f] vs Intact m_ret=[%+.3f,%+.3f,%+.3f,%+.3f] (ret_diff=%.4f)\n",
+                    d_sev.m_return[0], d_sev.m_return[1], d_sev.m_return[2], d_sev.m_return[3],
+                    de.m_return[0], de.m_return[1], de.m_return[2], de.m_return[3],
+                    l2_diff(d_sev.m_return, de.m_return, kSigDispDim));
+
+        // Macro->Micro Perturbation test: inject +0.8 volatility into M_wide and measure selective response on Pip vs Kettle!
+        SignificanceField sf_pert(make_cfg(DispositionLaw::MULTISCALE_FULL));
+        sf_pert.deserialize(g_blob.data(), g_blob.size());
+        const auto pre_pip = sf_pert.query_disposition(z_pip, 1u, 1u);
+        const auto pre_ket = sf_pert.query_disposition(z_kettle, 1u, 1u);
+        const float dm[4] = {-0.5f, +0.8f, 0.0f, +0.4f};
+        sf_pert.perturb_wide_disposition(1u, 1u, dm);
+        const auto post_pip = sf_pert.query_disposition(z_pip, 1u, 1u);
+        const auto post_ket = sf_pert.query_disposition(z_kettle, 1u, 1u);
+        std::printf("  Macro->Micro Perturb:  Pip_shift=%.4f Kettle_shift=%.4f (differentiated_receptors=%s)\n",
+                    l2_diff(pre_pip.m_local, post_pip.m_local, kSigDispDim),
+                    l2_diff(pre_ket.m_local, post_ket.m_local, kSigDispDim),
+                    std::fabs(l2_diff(pre_pip.m_local, post_pip.m_local, kSigDispDim) -
+                              l2_diff(pre_ket.m_local, post_ket.m_local, kSigDispDim)) > 1e-4f ? "YES" : "NO");
+
+        // E6: Zero Cross-Scope Leak test (FICTIONAL_WORLD scope=4, td=2 must NOT leak into DIRECT_OBSERVED scope=1, td=1!)
+        const auto before_fict = sf_g.query_disposition(z_pip, 1u, 1u);
+        for (size_t i = 0; i < tc.erratic.size(); ++i) {
+            tg += 1000ULL; ++sg;
+            sf_g.observe_transition(tc.erratic[i].cue, tc.erratic[i].out, 2u, 4u, 2u, 4u, true, -1.0f, tg, sg);
+        }
+        const auto after_fict = sf_g.query_disposition(z_pip, 1u, 1u);
+        const float leak = l2_diff(before_fict.m_local, after_fict.m_local, kSigDispDim);
+        std::printf("  E6 Fictional Leak:     L2_diff=%.6f (MUST be 0.000000)\n", leak);
+    }
+
+    return 0;
+}

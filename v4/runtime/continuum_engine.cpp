@@ -273,6 +273,9 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     last_ast_sweep_ms_ = 0;
     SignificanceConfig sigcfg{};
     sigcfg.mode = cfg_.c04_sig_mode;
+    sigcfg.disp_law = cfg_.c06_disp_law;
+    sigcfg.sever_coupling = cfg_.c06_sever_coupling;
+    sigcfg.freeze_disposition = cfg_.c06_freeze_disp || cfg_.freeze_learning;
     sigcfg.inhibit_silence = cfg_.c04_sig_inhibit_silence || cfg_.inhibit_endogenous_prop;
     sigcfg.freeze_meta_router = cfg_.c04_freeze_meta_router || cfg_.freeze_learning;
     sigcfg.sham_seed = static_cast<uint32_t>(cfg_.seed ^ 0xC04516F1ULL);
@@ -3582,6 +3585,28 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         }
     }
 
+    // C06: Native prelinguistic expressive initiative (efference-copy habituated, legitimate silence)
+    if (cfg_.c06_enable_native_expr && significance_field_ && significance_field_->enabled() &&
+        cfg_.c06_disp_law != DispositionLaw::OFF &&
+        (last_c06_expr_ms_ == 0 || lifetime_ms >= last_c06_expr_ms_ + 2000ULL)) {
+        last_c06_expr_ms_ = lifetime_ms;
+        auto expr = significance_field_->query_native_expression(lifetime_ms, 1u, 1u, last_rel_seq_);
+        if (expr.wants_to_express && microscope_ && microscope_->enabled()) {
+            MicroscopeCaptureV2 cap{};
+            cap.lifetime_ms = lifetime_ms;
+            cap.host_id = cfg_.host_id;
+            cap.lineage_id = cfg_.lineage_id;
+            cap.max_public_release_seq = last_rel_seq_;
+            cap.revival_cue_seq = expr.source_cue_seq;
+            cap.in_silence = in_sil_now;
+            cap.revival_origin_kind = 3u; // c06_native_expr
+            cap.revival_sim = expr.drive;
+            cap.has_primary_z = true;
+            std::memcpy(cap.primary_z, expr.payload_z256, sizeof(cap.primary_z));
+            microscope_->try_capture(cap);
+        }
+    }
+
     auto ss = slab_store_->stats();
     std::lock_guard<std::mutex> lk(stats_mu_);
     if (activity_silent_ && activity_silent_->enabled()) {
@@ -3620,6 +3645,13 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c05_epist_law_updates = sfs.epist_law_updates;
         metrics_.gpu_sig_uploads = gpu_sig_uploads_;
         metrics_.gpu_sig_upload_bytes = gpu_sig_upload_bytes_;
+        metrics_.c06_active_assemblies = sfs.active_assemblies;
+        std::memcpy(metrics_.c06_wide_disp, sfs.wide_disp, sizeof(metrics_.c06_wide_disp));
+        metrics_.c06_mean_hist_divergence = sfs.mean_hist_divergence;
+        metrics_.c06_mean_coupling_strength = sfs.mean_coupling_strength;
+        metrics_.c06_reciprocal_cascades = sfs.reciprocal_cascades;
+        metrics_.c06_native_expr_events = sfs.native_expr_events;
+        metrics_.c06_native_expr_quiet_skips = sfs.native_expr_quiet_skips;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

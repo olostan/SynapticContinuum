@@ -44,6 +44,7 @@ int main() {
     // --- 1. Populate realistic SignificanceField with cues, concerns, inquiry concern, and multi-member causes ---
     SignificanceConfig cfg{};
     cfg.mode = SigLawMode::META_AUTO;
+    cfg.disp_law = DispositionLaw::MULTISCALE_FULL;
     cfg.enable_deep_reservoir = true;
     cfg.use_full256_proj = true;
     cfg.enable_tension_dynamics = true;
