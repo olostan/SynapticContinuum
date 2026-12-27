@@ -210,3 +210,14 @@ Diagnosed Wave 12's saturation-vs-growth trade-off as a **conflation bug** (one 
 - **Wave 13B→14 (`cuda:0`, RTX 3080 Ti, `wave13b_kuramoto_ctc.json`):**
   - Subcritical `K_cpl=0.14`: `0` bridges (`coh>0.72` never crossed below $K_c$).
   - **Supercritical `K_cpl=0.55`:** **`PHASE_CTC_REAL`** hit **`PeakU=0.330`**, **`MaxU_End=0.000`**, **`MeanU_End=0.000`**, **`NewBridges=4` (`1.00` prec)** vs **`PHASE_SHAM` (`0` bridges)** and `PHASE_BLIND` (`MaxU_End=1.000`, `MeanU_End=0.562`). Pure, zero-thermostat earned quiet!
+
+---
+
+## Entry 16 — 2026-12-26 21:18 PST — Waves 15–17 Live `I63` Integration, 3-Seed Confirmation & `K=256` Multi-Wave Scale
+
+1. **Live 3-min `continuum_v4_run` (`wave16_live_i63_ctc_3m.json`, `seed=8101`):**
+   - `LIVE_I63_CTC` (`3080 Ti`): `35` bursts, `42` new bridges, `retSw=81` (vs `70`), `silC=595` (**`1.63×`** vs `366`), `swp=70` (vs `56`), `set=12`, `expr=16`, **`sel_err=0.5941`** (`-0.0107` vs `0.6048`).
+2. **Fresh 3-seed unseen *Riverbend* (`wave17_rb_i63_3seed.json`, `5060 Ti`, `seeds 8201–8203`):**
+   - `ctc`: **`mean_sel=0.4167`** (`-0.0162` vs `0.4329`), **`mean_p2=0.2951`** (`-0.0674` vs `0.3625`!), `ctcB=27.3`, `ctcE=33.0`, **`silC=514.3`** (`+26%`), `0` leaks / `0` NaNs.
+3. **`K=256` GPU Multi-Wave Metastable Cascade (`wave17b_scale_ctc_k256.json`, `3080 Ti`):**
+   - `1/K` mean-field scaling yielded **`845 → 389 → 602 → 348 → 56 → 29 → 5 → 0 ...`** (`7/20` active windows, `2,274` bridges, `13/20` earned quiet windows) in **`86.24 ms` (`143.7 us/tick` on `32,640` pairs!)**.

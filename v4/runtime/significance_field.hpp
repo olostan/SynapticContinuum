@@ -74,6 +74,7 @@ struct SignificanceConfig {
     SigLawMode mode               = SigLawMode::OFF;
     DispositionLaw disp_law       = DispositionLaw::OFF; // C06: competing disposition / multiscale organization laws
     ReconLaw   c07_recon_law      = ReconLaw::OFF;       // C07: sustained dormant interests & predictive reconsideration
+    bool       c07_phase_ctc      = false;               // C07 Wave 15 (I63): supercritical Kuramoto phase-gated CTC renewal
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -150,6 +151,8 @@ struct SignificanceStats {
     uint64_t c07_settled             = 0;     // C07: cleanly settled interests
     uint64_t c07_disengaged          = 0;     // C07: cleanly disengaged (no-answer) interests
     uint64_t c07_endo_coll_wakes     = 0;     // C07 Wave 9: wakes from internal cross-trajectory collisions!
+    uint64_t c07_ctc_bursts          = 0;     // C07 Wave 15 (I63): spontaneous phase-gated CTC synthesis bursts!
+    uint64_t c07_ctc_bridges         = 0;     // C07 Wave 15 (I63): new C_couple bridges created via phase alignment!
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -506,6 +509,11 @@ private:
         uint64_t                     last_wide_decay_ms = 0ULL;
         uint64_t                     last_expr_ms       = 0ULL;
         uint64_t                     last_coll_mod_ms   = 0ULL; // Wave 9: cooldown for internal collision modulation
+        // C07 Wave 15 (I63): Per-assembly Kuramoto phase, natural freq, slow fatigue & CTC state
+        float                        asm_phase[kSigMaxAssemblies]{};
+        float                        asm_omega[kSigMaxAssemblies]{};
+        float                        asm_fatigue[kSigMaxAssemblies]{};
+        uint8_t                      asm_phase_init     = 0u;
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };

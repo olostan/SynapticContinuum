@@ -177,3 +177,13 @@ Wave 12's trade-off came from conflating **opportunity** (`tension`) with **exha
 | `PHASE_BLIND` | `3080 Ti` | `1.000` | `1.000` | `0.562` | `48` | `1.00` | runaway |
 | **`PHASE_CTC_REAL` (`K=0.55`)** | **`3080 Ti`** | **`0.330`** | **`0.000`** | **`0.000`** | **`4`** | **`1.00`** | **zero thermostat, 1 burst → earned quiet!** |
 | `PHASE_SHAM` (`K=0.55`) | `3080 Ti` | `0.406` | `0.000` | `0.000` | `0` | `0.00` | control |
+
+### 10. Waves 15–17 — Live `I63` Cascade-Coupled Kuramoto CTC & `K=256` Multi-Wave Metastability
+Integrated `--c07-phase-ctc` directly into `SignificanceField::maybe_retrograde_sweep()` ([`I63`](../ideas/cascade-coupled-phase-ctc.md)):
+
+- **Live 3-min `continuum_v4_run` ([`wave16_live_i63_ctc_3m.json`](campaign07_evidence/wave16_live_i63_ctc_3m.json), `seed=8101`):** `35` bursts, `42` bridges, `retSw: 70→81`, **`silC: 366→595` (`1.63×`)**, `swp: 56→70`, `set: 11→12`, **`sel_err: 0.6048→0.5941`**.
+- **3-seed unseen *Riverbend Almanac* ([`wave17_rb_i63_3seed.json`](campaign07_evidence/wave17_rb_i63_3seed.json), `RTX 5060 Ti`, `seeds 8201–8203`):**
+  - `ctc`: **`mean_sel = 0.4167`** (`-0.0162` vs `0.4329`), **`mean_p2 = 0.2951`** (`-0.0674` vs `0.3625`!), `ctcB = 27.3`, `ctcE = 33.0`, **`silC = 514.3`** (`+26%` vs `407.7`), `0` leaks / `0` NaNs.
+  - *(Honest variance note: `mean_sel` driven strongly by seed `8201`: `0.3919` vs `0.4896`; `no_ctc` slightly edged `8202–8203`.)*
+- **`K=256` GPU Multi-Wave Scale ([`wave17b_scale_ctc_k256.json`](campaign07_evidence/wave17b_scale_ctc_k256.json), `RTX 3080 Ti`, `32,640` pairs):**
+  - `845 → 389 → 602 → 348 → 56 → 29 → 5 → 0 ...` (`7/20` active windows including rebounding wave 2, `2,274` bridges, `13/20` earned quiet windows) in **`86.24 ms` (`143.7 us/tick`)**.

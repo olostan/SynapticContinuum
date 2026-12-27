@@ -1,0 +1,101 @@
+{
+  "device": "x299 cuda:1 (RTX 5060 Ti, sm_120)",
+  "corpus": "Riverbend Almanac (18ch, unseen, 30s)",
+  "seeds": [
+    8201,
+    8202,
+    8203
+  ],
+  "runs": {
+    "s8201_ctc": {
+      "prospective_clean": 241,
+      "selected_policy_cos_error": 0.391886,
+      "p2_cos_error": 0.296111,
+      "c07_ctc_bursts": 31,
+      "c07_ctc_bridges": 37,
+      "c06_endo_silence_cascades": 500,
+      "c07_recon_sweeps": 122,
+      "c07_settled": 25,
+      "c07_disengaged": 8,
+      "c07_stance_flips": 13,
+      "c06_native_expr_events": 5,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s8201_no_ctc": {
+      "prospective_clean": 235,
+      "selected_policy_cos_error": 0.489551,
+      "p2_cos_error": 0.302821,
+      "c07_ctc_bursts": 0,
+      "c07_ctc_bridges": 0,
+      "c06_endo_silence_cascades": 398,
+      "c07_recon_sweeps": 125,
+      "c07_settled": 25,
+      "c07_disengaged": 8,
+      "c07_stance_flips": 13,
+      "c06_native_expr_events": 5,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s8202_ctc": {
+      "prospective_clean": 238,
+      "selected_policy_cos_error": 0.441773,
+      "p2_cos_error": 0.294524,
+      "c07_ctc_bursts": 23,
+      "c07_ctc_bridges": 31,
+      "c06_endo_silence_cascades": 505,
+      "c07_recon_sweeps": 121,
+      "c07_settled": 25,
+      "c07_disengaged": 8,
+      "c07_stance_flips": 13,
+      "c06_native_expr_events": 5,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s8202_no_ctc": {
+      "prospective_clean": 241,
+      "selected_policy_cos_error": 0.398823,
+      "p2_cos_error": 0.357258,
+      "c07_ctc_bursts": 0,
+      "c07_ctc_bridges": 0,
+      "c06_endo_silence_cascades": 401,
+      "c07_recon_sweeps": 112,
+      "c07_settled": 25,
+      "c07_disengaged": 10,
+      "c07_stance_flips": 13,
+      "c06_native_expr_events": 5,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s8203_ctc": {
+      "prospective_clean": 226,
+      "selected_policy_cos_error": 0.416411,
+      "p2_cos_error": 0.294591,
+      "c07_ctc_bursts": 28,
+      "c07_ctc_bridges": 31,
+      "c06_endo_silence_cascades": 538,
+      "c07_recon_sweeps": 121,
+      "c07_settled": 25,
+      "c07_disengaged": 9,
+      "c07_stance_flips": 13,
+      "c06_native_expr_events": 5,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s8203_no_ctc": {
+      "prospective_clean": 238,
+      "selected_policy_cos_error": 0.410474,
+      "p2_cos_error": 0.42728,
+      "c07_ctc_bursts": 0,
+      "c07_ctc_bridges": 0,
+      "c06_endo_silence_cascades": 424,
+      "c07_recon_sweeps": 113,
+      "c07_settled": 25,
+      "c07_disengaged": 10,
+      "c07_stance_flips": 13,
+      "c06_native_expr_events": 5,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    }
+  }
+}

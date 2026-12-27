@@ -1895,6 +1895,99 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
 
     if (!best_bank || best_c_idx < 0 || best_prio < cfg_.priority_threshold ||
         (best_bank->cues.empty() && best_bank->deep_cues.empty())) {
+        // C07 Wave 15 (I63): Even when all C05 concerns are habituated (where V4 previously hit
+        // retSk = 5,846 and froze!), advance supercritical Kuramoto-fatigue phase dynamics across
+        // acquired assemblies. Zero timers, zero random noise, zero W_fwd/W_rev/m_hist mutation!
+        if (cfg_.c07_phase_ctc && cfg_.disp_law == DispositionLaw::MULTISCALE_FULL &&
+            !cfg_.sever_coupling && !cfg_.freeze_disposition) {
+            constexpr float kTwoPi = 6.283185307f;
+            bool any_burst = false;
+            for (auto& b : banks_) {
+                const size_t K = std::min(b.assemblies.size(), kSigMaxAssemblies);
+                if (K < 3u) continue;
+                if (!b.asm_phase_init) {
+                    for (size_t k = 0; k < K; ++k) {
+                        b.asm_omega[k] = 0.11f + 0.13f * (static_cast<float>((k * 7u) % K) / static_cast<float>(K));
+                        b.asm_phase[k] = kTwoPi * (static_cast<float>((k * 13u) % K) / static_cast<float>(K));
+                        b.asm_fatigue[k] = 0.0f;
+                    }
+                    b.asm_phase_init = 1u;
+                }
+                // Advance coupled Kuramoto phase + slow fatigue recovery
+                float dphi[kSigMaxAssemblies]{};
+                for (size_t k = 0; k < K; ++k) {
+                    dphi[k] = b.asm_omega[k];
+                    for (size_t j = 0; j < K; ++j) {
+                        if (j == k) continue;
+                        const float ckj = b.C_couple[k * kSigMaxAssemblies + j];
+                        if (ckj > 0.04f) {
+                            dphi[k] += 0.55f * ckj * std::sin(b.asm_phase[j] - b.asm_phase[k]);
+                        }
+                    }
+                }
+                for (size_t k = 0; k < K; ++k) {
+                    b.asm_phase[k] += dphi[k];
+                    if (b.asm_phase[k] >= kTwoPi) b.asm_phase[k] -= kTwoPi;
+                    if (b.asm_phase[k] < 0.0f) b.asm_phase[k] += kTwoPi;
+                    b.asm_fatigue[k] = v4_maxf(0.0f, b.asm_fatigue[k] * 0.94f - 0.01f);
+                }
+                // Detect transient supercritical phase-alignment windows between weakly-linked assemblies
+                int new_br = 0;
+                for (size_t k = 0; k < K && new_br < 2; ++k) {
+                    for (size_t j = k + 1u; j < K && new_br < 2; ++j) {
+                        const float coh = std::cos(b.asm_phase[k] - b.asm_phase[j]);
+                        if (coh <= 0.72f) continue;
+                        const float ready = (1.0f - b.asm_fatigue[k]) * (1.0f - b.asm_fatigue[j]);
+                        if (ready <= 0.25f) continue;
+                        float& ckj = b.C_couple[k * kSigMaxAssemblies + j];
+                        float& cjk = b.C_couple[j * kSigMaxAssemblies + k];
+                        if (std::fabs(ckj) >= 0.08f) continue;
+                        const float sim = dot_n(b.assemblies[k].proto, b.assemblies[j].proto, kCDim);
+                        if (sim <= 0.14f) continue;
+
+                        // Brand-new phase-gated bridge! Shift phases & build fatigue so the NEXT burst explores elsewhere!
+                        const float w_new = v4_clamp(0.10f * coh + 0.16f * sim, 0.04f, 0.45f);
+                        ckj = w_new; cjk = w_new;
+                        b.asm_fatigue[k] = v4_minf(1.0f, b.asm_fatigue[k] + 0.55f);
+                        b.asm_fatigue[j] = v4_minf(1.0f, b.asm_fatigue[j] + 0.55f);
+                        b.asm_phase[k] += 0.42f;
+                        b.asm_phase[j] -= 0.42f;
+                        if (b.asm_phase[k] >= kTwoPi) b.asm_phase[k] -= kTwoPi;
+                        if (b.asm_phase[j] < 0.0f) b.asm_phase[j] += kTwoPi;
+                        // Cascade back into living engine: wake resonant concern/interest & perturb m_ret (m_hist immutable!)
+                        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                            b.assemblies[k].m_ret[d] = v4_clamp(0.75f * b.assemblies[k].m_ret[d] + 0.25f * b.assemblies[j].m_slow[d], -1.0f, 1.0f);
+                            b.assemblies[j].m_ret[d] = v4_clamp(0.75f * b.assemblies[j].m_ret[d] + 0.25f * b.assemblies[k].m_slow[d], -1.0f, 1.0f);
+                        }
+                        if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
+                            (void)b.recon.on_internal_collision(b.assemblies[k].proto, b.assemblies[j].proto,
+                                                                v4_clamp(coh * (0.4f + sim), 0.36f, 1.0f), 1u, lifetime_ms);
+                        }
+                        for (auto& c : b.concerns) {
+                            if (dot_n(c.dir, b.assemblies[k].proto, kCDim) > 0.25f ||
+                                dot_n(c.dir, b.assemblies[j].proto, kCDim) > 0.25f) {
+                                c.hab *= 0.65f;
+                            }
+                        }
+                        stats_.c07_ctc_bridges += 1ULL;
+                        new_br += 1;
+                    }
+                }
+                if (new_br > 0) {
+                    stats_.c07_ctc_bursts += 1ULL;
+                    any_burst = true;
+                    bank_version_.fetch_add(1ULL, std::memory_order_release);
+                    // Feed coalition relaxation from the newly bridged assembly!
+                    endo_update_assemblies_locked(b, b.assemblies[0].z_anchor, b.assemblies[0].proto,
+                                                  0.45f, 0.35f, lifetime_ms, b.max_public_release_seq);
+                }
+            }
+            if (any_burst) {
+                last_sweep_ms_ = lifetime_ms;
+                refresh_stats_locked();
+                return out;
+            }
+        }
         stats_.retro_quiet_skips += 1ULL;
         return out;
     }

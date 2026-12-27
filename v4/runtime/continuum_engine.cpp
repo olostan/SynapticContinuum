@@ -275,6 +275,7 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     sigcfg.mode = cfg_.c04_sig_mode;
     sigcfg.disp_law = cfg_.c06_disp_law;
     sigcfg.c07_recon_law = cfg_.c07_recon_law;
+    sigcfg.c07_phase_ctc = cfg_.c07_phase_ctc;
     sigcfg.sever_coupling = cfg_.c06_sever_coupling;
     sigcfg.freeze_disposition = cfg_.c06_freeze_disp || cfg_.freeze_learning;
     sigcfg.inhibit_silence = cfg_.c04_sig_inhibit_silence || cfg_.inhibit_endogenous_prop;
@@ -3668,6 +3669,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c07_settled = sfs.c07_settled;
         metrics_.c07_disengaged = sfs.c07_disengaged;
         metrics_.c07_endo_coll_wakes = sfs.c07_endo_coll_wakes;
+        metrics_.c07_ctc_bursts = sfs.c07_ctc_bursts;
+        metrics_.c07_ctc_bridges = sfs.c07_ctc_bridges;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;
