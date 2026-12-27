@@ -8,7 +8,7 @@ I've been writing software for almost 30 years, and I have a master's degree in 
 
 I think LLMs are amazing tools. I use them extensively, including in this research. But I've always wondered whether they are the right starting point for the kind of system I have in mind. What if we could build something whose own internal processes keep developing through experience, even when nobody is asking it a question? I don't know how far we can get. That's the interesting part for me.
 
-SynapticContinuum is my independent, noncommercial research project. I work at Google, but this project is not affiliated with Google or connected to my professional duties there. I work on it using my own hardware, personal accounts and resources.
+SynapticContinuum grew out of my own questions and ideas. I guide the research, working with AI assistants to explore, challenge and test those ideas, and encouraging them to come up with ideas of their own. It is an independent, noncommercial project that I pursue on my own time, using my own hardware, personal accounts and resources. I work at Google, but this project is not affiliated with Google or connected to my professional duties there.
 
 — [Valentyn Shybanov](https://olostan.me/)
 
@@ -33,6 +33,6 @@ The repository contains the research notebook, including competing proposals, co
 
 The direction is human-led and the research is extensively AI-assisted. AI systems develop candidate mechanisms, investigate related work, implement and run experiments, review evidence and draft documentation, including the personal introduction on this page.
 
-We welcome criticism of the mechanisms and results, pointers to related research, simpler explanations and ideas for experiments that could distinguish them. Open an [issue](https://github.com/olostan/SynapticContinuum/issues) or contact [Valentyn](https://olostan.me/).
+I'd love to hear from anyone who finds these questions interesting. I'm very open to collaboration, independent reviews, criticism, and experiments that challenge our ideas. If you're working on something similar, have a different perspective, or just want to talk about the research, please reach out to me directly through [my website (olostan.me)](https://olostan.me/) or open an [issue](https://github.com/olostan/SynapticContinuum/issues).
 
 [Apache-2.0 license](LICENSE).
