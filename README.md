@@ -1,38 +1,38 @@
 # SynapticContinuum
 
-*Open research toward a persistent predictive computational medium that develops not only what it knows, but also the structures, dynamics, representational spaces and potentially computational laws through which knowledge becomes usable.*
+Can a computational system change through its own activity when nothing new is happening in its environment?
 
-**Status: research, not a demonstrated artificial mind.** SO-18 is in progress under its existing charter; final review pending. No next campaign authorized. Earlier scientific evidence remains scoped and preserved.
+## Why I started this project
 
-## North star
+I've been writing software for almost 30 years, and I have a master's degree in mathematics, with a focus on probability theory. I still find it fascinating how a few simple rules, like the ones in cellular automata, can produce behavior that is surprisingly hard to predict. Reading Douglas Hofstadter's *I Am a Strange Loop* and Blaise Agüera y Arcas's *What Is Intelligence?* has given me even more questions to think about. I want to use the math I studied and the code I've been writing all these years to actually explore some of them.
 
-An individual continuously develops through experience, reconstructs meaningful context, forms interacting possibilities about past, present and future, learns what deserves attention, and sometimes initiates exploration or expression without a prompt. It can remain quiet. Experience precedes language; knowing is not feeling. No claim of subjective experience.
+I think LLMs are amazing tools. I use them extensively, including in this research. But I've always wondered whether they are the right starting point for the kind of system I have in mind. What if we could build something whose own internal processes keep developing through experience, even when nobody is asking it a question? I don't know how far we can get. That's the interesting part for me.
 
-Activity changes acquired organization, acquired organization changes activity. We investigate three reciprocal processes: ongoing predictive dynamics, adaptation/plasticity/modulation, and structural morphogenesis. Context is carried, ambient, latent or reconstructed. Meaning is conditional, not merely A→B. Nodes, dimensions, connections, regions and local computational laws may develop as experience demands; growth must coexist with consolidation and finite resources. No fixed semantic nodes, universal propagation law or settled architecture. Frozen sensory/associative/expressive organs are optional replaceable sources of experience and computation, not a hidden executive.
+SynapticContinuum grew out of my own questions and ideas. I guide the research, working with AI assistants to explore, challenge and test those ideas, and encouraging them to come up with ideas of their own. It is an independent, noncommercial project that I pursue on my own time, using my own hardware, personal accounts and resources. I work at Google, but this project is not affiliated with Google or connected to my professional duties there.
 
-## Three distinct things
+— [Valentyn Shybanov](https://olostan.me/)
 
-- **SynapticContinuum:** native developing computational medium.
-- **[Vivarium](VIVARIUM.md):** heterogeneous research playground for persistent individuals, controlled observations/experiences, forks, parameters, laws, region speeds, modulation and organ attachment. A desired capability contract, not a claim of completed tooling.
-- **[Research partnership](RESEARCH_METHOD.md):** goal-directed solution discovery. Experiments guide iterative searches; preserve promising mechanisms, failure domains and negative evidence. Scientific confirmation remains rigorous.
+## What we are investigating
 
-## Read in order
+Imagine two initially identical systems encountering a cat named Pip. One experiences a series of gentle interactions; the other sees unpredictable ones. Later they receive the very same observation: Pip appeared at the window.
 
-1. [VISION](VISION.md) — current long-horizon aspiration.
-2. [THEORY](THEORY.md), [FOUNDATIONS](FOUNDATIONS.md), [ATLAS](ATLAS.md) — candidate synthesis, invariants, competing questions.
-3. [VIVARIUM](VIVARIUM.md) — laboratory/control boundary and desired capabilities.
-4. [RESEARCH_METHOD](RESEARCH_METHOD.md), [AGENTS](AGENTS.md), [EXPERIMENTATION](EXPERIMENTATION.md) — roles, adaptive discovery and evidence discipline.
-5. [ROADMAP](ROADMAP.md) — capability gates and scoped evidence; not a fixed implementation sequence.
-6. [Ideas](ideas/README.md), [SOURCES](SOURCES.md), [RESEARCH_LANDSCAPE](RESEARCH_LANDSCAPE.md), [RESEARCH_FLEET](RESEARCH_FLEET.md) — research commons and constraints.
-7. **[Continuum V4](v4/)** — active V4 runtime, backends (CPU/CUDA/Metal), apps, and tools (relocated from `experiments/EXP-0012-regenerative-computational-media/src/continuum_v4/`).
-8. [Experiments](experiments/), [findings](research/findings/), [prototypes](prototypes/), [notes](notes/), [archive](archive/) — original evidence and history.
+Could their different experiences change which memories become relevant, what they anticipate or investigate, and how they develop when no new observations arrive?
 
-The [December 14 transition record](notes/2026-12-14-morphogenetic-era.md) captures the owner/PI reasoning. Pre-revision documents remain accessible in [archive index](archive/README-2026-12-14.md) and Git history. Existing frozen experiments, original lineages, and negative evidence remain intact.
+We have begun testing this question in a computational medium with persistent latent trajectories, adaptive memory, learned modulation and asynchronous computation. [Research in brief](RESEARCH.md) describes the actual Pip experiment, what it found and where simpler approaches performed as well or better. Our aim is to understand the developing internal processes themselves; evidence so far is preliminary.
 
-## Research direction, not commitment
+## Start here
 
-Investigate contextual acquisition, predictive growing neural gas/GWR, adaptive factorization, morphogenetic recurrent fields, complementary learning, sleep-like native consolidation, temporal history, heterogeneous region-specific laws and optional organ consultation. Use controlled progressively complex worlds and strong alternative explanations. Measure retention, generalization, uncertainty, endogenous yield, actual growth and computation; no promise to evade arbitrary exponential complexity or store unlimited information. Do not confuse uptime, activity, decoder fluency or successful isolated benchmarks with cognition.
+- [Research in brief](RESEARCH.md) — the experimental approach, results, limitations and reproducibility plans.
+- [Collaboration](COLLABORATION.md) — how the human investigator and AI assistants work, including what each contributed and mistakes in the process.
+- [V4 runtime](v4/) and [Makefile](v4/Makefile) — the implementation for CPU, CUDA and Metal.
+- [Vivarium](VIVARIUM.md) — tools for observing, intervening in and comparing experimental instances.
 
-SO-18 remains unchanged. Issue #83 (parallel inquiry) is withdrawn; future work requires a new owner-approved charter after scientific review. No automatic next launch.
+The repository contains the research notebook, including competing proposals, corrections and abandoned directions. [Explore the document map](RESEARCH.md#research-notebook).
+
+## About the work
+
+The direction is human-led and the research is extensively AI-assisted. AI systems develop candidate mechanisms, investigate related work, implement and run experiments, review evidence and draft documentation, including the personal introduction on this page.
+
+I'd love to hear from anyone who finds these questions interesting. I'm very open to collaboration, independent reviews, criticism, and experiments that challenge our ideas. If you're working on something similar, have a different perspective, or just want to talk about the research, please reach out to me directly through [my website (olostan.me)](https://olostan.me/) or open an [issue](https://github.com/olostan/SynapticContinuum/issues).
 
 [Apache-2.0 license](LICENSE).
