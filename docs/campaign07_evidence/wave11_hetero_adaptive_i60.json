@@ -1,0 +1,18 @@
+{
+  "experiment": "c07_wave11_hetero_adaptive_i60",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "laws": [
+    {"law": "GLOBAL_FIXED_I59", "regime_diversity": 0.0000, "new_bridges": 0, "bridge_precision": 0.0000, "unique_visited": 32, "max_u_end": 1.0000, "theta_end": [2.600,2.000,2.200,2.200]},
+    {"law": "HETERO_NO_PLAST", "regime_diversity": 0.4140, "new_bridges": 0, "bridge_precision": 0.0000, "unique_visited": 12, "max_u_end": 1.0000, "theta_end": [2.600,2.000,2.200,2.200]},
+    {"law": "HETERO_SHAM_PLAST", "regime_diversity": 0.4167, "new_bridges": 30, "bridge_precision": 0.2667, "unique_visited": 12, "max_u_end": 1.0000, "theta_end": [2.600,2.000,2.200,2.200]},
+    {"law": "HETERO_ADAPTIVE", "regime_diversity": 0.4234, "new_bridges": 18, "bridge_precision": 1.0000, "unique_visited": 12, "max_u_end": 1.0000, "theta_end": [2.600,2.040,2.400,2.200]}
+  ],
+  "top_new_bridges": [
+    {"seq_a": 5, "seq_b": 12, "sim": 0.2865},
+    {"seq_a": 12, "seq_b": 20, "sim": 0.2468},
+    {"seq_a": 5, "seq_b": 19, "sim": 0.2440},
+    {"seq_a": 4, "seq_b": 10, "sim": 0.2380},
+    {"seq_a": 5, "seq_b": 20, "sim": 0.2213},
+    {"seq_a": 12, "seq_b": 19, "sim": 0.1811}
+  ]
+}

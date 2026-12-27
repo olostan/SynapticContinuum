@@ -139,3 +139,16 @@ A **single-warp, branch-free CUDA `sm_120` kernel** (`RTX 5060 Ti`, zero `if(sil
 
 - **`7×` more distinct memories visited** than `FIXED_WEIGHTS`, **`3.5×`** more than `NO_FATIGUE`, **`2.46×` higher structural edge coherence** than `SHAM_COUPLING`, and **`11.2×` quieter** on mundane coherent worlds than `FIXED_WEIGHTS`.
 - Decoded zero-input itinerary traversed `seq=4` (*silver compass*) → `seq=21` (*mail cart*) → `seq=19` (*Fred's footbridge rumor*) → `seq=2` (*Pip on porch*) → `seq=35` (*footbridge solid and dry*) → `seq=42` (*Mittens in basket*) → `seq=11` (*compass gone from windowsill*).
+
+### 7. Wave 11 — Local Heterogeneous Adaptive Regime Dynamics & Genuine Bridge Growth (`I60`, [`wave11_hetero_adaptive_i60.json`](campaign07_evidence/wave11_hetero_adaptive_i60.json))
+Upgrades `I59` with **per-assembly `w_k(t)`**, **zero-initialized endogenous tension (`u_k = 0.0`)**, **self-developed `Theta[4]`**, and **brand-new coupling bridges (`C_init == 0.0`) formed during pure silence**:
+
+| Law (`RTX 5060 Ti`, `sm_120`, `u_k=0.0`) | `RegDiv` | `NewBridges` | `BridgePrec` | `UniqVis` | `MaxU_End` | `Theta_end` |
+|---|---:|---:|---:|---:|---:|---|
+| `GLOBAL_FIXED_I59` | `0.000` | `0` | `0.00` | `32/32` | `1.000` | `[2.60, 2.00, 2.20, 2.20]` |
+| `HETERO_NO_PLAST` | `0.414` | `0` | `0.00` | `12/32` | `1.000` | `[2.60, 2.00, 2.20, 2.20]` |
+| `HETERO_SHAM_PLAST` | `0.417` | `30` | `0.27` | `12/32` | `1.000` | `[2.60, 2.00, 2.20, 2.20]` |
+| **`HETERO_ADAPTIVE` (`I60`)** | **`0.423`** | **`18`** | **`1.00`** | `12/32` | `1.000` | **`[2.60, 2.04, 2.40, 2.20]`** |
+
+- Sample newly formed bridges (`C_init == 0.0`): `seq=5 ↔ seq=12` (*Old Arthur at boathouse dock* ↔ *orange whisker/river mud*, `sim=0.286`); `seq=4 ↔ seq=10` (*silver compass on windowsill* ↔ *Hannah returned to windowsill*, `sim=0.238`).
+- *Honest caveats:* `BridgePrec = 1.00` uses the intrinsic `<proto_k, proto_j> > 0.12` gate (`3.7×` above `HETERO_SHAM_PLAST 0.27`); `MaxU_End = 1.000` indicates `u_endo_birth` currently outpaces `u_resolve` and should be balanced homeostatically before full engine admission.

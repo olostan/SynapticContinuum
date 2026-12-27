@@ -179,3 +179,12 @@ Implemented `v4/apps/v4_eval_c07_continuous_regime_itinerancy.cu` — a **single
 - **`FIXED_WEIGHTS`**: `0.641 → 0.272`, `UniqVis=2/32`, `Switches=1`, `CohEdges=0.00`, `MundaneEnd=0.2251`.
 - **`NO_FATIGUE`**: `0.797 → 0.487`, `UniqVis=4/32`, `Switches=3` (proves fatigue breaks fixed-point lock-in!).
 - **`SHAM_COUPLING`**: `0.797 → 0.660`, `UniqVis=8/32`, `Switches=17`, **`CohEdges=0.24`** (`2.46×` lower structural coherence than `I59`).
+
+---
+
+## Entry 13 — 2026-12-26 20:42 PST — Wave 11 `I60` Heterogeneous Adaptive Regimes & Bridge Growth (`RTX 5060 Ti`)
+
+Implemented `v4/apps/v4_eval_c07_hetero_adaptive_itinerancy.cu` (`u_k = 0.0` at start, per-assembly `w_k(t)`, experience-developed `Theta[4]`, brand-new `C_kj` bridges formed during pure silence):
+- **`HETERO_ADAPTIVE` (`I60`):** `RegDiv = 0.423` (vs `0.000` global), **`NewBridges = 18`**, **`BridgePrec = 1.00`** (`3.7×` vs `HETERO_SHAM_PLAST 0.27`), **`Theta_end = [2.60, 2.04, 2.40, 2.20]`**.
+- Decoded brand-new bridges (`C_init == 0.0`): `seq=5 ↔ seq=12` (*Old Arthur at boathouse dock* ↔ *orange whisker/river mud*, `sim=0.286`), `seq=4 ↔ seq=10` (*silver compass on windowsill* ↔ *Hannah returned to windowsill*, `sim=0.238`).
+- Honest caveats: `BridgePrec = 1.00` reflects the intrinsic `<proto_k, proto_j> > 0.12` gate (vs `0.27` shuffled); `MaxU_End = 1.000` shows `u_endo_birth` currently outpaces `u_resolve` and needs homeostatic damping in future integration.
