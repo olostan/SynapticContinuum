@@ -19,4 +19,4 @@ The program seeds the RNG, trains a 48-unit recurrent neural field on synthetic 
 
 Run uses seed 13, CPU PyTorch 2.10.0, 420 training batches; these are hand-selected probes from training-like patterns, **not held-out generalization estimates**. The network resets each example, so it does **not yet** demonstrate persistent cognition across separate conversations. No per-edge temporal kernel, online reward plasticity, LoRA, evolution or external LLM validator is implemented.
 
-To evaluate the real hypothesis, see [E004](../../experiments/E004-timed-greeting.md), [E005](../../experiments/E005-temporal-memory-ablation.md) and [E006](../../experiments/E006-live-feedback.md): require held-out timing, long idle periods, recurrent/state-space baselines and true cross-episode persistence.
+To evaluate the real hypothesis, see [E004](../../../experiments/E004-timed-greeting.md), [E005](../../../experiments/E005-temporal-memory-ablation.md) and [E006](../../../experiments/E006-live-feedback.md): require held-out timing, long idle periods, recurrent/state-space baselines and true cross-episode persistence.

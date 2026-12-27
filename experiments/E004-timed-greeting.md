@@ -1,6 +1,6 @@
 # E004 — Timed greeting as an activation event
 
-**State:** controlled extension proposed; an initial **single-seed supervised toy baseline** is runnable in [prototypes/continuous-greeting/](../prototypes/continuous-greeting/README.md). The baseline was reproduced once on CPU (PyTorch 2.10.0, seed 13) with HI → HELLO, BYE → GOODBYE and negative silence probes. This is **not** evidence of held-out generalization, continuous cross-episode state, per-edge temporal kernels, or reinforcement/evolution. The tests below remain proposed.
+**State:** controlled extension proposed; an initial **single-seed supervised toy baseline** is archived in [archive/prototypes/continuous-greeting/](../archive/prototypes/continuous-greeting/README.md). The baseline was reproduced once on CPU (PyTorch 2.10.0, seed 13) with HI → HELLO, BYE → GOODBYE and negative silence probes. This is **not** evidence of held-out generalization, continuous cross-episode state, per-edge temporal kernels, or reinforcement/evolution. The tests below remain proposed.
 
 ## Minimal claim
 

@@ -22,6 +22,7 @@ We have begun testing this question in a computational medium with persistent la
 
 ## Start here
 
+- [Current state](CURRENT_STATE.md) — concise V4 architecture, capabilities through Campaign 07, open challenges and fleet snapshot.
 - [Research in brief](RESEARCH.md) — the experimental approach, results, limitations and reproducibility plans.
 - [Collaboration](COLLABORATION.md) — how the human investigator and AI assistants work, including what each contributed and mistakes in the process.
 - [V4 runtime](v4/) and [Makefile](v4/Makefile) — the implementation for CPU, CUDA and Metal.

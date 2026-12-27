@@ -1,5 +1,7 @@
 # SynapticContinuum V4 — Integration Baseline & Chief Architect Teach-Back
 
+> **Historical baseline (PR #91, 2026-12-20):** This document reflects the initial V4 S0–S5 integration baseline. Note that `x299` `cuda:1` has since been upgraded from RTX 3060 to RTX 5060 Ti (`sm_120`), and V4 has progressed through Campaign 07 (PR #118). See [`../../CURRENT_STATE.md`](../../CURRENT_STATE.md) and [`../../RESEARCH_FLEET.md`](../../RESEARCH_FLEET.md) for current state.
+
 - **Branch**: `feat/continuum-v4-integrated`
 - **Pinned Design SHA**: `42bd58f2f0b36a283616f40d91cfa3c8855559b3` (PR #89 merged; 5 canonical design blobs identical to `ee2e84682760168a513788e222915f0742c3c88e`)
 - **Charter**: GitHub Issue #90 (body + all 3 steering amendments) and Issue #88 through D97
