@@ -165,3 +165,15 @@ Tested on Wave 11's **exact unfixed** parameters (`0.18 / 0.16 / 0.012`, zero ma
 
 - **`GLOBAL_THERMOSTAT` failed** (`MaxU_End = 1.000`); **`LOCAL_METAREG_FULL` preserved `PeakU = 0.983`**, self-cured `MaxU_End` **`15×` (`1.000 → 0.067`)**, and developed differentiated per-assembly regulatory laws (`MetaDiv = 0.244–0.339`).
 - *Honest trade-off:* `NewBridges` dropped `18 → 0` because metaregulatory cooling currently outpaces bridge growth — decoupling their timescales is the next step for preserving both self-regulation and recombinative discovery.
+
+### 9. Waves 13–14 — Breaking the Saturation-vs-Growth Trade-Off (`I62`, [`wave13a_lp_vs_divnorm.json`](campaign07_evidence/wave13a_lp_vs_divnorm.json), [`wave13b_kuramoto_ctc.json`](campaign07_evidence/wave13b_kuramoto_ctc.json))
+Wave 12's trade-off came from conflating **opportunity** (`tension`) with **exhaustion** (`stalled learning`) inside one scalar `u_k`, plus lacking conservation or temporal gating. Testing 3 competing principles across both `x299` GPUs:
+
+| Principle | Device | `PeakU` | `MaxU_End` | `MeanU_End` | `NewBridges` | `BridgePrec` | Notes |
+|---|---|---:|---:|---:|---:|---:|---|
+| `UNREGULATED_I60` | `5060 Ti` | `1.000` | `1.000` | `0.353` | `18` | `1.00` | saturates |
+| `LP_GATED_I62A` | `5060 Ti` | `0.954` | **`0.093`** | **`0.003`** | `2` | **`1.00`** | stops when stalled (`SHAM`: `22` @ `0.32`) |
+| `DIVISIVE_NORM_I62B` | `5060 Ti` | `1.000` | `1.000` | `0.180` | `6` | **`1.00`** | strictly conserved `C_MaxRow=3.20` |
+| `PHASE_BLIND` | `3080 Ti` | `1.000` | `1.000` | `0.562` | `48` | `1.00` | runaway |
+| **`PHASE_CTC_REAL` (`K=0.55`)** | **`3080 Ti`** | **`0.330`** | **`0.000`** | **`0.000`** | **`4`** | **`1.00`** | **zero thermostat, 1 burst → earned quiet!** |
+| `PHASE_SHAM` (`K=0.55`) | `3080 Ti` | `0.406` | `0.000` | `0.000` | `0` | `0.00` | control |

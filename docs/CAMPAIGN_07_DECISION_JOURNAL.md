@@ -198,3 +198,15 @@ Tested `v4/apps/v4_eval_c07_metaregulation.cu` over 600 zero-input steps using W
 - **`GLOBAL_THERMOSTAT`**: `PeakU=1.000`, **`MaxU_End=1.000`** (failed — global mean blind to locally hot assemblies!), `MeanU_End=0.346`, `NewBridges=18`.
 - **`LOCAL_NO_RECIP`**: `PeakU=0.984`, **`MaxU_End=0.071`**, `MeanU_End=0.004`, `MeanRho=0.000`, `MetaDiv=0.339`, `NewBridges=0`.
 - **`LOCAL_METAREG_FULL` (`I61`)**: **`PeakU=0.983`**, **`MaxU_End=0.067` (`15×` reduction!)**, **`MeanU_End=0.004`**, `MeanRho=0.062`, `MeanEps=0.042`, **`MetaDiv=0.244`**, `NewBridges=0` (honest timescale trade-off: cooling outpaced bridge growth).
+
+---
+
+## Entry 15 — 2026-12-26 20:58 PST — Waves 13–14 Autonomous Shootout (`I62`, Both `x299` GPUs)
+
+Diagnosed Wave 12's saturation-vs-growth trade-off as a **conflation bug** (one scalar `u_k` playing both *opportunity* and *exhaustion*) + missing conservation/temporal gating. Tested 3 competing principles simultaneously across both GPUs:
+- **Wave 13A (`cuda:1`, RTX 5060 Ti, `wave13a_lp_vs_divnorm.json`):**
+  - `LP_GATED_I62A`: `PeakU=0.954`, `MaxU_End=0.093`, `MeanU_End=0.003`, `NewBridges=2` (`1.00` prec vs `SHAM 22` at `0.32` prec).
+  - `DIVISIVE_NORM_I62B`: strictly conserved `C_MaxRow=3.20` (vs `4.91`), `MeanU_End` halved (`0.353→0.180`), `NewBridges=6` (`1.00` prec).
+- **Wave 13B→14 (`cuda:0`, RTX 3080 Ti, `wave13b_kuramoto_ctc.json`):**
+  - Subcritical `K_cpl=0.14`: `0` bridges (`coh>0.72` never crossed below $K_c$).
+  - **Supercritical `K_cpl=0.55`:** **`PHASE_CTC_REAL`** hit **`PeakU=0.330`**, **`MaxU_End=0.000`**, **`MeanU_End=0.000`**, **`NewBridges=4` (`1.00` prec)** vs **`PHASE_SHAM` (`0` bridges)** and `PHASE_BLIND` (`MaxU_End=1.000`, `MeanU_End=0.562`). Pure, zero-thermostat earned quiet!

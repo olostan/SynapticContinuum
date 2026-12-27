@@ -1,0 +1,11 @@
+{
+  "experiment": "c07_wave13a_lp_vs_divnorm",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "laws": [
+    {"law": "UNREGULATED_I60", "peak_u": 1.0000, "max_u_end": 1.0000, "mean_u_end": 0.3527, "new_bridges": 18, "bridge_precision": 1.0000, "meta_div": 0.0000, "c_max_row": 4.9080},
+    {"law": "I61_OLD_METAREG", "peak_u": 0.9841, "max_u_end": 0.1022, "mean_u_end": 0.0077, "new_bridges": 2, "bridge_precision": 1.0000, "meta_div": 0.7057, "c_max_row": 4.8678},
+    {"law": "LP_GATED_I62A", "peak_u": 0.9543, "max_u_end": 0.0926, "mean_u_end": 0.0029, "new_bridges": 2, "bridge_precision": 1.0000, "meta_div": 0.0145, "c_max_row": 4.8710},
+    {"law": "DIVISIVE_NORM_I62B", "peak_u": 1.0000, "max_u_end": 1.0000, "mean_u_end": 0.1803, "new_bridges": 6, "bridge_precision": 1.0000, "meta_div": 0.0000, "c_max_row": 3.2000},
+    {"law": "LP_GATED_SHAM", "peak_u": 0.8642, "max_u_end": 0.1091, "mean_u_end": 0.0034, "new_bridges": 22, "bridge_precision": 0.3182, "meta_div": 0.0260, "c_max_row": 5.2747}
+  ]
+}
