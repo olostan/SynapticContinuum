@@ -221,3 +221,21 @@ Diagnosed Wave 12's saturation-vs-growth trade-off as a **conflation bug** (one 
    - `ctc`: **`mean_sel=0.4167`** (`-0.0162` vs `0.4329`), **`mean_p2=0.2951`** (`-0.0674` vs `0.3625`!), `ctcB=27.3`, `ctcE=33.0`, **`silC=514.3`** (`+26%`), `0` leaks / `0` NaNs.
 3. **`K=256` GPU Multi-Wave Metastable Cascade (`wave17b_scale_ctc_k256.json`, `3080 Ti`):**
    - `1/K` mean-field scaling yielded **`845 → 389 → 602 → 348 → 56 → 29 → 5 → 0 ...`** (`7/20` active windows, `2,274` bridges, `13/20` earned quiet windows) in **`86.24 ms` (`143.7 us/tick` on `32,640` pairs!)**.
+
+---
+
+## Entry 17 — 2026-12-26 21:46 PST — Waves 18–22 (`I64`): Diagnosing Structural Exhaustion, Adjacent-Possible Synthesis, Adaptive Metrics & Synergy
+
+**Root-cause diagnosis of `I60–I63` exhaustion:** Reading `scale_ctc_kernel` and `significance_field.cpp:1944` showed that `I60–I63` only perform **monotone edge addition over a static pairwise cosine matrix**. Scaling `K=12 → 256` increases pair budget (`66 → 32,640`) without changing the absorbing class, and interacting assemblies create zero new computational objects. Also fixed a runtime defect at `significance_field.cpp:1981` where coalition relaxation always seeded from `b.assemblies[0]` instead of the newly bridged pair `(k, j)`.
+
+1. **Waves 18A–19A — `I64A` Generative Relational Synthesis (`RTX 3080 Ti`, `n=16` seeds, `wave19a_adjacent_possible_v2.json`):**
+   - Bounded, strictly `is_observed=0` Gen-1 change vectors ($\Delta_{ij}=\text{unit}(h_j-h_i)$) unlock Gen-2 cross-domain analogies of change: **`Recall=0.906`**, **`PrecAny=0.565`**, **`TransGain=+0.237`** on an unseen domain (vs `0.000` `I63_STATIC_PAIRWISE` and `0.000` `SHAM`), **`0.00` spurious Gen-2 analogies** on the mundane quiet control (`10.0/12` quiet tail epochs), `0` observation leaks.
+   - **Real `StoryWorld C06` decoded Gen-2 analogies (Wave 18A Part 3, zero keywords/LLM):** `[#3]` **`delta_cos=0.562` vs `raw_g0=0.166` (lift `+0.396`)** linking *Alderbrook* `(4→10)` (*Hannah placed silver compass on windowsill → returned*) with *Pinehollow* `(81→86)` (*David placed ivory tuning fork on velvet tray → reached*); `[#5]` **`delta_cos=0.377` vs `raw_g0=-0.005`** linking *skiff jingle → Pip/compass* with *greenhouse crash → Mittens*.
+2. **Waves 18B–20B — `I64B` Simmballs-Inspired Multi-Scale Reciprocal Modulation & Adaptive Metric (`RTX 5060 Ti`, `n=16` seeds, `wave20b_simmballs_v3.json`):**
+   - Wave 18B exposed premature quiet cooling (`SIMMBALLS_FULL` `1.03×` vs `LOCAL_METRIC_NO_MACRO` `1.73×`, `ProbeAcc=0.688`).
+   - Wave 20B (`SIMMBALLS_V3`: decoupled metric refinement on verified bridges + sharpening-adaptive precision gate + LP-coupled earned quiet) achieved **`SubspaceSNR=1.94×`** (vs `1.00×` `I63`, `0.94×` sham), **`ProbeMargin=+0.155`** (`+0.408` swing vs `-0.253` `I63` / `-0.279` sham), **`FalseBr=34.5` (`3.1×` lower than unreg `107.6`)**, **`QuietEnd=0.851`** (mundane `1.000` quiet / `1.19` spurious bridges).
+3. **Wave 21A–21B — Live `continuum_v4_run --c07-adj-rel` Integration (`V4SF`, `sm_86` + `sm_120`):**
+   - **Live 3-min *StoryWorld C06* (`wave21a_live_i64a_3m.json`, `RTX 3080 Ti`, `seed=8301`, exact cohort `57/95`):** `gen1=33`, `gen2=3`, `cmod_retro_sweeps=70` (vs `66`), `expr=18` (vs `17`), `sel_err=0.5266` (vs `0.5272`), `0` leaks / `0` NaNs.
+   - **Fresh 3-seed unseen *Riverbend Almanac* (`wave21b_rb_i64a_3seed.json`, `RTX 5060 Ti`, `seeds 8401–8403`, exact cohort `81/159`):** `gen1=34.0` (`3/3`), `gen2=2.0` (`3/3`), `ctc_bridges=46.7` (vs `41.3`), `ctc_bursts=39.7` (vs `35.7`), **`silC=716.7`** (vs `671.0`, `+6.8%`), `sel_err=0.2550` (vs `0.2551`), `0` leaks / `0` NaNs.
+4. **Wave 22 — `I64AB` Synergy Test (`wave22_i64ab_synergy.json`, `RTX 3080 Ti`, `n=24` seeds):**
+   - In a doubly-hard 64D world (orthogonal domains + 56D nuisance noise on an 8D true transformation subspace), **`I64AB_COMBINED`** jumped **`Gen2Prec: 0.083 → 0.458` (`5.5×`)**, **`Gen2Rec: 0.004 → 0.035` (`8.75×`)**, **`UnseenTransGain: +0.197 → +0.306` (`+55%` vs `I64A` alone, `+0.185` sham, `+0.000` `I63`/`I64B`)**, and **`QuietEnd=0.982`**.

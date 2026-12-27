@@ -75,6 +75,7 @@ struct SignificanceConfig {
     DispositionLaw disp_law       = DispositionLaw::OFF; // C06: competing disposition / multiscale organization laws
     ReconLaw   c07_recon_law      = ReconLaw::OFF;       // C07: sustained dormant interests & predictive reconsideration
     bool       c07_phase_ctc      = false;               // C07 Wave 15 (I63): supercritical Kuramoto phase-gated CTC renewal
+    bool       c07_adj_rel        = false;               // C07 Wave 20 (I64A): endogenous Gen-1 change-vector & Gen-2 analogy synthesis
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -153,6 +154,8 @@ struct SignificanceStats {
     uint64_t c07_endo_coll_wakes     = 0;     // C07 Wave 9: wakes from internal cross-trajectory collisions!
     uint64_t c07_ctc_bursts          = 0;     // C07 Wave 15 (I63): spontaneous phase-gated CTC synthesis bursts!
     uint64_t c07_ctc_bridges         = 0;     // C07 Wave 15 (I63): new C_couple bridges created via phase alignment!
+    uint64_t c07_rel_gen1            = 0;     // C07 Wave 20 (I64A): synthesized Gen-1 relational change vectors (is_observed=0)
+    uint64_t c07_rel_gen2            = 0;     // C07 Wave 20 (I64A): discovered Gen-2 cross-assembly analogies of change!
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -514,6 +517,18 @@ private:
         float                        asm_omega[kSigMaxAssemblies]{};
         float                        asm_fatigue[kSigMaxAssemblies]{};
         uint8_t                      asm_phase_init     = 0u;
+        // C07 Wave 20 (I64A): Bounded pool of synthesized Gen-1 relational change nodes (strictly is_observed=0)
+        static constexpr size_t      kSigMaxRelNodes    = 32u;
+        struct RelChangeNode {
+            float    proto_delta[kCDim]{};
+            uint8_t  src_a       = 0u;
+            uint8_t  src_b       = 0u;
+            uint8_t  is_observed = 0u;  // Non-circularity invariant: ALWAYS 0!
+            uint8_t  active      = 0u;
+            uint32_t g2_mask     = 0u;  // Bitmask of already-discovered Gen-2 analogy partners
+        };
+        RelChangeNode                rel_nodes[kSigMaxRelNodes]{};
+        uint32_t                     rel_node_count     = 0u;
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };

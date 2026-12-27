@@ -1933,6 +1933,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                 }
                 // Detect transient supercritical phase-alignment windows between weakly-linked assemblies
                 int new_br = 0;
+                size_t last_bk = 0u, last_bj = 0u;
                 for (size_t k = 0; k < K && new_br < 2; ++k) {
                     for (size_t j = k + 1u; j < K && new_br < 2; ++j) {
                         const float coh = std::cos(b.asm_phase[k] - b.asm_phase[j]);
@@ -1969,6 +1970,70 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 c.hab *= 0.65f;
                             }
                         }
+
+                        // C07 Wave 20 (I64A): Synthesize a bounded Gen-1 relational CHANGE vector
+                        // delta_kj = unit(proto_j - proto_k) (STRICTLY is_observed = 0!) and collide it
+                        // against existing disjoint Gen-1 nodes to uncover Gen-2 analogies of change!
+                        if (cfg_.c07_adj_rel && b.rel_node_count < ContextBank::kSigMaxRelNodes) {
+                            float diff[kCDim]{};
+                            float dsq = 0.0f;
+                            for (uint32_t d = 0; d < kCDim; ++d) {
+                                diff[d] = b.assemblies[j].proto[d] - b.assemblies[k].proto[d];
+                                dsq += diff[d] * diff[d];
+                            }
+                            const float dnorm = std::sqrt(v4_maxf(0.0f, dsq));
+                            if (dnorm > 0.38f) {
+                                const float inv = 1.0f / dnorm;
+                                for (uint32_t d = 0; d < kCDim; ++d) diff[d] *= inv;
+                                bool dup = false;
+                                for (uint32_t r = 0; r < b.rel_node_count; ++r) {
+                                    if (b.rel_nodes[r].active &&
+                                        std::fabs(dot_n(diff, b.rel_nodes[r].proto_delta, kCDim)) > 0.96f) {
+                                        dup = true; break;
+                                    }
+                                }
+                                if (!dup) {
+                                    const uint32_t ri = b.rel_node_count++;
+                                    auto& rn = b.rel_nodes[ri];
+                                    std::memcpy(rn.proto_delta, diff, sizeof(diff));
+                                    rn.src_a = static_cast<uint8_t>(k);
+                                    rn.src_b = static_cast<uint8_t>(j);
+                                    rn.is_observed = 0u; // STRICT non-circularity invariant!
+                                    rn.active = 1u;
+                                    rn.g2_mask = 0u;
+                                    stats_.c07_rel_gen1 += 1ULL;
+
+                                    // Check for Gen-2 analogies-of-change against disjoint earlier Gen-1 nodes
+                                    for (uint32_t r = 0; r < ri; ++r) {
+                                        auto& prev = b.rel_nodes[r];
+                                        if (!prev.active) continue;
+                                        if (prev.src_a == k || prev.src_a == j || prev.src_b == k || prev.src_b == j) continue;
+                                        if ((prev.g2_mask & (1u << ri)) != 0u) continue;
+                                        const float asim = std::fabs(dot_n(rn.proto_delta, prev.proto_delta, kCDim));
+                                        if (asim < 0.48f) continue;
+
+                                        prev.g2_mask |= (1u << ri);
+                                        rn.g2_mask   |= (1u << r);
+                                        stats_.c07_rel_gen2 += 1ULL;
+                                        // Analogical structural coupling + reflective wakeup (m_hist/W_fwd/W_rev untouched!)
+                                        const float aw = v4_clamp(0.08f * asim, 0.03f, 0.25f);
+                                        float& ckra = b.C_couple[k * kSigMaxAssemblies + prev.src_a];
+                                        float& crak = b.C_couple[prev.src_a * kSigMaxAssemblies + k];
+                                        if (std::fabs(ckra) < 0.04f) { ckra = aw; crak = aw; }
+                                        for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                                            b.assemblies[k].m_ret[d] = v4_clamp(0.80f * b.assemblies[k].m_ret[d] + 0.20f * b.assemblies[prev.src_a].m_slow[d], -1.0f, 1.0f);
+                                            b.assemblies[prev.src_a].m_ret[d] = v4_clamp(0.80f * b.assemblies[prev.src_a].m_ret[d] + 0.20f * b.assemblies[k].m_slow[d], -1.0f, 1.0f);
+                                        }
+                                        if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
+                                            (void)b.recon.on_internal_collision(rn.proto_delta, prev.proto_delta,
+                                                                                v4_clamp(asim, 0.48f, 1.0f), 1u, lifetime_ms);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        last_bk = k; last_bj = j;
                         stats_.c07_ctc_bridges += 1ULL;
                         new_br += 1;
                     }
@@ -1977,9 +2042,11 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                     stats_.c07_ctc_bursts += 1ULL;
                     any_burst = true;
                     bank_version_.fetch_add(1ULL, std::memory_order_release);
-                    // Feed coalition relaxation from the newly bridged assembly!
-                    endo_update_assemblies_locked(b, b.assemblies[0].z_anchor, b.assemblies[0].proto,
+                    // Feed coalition relaxation from the ACTUAL newly bridged pair (fixing prior assemblies[0] bug!)
+                    endo_update_assemblies_locked(b, b.assemblies[last_bk].z_anchor, b.assemblies[last_bk].proto,
                                                   0.45f, 0.35f, lifetime_ms, b.max_public_release_seq);
+                    endo_update_assemblies_locked(b, b.assemblies[last_bj].z_anchor, b.assemblies[last_bj].proto,
+                                                  0.40f, 0.30f, lifetime_ms, b.max_public_release_seq);
                 }
             }
             if (any_burst) {

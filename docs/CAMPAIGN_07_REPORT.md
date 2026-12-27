@@ -187,3 +187,18 @@ Integrated `--c07-phase-ctc` directly into `SignificanceField::maybe_retrograde_
   - *(Honest variance note: `mean_sel` driven strongly by seed `8201`: `0.3919` vs `0.4896`; `no_ctc` slightly edged `8202–8203`.)*
 - **`K=256` GPU Multi-Wave Scale ([`wave17b_scale_ctc_k256.json`](campaign07_evidence/wave17b_scale_ctc_k256.json), `RTX 3080 Ti`, `32,640` pairs):**
   - `845 → 389 → 602 → 348 → 56 → 29 → 5 → 0 ...` (`7/20` active windows including rebounding wave 2, `2,274` bridges, `13/20` earned quiet windows) in **`86.24 ms` (`143.7 us/tick`)**.
+
+---
+
+### 11. Waves 18–22 — Escaping Static Pairwise Exhaustion (`I64`: Adjacent-Possible Synthesis, Adaptive Metrics & Synergy)
+
+Diagnosed why `I60–I63` always exhaust: `C_kj` only ever fills missing entries of a **static** pairwise cosine matrix. Also fixed `significance_field.cpp:1981` (coalition relaxation previously always seeded from `b.assemblies[0]` instead of the newly bridged pair `(k, j)`). See [`ideas/adjacent-possible-and-multiscale-modulation.md`](../ideas/adjacent-possible-and-multiscale-modulation.md) (`I64`).
+
+| Experiment | Device | Key Result | Control / Quiet Verification |
+|---|---|---|---|
+| **Wave 19A (`I64A` Adj-Possible)** [`wave19a`](campaign07_evidence/wave19a_adjacent_possible_v2.json) | `3080 Ti` | **`Recall=0.906`**, **`TransGain=+0.237`** (unseen domain), `PrecAny=0.565` | `I63` & `SHAM`: `0.000` / `+0.000`; mundane: **`0.00` spurious Gen-2**, `10.0/12` quiet tail |
+| **Wave 18A Real *StoryWorld C06*** [`wave18a`](campaign07_evidence/wave18a_adjacent_possible_i64a.json) | `3080 Ti` | `[#3]` *Alderbrook* `(4→10)` ↔ *Pinehollow* `(81→86)`: **`delta_cos=0.562` vs `raw_g0=0.166` (`+0.396` lift)** | zero keywords, zero LLM, strictly `is_observed=0` |
+| **Wave 20B (`I64B` `SIMMBALLS_V3`)** [`wave20b`](campaign07_evidence/wave20b_simmballs_v3.json) | `5060 Ti` | **`SNR=1.94×`**, **`Margin=+0.155`** (`+0.408` swing vs `I63`), `FalseBr=34.5` (`3.1×` < unreg) | `I63`: `1.00× / -0.253`, `SHAM`: `0.94× / -0.279`; **`QuietEnd=0.851`**, mundane `1.000` quiet |
+| **Wave 21A Live 3m *StoryWorld C06*** [`wave21a`](campaign07_evidence/wave21a_live_i64a_3m.json) | `3080 Ti` | **`gen1=33, gen2=3`**, `retSw=70` (vs `66`), `expr=18` (vs `17`), `sel=0.5266` (vs `0.5272`) | exact cohort `57/95`, `0` leaks / `0` NaNs |
+| **Wave 21B 3-Seed *Riverbend*** [`wave21b`](campaign07_evidence/wave21b_rb_i64a_3seed.json) | `5060 Ti` | **`gen1=34.0, gen2=2.0` (`3/3`)**, `bridges=46.7` (vs `41.3`), **`silC=716.7` (`+6.8%`)**, `sel=0.2550` | exact cohort `81/159`, `0` leaks / `0` NaNs |
+| **Wave 22 (`I64AB` Synergy)** [`wave22`](campaign07_evidence/wave22_i64ab_synergy.json) | `3080 Ti` | **`Gen2Prec=0.458` (`5.5×`)**, **`Gen2Rec=0.035` (`8.75×`)**, **`TransGain=+0.306` (`+55%`)** | `I64A`: `0.083 / +0.197`, `SHAM`: `0.083 / +0.185`, `I63`/`I64B`: `0.000`; **`QuietEnd=0.982`** |

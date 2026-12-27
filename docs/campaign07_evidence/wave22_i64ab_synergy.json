@@ -1,0 +1,12 @@
+{
+  "experiment": "c07_wave22_i64ab_synergy",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "seeds": 24,
+  "laws": [
+    {"law": "I63_STATIC", "subspace_snr": 1.000, "gen2_prec": 0.0000, "gen2_recall": 0.0000, "unseen_transfer_gain": 0.0000, "quiet_end": 1.0000},
+    {"law": "I64A_REL_ONLY", "subspace_snr": 1.000, "gen2_prec": 0.0833, "gen2_recall": 0.0042, "unseen_transfer_gain": 0.1974, "quiet_end": 0.8500},
+    {"law": "I64B_METRIC_ONLY", "subspace_snr": 1.414, "gen2_prec": 0.0000, "gen2_recall": 0.0000, "unseen_transfer_gain": 0.0000, "quiet_end": 0.9776},
+    {"law": "I64AB_SHAM", "subspace_snr": 0.958, "gen2_prec": 0.0833, "gen2_recall": 0.0042, "unseen_transfer_gain": 0.1853, "quiet_end": 0.9309},
+    {"law": "I64AB_COMBINED", "subspace_snr": 1.334, "gen2_prec": 0.4583, "gen2_recall": 0.0354, "unseen_transfer_gain": 0.3057, "quiet_end": 0.9816}
+  ]
+}

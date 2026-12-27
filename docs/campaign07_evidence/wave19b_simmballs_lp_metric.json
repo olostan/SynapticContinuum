@@ -1,0 +1,12 @@
+{
+  "experiment": "c07_wave19b_simmballs_lp_metric",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "seeds": 16,
+  "laws": [
+    {"law": "STATIC_METRIC_I63", "true_bridges": 90.06, "false_bridges": 8.81, "precision": 0.9191, "subspace_snr": 1.000, "probe_acc": 0.2500, "probe_margin": -0.1627, "quiet_end": 0.0000, "us_per_step": 102.89},
+    {"law": "LOCAL_METRIC_UNREG", "true_bridges": 103.94, "false_bridges": 113.81, "precision": 0.5138, "subspace_snr": 2.146, "probe_acc": 0.8750, "probe_margin": 0.3898, "quiet_end": 0.0000, "us_per_step": 136.23},
+    {"law": "SHAM_METRIC", "true_bridges": 90.06, "false_bridges": 8.88, "precision": 0.9187, "subspace_snr": 0.937, "probe_acc": 0.1875, "probe_margin": -0.1952, "quiet_end": 0.0000, "us_per_step": 133.28},
+    {"law": "SIMMBALLS_LP_METRIC", "true_bridges": 91.00, "false_bridges": 14.31, "precision": 0.8798, "subspace_snr": 1.127, "probe_acc": 0.3750, "probe_margin": -0.0361, "quiet_end": 0.9895, "us_per_step": 131.00}
+  ],
+  "mundane_quiet_control": {"spurious_bridges": 0.12, "quiet_end": 1.0000}
+}

@@ -428,6 +428,7 @@ int main(int argc, char** argv) {
             else if (rl == "nosilence") cfg.c07_recon_law = v4::ReconLaw::EXPLANATORY_NO_SILENCE;
         }
         else if (arg == "--c07-phase-ctc") cfg.c07_phase_ctc = true;
+        else if (arg == "--c07-adj-rel") { cfg.c07_phase_ctc = true; cfg.c07_adj_rel = true; }
         else if (arg == "--transplant-sig-from" && i + 1 < argc) cfg.transplant_sig_from_dir = argv[++i];
         else if (arg == "--transplant-sig-wendo-only") cfg.transplant_sig_part = v4::SigTransplantPart::WENDO_ONLY;
         else if (arg == "--transplant-sig-part" && i + 1 < argc) {

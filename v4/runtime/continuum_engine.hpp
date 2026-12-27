@@ -133,6 +133,7 @@ struct EngineConfig {
     bool            c06_enable_native_expr      = false;
     ReconLaw        c07_recon_law               = ReconLaw::OFF;
     bool            c07_phase_ctc               = false;
+    bool            c07_adj_rel                 = false;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -485,6 +486,8 @@ struct EngineMetrics {
     uint64_t c07_endo_coll_wakes         = 0;
     uint64_t c07_ctc_bursts              = 0;
     uint64_t c07_ctc_bridges             = 0;
+    uint64_t c07_rel_gen1                = 0;
+    uint64_t c07_rel_gen2                = 0;
 
     std::string backend_name;
     std::string device_name;
