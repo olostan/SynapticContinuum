@@ -152,3 +152,16 @@ Upgrades `I59` with **per-assembly `w_k(t)`**, **zero-initialized endogenous ten
 
 - Sample newly formed bridges (`C_init == 0.0`): `seq=5 ↔ seq=12` (*Old Arthur at boathouse dock* ↔ *orange whisker/river mud*, `sim=0.286`); `seq=4 ↔ seq=10` (*silver compass on windowsill* ↔ *Hannah returned to windowsill*, `sim=0.238`).
 - *Honest caveats:* `BridgePrec = 1.00` uses the intrinsic `<proto_k, proto_j> > 0.12` gate (`3.7×` above `HETERO_SHAM_PLAST 0.27`); `MaxU_End = 1.000` indicates `u_endo_birth` currently outpaces `u_resolve` and should be balanced homeostatically before full engine admission.
+
+### 8. Wave 12 — Three-Timescale Local Homeostatic Metaregulation (`I61`, [`wave12_homeostatic_metaregulation_i61.json`](campaign07_evidence/wave12_homeostatic_metaregulation_i61.json))
+Tested on Wave 11's **exact unfixed** parameters (`0.18 / 0.16 / 0.012`, zero manual retuning, 600 zero-input steps, `RTX 5060 Ti` `sm_120`):
+
+| Law | `PeakU` | `MaxU_End` | `MeanU_End` | `NewBridges` | `MeanRho` | `MeanEps` | `MetaDiv` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `UNREGULATED_I60` | `1.000` | `1.000` | `0.353` | `18` | `0.000` | `0.000` | `0.000` |
+| `GLOBAL_THERMOSTAT` | `1.000` | `1.000` | `0.346` | `18` | `0.000` | `0.000` | `0.000` |
+| `LOCAL_NO_RECIP` | `0.984` | `0.071` | `0.004` | `0` | `0.000` | `0.062` | `0.339` |
+| **`LOCAL_METAREG_FULL` (`I61`)** | **`0.983`** | **`0.067`** | **`0.004`** | `0` | **`0.062`** | **`0.042`** | **`0.244`** |
+
+- **`GLOBAL_THERMOSTAT` failed** (`MaxU_End = 1.000`); **`LOCAL_METAREG_FULL` preserved `PeakU = 0.983`**, self-cured `MaxU_End` **`15×` (`1.000 → 0.067`)**, and developed differentiated per-assembly regulatory laws (`MetaDiv = 0.244–0.339`).
+- *Honest trade-off:* `NewBridges` dropped `18 → 0` because metaregulatory cooling currently outpaces bridge growth — decoupling their timescales is the next step for preserving both self-regulation and recombinative discovery.

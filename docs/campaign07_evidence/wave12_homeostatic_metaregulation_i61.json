@@ -1,0 +1,10 @@
+{
+  "experiment": "c07_wave12_homeostatic_metaregulation_i61",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "laws": [
+    {"law": "UNREGULATED_I60", "peak_u": 1.0000, "max_u_end": 1.0000, "mean_u_end": 0.3527, "new_bridges": 18, "mean_rho": 0.0000, "mean_eps": 0.0000, "meta_div": 0.0000},
+    {"law": "GLOBAL_THERMOSTAT", "peak_u": 1.0000, "max_u_end": 1.0000, "mean_u_end": 0.3458, "new_bridges": 18, "mean_rho": 0.0000, "mean_eps": 0.0000, "meta_div": 0.0000},
+    {"law": "LOCAL_NO_RECIP", "peak_u": 0.9836, "max_u_end": 0.0710, "mean_u_end": 0.0043, "new_bridges": 0, "mean_rho": 0.0000, "mean_eps": 0.0625, "meta_div": 0.3389},
+    {"law": "LOCAL_METAREG_FULL", "peak_u": 0.9825, "max_u_end": 0.0667, "mean_u_end": 0.0042, "new_bridges": 0, "mean_rho": 0.0625, "mean_eps": 0.0424, "meta_div": 0.2436}
+  ]
+}

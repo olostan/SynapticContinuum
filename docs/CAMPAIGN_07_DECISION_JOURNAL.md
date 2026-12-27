@@ -188,3 +188,13 @@ Implemented `v4/apps/v4_eval_c07_hetero_adaptive_itinerancy.cu` (`u_k = 0.0` at 
 - **`HETERO_ADAPTIVE` (`I60`):** `RegDiv = 0.423` (vs `0.000` global), **`NewBridges = 18`**, **`BridgePrec = 1.00`** (`3.7×` vs `HETERO_SHAM_PLAST 0.27`), **`Theta_end = [2.60, 2.04, 2.40, 2.20]`**.
 - Decoded brand-new bridges (`C_init == 0.0`): `seq=5 ↔ seq=12` (*Old Arthur at boathouse dock* ↔ *orange whisker/river mud*, `sim=0.286`), `seq=4 ↔ seq=10` (*silver compass on windowsill* ↔ *Hannah returned to windowsill*, `sim=0.238`).
 - Honest caveats: `BridgePrec = 1.00` reflects the intrinsic `<proto_k, proto_j> > 0.12` gate (vs `0.27` shuffled); `MaxU_End = 1.000` shows `u_endo_birth` currently outpaces `u_resolve` and needs homeostatic damping in future integration.
+
+---
+
+## Entry 14 — 2026-12-26 20:51 PST — Wave 12 `I61` Three-Timescale Local Homeostatic Metaregulation (`RTX 5060 Ti`)
+
+Tested `v4/apps/v4_eval_c07_metaregulation.cu` over 600 zero-input steps using Wave 11's **exact unfixed** tension coeffs (`0.18 / 0.16 / 0.012`):
+- **`UNREGULATED_I60`**: `PeakU=1.000`, `MaxU_End=1.000`, `MeanU_End=0.353`, `NewBridges=18`, `MetaDiv=0.000`.
+- **`GLOBAL_THERMOSTAT`**: `PeakU=1.000`, **`MaxU_End=1.000`** (failed — global mean blind to locally hot assemblies!), `MeanU_End=0.346`, `NewBridges=18`.
+- **`LOCAL_NO_RECIP`**: `PeakU=0.984`, **`MaxU_End=0.071`**, `MeanU_End=0.004`, `MeanRho=0.000`, `MetaDiv=0.339`, `NewBridges=0`.
+- **`LOCAL_METAREG_FULL` (`I61`)**: **`PeakU=0.983`**, **`MaxU_End=0.067` (`15×` reduction!)**, **`MeanU_End=0.004`**, `MeanRho=0.062`, `MeanEps=0.042`, **`MetaDiv=0.244`**, `NewBridges=0` (honest timescale trade-off: cooling outpaced bridge growth).
