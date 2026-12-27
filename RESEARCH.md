@@ -1,58 +1,74 @@
 # Research in brief
 
-SynapticContinuum is an attempt to study computational development over time. Its central question is whether accumulated experience can change not only a system's predictions, but also the way it organizes subsequent internal computation.
+SynapticContinuum asks whether experience can change the way a persistent computational medium organizes its own subsequent activity, including intervals when it receives no new input. A useful test must distinguish changes caused by internal computation from changes due to time, replay, external inputs or a pretrained representation.
 
-The long-term interest is in processes that can revisit, revise or combine past experiences without an external request to do so. Those are research questions, not claims that the current implementation understands its environment or thinks as people do.
+## An experiment with Pip the cat
 
-## An experimental example
+In Campaign 06, two experimental instances shared an initial state. We exposed them to latent vectors from synthetic narratives describing gentle or erratic encounters with the same cat, Pip. Neither history contained an explicit emotion, valence or correct-answer label. Both were subsequently presented with the neutral observation from the README: "Pip appeared at the window."
 
-Suppose two experimental instances receive latent representations of different story histories. One has an unresolved thread about a missing ball; the other about a missing kite. Both then receive the same neutral observation, derived from a sentence about a visit to a bakery.
+The experiment compared several ways to represent history-dependent disposition: a shared global state, local receptors, a mechanism with interacting local assemblies and a wider modulatory field, and control conditions. Disposition here means a measured functional state that can influence subsequent computation, including memory access, inquiry and prediction.
 
-In a Campaign 05 mechanism test, the two histories led to different nonlinguistic inquiry proposals: one associated with an oak tree, the other with an orchard. No language model was called to choose the inquiry in that test. The proposals were latent vectors, not verbal questions.
+The table reports the Euclidean distance between the two instances' four-dimensional local disposition vectors for each cue. A useful difference should be specific to Pip, rather than affect every observation indiscriminately.
 
-A related test on a different story compared selective inquiry with random and indiscriminate probing. Selective inquiry recorded two target hits in six attempts; random inquiry recorded no hits in six attempts. However, the selective system's resolution error was worse than when inquiry was disabled. The experiment is small, and the result does not establish autonomous curiosity or improved understanding. It raises a more precise question: how can an unresolved concern be useful without repeatedly drawing attention away from new experiences?
+| Mechanism | Pip | Similar cat (Mittens) | Unrelated brass kettle |
+| --- | ---: | ---: | ---: |
+| Adaptation disabled | 0.0000 | 0.0000 | 0.0000 |
+| Shared global state | 0.0843 | 0.0843 | 0.0843 |
+| Local receptor only | 0.0424 | 0.0047 | 0.0109 |
+| Interacting multiscale state | 0.3043 | 0.0570 | 0.0055 |
 
-See [Campaign 05 report, §2B](docs/CAMPAIGN_05_REPORT.md), including the comparisons and their limitations. The [evaluation source](v4/apps/v4_eval_c05_inquiry_lab.cpp) and [compact evidence](docs/campaign05_evidence/) are available for inspection.
+The multiscale mechanism produced a much more cue-specific difference (reported Pip/kettle ratio 55.43). After four unrelated events and 30 seconds of silence assessed using elapsed-time decay, 57.2% of the initial Pip difference remained. The global comparison produced 18.7%.
 
-## What the experimental medium contains
+A separate controlled silence experiment asked whether reactivating memories could change their functional disposition through interactions among assemblies. At the endpoint, after silence and unrelated events with no new Pip input, the difference in slow state between intact and severed-coupling conditions was 0.0286 for Pip and 0.0020 for the kettle. A live 40-second zero-input fork experiment also observed four internal cascades and two synthesized latent payloads with coupling intact, versus none in five control branches.
 
-- A representation in continuous latent spaces, with candidate trajectories that can diverge and interact; predictions need not correspond to a known item or a word.
-- Learned associative and activity-silent traces, with changing significance and mechanisms that can reactivate older experiences.
-- Asynchronous computation across CPU and accelerator resources, with a checkpoint/fork system, observation tools and replaceable sensory or expressive interfaces.
+These are encouraging mechanistic observations from small, synthetic tests. The cue-specific state difference is a property of the designed mechanism, not a measurement of feelings or semantic understanding. The separate silence experiments probe a narrower question: whether internal interactions contribute to persistent state change without new sensory evidence.
 
-These are deliberately engineered mechanisms, not evidence of emergence by themselves. Whether their interactions produce useful new organization must be tested. Pretrained encoders bring their own semantic priors; optional external model interfaces have to be distinguished from native computation in every relevant experiment.
+**Where simpler approaches win.** On a short disjoint story (*Pinehollow*), an ordinary online gated recurrent baseline achieved a lower one-step cosine error than the multiscale mechanism (0.4259 vs 0.4359). Across eight fresh short cold-start runs, the multiscale and disabled variants were almost indistinguishable (0.4087 vs 0.4088 mean error). Earlier purported checkpoint forks were found to have started cold; the team retained those results under their corrected description and performed genuine forks. Three subsequent matched-prefix fork seeds gave promising directional results for the intact mechanism, but the forecast counts differed between arms, limiting causal attribution.
 
-## A few places to examine the evidence
+Read the [C06 report](https://github.com/olostan/SynapticContinuum/blob/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/docs/CAMPAIGN_06_REPORT.md) (executive summary and §2), [disposition laboratory source](https://github.com/olostan/SynapticContinuum/blob/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/v4/apps/v4_eval_c06_disposition_lab.cpp), [baseline evaluation](https://github.com/olostan/SynapticContinuum/blob/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/v4/apps/v4_eval_c06_baselines_and_expr.cpp), and [compact evidence](https://github.com/olostan/SynapticContinuum/tree/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/docs/campaign06_evidence/) for the full comparisons, controls and limitations.
 
-| Investigation | Starting point | Important qualification |
-| --- | --- | --- |
-| Reciprocal endogenous activity | [Campaign 03 report](docs/CAMPAIGN_03_REPORT.md) | An uninterrupted 95-minute reference lifetime included silence windows. The report distinguishes feedback reorganization from content transfer and downgrades a confounded transplant pilot. |
-| Content-dependent memory access | [Campaign 04 report](docs/CAMPAIGN_04_REPORT.md) | Controlled mechanism tests compare selective retrograde reactivation, latent causes and conventional alternatives. Some effects depend on the chosen representation and test regime. |
-| Inquiry and competing interpretations | [Campaign 05 report](docs/CAMPAIGN_05_REPORT.md) | Results are mixed: more selective inquiry is not automatically better prediction. Later improvements require matched prospective cohorts and further validation. |
+## What runs where?
 
-The stable research snapshot for this introduction is the [accepted Campaign 05 revision, 6899866](https://github.com/olostan/SynapticContinuum/tree/6899866f6b6a6a375bc0e7281b8eb98905cbae49). Subsequent development and its review can be followed in the [pull requests](https://github.com/olostan/SynapticContinuum/pulls). Open PRs are exploratory; merge acceptance is an internal review milestone, not peer review.
-
-A candidate for the first scientific publication is tracked in [issue #115](https://github.com/olostan/SynapticContinuum/issues/115): whether internal activity during intervals without new input changes acquired organization and subsequent behavior, relative to appropriate control systems. A new, independently reproducible confirmation is still needed.
-
-## How to examine the implementation
-
-The active runtime lives in [v4/](v4/). The [Makefile](v4/Makefile) provides build targets for Linux and macOS, including a header check:
-
-```sh
-make -C v4 check-headers
+```text
+Experience (e.g. story observations)
+         |
+External encoder / precomputed vectors
+         |
+         v
+Native medium: latent trajectories, adaptive memory,
+local assemblies <-> wider modulation, internal activity
+         |
+         v
+Observation, stored state, comparisons and controlled forks
 ```
 
-This is a build sanity check, not a reproduction of a scientific result. The individual campaign reports and their evidence directories are the starting points for inspecting the experiments. Some histories, embedding inputs and raw telemetry depend on the original research environment; a self-contained external reproduction package is a publication-track deliverable, not something we claim to have completed.
+Inputs can carry priors from a pretrained encoder. The native CPU/CUDA/Metal runtime evolves the resulting latent state, including during silence. Vivarium provides observation and controlled intervention; optional external model interfaces can be attached separately. The Pip mechanism test uses supplied vectors, and the C06 native-expression experiments did not attach a live language-model verbalizer.
+
+Related foundations include [complementary learning systems](https://pubmed.ncbi.nlm.nih.gov/7624455/) (McClelland, McNaughton & O'Reilly, 1995), which distinguish fast and slower forms of memory acquisition and consolidation, and [activity-silent working memory](https://pubmed.ncbi.nlm.nih.gov/26051384/) (Stokes, 2015), which motivates considering latent state as well as ongoing activity. Our computational hypothesis is about the causal contribution of native, experience-dependent internal processes to subsequent organization; conventional recurrent and associative memory systems may account for some or all of the observed effects.
+
+## Other results
+
+| Investigation | Starting point | Finding or open question |
+| --- | --- | --- |
+| Endogenous activity | [Campaign 03](https://github.com/olostan/SynapticContinuum/blob/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/docs/CAMPAIGN_03_REPORT.md) | A 95-minute reference lifetime included silence windows; a confounded transfer pilot was downgraded. |
+| Selective memory access | [Campaign 04](https://github.com/olostan/SynapticContinuum/blob/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/docs/CAMPAIGN_04_REPORT.md) | Controlled tests examine retrograde reactivation and conventional alternatives. |
+| Selective inquiry | [Campaign 05](https://github.com/olostan/SynapticContinuum/blob/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/docs/CAMPAIGN_05_REPORT.md) | Two target hits in six selective attempts versus zero in six random attempts, with worse resolution error when selective inquiry interfered with ongoing experience. |
+| Learned dispositions and silence | [Campaign 06](https://github.com/olostan/SynapticContinuum/blob/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/docs/CAMPAIGN_06_REPORT.md) | The Pip tests above, with selective history effects and limitations against standard baselines. |
+
+This introduction is anchored to the [accepted Campaign 06 revision](https://github.com/olostan/SynapticContinuum/tree/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa) ([PR #114](https://github.com/olostan/SynapticContinuum/pull/114)). It is an internally reviewed exploratory research snapshot; independent replication and external scientific assessment remain outstanding.
+
+## Examine or reproduce the work
+
+The [v4 runtime](https://github.com/olostan/SynapticContinuum/tree/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/v4) and [Makefile](https://github.com/olostan/SynapticContinuum/blob/8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa/v4/Makefile) are available. From a checkout of the reference revision, `make -C v4 check-headers` checks the build headers.
+
+A self-contained, single-command CPU reproduction of a narrow claim is the next publication-artifact priority in [issue #115](https://github.com/olostan/SynapticContinuum/issues/115). The existing disposition lab is a candidate; publication preparation must package shareable input vectors, controls, source/configuration and exact expected measurements, check it on a fresh machine, and state the build and run times. Some existing experiments still depend on local inputs or raw telemetry that are not in Git.
 
 ## Research notebook
-
-The original project documents, historical decisions and unsuccessful experiments remain part of the record:
 
 - [Vision](VISION.md), [theory](THEORY.md), [foundations](FOUNDATIONS.md), [research atlas](ATLAS.md)
 - [Vivarium](VIVARIUM.md), [research method](RESEARCH_METHOD.md), [experimentation protocol](EXPERIMENTATION.md), [agent operating instructions](AGENTS.md)
 - [Roadmap](ROADMAP.md), [ideas](ideas/README.md), [literature and sources](SOURCES.md), [research landscape](RESEARCH_LANDSCAPE.md), [research fleet](RESEARCH_FLEET.md)
 - [Experiments](experiments/), [findings](research/findings/), [prototypes](prototypes/), [notes](notes/), [archive](archive/)
+- [Collaboration](COLLABORATION.md) and [selected historical contribution record](docs/RESEARCH_CONTRIBUTIONS.md)
 
-The [December 14 transition record](notes/2026-12-14-morphogenetic-era.md) and [earlier README](https://github.com/olostan/SynapticContinuum/blob/6899866f6b6a6a375bc0e7281b8eb98905cbae49/README.md) explain earlier iterations of the project. Some historical documents still refer to their original campaign or file locations.
-
-Feedback that would help most: related research the project has missed, alternative interpretations of a result, a simpler competing model, or a test that could distinguish a useful internal process from ordinary associative replay.
+The [December 14 transition record](notes/2026-12-14-morphogenetic-era.md) and [earlier README](https://github.com/olostan/SynapticContinuum/blob/6899866f6b6a6a375bc0e7281b8eb98905cbae49/README.md) describe earlier iterations. The full repository history includes abandoned proposals, corrections and negative evidence.
