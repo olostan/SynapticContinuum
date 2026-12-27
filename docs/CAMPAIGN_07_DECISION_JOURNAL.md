@@ -148,3 +148,13 @@ Observed **`L_LONG_10M`** live through `v4/tools/vivarium_inspect.py` (`x299 cud
 - Forecast error improved across lifetime: `sel_err: 0.7307 → 0.5950`, `p2_err: 0.6029 → 0.4896`.
 - Genuine 60s silence window (`t=120.3..180.4s`): `silC: 382 → 395`, **`expr: 17 → 19`** (`18/19` silence-synthesized, `284` quiet skips = `93.7%` quiet), **`0` spurious reflective polling** (`swp: 60 → 60`, `5,856` total retro quiet skips).
 - Honest observation: corpus exhausted at `t=78.2s`; `t=180..600s` demonstrated stable post-story legitimate quiet (`0` drift, `0` runaway activity), confirming multi-story interleaved streams are needed for multi-hour continuous development.
+
+---
+
+## Entry 10 — 2026-12-26 20:01 PST — Wave 8 Forensic Diagnosis & Endogenous Renewal Breakthrough (`I58`)
+
+**Forensic finding on `L_LONG_10M`:** The GPU was **not** idle after `t=150s` (`batches_executed: 71,667 → 285,322`), yet *every* cognitive/reflective/expressive loop froze (`astSw: 90→90`, `retSw: 79→79`, `retSk: 1,405→5,846`, `silC: 395→395`, `expr: 19→19`, `exSk: 60→284`, `c7sw: 60→60`). Root causes: (1) one-way terminal `SETTLED`/`DISENGAGED` sinks in `ReflectiveInterestField` with zero endogenous cross-memory trigger; (2) `77/134` `is_silence=1` placeholders in `StoryWorld C06` turning into fake `-0.73` anti-correlations under `-mu` mean-centering; (3) unidirectional habituation ratchets (`cue.hab`, `concern.hab`, `expr_hab`).
+
+**Solution (`I58`, `wave8_endogenous_renewal.json`):** Bounded `O(1)` non-periodic cross-memory tension discovery (`rel_ab >= θ_rel && tension_ab = rel_ab*(1 - dir_sim) >= θ_ten`, `is_observed = false`, automatic earned quiet once pair cursor finishes).
+- Controlled `n=32`: **`ENDO_RECOMB_REAL` `clash_discovered = 1.00`** (`mundane_false_pos = 0.00`, `ticks_to_quiet = 3.0`) vs `0.00` `SHAM` and `0.00` `NO_ENDO_RECOMB`.
+- Real *Alderbrook* pure silence (`34` non-silence items, `523` pairs, `131` ticks to earned quiet, `29` discoveries): **#1 tension (`1.047`)** linked `seq=2` (*Pip calm on porch with bell collar*) ↔ `seq=12` (*orange whisker and damp river mud*), pulling witness **`seq=66`** (*Pip already asleep on porch with bell collar*, `sim=0.62`).

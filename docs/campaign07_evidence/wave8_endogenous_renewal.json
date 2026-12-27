@@ -1,0 +1,13 @@
+{
+  "experiment": "c07_wave8_endogenous_renewal",
+  "real_discoveries": [
+    {"tick": 9, "seq_a": 2, "seq_b": 12, "rel_ab": 0.6388, "tension_ab": 1.0470, "pred_cos": -0.2947, "witness_seq": 66, "witness_sim": 0.6200, "is_observed": false},
+    {"tick": 103, "seq_a": 35, "seq_b": 56, "rel_ab": 0.5547, "tension_ab": 0.8625, "pred_cos": -0.1536, "witness_seq": 19, "witness_sim": 0.6889, "is_observed": false},
+    {"tick": 1, "seq_a": 1, "seq_b": 11, "rel_ab": 0.5498, "tension_ab": 0.8520, "pred_cos": -0.2030, "witness_seq": 4, "witness_sim": 0.4035, "is_observed": false},
+    {"tick": 130, "seq_a": 65, "seq_b": 73, "rel_ab": 0.5156, "tension_ab": 0.7814, "pred_cos": -0.2301, "witness_seq": 66, "witness_sim": 0.5187, "is_observed": false},
+    {"tick": 130, "seq_a": 64, "seq_b": 73, "rel_ab": 0.5060, "tension_ab": 0.7621, "pred_cos": -0.1922, "witness_seq": 65, "witness_sim": 0.5113, "is_observed": false},
+    {"tick": 9, "seq_a": 2, "seq_b": 10, "rel_ab": 0.5056, "tension_ab": 0.7613, "pred_cos": -0.1960, "witness_seq": 66, "witness_sim": 0.6458, "is_observed": false},
+    {"tick": 10, "seq_a": 2, "seq_b": 21, "rel_ab": 0.5008, "tension_ab": 0.7516, "pred_cos": -0.3358, "witness_seq": 36, "witness_sim": 0.5714, "is_observed": false},
+    {"tick": 8, "seq_a": 2, "seq_b": 5, "rel_ab": 0.4968, "tension_ab": 0.7437, "pred_cos": -0.1856, "witness_seq": 12, "witness_sim": 0.5348, "is_observed": false}
+  ]
+}
