@@ -1,0 +1,16 @@
+{
+  "experiment": "c08_wave1b_local_geometry",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "l2_mib": 32.00,
+  "seeds": 24,
+  "part1_rotated_hetero": [
+    {"law": "STATIC_ISO", "subspace_align": 0.0000, "hetero_spec": 0.2541, "remote_recall": 0.0000, "quiet_end": 1.0000},
+    {"law": "DIAGONAL_I64B", "subspace_align": 0.0000, "hetero_spec": 0.2588, "remote_recall": 0.0000, "quiet_end": 0.8500},
+    {"law": "SHAM_SUBSPACE", "subspace_align": 0.1740, "hetero_spec": 0.2741, "remote_recall": 0.0000, "quiet_end": 0.9378},
+    {"law": "HETERO_SUBSPACE_I67", "subspace_align": 0.6375, "hetero_spec": 0.6290, "remote_recall": 0.9792, "quiet_end": 0.9378}
+  ],
+  "part2_l2_bench": [
+    {"K": 32, "us_per_tick": 33.09},
+    {"K": 256, "us_per_tick": 40.96}
+  ]
+}

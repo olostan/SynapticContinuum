@@ -409,10 +409,11 @@ int main(int argc, char** argv) {
         else if (arg == "--c06-disp-law" && i + 1 < argc) {
             std::string dl = argv[++i];
             if (dl == "off") cfg.c06_disp_law = v4::DispositionLaw::OFF;
-            else if (dl == "global") cfg.c06_disp_law = v4::DispositionLaw::GLOBAL_ONLY;
-            else if (dl == "receptor") cfg.c06_disp_law = v4::DispositionLaw::RECEPTOR_ONLY;
-            else if (dl == "multiscale") cfg.c06_disp_law = v4::DispositionLaw::MULTISCALE_FULL;
-            else if (dl == "sham") cfg.c06_disp_law = v4::DispositionLaw::SHAM_DISP;
+            else if (dl == "global" || dl == "global_only") cfg.c06_disp_law = v4::DispositionLaw::GLOBAL_ONLY;
+            else if (dl == "receptor" || dl == "receptor_only") cfg.c06_disp_law = v4::DispositionLaw::RECEPTOR_ONLY;
+            else if (dl == "multiscale" || dl == "multiscale_full") cfg.c06_disp_law = v4::DispositionLaw::MULTISCALE_FULL;
+            else if (dl == "sham" || dl == "sham_disp") cfg.c06_disp_law = v4::DispositionLaw::SHAM_DISP;
+            else { std::cerr << "Unknown --c06-disp-law: " << dl << "\n"; return 2; }
         }
         else if (arg == "--c06-sever-coupling") cfg.c06_sever_coupling = true;
         else if (arg == "--c06-freeze-disp") cfg.c06_freeze_disp = true;
@@ -429,6 +430,9 @@ int main(int argc, char** argv) {
         }
         else if (arg == "--c07-phase-ctc") cfg.c07_phase_ctc = true;
         else if (arg == "--c07-adj-rel") { cfg.c07_phase_ctc = true; cfg.c07_adj_rel = true; }
+        else if (arg == "--c08-self-dev") { cfg.c07_phase_ctc = true; cfg.c07_adj_rel = true; cfg.c08_self_dev = true; cfg.c08_calibrated_recon = true; }
+        else if (arg == "--c08-op-sham") { cfg.c07_phase_ctc = true; cfg.c07_adj_rel = true; cfg.c08_self_dev = true; cfg.c08_op_sham = true; cfg.c08_calibrated_recon = true; }
+        else if (arg == "--c08-calibrated-recon") { cfg.c08_calibrated_recon = true; }
         else if (arg == "--transplant-sig-from" && i + 1 < argc) cfg.transplant_sig_from_dir = argv[++i];
         else if (arg == "--transplant-sig-wendo-only") cfg.transplant_sig_part = v4::SigTransplantPart::WENDO_ONLY;
         else if (arg == "--transplant-sig-part" && i + 1 < argc) {

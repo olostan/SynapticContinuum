@@ -76,6 +76,9 @@ struct SignificanceConfig {
     ReconLaw   c07_recon_law      = ReconLaw::OFF;       // C07: sustained dormant interests & predictive reconsideration
     bool       c07_phase_ctc      = false;               // C07 Wave 15 (I63): supercritical Kuramoto phase-gated CTC renewal
     bool       c07_adj_rel        = false;               // C07 Wave 20 (I64A): endogenous Gen-1 change-vector & Gen-2 analogy synthesis
+    bool       c08_self_dev       = false;               // C08 (I66+I67+I68): first-class temporal operators + local subspace geometry + calibrated recon
+    bool       c08_op_sham        = false;               // C08 causal control: random orthonormal sham operators & subspaces
+    bool       c08_calibrated_recon = false;             // C08 (I68): evidence-deduplicated fixed-point reconsideration (zero repeat drift)
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -157,6 +160,12 @@ struct SignificanceStats {
     uint64_t c07_rel_gen1            = 0;     // C07 Wave 20 (I64A): synthesized Gen-1 relational change vectors (is_observed=0)
     uint64_t c07_rel_gen2            = 0;     // C07 Wave 20 (I64A): discovered Gen-2 cross-assembly analogies of change!
     uint64_t c07_rel_rev             = 0;     // C07 Wave 24 (I65A): signed reversals (-T) triggering Delta^(2) meta-surprise!
+    uint64_t c08_ops_extracted       = 0;     // C08 (I66): temporally oriented operators extracted from observed transitions
+    uint64_t c08_remote_awakenings   = 0;     // C08 (I66+I67): remote low-raw-cosine assembly links awakened via operator+subspace
+    uint64_t c08_op_hyp_proposals    = 0;     // C08 (I68): endogenous hypotheses proposed to ReflectiveInterestField (is_observed=0)
+    uint64_t c08_op_hyp_wins         = 0;     // C08 (I68): endogenous operator hypotheses winning against observed clues
+    uint64_t c08_op_quiet_skips      = 0;     // C08: earned-quiet skips once operator extraction & application saturate
+    uint64_t c08_op_pred_hits        = 0;     // C08: silence-time matured-operator writes into W_endo_256 (is_observed=0)
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -368,6 +377,39 @@ public:
                                  uint8_t scope_kind,
                                  BankAssemblyDiag& out) const;
 
+    // C08 read-only diagnostic: inspect acquired temporal operators & remote awakening traces
+    struct OpDiag {
+        uint64_t op_id          = 0ULL;
+        uint64_t top_src_seq_a  = 0ULL;
+        uint64_t top_dst_seq_a  = 0ULL;
+        uint64_t top_src_seq_b  = 0ULL;
+        uint64_t top_dst_seq_b  = 0ULL;
+        float    loo_coh        = 0.0f;
+        uint32_t support_count  = 0u;
+        uint8_t  is_observed    = 0u;
+        uint8_t  active         = 0u;
+    };
+    struct RemoteAwakenTrace {
+        uint64_t op_id       = 0ULL;
+        uint64_t seq_from    = 0ULL;
+        uint64_t seq_to      = 0ULL;
+        float    raw_cos     = 0.0f;
+        float    sub_cos     = 0.0f;
+        uint64_t lifetime_ms = 0ULL;
+    };
+    struct BankOperatorDiag {
+        uint32_t n_obs_transitions = 0u;
+        uint32_t n_ops             = 0u;
+        uint32_t n_remote_traces   = 0u;
+        uint8_t  op_quiet          = 0u;
+        float    sensory_drive_ema = 0.0f;
+        OpDiag   ops[6]{};
+        RemoteAwakenTrace traces[16]{};
+    };
+    bool inspect_bank_operators(uint32_t time_domain_id,
+                                uint8_t scope_kind,
+                                BankOperatorDiag& out) const;
+
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
@@ -535,6 +577,55 @@ private:
         };
         RelChangeNode                rel_nodes[kSigMaxRelNodes]{};
         uint32_t                     rel_node_count     = 0u;
+        // C08 (I66+I67+I68): First-Class Temporal Transformation Operators & Local Subspace Geometry
+        static constexpr size_t      kMaxObsTransitions = 64u;
+        static constexpr size_t      kMaxOpNodes        = 6u;
+        static constexpr size_t      kSubspaceRank      = 2u;
+        static constexpr size_t      kMaxRemoteTraces   = 16u;
+        struct ObsTransition {
+            float    x_prev[kCDim]{};
+            float    x_curr[kCDim]{};
+            float    delta[kCDim]{};       // Temporally oriented unit(x_curr - x_prev), strictly is_observed=1!
+            float    z_delta_256[V4_DIM]{}; // Temporally oriented 256D shift for direct predictive transfer
+            uint64_t src_seq     = 0ULL;
+            uint64_t dst_seq     = 0ULL;
+            uint8_t  is_observed = 1u;
+            uint8_t  pad[7]{};
+        };
+        struct OpNode {
+            float    dir[kCDim]{};          // Learned rotation-invariant temporal operator in 64D
+            float    dir_256[V4_DIM]{};     // Corresponding 256D shift vector for foreground prediction
+            float    loo_coh        = 0.0f; // Leave-one-out coherence across distinct observed transitions
+            uint32_t support_count  = 0u;
+            uint64_t op_id          = 0ULL;
+            uint64_t top_src_seq_a  = 0ULL;
+            uint64_t top_dst_seq_a  = 0ULL;
+            uint64_t top_src_seq_b  = 0ULL;
+            uint64_t top_dst_seq_b  = 0ULL;
+            uint32_t applied_mask   = 0u;   // Bitmask of assemblies already probed with this operator
+            uint8_t  proposed_recon = 0u;   // 1 once proposed to ReflectiveInterestField
+            uint8_t  is_observed    = 0u;   // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active         = 0u;
+            uint8_t  pad            = 0u;
+        };
+        struct AsmSubspace {
+            float    U[kSubspaceRank][kCDim]{}; // Rotation-invariant local rank-2 orthonormal subspace (I67)
+            float    lp_ema   = 0.5f;           // Local learning-progress EMA for earned quiet
+            uint8_t  init     = 0u;
+            uint8_t  pad[3]{};
+        };
+        std::vector<ObsTransition>   obs_transitions;
+        size_t                       obs_trans_cursor   = 0u;
+        OpNode                       op_nodes[kMaxOpNodes]{};
+        uint32_t                     op_node_count      = 0u;
+        uint64_t                     next_op_id         = 1ULL;
+        uint8_t                      op_dirty           = 0u;
+        uint8_t                      op_quiet           = 0u;
+        uint64_t                     last_real_obs_ms   = 0ULL;
+        float                        sensory_drive_ema  = 0.0f;
+        AsmSubspace                  asm_subspaces[kSigMaxAssemblies]{};
+        RemoteAwakenTrace            remote_traces[kMaxRemoteTraces]{};
+        uint32_t                     remote_trace_count = 0u;
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };

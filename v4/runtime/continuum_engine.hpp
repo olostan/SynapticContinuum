@@ -134,6 +134,9 @@ struct EngineConfig {
     ReconLaw        c07_recon_law               = ReconLaw::OFF;
     bool            c07_phase_ctc               = false;
     bool            c07_adj_rel                 = false;
+    bool            c08_self_dev                = false; // C08 (I66+I67+I68): first-class temporal operators + local subspaces + calibrated recon
+    bool            c08_op_sham                 = false; // C08 causal control: random orthonormal sham operators & subspaces
+    bool            c08_calibrated_recon        = false; // C08 (I68): calibrated fixed-point posterior (zero repeat drift)
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -489,6 +492,12 @@ struct EngineMetrics {
     uint64_t c07_rel_gen1                = 0;
     uint64_t c07_rel_gen2                = 0;
     uint64_t c07_rel_rev                 = 0;
+    uint64_t c08_ops_extracted           = 0;
+    uint64_t c08_remote_awakenings       = 0;
+    uint64_t c08_op_hyp_proposals        = 0;
+    uint64_t c08_op_hyp_wins             = 0;
+    uint64_t c08_op_quiet_skips          = 0;
+    uint64_t c08_op_pred_hits            = 0;
 
     std::string backend_name;
     std::string device_name;
@@ -680,6 +689,8 @@ private:
     uint64_t                              last_ast_sweep_ms_ = 0;
     std::unique_ptr<SignificanceField>    significance_field_;
     uint64_t                              last_sig_sweep_ms_ = 0;
+    uint64_t                              last_obs_ingested_count_ = 0;
+    uint64_t                              last_real_obs_sim_ms_ = 0;
     uint64_t                              last_c05_inquiry_ms_ = 0;
     uint64_t                              last_c06_expr_ms_ = 0;
     uint64_t                              c05_inquiry_rng_ = 0xC051A712ULL;

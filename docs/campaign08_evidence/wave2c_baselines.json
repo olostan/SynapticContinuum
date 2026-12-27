@@ -1,0 +1,10 @@
+{
+  "experiment": "c08_wave2c_baselines",
+  "seeds": 32,
+  "models": [
+    {"model": "ONLINE_MLP_2LAYER", "remote_awaken": 0.9688, "unseen_t1_gain": 0.0903, "unseen_t2_gain": -0.0935, "null_spurious": 1.0000, "null_quiet": 0.0000},
+    {"model": "EPISODIC_KNN_DELTA", "remote_awaken": 1.0000, "unseen_t1_gain": 0.2370, "unseen_t2_gain": -0.0588, "null_spurious": 1.0000, "null_quiet": 0.0000},
+    {"model": "UNGATED_PCA_DELTA", "remote_awaken": 1.0000, "unseen_t1_gain": 0.2520, "unseen_t2_gain": 0.1234, "null_spurious": 3.0000, "null_quiet": 0.0000},
+    {"model": "OP_FIELD_I66_I67", "remote_awaken": 1.0000, "unseen_t1_gain": 0.2520, "unseen_t2_gain": 0.1234, "null_spurious": 0.0000, "null_quiet": 1.0000}
+  ]
+}

@@ -1,0 +1,100 @@
+# SynapticContinuum V4 — Campaign 08 Scientific & Developmental Report ("The Self-Developing Continuum")
+
+**Issue:** [#120](https://github.com/olostan/SynapticContinuum/issues/120)  
+**Branch:** `feat/v4-dev-campaign-08`  
+**Starting `main`:** `3a37a8e1752bbd589afb67295c6980a4e4860ce6` (merged PR #119)  
+**Durable Idea Paper:** [`ideas/first-class-temporal-operators-and-local-subspaces.md`](../ideas/first-class-temporal-operators-and-local-subspaces.md) (`I66–I68`)  
+**Decision Journal:** [`docs/CAMPAIGN_08_DECISION_JOURNAL.md`](CAMPAIGN_08_DECISION_JOURNAL.md)  
+**Compact Evidence:** [`docs/campaign08_evidence/`](campaign08_evidence/)  
+**Roadmap Alignment:** Primarily **G2** (endogenous developmental yield) connected to **G4** (revisable experience-grounded organization). **No automatic gate promotion; no self-merge.** No claim of subjective experience, consciousness, or human emotion.
+
+---
+
+## Executive Summary
+
+Campaign 08 investigated Issue #120's central question: *how can a persistent, nonlinguistic computational medium whose sensory input has ended move beyond exhausting a fixed pairwise similarity graph — turning its own acquired transformations and local geometry into first-class participants that awaken previously remote memories, propose testable new hypotheses, alter downstream organization, and then earn genuine quiet?*
+
+Forensic inspection of the post-Campaign-07 live runtime (`v4/runtime/significance_field.cpp`, `reflective_interest_field.hpp`, `continuum_engine.cpp`) and C07's standalone labs (`wave22`, `wave24b`) identified five concrete structural bottlenecks:
+1. **Passive, slot-ordered `RelChangeNode[32]`:** computed `unit(proto_j - proto_k)` ordered by slot index `k < j` (not observed temporal order) and was never read by `W_endo_256`, `query_interpretation`, or assembly geometry.
+2. **Axis-alignment fragility in C07 `I64B`:** diagonal metric `g[D]` relied on axis-aligned synthetic coordinates (`dims 0..7`) and **collapsed completely (`RemRecall = 0.000`)** under arbitrary $O(64)$ orthogonal rotations.
+3. **Repeated-clue relaxation drift in `ReflectiveInterestField`:** re-applying stored clues on every sweep drifted **`0.3156`** over 10 sweeps with zero new evidence and caused **`100%` false overconfidence** on a single weak `0.12` clue.
+4. **End-of-corpus silence blindspot & starved reflective sweeps:** `DevWorldC02::in_silence_window()` remained `false` after corpus exhaustion, and `b.recon.silence_sweep()` was only invoked inside the concern-revival path.
+5. **Silent CLI defect caught by Independent Review:** `--c06-disp-law multiscale_full` was previously ignored by `continuum_v4_run` (which only matched `"multiscale"`), silently disabling assemblies in Wave 2A/Wave 3 before being fixed fail-closed in Wave 3B.
+
+### What the Integrated Individual Can Now Do (`V4SF v8 + V8C8 + V4RI v3`, `--c08-self-dev`)
+1. **Intrinsic end-of-corpus silence sensing (`in_silence = True`):** Detects genuine post-corpus silence natively from elapsed time since last observed ingestion (`sensory_drive_ema` decay) without external silence-window flags.
+2. **First-class temporally oriented transformation operators (`I66`):** Records strictly observed transitions (`is_observed = 1`) in a bounded recency ring (`kMaxObsTransitions = 64`), extracts up to `6` orthonormal operators (`is_observed = 0`) during silence via normalized-residual deflated Oja/power iteration gated by an out-of-sample leave-one-out (LOO) coherence floor (`>= 0.32`, `support >= 3`), recycles lowest-coherence slots across new worlds, writes matured operator pathways directly into `W_endo_256`, and earns quiet (`op_quiet = 1`) when residual coherence drops below noise.
+3. **Rotation-invariant per-assembly rank-2 local subspace geometry (`I67`):** Each assembly maintains a `512 B` rank-2 orthonormal Sanger subspace $U_k \in \mathbb{R}^{64 \times 2}$ defining local metric $G_k = (1-\alpha)I + \alpha U_k U_k^\top$, invariant to arbitrary rotations.
+4. **Calibrated evidence-deduplicated reconsideration + endogenous operator hypothesis proposals (`I68`):** `ReflectiveInterestField` (`V4RI v3`, `calibrated_fixed_point = 1`) achieves **exact `0.0000` repeat-sweep drift** and lets matured operators propose candidate hypotheses (`origin_kind = 2`, `is_observed = 0`, conservative prior `0.25`) to the most clue-resonant open interest — where **already-observed clues** remain the sole arbiters.
+5. **Fail-closed checkpoint continuity:** ASan+UBSan verified (`15/15` checks, `0` failures) byte-exact `V4SF v8 + V8C8 + V4RI v3` round-trip and fail-closed rejection of incompatible `v7` headers, truncated/trailing blobs, `n_hyps == 0`, `obs.is_observed == 0`, and `op.is_observed == 1`.
+
+---
+
+## Key Empirical Results (Integrated Live vs. Laboratory Scope)
+
+### 1. Live Integrated CUDA Individual (`Wave 3B`, `RTX 5060 Ti`, Active Assemblies, `seed = 8811`)
+On our clean 165-item multi-story corpus (`StoryWorld C06` + `Riverbend Almanac`, **0 `is_silence` placeholders**, `41.25s` reading + `33.75s` genuine zero-input silence, [`wave3b_live_active_assemblies.json`](campaign08_evidence/wave3b_live_active_assemblies.json)):
+
+| Metric (`continuum_v4_run`, `21` active assemblies, `0` leaks) | **`C08_SELF_DEV` (`I66+I67+I68`)** | **`C08_OP_SHAM` (equal-compute sham)** | **Causal Comparison** |
+|---|---:|---:|---|
+| **`in_silence` (intrinsic end-of-corpus)** | **`True`** | `True` | native silence sensed |
+| **`c08_remote_awakenings`** (low-raw-cosine remote links!) | **`70`** | `3` | **`23.3×` lift** |
+| **`c08_op_hyp_wins`** (endogenous hyp wins vs observed clues) | **`3 / 9` (`33.3%`)** | `1 / 10` (`10.0%`) | **`3.0×` lift** |
+| **`c06_endo_silence_cascades`** | **`1,424`** | `1,081` | **`+31.7%`** |
+| **`selected_policy_cos_error`** (live 1-step) | **`0.4330`** | `0.4369` | `-0.0039` (single-seed) |
+| **`p2_cos_error`** (live 1-step) | `0.4274` | `0.4162` | `+0.0112` (honest trade-off) |
+| **`c08_op_quiet_skips`** (earned quiet) | **`474`** | `464` | clean earned quiet |
+| **`c07_stance_flips` / `c07_settled`** | `19 / 8` | `18 / 8` | calibrated restraint |
+
+### 2. Multi-Seed Live CUDA Comparison (`Wave 2A`, `RTX 5060 Ti`, `seeds 8801–8803`) & Counterfactual Forks (`Wave 3`, `RTX 3080 Ti`)
+*Scope disclosure (Independent Review Blocker 1):* Wave 2A ([`wave2a_multistory_3seed.json`](campaign08_evidence/wave2a_multistory_3seed.json)) and Wave 3 forks ([`wave3_counterfactual_forks.json`](campaign08_evidence/wave3_counterfactual_forks.json)) ran before the `--c06-disp-law multiscale_full` CLI fix (`c06_active_assemblies = 0`), so they cleanly isolate **`I66 + I68` without `I67` assemblies**:
+- **Wave 2A (`3/3` matched seeds, `462` prospective matches/run, `0` leaks):**
+  - `C08_SELF_DEV` won **`2.00` endogenous operator-proposed hypotheses/run (`6/17 = 35.3%`)** vs **`0.33` (`1/17 = 5.9%`)** for equal-compute `C08_OP_SHAM` (**`6.0×` causal advantage**).
+  - `C07_ADJ_REL` settled **`37.0/45.0` (`82.2%`)** of interests via repeated-sweep inflation; calibrated `C08_SELF_DEV` settled **`9.7/31.7` (`30.6%`)**, eliminating ~27 false overconfident settlements/run while earning **`520.7` quiet skips**.
+  - **Honest null on live 1-step error:** `sel_err = 0.4370` vs `0.4367` (`C08_OP_SHAM`), `0.4361` (`C07_ADJ_REL`), `0.4368` (`C06_NO_RECON`).
+- **Wave 3 Counterfactual Forks (`REF_L0_SWC06` checkpointed pre-silence → 4 twins on trailing `26` items of unseen *Riverbend*, `n=1`):**
+  - `F_C08_SELF_DEV`: **`in_sil=True`** (vs `False` in `F_C07_ADJ_REL`), dynamically recycled **`ops=10`** operators across worlds, `hyp=10`, **`win=1`** (vs `0` for `F_C08_OP_SHAM`, `F_C08_NO_SIL`, `F_C07_ADJ_REL`), `flp=13` (vs `4` no-silence / `6` C07), `qsk=681`, `sel=0.3034` vs `0.3044` sham/C07 (near-null).
+
+### 3. Controlled Rotated-Subspace Labs & Honest Conventional Baselines (`Wave 1A–1C`, `Wave 2C`)
+
+| Lab / Host | Key Result | Honest Baseline / Control |
+|---|---|---|
+| **Wave 1A (`I66`, `RTX 3080 Ti`, `n=32`, $O(64)$-rotated)** [`wave1a`](campaign08_evidence/wave1a_operator_unlock.json) | `T1_Cos=0.927`, `T2_Cos=0.722`, `RemAwak=1.000`, `UnseenT1=+0.2571`, `UnseenT2=+0.1313`, **`NullSpur=0.00`**, **`NullQuiet=1.000`** | `NO_SILENCE`/`STATIC`: `0.000`; `DIAGONAL`: `T2=0.000`; `ONLINE_W_FWD`: `-0.6592`; `SHAM_OP`: `-0.1865`; unseen *Riverbend* delta energy **`1.59×`** sham (`0.0917` vs `0.0576`) |
+| **Wave 1B (`I67`, `RTX 5060 Ti`, `n=24`, $O(64)$-rotated)** [`wave1b`](campaign08_evidence/wave1b_local_geometry.json) | `SubAlign=0.637`, **`HeteroSpec=+0.6290` (`2.43×`)**, **`RemRecall=0.979`**, `QuietEnd=0.938`; L2-resident **`40.96 us/tick` at `K=256`** (`128 KiB`) | **`DIAGONAL_I64B` collapsed (`RemRecall=0.000`, `HeteroSpec=+0.2588`)**; `STATIC_ISO`: `0.000` / `+0.2541`; `SHAM_SUBSPACE`: `0.000` |
+| **Wave 1C (`I68`, `lenobox` CPU, `n=64`)** [`wave1c`](campaign08_evidence/wave1c_calibrated_recon.json) | **`RepeatDrift=0.0000`**, **`WeakInflation=0.000`**, **`OpUnlockAcc=1.000`**, **`NoiseResist=1.000`** | `C07_REPEATED_RELAX`: `RepeatDrift=0.3156`, **`WeakInflation=1.000`**; `CALIBRATED_NO_OP` & `SHAM`: `OpUnlockAcc=0.000` |
+| **Wave 2C (`lenobox` CPU, `n=32`, conventional baselines)** [`wave2c`](campaign08_evidence/wave2c_baselines.json) | `OP_FIELD_I66_I67`: `RemAwak=1.000`, `UnseenT1=+0.2520`, `UnseenT2=+0.1234`, **`NullSpur=0.00`**, **`NullQuiet=1.000`** | `ONLINE_MLP_2LAYER` (`T2=-0.0935`, `NullQuiet=0.000`); `EPISODIC_KNN_DELTA` (`T2=-0.0588`, `NullQuiet=0.000`); **`UNGATED_PCA_DELTA` matched `T1/T2` (`+0.2520/+0.1234`) but hallucinated `NullSpur=3.00` (`NullQuiet=0.000`)** |
+
+---
+
+## Concrete Human-Readable Vignettes (Zero Keywords, Zero LLM)
+
+1. **Cross-Story Structural Transformation Extracted on Real *StoryWorld C06* (`Wave 1A`, `Op #1`, `LOO_coh = 0.526`):**
+   - *Pinehollow* `ph_ch06 (113→114)` (`al = 0.749`): *"Down in the cool stone cellar David heard a clear metallic..."* → *"Jasper sat beside the cider barrels with his frayed red..."*
+   - *Alderbrook* `ab_ch07 (47→48)` (`al = 0.701`): *"Down at the boathouse dock, Old Arthur heard a faint metallic..."* → *"Pip darted out from beneath the cedar skiff with his leather..."*
+2. **Remote Assembly Awakening During Pure Zero-Input Silence (`v4_eval_c08_live_trace`, `165`-item corpus, `t=77.5s`):**
+   - `Op #7` (which recycled weaker `Op #6` `0.391 → 0.466` during silence!) awakened a remote pair with **negative raw cosine**:
+     - `FROM` (`RB18_EVENING_ALMANAC #161`): *"The copper compass, silver locket, cedar flute, and painted weathervane..."*
+     - `TO` (`RB15_MARKET_AFTERNOON #145`): *"The newly mounted blue weathervane spins smoothly above the blacksmith..."*
+     - **`raw_cos = -0.068` → `sub_cos = +0.453`** (`+0.521` subspace lift; `12` remote awakenings total, `3/7` operator-proposed hypotheses won against observed clues, followed by earned quiet `op_quiet = 1`, `147` quiet skips).
+
+---
+
+## Honest Limitations, Reviewer Disclosures & Next Opportunities
+
+1. **Live 1-step `sel_err` / `p2_err` remains near-null / mixed:** Wave 2A (`3` seeds) was flat (`0.4370` vs `0.4367` sham), Wave 3 forks (`n=1`) was `-0.0010` (`0.3034` vs `0.3044`), and Wave 3B (`n=1`, active assemblies) improved `sel_err` (`0.4330` vs `0.4369`) while trading off `p2_err` (`0.4274` vs `0.4162`). Multi-seed replication of Wave 3B (`n >= 3`) is the immediate next confirmation step.
+2. **Wave 3 fork cursor continuation:** Because `--fork-from` preserved `DevWorldC02`'s `active_cursor_`, Riverbend forks only ingested the trailing 26 items (`n=1`, `win=1/10` vs `0/9` sham). Adding a clean `--world-reset-cursor` fork option will enable full-corpus unseen-world transfer forks.
+3. **Conventional baseline parity (`Wave 2C`):** `UNGATED_PCA_DELTA` matched `OP_FIELD_I66_I67` on `UnseenT1/T2`; C08's specific advantage over ungated PCA is LOO-gated earned quiet (`0.00` vs `3.00` spurious operators on null worlds).
+4. **Representational scope:** `kMaxObsTransitions = 64` is a bounded recency ring (older story transitions rotate out unless consolidated into slower long-term operator memory), and additive operators (`0.72*p + 0.68*T`) capture directional shifts rather than nonlinear state-dependent rotations (bilinear / low-rank matrix operators $p \mapsto (I + u v^\top) p$ are a natural next step).
+5. **Stance-flip bookkeeping:** Resetting `ir.hyps[m].p = ir.hyps[m].p_init` upon operator proposal keeps `op_hyp_wins` strictly clean (only `origin_kind == 2` wins), but can increment `stance_flips` if a previously winning non-0 hypothesis re-wins on the next sweep.
+
+---
+
+## Fleet Allocation & Verification Summary
+
+| Host / Device | Distinct Scientific Avenue | Key Artifact |
+|---|---|---|
+| `x299 cuda:0` (`RTX 3080 Ti`, `sm_86`) | Wave 1A rotated operator crucible + real SW-C06→Riverbend transfer; Wave 3 counterfactual forks | [`wave1a`](campaign08_evidence/wave1a_operator_unlock.json), [`wave3_forks`](campaign08_evidence/wave3_counterfactual_forks.json) |
+| `x299 cuda:1` (`RTX 5060 Ti`, `sm_120`, `32 MiB` L2) | Wave 1B rotated local subspaces + `K=256` L2 bench; Wave 2A 3-seed multistory; Wave 3B live active-assembly verification | [`wave1b`](campaign08_evidence/wave1b_local_geometry.json), [`wave2a`](campaign08_evidence/wave2a_multistory_3seed.json), [`wave3b`](campaign08_evidence/wave3b_live_active_assemblies.json) |
+| `lenobox` (`Ryzen 5 PRO 5650GE`, 12t CPU) | Wave 1C calibrated reconsideration + operator hypotheses; Wave 2C honest conventional baseline showdown (`MLP`, `k-NN`, `PCA`) | [`wave1c`](campaign08_evidence/wave1c_calibrated_recon.json), [`wave2c`](campaign08_evidence/wave2c_baselines.json) |
+
+- **Integrity & Portability:** `v4_test_c08_integrity` **15/15 PASS under ASan+UBSan** (`0` errors, `0` leaks, `0` UB); `make -C v4 check-headers CUDA_ARCH=sm_86` and `CUDA_ARCH=sm_120` **OK**; Independent Scientific Reviewer blockers (`--c06-disp-law`, `c08_op_pred_hits`, `V4RI v3` `n_hyps==0`, `V8C8` corruption tests) all resolved and re-verified.

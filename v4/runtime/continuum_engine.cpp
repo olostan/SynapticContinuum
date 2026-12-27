@@ -277,6 +277,9 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     sigcfg.c07_recon_law = cfg_.c07_recon_law;
     sigcfg.c07_phase_ctc = cfg_.c07_phase_ctc;
     sigcfg.c07_adj_rel = cfg_.c07_adj_rel;
+    sigcfg.c08_self_dev = cfg_.c08_self_dev;
+    sigcfg.c08_op_sham = cfg_.c08_op_sham;
+    sigcfg.c08_calibrated_recon = cfg_.c08_calibrated_recon;
     sigcfg.sever_coupling = cfg_.c06_sever_coupling;
     sigcfg.freeze_disposition = cfg_.c06_freeze_disp || cfg_.freeze_learning;
     sigcfg.inhibit_silence = cfg_.c04_sig_inhibit_silence || cfg_.inhibit_endogenous_prop;
@@ -1041,7 +1044,9 @@ void ContinuumEngine::maybe_revive_dormant_endogenous(uint64_t lifetime_ms, cons
 void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* err) {
     if (lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::INGRESS))) return;
     if (c02_world_ && c02_world_->loaded()) {
-        const bool in_sil = c02_world_->in_silence_window(sim_clock_ms_);
+        const bool in_sil = c02_world_->in_silence_window(sim_clock_ms_) ||
+                            (cfg_.c08_self_dev && last_real_obs_sim_ms_ > 0ULL &&
+                             sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL);
         {
             std::lock_guard<std::mutex> lk(stats_mu_);
             metrics_.in_silence = in_sil;
@@ -2696,6 +2701,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         in_sil_now = (c02_world_ && c02_world_->loaded())
                          ? c02_world_->in_silence_window(sim_clock_ms_)
                          : world_->in_silence_window(sim_clock_ms_);
+        if (cfg_.c08_self_dev && last_real_obs_sim_ms_ > 0ULL &&
+            sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL) {
+            // C08: Intrinsic end-of-corpus silence detection (zero external silence flag required!)
+            in_sil_now = true;
+        }
         if (organ_hub_) organ_hub_->set_external_queries_enabled(!in_sil_now);
         std::lock_guard<std::mutex> lk(stats_mu_);
         metrics_.in_silence = in_sil_now;
@@ -2704,6 +2714,13 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     // Drain any already-completed OrganHub responses before ingesting new future observations
     step_s4_organs_and_initiative(lifetime_ms, {});
     ingest_world_packets(lifetime_ms, err);
+    {
+        std::lock_guard<std::mutex> lk(stats_mu_);
+        if (metrics_.observed_ingested > last_obs_ingested_count_) {
+            last_obs_ingested_count_ = metrics_.observed_ingested;
+            last_real_obs_sim_ms_ = sim_clock_ms_;
+        }
+    }
     if (!cfg_.organ_hints_jsonl.empty()) {
         if (!in_sil_now) {
             ingest_organ_hints_step(lifetime_ms);
@@ -3675,6 +3692,12 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c07_rel_gen1 = sfs.c07_rel_gen1;
         metrics_.c07_rel_gen2 = sfs.c07_rel_gen2;
         metrics_.c07_rel_rev = sfs.c07_rel_rev;
+        metrics_.c08_ops_extracted = sfs.c08_ops_extracted;
+        metrics_.c08_remote_awakenings = sfs.c08_remote_awakenings;
+        metrics_.c08_op_hyp_proposals = sfs.c08_op_hyp_proposals;
+        metrics_.c08_op_hyp_wins = sfs.c08_op_hyp_wins;
+        metrics_.c08_op_quiet_skips = sfs.c08_op_quiet_skips;
+        metrics_.c08_op_pred_hits = sfs.c08_op_pred_hits;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;
