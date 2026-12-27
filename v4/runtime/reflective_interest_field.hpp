@@ -408,6 +408,14 @@ public:
         if (!read_pod(data, len, off, loaded_cfg)) return false;
         if (!read_pod(data, len, off, loaded_bank)) return false;
         if (loaded_bank.n_interests > kReconMaxInterests) return false;
+        for (uint32_t ii = 0; ii < loaded_bank.n_interests; ++ii) {
+            const auto& ir = loaded_bank.interests[ii];
+            if (ir.n_hyps > kReconMaxHyps) return false;
+            if (ir.n_clues > kReconMaxClues) return false;
+            if (ir.stance_init_idx < -1 || ir.stance_init_idx >= static_cast<int8_t>(ir.n_hyps)) return false;
+            if (ir.stance_curr_idx < -1 || ir.stance_curr_idx >= static_cast<int8_t>(ir.n_hyps)) return false;
+            if (ir.state > static_cast<uint8_t>(InterestState::DISENGAGED)) return false;
+        }
         if (!read_pod(data, len, off, loaded_stats)) return false;
         if (!read_pod(data, len, off, next_id)) return false;
         if (!read_pod(data, len, off, last_coll)) return false;

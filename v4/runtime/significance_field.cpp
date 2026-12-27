@@ -2009,8 +2009,8 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
 
                         // C07 Wave 20 (I64A): Synthesize a bounded Gen-1 relational CHANGE vector
                         // delta_kj = unit(proto_j - proto_k) (STRICTLY is_observed = 0!) and collide it
-                        // against existing disjoint Gen-1 nodes to uncover Gen-2 analogies of change!
-                        if (cfg_.c07_adj_rel && b.rel_node_count < ContextBank::kSigMaxRelNodes) {
+                        // against existing disjoint Gen-1 nodes to uncover Gen-2 signed geometric contrasts.
+                        if (cfg_.c07_adj_rel) {
                             float diff[kCDim]{};
                             float dsq = 0.0f;
                             for (uint32_t d = 0; d < kCDim; ++d) {
@@ -2029,15 +2029,18 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     }
                                 }
                                 if (!dup) {
-                                    // Reuse an invalidated slot if available before growing rel_node_count
+                                    // Reuse an invalidated slot (even when rel_node_count == kSigMaxRelNodes!)
                                     uint32_t ri = b.rel_node_count;
                                     for (uint32_t slot = 0; slot < b.rel_node_count; ++slot) {
                                         if (!b.rel_nodes[slot].active) { ri = slot; break; }
                                     }
-                                    if (ri == b.rel_node_count) {
-                                        if (b.rel_node_count >= ContextBank::kSigMaxRelNodes) continue;
+                                    if (ri == b.rel_node_count && b.rel_node_count < ContextBank::kSigMaxRelNodes) {
                                         b.rel_node_count++;
                                     }
+                                    if (ri < ContextBank::kSigMaxRelNodes) {
+                                    // Clear recycled slot bit from all other nodes' dedup masks
+                                    const uint32_t clear_ri = ~(1u << ri);
+                                    for (uint32_t q = 0; q < b.rel_node_count; ++q) b.rel_nodes[q].g2_mask &= clear_ri;
                                     auto& rn = b.rel_nodes[ri];
                                     std::memcpy(rn.proto_delta, diff, sizeof(diff));
                                     rn.src_a = static_cast<uint8_t>(k);
@@ -2060,7 +2063,11 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                             prev.src_id_a != b.asm_ids[prev.src_a] ||
                                             prev.src_id_b != b.asm_ids[prev.src_b]) {
                                             prev.active = 0u;
+                                            prev.src_id_a = 0ULL;
+                                            prev.src_id_b = 0ULL;
                                             prev.g2_mask = 0u;
+                                            const uint32_t clear_r = ~(1u << r);
+                                            for (uint32_t q = 0; q < b.rel_node_count; ++q) b.rel_nodes[q].g2_mask &= clear_r;
                                             continue;
                                         }
                                         if (prev.src_a == k || prev.src_a == j || prev.src_b == k || prev.src_b == j) continue;
@@ -2114,6 +2121,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                             }
                                         }
                                     }
+                                    } // end if (ri < ContextBank::kSigMaxRelNodes)
                                 }
                             }
                         }
@@ -3504,27 +3512,35 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         }
         b.rel_node_count = nr;
         for (uint32_t r = 0; r < nr; ++r) {
-            // Fail closed if any serialized relational node claims to be observed or references OOB slot
-            if (b.rel_nodes[r].is_observed != 0u) return false;
-            if (b.rel_nodes[r].active &&
-                (b.rel_nodes[r].src_a >= kSigMaxAssemblies || b.rel_nodes[r].src_b >= kSigMaxAssemblies)) return false;
+            // Fail closed if any serialized relational node claims to be observed or references OOB/stale endpoint
+            const auto& rn = b.rel_nodes[r];
+            if (rn.is_observed != 0u) return false;
+            if (rn.active) {
+                if (rn.src_a >= b.assemblies.size() || rn.src_b >= b.assemblies.size()) return false;
+                if (rn.src_id_a == 0ULL || rn.src_id_b == 0ULL) return false;
+                if (rn.src_id_a != b.asm_ids[rn.src_a] || rn.src_id_b != b.asm_ids[rn.src_b]) return false;
+            }
         }
     }
-    // Optional C07 trailer ("V7RI") for ReflectiveInterestField (V4RI v2) per bank
+    // C07 trailer ("V7RI") for ReflectiveInterestField (V4RI v2) per bank
+    bool saw_v7ri = false;
     if (off + sizeof(uint32_t) <= len) {
         uint32_t v7_magic = 0;
         std::memcpy(&v7_magic, data + off, sizeof(uint32_t));
         if (v7_magic == 0x49523756u) {
+            saw_v7ri = true;
             off += sizeof(uint32_t);
             for (auto& b : loaded) {
                 uint32_t rlen = 0u;
                 if (!read_pod(data, len, off, rlen) || off + rlen > len) return false;
+                if (rlen == 0u && cfg_.c07_recon_law != ReconLaw::OFF) return false;
                 if (rlen > 0u && !b.recon.deserialize(data + off, rlen)) return false;
                 off += rlen;
             }
         }
-    } else if (cfg_.c07_recon_law != ReconLaw::OFF) {
-        // Fail closed if active C07 config expects V7RI trailer and none is present
+    }
+    if (cfg_.c07_recon_law != ReconLaw::OFF && !saw_v7ri) {
+        // Fail closed if active C07 config requires V7RI trailer and none is present
         return false;
     }
     if (off != len) return false;

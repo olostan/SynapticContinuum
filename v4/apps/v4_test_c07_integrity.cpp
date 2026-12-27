@@ -141,18 +141,79 @@ int main() {
         }
         std::printf("[B1] V4RI v2 standalone round-trip & V4RI v1/trailing rejection: PASS\n");
 
-        // 5. B2: Force assembly slot recycling (> kSigMaxAssemblies=24 distinct orthogonal inputs)
-        for (uint64_t step = 9; step <= 48; ++step) {
+        // 5. B2: Force full capacity (>= 32 Gen-1 nodes), recycle assembly slots to invalidate nodes,
+        //    and assert POSITIVE reclamation (c07_rel_gen1 strictly increases past 32!)
+        for (uint64_t step = 9; step <= 260 && sf.stats().c07_rel_gen1 < 32ULL; ++step) {
             rand_unit(rng, z_curr, V4_DIM);
             sf.observe_transition(z_prev, z_curr, 1u, 1u, 1u, 1u, false, 0.0f, step * 100ULL, step);
             std::memcpy(z_prev, z_curr, sizeof(z_prev));
-            (void)sf.maybe_retrograde_sweep(step * 100ULL + 50ULL, 1000ULL);
+            for (int sw = 0; sw < 4; ++sw) {
+                (void)sf.maybe_retrograde_sweep(step * 100ULL + sw * 20ULL, 1000ULL);
+            }
         }
+        const uint64_t gen1_at_cap = sf.stats().c07_rel_gen1;
+        assert(gen1_at_cap >= 32ULL);
+        // Drive more recycling + sweeps and confirm invalidated slots are actually reclaimed (gen1 > gen1_at_cap)!
+        for (uint64_t step = 261; step <= 360 && sf.stats().c07_rel_gen1 <= gen1_at_cap; ++step) {
+            rand_unit(rng, z_curr, V4_DIM);
+            sf.observe_transition(z_prev, z_curr, 1u, 1u, 1u, 1u, false, 0.0f, step * 100ULL, step);
+            std::memcpy(z_prev, z_curr, sizeof(z_prev));
+            for (int sw = 0; sw < 4; ++sw) {
+                (void)sf.maybe_retrograde_sweep(step * 100ULL + sw * 20ULL, 1000ULL);
+            }
+        }
+        assert(sf.stats().c07_rel_gen1 > gen1_at_cap);
         std::vector<uint8_t> post_recycle;
         sf.serialize(post_recycle);
         SignificanceField sf_post(cfg);
         assert(sf_post.deserialize(post_recycle.data(), post_recycle.size()));
-        std::printf("[B2] Forced slot recycling (48 obs > kSigMaxAssemblies) & re-serialize: PASS\n");
+        std::printf("[B2] Full-capacity (%llu) -> recycle -> re-admit (%llu): PASS\n",
+                    (unsigned long long)gen1_at_cap, (unsigned long long)sf.stats().c07_rel_gen1);
+
+        // 6. Targeted corrupt-state rejection tests (nested V4RI v2 indices & missing V7RI trailer)
+        {
+            ReconConfig rc{}; rc.law = ReconLaw::EXPLANATORY;
+            ReflectiveInterestField rf(rc);
+            float xp[kReconDim]{}, xc[kReconDim]{}, xd[kReconDim]{};
+            rand_unit(rng, xp, kReconDim);
+            rand_unit(rng, xc, kReconDim);
+            rand_unit(rng, xd, kReconDim);
+            rf.observe_event(xp, xc, true, 1u, 1u, 1ULL, 100ULL, 0.9f, 0.8f);
+            rf.observe_event(xc, xd, true, 1u, 1u, 2ULL, 200ULL, 0.9f, 0.8f);
+            rf.observe_event(xd, xp, true, 1u, 1u, 3ULL, 300ULL, 0.95f, 0.9f);
+            std::vector<uint8_t> rb;
+            rf.serialize(rb);
+            // Corrupt n_hyps, n_clues, and stance_curr_idx inside serialized DeviceReconBank
+            const size_t bank_off = 8u + sizeof(ReconConfig);
+            DeviceReconBank bad_bank{};
+            std::memcpy(&bad_bank, rb.data() + bank_off, sizeof(bad_bank));
+            assert(bad_bank.n_interests >= 1u);
+            auto test_bad = [&](auto mutator) {
+                std::vector<uint8_t> copy = rb;
+                DeviceReconBank b = bad_bank;
+                mutator(b);
+                std::memcpy(copy.data() + bank_off, &b, sizeof(b));
+                ReflectiveInterestField out(rc);
+                assert(!out.deserialize(copy.data(), copy.size()));
+            };
+            test_bad([](DeviceReconBank& b) { b.interests[0].n_hyps = static_cast<uint8_t>(kReconMaxHyps + 1u); });
+            test_bad([](DeviceReconBank& b) { b.interests[0].n_clues = static_cast<uint8_t>(kReconMaxClues + 1u); });
+            test_bad([](DeviceReconBank& b) { b.interests[0].stance_curr_idx = static_cast<int8_t>(b.interests[0].n_hyps); });
+            test_bad([](DeviceReconBank& b) { b.interests[0].stance_init_idx = -2; });
+        }
+        {
+            // Missing V7RI trailer when c07_recon_law != OFF must fail closed
+            auto cfg_off = cfg;
+            cfg_off.c07_recon_law = ReconLaw::OFF;
+            SignificanceField sf_no_v7ri(cfg_off);
+            rand_unit(rng, z_curr, V4_DIM);
+            sf_no_v7ri.observe_transition(z_prev, z_curr, 1u, 1u, 1u, 1u, false, 0.0f, 100ULL, 1ULL);
+            std::vector<uint8_t> no_ri_blob;
+            sf_no_v7ri.serialize(no_ri_blob);
+            SignificanceField sf_expect_ri(cfg);
+            assert(!sf_expect_ri.deserialize(no_ri_blob.data(), no_ri_blob.size()));
+        }
+        std::printf("[B1] Corrupt nested V4RI indices & missing V7RI trailer rejected: PASS\n");
     }
 
     // ------------------------------------------------------------------
