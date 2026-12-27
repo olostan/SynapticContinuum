@@ -1,0 +1,23 @@
+{
+  "host_id": "mac.lan",
+  "backend": "metal",
+  "device": "Apple M5 Pro",
+  "lifetime_ms": 69999,
+  "prospective_clean": 46,
+  "selected_policy_cos_error": 0.638485,
+  "p2_cos_error": 0.603595,
+  "c06_active_assemblies": 15,
+  "c06_mean_coupling_strength": 0.236917,
+  "c06_reciprocal_cascades": 28,
+  "c06_endo_silence_cascades": 135,
+  "c06_native_expr_events": 10,
+  "c06_native_expr_endo_synth": 9,
+  "c06_native_expr_quiet_skips": 26,
+  "c06_mean_hist_divergence": 0.130932,
+  "ckpt_count": 1,
+  "batches_completed": 57033,
+  "overlap_batches": 44063,
+  "batch_size_p50": 8,
+  "leaked_rejected": 0,
+  "nonfinite_rejects": 0
+}

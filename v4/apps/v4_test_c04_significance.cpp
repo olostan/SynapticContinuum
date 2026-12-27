@@ -186,38 +186,103 @@ void test_scope_isolation_and_retrograde_revival() {
            best_rev_cos, c_full, c_inh, c_sh, c_tx, max_rt);
 }
 
-void test_ckpt_schema11_fail_closed() {
+void test_ckpt_schema13_fail_closed() {
     CheckpointConfig ccfg{};
-    ccfg.dir = "/tmp/v4_c05_ckpt_schema11_test";
+    ccfg.dir = "/tmp/v4_c06_ckpt_schema13_test";
     CheckpointStore store(ccfg);
     CheckpointPayload p{};
-    p.schema_version = 11u;
-    p.lineage_id = "c05_v4_test";
+    p.schema_version = 13u;
+    p.lineage_id = "c06_v6_test";
     p.significance_field_state = {1, 2, 3, 4};
     std::string err;
     assert(store.save(p, 1000ULL, true, &err));
     auto rr = store.restore(2000ULL);
     assert(rr.ok);
-    assert(rr.payload.schema_version == 11u);
+    assert(rr.payload.schema_version == 13u);
     assert(rr.payload.significance_field_state.size() == 4u);
 
-    // Schema 10 written to disk must be rejected fail-closed on restore
-    CheckpointConfig ccfg10{};
-    ccfg10.dir = "/tmp/v4_c05_ckpt_schema10_reject_test";
-    CheckpointStore store10(ccfg10);
-    CheckpointPayload p10{};
-    p10.schema_version = 10u;
-    assert(store10.save(p10, 1000ULL, true, &err));
-    auto rr10 = store10.restore(2000ULL);
-    assert(!rr10.ok);
-    printf("PASS test_ckpt_schema11_fail_closed (schema11=ok schema10_rejected=%s)\n", rr10.error.c_str());
+    // Schema 12 written to disk must be rejected fail-closed on restore
+    CheckpointConfig ccfg12{};
+    ccfg12.dir = "/tmp/v4_c06_ckpt_schema12_reject_test";
+    CheckpointStore store12(ccfg12);
+    CheckpointPayload p12{};
+    p12.schema_version = 12u;
+    assert(store12.save(p12, 1000ULL, true, &err));
+    auto rr12 = store12.restore(2000ULL);
+    assert(!rr12.ok);
+    printf("PASS test_ckpt_schema13_fail_closed (schema13=ok schema12_rejected=%s)\n", rr12.error.c_str());
+}
+
+void test_per_assembly_m_hist_immutability_and_silence_relaxation() {
+    SignificanceConfig cfg{};
+    cfg.mode = SigLawMode::META_AUTO;
+    cfg.disp_law = DispositionLaw::MULTISCALE_FULL;
+    SignificanceField sf(cfg);
+
+    std::vector<std::array<float, V4_DIM>> v;
+    std::array<float, V4_DIM> mu{};
+    make_cone_vecs(v, mu, 10, 707);
+
+    uint64_t t = 1000ULL, seq = 1ULL;
+    // Build initial strong disposition on v[0]->v[1] (latches m_hist) and contrasting v[2]->v[3]
+    for (int i = 0; i < 6; ++i) {
+        t += 1500ULL; ++seq;
+        sf.observe_transition(v[0].data(), v[1].data(), 1u, 1u, 1u, 1u, true, -1.0f, t, seq);
+        t += 1500ULL; ++seq;
+        sf.observe_transition(v[2].data(), v[3].data(), 1u, 1u, 1u, 1u, false, 0.0f, t, seq);
+    }
+
+    SignificanceField::BankAssemblyDiag before{};
+    assert(sf.inspect_bank_assemblies(1u, 1u, before));
+    assert(before.n_assemblies >= 2u);
+    uint32_t latched = 0u;
+    for (uint32_t k = 0; k < before.n_assemblies; ++k) {
+        if (before.slots[k].has_hist) ++latched;
+    }
+    assert(latched >= 1u);
+
+    // Run 6 silence sweeps + 6 opposing revision events on v[0]->v[1]
+    for (int s = 0; s < 6; ++s) {
+        t += 3000ULL;
+        (void)sf.maybe_retrograde_sweep(t, seq);
+    }
+    for (int i = 0; i < 6; ++i) {
+        t += 1500ULL; ++seq;
+        sf.observe_transition(v[0].data(), v[1].data(), 1u, 1u, 1u, 1u, true, +1.0f, t, seq);
+    }
+
+    SignificanceField::BankAssemblyDiag after{};
+    assert(sf.inspect_bank_assemblies(1u, 1u, after));
+    for (uint32_t k = 0; k < std::min(before.n_assemblies, after.n_assemblies); ++k) {
+        if (before.slots[k].has_hist) {
+            assert(after.slots[k].has_hist == 1u);
+            for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                assert(std::fabs(before.slots[k].m_hist[d] - after.slots[k].m_hist[d]) == 0.0f);
+            }
+        }
+    }
+    // Non-(1,1) scope/time-domain regression for inspect_bank_assemblies(time_domain_id, scope_kind):
+    // bank lookup must use (scope_bucket_of(scope_kind), time_domain_id), not reversed (td, sb).
+    SignificanceField::BankAssemblyDiag non11_empty{};
+    assert(!sf.inspect_bank_assemblies(2u, 3u, non11_empty));
+    t += 1500ULL; ++seq;
+    sf.observe_transition(v[4].data(), v[5].data(), 2u, 3u, 2u, 3u, false, 0.0f, t, seq);
+    SignificanceField::BankAssemblyDiag non11_found{};
+    assert(sf.inspect_bank_assemblies(2u, 3u, non11_found));
+    assert(non11_found.n_assemblies == 1u);
+    assert(non11_found.slots[0].anchor_release_seq == seq);
+    // Swapped (td=3, scope=2) must NOT alias (td=2, scope=3)
+    SignificanceField::BankAssemblyDiag swapped{};
+    assert(!sf.inspect_bank_assemblies(3u, 2u, swapped));
+    printf("PASS test_per_assembly_m_hist_immutability_and_silence_relaxation (latched=%u, max_drift=0.000000, non11_diag=ok)\n", latched);
 }
 
 }  // namespace
 
 int main() {
     test_scope_isolation_and_retrograde_revival();
-    test_ckpt_schema11_fail_closed();
-    printf("ALL C05 SIGNIFICANCE V4 TESTS PASSED\n");
+    test_ckpt_schema13_fail_closed();
+    test_per_assembly_m_hist_immutability_and_silence_relaxation();
+    printf("ALL C06 SIGNIFICANCE V6 TESTS PASSED\n");
     return 0;
 }

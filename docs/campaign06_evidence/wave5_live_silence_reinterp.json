@@ -1,0 +1,44 @@
+{
+  "INTACT": {
+    "prosp": 47,
+    "sel_err": 0.626848,
+    "p2_err": 0.626966,
+    "asm": 15,
+    "cpl": 0.235483,
+    "silC": 132,
+    "expr": 10,
+    "syn": 7,
+    "qskip": 28,
+    "hd": 0.119591,
+    "endo_rev": 7,
+    "leaks": 0
+  },
+  "SEVCPL": {
+    "prosp": 43,
+    "sel_err": 0.629736,
+    "p2_err": 0.617184,
+    "asm": 15,
+    "cpl": 0.0,
+    "silC": 0,
+    "expr": 10,
+    "syn": 0,
+    "qskip": 28,
+    "hd": 0.115342,
+    "endo_rev": 8,
+    "leaks": 0
+  },
+  "INHIBITED": {
+    "prosp": 48,
+    "sel_err": 0.608243,
+    "p2_err": 0.620523,
+    "asm": 15,
+    "cpl": 0.120232,
+    "silC": 0,
+    "expr": 5,
+    "syn": 0,
+    "qskip": 32,
+    "hd": 0.0994267,
+    "endo_rev": 0,
+    "leaks": 0
+  }
+}

@@ -67,6 +67,7 @@ __global__ void sig_query_batch_kernel(const DeviceSigBankSnapshot* __restrict__
     __shared__ float   s_con_sim[kDevSigMaxConcerns];
     __shared__ float   s_lc_base_sim[kDevSigMaxCauses];
     __shared__ float   s_lc_mem_sim[kDevSigMaxCauses * kDevSigMaxMembers];
+    __shared__ float   s_asm_sim[kDevSigMaxAssemblies];
     __shared__ float   s_pred_cue[kDevSigCDim];
 
     __shared__ float   s_cond[kDevSigMetaCond];
@@ -176,6 +177,17 @@ __global__ void sig_query_batch_kernel(const DeviceSigBankSnapshot* __restrict__
             msim = acc;
         }
         s_lc_mem_sim[tid] = msim;
+    }
+    if (tid < kDevSigMaxAssemblies) {
+        float asim = -2.0f;
+        if (tid < bank->n_assemblies) {
+            const float* ap = bank->asm_proto[tid];
+            float acc = 0.0f;
+            #pragma unroll 4
+            for (uint32_t d = 0; d < kDevSigCDim; ++d) acc += s_xq[d] * ap[d];
+            asim = acc;
+        }
+        s_asm_sim[tid] = asim;
     }
 
     // 6. Select winning cue (thread 0 scans <=128 floats in shared memory)
@@ -315,8 +327,48 @@ __global__ void sig_query_batch_kernel(const DeviceSigBankSnapshot* __restrict__
         s_cond[8] = in_silence ? 0.5f : -0.5f;
         s_cond[9] = 0.25f;
 
-        // Exact CPU route_meta_locked (with eps = 0.04f exploration floor!)
-        const float inv_t = 1.0f / fmaxf(0.10f, bank->meta_temp);
+        // C06: Evoked 4D functional disposition cond[10..13] (exact CPU eval_disposition_locked!)
+        float m_loc[kDevSigDispDim] = {0.0f, 0.0f, 0.0f, 0.0f};
+        if (bank->disp_law == 1u) { // GLOBAL_ONLY
+            for (uint32_t d = 0; d < kDevSigDispDim; ++d) m_loc[d] = bank->M_wide[d];
+        } else if (bank->disp_law >= 2u && bank->n_assemblies > 0u) {
+            float aw[kDevSigMaxAssemblies];
+            float wsum = 0.0f;
+            float best_s = -1e9f;
+            int best_k = -1;
+            for (uint32_t k = 0; k < bank->n_assemblies; ++k) {
+                aw[k] = 0.0f;
+                const float s = s_asm_sim[k];
+                if (s > best_s) { best_s = s; best_k = static_cast<int>(k); }
+                if (s > 0.25f) { aw[k] = expf(4.0f * (s - 0.25f)); wsum += aw[k]; }
+            }
+            if (wsum <= 1e-6f && best_k >= 0 && best_s > 0.12f) {
+                aw[best_k] = 1.0f; wsum = 1.0f;
+            }
+            if (wsum > 1e-6f) {
+                const float inv_w = 1.0f / wsum;
+                for (uint32_t k = 0; k < bank->n_assemblies; ++k) {
+                    if (aw[k] <= 0.0f) continue;
+                    const float wk = aw[k] * inv_w;
+                    for (uint32_t d = 0; d < kDevSigDispDim; ++d) {
+                        const float v = (bank->disp_law == 2u)
+                                            ? tanhf(bank->asm_rec_r[k][d] * bank->M_wide[d])
+                                            : bank->asm_m_eff[k][d];
+                        m_loc[d] += wk * v;
+                    }
+                }
+            }
+        }
+        for (uint32_t d = 0; d < kDevSigDispDim; ++d) {
+            s_cond[10u + d] = fminf(0.5f, fmaxf(-0.5f, m_loc[d] * 0.5f));
+        }
+
+        // Exact CPU route_meta_locked (with Shine dynamic attractor temperature & eps=0.04f floor!)
+        float eff_temp = fmaxf(0.10f, bank->meta_temp);
+        if (bank->disp_law != 0u) {
+            eff_temp = fminf(1.60f, fmaxf(0.35f, eff_temp * expf(0.45f * m_loc[1] - 0.30f * m_loc[0])));
+        }
+        const float inv_t = 1.0f / eff_temp;
         float max_l = -1e9f;
         float logits[kDevSigMetaOps];
         for (uint32_t l = 0; l < kDevSigMetaOps; ++l) {
