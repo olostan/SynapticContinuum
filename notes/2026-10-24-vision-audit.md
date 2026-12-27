@@ -4,7 +4,7 @@
 
 ## Audit scope
 
-Read the October 2026 main-branch [README](../README.md), [FOUNDATIONS](../FOUNDATIONS.md), [ATLAS](../ATLAS.md), [AGENTS](../AGENTS.md), [SOURCES](../SOURCES.md), [RESEARCH_LANDSCAPE](../RESEARCH_LANDSCAPE.md), [EXPERIMENTATION](../EXPERIMENTATION.md), parallel campaign [COMMON](../research/campaigns/2026-10-parallel/COMMON.md), several [idea papers](../ideas/), the [R01 summary](../research/findings/R01-literature-novelty/SUMMARY.md), and historical EXP-0001/0002 reports. Audited new design PR #16 as *not yet accepted* and left it unchanged. Reviewed published related work listed in updated SOURCES.
+Read the October 2026 main-branch [README](../README.md), [FOUNDATIONS](../FOUNDATIONS.md), [ATLAS](../ATLAS.md), [AGENTS](../AGENTS.md), [SOURCES](../SOURCES.md), [RESEARCH_LANDSCAPE](../RESEARCH_LANDSCAPE.md), [EXPERIMENTATION](../EXPERIMENTATION.md), parallel campaign [COMMON](../archive/campaigns/2026-10-parallel/COMMON.md), several [idea papers](../ideas/), the [R01 summary](../research/findings/R01-literature-novelty/SUMMARY.md), and historical EXP-0001/0002 reports. Audited new design PR #16 as *not yet accepted* and left it unchanged. Reviewed published related work listed in updated SOURCES.
 
 ## Verdict
 

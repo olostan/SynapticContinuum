@@ -68,7 +68,7 @@ A self-contained, single-command CPU reproduction of a narrow claim is the next 
 - [Vision](VISION.md), [theory](THEORY.md), [foundations](FOUNDATIONS.md), [research atlas](ATLAS.md)
 - [Vivarium](VIVARIUM.md), [research method](RESEARCH_METHOD.md), [experimentation protocol](EXPERIMENTATION.md), [agent operating instructions](AGENTS.md)
 - [Roadmap](ROADMAP.md), [ideas](ideas/README.md), [literature and sources](SOURCES.md), [research landscape](RESEARCH_LANDSCAPE.md), [research fleet](RESEARCH_FLEET.md)
-- [Experiments](experiments/), [findings](research/findings/), [prototypes](prototypes/), [notes](notes/), [archive](archive/)
+- [Experiments](experiments/), [findings](research/findings/), [notes](notes/), [archive](archive/) (including early [prototypes](archive/prototypes/))
 - [Collaboration](COLLABORATION.md) and [selected historical contribution record](docs/RESEARCH_CONTRIBUTIONS.md)
 
 The [December 14 transition record](notes/2026-12-14-morphogenetic-era.md) and [earlier README](https://github.com/olostan/SynapticContinuum/blob/6899866f6b6a6a375bc0e7281b8eb98905cbae49/README.md) describe earlier iterations. The full repository history includes abandoned proposals, corrections and negative evidence.

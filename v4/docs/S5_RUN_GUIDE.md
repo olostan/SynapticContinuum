@@ -1,5 +1,7 @@
 # SynapticContinuum V4 — S5 Run Guide & Round 2 Verification Reference
 
+> **Historical run guide (PR #91, 2026-12-20):** Preserved for traceability of the initial V4 S0–S5 bring-up. Note that the `x299` fleet and V4 runtime have evolved through Campaign 07 (PR #118); see [`../../CURRENT_STATE.md`](../../CURRENT_STATE.md) and [`../../RESEARCH_FLEET.md`](../../RESEARCH_FLEET.md) for current state.
+
 - **Branch / PR**: `feat/continuum-v4-integrated` → `main` (PR #91, **not merged**)
 - **Frozen Code SHA**: Bounded final PI closure (**P0-A, P0-B, P0-C**) on `feat/continuum-v4-integrated` (prior historical SHAs: `581210f` for 25/25 suite & 90s holdouts, `098b948` for Metal restore, `53bd0d6` for 15-minute runs; Round 1 baseline `a81a411`; merged design SHA `42bd58f2f0b36a283616f40d91cfa3c8855559b3`)
 - **Checklist Closure**: See [CHECKLIST_27_TRACEABILITY.md](CHECKLIST_27_TRACEABILITY.md) (**27/27 CLOSED**)

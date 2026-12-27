@@ -1,5 +1,7 @@
 # Experiment proposals
 
+> **Historical record (pre-V4):** `E001`–`E006` and `EXP-0001`–`EXP-0012` (SO-01–SO-19) are preserved here as immutable historical proposals, reports, negative results, and evidence. Active V4 development lives in [`v4/`](../v4/), summarized in [`CURRENT_STATE.md`](../CURRENT_STATE.md).
+
 Experiments here are **proposals**, not claims of executed research. Start with the smallest decisive test and baseline. No required order or mandatory implementation.
 
 - [E001 — Frozen middle-block recurrence](E001-frozen-block-loops.md) — inference-only retrofit.
