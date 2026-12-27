@@ -31,6 +31,7 @@ struct ReconStats {
     uint64_t settled_count       = 0ULL;
     uint64_t disengaged_count    = 0ULL;
     uint64_t hyp_admissions      = 0ULL;
+    uint64_t endo_coll_wakes     = 0ULL;  // Wave 9: wakes driven strictly by internal cross-trajectory collisions!
     uint32_t active_awake        = 0u;
     uint32_t active_dormant      = 0u;
 };
@@ -286,6 +287,67 @@ public:
         if (updated_n == 0u) stats_.quiet_skips += 1ULL;
         update_active_counts();
         return updated_n;
+    }
+
+    // Wave 9 (Closed Endogenous Loop):
+    // React to a genuine internal cross-trajectory rendezvous collision (ZERO new external input!).
+    //   - STRICT NON-CIRCULARITY: NEVER modifies W_fwd/W_rev and NEVER inserts is_observed=1 clues!
+    //   - Strictly bounded per-interest reopen budget (prevents infinite rumination / chatter).
+    //   - Allows internal trajectories to re-sensitize dormant interests & trigger a fresh silence sweep!
+    uint32_t on_internal_collision(const float xs[kReconDim],
+                                   const float xot[kReconDim],
+                                   float coll_tension,
+                                   uint8_t scope_bucket,
+                                   uint64_t now_ms) {
+        if (cfg_.law == ReconLaw::OFF || cfg_.law == ReconLaw::EXPLANATORY_NO_SILENCE) return 0u;
+        if (scope_bucket != bank_.scope_bucket || coll_tension < 0.35f) return 0u;
+        if (now_ms > 0ULL && last_endo_coll_ms_ > 0ULL && now_ms < last_endo_coll_ms_ + 4000ULL) return 0u;
+
+        uint32_t woke = 0u;
+        float retro[kReconDim]{};
+        const float rconf = std::min(1.0f, mat_vec_d(bank_.W_rev, xot, retro));
+
+        for (uint32_t i = 0; i < bank_.n_interests; ++i) {
+            auto& ir = bank_.interests[i];
+            if (ir.state == static_cast<uint8_t>(InterestState::EMPTY) ||
+                ir.state == static_cast<uint8_t>(InterestState::SETTLED)) continue;
+            if (ir.scope_bucket != scope_bucket) continue;
+            // Bounded endogenous reopen cap (earned quiet once genuine exploration saturates!)
+            if (ir.wake_count >= 12u) continue;
+            if (now_ms > ir.last_active_ms && now_ms < ir.last_active_ms + 4000ULL) continue;
+
+            float sim = std::max(dot_d(xs, ir.origin_key), dot_d(xot, ir.origin_key));
+            for (uint8_t m = 0; m < ir.n_hyps; ++m) {
+                sim = std::max(sim, dot_d(xot, ir.hyps[m].key));
+                if (rconf > 0.05f) sim = std::max(sim, rconf * dot_d(retro, ir.hyps[m].key));
+            }
+            if (sim >= cfg_.wake_sim) {
+                ir.state = static_cast<uint8_t>(InterestState::AWAKE);
+                ir.sat_hab = std::max(0.0f, ir.sat_hab - 0.35f * coll_tension);
+                ir.stall_sweeps = 0u;
+                ir.wake_count += 1u;
+                ir.last_active_ms = now_ms;
+                // Record as strictly ENDOGENOUS clue (is_observed = 0!) so W_fwd/W_rev & observed scoring stay pure!
+                if (ir.n_clues < kReconMaxClues) {
+                    auto& cl = ir.clues[ir.n_clues++];
+                    std::memcpy(cl.key, xot, sizeof(cl.key));
+                    cl.release_seq = 0ULL;
+                    cl.obs_ms = now_ms;
+                    cl.weight = 0.0f;
+                    cl.scope_bucket = scope_bucket;
+                    cl.is_observed = 0u;
+                }
+                stats_.endo_coll_wakes += 1ULL;
+                woke += 1u;
+                break; // At most 1 awakened interest per collision event (bounded O(1) energy!)
+            }
+        }
+        if (woke > 0u) {
+            last_endo_coll_ms_ = now_ms;
+            bank_.bank_version += 1ULL;
+            update_active_counts();
+        }
+        return woke;
     }
 
     // Score a candidate continuation z_key against active interests with DECOUPLED dual-budget gating:
@@ -601,6 +663,7 @@ private:
     DeviceReconBank bank_{};
     ReconStats stats_{};
     uint64_t next_id_ = 1ULL;
+    uint64_t last_endo_coll_ms_ = 0ULL;
     std::vector<AnchorItem> anchors_;
     size_t anchor_cursor_ = 0u;
     std::vector<ReconAncestryEvent> ancestry_;

@@ -3667,6 +3667,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c07_stance_flips = sfs.c07_stance_flips;
         metrics_.c07_settled = sfs.c07_settled;
         metrics_.c07_disengaged = sfs.c07_disengaged;
+        metrics_.c07_endo_coll_wakes = sfs.c07_endo_coll_wakes;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

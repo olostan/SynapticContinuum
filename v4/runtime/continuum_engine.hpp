@@ -481,6 +481,7 @@ struct EngineMetrics {
     uint64_t c07_stance_flips            = 0;
     uint64_t c07_settled                 = 0;
     uint64_t c07_disengaged              = 0;
+    uint64_t c07_endo_coll_wakes         = 0;
 
     std::string backend_name;
     std::string device_name;

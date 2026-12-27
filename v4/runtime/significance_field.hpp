@@ -149,6 +149,7 @@ struct SignificanceStats {
     uint64_t c07_stance_flips        = 0;     // C07: endogenous stance reconsiderations (changes in winning hypothesis)
     uint64_t c07_settled             = 0;     // C07: cleanly settled interests
     uint64_t c07_disengaged          = 0;     // C07: cleanly disengaged (no-answer) interests
+    uint64_t c07_endo_coll_wakes     = 0;     // C07 Wave 9: wakes from internal cross-trajectory collisions!
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -504,6 +505,7 @@ private:
         float                        C_couple[kSigMaxAssemblies * kSigMaxAssemblies]{};
         uint64_t                     last_wide_decay_ms = 0ULL;
         uint64_t                     last_expr_ms       = 0ULL;
+        uint64_t                     last_coll_mod_ms   = 0ULL; // Wave 9: cooldown for internal collision modulation
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };

@@ -116,3 +116,13 @@ Net gain vs `off`: **`-0.0396` on `sel_err`** and **`-0.0261` on `p2_err`**, wit
 - **Non-periodic, non-circular solution (`I58`):** Pairwise cross-memory tension discovery during silence (`rel_ab >= θ_rel && tension_ab = rel_ab*(1 - dir_sim) >= θ_ten`, bounded `O(1)` pairs/tick, pair-visited cursor → automatic earned quiet, strictly `is_observed = false`).
   - **Controlled (`n=32`):** **`ENDO_RECOMB_REAL` `clash_discovered = 1.00`** (`mundane_false_pos = 0.00`, `ticks_to_quiet = 3.0`) vs `0.00` `SHAM` and `0.00` `NO_ENDO_RECOMB`.
   - **Real *Alderbrook* pure silence (`34` non-silence items, `523` pairs, `131` ticks to earned quiet, `29` discoveries):** **#1 discovery (`ten = 1.047, rel = 0.639, pred = -0.295`)** linked `seq=2` (*Pip calm on porch with bell collar*) ↔ `seq=12` (*orange whisker and damp river mud*), pulling witness **`seq=66`** (*Pip already asleep on porch with bell collar*, `sim = 0.62`).
+
+### 5. Wave 9 — Closing the Existing Cross-Trajectory Loop (`wave9_closed_loop_4m.json`)
+Reconnecting `SignificanceField::observe_cross_traj_transfer()` (previously discarding `lifetime_ms` after writing `W_endo_256`) back into concern re-sensitization, `ReflectiveInterestField::on_internal_collision()` (`is_observed = 0`), and `endo_update_assemblies_locked()` produced a **`2.18×` amplification** of endogenous cross-trajectory interactions over a 4-minute run (`seed=7901`, `60s` silence window `t=60..120s`):
+
+| Individual (`240s` continuous) | `xtf` (`cross_traj`) | `ewk` | `retSw` | `silC` | `expr` | `births` | `settled` | `flips` | `p2_err` | `sel_err` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`L_CLOSED_LOOP_4M`** (`3080 Ti`, `explanatory`) | **`24,634`** (`2.18×`) | **`1`** | **`71`** | **`378`** | **`17`** | **`15`** | **`12`** | **`5`** | **`0.5777`** | `0.6261` |
+| `L_OPEN_LOOP_4M` (`5060 Ti`, `nosilence`) | `11,258` | `0` | `67` | `309` | `13` | `7` | `0` | `0` | `0.6007` | **`0.5926`** |
+
+*Honest post-input boundary:* After `t=40s`, `xtf` stayed flat (`24,634 → 24,634`) because existing GPU frontiers collapse onto fixed-point attractors without new sensory perturbations — pinpointing **non-fixed-point itinerant dynamics** (heterogeneous slow fatigue + competitive winner-switching inside the `RTX 5060 Ti`'s `32 MiB` L2-resident assembly bank) as the decisive next architectural leap for truly autonomous post-input life.

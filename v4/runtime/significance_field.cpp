@@ -1361,14 +1361,16 @@ void SignificanceField::refresh_stats_locked() {
         stats_.wide_disp[d] = (wide_cnt > 0u) ? (wide_sum[d] / static_cast<float>(wide_cnt)) : 0.0f;
     }
     // C07: Aggregate sustained-interest & reconsideration statistics
-    uint64_t cb = 0, cw = 0, crs = 0, cfl = 0, cse = 0, cdi = 0;
+    uint64_t cb = 0, cw = 0, crs = 0, cfl = 0, cse = 0, cdi = 0, cew = 0;
     for (const auto& b : banks_) {
         const auto& rs = b.recon.stats();
         cb += rs.births; cw += rs.wakes; crs += rs.recon_sweeps;
         cfl += rs.stance_flips; cse += rs.settled_count; cdi += rs.disengaged_count;
+        cew += rs.endo_coll_wakes;
     }
     stats_.c07_births = cb; stats_.c07_wakes = cw; stats_.c07_recon_sweeps = crs;
     stats_.c07_stance_flips = cfl; stats_.c07_settled = cse; stats_.c07_disengaged = cdi;
+    stats_.c07_endo_coll_wakes = cew;
 }
 
 float SignificanceField::observe_transition(const float z_prev[V4_DIM],
@@ -1767,7 +1769,37 @@ bool SignificanceField::observe_cross_traj_transfer(const float z_self[V4_DIM],
     }
     gated_delta_write(bank->W_endo_256, xs, zot_c256, V4_DIM, kCDim, cfg_.alpha_endo, cfg_.eta_cross_traj * meet_sim);
     cap_frob(bank->W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
-    (void)lifetime_ms;
+    // Wave 9 (Closed Endogenous Loop):
+    // Connect internal cross-trajectory rendezvous collisions BACK into modulation, assemblies,
+    // concern re-sensitization, and ReflectiveInterestField (ZERO external input, ZERO wall-clock timer,
+    // strictly cooldown-gated & non-circular: W_fwd/W_rev/m_hist untouched!).
+    if (cfg_.mode != SigLawMode::SHAM_CMOD && cfg_.c07_recon_law != ReconLaw::OFF &&
+        cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
+        const float coll_tension = meet_sim * (1.0f - v4_clamp(dot_n(xs, xot, kCDim), -1.0f, 1.0f));
+        if (coll_tension >= 0.35f &&
+            (bank->last_coll_mod_ms == 0ULL || lifetime_ms >= bank->last_coll_mod_ms + 4000ULL)) {
+            bool touched = false;
+            // 1. Re-sensitize resonant dormant concerns (collision-driven, NOT wall-clock!)
+            for (auto& c : bank->concerns) {
+                if (dot_n(c.dir, xot, kCDim) > 0.35f || dot_n(c.dir, xs, kCDim) > 0.35f) {
+                    c.hab *= (1.0f - 0.35f * v4_clamp(coll_tension, 0.0f, 1.0f));
+                    touched = true;
+                }
+            }
+            // 2. Wake/re-open at most 1 matching dormant interest (strictly is_observed=0!)
+            const uint32_t rw = bank->recon.on_internal_collision(xs, xot, coll_tension, 1u, lifetime_ms);
+            if (rw > 0u) touched = true;
+            // 3. Perturb overlapping assemblies & M_wide via the colliding state (m_hist immutable!)
+            if (touched && cfg_.disp_law != DispositionLaw::OFF) {
+                endo_update_assemblies_locked(*bank, z_other_to, xot, coll_tension, coll_tension,
+                                              lifetime_ms, bank->max_public_release_seq);
+            }
+            if (touched) {
+                bank->last_coll_mod_ms = lifetime_ms;
+                bank_version_.fetch_add(1ULL, std::memory_order_release);
+            }
+        }
+    }
     if (max_public_release_seq > bank->max_public_release_seq) bank->max_public_release_seq = max_public_release_seq;
     if (max_public_release_seq > stats_.max_public_release_seq) stats_.max_public_release_seq = max_public_release_seq;
     stats_.cross_traj_transfers += 1ULL;

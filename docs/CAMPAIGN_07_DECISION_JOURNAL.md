@@ -158,3 +158,14 @@ Observed **`L_LONG_10M`** live through `v4/tools/vivarium_inspect.py` (`x299 cud
 **Solution (`I58`, `wave8_endogenous_renewal.json`):** Bounded `O(1)` non-periodic cross-memory tension discovery (`rel_ab >= θ_rel && tension_ab = rel_ab*(1 - dir_sim) >= θ_ten`, `is_observed = false`, automatic earned quiet once pair cursor finishes).
 - Controlled `n=32`: **`ENDO_RECOMB_REAL` `clash_discovered = 1.00`** (`mundane_false_pos = 0.00`, `ticks_to_quiet = 3.0`) vs `0.00` `SHAM` and `0.00` `NO_ENDO_RECOMB`.
 - Real *Alderbrook* pure silence (`34` non-silence items, `523` pairs, `131` ticks to earned quiet, `29` discoveries): **#1 tension (`1.047`)** linked `seq=2` (*Pip calm on porch with bell collar*) ↔ `seq=12` (*orange whisker and damp river mud*), pulling witness **`seq=66`** (*Pip already asleep on porch with bell collar*, `sim=0.62`).
+
+---
+
+## Entry 11 — 2026-12-26 20:12 PST — Wave 9 Live Closed-Loop vs. Open-Loop 4-Minute Experiment (`wave9_closed_loop_4m.json`)
+
+Closed the exact missing wire at `significance_field.cpp:1770` (`observe_cross_traj_transfer()` previously discarded `lifetime_ms` after writing `W_endo_256`). Compared 4-minute continuous runs (`world_step_ms=250`, story finishes at `t≈35s`, `60s` silence window `t=60..120s`, `seed=7901`):
+- **`L_CLOSED_LOOP_4M` (`cuda:0`, RTX 3080 Ti, `explanatory`):**
+  - `xtf = 24,634` (**`2.18×`** vs `11,258` open-loop!), `ewk = 1`, `retSw = 71` (vs `67`), `silC = 378` (vs `309`), `expr = 17` (vs `13`), `births = 15` (vs `7`), `settled = 12` (vs `0`), `flips = 5` (vs `0`), **`p2_err = 0.5777`** (vs `0.6007`).
+- **`L_OPEN_LOOP_4M` (`cuda:1`, RTX 5060 Ti, `nosilence`):**
+  - `xtf = 11,258`, `ewk = 0`, `retSw = 67`, `silC = 309`, `expr = 13`, `births = 7`, `settled = 0`, `flips = 0`, `p2_err = 0.6007`.
+- **Crucial post-input finding:** After `t=40s`, `xtf` stayed flat (`24,634 → 24,634`) in both arms because existing GPU frontiers collapse onto fixed-point attractors once sensory perturbations cease. Closing the existing wire amplifies active-life reciprocal dynamics `2.18×`, while **sustained post-input autonomous development requires non-fixed-point itinerant dynamics** (fatigue-driven winner-switching across the GPU-resident assembly bank) + non-silence-polluted corpora.
