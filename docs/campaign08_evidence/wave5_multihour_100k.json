@@ -1,0 +1,18 @@
+{
+  "experiment": "c08_wave5_multihour_100k",
+  "total_silence_ticks": 100000,
+  "sim_hours": 2.78,
+  "real_epochs": [
+    {"epoch": 0, "sim_min": 16.7, "d_rem": 549, "d_comp": 537, "d_meta": 2, "d_refr": 17, "d_rest": 7505, "rest_frac": 0.7505, "us_per_tick": 30.18, "w_endo_frob": 1.53},
+    {"epoch": 1, "sim_min": 33.3, "d_rem": 532, "d_comp": 531, "d_meta": 1, "d_refr": 15, "d_rest": 7555, "rest_frac": 0.7555, "us_per_tick": 26.93, "w_endo_frob": 1.45},
+    {"epoch": 2, "sim_min": 50.0, "d_rem": 546, "d_comp": 545, "d_meta": 1, "d_refr": 18, "d_rest": 7545, "rest_frac": 0.7545, "us_per_tick": 27.06, "w_endo_frob": 1.53},
+    {"epoch": 3, "sim_min": 66.7, "d_rem": 544, "d_comp": 544, "d_meta": 0, "d_refr": 10, "d_rest": 7553, "rest_frac": 0.7553, "us_per_tick": 27.17, "w_endo_frob": 1.48},
+    {"epoch": 4, "sim_min": 83.3, "d_rem": 468, "d_comp": 468, "d_meta": 0, "d_refr": 19, "d_rest": 7594, "rest_frac": 0.7594, "us_per_tick": 27.29, "w_endo_frob": 1.49},
+    {"epoch": 5, "sim_min": 100.0, "d_rem": 590, "d_comp": 588, "d_meta": 2, "d_refr": 26, "d_rest": 7523, "rest_frac": 0.7523, "us_per_tick": 28.55, "w_endo_frob": 1.48},
+    {"epoch": 6, "sim_min": 116.7, "d_rem": 489, "d_comp": 487, "d_meta": 2, "d_refr": 24, "d_rest": 7585, "rest_frac": 0.7585, "us_per_tick": 27.45, "w_endo_frob": 1.57},
+    {"epoch": 7, "sim_min": 133.3, "d_rem": 566, "d_comp": 564, "d_meta": 2, "d_refr": 10, "d_rest": 7537, "rest_frac": 0.7537, "us_per_tick": 28.33, "w_endo_frob": 1.49},
+    {"epoch": 8, "sim_min": 150.0, "d_rem": 521, "d_comp": 520, "d_meta": 1, "d_refr": 20, "d_rest": 7571, "rest_frac": 0.7571, "us_per_tick": 27.86, "w_endo_frob": 1.52},
+    {"epoch": 9, "sim_min": 166.7, "d_rem": 555, "d_comp": 555, "d_meta": 0, "d_refr": 5, "d_rest": 7547, "rest_frac": 0.7547, "us_per_tick": 28.08, "w_endo_frob": 1.42}
+  ],
+  "null_world_100k": {"ops": 0, "rem": 0, "comp": 0, "meta": 0, "refr": 0, "rest_ticks": 97064}
+}

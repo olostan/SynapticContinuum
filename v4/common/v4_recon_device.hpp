@@ -54,6 +54,8 @@ struct ReconConfig {
     float    lp_eps            = 0.015f; // below this |dH| on a quiet sweep => learning progress stall
     uint32_t max_stall_sweeps  = 3u;     // consecutive stalled quiet sweeps before clean disengagement
     float    hab_tau_sec       = 120.0f;
+    uint8_t  calibrated_fixed_point = 0u; // C08 (I68): exact evidence-deduplicated fixed-point posterior (zero repeat drift!)
+    uint8_t  pad_cfg[3]{};
 };
 
 struct InterestClue {

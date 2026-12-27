@@ -1,0 +1,9 @@
+{
+  "experiment": "c08_wave4b_meta_operators",
+  "seeds": 32,
+  "laws": [
+    {"law": "FIRST_ORDER_ONLY", "meta_cos": 0.0000, "new_op_cos": 0.7220, "hidden_link_acc": 0.0000, "null_spur": 0.0000},
+    {"law": "SHAM_META_OP", "meta_cos": 0.0878, "new_op_cos": 0.5155, "hidden_link_acc": 0.0000, "null_spur": 0.0000},
+    {"law": "META_OP_I70", "meta_cos": 0.9541, "new_op_cos": 0.9781, "hidden_link_acc": 1.0000, "null_spur": 0.0000}
+  ]
+}

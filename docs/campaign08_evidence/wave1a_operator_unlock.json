@@ -1,0 +1,14 @@
+{
+  "experiment": "c08_wave1a_operator_unlock",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "seeds": 32,
+  "part1_rotated_crucible": [
+    {"law": "NO_SILENCE", "t1_cos": 0.0000, "t2_cos": 0.0000, "remote_awaken": 0.0000, "unseen_t1_gain": 0.0000, "unseen_t2_gain": 0.0000, "null_spurious_ops": 0.0000, "null_quiet": 1.0000},
+    {"law": "STATIC_PAIRWISE", "t1_cos": 0.0000, "t2_cos": 0.0000, "remote_awaken": 0.0000, "unseen_t1_gain": 0.0000, "unseen_t2_gain": 0.0000, "null_spurious_ops": 0.0000, "null_quiet": 1.0000},
+    {"law": "DIAGONAL_METRIC", "t1_cos": 0.8903, "t2_cos": 0.0000, "remote_awaken": 1.0000, "unseen_t1_gain": 0.2386, "unseen_t2_gain": 0.0000, "null_spurious_ops": 0.0000, "null_quiet": 1.0000},
+    {"law": "ONLINE_W_FWD", "t1_cos": 0.0000, "t2_cos": 0.0000, "remote_awaken": 0.2812, "unseen_t1_gain": -0.6592, "unseen_t2_gain": -0.6425, "null_spurious_ops": 0.0000, "null_quiet": 1.0000},
+    {"law": "SHAM_OP", "t1_cos": 0.1005, "t2_cos": 0.0829, "remote_awaken": 0.0312, "unseen_t1_gain": -0.1865, "unseen_t2_gain": -0.2017, "null_spurious_ops": 0.0000, "null_quiet": 1.0000},
+    {"law": "OP_FIELD_RANK_R", "t1_cos": 0.9273, "t2_cos": 0.7217, "remote_awaken": 1.0000, "unseen_t1_gain": 0.2571, "unseen_t2_gain": 0.1313, "null_spurious_ops": 0.0000, "null_quiet": 1.0000}
+  ],
+  "part2_real_narratives": {"sw_transitions": 39, "sw_ops_extracted": 4, "rb_transitions": 90, "rb_op_energy": 0.0917, "rb_sham_energy": 0.0576, "rb_lift_ratio": 1.591}
+}

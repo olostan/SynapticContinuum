@@ -1581,6 +1581,33 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c07_rel_gen1\":" << m.c07_rel_gen1
        << ",\"c07_rel_gen2\":" << m.c07_rel_gen2
        << ",\"c07_rel_rev\":" << m.c07_rel_rev
+       << ",\"c08_ops_extracted\":" << m.c08_ops_extracted
+       << ",\"c08_remote_awakenings\":" << m.c08_remote_awakenings
+       << ",\"c08_op_hyp_proposals\":" << m.c08_op_hyp_proposals
+       << ",\"c08_op_hyp_wins\":" << m.c08_op_hyp_wins
+       << ",\"c08_op_quiet_skips\":" << m.c08_op_quiet_skips
+       << ",\"c08_op_pred_hits\":" << m.c08_op_pred_hits
+       << ",\"c08_comp_discoveries\":" << m.c08_comp_discoveries
+       << ",\"c08_meta_ops\":" << m.c08_meta_ops
+       << ",\"c08_reframes\":" << m.c08_reframes
+       << ",\"c08_rest_ticks\":" << m.c08_rest_ticks
+       << ",\"c08_mod_ten\":" << m.c08_mod_ten
+       << ",\"c08_mod_lp\":" << m.c08_mod_lp
+       << ",\"c08_mod_sat\":" << m.c08_mod_sat
+       << ",\"c08_mod_ap\":" << m.c08_mod_ap
+       << ",\"c08_active_regime\":" << m.c08_active_regime
+       << ",\"c08_novel_discoveries\":" << m.c08_novel_discoveries
+       << ",\"c08_rehearsals\":" << m.c08_rehearsals
+       << ",\"c08_mitosis_events\":" << m.c08_mitosis_events
+       << ",\"c08_cond_ops\":" << m.c08_cond_ops
+       << ",\"c08_reg_pref_0\":" << m.c08_reg_pref_0
+       << ",\"c08_reg_pref_1\":" << m.c08_reg_pref_1
+       << ",\"c08_reg_pref_2\":" << m.c08_reg_pref_2
+       << ",\"c08_durable_slots\":" << m.c08_durable_slots
+       << ",\"c08_chained_discoveries\":" << m.c08_chained_discoveries
+       << ",\"c08_cross_region_wakes\":" << m.c08_cross_region_wakes
+       << ",\"c08_region_law_tv\":" << m.c08_region_law_tv
+       << ",\"c08_regions_resting\":" << m.c08_regions_resting
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

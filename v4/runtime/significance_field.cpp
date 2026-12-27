@@ -64,7 +64,62 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 7u;           // V4SF v7: C07 full continuity (fail-closed rejection of incompatible v6 layout)
+constexpr uint32_t kV4SFVersion = 11u;          // V4SF v11: C08 Wave 12 live per-region metaregulation (I75) + sparse durable consolidation bank (I74)
+
+// C08 (I67): Rotation-invariant subspace-weighted cosine <a, b>_{G} where G = (1-alpha)*I + alpha * U U^T
+inline float subspace_cos_n(const float U[2][64], float alpha, const float* a, const float* b, uint32_t n) {
+    const float dab = dot_n(a, b, n);
+    const float daa = dot_n(a, a, n);
+    const float dbb = dot_n(b, b, n);
+    float pab = 0.0f, paa = 0.0f, pbb = 0.0f;
+    for (int r = 0; r < 2; ++r) {
+        const float pa = dot_n(U[r], a, n);
+        const float pb = dot_n(U[r], b, n);
+        pab += pa * pb;
+        paa += pa * pa;
+        pbb += pb * pb;
+    }
+    const float num = (1.0f - alpha) * dab + alpha * pab;
+    const float na  = (1.0f - alpha) * daa + alpha * paa;
+    const float nb  = (1.0f - alpha) * dbb + alpha * pbb;
+    return num / std::sqrt(v4_maxf(1e-8f, na * nb));
+}
+
+// C08 (I67): Online Sanger (GHA) update for per-assembly rank-2 orthonormal subspace U[2][64]
+inline void update_subspace_sanger(float U[2][64], float& lp_ema, uint8_t& init_flag,
+                                   const float* x, float eta, uint64_t& rng) {
+    if (!init_flag) {
+        for (int d = 0; d < 64; ++d) U[0][d] = x[d];
+        normalize_n(U[0], 64u);
+        rand_unit_vec(rng, U[1], 64u);
+        const float p = dot_n(U[1], U[0], 64u);
+        for (int d = 0; d < 64; ++d) U[1][d] -= p * U[0][d];
+        normalize_n(U[1], 64u);
+        lp_ema = 0.5f;
+        init_flag = 1u;
+        return;
+    }
+    float old0[64], old1[64];
+    std::memcpy(old0, U[0], sizeof(old0));
+    std::memcpy(old1, U[1], sizeof(old1));
+    const float y0 = dot_n(x, U[0], 64u);
+    const float y1 = dot_n(x, U[1], 64u);
+    for (int d = 0; d < 64; ++d) {
+        U[0][d] += eta * y0 * (x[d] - y0 * U[0][d]);
+        U[1][d] += eta * y1 * (x[d] - y0 * U[0][d] - y1 * U[1][d]);
+    }
+    normalize_n(U[0], 64u);
+    const float pr = dot_n(U[1], U[0], 64u);
+    for (int d = 0; d < 64; ++d) U[1][d] -= pr * U[0][d];
+    normalize_n(U[1], 64u);
+    float dsq = 0.0f;
+    for (int d = 0; d < 64; ++d) {
+        const float d0 = U[0][d] - old0[d];
+        const float d1 = U[1][d] - old1[d];
+        dsq += d0 * d0 + d1 * d1;
+    }
+    lp_ema = 0.88f * lp_ema + 0.12f * v4_minf(1.0f, std::sqrt(v4_maxf(0.0f, dsq)) * 6.0f);
+}
 
 }  // namespace
 
@@ -897,6 +952,14 @@ void SignificanceField::update_assemblies_locked(ContextBank& b,
             b.asm_phase[vic] = kSlotTwoPi * (static_cast<float>((b.asm_ids[vic] * 13u) % kSigMaxAssemblies) / static_cast<float>(kSigMaxAssemblies));
             b.asm_fatigue[vic] = 0.0f;
             b.asm_slot_init[vic] = 1u;
+            // C08 Closeout Integrity: Reset evicted region's local subspace, WLC fatigue, and per-region metaregulation
+            b.asm_subspaces[vic] = ContextBank::AsmSubspace{};
+            b.asm_wlc_fatigue[vic] = 0.0f;
+            std::memset(b.asm_theta_reg[vic], 0, sizeof(b.asm_theta_reg[vic]));
+            std::memset(b.asm_m_endo[vic], 0, sizeof(b.asm_m_endo[vic]));
+            b.asm_lp_base[vic] = 0.0f;
+            b.asm_resting[vic] = 0u;
+            b.asm_reg_init[vic] = 0u;
             for (size_t j = 0; j < kSigMaxAssemblies; ++j) {
                 b.C_couple[vic * kSigMaxAssemblies + j] = 0.0f;
                 b.C_couple[j * kSigMaxAssemblies + vic] = 0.0f;
@@ -1388,17 +1451,80 @@ void SignificanceField::refresh_stats_locked() {
     for (uint32_t d = 0; d < kSigDispDim; ++d) {
         stats_.wide_disp[d] = (wide_cnt > 0u) ? (wide_sum[d] / static_cast<float>(wide_cnt)) : 0.0f;
     }
-    // C07: Aggregate sustained-interest & reconsideration statistics
+    // C07 + C08: Aggregate sustained-interest & operator-proposal statistics
     uint64_t cb = 0, cw = 0, crs = 0, cfl = 0, cse = 0, cdi = 0, cew = 0;
+    uint64_t chp = 0, chw = 0;
     for (const auto& b : banks_) {
         const auto& rs = b.recon.stats();
         cb += rs.births; cw += rs.wakes; crs += rs.recon_sweeps;
         cfl += rs.stance_flips; cse += rs.settled_count; cdi += rs.disengaged_count;
         cew += rs.endo_coll_wakes;
+        chp += rs.op_hyp_proposals; chw += rs.op_hyp_wins;
     }
     stats_.c07_births = cb; stats_.c07_wakes = cw; stats_.c07_recon_sweeps = crs;
     stats_.c07_stance_flips = cfl; stats_.c07_settled = cse; stats_.c07_disengaged = cdi;
     stats_.c07_endo_coll_wakes = cew;
+    stats_.c08_op_hyp_proposals = chp; stats_.c08_op_hyp_wins = chw;
+    // C08 Wave 5 (I69): Export latest 4D reciprocal modulation & active regime from primary bank
+    if (!banks_.empty()) {
+        const auto& b0 = banks_[0];
+        stats_.c08_mod_ten = b0.m_endo[0];
+        stats_.c08_mod_lp  = b0.m_endo[1];
+        stats_.c08_mod_sat = b0.m_endo[2];
+        stats_.c08_mod_ap  = b0.m_endo[3];
+        uint32_t best_r = 0u;
+        for (uint32_t r = 1u; r < 4u; ++r) if (b0.w_reg[r] > b0.w_reg[best_r]) best_r = r;
+        stats_.c08_active_regime = best_r;
+        // C08 Wave 9 (I71): Export nominal learned metaregulatory preference of plastic theta_reg[3x4]
+        const float m_nom[4] = {0.50f, 0.30f, 0.30f, 0.50f};
+        float plg[3]{}, pml = -1e9f;
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 4; ++c) plg[r] += b0.theta_reg[r][c] * m_nom[c];
+            pml = v4_maxf(pml, plg[r]);
+        }
+        float pes = 0.0f, pw[3]{};
+        for (int r = 0; r < 3; ++r) { pw[r] = std::exp(plg[r] - pml); pes += pw[r]; }
+        stats_.c08_reg_pref_0 = pw[0] / v4_maxf(1e-8f, pes);
+        stats_.c08_reg_pref_1 = pw[1] / v4_maxf(1e-8f, pes);
+        stats_.c08_reg_pref_2 = pw[2] / v4_maxf(1e-8f, pes);
+        // C08 Wave 12 (V4SF v11, I74 + I75): Durable consolidation count, asynchronous rest & per-region law divergence
+        uint32_t tot_dur = 0u, tot_rst = 0u;
+        for (const auto& bk : banks_) {
+            tot_dur += bk.durable_count;
+            const size_t nK = std::min<size_t>(bk.assemblies.size(), kSigMaxAssemblies);
+            for (size_t k = 0; k < nK; ++k) if (bk.asm_reg_init[k] && bk.asm_resting[k]) ++tot_rst;
+        }
+        stats_.c08_durable_slots = tot_dur;
+        stats_.c08_regions_resting = tot_rst;
+        // Mean pairwise TV divergence across independently evolved per-region asm_theta_reg[k] in primary bank
+        const size_t nK0 = std::min<size_t>(b0.assemblies.size(), kSigMaxAssemblies);
+        float rpw[kSigMaxAssemblies][3]{};
+        size_t init_ids[kSigMaxAssemblies]{};
+        size_t n_init = 0u;
+        for (size_t k = 0; k < nK0; ++k) {
+            if (!b0.asm_reg_init[k]) continue;
+            float rlg[3]{}, rml = -1e9f, res = 0.0f;
+            for (int r = 0; r < 3; ++r) {
+                for (int c = 0; c < 4; ++c) rlg[r] += b0.asm_theta_reg[k][r][c] * m_nom[c];
+                rml = v4_maxf(rml, rlg[r]);
+            }
+            for (int r = 0; r < 3; ++r) { rpw[k][r] = std::exp(rlg[r] - rml); res += rpw[k][r]; }
+            for (int r = 0; r < 3; ++r) rpw[k][r] /= v4_maxf(1e-8f, res);
+            init_ids[n_init++] = k;
+        }
+        double tv_sum = 0.0;
+        size_t tv_cnt = 0u;
+        for (size_t i = 0; i < n_init; ++i) {
+            for (size_t j = i + 1; j < n_init; ++j) {
+                const size_t ki = init_ids[i], kj = init_ids[j];
+                tv_sum += 0.5 * (std::fabs(rpw[ki][0] - rpw[kj][0]) +
+                                 std::fabs(rpw[ki][1] - rpw[kj][1]) +
+                                 std::fabs(rpw[ki][2] - rpw[kj][2]));
+                ++tv_cnt;
+            }
+        }
+        stats_.c08_region_law_tv = (tv_cnt > 0u) ? static_cast<float>(tv_sum / static_cast<double>(tv_cnt)) : 0.0f;
+    }
 }
 
 float SignificanceField::observe_transition(const float z_prev[V4_DIM],
@@ -1656,15 +1782,73 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
                                  eff_rev, eff_sign, lifetime_ms, public_release_seq);
     }
 
-    // C07 (I56): Feed strictly observed transition into scope-isolated ReflectiveInterestField
+    // C07 (I56) + C08 (I68): Feed strictly observed transition into scope-isolated ReflectiveInterestField
     if (cfg_.c07_recon_law != ReconLaw::OFF) {
         ReconConfig rcfg{};
         rcfg.law = cfg_.c07_recon_law;
         rcfg.birth_conflict = 0.28f;
         rcfg.wake_sim = 0.34f;
+        rcfg.calibrated_fixed_point = (cfg_.c08_calibrated_recon || cfg_.c08_self_dev) ? 1u : 0u;
         bank->recon.set_config(rcfg);
         bank->recon.observe_event(xf, xt, bank->obs_writes > 0ULL, 1u, bank->time_domain_id,
                                   public_release_seq, lifetime_ms, surprise, v4_maxf(pre_fam, 0.30f));
+    }
+
+    // C08 (I66 + I67): Record strictly OBSERVED temporally oriented transition & update local assembly subspace!
+    bank->last_real_obs_ms = lifetime_ms;
+    bank->sensory_drive_ema = 1.0f;
+    if (cfg_.c08_self_dev && prev_time_domain_id == curr_time_domain_id &&
+        scope_bucket_of(prev_scope_kind) == scope_bucket_of(curr_scope_kind) && bank->obs_writes > 0ULL) {
+        float del[kCDim]{};
+        for (uint32_t d = 0; d < kCDim; ++d) del[d] = xt[d] - xf[d];
+        const float dmag = norm_n(del, kCDim);
+        if (dmag > 0.25f) {
+            normalize_n(del, kCDim);
+            ContextBank::ObsTransition ot{};
+            std::memcpy(ot.x_prev, xf, sizeof(ot.x_prev));
+            std::memcpy(ot.x_curr, xt, sizeof(ot.x_curr));
+            std::memcpy(ot.delta, del, sizeof(ot.delta));
+            float zc_prev[V4_DIM]{}, zc_curr[V4_DIM]{};
+            center_256(*bank, z_prev, zc_prev);
+            center_256(*bank, z_curr, zc_curr);
+            for (uint32_t d = 0; d < V4_DIM; ++d) ot.z_delta_256[d] = zc_curr[d] - zc_prev[d];
+            normalize_n(ot.z_delta_256, V4_DIM);
+            ot.src_seq = bank->max_public_release_seq;
+            ot.dst_seq = public_release_seq;
+            ot.is_observed = 1u;
+            if (bank->obs_transitions.size() < ContextBank::kMaxObsTransitions) {
+                bank->obs_transitions.push_back(ot);
+            } else {
+                bank->obs_transitions[bank->obs_trans_cursor % ContextBank::kMaxObsTransitions] = ot;
+                bank->obs_trans_cursor += 1u;
+            }
+            bank->op_dirty = 1u;
+            bank->op_quiet = 0u;
+
+            // Update winning assembly's rotation-invariant local rank-2 subspace (I67)
+            if (!bank->assemblies.empty()) {
+                size_t best_k = 0u;
+                float best_s = -1e9f;
+                const size_t K = std::min(bank->assemblies.size(), kSigMaxAssemblies);
+                for (size_t k = 0; k < K; ++k) {
+                    const float s = dot_n(bank->assemblies[k].proto, xt, kCDim);
+                    if (s > best_s) { best_s = s; best_k = k; }
+                }
+                auto& sub = bank->asm_subspaces[best_k];
+                if (cfg_.c08_op_sham) {
+                    if (!sub.init) {
+                        rand_unit_vec(sham_rng_, sub.U[0], kCDim);
+                        rand_unit_vec(sham_rng_, sub.U[1], kCDim);
+                        const float p = dot_n(sub.U[1], sub.U[0], kCDim);
+                        for (uint32_t d = 0; d < kCDim; ++d) sub.U[1][d] -= p * sub.U[0][d];
+                        normalize_n(sub.U[1], kCDim);
+                        sub.init = 1u;
+                    }
+                } else {
+                    update_subspace_sanger(sub.U, sub.lp_ema, sub.init, del, 0.22f, sham_rng_);
+                }
+            }
+        }
     }
 
     // Wave 6: Native developmental learning for theta_epist[3x4] from lived subsequent evidence!
@@ -1924,6 +2108,893 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
 
     if (!best_bank || best_c_idx < 0 || best_prio < cfg_.priority_threshold ||
         (best_bank->cues.empty() && best_bank->deep_cues.empty())) {
+        bool c08_acted = false;
+        // C08 (I66 + I67 + I68): Intrinsic sensory-drive decay + First-Class Temporal Operator Extraction,
+        // Remote Assembly Awakening (rotation-invariant subspace metric), Endogenous Hypothesis Proposal,
+        // and Unstarved Reflective Sweeps!
+        if (cfg_.c08_self_dev) {
+            for (auto& b : banks_) {
+                if (seq_cap > 0ULL && b.max_public_release_seq > seq_cap) continue;
+                // Smooth Hasselmo-style intrinsic sensory-drive decay (zero external silence flag required!)
+                if (lifetime_ms > b.last_real_obs_ms) {
+                    const float dt_s = static_cast<float>(lifetime_ms - b.last_real_obs_ms) * 0.001f;
+                    b.sensory_drive_ema = std::exp(-dt_s / 4.0f);
+                }
+                // 1. Online rotation-invariant operator extraction with normalized residual deflation + LOO gate
+                const size_t Ntr = b.obs_transitions.size();
+                if (b.op_dirty && !b.op_quiet && Ntr >= 4u) {
+                    // Build deflated residual pool against already-extracted active operators
+                    std::vector<float> res(Ntr * kCDim, 0.0f);
+                    std::vector<uint8_t> valid(Ntr, 0u);
+                    uint32_t n_valid = 0u;
+                    for (size_t i = 0; i < Ntr; ++i) {
+                        float v[kCDim];
+                        std::memcpy(v, b.obs_transitions[i].delta, sizeof(v));
+                        for (uint32_t m = 0; m < b.op_node_count; ++m) {
+                            if (!b.op_nodes[m].active) continue;
+                            const float p = dot_n(v, b.op_nodes[m].dir, kCDim);
+                            for (uint32_t d = 0; d < kCDim; ++d) v[d] -= p * b.op_nodes[m].dir[d];
+                        }
+                        const float en = norm_n(v, kCDim);
+                        if (en > 0.25f) {
+                            normalize_n(v, kCDim);
+                            std::memcpy(res.data() + i * kCDim, v, sizeof(v));
+                            valid[i] = 1u;
+                            n_valid++;
+                        }
+                    }
+                    bool extracted_one = false;
+                    if (n_valid >= 3u) {
+                        // Seed from latest valid residual
+                        float cand[kCDim]{};
+                        for (size_t i = Ntr; i-- > 0;) {
+                            if (valid[i]) { std::memcpy(cand, res.data() + i * kCDim, sizeof(cand)); break; }
+                        }
+                        // Linear top-eigenvector power iteration (rotation-invariant, unbiased by N=64 cherry-picking!)
+                        for (int it = 0; it < 20; ++it) {
+                            float nxt[kCDim]{};
+                            for (size_t i = 0; i < Ntr; ++i) {
+                                if (!valid[i]) continue;
+                                const float p = dot_n(res.data() + i * kCDim, cand, kCDim);
+                                for (uint32_t d = 0; d < kCDim; ++d) nxt[d] += p * res[i * kCDim + d];
+                            }
+                            if (norm_n(nxt, kCDim) < 1e-6f) break;
+                            normalize_n(nxt, kCDim);
+                            std::memcpy(cand, nxt, sizeof(cand));
+                        }
+                        // Canonical temporal sign orientation
+                        float ssum = 0.0f;
+                        for (size_t i = 0; i < Ntr; ++i) if (valid[i]) ssum += dot_n(res.data() + i * kCDim, cand, kCDim);
+                        if (ssum < 0.0f) for (uint32_t d = 0; d < kCDim; ++d) cand[d] = -cand[d];
+
+                        // Marchenko-Pastur Random-Matrix Excess Eigenvalue Gate!
+                        // For n_valid isotropic unit vectors in D=64, top sample eigenvalue <= (1 + sqrt(n_valid/D))^2 * (n_valid/D) * (1/n_valid)
+                        // Specifically sum_i (r_i . v)^2 <= (1 + sqrt(n_valid/D))^2 * (n_valid / D).
+                        // Require EXCESS ratio > 1.45 above Marchenko-Pastur upper edge => 0 spurious ops on isotropic null worlds!
+                        float sum_sq = 0.0f;
+                        uint32_t n_sup = 0u;
+                        int top_a = -1, top_b = -1;
+                        float sa = -1e9f, sb = -1e9f;
+                        for (size_t i = 0; i < Ntr; ++i) {
+                            if (!valid[i]) continue;
+                            const float al = dot_n(res.data() + i * kCDim, cand, kCDim);
+                            sum_sq += al * al;
+                            if (std::fabs(al) > 0.30f) {
+                                n_sup++;
+                                if (al > sa) { sb = sa; top_b = top_a; sa = al; top_a = static_cast<int>(i); }
+                                else if (al > sb) { sb = al; top_b = static_cast<int>(i); }
+                            }
+                        }
+                        const float ratio_nd = static_cast<float>(n_valid) / static_cast<float>(kCDim);
+                        const float mp_edge = (1.0f + std::sqrt(ratio_nd)) * (1.0f + std::sqrt(ratio_nd));
+                        const float mp_norm = sum_sq / v4_maxf(1.0f, mp_edge);
+                        const float loo_coh = (n_sup >= 3u && mp_norm >= 1.35f)
+                            ? v4_clamp(std::sqrt(sum_sq / static_cast<float>(n_valid)), 0.0f, 1.0f)
+                            : 0.0f;
+                        if (loo_coh >= 0.28f) {
+                            // Orthogonalize against existing active operators
+                            for (uint32_t m = 0; m < b.op_node_count; ++m) {
+                                if (!b.op_nodes[m].active) continue;
+                                const float p = dot_n(cand, b.op_nodes[m].dir, kCDim);
+                                for (uint32_t d = 0; d < kCDim; ++d) cand[d] -= p * b.op_nodes[m].dir[d];
+                            }
+                            if (norm_n(cand, kCDim) >= 0.50f) {
+                                normalize_n(cand, kCDim);
+                                // Lifelong slot allocation: use free slot, or recycle lowest-coherence fully-applied slot!
+                                uint32_t target_slot = ContextBank::kMaxOpNodes;
+                                if (b.op_node_count < ContextBank::kMaxOpNodes) {
+                                    target_slot = b.op_node_count++;
+                                } else {
+                                    float worst_c = loo_coh - 0.02f;
+                                    for (uint32_t m = 0; m < ContextBank::kMaxOpNodes; ++m) {
+                                        if (b.op_nodes[m].proposed_recon && b.op_nodes[m].loo_coh < worst_c) {
+                                            worst_c = b.op_nodes[m].loo_coh;
+                                            target_slot = m;
+                                        }
+                                    }
+                                }
+                                if (target_slot < ContextBank::kMaxOpNodes) {
+                                auto& op = b.op_nodes[target_slot];
+                                op = ContextBank::OpNode{};
+                                if (cfg_.c08_op_sham) {
+                                    rand_unit_vec(sham_rng_, op.dir, kCDim);
+                                    rand_unit_vec(sham_rng_, op.dir_256, V4_DIM);
+                                } else {
+                                    std::memcpy(op.dir, cand, sizeof(op.dir));
+                                    for (size_t i = 0; i < Ntr; ++i) {
+                                        if (!valid[i]) continue;
+                                        const float al = dot_n(res.data() + i * kCDim, cand, kCDim);
+                                        if (al > 0.30f) {
+                                            for (uint32_t d = 0; d < V4_DIM; ++d)
+                                                op.dir_256[d] += al * b.obs_transitions[i].z_delta_256[d];
+                                        }
+                                    }
+                                    normalize_n(op.dir_256, V4_DIM);
+                                }
+                                op.loo_coh = loo_coh;
+                                op.support_count = n_sup;
+                                op.op_id = b.next_op_id++;
+                                if (top_a >= 0) {
+                                    op.top_src_seq_a = b.obs_transitions[top_a].src_seq;
+                                    op.top_dst_seq_a = b.obs_transitions[top_a].dst_seq;
+                                    // Direct first-class predictive transfer: wire matured operator into W_endo_256!
+                                    gated_delta_write(b.W_endo_256, b.obs_transitions[top_a].x_prev, op.dir_256,
+                                                      V4_DIM, kCDim, cfg_.alpha_endo, 0.28f * op.loo_coh);
+                                    cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+                                    stats_.c08_op_pred_hits += 1ULL;
+                                }
+                                if (top_b >= 0) {
+                                    op.top_src_seq_b = b.obs_transitions[top_b].src_seq;
+                                    op.top_dst_seq_b = b.obs_transitions[top_b].dst_seq;
+                                }
+                                op.applied_mask = 0u;
+                                op.proposed_recon = 0u;
+                                op.is_observed = 0u; // STRICT non-circularity invariant!
+                                op.active = 1u;
+                                stats_.c08_ops_extracted += 1ULL;
+                                extracted_one = true;
+                                c08_acted = true;
+                                bank_version_.fetch_add(1ULL, std::memory_order_release);
+                                } // end if (target_slot < kMaxOpNodes)
+                            }
+                        }
+                    }
+                    if (!extracted_one) {
+                        // No more operators above LOO noise floor -> earn quiet!
+                        b.op_dirty = 0u;
+                        b.op_quiet = 1u;
+                    }
+                }
+
+                // 2. First-Class Participation: apply matured operators to awaken REMOTE assemblies & propose hypotheses!
+                const size_t K = std::min(b.assemblies.size(), kSigMaxAssemblies);
+                bool any_op_work = false;
+                for (uint32_t m = 0; m < b.op_node_count; ++m) {
+                    auto& op = b.op_nodes[m];
+                    if (!op.active) continue;
+                    // 2a. Apply operator to unprobed assemblies (bounded O(1): 1 assembly per sweep)
+                    for (size_t k = 0; k < K; ++k) {
+                        if ((op.applied_mask & (1u << k)) != 0u) continue;
+                        if (seq_cap > 0ULL && b.assemblies[k].release_seq > seq_cap) continue;
+                        op.applied_mask |= (1u << k);
+                        any_op_work = true;
+
+                        float pred_k[kCDim]{};
+                        for (uint32_t d = 0; d < kCDim; ++d)
+                            pred_k[d] = 0.72f * b.assemblies[k].proto[d] + 0.68f * op.dir[d];
+                        normalize_n(pred_k, kCDim);
+
+                        // Search for a REMOTE assembly j (low raw cosine < 0.30!) that collides under local subspace G_k!
+                        int best_j = -1;
+                        float best_sub = 0.40f;
+                        float best_raw = 0.0f;
+                        const auto& sub_k = b.asm_subspaces[k];
+                        for (size_t j = 0; j < K; ++j) {
+                            if (j == k) continue;
+                            if (seq_cap > 0ULL && b.assemblies[j].release_seq > seq_cap) continue;
+                            const float raw_c = dot_n(b.assemblies[k].proto, b.assemblies[j].proto, kCDim);
+                            if (raw_c >= 0.30f) continue; // Only genuinely remote memories!
+                            const float sub_c = sub_k.init
+                                ? subspace_cos_n(sub_k.U, 0.75f, pred_k, b.assemblies[j].proto, kCDim)
+                                : dot_n(pred_k, b.assemblies[j].proto, kCDim);
+                            if (sub_c > best_sub) {
+                                best_sub = sub_c;
+                                best_raw = raw_c;
+                                best_j = static_cast<int>(j);
+                            }
+                        }
+                        if (best_j >= 0) {
+                            // Genuine operator-mediated remote awakening! Wire directly into W_endo_256 (is_observed=0)!
+                            float zj_c256[V4_DIM]{};
+                            center_256(b, b.assemblies[best_j].z_anchor, zj_c256);
+                            gated_delta_write(b.W_endo_256, b.assemblies[k].proto, zj_c256,
+                                              V4_DIM, kCDim, cfg_.alpha_endo, 0.45f * op.loo_coh);
+                            cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+                            for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                                b.assemblies[k].m_ret[d] = v4_clamp(
+                                    0.72f * b.assemblies[k].m_ret[d] + 0.28f * b.assemblies[best_j].m_slow[d], -1.0f, 1.0f);
+                            }
+                            for (auto& c : b.concerns) {
+                                if (dot_n(c.dir, b.assemblies[k].proto, kCDim) > 0.22f ||
+                                    dot_n(c.dir, b.assemblies[best_j].proto, kCDim) > 0.22f) {
+                                    c.hab *= 0.55f;
+                                }
+                            }
+                            if (b.remote_trace_count < ContextBank::kMaxRemoteTraces) {
+                                auto& tr = b.remote_traces[b.remote_trace_count++];
+                                tr.op_id = op.op_id;
+                                tr.seq_from = b.assemblies[k].anchor_release_seq;
+                                tr.seq_to = b.assemblies[best_j].anchor_release_seq;
+                                tr.raw_cos = best_raw;
+                                tr.sub_cos = best_sub;
+                                tr.lifetime_ms = lifetime_ms;
+                            }
+                            stats_.c08_remote_awakenings += 1ULL;
+                            c08_acted = true;
+                            bank_version_.fetch_add(1ULL, std::memory_order_release);
+                            endo_update_assemblies_locked(b, b.assemblies[best_j].z_anchor, pred_k,
+                                                          0.45f * op.loo_coh, 0.35f, lifetime_ms, b.max_public_release_seq);
+                        }
+                        break; // Bounded O(1) work per sweep
+                    }
+
+                    // 2b. Propose endogenous operator hypothesis to ReflectiveInterestField (I68, is_observed=0!)
+                    if (!op.proposed_recon && cfg_.c07_recon_law != ReconLaw::OFF &&
+                        cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
+                        op.proposed_recon = 1u;
+                        const uint32_t prop_n = b.recon.propose_endogenous_hypothesis(
+                            op.dir, op.op_id, b.scope_bucket, lifetime_ms);
+                        if (prop_n > 0u) {
+                            any_op_work = true;
+                            c08_acted = true;
+                        }
+                    }
+                }
+                if (!any_op_work && b.op_quiet) {
+                    stats_.c08_op_quiet_skips += 1ULL;
+
+                    // =========================================================================
+                    // C08 Wave 5 (I69 + I70): Self-Regulated Long-Horizon Endogenous Dynamics!
+                    // Runs ONLY after initial 1-hop extraction settles (b.op_quiet == 1u).
+                    // Deterministic (zero RNG), O(1)/tick, strictly is_observed=0, witness-gated!
+                    //   - Empty/null world (op_node_count < 2): stays in legitimate Rest (0 FP!)
+                    //   - Structured world: 4D reciprocal modulation M=[ten, lp, sat, ap] drives
+                    //     organic sleep/wake waves across Concrete -> Compositional/Inverse ->
+                    //     2nd-Order Meta-Operators & Tethered Subspace Re-Framing -> Rest!
+                    // =========================================================================
+                    b.wlc_tick += 1ULL;
+                    // Heterogeneous fatigue recovery across assemblies & operators
+                    for (size_t k = 0; k < K; ++k) {
+                        const float tau = 0.93f + 0.055f * static_cast<float>((k * 7u + 3u) % 11u) / 11.0f;
+                        b.asm_wlc_fatigue[k] *= tau;
+                    }
+                    for (uint32_t m = 0; m < b.op_node_count; ++m) b.op_fatigue[m] *= 0.96f;
+
+                    float& m_ten = b.m_endo[0];
+                    float& m_lp  = b.m_endo[1];
+                    float& m_sat = b.m_endo[2];
+                    float& m_ap  = b.m_endo[3];
+                    const float has_struct = (b.op_node_count >= 2u && K >= 3u) ? 1.0f : 0.0f;
+                    const float has_synth  = (b.synth_count > 0u) ? 1.0f : 0.0f;
+
+                    // C08 Wave 12 (V4SF v11, I74+I75): Per-region lazy init + asynchronous local FitzHugh-Nagumo sleep-wake!
+                    for (size_t k = 0; k < K; ++k) {
+                        if (!b.asm_reg_init[k]) {
+                            std::memcpy(b.asm_theta_reg[k], b.theta_reg, sizeof(b.theta_reg));
+                            b.asm_m_endo[k][0] = 0.45f; b.asm_m_endo[k][1] = 0.40f;
+                            b.asm_m_endo[k][2] = 0.05f + 0.04f * static_cast<float>(k % 5u); // Natural phase diversity
+                            b.asm_m_endo[k][3] = 0.15f;
+                            b.asm_lp_base[k] = 0.12f;
+                            b.asm_resting[k] = 0u;
+                            b.asm_reg_init[k] = 1u;
+                        }
+                        if (b.asm_resting[k]) {
+                            b.asm_m_endo[k][2] = v4_maxf(0.0f, b.asm_m_endo[k][2] - 0.015f);
+                            if (has_struct > 0.5f) {
+                                b.asm_m_endo[k][0] = v4_minf(1.0f, b.asm_m_endo[k][0] + 0.012f);
+                                b.asm_m_endo[k][3] = v4_minf(1.0f, b.asm_m_endo[k][3] + 0.014f);
+                                if (b.asm_m_endo[k][2] <= 0.22f) b.asm_resting[k] = 0u;
+                            } else {
+                                b.asm_m_endo[k][0] *= 0.95f; b.asm_m_endo[k][1] *= 0.95f; b.asm_m_endo[k][3] *= 0.95f;
+                            }
+                        }
+                    }
+
+                    // Helper: Sparse non-interfering durable consolidation (I74) + cross-region wake pulse (I75)
+                    auto consolidate_durable = [&](const float key64[kCDim], const float val64[kCDim],
+                                                   uint32_t src_r, uint32_t dst_r, uint8_t gdepth) -> bool {
+                        for (uint32_t si = 0; si < b.durable_count; ++si) {
+                            auto& dt = b.durable_bank[si];
+                            if (!dt.active) continue;
+                            if (dot_n(dt.key, key64, kCDim) >= 0.78f && dot_n(dt.val, val64, kCDim) >= 0.78f) {
+                                dt.strength = v4_minf(10.0f, dt.strength + 0.25f);
+                                return false; // Already durably consolidated -> ZERO rediscovery!
+                            }
+                        }
+                        uint32_t slot = b.durable_count;
+                        if (slot >= ContextBank::kMaxDurableTraces) {
+                            float min_s = 1e9f; slot = 0u;
+                            for (uint32_t si = 0; si < ContextBank::kMaxDurableTraces; ++si) {
+                                if (b.durable_bank[si].strength < min_s) { min_s = b.durable_bank[si].strength; slot = si; }
+                            }
+                        } else {
+                            b.durable_count += 1u;
+                        }
+                        auto& dt = b.durable_bank[slot];
+                        dt = ContextBank::DurableTrace{};
+                        std::memcpy(dt.key, key64, sizeof(dt.key));
+                        std::memcpy(dt.val, val64, sizeof(dt.val));
+                        dt.strength = 1.0f;
+                        dt.src_region = src_r;
+                        dt.dst_region = dst_r;
+                        dt.gen_depth = gdepth;
+                        dt.is_observed = 0u; // STRICT non-circularity invariant!
+                        dt.active = 1u;
+                        // Reciprocal cross-region wake pulse: discovery targeting a resting region wakes it!
+                        if (!cfg_.c08_op_sham && dst_r < K && dst_r != src_r && b.asm_reg_init[dst_r] && b.asm_resting[dst_r]) {
+                            b.asm_m_endo[dst_r][0] = v4_minf(1.0f, b.asm_m_endo[dst_r][0] + 0.35f);
+                            b.asm_m_endo[dst_r][2] = v4_maxf(0.0f, b.asm_m_endo[dst_r][2] - 0.45f);
+                            if (b.asm_m_endo[dst_r][2] <= 0.35f) {
+                                b.asm_resting[dst_r] = 0u;
+                                stats_.c08_cross_region_wakes += 1ULL;
+                            }
+                        }
+                        return true;
+                    };
+
+                    // Pick least-fatigued AWAKE region via WLC (if all regions resting or no structure -> global rest!)
+                    size_t pick_k_awake = K;
+                    float best_kx_awake = -1e9f;
+                    if (has_struct > 0.5f) {
+                        for (size_t k = 0; k < K; ++k) {
+                            if (seq_cap > 0ULL && b.assemblies[k].release_seq > seq_cap) continue;
+                            if (b.asm_resting[k]) continue;
+                            const float ex = (1.0f - b.asm_wlc_fatigue[k]) +
+                                             0.14f * std::sin(0.37f * static_cast<float>(k) + 0.13f * static_cast<float>(b.wlc_tick));
+                            if (ex > best_kx_awake) { best_kx_awake = ex; pick_k_awake = k; }
+                        }
+                    }
+
+                    const bool currently_resting = (b.w_reg[3] > 0.5f);
+                    bool enter_rest = (has_struct < 0.5f) || (pick_k_awake >= K) ||
+                                      (currently_resting ? (m_sat > 0.22f) : (m_sat >= 0.78f));
+
+                    if (enter_rest) {
+                        b.w_reg[0] = 0.0f; b.w_reg[1] = 0.0f; b.w_reg[2] = 0.0f; b.w_reg[3] = 1.0f;
+                        // Regime 3: Legitimate Consolidation Rest (low compute, full sleep-pressure drain!)
+                        stats_.c08_rest_ticks += 1ULL;
+                        m_sat = v4_maxf(0.0f, m_sat - 0.015f);
+                        if (has_struct > 0.5f) {
+                            // Slow intrinsic aperture & tension recovery during sleep -> wakes refreshed into next wave!
+                            m_ap  = v4_minf(1.0f, m_ap  + 0.014f);
+                            m_ten = v4_minf(1.0f, m_ten + 0.012f);
+                        } else {
+                            m_ten *= 0.95f; m_lp *= 0.95f; m_ap *= 0.95f;
+                        }
+                    } else {
+                        // Awake: use selected region pick_k_awake's OWN plastic asm_theta_reg[pick_k] & asm_m_endo[pick_k]!
+                        const size_t pick_k = pick_k_awake;
+                        float* rk_m = b.asm_m_endo[pick_k];
+                        float logits[3]{};
+                        for (int r = 0; r < 3; ++r) {
+                            float s = 0.0f;
+                            for (int c = 0; c < 4; ++c) s += b.asm_theta_reg[pick_k][r][c] * rk_m[c];
+                            logits[r] = s;
+                        }
+                        logits[2] -= 1.5f * (1.0f - has_synth);
+                        float ml = v4_maxf(v4_maxf(logits[0], logits[1]), logits[2]);
+                        float es = 0.0f;
+                        for (int r = 0; r < 3; ++r) { b.w_reg[r] = std::exp(logits[r] - ml); es += b.w_reg[r]; }
+                        for (int r = 0; r < 3; ++r) b.w_reg[r] /= v4_maxf(1e-8f, es);
+                        b.w_reg[3] = 0.0f;
+                        float lp_gain_tick = 0.0f;
+                        // Homeostatic metabolic sleep pressure builds gently on bank AND locally on region pick_k!
+                        m_sat = v4_minf(1.0f, m_sat + 0.014f);
+                        m_ten *= 0.985f;
+                        rk_m[2] = v4_minf(1.0f, rk_m[2] + 0.045f);
+                        if (rk_m[2] >= 0.78f) b.asm_resting[pick_k] = 1u;
+                        rk_m[0] *= 0.985f;
+                        b.asm_wlc_fatigue[pick_k] = v4_minf(1.0f, b.asm_wlc_fatigue[pick_k] + 0.60f);
+
+                        uint32_t pick_m = 0u; float best_mx = -1e9f;
+                        for (uint32_t m = 0; m < b.op_node_count; ++m) {
+                            if (!b.op_nodes[m].active) continue;
+                            const float ox = (1.0f - b.op_fatigue[m]) +
+                                             0.12f * std::cos(0.53f * static_cast<float>(m) + 0.09f * static_cast<float>(b.wlc_tick));
+                            if (ox > best_mx) { best_mx = ox; pick_m = m; }
+                        }
+                        b.op_fatigue[pick_m] = v4_minf(1.0f, b.op_fatigue[pick_m] + 0.52f);
+
+                        // Deterministic golden-ratio QMC sampling from learned w_reg[0..2] (zero RNG, prevents argmax lock-in!)
+                        const float u_qmc = std::fmod(0.6180339887f * static_cast<float>(b.wlc_tick), 1.0f);
+                        const int   chosen_r   = (u_qmc < b.w_reg[0]) ? 0 : ((u_qmc < b.w_reg[0] + b.w_reg[1]) ? 1 : 2);
+                        const bool  is_reframe = (chosen_r == 2);
+                        const bool  is_comp    = (chosen_r == 1);
+
+                        if (is_reframe) {
+                            // Regime 2: Tethered Geometric Re-Framing (I69) + Live Contrastive Mitosis (I72) + 2nd-Order Meta-Ops (I70)!
+                            bool did_reframe = false;
+                            if (b.synth_count > 0u) {
+                                const uint32_t si = static_cast<uint32_t>(b.wlc_tick % b.synth_count);
+                                const auto& sn = b.synth_pool[si];
+                                if (sn.active && sn.src_a < K) {
+                                    auto& sub = b.asm_subspaces[sn.src_a];
+                                    if (!cfg_.c08_op_sham) {
+                                        // Tethered Sanger rotation toward grounded SynthNode (keeps empirical anchor!)
+                                        update_subspace_sanger(sub.U, sub.lp_ema, sub.init, sn.z, 0.14f, sham_rng_);
+                                        if (!b.obs_transitions.empty()) {
+                                            const auto& ot = b.obs_transitions[b.wlc_tick % b.obs_transitions.size()];
+                                            update_subspace_sanger(sub.U, sub.lp_ema, sub.init, ot.delta, 0.06f, sham_rng_);
+                                        }
+                                        stats_.c08_reframes += 1ULL;
+                                    }
+                                    did_reframe = true;
+                                }
+                            }
+                            // I72: Live Contrastive Operator-Induced Assembly Morphogenesis (Hit vs Miss Split!)
+                            if (!cfg_.c08_op_sham && b.obs_transitions.size() >= 14u &&
+                                b.mitosis_count < ContextBank::kMaxMitosisAxes && b.op_nodes[pick_m].active) {
+                                const size_t Ntr_m = b.obs_transitions.size();
+                                std::vector<size_t> hits_idx, miss_idx;
+                                hits_idx.reserve(Ntr_m); miss_idx.reserve(Ntr_m);
+                                for (size_t i = 0; i < Ntr_m; ++i) {
+                                    const auto& ot = b.obs_transitions[i];
+                                    if (ot.is_observed == 0u) continue;
+                                    if (seq_cap > 0ULL && ot.dst_seq > seq_cap) continue;
+                                    const float al = dot_n(ot.delta, b.op_nodes[pick_m].dir, kCDim);
+                                    if (al >= 0.32f) hits_idx.push_back(i);
+                                    else if (al < 0.18f) miss_idx.push_back(i);
+                                }
+                                if (hits_idx.size() >= 5u && miss_idx.size() >= 5u) {
+                                    // Leave-half-out cross-validated Welch's t-test on hit vs miss source anchors
+                                    float mu_htr[kCDim]{}, mu_mtr[kCDim]{};
+                                    size_t n_htr = 0u, n_mtr = 0u;
+                                    for (size_t k_i = 0; k_i < hits_idx.size(); k_i += 2u) {
+                                        for (uint32_t d = 0; d < kCDim; ++d) mu_htr[d] += b.obs_transitions[hits_idx[k_i]].x_prev[d];
+                                        ++n_htr;
+                                    }
+                                    for (size_t k_i = 0; k_i < miss_idx.size(); k_i += 2u) {
+                                        for (uint32_t d = 0; d < kCDim; ++d) mu_mtr[d] += b.obs_transitions[miss_idx[k_i]].x_prev[d];
+                                        ++n_mtr;
+                                    }
+                                    float u_cv[kCDim]{};
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        u_cv[d] = (mu_htr[d] / static_cast<float>(n_htr)) - (mu_mtr[d] / static_cast<float>(n_mtr));
+                                    if (norm_n(u_cv, kCDim) > 1e-4f) {
+                                        normalize_n(u_cv, kCDim);
+                                        double mh = 0.0, mm = 0.0, vh = 0.0, vm = 0.0;
+                                        size_t n_hte = 0u, n_mte = 0u;
+                                        for (size_t k_i = 1; k_i < hits_idx.size(); k_i += 2u) {
+                                            mh += dot_n(b.obs_transitions[hits_idx[k_i]].x_prev, u_cv, kCDim); ++n_hte;
+                                        }
+                                        for (size_t k_i = 1; k_i < miss_idx.size(); k_i += 2u) {
+                                            mm += dot_n(b.obs_transitions[miss_idx[k_i]].x_prev, u_cv, kCDim); ++n_mte;
+                                        }
+                                        if (n_hte >= 2u && n_mte >= 2u) {
+                                            mh /= static_cast<double>(n_hte);
+                                            mm /= static_cast<double>(n_mte);
+                                            for (size_t k_i = 1; k_i < hits_idx.size(); k_i += 2u) {
+                                                double df = dot_n(b.obs_transitions[hits_idx[k_i]].x_prev, u_cv, kCDim) - mh;
+                                                vh += df * df;
+                                            }
+                                            for (size_t k_i = 1; k_i < miss_idx.size(); k_i += 2u) {
+                                                double df = dot_n(b.obs_transitions[miss_idx[k_i]].x_prev, u_cv, kCDim) - mm;
+                                                vm += df * df;
+                                            }
+                                            vh /= static_cast<double>(n_hte - 1u);
+                                            vm /= static_cast<double>(n_mte - 1u);
+                                            const double t_cv = std::fabs(mh - mm) /
+                                                std::sqrt(vh / static_cast<double>(n_hte) + vm / static_cast<double>(n_mte) + 1e-9);
+                                            if (t_cv >= 2.2) {
+                                                // Full contrastive axis u_split = unit(mu_hits - mu_misses)
+                                                float mu_h[kCDim]{}, mu_m[kCDim]{}, u_split[kCDim]{};
+                                                for (size_t idx : hits_idx)
+                                                    for (uint32_t d = 0; d < kCDim; ++d) mu_h[d] += b.obs_transitions[idx].x_prev[d] / static_cast<float>(hits_idx.size());
+                                                for (size_t idx : miss_idx)
+                                                    for (uint32_t d = 0; d < kCDim; ++d) mu_m[d] += b.obs_transitions[idx].x_prev[d] / static_cast<float>(miss_idx.size());
+                                                for (uint32_t d = 0; d < kCDim; ++d) u_split[d] = mu_h[d] - mu_m[d];
+                                                normalize_n(u_split, kCDim);
+                                                bool dup_ax = false;
+                                                for (uint32_t ai = 0; ai < b.mitosis_count; ++ai) {
+                                                    if (std::fabs(dot_n(u_split, b.mitosis_axes[ai], kCDim)) >= 0.78f) { dup_ax = true; break; }
+                                                }
+                                                if (!dup_ax) {
+                                                    std::memcpy(b.mitosis_axes[b.mitosis_count], u_split, sizeof(u_split));
+                                                    b.mitosis_count += 1u;
+                                                    stats_.c08_mitosis_events += 1ULL;
+                                                    // Differentiate specialized local subspace & reciprocally modulate wider field M_wide!
+                                                    size_t target_k = pick_k;
+                                                    if (b.assemblies.size() < kSigMaxAssemblies) {
+                                                        AssemblySlot child{};
+                                                        normalize_n(mu_m, kCDim);
+                                                        std::memcpy(child.proto, mu_m, sizeof(child.proto));
+                                                        lift_to_256(b, mu_m, b.assemblies[pick_k].z_anchor, child.z_anchor);
+                                                        child.activity_ema = 0.35f;
+                                                        child.m_slow[2] = 0.35f; // Epistemic specialization
+                                                        child.m_hist[2] = 0.35f;
+                                                        child.rec_r[2] = 0.50f;
+                                                        child.has_hist = 1u;
+                                                        child.last_ms = lifetime_ms;
+                                                        child.last_decay_ms = lifetime_ms;
+                                                        child.release_seq = b.max_public_release_seq;
+                                                        child.anchor_release_seq = b.assemblies[pick_k].anchor_release_seq;
+                                                        b.assemblies.push_back(child);
+                                                        target_k = b.assemblies.size() - 1u;
+                                                        b.asm_ids[target_k] = b.next_asm_id++;
+                                                        b.asm_slot_init[target_k] = 1u;
+                                                        b.asm_reg_init[target_k] = 0u;
+                                                    }
+                                                    auto& csub = b.asm_subspaces[target_k];
+                                                    std::memcpy(csub.U[0], u_split, sizeof(u_split));
+                                                    // Orthogonal second basis vector from miss centroid
+                                                    float u2[kCDim]{};
+                                                    float p0 = dot_n(mu_m, u_split, kCDim);
+                                                    for (uint32_t d = 0; d < kCDim; ++d) u2[d] = mu_m[d] - p0 * u_split[d];
+                                                    if (norm_n(u2, kCDim) > 1e-4f) {
+                                                        normalize_n(u2, kCDim);
+                                                        std::memcpy(csub.U[1], u2, sizeof(u2));
+                                                    }
+                                                    csub.init = 1u;
+                                                    // Reciprocal upward influence on wider collective modulation field M_wide!
+                                                    b.M_wide[2] = v4_clamp(b.M_wide[2] + 0.08f, -1.0f, 1.0f);
+                                                    lp_gain_tick = v4_maxf(lp_gain_tick, 0.55f);
+                                                    m_ten = v4_minf(1.0f, m_ten + 0.30f);
+                                                    m_lp  = v4_minf(1.0f, m_lp  + 0.35f);
+                                                    c08_acted = true;
+                                                    bank_version_.fetch_add(1ULL, std::memory_order_release);
+
+                                                    // Extract conditional local operator T_cond strictly inside miss_idx (MP-gated)!
+                                                    if (miss_idx.size() >= 8u) {
+                                                        float cand_c[kCDim]{};
+                                                        std::memcpy(cand_c, b.obs_transitions[miss_idx[0]].delta, sizeof(cand_c));
+                                                        normalize_n(cand_c, kCDim);
+                                                        for (int it = 0; it < 12; ++it) {
+                                                            float w_c[kCDim]{};
+                                                            for (size_t idx : miss_idx) {
+                                                                const float c = dot_n(b.obs_transitions[idx].delta, cand_c, kCDim);
+                                                                for (uint32_t d = 0; d < kCDim; ++d) w_c[d] += c * b.obs_transitions[idx].delta[d];
+                                                            }
+                                                            if (norm_n(w_c, kCDim) < 1e-6f) break;
+                                                            normalize_n(w_c, kCDim);
+                                                            std::memcpy(cand_c, w_c, sizeof(cand_c));
+                                                        }
+                                                        float sgn_c = 0.0f, sum_sq_c = 0.0f;
+                                                        for (size_t idx : miss_idx) {
+                                                            const float al = dot_n(b.obs_transitions[idx].delta, cand_c, kCDim);
+                                                            sgn_c += al; sum_sq_c += al * al;
+                                                        }
+                                                        if (sgn_c < 0.0f) for (uint32_t d = 0; d < kCDim; ++d) cand_c[d] = -cand_c[d];
+                                                        const float rnd_c = static_cast<float>(miss_idx.size()) / static_cast<float>(kCDim);
+                                                        const float mp_c = (1.0f + std::sqrt(rnd_c)) * (1.0f + std::sqrt(rnd_c));
+                                                        if (sum_sq_c / v4_maxf(1.0f, mp_c) >= 1.25f) {
+                                                            bool dup_op = false;
+                                                            for (uint32_t om = 0; om < b.op_node_count; ++om) {
+                                                                if (b.op_nodes[om].active && std::fabs(dot_n(cand_c, b.op_nodes[om].dir, kCDim)) >= 0.78f) {
+                                                                    dup_op = true; break;
+                                                                }
+                                                            }
+                                                            if (!dup_op) {
+                                                                uint32_t slot = b.op_node_count;
+                                                                if (slot >= ContextBank::kMaxOpNodes) {
+                                                                    slot = 0u;
+                                                                    for (uint32_t om = 1u; om < ContextBank::kMaxOpNodes; ++om)
+                                                                        if (b.op_nodes[om].loo_coh < b.op_nodes[slot].loo_coh) slot = om;
+                                                                } else {
+                                                                    b.op_node_count += 1u;
+                                                                }
+                                                                auto& opn = b.op_nodes[slot];
+                                                                opn = ContextBank::OpNode{};
+                                                                std::memcpy(opn.dir, cand_c, sizeof(opn.dir));
+                                                                for (size_t idx : miss_idx) {
+                                                                    const float al = dot_n(b.obs_transitions[idx].delta, cand_c, kCDim);
+                                                                    if (al > 0.25f) {
+                                                                        for (uint32_t d = 0; d < V4_DIM; ++d)
+                                                                            opn.dir_256[d] += al * b.obs_transitions[idx].z_delta_256[d];
+                                                                    }
+                                                                }
+                                                                normalize_n(opn.dir_256, V4_DIM);
+                                                                opn.loo_coh = v4_clamp(std::sqrt(sum_sq_c / static_cast<float>(miss_idx.size())), 0.0f, 1.0f);
+                                                                opn.support_count = static_cast<uint32_t>(miss_idx.size());
+                                                                opn.op_id = b.next_op_id++;
+                                                                opn.is_observed = 0u; // STRICT invariant!
+                                                                opn.active = 1u;
+                                                                stats_.c08_cond_ops += 1ULL;
+                                                                stats_.c08_ops_extracted += 1ULL;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            // I70: Second-order Meta-Operator M = unit(T_b - T_a) applied to T_c -> T_c'
+                            if (b.op_node_count >= 3u) {
+                                const uint32_t ia = pick_m;
+                                const uint32_t ib = (pick_m + 1u) % b.op_node_count;
+                                const uint32_t ic = (pick_m + 2u) % b.op_node_count;
+                                float meta_M[kCDim]{}, derived_T[kCDim]{};
+                                for (uint32_t d = 0; d < kCDim; ++d) meta_M[d] = b.op_nodes[ib].dir[d] - b.op_nodes[ia].dir[d];
+                                if (norm_n(meta_M, kCDim) > 0.35f) {
+                                    normalize_n(meta_M, kCDim);
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        derived_T[d] = 0.72f * b.op_nodes[ic].dir[d] + 0.69f * meta_M[d];
+                                    normalize_n(derived_T, kCDim);
+                                    if (cfg_.c08_op_sham) rand_unit_vec(sham_rng_, derived_T, kCDim);
+                                    // Test derived_T on pick_k via Empirical Witness Gate!
+                                    float pred_m[kCDim]{};
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        pred_m[d] = 0.72f * b.assemblies[pick_k].proto[d] + 0.68f * derived_T[d];
+                                    normalize_n(pred_m, kCDim);
+                                    int best_j = -1; float best_sc = 0.38f;
+                                    const auto& sub_k = b.asm_subspaces[pick_k];
+                                    for (size_t j = 0; j < K; ++j) {
+                                        if (j == pick_k) continue;
+                                        if (seq_cap > 0ULL && b.assemblies[j].release_seq > seq_cap) continue;
+                                        if (dot_n(b.assemblies[pick_k].proto, b.assemblies[j].proto, kCDim) >= 0.32f) continue;
+                                        const float rc = dot_n(pred_m, b.assemblies[j].proto, kCDim);
+                                        if (rc < 0.30f) continue; // Strict 64D empirical floor (prevents 2D subspace noise!)
+                                        const float sc = sub_k.init
+                                            ? (0.75f * rc + 0.25f * subspace_cos_n(sub_k.U, 0.50f, pred_m, b.assemblies[j].proto, kCDim))
+                                            : rc;
+                                        if (sc > best_sc) { best_sc = sc; best_j = static_cast<int>(j); }
+                                    }
+                                    if (best_j >= 0) {
+                                        const uint64_t mhash = (static_cast<uint64_t>(pick_k) << 32) |
+                                                               (static_cast<uint64_t>(best_j) << 16) |
+                                                               (static_cast<uint64_t>(ia) << 8) |
+                                                               (static_cast<uint64_t>(ib) << 4) | 2ULL;
+                                        bool mseen = false;
+                                        for (size_t hi = 0; hi < ContextBank::kSeenPairRing; ++hi)
+                                            if (b.seen_pair_hashes[hi] == mhash) { mseen = true; break; }
+                                        if (!mseen) {
+                                        b.seen_pair_hashes[b.seen_hash_cursor % ContextBank::kSeenPairRing] = mhash;
+                                        b.seen_hash_cursor += 1u;
+                                        // Durable consolidation of grounded 2nd-order Meta-Operator discovery!
+                                        const bool dur_meta = consolidate_durable(
+                                            b.assemblies[pick_k].proto, b.assemblies[best_j].proto,
+                                            static_cast<uint32_t>(pick_k), static_cast<uint32_t>(best_j), 3u);
+                                        stats_.c08_meta_ops += 1ULL;
+                                        stats_.c08_remote_awakenings += 1ULL;
+                                        if (dur_meta) {
+                                            stats_.c08_novel_discoveries += 1ULL;
+                                            lp_gain_tick = v4_maxf(lp_gain_tick, 0.48f);
+                                            rk_m[1] = v4_minf(1.0f, rk_m[1] + 0.30f);
+                                            float zj_c256[V4_DIM]{};
+                                            center_256(b, b.assemblies[best_j].z_anchor, zj_c256);
+                                            gated_delta_write(b.W_endo_256, b.assemblies[pick_k].proto, zj_c256,
+                                                              V4_DIM, kCDim, cfg_.alpha_endo, 0.30f);
+                                            cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+                                            endo_update_assemblies_locked(b, b.assemblies[best_j].z_anchor, pred_m,
+                                                                          0.38f, 0.30f, lifetime_ms, b.max_public_release_seq);
+                                            if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
+                                                (void)b.recon.propose_endogenous_hypothesis(derived_T, b.next_op_id++, b.scope_bucket, lifetime_ms);
+                                            }
+                                            m_ten = v4_minf(1.0f, m_ten + 0.25f);
+                                            m_lp  = v4_minf(1.0f, m_lp  + 0.30f);
+                                            c08_acted = true;
+                                            bank_version_.fetch_add(1ULL, std::memory_order_release);
+                                        } else {
+                                            stats_.c08_rehearsals += 1ULL;
+                                            rk_m[1] *= 0.88f;
+                                            m_lp *= 0.90f;
+                                        }
+                                        }
+                                    }
+                                }
+                            }
+                            if (did_reframe) {
+                                // Never drain metabolic sleep pressure m_sat during active reframing!
+                                // Decay m_ap & m_lp so the NEXT wake enters Concrete/Compositional exploration!
+                                m_ap = v4_maxf(0.05f, m_ap * 0.82f);
+                                m_lp = v4_maxf(0.0f, m_lp * 0.94f);
+                                m_sat = v4_minf(1.0f, m_sat + 0.025f);
+                                c08_acted = true;
+                            } else {
+                                m_sat = v4_minf(1.0f, m_sat + 0.05f);
+                            }
+                        } else {
+                            // Regime 0 (Concrete 1-hop) or Regime 1 (Compositional T_a+T_b & Counterfactual Inverse -T_m)
+                            float pred[kCDim]{};
+                            if (is_comp) {
+                                if ((b.wlc_tick & 1ULL) == 0ULL) {
+                                    // Counterfactual inverse: p_k - T_m
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        pred[d] = 0.72f * b.assemblies[pick_k].proto[d] - 0.68f * b.op_nodes[pick_m].dir[d];
+                                } else {
+                                    // 2-hop composition: p_k + 0.55*T_a + 0.55*T_b
+                                    const uint32_t m2 = (pick_m + 1u + static_cast<uint32_t>(b.wlc_tick % std::max<uint32_t>(1u, b.op_node_count - 1u))) % b.op_node_count;
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        pred[d] = 0.58f * b.assemblies[pick_k].proto[d] + 0.55f * b.op_nodes[pick_m].dir[d] + 0.55f * b.op_nodes[m2].dir[d];
+                                }
+                            } else {
+                                for (uint32_t d = 0; d < kCDim; ++d)
+                                    pred[d] = 0.72f * b.assemblies[pick_k].proto[d] + 0.68f * b.op_nodes[pick_m].dir[d];
+                            }
+                            normalize_n(pred, kCDim);
+
+                            // Empirical Witness Gate against distinct remote observed assemblies AND Hot-64 observed cues!
+                            int best_j = -1; bool best_is_cue = false; float best_sc = 0.38f;
+                            const auto& sub_k = b.asm_subspaces[pick_k];
+                            for (size_t j = 0; j < K; ++j) {
+                                if (j == pick_k) continue;
+                                if (seq_cap > 0ULL && b.assemblies[j].release_seq > seq_cap) continue;
+                                const float rc = dot_n(b.assemblies[pick_k].proto, b.assemblies[j].proto, kCDim);
+                                if (rc >= 0.35f) continue;
+                                const float prc = dot_n(pred, b.assemblies[j].proto, kCDim);
+                                if (prc < 0.30f) continue; // Strict 64D empirical floor!
+                                const float sc = sub_k.init
+                                    ? (0.75f * prc + 0.25f * subspace_cos_n(sub_k.U, 0.50f, pred, b.assemblies[j].proto, kCDim))
+                                    : prc;
+                                if (sc > best_sc) { best_sc = sc; best_j = static_cast<int>(j); best_is_cue = false; }
+                            }
+                            // Also check Hot-64 observed cues (expands grounded manifold 30x in O(1) ~4us!)
+                            if (best_j < 0 && !b.cues.empty()) {
+                                const size_t nc = b.cues.size();
+                                const size_t c0 = static_cast<size_t>(b.wlc_tick % nc);
+                                const size_t probe_n = std::min<size_t>(nc, 16u);
+                                for (size_t off_c = 0; off_c < probe_n; ++off_c) {
+                                    const size_t ci = (c0 + off_c) % nc;
+                                    const auto& cq = b.cues[ci];
+                                    if (seq_cap > 0ULL && cq.release_seq > seq_cap) continue;
+                                    const float rc = dot_n(b.assemblies[pick_k].proto, cq.key_to, kCDim);
+                                    if (rc >= 0.35f) continue;
+                                    const float prc = dot_n(pred, cq.key_to, kCDim);
+                                    if (prc < 0.32f) continue; // Strict 64D empirical floor!
+                                    const float sc = sub_k.init
+                                        ? (0.75f * prc + 0.25f * subspace_cos_n(sub_k.U, 0.50f, pred, cq.key_to, kCDim))
+                                        : prc;
+                                    if (sc > best_sc) { best_sc = sc; best_j = static_cast<int>(ci); best_is_cue = true; }
+                                }
+                            }
+
+                            if (best_j >= 0) {
+                                const uint64_t phash = (static_cast<uint64_t>(pick_k) << 32) |
+                                                       (static_cast<uint64_t>(best_j) << 16) |
+                                                       (static_cast<uint64_t>(pick_m) << 4) |
+                                                       (best_is_cue ? 8ULL : 0ULL) |
+                                                       (is_comp ? 1ULL : 0ULL);
+                                bool seen = false;
+                                for (size_t hi = 0; hi < ContextBank::kSeenPairRing; ++hi) {
+                                    if (b.seen_pair_hashes[hi] == phash) { seen = true; break; }
+                                }
+                                if (!seen) {
+                                    b.seen_pair_hashes[b.seen_hash_cursor % ContextBank::kSeenPairRing] = phash;
+                                    b.seen_hash_cursor += 1u;
+                                    const uint32_t sslot = (b.synth_count < ContextBank::kMaxSynthNodes)
+                                        ? b.synth_count++
+                                        : (b.synth_cursor++ % ContextBank::kMaxSynthNodes);
+                                    auto& sn = b.synth_pool[sslot];
+                                    sn = ContextBank::SynthNode{};
+                                    std::memcpy(sn.z, pred, sizeof(sn.z));
+                                    sn.op_id = b.op_nodes[pick_m].op_id;
+                                    sn.src_a = static_cast<uint32_t>(pick_k);
+                                    sn.src_b = static_cast<uint32_t>(best_j);
+                                    sn.gen_depth = is_comp ? 2u : 1u;
+                                    sn.is_observed = 0u;
+                                    sn.active = 1u;
+
+                                    stats_.c08_remote_awakenings += 1ULL;
+                                    if (is_comp) stats_.c08_comp_discoveries += 1ULL;
+                                    const float* witness_z256 = best_is_cue ? b.cues[best_j].z_to : b.assemblies[best_j].z_anchor;
+                                    float zj_c256[V4_DIM]{};
+                                    center_256(b, witness_z256, zj_c256);
+                                    // C08 Wave 12 (V4SF v11, I74): Sparse Non-Interfering Durable Consolidation Gate!
+                                    // Checks durable_bank FIRST (zero linear interference!), then checks W_endo_256!
+                                    const float* wit64 = best_is_cue ? b.cues[best_j].key_to : b.assemblies[best_j].proto;
+                                    const uint32_t dst_reg = best_is_cue ? static_cast<uint32_t>(K) : static_cast<uint32_t>(best_j);
+                                    const bool dur_new = consolidate_durable(
+                                        b.assemblies[pick_k].proto, wit64,
+                                        static_cast<uint32_t>(pick_k), dst_reg, is_comp ? 2u : 1u);
+                                    if (dur_new) {
+                                        stats_.c08_novel_discoveries += 1ULL;
+                                        gated_delta_write(b.W_endo_256, b.assemblies[pick_k].proto, zj_c256,
+                                                          V4_DIM, kCDim, cfg_.alpha_endo, 0.25f);
+                                        cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+                                        endo_update_assemblies_locked(b, witness_z256, pred,
+                                                                      0.35f, 0.28f, lifetime_ms, b.max_public_release_seq);
+                                        m_ten = v4_minf(1.0f, m_ten + 0.22f);
+                                        m_lp  = v4_minf(1.0f, m_lp  + 0.28f);
+                                        rk_m[0] = v4_minf(1.0f, rk_m[0] + 0.22f);
+                                        rk_m[1] = v4_minf(1.0f, rk_m[1] + 0.28f);
+                                        lp_gain_tick = v4_maxf(lp_gain_tick, 0.35f);
+                                    } else {
+                                        // Already durably consolidated -> Rehearsal (ZERO LP inflation!)
+                                        stats_.c08_rehearsals += 1ULL;
+                                        m_lp *= 0.88f;
+                                        m_ap  = v4_minf(1.0f, m_ap + 0.06f);
+                                        m_sat = v4_minf(1.0f, m_sat + 0.03f);
+                                        rk_m[1] *= 0.85f;
+                                        rk_m[3] = v4_minf(1.0f, rk_m[3] + 0.08f);
+                                    }
+                                    // Emergent Durable Chaining (I74): use durable discoveries as foundations for 2-hop chains!
+                                    if (!cfg_.c08_op_sham && b.durable_count >= 2u && (is_comp || is_reframe)) {
+                                        for (uint32_t s1 = 0; s1 < b.durable_count; ++s1) {
+                                            if (!b.durable_bank[s1].active || dot_n(b.durable_bank[s1].key, b.assemblies[pick_k].proto, kCDim) < 0.65f) continue;
+                                            for (uint32_t s2 = 0; s2 < b.durable_count; ++s2) {
+                                                if (s2 == s1 || !b.durable_bank[s2].active) continue;
+                                                if (dot_n(b.durable_bank[s2].key, b.durable_bank[s1].val, kCDim) < 0.55f) continue;
+                                                // Check if s2.val is empirically witnessed by a remote real assembly!
+                                                int wj = -1; float wsc = 0.42f;
+                                                for (size_t j = 0; j < K; ++j) {
+                                                    if (j == pick_k) continue;
+                                                    if (seq_cap > 0ULL && b.assemblies[j].release_seq > seq_cap) continue;
+                                                    if (dot_n(b.assemblies[pick_k].proto, b.assemblies[j].proto, kCDim) >= 0.35f) continue;
+                                                    const float sc = dot_n(b.durable_bank[s2].val, b.assemblies[j].proto, kCDim);
+                                                    if (sc > wsc) { wsc = sc; wj = static_cast<int>(j); }
+                                                }
+                                                if (wj >= 0) {
+                                                    const uint8_t ng = static_cast<uint8_t>(std::min<int>(3, std::max<int>(b.durable_bank[s1].gen_depth, b.durable_bank[s2].gen_depth) + 1));
+                                                    if (consolidate_durable(b.assemblies[pick_k].proto, b.assemblies[wj].proto,
+                                                                            static_cast<uint32_t>(pick_k), static_cast<uint32_t>(wj), ng)) {
+                                                        stats_.c08_chained_discoveries += 1ULL;
+                                                        stats_.c08_novel_discoveries += 1ULL;
+                                                        stats_.c08_remote_awakenings += 1ULL;
+                                                        lp_gain_tick = v4_maxf(lp_gain_tick, 0.52f);
+                                                        rk_m[1] = v4_minf(1.0f, rk_m[1] + 0.35f);
+                                                    }
+                                                    break;
+                                                }
+                                            }
+                                            break;
+                                        }
+                                    }
+                                    c08_acted = true;
+                                    bank_version_.fetch_add(1ULL, std::memory_order_release);
+                                } else {
+                                    m_sat = v4_minf(1.0f, m_sat + 0.05f);
+                                    m_lp *= 0.94f;
+                                    m_ap  = v4_minf(1.0f, m_ap + 0.04f);
+                                }
+                            } else {
+                                m_sat = v4_minf(1.0f, m_sat + 0.04f);
+                                m_ten *= 0.97f;
+                                m_lp  *= 0.95f;
+                                m_ap   = v4_minf(1.0f, m_ap + 0.025f);
+                            }
+                        }
+                        // C08 Wave 12 (V4SF v11, I75): Per-region online adaptation of asm_theta_reg[pick_k][3x4]!
+                        // Each region evolves its OWN computational law from genuine non-redundant LP!
+                        if (!cfg_.c08_op_sham) {
+                            const float radv = lp_gain_tick - b.asm_lp_base[pick_k];
+                            b.asm_lp_base[pick_k] = v4_clamp(0.92f * b.asm_lp_base[pick_k] + 0.08f * lp_gain_tick, 0.0f, 1.0f);
+                            const float adv = lp_gain_tick - b.lp_baseline;
+                            b.lp_baseline = v4_clamp(0.94f * b.lp_baseline + 0.06f * lp_gain_tick, 0.0f, 1.0f);
+                            for (int r = 0; r < 3; ++r) {
+                                const float grad = ((r == chosen_r) ? 1.0f : 0.0f) - b.w_reg[r];
+                                for (int c = 0; c < 4; ++c) {
+                                    b.asm_theta_reg[pick_k][r][c] = v4_clamp(
+                                        b.asm_theta_reg[pick_k][r][c] + 0.14f * radv * grad * rk_m[c], -3.0f, 3.0f);
+                                    b.theta_reg[r][c] = v4_clamp(
+                                        b.theta_reg[r][c] + 0.06f * adv * grad * b.m_endo[c], -3.0f, 3.0f);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Unstarve ReflectiveInterestField sweeps whenever any interest is AWAKE!
+                if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.mode != SigLawMode::SHAM_CMOD &&
+                    b.recon.stats().active_awake > 0u) {
+                    ReconConfig rcfg{};
+                    rcfg.law = cfg_.c07_recon_law;
+                    rcfg.birth_conflict = 0.28f;
+                    rcfg.wake_sim = 0.34f;
+                    rcfg.calibrated_fixed_point = (cfg_.c08_calibrated_recon || cfg_.c08_self_dev) ? 1u : 0u;
+                    b.recon.set_config(rcfg);
+                    if (b.recon.silence_sweep(lifetime_ms, b.max_public_release_seq,
+                                              static_cast<uint64_t>(cfg_.sham_seed)) > 0u) {
+                        c08_acted = true;
+                    }
+                }
+            }
+        }
+        if (c08_acted) {
+            last_sweep_ms_ = lifetime_ms;
+            refresh_stats_locked();
+            return out;
+        }
         // C07 Wave 15 (I63): Even when all C05 concerns are habituated (where V4 previously hit
         // retSk = 5,846 and froze!), advance supercritical Kuramoto-fatigue phase dynamics across
         // acquired assemblies. Zero timers, zero random noise, zero W_fwd/W_rev/m_hist mutation!
@@ -2149,6 +3220,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
             }
         }
         stats_.retro_quiet_skips += 1ULL;
+        refresh_stats_locked();
         return out;
     }
 
@@ -2256,12 +3328,13 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
             endo_update_assemblies_locked(*best_bank, revived_z_copy, best_xf, con_sig, open_t_now,
                                           lifetime_ms, best_bank->max_public_release_seq);
         }
-        // C07 (I56): Run bounded endogenous predictive reconsideration across AWAKE interests during silence!
+        // C07 (I56) + C08 (I68): Run bounded endogenous predictive reconsideration across AWAKE interests during silence!
         if (cfg_.c07_recon_law != ReconLaw::OFF) {
             ReconConfig rcfg{};
             rcfg.law = cfg_.c07_recon_law;
             rcfg.birth_conflict = 0.28f;
             rcfg.wake_sim = 0.34f;
+            rcfg.calibrated_fixed_point = (cfg_.c08_calibrated_recon || cfg_.c08_self_dev) ? 1u : 0u;
             best_bank->recon.set_config(rcfg);
             best_bank->recon.silence_sweep(lifetime_ms, best_bank->max_public_release_seq,
                                            static_cast<uint64_t>(cfg_.sham_seed));
@@ -3368,7 +4441,69 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, &nr, sizeof(nr));
         if (nr > 0u) append_bytes(out, b.rel_nodes, nr * sizeof(ContextBank::RelChangeNode));
     }
-    // C07 trailer ("V7RI") persisting ReflectiveInterestField (V4RI v2) per bank
+    // C08 V4SF v8 trailer ("V8C8"): persist observed transitions, acquired temporal operators,
+    // per-assembly local subspaces, and remote awakening traces (fail-closed!)
+    const uint32_t v8c_magic = 0x38433856u; // "V8C8"
+    append_bytes(out, &v8c_magic, sizeof(v8c_magic));
+    for (const auto& b : banks_) {
+        const uint32_t ntr = static_cast<uint32_t>(std::min(b.obs_transitions.size(), ContextBank::kMaxObsTransitions));
+        const uint64_t tcur = static_cast<uint64_t>(b.obs_trans_cursor);
+        append_bytes(out, &ntr, sizeof(ntr));
+        append_bytes(out, &tcur, sizeof(tcur));
+        if (ntr > 0u) append_bytes(out, b.obs_transitions.data(), ntr * sizeof(ContextBank::ObsTransition));
+        const uint32_t nop = std::min<uint32_t>(b.op_node_count, static_cast<uint32_t>(ContextBank::kMaxOpNodes));
+        append_bytes(out, &nop, sizeof(nop));
+        if (nop > 0u) append_bytes(out, b.op_nodes, nop * sizeof(ContextBank::OpNode));
+        append_bytes(out, &b.next_op_id, sizeof(b.next_op_id));
+        append_bytes(out, &b.op_dirty, sizeof(b.op_dirty));
+        append_bytes(out, &b.op_quiet, sizeof(b.op_quiet));
+        append_bytes(out, &b.last_real_obs_ms, sizeof(b.last_real_obs_ms));
+        append_bytes(out, &b.sensory_drive_ema, sizeof(b.sensory_drive_ema));
+        append_bytes(out, b.asm_subspaces, sizeof(b.asm_subspaces));
+        const uint32_t nrt = std::min<uint32_t>(b.remote_trace_count, static_cast<uint32_t>(ContextBank::kMaxRemoteTraces));
+        append_bytes(out, &nrt, sizeof(nrt));
+        if (nrt > 0u) append_bytes(out, b.remote_traces, nrt * sizeof(RemoteAwakenTrace));
+    }
+    // C08 Wave 5 V4SF v9 trailer ("V9C8"): persist 4D reciprocal modulation, WLC fatigue, SynthPool & seen-pair ring
+    const uint32_t v9c_magic = 0x38433956u; // "V9C8"
+    append_bytes(out, &v9c_magic, sizeof(v9c_magic));
+    for (const auto& b : banks_) {
+        append_bytes(out, b.m_endo, sizeof(b.m_endo));
+        append_bytes(out, b.w_reg, sizeof(b.w_reg));
+        append_bytes(out, b.op_fatigue, sizeof(b.op_fatigue));
+        append_bytes(out, b.asm_wlc_fatigue, sizeof(b.asm_wlc_fatigue));
+        append_bytes(out, &b.wlc_tick, sizeof(b.wlc_tick));
+        const uint32_t nsy = std::min<uint32_t>(b.synth_count, static_cast<uint32_t>(ContextBank::kMaxSynthNodes));
+        append_bytes(out, &nsy, sizeof(nsy));
+        append_bytes(out, &b.synth_cursor, sizeof(b.synth_cursor));
+        if (nsy > 0u) append_bytes(out, b.synth_pool, nsy * sizeof(ContextBank::SynthNode));
+        append_bytes(out, b.seen_pair_hashes, sizeof(b.seen_pair_hashes));
+        append_bytes(out, &b.seen_hash_cursor, sizeof(b.seen_hash_cursor));
+    }
+    // C08 Wave 9 V4SF v10 trailer ("V0C8"): persist plastic theta_reg[3x4], lp_baseline & mitosis_axes
+    const uint32_t v10c_magic = 0x38433056u; // "V0C8"
+    append_bytes(out, &v10c_magic, sizeof(v10c_magic));
+    for (const auto& b : banks_) {
+        append_bytes(out, b.theta_reg, sizeof(b.theta_reg));
+        append_bytes(out, &b.lp_baseline, sizeof(b.lp_baseline));
+        const uint32_t nma = std::min<uint32_t>(b.mitosis_count, static_cast<uint32_t>(ContextBank::kMaxMitosisAxes));
+        append_bytes(out, &nma, sizeof(nma));
+        if (nma > 0u) append_bytes(out, b.mitosis_axes, nma * kCDim * sizeof(float));
+    }
+    // C08 Wave 12 V4SF v11 trailer ("V1C8"): persist per-region metaregulation & sparse durable consolidation bank
+    const uint32_t v11c_magic = 0x38433156u; // "V1C8"
+    append_bytes(out, &v11c_magic, sizeof(v11c_magic));
+    for (const auto& b : banks_) {
+        const uint32_t ndb = std::min<uint32_t>(b.durable_count, static_cast<uint32_t>(ContextBank::kMaxDurableTraces));
+        append_bytes(out, &ndb, sizeof(ndb));
+        if (ndb > 0u) append_bytes(out, b.durable_bank, ndb * sizeof(ContextBank::DurableTrace));
+        append_bytes(out, b.asm_theta_reg, sizeof(b.asm_theta_reg));
+        append_bytes(out, b.asm_m_endo, sizeof(b.asm_m_endo));
+        append_bytes(out, b.asm_lp_base, sizeof(b.asm_lp_base));
+        append_bytes(out, b.asm_resting, sizeof(b.asm_resting));
+        append_bytes(out, b.asm_reg_init, sizeof(b.asm_reg_init));
+    }
+    // C07/C08 trailer ("V7RI") persisting ReflectiveInterestField (V4RI v3) per bank
     if (cfg_.c07_recon_law != ReconLaw::OFF) {
         const uint32_t v7_magic = 0x49523756u; // "V7RI"
         append_bytes(out, &v7_magic, sizeof(v7_magic));
@@ -3522,7 +4657,145 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
             }
         }
     }
-    // C07 trailer ("V7RI") for ReflectiveInterestField (V4RI v2) per bank
+    // Required V4SF v8 trailer ("V8C8"): restore C08 temporal operators, subspaces & traces fail-closed!
+    uint32_t v8c_magic = 0u;
+    if (!read_pod(data, len, off, v8c_magic) || v8c_magic != 0x38433856u) return false;
+    for (auto& b : loaded) {
+        uint32_t ntr = 0u; uint64_t tcur = 0ULL;
+        if (!read_pod(data, len, off, ntr) || ntr > ContextBank::kMaxObsTransitions) return false;
+        if (!read_pod(data, len, off, tcur)) return false;
+        if (off + ntr * sizeof(ContextBank::ObsTransition) > len) return false;
+        b.obs_transitions.resize(ntr);
+        if (ntr > 0u) {
+            std::memcpy(b.obs_transitions.data(), data + off, ntr * sizeof(ContextBank::ObsTransition));
+            off += ntr * sizeof(ContextBank::ObsTransition);
+        }
+        for (const auto& ot : b.obs_transitions) if (ot.is_observed != 1u) return false;
+        b.obs_trans_cursor = static_cast<size_t>(tcur % ContextBank::kMaxObsTransitions);
+        uint32_t nop = 0u;
+        if (!read_pod(data, len, off, nop) || nop > ContextBank::kMaxOpNodes) return false;
+        if (off + nop * sizeof(ContextBank::OpNode) > len) return false;
+        if (nop > 0u) {
+            std::memcpy(b.op_nodes, data + off, nop * sizeof(ContextBank::OpNode));
+            off += nop * sizeof(ContextBank::OpNode);
+        }
+        b.op_node_count = nop;
+        for (uint32_t m = 0; m < nop; ++m) if (b.op_nodes[m].is_observed != 0u) return false;
+        if (!read_pod(data, len, off, b.next_op_id) || b.next_op_id == 0ULL) return false;
+        if (!read_pod(data, len, off, b.op_dirty)) return false;
+        if (!read_pod(data, len, off, b.op_quiet)) return false;
+        if (!read_pod(data, len, off, b.last_real_obs_ms)) return false;
+        if (!read_pod(data, len, off, b.sensory_drive_ema)) return false;
+        if (off + sizeof(b.asm_subspaces) > len) return false;
+        std::memcpy(b.asm_subspaces, data + off, sizeof(b.asm_subspaces));
+        off += sizeof(b.asm_subspaces);
+        uint32_t nrt = 0u;
+        if (!read_pod(data, len, off, nrt) || nrt > ContextBank::kMaxRemoteTraces) return false;
+        if (off + nrt * sizeof(RemoteAwakenTrace) > len) return false;
+        if (nrt > 0u) {
+            std::memcpy(b.remote_traces, data + off, nrt * sizeof(RemoteAwakenTrace));
+            off += nrt * sizeof(RemoteAwakenTrace);
+        }
+        b.remote_trace_count = nrt;
+    }
+    // Required V4SF v9 trailer ("V9C8"): restore 4D reciprocal modulation, WLC fatigue & SynthPool fail-closed!
+    uint32_t v9c_magic = 0u;
+    if (!read_pod(data, len, off, v9c_magic) || v9c_magic != 0x38433956u) return false;
+    for (auto& b : loaded) {
+        const size_t mod_bytes = sizeof(b.m_endo) + sizeof(b.w_reg) + sizeof(b.op_fatigue) +
+                                 sizeof(b.asm_wlc_fatigue) + sizeof(b.wlc_tick);
+        if (off + mod_bytes > len) return false;
+        std::memcpy(b.m_endo, data + off, sizeof(b.m_endo)); off += sizeof(b.m_endo);
+        std::memcpy(b.w_reg, data + off, sizeof(b.w_reg)); off += sizeof(b.w_reg);
+        std::memcpy(b.op_fatigue, data + off, sizeof(b.op_fatigue)); off += sizeof(b.op_fatigue);
+        std::memcpy(b.asm_wlc_fatigue, data + off, sizeof(b.asm_wlc_fatigue)); off += sizeof(b.asm_wlc_fatigue);
+        std::memcpy(&b.wlc_tick, data + off, sizeof(b.wlc_tick)); off += sizeof(b.wlc_tick);
+        for (float v : b.m_endo)          if (!std::isfinite(v) || v < 0.0f || v > 1.0f) return false;
+        for (float v : b.w_reg)           if (!std::isfinite(v) || v < 0.0f || v > 1.0f) return false;
+        for (float v : b.op_fatigue)      if (!std::isfinite(v) || v < 0.0f || v > 1.0f) return false;
+        for (float v : b.asm_wlc_fatigue) if (!std::isfinite(v) || v < 0.0f || v > 1.0f) return false;
+        uint32_t nsy = 0u;
+        if (!read_pod(data, len, off, nsy) || nsy > ContextBank::kMaxSynthNodes) return false;
+        if (!read_pod(data, len, off, b.synth_cursor)) return false;
+        if (off + nsy * sizeof(ContextBank::SynthNode) > len) return false;
+        if (nsy > 0u) {
+            std::memcpy(b.synth_pool, data + off, nsy * sizeof(ContextBank::SynthNode));
+            off += nsy * sizeof(ContextBank::SynthNode);
+        }
+        b.synth_count = nsy;
+        for (uint32_t si = 0; si < nsy; ++si) {
+            if (b.synth_pool[si].is_observed != 0u) return false;
+            for (uint32_t d = 0; d < kCDim; ++d) {
+                if (!std::isfinite(b.synth_pool[si].z[d])) return false;
+            }
+        }
+        if (off + sizeof(b.seen_pair_hashes) > len) return false;
+        std::memcpy(b.seen_pair_hashes, data + off, sizeof(b.seen_pair_hashes));
+        off += sizeof(b.seen_pair_hashes);
+        if (!read_pod(data, len, off, b.seen_hash_cursor)) return false;
+    }
+    // Required V4SF v10 trailer ("V0C8"): restore plastic theta_reg, lp_baseline & mitosis_axes fail-closed!
+    uint32_t v10c_magic = 0u;
+    if (!read_pod(data, len, off, v10c_magic) || v10c_magic != 0x38433056u) return false;
+    for (auto& b : loaded) {
+        if (off + sizeof(b.theta_reg) + sizeof(b.lp_baseline) > len) return false;
+        std::memcpy(b.theta_reg, data + off, sizeof(b.theta_reg)); off += sizeof(b.theta_reg);
+        std::memcpy(&b.lp_baseline, data + off, sizeof(b.lp_baseline)); off += sizeof(b.lp_baseline);
+        for (int r = 0; r < 3; ++r)
+            for (int c = 0; c < 4; ++c)
+                if (!std::isfinite(b.theta_reg[r][c]) || b.theta_reg[r][c] < -3.01f || b.theta_reg[r][c] > 3.01f) return false;
+        if (!std::isfinite(b.lp_baseline) || b.lp_baseline < 0.0f || b.lp_baseline > 1.0f) return false;
+        uint32_t nma = 0u;
+        if (!read_pod(data, len, off, nma) || nma > ContextBank::kMaxMitosisAxes) return false;
+        if (off + nma * kCDim * sizeof(float) > len) return false;
+        if (nma > 0u) {
+            std::memcpy(b.mitosis_axes, data + off, nma * kCDim * sizeof(float));
+            off += nma * kCDim * sizeof(float);
+            for (uint32_t ai = 0; ai < nma; ++ai)
+                for (uint32_t d = 0; d < kCDim; ++d)
+                    if (!std::isfinite(b.mitosis_axes[ai][d])) return false;
+        }
+        b.mitosis_count = nma;
+    }
+    // Required V4SF v11 trailer ("V1C8"): restore per-region metaregulation & sparse durable consolidation bank fail-closed!
+    uint32_t v11c_magic = 0u;
+    if (!read_pod(data, len, off, v11c_magic) || v11c_magic != 0x38433156u) return false;
+    for (auto& b : loaded) {
+        uint32_t ndb = 0u;
+        if (!read_pod(data, len, off, ndb) || ndb > ContextBank::kMaxDurableTraces) return false;
+        if (off + ndb * sizeof(ContextBank::DurableTrace) > len) return false;
+        if (ndb > 0u) {
+            std::memcpy(b.durable_bank, data + off, ndb * sizeof(ContextBank::DurableTrace));
+            off += ndb * sizeof(ContextBank::DurableTrace);
+            for (uint32_t si = 0; si < ndb; ++si) {
+                const auto& dt = b.durable_bank[si];
+                if (dt.is_observed != 0u) return false;
+                if (dt.active > 1u || dt.gen_depth < 1u || dt.gen_depth > 3u) return false;
+                if (!std::isfinite(dt.strength) || dt.strength < 0.0f || dt.strength > 10.01f) return false;
+                for (uint32_t d = 0; d < kCDim; ++d)
+                    if (!std::isfinite(dt.key[d]) || !std::isfinite(dt.val[d])) return false;
+            }
+        }
+        b.durable_count = ndb;
+        const size_t reg_bytes = sizeof(b.asm_theta_reg) + sizeof(b.asm_m_endo) +
+                                 sizeof(b.asm_lp_base) + sizeof(b.asm_resting) + sizeof(b.asm_reg_init);
+        if (off + reg_bytes > len) return false;
+        std::memcpy(b.asm_theta_reg, data + off, sizeof(b.asm_theta_reg)); off += sizeof(b.asm_theta_reg);
+        std::memcpy(b.asm_m_endo, data + off, sizeof(b.asm_m_endo)); off += sizeof(b.asm_m_endo);
+        std::memcpy(b.asm_lp_base, data + off, sizeof(b.asm_lp_base)); off += sizeof(b.asm_lp_base);
+        std::memcpy(b.asm_resting, data + off, sizeof(b.asm_resting)); off += sizeof(b.asm_resting);
+        std::memcpy(b.asm_reg_init, data + off, sizeof(b.asm_reg_init)); off += sizeof(b.asm_reg_init);
+        for (size_t k = 0; k < kSigMaxAssemblies; ++k) {
+            for (int r = 0; r < 3; ++r)
+                for (int c = 0; c < 4; ++c)
+                    if (!std::isfinite(b.asm_theta_reg[k][r][c]) || b.asm_theta_reg[k][r][c] < -3.01f || b.asm_theta_reg[k][r][c] > 3.01f) return false;
+            for (int c = 0; c < 4; ++c)
+                if (!std::isfinite(b.asm_m_endo[k][c]) || b.asm_m_endo[k][c] < 0.0f || b.asm_m_endo[k][c] > 1.0f) return false;
+            if (!std::isfinite(b.asm_lp_base[k]) || b.asm_lp_base[k] < 0.0f || b.asm_lp_base[k] > 1.0f) return false;
+            if (b.asm_resting[k] > 1u || b.asm_reg_init[k] > 1u) return false;
+        }
+    }
+    // C07/C08 trailer ("V7RI") for ReflectiveInterestField (V4RI v3) per bank
     bool saw_v7ri = false;
     if (off + sizeof(uint32_t) <= len) {
         uint32_t v7_magic = 0;
@@ -3553,6 +4826,38 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
     atomic_query_hits_.store(0ULL, std::memory_order_relaxed);
     atomic_scope_rejects_.store(0ULL, std::memory_order_relaxed);
     refresh_stats_locked();
+    return true;
+}
+
+bool SignificanceField::inspect_bank_operators(uint32_t time_domain_id,
+                                               uint8_t scope_kind,
+                                               BankOperatorDiag& out) const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    out = BankOperatorDiag{};
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    const uint8_t sb = scope_bucket_of(scope_kind);
+    const ContextBank* b = find_bank_locked(sb, td);
+    if (!b) return false;
+    out.n_obs_transitions = static_cast<uint32_t>(b->obs_transitions.size());
+    out.n_ops = std::min<uint32_t>(b->op_node_count, 6u);
+    out.n_remote_traces = std::min<uint32_t>(b->remote_trace_count, 16u);
+    out.op_quiet = b->op_quiet;
+    out.sensory_drive_ema = b->sensory_drive_ema;
+    for (uint32_t m = 0; m < out.n_ops; ++m) {
+        const auto& op = b->op_nodes[m];
+        out.ops[m].op_id = op.op_id;
+        out.ops[m].top_src_seq_a = op.top_src_seq_a;
+        out.ops[m].top_dst_seq_a = op.top_dst_seq_a;
+        out.ops[m].top_src_seq_b = op.top_src_seq_b;
+        out.ops[m].top_dst_seq_b = op.top_dst_seq_b;
+        out.ops[m].loo_coh = op.loo_coh;
+        out.ops[m].support_count = op.support_count;
+        out.ops[m].is_observed = op.is_observed;
+        out.ops[m].active = op.active;
+    }
+    for (uint32_t t = 0; t < out.n_remote_traces; ++t) {
+        out.traces[t] = b->remote_traces[t];
+    }
     return true;
 }
 

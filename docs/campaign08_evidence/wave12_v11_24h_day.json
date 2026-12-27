@@ -1,0 +1,32 @@
+{
+  "experiment": "c08_wave12_v11_24h_day",
+  "total_ticks": 864000,
+  "hours": [
+    {"hour":1,"slots":128,"d_nov":165,"d_reh":1225,"d_chn":11,"d_xwk":0,"d_met":56,"law_tv":0.0398675,"rest_fr":0.763806,"us_tick":22.7034,"w_endo":1.53655},
+    {"hour":2,"slots":128,"d_nov":67,"d_reh":1440,"d_chn":3,"d_xwk":1,"d_met":68,"law_tv":0.0841672,"rest_fr":0.765278,"us_tick":23.228,"w_endo":1.68875},
+    {"hour":3,"slots":128,"d_nov":70,"d_reh":1441,"d_chn":0,"d_xwk":0,"d_met":73,"law_tv":0.103824,"rest_fr":0.765417,"us_tick":23.1695,"w_endo":1.5038},
+    {"hour":4,"slots":128,"d_nov":46,"d_reh":1392,"d_chn":0,"d_xwk":0,"d_met":59,"law_tv":0.118848,"rest_fr":0.76675,"us_tick":23.1705,"w_endo":1.56212},
+    {"hour":5,"slots":128,"d_nov":34,"d_reh":1421,"d_chn":0,"d_xwk":0,"d_met":68,"law_tv":0.122495,"rest_fr":0.766556,"us_tick":23.1791,"w_endo":1.53393},
+    {"hour":6,"slots":128,"d_nov":64,"d_reh":1446,"d_chn":0,"d_xwk":0,"d_met":50,"law_tv":0.132723,"rest_fr":0.766972,"us_tick":23.1789,"w_endo":1.39397},
+    {"hour":7,"slots":128,"d_nov":59,"d_reh":1489,"d_chn":0,"d_xwk":0,"d_met":58,"law_tv":0.13835,"rest_fr":0.76775,"us_tick":23.2266,"w_endo":1.58375},
+    {"hour":8,"slots":128,"d_nov":69,"d_reh":1589,"d_chn":0,"d_xwk":0,"d_met":69,"law_tv":0.176208,"rest_fr":0.768778,"us_tick":23.3092,"w_endo":1.5654},
+    {"hour":9,"slots":128,"d_nov":69,"d_reh":1622,"d_chn":0,"d_xwk":0,"d_met":88,"law_tv":0.221663,"rest_fr":0.767889,"us_tick":23.3156,"w_endo":1.82456},
+    {"hour":10,"slots":128,"d_nov":50,"d_reh":1427,"d_chn":0,"d_xwk":0,"d_met":63,"law_tv":0.237845,"rest_fr":0.768528,"us_tick":23.3842,"w_endo":1.70574},
+    {"hour":11,"slots":128,"d_nov":53,"d_reh":1482,"d_chn":0,"d_xwk":0,"d_met":66,"law_tv":0.25862,"rest_fr":0.768056,"us_tick":23.265,"w_endo":1.78773},
+    {"hour":12,"slots":128,"d_nov":58,"d_reh":1476,"d_chn":0,"d_xwk":0,"d_met":61,"law_tv":0.271604,"rest_fr":0.768722,"us_tick":23.2688,"w_endo":1.80293},
+    {"hour":13,"slots":128,"d_nov":84,"d_reh":1524,"d_chn":0,"d_xwk":1,"d_met":84,"law_tv":0.281196,"rest_fr":0.769667,"us_tick":23.2978,"w_endo":1.90037},
+    {"hour":14,"slots":128,"d_nov":90,"d_reh":1545,"d_chn":0,"d_xwk":0,"d_met":74,"law_tv":0.291458,"rest_fr":0.769194,"us_tick":23.4479,"w_endo":1.84817},
+    {"hour":15,"slots":128,"d_nov":94,"d_reh":1551,"d_chn":0,"d_xwk":0,"d_met":80,"law_tv":0.299723,"rest_fr":0.769111,"us_tick":23.3749,"w_endo":1.94896},
+    {"hour":16,"slots":128,"d_nov":90,"d_reh":1608,"d_chn":0,"d_xwk":3,"d_met":86,"law_tv":0.306646,"rest_fr":0.7695,"us_tick":23.3479,"w_endo":1.96309},
+    {"hour":17,"slots":128,"d_nov":67,"d_reh":1449,"d_chn":0,"d_xwk":1,"d_met":82,"law_tv":0.309278,"rest_fr":0.77075,"us_tick":23.1886,"w_endo":1.75596},
+    {"hour":18,"slots":128,"d_nov":57,"d_reh":1470,"d_chn":0,"d_xwk":0,"d_met":53,"law_tv":0.31345,"rest_fr":0.77075,"us_tick":23.1073,"w_endo":1.70445},
+    {"hour":19,"slots":128,"d_nov":69,"d_reh":1459,"d_chn":0,"d_xwk":0,"d_met":59,"law_tv":0.313054,"rest_fr":0.770611,"us_tick":23.195,"w_endo":1.82854},
+    {"hour":20,"slots":128,"d_nov":74,"d_reh":1589,"d_chn":0,"d_xwk":0,"d_met":70,"law_tv":0.31047,"rest_fr":0.770667,"us_tick":23.1531,"w_endo":1.80192},
+    {"hour":21,"slots":128,"d_nov":61,"d_reh":1481,"d_chn":0,"d_xwk":0,"d_met":69,"law_tv":0.316071,"rest_fr":0.772083,"us_tick":23.125,"w_endo":1.75905},
+    {"hour":22,"slots":128,"d_nov":61,"d_reh":1492,"d_chn":0,"d_xwk":0,"d_met":57,"law_tv":0.321109,"rest_fr":0.771306,"us_tick":23.1369,"w_endo":1.69291},
+    {"hour":23,"slots":128,"d_nov":59,"d_reh":1523,"d_chn":0,"d_xwk":0,"d_met":58,"law_tv":0.321841,"rest_fr":0.771444,"us_tick":23.1217,"w_endo":1.59679},
+    {"hour":24,"slots":128,"d_nov":63,"d_reh":1576,"d_chn":0,"d_xwk":0,"d_met":54,"law_tv":0.323294,"rest_fr":0.770778,"us_tick":23.2032,"w_endo":1.70281}
+  ],
+  "all_finite": true,
+  "null_24h": {"ops":0,"slots":0,"nov":0,"reh":0,"chn":0,"xwk":0,"met":0,"law_tv":0,"rest_pct":96.3737}
+}

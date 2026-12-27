@@ -1,0 +1,33 @@
+{
+  "experiment": "c08_wave6_24h_continuous_day",
+  "total_ticks": 864000,
+  "sim_hours": 24,
+  "hours": [
+    {"hour": 1, "d_rem": 1950, "d_comp": 1936, "d_meta": 4, "d_refr": 54, "rest_frac": 0.7539, "us_per_tick": 28.07, "w_endo_frob": 1.49},
+    {"hour": 2, "d_rem": 1889, "d_comp": 1885, "d_meta": 4, "d_refr": 76, "rest_frac": 0.7562, "us_per_tick": 28.31, "w_endo_frob": 1.52},
+    {"hour": 3, "d_rem": 1962, "d_comp": 1959, "d_meta": 3, "d_refr": 41, "rest_frac": 0.7553, "us_per_tick": 28.67, "w_endo_frob": 1.51},
+    {"hour": 4, "d_rem": 2017, "d_comp": 2016, "d_meta": 1, "d_refr": 49, "rest_frac": 0.7544, "us_per_tick": 28.91, "w_endo_frob": 1.53},
+    {"hour": 5, "d_rem": 2034, "d_comp": 2030, "d_meta": 4, "d_refr": 48, "rest_frac": 0.7541, "us_per_tick": 28.99, "w_endo_frob": 1.59},
+    {"hour": 6, "d_rem": 2068, "d_comp": 2068, "d_meta": 0, "d_refr": 31, "rest_frac": 0.7535, "us_per_tick": 29.13, "w_endo_frob": 1.54},
+    {"hour": 7, "d_rem": 2060, "d_comp": 2059, "d_meta": 1, "d_refr": 41, "rest_frac": 0.7538, "us_per_tick": 29.17, "w_endo_frob": 1.48},
+    {"hour": 8, "d_rem": 2091, "d_comp": 2088, "d_meta": 3, "d_refr": 37, "rest_frac": 0.7534, "us_per_tick": 29.21, "w_endo_frob": 1.51},
+    {"hour": 9, "d_rem": 2040, "d_comp": 2040, "d_meta": 0, "d_refr": 33, "rest_frac": 0.7544, "us_per_tick": 28.89, "w_endo_frob": 1.61},
+    {"hour": 10, "d_rem": 2177, "d_comp": 2175, "d_meta": 2, "d_refr": 29, "rest_frac": 0.7523, "us_per_tick": 29.33, "w_endo_frob": 1.54},
+    {"hour": 11, "d_rem": 2188, "d_comp": 2187, "d_meta": 1, "d_refr": 23, "rest_frac": 0.7521, "us_per_tick": 29.22, "w_endo_frob": 1.52},
+    {"hour": 12, "d_rem": 2208, "d_comp": 2206, "d_meta": 2, "d_refr": 24, "rest_frac": 0.7516, "us_per_tick": 29.36, "w_endo_frob": 1.55},
+    {"hour": 13, "d_rem": 2183, "d_comp": 2180, "d_meta": 3, "d_refr": 29, "rest_frac": 0.7520, "us_per_tick": 29.84, "w_endo_frob": 1.58},
+    {"hour": 14, "d_rem": 2236, "d_comp": 2233, "d_meta": 3, "d_refr": 28, "rest_frac": 0.7515, "us_per_tick": 31.60, "w_endo_frob": 1.58},
+    {"hour": 15, "d_rem": 2331, "d_comp": 2331, "d_meta": 0, "d_refr": 26, "rest_frac": 0.7496, "us_per_tick": 32.86, "w_endo_frob": 1.52},
+    {"hour": 16, "d_rem": 2233, "d_comp": 2230, "d_meta": 3, "d_refr": 31, "rest_frac": 0.7516, "us_per_tick": 31.83, "w_endo_frob": 1.51},
+    {"hour": 17, "d_rem": 2281, "d_comp": 2278, "d_meta": 3, "d_refr": 27, "rest_frac": 0.7505, "us_per_tick": 31.98, "w_endo_frob": 1.49},
+    {"hour": 18, "d_rem": 2269, "d_comp": 2267, "d_meta": 2, "d_refr": 29, "rest_frac": 0.7510, "us_per_tick": 31.90, "w_endo_frob": 1.54},
+    {"hour": 19, "d_rem": 2273, "d_comp": 2269, "d_meta": 4, "d_refr": 29, "rest_frac": 0.7506, "us_per_tick": 31.95, "w_endo_frob": 1.49},
+    {"hour": 20, "d_rem": 2324, "d_comp": 2323, "d_meta": 1, "d_refr": 31, "rest_frac": 0.7499, "us_per_tick": 32.14, "w_endo_frob": 1.52},
+    {"hour": 21, "d_rem": 2222, "d_comp": 2220, "d_meta": 2, "d_refr": 29, "rest_frac": 0.7517, "us_per_tick": 31.70, "w_endo_frob": 1.55},
+    {"hour": 22, "d_rem": 2367, "d_comp": 2367, "d_meta": 0, "d_refr": 18, "rest_frac": 0.7495, "us_per_tick": 32.29, "w_endo_frob": 1.52},
+    {"hour": 23, "d_rem": 2255, "d_comp": 2252, "d_meta": 3, "d_refr": 46, "rest_frac": 0.7505, "us_per_tick": 31.91, "w_endo_frob": 1.47},
+    {"hour": 24, "d_rem": 2280, "d_comp": 2279, "d_meta": 1, "d_refr": 18, "rest_frac": 0.7509, "us_per_tick": 31.99, "w_endo_frob": 1.48}
+  ],
+  "all_finite": true,
+  "null_24h": {"ops": 0, "rem": 0, "comp": 0, "meta": 0, "refr": 0, "rest_pct": 97.39}
+}

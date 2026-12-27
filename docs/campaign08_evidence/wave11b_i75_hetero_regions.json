@@ -1,0 +1,11 @@
+{
+  "experiment": "c08_wave11b_i75_hetero_regions",
+  "n_trials": 32,
+  "arms": {
+    "HETERO_REGIONAL_I75": {"total_disc": 24, "law_tv_ab": 0.469865, "regA_w0": 0.524506, "regB_w2": 0.745205, "noisy_quiet": 1, "merge_rate": 0.34375, "final_regions": 4.65625, "null_fp": 0},
+    "GLOBAL_METAREG_V10": {"total_disc": 24, "law_tv_ab": 0.02936, "regA_w0": 0.538408, "regB_w2": 0.37795, "noisy_quiet": 1, "merge_rate": 0, "final_regions": 5, "null_fp": 0},
+    "FIXED_BALANCED": {"total_disc": 23.5938, "law_tv_ab": 0.00932605, "regA_w0": 0.182277, "regB_w2": 0.484663, "noisy_quiet": 1, "merge_rate": 0, "final_regions": 5, "null_fp": 0},
+    "SHAM_REGIONAL": {"total_disc": 23.5938, "law_tv_ab": 0.12885, "regA_w0": 0.17993, "regB_w2": 0.490627, "noisy_quiet": 1, "merge_rate": 0, "final_regions": 5, "null_fp": 0},
+    "NULL_ISOTROPIC": {"total_disc": 0, "law_tv_ab": 0, "regA_w0": 0, "regB_w2": 0, "noisy_quiet": 1, "merge_rate": 0, "final_regions": 5, "null_fp": 0}
+  }
+}

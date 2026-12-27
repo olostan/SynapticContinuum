@@ -1,0 +1,32 @@
+{
+  "name": "c08_clean_multistory",
+  "description": "Clean non-silence concatenation of StoryWorld C06 (57 items) + Riverbend Almanac (108 items); zero is_silence placeholders.",
+  "total_items": 165,
+  "dim": 256,
+  "sources": [
+    {
+      "path": "/mnt/work/v4_scratch/campaign06/corpus/storyworld_c06_mv.bin",
+      "sha256": "2b5d6e4c2c476159d42a77ebc6921f58ef47cfbd4b535768059331d51f69e38a",
+      "orig_count": 134,
+      "kept_non_silence": 57
+    },
+    {
+      "path": "/mnt/work/v4_scratch/campaign05/corpus/riverbend_c05_long_mv.bin",
+      "sha256": "60583301c108dd27ba2bd4946e2e0d65052219b326a19ace60a5dcaebaf7e40f",
+      "orig_count": 162,
+      "kept_non_silence": 108
+    }
+  ],
+  "outputs": {
+    "bin": {
+      "path": "/mnt/work/v4_scratch/campaign08/corpus/c08_clean_multistory_mv.bin",
+      "sha256": "881778dacb302299f813243db43538eb35bc1f38470f57f63c7bef5d2c8d16a0",
+      "bytes": 169628
+    },
+    "items_json": {
+      "path": "/mnt/work/v4_scratch/campaign08/corpus/c08_clean_multistory_items.json",
+      "sha256": "cd6702250ec168876522da2ea52c530a1a7e9aafcda0ba8d25a7c5ece81a4a7b",
+      "bytes": 132821
+    }
+  }
+}

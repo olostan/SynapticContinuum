@@ -32,6 +32,8 @@ struct ReconStats {
     uint64_t disengaged_count    = 0ULL;
     uint64_t hyp_admissions      = 0ULL;
     uint64_t endo_coll_wakes     = 0ULL;  // Wave 9: wakes driven strictly by internal cross-trajectory collisions!
+    uint64_t op_hyp_proposals    = 0ULL;  // C08 (I68): endogenous hypotheses proposed by acquired operators (is_observed=0)
+    uint64_t op_hyp_wins         = 0ULL;  // C08 (I68): endogenous operator hypotheses that won against observed clues!
     uint32_t active_awake        = 0u;
     uint32_t active_dormant      = 0u;
 };
@@ -41,7 +43,7 @@ public:
     static constexpr size_t kMaxAncestry = 64u;
     static constexpr size_t kMaxAnchors  = 48u;
     static constexpr uint32_t kMagic     = 0x49523456u; // "V4RI"
-    static constexpr uint32_t kVersion   = 2u;  // V4RI v2: full cursor, cooldown, ancestry & config binding
+    static constexpr uint32_t kVersion   = 3u;  // V4RI v3: C08 calibrated fixed-point posterior & operator hypothesis proposals
 
     struct AnchorItem {
         float    key[kReconDim]{};
@@ -258,7 +260,13 @@ public:
                 stats_.disengaged_count += 1ULL;
                 ir.sat_hab = 1.0f;
             }
-            if (res.flipped) stats_.stance_flips += 1ULL;
+            if (res.flipped) {
+                stats_.stance_flips += 1ULL;
+                if (res.stance_after >= 0 && res.stance_after < ir.n_hyps &&
+                    ir.hyps[res.stance_after].origin_kind == 2u) {
+                    stats_.op_hyp_wins += 1ULL;
+                }
+            }
 
             // Append full causal ancestry record (bounded ring)
             ReconAncestryEvent ev{};
@@ -350,6 +358,88 @@ public:
         return woke;
     }
 
+    // C08 (I68): First-class endogenous hypothesis proposal from a matured transformation operator.
+    // STRICT NON-CIRCULARITY: NEVER adds observed clues (is_observed=0) and NEVER mutates W_fwd/W_rev!
+    // Assigns a conservative prior (0.25) so the proposed hypothesis MUST earn its posterior strictly
+    // against already-observed clues!
+    uint32_t propose_endogenous_hypothesis(const float op_dir[kReconDim],
+                                           uint64_t op_id,
+                                           uint8_t scope_bucket,
+                                           uint64_t now_ms) {
+        if (cfg_.law == ReconLaw::OFF || cfg_.law == ReconLaw::EXPLANATORY_NO_SILENCE) return 0u;
+        if (scope_bucket != bank_.scope_bucket) return 0u;
+        // Select the non-settled interest whose ALREADY-OBSERVED clues resonate most strongly with h_new
+        // (avoids proposing an irrelevant operator hypothesis to slot 0!).
+        int best_i = -1;
+        float best_res = 0.25f;
+        float best_h[kReconDim]{};
+        for (uint32_t i = 0; i < bank_.n_interests; ++i) {
+            const auto& ir = bank_.interests[i];
+            if (ir.state == static_cast<uint8_t>(InterestState::EMPTY) ||
+                ir.state == static_cast<uint8_t>(InterestState::SETTLED)) continue;
+            if (ir.scope_bucket != scope_bucket || ir.n_hyps >= kReconMaxHyps) continue;
+            float h_new[kReconDim]{};
+            float sq = 0.0f;
+            for (uint32_t d = 0; d < kReconDim; ++d) {
+                h_new[d] = 0.70f * ir.origin_key[d] + 0.71f * op_dir[d];
+                sq += h_new[d] * h_new[d];
+            }
+            norm_d(h_new, std::sqrt(std::max(0.0f, sq)));
+            bool dup = false;
+            for (uint8_t m = 0; m < ir.n_hyps; ++m) {
+                if (dot_d(h_new, ir.hyps[m].key) >= cfg_.distinct_hyp_cos) { dup = true; break; }
+            }
+            if (dup) continue;
+            float max_cl = -1e9f;
+            uint32_t n_obs = 0u;
+            for (uint8_t ci = 0; ci < ir.n_clues; ++ci) {
+                if (ir.clues[ci].is_observed && ir.clues[ci].scope_bucket == ir.scope_bucket) {
+                    ++n_obs;
+                    max_cl = std::max(max_cl, dot_d(h_new, ir.clues[ci].key));
+                }
+            }
+            if (n_obs > 0u && max_cl > best_res) {
+                best_res = max_cl;
+                best_i = static_cast<int>(i);
+                std::memcpy(best_h, h_new, sizeof(best_h));
+            }
+        }
+        uint32_t proposed = 0u;
+        if (best_i >= 0) {
+            auto& ir = bank_.interests[static_cast<uint32_t>(best_i)];
+            const uint8_t idx = ir.n_hyps++;
+            float old_sum = 0.0f;
+            for (uint8_t m = 0; m < idx; ++m) old_sum += ir.hyps[m].p_init;
+            const float scale = (old_sum > 1e-6f) ? (0.75f / old_sum) : (0.75f / static_cast<float>(idx));
+            for (uint8_t m = 0; m < idx; ++m) {
+                ir.hyps[m].p_init *= scale;
+                ir.hyps[m].p = ir.hyps[m].p_init;
+            }
+            auto& nh = ir.hyps[idx];
+            std::memcpy(nh.key, best_h, sizeof(nh.key));
+            nh.anchor_seq = op_id;
+            nh.p_init = 0.25f;
+            nh.p = 0.25f;
+            nh.last_score = 0.0f;
+            nh.contra_accum = 0.0f;
+            nh.valid = 1u;
+            nh.origin_kind = 2u; // 2 = endogenous operator-proposed hypothesis (is_observed = 0!)
+
+            ir.state = static_cast<uint8_t>(InterestState::AWAKE);
+            ir.stall_sweeps = 0u;
+            ir.sat_hab = std::max(0.0f, ir.sat_hab - 0.40f);
+            ir.last_active_ms = now_ms;
+            stats_.hyp_admissions += 1ULL;
+            stats_.op_hyp_proposals += 1ULL;
+            proposed = 1u;
+        }
+        if (proposed > 0u) {
+            bank_.bank_version += 1ULL;
+            update_active_counts();
+        }
+        return proposed;
+    }
+
     // Score a candidate continuation z_key against active interests with DECOUPLED dual-budget gating:
     //   - SETTLED / DISENGAGED interests apply ZERO foreground bias (prevents hijacking unrelated chapters!)
     //   - Only AWAKE interests with high unresolved entropy AND sharp relevance (sim > 0.42) apply a
@@ -415,6 +505,7 @@ public:
             if (ir.stance_init_idx < -1 || ir.stance_init_idx >= static_cast<int8_t>(ir.n_hyps)) return false;
             if (ir.stance_curr_idx < -1 || ir.stance_curr_idx >= static_cast<int8_t>(ir.n_hyps)) return false;
             if (ir.state > static_cast<uint8_t>(InterestState::DISENGAGED)) return false;
+            if (ir.state != static_cast<uint8_t>(InterestState::EMPTY) && ir.n_hyps == 0u) return false;
         }
         if (!read_pod(data, len, off, loaded_stats)) return false;
         if (!read_pod(data, len, off, next_id)) return false;
@@ -661,7 +752,13 @@ private:
             const float eg = (n_obs > 0u) ? cfg_.inertia_gamma : 1.0f;
             float ml = -1e9f, lg[kReconMaxHyps]{};
             for (uint8_t m = 0; m < nh; ++m) {
-                lg[m] = eg * std::log(std::max(ir.hyps[m].p, 1e-6f)) + cfg_.score_beta * raw[m];
+                if (cfg_.calibrated_fixed_point) {
+                    // C08 (I68): Exact evidence-deduplicated fixed-point posterior!
+                    // Anchored strictly on p_init + distinct observed clues => 0.0000 drift on repeated sweeps!
+                    lg[m] = std::log(std::max(ir.hyps[m].p_init, 1e-6f)) + cfg_.score_beta * raw[m];
+                } else {
+                    lg[m] = eg * std::log(std::max(ir.hyps[m].p, 1e-6f)) + cfg_.score_beta * raw[m];
+                }
                 ml = std::max(ml, lg[m]);
             }
             float es = 0.0f;

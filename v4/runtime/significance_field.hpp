@@ -76,6 +76,9 @@ struct SignificanceConfig {
     ReconLaw   c07_recon_law      = ReconLaw::OFF;       // C07: sustained dormant interests & predictive reconsideration
     bool       c07_phase_ctc      = false;               // C07 Wave 15 (I63): supercritical Kuramoto phase-gated CTC renewal
     bool       c07_adj_rel        = false;               // C07 Wave 20 (I64A): endogenous Gen-1 change-vector & Gen-2 analogy synthesis
+    bool       c08_self_dev       = false;               // C08 (I66+I67+I68): first-class temporal operators + local subspace geometry + calibrated recon
+    bool       c08_op_sham        = false;               // C08 causal control: random orthonormal sham operators & subspaces
+    bool       c08_calibrated_recon = false;             // C08 (I68): evidence-deduplicated fixed-point reconsideration (zero repeat drift)
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -157,6 +160,33 @@ struct SignificanceStats {
     uint64_t c07_rel_gen1            = 0;     // C07 Wave 20 (I64A): synthesized Gen-1 relational change vectors (is_observed=0)
     uint64_t c07_rel_gen2            = 0;     // C07 Wave 20 (I64A): discovered Gen-2 cross-assembly analogies of change!
     uint64_t c07_rel_rev             = 0;     // C07 Wave 24 (I65A): signed reversals (-T) triggering Delta^(2) meta-surprise!
+    uint64_t c08_ops_extracted       = 0;     // C08 (I66): temporally oriented operators extracted from observed transitions
+    uint64_t c08_remote_awakenings   = 0;     // C08 (I66+I67): remote low-raw-cosine assembly links awakened via operator+subspace
+    uint64_t c08_op_hyp_proposals    = 0;     // C08 (I68): endogenous hypotheses proposed to ReflectiveInterestField (is_observed=0)
+    uint64_t c08_op_hyp_wins         = 0;     // C08 (I68): endogenous operator hypotheses winning against observed clues
+    uint64_t c08_op_quiet_skips      = 0;     // C08: earned-quiet skips once operator extraction & application saturate
+    uint64_t c08_op_pred_hits        = 0;     // C08: silence-time matured-operator writes into W_endo_256 (is_observed=0)
+    uint64_t c08_comp_discoveries    = 0;     // C08 (I69): Regime-1 compositional/inverse grounded discoveries (is_observed=0)
+    uint64_t c08_meta_ops            = 0;     // C08 (I70): Regime-2 2nd-order meta-operator grounded synthesis events (total events; unique durable discoveries tracked via c08_durable_slots)
+    uint64_t c08_reframes            = 0;     // C08 (I69): Regime-2 geometric re-framing updates of local subspaces U_k
+    uint64_t c08_rest_ticks          = 0;     // C08 (I69): Regime-3 legitimate self-regulated consolidation rest ticks
+    float    c08_mod_ten             = 0.0f;  // C08 (I69): 4D reciprocal modulation — epistemic tension
+    float    c08_mod_lp              = 0.0f;  // C08 (I69): 4D reciprocal modulation — learning progress
+    float    c08_mod_sat             = 0.0f;  // C08 (I69): 4D reciprocal modulation — local satiation
+    float    c08_mod_ap              = 0.0f;  // C08 (I69): 4D reciprocal modulation — metaregulatory aperture
+    uint32_t c08_active_regime       = 0u;    // C08 (I69): dominant regime (0=concrete, 1=comp, 2=reframe/meta, 3=rest)
+    uint64_t c08_novel_discoveries   = 0;     // C08 (I73): W_endo-novel grounded discoveries (known_cos < 0.38)
+    uint64_t c08_rehearsals          = 0;     // C08 (I73): already-consolidated W_endo rehearsals (LP=0)
+    uint64_t c08_mitosis_events      = 0;     // C08 (I72): live contrastive operator-induced assembly differentiations
+    uint64_t c08_cond_ops            = 0;     // C08 (I72): conditional local operators unlocked inside miss sub-manifolds
+    float    c08_reg_pref_0          = 0.0f;  // C08 (I71): nominal learned metaregulatory preference (Regime 0: Concrete)
+    float    c08_reg_pref_1          = 0.0f;  // C08 (I71): nominal learned metaregulatory preference (Regime 1: Comp/Inv)
+    float    c08_reg_pref_2          = 0.0f;  // C08 (I71): nominal learned metaregulatory preference (Regime 2: Morph/Meta)
+    uint32_t c08_durable_slots       = 0u;    // C08 (I74): non-redundant durable structural slots in ConsolidatedTraceBank
+    uint64_t c08_chained_discoveries = 0;     // C08 (I74): durable discoveries built by chaining earlier durable slots
+    uint64_t c08_cross_region_wakes  = 0;     // C08 (I75): resting regions awakened by discoveries in another region
+    float    c08_region_law_tv       = 0.0f;  // C08 (I75): mean pairwise TV divergence across per-region asm_theta_reg[k]
+    uint32_t c08_regions_resting     = 0u;    // C08 (I75): instantaneous count of regions in asynchronous local rest
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -368,6 +398,39 @@ public:
                                  uint8_t scope_kind,
                                  BankAssemblyDiag& out) const;
 
+    // C08 read-only diagnostic: inspect acquired temporal operators & remote awakening traces
+    struct OpDiag {
+        uint64_t op_id          = 0ULL;
+        uint64_t top_src_seq_a  = 0ULL;
+        uint64_t top_dst_seq_a  = 0ULL;
+        uint64_t top_src_seq_b  = 0ULL;
+        uint64_t top_dst_seq_b  = 0ULL;
+        float    loo_coh        = 0.0f;
+        uint32_t support_count  = 0u;
+        uint8_t  is_observed    = 0u;
+        uint8_t  active         = 0u;
+    };
+    struct RemoteAwakenTrace {
+        uint64_t op_id       = 0ULL;
+        uint64_t seq_from    = 0ULL;
+        uint64_t seq_to      = 0ULL;
+        float    raw_cos     = 0.0f;
+        float    sub_cos     = 0.0f;
+        uint64_t lifetime_ms = 0ULL;
+    };
+    struct BankOperatorDiag {
+        uint32_t n_obs_transitions = 0u;
+        uint32_t n_ops             = 0u;
+        uint32_t n_remote_traces   = 0u;
+        uint8_t  op_quiet          = 0u;
+        float    sensory_drive_ema = 0.0f;
+        OpDiag   ops[6]{};
+        RemoteAwakenTrace traces[16]{};
+    };
+    bool inspect_bank_operators(uint32_t time_domain_id,
+                                uint8_t scope_kind,
+                                BankOperatorDiag& out) const;
+
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
@@ -535,6 +598,108 @@ private:
         };
         RelChangeNode                rel_nodes[kSigMaxRelNodes]{};
         uint32_t                     rel_node_count     = 0u;
+        // C08 (I66+I67+I68): First-Class Temporal Transformation Operators & Local Subspace Geometry
+        static constexpr size_t      kMaxObsTransitions = 64u;
+        static constexpr size_t      kMaxOpNodes        = 6u;
+        static constexpr size_t      kSubspaceRank      = 2u;
+        static constexpr size_t      kMaxRemoteTraces   = 16u;
+        struct ObsTransition {
+            float    x_prev[kCDim]{};
+            float    x_curr[kCDim]{};
+            float    delta[kCDim]{};       // Temporally oriented unit(x_curr - x_prev), strictly is_observed=1!
+            float    z_delta_256[V4_DIM]{}; // Temporally oriented 256D shift for direct predictive transfer
+            uint64_t src_seq     = 0ULL;
+            uint64_t dst_seq     = 0ULL;
+            uint8_t  is_observed = 1u;
+            uint8_t  pad[7]{};
+        };
+        struct OpNode {
+            float    dir[kCDim]{};          // Learned rotation-invariant temporal operator in 64D
+            float    dir_256[V4_DIM]{};     // Corresponding 256D shift vector for foreground prediction
+            float    loo_coh        = 0.0f; // Leave-one-out coherence across distinct observed transitions
+            uint32_t support_count  = 0u;
+            uint64_t op_id          = 0ULL;
+            uint64_t top_src_seq_a  = 0ULL;
+            uint64_t top_dst_seq_a  = 0ULL;
+            uint64_t top_src_seq_b  = 0ULL;
+            uint64_t top_dst_seq_b  = 0ULL;
+            uint32_t applied_mask   = 0u;   // Bitmask of assemblies already probed with this operator
+            uint8_t  proposed_recon = 0u;   // 1 once proposed to ReflectiveInterestField
+            uint8_t  is_observed    = 0u;   // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active         = 0u;
+            uint8_t  pad            = 0u;
+        };
+        struct AsmSubspace {
+            float    U[kSubspaceRank][kCDim]{}; // Rotation-invariant local rank-2 orthonormal subspace (I67)
+            float    lp_ema   = 0.5f;           // Local learning-progress EMA for earned quiet
+            uint8_t  init     = 0u;
+            uint8_t  pad[3]{};
+        };
+        std::vector<ObsTransition>   obs_transitions;
+        size_t                       obs_trans_cursor   = 0u;
+        OpNode                       op_nodes[kMaxOpNodes]{};
+        uint32_t                     op_node_count      = 0u;
+        uint64_t                     next_op_id         = 1ULL;
+        uint8_t                      op_dirty           = 0u;
+        uint8_t                      op_quiet           = 0u;
+        uint64_t                     last_real_obs_ms   = 0ULL;
+        float                        sensory_drive_ema  = 0.0f;
+        AsmSubspace                  asm_subspaces[kSigMaxAssemblies]{};
+        RemoteAwakenTrace            remote_traces[kMaxRemoteTraces]{};
+        uint32_t                     remote_trace_count = 0u;
+        // C08 Wave 5 (I69 + I70): 4D Self-Regulated Reciprocal Modulation, WLC Itinerancy & Grounded SynthPool
+        static constexpr size_t      kMaxSynthNodes     = 32u;
+        static constexpr size_t      kSeenPairRing      = 64u;
+        struct SynthNode {
+            float    z[kCDim]{};
+            uint64_t op_id       = 0ULL;
+            uint32_t src_a       = 0u;
+            uint32_t src_b       = 0u;
+            uint8_t  gen_depth   = 1u;
+            uint8_t  is_observed = 0u; // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active      = 0u;
+            uint8_t  pad[5]{};
+        };
+        float                        m_endo[4]{0.45f, 0.40f, 0.05f, 0.10f}; // [ten, lp, sat, ap]
+        float                        w_reg[4]{0.65f, 0.15f, 0.10f, 0.10f};  // [concrete, comp, reframe, rest]
+        float                        op_fatigue[kMaxOpNodes]{};
+        float                        asm_wlc_fatigue[kSigMaxAssemblies]{};
+        uint64_t                     wlc_tick           = 0ULL;
+        SynthNode                    synth_pool[kMaxSynthNodes]{};
+        uint32_t                     synth_count        = 0u;
+        uint32_t                     synth_cursor       = 0u;
+        uint64_t                     seen_pair_hashes[kSeenPairRing]{};
+        uint32_t                     seen_hash_cursor   = 0u;
+        // C08 Wave 9 (I71 + I72 + I73): Plastic Metaregulatory Law & Live Contrastive Morphogenesis
+        static constexpr size_t      kMaxMitosisAxes    = 6u;
+        float                        theta_reg[3][4]    = {
+            { 2.2f,  1.4f, -2.2f, -1.8f},
+            { 1.5f,  0.4f, -1.2f,  2.0f},
+            {-0.2f, -1.8f,  2.2f,  1.8f}
+        };
+        float                        lp_baseline        = 0.12f;
+        float                        mitosis_axes[kMaxMitosisAxes][kCDim]{};
+        uint32_t                     mitosis_count      = 0u;
+        // C08 Wave 12 (V4SF v11, I74 + I75): Per-Region Emergent Metaregulation & Sparse Durable Consolidation Bank
+        static constexpr size_t      kMaxDurableTraces  = 128u;
+        struct DurableTrace {
+            float    key[kCDim]{};
+            float    val[kCDim]{};
+            float    strength    = 0.0f;
+            uint32_t src_region  = 0u;
+            uint32_t dst_region  = 0u;
+            uint8_t  gen_depth   = 1u;
+            uint8_t  is_observed = 0u; // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active      = 0u;
+            uint8_t  pad         = 0u;
+        };
+        DurableTrace                 durable_bank[kMaxDurableTraces]{};
+        uint32_t                     durable_count      = 0u;
+        float                        asm_theta_reg[kSigMaxAssemblies][3][4]{};
+        float                        asm_m_endo[kSigMaxAssemblies][4]{};
+        float                        asm_lp_base[kSigMaxAssemblies]{};
+        uint8_t                      asm_resting[kSigMaxAssemblies]{};
+        uint8_t                      asm_reg_init[kSigMaxAssemblies]{};
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };
