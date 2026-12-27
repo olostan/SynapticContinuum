@@ -2,7 +2,15 @@
 
 Can a computational system change through its own activity when nothing new is happening in its environment?
 
-SynapticContinuum is an independent, noncommercial research project founded by [Valentyn Shybanov](https://github.com/olostan), a software engineer with a background in mathematics. The work takes place on privately owned hardware.
+## Why I started this project
+
+I've been writing software for almost 30 years, and I have a master's degree in mathematics, with a focus on probability theory. I still find it fascinating how a few simple rules, like the ones in cellular automata, can produce behavior that is surprisingly hard to predict. Reading Douglas Hofstadter's *I Am a Strange Loop* and Blaise Agüera y Arcas's *What Is Intelligence?* has given me even more questions to think about. I want to use the math I studied and the code I've been writing all these years to actually explore some of them.
+
+I think LLMs are amazing tools. I use them extensively, including in this research. But I've always wondered whether they are the right starting point for the kind of system I have in mind. What if we could build something whose own internal processes keep developing through experience, even when nobody is asking it a question? I don't know how far we can get. That's the interesting part for me.
+
+SynapticContinuum is my independent, noncommercial research project. I work at Google, but this project is not affiliated with Google or connected to my professional duties there. I work on it using my own hardware, personal accounts and resources.
+
+— [Valentyn Shybanov](https://olostan.me/)
 
 ## What we are investigating
 
@@ -23,8 +31,8 @@ The repository contains the research notebook, including competing proposals, co
 
 ## About the work
 
-The direction is human-led and the research is extensively AI-assisted. AI systems develop candidate mechanisms, investigate related work, implement and run experiments, review evidence and draft documentation, including this page.
+The direction is human-led and the research is extensively AI-assisted. AI systems develop candidate mechanisms, investigate related work, implement and run experiments, review evidence and draft documentation, including the personal introduction on this page.
 
-We welcome criticism of the mechanisms and results, pointers to related research, simpler explanations and ideas for experiments that could distinguish them. Open an [issue](https://github.com/olostan/SynapticContinuum/issues) or contact [Valentyn](https://github.com/olostan).
+We welcome criticism of the mechanisms and results, pointers to related research, simpler explanations and ideas for experiments that could distinguish them. Open an [issue](https://github.com/olostan/SynapticContinuum/issues) or contact [Valentyn](https://olostan.me/).
 
 [Apache-2.0 license](LICENSE).
