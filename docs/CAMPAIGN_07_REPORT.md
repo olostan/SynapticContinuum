@@ -215,3 +215,38 @@ Extending `I64` so acquired transformations become first-class signed experience
 | **Wave 23A Real *StoryWorld C06*** [`wave23a`](campaign07_evidence/wave23a_signed_recursive_trans.json) | `3080 Ti` | `[REV #5]` *Fred's collapse rumor* ↔ *Mary's intact bridge proof* (**`delta_cos=-0.477`**) | zero keywords, zero LLM, strictly `is_observed=0` |
 | **Wave 24B (`I65B_V2_ADAPTIVE`)** [`wave24b`](campaign07_evidence/wave24b_t1_t2_t3_unlock.json) | `5060 Ti` | **`T1=0.950 → T2=0.856 → T3=0.746`**, **`2.38/3` stages**, **`ResidEnd=0.181`** | `PASSIVE`: `T3=0.097` (`7.7×` lower), `1.00/3`; **`QuietEnd=0.901`** (vs `0.000`) |
 | **Wave 25 Live Signed `I65A`** [`wave25`](campaign07_evidence/wave25_live_i65a.json) | `3080 Ti` | *Riverbend* (`3/3`): caught **`gen2=0, rev=2`** (previously misread as analogy!) → **`p2=0.3135`** (**`-0.0351`** vs `I64A`!) | *StoryWorld 3m*: `gen1=33`, `gen2=1`, `rev=1`, `0` leaks / `0` NaNs |
+
+---
+
+## Final Closeout Synthesis (Discovery Phase Concluded, `2026-12-26`)
+
+Campaign 07 concluded its authorized discovery phase at `f456941` with **no self-merge and no automatic gate promotion**. PR #118 remains open for joint owner/PI architectural and scientific review.
+
+### 1. Integrated Runtime Capabilities (`continuum_v4_run` / `V4SF` / `V4RI v1`)
+These mechanisms are compiled, exercised live on CUDA (`sm_86` + `sm_120`), backward-compatible with `V4SF v6` checkpoints, and verified with `0` scope leaks and `0` nonfinite rejects:
+- **Sustained dormant interests & confidence-gated predictive reconsideration (`I56`, `--c07-recon-law explanatory`):** zero-poll dormancy, unnormalized response-magnitude gating (`15.5×` fewer false wakes), discrete competing hypotheses (`M ≤ 4`), signed residual polarity, decoupled dual-budget attention (`H(p)`-weighted, `AWAKE`-only, capped `≤ 0.08`), clean closure/disengagement, and `"V7RI"` / `V4RI v1` checkpoint round-trip (`14/14` bit-exact).
+- **Closed cross-trajectory endogenous feedback (`Wave 9`):** `observe_cross_traj_transfer()` wired back into concern re-sensitization, `ReflectiveInterestField::on_internal_collision()` (`is_observed = 0`), and `endo_update_assemblies_locked()` (`2.18×` cross-trajectory amplification over 4m).
+- **Cascade-coupled supercritical Kuramoto CTC (`I63`, `--c07-phase-ctc`):** phase-aligned bridge discovery inside `maybe_retrograde_sweep()` with fatigue shifting and `m_hist`/`W_fwd`/`W_rev` immutability; **defect fix** at `significance_field.cpp:1981` now seeds coalition relaxation from the actual newly bridged pair `(k, j)` instead of `b.assemblies[0]`.
+- **Signed adjacent-possible relational synthesis & $\Delta^{(2)}$ meta-surprise (`I64A + I65A`, `--c07-adj-rel`):** bounded per-bank `RelChangeNode[32]` (`is_observed = 0` strictly enforced) generating Gen-1 change vectors $\Delta_{kj} = \text{unit}(\text{proto}_j - \text{proto}_k)$, separating **Gen-2 analogy (`+T`, `≥ +0.48`)** from **signed reversal (`-T`, `≤ -0.48`)**, routing reversals through $\Delta^{(2)}$ meta-surprise and stronger concern re-sensitization (`c07_rel_gen1`, `c07_rel_gen2`, `c07_rel_rev`). Live *Riverbend* (`3/3` seeds) caught that 2/2 previously misclassified analogies were reversals, reducing `mean_p2` from `0.3486` (`I64A`) / `0.3432` (`I63`) to **`0.3135`**.
+
+### 2. Laboratory Prototypes (Standalone CUDA/C++ Labs — Not Yet Integrated in Live Runtime)
+These mechanisms demonstrated compelling controlled results and are preserved as reproducible prototypes for Campaign 08 integration:
+- **`I58` Endogenous Cross-Memory Renewal** (`v4_eval_c07_endogenous_renewal.cpp`): `1.00` clash discovery vs `0.00` sham / no-endo, `0.00` mundane false positives.
+- **`I59`–`I61` Continuous / Heterogeneous / Three-Timescale Metaregulation** (`v4_eval_c07_continuous_regime_itinerancy.cu`, `v4_eval_c07_hetero_adaptive_itinerancy.cu`, `v4_eval_c07_metaregulation.cu`): branch-free warp-uniform regime mixtures (`14/32` memories visited, `RegDiv=0.423`, `15×` self-cured saturation `MaxU_End: 1.000 → 0.067`).
+- **`I62` LP-Gated Regulation, Divisive Conservation & Supercritical Kuramoto CTC** (`v4_eval_c07_wave13a_lp_divnorm.cu`, `v4_eval_c07_wave13b_kuramoto_ctc.cu`): zero-thermostat `0.000` earned quiet + `4` clean bridges vs `0` sham.
+- **`I63` `K=256` Multi-Wave Scale Study** (`v4_eval_c07_wave17_scale_ctc.cu`): `845 → 389 → 602 → 348 → 56 → 29 → 5 → 0` (`143.7 us/tick` on `32,640` pairs).
+- **`I64B` `SIMMBALLS_V3` Local Adaptive Salience Metric** (`v4_eval_c07_wave20b_simmballs_v3.cu`): `SubspaceSNR=1.94×`, unseen `ProbeMargin=+0.155` (`+0.408` swing vs `I63`), `3.1×` fewer false bridges than unregulated learning, `QuietEnd=0.851` (mundane `1.000`).
+- **`I64AB` Relational + Adaptive Metric Synergy** (`v4_eval_c07_wave22_i64ab_synergy.cu`): `Gen2Prec=0.458` (`5.5×`), `Gen2Rec=0.035` (`8.75×`), `UnseenTransGain=+0.306` (`+55%` vs `I64A` alone), `QuietEnd=0.982`.
+- **`I65B_V2_ADAPTIVE` Transformation-Driven Modulation (`T1 → T2 → T3`)** (`v4_eval_c07_wave24b_t1_t2_t3_unlock.cu`): `0.950 → 0.856 → 0.746` (`7.7×` passive), `2.38/3` stages unlocked, `ResidEnd=0.181`, `QuietEnd=0.901`.
+
+### 3. Unresolved Limitations & Open Questions for Next Campaign
+1. **Integrated end-to-end coupling:** `I64B` (local adaptive metric $g_k$), `I65B` (residual-driven recursive unlocking `T1 → T2 → T3`), and `I59`–`I61` (continuous heterogeneous metaregulation) have not yet been wired together into `SignificanceField` inside a single living individual.
+2. **Checkpoint serialization of new fields:** `V4RI v1` checkpoint round-trip is verified (`14/14` bit-exact), while `c07_adj_rel`'s bounded `rel_nodes[]` pool and `asm_phase[]`/`asm_fatigue[]` state are currently ephemeral runtime fields (backward-compatible with `V4SF v6`, not yet persisted across OS-process restarts).
+3. **Multi-story lifelong streams & corpus cleanliness:** `StoryWorld C06` contains `77/134` `is_silence=1` placeholders and exhausts in `<80s`; testing genuine open-ended multi-hour development requires continuous multi-story interleaved corpora without silence-placeholder contamination.
+4. **Statistical variance & scope:** Single-seed forecast wins did not always generalize (e.g., Wave 4 `sel_err` null fixed in Wave 6 via dual-budget attention; Wave 17 `8201` drove `mean_sel`). Lab evaluations use compact `D=64` embeddings; scaling adaptive metrics and recursive transformations to full `D=256+` GPU-resident pools (`K ≥ 256`) remains open.
+5. **No claim of subjective experience or consciousness:** All terms (*interest*, *quiet*, *surprise*, *analogy*, *reversal*) refer strictly to measurable computational and causal dynamics.
+
+### 4. Closeout Verification & Hardware Release
+- `make -C v4 check-headers CUDA_ARCH=sm_86` and `CUDA_ARCH=sm_120`: **OK**.
+- `x299` GPUs completely idle and released (`RTX 3080 Ti`: `4/12288 MiB`, `32°C`; `RTX 5060 Ti`: `4/16311 MiB`, `42°C`; zero running Continuum processes).
+- No new mechanisms or experiments added after `f456941`.

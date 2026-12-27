@@ -254,3 +254,13 @@ Following the owner's question (*"what happens when newly acquired transformatio
 3. **Wave 25 — Live Signed `I65A` in `continuum_v4_run --c07-adj-rel` (`wave25_live_i65a.json`, `RTX 3080 Ti`):**
    - **Crucial real-engine discovery on unseen *Riverbend Almanac* (`3/3` seeds, `8501–8503`):** Both cross-assembly pairs that unsigned `I64A` previously treated as positive analogies (`gen2=2.0`, `mean_p2=0.3486`) were actually **REVERSALS (`gen2=0, rev=2` on `3/3` seeds!)**. Routing them to `Delta^(2)` meta-surprise instead of false positive edges dropped **`mean_p2` from `0.3486` (`I64A`) / `0.3432` (`I63`) down to `0.3135` (`-0.0351` vs `I64A`, `-0.0297` vs `I63`; best seed `0.2845`)** with `0` leaks / `0` NaNs.
    - **Live 3m *StoryWorld C06* (`seed=8501`, exact cohort `57/95`):** cleanly split `gen1=33` into **`gen2=1` analogy + `rev=1` reversal** (`ctc_bursts=46`, `ctc_bridges=55`, `silC=951`, `expr=17`, `sel_err=0.5272`, `0` leaks / `0` NaNs).
+
+---
+
+## Entry 19 — 2026-12-26 22:02 PST — Final Closeout
+
+- Discovery phase formally concluded per owner direction; **no additional mechanisms or experiments launched**.
+- Verified `make -C v4 check-headers` OK for both `sm_86` and `sm_120`.
+- Confirmed `x299` GPUs completely idle and released (`cuda:0` RTX 3080 Ti `4/12288 MiB`, `cuda:1` RTX 5060 Ti `4/16311 MiB`, zero stray processes).
+- Updated `docs/CAMPAIGN_07_REPORT.md` with explicit separation of **Integrated Runtime Capabilities** vs **Laboratory Prototypes**, unresolved limitations (including ephemeral `rel_nodes[]`/`asm_phase[]` checkpoint status), and Campaign 08 integration priorities.
+- PR #118 left **OPEN and unmerged** for PI final architectural and scientific review.
