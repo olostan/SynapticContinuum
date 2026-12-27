@@ -182,6 +182,11 @@ struct SignificanceStats {
     float    c08_reg_pref_0          = 0.0f;  // C08 (I71): nominal learned metaregulatory preference (Regime 0: Concrete)
     float    c08_reg_pref_1          = 0.0f;  // C08 (I71): nominal learned metaregulatory preference (Regime 1: Comp/Inv)
     float    c08_reg_pref_2          = 0.0f;  // C08 (I71): nominal learned metaregulatory preference (Regime 2: Morph/Meta)
+    uint32_t c08_durable_slots       = 0u;    // C08 (I74): non-redundant durable structural slots in ConsolidatedTraceBank
+    uint64_t c08_chained_discoveries = 0;     // C08 (I74): durable discoveries built by chaining earlier durable slots
+    uint64_t c08_cross_region_wakes  = 0;     // C08 (I75): resting regions awakened by discoveries in another region
+    float    c08_region_law_tv       = 0.0f;  // C08 (I75): mean pairwise TV divergence across per-region asm_theta_reg[k]
+    uint32_t c08_regions_resting     = 0u;    // C08 (I75): instantaneous count of regions in asynchronous local rest
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -675,6 +680,26 @@ private:
         float                        lp_baseline        = 0.12f;
         float                        mitosis_axes[kMaxMitosisAxes][kCDim]{};
         uint32_t                     mitosis_count      = 0u;
+        // C08 Wave 12 (V4SF v11, I74 + I75): Per-Region Emergent Metaregulation & Sparse Durable Consolidation Bank
+        static constexpr size_t      kMaxDurableTraces  = 128u;
+        struct DurableTrace {
+            float    key[kCDim]{};
+            float    val[kCDim]{};
+            float    strength    = 0.0f;
+            uint32_t src_region  = 0u;
+            uint32_t dst_region  = 0u;
+            uint8_t  gen_depth   = 1u;
+            uint8_t  is_observed = 0u; // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active      = 0u;
+            uint8_t  pad         = 0u;
+        };
+        DurableTrace                 durable_bank[kMaxDurableTraces]{};
+        uint32_t                     durable_count      = 0u;
+        float                        asm_theta_reg[kSigMaxAssemblies][3][4]{};
+        float                        asm_m_endo[kSigMaxAssemblies][4]{};
+        float                        asm_lp_base[kSigMaxAssemblies]{};
+        uint8_t                      asm_resting[kSigMaxAssemblies]{};
+        uint8_t                      asm_reg_init[kSigMaxAssemblies]{};
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };

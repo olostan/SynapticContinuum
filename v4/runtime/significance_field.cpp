@@ -64,7 +64,7 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 10u;          // V4SF v10: C08 Wave 9 W_endo novelty gate (I73), live contrastive mitosis (I72), plastic Theta_reg (I71)
+constexpr uint32_t kV4SFVersion = 11u;          // V4SF v11: C08 Wave 12 live per-region metaregulation (I75) + sparse durable consolidation bank (I74)
 
 // C08 (I67): Rotation-invariant subspace-weighted cosine <a, b>_{G} where G = (1-alpha)*I + alpha * U U^T
 inline float subspace_cos_n(const float U[2][64], float alpha, const float* a, const float* b, uint32_t n) {
@@ -1479,6 +1479,43 @@ void SignificanceField::refresh_stats_locked() {
         stats_.c08_reg_pref_0 = pw[0] / v4_maxf(1e-8f, pes);
         stats_.c08_reg_pref_1 = pw[1] / v4_maxf(1e-8f, pes);
         stats_.c08_reg_pref_2 = pw[2] / v4_maxf(1e-8f, pes);
+        // C08 Wave 12 (V4SF v11, I74 + I75): Durable consolidation count, asynchronous rest & per-region law divergence
+        uint32_t tot_dur = 0u, tot_rst = 0u;
+        for (const auto& bk : banks_) {
+            tot_dur += bk.durable_count;
+            const size_t nK = std::min<size_t>(bk.assemblies.size(), kSigMaxAssemblies);
+            for (size_t k = 0; k < nK; ++k) if (bk.asm_reg_init[k] && bk.asm_resting[k]) ++tot_rst;
+        }
+        stats_.c08_durable_slots = tot_dur;
+        stats_.c08_regions_resting = tot_rst;
+        // Mean pairwise TV divergence across independently evolved per-region asm_theta_reg[k] in primary bank
+        const size_t nK0 = std::min<size_t>(b0.assemblies.size(), kSigMaxAssemblies);
+        float rpw[kSigMaxAssemblies][3]{};
+        size_t init_ids[kSigMaxAssemblies]{};
+        size_t n_init = 0u;
+        for (size_t k = 0; k < nK0; ++k) {
+            if (!b0.asm_reg_init[k]) continue;
+            float rlg[3]{}, rml = -1e9f, res = 0.0f;
+            for (int r = 0; r < 3; ++r) {
+                for (int c = 0; c < 4; ++c) rlg[r] += b0.asm_theta_reg[k][r][c] * m_nom[c];
+                rml = v4_maxf(rml, rlg[r]);
+            }
+            for (int r = 0; r < 3; ++r) { rpw[k][r] = std::exp(rlg[r] - rml); res += rpw[k][r]; }
+            for (int r = 0; r < 3; ++r) rpw[k][r] /= v4_maxf(1e-8f, res);
+            init_ids[n_init++] = k;
+        }
+        double tv_sum = 0.0;
+        size_t tv_cnt = 0u;
+        for (size_t i = 0; i < n_init; ++i) {
+            for (size_t j = i + 1; j < n_init; ++j) {
+                const size_t ki = init_ids[i], kj = init_ids[j];
+                tv_sum += 0.5 * (std::fabs(rpw[ki][0] - rpw[kj][0]) +
+                                 std::fabs(rpw[ki][1] - rpw[kj][1]) +
+                                 std::fabs(rpw[ki][2] - rpw[kj][2]));
+                ++tv_cnt;
+            }
+        }
+        stats_.c08_region_law_tv = (tv_cnt > 0u) ? static_cast<float>(tv_sum / static_cast<double>(tv_cnt)) : 0.0f;
     }
 }
 
@@ -2332,11 +2369,86 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                     const float has_struct = (b.op_node_count >= 2u && K >= 3u) ? 1.0f : 0.0f;
                     const float has_synth  = (b.synth_count > 0u) ? 1.0f : 0.0f;
 
-                    // FitzHugh-Nagumo hysteretic sleep-wake gate using b.w_reg[3] as persistent sleep state!
-                    // Prevents 1-tick boundary chattering: once m_sat >= 0.78, enters a FULL consolidation nap
-                    // until m_sat drains <= 0.22; while awake, cycles smoothly Concrete -> Compositional -> Meta/Reframe!
+                    // C08 Wave 12 (V4SF v11, I74+I75): Per-region lazy init + asynchronous local FitzHugh-Nagumo sleep-wake!
+                    for (size_t k = 0; k < K; ++k) {
+                        if (!b.asm_reg_init[k]) {
+                            std::memcpy(b.asm_theta_reg[k], b.theta_reg, sizeof(b.theta_reg));
+                            b.asm_m_endo[k][0] = 0.45f; b.asm_m_endo[k][1] = 0.40f;
+                            b.asm_m_endo[k][2] = 0.05f + 0.04f * static_cast<float>(k % 5u); // Natural phase diversity
+                            b.asm_m_endo[k][3] = 0.15f;
+                            b.asm_lp_base[k] = 0.12f;
+                            b.asm_resting[k] = 0u;
+                            b.asm_reg_init[k] = 1u;
+                        }
+                        if (b.asm_resting[k]) {
+                            b.asm_m_endo[k][2] = v4_maxf(0.0f, b.asm_m_endo[k][2] - 0.015f);
+                            if (has_struct > 0.5f) {
+                                b.asm_m_endo[k][0] = v4_minf(1.0f, b.asm_m_endo[k][0] + 0.012f);
+                                b.asm_m_endo[k][3] = v4_minf(1.0f, b.asm_m_endo[k][3] + 0.014f);
+                                if (b.asm_m_endo[k][2] <= 0.22f) b.asm_resting[k] = 0u;
+                            } else {
+                                b.asm_m_endo[k][0] *= 0.95f; b.asm_m_endo[k][1] *= 0.95f; b.asm_m_endo[k][3] *= 0.95f;
+                            }
+                        }
+                    }
+
+                    // Helper: Sparse non-interfering durable consolidation (I74) + cross-region wake pulse (I75)
+                    auto consolidate_durable = [&](const float key64[kCDim], const float val64[kCDim],
+                                                   uint32_t src_r, uint32_t dst_r, uint8_t gdepth) -> bool {
+                        for (uint32_t si = 0; si < b.durable_count; ++si) {
+                            auto& dt = b.durable_bank[si];
+                            if (!dt.active) continue;
+                            if (dot_n(dt.key, key64, kCDim) >= 0.78f && dot_n(dt.val, val64, kCDim) >= 0.78f) {
+                                dt.strength = v4_minf(10.0f, dt.strength + 0.25f);
+                                return false; // Already durably consolidated -> ZERO rediscovery!
+                            }
+                        }
+                        uint32_t slot = b.durable_count;
+                        if (slot >= ContextBank::kMaxDurableTraces) {
+                            float min_s = 1e9f; slot = 0u;
+                            for (uint32_t si = 0; si < ContextBank::kMaxDurableTraces; ++si) {
+                                if (b.durable_bank[si].strength < min_s) { min_s = b.durable_bank[si].strength; slot = si; }
+                            }
+                        } else {
+                            b.durable_count += 1u;
+                        }
+                        auto& dt = b.durable_bank[slot];
+                        dt = ContextBank::DurableTrace{};
+                        std::memcpy(dt.key, key64, sizeof(dt.key));
+                        std::memcpy(dt.val, val64, sizeof(dt.val));
+                        dt.strength = 1.0f;
+                        dt.src_region = src_r;
+                        dt.dst_region = dst_r;
+                        dt.gen_depth = gdepth;
+                        dt.is_observed = 0u; // STRICT non-circularity invariant!
+                        dt.active = 1u;
+                        // Reciprocal cross-region wake pulse: discovery targeting a resting region wakes it!
+                        if (!cfg_.c08_op_sham && dst_r < K && dst_r != src_r && b.asm_reg_init[dst_r] && b.asm_resting[dst_r]) {
+                            b.asm_m_endo[dst_r][0] = v4_minf(1.0f, b.asm_m_endo[dst_r][0] + 0.35f);
+                            b.asm_m_endo[dst_r][2] = v4_maxf(0.0f, b.asm_m_endo[dst_r][2] - 0.45f);
+                            if (b.asm_m_endo[dst_r][2] <= 0.35f) {
+                                b.asm_resting[dst_r] = 0u;
+                                stats_.c08_cross_region_wakes += 1ULL;
+                            }
+                        }
+                        return true;
+                    };
+
+                    // Pick least-fatigued AWAKE region via WLC (if all regions resting or no structure -> global rest!)
+                    size_t pick_k_awake = K;
+                    float best_kx_awake = -1e9f;
+                    if (has_struct > 0.5f) {
+                        for (size_t k = 0; k < K; ++k) {
+                            if (seq_cap > 0ULL && b.assemblies[k].release_seq > seq_cap) continue;
+                            if (b.asm_resting[k]) continue;
+                            const float ex = (1.0f - b.asm_wlc_fatigue[k]) +
+                                             0.14f * std::sin(0.37f * static_cast<float>(k) + 0.13f * static_cast<float>(b.wlc_tick));
+                            if (ex > best_kx_awake) { best_kx_awake = ex; pick_k_awake = k; }
+                        }
+                    }
+
                     const bool currently_resting = (b.w_reg[3] > 0.5f);
-                    bool enter_rest = (has_struct < 0.5f) ||
+                    bool enter_rest = (has_struct < 0.5f) || (pick_k_awake >= K) ||
                                       (currently_resting ? (m_sat > 0.22f) : (m_sat >= 0.78f));
 
                     if (enter_rest) {
@@ -2352,11 +2464,13 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                             m_ten *= 0.95f; m_lp *= 0.95f; m_ap *= 0.95f;
                         }
                     } else {
-                        // Awake: continuous softmax over the 3 active regimes using plastic theta_reg[3x4] (I71)
+                        // Awake: use selected region pick_k_awake's OWN plastic asm_theta_reg[pick_k] & asm_m_endo[pick_k]!
+                        const size_t pick_k = pick_k_awake;
+                        float* rk_m = b.asm_m_endo[pick_k];
                         float logits[3]{};
                         for (int r = 0; r < 3; ++r) {
                             float s = 0.0f;
-                            for (int c = 0; c < 4; ++c) s += b.theta_reg[r][c] * b.m_endo[c];
+                            for (int c = 0; c < 4; ++c) s += b.asm_theta_reg[pick_k][r][c] * rk_m[c];
                             logits[r] = s;
                         }
                         logits[2] -= 1.5f * (1.0f - has_synth);
@@ -2366,17 +2480,12 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         for (int r = 0; r < 3; ++r) b.w_reg[r] /= v4_maxf(1e-8f, es);
                         b.w_reg[3] = 0.0f;
                         float lp_gain_tick = 0.0f;
-                        // Homeostatic metabolic sleep pressure builds gently on EVERY active tick -> ~40-50 tick waves!
+                        // Homeostatic metabolic sleep pressure builds gently on bank AND locally on region pick_k!
                         m_sat = v4_minf(1.0f, m_sat + 0.014f);
                         m_ten *= 0.985f;
-                        // Deterministic Winnerless Competition (WLC) selection of least-fatigued assembly & operator
-                        size_t pick_k = 0u; float best_kx = -1e9f;
-                        for (size_t k = 0; k < K; ++k) {
-                            if (seq_cap > 0ULL && b.assemblies[k].release_seq > seq_cap) continue;
-                            const float ex = (1.0f - b.asm_wlc_fatigue[k]) +
-                                             0.14f * std::sin(0.37f * static_cast<float>(k) + 0.13f * static_cast<float>(b.wlc_tick));
-                            if (ex > best_kx) { best_kx = ex; pick_k = k; }
-                        }
+                        rk_m[2] = v4_minf(1.0f, rk_m[2] + 0.045f);
+                        if (rk_m[2] >= 0.78f) b.asm_resting[pick_k] = 1u;
+                        rk_m[0] *= 0.985f;
                         b.asm_wlc_fatigue[pick_k] = v4_minf(1.0f, b.asm_wlc_fatigue[pick_k] + 0.60f);
 
                         uint32_t pick_m = 0u; float best_mx = -1e9f;
@@ -2631,24 +2740,35 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                         if (!mseen) {
                                         b.seen_pair_hashes[b.seen_hash_cursor % ContextBank::kSeenPairRing] = mhash;
                                         b.seen_hash_cursor += 1u;
-                                        // Grounded 2nd-order Meta-Operator discovery!
+                                        // Durable consolidation of grounded 2nd-order Meta-Operator discovery!
+                                        const bool dur_meta = consolidate_durable(
+                                            b.assemblies[pick_k].proto, b.assemblies[best_j].proto,
+                                            static_cast<uint32_t>(pick_k), static_cast<uint32_t>(best_j), 3u);
                                         stats_.c08_meta_ops += 1ULL;
                                         stats_.c08_remote_awakenings += 1ULL;
-                                        float zj_c256[V4_DIM]{};
-                                        center_256(b, b.assemblies[best_j].z_anchor, zj_c256);
-                                        gated_delta_write(b.W_endo_256, b.assemblies[pick_k].proto, zj_c256,
-                                                          V4_DIM, kCDim, cfg_.alpha_endo, 0.30f);
-                                        cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
-                                        endo_update_assemblies_locked(b, b.assemblies[best_j].z_anchor, pred_m,
-                                                                      0.38f, 0.30f, lifetime_ms, b.max_public_release_seq);
-                                        if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
-                                            (void)b.recon.propose_endogenous_hypothesis(derived_T, b.next_op_id++, b.scope_bucket, lifetime_ms);
+                                        if (dur_meta) {
+                                            stats_.c08_novel_discoveries += 1ULL;
+                                            lp_gain_tick = v4_maxf(lp_gain_tick, 0.48f);
+                                            rk_m[1] = v4_minf(1.0f, rk_m[1] + 0.30f);
+                                            float zj_c256[V4_DIM]{};
+                                            center_256(b, b.assemblies[best_j].z_anchor, zj_c256);
+                                            gated_delta_write(b.W_endo_256, b.assemblies[pick_k].proto, zj_c256,
+                                                              V4_DIM, kCDim, cfg_.alpha_endo, 0.30f);
+                                            cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+                                            endo_update_assemblies_locked(b, b.assemblies[best_j].z_anchor, pred_m,
+                                                                          0.38f, 0.30f, lifetime_ms, b.max_public_release_seq);
+                                            if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
+                                                (void)b.recon.propose_endogenous_hypothesis(derived_T, b.next_op_id++, b.scope_bucket, lifetime_ms);
+                                            }
+                                            m_ten = v4_minf(1.0f, m_ten + 0.25f);
+                                            m_lp  = v4_minf(1.0f, m_lp  + 0.30f);
+                                            c08_acted = true;
+                                            bank_version_.fetch_add(1ULL, std::memory_order_release);
+                                        } else {
+                                            stats_.c08_rehearsals += 1ULL;
+                                            rk_m[1] *= 0.88f;
+                                            m_lp *= 0.90f;
                                         }
-                                        m_ten = v4_minf(1.0f, m_ten + 0.25f);
-                                        m_lp  = v4_minf(1.0f, m_lp  + 0.30f);
-                                        lp_gain_tick = v4_maxf(lp_gain_tick, 0.45f);
-                                        c08_acted = true;
-                                        bank_version_.fetch_add(1ULL, std::memory_order_release);
                                         }
                                     }
                                 }
@@ -2749,17 +2869,14 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     const float* witness_z256 = best_is_cue ? b.cues[best_j].z_to : b.assemblies[best_j].z_anchor;
                                     float zj_c256[V4_DIM]{};
                                     center_256(b, witness_z256, zj_c256);
-                                    // C08 Wave 9 (I73): Self-Memory Residual Novelty Gate against consolidated W_endo_256!
-                                    // Distinguishes genuine new discoveries (known_cos < 0.38) from cyclic rehearsals (LP=0)!
-                                    float known_256[V4_DIM]{};
-                                    const float kn = mat_vec(b.W_endo_256, b.assemblies[pick_k].proto, known_256, V4_DIM, kCDim);
-                                    float known_cos = 0.0f;
-                                    if (kn > 1e-6f) {
-                                        const float wn = norm_n(zj_c256, V4_DIM);
-                                        if (wn > 1e-6f) known_cos = dot_n(known_256, zj_c256, V4_DIM) / (kn * wn);
-                                    }
-                                    const bool is_genuinely_novel = (known_cos < 0.38f);
-                                    if (is_genuinely_novel) {
+                                    // C08 Wave 12 (V4SF v11, I74): Sparse Non-Interfering Durable Consolidation Gate!
+                                    // Checks durable_bank FIRST (zero linear interference!), then checks W_endo_256!
+                                    const float* wit64 = best_is_cue ? b.cues[best_j].key_to : b.assemblies[best_j].proto;
+                                    const uint32_t dst_reg = best_is_cue ? static_cast<uint32_t>(K) : static_cast<uint32_t>(best_j);
+                                    const bool dur_new = consolidate_durable(
+                                        b.assemblies[pick_k].proto, wit64,
+                                        static_cast<uint32_t>(pick_k), dst_reg, is_comp ? 2u : 1u);
+                                    if (dur_new) {
                                         stats_.c08_novel_discoveries += 1ULL;
                                         gated_delta_write(b.W_endo_256, b.assemblies[pick_k].proto, zj_c256,
                                                           V4_DIM, kCDim, cfg_.alpha_endo, 0.25f);
@@ -2768,16 +2885,49 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                                                       0.35f, 0.28f, lifetime_ms, b.max_public_release_seq);
                                         m_ten = v4_minf(1.0f, m_ten + 0.22f);
                                         m_lp  = v4_minf(1.0f, m_lp  + 0.28f);
+                                        rk_m[0] = v4_minf(1.0f, rk_m[0] + 0.22f);
+                                        rk_m[1] = v4_minf(1.0f, rk_m[1] + 0.28f);
                                         lp_gain_tick = v4_maxf(lp_gain_tick, 0.35f);
                                     } else {
-                                        // Already predicted by W_endo_256 -> Consolidation Rehearsal (ZERO LP inflation!)
+                                        // Already durably consolidated -> Rehearsal (ZERO LP inflation!)
                                         stats_.c08_rehearsals += 1ULL;
-                                        gated_delta_write(b.W_endo_256, b.assemblies[pick_k].proto, zj_c256,
-                                                          V4_DIM, kCDim, cfg_.alpha_endo, 0.05f);
-                                        cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
                                         m_lp *= 0.88f;
                                         m_ap  = v4_minf(1.0f, m_ap + 0.06f);
                                         m_sat = v4_minf(1.0f, m_sat + 0.03f);
+                                        rk_m[1] *= 0.85f;
+                                        rk_m[3] = v4_minf(1.0f, rk_m[3] + 0.08f);
+                                    }
+                                    // Emergent Durable Chaining (I74): use durable discoveries as foundations for 2-hop chains!
+                                    if (!cfg_.c08_op_sham && b.durable_count >= 2u && (is_comp || is_reframe)) {
+                                        for (uint32_t s1 = 0; s1 < b.durable_count; ++s1) {
+                                            if (!b.durable_bank[s1].active || dot_n(b.durable_bank[s1].key, b.assemblies[pick_k].proto, kCDim) < 0.65f) continue;
+                                            for (uint32_t s2 = 0; s2 < b.durable_count; ++s2) {
+                                                if (s2 == s1 || !b.durable_bank[s2].active) continue;
+                                                if (dot_n(b.durable_bank[s2].key, b.durable_bank[s1].val, kCDim) < 0.55f) continue;
+                                                // Check if s2.val is empirically witnessed by a remote real assembly!
+                                                int wj = -1; float wsc = 0.42f;
+                                                for (size_t j = 0; j < K; ++j) {
+                                                    if (j == pick_k) continue;
+                                                    if (seq_cap > 0ULL && b.assemblies[j].release_seq > seq_cap) continue;
+                                                    if (dot_n(b.assemblies[pick_k].proto, b.assemblies[j].proto, kCDim) >= 0.35f) continue;
+                                                    const float sc = dot_n(b.durable_bank[s2].val, b.assemblies[j].proto, kCDim);
+                                                    if (sc > wsc) { wsc = sc; wj = static_cast<int>(j); }
+                                                }
+                                                if (wj >= 0) {
+                                                    const uint8_t ng = static_cast<uint8_t>(std::min<int>(3, std::max<int>(b.durable_bank[s1].gen_depth, b.durable_bank[s2].gen_depth) + 1));
+                                                    if (consolidate_durable(b.assemblies[pick_k].proto, b.assemblies[wj].proto,
+                                                                            static_cast<uint32_t>(pick_k), static_cast<uint32_t>(wj), ng)) {
+                                                        stats_.c08_chained_discoveries += 1ULL;
+                                                        stats_.c08_novel_discoveries += 1ULL;
+                                                        stats_.c08_remote_awakenings += 1ULL;
+                                                        lp_gain_tick = v4_maxf(lp_gain_tick, 0.52f);
+                                                        rk_m[1] = v4_minf(1.0f, rk_m[1] + 0.35f);
+                                                    }
+                                                    break;
+                                                }
+                                            }
+                                            break;
+                                        }
                                     }
                                     c08_acted = true;
                                     bank_version_.fetch_add(1ULL, std::memory_order_release);
@@ -2793,16 +2943,20 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 m_ap   = v4_minf(1.0f, m_ap + 0.025f);
                             }
                         }
-                        // C08 Wave 9 (I71): Online adaptation of plastic metaregulatory law theta_reg[3x4]
-                        // Driven STRICTLY by genuine non-redundant learning progress lp_gain_tick!
+                        // C08 Wave 12 (V4SF v11, I75): Per-region online adaptation of asm_theta_reg[pick_k][3x4]!
+                        // Each region evolves its OWN computational law from genuine non-redundant LP!
                         if (!cfg_.c08_op_sham) {
+                            const float radv = lp_gain_tick - b.asm_lp_base[pick_k];
+                            b.asm_lp_base[pick_k] = v4_clamp(0.92f * b.asm_lp_base[pick_k] + 0.08f * lp_gain_tick, 0.0f, 1.0f);
                             const float adv = lp_gain_tick - b.lp_baseline;
                             b.lp_baseline = v4_clamp(0.94f * b.lp_baseline + 0.06f * lp_gain_tick, 0.0f, 1.0f);
                             for (int r = 0; r < 3; ++r) {
                                 const float grad = ((r == chosen_r) ? 1.0f : 0.0f) - b.w_reg[r];
                                 for (int c = 0; c < 4; ++c) {
+                                    b.asm_theta_reg[pick_k][r][c] = v4_clamp(
+                                        b.asm_theta_reg[pick_k][r][c] + 0.14f * radv * grad * rk_m[c], -3.0f, 3.0f);
                                     b.theta_reg[r][c] = v4_clamp(
-                                        b.theta_reg[r][c] + 0.08f * adv * grad * b.m_endo[c], -3.0f, 3.0f);
+                                        b.theta_reg[r][c] + 0.06f * adv * grad * b.m_endo[c], -3.0f, 3.0f);
                                 }
                             }
                         }
@@ -4325,6 +4479,19 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, &nma, sizeof(nma));
         if (nma > 0u) append_bytes(out, b.mitosis_axes, nma * kCDim * sizeof(float));
     }
+    // C08 Wave 12 V4SF v11 trailer ("V1C8"): persist per-region metaregulation & sparse durable consolidation bank
+    const uint32_t v11c_magic = 0x38433156u; // "V1C8"
+    append_bytes(out, &v11c_magic, sizeof(v11c_magic));
+    for (const auto& b : banks_) {
+        const uint32_t ndb = std::min<uint32_t>(b.durable_count, static_cast<uint32_t>(ContextBank::kMaxDurableTraces));
+        append_bytes(out, &ndb, sizeof(ndb));
+        if (ndb > 0u) append_bytes(out, b.durable_bank, ndb * sizeof(ContextBank::DurableTrace));
+        append_bytes(out, b.asm_theta_reg, sizeof(b.asm_theta_reg));
+        append_bytes(out, b.asm_m_endo, sizeof(b.asm_m_endo));
+        append_bytes(out, b.asm_lp_base, sizeof(b.asm_lp_base));
+        append_bytes(out, b.asm_resting, sizeof(b.asm_resting));
+        append_bytes(out, b.asm_reg_init, sizeof(b.asm_reg_init));
+    }
     // C07/C08 trailer ("V7RI") persisting ReflectiveInterestField (V4RI v3) per bank
     if (cfg_.c07_recon_law != ReconLaw::OFF) {
         const uint32_t v7_magic = 0x49523756u; // "V7RI"
@@ -4578,6 +4745,42 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
                     if (!std::isfinite(b.mitosis_axes[ai][d])) return false;
         }
         b.mitosis_count = nma;
+    }
+    // Required V4SF v11 trailer ("V1C8"): restore per-region metaregulation & sparse durable consolidation bank fail-closed!
+    uint32_t v11c_magic = 0u;
+    if (!read_pod(data, len, off, v11c_magic) || v11c_magic != 0x38433156u) return false;
+    for (auto& b : loaded) {
+        uint32_t ndb = 0u;
+        if (!read_pod(data, len, off, ndb) || ndb > ContextBank::kMaxDurableTraces) return false;
+        if (off + ndb * sizeof(ContextBank::DurableTrace) > len) return false;
+        if (ndb > 0u) {
+            std::memcpy(b.durable_bank, data + off, ndb * sizeof(ContextBank::DurableTrace));
+            off += ndb * sizeof(ContextBank::DurableTrace);
+            for (uint32_t si = 0; si < ndb; ++si) {
+                const auto& dt = b.durable_bank[si];
+                if (dt.is_observed != 0u) return false;
+                if (!std::isfinite(dt.strength) || dt.strength < 0.0f) return false;
+                for (uint32_t d = 0; d < kCDim; ++d)
+                    if (!std::isfinite(dt.key[d]) || !std::isfinite(dt.val[d])) return false;
+            }
+        }
+        b.durable_count = ndb;
+        const size_t reg_bytes = sizeof(b.asm_theta_reg) + sizeof(b.asm_m_endo) +
+                                 sizeof(b.asm_lp_base) + sizeof(b.asm_resting) + sizeof(b.asm_reg_init);
+        if (off + reg_bytes > len) return false;
+        std::memcpy(b.asm_theta_reg, data + off, sizeof(b.asm_theta_reg)); off += sizeof(b.asm_theta_reg);
+        std::memcpy(b.asm_m_endo, data + off, sizeof(b.asm_m_endo)); off += sizeof(b.asm_m_endo);
+        std::memcpy(b.asm_lp_base, data + off, sizeof(b.asm_lp_base)); off += sizeof(b.asm_lp_base);
+        std::memcpy(b.asm_resting, data + off, sizeof(b.asm_resting)); off += sizeof(b.asm_resting);
+        std::memcpy(b.asm_reg_init, data + off, sizeof(b.asm_reg_init)); off += sizeof(b.asm_reg_init);
+        for (size_t k = 0; k < kSigMaxAssemblies; ++k) {
+            for (int r = 0; r < 3; ++r)
+                for (int c = 0; c < 4; ++c)
+                    if (!std::isfinite(b.asm_theta_reg[k][r][c]) || b.asm_theta_reg[k][r][c] < -3.01f || b.asm_theta_reg[k][r][c] > 3.01f) return false;
+            for (int c = 0; c < 4; ++c)
+                if (!std::isfinite(b.asm_m_endo[k][c]) || b.asm_m_endo[k][c] < 0.0f || b.asm_m_endo[k][c] > 1.0f) return false;
+            if (!std::isfinite(b.asm_lp_base[k]) || b.asm_lp_base[k] < 0.0f || b.asm_lp_base[k] > 1.0f) return false;
+        }
     }
     // C07/C08 trailer ("V7RI") for ReflectiveInterestField (V4RI v3) per bank
     bool saw_v7ri = false;

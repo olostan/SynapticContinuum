@@ -514,6 +514,11 @@ struct EngineMetrics {
     float    c08_reg_pref_0              = 0.0f;
     float    c08_reg_pref_1              = 0.0f;
     float    c08_reg_pref_2              = 0.0f;
+    uint32_t c08_durable_slots           = 0u;
+    uint64_t c08_chained_discoveries     = 0;
+    uint64_t c08_cross_region_wakes      = 0;
+    float    c08_region_law_tv           = 0.0f;
+    uint32_t c08_regions_resting         = 0u;
 
     std::string backend_name;
     std::string device_name;

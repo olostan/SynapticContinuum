@@ -189,3 +189,37 @@ Using all 3 fleet devices in parallel to challenge our own `V4SF v10` assumption
 | **Wave 11A (`I74`, `RTX 3080 Ti`, `n=16`, CUDA `M=512`)** [`wave11a`](campaign08_evidence/wave11a_i74_durable_staircase.json) | GPU-L2-resident Sparse Prototype-Keyed `ConsolidatedTraceBank` (`44.53 us` lookup) | **`Gen1Ret = 1.000`**, **`Gen2Cut = 0.992`**, **`Gen3DomD = 1.000`**, **`LateRedisc (24–72h) = 0.000`**, **`LateRest = 1.000`**, **`NullFP = 0.000`** | **`LINEAR_W_ENDO_V10` collapsed on Gen-2 shortcuts (`0.059`)** due to linear interference; **`RING_BUFFER_V9` stayed trapped in cyclic rediscovery (`LateRedisc = 1.000`)** |
 | **Wave 11B (`I75`, `lenobox`, `n=32`)** [`wave11b`](campaign08_evidence/wave11b_i75_hetero_regions.json) | Per-region plastic $\Theta_{\text{reg}}^{(k)} \in \mathbb{R}^{3\times 4}$ + redundant-region cosine+law **MERGE** | **`Disc = 24.000/24`**, **`LawTV_AB = 0.470` (`16.2×`)**, `RegA_w0 = 0.525`, **`RegB_w2 = 0.745`**, `NoisQ = 1.000`, **`MergeRt = 0.344`** (`EndReg = 4.656`), **`NullFP = 0.000`** | **`GLOBAL_METAREG_V10` (`V4SF v10` global law) failed to specialize (`LawTV_AB = 0.029`) and starved Deep Meta (`RegB_w2 = 0.378`)** |
 | **Wave 11C (`RTX 5060 Ti`, `sm_120`, 32 MiB L2)** [`wave11c`](campaign08_evidence/wave11c_multiday_gpu.json) | Fused GPU-resident `K = 16/64/256` hetero regions × `M = 512` sparse bank + 72h + Day-3 prototype trajectory | **`7.16 / 13.11 / 49.08 us/tick`** (`261–336 KiB` L2-resident); 72h staircase `G1/G2/G3: 0 → 1.00` by Hr 6, **`0` rediscoveries across Hrs 6–72** (`2,376,000` rest ticks), immediate Day-3 awakening (`DomE = 1.00`) with **`0` catastrophic forgetting** | *Honest scope:* Part 2 is a prototype trajectory simulator (`h>=2`/`h>=6` stage gates); statistical baselines are in Waves 11A–11B. |
+
+---
+
+## Wave 12: Live `V4SF v11 + V11C8` — Zero-Scaffold Emergent Regional Metaregulation & Durable Consolidation
+
+Removing all analytical scaffolds (zero predefined operators, zero simulated productivity, zero scheduled milestones), we integrated `I74` (`durable_bank[128]` sparse non-interfering consolidation + emergent multi-hop chaining) and `I75` (per-region plastic `asm_theta_reg[k][3×4]`, asynchronous local FitzHugh-Nagumo rest `asm_resting[k]`, and reciprocal cross-region wake pulses) directly into live `SignificanceField` (`V4SF v11 + V11C8`).
+
+### 1. Live 15-Minute `V4SF v11` Vivarium Twins (`L_V11_SELF_15M` vs `L_V11_SHAM_15M`)
+Observed matched living twins in Vivarium (`seed=8850`, `all_finite = true`, `sil_obs = 0`, [`wave12_v11_15m`](campaign08_evidence/wave12_live_v11_15m_vivarium.json)):
+
+| Metric (`t = 885.1s` / 15 min) | **`L_V11_SELF_15M`** (`RTX 5060 Ti`) | **`L_V11_SHAM_15M`** (`RTX 3080 Ti`) | Contrast |
+|---|---:|---:|---:|
+| **`c08_durable_slots` == `c08_novel_discoveries`** | **`104` / `104`** *(0 eviction churn; genuine diminishing-returns curve `+61, +17, +11, +6, +5, +2, +2, +0`!)* | `18` / `18` | **`5.78×`** durable foundations |
+| **`c08_rehearsals`** *(filtered at `LP = 0`)* | **`462`** *(cleanly separated from genuine novelty!)* | `12` | Zero LP inflation |
+| **`c08_chained_discoveries`** *(built on earlier durable slots)* | **`8`** | **`0`** | Emergent multi-hop chaining! |
+| **`c08_cross_region_wakes`** *(resting region woken by another)* | **`3`** | **`0`** | Emergent cross-region waking! |
+| **`c08_meta_ops` / `c08_remote_awakenings`** | **`126`** / **`596`** | `1` / `33` | **`126×`** meta-ops / **`18.1×`** rem |
+| **`c08_region_law_tv`** *(per-region `asm_theta_reg` divergence)* | **`0.032`** *(15m; climbs to `0.323` by 24h)* | **`0.000`** | Emergent regional specialization! |
+| **`c08_op_hyp_wins` / `c06_endo_silence_cascades`** | **`2/15`** / **`2,009`** *(levels off honestly with novelty!)* | `0/7` / `1,143` | Clean saturation |
+
+### 2. Live `V4SF v11` 24-Hour Emergent Silence & Null-World Check (`wave12_v11_24h_day.json`)
+- **Real 165-item corpus (`864,000` ticks @ 10 Hz):** `LawTV` spontaneously diverged **`0.000 → 0.040 (1h) → 0.119 (4h) → 0.272 (12h) → 0.323 (24h)`**; `durable_bank[128]` slashed late `d_nov` `30×` (`1,951/hr` in `V4SF v10` → `46–70/hr`, routing `1,225–1,589/hr` to `d_reh` at `LP=0`), discovered `14` emergent 2-hop chains (`11` Hr 1, `3` Hr 2, `0` Hrs 3–24), sustained `53–73/hr` 2nd-order meta-ops all 24 hours at flat **`22.70 → 23.20 us/tick`**, bounded `w_endo = 1.54 → 1.70`. *(Honest caveat: Hours 2–24 `d_nov = 46–70/hr` reflects 128-slot eviction turnover once `slots = 128` fills; cross-region waking is sparse [`1` wake in Hr 2] because global `m_sat` rest drains resting regions during global naps.)*
+- **24-Hour Pure Isotropic Null World (`864,000` ticks):** **`ops=0, slots=0, nov=0, reh=0, chn=0, xwk=0, met=0, lawTV=0.000, rest=96.37%, all_finite=YES`**.
+- **Integrity & Independent Review:** `v4_test_c08_integrity` **`32/32 ALL PASSED`** under ASan+UBSan (`V4SF v11 + V11C8` byte-exact round-trip + fail-closed `v7..v10`, `V11C8` magic, and `durable_bank.is_observed == 1` rejection); Independent Scientific Reviewer returned **PASS WITH 0 BLOCKERS** (recommended Caveat #1 meta-op rehearsal LP fix applied and re-verified).
+
+---
+
+## Explicit Evidence Taxonomy: Analytical Prototypes vs. Microbenchmarks vs. Live Capabilities
+
+| Category | Artifacts | What Is Demonstrated (Scoped & Honest) |
+|---|---|---|
+| **Analytical Prototypes (Track A Labs)** | Waves 1A–1C, 2C, 4A–4B, 6B, 7, 7B, 8, 11A, 11B, 11C Part 2 (`v4_eval_c08_wave*.cpp/.cu`) | Mathematical principles under controlled $O(64)$-rotated synthetic worlds & baselines: LOO/MP operator extraction, rank-2 Sanger subspaces, calibrated fixed-point recon, 2nd-order meta-ops, recursive contrastive mitosis (`I72-R`), disjoint Domain-D cumulative unlock (`I73`), sparse non-interfering staircase (`I74`), and heterogeneous regional metaregulation + merge (`I75`). |
+| **GPU Performance Microbenchmarks** | Wave 1B (`K=256` L2 Sanger `40.96 us/tick`), Wave 11A (`M=512` lookup `44.53 us`), Wave 11C Part 1 (`K=16/64/256 × M=512` fused `7.16 / 13.11 / 49.08 us/tick`, `336 KiB` L2-resident) | Hardware feasibility and lifetime-independent $O(1)$ GPU-resident scaling on `RTX 3080 Ti` (`sm_86`) and `RTX 5060 Ti` (`sm_120`). |
+| **Demonstrated Live Runtime Capabilities** | `V4SF v8 → v9 → v10 → v11` (`significance_field.cpp`), Waves 2A, 3, 3B, `L_BASE_10M`, `L_V9_SELF_30M`, unseen `storyworld_c05` pure-history transfer (`FORK_SELF_30M` vs `FORK_SHAM2SELF_30M`), `L_V10_SELF_15M`, `L_V11_SELF_15M`, and 24h live `SignificanceField` tests (`wave6_24h`, `wave9_v10_24h`, `wave12_v11_24h`) | End-to-end zero-scaffold living Vivarium behavior on real multi-story corpora (`c08_clean_multistory` & unseen `storyworld_c05`): acquired temporal operators, 30-min/24h bounded stability with `0` null-world FP, pure-history unseen-world transfer (`12.9×` rem, `2.17×` silC), autonomous metaregulatory law inversion (`V10`), and zero-scaffold durable non-redundant saturation (`104` slots = `104` novel, `462` rehearsals at `LP=0`), emergent multi-hop chaining (`8`), cross-region waking (`3`), and per-region law divergence (`LawTV: 0.032` @ 15m, `0.323` @ 24h) in `V11`. |

@@ -1603,6 +1603,11 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c08_reg_pref_0\":" << m.c08_reg_pref_0
        << ",\"c08_reg_pref_1\":" << m.c08_reg_pref_1
        << ",\"c08_reg_pref_2\":" << m.c08_reg_pref_2
+       << ",\"c08_durable_slots\":" << m.c08_durable_slots
+       << ",\"c08_chained_discoveries\":" << m.c08_chained_discoveries
+       << ",\"c08_cross_region_wakes\":" << m.c08_cross_region_wakes
+       << ",\"c08_region_law_tv\":" << m.c08_region_law_tv
+       << ",\"c08_regions_resting\":" << m.c08_regions_resting
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

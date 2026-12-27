@@ -191,7 +191,10 @@ int main() {
         CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v10 rejects incompatible v8 header");
         uint32_t v9 = 9u;
         std::memcpy(bad_ver.data() + 4, &v9, 4);
-        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v10 rejects incompatible v9 header");
+        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v11 rejects incompatible v9 header");
+        uint32_t v10 = 10u;
+        std::memcpy(bad_ver.data() + 4, &v10, 4);
+        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v11 rejects incompatible v10 header");
 
         // Fail-closed: reject truncated blob
         std::vector<uint8_t> trunc(blob.begin(), blob.end() - 8);
@@ -270,7 +273,30 @@ int main() {
             std::vector<uint8_t> bad_th = blob;
             float nan_val = std::numeric_limits<float>::quiet_NaN();
             std::memcpy(bad_th.data() + v10pos + 4, &nan_val, sizeof(float));
-            CHECK(!sf2.deserialize(bad_th.data(), bad_th.size()), "V4SF v10 rejects NaN in V10C8 theta_reg");
+            CHECK(!sf2.deserialize(bad_th.data(), bad_th.size()), "V4SF v11 rejects NaN in V10C8 theta_reg");
+        }
+        // Fail-closed: locate V11C8 trailer ("V1C8" = 0x38433156) and test magic + DurableTrace.is_observed=1
+        const uint8_t v11m[4] = {0x56, 0x31, 0x43, 0x38};
+        size_t v11pos = std::string::npos;
+        for (size_t i = 0; i + 4 <= blob.size(); ++i) {
+            if (std::memcmp(blob.data() + i, v11m, 4) == 0) { v11pos = i; break; }
+        }
+        CHECK(v11pos != std::string::npos, "Found V11C8 trailer magic");
+        if (v11pos != std::string::npos) {
+            std::vector<uint8_t> bad_v11m = blob;
+            bad_v11m[v11pos] = 0xFFu;
+            CHECK(!sf2.deserialize(bad_v11m.data(), bad_v11m.size()), "V4SF v11 rejects corrupted V11C8 trailer magic");
+            uint32_t ndb = 0u;
+            std::memcpy(&ndb, blob.data() + v11pos + 4, sizeof(ndb));
+            CHECK(ndb >= 1u, "V11C8 populated >=1 durable consolidation trace in silence");
+            if (ndb >= 1u) {
+                // DurableTrace layout: key(64f=256B) + val(64f=256B) + strength(4B) + src_region(4B) + dst_region(4B) + gen_depth(1B) + is_observed(1B) => offset 525
+                const size_t dt_obs_off = v11pos + 4 + sizeof(uint32_t) + 128 * sizeof(float) + 3 * sizeof(uint32_t) + 1;
+                CHECK(dt_obs_off < blob.size() && blob[dt_obs_off] == 0u, "V11C8 DurableTrace[0].is_observed == 0 in serialized blob");
+                std::vector<uint8_t> bad_dt = blob;
+                bad_dt[dt_obs_off] = 1u;
+                CHECK(!sf2.deserialize(bad_dt.data(), bad_dt.size()), "V4SF v11 rejects corrupted durable_bank.is_observed == 1");
+            }
         }
     }
 
