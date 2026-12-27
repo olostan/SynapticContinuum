@@ -1,0 +1,11 @@
+{
+  "experiment": "c07_wave17b_scale_ctc_k256",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "K": 256,
+  "wall_ms_600_ticks": 86.24,
+  "us_per_tick": 143.73,
+  "total_new_bridges": 2274,
+  "active_windows": 7,
+  "quiet_windows": 13,
+  "per_30_tick_bridges": [845, 389, 602, 348, 56, 29, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}

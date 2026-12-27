@@ -1,0 +1,10 @@
+{
+  "experiment": "c07_wave6_sphere_tangent_contrast",
+  "n_seeds": 32,
+  "laws": [
+    {"law": "UNSIGNED_EXPLANATORY", "sim_cat_p_mittens": 0.9568, "disc_p_intact": 0.9588, "neutral_abs_dp": 0.0572, "indirect_flip": 1.0000, "mix_p_intact": 0.7700, "real_story_mittens_p": 0.5708, "real_story_compass_p": 0.5119},
+    {"law": "ORIGIN_RESIDUAL", "sim_cat_p_mittens": 0.9895, "disc_p_intact": 1.0000, "neutral_abs_dp": 0.0313, "indirect_flip": 1.0000, "mix_p_intact": 0.9925, "real_story_mittens_p": 0.6488, "real_story_compass_p": 0.5799},
+    {"law": "SPHERE_TANGENT", "sim_cat_p_mittens": 0.9989, "disc_p_intact": 0.9998, "neutral_abs_dp": 0.0366, "indirect_flip": 1.0000, "mix_p_intact": 0.9742, "real_story_mittens_p": 0.9622, "real_story_compass_p": 0.0226},
+    {"law": "TANGENT_BISTABLE", "sim_cat_p_mittens": 0.9950, "disc_p_intact": 0.9950, "neutral_abs_dp": 0.2859, "indirect_flip": 1.0000, "mix_p_intact": 0.9950, "real_story_mittens_p": 0.9950, "real_story_compass_p": 0.0050}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "experiment": "c07_wave19a_adjacent_possible_v2",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "seeds": 16,
+  "laws": [
+    {"law": "I63_STATIC_PAIRWISE", "gen0_bridges": 35.25, "gen1_nodes": 0.00, "gen2_total": 0.00, "gen2_true_trans": 0.00, "gen2_valid_contrast": 0.00, "gen2_false": 0.00, "prec_strict": 0.0000, "prec_any_struct": 0.0000, "recall_trans": 0.0000, "g0_cos_of_found": 0.0000, "transfer_cos_gain": 0.0000, "tail_quiet": 12.00, "obs_leaks": 0},
+    {"law": "I64A_GEN_REL_SHAM", "gen0_bridges": 35.25, "gen1_nodes": 26.75, "gen2_total": 0.00, "gen2_true_trans": 0.00, "gen2_valid_contrast": 0.00, "gen2_false": 0.00, "prec_strict": 0.0000, "prec_any_struct": 0.0000, "recall_trans": 0.0000, "g0_cos_of_found": 0.0000, "transfer_cos_gain": 0.0000, "tail_quiet": 8.31, "obs_leaks": 0},
+    {"law": "I64A_GEN_REL_ADJ", "gen0_bridges": 35.25, "gen1_nodes": 21.69, "gen2_total": 25.88, "gen2_true_trans": 10.88, "gen2_valid_contrast": 3.69, "gen2_false": 11.31, "prec_strict": 0.4207, "prec_any_struct": 0.5648, "recall_trans": 0.9062, "g0_cos_of_found": 0.4461, "transfer_cos_gain": 0.2369, "tail_quiet": 7.31, "obs_leaks": 0}
+  ],
+  "mundane_quiet_control": {"gen1_nodes": 20.00, "spurious_gen2": 0.00, "tail_quiet": 10.00}
+}

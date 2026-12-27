@@ -1,0 +1,19 @@
+{
+  "experiment": "c07_wave18a_adjacent_possible_i64a",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "seeds": 16,
+  "structured_world": [
+    {"law": "I63_STATIC_PAIRWISE", "gen0_bridges": 30.81, "gen1_nodes": 0.00, "gen2_analogies": 0.00, "gen2_prec": 0.0000, "gen2_recall": 0.0000, "gen0_direct_cos": 0.0000, "transfer_cos_gain": 0.0000, "active_waves": 0.00, "quiet_tail_epochs": 12.00, "obs_leaks": 0},
+    {"law": "I64A_GEN_REL_SHAM", "gen0_bridges": 30.81, "gen1_nodes": 30.81, "gen2_analogies": 0.00, "gen2_prec": 0.0000, "gen2_recall": 0.0000, "gen0_direct_cos": 0.0000, "transfer_cos_gain": 0.0000, "active_waves": 2.19, "quiet_tail_epochs": 9.81, "obs_leaks": 0},
+    {"law": "I64A_GEN_REL_UNBOUND", "gen0_bridges": 30.81, "gen1_nodes": 30.81, "gen2_analogies": 1.94, "gen2_prec": 0.0573, "gen2_recall": 0.0156, "gen0_direct_cos": 0.3518, "transfer_cos_gain": 0.0062, "active_waves": 2.69, "quiet_tail_epochs": 8.75, "obs_leaks": 0},
+    {"law": "I64A_GEN_REL_ADJ", "gen0_bridges": 30.81, "gen1_nodes": 30.81, "gen2_analogies": 1.94, "gen2_prec": 0.0573, "gen2_recall": 0.0156, "gen0_direct_cos": 0.3518, "transfer_cos_gain": 0.0062, "active_waves": 2.69, "quiet_tail_epochs": 8.75, "obs_leaks": 0}
+  ],
+  "mundane_quiet_control": {"gen1_nodes": 29.94, "spurious_gen2": 0.00, "quiet_tail_epochs": 10.00},
+  "storyworld_top_analogies": [
+    {"delta_cos": 0.3869, "raw_g0_cos": -0.1916, "lift": 0.5785, "pair_a": [27,29], "pair_b": [49,50]},
+    {"delta_cos": 0.3533, "raw_g0_cos": -0.0467, "lift": 0.3999, "pair_a": [10,11], "pair_b": [65,66]},
+    {"delta_cos": 0.5616, "raw_g0_cos": 0.1658, "lift": 0.3957, "pair_a": [4,10], "pair_b": [81,86]},
+    {"delta_cos": 0.3540, "raw_g0_cos": -0.0328, "lift": 0.3869, "pair_a": [4,11], "pair_b": [26,28]},
+    {"delta_cos": 0.3773, "raw_g0_cos": -0.0054, "lift": 0.3828, "pair_a": [48,50], "pair_b": [64,65]}
+  ]
+}

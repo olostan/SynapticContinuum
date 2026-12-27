@@ -1,0 +1,13 @@
+{
+  "experiment": "c07_wave18b_simmballs_metric_i64b",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "seeds": 16,
+  "laws": [
+    {"law": "STATIC_METRIC_I63", "true_bridges": 90.81, "false_bridges": 9.94, "precision": 0.9169, "subspace_snr": 1.000, "probe_acc": 0.1250, "probe_margin": -0.2380, "quiet_end": 0.0500, "us_per_step": 106.19},
+    {"law": "MACRO_MOD_NO_METRIC", "true_bridges": 89.94, "false_bridges": 8.88, "precision": 0.9239, "subspace_snr": 1.000, "probe_acc": 0.1250, "probe_margin": -0.2380, "quiet_end": 1.0000, "us_per_step": 106.29},
+    {"law": "LOCAL_METRIC_NO_MACRO", "true_bridges": 103.69, "false_bridges": 67.12, "precision": 0.6513, "subspace_snr": 1.728, "probe_acc": 0.6875, "probe_margin": 0.1043, "quiet_end": 0.0500, "us_per_step": 136.73},
+    {"law": "SHAM_METRIC", "true_bridges": 90.62, "false_bridges": 9.88, "precision": 0.9172, "subspace_snr": 0.955, "probe_acc": 0.0000, "probe_margin": -0.2551, "quiet_end": 0.0500, "us_per_step": 141.91},
+    {"law": "SIMMBALLS_FULL", "true_bridges": 92.50, "false_bridges": 10.44, "precision": 0.9139, "subspace_snr": 1.030, "probe_acc": 0.1250, "probe_margin": -0.2136, "quiet_end": 1.0000, "us_per_step": 134.09}
+  ],
+  "mundane_quiet_control": {"spurious_bridges": 0.50, "quiet_end": 1.0000}
+}

@@ -1,0 +1,9 @@
+{
+  "experiment": "c07_wave13b_kuramoto_ctc",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "laws": [
+    {"law": "PHASE_BLIND", "peak_u": 1.0000, "max_u_end": 1.0000, "mean_u_end": 0.5625, "new_bridges": 48, "bridge_precision": 1.0000, "kuramoto_r_std": 0.0047, "discovery_bursts": 7},
+    {"law": "PHASE_CTC_REAL", "peak_u": 0.3303, "max_u_end": 0.0000, "mean_u_end": 0.0000, "new_bridges": 4, "bridge_precision": 1.0000, "kuramoto_r_std": 0.0018, "discovery_bursts": 1},
+    {"law": "PHASE_SHAM", "peak_u": 0.4063, "max_u_end": 0.0000, "mean_u_end": 0.0000, "new_bridges": 0, "bridge_precision": 0.0000, "kuramoto_r_std": 0.0019, "discovery_bursts": 0}
+  ]
+}

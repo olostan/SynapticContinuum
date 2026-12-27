@@ -1,0 +1,47 @@
+{
+  "device": "x299 cuda:0 (RTX 3080 Ti, sm_86)",
+  "corpus": "StoryWorld C06 (180s, 60s silence @ 70s)",
+  "seed": 8301,
+  "runs": {
+    "LIVE_I63_CTC": {
+      "observed_ingested": 57,
+      "prospective_clean": 95,
+      "selected_policy_cos_error": 0.527205,
+      "p2_cos_error": 0.491664,
+      "c06_active_assemblies": 17,
+      "c07_ctc_bursts": 48,
+      "c07_ctc_bridges": 56,
+      "c07_rel_gen1": 0,
+      "c07_rel_gen2": 0,
+      "c06_endo_silence_cascades": 958,
+      "c07_recon_sweeps": 69,
+      "c07_settled": 12,
+      "c07_disengaged": 9,
+      "c07_stance_flips": 5,
+      "c06_native_expr_events": 17,
+      "cmod_retro_sweeps": 66,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "LIVE_I64A_ADJ_REL": {
+      "observed_ingested": 57,
+      "prospective_clean": 95,
+      "selected_policy_cos_error": 0.526592,
+      "p2_cos_error": 0.492101,
+      "c06_active_assemblies": 17,
+      "c07_ctc_bursts": 46,
+      "c07_ctc_bridges": 53,
+      "c07_rel_gen1": 33,
+      "c07_rel_gen2": 3,
+      "c06_endo_silence_cascades": 918,
+      "c07_recon_sweeps": 67,
+      "c07_settled": 12,
+      "c07_disengaged": 8,
+      "c07_stance_flips": 5,
+      "c06_native_expr_events": 18,
+      "cmod_retro_sweeps": 70,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    }
+  }
+}

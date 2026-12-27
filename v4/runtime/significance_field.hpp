@@ -14,6 +14,7 @@
 
 #include "../common/v4_types.hpp"
 #include "../common/v4_sig_device.hpp"
+#include "reflective_interest_field.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -72,6 +73,9 @@ constexpr size_t   kSigMaxAssemblies = 12u; // C06: overlapping dynamic assembli
 struct SignificanceConfig {
     SigLawMode mode               = SigLawMode::OFF;
     DispositionLaw disp_law       = DispositionLaw::OFF; // C06: competing disposition / multiscale organization laws
+    ReconLaw   c07_recon_law      = ReconLaw::OFF;       // C07: sustained dormant interests & predictive reconsideration
+    bool       c07_phase_ctc      = false;               // C07 Wave 15 (I63): supercritical Kuramoto phase-gated CTC renewal
+    bool       c07_adj_rel        = false;               // C07 Wave 20 (I64A): endogenous Gen-1 change-vector & Gen-2 analogy synthesis
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -141,6 +145,18 @@ struct SignificanceStats {
     uint64_t native_expr_events      = 0;     // C06: count of native prelinguistic expressive events emitted
     uint64_t native_expr_endo_synth  = 0;     // C06 Wave 4: count of expressive events carrying silence-synthesized payloads
     uint64_t native_expr_quiet_skips = 0;     // C06: count of legitimate silent abstentions on expression checks
+    uint64_t c07_births              = 0;     // C07: sustained interests born from unresolved conflict
+    uint64_t c07_wakes               = 0;     // C07: confidence-gated selective wake events
+    uint64_t c07_recon_sweeps        = 0;     // C07: bounded reflective silence sweeps executed
+    uint64_t c07_stance_flips        = 0;     // C07: endogenous stance reconsiderations (changes in winning hypothesis)
+    uint64_t c07_settled             = 0;     // C07: cleanly settled interests
+    uint64_t c07_disengaged          = 0;     // C07: cleanly disengaged (no-answer) interests
+    uint64_t c07_endo_coll_wakes     = 0;     // C07 Wave 9: wakes from internal cross-trajectory collisions!
+    uint64_t c07_ctc_bursts          = 0;     // C07 Wave 15 (I63): spontaneous phase-gated CTC synthesis bursts!
+    uint64_t c07_ctc_bridges         = 0;     // C07 Wave 15 (I63): new C_couple bridges created via phase alignment!
+    uint64_t c07_rel_gen1            = 0;     // C07 Wave 20 (I64A): synthesized Gen-1 relational change vectors (is_observed=0)
+    uint64_t c07_rel_gen2            = 0;     // C07 Wave 20 (I64A): discovered Gen-2 cross-assembly analogies of change!
+    uint64_t c07_rel_rev             = 0;     // C07 Wave 24 (I65A): signed reversals (-T) triggering Delta^(2) meta-surprise!
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -496,6 +512,31 @@ private:
         float                        C_couple[kSigMaxAssemblies * kSigMaxAssemblies]{};
         uint64_t                     last_wide_decay_ms = 0ULL;
         uint64_t                     last_expr_ms       = 0ULL;
+        uint64_t                     last_coll_mod_ms   = 0ULL; // Wave 9: cooldown for internal collision modulation
+        // C07 Wave 15 (I63): Per-assembly Kuramoto phase, natural freq, slow fatigue & stable slot identity
+        float                        asm_phase[kSigMaxAssemblies]{};
+        float                        asm_omega[kSigMaxAssemblies]{};
+        float                        asm_fatigue[kSigMaxAssemblies]{};
+        uint64_t                     asm_ids[kSigMaxAssemblies]{};
+        uint64_t                     next_asm_id        = 1ULL;
+        uint8_t                      asm_slot_init[kSigMaxAssemblies]{};
+        uint8_t                      asm_phase_init     = 0u;
+        // C07 Wave 20 (I64A) + Wave 24 (I65A): Bounded pool of synthesized Gen-1 relational change nodes (is_observed=0)
+        static constexpr size_t      kSigMaxRelNodes    = 32u;
+        struct RelChangeNode {
+            float    proto_delta[kCDim]{};
+            uint64_t src_id_a    = 0ULL;  // Stable endpoint identity (prevents stale reuse across slot recycling)
+            uint64_t src_id_b    = 0ULL;
+            uint8_t  src_a       = 0u;
+            uint8_t  src_b       = 0u;
+            uint8_t  is_observed = 0u;    // Non-circularity invariant: ALWAYS 0!
+            uint8_t  active      = 0u;
+            uint32_t g2_mask     = 0u;    // Bitmask of already-discovered Gen-2 analogy/contrast partners
+        };
+        RelChangeNode                rel_nodes[kSigMaxRelNodes]{};
+        uint32_t                     rel_node_count     = 0u;
+        // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
+        ReflectiveInterestField      recon{};
     };
 
     ContextBank* find_bank_locked(uint8_t sb, uint32_t td);

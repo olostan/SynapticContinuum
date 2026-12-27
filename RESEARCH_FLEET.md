@@ -23,9 +23,13 @@ x299 relocated to cold garage per owner; verify real power/thermal/condensation 
 
 Updated 2026-12-13. Private hardware only; no employer resources or paid cloud without separate owner authorization. Verify actual availability, memory, thermal/PCIe and family-use constraints at launch. Prefer aggregate laboratory throughput over fastest single job.
 
-## Inventory and default routing
-- M5 Pro, 64 GiB, reported 18 CPU cores: rapid C++ discovery, interactive debugging, MLX/Metal and differentiable MPS prototypes. Preserve interactive responsiveness.
-- x299: i9-10920X 12c/24t, reported 61 GiB usable RAM, RTX 3080 Ti 12 GiB cuda:0 and RTX 3060 12 GiB cuda:1 in SO-13. Prefer PyTorch CUDA bf16 hidden-state/vision extraction, distinct concurrent GPU jobs, native CUDA scale experiments where warranted, and long independent CPU sweeps. Rediscover device IDs and capacity; no assumption of zero shared host contention.
+## Inventory and default routing (updated 2026-12-26, Campaign 07 hardware verification)
+- M5 Pro, 64 GiB, reported 18 CPU cores (`mac.lan`, `arm64`): rapid C++ discovery, interactive debugging, MLX/Metal and differentiable MPS prototypes. Preserve interactive responsiveness.
+- **x299** (i9-10920X 12c/24t, `384 KiB` L1d / `12 MiB` L2 / `19.3 MiB` L3, `62 GiB` usable RAM, CUDA Toolkit `13.5.79` at `/usr/local/cuda-13.5`, Driver `620.70.06`, `nsys`/`ncu`/`compute-sanitizer` installed):
+  - **`cuda:0` — NVIDIA GeForce RTX 3080 Ti** (`PCI 0000:1a:00`, `CC 8.6` / `sm_86`, `80` SMs, `11.65 GiB` VRAM [`12,288 MiB` nominal], **`6.00 MiB` L2**, `4.12 MiB` MaxPersistingL2, `384-bit` bus, PCIe Gen3 x16 max, `2100/9501 MHz` max SM/mem, `350 W` cap, `ClusterLaunch=0`, `CooperativeLaunch=1`). Best for wide SM-compute sweeps, matched-prefix causal fork matrices, and high-bandwidth DRAM workloads.
+  - **`cuda:1` — NVIDIA GeForce RTX 5060 Ti** (`PCI 0000:68:00`, `CC 12.0` / `sm_120`, Blackwell, `36` SMs, **`15.53 GiB` VRAM** [`16,311 MiB` nominal], **`32.00 MiB` L2** [`5.33×` 3080 Ti], **`20.00 MiB` MaxPersistingL2** [`4.85×`], `128-bit` bus, PCIe Gen3 x8 max [x299 platform Gen3 limit], `3210/14001 MHz` max SM/mem, `180 W` cap [`198 W` max], **`ClusterLaunch=1`**, `CooperativeLaunch=1`). Replaces historical RTX 3060. Best for L2-resident collective/reflective dynamics, larger VRAM individuals/history banks, lower-latency small batches, and `~1.38×` higher reflective throughput/W (`13.6K` vs `9.8K` interests/sec/W measured in C07). Note: check live `nvidia-smi` for concurrent host workers (e.g. external `hmind` python worker observed using `~2.73 GiB` on `cuda:1`).
+  - `GPU0 <-> GPU1` topology: `NODE` (single NUMA 0). `rlease` CLI not installed in PATH on `x299`.
+  - *(Historical: prior `RTX 3060 12 GiB` references in SO-13..SO-19 and C05/C06 sections below remain accurate for those historical runs.)*
 - Lenobox: supporting CPU node; check actual configuration/availability.
 - Gamian: WSL2 RTX 4050 6 GiB, family gaming machine; use only when available, avoid interference. Check actual configuration/availability.
 

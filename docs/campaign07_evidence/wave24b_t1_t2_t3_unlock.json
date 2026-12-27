@@ -1,0 +1,11 @@
+{
+  "experiment": "c07_wave24b_t1_t2_t3_unlock",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "seeds": 24,
+  "laws": [
+    {"law": "PASSIVE_REL_BANK", "t1_cos": 0.9500, "t2_cos": 0.2927, "t3_cos": 0.0968, "stages_unlocked": 1.00, "resid_err_end": 1.0879, "quiet_end": 0.0000},
+    {"law": "SHAM_TRANS_MOD", "t1_cos": 0.9500, "t2_cos": 0.2927, "t3_cos": 0.1457, "stages_unlocked": 1.00, "resid_err_end": 0.3328, "quiet_end": 0.0000},
+    {"law": "GLOBAL_FIXED_REGIME", "t1_cos": 0.9500, "t2_cos": 0.8323, "t3_cos": 0.3545, "stages_unlocked": 1.96, "resid_err_end": 0.2171, "quiet_end": 0.0000},
+    {"law": "I65B_V2_ADAPTIVE", "t1_cos": 0.9500, "t2_cos": 0.8564, "t3_cos": 0.7457, "stages_unlocked": 2.38, "resid_err_end": 0.1806, "quiet_end": 0.9008}
+  ]
+}
