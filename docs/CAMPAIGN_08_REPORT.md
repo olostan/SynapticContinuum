@@ -143,3 +143,37 @@ Forked the 30-minute living checkpoints onto 100% unseen `storyworld_c05` (`trai
   3. **1-step `sel_err` on unseen `storyworld_c05`:** `FORK_SELF_30M` and `FORK_SHAM2SELF_30M` had identical `sel_err` (`0.3891` vs `0.3892`), while `COLD_FRESH_C05` was lower (`0.3585`, no prior-storyworld interference in `W_fwd`/`W_rev`).
   4. **Wave 7/7B persistence floor:** Because `dst` retains `src`, orthogonal operators score `~0.48–0.55` on raw `HeldB_Acc`/`DeepAcc`; the persistence-free geometric metrics (`AxisCos = 0.752 vs 0.074`, `CondOpCos = 0.811 vs 0.012`, `DeepOpCos = 0.893 vs 0.003`) and `+28.5–34.8 pp` lift above persistence carry the causal weight.
   5. **Wave 6B arithmetic aliasing & standalone status:** Wave 6B's deterministic index schedule limits reachable links to 4/16 per world (so `SHAM_LEARNED` ties `4.00` on World B with undifferentiated `[0.11, 0.21, 0.68]`); the discriminating signal is world-specific policy specialization (`[0.63, 0.16, 0.21]` vs `[0.06, 0.09, 0.85]`). Waves 6B, 7, and 7B are standalone Track A labs, not yet integrated into live `SignificanceField`.
+
+---
+
+## Waves 8–10 Continuation: Cumulative Autonomous Development & Live `V4SF v10 + V10C8` (`I71`–`I73`)
+
+Confronting the deepest remaining scientific challenges—distinguishing genuine developmental progress from cyclic rediscovery, chaining acquired transformations into previously inaccessible discoveries, and letting a living individual evolve its own metaregulatory law in Vivarium:
+
+### 1. Wave 8: Cumulative Autonomous Development Crucible (`I73`, 100% Disjoint Val/Test Split)
+- **Protocol (`v4_eval_c08_wave8_cumulative_dev.cpp`, `lenobox`, `n=32`, $O(64)$-rotated, [`wave8`](campaign08_evidence/wave8_i73_cumulative_dev.json)):** Observed experience contains 3 hidden causal regimes ($R_0 \to T_0, R_1 \to T_1, R_2 \to T_2$) buried under high-variance clutter, PLUS a 4th **latent Domain D with ZERO observed transitions** governed by the analogical meta-law $T_3 = \text{unit}(T_2 + (T_1 - T_0))$. Meta-operator candidates are gated on a **100% disjoint unpaired validation pool** and evaluated on a **disjoint held-out Domain-D test set** with persistence-trap distractors (`src_i` itself included so raw persistence scores `0.000`).
+- **Result:** **`C08_I73_CUMULATIVE`** unlocked disjoint Domain D across silence stages **`0.000 → 0.000 → 0.000 → 0.477`** (`Splits = 1.750`, `Ops = 3.938`, `MetaCos = 0.454`, `NullFP = 0.000`), while **`CYCLIC_V9_NO_MORPH`, `STATIC_V8_NO_META`, `SHAM_DEV`, and `NULL_ISOTROPIC` all scored exact `0.000`**.
+
+### 2. Wave 9: Live `V4SF v10 + V10C8` Integration & 24-Hour Stress Test
+Integrated into `SignificanceField` (`v4/runtime/significance_field.hpp/.cpp`) with fail-closed `V10C8` serialization (`26/26 ALL PASSED` under ASan+UBSan, `0` errors, Independent Scientific Reviewer **PASS** on non-circularity, bounds safety, and fail-closed deserialization):
+- **Self-Memory Residual Novelty Gate (`I73`):** Queries `W_endo_256 * proto_k` before crediting `LP`, separating `c08_novel_discoveries` (`known_cos < 0.38`) from `c08_rehearsals` (`known_cos >= 0.38`, `LP = 0`).
+- **Live Plastic Metaregulation (`I71`) + Golden-Ratio QMC:** Updates `theta_reg[3×4]` online from non-redundant `LP`; replacing greedy `argmax` with deterministic golden-ratio QMC (`0.6180339887 * tick mod 1`) cured Regime-1 exploration lock-in.
+- **Live Contrastive Assembly Mitosis (`I72`):** Cross-validated leave-half-out `Welch t >= 2.2` split + conditional local MP operator extraction (`is_observed = 0`) + reciprocal `M_wide` modulation.
+- **24-Hour Stress Test (`864,000` ticks @ 10 Hz, [`wave9_v10_24h`](campaign08_evidence/wave9_v10_24h_day.json)):** Real 165-item corpus ran at flat $O(1)$ **`24.74 → 28.32 us/tick`**, bounded `w_endo_frob = 1.17 → 1.25`, steady `RestFr = 0.761 → 0.757`, `all_finite = true`; **24-hour Pure Isotropic Null World produced exact `0` false positives across every mechanism** (`ops=0, nov=0, reh=0, mit=0, cnd=0, met=0, ref=0, rest=97.68%`).
+
+### 3. Wave 10: Live 15-Minute `V4SF v10` Vivarium Observation (`L_V10_SELF_15M` vs `L_V10_SHAM_15M`)
+Observed matched living twins in Vivarium (`seed=8840`, `all_finite = true`, `sil_obs = 0`, [`wave10_v10_15m`](campaign08_evidence/wave10_live_v10_15m_vivarium.json)):
+
+| Metric (`t = 885.1s` / 15 min) | **`L_V10_SELF_15M`** (`RTX 5060 Ti`) | **`L_V10_SHAM_15M`** (`RTX 3080 Ti`) | Contrast |
+|---|---:|---:|---:|
+| **`c08_remote_awakenings`** | **`556`** | `13` | **`42.8×`** |
+| **`c08_novel_discoveries` / `c08_rehearsals`** | **`242`** / **`134`** (`35.6%` filtered as rehearsals) | `7` / `3` | **`34.6×`** novel |
+| **`c08_meta_ops` / `c08_reframes`** | **`145`** / **`901`** | `3` / `0` | **`48.3×`** meta-ops |
+| **`c08_op_hyp_proposals` → `c08_op_hyp_wins`** | **`34` → `10` wins (`29.4%`)** | `8` → **`0` wins** | **`10 vs 0` wins** |
+| **`c07_stance_flips` / `c06_endo_silence_cascades`** | **`31`** / **`4,862`** (`+4,316` silent) | `19` / `1,143` (`+778` silent) | **`5.55×`** silent cascades |
+| **Plastic `theta_reg[3×4]` (`pref[0, 1, 2]`)** | **`[0.12, 0.57, 0.31]` → `[0.08, 0.35, 0.57]` → `[0.07, 0.48, 0.45]`** | Frozen `[0.12, 0.57, 0.31]` | **Autonomous law inversion & self-tuned equilibrium!** |
+
+### 4. Waves 8–10 Honest Disclosures (Independent Scientific Reviewer Audit)
+1. **Wave 8 sequential schedule:** Wave 8 executes Stages `1 → 2 → 3` sequentially to isolate the structural unlock chain + `W_endo` novelty/rehearsal accounting; closed-loop plastic `theta_reg` is in Wave 6B and live `V4SF v10`.
+2. **Live mitosis null on 165-item corpus:** `c08_mitosis_events = 0` and `c08_cond_ops = 0` in both the 24h stress test and 15m live Vivarium run on the fixed 64-transition recency window—confirming the cross-validated `Welch t >= 2.2` gate refuses forced splits when bimodal separation is absent, while leaving live multi-domain mitosis confirmation for richer multi-regime corpora.
+3. **Linear `W_endo_256` interference ceiling over 24 hours:** In `wave9_v10_24h_day.json`, multi-witness overwriting in a single Frobenius-capped `256×64` linear matrix (`w_endo ~ 1.25`) leaves ~80% of 165-item corpus targets below `known_cos < 0.38` over 24 hours (`~1,850/hr` novel vs `~450/hr` rehearsals), which also pushes `theta_reg` toward Regime 1 over multi-hour fixed-corpus silence (`pref[1] = 0.84` at 24h vs `0.45/0.49` balanced at 15m). Replacing a single linear matrix with sparse multi-slot associative memory is a clear architectural next step for V4.

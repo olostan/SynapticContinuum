@@ -507,6 +507,13 @@ struct EngineMetrics {
     float    c08_mod_sat                 = 0.0f;
     float    c08_mod_ap                  = 0.0f;
     uint32_t c08_active_regime           = 0u;
+    uint64_t c08_novel_discoveries       = 0;
+    uint64_t c08_rehearsals              = 0;
+    uint64_t c08_mitosis_events          = 0;
+    uint64_t c08_cond_ops                = 0;
+    float    c08_reg_pref_0              = 0.0f;
+    float    c08_reg_pref_1              = 0.0f;
+    float    c08_reg_pref_2              = 0.0f;
 
     std::string backend_name;
     std::string device_name;

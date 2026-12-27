@@ -175,6 +175,13 @@ struct SignificanceStats {
     float    c08_mod_sat             = 0.0f;  // C08 (I69): 4D reciprocal modulation — local satiation
     float    c08_mod_ap              = 0.0f;  // C08 (I69): 4D reciprocal modulation — metaregulatory aperture
     uint32_t c08_active_regime       = 0u;    // C08 (I69): dominant regime (0=concrete, 1=comp, 2=reframe/meta, 3=rest)
+    uint64_t c08_novel_discoveries   = 0;     // C08 (I73): W_endo-novel grounded discoveries (known_cos < 0.38)
+    uint64_t c08_rehearsals          = 0;     // C08 (I73): already-consolidated W_endo rehearsals (LP=0)
+    uint64_t c08_mitosis_events      = 0;     // C08 (I72): live contrastive operator-induced assembly differentiations
+    uint64_t c08_cond_ops            = 0;     // C08 (I72): conditional local operators unlocked inside miss sub-manifolds
+    float    c08_reg_pref_0          = 0.0f;  // C08 (I71): nominal learned metaregulatory preference (Regime 0: Concrete)
+    float    c08_reg_pref_1          = 0.0f;  // C08 (I71): nominal learned metaregulatory preference (Regime 1: Comp/Inv)
+    float    c08_reg_pref_2          = 0.0f;  // C08 (I71): nominal learned metaregulatory preference (Regime 2: Morph/Meta)
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -658,6 +665,16 @@ private:
         uint32_t                     synth_cursor       = 0u;
         uint64_t                     seen_pair_hashes[kSeenPairRing]{};
         uint32_t                     seen_hash_cursor   = 0u;
+        // C08 Wave 9 (I71 + I72 + I73): Plastic Metaregulatory Law & Live Contrastive Morphogenesis
+        static constexpr size_t      kMaxMitosisAxes    = 6u;
+        float                        theta_reg[3][4]    = {
+            { 2.2f,  1.4f, -2.2f, -1.8f},
+            { 1.5f,  0.4f, -1.2f,  2.0f},
+            {-0.2f, -1.8f,  2.2f,  1.8f}
+        };
+        float                        lp_baseline        = 0.12f;
+        float                        mitosis_axes[kMaxMitosisAxes][kCDim]{};
+        uint32_t                     mitosis_count      = 0u;
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };

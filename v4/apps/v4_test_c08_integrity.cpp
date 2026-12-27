@@ -181,14 +181,17 @@ int main() {
         }
         CHECK(blob == blob2, "V4SF v8 + V8C8 + V4RI v3 round-trip byte-exact");
 
-        // Fail-closed: reject v7 and v8 version headers
+        // Fail-closed: reject v7, v8, and v9 version headers
         std::vector<uint8_t> bad_ver = blob;
         uint32_t v7 = 7u;
         std::memcpy(bad_ver.data() + 4, &v7, 4);
-        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v9 rejects incompatible v7 header");
+        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v10 rejects incompatible v7 header");
         uint32_t v8 = 8u;
         std::memcpy(bad_ver.data() + 4, &v8, 4);
-        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v9 rejects incompatible v8 header");
+        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v10 rejects incompatible v8 header");
+        uint32_t v9 = 9u;
+        std::memcpy(bad_ver.data() + 4, &v9, 4);
+        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v10 rejects incompatible v9 header");
 
         // Fail-closed: reject truncated blob
         std::vector<uint8_t> trunc(blob.begin(), blob.end() - 8);
@@ -250,8 +253,24 @@ int main() {
                 CHECK(synth_obs_off < blob.size() && blob[synth_obs_off] == 0u, "V9C8 SynthNode[0].is_observed == 0 in serialized blob");
                 std::vector<uint8_t> bad_syn = blob;
                 bad_syn[synth_obs_off] = 1u;
-                CHECK(!sf2.deserialize(bad_syn.data(), bad_syn.size()), "V4SF v9 rejects corrupted synth.is_observed == 1");
+                CHECK(!sf2.deserialize(bad_syn.data(), bad_syn.size()), "V4SF v10 rejects corrupted synth.is_observed == 1");
             }
+        }
+        // Fail-closed: locate V10C8 trailer ("V0C8" = 0x38433056) and test magic + NaN in theta_reg
+        const uint8_t v10m[4] = {0x56, 0x30, 0x43, 0x38};
+        size_t v10pos = std::string::npos;
+        for (size_t i = 0; i + 4 <= blob.size(); ++i) {
+            if (std::memcmp(blob.data() + i, v10m, 4) == 0) { v10pos = i; break; }
+        }
+        CHECK(v10pos != std::string::npos, "Found V10C8 trailer magic");
+        if (v10pos != std::string::npos) {
+            std::vector<uint8_t> bad_v10m = blob;
+            bad_v10m[v10pos] = 0xFFu;
+            CHECK(!sf2.deserialize(bad_v10m.data(), bad_v10m.size()), "V4SF v10 rejects corrupted V10C8 trailer magic");
+            std::vector<uint8_t> bad_th = blob;
+            float nan_val = std::numeric_limits<float>::quiet_NaN();
+            std::memcpy(bad_th.data() + v10pos + 4, &nan_val, sizeof(float));
+            CHECK(!sf2.deserialize(bad_th.data(), bad_th.size()), "V4SF v10 rejects NaN in V10C8 theta_reg");
         }
     }
 

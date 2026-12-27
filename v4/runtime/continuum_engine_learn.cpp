@@ -1596,6 +1596,13 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c08_mod_sat\":" << m.c08_mod_sat
        << ",\"c08_mod_ap\":" << m.c08_mod_ap
        << ",\"c08_active_regime\":" << m.c08_active_regime
+       << ",\"c08_novel_discoveries\":" << m.c08_novel_discoveries
+       << ",\"c08_rehearsals\":" << m.c08_rehearsals
+       << ",\"c08_mitosis_events\":" << m.c08_mitosis_events
+       << ",\"c08_cond_ops\":" << m.c08_cond_ops
+       << ",\"c08_reg_pref_0\":" << m.c08_reg_pref_0
+       << ",\"c08_reg_pref_1\":" << m.c08_reg_pref_1
+       << ",\"c08_reg_pref_2\":" << m.c08_reg_pref_2
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

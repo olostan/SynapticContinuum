@@ -1,0 +1,11 @@
+{
+  "experiment": "c08_wave8_i73_cumulative_dev",
+  "n_trials": 32,
+  "arms": {
+    "C08_I73_CUMULATIVE": {"splits": 1.75, "ops": 3.9375, "domD_stage0": 0, "domD_stage1": 0, "domD_stage2": 0, "domD_stage3": 0.476562, "meta_op_cos": 0.454032, "novel_writes": 38.3438, "redundant_skips": 39.7812, "null_fp": 0},
+    "CYCLIC_V9_NO_MORPH": {"splits": 0, "ops": 1, "domD_stage0": 0, "domD_stage1": 0, "domD_stage2": 0, "domD_stage3": 0, "meta_op_cos": 0, "novel_writes": 15.5625, "redundant_skips": 12.125, "null_fp": 0},
+    "STATIC_V8_NO_META": {"splits": 0, "ops": 1, "domD_stage0": 0, "domD_stage1": 0, "domD_stage2": 0, "domD_stage3": 0, "meta_op_cos": 0, "novel_writes": 15.5625, "redundant_skips": 12.125, "null_fp": 0},
+    "SHAM_DEV": {"splits": 0, "ops": 1, "domD_stage0": 0, "domD_stage1": 0, "domD_stage2": 0, "domD_stage3": 0, "meta_op_cos": 0, "novel_writes": 0, "redundant_skips": 0, "null_fp": 0},
+    "NULL_ISOTROPIC": {"splits": 0, "ops": 0, "domD_stage0": 0, "domD_stage1": 0, "domD_stage2": 0, "domD_stage3": 0, "meta_op_cos": 0, "novel_writes": 0, "redundant_skips": 0, "null_fp": 0}
+  }
+}

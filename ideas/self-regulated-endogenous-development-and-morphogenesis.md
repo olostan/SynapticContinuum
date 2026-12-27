@@ -72,4 +72,19 @@ The four linked mechanisms below address **how a computational medium can contin
     - `WORLD1_SINGLE_LAW`: `Splits = 0.000`, `OpsDisc = 1.000`, `DeepOpCos = 0.973`, `DeepAcc = 0.955`.
     - `WORLD2_TWO_REGIMES`: `Splits = 1.000`, `OpsDisc = 2.000`, `DeepOpCos = 0.959`, `DeepAcc = 0.912`.
     - `WORLD3_THREE_REGIMES`: `Splits = 1.969`, `OpsDisc = 2.969`, `DeepOpCos = 0.893` (vs `0.005` `STATIC_GLOBAL`), `DeepAcc = 0.831` (vs `0.545`).
-  - **Status:** Verified in standalone labs (`I72` + `I72-R`); prime candidate for recursive developmental morphogenesis in V4.
+  - **Status:** Verified in standalone labs (`I72` + `I72-R`); live contrastive mitosis integrated into `V4SF v10 + V10C8` (with cross-validated `Welch t >= 2.2` gate).
+
+---
+
+## `I73` — Self-Memory Residual Novelty Gating & Cumulative Autonomous Development (`V4SF v10`)
+
+- **Question:** Can Continuum distinguish **genuine developmental progress** from repeatedly rediscovering similar associations in $O(1)$ lifetime-independent memory, AND can chaining coarse operator extraction → recursive contrastive mitosis (`I72-R`) → 2nd-order meta-synthesis (`I70`) during zero-input silence unlock a **brand-new latent domain with ZERO observed transitions**?
+- **Proposed Mechanism:**
+  1. **Self-Memory Residual Gate (`W_endo_256`):** Before crediting `LP` or incrementing `c08_novel_discoveries`, query the bank's own consolidated associative matrix `known_256 = W_endo_256 * proto_k`. Only discoveries where `cos(known_256, witness) < 0.38` count as genuine novel discoveries (`c08_novel_discoveries`, full write + `LP > 0`); already-predicted links count as **consolidation rehearsals** (`c08_rehearsals`, gentle write, **`LP = 0`**).
+  2. **Live Plastic Metaregulation (`theta_reg[3×4]` + Golden-Ratio QMC):** Adapts regime preferences online strictly from non-redundant `LP`, using deterministic golden-ratio QMC sampling (`0.6180339887 * tick mod 1`) to prevent argmax exploration lock-in.
+  3. **Cumulative Unlock Chain (`Wave 8`):** Coarse $T_0$ → Mitosis #1 ($T_1$) → Mitosis #2 ($T_2$) → 2nd-Order Meta-Synthesis $T_3 = T_2 + (T_1 - T_0)$ unlocks latent Domain D (0 observed transitions).
+- **Falsifier:** (a) Failing to unlock disjoint held-out Domain D above the `0.000` persistence-trap baseline; (b) leaking any false positives in a 24-hour isotropic null world; (c) failing to separate `c08_novel_discoveries` from `c08_rehearsals` in live silence.
+- **Observed Evidence & Honest Caveats:**
+  - **Wave 8 (`v4_eval_c08_wave8_cumulative_dev.cpp`, lenobox, `n=32`, 100% disjoint val/test Domain-D split, [wave8_i73_cumulative_dev.json](../docs/campaign08_evidence/wave8_i73_cumulative_dev.json)):** `C08_I73_CUMULATIVE` unlocked disjoint held-out Domain D from `0.000 -> 0.000 -> 0.000 -> 0.477` (`MetaCos = 0.454`, `Splits = 1.750`, `Ops = 3.938`, `NullFP = 0.000`), while `CYCLIC_V9_NO_MORPH`, `STATIC_V8_NO_META`, `SHAM_DEV`, and `NULL_ISOTROPIC` all scored exact `0.000`.
+  - **Wave 9 24-Hour `V4SF v10` Stress Test ([wave9_v10_24h_day.json](../docs/campaign08_evidence/wave9_v10_24h_day.json)):** Flat `24.7–28.3 us/tick`, bounded `w_endo = 1.17 -> 1.25`, steady `RestFr = 0.761 -> 0.757`, **exact `0` false positives across 864,000 null-world ticks (`rest = 97.68%`)**.
+  - **Honest Capacity Caveat:** Because `W_endo_256` is a single Frobenius-capped `256×64` linear matrix (`w_endo ~ 1.25`), multi-witness linear interference still causes ~80% of 165-item corpus targets to fall below `known_cos < 0.38` over 24 hours (`~1,850/hr` novel vs `~450/hr` rehearsals), motivating sparse multi-slot associative memory in future V4 campaigns.
