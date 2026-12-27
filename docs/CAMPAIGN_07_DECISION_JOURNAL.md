@@ -264,3 +264,13 @@ Following the owner's question (*"what happens when newly acquired transformatio
 - Confirmed `x299` GPUs completely idle and released (`cuda:0` RTX 3080 Ti `4/12288 MiB`, `cuda:1` RTX 5060 Ti `4/16311 MiB`, zero stray processes).
 - Updated `docs/CAMPAIGN_07_REPORT.md` with explicit separation of **Integrated Runtime Capabilities** vs **Laboratory Prototypes**, unresolved limitations (including ephemeral `rel_nodes[]`/`asm_phase[]` checkpoint status), and Campaign 08 integration priorities.
 - PR #118 left **OPEN and unmerged** for PI final architectural and scientific review.
+
+---
+
+## Entry 20 — 2026-12-26 22:16 PST — PI Closeout Review Integrity Fixes (B1–B4, No New Mechanisms)
+
+Addressed all 4 narrow blockers from PI review comment `8113499969`:
+- **B1 (Schema & Full C07 Continuity):** Bumped `kV4SFVersion: 6 → 7` (fail-closed rejection of incompatible v6 layout), added mandatory `V7C7` trailer persisting `last_coll_mod_ms`, `asm_phase`/`asm_omega`/`asm_fatigue`/`asm_ids`/`asm_slot_init`/`next_asm_id`, and `rel_nodes[]` (`is_observed == 0` enforced). Bumped `ReflectiveInterestField` to `V4RI v2` persisting `cfg_`, `last_endo_coll_ms_`, `anchor_cursor_`, and `ancestry_` with exact `off == len` consumption.
+- **B2 (Endpoint Identity & Phase-Slot Recycling):** Added monotonic `asm_ids` / `next_asm_id` and `RelChangeNode::src_id_a/b`. Recycling a slot now resets its phase/omega/fatigue, assigns a fresh `asm_id`, invalidates dependent `rel_nodes`, and clears their bits from surviving `g2_mask` entries. Per-slot `asm_slot_init` ensures late-spawned slots never sit at zero omega/phase.
+- **B3 (Causal Release Watermark):** `observe_cross_traj_transfer()` now propagates `max_public_release_seq` before any mutation/derived event. Phase-CTC fallback enforces a conservative `seq_cap` gate on both banks and assembly endpoints.
+- **B4 (Claim Calibration):** Relabeled live `c07_rel_gen2`/`c07_rel_rev` as signed geometric contrast/antagonism (`k < j` slot ordering), noted distinct seed bands across Waves 17/21B/25 (no matched-seed causal claim), and explicitly documented `score_one()` as a bounded relaxation/priority law over repeated clues rather than independent Bayesian accumulation.

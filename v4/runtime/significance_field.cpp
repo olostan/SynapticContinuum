@@ -64,7 +64,7 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 6u;           // V4SF v6: C06 Wave 4 Endo Silence Cascade + Unified Time + Full Ckpt Continuity
+constexpr uint32_t kV4SFVersion = 7u;           // V4SF v7: C07 full continuity (fail-closed rejection of incompatible v6 layout)
 
 }  // namespace
 
@@ -868,8 +868,15 @@ void SignificanceField::update_assemblies_locked(ContextBank& b,
         na.anchor_release_seq = release_seq;
         na.release_seq = release_seq;
         size_t slot_idx = b.assemblies.size();
+        constexpr float kSlotTwoPi = 6.283185307f;
         if (b.assemblies.size() < kSigMaxAssemblies) {
             b.assemblies.push_back(na);
+            b.asm_ids[slot_idx] = b.next_asm_id++;
+            // Initialize per-slot Kuramoto phase state deterministically so late-added slots never sit at 0!
+            b.asm_omega[slot_idx] = 0.11f + 0.13f * (static_cast<float>((slot_idx * 7u + 1u) % kSigMaxAssemblies) / static_cast<float>(kSigMaxAssemblies));
+            b.asm_phase[slot_idx] = kSlotTwoPi * (static_cast<float>((b.asm_ids[slot_idx] * 13u) % kSigMaxAssemblies) / static_cast<float>(kSigMaxAssemblies));
+            b.asm_fatigue[slot_idx] = 0.0f;
+            b.asm_slot_init[slot_idx] = 1u;
         } else {
             size_t vic = 0u;
             float low = 1e9f;
@@ -877,16 +884,37 @@ void SignificanceField::update_assemblies_locked(ContextBank& b,
                 const float score = b.assemblies[k].activity_ema + 0.5f * norm_n(b.assemblies[k].m_slow, kSigDispDim);
                 if (score < low) { low = score; vic = k; }
             }
-            // Wave 4 (PI B4): Cleanly excise victim's old weight, prev_act, prev_eff & coupling before reuse!
+            // Wave 4 (PI B4) + C07 Closeout (PI B2): Cleanly excise victim's old weight, prev_act,
+            // prev_eff, coupling, phase state, and any relational nodes referencing this slot!
             act_sum -= act_w[vic];
             act_w[vic] = 0.0f;
             prev_act[vic] = 0.0f;
             std::memset(prev_eff[vic], 0, sizeof(prev_eff[vic]));
             slot_idx = vic;
             b.assemblies[vic] = na;
+            b.asm_ids[vic] = b.next_asm_id++;
+            b.asm_omega[vic] = 0.11f + 0.13f * (static_cast<float>((vic * 7u + 1u) % kSigMaxAssemblies) / static_cast<float>(kSigMaxAssemblies));
+            b.asm_phase[vic] = kSlotTwoPi * (static_cast<float>((b.asm_ids[vic] * 13u) % kSigMaxAssemblies) / static_cast<float>(kSigMaxAssemblies));
+            b.asm_fatigue[vic] = 0.0f;
+            b.asm_slot_init[vic] = 1u;
             for (size_t j = 0; j < kSigMaxAssemblies; ++j) {
                 b.C_couple[vic * kSigMaxAssemblies + j] = 0.0f;
                 b.C_couple[j * kSigMaxAssemblies + vic] = 0.0f;
+            }
+            // Invalidate dependent relational nodes & clear their bits from all surviving g2_mask entries
+            for (uint32_t r = 0; r < b.rel_node_count; ++r) {
+                auto& rn = b.rel_nodes[r];
+                if (rn.active && (rn.src_a == vic || rn.src_b == vic)) {
+                    std::memset(rn.proto_delta, 0, sizeof(rn.proto_delta));
+                    rn.src_id_a = 0ULL;
+                    rn.src_id_b = 0ULL;
+                    rn.active = 0u;
+                    rn.g2_mask = 0u;
+                    const uint32_t clear_bit = ~(1u << r);
+                    for (uint32_t q = 0; q < b.rel_node_count; ++q) {
+                        b.rel_nodes[q].g2_mask &= clear_bit;
+                    }
+                }
             }
         }
         act_w[slot_idx] = 1.0f;
@@ -1769,6 +1797,9 @@ bool SignificanceField::observe_cross_traj_transfer(const float z_self[V4_DIM],
     }
     gated_delta_write(bank->W_endo_256, xs, zot_c256, V4_DIM, kCDim, cfg_.alpha_endo, cfg_.eta_cross_traj * meet_sim);
     cap_frob(bank->W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+    // PI B3: Propagate incoming causal parent release watermark BEFORE any mutation or derived event!
+    if (max_public_release_seq > bank->max_public_release_seq) bank->max_public_release_seq = max_public_release_seq;
+    if (max_public_release_seq > stats_.max_public_release_seq) stats_.max_public_release_seq = max_public_release_seq;
     // Wave 9 (Closed Endogenous Loop):
     // Connect internal cross-trajectory rendezvous collisions BACK into modulation, assemblies,
     // concern re-sensitization, and ReflectiveInterestField (ZERO external input, ZERO wall-clock timer,
@@ -1800,8 +1831,6 @@ bool SignificanceField::observe_cross_traj_transfer(const float z_self[V4_DIM],
             }
         }
     }
-    if (max_public_release_seq > bank->max_public_release_seq) bank->max_public_release_seq = max_public_release_seq;
-    if (max_public_release_seq > stats_.max_public_release_seq) stats_.max_public_release_seq = max_public_release_seq;
     stats_.cross_traj_transfers += 1ULL;
     refresh_stats_locked();
     return true;
@@ -1903,16 +1932,21 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
             constexpr float kTwoPi = 6.283185307f;
             bool any_burst = false;
             for (auto& b : banks_) {
+                // PI B3: Conservative causal release watermark gate when seq_cap is nonzero
+                if (seq_cap > 0ULL && b.max_public_release_seq > seq_cap) continue;
                 const size_t K = std::min(b.assemblies.size(), kSigMaxAssemblies);
                 if (K < 3u) continue;
-                if (!b.asm_phase_init) {
-                    for (size_t k = 0; k < K; ++k) {
-                        b.asm_omega[k] = 0.11f + 0.13f * (static_cast<float>((k * 7u) % K) / static_cast<float>(K));
-                        b.asm_phase[k] = kTwoPi * (static_cast<float>((k * 13u) % K) / static_cast<float>(K));
+                // PI B2: Ensure every occupied slot has initialized identity and Kuramoto phase/omega
+                for (size_t k = 0; k < K; ++k) {
+                    if (b.asm_ids[k] == 0ULL) b.asm_ids[k] = b.next_asm_id++;
+                    if (!b.asm_slot_init[k] || b.asm_omega[k] <= 0.0f) {
+                        b.asm_omega[k] = 0.11f + 0.13f * (static_cast<float>((k * 7u + 1u) % kSigMaxAssemblies) / static_cast<float>(kSigMaxAssemblies));
+                        b.asm_phase[k] = kTwoPi * (static_cast<float>((b.asm_ids[k] * 13u) % kSigMaxAssemblies) / static_cast<float>(kSigMaxAssemblies));
                         b.asm_fatigue[k] = 0.0f;
+                        b.asm_slot_init[k] = 1u;
                     }
-                    b.asm_phase_init = 1u;
                 }
+                b.asm_phase_init = 1u;
                 // Advance coupled Kuramoto phase + slow fatigue recovery
                 float dphi[kSigMaxAssemblies]{};
                 for (size_t k = 0; k < K; ++k) {
@@ -1935,7 +1969,9 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                 int new_br = 0;
                 size_t last_bk = 0u, last_bj = 0u;
                 for (size_t k = 0; k < K && new_br < 2; ++k) {
+                    if (seq_cap > 0ULL && b.assemblies[k].release_seq > seq_cap) continue;
                     for (size_t j = k + 1u; j < K && new_br < 2; ++j) {
+                        if (seq_cap > 0ULL && b.assemblies[j].release_seq > seq_cap) continue;
                         const float coh = std::cos(b.asm_phase[k] - b.asm_phase[j]);
                         if (coh <= 0.72f) continue;
                         const float ready = (1.0f - b.asm_fatigue[k]) * (1.0f - b.asm_fatigue[j]);
@@ -1993,20 +2029,40 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     }
                                 }
                                 if (!dup) {
-                                    const uint32_t ri = b.rel_node_count++;
+                                    // Reuse an invalidated slot if available before growing rel_node_count
+                                    uint32_t ri = b.rel_node_count;
+                                    for (uint32_t slot = 0; slot < b.rel_node_count; ++slot) {
+                                        if (!b.rel_nodes[slot].active) { ri = slot; break; }
+                                    }
+                                    if (ri == b.rel_node_count) {
+                                        if (b.rel_node_count >= ContextBank::kSigMaxRelNodes) continue;
+                                        b.rel_node_count++;
+                                    }
                                     auto& rn = b.rel_nodes[ri];
                                     std::memcpy(rn.proto_delta, diff, sizeof(diff));
                                     rn.src_a = static_cast<uint8_t>(k);
                                     rn.src_b = static_cast<uint8_t>(j);
+                                    rn.src_id_a = b.asm_ids[k];
+                                    rn.src_id_b = b.asm_ids[j];
                                     rn.is_observed = 0u; // STRICT non-circularity invariant!
                                     rn.active = 1u;
                                     rn.g2_mask = 0u;
                                     stats_.c07_rel_gen1 += 1ULL;
 
-                                    // Check for signed Gen-2 analogies (+T) AND reversals (-T) against disjoint earlier Gen-1 nodes!
-                                    for (uint32_t r = 0; r < ri; ++r) {
+                                    // Check for signed Gen-2 geometric contrast (+T same / -T opposite) against live disjoint nodes
+                                    for (uint32_t r = 0; r < b.rel_node_count; ++r) {
+                                        if (r == ri) continue;
                                         auto& prev = b.rel_nodes[r];
                                         if (!prev.active) continue;
+                                        // PI B2: Verify live endpoint identity (never match stale recycled slots!)
+                                        if (prev.src_a >= K || prev.src_b >= K ||
+                                            prev.src_id_a == 0ULL || prev.src_id_b == 0ULL ||
+                                            prev.src_id_a != b.asm_ids[prev.src_a] ||
+                                            prev.src_id_b != b.asm_ids[prev.src_b]) {
+                                            prev.active = 0u;
+                                            prev.g2_mask = 0u;
+                                            continue;
+                                        }
                                         if (prev.src_a == k || prev.src_a == j || prev.src_b == k || prev.src_b == j) continue;
                                         if ((prev.g2_mask & (1u << ri)) != 0u) continue;
                                         const float raw_dot = dot_n(rn.proto_delta, prev.proto_delta, kCDim);
@@ -3287,7 +3343,24 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
     for (const auto& b : banks_) {
         append_bytes(out, b.theta_epist, sizeof(b.theta_epist));
     }
-    // C07 backward-compatible trailer ("V7RI") persisting ReflectiveInterestField per bank!
+    // C07 V4SF v7 trailer ("V7C7"): full behaviorally relevant C07 bank state
+    // (collision cooldown, per-slot phase/omega/fatigue/init/ids, next_asm_id, rel_nodes, recon V4RI v2)
+    const uint32_t v7c_magic = 0x37433756u; // "V7C7"
+    append_bytes(out, &v7c_magic, sizeof(v7c_magic));
+    for (const auto& b : banks_) {
+        append_bytes(out, &b.last_coll_mod_ms, sizeof(b.last_coll_mod_ms));
+        append_bytes(out, b.asm_phase, sizeof(b.asm_phase));
+        append_bytes(out, b.asm_omega, sizeof(b.asm_omega));
+        append_bytes(out, b.asm_fatigue, sizeof(b.asm_fatigue));
+        append_bytes(out, b.asm_ids, sizeof(b.asm_ids));
+        append_bytes(out, &b.next_asm_id, sizeof(b.next_asm_id));
+        append_bytes(out, b.asm_slot_init, sizeof(b.asm_slot_init));
+        append_bytes(out, &b.asm_phase_init, sizeof(b.asm_phase_init));
+        const uint32_t nr = std::min<uint32_t>(b.rel_node_count, static_cast<uint32_t>(ContextBank::kSigMaxRelNodes));
+        append_bytes(out, &nr, sizeof(nr));
+        if (nr > 0u) append_bytes(out, b.rel_nodes, nr * sizeof(ContextBank::RelChangeNode));
+    }
+    // C07 trailer ("V7RI") persisting ReflectiveInterestField (V4RI v2) per bank
     if (cfg_.c07_recon_law != ReconLaw::OFF) {
         const uint32_t v7_magic = 0x49523756u; // "V7RI"
         append_bytes(out, &v7_magic, sizeof(v7_magic));
@@ -3404,7 +3477,40 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
             }
         }
     }
-    // Optional C07 backward-compatible trailer ("V7RI") for ReflectiveInterestField per bank
+    // Required V4SF v7 trailer ("V7C7"): restore full C07 bank state with strict bounds & non-circularity check
+    uint32_t v7c_magic = 0u;
+    if (!read_pod(data, len, off, v7c_magic) || v7c_magic != 0x37433756u) return false;
+    for (auto& b : loaded) {
+        const size_t ph_bytes = sizeof(b.last_coll_mod_ms) + sizeof(b.asm_phase) + sizeof(b.asm_omega) +
+                                sizeof(b.asm_fatigue) + sizeof(b.asm_ids) + sizeof(b.next_asm_id) +
+                                sizeof(b.asm_slot_init) + sizeof(b.asm_phase_init);
+        if (off + ph_bytes > len) return false;
+        std::memcpy(&b.last_coll_mod_ms, data + off, sizeof(b.last_coll_mod_ms)); off += sizeof(b.last_coll_mod_ms);
+        std::memcpy(b.asm_phase, data + off, sizeof(b.asm_phase)); off += sizeof(b.asm_phase);
+        std::memcpy(b.asm_omega, data + off, sizeof(b.asm_omega)); off += sizeof(b.asm_omega);
+        std::memcpy(b.asm_fatigue, data + off, sizeof(b.asm_fatigue)); off += sizeof(b.asm_fatigue);
+        std::memcpy(b.asm_ids, data + off, sizeof(b.asm_ids)); off += sizeof(b.asm_ids);
+        std::memcpy(&b.next_asm_id, data + off, sizeof(b.next_asm_id)); off += sizeof(b.next_asm_id);
+        std::memcpy(b.asm_slot_init, data + off, sizeof(b.asm_slot_init)); off += sizeof(b.asm_slot_init);
+        std::memcpy(&b.asm_phase_init, data + off, sizeof(b.asm_phase_init)); off += sizeof(b.asm_phase_init);
+        if (b.next_asm_id == 0ULL) return false;
+        uint32_t nr = 0u;
+        if (!read_pod(data, len, off, nr) || nr > ContextBank::kSigMaxRelNodes) return false;
+        const size_t rbytes = nr * sizeof(ContextBank::RelChangeNode);
+        if (off + rbytes > len) return false;
+        if (nr > 0u) {
+            std::memcpy(b.rel_nodes, data + off, rbytes);
+            off += rbytes;
+        }
+        b.rel_node_count = nr;
+        for (uint32_t r = 0; r < nr; ++r) {
+            // Fail closed if any serialized relational node claims to be observed or references OOB slot
+            if (b.rel_nodes[r].is_observed != 0u) return false;
+            if (b.rel_nodes[r].active &&
+                (b.rel_nodes[r].src_a >= kSigMaxAssemblies || b.rel_nodes[r].src_b >= kSigMaxAssemblies)) return false;
+        }
+    }
+    // Optional C07 trailer ("V7RI") for ReflectiveInterestField (V4RI v2) per bank
     if (off + sizeof(uint32_t) <= len) {
         uint32_t v7_magic = 0;
         std::memcpy(&v7_magic, data + off, sizeof(uint32_t));
@@ -3417,6 +3523,9 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
                 off += rlen;
             }
         }
+    } else if (cfg_.c07_recon_law != ReconLaw::OFF) {
+        // Fail closed if active C07 config expects V7RI trailer and none is present
+        return false;
     }
     if (off != len) return false;
     banks_ = std::move(loaded);

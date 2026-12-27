@@ -513,20 +513,25 @@ private:
         uint64_t                     last_wide_decay_ms = 0ULL;
         uint64_t                     last_expr_ms       = 0ULL;
         uint64_t                     last_coll_mod_ms   = 0ULL; // Wave 9: cooldown for internal collision modulation
-        // C07 Wave 15 (I63): Per-assembly Kuramoto phase, natural freq, slow fatigue & CTC state
+        // C07 Wave 15 (I63): Per-assembly Kuramoto phase, natural freq, slow fatigue & stable slot identity
         float                        asm_phase[kSigMaxAssemblies]{};
         float                        asm_omega[kSigMaxAssemblies]{};
         float                        asm_fatigue[kSigMaxAssemblies]{};
+        uint64_t                     asm_ids[kSigMaxAssemblies]{};
+        uint64_t                     next_asm_id        = 1ULL;
+        uint8_t                      asm_slot_init[kSigMaxAssemblies]{};
         uint8_t                      asm_phase_init     = 0u;
-        // C07 Wave 20 (I64A): Bounded pool of synthesized Gen-1 relational change nodes (strictly is_observed=0)
+        // C07 Wave 20 (I64A) + Wave 24 (I65A): Bounded pool of synthesized Gen-1 relational change nodes (is_observed=0)
         static constexpr size_t      kSigMaxRelNodes    = 32u;
         struct RelChangeNode {
             float    proto_delta[kCDim]{};
+            uint64_t src_id_a    = 0ULL;  // Stable endpoint identity (prevents stale reuse across slot recycling)
+            uint64_t src_id_b    = 0ULL;
             uint8_t  src_a       = 0u;
             uint8_t  src_b       = 0u;
-            uint8_t  is_observed = 0u;  // Non-circularity invariant: ALWAYS 0!
+            uint8_t  is_observed = 0u;    // Non-circularity invariant: ALWAYS 0!
             uint8_t  active      = 0u;
-            uint32_t g2_mask     = 0u;  // Bitmask of already-discovered Gen-2 analogy partners
+            uint32_t g2_mask     = 0u;    // Bitmask of already-discovered Gen-2 analogy/contrast partners
         };
         RelChangeNode                rel_nodes[kSigMaxRelNodes]{};
         uint32_t                     rel_node_count     = 0u;

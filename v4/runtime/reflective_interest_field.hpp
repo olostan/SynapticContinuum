@@ -41,7 +41,7 @@ public:
     static constexpr size_t kMaxAncestry = 64u;
     static constexpr size_t kMaxAnchors  = 48u;
     static constexpr uint32_t kMagic     = 0x49523456u; // "V4RI"
-    static constexpr uint32_t kVersion   = 1u;
+    static constexpr uint32_t kVersion   = 2u;  // V4RI v2: full cursor, cooldown, ancestry & config binding
 
     struct AnchorItem {
         float    key[kReconDim]{};
@@ -373,34 +373,68 @@ public:
         return std::min(0.08f, boost);
     }
 
-    // Fail-closed binary serialization
+    // Fail-closed binary serialization (V4RI v2: full state including cursor, cooldown, ancestry & config)
     void serialize(std::vector<uint8_t>& out) const {
         uint32_t magic = kMagic, ver = kVersion;
         append_pod(out, magic);
         append_pod(out, ver);
+        append_pod(out, cfg_);
         append_pod(out, bank_);
         append_pod(out, stats_);
         uint64_t next_id = next_id_;
+        uint64_t last_coll = last_endo_coll_ms_;
+        uint64_t cur = static_cast<uint64_t>(anchor_cursor_);
         append_pod(out, next_id);
+        append_pod(out, last_coll);
+        append_pod(out, cur);
         uint32_t n_anc = static_cast<uint32_t>(anchors_.size());
         append_pod(out, n_anc);
         for (const auto& a : anchors_) append_pod(out, a);
+        uint32_t n_ev = static_cast<uint32_t>(ancestry_.size());
+        append_pod(out, n_ev);
+        for (const auto& ev : ancestry_) append_pod(out, ev);
     }
 
     bool deserialize(const uint8_t* data, size_t len) {
+        if (!data || len < 8u) return false;
         size_t off = 0;
         uint32_t magic = 0, ver = 0;
         if (!read_pod(data, len, off, magic) || magic != kMagic) return false;
         if (!read_pod(data, len, off, ver) || ver != kVersion) return false;
-        if (!read_pod(data, len, off, bank_)) return false;
-        if (!read_pod(data, len, off, stats_)) return false;
-        if (!read_pod(data, len, off, next_id_)) return false;
+        ReconConfig loaded_cfg{};
+        DeviceReconBank loaded_bank{};
+        ReconStats loaded_stats{};
+        uint64_t next_id = 0, last_coll = 0, cur = 0;
+        if (!read_pod(data, len, off, loaded_cfg)) return false;
+        if (!read_pod(data, len, off, loaded_bank)) return false;
+        if (loaded_bank.n_interests > kReconMaxInterests) return false;
+        if (!read_pod(data, len, off, loaded_stats)) return false;
+        if (!read_pod(data, len, off, next_id)) return false;
+        if (!read_pod(data, len, off, last_coll)) return false;
+        if (!read_pod(data, len, off, cur)) return false;
         uint32_t n_anc = 0;
         if (!read_pod(data, len, off, n_anc) || n_anc > kMaxAnchors) return false;
-        anchors_.resize(n_anc);
+        std::vector<AnchorItem> loaded_anc(n_anc);
         for (uint32_t i = 0; i < n_anc; ++i) {
-            if (!read_pod(data, len, off, anchors_[i])) return false;
+            if (!read_pod(data, len, off, loaded_anc[i])) return false;
         }
+        uint32_t n_ev = 0;
+        if (!read_pod(data, len, off, n_ev) || n_ev > kMaxAncestry) return false;
+        std::vector<ReconAncestryEvent> loaded_ev(n_ev);
+        for (uint32_t i = 0; i < n_ev; ++i) {
+            if (!read_pod(data, len, off, loaded_ev[i])) return false;
+        }
+        if (off != len) return false;
+        // Bind law/config consistency: reject incompatible law mismatches on restore
+        if (loaded_bank.law != static_cast<uint8_t>(loaded_cfg.law)) return false;
+        cfg_ = loaded_cfg;
+        bank_ = loaded_bank;
+        stats_ = loaded_stats;
+        next_id_ = next_id;
+        last_endo_coll_ms_ = last_coll;
+        anchors_ = std::move(loaded_anc);
+        anchor_cursor_ = anchors_.empty() ? 0u : static_cast<size_t>(cur % anchors_.size());
+        ancestry_ = std::move(loaded_ev);
         update_active_counts();
         return true;
     }
