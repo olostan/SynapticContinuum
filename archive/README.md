@@ -11,10 +11,10 @@ This directory preserves superseded campaign instructions, early prototypes, and
 
 ## Historical directories intentionally kept in place
 
-To avoid breaking links across immutable reports and manifests, the following historical directories remain at their original paths (and are excluded from active KB indexing via `.devcadence/project.yaml`):
+To avoid breaking links across immutable reports and manifests, the following historical directories remain at their original paths:
 
-- `experiments/E001..E006` and `experiments/EXP-0001..EXP-0012` — Pre-V4 experiments, reports, SO-01..SO-19 logs, and legacy implementations.
-- `v4/docs/INTEGRATION_BASELINE.md`, `v4/docs/S5_RUN_GUIDE.md`, `v4/docs/CAMPAIGN_01..03*` — Historical V4 bring-up and early campaign records.
-- `notes/PI-HANDOVER-2026-12-08.md` and dated synthesis notes — Historical context.
+- `experiments/E001..E006` and `experiments/EXP-0001..EXP-0012` — Pre-V4 experiments, reports, SO-01..SO-19 logs, and legacy implementations. `.devcadence/project.yaml` excludes `archive/**`, `build/**`, `results/**`, `runs/**`, `experiments/E00*.md`, `experiments/EXP-000*/**`, `experiments/EXP-0010-*/**`, `experiments/EXP-0011-*/**`, and legacy `runs/**`, `results/**`, `configs/**`, `src/**`, `SO*`/`so*`, `WP*`/`wp*` entries inside `experiments/EXP-0012-regenerative-computational-media/`.
+- `v4/docs/INTEGRATION_BASELINE.md`, `v4/docs/S5_RUN_GUIDE.md`, `v4/docs/CAMPAIGN_01..03*` — Historical V4 bring-up and early campaign records (kept indexed in KB, marked historical).
+- `notes/PI-HANDOVER-2026-12-08.md` and dated synthesis notes — Historical context (kept indexed in KB).
 
 For active V4 state and onboarding, see [`../CURRENT_STATE.md`](../CURRENT_STATE.md) and [`../AGENTS.md`](../AGENTS.md).
