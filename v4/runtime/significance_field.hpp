@@ -156,6 +156,7 @@ struct SignificanceStats {
     uint64_t c07_ctc_bridges         = 0;     // C07 Wave 15 (I63): new C_couple bridges created via phase alignment!
     uint64_t c07_rel_gen1            = 0;     // C07 Wave 20 (I64A): synthesized Gen-1 relational change vectors (is_observed=0)
     uint64_t c07_rel_gen2            = 0;     // C07 Wave 20 (I64A): discovered Gen-2 cross-assembly analogies of change!
+    uint64_t c07_rel_rev             = 0;     // C07 Wave 24 (I65A): signed reversals (-T) triggering Delta^(2) meta-surprise!
     uint64_t max_public_release_seq  = 0;
 };
 

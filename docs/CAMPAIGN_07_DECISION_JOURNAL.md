@@ -239,3 +239,18 @@ Diagnosed Wave 12's saturation-vs-growth trade-off as a **conflation bug** (one 
    - **Fresh 3-seed unseen *Riverbend Almanac* (`wave21b_rb_i64a_3seed.json`, `RTX 5060 Ti`, `seeds 8401–8403`, exact cohort `81/159`):** `gen1=34.0` (`3/3`), `gen2=2.0` (`3/3`), `ctc_bridges=46.7` (vs `41.3`), `ctc_bursts=39.7` (vs `35.7`), **`silC=716.7`** (vs `671.0`, `+6.8%`), `sel_err=0.2550` (vs `0.2551`), `0` leaks / `0` NaNs.
 4. **Wave 22 — `I64AB` Synergy Test (`wave22_i64ab_synergy.json`, `RTX 3080 Ti`, `n=24` seeds):**
    - In a doubly-hard 64D world (orthogonal domains + 56D nuisance noise on an 8D true transformation subspace), **`I64AB_COMBINED`** jumped **`Gen2Prec: 0.083 → 0.458` (`5.5×`)**, **`Gen2Rec: 0.004 → 0.035` (`8.75×`)**, **`UnseenTransGain: +0.197 → +0.306` (`+55%` vs `I64A` alone, `+0.185` sham, `+0.000` `I63`/`I64B`)**, and **`QuietEnd=0.982`**.
+
+---
+
+## Entry 18 — 2026-12-26 21:56 PST — Waves 23–25 (`I65`): Recursive Signed Transformations, `Delta^(2)` Meta-Surprise & `T1 → T2 → T3` Unlocking
+
+Following the owner's question (*"what happens when newly acquired transformations themselves become experiences that influence subsequent transformations, modulation, and law selection?"*), see [`ideas/recursive-transformations-and-meta-law-selection.md`](../ideas/recursive-transformations-and-meta-law-selection.md) (`I65`):
+
+1. **Wave 23A — `I65A` Signed Analogy/Reversal & Meta-Surprise (`wave23a_signed_recursive_trans.json`, `RTX 3080 Ti`, `n=20` seeds):**
+   - Preserving dot-product sign separates `+T` analogy from `-T` reversal and computes $\Delta^{(2)} = \text{unit}(\Delta_{\text{obs}} - \mathbf{T})$: **`RevAcc=1.000`**, **`CondSwitchAcc=0.900`** (unseen context-shifted domain), **`UnseenRevGain=+0.595`** (vs `+0.000` unsigned `I64A`/sham), **`HallucErr=0.083`** (`9.7×` lower than `RECKLESS_RECURSION 0.808`). Flat-world quiet control: **`0.00` spurious reversals, `0.00` spurious meta**.
+   - **Real `StoryWorld C06` decoded signed reversals (zero keywords/LLM):** `[REV #5]` **`delta_cos=-0.477`** linked `A (19→21)` (*Fred claimed footbridge collapsed → shoppers worried*) ↔ `B (34→35)` (*Mary crossed intact footbridge → Fred's rumor proved false*); `[REV #3]` **`-0.509`** linked `(4→10)` (*compass already on windowsill → returned*) ↔ `(78→81)` (*David swept steps → placed tuning fork on tray*).
+2. **Waves 23B–24B — `I65B_V2_ADAPTIVE` Transformation-Driven Modulation (`wave24b_t1_t2_t3_unlock.json`, `RTX 5060 Ti`, `n=24` seeds):**
+   - Residualizing acquired transformations and sharpening selectivity when `max_en / mean_en > 1.8` recursively unlocked **`T1=0.950 → T2=0.856 → T3=0.746`** (`7.7×` passive `0.097`, `5.1×` sham `0.146`, `2.1×` fixed regime `0.354`), **`2.38/3` stages** (vs `1.00/3` passive), **`ResidEnd=0.181`** (`6.0×` lower than passive `1.088`), and **`QuietEnd=0.901`**.
+3. **Wave 25 — Live Signed `I65A` in `continuum_v4_run --c07-adj-rel` (`wave25_live_i65a.json`, `RTX 3080 Ti`):**
+   - **Crucial real-engine discovery on unseen *Riverbend Almanac* (`3/3` seeds, `8501–8503`):** Both cross-assembly pairs that unsigned `I64A` previously treated as positive analogies (`gen2=2.0`, `mean_p2=0.3486`) were actually **REVERSALS (`gen2=0, rev=2` on `3/3` seeds!)**. Routing them to `Delta^(2)` meta-surprise instead of false positive edges dropped **`mean_p2` from `0.3486` (`I64A`) / `0.3432` (`I63`) down to `0.3135` (`-0.0351` vs `I64A`, `-0.0297` vs `I63`; best seed `0.2845`)** with `0` leaks / `0` NaNs.
+   - **Live 3m *StoryWorld C06* (`seed=8501`, exact cohort `57/95`):** cleanly split `gen1=33` into **`gen2=1` analogy + `rev=1` reversal** (`ctc_bursts=46`, `ctc_bridges=55`, `silC=951`, `expr=17`, `sel_err=0.5272`, `0` leaks / `0` NaNs).

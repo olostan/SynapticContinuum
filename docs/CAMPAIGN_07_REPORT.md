@@ -202,3 +202,16 @@ Diagnosed why `I60–I63` always exhaust: `C_kj` only ever fills missing entries
 | **Wave 21A Live 3m *StoryWorld C06*** [`wave21a`](campaign07_evidence/wave21a_live_i64a_3m.json) | `3080 Ti` | **`gen1=33, gen2=3`**, `retSw=70` (vs `66`), `expr=18` (vs `17`), `sel=0.5266` (vs `0.5272`) | exact cohort `57/95`, `0` leaks / `0` NaNs |
 | **Wave 21B 3-Seed *Riverbend*** [`wave21b`](campaign07_evidence/wave21b_rb_i64a_3seed.json) | `5060 Ti` | **`gen1=34.0, gen2=2.0` (`3/3`)**, `bridges=46.7` (vs `41.3`), **`silC=716.7` (`+6.8%`)**, `sel=0.2550` | exact cohort `81/159`, `0` leaks / `0` NaNs |
 | **Wave 22 (`I64AB` Synergy)** [`wave22`](campaign07_evidence/wave22_i64ab_synergy.json) | `3080 Ti` | **`Gen2Prec=0.458` (`5.5×`)**, **`Gen2Rec=0.035` (`8.75×`)**, **`TransGain=+0.306` (`+55%`)** | `I64A`: `0.083 / +0.197`, `SHAM`: `0.083 / +0.185`, `I63`/`I64B`: `0.000`; **`QuietEnd=0.982`** |
+
+---
+
+### 12. Waves 23–25 — Recursive Signed Transformations, `Delta^(2)` Meta-Surprise & `T1 → T2 → T3` Unlocking (`I65`)
+
+Extending `I64` so acquired transformations become first-class signed experiences (`+T` analogy vs `-T` reversal), generate second-order meta-surprise $\Delta^{(2)} = \text{unit}(\Delta_{\text{obs}} - \mathbf{T})$, and modulate subsequent extraction ([`ideas/recursive-transformations-and-meta-law-selection.md`](../ideas/recursive-transformations-and-meta-law-selection.md)):
+
+| Experiment | Device | Key Result | Control / Quiet Verification |
+|---|---|---|---|
+| **Wave 23A (`I65A` Signed Rev/Meta)** [`wave23a`](campaign07_evidence/wave23a_signed_recursive_trans.json) | `3080 Ti` | **`RevAcc=1.000`**, **`CondSwitchAcc=0.900`**, **`UnseenRevGain=+0.595`**, **`HallucErr=0.083`** | `RECKLESS`: `0.808` err (`9.7×` worse); `I64A`/`SHAM`: `0.000`; flat-world **`0.00`** spurious |
+| **Wave 23A Real *StoryWorld C06*** [`wave23a`](campaign07_evidence/wave23a_signed_recursive_trans.json) | `3080 Ti` | `[REV #5]` *Fred's collapse rumor* ↔ *Mary's intact bridge proof* (**`delta_cos=-0.477`**) | zero keywords, zero LLM, strictly `is_observed=0` |
+| **Wave 24B (`I65B_V2_ADAPTIVE`)** [`wave24b`](campaign07_evidence/wave24b_t1_t2_t3_unlock.json) | `5060 Ti` | **`T1=0.950 → T2=0.856 → T3=0.746`**, **`2.38/3` stages**, **`ResidEnd=0.181`** | `PASSIVE`: `T3=0.097` (`7.7×` lower), `1.00/3`; **`QuietEnd=0.901`** (vs `0.000`) |
+| **Wave 25 Live Signed `I65A`** [`wave25`](campaign07_evidence/wave25_live_i65a.json) | `3080 Ti` | *Riverbend* (`3/3`): caught **`gen2=0, rev=2`** (previously misread as analogy!) → **`p2=0.3135`** (**`-0.0351`** vs `I64A`!) | *StoryWorld 3m*: `gen1=33`, `gen2=1`, `rev=1`, `0` leaks / `0` NaNs |

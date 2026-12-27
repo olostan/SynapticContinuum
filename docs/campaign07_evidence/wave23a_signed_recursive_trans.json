@@ -1,0 +1,19 @@
+{
+  "experiment": "c07_wave23a_signed_recursive_trans",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "seeds": 20,
+  "laws": [
+    {"law": "I64A_UNSIGNED_NO_REC", "reversal_acc": 0.0000, "meta_surprises": 0.00, "cond_switch_acc": 0.0000, "unseen_rev_gain": 0.0000, "meta_nodes": 0.00, "hallucination_err": 0.0000},
+    {"law": "RECKLESS_RECURSION", "reversal_acc": 1.0000, "meta_surprises": 0.00, "cond_switch_acc": 0.9000, "unseen_rev_gain": 0.3996, "meta_nodes": 20.00, "hallucination_err": 0.8080},
+    {"law": "SHAM_META", "reversal_acc": 0.3167, "meta_surprises": 4.85, "cond_switch_acc": 0.0000, "unseen_rev_gain": 0.0000, "meta_nodes": 4.85, "hallucination_err": 0.9875},
+    {"law": "I65A_GROUNDED_REC", "reversal_acc": 1.0000, "meta_surprises": 5.00, "cond_switch_acc": 0.9000, "unseen_rev_gain": 0.5947, "meta_nodes": 5.00, "hallucination_err": 0.0832}
+  ],
+  "flat_world_control": {"spurious_reversals": 0.00, "spurious_meta": 0.00},
+  "storyworld_reversals": [
+    {"delta_cos": -0.5653, "pair_a": [11,12], "pair_b": [96,102]},
+    {"delta_cos": -0.5245, "pair_a": [80,87], "pair_b": [89,101]},
+    {"delta_cos": -0.5092, "pair_a": [4,10], "pair_b": [78,81]},
+    {"delta_cos": -0.4990, "pair_a": [5,12], "pair_b": [65,66]},
+    {"delta_cos": -0.4768, "pair_a": [19,21], "pair_b": [34,35]}
+  ]
+}

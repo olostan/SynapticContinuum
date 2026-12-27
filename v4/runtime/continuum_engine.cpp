@@ -3674,6 +3674,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c07_ctc_bridges = sfs.c07_ctc_bridges;
         metrics_.c07_rel_gen1 = sfs.c07_rel_gen1;
         metrics_.c07_rel_gen2 = sfs.c07_rel_gen2;
+        metrics_.c07_rel_rev = sfs.c07_rel_rev;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

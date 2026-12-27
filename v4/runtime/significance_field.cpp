@@ -2003,30 +2003,59 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     rn.g2_mask = 0u;
                                     stats_.c07_rel_gen1 += 1ULL;
 
-                                    // Check for Gen-2 analogies-of-change against disjoint earlier Gen-1 nodes
+                                    // Check for signed Gen-2 analogies (+T) AND reversals (-T) against disjoint earlier Gen-1 nodes!
                                     for (uint32_t r = 0; r < ri; ++r) {
                                         auto& prev = b.rel_nodes[r];
                                         if (!prev.active) continue;
                                         if (prev.src_a == k || prev.src_a == j || prev.src_b == k || prev.src_b == j) continue;
                                         if ((prev.g2_mask & (1u << ri)) != 0u) continue;
-                                        const float asim = std::fabs(dot_n(rn.proto_delta, prev.proto_delta, kCDim));
+                                        const float raw_dot = dot_n(rn.proto_delta, prev.proto_delta, kCDim);
+                                        const float asim = std::fabs(raw_dot);
                                         if (asim < 0.48f) continue;
 
                                         prev.g2_mask |= (1u << ri);
                                         rn.g2_mask   |= (1u << r);
-                                        stats_.c07_rel_gen2 += 1ULL;
-                                        // Analogical structural coupling + reflective wakeup (m_hist/W_fwd/W_rev untouched!)
-                                        const float aw = v4_clamp(0.08f * asim, 0.03f, 0.25f);
-                                        float& ckra = b.C_couple[k * kSigMaxAssemblies + prev.src_a];
-                                        float& crak = b.C_couple[prev.src_a * kSigMaxAssemblies + k];
-                                        if (std::fabs(ckra) < 0.04f) { ckra = aw; crak = aw; }
-                                        for (uint32_t d = 0; d < kSigDispDim; ++d) {
-                                            b.assemblies[k].m_ret[d] = v4_clamp(0.80f * b.assemblies[k].m_ret[d] + 0.20f * b.assemblies[prev.src_a].m_slow[d], -1.0f, 1.0f);
-                                            b.assemblies[prev.src_a].m_ret[d] = v4_clamp(0.80f * b.assemblies[prev.src_a].m_ret[d] + 0.20f * b.assemblies[k].m_slow[d], -1.0f, 1.0f);
-                                        }
-                                        if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
-                                            (void)b.recon.on_internal_collision(rn.proto_delta, prev.proto_delta,
-                                                                                v4_clamp(asim, 0.48f, 1.0f), 1u, lifetime_ms);
+                                        const bool is_rev = (raw_dot <= -0.48f);
+                                        if (is_rev) {
+                                            // I65A: Signed REVERSAL (-T)! Compute second-order meta-residual Delta^(2)
+                                            // and re-sensitize resonant dormant concerns more strongly than routine analogy!
+                                            stats_.c07_rel_rev += 1ULL;
+                                            float d2[kCDim]{};
+                                            float d2sq = 0.0f;
+                                            for (uint32_t d = 0; d < kCDim; ++d) {
+                                                d2[d] = rn.proto_delta[d] - prev.proto_delta[d];
+                                                d2sq += d2[d] * d2[d];
+                                            }
+                                            const float d2n = std::sqrt(v4_maxf(0.0f, d2sq));
+                                            if (d2n > 1e-5f) {
+                                                const float inv2 = 1.0f / d2n;
+                                                for (uint32_t d = 0; d < kCDim; ++d) d2[d] *= inv2;
+                                            }
+                                            for (auto& c : b.concerns) {
+                                                if (dot_n(c.dir, b.assemblies[k].proto, kCDim) > 0.22f ||
+                                                    dot_n(c.dir, b.assemblies[prev.src_a].proto, kCDim) > 0.22f) {
+                                                    c.hab *= 0.50f;
+                                                }
+                                            }
+                                            if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
+                                                (void)b.recon.on_internal_collision(d2, rn.proto_delta,
+                                                                                    v4_clamp(asim, 0.48f, 1.0f), 1u, lifetime_ms);
+                                            }
+                                        } else {
+                                            stats_.c07_rel_gen2 += 1ULL;
+                                            // Analogical structural coupling + reflective wakeup (m_hist/W_fwd/W_rev untouched!)
+                                            const float aw = v4_clamp(0.08f * asim, 0.03f, 0.25f);
+                                            float& ckra = b.C_couple[k * kSigMaxAssemblies + prev.src_a];
+                                            float& crak = b.C_couple[prev.src_a * kSigMaxAssemblies + k];
+                                            if (std::fabs(ckra) < 0.04f) { ckra = aw; crak = aw; }
+                                            for (uint32_t d = 0; d < kSigDispDim; ++d) {
+                                                b.assemblies[k].m_ret[d] = v4_clamp(0.80f * b.assemblies[k].m_ret[d] + 0.20f * b.assemblies[prev.src_a].m_slow[d], -1.0f, 1.0f);
+                                                b.assemblies[prev.src_a].m_ret[d] = v4_clamp(0.80f * b.assemblies[prev.src_a].m_ret[d] + 0.20f * b.assemblies[k].m_slow[d], -1.0f, 1.0f);
+                                            }
+                                            if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
+                                                (void)b.recon.on_internal_collision(rn.proto_delta, prev.proto_delta,
+                                                                                    v4_clamp(asim, 0.48f, 1.0f), 1u, lifetime_ms);
+                                            }
                                         }
                                     }
                                 }

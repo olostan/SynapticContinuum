@@ -488,6 +488,7 @@ struct EngineMetrics {
     uint64_t c07_ctc_bridges             = 0;
     uint64_t c07_rel_gen1                = 0;
     uint64_t c07_rel_gen2                = 0;
+    uint64_t c07_rel_rev                 = 0;
 
     std::string backend_name;
     std::string device_name;

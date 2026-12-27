@@ -1580,6 +1580,7 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c07_ctc_bridges\":" << m.c07_ctc_bridges
        << ",\"c07_rel_gen1\":" << m.c07_rel_gen1
        << ",\"c07_rel_gen2\":" << m.c07_rel_gen2
+       << ",\"c07_rel_rev\":" << m.c07_rel_rev
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations
