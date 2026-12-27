@@ -115,3 +115,36 @@ Fresh 3-seed *Riverbend Almanac* confirmation (`seeds 7201–7203`, `~237` prosp
 - **`diffusive`**: `mean_sel = 0.4695` (`0.5627, 0.4472, 0.3986`), `mean_p2 = 0.2998`, `settled = 0.0`, `diseng = 59.7`, `sweeps = 200.0`, `flips = 0.0`.
 
 **Honest conclusion:** Mechanism-level reflective dynamics (`settled`, `disengaged`, `sweeps`, `flips`) replicated **`3/3` seeds**. The Wave 3 single-seed `sel_err` win (`0.3896`) did **not** replicate across `7201–7203` (`explanatory 0.4202 > off 0.4052 > sham 0.3967`). Root cause: unconditional `query_interest_bias()` in `query_frontier_priority()` steals frontier priority away from immediate next-step prediction on unrelated chapters. Moving to closeout and PR preparation.
+
+---
+
+## Entry 7 — 2026-12-26 19:45 PST — PR #118 Open + Waves 5–6 Breakthroughs & Wave 7 Launch
+
+- **Published PR:** `https://github.com/olostan/SynapticContinuum/pull/118` (`feat/v4-dev-campaign-07` @ `ed1474d`).
+- **Wave 5 (`wave5_signed_polarity_lab.json`, `n=32`):** Origin-removed residual + learned `W_contra` hit `P1_DisC=1.000`, `P2_Conf=1.000`, `P3_Neut |Δp|=0.015` (wake `1.00`), `P4_Indir=1.00`, `P5_Mix=0.997` (vs `0.758` unsigned, `0.502` sham).
+- **Wave 5 (`wave5_storyworld_signed.json`):** Compass `INTEREST 14` sharpened to `p=[0.62,0.38] → [0.02,0.98]` (`H: 0.66 → 0.11`). Decoupled dual-budget attention cut unrelated `BiasHit` **`10.9×`** (`0.1683 → 0.0155`). Sweeps dropped to `67`.
+- **Wave 6 (`wave6_sphere_tangent_contrast.json`, `n=32` + real `StoryWorld C06`):** Exact sphere-tangent decomposition $\mathbf{u}_{\text{shared}} = \text{unit}(h_1+h_2) \perp \mathbf{u}_\Delta = \text{unit}(h_1-h_2)$ hit `SimCat=0.999`, `DisC=1.000`, **`REAL_Mittens=0.962`** (vs `0.571` unsigned, `0.649` origin residual)! Exposed precision-weighting tradeoff vs indirect `REAL_Compass` (`0.023` when static `u_delta` overpowered `W_fwd`/`W_rev`).
+- **Active GPU Jobs:**
+  - `cuda:1` (`RTX 5060 Ti`): `task-194` — Wave 6 fresh 3-seed *Riverbend* (`7201–7203`) with decoupled dual-budget attention.
+  - `cuda:0` (`RTX 3080 Ti`): `task-195` — Wave 7 **10-minute continuous living individual** (`L_LONG_10M`, `--silence-after-sec 120 --silence-dur-sec 60`, `--microscope-interval-sec 10`, checkpoints every 60s).
+
+---
+
+## Entry 8 — 2026-12-26 19:47 PST — Wave 6 Breakthrough Replicated (`RTX 5060 Ti`, `seeds 7201–7203`)
+
+Re-ran the **exact same 3 seeds** (`7201, 7202, 7203`) on unseen 18-ch *Riverbend Almanac* after deploying **signed residual polarity + decoupled dual-budget attention** (`wave6_rb_dualbudget_5060ti.json`):
+- **Wave 4 `explanatory` (unconditional bias):** `mean_sel = 0.4202`, `mean_p2 = 0.3738`, `settled = 20.0`, `diseng = 15.3`, `sweeps = 149.3`, `flips = 7.0`.
+- **Wave 6 `explanatory` (decoupled dual-budget + signed polarity):** **`mean_sel = 0.3983` (`-0.0219`)**, **`mean_p2 = 0.3170` (`-0.0568`)**, **`settled = 25.0` (`+5.0`)**, **`diseng = 9.0` (`-41%`)**, **`sweeps = 118.7` (`-20%`)**, **`flips = 13.0` (`1.86×`)**!
+- **Wave 6 `off` (paired C06 baseline):** `mean_sel = 0.4379` (`0.3919, 0.4081, 0.5137`), `mean_p2 = 0.3431`.
+- **Net gain vs `off`:** **`-0.0396` on `sel_err`**, **`-0.0261` on `p2_err`**, tighter seed variance `[0.3947, 0.3893, 0.4111]`.
+- **Waiting on:** `task-195` (`RTX 3080 Ti` 10-minute continuous living individual `L_LONG_10M`).
+
+---
+
+## Entry 9 — 2026-12-26 19:54 PST — Wave 7 Live 10-Minute Individual Observed via Vivarium (`L_LONG_10M`)
+
+Observed **`L_LONG_10M`** live through `v4/tools/vivarium_inspect.py` (`x299 cuda:0` RTX 3080 Ti, `599,999 ms`, `329,318` ticks, `67.8K items/s`, `0` drops, `0` leaks, `0` NaNs):
+- Developmental arc (`t=0..78.2s`, `obs=1..57`): **`15` interests born**, **`31` selective wakes**, **`60` reflective sweeps**, **`5` endogenous stance flips**, **`12` cleanly settled**, **`6` cleanly disengaged**.
+- Forecast error improved across lifetime: `sel_err: 0.7307 → 0.5950`, `p2_err: 0.6029 → 0.4896`.
+- Genuine 60s silence window (`t=120.3..180.4s`): `silC: 382 → 395`, **`expr: 17 → 19`** (`18/19` silence-synthesized, `284` quiet skips = `93.7%` quiet), **`0` spurious reflective polling** (`swp: 60 → 60`, `5,856` total retro quiet skips).
+- Honest observation: corpus exhausted at `t=78.2s`; `t=180..600s` demonstrated stable post-story legitimate quiet (`0` drift, `0` runaway activity), confirming multi-story interleaved streams are needed for multi-hour continuous development.

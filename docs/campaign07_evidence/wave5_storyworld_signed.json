@@ -1,0 +1,20 @@
+{
+  "study": "c07_story_reflective",
+  "corpus": "storyworld_c06_wave5",
+  "laws": [
+    {"law": "RECON_OFF", "births": 0, "wakes": 0, "wakes_rejected_low": 0, "recon_sweeps": 0, "quiet_skips": 44, "stance_flips": 0, "settled": 0, "disengaged": 0, "mean_bias_hit": 0.00000, "ckpt_ok": true},
+    {"law": "RECON_DIFFUSIVE", "births": 7, "wakes": 200, "wakes_rejected_low": 588, "recon_sweeps": 147, "quiet_skips": 3, "stance_flips": 0, "settled": 0, "disengaged": 44, "mean_bias_hit": 0.00091, "ckpt_ok": true},
+    {"law": "RECON_SURPRISE_ONLY", "births": 7, "wakes": 200, "wakes_rejected_low": 588, "recon_sweeps": 203, "quiet_skips": 2, "stance_flips": 14, "settled": 0, "disengaged": 26, "mean_bias_hit": 0.00061, "ckpt_ok": true},
+    {"law": "RECON_VECTOR_AVG", "births": 7, "wakes": 200, "wakes_rejected_low": 588, "recon_sweeps": 196, "quiet_skips": 2, "stance_flips": 5, "settled": 0, "disengaged": 29, "mean_bias_hit": 0.00059, "ckpt_ok": true},
+    {"law": "RECON_EXPLANATORY", "births": 17, "wakes": 124, "wakes_rejected_low": 164, "recon_sweeps": 67, "quiet_skips": 5, "stance_flips": 9, "settled": 15, "disengaged": 9, "mean_bias_hit": 0.01551, "ckpt_ok": true},
+    {"law": "RECON_EXPLANATORY_SHAM", "births": 12, "wakes": 132, "wakes_rejected_low": 204, "recon_sweeps": 92, "quiet_skips": 2, "stance_flips": 6, "settled": 11, "disengaged": 10, "mean_bias_hit": 0.01267, "ckpt_ok": true},
+    {"law": "RECON_EXPLANATORY_NO_SILENCE", "births": 6, "wakes": 250, "wakes_rejected_low": 490, "recon_sweeps": 0, "quiet_skips": 44, "stance_flips": 0, "settled": 0, "disengaged": 0, "mean_bias_hit": 0.00111, "ckpt_ok": true}
+  ],
+  "sample_explanatory_flips": [
+    {"interest_id": 1, "origin_seq": 3, "max_rel_seq": 30, "stance_before_seq": 2, "stance_after_seq": 1, "p_before": [0.620, 0.380], "p_after": [0.396, 0.604], "supporting_seqs": [26, 29]},
+    {"interest_id": 10, "origin_seq": 34, "max_rel_seq": 36, "stance_before_seq": 21, "stance_after_seq": 19, "p_before": [0.620, 0.380], "p_after": [0.407, 0.593], "supporting_seqs": [35, 36]},
+    {"interest_id": 12, "origin_seq": 41, "max_rel_seq": 42, "stance_before_seq": 3, "stance_after_seq": 2, "p_before": [0.620, 0.380], "p_after": [0.171, 0.829], "supporting_seqs": [42]},
+    {"interest_id": 14, "origin_seq": 48, "max_rel_seq": 54, "stance_before_seq": 5, "stance_after_seq": 4, "p_before": [0.620, 0.380], "p_after": [0.023, 0.977], "supporting_seqs": [49, 50]},
+    {"interest_id": 11, "origin_seq": 37, "max_rel_seq": 54, "stance_before_seq": 22, "stance_after_seq": 15, "p_before": [0.537, 0.463], "p_after": [0.482, 0.518], "supporting_seqs": [38, 39, 40, 44, 45, 46, 47, 51, 52, 53, 54]}
+  ]
+}

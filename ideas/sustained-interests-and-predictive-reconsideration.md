@@ -57,3 +57,19 @@ Inside each scope- and time-domain-isolated `ContextBank` (preserving strict zer
   2. `RECON_EXPLANATORY_SHAM` or `RECON_EXPLANATORY_NO_SILENCE` matching `RECON_EXPLANATORY` (would refute causal role of acquired structure or silent reconsideration).
   3. **False reconsideration / fantasy confirmation:** flipping a *correct* original interpretation on uncorroborated noise or leaking `FICTIONAL_WORLD` into `DIRECT_OBSERVED`.
   4. **Runaway rumination:** failing to remain quiet on mundane or unresolvable threads.
+
+## Wave 5–6 Theoretical & Empirical Extension — Exact Sphere-Tangent Contrastive Decomposition (`I57` seed)
+
+Our initial real-story vignette (`INTEREST 10`, *footbridge intact* vs *Fred's collapse rumor*) exposed why unsigned Hebbian scoring confuses *topical relevance* with *disconfirmation*: shared topic vectors dominate raw cosine similarity.
+
+1. **Origin-Removed Residual + Contrastive Fast-Weight (`DUAL_W_SIGNED`, `wave5_signed_polarity_lab.json`, `n=32`):**
+   - Decompose $\delta h_m = \text{unit}(h_m - \langle h_m, x_0\rangle x_0)$, $\delta e = \text{unit}(e - \langle e, x_0\rangle x_0)$, plus learned prediction-error matrix $W_{\text{contra}}$.
+   - `P1_DisC = 1.000`, `P2_Conf = 1.000`, `P3_Neut |Δp| = 0.015` (woke `1.00`, **`9.3×`** calmer than `SHAM 0.140`), `P4_Indir = 1.00`, **`P5_Mix = 0.997`** (vs `0.758` unsigned, `0.502` sham).
+   - *Limitation revealed by real stories:* subtracting an unrelated origin $x_0$ (e.g., *rain*) failed to protect similar-entity distinction (*Mittens* vs *Pip* in `ab_ch06`).
+2. **Exact Sphere-Tangent Contrastive Decomposition (`SPHERE_TANGENT`, `wave6_sphere_tangent_contrast.json`, `n=32` + real `StoryWorld C06`):**
+   - For any pair of unit-norm competing hypotheses $\{h_1, h_2\}$:
+     $$\mathbf{u}_{\text{shared}} = \text{unit}(h_1 + h_2) \;\perp\; \mathbf{u}_\Delta = \text{unit}(h_1 - h_2)$$
+   - By exact orthogonality on the unit sphere, **shared topic/setting components cancel to zero on $\mathbf{u}_\Delta$** without needing an unrelated origin $x_0$.
+   - Results: **`SimCat = 0.999`**, **`DisC = 1.000`**, **`Neut |Δp| = 0.037`**, **`Indir = 1.00`**, **`Mix = 0.974`**, and on **REAL `StoryWorld C06` *Mittens vs Pip* in the rain**: **`0.962`** (vs `0.571` unsigned, `0.649` origin residual)!
+   - **Precision-weighting principle discovered:** `u_delta` dominates **direct high-overlap disambiguation** (`REAL_Mittens = 0.962`), whereas acquired `W_fwd`/`W_rev` dominates **indirect multi-hop clues** (`REAL_Compass` needed `W_fwd`/`W_rev` over uncentered `u_delta`: `0.023` when static `u_delta` dominated uncentered clue 1). Therefore, future `ReflectiveInterestField` revisions should **precision-weight** direct contrastive `u_delta` (by `||proj_{span(h_1,h_2)} e||`) against indirect associative `W_fwd`/`W_rev` (by `rconf`/`pred_conf`).
+   - *Negative control finding:* Unconditional Landau double-well bistability (`TANGENT_BISTABLE`) broke symmetry on neutral mentions (`Neut |Δp| = 0.286`), confirming that evidence-gated updates beat unconditional bifurcation drift.

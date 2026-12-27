@@ -288,23 +288,27 @@ public:
         return updated_n;
     }
 
-    // Score a candidate continuation z_key against active/settled interests (returns priority boost [0, 0.35])
+    // Score a candidate continuation z_key against active interests with DECOUPLED dual-budget gating:
+    //   - SETTLED / DISENGAGED interests apply ZERO foreground bias (prevents hijacking unrelated chapters!)
+    //   - Only AWAKE interests with high unresolved entropy AND sharp relevance (sim > 0.42) apply a
+    //     bounded gentle nudge (<= 0.08), preserving foreground prediction bandwidth!
     float query_interest_bias(const float x_q[kReconDim], uint8_t scope_bucket) const {
         if (cfg_.law == ReconLaw::OFF || scope_bucket != bank_.scope_bucket) return 0.0f;
         float boost = 0.0f;
         for (uint32_t i = 0; i < bank_.n_interests; ++i) {
             const auto& ir = bank_.interests[i];
-            if (ir.state == static_cast<uint8_t>(InterestState::EMPTY)) continue;
+            if (ir.state != static_cast<uint8_t>(InterestState::AWAKE)) continue;
             if (ir.stance_curr_idx >= 0 && ir.stance_curr_idx < ir.n_hyps) {
                 const auto& h = ir.hyps[ir.stance_curr_idx];
                 const float sim = dot_d(x_q, h.key);
-                if (sim > 0.25f) {
-                    const float w = (ir.state == static_cast<uint8_t>(InterestState::SETTLED)) ? 0.30f : 0.22f;
-                    boost = std::max(boost, w * h.p * sim);
+                if (sim > 0.42f) {
+                    const float unc = std::min(1.0f, ir.entropy_curr / 0.6931f);
+                    const float sharp = (sim - 0.42f) / 0.58f;
+                    boost = std::max(boost, 0.08f * unc * h.p * sharp);
                 }
             }
         }
-        return std::min(0.35f, boost);
+        return std::min(0.08f, boost);
     }
 
     // Fail-closed binary serialization
@@ -501,6 +505,30 @@ private:
                 pred_c[m] = std::min(1.0f, mat_vec_d(bank_.W_fwd, hk, pred_h[m]));
             }
             if (n_obs > 0u) {
+                // Wave 5 Signed Evidence Polarity: separate shared topic x0 (waking relevance)
+                // from origin-removed directional residual (support vs contradiction)!
+                auto residual_proj = [](const float v[kReconDim], const float x0[kReconDim], float out[kReconDim]) -> float {
+                    const float p = dot_d(v, x0);
+                    float sq = 0.0f;
+                    for (uint32_t d = 0; d < kReconDim; ++d) {
+                        out[d] = v[d] - p * x0[d];
+                        sq += out[d] * out[d];
+                    }
+                    const float rn = std::sqrt(std::max(0.0f, sq));
+                    if (rn > 1e-5f) {
+                        const float inv = 1.0f / rn;
+                        for (uint32_t d = 0; d < kReconDim; ++d) out[d] *= inv;
+                    } else {
+                        std::memset(out, 0, sizeof(float) * kReconDim);
+                    }
+                    return rn;
+                };
+                float dh[kReconMaxHyps][kReconDim]{};
+                float dh_n[kReconMaxHyps]{};
+                for (uint8_t m = 0; m < nh; ++m) {
+                    dh_n[m] = residual_proj(ir.hyps[m].key, ir.origin_key, dh[m]);
+                }
+
                 for (uint8_t ci = 0; ci < ir.n_clues; ++ci) {
                     const auto& cl = ir.clues[ci];
                     if (!cl.is_observed || cl.scope_bucket != ir.scope_bucket) continue;
@@ -509,12 +537,17 @@ private:
                     else std::memcpy(ek, cl.key, sizeof(ek));
                     float retro[kReconDim];
                     const float rc = std::min(1.0f, mat_vec_d(bank_.W_rev, ek, retro));
+                    float de[kReconDim];
+                    const float de_n = residual_proj(ek, ir.origin_key, de);
                     for (uint8_t m = 0; m < nh; ++m) {
                         const float sf = pred_c[m] * dot_d(pred_h[m], ek);
                         const float sr = rc * dot_d(retro, ir.hyps[m].key);
-                        const float ss = dot_d(ir.hyps[m].key, ek);
-                        const float ct = (sf < -0.15f ? -sf : 0.0f) + (sr < -0.15f ? -sr : 0.0f);
-                        raw[m] += cl.weight * (cfg_.lambda_fwd * sf + cfg_.lambda_rev * sr + cfg_.lambda_sim * ss);
+                        // Signed residual alignment cancels shared topic overlap!
+                        const float r_gate = std::min(1.0f, dh_n[m] * de_n * 3.0f);
+                        const float r_align = r_gate * dot_d(dh[m], de);
+                        const float r_opp = std::max(0.0f, -r_align);
+                        const float ct = (sf < -0.15f ? -sf : 0.0f) + (sr < -0.15f ? -sr : 0.0f) + r_opp;
+                        raw[m] += cl.weight * (0.85f * sf + 0.85f * sr + 1.45f * r_align);
                         contra[m] += cl.weight * ct;
                     }
                 }

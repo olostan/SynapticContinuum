@@ -1,0 +1,10 @@
+{
+  "experiment": "c07_wave5_signed_polarity_lab",
+  "n_seeds": 32,
+  "laws": [
+    {"law": "UNSIGNED_EXPLANATORY", "p1_disconf_p_intact": 0.9594, "p1_flip_rate": 1.0000, "p2_confirm_p_rumor": 0.9793, "p3_neutral_abs_dp": 0.0132, "p3_neutral_wake": 1.0000, "p4_indirect_flip": 1.0000, "p5_mix_p_intact": 0.7584},
+    {"law": "RESIDUAL_SIGNED", "p1_disconf_p_intact": 1.0000, "p1_flip_rate": 1.0000, "p2_confirm_p_rumor": 1.0000, "p3_neutral_abs_dp": 0.0111, "p3_neutral_wake": 1.0000, "p4_indirect_flip": 1.0000, "p5_mix_p_intact": 0.9907},
+    {"law": "DUAL_W_SIGNED", "p1_disconf_p_intact": 1.0000, "p1_flip_rate": 1.0000, "p2_confirm_p_rumor": 1.0000, "p3_neutral_abs_dp": 0.0150, "p3_neutral_wake": 1.0000, "p4_indirect_flip": 1.0000, "p5_mix_p_intact": 0.9966},
+    {"law": "DUAL_W_SHAM", "p1_disconf_p_intact": 0.6255, "p1_flip_rate": 0.6562, "p2_confirm_p_rumor": 0.7482, "p3_neutral_abs_dp": 0.1402, "p3_neutral_wake": 1.0000, "p4_indirect_flip": 0.9375, "p5_mix_p_intact": 0.5017}
+  ]
+}

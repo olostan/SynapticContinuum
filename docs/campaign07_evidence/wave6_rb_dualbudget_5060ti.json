@@ -1,0 +1,90 @@
+{
+  "device": "x299 cuda:1 (RTX 5060 Ti, sm_120)",
+  "corpus": "Riverbend Almanac (18ch, unseen, 30s)",
+  "wave": "wave6_decoupled_dualbudget",
+  "seeds": [
+    7201,
+    7202,
+    7203
+  ],
+  "runs": {
+    "s7201_explanatory": {
+      "prospective_clean": 241,
+      "selected_policy_cos_error": 0.394701,
+      "p2_cos_error": 0.300203,
+      "c07_births": 35,
+      "c07_wakes": 60,
+      "c07_recon_sweeps": 119,
+      "c07_stance_flips": 13,
+      "c07_settled": 25,
+      "c07_disengaged": 9,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s7201_off": {
+      "prospective_clean": 235,
+      "selected_policy_cos_error": 0.39194,
+      "p2_cos_error": 0.362108,
+      "c07_births": 0,
+      "c07_wakes": 0,
+      "c07_recon_sweeps": 0,
+      "c07_stance_flips": 0,
+      "c07_settled": 0,
+      "c07_disengaged": 0,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s7202_explanatory": {
+      "prospective_clean": 235,
+      "selected_policy_cos_error": 0.389282,
+      "p2_cos_error": 0.303501,
+      "c07_births": 35,
+      "c07_wakes": 60,
+      "c07_recon_sweeps": 118,
+      "c07_stance_flips": 13,
+      "c07_settled": 25,
+      "c07_disengaged": 9,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s7202_off": {
+      "prospective_clean": 233,
+      "selected_policy_cos_error": 0.40814,
+      "p2_cos_error": 0.375466,
+      "c07_births": 0,
+      "c07_wakes": 0,
+      "c07_recon_sweeps": 0,
+      "c07_stance_flips": 0,
+      "c07_settled": 0,
+      "c07_disengaged": 0,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s7203_explanatory": {
+      "prospective_clean": 230,
+      "selected_policy_cos_error": 0.411055,
+      "p2_cos_error": 0.347323,
+      "c07_births": 35,
+      "c07_wakes": 61,
+      "c07_recon_sweeps": 119,
+      "c07_stance_flips": 13,
+      "c07_settled": 25,
+      "c07_disengaged": 9,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    },
+    "s7203_off": {
+      "prospective_clean": 235,
+      "selected_policy_cos_error": 0.513703,
+      "p2_cos_error": 0.291842,
+      "c07_births": 0,
+      "c07_wakes": 0,
+      "c07_recon_sweeps": 0,
+      "c07_stance_flips": 0,
+      "c07_settled": 0,
+      "c07_disengaged": 0,
+      "leaked_rejected": 0,
+      "nonfinite_rejects": 0
+    }
+  }
+}

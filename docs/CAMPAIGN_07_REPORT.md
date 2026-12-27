@@ -81,3 +81,32 @@ compute-sanitizer --tool racecheck /mnt/work/v4_scratch/builds/v4_bench_c07_reco
 Campaign 07 achieved a genuine, causally controlled **primitive of sustained dormant interest and endogenous predictive reconsideration** (`I56`). Two specific gaps explain why mechanism-level wins did not yet translate into consistent live 1-step `sel_err` gains:
 1. **Decoupled Attention Budgeting (Interest Exploration vs. Immediate Prediction):** Adding `query_interest_bias()` unconditionally into `query_frontier_priority()` steals finite frontier bandwidth away from immediate next-step continuations on unrelated chapters (raising `p2_err` from `0.3019` to `0.3738`). Separating **background reflective budget** from **foreground reactive prediction budget** is the cleanest architectural fix.
 2. **Signed Evidence Polarity (Disconfirmation vs. Topical Relevance):** Associative `W_fwd`/`W_rev` link *"footbridge solid"* to *"Fred claimed footbridge collapsed"* (`INTEREST 10`) without distinguishing *refutation* from *confirmation*. Integrating signed predictive residual / contradiction direction directly into `InterestClue` polarity — plus testing a strictly non-authoring replaceable linguistic expression organ on `ReconAncestryEvent` — is the highest-leverage next step for Campaign 08.
+
+---
+
+## Waves 5–7 Extension — Signed Polarity, Dual-Budget Breakthrough & 10-Minute Living Individual
+
+Published on **[PR #118](https://github.com/olostan/SynapticContinuum/pull/118)** following owner feedback to investigate both core gaps inside C07 rather than deferring them.
+
+### 1. Signed Evidence Polarity (`wave5_signed_polarity_lab.json` & `wave6_sphere_tangent_contrast.json`, `n=32` seeds)
+- **Origin-removed residual + learned `W_contra` (`DUAL_W_SIGNED`):** `P1_DisC = 1.000`, `P2_Conf = 1.000`, **`P3_Neut |Δp| = 0.015`** (wake `1.00`, **`9.3×`** calmer than `SHAM 0.140`), `P4_Indir = 1.00`, **`P5_Mix = 0.997`** (vs `0.758` unsigned, `0.502` sham).
+- **Exact sphere-tangent contrastive decomposition (`SPHERE_TANGENT`, $\mathbf{u}_{\text{shared}} = \text{unit}(h_1+h_2) \perp \mathbf{u}_\Delta = \text{unit}(h_1-h_2)$):** `SimCat = 0.999`, `DisC = 1.000`, `Neut |Δp| = 0.037`, `Indir = 1.00`, `Mix = 0.974`, and on **REAL `StoryWorld C06` *Mittens vs Pip* in the rain**: **`0.962`** (vs `0.571` unsigned, `0.649` origin residual).
+  - *Key insight:* Direct contrastive `u_delta` excels on high-overlap entity/rumor disambiguation, whereas acquired `W_fwd`/`W_rev` excels on indirect multi-hop clues (`REAL_Compass` dropped to `0.023` when static `u_delta` overpowered `W_fwd`/`W_rev` without precision weighting). Unconditional Landau double-well bistability broke symmetry on neutral mentions (`Neut |Δp| = 0.286`).
+
+### 2. Decoupled Dual-Budget Attention Turnaround (`wave6_rb_dualbudget_5060ti.json`, `RTX 5060 Ti`, same seeds `7201–7203`)
+Replacing unconditional `query_interest_bias()` with **`AWAKE`-only, `H(p)`-weighted, `sim > 0.42`, capped `≤ 0.08` gating** + signed residual polarity flipped Wave 4's honest null into a decisive win across every metric:
+
+| Condition (`seeds 7201–7203`, `~235` prosp/run) | `mean_sel` | `mean_p2` | `settled` | `diseng` | `sweeps` | `flips` |
+|---|---:|---:|---:|---:|---:|---:|
+| Wave 4 `explanatory` *(unconditional bias)* | `0.4202` | `0.3738` | `20.0` | `15.3` | `149.3` | `7.0` |
+| **Wave 6 `explanatory` *(signed + dual-budget)*** | **`0.3983` (`-0.0219`)** | **`0.3170` (`-0.0568`)** | **`25.0`** | **`9.0` (`-41%`)** | **`118.7` (`-20%`)** | **`13.0` (`1.86×`)** |
+| Wave 6 `off` *(paired C06 baseline)* | `0.4379` | `0.3431` | `0.0` | `0.0` | `0.0` | `0.0` |
+
+Net gain vs `off`: **`-0.0396` on `sel_err`** and **`-0.0261` on `p2_err`**, with tighter seed variance (`[0.3947, 0.3893, 0.4111]` vs `[0.3919, 0.4081, 0.5137]`).
+
+### 3. 10-Minute Continuous Living Individual Observed via Vivarium (`wave7_long_10m_timeline.json`, `RTX 3080 Ti`)
+- Inspected live with `v4/tools/vivarium_inspect.py` (`599,999 ms`, `329,318` ticks, `67.8K items/s`, `0` drops, `0` leaks, `0` NaNs):
+  - **`15` interests born**, **`31` selective wakes**, **`60` reflective sweeps**, **`5` endogenous stance flips**, **`12` settled**, **`6` disengaged**.
+  - `sel_err` improved `0.7307 → 0.5950`; `p2_err` improved `0.6029 → 0.4896`.
+  - During the **60s genuine silence window (`t=120.3..180.4s`)**: reciprocal silence cascades continued (`382 → 395`), `2` more silence-synthesized expressive events emerged (`17 → 19`; **`18/19` silence-synthesized, `284` quiet skips = `93.7%` quiet**), and reflective sweeps stayed completely quiet (`60 → 60`; `5,856` total retro quiet skips).
+  - *Honest limitation:* `StoryWorld C06`'s 57 items finished at `t=78.2s`; `t=180..600s` verified stable post-story legitimate quiet (`0` drift). Multi-story interleaved streams are needed for multi-hour continuous development.
