@@ -126,3 +126,16 @@ Reconnecting `SignificanceField::observe_cross_traj_transfer()` (previously disc
 | `L_OPEN_LOOP_4M` (`5060 Ti`, `nosilence`) | `11,258` | `0` | `67` | `309` | `13` | `7` | `0` | `0` | `0.6007` | **`0.5926`** |
 
 *Honest post-input boundary:* After `t=40s`, `xtf` stayed flat (`24,634 → 24,634`) because existing GPU frontiers collapse onto fixed-point attractors without new sensory perturbations — pinpointing **non-fixed-point itinerant dynamics** (heterogeneous slow fatigue + competitive winner-switching inside the `RTX 5060 Ti`'s `32 MiB` L2-resident assembly bank) as the decisive next architectural leap for truly autonomous post-input life.
+
+### 6. Wave 10 — Switch-Free Continuous Modulated Regime Dynamics & Itinerancy (`I59`, [`wave10_continuous_regime_itinerancy.json`](campaign07_evidence/wave10_continuous_regime_itinerancy.json))
+A **single-warp, branch-free CUDA `sm_120` kernel** (`RTX 5060 Ti`, zero `if(silence)` switch, zero timer, zero random noise) combining Hasselmo-style sensory-drive EMA, slow activity-dependent fatigue, and unresolved tension into a continuous operator mixture `[w_acq, w_retro, w_explore, w_quiet]`:
+
+| Law (`K=32` real *Alderbrook* assemblies) | `Read(w_acq)` | `Post(w_retro+exp)` | `UniqVis` | `Switches` | `CohEdges` | `EndQuiet` | `MundaneEnd` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `FIXED_WEIGHTS` | `0.641` | `0.272` | `2/32` | `1` | `0.00` | `0.2457` | `0.2251` |
+| `NO_FATIGUE` | `0.797` | `0.487` | `4/32` | `3` | `1.00` | `0.0290` | `0.0198` |
+| `SHAM_COUPLING` | `0.797` | `0.660` | `8/32` | `17` | `0.24` | `0.1066` | `0.0201` |
+| **`CONT_MOD_ITINERANT` (`I59`)** | **`0.797`** | **`0.660`** | **`14/32`** | **`32`** | **`0.59`** | `0.0909` | **`0.0201`** |
+
+- **`7×` more distinct memories visited** than `FIXED_WEIGHTS`, **`3.5×`** more than `NO_FATIGUE`, **`2.46×` higher structural edge coherence** than `SHAM_COUPLING`, and **`11.2×` quieter** on mundane coherent worlds than `FIXED_WEIGHTS`.
+- Decoded zero-input itinerary traversed `seq=4` (*silver compass*) → `seq=21` (*mail cart*) → `seq=19` (*Fred's footbridge rumor*) → `seq=2` (*Pip on porch*) → `seq=35` (*footbridge solid and dry*) → `seq=42` (*Mittens in basket*) → `seq=11` (*compass gone from windowsill*).

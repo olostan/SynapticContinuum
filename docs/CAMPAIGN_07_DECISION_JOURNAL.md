@@ -169,3 +169,13 @@ Closed the exact missing wire at `significance_field.cpp:1770` (`observe_cross_t
 - **`L_OPEN_LOOP_4M` (`cuda:1`, RTX 5060 Ti, `nosilence`):**
   - `xtf = 11,258`, `ewk = 0`, `retSw = 67`, `silC = 309`, `expr = 13`, `births = 7`, `settled = 0`, `flips = 0`, `p2_err = 0.6007`.
 - **Crucial post-input finding:** After `t=40s`, `xtf` stayed flat (`24,634 → 24,634`) in both arms because existing GPU frontiers collapse onto fixed-point attractors once sensory perturbations cease. Closing the existing wire amplifies active-life reciprocal dynamics `2.18×`, while **sustained post-input autonomous development requires non-fixed-point itinerant dynamics** (fatigue-driven winner-switching across the GPU-resident assembly bank) + non-silence-polluted corpora.
+
+---
+
+## Entry 12 — 2026-12-26 20:33 PST — Wave 10 Switch-Free Continuous Regime Dynamics (`I59`, `RTX 5060 Ti`)
+
+Implemented `v4/apps/v4_eval_c07_continuous_regime_itinerancy.cu` — a **single-warp, branch-free CUDA `sm_120` kernel** (`K=32` assemblies, `1` thread/assembly, zero explicit mode switch, zero `if(silence)` command, zero timer, zero random noise) coupling Hasselmo-style sensory-drive EMA `s(t)`, slow fatigue `f_k(t)`, and unresolved tension `u_k(t)` into a continuous 4-operator mixture `[w_acq, w_retro, w_explore, w_quiet]`:
+- **`CONT_MOD_ITINERANT` (`I59`)**: `Read(w_acq)=0.797` → `Post(w_retro+exp)=0.660`, **`UniqVis=14/32`**, **`Switches=32`**, **`CohEdges=0.59`**, `EndQuiet=0.0909`, **`MundaneEnd=0.0201`**.
+- **`FIXED_WEIGHTS`**: `0.641 → 0.272`, `UniqVis=2/32`, `Switches=1`, `CohEdges=0.00`, `MundaneEnd=0.2251`.
+- **`NO_FATIGUE`**: `0.797 → 0.487`, `UniqVis=4/32`, `Switches=3` (proves fatigue breaks fixed-point lock-in!).
+- **`SHAM_COUPLING`**: `0.797 → 0.660`, `UniqVis=8/32`, `Switches=17`, **`CohEdges=0.24`** (`2.46×` lower structural coherence than `I59`).

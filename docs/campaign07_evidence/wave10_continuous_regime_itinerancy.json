@@ -1,0 +1,11 @@
+{
+  "experiment": "c07_wave10_continuous_regime_itinerancy",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "laws": [
+    {"law": "FIXED_WEIGHTS", "w_acq_read": 0.6414, "w_ref_post": 0.2717, "unique_visited": 2, "switches": 1, "struct_coherence": 0.0000, "end_mean_activity": 0.2457, "mundane_end_activity": 0.2251},
+    {"law": "NO_FATIGUE", "w_acq_read": 0.7972, "w_ref_post": 0.4872, "unique_visited": 4, "switches": 3, "struct_coherence": 1.0000, "end_mean_activity": 0.0290, "mundane_end_activity": 0.0198},
+    {"law": "SHAM_COUPLING", "w_acq_read": 0.7971, "w_ref_post": 0.6596, "unique_visited": 8, "switches": 17, "struct_coherence": 0.2353, "end_mean_activity": 0.1066, "mundane_end_activity": 0.0201},
+    {"law": "CONT_MOD_ITINERANT", "w_acq_read": 0.7971, "w_ref_post": 0.6598, "unique_visited": 14, "switches": 32, "struct_coherence": 0.5938, "end_mean_activity": 0.0909, "mundane_end_activity": 0.0201}
+  ],
+  "real_story_itinerary_seqs": [4, 21, 10, 28, 1, 10, 19, 28, 2, 4, 19, 35, 42, 4, 13, 35, 19, 13, 11, 19, 21]
+}
