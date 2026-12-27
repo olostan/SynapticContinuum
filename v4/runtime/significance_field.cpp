@@ -952,6 +952,14 @@ void SignificanceField::update_assemblies_locked(ContextBank& b,
             b.asm_phase[vic] = kSlotTwoPi * (static_cast<float>((b.asm_ids[vic] * 13u) % kSigMaxAssemblies) / static_cast<float>(kSigMaxAssemblies));
             b.asm_fatigue[vic] = 0.0f;
             b.asm_slot_init[vic] = 1u;
+            // C08 Closeout Integrity: Reset evicted region's local subspace, WLC fatigue, and per-region metaregulation
+            b.asm_subspaces[vic] = ContextBank::AsmSubspace{};
+            b.asm_wlc_fatigue[vic] = 0.0f;
+            std::memset(b.asm_theta_reg[vic], 0, sizeof(b.asm_theta_reg[vic]));
+            std::memset(b.asm_m_endo[vic], 0, sizeof(b.asm_m_endo[vic]));
+            b.asm_lp_base[vic] = 0.0f;
+            b.asm_resting[vic] = 0u;
+            b.asm_reg_init[vic] = 0u;
             for (size_t j = 0; j < kSigMaxAssemblies; ++j) {
                 b.C_couple[vic * kSigMaxAssemblies + j] = 0.0f;
                 b.C_couple[j * kSigMaxAssemblies + vic] = 0.0f;
@@ -2612,6 +2620,9 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                                         child.anchor_release_seq = b.assemblies[pick_k].anchor_release_seq;
                                                         b.assemblies.push_back(child);
                                                         target_k = b.assemblies.size() - 1u;
+                                                        b.asm_ids[target_k] = b.next_asm_id++;
+                                                        b.asm_slot_init[target_k] = 1u;
+                                                        b.asm_reg_init[target_k] = 0u;
                                                     }
                                                     auto& csub = b.asm_subspaces[target_k];
                                                     std::memcpy(csub.U[0], u_split, sizeof(u_split));
@@ -4759,7 +4770,8 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
             for (uint32_t si = 0; si < ndb; ++si) {
                 const auto& dt = b.durable_bank[si];
                 if (dt.is_observed != 0u) return false;
-                if (!std::isfinite(dt.strength) || dt.strength < 0.0f) return false;
+                if (dt.active > 1u || dt.gen_depth < 1u || dt.gen_depth > 3u) return false;
+                if (!std::isfinite(dt.strength) || dt.strength < 0.0f || dt.strength > 10.01f) return false;
                 for (uint32_t d = 0; d < kCDim; ++d)
                     if (!std::isfinite(dt.key[d]) || !std::isfinite(dt.val[d])) return false;
             }
@@ -4780,6 +4792,7 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
             for (int c = 0; c < 4; ++c)
                 if (!std::isfinite(b.asm_m_endo[k][c]) || b.asm_m_endo[k][c] < 0.0f || b.asm_m_endo[k][c] > 1.0f) return false;
             if (!std::isfinite(b.asm_lp_base[k]) || b.asm_lp_base[k] < 0.0f || b.asm_lp_base[k] > 1.0f) return false;
+            if (b.asm_resting[k] > 1u || b.asm_reg_init[k] > 1u) return false;
         }
     }
     // C07/C08 trailer ("V7RI") for ReflectiveInterestField (V4RI v3) per bank

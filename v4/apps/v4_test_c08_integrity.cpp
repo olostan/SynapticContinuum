@@ -296,8 +296,52 @@ int main() {
                 std::vector<uint8_t> bad_dt = blob;
                 bad_dt[dt_obs_off] = 1u;
                 CHECK(!sf2.deserialize(bad_dt.data(), bad_dt.size()), "V4SF v11 rejects corrupted durable_bank.is_observed == 1");
+                // Corrupt DurableTrace[0].strength > 10.01f
+                std::vector<uint8_t> bad_str = blob;
+                float bad_s = 25.0f;
+                std::memcpy(bad_str.data() + v11pos + 4 + sizeof(uint32_t) + 128 * sizeof(float), &bad_s, sizeof(float));
+                CHECK(!sf2.deserialize(bad_str.data(), bad_str.size()), "V4SF v11 rejects out-of-range durable_bank.strength");
+            }
+            // Corrupt asm_resting[0] = 2u
+            const size_t rst_off = v11pos + 4 + sizeof(uint32_t) + static_cast<size_t>(ndb) * 528u +
+                                   (12 * 12 + 12 * 4 + 12) * sizeof(float);
+            if (rst_off < blob.size()) {
+                std::vector<uint8_t> bad_rst = blob;
+                bad_rst[rst_off] = 2u;
+                CHECK(!sf2.deserialize(bad_rst.data(), bad_rst.size()), "V4SF v11 rejects corrupted asm_resting > 1");
             }
         }
+        // Checkpoint Continuation Parity: restore fresh sf_cont from blob, run 20 more silence sweeps on BOTH sf and sf_cont,
+        // and verify exact bit-for-bit serialized equality after continuation!
+        SignificanceField sf_cont(scfg);
+        CHECK(sf_cont.deserialize(blob.data(), blob.size()), "V4SF v11 continuation restore OK");
+        uint64_t t_cont = t_ms;
+        for (int sw = 0; sw < 20; ++sw) {
+            t_cont += 500ULL;
+            (void)sf.maybe_retrograde_sweep(t_cont, seq);
+            (void)sf_cont.maybe_retrograde_sweep(t_cont, seq);
+        }
+        std::vector<uint8_t> blob_a, blob_b;
+        sf.serialize(blob_a);
+        sf_cont.serialize(blob_b);
+        CHECK(blob_a == blob_b, "V4SF v11 + V11C8 20-sweep post-restore continuation is bit-for-bit identical");
+
+        // Assembly-Recycling Lifecycle Check: push 18 distinct orthogonal observations to force assembly slot eviction
+        // and verify clean finite state & byte-exact round-trip after recycling!
+        for (int ev = 0; ev < 18; ++ev) {
+            float za[V4_DIM], zb[V4_DIM];
+            rand256(rng, za); rand256(rng, zb);
+            t_cont += 1000ULL;
+            sf.observe_transition(za, zb, 1u, 1u, 1u, 1u, false, 0.0f, t_cont, seq++);
+        }
+        t_cont += 500ULL;
+        (void)sf.maybe_retrograde_sweep(t_cont, seq);
+        std::vector<uint8_t> blob_rec, blob_rec2;
+        sf.serialize(blob_rec);
+        SignificanceField sf_rec(scfg);
+        CHECK(sf_rec.deserialize(blob_rec.data(), blob_rec.size()), "V4SF v11 deserialize OK after assembly recycling");
+        sf_rec.serialize(blob_rec2);
+        CHECK(blob_rec == blob_rec2, "V4SF v11 round-trip byte-exact after assembly recycling");
     }
 
     std::printf("\nResult: %s (%d failures)\n", g_fails == 0 ? "ALL PASSED" : "FAILED", g_fails);

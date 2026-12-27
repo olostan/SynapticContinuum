@@ -167,7 +167,7 @@ struct SignificanceStats {
     uint64_t c08_op_quiet_skips      = 0;     // C08: earned-quiet skips once operator extraction & application saturate
     uint64_t c08_op_pred_hits        = 0;     // C08: silence-time matured-operator writes into W_endo_256 (is_observed=0)
     uint64_t c08_comp_discoveries    = 0;     // C08 (I69): Regime-1 compositional/inverse grounded discoveries (is_observed=0)
-    uint64_t c08_meta_ops            = 0;     // C08 (I70): Regime-2 2nd-order meta-operators synthesized (T_a -> T_b)
+    uint64_t c08_meta_ops            = 0;     // C08 (I70): Regime-2 2nd-order meta-operator grounded synthesis events (total events; unique durable discoveries tracked via c08_durable_slots)
     uint64_t c08_reframes            = 0;     // C08 (I69): Regime-2 geometric re-framing updates of local subspaces U_k
     uint64_t c08_rest_ticks          = 0;     // C08 (I69): Regime-3 legitimate self-regulated consolidation rest ticks
     float    c08_mod_ten             = 0.0f;  // C08 (I69): 4D reciprocal modulation — epistemic tension
