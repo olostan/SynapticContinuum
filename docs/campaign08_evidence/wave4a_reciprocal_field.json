@@ -1,0 +1,12 @@
+{
+  "experiment": "c08_wave4a_reciprocal_field",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "seeds": 16,
+  "ticks_per_run": 5000,
+  "laws": [
+    {"law": "WAVE3B_STATIC_OP", "grounded": 32.000, "late_discoveries": 0.000, "precision": 1.000, "act_early": 0.085, "act_late": 0.000, "null_fp": 0.000, "null_rest": 1.000, "epoch_curve": [32.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]},
+    {"law": "RANDOM_WALK_NOISE", "grounded": 31.125, "late_discoveries": 5.188, "precision": 0.664, "act_early": 1.000, "act_late": 1.000, "null_fp": 39.312, "null_rest": 0.000, "epoch_curve": [33.94, 3.81, 2.38, 1.62, 1.25, 1.00, 0.88, 0.56, 0.75, 0.75]},
+    {"law": "LIMIT_CYCLE_OSC", "grounded": 4.000, "late_discoveries": 0.000, "precision": 1.000, "act_early": 1.000, "act_late": 1.000, "null_fp": 0.000, "null_rest": 0.000, "epoch_curve": [4.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]},
+    {"law": "RECIPROCAL_I69", "grounded": 37.500, "late_discoveries": 1.812, "precision": 0.829, "act_early": 1.000, "act_late": 1.000, "null_fp": 0.000, "null_rest": 0.940, "epoch_curve": [35.88, 2.62, 3.56, 1.38, 0.44, 0.38, 0.44, 0.06, 0.25, 0.25]}
+  ]
+}

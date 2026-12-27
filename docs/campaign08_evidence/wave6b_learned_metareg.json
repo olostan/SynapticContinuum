@@ -1,0 +1,10 @@
+{
+  "experiment": "c08_wave6b_learned_metareg",
+  "seeds": 32,
+  "laws": [
+    {"law": "FIXED_CONCRETE", "worldA_disc": 4.000, "worldA_w": [0.753,0.115,0.132], "worldB_disc": 1.000, "worldB_w": [0.745,0.119,0.136], "null_fp": 0.000, "null_rest": 1.000},
+    {"law": "FIXED_BALANCED", "worldA_disc": 4.000, "worldA_w": [0.273,0.342,0.385], "worldB_disc": 3.000, "worldB_w": [0.270,0.344,0.387], "null_fp": 0.000, "null_rest": 1.000},
+    {"law": "SHAM_LEARNED", "worldA_disc": 3.000, "worldA_w": [0.110,0.223,0.667], "worldB_disc": 4.000, "worldB_w": [0.111,0.213,0.675], "null_fp": 0.000, "null_rest": 1.000},
+    {"law": "SELF_LEARNED_I71", "worldA_disc": 4.000, "worldA_w": [0.630,0.157,0.213], "worldB_disc": 4.000, "worldB_w": [0.064,0.090,0.846], "null_fp": 0.000, "null_rest": 1.000}
+  ]
+}

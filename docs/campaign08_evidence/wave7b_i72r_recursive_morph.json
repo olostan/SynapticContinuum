@@ -1,0 +1,11 @@
+{
+  "experiment": "c08_wave7b_i72r_recursive_morphogenesis",
+  "n_trials": 32,
+  "conditions": {
+    "WORLD0_NULL_ISOTROPIC": {"splits": 0, "ops_discovered": 0, "deepest_op_cos": 0, "deepest_heldout_acc": 0, "null_fp": 0},
+    "WORLD1_SINGLE_LAW": {"splits": 0, "ops_discovered": 1, "deepest_op_cos": 0.973342, "deepest_heldout_acc": 0.954687, "null_fp": 0},
+    "WORLD2_TWO_REGIMES": {"splits": 1, "ops_discovered": 2, "deepest_op_cos": 0.959023, "deepest_heldout_acc": 0.9125, "null_fp": 0},
+    "WORLD3_THREE_REGIMES": {"splits": 1.96875, "ops_discovered": 2.96875, "deepest_op_cos": 0.893013, "deepest_heldout_acc": 0.83125, "null_fp": 0},
+    "WORLD3_STATIC_GLOBAL": {"splits": 0, "ops_discovered": 1, "deepest_op_cos": 0.00301118, "deepest_heldout_acc": 0.482812, "null_fp": 0}
+  }
+}

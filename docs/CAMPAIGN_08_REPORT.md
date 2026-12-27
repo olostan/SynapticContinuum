@@ -97,4 +97,49 @@ On our clean 165-item multi-story corpus (`StoryWorld C06` + `Riverbend Almanac`
 | `x299 cuda:1` (`RTX 5060 Ti`, `sm_120`, `32 MiB` L2) | Wave 1B rotated local subspaces + `K=256` L2 bench; Wave 2A 3-seed multistory; Wave 3B live active-assembly verification | [`wave1b`](campaign08_evidence/wave1b_local_geometry.json), [`wave2a`](campaign08_evidence/wave2a_multistory_3seed.json), [`wave3b`](campaign08_evidence/wave3b_live_active_assemblies.json) |
 | `lenobox` (`Ryzen 5 PRO 5650GE`, 12t CPU) | Wave 1C calibrated reconsideration + operator hypotheses; Wave 2C honest conventional baseline showdown (`MLP`, `k-NN`, `PCA`) | [`wave1c`](campaign08_evidence/wave1c_calibrated_recon.json), [`wave2c`](campaign08_evidence/wave2c_baselines.json) |
 
-- **Integrity & Portability:** `v4_test_c08_integrity` **15/15 PASS under ASan+UBSan** (`0` errors, `0` leaks, `0` UB); `make -C v4 check-headers CUDA_ARCH=sm_86` and `CUDA_ARCH=sm_120` **OK**; Independent Scientific Reviewer blockers (`--c06-disp-law`, `c08_op_pred_hits`, `V4RI v3` `n_hyps==0`, `V8C8` corruption tests) all resolved and re-verified.
+- **Integrity & Portability (Waves 1–3B):** `v4_test_c08_integrity` **15/15 PASS under ASan+UBSan**; `make -C v4 check-headers CUDA_ARCH=sm_86` and `CUDA_ARCH=sm_120` **OK**.
+
+---
+
+## Waves 4–7 Continuation: Solving the Deeper Exhaustion Problem (`I69`–`I72-R`, `V4SF v9 + V9C8`)
+
+Following owner direction to treat PR #121 (`c83ba37`) as an intermediate milestone and solve multi-hour/multi-day silence exhaustion without saturation, freezing, or hallucination:
+
+### 1. Diagnosing Wave 3B's `t = 60s` Freeze (`L_BASE_10M`)
+Observing Wave 3B (`V4SF v8`) in Vivarium for 10 minutes of zero-input silence (`RTX 5060 Ti`, `seed=8820`, [`wave5_base_10m_freeze.json`](campaign08_evidence/wave5_base_10m_freeze.json)) proved that static first-order operators freeze completely at **`t = 60s`** (`ops=13, rem=68, hyp=10, win=3, ctcB=27, silC=1476, swp=446, flp=21` unchanged from `t = 60s` to `t = 590s`, while `qsk` climbed `306 -> 5,499`).
+
+### 2. Live `V4SF v9 + V9C8` Architecture (`I69`–`I70`) & Long-Horizon Evidence
+Integrated into live `SignificanceField` (`v4/runtime/significance_field.hpp/.cpp`) with strict non-circularity (`SynthNode.is_observed == 0`, zero mutation of `W_fwd`/`W_rev`/`obs_transitions`, fail-closed `V9C8` finiteness/range validation):
+- **Marchenko-Pastur excess-eigenvalue gate** (`mp_edge = (1 + sqrt(N/D))^2`, cured isotropic noise cherry-picking at `N=64, D=64`).
+- **4D reciprocal modulation (`M = [ten, lp, sat, ap]`) + FitzHugh-Nagumo hysteretic sleep-wake (`enter >= 0.78`, `exit <= 0.22`) + WLC fatigue**, cycling across Concrete (`Regime 0`), Compositional/Inverse (`Regime 1`), Tethered Subspace Re-Framing + 2nd-Order Meta-Operators (`Regime 2`), and Consolidation Rest (`Regime 3`).
+
+| Experiment / Host | Key Result | Matched Control / Null Check |
+|---|---|---|
+| **Wave 4A (`I69`, `RTX 3080 Ti`, 5,000 ticks, `n=16`)** [`wave4a`](campaign08_evidence/wave4a_reciprocal_field.json) | `37.50/40` grounded links, `LateEp = +1.812`, `Prec = 0.829`, `NullFP = 0.000`, `NullRest = 0.940` | `WAVE3B_STATIC_OP`: `LateEp = 0.000`, `ActLate = 0.000`; `RANDOM_WALK_NOISE`: `NullFP = 39.312` |
+| **Wave 4B (`I70`, `lenobox`, `n=32`, $O(64)$-rotated)** [`wave4b`](campaign08_evidence/wave4b_meta_operators.json) | `MetaCos = 0.9541`, `NewOpCos = 0.9781`, **`HiddenLinkAcc = 1.0000`**, `NullSpur = 0.0000` | `FIRST_ORDER_ONLY` & `SHAM_META_OP`: `HiddenLinkAcc = 0.0000` |
+| **Wave 6 24-Hour Continuous Day (`864,000` ticks @ 10 Hz)** [`wave6_24h`](campaign08_evidence/wave6_24h_continuous_day.json) | Real 165-item corpus: flat $O(1)$ `28.07 -> 31.99 us/tick`, bounded `w_endo_frob = 1.49 -> 1.48`, steady `RestFr = 0.754 -> 0.751`, `all_finite = true` | **24h Pure Isotropic Null World:** **`ops=0, rem=0, comp=0, meta=0, refr=0, rest=97.39%`** |
+| **Wave 6 Live 30-Min Vivarium Twins (`x299` dual GPU, `seed=8820`)** [`wave6_30m`](campaign08_evidence/wave6_live_30m_vivarium.json) | `L_V9_SELF_30M` (`RTX 5060 Ti`): **`rem=1,010` (`36.1×`)**, **`comp=960` (`64.0×`)**, **`silC=6,485` (`5.17×`)**, `meta=4`, `refr=27`, late stance flip at **`t = 1,275s` (21 min)**, `all_finite = true`, `sil_obs = 0` | `L_V9_SHAM_30M` (`RTX 3080 Ti`): `rem=28`, `comp=15`, `silC=1,254`, `M_lp = 0.00`; Wave 3B `L_BASE_10M` froze at `t=60s` |
+
+### 3. Post-30-Minute Pure-History Counterfactual Transfer onto Unseen *StoryWorld C05*
+Forked the 30-minute living checkpoints onto 100% unseen `storyworld_c05` (`train_dev`, `0/83` text overlap, `restore_transition_applied = true`, `61` unseen items ingested, [`wave6_unseen_c05_transfer.json`](campaign08_evidence/wave6_unseen_c05_transfer.json)). Crucially, `FORK_SELF_30M` and `FORK_SHAM2SELF_30M` ran on the **identical GPU (`RTX 5060 Ti`) with the identical `--c08-self-dev` law**—differing *only* in their preceding 30 minutes of silence:
+
+| Arm (all ingested `61` unseen `storyworld_c05` items) | Post-Fork Law | Prior 30m History | **`Δ rem`** | **`Δ comp`** | **`Δ silC`** | **`Δ swp`** | `sel_err` |
+|---|---|---|---:|---:|---:|---:|---:|
+| **`FORK_SELF_30M`** | `--c08-self-dev` | 30m `SELF` | **`+103`** | **`+103`** | **`+1,601`** | **`+292`** | `0.3891` |
+| **`FORK_SHAM2SELF_30M`** *(pure-history control)* | `--c08-self-dev` | 30m `SHAM` | `+8` (`12.9×`↓) | `+7` (`14.7×`↓) | `+739` (`2.17×`↓) | `+226` | `0.3892` |
+| `FORK_SHAM_30M` | `--c08-op-sham` | 30m `SHAM` | `+10` | `+9` | `+756` | `+225` | `0.3859` |
+| `COLD_FRESH_C05` | `--c08-self-dev` | None (cold start) | `+124` | `+74` | `+1,076` | `+178` | `0.3585` |
+
+### 4. Standalone Track A Breakthrough Labs (`I71`, `I72`, `I72-R` — Not Yet Integrated in Live Runtime)
+- **Wave 6B (`I71` Self-Learned Metaregulatory Law `Theta_reg[3×4]`, `lenobox`, `n=32`, zero-oracle, [`wave6b`](campaign08_evidence/wave6b_learned_metareg.json)):** Online adaptation from grounded intrinsic LP differentiated world-specific policies (`WorldA_Conc`: `[0.63, 0.16, 0.21]`, `4.00`; `WorldB_Deep`: `[0.06, 0.09, 0.85]`, `4.00` vs `1.00` fixed concrete / `3.00` fixed balanced; `NullFP = 0.00, NullRest = 1.000`).
+- **Wave 7 (`I72` Contrastive Operator-Induced Morphogenesis, `lenobox`, `n=32`, [`wave7`](campaign08_evidence/wave7_i72_morphogenesis.json)):** Using an acquired operator's empirical hit/miss boundary during silence (`Welch t >= 2.8` cross-validated) recovered hidden causal context axes buried beneath larger irrelevant clutter where unsupervised 2-means failed (`AxisCos = 0.752` vs `0.074` k-means / `0.104` random split), unlocked masked conditional operators (`CondOpCos = 0.811` vs `0.012` static global), lifted held-out Context B awakening `+28.5 pp` (`0.780` vs `0.495`), with `SplitRt = 0.000, NullFP = 0.000` in an isotropic null world.
+- **Wave 7B (`I72-R` Recursive Morphogenesis Cascade, `lenobox`, `n=32`, paired seeds, [`wave7b`](campaign08_evidence/wave7b_i72r_recursive_morph.json)):** A single unified recursive silence law (`max_depth=4`, unknown world depth) matched exact latent world complexity without over-splitting: `0.000 / 0.000 / 1.000 / 1.969` splits and `0.000 / 1.000 / 2.000 / 2.969` operators across `0/1/2/3`-regime worlds (`DeepOpCos = 0.893` vs `0.003` static global; `DeepAcc = 0.831` vs `0.483`, `+34.8 pp`; `NullFP = 0.000`).
+
+### 5. Independent Scientific Reviewer Audit & Transparent Disclosures (Waves 4–7)
+- **All 4 Reviewer Blockers Fixed & Re-Verified:** (1) Fixed Marchenko-Pastur `mp_edge` formula (`removed extra * ratio_nd`) + added Regime 2 `seq_cap` guard; (2) fixed `V9C8` `SynthNode` corruption test offsets and populated `nsy >= 1` (`v4_test_c08_integrity` now **`22/22 PASS` under ASan+UBSan**, including `v7`/`v8` rejection, `NaN` in `V9C8` rejection, and `synth.is_observed == 1` rejection); (3) removed `wt != NULL_WORLD` oracle short-circuit in Wave 6B; (4) added strict `std::isfinite` + `[0, 1]` range checks on all `V9C8` floats in `deserialize()`.
+- **Disclosed Caveats:**
+  1. **`seen_pair_hashes[64]` bounded ring wraparound:** In the 24-hour and 30-minute fixed-corpus runs, ring wraparound causes periodic revisiting of grounded pairs under evolving subspaces; these runs prove **long-horizon numerical stability, bounded `w_endo_frob` (~1.5), flat $O(1)$ latency (~28–32 µs/tick), zero null hallucination, and sustained ~75% sleep/wake rhythmicity**, not 50k distinct novel pairs.
+  2. **SHAM `c08_reframes` counter:** In `L_V9_SHAM_30M`, `c08_reframes` (`1,956`) counts Regime-2 ticks where Sanger updates are skipped (`!c08_op_sham`) because SHAM's `M_lp ≈ 0` keeps driving Regime 2.
+  3. **1-step `sel_err` on unseen `storyworld_c05`:** `FORK_SELF_30M` and `FORK_SHAM2SELF_30M` had identical `sel_err` (`0.3891` vs `0.3892`), while `COLD_FRESH_C05` was lower (`0.3585`, no prior-storyworld interference in `W_fwd`/`W_rev`).
+  4. **Wave 7/7B persistence floor:** Because `dst` retains `src`, orthogonal operators score `~0.48–0.55` on raw `HeldB_Acc`/`DeepAcc`; the persistence-free geometric metrics (`AxisCos = 0.752 vs 0.074`, `CondOpCos = 0.811 vs 0.012`, `DeepOpCos = 0.893 vs 0.003`) and `+28.5–34.8 pp` lift above persistence carry the causal weight.
+  5. **Wave 6B arithmetic aliasing & standalone status:** Wave 6B's deterministic index schedule limits reachable links to 4/16 per world (so `SHAM_LEARNED` ties `4.00` on World B with undifferentiated `[0.11, 0.21, 0.68]`); the discriminating signal is world-specific policy specialization (`[0.63, 0.16, 0.21]` vs `[0.06, 0.09, 0.85]`). Waves 6B, 7, and 7B are standalone Track A labs, not yet integrated into live `SignificanceField`.

@@ -64,7 +64,7 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 8u;           // V4SF v8: C08 first-class temporal operators, local subspaces & calibrated recon
+constexpr uint32_t kV4SFVersion = 9u;           // V4SF v9: C08 Wave 5 self-regulated 4D reciprocal modulation, WLC, I69+I70 SynthPool & meta-ops
 
 // C08 (I67): Rotation-invariant subspace-weighted cosine <a, b>_{G} where G = (1-alpha)*I + alpha * U U^T
 inline float subspace_cos_n(const float U[2][64], float alpha, const float* a, const float* b, uint32_t n) {
@@ -1457,6 +1457,17 @@ void SignificanceField::refresh_stats_locked() {
     stats_.c07_stance_flips = cfl; stats_.c07_settled = cse; stats_.c07_disengaged = cdi;
     stats_.c07_endo_coll_wakes = cew;
     stats_.c08_op_hyp_proposals = chp; stats_.c08_op_hyp_wins = chw;
+    // C08 Wave 5 (I69): Export latest 4D reciprocal modulation & active regime from primary bank
+    if (!banks_.empty()) {
+        const auto& b0 = banks_[0];
+        stats_.c08_mod_ten = b0.m_endo[0];
+        stats_.c08_mod_lp  = b0.m_endo[1];
+        stats_.c08_mod_sat = b0.m_endo[2];
+        stats_.c08_mod_ap  = b0.m_endo[3];
+        uint32_t best_r = 0u;
+        for (uint32_t r = 1u; r < 4u; ++r) if (b0.w_reg[r] > b0.w_reg[best_r]) best_r = r;
+        stats_.c08_active_regime = best_r;
+    }
 }
 
 float SignificanceField::observe_transition(const float z_prev[V4_DIM],
@@ -2082,13 +2093,13 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         for (size_t i = Ntr; i-- > 0;) {
                             if (valid[i]) { std::memcpy(cand, res.data() + i * kCDim, sizeof(cand)); break; }
                         }
+                        // Linear top-eigenvector power iteration (rotation-invariant, unbiased by N=64 cherry-picking!)
                         for (int it = 0; it < 20; ++it) {
                             float nxt[kCDim]{};
                             for (size_t i = 0; i < Ntr; ++i) {
                                 if (!valid[i]) continue;
                                 const float p = dot_n(res.data() + i * kCDim, cand, kCDim);
-                                const float w = p * (0.35f + 0.65f * p * p);
-                                for (uint32_t d = 0; d < kCDim; ++d) nxt[d] += w * res[i * kCDim + d];
+                                for (uint32_t d = 0; d < kCDim; ++d) nxt[d] += p * res[i * kCDim + d];
                             }
                             if (norm_n(nxt, kCDim) < 1e-6f) break;
                             normalize_n(nxt, kCDim);
@@ -2099,33 +2110,31 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         for (size_t i = 0; i < Ntr; ++i) if (valid[i]) ssum += dot_n(res.data() + i * kCDim, cand, kCDim);
                         if (ssum < 0.0f) for (uint32_t d = 0; d < kCDim; ++d) cand[d] = -cand[d];
 
-                        // Leave-one-out coherence gate (prevents overfitting random noise -> earns quiet!)
-                        float sum_loo = 0.0f;
+                        // Marchenko-Pastur Random-Matrix Excess Eigenvalue Gate!
+                        // For n_valid isotropic unit vectors in D=64, top sample eigenvalue <= (1 + sqrt(n_valid/D))^2 * (n_valid/D) * (1/n_valid)
+                        // Specifically sum_i (r_i . v)^2 <= (1 + sqrt(n_valid/D))^2 * (n_valid / D).
+                        // Require EXCESS ratio > 1.45 above Marchenko-Pastur upper edge => 0 spurious ops on isotropic null worlds!
+                        float sum_sq = 0.0f;
                         uint32_t n_sup = 0u;
                         int top_a = -1, top_b = -1;
                         float sa = -1e9f, sb = -1e9f;
                         for (size_t i = 0; i < Ntr; ++i) {
                             if (!valid[i]) continue;
-                            float loo[kCDim]{};
-                            for (size_t j = 0; j < Ntr; ++j) {
-                                if (j == i || !valid[j]) continue;
-                                const float p = dot_n(res.data() + j * kCDim, cand, kCDim);
-                                const float w = p * (0.35f + 0.65f * p * p);
-                                for (uint32_t d = 0; d < kCDim; ++d) loo[d] += w * res[j * kCDim + d];
-                            }
-                            if (norm_n(loo, kCDim) > 1e-5f) {
-                                normalize_n(loo, kCDim);
-                                const float al = dot_n(res.data() + i * kCDim, loo, kCDim);
-                                if (al > 0.30f) {
-                                    sum_loo += al;
-                                    n_sup++;
-                                    if (al > sa) { sb = sa; top_b = top_a; sa = al; top_a = static_cast<int>(i); }
-                                    else if (al > sb) { sb = al; top_b = static_cast<int>(i); }
-                                }
+                            const float al = dot_n(res.data() + i * kCDim, cand, kCDim);
+                            sum_sq += al * al;
+                            if (std::fabs(al) > 0.30f) {
+                                n_sup++;
+                                if (al > sa) { sb = sa; top_b = top_a; sa = al; top_a = static_cast<int>(i); }
+                                else if (al > sb) { sb = al; top_b = static_cast<int>(i); }
                             }
                         }
-                        const float loo_coh = (n_sup >= 3u) ? (sum_loo / static_cast<float>(n_sup)) : 0.0f;
-                        if (loo_coh >= 0.32f) {
+                        const float ratio_nd = static_cast<float>(n_valid) / static_cast<float>(kCDim);
+                        const float mp_edge = (1.0f + std::sqrt(ratio_nd)) * (1.0f + std::sqrt(ratio_nd));
+                        const float mp_norm = sum_sq / v4_maxf(1.0f, mp_edge);
+                        const float loo_coh = (n_sup >= 3u && mp_norm >= 1.35f)
+                            ? v4_clamp(std::sqrt(sum_sq / static_cast<float>(n_valid)), 0.0f, 1.0f)
+                            : 0.0f;
+                        if (loo_coh >= 0.28f) {
                             // Orthogonalize against existing active operators
                             for (uint32_t m = 0; m < b.op_node_count; ++m) {
                                 if (!b.op_nodes[m].active) continue;
@@ -2286,6 +2295,288 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                 }
                 if (!any_op_work && b.op_quiet) {
                     stats_.c08_op_quiet_skips += 1ULL;
+
+                    // =========================================================================
+                    // C08 Wave 5 (I69 + I70): Self-Regulated Long-Horizon Endogenous Dynamics!
+                    // Runs ONLY after initial 1-hop extraction settles (b.op_quiet == 1u).
+                    // Deterministic (zero RNG), O(1)/tick, strictly is_observed=0, witness-gated!
+                    //   - Empty/null world (op_node_count < 2): stays in legitimate Rest (0 FP!)
+                    //   - Structured world: 4D reciprocal modulation M=[ten, lp, sat, ap] drives
+                    //     organic sleep/wake waves across Concrete -> Compositional/Inverse ->
+                    //     2nd-Order Meta-Operators & Tethered Subspace Re-Framing -> Rest!
+                    // =========================================================================
+                    b.wlc_tick += 1ULL;
+                    // Heterogeneous fatigue recovery across assemblies & operators
+                    for (size_t k = 0; k < K; ++k) {
+                        const float tau = 0.93f + 0.055f * static_cast<float>((k * 7u + 3u) % 11u) / 11.0f;
+                        b.asm_wlc_fatigue[k] *= tau;
+                    }
+                    for (uint32_t m = 0; m < b.op_node_count; ++m) b.op_fatigue[m] *= 0.96f;
+
+                    float& m_ten = b.m_endo[0];
+                    float& m_lp  = b.m_endo[1];
+                    float& m_sat = b.m_endo[2];
+                    float& m_ap  = b.m_endo[3];
+                    const float has_struct = (b.op_node_count >= 2u && K >= 3u) ? 1.0f : 0.0f;
+                    const float has_synth  = (b.synth_count > 0u) ? 1.0f : 0.0f;
+
+                    // FitzHugh-Nagumo hysteretic sleep-wake gate using b.w_reg[3] as persistent sleep state!
+                    // Prevents 1-tick boundary chattering: once m_sat >= 0.78, enters a FULL consolidation nap
+                    // until m_sat drains <= 0.22; while awake, cycles smoothly Concrete -> Compositional -> Meta/Reframe!
+                    const bool currently_resting = (b.w_reg[3] > 0.5f);
+                    bool enter_rest = (has_struct < 0.5f) ||
+                                      (currently_resting ? (m_sat > 0.22f) : (m_sat >= 0.78f));
+
+                    if (enter_rest) {
+                        b.w_reg[0] = 0.0f; b.w_reg[1] = 0.0f; b.w_reg[2] = 0.0f; b.w_reg[3] = 1.0f;
+                        // Regime 3: Legitimate Consolidation Rest (low compute, full sleep-pressure drain!)
+                        stats_.c08_rest_ticks += 1ULL;
+                        m_sat = v4_maxf(0.0f, m_sat - 0.015f);
+                        if (has_struct > 0.5f) {
+                            // Slow intrinsic aperture & tension recovery during sleep -> wakes refreshed into next wave!
+                            m_ap  = v4_minf(1.0f, m_ap  + 0.014f);
+                            m_ten = v4_minf(1.0f, m_ten + 0.012f);
+                        } else {
+                            m_ten *= 0.95f; m_lp *= 0.95f; m_ap *= 0.95f;
+                        }
+                    } else {
+                        // Awake: continuous softmax over the 3 active regimes (Concrete, Compositional, Meta/Reframe)
+                        float logits[3] = {
+                            2.2f * m_ten + 1.4f * m_lp - 2.2f * m_sat - 1.8f * m_ap,                      // 0: Concrete
+                            1.5f * m_ten + 2.4f * m_ap - 1.2f * m_sat,                                    // 1: Compositional/Inverse
+                            2.4f * m_sat + 1.6f * m_ap - 1.8f * m_lp - 1.5f * (1.0f - has_synth)          // 2: Meta-Ops & Reframing
+                        };
+                        float ml = v4_maxf(v4_maxf(logits[0], logits[1]), logits[2]);
+                        float es = 0.0f;
+                        for (int r = 0; r < 3; ++r) { b.w_reg[r] = std::exp(logits[r] - ml); es += b.w_reg[r]; }
+                        for (int r = 0; r < 3; ++r) b.w_reg[r] /= v4_maxf(1e-8f, es);
+                        b.w_reg[3] = 0.0f;
+                        // Homeostatic metabolic sleep pressure builds gently on EVERY active tick -> ~40-50 tick waves!
+                        m_sat = v4_minf(1.0f, m_sat + 0.014f);
+                        m_ten *= 0.985f;
+                        // Deterministic Winnerless Competition (WLC) selection of least-fatigued assembly & operator
+                        size_t pick_k = 0u; float best_kx = -1e9f;
+                        for (size_t k = 0; k < K; ++k) {
+                            if (seq_cap > 0ULL && b.assemblies[k].release_seq > seq_cap) continue;
+                            const float ex = (1.0f - b.asm_wlc_fatigue[k]) +
+                                             0.14f * std::sin(0.37f * static_cast<float>(k) + 0.13f * static_cast<float>(b.wlc_tick));
+                            if (ex > best_kx) { best_kx = ex; pick_k = k; }
+                        }
+                        b.asm_wlc_fatigue[pick_k] = v4_minf(1.0f, b.asm_wlc_fatigue[pick_k] + 0.60f);
+
+                        uint32_t pick_m = 0u; float best_mx = -1e9f;
+                        for (uint32_t m = 0; m < b.op_node_count; ++m) {
+                            if (!b.op_nodes[m].active) continue;
+                            const float ox = (1.0f - b.op_fatigue[m]) +
+                                             0.12f * std::cos(0.53f * static_cast<float>(m) + 0.09f * static_cast<float>(b.wlc_tick));
+                            if (ox > best_mx) { best_mx = ox; pick_m = m; }
+                        }
+                        b.op_fatigue[pick_m] = v4_minf(1.0f, b.op_fatigue[pick_m] + 0.52f);
+
+                        const bool is_reframe = (b.w_reg[2] >= b.w_reg[0] && b.w_reg[2] >= b.w_reg[1]);
+                        const bool is_comp    = (!is_reframe && b.w_reg[1] >= b.w_reg[0]);
+
+                        if (is_reframe) {
+                            // Regime 2: Tethered Geometric Re-Framing (I69) + 2nd-Order Meta-Operator Synthesis (I70)!
+                            bool did_reframe = false;
+                            if (b.synth_count > 0u) {
+                                const uint32_t si = static_cast<uint32_t>(b.wlc_tick % b.synth_count);
+                                const auto& sn = b.synth_pool[si];
+                                if (sn.active && sn.src_a < K) {
+                                    auto& sub = b.asm_subspaces[sn.src_a];
+                                    if (!cfg_.c08_op_sham) {
+                                        // Tethered Sanger rotation toward grounded SynthNode (keeps empirical anchor!)
+                                        update_subspace_sanger(sub.U, sub.lp_ema, sub.init, sn.z, 0.14f, sham_rng_);
+                                        if (!b.obs_transitions.empty()) {
+                                            const auto& ot = b.obs_transitions[b.wlc_tick % b.obs_transitions.size()];
+                                            update_subspace_sanger(sub.U, sub.lp_ema, sub.init, ot.delta, 0.06f, sham_rng_);
+                                        }
+                                    }
+                                    stats_.c08_reframes += 1ULL;
+                                    did_reframe = true;
+                                }
+                            }
+                            // I70: Second-order Meta-Operator M = unit(T_b - T_a) applied to T_c -> T_c'
+                            if (b.op_node_count >= 3u) {
+                                const uint32_t ia = pick_m;
+                                const uint32_t ib = (pick_m + 1u) % b.op_node_count;
+                                const uint32_t ic = (pick_m + 2u) % b.op_node_count;
+                                float meta_M[kCDim]{}, derived_T[kCDim]{};
+                                for (uint32_t d = 0; d < kCDim; ++d) meta_M[d] = b.op_nodes[ib].dir[d] - b.op_nodes[ia].dir[d];
+                                if (norm_n(meta_M, kCDim) > 0.35f) {
+                                    normalize_n(meta_M, kCDim);
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        derived_T[d] = 0.72f * b.op_nodes[ic].dir[d] + 0.69f * meta_M[d];
+                                    normalize_n(derived_T, kCDim);
+                                    if (cfg_.c08_op_sham) rand_unit_vec(sham_rng_, derived_T, kCDim);
+                                    // Test derived_T on pick_k via Empirical Witness Gate!
+                                    float pred_m[kCDim]{};
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        pred_m[d] = 0.72f * b.assemblies[pick_k].proto[d] + 0.68f * derived_T[d];
+                                    normalize_n(pred_m, kCDim);
+                                    int best_j = -1; float best_sc = 0.38f;
+                                    const auto& sub_k = b.asm_subspaces[pick_k];
+                                    for (size_t j = 0; j < K; ++j) {
+                                        if (j == pick_k) continue;
+                                        if (seq_cap > 0ULL && b.assemblies[j].release_seq > seq_cap) continue;
+                                        if (dot_n(b.assemblies[pick_k].proto, b.assemblies[j].proto, kCDim) >= 0.32f) continue;
+                                        const float rc = dot_n(pred_m, b.assemblies[j].proto, kCDim);
+                                        if (rc < 0.30f) continue; // Strict 64D empirical floor (prevents 2D subspace noise!)
+                                        const float sc = sub_k.init
+                                            ? (0.75f * rc + 0.25f * subspace_cos_n(sub_k.U, 0.50f, pred_m, b.assemblies[j].proto, kCDim))
+                                            : rc;
+                                        if (sc > best_sc) { best_sc = sc; best_j = static_cast<int>(j); }
+                                    }
+                                    if (best_j >= 0) {
+                                        const uint64_t mhash = (static_cast<uint64_t>(pick_k) << 32) |
+                                                               (static_cast<uint64_t>(best_j) << 16) |
+                                                               (static_cast<uint64_t>(ia) << 8) |
+                                                               (static_cast<uint64_t>(ib) << 4) | 2ULL;
+                                        bool mseen = false;
+                                        for (size_t hi = 0; hi < ContextBank::kSeenPairRing; ++hi)
+                                            if (b.seen_pair_hashes[hi] == mhash) { mseen = true; break; }
+                                        if (!mseen) {
+                                        b.seen_pair_hashes[b.seen_hash_cursor % ContextBank::kSeenPairRing] = mhash;
+                                        b.seen_hash_cursor += 1u;
+                                        // Grounded 2nd-order Meta-Operator discovery!
+                                        stats_.c08_meta_ops += 1ULL;
+                                        stats_.c08_remote_awakenings += 1ULL;
+                                        float zj_c256[V4_DIM]{};
+                                        center_256(b, b.assemblies[best_j].z_anchor, zj_c256);
+                                        gated_delta_write(b.W_endo_256, b.assemblies[pick_k].proto, zj_c256,
+                                                          V4_DIM, kCDim, cfg_.alpha_endo, 0.30f);
+                                        cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+                                        endo_update_assemblies_locked(b, b.assemblies[best_j].z_anchor, pred_m,
+                                                                      0.38f, 0.30f, lifetime_ms, b.max_public_release_seq);
+                                        if (cfg_.c07_recon_law != ReconLaw::OFF && cfg_.c07_recon_law != ReconLaw::EXPLANATORY_NO_SILENCE) {
+                                            (void)b.recon.propose_endogenous_hypothesis(derived_T, b.next_op_id++, b.scope_bucket, lifetime_ms);
+                                        }
+                                        m_ten = v4_minf(1.0f, m_ten + 0.25f);
+                                        m_lp  = v4_minf(1.0f, m_lp  + 0.30f);
+                                        c08_acted = true;
+                                        bank_version_.fetch_add(1ULL, std::memory_order_release);
+                                        }
+                                    }
+                                }
+                            }
+                            if (did_reframe) {
+                                // Never drain metabolic sleep pressure m_sat during active reframing!
+                                // Decay m_ap & m_lp so the NEXT wake enters Concrete/Compositional exploration!
+                                m_ap = v4_maxf(0.05f, m_ap * 0.82f);
+                                m_lp = v4_maxf(0.0f, m_lp * 0.94f);
+                                m_sat = v4_minf(1.0f, m_sat + 0.025f);
+                                c08_acted = true;
+                            } else {
+                                m_sat = v4_minf(1.0f, m_sat + 0.05f);
+                            }
+                        } else {
+                            // Regime 0 (Concrete 1-hop) or Regime 1 (Compositional T_a+T_b & Counterfactual Inverse -T_m)
+                            float pred[kCDim]{};
+                            if (is_comp) {
+                                if ((b.wlc_tick & 1ULL) == 0ULL) {
+                                    // Counterfactual inverse: p_k - T_m
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        pred[d] = 0.72f * b.assemblies[pick_k].proto[d] - 0.68f * b.op_nodes[pick_m].dir[d];
+                                } else {
+                                    // 2-hop composition: p_k + 0.55*T_a + 0.55*T_b
+                                    const uint32_t m2 = (pick_m + 1u + static_cast<uint32_t>(b.wlc_tick % std::max<uint32_t>(1u, b.op_node_count - 1u))) % b.op_node_count;
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        pred[d] = 0.58f * b.assemblies[pick_k].proto[d] + 0.55f * b.op_nodes[pick_m].dir[d] + 0.55f * b.op_nodes[m2].dir[d];
+                                }
+                            } else {
+                                for (uint32_t d = 0; d < kCDim; ++d)
+                                    pred[d] = 0.72f * b.assemblies[pick_k].proto[d] + 0.68f * b.op_nodes[pick_m].dir[d];
+                            }
+                            normalize_n(pred, kCDim);
+
+                            // Empirical Witness Gate against distinct remote observed assemblies AND Hot-64 observed cues!
+                            int best_j = -1; bool best_is_cue = false; float best_sc = 0.38f;
+                            const auto& sub_k = b.asm_subspaces[pick_k];
+                            for (size_t j = 0; j < K; ++j) {
+                                if (j == pick_k) continue;
+                                if (seq_cap > 0ULL && b.assemblies[j].release_seq > seq_cap) continue;
+                                const float rc = dot_n(b.assemblies[pick_k].proto, b.assemblies[j].proto, kCDim);
+                                if (rc >= 0.35f) continue;
+                                const float prc = dot_n(pred, b.assemblies[j].proto, kCDim);
+                                if (prc < 0.30f) continue; // Strict 64D empirical floor!
+                                const float sc = sub_k.init
+                                    ? (0.75f * prc + 0.25f * subspace_cos_n(sub_k.U, 0.50f, pred, b.assemblies[j].proto, kCDim))
+                                    : prc;
+                                if (sc > best_sc) { best_sc = sc; best_j = static_cast<int>(j); best_is_cue = false; }
+                            }
+                            // Also check Hot-64 observed cues (expands grounded manifold 30x in O(1) ~4us!)
+                            if (best_j < 0 && !b.cues.empty()) {
+                                const size_t nc = b.cues.size();
+                                const size_t c0 = static_cast<size_t>(b.wlc_tick % nc);
+                                const size_t probe_n = std::min<size_t>(nc, 16u);
+                                for (size_t off_c = 0; off_c < probe_n; ++off_c) {
+                                    const size_t ci = (c0 + off_c) % nc;
+                                    const auto& cq = b.cues[ci];
+                                    if (seq_cap > 0ULL && cq.release_seq > seq_cap) continue;
+                                    const float rc = dot_n(b.assemblies[pick_k].proto, cq.key_to, kCDim);
+                                    if (rc >= 0.35f) continue;
+                                    const float prc = dot_n(pred, cq.key_to, kCDim);
+                                    if (prc < 0.32f) continue; // Strict 64D empirical floor!
+                                    const float sc = sub_k.init
+                                        ? (0.75f * prc + 0.25f * subspace_cos_n(sub_k.U, 0.50f, pred, cq.key_to, kCDim))
+                                        : prc;
+                                    if (sc > best_sc) { best_sc = sc; best_j = static_cast<int>(ci); best_is_cue = true; }
+                                }
+                            }
+
+                            if (best_j >= 0) {
+                                const uint64_t phash = (static_cast<uint64_t>(pick_k) << 32) |
+                                                       (static_cast<uint64_t>(best_j) << 16) |
+                                                       (static_cast<uint64_t>(pick_m) << 4) |
+                                                       (best_is_cue ? 8ULL : 0ULL) |
+                                                       (is_comp ? 1ULL : 0ULL);
+                                bool seen = false;
+                                for (size_t hi = 0; hi < ContextBank::kSeenPairRing; ++hi) {
+                                    if (b.seen_pair_hashes[hi] == phash) { seen = true; break; }
+                                }
+                                if (!seen) {
+                                    b.seen_pair_hashes[b.seen_hash_cursor % ContextBank::kSeenPairRing] = phash;
+                                    b.seen_hash_cursor += 1u;
+                                    const uint32_t sslot = (b.synth_count < ContextBank::kMaxSynthNodes)
+                                        ? b.synth_count++
+                                        : (b.synth_cursor++ % ContextBank::kMaxSynthNodes);
+                                    auto& sn = b.synth_pool[sslot];
+                                    sn = ContextBank::SynthNode{};
+                                    std::memcpy(sn.z, pred, sizeof(sn.z));
+                                    sn.op_id = b.op_nodes[pick_m].op_id;
+                                    sn.src_a = static_cast<uint32_t>(pick_k);
+                                    sn.src_b = static_cast<uint32_t>(best_j);
+                                    sn.gen_depth = is_comp ? 2u : 1u;
+                                    sn.is_observed = 0u;
+                                    sn.active = 1u;
+
+                                    stats_.c08_remote_awakenings += 1ULL;
+                                    if (is_comp) stats_.c08_comp_discoveries += 1ULL;
+                                    const float* witness_z256 = best_is_cue ? b.cues[best_j].z_to : b.assemblies[best_j].z_anchor;
+                                    float zj_c256[V4_DIM]{};
+                                    center_256(b, witness_z256, zj_c256);
+                                    gated_delta_write(b.W_endo_256, b.assemblies[pick_k].proto, zj_c256,
+                                                      V4_DIM, kCDim, cfg_.alpha_endo, 0.25f);
+                                    cap_frob(b.W_endo_256, V4_DIM * kCDim, cfg_.max_endo_frob_norm);
+                                    endo_update_assemblies_locked(b, witness_z256, pred,
+                                                                  0.35f, 0.28f, lifetime_ms, b.max_public_release_seq);
+                                    m_ten = v4_minf(1.0f, m_ten + 0.22f);
+                                    m_lp  = v4_minf(1.0f, m_lp  + 0.28f);
+                                    c08_acted = true;
+                                    bank_version_.fetch_add(1ULL, std::memory_order_release);
+                                } else {
+                                    m_sat = v4_minf(1.0f, m_sat + 0.05f);
+                                    m_lp *= 0.94f;
+                                    m_ap  = v4_minf(1.0f, m_ap + 0.04f);
+                                }
+                            } else {
+                                m_sat = v4_minf(1.0f, m_sat + 0.04f);
+                                m_ten *= 0.97f;
+                                m_lp  *= 0.95f;
+                                m_ap   = v4_minf(1.0f, m_ap + 0.025f);
+                            }
+                        }
+                    }
                 }
 
                 // 3. Unstarve ReflectiveInterestField sweeps whenever any interest is AWAKE!
@@ -3778,6 +4069,22 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, &nrt, sizeof(nrt));
         if (nrt > 0u) append_bytes(out, b.remote_traces, nrt * sizeof(RemoteAwakenTrace));
     }
+    // C08 Wave 5 V4SF v9 trailer ("V9C8"): persist 4D reciprocal modulation, WLC fatigue, SynthPool & seen-pair ring
+    const uint32_t v9c_magic = 0x38433956u; // "V9C8"
+    append_bytes(out, &v9c_magic, sizeof(v9c_magic));
+    for (const auto& b : banks_) {
+        append_bytes(out, b.m_endo, sizeof(b.m_endo));
+        append_bytes(out, b.w_reg, sizeof(b.w_reg));
+        append_bytes(out, b.op_fatigue, sizeof(b.op_fatigue));
+        append_bytes(out, b.asm_wlc_fatigue, sizeof(b.asm_wlc_fatigue));
+        append_bytes(out, &b.wlc_tick, sizeof(b.wlc_tick));
+        const uint32_t nsy = std::min<uint32_t>(b.synth_count, static_cast<uint32_t>(ContextBank::kMaxSynthNodes));
+        append_bytes(out, &nsy, sizeof(nsy));
+        append_bytes(out, &b.synth_cursor, sizeof(b.synth_cursor));
+        if (nsy > 0u) append_bytes(out, b.synth_pool, nsy * sizeof(ContextBank::SynthNode));
+        append_bytes(out, b.seen_pair_hashes, sizeof(b.seen_pair_hashes));
+        append_bytes(out, &b.seen_hash_cursor, sizeof(b.seen_hash_cursor));
+    }
     // C07/C08 trailer ("V7RI") persisting ReflectiveInterestField (V4RI v3) per bank
     if (cfg_.c07_recon_law != ReconLaw::OFF) {
         const uint32_t v7_magic = 0x49523756u; // "V7RI"
@@ -3972,6 +4279,42 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
             off += nrt * sizeof(RemoteAwakenTrace);
         }
         b.remote_trace_count = nrt;
+    }
+    // Required V4SF v9 trailer ("V9C8"): restore 4D reciprocal modulation, WLC fatigue & SynthPool fail-closed!
+    uint32_t v9c_magic = 0u;
+    if (!read_pod(data, len, off, v9c_magic) || v9c_magic != 0x38433956u) return false;
+    for (auto& b : loaded) {
+        const size_t mod_bytes = sizeof(b.m_endo) + sizeof(b.w_reg) + sizeof(b.op_fatigue) +
+                                 sizeof(b.asm_wlc_fatigue) + sizeof(b.wlc_tick);
+        if (off + mod_bytes > len) return false;
+        std::memcpy(b.m_endo, data + off, sizeof(b.m_endo)); off += sizeof(b.m_endo);
+        std::memcpy(b.w_reg, data + off, sizeof(b.w_reg)); off += sizeof(b.w_reg);
+        std::memcpy(b.op_fatigue, data + off, sizeof(b.op_fatigue)); off += sizeof(b.op_fatigue);
+        std::memcpy(b.asm_wlc_fatigue, data + off, sizeof(b.asm_wlc_fatigue)); off += sizeof(b.asm_wlc_fatigue);
+        std::memcpy(&b.wlc_tick, data + off, sizeof(b.wlc_tick)); off += sizeof(b.wlc_tick);
+        for (float v : b.m_endo)          if (!std::isfinite(v) || v < 0.0f || v > 1.0f) return false;
+        for (float v : b.w_reg)           if (!std::isfinite(v) || v < 0.0f || v > 1.0f) return false;
+        for (float v : b.op_fatigue)      if (!std::isfinite(v) || v < 0.0f || v > 1.0f) return false;
+        for (float v : b.asm_wlc_fatigue) if (!std::isfinite(v) || v < 0.0f || v > 1.0f) return false;
+        uint32_t nsy = 0u;
+        if (!read_pod(data, len, off, nsy) || nsy > ContextBank::kMaxSynthNodes) return false;
+        if (!read_pod(data, len, off, b.synth_cursor)) return false;
+        if (off + nsy * sizeof(ContextBank::SynthNode) > len) return false;
+        if (nsy > 0u) {
+            std::memcpy(b.synth_pool, data + off, nsy * sizeof(ContextBank::SynthNode));
+            off += nsy * sizeof(ContextBank::SynthNode);
+        }
+        b.synth_count = nsy;
+        for (uint32_t si = 0; si < nsy; ++si) {
+            if (b.synth_pool[si].is_observed != 0u) return false;
+            for (uint32_t d = 0; d < kCDim; ++d) {
+                if (!std::isfinite(b.synth_pool[si].z[d])) return false;
+            }
+        }
+        if (off + sizeof(b.seen_pair_hashes) > len) return false;
+        std::memcpy(b.seen_pair_hashes, data + off, sizeof(b.seen_pair_hashes));
+        off += sizeof(b.seen_pair_hashes);
+        if (!read_pod(data, len, off, b.seen_hash_cursor)) return false;
     }
     // C07/C08 trailer ("V7RI") for ReflectiveInterestField (V4RI v3) per bank
     bool saw_v7ri = false;

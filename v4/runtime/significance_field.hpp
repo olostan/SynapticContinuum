@@ -166,6 +166,15 @@ struct SignificanceStats {
     uint64_t c08_op_hyp_wins         = 0;     // C08 (I68): endogenous operator hypotheses winning against observed clues
     uint64_t c08_op_quiet_skips      = 0;     // C08: earned-quiet skips once operator extraction & application saturate
     uint64_t c08_op_pred_hits        = 0;     // C08: silence-time matured-operator writes into W_endo_256 (is_observed=0)
+    uint64_t c08_comp_discoveries    = 0;     // C08 (I69): Regime-1 compositional/inverse grounded discoveries (is_observed=0)
+    uint64_t c08_meta_ops            = 0;     // C08 (I70): Regime-2 2nd-order meta-operators synthesized (T_a -> T_b)
+    uint64_t c08_reframes            = 0;     // C08 (I69): Regime-2 geometric re-framing updates of local subspaces U_k
+    uint64_t c08_rest_ticks          = 0;     // C08 (I69): Regime-3 legitimate self-regulated consolidation rest ticks
+    float    c08_mod_ten             = 0.0f;  // C08 (I69): 4D reciprocal modulation — epistemic tension
+    float    c08_mod_lp              = 0.0f;  // C08 (I69): 4D reciprocal modulation — learning progress
+    float    c08_mod_sat             = 0.0f;  // C08 (I69): 4D reciprocal modulation — local satiation
+    float    c08_mod_ap              = 0.0f;  // C08 (I69): 4D reciprocal modulation — metaregulatory aperture
+    uint32_t c08_active_regime       = 0u;    // C08 (I69): dominant regime (0=concrete, 1=comp, 2=reframe/meta, 3=rest)
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -626,6 +635,29 @@ private:
         AsmSubspace                  asm_subspaces[kSigMaxAssemblies]{};
         RemoteAwakenTrace            remote_traces[kMaxRemoteTraces]{};
         uint32_t                     remote_trace_count = 0u;
+        // C08 Wave 5 (I69 + I70): 4D Self-Regulated Reciprocal Modulation, WLC Itinerancy & Grounded SynthPool
+        static constexpr size_t      kMaxSynthNodes     = 32u;
+        static constexpr size_t      kSeenPairRing      = 64u;
+        struct SynthNode {
+            float    z[kCDim]{};
+            uint64_t op_id       = 0ULL;
+            uint32_t src_a       = 0u;
+            uint32_t src_b       = 0u;
+            uint8_t  gen_depth   = 1u;
+            uint8_t  is_observed = 0u; // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active      = 0u;
+            uint8_t  pad[5]{};
+        };
+        float                        m_endo[4]{0.45f, 0.40f, 0.05f, 0.10f}; // [ten, lp, sat, ap]
+        float                        w_reg[4]{0.65f, 0.15f, 0.10f, 0.10f};  // [concrete, comp, reframe, rest]
+        float                        op_fatigue[kMaxOpNodes]{};
+        float                        asm_wlc_fatigue[kSigMaxAssemblies]{};
+        uint64_t                     wlc_tick           = 0ULL;
+        SynthNode                    synth_pool[kMaxSynthNodes]{};
+        uint32_t                     synth_count        = 0u;
+        uint32_t                     synth_cursor       = 0u;
+        uint64_t                     seen_pair_hashes[kSeenPairRing]{};
+        uint32_t                     seen_hash_cursor   = 0u;
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };

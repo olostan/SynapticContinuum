@@ -1,0 +1,12 @@
+{
+  "experiment": "c08_wave7_i72_contrastive_morphogenesis",
+  "n_trials": 32,
+  "arms": {
+    "C08_I72_MORPHOGENESIS": {"split_rate": 0.875, "axis_cos": 0.751963, "cond_op_cos": 0.811055, "heldout_b_acc": 0.779688, "heldout_a_acc": 1, "null_fp_rate": 0},
+    "STATIC_GLOBAL_OP": {"split_rate": 0, "axis_cos": 0, "cond_op_cos": 0.0117828, "heldout_b_acc": 0.495313, "heldout_a_acc": 1, "null_fp_rate": 0},
+    "UNSUPERVISED_KMEANS_2": {"split_rate": 1, "axis_cos": 0.0741217, "cond_op_cos": 0.204969, "heldout_b_acc": 0.535938, "heldout_a_acc": 1, "null_fp_rate": 0},
+    "RANDOM_SPLIT_CTRL": {"split_rate": 1, "axis_cos": 0.103671, "cond_op_cos": 0.23726, "heldout_b_acc": 0.534375, "heldout_a_acc": 1, "null_fp_rate": 0},
+    "SHAM_OP_MORPH": {"split_rate": 0, "axis_cos": 0, "cond_op_cos": 0.0424594, "heldout_b_acc": 0.44375, "heldout_a_acc": 0.579687, "null_fp_rate": 0},
+    "NULL_ISOTROPIC_WORLD": {"split_rate": 0, "axis_cos": 0, "cond_op_cos": 0, "heldout_b_acc": 0, "heldout_a_acc": 0, "null_fp_rate": 0}
+  }
+}

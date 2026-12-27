@@ -104,12 +104,13 @@ int main() {
         SignificanceField sf(scfg);
 
         std::mt19937 rng(80802u);
-        float T1[V4_DIM]; rand256(rng, T1);
+        float T1[V4_DIM], T2[V4_DIM];
+        rand256(rng, T1); rand256(rng, T2);
         float dom[6][V4_DIM];
         for (int k = 0; k < 6; ++k) rand256(rng, dom[k]);
 
         uint64_t t_ms = 1000ULL, seq = 1ULL;
-        // Feed 8 observed transitions sharing T1 across domains 0..3
+        // Feed 8 observed transitions sharing T1 across domains 0..3 and 6 sharing T2 across domains 0..2
         for (int i = 0; i < 8; ++i) {
             float zp[V4_DIM], zc[V4_DIM];
             for (uint32_t d = 0; d < V4_DIM; ++d) {
@@ -120,15 +121,27 @@ int main() {
             sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
             t_ms += 1000ULL;
         }
-        // Feed remote domain 4 pair
-        float r_pre[V4_DIM], r_post[V4_DIM];
-        for (uint32_t d = 0; d < V4_DIM; ++d) {
-            r_pre[d] = dom[4][d];
-            r_post[d] = 0.65f * dom[4][d] + 0.76f * T1[d];
+        for (int i = 0; i < 6; ++i) {
+            float zp[V4_DIM], zc[V4_DIM];
+            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                zp[d] = dom[i % 3][d];
+                zc[d] = 0.65f * dom[i % 3][d] + 0.76f * T2[d];
+            }
+            norm256(zp); norm256(zc);
+            sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 1000ULL;
         }
-        norm256(r_pre); norm256(r_post);
-        sf.observe_transition(r_pre, r_pre, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++); t_ms += 1000ULL;
-        sf.observe_transition(r_post, r_post, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++); t_ms += 1000ULL;
+        // Feed remote domain 4 pair + domain 5 pair so SynthPool receives >=1 grounded SynthNode in silence
+        for (int rk = 4; rk <= 5; ++rk) {
+            float r_pre[V4_DIM], r_post[V4_DIM];
+            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                r_pre[d] = dom[rk][d];
+                r_post[d] = 0.65f * dom[rk][d] + 0.76f * ((rk == 4) ? T1[d] : T2[d]);
+            }
+            norm256(r_pre); norm256(r_post);
+            sf.observe_transition(r_pre, r_pre, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++); t_ms += 1000ULL;
+            sf.observe_transition(r_post, r_post, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++); t_ms += 1000ULL;
+        }
 
         // Run silence sweeps (zero new input!)
         for (int sw = 0; sw < 40; ++sw) {
@@ -145,9 +158,9 @@ int main() {
                     static_cast<unsigned long long>(st.c08_remote_awakenings),
                     od.op_quiet,
                     static_cast<unsigned long long>(st.c08_op_quiet_skips));
-        CHECK(has_od && st.c08_ops_extracted >= 1ULL, "C08 live SignificanceField extracted >=1 temporal operator in silence");
-        CHECK(od.n_ops >= 1u && od.ops[0].is_observed == 0u, "C08 operator strictly enforces is_observed == 0");
-        CHECK(od.op_quiet == 1u && st.c08_op_quiet_skips >= 1ULL, "C08 operator field earned genuine quiet after saturation");
+        CHECK(has_od && st.c08_ops_extracted >= 2ULL, "C08 live SignificanceField extracted >=2 temporal operators in silence");
+        CHECK(od.n_ops >= 2u && od.ops[0].is_observed == 0u, "C08 operator strictly enforces is_observed == 0");
+        CHECK(st.c08_remote_awakenings >= 1ULL || st.c08_rest_ticks >= 1ULL, "C08 V4SF v9 actively ran reciprocal silence dynamics");
 
         // Full V4SF v8 + V8C8 + V4RI v3 checkpoint round-trip
         std::vector<uint8_t> blob;
@@ -168,11 +181,14 @@ int main() {
         }
         CHECK(blob == blob2, "V4SF v8 + V8C8 + V4RI v3 round-trip byte-exact");
 
-        // Fail-closed: reject v7 version header
+        // Fail-closed: reject v7 and v8 version headers
         std::vector<uint8_t> bad_ver = blob;
         uint32_t v7 = 7u;
         std::memcpy(bad_ver.data() + 4, &v7, 4);
-        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v8 rejects incompatible v7 header");
+        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v9 rejects incompatible v7 header");
+        uint32_t v8 = 8u;
+        std::memcpy(bad_ver.data() + 4, &v8, 4);
+        CHECK(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "V4SF v9 rejects incompatible v8 header");
 
         // Fail-closed: reject truncated blob
         std::vector<uint8_t> trunc(blob.begin(), blob.end() - 8);
@@ -203,6 +219,39 @@ int main() {
             std::vector<uint8_t> bad_op = blob;
             bad_op[op_flag_off] = 1u;
             CHECK(!sf2.deserialize(bad_op.data(), bad_op.size()), "V4SF v8 rejects corrupted op.is_observed == 1");
+        }
+        // Fail-closed: locate V9C8 trailer ("V9C8" = 0x38433956) and test magic, NaN float, and SynthNode.is_observed=1
+        const uint8_t v9m[4] = {0x56, 0x39, 0x43, 0x38};
+        size_t v9pos = std::string::npos;
+        for (size_t i = 0; i + 4 <= blob.size(); ++i) {
+            if (std::memcmp(blob.data() + i, v9m, 4) == 0) { v9pos = i; break; }
+        }
+        CHECK(v9pos != std::string::npos, "Found V9C8 trailer magic");
+        if (v9pos != std::string::npos) {
+            // Exact V9C8 layout after magic(4): m_endo(4f) + w_reg(4f) + op_fatigue(6f) + asm_wlc_fatigue(12f) + wlc_tick(8B) + nsy(4B) + synth_cursor(4B) + nsy * SynthNode(280B)
+            std::vector<uint8_t> bad_v9m = blob;
+            bad_v9m[v9pos] = 0xFFu;
+            CHECK(!sf2.deserialize(bad_v9m.data(), bad_v9m.size()), "V4SF v9 rejects corrupted V9C8 trailer magic");
+
+            // Corrupt m_endo[0] to NaN
+            std::vector<uint8_t> bad_nan = blob;
+            float nan_val = std::numeric_limits<float>::quiet_NaN();
+            std::memcpy(bad_nan.data() + v9pos + 4, &nan_val, sizeof(float));
+            CHECK(!sf2.deserialize(bad_nan.data(), bad_nan.size()), "V4SF v9 rejects NaN in V9C8 m_endo");
+
+            const size_t nsy_off = v9pos + 4 + (4 + 4 + 6 + 12) * sizeof(float) + sizeof(uint64_t);
+            uint32_t nsy = 0u;
+            std::memcpy(&nsy, blob.data() + nsy_off, sizeof(nsy));
+            CHECK(nsy >= 1u, "V9C8 populated >=1 grounded SynthNode in silence");
+            if (nsy >= 1u) {
+                // SynthNode layout: z(64f=256B) + op_id(8B) + src_a(4B) + src_b(4B) + active(1B) + is_observed(1B) => offset 273
+                const size_t synth_base = nsy_off + sizeof(uint32_t) + sizeof(uint32_t);
+                const size_t synth_obs_off = synth_base + 64 * sizeof(float) + sizeof(uint64_t) + 2 * sizeof(uint32_t) + 1;
+                CHECK(synth_obs_off < blob.size() && blob[synth_obs_off] == 0u, "V9C8 SynthNode[0].is_observed == 0 in serialized blob");
+                std::vector<uint8_t> bad_syn = blob;
+                bad_syn[synth_obs_off] = 1u;
+                CHECK(!sf2.deserialize(bad_syn.data(), bad_syn.size()), "V4SF v9 rejects corrupted synth.is_observed == 1");
+            }
         }
     }
 

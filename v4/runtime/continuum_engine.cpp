@@ -3698,6 +3698,15 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c08_op_hyp_wins = sfs.c08_op_hyp_wins;
         metrics_.c08_op_quiet_skips = sfs.c08_op_quiet_skips;
         metrics_.c08_op_pred_hits = sfs.c08_op_pred_hits;
+        metrics_.c08_comp_discoveries = sfs.c08_comp_discoveries;
+        metrics_.c08_meta_ops = sfs.c08_meta_ops;
+        metrics_.c08_reframes = sfs.c08_reframes;
+        metrics_.c08_rest_ticks = sfs.c08_rest_ticks;
+        metrics_.c08_mod_ten = sfs.c08_mod_ten;
+        metrics_.c08_mod_lp = sfs.c08_mod_lp;
+        metrics_.c08_mod_sat = sfs.c08_mod_sat;
+        metrics_.c08_mod_ap = sfs.c08_mod_ap;
+        metrics_.c08_active_regime = sfs.c08_active_regime;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

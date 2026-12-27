@@ -498,6 +498,15 @@ struct EngineMetrics {
     uint64_t c08_op_hyp_wins             = 0;
     uint64_t c08_op_quiet_skips          = 0;
     uint64_t c08_op_pred_hits            = 0;
+    uint64_t c08_comp_discoveries        = 0;
+    uint64_t c08_meta_ops                = 0;
+    uint64_t c08_reframes                = 0;
+    uint64_t c08_rest_ticks              = 0;
+    float    c08_mod_ten                 = 0.0f;
+    float    c08_mod_lp                  = 0.0f;
+    float    c08_mod_sat                 = 0.0f;
+    float    c08_mod_ap                  = 0.0f;
+    uint32_t c08_active_regime           = 0u;
 
     std::string backend_name;
     std::string device_name;
