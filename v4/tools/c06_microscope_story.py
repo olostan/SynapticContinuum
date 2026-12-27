@@ -111,8 +111,15 @@ def main() -> None:
     for k, v in enumerate(vignettes[: args.max_vignettes]):
         print(f"\n  [{k+1}] origin={v['origin']} | lifetime_ms={v['lifetime_ms']} | in_silence={v['in_silence']} | "
               f"max_rel_seq={v['max_public_release_seq']} | score/drive={v['revival_sim_or_drive']}")
-        print(f"      EXACT genealogy (cue_seq={v['exact_cue_seq']}): {v['exact_cue_text']}")
-        print(f"      Nearest prefix-locked anchor (id={v['nearest_prefix_anchor_id']}, cos={v['nearest_prefix_anchor_cos']}): "
+        if v["origin"] == "cmod_endo_retro":
+            print(f"      Revived DormantCue (revival_cue_seq={v['exact_cue_seq']}; split-relative): {v['exact_cue_text']}")
+        elif v["origin"] == "c06_endo_synth_expr":
+            print(f"      Primary assembly anchor (anchor_release_seq={v['exact_cue_seq']}; split-relative; "
+                  f"coalition constituents & synthesis_ms not logged in v6): {v['exact_cue_text']}")
+        else:
+            print(f"      Assembly anchor (anchor_release_seq={v['exact_cue_seq']}; split-relative): {v['exact_cue_text']}")
+        print(f"      Nearest released semantic projection (id={v['nearest_prefix_anchor_id']}, "
+              f"cos={v['nearest_prefix_anchor_cos']}; NOT proven causal retrieval): "
               f"{v['nearest_prefix_anchor_text']}")
 
 

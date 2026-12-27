@@ -261,7 +261,20 @@ void test_per_assembly_m_hist_immutability_and_silence_relaxation() {
             }
         }
     }
-    printf("PASS test_per_assembly_m_hist_immutability_and_silence_relaxation (latched=%u, max_drift=0.000000)\n", latched);
+    // Non-(1,1) scope/time-domain regression for inspect_bank_assemblies(time_domain_id, scope_kind):
+    // bank lookup must use (scope_bucket_of(scope_kind), time_domain_id), not reversed (td, sb).
+    SignificanceField::BankAssemblyDiag non11_empty{};
+    assert(!sf.inspect_bank_assemblies(2u, 3u, non11_empty));
+    t += 1500ULL; ++seq;
+    sf.observe_transition(v[4].data(), v[5].data(), 2u, 3u, 2u, 3u, false, 0.0f, t, seq);
+    SignificanceField::BankAssemblyDiag non11_found{};
+    assert(sf.inspect_bank_assemblies(2u, 3u, non11_found));
+    assert(non11_found.n_assemblies == 1u);
+    assert(non11_found.slots[0].anchor_release_seq == seq);
+    // Swapped (td=3, scope=2) must NOT alias (td=2, scope=3)
+    SignificanceField::BankAssemblyDiag swapped{};
+    assert(!sf.inspect_bank_assemblies(3u, 2u, swapped));
+    printf("PASS test_per_assembly_m_hist_immutability_and_silence_relaxation (latched=%u, max_drift=0.000000, non11_diag=ok)\n", latched);
 }
 
 }  // namespace

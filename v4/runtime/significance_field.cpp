@@ -1260,7 +1260,7 @@ bool SignificanceField::inspect_bank_assemblies(uint32_t time_domain_id,
     out = BankAssemblyDiag{};
     std::shared_lock<std::shared_mutex> lk(mu_);
     const uint8_t sb = scope_bucket_of(scope_kind);
-    const ContextBank* b = find_bank_locked(time_domain_id, sb);
+    const ContextBank* b = find_bank_locked(sb, time_domain_id);
     if (!b) return false;
     const size_t K = std::min(b->assemblies.size(), kSigMaxAssemblies);
     out.n_assemblies = static_cast<uint32_t>(K);
