@@ -131,6 +131,7 @@ struct EngineConfig {
     bool            c06_sever_coupling          = false;
     bool            c06_freeze_disp             = false;
     bool            c06_enable_native_expr      = false;
+    ReconLaw        c07_recon_law               = ReconLaw::OFF;
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -473,6 +474,13 @@ struct EngineMetrics {
     uint64_t c06_native_expr_events      = 0;
     uint64_t c06_native_expr_endo_synth  = 0;
     uint64_t c06_native_expr_quiet_skips = 0;
+    // Campaign 07: Sustained Dormant Interests & Endogenous Predictive Reconsideration
+    uint64_t c07_births                  = 0;
+    uint64_t c07_wakes                   = 0;
+    uint64_t c07_recon_sweeps            = 0;
+    uint64_t c07_stance_flips            = 0;
+    uint64_t c07_settled                 = 0;
+    uint64_t c07_disengaged              = 0;
 
     std::string backend_name;
     std::string device_name;

@@ -1360,6 +1360,15 @@ void SignificanceField::refresh_stats_locked() {
     for (uint32_t d = 0; d < kSigDispDim; ++d) {
         stats_.wide_disp[d] = (wide_cnt > 0u) ? (wide_sum[d] / static_cast<float>(wide_cnt)) : 0.0f;
     }
+    // C07: Aggregate sustained-interest & reconsideration statistics
+    uint64_t cb = 0, cw = 0, crs = 0, cfl = 0, cse = 0, cdi = 0;
+    for (const auto& b : banks_) {
+        const auto& rs = b.recon.stats();
+        cb += rs.births; cw += rs.wakes; crs += rs.recon_sweeps;
+        cfl += rs.stance_flips; cse += rs.settled_count; cdi += rs.disengaged_count;
+    }
+    stats_.c07_births = cb; stats_.c07_wakes = cw; stats_.c07_recon_sweeps = crs;
+    stats_.c07_stance_flips = cfl; stats_.c07_settled = cse; stats_.c07_disengaged = cdi;
 }
 
 float SignificanceField::observe_transition(const float z_prev[V4_DIM],
@@ -1615,6 +1624,17 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
     if (cfg_.disp_law != DispositionLaw::OFF) {
         update_assemblies_locked(*bank, z_prev, z_curr, xf, xt, surprise, pre_fam,
                                  eff_rev, eff_sign, lifetime_ms, public_release_seq);
+    }
+
+    // C07 (I56): Feed strictly observed transition into scope-isolated ReflectiveInterestField
+    if (cfg_.c07_recon_law != ReconLaw::OFF) {
+        ReconConfig rcfg{};
+        rcfg.law = cfg_.c07_recon_law;
+        rcfg.birth_conflict = 0.28f;
+        rcfg.wake_sim = 0.34f;
+        bank->recon.set_config(rcfg);
+        bank->recon.observe_event(xf, xt, bank->obs_writes > 0ULL, 1u, bank->time_domain_id,
+                                  public_release_seq, lifetime_ms, surprise, v4_maxf(pre_fam, 0.30f));
     }
 
     // Wave 6: Native developmental learning for theta_epist[3x4] from lived subsequent evidence!
@@ -1950,6 +1970,16 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
         if (cfg_.disp_law != DispositionLaw::OFF) {
             endo_update_assemblies_locked(*best_bank, revived_z_copy, best_xf, con_sig, open_t_now,
                                           lifetime_ms, best_bank->max_public_release_seq);
+        }
+        // C07 (I56): Run bounded endogenous predictive reconsideration across AWAKE interests during silence!
+        if (cfg_.c07_recon_law != ReconLaw::OFF) {
+            ReconConfig rcfg{};
+            rcfg.law = cfg_.c07_recon_law;
+            rcfg.birth_conflict = 0.28f;
+            rcfg.wake_sim = 0.34f;
+            best_bank->recon.set_config(rcfg);
+            best_bank->recon.silence_sweep(lifetime_ms, best_bank->max_public_release_seq,
+                                           static_cast<uint64_t>(cfg_.sham_seed));
         }
     }
     last_sweep_ms_ = lifetime_ms;
@@ -2412,6 +2442,9 @@ float SignificanceField::query_frontier_priority(const float z_head[V4_DIM],
         DispositionReadout dr{};
         eval_disposition_locked(*bank, xq, dr);
         best = v4_clamp(best + dr.priority_boost, 0.0f, 1.0f);
+    }
+    if (cfg_.c07_recon_law != ReconLaw::OFF) {
+        best = v4_clamp(best + bank->recon.query_interest_bias(xq, 1u), 0.0f, 1.0f);
     }
     return v4_clamp(best, 0.0f, 1.0f);
 }
@@ -3033,6 +3066,18 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
     for (const auto& b : banks_) {
         append_bytes(out, b.theta_epist, sizeof(b.theta_epist));
     }
+    // C07 backward-compatible trailer ("V7RI") persisting ReflectiveInterestField per bank!
+    if (cfg_.c07_recon_law != ReconLaw::OFF) {
+        const uint32_t v7_magic = 0x49523756u; // "V7RI"
+        append_bytes(out, &v7_magic, sizeof(v7_magic));
+        for (const auto& b : banks_) {
+            std::vector<uint8_t> rblob;
+            b.recon.serialize(rblob);
+            const uint32_t rlen = static_cast<uint32_t>(rblob.size());
+            append_bytes(out, &rlen, sizeof(rlen));
+            if (rlen > 0u) append_bytes(out, rblob.data(), rlen);
+        }
+    }
 }
 
 bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
@@ -3135,6 +3180,20 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
             for (auto& b : loaded) {
                 std::memcpy(b.theta_epist, data + off, sizeof(b.theta_epist));
                 off += sizeof(b.theta_epist);
+            }
+        }
+    }
+    // Optional C07 backward-compatible trailer ("V7RI") for ReflectiveInterestField per bank
+    if (off + sizeof(uint32_t) <= len) {
+        uint32_t v7_magic = 0;
+        std::memcpy(&v7_magic, data + off, sizeof(uint32_t));
+        if (v7_magic == 0x49523756u) {
+            off += sizeof(uint32_t);
+            for (auto& b : loaded) {
+                uint32_t rlen = 0u;
+                if (!read_pod(data, len, off, rlen) || off + rlen > len) return false;
+                if (rlen > 0u && !b.recon.deserialize(data + off, rlen)) return false;
+                off += rlen;
             }
         }
     }

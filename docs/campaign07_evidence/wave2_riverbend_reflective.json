@@ -1,0 +1,17 @@
+{
+  "study": "c07_story_reflective",
+  "corpus": "riverbend_c05_long",
+  "laws": [
+    {"law": "RECON_OFF", "births": 0, "wakes": 0, "wakes_rejected_low": 0, "recon_sweeps": 0, "quiet_skips": 54, "stance_flips": 0, "settled": 0, "disengaged": 0, "mean_bias_hit": 0.00000, "ckpt_ok": true},
+    {"law": "RECON_DIFFUSIVE", "births": 11, "wakes": 321, "wakes_rejected_low": 1130, "recon_sweeps": 258, "quiet_skips": 0, "stance_flips": 0, "settled": 0, "disengaged": 81, "mean_bias_hit": 0.05059, "ckpt_ok": true},
+    {"law": "RECON_SURPRISE_ONLY", "births": 11, "wakes": 321, "wakes_rejected_low": 1130, "recon_sweeps": 322, "quiet_skips": 0, "stance_flips": 22, "settled": 0, "disengaged": 60, "mean_bias_hit": 0.06420, "ckpt_ok": true},
+    {"law": "RECON_VECTOR_AVG", "births": 11, "wakes": 321, "wakes_rejected_low": 1130, "recon_sweeps": 343, "quiet_skips": 0, "stance_flips": 11, "settled": 0, "disengaged": 52, "mean_bias_hit": 0.06948, "ckpt_ok": true},
+    {"law": "RECON_EXPLANATORY", "births": 11, "wakes": 214, "wakes_rejected_low": 480, "recon_sweeps": 138, "quiet_skips": 2, "stance_flips": 8, "settled": 9, "disengaged": 28, "mean_bias_hit": 0.07490, "ckpt_ok": true},
+    {"law": "RECON_EXPLANATORY_SHAM", "births": 9, "wakes": 442, "wakes_rejected_low": 855, "recon_sweeps": 253, "quiet_skips": 0, "stance_flips": 5, "settled": 1, "disengaged": 74, "mean_bias_hit": 0.05764, "ckpt_ok": true},
+    {"law": "RECON_EXPLANATORY_NO_SILENCE", "births": 9, "wakes": 465, "wakes_rejected_low": 868, "recon_sweeps": 0, "quiet_skips": 54, "stance_flips": 0, "settled": 0, "disengaged": 0, "mean_bias_hit": 0.05961, "ckpt_ok": true}
+  ],
+  "sample_explanatory_flips": [
+    {"interest_id": 10, "origin_seq": 67, "max_rel_seq": 72, "stance_before_seq": 66, "stance_after_seq": 64, "p_before": [0.514, 0.486], "p_after": [0.415, 0.585], "supporting_seqs": [68, 69]},
+    {"interest_id": 11, "origin_seq": 128, "max_rel_seq": 132, "stance_before_seq": 127, "stance_after_seq": 100, "p_before": [0.512, 0.488], "p_after": [0.411, 0.589], "supporting_seqs": [129, 130, 131, 132]}
+  ]
+}

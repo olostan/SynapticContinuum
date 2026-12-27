@@ -14,6 +14,7 @@
 
 #include "../common/v4_types.hpp"
 #include "../common/v4_sig_device.hpp"
+#include "reflective_interest_field.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -72,6 +73,7 @@ constexpr size_t   kSigMaxAssemblies = 12u; // C06: overlapping dynamic assembli
 struct SignificanceConfig {
     SigLawMode mode               = SigLawMode::OFF;
     DispositionLaw disp_law       = DispositionLaw::OFF; // C06: competing disposition / multiscale organization laws
+    ReconLaw   c07_recon_law      = ReconLaw::OFF;       // C07: sustained dormant interests & predictive reconsideration
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -141,6 +143,12 @@ struct SignificanceStats {
     uint64_t native_expr_events      = 0;     // C06: count of native prelinguistic expressive events emitted
     uint64_t native_expr_endo_synth  = 0;     // C06 Wave 4: count of expressive events carrying silence-synthesized payloads
     uint64_t native_expr_quiet_skips = 0;     // C06: count of legitimate silent abstentions on expression checks
+    uint64_t c07_births              = 0;     // C07: sustained interests born from unresolved conflict
+    uint64_t c07_wakes               = 0;     // C07: confidence-gated selective wake events
+    uint64_t c07_recon_sweeps        = 0;     // C07: bounded reflective silence sweeps executed
+    uint64_t c07_stance_flips        = 0;     // C07: endogenous stance reconsiderations (changes in winning hypothesis)
+    uint64_t c07_settled             = 0;     // C07: cleanly settled interests
+    uint64_t c07_disengaged          = 0;     // C07: cleanly disengaged (no-answer) interests
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -496,6 +504,8 @@ private:
         float                        C_couple[kSigMaxAssemblies * kSigMaxAssemblies]{};
         uint64_t                     last_wide_decay_ms = 0ULL;
         uint64_t                     last_expr_ms       = 0ULL;
+        // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
+        ReflectiveInterestField      recon{};
     };
 
     ContextBank* find_bank_locked(uint8_t sb, uint32_t td);

@@ -1,0 +1,117 @@
+# SynapticContinuum V4 — Campaign 07 Decision Journal ("The Reflective Continuum")
+
+- **Charter:** [Issue #117](https://github.com/olostan/SynapticContinuum/issues/117)
+- **Starting `main`:** `8d4ecc9477d317a61f80fcb0eaed13aeba19dfaa` (merged PR #114)
+- **Branch:** `feat/v4-dev-campaign-07`
+- **Launch:** `2026-12-26 19:05:15 PST` (`2026-12-27 03:05:15 UTC`)
+- **Envelope:** Up to 6h wall-clock (`deadline 2026-12-27 01:05:15 PST`), reserving final 30–45 min for closeout, verification, fleet doc update, and PR preparation. No self-merge, no automatic gate promotion.
+
+---
+
+## Entry 1 — 2026-12-26 19:06 PST — Verified Hardware Discovery & Fleet State
+
+Rediscovered actual hardware locally on `x299` (prior `RTX 3060` entry in `RESEARCH_FLEET.md` is now historical):
+
+- **CUDA Toolkit:** `/usr/local/cuda-13.5` (`nvcc 13.5.79`, `nsys`, `ncu`, `compute-sanitizer` present; Driver `620.70.06`, CUDA UMD `13.5`).
+- **`x299 cuda:0` — `NVIDIA GeForce RTX 3080 Ti` (`PCI 0000:1a:00`, `CC 8.6` / `sm_86`)**
+  - SMs: `80` | VRAM: `11.65 GiB` total (`12,288 MiB` nominal), `11.40 GiB` free
+  - L2: `6.00 MiB` (`6,291,456 B`) | MaxPersistingL2: `4.12 MiB` | AccessPolicyWin: `128.00 MiB`
+  - BusWidth: `384-bit` | PCIe: max Gen3 x16 (idle Gen1 x16) | Max SM/Mem clocks: `2100 / 9501 MHz` | Power cap: `350 W`
+  - `ClusterLaunch=0`, `CooperativeLaunch=1`, `MemoryPools=1`, `AsyncEngineCount=2`
+- **`x299 cuda:1` — `NVIDIA GeForce RTX 5060 Ti` (`PCI 0000:68:00`, `CC 12.0` / `sm_120`, Blackwell)**
+  - SMs: `36` | VRAM: `15.53 GiB` total (`16,311 MiB` nominal), `12.73 GiB` free (external `hmind/venv-workers/bin/python` holds `2,730 MiB`; left untouched)
+  - L2: **`32.00 MiB`** (`33,554,432 B`, **`5.33×` RTX 3080 Ti**) | MaxPersistingL2: **`20.00 MiB`** (**`4.85×`**) | AccessPolicyWin: `128.00 MiB`
+  - BusWidth: `128-bit` | PCIe: Gen3 x8 (platform max Gen3) | Max SM/Mem clocks: `3210 / 14001 MHz` | Power cap: `180 W` (max `198 W`)
+  - **`ClusterLaunch=1`** (thread block clusters / distributed shared memory supported), `CooperativeLaunch=1`, `MemoryPools=1`, `AsyncEngineCount=2`
+  - Topology `GPU0 <-> GPU1`: `NODE` (both NUMA 0, Intel i9-10920X 12c/24t, `62 GiB` RAM)
+- **`m5` (`mac.lan`):** Reachable via SSH (`arm64`, `18` cores, `64 GiB` RAM).
+
+**Note on `rlease`:** `rlease` is not installed in PATH on `x299`; we respect the external `hmind` python process on `cuda:1` and stay well within free VRAM.
+
+---
+
+## Entry 2 — 2026-12-26 19:08 PST — Scientific Diagnosis & Campaign 07 Strategy (`I56`)
+
+Reading the actual C06 code (`significance_field.cpp` `endo_update_assemblies_locked()` and `query_native_expression()`):
+1. C06's $T=5$ silence relaxation is **diffusive averaging**: each assembly pulls its 4D `h_cur[k]` toward the weighted mean of neighbors `h_cur[j]`, and `z_endo_synth` is a weighted linear blend of `z_anchor` vectors. It cannot pose competing candidate interpretations, evaluate which candidate best explains multiple remembered clues, or selectively flip its stance.
+2. C06's `ConcernSlot`s are transient and capped at 12; there is no dormant **Sustained Interest** that sleeps at zero polling across unrelated chapters, re-awakens selectively on later resonant clues, runs bounded non-circular explanatory reconsideration during quiet, and closes cleanly on resolution or disengages cleanly when unresolvable.
+3. With `RTX 5060 Ti`'s **32 MiB L2 cache (20 MiB persisting L2)** and `ClusterLaunch=1`, a **Reflective Field** of up to dozens of dormant interests + competing hypotheses + acquired cue/transition banks fits entirely L2-resident for microsecond-scale parallel counterfactual scoring during silence, while keeping legitimate quiet genuinely idle.
+
+### Planned Waves (Breadth-First Fleet Allocation)
+- **Wave 1 (Design + Lab):** Implement durable idea `I56` and standalone reproducible **C07 Reflective Reconsideration Lab** (`v4/apps/v4_eval_c07_reflective_lab.cpp`) comparing **7 competing laws** head-to-head on multi-chapter chronological stories with unseen holdouts, silent gaps, unrelated distractors, no-answer/ambiguous cases, mundane cases, and *correct-original-stance* controls:
+  1. `RECON_OFF` (C06 baseline: no sustained interest / diffusive only)
+  2. `RECON_DIFFUSIVE` (sustained interests + C06 diffusive averaging)
+  3. `RECON_SURPRISE_ONLY` (reactive surprise persistence without hypothesis discrimination)
+  4. `RECON_VECTOR_AVG` (associative vector averaging of retrieved clues)
+  5. `RECON_EXPLANATORY` (**candidate**: competing discrete anchored hypotheses, multi-clue retrodictive/predictive scoring over acquired transitions + contradiction penalty, strict non-circularity guard separating internal belief from `DIRECT_OBSERVED`)
+  6. `RECON_EXPLANATORY_SHAM` (compute-matched shuffled transition keys)
+  7. `RECON_EXPLANATORY_NO_SILENCE` (zero-input silence reconsideration disabled)
+- **Wave 2 (CUDA L2-Resident Kernel & `sm_120` Hardware Study):** Build `v4/backends/cuda_recon_kernels.cuh` with a single portable mathematical contract across CPU, CUDA `sm_86` (`3080 Ti`), CUDA `sm_120` (`5060 Ti`), and Metal. Benchmark & `nsys`/`ncu`/`compute-sanitizer` profile **L2-resident persisting window** and optional **cluster-launch (`sm_120`)** specialization vs standard block execution on realistic multi-interest/multi-clue workloads.
+- **Wave 3 (Runtime Integration `V4SF v7`, `V4C2 schema=14`, Living Forks):** Integrate the winning `InterestField` / `ReconsiderationLaw` into `SignificanceField` (`V4SF v7`) with full causal ancestry logging (`interest_id`, `origin_release_seq`, `supporting_cue_seqs[]`, `stance_before_seq`, `stance_after_seq`, `p_before/after`, `synthesis_ms`, `emission_ms`), fail-closed checkpoint continuity, and run real matched-prefix forks on `x299 gpu0` (`3080 Ti`), scaled long-horizon living individuals on `x299 gpu1` (`5060 Ti`), and portable Metal living reference + smoke on `m5`.
+- **Wave 4 (Prospective Confirmation, Fleet Doc Update & Closeout):** Freeze winning law parameters, run fresh-seed unseen holdout confirmations, verify ASan/UBSan + `compute-sanitizer --tool racecheck`, update `RESEARCH_FLEET.md` with measured `3080 Ti` + `5060 Ti` facts, write `docs/CAMPAIGN_07_REPORT.md` with trace-backed ordinary-language vignettes.
+
+---
+
+## Entry 3 — 2026-12-26 19:15 PST — Wave 1 Discovery: Confidence-Gated Reconsideration (`n=32` seeds)
+
+First run of `v4_eval_c07_reflective_lab` exposed a classic Hebbian associative trap: unit-normalizing `W_rev * cue_z` amplified weak random noise into unit vectors, causing `WkUnr = 2.94/4` false awakenings and `D3_Keep = 0.72`.
+
+**Fix (principled, non-hack):** Gate `W_fwd` and `W_rev` associative projections by their **unnormalized magnitude** (`conf = min(1.0, ||W * x||)`), raise `wake_sim` to `3σ`-calibrated `0.38` in 64D, and make prior inertia contraction **evidence-gated** (`n_obs > 0`).
+
+**Result (`docs/campaign07_evidence/wave1_reflective_lab.json`, `n=32` seeds/law):**
+- **`RECON_EXPLANATORY`**: `D1_Flip = 1.00` (`pR = 0.990`, `Settled = 1.00`), `D2_Acc = 1.00` (`pR = 0.900`), `D3_Keep = 0.94`, `D4_Dis = 1.00` (`3.00` sweeps), `D5_Spu = 0.00`, `D6_Leak = 0.0000`, `WkRel/Unr = 1.00/0.19` (**`15.5×` fewer false awakenings!**).
+- `RECON_DIFFUSIVE`: `D1_Flip = 0.00` (`pR = 0.353`), `D2_Acc = 0.00` — confirms C06 diffusion washes beliefs toward `0.50` without discriminating.
+- `RECON_SURPRISE_ONLY`: `D1_Flip = 0.03`, `D2_Acc = 0.03`.
+- `RECON_VECTOR_AVG`: `D1_Flip = 0.03`, `D2_Acc = 0.03`.
+- `RECON_EXPLANATORY_SHAM`: `D1_Flip = 0.53` (`pR = 0.539`), `D2_Acc = 0.47` (`pR = 0.519`).
+- `RECON_EXPLANATORY_NO_SILENCE`: `D1_Flip = 0.00` (`pR = 0.350`), `D2_Acc = 0.00`.
+
+---
+
+## Entry 4 — 2026-12-26 19:20 PST — Wave 2 CUDA Kernel, `racecheck` & Real-Embedding Story Vignettes
+
+1. **CUDA Kernel (`v4/backends/cuda_recon_kernels.cuh`)** compiled for both `sm_86` and `sm_120`:
+   - Exact GPU↔CPU parity: **`max_p_diff = 1.192e-07`** on BOTH RTX 3080 Ti and RTX 5060 Ti.
+   - `compute-sanitizer --tool racecheck`: **`0` hazards (`0` errors, `0` warnings)**.
+   - Throughput (`n_banks=64`, `2,048` simultaneous multi-clue reflective interests, `14.16 MiB`):
+     - **RTX 3080 Ti (`sm_86`, 80 SMs, 350W):** `594.69 us/sweep` (**`3.44M` interests/sec**, `9.8K`/sec/W).
+     - **RTX 5060 Ti (`sm_120`, 36 SMs, 32 MiB L2, 180W):** `836.04 us/sweep` (**`2.45M` interests/sec**, **`13.6K`/sec/W` — `1.38×` more throughput/W!**). Beats 3080 Ti at `n_banks=4` (`66.38 us` vs `69.13 us`).
+     - Persisting L2 `accessPolicyWindow` was neutral (`±0.1%`) at `<= 14.16 MiB` because the working set already fits in L2 during tight sweeps (honest null).
+2. **Real-Embedding Chronological Story Study (`v4_eval_c07_story_reflective`):**
+   - On `StoryWorld C06` (`Alderbrook` + `Pinehollow`): `RECON_EXPLANATORY` achieved **`16` settled interests** (vs `0` diffusive/surprise/vecavg, `4` sham), **`74` sweeps** (vs `196–203` baselines), and **`0.1683` `BiasHit`** (`7.25×` vs `SHAM 0.0232`, `9.9×` vs `NO_SILENCE 0.0170`).
+   - Trace-backed vignette `INTEREST 12`: `ab_ch07` metallic jingle under skiff (`seq=48`) flipped from surface Old-Arthur stance (`seq=5`, `0.62 → 0.04`) to 6-chapter-old silver pocket compass anchor (`seq=4`, `0.38 → 0.96`, `H: 0.66 → 0.15`) after Pip/compass clues (`seq=49,50`).
+   - Honest caveat on `INTEREST 10`: correctly linked intact footbridge (`seq=34`) back to Fred's Ch.3 collapse rumor (`seq=19`), but associative `W_fwd`/`W_rev` cannot yet represent *negation/disconfirmation* separately from *topical relevance*.
+   - On unseen 18-ch `Riverbend Almanac`: `RECON_EXPLANATORY` achieved **`9` settled** (vs `1` sham, `0` baselines), **`138` sweeps** (vs `322–343`), and highest `BiasHit = 0.0749`.
+   - Fail-closed `V4RI v1` checkpoint round-trip: `14/14` **OK**.
+
+---
+
+## Entry 5 — 2026-12-26 19:27 PST — Wave 3 Live Fleet Runs & Cross-Platform Check
+
+1. **`x299 cuda:1` (`RTX 5060 Ti`, `sm_120`, unseen 18-ch *Riverbend Almanac*, 30s, `108K items/s`):**
+   - `RB_explanatory` (`prosp=235`): **`sel_err = 0.3896`**, `p2_err = 0.3710`, `birth=32, wake=60, swp=151, flip=7, settled=20, diseng=15, leak=0`.
+   - `RB_off` (`prosp=235`): `sel_err = 0.3942`, `p2_err = 0.3005`.
+   - `RB_sham` (`prosp=232`): `sel_err = 0.3972`, `p2_err = 0.2999`, `wake=84, swp=187, flip=9, settled=3, diseng=52`.
+   - `RB_diffusive` (`prosp=235`): `sel_err = 0.4152`, `p2_err = 0.2911`, `wake=90, swp=204, flip=0, settled=0, diseng=61`.
+   - Exact same-cohort (`235/235/235`) live win on `sel_err` (`-0.0046` vs `off`, `-0.0256` vs `diffusive`); honest `p2_err` tradeoff noted (`0.3710` vs `0.2911–0.3005`).
+2. **`x299 cuda:0` (`RTX 3080 Ti`, `sm_86`, real `V7RI` matched-prefix forks `Alderbrook 30s → Pinehollow 25s`):**
+   - All 5 forks verified `restore_transition_applied = true`, `leaked_rejected = 0`, `nonfinite_rejects = 0`.
+   - `F_explanatory`: `+4` new births (`6→10`), `3` flips (vs `0` diffusive/nosilence/off), `6` settled, `83` sweeps (vs `99`/`101` sham/diffusive), `11` disengaged (vs `23`/`23`).
+   - **Honest negative/mixed forecast metric:** on short disjoint *Pinehollow* (`prosp = 36..45` unequal cohorts), `F_explanatory` (`0.5613`) trailed `F_diffusive` (`0.4746`, `prosp=45`), `F_nosilence` (`0.5419`, `prosp=39`), and `F_off` (`0.5474`, `prosp=39`).
+3. **Safety & Portability:**
+   - `v4_eval_c07_story_reflective_asan` (**ASan+UBSan**): clean (`0` errors, `0` leaks, `0` UB).
+   - `make -C v4 check-headers CUDA_ARCH=sm_86` and `CUDA_ARCH=sm_120`: both **OK**.
+   - `m5` (`mac.lan`, Apple M5 Pro `clang++` arm64): `check-headers` **OK**, `v4_eval_c07_reflective_lab --seeds 16` reproduced `D1_Flip=1.00`, `D2_Acc=1.00`, `D3_Keep=0.94`, `D6_Leak=0.0000`.
+4. **Pending:** `task-152` running 3-seed *Riverbend* confirmation (`seeds 7201–7203`) on `RTX 5060 Ti` (`cuda:1`).
+
+---
+
+## Entry 6 — 2026-12-26 19:24 PST — Wave 4 3-Seed Confirmation (`RTX 5060 Ti`) & Closeout
+
+Fresh 3-seed *Riverbend Almanac* confirmation (`seeds 7201–7203`, `~237` prosp/run, `docs/campaign07_evidence/wave4_rb_3seed_5060ti.json`):
+- **`explanatory`**: `mean_sel = 0.4202` (`0.4048, 0.4579, 0.3980`), `mean_p2 = 0.3738`, **`settled = 20.0`**, **`diseng = 15.3`**, **`sweeps = 149.3`**, `flips = 7.0`.
+- **`off`**: `mean_sel = 0.4052` (`0.3917, 0.3996, 0.4242`), `mean_p2 = 0.3370`.
+- **`sham`**: `mean_sel = 0.3967` (`0.3989, 0.4013, 0.3898`), `mean_p2 = 0.3019`, `settled = 3.7`, `diseng = 50.7`, `sweeps = 190.7`, `flips = 7.3`.
+- **`diffusive`**: `mean_sel = 0.4695` (`0.5627, 0.4472, 0.3986`), `mean_p2 = 0.2998`, `settled = 0.0`, `diseng = 59.7`, `sweeps = 200.0`, `flips = 0.0`.
+
+**Honest conclusion:** Mechanism-level reflective dynamics (`settled`, `disengaged`, `sweeps`, `flips`) replicated **`3/3` seeds**. The Wave 3 single-seed `sel_err` win (`0.3896`) did **not** replicate across `7201–7203` (`explanatory 0.4202 > off 0.4052 > sham 0.3967`). Root cause: unconditional `query_interest_bias()` in `query_frontier_priority()` steals frontier priority away from immediate next-step prediction on unrelated chapters. Moving to closeout and PR preparation.

@@ -417,6 +417,16 @@ int main(int argc, char** argv) {
         else if (arg == "--c06-sever-coupling") cfg.c06_sever_coupling = true;
         else if (arg == "--c06-freeze-disp") cfg.c06_freeze_disp = true;
         else if (arg == "--c06-native-expr") cfg.c06_enable_native_expr = true;
+        else if (arg == "--c07-recon-law" && i + 1 < argc) {
+            std::string rl = argv[++i];
+            if (rl == "off") cfg.c07_recon_law = v4::ReconLaw::OFF;
+            else if (rl == "diffusive") cfg.c07_recon_law = v4::ReconLaw::DIFFUSIVE;
+            else if (rl == "surprise") cfg.c07_recon_law = v4::ReconLaw::SURPRISE_ONLY;
+            else if (rl == "vecavg") cfg.c07_recon_law = v4::ReconLaw::VECTOR_AVG;
+            else if (rl == "explanatory") cfg.c07_recon_law = v4::ReconLaw::EXPLANATORY;
+            else if (rl == "sham") cfg.c07_recon_law = v4::ReconLaw::EXPLANATORY_SHAM;
+            else if (rl == "nosilence") cfg.c07_recon_law = v4::ReconLaw::EXPLANATORY_NO_SILENCE;
+        }
         else if (arg == "--transplant-sig-from" && i + 1 < argc) cfg.transplant_sig_from_dir = argv[++i];
         else if (arg == "--transplant-sig-wendo-only") cfg.transplant_sig_part = v4::SigTransplantPart::WENDO_ONLY;
         else if (arg == "--transplant-sig-part" && i + 1 < argc) {
