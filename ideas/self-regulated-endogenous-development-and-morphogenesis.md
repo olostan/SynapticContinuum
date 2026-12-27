@@ -87,4 +87,26 @@ The four linked mechanisms below address **how a computational medium can contin
 - **Observed Evidence & Honest Caveats:**
   - **Wave 8 (`v4_eval_c08_wave8_cumulative_dev.cpp`, lenobox, `n=32`, 100% disjoint val/test Domain-D split, [wave8_i73_cumulative_dev.json](../docs/campaign08_evidence/wave8_i73_cumulative_dev.json)):** `C08_I73_CUMULATIVE` unlocked disjoint held-out Domain D from `0.000 -> 0.000 -> 0.000 -> 0.477` (`MetaCos = 0.454`, `Splits = 1.750`, `Ops = 3.938`, `NullFP = 0.000`), while `CYCLIC_V9_NO_MORPH`, `STATIC_V8_NO_META`, `SHAM_DEV`, and `NULL_ISOTROPIC` all scored exact `0.000`.
   - **Wave 9 24-Hour `V4SF v10` Stress Test ([wave9_v10_24h_day.json](../docs/campaign08_evidence/wave9_v10_24h_day.json)):** Flat `24.7–28.3 us/tick`, bounded `w_endo = 1.17 -> 1.25`, steady `RestFr = 0.761 -> 0.757`, **exact `0` false positives across 864,000 null-world ticks (`rest = 97.68%`)**.
-  - **Honest Capacity Caveat:** Because `W_endo_256` is a single Frobenius-capped `256×64` linear matrix (`w_endo ~ 1.25`), multi-witness linear interference still causes ~80% of 165-item corpus targets to fall below `known_cos < 0.38` over 24 hours (`~1,850/hr` novel vs `~450/hr` rehearsals), motivating sparse multi-slot associative memory in future V4 campaigns.
+  - **Honest Capacity Caveat:** Because `W_endo_256` is a single Frobenius-capped `256×64` linear matrix (`w_endo ~ 1.25`), multi-witness linear interference still causes ~80% of 165-item corpus targets to fall below `known_cos < 0.38` over 24 hours (`~1,850/hr` novel vs `~450/hr` rehearsals), motivating sparse multi-slot associative memory (`I74`) in future V4 campaigns.
+
+---
+
+## `I74` — Sparse Non-Interfering Consolidation Staircase (`ConsolidatedTraceBank`)
+
+- **Question:** Can replacing a single interfering linear matrix (`W_endo`) with a GPU-L2-resident **Sparse Prototype-Keyed Consolidation Bank** (`M = 512` slots, STC-gated) eliminate linear associative interference, enable **cumulative Gen-1 → Gen-2 (2-hop shortcut) → Gen-3 (zero-shot domain unlock) staircase capability growth** during prolonged silence, and reach **exact `0.000` late hamster-wheel rediscovery** across 72 simulated hours?
+- **Nearest Prior Art:** Kanerva Sparse Distributed Memory (SDM); Modern Hopfield / key-value episodic consolidation; Synaptic Tagging & Capture (STC); Complementary Learning Systems (CLS).
+- **Observed Evidence (Wave 11A, `v4_eval_c08_wave11a_durable_staircase.cu`, `RTX 3080 Ti`, `n=16`, $O(64)$-rotated, disjoint Domain-D val/test, [wave11a_i74_durable_staircase.json](../docs/campaign08_evidence/wave11a_i74_durable_staircase.json)):**
+  - CUDA parallel `M = 512` lookup: **`44.53 us`** on `RTX 3080 Ti` (`7.16 us/tick` fused at `K=16` → `49.08 us/tick` at `K=256`, `336 KiB` L2-resident on `RTX 5060 Ti`).
+  - `SPARSE_STAIRCASE_I74`: **`Gen1Ret = 1.000`, `Gen2Cut = 0.992`, `Gen3DomD = 1.000`, `LateRedisc (Hours 24–72) = 0.000`, `LateRest = 1.000`, `NullFP = 0.000`**.
+  - `LINEAR_W_ENDO_V10` collapsed on Gen-2 shortcuts (**`0.059`** vs `0.992`) due to linear interference; `RING_BUFFER_V9` stayed trapped in endless cyclic rediscovery (`LateRedisc = 1.000, LateRest = 0.000`).
+  - **72-Hour + Day-3 Trajectory (Wave 11C, `RTX 5060 Ti`, [wave11c_multiday_gpu.json](../docs/campaign08_evidence/wave11c_multiday_gpu.json)):** `G1/G2/G3` climbed `0→1.00` by Hour 6, held `1.00/1.00/1.00` with **exact `0` rediscoveries across Hours 6–72** (`2,376,000` quiet rest ticks), then immediately woke on Day-3 new Experience `E` (`DomE = 1.00`) with zero catastrophic forgetting of Day-1 foundations.
+  - **Status:** Verified in Track A/B CUDA labs; prime candidate for `V4SF v11` runtime integration.
+
+---
+
+## `I75` — Heterogeneous Regional Metaregulation & Differentiate / Cooperate / Merge Morphogenesis
+
+- **Question:** Directly challenging `V4SF v10`'s bank-global `theta_reg[3×4]`, can **per-region plastic metaregulatory laws** $\Theta_{\text{reg}}^{(k)} \in \mathbb{R}^{3 \times 4}$ paired with local FitzHugh-Nagumo sleep-wake and cosine+law redundant-region **MERGE** allow regions to simultaneously specialize to Concrete, Deep Meta, and Quiet Noisy domains while keeping region count $O(1)$-bounded?
+- **Observed Evidence (Wave 11B, `v4_eval_c08_wave11b_hetero_regions.cpp`, `lenobox`, `n=32`, [wave11b_i75_hetero_regions.json](../docs/campaign08_evidence/wave11b_i75_hetero_regions.json)):**
+  - `HETERO_REGIONAL_I75`: **`Disc = 24.000/24`**, **`LawTV_AB = 0.470`** (`16.2×` stronger specialization than bank-global `GLOBAL_METAREG_V10 = 0.029`!), `RegA_w0 = 0.525`, **`RegB_w2 = 0.745`** (vs `0.378` starved under global law!), `NoisQ = 1.000`, **`MergeRt = 0.344`** (`EndReg = 4.656`), `NullFP = 0.000`.
+  - **Status:** Verified in standalone lab + fused `K=256` CUDA kernel (`49.08 us/tick` on `RTX 5060 Ti`); prime candidate for `V4SF v11` runtime integration alongside `I74`.

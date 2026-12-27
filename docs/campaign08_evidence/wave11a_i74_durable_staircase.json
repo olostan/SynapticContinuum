@@ -1,0 +1,13 @@
+{
+  "experiment": "c08_wave11a_i74_durable_staircase",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "cuda_m512_lookup_us": 44.5295,
+  "n_trials": 16,
+  "arms": {
+    "SPARSE_STAIRCASE_I74": {"gen1_ret": 1, "gen2_shortcut": 0.992188, "gen3_domD": 1, "late_redisc_rate": 0, "late_rest_rate": 1, "null_fp": 0},
+    "LINEAR_W_ENDO_V10": {"gen1_ret": 0.84375, "gen2_shortcut": 0.0585938, "gen3_domD": 0, "late_redisc_rate": 0, "late_rest_rate": 1, "null_fp": 0},
+    "RING_BUFFER_V9": {"gen1_ret": 1, "gen2_shortcut": 0, "gen3_domD": 0, "late_redisc_rate": 1, "late_rest_rate": 0, "null_fp": 0},
+    "NO_SILENCE_CTRL": {"gen1_ret": 0, "gen2_shortcut": 0, "gen3_domD": 0, "late_redisc_rate": 0, "late_rest_rate": 1, "null_fp": 0},
+    "NULL_ISOTROPIC_72H": {"gen1_ret": 0, "gen2_shortcut": 0, "gen3_domD": 0, "late_redisc_rate": 0, "late_rest_rate": 1, "null_fp": 0}
+  }
+}
