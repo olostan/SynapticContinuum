@@ -3411,9 +3411,9 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                             // Scans acquired bilinear operator pairs (m, n) for never-co-observed combinations
                             // (E[(p_m * p_n)^2] / (E[p_m^2]*E[p_n^2]) < 0.25) even when passive residual error is ZERO!
                             if (!cfg_.c09_op_sham && M_s1 >= 2u && Nv >= 64u) {
-                                float min_jsr = 10.0f;
+                                float min_qjsr = 10.0f;
                                 uint32_t best_m = 0u, best_n = 1u;
-                                float best_cu = 0.7071f, best_cw = 0.7071f;
+                                float best_pm = 0.7071f, best_pn = 0.7071f;
                                 bool found_hole = false;
                                 for (uint32_t m = 0; m < M_s1; ++m) {
                                     if (!b.bilin_ops[m].active || b.bilin_ops[m].mp_ratio < 1.35f) continue;
@@ -3437,30 +3437,42 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                         if (vm < 1e-8 || vn < 1e-8) continue;
                                         const double rho = cmn / std::sqrt(vm * vn);
                                         if (rho * rho > 0.85) continue;
-                                        const double inv_sm = 1.0 / std::sqrt(vm);
-                                        const double inv_sn = 1.0 / std::sqrt(vn);
-                                        const double inv_ort = 1.0 / std::sqrt(1.0 - rho * rho);
-                                        // Rotation-invariant 2D angular support-hole scan in whitened (u, w) plane!
+                                        const double sm = std::sqrt(vm), sn = std::sqrt(vn);
+                                        const double inv_sm = 1.0 / sm, inv_sn = 1.0 / sn;
+                                        const double ort = std::sqrt(1.0 - rho * rho);
+                                        const double inv_ort = 1.0 / ort;
+                                        // Rotation-invariant 4-quadrant support-hole scan in whitened (u, w) plane!
+                                        // Detects ANY unvisited corner (not just all-4-empty), enabling systematic
+                                        // multi-corner exploration followed by automatic quiet once all 4 are covered!
                                         for (int k_ang = 0; k_ang < 6; ++k_ang) {
                                             const double th = static_cast<double>(k_ang) * (3.14159265358979323846 / 12.0);
                                             const double ct = std::cos(th), st = std::sin(th);
-                                            double emn = 0.0;
+                                            double q_den[4]{0.0, 0.0, 0.0, 0.0};
                                             for (size_t i = 0; i < Nv; ++i) {
                                                 const double u = (static_cast<double>(Phi_raw[i * M_s1 + m]) - mu_m) * inv_sm;
                                                 const double w = ((static_cast<double>(Phi_raw[i * M_s1 + n]) - mu_n) * inv_sn - rho * u) * inv_ort;
                                                 const double ur = u * ct + w * st;
                                                 const double wr = -u * st + w * ct;
-                                                emn += (ur * wr) * (ur * wr) / static_cast<double>(Nv);
+                                                const int qid = (ur >= 0.0 ? (wr >= 0.0 ? 0 : 3) : (wr >= 0.0 ? 1 : 2));
+                                                q_den[qid] += (ur * wr) * (ur * wr) / static_cast<double>(Nv);
                                             }
-                                            const float jsr = static_cast<float>(emn);
-                                            if (jsr < min_jsr) {
-                                                min_jsr = jsr;
+                                            const float jsr_tot = static_cast<float>(q_den[0] + q_den[1] + q_den[2] + q_den[3]);
+                                            if (jsr_tot < min_qjsr) {
+                                                min_qjsr = jsr_tot;
                                                 best_m = m;
                                                 best_n = n;
-                                                const double diag = th + 0.7853981633974483; // th + pi/4
-                                                best_cu = static_cast<float>(std::cos(diag));
-                                                best_cw = static_cast<float>(std::sin(diag));
-                                                found_hole = (jsr < 0.25f);
+                                                int best_q = 0;
+                                                for (int qid = 1; qid < 4; ++qid)
+                                                    if (q_den[qid] < q_den[best_q]) best_q = qid;
+                                                // Exact diagonal of emptiest quadrant in rotated whitened plane,
+                                                // mapped back via exact inverse whitening to (v_dom[m], v_dom[n])!
+                                                const double q_ang = 0.7853981633974483 + static_cast<double>(best_q) * 1.5707963267948966;
+                                                const double ur_t = std::cos(q_ang), wr_t = std::sin(q_ang);
+                                                const double u_t  =  ur_t * ct - wr_t * st;
+                                                const double w_t  =  ur_t * st + wr_t * ct;
+                                                best_pm = static_cast<float>(sm * u_t);
+                                                best_pn = static_cast<float>(sn * (rho * u_t + ort * w_t));
+                                                found_hole = (jsr_tot < 0.25f);
                                             }
                                         }
                                     }
@@ -3468,7 +3480,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 if (found_hole) {
                                     float v_cf[kCDim]{};
                                     for (uint32_t d = 0; d < kCDim; ++d)
-                                        v_cf[d] = best_cu * b.bilin_ops[best_m].v_dom[d] + best_cw * b.bilin_ops[best_n].v_dom[d];
+                                        v_cf[d] = best_pm * b.bilin_ops[best_m].v_dom[d] + best_pn * b.bilin_ops[best_n].v_dom[d];
                                     normalize_n(v_cf, kCDim);
                                     float lifted_cf[V4_DIM]{};
                                     for (uint32_t d = 0; d < kCDim; ++d) {
@@ -3477,10 +3489,11 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                         lifted_cf[d + 128u] = val; lifted_cf[d + 192u] = val;
                                     }
                                     v4_normalize_safe(lifted_cf, lifted_cf, V4_DIM);
+                                    // Signed cosine check: opposite corners (-v_cf) count as NOVEL holes!
                                     const bool novel_cf = (b.c10_cf_hole_active == 0u) ||
-                                                          (std::fabs(dot_n(b.c10_cf_cue_256, lifted_cf, V4_DIM)) < 0.75f);
+                                                          (dot_n(b.c10_cf_cue_256, lifted_cf, V4_DIM) < 0.75f);
                                     b.c10_cf_hole_active = 1u;
-                                    b.c10_cf_hole_score = v4_clamp(1.0f - min_jsr, 0.0f, 1.0f);
+                                    b.c10_cf_hole_score = v4_clamp(1.0f - min_qjsr, 0.0f, 1.0f);
                                     std::memcpy(b.c10_cf_cue_256, lifted_cf, sizeof(b.c10_cf_cue_256));
                                     if (novel_cf) b.c10_cf_revisits = 0u;
                                 } else {

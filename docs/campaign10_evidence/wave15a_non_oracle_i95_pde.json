@@ -1,0 +1,11 @@
+{
+  "campaign": "C10_Wave15A_NonOracle_I95_StandingWave_PDE",
+  "n_seeds": 32,
+  "arms": {
+    "I95_STANDING_WAVE_PDE": {"amb_cos": 0.991298, "amb_ask": 0.97863, "amb_hit": 1, "sil_cos": 0.991298, "sil_ask": 4.64022e-06, "tv_ask": 0, "closure_contrast": 0.978628},
+    "EXECUTED_IG1_THRESH": {"amb_cos": 0.991298, "amb_ask": 1, "amb_hit": 1, "sil_cos": 0.991298, "sil_ask": 1, "tv_ask": 0, "closure_contrast": 0.5},
+    "EXECUTED_ERROR_THRESH": {"amb_cos": 0.0557798, "amb_ask": 1, "amb_hit": 0, "sil_cos": -0.00952171, "sil_ask": 1, "tv_ask": 1, "closure_contrast": 0},
+    "EXECUTED_SILENCE_ONLY": {"amb_cos": 0, "amb_ask": 0, "amb_hit": 0, "sil_cos": 0.991298, "sil_ask": 0, "tv_ask": 0, "closure_contrast": 0},
+    "EXECUTED_YOKED_RANDOM": {"amb_cos": 0.201863, "amb_ask": 0.97863, "amb_hit": 0.217188, "sil_cos": 0.991298, "sil_ask": 4.64022e-06, "tv_ask": 0, "closure_contrast": 0.978628}
+  }
+}

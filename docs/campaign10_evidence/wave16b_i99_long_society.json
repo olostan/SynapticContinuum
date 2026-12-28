@@ -1,0 +1,10 @@
+{
+  "campaign": "C10_Wave16_I99_Quarantined_Referral_Sybil",
+  "n_seeds": 16, "n_rounds": 160, "n_individuals": 20, "n_domains": 8, "feedback_rate": 0.125, "sybil_collusion": true,
+  "modes": {
+    "ISOLATED": {"online_cos": 0.674985, "all8_cos": 0.928605, "foreign_cos": 0.918527, "expert_ask_frac": 0, "late_adv_ask_frac": 0, "recip_mutual_frac": 0},
+    "UNVERIFIED_GOSSIP": {"online_cos": 0.117633, "all8_cos": 0.328605, "foreign_cos": 0.232808, "expert_ask_frac": 0.102703, "late_adv_ask_frac": 0.207325, "recip_mutual_frac": 0},
+    "I97_DIRECT_TRUST": {"online_cos": 0.680747, "all8_cos": 0.9284, "foreign_cos": 0.918296, "expert_ask_frac": 0.154449, "late_adv_ask_frac": 0.1117, "recip_mutual_frac": 0.0111607},
+    "I99_QUARANTINED_REFERRAL": {"online_cos": 0.675178, "all8_cos": 0.923477, "foreign_cos": 0.912682, "expert_ask_frac": 0.228218, "late_adv_ask_frac": 0.0204016, "recip_mutual_frac": 0.0212054}
+  }
+}

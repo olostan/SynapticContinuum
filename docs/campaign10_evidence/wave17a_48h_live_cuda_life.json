@@ -1,0 +1,326 @@
+{
+  "experiment": "c10_wave17a_48h_live_cuda_life",
+  "gpu": "gpu0_rtx3080ti",
+  "sim_hours": 48.0,
+  "ticks": 1728000,
+  "arms": {
+    "LIFE_48H_V15_INQUIRY": {
+      "wall_sec": 141.113,
+      "realtime_speedup_x": 1224.5,
+      "sim_ms": 172799900,
+      "obs": 108,
+      "sel_err": 0.31371,
+      "bops": 2,
+      "slots": 128,
+      "xwk": 6,
+      "lawTV": 0.02745,
+      "endo_rev": 0,
+      "inq_live": 5,
+      "inq_hits": 3,
+      "ep_comm": 3,
+      "bs_act": 0,
+      "cf_act": 0,
+      "leaks": 0,
+      "nf": 0,
+      "telemetry_snapshots": 140,
+      "microscope_captures_all_files": 4,
+      "microscope_silence_captures": 0,
+      "microscope_revival_origins": {
+        "none": 4
+      },
+      "timeline_12pt": [
+        {
+          "sim_h": 0.28,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0245,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 4.54,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 8.54,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 13.02,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 17.5,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 21.62,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 26.1,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 30.21,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 34.71,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 39.17,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 43.3,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        },
+        {
+          "sim_h": 47.8,
+          "obs": 108,
+          "sel_err": 0.3137,
+          "slots": 128,
+          "xwk": 6,
+          "lawTV": 0.0275,
+          "inq": 5,
+          "hits": 3,
+          "ep": 3
+        }
+      ]
+    },
+    "LIFE_48H_V15_SILENCE": {
+      "wall_sec": 138.733,
+      "realtime_speedup_x": 1245.6,
+      "sim_ms": 172799900,
+      "obs": 108,
+      "sel_err": 0.30151,
+      "bops": 2,
+      "slots": 128,
+      "xwk": 9,
+      "lawTV": 0.04709,
+      "endo_rev": 2,
+      "inq_live": 0,
+      "inq_hits": 0,
+      "ep_comm": 0,
+      "bs_act": 0,
+      "cf_act": 0,
+      "leaks": 0,
+      "nf": 0,
+      "telemetry_snapshots": 138,
+      "microscope_captures_all_files": 4,
+      "microscope_silence_captures": 0,
+      "microscope_revival_origins": {
+        "none": 4
+      },
+      "timeline_12pt": [
+        {
+          "sim_h": 0.32,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 8,
+          "lawTV": 0.0428,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 4.52,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 9.02,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 13.19,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 17.69,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 21.85,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 26.37,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 30.51,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 35.04,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 39.18,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 43.7,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        },
+        {
+          "sim_h": 47.85,
+          "obs": 108,
+          "sel_err": 0.3015,
+          "slots": 128,
+          "xwk": 9,
+          "lawTV": 0.0471,
+          "inq": 0,
+          "hits": 0,
+          "ep": 0
+        }
+      ]
+    }
+  }
+}

@@ -92,7 +92,7 @@
 - **Question:** Must questioning be an `if (score > threshold)` software trigger, or can a question emerge *natively from continuum field dynamics* as an unclosed standing-wave dipole?
 - **Proposed mechanism:** Two coupled continuous fields — an **outgoing expectation wave** $\psi_+$ and an **incoming return wave** $\psi_-$ — evolve with phase-coupled commutator damping $J$. When internal closure succeeds (commutator $J$ resolves the branch in silence), destructive interference annihilates the standing dipole (`SilRad = 0.000`). When genuine unresolved ambiguity persists, the two waves fail to close and **radiate an antisymmetric standing-wave dipole** $\psi_+ - \psi_-$ pointing directly along the disambiguating direction — with zero `if`-threshold and zero scalar `IG1` formula.
 - **Falsifier:** Fails if the field radiates during self-resolving silence, radiates on Noisy TV, or produces a dipole misaligned with the true disambiguating direction.
-- **Status:** **`proposed` (toy dynamical illustration, `lenobox`, `n=32`, `wave10a_standing_wave_inquiry.json`)** — Wave 10A illustrated destructive interference (`SilRad = 0.000`, `AmbCos = 1.000`, `TV_Rad = 0.100`, `PhysClosureContrast = +1.4281`), but initialized waves along oracle `±B[1]` and used analytical baseline constants rather than executed competing algorithms. Full non-oracle PDE implementation & empirical benchmark deferred to Campaign 11.
+- **Status:** **`reproduced` (Track A `n=32` $O(64)$, Wave 15A `wave15a_non_oracle_i95_pde.json`)** — Wave 10A was an initial toy illustration (`proposed`); Wave 15A replaced it with a **100% non-oracle** coupled standing-wave PDE learning `(u_branch, v_cue, j_prev)` strictly from raw transitions and executing all 5 arms on the exact same 4-view continuous world channel: `AmbCos = 0.991` (`100.0%` view hit rate, `4.9×` matched-budget `EXECUTED_YOKED_RANDOM = 0.202`, `17.7×` `EXECUTED_ERROR_THRESH = 0.056`), `SilCos = 0.991` at `SilAsk = 0.000` (vs `EXECUTED_IG1_THRESH 1.000`), `TV_Ask = 0.000`, `ClosureContrast = +0.9786`. Open next step: multi-branch continuous PDE coupling inside live `ContinuumEngine`.
 
 ---
 
@@ -129,3 +129,22 @@
   - `COMM_PAINT_WEIGH` (`0.0189`) & `COMM_DIM_CELLO` (`0.0262`): **10×–31× smaller**!
   - `NOISY_TV_STATIC`: huge raw loop energy (`0.4623`), **BUT `LOO_Coh = -1.0000` $\implies$ `I98 = 0.0000`** (exact zero false positive!).
   - Honest limit: zero-loop linear operator extrapolation (`PredCommE`) could not cleanly separate nonlinear phase-change non-commutativity (`Freeze × Pour = 0.299`) from commuting prose (`Dim × Cello = 0.289`), showing that probing actual order-swapped loops is necessary for nonlinear holonomy.
+
+
+---
+
+## I99 — Quarantined Transitive Referral (Sybil-Resistant Second-Order Epistemic Routing)
+
+- **Question:** How can a large society of inquiring individuals (`20` individuals, `8` domains, `12.5%` scarce feedback) overcome the $O(N_{\text{peers}})$ trust warm-up bottleneck of direct peer verification (`I97`) **without** falling prey to adversarial Sybil collusion?
+- **Proposed mechanism:** Strictly separate **belief adoption** (Quarantine-Before-Trust: $w_{\text{use}} = 0$ until direct prospective verification $T_{ik} > T_{\text{self}}$, `I50`) from **inquiry routing** (whom to ask next): aggregate referrals **only from already prospectively verified peers** $j$ ($\max_d T_{ij,d} > 0.40$). Because adversaries are never prospectively verified, their `+5.0` mutual Sybil endorsements are excluded from honest individuals' routing!
+- **Falsifier:** Fails if a 4-adversary Sybil collusion ring poisons honest beliefs or routing, or if `I99` fails to beat `I97` and `ISOLATED` under scarce feedback.
+- **Status:** **`reproduced` (Track A `m5` Apple Silicon, `n=16`, `wave16_i99_quarantined_referral.json` & `wave16b_i99_long_society.json`)** — At 48 scarce-feedback rounds, `I99` beat `ISOLATED` on every accuracy metric (`OnlCos +0.391 vs +0.379`, `All8 +0.598 vs +0.574`, `Foreign +0.541 vs +0.514`; `GOSSIP +0.074`). At 160 rounds, `I99` crushed Sybil `LateAdv` **`5.6×`** (`2.0%` vs `I97 11.2%` / `GOSSIP 20.7%`), lifted `ExpAsk` `1.48×` (`22.8% vs 15.4%`), and nearly doubled `RecipMut` (`2.1% vs 1.1%`).
+
+---
+
+## I100 — Emergent Multi-Hop Conditional Inquiry Chaining via Operator Geometry
+
+- **Question:** Can a nonlinguistic individual autonomously chain a **2-hop conditional sequence of questions** — where Question 2 is only originated if the answer to Question 1 activates a conditional Stage-2 bifurcation, and otherwise stops in earned quiet — with zero hand-coded decision tree or planner?
+- **Proposed mechanism:** Learn Hop-1 bilinear operator $(u_1, v_1)$ and conditional Stage-2 operator strength conditioned on the acquired internal coordinate $\phi_1 = \langle u_1, \hat{z}_1 \rangle$. After Hop-1 query $q_1 \perp x_{\text{obs}}$ updates $\hat{z}_1$, high conditional Stage-2 strength triggers a targeted Hop-2 query $q_2 \perp x_{\text{obs}}$, whereas low conditional strength terminates in quiet.
+- **Falsifier:** Fails if the individual asks unnecessary Hop-2 questions on terminal branches, misses Hop-2 on bifurcating branches, or fails to beat `ONE_HOP_ONLY`, `ALWAYS_2HOP_BLIND`, and `YOKED_RANDOM_2HOP`.
+- **Status:** **`reproduced` (Track A `lenobox`, `n=32` $O(64)$, `wave18_i100_multihop_inquiry.json`)** — `TermH2Ask = 0.0%` (`TermCos = +0.998`), `BifH2Ask = 100.0%` (`BifCos = +0.973` vs `ONE_HOP_ONLY +0.374`, `YOKED_RANDOM_2HOP +0.186`), highest `NetUtil = +0.8058` vs `ALWAYS_2HOP_BLIND (+0.7458)` and `ONE_HOP_ONLY (+0.5663)`.

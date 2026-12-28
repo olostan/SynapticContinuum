@@ -130,3 +130,19 @@
 6. **Waves 12 & 14 (6h & Fixed 5-Era Live CUDA Lives with Microscope Vignette — `gpu0` via `rlease`, [`wave12_microscope_6h_life.json`](campaign10_evidence/wave12_microscope_6h_life.json), [`wave14_multiera_microscope_vignette.json`](campaign10_evidence/wave14_multiera_microscope_vignette.json)):**
    - Wave 12: 6h (`216k` ticks) in `17.76s` (`1,216×` RT, `61` Microscope captures, `0` leaks/nf).
    - Wave 14: Fixed `E4_Riverbend` (`obs=108`), captured `278` Microscope snapshots (`21` live `cmod_endo_retro` revivals, `68` `organ_events`); BOTH `V15_NATIVE_INQ` (`E3=0.4240, E4=0.3142, E5=0.5458`) and `V15_NATIVE_SILENCE` (`E5=0.5385`) beat `V15_SHAM` (`E2=0.4997, E3=0.4629, E4=0.3219, E5=0.5945`) on every post-E1 era!
+
+---
+
+## Entry 007 — Deep-Challenge Waves 15–18: Non-Oracle `I95` PDE, Inverse-Whitened `I96`, `I99` Sybil Referral, `I100` 2-Hop Chaining & Dual-GPU Lives (`2026-12-28 05:31 PST`)
+
+1. **Wave 15A (True Non-Oracle `I95` Standing-Wave Dipole PDE — `lenobox`, `n=32`, [`wave15a_non_oracle_i95_pde.json`](campaign10_evidence/wave15a_non_oracle_i95_pde.json)):**
+   - Resolved Round-2's `I95` toy-sketch blocker completely: zero oracle `B[1]`, zero oracle `s_true`, all 5 arms genuinely executed on the same 4-view world channel. `I95_STANDING_WAVE_PDE`: `AmbCos = 0.991` (`100%` hit, `4.9×` yoked random `0.202`), `SilCos = 0.991` at `SilAsk = 0.000` (vs `EXECUTED_IG1_THRESH 1.000`), `TV_Ask = 0.000`, `ClosureContrast = +0.9786`.
+2. **Wave 15B (Inverse-Whitened Emptiest-Quadrant Live `I96` — `x299`, `n=8` real Harbor prose, [`wave15b_multicorner_real_prose_cf.json`](campaign10_evidence/wave15b_multicorner_real_prose_cf.json)):**
+   - Gated on `jsr_tot < 0.25f` + exact inverse whitening toward the emptiest quadrant: **`0.0%` FP** on `ALL_CORNERS_EXPLORED_CTRL`, `1.00 / 1.00` unvisited-corner precision (`2.63×` yoked random `0.38`), `AllCornersErr = 0.6318` beating both `BEFORE_INQUIRY (0.7226)` and `YOKED_RANDOM (0.6347)`. Verified `37/37 PASS` under ASan+UBSan.
+3. **Wave 16 (`I99` Quarantined Transitive Referral Under 4-Adversary Sybil Collusion — `m5`, `n=16`, [`wave16_i99_quarantined_referral.json`](campaign10_evidence/wave16_i99_quarantined_referral.json), [`wave16b_i99_long_society.json`](campaign10_evidence/wave16b_i99_long_society.json)):**
+   - At 48 scarce-feedback rounds: `I99` beat `ISOLATED` on `OnlCos (+0.391 vs +0.379)`, `All8 (+0.598 vs +0.574)`, and `Foreign (+0.541 vs +0.514)` while `UNVERIFIED_GOSSIP` collapsed (`+0.074`). At 160 rounds: crushed Sybil `LateAdv` `5.6×` (`2.0%` vs `I97 11.2%` / `GOSSIP 20.7%`), raised `ExpAsk` `1.48×` (`22.8% vs 15.4%`).
+4. **Wave 18 (`I100` Emergent 2-Hop Conditional Inquiry Chaining — `lenobox`, `n=32`, [`wave18_i100_multihop_inquiry.json`](campaign10_evidence/wave18_i100_multihop_inquiry.json)):**
+   - Zero tree/planner: `TermH2Ask = 0.0%` (`TermCos = +0.998`), `BifH2Ask = 100.0%` (`BifCos = +0.973` vs `ONE_HOP_ONLY +0.374`, `YOKED_RANDOM +0.186`), highest `NetUtil = +0.8058`.
+5. **Waves 17A & 17B (Dual-GPU Live CUDA Lives on `gpu0` + `gpu1` via `rlease`, [`wave17a_48h_live_cuda_life.json`](campaign10_evidence/wave17a_48h_live_cuda_life.json), [`wave17b_divergent_cohort_gpu1.json`](campaign10_evidence/wave17b_divergent_cohort_gpu1.json)):**
+   - `gpu0`: 48-hour (`1.728M`-tick) live CUDA lives in `141.1s` (`1,224.5×` RT) and `138.7s` (`1,245.6×` RT), `0` leaks, `0` nonfinites (`slots=128, inq=5(3), ep=3`).
+   - `gpu1` (RTX 5060 Ti `sm_120`): `n=3` matched triplets (`18` live CUDA runs in `23s`) proved causal divergent-history individuality on identical unseen *Riverbend* (`slot_diff = 16.0` vs `0.0` same-history ctrl; `lawTV_diff = 0.0255` = `12.8×` ctrl `0.0020`; `sel_diff = 0.0053` = `4.1×` ctrl `0.0013`).
