@@ -1,0 +1,51 @@
+{
+  "experiment": "c10_wave5a_adversarial_echo_distractor",
+  "n_episodes": 32,
+  "arms": {
+    "RAW_OBS_PICK_RAW": {
+      "hit_rate": 0.0,
+      "echo_trap_rate": 1.0,
+      "outcome_margin": 0.00486
+    },
+    "NAIVE_MU_XOBS_PICK_RAW": {
+      "hit_rate": 0.0,
+      "echo_trap_rate": 1.0,
+      "outcome_margin": 0.00486
+    },
+    "MU_PERP_PICK_RAW": {
+      "hit_rate": 1.0,
+      "echo_trap_rate": 0.0,
+      "outcome_margin": 0.1151
+    },
+    "V0_PERP_PICK_RAW": {
+      "hit_rate": 0.03125,
+      "echo_trap_rate": 0.125,
+      "outcome_margin": 0.01155
+    },
+    "Q_ORTHO_PICK_RAW": {
+      "hit_rate": 1.0,
+      "echo_trap_rate": 0.0,
+      "outcome_margin": 0.1151
+    },
+    "MU_PERP_PICK_ORTHO": {
+      "hit_rate": 1.0,
+      "echo_trap_rate": 0.0,
+      "outcome_margin": 0.1151
+    },
+    "V0_PERP_PICK_ORTHO": {
+      "hit_rate": 0.03125,
+      "echo_trap_rate": 0.5,
+      "outcome_margin": 0.00229
+    },
+    "Q_ORTHO_PICK_ORTHO": {
+      "hit_rate": 1.0,
+      "echo_trap_rate": 0.0,
+      "outcome_margin": 0.1151
+    },
+    "YOKED_PASSIVE_RAND": {
+      "hit_rate": 0.28125,
+      "echo_trap_rate": 0.09375,
+      "outcome_margin": 0.03664
+    }
+  }
+}

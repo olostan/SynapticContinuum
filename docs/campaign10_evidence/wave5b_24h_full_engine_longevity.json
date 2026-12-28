@@ -1,0 +1,43 @@
+{
+  "experiment": "c10_wave5b_24h_full_engine_longevity",
+  "gpu": "gpu0_rtx3080ti",
+  "sim_hours": 24.0,
+  "arms": {
+    "native": {
+      "wall_sec": 70.622,
+      "realtime_speedup_x": 1223.4,
+      "sim_ms": 86399900,
+      "obs": 108,
+      "prosp": 123,
+      "sel_err": 0.31008,
+      "bops": 2,
+      "slots": 128,
+      "xwk": 3,
+      "endo_rev": 2,
+      "inq_live": 5,
+      "inq_hits": 3,
+      "ep_comm": 3,
+      "xrdv": 0,
+      "leaks": 0,
+      "nonfinite": 0
+    },
+    "off": {
+      "wall_sec": 72.66,
+      "realtime_speedup_x": 1189.1,
+      "sim_ms": 86399900,
+      "obs": 108,
+      "prosp": 118,
+      "sel_err": 0.31149,
+      "bops": 2,
+      "slots": 128,
+      "xwk": 12,
+      "endo_rev": 1,
+      "inq_live": 0,
+      "inq_hits": 0,
+      "ep_comm": 0,
+      "xrdv": 0,
+      "leaks": 0,
+      "nonfinite": 0
+    }
+  }
+}

@@ -64,7 +64,7 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 14u;          // V4SF v14: C09 Active Functional Geometry + live I79/I83/I84/I85/I86/I87 + Day-7 longevity fix
+constexpr uint32_t kV4SFVersion = 15u;          // V4SF v15: C10 I88 aniso+circ blind spot, I89 geom inquiry, I90 calibrated routing, I91 stratified reservoir
 
 // C09 (I83): Polar/Procrustes Partial-Isometry Parallel Transport (up to 8x8).
 // Given empirical overlap R [m x n] = V_new^T V_old, decomposes R^T R = V Sigma^2 V^T via
@@ -622,10 +622,12 @@ void SignificanceField::eval_basis_ops_locked(const ContextBank& b,
             const float dn = norm_n(d_bilin, V4_DIM);
             if (dn > 0.02f) {
                 const float inv_dn = 1.0f / dn;
+                // C10 (I90): Calibrated tangential step magnitude (NO forced unit-norm 0.55f inflation on weak ops!)
+                const float step_mag = v4_clamp(0.42f * dn, 0.0f, 0.55f);
                 const float blend = v4_clamp(0.18f + 0.30f * v4_minf(1.0f, tot_app), 0.15f, 0.45f);
                 float z_bil[V4_DIM]{};
                 for (uint32_t d = 0; d < V4_DIM; ++d) {
-                    z_bil[d] = z_head[d] + 0.55f * (d_bilin[d] * inv_dn);
+                    z_bil[d] = z_head[d] + step_mag * (d_bilin[d] * inv_dn);
                 }
                 v4_normalize_safe(z_bil, z_bil, V4_DIM);
                 for (uint32_t d = 0; d < V4_DIM; ++d) {
@@ -2077,16 +2079,46 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
                 ro.src_seq = bank->max_public_release_seq;
                 ro.dst_seq = public_release_seq;
                 ro.is_observed = 1u;
+                ro.leverage = 1.0f; // Recomputed at archiving time against acquired Era Stage-1 bilin_ops!
                 if (bank->c09_raw_obs.size() < ContextBank::kMaxObsTransitions) {
                     bank->c09_raw_obs.push_back(ro);
                 } else {
-                    // C09 (I85): Archive displaced earlier-era observation into c09_retro_archive before overwriting!
+                    // C09 (I85) + C10 (I91): Stratified Leverage-Preserving Episodic Reservoir!
+                    // Compute unexplained residual leverage of `displaced` AT ARCHIVING TIME against current bilin_ops
+                    // (after Stage-1 has formed on that era, using exact orthogonal projection onto span(u_eff)).
                     const size_t widx = bank->c09_raw_cursor % ContextBank::kMaxObsTransitions;
-                    const auto displaced = bank->c09_raw_obs[widx];
+                    auto displaced = bank->c09_raw_obs[widx];
+                    {
+                        float r64[kCDim]{};
+                        std::memcpy(r64, displaced.delta, sizeof(r64));
+                        for (uint32_t m = 0; m < bank->bilin_op_count && m < ContextBank::kMaxBilinOps; ++m) {
+                            const auto& bo = bank->bilin_ops[m];
+                            if (!bo.active || bo.is_observed != 0u) continue;
+                            const float proj_u = dot_n(r64, bo.u_eff, kCDim);
+                            for (uint32_t d = 0; d < kCDim; ++d) r64[d] -= proj_u * bo.u_eff[d];
+                        }
+                        displaced.leverage = norm_n(r64, kCDim);
+                    }
                     if (bank->c09_retro_archive.size() < ContextBank::kMaxObsTransitions) {
                         bank->c09_retro_archive.push_back(displaced);
                     } else {
-                        bank->c09_retro_archive[bank->c09_retro_cursor % ContextBank::kMaxObsTransitions] = displaced;
+                        constexpr size_t kLongCap = 224u;
+                        size_t min_i = 0u;
+                        float min_lev = bank->c09_retro_archive[0].leverage;
+                        for (size_t k = 1u; k < kLongCap; ++k) {
+                            if (bank->c09_retro_archive[k].leverage < min_lev) {
+                                min_lev = bank->c09_retro_archive[k].leverage;
+                                min_i = k;
+                            }
+                        }
+                        // 5% deterministic diversity turnover prevents permanent lock-in by an unlearnable Noisy-TV era
+                        const bool diversity_slot = ((bank->c09_retro_cursor % 20u) == 0u);
+                        if (displaced.leverage > min_lev || diversity_slot) {
+                            bank->c09_retro_archive[min_i] = displaced;
+                        } else {
+                            const size_t rslot = kLongCap + (bank->c09_retro_cursor % (ContextBank::kMaxObsTransitions - kLongCap));
+                            bank->c09_retro_archive[rslot] = displaced;
+                        }
                         bank->c09_retro_cursor += 1u;
                     }
                     bank->c09_raw_obs[widx] = ro;
@@ -3168,15 +3200,55 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 c08_acted = true;
                                 bank_version_.fetch_add(1ULL, std::memory_order_release);
                             }
-                            // C09 (I87): Live Autonomous Spectral Blind-Spot Monitor on unexplained residual R_res!
-                            // Inspects MP spectral excess (lam_max / lam_MP) AND 1st-moment cue-to-log-residual-energy
-                            // alignment (chi2_D calibrated z_cue_lin) -> separates structured blind spots from noise / Noisy TV!
+                            // C10 (I88): Full-Tower Residualization + Anisotropy- & AR(1)-Invariant Blind-Spot Monitor!
+                            // 1) Project R_res orthogonal to ALL active Stage-2 meta_phi_ops (so solved conjunctive laws never re-trigger!)
+                            // 2) Exact anisotropic trace-moment z_aniso = (||g||^2 - tr(Cx)) / sqrt(2*tr(Cx^2))
+                            // 3) Circular-shift temporal permutation z_circ (B=24 shifts, defeating AR(1) autocorrelation & anisotropic cones!)
                             if (!cfg_.c09_op_sham && Nv >= 32u) {
-                                // Residual covariance C_rr [64 x 64] = (1/Nv) R_res^T R_res
+                                std::vector<float> R_bs = R_res;
+                                // Full-tower residualization against active Stage-2 meta_phi_ops
+                                if (b.meta_phi_count > 0u) {
+                                    std::vector<std::vector<double>> s2_cols;
+                                    for (uint32_t mp = 0; mp < b.meta_phi_count && mp < ContextBank::kMaxMetaPhiOps; ++mp) {
+                                        const auto& mo = b.meta_phi_ops[mp];
+                                        if (!mo.active || mo.is_observed != 0u) continue;
+                                        std::vector<double> col(Nv, 0.0);
+                                        for (size_t i = 0; i < Nv; ++i) {
+                                            double qv = 0.0;
+                                            for (uint32_t a = 0; a < M_s1; ++a)
+                                                for (uint32_t c = 0; c < M_s1; ++c)
+                                                    qv += static_cast<double>(Phi_raw[i * M_s1 + a]) *
+                                                          static_cast<double>(mo.Q_form[a * ContextBank::kMaxBilinOps + c]) *
+                                                          static_cast<double>(Phi_raw[i * M_s1 + c]);
+                                            col[i] = qv;
+                                        }
+                                        // MGS orthogonalize col against previous s2_cols + intercept
+                                        double cmu = 0.0;
+                                        for (size_t i = 0; i < Nv; ++i) cmu += col[i] / static_cast<double>(Nv);
+                                        for (size_t i = 0; i < Nv; ++i) col[i] -= cmu;
+                                        for (const auto& prev_c : s2_cols) {
+                                            double pr = 0.0;
+                                            for (size_t i = 0; i < Nv; ++i) pr += col[i] * prev_c[i];
+                                            for (size_t i = 0; i < Nv; ++i) col[i] -= pr * prev_c[i];
+                                        }
+                                        double cnm = 0.0;
+                                        for (size_t i = 0; i < Nv; ++i) cnm += col[i] * col[i];
+                                        cnm = std::sqrt(cnm);
+                                        if (cnm > 1e-7) {
+                                            for (size_t i = 0; i < Nv; ++i) col[i] /= cnm;
+                                            for (uint32_t d = 0; d < kCDim; ++d) {
+                                                double pr = 0.0;
+                                                for (size_t i = 0; i < Nv; ++i) pr += col[i] * static_cast<double>(R_bs[i * kCDim + d]);
+                                                for (size_t i = 0; i < Nv; ++i) R_bs[i * kCDim + d] -= static_cast<float>(pr * col[i]);
+                                            }
+                                            s2_cols.push_back(std::move(col));
+                                        }
+                                    }
+                                }
                                 float C_rr[kCDim * kCDim]{};
                                 const float inv_nv2 = 1.0f / static_cast<float>(Nv);
                                 for (size_t i = 0; i < Nv; ++i) {
-                                    const float* rr = &R_res[i * kCDim];
+                                    const float* rr = &R_bs[i * kCDim];
                                     for (uint32_t a = 0; a < kCDim; ++a) {
                                         const float ra = rr[a] * inv_nv2;
                                         float* crow = &C_rr[a * kCDim];
@@ -3200,22 +3272,25 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 const double gamma = static_cast<double>(kCDim) / static_cast<double>(Nv);
                                 const double lam_mp = (tr_c / static_cast<double>(kCDim)) * (1.0 + std::sqrt(gamma)) * (1.0 + std::sqrt(gamma));
                                 const float mp_rat = (lam_mp > 1e-9) ? static_cast<float>(static_cast<double>(lam_max) / lam_mp) : 0.0f;
-                                // Project residuals onto u_bs -> centered standardized log-energy q_i
-                                std::vector<double> q_en(Nv, 0.0);
+                                // Stabilized log-residual energy q_i along u_bs
+                                std::vector<double> r_pr(Nv, 0.0), q_en(Nv, 0.0);
+                                double r_var = 0.0;
+                                for (size_t i = 0; i < Nv; ++i) {
+                                    r_pr[i] = static_cast<double>(dot_n(&R_bs[i * kCDim], u_bs, kCDim));
+                                    r_var += r_pr[i] * r_pr[i] / static_cast<double>(Nv);
+                                }
+                                const double eps_q = std::max(1e-4, 0.15 * r_var);
                                 double q_mu = 0.0, q_v = 0.0;
                                 for (size_t i = 0; i < Nv; ++i) {
-                                    const double ri = static_cast<double>(dot_n(&R_res[i * kCDim], u_bs, kCDim));
-                                    q_en[i] = std::log(ri * ri + 1e-4);
+                                    q_en[i] = std::log(r_pr[i] * r_pr[i] + eps_q);
                                     q_mu += q_en[i];
                                 }
                                 q_mu /= static_cast<double>(Nv);
-                                for (size_t i = 0; i < Nv; ++i) {
-                                    q_en[i] -= q_mu;
-                                    q_v += q_en[i] * q_en[i];
-                                }
+                                for (size_t i = 0; i < Nv; ++i) { q_en[i] -= q_mu; q_v += q_en[i] * q_en[i]; }
                                 const double q_sd = std::sqrt(q_v / static_cast<double>(Nv) + 1e-12);
                                 for (size_t i = 0; i < Nv; ++i) q_en[i] /= q_sd;
-                                // Centered standardized cue X_prev -> g = (1/sqrt(Nv)) sum_i q_i * x_c_i
+
+                                // Standardized cue matrix Xz [Nv x kCDim]
                                 double x_mu[kCDim]{}, x_sd[kCDim]{};
                                 for (size_t i = 0; i < Nv; ++i) {
                                     const float* xp = b.c09_raw_obs[idx_map[i]].x_prev;
@@ -3229,20 +3304,89 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     }
                                 }
                                 for (uint32_t d = 0; d < kCDim; ++d) x_sd[d] = std::sqrt(x_sd[d] + 1e-12);
+                                std::vector<float> Xz(Nv * kCDim, 0.0f);
+                                for (size_t i = 0; i < Nv; ++i) {
+                                    const float* xp = b.c09_raw_obs[idx_map[i]].x_prev;
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        Xz[i * kCDim + d] = static_cast<float>((static_cast<double>(xp[d]) - x_mu[d]) / x_sd[d]);
+                                }
+                                // Cue-to-log-energy gradient g = (1/sqrt(Nv)) Xz^T q_en
+                                double g_vec[kCDim]{};
                                 double g_norm2 = 0.0;
                                 for (uint32_t d = 0; d < kCDim; ++d) {
                                     double gd = 0.0;
-                                    for (size_t i = 0; i < Nv; ++i) {
-                                        const double xc = (static_cast<double>(b.c09_raw_obs[idx_map[i]].x_prev[d]) - x_mu[d]) / x_sd[d];
-                                        gd += q_en[i] * xc;
-                                    }
+                                    for (size_t i = 0; i < Nv; ++i) gd += q_en[i] * static_cast<double>(Xz[i * kCDim + d]);
                                     gd /= std::sqrt(static_cast<double>(Nv));
+                                    g_vec[d] = gd;
                                     g_norm2 += gd * gd;
                                 }
-                                const float z_cue = static_cast<float>((g_norm2 - static_cast<double>(kCDim)) / std::sqrt(2.0 * static_cast<double>(kCDim)));
-                                if (mp_rat > 1.25f && z_cue > 3.5f) {
+                                // Exact anisotropic trace-moment variance: Var(||g||^2) = 2 * tr(C_x^2)
+                                float C_x[kCDim * kCDim]{};
+                                for (size_t i = 0; i < Nv; ++i) {
+                                    const float* xi = &Xz[i * kCDim];
+                                    for (uint32_t a = 0; a < kCDim; ++a) {
+                                        const float xa = xi[a] * inv_nv2;
+                                        float* crow = &C_x[a * kCDim];
+                                        for (uint32_t c = 0; c < kCDim; ++c) crow[c] += xa * xi[c];
+                                    }
+                                }
+                                double tr_cx = 0.0, tr_cx2 = 0.0;
+                                for (uint32_t a = 0; a < kCDim; ++a) {
+                                    tr_cx += static_cast<double>(C_x[a * kCDim + a]);
+                                    for (uint32_t c = 0; c < kCDim; ++c)
+                                        tr_cx2 += static_cast<double>(C_x[a * kCDim + c]) * static_cast<double>(C_x[a * kCDim + c]);
+                                }
+                                const float z_aniso = static_cast<float>((g_norm2 - tr_cx) / std::sqrt(2.0 * tr_cx2 + 1e-12));
+
+                                // Circular-shift temporal permutation null (B=24 shifts -> defeats AR(1) & anisotropic cones!)
+                                float z_circ = 0.0f;
+                                if (mp_rat > 1.25f && z_aniso > 3.2f) {
+                                    constexpr int kBPerm = 24;
+                                    double pv[kBPerm]{}, pmu = 0.0, pvr = 0.0;
+                                    const size_t min_sh = std::max<size_t>(4u, Nv / 12u);
+                                    const size_t span_sh = std::max<size_t>(1u, Nv - 2u * min_sh);
+                                    for (int bp = 0; bp < kBPerm; ++bp) {
+                                        const size_t sh = min_sh + (static_cast<size_t>(bp) * span_sh) / static_cast<size_t>(kBPerm);
+                                        double gn2 = 0.0;
+                                        for (uint32_t d = 0; d < kCDim; ++d) {
+                                            double gd = 0.0;
+                                            for (size_t i = 0; i < Nv; ++i)
+                                                gd += q_en[(i + sh) % Nv] * static_cast<double>(Xz[i * kCDim + d]);
+                                            gd /= std::sqrt(static_cast<double>(Nv));
+                                            gn2 += gd * gd;
+                                        }
+                                        pv[bp] = gn2;
+                                        pmu += gn2 / static_cast<double>(kBPerm);
+                                    }
+                                    for (int bp = 0; bp < kBPerm; ++bp)
+                                        pvr += (pv[bp] - pmu) * (pv[bp] - pmu) / static_cast<double>(kBPerm - 1);
+                                    z_circ = static_cast<float>((g_norm2 - pmu) / std::sqrt(pvr + 1e-12));
+                                }
+
+                                if (mp_rat > 1.25f && z_aniso > 3.2f && z_circ > 3.0f) {
+                                    const uint8_t was_active = b.c09_blind_spot_active;
+                                    float new_v[kCDim]{};
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        new_v[d] = static_cast<float>(g_vec[d] / x_sd[d]);
+                                    normalize_n(new_v, kCDim);
+                                    const bool novel_bs = (was_active == 0u) || (std::fabs(dot_n(b.c10_bs_v, new_v, kCDim)) < 0.70f);
                                     b.c09_blind_spot_active = 1u;
-                                    b.c09_blind_spot_score = (mp_rat - 1.0f) * z_cue;
+                                    b.c09_blind_spot_score = (mp_rat - 1.0f) * z_aniso;
+                                    std::memcpy(b.c10_bs_u, u_bs, sizeof(b.c10_bs_u));
+                                    std::memcpy(b.c10_bs_v, new_v, sizeof(b.c10_bs_v));
+                                    // Exact 4-fold Hadamard lift of c10_bs_v (matching c09_raw_obs stationary Hadamard-64 coordinates!)
+                                    float lifted[V4_DIM]{};
+                                    for (uint32_t d = 0; d < kCDim; ++d) {
+                                        const float val = 0.5f * b.c10_bs_v[d];
+                                        lifted[d] = val;
+                                        lifted[d + 64u] = val;
+                                        lifted[d + 128u] = val;
+                                        lifted[d + 192u] = val;
+                                    }
+                                    v4_normalize_safe(lifted, lifted, V4_DIM);
+                                    std::memcpy(b.c10_bs_cue_256, lifted, sizeof(b.c10_bs_cue_256));
+                                    // Only reset revisit satiation on a newly detected or geometrically distinct blind spot!
+                                    if (novel_bs) b.c10_bs_revisits = 0u;
                                 } else {
                                     b.c09_blind_spot_active = 0u;
                                     b.c09_blind_spot_score = 0.0f;
@@ -3263,11 +3407,14 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         std::vector<float> D_raw, Phi_raw;
                         std::vector<size_t> idx_map;
                         D_raw.reserve(Ntr * kCDim); Phi_raw.reserve(Ntr * M_s1); idx_map.reserve(Ntr);
-                        // PI Concern 2: Iterate archive in strict oldest->newest chronological order even after wrap!
-                        const size_t ret_start = (Ntr == ContextBank::kMaxObsTransitions)
-                            ? (b.c09_retro_cursor % ContextBank::kMaxObsTransitions) : 0u;
+                        // PI Concern 2 + C10 (I91): Sort stratified archive by dst_seq for strict oldest->newest chronological order!
+                        std::vector<size_t> arch_ord(Ntr);
+                        for (size_t k_ord = 0; k_ord < Ntr; ++k_ord) arch_ord[k_ord] = k_ord;
+                        std::sort(arch_ord.begin(), arch_ord.end(), [&](size_t a, size_t b_idx) {
+                            return b.c09_retro_archive[a].dst_seq < b.c09_retro_archive[b_idx].dst_seq;
+                        });
                         for (size_t k_ord = 0; k_ord < Ntr; ++k_ord) {
-                            const size_t i = (ret_start + k_ord) % Ntr;
+                            const size_t i = arch_ord[k_ord];
                             const auto& ot = b.c09_retro_archive[i];
                             if (ot.is_observed == 0u) continue;
                             if (seq_cap > 0ULL && ot.dst_seq > seq_cap) continue;
@@ -4608,7 +4755,10 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
     const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
     const uint8_t sb = scope_bucket_of(scope_kind);
     ContextBank* bank = find_bank_locked(sb, td);
-    if (!bank || bank->concerns.empty()) return out;
+    if (!bank) return out;
+    if (bank->concerns.empty() && !(cfg_.c09_func_geom && !cfg_.c09_op_sham && bank->c09_blind_spot_active)) {
+        return out;
+    }
 
     const float tau = v4_maxf(cfg_.hab_tau_sec, 1.0f);
     ContextBank* best_bank = nullptr;
@@ -4652,7 +4802,32 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
             scan_bank(rep_bank, 0.92f);
         }
     }
-    if (!best_bank || best_ci < 0 || best_urg < cfg_.inquiry_threshold) return out;
+    if (!best_bank || best_ci < 0 || best_urg < cfg_.inquiry_threshold) {
+        // C10 (I88+I89): Even when C05 ConcernSlot is quiet, check whether an active I88
+        // anisotropy-invariant blind spot warrants a bounded native geometric inquiry!
+        if (cfg_.c09_func_geom && !cfg_.c09_op_sham && bank && bank->c09_blind_spot_active &&
+            bank->c10_bs_revisits < 3u) {
+            const float bs_sat = std::exp(-static_cast<float>(bank->c10_bs_revisits) / 2.5f);
+            const float bs_urg = v4_clamp(0.20f * bank->c09_blind_spot_score, 0.0f, 0.90f) * bs_sat;
+            if (bs_urg >= cfg_.inquiry_threshold) {
+                out.wants_to_inquire = true;
+                out.scope_bucket = bank->scope_bucket;
+                out.time_domain_id = bank->time_domain_id;
+                out.inquiry_origin = 1u; // I88_BLIND_SPOT
+                out.urgency = bs_urg;
+                out.tension = v4_minf(1.0f, 0.15f * bank->c09_blind_spot_score);
+                out.habituation = 1.0f - bs_sat;
+                out.source_cue_seq = bank->max_public_release_seq;
+                std::memcpy(out.query_z256, bank->c10_bs_cue_256, sizeof(out.query_z256));
+                bank->c10_bs_revisits += 1u;
+                stats_.inquiry_proposals += 1ULL;
+                stats_.c10_geom_inquiries += 1ULL;
+                refresh_stats_locked();
+                return out;
+            }
+        }
+        return out;
+    }
 
     auto& c = best_bank->concerns[static_cast<size_t>(best_ci)];
     out.wants_to_inquire = true;
@@ -5759,9 +5934,9 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, b.comm_J, sizeof(b.comm_J));
         append_bytes(out, b.asm_wake_cooldown, sizeof(b.asm_wake_cooldown));
     }
-    // C09 V4SF v13 trailer ("V3C9"): persist live Stage-2 Meta-Phi operators & covariant transport state (fail-closed!)
-    const uint32_t v13c_magic = 0x39433356u; // "V3C9"
-    append_bytes(out, &v13c_magic, sizeof(v13c_magic));
+    // C10 V4SF v15 trailer ("V4C10"): persist live Stage-2 Meta-Phi, I88 blind-spot vectors & I91 stratified archive (fail-closed!)
+    const uint32_t v15c_magic = 0x30314356u; // "VC10"
+    append_bytes(out, &v15c_magic, sizeof(v15c_magic));
     for (const auto& b : banks_) {
         const uint32_t nmp = std::min<uint32_t>(b.meta_phi_count, static_cast<uint32_t>(ContextBank::kMaxMetaPhiOps));
         append_bytes(out, &nmp, sizeof(nmp));
@@ -5770,7 +5945,11 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, &b.c09_retro_dirty, sizeof(b.c09_retro_dirty));
         append_bytes(out, &b.c09_blind_spot_score, sizeof(b.c09_blind_spot_score));
         append_bytes(out, &b.c09_blind_spot_active, sizeof(b.c09_blind_spot_active));
-        // PI Concern 1: Persist c09_raw_obs & c09_retro_archive so future developmental potential survives restart!
+        append_bytes(out, &b.c10_bs_revisits, sizeof(b.c10_bs_revisits));
+        append_bytes(out, b.c10_bs_u, sizeof(b.c10_bs_u));
+        append_bytes(out, b.c10_bs_v, sizeof(b.c10_bs_v));
+        append_bytes(out, b.c10_bs_cue_256, sizeof(b.c10_bs_cue_256));
+        // PI Concern 1 + C10 (I91): Persist c09_raw_obs & stratified c09_retro_archive so future developmental potential survives restart!
         const uint32_t n_raw = static_cast<uint32_t>(std::min(b.c09_raw_obs.size(), ContextBank::kMaxObsTransitions));
         const uint64_t rcur = static_cast<uint64_t>(b.c09_raw_cursor % ContextBank::kMaxObsTransitions);
         append_bytes(out, &n_raw, sizeof(n_raw));
@@ -6105,9 +6284,9 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         for (float jv : b.comm_J)
             if (!std::isfinite(jv) || jv < -1.01f || jv > 1.01f) return false;
     }
-    // Required V4SF v13 trailer ("V3C9"): restore live Stage-2 Meta-Phi operators fail-closed!
-    uint32_t v13c_magic = 0u;
-    if (!read_pod(data, len, off, v13c_magic) || v13c_magic != 0x39433356u) return false;
+    // Required V4SF v15 trailer ("VC10"): restore live Stage-2 Meta-Phi, I88 blind-spot vectors & I91 archive fail-closed!
+    uint32_t v15c_magic = 0u;
+    if (!read_pod(data, len, off, v15c_magic) || v15c_magic != 0x30314356u) return false;
     for (auto& b : loaded) {
         uint32_t nmp = 0u;
         if (!read_pod(data, len, off, nmp) || nmp > ContextBank::kMaxMetaPhiOps) return false;
@@ -6132,7 +6311,15 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         if (!read_pod(data, len, off, b.c09_retro_dirty) || b.c09_retro_dirty > 1u) return false;
         if (!read_pod(data, len, off, b.c09_blind_spot_score) || !std::isfinite(b.c09_blind_spot_score) || b.c09_blind_spot_score < 0.0f) return false;
         if (!read_pod(data, len, off, b.c09_blind_spot_active) || b.c09_blind_spot_active > 1u) return false;
-        // PI Concern 1: Fail-closed restore of c09_raw_obs & c09_retro_archive
+        if (!read_pod(data, len, off, b.c10_bs_revisits)) return false;
+        if (off + sizeof(b.c10_bs_u) + sizeof(b.c10_bs_v) + sizeof(b.c10_bs_cue_256) > len) return false;
+        std::memcpy(b.c10_bs_u, data + off, sizeof(b.c10_bs_u)); off += sizeof(b.c10_bs_u);
+        std::memcpy(b.c10_bs_v, data + off, sizeof(b.c10_bs_v)); off += sizeof(b.c10_bs_v);
+        std::memcpy(b.c10_bs_cue_256, data + off, sizeof(b.c10_bs_cue_256)); off += sizeof(b.c10_bs_cue_256);
+        for (float v : b.c10_bs_u) if (!std::isfinite(v)) return false;
+        for (float v : b.c10_bs_v) if (!std::isfinite(v)) return false;
+        for (float v : b.c10_bs_cue_256) if (!std::isfinite(v)) return false;
+        // PI Concern 1 + C10 (I91): Fail-closed restore of c09_raw_obs & c09_retro_archive
         auto read_raw_vec = [&](std::vector<ContextBank::RawObsPair>& dst, size_t& dst_cur) -> bool {
             uint32_t cnt = 0u;
             uint64_t cur = 0ULL;
@@ -6145,6 +6332,7 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
                 off += static_cast<size_t>(cnt) * sizeof(ContextBank::RawObsPair);
                 for (const auto& ro : dst) {
                     if (ro.is_observed != 1u) return false;
+                    if (!std::isfinite(ro.leverage) || ro.leverage < 0.0f) return false;
                     for (uint32_t d = 0; d < kCDim; ++d)
                         if (!std::isfinite(ro.x_prev[d]) || !std::isfinite(ro.delta[d])) return false;
                     for (uint32_t d = 0; d < V4_DIM; ++d)

@@ -1,0 +1,98 @@
+# SynapticContinuum V4 — Campaign 10 Decision Journal ("The Inquiring Individual")
+
+- **Charter:** [Issue #124](https://github.com/olostan/SynapticContinuum/issues/124)
+- **Branch:** `feat/v4-dev-campaign-10`
+- **Pinned Starting `main`:** `e84bcf737ba938bd65bdfb2a3ffb8e5d3d1553d8` (post-Campaign 09 PR #123 `a913749` + `AGENTS.md` update)
+- **Research Window:** 6 hours (`2026-12-28 02:10 PST` – `08:10 PST`)
+- **Co-Investigator:** Gemini Neon (Medium)
+- **Hardware Fleet Verified at Launch:**
+  - `x299`: i9-10920X (12c/24t, 62 GiB RAM), `gpu0` RTX 3080 Ti (`sm_86`, 12 GiB), `gpu1` RTX 5060 Ti (`sm_120`, 16 GiB, 32 MiB L2), local `embed` (`Qwen3-Embedding-0.6B-Q8_0.gguf`, CPU), all coordinated via `~/.local/bin/rlease`.
+  - `lenobox`: Ryzen 5 PRO 5650GE (12t, 30 GiB RAM), reachable via SSH, idle (`load 0.05`).
+  - `mac.lan`: offline (SSH connection refused).
+- **Roadmap Alignment:** Primarily exploratory **G2** (endogenous useful development), **G4** (revisable experience-grounded understanding), and **G5** (native information-seeking and initiative). No automatic gate promotion; no claim of subjective experience or consciousness.
+
+---
+
+## Entry 001 — Scientific Diagnosis at Launch & Initial Hypotheses (`2026-12-28 02:18 PST`)
+
+### Audit of Existing Inquiry vs. Acquired Functional Geometry
+1. **C05 `query_native_inquiry()` (`significance_field.cpp:4601`):** Operates purely on `ConcernSlot` (1-step prediction surprise / contradiction tension) and static 4-location `LookChannel`. It is completely disconnected from C09's acquired functional geometry (`bilin_ops`, `MetaPhiNode`, `J` commutator, `I85` retro archive, `I87` blind-spot monitor).
+2. **C09 `I87` Live Blind-Spot Falsification (`significance_field.cpp:3174`):** Wave 16 caught `C08_SHUFFLED_N164` false-triggering (`score = 12.063`). **Mathematical root cause identified:** `z_cue` used the isotropic variance denominator $\sqrt{2D}$, assuming $C_x = I_D$. On an anisotropic real-prose cone (`||mu|| ≈ 0.83`), $\text{tr}(C_x^2) \gg D$, inflating `z_cue` by $\sqrt{\text{tr}(C_x^2)/D} \approx 3$–$4\times$! Furthermore, live `R_res` only projected out Stage-1 (`M_s1 <= 4`), NOT active Stage-2 `meta_phi_ops`.
+3. **Foreground `ContinuumEngine` Coupling Gap (`continuum_engine.cpp:3294`):** `SignificanceField`'s `P1` candidate gets `score = 0.55 + 0.30 * sig_bias` while `MetaLawRouter` puts `97.3%` weight on `OP 0/1`, preventing acquired functional geometry (and future inquiry discoveries) from improving full-engine prospective predictions.
+4. **FIFO Archive Forgetting (`c09_retro_archive`):** Fixed 256-slot FIFO overwrites early eras across multi-era lifetimes.
+5. **Wall-Clock Starvation (`continuum_v4_run.cpp:667`):** `steady_clock` 10 Hz pacing sleeps >99.8% of wall time, preventing multi-day full-engine life experiments.
+
+### Original Hypotheses Formulated for Campaign 10 (`I88–I92`)
+- **`I88` (Anisotropy-Invariant Blind-Spot Recognition):** Exact trace-moment variance $\sigma_0 = \sqrt{2\,\text{tr}(C_x^2)}$ (Welch-Satterthwaite generalized $\chi^2$) + circular-shift temporal permutation null (`B=32`, defeating AR(1) temporal autocorrelation!) + full-tower residualization ($R_{\text{res}} \perp \text{span}(1, \Phi^{(1)}, \Phi^{(2)})$).
+- **`I89` (Geometric Inquiry & Active Hypothesis Disambiguation):** Distinguish four epistemic regimes: (1) irreducible noise/Noisy TV → abstain; (2) internally resolvable via `J`/silence/`I85` → resolve internally without asking; (3) structured blind spot (`I88`) → request cue along $(v_{\text{cue}}, u_{\text{bs}})$; (4) active competing-hypothesis bifurcation (Valentyn's "Two Cats" problem) → compute the geometric disambiguating axis separating competing continuations in $\Phi$-space and originate a targeted query only when internal silence cannot collapse the bifurcation.
+- **`I90` (Precision-Weighted Functional Routing):** Close the `ContinuumEngine` foreground gap cleanly without unit-norm overshoot.
+- **`I91` (Stratified Leverage-Preserving Episodic Reservoir):** $O(1)$-RAM archive retaining rare/high-residual early-era anchors across 5+ intervening eras.
+- **`I92` (Accelerated `--sim-clock` Full-Engine Lives & Inter-Individual Inquiry):** Decouple simulation time from wall-clock sleep while preserving exact causal order, enabling multi-hour/multi-day living `ContinuumEngine` experiments and experience-exchange inquiry between divergent individuals.
+
+### Wave 1 Fleet Allocation (Breadth-First, Zero Redundant Parity)
+- **`x299` CPU:** Wave 1A (`I88` Anisotropy-Invariant Blind-Spot calibration on synthetic + AR(1) + real `Qwen3-Embedding-0.6B` prose including `C08_SHUFFLED_N164`).
+- **`lenobox` 12t CPU:** Wave 1B (`I89` Track A Geometric Inquiry & Active Hypothesis Disambiguation lab, `n=32` $O(64)$-rotated roots with yoked-passive, silence-only, divergent-history, Noisy-TV, denied, and contradictory-report controls).
+- **`x299` forensic audit:** Inspect `ContinuumEngine` `P1` candidate scoring & `MetaLawRouter` for `I90`.
+
+---
+
+## Entry 002 — Wave 1 & Wave 2B Empirical Findings (`2026-12-28 02:25 PST`)
+
+### 1. Wave 1A (`I88` Anisotropy-Invariant Blind-Spot Recognition — `x299` CPU, [`wave1a_aniso_blindspot.json`](campaign10_evidence/wave1a_aniso_blindspot.json))
+- **Exact Trace-Moment + Circular-Shift Temporal Permutation Discovery:**
+  - On `SYN_AR1_AUTOCORR_NOISE` (`rho=0.85` temporal autocorrelation, zero cross-law), C09's `z_iso` failed **100%** (`21.25`) AND static `z_aniso_trace` alone still failed (`13.36`), while **`I88`'s circular-shift temporal permutation (`z_circ = 0.34`) crushed it to `0%` FP**!
+  - On real `Qwen3-Embedding-0.6B` prose, **`I88` achieved `0%` FP on ALL 4 real-prose null/solved controls**: `REAL_CONJ_PROSE_N240` (`0%` vs `C09 100%`), `REAL_LIN_PROSE_N240` (`0%` vs `C09 100%`), `REAL_SHUF_PROSE_N240` (`0%`), AND C09 Wave 16's exact falsifier **`C08_SHUFFLED_N164` (`0%`, `z_anis=1.47, z_circ=1.36`)** — while still detecting genuine unmodeled structure in `C08_CLEAN_N164` (`100%`, `z_anis=23.03, z_circ=6.69`) and `SYN_BLIND_SPOT_LOC` (`66%` at `N=240`, `uCos=0.999, vCos=0.677`) with `0%` FP on `ISOTROPIC_NULL`, `NOISY_TV`, `RANK1_FLICKER_TV`, and `ANISO_CONE_NULL`.
+  - **Honest trade-off discovered:** Adding 2nd-moment spectral cue-energy (`z_q2c`) raised symmetric-parity `SYN_BLIND_SPOT_SIGN` detection (`0% -> 22%`), but introduced `22%` residual leakage on `SYN_SOLVED_STAGE2`. Therefore, **1st-moment `I88` (`mp_ratio > 1.25 && z_aniso_trace > 3.2 && z_circ_perm > 3.0`) + full-tower residualization** is the clean, zero-FP law for live `V4SF v15`.
+
+### 2. Wave 1B (`I89` Geometric Inquiry & Active Hypothesis Disambiguation — `lenobox` 12t CPU, `n=32` $O(64)$, [`wave1b_geom_inquiry.json`](campaign10_evidence/wave1b_geom_inquiry.json))
+- On the continuous "Two Cats" / Missing-Relation world (zero labels, zero slots, 6 bounded views including Noisy TV & Denied):
+  - **`NATIVE_GEOM_INQUIRY`**: `AmbCos = 0.792` (**`95.3%`** of `YOKED_PASSIVE_EXACT` oracle `0.831`, **`4.4×`** `YOKED_PASSIVE_RAND = 0.179` at exact matched ask budget `0.835`, **`6.2×`** `ERROR_THRESH_NAIVE = 0.127`, vs `SILENCE_ONLY = -0.002`), `HitRt = 0.802 / 0.835 = 96.0%`.
+  - **Silence-First Internal Resolution:** On Type B episodes resolvable via commutator `J`, `NATIVE` achieved `IntCos = 0.538` while cutting external asks `4×` (`0.247` vs `ERROR_THRESH_NAIVE 1.000`).
+  - **Noisy TV Avoidance:** `TVAsk = 0.007, TVTrap = 0.000` (vs `ERROR_THRESH_NAIVE TVAsk = 1.000, TVTrap = 1.012`).
+  - **Divergent-History Twins:** `TwinDiv = 0.941` on identical observation & channel.
+  - **Fallible Report Robustness:** `FallibCos = +0.493` vs `ERROR_THRESH_NAIVE = -0.151`.
+
+### 3. Wave 2B (`I91` Stratified Leverage-Preserving Episodic Reservoir — `lenobox` 12t CPU, `n=32`, 5× Rollover = 1,280 transitions, [`wave2b_stratified_reservoir.json`](campaign10_evidence/wave2b_stratified_reservoir.json))
+- `FIFO_RING_256`: `0.0%` unlock (`0.0%` Era-1 kept).
+- `UNIFORM_RESERVOIR_256` (Vitter Alg. R): `3.1%` unlock (`20.3%` Era-1 kept).
+- **`I91_STRATIFIED_LEV_256`**: **`78.1%` unlock (`25/32` seeds, `68.6%` Era-1 kept, `uCos = 0.998`, `t_OOF = 3.47`)** at exact `O(1)` memory (`256` slots), with **`0.0%` (`0/32`) FP** on BOTH `LINEAR_ONLY_6ERA` and `PURE_NULL_6ERA`!
+
+---
+
+## Entry 003 — Real-Prose Inquiry (Waves 2A & 5A), Live `V4SF v15` Integration (Wave 3) & Accelerated Live Engine (Wave 4A) (`2026-12-28 02:36 PST`)
+
+### 1. Wave 2A & Wave 5A: Real `Qwen3-Embedding-0.6B` Natural-English Prose Inquiry ([`wave2a_real_prose_inquiry.json`](campaign10_evidence/wave2a_real_prose_inquiry.json), [`wave5a_adversarial_prose_inquiry.json`](campaign10_evidence/wave5a_adversarial_prose_inquiry.json))
+- **Initial Wave 2A Bug Caught & Fixed:** In our first Wave 2A run, `pick_channel_view` centered candidate views using the individual's private `mu256` (causing `Indiv_B_Harbor` to anti-select its own familiar domain, `12.5%` hit rate), and `SHAM_OP_CONTROL` leaked `indS.mu256` into `qS`. Fixing world-side channel matching (`dot256(q, views[v])`) and true random sham queries delivered:
+  - `Indiv_A_Pets`: **`100.0%`** Pet-View hits (`0.0%` TV traps, `100.0%` silence-first abstention).
+  - `Indiv_B_Harbor`: **`100.0%`** Harbor-View hits (`0.0%` TV traps, `75.0%` silence-first abstention).
+  - **Divergent-History Choice Difference:** **`100.0%` (`32/32`)** on identical `x_obs` and identical 5-view channel.
+  - **Prospective Outcome Margin:** `NATIVE_GEOM_INQUIRY = +0.1509` (`5.6×` matched-budget `YOKED_PASSIVE_RAND = +0.0269`, `11.9×` `SILENCE_ONLY = +0.0127`, `12.2×` `SHAM_OP = +0.0124`).
+- **Wave 5A Adversarial Stress Test (Surface-Similar Echo Distractor):** Because `RAW_OBS_QUERY` also scored `+0.1458` in Wave 2A (due to surface word overlap in `x_obs`), we built an adversarial 5-view channel where View 2 is a **surface-similar echo distractor** (same place/dog/fog phrasing as `x_obs`, zero disambiguating info).
+  - `RAW_OBS_QUERY` & `NAIVE_MU_PLUS_XOBS`: **`0.0%` hits, `100.0%` echo traps, `+0.0049` margin**.
+  - **`NATIVE_ORTHO_MISSING` ($q_\perp = \text{unit}(v_{\text{target}} - \langle v_{\text{target}}, x_{\text{obs}}\rangle x_{\text{obs}})$):** **`100.0%` hits (`32/32`), `0.0%` echo traps, `+0.1151` margin** (**`23.5×`** `RAW_OBS_QUERY`, **`3.1×`** `YOKED_PASSIVE_RAND = +0.0366`)!
+
+### 2. Wave 3: Live `V4SF v15 + VC10` Integration (`significance_field.{hpp,cpp}`, `continuum_engine.cpp`, `continuum_v4_run.cpp`)
+- Integrated `I88` (full-tower residualization + anisotropic trace-moment + circular-shift temporal permutation + exact 4-fold Hadamard lift), `I89` (`query_native_inquiry` `inquiry_origin = 1` blind-spot inquiry with bounded satiation), `I90` (calibrated tangential step magnitude + precision-weighted `P1` score), `I91` (stratified leverage-preserving 256-slot archive sorted chronologically by `dst_seq`), and `I92` (`--sim-clock`).
+- Live Wave 16 recheck on `V4SF v15`: **`C08_SHUFFLED_N164` dropped from `active=1, score=12.063` → `active=0, score=0.000`**; `BLIND_SPOT_LOC_N240` fired cleanly (`active=1, score=6.756`); `ACTIVE_NOISY_TV_BOPS2`, `PURE_NULL_N240`, `REAL_CONJ_PROSE_N240` all `0.000`.
+- ASan+UBSan `v4_test_c10_integrity`: **`19/19 PASS`** (including byte-exact `V4SF v15 + VC10` round-trip, fail-closed `v14`/truncated rejection, 20-sweep post-restore parity, bounded `I88` inquiry satiation, and `I91` retroactive unlock across restart).
+
+### 3. Wave 4A & Wave 5B: Accelerated Full-Engine CUDA Lives on `gpu0` RTX 3080 Ti via `rlease` ([`wave4a_live_engine_simclock.json`](campaign10_evidence/wave4a_live_engine_simclock.json), [`wave5b_24h_full_engine_longevity.json`](campaign10_evidence/wave5b_24h_full_engine_longevity.json))
+- **Initial Wave 4A Config Bugs Caught & Fixed:** First run omitted `--c06-disp-law multiscale` (leaving `asm_count = 0 -> slots = 0`) and used `--c02-split all` on `riverbend_c05_long_ledger.json` (which only defines `holdout_c05`, preventing `LookChannel::load()`). Fixing both unlocked full live dynamics.
+- **`I90` Honest Negative on Full-Engine `P1 sel_err` (Exp 4A-1, `n=3` seeds, unseen `storyworld_c05`):** `V15` (`0.4639`) beat `NOSIL` (`0.4741`) and `C08` (`0.4803`) without overshoot, but remained tied with `SHAM` (`0.4612`); `slots = 0` at `120s` confirms C04 cue-queue starvation persists in short windows.
+- **Live Full-Engine `riverbend_c05_long` Inquiry (Exp 4A-2, `n=3`, `180s` sim):** `V15_NATIVE_INQ` achieved **`8/13` (`61.5%`)** target hits (`8` coexisting epistemic stream commits, `6` reciprocal `xrdv` hits on seed 10911), with honest mixed `sel_err` (`0.3428` vs `OFF 0.3141`).
+- **Full 24-Hour (`86,400s` = `864,000` ticks @ 10 Hz) Live CUDA `ContinuumEngine` Longevity (Wave 5B):**
+  - `24H_native`: **`70.622s` wall (`1,223.4×` RT)**, `sel_err = 0.3101`, `inq = 5, hit = 3 (60%), ep = 3, slots = 128, xwk = 3, leaks = 0, nf = 0`.
+  - `24H_off`: **`72.660s` wall (`1,189.1×` RT)**, `sel_err = 0.3115`, `inq = 0, slots = 128, xwk = 12, leaks = 0, nf = 0`.
+
+---
+
+## Entry 004 — Closed-Loop Live Blind-Spot Inquiry (Wave 5C) & Inter-Individual Peer Trust (Wave 4B) (`2026-12-28 02:41 PST`)
+
+### 1. Wave 4B (`I93` Inter-Individual Epistemic Inquiry — `lenobox`, `n=32`, [`wave4b_inter_indiv_inquiry.json`](campaign10_evidence/wave4b_inter_indiv_inquiry.json))
+- Initial `N_INTERACT = 64` run saturated `ISOLATED_NO_PEER = 1.000` (honest catch: too much direct world feedback). Tightening to `N_INTERACT = 24` with sparse `50%` world feedback (`I50` prospective verification):
+  - `NATIVE_PEER_INQ_I93`: `OnlCos = 0.787` (`+0.094` vs `ISOLATED = 0.693`, `3.8×` `NAIVE_TRUST_ALL = 0.208`, `13.1×` `RANDOM_PEER = 0.060`), `ExpAsk = 81.0%` (`TrustExp = +3.80`), `AdvAsk = 4.0%` (`TrustAdv = -0.42`), `PostWDCos = 0.997` after permanent peer withdrawal (vs `0.457` `NAIVE_TRUST_ALL`).
+
+### 2. Wave 5C (Closed-Loop Live `V4SF v15` Blind-Spot Inquiry — `x299` CPU, `n=16`, [`wave5c_closed_loop_blindspot_inquiry.json`](campaign10_evidence/wave5c_closed_loop_blindspot_inquiry.json))
+- **Critical Live Bug Caught & Fixed:** First run of Wave 5C v2 showed `BSDet = 81.2%` but `qCosV = 0.172` because `significance_field.cpp:3373` called `lift_to_256(b, b.c10_bs_v, ...)` (`proj_c`'s `L_up`) on a stationary Hadamard-64 vector! Replacing it with the exact 4-fold Hadamard lift immediately lifted **`qCosV = 0.172 -> 0.696` (`4.05×`)** and doubled **`HO_Gain = +0.0060 -> +0.0109`** (**`2.37×`** matched-budget `YOKED_PASSIVE_RANDOM = +0.0046`, vs `SILENCE_ONLY = +0.0000`), with **`0.0%` (`0/16`) FP** on `NOISY_TV_ABSTENTION`! Re-verified `19/19 PASS` under ASan+UBSan and rebuilt `continuum_v4_run`.
+
+

@@ -1,0 +1,12 @@
+{
+  "experiment": "c10_wave1b_i89_geom_inquiry",
+  "n_seeds": 32,
+  "arms": [
+    {"name": "NATIVE_GEOM_INQUIRY", "ambig_cos": 0.791884, "ambig_asks": 0.834635, "ambig_hit_rate": 0.802083, "internal_cos": 0.537763, "internal_asks": 0.247396, "noisy_tv_asks": 0.00651042, "noisy_tv_trap": 0, "twin_query_div": 0, "fallible_robust": 0.493477},
+    {"name": "SILENCE_ONLY_NO_CHAN", "ambig_cos": -0.00173775, "ambig_asks": 0, "ambig_hit_rate": 0, "internal_cos": 0.537763, "internal_asks": 0, "noisy_tv_asks": 0, "noisy_tv_trap": 0, "twin_query_div": 0, "fallible_robust": 0.537763},
+    {"name": "YOKED_PASSIVE_RAND", "ambig_cos": 0.17856, "ambig_asks": 0.834635, "ambig_hit_rate": 0.153646, "internal_cos": 0, "internal_asks": 0, "noisy_tv_asks": 0, "noisy_tv_trap": 0.111979, "twin_query_div": 0, "fallible_robust": 0},
+    {"name": "YOKED_PASSIVE_EXACT", "ambig_cos": 0.831493, "ambig_asks": 0.834635, "ambig_hit_rate": 0.834635, "internal_cos": 0, "internal_asks": 0, "noisy_tv_asks": 0, "noisy_tv_trap": 0, "twin_query_div": 0, "fallible_robust": 0},
+    {"name": "ERROR_THRESH_NAIVE", "ambig_cos": 0.126891, "ambig_asks": 1, "ambig_hit_rate": 0.147135, "internal_cos": 0, "internal_asks": 1, "noisy_tv_asks": 1, "noisy_tv_trap": 0.852865, "twin_query_div": 0, "fallible_robust": -0.150803},
+    {"name": "DIVERGENT_HIST_TWIN", "ambig_cos": 0, "ambig_asks": 0, "ambig_hit_rate": 0, "internal_cos": 0, "internal_asks": 0, "noisy_tv_asks": 0, "noisy_tv_trap": 0, "twin_query_div": 0.941414, "fallible_robust": 0}
+  ]
+}

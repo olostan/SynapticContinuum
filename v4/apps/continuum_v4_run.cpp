@@ -307,6 +307,8 @@ int main(int argc, char** argv) {
     double silence_dur_sec = 0.0;
     double obs_interval_sec = 1.0;
     bool no_telemetry = false;
+    bool sim_clock = false;
+    uint64_t sim_step_ms = 100ULL; // Default 10 Hz simulated clock step when --sim-clock is enabled
     uint64_t max_steps = 0;
 
     for (int i = 1; i < argc; ++i) {
@@ -418,6 +420,8 @@ int main(int argc, char** argv) {
         else if (arg == "--c06-sever-coupling") cfg.c06_sever_coupling = true;
         else if (arg == "--c06-freeze-disp") cfg.c06_freeze_disp = true;
         else if (arg == "--c06-native-expr") cfg.c06_enable_native_expr = true;
+        else if (arg == "--sim-clock") sim_clock = true;
+        else if (arg == "--sim-step-ms") sim_step_ms = std::max<uint64_t>(1ULL, std::stoull(need("--sim-step-ms")));
         else if (arg == "--c07-recon-law" && i + 1 < argc) {
             std::string rl = argv[++i];
             if (rl == "off") cfg.c07_recon_law = v4::ReconLaw::OFF;
@@ -624,10 +628,12 @@ int main(int argc, char** argv) {
     const double obs_ms = obs_interval_sec * 1000.0;
 
     bool fatal_err = false;
+    uint64_t sim_elapsed_ms = 0ULL;
     while (!g_stop_requested.load()) {
         auto now = std::chrono::steady_clock::now();
-        uint64_t elapsed_ms = static_cast<uint64_t>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(now - t_start).count());
+        uint64_t elapsed_ms = sim_clock
+            ? sim_elapsed_ms
+            : static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - t_start).count());
         if (duration_sec > 0.0 && elapsed_ms >= dur_ms) break;
         if (max_steps > 0 && step_num >= max_steps) break;
 
@@ -637,6 +643,7 @@ int main(int argc, char** argv) {
             break;
         }
         ++step_num;
+        if (sim_clock) sim_elapsed_ms += sim_step_ms;
 
         if (!ind_dir.empty()) {
             const double since_cmd_ms = std::chrono::duration<double, std::milli>(now - t_last_cmd).count();
@@ -663,8 +670,8 @@ int main(int argc, char** argv) {
             t_last_obs = now;
         }
 
-        // Adaptive sleep: NO unconditional 5ms sleep when ready work is due!
-        if (!engine.has_ready_work(elapsed_ms)) {
+        // Adaptive sleep: NO unconditional 5ms sleep when ready work is due (and ZERO sleep in --sim-clock fast-time mode!)
+        if (!sim_clock && !engine.has_ready_work(elapsed_ms)) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }

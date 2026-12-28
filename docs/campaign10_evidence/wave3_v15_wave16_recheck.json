@@ -1,0 +1,25 @@
+{
+  "experiment": "c09_wave16_integrated_i85_i86_i87_multiscale",
+  "part_a_i85_retro": [
+    {"name": "RETRO_HIDDEN_CONJ_N64", "N": 64, "e1_bops": 1, "e1_mphi": 0, "e2_bops": 3, "e2_mphi": 0, "retro_unlocks": 0},
+    {"name": "RETRO_HIDDEN_CONJ_N160", "N": 160, "e1_bops": 1, "e1_mphi": 0, "e2_bops": 3, "e2_mphi": 0, "retro_unlocks": 0},
+    {"name": "RETRO_HIDDEN_CONJ_N240", "N": 240, "e1_bops": 1, "e1_mphi": 0, "e2_bops": 3, "e2_mphi": 1, "retro_unlocks": 1},
+    {"name": "RETRO_LINEAR_ONLY_N240", "N": 240, "e1_bops": 1, "e1_mphi": 0, "e2_bops": 3, "e2_mphi": 0, "retro_unlocks": 0},
+    {"name": "RETRO_PURE_NULL_N240", "N": 240, "e1_bops": 0, "e1_mphi": 0, "e2_bops": 3, "e2_mphi": 0, "retro_unlocks": 0}
+  ],
+  "part_b_i86_real_prose_graft": {
+    "donor_a": {"bops": 3, "mphi": 1, "ho_err": 0.174642, "mp_hits": 36},
+    "recip_b1_lin_prose": {"accepted": true, "ops_grafted": 1, "tau_grass_050": 1.67888e-10, "readiness_smooth": 0.84308, "ho_err_pre": 0.323519, "ho_err_post": 0.323282, "mp_hits_pre": 0, "mp_hits_post": 32},
+    "recip_b2_c08_disjoint": {"accepted": false, "ops_grafted": 0, "tau_grass_050": 1, "readiness_smooth": 0}
+  },
+  "part_c_i87_blind_spot": [
+    {"name": "BLIND_SPOT_LOC_N64", "N": 64, "bops": 1, "mphi": 0, "blind_spot_active": 0, "blind_spot_score": 0},
+    {"name": "BLIND_SPOT_LOC_N160", "N": 160, "bops": 2, "mphi": 0, "blind_spot_active": 0, "blind_spot_score": 0},
+    {"name": "BLIND_SPOT_LOC_N240", "N": 240, "bops": 2, "mphi": 0, "blind_spot_active": 1, "blind_spot_score": 6.7557},
+    {"name": "ACTIVE_NOISY_TV_BOPS2", "N": 240, "bops": 0, "mphi": 0, "blind_spot_active": 0, "blind_spot_score": 0},
+    {"name": "PURE_NULL_N240", "N": 240, "bops": 0, "mphi": 0, "blind_spot_active": 0, "blind_spot_score": 0},
+    {"name": "REAL_CONJ_PROSE_N240", "N": 240, "bops": 3, "mphi": 1, "blind_spot_active": 0, "blind_spot_score": 0},
+    {"name": "C08_CLEAN_N164", "N": 164, "bops": 2, "mphi": 0, "blind_spot_active": 0, "blind_spot_score": 0},
+    {"name": "C08_SHUFFLED_N164", "N": 164, "bops": 3, "mphi": 0, "blind_spot_active": 0, "blind_spot_score": 0}
+  ]
+}

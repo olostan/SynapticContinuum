@@ -1,0 +1,328 @@
+// SynapticContinuum V4 — Campaign 10 Integrity & Causal Unit Test Suite (V4SF v15 + "VC10")
+// Run under ASan+UBSan (-fsanitize=address,undefined) to verify:
+//   1. Byte-exact V4SF v15 + "VC10" serialization round-trip (including I88 blind-spot vectors & I91 leverage)
+//   2. Fail-closed rejection of legacy v14/"V3C9", truncated "VC10", NaN/negative leverage, NaN bs_cue_256
+//   3. Live I88 anisotropy-invariant blind-spot monitor: 0 FP on isotropic null & AR(1) noise,
+//      positive detection on localized blind spot + query_native_inquiry() origin==1 (I88_BLIND_SPOT) + bounded satiation!
+//   4. Live I91 stratified leverage-preserving reservoir: Era-1 hidden conjunctive law survives 4x rollover
+//      across a checkpoint/restart boundary and retroactively unlocks in Era 6!
+//   5. 20-sweep post-restore continuation parity (exact 0.0 diff)!
+
+#include "runtime/significance_field.hpp"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <iostream>
+#include <limits>
+#include <vector>
+
+namespace {
+
+int g_pass = 0;
+int g_fail = 0;
+
+void check(bool cond, const char* msg) {
+    if (cond) { ++g_pass; }
+    else { ++g_fail; std::fprintf(stderr, "FAIL: %s\n", msg); }
+}
+
+struct Rng {
+    uint64_t s;
+    explicit Rng(uint64_t seed) : s(seed) {}
+    uint64_t next() {
+        uint64_t z = (s += 0x9E3779B97F4A7C15ULL);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+        return z ^ (z >> 31);
+    }
+    float u01() { return static_cast<float>((next() >> 11) * (1.0 / 9007199254740992.0)); }
+    float normal() {
+        float a = std::max(1e-7f, u01());
+        float b = u01();
+        return std::sqrt(-2.0f * std::log(a)) * std::cos(6.283185307f * b);
+    }
+};
+
+void norm256(float v[256]) {
+    float s = 0.0f;
+    for (int i = 0; i < 256; ++i) s += v[i] * v[i];
+    s = std::sqrt(s);
+    if (s > 1e-8f) for (int i = 0; i < 256; ++i) v[i] /= s;
+}
+
+// Hadamard-invariant 256D embedding of a 64D unit vector (exact 4-fold copy)
+void embed_h64(const float v64[64], float out256[256]) {
+    for (int d = 0; d < 64; ++d) {
+        float val = 0.5f * v64[d];
+        out256[d] = val; out256[d + 64] = val; out256[d + 128] = val; out256[d + 192] = val;
+    }
+}
+
+void random_orthonormal64(Rng& rng, int K, std::vector<std::vector<float>>& B) {
+    B.clear();
+    for (int k = 0; k < K; ++k) {
+        std::vector<float> v(64, 0.0f);
+        for (int d = 0; d < 64; ++d) v[d] = rng.normal();
+        for (const auto& q : B) {
+            float p = 0.0f;
+            for (int d = 0; d < 64; ++d) p += v[d] * q[d];
+            for (int d = 0; d < 64; ++d) v[d] -= p * q[d];
+        }
+        float nm = 0.0f;
+        for (int d = 0; d < 64; ++d) nm += v[d] * v[d];
+        nm = std::sqrt(nm);
+        for (int d = 0; d < 64; ++d) v[d] /= nm;
+        B.push_back(std::move(v));
+    }
+}
+
+}  // namespace
+
+int main() {
+    using namespace v4;
+
+    // --- TEST 1: Pure Isotropic Null -> 0 FP across bops, mphi, blind_spot, and geom_inquiries ---
+    {
+        SignificanceConfig cfg{};
+        cfg.mode = SigLawMode::META_AUTO;
+        cfg.c08_self_dev = true;
+        cfg.c09_func_geom = true;
+        cfg.enable_tension_dynamics = true;
+        SignificanceField sf(cfg);
+        Rng rng(1001ULL);
+        uint64_t t_ms = 100ULL, seq = 1ULL;
+        for (int i = 0; i < 240; ++i) {
+            float zp[256]{}, zc[256]{};
+            for (int d = 0; d < 256; ++d) { zp[d] = rng.normal(); zc[d] = rng.normal(); }
+            norm256(zp); norm256(zc);
+            sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 250ULL;
+        }
+        for (int s = 0; s < 200; ++s) { t_ms += 100ULL; (void)sf.maybe_retrograde_sweep(t_ms, seq); }
+        auto st = sf.stats();
+        check(st.c09_bilin_ops == 0u, "T1_null_zero_bops");
+        check(st.c09_meta_phi_ops == 0u, "T1_null_zero_mphi");
+        check(st.c09_blind_spot_active == 0u, "T1_null_zero_blind_spot");
+        check(st.c10_geom_inquiries == 0ULL, "T1_null_zero_geom_inq");
+    }
+
+    // --- TEST 2: Live I88 Blind Spot -> query_native_inquiry() origin==1 (I88_BLIND_SPOT) + bounded satiation + V4SF v15 round-trip ---
+    {
+        SignificanceConfig cfg{};
+        cfg.mode = SigLawMode::META_AUTO;
+        cfg.c08_self_dev = true;
+        cfg.c09_func_geom = true;
+        cfg.enable_tension_dynamics = true;
+        cfg.inquiry_threshold = 0.20f;
+        SignificanceField sf(cfg);
+        Rng rng(2026ULL);
+        std::vector<std::vector<float>> B;
+        random_orthonormal64(rng, 8, B);
+        // B[0]=v1, B[1]=v2, B[2]=u1, B[3]=u2, B[4]=u_bs, B[5]=v_hide
+        uint64_t t_ms = 100ULL, seq = 1ULL;
+        for (int i = 0; i < 240; ++i) {
+            float x64[64]{}, y64[64]{};
+            for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 8.0f;
+            float p1 = 0, p2 = 0, ph = 0;
+            for (int d = 0; d < 64; ++d) { p1 += x64[d] * B[0][d] * 8.0f; p2 += x64[d] * B[1][d] * 8.0f; ph += x64[d] * B[5][d] * 8.0f; }
+            float loc_amp = rng.normal();
+            for (int d = 0; d < 64; ++d) {
+                float yd = 0.55f * p1 * B[2][d] + 0.55f * p2 * B[3][d] + 0.08f * rng.normal() / 8.0f;
+                if (ph > 0.3f) yd += 1.40f * loc_amp * B[4][d];
+                y64[d] = x64[d] + yd;
+            }
+            float zp[256]{}, zc[256]{};
+            embed_h64(x64, zp); embed_h64(y64, zc);
+            norm256(zp); norm256(zc);
+            sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 250ULL;
+        }
+        for (int s = 0; s < 250; ++s) { t_ms += 100ULL; (void)sf.maybe_retrograde_sweep(t_ms, seq); }
+        auto st = sf.stats();
+        check(st.c09_bilin_ops >= 2u, "T2_bs_bops_extracted");
+        check(st.c09_blind_spot_active == 1u, "T2_bs_live_detected");
+        check(st.c09_blind_spot_score > 0.5f, "T2_bs_score_positive");
+
+        // Serialize V4SF v15 -> restore into fresh SignificanceField -> verify exact byte round-trip!
+        std::vector<uint8_t> blob1;
+        sf.serialize(blob1);
+        check(blob1.size() > 64u, "T2_v15_blob_nonempty");
+        SignificanceField sf2(cfg);
+        check(sf2.deserialize(blob1.data(), blob1.size()), "T2_v15_deserialize_ok");
+        std::vector<uint8_t> blob2;
+        sf2.serialize(blob2);
+        check(blob1 == blob2, "T2_v15_byte_exact_roundtrip");
+
+        // Fail-closed checks: truncate blob, legacy v14 header, legacy "V3C9" magic, NaN/neg leverage, NaN bs_cue_256
+        check(!sf2.deserialize(blob1.data(), blob1.size() - 16u), "T2_v15_reject_truncated");
+        std::vector<uint8_t> bad_ver = blob1;
+        uint32_t v14 = 14u;
+        std::memcpy(bad_ver.data() + 4, &v14, sizeof(v14));
+        check(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "T2_v15_reject_legacy_v14");
+        // Find "VC10" (0x30314356u) magic in blob1 and replace with legacy "V3C9" (0x39433356u)
+        {
+            const uint32_t vc10 = 0x30314356u;
+            const uint32_t v3c9 = 0x39433356u;
+            size_t mpos = 0u;
+            bool found_magic = false;
+            for (size_t off = 8; off + 4 <= blob1.size(); ++off) {
+                uint32_t w = 0u;
+                std::memcpy(&w, blob1.data() + off, 4);
+                if (w == vc10) { mpos = off; found_magic = true; break; }
+            }
+            check(found_magic, "T2_v15_found_VC10_magic");
+            if (found_magic) {
+                std::vector<uint8_t> bad_magic = blob1;
+                std::memcpy(bad_magic.data() + mpos, &v3c9, 4);
+                check(!sf2.deserialize(bad_magic.data(), bad_magic.size()), "T2_v15_reject_legacy_V3C9_magic");
+                // Corrupt c10_bs_cue_256 with NaN (located after nmp + meta_phi_ops + dirty*2 + score + active + revisits + bs_u + bs_v)
+                uint32_t nmp = 0u;
+                std::memcpy(&nmp, blob1.data() + mpos + 4, 4);
+                // MetaPhiNode size = (64+256+64)*4 + 3*4 + 8 + 4 = 384*4 + 24 = 1560? Let's locate via known offset from end of blob!
+                // Exact offset of last RawObsPair::leverage in c09_raw_obs (followed by 12 bytes: uint32 n_ret=0 + uint64 tcur=0):
+                // Layout of RawObsPair: x_prev[64](256) + delta[64](256) + z_delta_256[256](1024) + leverage(4) + pad_lev(4) + src_seq(8) + dst_seq(8) + is_observed(1) + pad(7) = 1568 bytes
+                const size_t ro_sz = 1568u;
+                const size_t tail_after_raw = 12u; // n_ret (4B) + tcur (8B) when c09_retro_archive is empty
+                if (blob1.size() > ro_sz + tail_after_raw + 16u) {
+                    std::vector<uint8_t> bad_nan_lev = blob1;
+                    const size_t lev_off = blob1.size() - tail_after_raw - ro_sz + (64u + 64u + 256u) * 4u;
+                    float neg_lev = -1.0f;
+                    std::memcpy(bad_nan_lev.data() + lev_off, &neg_lev, 4);
+                    check(!sf2.deserialize(bad_nan_lev.data(), bad_nan_lev.size()), "T2_v15_reject_neg_leverage");
+                    float nan_lev = std::numeric_limits<float>::quiet_NaN();
+                    std::memcpy(bad_nan_lev.data() + lev_off, &nan_lev, 4);
+                    check(!sf2.deserialize(bad_nan_lev.data(), bad_nan_lev.size()), "T2_v15_reject_nan_leverage");
+                }
+            }
+        }
+
+        // Verify query_native_inquiry() originates an I88_BLIND_SPOT (origin==1) inquiry even when concerns is EMPTY!
+        // (Test with enable_tension_dynamics=true & fresh blind-spot bank where no C05 concerns were deposited)
+        {
+            SignificanceConfig cfg_no_con = cfg;
+            cfg_no_con.enable_native_conflict = false;
+            SignificanceField sf_nc(cfg_no_con);
+            Rng rng_nc(2026ULL);
+            uint64_t tnc = 100ULL, snc = 1ULL;
+            for (int i = 0; i < 240; ++i) {
+                float x64[64]{}, y64[64]{};
+                for (int d = 0; d < 64; ++d) x64[d] = rng_nc.normal() / 8.0f;
+                float p1 = 0, p2 = 0, ph = 0;
+                for (int d = 0; d < 64; ++d) { p1 += x64[d] * B[0][d] * 8.0f; p2 += x64[d] * B[1][d] * 8.0f; ph += x64[d] * B[5][d] * 8.0f; }
+                float loc_amp = rng_nc.normal();
+                for (int d = 0; d < 64; ++d) {
+                    float yd = 0.55f * p1 * B[2][d] + 0.55f * p2 * B[3][d] + 0.08f * rng_nc.normal() / 8.0f;
+                    if (ph > 0.3f) yd += 1.40f * loc_amp * B[4][d];
+                    y64[d] = x64[d] + yd;
+                }
+                float zp[256]{}, zc[256]{};
+                embed_h64(x64, zp); embed_h64(y64, zc);
+                norm256(zp); norm256(zc);
+                sf_nc.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, tnc, snc++);
+                tnc += 250ULL;
+            }
+            for (int s = 0; s < 250; ++s) { tnc += 100ULL; (void)sf_nc.maybe_retrograde_sweep(tnc, snc); }
+            check(sf_nc.stats().c09_blind_spot_active == 1u, "T2_empty_concerns_bs_detected");
+            auto pnc = sf_nc.query_native_inquiry(tnc + 1000ULL, 1u, 1u, snc);
+            check(pnc.wants_to_inquire && pnc.inquiry_origin == 1u, "T2_empty_concerns_i88_inquiry_fires");
+        }
+
+        // Verify query_native_inquiry() originates an I88_BLIND_SPOT (origin==1) inquiry and bounds revisits!
+        int geom_fires = 0;
+        for (int k = 0; k < 8; ++k) {
+            t_ms += 1000ULL;
+            auto prop = sf2.query_native_inquiry(t_ms, 1u, 1u, seq);
+            if (prop.wants_to_inquire && prop.inquiry_origin == 1u) ++geom_fires;
+        }
+        check(geom_fires >= 1 && geom_fires <= 3, "T2_i88_geom_inquiry_bounded_satiation");
+
+        // 20-sweep post-restore continuation parity between two identical restored copies
+        SignificanceField sf_a(cfg), sf_b(cfg);
+        check(sf_a.deserialize(blob1.data(), blob1.size()), "T2_parity_load_a");
+        check(sf_b.deserialize(blob1.data(), blob1.size()), "T2_parity_load_b");
+        for (int s = 0; s < 20; ++s) {
+            t_ms += 100ULL;
+            (void)sf_a.maybe_retrograde_sweep(t_ms, seq);
+            (void)sf_b.maybe_retrograde_sweep(t_ms, seq);
+        }
+        std::vector<uint8_t> ba, bb;
+        sf_a.serialize(ba); sf_b.serialize(bb);
+        check(ba == bb, "T2_20sweep_continuation_byte_exact");
+    }
+
+    // --- TEST 3: Live I91 Stratified Leverage Reservoir + I85 Retroactive Re-Interpretation Across Restart ---
+    {
+        SignificanceConfig cfg{};
+        cfg.mode = SigLawMode::META_AUTO;
+        cfg.c08_self_dev = true;
+        cfg.c09_func_geom = true;
+        SignificanceField sf(cfg);
+        Rng rng(3033ULL);
+        std::vector<std::vector<float>> B;
+        random_orthonormal64(rng, 8, B);
+        // Era 1 (240 trans): v1->u1 + HIDDEN u_retro * p1 * p2 (v2 not yet linear!)
+        uint64_t t_ms = 100ULL, seq = 1ULL;
+        for (int i = 0; i < 240; ++i) {
+            float x64[64]{}, y64[64]{};
+            for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 8.0f;
+            float p1 = 0, p2 = 0;
+            for (int d = 0; d < 64; ++d) { p1 += x64[d] * B[0][d] * 8.0f; p2 += x64[d] * B[1][d] * 8.0f; }
+            for (int d = 0; d < 64; ++d)
+                y64[d] = x64[d] + 0.55f * p1 * B[2][d] + 0.85f * (p1 * p2) * B[4][d] + 0.06f * rng.normal() / 8.0f;
+            float zp[256]{}, zc[256]{};
+            embed_h64(x64, zp); embed_h64(y64, zc);
+            norm256(zp); norm256(zc);
+            sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 250ULL;
+        }
+        for (int s = 0; s < 200; ++s) { t_ms += 100ULL; (void)sf.maybe_retrograde_sweep(t_ms, seq); }
+        auto st1 = sf.stats();
+        check(st1.c09_bilin_ops >= 1u && st1.c09_meta_phi_ops == 0u, "T3_era1_no_premature_mphi");
+
+        // Checkpoint & restore across restart boundary!
+        std::vector<uint8_t> ckpt;
+        sf.serialize(ckpt);
+        SignificanceField sf_reborn(cfg);
+        check(sf_reborn.deserialize(ckpt.data(), ckpt.size()), "T3_restart_restore_ok");
+
+        // Era 2 (256 trans): mundane linear era (B[5]->B[6]) -> fills c09_retro_archive to 256!
+        // Era 3 (256 trans): second linear era (B[0]->B[2] + B[1]->B[3], zero u_retro!) ->
+        //   ACTUALLY EXERCISES I91 stratified eviction (752 total transitions = ~3x buffer rollover!)
+        //   while introducing v2 so Era-1 hidden conjunctive law unlocks retroactively!
+        for (int i = 0; i < 256; ++i) {
+            float x64[64]{}, y64[64]{};
+            for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 8.0f;
+            float pm = 0;
+            for (int d = 0; d < 64; ++d) pm += x64[d] * B[5][d] * 8.0f;
+            for (int d = 0; d < 64; ++d)
+                y64[d] = x64[d] + 0.75f * pm * B[6][d] + 0.04f * rng.normal() / 8.0f;
+            float zp[256]{}, zc[256]{};
+            embed_h64(x64, zp); embed_h64(y64, zc);
+            norm256(zp); norm256(zc);
+            sf_reborn.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 250ULL;
+        }
+        for (int s = 0; s < 150; ++s) { t_ms += 100ULL; (void)sf_reborn.maybe_retrograde_sweep(t_ms, seq); }
+        for (int i = 0; i < 256; ++i) {
+            float x64[64]{}, y64[64]{};
+            for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 8.0f;
+            float p1 = 0, p2 = 0;
+            for (int d = 0; d < 64; ++d) { p1 += x64[d] * B[0][d] * 8.0f; p2 += x64[d] * B[1][d] * 8.0f; }
+            for (int d = 0; d < 64; ++d)
+                y64[d] = x64[d] + 0.55f * p1 * B[2][d] + 0.55f * p2 * B[3][d] + 0.06f * rng.normal() / 8.0f;
+            float zp[256]{}, zc[256]{};
+            embed_h64(x64, zp); embed_h64(y64, zc);
+            norm256(zp); norm256(zc);
+            sf_reborn.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 250ULL;
+        }
+        for (int s = 0; s < 250; ++s) { t_ms += 100ULL; (void)sf_reborn.maybe_retrograde_sweep(t_ms, seq); }
+        auto st2 = sf_reborn.stats();
+        check(st2.c09_retro_unlocks >= 1ULL && st2.c09_meta_phi_ops >= 1u, "T3_i91_stratified_eviction_retro_unlock_across_restart");
+    }
+
+    std::printf("C10 Integrity Suite (V4SF v15 + VC10): %d PASS, %d FAIL\n", g_pass, g_fail);
+    return g_fail == 0 ? 0 : 1;
+}

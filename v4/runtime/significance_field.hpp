@@ -205,8 +205,9 @@ struct SignificanceStats {
     uint64_t c09_retro_unlocks       = 0;     // C09 (I85): Stage-2 Meta-Phi ops retroactively unlocked from archived earlier-era memories
     uint64_t c09_grafts_accepted     = 0;     // C09 (I86): inter-individual Polar grafts admitted by readiness gate (tau_grass_050 <= 0.35)
     uint64_t c09_grafts_rejected     = 0;     // C09 (I86): inter-individual Polar grafts rejected as developmentally unready
-    float    c09_blind_spot_score    = 0.0f;  // C09 (I87): MP spectral excess * cue-to-log-residual-energy coherence (0 on noise/Noisy TV)
-    uint32_t c09_blind_spot_active   = 0u;    // C09 (I87): 1 if structured unexplained blind spot detected (mp_ratio>1.25 && z_cue_lin>3.5)
+    float    c09_blind_spot_score    = 0.0f;  // C10 (I88): MP spectral excess * anisotropy-invariant z_aniso (0 on noise/Noisy TV/AR1/shuffled)
+    uint32_t c09_blind_spot_active   = 0u;    // C10 (I88): 1 if structured unexplained blind spot detected (mp>1.25 && z_aniso>3.2 && z_circ>3.0)
+    uint64_t c10_geom_inquiries      = 0;     // C10 (I88+I89): native geometric inquiries originated from blind spots or competing hypotheses
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -249,6 +250,7 @@ struct NativeInquiryProposal {
     bool     wants_to_inquire = false;
     uint8_t  scope_bucket     = 0u;
     uint32_t time_domain_id   = 1u;
+    uint8_t  inquiry_origin   = 0u; // 0=C05_CONCERN, 1=I88_BLIND_SPOT, 2=I89_GEOM_BIFURC
     float    urgency          = 0.0f;
     float    tension          = 0.0f;
     float    habituation      = 0.0f;
@@ -678,6 +680,8 @@ private:
             float    x_prev[kCDim]{};
             float    delta[kCDim]{};
             float    z_delta_256[V4_DIM]{};
+            float    leverage    = 0.0f;  // C10 (I91): unexplained residual norm at archiving time
+            uint32_t pad_lev     = 0u;
             uint64_t src_seq     = 0ULL;
             uint64_t dst_seq     = 0ULL;
             uint8_t  is_observed = 1u;
@@ -685,13 +689,17 @@ private:
         };
         std::vector<RawObsPair>      c09_raw_obs;
         size_t                       c09_raw_cursor = 0u;
-        // C09 (I85): Archived earlier-era stationary observations for retroactive re-interpretation in silence!
+        // C09 (I85) + C10 (I91): Stratified leverage-preserving earlier-era archive for retroactive re-interpretation!
         std::vector<RawObsPair>      c09_retro_archive;
         size_t                       c09_retro_cursor = 0u;
         uint8_t                      c09_retro_dirty  = 0u;
-        // C09 (I87): Live autonomous spectral blind-spot state on unexplained Stage-1+2 residuals
+        // C10 (I88): Anisotropy- & AR(1)-invariant blind-spot state + recovered cue/effect directions for I89 inquiry
         float                        c09_blind_spot_score  = 0.0f;
         uint8_t                      c09_blind_spot_active = 0u;
+        uint32_t                     c10_bs_revisits       = 0u;
+        float                        c10_bs_u[kCDim]{};
+        float                        c10_bs_v[kCDim]{};
+        float                        c10_bs_cue_256[V4_DIM]{};
         struct OpNode {
             float    dir[kCDim]{};          // Learned rotation-invariant temporal operator in 64D
             float    dir_256[V4_DIM]{};     // Corresponding 256D shift vector for foreground prediction

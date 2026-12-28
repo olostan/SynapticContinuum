@@ -3297,7 +3297,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     pc.scope_compatible = 1u;
                     pc.domain_compatible = 1u;
                     pc.dt_ms = cur_fb.items[bi].horizon_ms > 50.0f ? cur_fb.items[bi].horizon_ms : 100.0f;
-                    pc.score = v4_clamp(0.55f + 0.30f * sig_biases[bi], 0.55f, 0.88f);
+                    // C10 (I90): Precision-weighted P1 candidate score when C09 active functional geometry is enabled
+                    // so acquired bilinear/Meta-Phi operators can compete with stale prior-world RdvIndex hits!
+                    const float fg_prec = (cfg_.c09_func_geom && !cfg_.c09_op_sham) ? (0.22f * v4_clamp(sig_strs[bi], 0.0f, 1.0f)) : 0.0f;
+                    pc.score = v4_clamp(0.55f + 0.30f * sig_biases[bi] + fg_prec, 0.55f, 0.90f);
                     std::memcpy(pc.z_inline, batch_z_heads.data() + bi * V4_DIM, sizeof(pc.z_inline));
                     std::memcpy(pc.y_inline, sig_zs.data() + bi * V4_DIM, sizeof(pc.y_inline));
                     cur_fb.items[bi].p1_dt_ms[slot_k] = pc.dt_ms;
@@ -3738,6 +3741,9 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c09_covariant_transports = sfs.c09_covariant_transports;
         metrics_.c09_mean_transport_loss = sfs.c09_mean_transport_loss;
         metrics_.c09_meta_phi_pred_hits = sfs.c09_meta_phi_pred_hits;
+        metrics_.c09_blind_spot_active = sfs.c09_blind_spot_active;
+        metrics_.c09_blind_spot_score = sfs.c09_blind_spot_score;
+        metrics_.c10_geom_inquiries = sfs.c10_geom_inquiries;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;
