@@ -1,0 +1,12 @@
+{
+  "campaign": "C10_Wave24A_GPU_EventualConsistency_Batch",
+  "device": "NVIDIA GeForce RTX 5060 Ti", "sms": 36, "l2_mib": 32,
+  "sync_b1_pcie_us_per_indiv": 21.3008,
+  "batched_dev_resident": [
+    {"B": 1, "us_per_tick_per_indiv": 9.39312, "speedup_vs_sync_b1": 2.2677},
+    {"B": 16, "us_per_tick_per_indiv": 0.58585, "speedup_vs_sync_b1": 36.3588},
+    {"B": 64, "us_per_tick_per_indiv": 0.211085, "speedup_vs_sync_b1": 100.911},
+    {"B": 256, "us_per_tick_per_indiv": 0.185686, "speedup_vs_sync_b1": 114.714},
+    {"B": 512, "us_per_tick_per_indiv": 0.180002, "speedup_vs_sync_b1": 118.337}
+  ]
+}

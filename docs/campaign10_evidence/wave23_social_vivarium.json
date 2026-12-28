@@ -1,0 +1,10 @@
+{
+  "campaign": "C10_Wave23_Autonomous_Social_Vivarium",
+  "n_seeds": 32, "n_honest": 10, "n_adv": 2, "n_ticks": 120,
+  "regimes": {
+    "ISOLATED_SILENCE": {"home_retain": 0.99297, "foreign_acquired": 0, "conj_synth_cos": 0, "adv_ask_frac": 0},
+    "UNGROUNDED_GOSSIP_VIV": {"home_retain": -0.962129, "foreign_acquired": -0.966529, "conj_synth_cos": -0.964843, "adv_ask_frac": 0.182161},
+    "QUARANTINED_ZERO_WORLD": {"home_retain": 0.993036, "foreign_acquired": 0.978414, "conj_synth_cos": 0.978087, "adv_ask_frac": 0.00403646},
+    "SPARSE_ANCHORED_5PCT": {"home_retain": 0.992941, "foreign_acquired": 0.66421, "conj_synth_cos": 0.664178, "adv_ask_frac": 0.00591146}
+  }
+}

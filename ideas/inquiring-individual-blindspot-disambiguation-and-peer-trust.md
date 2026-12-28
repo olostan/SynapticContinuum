@@ -148,3 +148,20 @@
 - **Proposed mechanism:** Learn Hop-1 bilinear operator $(u_1, v_1)$ and conditional Stage-2 operator strength conditioned on the acquired internal coordinate $\phi_1 = \langle u_1, \hat{z}_1 \rangle$. After Hop-1 query $q_1 \perp x_{\text{obs}}$ updates $\hat{z}_1$, high conditional Stage-2 strength triggers a targeted Hop-2 query $q_2 \perp x_{\text{obs}}$, whereas low conditional strength terminates in quiet.
 - **Falsifier:** Fails if the individual asks unnecessary Hop-2 questions on terminal branches, misses Hop-2 on bifurcating branches, or fails to beat `ONE_HOP_ONLY`, `ALWAYS_2HOP_BLIND`, and `YOKED_RANDOM_2HOP`.
 - **Status:** **`reproduced` (Track A `lenobox`, `n=32` $O(64)$, `wave18_i100_multihop_inquiry.json`)** — `TermH2Ask = 0.0%` (`TermCos = +0.998`), `BifH2Ask = 100.0%` (`BifCos = +0.973` vs `ONE_HOP_ONLY +0.374`, `YOKED_RANDOM_2HOP +0.186`), highest `NetUtil = +0.8058` vs `ALWAYS_2HOP_BLIND (+0.7458)` and `ONE_HOP_ONLY (+0.5663)`.
+
+
+---
+
+## I101 — Autonomous Zero-Stimulus Social Vivarium & Home-Domain Cross-Examination
+
+- **Question:** If external sensory stimuli are turned OFF completely, can a society of individuals with disjoint childhood knowledge spontaneously synthesize new compositional knowledge via pure peer inquiry without collapsing into echo-chamber hallucination?
+- **Proposed mechanism:** Each individual cross-examines peers against its own grounded childhood home-domain knowledge (`home-domain consistency check`), quarantining any peer that fails, while optionally anchoring with 5% rare `I50` external reality checks for two-faced adversaries.
+- **Status:** **`reproduced` (Track A `m5` Apple Silicon, `n=32`, `wave23_social_vivarium.json`)** — `UNGROUNDED_GOSSIP_VIV` collapsed (`HomeRet = -0.962, ConjSynth = -0.965`), while `QUARANTINED_ZERO_WORLD` achieved `HomeRet = +0.993, ForeignAcq = +0.978, ConjSynth = +0.978, AdvAsk = 0.4%`, and `SPARSE_ANCHORED_5PCT` achieved `+0.993 / +0.664 / +0.664 (AdvAsk = 0.6%)`.
+
+---
+
+## I102 — Closed Strange-Loop Modulation-Coupled Inquiry
+
+- **Question:** Does closing the reciprocal loop between internal activity, 3D modulation `[tension, aperture, fatigue]`, and inquiry mode `[FOCUSED_VERIFICATION, BROAD_COUNTERFACTUAL, QUIET_REST]` self-regulate across shifting epistemic regimes?
+- **Proposed mechanism:** Coherent unexplained error raises `tension` (driving focused verification); low `tension` + support-hole signal raises `aperture` (driving broad counterfactual exploration); uninformative/Noisy-TV asks raise `fatigue` (driving earned quiet rest); plastic 3-factor weights adapt online.
+- **Status:** **`reproduced` (Track A `lenobox`, `n=32`, `wave24b_i102_strange_loop.json`)** — `I102_STRANGE_LOOP` (`MeanUtil = +0.2177, ModRange = 0.6640`) beat `OPEN_LOOP_FROZEN_MOD (+0.1436, +51.6%)`, `FIXED_FOCUSED_ONLY (+0.1733)`, and `RANDOM_MODE (+0.0982)`, shifting smoothly across `Era1Foc = 66.8% -> Era2CF = 59.8% -> Era3Quiet = 59.8%` (`12×` `OPEN_LOOP` quiet).
