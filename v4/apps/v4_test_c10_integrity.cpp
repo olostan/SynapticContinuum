@@ -499,7 +499,7 @@ int main() {
         check(sf_unint.stats().c09_bilin_ops >= 2u, "T6_b1_prefork_bops_learned");
 
         // Phase B (620 high-leverage orthogonal B[4] transitions, amp=0.95 >> 0.25 gate):
-        // guarantees total admitted >= 768 -> c09_retro_archive full (256) and c09_retro_cursor >= 256!
+        // fills c09_retro_archive[0..223] with high-leverage anchors (~1.0) and advances cursor >= 256!
         for (int i = 0; i < 620; ++i) {
             float x64[64]{}, y64[64]{};
             for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 16.0f;
@@ -511,6 +511,31 @@ int main() {
             sf_unint.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
             t_ms += 200ULL;
         }
+        // Phase C (256 low-leverage B[2] transitions, amp=0.70 > 0.25 gate):
+        // flushes c09_raw_obs so the 40 transitions displaced into c09_retro_archive post-fork are
+        // genuinely LOW-leverage (below min_lev of B[4] anchors), forcing eviction branch to depend on % 20!
+        for (int i = 0; i < 256; ++i) {
+            float x64[64]{}, y64[64]{};
+            for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 16.0f;
+            const float sgn = (i % 2 == 0) ? 1.0f : -1.0f;
+            for (int d = 0; d < 64; ++d) y64[d] = x64[d] + 0.70f * sgn * B[2][d];
+            float zp[256]{}, zc[256]{};
+            embed_h64(x64, zp); embed_h64(y64, zc);
+            norm256(zp); norm256(zc);
+            sf_unint.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 200ULL;
+        }
+
+        // Helper: validate layout & extract exact c09_retro_archive record payload (excluding header, cursor, & other state!)
+        constexpr size_t kArchiveRecBytes = 256u * 1568u;
+        auto parse_archive_tail = [&](const std::vector<uint8_t>& blob, uint32_t& out_nret, uint64_t& out_tcur,
+                                      size_t& out_payload_off) -> bool {
+            if (blob.size() < kArchiveRecBytes + 12u) return false;
+            out_payload_off = blob.size() - kArchiveRecBytes;
+            std::memcpy(&out_tcur, blob.data() + out_payload_off - 8u, sizeof(out_tcur));
+            std::memcpy(&out_nret, blob.data() + out_payload_off - 12u, sizeof(out_nret));
+            return (out_nret == 256u);
+        };
 
         // Fork uninterrupted vs checkpoint/restored!
         std::vector<uint8_t> ckpt;
@@ -518,25 +543,25 @@ int main() {
         SignificanceField sf_rest(cfg);
         check(sf_rest.deserialize(ckpt.data(), ckpt.size()), "T6_b1_restore_above_cursor256_ok");
 
-        // Negative control: corrupt serialized c09_retro_cursor by wrapping it mod 256 (simulating old B1 bug!)
-        // Exact offset of tcur: end of blob minus (256 * sizeof(RawObsPair) = 256 * 1568 = 401408) minus 8 bytes!
-        const size_t tcur_off = ckpt.size() - 256u * 1568u - 8u;
+        uint32_t orig_nret = 0u;
         uint64_t orig_tcur = 0ULL;
-        std::memcpy(&orig_tcur, ckpt.data() + tcur_off, sizeof(orig_tcur));
+        size_t ckpt_pay_off = 0u;
+        check(parse_archive_tail(ckpt, orig_nret, orig_tcur, ckpt_pay_off), "T6_b1_ckpt_archive_layout_valid");
         std::printf("  [T6 diag] orig_tcur=%llu (mod20=%llu vs wrapped_mod20=%llu)\n",
                     (unsigned long long)orig_tcur, (unsigned long long)(orig_tcur % 20ULL),
                     (unsigned long long)((orig_tcur % 256ULL) % 20ULL));
         check(orig_tcur >= 256ULL && (orig_tcur % 20ULL) != ((orig_tcur % 256ULL) % 20ULL),
               "T6_b1_cursor_above_256_phase_sensitive");
+
+        // Negative control: corrupt serialized c09_retro_cursor by wrapping it mod 256 (simulating old B1 bug!)
         std::vector<uint8_t> ckpt_buggy = ckpt;
         const uint64_t wrapped_tcur = orig_tcur % 256ULL;
-        std::memcpy(ckpt_buggy.data() + tcur_off, &wrapped_tcur, sizeof(wrapped_tcur));
+        std::memcpy(ckpt_buggy.data() + ckpt_pay_off - 8u, &wrapped_tcur, sizeof(wrapped_tcur));
         SignificanceField sf_buggy(cfg);
         check(sf_buggy.deserialize(ckpt_buggy.data(), ckpt_buggy.size()), "T6_b1_buggy_wrap_deserialize_ok");
 
-        // Deliver 40 identical transitions along LEARNED B[2] (norm_n(del_raw) ~ 0.65 > 0.25 gate,
-        // yet residual leverage after subtracting bilin_ops[u_eff] is LOW << 0.95 of B[4] anchors!),
-        // crossing both % 20 diversity-turnover and % 32 recent-slot boundaries!
+        // Deliver 40 identical transitions (displacing 40 low-leverage B[2] transitions from c09_raw_obs
+        // into c09_retro_archive), crossing both % 20 diversity-turnover and % 32 recent-slot boundaries!
         for (int i = 0; i < 40; ++i) {
             float x64[64]{}, y64[64]{};
             for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 16.0f;
@@ -555,9 +580,25 @@ int main() {
         sf_unint.serialize(blob_unint);
         sf_rest.serialize(blob_rest);
         sf_buggy.serialize(blob_buggy);
-        check(blob_unint != ckpt, "T6_b1_non_vacuous_archive_mutated");
-        check(blob_unint == blob_rest, "T6_b1_uninterrupted_vs_restored_phase_parity");
-        check(blob_unint != blob_buggy, "T6_b1_negative_control_mod256_wrap_diverges");
+
+        uint32_t unint_nret = 0u, rest_nret = 0u, buggy_nret = 0u;
+        uint64_t unint_tcur = 0ULL, rest_tcur = 0ULL, buggy_tcur = 0ULL;
+        size_t unint_off = 0u, rest_off = 0u, buggy_off = 0u;
+        check(parse_archive_tail(blob_unint, unint_nret, unint_tcur, unint_off) &&
+              parse_archive_tail(blob_rest,  rest_nret,  rest_tcur,  rest_off) &&
+              parse_archive_tail(blob_buggy, buggy_nret, buggy_tcur, buggy_off),
+              "T6_b1_postfork_archive_layouts_valid");
+        check(unint_tcur == orig_tcur + 40ULL && rest_tcur == orig_tcur + 40ULL,
+              "T6_b1_full_cursor_advanced_by_40");
+        const bool archive_changed =
+            (std::memcmp(blob_unint.data() + unint_off, ckpt.data() + ckpt_pay_off, kArchiveRecBytes) != 0);
+        const bool archive_parity =
+            (std::memcmp(blob_unint.data() + unint_off, blob_rest.data() + rest_off, kArchiveRecBytes) == 0);
+        const bool archive_buggy_diverged =
+            (std::memcmp(blob_unint.data() + unint_off, blob_buggy.data() + buggy_off, kArchiveRecBytes) != 0);
+        check(archive_changed, "T6_b1_archive_records_mutated_postfork");
+        check(archive_parity && (blob_unint == blob_rest), "T6_b1_uninterrupted_vs_restored_archive_and_state_parity");
+        check(archive_buggy_diverged, "T6_b1_negative_control_archive_records_diverge_on_mod256_wrap");
     }
 
     // --- TEST 7 (B2 Regression): I88 & I96 Native Inquiry Causality, seq_cap, Scope, Stance Non-Contamination & Basis Invalidation ---
