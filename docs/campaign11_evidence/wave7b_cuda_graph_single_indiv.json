@@ -1,0 +1,13 @@
+{
+  "experiment": "c11_wave7b_cuda_graph_single_indiv",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "sm": "sm_120",
+  "l2_mib": 32,
+  "steps": 8000,
+  "strategies": [
+    {"name":"EAGER_MULTI_MEMCPY","us_per_step":30.0637,"speedup":1.0,"max_err":0.0},
+    {"name":"COALESCED_SINGLE_IO","us_per_step":8.59272,"speedup":3.49874,"max_err":0},
+    {"name":"CUDA_GRAPH_SINGLE_STEP","us_per_step":8.3934,"speedup":3.58183,"max_err":0},
+    {"name":"PERSISTENT_L2_GRAPH_S16","us_per_step":1.93356,"speedup":15.5483,"max_err":0}
+  ]
+}

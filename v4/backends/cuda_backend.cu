@@ -181,6 +181,8 @@ public:
         if (!cuda_ok(cudaMemsetAsync(d_proj32_, 0, V4_PROJ32_DIM * V4_DIM * sizeof(float), stream_upload_), "memset proj32", err)) return false;
         if (!cuda_ok(cudaMemsetAsync(d_q16_, 0, V4_Q16_DIM * V4_DIM * sizeof(float), stream_upload_), "memset q16", err)) return false;
         if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
+        slab_meta_ver_ = 1ULL;
+        for (uint32_t s = 0; s < kNumAsyncSlots; ++s) slot_slab_meta_ver_[s] = 0ULL;
         upload_pending_ = true;
 
         cudaFuncAttributes attr{};
@@ -304,6 +306,7 @@ public:
         }
         h_slab_gen_pinned_[slab_id] = gen;
         h_slab_len_pinned_[slab_id] = valid_len;
+        slab_meta_ver_ += 1ULL;
         if (!cuda_ok(cudaEventRecord(ev_upload_done_, stream_upload_), "record ev_upload_done", err)) return false;
         const auto tu1 = std::chrono::steady_clock::now();
         telemetry_.slab_upload_bytes += up_bytes;
@@ -406,8 +409,9 @@ public:
             upload_pending_ = false;
         }
         // Snapshot slab metadata into this slot's immutable device arrays on stream_compute_
-        // so concurrent upload_slab_meta_and_rows never races with in-flight kernels!
-        if (n_slabs_ > 0) {
+        // ONLY when slab metadata actually changed since this slot's last upload (C11 Wave 6A I106:
+        // eliminates redundant tiny H2D cudaMemcpyAsync calls on steady-state/silence single-individual steps!).
+        if (n_slabs_ > 0 && slot_slab_meta_ver_[slot] != slab_meta_ver_) {
             std::memcpy(h_slab_gen_slot_[slot], h_slab_gen_pinned_, static_cast<size_t>(n_slabs_) * sizeof(uint64_t));
             std::memcpy(h_slab_len_slot_[slot], h_slab_len_pinned_, static_cast<size_t>(n_slabs_) * sizeof(uint32_t));
             if (!cuda_ok(cudaMemcpyAsync(d_slab_gen_slot_[slot], h_slab_gen_slot_[slot],
@@ -416,6 +420,7 @@ public:
             if (!cuda_ok(cudaMemcpyAsync(d_slab_valid_len_slot_[slot], h_slab_len_slot_[slot],
                                          static_cast<size_t>(n_slabs_) * sizeof(uint32_t),
                                          cudaMemcpyHostToDevice, stream_compute_), "upload slot valid_len", err)) return false;
+            slot_slab_meta_ver_[slot] = slab_meta_ver_;
         }
 
         SlabDeviceView view{};
@@ -850,6 +855,8 @@ private:
 
     uint32_t     next_slot_  = 0;
     uint64_t     ticket_seq_ = 0;
+    uint64_t     slab_meta_ver_ = 1ULL;
+    uint64_t     slot_slab_meta_ver_[kNumAsyncSlots]{};
     bool         slot_busy_[kNumAsyncSlots]{};
     uint64_t     slot_ticket_[kNumAsyncSlots]{};
     uint32_t     slot_ready_count_[kNumAsyncSlots]{};

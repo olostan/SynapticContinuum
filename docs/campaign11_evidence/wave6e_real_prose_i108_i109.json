@@ -1,0 +1,22 @@
+{
+  "experiment": "c11_wave6e_real_prose_i108_i109",
+  "dataset": "Qwen3-Embedding-0.6B 256D real prose (conj vs lin harbour worlds, N=240)",
+  "part_a_live_v17_i108_inquiry": [
+    {"cond":"V17_REFL_FULL","refl_bif":1,"origin3_count":0,"total_queries":48,"mean_abs_cos_disambig":0,"view_hit_rate":0},
+    {"cond":"V17_SURGICAL_ABLATED","refl_bif":0,"origin3_count":0,"total_queries":48,"mean_abs_cos_disambig":0,"view_hit_rate":0},
+    {"cond":"V17_LIN_HISTORY","refl_bif":0,"origin3_count":0,"total_queries":48,"mean_abs_cos_disambig":0.0140533,"view_hit_rate":0.0416667},
+    {"cond":"RAW_OBS_ECHO","refl_bif":1,"origin3_count":0,"total_queries":48,"mean_abs_cos_disambig":6.04564e-08,"view_hit_rate":0},
+    {"cond":"RANDOM_UNIT","refl_bif":1,"origin3_count":0,"total_queries":48,"mean_abs_cos_disambig":0.0522754,"view_hit_rate":0.291667}
+  ],
+  "part_b_real_prose_i109_coexisting": {
+    "bimodality_kurtosis": 1.17714,
+    "detected_conflict": true,
+    "route_12shot_ok": true,
+    "methods": [
+      {"method":"I109_BIMODAL_PRESERVE","era1_cos":0.781366,"era2_cos":0.851163,"all_cos":0.816264},
+      {"method":"LINEAR_AVG","era1_cos":0.690444,"era2_cos":0.754547,"all_cos":0.722496},
+      {"method":"WTA_OVERWRITE","era1_cos":0.432207,"era2_cos":0.851163,"all_cos":0.641685},
+      {"method":"ONLINE_MLP_SEQ","era1_cos":0.678093,"era2_cos":0.789142,"all_cos":0.733618}
+    ]
+  }
+}

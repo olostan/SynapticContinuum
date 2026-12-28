@@ -1,0 +1,10 @@
+{
+  "experiment": "c11_wave7c_single_vs_society_v2_zero_oracle",
+  "n_seeds": 32,
+  "results": [
+    {"arch":"SINGLE_INDIV_I104","r1_transfer_cos":0.796075,"r2_inad_detect":1,"r2_confab_rate":0,"r3_noisy_tv_fp":0,"r4_12shot_cos":0.173578},
+    {"arch":"DEBATE_ENSEMBLE_K2","r1_transfer_cos":0.0106329,"r2_inad_detect":0,"r2_confab_rate":0,"r3_noisy_tv_fp":1,"r4_12shot_cos":0.0744409},
+    {"arch":"CRITIC_PROPOSER_K2","r1_transfer_cos":0.00963472,"r2_inad_detect":0,"r2_confab_rate":1,"r3_noisy_tv_fp":1,"r4_12shot_cos":0.0744409},
+    {"arch":"SHARED_MEDIUM_NO_I104","r1_transfer_cos":0.00788932,"r2_inad_detect":0,"r2_confab_rate":0,"r3_noisy_tv_fp":0,"r4_12shot_cos":0.0744409}
+  ]
+}

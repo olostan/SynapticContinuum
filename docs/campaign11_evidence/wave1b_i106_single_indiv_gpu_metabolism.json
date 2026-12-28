@@ -1,0 +1,13 @@
+{
+  "experiment": "c11_wave1b_i106_single_indiv_gpu_metabolism",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "sms": 36,
+  "l2_mib": 32,
+  "configs": [
+    {"M": 8, "P": 28, "N": 256, "working_kib": 139.656, "cpu_us": 4532.07, "gpu_sync_us": 415.814, "gpu_async_us": 403.327, "speedup_vs_cpu": 11.2367, "speedup_async_vs_sync": 1.03096, "max_diff_t_oof": 1.33514e-05, "max_diff_c_sep": 2.23517e-07, "regime_mismatches": 0, "pair0_regime": 1, "pair0_t_oof": 12.5576},
+    {"M": 16, "P": 120, "N": 256, "working_kib": 168.812, "cpu_us": 21921.1, "gpu_sync_us": 607.414, "gpu_async_us": 376.178, "speedup_vs_cpu": 58.2733, "speedup_async_vs_sync": 1.6147, "max_diff_t_oof": 1.14441e-05, "max_diff_c_sep": 3.57628e-07, "regime_mismatches": 0, "pair0_regime": 1, "pair0_t_oof": 14.8676},
+    {"M": 16, "P": 120, "N": 512, "working_kib": 296.812, "cpu_us": 59821.6, "gpu_sync_us": 1233.56, "gpu_async_us": 686.46, "speedup_vs_cpu": 87.1452, "speedup_async_vs_sync": 1.79698, "max_diff_t_oof": 2.28882e-05, "max_diff_c_sep": 4.47035e-07, "regime_mismatches": 0, "pair0_regime": 1, "pair0_t_oof": 17.9456},
+    {"M": 32, "P": 496, "N": 512, "working_kib": 407.625, "cpu_us": 269973, "gpu_sync_us": 1875.93, "gpu_async_us": 1816.93, "speedup_vs_cpu": 148.588, "speedup_async_vs_sync": 1.03247, "max_diff_t_oof": 1.71661e-05, "max_diff_c_sep": 5.81145e-07, "regime_mismatches": 0, "pair0_regime": 1, "pair0_t_oof": 19.4816},
+    {"M": 32, "P": 496, "N": 1024, "working_kib": 663.625, "cpu_us": 457850, "gpu_sync_us": 4506.61, "gpu_async_us": 3555.61, "speedup_vs_cpu": 128.768, "speedup_async_vs_sync": 1.26747, "max_diff_t_oof": 2.86102e-05, "max_diff_c_sep": 7.05244e-07, "regime_mismatches": 0, "pair0_regime": 1, "pair0_t_oof": 25.5971}
+  ]
+}

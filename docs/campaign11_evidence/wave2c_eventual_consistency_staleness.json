@@ -1,0 +1,11 @@
+{
+  "experiment": "c11_wave2c_eventual_consistency_staleness",
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "k_regions": 64,
+  "results": [
+    {"S": 1, "us_per_step": 14.4934, "speedup_vs_sync": 1, "peak_staleness_rms": 0, "recovery_steps": 0, "final_rms": 0, "finite_ok": true},
+    {"S": 4, "us_per_step": 6.14625, "speedup_vs_sync": 2.35809, "peak_staleness_rms": 0.148212, "recovery_steps": 119, "final_rms": 3.09293e-05, "finite_ok": true},
+    {"S": 16, "us_per_step": 3.39158, "speedup_vs_sync": 4.27335, "peak_staleness_rms": 0.446093, "recovery_steps": 163, "final_rms": 0.000143816, "finite_ok": true},
+    {"S": 64, "us_per_step": 2.83942, "speedup_vs_sync": 5.10436, "peak_staleness_rms": 0.723758, "recovery_steps": -1, "final_rms": 0.00113929, "finite_ok": true}
+  ]
+}

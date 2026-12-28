@@ -1,0 +1,42 @@
+{
+  "experiment": "c11_wave6a_nsys_before_after_gpu1",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti (cuda:1, sm_120)",
+  "duration_sec": 12,
+  "seed": 11601,
+  "before_baseline": {
+    "kernel_launches": 4492,
+    "kernel_total_ms": 201.697,
+    "kernel_avg_us": 44.901,
+    "cudaMemcpyAsync_calls": 35959,
+    "cudaMemcpyAsync_api_ms": 282.016,
+    "cudaMemcpyAsync_api_pct": 55.2,
+    "cudaEventRecord_calls": 22498,
+    "cudaEventRecord_api_ms": 76.581,
+    "cudaEventRecord_api_pct": 15.0,
+    "h2d_count": 26975,
+    "h2d_total_mb": 162.987,
+    "d2h_count": 8984,
+    "d2h_total_mb": 69.242,
+    "memcpys_per_kernel": 8.005,
+    "events_per_kernel": 5.008
+  },
+  "after_slab_meta_ver_and_sensory_gate": {
+    "kernel_launches": 5606,
+    "throughput_gain_pct": 24.8,
+    "kernel_total_ms": 258.061,
+    "kernel_avg_us": 46.033,
+    "cudaMemcpyAsync_calls": 44823,
+    "cudaMemcpyAsync_api_ms": 449.713,
+    "cudaMemcpyAsync_api_pct": 53.5,
+    "cudaEventRecord_calls": 28056,
+    "cudaEventRecord_api_ms": 123.815,
+    "cudaEventRecord_api_pct": 14.7,
+    "h2d_count": 33611,
+    "h2d_total_mb": 152.870,
+    "d2h_count": 11212,
+    "d2h_total_mb": 65.256,
+    "memcpys_per_kernel": 7.996,
+    "events_per_kernel": 5.005,
+    "diagnostic_note": "Active-reading batches mutate slab rows on 72.8% of steps (4080/5606 cudaStreamWaitEvent), so slab_meta_ver_ caching primarily saves H2D copies during silence/steady-state while exposing the 8-memcpy/5-event fragmentation addressed by Wave 7B (15.55x S=16 L2 CUDA Graph)."
+  }
+}

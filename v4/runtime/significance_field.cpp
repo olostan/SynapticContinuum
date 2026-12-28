@@ -64,7 +64,8 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 16u;          // V4SF v16: C10 closeout — full I91 retro cursor phase + I88/I96 provenance & basis-gen fail-closed
+constexpr uint32_t kV4SFVersion = 17u;          // V4SF v17: C11 — I104 reflective interference, I105 real-time metabolic quiet, I103 physical-time SHY & SimHash novelty, I107 audited v16->v17 migration
+constexpr uint32_t kV4SFPrevVer = 16u;          // Explicitly migratable when cfg_.c11_allow_v16_migration == true
 
 // C09 (I83): Polar/Procrustes Partial-Isometry Parallel Transport (up to 8x8).
 // Given empirical overlap R [m x n] = V_new^T V_old, decomposes R^T R = V Sigma^2 V^T via
@@ -278,6 +279,7 @@ void SignificanceField::clear() {
     atomic_bilin_pred_hits_.store(0ULL, std::memory_order_relaxed);
     atomic_durable_read_hits_.store(0ULL, std::memory_order_relaxed);
     atomic_meta_phi_pred_hits_.store(0ULL, std::memory_order_relaxed);
+    atomic_c11_refl_pred_hits_.store(0ULL, std::memory_order_relaxed);
 }
 
 void SignificanceField::update_mu(ContextBank& b, const float z[V4_DIM]) {
@@ -618,6 +620,28 @@ void SignificanceField::eval_basis_ops_locked(const ContextBank& b,
                     }
                 }
                 if (any_mp) atomic_meta_phi_pred_hits_.fetch_add(1ULL, std::memory_order_relaxed);
+            }
+            // C11 (I104): Add bifurcated ReflectiveBifurcNode contribution inside OP 2 (ASSOC)
+            // so mutually transformed competing processes actively refine foreground interpretation!
+            if (cfg_.c11_reflective && !cfg_.c09_op_sham && b.c11_refl_count > 0u) {
+                bool any_rf = false;
+                for (uint32_t rn = 0; rn < b.c11_refl_count && rn < ContextBank::kMaxReflNodes; ++rn) {
+                    const auto& rf = b.c11_refl_nodes[rn];
+                    if (!rf.active || rf.is_observed != 0u || rf.regime != 1u) continue;
+                    const float z_ctx = (dot_n(rf.c_sep, xq_raw, kCDim) - rf.c_mean) / v4_maxf(1e-4f, rf.c_std);
+                    const float g_a = 1.0f / (1.0f + std::exp(-v4_clamp(2.2f * z_ctx, -12.0f, 12.0f)));
+                    const float g_b = 1.0f - g_a;
+                    const float ca = v4_clamp(g_a * dot_n(rf.v_a, xq_raw, kCDim) * 0.55f, -0.7f, 0.7f);
+                    const float cb = v4_clamp(g_b * dot_n(rf.v_b, xq_raw, kCDim) * 0.55f, -0.7f, 0.7f);
+                    if (std::fabs(ca) > 0.015f || std::fabs(cb) > 0.015f) {
+                        any_rf = true;
+                        tot_app += std::fabs(ca) + std::fabs(cb);
+                        for (uint32_t d = 0; d < V4_DIM; ++d) {
+                            d_bilin[d] += ca * rf.u_a_256[d] + cb * rf.u_b_256[d];
+                        }
+                    }
+                }
+                if (any_rf) atomic_c11_refl_pred_hits_.fetch_add(1ULL, std::memory_order_relaxed);
             }
             const float dn = norm_n(d_bilin, V4_DIM);
             if (dn > 0.02f) {
@@ -1796,6 +1820,16 @@ void SignificanceField::refresh_stats_locked() {
         stats_.c09_blind_spot_score = max_bs_score;
         stats_.c09_blind_spot_active = bs_act;
         stats_.c10_cf_hole_active = cf_act;
+        // C11 (I104): Export active reflective bifurcations & epistemic inadequacy recognition
+        uint32_t tot_refl = 0u, inad_act = 0u;
+        for (const auto& bk : banks_) {
+            if (bk.c11_refl_inadequacy_active && bk.c11_refl_basis_gen == bk.c10_geom_basis_gen) inad_act = 1u;
+            for (uint32_t r = 0; r < bk.c11_refl_count && r < ContextBank::kMaxReflNodes; ++r) {
+                if (bk.c11_refl_nodes[r].active && bk.c11_refl_nodes[r].regime == 1u) ++tot_refl;
+            }
+        }
+        stats_.c11_refl_bifurcations = tot_refl;
+        stats_.c11_refl_inadequacy = inad_act;
         // C10 (I94): Export current P(ASK_NOW) from primary bank's learned epistemic disposition
         {
             const auto& b0 = banks_[0];
@@ -2157,6 +2191,7 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
                     }
                 }
                 bank->bilin_dirty = 1u;
+                bank->c11_refl_dirty = 1u;
                 if (!cfg_.c09_op_sham && bank->bilin_op_count > 0u) {
                     float d_orth[kCDim]{};
                     const float proj_xf = dot_n(del_raw, xp_raw, kCDim);
@@ -3761,6 +3796,339 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         }
                     }
 
+                    // C11 (I104): Endogenous Predictive Interference, Archive Self-Inquiry & Mutual Transformation!
+                    // Runs in pure silence (zero labels, zero external teacher) on Stage-1 residuals:
+                    //   Regime 1 (t_oof >= 3.0): discovers separating context c_sep in acquired Phi^(1) lens space
+                    //     via Lens-Polarity scan and mutually transforms competing processes -> ReflectiveBifurcNode (is_observed=0)!
+                    //   (Note: Regime 2 temporal-era inadequacy / origin=3 population is wired in V4SF v17 scaffolding
+                    //    and validated in Track-A / Tier-2 labs, with live V4SF population deferred to Campaign 12 v18.)
+                    //   Regime 3 (noise/compatible): earned quiet (0% FP)!
+                    if (cfg_.c11_reflective && !cfg_.c09_op_sham && b.c11_refl_dirty &&
+                        b.bilin_op_count >= 2u && b.c09_raw_obs.size() >= 48u) {
+                        b.c11_refl_dirty = 0u;
+                        std::vector<size_t> ridx;
+                        ridx.reserve(b.c09_raw_obs.size());
+                        const size_t nraw = b.c09_raw_obs.size();
+                        const size_t rstart = (nraw == ContextBank::kMaxObsTransitions)
+                            ? (b.c09_raw_cursor % ContextBank::kMaxObsTransitions) : 0u;
+                        uint64_t max_rseq = 0ULL;
+                        for (size_t k = 0; k < nraw; ++k) {
+                            const size_t i = (rstart + k) % nraw;
+                            const auto& ro = b.c09_raw_obs[i];
+                            if (ro.is_observed != 1u) continue;
+                            if (seq_cap > 0ULL && ro.dst_seq > seq_cap) continue;
+                            ridx.push_back(i);
+                            if (ro.dst_seq > max_rseq) max_rseq = ro.dst_seq;
+                        }
+                        const size_t Nr = ridx.size();
+                        if (Nr >= 48u) {
+                            // 1. Center x and compute tangential delta (d_orth perpendicular to x_prev,
+                            //    matching Stage-1/Stage-2 so spherical radial mean-reversion never masks conflict!)
+                            float mx[kCDim]{}, mdy[kCDim]{};
+                            std::vector<float> Xc(Nr * kCDim), R64(Nr * kCDim);
+                            for (size_t k = 0; k < Nr; ++k) {
+                                const auto& ro = b.c09_raw_obs[ridx[k]];
+                                const float rad = dot_n(ro.delta, ro.x_prev, kCDim);
+                                for (uint32_t d = 0; d < kCDim; ++d) {
+                                    const float xv = ro.x_prev[d];
+                                    const float dv = ro.delta[d] - rad * xv;
+                                    Xc[k * kCDim + d]  = xv;
+                                    R64[k * kCDim + d] = dv;
+                                    mx[d]  += xv;
+                                    mdy[d] += dv;
+                                }
+                            }
+                            const float invNr = 1.0f / static_cast<float>(Nr);
+                            for (uint32_t d = 0; d < kCDim; ++d) { mx[d] *= invNr; mdy[d] *= invNr; }
+                            for (size_t k = 0; k < Nr; ++k) {
+                                for (uint32_t d = 0; d < kCDim; ++d) {
+                                    Xc[k * kCDim + d]  -= mx[d];
+                                    R64[k * kCDim + d] -= mdy[d];
+                                }
+                            }
+                            // 2. Exact Modified Gram-Schmidt OLS Stage-1 residualization across [1, Phi^(1)]!
+                            // (Eliminates correlated-cone Stage-1 leakage into R64 on narrow prose embeddings!)
+                            const uint32_t Ms1 = std::min<uint32_t>(b.bilin_op_count, 4u);
+                            std::vector<std::vector<float>> Q_mgs;
+                            Q_mgs.reserve(Ms1 + 1u);
+                            {
+                                std::vector<float> q0(Nr, 1.0f / std::sqrt(static_cast<float>(Nr)));
+                                Q_mgs.push_back(std::move(q0));
+                                for (uint32_t m = 0; m < Ms1; ++m) {
+                                    if (!b.bilin_ops[m].active) continue;
+                                    std::vector<float> q(Nr, 0.0f);
+                                    for (size_t k = 0; k < Nr; ++k) q[k] = dot_n(&Xc[k * kCDim], b.bilin_ops[m].v_dom, kCDim);
+                                    for (const auto& prev : Q_mgs) {
+                                        double dp = 0.0;
+                                        for (size_t k = 0; k < Nr; ++k) dp += static_cast<double>(q[k]) * static_cast<double>(prev[k]);
+                                        for (size_t k = 0; k < Nr; ++k) q[k] -= static_cast<float>(dp) * prev[k];
+                                    }
+                                    double n2 = 0.0;
+                                    for (size_t k = 0; k < Nr; ++k) n2 += static_cast<double>(q[k]) * static_cast<double>(q[k]);
+                                    if (n2 > 1e-8) {
+                                        const float inv_n = 1.0f / static_cast<float>(std::sqrt(n2));
+                                        for (size_t k = 0; k < Nr; ++k) q[k] *= inv_n;
+                                        Q_mgs.push_back(std::move(q));
+                                    }
+                                }
+                                for (const auto& q : Q_mgs) {
+                                    for (uint32_t d = 0; d < kCDim; ++d) {
+                                        double dp = 0.0;
+                                        for (size_t k = 0; k < Nr; ++k) dp += static_cast<double>(R64[k * kCDim + d]) * static_cast<double>(q[k]);
+                                        for (size_t k = 0; k < Nr; ++k) R64[k * kCDim + d] -= static_cast<float>(dp) * q[k];
+                                    }
+                                }
+                            }
+                            // Project Xc into the individual's OWN acquired Stage-1 functional subspace span(bilin_ops[0..Ms1-1].v_dom)!
+                            // (Eliminates 64D ambient overfitting when N~192 and directly operationalizes
+                            //  existing acquired lenses challenging & transforming one another!)
+                            float phi_basis[4][kCDim]{};
+                            uint32_t npb = 0u;
+                            for (uint32_t m = 0; m < Ms1 && npb < 4u; ++m) {
+                                if (!b.bilin_ops[m].active) continue;
+                                float bv[kCDim]{};
+                                std::memcpy(bv, b.bilin_ops[m].v_dom, sizeof(bv));
+                                for (uint32_t e = 0; e < npb; ++e) {
+                                    const float ce = dot_n(bv, phi_basis[e], kCDim);
+                                    for (uint32_t d = 0; d < kCDim; ++d) bv[d] -= ce * phi_basis[e][d];
+                                }
+                                if (norm_n(bv, kCDim) > 0.15f) {
+                                    normalize_n(bv, kCDim);
+                                    std::memcpy(phi_basis[npb++], bv, sizeof(bv));
+                                }
+                            }
+                            if (npb >= 2u) {
+                                for (size_t k = 0; k < Nr; ++k) {
+                                    float xp_proj[kCDim]{};
+                                    for (uint32_t e = 0; e < npb; ++e) {
+                                        const float ce = dot_n(&Xc[k * kCDim], phi_basis[e], kCDim);
+                                        for (uint32_t d = 0; d < kCDim; ++d) xp_proj[d] += ce * phi_basis[e][d];
+                                    }
+                                    std::memcpy(&Xc[k * kCDim], xp_proj, sizeof(xp_proj));
+                                }
+                            }
+                            // 3. Lens-Polarity Reflective Conflict Scan (ZERO labels, ZERO parity cancellation!):
+                            // For each acquired Stage-1 lens m in 0..npb-1, compare the residual process Ta acquired
+                            // in the positive pole (phi_m >= 0) vs Tb in the negative pole (phi_m < 0).
+                            //   - On linear worlds (REAL_LIN_PROSE): residuals are noise -> t_oof ~ 0 (0 FP!)
+                            //   - On shuffled/null worlds: t_oof ~ 0 (0 FP!)
+                            //   - On genuine conjunctive conflicts (REAL_CONJ_PROSE): Ta and Tb oppose strongly
+                            //     along another lens phi_n, validated strictly by temporal split-half OOF (t_oof >= 3.0)!
+                            float best_t_oof = 0.0f;
+                            float best_conf = 0.0f;
+                            float best_va[kCDim]{}, best_ua[kCDim]{}, best_ua256[V4_DIM]{}, best_siga = 0.0f;
+                            float best_vb[kCDim]{}, best_ub[kCDim]{}, best_ub256[V4_DIM]{}, best_sigb = 0.0f;
+                            float best_csep[kCDim]{}, best_cmean = 0.0f, best_cstd = 1.0f;
+                            bool  found_bifurc = false;
+
+                            for (uint32_t lm = 0; lm < npb; ++lm) {
+                                const float* c_cand = phi_basis[lm];
+                                auto fit_pole_op = [&](bool pos_pole, float vo[kCDim], float uo[kCDim], float u256o[V4_DIM], float& sigo) {
+                                    float M[kCDim * kCDim]{};
+                                    float cnt = 0.0f;
+                                    for (size_t k = 0; k < Nr; ++k) {
+                                        const float pc = dot_n(&Xc[k * kCDim], c_cand, kCDim);
+                                        if ((pos_pole && pc >= 0.0f) || (!pos_pole && pc < 0.0f)) {
+                                            cnt += 1.0f;
+                                            for (uint32_t i = 0; i < kCDim; ++i)
+                                                for (uint32_t j = 0; j < kCDim; ++j)
+                                                    M[i * kCDim + j] += R64[k * kCDim + i] * Xc[k * kCDim + j];
+                                        }
+                                    }
+                                    if (cnt < 12.0f) { sigo = 0.0f; return; }
+                                    for (uint32_t d = 0; d < kCDim; ++d) vo[d] = (d % 2u == 0u) ? 1.0f : -0.5f;
+                                    normalize_n(vo, kCDim);
+                                    for (int it = 0; it < 20; ++it) {
+                                        for (uint32_t i = 0; i < kCDim; ++i) uo[i] = dot_n(&M[i * kCDim], vo, kCDim);
+                                        const float nu = norm_n(uo, kCDim);
+                                        if (nu < 1e-7f) break;
+                                        for (uint32_t i = 0; i < kCDim; ++i) uo[i] /= nu;
+                                        for (uint32_t j = 0; j < kCDim; ++j) {
+                                            float s = 0.0f;
+                                            for (uint32_t i = 0; i < kCDim; ++i) s += M[i * kCDim + j] * uo[i];
+                                            vo[j] = s;
+                                        }
+                                        const float nv = norm_n(vo, kCDim);
+                                        if (nv < 1e-7f) break;
+                                        for (uint32_t j = 0; j < kCDim; ++j) vo[j] /= nv;
+                                    }
+                                    float p2 = 1e-6f, num = 0.0f;
+                                    std::memset(u256o, 0, sizeof(float) * V4_DIM);
+                                    for (size_t k = 0; k < Nr; ++k) {
+                                        const float pc = dot_n(&Xc[k * kCDim], c_cand, kCDim);
+                                        if ((pos_pole && pc >= 0.0f) || (!pos_pole && pc < 0.0f)) {
+                                            const float ph = dot_n(vo, &Xc[k * kCDim], kCDim);
+                                            p2 += ph * ph;
+                                            num += ph * dot_n(&R64[k * kCDim], uo, kCDim);
+                                            const auto& ro = b.c09_raw_obs[ridx[k]];
+                                            for (uint32_t d = 0; d < V4_DIM; ++d) u256o[d] += ph * ro.z_delta_256[d];
+                                        }
+                                    }
+                                    sigo = num / p2;
+                                    const float invp = 1.0f / p2;
+                                    for (uint32_t d = 0; d < V4_DIM; ++d) u256o[d] = v4_clamp(u256o[d] * invp, -3.0f, 3.0f);
+                                };
+
+                                // Strictly fit (Ta, Tb) on FIRST HALF [0..Nr/2) and evaluate OOF on SECOND HALF [Nr/2..Nr)!
+                                const size_t half = Nr / 2u;
+                                float va_h[kCDim]{}, ua_h[kCDim]{}, vb_h[kCDim]{}, ub_h[kCDim]{};
+                                float siga_h = 0.0f, sigb_h = 0.0f;
+                                {
+                                    auto fit_half = [&](bool pos_pole, float vo[kCDim], float uo[kCDim], float& sigo) {
+                                        float M[kCDim * kCDim]{};
+                                        float cnt = 0.0f;
+                                        for (size_t k = 0; k < half; ++k) {
+                                            const float pc = dot_n(&Xc[k * kCDim], c_cand, kCDim);
+                                            if ((pos_pole && pc >= 0.0f) || (!pos_pole && pc < 0.0f)) {
+                                                cnt += 1.0f;
+                                                for (uint32_t i = 0; i < kCDim; ++i)
+                                                    for (uint32_t j = 0; j < kCDim; ++j)
+                                                        M[i * kCDim + j] += R64[k * kCDim + i] * Xc[k * kCDim + j];
+                                            }
+                                        }
+                                        if (cnt < 8.0f) { sigo = 0.0f; return; }
+                                        for (uint32_t d = 0; d < kCDim; ++d) vo[d] = (d % 2u == 0u) ? 1.0f : -0.5f;
+                                        normalize_n(vo, kCDim);
+                                        for (int it = 0; it < 18; ++it) {
+                                            for (uint32_t i = 0; i < kCDim; ++i) uo[i] = dot_n(&M[i * kCDim], vo, kCDim);
+                                            const float nu = norm_n(uo, kCDim);
+                                            if (nu < 1e-7f) break;
+                                            for (uint32_t i = 0; i < kCDim; ++i) uo[i] /= nu;
+                                            for (uint32_t j = 0; j < kCDim; ++j) {
+                                                float s = 0.0f;
+                                                for (uint32_t i = 0; i < kCDim; ++i) s += M[i * kCDim + j] * uo[i];
+                                                vo[j] = s;
+                                            }
+                                            const float nv = norm_n(vo, kCDim);
+                                            if (nv < 1e-7f) break;
+                                            for (uint32_t j = 0; j < kCDim; ++j) vo[j] /= nv;
+                                        }
+                                        float p2 = 1e-6f, num = 0.0f;
+                                        for (size_t k = 0; k < half; ++k) {
+                                            const float pc = dot_n(&Xc[k * kCDim], c_cand, kCDim);
+                                            if ((pos_pole && pc >= 0.0f) || (!pos_pole && pc < 0.0f)) {
+                                                const float ph = dot_n(vo, &Xc[k * kCDim], kCDim);
+                                                p2 += ph * ph;
+                                                num += ph * dot_n(&R64[k * kCDim], uo, kCDim);
+                                            }
+                                        }
+                                        sigo = num / p2;
+                                    };
+                                    fit_half(true,  va_h, ua_h, siga_h);
+                                    fit_half(false, vb_h, ub_h, sigb_h);
+                                }
+                                if (std::fabs(siga_h) < 1e-4f || std::fabs(sigb_h) < 1e-4f) continue;
+                                const float vsgn = (dot_n(va_h, vb_h, kCDim) >= 0.0f) ? 1.0f : -1.0f;
+                                const float u_align = vsgn * dot_n(ua_h, ub_h, kCDim);
+                                if (u_align > 0.50f) continue; // Compatible/agreeing poles -> quiet!
+
+                                // Strictly prospective temporal OOF validation on SECOND HALF [half..Nr):
+                                // Does routing (Ta vs Tb) by c_cand beat their linear average 0.5*(Ta + Tb)?
+                                const float uab_h = dot_n(ua_h, ub_h, kCDim);
+                                double sz = 0.0, sz2 = 0.0;
+                                size_t nte = 0u;
+                                float sum_dis = 0.0f;
+                                for (size_t k = half; k < Nr; ++k) {
+                                    const float pc = dot_n(&Xc[k * kCDim], c_cand, kCDim);
+                                    const float ca = siga_h * dot_n(va_h, &Xc[k * kCDim], kCDim);
+                                    const float cb = sigb_h * dot_n(vb_h, &Xc[k * kCDim], kCDim);
+                                    const float dm = std::sqrt(v4_maxf(0.0f, ca * ca + cb * cb - 2.0f * ca * cb * uab_h));
+                                    const float pm = v4_maxf(1e-6f, 0.5f * (std::fabs(ca) + std::fabs(cb)));
+                                    sum_dis += dm / pm;
+                                    if (dm > 1e-4f) {
+                                        const float d_ua = dot_n(ua_h, &R64[k * kCDim], kCDim);
+                                        const float d_ub = dot_n(ub_h, &R64[k * kCDim], kCDim);
+                                        const float spk = (ca * d_ua - cb * d_ub - 0.5f * (ca * ca - cb * cb)) / dm;
+                                        const double pr = static_cast<double>(pc) * static_cast<double>(spk);
+                                        sz += pr; sz2 += pr * pr; ++nte;
+                                    }
+                                }
+                                if (nte < 16u) continue;
+                                const double mz = sz / static_cast<double>(nte);
+                                const double vz = std::max(1e-12, (sz2 / static_cast<double>(nte)) - mz * mz);
+                                const float t_oof = static_cast<float>(mz / std::sqrt(vz / static_cast<double>(nte)));
+                                const float conf_sc = sum_dis / static_cast<float>(Nr - half);
+
+                                if (t_oof >= 3.0f && conf_sc > 0.40f && t_oof > best_t_oof) {
+                                    float va[kCDim]{}, ua[kCDim]{}, ua256[V4_DIM]{}, siga = 0.0f;
+                                    float vb[kCDim]{}, ub[kCDim]{}, ub256[V4_DIM]{}, sigb = 0.0f;
+                                    fit_pole_op(true,  va, ua, ua256, siga);
+                                    fit_pole_op(false, vb, ub, ub256, sigb);
+                                    double cm = 0.0, cm2 = 0.0;
+                                    for (size_t k = 0; k < Nr; ++k) {
+                                        const double p = static_cast<double>(dot_n(c_cand, &Xc[k * kCDim], kCDim));
+                                        cm += p; cm2 += p * p;
+                                    }
+                                    cm *= invNr;
+                                    best_t_oof = t_oof;
+                                    best_conf = conf_sc;
+                                    std::memcpy(best_va, va, sizeof(best_va));
+                                    std::memcpy(best_ua, ua, sizeof(best_ua));
+                                    std::memcpy(best_ua256, ua256, sizeof(best_ua256));
+                                    best_siga = siga;
+                                    std::memcpy(best_vb, vb, sizeof(best_vb));
+                                    std::memcpy(best_ub, ub, sizeof(best_ub));
+                                    std::memcpy(best_ub256, ub256, sizeof(best_ub256));
+                                    best_sigb = sigb;
+                                    std::memcpy(best_csep, c_cand, sizeof(best_csep));
+                                    best_cmean = static_cast<float>(cm);
+                                    best_cstd = static_cast<float>(std::sqrt(std::max(1e-6, cm2 * invNr - cm * cm)));
+                                    found_bifurc = true;
+                                }
+                            }
+
+                            if (found_bifurc) {
+                                bool dup_r = false;
+                                for (uint32_t rn = 0; rn < b.c11_refl_count && rn < ContextBank::kMaxReflNodes; ++rn) {
+                                    if (b.c11_refl_nodes[rn].active &&
+                                        std::fabs(dot_n(b.c11_refl_nodes[rn].c_sep, best_csep, kCDim)) > 0.85f) {
+                                        dup_r = true; break;
+                                    }
+                                }
+                                if (!dup_r) {
+                                    uint32_t rslot = b.c11_refl_count;
+                                    if (rslot >= ContextBank::kMaxReflNodes) {
+                                        rslot = 0u;
+                                        for (uint32_t rn = 1u; rn < ContextBank::kMaxReflNodes; ++rn)
+                                            if (b.c11_refl_nodes[rn].t_oof < b.c11_refl_nodes[rslot].t_oof) rslot = rn;
+                                    } else {
+                                        b.c11_refl_count += 1u;
+                                    }
+                                    auto& rf = b.c11_refl_nodes[rslot];
+                                    rf = ContextBank::ReflectiveBifurcNode{};
+                                    std::memcpy(rf.v_a, best_va, sizeof(rf.v_a));
+                                    std::memcpy(rf.u_a, best_ua, sizeof(rf.u_a));
+                                    std::memcpy(rf.u_a_256, best_ua256, sizeof(rf.u_a_256));
+                                    rf.sigma_a = best_siga;
+                                    std::memcpy(rf.v_b, best_vb, sizeof(rf.v_b));
+                                    std::memcpy(rf.u_b, best_ub, sizeof(rf.u_b));
+                                    std::memcpy(rf.u_b_256, best_ub256, sizeof(rf.u_b_256));
+                                    rf.sigma_b = best_sigb;
+                                    std::memcpy(rf.c_sep, best_csep, sizeof(rf.c_sep));
+                                    rf.c_mean = best_cmean;
+                                    rf.c_std = best_cstd;
+                                    rf.t_oof = best_t_oof;
+                                    rf.conflict_score = best_conf;
+                                    rf.op_id = b.next_op_id++;
+                                    rf.regime = 1u;
+                                    rf.is_observed = 0u;
+                                    rf.active = 1u;
+                                    b.c11_refl_inadequacy_active = 0u;
+                                    b.c11_refl_inad_score = 0.0f;
+                                    // Reciprocal modulation feedback: settle regional tension & boost learning progress!
+                                    for (size_t k = 0; k < K; ++k) {
+                                        if (b.asm_reg_init[k]) {
+                                            b.asm_m_endo[k][0] = v4_maxf(0.10f, b.asm_m_endo[k][0] * 0.85f);
+                                            b.asm_m_endo[k][1] = v4_minf(1.0f, b.asm_m_endo[k][1] + 0.18f);
+                                        }
+                                    }
+                                    c08_acted = true;
+                                    bank_version_.fetch_add(1ULL, std::memory_order_release);
+                                }
+                            }
+                        }
+                    }
+
                     // C08 Wave 12 (V4SF v11, I74+I75): Per-region lazy init + asynchronous local FitzHugh-Nagumo sleep-wake!
                     for (size_t k = 0; k < K; ++k) {
                         if (b.asm_wake_cooldown[k] > 0u) b.asm_wake_cooldown[k] -= 1u;
@@ -3786,13 +4154,15 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         }
                     }
 
-                    // C10 (I103): Homeostatic Synaptic Downscaling (SHY) during grounded multi-book silence!
-                    // When durable_bank is full of grounded traces (has_struct > 0.5), gently downscale
-                    // un-reinforced traces every 16th silence tick so core reinforced memories (strength 2..10)
-                    // remain protected while stale one-off traces fade below 0.99, preventing 15m absorbing freeze!
+                    // C10 (I103) + C11 (I105): Homeostatic Synaptic Downscaling (SHY) during grounded multi-book silence!
+                    // Under --c11-reflective, gate SHY strictly on real physical elapsed time (>= 1600 ms) instead of
+                    // raw tick count so faster GPU/CPU metabolism NEVER causes false-aging erasure!
+                    const bool shy_due = cfg_.c11_reflective
+                        ? (b.c11_last_shy_ms == 0ULL || lifetime_ms >= b.c11_last_shy_ms + 1600ULL)
+                        : ((b.wlc_tick & 15ULL) == 0ULL);
                     if (cfg_.c09_func_geom && !cfg_.c08_op_sham && !cfg_.c09_op_sham &&
-                        has_struct > 0.5f && b.durable_count >= ContextBank::kMaxDurableTraces &&
-                        (b.wlc_tick & 15ULL) == 0ULL) {
+                        has_struct > 0.5f && b.durable_count >= ContextBank::kMaxDurableTraces && shy_due) {
+                        b.c11_last_shy_ms = lifetime_ms;
                         for (uint32_t si = 0; si < ContextBank::kMaxDurableTraces; ++si) {
                             if (b.durable_bank[si].active) {
                                 b.durable_bank[si].strength = v4_maxf(0.15f, b.durable_bank[si].strength * 0.985f);
@@ -3801,6 +4171,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                     }
 
                     // Helper: Sparse non-interfering durable consolidation (I74) + cross-region wake pulse (I75)
+                    // + C11 (I103) 64-bit SimHash novelty vs re-admission turnover separation!
                     auto consolidate_durable = [&](const float key64[kCDim], const float val64[kCDim],
                                                    uint32_t src_r, uint32_t dst_r, uint8_t gdepth) -> bool {
                         for (uint32_t si = 0; si < b.durable_count; ++si) {
@@ -3822,6 +4193,26 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                             if (min_s >= 0.99f) return false;
                         } else {
                             b.durable_count += 1u;
+                        }
+                        // C11 SimHash novelty vs re-admission tracking
+                        uint64_t tsig = 0ULL;
+                        for (uint32_t j = 0; j < 32u; ++j) {
+                            if (key64[j] + key64[j + 32u] >= 0.0f) tsig |= (1ULL << j);
+                            if (val64[j] + val64[j + 32u] >= 0.0f) tsig |= (1ULL << (32u + j));
+                        }
+                        bool seen_before = false;
+                        for (uint32_t si = 0; si < b.c11_seen_sig_count && si < ContextBank::kMaxSeenSigs; ++si) {
+                            if (__builtin_popcountll(tsig ^ b.c11_seen_sigs[si]) <= 6) {
+                                seen_before = true; break;
+                            }
+                        }
+                        if (seen_before) {
+                            stats_.c11_readmission_turnover += 1ULL;
+                        } else {
+                            stats_.c11_novel_consolidations += 1ULL;
+                            b.c11_seen_sigs[b.c11_seen_sig_cursor % ContextBank::kMaxSeenSigs] = tsig;
+                            b.c11_seen_sig_cursor += 1u;
+                            if (b.c11_seen_sig_count < ContextBank::kMaxSeenSigs) b.c11_seen_sig_count += 1u;
                         }
                         auto& dt = b.durable_bank[slot];
                         dt = ContextBank::DurableTrace{};
@@ -4960,7 +5351,8 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
     ContextBank* bank = find_bank_locked(sb, td);
     if (!bank) return out;
     const bool geom_eligible = (sb == 1u && cfg_.c09_func_geom && !cfg_.c09_op_sham &&
-                                (bank->c09_blind_spot_active || bank->c10_cf_hole_active));
+                                (bank->c09_blind_spot_active || bank->c10_cf_hole_active ||
+                                 (cfg_.c11_reflective && bank->c11_refl_inadequacy_active)));
     if (bank->concerns.empty() && !geom_eligible) {
         return out;
     }
@@ -5107,6 +5499,34 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
                 bank->c10_cf_revisits += 1u;
                 stats_.inquiry_proposals += 1ULL;
                 stats_.c10_geom_inquiries += 1ULL;
+                refresh_stats_locked();
+                return out;
+            }
+        }
+        // C11 (I104): Reflective Epistemic Inadequacy Inquiry (origin == 3)!
+        if (sb == 1u && cfg_.c11_reflective && cfg_.c09_func_geom && !cfg_.c09_op_sham && bank &&
+            bank->c11_refl_inadequacy_active && bank->c11_refl_revisits < 3u &&
+            bank->c11_refl_source_seq > 0ULL &&
+            bank->c11_refl_source_seq <= bank->max_public_release_seq &&
+            (seq_cap == 0ULL || bank->c11_refl_source_seq <= seq_cap) &&
+            bank->c11_refl_basis_gen == bank->c10_geom_basis_gen) {
+            const float rf_sat = std::exp(-static_cast<float>(bank->c11_refl_revisits) / 2.5f);
+            const float rf_urg = v4_clamp(0.80f * bank->c11_refl_inad_score, 0.0f, 0.88f) * rf_sat;
+            if (rf_urg >= cfg_.inquiry_threshold) {
+                if (!check_i94_stance(*bank, rf_urg)) return out;
+                out.wants_to_inquire = true;
+                out.scope_bucket = bank->scope_bucket;
+                out.time_domain_id = bank->time_domain_id;
+                out.inquiry_origin = 3u; // I104_REFL_INADEQUACY
+                out.urgency = rf_urg;
+                out.tension = bank->c11_refl_inad_score;
+                out.habituation = 1.0f - rf_sat;
+                out.source_cue_seq = bank->c11_refl_source_seq;
+                std::memcpy(out.query_z256, bank->c11_refl_query_256, sizeof(out.query_z256));
+                bank->c11_refl_revisits += 1u;
+                stats_.inquiry_proposals += 1ULL;
+                stats_.c10_geom_inquiries += 1ULL;
+                stats_.c11_refl_inquiries += 1ULL;
                 refresh_stats_locked();
                 return out;
             }
@@ -5939,6 +6359,7 @@ SignificanceStats SignificanceField::stats() const {
     s.c09_bilin_pred_hits += atomic_bilin_pred_hits_.load(std::memory_order_relaxed);
     s.c09_durable_read_hits += atomic_durable_read_hits_.load(std::memory_order_relaxed);
     s.c09_meta_phi_pred_hits += atomic_meta_phi_pred_hits_.load(std::memory_order_relaxed);
+    s.c11_refl_pred_hits += atomic_c11_refl_pred_hits_.load(std::memory_order_relaxed);
     return s;
 }
 
@@ -6077,6 +6498,7 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
     s.c09_bilin_pred_hits += atomic_bilin_pred_hits_.load(std::memory_order_relaxed);
     s.c09_durable_read_hits += atomic_durable_read_hits_.load(std::memory_order_relaxed);
     s.c09_meta_phi_pred_hits += atomic_meta_phi_pred_hits_.load(std::memory_order_relaxed);
+    s.c11_refl_pred_hits += atomic_c11_refl_pred_hits_.load(std::memory_order_relaxed);
 
     append_bytes(out, &kV4SFMagic, sizeof(kV4SFMagic));
     append_bytes(out, &kV4SFVersion, sizeof(kV4SFVersion));
@@ -6273,6 +6695,31 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, &tcur, sizeof(tcur));
         if (n_ret > 0u) append_bytes(out, b.c09_retro_archive.data(), n_ret * sizeof(ContextBank::RawObsPair));
     }
+    // C11 V4SF v17 trailer ("VC11" v1): persist live I104 ReflectiveBifurcNodes, epistemic inadequacy
+    // provenance, physical-time SHY timestamp, and SimHash novelty ring (fail-closed!)
+    const uint32_t vc11_magic = 0x31314356u; // "VC11"
+    const uint32_t vc11_ver = 1u;
+    append_bytes(out, &vc11_magic, sizeof(vc11_magic));
+    append_bytes(out, &vc11_ver, sizeof(vc11_ver));
+    for (const auto& b : banks_) {
+        const uint32_t nrf = std::min<uint32_t>(b.c11_refl_count, static_cast<uint32_t>(ContextBank::kMaxReflNodes));
+        append_bytes(out, &nrf, sizeof(nrf));
+        if (nrf > 0u) append_bytes(out, b.c11_refl_nodes, nrf * sizeof(ContextBank::ReflectiveBifurcNode));
+        append_bytes(out, &b.c11_refl_dirty, sizeof(b.c11_refl_dirty));
+        append_bytes(out, &b.c11_refl_inadequacy_active, sizeof(b.c11_refl_inadequacy_active));
+        append_bytes(out, &b.c11_refl_inad_score, sizeof(b.c11_refl_inad_score));
+        append_bytes(out, &b.c11_refl_revisits, sizeof(b.c11_refl_revisits));
+        append_bytes(out, &b.c11_refl_source_seq, sizeof(b.c11_refl_source_seq));
+        append_bytes(out, &b.c11_refl_basis_gen, sizeof(b.c11_refl_basis_gen));
+        append_bytes(out, b.c11_refl_query_256, sizeof(b.c11_refl_query_256));
+        append_bytes(out, &b.c11_last_shy_ms, sizeof(b.c11_last_shy_ms));
+        append_bytes(out, &b.c11_seen_sig_count, sizeof(b.c11_seen_sig_count));
+        append_bytes(out, &b.c11_seen_sig_cursor, sizeof(b.c11_seen_sig_cursor));
+        if (b.c11_seen_sig_count > 0u) {
+            const uint32_t ns = std::min<uint32_t>(b.c11_seen_sig_count, static_cast<uint32_t>(ContextBank::kMaxSeenSigs));
+            append_bytes(out, b.c11_seen_sigs, ns * sizeof(uint64_t));
+        }
+    }
     // C07/C08 trailer ("V7RI") persisting ReflectiveInterestField (V4RI v3) per bank
     if (cfg_.c07_recon_law != ReconLaw::OFF) {
         const uint32_t v7_magic = 0x49523756u; // "V7RI"
@@ -6293,14 +6740,23 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
     size_t off = 0;
     uint32_t magic = 0, ver = 0;
     if (!read_pod(data, len, off, magic) || !read_pod(data, len, off, ver)) return false;
-    if (magic != kV4SFMagic || ver != kV4SFVersion) return false;
+    const bool is_v16_migration = (magic == kV4SFMagic && ver == kV4SFPrevVer && cfg_.c11_allow_v16_migration);
+    if (magic != kV4SFMagic || (ver != kV4SFVersion && !is_v16_migration)) return false;
 
     uint64_t sham_rng = 0, last_sw = 0;
     SignificanceStats st{};
     uint32_t n_banks = 0;
     if (!read_pod(data, len, off, sham_rng)) return false;
     if (!read_pod(data, len, off, last_sw)) return false;
-    if (!read_pod(data, len, off, st)) return false;
+    if (is_v16_migration) {
+        constexpr size_t kV16StatsBytes = offsetof(SignificanceStats, c11_refl_bifurcations);
+        if (off + kV16StatsBytes > len) return false;
+        std::memcpy(static_cast<void*>(&st), data + off, kV16StatsBytes);
+        off += kV16StatsBytes;
+        st.c11_migrated_from_v16 = 1u;
+    } else {
+        if (!read_pod(data, len, off, st)) return false;
+    }
     if (!read_pod(data, len, off, n_banks) || n_banks > kMaxBanks) return false;
 
     std::vector<ContextBank> loaded;
@@ -6689,6 +7145,66 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         if (!read_raw_vec(b.c09_raw_obs, b.c09_raw_cursor, true)) return false;
         if (!read_raw_vec(b.c09_retro_archive, b.c09_retro_cursor, false)) return false;
     }
+    // Required V4SF v17 trailer ("VC11" v1) unless explicitly migrating from V4SF v16!
+    if (!is_v16_migration) {
+        uint32_t vc11_magic = 0u, vc11_ver = 0u;
+        if (!read_pod(data, len, off, vc11_magic) || vc11_magic != 0x31314356u) return false;
+        if (!read_pod(data, len, off, vc11_ver) || vc11_ver != 1u) return false;
+        for (auto& b : loaded) {
+            uint32_t nrf = 0u;
+            if (!read_pod(data, len, off, nrf) || nrf > ContextBank::kMaxReflNodes) return false;
+            if (off + nrf * sizeof(ContextBank::ReflectiveBifurcNode) > len) return false;
+            if (nrf > 0u) {
+                std::memcpy(b.c11_refl_nodes, data + off, nrf * sizeof(ContextBank::ReflectiveBifurcNode));
+                off += nrf * sizeof(ContextBank::ReflectiveBifurcNode);
+                for (uint32_t r = 0; r < nrf; ++r) {
+                    const auto& rf = b.c11_refl_nodes[r];
+                    if (rf.is_observed != 0u || rf.active > 1u || rf.regime > 2u) return false;
+                    if (!std::isfinite(rf.sigma_a) || !std::isfinite(rf.sigma_b) ||
+                        !std::isfinite(rf.c_mean) || !std::isfinite(rf.c_std) || rf.c_std <= 0.0f ||
+                        !std::isfinite(rf.t_oof) || !std::isfinite(rf.conflict_score)) return false;
+                    for (uint32_t d = 0; d < kCDim; ++d) {
+                        if (!std::isfinite(rf.v_a[d]) || !std::isfinite(rf.u_a[d]) ||
+                            !std::isfinite(rf.v_b[d]) || !std::isfinite(rf.u_b[d]) ||
+                            !std::isfinite(rf.c_sep[d])) return false;
+                    }
+                    for (uint32_t d = 0; d < V4_DIM; ++d) {
+                        if (!std::isfinite(rf.u_a_256[d]) || !std::isfinite(rf.u_b_256[d])) return false;
+                    }
+                }
+            }
+            b.c11_refl_count = nrf;
+            if (!read_pod(data, len, off, b.c11_refl_dirty) || b.c11_refl_dirty > 1u) return false;
+            if (!read_pod(data, len, off, b.c11_refl_inadequacy_active) || b.c11_refl_inadequacy_active > 1u) return false;
+            if (!read_pod(data, len, off, b.c11_refl_inad_score) || !std::isfinite(b.c11_refl_inad_score) ||
+                b.c11_refl_inad_score < 0.0f || b.c11_refl_inad_score > 1.01f) return false;
+            if (!read_pod(data, len, off, b.c11_refl_revisits)) return false;
+            if (!read_pod(data, len, off, b.c11_refl_source_seq)) return false;
+            if (!read_pod(data, len, off, b.c11_refl_basis_gen)) return false;
+            if (b.c11_refl_inadequacy_active == 1u) {
+                if (b.scope_bucket != 1u || b.c11_refl_source_seq == 0ULL ||
+                    b.c11_refl_source_seq > b.max_public_release_seq ||
+                    b.c11_refl_basis_gen > b.c10_geom_basis_gen) return false;
+            }
+            if (off + sizeof(b.c11_refl_query_256) > len) return false;
+            std::memcpy(b.c11_refl_query_256, data + off, sizeof(b.c11_refl_query_256)); off += sizeof(b.c11_refl_query_256);
+            for (float v : b.c11_refl_query_256) if (!std::isfinite(v)) return false;
+            if (!read_pod(data, len, off, b.c11_last_shy_ms)) return false;
+            if (!read_pod(data, len, off, b.c11_seen_sig_count) || b.c11_seen_sig_count > ContextBank::kMaxSeenSigs) return false;
+            if (!read_pod(data, len, off, b.c11_seen_sig_cursor)) return false;
+            if (b.c11_seen_sig_count > 0u) {
+                if (off + static_cast<size_t>(b.c11_seen_sig_count) * sizeof(uint64_t) > len) return false;
+                std::memcpy(b.c11_seen_sigs, data + off, static_cast<size_t>(b.c11_seen_sig_count) * sizeof(uint64_t));
+                off += static_cast<size_t>(b.c11_seen_sig_count) * sizeof(uint64_t);
+            }
+        }
+    } else {
+        // Audited v16->v17 migration: mark reflective dirty so restored v16 individual can reflect on its preserved archive!
+        for (auto& b : loaded) {
+            b.c11_refl_dirty = (b.bilin_op_count >= 2u && b.c09_raw_obs.size() >= 48u) ? 1u : 0u;
+            b.c11_last_shy_ms = last_sw;
+        }
+    }
     // C07/C08 trailer ("V7RI") for ReflectiveInterestField (V4RI v3) per bank
     bool saw_v7ri = false;
     if (off + sizeof(uint32_t) <= len) {
@@ -6722,6 +7238,7 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
     atomic_bilin_pred_hits_.store(0ULL, std::memory_order_relaxed);
     atomic_durable_read_hits_.store(0ULL, std::memory_order_relaxed);
     atomic_meta_phi_pred_hits_.store(0ULL, std::memory_order_relaxed);
+    atomic_c11_refl_pred_hits_.store(0ULL, std::memory_order_relaxed);
     refresh_stats_locked();
     return true;
 }
@@ -6814,6 +7331,10 @@ bool SignificanceField::ablate_bilinear_op(uint32_t time_domain_id,
     b->c10_cf_source_seq = 0ULL;
     b->c10_cf_basis_gen = 0ULL;
     b->meta_phi_dirty = 1u;
+    for (auto& rf : b->c11_refl_nodes) rf = ContextBank::ReflectiveBifurcNode{};
+    b->c11_refl_count = 0u;
+    b->c11_refl_inadequacy_active = 0u;
+    b->c11_refl_dirty = 1u;
     bank_version_.fetch_add(1ULL, std::memory_order_release);
     refresh_stats_locked();
     return true;
@@ -7024,6 +7545,85 @@ SignificanceField::GraftReport SignificanceField::graft_meta_phi_from(
     }
     refresh_stats_locked();
     return rep;
+}
+
+bool SignificanceField::has_lawful_internal_work(uint64_t lifetime_ms) const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    if (cfg_.mode == SigLawMode::OFF || cfg_.inhibit_silence) return false;
+    for (const auto& b : banks_) {
+        if (b.obs_writes == 0ULL) continue;
+        // C11 (I105, Wave 5B): Moderate unthrottled metabolic bursts during active sensory intake
+        // (sensory_drive_ema > 0.25, i.e. < ~5.55s since last observation) so online reading is not
+        // over-consolidated mid-story; unleash full hardware-speed reflection once genuine silence begins!
+        const float live_drive = (lifetime_ms > b.last_real_obs_ms)
+            ? std::exp(-static_cast<float>(lifetime_ms - b.last_real_obs_ms) * 0.00025f)
+            : b.sensory_drive_ema;
+        if (live_drive > 0.25f) continue;
+        // 1. Dirty basis or dirty reflective interference (only when minimum sample thresholds & mode flags are met!)
+        if ((b.bilin_dirty && b.c09_raw_obs.size() >= 24u) ||
+            (b.meta_phi_dirty && b.bilin_op_count >= 2u && b.c09_raw_obs.size() >= 48u) ||
+            (b.c09_retro_dirty && b.bilin_op_count >= 2u && b.c09_retro_archive.size() >= 32u) ||
+            (cfg_.c11_reflective && !cfg_.c09_op_sham && b.c11_refl_dirty && b.bilin_op_count >= 2u && b.c09_raw_obs.size() >= 48u)) {
+            return true;
+        }
+        // 2. Freshly deposited unswept salient concerns (before first retrograde check)
+        for (const auto& c : b.concerns) {
+            if (!c.is_secondary && c.revisit_count == 0u && c.tension * (1.0f - c.resolution) > 0.35f &&
+                (b.op_node_count > 0u || b.bilin_op_count > 0u)) return true;
+        }
+        // 3. Grounded structure with at least one awake non-satiated region (below earned-quiet threshold)
+        if (cfg_.c08_self_dev && (b.op_node_count > 0u || b.bilin_op_count > 0u)) {
+            const size_t K = std::min(b.assemblies.size(), kSigMaxAssemblies);
+            for (size_t k = 0; k < K; ++k) {
+                if (b.asm_reg_init[k] && !b.asm_resting[k] && b.asm_m_endo[k][2] < 0.72f) {
+                    return true;
+                }
+            }
+        }
+        // 4. Physical-time SHY check due (every 1600 ms when bank is full and SHY guards match sweep path)
+        if (cfg_.c11_reflective && cfg_.c09_func_geom && !cfg_.c08_op_sham && !cfg_.c09_op_sham &&
+            b.durable_count >= ContextBank::kMaxDurableTraces &&
+            (b.c11_last_shy_ms == 0ULL || lifetime_ms >= b.c11_last_shy_ms + 1600ULL)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SignificanceField::ablate_reflective_interference(uint8_t scope_bucket, uint32_t time_domain_id) {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    ContextBank* b = find_bank_locked(scope_bucket, time_domain_id);
+    if (!b) return false;
+    bool had_any = (b->c11_refl_count > 0u || b->c11_refl_inadequacy_active != 0u);
+    for (auto& rf : b->c11_refl_nodes) rf = ContextBank::ReflectiveBifurcNode{};
+    b->c11_refl_count = 0u;
+    b->c11_refl_dirty = 0u;
+    b->c11_refl_inadequacy_active = 0u;
+    b->c11_refl_inad_score = 0.0f;
+    b->c11_refl_source_seq = 0ULL;
+    b->c11_refl_basis_gen = 0ULL;
+    bank_version_.fetch_add(1ULL, std::memory_order_release);
+    refresh_stats_locked();
+    return had_any;
+}
+
+bool SignificanceField::get_reflective_c_sep_256(uint8_t scope_bucket, uint32_t time_domain_id,
+                                                 float out_c256[V4_DIM]) const {
+    if (!out_c256) return false;
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    const ContextBank* b = nullptr;
+    for (const auto& bk : banks_) {
+        if (bk.scope_bucket == scope_bucket && bk.time_domain_id == time_domain_id) { b = &bk; break; }
+    }
+    if (!b || b->c11_refl_count == 0u) return false;
+    for (uint32_t i = 0; i < b->c11_refl_count && i < ContextBank::kMaxReflNodes; ++i) {
+        if (b->c11_refl_nodes[i].active) {
+            float z0[V4_DIM]{};
+            lift_to_256(*b, b->c11_refl_nodes[i].c_sep, z0, out_c256);
+            return true;
+        }
+    }
+    return false;
 }
 
 }  // namespace v4

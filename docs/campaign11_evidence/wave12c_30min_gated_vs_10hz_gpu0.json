@@ -1,0 +1,44 @@
+{
+  "experiment": "c11_wave12c_30min_gated_vs_10hz_gpu0",
+  "gpu_index": 0,
+  "ancestor_ckpt": "/mnt/work/v4_scratch/campaign11/wave3b_20m_realtime/ckpt_e1",
+  "duration_sec_per_arm": 900,
+  "arms": [
+    {
+      "arm": "TWIN_C11_SENSORY_GATED_15M",
+      "wall_sec": 900.98,
+      "lifetime_ms": 5545812,
+      "finite_ok": true,
+      "observed_ingested": 108,
+      "c08_durable_slots": 128,
+      "c11_metabolic_sweeps": 4972160,
+      "c11_earned_quiet_ticks": 44211,
+      "c11_novel_consolidations": 260,
+      "c11_readmission_turnover": 13,
+      "c11_refl_bifurcations": 1,
+      "c08_cross_region_wakes": 21,
+      "c08_region_law_tv": 0.0301578,
+      "selected_policy_cos_error": 0.306275,
+      "mean_cos_error": 0.317302,
+      "vram_allocated_bytes": 49070256
+    },
+    {
+      "arm": "TWIN_C10_10HZ_CAP_15M",
+      "wall_sec": 900.99,
+      "lifetime_ms": 6446793,
+      "finite_ok": true,
+      "observed_ingested": 108,
+      "c08_durable_slots": 128,
+      "c11_metabolic_sweeps": 8994,
+      "c11_earned_quiet_ticks": 0,
+      "c11_novel_consolidations": 277,
+      "c11_readmission_turnover": 108,
+      "c11_refl_bifurcations": 0,
+      "c08_cross_region_wakes": 28,
+      "c08_region_law_tv": 0.0587948,
+      "selected_policy_cos_error": 0.306992,
+      "mean_cos_error": 0.318827,
+      "vram_allocated_bytes": 49070256
+    }
+  ]
+}

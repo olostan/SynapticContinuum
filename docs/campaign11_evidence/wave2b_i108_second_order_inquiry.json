@@ -1,0 +1,11 @@
+{
+  "experiment": "c11_wave2b_i108_second_order_inquiry",
+  "n_seeds": 32,
+  "arms": [
+    {"arm": "I108_SECOND_ORDER_REFL", "deep_hit_rate": 1, "surf_trap_rate": 0, "q_cos_deep": 0.986222, "era3_pred_cos": 0.857206, "noisy_tv_corrupt": 0},
+    {"arm": "SURGICAL_NO_INQ_REV", "deep_hit_rate": 0, "surf_trap_rate": 1, "q_cos_deep": 0.0920141, "era3_pred_cos": -0.0100001, "noisy_tv_corrupt": 0},
+    {"arm": "FIRST_ORDER_STAGE1", "deep_hit_rate": 0, "surf_trap_rate": 1, "q_cos_deep": 0.0920141, "era3_pred_cos": 0.00347606, "noisy_tv_corrupt": 0},
+    {"arm": "YOKED_RANDOM_1ASK", "deep_hit_rate": 0.257324, "surf_trap_rate": 0.262207, "q_cos_deep": 0, "era3_pred_cos": 0.206814, "noisy_tv_corrupt": 0},
+    {"arm": "NO_INQUIRY_SILENCE", "deep_hit_rate": 0, "surf_trap_rate": 0, "q_cos_deep": 0, "era3_pred_cos": -0.0248677, "noisy_tv_corrupt": 0}
+  ]
+}

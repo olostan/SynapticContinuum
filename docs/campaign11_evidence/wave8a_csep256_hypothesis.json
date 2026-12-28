@@ -1,0 +1,11 @@
+{
+  "experiment": "c11_wave8a_csep256_hypothesis",
+  "interacting_pcs": [0, 2],
+  "oof_interaction_score": 0.00208625,
+  "results": [
+    {"method":"V17_64D_LIFTED_CSEP","abs_cos":0.0555383,"hit4":0.1875},
+    {"method":"NATIVE_256D_CSEP_TOP1","abs_cos":0.25532,"hit4":0.375},
+    {"method":"NATIVE_256D_ADAPTIVE_I108","abs_cos":0.23981,"hit4":0.375},
+    {"method":"RANDOM_UNIT","abs_cos":0.0497204,"hit4":0.291667}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "experiment": "c11_wave9c_recursive_depth_phase_transition",
+  "n_seeds": 32,
+  "regimes": [
+    {"world":"DEPTH3_TRUE_WORLD","N":128,"samples_per_octant":16,"depth1_rate":1,"depth2_rate":1,"depth3_rate":0.96875,"c3_abs_cos":0.934408},
+    {"world":"DEPTH3_TRUE_WORLD","N":256,"samples_per_octant":32,"depth1_rate":1,"depth2_rate":1,"depth3_rate":1,"c3_abs_cos":0.963727},
+    {"world":"DEPTH3_TRUE_WORLD","N":512,"samples_per_octant":64,"depth1_rate":1,"depth2_rate":1,"depth3_rate":1,"c3_abs_cos":0.982209},
+    {"world":"DEPTH3_TRUE_WORLD","N":1024,"samples_per_octant":128,"depth1_rate":1,"depth2_rate":1,"depth3_rate":1,"c3_abs_cos":0.991059},
+    {"world":"DEPTH2_ONLY_CONTROL","N":128,"samples_per_octant":16,"depth1_rate":1,"depth2_rate":1,"depth3_rate":0,"c3_abs_cos":0},
+    {"world":"DEPTH2_ONLY_CONTROL","N":256,"samples_per_octant":32,"depth1_rate":1,"depth2_rate":1,"depth3_rate":0.03125,"c3_abs_cos":0.664335},
+    {"world":"DEPTH2_ONLY_CONTROL","N":512,"samples_per_octant":64,"depth1_rate":1,"depth2_rate":1,"depth3_rate":0,"c3_abs_cos":0},
+    {"world":"DEPTH2_ONLY_CONTROL","N":1024,"samples_per_octant":128,"depth1_rate":1,"depth2_rate":1,"depth3_rate":0,"c3_abs_cos":0}
+  ]
+}

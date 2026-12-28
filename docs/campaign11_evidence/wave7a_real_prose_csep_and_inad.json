@@ -1,0 +1,14 @@
+{
+  "experiment": "c11_wave7a_real_prose_csep_and_inad",
+  "q1_csep_alignment": {
+    "V17_REFL_CSEP": {"has_csep":true,"abs_cos":0.0555383,"hit4":0.1875},
+    "V17_SURGICAL_ABLATED": {"has_csep":false,"abs_cos":0,"hit4":0},
+    "V17_LIN_HISTORY": {"has_csep":false,"abs_cos":0,"hit4":0},
+    "RAW_OBS_ECHO": {"abs_cos":6.04564e-08,"hit4":0},
+    "RANDOM_UNIT": {"abs_cos":0.0522754,"hit4":0.291667}
+  },
+  "q2_inadequacy_vs_earned_quiet": {
+    "resolved_conj": {"refl_bif":1,"refl_inad":0,"wants_inq":false,"origin":0},
+    "unresolvable_mixed": {"refl_bif":0,"refl_inad":0,"wants_inq":false,"origin":0}
+  }
+}

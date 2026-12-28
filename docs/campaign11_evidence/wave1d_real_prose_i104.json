@@ -1,0 +1,9 @@
+{
+  "experiment": "c11_wave1d_real_prose_i104",
+  "worlds": [
+    {"name": "REAL_CONJ_PROSE", "regime": 1, "conflict": 1.75314, "u_align": -0.868126, "t_oof": 2.56518, "ho_err_persist": 0.32051, "ho_err_single": 0.289707, "ho_err_avg": 0.286829, "ho_err_i104": 0.28583, "ho_dcos_single": 0.314133, "ho_dcos_i104": 0.340944},
+    {"name": "REAL_LIN_PROSE", "regime": 0, "conflict": 1.75866, "u_align": -0.819967, "t_oof": 0.865864, "ho_err_persist": 0.357658, "ho_err_single": 0.315639, "ho_err_avg": 0.312487, "ho_err_i104": 0.315639, "ho_dcos_single": 0.326619, "ho_dcos_i104": 0.326619},
+    {"name": "REAL_SHUF_PROSE", "regime": 0, "conflict": 1.56838, "u_align": 0.0503575, "t_oof": 1.40011, "ho_err_persist": 0.425499, "ho_err_single": 0.419967, "ho_err_avg": 0.413445, "ho_err_i104": 0.419967, "ho_dcos_single": 0.182732, "ho_dcos_i104": 0.182732},
+    {"name": "ISOTROPIC_NULL", "regime": 0, "conflict": 1.59785, "u_align": -0.0418849, "t_oof": -1.367, "ho_err_persist": 1.01856, "ho_err_single": 1.01648, "ho_err_avg": 1.01689, "ho_err_i104": 1.01648, "ho_dcos_single": 0.0623451, "ho_dcos_i104": 0.0623451}
+  ]
+}
