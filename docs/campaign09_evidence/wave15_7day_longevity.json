@@ -1,15 +1,15 @@
 {
   "experiment": "c09_wave15_7day_longevity",
   "ticks_per_arm": 6048000,
-  "total_wall_s": 516.219,
+  "total_wall_s": 526.49,
   "arm_a_7day_multiera": [
-    {"day": 1, "ticks": 864000, "us_per_tick": 43.4768, "bops": 3, "mphi": 1, "xport": 0, "tloss": 0, "slots": 128, "xwk": 291, "chn": 1, "law_tv": 0.339217, "rest_frac": 1.04167e-05, "ho_err": 0.174697, "finite_ok": true},
-    {"day": 2, "ticks": 1728000, "us_per_tick": 43.9218, "bops": 3, "mphi": 1, "xport": 0, "tloss": 0, "slots": 128, "xwk": 291, "chn": 1, "law_tv": 0.462698, "rest_frac": 5.20833e-06, "ho_err": 0.174703, "finite_ok": true},
-    {"day": 3, "ticks": 2592000, "us_per_tick": 43.9977, "bops": 3, "mphi": 1, "xport": 0, "tloss": 0, "slots": 128, "xwk": 291, "chn": 1, "law_tv": 0.468875, "rest_frac": 5.40123e-06, "ho_err": 0.174705, "finite_ok": true},
-    {"day": 4, "ticks": 3456000, "us_per_tick": 43.4245, "bops": 3, "mphi": 2, "xport": 1, "tloss": 0.46928, "slots": 128, "xwk": 291, "chn": 1, "law_tv": 1.31414e-05, "rest_frac": 5.20833e-06, "ho_err": 0.308239, "finite_ok": true},
-    {"day": 5, "ticks": 4320000, "us_per_tick": 43.3729, "bops": 3, "mphi": 2, "xport": 1, "tloss": 0.46928, "slots": 128, "xwk": 291, "chn": 1, "law_tv": 1.31414e-05, "rest_frac": 4.16667e-06, "ho_err": 0.308239, "finite_ok": true},
-    {"day": 6, "ticks": 5184000, "us_per_tick": 43.3492, "bops": 3, "mphi": 2, "xport": 1, "tloss": 0.46928, "slots": 128, "xwk": 291, "chn": 1, "law_tv": 1.31414e-05, "rest_frac": 5.20833e-06, "ho_err": 0.308239, "finite_ok": true},
-    {"day": 7, "ticks": 6048000, "us_per_tick": 61.2904, "bops": 3, "mphi": 2, "xport": 3, "tloss": 2.38361e-08, "slots": 128, "xwk": 23625, "chn": 54796, "law_tv": 2.15417e-05, "rest_frac": 4.96032e-06, "ho_err": 0.178968, "finite_ok": true}
+    {"day": 1, "ticks": 864000, "us_per_tick": 46.7735, "bops": 3, "mphi": 1, "xport": 0, "tloss": 0, "slots": 128, "xwk": 3, "chn": 1, "law_tv": 0.0331638, "rest_frac": 4.62963e-06, "ho_err": 0.174665, "finite_ok": true},
+    {"day": 2, "ticks": 1728000, "us_per_tick": 44.1371, "bops": 3, "mphi": 1, "xport": 0, "tloss": 0, "slots": 128, "xwk": 3, "chn": 1, "law_tv": 0.0331638, "rest_frac": 1.21528e-05, "ho_err": 0.174665, "finite_ok": true},
+    {"day": 3, "ticks": 2592000, "us_per_tick": 43.5522, "bops": 3, "mphi": 1, "xport": 0, "tloss": 0, "slots": 128, "xwk": 3, "chn": 1, "law_tv": 0.0331638, "rest_frac": 9.25926e-06, "ho_err": 0.174664, "finite_ok": true},
+    {"day": 4, "ticks": 3456000, "us_per_tick": 49.3744, "bops": 3, "mphi": 2, "xport": 1, "tloss": 0.46928, "slots": 128, "xwk": 3, "chn": 1, "law_tv": 0.00590496, "rest_frac": 9.25926e-06, "ho_err": 0.307442, "finite_ok": true},
+    {"day": 5, "ticks": 4320000, "us_per_tick": 47.581, "bops": 3, "mphi": 2, "xport": 1, "tloss": 0.46928, "slots": 128, "xwk": 3, "chn": 1, "law_tv": 0.00590496, "rest_frac": 8.7963e-06, "ho_err": 0.307442, "finite_ok": true},
+    {"day": 6, "ticks": 5184000, "us_per_tick": 47.1167, "bops": 3, "mphi": 2, "xport": 1, "tloss": 0.46928, "slots": 128, "xwk": 3, "chn": 1, "law_tv": 0.00590496, "rest_frac": 1.00309e-05, "ho_err": 0.307442, "finite_ok": true},
+    {"day": 7, "ticks": 6048000, "us_per_tick": 40.5088, "bops": 3, "mphi": 2, "xport": 3, "tloss": 2.38361e-08, "slots": 128, "xwk": 3, "chn": 1, "law_tv": 0.00521145, "rest_frac": 9.75529e-06, "ho_err": 0.179682, "finite_ok": true}
   ],
-  "arm_b_7day_null": {"ticks": 6048000, "us_per_tick": 39.2199, "bops": 0, "mphi": 0, "xport": 0, "slots": 0, "xwk": 0, "law_tv": 0, "rest_frac": 0.989551}
+  "arm_b_7day_null": {"ticks": 6048000, "us_per_tick": 41.4591, "bops": 0, "mphi": 0, "xport": 0, "slots": 0, "xwk": 0, "law_tv": 0, "rest_frac": 0.989551}
 }

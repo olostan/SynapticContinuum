@@ -64,7 +64,7 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 13u;          // V4SF v13: C09 Active Functional Geometry + live I79 Meta-Phi + I80 Covariant Parallel Transport
+constexpr uint32_t kV4SFVersion = 14u;          // V4SF v14: C09 Active Functional Geometry + live I79/I83/I84/I85/I86/I87 + Day-7 longevity fix
 
 // C09 (I83): Polar/Procrustes Partial-Isometry Parallel Transport (up to 8x8).
 // Given empirical overlap R [m x n] = V_new^T V_old, decomposes R^T R = V Sigma^2 V^T via
@@ -1759,10 +1759,16 @@ void SignificanceField::refresh_stats_locked() {
         stats_.c09_bilin_ops = tot_bop;
         stats_.c09_phi_dim   = 2u * tot_bop;
         stats_.c09_max_comm_j = max_cj;
-        // C09 (V4SF v13, I79+I80): Export active Stage-2 Meta-Phi ops & mean covariant transport residual
+        // C09 (V4SF v13, I79+I80+I87): Export active Stage-2 Meta-Phi ops, mean Grassmannian curvature, & I87 blind spot
         uint32_t tot_mphi = 0u;
         double tloss_sum = 0.0;
+        float max_bs_score = 0.0f;
+        uint32_t bs_act = 0u;
         for (const auto& bk : banks_) {
+            if (bk.c09_blind_spot_active) {
+                bs_act = 1u;
+                if (bk.c09_blind_spot_score > max_bs_score) max_bs_score = bk.c09_blind_spot_score;
+            }
             for (uint32_t m = 0; m < bk.meta_phi_count && m < ContextBank::kMaxMetaPhiOps; ++m) {
                 if (bk.meta_phi_ops[m].active) {
                     ++tot_mphi;
@@ -1772,6 +1778,8 @@ void SignificanceField::refresh_stats_locked() {
         }
         stats_.c09_meta_phi_ops = tot_mphi;
         stats_.c09_mean_transport_loss = (tot_mphi > 0u) ? static_cast<float>(tloss_sum / static_cast<double>(tot_mphi)) : 0.0f;
+        stats_.c09_blind_spot_score = max_bs_score;
+        stats_.c09_blind_spot_active = bs_act;
     }
 }
 
@@ -2072,8 +2080,25 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
                 if (bank->c09_raw_obs.size() < ContextBank::kMaxObsTransitions) {
                     bank->c09_raw_obs.push_back(ro);
                 } else {
-                    bank->c09_raw_obs[bank->c09_raw_cursor % ContextBank::kMaxObsTransitions] = ro;
+                    // C09 (I85): Archive displaced earlier-era observation into c09_retro_archive before overwriting!
+                    const size_t widx = bank->c09_raw_cursor % ContextBank::kMaxObsTransitions;
+                    const auto displaced = bank->c09_raw_obs[widx];
+                    if (bank->c09_retro_archive.size() < ContextBank::kMaxObsTransitions) {
+                        bank->c09_retro_archive.push_back(displaced);
+                    } else {
+                        bank->c09_retro_archive[bank->c09_retro_cursor % ContextBank::kMaxObsTransitions] = displaced;
+                        bank->c09_retro_cursor += 1u;
+                    }
+                    bank->c09_raw_obs[widx] = ro;
                     bank->c09_raw_cursor += 1u;
+                    bank->c09_retro_dirty = 1u;
+                }
+                // Wave 15 longevity fix: gently age durable_bank strengths ONLY on real incoming experience
+                // so a genuinely new era can evict stale traces without causing infinite silence thrashing!
+                for (uint32_t si = 0; si < bank->durable_count && si < ContextBank::kMaxDurableTraces; ++si) {
+                    if (bank->durable_bank[si].active) {
+                        bank->durable_bank[si].strength *= 0.995f;
+                    }
                 }
                 bank->bilin_dirty = 1u;
                 if (!cfg_.c09_op_sham && bank->bilin_op_count > 0u) {
@@ -2867,6 +2892,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 for (uint32_t m = 0; m < ContextBank::kMaxBilinOps; ++m) b.bilin_ops[m] = new_ops[m];
                                 b.bilin_op_count = new_cnt;
                                 b.meta_phi_dirty = 1u;
+                                if (b.c09_retro_archive.size() >= 24u) b.c09_retro_dirty = 1u;
                                 std::memset(b.comm_J, 0, sizeof(b.comm_J));
                                 for (uint32_t m = 0; m < new_cnt; ++m) {
                                     for (uint32_t n = 0; n < new_cnt; ++n) {
@@ -3134,6 +3160,272 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 c08_acted = true;
                                 bank_version_.fetch_add(1ULL, std::memory_order_release);
                             }
+                            // C09 (I87): Live Autonomous Spectral Blind-Spot Monitor on unexplained residual R_res!
+                            // Inspects MP spectral excess (lam_max / lam_MP) AND 1st-moment cue-to-log-residual-energy
+                            // alignment (chi2_D calibrated z_cue_lin) -> separates structured blind spots from noise / Noisy TV!
+                            if (!cfg_.c09_op_sham && Nv >= 32u) {
+                                // Residual covariance C_rr [64 x 64] = (1/Nv) R_res^T R_res
+                                float C_rr[kCDim * kCDim]{};
+                                const float inv_nv2 = 1.0f / static_cast<float>(Nv);
+                                for (size_t i = 0; i < Nv; ++i) {
+                                    const float* rr = &R_res[i * kCDim];
+                                    for (uint32_t a = 0; a < kCDim; ++a) {
+                                        const float ra = rr[a] * inv_nv2;
+                                        float* crow = &C_rr[a * kCDim];
+                                        for (uint32_t c = 0; c < kCDim; ++c) crow[c] += ra * rr[c];
+                                    }
+                                }
+                                double tr_c = 0.0;
+                                for (uint32_t d = 0; d < kCDim; ++d) tr_c += static_cast<double>(C_rr[d * kCDim + d]);
+                                float u_bs[kCDim]{};
+                                for (uint32_t d = 0; d < kCDim; ++d) u_bs[d] = std::sin(static_cast<float>(d * 11u + 3u) * 0.29f);
+                                normalize_n(u_bs, kCDim);
+                                float lam_max = 0.0f;
+                                for (int it = 0; it < 18; ++it) {
+                                    float nxt[kCDim]{};
+                                    for (uint32_t a = 0; a < kCDim; ++a) nxt[a] = dot_n(&C_rr[a * kCDim], u_bs, kCDim);
+                                    lam_max = norm_n(nxt, kCDim);
+                                    if (lam_max < 1e-8f) break;
+                                    normalize_n(nxt, kCDim);
+                                    std::memcpy(u_bs, nxt, sizeof(u_bs));
+                                }
+                                const double gamma = static_cast<double>(kCDim) / static_cast<double>(Nv);
+                                const double lam_mp = (tr_c / static_cast<double>(kCDim)) * (1.0 + std::sqrt(gamma)) * (1.0 + std::sqrt(gamma));
+                                const float mp_rat = (lam_mp > 1e-9) ? static_cast<float>(static_cast<double>(lam_max) / lam_mp) : 0.0f;
+                                // Project residuals onto u_bs -> centered standardized log-energy q_i
+                                std::vector<double> q_en(Nv, 0.0);
+                                double q_mu = 0.0, q_v = 0.0;
+                                for (size_t i = 0; i < Nv; ++i) {
+                                    const double ri = static_cast<double>(dot_n(&R_res[i * kCDim], u_bs, kCDim));
+                                    q_en[i] = std::log(ri * ri + 1e-4);
+                                    q_mu += q_en[i];
+                                }
+                                q_mu /= static_cast<double>(Nv);
+                                for (size_t i = 0; i < Nv; ++i) {
+                                    q_en[i] -= q_mu;
+                                    q_v += q_en[i] * q_en[i];
+                                }
+                                const double q_sd = std::sqrt(q_v / static_cast<double>(Nv) + 1e-12);
+                                for (size_t i = 0; i < Nv; ++i) q_en[i] /= q_sd;
+                                // Centered standardized cue X_prev -> g = (1/sqrt(Nv)) sum_i q_i * x_c_i
+                                double x_mu[kCDim]{}, x_sd[kCDim]{};
+                                for (size_t i = 0; i < Nv; ++i) {
+                                    const float* xp = b.c09_raw_obs[idx_map[i]].x_prev;
+                                    for (uint32_t d = 0; d < kCDim; ++d) x_mu[d] += static_cast<double>(xp[d]) / static_cast<double>(Nv);
+                                }
+                                for (size_t i = 0; i < Nv; ++i) {
+                                    const float* xp = b.c09_raw_obs[idx_map[i]].x_prev;
+                                    for (uint32_t d = 0; d < kCDim; ++d) {
+                                        const double df = static_cast<double>(xp[d]) - x_mu[d];
+                                        x_sd[d] += df * df / static_cast<double>(Nv);
+                                    }
+                                }
+                                for (uint32_t d = 0; d < kCDim; ++d) x_sd[d] = std::sqrt(x_sd[d] + 1e-12);
+                                double g_norm2 = 0.0;
+                                for (uint32_t d = 0; d < kCDim; ++d) {
+                                    double gd = 0.0;
+                                    for (size_t i = 0; i < Nv; ++i) {
+                                        const double xc = (static_cast<double>(b.c09_raw_obs[idx_map[i]].x_prev[d]) - x_mu[d]) / x_sd[d];
+                                        gd += q_en[i] * xc;
+                                    }
+                                    gd /= std::sqrt(static_cast<double>(Nv));
+                                    g_norm2 += gd * gd;
+                                }
+                                const float z_cue = static_cast<float>((g_norm2 - static_cast<double>(kCDim)) / std::sqrt(2.0 * static_cast<double>(kCDim)));
+                                if (mp_rat > 1.25f && z_cue > 3.5f) {
+                                    b.c09_blind_spot_active = 1u;
+                                    b.c09_blind_spot_score = (mp_rat - 1.0f) * z_cue;
+                                } else {
+                                    b.c09_blind_spot_active = 0u;
+                                    b.c09_blind_spot_score = 0.0f;
+                                }
+                            }
+                        }
+                    }
+
+                    // C09 (I85): Live Retroactive Re-Interpretation of Archived Earlier-Era Memories!
+                    // During genuine silence after Stage-1 basis expands/changes, re-project stored c09_retro_archive
+                    // through the NEW Stage-1 lens using the exact same MGS OLS + 1.50x Ginibre + split-half OOF gate!
+                    if (cfg_.c09_func_geom && !cfg_.c09_op_sham && b.c09_retro_dirty &&
+                        b.sensory_drive_ema < 0.25f && b.bilin_op_count >= 2u && b.c09_retro_archive.size() >= 24u) {
+                        b.c09_retro_dirty = 0u;
+                        const uint32_t M_s1 = std::min<uint32_t>(b.bilin_op_count, 4u);
+                        const uint32_t P_dim = (M_s1 * (M_s1 + 1u)) / 2u;
+                        const size_t Ntr = b.c09_retro_archive.size();
+                        std::vector<float> D_raw, Phi_raw;
+                        std::vector<size_t> idx_map;
+                        D_raw.reserve(Ntr * kCDim); Phi_raw.reserve(Ntr * M_s1); idx_map.reserve(Ntr);
+                        for (size_t i = 0; i < Ntr; ++i) {
+                            const auto& ot = b.c09_retro_archive[i];
+                            if (ot.is_observed == 0u) continue;
+                            if (seq_cap > 0ULL && ot.dst_seq > seq_cap) continue;
+                            const float pr = dot_n(ot.delta, ot.x_prev, kCDim);
+                            float dor[kCDim]{};
+                            for (uint32_t d = 0; d < kCDim; ++d) dor[d] = ot.delta[d] - pr * ot.x_prev[d];
+                            if (norm_n(dor, kCDim) < 0.15f) continue;
+                            normalize_n(dor, kCDim);
+                            for (uint32_t d = 0; d < kCDim; ++d) D_raw.push_back(dor[d]);
+                            for (uint32_t m = 0; m < M_s1; ++m)
+                                Phi_raw.push_back(b.bilin_ops[m].active ? dot_n(b.bilin_ops[m].v_dom, ot.x_prev, kCDim) : 0.0f);
+                            idx_map.push_back(i);
+                        }
+                        const size_t Nv = idx_map.size();
+                        if (Nv >= 24u && P_dim >= 3u) {
+                            const uint32_t K_lin = 1u + M_s1;
+                            std::vector<std::vector<double>> Q_lin;
+                            Q_lin.reserve(K_lin);
+                            for (uint32_t col = 0; col < K_lin; ++col) {
+                                std::vector<double> q(Nv, 0.0);
+                                if (col == 0u) for (size_t i = 0; i < Nv; ++i) q[i] = 1.0;
+                                else for (size_t i = 0; i < Nv; ++i) q[i] = static_cast<double>(Phi_raw[i * M_s1 + (col - 1u)]);
+                                for (const auto& pq : Q_lin) {
+                                    double dp = 0.0;
+                                    for (size_t i = 0; i < Nv; ++i) dp += q[i] * pq[i];
+                                    for (size_t i = 0; i < Nv; ++i) q[i] -= dp * pq[i];
+                                }
+                                double n2 = 0.0; for (size_t i = 0; i < Nv; ++i) n2 += q[i] * q[i];
+                                if (n2 > 1e-10) {
+                                    const double inv = 1.0 / std::sqrt(n2);
+                                    for (size_t i = 0; i < Nv; ++i) q[i] *= inv;
+                                    Q_lin.push_back(std::move(q));
+                                }
+                            }
+                            std::vector<float> R_res(Nv * kCDim, 0.0f);
+                            for (uint32_t d = 0; d < kCDim; ++d) {
+                                std::vector<double> col_d(Nv, 0.0);
+                                for (size_t i = 0; i < Nv; ++i) col_d[i] = static_cast<double>(D_raw[i * kCDim + d]);
+                                for (const auto& q : Q_lin) {
+                                    double dp = 0.0;
+                                    for (size_t i = 0; i < Nv; ++i) dp += col_d[i] * q[i];
+                                    for (size_t i = 0; i < Nv; ++i) col_d[i] -= dp * q[i];
+                                }
+                                for (size_t i = 0; i < Nv; ++i) R_res[i * kCDim + d] = static_cast<float>(col_d[i]);
+                            }
+                            std::vector<float> P_feat(Nv * P_dim, 0.0f);
+                            for (size_t i = 0; i < Nv; ++i) {
+                                normalize_n(&R_res[i * kCDim], kCDim);
+                                uint32_t p = 0u;
+                                for (uint32_t a = 0; a < M_s1; ++a)
+                                    for (uint32_t c = a; c < M_s1; ++c)
+                                        P_feat[i * P_dim + p++] = Phi_raw[i * M_s1 + a] * Phi_raw[i * M_s1 + c];
+                            }
+                            std::vector<float> p_mean(P_dim, 0.0f), p_std(P_dim, 0.0f);
+                            for (size_t i = 0; i < Nv; ++i)
+                                for (uint32_t p = 0; p < P_dim; ++p) p_mean[p] += P_feat[i * P_dim + p] / static_cast<float>(Nv);
+                            for (size_t i = 0; i < Nv; ++i)
+                                for (uint32_t p = 0; p < P_dim; ++p) {
+                                    const float df = P_feat[i * P_dim + p] - p_mean[p];
+                                    p_std[p] += df * df / static_cast<float>(Nv);
+                                }
+                            for (uint32_t p = 0; p < P_dim; ++p) p_std[p] = std::sqrt(p_std[p]) + 1e-6f;
+                            for (size_t i = 0; i < Nv; ++i) {
+                                float* row = &P_feat[i * P_dim];
+                                for (uint32_t p = 0; p < P_dim; ++p) row[p] = (row[p] - p_mean[p]) / p_std[p];
+                                normalize_n(row, P_dim);
+                            }
+                            std::vector<float> C2(kCDim * P_dim, 0.0f), C2_A(kCDim * P_dim, 0.0f);
+                            const size_t nA = Nv / 2u;
+                            const float inv_nv = 1.0f / static_cast<float>(Nv);
+                            const float inv_nA = 1.0f / static_cast<float>(std::max<size_t>(1u, nA));
+                            for (size_t i = 0; i < Nv; ++i) {
+                                const float* rr = &R_res[i * kCDim];
+                                const float* pp = &P_feat[i * P_dim];
+                                for (uint32_t d = 0; d < kCDim; ++d) {
+                                    const float rd = rr[d] * inv_nv;
+                                    float* crow = &C2[d * P_dim];
+                                    for (uint32_t p = 0; p < P_dim; ++p) crow[p] += rd * pp[p];
+                                    if (i < nA) {
+                                        const float rdA = rr[d] * inv_nA;
+                                        float* crowA = &C2_A[d * P_dim];
+                                        for (uint32_t p = 0; p < P_dim; ++p) crowA[p] += rdA * pp[p];
+                                    }
+                                }
+                            }
+                            const float rect_gin = (std::sqrt(static_cast<float>(kCDim)) + std::sqrt(static_cast<float>(P_dim))) /
+                                                   std::sqrt(static_cast<float>(Nv) * static_cast<float>(kCDim) * static_cast<float>(P_dim));
+                            const float gate2 = 1.50f * rect_gin;
+                            float w_p[36]{}, u_m[kCDim]{}, wA[36]{}, uA[kCDim]{};
+                            for (uint32_t p = 0; p < P_dim; ++p) {
+                                w_p[p] = std::cos(static_cast<float>(13u + p * 5u) * 0.41f);
+                                wA[p]  = std::sin(static_cast<float>(19u + p * 7u) * 0.37f);
+                            }
+                            normalize_n(w_p, P_dim); normalize_n(wA, P_dim);
+                            float sig2 = 0.0f, sigA = 0.0f;
+                            for (int it = 0; it < 16; ++it) {
+                                for (uint32_t d = 0; d < kCDim; ++d) u_m[d] = dot_n(&C2[d * P_dim], w_p, P_dim);
+                                sig2 = norm_n(u_m, kCDim); if (sig2 < 1e-7f) break; normalize_n(u_m, kCDim);
+                                std::memset(w_p, 0, sizeof(float) * P_dim);
+                                for (uint32_t d = 0; d < kCDim; ++d)
+                                    for (uint32_t p = 0; p < P_dim; ++p) w_p[p] += u_m[d] * C2[d * P_dim + p];
+                                sig2 = norm_n(w_p, P_dim); if (sig2 < 1e-7f) break; normalize_n(w_p, P_dim);
+                                for (uint32_t d = 0; d < kCDim; ++d) uA[d] = dot_n(&C2_A[d * P_dim], wA, P_dim);
+                                sigA = norm_n(uA, kCDim); if (sigA < 1e-7f) break; normalize_n(uA, kCDim);
+                                std::memset(wA, 0, sizeof(float) * P_dim);
+                                for (uint32_t d = 0; d < kCDim; ++d)
+                                    for (uint32_t p = 0; p < P_dim; ++p) wA[p] += uA[d] * C2_A[d * P_dim + p];
+                                sigA = norm_n(wA, P_dim); if (sigA < 1e-7f) break; normalize_n(wA, P_dim);
+                            }
+                            if (sig2 >= gate2) {
+                                double sumB = 0.0, sumB2 = 0.0; size_t nB = 0u;
+                                for (size_t i = nA; i < Nv; ++i) {
+                                    const double prod = static_cast<double>(dot_n(&R_res[i * kCDim], uA, kCDim)) *
+                                                        static_cast<double>(dot_n(&P_feat[i * P_dim], wA, P_dim));
+                                    sumB += prod; sumB2 += prod * prod; ++nB;
+                                }
+                                const double meanB = (nB > 1u) ? (sumB / static_cast<double>(nB)) : 0.0;
+                                const double varB = (nB > 1u) ? std::max(1e-12, (sumB2 / static_cast<double>(nB)) - meanB * meanB) : 1.0;
+                                const double t_oof = meanB / std::sqrt(varB / static_cast<double>(std::max<size_t>(1u, nB)));
+                                if (t_oof >= 2.5) {
+                                    uint32_t sup2 = 0u;
+                                    float u256_m[V4_DIM]{};
+                                    for (size_t i = 0; i < Nv; ++i) {
+                                        const float ap = dot_n(&P_feat[i * P_dim], w_p, P_dim);
+                                        const float au = dot_n(&R_res[i * kCDim], u_m, kCDim);
+                                        if (ap * au > 0.04f) {
+                                            ++sup2;
+                                            for (uint32_t d = 0; d < V4_DIM; ++d)
+                                                u256_m[d] += ap * b.c09_retro_archive[idx_map[i]].z_delta_256[d];
+                                        }
+                                    }
+                                    bool dup_m = false;
+                                    for (uint32_t em = 0; em < b.meta_phi_count && em < ContextBank::kMaxMetaPhiOps; ++em)
+                                        if (b.meta_phi_ops[em].active && std::fabs(dot_n(b.meta_phi_ops[em].u_meta, u_m, kCDim)) >= 0.80f) { dup_m = true; break; }
+                                    if (sup2 >= 5u && !dup_m) {
+                                        normalize_n(u256_m, V4_DIM);
+                                        uint32_t mslot = b.meta_phi_count;
+                                        if (mslot >= ContextBank::kMaxMetaPhiOps) {
+                                            mslot = 0u;
+                                            for (uint32_t em = 1u; em < ContextBank::kMaxMetaPhiOps; ++em)
+                                                if (b.meta_phi_ops[em].sigma < b.meta_phi_ops[mslot].sigma) mslot = em;
+                                        } else {
+                                            b.meta_phi_count += 1u;
+                                        }
+                                        auto& mo = b.meta_phi_ops[mslot];
+                                        mo = ContextBank::MetaPhiNode{};
+                                        uint32_t pidx = 0u;
+                                        for (uint32_t a = 0; a < M_s1; ++a) {
+                                            for (uint32_t c = a; c < M_s1; ++c) {
+                                                const float wv = w_p[pidx++];
+                                                if (a == c) mo.Q_form[a * ContextBank::kMaxBilinOps + c] = wv;
+                                                else {
+                                                    mo.Q_form[a * ContextBank::kMaxBilinOps + c] = 0.5f * wv;
+                                                    mo.Q_form[c * ContextBank::kMaxBilinOps + a] = 0.5f * wv;
+                                                }
+                                            }
+                                        }
+                                        std::memcpy(mo.u_meta, u_m, sizeof(mo.u_meta));
+                                        std::memcpy(mo.u_meta_256, u256_m, sizeof(mo.u_meta_256));
+                                        mo.sigma = sig2;
+                                        mo.mp_ratio = sig2 / v4_maxf(1e-6f, rect_gin);
+                                        mo.op_id = b.next_op_id++;
+                                        mo.is_observed = 0u;
+                                        mo.active = 1u;
+                                        stats_.c09_retro_unlocks += 1ULL;
+                                        c08_acted = true;
+                                        bank_version_.fetch_add(1ULL, std::memory_order_release);
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -3179,6 +3471,9 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                             for (uint32_t si = 0; si < ContextBank::kMaxDurableTraces; ++si) {
                                 if (b.durable_bank[si].strength < min_s) { min_s = b.durable_bank[si].strength; slot = si; }
                             }
+                            // Wave 15 longevity fix: when full of fresh silence discoveries (all strength >= 0.99),
+                            // refuse circular overwrite thrashing so multi-day silence stays bounded & O(1)!
+                            if (min_s >= 0.99f) return false;
                         } else {
                             b.durable_count += 1u;
                         }
@@ -5460,6 +5755,9 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, &nmp, sizeof(nmp));
         if (nmp > 0u) append_bytes(out, b.meta_phi_ops, nmp * sizeof(ContextBank::MetaPhiNode));
         append_bytes(out, &b.meta_phi_dirty, sizeof(b.meta_phi_dirty));
+        append_bytes(out, &b.c09_retro_dirty, sizeof(b.c09_retro_dirty));
+        append_bytes(out, &b.c09_blind_spot_score, sizeof(b.c09_blind_spot_score));
+        append_bytes(out, &b.c09_blind_spot_active, sizeof(b.c09_blind_spot_active));
     }
     // C07/C08 trailer ("V7RI") persisting ReflectiveInterestField (V4RI v3) per bank
     if (cfg_.c07_recon_law != ReconLaw::OFF) {
@@ -5808,6 +6106,9 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         }
         b.meta_phi_count = nmp;
         if (!read_pod(data, len, off, b.meta_phi_dirty) || b.meta_phi_dirty > 1u) return false;
+        if (!read_pod(data, len, off, b.c09_retro_dirty) || b.c09_retro_dirty > 1u) return false;
+        if (!read_pod(data, len, off, b.c09_blind_spot_score) || !std::isfinite(b.c09_blind_spot_score) || b.c09_blind_spot_score < 0.0f) return false;
+        if (!read_pod(data, len, off, b.c09_blind_spot_active) || b.c09_blind_spot_active > 1u) return false;
     }
     // C07/C08 trailer ("V7RI") for ReflectiveInterestField (V4RI v3) per bank
     bool saw_v7ri = false;
@@ -6002,6 +6303,120 @@ bool SignificanceField::transplant_part(const uint8_t* donor_data, size_t donor_
     }
     refresh_stats_locked();
     return true;
+}
+
+// C09 (I86): Zero-Memory Inter-Individual Polar Grafting with Pre-Graft Geometric Readiness Gate!
+SignificanceField::GraftReport SignificanceField::graft_meta_phi_from(
+    const SignificanceField& donor, float max_tau_grass) {
+    GraftReport rep{};
+    if (&donor == this) return rep;
+    // Deadlock-free ordered lock acquisition
+    std::unique_lock<std::shared_mutex> lk_self(mu_, std::defer_lock);
+    std::shared_lock<std::shared_mutex> lk_donor(donor.mu_, std::defer_lock);
+    if (this < &donor) { lk_self.lock(); lk_donor.lock(); }
+    else               { lk_donor.lock(); lk_self.lock(); }
+
+    for (const auto& db : donor.banks_) {
+        if (db.bilin_op_count < 2u || db.meta_phi_count == 0u) continue;
+        ContextBank* rb = nullptr;
+        for (auto& b : banks_) {
+            if (b.time_domain_id == db.time_domain_id && b.scope_bucket == db.scope_bucket) { rb = &b; break; }
+        }
+        if (!rb || rb->bilin_op_count < 2u) continue;
+
+        const uint32_t na = std::min<uint32_t>(db.bilin_op_count, static_cast<uint32_t>(ContextBank::kMaxBilinOps));
+        const uint32_t nb = std::min<uint32_t>(rb->bilin_op_count, static_cast<uint32_t>(ContextBank::kMaxBilinOps));
+        float R_ov[ContextBank::kMaxBilinOps * ContextBank::kMaxBilinOps]{}; // [nb x na] = V_B^T V_A
+        for (uint32_t b_i = 0; b_i < nb; ++b_i)
+            for (uint32_t a_i = 0; a_i < na; ++a_i)
+                R_ov[b_i * na + a_i] = dot_n(rb->bilin_ops[b_i].v_dom, db.bilin_ops[a_i].v_dom, kCDim);
+
+        float P_050[64]{}, Pi_050[64]{}, P_025[64]{}, Pi_025[64]{};
+        const uint32_t k050 = polar_partial_isometry_small(R_ov, nb, na, 0.50f, P_050, Pi_050);
+        const uint32_t k025 = polar_partial_isometry_small(R_ov, nb, na, 0.25f, P_025, Pi_025);
+
+        for (uint32_t mp = 0; mp < db.meta_phi_count && mp < ContextBank::kMaxMetaPhiOps; ++mp) {
+            const auto& dmo = db.meta_phi_ops[mp];
+            if (!dmo.active || dmo.is_observed != 0u) continue;
+            // Compute pre-graft tau_grass_050 and readiness_smooth
+            double q_norm2 = 0.0, proj050_norm2 = 0.0;
+            for (uint32_t i = 0; i < na; ++i) {
+                for (uint32_t j = 0; j < na; ++j) {
+                    const double qij = static_cast<double>(dmo.Q_form[i * ContextBank::kMaxBilinOps + j]);
+                    q_norm2 += qij * qij;
+                    double pr = 0.0;
+                    for (uint32_t p = 0; p < na; ++p)
+                        for (uint32_t q = 0; q < na; ++q)
+                            pr += static_cast<double>(Pi_050[i * na + p]) *
+                                  static_cast<double>(dmo.Q_form[p * ContextBank::kMaxBilinOps + q]) *
+                                  static_cast<double>(Pi_050[q * na + j]);
+                    proj050_norm2 += pr * pr;
+                }
+            }
+            const float tau050 = (q_norm2 > 1e-12 && k050 > 0u)
+                ? v4_clamp(static_cast<float>(1.0 - proj050_norm2 / q_norm2), 0.0f, 1.0f)
+                : 1.0f;
+            // Transport Q_B = P_025 Q_A P_025^T and compute readiness_smooth = ||R^T Q_B R||_F / ||Q_A||_F
+            float Q_b[ContextBank::kMaxBilinOps * ContextBank::kMaxBilinOps]{};
+            if (k025 > 0u) {
+                for (uint32_t a = 0; a < nb; ++a)
+                    for (uint32_t c = 0; c < nb; ++c) {
+                        double s = 0.0;
+                        for (uint32_t i = 0; i < na; ++i)
+                            for (uint32_t j = 0; j < na; ++j)
+                                s += static_cast<double>(P_025[a * na + i]) *
+                                     static_cast<double>(dmo.Q_form[i * ContextBank::kMaxBilinOps + j]) *
+                                     static_cast<double>(P_025[c * na + j]);
+                        Q_b[a * ContextBank::kMaxBilinOps + c] = v4_clamp(static_cast<float>(s), -5.0f, 5.0f);
+                    }
+            }
+            double rec_norm2 = 0.0;
+            for (uint32_t i = 0; i < na; ++i)
+                for (uint32_t j = 0; j < na; ++j) {
+                    double rec = 0.0;
+                    for (uint32_t a = 0; a < nb; ++a)
+                        for (uint32_t c = 0; c < nb; ++c)
+                            rec += static_cast<double>(R_ov[a * na + i]) *
+                                   static_cast<double>(Q_b[a * ContextBank::kMaxBilinOps + c]) *
+                                   static_cast<double>(R_ov[c * na + j]);
+                    rec_norm2 += rec * rec;
+                }
+            const float rsmooth = (q_norm2 > 1e-12) ? v4_clamp(static_cast<float>(std::sqrt(rec_norm2 / q_norm2)), 0.0f, 1.0f) : 0.0f;
+            rep.tau_grass_050 = tau050;
+            rep.readiness_smooth = rsmooth;
+
+            if (tau050 <= max_tau_grass && k025 > 0u) {
+                bool dup_m = false;
+                for (uint32_t em = 0; em < rb->meta_phi_count && em < ContextBank::kMaxMetaPhiOps; ++em)
+                    if (rb->meta_phi_ops[em].active && std::fabs(dot_n(rb->meta_phi_ops[em].u_meta, dmo.u_meta, kCDim)) >= 0.80f) { dup_m = true; break; }
+                if (!dup_m) {
+                    uint32_t mslot = rb->meta_phi_count;
+                    if (mslot >= ContextBank::kMaxMetaPhiOps) {
+                        mslot = 0u;
+                        for (uint32_t em = 1u; em < ContextBank::kMaxMetaPhiOps; ++em)
+                            if (rb->meta_phi_ops[em].sigma < rb->meta_phi_ops[mslot].sigma) mslot = em;
+                    } else {
+                        rb->meta_phi_count += 1u;
+                    }
+                    auto& rmo = rb->meta_phi_ops[mslot];
+                    rmo = dmo;
+                    std::memcpy(rmo.Q_form, Q_b, sizeof(rmo.Q_form));
+                    rmo.trans_loss = tau050;
+                    rmo.op_id = rb->next_op_id++;
+                    rmo.is_observed = 0u;
+                    rmo.active = 1u;
+                    rep.accepted = true;
+                    rep.ops_grafted += 1u;
+                    stats_.c09_grafts_accepted += 1ULL;
+                    bank_version_.fetch_add(1ULL, std::memory_order_release);
+                }
+            } else {
+                stats_.c09_grafts_rejected += 1ULL;
+            }
+        }
+    }
+    refresh_stats_locked();
+    return rep;
 }
 
 }  // namespace v4

@@ -135,7 +135,7 @@ int main() {
     check(blob1.size() > 64u, "serialized V4SF v12 blob non-empty");
     uint32_t ver_hdr = 0;
     std::memcpy(&ver_hdr, blob1.data() + 4, 4);
-    check(ver_hdr == 13u, "V4SF header version == 13");
+    check(ver_hdr == 14u, "V4SF header version == 14");
 
     SignificanceField sf_restored(scfg);
     check(sf_restored.deserialize(blob1.data(), blob1.size()), "V4SF v12 deserialize succeeds");

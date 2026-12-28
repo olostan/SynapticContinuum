@@ -199,9 +199,14 @@ struct SignificanceStats {
     uint64_t c09_region_merges       = 0;     // C09 (I78): dual-gated redundant-region merges preserving distinct roles
     float    c09_max_comm_j          = 0.0f;  // C09 (I77): strongest |J[m,n]| commutator coupling across active bilinear ops
     uint32_t c09_meta_phi_ops        = 0u;    // C09 (I79): active Stage-2 Meta-Phi nonlinear operators on Phi^(1) x Phi^(1)
-    uint64_t c09_covariant_transports = 0;    // C09 (I80): covariant parallel transport events Q_new = (R^+)^T Q_old R^+
-    float    c09_mean_transport_loss = 0.0f;  // C09 (I80): mean ||Q_old - R^T Q_new R||_F transport residual
+    uint64_t c09_covariant_transports = 0;    // C09 (I80+I83): Polar/Procrustes partial-isometry transport events Q_new = P Q_old P^T
+    float    c09_mean_transport_loss = 0.0f;  // C09 (I83): mean Grassmannian curvature tau_grass in [0, 1]
     uint64_t c09_meta_phi_pred_hits  = 0;     // C09 (I79): foreground queries receiving Stage-2 Meta-Phi contribution
+    uint64_t c09_retro_unlocks       = 0;     // C09 (I85): Stage-2 Meta-Phi ops retroactively unlocked from archived earlier-era memories
+    uint64_t c09_grafts_accepted     = 0;     // C09 (I86): inter-individual Polar grafts admitted by readiness gate (tau_grass_050 <= 0.35)
+    uint64_t c09_grafts_rejected     = 0;     // C09 (I86): inter-individual Polar grafts rejected as developmentally unready
+    float    c09_blind_spot_score    = 0.0f;  // C09 (I87): MP spectral excess * cue-to-log-residual-energy coherence (0 on noise/Noisy TV)
+    uint32_t c09_blind_spot_active   = 0u;    // C09 (I87): 1 if structured unexplained blind spot detected (mp_ratio>1.25 && z_cue_lin>3.5)
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -474,6 +479,17 @@ public:
                             uint8_t scope_kind,
                             uint32_t op_idx);
 
+    // C09 (I86): Zero-memory Inter-Individual Polar Grafting with pre-graft Geometric Developmental Readiness Gate!
+    // Uses ONLY Stage-1 basis overlap R = V_B^T V_A (zero raw memory sharing) and admits grafts iff tau_grass_050 <= max_tau_grass.
+    struct GraftReport {
+        bool     accepted         = false;
+        uint32_t ops_grafted      = 0u;
+        float    tau_grass_050    = 1.0f;
+        float    readiness_smooth = 0.0f;
+    };
+    GraftReport graft_meta_phi_from(const SignificanceField& donor,
+                                    float max_tau_grass = 0.35f);
+
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
@@ -668,6 +684,13 @@ private:
         };
         std::vector<RawObsPair>      c09_raw_obs;
         size_t                       c09_raw_cursor = 0u;
+        // C09 (I85): Archived earlier-era stationary observations for retroactive re-interpretation in silence!
+        std::vector<RawObsPair>      c09_retro_archive;
+        size_t                       c09_retro_cursor = 0u;
+        uint8_t                      c09_retro_dirty  = 0u;
+        // C09 (I87): Live autonomous spectral blind-spot state on unexplained Stage-1+2 residuals
+        float                        c09_blind_spot_score  = 0.0f;
+        uint8_t                      c09_blind_spot_active = 0u;
         struct OpNode {
             float    dir[kCDim]{};          // Learned rotation-invariant temporal operator in 64D
             float    dir_256[V4_DIM]{};     // Corresponding 256D shift vector for foreground prediction
