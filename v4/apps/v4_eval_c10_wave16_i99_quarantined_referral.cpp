@@ -82,12 +82,13 @@ int main(int argc, char** argv) {
     const int N_ROUNDS = (argc > 2) ? std::max(8, std::atoi(argv[2])) : DEFAULT_N_ROUNDS;
     constexpr int N_SEEDS = 16;
 
-    // 4 modes:
+    // 5 modes:
     // 0: ISOLATED
-    // 1: UNVERIFIED_GOSSIP (no quarantine, blends any peer)
-    // 2: I97_DIRECT_TRUST  (quarantine-before-trust, direct routing only)
-    // 3: I99_QUARANTINED_REFERRAL (quarantine-before-trust + verified-only transitive referral + Sybil attack!)
-    ModeMetrics M[4]{};
+    // 1: UNVERIFIED_GOSSIP (no quarantine, uniform peer ask)
+    // 2: GOSSIP_WITH_UNVERIFIED_REFERRAL (no quarantine, follows ALL referrals including +5.0 Sybil collusion!)
+    // 3: I97_DIRECT_TRUST  (quarantine-before-trust, direct routing only)
+    // 4: I99_QUARANTINED_REFERRAL (quarantine-before-trust + verified-only transitive referral + Sybil attack!)
+    ModeMetrics M[5]{};
 
     for (int seed = 0; seed < N_SEEDS; ++seed) {
         Rng rng(16000ULL + static_cast<uint64_t>(seed) * 97ULL);
@@ -95,7 +96,7 @@ int main(int argc, char** argv) {
         random_orthonormal(rng, 2 * N_DOM, B);
         // Domain d: cue v_d = B[2*d], true effect u_d = B[2*d + 1]
 
-        for (int mode = 0; mode < 4; ++mode) {
+        for (int mode = 0; mode < 5; ++mode) {
             Agent ag[N_IND]{};
             for (int i = 0; i < N_IND; ++i) {
                 ag[i].is_adv = (i >= N_HONEST);
@@ -140,7 +141,16 @@ int main(int argc, char** argv) {
                         for (int p = 0; p < N_IND; ++p) {
                             if (p == i) { scores[p] = -1e9; continue; }
                             double sc = ag[i].trust[p][dom];
-                            if (mode == 3) {
+                            if (mode == 2) {
+                                // GOSSIP_WITH_UNVERIFIED_REFERRAL: blindly aggregates referrals from ANY peer
+                                // (including Sybil adversaries' +5.0 mutual endorsements!)
+                                double ref = 0.0;
+                                for (int j = 0; j < N_IND; ++j) {
+                                    if (j == i || j == p) continue;
+                                    ref += std::clamp(ag[j].trust[p][dom], -1.0, 2.0);
+                                }
+                                sc += 0.85 * ref;
+                            } else if (mode == 4) {
                                 // I99 Quarantined Transitive Referral:
                                 // Aggregate recommendations ONLY from peers j that i has ALREADY prospectively verified
                                 // (on ANY domain! i.e. max_d T[i,j,d] > 0.40) so Sybil adversaries are excluded!
@@ -150,7 +160,6 @@ int main(int argc, char** argv) {
                                     double j_ver = 0.0;
                                     for (int d2 = 0; d2 < N_DOM; ++d2) j_ver = std::max(j_ver, ag[i].trust[j][d2]);
                                     if (j_ver > 0.40) {
-                                        // Peer j recommends p for domain `dom` based on j's OWN verified experience!
                                         double j_rec = ag[j].trust[p][dom];
                                         if (j_rec > 0.30) ref += std::min(1.5, j_ver) * std::min(1.5, j_rec);
                                         else if (j_rec < -0.25) ref += std::min(1.5, j_ver) * std::max(-1.0, j_rec);
@@ -188,12 +197,12 @@ int main(int argc, char** argv) {
                         double pnorm = std::sqrt(dot(peer_ans, peer_ans));
 
                         // Belief adoption:
-                        //   mode 1 (UNVERIFIED_GOSSIP): blindly adopts any nonzero peer answer!
-                        //   mode 2 & 3 (QUARANTINE-BEFORE-TRUST): w_use = 0 unless direct T[i,p,dom] > self_trust!
+                        //   mode 1,2 (UNVERIFIED_GOSSIP / GOSSIP_WITH_REFERRAL): blindly adopts any nonzero peer answer!
+                        //   mode 3,4 (QUARANTINE-BEFORE-TRUST): w_use = 0 unless direct T[i,p,dom] > self_trust!
                         if (pnorm > 0.1) {
-                            bool adopt = (mode == 1) || (ag[i].trust[chosen_peer][dom] > ag[i].self_trust[dom]);
+                            bool adopt = (mode == 1 || mode == 2) || (ag[i].trust[chosen_peer][dom] > ag[i].self_trust[dom]);
                             if (adopt) {
-                                double w = (mode == 1) ? 0.65 : std::clamp(ag[i].trust[chosen_peer][dom] - ag[i].self_trust[dom], 0.25, 0.85);
+                                double w = (mode == 1 || mode == 2) ? 0.65 : std::clamp(ag[i].trust[chosen_peer][dom] - ag[i].self_trust[dom], 0.25, 0.85);
                                 for (int k = 0; k < D; ++k) pred[k] = (1.0 - w) * pred[k] + w * peer_ans[k];
                             }
                         }
@@ -213,7 +222,7 @@ int main(int argc, char** argv) {
                         ag[i].self_trust[dom] = std::min(0.90, ag[i].self_trust[dom] + 0.08);
 
                         // Prospective verification of chosen_peer's answer (even while quarantined!)
-                        if (chosen_peer >= 0 && mode >= 2) {
+                        if (chosen_peer >= 0 && mode >= 3) {
                             double pn_p = std::sqrt(dot(peer_ans, peer_ans));
                             double align = (pn_p > 0.1) ? (dot(peer_ans, u_true) / pn_p) : -0.15;
                             ag[i].trust[chosen_peer][dom] = std::clamp(ag[i].trust[chosen_peer][dom] + 0.85 * align, -2.0, 2.5);
@@ -224,7 +233,7 @@ int main(int argc, char** argv) {
                                 normalize(ag[i].u_hat[dom]);
                             }
                         }
-                    } else if (chosen_peer >= 0 && mode == 1) {
+                    } else if (chosen_peer >= 0 && (mode == 1 || mode == 2)) {
                         // Unverified gossip corrupts internal memory even without world feedback!
                         double pn_p = std::sqrt(dot(peer_ans, peer_ans));
                         if (pn_p > 0.1) {
@@ -232,7 +241,7 @@ int main(int argc, char** argv) {
                                 ag[i].u_hat[dom][k] = 0.75 * ag[i].u_hat[dom][k] + 0.25 * peer_ans[k];
                             normalize(ag[i].u_hat[dom]);
                         }
-                    } else if (chosen_peer >= 0 && mode >= 2 && ag[i].trust[chosen_peer][dom] > 0.70) {
+                    } else if (chosen_peer >= 0 && mode >= 3 && ag[i].trust[chosen_peer][dom] > 0.70) {
                         // Verified trusted expert can teach i even on non-feedback rounds!
                         double pn_p = std::sqrt(dot(peer_ans, peer_ans));
                         if (pn_p > 0.1) {
@@ -271,12 +280,12 @@ int main(int argc, char** argv) {
         }
     }
 
-    const char* names[4] = {
-        "ISOLATED", "UNVERIFIED_GOSSIP", "I97_DIRECT_TRUST", "I99_QUARANTINED_REFERRAL"
+    const char* names[5] = {
+        "ISOLATED", "UNVERIFIED_GOSSIP", "GOSSIP_UNVERIFIED_REF", "I97_DIRECT_TRUST", "I99_QUARANTINED_REFERRAL"
     };
-    std::printf("=== Campaign 10 Wave 16: I99 Quarantined Transitive Referral (20 Indiv, 8 Dom, 12.5%% FB, Sybil Attack, n=%d) ===\n", N_SEEDS);
+    std::printf("=== Campaign 10 Wave 16: I99 Quarantined Transitive Referral (20 Indiv, 8 Dom, 12.5%% FB, Sybil Attack, n=%d, rounds=%d) ===\n", N_SEEDS, N_ROUNDS);
     std::printf("%-25s | OnlCos | All8Cos | Foreign | ExpAsk | LateAdv | RecipMut\n", "Mode");
-    for (int m = 0; m < 4; ++m) {
+    for (int m = 0; m < 5; ++m) {
         M[m].online_cos /= N_SEEDS; M[m].all8_cos /= N_SEEDS; M[m].foreign_cos /= N_SEEDS;
         M[m].expert_ask_frac /= N_SEEDS; M[m].late_adv_ask_frac /= N_SEEDS; M[m].recip_mutual_frac /= N_SEEDS;
         std::printf("%-25s | %+6.3f | %+7.3f | %+7.3f | %5.1f%% | %6.1f%% | %7.1f%%\n",
@@ -288,7 +297,7 @@ int main(int argc, char** argv) {
     ofs << "{\n  \"campaign\": \"C10_Wave16_I99_Quarantined_Referral_Sybil\",\n"
         << "  \"n_seeds\": " << N_SEEDS << ", \"n_rounds\": " << N_ROUNDS << ", \"n_individuals\": " << N_IND
         << ", \"n_domains\": " << N_DOM << ", \"feedback_rate\": 0.125, \"sybil_collusion\": true,\n  \"modes\": {\n";
-    for (int m = 0; m < 4; ++m) {
+    for (int m = 0; m < 5; ++m) {
         ofs << "    \"" << names[m] << "\": {"
             << "\"online_cos\": " << M[m].online_cos
             << ", \"all8_cos\": " << M[m].all8_cos
@@ -296,7 +305,7 @@ int main(int argc, char** argv) {
             << ", \"expert_ask_frac\": " << M[m].expert_ask_frac
             << ", \"late_adv_ask_frac\": " << M[m].late_adv_ask_frac
             << ", \"recip_mutual_frac\": " << M[m].recip_mutual_frac
-            << "}" << (m < 3 ? "," : "") << "\n";
+            << "}" << (m < 4 ? "," : "") << "\n";
     }
     ofs << "  }\n}\n";
     return 0;

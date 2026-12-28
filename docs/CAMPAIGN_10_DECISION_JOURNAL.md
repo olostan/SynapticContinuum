@@ -146,3 +146,11 @@
 5. **Waves 17A & 17B (Dual-GPU Live CUDA Lives on `gpu0` + `gpu1` via `rlease`, [`wave17a_48h_live_cuda_life.json`](campaign10_evidence/wave17a_48h_live_cuda_life.json), [`wave17b_divergent_cohort_gpu1.json`](campaign10_evidence/wave17b_divergent_cohort_gpu1.json)):**
    - `gpu0`: 48-hour (`1.728M`-tick) live CUDA lives in `141.1s` (`1,224.5×` RT) and `138.7s` (`1,245.6×` RT), `0` leaks, `0` nonfinites (`slots=128, inq=5(3), ep=3`).
    - `gpu1` (RTX 5060 Ti `sm_120`): `n=3` matched triplets (`18` live CUDA runs in `23s`) proved causal divergent-history individuality on identical unseen *Riverbend* (`slot_diff = 16.0` vs `0.0` same-history ctrl; `lawTV_diff = 0.0255` = `12.8×` ctrl `0.0020`; `sel_diff = 0.0053` = `4.1×` ctrl `0.0013`).
+
+---
+
+## Entry 008 — Final Deep-Verification Waves 19 & 22 + 5-Arm Sybil Control (`2026-12-28 05:40 PST`)
+
+1. **5-Arm Wave 16 (`GOSSIP_UNVERIFIED_REF` Sybil Hijack Control — `m5`, `n=16`):** Adding the unquarantined-referral control proved that without verified-only referral gating, the 4-adversary Sybil ring (`+5.0` endorsements) **hijacked `100.0%` of all inquiries** (`LateAdv = 100.0%, ExpAsk = 0.0%, OnlCos = -0.748, Foreign = -0.760`). Under the identical attack at 160 rounds, `I99_QUARANTINED_REFERRAL` beat every competitor (`OnlCos +0.681, All8 +0.930, Foreign +0.920, ExpAsk 25.7%, LateAdv 2.0%, RecipMut 2.9%`).
+2. **Wave 19 (`I100` 2-Hop Conditional Inquiry on Real `Qwen3-Embedding-0.6B` Prose — `x299`, 4-Fold CV, `n=64` eps, [`wave19_i100_real_prose_2hop.json`](campaign10_evidence/wave19_i100_real_prose_2hop.json)):** `H1Hit = 100.0%`, `EchoTp = 0.0%` (vs `RAW_OBS_ECHO_TRAP 100.0%`), `TermH2 = 0.0%`, `BifH2 = 100.0%`, **`BifDisc = 100.0%`** (`32/32` unseen estate locations discriminated Greenhouse vs Boathouse vs `50.0%` `ONE_HOP_ONLY` and `53.1%` `YOKED_RANDOM_2HOP`).
+3. **Wave 22 (`gpu1` RTX 5060 Ti, `n=3` triplets, *Meadowbrook* `61` obs vs *Willowcreek* `83` obs, BOTH inquiry-OFF → unseen *Riverbend*, [`wave22_matched_vol_cohort_gpu1.json`](campaign10_evidence/wave22_matched_vol_cohort_gpu1.json)):** Eliminated the childhood inquiry-ledger confound and matched `slots = 128`: `lawTV` still diverged `2.36×` more between divergent-history twins (`0.02153`) than same-history controls (`0.00910`), with `0` leaks and `0` nonfinites across all 18 runs.

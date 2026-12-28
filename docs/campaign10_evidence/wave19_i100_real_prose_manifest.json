@@ -1,0 +1,9 @@
+{
+  "campaign": "C10_Wave19_I100_RealProse_2Hop",
+  "embed_model": "Qwen3-Embedding-0.6B (llama.cpp embed)",
+  "raw_dim": 1024,
+  "proj_dim": 256,
+  "records": 64,
+  "bin_path": "/mnt/work/v4_scratch/c10_wave19_prose/wave19_i100_prose_256.bin",
+  "sha256": "837358e6e62780a42278ded7149b3b24f79cfc656a6af6f70c3825bdff00328e"
+}

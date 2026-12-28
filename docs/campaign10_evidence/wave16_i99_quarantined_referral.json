@@ -4,7 +4,8 @@
   "modes": {
     "ISOLATED": {"online_cos": 0.379482, "all8_cos": 0.574461, "foreign_cos": 0.513951, "expert_ask_frac": 0, "late_adv_ask_frac": 0, "recip_mutual_frac": 0},
     "UNVERIFIED_GOSSIP": {"online_cos": 0.0738738, "all8_cos": 0.198347, "foreign_cos": 0.0841286, "expert_ask_frac": 0.104004, "late_adv_ask_frac": 0.208002, "recip_mutual_frac": 0},
-    "I97_DIRECT_TRUST": {"online_cos": 0.365244, "all8_cos": 0.585091, "foreign_cos": 0.526149, "expert_ask_frac": 0.120096, "late_adv_ask_frac": 0.191072, "recip_mutual_frac": 0.00111607},
-    "I99_QUARANTINED_REFERRAL": {"online_cos": 0.390565, "all8_cos": 0.597807, "foreign_cos": 0.540643, "expert_ask_frac": 0.145819, "late_adv_ask_frac": 0.16374, "recip_mutual_frac": 0.00223214}
+    "GOSSIP_UNVERIFIED_REF": {"online_cos": -0.744978, "all8_cos": -0.543258, "foreign_cos": -0.763393, "expert_ask_frac": 0, "late_adv_ask_frac": 1, "recip_mutual_frac": 0},
+    "I97_DIRECT_TRUST": {"online_cos": 0.390567, "all8_cos": 0.597811, "foreign_cos": 0.540648, "expert_ask_frac": 0.128026, "late_adv_ask_frac": 0.180104, "recip_mutual_frac": 0.00167411},
+    "I99_QUARANTINED_REFERRAL": {"online_cos": 0.38156, "all8_cos": 0.595371, "foreign_cos": 0.53787, "expert_ask_frac": 0.133854, "late_adv_ask_frac": 0.165445, "recip_mutual_frac": 0.000558036}
   }
 }
