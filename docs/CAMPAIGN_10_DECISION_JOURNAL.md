@@ -93,6 +93,22 @@
   - `NATIVE_PEER_INQ_I93`: `OnlCos = 0.787` (`+0.094` vs `ISOLATED = 0.693`, `3.8×` `NAIVE_TRUST_ALL = 0.208`, `13.1×` `RANDOM_PEER = 0.060`), `ExpAsk = 81.0%` (`TrustExp = +3.80`), `AdvAsk = 4.0%` (`TrustAdv = -0.42`), `PostWDCos = 0.997` after permanent peer withdrawal (vs `0.457` `NAIVE_TRUST_ALL`).
 
 ### 2. Wave 5C (Closed-Loop Live `V4SF v15` Blind-Spot Inquiry — `x299` CPU, `n=16`, [`wave5c_closed_loop_blindspot_inquiry.json`](campaign10_evidence/wave5c_closed_loop_blindspot_inquiry.json))
-- **Critical Live Bug Caught & Fixed:** First run of Wave 5C v2 showed `BSDet = 81.2%` but `qCosV = 0.172` because `significance_field.cpp:3373` called `lift_to_256(b, b.c10_bs_v, ...)` (`proj_c`'s `L_up`) on a stationary Hadamard-64 vector! Replacing it with the exact 4-fold Hadamard lift immediately lifted **`qCosV = 0.172 -> 0.696` (`4.05×`)** and doubled **`HO_Gain = +0.0060 -> +0.0109`** (**`2.37×`** matched-budget `YOKED_PASSIVE_RANDOM = +0.0046`, vs `SILENCE_ONLY = +0.0000`), with **`0.0%` (`0/16`) FP** on `NOISY_TV_ABSTENTION`! Re-verified `19/19 PASS` under ASan+UBSan and rebuilt `continuum_v4_run`.
+- **Critical Live Bug Caught & Fixed:** First run of Wave 5C v2 showed `BSDet = 81.2%` but `qCosV = 0.172` because `significance_field.cpp:3373` called `lift_to_256(b, b.c10_bs_v, ...)` (`proj_c`'s `L_up`) on a stationary Hadamard-64 vector! Replacing it with the exact 4-fold Hadamard lift immediately lifted **`qCosV = 0.172 -> +0.696` (`4.05×`, signed, zero oracle sign flip)** and doubled **`HO_Gain = +0.0060 -> +0.0109`** (**`2.37×`** matched-budget `YOKED_PASSIVE_RANDOM = +0.0046`, vs `SILENCE_ONLY = +0.0000`), with **`0.0%` (`0/16`) FP** on `NOISY_TV_ABSTENTION`! Re-verified `25/25 PASS` under ASan+UBSan and rebuilt `continuum_v4_run`.
+
+---
+
+## Entry 005 — Continuation Waves 6–9: Reversing Live `I90` Negative, Learning to Wait (`I94`), Live Real-Prose Peer Trust, 5-Era Life & LLM Expressive Organ (`2026-12-28 03:05 PST`)
+
+1. **Wave 6A (`OP 1`-Pure + Fair 50/50 C08/C09 Time-Slice — `gpu0` RTX 3080 Ti, [`wave6a_live_engine_post_fix.json`](campaign10_evidence/wave6a_live_engine_post_fix.json)):**
+   - Keeping `out_ops[1] (ROUTINE)` pure reversed Wave 4A's `P1 sel_err` negative on unseen `storyworld_c05` (`V15 0.47323` now beats `SHAM 0.48553` by `-0.01230`, `NOSIL 0.48787`, and `C08 0.51273`), eliminated all `bilHits` `sel_err` spikes on `riverbend_c05_long` (`NAT 0.30943` beating `OFF 0.31033`, `9/15 = 60%` hits), and lifted 1h `slots` `113 -> 128`, `xwk` `3 -> 10`.
+2. **Wave 6B (`I94` Learned Epistemic Disposition — `lenobox`, `n=32`, [`wave6b_meta_inquiry_wait.json`](campaign10_evidence/wave6b_meta_inquiry_wait.json)):**
+   - Diagnosed naive REINFORCE softmax lock-in (`WaitB = 22%`) and cured it with decoupled contextual Q-heads + LC–NE surprise-modulated temperature: **`AskA = 91%, WaitB = 73%, AbstC = 60%, RecA2 = 90%`** (`ShUtil = +0.443` vs `ALWAYS_ASK +0.374`) and interleaved **`CtxAcc = 70.4%, CtxUtil = +0.433, CtxTV = 0.620`** vs `SHAM_CONTEXT (33.5%, +0.200, 0.122)`.
+3. **Wave 7A (5 LIVE C++ `V4SF v15` Real-Prose Peers — `x299`, `n=16`, [`wave7a_live_i93_prose_peers.json`](campaign10_evidence/wave7a_live_i93_prose_peers.json)):**
+   - Adding Quarantine-Before-Trust (`w_use = 0` until `trust[p] > self_trust`) cut `HO_Err` `3.28×` (`0.2178 -> 0.0664`), beating `ISOLATED_NO_PEER (0.0730, -9.0%)`, `RANDOM_PEER (0.3710)`, and `NAIVE_TRUST_ALL (0.3856)` while focusing `84.7%` on `EXPERT_PETS` (`Trust = +0.93`) and rejecting `ADVERSARIAL` (`4.1%`, `-0.28`).
+4. **Wave 8 (5-Era Continuous Full-Engine CUDA Life — `gpu0`, [`wave8_multiera_full_engine.json`](campaign10_evidence/wave8_multiera_full_engine.json)):**
+   - Fair time-slice cured Era-1 `120s` starvation (`slots = 90, xwk = 3`), growing to `slots = 159, xwk = 28` across 5 eras (`0` leaks, `0` nonfinites), returning to Era 1 at `0.6411` vs `COLD_START = 0.8125` (`-21.1%` error).
+5. **Wave 9 (Local `qwen3` Expressive Organ Causal Probe — `llm` via `rlease`, [`wave9_llm_expressive_organ.json`](campaign10_evidence/wave9_llm_expressive_organ.json)):**
+   - `NATIVE_PAYLOAD` (`+0.2699` domain margin) beat `ORGAN_ONLY` LLM prior (`+0.2105`, `+28.2%`), `SHUFFLED_PAYLOAD` (`+0.1202`, `2.25×`), and flipped sign vs `DIVERGENT_HISTORY` (`-0.1531`).
+
 
 

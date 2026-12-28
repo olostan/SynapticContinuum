@@ -630,12 +630,12 @@ void SignificanceField::eval_basis_ops_locked(const ContextBank& b,
                     z_bil[d] = z_head[d] + step_mag * (d_bilin[d] * inv_dn);
                 }
                 v4_normalize_safe(z_bil, z_bil, V4_DIM);
+                // Keep OP 1 (ROUTINE) pure so MetaLawRouter can cleanly arbitrate between conservative ROUTINE
+                // and acquired functional geometry in OP 2 (ASSOC) without corrupting the routine fallback!
                 for (uint32_t d = 0; d < V4_DIM; ++d) {
                     out_ops[2][d] = (1.0f - blend) * out_ops[2][d] + blend * z_bil[d];
-                    out_ops[1][d] = (1.0f - 0.50f * blend) * out_ops[1][d] + (0.50f * blend) * z_bil[d];
                 }
                 v4_normalize_safe(out_ops[2], out_ops[2], V4_DIM);
-                v4_normalize_safe(out_ops[1], out_ops[1], V4_DIM);
                 atomic_bilin_pred_hits_.fetch_add(1ULL, std::memory_order_relaxed);
             }
         }
@@ -2461,7 +2461,10 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
         return out;
     }
 
-    if (!best_bank || best_c_idx < 0 || best_prio < cfg_.priority_threshold ||
+    // C10 Wave 6A: Fair 50/50 alternating time-slice so C04 retrograde cues NEVER starve C08/C09
+    // silence extraction, durable consolidation, cross-region waking, or I88 blind-spot monitoring!
+    const bool c08_fair_slice = cfg_.c08_self_dev && ((stats_.retro_checks & 1ULL) == 0ULL);
+    if (c08_fair_slice || !best_bank || best_c_idx < 0 || best_prio < cfg_.priority_threshold ||
         (best_bank->cues.empty() && best_bank->deep_cues.empty())) {
         bool c08_acted = false;
         // C08 (I66 + I67 + I68): Intrinsic sensory-drive decay + First-Class Temporal Operator Extraction,

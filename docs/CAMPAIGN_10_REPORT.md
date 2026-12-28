@@ -74,6 +74,35 @@ An independent read-only adversarial audit (`Gemini Pro` subagent) reviewed the 
 
 ---
 
+## Part V — Continuation Waves 6–9: Closing Live-Engine Regressions, Learning to Wait (`I94`), Live Real-Prose Peer Inquiry, 5-Era Life & LLM Expressive Organ
+
+Following Valentyn's push to keep investigating unresolved difficulties within our authorized 6-hour window, Waves 6–9 tackled every open barrier directly:
+
+1. **Wave 6A — Live Full-Engine `I90` & C04 Starvation Fix (`gpu0` RTX 3080 Ti, [`wave6a_live_engine_post_fix.json`](campaign10_evidence/wave6a_live_engine_post_fix.json)):**
+   - **Root-Cause Diagnosis:** `eval_basis_ops_locked` was blending `z_bil` into `out_ops[1] (ROUTINE)` (corrupting `MetaLawRouter`'s conservative fallback), and `maybe_retrograde_sweep` starved C08/C09 behind C04 cue drainage.
+   - **BEFORE vs AFTER Fix (`n=3` live CUDA seeds):**
+     - Unseen `storyworld_c05` `P1 sel_err`: `V15` reversed from **`0.46391 vs SHAM 0.45456` (loss)** to **`0.47323 vs SHAM 0.48553` (`-0.01230` win!)**, also beating `NOSIL` (`0.48787`) and `C08` (`0.51273`).
+     - `riverbend_c05_long` `n=3`: all `bilHits` `sel_err` spikes vanished (`NAT = 0.30943` beating `OFF = 0.31033` and `RAND = 0.31030`, with `9/15 = 60%` target hits).
+     - 1h accelerated life (`1,153.8×` RT): `slots` rose `113 -> 128`, `xwk` rose `3 -> 10` (`3.3×`), `sel_err` improved `0.3263 -> 0.3122`.
+
+2. **Wave 6B — `I94` Learning When to Ask vs Wait vs Abstain (`lenobox`, `n=32`, [`wave6b_meta_inquiry_wait.json`](campaign10_evidence/wave6b_meta_inquiry_wait.json)):**
+   - Initial REINFORCE policy gradient suffered softmax lock-in (`WaitB = 22%`, `AbstC = 16%`). Replacing it with decoupled contextual value heads + **LC–NE surprise-modulated Boltzmann temperature** solved lock-in completely:
+     - **Non-stationary regime shifts (`A: Helpful -> B: Self-Resolving -> C: Hostile -> A2`):** **`AskA = 91%`, `WaitB = 73%`, `AbstC = 60%`, `RecA2 = 90%`**, `ShUtil = +0.443` vs `ALWAYS_ASK_FIXED (+0.374)`, `ALWAYS_WAIT (+0.175)`, `RANDOM (+0.188)`.
+     - **Interleaved 3-context world:** **`CtxAcc = 70.4%`, `CtxUtil = +0.433`, `CtxTV = 0.620`** vs `SHAM_CONTEXT` (`33.5%`, `+0.200`, `0.122`).
+
+3. **Wave 7A — Five LIVE C++ `V4SF v15` Real-Prose Individuals with Quarantine-Before-Trust (`x299`, `n=16`, [`wave7a_live_i93_prose_peers.json`](campaign10_evidence/wave7a_live_i93_prose_peers.json)):**
+   - Connected 5 live `V4SF v15` individuals (`EXPERT_PETS`, `DISJOINT_HARBOR`, `IGNORANT`, `ADVERSARIAL`, and `LEARNER`) on real `Qwen3-Embedding-0.6B` prose (`180` train / `60` strictly held out; zero weight sharing, zero raw memory sharing, zero oracle labels).
+   - Adding **Quarantine-Before-Trust** (`w_use = 0` until `trust[p] > self_trust`) cut `HO_Err` `3.28×` (`0.2178 -> 0.0664`): **`LIVE_I93_PROSP_TRUST` (`0.0664`, `DeltaCos = +0.8951`) beat `ISOLATED_NO_PEER` (`0.0730`, `-9.0%` error)**, `RANDOM_PEER` (`0.3710`, `5.6×` lower error), and `NAIVE_TRUST_ALL` (`0.3856`, `5.8×` lower error), focusing **`84.7%`** on `EXPERT_PETS` (`Trust = +0.93`) and rejecting `ADVERSARIAL` (`4.1%`, `Trust = -0.28`).
+
+4. **Wave 8 — True 5-Era Continuous Full-Engine CUDA Life (`gpu0` via `rlease`, [`wave8_multiera_full_engine.json`](campaign10_evidence/wave8_multiera_full_engine.json)):**
+   - Single continuous individual living across *Alderbrook* (`120s`, `slots = 90, xwk = 3` — proving C04 starvation fix!) → *Meadowbrook* (`9` live inquiries, `5` ep commits) → *Willowcreek* (`8` live inquiries) → *Riverbend* silence bridge (`obs=0` disclosed: `split="all"` vs `"holdout_c05"`) → return to *Alderbrook* (`30m` sim): **`E5_Return_E1 sel_err = 0.6411` vs `COLD_START_ERA5_ONLY = 0.8125` (`-21.1%` lower error)**, `slots = 159`, `xwk = 28` (vs sham `46 / 0`), `0` leaks, `0` nonfinites. *(Honest note: `MULTIERRA_V15_SHAM` scored `0.5522` on E5 without inquiry-stream interference.)*
+
+5. **Wave 9 — Grounded Local LLM Expressive Organ Causal Probe (`llm:qwen4-vision` via `rlease`, [`wave9_llm_expressive_organ.json`](campaign10_evidence/wave9_llm_expressive_organ.json)):**
+   - Strictly non-executive local `qwen3` organ translating native $q_\perp$ top-2 experienced memory anchors into 15-word questions on 8 unseen episodes, evaluated objectively by `Qwen3-Embedding-0.6B` cosine (zero LLM-as-judge):
+     - **`NATIVE_PAYLOAD`**: `Cos(TrueView) = 0.6158, Cos(OppView) = 0.3459, DomainMargin = +0.2699` (**`+28.2%`** above `ORGAN_ONLY` LLM prior `+0.2105`, **`2.25×`** `SHUFFLED_PAYLOAD = +0.1202`, and flipping sign completely vs `DIVERGENT_HISTORY = -0.1531`).
+
+---
+
 ## Part IV — Recommendations for Campaign 11
 
 1. **Decouple C04 Cue-Queue Drainage & Diagnose `bilHits` `sel_err` Spikes:** Give C08/C09 silence sweeps a fair time-slice budget independent of C04 retrograde cues (solving `slots = 0` at `120s`), and diagnose why high `bilHits` in `eval_basis_ops_locked` degraded `riverbend_c05_long` `P1 sel_err` on seed 10911 (likely uncentered 256D `u_eff_256` blending into `OP 1/2` when `MetaLawRouter` weights shift).

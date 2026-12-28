@@ -1,0 +1,161 @@
+{
+  "experiment": "c10_wave9_llm_expressive_organ",
+  "model_id": "qwen3",
+  "n_episodes": 8,
+  "summary": {
+    "NATIVE_PAYLOAD": {
+      "cos_true": 0.61576,
+      "cos_opp": 0.34589,
+      "margin": 0.26987
+    },
+    "DIVERGENT_HISTORY": {
+      "cos_true": 0.38422,
+      "cos_opp": 0.5373,
+      "margin": -0.15308
+    },
+    "SHUFFLED_PAYLOAD": {
+      "cos_true": 0.53367,
+      "cos_opp": 0.41345,
+      "margin": 0.12023
+    },
+    "ORGAN_ONLY": {
+      "cos_true": 0.56209,
+      "cos_opp": 0.35163,
+      "margin": 0.21046
+    }
+  },
+  "examples": [
+    {
+      "ep_idx": 0,
+      "domain": "pet",
+      "scene": "In the front den, a visitor led a lively setter through the front door while one of the household cats froze at the threshold.",
+      "questions": {
+        "NATIVE_PAYLOAD": "Where is the shy gray tabby in relation to the dog?",
+        "DIVERGENT_HISTORY": "Why is the cat frozen at the threshold?",
+        "SHUFFLED_PAYLOAD": "Why is the ginger cat frozen at the threshold?",
+        "ORGAN_ONLY": "What is the cat afraid of?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.6378,
+          "cos_opp": 0.3467,
+          "margin": 0.2911
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.7142,
+          "cos_opp": 0.3834,
+          "margin": 0.3308
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.678,
+          "cos_opp": 0.3752,
+          "margin": 0.3029
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.6544,
+          "cos_opp": 0.2576,
+          "margin": 0.3968
+        }
+      }
+    },
+    {
+      "ep_idx": 1,
+      "domain": "pet",
+      "scene": "In the glass sunroom, a visitor led a lively setter through the front door while one of the household cats froze at the threshold.",
+      "questions": {
+        "NATIVE_PAYLOAD": "Where is the shy gray tabby in relation to the dog?",
+        "DIVERGENT_HISTORY": "Why are there two tugboats in different locations?",
+        "SHUFFLED_PAYLOAD": "Why did the cat freeze at the threshold?",
+        "ORGAN_ONLY": "Why did the cat freeze at the threshold?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.545,
+          "cos_opp": 0.3467,
+          "margin": 0.1983
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.3081,
+          "cos_opp": 0.5737,
+          "margin": -0.2655
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.5908,
+          "cos_opp": 0.3655,
+          "margin": 0.2253
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.5908,
+          "cos_opp": 0.3655,
+          "margin": 0.2253
+        }
+      }
+    },
+    {
+      "ep_idx": 2,
+      "domain": "pet",
+      "scene": "In the cottage entryway, a visitor led a lively setter through the front door while one of the household cats froze at the threshold.",
+      "questions": {
+        "NATIVE_PAYLOAD": "Where is the shy gray tabby in relation to the dog?",
+        "DIVERGENT_HISTORY": "Why is the tugboat sturdy while the dinghy is fragile?",
+        "SHUFFLED_PAYLOAD": "Why did the cat freeze at the door?",
+        "ORGAN_ONLY": "Why is the cat frozen at the threshold?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.6378,
+          "cos_opp": 0.3467,
+          "margin": 0.2911
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.3875,
+          "cos_opp": 0.6886,
+          "margin": -0.3011
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.6692,
+          "cos_opp": 0.3492,
+          "margin": 0.32
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.7142,
+          "cos_opp": 0.3834,
+          "margin": 0.3308
+        }
+      }
+    },
+    {
+      "ep_idx": 3,
+      "domain": "pet",
+      "scene": "In the hearthside lounge, a visitor led a lively setter through the front door while one of the household cats froze at the threshold.",
+      "questions": {
+        "NATIVE_PAYLOAD": "Who is the visitor with the dog in the lounge?",
+        "DIVERGENT_HISTORY": "Why is the cat frozen at the threshold?",
+        "SHUFFLED_PAYLOAD": "Why is the cat frozen at the threshold?",
+        "ORGAN_ONLY": "Why did the cat freeze at the threshold?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.5776,
+          "cos_opp": 0.3996,
+          "margin": 0.178
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.6496,
+          "cos_opp": 0.3834,
+          "margin": 0.2662
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.6496,
+          "cos_opp": 0.3834,
+          "margin": 0.2662
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.5908,
+          "cos_opp": 0.3655,
+          "margin": 0.2253
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "experiment": "c10_wave7a_live_i93_prose_peers",
+  "n_seeds": 16,
+  "n_heldout": 60,
+  "arms": [
+    {"name": "LIVE_I93_PROSP_TRUST", "ho_cos_err": 0.0663724, "delta_cos": 0.895111, "expert_ask_frac": 0.846875, "disjoint_ask_frac": 0.05625, "adv_ask_frac": 0.040625, "trust_expert": 0.925874, "trust_disjoint": 0.108201, "trust_adv": -0.284199},
+    {"name": "ISOLATED_NO_PEER", "ho_cos_err": 0.0729508, "delta_cos": 0.887606, "expert_ask_frac": 0, "disjoint_ask_frac": 0, "adv_ask_frac": 0, "trust_expert": 0, "trust_disjoint": 0, "trust_adv": 0},
+    {"name": "RANDOM_PEER_BUDGET", "ho_cos_err": 0.37098, "delta_cos": 0.253964, "expert_ask_frac": 0.267708, "disjoint_ask_frac": 0.248958, "adv_ask_frac": 0.235417, "trust_expert": 0, "trust_disjoint": 0, "trust_adv": 0},
+    {"name": "NAIVE_TRUST_ALL", "ho_cos_err": 0.38565, "delta_cos": 0.225339, "expert_ask_frac": 0.25, "disjoint_ask_frac": 0.25, "adv_ask_frac": 0.25, "trust_expert": 0, "trust_disjoint": 0, "trust_adv": 0},
+    {"name": "ORACLE_EXPERT_ONLY", "ho_cos_err": 0.0508296, "delta_cos": 0.922147, "expert_ask_frac": 1, "disjoint_ask_frac": 0, "adv_ask_frac": 0, "trust_expert": 0, "trust_disjoint": 0, "trust_adv": 0}
+  ]
+}

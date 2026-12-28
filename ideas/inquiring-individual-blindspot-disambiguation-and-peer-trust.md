@@ -33,11 +33,21 @@
 
 ---
 
-## `I90` — Precision-Weighted Calibrated Functional Routing
+## `I90` — Precision-Weighted Calibrated Functional Routing & Fair Silence Time-Slicing
 
-- **Question:** Can removing fixed unit-norm step inflation (`0.55f * (d_bilin / dn)`) in `eval_basis_ops_locked` and adding functional-precision weighting to `ContinuumEngine`'s `P1` candidate score close Campaign 09's full-engine `P1 sel_err` tie?
-- **Mechanism:** `step_mag = clamp(0.42f * dn, 0.0f, 0.55f)` in `SignificanceField::eval_basis_ops_locked` and `pc.score = clamp(0.55 + 0.30*sig_bias + 0.22*sig_str, 0.55, 0.90)` in `ContinuumEngine`.
-- **Status:** **`partial` (honest negative on full-engine `P1 sel_err` vs sham)** — In Wave 4A Exp 4A-1 (`n=3` seeds on unseen `storyworld_c05`), `V15` (`0.46391`) beat `NOSIL` (`0.47408`) and `C08` (`0.47963`) without overshoot, **but lost to `SHAM` (`0.45456`, `+0.00935` worse)**. Furthermore, in Exp 4A-2/4A-3 (`riverbend_c05_long`), `bilHits` spikes correlated with `sel_err` regressions (`0.40845` vs `0.31186` `OFF`), confirming that short-window (`120s`) C04 cue-queue starvation and `MetaLawRouter`'s `OP 0/1` dominance remain open Campaign 11 targets.
+- **Question:** Why did Wave 4A's initial `V15` lose to `SHAM` on full-engine `P1 sel_err` (`0.46391 vs 0.45456`) and suffer `bilHits`-correlated `sel_err` spikes on `riverbend_c05_long`, while starving `durable_slots = 0` at `120s`?
+- **Root-Cause Fix (Wave 6A):**
+  1. Kept `OP 1 (ROUTINE)` 100% pure (removed the `0.50 * blend` bilinear injection into `out_ops[1]` so `MetaLawRouter` retains a clean conservative fallback when bilinear extrapolation overshoots).
+  2. Added a fair 50/50 alternating time-slice (`(stats_.retro_checks & 1ULL) == 0ULL`) in `maybe_retrograde_sweep` so C04 retrograde cue drainage never starves C08/C09 silence consolidation.
+- **Status:** **`reproduced` (Live Full-Engine CUDA `ContinuumEngine`, Wave 6A `wave6a_live_engine_post_fix.json`):** Reversed Wave 4A's negative: on unseen `storyworld_c05` (`n=3`), `V15` (`0.47323`) now beats `SHAM` (`0.48553`, **`-0.01230`**), `NOSIL` (`0.48787`, `-0.01464`), and `C08` (`0.51273`, `-0.03950`). On `riverbend_c05_long` (`n=3`), all `bilHits` spikes vanished (`NAT = 0.30943` beating `OFF = 0.31033` and `RAND = 0.31030`, with `9/15 = 60%` target hits). On 1h accelerated life, `slots` rose `113 -> 128` and `xwk` rose `3 -> 10` (`3.3×`).
+
+---
+
+## `I94` — Learned Epistemic Disposition (Learning When to Ask vs Wait vs Abstain)
+
+- **Question:** Can an individual autonomously learn *from experience* when to **ask** (helpful channel), when to **wait** (self-resolving world where waiting reveals the answer for free), and when to **abstain** (hostile/Noisy-TV), and adapt across non-stationary regime shifts without oracle regime labels?
+- **Mathematical Mechanism:** Decoupled 3-head contextual value predictors $\hat{q}_a(f) = \langle w_a, f \rangle$ over `[ASK_NOW, WAIT_INTERNAL, ABSTAIN_QUIET]` paired with **LC–NE surprise-modulated Boltzmann temperature** (`temp = clamp(0.14 + 0.55 * surprise_ema, 0.14, 0.70)` + 6% exploration floor), curing the softmax lock-in observed with naive REINFORCE (`WaitB: 22% -> 73%`).
+- **Status:** **`reproduced` (Track A `lenobox`, `n=32`, `wave6b_meta_inquiry_wait.json`):** Non-stationary shifts `A -> B -> C -> A2`: `AskA = 91%`, **`WaitB = 73%`**, **`AbstC = 60%`**, `RecA2 = 90%`, `ShUtil = +0.443` vs `ALWAYS_ASK_FIXED (+0.374)`, `ALWAYS_WAIT (+0.175)`, `RANDOM (+0.188)`. Interleaved 3-context world: `CtxAcc = 70.4%`, `CtxUtil = +0.433`, `CtxTV = 0.620` vs `SHAM_CONTEXT` (`33.5%`, `+0.200`, `0.122`).
 
 ---
 
