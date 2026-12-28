@@ -32,6 +32,7 @@ Updated 2026-12-13. Private hardware only; no employer resources or paid cloud w
   - *(Historical: prior `RTX 3060 12 GiB` references in SO-13..SO-19 and C05/C06 sections below remain accurate for those historical runs.)*
 - Lenobox: supporting CPU node; check actual configuration/availability.
 - Gamian: WSL2 RTX 4050 6 GiB, family gaming machine; use only when available, avoid interference. Check actual configuration/availability.
+- x299 GPU sharing: when the `resource-leased` daemon is running, v4 CUDA binaries and llama-router clients lease before use (exit 75 if busy); see [v4/docs/GPU_LEASE.md](v4/docs/GPU_LEASE.md).
 
 ## SO-13 measured practical timings (owner-provided summary of sealed JSONs)
 Source: EXP-0012 runs/so13_sealed and SO13_REPRODUCE, PR #74. Equal batch dimensions, different seed bands, compilers and thread counts (M5 clang++ 8 threads, x299 g++ 15.2 16 threads). Not controlled hardware microbenchmarks.
