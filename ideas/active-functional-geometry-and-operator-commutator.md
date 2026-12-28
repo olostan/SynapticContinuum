@@ -93,3 +93,27 @@ Promoting an acquired Stage-2 coordinate $\phi^{(2)}(x) = \langle w^{(2)}, \Phi^
   - `REAL_CONJ_PROSE_N240` (Weather × Tide): **`bops=3, mphi=1, mpHits=13`**
   - `REAL_CONJ_PROSE_ERA1_TO_ERA2_POLAR_I83` ($35^\circ$ Era-2 sensory rotation): **`bops=4, mphi=1, xport=1, tau_grass=0.0000, mpHits=54`**
   - All 5 controls (`N64_STARVED`, `REAL_LIN_PROSE_N240`, `REAL_SHUF_PROSE_N240`, `C08_CLEAN_MULTISTORY_N164`, `ISOTROPIC_NULL_N240`): **exact `mphi = 0, mpHits = 0`**.
+
+---
+
+## I85 — Retroactive Re-Interpretation of Past Experience (`2026-12-27`, Wave 12)
+
+- **Status:** Scoped Track A Positive (`n=32`, `lenobox`, `3.63s`, `v4/apps/v4_eval_c09_wave12_retro_reinterp.cpp`, `docs/campaign09_evidence/wave12_retro_reinterp.json`).
+- **Mechanism:** Re-projecting stored Era-1 episodic transitions (`Buf_E1`, where `v2` had zero linear Stage-1 signal so `S2_E1 = 0`) through a newly acquired Era-2 Stage-1 lens `Phi_cum = {v1, v2, v3}` during zero-input Era-2 silence (zero new external input) retroactively unlocks hidden Era-1 conjunctive laws (`u_retro * p1 * p2`) and synthesizes a never-observed Era-1↔Era-2 2-hop commutator bridge (`J_retro = <v3, u_retro>`).
+- **Evidence (`n=32`):** **`32/32` unlock** (`t_oof = 7.15`, `RetroAxisCos = 0.9891`, **`RetroPredCos = 0.7224`** = 98.5% of finite-sample ceiling `0.7335`) vs `FORWARD_ONLY_NO_RETRO` (`0.0000`), `SHAM_ERA2_LENS` (`0.0180`, `40×` lower), `RAW_QUADRATIC_ERA1` (`0.2199`, `3.3×` lower), and `ONLINE_MLP_SEQUENTIAL` (`-0.0032`). Cross-era bridge: **`32/32` (`100%`)** sign-accurate 2-hop chain (`ChainCos = 0.6901`), **`0/32` FP** on both `LINEAR_ONLY_ERA1` and `PURE_NULL_ERA1`.
+
+---
+
+## I86 — Inter-Individual Polar Grafting & Geometric Developmental Readiness (`2026-12-27`, Wave 13)
+
+- **Status:** Scoped Track A Positive (`n=32`, `x299` CPU, `2.36s`, `v4/apps/v4_eval_c09_wave13_inter_indiv_graft.cpp`, `docs/campaign09_evidence/wave13_inter_indiv_graft.json`).
+- **Mechanism:** Given two independently grown individuals sharing zero raw memories and zero conjunctive training (shared ambient $\mathbb{R}^{64}$ sensor space), compute cross-individual Stage-1 basis overlap $R_{B \leftarrow A} = V_B^\top V_A = U \Sigma V^\top$, Polar partial isometry $P_{B \leftarrow A} = U_{\text{keep}} V_{\text{keep}}^\top$, and pre-graft geometric readiness (`Readiness_smooth` + `tau_grass_050`), then graft $Q^{(2)}_B = P Q^{(2)}_A P^\top$.
+- **Evidence (`n=32 × 5 = 160` recipients):** On `1_READY_ROT40` ($40^\circ$ rotated frame), zero-shot `POLAR_GRAFT_I86` achieves **`100.3%`** of Teacher A's own held-out cosine (`0.7910` vs `0.7884`, `R² = 0.5942` vs `0.5982`), crushing `RAW_PINV_GRAFT` (`0.347`, `5.0–84.6×` scale blowup, `R² = -15.14`), `NAIVE_RAW_TRANSPLANT` (`-0.020`), `SHAM_GRAFT` (`0.089`), and 5-shot `ColdB` (`0.4726` even with oracle `u_meta,A`). Pre-graft `Readiness_smooth` predicts post-graft mastery at **Pearson `r = 0.9693`, AUROC = `0.9997`**; `tau_grass_050 <= 0.35` admits ready vs unready recipients at **`AUROC = 1.0000, F1 = 1.0000`** (`64/64` vs `64/64`; all-5 `AUROC = 0.9909, F1 = 0.9846`).
+
+---
+
+## I87 — Autonomous Spectral Blind-Spot Discovery vs Noisy TV (`2026-12-27`, Wave 14)
+
+- **Status:** Scoped Track A Positive (`n=32`, `x299` CPU, `3.97s`, `v4/apps/v4_eval_c09_wave14_blind_spot_discovery.cpp`, `docs/campaign09_evidence/wave14_blind_spot_discovery.json`).
+- **Mechanism:** Label-free inspection of unexplained residuals `R_res` combining Marchenko-Pastur spectral excess (`mp_ratio > 1.25`) with cue-to-residual coherence (`k`-NN Moran's $I$ + 1st/2nd-moment cue-energy gradient/Hessian on $\log(r_i^2 + \epsilon)$, `z_coh_full > 3.72`).
+- **Evidence (`n=32`):** **`0/32` FP** on `WORLD_A` (irreducible noise) and **`0/64` FP** on `WORLD_D` (pure null). Detects `WORLD_B1` localized blind spots `32/32` (`u_blind` cos `0.988`, emergently recovers hidden gating cue `v3` at cos `0.877`, unseen test `AUROC = 0.925`) and `WORLD_B3` signed blind spots `31/32` (`u_blind` cos `0.994`, hidden cue `v4` cos `0.878`, unseen `AUROC = 0.823`). Defeats both **Noisy TV** (`MSE 35.72 vs 1.58`: `I87_FULL` **`32/32`, `0/32` TV FP, `27,222×` selectivity** vs `NAIVE_MSE 0/32`) and **Adversarial Rank-1 Flickering TV** (`I87_FULL` **`32/32`, `0/32` TV FP** vs `MP_ONLY 0/32, 32/32 FP`). *(Scope note: isotropic 64D symmetric degree-3 `p1*p2*p3` detected `14/32` in `B2` / `21/32` in `C2` with `0/32` TV FP.)*
