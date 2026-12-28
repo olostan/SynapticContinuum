@@ -1,0 +1,32 @@
+{
+  "version": "V4SF_v12",
+  "corpus": "c08_clean_multistory",
+  "hours": [
+    {"hour":1,"us_tick":41.5889,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":665,"d_reh":10036,"law_tv":0.0735179,"rest_frac":0,"w_endo_frob":1.65799},
+    {"hour":2,"us_tick":42.7517,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":674,"d_reh":11346,"law_tv":0.137162,"rest_frac":0,"w_endo_frob":1.68516},
+    {"hour":3,"us_tick":43.426,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":762,"d_reh":11309,"law_tv":0.183542,"rest_frac":0,"w_endo_frob":1.74991},
+    {"hour":4,"us_tick":43.3735,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":799,"d_reh":11428,"law_tv":0.202555,"rest_frac":0,"w_endo_frob":1.82709},
+    {"hour":5,"us_tick":43.1904,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":793,"d_reh":11479,"law_tv":0.252927,"rest_frac":0,"w_endo_frob":1.84057},
+    {"hour":6,"us_tick":43.3762,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":849,"d_reh":11207,"law_tv":0.291866,"rest_frac":0,"w_endo_frob":1.83721},
+    {"hour":7,"us_tick":43.5177,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":828,"d_reh":11113,"law_tv":0.30587,"rest_frac":0,"w_endo_frob":1.8083},
+    {"hour":8,"us_tick":44.069,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":914,"d_reh":10707,"law_tv":0.316237,"rest_frac":0,"w_endo_frob":2.00039},
+    {"hour":9,"us_tick":43.8182,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":893,"d_reh":10916,"law_tv":0.322808,"rest_frac":0,"w_endo_frob":1.91211},
+    {"hour":10,"us_tick":43.5311,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":812,"d_reh":10977,"law_tv":0.334049,"rest_frac":0,"w_endo_frob":1.88854},
+    {"hour":11,"us_tick":43.4834,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":826,"d_reh":10991,"law_tv":0.349353,"rest_frac":0,"w_endo_frob":1.83345},
+    {"hour":12,"us_tick":43.6825,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":889,"d_reh":10891,"law_tv":0.352157,"rest_frac":0,"w_endo_frob":1.75565},
+    {"hour":13,"us_tick":43.6719,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":915,"d_reh":11072,"law_tv":0.354821,"rest_frac":0,"w_endo_frob":1.91748},
+    {"hour":14,"us_tick":45.1226,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":867,"d_reh":10736,"law_tv":0.370275,"rest_frac":0,"w_endo_frob":1.9158},
+    {"hour":15,"us_tick":46.1827,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":829,"d_reh":10738,"law_tv":0.372534,"rest_frac":0,"w_endo_frob":1.84368},
+    {"hour":16,"us_tick":44.5155,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":798,"d_reh":11161,"law_tv":0.37585,"rest_frac":0,"w_endo_frob":1.83163},
+    {"hour":17,"us_tick":45.4265,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":878,"d_reh":10894,"law_tv":0.382308,"rest_frac":0,"w_endo_frob":1.92926},
+    {"hour":18,"us_tick":44.7665,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":835,"d_reh":10910,"law_tv":0.392135,"rest_frac":0,"w_endo_frob":2.03271},
+    {"hour":19,"us_tick":45.0742,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":774,"d_reh":11136,"law_tv":0.40714,"rest_frac":8.33333e-05,"w_endo_frob":1.92354},
+    {"hour":20,"us_tick":45.0217,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":820,"d_reh":11233,"law_tv":0.420776,"rest_frac":2.77778e-05,"w_endo_frob":1.97486},
+    {"hour":21,"us_tick":44.9503,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":907,"d_reh":10929,"law_tv":0.442908,"rest_frac":0,"w_endo_frob":1.95904},
+    {"hour":22,"us_tick":45.2378,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":836,"d_reh":10949,"law_tv":0.454567,"rest_frac":0,"w_endo_frob":1.96534},
+    {"hour":23,"us_tick":45.3619,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":913,"d_reh":11119,"law_tv":0.45324,"rest_frac":0,"w_endo_frob":2.04257},
+    {"hour":24,"us_tick":44.5221,"bilin_ops":4,"phi_dim":8,"comm_links":2,"cross_wakes":19,"merges":0,"slots":128,"d_nov":929,"d_reh":11192,"law_tv":0.468331,"rest_frac":0,"w_endo_frob":1.9284}
+  ],
+  "all_finite": true,
+  "null_24h": {"ops":0,"bilin_ops":0,"comm_links":0,"slots":0,"nov":0,"cross_wakes":0,"merges":0,"law_tv":0,"rest_frac":0.989152}
+}

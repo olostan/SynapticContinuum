@@ -1,0 +1,76 @@
+{
+  "experiment": "c09_wave3c_meta_phi_unlock",
+  "D": 64,
+  "n_seeds": 32,
+  "N_obs": 240,
+  "N_test": 240,
+  "alpha1": 1,
+  "alpha2": 0.85,
+  "alpha_meta": 0.9,
+  "noise_std": 0.15,
+  "ginibre_mult_s1": 1.28,
+  "ginibre_mult_s2": 1.28,
+  "oof_z_thresh_s1": 3.5,
+  "oof_z_thresh_s2": 3.5,
+  "mlp_config": {"hidden": 64, "epochs": 180, "lr": 0.004, "weight_decay": 0.001, "optimizer": "adam"},
+  "arms": {
+    "META_PHI_I79": {
+      "Stage1Ops": {"mean": 2.0000, "std": 0.0000},
+      "Stage2Ops": {"mean": 1.0000, "std": 0.0000},
+      "MetaOpCos": {"mean": 0.9853, "std": 0.0054},
+      "ConjPredCos": {"mean": 0.4469, "std": 0.0443},
+      "ConjContCos": {"mean": 0.6989, "std": 0.0497},
+      "FullTransCos": {"mean": 0.6507, "std": 0.0230},
+      "wall_ms": 8.61
+    },
+    "BILINEAR_GEN1_ONLY": {
+      "Stage1Ops": {"mean": 2.0000, "std": 0.0000},
+      "Stage2Ops": {"mean": 0.0000, "std": 0.0000},
+      "MetaOpCos": {"mean": 0.0000, "std": 0.0000},
+      "ConjPredCos": {"mean": 0.0000, "std": 0.0000},
+      "ConjContCos": {"mean": 0.0000, "std": 0.0000},
+      "FullTransCos": {"mean": 0.5685, "std": 0.0169},
+      "wall_ms": 156.25
+    },
+    "SHAM_PHI_STAGE2": {
+      "Stage1Ops": {"mean": 2.0000, "std": 0.0000},
+      "Stage2Ops": {"mean": 0.0000, "std": 0.0000},
+      "MetaOpCos": {"mean": 0.0000, "std": 0.0000},
+      "ConjPredCos": {"mean": 0.0000, "std": 0.0000},
+      "ConjContCos": {"mean": 0.0000, "std": 0.0000},
+      "FullTransCos": {"mean": 0.5685, "std": 0.0169},
+      "wall_ms": 6.78
+    },
+    "RAW_QUADRATIC_RIDGE": {
+      "Stage1Ops": {"mean": 0.0000, "std": 0.0000},
+      "Stage2Ops": {"mean": 0.0000, "std": 0.0000},
+      "MetaOpCos": {"mean": 0.3575, "std": 0.0319},
+      "ConjPredCos": {"mean": 0.0308, "std": 0.0212},
+      "ConjContCos": {"mean": 0.0473, "std": 0.0248},
+      "FullTransCos": {"mean": 0.2014, "std": 0.0289},
+      "wall_ms": 316.09
+    },
+    "ONLINE_MLP_2LAYER": {
+      "Stage1Ops": {"mean": 0.0000, "std": 0.0000},
+      "Stage2Ops": {"mean": 0.0000, "std": 0.0000},
+      "MetaOpCos": {"mean": 0.5653, "std": 0.1040},
+      "ConjPredCos": {"mean": 0.0246, "std": 0.0369},
+      "ConjContCos": {"mean": 0.0370, "std": 0.0403},
+      "FullTransCos": {"mean": 0.4661, "std": 0.0195},
+      "wall_ms": 14925.17
+    }
+  },
+  "controls": {
+    "LinearWorld_SpurStage1": {"mean": 2.0000, "std": 0.0000},
+    "LinearWorld_SpurStage2": {"mean": 0.0000, "std": 0.0000},
+    "NullWorld_SpurS1": {"mean": 0.0000, "std": 0.0000},
+    "NullWorld_SpurS2": {"mean": 0.0000, "std": 0.0000}
+  },
+  "developmental_unlock": {
+    "Stage0_ConjPredCos": 0.0,
+    "Stage1_ConjPredCos": 0.0000,
+    "Stage2_ConjPredCos": 0.4469,
+    "Stage2_ConjContCos": 0.6989
+  },
+  "total_wall_ms": 15843.20
+}

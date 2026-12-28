@@ -1,0 +1,99 @@
+{
+  "experiment": "c09_wave1a_bilinear_commutator",
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "arch": "sm_86",
+  "config": {
+    "D": 64, "n_seeds": 32, "n_tr": 360, "tau_j": 0.40000, "mp_safety": 1.45000, "n_hop_eval": 60, "n_worldb_shot": 5
+  },
+  "timing": { "gpu_kernel_ms": 74.15318, "wall_seconds": 2.62111 },
+  "diagnostics": {
+    "raw_hard_neg_cos_mean": 0.77525,
+    "raw_hard_pos_cos_mean": 0.00351,
+    "svd_sigma_mean": [0.09158, 0.06345, 0.03983, 0.00274],
+    "mp_threshold_mean": 0.00762,
+    "null_sigma0_mean": 0.01352,
+    "null_mp_threshold_mean": 0.01896,
+    "extracted_ops_mean": 3.00000,
+    "abs_J12_mean": 0.79059,
+    "abs_J23_mean": 0.78452
+  },
+  "methods": {
+    "BILINEAR_PHI_COMM": {
+      "func_auroc_mean": 1.00000, "func_auroc_std": 0.00000,
+      "func_margin_mean": 0.91653, "func_margin_std": 0.03277,
+      "hop2_acc_mean": 0.96042, "hop2_acc_std": 0.05938,
+      "hop3_acc_mean": 0.67135, "hop3_acc_std": 0.10406,
+      "hop2_dcos_mean": 0.99348, "hop3_dcos_mean": 0.98699,
+      "ablate_t1_drop_mean": 0.96042, "ablate_t1_drop_std": 0.05938,
+      "ablate_t3_keep_mean": 1.00000, "ablate_t3_keep_std": 0.00011,
+      "worldb_5shot_cos_mean": 0.95912, "worldb_5shot_cos_std": 0.00901,
+      "null_ops_mean": 0.00000, "null_quiet_mean": 1.00000
+    },
+    "C08_ADDITIVE_OP": {
+      "func_auroc_mean": 0.83856, "func_auroc_std": 0.05674,
+      "func_margin_mean": 0.68143, "func_margin_std": 0.13776,
+      "hop2_acc_mean": 0.32344, "hop2_acc_std": 0.18655,
+      "hop3_acc_mean": 0.15729, "hop3_acc_std": 0.08175,
+      "hop2_dcos_mean": 0.39379, "hop3_dcos_mean": 0.51013,
+      "ablate_t1_drop_mean": 0.00000, "ablate_t1_drop_std": 0.00000,
+      "ablate_t3_keep_mean": 1.00000, "ablate_t3_keep_std": 0.00000,
+      "worldb_5shot_cos_mean": -0.00458, "worldb_5shot_cos_std": 0.06147,
+      "null_ops_mean": 0.00000, "null_quiet_mean": 1.00000
+    },
+    "SHAM_OP": {
+      "func_auroc_mean": 0.05496, "func_auroc_std": 0.06564,
+      "func_margin_mean": -0.76098, "func_margin_std": 0.17237,
+      "hop2_acc_mean": 0.00000, "hop2_acc_std": 0.00000,
+      "hop3_acc_mean": 0.00000, "hop3_acc_std": 0.00000,
+      "hop2_dcos_mean": 0.04301, "hop3_dcos_mean": 0.03979,
+      "ablate_t1_drop_mean": 0.00000, "ablate_t1_drop_std": 0.00000,
+      "ablate_t3_keep_mean": 0.94139, "ablate_t3_keep_std": 7.88657,
+      "worldb_5shot_cos_mean": 0.05908, "worldb_5shot_cos_std": 0.04846,
+      "null_ops_mean": 0.00000, "null_quiet_mean": 1.00000
+    },
+    "NO_SILENCE": {
+      "func_auroc_mean": 0.00000, "func_auroc_std": 0.00000,
+      "func_margin_mean": -0.77174, "func_margin_std": 0.00246,
+      "hop2_acc_mean": 0.00000, "hop2_acc_std": 0.00000,
+      "hop3_acc_mean": 0.00000, "hop3_acc_std": 0.00000,
+      "hop2_dcos_mean": 0.00000, "hop3_dcos_mean": 0.00000,
+      "ablate_t1_drop_mean": 0.00000, "ablate_t1_drop_std": 0.00000,
+      "ablate_t3_keep_mean": 1.00000, "ablate_t3_keep_std": 0.00000,
+      "worldb_5shot_cos_mean": 0.00000, "worldb_5shot_cos_std": 0.00000,
+      "null_ops_mean": 0.00000, "null_quiet_mean": 1.00000
+    },
+    "ONLINE_RIDGE_RAW": {
+      "func_auroc_mean": 1.00000, "func_auroc_std": 0.00000,
+      "func_margin_mean": 0.99614, "func_margin_std": 0.00369,
+      "hop2_acc_mean": 1.00000, "hop2_acc_std": 0.00000,
+      "hop3_acc_mean": 0.63698, "hop3_acc_std": 0.17550,
+      "hop2_dcos_mean": 0.95615, "hop3_dcos_mean": 0.95868,
+      "ablate_t1_drop_mean": 0.00000, "ablate_t1_drop_std": 0.00000,
+      "ablate_t3_keep_mean": 1.00000, "ablate_t3_keep_std": 0.00000,
+      "worldb_5shot_cos_mean": 0.82771, "worldb_5shot_cos_std": 0.06993,
+      "null_ops_mean": 0.00000, "null_quiet_mean": 1.00000
+    },
+    "ONLINE_MLP_2LAYER": {
+      "func_auroc_mean": 1.00000, "func_auroc_std": 0.00000,
+      "func_margin_mean": 0.85938, "func_margin_std": 0.01380,
+      "hop2_acc_mean": 0.65052, "hop2_acc_std": 0.30061,
+      "hop3_acc_mean": 0.12812, "hop3_acc_std": 0.25839,
+      "hop2_dcos_mean": 0.88272, "hop3_dcos_mean": 0.79076,
+      "ablate_t1_drop_mean": 0.00000, "ablate_t1_drop_std": 0.00000,
+      "ablate_t3_keep_mean": 1.00000, "ablate_t3_keep_std": 0.00000,
+      "worldb_5shot_cos_mean": 0.11339, "worldb_5shot_cos_std": 0.22981,
+      "null_ops_mean": 0.00000, "null_quiet_mean": 1.00000
+    },
+    "EPISODIC_KNN": {
+      "func_auroc_mean": 1.00000, "func_auroc_std": 0.00000,
+      "func_margin_mean": 0.97584, "func_margin_std": 0.00661,
+      "hop2_acc_mean": 0.05260, "hop2_acc_std": 0.03114,
+      "hop3_acc_mean": 0.00000, "hop3_acc_std": 0.00000,
+      "hop2_dcos_mean": 0.86709, "hop3_dcos_mean": 0.94314,
+      "ablate_t1_drop_mean": 0.00000, "ablate_t1_drop_std": 0.00000,
+      "ablate_t3_keep_mean": 1.00000, "ablate_t3_keep_std": 0.00000,
+      "worldb_5shot_cos_mean": 0.61326, "worldb_5shot_cos_std": 0.09171,
+      "null_ops_mean": 0.00000, "null_quiet_mean": 1.00000
+    }
+  }
+}

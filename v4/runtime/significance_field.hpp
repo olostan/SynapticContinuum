@@ -44,7 +44,8 @@ enum class SigTransplantPart : uint8_t {
     DISP_LOCAL_M_ONLY  = 6,  // C06 Surgical: ONLY local assembly m_fast/m_slow/m_hist dispositions
     DISP_RECEPTORS_ONLY = 7, // C06 Surgical: ONLY learned receptor vectors rec_r
     DISP_COUPLING_ONLY = 8,  // C06 Surgical: ONLY cross-assembly C_couple matrix
-    DISP_WIDE_ONLY     = 9   // C06 Surgical: ONLY wider collective field M_wide
+    DISP_WIDE_ONLY     = 9,  // C06 Surgical: ONLY wider collective field M_wide
+    BILIN_OPS_ONLY     = 10  // C09 Surgical: ONLY acquired bilinear operators + commutator J
 };
 
 // C06: Competing architectural laws for functional disposition & multiscale reciprocal organization
@@ -79,6 +80,8 @@ struct SignificanceConfig {
     bool       c08_self_dev       = false;               // C08 (I66+I67+I68): first-class temporal operators + local subspace geometry + calibrated recon
     bool       c08_op_sham        = false;               // C08 causal control: random orthonormal sham operators & subspaces
     bool       c08_calibrated_recon = false;             // C08 (I68): evidence-deduplicated fixed-point reconsideration (zero repeat drift)
+    bool       c09_func_geom      = false;               // C09 (I76+I77+I78): Active Functional Geometry — bilinear ops, Phi(x) lens, commutator J, sparse durable readout, async local rest & merge
+    bool       c09_op_sham        = false;               // C09 causal control: random orthonormal sham bilinear operators & Phi(x) lens
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -187,6 +190,14 @@ struct SignificanceStats {
     uint64_t c08_cross_region_wakes  = 0;     // C08 (I75): resting regions awakened by discoveries in another region
     float    c08_region_law_tv       = 0.0f;  // C08 (I75): mean pairwise TV divergence across per-region asm_theta_reg[k]
     uint32_t c08_regions_resting     = 0u;    // C08 (I75): instantaneous count of regions in asynchronous local rest
+    uint32_t c09_bilin_ops           = 0u;    // C09 (I76): active bilinear domain-coupled operators (u_m v_m^T, is_observed=0)
+    uint32_t c09_phi_dim             = 0u;    // C09 (I76): acquired functional coordinate dimension 2*M (0 at birth, grows in silence)
+    uint64_t c09_comm_links          = 0;     // C09 (I77): grounded 2-hop operator-affordance commutator J[m,n] discoveries
+    uint64_t c09_phi_recruits        = 0;     // C09 (I76): assembly recruitments shaped by Phi(x) functional coordinates
+    uint64_t c09_bilin_pred_hits     = 0;     // C09 (I76): foreground inference queries using bilinear Phi prior
+    uint64_t c09_durable_read_hits   = 0;     // C09 (I76): foreground inference queries reading sparse durable_bank
+    uint64_t c09_region_merges       = 0;     // C09 (I78): dual-gated redundant-region merges preserving distinct roles
+    float    c09_max_comm_j          = 0.0f;  // C09 (I77): strongest |J[m,n]| commutator coupling across active bilinear ops
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -430,6 +441,34 @@ public:
     bool inspect_bank_operators(uint32_t time_domain_id,
                                 uint8_t scope_kind,
                                 BankOperatorDiag& out) const;
+
+    // C09 read-only diagnostic & surgical ablation for bilinear operators & commutator J
+    struct BilinOpDiag {
+        uint64_t op_id          = 0ULL;
+        uint64_t top_src_seq_a  = 0ULL;
+        uint64_t top_dst_seq_a  = 0ULL;
+        uint64_t top_src_seq_b  = 0ULL;
+        uint64_t top_dst_seq_b  = 0ULL;
+        float    sigma          = 0.0f;
+        float    mp_ratio       = 0.0f;
+        float    phi_w          = 1.0f;
+        uint32_t support_count  = 0u;
+        uint8_t  is_observed    = 0u;
+        uint8_t  active         = 0u;
+    };
+    struct BankBilinDiag {
+        uint32_t    n_bilin_ops = 0u;
+        uint32_t    phi_dim     = 0u;
+        BilinOpDiag ops[8]{};
+        float       comm_J[64]{};
+    };
+    bool inspect_bank_bilinear(uint32_t time_domain_id,
+                               uint8_t scope_kind,
+                               BankBilinDiag& out) const;
+    // Surgical counterfactual ablation: disable a single bilinear operator and its commutator row/col
+    bool ablate_bilinear_op(uint32_t time_domain_id,
+                            uint8_t scope_kind,
+                            uint32_t op_idx);
 
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
@@ -700,6 +739,33 @@ private:
         float                        asm_lp_base[kSigMaxAssemblies]{};
         uint8_t                      asm_resting[kSigMaxAssemblies]{};
         uint8_t                      asm_reg_init[kSigMaxAssemblies]{};
+        // C09 (V4SF v12, I76+I77+I78): Active Functional Geometry — Bilinear Domain-Coupled Operators,
+        // Acquired Functional Coordinates Phi(x), Gauge-Invariant Commutator J[m,n] & Refractory Cooldown
+        static constexpr size_t      kMaxBilinOps       = 8u;
+        struct BilinOpNode {
+            float    v_dom[kCDim]{};          // Receptive domain / applicability direction in 64D
+            float    u_eff[kCDim]{};          // Tangential effect direction in 64D (orthogonalized vs mean-reversion)
+            float    u_eff_256[V4_DIM]{};     // Corresponding 256D tangential effect vector for blur-free foreground prediction
+            float    sigma          = 0.0f;   // Cross-covariance singular value
+            float    mp_ratio       = 0.0f;   // Excess ratio over finite-sample Ginibre null edge 2/sqrt(N*D)
+            float    phi_w          = 1.0f;   // Online-adapted Phi-space weight (fast interference-free new-world adaptation!)
+            uint32_t support_count  = 0u;
+            uint64_t op_id          = 0ULL;
+            uint64_t top_src_seq_a  = 0ULL;
+            uint64_t top_dst_seq_a  = 0ULL;
+            uint64_t top_src_seq_b  = 0ULL;
+            uint64_t top_dst_seq_b  = 0ULL;
+            uint8_t  is_observed    = 0u;     // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active         = 0u;
+            uint8_t  proposed_recon = 0u;
+            uint8_t  pad[5]{};
+        };
+        BilinOpNode                  bilin_ops[kMaxBilinOps]{};
+        uint32_t                     bilin_op_count     = 0u;
+        uint8_t                      bilin_dirty        = 0u;
+        uint8_t                      pad_c09[3]{};
+        float                        comm_J[kMaxBilinOps * kMaxBilinOps]{}; // J[m*8+n] = <v_n, u_m>
+        uint16_t                     asm_wake_cooldown[kSigMaxAssemblies]{};
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };
@@ -789,6 +855,8 @@ private:
     mutable std::atomic<uint64_t> atomic_queries_{0ULL};
     mutable std::atomic<uint64_t> atomic_query_hits_{0ULL};
     mutable std::atomic<uint64_t> atomic_scope_rejects_{0ULL};
+    mutable std::atomic<uint64_t> atomic_bilin_pred_hits_{0ULL};
+    mutable std::atomic<uint64_t> atomic_durable_read_hits_{0ULL};
     std::atomic<uint64_t>         bank_version_{1ULL}; // Wave 5: versioned device-resident GPU snapshot counter
 };
 

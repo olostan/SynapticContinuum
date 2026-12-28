@@ -280,6 +280,8 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     sigcfg.c08_self_dev = cfg_.c08_self_dev;
     sigcfg.c08_op_sham = cfg_.c08_op_sham;
     sigcfg.c08_calibrated_recon = cfg_.c08_calibrated_recon;
+    sigcfg.c09_func_geom = cfg_.c09_func_geom;
+    sigcfg.c09_op_sham = cfg_.c09_op_sham;
     sigcfg.sever_coupling = cfg_.c06_sever_coupling;
     sigcfg.freeze_disposition = cfg_.c06_freeze_disp || cfg_.freeze_learning;
     sigcfg.inhibit_silence = cfg_.c04_sig_inhibit_silence || cfg_.inhibit_endogenous_prop;
@@ -565,6 +567,10 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
             }
         }
         if (!cfg_.fork_from_dir.empty()) {
+            if (cfg_.world_reset_cursor && c02_world_ && c02_world_->loaded()) {
+                c02_world_->reset_cursor();
+                c02_world_->set_release_seq_floor(last_rel_seq_, sim_clock_ms_);
+            }
             organ_hub_->abandon_inherited_waits();
             std::lock_guard<std::mutex> flk(frontiers_mu_);
             for (auto& fd : frontiers_) {
@@ -3213,6 +3219,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                 bool ran_gpu_sig = false;
                 if (backend_ && backend_->supports_device_sig() &&
                     significance_field_->mode() == SigLawMode::META_AUTO &&
+                    !cfg_.c09_func_geom &&
                     cfg_.c06_disp_law != DispositionLaw::SHAM_DISP && n_due >= 8u) {
                     bool all_primary_bank = true;
                     for (size_t bi = 0; bi < n_due; ++bi) {
@@ -3719,6 +3726,14 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c08_cross_region_wakes = sfs.c08_cross_region_wakes;
         metrics_.c08_region_law_tv = sfs.c08_region_law_tv;
         metrics_.c08_regions_resting = sfs.c08_regions_resting;
+        metrics_.c09_bilin_ops = sfs.c09_bilin_ops;
+        metrics_.c09_phi_dim = sfs.c09_phi_dim;
+        metrics_.c09_comm_links = sfs.c09_comm_links;
+        metrics_.c09_phi_recruits = sfs.c09_phi_recruits;
+        metrics_.c09_bilin_pred_hits = sfs.c09_bilin_pred_hits;
+        metrics_.c09_durable_read_hits = sfs.c09_durable_read_hits;
+        metrics_.c09_region_merges = sfs.c09_region_merges;
+        metrics_.c09_max_comm_j = sfs.c09_max_comm_j;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;
