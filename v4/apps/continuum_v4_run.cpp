@@ -433,6 +433,9 @@ int main(int argc, char** argv) {
         else if (arg == "--c08-self-dev") { cfg.c07_phase_ctc = true; cfg.c07_adj_rel = true; cfg.c08_self_dev = true; cfg.c08_calibrated_recon = true; }
         else if (arg == "--c08-op-sham") { cfg.c07_phase_ctc = true; cfg.c07_adj_rel = true; cfg.c08_self_dev = true; cfg.c08_op_sham = true; cfg.c08_calibrated_recon = true; }
         else if (arg == "--c08-calibrated-recon") { cfg.c08_calibrated_recon = true; }
+        else if (arg == "--c09-func-geom") { cfg.c07_phase_ctc = true; cfg.c07_adj_rel = true; cfg.c08_self_dev = true; cfg.c08_calibrated_recon = true; cfg.c09_func_geom = true; }
+        else if (arg == "--c09-op-sham") { cfg.c07_phase_ctc = true; cfg.c07_adj_rel = true; cfg.c08_self_dev = true; cfg.c08_op_sham = true; cfg.c08_calibrated_recon = true; cfg.c09_func_geom = true; cfg.c09_op_sham = true; }
+        else if (arg == "--world-reset-cursor") { cfg.world_reset_cursor = true; }
         else if (arg == "--transplant-sig-from" && i + 1 < argc) cfg.transplant_sig_from_dir = argv[++i];
         else if (arg == "--transplant-sig-wendo-only") cfg.transplant_sig_part = v4::SigTransplantPart::WENDO_ONLY;
         else if (arg == "--transplant-sig-part" && i + 1 < argc) {
@@ -447,6 +450,7 @@ int main(int argc, char** argv) {
             else if (tp == "disp_receptors") cfg.transplant_sig_part = v4::SigTransplantPart::DISP_RECEPTORS_ONLY;
             else if (tp == "disp_coupling") cfg.transplant_sig_part = v4::SigTransplantPart::DISP_COUPLING_ONLY;
             else if (tp == "disp_wide") cfg.transplant_sig_part = v4::SigTransplantPart::DISP_WIDE_ONLY;
+            else if (tp == "bilin_ops") cfg.transplant_sig_part = v4::SigTransplantPart::BILIN_OPS_ONLY;
         }
         else if (arg == "--transplant-ast-from") cfg.transplant_ast_from_dir = need("--transplant-ast-from");
         else if (arg == "--world-step-ms") cfg.world_step_ms = static_cast<uint32_t>(std::stoul(need("--world-step-ms")));

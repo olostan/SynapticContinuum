@@ -183,6 +183,9 @@ public:
     // Switch active split/arm schedule cleanly (resets active_cursor_ to 0).
     void select_split_arm(C02Split split, uint8_t arm);
 
+    // Campaign 09: explicit cursor reset for clean full-corpus unseen-world counterfactual forks.
+    void reset_cursor() { active_cursor_ = 0; }
+
 private:
     void rebuild_active_schedule();
     C02ObservationPacket build_packet(const C02CatalogItem& it,

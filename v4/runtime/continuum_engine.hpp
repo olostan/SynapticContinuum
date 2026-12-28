@@ -137,6 +137,9 @@ struct EngineConfig {
     bool            c08_self_dev                = false; // C08 (I66+I67+I68): first-class temporal operators + local subspaces + calibrated recon
     bool            c08_op_sham                 = false; // C08 causal control: random orthonormal sham operators & subspaces
     bool            c08_calibrated_recon        = false; // C08 (I68): calibrated fixed-point posterior (zero repeat drift)
+    bool            c09_func_geom               = false; // C09 (I76+I77+I78): Active Functional Geometry — bilinear ops, Phi(x) lens, commutator J, sparse durable readout, async local rest & merge
+    bool            c09_op_sham                 = false; // C09 causal control: random orthonormal sham bilinear ops & Phi(x)
+    bool            world_reset_cursor          = false; // C09: reset DevWorldC02 cursor to 0 on fork for full-corpus unseen-world transfer
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
     bool            n_tracks_explicit   = false;
@@ -519,6 +522,18 @@ struct EngineMetrics {
     uint64_t c08_cross_region_wakes      = 0;
     float    c08_region_law_tv           = 0.0f;
     uint32_t c08_regions_resting         = 0u;
+    uint32_t c09_bilin_ops               = 0u;
+    uint32_t c09_phi_dim                 = 0u;
+    uint64_t c09_comm_links              = 0;
+    uint64_t c09_phi_recruits            = 0;
+    uint64_t c09_bilin_pred_hits         = 0;
+    uint64_t c09_durable_read_hits       = 0;
+    uint64_t c09_region_merges           = 0;
+    float    c09_max_comm_j              = 0.0f;
+    uint32_t c09_meta_phi_ops            = 0u;
+    uint64_t c09_covariant_transports    = 0;
+    float    c09_mean_transport_loss     = 0.0f;
+    uint64_t c09_meta_phi_pred_hits      = 0;
 
     std::string backend_name;
     std::string device_name;

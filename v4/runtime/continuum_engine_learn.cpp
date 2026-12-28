@@ -1608,6 +1608,18 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c08_cross_region_wakes\":" << m.c08_cross_region_wakes
        << ",\"c08_region_law_tv\":" << m.c08_region_law_tv
        << ",\"c08_regions_resting\":" << m.c08_regions_resting
+       << ",\"c09_bilin_ops\":" << m.c09_bilin_ops
+       << ",\"c09_phi_dim\":" << m.c09_phi_dim
+       << ",\"c09_comm_links\":" << m.c09_comm_links
+       << ",\"c09_phi_recruits\":" << m.c09_phi_recruits
+       << ",\"c09_bilin_pred_hits\":" << m.c09_bilin_pred_hits
+       << ",\"c09_durable_read_hits\":" << m.c09_durable_read_hits
+       << ",\"c09_region_merges\":" << m.c09_region_merges
+       << ",\"c09_max_comm_j\":" << m.c09_max_comm_j
+       << ",\"c09_meta_phi_ops\":" << m.c09_meta_phi_ops
+       << ",\"c09_covariant_transports\":" << m.c09_covariant_transports
+       << ",\"c09_mean_transport_loss\":" << m.c09_mean_transport_loss
+       << ",\"c09_meta_phi_pred_hits\":" << m.c09_meta_phi_pred_hits
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

@@ -473,7 +473,7 @@ public:
         append_pod(out, stats_);
         uint64_t next_id = next_id_;
         uint64_t last_coll = last_endo_coll_ms_;
-        uint64_t cur = static_cast<uint64_t>(anchor_cursor_);
+        uint64_t cur = anchors_.empty() ? 0ULL : static_cast<uint64_t>(anchor_cursor_ % anchors_.size());
         append_pod(out, next_id);
         append_pod(out, last_coll);
         append_pod(out, cur);

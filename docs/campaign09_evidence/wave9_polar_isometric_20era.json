@@ -1,0 +1,118 @@
+{
+  "experiment": "c09_wave9_polar_isometric_20era",
+  "hypothesis": "I83",
+  "host": "lenobox (CPU, 12 OpenMP threads)",
+  "D": 64,
+  "n_seeds": 32,
+  "T_eras": 20,
+  "T_loop": 20,
+  "checkpoint_eras": [1, 2, 5, 10, 15, 20],
+  "N_era1": 360,
+  "N_era": 320,
+  "N_loop": 320,
+  "N_test": 240,
+  "M_cap": 4,
+  "polar_sigma_cut": 0.25,
+  "theta1_deg_per_era": 35,
+  "cumulative_l1_deg_e20": 665,
+  "l2_rotation_eras": [5, 10, 15],
+  "theta2_deg_per_rot": 35,
+  "noise_std": 0.14,
+  "transport_lam": 0.001,
+  "ginibre_mult": [1.28, 1.45, 1.45],
+  "oof_z_thresh": [3.5, 5, 4.8],
+  "arms": {
+    "POLAR_ISOMETRIC_I83": {
+      "D2_Retain": {"E1": {"mean": 0.7309, "std": 0.1184}, "E2": {"mean": 0.7196, "std": 0.1156}, "E5": {"mean": 0.7058, "std": 0.1221}, "E10": {"mean": 0.7211, "std": 0.1014}, "E15": {"mean": 0.7046, "std": 0.1144}, "E20": {"mean": 0.6892, "std": 0.1383}},
+      "D3_Retain": {"E1": {"mean": 0.3671, "std": 0.2203}, "E2": {"mean": 0.3323, "std": 0.2249}, "E5": {"mean": 0.3599, "std": 0.2142}, "E10": {"mean": 0.3289, "std": 0.2007}, "E15": {"mean": 0.3213, "std": 0.2126}, "E20": {"mean": 0.3011, "std": 0.2271}},
+      "ScaleRatio_Q2": {"E1": {"mean": 1.000000, "std": 0.000000}, "E2": {"mean": 1.000000, "std": 0.000000}, "E5": {"mean": 1.000000, "std": 0.000000}, "E10": {"mean": 1.000000, "std": 0.000000}, "E15": {"mean": 1.000000, "std": 0.000000}, "E20": {"mean": 0.949675, "std": 0.077556}},
+      "ScaleRatio_Q3": {"E1": {"mean": 1.000000, "std": 0.000000}, "E2": {"mean": 1.000000, "std": 0.000000}, "E5": {"mean": 0.970718, "std": 0.097493}, "E10": {"mean": 0.960342, "std": 0.098340}, "E15": {"mean": 0.946203, "std": 0.105103}, "E20": {"mean": 0.946203, "std": 0.105103}},
+      "NewCap_E20": {"mean": 0.8248, "std": 0.1677},
+      "IdleRec_E20": {"mean": 0.8438, "std": 0.3631},
+      "wall_sum_ms": 540.03
+    },
+    "RAW_PINV_I80": {
+      "D2_Retain": {"E1": {"mean": 0.7309, "std": 0.1184}, "E2": {"mean": 0.7186, "std": 0.1147}, "E5": {"mean": 0.6575, "std": 0.1584}, "E10": {"mean": 0.6451, "std": 0.1681}, "E15": {"mean": 0.6494, "std": 0.1656}, "E20": {"mean": 0.3639, "std": 0.2594}},
+      "D3_Retain": {"E1": {"mean": 0.3671, "std": 0.2203}, "E2": {"mean": 0.3272, "std": 0.2221}, "E5": {"mean": 0.2799, "std": 0.2473}, "E10": {"mean": 0.2573, "std": 0.2469}, "E15": {"mean": 0.2565, "std": 0.2183}, "E20": {"mean": 0.1178, "std": 0.1808}},
+      "ScaleRatio_Q2": {"E1": {"mean": 1.00, "std": 0.00}, "E2": {"mean": 1.51, "std": 0.08}, "E5": {"mean": 5.46, "std": 0.65}, "E10": {"mean": 46.47, "std": 10.36}, "E15": {"mean": 409.82, "std": 112.01}, "E20": {"mean": 9776.94, "std": 8570.86}},
+      "ScaleRatio_Q3": {"E1": {"mean": 1.000000, "std": 0.000000}, "E2": {"mean": 1.000000, "std": 0.000000}, "E5": {"mean": 2.558349, "std": 7.305741}, "E10": {"mean": 86.785896, "std": 465.096315}, "E15": {"mean": 98.405839, "std": 522.860460}, "E20": {"mean": 98.405839, "std": 522.860460}},
+      "NewCap_E20": {"mean": 0.8166, "std": 0.1759},
+      "IdleRec_E20": {"mean": 0.7188, "std": 0.4496},
+      "wall_sum_ms": 531.58
+    },
+    "NO_TRANSPORT_NAIVE": {
+      "D2_Retain": {"E1": {"mean": 0.7309, "std": 0.1184}, "E2": {"mean": -0.0162, "std": 0.2475}, "E5": {"mean": 0.0244, "std": 0.2052}, "E10": {"mean": -0.0595, "std": 0.1708}, "E15": {"mean": -0.0066, "std": 0.2168}, "E20": {"mean": 0.0582, "std": 0.1982}},
+      "D3_Retain": {"E1": {"mean": 0.3671, "std": 0.2203}, "E2": {"mean": 0.0489, "std": 0.1278}, "E5": {"mean": -0.0453, "std": 0.1866}, "E10": {"mean": -0.0067, "std": 0.1863}, "E15": {"mean": 0.0348, "std": 0.2051}, "E20": {"mean": -0.0061, "std": 0.1699}},
+      "ScaleRatio_Q2": {"E1": {"mean": 1.000000, "std": 0.000000}, "E2": {"mean": 1.000000, "std": 0.000000}, "E5": {"mean": 1.000000, "std": 0.000000}, "E10": {"mean": 1.000000, "std": 0.000000}, "E15": {"mean": 1.000000, "std": 0.000000}, "E20": {"mean": 1.000000, "std": 0.000000}},
+      "ScaleRatio_Q3": {"E1": {"mean": 1.000000, "std": 0.000000}, "E2": {"mean": 1.000000, "std": 0.000000}, "E5": {"mean": 1.000000, "std": 0.000000}, "E10": {"mean": 1.000000, "std": 0.000000}, "E15": {"mean": 1.000000, "std": 0.000000}, "E20": {"mean": 1.000000, "std": 0.000000}},
+      "NewCap_E20": {"mean": 0.9079, "std": 0.0131},
+      "IdleRec_E20": {"mean": 0.0000, "std": 0.0000},
+      "wall_sum_ms": 444.54
+    },
+    "FREEZE_AND_APPEND": {
+      "D2_Retain": {"E1": {"mean": 0.7309, "std": 0.1184}, "E2": {"mean": 0.7309, "std": 0.1184}, "E5": {"mean": 0.7309, "std": 0.1184}, "E10": {"mean": 0.7309, "std": 0.1184}, "E15": {"mean": 0.7309, "std": 0.1184}, "E20": {"mean": 0.7309, "std": 0.1184}},
+      "D3_Retain": {"E1": {"mean": 0.3671, "std": 0.2203}, "E2": {"mean": 0.3671, "std": 0.2203}, "E5": {"mean": 0.3671, "std": 0.2203}, "E10": {"mean": 0.3671, "std": 0.2203}, "E15": {"mean": 0.3671, "std": 0.2203}, "E20": {"mean": 0.3671, "std": 0.2203}},
+      "ScaleRatio_Q2": {"E1": {"mean": 1.000000, "std": 0.000000}, "E2": {"mean": 1.000000, "std": 0.000000}, "E5": {"mean": 1.000000, "std": 0.000000}, "E10": {"mean": 1.000000, "std": 0.000000}, "E15": {"mean": 1.000000, "std": 0.000000}, "E20": {"mean": 1.000000, "std": 0.000000}},
+      "ScaleRatio_Q3": {"E1": {"mean": 1.000000, "std": 0.000000}, "E2": {"mean": 1.000000, "std": 0.000000}, "E5": {"mean": 1.000000, "std": 0.000000}, "E10": {"mean": 1.000000, "std": 0.000000}, "E15": {"mean": 1.000000, "std": 0.000000}, "E20": {"mean": 1.000000, "std": 0.000000}},
+      "NewCap_E20": {"mean": 0.0970, "std": 0.0400},
+      "IdleRec_E20": {"mean": 0.0000, "std": 0.0000},
+      "wall_sum_ms": 419.86
+    }
+  },
+  "holonomy_20era": {
+    "Exact_Invertible_DirHol": {"mean": 0.000000, "std": 0.000000},
+    "Exact_Invertible_ScaleRatio": {"mean": 1.000000, "std": 0.000000},
+    "Exact_Lossy_1D_DirHol": {"mean": 0.7361, "std": 0.1099},
+    "POLAR_ISOMETRIC_I83": {
+      "DirHol": {"mean": 0.2179, "std": 0.0666},
+      "ScaleRatio": {"mean": 1.000000, "std": 0.000000},
+      "D2_drop": {"mean": 0.0181, "std": 0.0163},
+      "D3_drop": {"mean": 0.0318, "std": 0.0577}
+    },
+    "RAW_PINV_I80": {
+      "DirHol": {"mean": 0.4354, "std": 0.0906},
+      "ScaleRatio": {"mean": 7659.56, "std": 1832.95},
+      "D2_drop": {"mean": 0.0728, "std": 0.0445},
+      "D3_drop": {"mean": 0.1099, "std": 0.1496}
+    },
+    "Marathon_TauGrass_E1_to_E19": {"mean": 0.093653, "std": 0.161480},
+    "Marathon_TauGrass_E1_to_E20": {"mean": 0.1720, "std": 0.1885},
+    "Marathon_RawTau_E1_to_E20": {"mean": 0.9999, "std": 0.0001},
+    "Pearson_r_TauGrass_vs_D2Retain": -0.8267,
+    "Pearson_r_TauGrass_vs_D3Retain": -0.4556,
+    "Pearson_r_TauFwd_vs_D2Retain": -0.3491,
+    "Pearson_r_TauFwd_vs_D3Retain": -0.1473,
+    "Pearson_r_TauRaw_vs_D2Retain": -0.4422,
+    "Pearson_r_TauRaw_vs_D3Retain": -0.2905,
+    "Curvature_Sweep": {
+      "invertible_20era": {"tau_grass": {"mean": 0.0000, "std": 0.0000}, "tau_fwd": {"mean": 1.0000, "std": 0.0000}, "tau_raw": {"mean": 0.9999, "std": 0.0000}, "D2_Retain_Polar": {"mean": 0.7128, "std": 0.1152}, "D3_Retain_Polar": {"mean": 0.3353, "std": 0.2249}, "D2_Retain_Raw": {"mean": 0.6581, "std": 0.1145}, "D3_Retain_Raw": {"mean": 0.2572, "std": 0.2027}},
+      "idle_drop": {"tau_grass": {"mean": 0.1317, "std": 0.1440}, "tau_fwd": {"mean": 1.0000, "std": 0.0000}, "tau_raw": {"mean": 0.9999, "std": 0.0000}, "D2_Retain_Polar": {"mean": 0.6975, "std": 0.1271}, "D3_Retain_Polar": {"mean": 0.3272, "std": 0.2169}, "D2_Retain_Raw": {"mean": 0.6491, "std": 0.1223}, "D3_Retain_Raw": {"mean": 0.2466, "std": 0.2041}},
+      "proj_30": {"tau_grass": {"mean": 0.0000, "std": 0.0000}, "tau_fwd": {"mean": 1.0000, "std": 0.0000}, "tau_raw": {"mean": 0.9999, "std": 0.0000}, "D2_Retain_Polar": {"mean": 0.7107, "std": 0.1147}, "D3_Retain_Polar": {"mean": 0.3345, "std": 0.2227}, "D2_Retain_Raw": {"mean": 0.6517, "std": 0.1083}, "D3_Retain_Raw": {"mean": 0.2312, "std": 0.2050}},
+      "proj_45": {"tau_grass": {"mean": 0.0000, "std": 0.0000}, "tau_fwd": {"mean": 1.0000, "std": 0.0000}, "tau_raw": {"mean": 0.9999, "std": 0.0000}, "D2_Retain_Polar": {"mean": 0.7086, "std": 0.1147}, "D3_Retain_Polar": {"mean": 0.3330, "std": 0.2215}, "D2_Retain_Raw": {"mean": 0.6131, "std": 0.1023}, "D3_Retain_Raw": {"mean": 0.1877, "std": 0.2102}},
+      "proj_60": {"tau_grass": {"mean": 0.0295, "std": 0.1148}, "tau_fwd": {"mean": 1.0000, "std": 0.0000}, "tau_raw": {"mean": 1.0000, "std": 0.0000}, "D2_Retain_Polar": {"mean": 0.6947, "std": 0.1190}, "D3_Retain_Polar": {"mean": 0.3306, "std": 0.2201}, "D2_Retain_Raw": {"mean": 0.4910, "std": 0.1079}, "D3_Retain_Raw": {"mean": 0.1170, "std": 0.1813}},
+      "drop_1d": {"tau_grass": {"mean": 0.4660, "std": 0.0679}, "tau_fwd": {"mean": 1.0000, "std": 0.0000}, "tau_raw": {"mean": 0.9999, "std": 0.0000}, "D2_Retain_Polar": {"mean": 0.4904, "std": 0.0959}, "D3_Retain_Polar": {"mean": 0.1868, "std": 0.2271}, "D2_Retain_Raw": {"mean": 0.4628, "std": 0.0889}, "D3_Retain_Raw": {"mean": 0.1532, "std": 0.1931}},
+      "drop_2d": {"tau_grass": {"mean": 0.8450, "std": 0.1081}, "tau_fwd": {"mean": 1.0000, "std": 0.0000}, "tau_raw": {"mean": 1.0000, "std": 0.0000}, "D2_Retain_Polar": {"mean": 0.2188, "std": 0.1435}, "D3_Retain_Polar": {"mean": 0.0307, "std": 0.1427}, "D2_Retain_Raw": {"mean": 0.2091, "std": 0.1587}, "D3_Retain_Raw": {"mean": 0.0256, "std": 0.1886}}
+    }
+  },
+  "diagnostics": {
+    "S1_Ops_E1": {"mean": 4.0000, "std": 0.0000},
+    "S2_Ops_E1": {"mean": 2.3438, "std": 0.5921},
+    "S3_Ops_E1": {"mean": 0.8125, "std": 0.3903},
+    "D2_AxisCos_E1": {"mean": 0.8660, "std": 0.1291},
+    "D3_AxisCos_E1": {"mean": 0.8049, "std": 0.3867},
+    "Polar_Max_Ortho_Err": 2.354e-11,
+    "Polar_Max_Contraction_Violation": 3.467e-12,
+    "Polar_Max_Equivalence_Err": 1.733e-12
+  },
+  "controls": {
+    "Depth2World_S1": {"mean": 4.0000, "std": 0.0000},
+    "Depth2World_S2": {"mean": 2.0000, "std": 0.0000},
+    "Depth2World_SpurS3": {"mean": 0.0000, "std": 0.0000},
+    "Depth2World_FP_Count": 0,
+    "Depth2World_MaxCandZ": 0.7355,
+    "Null_SpurS1": {"mean": 0.0000, "std": 0.0000},
+    "Null_SpurS2": {"mean": 0.0000, "std": 0.0000},
+    "Null_SpurS3": {"mean": 0.0000, "std": 0.0000}
+  },
+  "total_wall_ms": 1631.39
+}

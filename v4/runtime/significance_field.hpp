@@ -44,7 +44,8 @@ enum class SigTransplantPart : uint8_t {
     DISP_LOCAL_M_ONLY  = 6,  // C06 Surgical: ONLY local assembly m_fast/m_slow/m_hist dispositions
     DISP_RECEPTORS_ONLY = 7, // C06 Surgical: ONLY learned receptor vectors rec_r
     DISP_COUPLING_ONLY = 8,  // C06 Surgical: ONLY cross-assembly C_couple matrix
-    DISP_WIDE_ONLY     = 9   // C06 Surgical: ONLY wider collective field M_wide
+    DISP_WIDE_ONLY     = 9,  // C06 Surgical: ONLY wider collective field M_wide
+    BILIN_OPS_ONLY     = 10  // C09 Surgical: ONLY acquired bilinear operators + commutator J
 };
 
 // C06: Competing architectural laws for functional disposition & multiscale reciprocal organization
@@ -79,6 +80,8 @@ struct SignificanceConfig {
     bool       c08_self_dev       = false;               // C08 (I66+I67+I68): first-class temporal operators + local subspace geometry + calibrated recon
     bool       c08_op_sham        = false;               // C08 causal control: random orthonormal sham operators & subspaces
     bool       c08_calibrated_recon = false;             // C08 (I68): evidence-deduplicated fixed-point reconsideration (zero repeat drift)
+    bool       c09_func_geom      = false;               // C09 (I76+I77+I78): Active Functional Geometry — bilinear ops, Phi(x) lens, commutator J, sparse durable readout, async local rest & merge
+    bool       c09_op_sham        = false;               // C09 causal control: random orthonormal sham bilinear operators & Phi(x) lens
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -187,6 +190,23 @@ struct SignificanceStats {
     uint64_t c08_cross_region_wakes  = 0;     // C08 (I75): resting regions awakened by discoveries in another region
     float    c08_region_law_tv       = 0.0f;  // C08 (I75): mean pairwise TV divergence across per-region asm_theta_reg[k]
     uint32_t c08_regions_resting     = 0u;    // C08 (I75): instantaneous count of regions in asynchronous local rest
+    uint32_t c09_bilin_ops           = 0u;    // C09 (I76): active bilinear domain-coupled operators (u_m v_m^T, is_observed=0)
+    uint32_t c09_phi_dim             = 0u;    // C09 (I76): acquired functional coordinate dimension 2*M (0 at birth, grows in silence)
+    uint64_t c09_comm_links          = 0;     // C09 (I77): grounded 2-hop operator-affordance commutator J[m,n] discoveries
+    uint64_t c09_phi_recruits        = 0;     // C09 (I76): assembly recruitments shaped by Phi(x) functional coordinates
+    uint64_t c09_bilin_pred_hits     = 0;     // C09 (I76): foreground inference queries using bilinear Phi prior
+    uint64_t c09_durable_read_hits   = 0;     // C09 (I76): foreground inference queries reading sparse durable_bank
+    uint64_t c09_region_merges       = 0;     // C09 (I78): dual-gated redundant-region merges preserving distinct roles
+    float    c09_max_comm_j          = 0.0f;  // C09 (I77): strongest |J[m,n]| commutator coupling across active bilinear ops
+    uint32_t c09_meta_phi_ops        = 0u;    // C09 (I79): active Stage-2 Meta-Phi nonlinear operators on Phi^(1) x Phi^(1)
+    uint64_t c09_covariant_transports = 0;    // C09 (I80+I83): Polar/Procrustes partial-isometry transport events Q_new = P Q_old P^T
+    float    c09_mean_transport_loss = 0.0f;  // C09 (I83): mean Grassmannian curvature tau_grass in [0, 1]
+    uint64_t c09_meta_phi_pred_hits  = 0;     // C09 (I79): foreground queries receiving Stage-2 Meta-Phi contribution
+    uint64_t c09_retro_unlocks       = 0;     // C09 (I85): Stage-2 Meta-Phi ops retroactively unlocked from archived earlier-era memories
+    uint64_t c09_grafts_accepted     = 0;     // C09 (I86): inter-individual Polar grafts admitted by readiness gate (tau_grass_050 <= 0.35)
+    uint64_t c09_grafts_rejected     = 0;     // C09 (I86): inter-individual Polar grafts rejected as developmentally unready
+    float    c09_blind_spot_score    = 0.0f;  // C09 (I87): MP spectral excess * cue-to-log-residual-energy coherence (0 on noise/Noisy TV)
+    uint32_t c09_blind_spot_active   = 0u;    // C09 (I87): 1 if structured unexplained blind spot detected (mp_ratio>1.25 && z_cue_lin>3.5)
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -431,6 +451,45 @@ public:
                                 uint8_t scope_kind,
                                 BankOperatorDiag& out) const;
 
+    // C09 read-only diagnostic & surgical ablation for bilinear operators & commutator J
+    struct BilinOpDiag {
+        uint64_t op_id          = 0ULL;
+        uint64_t top_src_seq_a  = 0ULL;
+        uint64_t top_dst_seq_a  = 0ULL;
+        uint64_t top_src_seq_b  = 0ULL;
+        uint64_t top_dst_seq_b  = 0ULL;
+        float    sigma          = 0.0f;
+        float    mp_ratio       = 0.0f;
+        float    phi_w          = 1.0f;
+        uint32_t support_count  = 0u;
+        uint8_t  is_observed    = 0u;
+        uint8_t  active         = 0u;
+    };
+    struct BankBilinDiag {
+        uint32_t    n_bilin_ops = 0u;
+        uint32_t    phi_dim     = 0u;
+        BilinOpDiag ops[8]{};
+        float       comm_J[64]{};
+    };
+    bool inspect_bank_bilinear(uint32_t time_domain_id,
+                               uint8_t scope_kind,
+                               BankBilinDiag& out) const;
+    // Surgical counterfactual ablation: disable a single bilinear operator and its commutator row/col
+    bool ablate_bilinear_op(uint32_t time_domain_id,
+                            uint8_t scope_kind,
+                            uint32_t op_idx);
+
+    // C09 (I86): Zero-memory Inter-Individual Polar Grafting with pre-graft Geometric Developmental Readiness Gate!
+    // Uses ONLY Stage-1 basis overlap R = V_B^T V_A (zero raw memory sharing) and admits grafts iff tau_grass_050 <= max_tau_grass.
+    struct GraftReport {
+        bool     accepted         = false;
+        uint32_t ops_grafted      = 0u;
+        float    tau_grass_050    = 1.0f;
+        float    readiness_smooth = 0.0f;
+    };
+    GraftReport graft_meta_phi_from(const SignificanceField& donor,
+                                    float max_tau_grass = 0.35f);
+
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
@@ -599,7 +658,7 @@ private:
         RelChangeNode                rel_nodes[kSigMaxRelNodes]{};
         uint32_t                     rel_node_count     = 0u;
         // C08 (I66+I67+I68): First-Class Temporal Transformation Operators & Local Subspace Geometry
-        static constexpr size_t      kMaxObsTransitions = 64u;
+        static constexpr size_t      kMaxObsTransitions = 256u; // C09 (I84): 256-slot episodic reservoir (breaks N=64 Stage-2 statistical starvation!)
         static constexpr size_t      kMaxOpNodes        = 6u;
         static constexpr size_t      kSubspaceRank      = 2u;
         static constexpr size_t      kMaxRemoteTraces   = 16u;
@@ -613,6 +672,26 @@ private:
             uint8_t  is_observed = 1u;
             uint8_t  pad[7]{};
         };
+        // C09 (I84): Stationary unwarped Hadamard-64 transition buffer for Stage-1/Stage-2 Bilinear & Meta-Phi
+        // extraction, kept separate from proj_c-frame obs_transitions so C08 op_nodes/W_endo/mitosis stay 100% frame-pure!
+        struct RawObsPair {
+            float    x_prev[kCDim]{};
+            float    delta[kCDim]{};
+            float    z_delta_256[V4_DIM]{};
+            uint64_t src_seq     = 0ULL;
+            uint64_t dst_seq     = 0ULL;
+            uint8_t  is_observed = 1u;
+            uint8_t  pad[7]{};
+        };
+        std::vector<RawObsPair>      c09_raw_obs;
+        size_t                       c09_raw_cursor = 0u;
+        // C09 (I85): Archived earlier-era stationary observations for retroactive re-interpretation in silence!
+        std::vector<RawObsPair>      c09_retro_archive;
+        size_t                       c09_retro_cursor = 0u;
+        uint8_t                      c09_retro_dirty  = 0u;
+        // C09 (I87): Live autonomous spectral blind-spot state on unexplained Stage-1+2 residuals
+        float                        c09_blind_spot_score  = 0.0f;
+        uint8_t                      c09_blind_spot_active = 0u;
         struct OpNode {
             float    dir[kCDim]{};          // Learned rotation-invariant temporal operator in 64D
             float    dir_256[V4_DIM]{};     // Corresponding 256D shift vector for foreground prediction
@@ -700,6 +779,51 @@ private:
         float                        asm_lp_base[kSigMaxAssemblies]{};
         uint8_t                      asm_resting[kSigMaxAssemblies]{};
         uint8_t                      asm_reg_init[kSigMaxAssemblies]{};
+        // C09 (V4SF v12, I76+I77+I78): Active Functional Geometry — Bilinear Domain-Coupled Operators,
+        // Acquired Functional Coordinates Phi(x), Gauge-Invariant Commutator J[m,n] & Refractory Cooldown
+        static constexpr size_t      kMaxBilinOps       = 8u;
+        struct BilinOpNode {
+            float    v_dom[kCDim]{};          // Receptive domain / applicability direction in 64D
+            float    u_eff[kCDim]{};          // Tangential effect direction in 64D (orthogonalized vs mean-reversion)
+            float    u_eff_256[V4_DIM]{};     // Corresponding 256D tangential effect vector for blur-free foreground prediction
+            float    sigma          = 0.0f;   // Cross-covariance singular value
+            float    mp_ratio       = 0.0f;   // Excess ratio over finite-sample Ginibre null edge 2/sqrt(N*D)
+            float    phi_w          = 1.0f;   // Online-adapted Phi-space weight (fast interference-free new-world adaptation!)
+            uint32_t support_count  = 0u;
+            uint64_t op_id          = 0ULL;
+            uint64_t top_src_seq_a  = 0ULL;
+            uint64_t top_dst_seq_a  = 0ULL;
+            uint64_t top_src_seq_b  = 0ULL;
+            uint64_t top_dst_seq_b  = 0ULL;
+            uint8_t  is_observed    = 0u;     // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active         = 0u;
+            uint8_t  proposed_recon = 0u;
+            uint8_t  pad[5]{};
+        };
+        BilinOpNode                  bilin_ops[kMaxBilinOps]{};
+        uint32_t                     bilin_op_count     = 0u;
+        uint8_t                      bilin_dirty        = 0u;
+        uint8_t                      pad_c09[3]{};
+        float                        comm_J[kMaxBilinOps * kMaxBilinOps]{}; // J[m*8+n] = <v_n, u_m>
+        uint16_t                     asm_wake_cooldown[kSigMaxAssemblies]{};
+        // C09 (V4SF v13, I79 + I80): Live Stage-2 Meta-Phi Nonlinear Operators & Covariant Parallel Transport
+        static constexpr size_t      kMaxMetaPhiOps     = 4u;
+        struct MetaPhiNode {
+            float    Q_form[kMaxBilinOps * kMaxBilinOps]{}; // Symmetric MxM quadratic form in Phi^(1) coordinates
+            float    u_meta[kCDim]{};                       // Tangential 64D effect direction
+            float    u_meta_256[V4_DIM]{};                  // Tangential 256D effect direction
+            float    sigma       = 0.0f;
+            float    mp_ratio    = 0.0f;
+            float    trans_loss  = 0.0f;                    // Latest covariant transport residual ||Q_old - R^T Q_new R||_F
+            uint64_t op_id       = 0ULL;
+            uint8_t  is_observed = 0u;                      // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active      = 0u;
+            uint8_t  pad[6]{};
+        };
+        MetaPhiNode                  meta_phi_ops[kMaxMetaPhiOps]{};
+        uint32_t                     meta_phi_count     = 0u;
+        uint8_t                      meta_phi_dirty     = 0u;
+        uint8_t                      pad_v13[3]{};
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };
@@ -789,6 +913,9 @@ private:
     mutable std::atomic<uint64_t> atomic_queries_{0ULL};
     mutable std::atomic<uint64_t> atomic_query_hits_{0ULL};
     mutable std::atomic<uint64_t> atomic_scope_rejects_{0ULL};
+    mutable std::atomic<uint64_t> atomic_bilin_pred_hits_{0ULL};
+    mutable std::atomic<uint64_t> atomic_durable_read_hits_{0ULL};
+    mutable std::atomic<uint64_t> atomic_meta_phi_pred_hits_{0ULL};
     std::atomic<uint64_t>         bank_version_{1ULL}; // Wave 5: versioned device-resident GPU snapshot counter
 };
 

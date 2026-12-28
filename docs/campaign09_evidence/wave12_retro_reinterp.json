@@ -1,0 +1,96 @@
+{
+  "experiment": "c09_wave12_retro_reinterp",
+  "idea": "I85",
+  "config": {
+    "D": 64,
+    "num_seeds": 32,
+    "N1": 240,
+    "N2": 240,
+    "N_test": 240,
+    "a1": 0.850000,
+    "b_retro": 1.250000,
+    "a2": 0.900000,
+    "a3": 0.720000,
+    "alpha_bridge_true": 0.650000,
+    "noise_std": 0.150000,
+    "ginibre_mult_s1": 1.280000,
+    "oof_z_thresh_s1": 3.500000,
+    "rect_gin_mult_s2": 1.500000,
+    "oof_t_thresh_s2": 2.500000,
+    "bridge_z_thresh": 3.000000,
+    "wall_seconds": 3.625789,
+    "omp_threads": 12
+  },
+  "preconditions": {
+    "S1_E1_mean": 1.000000, "S1_E1_sd": 0.000000,
+    "S2_E1_mean": 0.000000,
+    "S1_E2_mean": 2.000000, "S1_E2_sd": 0.000000,
+    "S2_E2_mean": 0.000000,
+    "Phi_cum_dim_mean": 3.000000
+  },
+  "arms": {
+    "RETRO_REINTERP_I85": {
+      "unlock_count": 32,
+      "unlock_rate": 1.000000,
+      "retro_axis_cos_mean": 0.989107, "retro_axis_cos_sd": 0.003213,
+      "retro_pred_cos_mean": 0.722442, "retro_pred_cos_sd": 0.053719,
+      "q_form_cos_mean": 0.684940, "q_form_cos_sd": 0.059767,
+      "lens_v1_align_mean": 0.870248, "lens_v2_align_mean": 0.842861, "lens_v3_align_mean": 0.832573,
+      "rect_mp_ratio_mean": 4.198788, "rect_mp_ratio_sd": 0.519509,
+      "t_oof_mean": 7.150467, "t_oof_sd": 0.798282,
+      "bridge_detected_count": 32,
+      "bridge_right_op_count": 32,
+      "bridge_sign_acc_count": 32,
+      "bridge_sign_acc_rate": 1.000000,
+      "bridge_null_fp_count": 2,
+      "bridge_null_fp_rate": 0.062500,
+      "j_max_mean": 0.529531, "j_max_sd": 0.064275,
+      "j_null_mean": 0.148073, "j_null_sd": 0.112392,
+      "chain2_cos_mean": 0.690066, "chain2_cos_sd": 0.055290
+    },
+    "FORWARD_ONLY_NO_RETRO": {
+      "unlock_count": 0,
+      "unlock_rate": 0.000000,
+      "retro_axis_cos_mean": 0.000000, "retro_axis_cos_sd": 0.000000,
+      "retro_pred_cos_mean": 0.000000, "retro_pred_cos_sd": 0.000000,
+      "bridge_sign_acc_count": 0,
+      "bridge_sign_acc_rate": 0.000000
+    },
+    "SHAM_ERA2_LENS": {
+      "unlock_count": 6,
+      "unlock_rate": 0.187500,
+      "retro_axis_cos_mean": 0.175471, "retro_axis_cos_sd": 0.365382,
+      "retro_pred_cos_mean": 0.017975, "retro_pred_cos_sd": 0.055272,
+      "max_overlap_v2_all_mean": 0.131036,
+      "max_overlap_v2_unlocked_mean": 0.185566,
+      "max_overlap_v2_missed_mean": 0.118452,
+      "bridge_sign_acc_count": 0,
+      "bridge_sign_acc_rate": 0.000000,
+      "chain2_cos_mean": 0.017977, "chain2_cos_sd": 0.055227
+    },
+    "RAW_QUADRATIC_ERA1": {
+      "feature_dim": 2080,
+      "retro_axis_cos_mean": 0.995045, "retro_axis_cos_sd": 0.001268,
+      "retro_pred_cos_mean": 0.219894, "retro_pred_cos_sd": 0.055354
+    },
+    "ONLINE_MLP_SEQUENTIAL": {
+      "after_e1_axis_cos_mean": 0.992847, "after_e1_axis_cos_sd": 0.002385,
+      "after_e1_pred_cos_mean": -0.010926, "after_e1_pred_cos_sd": 0.040907,
+      "after_e2_axis_cos_mean": 0.018599, "after_e2_axis_cos_sd": 0.013855,
+      "after_e2_pred_cos_mean": -0.003224, "after_e2_pred_cos_sd": 0.012777,
+      "after_e2_chain2_cos_mean": -0.009458, "after_e2_chain2_cos_sd": 0.037097
+    }
+  },
+  "null_controls": {
+    "LINEAR_ONLY_ERA1": {
+      "e1_fp_count": 0,
+      "retro_fp_count": 0,
+      "SpurRetro": 0.000000
+    },
+    "PURE_NULL_ERA1": {
+      "e1_fp_count": 0,
+      "retro_fp_count": 0,
+      "SpurRetro": 0.000000
+    }
+  }
+}

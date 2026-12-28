@@ -1,0 +1,67 @@
+{
+  "experiment": "c09_wave5b_recursive_depth3",
+  "D": 64,
+  "n_seeds": 32,
+  "N_obs": 320,
+  "N_test": 240,
+  "align_v2_u1": 0.65,
+  "alphas": [1.05, 0.9, 0.78],
+  "betas": [0.9, 0.9],
+  "noise_std": 0.15,
+  "comm_gamma": 1,
+  "ginibre_mult": [1.28, 1.28, 1.28],
+  "oof_z_thresh": [3.5, 3.5, 3.5],
+  "mlp_config": {"layers": 3, "hidden": [64, 64], "epochs": 140, "lr": 0.004, "weight_decay": 0.001, "optimizer": "adam"},
+  "arms": {
+    "RECURSIVE_PHI_I81": {
+      "S1_Ops": {"mean": 3.0000, "std": 0.0000},
+      "S2_Ops": {"mean": 1.0000, "std": 0.0000},
+      "S3_Ops": {"mean": 1.0000, "std": 0.0000},
+      "D2_AxisCos": {"mean": 0.9862, "std": 0.0052},
+      "D3_AxisCos": {"mean": 0.9511, "std": 0.0205},
+      "D3_PredCos": {"mean": 0.6618, "std": 0.0836},
+      "FullTransCos": {"mean": 0.7203, "std": 0.0238},
+      "CrossComm_Top1Acc": {"mean": 1.0000, "std": 0.0000},
+      "wall_ms": 193.59
+    },
+    "DEPTH2_ONLY": {
+      "S1_Ops": {"mean": 3.0000, "std": 0.0000},
+      "S2_Ops": {"mean": 1.0000, "std": 0.0000},
+      "S3_Ops": {"mean": 0.0000, "std": 0.0000},
+      "D2_AxisCos": {"mean": 0.9862, "std": 0.0052},
+      "D3_AxisCos": {"mean": 0.0000, "std": 0.0000},
+      "D3_PredCos": {"mean": 0.0000, "std": 0.0000},
+      "FullTransCos": {"mean": 0.6762, "std": 0.0222},
+      "wall_ms": 177.28
+    },
+    "SHAM_PHI_DEPTH3": {
+      "S1_Ops": {"mean": 3.0000, "std": 0.0000},
+      "S2_Ops": {"mean": 1.0000, "std": 0.0000},
+      "S3_Ops": {"mean": 0.0938, "std": 0.2915},
+      "D2_AxisCos": {"mean": 0.9862, "std": 0.0052},
+      "D3_AxisCos": {"mean": 0.0868, "std": 0.2704},
+      "D3_PredCos": {"mean": 0.0423, "std": 0.1446},
+      "FullTransCos": {"mean": 0.6780, "std": 0.0234},
+      "wall_ms": 179.51
+    },
+    "ONLINE_MLP_3LAYER": {
+      "S1_Ops": {"mean": 0.0000, "std": 0.0000},
+      "S2_Ops": {"mean": 0.0000, "std": 0.0000},
+      "S3_Ops": {"mean": 0.0000, "std": 0.0000},
+      "D2_AxisCos": {"mean": 0.0000, "std": 0.0000},
+      "D3_AxisCos": {"mean": 0.0000, "std": 0.0000},
+      "D3_PredCos": {"mean": 0.0098, "std": 0.0294},
+      "FullTransCos": {"mean": 0.5133, "std": 0.0206},
+      "wall_ms": 20220.58
+    }
+  },
+  "controls": {
+    "Depth2World_S1": {"mean": 3.0000, "std": 0.0000},
+    "Depth2World_S2": {"mean": 1.0000, "std": 0.0000},
+    "Depth2World_SpurS3": {"mean": 0.0000, "std": 0.0000},
+    "Null_SpurS1": {"mean": 0.0000, "std": 0.0000},
+    "Null_SpurS2": {"mean": 0.0000, "std": 0.0000},
+    "Null_SpurS3": {"mean": 0.0000, "std": 0.0000}
+  },
+  "total_wall_ms": 21264.10
+}
