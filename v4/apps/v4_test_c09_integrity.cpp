@@ -135,7 +135,7 @@ int main() {
     check(blob1.size() > 64u, "serialized V4SF v12 blob non-empty");
     uint32_t ver_hdr = 0;
     std::memcpy(&ver_hdr, blob1.data() + 4, 4);
-    check(ver_hdr == 12u, "V4SF header version == 12");
+    check(ver_hdr == 13u, "V4SF header version == 13");
 
     SignificanceField sf_restored(scfg);
     check(sf_restored.deserialize(blob1.data(), blob1.size()), "V4SF v12 deserialize succeeds");
@@ -157,10 +157,18 @@ int main() {
     // 3. Fail-closed header / trailer / corruption checks
     {
         auto bad = blob1;
-        uint32_t v11 = 11u;
-        std::memcpy(bad.data() + 4, &v11, 4);
+        uint32_t v12 = 12u;
+        std::memcpy(bad.data() + 4, &v12, 4);
         SignificanceField sft(scfg);
-        check(!sft.deserialize(bad.data(), bad.size()), "fail-closed reject v11 header");
+        check(!sft.deserialize(bad.data(), bad.size()), "fail-closed reject v12 header");
+    }
+    const size_t pos_v3c9 = find_magic(blob1, 0x39433356u);
+    check(pos_v3c9 != std::string::npos, "V3C9 trailer magic found");
+    if (pos_v3c9 != std::string::npos) {
+        auto bad = blob1;
+        bad[pos_v3c9] ^= 0xFFu;
+        SignificanceField sft(scfg);
+        check(!sft.deserialize(bad.data(), bad.size()), "fail-closed reject corrupted V3C9 magic");
     }
     const size_t pos_v2c9 = find_magic(blob1, 0x39433256u);
     check(pos_v2c9 != std::string::npos, "V2C9 trailer magic found");
@@ -252,17 +260,95 @@ int main() {
     }
     auto nst = sf_null.stats();
     check(nst.c09_bilin_ops == 0u, "isotropic null world extracts 0 bilinear ops");
+    check(nst.c09_meta_phi_ops == 0u, "isotropic null world extracts 0 meta-phi ops");
     check(nst.c09_phi_dim == 0u, "isotropic null world keeps phi_dim == 0");
     check(nst.c09_comm_links == 0ULL, "isotropic null world creates 0 commutator links");
     check(nst.c08_durable_slots == 0u, "isotropic null world creates 0 durable slots");
 
-    std::printf("[C09 INTEGRITY] %d passed, %d failed (bilin_ops=%u, phi_dim=%u, comm_links=%llu, bilin_hits=%llu, dur_hits=%llu, xwakes=%llu, merges=%llu, null_bops=%u)\n",
-                g_pass, g_fail, st1.c09_bilin_ops, st1.c09_phi_dim,
+    // 7. Live I79 Meta-Phi extraction + I80 Covariant Parallel Transport across Era 1 -> Era 2 rotation!
+    {
+        SignificanceField sf_mp(scfg);
+        std::mt19937 mrng(77701);
+        std::normal_distribution<float> mnd(0.0f, 1.0f);
+        auto mk_orth = [&](std::vector<std::vector<float>>& B, size_t k) {
+            B.assign(k, std::vector<float>(256u, 0.0f));
+            for (size_t i = 0; i < k; ++i) {
+                for (float& x : B[i]) x = mnd(mrng);
+                for (size_t j = 0; j < i; ++j) {
+                    double d = 0.0;
+                    for (size_t c = 0; c < 256u; ++c) d += B[i][c] * B[j][c];
+                    for (size_t c = 0; c < 256u; ++c) B[i][c] -= static_cast<float>(d) * B[j][c];
+                }
+                double n2 = 0.0;
+                for (float x : B[i]) n2 += x * x;
+                float inv = 1.0f / static_cast<float>(std::sqrt(n2 + 1e-12));
+                for (float& x : B[i]) x *= inv;
+            }
+        };
+        std::vector<std::vector<float>> B;
+        mk_orth(B, 6u); // B[0]=v1, B[1]=v2, B[2]=u1, B[3]=u2, B[4]=u_meta, B[5]=v3
+        uint64_t mt = 1000ULL, mseq = 1ULL;
+        auto push_era = [&](bool era2) {
+            const float th = era2 ? 0.61f : 0.0f; // 35-deg rotation in Era 2!
+            const float ct = std::cos(th), st = std::sin(th);
+            for (int i = 0; i < 64; ++i) {
+                float a1 = mnd(mrng), a2 = mnd(mrng), a3 = era2 ? mnd(mrng) : 0.0f;
+                float zp[256]{}, zc[256]{};
+                for (int d = 0; d < 256; ++d) {
+                    zp[d] = a1 * B[0][d] + a2 * B[1][d] + a3 * B[5][d] + 0.12f * mnd(mrng);
+                }
+                double n2 = 0.0; for (float x : zp) n2 += x * x;
+                float invp = 1.0f / static_cast<float>(std::sqrt(n2 + 1e-12));
+                for (float& x : zp) x *= invp;
+                float p1 = 0.0f, p2 = 0.0f;
+                for (int d = 0; d < 256; ++d) { p1 += zp[d] * B[0][d]; p2 += zp[d] * B[1][d]; }
+                float r1 = ct * p1 + st * p2, r2 = -st * p1 + ct * p2;
+                for (int d = 0; d < 256; ++d) {
+                    zc[d] = zp[d] + 0.70f * r1 * B[2][d] + 0.55f * r2 * B[3][d] + 0.85f * (p1 * p2) * B[4][d];
+                }
+                double nc = 0.0; for (float x : zc) nc += x * x;
+                float invc = 1.0f / static_cast<float>(std::sqrt(nc + 1e-12));
+                for (float& x : zc) x *= invc;
+                sf_mp.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, mt, mseq++);
+                mt += 400ULL;
+            }
+            for (int sw = 0; sw < 30; ++sw) {
+                mt += 250ULL;
+                (void)sf_mp.maybe_retrograde_sweep(mt, mseq);
+            }
+        };
+        push_era(false); // Era 1: extract Stage-1 + Stage-2 Meta-Phi
+        auto smp1 = sf_mp.stats();
+        check(smp1.c09_bilin_ops >= 2u, "Era-1 synthetic extracts >=2 bilinear ops");
+        check(smp1.c09_meta_phi_ops >= 1u, "Era-1 synthetic extracts >=1 live Stage-2 Meta-Phi op");
+        push_era(true);  // Era 2: rotate Stage-1 35 deg -> triggers I83 Polar Isometric Covariant Parallel Transport!
+        auto smp2 = sf_mp.stats();
+        check(smp2.c09_covariant_transports >= 1ULL, "Era-2 rotation triggers live I83 polar covariant parallel transport");
+        check(std::isfinite(smp2.c09_mean_transport_loss) &&
+              smp2.c09_mean_transport_loss >= 0.0f && smp2.c09_mean_transport_loss <= 1.0f,
+              "Grassmannian transport loss tau_grass is finite and in [0, 1]");
+        // Non-empty V3C9 round-trip + fail-closed truncation check on sf_mp (where meta_phi_ops >= 1!)
+        std::vector<uint8_t> mp_blob;
+        sf_mp.serialize(mp_blob);
+        SignificanceField sf_mp_rt(scfg);
+        check(sf_mp_rt.deserialize(mp_blob.data(), mp_blob.size()), "V3C9 non-empty Meta-Phi blob deserializes cleanly");
+        std::vector<uint8_t> mp_blob2;
+        sf_mp_rt.serialize(mp_blob2);
+        check(mp_blob == mp_blob2, "V3C9 non-empty Meta-Phi round-trip is byte-exact");
+        auto smp_rt = sf_mp_rt.stats();
+        check(smp_rt.c09_meta_phi_ops == smp2.c09_meta_phi_ops, "V3C9 round-trip preserves meta_phi_ops count");
+        // Truncated V3C9 must fail closed
+        SignificanceField sf_mp_trunc(scfg);
+        check(!sf_mp_trunc.deserialize(mp_blob.data(), mp_blob.size() - 4u), "truncated V3C9 trailer fails closed");
+    }
+
+    std::printf("[C09 INTEGRITY] %d passed, %d failed (bilin_ops=%u, phi_dim=%u, meta_phi=%u, comm_links=%llu, bilin_hits=%llu, dur_hits=%llu, xwakes=%llu, merges=%llu, null_bops=%u, null_mphi=%u)\n",
+                g_pass, g_fail, st1.c09_bilin_ops, st1.c09_phi_dim, st1.c09_meta_phi_ops,
                 static_cast<unsigned long long>(st1.c09_comm_links),
                 static_cast<unsigned long long>(st1.c09_bilin_pred_hits),
                 static_cast<unsigned long long>(st1.c09_durable_read_hits),
                 static_cast<unsigned long long>(st1.c08_cross_region_wakes),
                 static_cast<unsigned long long>(st1.c09_region_merges),
-                nst.c09_bilin_ops);
+                nst.c09_bilin_ops, nst.c09_meta_phi_ops);
     return (g_fail == 0) ? 0 : 1;
 }

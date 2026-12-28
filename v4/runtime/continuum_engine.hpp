@@ -530,6 +530,10 @@ struct EngineMetrics {
     uint64_t c09_durable_read_hits       = 0;
     uint64_t c09_region_merges           = 0;
     float    c09_max_comm_j              = 0.0f;
+    uint32_t c09_meta_phi_ops            = 0u;
+    uint64_t c09_covariant_transports    = 0;
+    float    c09_mean_transport_loss     = 0.0f;
+    uint64_t c09_meta_phi_pred_hits      = 0;
 
     std::string backend_name;
     std::string device_name;

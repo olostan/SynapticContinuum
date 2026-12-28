@@ -1,0 +1,63 @@
+{
+  "experiment": "c09_wave5a_covariant_transport",
+  "hypothesis": "I80",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "D": 64,
+  "n_seeds": 32,
+  "N_era1": 240,
+  "N_era2": 240,
+  "N_era3": 240,
+  "N_test": 240,
+  "theta_deg": 35.0000,
+  "M_cap": 3,
+  "K_anc": 16,
+  "noise_std": 0.1500,
+  "transport_lam": 0.0010,
+  "mlp_ewc_config": {"hidden": 64, "epochs": 180, "lr": 0.0040, "weight_decay": 0.0010, "ewc_lambda": 40.0000, "optimizer": "adam"},
+  "arms": {
+    "COVARIANT_TRANSPORT_I80": {
+      "Era1_Retain": {"mean": 0.7464, "std": 0.0452},
+      "CrossEra_Unlock": {"mean": 0.7308, "std": 0.0552},
+      "Evict_Era1Retain": {"mean": 0.7676, "std": 0.0461},
+      "Evict_NewCap": {"mean": 0.8891, "std": 0.0157}
+    },
+    "FREEZE_AND_APPEND": {
+      "Era1_Retain": {"mean": 0.7676, "std": 0.0462},
+      "CrossEra_Unlock": {"mean": 0.7555, "std": 0.0525},
+      "Evict_Era1Retain": {"mean": 0.7676, "std": 0.0462},
+      "Evict_NewCap": {"mean": 0.0788, "std": 0.0342}
+    },
+    "ANCHOR_REGROUND": {
+      "Era1_Retain": {"mean": 0.4901, "std": 0.2059},
+      "CrossEra_Unlock": {"mean": 0.7308, "std": 0.0552},
+      "Evict_Era1Retain": {"mean": 0.7674, "std": 0.0458},
+      "Evict_NewCap": {"mean": 0.8891, "std": 0.0157}
+    },
+    "NAIVE_NO_TRANSPORT": {
+      "Era1_Retain": {"mean": -0.0643, "std": 0.2466},
+      "CrossEra_Unlock": {"mean": 0.7308, "std": 0.0552},
+      "Evict_Era1Retain": {"mean": 0.1570, "std": 0.1474},
+      "Evict_NewCap": {"mean": 0.8871, "std": 0.0157}
+    },
+    "ONLINE_MLP_EWC": {
+      "Era1_Retain": {"mean": 0.0155, "std": 0.0183},
+      "CrossEra_Unlock": {"mean": 0.0019, "std": 0.0185},
+      "Evict_Era1Retain": {"mean": 0.0130, "std": 0.0215},
+      "Evict_NewCap": {"mean": 0.4837, "std": 0.0296}
+    }
+  },
+  "diagnostics": {
+    "subspace_overlap_e2": {"mean": 0.7908, "std": 0.0311},
+    "transport_loss_e2": {"mean": 0.0012, "std": 0.0001},
+    "transport_loss_evict_load": {"mean": 0.3293, "std": 0.0432},
+    "transport_loss_evict_idle": {"mean": 0.0250, "std": 0.0112},
+    "idle_recycled_rate_i80": 1.0000,
+    "idle_recycled_rate_anc": 1.0000,
+    "idle_recycled_rate_naive": 0.0000
+  },
+  "timing_ms": {
+    "structural_arms_cpu_ms": 666.61,
+    "mlp_ewc_gpu_ms": 2550.21,
+    "total_wall_ms": 3269.39
+  }
+}

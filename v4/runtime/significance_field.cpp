@@ -64,7 +64,86 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 12u;          // V4SF v12: C09 Active Functional Geometry (bilinear ops, Phi(x) lens, commutator J, sparse durable readout, async local rest & merge)
+constexpr uint32_t kV4SFVersion = 13u;          // V4SF v13: C09 Active Functional Geometry + live I79 Meta-Phi + I80 Covariant Parallel Transport
+
+// C09 (I83): Polar/Procrustes Partial-Isometry Parallel Transport (up to 8x8).
+// Given empirical overlap R [m x n] = V_new^T V_old, decomposes R^T R = V Sigma^2 V^T via
+// symmetric Jacobi eigensolver and forms P = U_keep V_keep^T [m x n] (sigma_k > sigma_cut)
+// and retained subspace projector Pi_keep = V_keep V_keep^T [n x n].
+// Eliminates O(sigma^{-2T}) exponential scale blowup of raw pseudoinverse R^+ across lifelong eras.
+inline uint32_t polar_partial_isometry_small(
+    const float* R_ov, uint32_t m, uint32_t n, float sigma_cut,
+    float* P_out, float* Pi_out) {
+    if (m == 0u || n == 0u || m > 8u || n > 8u) return 0u;
+    std::memset(P_out, 0, sizeof(float) * m * n);
+    std::memset(Pi_out, 0, sizeof(float) * n * n);
+    double G[8][8]{};
+    double V[8][8]{};
+    for (uint32_t i = 0; i < n; ++i) {
+        V[i][i] = 1.0;
+        for (uint32_t j = 0; j < n; ++j) {
+            double s = 0.0;
+            for (uint32_t a = 0; a < m; ++a)
+                s += static_cast<double>(R_ov[a * n + i]) * static_cast<double>(R_ov[a * n + j]);
+            G[i][j] = s;
+        }
+    }
+    // Symmetric Jacobi eigensolver (n <= 8 -> converges to ~1e-13 in <= 40 sweeps)
+    for (int sweep = 0; sweep < 40; ++sweep) {
+        double off = 0.0;
+        for (uint32_t p = 0; p < n; ++p)
+            for (uint32_t q = p + 1u; q < n; ++q)
+                off += std::fabs(G[p][q]);
+        if (off < 1e-13) break;
+        for (uint32_t p = 0; p < n; ++p) {
+            for (uint32_t q = p + 1u; q < n; ++q) {
+                const double gpq = G[p][q];
+                if (std::fabs(gpq) < 1e-15) continue;
+                const double tau = (G[q][q] - G[p][p]) / (2.0 * gpq);
+                const double t = (tau >= 0.0) ? (1.0 / (tau + std::sqrt(1.0 + tau * tau)))
+                                              : (-1.0 / (-tau + std::sqrt(1.0 + tau * tau)));
+                const double c = 1.0 / std::sqrt(1.0 + t * t);
+                const double s = t * c;
+                const double gpp = G[p][p], gqq = G[q][q];
+                G[p][p] = gpp - t * gpq;
+                G[q][q] = gqq + t * gpq;
+                G[p][q] = G[q][p] = 0.0;
+                for (uint32_t r = 0; r < n; ++r) {
+                    if (r == p || r == q) continue;
+                    const double grp = G[r][p], grq = G[r][q];
+                    G[r][p] = G[p][r] = c * grp - s * grq;
+                    G[r][q] = G[q][r] = s * grp + c * grq;
+                }
+                for (uint32_t r = 0; r < n; ++r) {
+                    const double vrp = V[r][p], vrq = V[r][q];
+                    V[r][p] = c * vrp - s * vrq;
+                    V[r][q] = s * vrp + c * vrq;
+                }
+            }
+        }
+    }
+    uint32_t kept = 0u;
+    const double cut2 = std::max(static_cast<double>(sigma_cut) * static_cast<double>(sigma_cut), 1e-12);
+    for (uint32_t k = 0; k < n; ++k) {
+        if (!std::isfinite(G[k][k]) || G[k][k] <= cut2) continue;
+        const double inv_sig = 1.0 / std::sqrt(G[k][k]);
+        double u_k[8]{};
+        for (uint32_t a = 0; a < m; ++a) {
+            double s = 0.0;
+            for (uint32_t c = 0; c < n; ++c)
+                s += static_cast<double>(R_ov[a * n + c]) * V[c][k];
+            u_k[a] = s * inv_sig;
+        }
+        for (uint32_t a = 0; a < m; ++a)
+            for (uint32_t c = 0; c < n; ++c)
+                P_out[a * n + c] += static_cast<float>(u_k[a] * V[c][k]);
+        for (uint32_t i = 0; i < n; ++i)
+            for (uint32_t j = 0; j < n; ++j)
+                Pi_out[i * n + j] += static_cast<float>(V[i][k] * V[j][k]);
+        ++kept;
+    }
+    return kept;
+}
 
 // C08 (I67): Rotation-invariant subspace-weighted cosine <a, b>_{G} where G = (1-alpha)*I + alpha * U U^T
 inline float subspace_cos_n(const float U[2][64], float alpha, const float* a, const float* b, uint32_t n) {
@@ -198,6 +277,7 @@ void SignificanceField::clear() {
     atomic_scope_rejects_.store(0ULL, std::memory_order_relaxed);
     atomic_bilin_pred_hits_.store(0ULL, std::memory_order_relaxed);
     atomic_durable_read_hits_.store(0ULL, std::memory_order_relaxed);
+    atomic_meta_phi_pred_hits_.store(0ULL, std::memory_order_relaxed);
 }
 
 void SignificanceField::update_mu(ContextBank& b, const float z[V4_DIM]) {
@@ -508,6 +588,30 @@ void SignificanceField::eval_basis_ops_locked(const ContextBank& b,
                     tot_app += std::fabs(coeff);
                     for (uint32_t d = 0; d < V4_DIM; ++d) d_bilin[d] += coeff * bo.u_eff_256[d];
                 }
+            }
+            // C09 (V4SF v13.1): Add Stage-2 Meta-Phi nonlinear contribution inside OP 2 (ASSOC)
+            // alongside bilinear ops so MetaLawRouter learns when to trust it (zero forced uncentered overshoot!).
+            if (b.meta_phi_count > 0u && b.bilin_op_count >= 2u) {
+                float phi_q[ContextBank::kMaxBilinOps]{};
+                const uint32_t M_b = std::min<uint32_t>(b.bilin_op_count, static_cast<uint32_t>(ContextBank::kMaxBilinOps));
+                for (uint32_t m = 0; m < M_b; ++m)
+                    phi_q[m] = b.bilin_ops[m].active ? dot_n(b.bilin_ops[m].v_dom, xq, kCDim) : 0.0f;
+                bool any_mp = false;
+                for (uint32_t mp = 0; mp < b.meta_phi_count && mp < ContextBank::kMaxMetaPhiOps; ++mp) {
+                    const auto& mo = b.meta_phi_ops[mp];
+                    if (!mo.active || mo.is_observed != 0u) continue;
+                    double qval = 0.0;
+                    for (uint32_t a = 0; a < M_b; ++a)
+                        for (uint32_t c = 0; c < M_b; ++c)
+                            qval += static_cast<double>(phi_q[a]) * static_cast<double>(mo.Q_form[a * ContextBank::kMaxBilinOps + c]) * static_cast<double>(phi_q[c]);
+                    const float mc = v4_clamp(static_cast<float>(qval) * 0.65f, -0.8f, 0.8f);
+                    if (std::fabs(mc) > 0.02f) {
+                        any_mp = true;
+                        tot_app += std::fabs(mc);
+                        for (uint32_t d = 0; d < V4_DIM; ++d) d_bilin[d] += mc * mo.u_meta_256[d];
+                    }
+                }
+                if (any_mp) atomic_meta_phi_pred_hits_.fetch_add(1ULL, std::memory_order_relaxed);
             }
             const float dn = norm_n(d_bilin, V4_DIM);
             if (dn > 0.02f) {
@@ -1649,6 +1753,19 @@ void SignificanceField::refresh_stats_locked() {
         stats_.c09_bilin_ops = tot_bop;
         stats_.c09_phi_dim   = 2u * tot_bop;
         stats_.c09_max_comm_j = max_cj;
+        // C09 (V4SF v13, I79+I80): Export active Stage-2 Meta-Phi ops & mean covariant transport residual
+        uint32_t tot_mphi = 0u;
+        double tloss_sum = 0.0;
+        for (const auto& bk : banks_) {
+            for (uint32_t m = 0; m < bk.meta_phi_count && m < ContextBank::kMaxMetaPhiOps; ++m) {
+                if (bk.meta_phi_ops[m].active) {
+                    ++tot_mphi;
+                    tloss_sum += static_cast<double>(bk.meta_phi_ops[m].trans_loss);
+                }
+            }
+        }
+        stats_.c09_meta_phi_ops = tot_mphi;
+        stats_.c09_mean_transport_loss = (tot_mphi > 0u) ? static_cast<float>(tloss_sum / static_cast<double>(tot_mphi)) : 0.0f;
     }
 }
 
@@ -2527,8 +2644,9 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                     const float has_synth  = (b.synth_count > 0u) ? 1.0f : 0.0f;
 
                     // C09 (I76+I77): Extract Bilinear Domain-Coupled Operators (u_m v_m^T) & Gauge-Invariant Commutator J[m,n]
-                    // Uses exact finite-sample Ginibre null edge 2/sqrt(N*D) * 1.45 -> 0 FP in isotropic noise!
-                    if (cfg_.c09_func_geom && b.bilin_dirty && b.obs_transitions.size() >= 10u) {
+                    // Runs ONLY during genuine silence (sensory_drive_ema < 0.25f) so active reading uses fast O(M) phi_w
+                    // adaptation without mid-reading SVD churn, and covariant transport runs cleanly once per era!
+                    if (cfg_.c09_func_geom && b.bilin_dirty && b.sensory_drive_ema < 0.25f && b.obs_transitions.size() >= 10u) {
                         b.bilin_dirty = 0u;
                         const size_t Ntr = b.obs_transitions.size();
                         std::vector<float> X_prev(Ntr * kCDim, 0.0f);
@@ -2646,8 +2764,78 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 ++new_cnt;
                             }
                             if (new_cnt > 0u) {
+                                // C09 (I80+I83): Polar/Procrustes Partial-Isometry Covariant Parallel Transport
+                                // across Stage-1 basis evolution V_old -> V_new:
+                                //   R = V_new^T V_old = U Sigma V^T,  P = U_keep V_keep^T (sigma > 0.25),
+                                //   Q_new = P Q_old P^T  (exact partial isometry: ||Q_new||_F <= ||Q_old||_F,
+                                //   zero O(sigma^{-2T}) scale blowup across lifelong eras),
+                                //   tau_grass = 1 - ||Pi_keep Q_old Pi_keep||_F^2 / ||Q_old||_F^2.
+                                const uint32_t old_cnt = std::min<uint32_t>(b.bilin_op_count, static_cast<uint32_t>(ContextBank::kMaxBilinOps));
+                                if (!cfg_.c09_op_sham && old_cnt >= 2u && new_cnt >= 2u && b.meta_phi_count > 0u) {
+                                    float R_ov[ContextBank::kMaxBilinOps * ContextBank::kMaxBilinOps]{}; // [new_cnt x old_cnt]
+                                    for (uint32_t a = 0; a < new_cnt; ++a)
+                                        for (uint32_t c = 0; c < old_cnt; ++c)
+                                            R_ov[a * old_cnt + c] = dot_n(new_ops[a].v_dom, b.bilin_ops[c].v_dom, kCDim);
+                                    float P_iso[ContextBank::kMaxBilinOps * ContextBank::kMaxBilinOps]{}; // [new_cnt x old_cnt]
+                                    float Pi_keep[ContextBank::kMaxBilinOps * ContextBank::kMaxBilinOps]{}; // [old_cnt x old_cnt]
+                                    const uint32_t kept = polar_partial_isometry_small(R_ov, new_cnt, old_cnt, 0.25f, P_iso, Pi_keep);
+                                    if (kept > 0u) {
+                                        for (uint32_t mp = 0; mp < b.meta_phi_count && mp < ContextBank::kMaxMetaPhiOps; ++mp) {
+                                            auto& mo = b.meta_phi_ops[mp];
+                                            if (!mo.active) continue;
+                                            float Q_new[ContextBank::kMaxBilinOps * ContextBank::kMaxBilinOps]{};
+                                            for (uint32_t a = 0; a < new_cnt; ++a) {
+                                                for (uint32_t c = 0; c < new_cnt; ++c) {
+                                                    double s = 0.0;
+                                                    for (uint32_t i = 0; i < old_cnt; ++i)
+                                                        for (uint32_t j = 0; j < old_cnt; ++j)
+                                                            s += static_cast<double>(P_iso[a * old_cnt + i]) *
+                                                                 static_cast<double>(mo.Q_form[i * ContextBank::kMaxBilinOps + j]) *
+                                                                 static_cast<double>(P_iso[c * old_cnt + j]);
+                                                    Q_new[a * ContextBank::kMaxBilinOps + c] = v4_clamp(static_cast<float>(s), -5.0f, 5.0f);
+                                                }
+                                            }
+                                            // Self-monitored Grassmannian curvature tau_grass = 1 - ||Pi Q_old Pi||_F^2 / ||Q_old||_F^2
+                                            double q_norm2 = 0.0, proj_norm2 = 0.0;
+                                            for (uint32_t i = 0; i < old_cnt; ++i) {
+                                                for (uint32_t j = 0; j < old_cnt; ++j) {
+                                                    const double qij = static_cast<double>(mo.Q_form[i * ContextBank::kMaxBilinOps + j]);
+                                                    q_norm2 += qij * qij;
+                                                    double pr = 0.0;
+                                                    for (uint32_t p = 0; p < old_cnt; ++p)
+                                                        for (uint32_t q = 0; q < old_cnt; ++q)
+                                                            pr += static_cast<double>(Pi_keep[i * old_cnt + p]) *
+                                                                  static_cast<double>(mo.Q_form[p * ContextBank::kMaxBilinOps + q]) *
+                                                                  static_cast<double>(Pi_keep[q * old_cnt + j]);
+                                                    proj_norm2 += pr * pr;
+                                                }
+                                            }
+                                            const double tau_g = (q_norm2 > 1e-12) ? (1.0 - proj_norm2 / q_norm2) : 0.0;
+                                            std::memcpy(mo.Q_form, Q_new, sizeof(mo.Q_form));
+                                            mo.trans_loss = v4_clamp(static_cast<float>(tau_g), 0.0f, 1.0f);
+                                            stats_.c09_covariant_transports += 1ULL;
+                                        }
+                                    } else {
+                                        // Complete orthogonal subspace drift (kept == 0): invalidate stale-basis Q_form cleanly!
+                                        for (uint32_t mp = 0; mp < b.meta_phi_count && mp < ContextBank::kMaxMetaPhiOps; ++mp) {
+                                            auto& mo = b.meta_phi_ops[mp];
+                                            mo.active = 0u;
+                                            std::memset(mo.Q_form, 0, sizeof(mo.Q_form));
+                                            mo.trans_loss = 1.0f;
+                                        }
+                                    }
+                                } else if (!cfg_.c09_op_sham && old_cnt < 2u && b.meta_phi_count > 0u) {
+                                    // Previous Stage-1 rank dropped < 2; clear stale Meta-Phi before replacing basis
+                                    for (uint32_t mp = 0; mp < b.meta_phi_count && mp < ContextBank::kMaxMetaPhiOps; ++mp) {
+                                        auto& mo = b.meta_phi_ops[mp];
+                                        mo.active = 0u;
+                                        std::memset(mo.Q_form, 0, sizeof(mo.Q_form));
+                                        mo.trans_loss = 1.0f;
+                                    }
+                                }
                                 for (uint32_t m = 0; m < ContextBank::kMaxBilinOps; ++m) b.bilin_ops[m] = new_ops[m];
                                 b.bilin_op_count = new_cnt;
+                                b.meta_phi_dirty = 1u;
                                 std::memset(b.comm_J, 0, sizeof(b.comm_J));
                                 for (uint32_t m = 0; m < new_cnt; ++m) {
                                     for (uint32_t n = 0; n < new_cnt; ++n) {
@@ -2655,6 +2843,160 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                             dot_n(b.bilin_ops[n].v_dom, b.bilin_ops[m].u_eff, kCDim);
                                     }
                                 }
+                                c08_acted = true;
+                                bank_version_.fetch_add(1ULL, std::memory_order_release);
+                            }
+                        }
+                    }
+
+                    // C09 (V4SF v13, I79): Live Stage-2 Meta-Phi Nonlinear Extraction on Phi^(1) (x) Phi^(1)!
+                    // Runs ONLY during genuine silence (sensory_drive_ema < 0.25f) after Stage-1 bilinear ops mature (M >= 2);
+                    // strictly rectangular Ginibre-gated (1.50x + sup >= 5) -> 0 FP in linear/null worlds!
+                    if (cfg_.c09_func_geom && b.meta_phi_dirty && b.sensory_drive_ema < 0.25f &&
+                        b.bilin_op_count >= 2u && b.obs_transitions.size() >= 14u) {
+                        b.meta_phi_dirty = 0u;
+                        const uint32_t M_s1 = std::min<uint32_t>(b.bilin_op_count, static_cast<uint32_t>(ContextBank::kMaxBilinOps));
+                        const uint32_t P_dim = (M_s1 * (M_s1 + 1u)) / 2u; // <= 36
+                        const size_t Ntr = b.obs_transitions.size();
+                        std::vector<float> R_res;
+                        std::vector<float> P_feat;
+                        std::vector<size_t> idx_map;
+                        R_res.reserve(Ntr * kCDim);
+                        P_feat.reserve(Ntr * P_dim);
+                        idx_map.reserve(Ntr);
+                        for (size_t i = 0; i < Ntr; ++i) {
+                            const auto& ot = b.obs_transitions[i];
+                            if (ot.is_observed == 0u) continue;
+                            if (seq_cap > 0ULL && ot.dst_seq > seq_cap) continue;
+                            const float pr = dot_n(ot.delta, ot.x_prev, kCDim);
+                            float dor[kCDim]{};
+                            for (uint32_t d = 0; d < kCDim; ++d) dor[d] = ot.delta[d] - pr * ot.x_prev[d];
+                            if (norm_n(dor, kCDim) < 0.15f) continue;
+                            normalize_n(dor, kCDim);
+                            // Gen-1 residual r_i = dor - sum_m sigma_m <v_m, x_i> u_m
+                            float phi_i[ContextBank::kMaxBilinOps]{};
+                            for (uint32_t m = 0; m < M_s1; ++m) {
+                                phi_i[m] = b.bilin_ops[m].active ? dot_n(b.bilin_ops[m].v_dom, ot.x_prev, kCDim) : 0.0f;
+                                const float sc = b.bilin_ops[m].sigma * phi_i[m];
+                                for (uint32_t d = 0; d < kCDim; ++d) dor[d] -= sc * b.bilin_ops[m].u_eff[d];
+                            }
+                            if (norm_n(dor, kCDim) < 0.10f) continue;
+                            normalize_n(dor, kCDim);
+                            for (uint32_t d = 0; d < kCDim; ++d) R_res.push_back(dor[d]);
+                            for (uint32_t a = 0; a < M_s1; ++a)
+                                for (uint32_t c = a; c < M_s1; ++c)
+                                    P_feat.push_back(phi_i[a] * phi_i[c]);
+                            idx_map.push_back(i);
+                        }
+                        const size_t Nv = idx_map.size();
+                        if (Nv >= 14u && P_dim >= 3u) {
+                            // Center & unit-normalize pairwise product rows
+                            std::vector<float> p_mean(P_dim, 0.0f);
+                            for (size_t i = 0; i < Nv; ++i)
+                                for (uint32_t p = 0; p < P_dim; ++p) p_mean[p] += P_feat[i * P_dim + p] / static_cast<float>(Nv);
+                            for (size_t i = 0; i < Nv; ++i) {
+                                float* row = &P_feat[i * P_dim];
+                                for (uint32_t p = 0; p < P_dim; ++p) row[p] -= p_mean[p];
+                                normalize_n(row, P_dim);
+                            }
+                            // Cross-covariance C2 [64 x P_dim]
+                            std::vector<float> C2(kCDim * P_dim, 0.0f);
+                            const float inv_nv = 1.0f / static_cast<float>(Nv);
+                            for (size_t i = 0; i < Nv; ++i) {
+                                const float* rr = &R_res[i * kCDim];
+                                const float* pp = &P_feat[i * P_dim];
+                                for (uint32_t d = 0; d < kCDim; ++d) {
+                                    const float rd = rr[d] * inv_nv;
+                                    float* crow = &C2[d * P_dim];
+                                    for (uint32_t p = 0; p < P_dim; ++p) crow[p] += rd * pp[p];
+                                }
+                            }
+                            const float rect_gin = (std::sqrt(static_cast<float>(kCDim)) + std::sqrt(static_cast<float>(P_dim))) /
+                                                   std::sqrt(static_cast<float>(Nv) * static_cast<float>(kCDim) * static_cast<float>(P_dim));
+                            const float gate2 = 1.50f * rect_gin;
+                            for (uint32_t k = 0; k < 2u; ++k) {
+                                float w_p[36]{}, u_m[kCDim]{};
+                                for (uint32_t p = 0; p < P_dim; ++p) w_p[p] = std::cos(static_cast<float>((k + 1u) * 13u + p * 5u) * 0.41f);
+                                normalize_n(w_p, P_dim);
+                                float sig2 = 0.0f;
+                                for (int it = 0; it < 16; ++it) {
+                                    for (uint32_t d = 0; d < kCDim; ++d) u_m[d] = dot_n(&C2[d * P_dim], w_p, P_dim);
+                                    sig2 = norm_n(u_m, kCDim);
+                                    if (sig2 < 1e-7f) break;
+                                    normalize_n(u_m, kCDim);
+                                    std::memset(w_p, 0, sizeof(float) * P_dim);
+                                    for (uint32_t d = 0; d < kCDim; ++d) {
+                                        const float ud = u_m[d];
+                                        const float* crow = &C2[d * P_dim];
+                                        for (uint32_t p = 0; p < P_dim; ++p) w_p[p] += ud * crow[p];
+                                    }
+                                    sig2 = norm_n(w_p, P_dim);
+                                    if (sig2 < 1e-7f) break;
+                                    normalize_n(w_p, P_dim);
+                                }
+                                if (sig2 < gate2) break;
+                                // Deflate C2
+                                for (uint32_t d = 0; d < kCDim; ++d) {
+                                    const float su = sig2 * u_m[d];
+                                    float* crow = &C2[d * P_dim];
+                                    for (uint32_t p = 0; p < P_dim; ++p) crow[p] -= su * w_p[p];
+                                }
+                                // Check empirical support & build 256D tangential u_meta_256
+                                uint32_t sup2 = 0u;
+                                float u256_m[V4_DIM]{};
+                                for (size_t i = 0; i < Nv; ++i) {
+                                    const float ap = dot_n(&P_feat[i * P_dim], w_p, P_dim);
+                                    const float au = dot_n(&R_res[i * kCDim], u_m, kCDim);
+                                    if (ap * au > 0.04f) {
+                                        ++sup2;
+                                        for (uint32_t d = 0; d < V4_DIM; ++d)
+                                            u256_m[d] += ap * b.obs_transitions[idx_map[i]].z_delta_256[d];
+                                    }
+                                }
+                                if (sup2 < 5u) continue;
+                                normalize_n(u256_m, V4_DIM);
+                                // Avoid duplicating an already-transported MetaPhiNode with same u_meta
+                                bool dup_m = false;
+                                for (uint32_t em = 0; em < b.meta_phi_count && em < ContextBank::kMaxMetaPhiOps; ++em) {
+                                    if (b.meta_phi_ops[em].active && std::fabs(dot_n(b.meta_phi_ops[em].u_meta, u_m, kCDim)) >= 0.80f) {
+                                        dup_m = true; break;
+                                    }
+                                }
+                                if (dup_m) continue;
+                                uint32_t mslot = b.meta_phi_count;
+                                if (mslot >= ContextBank::kMaxMetaPhiOps) {
+                                    mslot = 0u;
+                                    for (uint32_t em = 1u; em < ContextBank::kMaxMetaPhiOps; ++em)
+                                        if (b.meta_phi_ops[em].sigma < b.meta_phi_ops[mslot].sigma) mslot = em;
+                                } else {
+                                    b.meta_phi_count += 1u;
+                                }
+                                auto& mo = b.meta_phi_ops[mslot];
+                                mo = ContextBank::MetaPhiNode{};
+                                uint32_t pidx = 0u;
+                                for (uint32_t a = 0; a < M_s1; ++a) {
+                                    for (uint32_t c = a; c < M_s1; ++c) {
+                                        const float wv = w_p[pidx++];
+                                        if (a == c) {
+                                            mo.Q_form[a * ContextBank::kMaxBilinOps + c] = wv;
+                                        } else {
+                                            mo.Q_form[a * ContextBank::kMaxBilinOps + c] = 0.5f * wv;
+                                            mo.Q_form[c * ContextBank::kMaxBilinOps + a] = 0.5f * wv;
+                                        }
+                                    }
+                                }
+                                if (cfg_.c09_op_sham) {
+                                    rand_unit_vec(sham_rng_, mo.u_meta, kCDim);
+                                    rand_unit_vec(sham_rng_, mo.u_meta_256, V4_DIM);
+                                } else {
+                                    std::memcpy(mo.u_meta, u_m, sizeof(mo.u_meta));
+                                    std::memcpy(mo.u_meta_256, u256_m, sizeof(mo.u_meta_256));
+                                }
+                                mo.sigma = sig2;
+                                mo.mp_ratio = sig2 / v4_maxf(1e-6f, rect_gin);
+                                mo.op_id = b.next_op_id++;
+                                mo.is_observed = 0u; // STRICT non-circularity invariant!
+                                mo.active = 1u;
                                 c08_acted = true;
                                 bank_version_.fetch_add(1ULL, std::memory_order_release);
                             }
@@ -4685,6 +5027,7 @@ SignificanceStats SignificanceField::stats() const {
     s.scope_domain_rejects += atomic_scope_rejects_.load(std::memory_order_relaxed);
     s.c09_bilin_pred_hits += atomic_bilin_pred_hits_.load(std::memory_order_relaxed);
     s.c09_durable_read_hits += atomic_durable_read_hits_.load(std::memory_order_relaxed);
+    s.c09_meta_phi_pred_hits += atomic_meta_phi_pred_hits_.load(std::memory_order_relaxed);
     return s;
 }
 
@@ -4822,6 +5165,7 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
     s.scope_domain_rejects += atomic_scope_rejects_.load(std::memory_order_relaxed);
     s.c09_bilin_pred_hits += atomic_bilin_pred_hits_.load(std::memory_order_relaxed);
     s.c09_durable_read_hits += atomic_durable_read_hits_.load(std::memory_order_relaxed);
+    s.c09_meta_phi_pred_hits += atomic_meta_phi_pred_hits_.load(std::memory_order_relaxed);
 
     append_bytes(out, &kV4SFMagic, sizeof(kV4SFMagic));
     append_bytes(out, &kV4SFVersion, sizeof(kV4SFVersion));
@@ -4973,6 +5317,15 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, &b.bilin_dirty, sizeof(b.bilin_dirty));
         append_bytes(out, b.comm_J, sizeof(b.comm_J));
         append_bytes(out, b.asm_wake_cooldown, sizeof(b.asm_wake_cooldown));
+    }
+    // C09 V4SF v13 trailer ("V3C9"): persist live Stage-2 Meta-Phi operators & covariant transport state (fail-closed!)
+    const uint32_t v13c_magic = 0x39433356u; // "V3C9"
+    append_bytes(out, &v13c_magic, sizeof(v13c_magic));
+    for (const auto& b : banks_) {
+        const uint32_t nmp = std::min<uint32_t>(b.meta_phi_count, static_cast<uint32_t>(ContextBank::kMaxMetaPhiOps));
+        append_bytes(out, &nmp, sizeof(nmp));
+        if (nmp > 0u) append_bytes(out, b.meta_phi_ops, nmp * sizeof(ContextBank::MetaPhiNode));
+        append_bytes(out, &b.meta_phi_dirty, sizeof(b.meta_phi_dirty));
     }
     // C07/C08 trailer ("V7RI") persisting ReflectiveInterestField (V4RI v3) per bank
     if (cfg_.c07_recon_law != ReconLaw::OFF) {
@@ -5297,6 +5650,31 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         for (float jv : b.comm_J)
             if (!std::isfinite(jv) || jv < -1.01f || jv > 1.01f) return false;
     }
+    // Required V4SF v13 trailer ("V3C9"): restore live Stage-2 Meta-Phi operators fail-closed!
+    uint32_t v13c_magic = 0u;
+    if (!read_pod(data, len, off, v13c_magic) || v13c_magic != 0x39433356u) return false;
+    for (auto& b : loaded) {
+        uint32_t nmp = 0u;
+        if (!read_pod(data, len, off, nmp) || nmp > ContextBank::kMaxMetaPhiOps) return false;
+        if (off + nmp * sizeof(ContextBank::MetaPhiNode) > len) return false;
+        if (nmp > 0u) {
+            std::memcpy(b.meta_phi_ops, data + off, nmp * sizeof(ContextBank::MetaPhiNode));
+            off += nmp * sizeof(ContextBank::MetaPhiNode);
+            for (uint32_t m = 0; m < nmp; ++m) {
+                const auto& mo = b.meta_phi_ops[m];
+                if (mo.is_observed != 0u) return false;
+                if (mo.active > 1u) return false;
+                if (!std::isfinite(mo.sigma) || mo.sigma < 0.0f || mo.sigma > 10.0f) return false;
+                if (!std::isfinite(mo.mp_ratio) || mo.mp_ratio < 0.0f || mo.mp_ratio > 1000.0f) return false;
+                if (!std::isfinite(mo.trans_loss) || mo.trans_loss < 0.0f || mo.trans_loss > 10.01f) return false;
+                for (float qv : mo.Q_form) if (!std::isfinite(qv) || qv < -5.01f || qv > 5.01f) return false;
+                for (uint32_t d = 0; d < kCDim; ++d) if (!std::isfinite(mo.u_meta[d])) return false;
+                for (uint32_t d = 0; d < V4_DIM; ++d) if (!std::isfinite(mo.u_meta_256[d])) return false;
+            }
+        }
+        b.meta_phi_count = nmp;
+        if (!read_pod(data, len, off, b.meta_phi_dirty) || b.meta_phi_dirty > 1u) return false;
+    }
     // C07/C08 trailer ("V7RI") for ReflectiveInterestField (V4RI v3) per bank
     bool saw_v7ri = false;
     if (off + sizeof(uint32_t) <= len) {
@@ -5329,6 +5707,7 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
     atomic_scope_rejects_.store(0ULL, std::memory_order_relaxed);
     atomic_bilin_pred_hits_.store(0ULL, std::memory_order_relaxed);
     atomic_durable_read_hits_.store(0ULL, std::memory_order_relaxed);
+    atomic_meta_phi_pred_hits_.store(0ULL, std::memory_order_relaxed);
     refresh_stats_locked();
     return true;
 }
@@ -5480,6 +5859,10 @@ bool SignificanceField::transplant_part(const uint8_t* donor_data, size_t donor_
             rb->bilin_op_count = db.bilin_op_count;
             rb->bilin_dirty = 0u;
             std::memcpy(rb->comm_J, db.comm_J, sizeof(rb->comm_J));
+            // Clear pre-existing recipient Meta-Phi ops so they are never orphaned against donor basis
+            std::memset(rb->meta_phi_ops, 0, sizeof(rb->meta_phi_ops));
+            rb->meta_phi_count = 0u;
+            rb->meta_phi_dirty = 1u;
             bank_version_.fetch_add(1ULL, std::memory_order_release);
         }
     }

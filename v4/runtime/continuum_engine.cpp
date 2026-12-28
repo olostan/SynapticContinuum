@@ -3734,6 +3734,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c09_durable_read_hits = sfs.c09_durable_read_hits;
         metrics_.c09_region_merges = sfs.c09_region_merges;
         metrics_.c09_max_comm_j = sfs.c09_max_comm_j;
+        metrics_.c09_meta_phi_ops = sfs.c09_meta_phi_ops;
+        metrics_.c09_covariant_transports = sfs.c09_covariant_transports;
+        metrics_.c09_mean_transport_loss = sfs.c09_mean_transport_loss;
+        metrics_.c09_meta_phi_pred_hits = sfs.c09_meta_phi_pred_hits;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

@@ -137,3 +137,52 @@ Integrate all three empirically validated principles into live `SignificanceFiel
 
 ### Closeout Decision
 A clear, honest scientific boundary has been reached with all reviewer blockers resolved, `34/34` ASan+UBSan checks passing, and comprehensive Track A, GPU scale, and live Vivarium evidence preserved. Proceeding to final report, verification, commit, and reviewable PR (no self-merge, no automatic gate promotion).
+
+---
+
+## D005 — Campaign 09 Authorized Continuation (3-Hour Window, 20:09–23:09 PST): Three Deep Frontiers (`I80`–`I81` + Live `ContinuumEngine` Fix)
+
+### Forensic Catch on Wave 4A's `p1_err = 0.3893`
+Inspecting `v4/backends/cpu_backend.cpp:416-426` and `v4/runtime/significance_field.cpp` revealed **why** Wave 4A's `XFER_C09_P1` (`0.3893`) sat within `0.0006` of `p0_err` (`0.3899`):
+- `SignificanceField`'s `p1_candidates` slot **was** winning `P1` selection — *but* `MetaLawRouter`'s `route_meta_locked` routed `67.4%` to `OP 0 (INERT = z_head)` and `29.9%` to `OP 1 (ROUTINE)`, leaving only `0.7%` each for `OP 2 (ASSOC, bilinear prior)` and `OP 3 (RETRO, sparse durable bank)`! Thus ~97% of `sig_zs` was literally `z_head` (pure persistence).
+
+### Wave 5 Parallel Fleet Breadth-First Plan
+1. **Wave 5A (`x299 cuda:0` RTX 3080 Ti) — `I80` Covariant Parallel Transport & Lifelong Meaning Continuity:** Test how acquired Stage-2 Meta-$\Phi$ representations remain meaningful when Stage-1 bilinear organization evolves/rotates/expands across Era 1 → Era 2 → Era 3 (comparing `COVARIANT_TRANSPORT_I80` $Q_{\text{new}} = (R^+)^\top Q_{\text{old}} R^+$ + load-bearing protection vs `FREEZE_AND_APPEND`, `ANCHOR_REGROUND`, `NAIVE_NO_TRANSPORT`, and `ONLINE_MLP_EWC`).
+2. **Wave 5B (`lenobox` 12t CPU) — `I81` Recursive Developmental Ladder (`Phi^(1) → Phi^(2) → Phi^(3)`) & Cross-Level Commutators $J^{(1 \to 2)}$:** Test whether promoting an acquired Stage-2 coordinate $\phi^{(2)}(x)$ into $\Phi_{\text{cum}}(x)$ unlocks a 3-way cubic law ($D^3 = 262,144$ raw dims!) in $O(M)$ dims AND discovers cross-level commutators (Stage-1 operators unlocking Stage-2 nonlinear regimes), vs `DEPTH2_ONLY`, `SHAM_PHI_DEPTH3`, `ONLINE_MLP_3LAYER`, `DEPTH2_ONLY_WORLD`, and `NULL_ISOTROPIC`.
+3. **Wave 5C (`x299` CPU/GPU) — Real-Corpus Meta-$\Phi$ Probe & Live `SignificanceField` Output Calibration:** Test (a) whether real `c08_clean_multistory` / `storyworld_c05` transitions exhibit genuine Ginibre-excess Stage-2 Meta-$\Phi$ structure, and (b) directly measure live `sig_zs` prediction error on unseen `storyworld_c05` once the `97% INERT` routing bottleneck is removed!
+
+---
+
+## D006 — Waves 5–9 (`I80–I83`), Live `V4SF v13.1 + V3C9` Polar Isometric Integration & Round-2 Independent Review (`2026-12-27 20:10–21:10 PST`)
+
+### 1. Wave 5A (`x299 cuda:0`, `n=32`): `I80` Covariant Parallel Transport (`wave5a_covariant_transport.json`)
+- With **zero Era-1 raw replay** across Era-2 $35^\circ$ Stage-1 rotation (`M_cap=3`): `COVARIANT_TRANSPORT_I80` ($Q_{\text{new}} = (R^+)^\top Q_{\text{old}} R^+$) achieved `Era1_Retain = 0.7464`, `CrossEra_Unlock = 0.7308`, `Evict_Era1Retain = 0.7676`, `Evict_NewCap = 0.8891` (`100%` idle recycle, `13.2×` load-bearing vs idle separation `0.3293 vs 0.0250`), beating `FREEZE_AND_APPEND` (`Evict_NewCap = 0.0788` ossified), `ANCHOR_REGROUND` (`0.4901 ± 0.2059`), `NAIVE_NO_TRANSPORT` (`-0.0643`), and `ONLINE_MLP_EWC` (`0.0155`).
+
+### 2. Wave 5B (`lenobox`, `n=32`): `I81` Recursive Depth-3 Ladder & Cross-Level Commutator (`wave5b_recursive_depth3.json`)
+- `32/32` exact rank (`S1=3, S2=1, S3=1`), `D2_AxisCos = 0.9862`, `D3_AxisCos = 0.9511`, **`D3_PredCos = 0.6618 ± 0.0836`** (`15.6×` `SHAM_PHI_DEPTH3 = 0.0423`, **`67.5×`** 3-layer Adam MLP `0.0098`, `104×` faster), **`CrossComm_Top1Acc = 1.0000`** (`32/32`), with exact `0.0000` spurious detections on both `DEPTH2_ONLY_WORLD` and `NULL_ISOTROPIC`.
+
+### 3. Wave 6A Honest Negative Catch & `V4SF v13.1` Refinement (`20:20–20:35 PST`)
+- Initial `V4SF v13` (adding a forced post-hoc `alpha_fg = 0.16..0.28` unit step in raw uncentered 256D) **overshot** unseen `storyworld_c05` transitions (`0.3890 → 0.4037`, `XFER_COLD 0.3587 → 0.3754`) because raw 256D embeddings sit in a narrow cone around corpus mean $\mu$, AND missing `sensory_drive_ema < 0.25f` caused `xport = 81` mid-reading re-extractions.
+- **Refined to `V4SF v13.1`:** Removed forced `alpha_fg` step, folded Meta-$\Phi$ cleanly into `eval_basis_ops_locked` `OP 2`, strictly gated Stage-1/Stage-2 re-extraction to genuine silence (`sensory_drive_ema < 0.25f`), and tightened Stage-2 gate to `1.50 * rect_gin, sup2 >= 5`.
+
+### 4. Wave 7A/7B Live `V4SF v13.1` (`x299 gpu0 + gpu1` via `rlease`, `wave7a_v13_1_g0.json`, `wave7a_v13_1_g1.json`, `wave7b_v13_1_multiera.json`)
+- **Wave 7A (`n=3` seeds `9921–9923`, pure-read ancestor `bops=0, slots=0` → 90s silence → unseen `storyworld_c05` under `--pred-law P1`, `0` leaks):**
+  - Eliminated both Wave 6A bugs completely (`xport = 0` during reading; `sel_err = 0.3890`, `gain = -0.0010` vs `p0`, zero overshoot).
+  - Structural/developmental causal transfer: `XFER_V13` achieved **`durHits = 9.67`** (`5.8×` pure-history `XFER_SHAM2V13 = 1.67`, `9.7×` `XFER_NOSIL = 1.00`, `0.00` `XFER_C08`), **`xwk = 7.67`** (`23.0×` `SHAM2V13 = 0.33`), **`slots = 128.0`** (`7.5×` `SHAM2V13 = 17.0`).
+  - **Honest scope boundary preserved:** Forked arms remained tied on raw uncentered 256D `P1 sel_err` (`0.386–0.389`; `XFER_COLD = 0.359` evaluated fewer events `108–110` vs `141–147`), and the conservative `1.50 * rect_gin` gate safely abstained (`mphi = 0, xport = 0`) on real prose embeddings.
+- **Wave 7B (`multiera_transport` `c08 → c05 → c08`):** `ERA1_C08` (`sel=0.4368 vs p0=0.4515`, `bops=3, slots=119, xwk=7`) and `ERA2_C05` (`sel=0.3891 vs p0=0.3933`, `bilHits=778, durHits=20, slots=128, xwk=25`) succeeded cleanly; `ERA3_C08_RETURN` logged `obs=0` (due to omitted `--c02-split all`, fixed in script for future runs) and is reported strictly as a 60s silence continuation (`xwk 25→30, chn 76→91`).
+
+### 5. Wave 8 (`I82` Recursive Gauge Shield & Holonomy, `lenobox`, `n=32`) & Wave 9 (`I83` Polar/Procrustes 20-Era Marathon, `lenobox`, `n=32`)
+- **Wave 8 (`wave8_gauge_shield_holonomy.json`):** Proved the **Recursive Gauge Shield Theorem** across 4 eras (`105°` L1 + `35°` L2, zero Era-1 replay): transporting $Q^{(2)}$ via $R^{(1)+}$ shielded untouched $Q^{(3)}$ in Era 2 (`D3_Retain = 0.3674` = **85.9%** of Era-1 ceiling); recursive $R^{(2)+}$ in Era 3 retained `0.3591` (**`24.8×`** `L2_ONLY_NO_L3_XPORT = 0.0145`). **Crucial surprise failure mode discovered:** iterated raw pseudoinverse `R^+` suffered **exponential scale blowup (`7.69×` in 5 noisy steps; $O(\sigma^{-2T})$)** under finite-sample SVD attenuation ($\sigma \approx 0.81$).
+- **Wave 9 (`wave9_polar_isometric_20era.json`):** Solved raw `R^+` blowup with **Polar/Procrustes Partial-Isometry Transport (`I83`, $P_t = U_{\text{keep}} V_{\text{keep}}^\top$, $Q_{\text{new}} = P_t Q_{\text{old}} P_t^\top$)** across a **20-Era Lifelong Marathon ($665^\circ$ L1 + $105^\circ$ L2 + Era-20 `v_new` arrival under `M_cap=4`, ZERO Era-1 replay)**:
+  - `ScaleRatio_Q2`: **`9,776.94×` (`RAW_PINV_I80`) → `1.0000` (E1–E19) / `0.9497` (E20)** (`ScaleRatio_Q3`: `98.41× → 0.9462`).
+  - Retained **94.3%** of Era-1 `D2` (`0.6892` vs `0.3639`, **`1.89×`** `RAW_PINV`) and **82.0%** of Era-1 degree-4 `D3` (`0.3011` vs `0.1178`, **`2.56×`** `RAW_PINV`), capturing `NewCap_E20 = 0.8248` (`IdleRec_E20 = 0.8438` vs `0.0970` `FREEZE_AND_APPEND`).
+  - 20-Era Closed-Loop Holonomy (`700°`): `DirHol = 0.2179` (`2.0×` better), `ScaleRatio = 1.0000` (vs `7,659.56×`), `D2_drop = 0.0181` (`4.0×` smaller), `D3_drop = 0.0318` (`3.5×` smaller).
+  - Self-monitored Grassmannian curvature $\tau_{\text{grass}}$ (zero Era-1 data): `r = -0.8267` with unobservable `D2_Retain`, `0/32` FP on both `DEPTH2_ONLY_WORLD` and `PURE_NULL`.
+- **Upgraded Live `V4SF v13.1` Runtime:** Replaced `invert_sym_small` (`R^+`) in `v4/runtime/significance_field.cpp` with `polar_partial_isometry_small` (`I83`) + Grassmannian $\tau_{\text{grass}}$ (zero wire-format break).
+
+### 6. Round-2 Independent Scientific Review (`Gemini Helium High`, read-only) — `PASS WITH MINOR FINDINGS`
+- Verified exact math of `polar_partial_isometry_small`, `Q_new = P Q_old P^T`, Jacobi eigensolver, `"V3C9"` wire format, and zero-replay isolation across Waves 5A, 5B, 8, and 9.
+- **Fixed all 3 live-code edge cases caught by Reviewer:** (1) clear/invalidate `mo.Q_form` (`active=0, trans_loss=1.0`) when `kept == 0` or `old_cnt < 2`; (2) guard `!std::isfinite(G[k][k]) || G[k][k] <= max(cut2, 1e-12)`; (3) clear recipient `meta_phi_ops` on `transplant_part(BILIN_OPS_ONLY)` so Meta-Phi is never orphaned against a donor basis.
+- **Expanded `v4_test_c09_integrity`:** Added non-empty `V3C9` byte-exact round-trip, truncated `V3C9` fail-closed check, and `tau_grass in [0, 1]` bounds check.
+- **All scope boundaries transparently documented** in `CAMPAIGN_09_REPORT.md` (including uncentered live Stage-2 eval vs centered Track A labs, `mphi = 0` on real prose at `1.50×`, `P1 sel_err` parity, and `ERA3_C08_RETURN obs = 0`). Proceeding to final closeout and PR #123 update well ahead of the 23:09 PST deadline.

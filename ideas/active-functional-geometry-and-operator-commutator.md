@@ -42,3 +42,42 @@ Once Stage 1 silence compresses causal structure into a compact $2M$-dimensional
 - **Null-world falsifier:** Any spurious operator, commutator link, or merge in isotropic Gaussian noise (`864k` ticks) falsifies the gating law.
 - **Reverse-direction real-corpus boundary (Wave 1B):** A small, narrow 2-story source (`storyworld_c05`, 65 transitions) does *not* generalize to a diverse 4-story target (`c08_clean_multistory`, `64D dcos1 +0.0489 vs +0.0492` sham); online `phi_w` gating is required so mismatched priors attenuate rather than causing negative transfer.
 - **Honest baseline parity (Wave 1A/1B):** Dense online ridge matches or leads raw full-space adaptation when $N > D$ on stationary targets; Active Functional Geometry's causal advantage lies in low-shot cross-world transfer (`WB_5shot +0.959 vs +0.828`), unobserved multi-hop commutator reachability, surgical ablability (`AblDrop=0.960, T3Keep=1.000`), and functional separation of sensory-confused cues (`0.875 vs 0.628`).
+
+---
+
+## 4. Continuation Breakthroughs (`I80`–`I81`, Waves 5–6, `V4SF v13 + V3C9`)
+
+### I80 — Covariant Parallel Transport & Top-Down Load Protection (`Wave 5A`, `RTX 3080 Ti`, `n=32`)
+When Stage-1 functional basis $V_{\text{old}} \in \mathbb{R}^{D \times M_{\text{old}}}$ evolves/rotates/expands to $V_{\text{new}} \in \mathbb{R}^{D \times M_{\text{new}}}$ under new experience (with **zero raw Era-1 replay**), Stage-2 quadratic forms $Q_{\text{old}}$ remain meaningful via exact algebraic pullback:
+$$R = V_{\text{new}}^\top V_{\text{old}}, \qquad R^+ = (R^\top R + \lambda I)^{-1} R^\top, \qquad Q_{\text{new}} = (R^+)^\top Q_{\text{old}} R^+$$
+- **Empirical Pareto win (`n=32` $O(64)$-rotated seeds, 35° Era-2 rotation, `M_cap=3`):**
+  - `COVARIANT_TRANSPORT_I80` retained Era-1 nonlinear understanding (`Era1_Retain = 0.7464 ± 0.0452`, vs `-0.0643` catastrophic collapse in `NAIVE_NO_TRANSPORT` and `0.0155` in `ONLINE_MLP_EWC`), unlocked cross-era compositional structure (`CrossEra_Unlock = 0.7308`), and achieved `100%` idle-slot recycling (`Evict_NewCap = 0.8891` vs `0.0788` ossification in rigid `FREEZE_AND_APPEND`).
+  - Top-down transport-residual load protection ($\|Q_{\text{old}} - R^\top Q_{\text{new}} R\|_F$) separated load-bearing Stage-1 coordinates from idle slots by **`13.2×`** (`0.3293` vs `0.0250`).
+  - **Integrated live in `V4SF v13 + V3C9`** (`SignificanceField`, verified under ASan+UBSan `41/41 PASS`).
+
+### I81 — Recursive Developmental Ladder ($\Phi^{(1)} \to \Phi^{(2)} \to \Phi^{(3)}$) & Cross-Level Commutators $J^{(1 \to 2)}$ (`Wave 5B`, `lenobox`, `n=32`)
+Promoting an acquired Stage-2 coordinate $\phi^{(2)}(x) = \langle w^{(2)}, \Phi^{(1)}(x) \otimes \Phi^{(1)}(x) \rangle$ into the growing coordinate system turns a 45,760-dimensional raw 3-way cubic interaction ($D=64$) into a `3D` cross-level interaction $\phi^{(2)}(x) \cdot \Phi^{(1)}(x)$:
+- **`RECURSIVE_PHI_I81` (`n=32`, `N_obs=320`, zero new external data across all 3 silence stages):** `32/32` exact rank recovery (`3.00 / 1.00 / 1.00`), **`D2_AxisCos = 0.9862`**, **`D3_AxisCos = 0.9511`**, **`D3_PredCos = 0.6618 ± 0.0836`** — beating `SHAM_PHI_DEPTH3` by **`15.6×`** (`0.0423`) and a 3-layer 140-epoch Adam MLP by **`67.5×`** (`0.0098`, while running `104×` faster).
+- **Cross-level commutator $J^{(1 \to 2)}_m = \mathbb{E}_x[|\phi^{(2)}(x + \gamma u_m)| - |\phi^{(2)}(x)|]$:** **`1.0000` (`32/32` seeds)** identifying the exact Stage-1 operator unlocking the Stage-2 nonlinear regime.
+- **Controls:** `DEPTH2_ONLY_WORLD` triggered `SpurS3 = 0.0000`; `NULL_ISOTROPIC` triggered `SpurS1 = SpurS2 = SpurS3 = 0.0000`.
+
+---
+
+## I82 — Recursive Gauge-Shielded Covariant Tower & Multi-Era Holonomy (2026-12-27, Wave 8)
+
+- **Status:** Scoped Track A Positive (`n=32`, `lenobox`, `14.2s`, `docs/campaign09_evidence/wave8_gauge_shield_holonomy.json`, `v4/apps/v4_eval_c09_wave8_gauge_shield_holonomy.cpp`).
+- **Mechanism:** In a 3-level recursive tower ($\Phi^{(1)} \to \Phi^{(2)} \to \Phi^{(3)}$), covariant parallel transport at Level $d$ acts as an *insulating gauge shield* for Level $d+1$: when $\Phi^{(1)}$ rotates in Era 2, transporting $Q^{(2)}$ via $R^{(1)+}$ leaves Level-3 $\phi^{(2)}$ coordinates gauge-invariant so $Q^{(3)}$ retains **85.9%** of its Era-1 alignment (`0.3674` vs `0.4277`) without touching $Q^{(3)}$ at all. When Level-2 itself rotates in Era 3, recursive transport via $R^{(2)+}$ retains `D3_Retain_E3 = 0.3591` (**`24.8×`** `L2_ONLY_NO_L3_XPORT`'s `0.0145`). Closed-loop holonomy (`+35°, +35°, -35°, -35°`) is exact `0.0000 ± 0.0000` (invertible) vs `0.7357 ± 0.0753` (1D lossy), and self-monitored internal curvature $\tau_{\text{cum}}$ correlates with unobservable Era-1 retention at `r = -0.6301` (exact) / `-0.6205` (noisy-SVD).
+- **Surprise failure mode discovered:** Iterating raw pseudoinverse $(R_t^+)^\top Q R_t^+$ under finite-sample SVD overlap ($\sigma \approx 0.81$) causes **exponential scale inflation (`7.69×` in 5 noisy steps; $O(\sigma^{-2T})$)** — motivating **`I83`**.
+
+---
+
+## I83 — Polar/Procrustes Partial-Isometry Parallel Transport & Grassmannian Self-Monitored Curvature (2026-12-27, Wave 9 + Live `V4SF v13.1`)
+
+- **Status:** Scoped Track A 20-Era Marathon Positive (`n=32`, `lenobox`, `1.63s`, `docs/campaign09_evidence/wave9_polar_isometric_20era.json`, `v4/apps/v4_eval_c09_wave9_polar_isometric_20era.cpp`) + **Integrated into live `V4SF v13.1 + V3C9`** (`v4/runtime/significance_field.cpp` `polar_partial_isometry_small`).
+- **Mechanism:** Decompose empirical basis overlap $R_t = V_{\text{new}}^\top V_{\text{old}} = U \Sigma V^\top$ and transport via the **Polar/Procrustes Partial Isometry** $P_t = U_{\text{keep}} V_{\text{keep}}^\top$ ($\sigma_k > 0.25$):
+  $$Q_{\text{new}} = P_t \, Q_{\text{old}} \, P_t^\top, \qquad \tau_{\text{grass}} = 1 - \frac{\|\Pi_{\text{keep}} Q_{\text{old}} \Pi_{\text{keep}}\|_F^2}{\|Q_{\text{old}}\|_F^2}$$
+- **20-Era Lifelong Marathon (`665°` L1 + `105°` L2 + Era-20 `v_new` arrival under `M_cap=4`, ZERO Era-1 replay):**
+  - Eliminates exponential blowup completely: `ScaleRatio_Q2` drops from **`9,776.94×` (`RAW_PINV_I80`) → `1.0000` (E1–E19) / `0.9497` (E20)** (`ScaleRatio_Q3`: `98.41× → 0.9462`).
+  - Retains **94.3%** of Era-1 `D2` (`0.6892` vs `0.3639`, **`1.89×`** `RAW_PINV`) and **82.0%** of Era-1 `D3` (`0.3011` vs `0.1178`, **`2.56×`** `RAW_PINV`), while capturing `NewCap_E20 = 0.8248` (`IdleRec_E20 = 0.8438` vs `0.0970` `FREEZE_AND_APPEND`).
+  - 20-Era Closed-Loop Holonomy (`700°`): `DirHol = 0.2179` (`2.0×` better), `ScaleRatio = 1.0000` (vs `7,659.56×`), `D2_drop = 0.0181` (`4.0×` smaller), `D3_drop = 0.0318` (`3.5×` smaller).
+  - Grassmannian curvature $\tau_{\text{grass}}$ correlates with unobservable Era-1 retention at **`r = -0.8267`** (`invertible_20era = 0.0000` vs `drop_1d = 0.4660`, `drop_2d = 0.8450`), with **`0/32` FP** on both `DEPTH2_ONLY_WORLD` and `PURE_NULL`.

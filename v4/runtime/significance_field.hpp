@@ -198,6 +198,10 @@ struct SignificanceStats {
     uint64_t c09_durable_read_hits   = 0;     // C09 (I76): foreground inference queries reading sparse durable_bank
     uint64_t c09_region_merges       = 0;     // C09 (I78): dual-gated redundant-region merges preserving distinct roles
     float    c09_max_comm_j          = 0.0f;  // C09 (I77): strongest |J[m,n]| commutator coupling across active bilinear ops
+    uint32_t c09_meta_phi_ops        = 0u;    // C09 (I79): active Stage-2 Meta-Phi nonlinear operators on Phi^(1) x Phi^(1)
+    uint64_t c09_covariant_transports = 0;    // C09 (I80): covariant parallel transport events Q_new = (R^+)^T Q_old R^+
+    float    c09_mean_transport_loss = 0.0f;  // C09 (I80): mean ||Q_old - R^T Q_new R||_F transport residual
+    uint64_t c09_meta_phi_pred_hits  = 0;     // C09 (I79): foreground queries receiving Stage-2 Meta-Phi contribution
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -766,6 +770,24 @@ private:
         uint8_t                      pad_c09[3]{};
         float                        comm_J[kMaxBilinOps * kMaxBilinOps]{}; // J[m*8+n] = <v_n, u_m>
         uint16_t                     asm_wake_cooldown[kSigMaxAssemblies]{};
+        // C09 (V4SF v13, I79 + I80): Live Stage-2 Meta-Phi Nonlinear Operators & Covariant Parallel Transport
+        static constexpr size_t      kMaxMetaPhiOps     = 4u;
+        struct MetaPhiNode {
+            float    Q_form[kMaxBilinOps * kMaxBilinOps]{}; // Symmetric MxM quadratic form in Phi^(1) coordinates
+            float    u_meta[kCDim]{};                       // Tangential 64D effect direction
+            float    u_meta_256[V4_DIM]{};                  // Tangential 256D effect direction
+            float    sigma       = 0.0f;
+            float    mp_ratio    = 0.0f;
+            float    trans_loss  = 0.0f;                    // Latest covariant transport residual ||Q_old - R^T Q_new R||_F
+            uint64_t op_id       = 0ULL;
+            uint8_t  is_observed = 0u;                      // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active      = 0u;
+            uint8_t  pad[6]{};
+        };
+        MetaPhiNode                  meta_phi_ops[kMaxMetaPhiOps]{};
+        uint32_t                     meta_phi_count     = 0u;
+        uint8_t                      meta_phi_dirty     = 0u;
+        uint8_t                      pad_v13[3]{};
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
     };
@@ -857,6 +879,7 @@ private:
     mutable std::atomic<uint64_t> atomic_scope_rejects_{0ULL};
     mutable std::atomic<uint64_t> atomic_bilin_pred_hits_{0ULL};
     mutable std::atomic<uint64_t> atomic_durable_read_hits_{0ULL};
+    mutable std::atomic<uint64_t> atomic_meta_phi_pred_hits_{0ULL};
     std::atomic<uint64_t>         bank_version_{1ULL}; // Wave 5: versioned device-resident GPU snapshot counter
 };
 
