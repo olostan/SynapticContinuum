@@ -64,7 +64,7 @@ inline bool read_pod(const uint8_t* data, size_t len, size_t& off, T& dst) {
 }
 
 constexpr uint32_t kV4SFMagic   = 0x46533456u;  // "V4SF"
-constexpr uint32_t kV4SFVersion = 15u;          // V4SF v15: C10 I88 aniso+circ blind spot, I89 geom inquiry, I90 calibrated routing, I91 stratified reservoir
+constexpr uint32_t kV4SFVersion = 16u;          // V4SF v16: C10 closeout — full I91 retro cursor phase + I88/I96 provenance & basis-gen fail-closed
 
 // C09 (I83): Polar/Procrustes Partial-Isometry Parallel Transport (up to 8x8).
 // Given empirical overlap R [m x n] = V_new^T V_old, decomposes R^T R = V Sigma^2 V^T via
@@ -1779,11 +1779,11 @@ void SignificanceField::refresh_stats_locked() {
         float max_bs_score = 0.0f;
         uint32_t bs_act = 0u, cf_act = 0u;
         for (const auto& bk : banks_) {
-            if (bk.c09_blind_spot_active) {
+            if (bk.c09_blind_spot_active && bk.c10_bs_basis_gen == bk.c10_geom_basis_gen) {
                 bs_act = 1u;
                 if (bk.c09_blind_spot_score > max_bs_score) max_bs_score = bk.c09_blind_spot_score;
             }
-            if (bk.c10_cf_hole_active) cf_act = 1u;
+            if (bk.c10_cf_hole_active && bk.c10_cf_basis_gen == bk.c10_geom_basis_gen) cf_act = 1u;
             for (uint32_t m = 0; m < bk.meta_phi_count && m < ContextBank::kMaxMetaPhiOps; ++m) {
                 if (bk.meta_phi_ops[m].active) {
                     ++tot_mphi;
@@ -2954,6 +2954,16 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 }
                                 for (uint32_t m = 0; m < ContextBank::kMaxBilinOps; ++m) b.bilin_ops[m] = new_ops[m];
                                 b.bilin_op_count = new_cnt;
+                                b.c10_geom_basis_gen += 1ULL;
+                                // B2: Invalidate cached geometric inquiry proposals whenever Stage-1 basis changes!
+                                b.c09_blind_spot_active = 0u;
+                                b.c09_blind_spot_score = 0.0f;
+                                b.c10_bs_source_seq = 0ULL;
+                                b.c10_bs_basis_gen = 0ULL;
+                                b.c10_cf_hole_active = 0u;
+                                b.c10_cf_hole_score = 0.0f;
+                                b.c10_cf_source_seq = 0ULL;
+                                b.c10_cf_basis_gen = 0ULL;
                                 b.meta_phi_dirty = 1u;
                                 if (b.c09_retro_archive.size() >= 24u) b.c09_retro_dirty = 1u;
                                 std::memset(b.comm_J, 0, sizeof(b.comm_J));
@@ -2965,6 +2975,9 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 }
                                 c08_acted = true;
                                 bank_version_.fetch_add(1ULL, std::memory_order_release);
+                            } else if (b.bilin_op_count >= 2u) {
+                                // B2: c09_raw_obs changed without replacing Stage-1 basis; re-evaluate I88/I96 so stale cues clear!
+                                b.meta_phi_dirty = 1u;
                             }
                         }
                     }
@@ -2988,6 +3001,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         // PI Concern 2: Iterate in strict oldest->newest chronological order even after ring-buffer wrap!
                         const size_t raw_start = (Ntr == ContextBank::kMaxObsTransitions)
                             ? (b.c09_raw_cursor % ContextBank::kMaxObsTransitions) : 0u;
+                        uint64_t max_eligible_seq = 0ULL;
                         for (size_t k_ord = 0; k_ord < Ntr; ++k_ord) {
                             const size_t i = (raw_start + k_ord) % Ntr;
                             const auto& ot = b.c09_raw_obs[i];
@@ -3003,6 +3017,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 const float pm = b.bilin_ops[m].active ? dot_n(b.bilin_ops[m].v_dom, ot.x_prev, kCDim) : 0.0f;
                                 Phi_raw.push_back(pm);
                             }
+                            if (ot.dst_seq > max_eligible_seq) max_eligible_seq = ot.dst_seq;
                             idx_map.push_back(i);
                         }
                         const size_t Nv = idx_map.size();
@@ -3224,6 +3239,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 mo.op_id = b.next_op_id++;
                                 mo.is_observed = 0u; // STRICT non-circularity invariant!
                                 mo.active = 1u;
+                                b.c10_geom_basis_gen += 1ULL;
                                 c08_acted = true;
                                 bank_version_.fetch_add(1ULL, std::memory_order_release);
                             }
@@ -3231,7 +3247,8 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                             // 1) Project R_res orthogonal to ALL active Stage-2 meta_phi_ops (so solved conjunctive laws never re-trigger!)
                             // 2) Exact anisotropic trace-moment z_aniso = (||g||^2 - tr(Cx)) / sqrt(2*tr(Cx^2))
                             // 3) Circular-shift temporal permutation z_circ (B=24 shifts, defeating AR(1) autocorrelation & anisotropic cones!)
-                            if (!cfg_.c09_op_sham && Nv >= 32u) {
+                            // B2: Only direct-observed banks (scope_bucket == 1u) with valid provenance (max_eligible_seq > 0) may activate!
+                            if (!cfg_.c09_op_sham && b.scope_bucket == 1u && max_eligible_seq > 0ULL && Nv >= 32u) {
                                 std::vector<float> R_bs = R_res;
                                 // Full-tower residualization against active Stage-2 meta_phi_ops
                                 if (b.meta_phi_count > 0u) {
@@ -3399,6 +3416,8 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     const bool novel_bs = (was_active == 0u) || (std::fabs(dot_n(b.c10_bs_v, new_v, kCDim)) < 0.70f);
                                     b.c09_blind_spot_active = 1u;
                                     b.c09_blind_spot_score = (mp_rat - 1.0f) * z_aniso;
+                                    b.c10_bs_source_seq = max_eligible_seq;
+                                    b.c10_bs_basis_gen = b.c10_geom_basis_gen;
                                     std::memcpy(b.c10_bs_u, u_bs, sizeof(b.c10_bs_u));
                                     std::memcpy(b.c10_bs_v, new_v, sizeof(b.c10_bs_v));
                                     // Exact 4-fold Hadamard lift of c10_bs_v (matching c09_raw_obs stationary Hadamard-64 coordinates!)
@@ -3417,12 +3436,20 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 } else {
                                     b.c09_blind_spot_active = 0u;
                                     b.c09_blind_spot_score = 0.0f;
+                                    b.c10_bs_source_seq = 0ULL;
+                                    b.c10_bs_basis_gen = 0ULL;
                                 }
+                            } else {
+                                b.c09_blind_spot_active = 0u;
+                                b.c09_blind_spot_score = 0.0f;
+                                b.c10_bs_source_seq = 0ULL;
+                                b.c10_bs_basis_gen = 0ULL;
                             }
                             // C10 (I96): Pure-Silence Counterfactual Support-Hole Detector in Phi^(1) x Phi^(1)!
                             // Scans acquired bilinear operator pairs (m, n) for never-co-observed combinations
                             // (E[(p_m * p_n)^2] / (E[p_m^2]*E[p_n^2]) < 0.25) even when passive residual error is ZERO!
-                            if (!cfg_.c09_op_sham && M_s1 >= 2u && Nv >= 64u) {
+                            // B2: Only direct-observed banks (scope_bucket == 1u) with valid provenance (max_eligible_seq > 0) may activate!
+                            if (!cfg_.c09_op_sham && b.scope_bucket == 1u && max_eligible_seq > 0ULL && M_s1 >= 2u && Nv >= 64u) {
                                 float min_qjsr = 10.0f;
                                 uint32_t best_m = 0u, best_n = 1u;
                                 float best_pm = 0.7071f, best_pn = 0.7071f;
@@ -3506,13 +3533,31 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                                           (dot_n(b.c10_cf_cue_256, lifted_cf, V4_DIM) < 0.75f);
                                     b.c10_cf_hole_active = 1u;
                                     b.c10_cf_hole_score = v4_clamp(1.0f - min_qjsr, 0.0f, 1.0f);
+                                    b.c10_cf_source_seq = max_eligible_seq;
+                                    b.c10_cf_basis_gen = b.c10_geom_basis_gen;
                                     std::memcpy(b.c10_cf_cue_256, lifted_cf, sizeof(b.c10_cf_cue_256));
                                     if (novel_cf) b.c10_cf_revisits = 0u;
                                 } else {
                                     b.c10_cf_hole_active = 0u;
                                     b.c10_cf_hole_score = 0.0f;
+                                    b.c10_cf_source_seq = 0ULL;
+                                    b.c10_cf_basis_gen = 0ULL;
                                 }
+                            } else {
+                                b.c10_cf_hole_active = 0u;
+                                b.c10_cf_hole_score = 0.0f;
+                                b.c10_cf_source_seq = 0ULL;
+                                b.c10_cf_basis_gen = 0ULL;
                             }
+                        } else {
+                            b.c09_blind_spot_active = 0u;
+                            b.c09_blind_spot_score = 0.0f;
+                            b.c10_bs_source_seq = 0ULL;
+                            b.c10_bs_basis_gen = 0ULL;
+                            b.c10_cf_hole_active = 0u;
+                            b.c10_cf_hole_score = 0.0f;
+                            b.c10_cf_source_seq = 0ULL;
+                            b.c10_cf_basis_gen = 0ULL;
                         }
                     }
 
@@ -3700,6 +3745,13 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                         mo.op_id = b.next_op_id++;
                                         mo.is_observed = 0u;
                                         mo.active = 1u;
+                                        // B2: Stage-2 retro unlock changes full-tower residualization -> invalidate stale I88!
+                                        b.c10_geom_basis_gen += 1ULL;
+                                        b.c09_blind_spot_active = 0u;
+                                        b.c09_blind_spot_score = 0.0f;
+                                        b.c10_bs_source_seq = 0ULL;
+                                        b.c10_bs_basis_gen = 0ULL;
+                                        b.meta_phi_dirty = 1u;
                                         stats_.c09_retro_unlocks += 1ULL;
                                         c08_acted = true;
                                         bank_version_.fetch_add(1ULL, std::memory_order_release);
@@ -4903,10 +4955,13 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
     if (cfg_.mode == SigLawMode::OFF || !cfg_.enable_tension_dynamics) return out;
     const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
     const uint8_t sb = scope_bucket_of(scope_kind);
+    // C05/C10 (B2): Strictly exclude DEPICTED_MEDIA/FICTIONAL_WORLD (bucket 3) from native inquiry!
+    if (sb == 3u) return out;
     ContextBank* bank = find_bank_locked(sb, td);
     if (!bank) return out;
-    if (bank->concerns.empty() &&
-        !(cfg_.c09_func_geom && !cfg_.c09_op_sham && (bank->c09_blind_spot_active || bank->c10_cf_hole_active))) {
+    const bool geom_eligible = (sb == 1u && cfg_.c09_func_geom && !cfg_.c09_op_sham &&
+                                (bank->c09_blind_spot_active || bank->c10_cf_hole_active));
+    if (bank->concerns.empty() && !geom_eligible) {
         return out;
     }
 
@@ -4997,10 +5052,16 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
         }
     }
     if (!best_bank || best_ci < 0 || best_urg < cfg_.inquiry_threshold) {
-        // C10 (I88+I89): Even when C05 ConcernSlot is quiet, check whether an active I88
+        // C10 (I88+I89, B2): Even when C05 ConcernSlot is quiet, check whether an active I88
         // anisotropy-invariant blind spot warrants a bounded native geometric inquiry!
-        if (cfg_.c09_func_geom && !cfg_.c09_op_sham && bank && bank->c09_blind_spot_active &&
-            bank->c10_bs_revisits < 3u) {
+        // Strictly scoped to DIRECT_OBSERVED (sb == 1u), valid causal provenance <= seq_cap,
+        // and current basis generation — ineligible/stale cues abstain BEFORE stance/budget touch!
+        if (sb == 1u && cfg_.c09_func_geom && !cfg_.c09_op_sham && bank && bank->c09_blind_spot_active &&
+            bank->c10_bs_revisits < 3u &&
+            bank->c10_bs_source_seq > 0ULL &&
+            bank->c10_bs_source_seq <= bank->max_public_release_seq &&
+            (seq_cap == 0ULL || bank->c10_bs_source_seq <= seq_cap) &&
+            bank->c10_bs_basis_gen == bank->c10_geom_basis_gen) {
             const float bs_sat = std::exp(-static_cast<float>(bank->c10_bs_revisits) / 2.5f);
             const float bs_urg = v4_clamp(0.20f * bank->c09_blind_spot_score, 0.0f, 0.90f) * bs_sat;
             if (bs_urg >= cfg_.inquiry_threshold) {
@@ -5012,7 +5073,7 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
                 out.urgency = bs_urg;
                 out.tension = v4_minf(1.0f, 0.15f * bank->c09_blind_spot_score);
                 out.habituation = 1.0f - bs_sat;
-                out.source_cue_seq = bank->max_public_release_seq;
+                out.source_cue_seq = bank->c10_bs_source_seq;
                 std::memcpy(out.query_z256, bank->c10_bs_cue_256, sizeof(out.query_z256));
                 bank->c10_bs_revisits += 1u;
                 stats_.inquiry_proposals += 1ULL;
@@ -5021,9 +5082,15 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
                 return out;
             }
         }
-        // C10 (I96): Pure-Silence Counterfactual Support-Hole Inquiry (origin == 2)!
-        if (cfg_.c09_func_geom && !cfg_.c09_op_sham && bank && bank->c10_cf_hole_active &&
-            bank->c10_cf_revisits < 3u) {
+        // C10 (I96, B2): Pure-Silence Counterfactual Support-Hole Inquiry (origin == 2)!
+        // Strictly scoped to DIRECT_OBSERVED (sb == 1u), valid causal provenance <= seq_cap,
+        // and current basis generation — ineligible/stale cues abstain BEFORE stance/budget touch!
+        if (sb == 1u && cfg_.c09_func_geom && !cfg_.c09_op_sham && bank && bank->c10_cf_hole_active &&
+            bank->c10_cf_revisits < 3u &&
+            bank->c10_cf_source_seq > 0ULL &&
+            bank->c10_cf_source_seq <= bank->max_public_release_seq &&
+            (seq_cap == 0ULL || bank->c10_cf_source_seq <= seq_cap) &&
+            bank->c10_cf_basis_gen == bank->c10_geom_basis_gen) {
             const float cf_sat = std::exp(-static_cast<float>(bank->c10_cf_revisits) / 2.5f);
             const float cf_urg = v4_clamp(0.75f * bank->c10_cf_hole_score, 0.0f, 0.85f) * cf_sat;
             if (cf_urg >= cfg_.inquiry_threshold) {
@@ -5035,7 +5102,7 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
                 out.urgency = cf_urg;
                 out.tension = bank->c10_cf_hole_score;
                 out.habituation = 1.0f - cf_sat;
-                out.source_cue_seq = bank->max_public_release_seq;
+                out.source_cue_seq = bank->c10_cf_source_seq;
                 std::memcpy(out.query_z256, bank->c10_cf_cue_256, sizeof(out.query_z256));
                 bank->c10_cf_revisits += 1u;
                 stats_.inquiry_proposals += 1ULL;
@@ -6162,37 +6229,46 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, b.comm_J, sizeof(b.comm_J));
         append_bytes(out, b.asm_wake_cooldown, sizeof(b.asm_wake_cooldown));
     }
-    // C10 V4SF v15 trailer ("V4C10"): persist live Stage-2 Meta-Phi, I88 blind-spot vectors & I91 stratified archive (fail-closed!)
+    // C10 V4SF v16 trailer ("VC10" v2): persist live Stage-2 Meta-Phi, I88/I96 provenance & basis-gen,
+    // and full-phase I91 stratified archive cursor (fail-closed!)
     const uint32_t v15c_magic = 0x30314356u; // "VC10"
+    const uint32_t vc10_ver = 2u;
     append_bytes(out, &v15c_magic, sizeof(v15c_magic));
+    append_bytes(out, &vc10_ver, sizeof(vc10_ver));
     for (const auto& b : banks_) {
         const uint32_t nmp = std::min<uint32_t>(b.meta_phi_count, static_cast<uint32_t>(ContextBank::kMaxMetaPhiOps));
         append_bytes(out, &nmp, sizeof(nmp));
         if (nmp > 0u) append_bytes(out, b.meta_phi_ops, nmp * sizeof(ContextBank::MetaPhiNode));
         append_bytes(out, &b.meta_phi_dirty, sizeof(b.meta_phi_dirty));
         append_bytes(out, &b.c09_retro_dirty, sizeof(b.c09_retro_dirty));
+        append_bytes(out, &b.c10_geom_basis_gen, sizeof(b.c10_geom_basis_gen));
         append_bytes(out, &b.c09_blind_spot_score, sizeof(b.c09_blind_spot_score));
         append_bytes(out, &b.c09_blind_spot_active, sizeof(b.c09_blind_spot_active));
         append_bytes(out, &b.c10_bs_revisits, sizeof(b.c10_bs_revisits));
+        append_bytes(out, &b.c10_bs_source_seq, sizeof(b.c10_bs_source_seq));
+        append_bytes(out, &b.c10_bs_basis_gen, sizeof(b.c10_bs_basis_gen));
         append_bytes(out, b.c10_bs_u, sizeof(b.c10_bs_u));
         append_bytes(out, b.c10_bs_v, sizeof(b.c10_bs_v));
         append_bytes(out, b.c10_bs_cue_256, sizeof(b.c10_bs_cue_256));
         append_bytes(out, &b.c10_cf_hole_score, sizeof(b.c10_cf_hole_score));
         append_bytes(out, &b.c10_cf_hole_active, sizeof(b.c10_cf_hole_active));
         append_bytes(out, &b.c10_cf_revisits, sizeof(b.c10_cf_revisits));
+        append_bytes(out, &b.c10_cf_source_seq, sizeof(b.c10_cf_source_seq));
+        append_bytes(out, &b.c10_cf_basis_gen, sizeof(b.c10_cf_basis_gen));
         append_bytes(out, b.c10_cf_cue_256, sizeof(b.c10_cf_cue_256));
         append_bytes(out, b.c10_epist_q, sizeof(b.c10_epist_q));
         append_bytes(out, &b.c10_epist_surp_ema, sizeof(b.c10_epist_surp_ema));
         append_bytes(out, &b.c10_last_stance, sizeof(b.c10_last_stance));
         append_bytes(out, &b.c10_epist_updates, sizeof(b.c10_epist_updates));
-        // PI Concern 1 + C10 (I91): Persist c09_raw_obs & stratified c09_retro_archive so future developmental potential survives restart!
+        // PI Concern 1 + C10 (I91, B1): Persist c09_raw_obs (mod-256 FIFO contract preserved) &
+        // stratified c09_retro_archive with FULL cursor (preserving % 20 diversity & % 32 recent-slot phases)!
         const uint32_t n_raw = static_cast<uint32_t>(std::min(b.c09_raw_obs.size(), ContextBank::kMaxObsTransitions));
         const uint64_t rcur = static_cast<uint64_t>(b.c09_raw_cursor % ContextBank::kMaxObsTransitions);
         append_bytes(out, &n_raw, sizeof(n_raw));
         append_bytes(out, &rcur, sizeof(rcur));
         if (n_raw > 0u) append_bytes(out, b.c09_raw_obs.data(), n_raw * sizeof(ContextBank::RawObsPair));
         const uint32_t n_ret = static_cast<uint32_t>(std::min(b.c09_retro_archive.size(), ContextBank::kMaxObsTransitions));
-        const uint64_t tcur = static_cast<uint64_t>(b.c09_retro_cursor % ContextBank::kMaxObsTransitions);
+        const uint64_t tcur = static_cast<uint64_t>(b.c09_retro_cursor);
         append_bytes(out, &n_ret, sizeof(n_ret));
         append_bytes(out, &tcur, sizeof(tcur));
         if (n_ret > 0u) append_bytes(out, b.c09_retro_archive.data(), n_ret * sizeof(ContextBank::RawObsPair));
@@ -6520,9 +6596,10 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         for (float jv : b.comm_J)
             if (!std::isfinite(jv) || jv < -1.01f || jv > 1.01f) return false;
     }
-    // Required V4SF v15 trailer ("VC10"): restore live Stage-2 Meta-Phi, I88 blind-spot vectors & I91 archive fail-closed!
-    uint32_t v15c_magic = 0u;
+    // Required V4SF v16 trailer ("VC10" v2): restore live Stage-2 Meta-Phi, I88/I96 provenance & full-phase I91 archive fail-closed!
+    uint32_t v15c_magic = 0u, vc10_ver = 0u;
     if (!read_pod(data, len, off, v15c_magic) || v15c_magic != 0x30314356u) return false;
+    if (!read_pod(data, len, off, vc10_ver) || vc10_ver != 2u) return false;
     for (auto& b : loaded) {
         uint32_t nmp = 0u;
         if (!read_pod(data, len, off, nmp) || nmp > ContextBank::kMaxMetaPhiOps) return false;
@@ -6545,9 +6622,17 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         b.meta_phi_count = nmp;
         if (!read_pod(data, len, off, b.meta_phi_dirty) || b.meta_phi_dirty > 1u) return false;
         if (!read_pod(data, len, off, b.c09_retro_dirty) || b.c09_retro_dirty > 1u) return false;
+        if (!read_pod(data, len, off, b.c10_geom_basis_gen)) return false;
         if (!read_pod(data, len, off, b.c09_blind_spot_score) || !std::isfinite(b.c09_blind_spot_score) || b.c09_blind_spot_score < 0.0f) return false;
         if (!read_pod(data, len, off, b.c09_blind_spot_active) || b.c09_blind_spot_active > 1u) return false;
         if (!read_pod(data, len, off, b.c10_bs_revisits)) return false;
+        if (!read_pod(data, len, off, b.c10_bs_source_seq)) return false;
+        if (!read_pod(data, len, off, b.c10_bs_basis_gen)) return false;
+        if (b.c09_blind_spot_active == 1u) {
+            if (b.scope_bucket != 1u || b.c10_bs_source_seq == 0ULL ||
+                b.c10_bs_source_seq > b.max_public_release_seq ||
+                b.c10_bs_basis_gen > b.c10_geom_basis_gen) return false;
+        }
         if (off + sizeof(b.c10_bs_u) + sizeof(b.c10_bs_v) + sizeof(b.c10_bs_cue_256) > len) return false;
         std::memcpy(b.c10_bs_u, data + off, sizeof(b.c10_bs_u)); off += sizeof(b.c10_bs_u);
         std::memcpy(b.c10_bs_v, data + off, sizeof(b.c10_bs_v)); off += sizeof(b.c10_bs_v);
@@ -6558,6 +6643,13 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         if (!read_pod(data, len, off, b.c10_cf_hole_score) || !std::isfinite(b.c10_cf_hole_score) || b.c10_cf_hole_score < 0.0f || b.c10_cf_hole_score > 1.01f) return false;
         if (!read_pod(data, len, off, b.c10_cf_hole_active) || b.c10_cf_hole_active > 1u) return false;
         if (!read_pod(data, len, off, b.c10_cf_revisits)) return false;
+        if (!read_pod(data, len, off, b.c10_cf_source_seq)) return false;
+        if (!read_pod(data, len, off, b.c10_cf_basis_gen)) return false;
+        if (b.c10_cf_hole_active == 1u) {
+            if (b.scope_bucket != 1u || b.c10_cf_source_seq == 0ULL ||
+                b.c10_cf_source_seq > b.max_public_release_seq ||
+                b.c10_cf_basis_gen > b.c10_geom_basis_gen) return false;
+        }
         if (off + sizeof(b.c10_cf_cue_256) > len) return false;
         std::memcpy(b.c10_cf_cue_256, data + off, sizeof(b.c10_cf_cue_256)); off += sizeof(b.c10_cf_cue_256);
         for (float v : b.c10_cf_cue_256) if (!std::isfinite(v)) return false;
@@ -6568,12 +6660,13 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
             b.c10_epist_surp_ema < 0.0f || b.c10_epist_surp_ema > 2.01f) return false;
         if (!read_pod(data, len, off, b.c10_last_stance) || (b.c10_last_stance > 2u && b.c10_last_stance != 255u)) return false;
         if (!read_pod(data, len, off, b.c10_epist_updates)) return false;
-        // PI Concern 1 + C10 (I91): Fail-closed restore of c09_raw_obs & c09_retro_archive
-        auto read_raw_vec = [&](std::vector<ContextBank::RawObsPair>& dst, size_t& dst_cur) -> bool {
+        // PI Concern 1 + C10 (I91, B1): Fail-closed restore of c09_raw_obs (mod-256 FIFO) & c09_retro_archive (full cursor phase)
+        auto read_raw_vec = [&](std::vector<ContextBank::RawObsPair>& dst, size_t& dst_cur, bool wrap_mod_max) -> bool {
             uint32_t cnt = 0u;
             uint64_t cur = 0ULL;
             if (!read_pod(data, len, off, cnt) || cnt > ContextBank::kMaxObsTransitions) return false;
             if (!read_pod(data, len, off, cur)) return false;
+            if (!wrap_mod_max && cnt < ContextBank::kMaxObsTransitions && cur != 0ULL) return false;
             if (off + static_cast<size_t>(cnt) * sizeof(ContextBank::RawObsPair) > len) return false;
             dst.resize(cnt);
             if (cnt > 0u) {
@@ -6588,11 +6681,13 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
                         if (!std::isfinite(ro.z_delta_256[d])) return false;
                 }
             }
-            dst_cur = static_cast<size_t>(cur % ContextBank::kMaxObsTransitions);
+            dst_cur = wrap_mod_max
+                ? static_cast<size_t>(cur % ContextBank::kMaxObsTransitions)
+                : static_cast<size_t>(cur);
             return true;
         };
-        if (!read_raw_vec(b.c09_raw_obs, b.c09_raw_cursor)) return false;
-        if (!read_raw_vec(b.c09_retro_archive, b.c09_retro_cursor)) return false;
+        if (!read_raw_vec(b.c09_raw_obs, b.c09_raw_cursor, true)) return false;
+        if (!read_raw_vec(b.c09_retro_archive, b.c09_retro_cursor, false)) return false;
     }
     // C07/C08 trailer ("V7RI") for ReflectiveInterestField (V4RI v3) per bank
     bool saw_v7ri = false;
@@ -6708,6 +6803,17 @@ bool SignificanceField::ablate_bilinear_op(uint32_t time_domain_id,
         b->comm_J[op_idx * ContextBank::kMaxBilinOps + j] = 0.0f;
         b->comm_J[j * ContextBank::kMaxBilinOps + op_idx] = 0.0f;
     }
+    // B2: Ablating a Stage-1 operator changes the basis -> invalidate cached I88/I96 proposals!
+    b->c10_geom_basis_gen += 1ULL;
+    b->c09_blind_spot_active = 0u;
+    b->c09_blind_spot_score = 0.0f;
+    b->c10_bs_source_seq = 0ULL;
+    b->c10_bs_basis_gen = 0ULL;
+    b->c10_cf_hole_active = 0u;
+    b->c10_cf_hole_score = 0.0f;
+    b->c10_cf_source_seq = 0ULL;
+    b->c10_cf_basis_gen = 0ULL;
+    b->meta_phi_dirty = 1u;
     bank_version_.fetch_add(1ULL, std::memory_order_release);
     refresh_stats_locked();
     return true;
@@ -6779,9 +6885,19 @@ bool SignificanceField::transplant_part(const uint8_t* donor_data, size_t donor_
             rb->bilin_dirty = 0u;
             std::memcpy(rb->comm_J, db.comm_J, sizeof(rb->comm_J));
             // Clear pre-existing recipient Meta-Phi ops so they are never orphaned against donor basis
-            std::memset(rb->meta_phi_ops, 0, sizeof(rb->meta_phi_ops));
+            for (uint32_t m = 0; m < ContextBank::kMaxMetaPhiOps; ++m) rb->meta_phi_ops[m] = ContextBank::MetaPhiNode{};
             rb->meta_phi_count = 0u;
             rb->meta_phi_dirty = 1u;
+            // B2: Basis transplant invalidates cached I88/I96 proposals computed on pre-transplant basis!
+            rb->c10_geom_basis_gen += 1ULL;
+            rb->c09_blind_spot_active = 0u;
+            rb->c09_blind_spot_score = 0.0f;
+            rb->c10_bs_source_seq = 0ULL;
+            rb->c10_bs_basis_gen = 0ULL;
+            rb->c10_cf_hole_active = 0u;
+            rb->c10_cf_hole_score = 0.0f;
+            rb->c10_cf_source_seq = 0ULL;
+            rb->c10_cf_basis_gen = 0ULL;
             bank_version_.fetch_add(1ULL, std::memory_order_release);
         }
     }
@@ -6889,6 +7005,13 @@ SignificanceField::GraftReport SignificanceField::graft_meta_phi_from(
                     rmo.op_id = rb->next_op_id++;
                     rmo.is_observed = 0u;
                     rmo.active = 1u;
+                    // B2: Grafting a Stage-2 Meta-Phi op changes full-tower residualization -> invalidate stale I88!
+                    rb->c10_geom_basis_gen += 1ULL;
+                    rb->c09_blind_spot_active = 0u;
+                    rb->c09_blind_spot_score = 0.0f;
+                    rb->c10_bs_source_seq = 0ULL;
+                    rb->c10_bs_basis_gen = 0ULL;
+                    rb->meta_phi_dirty = 1u;
                     rep.accepted = true;
                     rep.ops_grafted += 1u;
                     stats_.c09_grafts_accepted += 1ULL;

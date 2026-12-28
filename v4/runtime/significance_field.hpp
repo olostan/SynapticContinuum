@@ -700,9 +700,12 @@ private:
         size_t                       c09_retro_cursor = 0u;
         uint8_t                      c09_retro_dirty  = 0u;
         // C10 (I88): Anisotropy- & AR(1)-invariant blind-spot state + recovered cue/effect directions for I89 inquiry
+        uint64_t                     c10_geom_basis_gen    = 0ULL; // Incremented on Stage-1/Stage-2 basis change
         float                        c09_blind_spot_score  = 0.0f;
         uint8_t                      c09_blind_spot_active = 0u;
         uint32_t                     c10_bs_revisits       = 0u;
+        uint64_t                     c10_bs_source_seq     = 0ULL; // Exact max eligible dst_seq that produced blind spot
+        uint64_t                     c10_bs_basis_gen      = 0ULL; // Basis generation at blind-spot computation
         float                        c10_bs_u[kCDim]{};
         float                        c10_bs_v[kCDim]{};
         float                        c10_bs_cue_256[V4_DIM]{};
@@ -710,6 +713,8 @@ private:
         float                        c10_cf_hole_score     = 0.0f;
         uint8_t                      c10_cf_hole_active    = 0u;
         uint32_t                     c10_cf_revisits       = 0u;
+        uint64_t                     c10_cf_source_seq     = 0ULL; // Exact max eligible dst_seq that produced support hole
+        uint64_t                     c10_cf_basis_gen      = 0ULL; // Basis generation at support-hole computation
         float                        c10_cf_cue_256[V4_DIM]{};
         // C10 (I94): Learned 3-stance epistemic disposition [ASK_NOW, WAIT_INTERNAL, ABSTAIN_QUIET] + LC-NE surprise
         float                        c10_epist_q[3]{0.15f, 0.0f, 0.0f};

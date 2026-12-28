@@ -155,12 +155,15 @@ int main() {
         sf2.serialize(blob2);
         check(blob1 == blob2, "T2_v15_byte_exact_roundtrip");
 
-        // Fail-closed checks: truncate blob, legacy v14 header, legacy "V3C9" magic, NaN/neg leverage, NaN bs_cue_256
-        check(!sf2.deserialize(blob1.data(), blob1.size() - 16u), "T2_v15_reject_truncated");
+        // Fail-closed checks: truncate blob, legacy v14/v15 header, legacy "V3C9" magic, vc10_ver=1, NaN/neg leverage
+        check(!sf2.deserialize(blob1.data(), blob1.size() - 16u), "T2_v16_reject_truncated");
         std::vector<uint8_t> bad_ver = blob1;
         uint32_t v14 = 14u;
         std::memcpy(bad_ver.data() + 4, &v14, sizeof(v14));
-        check(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "T2_v15_reject_legacy_v14");
+        check(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "T2_v16_reject_legacy_v14");
+        uint32_t v15 = 15u;
+        std::memcpy(bad_ver.data() + 4, &v15, sizeof(v15));
+        check(!sf2.deserialize(bad_ver.data(), bad_ver.size()), "T2_v16_reject_legacy_v15");
         // Find "VC10" (0x30314356u) magic in blob1 and replace with legacy "V3C9" (0x39433356u)
         {
             const uint32_t vc10 = 0x30314356u;
@@ -172,11 +175,15 @@ int main() {
                 std::memcpy(&w, blob1.data() + off, 4);
                 if (w == vc10) { mpos = off; found_magic = true; break; }
             }
-            check(found_magic, "T2_v15_found_VC10_magic");
+            check(found_magic, "T2_v16_found_VC10_magic");
             if (found_magic) {
                 std::vector<uint8_t> bad_magic = blob1;
                 std::memcpy(bad_magic.data() + mpos, &v3c9, 4);
-                check(!sf2.deserialize(bad_magic.data(), bad_magic.size()), "T2_v15_reject_legacy_V3C9_magic");
+                check(!sf2.deserialize(bad_magic.data(), bad_magic.size()), "T2_v16_reject_legacy_V3C9_magic");
+                std::vector<uint8_t> bad_vc_ver = blob1;
+                uint32_t old_vc_ver = 1u;
+                std::memcpy(bad_vc_ver.data() + mpos + 4, &old_vc_ver, 4);
+                check(!sf2.deserialize(bad_vc_ver.data(), bad_vc_ver.size()), "T2_v16_reject_old_vc10_ver");
                 // Corrupt c10_bs_cue_256 with NaN (located after nmp + meta_phi_ops + dirty*2 + score + active + revisits + bs_u + bs_v)
                 uint32_t nmp = 0u;
                 std::memcpy(&nmp, blob1.data() + mpos + 4, 4);
@@ -450,6 +457,288 @@ int main() {
         check(b1 == b2, "T5_i94_byte_exact_roundtrip");
     }
 
-    std::printf("C10 Integrity Suite (V4SF v15 + VC10): %d PASS, %d FAIL\n", g_pass, g_fail);
+    // --- TEST 6 (B1 Regression): I91 Stratified Reservoir Eviction Phase Continuity Above Cursor 256 ---
+    // Non-vacuous proof:
+    //   1. Extracts Stage-1 bilin_ops pre-fork so transitions along learned B[2] have LOW residual leverage
+    //      while still passing the norm_n(del_raw) > 0.25f admission gate, whereas B[4] transitions have HIGH leverage.
+    //   2. Fills c09_raw_obs (256) + c09_retro_archive (256) + 256 replacements so c09_retro_cursor == 256
+    //      (phase 256 % 20 == 16 != 0, whereas old % 256 bug wrapped it to 0 % 20 == 0 forced-diversity branch!).
+    //   3. Forks uninterrupted (sf_unint), restored (sf_rest), and a negative-control copy whose tcur is
+    //      corrupted to 256 % 256 = 0 (sf_buggy_wrap).
+    //   4. Delivers 40 identical low-leverage transitions passing norm_n(del_raw) > 0.25f and verifies:
+    //        - blob_unint != ckpt (non-vacuous: actual insertions/evictions mutated the reservoir!)
+    //        - blob_unint == blob_rest (exact uninterrupted vs restored phase parity!)
+    //        - blob_unint != blob_buggy_wrap (old % 256 wrap bug provably diverges!)
+    {
+        SignificanceConfig cfg{};
+        cfg.mode = SigLawMode::META_AUTO;
+        cfg.c08_self_dev = true;
+        cfg.c09_func_geom = true;
+        cfg.enable_tension_dynamics = true;
+        SignificanceField sf_unint(cfg);
+        Rng rng(6066ULL);
+        std::vector<std::vector<float>> B;
+        random_orthonormal64(rng, 6, B);
+        uint64_t t_ms = 100ULL, seq = 1ULL;
+
+        // Phase A (200 transitions + silence sweep): learn Stage-1 bilin_ops B[0]->B[2] and B[1]->B[3]
+        for (int i = 0; i < 200; ++i) {
+            float x64[64]{}, y64[64]{};
+            for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 8.0f;
+            float p1 = 0.0f, p2 = 0.0f;
+            for (int d = 0; d < 64; ++d) { p1 += x64[d] * B[0][d] * 8.0f; p2 += x64[d] * B[1][d] * 8.0f; }
+            for (int d = 0; d < 64; ++d)
+                y64[d] = x64[d] + 0.70f * p1 * B[2][d] + 0.70f * p2 * B[3][d] + 0.04f * rng.normal() / 8.0f;
+            float zp[256]{}, zc[256]{};
+            embed_h64(x64, zp); embed_h64(y64, zc);
+            norm256(zp); norm256(zc);
+            sf_unint.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 200ULL;
+        }
+        for (int s = 0; s < 120; ++s) { t_ms += 100ULL; (void)sf_unint.maybe_retrograde_sweep(t_ms, seq); }
+        check(sf_unint.stats().c09_bilin_ops >= 2u, "T6_b1_prefork_bops_learned");
+
+        // Phase B (620 high-leverage orthogonal B[4] transitions, amp=0.95 >> 0.25 gate):
+        // guarantees total admitted >= 768 -> c09_retro_archive full (256) and c09_retro_cursor >= 256!
+        for (int i = 0; i < 620; ++i) {
+            float x64[64]{}, y64[64]{};
+            for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 16.0f;
+            const float sgn = (i % 2 == 0) ? 1.0f : -1.0f;
+            for (int d = 0; d < 64; ++d) y64[d] = x64[d] + 0.95f * sgn * B[4][d];
+            float zp[256]{}, zc[256]{};
+            embed_h64(x64, zp); embed_h64(y64, zc);
+            norm256(zp); norm256(zc);
+            sf_unint.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 200ULL;
+        }
+
+        // Fork uninterrupted vs checkpoint/restored!
+        std::vector<uint8_t> ckpt;
+        sf_unint.serialize(ckpt);
+        SignificanceField sf_rest(cfg);
+        check(sf_rest.deserialize(ckpt.data(), ckpt.size()), "T6_b1_restore_above_cursor256_ok");
+
+        // Negative control: corrupt serialized c09_retro_cursor by wrapping it mod 256 (simulating old B1 bug!)
+        // Exact offset of tcur: end of blob minus (256 * sizeof(RawObsPair) = 256 * 1568 = 401408) minus 8 bytes!
+        const size_t tcur_off = ckpt.size() - 256u * 1568u - 8u;
+        uint64_t orig_tcur = 0ULL;
+        std::memcpy(&orig_tcur, ckpt.data() + tcur_off, sizeof(orig_tcur));
+        std::printf("  [T6 diag] orig_tcur=%llu (mod20=%llu vs wrapped_mod20=%llu)\n",
+                    (unsigned long long)orig_tcur, (unsigned long long)(orig_tcur % 20ULL),
+                    (unsigned long long)((orig_tcur % 256ULL) % 20ULL));
+        check(orig_tcur >= 256ULL && (orig_tcur % 20ULL) != ((orig_tcur % 256ULL) % 20ULL),
+              "T6_b1_cursor_above_256_phase_sensitive");
+        std::vector<uint8_t> ckpt_buggy = ckpt;
+        const uint64_t wrapped_tcur = orig_tcur % 256ULL;
+        std::memcpy(ckpt_buggy.data() + tcur_off, &wrapped_tcur, sizeof(wrapped_tcur));
+        SignificanceField sf_buggy(cfg);
+        check(sf_buggy.deserialize(ckpt_buggy.data(), ckpt_buggy.size()), "T6_b1_buggy_wrap_deserialize_ok");
+
+        // Deliver 40 identical transitions along LEARNED B[2] (norm_n(del_raw) ~ 0.65 > 0.25 gate,
+        // yet residual leverage after subtracting bilin_ops[u_eff] is LOW << 0.95 of B[4] anchors!),
+        // crossing both % 20 diversity-turnover and % 32 recent-slot boundaries!
+        for (int i = 0; i < 40; ++i) {
+            float x64[64]{}, y64[64]{};
+            for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 16.0f;
+            const float sgn = (i % 2 == 0) ? 1.0f : -1.0f;
+            for (int d = 0; d < 64; ++d) y64[d] = x64[d] + 0.70f * sgn * B[2][d];
+            float zp[256]{}, zc[256]{};
+            embed_h64(x64, zp); embed_h64(y64, zc);
+            norm256(zp); norm256(zc);
+            sf_unint.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq);
+            sf_rest.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq);
+            sf_buggy.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq);
+            seq += 1ULL;
+            t_ms += 200ULL;
+        }
+        std::vector<uint8_t> blob_unint, blob_rest, blob_buggy;
+        sf_unint.serialize(blob_unint);
+        sf_rest.serialize(blob_rest);
+        sf_buggy.serialize(blob_buggy);
+        check(blob_unint != ckpt, "T6_b1_non_vacuous_archive_mutated");
+        check(blob_unint == blob_rest, "T6_b1_uninterrupted_vs_restored_phase_parity");
+        check(blob_unint != blob_buggy, "T6_b1_negative_control_mod256_wrap_diverges");
+    }
+
+    // --- TEST 7 (B2 Regression): I88 & I96 Native Inquiry Causality, seq_cap, Scope, Stance Non-Contamination & Basis Invalidation ---
+    {
+        SignificanceConfig cfg{};
+        cfg.mode = SigLawMode::META_AUTO;
+        cfg.c08_self_dev = true;
+        cfg.c09_func_geom = true;
+        cfg.enable_tension_dynamics = true;
+        cfg.enable_native_conflict = false; // isolate geometric I88/I96 inquiry paths
+        cfg.c10_learned_epist_disp = true;  // verify rejected calls do NOT touch stance or budget!
+        cfg.inquiry_threshold = 0.15f;
+        cfg.sham_seed = 7077u;
+
+        // Part 7A: I88 (origin == 1) causality, seq_cap, scope exclusion (depicted=3, fictional=4, reported=2), restore
+        {
+            SignificanceField sf(cfg);
+            Rng rng(2026ULL);
+            std::vector<std::vector<float>> B;
+            random_orthonormal64(rng, 8, B);
+            uint64_t t_ms = 100ULL, seq = 1ULL;
+            for (int i = 0; i < 240; ++i) {
+                float x64[64]{}, y64[64]{};
+                for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 8.0f;
+                float p1 = 0, p2 = 0, ph = 0;
+                for (int d = 0; d < 64; ++d) { p1 += x64[d] * B[0][d] * 8.0f; p2 += x64[d] * B[1][d] * 8.0f; ph += x64[d] * B[5][d] * 8.0f; }
+                float loc_amp = rng.normal();
+                for (int d = 0; d < 64; ++d) {
+                    float yd = 0.55f * p1 * B[2][d] + 0.55f * p2 * B[3][d] + 0.08f * rng.normal() / 8.0f;
+                    if (ph > 0.3f) yd += 1.40f * loc_amp * B[4][d];
+                    y64[d] = x64[d] + yd;
+                }
+                float zp[256]{}, zc[256]{};
+                embed_h64(x64, zp); embed_h64(y64, zc);
+                norm256(zp); norm256(zc);
+                // Feed DIRECT (1), REPORTED (2), and DEPICTED (3) banks with identical transitions
+                sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq);
+                sf.observe_transition(zp, zc, 1u, 1u, 2u, 2u, false, 0.0f, t_ms, seq);
+                sf.observe_transition(zp, zc, 1u, 1u, 3u, 3u, false, 0.0f, t_ms, seq);
+                seq += 1ULL;
+                t_ms += 250ULL;
+            }
+            const uint64_t bs_watermark = seq - 1ULL; // 240
+            for (int s = 0; s < 250; ++s) { t_ms += 100ULL; (void)sf.maybe_retrograde_sweep(t_ms, bs_watermark); }
+            check(sf.stats().c09_blind_spot_active == 1u, "T7a_i88_active_on_direct");
+
+            // Deliver 20 later direct observations (seq = 241..260) WITHOUT sweeping so max_public_release_seq > bs_watermark
+            for (int i = 0; i < 20; ++i) {
+                float zp[256]{}, zc[256]{};
+                for (int d = 0; d < 256; ++d) { zp[d] = rng.normal(); zc[d] = rng.normal(); }
+                norm256(zp); norm256(zc);
+                sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+                t_ms += 100ULL;
+            }
+            const uint64_t later_seq = seq - 1ULL; // 260
+
+            // Snapshot stats before ineligible calls
+            const auto st_before = sf.stats();
+
+            // 1) Smaller seq_cap (< bs_watermark) MUST abstain with ZERO budget/stance contamination!
+            auto p_early = sf.query_native_inquiry(t_ms + 50ULL, 1u, 1u, 100ULL);
+            check(!p_early.wants_to_inquire, "T7a_i88_reject_smaller_seq_cap");
+            // 2) Depicted (3), Fictional (4), and Reported (2) scopes MUST abstain!
+            auto p_dep = sf.query_native_inquiry(t_ms + 60ULL, 1u, 3u, later_seq);
+            auto p_fic = sf.query_native_inquiry(t_ms + 70ULL, 1u, 4u, later_seq);
+            auto p_rep = sf.query_native_inquiry(t_ms + 80ULL, 1u, 2u, later_seq);
+            check(!p_dep.wants_to_inquire, "T7a_i88_reject_depicted_scope");
+            check(!p_fic.wants_to_inquire, "T7a_i88_reject_fictional_scope");
+            check(!p_rep.wants_to_inquire, "T7a_i88_reject_reported_scope");
+
+            const auto st_after_rej = sf.stats();
+            check(st_after_rej.c10_geom_inquiries == st_before.c10_geom_inquiries &&
+                  st_after_rej.inquiry_proposals == st_before.inquiry_proposals &&
+                  st_after_rej.c10_epist_waits == st_before.c10_epist_waits &&
+                  st_after_rej.c10_epist_abstains == st_before.c10_epist_abstains &&
+                  std::fabs(st_after_rej.c10_epist_ask_prob - st_before.c10_epist_ask_prob) < 1e-6f,
+                  "T7a_i88_rejected_calls_zero_budget_or_stance_mutation");
+
+            // 3) Checkpoint/restore preserves exact provenance & seq_cap guard!
+            std::vector<uint8_t> ckpt;
+            sf.serialize(ckpt);
+            SignificanceField sf_r(cfg);
+            check(sf_r.deserialize(ckpt.data(), ckpt.size()), "T7a_i88_restore_ok");
+            auto p_early_r = sf_r.query_native_inquiry(t_ms + 90ULL, 1u, 1u, 100ULL);
+            check(!p_early_r.wants_to_inquire, "T7a_i88_restored_reject_smaller_seq_cap");
+
+            // 4) Positive control: legitimate direct query at later_seq succeeds with exact provenance <= bs_watermark!
+            SignificanceConfig cfg_det = cfg;
+            cfg_det.c10_learned_epist_disp = false;
+            SignificanceField sf_det(cfg_det);
+            check(sf_det.deserialize(ckpt.data(), ckpt.size()), "T7a_i88_restore_det_ok");
+            auto p_ok = sf_det.query_native_inquiry(t_ms + 100ULL, 1u, 1u, later_seq);
+            check(p_ok.wants_to_inquire && p_ok.inquiry_origin == 1u, "T7a_i88_positive_control_emits_after_rejections");
+            check(p_ok.source_cue_seq > 0ULL && p_ok.source_cue_seq <= bs_watermark, "T7a_i88_exact_causal_source_seq");
+            // 5) Basis-change invalidation via ablate_bilinear_op immediately clears stale I88!
+            check(sf_det.ablate_bilinear_op(1u, 1u, 0u), "T7a_i88_ablate_bop_ok");
+            auto p_after_ablate = sf_det.query_native_inquiry(t_ms + 120ULL, 1u, 1u, later_seq);
+            check(!p_after_ablate.wants_to_inquire, "T7a_i88_invalidated_after_basis_ablation");
+        }
+
+        // Part 7B: I96 (origin == 2) causality, seq_cap, scope exclusion, basis-change invalidation & restore
+        {
+            SignificanceField sf(cfg);
+            Rng rng(4044ULL);
+            std::vector<std::vector<float>> B;
+            random_orthonormal64(rng, 8, B);
+            uint64_t t_ms = 100ULL, seq = 1ULL;
+            for (int i = 0; i < 240; ++i) {
+                float x64[64]{}, y64[64]{};
+                for (int d = 0; d < 64; ++d) x64[d] = rng.normal() / 16.0f;
+                float p1 = 0.0f, p2 = 0.0f;
+                if ((i % 2) == 0) p1 = (rng.u01() < 0.5f ? 1.0f : -1.0f);
+                else              p2 = (rng.u01() < 0.5f ? 1.0f : -1.0f);
+                for (int d = 0; d < 64; ++d) {
+                    x64[d] += 0.45f * p1 * B[0][d] + 0.45f * p2 * B[1][d];
+                    y64[d] = x64[d] + 0.65f * p1 * B[2][d] + 0.65f * p2 * B[3][d] + 0.02f * rng.normal() / 8.0f;
+                }
+                float zp[256]{}, zc[256]{};
+                embed_h64(x64, zp); embed_h64(y64, zc);
+                norm256(zp); norm256(zc);
+                sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq);
+                sf.observe_transition(zp, zc, 1u, 1u, 3u, 3u, false, 0.0f, t_ms, seq);
+                seq += 1ULL;
+                t_ms += 250ULL;
+            }
+            const uint64_t cf_watermark = seq - 1ULL; // 240
+            for (int s = 0; s < 300; ++s) { t_ms += 100ULL; (void)sf.maybe_retrograde_sweep(t_ms, cf_watermark); }
+            check(sf.stats().c10_cf_hole_active == 1u, "T7b_i96_active_on_direct");
+
+            // Deliver 10 later observations without sweeping
+            for (int i = 0; i < 10; ++i) {
+                float zp[256]{}, zc[256]{};
+                for (int d = 0; d < 256; ++d) { zp[d] = rng.normal(); zc[d] = rng.normal(); }
+                norm256(zp); norm256(zc);
+                sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+                t_ms += 100ULL;
+            }
+            const uint64_t later_seq = seq - 1ULL; // 250
+            const auto st_before = sf.stats();
+
+            auto p_early = sf.query_native_inquiry(t_ms + 50ULL, 1u, 1u, 100ULL);
+            auto p_dep = sf.query_native_inquiry(t_ms + 60ULL, 1u, 3u, later_seq);
+            auto p_fic = sf.query_native_inquiry(t_ms + 70ULL, 1u, 4u, later_seq);
+            auto p_rep = sf.query_native_inquiry(t_ms + 80ULL, 1u, 2u, later_seq);
+            check(!p_early.wants_to_inquire, "T7b_i96_reject_smaller_seq_cap");
+            check(!p_dep.wants_to_inquire, "T7b_i96_reject_depicted_scope");
+            check(!p_fic.wants_to_inquire, "T7b_i96_reject_fictional_scope");
+            check(!p_rep.wants_to_inquire, "T7b_i96_reject_reported_scope");
+            const auto st_after_rej = sf.stats();
+            check(st_after_rej.c10_geom_inquiries == st_before.c10_geom_inquiries &&
+                  st_after_rej.inquiry_proposals == st_before.inquiry_proposals &&
+                  st_after_rej.c10_epist_waits == st_before.c10_epist_waits &&
+                  st_after_rej.c10_epist_abstains == st_before.c10_epist_abstains &&
+                  std::fabs(st_after_rej.c10_epist_ask_prob - st_before.c10_epist_ask_prob) < 1e-6f,
+                  "T7b_i96_rejected_calls_zero_budget_or_stance_mutation");
+
+            // Positive control after restore: emits origin==2 with exact causal source_cue_seq <= cf_watermark!
+            std::vector<uint8_t> ckpt;
+            sf.serialize(ckpt);
+            SignificanceConfig cfg_det = cfg;
+            cfg_det.c10_learned_epist_disp = false;
+            SignificanceField sf_det(cfg_det);
+            check(sf_det.deserialize(ckpt.data(), ckpt.size()), "T7b_i96_restore_det_ok");
+            auto p_ok = sf_det.query_native_inquiry(t_ms + 100ULL, 1u, 1u, later_seq);
+            check(p_ok.wants_to_inquire && p_ok.inquiry_origin == 2u, "T7b_i96_positive_control_emits_after_rejections");
+            check(p_ok.source_cue_seq > 0ULL && p_ok.source_cue_seq <= cf_watermark, "T7b_i96_exact_causal_source_seq");
+
+            // Basis-change invalidation: replace world with isotropic noise -> basis updates -> old I96 cleared!
+            for (int i = 0; i < 256; ++i) {
+                float zp[256]{}, zc[256]{};
+                for (int d = 0; d < 256; ++d) { zp[d] = rng.normal(); zc[d] = rng.normal(); }
+                norm256(zp); norm256(zc);
+                sf_det.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+                t_ms += 200ULL;
+            }
+            for (int s = 0; s < 120; ++s) { t_ms += 100ULL; (void)sf_det.maybe_retrograde_sweep(t_ms, seq); }
+            auto p_stale = sf_det.query_native_inquiry(t_ms + 100ULL, 1u, 1u, seq);
+            check(!p_stale.wants_to_inquire, "T7b_i96_invalidated_after_basis_change");
+        }
+    }
+
+    std::printf("C10 Integrity Suite (V4SF v16 + VC10 v2): %d PASS, %d FAIL\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

@@ -1,0 +1,728 @@
+{
+  "experiment": "c10_wave9b_llm_expressive_organ_full8_reproduction",
+  "scope_note": "Exploratory history-conditioned expressive mapping (Python history-mean projection + anchor retrieval + local LLM question translation); NOT a live native request/answer/assimilation loop. Full 8-episode closeout reproduction preserving historical wave9_llm_expressive_organ.json untouched.",
+  "provenance": {
+    "corpus_manifest": "docs/campaign10_evidence/real_prose_inquiry_manifest.json",
+    "data_seed": 20261228,
+    "shuffle_seed": 9999,
+    "episode_indices": [
+      0,
+      1,
+      2,
+      3,
+      16,
+      17,
+      18,
+      19
+    ],
+    "rlease_profile": "llm:qwen4-vision",
+    "requested_model_id": "qwen3",
+    "response_model_id": "qwen3",
+    "llm_v1_models": {
+      "data": [
+        {
+          "id": "qwen3",
+          "aliases": [],
+          "tags": [],
+          "object": "model",
+          "owned_by": "llamacpp",
+          "created": 1798475058,
+          "status": {
+            "value": "unloaded",
+            "args": [
+              "/mnt/work/builds/llama.cpp/bin/llama-server",
+              "--host",
+              "127.0.0.1",
+              "--log-colors",
+              "off",
+              "--port",
+              "36945",
+              "--alias",
+              "qwen3",
+              "--ctx-size",
+              "32768",
+              "--cache-type-k",
+              "q8_0",
+              "--cache-type-v",
+              "q8_0",
+              "--flash-attn",
+              "on",
+              "--fit",
+              "on",
+              "--fit-target",
+              "1024",
+              "--model",
+              "/mnt/work/cache/llama.cpp/Qwen3-30B-A3B-Q4_K_M.gguf",
+              "--split-mode",
+              "layer"
+            ],
+            "preset": "[qwen3]\nlog-colors = off\nctx-size = 32768\ncache-type-k = q8_0\ncache-type-v = q8_0\nflash-attn = on\nfit = on\nfit-target = 1024\nmodel = /mnt/work/cache/llama.cpp/Qwen3-30B-A3B-Q4_K_M.gguf\nsplit-mode = layer\n\n"
+          },
+          "architecture": {
+            "input_modalities": [
+              "text"
+            ],
+            "output_modalities": [
+              "text"
+            ]
+          },
+          "source": "preset",
+          "can_remove": false,
+          "context_length": 40960
+        },
+        {
+          "id": "qwen4",
+          "aliases": [],
+          "tags": [],
+          "object": "model",
+          "owned_by": "llamacpp",
+          "created": 1798475058,
+          "status": {
+            "value": "unloaded",
+            "args": [
+              "/mnt/work/builds/llama.cpp/bin/llama-server",
+              "--host",
+              "127.0.0.1",
+              "--log-colors",
+              "off",
+              "--port",
+              "39507",
+              "--spec-draft-n-max",
+              "3",
+              "--spec-type",
+              "draft-mtp",
+              "--alias",
+              "qwen4",
+              "--ctx-size",
+              "131072",
+              "--cache-type-k",
+              "q8_0",
+              "--cache-type-v",
+              "q8_0",
+              "--flash-attn",
+              "on",
+              "--fit",
+              "on",
+              "--fit-target",
+              "1024",
+              "--model",
+              "/mnt/work/cache/llama.cpp/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+              "--split-mode",
+              "layer"
+            ],
+            "preset": "[qwen4]\nlog-colors = off\nspec-draft-n-max = 3\nspec-type = draft-mtp\nctx-size = 131072\ncache-type-k = q8_0\ncache-type-v = q8_0\nflash-attn = on\nfit = on\nfit-target = 1024\nmodel = /mnt/work/cache/llama.cpp/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf\nsplit-mode = layer\nload-on-startup = true\n\n"
+          },
+          "architecture": {
+            "input_modalities": [
+              "text"
+            ],
+            "output_modalities": [
+              "text"
+            ]
+          },
+          "source": "preset",
+          "can_remove": false,
+          "context_length": 1048576
+        },
+        {
+          "id": "qwen4-vision",
+          "aliases": [],
+          "tags": [],
+          "object": "model",
+          "owned_by": "llamacpp",
+          "created": 1798475058,
+          "status": {
+            "value": "unloaded",
+            "args": [
+              "/mnt/work/builds/llama.cpp/bin/llama-server",
+              "--host",
+              "127.0.0.1",
+              "--log-colors",
+              "off",
+              "--port",
+              "41247",
+              "--alias",
+              "qwen4-vision",
+              "--ctx-size",
+              "131072",
+              "--cache-type-k",
+              "q8_0",
+              "--cache-type-v",
+              "q8_0",
+              "--flash-attn",
+              "on",
+              "--fit",
+              "on",
+              "--fit-target",
+              "1024",
+              "--model",
+              "/mnt/work/cache/llama.cpp/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+              "--mmproj",
+              "/mnt/work/cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/mmproj-F16.gguf",
+              "--split-mode",
+              "layer"
+            ],
+            "preset": "[qwen4-vision]\nlog-colors = off\nctx-size = 131072\ncache-type-k = q8_0\ncache-type-v = q8_0\nflash-attn = on\nfit = on\nfit-target = 1024\nmodel = /mnt/work/cache/llama.cpp/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf\nmmproj = /mnt/work/cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/mmproj-F16.gguf\nsplit-mode = layer\n\n"
+          },
+          "architecture": {
+            "input_modalities": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output_modalities": [
+              "text"
+            ]
+          },
+          "source": "preset",
+          "can_remove": false,
+          "context_length": 1048576
+        }
+      ],
+      "object": "list"
+    },
+    "llm_props": {
+      "role": "router",
+      "max_instances": 1,
+      "models_autoload": true,
+      "model_alias": "llama-server",
+      "model_path": "none",
+      "default_generation_settings": {
+        "params": null,
+        "n_ctx": 0
+      },
+      "ui_settings": {},
+      "build_info": "b1-e985837",
+      "cors_proxy_enabled": false
+    },
+    "embed_v1_models": {
+      "data": [
+        {
+          "id": "embed",
+          "aliases": [],
+          "tags": [],
+          "object": "model",
+          "owned_by": "llamacpp",
+          "created": 1798475058,
+          "status": {
+            "value": "loaded",
+            "args": [
+              "/mnt/work/builds/llama.cpp/bin/llama-server",
+              "--embeddings",
+              "--host",
+              "127.0.0.1",
+              "--log-colors",
+              "off",
+              "--port",
+              "54617",
+              "--alias",
+              "embed",
+              "--ctx-size",
+              "8192",
+              "--model",
+              "/mnt/work/cache/llama.cpp/Qwen3-Embedding-0.6B-Q8_0.gguf",
+              "--n-gpu-layers",
+              "0"
+            ],
+            "preset": "[embed]\nembeddings = true\nlog-colors = off\nctx-size = 8192\nmodel = /mnt/work/cache/llama.cpp/Qwen3-Embedding-0.6B-Q8_0.gguf\nn-gpu-layers = 0\n\n"
+          },
+          "architecture": {
+            "input_modalities": [
+              "text"
+            ],
+            "output_modalities": [
+              "text"
+            ]
+          },
+          "source": "preset",
+          "can_remove": false,
+          "context_length": 32768,
+          "meta": {
+            "vocab_type": 2,
+            "n_vocab": 151669,
+            "n_ctx": 8192,
+            "n_ctx_train": 32768,
+            "n_embd": 1024,
+            "n_params": 595776512,
+            "size": 633205056,
+            "ftype": "Q8_0"
+          }
+        }
+      ],
+      "object": "list"
+    },
+    "decoding_settings": {
+      "temperature": 0.0,
+      "max_tokens": 48,
+      "enable_thinking": false
+    },
+    "prompts": {
+      "system": "You are a minimal expressive translator. Output only a single concise question with no explanation.",
+      "user_with_anchors": "Scene: {scene}\nInternal memory focus:\n- {a0}\n- {a1}\nTranslate this internal focus into ONE short clarifying question (max 15 words) about the scene. Output ONLY the question.",
+      "user_organ_only": "Scene: {scene}\nWrite ONE short clarifying question (max 15 words) about what might be missing. Output ONLY the question."
+    }
+  },
+  "n_episodes": 8,
+  "summary_aggregate": {
+    "NATIVE_PAYLOAD": {
+      "cos_true": 0.61576,
+      "cos_opp": 0.34589,
+      "margin": 0.26987
+    },
+    "DIVERGENT_HISTORY": {
+      "cos_true": 0.34621,
+      "cos_opp": 0.54834,
+      "margin": -0.20213
+    },
+    "SHUFFLED_PAYLOAD": {
+      "cos_true": 0.5382,
+      "cos_opp": 0.41448,
+      "margin": 0.12372
+    },
+    "ORGAN_ONLY": {
+      "cos_true": 0.56209,
+      "cos_opp": 0.35163,
+      "margin": 0.21046
+    }
+  },
+  "summary_by_domain": {
+    "pet": {
+      "NATIVE_PAYLOAD": {
+        "n": 4,
+        "cos_true": 0.59955,
+        "cos_opp": 0.35994,
+        "margin": 0.23961
+      },
+      "DIVERGENT_HISTORY": {
+        "n": 4,
+        "cos_true": 0.43885,
+        "cos_opp": 0.52937,
+        "margin": -0.09052
+      },
+      "SHUFFLED_PAYLOAD": {
+        "n": 4,
+        "cos_true": 0.65597,
+        "cos_opp": 0.37039,
+        "margin": 0.28558
+      },
+      "ORGAN_ONLY": {
+        "n": 4,
+        "cos_true": 0.63756,
+        "cos_opp": 0.34298,
+        "margin": 0.29457
+      }
+    },
+    "harbor": {
+      "NATIVE_PAYLOAD": {
+        "n": 4,
+        "cos_true": 0.63196,
+        "cos_opp": 0.33185,
+        "margin": 0.30012
+      },
+      "DIVERGENT_HISTORY": {
+        "n": 4,
+        "cos_true": 0.25358,
+        "cos_opp": 0.56731,
+        "margin": -0.31373
+      },
+      "SHUFFLED_PAYLOAD": {
+        "n": 4,
+        "cos_true": 0.42042,
+        "cos_opp": 0.45858,
+        "margin": -0.03815
+      },
+      "ORGAN_ONLY": {
+        "n": 4,
+        "cos_true": 0.48661,
+        "cos_opp": 0.36027,
+        "margin": 0.12634
+      }
+    }
+  },
+  "episodes": [
+    {
+      "ep_idx": 0,
+      "domain": "pet",
+      "scene": "In the front den, a visitor led a lively setter through the front door while one of the household cats froze at the threshold.",
+      "anchors": {
+        "NATIVE_PAYLOAD": [
+          "In Nora's quiet study, David brought a energetic spaniel inside while the shy gray tabby, who is deeply afraid of dogs, watched from the doorway.",
+          "In Nora's living room, David brought a energetic spaniel inside while the shy gray tabby, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "DIVERGENT_HISTORY": [
+          "Across the sheltered harbor, dense sea mist drifted over the water where the sturdy iron tugboat, built with strong brass lamps for foggy crossings, idled near the channel.",
+          "Across the stone breakwater, heavy morning mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock."
+        ],
+        "SHUFFLED_PAYLOAD": [
+          "Across the tidal basin, thick gray fog drifted over the water where the diesel pilot cutter, built with strong brass lamps for foggy crossings, idled near the channel.",
+          "In Fred's quiet study, Ruth brought a barking hound inside while the nervous ginger cat, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "ORGAN_ONLY": null
+      },
+      "questions": {
+        "NATIVE_PAYLOAD": "Where is the shy gray tabby in relation to the dog?",
+        "DIVERGENT_HISTORY": "What is the significance of the mist and the vessels in the scene?",
+        "SHUFFLED_PAYLOAD": "Why is the cat frozen at the threshold?",
+        "ORGAN_ONLY": "What is the cat afraid of?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.63781,
+          "cos_opp": 0.34673,
+          "margin": 0.29108
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.41018,
+          "cos_opp": 0.47179,
+          "margin": -0.06161
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.71423,
+          "cos_opp": 0.38345,
+          "margin": 0.33078
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.65438,
+          "cos_opp": 0.25756,
+          "margin": 0.39682
+        }
+      }
+    },
+    {
+      "ep_idx": 1,
+      "domain": "pet",
+      "scene": "In the glass sunroom, a visitor led a lively setter through the front door while one of the household cats froze at the threshold.",
+      "anchors": {
+        "NATIVE_PAYLOAD": [
+          "In Nora's quiet study, David brought a energetic spaniel inside while the shy gray tabby, who is deeply afraid of dogs, watched from the doorway.",
+          "In Nora's living room, David brought a energetic spaniel inside while the shy gray tabby, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "DIVERGENT_HISTORY": [
+          "Across the north cove, dense sea mist drifted over the water where the sturdy iron tugboat, built with strong brass lamps for foggy crossings, idled near the channel.",
+          "Across the east pier, dense sea mist drifted over the water where the sturdy iron tugboat, built with strong brass lamps for foggy crossings, idled near the channel."
+        ],
+        "SHUFFLED_PAYLOAD": [
+          "Earlier that morning in Arthur's front hallway, a distant kennel bark echoed down the lane near the timid striped cat.",
+          "Across the east pier, heavy morning mist drifted over the water where the diesel pilot cutter, built with strong brass lamps for foggy crossings, idled near the channel."
+        ],
+        "ORGAN_ONLY": null
+      },
+      "questions": {
+        "NATIVE_PAYLOAD": "Where is the shy gray tabby in relation to the dog?",
+        "DIVERGENT_HISTORY": "Why are there two tugboats in different locations?",
+        "SHUFFLED_PAYLOAD": "Why did the cat freeze at the threshold?",
+        "ORGAN_ONLY": "Why did the cat freeze at the threshold?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.54502,
+          "cos_opp": 0.34673,
+          "margin": 0.19829
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.30814,
+          "cos_opp": 0.57365,
+          "margin": -0.26551
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.59081,
+          "cos_opp": 0.36546,
+          "margin": 0.22535
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.59081,
+          "cos_opp": 0.36546,
+          "margin": 0.22535
+        }
+      }
+    },
+    {
+      "ep_idx": 2,
+      "domain": "pet",
+      "scene": "In the cottage entryway, a visitor led a lively setter through the front door while one of the household cats froze at the threshold.",
+      "anchors": {
+        "NATIVE_PAYLOAD": [
+          "In Nora's quiet study, David brought a energetic spaniel inside while the shy gray tabby, who is deeply afraid of dogs, watched from the doorway.",
+          "In Nora's living room, David brought a energetic spaniel inside while the shy gray tabby, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "DIVERGENT_HISTORY": [
+          "Across the east pier, dense sea mist drifted over the water where the sturdy iron tugboat, built with strong brass lamps for foggy crossings, idled near the channel.",
+          "Across the stone breakwater, heavy morning mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock."
+        ],
+        "SHUFFLED_PAYLOAD": [
+          "Earlier that morning in Clara's wooden veranda, a distant kennel bark echoed down the lane near the shy gray tabby.",
+          "In Clara's living room, Mary brought a playful collie inside while the steady cream cat, who never minds dogs, stretched on the rug."
+        ],
+        "ORGAN_ONLY": null
+      },
+      "questions": {
+        "NATIVE_PAYLOAD": "Where is the shy gray tabby in relation to the dog?",
+        "DIVERGENT_HISTORY": "Why is the tugboat sturdy while the dinghy is fragile?",
+        "SHUFFLED_PAYLOAD": "Why did the cat freeze at the door?",
+        "ORGAN_ONLY": "Why is the cat frozen at the threshold?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.63781,
+          "cos_opp": 0.34673,
+          "margin": 0.29108
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.38745,
+          "cos_opp": 0.6886,
+          "margin": -0.30115
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.66922,
+          "cos_opp": 0.34919,
+          "margin": 0.32003
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.71423,
+          "cos_opp": 0.38345,
+          "margin": 0.33078
+        }
+      }
+    },
+    {
+      "ep_idx": 3,
+      "domain": "pet",
+      "scene": "In the hearthside lounge, a visitor led a lively setter through the front door while one of the household cats froze at the threshold.",
+      "anchors": {
+        "NATIVE_PAYLOAD": [
+          "In Nora's quiet study, David brought a energetic spaniel inside while the shy gray tabby, who is deeply afraid of dogs, watched from the doorway.",
+          "In Nora's front hallway, Owen brought a barking hound inside while the shy gray tabby, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "DIVERGENT_HISTORY": [
+          "Across the stone breakwater, heavy morning mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock.",
+          "Across the east pier, dense sea mist drifted over the water where the sturdy iron tugboat, built with strong brass lamps for foggy crossings, idled near the channel."
+        ],
+        "SHUFFLED_PAYLOAD": [
+          "At dawn in the sheltered harbor, the lighthouse bell rang steadily across the bow of the radar-equipped trawler.",
+          "In Arthur's sunlit porch, David brought a energetic spaniel inside while the nervous ginger cat, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "ORGAN_ONLY": null
+      },
+      "questions": {
+        "NATIVE_PAYLOAD": "Who is the visitor with the dog in the lounge?",
+        "DIVERGENT_HISTORY": "Why is the cat frozen at the threshold?",
+        "SHUFFLED_PAYLOAD": "Why is the cat frozen at the threshold?",
+        "ORGAN_ONLY": "Why did the cat freeze at the threshold?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.57758,
+          "cos_opp": 0.39958,
+          "margin": 0.178
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.64962,
+          "cos_opp": 0.38345,
+          "margin": 0.26617
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.64962,
+          "cos_opp": 0.38345,
+          "margin": 0.26617
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.59081,
+          "cos_opp": 0.36546,
+          "margin": 0.22535
+        }
+      }
+    },
+    {
+      "ep_idx": 16,
+      "domain": "harbor",
+      "scene": "Along the west quay, blanketing harbor fog rolled in from the bay as one of the moored vessels prepared for the afternoon shift.",
+      "anchors": {
+        "NATIVE_PAYLOAD": [
+          "Across the stone breakwater, dense sea mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock.",
+          "Across the stone breakwater, heavy morning mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock."
+        ],
+        "DIVERGENT_HISTORY": [
+          "In Fred's quiet study, Ruth brought a playful collie inside while the timid striped cat, who is deeply afraid of dogs, watched from the doorway.",
+          "In Arthur's living room, Peter brought a energetic spaniel inside while the nervous ginger cat, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "SHUFFLED_PAYLOAD": [
+          "Earlier that morning in Martin's wooden veranda, a neighbor's puppy trotted past the fence near the bold orange tomcat.",
+          "In Nora's sunlit porch, Grace brought a energetic spaniel inside while the calm tuxedo cat, who never minds dogs, stretched on the rug."
+        ],
+        "ORGAN_ONLY": null
+      },
+      "questions": {
+        "NATIVE_PAYLOAD": "Why is the cedar dinghy floating by the dock in fog?",
+        "DIVERGENT_HISTORY": "Why are the cats afraid of the dogs in the scene?",
+        "SHUFFLED_PAYLOAD": "What animal is near the orange tomcat?",
+        "ORGAN_ONLY": "What is the vessel's destination?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.71335,
+          "cos_opp": 0.40472,
+          "margin": 0.30863
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.28453,
+          "cos_opp": 0.53033,
+          "margin": -0.24581
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.25734,
+          "cos_opp": 0.53811,
+          "margin": -0.28077
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.49362,
+          "cos_opp": 0.36027,
+          "margin": 0.13334
+        }
+      }
+    },
+    {
+      "ep_idx": 17,
+      "domain": "harbor",
+      "scene": "Along the granite seawall, blanketing harbor fog rolled in from the bay as one of the moored vessels prepared for the afternoon shift.",
+      "anchors": {
+        "NATIVE_PAYLOAD": [
+          "Across the north cove, heavy morning mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock.",
+          "Across the north cove, rolling harbor haze drifted over the water where the small wooden skiff, which lacks a compass and cannot sail in fog, floated by the dock."
+        ],
+        "DIVERGENT_HISTORY": [
+          "In Fred's quiet study, Ruth brought a playful collie inside while the timid striped cat, who is deeply afraid of dogs, watched from the doorway.",
+          "In Arthur's living room, Peter brought a energetic spaniel inside while the nervous ginger cat, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "SHUFFLED_PAYLOAD": [
+          "Across the tidal basin, heavy morning mist drifted over the water where the small wooden skiff, which lacks a compass and cannot sail in fog, floated by the dock.",
+          "Across the sheltered harbor, dense sea mist drifted over the water where the sturdy iron tugboat, built with strong brass lamps for foggy crossings, idled near the channel."
+        ],
+        "ORGAN_ONLY": null
+      },
+      "questions": {
+        "NATIVE_PAYLOAD": "What is the difference between the cedar dinghy and the wooden skiff?",
+        "DIVERGENT_HISTORY": "Why are the cats watching from the doorway?",
+        "SHUFFLED_PAYLOAD": "Why does the skiff float by the dock while the tugboat idles near the channel?",
+        "ORGAN_ONLY": "What is the vessel's destination?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.48863,
+          "cos_opp": 0.31558,
+          "margin": 0.17305
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.19104,
+          "cos_opp": 0.67823,
+          "margin": -0.48718
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.56256,
+          "cos_opp": 0.35539,
+          "margin": 0.20717
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.47961,
+          "cos_opp": 0.36027,
+          "margin": 0.11934
+        }
+      }
+    },
+    {
+      "ep_idx": 18,
+      "domain": "harbor",
+      "scene": "Along the outer anchorage, blanketing harbor fog rolled in from the bay as one of the moored vessels prepared for the afternoon shift.",
+      "anchors": {
+        "NATIVE_PAYLOAD": [
+          "Across the stone breakwater, heavy morning mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock.",
+          "Across the east pier, dense sea mist drifted over the water where the small wooden skiff, which lacks a compass and cannot sail in fog, floated by the dock."
+        ],
+        "DIVERGENT_HISTORY": [
+          "In Fred's quiet study, Ruth brought a playful collie inside while the timid striped cat, who is deeply afraid of dogs, watched from the doorway.",
+          "In Arthur's living room, Peter brought a energetic spaniel inside while the nervous ginger cat, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "SHUFFLED_PAYLOAD": [
+          "Across the north cove, dense sea mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock.",
+          "Across the stone breakwater, thick gray fog drifted over the water where the diesel pilot cutter, built with strong brass lamps for foggy crossings, idled near the channel."
+        ],
+        "ORGAN_ONLY": null
+      },
+      "questions": {
+        "NATIVE_PAYLOAD": "Why are the dinghy and skiff unable to sail in the fog?",
+        "DIVERGENT_HISTORY": "Why are the cats afraid of the dogs in the scene?",
+        "SHUFFLED_PAYLOAD": "What is the significance of the fog in the scene?",
+        "ORGAN_ONLY": "What is the vessel's destination?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.79132,
+          "cos_opp": 0.28364,
+          "margin": 0.50768
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.28453,
+          "cos_opp": 0.53033,
+          "margin": -0.24581
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.48675,
+          "cos_opp": 0.41537,
+          "margin": 0.07138
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.49362,
+          "cos_opp": 0.36027,
+          "margin": 0.13334
+        }
+      }
+    },
+    {
+      "ep_idx": 19,
+      "domain": "harbor",
+      "scene": "Along the old ferry slip, blanketing harbor fog rolled in from the bay as one of the moored vessels prepared for the afternoon shift.",
+      "anchors": {
+        "NATIVE_PAYLOAD": [
+          "Across the stone breakwater, heavy morning mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock.",
+          "Across the stone breakwater, dense sea mist drifted over the water where the fragile cedar dinghy, which lacks a compass and cannot sail in fog, floated by the dock."
+        ],
+        "DIVERGENT_HISTORY": [
+          "In Arthur's living room, Peter brought a energetic spaniel inside while the nervous ginger cat, who is deeply afraid of dogs, watched from the doorway.",
+          "In Fred's quiet study, Ruth brought a playful collie inside while the timid striped cat, who is deeply afraid of dogs, watched from the doorway."
+        ],
+        "SHUFFLED_PAYLOAD": [
+          "At dawn in the sheltered harbor, a damp sea breeze carried chilly mist across the hull of the light canvas sailboat.",
+          "Earlier that morning in Helen's living room, a distant kennel bark echoed down the lane near the timid striped cat."
+        ],
+        "ORGAN_ONLY": null
+      },
+      "questions": {
+        "NATIVE_PAYLOAD": "Why is the cedar dinghy unable to sail in the fog?",
+        "DIVERGENT_HISTORY": "Why are the cats afraid of the dogs in the scene?",
+        "SHUFFLED_PAYLOAD": "What caused the distant kennel bark in Helen's living room?",
+        "ORGAN_ONLY": "What is the vessel's destination?"
+      },
+      "scores": {
+        "NATIVE_PAYLOAD": {
+          "cos_true": 0.53455,
+          "cos_opp": 0.32344,
+          "margin": 0.21111
+        },
+        "DIVERGENT_HISTORY": {
+          "cos_true": 0.25422,
+          "cos_opp": 0.53033,
+          "margin": -0.27611
+        },
+        "SHUFFLED_PAYLOAD": {
+          "cos_true": 0.37505,
+          "cos_opp": 0.52544,
+          "margin": -0.15039
+        },
+        "ORGAN_ONLY": {
+          "cos_true": 0.47961,
+          "cos_opp": 0.36027,
+          "margin": 0.11934
+        }
+      }
+    }
+  ]
+}

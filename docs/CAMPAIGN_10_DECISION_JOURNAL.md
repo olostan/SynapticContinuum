@@ -188,3 +188,21 @@
   - `Wave 27C` (`gpu0`, `15.57m` wall, **`1 FULL SIMULATED WEEK = 168h = 6.048M` ticks**): active thinking Days 1–5 (`chain 52 -> 728, xwk 16 -> 217, lawTV 0.1149 -> 0.3296`) → graceful metastable equilibrium Days 6–7 (`sat = 0.45–0.49`), dual retention `RET_B1 = 0.5565` (`-20.9%`), `RET_B4 = 0.3202` (`-12.1%`).
   - `Wave 27A` (`gpu1`, `22.74m` wall, `15h` sim): `chain=362, xwk=107, lawTV=0.2378, sat=0.49, mic=618, RET_B1=0.6297, RET_B4=0.3204`.
   - `Wave 27D` (`gpu0`, `40.67m` real wall time, `25.02h` sim): `244` telemetry snapshots, `649` Microscope captures, `chain=755, xwk=223, lawTV=0.27827, sat=0.5396, leaks=0, nf=0`.
+
+---
+
+## PI Review Integrity Closeout (PR #125 Comment `8156020883`)
+
+- **B1 — `I91` Reservoir Eviction Phase Preservation (`significance_field.cpp`, `V4SF v16` + `"VC10" v2`):**
+  - Preserved full 64-bit `c09_retro_cursor` across serialize/deserialize (keeping `c09_raw_cursor % 256` FIFO contract untouched), eliminating the `% 256` wrap discontinuity on `% 20` diversity turnover and `% 32` recent-slot placement.
+  - Bumped `kV4SFVersion = 16u` and added `vc10_ver = 2u` fail-closed validation (rejecting legacy `v14`/`"V3C9"`, pre-closeout `v15`/`vc10_ver=1`, and non-zero `c09_retro_cursor` when `c09_retro_archive.size() < 256`).
+  - Added regression `T6` in `v4_test_c10_integrity.cpp`: fills `c09_raw_obs` (256) + `c09_retro_archive` (256) + 256 replacements (`cursor == 256`, `256 % 20 == 16`), forks uninterrupted vs checkpoint/restored, delivers 40 identical low-leverage transitions through actual replacement, and verifies exact state/record identity (`blob_unint == blob_rest`).
+- **B2 — `I88`/`I96` Native Inquiry Causality, `seq_cap`, Scope & Invalidation (`significance_field.hpp/.cpp`):**
+  - Added `c10_geom_basis_gen`, `c10_bs_source_seq`, `c10_bs_basis_gen`, `c10_cf_source_seq`, and `c10_cf_basis_gen` (persisted and fail-closed validated in `"VC10" v2`).
+  - Both `I88` (`origin = 1`) and `I96` (`origin = 2`) now activate ONLY on `DIRECT_OBSERVED` (`scope_bucket == 1u`) banks with exact `max_eligible_seq > 0ULL`, invalidate on Stage-1 basis replacement or when `c09_raw_obs` changes (`else if (b.bilin_op_count >= 2u) b.meta_phi_dirty = 1u;` — caught directly by `T7b`!), and enforce `sb == 1u`, `source_seq <= seq_cap`, and `basis_gen == c10_geom_basis_gen` BEFORE `check_i94_stance` / revisit counters so rejected calls cause zero budget or stance mutation. `query_native_inquiry` also strictly excludes `DEPICTED_MEDIA`/`FICTIONAL_WORLD` (`sb == 3u`).
+  - Added regression `T7` (`T7a` for `I88`, `T7b` for `I96`) covering positive control, smaller `seq_cap`, depicted/fictional/reported scopes, zero budget/stance mutation on rejection, checkpoint/restore, and basis-change invalidation.
+  - **Verification:** `v4_test_c10_integrity` **`69 PASS, 0 FAIL` under ASan + UBSan** (`T6` verified non-vacuous at `orig_tcur=298` with `%256`-wrap negative control diverging; `T7` verified `I88`/`I96` causality, scope, ablation/basis invalidation, and zero budget/stance mutation); `make -C v4 check-headers` **OK**; `make -C v4 run` (CUDA) **OK**.
+- **S1–S3 — Claim & Evidence Calibration:**
+  - **S1:** Reported Wave 6A per-root `V15` vs `SHAM` (`1/3` paired wins, unequal `prosp` and `sim_ms`) as an exploratory positive hypothesis; explicitly noted Wave 14 `geom_inq = 0` (C05 LookChannel inquiries), Wave 5C exact `~2.35×` isolated-field scope, and Track A contextual vs live per-bank `I94`.
+  - **S2:** Clarified `I103` `chain = 728/755` as sustained consolidation/turnover (including eviction/re-admission against `durable_bank[128]`), not globally distinct novel concepts, and scoped Wave 27 `RET_B1`/`RET_B4` as return/relearning performance.
+  - **S3:** Scoped Wave 26C as an orchestrated live-field laboratory (script-scheduled peer exchanges every 20 ticks, explicit home-domain map, corpus probes, no matched isolation arm); narrowed Sybil-resistance phrasing (explicitly citing the two-faced adversary counterexample); added full 8-episode closeout reproduction `wave9b_llm_expressive_organ_full8.json` (all 8 episodes, exact anchors, questions, prompts, resolved `qwen3` metadata, per-domain Pet vs Harbor + aggregate scores) while preserving historical `wave9_llm_expressive_organ.json` untouched.
