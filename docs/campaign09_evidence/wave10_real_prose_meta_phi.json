@@ -1,0 +1,15 @@
+{
+  "experiment": "c09_wave10_real_prose_meta_phi",
+  "kMaxObsTransitions": 256,
+  "split_half_oof_t_gate": 2.5,
+  "rect_gin_mult": 1.5,
+  "worlds": [
+    {"name": "REAL_CONJ_PROSE_N240", "n_obs": 240, "bops": 3, "phi_dim": 6, "mphi": 1, "comm": 0, "xport": 0, "tloss": 0, "mp_hits": 13, "bilin_hits": 32, "slots": 55},
+    {"name": "REAL_CONJ_PROSE_N64_STARVED", "n_obs": 64, "bops": 2, "phi_dim": 4, "mphi": 0, "comm": 0, "xport": 0, "tloss": 0, "mp_hits": 0, "bilin_hits": 32, "slots": 49},
+    {"name": "REAL_LIN_PROSE_N240", "n_obs": 240, "bops": 5, "phi_dim": 10, "mphi": 0, "comm": 0, "xport": 0, "tloss": 0, "mp_hits": 0, "bilin_hits": 32, "slots": 73},
+    {"name": "REAL_SHUF_PROSE_N240", "n_obs": 240, "bops": 3, "phi_dim": 6, "mphi": 0, "comm": 0, "xport": 0, "tloss": 0, "mp_hits": 0, "bilin_hits": 32, "slots": 87},
+    {"name": "C08_CLEAN_MULTISTORY_N164", "n_obs": 164, "bops": 2, "phi_dim": 4, "mphi": 0, "comm": 0, "xport": 0, "tloss": 0, "mp_hits": 0, "bilin_hits": 32, "slots": 0},
+    {"name": "ISOTROPIC_NULL_N240", "n_obs": 240, "bops": 0, "phi_dim": 0, "mphi": 0, "comm": 0, "xport": 0, "tloss": 0, "mp_hits": 0, "bilin_hits": 0, "slots": 0},
+    {"name": "REAL_CONJ_PROSE_ERA1_TO_ERA2_POLAR_I83", "n_obs": 240, "bops": 4, "phi_dim": 8, "mphi": 1, "comm": 0, "xport": 1, "tloss": 2.44626e-09, "mp_hits": 54, "bilin_hits": 272, "slots": 91}
+  ]
+}

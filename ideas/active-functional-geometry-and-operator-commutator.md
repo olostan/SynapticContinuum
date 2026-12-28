@@ -81,3 +81,15 @@ Promoting an acquired Stage-2 coordinate $\phi^{(2)}(x) = \langle w^{(2)}, \Phi^
   - Retains **94.3%** of Era-1 `D2` (`0.6892` vs `0.3639`, **`1.89×`** `RAW_PINV`) and **82.0%** of Era-1 `D3` (`0.3011` vs `0.1178`, **`2.56×`** `RAW_PINV`), while capturing `NewCap_E20 = 0.8248` (`IdleRec_E20 = 0.8438` vs `0.0970` `FREEZE_AND_APPEND`).
   - 20-Era Closed-Loop Holonomy (`700°`): `DirHol = 0.2179` (`2.0×` better), `ScaleRatio = 1.0000` (vs `7,659.56×`), `D2_drop = 0.0181` (`4.0×` smaller), `D3_drop = 0.0318` (`3.5×` smaller).
   - Grassmannian curvature $\tau_{\text{grass}}$ correlates with unobservable Era-1 retention at **`r = -0.8267`** (`invertible_20era = 0.0000` vs `drop_1d = 0.4660`, `drop_2d = 0.8450`), with **`0/32` FP** on both `DEPTH2_ONLY_WORLD` and `PURE_NULL`.
+
+---
+
+## I84 — Real-Embedding Stage-2 Unlock: Stationary Hadamard Geometry, Exact OLS Residualization, 256-Slot Episodic Reservoir & Prospective Split-Half OOF (`2026-12-27`, Wave 10 + Live `V4SF v13.1`)
+
+- **Status:** Scoped Live-Runtime Positive (`v4_eval_c09_wave10_real_prose_meta_phi.cpp`, `docs/campaign09_evidence/wave10_real_prose_meta_phi.json`, `41/41` ASan+UBSan PASS, `sm_86`/`sm_120` headers OK).
+- **Diagnosis of Live `mphi = 0` on Real Experience:** Challenging the living medium (`SignificanceField`) uncovered four interlocking causes: (1) `c08_clean_multistory` (`129` descriptive vignette transitions) genuinely lacks conjunctive Stage-2 structure (`s2/p99 = 0.71×`); (2) `kMaxObsTransitions = 64` starved Stage-2 statistical power even on genuinely conjunctive real `llama.cpp` prose (`s2/gin = 1.09×` at `N=64` vs `2.53×` at `N=240`); (3) live `dor -= sigma_m * phi_i * u_m` under-subtracted ~90% of Stage-1 linear/cone signal on narrow cones, causing `REAL_LIN_PROSE` to false-trigger `mphi = 2`; (4) storing `center_256`-warped (`normalize(z - mu256)`) transitions distorted narrow cones (`||mu|| = 0.830`) by `1/||z - mu||`, collapsing Stage-2 OOF by `4.4×` (`+0.1699 → +0.0388`).
+- **Mechanism:** (1) Expand `kMaxObsTransitions` `64 → 256` (backwards-compatible on `V4SF v13` load); (2) store stationary unwarped Hadamard-64 coordinates in `ObsTransition` and match them in `eval_basis_ops_locked` + online `phi_w` adaptation; (3) exact Modified Gram-Schmidt OLS residualization (`R_res ⊥ span(1, Phi^(1))`) with compact `M_s1 <= 4` (`P <= 10`); (4) anisotropy-invariant **prospective temporal split-half OOF gate** (`[0..N/2) → [N/2..N)`, `t_oof >= 2.5`) alongside unchanged `1.50 * rect_gin`.
+- **Live C++ `SignificanceField` Result on Real `llama.cpp` 256D Prose Embeddings (7/7 clean):**
+  - `REAL_CONJ_PROSE_N240` (Weather × Tide): **`bops=3, mphi=1, mpHits=13`**
+  - `REAL_CONJ_PROSE_ERA1_TO_ERA2_POLAR_I83` ($35^\circ$ Era-2 sensory rotation): **`bops=4, mphi=1, xport=1, tau_grass=0.0000, mpHits=54`**
+  - All 5 controls (`N64_STARVED`, `REAL_LIN_PROSE_N240`, `REAL_SHUF_PROSE_N240`, `C08_CLEAN_MULTISTORY_N164`, `ISOTROPIC_NULL_N240`): **exact `mphi = 0, mpHits = 0`**.

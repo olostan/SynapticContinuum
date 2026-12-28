@@ -642,7 +642,7 @@ private:
         RelChangeNode                rel_nodes[kSigMaxRelNodes]{};
         uint32_t                     rel_node_count     = 0u;
         // C08 (I66+I67+I68): First-Class Temporal Transformation Operators & Local Subspace Geometry
-        static constexpr size_t      kMaxObsTransitions = 64u;
+        static constexpr size_t      kMaxObsTransitions = 256u; // C09 (I84): 256-slot episodic reservoir (breaks N=64 Stage-2 statistical starvation!)
         static constexpr size_t      kMaxOpNodes        = 6u;
         static constexpr size_t      kSubspaceRank      = 2u;
         static constexpr size_t      kMaxRemoteTraces   = 16u;
@@ -656,6 +656,18 @@ private:
             uint8_t  is_observed = 1u;
             uint8_t  pad[7]{};
         };
+        // C09 (I84): Stationary unwarped Hadamard-64 transition buffer for Stage-1/Stage-2 Bilinear & Meta-Phi
+        // extraction, kept separate from proj_c-frame obs_transitions so C08 op_nodes/W_endo/mitosis stay 100% frame-pure!
+        struct RawObsPair {
+            float    x_prev[kCDim]{};
+            float    delta[kCDim]{};
+            float    z_delta_256[V4_DIM]{};
+            uint64_t src_seq     = 0ULL;
+            uint64_t dst_seq     = 0ULL;
+            uint8_t  is_observed = 1u;
+        };
+        std::vector<RawObsPair>      c09_raw_obs;
+        size_t                       c09_raw_cursor = 0u;
         struct OpNode {
             float    dir[kCDim]{};          // Learned rotation-invariant temporal operator in 64D
             float    dir_256[V4_DIM]{};     // Corresponding 256D shift vector for foreground prediction

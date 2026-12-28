@@ -186,3 +186,30 @@ Inspecting `v4/backends/cpu_backend.cpp:416-426` and `v4/runtime/significance_fi
 - **Fixed all 3 live-code edge cases caught by Reviewer:** (1) clear/invalidate `mo.Q_form` (`active=0, trans_loss=1.0`) when `kept == 0` or `old_cnt < 2`; (2) guard `!std::isfinite(G[k][k]) || G[k][k] <= max(cut2, 1e-12)`; (3) clear recipient `meta_phi_ops` on `transplant_part(BILIN_OPS_ONLY)` so Meta-Phi is never orphaned against a donor basis.
 - **Expanded `v4_test_c09_integrity`:** Added non-empty `V3C9` byte-exact round-trip, truncated `V3C9` fail-closed check, and `tau_grass in [0, 1]` bounds check.
 - **All scope boundaries transparently documented** in `CAMPAIGN_09_REPORT.md` (including uncentered live Stage-2 eval vs centered Track A labs, `mphi = 0` on real prose at `1.50×`, `P1 sel_err` parity, and `ERA3_C08_RETURN obs = 0`). Proceeding to final closeout and PR #123 update well ahead of the 23:09 PST deadline.
+
+---
+
+## D007 — Wave 10 (`I84`): Living-Medium Real-Prose Higher-Order Autopsy, Four-Cause Fix & GPU Utilization Diagnosis (`2026-12-27 21:21–21:45 PST`)
+
+### Question Challenged
+*"Why does our living individual still not acquire higher-order representations (`mphi = 0`) from its real experiences — and why is GPU utilization low during live runs?"*
+
+### 1. Controlled Autopsy Across Existing Corpora (`c08`, `c05`, `c06`, `rb05`) & New Real `llama.cpp` Prose Worlds
+- **Duplicate/Silence Hygiene Catch:** Raw `storyworld_c05` (`88` `is_silence=1` items) and `storyworld_c06` (`77` `is_silence=1` items) artificially inflated naive pooled Stage-2 scores; once filtered to strictly clean, zero-silence, zero-duplicate prose (`c08 + c05`, `N = 194` transitions, `54` short vignettes), Stage-1 was strong (`S1/gin = 11.00×` in 256D) while Stage-2 was genuinely absent (`s2/p99 = 0.67–0.72×`, `EpOOF = +0.011..+0.034`).
+- **Controlled Real-Prose Test (`llama.cpp` `embed` endpoint via `rlease`, `||mu|| = 0.830` narrow cone):** Embedded 3 controlled real-English prose worlds (`N = 240` transitions each, zero duplicate sentences): `REAL_CONJ_PROSE` (Weather × Tide harbour dynamics), `REAL_LIN_PROSE` (exact same inputs & cone, linear-only consequences), and `REAL_SHUF_PROSE` (shuffled transitions).
+- **Four Interlocking Root Causes Identified & Resolved Without Lowering Thresholds (`1.50 * rect_gin` UNCHANGED):**
+  1. **Buffer Starvation (`kMaxObsTransitions = 64 → 256`):** At `N = 64`, even `REAL_CONJ_PROSE` stayed blind (`s2/gin = 1.09×, mphi = 0`); at `N = 240`, it unlocked cleanly (`s2/gin = 2.53×, OOF = +0.1699`).
+  2. **Stage-1 `sigma_m` Under-Subtraction Bug:** Live `dor -= sigma_m * phi_i * u_m` only subtracted ~10% of Stage-1's linear signal on narrow cones (`E[phi^2] << 1`), leaking linear signal into Stage-2 (`REAL_LIN_PROSE` false-triggered `mphi = 2`). Replaced with **exact Modified Gram-Schmidt OLS residualization (`R_res ⊥ span(1, Phi^(1))`)** + compact `M_s1 <= 4` (`P <= 10`).
+  3. **Spherical `center_256` Cone Distortion + Eval Coordinate Mismatch:** `center_256` (`normalize(z - mu256)`) distorted narrow cones by `1/||z - mu||`, collapsing Stage-2 OOF `4.4×` (`+0.1699 → +0.0388`). Switched `ObsTransition`, `eval_basis_ops_locked`, and online `phi_w` updates to **stationary unwarped Hadamard-64 coordinates**.
+  4. **Anisotropy-Invariant Prospective Temporal Split-Half OOF (`I84`):** Replaced period-2-aliased even/odd split with prospective temporal split `[0..N/2) → [N/2..N)` (`t_oof >= 2.5`; yielded `+8.89 σ` on `REAL_CONJ_PROSE` vs `+1.40 σ` on `REAL_LIN_PROSE` and `-0.24 σ` on `REAL_SHUF_PROSE`).
+  5. *(Bonus live-medium observation)* Campaign-04 retrograde cue queue (`maybe_retrograde_sweep` early return when `best_prio >= priority_threshold`) delayed C08/C09 silence extraction for ~200 sweeps after dense experience — a clear Campaign 10 scheduling improvement.
+
+### 2. Live C++ `SignificanceField` Result (`wave10_real_prose_meta_phi.json`) — 7/7 Clean
+- `REAL_CONJ_PROSE_N240`: **`bops = 3, mphi = 1, mpHits = 13`**
+- `REAL_CONJ_PROSE_ERA1_TO_ERA2_POLAR_I83` ($35^\circ$ Era-2 sensory rotation): **`bops = 4, mphi = 1, xport = 1, tau_grass = 0.0000, mpHits = 54`**
+- All 5 controls (`REAL_CONJ_PROSE_N64_STARVED`, `REAL_LIN_PROSE_N240`, `REAL_SHUF_PROSE_N240`, `C08_CLEAN_MULTISTORY_N164`, `ISOTROPIC_NULL_N240`): **exact `mphi = 0, mpHits = 0`**.
+- Re-verified `v4_test_c09_integrity` **`41 passed, 0 failed`** under ASan+UBSan and `make -C v4 check-headers` **OK** on `sm_86` and `sm_120`.
+
+### 3. Low GPU Utilization Diagnosis (`continuum_v4_run.cpp:667–669`)
+- Wall-clock pacing (`--world-step-ms 250`, 10 Hz ticks = `100,000 µs/tick`) sleeps on CPU (`sleep_for(1ms)`) for **>99.8%** of wall time while Wave 2's Blackwell GPU kernel finishes a tick in **`12.19 µs`** (**`0.012%` GPU duty cycle**), AND `SignificanceField` runs on host CPU.
+- **Concrete Campaign 10 Resolutions:** (a) Simulated-clock fast-time mode (`--sim-clock`, advancing `elapsed_ms` directly to `next_due_ms` → 24h lifetime in ~10–30s, `3,000×–8,000×` throughput); (b) batched multi-individual GPU cohorts (`B = 16–32` individuals in one CUDA launch, `18.7 MiB` still L2-resident on `sm_120`); (c) device-resident `SignificanceField` kernel integration.
