@@ -1,0 +1,11 @@
+{
+  "experiment": "c09_wave11a_real_prose_heldout_behavior",
+  "n_train": 192,
+  "n_heldout": 48,
+  "arms": [
+    {"name": "LIVE_V14_FULL_N192", "bops": 3, "mphi": 1, "xport": 0, "tloss": 0, "ho_mp_hits": 36, "ho_bilin_hits": 48, "ho_cos_err": 0.174642, "ho_persist_err": 0.32051, "gain_vs_persist": -0.145868, "ho_delta_cos": 0.675199},
+    {"name": "LIVE_V14_N64_STARVED", "bops": 2, "mphi": 0, "xport": 0, "tloss": 0, "ho_mp_hits": 0, "ho_bilin_hits": 48, "ho_cos_err": 0.179129, "ho_persist_err": 0.32051, "gain_vs_persist": -0.141381, "ho_delta_cos": 0.663847},
+    {"name": "LIVE_V14_OP_SHAM", "bops": 3, "mphi": 0, "xport": 0, "tloss": 0, "ho_mp_hits": 0, "ho_bilin_hits": 48, "ho_cos_err": 0.201009, "ho_persist_err": 0.32051, "gain_vs_persist": -0.119501, "ho_delta_cos": 0.612532},
+    {"name": "LIVE_V14_ERA2_ROT35_POLAR_I83", "bops": 4, "mphi": 1, "xport": 1, "tloss": 9.57299e-10, "ho_mp_hits": 20, "ho_bilin_hits": 48, "ho_cos_err": 0.178463, "ho_persist_err": 0.32051, "gain_vs_persist": -0.142046, "ho_delta_cos": 0.665988}
+  ]
+}
