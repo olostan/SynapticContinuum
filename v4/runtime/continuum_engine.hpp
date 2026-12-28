@@ -536,6 +536,7 @@ struct EngineMetrics {
     uint64_t c09_meta_phi_pred_hits      = 0;
     uint32_t c09_blind_spot_active       = 0;
     float    c09_blind_spot_score        = 0.0f;
+    uint32_t c10_cf_hole_active          = 0;
     uint64_t c10_geom_inquiries          = 0;
 
     std::string backend_name;

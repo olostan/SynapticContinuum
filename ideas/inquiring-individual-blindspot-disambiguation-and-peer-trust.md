@@ -71,3 +71,61 @@
 - **Question:** Can an individual with a missing distinction query a pool of diverse peers (Expert, Disjoint, Ignorant, Adversarial) purely via nonlinguistic vectors — with ZERO parameter grafting, ZERO raw memory sharing, and ZERO oracle labels — and learn whom to trust purely from prospective world outcomes?
 - **Mechanism:** Softmax peer selection over `I50` prospective trust `trust[p]` updated strictly by `cos(r_peer, y_actual)` when subsequent real world outcomes arrive; internalization gated by earned trust (`trust[p] > 0.45`).
 - **Status:** **`reproduced` (Track A `n=32` $O(64)$)** — Wave 4B v2 (`lenobox`, sparse 50% world feedback): `NATIVE_PEER_INQ_I93` achieved `OnlCos = 0.787` (`+0.094` vs `ISOLATED_NO_PEER = 0.693`, `3.8×` `NAIVE_TRUST_ALL = 0.208`, `13.1×` `RANDOM_PEER = 0.060`), focused `81.0%` of queries on `Peer_Expert` (`TrustExp = +3.80`), rejected `Peer_Adversarial` (`AdvAsk = 4.0%`, `TrustAdv = -0.42`), and retained `PostWDCos = 0.997` after all peers were permanently withdrawn (vs `0.457` `NAIVE_TRUST_ALL` and `0.108` `RANDOM_PEER`).
+
+
+---
+
+## I94 — Learned Contextual Epistemic Disposition (Learn-to-Ask / Learn-to-Wait / Learn-to-Abstain with LC–NE Surprise Modulation)
+
+- **Question:** Can an individual *learn from experience* when to ask the world (`ASK_NOW`), when to wait and let internal silence resolve a question (`WAIT_INTERNAL`), and when to abstain quietly (`ABSTAIN_QUIET`) — adapting across non-stationary regime shifts without softmax lock-in?
+- **Proposed mechanism:** Decoupled 3-stance epistemic value estimates $Q_{\text{epist}} = [Q_{\text{ask}}, Q_{\text{wait}}, Q_{\text{abstain}}]$ updated from actual inquiry outcomes (`record_inquiry_outcome`) and silence revivals (`maybe_retrograde_sweep`), gated by an **LC–NE phasic surprise-modulated Boltzmann temperature** $\beta = \text{clip}(6 / (1 + 5 \cdot \text{EMA}(|\delta|)), 1, 6)$ so unexpected regime shifts automatically raise exploration temperature and break softmax lock-in.
+- **Nearest prior art:** Locus coeruleus–norepinephrine (LC–NE) adaptive gain theory (Aston-Jones & Cohen, 2005); epistemic vs. pragmatic value arbitration.
+- **Falsifier:** Fails if `I94` locks into `ASK_NOW` during a self-resolving or hostile/Noisy-TV era, fails to recover asking when the world becomes helpful again, or cannot outperform `ALWAYS_ASK` and `SHAM_CONTEXT` baselines.
+- **Status:** **`reproduced` (Track A `n=32` + Live `V4SF v15` `"VC10"` integration, ASan+UBSan 36/36 PASS)** —
+  - Wave 6B (`lenobox`, `n=32`, `wave6b_meta_inquiry_wait.json`): naive REINFORCE suffered softmax lock-in (`WaitB = 22%`); decoupled Q-heads + LC–NE surprise modulation achieved `AskA=91%, WaitB=73%, AbstC=60%, RecA2=90%` (`+0.443` utility vs `ALWAYS_ASK +0.374`) and interleaved 3-context `CtxAcc=70.4%, CtxUtil=+0.433, CtxTV=0.620` vs `SHAM_CONTEXT (33.5%, +0.200, 0.122)`.
+  - Wave 13A (`v4_test_c10_integrity` `T5` under ASan+UBSan): live `V4SF v15` (`c10_learned_epist_disp = true`) rose to `P(ASK_NOW) = 0.985` in a helpful era, dropped to `0.030` (`19` learned waits, `12` learned abstains) when outcomes turned unhelpful, and persisted byte-exact in `"VC10"`.
+
+---
+
+## I95 — Standing-Wave Dipole Questioning (Zero-Threshold Native Field Inquiry)
+
+- **Question:** Must questioning be an `if (score > threshold)` software trigger, or can a question emerge *natively from continuum field dynamics* as an unclosed standing-wave dipole?
+- **Proposed mechanism:** Two coupled continuous fields — an **outgoing expectation wave** $\psi_+$ and an **incoming return wave** $\psi_-$ — evolve with phase-coupled commutator damping $J$. When internal closure succeeds (commutator $J$ resolves the branch in silence), destructive interference annihilates the standing dipole (`SilRad = 0.000`). When genuine unresolved ambiguity persists, the two waves fail to close and **radiate an antisymmetric standing-wave dipole** $\psi_+ - \psi_-$ pointing directly along the disambiguating direction — with zero `if`-threshold and zero scalar `IG1` formula.
+- **Falsifier:** Fails if the field radiates during self-resolving silence, radiates on Noisy TV, or produces a dipole misaligned with the true disambiguating direction.
+- **Status:** **`proposed` (toy dynamical illustration, `lenobox`, `n=32`, `wave10a_standing_wave_inquiry.json`)** — Wave 10A illustrated destructive interference (`SilRad = 0.000`, `AmbCos = 1.000`, `TV_Rad = 0.100`, `PhysClosureContrast = +1.4281`), but initialized waves along oracle `±B[1]` and used analytical baseline constants rather than executed competing algorithms. Full non-oracle PDE implementation & empirical benchmark deferred to Campaign 11.
+
+---
+
+## I96 — Pure-Silence Counterfactual Support-Hole Inquiry (Zero-Error Curiosity)
+
+- **Question:** Can an individual originate a targeted question **when its passive prediction error is identically zero** — solely by noticing during silence that two learned factors/operators have never been experienced *together*?
+- **Proposed mechanism:** During silence, scan pairs of active Stage-1 bilinear operators $(m, n)$ in whitened, centered $\Phi^{(1)}$ coordinates across a 6-angle rotation-invariant sweep $\theta \in [0, \pi/2)$ for a **covariant support hole**:
+  $$\text{jsr}^* = \min_{\theta \in [0, \pi/2)} E[(u_\theta w_\theta)^2] < 0.25$$
+  When a hole is found, emit a native geometric inquiry (`inquiry_origin = 2`) along the unvisited diagonal $\cos(\theta^* + \pi/4)\,v_m + \sin(\theta^* + \pi/4)\,v_n$ lifted via exact 4-fold Hadamard to 256D.
+- **Falsifier:** Fails if `I96` fires when all factor combinations have already been explored (`ALREADY_EXPLORED` control), fails to lift real-prose cones (which caught an initial uncentered/axis-aligned bug in Wave 13C!), or fails to retrieve unvisited combinations on real semantic embeddings.
+- **Status:** **`reproduced` (Live `V4SF v15` `"VC10"`, synthetic + real `Qwen3-Embedding-0.6B` prose, ASan+UBSan 37/37 PASS)** —
+  - Wave 10B (`x299`, `n=16`, harness-side oracle-axis `B[0], B[1]` counterfactual probe into live `V4SF v15`, `wave10b_counterfactual_silence_inquiry.json`): with zero passive error, detected holes (`SupRat=0.002`), unlocked Stage-2 `Meta-Phi` (`25.0%` vs `0.0%` `I88_RESIDUAL_ONLY`, `6.2%` `YOKED_RANDOM_EXPLORE`) with held-out gain `+0.0061` vs `I88_RESIDUAL_ONLY = +0.0000` and `YOKED_RANDOM_EXPLORE = +0.000357` (`17.2×` unrounded), while staying `0%` quiet on `ALREADY_EXPLORED_LINEAR` (`SupRat=0.979`).
+  - Wave 13C (`x299`, `n=8`, live native `I96` in `V4SF v15` on real `Qwen3-Embedding-0.6B` Coastal Harbor *Weather × Tide* prose, `wave13c_real_prose_cf_inquiry.json`): initial axis-aligned uncentered `I96` failed (`0%`) on real prose cones; upgrading to **centered, whitened, rotation-invariant angular scanning** achieved **`100.0%` hole detection, `100.0%` native inquiry emission, and `100.0%` unvisited-corner retrieval** (`8/8` seeds retrieved an unvisited Weather×Tide corner like `storm+low`) vs **`0.0%` false positives** on `ALL_CORNERS_EXPLORED_CTRL` (honest limit: single-ask `storm+high` error `0.7530` trailed yoked random `0.7216`).
+
+---
+
+## I97 — 20-Individual 8-Domain Inquiring Society under Scarce Feedback
+
+- **Question:** Does Quarantine-Before-Trust peer inquiry (`I93`) scale beyond 5 individuals to a **20-individual, 8-domain society** (16 honest specialists + 4 adversarial liars) under scarce 12.5% world feedback?
+- **Proposed mechanism:** Each individual maintains per-peer prospective trust $T_{ij}$, keeps $w_{\text{use}} = 0$ until $T_{ij} > T_{\text{self}}$ (quarantine-before-trust), and routes domain-specific inquiries toward trusted specialists without copying weights or memories.
+- **Falsifier:** Fails if adversarial liars poison the society (as in `UNVERIFIED_GOSSIP`) or if `I97` underperforms `ISOLATED` individuals on foreign domains.
+- **Status:** **`reproduced` (Track A `m5` Apple Silicon, `wave11b_inquiring_society.json`)** — `UNVERIFIED_GOSSIP` collapsed to negative cosine (`-0.106` online, `-0.286` foreign), while `INQUIRING_SOCIETY_I97` remained completely immune and edged `ISOLATED` (`0.619 vs 0.600` all-8, `0.565 vs 0.542` foreign). Honest limit: under 12.5% feedback across 19 peers, trust warm-up is slow so foreign gain over `ISOLATED` is modest (`+0.023`).
+
+---
+
+## I98 — Path-Holonomy / Non-Commutativity Native Curiosity
+
+- **Question:** Can **geometric curvature / non-commutativity** ($A \circ B \neq B \circ A$) serve as a native, language-free, error-threshold-free source of curiosity that distinguishes genuinely order-sensitive physical/causal laws from commuting independent attributes and Noisy TV?
+- **Proposed mechanism:** Measure the loop holonomy defect $h_{AB}^{(s)} = x_{AB}^{(s)} - x_{BA}^{(s)}$ normalized by single-step energy, multiplied by **leave-one-out directional coherence** $\max(0, \text{LOO-cos}(h_{AB}))$. On commuting pairs, $\|h_{AB}\|^2 \approx 0$; on Noisy TV, $\|h_{AB}\|^2$ is large but $\text{LOO-cos} \le 0$; only genuinely non-commuting causal laws produce large, directionally coherent holonomy dipoles!
+- **Falsifier:** Fails if `I98` fires on Noisy TV static, fails to separate non-commuting pairs (*Lock Door × Push Open*, *Freeze Water × Pour*) from commuting pairs (*Paint Crate Red × Weigh*, *Dim Lamps × Play Cello*) on real prose embeddings, or fails to generalize the holonomy dipole to unseen objects.
+- **Status:** **`reproduced` (Real `Qwen3-Embedding-0.6B` prose on `m5` Apple Silicon, `wave13b_holonomy_curiosity.json`)** —
+  - `NONCOMM_LOCK_OPEN`: `I98 = 0.5980`, `LOO_Coh = +0.9695`, held-out unseen-object dipole cosine **`+0.9724`**!
+  - `NONCOMM_FREEZE_POUR`: `I98 = 0.2665`, `LOO_Coh = +0.9656`, held-out cosine **`+0.9622`**!
+  - `COMM_PAINT_WEIGH` (`0.0189`) & `COMM_DIM_CELLO` (`0.0262`): **10×–31× smaller**!
+  - `NOISY_TV_STATIC`: huge raw loop energy (`0.4623`), **BUT `LOO_Coh = -1.0000` $\implies$ `I98 = 0.0000`** (exact zero false positive!).
+  - Honest limit: zero-loop linear operator extrapolation (`PredCommE`) could not cleanly separate nonlinear phase-change non-commutativity (`Freeze × Pour = 0.299`) from commuting prose (`Dim × Cello = 0.289`), showing that probing actual order-swapped loops is necessary for nonlinear holonomy.

@@ -3743,6 +3743,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c09_meta_phi_pred_hits = sfs.c09_meta_phi_pred_hits;
         metrics_.c09_blind_spot_active = sfs.c09_blind_spot_active;
         metrics_.c09_blind_spot_score = sfs.c09_blind_spot_score;
+        metrics_.c10_cf_hole_active = sfs.c10_cf_hole_active;
         metrics_.c10_geom_inquiries = sfs.c10_geom_inquiries;
     }
     metrics_.hot_bytes = ss.hot_bytes;

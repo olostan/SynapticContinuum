@@ -1622,6 +1622,7 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c09_meta_phi_pred_hits\":" << m.c09_meta_phi_pred_hits
        << ",\"c09_blind_spot_active\":" << m.c09_blind_spot_active
        << ",\"c09_blind_spot_score\":" << m.c09_blind_spot_score
+       << ",\"c10_cf_hole_active\":" << m.c10_cf_hole_active
        << ",\"c10_geom_inquiries\":" << m.c10_geom_inquiries
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions

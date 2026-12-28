@@ -1,0 +1,27 @@
+{
+  "campaign": "C10_Wave13C_Live_I96_RealProse_Harbor",
+  "embed_model": "Qwen3-Embedding-0.6B",
+  "n_seeds": 8,
+  "single_factor_unvisited": {
+    "mean_bops": 4,
+    "i88_bs_rate": 1,
+    "i96_hole_rate": 1,
+    "i96_inq_rate": 1,
+    "corner_hit_rate": 1,
+    "storm_high_hit_rate": 0,
+    "storm_high_err_before": 0.759123,
+    "storm_high_err_after_cf": 0.752953,
+    "storm_high_err_after_rand": 0.721636,
+    "sample_top_cell": "storm+low"
+  },
+  "all_corners_explored_ctrl": {
+    "mean_bops": 5,
+    "i88_bs_rate": 1,
+    "i96_hole_rate": 0,
+    "i96_inq_rate": 0,
+    "corner_hit_rate": 0,
+    "storm_high_err_before": 0.347395,
+    "storm_high_err_after_cf": 0.347395,
+    "storm_high_err_after_rand": 0.347395
+  }
+}

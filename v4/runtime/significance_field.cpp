@@ -1765,12 +1765,13 @@ void SignificanceField::refresh_stats_locked() {
         uint32_t tot_mphi = 0u;
         double tloss_sum = 0.0;
         float max_bs_score = 0.0f;
-        uint32_t bs_act = 0u;
+        uint32_t bs_act = 0u, cf_act = 0u;
         for (const auto& bk : banks_) {
             if (bk.c09_blind_spot_active) {
                 bs_act = 1u;
                 if (bk.c09_blind_spot_score > max_bs_score) max_bs_score = bk.c09_blind_spot_score;
             }
+            if (bk.c10_cf_hole_active) cf_act = 1u;
             for (uint32_t m = 0; m < bk.meta_phi_count && m < ContextBank::kMaxMetaPhiOps; ++m) {
                 if (bk.meta_phi_ops[m].active) {
                     ++tot_mphi;
@@ -1782,6 +1783,17 @@ void SignificanceField::refresh_stats_locked() {
         stats_.c09_mean_transport_loss = (tot_mphi > 0u) ? static_cast<float>(tloss_sum / static_cast<double>(tot_mphi)) : 0.0f;
         stats_.c09_blind_spot_score = max_bs_score;
         stats_.c09_blind_spot_active = bs_act;
+        stats_.c10_cf_hole_active = cf_act;
+        // C10 (I94): Export current P(ASK_NOW) from primary bank's learned epistemic disposition
+        {
+            const auto& b0 = banks_[0];
+            const float beta = v4_clamp(6.0f / (1.0f + 5.0f * b0.c10_epist_surp_ema), 1.0f, 6.0f);
+            const float qmax = v4_maxf(b0.c10_epist_q[0], v4_maxf(b0.c10_epist_q[1], b0.c10_epist_q[2]));
+            const float e0 = std::exp(beta * (b0.c10_epist_q[0] - qmax));
+            const float e1 = std::exp(beta * (b0.c10_epist_q[1] - qmax));
+            const float e2 = std::exp(beta * (b0.c10_epist_q[2] - qmax));
+            stats_.c10_epist_ask_prob = cfg_.c10_learned_epist_disp ? (e0 / v4_maxf(1e-8f, e0 + e1 + e2)) : 1.0f;
+        }
     }
 }
 
@@ -3395,6 +3407,87 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     b.c09_blind_spot_score = 0.0f;
                                 }
                             }
+                            // C10 (I96): Pure-Silence Counterfactual Support-Hole Detector in Phi^(1) x Phi^(1)!
+                            // Scans acquired bilinear operator pairs (m, n) for never-co-observed combinations
+                            // (E[(p_m * p_n)^2] / (E[p_m^2]*E[p_n^2]) < 0.25) even when passive residual error is ZERO!
+                            if (!cfg_.c09_op_sham && M_s1 >= 2u && Nv >= 64u) {
+                                float min_jsr = 10.0f;
+                                uint32_t best_m = 0u, best_n = 1u;
+                                float best_cu = 0.7071f, best_cw = 0.7071f;
+                                bool found_hole = false;
+                                for (uint32_t m = 0; m < M_s1; ++m) {
+                                    if (!b.bilin_ops[m].active || b.bilin_ops[m].mp_ratio < 1.35f) continue;
+                                    for (uint32_t n = m + 1u; n < M_s1; ++n) {
+                                        if (!b.bilin_ops[n].active || b.bilin_ops[n].mp_ratio < 1.35f) continue;
+                                        double mu_m = 0.0, mu_n = 0.0;
+                                        for (size_t i = 0; i < Nv; ++i) {
+                                            mu_m += static_cast<double>(Phi_raw[i * M_s1 + m]);
+                                            mu_n += static_cast<double>(Phi_raw[i * M_s1 + n]);
+                                        }
+                                        mu_m /= static_cast<double>(Nv);
+                                        mu_n /= static_cast<double>(Nv);
+                                        double vm = 0.0, vn = 0.0, cmn = 0.0;
+                                        for (size_t i = 0; i < Nv; ++i) {
+                                            const double pm = static_cast<double>(Phi_raw[i * M_s1 + m]) - mu_m;
+                                            const double pn = static_cast<double>(Phi_raw[i * M_s1 + n]) - mu_n;
+                                            vm += pm * pm / static_cast<double>(Nv);
+                                            vn += pn * pn / static_cast<double>(Nv);
+                                            cmn += pm * pn / static_cast<double>(Nv);
+                                        }
+                                        if (vm < 1e-8 || vn < 1e-8) continue;
+                                        const double rho = cmn / std::sqrt(vm * vn);
+                                        if (rho * rho > 0.85) continue;
+                                        const double inv_sm = 1.0 / std::sqrt(vm);
+                                        const double inv_sn = 1.0 / std::sqrt(vn);
+                                        const double inv_ort = 1.0 / std::sqrt(1.0 - rho * rho);
+                                        // Rotation-invariant 2D angular support-hole scan in whitened (u, w) plane!
+                                        for (int k_ang = 0; k_ang < 6; ++k_ang) {
+                                            const double th = static_cast<double>(k_ang) * (3.14159265358979323846 / 12.0);
+                                            const double ct = std::cos(th), st = std::sin(th);
+                                            double emn = 0.0;
+                                            for (size_t i = 0; i < Nv; ++i) {
+                                                const double u = (static_cast<double>(Phi_raw[i * M_s1 + m]) - mu_m) * inv_sm;
+                                                const double w = ((static_cast<double>(Phi_raw[i * M_s1 + n]) - mu_n) * inv_sn - rho * u) * inv_ort;
+                                                const double ur = u * ct + w * st;
+                                                const double wr = -u * st + w * ct;
+                                                emn += (ur * wr) * (ur * wr) / static_cast<double>(Nv);
+                                            }
+                                            const float jsr = static_cast<float>(emn);
+                                            if (jsr < min_jsr) {
+                                                min_jsr = jsr;
+                                                best_m = m;
+                                                best_n = n;
+                                                const double diag = th + 0.7853981633974483; // th + pi/4
+                                                best_cu = static_cast<float>(std::cos(diag));
+                                                best_cw = static_cast<float>(std::sin(diag));
+                                                found_hole = (jsr < 0.25f);
+                                            }
+                                        }
+                                    }
+                                }
+                                if (found_hole) {
+                                    float v_cf[kCDim]{};
+                                    for (uint32_t d = 0; d < kCDim; ++d)
+                                        v_cf[d] = best_cu * b.bilin_ops[best_m].v_dom[d] + best_cw * b.bilin_ops[best_n].v_dom[d];
+                                    normalize_n(v_cf, kCDim);
+                                    float lifted_cf[V4_DIM]{};
+                                    for (uint32_t d = 0; d < kCDim; ++d) {
+                                        const float val = 0.5f * v_cf[d];
+                                        lifted_cf[d] = val; lifted_cf[d + 64u] = val;
+                                        lifted_cf[d + 128u] = val; lifted_cf[d + 192u] = val;
+                                    }
+                                    v4_normalize_safe(lifted_cf, lifted_cf, V4_DIM);
+                                    const bool novel_cf = (b.c10_cf_hole_active == 0u) ||
+                                                          (std::fabs(dot_n(b.c10_cf_cue_256, lifted_cf, V4_DIM)) < 0.75f);
+                                    b.c10_cf_hole_active = 1u;
+                                    b.c10_cf_hole_score = v4_clamp(1.0f - min_jsr, 0.0f, 1.0f);
+                                    std::memcpy(b.c10_cf_cue_256, lifted_cf, sizeof(b.c10_cf_cue_256));
+                                    if (novel_cf) b.c10_cf_revisits = 0u;
+                                } else {
+                                    b.c10_cf_hole_active = 0u;
+                                    b.c10_cf_hole_score = 0.0f;
+                                }
+                            }
                         }
                     }
 
@@ -4680,6 +4773,13 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
     if (!best_cue_ptr || best_sc < cfg_.priority_threshold) {
         best_bank->concerns[con_idx].hab = v4_minf(0.95f, best_bank->concerns[con_idx].hab + 0.45f);
         stats_.retro_quiet_skips += 1ULL;
+        if (cfg_.c10_learned_epist_disp && !cfg_.freeze_disposition && best_bank->c10_last_stance == 1u) {
+            const float td = -0.12f - best_bank->c10_epist_q[1];
+            best_bank->c10_epist_q[1] = v4_clamp(best_bank->c10_epist_q[1] + 0.25f * td, -2.0f, 2.0f);
+            best_bank->c10_epist_surp_ema = v4_clamp(0.70f * best_bank->c10_epist_surp_ema + 0.30f * std::fabs(td), 0.0f, 2.0f);
+            best_bank->c10_epist_updates += 1u;
+            best_bank->c10_last_stance = 255u; // consume pending WAIT_INTERNAL credit once
+        }
         refresh_stats_locked();
         return out;
     }
@@ -4732,6 +4832,13 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
     last_sweep_ms_ = lifetime_ms;
     stats_.retro_sweeps += 1ULL;
     if (from_deep) stats_.deep_revivals += 1ULL;
+    if (cfg_.c10_learned_epist_disp && !cfg_.freeze_disposition && best_bank->c10_last_stance == 1u) {
+        const float td = 0.55f - best_bank->c10_epist_q[1];
+        best_bank->c10_epist_q[1] = v4_clamp(best_bank->c10_epist_q[1] + 0.30f * td, -2.0f, 2.0f);
+        best_bank->c10_epist_surp_ema = v4_clamp(0.70f * best_bank->c10_epist_surp_ema + 0.30f * std::fabs(td), 0.0f, 2.0f);
+        best_bank->c10_epist_updates += 1u;
+        best_bank->c10_last_stance = 255u; // consume pending WAIT_INTERNAL credit once
+    }
 
     out.revived = true;
     out.from_deep_reservoir = from_deep;
@@ -4759,11 +4866,56 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
     const uint8_t sb = scope_bucket_of(scope_kind);
     ContextBank* bank = find_bank_locked(sb, td);
     if (!bank) return out;
-    if (bank->concerns.empty() && !(cfg_.c09_func_geom && !cfg_.c09_op_sham && bank->c09_blind_spot_active)) {
+    if (bank->concerns.empty() &&
+        !(cfg_.c09_func_geom && !cfg_.c09_op_sham && (bank->c09_blind_spot_active || bank->c10_cf_hole_active))) {
         return out;
     }
 
     const float tau = v4_maxf(cfg_.hab_tau_sec, 1.0f);
+    // C10 (I94): Learned 3-stance epistemic disposition gate (ASK_NOW=0, WAIT_INTERNAL=1, ABSTAIN_QUIET=2)
+    // with LC-NE surprise-modulated Boltzmann temperature preventing softmax lock-in across regime shifts.
+    auto check_i94_stance = [&](ContextBank& b, float cand_urg) -> bool {
+        if (!cfg_.c10_learned_epist_disp) {
+            out.epistemic_stance = 0u;
+            return true;
+        }
+        const float beta = v4_clamp(6.0f / (1.0f + 5.0f * b.c10_epist_surp_ema), 1.0f, 6.0f);
+        const float logits[3] = {
+            b.c10_epist_q[0] + 0.15f * v4_clamp(cand_urg, 0.0f, 1.0f),
+            b.c10_epist_q[1],
+            b.c10_epist_q[2]
+        };
+        const float lmax = v4_maxf(logits[0], v4_maxf(logits[1], logits[2]));
+        const float e0 = std::exp(beta * (logits[0] - lmax));
+        const float e1 = std::exp(beta * (logits[1] - lmax));
+        const float e2 = std::exp(beta * (logits[2] - lmax));
+        const float esum = v4_maxf(1e-8f, e0 + e1 + e2);
+        const float p0 = e0 / esum;
+        const float p1 = e1 / esum;
+        sham_rng_ ^= sham_rng_ << 13; sham_rng_ ^= sham_rng_ >> 7; sham_rng_ ^= sham_rng_ << 17;
+        const float u = static_cast<float>(sham_rng_ & 0xFFFFFFu) / static_cast<float>(0x1000000u);
+        uint8_t st = (u < p0) ? 0u : ((u < p0 + p1) ? 1u : 2u);
+        b.c10_last_stance = st;
+        out.epistemic_stance = st;
+        if (st == 1u) {
+            stats_.c10_epist_waits += 1ULL;
+            refresh_stats_locked();
+            return false;
+        }
+        if (st == 2u) {
+            if (!cfg_.freeze_disposition) {
+                const float td = 0.02f - b.c10_epist_q[2];
+                b.c10_epist_q[2] = v4_clamp(b.c10_epist_q[2] + 0.20f * td, -2.0f, 2.0f);
+                b.c10_epist_surp_ema = v4_clamp(0.80f * b.c10_epist_surp_ema + 0.20f * std::fabs(td), 0.0f, 2.0f);
+                b.c10_epist_updates += 1u;
+            }
+            b.c10_last_stance = 255u;
+            stats_.c10_epist_abstains += 1ULL;
+            refresh_stats_locked();
+            return false;
+        }
+        return true;
+    };
     ContextBank* best_bank = nullptr;
     int best_ci = -1;
     float best_urg = 0.0f;
@@ -4813,6 +4965,7 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
             const float bs_sat = std::exp(-static_cast<float>(bank->c10_bs_revisits) / 2.5f);
             const float bs_urg = v4_clamp(0.20f * bank->c09_blind_spot_score, 0.0f, 0.90f) * bs_sat;
             if (bs_urg >= cfg_.inquiry_threshold) {
+                if (!check_i94_stance(*bank, bs_urg)) return out;
                 out.wants_to_inquire = true;
                 out.scope_bucket = bank->scope_bucket;
                 out.time_domain_id = bank->time_domain_id;
@@ -4829,9 +4982,33 @@ NativeInquiryProposal SignificanceField::query_native_inquiry(uint64_t lifetime_
                 return out;
             }
         }
+        // C10 (I96): Pure-Silence Counterfactual Support-Hole Inquiry (origin == 2)!
+        if (cfg_.c09_func_geom && !cfg_.c09_op_sham && bank && bank->c10_cf_hole_active &&
+            bank->c10_cf_revisits < 3u) {
+            const float cf_sat = std::exp(-static_cast<float>(bank->c10_cf_revisits) / 2.5f);
+            const float cf_urg = v4_clamp(0.75f * bank->c10_cf_hole_score, 0.0f, 0.85f) * cf_sat;
+            if (cf_urg >= cfg_.inquiry_threshold) {
+                if (!check_i94_stance(*bank, cf_urg)) return out;
+                out.wants_to_inquire = true;
+                out.scope_bucket = bank->scope_bucket;
+                out.time_domain_id = bank->time_domain_id;
+                out.inquiry_origin = 2u; // I96_COUNTERFACTUAL_HOLE
+                out.urgency = cf_urg;
+                out.tension = bank->c10_cf_hole_score;
+                out.habituation = 1.0f - cf_sat;
+                out.source_cue_seq = bank->max_public_release_seq;
+                std::memcpy(out.query_z256, bank->c10_cf_cue_256, sizeof(out.query_z256));
+                bank->c10_cf_revisits += 1u;
+                stats_.inquiry_proposals += 1ULL;
+                stats_.c10_geom_inquiries += 1ULL;
+                refresh_stats_locked();
+                return out;
+            }
+        }
         return out;
     }
 
+    if (!check_i94_stance(*best_bank, best_urg)) return out;
     auto& c = best_bank->concerns[static_cast<size_t>(best_ci)];
     out.wants_to_inquire = true;
     out.scope_bucket = best_bank->scope_bucket;
@@ -5029,6 +5206,15 @@ float SignificanceField::record_inquiry_outcome(const float z_query[V4_DIM],
         std::memcpy(bank->last_epist_cond, e_cond, sizeof(e_cond));
         std::memcpy(bank->last_epist_gates, e_gates, sizeof(e_gates));
         bank->has_last_epist = 1u;
+
+        if (cfg_.c10_learned_epist_disp && !cfg_.freeze_disposition) {
+            const float u_ask = (recognized ? (0.45f + 0.55f * v4_clamp(info_gain, 0.0f, 1.0f)) : -0.35f) - 0.15f;
+            const float td = u_ask - bank->c10_epist_q[0];
+            bank->c10_epist_q[0] = v4_clamp(bank->c10_epist_q[0] + 0.30f * td, -2.0f, 2.0f);
+            bank->c10_epist_surp_ema = v4_clamp(0.70f * bank->c10_epist_surp_ema + 0.30f * std::fabs(td), 0.0f, 2.0f);
+            bank->c10_epist_updates += 1u;
+            bank->c10_last_stance = 255u;
+        }
 
         if (recognized) {
             stats_.native_info_discoveries += 1ULL;
@@ -5952,6 +6138,14 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, b.c10_bs_u, sizeof(b.c10_bs_u));
         append_bytes(out, b.c10_bs_v, sizeof(b.c10_bs_v));
         append_bytes(out, b.c10_bs_cue_256, sizeof(b.c10_bs_cue_256));
+        append_bytes(out, &b.c10_cf_hole_score, sizeof(b.c10_cf_hole_score));
+        append_bytes(out, &b.c10_cf_hole_active, sizeof(b.c10_cf_hole_active));
+        append_bytes(out, &b.c10_cf_revisits, sizeof(b.c10_cf_revisits));
+        append_bytes(out, b.c10_cf_cue_256, sizeof(b.c10_cf_cue_256));
+        append_bytes(out, b.c10_epist_q, sizeof(b.c10_epist_q));
+        append_bytes(out, &b.c10_epist_surp_ema, sizeof(b.c10_epist_surp_ema));
+        append_bytes(out, &b.c10_last_stance, sizeof(b.c10_last_stance));
+        append_bytes(out, &b.c10_epist_updates, sizeof(b.c10_epist_updates));
         // PI Concern 1 + C10 (I91): Persist c09_raw_obs & stratified c09_retro_archive so future developmental potential survives restart!
         const uint32_t n_raw = static_cast<uint32_t>(std::min(b.c09_raw_obs.size(), ContextBank::kMaxObsTransitions));
         const uint64_t rcur = static_cast<uint64_t>(b.c09_raw_cursor % ContextBank::kMaxObsTransitions);
@@ -6322,6 +6516,19 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         for (float v : b.c10_bs_u) if (!std::isfinite(v)) return false;
         for (float v : b.c10_bs_v) if (!std::isfinite(v)) return false;
         for (float v : b.c10_bs_cue_256) if (!std::isfinite(v)) return false;
+        if (!read_pod(data, len, off, b.c10_cf_hole_score) || !std::isfinite(b.c10_cf_hole_score) || b.c10_cf_hole_score < 0.0f || b.c10_cf_hole_score > 1.01f) return false;
+        if (!read_pod(data, len, off, b.c10_cf_hole_active) || b.c10_cf_hole_active > 1u) return false;
+        if (!read_pod(data, len, off, b.c10_cf_revisits)) return false;
+        if (off + sizeof(b.c10_cf_cue_256) > len) return false;
+        std::memcpy(b.c10_cf_cue_256, data + off, sizeof(b.c10_cf_cue_256)); off += sizeof(b.c10_cf_cue_256);
+        for (float v : b.c10_cf_cue_256) if (!std::isfinite(v)) return false;
+        if (off + sizeof(b.c10_epist_q) > len) return false;
+        std::memcpy(b.c10_epist_q, data + off, sizeof(b.c10_epist_q)); off += sizeof(b.c10_epist_q);
+        for (float v : b.c10_epist_q) if (!std::isfinite(v) || v < -2.01f || v > 2.01f) return false;
+        if (!read_pod(data, len, off, b.c10_epist_surp_ema) || !std::isfinite(b.c10_epist_surp_ema) ||
+            b.c10_epist_surp_ema < 0.0f || b.c10_epist_surp_ema > 2.01f) return false;
+        if (!read_pod(data, len, off, b.c10_last_stance) || (b.c10_last_stance > 2u && b.c10_last_stance != 255u)) return false;
+        if (!read_pod(data, len, off, b.c10_epist_updates)) return false;
         // PI Concern 1 + C10 (I91): Fail-closed restore of c09_raw_obs & c09_retro_archive
         auto read_raw_vec = [&](std::vector<ContextBank::RawObsPair>& dst, size_t& dst_cur) -> bool {
             uint32_t cnt = 0u;

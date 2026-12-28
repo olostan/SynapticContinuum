@@ -323,6 +323,133 @@ int main() {
         check(st2.c09_retro_unlocks >= 1ULL && st2.c09_meta_phi_ops >= 1u, "T3_i91_stratified_eviction_retro_unlock_across_restart");
     }
 
+    // --- TEST 4: Live I96 Pure-Silence Counterfactual Support-Hole Inquiry (origin == 2, ZERO passive error!) ---
+    {
+        SignificanceConfig cfg{};
+        cfg.mode = SigLawMode::META_AUTO;
+        cfg.c08_self_dev = true;
+        cfg.c09_func_geom = true;
+        cfg.enable_tension_dynamics = true;
+        cfg.enable_native_conflict = false;
+        cfg.inquiry_threshold = 0.20f;
+        SignificanceField sf(cfg);
+        Rng rng(4044ULL);
+        std::vector<std::vector<float>> B;
+        random_orthonormal64(rng, 8, B);
+        uint64_t t_ms = 100ULL, seq = 1ULL;
+        for (int i = 0; i < 200; ++i) {
+            float x64[64]{}, y64[64]{};
+            for (int d = 0; d < 64; ++d) x64[d] = 0.05f * rng.normal();
+            float p1 = (i % 2 == 0) ? rng.normal() : (0.02f * rng.normal());
+            float p2 = (i % 2 == 1) ? rng.normal() : (0.02f * rng.normal());
+            float c1 = 0, c2 = 0;
+            for (int d = 0; d < 64; ++d) { c1 += x64[d] * B[0][d]; c2 += x64[d] * B[1][d]; }
+            for (int d = 0; d < 64; ++d) {
+                x64[d] += (0.35f * p1 - c1) * B[0][d] + (0.35f * p2 - c2) * B[1][d];
+                y64[d] = x64[d] + 0.55f * p1 * B[2][d] + 0.55f * p2 * B[3][d] + 0.04f * rng.normal() / 8.0f;
+            }
+            float zp[256]{}, zc[256]{};
+            embed_h64(x64, zp); embed_h64(y64, zc);
+            norm256(zp); norm256(zc);
+            sf.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+            t_ms += 250ULL;
+        }
+        for (int s = 0; s < 220; ++s) { t_ms += 100ULL; (void)sf.maybe_retrograde_sweep(t_ms, seq); }
+        auto st = sf.stats();
+        check(st.c09_bilin_ops >= 2u, "T4_i96_bops_extracted");
+        check(st.c09_blind_spot_active == 0u, "T4_i96_zero_passive_blind_spot");
+        check(st.c10_cf_hole_active == 1u, "T4_i96_live_cf_hole_detected");
+        auto prop = sf.query_native_inquiry(t_ms + 500ULL, 1u, 1u, seq);
+        check(prop.wants_to_inquire && prop.inquiry_origin == 2u, "T4_i96_live_cf_inquiry_origin_2");
+        // Verify byte-exact round-trip of I96 state inside V4SF v15 + VC10!
+        std::vector<uint8_t> b1, b2;
+        sf.serialize(b1);
+        SignificanceField sf_r(cfg);
+        check(sf_r.deserialize(b1.data(), b1.size()), "T4_i96_deserialize_ok");
+        sf_r.serialize(b2);
+        check(b1 == b2, "T4_i96_byte_exact_roundtrip");
+    }
+
+    // --- TEST 5: Live I94 Learned 3-Stance Epistemic Disposition (Helpful -> Hostile/Empty -> Round-Trip) ---
+    {
+        SignificanceConfig cfg{};
+        cfg.mode = SigLawMode::META_AUTO;
+        cfg.enable_tension_dynamics = true;
+        cfg.c10_learned_epist_disp = true;
+        cfg.info_gain_law = InfoGainLaw::ORACLE_EXTERNAL; // deterministic recognized/empty feedback for unit test
+        cfg.inquiry_threshold = 0.10f;
+        cfg.sham_seed = 5055u;
+        SignificanceField sf(cfg);
+        Rng rng(5055ULL);
+        float z_a[256]{}, z_b[256]{}, z_c[256]{};
+        for (int i = 0; i < 256; ++i) { z_a[i] = rng.normal(); z_b[i] = rng.normal(); z_c[i] = rng.normal(); }
+        norm256(z_a); norm256(z_b); norm256(z_c);
+        uint64_t t_ms = 100ULL, seq = 1ULL;
+        // Seed bank + open concern
+        sf.observe_transition(z_a, z_b, 1u, 1u, 1u, 1u, false, 0.0f, t_ms, seq++);
+        t_ms += 500ULL;
+        sf.observe_epistemic_event(z_a, z_b, 1u, 1u, 0.90f, 0.80f, t_ms, seq++);
+
+        // Era A: Helpful inquiries (recognized = true) -> P(ASK_NOW) rises high
+        int asks_a = 0;
+        for (int k = 0; k < 24; ++k) {
+            t_ms += 60000ULL; // let habituation decay
+            float zk[256]{};
+            for (int i = 0; i < 256; ++i) zk[i] = rng.normal();
+            norm256(zk);
+            sf.observe_transition(zk, z_b, 1u, 1u, 1u, 1u, true, -1.0f, t_ms, seq++);
+            auto prop = sf.query_native_inquiry(t_ms + 100ULL, 1u, 1u, seq);
+            if (prop.wants_to_inquire) {
+                ++asks_a;
+                sf.record_inquiry_outcome(prop.query_z256, z_c, 1u, 1u, true, t_ms + 200ULL, seq++);
+            }
+        }
+        const float p_ask_helpful = sf.stats().c10_epist_ask_prob;
+        std::printf("  [T5 diag] EraA: asks=%d p_ask=%.3f concerns=%u; ", asks_a, p_ask_helpful, sf.stats().active_concerns);
+        check(asks_a >= 10 && p_ask_helpful >= 0.70f, "T5_i94_eraA_helpful_high_ask_prob");
+
+        // Era B: Unhelpful/Hostile inquiries (recognized = false) -> P(ASK_NOW) drops, learned WAIT/ABSTAIN rises
+        for (int k = 0; k < 40; ++k) {
+            t_ms += 60000ULL;
+            float zk[256]{};
+            for (int i = 0; i < 256; ++i) zk[i] = rng.normal();
+            norm256(zk);
+            sf.observe_transition(zk, z_b, 1u, 1u, 1u, 1u, true, -1.0f, t_ms, seq++);
+            auto prop = sf.query_native_inquiry(t_ms + 100ULL, 1u, 1u, seq);
+            if (prop.wants_to_inquire) {
+                sf.record_inquiry_outcome(prop.query_z256, z_c, 1u, 1u, false, t_ms + 200ULL, seq++);
+            }
+        }
+        const auto st_b = sf.stats();
+        std::printf("EraB: p_ask=%.3f waits=%llu abstains=%llu\n", st_b.c10_epist_ask_prob,
+                    (unsigned long long)st_b.c10_epist_waits, (unsigned long long)st_b.c10_epist_abstains);
+        check(st_b.c10_epist_ask_prob < 0.35f, "T5_i94_eraB_hostile_suppresses_ask_prob");
+        check(st_b.c10_epist_waits + st_b.c10_epist_abstains >= 5ULL, "T5_i94_eraB_learned_wait_or_abstain");
+
+        // Verify WAIT_INTERNAL credit in maybe_retrograde_sweep() is consumed ONCE (not repeatedly!)
+        for (int k = 0; k < 10; ++k) {
+            t_ms += 60000ULL;
+            auto prop = sf.query_native_inquiry(t_ms + 100ULL, 1u, 1u, seq);
+            if (!prop.wants_to_inquire && prop.epistemic_stance == 1u) {
+                (void)sf.maybe_retrograde_sweep(t_ms + 200ULL, seq);
+                const float p_after_1 = sf.stats().c10_epist_ask_prob;
+                (void)sf.maybe_retrograde_sweep(t_ms + 400ULL, seq);
+                (void)sf.maybe_retrograde_sweep(t_ms + 600ULL, seq);
+                const float p_after_3 = sf.stats().c10_epist_ask_prob;
+                check(std::fabs(p_after_1 - p_after_3) < 1e-6f, "T5_i94_wait_consumed_once_on_sweep");
+                break;
+            }
+        }
+
+        // Serialize / Deserialize byte-exact round-trip
+        std::vector<uint8_t> b1, b2;
+        sf.serialize(b1);
+        SignificanceField sf_r(cfg);
+        check(sf_r.deserialize(b1.data(), b1.size()), "T5_i94_deserialize_ok");
+        sf_r.serialize(b2);
+        check(b1 == b2, "T5_i94_byte_exact_roundtrip");
+    }
+
     std::printf("C10 Integrity Suite (V4SF v15 + VC10): %d PASS, %d FAIL\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

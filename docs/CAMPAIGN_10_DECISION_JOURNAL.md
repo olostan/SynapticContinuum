@@ -112,3 +112,21 @@
 
 
 
+---
+
+## Entry 006 — Creative Native-Questioning & Long-Horizon Microscope Waves 10–14 (`2026-12-28 05:10 PST`)
+
+1. **Wave 10A (`I95` Standing-Wave Dipole Questioning — `proposed` toy dynamical illustration, `lenobox`, `n=32`, [`wave10a_standing_wave_inquiry.json`](campaign10_evidence/wave10a_standing_wave_inquiry.json)):**
+   - Toy dynamical sketch (`SilRad = 0.000, AmbCos = 1.000, TV_Rad = 0.100`); Round-2 review flagged oracle `±B[1]` wave init & analytical baseline constants, so status is explicitly `proposed` (non-oracle PDE deferred to Campaign 11).
+2. **Waves 10B, 11A & 13C (`I96` Pure-Silence Counterfactual Support-Hole Inquiry — LIVE `V4SF v15` `"VC10"`, [`wave10b_counterfactual_silence_inquiry.json`](campaign10_evidence/wave10b_counterfactual_silence_inquiry.json), [`wave13c_real_prose_cf_inquiry.json`](campaign10_evidence/wave13c_real_prose_cf_inquiry.json)):**
+   - Harness-side oracle-axis (`B[0], B[1]`) probe into live `V4SF v15` (Wave 10B, `n=16`, zero passive error): `SupRat=0.002`, held-out gain `+0.0061` vs `I88_RESIDUAL_ONLY = +0.0000` and `YOKED_RANDOM_EXPLORE = +0.000357` (`17.2×` unrounded), `0%` FP on `ALREADY_EXPLORED`.
+   - Live native `I96` on real `Qwen3-Embedding-0.6B` Coastal Harbor prose (Wave 13C, `n=8`): initial uncentered axis-aligned `I96` failed (`0%`) on real prose cones; upgrading to **centered, whitened, 6-angle rotation-invariant angular scanning** achieved **`100.0%` hole detection, `100.0%` native `I96` inquiry (`origin == 2`), and `100.0%` unvisited-corner retrieval** (`8/8` seeds) vs **`0.0%` FP** on `ALL_CORNERS_EXPLORED_CTRL` (honest limit: single-ask `storm+high` error `0.7530` trailed yoked random `0.7216`).
+3. **Wave 11B (`I97` 20-Individual 8-Domain Inquiring Society — `m5` Apple Silicon, [`wave11b_inquiring_society.json`](campaign10_evidence/wave11b_inquiring_society.json)):**
+   - Confirmed `ssh m5` (Apple M5 Pro, 18c, 64 GiB) available; `INQUIRING_SOCIETY_I97` stayed completely immune to 4 adversaries (`0.619 vs 0.600` all-8 `ISOLATED`, `0.565 vs 0.542` foreign) while `UNVERIFIED_GOSSIP` collapsed (`-0.106`), with honest limits (`0.5081 vs 0.5091` online, `late_adv_ask_frac = 16.0%`, `recip_mutual_frac = 0.0%`).
+4. **Wave 13A (Live `I94` Learned Epistemic Disposition wired into `V4SF v15` `"VC10"`):**
+   - `T5` verified under **ASan+UBSan (`37 PASS, 0 FAIL`)** including Round-2 fix consuming `c10_last_stance = 255u` once on `maybe_retrograde_sweep()`, respecting `freeze_disposition`, and `c10_cf_hole_score <= 1.01f` deserialization check: `P(ASK_NOW) = 0.985` (helpful) `-> 0.030` (unhelpful, `19` learned waits, `12` learned abstains), byte-exact `"VC10"` round-trip; `make -C v4 check-headers` OK.
+5. **Wave 13B (`I98` Path-Holonomy / Non-Commutativity Native Curiosity — `m5`, Real `Qwen3-Embedding-0.6B` Prose, [`wave13b_holonomy_curiosity.json`](campaign10_evidence/wave13b_holonomy_curiosity.json)):**
+   - `NONCOMM_LOCK_OPEN` (`0.5980`, held-out unseen-object cosine `+0.9724`) and `NONCOMM_FREEZE_POUR` (`0.2665`, `+0.9622`) cleanly separated `10×–31×` above commuting pairs (`0.0189`, `0.0262`) and exact **`0.0000`** on `NOISY_TV_STATIC` (`LOO_Coh = -1.0000`).
+6. **Waves 12 & 14 (6h & Fixed 5-Era Live CUDA Lives with Microscope Vignette — `gpu0` via `rlease`, [`wave12_microscope_6h_life.json`](campaign10_evidence/wave12_microscope_6h_life.json), [`wave14_multiera_microscope_vignette.json`](campaign10_evidence/wave14_multiera_microscope_vignette.json)):**
+   - Wave 12: 6h (`216k` ticks) in `17.76s` (`1,216×` RT, `61` Microscope captures, `0` leaks/nf).
+   - Wave 14: Fixed `E4_Riverbend` (`obs=108`), captured `278` Microscope snapshots (`21` live `cmod_endo_retro` revivals, `68` `organ_events`); BOTH `V15_NATIVE_INQ` (`E3=0.4240, E4=0.3142, E5=0.5458`) and `V15_NATIVE_SILENCE` (`E5=0.5385`) beat `V15_SHAM` (`E2=0.4997, E3=0.4629, E4=0.3219, E5=0.5945`) on every post-E1 era!
