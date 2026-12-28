@@ -165,3 +165,12 @@
 - **Question:** Does closing the reciprocal loop between internal activity, 3D modulation `[tension, aperture, fatigue]`, and inquiry mode `[FOCUSED_VERIFICATION, BROAD_COUNTERFACTUAL, QUIET_REST]` self-regulate across shifting epistemic regimes?
 - **Proposed mechanism:** Coherent unexplained error raises `tension` (driving focused verification); low `tension` + support-hole signal raises `aperture` (driving broad counterfactual exploration); uninformative/Noisy-TV asks raise `fatigue` (driving earned quiet rest); plastic 3-factor weights adapt online.
 - **Status:** **`reproduced` (Track A `lenobox`, `n=32`, `wave24b_i102_strange_loop.json`)** — `I102_STRANGE_LOOP` (`MeanUtil = +0.2177, ModRange = 0.6640`) beat `OPEN_LOOP_FROZEN_MOD (+0.1436, +51.6%)`, `FIXED_FOCUSED_ONLY (+0.1733)`, and `RANDOM_MODE (+0.0982)`, shifting smoothly across `Era1Foc = 66.8% -> Era2CF = 59.8% -> Era3Quiet = 59.8%` (`12×` `OPEN_LOOP` quiet).
+
+
+---
+
+## I103 — Homeostatic Synaptic Downscaling (SHY) for Sustained Multi-Hour Zero-Stimulus Thinking
+
+- **Question:** Why did live `V4SF v15` freeze into static rest ~15 minutes after ingesting 4 complex storyworlds, and how can a continuum sustain bounded, non-runaway endogenous thinking across hours without external stimulus while staying quiet on empty/null worlds?
+- **Proposed mechanism:** Gently downscale un-reinforced `durable_bank` trace strengths (`* 0.985f` every 16th silence tick, floored at `0.15f`) strictly when grounded structure exists (`has_struct > 0.5f`), keeping reinforced core memories (`strength 2–10`) protected while freeing slots for new higher-order cross-book syntheses and cross-region wakes; export mean regional `asm_m_endo[k]` as `[ten, lp, sat, ap]`.
+- **Status:** **`reproduced` (Live CUDA `ContinuumEngine` `V4SF v15`, ASan+UBSan `37/37 PASS`, `wave25a_multibook_silence_diag.json` vs `wave25b_i103_multibook_silence.json`)** — After 4 real books (`417` transitions) + 6h pure zero-stimulus silence: `chain` grew `39 -> 50 (15m) -> 51 (30m) -> 58 (1h) -> 93 (6h)` (vs frozen `36`), `xwk` grew `22 -> 38` (vs frozen `18`), `lawTV` deepened `3.1×` (`0.0537 -> 0.1559` vs `0.0503`), `sat` self-regulated at `0.49–0.57`, Microscope captured `590` live inner-state snapshots (vs `0`), and `RETURN_B1_6H` retained `0.5546` (vs `0.7277` initial, `0` leaks/nf).

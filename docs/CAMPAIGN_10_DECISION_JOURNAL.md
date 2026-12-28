@@ -166,3 +166,13 @@
    - Eliminating per-tick PCIe-3 `cudaStreamSynchronize` + warp branches and batching `B = 512` independent individuals L2-resident achieved **`118.3×` speedup per individual (`21.30 us -> 0.180 us/tick/indiv`, `92.16 us/tick` total = `1,085×` RT for a 512-individual society!)**.
 3. **Wave 24B (`I102` Closed Strange-Loop Modulation-Coupled Inquiry — `lenobox`, `n=32`, [`wave24b_i102_strange_loop.json`](campaign10_evidence/wave24b_i102_strange_loop.json)):**
    - Closed loop (`MeanUtil = +0.2177`, `ModRange = 0.6640`) beat `OPEN_LOOP_FROZEN_MOD (+0.1436)`, `FIXED_FOCUSED_ONLY (+0.1733)`, `FIXED_COUNTERFACT_ONLY (-0.0028)`, and `RANDOM_MODE (+0.0982)`, shifting smoothly across `Era1Foc=66.8% -> Era2CF=59.8% -> Era3Quiet=59.8%` (`12×` `OPEN_LOOP` quiet).
+
+---
+
+## Entry 010 — Wave 25 (`I103` Homeostatic Synaptic Downscaling — Curing 15m Silence Freezing Across 6h Multi-Book Zero-Stimulus Silence) (`2026-12-28 06:22 PST`)
+
+1. **Wave 25A (Baseline Diagnosis — `gpu0`, 4 Books `417` obs → `15m / 30m / 1h / 6h` pure zero-stimulus silence, [`wave25a_multibook_silence_diag.json`](campaign10_evidence/wave25a_multibook_silence_diag.json)):**
+   - Confirmed Valentyn's saturation concern: `durable_bank[128]` locked permanently at minute 15 (`if (min_s >= 0.99f) return false;`), freezing `chain = 36 -> 36 -> 36 -> 36`, `xwk = 18 -> 18 -> 18 -> 18`, `lawTV = 0.0503`, `mic = 0`.
+2. **Wave 25B (`I103` Live Fix — `gpu0`, ASan+UBSan `37/37 PASS`, [`wave25b_i103_multibook_silence.json`](campaign10_evidence/wave25b_i103_multibook_silence.json)):**
+   - Gentle homeostatic downscaling (`* 0.985f` every 16th grounded silence tick) + mean regional modulation export unlocked sustained, bounded, non-runaway thinking across 6 full simulated hours (`5.5` min wall time of active thinking): `chain: 39 -> 50 (15m) -> 51 (30m) -> 58 (1h) -> 93 (6h)`, `xwk: 22 -> 38`, `lawTV: 0.0537 -> 0.1559` (`3.1×` baseline), `sat = 0.49–0.57` (`5–9` async resting regions), **`590` live Microscope captures** (vs `0`), and `RETURN_B1_6H sel = 0.5546` (vs `0.7277` initial, `0` leaks, `0` nonfinites).
+3. **Owner Architectural Directive Recorded (2026-12-28 06:27 PST):** Remove `--sim-clock` in Campaign 11; keep temporal awareness anchored to real elapsed wall-clock time without sleeping, and adjust internal decay/plasticity formulas so faster Vivarium hardware translates directly into higher cognitive/metabolic throughput (more activations, structures, and consolidation per real second).

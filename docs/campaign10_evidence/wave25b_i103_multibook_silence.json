@@ -1,0 +1,684 @@
+{
+  "experiment": "c10_wave25b_i103_multibook_silence",
+  "books": [
+    {
+      "wall_sec": 0.799,
+      "sim_ms": 119900,
+      "obs": 165,
+      "sel_err": 0.72768,
+      "slots": 99,
+      "chained": 10,
+      "xwk": 3,
+      "resting": 4,
+      "lawTV": 0.0248,
+      "endo_rev": 0,
+      "retro_sw": 0,
+      "retro_skip": 0,
+      "bops": 2,
+      "mphi": 0,
+      "mod_ten": 0.9157,
+      "mod_lp": 0.3408,
+      "mod_sat": 0.5429,
+      "mod_ap": 1,
+      "leaks": 0,
+      "nf": 0,
+      "book": "B1_Alderbrook"
+    },
+    {
+      "wall_sec": 0.841,
+      "sim_ms": 119900,
+      "obs": 61,
+      "sel_err": 0.48315,
+      "slots": 128,
+      "chained": 17,
+      "xwk": 10,
+      "resting": 3,
+      "lawTV": 0.03955,
+      "endo_rev": 1,
+      "retro_sw": 0,
+      "retro_skip": 0,
+      "bops": 3,
+      "mphi": 0,
+      "mod_ten": 0.9257,
+      "mod_lp": 0.231,
+      "mod_sat": 0.4929,
+      "mod_ap": 1,
+      "leaks": 0,
+      "nf": 0,
+      "book": "B2_Meadowbrook"
+    },
+    {
+      "wall_sec": 0.802,
+      "sim_ms": 209900,
+      "obs": 61,
+      "sel_err": 0.42685,
+      "slots": 136,
+      "chained": 29,
+      "xwk": 15,
+      "resting": 6,
+      "lawTV": 0.0477,
+      "endo_rev": 8,
+      "retro_sw": 0,
+      "retro_skip": 0,
+      "bops": 3,
+      "mphi": 0,
+      "mod_ten": 0.9084,
+      "mod_lp": 0.1378,
+      "mod_sat": 0.5188,
+      "mod_ap": 1,
+      "leaks": 0,
+      "nf": 0,
+      "book": "B3_Willowcreek"
+    },
+    {
+      "wall_sec": 1.879,
+      "sim_ms": 119900,
+      "obs": 108,
+      "sel_err": 0.31212,
+      "slots": 152,
+      "chained": 39,
+      "xwk": 22,
+      "resting": 12,
+      "lawTV": 0.05374,
+      "endo_rev": 13,
+      "retro_sw": 0,
+      "retro_skip": 0,
+      "bops": 4,
+      "mphi": 0,
+      "mod_ten": 0.9255,
+      "mod_lp": 0.1365,
+      "mod_sat": 0.5242,
+      "mod_ap": 1,
+      "leaks": 0,
+      "nf": 0,
+      "book": "B4_Riverbend"
+    }
+  ],
+  "silence_windows": {
+    "SIL_0_to_15m": {
+      "wall_sec": 10.634,
+      "sim_ms": 989900,
+      "obs": 0,
+      "sel_err": 0.0,
+      "slots": 152,
+      "chained": 50,
+      "xwk": 22,
+      "resting": 7,
+      "lawTV": 0.05826,
+      "endo_rev": 0,
+      "retro_sw": 0,
+      "retro_skip": 0,
+      "bops": 4,
+      "mphi": 0,
+      "mod_ten": 0.9156,
+      "mod_lp": 0.048,
+      "mod_sat": 0.4905,
+      "mod_ap": 1,
+      "leaks": 0,
+      "nf": 0,
+      "microscope_captures": 60,
+      "microscope_silence_captures": 0,
+      "microscope_revival_origins": {
+        "none": 60
+      },
+      "telemetry_snapshots": 20,
+      "timeline_12pt": [
+        {
+          "sim_m": 2.3,
+          "slots": 152,
+          "chained": 39,
+          "xwk": 22,
+          "resting": 9,
+          "lawTV": 0.0523,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 4.5,
+          "slots": 152,
+          "chained": 42,
+          "xwk": 22,
+          "resting": 10,
+          "lawTV": 0.0503,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 5.4,
+          "slots": 152,
+          "chained": 42,
+          "xwk": 22,
+          "resting": 9,
+          "lawTV": 0.0518,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 7.2,
+          "slots": 152,
+          "chained": 42,
+          "xwk": 22,
+          "resting": 12,
+          "lawTV": 0.0541,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 8.6,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 7,
+          "lawTV": 0.0546,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 10.2,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 11,
+          "lawTV": 0.0568,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 11.0,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 8,
+          "lawTV": 0.0564,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 12.6,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 9,
+          "lawTV": 0.0563,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 13.9,
+          "slots": 152,
+          "chained": 47,
+          "xwk": 22,
+          "resting": 8,
+          "lawTV": 0.0573,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 14.9,
+          "slots": 152,
+          "chained": 48,
+          "xwk": 22,
+          "resting": 6,
+          "lawTV": 0.0586,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 15.6,
+          "slots": 152,
+          "chained": 49,
+          "xwk": 22,
+          "resting": 9,
+          "lawTV": 0.0573,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 16.5,
+          "slots": 152,
+          "chained": 50,
+          "xwk": 22,
+          "resting": 7,
+          "lawTV": 0.0579,
+          "endo_rev": 0
+        }
+      ]
+    },
+    "SIL_15m_to_30m": {
+      "wall_sec": 13.291,
+      "sim_ms": 1124900,
+      "obs": 0,
+      "sel_err": 0.0,
+      "slots": 152,
+      "chained": 51,
+      "xwk": 22,
+      "resting": 6,
+      "lawTV": 0.05884,
+      "endo_rev": 0,
+      "retro_sw": 0,
+      "retro_skip": 0,
+      "bops": 4,
+      "mphi": 0,
+      "mod_ten": 0.91,
+      "mod_lp": 0.0103,
+      "mod_sat": 0.5055,
+      "mod_ap": 1,
+      "leaks": 0,
+      "nf": 0,
+      "microscope_captures": 60,
+      "microscope_silence_captures": 0,
+      "microscope_revival_origins": {
+        "none": 60
+      },
+      "telemetry_snapshots": 24,
+      "timeline_12pt": [
+        {
+          "sim_m": 4.7,
+          "slots": 152,
+          "chained": 42,
+          "xwk": 22,
+          "resting": 9,
+          "lawTV": 0.0511,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 6.8,
+          "slots": 152,
+          "chained": 42,
+          "xwk": 22,
+          "resting": 13,
+          "lawTV": 0.0541,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 8.6,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 7,
+          "lawTV": 0.0545,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 10.2,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 8,
+          "lawTV": 0.0568,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 11.3,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 7,
+          "lawTV": 0.0563,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 12.5,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 6,
+          "lawTV": 0.0563,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 13.9,
+          "slots": 152,
+          "chained": 47,
+          "xwk": 22,
+          "resting": 10,
+          "lawTV": 0.0573,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 14.8,
+          "slots": 152,
+          "chained": 48,
+          "xwk": 22,
+          "resting": 8,
+          "lawTV": 0.0585,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 15.6,
+          "slots": 152,
+          "chained": 49,
+          "xwk": 22,
+          "resting": 8,
+          "lawTV": 0.0573,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 16.3,
+          "slots": 152,
+          "chained": 50,
+          "xwk": 22,
+          "resting": 3,
+          "lawTV": 0.0581,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 17.3,
+          "slots": 152,
+          "chained": 50,
+          "xwk": 22,
+          "resting": 9,
+          "lawTV": 0.0579,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 18.4,
+          "slots": 152,
+          "chained": 51,
+          "xwk": 22,
+          "resting": 7,
+          "lawTV": 0.0588,
+          "endo_rev": 0
+        }
+      ]
+    },
+    "SIL_30m_to_1h": {
+      "wall_sec": 27.417,
+      "sim_ms": 2114900,
+      "obs": 0,
+      "sel_err": 0.0,
+      "slots": 152,
+      "chained": 58,
+      "xwk": 24,
+      "resting": 5,
+      "lawTV": 0.06659,
+      "endo_rev": 0,
+      "retro_sw": 0,
+      "retro_skip": 0,
+      "bops": 4,
+      "mphi": 0,
+      "mod_ten": 0.9176,
+      "mod_lp": 0.0003,
+      "mod_sat": 0.503,
+      "mod_ap": 1,
+      "leaks": 0,
+      "nf": 0,
+      "microscope_captures": 120,
+      "microscope_silence_captures": 0,
+      "microscope_revival_origins": {
+        "none": 120
+      },
+      "telemetry_snapshots": 51,
+      "timeline_12pt": [
+        {
+          "sim_m": 6.0,
+          "slots": 152,
+          "chained": 42,
+          "xwk": 22,
+          "resting": 11,
+          "lawTV": 0.0539,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 10.1,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 8,
+          "lawTV": 0.0567,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 12.5,
+          "slots": 152,
+          "chained": 45,
+          "xwk": 22,
+          "resting": 7,
+          "lawTV": 0.0563,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 15.4,
+          "slots": 152,
+          "chained": 48,
+          "xwk": 22,
+          "resting": 8,
+          "lawTV": 0.0585,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 17.7,
+          "slots": 152,
+          "chained": 50,
+          "xwk": 22,
+          "resting": 3,
+          "lawTV": 0.0577,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 20.7,
+          "slots": 152,
+          "chained": 52,
+          "xwk": 23,
+          "resting": 5,
+          "lawTV": 0.0591,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 22.7,
+          "slots": 152,
+          "chained": 52,
+          "xwk": 23,
+          "resting": 6,
+          "lawTV": 0.061,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 25.4,
+          "slots": 152,
+          "chained": 53,
+          "xwk": 23,
+          "resting": 9,
+          "lawTV": 0.0624,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 27.4,
+          "slots": 152,
+          "chained": 55,
+          "xwk": 23,
+          "resting": 8,
+          "lawTV": 0.0626,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 30.0,
+          "slots": 152,
+          "chained": 56,
+          "xwk": 23,
+          "resting": 9,
+          "lawTV": 0.0669,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 32.1,
+          "slots": 152,
+          "chained": 58,
+          "xwk": 24,
+          "resting": 7,
+          "lawTV": 0.0672,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 34.9,
+          "slots": 152,
+          "chained": 58,
+          "xwk": 24,
+          "resting": 8,
+          "lawTV": 0.0666,
+          "endo_rev": 0
+        }
+      ]
+    },
+    "SIL_1h_to_6h": {
+      "wall_sec": 329.848,
+      "sim_ms": 18404900,
+      "obs": 0,
+      "sel_err": 0.0,
+      "slots": 152,
+      "chained": 93,
+      "xwk": 38,
+      "resting": 9,
+      "lawTV": 0.1559,
+      "endo_rev": 0,
+      "retro_sw": 0,
+      "retro_skip": 0,
+      "bops": 4,
+      "mphi": 0,
+      "mod_ten": 0.9001,
+      "mod_lp": 0.0118,
+      "mod_sat": 0.5716,
+      "mod_ap": 1,
+      "leaks": 0,
+      "nf": 0,
+      "microscope_captures": 350,
+      "microscope_silence_captures": 0,
+      "microscope_revival_origins": {
+        "none": 350
+      },
+      "telemetry_snapshots": 649,
+      "timeline_12pt": [
+        {
+          "sim_m": 7.7,
+          "slots": 152,
+          "chained": 42,
+          "xwk": 22,
+          "resting": 12,
+          "lawTV": 0.0541,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 41.4,
+          "slots": 152,
+          "chained": 60,
+          "xwk": 24,
+          "resting": 8,
+          "lawTV": 0.0703,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 71.0,
+          "slots": 152,
+          "chained": 62,
+          "xwk": 25,
+          "resting": 10,
+          "lawTV": 0.0841,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 100.5,
+          "slots": 152,
+          "chained": 67,
+          "xwk": 26,
+          "resting": 6,
+          "lawTV": 0.0884,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 128.8,
+          "slots": 152,
+          "chained": 69,
+          "xwk": 26,
+          "resting": 9,
+          "lawTV": 0.0951,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 157.3,
+          "slots": 152,
+          "chained": 69,
+          "xwk": 26,
+          "resting": 9,
+          "lawTV": 0.0975,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 185.9,
+          "slots": 152,
+          "chained": 71,
+          "xwk": 28,
+          "resting": 7,
+          "lawTV": 0.1046,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 215.3,
+          "slots": 152,
+          "chained": 77,
+          "xwk": 30,
+          "resting": 12,
+          "lawTV": 0.1084,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 243.2,
+          "slots": 152,
+          "chained": 83,
+          "xwk": 32,
+          "resting": 7,
+          "lawTV": 0.1196,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 270.1,
+          "slots": 152,
+          "chained": 89,
+          "xwk": 34,
+          "resting": 8,
+          "lawTV": 0.1333,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 288.7,
+          "slots": 152,
+          "chained": 91,
+          "xwk": 37,
+          "resting": 9,
+          "lawTV": 0.1474,
+          "endo_rev": 0
+        },
+        {
+          "sim_m": 306.7,
+          "slots": 152,
+          "chained": 93,
+          "xwk": 38,
+          "resting": 5,
+          "lawTV": 0.1559,
+          "endo_rev": 0
+        }
+      ]
+    }
+  },
+  "return_b1": {
+    "wall_sec": 2.752,
+    "sim_ms": 524900,
+    "obs": 165,
+    "sel_err": 0.55462,
+    "slots": 162,
+    "chained": 69,
+    "xwk": 34,
+    "resting": 11,
+    "lawTV": 0.08911,
+    "endo_rev": 22,
+    "retro_sw": 0,
+    "retro_skip": 0,
+    "bops": 7,
+    "mphi": 0,
+    "mod_ten": 0.9165,
+    "mod_lp": 0.3602,
+    "mod_sat": 0.5125,
+    "mod_ap": 1,
+    "leaks": 0,
+    "nf": 0
+  },
+  "single_book_6h_recheck": {
+    "null_6h_sim_ms": 21599900,
+    "obs": 108,
+    "slots": 128,
+    "chained": 218,
+    "xwk": 67,
+    "lawTV": 0.115222,
+    "bops": 2,
+    "leaks": 0,
+    "nf": 0
+  }
+}

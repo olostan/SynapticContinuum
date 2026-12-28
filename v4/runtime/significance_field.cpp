@@ -1686,10 +1686,22 @@ void SignificanceField::refresh_stats_locked() {
     // C08 Wave 5 (I69): Export latest 4D reciprocal modulation & active regime from primary bank
     if (!banks_.empty()) {
         const auto& b0 = banks_[0];
-        stats_.c08_mod_ten = b0.m_endo[0];
-        stats_.c08_mod_lp  = b0.m_endo[1];
-        stats_.c08_mod_sat = b0.m_endo[2];
-        stats_.c08_mod_ap  = b0.m_endo[3];
+        // C08 Wave 5 (I69) + C10 (I103): Export mean active-region 4D modulation under c09_func_geom
+        // (falls back to bank-global b0.m_endo when regions are uninitialized)
+        float m_sum[4]{0.0f, 0.0f, 0.0f, 0.0f};
+        uint32_t m_cnt = 0u;
+        if (cfg_.c09_func_geom) {
+            const size_t nK0 = std::min<size_t>(b0.assemblies.size(), kSigMaxAssemblies);
+            for (size_t k = 0; k < nK0; ++k) {
+                if (!b0.asm_reg_init[k]) continue;
+                for (int d = 0; d < 4; ++d) m_sum[d] += b0.asm_m_endo[k][d];
+                ++m_cnt;
+            }
+        }
+        stats_.c08_mod_ten = (m_cnt > 0u) ? (m_sum[0] / static_cast<float>(m_cnt)) : b0.m_endo[0];
+        stats_.c08_mod_lp  = (m_cnt > 0u) ? (m_sum[1] / static_cast<float>(m_cnt)) : b0.m_endo[1];
+        stats_.c08_mod_sat = (m_cnt > 0u) ? (m_sum[2] / static_cast<float>(m_cnt)) : b0.m_endo[2];
+        stats_.c08_mod_ap  = (m_cnt > 0u) ? (m_sum[3] / static_cast<float>(m_cnt)) : b0.m_endo[3];
         uint32_t best_r = 0u;
         for (uint32_t r = 1u; r < 4u; ++r) if (b0.w_reg[r] > b0.w_reg[best_r]) best_r = r;
         stats_.c08_active_regime = best_r;
@@ -3718,6 +3730,20 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 if (b.asm_m_endo[k][2] <= 0.22f) b.asm_resting[k] = 0u;
                             } else {
                                 b.asm_m_endo[k][0] *= 0.95f; b.asm_m_endo[k][1] *= 0.95f; b.asm_m_endo[k][3] *= 0.95f;
+                            }
+                        }
+                    }
+
+                    // C10 (I103): Homeostatic Synaptic Downscaling (SHY) during grounded multi-book silence!
+                    // When durable_bank is full of grounded traces (has_struct > 0.5), gently downscale
+                    // un-reinforced traces every 16th silence tick so core reinforced memories (strength 2..10)
+                    // remain protected while stale one-off traces fade below 0.99, preventing 15m absorbing freeze!
+                    if (cfg_.c09_func_geom && !cfg_.c08_op_sham && !cfg_.c09_op_sham &&
+                        has_struct > 0.5f && b.durable_count >= ContextBank::kMaxDurableTraces &&
+                        (b.wlc_tick & 15ULL) == 0ULL) {
+                        for (uint32_t si = 0; si < ContextBank::kMaxDurableTraces; ++si) {
+                            if (b.durable_bank[si].active) {
+                                b.durable_bank[si].strength = v4_maxf(0.15f, b.durable_bank[si].strength * 0.985f);
                             }
                         }
                     }
