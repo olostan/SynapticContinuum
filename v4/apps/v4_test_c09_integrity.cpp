@@ -342,6 +342,119 @@ int main() {
         check(!sf_mp_trunc.deserialize(mp_blob.data(), mp_blob.size() - 4u), "truncated V3C9 trailer fails closed");
     }
 
+    // 8. PI Concern 1: Developmental Continuity Across Restart (c09_raw_obs & c09_retro_archive persist -> Era-2 unlocks Era-1!)
+    {
+        auto mk_sym_orth = [](std::mt19937& r, std::vector<std::vector<float>>& B, size_t k) {
+            std::normal_distribution<float> nd(0.0f, 1.0f);
+            B.assign(k, std::vector<float>(256u, 0.0f));
+            for (size_t i = 0; i < k; ++i) {
+                for (size_t d = 0; d < 64u; ++d) {
+                    float val = nd(r);
+                    B[i][d] = B[i][d + 64u] = B[i][d + 128u] = B[i][d + 192u] = val;
+                }
+                for (size_t j = 0; j < i; ++j) {
+                    double dp = 0.0;
+                    for (size_t c = 0; c < 256u; ++c) dp += B[i][c] * B[j][c];
+                    for (size_t c = 0; c < 256u; ++c) B[i][c] -= static_cast<float>(dp) * B[j][c];
+                }
+                double n2 = 0.0; for (float x : B[i]) n2 += x * x;
+                float inv = 1.0f / static_cast<float>(std::sqrt(n2 + 1e-12));
+                for (float& x : B[i]) x *= inv;
+            }
+        };
+        auto norm_v = [](float* v) {
+            double n2 = 0.0; for (int d = 0; d < 256; ++d) n2 += v[d] * v[d];
+            float inv = 1.0f / static_cast<float>(std::sqrt(n2 + 1e-12));
+            for (int d = 0; d < 256; ++d) v[d] *= inv;
+        };
+        auto dot_v = [](const float* a, const float* b) {
+            double s = 0.0; for (int d = 0; d < 256; ++d) s += a[d] * b[d];
+            return static_cast<float>(s);
+        };
+
+        std::mt19937 rng8(85003u);
+        std::normal_distribution<float> nd8(0.0f, 1.0f);
+        std::vector<std::vector<float>> B;
+        mk_sym_orth(rng8, B, 7u);
+        uint64_t t8 = 1000ULL, seq8 = 1ULL;
+
+        SignificanceField sf_pre(scfg);
+        // Era 1: v1->u1 + hidden u_retro*(p1*p2) (v2 invisible -> mphi==0 in Era 1!)
+        for (int i = 0; i < 240; ++i) {
+            float zp[256]{}, zc[256]{};
+            for (int d = 0; d < 256; ++d) zp[d] = nd8(rng8);
+            norm_v(zp);
+            float p1 = dot_v(zp, B[0].data()) * 16.0f, p2 = dot_v(zp, B[1].data()) * 16.0f;
+            for (int d = 0; d < 256; ++d)
+                zc[d] = zp[d] + 0.85f * p1 * B[3][d] * 0.25f + 1.25f * (p1 * p2) * B[6][d] * 0.25f + 0.12f * nd8(rng8);
+            norm_v(zc);
+            sf_pre.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t8, seq8++);
+            t8 += 400ULL;
+        }
+        for (int sw = 0; sw < 600; ++sw) { t8 += 250ULL; (void)sf_pre.maybe_retrograde_sweep(t8, seq8); }
+        auto st_e1 = sf_pre.stats();
+        check(st_e1.c09_bilin_ops == 1u && st_e1.c09_meta_phi_ops == 0u,
+              "PI-1 Era-1 pre-restart has bops=1, mphi=0 (hidden conjunctive invisible)");
+
+        // Restart boundary: serialize sf_pre -> restore into brand-new sf_reborn!
+        std::vector<uint8_t> ckpt_e1;
+        sf_pre.serialize(ckpt_e1);
+        SignificanceField sf_reborn(scfg);
+        check(sf_reborn.deserialize(ckpt_e1.data(), ckpt_e1.size()), "PI-1 Era-1 checkpoint restores cleanly");
+        std::vector<uint8_t> ckpt_e1_rt;
+        sf_reborn.serialize(ckpt_e1_rt);
+        check(ckpt_e1 == ckpt_e1_rt, "PI-1 Era-1 checkpoint with c09_raw_obs round-trips byte-exact");
+
+        // Era 2 on sf_reborn: acquires v2->u2, v3->u3, displacing restored Era-1 into c09_retro_archive!
+        for (int i = 0; i < 256; ++i) {
+            float zp[256]{}, zc[256]{};
+            for (int d = 0; d < 256; ++d) zp[d] = nd8(rng8);
+            norm_v(zp);
+            float p1 = dot_v(zp, B[0].data()) * 16.0f, p2 = dot_v(zp, B[1].data()) * 16.0f, p3 = dot_v(zp, B[2].data()) * 16.0f;
+            for (int d = 0; d < 256; ++d)
+                zc[d] = zp[d] + 0.85f * p1 * B[3][d] * 0.25f + 0.90f * p2 * B[4][d] * 0.25f
+                              + 0.70f * p3 * B[5][d] * 0.25f + 0.12f * nd8(rng8);
+            norm_v(zc);
+            sf_reborn.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, t8, seq8++);
+            t8 += 400ULL;
+        }
+        for (int sw = 0; sw < 600; ++sw) { t8 += 250ULL; (void)sf_reborn.maybe_retrograde_sweep(t8, seq8); }
+        auto st_e2 = sf_reborn.stats();
+        check(st_e2.c09_retro_unlocks >= 1ULL && st_e2.c09_meta_phi_ops >= 1u,
+              "PI-1 developmental continuity across restart: Era-2 retroactively unlocks Era-1 Meta-Phi!");
+
+        // 9. PI Concern 2: Temporal Validation After Ring-Buffer Rollover (320 transitions -> cursor=64 wrap!)
+        auto run_rollover = [&](bool flip_sign_at_midpoint) {
+            SignificanceField sf_r(scfg);
+            std::mt19937 rrng(92001u);
+            std::normal_distribution<float> rnd(0.0f, 1.0f);
+            std::vector<std::vector<float>> Br;
+            mk_sym_orth(rrng, Br, 6u);
+            uint64_t tr = 1000ULL, sqr = 1ULL;
+            // Push 320 transitions -> retained window in c09_raw_obs is t=[64..319] with cursor=64!
+            // Midpoint of retained window is t=192 (chronological [64..191] vs [192..319]).
+            for (int t = 0; t < 320; ++t) {
+                float zp[256]{}, zc[256]{};
+                for (int d = 0; d < 256; ++d) zp[d] = rnd(rrng);
+                norm_v(zp);
+                float p1 = dot_v(zp, Br[0].data()) * 16.0f, p2 = dot_v(zp, Br[1].data()) * 16.0f;
+                float sgn = (flip_sign_at_midpoint && t >= 192) ? -1.0f : 1.0f;
+                for (int d = 0; d < 256; ++d)
+                    zc[d] = zp[d] + 0.85f * p1 * Br[2][d] * 0.25f + 0.80f * p2 * Br[3][d] * 0.25f
+                                  + sgn * 1.25f * (p1 * p2) * Br[4][d] * 0.25f + 0.10f * rnd(rrng);
+                norm_v(zc);
+                sf_r.observe_transition(zp, zc, 1u, 1u, 1u, 1u, false, 0.0f, tr, sqr++);
+                tr += 400ULL;
+            }
+            for (int sw = 0; sw < 600; ++sw) { tr += 250ULL; (void)sf_r.maybe_retrograde_sweep(tr, sqr); }
+            return sf_r.stats().c09_meta_phi_ops;
+        };
+        const uint32_t roll_stat = run_rollover(false);
+        const uint32_t roll_flip = run_rollover(true);
+        check(roll_stat >= 1u, "PI-2 stationary conjunctive law unlocks cleanly after ring-buffer rollover (cur=64)");
+        check(roll_flip == 0u, "PI-2 non-stationary sign-flipped law at rollover midpoint is cleanly rejected (mphi==0)");
+    }
+
     std::printf("[C09 INTEGRITY] %d passed, %d failed (bilin_ops=%u, phi_dim=%u, meta_phi=%u, comm_links=%llu, bilin_hits=%llu, dur_hits=%llu, xwakes=%llu, merges=%llu, null_bops=%u, null_mphi=%u)\n",
                 g_pass, g_fail, st1.c09_bilin_ops, st1.c09_phi_dim, st1.c09_meta_phi_ops,
                 static_cast<unsigned long long>(st1.c09_comm_links),

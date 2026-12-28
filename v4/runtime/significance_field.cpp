@@ -2709,7 +2709,11 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         std::vector<float> D_orth(Ntr * kCDim, 0.0f);
                         std::vector<uint8_t> valid_tr(Ntr, 0u);
                         size_t n_valid = 0u;
-                        for (size_t i = 0; i < Ntr; ++i) {
+                        // PI Concern 2: Iterate in strict oldest->newest chronological order even after ring-buffer wrap!
+                        const size_t raw_start = (Ntr == ContextBank::kMaxObsTransitions)
+                            ? (b.c09_raw_cursor % ContextBank::kMaxObsTransitions) : 0u;
+                        for (size_t k_ord = 0; k_ord < Ntr; ++k_ord) {
+                            const size_t i = (raw_start + k_ord) % Ntr;
                             const auto& ot = b.c09_raw_obs[i];
                             if (ot.is_observed == 0u) continue;
                             if (seq_cap > 0ULL && ot.dst_seq > seq_cap) continue;
@@ -2922,7 +2926,11 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         D_raw.reserve(Ntr * kCDim);
                         Phi_raw.reserve(Ntr * M_s1);
                         idx_map.reserve(Ntr);
-                        for (size_t i = 0; i < Ntr; ++i) {
+                        // PI Concern 2: Iterate in strict oldest->newest chronological order even after ring-buffer wrap!
+                        const size_t raw_start = (Ntr == ContextBank::kMaxObsTransitions)
+                            ? (b.c09_raw_cursor % ContextBank::kMaxObsTransitions) : 0u;
+                        for (size_t k_ord = 0; k_ord < Ntr; ++k_ord) {
+                            const size_t i = (raw_start + k_ord) % Ntr;
                             const auto& ot = b.c09_raw_obs[i];
                             if (ot.is_observed == 0u) continue;
                             if (seq_cap > 0ULL && ot.dst_seq > seq_cap) continue;
@@ -3255,7 +3263,11 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                         std::vector<float> D_raw, Phi_raw;
                         std::vector<size_t> idx_map;
                         D_raw.reserve(Ntr * kCDim); Phi_raw.reserve(Ntr * M_s1); idx_map.reserve(Ntr);
-                        for (size_t i = 0; i < Ntr; ++i) {
+                        // PI Concern 2: Iterate archive in strict oldest->newest chronological order even after wrap!
+                        const size_t ret_start = (Ntr == ContextBank::kMaxObsTransitions)
+                            ? (b.c09_retro_cursor % ContextBank::kMaxObsTransitions) : 0u;
+                        for (size_t k_ord = 0; k_ord < Ntr; ++k_ord) {
+                            const size_t i = (ret_start + k_ord) % Ntr;
                             const auto& ot = b.c09_retro_archive[i];
                             if (ot.is_observed == 0u) continue;
                             if (seq_cap > 0ULL && ot.dst_seq > seq_cap) continue;
@@ -5758,6 +5770,17 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
         append_bytes(out, &b.c09_retro_dirty, sizeof(b.c09_retro_dirty));
         append_bytes(out, &b.c09_blind_spot_score, sizeof(b.c09_blind_spot_score));
         append_bytes(out, &b.c09_blind_spot_active, sizeof(b.c09_blind_spot_active));
+        // PI Concern 1: Persist c09_raw_obs & c09_retro_archive so future developmental potential survives restart!
+        const uint32_t n_raw = static_cast<uint32_t>(std::min(b.c09_raw_obs.size(), ContextBank::kMaxObsTransitions));
+        const uint64_t rcur = static_cast<uint64_t>(b.c09_raw_cursor % ContextBank::kMaxObsTransitions);
+        append_bytes(out, &n_raw, sizeof(n_raw));
+        append_bytes(out, &rcur, sizeof(rcur));
+        if (n_raw > 0u) append_bytes(out, b.c09_raw_obs.data(), n_raw * sizeof(ContextBank::RawObsPair));
+        const uint32_t n_ret = static_cast<uint32_t>(std::min(b.c09_retro_archive.size(), ContextBank::kMaxObsTransitions));
+        const uint64_t tcur = static_cast<uint64_t>(b.c09_retro_cursor % ContextBank::kMaxObsTransitions);
+        append_bytes(out, &n_ret, sizeof(n_ret));
+        append_bytes(out, &tcur, sizeof(tcur));
+        if (n_ret > 0u) append_bytes(out, b.c09_retro_archive.data(), n_ret * sizeof(ContextBank::RawObsPair));
     }
     // C07/C08 trailer ("V7RI") persisting ReflectiveInterestField (V4RI v3) per bank
     if (cfg_.c07_recon_law != ReconLaw::OFF) {
@@ -6109,6 +6132,30 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         if (!read_pod(data, len, off, b.c09_retro_dirty) || b.c09_retro_dirty > 1u) return false;
         if (!read_pod(data, len, off, b.c09_blind_spot_score) || !std::isfinite(b.c09_blind_spot_score) || b.c09_blind_spot_score < 0.0f) return false;
         if (!read_pod(data, len, off, b.c09_blind_spot_active) || b.c09_blind_spot_active > 1u) return false;
+        // PI Concern 1: Fail-closed restore of c09_raw_obs & c09_retro_archive
+        auto read_raw_vec = [&](std::vector<ContextBank::RawObsPair>& dst, size_t& dst_cur) -> bool {
+            uint32_t cnt = 0u;
+            uint64_t cur = 0ULL;
+            if (!read_pod(data, len, off, cnt) || cnt > ContextBank::kMaxObsTransitions) return false;
+            if (!read_pod(data, len, off, cur)) return false;
+            if (off + static_cast<size_t>(cnt) * sizeof(ContextBank::RawObsPair) > len) return false;
+            dst.resize(cnt);
+            if (cnt > 0u) {
+                std::memcpy(dst.data(), data + off, static_cast<size_t>(cnt) * sizeof(ContextBank::RawObsPair));
+                off += static_cast<size_t>(cnt) * sizeof(ContextBank::RawObsPair);
+                for (const auto& ro : dst) {
+                    if (ro.is_observed != 1u) return false;
+                    for (uint32_t d = 0; d < kCDim; ++d)
+                        if (!std::isfinite(ro.x_prev[d]) || !std::isfinite(ro.delta[d])) return false;
+                    for (uint32_t d = 0; d < V4_DIM; ++d)
+                        if (!std::isfinite(ro.z_delta_256[d])) return false;
+                }
+            }
+            dst_cur = static_cast<size_t>(cur % ContextBank::kMaxObsTransitions);
+            return true;
+        };
+        if (!read_raw_vec(b.c09_raw_obs, b.c09_raw_cursor)) return false;
+        if (!read_raw_vec(b.c09_retro_archive, b.c09_retro_cursor)) return false;
     }
     // C07/C08 trailer ("V7RI") for ReflectiveInterestField (V4RI v3) per bank
     bool saw_v7ri = false;

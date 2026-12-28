@@ -1,0 +1,38 @@
+{
+  "dataset_group": "campaign09_real_prose_worlds_and_corpora",
+  "generated_utc": "2026-12-28",
+  "provenance_contract": "EXPERIMENTATION.md#dataset-and-derived-feature-reproduction-contract-2026-12-07",
+  "generator": {
+    "script": "v4/tools/generate_c09_real_prose_worlds.py",
+    "prose_seed": 2026,
+    "shuffle_seed": 99,
+    "n_transitions": 240,
+    "dim": 256,
+    "split_rule": "Wave 11A & Wave 15/16 held-out split: chronological train=[0..191] (192), heldout=[192..239] (48), zero eval learning",
+    "binary_format": "little-endian <uint32 N><uint32 D=256><float32[N*D]>",
+    "preprocessing": "Truncate upstream embedding to first 256 float32 coordinates and L2-normalize per vector (v[:256] / (||v[:256]||_2 + 1e-12))"
+  },
+  "upstream_embedding_model": {
+    "server": "llama.cpp llama-server --embeddings --alias embed --ctx-size 8192 --n-gpu-layers 0",
+    "endpoint": "http://127.0.0.1:8081/v1/embeddings",
+    "model_file": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+    "device": "cpu"
+  },
+  "sha256": {
+    "real_prose_worlds/conj_prev.bin": "176e63c3421f6441d5bafb7f80ce3aa8487976e3e3b25f4e3521a9717d3e3153",
+    "real_prose_worlds/conj_curr.bin": "fdd89e30cd86b6d43301ff837bd63b9da5056dab93a43154016d8b165722e88f",
+    "real_prose_worlds/lin_prev.bin":  "176e63c3421f6441d5bafb7f80ce3aa8487976e3e3b25f4e3521a9717d3e3153",
+    "real_prose_worlds/lin_curr.bin":  "129993d465126c47cd5e750cc942e65cb1f7df441fdff4ebbe514331b9cfa1f9",
+    "real_prose_worlds/shuf_prev.bin": "176e63c3421f6441d5bafb7f80ce3aa8487976e3e3b25f4e3521a9717d3e3153",
+    "real_prose_worlds/shuf_curr.bin": "a7566a0ff660dbfb019cd8ae0a579064dc16bb209cf51e256f1ba0f80f9b0140",
+    "campaign08/corpus/c08_clean_multistory_mv.bin": "881778dacb302299f813243db43538eb35bc1f38470f57f63c7bef5d2c8d16a0",
+    "campaign05/corpus/storyworld_c05_mv.bin":       "abe1da09699ff2744f2eb8765ea48a6d5f3c37773f4c8a4b322899f65bc05e48"
+  },
+  "reproduction_commands": {
+    "regenerate_real_prose_bins": "python3 v4/tools/generate_c09_real_prose_worlds.py --embed-url http://127.0.0.1:8081/v1/embeddings --model embed --out-dir /mnt/work/v4_scratch/campaign09/real_prose_worlds",
+    "wave10": "g++ -std=c++20 -O2 -Iv4 -Iv4/runtime v4/apps/v4_eval_c09_wave10_real_prose_meta_phi.cpp v4/runtime/significance_field.cpp -lpthread -o /tmp/wave10 && /tmp/wave10 docs/campaign09_evidence/wave10_real_prose_meta_phi.json",
+    "wave11a": "g++ -std=c++20 -O2 -Iv4 -Iv4/runtime v4/apps/v4_eval_c09_wave11a_real_prose_heldout.cpp v4/runtime/significance_field.cpp -lpthread -o /tmp/wave11a && /tmp/wave11a",
+    "wave15": "g++ -std=c++20 -O3 -Iv4 -Iv4/runtime v4/apps/v4_eval_c09_wave15_7day_longevity.cpp v4/runtime/significance_field.cpp -lpthread -o /tmp/wave15 && /tmp/wave15",
+    "wave16": "g++ -std=c++20 -O2 -Iv4 -Iv4/runtime v4/apps/v4_eval_c09_wave16_integrated_i85_i86_i87_multiscale.cpp v4/runtime/significance_field.cpp -lpthread -o /tmp/wave16 && /tmp/wave16"
+  }
+}

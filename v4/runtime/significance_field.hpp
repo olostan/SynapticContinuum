@@ -681,6 +681,7 @@ private:
             uint64_t src_seq     = 0ULL;
             uint64_t dst_seq     = 0ULL;
             uint8_t  is_observed = 1u;
+            uint8_t  pad[7]{};
         };
         std::vector<RawObsPair>      c09_raw_obs;
         size_t                       c09_raw_cursor = 0u;
