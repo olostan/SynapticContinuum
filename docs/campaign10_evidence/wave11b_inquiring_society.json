@@ -1,0 +1,10 @@
+{
+  "experiment": "c10_wave11b_i97_inquiring_society_m5",
+  "host": "m5_apple_silicon",
+  "n_seeds": 16,
+  "societies": [
+    {"name": "INQUIRING_SOCIETY_I97", "online_cos": 0.508068, "post_wd_4dom_cos": 0.619025, "post_wd_foreign_cos": 0.5646, "late_adv_ask_frac": 0.159668, "recip_mutual_frac": 0},
+    {"name": "ISOLATED_INDIVIDUALS", "online_cos": 0.509137, "post_wd_4dom_cos": 0.599548, "post_wd_foreign_cos": 0.542341, "late_adv_ask_frac": 0, "recip_mutual_frac": 0},
+    {"name": "UNVERIFIED_GOSSIP", "online_cos": -0.105771, "post_wd_4dom_cos": -0.124839, "post_wd_foreign_cos": -0.285527, "late_adv_ask_frac": 0.170898, "recip_mutual_frac": 0}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "generator": "v4/tools/generate_c10_real_prose_inquiry_world.py",
+  "seed": 20261228,
+  "upstream_model": "Qwen3-Embedding-0.6B-Q8_0.gguf (llama.cpp CPU embed server)",
+  "n_train_per_history": 240,
+  "n_heldout_episodes": 32,
+  "n_pet_episodes": 16,
+  "n_harbor_episodes": 16,
+  "n_channel_views": 5,
+  "sha256": {
+    "hist_a_prev.bin": "30cb5588ef880baa6cec865c99469e652fbf51735f840fd6121e1313344f0a49",
+    "hist_a_curr.bin": "811d5639ec2858cc4dedb89a2ed57aea5c1c1b47bea2cd58ff2367afd30b4c4f",
+    "hist_b_prev.bin": "6edf39fb74f19f1cea690d5aa64900d8586b5ec0b901bdb2b2fb01f8c8e8b54f",
+    "hist_b_curr.bin": "4c88f51a4732842214db749b59b52eb4671fd4ebc0532839c6dc79e902ed5a8b",
+    "ep_xobs.bin": "ca877c0ae570c757af7fc89962f6ddd0d2645402a33c2a1a0a2cdbb2d0f7b18a",
+    "ep_xmem.bin": "bdf970118f86f51b735849ac7cfe5c443c3dd5aa9a428b485a3479571e6a1185",
+    "ep_ytrue.bin": "c604087a6366ee90b96bffbef319babc8739c8f48e631ffb029126c58ccd0d48",
+    "ep_yfoil.bin": "5e381ca599042fcff71c0676973e7847e1df5233cb526aeada69f4813cae0c9e",
+    "ep_view0.bin": "27b2a36d495ba2235c07509ae34603d9d177d4935d19916ce8882a485125dd30",
+    "ep_view1.bin": "abe6cacaa0c914a02a7a78ed96719e997821bd231b8bdee2c3e0ea05ab1720ef",
+    "ep_view2.bin": "5e8453e17e07ebae2ce06d6f8bd216ab0c0132a3db22d64e6607b42f630ba548",
+    "ep_view3.bin": "fa6b0df3e22ca84a6b8321781598763506aea8855b975ff445665367f778a7cb",
+    "ep_view4.bin": "61a007422c6992ea0c80978cd5edf5d0cdf6f4801be54e2149c47e5daac83089"
+  }
+}

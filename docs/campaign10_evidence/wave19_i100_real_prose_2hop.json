@@ -1,0 +1,11 @@
+{
+  "campaign": "C10_Wave19_I100_RealProse_2Hop",
+  "embed_model": "Qwen3-Embedding-0.6B", "n_episodes": 64,
+  "arms": {
+    "I100_REAL_PROSE_CHAIN": {"term_cos": 0.648828, "bif_cos": 0.515878, "bif_disc_acc": 1, "term_h2_ask": 0, "bif_h2_ask": 1, "hop1_hit": 1, "echo_trap": 0, "mean_asks": 1.5},
+    "ONE_HOP_ONLY": {"term_cos": 0.648828, "bif_cos": 0.63105, "bif_disc_acc": 0.5, "term_h2_ask": 0, "bif_h2_ask": 0, "hop1_hit": 1, "echo_trap": 0, "mean_asks": 1},
+    "ALWAYS_2HOP_BLIND": {"term_cos": 0.648828, "bif_cos": 0.515878, "bif_disc_acc": 1, "term_h2_ask": 1, "bif_h2_ask": 1, "hop1_hit": 1, "echo_trap": 0, "mean_asks": 2},
+    "RAW_OBS_ECHO_TRAP": {"term_cos": -0.491603, "bif_cos": 0.470187, "bif_disc_acc": 0.5, "term_h2_ask": 0, "bif_h2_ask": 0, "hop1_hit": 0, "echo_trap": 1, "mean_asks": 1},
+    "YOKED_RANDOM_2HOP": {"term_cos": 0.295202, "bif_cos": 0.052204, "bif_disc_acc": 0.53125, "term_h2_ask": 0, "bif_h2_ask": 1, "hop1_hit": 0.171875, "echo_trap": 0.1875, "mean_asks": 1.5}
+  }
+}

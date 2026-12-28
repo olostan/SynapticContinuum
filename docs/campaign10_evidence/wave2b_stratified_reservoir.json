@@ -1,0 +1,15 @@
+{
+  "experiment": "c10_wave2b_i91_stratified_reservoir",
+  "n_seeds": 32,
+  "results": [
+    {"arm": "FIFO_RING_256", "world": "HIDDEN_ERA1_6ERA", "unlock_rate": 0, "era1_kept_frac": 0, "u_cos": 0, "t_oof": 0},
+    {"arm": "UNIFORM_RESERVOIR_256", "world": "HIDDEN_ERA1_6ERA", "unlock_rate": 0.03125, "era1_kept_frac": 0.203125, "u_cos": 0.852739, "t_oof": 2.82475},
+    {"arm": "I91_STRATIFIED_LEV_256", "world": "HIDDEN_ERA1_6ERA", "unlock_rate": 0.78125, "era1_kept_frac": 0.685791, "u_cos": 0.997936, "t_oof": 3.46919},
+    {"arm": "FIFO_RING_256", "world": "LINEAR_ONLY_6ERA", "unlock_rate": 0.03125, "era1_kept_frac": 0, "u_cos": 0, "t_oof": 2.97845},
+    {"arm": "UNIFORM_RESERVOIR_256", "world": "LINEAR_ONLY_6ERA", "unlock_rate": 0, "era1_kept_frac": 0.201416, "u_cos": 0, "t_oof": 0},
+    {"arm": "I91_STRATIFIED_LEV_256", "world": "LINEAR_ONLY_6ERA", "unlock_rate": 0, "era1_kept_frac": 0.158325, "u_cos": 0, "t_oof": 0},
+    {"arm": "FIFO_RING_256", "world": "PURE_NULL_6ERA", "unlock_rate": 0, "era1_kept_frac": 0, "u_cos": 0, "t_oof": 0},
+    {"arm": "UNIFORM_RESERVOIR_256", "world": "PURE_NULL_6ERA", "unlock_rate": 0, "era1_kept_frac": 0.197632, "u_cos": 0, "t_oof": 0},
+    {"arm": "I91_STRATIFIED_LEV_256", "world": "PURE_NULL_6ERA", "unlock_rate": 0, "era1_kept_frac": 0.163208, "u_cos": 0, "t_oof": 0}
+  ]
+}

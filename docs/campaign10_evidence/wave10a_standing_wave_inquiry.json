@@ -1,0 +1,10 @@
+{
+  "experiment": "c10_wave10a_i95_standing_wave_dipole",
+  "n_seeds": 32,
+  "arms": [
+    {"name": "STANDING_WAVE_DIPOLE_I95", "ambig_closure_cos": 1, "ambig_radiations": 1, "silent_closure_cos": 1, "silent_radiations": 0, "noisy_tv_radiations": 0.1, "closure_contrast": 1.42805},
+    {"name": "FIXED_THRESH_IG1_C05", "ambig_closure_cos": 0.85, "ambig_radiations": 1, "silent_closure_cos": 0.85, "silent_radiations": 1, "noisy_tv_radiations": 0.45, "closure_contrast": 0},
+    {"name": "ERROR_THRESH_NAIVE", "ambig_closure_cos": 0.220312, "ambig_radiations": 1, "silent_closure_cos": 0.25, "silent_radiations": 1, "noisy_tv_radiations": 1, "closure_contrast": 0},
+    {"name": "SILENCE_ONLY_NO_BOUNDARY", "ambig_closure_cos": 0, "ambig_radiations": 0, "silent_closure_cos": 1, "silent_radiations": 0, "noisy_tv_radiations": 0, "closure_contrast": 0}
+  ]
+}

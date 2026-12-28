@@ -1,0 +1,10 @@
+{
+  "campaign": "C10_Wave18_I100_Multihop_Conditional_Inquiry",
+  "n_seeds": 32,
+  "arms": {
+    "I100_CONDITIONAL_CHAIN": {"term_cos": 0.998463, "bif_cos": 0.97318, "term_hop2_ask": 0, "bif_hop2_ask": 1, "mean_asks": 1.5, "net_utility": 0.805821},
+    "ONE_HOP_ONLY": {"term_cos": 0.998463, "bif_cos": 0.37405, "term_hop2_ask": 0, "bif_hop2_ask": 0, "mean_asks": 1, "net_utility": 0.566256},
+    "ALWAYS_2HOP_BLIND": {"term_cos": 0.998463, "bif_cos": 0.97318, "term_hop2_ask": 1, "bif_hop2_ask": 1, "mean_asks": 2, "net_utility": 0.745821},
+    "YOKED_RANDOM_2HOP": {"term_cos": 0.165365, "bif_cos": 0.185548, "term_hop2_ask": 0, "bif_hop2_ask": 1, "mean_asks": 1.5, "net_utility": -0.0045438}
+  }
+}

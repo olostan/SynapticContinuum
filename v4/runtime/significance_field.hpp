@@ -82,6 +82,7 @@ struct SignificanceConfig {
     bool       c08_calibrated_recon = false;             // C08 (I68): evidence-deduplicated fixed-point reconsideration (zero repeat drift)
     bool       c09_func_geom      = false;               // C09 (I76+I77+I78): Active Functional Geometry — bilinear ops, Phi(x) lens, commutator J, sparse durable readout, async local rest & merge
     bool       c09_op_sham        = false;               // C09 causal control: random orthonormal sham bilinear operators & Phi(x) lens
+    bool       c10_learned_epist_disp = false;           // C10 (I94): plastic 3-stance epistemic disposition (ASK_NOW / WAIT_INTERNAL / ABSTAIN_QUIET) with LC-NE surprise modulation
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -205,8 +206,13 @@ struct SignificanceStats {
     uint64_t c09_retro_unlocks       = 0;     // C09 (I85): Stage-2 Meta-Phi ops retroactively unlocked from archived earlier-era memories
     uint64_t c09_grafts_accepted     = 0;     // C09 (I86): inter-individual Polar grafts admitted by readiness gate (tau_grass_050 <= 0.35)
     uint64_t c09_grafts_rejected     = 0;     // C09 (I86): inter-individual Polar grafts rejected as developmentally unready
-    float    c09_blind_spot_score    = 0.0f;  // C09 (I87): MP spectral excess * cue-to-log-residual-energy coherence (0 on noise/Noisy TV)
-    uint32_t c09_blind_spot_active   = 0u;    // C09 (I87): 1 if structured unexplained blind spot detected (mp_ratio>1.25 && z_cue_lin>3.5)
+    float    c09_blind_spot_score    = 0.0f;  // C10 (I88): MP spectral excess * anisotropy-invariant z_aniso (0 on noise/Noisy TV/AR1/shuffled)
+    uint32_t c09_blind_spot_active   = 0u;    // C10 (I88): 1 if structured unexplained blind spot detected (mp>1.25 && z_aniso>3.2 && z_circ>3.0)
+    uint32_t c10_cf_hole_active      = 0u;    // C10 (I96): 1 if pure-silence counterfactual support hole detected in Phi^(1) x Phi^(1)
+    uint64_t c10_geom_inquiries      = 0;     // C10 (I88+I96): native geometric inquiries originated from blind spots or counterfactual holes
+    uint64_t c10_epist_waits         = 0;     // C10 (I94): learned WAIT_INTERNAL epistemic abstentions
+    uint64_t c10_epist_abstains      = 0;     // C10 (I94): learned ABSTAIN_QUIET epistemic abstentions
+    float    c10_epist_ask_prob      = 1.0f;  // C10 (I94): current P(ASK_NOW) across active banks
     uint64_t max_public_release_seq  = 0;
 };
 
@@ -249,6 +255,8 @@ struct NativeInquiryProposal {
     bool     wants_to_inquire = false;
     uint8_t  scope_bucket     = 0u;
     uint32_t time_domain_id   = 1u;
+    uint8_t  inquiry_origin   = 0u; // 0=C05_CONCERN, 1=I88_BLIND_SPOT, 2=I96_COUNTERFACTUAL_HOLE
+    uint8_t  epistemic_stance = 0u; // C10 (I94): 0=ASK_NOW, 1=WAIT_INTERNAL, 2=ABSTAIN_QUIET
     float    urgency          = 0.0f;
     float    tension          = 0.0f;
     float    habituation      = 0.0f;
@@ -678,6 +686,8 @@ private:
             float    x_prev[kCDim]{};
             float    delta[kCDim]{};
             float    z_delta_256[V4_DIM]{};
+            float    leverage    = 0.0f;  // C10 (I91): unexplained residual norm at archiving time
+            uint32_t pad_lev     = 0u;
             uint64_t src_seq     = 0ULL;
             uint64_t dst_seq     = 0ULL;
             uint8_t  is_observed = 1u;
@@ -685,13 +695,32 @@ private:
         };
         std::vector<RawObsPair>      c09_raw_obs;
         size_t                       c09_raw_cursor = 0u;
-        // C09 (I85): Archived earlier-era stationary observations for retroactive re-interpretation in silence!
+        // C09 (I85) + C10 (I91): Stratified leverage-preserving earlier-era archive for retroactive re-interpretation!
         std::vector<RawObsPair>      c09_retro_archive;
         size_t                       c09_retro_cursor = 0u;
         uint8_t                      c09_retro_dirty  = 0u;
-        // C09 (I87): Live autonomous spectral blind-spot state on unexplained Stage-1+2 residuals
+        // C10 (I88): Anisotropy- & AR(1)-invariant blind-spot state + recovered cue/effect directions for I89 inquiry
+        uint64_t                     c10_geom_basis_gen    = 0ULL; // Incremented on Stage-1/Stage-2 basis change
         float                        c09_blind_spot_score  = 0.0f;
         uint8_t                      c09_blind_spot_active = 0u;
+        uint32_t                     c10_bs_revisits       = 0u;
+        uint64_t                     c10_bs_source_seq     = 0ULL; // Exact max eligible dst_seq that produced blind spot
+        uint64_t                     c10_bs_basis_gen      = 0ULL; // Basis generation at blind-spot computation
+        float                        c10_bs_u[kCDim]{};
+        float                        c10_bs_v[kCDim]{};
+        float                        c10_bs_cue_256[V4_DIM]{};
+        // C10 (I96): Pure-silence counterfactual support-hole detector in Phi^(1) x Phi^(1)
+        float                        c10_cf_hole_score     = 0.0f;
+        uint8_t                      c10_cf_hole_active    = 0u;
+        uint32_t                     c10_cf_revisits       = 0u;
+        uint64_t                     c10_cf_source_seq     = 0ULL; // Exact max eligible dst_seq that produced support hole
+        uint64_t                     c10_cf_basis_gen      = 0ULL; // Basis generation at support-hole computation
+        float                        c10_cf_cue_256[V4_DIM]{};
+        // C10 (I94): Learned 3-stance epistemic disposition [ASK_NOW, WAIT_INTERNAL, ABSTAIN_QUIET] + LC-NE surprise
+        float                        c10_epist_q[3]{0.15f, 0.0f, 0.0f};
+        float                        c10_epist_surp_ema    = 0.25f;
+        uint8_t                      c10_last_stance       = 255u; // 255=none/consumed, 0=ASK, 1=WAIT, 2=ABSTAIN
+        uint32_t                     c10_epist_updates     = 0u;
         struct OpNode {
             float    dir[kCDim]{};          // Learned rotation-invariant temporal operator in 64D
             float    dir_256[V4_DIM]{};     // Corresponding 256D shift vector for foreground prediction

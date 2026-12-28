@@ -1,0 +1,11 @@
+{
+  "experiment": "c10_wave4b_i93_inter_indiv_inquiry",
+  "n_seeds": 32,
+  "arms": [
+    {"name": "NATIVE_PEER_INQ_I93", "online_cos": 0.787005, "post_withdrawal_cos": 0.997, "internal_op_cos": 0.997031, "peer_expert_frac": 0.809896, "peer_adv_frac": 0.0403646, "trust_expert_final": 3.80052, "trust_adv_final": -0.418034},
+    {"name": "ISOLATED_NO_PEER", "online_cos": 0.692957, "post_withdrawal_cos": 0.99903, "internal_op_cos": 0.999664, "peer_expert_frac": 0, "peer_adv_frac": 0, "trust_expert_final": 0, "trust_adv_final": 0},
+    {"name": "RANDOM_PEER_BUDGET", "online_cos": 0.0601338, "post_withdrawal_cos": 0.108245, "internal_op_cos": 0.108503, "peer_expert_frac": 0.233073, "peer_adv_frac": 0.277344, "trust_expert_final": 0, "trust_adv_final": 0},
+    {"name": "NAIVE_TRUST_ALL", "online_cos": 0.207712, "post_withdrawal_cos": 0.457147, "internal_op_cos": 0.45733, "peer_expert_frac": 0.25, "peer_adv_frac": 0.25, "trust_expert_final": 0, "trust_adv_final": 0},
+    {"name": "ORACLE_EXPERT_ONLY", "online_cos": 0.964706, "post_withdrawal_cos": 0.997561, "internal_op_cos": 0.997564, "peer_expert_frac": 1, "peer_adv_frac": 0, "trust_expert_final": 0, "trust_adv_final": 0}
+  ]
+}

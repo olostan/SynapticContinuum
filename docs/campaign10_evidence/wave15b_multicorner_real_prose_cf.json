@@ -1,0 +1,8 @@
+{
+  "campaign": "C10_Wave15B_Live_I96_Quadrant_MultiCorner_RealProse",
+  "n_seeds": 8, "max_cycles": 6,
+  "ctrl_all_explored_fp": 0,
+  "before_inquiry": {"all_corners_err": 0.722567, "storm_high_err": 0.759123},
+  "live_i96_quadrant": {"mean_asks": 1, "uniq_corners_found": 1, "found_storm_high_rate": 0, "all_corners_err": 0.631808, "storm_high_err": 0.885755},
+  "yoked_random": {"mean_asks": 1, "uniq_corners_found": 0.375, "found_storm_high_rate": 0, "all_corners_err": 0.634738, "storm_high_err": 0.721636}
+}

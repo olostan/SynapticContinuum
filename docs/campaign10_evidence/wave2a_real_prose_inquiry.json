@@ -1,0 +1,19 @@
+{
+  "experiment": "c10_wave2a_real_prose_inquiry",
+  "n_episodes": 32,
+  "indiv_a_bops": 4,
+  "indiv_b_bops": 4,
+  "indiv_a_pet_hit_rate": 1,
+  "indiv_b_harbor_hit_rate": 1,
+  "divergent_history_choice_diff": 1,
+  "a_tv_trap_rate": 0,
+  "b_tv_trap_rate": 0,
+  "a_silence_first_abstain": 1,
+  "b_silence_first_abstain": 0.75,
+  "margin_native_geom_inquiry": 0.150934,
+  "margin_silence_with_clue": 0.0650129,
+  "margin_raw_obs_query": 0.1458,
+  "margin_yoked_passive_rand": 0.0269376,
+  "margin_silence_only": 0.0127022,
+  "margin_sham_op": 0.0123769
+}

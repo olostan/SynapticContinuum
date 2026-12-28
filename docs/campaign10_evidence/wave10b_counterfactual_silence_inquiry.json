@@ -1,0 +1,10 @@
+{
+  "experiment": "c10_wave10b_i96_counterfactual_silence_inquiry",
+  "n_seeds": 16,
+  "arms": [
+    {"name": "I96_COUNTERFACTUAL_SILENCE", "support_ratio": 0.00167291, "inq_rate": 1, "mphi_unlock_rate": 0.25, "ho_err_pre": 0.350018, "ho_err_post": 0.343889, "ho_gain": 0.00612832},
+    {"name": "I88_RESIDUAL_ONLY", "support_ratio": 0.00167291, "inq_rate": 0, "mphi_unlock_rate": 0, "ho_err_pre": 0.350018, "ho_err_post": 0.350018, "ho_gain": 0},
+    {"name": "YOKED_RANDOM_EXPLORE", "support_ratio": 0.00167291, "inq_rate": 0, "mphi_unlock_rate": 0.0625, "ho_err_pre": 0.350018, "ho_err_post": 0.349661, "ho_gain": 0.000356963},
+    {"name": "ALREADY_EXPLORED_LINEAR", "support_ratio": 0.978981, "inq_rate": 0, "mphi_unlock_rate": 0, "ho_err_pre": 0, "ho_err_post": 0, "ho_gain": 0}
+  ]
+}

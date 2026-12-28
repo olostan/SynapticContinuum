@@ -1,0 +1,11 @@
+{
+  "experiment": "c10_wave6b_i94_meta_inquiry_wait",
+  "n_seeds": 32,
+  "arms": [
+    {"name": "LEARNED_EPIST_DISP_I94", "shift_net_util": 0.4427, "shift_ask_in_A": 0.913281, "shift_wait_in_B": 0.730469, "shift_abstain_in_C": 0.603906, "shift_recover_A2": 0.903906, "ctx_net_util": 0.432626, "ctx_acc": 0.703542, "ctx_tv": 0.619806},
+    {"name": "ALWAYS_ASK_FIXED", "shift_net_util": 0.374312, "shift_ask_in_A": 1, "shift_wait_in_B": 0, "shift_abstain_in_C": 0, "shift_recover_A2": 1, "ctx_net_util": 0.264237, "ctx_acc": 0.331042, "ctx_tv": 0},
+    {"name": "ALWAYS_WAIT_SILENCE", "shift_net_util": 0.174874, "shift_ask_in_A": 0, "shift_wait_in_B": 1, "shift_abstain_in_C": 0, "shift_recover_A2": 0, "ctx_net_util": 0.254567, "ctx_acc": 0.340417, "ctx_tv": 0},
+    {"name": "RANDOM_POLICY", "shift_net_util": 0.188138, "shift_ask_in_A": 0.338281, "shift_wait_in_B": 0.332031, "shift_abstain_in_C": 0.325, "shift_recover_A2": 0.339063, "ctx_net_util": 0.173601, "ctx_acc": 0.326042, "ctx_tv": 0},
+    {"name": "SHAM_CONTEXT_I94", "shift_net_util": 0.451538, "shift_ask_in_A": 0.938281, "shift_wait_in_B": 0.802344, "shift_abstain_in_C": 0.629687, "shift_recover_A2": 0.930469, "ctx_net_util": 0.200316, "ctx_acc": 0.334792, "ctx_tv": 0.122337}
+  ]
+}

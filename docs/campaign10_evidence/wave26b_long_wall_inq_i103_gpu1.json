@@ -1,0 +1,220 @@
+{
+  "experiment": "c10_wave26b_long_wall_inq_i103_gpu1",
+  "gpu": "gpu1_rtx5060ti",
+  "total_wall_sec": 701.43,
+  "b1_init_err": 0.71544,
+  "b1_return_err": 0.54432,
+  "sil1_5h": {
+    "wall_sec": 356.93,
+    "chain": 106,
+    "xwk": 37,
+    "lawTV": 0.18828,
+    "sat": 0.4685,
+    "mic": 600,
+    "snaps": 71,
+    "curve": [
+      {
+        "sim_h": 0.17,
+        "slots": 144,
+        "chain": 44,
+        "xwk": 17,
+        "rest": 7,
+        "lawTV": 0.0542,
+        "sat": 0.481
+      },
+      {
+        "sim_h": 0.81,
+        "slots": 144,
+        "chain": 57,
+        "xwk": 21,
+        "rest": 7,
+        "lawTV": 0.0554,
+        "sat": 0.512
+      },
+      {
+        "sim_h": 1.46,
+        "slots": 144,
+        "chain": 66,
+        "xwk": 25,
+        "rest": 5,
+        "lawTV": 0.0868,
+        "sat": 0.472
+      },
+      {
+        "sim_h": 1.98,
+        "slots": 144,
+        "chain": 76,
+        "xwk": 29,
+        "rest": 9,
+        "lawTV": 0.0957,
+        "sat": 0.449
+      },
+      {
+        "sim_h": 2.57,
+        "slots": 144,
+        "chain": 78,
+        "xwk": 29,
+        "rest": 4,
+        "lawTV": 0.1076,
+        "sat": 0.578
+      },
+      {
+        "sim_h": 3.15,
+        "slots": 144,
+        "chain": 85,
+        "xwk": 32,
+        "rest": 6,
+        "lawTV": 0.1195,
+        "sat": 0.527
+      },
+      {
+        "sim_h": 3.7,
+        "slots": 144,
+        "chain": 97,
+        "xwk": 36,
+        "rest": 6,
+        "lawTV": 0.1468,
+        "sat": 0.477
+      },
+      {
+        "sim_h": 4.18,
+        "slots": 144,
+        "chain": 99,
+        "xwk": 36,
+        "rest": 6,
+        "lawTV": 0.1593,
+        "sat": 0.463
+      },
+      {
+        "sim_h": 4.66,
+        "slots": 144,
+        "chain": 101,
+        "xwk": 36,
+        "rest": 8,
+        "lawTV": 0.1712,
+        "sat": 0.532
+      },
+      {
+        "sim_h": 5.02,
+        "slots": 144,
+        "chain": 106,
+        "xwk": 37,
+        "rest": 5,
+        "lawTV": 0.1884,
+        "sat": 0.427
+      }
+    ],
+    "leaks": 0,
+    "nf": 0
+  },
+  "live_inq": {
+    "wall_sec": 5.039,
+    "sel_err": 0.31035,
+    "inq_live": 6,
+    "inq_hits": 4,
+    "ep_comm": 3
+  },
+  "sil2_5h": {
+    "wall_sec": 339.457,
+    "chain": 124,
+    "xwk": 39,
+    "lawTV": 0.12883,
+    "sat": 0.4274,
+    "mic": 600,
+    "snaps": 67,
+    "curve": [
+      {
+        "sim_h": 0.18,
+        "slots": 144,
+        "chain": 53,
+        "xwk": 21,
+        "rest": 6,
+        "lawTV": 0.0834,
+        "sat": 0.554
+      },
+      {
+        "sim_h": 0.68,
+        "slots": 144,
+        "chain": 57,
+        "xwk": 24,
+        "rest": 6,
+        "lawTV": 0.0803,
+        "sat": 0.486
+      },
+      {
+        "sim_h": 1.26,
+        "slots": 144,
+        "chain": 66,
+        "xwk": 26,
+        "rest": 5,
+        "lawTV": 0.0732,
+        "sat": 0.477
+      },
+      {
+        "sim_h": 1.79,
+        "slots": 144,
+        "chain": 74,
+        "xwk": 27,
+        "rest": 3,
+        "lawTV": 0.074,
+        "sat": 0.496
+      },
+      {
+        "sim_h": 2.32,
+        "slots": 144,
+        "chain": 75,
+        "xwk": 28,
+        "rest": 7,
+        "lawTV": 0.0789,
+        "sat": 0.584
+      },
+      {
+        "sim_h": 2.92,
+        "slots": 144,
+        "chain": 85,
+        "xwk": 29,
+        "rest": 3,
+        "lawTV": 0.0929,
+        "sat": 0.507
+      },
+      {
+        "sim_h": 3.43,
+        "slots": 144,
+        "chain": 86,
+        "xwk": 29,
+        "rest": 6,
+        "lawTV": 0.0951,
+        "sat": 0.575
+      },
+      {
+        "sim_h": 3.96,
+        "slots": 144,
+        "chain": 93,
+        "xwk": 31,
+        "rest": 6,
+        "lawTV": 0.1034,
+        "sat": 0.499
+      },
+      {
+        "sim_h": 4.55,
+        "slots": 144,
+        "chain": 111,
+        "xwk": 36,
+        "rest": 6,
+        "lawTV": 0.1212,
+        "sat": 0.552
+      },
+      {
+        "sim_h": 5.04,
+        "slots": 144,
+        "chain": 124,
+        "xwk": 39,
+        "rest": 3,
+        "lawTV": 0.1265,
+        "sat": 0.446
+      }
+    ],
+    "leaks": 0,
+    "nf": 0
+  }
+}

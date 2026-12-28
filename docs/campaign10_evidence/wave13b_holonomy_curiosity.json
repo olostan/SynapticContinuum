@@ -1,0 +1,11 @@
+{
+  "campaign": "C10_Wave13B_I98_Holonomy_RealProse",
+  "embed_model": "Qwen3-Embedding-0.6B",
+  "pairs": [
+    {"pair_id": 0, "name": "NONCOMM_LOCK_OPEN", "commutes": 0, "noisy": 0, "raw_holo_energy": 0.616812, "loo_holo_coherence": 0.969482, "i98_holonomy_score": 0.597988, "heldout_order_cos": 0.972401, "pred_comm_energy": 0.489162, "pred_comm_loo_coh": 0.999745},
+    {"pair_id": 1, "name": "NONCOMM_FREEZE_POUR", "commutes": 0, "noisy": 0, "raw_holo_energy": 0.275985, "loo_holo_coherence": 0.965562, "i98_holonomy_score": 0.266481, "heldout_order_cos": 0.96224, "pred_comm_energy": 0.299014, "pred_comm_loo_coh": 0.99945},
+    {"pair_id": 2, "name": "COMM_PAINT_WEIGH", "commutes": 1, "noisy": 0, "raw_holo_energy": 0.0224855, "loo_holo_coherence": 0.840172, "i98_holonomy_score": 0.0188917, "heldout_order_cos": 0.857539, "pred_comm_energy": 0.207057, "pred_comm_loo_coh": 0.999702},
+    {"pair_id": 3, "name": "COMM_DIM_CELLO", "commutes": 1, "noisy": 0, "raw_holo_energy": 0.0296446, "loo_holo_coherence": 0.884443, "i98_holonomy_score": 0.0262189, "heldout_order_cos": 0.894961, "pred_comm_energy": 0.288689, "pred_comm_loo_coh": 0.999769},
+    {"pair_id": 4, "name": "NOISY_TV_STATIC", "commutes": 0, "noisy": 1, "raw_holo_energy": 0.462261, "loo_holo_coherence": -1, "i98_holonomy_score": 0, "heldout_order_cos": -0.480183, "pred_comm_energy": 0.0301116, "pred_comm_loo_coh": 0.904443}
+  ]
+}

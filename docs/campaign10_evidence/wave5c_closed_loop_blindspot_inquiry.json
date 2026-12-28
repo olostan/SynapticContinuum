@@ -1,0 +1,10 @@
+{
+  "experiment": "c10_wave5c_closed_loop_blindspot_inquiry",
+  "n_seeds": 16,
+  "arms": [
+    {"name": "CLOSED_LOOP_I88_NATIVE", "bs_detect_rate": 0.8125, "geom_inq_rate": 0.8125, "query_v_cos": 0.696234, "ho_err_pre": 0.410408, "ho_err_post": 0.399539, "ho_gain": 0.010869, "bops_pre": 3, "bops_post": 3},
+    {"name": "YOKED_PASSIVE_RANDOM", "bs_detect_rate": 0, "geom_inq_rate": 0, "query_v_cos": 0, "ho_err_pre": 0.410408, "ho_err_post": 0.405776, "ho_gain": 0.00463217, "bops_pre": 3, "bops_post": 3},
+    {"name": "SILENCE_ONLY_NO_CHAN", "bs_detect_rate": 0, "geom_inq_rate": 0, "query_v_cos": 0, "ho_err_pre": 0.410408, "ho_err_post": 0.410402, "ho_gain": 6.74836e-06, "bops_pre": 3, "bops_post": 3},
+    {"name": "NOISY_TV_ABSTENTION", "bs_detect_rate": 0, "geom_inq_rate": 0, "query_v_cos": 0, "ho_err_pre": 0, "ho_err_post": 0, "ho_gain": 0, "bops_pre": 3, "bops_post": 3}
+  ]
+}

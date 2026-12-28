@@ -1,0 +1,14 @@
+{
+  "campaign": "C10_Wave13_RealProse",
+  "embed_url": "http://127.0.0.1:8081/v1/embeddings",
+  "embed_model": "Qwen3-Embedding-0.6B (llama.cpp embed)",
+  "raw_dim": 1024,
+  "proj_dim": 256,
+  "proj_seed_hex": "0xC10B13579BDF2468",
+  "harbor_records": 144,
+  "harbor_bin": "/mnt/work/v4_scratch/c10_wave13_prose/wave13c_harbor_256.bin",
+  "harbor_sha256": "60fa8d1b184b15d37662c781b0b4bf496dfac9fcfff7f4ecebbaa983fc9c1657",
+  "holonomy_records": 60,
+  "holonomy_bin": "/mnt/work/v4_scratch/c10_wave13_prose/wave13b_holonomy_256.bin",
+  "holonomy_sha256": "9d3c259a61abf487bf3babefbd9e6757e8ca2bbd7fc24e15e1805f2dbab83192"
+}
