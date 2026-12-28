@@ -1,0 +1,220 @@
+{
+  "experiment": "c10_wave27d_40m_wall_24h_i103_gpu0",
+  "gpu": "gpu0_rtx3080ti",
+  "wall_min_observed": 40.67,
+  "sim_hours_reached": 25.02,
+  "telemetry_snapshots": 244,
+  "microscope_captures": 649,
+  "final_slots": 144,
+  "final_chain": 755,
+  "final_xwk": 223,
+  "final_rest": 2,
+  "final_lawTV": 0.27827,
+  "final_sat": 0.5396,
+  "final_ten": 0.8974,
+  "leaks": 0,
+  "nf": 0,
+  "stopped_cleanly_at_40m_wall": true,
+  "curve_20pt": [
+    {
+      "sim_h": 0.23,
+      "slots": 144,
+      "chain": 50,
+      "xwk": 21,
+      "rest": 3,
+      "lawTV": 0.0673,
+      "sat": 0.525,
+      "ten": 0.919
+    },
+    {
+      "sim_h": 2.23,
+      "slots": 144,
+      "chain": 142,
+      "xwk": 45,
+      "rest": 6,
+      "lawTV": 0.0779,
+      "sat": 0.539,
+      "ten": 0.919
+    },
+    {
+      "sim_h": 4.21,
+      "slots": 144,
+      "chain": 210,
+      "xwk": 57,
+      "rest": 5,
+      "lawTV": 0.1333,
+      "sat": 0.443,
+      "ten": 0.931
+    },
+    {
+      "sim_h": 5.51,
+      "slots": 144,
+      "chain": 256,
+      "xwk": 66,
+      "rest": 2,
+      "lawTV": 0.151,
+      "sat": 0.467,
+      "ten": 0.926
+    },
+    {
+      "sim_h": 6.84,
+      "slots": 144,
+      "chain": 294,
+      "xwk": 80,
+      "rest": 2,
+      "lawTV": 0.1903,
+      "sat": 0.524,
+      "ten": 0.904
+    },
+    {
+      "sim_h": 8.17,
+      "slots": 144,
+      "chain": 328,
+      "xwk": 89,
+      "rest": 6,
+      "lawTV": 0.2106,
+      "sat": 0.423,
+      "ten": 0.947
+    },
+    {
+      "sim_h": 9.47,
+      "slots": 144,
+      "chain": 388,
+      "xwk": 109,
+      "rest": 4,
+      "lawTV": 0.2054,
+      "sat": 0.447,
+      "ten": 0.938
+    },
+    {
+      "sim_h": 10.76,
+      "slots": 144,
+      "chain": 414,
+      "xwk": 120,
+      "rest": 3,
+      "lawTV": 0.211,
+      "sat": 0.512,
+      "ten": 0.915
+    },
+    {
+      "sim_h": 11.96,
+      "slots": 144,
+      "chain": 447,
+      "xwk": 129,
+      "rest": 6,
+      "lawTV": 0.2193,
+      "sat": 0.611,
+      "ten": 0.891
+    },
+    {
+      "sim_h": 13.21,
+      "slots": 144,
+      "chain": 479,
+      "xwk": 139,
+      "rest": 4,
+      "lawTV": 0.2401,
+      "sat": 0.516,
+      "ten": 0.913
+    },
+    {
+      "sim_h": 14.45,
+      "slots": 144,
+      "chain": 492,
+      "xwk": 145,
+      "rest": 2,
+      "lawTV": 0.2511,
+      "sat": 0.573,
+      "ten": 0.894
+    },
+    {
+      "sim_h": 15.67,
+      "slots": 144,
+      "chain": 544,
+      "xwk": 166,
+      "rest": 5,
+      "lawTV": 0.2631,
+      "sat": 0.515,
+      "ten": 0.917
+    },
+    {
+      "sim_h": 16.82,
+      "slots": 144,
+      "chain": 579,
+      "xwk": 175,
+      "rest": 9,
+      "lawTV": 0.2539,
+      "sat": 0.535,
+      "ten": 0.928
+    },
+    {
+      "sim_h": 18.03,
+      "slots": 144,
+      "chain": 616,
+      "xwk": 185,
+      "rest": 8,
+      "lawTV": 0.2533,
+      "sat": 0.529,
+      "ten": 0.939
+    },
+    {
+      "sim_h": 19.23,
+      "slots": 144,
+      "chain": 653,
+      "xwk": 194,
+      "rest": 5,
+      "lawTV": 0.2669,
+      "sat": 0.47,
+      "ten": 0.926
+    },
+    {
+      "sim_h": 20.43,
+      "slots": 144,
+      "chain": 691,
+      "xwk": 204,
+      "rest": 2,
+      "lawTV": 0.2648,
+      "sat": 0.489,
+      "ten": 0.921
+    },
+    {
+      "sim_h": 21.64,
+      "slots": 144,
+      "chain": 725,
+      "xwk": 210,
+      "rest": 7,
+      "lawTV": 0.2668,
+      "sat": 0.534,
+      "ten": 0.921
+    },
+    {
+      "sim_h": 22.73,
+      "slots": 144,
+      "chain": 748,
+      "xwk": 217,
+      "rest": 6,
+      "lawTV": 0.2653,
+      "sat": 0.539,
+      "ten": 0.916
+    },
+    {
+      "sim_h": 23.85,
+      "slots": 144,
+      "chain": 751,
+      "xwk": 220,
+      "rest": 8,
+      "lawTV": 0.2706,
+      "sat": 0.523,
+      "ten": 0.922
+    },
+    {
+      "sim_h": 25.02,
+      "slots": 144,
+      "chain": 755,
+      "xwk": 223,
+      "rest": 2,
+      "lawTV": 0.2783,
+      "sat": 0.54,
+      "ten": 0.897
+    }
+  ]
+}

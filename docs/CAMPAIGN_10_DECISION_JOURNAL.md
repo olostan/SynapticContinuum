@@ -176,3 +176,15 @@
 2. **Wave 25B (`I103` Live Fix — `gpu0`, ASan+UBSan `37/37 PASS`, [`wave25b_i103_multibook_silence.json`](campaign10_evidence/wave25b_i103_multibook_silence.json)):**
    - Gentle homeostatic downscaling (`* 0.985f` every 16th grounded silence tick) + mean regional modulation export unlocked sustained, bounded, non-runaway thinking across 6 full simulated hours (`5.5` min wall time of active thinking): `chain: 39 -> 50 (15m) -> 51 (30m) -> 58 (1h) -> 93 (6h)`, `xwk: 22 -> 38`, `lawTV: 0.0537 -> 0.1559` (`3.1×` baseline), `sat = 0.49–0.57` (`5–9` async resting regions), **`590` live Microscope captures** (vs `0`), and `RETURN_B1_6H sel = 0.5546` (vs `0.7277` initial, `0` leaks, `0` nonfinites).
 3. **Owner Architectural Directive Recorded (2026-12-28 06:27 PST):** Remove `--sim-clock` in Campaign 11; keep temporal awareness anchored to real elapsed wall-clock time without sleeping, and adjust internal decay/plasticity formulas so faster Vivarium hardware translates directly into higher cognitive/metabolic throughput (more activations, structures, and consolidation per real second).
+
+---
+
+## Entry 011 — Waves 26 & 27: Staged 5m → 11.7m → 15.2m → 1-Week (15.6m) → 22.7m → 40.7m Wall-Clock 3-Host Longevity (`2026-12-28 07:48 PST`)
+
+- Completed Valentyn's staged wall-clock verification across all 3 hosts (`m5`, `gpu0`, `gpu1`) with **zero saturation, zero fading, zero runaway, `0` leaks, and `0` nonfinites**:
+  - `Wave 26C` (`m5`, `5.1m` wall, `1.7M` live `V4SF v15` ticks, 10 indiv): `HomeErr 0.1701 -> 0.1094`, `ForErr 1.0058 -> 0.8174`, `AdvAsk = 0.0%`.
+  - `Wave 26B` (`gpu1`, `11.7m` wall, interleaved silence + live inquiry): `SIL1 chain=106 -> LIVE_INQ 6(4) -> SIL2 chain=124, mic=1,200`, `RET_B1 = 0.5443` (vs `0.7154`).
+  - `Wave 26A` (`gpu0`, `15.2m` wall, `10h` sim): `chain=299, xwk=89, lawTV=0.2332, sat=0.53, mic=640, RET_B1=0.5465`.
+  - `Wave 27C` (`gpu0`, `15.57m` wall, **`1 FULL SIMULATED WEEK = 168h = 6.048M` ticks**): active thinking Days 1–5 (`chain 52 -> 728, xwk 16 -> 217, lawTV 0.1149 -> 0.3296`) → graceful metastable equilibrium Days 6–7 (`sat = 0.45–0.49`), dual retention `RET_B1 = 0.5565` (`-20.9%`), `RET_B4 = 0.3202` (`-12.1%`).
+  - `Wave 27A` (`gpu1`, `22.74m` wall, `15h` sim): `chain=362, xwk=107, lawTV=0.2378, sat=0.49, mic=618, RET_B1=0.6297, RET_B4=0.3204`.
+  - `Wave 27D` (`gpu0`, `40.67m` real wall time, `25.02h` sim): `244` telemetry snapshots, `649` Microscope captures, `chain=755, xwk=223, lawTV=0.27827, sat=0.5396, leaks=0, nf=0`.

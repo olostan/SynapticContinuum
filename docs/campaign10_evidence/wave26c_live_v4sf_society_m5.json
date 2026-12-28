@@ -1,0 +1,17 @@
+{
+  "campaign": "C10_Wave26C_Live_V4SF_Social_Vivarium_M5",
+  "host": "m5_apple_silicon", "wall_budget_sec": 300, "total_ticks": 1701590,
+  "timeline": [
+    {"wall_s": 1.5333e-05, "ticks": 0, "home_err": 0.170124, "for_err": 1.00582, "slots": 0.5, "chain": 0, "xwk": 0, "lawtv": 0.00355826, "sat": 0.2825, "adv_frac": 0},
+    {"wall_s": 30, "ticks": 171837, "home_err": 0.108944, "for_err": 0.842056, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.286612, "adv_frac": 0.000305517},
+    {"wall_s": 60, "ticks": 342842, "home_err": 0.108945, "for_err": 0.826078, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.273258, "adv_frac": 0.000160415},
+    {"wall_s": 90.0002, "ticks": 513229, "home_err": 0.10916, "for_err": 0.847067, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.296166, "adv_frac": 0.000116904},
+    {"wall_s": 120, "ticks": 683277, "home_err": 0.109362, "for_err": 0.838133, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.294704, "adv_frac": 0.000106106},
+    {"wall_s": 150, "ticks": 853581, "home_err": 0.109458, "for_err": 0.852426, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.27513, "adv_frac": 9.95783e-05},
+    {"wall_s": 180, "ticks": 1023541, "home_err": 0.110388, "for_err": 0.837926, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.287441, "adv_frac": 9.28133e-05},
+    {"wall_s": 210, "ticks": 1193276, "home_err": 0.109858, "for_err": 0.825694, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.274124, "adv_frac": 7.96125e-05},
+    {"wall_s": 240, "ticks": 1362783, "home_err": 0.111355, "for_err": 0.811863, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.274558, "adv_frac": 7.52128e-05},
+    {"wall_s": 270, "ticks": 1532274, "home_err": 0.111974, "for_err": 0.821743, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.284369, "adv_frac": 7.17884e-05},
+    {"wall_s": 300, "ticks": 1701590, "home_err": 0.10939, "for_err": 0.817419, "slots": 1, "chain": 0, "xwk": 0, "lawtv": 0.00702003, "sat": 0.316061, "adv_frac": 6.61142e-05}
+  ]
+}
