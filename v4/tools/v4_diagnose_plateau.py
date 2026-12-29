@@ -4,12 +4,13 @@ SynapticContinuum V4 — Campaign 11 (I119):
 Observer-Only Living-Medium Developmental Microscope & Plateau Classifier
 
 Strictly read-only diagnostic instrument: reads any V4 telemetry.jsonl (never mutates state
-or steers the individual) and classifies aligned time windows into:
-  - PRODUCTIVE_DEVELOPMENT   : meaningful structural change (novel/refl/bops/xwk/productive sweeps)
-  - GENUINE_EARNED_QUIET     : low sweep rate (<25 Hz), healthy rest when no lawful work remains
-  - SCHEDULER_SPIN_PLATEAU   : high sweep rate (>200 Hz) with >95% empty rest ticks / <1% useful ratio
-  - QMC_DEGENERATION_COLLAPSE: regime-selection entropy collapses (<0.10 bits) or rehearsals freeze abruptly
-  - REPEATED_TURNOVER_CHURN  : high re-admission turnover with zero novel consolidations
+or steers the individual) and emits diagnostic hypotheses per aligned time window:
+  - PRODUCTIVE_DEVELOPMENT   : heuristic — reported structural/observation/acted-sweep activity (not proven capability)
+  - GENUINE_EARNED_QUIET     : heuristic — low sweep rate (<25 Hz) without reported structural delta (may include unresolved inactivity)
+  - SCHEDULER_SPIN_PLATEAU   : heuristic — high sweep rate (>200 Hz) with >95% rest-path ticks or <0.5% acted ratio
+  - QMC_DEGENERATION_COLLAPSE: heuristic — realized regime-selection entropy <0.10 bits or abrupt rehearsal cessation
+  - REPEATED_TURNOVER_CHURN  : heuristic — high re-admission turnover with zero novel consolidations
+  - INSUFFICIENT_EVIDENCE    : missing file, <2 rows, or non-monotonic/reset lifetime_ms (never implies a pass!)
 
 Usage:
   python3 v4/tools/v4_diagnose_plateau.py <telemetry.jsonl> [--json-out <out.json>]
@@ -33,10 +34,25 @@ def shannon_entropy(counts):
     return h
 
 
+def insufficient_result(jsonl_path: pathlib.Path, reason: str):
+    return {
+        "status": "INSUFFICIENT_EVIDENCE",
+        "reason": reason,
+        "trace": str(jsonl_path),
+        "n_windows": 0,
+        "label_counts": {"INSUFFICIENT_EVIDENCE": 1},
+        "first_spin_sec": None,
+        "first_qmc_collapse_sec": None,
+        "sample_windows": [],
+    }
+
+
 def classify_trace(jsonl_path: pathlib.Path):
+    if not jsonl_path.exists():
+        return insufficient_result(jsonl_path, "telemetry file not found")
     rows = [json.loads(l) for l in jsonl_path.read_text().splitlines() if l.strip()]
     if len(rows) < 2:
-        return {"error": "fewer than 2 telemetry rows", "path": str(jsonl_path)}
+        return insufficient_result(jsonl_path, f"fewer than 2 telemetry rows ({len(rows)})")
 
     windows = []
     counts = {
@@ -52,7 +68,10 @@ def classify_trace(jsonl_path: pathlib.Path):
 
     for i in range(1, len(rows)):
         a, b = rows[i - 1], rows[i]
-        dt_s = max(1e-3, (b.get("lifetime_ms", 0) - a.get("lifetime_ms", 0)) / 1000.0)
+        raw_dt_ms = b.get("lifetime_ms", 0) - a.get("lifetime_ms", 0)
+        if raw_dt_ms <= 0:
+            return insufficient_result(jsonl_path, f"non-monotonic or reset lifetime_ms at row {i} ({raw_dt_ms} ms)")
+        dt_s = raw_dt_ms / 1000.0
         d_met = b.get("c11_metabolic_sweeps", 0) - a.get("c11_metabolic_sweeps", 0)
         d_rest = b.get("c08_rest_ticks", 0) - a.get("c08_rest_ticks", 0)
         d_prod = b.get("c11_productive_sweeps", 0) - a.get("c11_productive_sweeps", 0)
@@ -118,6 +137,8 @@ def classify_trace(jsonl_path: pathlib.Path):
         })
 
     return {
+        "status": "OK",
+        "diagnostic_note": "Labels are observer-only diagnostic hypotheses, not proven capabilities or universal compute fractions.",
         "trace": str(jsonl_path),
         "n_windows": len(windows),
         "label_counts": counts,
@@ -133,6 +154,13 @@ def main():
         sys.exit(2)
     p = pathlib.Path(sys.argv[1])
     res = classify_trace(p)
+    if res.get("status") == "INSUFFICIENT_EVIDENCE":
+        print(f"=== V4 Observer-Only Developmental Microscope: {p.name} (INSUFFICIENT_EVIDENCE: {res.get('reason')}) ===")
+        if len(sys.argv) >= 4 and sys.argv[2] == "--json-out":
+            out_p = pathlib.Path(sys.argv[3])
+            out_p.write_text(json.dumps(res, indent=2))
+            print(f"Saved {out_p}")
+        sys.exit(2)
     print(f"=== V4 Observer-Only Developmental Microscope: {p.name} ({res['n_windows']} windows) ===")
     for k, v in res["label_counts"].items():
         print(f"  {k:28s}: {v:4d} windows ({100.0 * v / max(1, res['n_windows']):5.1f}%)")

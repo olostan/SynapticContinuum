@@ -749,6 +749,7 @@ private:
     uint64_t                              last_metabolic_sweep_us_ = 0;
     uint64_t                              last_obs_ingested_count_ = 0;
     uint64_t                              last_real_obs_sim_ms_ = 0;
+    uint64_t                              last_real_obs_lifetime_ms_ = 0;
     uint64_t                              last_c05_inquiry_ms_ = 0;
     uint64_t                              last_c06_expr_ms_ = 0;
     uint64_t                              c05_inquiry_rng_ = 0xC051A712ULL;

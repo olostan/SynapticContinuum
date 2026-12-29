@@ -506,6 +506,10 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     current_sim_ms_.store(sim_clock_ms_, std::memory_order_relaxed);
     current_lifetime_ms_.store(lifetime_offset_ms_, std::memory_order_relaxed);
     last_step_elapsed_ms_ = 0ULL;
+    // E1: Restore prior real-observation lifetime watermark (0ULL at birth; >0ULL ONLY if prior real obs occurred!)
+    last_real_obs_lifetime_ms_ = (restored && significance_field_)
+                                     ? significance_field_->latest_real_obs_lifetime_ms()
+                                     : 0ULL;
 
     if (restored) {
         // Finding #3: Prospective transition ONLY when --world-split or --n-tracks was explicitly given.
@@ -1053,8 +1057,9 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
     if (lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::INGRESS))) return;
     if (c02_world_ && c02_world_->loaded()) {
         const bool in_sil = c02_world_->in_silence_window(sim_clock_ms_) ||
-                            (cfg_.c08_self_dev && last_real_obs_sim_ms_ > 0ULL &&
-                             sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL);
+                            (cfg_.c08_self_dev &&
+                             ((last_real_obs_sim_ms_ > 0ULL && sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL) ||
+                              (last_real_obs_lifetime_ms_ > 0ULL && lifetime_ms > last_real_obs_lifetime_ms_ + 4000ULL)));
         {
             std::lock_guard<std::mutex> lk(stats_mu_);
             metrics_.in_silence = in_sil;
@@ -2714,9 +2719,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         in_sil_now = (c02_world_ && c02_world_->loaded())
                          ? c02_world_->in_silence_window(sim_clock_ms_)
                          : world_->in_silence_window(sim_clock_ms_);
-        if (cfg_.c08_self_dev && last_real_obs_sim_ms_ > 0ULL &&
-            sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL) {
-            // C08: Intrinsic end-of-corpus silence detection (zero external silence flag required!)
+        if (cfg_.c08_self_dev &&
+            ((last_real_obs_sim_ms_ > 0ULL && sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL) ||
+             (last_real_obs_lifetime_ms_ > 0ULL && lifetime_ms > last_real_obs_lifetime_ms_ + 4000ULL))) {
+            // C08/E1: Intrinsic end-of-corpus or restored-individual silence detection (same-domain physical clock;
+            // never triggers at birth because both watermarks are 0ULL until a genuine real observation occurs!)
             in_sil_now = true;
         }
         if (organ_hub_) organ_hub_->set_external_queries_enabled(!in_sil_now);
@@ -2732,6 +2739,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         if (metrics_.observed_ingested > last_obs_ingested_count_) {
             last_obs_ingested_count_ = metrics_.observed_ingested;
             last_real_obs_sim_ms_ = sim_clock_ms_;
+            last_real_obs_lifetime_ms_ = lifetime_ms;
         }
     }
     if (!cfg_.organ_hints_jsonl.empty()) {

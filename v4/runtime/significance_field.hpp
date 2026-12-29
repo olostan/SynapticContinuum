@@ -529,6 +529,8 @@ public:
     // C11 (I104): Surgical causal intervention — severs reflective mutual transformation while preserving
     // Stage-1 bilin_ops, Meta-Phi, durable_bank, and archive intact!
     bool ablate_reflective_interference(uint8_t scope_bucket = 1u, uint32_t time_domain_id = 1u);
+    bool ablate_depth2_reflective(uint8_t scope_bucket = 1u, uint32_t time_domain_id = 1u);
+    uint64_t latest_real_obs_lifetime_ms() const;
     // C11 (I108): Read-only inspector returning the 256D-lifted reflective separating direction c_sep
     // (or inadequacy direction if regime==2) for scientific evaluation of second-order inquiry geometry.
     bool get_reflective_c_sep_256(uint8_t scope_bucket, uint32_t time_domain_id, float out_c256[V4_DIM]) const;

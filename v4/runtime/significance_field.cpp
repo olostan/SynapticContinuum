@@ -4195,7 +4195,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     auto& prf = b.c11_refl_nodes[pn];
                                     if (!prf.active || prf.depth != 1u || prf.settled != 0u) continue;
                                     prf.settled = 1u; // Mark settled unconditionally so loop strictly terminates!
-                                    // Compute exact OLS-residualized R_after = R64 - OLS_proj(prf) on immutable observed archive
+                                    // Per-pole univariate least-squares deflation R_after = R64 - pole_proj(prf) on immutable observed archive
                                     // using prf's exact training-frame center prf.c_mx (consistent even if new obs arrived!)
                                     std::vector<float> R_after = R64;
                                     std::vector<float> R256_after = R256;
@@ -4230,11 +4230,13 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                         for (uint32_t d = 0; d < V4_DIM; ++d)
                                             R256_after[k * V4_DIM + d] -= pa2 * prf.u_a_256[d] + pb2 * prf.u_b_256[d];
                                     }
-                                    // Try each parent branch (side=0 pos, side=1 neg) with >= 48 observed rows for Depth-2 split
+                                    // Try each parent branch (side=0 pos, side=1 neg) in prf's exact training-frame center prf.c_mx!
                                     for (uint8_t side = 0u; side < 2u; ++side) {
                                         std::vector<size_t> bidx;
                                         for (size_t k = 0; k < Nr; ++k) {
-                                            const float pc = dot_n(prf.c_sep, &Xc[k * kCDim], kCDim) - prf.c_mean;
+                                            float pxk[kCDim];
+                                            for (uint32_t d = 0; d < kCDim; ++d) pxk[d] = Xc[k * kCDim + d] + mx[d] - prf.c_mx[d];
+                                            const float pc = dot_n(prf.c_sep, pxk, kCDim) - prf.c_mean;
                                             if ((side == 0u && pc >= 0.0f) || (side == 1u && pc < 0.0f)) bidx.push_back(k);
                                         }
                                         if (bidx.size() < 48u || npb < 2u) continue;
@@ -7895,6 +7897,36 @@ bool SignificanceField::ablate_reflective_interference(uint8_t scope_bucket, uin
     bank_version_.fetch_add(1ULL, std::memory_order_release);
     refresh_stats_locked();
     return had_any;
+}
+
+bool SignificanceField::ablate_depth2_reflective(uint8_t scope_bucket, uint32_t time_domain_id) {
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    const uint32_t td = (time_domain_id == 0u) ? 1u : time_domain_id;
+    ContextBank* b = find_bank_locked(scope_bucket, td);
+    if (!b) return false;
+    bool any = false;
+    for (uint32_t r = 0; r < b->c11_refl_count && r < ContextBank::kMaxReflNodes; ++r) {
+        if (b->c11_refl_nodes[r].active && b->c11_refl_nodes[r].depth >= 2u) {
+            b->c11_refl_nodes[r].active = 0u;
+            any = true;
+        }
+    }
+    if (any) {
+        refresh_stats_locked();
+        bank_version_.fetch_add(1ULL, std::memory_order_release);
+    }
+    return any;
+}
+
+uint64_t SignificanceField::latest_real_obs_lifetime_ms() const {
+    std::shared_lock<std::shared_mutex> lk(mu_);
+    uint64_t latest = 0ULL;
+    for (const auto& b : banks_) {
+        if (b.obs_writes > 0ULL && b.last_real_obs_ms > latest) {
+            latest = b.last_real_obs_ms;
+        }
+    }
+    return latest;
 }
 
 bool SignificanceField::get_reflective_c_sep_256(uint8_t scope_bucket, uint32_t time_domain_id,

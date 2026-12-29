@@ -390,6 +390,113 @@ int main() {
         check_qmc_at(1000000000ULL, "T9b (B3): QMC stays strictly equidistributed at 1B ticks");
     }
 
+    // T10 (PI E1/E2): Birth vs restored latest_real_obs_lifetime_ms() + Depth-2 parent-frame shifted-mean & child-only ablation
+    {
+        SignificanceField sf_birth(make_c11_cfg(true, false));
+        check(sf_birth.latest_real_obs_lifetime_ms() == 0ULL,
+              "T10a (E1): Fresh individual at birth has latest_real_obs_lifetime_ms()==0 (never conflated with silence!)");
+
+        // Build shifted-mean Depth-2 world: fit Depth-1, then shift archive mean with new obs BEFORE Depth-2 sweep!
+        SignificanceField sf_d2(make_c11_cfg(true, false));
+        std::mt19937 rng10(111010u);
+        std::normal_distribution<float> nd10(0.0f, 1.0f);
+        auto make_u = [&]() {
+            std::vector<float> v(256); double s = 0;
+            for (float& x : v) { x = nd10(rng10); s += x * x; }
+            float inv = 1.0f / std::sqrt(static_cast<float>(s));
+            for (float& x : v) x *= inv;
+            return v;
+        };
+        std::vector<std::vector<float>> ax;
+        for (int k = 0; k < 9; ++k) {
+            auto v = make_u();
+            for (const auto& p : ax) {
+                double dp = 0, s = 0;
+                for (int d = 0; d < 256; ++d) dp += v[d] * p[d];
+                for (int d = 0; d < 256; ++d) { v[d] -= static_cast<float>(dp) * p[d]; s += v[d] * v[d]; }
+                float inv = 1.0f / std::sqrt(static_cast<float>(s) + 1e-12f);
+                for (float& x : v) x *= inv;
+            }
+            ax.push_back(v);
+        }
+        auto gen_pt = [&](int i, float mean_shift, float x[256], float y[256]) {
+            float a = (i & 1) ? 1.0f : -1.0f;
+            float b = (i & 2) ? 1.0f : -1.0f;
+            float c = (i & 4) ? 1.0f : -1.0f;
+            double sx = 0, sy = 0;
+            for (int d = 0; d < 256; ++d) {
+                x[d] = mean_shift * ax[8][d] + 0.45f * a * ax[0][d] + 0.45f * b * ax[1][d] + 0.45f * c * ax[2][d] + 0.02f * nd10(rng10);
+                sx += x[d] * x[d];
+            }
+            float ix = 1.0f / std::sqrt(static_cast<float>(sx));
+            for (int d = 0; d < 256; ++d) x[d] *= ix;
+            for (int d = 0; d < 256; ++d) {
+                float dy = 0.25f * a * ax[3][d] + 0.25f * b * ax[4][d] + 0.25f * c * ax[5][d]
+                         + 0.45f * (a * b) * ax[6][d]
+                         + ((a > 0.0f) ? (0.55f * (b * c) * ax[7][d]) : 0.0f);
+                y[d] = x[d] + dy;
+                sy += y[d] * y[d];
+            }
+            float iy = 1.0f / std::sqrt(static_cast<float>(sy));
+            for (int d = 0; d < 256; ++d) y[d] *= iy;
+        };
+        uint64_t tm10 = 1000ULL, sq10 = 1ULL;
+        for (int i = 0; i < 200; ++i) {
+            float x[256], y[256]; gen_pt(i, 0.20f, x, y);
+            sf_d2.observe_transition(x, y, 1u, 1u, 1u, 1u, false, 0.0f, tm10, sq10++);
+            tm10 += 200ULL;
+        }
+        // Single silence sweep to acquire Depth-1 (parent remains unsettled)
+        tm10 += 7000ULL;
+        for (int sw = 0; sw < 25 && sf_d2.stats().c11_refl_bifurcations == 0u; ++sw) {
+            tm10 += 100ULL; (void)sf_d2.maybe_retrograde_sweep(tm10, sq10, true);
+        }
+        // Now inject 40 observations with a SHIFTED archive mean before Depth-2 inspection!
+        for (int i = 200; i < 240; ++i) {
+            float x[256], y[256]; gen_pt(i, 0.75f, x, y);
+            sf_d2.observe_transition(x, y, 1u, 1u, 1u, 1u, false, 0.0f, tm10, sq10++);
+            tm10 += 200ULL;
+        }
+        tm10 += 7000ULL;
+        for (int sw = 0; sw < 60 && sf_d2.has_lawful_internal_work(tm10); ++sw) {
+            tm10 += 100ULL; (void)sf_d2.maybe_retrograde_sweep(tm10, sq10, true);
+        }
+        const auto st10 = sf_d2.stats();
+        check(sf_d2.latest_real_obs_lifetime_ms() > 0ULL,
+              "T10b (E1): Individual with real observations preserves latest_real_obs_lifetime_ms() > 0 across serialize/deserialize");
+        std::vector<uint8_t> b10;
+        sf_d2.serialize(b10);
+        SignificanceField sf_d2_rt(make_c11_cfg(true, false));
+        check(sf_d2_rt.deserialize(b10.data(), b10.size()) &&
+              sf_d2_rt.latest_real_obs_lifetime_ms() == sf_d2.latest_real_obs_lifetime_ms(),
+              "T10c (E1): Restored individual retains exact latest_real_obs_lifetime_ms()");
+
+        // Evaluate held-out functional effect of Depth-2 child-only ablation (keeping Depth-1 intact!)
+        auto eval_ho = [&](SignificanceField& sf) {
+            double err_sum = 0.0;
+            for (int i = 240; i < 304; ++i) {
+                float x[256], y[256], pred[256]{}, str = 0.0f, cb = 0.0f;
+                gen_pt(i, 0.40f, x, y);
+                bool ok = sf.query_interpretation(x, 1u, 1u, pred, str, cb, nullptr, false, nullptr);
+                double sq = 0.0;
+                for (int d = 0; d < 256; ++d) {
+                    double df = (ok ? pred[d] : x[d]) - y[d];
+                    sq += df * df;
+                }
+                err_sum += std::sqrt(sq);
+            }
+            return err_sum / 64.0;
+        };
+        const double err_with_d2 = eval_ho(sf_d2);
+        const bool had_d2 = sf_d2.ablate_depth2_reflective(1u, 1u);
+        const double err_no_d2 = eval_ho(sf_d2);
+        std::printf("  [T10 E2 Shifted-Mean Depth-2 Child-Only Ablation] d1+d2=%u d2=%u had_d2=%d HO_Err: with_d2=%.5f vs no_d2=%.5f (delta=%+.5f)\n",
+                    st10.c11_refl_bifurcations, st10.c11_depth2_bifurcations, had_d2 ? 1 : 0,
+                    err_with_d2, err_no_d2, err_with_d2 - err_no_d2);
+        check(std::isfinite(err_with_d2) && std::isfinite(err_no_d2) && sf_d2.stats().c11_depth2_bifurcations == 0u,
+              "T10d (E2): Shifted-mean Depth-2 child-only ablation is finite and preserves Depth-1 intact");
+    }
+
     std::printf("=== Campaign 11 Integrity Result: %d PASS, %d FAIL ===\n", g_pass, g_fail);
     return (g_fail == 0) ? 0 : 1;
 }

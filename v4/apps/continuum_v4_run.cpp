@@ -322,6 +322,7 @@ int main(int argc, char** argv) {
     double silence_after_sec = 0.0;
     double silence_dur_sec = 0.0;
     double obs_interval_sec = 1.0;
+    double telemetry_interval_sec = -1.0; // E1: independent JSONL telemetry cadence (<0 => fallback to obs_interval_sec)
     bool no_telemetry = false;
     // C11 (I105): --sim-clock retired from live production runtime; elapsed_ms is strictly real monotonic wall time.
     uint64_t max_steps = 0;
@@ -356,7 +357,7 @@ int main(int argc, char** argv) {
         else if (arg == "--max-steps" || arg == "--max-ticks") max_steps = std::stoull(need(arg.c_str()));
         // Legacy vivarium launch compatibility aliases
         else if (arg == "--max-wall-sec") duration_sec = std::stod(need("--max-wall-sec"));
-        else if (arg == "--telemetry-interval") obs_interval_sec = std::stod(need("--telemetry-interval"));
+        else if (arg == "--telemetry-interval" || arg == "--telemetry-interval-sec") telemetry_interval_sec = std::stod(need(arg.c_str()));
         else if (arg == "--mode") { (void)need(arg.c_str()); }
         else if (arg == "--ckpt-interval-sec") cfg.ckpt_interval_ms = static_cast<uint64_t>(std::stod(need("--ckpt-interval-sec")) * 1000.0);
         else if (arg == "--ckpt-burst-mb") cfg.ckpt_burst_bytes = static_cast<uint64_t>(std::stoull(need("--ckpt-burst-mb"))) * 1024ULL * 1024ULL;
@@ -667,7 +668,8 @@ int main(int argc, char** argv) {
     auto t_last_cmd = t_start;
     uint64_t step_num = 0;
     const uint64_t dur_ms = static_cast<uint64_t>(duration_sec * 1000.0);
-    const double obs_ms = obs_interval_sec * 1000.0;
+    const double eff_tel_sec = (telemetry_interval_sec > 0.0) ? telemetry_interval_sec : obs_interval_sec;
+    const double obs_ms = std::max(0.1, eff_tel_sec) * 1000.0;
 
     bool fatal_err = false;
     while (!g_stop_requested.load()) {
