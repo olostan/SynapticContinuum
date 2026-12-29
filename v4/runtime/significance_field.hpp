@@ -16,6 +16,7 @@
 #include "../common/v4_sig_device.hpp"
 #include "reflective_interest_field.hpp"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -85,6 +86,8 @@ struct SignificanceConfig {
     bool       c10_learned_epist_disp = false;           // C10 (I94): plastic 3-stance epistemic disposition (ASK_NOW / WAIT_INTERNAL / ABSTAIN_QUIET) with LC-NE surprise modulation
     bool       c11_reflective         = false;           // C11 (I104+I105): endogenous predictive interference, physical-time SHY, novelty/turnover separation & work-driven earned quiet
     bool       c11_allow_v16_migration = false;          // C11 (I107): explicit opt-in audited V4SF v16 -> v17 developmental migration (never silent!)
+    bool       c12_self_transform     = false;           // C12 (I121+I123): STC/RAF catalytic law propagation, Huber-robust OOF, native 256D c_sep_256, live Regime-2 inadequacy & level-crossing strange-loop re-opening
+    bool       c12_disable_catalysis  = false;           // C12 causal ablation: disable I121 catalytic law propagation while keeping I123 strange loop
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -232,6 +235,11 @@ struct SignificanceStats {
     uint64_t c11_productive_sweeps   = 0;     // C11 (I119): sweeps that produced actual state-changing work (vs empty attempts)
     uint64_t c11_qmc_regime_hist[3]{};        // C11 (I119/B3): per-regime QMC selection histogram (detects QMC collapse!)
     uint64_t c11_elig_reason_counts[5]{};     // C11 (I119/B2): 0=quiet/gated, 1=dirty_basis, 2=dirty_refl, 3=concern, 4=shy
+    // Campaign 12 (V4SF v18, persisted inside "VC12" v1 trailer, zero change to V4SF v17 core or VC11 v2 framing!):
+    uint64_t c12_catalytic_transfers = 0;     // C12 (I121): STC/RAF local catalytic law nudges across coupled assemblies
+    uint64_t c12_sloop_reopens       = 0;     // C12 (I123): geometric-drift-triggered level-crossing reflection re-openings
+    uint64_t c12_sloop_unlocks       = 0;     // C12 (I123): endogenous reflective bifurcations unlocked via level-crossing reframed lens
+    uint64_t c12_regime2_inad_triggers = 0;   // C12 (I104/R2): live Regime-2 bimodal epistemic inadequacy activations (origin=3)
 };
 
 // C06: Read-only diagnostic & microscope snapshot of the evoked disposition for a cue
@@ -930,6 +938,15 @@ private:
         uint64_t                     c11_seen_sigs[kMaxSeenSigs]{};
         uint32_t                     c11_seen_sig_count          = 0u;
         uint32_t                     c11_seen_sig_cursor         = 0u;
+        // C12 (I121+I123, persisted in "VC12" v1 trailer — preserves sizeof(ReflectiveBifurcNode) for VC11 v2 compatibility!)
+        float                        c12_refl_c_sep_256[kMaxReflNodes][V4_DIM]{};
+        uint8_t                      c12_refl_has_csep256[kMaxReflNodes]{};
+        std::vector<std::array<float, V4_DIM>> c12_raw_z_prev_256;
+        uint32_t                     c12_sloop_reopens           = 0u;
+        float                        c12_subspace_drift_acc      = 0.0f;
+        uint8_t                      c12_sloop_active            = 0u;
+        uint8_t                      c12_pad[3]{};
+        uint64_t                     c12_last_novel_ms           = 0ULL; // C12 (I126): novelty-gated SHY watermark
     };
 
     ContextBank* find_bank_locked(uint8_t sb, uint32_t td);

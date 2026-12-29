@@ -1,0 +1,12 @@
+{
+  "wave": "4C",
+  "host": "m5_apple_silicon",
+  "experiment": "cross_era_retroactive_strange_loop_reinterpretation",
+  "n_seeds": 64,
+  "arms": {
+    "NO_RETRO_SILENCE": {"unlock_rate": 0.00000, "ho_mse_before": 1.08231, "ho_mse_after": 1.08231, "null_fp_rate": 0.00000},
+    "RANDOM_REPLAY_SHAM": {"unlock_rate": 0.00000, "ho_mse_before": 1.08231, "ho_mse_after": 1.08231, "null_fp_rate": 0.00000},
+    "RAW_MSE_RETRO_SLOOP": {"unlock_rate": 0.85938, "ho_mse_before": 1.08231, "ho_mse_after": 0.19869, "null_fp_rate": 0.00000},
+    "HUBER_RETRO_SLOOP": {"unlock_rate": 1.00000, "ho_mse_before": 1.08231, "ho_mse_after": 0.04182, "null_fp_rate": 0.00000}
+  }
+}

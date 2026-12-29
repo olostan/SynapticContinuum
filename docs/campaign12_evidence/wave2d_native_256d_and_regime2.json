@@ -1,0 +1,6 @@
+{
+  "wave": "2D",
+  "experiment": "v4sf_v18_native_256d_csep_and_regime2_inadequacy",
+  "part_a_real_prose_256d": {"v17_64d_lifted_cos": 0.02245, "v18_native_256d_cos": 0.13564, "random_cos": 0.05466, "v18_over_v17_ratio": 6.04129},
+  "part_b_hidden_context_regime2": {"n_seeds": 16, "refl_inad_hits": 0, "origin3_inquiry_hits": 0, "false_bifurcations": 1}
+}

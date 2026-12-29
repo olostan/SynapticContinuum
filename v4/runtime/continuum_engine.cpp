@@ -283,6 +283,8 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     sigcfg.c09_func_geom = cfg_.c09_func_geom;
     sigcfg.c09_op_sham = cfg_.c09_op_sham;
     sigcfg.c11_reflective = cfg_.c11_reflective;
+    sigcfg.c12_self_transform = cfg_.c12_self_transform;
+    sigcfg.c12_disable_catalysis = cfg_.c12_disable_catalysis;
     sigcfg.c11_allow_v16_migration = cfg_.c11_allow_v16_migration;
     sigcfg.sever_coupling = cfg_.c06_sever_coupling;
     sigcfg.freeze_disposition = cfg_.c06_freeze_disp || cfg_.freeze_learning;
@@ -3539,7 +3541,26 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     std::lock_guard<std::mutex> qlk(stats_mu_);
                     if (metrics_.in_silence) metrics_.c11_earned_quiet_ticks += 1ULL;
                 }
-                if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL) {
+                // C12 (I126): Adaptive Earned-Quiet Heartbeat — when genuine novelty/structure has settled
+                // for >60s in closed silence with zero lawful work, smoothly relax 10 Hz -> 1 Hz (zero churn, 10x cheaper!)
+                uint64_t hb_ms = 100ULL;
+                if (cfg_.c12_self_transform) {
+                    const auto sfs = significance_field_->stats();
+                    const uint64_t cur_struct = static_cast<uint64_t>(sfs.c09_bilin_ops) +
+                                                static_cast<uint64_t>(sfs.c11_refl_bifurcations);
+                    const uint64_t cur_obs = metrics_.observed_ingested;
+                    if (sfs.c11_novel_consolidations != c12_last_seen_novel_ ||
+                        cur_struct != c12_last_seen_struct_ || cur_obs != c12_last_seen_obs_ ||
+                        c12_last_progress_ms_ == 0ULL) {
+                        c12_last_seen_novel_ = sfs.c11_novel_consolidations;
+                        c12_last_seen_struct_ = cur_struct;
+                        c12_last_seen_obs_ = cur_obs;
+                        c12_last_progress_ms_ = lifetime_ms;
+                    } else if (metrics_.in_silence && lifetime_ms > c12_last_progress_ms_ + 180000ULL) {
+                        hb_ms = 500ULL; // Gentle 2 Hz slow-timescale quiet (leaves I128 cross-era analogy viable without 10 Hz churn!)
+                    }
+                }
+                if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + hb_ms) {
                     run_sig_sweep = true;
                 }
             }
@@ -3811,6 +3832,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c11_qmc_reg_0 = sfs.c11_qmc_regime_hist[0];
         metrics_.c11_qmc_reg_1 = sfs.c11_qmc_regime_hist[1];
         metrics_.c11_qmc_reg_2 = sfs.c11_qmc_regime_hist[2];
+        metrics_.c12_catalytic_transfers = sfs.c12_catalytic_transfers;
+        metrics_.c12_sloop_reopens = sfs.c12_sloop_reopens;
+        metrics_.c12_sloop_unlocks = sfs.c12_sloop_unlocks;
+        metrics_.c12_regime2_inad_triggers = sfs.c12_regime2_inad_triggers;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

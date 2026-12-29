@@ -2161,8 +2161,16 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
                 ro.dst_seq = public_release_seq;
                 ro.is_observed = 1u;
                 ro.leverage = 1.0f; // Recomputed at archiving time against acquired Era Stage-1 bilin_ops!
+                std::array<float, V4_DIM> zp256{};
+                std::memcpy(zp256.data(), z_prev, sizeof(zp256));
                 if (bank->c09_raw_obs.size() < ContextBank::kMaxObsTransitions) {
                     bank->c09_raw_obs.push_back(ro);
+                    if (cfg_.c12_self_transform) {
+                        if (bank->c12_raw_z_prev_256.size() + 1u < bank->c09_raw_obs.size()) {
+                            bank->c12_raw_z_prev_256.resize(bank->c09_raw_obs.size() - 1u);
+                        }
+                        bank->c12_raw_z_prev_256.push_back(zp256);
+                    }
                 } else {
                     // C09 (I85) + C10 (I91): Stratified Leverage-Preserving Episodic Reservoir!
                     // Compute unexplained residual leverage of `displaced` AT ARCHIVING TIME against current bilin_ops
@@ -2203,6 +2211,12 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
                         bank->c09_retro_cursor += 1u;
                     }
                     bank->c09_raw_obs[widx] = ro;
+                    if (cfg_.c12_self_transform) {
+                        if (bank->c12_raw_z_prev_256.size() < ContextBank::kMaxObsTransitions) {
+                            bank->c12_raw_z_prev_256.resize(ContextBank::kMaxObsTransitions);
+                        }
+                        bank->c12_raw_z_prev_256[widx] = zp256;
+                    }
                     bank->c09_raw_cursor += 1u;
                     bank->c09_retro_dirty = 1u;
                 }
@@ -2215,6 +2229,10 @@ float SignificanceField::observe_transition(const float z_prev[V4_DIM],
                 }
                 bank->bilin_dirty = 1u;
                 bank->c11_refl_dirty = 1u;
+                bank->c12_sloop_reopens = 0u;
+                bank->c12_subspace_drift_acc = 0.0f;
+                bank->c12_sloop_active = 0u;
+                bank->c12_last_novel_ms = lifetime_ms;
                 if (!cfg_.c09_op_sham && bank->bilin_op_count > 0u) {
                     float d_orth[kCDim]{};
                     const float proj_xf = dot_n(del_raw, xp_raw, kCDim);
@@ -3928,7 +3946,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                             // Project Xc into the individual's OWN acquired Stage-1 functional subspace span(bilin_ops[0..Ms1-1].v_dom)!
                             // (Eliminates 64D ambient overfitting when N~192 and directly operationalizes
                             //  existing acquired lenses challenging & transforming one another!)
-                            float phi_basis[4][kCDim]{};
+                            float phi_basis[6][kCDim]{};
                             uint32_t npb = 0u;
                             for (uint32_t m = 0; m < Ms1 && npb < 4u; ++m) {
                                 if (!b.bilin_ops[m].active) continue;
@@ -3943,6 +3961,26 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     std::memcpy(phi_basis[npb++], bv, sizeof(bv));
                                 }
                             }
+                            // C12 (I123): Level-crossing strange loop — when re-opened by reframed subspace drift,
+                            // augment candidate lens pool with up to 2 orthonormalized reframed asm_subspaces[k].U[0]!
+                            if (cfg_.c12_self_transform && b.c12_sloop_active) {
+                                const size_t Ksub = std::min(b.assemblies.size(), kSigMaxAssemblies);
+                                for (size_t k = 0; k < Ksub && npb < 6u; ++k) {
+                                    if (!b.asm_subspaces[k].init) continue;
+                                    float bv[kCDim]{};
+                                    std::memcpy(bv, b.asm_subspaces[k].U[0], sizeof(bv));
+                                    for (uint32_t e = 0; e < npb; ++e) {
+                                        const float ce = dot_n(bv, phi_basis[e], kCDim);
+                                        for (uint32_t d = 0; d < kCDim; ++d) bv[d] -= ce * phi_basis[e][d];
+                                    }
+                                    if (norm_n(bv, kCDim) > 0.25f) {
+                                        normalize_n(bv, kCDim);
+                                        std::memcpy(phi_basis[npb++], bv, sizeof(bv));
+                                    }
+                                }
+                            }
+                            const bool was_sloop_scan = (cfg_.c12_self_transform && b.c12_sloop_active != 0u);
+                            b.c12_sloop_active = 0u;
                             if (npb >= 2u) {
                                 for (size_t k = 0; k < Nr; ++k) {
                                     float xp_proj[kCDim]{};
@@ -3966,6 +4004,11 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                             float best_vb[kCDim]{}, best_ub[kCDim]{}, best_ub256[V4_DIM]{}, best_sigb = 0.0f;
                             float best_csep[kCDim]{}, best_cmean = 0.0f, best_cstd = 1.0f;
                             bool  found_bifurc = false;
+                            // C12 (I104 Regime 2): Track highest-conflict non-bifurcated bimodal candidate
+                            float best_inad_conf = 0.0f;
+                            float best_inad_kurt = 9.9f;
+                            float best_inad_csep[kCDim]{};
+                            bool  found_inad = false;
 
                             for (uint32_t lm = 0; lm < npb; ++lm) {
                                 const float* c_cand = phi_basis[lm];
@@ -4070,8 +4113,31 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 // Strictly prospective temporal OOF validation on SECOND HALF [half..Nr):
                                 // Does routing (Ta vs Tb) by c_cand beat their linear average 0.5*(Ta + Tb)?
                                 const float uab_h = dot_n(ua_h, ub_h, kCDim);
+                                // C12 (Wave 2B-v2): In-sample scale for symmetric Huber clipping (zero test leakage!)
+                                double huber_clip = 1e9;
+                                if (cfg_.c12_self_transform) {
+                                    double tr_sq = 0.0;
+                                    size_t ntr = 0u;
+                                    for (size_t k = 0; k < half; ++k) {
+                                        const float pc = dot_n(&Xc[k * kCDim], c_cand, kCDim);
+                                        const float ca = siga_h * dot_n(va_h, &Xc[k * kCDim], kCDim);
+                                        const float cb = sigb_h * dot_n(vb_h, &Xc[k * kCDim], kCDim);
+                                        const float dm = std::sqrt(v4_maxf(0.0f, ca * ca + cb * cb - 2.0f * ca * cb * uab_h));
+                                        if (dm > 1e-4f) {
+                                            const float d_ua = dot_n(ua_h, &R64[k * kCDim], kCDim);
+                                            const float d_ub = dot_n(ub_h, &R64[k * kCDim], kCDim);
+                                            const float spk = (ca * d_ua - cb * d_ub - 0.5f * (ca * ca - cb * cb)) / dm;
+                                            const double pr = static_cast<double>(pc) * static_cast<double>(spk);
+                                            tr_sq += pr * pr; ++ntr;
+                                        }
+                                    }
+                                    if (ntr >= 8u) {
+                                        huber_clip = 2.5 * std::sqrt(tr_sq / static_cast<double>(ntr) + 1e-12);
+                                    }
+                                }
                                 double sz = 0.0, sz2 = 0.0;
-                                size_t nte = 0u;
+                                double st1 = 0.0, st2 = 0.0, st4 = 0.0, sum_dm = 0.0; // For C12 Regime-2 scale-normalized bimodality (D002)
+                                size_t nte = 0u, nst = 0u, nst_clip = 0u;
                                 float sum_dis = 0.0f;
                                 for (size_t k = half; k < Nr; ++k) {
                                     const float pc = dot_n(&Xc[k * kCDim], c_cand, kCDim);
@@ -4084,7 +4150,16 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                         const float d_ua = dot_n(ua_h, &R64[k * kCDim], kCDim);
                                         const float d_ub = dot_n(ub_h, &R64[k * kCDim], kCDim);
                                         const float spk = (ca * d_ua - cb * d_ub - 0.5f * (ca * ca - cb * cb)) / dm;
-                                        const double pr = static_cast<double>(pc) * static_cast<double>(spk);
+                                        double pr = static_cast<double>(pc) * static_cast<double>(spk);
+                                        if (cfg_.c12_self_transform) {
+                                            if (pr > huber_clip) pr = huber_clip;
+                                            else if (pr < -huber_clip) pr = -huber_clip;
+                                            // Scale-normalized preference s_tilde in [-3, 3] for Regime-2 kurtosis check
+                                            const double raw_st = static_cast<double>(spk) / (0.5 * static_cast<double>(dm) + 1e-4);
+                                            if (std::fabs(raw_st) >= 2.95) ++nst_clip;
+                                            const double stilde = std::clamp(raw_st, -3.0, 3.0);
+                                            st1 += stilde; st2 += stilde * stilde; sum_dm += dm; ++nst;
+                                        }
                                         sz += pr; sz2 += pr * pr; ++nte;
                                     }
                                 }
@@ -4094,7 +4169,42 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 const float t_oof = static_cast<float>(mz / std::sqrt(vz / static_cast<double>(nte)));
                                 const float conf_sc = sum_dis / static_cast<float>(Nr - half);
 
-                                if (t_oof >= 3.0f && conf_sc > 0.40f && t_oof > best_t_oof) {
+                                // C12 Live Regime-2 Epistemic Inadequacy check (unresolvable bimodal conflict, D002):
+                                // Guard against noise-induced clip-bimodality by requiring real pole signal (siga_h, sigb_h > 0.15),
+                                // non-trivial separation (mean_dm > 0.15), strong opposition (conf_sc > 0.65), and <12% clipping!
+                                if (cfg_.c12_self_transform && t_oof < 3.0f && conf_sc > 0.65f && u_align <= 0.35f &&
+                                    std::fabs(siga_h) > 0.15f && std::fabs(sigb_h) > 0.15f &&
+                                    nst >= 16u && (sum_dm / static_cast<double>(nst)) > 0.15 &&
+                                    (static_cast<double>(nst_clip) / static_cast<double>(nst)) < 0.12) {
+                                    const double mst = st1 / static_cast<double>(nst);
+                                    const double vst = std::max(1e-6, (st2 / static_cast<double>(nst)) - mst * mst);
+                                    if (vst > 0.35) {
+                                        st4 = 0.0;
+                                        for (size_t k = half; k < Nr; ++k) {
+                                            const float ca = siga_h * dot_n(va_h, &Xc[k * kCDim], kCDim);
+                                            const float cb = sigb_h * dot_n(vb_h, &Xc[k * kCDim], kCDim);
+                                            const float dm = std::sqrt(v4_maxf(0.0f, ca * ca + cb * cb - 2.0f * ca * cb * uab_h));
+                                            if (dm > 1e-4f) {
+                                                const float d_ua = dot_n(ua_h, &R64[k * kCDim], kCDim);
+                                                const float d_ub = dot_n(ub_h, &R64[k * kCDim], kCDim);
+                                                const float spk = (ca * d_ua - cb * d_ub - 0.5f * (ca * ca - cb * cb)) / dm;
+                                                const double stilde = std::clamp(static_cast<double>(spk) / (0.5 * static_cast<double>(dm) + 1e-4), -3.0, 3.0);
+                                                const double d0 = stilde - mst;
+                                                st4 += d0 * d0 * d0 * d0;
+                                            }
+                                        }
+                                        const float kurt = static_cast<float>((st4 / static_cast<double>(nst)) / (vst * vst));
+                                        if (kurt < 1.85f && conf_sc > best_inad_conf) {
+                                            best_inad_conf = conf_sc;
+                                            best_inad_kurt = kurt;
+                                            std::memcpy(best_inad_csep, c_cand, sizeof(best_inad_csep));
+                                            found_inad = true;
+                                        }
+                                    }
+                                }
+
+                                const float eff_t_gate = cfg_.c12_self_transform ? ((lm >= 4u) ? 3.5f : 3.25f) : 3.0f;
+                                if (t_oof >= eff_t_gate && conf_sc > 0.40f && t_oof > best_t_oof) {
                                     float va[kCDim]{}, ua[kCDim]{}, ua256[V4_DIM]{}, siga = 0.0f;
                                     float vb[kCDim]{}, ub[kCDim]{}, ub256[V4_DIM]{}, sigb = 0.0f;
                                     fit_pole_op(true,  va, ua, ua256, siga);
@@ -4176,6 +4286,28 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                     b.c11_refl_dirty = 1u; // Endogenous self-trigger (bounded depth<=2, strictly settled!)
                                     b.c11_refl_inadequacy_active = 0u;
                                     b.c11_refl_inad_score = 0.0f;
+                                    // C12 (Wave 8A): Compute native 256D c_sep_256 directly from 256D archive cues!
+                                    if (cfg_.c12_self_transform && b.c12_raw_z_prev_256.size() == Nr) {
+                                        float mx256[V4_DIM]{};
+                                        for (size_t k = 0; k < Nr; ++k)
+                                            for (uint32_t d = 0; d < V4_DIM; ++d) mx256[d] += b.c12_raw_z_prev_256[k][d];
+                                        for (uint32_t d = 0; d < V4_DIM; ++d) mx256[d] *= static_cast<float>(invNr);
+                                        float c256[V4_DIM]{};
+                                        for (size_t k = 0; k < Nr; ++k) {
+                                            const float sgn = (dot_n(&Xc[k * kCDim], best_csep, kCDim) >= 0.0f) ? 1.0f : -1.0f;
+                                            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                                                c256[d] += sgn * (b.c12_raw_z_prev_256[k][d] - mx256[d]);
+                                            }
+                                        }
+                                        if (norm_n(c256, V4_DIM) > 1e-6f) {
+                                            normalize_n(c256, V4_DIM);
+                                            std::memcpy(b.c12_refl_c_sep_256[rslot], c256, sizeof(c256));
+                                            b.c12_refl_has_csep256[rslot] = 1u;
+                                        }
+                                    }
+                                    if (cfg_.c12_self_transform && was_sloop_scan) {
+                                        stats_.c12_sloop_unlocks += 1ULL;
+                                    }
                                     // Reciprocal modulation feedback: settle regional tension & boost learning progress!
                                     for (size_t k = 0; k < K; ++k) {
                                         if (b.asm_reg_init[k]) {
@@ -4188,6 +4320,38 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                 }
                             }
                             if (!added_d1) {
+                                // C12 Live Regime-2 Epistemic Inadequacy activation (origin=3) when bimodal conflict
+                                // is unresolvable in observed Xc!
+                                if (cfg_.c12_self_transform && found_inad && best_inad_kurt < 1.85f &&
+                                    b.scope_bucket == 1u && b.max_public_release_seq > 0ULL) {
+                                    float q256[V4_DIM]{};
+                                    if (b.c12_raw_z_prev_256.size() == Nr) {
+                                        float mx256[V4_DIM]{};
+                                        for (size_t k = 0; k < Nr; ++k)
+                                            for (uint32_t d = 0; d < V4_DIM; ++d) mx256[d] += b.c12_raw_z_prev_256[k][d];
+                                        for (uint32_t d = 0; d < V4_DIM; ++d) mx256[d] *= static_cast<float>(invNr);
+                                        for (size_t k = 0; k < Nr; ++k) {
+                                            const float sgn = (dot_n(&Xc[k * kCDim], best_inad_csep, kCDim) >= 0.0f) ? 1.0f : -1.0f;
+                                            for (uint32_t d = 0; d < V4_DIM; ++d) {
+                                                q256[d] += sgn * (b.c12_raw_z_prev_256[k][d] - mx256[d]);
+                                            }
+                                        }
+                                    } else {
+                                        float z0[V4_DIM]{};
+                                        lift_to_256(b, best_inad_csep, z0, q256);
+                                    }
+                                    if (norm_n(q256, V4_DIM) > 1e-6f) {
+                                        normalize_n(q256, V4_DIM);
+                                        std::memcpy(b.c11_refl_query_256, q256, sizeof(q256));
+                                        b.c11_refl_inadequacy_active = 1u;
+                                        b.c11_refl_inad_score = v4_clamp(best_inad_conf, 0.0f, 1.0f);
+                                        b.c11_refl_source_seq = b.max_public_release_seq;
+                                        b.c11_refl_basis_gen = b.c10_geom_basis_gen;
+                                        b.c11_refl_revisits = 0u;
+                                        stats_.c12_regime2_inad_triggers += 1ULL;
+                                        c08_acted = true;
+                                    }
+                                }
                                 // I118: Endogenous Depth-2 Recursive Reflective Cascade on unsettled Depth-1 nodes!
                                 // Strictly operates on immutable is_observed==1 archive residuals after subtracting parent rf,
                                 // and marks each inspected parent settled=1 so genuine earned quiet always terminates!
@@ -4423,8 +4587,10 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                     // C10 (I103) + C11 (I105): Homeostatic Synaptic Downscaling (SHY) during grounded multi-book silence!
                     // Under --c11-reflective, gate SHY strictly on real physical elapsed time (>= 1600 ms) instead of
                     // raw tick count so faster GPU/CPU metabolism NEVER causes false-aging erasure!
+                    const bool shy_novel_active = !cfg_.c12_self_transform ||
+                        (b.c12_last_novel_ms == 0ULL || lifetime_ms <= b.c12_last_novel_ms + 45000ULL);
                     const bool shy_due = cfg_.c11_reflective
-                        ? (b.c11_last_shy_ms == 0ULL || lifetime_ms >= b.c11_last_shy_ms + 1600ULL)
+                        ? (shy_novel_active && (b.c11_last_shy_ms == 0ULL || lifetime_ms >= b.c11_last_shy_ms + 1600ULL))
                         : ((b.wlc_tick & 15ULL) == 0ULL);
                     if (cfg_.c09_func_geom && !cfg_.c08_op_sham && !cfg_.c09_op_sham &&
                         has_struct > 0.5f && b.durable_count >= ContextBank::kMaxDurableTraces && shy_due) {
@@ -4476,6 +4642,7 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                             stats_.c11_readmission_turnover += 1ULL;
                         } else {
                             stats_.c11_novel_consolidations += 1ULL;
+                            b.c12_last_novel_ms = lifetime_ms;
                             b.c11_seen_sigs[b.c11_seen_sig_cursor % ContextBank::kMaxSeenSigs] = tsig;
                             b.c11_seen_sig_cursor += 1u;
                             if (b.c11_seen_sig_count < ContextBank::kMaxSeenSigs) b.c11_seen_sig_count += 1u;
@@ -4597,6 +4764,17 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                             update_subspace_sanger(sub.U, sub.lp_ema, sub.init, ot.delta, 0.06f, sham_rng_);
                                         }
                                         stats_.c08_reframes += 1ULL;
+                                        if (cfg_.c12_self_transform && !cfg_.c09_op_sham) {
+                                            b.c12_subspace_drift_acc += 0.06f;
+                                            if (b.c12_subspace_drift_acc >= 0.35f && b.c12_sloop_reopens < 3u &&
+                                                b.c11_refl_dirty == 0u && b.bilin_op_count >= 2u && b.c09_raw_obs.size() >= 48u) {
+                                                b.c12_subspace_drift_acc = 0.0f;
+                                                b.c12_sloop_reopens += 1u;
+                                                b.c12_sloop_active = 1u;
+                                                b.c11_refl_dirty = 1u;
+                                                stats_.c12_sloop_reopens += 1ULL;
+                                            }
+                                        }
                                     }
                                     did_reframe = true;
                                 }
@@ -5159,6 +5337,17 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                                     if (consolidate_durable(b.assemblies[pick_k].proto, b.assemblies[wj].proto,
                                                                             static_cast<uint32_t>(pick_k), static_cast<uint32_t>(wj), ng)) {
                                                         stats_.c08_chained_discoveries += 1ULL;
+                                                        if (cfg_.c12_self_transform && !cfg_.c09_op_sham) {
+                                                            b.c12_subspace_drift_acc += 0.18f;
+                                                            if (b.c12_subspace_drift_acc >= 0.35f && b.c12_sloop_reopens < 3u &&
+                                                                b.c11_refl_dirty == 0u && b.bilin_op_count >= 2u && b.c09_raw_obs.size() >= 48u) {
+                                                                b.c12_subspace_drift_acc = 0.0f;
+                                                                b.c12_sloop_reopens += 1u;
+                                                                b.c12_sloop_active = 1u;
+                                                                b.c11_refl_dirty = 1u;
+                                                                stats_.c12_sloop_reopens += 1ULL;
+                                                            }
+                                                        }
                                                         stats_.c08_novel_discoveries += 1ULL;
                                                         stats_.c08_remote_awakenings += 1ULL;
                                                         lp_gain_tick = v4_maxf(lp_gain_tick, 0.52f);
@@ -5198,6 +5387,74 @@ RetroRevivalResult SignificanceField::maybe_retrograde_sweep(uint64_t lifetime_m
                                         b.asm_theta_reg[pick_k][r][c] + 0.14f * radv * grad * rk_m[c], -3.0f, 3.0f);
                                     b.theta_reg[r][c] = v4_clamp(
                                         b.theta_reg[r][c] + 0.06f * adv * grad * b.m_endo[c], -3.0f, 3.0f);
+                                }
+                            }
+                            // C12 (I127, replacing cloning-pull I121): STC-Faithful Non-Cloning Excitability Catalysis!
+                            // Donor pick_k's grounded PRP (radv > 0.02) does NOT copy asm_theta_reg[pick_k] into j
+                            // (which contracted LawTV 0.0298->0.0109 in Wave 3A!). Instead, it boosts tagged neighbor j's
+                            // LOCAL exploratory aperture (asm_m_endo[j][3]) and relieves satiation (asm_m_endo[j][2])
+                            // with convergence immunity (skip already-thriving j), preserving 100% regional LawTV!
+                            if (cfg_.c12_self_transform && !cfg_.c12_disable_catalysis && !cfg_.c09_op_sham && radv > 0.02f) {
+                                const float prp = v4_clamp(radv * 2.5f, 0.0f, 1.0f);
+                                for (size_t j = 0; j < K; ++j) {
+                                    if (j == pick_k || !b.asm_reg_init[j]) continue;
+                                    const float ov = v4_maxf(0.0f, dot_n(b.assemblies[pick_k].proto, b.assemblies[j].proto, kCDim) - 0.15f);
+                                    const float c_link = v4_maxf(std::fabs(b.C_couple[pick_k * kSigMaxAssemblies + j]), ov);
+                                    if (c_link <= 0.04f) continue;
+                                    // Local STC eligibility + convergence immunity: unresolved tension & not outperforming pick_k
+                                    if (b.asm_m_endo[j][0] <= 0.10f || b.asm_m_endo[j][1] > rk_m[1] + 0.05f) continue;
+                                    const float exc_boost = 0.12f * prp * v4_minf(1.0f, c_link * 2.0f);
+                                    if (exc_boost > 1e-4f) {
+                                        // Boost j's OWN exploratory aperture & relieve satiation (ZERO weight cloning!)
+                                        b.asm_m_endo[j][3] = v4_minf(1.0f, b.asm_m_endo[j][3] + exc_boost);
+                                        b.asm_m_endo[j][2] = v4_maxf(0.0f, b.asm_m_endo[j][2] - 0.8f * exc_boost);
+                                        if (b.asm_resting[j] && b.asm_m_endo[j][2] <= 0.35f && b.asm_wake_cooldown[j] == 0u) {
+                                            b.asm_resting[j] = 0u;
+                                            b.asm_wake_cooldown[j] = 12u;
+                                            stats_.c08_cross_region_wakes += 1ULL;
+                                        }
+                                        stats_.c12_catalytic_transfers += 1ULL;
+                                    }
+                                }
+                            }
+                            // C12 (I128): Endogenous Cross-Era Transformation-Analogy Re-Opening (ZERO modulo clock!).
+                            // Triggered strictly when the region's OWN plastic law + modulation enters Regime 2
+                            // (Morph/Meta-Reframing: chosen_r == 2) with high local exploratory aperture (rk_m[3] > 0.45f).
+                            // Compares one distant orthogonal-key consolidated pair (|dot| < 0.35); if transformation deltas
+                            // align (dot(d1, d2) > 0.72), synthesizes a SimHash-novel cross-era bridge (is_observed=0)!
+                            if (cfg_.c12_self_transform && !cfg_.c09_op_sham && b.durable_count >= 6u &&
+                                chosen_r == 2 && rk_m[3] > 0.45f) {
+                                const uint32_t nd = b.durable_count;
+                                const uint32_t s1 = static_cast<uint32_t>(b.wlc_tick % nd);
+                                const uint32_t s2 = static_cast<uint32_t>((b.wlc_tick * 7ULL + 3ULL) % nd);
+                                if (s1 != s2 && b.durable_bank[s1].active && b.durable_bank[s2].active &&
+                                    b.durable_bank[s1].src_region != b.durable_bank[s2].src_region &&
+                                    std::fabs(dot_n(b.durable_bank[s1].key, b.durable_bank[s2].key, kCDim)) < 0.35f) {
+                                    float d1[kCDim]{}, d2[kCDim]{};
+                                    for (uint32_t d = 0; d < kCDim; ++d) {
+                                        d1[d] = b.durable_bank[s1].val[d] - b.durable_bank[s1].key[d];
+                                        d2[d] = b.durable_bank[s2].val[d] - b.durable_bank[s2].key[d];
+                                    }
+                                    if (norm_n(d1, kCDim) > 0.15f && norm_n(d2, kCDim) > 0.15f) {
+                                        normalize_n(d1, kCDim);
+                                        normalize_n(d2, kCDim);
+                                        if (dot_n(d1, d2, kCDim) > 0.72f) {
+                                            float bridged_val[kCDim]{};
+                                            for (uint32_t d = 0; d < kCDim; ++d) {
+                                                bridged_val[d] = b.durable_bank[s2].key[d] + 0.5f * (d1[d] + d2[d]);
+                                            }
+                                            normalize_n(bridged_val, kCDim);
+                                            const uint64_t prev_nov = stats_.c11_novel_consolidations;
+                                            if (consolidate_durable(b.durable_bank[s2].key, bridged_val,
+                                                                    b.durable_bank[s1].src_region,
+                                                                    b.durable_bank[s2].dst_region, 3u) &&
+                                                stats_.c11_novel_consolidations > prev_nov) {
+                                                stats_.c12_sloop_unlocks += 1ULL;
+                                                b.c12_last_novel_ms = lifetime_ms;
+                                                c08_acted = true;
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -7007,6 +7264,32 @@ void SignificanceField::serialize(std::vector<uint8_t>& out) const {
             if (rlen > 0u) append_bytes(out, rblob.data(), rlen);
         }
     }
+    // C12 optional trailer ("VC12" v1): native 256D c_sep_256 + strange-loop/catalysis state (backward-compatible with VC11 v2!)
+    if (cfg_.c12_self_transform) {
+        const uint32_t vc12_magic = 0x32314356u; // "VC12"
+        const uint32_t vc12_ver = 2u;
+        append_bytes(out, &vc12_magic, sizeof(vc12_magic));
+        append_bytes(out, &vc12_ver, sizeof(vc12_ver));
+        append_bytes(out, &s.c12_catalytic_transfers, sizeof(s.c12_catalytic_transfers));
+        append_bytes(out, &s.c12_sloop_reopens, sizeof(s.c12_sloop_reopens));
+        append_bytes(out, &s.c12_sloop_unlocks, sizeof(s.c12_sloop_unlocks));
+        append_bytes(out, &s.c12_regime2_inad_triggers, sizeof(s.c12_regime2_inad_triggers));
+        for (const auto& b : banks_) {
+            append_bytes(out, b.c12_refl_has_csep256, sizeof(b.c12_refl_has_csep256));
+            for (size_t rn = 0; rn < ContextBank::kMaxReflNodes; ++rn) {
+                if (b.c12_refl_has_csep256[rn]) {
+                    append_bytes(out, b.c12_refl_c_sep_256[rn], sizeof(b.c12_refl_c_sep_256[rn]));
+                }
+            }
+            append_bytes(out, &b.c12_sloop_reopens, sizeof(b.c12_sloop_reopens));
+            append_bytes(out, &b.c12_subspace_drift_acc, sizeof(b.c12_subspace_drift_acc));
+            append_bytes(out, &b.c12_sloop_active, sizeof(b.c12_sloop_active));
+            append_bytes(out, &b.c12_last_novel_ms, sizeof(b.c12_last_novel_ms));
+            const uint32_t nzp = static_cast<uint32_t>(std::min(b.c12_raw_z_prev_256.size(), ContextBank::kMaxObsTransitions));
+            append_bytes(out, &nzp, sizeof(nzp));
+            if (nzp > 0u) append_bytes(out, b.c12_raw_z_prev_256.data(), nzp * sizeof(std::array<float, V4_DIM>));
+        }
+    }
 }
 
 bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
@@ -7512,6 +7795,47 @@ bool SignificanceField::deserialize(const uint8_t* data, size_t len) {
         // Fail closed if active C07 config requires V7RI trailer and none is present
         return false;
     }
+    // C12 optional trailer ("VC12" v1): fail-closed if present & malformed; absent allowed for clean v17->v18 forks!
+    if (off + sizeof(uint32_t) <= len) {
+        uint32_t vc12_magic = 0u, vc12_ver = 0u;
+        if (!read_pod(data, len, off, vc12_magic) || vc12_magic != 0x32314356u) return false;
+        if (!read_pod(data, len, off, vc12_ver) || (vc12_ver != 1u && vc12_ver != 2u)) return false;
+        if (!read_pod(data, len, off, st.c12_catalytic_transfers)) return false;
+        if (!read_pod(data, len, off, st.c12_sloop_reopens)) return false;
+        if (!read_pod(data, len, off, st.c12_sloop_unlocks)) return false;
+        if (!read_pod(data, len, off, st.c12_regime2_inad_triggers)) return false;
+        for (auto& b : loaded) {
+            if (off + sizeof(b.c12_refl_has_csep256) > len) return false;
+            std::memcpy(b.c12_refl_has_csep256, data + off, sizeof(b.c12_refl_has_csep256));
+            off += sizeof(b.c12_refl_has_csep256);
+            for (size_t rn = 0; rn < ContextBank::kMaxReflNodes; ++rn) {
+                if (b.c12_refl_has_csep256[rn] > 1u) return false;
+                if (b.c12_refl_has_csep256[rn] == 1u) {
+                    if (off + sizeof(b.c12_refl_c_sep_256[rn]) > len) return false;
+                    std::memcpy(b.c12_refl_c_sep_256[rn], data + off, sizeof(b.c12_refl_c_sep_256[rn]));
+                    off += sizeof(b.c12_refl_c_sep_256[rn]);
+                    for (float v : b.c12_refl_c_sep_256[rn]) if (!std::isfinite(v)) return false;
+                }
+            }
+            if (!read_pod(data, len, off, b.c12_sloop_reopens) || b.c12_sloop_reopens > 16u) return false;
+            if (!read_pod(data, len, off, b.c12_subspace_drift_acc) || !std::isfinite(b.c12_subspace_drift_acc)) return false;
+            if (!read_pod(data, len, off, b.c12_sloop_active) || b.c12_sloop_active > 1u) return false;
+            if (vc12_ver >= 2u) {
+                if (!read_pod(data, len, off, b.c12_last_novel_ms)) return false;
+            } else {
+                b.c12_last_novel_ms = b.last_real_obs_ms;
+            }
+            uint32_t nzp = 0u;
+            if (!read_pod(data, len, off, nzp) || nzp > ContextBank::kMaxObsTransitions) return false;
+            b.c12_raw_z_prev_256.resize(nzp);
+            if (nzp > 0u) {
+                const size_t nbytes = static_cast<size_t>(nzp) * sizeof(std::array<float, V4_DIM>);
+                if (off + nbytes > len) return false;
+                std::memcpy(b.c12_raw_z_prev_256.data(), data + off, nbytes);
+                off += nbytes;
+            }
+        }
+    }
     if (off != len) return false;
     banks_ = std::move(loaded);
     bank_version_.fetch_add(1ULL, std::memory_order_release);
@@ -7861,8 +8185,10 @@ bool SignificanceField::bank_has_lawful_work_locked(const ContextBank& b, uint64
     // (Note: unswept concerns are handled by the inquiry channel & 100ms heartbeat rather than fast-lane
     //  sweeps, because maybe_retrograde_sweep does not increment concern revisit_count — prevents stuck spin!)
     const bool has_struct = (b.op_node_count > 0u || b.bilin_op_count > 0u);
+    const bool shy_novel_active = !cfg_.c12_self_transform ||
+        (b.c12_last_novel_ms == 0ULL || lifetime_ms <= b.c12_last_novel_ms + 45000ULL);
     if (cfg_.c11_reflective && cfg_.c09_func_geom && !cfg_.c08_op_sham && !cfg_.c09_op_sham &&
-        has_struct && b.durable_count >= ContextBank::kMaxDurableTraces &&
+        has_struct && shy_novel_active && b.durable_count >= ContextBank::kMaxDurableTraces &&
         (b.c11_last_shy_ms == 0ULL || lifetime_ms >= b.c11_last_shy_ms + 1600ULL)) {
         if (out_reason) *out_reason = 4u;
         return true;
@@ -7940,6 +8266,10 @@ bool SignificanceField::get_reflective_c_sep_256(uint8_t scope_bucket, uint32_t 
     if (!b || b->c11_refl_count == 0u) return false;
     for (uint32_t i = 0; i < b->c11_refl_count && i < ContextBank::kMaxReflNodes; ++i) {
         if (b->c11_refl_nodes[i].active) {
+            if (b->c12_refl_has_csep256[i]) {
+                std::memcpy(out_c256, b->c12_refl_c_sep_256[i], sizeof(float) * V4_DIM);
+                return true;
+            }
             float z0[V4_DIM]{};
             lift_to_256(*b, b->c11_refl_nodes[i].c_sep, z0, out_c256);
             return true;
