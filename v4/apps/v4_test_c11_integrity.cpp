@@ -1,8 +1,8 @@
-// SynapticContinuum V4 — Campaign 11 Integrity, Causal & Migration Test Suite (V4SF v17 + "VC11" v1).
+// SynapticContinuum V4 — Campaign 11 Integrity, Causal & Migration Test Suite (V4SF v17 + "VC11" v2).
 // Compiled and verified under ASan + UBSan!
 //
 // Tests:
-//   T1: V4SF v17 + "VC11" v1 byte-exact round-trip (incl. live I104 ReflectiveBifurcNode, SimHash novelty ring, physical SHY)
+//   T1: V4SF v17 + "VC11" v2 byte-exact round-trip (incl. live I104 ReflectiveBifurcNode, SimHash novelty ring, physical SHY)
 //   T2: Fail-closed corruption & version rejection (v15, v16 without migration flag, truncated VC11, is_observed=1, NaN)
 //   T3: Explicit audited V4SF v16 -> v17 developmental migration (I107): rejected by default, accepted with opt-in flag,
 //       preserves 100% of bilin_ops & archive, sets c11_migrated_from_v16==1, and unlocks post-migration reflection!
@@ -83,7 +83,7 @@ bool downgrade_v17_to_v16_blob(const std::vector<uint8_t>& v17, std::vector<uint
 
     constexpr size_t kHeaderPreStats = 4u + 4u + 8u + 8u; // magic + ver + sham_rng + last_sw
     constexpr size_t kV16StatsBytes = offsetof(SignificanceStats, c11_refl_bifurcations);
-    constexpr size_t kV17StatsBytes = sizeof(SignificanceStats);
+    constexpr size_t kV17StatsBytes = offsetof(SignificanceStats, c11_depth2_bifurcations);
 
     v16.clear();
     // 1. Header with ver = 16
@@ -104,9 +104,13 @@ bool downgrade_v17_to_v16_blob(const std::vector<uint8_t>& v17, std::vector<uint
 } // namespace
 
 int main() {
-    std::printf("=== SynapticContinuum V4 — Campaign 11 Integrity Suite (V4SF v17 + VC11 v1) ===\n");
+    std::printf("=== SynapticContinuum V4 — Campaign 11 Integrity Suite (V4SF v17 + VC11 v2) ===\n");
 
-    const std::string pdir = "/mnt/work/v4_scratch/campaign09/real_prose_worlds/";
+    const char* env_pdir = std::getenv("V4_C09_PROSE_DIR");
+    std::string pdir = (env_pdir && env_pdir[0] != '\0')
+        ? std::string(env_pdir)
+        : std::string("/mnt/work/v4_scratch/campaign09/real_prose_worlds/");
+    if (!pdir.empty() && pdir.back() != '/') pdir.push_back('/');
     std::vector<float> conj_p, conj_c, lin_p, lin_c, shuf_p, shuf_c;
     uint32_t n_conj = 0, n_lin = 0, n_shuf = 0, tmp = 0;
     const bool have_prose =
@@ -269,6 +273,122 @@ int main() {
 
     // T6: SimHash novelty vs re-admission turnover check
     check(st_conj.c11_novel_consolidations > 0ULL, "T6: SimHash novelty counter records genuine novel consolidations");
+
+    // T7 (PI B1): Non-vacuous shifted-mean anisotropic coordinate-contract & VC11 v2 round-trip check
+    {
+        SignificanceField sf_b1(make_c11_cfg(true, false));
+        std::mt19937 rng(11701u);
+        std::normal_distribution<float> nd(0.0f, 1.0f);
+        auto make_u = [&]() {
+            std::vector<float> v(256); double s = 0;
+            for (int d = 0; d < 256; ++d) { v[d] = nd(rng); s += v[d] * v[d]; }
+            float inv = 1.0f / std::sqrt(static_cast<float>(s));
+            for (float& x : v) x *= inv;
+            return v;
+        };
+        auto orth = [&](std::vector<float>& v, const std::vector<float>& r) {
+            double dp = 0; for (int d = 0; d < 256; ++d) dp += v[d] * r[d];
+            double s = 0; for (int d = 0; d < 256; ++d) { v[d] -= static_cast<float>(dp) * r[d]; s += v[d] * v[d]; }
+            float inv = 1.0f / std::sqrt(static_cast<float>(s) + 1e-12f);
+            for (float& x : v) x *= inv;
+        };
+        auto mu_cone = make_u();
+        auto u1 = make_u(); orth(u1, mu_cone);
+        auto u2 = make_u(); orth(u2, mu_cone); orth(u2, u1);
+        auto o1 = make_u(); orth(o1, mu_cone);
+        auto o2 = make_u(); orth(o2, mu_cone); orth(o2, o1);
+        auto oc = make_u(); orth(oc, mu_cone); orth(oc, o1); orth(oc, o2);
+
+        std::vector<std::vector<float>> Xb(240, std::vector<float>(256)), Yb(240, std::vector<float>(256));
+        for (int i = 0; i < 240; ++i) {
+            float a = (i % 2 == 0) ? 1.0f : -1.0f;
+            float b = ((i / 2) % 2 == 0) ? 1.0f : -1.0f;
+            double sx = 0, sy = 0;
+            for (int d = 0; d < 256; ++d) {
+                Xb[i][d] = 0.80f * mu_cone[d] + 0.42f * a * u1[d] + 0.42f * b * u2[d] + 0.02f * nd(rng);
+                sx += Xb[i][d] * Xb[i][d];
+            }
+            float ix = 1.0f / std::sqrt(static_cast<float>(sx));
+            for (int d = 0; d < 256; ++d) Xb[i][d] *= ix;
+            for (int d = 0; d < 256; ++d) {
+                Yb[i][d] = Xb[i][d] + 0.28f * a * o1[d] + 0.28f * b * o2[d] + 0.50f * (a * b) * oc[d];
+                sy += Yb[i][d] * Yb[i][d];
+            }
+            float iy = 1.0f / std::sqrt(static_cast<float>(sy));
+            for (int d = 0; d < 256; ++d) Yb[i][d] *= iy;
+        }
+        uint64_t tb = 1000ULL, sb = 1ULL;
+        for (int i = 0; i < 192; ++i) {
+            sf_b1.observe_transition(Xb[i].data(), Yb[i].data(), 1u, 1u, 1u, 1u, false, 0.0f, tb, sb++);
+            tb += 300ULL;
+        }
+        tb += 7000ULL;
+        for (int sw = 0; sw < 120; ++sw) { tb += 200ULL; (void)sf_b1.maybe_retrograde_sweep(tb, sb); }
+        check(sf_b1.stats().c11_refl_bifurcations >= 1u, "T7a (B1): Shifted-mean anisotropic cone unlocks refl_bif >= 1");
+        std::vector<uint8_t> b1_blob;
+        sf_b1.serialize(b1_blob);
+        SignificanceField sf_b1_rt(make_c11_cfg(true, false));
+        check(sf_b1_rt.deserialize(b1_blob.data(), b1_blob.size()), "T7b (B1): VC11 v2 round-trip preserves shifted-mean c_mx");
+        float p1[256]{}, p2[256]{}, s1 = 0, cb1 = 0;
+        (void)sf_b1.query_interpretation(Xb[200].data(), 1u, 1u, p1, s1, cb1, nullptr, false, nullptr);
+        (void)sf_b1_rt.query_interpretation(Xb[200].data(), 1u, 1u, p2, s1, cb1, nullptr, false, nullptr);
+        double md = 0; for (int d = 0; d < 256; ++d) md = std::max(md, std::fabs(double(p1[d]) - p2[d]));
+        check(md < 1e-6, "T7c (B1): Restored VC11 v2 readout matches pre-save shifted-mean frame to <1e-6");
+    }
+
+    // T8 (PI B2): 2-Bank active-intake vs quiet-bank isolation under fast_lane_only dispatch
+    {
+        SignificanceField sf_b2(make_c11_cfg(true, false));
+        uint64_t t2 = 1000ULL, s2 = 1ULL;
+        // Bank td=2 (quiet bank) ingests conj prose early, then enters silence (+10s)
+        for (uint32_t i = 0; i < 192u; ++i) {
+            sf_b2.observe_transition(&conj_p[i * 256u], &conj_c[i * 256u], 2u, 1u, 2u, 1u, false, 0.0f, t2, s2++);
+            t2 += 200ULL;
+        }
+        // Bank td=1 (active-intake bank) ingests conj prose RIGHT NOW (live_drive ~ 1.0!)
+        t2 += 10000ULL;
+        for (uint32_t i = 0; i < 192u; ++i) {
+            sf_b2.observe_transition(&conj_p[i * 256u], &conj_c[i * 256u], 1u, 1u, 1u, 1u, false, 0.0f, t2, s2++);
+            t2 += 100ULL;
+        }
+        // Fast-lane sweeps motivated by quiet Bank td=2 must NOT fit I104 on active-intake Bank td=1!
+        for (int sw = 0; sw < 40; ++sw) {
+            t2 += 20ULL; // Bank td=1 still < 1s since last obs (live_drive > 0.77) -> active intake!
+            (void)sf_b2.maybe_retrograde_sweep(t2, s2, true);
+        }
+        float c_dummy[256]{};
+        check(!sf_b2.get_reflective_c_sep_256(1u, 1u, c_dummy),
+              "T8a (B2): Active-intake Bank td=1 is NOT prematurely fit by fast-lane sweeps from quiet Bank td=2");
+        check(sf_b2.get_reflective_c_sep_256(1u, 2u, c_dummy),
+              "T8b (B2): Quiet Bank td=2 cleanly unlocks I104 on its own eligible fast-lane sweeps");
+        // Now let Bank td=1 enter genuine silence (+8s) -> unlocks & then settles to earned quiet!
+        t2 += 8000ULL;
+        for (int sw = 0; sw < 80; ++sw) { t2 += 100ULL; (void)sf_b2.maybe_retrograde_sweep(t2, s2, true); }
+        check(sf_b2.get_reflective_c_sep_256(1u, 1u, c_dummy),
+              "T8c (B2): Bank td=1 cleanly unlocks I104 once its own genuine silence begins");
+        check(!sf_b2.has_lawful_internal_work(t2),
+              "T8d (B2): Both banks settle cleanly to has_lawful_internal_work()==false (zero scheduler spin!)");
+    }
+
+    // T9 (PI B3): Precision-safe QMC non-degeneracy at 15,000,000 and 1,000,000,000 ticks
+    {
+        auto check_qmc_at = [&](uint64_t base_tick, const char* label) {
+            int bins[10]{};
+            double sum = 0.0;
+            for (uint64_t k = 0; k < 10000ULL; ++k) {
+                float u = SignificanceField::precision_safe_qmc(base_tick + k);
+                sum += u;
+                int bi = std::min(9, std::max(0, static_cast<int>(u * 10.0f)));
+                bins[bi]++;
+            }
+            double mean = sum / 10000.0;
+            bool balanced = (mean > 0.49 && mean < 0.51);
+            for (int b : bins) if (b < 950 || b > 1050) balanced = false;
+            check(balanced, label);
+        };
+        check_qmc_at(15000000ULL, "T9a (B3): QMC stays strictly equidistributed past 15M ticks (past old float32 collapse!)");
+        check_qmc_at(1000000000ULL, "T9b (B3): QMC stays strictly equidistributed at 1B ticks");
+    }
 
     std::printf("=== Campaign 11 Integrity Result: %d PASS, %d FAIL ===\n", g_pass, g_fail);
     return (g_fail == 0) ? 0 : 1;

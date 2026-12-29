@@ -3505,14 +3505,15 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     if (significance_field_ && significance_field_->enabled() &&
         !inhibit_endogenous_prop_.load(std::memory_order_relaxed)) {
         bool run_sig_sweep = false;
+        bool fast_lane_sweep = false;
         if (cfg_.c11_reflective) {
-            // C11 (I105): Work-driven real-time metabolism!
-            // When lawful internal work exists, run at hardware speed (respecting optional c11_max_metabolic_hz
-            // for controlled 1x/4x/16x experiments); when in genuine earned quiet, fall back to slow 100ms heartbeat!
+            // C11 (I105/B2): Work-driven real-time metabolism with per-bank eligibility!
+            // Fast-lane sweeps dispatch ONLY on eligible quiet banks; gentle 100ms heartbeat maintains baseline C08/C09.
             const bool lawful = significance_field_->has_lawful_internal_work(lifetime_ms);
             if (lawful) {
                 if (cfg_.c11_max_metabolic_hz == 0u) {
                     run_sig_sweep = true;
+                    fast_lane_sweep = true;
                 } else {
                     const uint64_t now_us = static_cast<uint64_t>(
                         std::chrono::duration_cast<std::chrono::microseconds>(
@@ -3521,6 +3522,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     if (last_metabolic_sweep_us_ == 0ULL || now_us >= last_metabolic_sweep_us_ + min_gap_us) {
                         last_metabolic_sweep_us_ = now_us;
                         run_sig_sweep = true;
+                        fast_lane_sweep = true;
                     }
                 }
             } else {
@@ -3538,7 +3540,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         }
         if (run_sig_sweep) {
             last_sig_sweep_ms_ = lifetime_ms;
-            auto rev = significance_field_->maybe_retrograde_sweep(lifetime_ms, last_rel_seq_);
+            auto rev = significance_field_->maybe_retrograde_sweep(lifetime_ms, last_rel_seq_, fast_lane_sweep);
             {
                 std::lock_guard<std::mutex> mlk(stats_mu_);
                 metrics_.c11_metabolic_sweeps += 1ULL;
@@ -3796,6 +3798,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c11_novel_consolidations = sfs.c11_novel_consolidations;
         metrics_.c11_readmission_turnover = sfs.c11_readmission_turnover;
         metrics_.c11_migrated_from_v16 = sfs.c11_migrated_from_v16;
+        metrics_.c11_depth2_bifurcations = sfs.c11_depth2_bifurcations;
+        metrics_.c11_productive_sweeps = sfs.c11_productive_sweeps;
+        metrics_.c11_qmc_reg_0 = sfs.c11_qmc_regime_hist[0];
+        metrics_.c11_qmc_reg_1 = sfs.c11_qmc_regime_hist[1];
+        metrics_.c11_qmc_reg_2 = sfs.c11_qmc_regime_hist[2];
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

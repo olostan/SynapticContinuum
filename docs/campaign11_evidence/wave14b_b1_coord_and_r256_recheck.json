@@ -1,0 +1,89 @@
+{
+  "experiment": "c11_wave14b_b1_coord_and_r256_recheck",
+  "description": "Post-B1 real-prose re-characterization with exact centered readout (xq_c = xq_raw - rf.c_mx) and Stage-1-residualized R256 (zero Stage-1 duplication), compared honestly against reviewed 2241242 reference.",
+  "reference_2241242_raw_z256": {
+    "ho_err": 0.17258,
+    "dcos": 0.6798,
+    "rf_hits": 41,
+    "ablated_ho_err": 0.17473
+  },
+  "post_b1_wave4c": {
+    "experiment": "c11_wave4c_live_v17_real_prose_heldout",
+    "arms": [
+      {
+        "arm": "V17_REFLECTIVE_FULL",
+        "bops": 3,
+        "mphi": 1,
+        "refl_bif": 1,
+        "refl_hits": 42,
+        "ho_err": 0.173933,
+        "persist_err": 0.32051,
+        "ho_dcos": 0.676643
+      },
+      {
+        "arm": "V17_SURGICAL_ABLATED",
+        "bops": 3,
+        "mphi": 1,
+        "refl_bif": 0,
+        "refl_hits": 0,
+        "ho_err": 0.17473,
+        "persist_err": 0.32051,
+        "ho_dcos": 0.674958
+      },
+      {
+        "arm": "V17_NO_REFLECTIVE",
+        "bops": 3,
+        "mphi": 1,
+        "refl_bif": 0,
+        "refl_hits": 0,
+        "ho_err": 0.17473,
+        "persist_err": 0.32051,
+        "ho_dcos": 0.674958
+      },
+      {
+        "arm": "V17_OP_SHAM",
+        "bops": 3,
+        "mphi": 0,
+        "refl_bif": 0,
+        "refl_hits": 0,
+        "ho_err": 0.191657,
+        "persist_err": 0.32051,
+        "ho_dcos": 0.631815
+      }
+    ]
+  },
+  "post_b1_wave4e": {
+    "experiment": "c11_wave4e_matched_ancestor_twins",
+    "twin_a_conj_refl": {
+      "bops": 3,
+      "mphi": 1,
+      "refl": 1,
+      "rf_hits": 42,
+      "ho_err": 0.173933,
+      "dcos": 0.676643
+    },
+    "twin_b_surgical_abl": {
+      "bops": 3,
+      "mphi": 1,
+      "refl": 0,
+      "rf_hits": 0,
+      "ho_err": 0.17473,
+      "dcos": 0.674958
+    },
+    "twin_c_lin_history": {
+      "bops": 3,
+      "mphi": 0,
+      "refl": 0,
+      "rf_hits": 0,
+      "ho_err": 0.279294,
+      "dcos": 0.464168
+    },
+    "same_input_divergence": {
+      "ab_l2": 0.00570989,
+      "ab_cos_dist": 2.88934e-05,
+      "ac_l2": 0.528532,
+      "ac_cos_dist": 0.140334
+    }
+  },
+  "attribution_note": "~63% (0.00135 of 0.00215) of original raw-z256 gain was Stage-1 reinforcement; a genuine Stage-1-orthogonal reflective gain of -0.00080 (0.17473 -> 0.17393, dCos +0.6750 -> +0.6766, 42/48 hits, surgical L2=0.00571) survives with exact coordinate parity."
+}

@@ -1,0 +1,15 @@
+{
+  "wave": "15D",
+  "experiment": "i120_internal_structural_law_coupling_3histories",
+  "n_seeds": 32,
+  "histories": {
+    "DECEPTIVE_NOISE": {"tau_refl_skepticism": 0.657422, "rho_rev_revision": 0.4602, "T_comp_breadth": 0.451736, "theta_quiet_rest": 0.499158, "novel_test_err": 0.543606, "novel_test_hyp_accept_rate": 0.0731771, "novel_test_rest_frac": 0},
+    "SHIFTING_REGIME": {"tau_refl_skepticism": 0.497049, "rho_rev_revision": 0.495682, "T_comp_breadth": 0.477111, "theta_quiet_rest": 0.618068, "novel_test_err": 0.402982, "novel_test_hyp_accept_rate": 0.870332, "novel_test_rest_frac": 0.659115},
+    "DEEP_STABLE_HIER": {"tau_refl_skepticism": 0.497705, "rho_rev_revision": 0.496453, "T_comp_breadth": 0.498021, "theta_quiet_rest": 0.61085, "novel_test_err": 0.439674, "novel_test_hyp_accept_rate": 0.874758, "novel_test_rest_frac": 0.681771}
+  },
+  "pairwise_law_l2": {
+    "noise_vs_shift": 0.204357,
+    "noise_vs_deep": 0.203571,
+    "shift_vs_deep": 0.0221444
+  }
+}

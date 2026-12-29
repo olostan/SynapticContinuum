@@ -1633,6 +1633,11 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c11_metabolic_sweeps\":" << m.c11_metabolic_sweeps
        << ",\"c11_earned_quiet_ticks\":" << m.c11_earned_quiet_ticks
        << ",\"c11_migrated_from_v16\":" << m.c11_migrated_from_v16
+       << ",\"c11_depth2_bifurcations\":" << m.c11_depth2_bifurcations
+       << ",\"c11_productive_sweeps\":" << m.c11_productive_sweeps
+       << ",\"c11_qmc_reg_0\":" << m.c11_qmc_reg_0
+       << ",\"c11_qmc_reg_1\":" << m.c11_qmc_reg_1
+       << ",\"c11_qmc_reg_2\":" << m.c11_qmc_reg_2
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

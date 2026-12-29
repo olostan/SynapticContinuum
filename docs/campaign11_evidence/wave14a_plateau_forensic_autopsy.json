@@ -1,0 +1,24 @@
+{
+  "experiment": "c11_wave14a_plateau_forensic_autopsy",
+  "source_trace": "wave13a_90min_biography_gpu0/era5_riverbend_sil_55m/telemetry.jsonl",
+  "total_rows": 109,
+  "era5_delta_metabolic_sweeps": 17204164,
+  "era5_delta_c08_rest_ticks": 17203645,
+  "rest_tick_fraction_of_sweeps": 0.99997,
+  "qmc_collapse_detected": true,
+  "qmc_collapse_row": 29,
+  "qmc_collapse_life_sec": 2401.42,
+  "pre_collapse_dreh_per_30s": 2860,
+  "post_collapse_dreh_total_over_remaining_rows": 0,
+  "rest_ticks_at_collapse": 11694532,
+  "reg_pref_at_collapse": [
+    0.0147411,
+    0.918016,
+    0.0672425
+  ],
+  "three_composing_causes": [
+    "1. Scheduler spin (B2): 99.996% of 17.2M sweeps were c08_rest_ticks because has_lawful_internal_work() Condition 3 stayed true whenever any FHN assembly was awake with sat<0.72.",
+    "2. Float32 QMC collapse (B3): at row=29 (life_s=2401.4s, restTk=11.69M, bank wlc_tick crossing ~13.57M), fmod(0.6180339887f * float(wlc_tick), 1.0f) collapsed to 0.0, locking regime 0 and dropping d_rehearsals from +5,992/30s to 0 forever.",
+    "3. Observation-only reflective trigger (I118): c11_refl_dirty was only set by new sensory observations, never by newly acquired reflective structure, and had no settled-quiet termination."
+  ]
+}

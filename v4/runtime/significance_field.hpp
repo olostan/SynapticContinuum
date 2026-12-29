@@ -226,7 +226,12 @@ struct SignificanceStats {
     uint64_t c11_metabolic_sweeps    = 0;     // C11 (I105): total lawful internal metabolic sweeps executed
     uint64_t c11_earned_quiet_checks = 0;     // C11 (I105): times field reported genuine earned quiet (no lawful pending work)
     uint32_t c11_migrated_from_v16   = 0u;    // C11 (I107): 1 if restored via explicit audited V4SF v16 -> v17 migration
-    uint32_t c11_pad_stats           = 0u;
+    uint32_t c11_pad_stats           = 0u;    // V4SF v17 core-header alignment (preserved byte-exact for VC11 v1/v2 framing)
+    // Extension fields persisted inside "VC11" v2 trailer (NOT in core v17 header):
+    uint32_t c11_depth2_bifurcations = 0u;    // C11 (I118): endogenous Depth-2 recursive reflective bifurcations
+    uint64_t c11_productive_sweeps   = 0;     // C11 (I119): sweeps that produced actual state-changing work (vs empty attempts)
+    uint64_t c11_qmc_regime_hist[3]{};        // C11 (I119/B3): per-regime QMC selection histogram (detects QMC collapse!)
+    uint64_t c11_elig_reason_counts[5]{};     // C11 (I119/B2): 0=quiet/gated, 1=dirty_basis, 2=dirty_refl, 3=concern, 4=shy
 };
 
 // C06: Read-only diagnostic & microscope snapshot of the evoked disposition for a cue
@@ -339,7 +344,7 @@ public:
                                      uint64_t lifetime_ms,
                                      uint64_t max_public_release_seq);
 
-    RetroRevivalResult maybe_retrograde_sweep(uint64_t lifetime_ms, uint64_t seq_cap);
+    RetroRevivalResult maybe_retrograde_sweep(uint64_t lifetime_ms, uint64_t seq_cap, bool fast_lane_only = false);
 
     // C05: Native, content-bearing inquiry proposal (returns wants_to_inquire=false for legitimate quiet).
     NativeInquiryProposal query_native_inquiry(uint64_t lifetime_ms,
@@ -514,9 +519,13 @@ public:
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
-    // C11 (I105): Returns true when genuine unresolved internal work exists (dirty basis, pending cues,
-    // unresolved reflective interference, or awake grounded regions), false during earned quiet!
+    // C11 (I105/B2): Returns true when at least one eligible quiet bank has genuine executable internal work.
     bool has_lawful_internal_work(uint64_t lifetime_ms) const;
+    // C11 (B3): Precision-safe 64-bit golden-ratio Weyl QMC sequence (zero float32 collapse at any tick!)
+    static float precision_safe_qmc(uint64_t tick) {
+        const uint64_t phase64 = tick * 0x9E3779B97F4A7C15ULL;
+        return static_cast<float>(phase64 >> 40) * (1.0f / 16777216.0f);
+    }
     // C11 (I104): Surgical causal intervention — severs reflective mutual transformation while preserving
     // Stage-1 bilin_ops, Meta-Phi, durable_bank, and archive intact!
     bool ablate_reflective_interference(uint8_t scope_bucket = 1u, uint32_t time_domain_id = 1u);
@@ -890,15 +899,20 @@ private:
             float    u_b_256[V4_DIM]{};
             float    sigma_b        = 0.0f;
             float    c_sep[kCDim]{};
+            float    c_mx[kCDim]{};     // C11 (B1): exact training-frame cue centroid for matched readout coordinates!
             float    c_mean         = 0.0f;
             float    c_std          = 1.0f;
             float    t_oof          = 0.0f;
             float    conflict_score = 0.0f;
             uint64_t op_id          = 0ULL;
-            uint8_t  regime         = 0u; // 1=INTERNAL_BIFURCATED, 2=INADEQUACY_PRESERVED
-            uint8_t  is_observed    = 0u; // STRICT non-circularity invariant: ALWAYS 0!
+            uint64_t parent_op_id   = 0ULL; // C11 (I118): parent op_id if depth==2 recursive reflective child
+            uint8_t  regime         = 0u;   // 1=INTERNAL_BIFURCATED, 2=INADEQUACY_PRESERVED
+            uint8_t  is_observed    = 0u;   // STRICT non-circularity invariant: ALWAYS 0!
             uint8_t  active         = 0u;
-            uint8_t  pad[5]{};
+            uint8_t  depth          = 1u;   // C11 (I118): 1=Stage-1 lens split, 2=endogenous child split
+            uint8_t  settled        = 0u;   // C11 (I118): 1 once endogenous Depth-2/Regime-2 check finished -> earned quiet
+            uint8_t  parent_side    = 0u;   // C11 (I118): 0=pos branch, 1=neg branch of parent_op_id
+            uint8_t  pad[2]{};
         };
         ReflectiveBifurcNode         c11_refl_nodes[kMaxReflNodes]{};
         uint32_t                     c11_refl_count              = 0u;
@@ -919,6 +933,7 @@ private:
     ContextBank* find_bank_locked(uint8_t sb, uint32_t td);
     const ContextBank* find_bank_locked(uint8_t sb, uint32_t td) const;
     ContextBank* get_or_create_bank_locked(uint8_t sb, uint32_t td);
+    bool bank_has_lawful_work_locked(const ContextBank& b, uint64_t lifetime_ms, uint8_t* out_reason = nullptr) const;
 
     static void update_mu(ContextBank& b, const float z[V4_DIM]);
     void proj_c(const ContextBank& b, const float z[V4_DIM], float out[kCDim]) const;

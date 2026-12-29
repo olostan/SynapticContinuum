@@ -1,0 +1,7 @@
+{
+  "experiment": "c11_wave14c_metaplastic_law_coupling",
+  "n_seeds": 32,
+  "t1_history_divergence": {"twinA_beta":0.557427,"twinA_alpha":0.414293,"twinB_beta":0.294953,"twinB_alpha":0.706727,"law_l2_divergence":0.446709},
+  "t2_deep_plateau_escape_cos": {"I120_RECIPROCAL_METAPLASTIC":0.9,"OPEN_LOOP_FROZEN_THETA":0.6734,"FIXED_LAW_BASELINE":0.6734,"BOREDOM_TIMER_RANDOM_KICK":0.9},
+  "t3_genuine_rest_frac": {"null_i120":0.0760417,"null_boredom":0,"null_boredom_kicks":7,"solved_i120":0.586458,"solved_boredom":0}
+}

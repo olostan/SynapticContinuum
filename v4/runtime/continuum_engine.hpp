@@ -550,6 +550,11 @@ struct EngineMetrics {
     uint64_t c11_metabolic_sweeps        = 0;
     uint64_t c11_earned_quiet_ticks      = 0;
     uint32_t c11_migrated_from_v16       = 0;
+    uint32_t c11_depth2_bifurcations     = 0;
+    uint64_t c11_productive_sweeps       = 0;
+    uint64_t c11_qmc_reg_0               = 0;
+    uint64_t c11_qmc_reg_1               = 0;
+    uint64_t c11_qmc_reg_2               = 0;
 
     std::string backend_name;
     std::string device_name;
