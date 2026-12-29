@@ -1,0 +1,10 @@
+{
+  "experiment": "c11_wave9a_real_prose_gpu_parity",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "benchmarks": [
+    {"M":16,"P":120,"N":240,"cpu_ms":5.68393,"gpu_ms":0.325604,"speedup":17.4566,"max_dc":8.9407e-08,"max_dt":2.14577e-06,"regime_mismatches":0},
+    {"M":32,"P":496,"N":240,"cpu_ms":20.9726,"gpu_ms":0.382529,"speedup":54.8262,"max_dc":8.9407e-08,"max_dt":1.19805e-05,"regime_mismatches":0},
+    {"M":32,"P":496,"N":480,"cpu_ms":41.8432,"gpu_ms":0.761617,"speedup":54.9399,"max_dc":7.45058e-08,"max_dt":1.04904e-05,"regime_mismatches":0},
+    {"M":32,"P":496,"N":960,"cpu_ms":83.4705,"gpu_ms":1.52007,"speedup":54.9123,"max_dc":1.19209e-07,"max_dt":1.52588e-05,"regime_mismatches":0}
+  ]
+}

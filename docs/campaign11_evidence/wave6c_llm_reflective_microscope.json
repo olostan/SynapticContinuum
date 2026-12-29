@@ -1,0 +1,136 @@
+{
+  "experiment": "c11_wave6c_llm_reflective_microscope",
+  "model": "qwen3",
+  "min_verbatim_match_cos": 0.823005008982049,
+  "n_unseen_scenes": 16,
+  "anchor_divergence_AB": 2,
+  "summary": {
+    "TWIN_A_CONJ_REFL": {
+      "mean_cos_true": 0.6597351942756093,
+      "mean_cos_foil": 0.5920577529718696,
+      "mean_margin": 0.0676774413037397
+    },
+    "TWIN_B_SURGICAL_ABL": {
+      "mean_cos_true": 0.6557607512623933,
+      "mean_cos_foil": 0.593749322437602,
+      "mean_margin": 0.06201142882479132
+    },
+    "TWIN_C_LIN_HISTORY": {
+      "mean_cos_true": 0.5859497046782688,
+      "mean_cos_foil": 0.5898933000173538,
+      "mean_margin": -0.0039435953390849834
+    },
+    "SHUFFLED_ANCHORS": {
+      "mean_cos_true": 0.5955652324854172,
+      "mean_cos_foil": 0.6130669141509607,
+      "mean_margin": -0.017501681665543646
+    },
+    "ORGAN_ONLY_NO_PAYLOAD": {
+      "mean_cos_true": 0.6367251133072811,
+      "mean_cos_foil": 0.5625114734454365,
+      "mean_margin": 0.07421363986184469
+    }
+  },
+  "sample_outputs": {
+    "TWIN_A_CONJ_REFL": [
+      {
+        "idx": 192,
+        "quad": 0,
+        "cos_true": 0.7913629355815538,
+        "cos_foil": 0.5674613682402841,
+        "margin": 0.22390156734126965,
+        "text": "The watchtower's alarm echoes as rescue teams rush to save a stranded skiff amid crashing waves and erupting distress rockets.",
+        "anchors_differ_AB": false
+      },
+      {
+        "idx": 193,
+        "quad": 3,
+        "cos_true": 0.4905484368666222,
+        "cos_foil": 0.6789678391732807,
+        "margin": -0.18841940230665855,
+        "text": "The watchtower's alarm echoes as rescue teams rush to save stranded sailors from the surf.",
+        "anchors_differ_AB": false
+      }
+    ],
+    "TWIN_B_SURGICAL_ABL": [
+      {
+        "idx": 192,
+        "quad": 0,
+        "cos_true": 0.7687175963945917,
+        "cos_foil": 0.5530939490452084,
+        "margin": 0.21562364734938333,
+        "text": "The watchtower's alarm echoes as rescue teams rush to save a stranded skiff amid cracking hulls and rising rockets.",
+        "anchors_differ_AB": false
+      },
+      {
+        "idx": 193,
+        "quad": 3,
+        "cos_true": 0.4905484368666222,
+        "cos_foil": 0.6789678391732807,
+        "margin": -0.18841940230665855,
+        "text": "The watchtower's alarm echoes as rescue teams rush to save stranded sailors from the surf.",
+        "anchors_differ_AB": false
+      }
+    ],
+    "TWIN_C_LIN_HISTORY": [
+      {
+        "idx": 192,
+        "quad": 0,
+        "cos_true": 0.6514984419205114,
+        "cos_foil": 0.594526863151792,
+        "margin": 0.05697157876871939,
+        "text": "Sailors secure the ship as the gale intensifies, crews furl sails and brace for the storm's full force.",
+        "anchors_differ_AB": false
+      },
+      {
+        "idx": 193,
+        "quad": 3,
+        "cos_true": 0.629187617062041,
+        "cos_foil": 0.5707509658498885,
+        "margin": 0.05843665121215247,
+        "text": "Wooden benches are set out as dockworkers inspect pilings and ferrymen check mooring lines.",
+        "anchors_differ_AB": false
+      }
+    ],
+    "SHUFFLED_ANCHORS": [
+      {
+        "idx": 192,
+        "quad": 0,
+        "cos_true": 0.6485637568174965,
+        "cos_foil": 0.6217255580579509,
+        "margin": 0.026838198759545517,
+        "text": "Sailors check anchor cables by oil lamp, while captains hoist pennants and cast off into the open sea.",
+        "anchors_differ_AB": false
+      },
+      {
+        "idx": 193,
+        "quad": 3,
+        "cos_true": 0.45259187791493494,
+        "cos_foil": 0.6444025659304476,
+        "margin": -0.1918106880155127,
+        "text": "A red distress rocket streaks skyward as a ship runs aground, prompting volunteers to rush with ropes, while others depart smoothly with pennants unfurled.",
+        "anchors_differ_AB": false
+      }
+    ],
+    "ORGAN_ONLY_NO_PAYLOAD": [
+      {
+        "idx": 192,
+        "quad": 0,
+        "cos_true": 0.6844612807793214,
+        "cos_foil": 0.5853495926950518,
+        "margin": 0.09911168808426962,
+        "text": "A fishing boat struggles to anchor as waves crash against the weakened pier.",
+        "anchors_differ_AB": false
+      },
+      {
+        "idx": 193,
+        "quad": 3,
+        "cos_true": 0.5826671488261842,
+        "cos_foil": 0.5530620751328705,
+        "margin": 0.029605073693313666,
+        "text": "Gulls swoop over the mudflats, probing for crabs as fishermen mend their nets nearby.",
+        "anchors_differ_AB": false
+      }
+    ]
+  }
+}

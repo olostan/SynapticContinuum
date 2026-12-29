@@ -1,0 +1,9 @@
+{
+  "experiment": "c11_wave4c_live_v17_real_prose_heldout",
+  "arms": [
+    {"arm": "V17_REFLECTIVE_FULL", "bops": 3, "mphi": 1, "refl_bif": 1, "refl_hits": 41, "ho_err": 0.172582, "persist_err": 0.32051, "ho_dcos": 0.679811},
+    {"arm": "V17_SURGICAL_ABLATED", "bops": 3, "mphi": 1, "refl_bif": 0, "refl_hits": 0, "ho_err": 0.17473, "persist_err": 0.32051, "ho_dcos": 0.674958},
+    {"arm": "V17_NO_REFLECTIVE", "bops": 3, "mphi": 1, "refl_bif": 0, "refl_hits": 0, "ho_err": 0.17473, "persist_err": 0.32051, "ho_dcos": 0.674958},
+    {"arm": "V17_OP_SHAM", "bops": 3, "mphi": 0, "refl_bif": 0, "refl_hits": 0, "ho_err": 0.191657, "persist_err": 0.32051, "ho_dcos": 0.631815}
+  ]
+}

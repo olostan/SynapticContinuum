@@ -139,6 +139,9 @@ struct EngineConfig {
     bool            c08_calibrated_recon        = false; // C08 (I68): calibrated fixed-point posterior (zero repeat drift)
     bool            c09_func_geom               = false; // C09 (I76+I77+I78): Active Functional Geometry — bilinear ops, Phi(x) lens, commutator J, sparse durable readout, async local rest & merge
     bool            c09_op_sham                 = false; // C09 causal control: random orthonormal sham bilinear ops & Phi(x)
+    bool            c11_reflective              = false; // C11 (I104+I105): reflective interference, real-time work-driven metabolism & physical-time SHY
+    bool            c11_allow_v16_migration     = false; // C11 (I107): explicit opt-in audited V4SF v16 -> v17 migration
+    uint32_t        c11_max_metabolic_hz        = 0u;    // C11 (I105): optional cap for controlled matched-wall-time metabolism tests (0 = unthrottled)
     bool            world_reset_cursor          = false; // C09: reset DevWorldC02 cursor to 0 on fork for full-corpus unseen-world transfer
     H1bContrastMode h1b_contrast_mode   = H1bContrastMode::CONSECUTIVE;
     uint32_t        n_tracks            = 0u;  // <=1 = legacy single-track; >1 = multi-track
@@ -538,6 +541,20 @@ struct EngineMetrics {
     float    c09_blind_spot_score        = 0.0f;
     uint32_t c10_cf_hole_active          = 0;
     uint64_t c10_geom_inquiries          = 0;
+    uint32_t c11_refl_bifurcations       = 0;
+    uint32_t c11_refl_inadequacy         = 0;
+    uint64_t c11_refl_pred_hits          = 0;
+    uint64_t c11_refl_inquiries          = 0;
+    uint64_t c11_novel_consolidations    = 0;
+    uint64_t c11_readmission_turnover    = 0;
+    uint64_t c11_metabolic_sweeps        = 0;
+    uint64_t c11_earned_quiet_ticks      = 0;
+    uint32_t c11_migrated_from_v16       = 0;
+    uint32_t c11_depth2_bifurcations     = 0;
+    uint64_t c11_productive_sweeps       = 0;
+    uint64_t c11_qmc_reg_0               = 0;
+    uint64_t c11_qmc_reg_1               = 0;
+    uint64_t c11_qmc_reg_2               = 0;
 
     std::string backend_name;
     std::string device_name;
@@ -729,8 +746,10 @@ private:
     uint64_t                              last_ast_sweep_ms_ = 0;
     std::unique_ptr<SignificanceField>    significance_field_;
     uint64_t                              last_sig_sweep_ms_ = 0;
+    uint64_t                              last_metabolic_sweep_us_ = 0;
     uint64_t                              last_obs_ingested_count_ = 0;
     uint64_t                              last_real_obs_sim_ms_ = 0;
+    uint64_t                              last_real_obs_lifetime_ms_ = 0;
     uint64_t                              last_c05_inquiry_ms_ = 0;
     uint64_t                              last_c06_expr_ms_ = 0;
     uint64_t                              c05_inquiry_rng_ = 0xC051A712ULL;

@@ -1,0 +1,23 @@
+{
+  "wave": "15B",
+  "experiment": "live_v4sf_i120_metaplastic_law_coupling_multi_timescale",
+  "L1_real_prose_divergent_histories": {
+    "n_seeds": 8,
+    "law_space_l2_divergence": 0.0644075,
+    "twinA_lin_novel_ho_err": 0.563907,
+    "twinB_conj_novel_ho_err": 0.564008,
+    "twinA_lam": [0.499398,0.509165,0.507787,0.490314],
+    "twinB_lam": [0.507342,0.491008,0.501929,0.509965]
+  },
+  "L2_long_horizon_1200step_3era": {
+    "n_seeds": 6,
+    "I120_LIVE": {"ho_err": 0.561083, "sweeps": 140.167, "productive_sweeps": 90.3333, "bilin_ops": 3.16667, "refl_nodes": 4, "theta_frob": 0.475527, "finite": true},
+    "FIXED_LAW": {"ho_err": 0.558543, "sweeps": 142.833, "productive_sweeps": 93, "bilin_ops": 3.16667, "refl_nodes": 4, "theta_frob": 0, "finite": true},
+    "BOREDOM_TIMER": {"ho_err": 0.555111, "sweeps": 151, "productive_sweeps": 94.6667, "bilin_ops": 3.16667, "refl_nodes": 4, "theta_frob": 0, "finite": true},
+    "OPEN_LOOP_FROZEN": {"ho_err": 0.558543, "sweeps": 142.833, "productive_sweeps": 93, "bilin_ops": 3.16667, "refl_nodes": 4, "theta_frob": 0, "finite": true}
+  },
+  "L3_genuine_rest_controls": {
+    "already_solved": {"i120_sweeps": 0, "i120_rest_lam": 0.539211, "boredom_sweeps": 0, "boredom_rest_lam": 0.5},
+    "real_shuf_prose": {"i120_sweeps": 47, "i120_rest_lam": 0.49768, "boredom_sweeps": 48, "boredom_rest_lam": 0.5}
+  }
+}

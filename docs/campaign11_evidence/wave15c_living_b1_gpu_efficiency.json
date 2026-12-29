@@ -1,0 +1,79 @@
+{
+  "wave": "15C",
+  "experiment": "real_b1_living_engine_gpu_efficiency_and_useful_activity",
+  "gpu_resource": "gpu0",
+  "phaseA_active_30s": {
+    "wall_s": 30.37,
+    "tick": 35776,
+    "obs_ingested": 83,
+    "cmod_obs_writes": 70,
+    "c11_metabolic_sweeps": 303,
+    "c11_productive_sweeps": 120,
+    "productive_sweep_ratio": 0.396,
+    "c11_earned_quiet_ticks": 8557,
+    "c11_refl_bifurcations": 0,
+    "batches": 5753,
+    "batches_per_sec": 189.44,
+    "host_prep_us_per_batch": 592.37,
+    "h2d_us_per_batch": 16.57,
+    "kernel_us_per_batch": 76.43,
+    "d2h_us_per_batch": 11.09,
+    "poll_wait_us_per_batch": 4.36,
+    "prep_ms_total": 0.44,
+    "idle_ms_total": 23068.0,
+    "vram_allocated_mb": 46.8,
+    "nvidia_smi": {
+      "gpu_util_mean_pct": 1.59,
+      "vram_used_mean_mb": 295.6,
+      "power_mean_w": 97.37,
+      "n_samples": 29
+    },
+    "all_finite": true
+  },
+  "phaseB_quiet_30s": {
+    "wall_s": 31.47,
+    "tick": 27857,
+    "obs_ingested": 0,
+    "cmod_obs_writes": 70,
+    "c11_metabolic_sweeps": 300,
+    "c11_productive_sweeps": 194,
+    "productive_sweep_ratio": 0.6467,
+    "c11_earned_quiet_ticks": 0,
+    "c11_refl_bifurcations": 0,
+    "batches": 11,
+    "batches_per_sec": 0.35,
+    "host_prep_us_per_batch": 441.63,
+    "h2d_us_per_batch": 17.41,
+    "kernel_us_per_batch": 266.62,
+    "d2h_us_per_batch": 10.26,
+    "poll_wait_us_per_batch": 41.55,
+    "prep_ms_total": 0.44,
+    "idle_ms_total": 29958.0,
+    "vram_allocated_mb": 46.8,
+    "nvidia_smi": {
+      "gpu_util_mean_pct": 0.23,
+      "vram_used_mean_mb": 295.9,
+      "power_mean_w": 75.94,
+      "n_samples": 30
+    },
+    "all_finite": true
+  },
+  "phaseC_nsys_12s": {
+    "available": true,
+    "key_lines": [
+      "     53.8      327,173,668     35,774    9,145.6    7,667.0     2,470    314,760      6,618.3  cudaMemcpyAsync          ",
+      "     19.0      115,722,883      4,474   25,865.6   25,473.0    10,002     83,336      9,881.6  cudaLaunchKernel         ",
+      "     14.9       90,583,184     22,389    4,045.9    3,524.0       515    149,782      2,943.3  cudaEventRecord          ",
+      "      4.4       26,754,810      7,740    3,456.7    2,883.0       583     31,236      2,207.9  cudaEventQuery           ",
+      "      2.5       14,918,130      4,487    3,324.7    2,918.0       741     39,289      2,533.3  cudaEventSynchronize     ",
+      "      0.0           19,304          9    2,144.9    1,384.0     1,218      5,378      1,551.2  cudaEventDestroy         ",
+      "      0.0            4,962          8      620.3      418.0       390      1,459        407.7  cudaEventCreate          ",
+      "      0.0            1,478          1    1,478.0    1,478.0     1,478      1,478          0.0  cudaEventCreateWithFlags ",
+      "    100.0      290,472,979      4,474  64,924.7  67,424.0    14,784    73,280      5,876.1  v4::cuda_detail::v4_batch_kernel_compact(v4::PreparedWorkQueueDescriptor, v4::SlabDeviceView, v4::T\u2026",
+      "     73.9       43,104,083  26,826   1,606.8     480.0       416   155,777      2,457.0  [CUDA memcpy Host-to-Device]",
+      "     26.1       15,248,439   8,948   1,704.1   1,344.0     1,088    14,592        607.9  [CUDA memcpy Device-to-Host]",
+      "    153.666  26,826     0.006     0.001     0.000     1.170        0.015  [CUDA memcpy Host-to-Device]",
+      "     65.157   8,948     0.007     0.001     0.000     0.031        0.008  [CUDA memcpy Device-to-Host]"
+    ]
+  }
+}

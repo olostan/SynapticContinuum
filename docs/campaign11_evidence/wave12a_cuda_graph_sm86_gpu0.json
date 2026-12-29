@@ -1,0 +1,13 @@
+{
+  "experiment": "c11_wave7b_cuda_graph_single_indiv",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "sm": "sm_86",
+  "l2_mib": 6,
+  "steps": 8000,
+  "strategies": [
+    {"name":"EAGER_MULTI_MEMCPY","us_per_step":35.6061,"speedup":1.0,"max_err":0.0},
+    {"name":"COALESCED_SINGLE_IO","us_per_step":15.863,"speedup":2.24461,"max_err":0},
+    {"name":"CUDA_GRAPH_SINGLE_STEP","us_per_step":15.5918,"speedup":2.28364,"max_err":0},
+    {"name":"PERSISTENT_L2_GRAPH_S16","us_per_step":2.51114,"speedup":14.1793,"max_err":0}
+  ]
+}

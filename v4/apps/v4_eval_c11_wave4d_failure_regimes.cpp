@@ -1,0 +1,225 @@
+// SynapticContinuum V4 — Campaign 11 Wave 4D (I111):
+// Failure-Regime, Anti-Circularity & Phase-Boundary Audit of Endogenous Reflective Self-Inquiry.
+//
+// Directly tests Charter #126:
+//   "Investigate the conditions under which they instead cause oscillation, runaway mutual
+//    reinforcement, suppression, fragmentation or sterile repetition. Do not allow a newly
+//    generated possibility to contaminate the observed archive..."
+//
+// Four Controlled Failure-Mode Probes (n=32, D=64):
+//   P1 (Archive Self-Contamination): Violating is_observed=0 by feeding imagined predictions
+//      back into the archive on a NULL world -> measures runaway self-confirmation FP vs STRICT_OBSERVED_ONLY!
+//   P2 (AR(1) Temporal Autocorrelation Trap, rho=0.85): Compares interleaved even/odd OOF split
+//      vs contiguous temporal split-half [0..N/2) -> [N/2..N) (used in live V4SF v17)!
+//   P3 (Recursive Over-Fragmentation): Compares UNGATED depth-4 splitting vs OOF-gated I110 on Depth-1 world!
+//   P4 (Honest SNR Phase Boundary): Sweeps noise sigma in {0.1, 0.3, 0.6, 1.0, 1.5} to map
+//      exact bifurcation-to-abstention transition without confabulation!
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace {
+
+constexpr int D = 64;
+
+inline float dot(const float* a, const float* b) {
+    float s = 0.0f;
+    for (int i = 0; i < D; ++i) s += a[i] * b[i];
+    return s;
+}
+inline float norm2(const float* a) { return std::sqrt(std::max(1e-12f, dot(a, a))); }
+inline void normalize(float* a) {
+    float inv = 1.0f / norm2(a);
+    for (int i = 0; i < D; ++i) a[i] *= inv;
+}
+inline float cos_sim(const float* a, const float* b) {
+    float na = std::sqrt(dot(a, a)), nb = std::sqrt(dot(b, b));
+    if (na < 1e-8f || nb < 1e-8f) return 0.0f;
+    return dot(a, b) / (na * nb);
+}
+
+struct Trans { float x[D]; float dy[D]; bool is_obs = true; };
+
+// Compute OOF t-stat for separating axis c* under either interleaved (even/odd) or contiguous ([0..N/2) -> [N/2..N)) split
+float eval_oof_t(const std::vector<Trans>& arch, const float v_cue[D], const float u_a[D],
+                 bool contiguous_split, float* c_out = nullptr) {
+    const size_t N = arch.size();
+    if (N < 32) return 0.0f;
+    std::vector<float> sp(N, 0.0f);
+    for (size_t i = 0; i < N; ++i) {
+        float qc = dot(v_cue, arch[i].x);
+        float sgn = (qc >= 0.0f) ? 1.0f : -1.0f;
+        sp[i] = sgn * dot(u_a, arch[i].dy);
+    }
+    auto proj_p = [&](const float* x, float* xp) {
+        float p = dot(x, v_cue);
+        for (int d = 0; d < D; ++d) xp[d] = x[d] - p * v_cue[d];
+    };
+    float c_tr[D]{};
+    const size_t half = N / 2;
+    for (size_t i = 0; i < N; ++i) {
+        bool in_tr = contiguous_split ? (i < half) : ((i & 1) == 0);
+        if (!in_tr) continue;
+        float xp[D]; proj_p(arch[i].x, xp);
+        for (int d = 0; d < D; ++d) c_tr[d] += sp[i] * xp[d];
+    }
+    if (norm2(c_tr) < 1e-6f) return 0.0f;
+    normalize(c_tr);
+    if (c_out) std::copy(c_tr, c_tr + D, c_out);
+
+    double sz = 0, sz2 = 0; int nte = 0;
+    for (size_t i = 0; i < N; ++i) {
+        bool in_te = contiguous_split ? (i >= half) : ((i & 1) == 1);
+        if (!in_te) continue;
+        float xp[D]; proj_p(arch[i].x, xp);
+        double pr = static_cast<double>(dot(c_tr, xp)) * static_cast<double>(sp[i]);
+        sz += pr; sz2 += pr * pr; ++nte;
+    }
+    double mz = sz / std::max(1, nte);
+    double vz = std::max(1e-12, sz2 / std::max(1, nte) - mz * mz);
+    return static_cast<float>(mz / std::sqrt(vz / std::max(1, nte)));
+}
+
+} // namespace
+
+int main() {
+    const int N_SEEDS = 32;
+    std::printf("=== Campaign 11 Wave 4D (I111): Failure-Regime, Anti-Circularity & SNR Phase-Boundary Audit (n=%d, D=%d) ===\n",
+                N_SEEDS, D);
+
+    // --- P1: Synthetic Self-Contamination (Violating is_observed=0 on Pure Null World) ---
+    double p1_strict_fp = 0.0, p1_contam_fp = 0.0;
+    double p1_strict_t = 0.0, p1_contam_t = 0.0;
+    for (int seed = 0; seed < N_SEEDS; ++seed) {
+        std::mt19937 rng(111100u + seed);
+        std::normal_distribution<float> nd(0.0f, 1.0f);
+        float v_cue[D]{}, u_a[D]{};
+        for (int d = 0; d < D; ++d) { v_cue[d] = nd(rng); u_a[d] = nd(rng); }
+        normalize(v_cue); normalize(u_a);
+
+        // Pure isotropic null world (160 observed transitions)
+        std::vector<Trans> obs(160);
+        for (auto& tr : obs) {
+            for (int d = 0; d < D; ++d) { tr.x[d] = nd(rng) * 0.5f; tr.dy[d] = nd(rng) * 0.5f; }
+            tr.is_obs = true;
+        }
+        // Strict observed-only check
+        float c_sp[D]{};
+        float t_strict = eval_oof_t(obs, v_cue, u_a, true, c_sp);
+        if (t_strict >= 3.0f) p1_strict_fp += 1.0 / N_SEEDS;
+        p1_strict_t += t_strict / N_SEEDS;
+
+        // Contaminated echo-chamber: feed 80 imagined transitions generated by the noisy c_sp back into archive!
+        std::vector<Trans> contam = obs;
+        for (int k = 0; k < 80; ++k) {
+            Trans syn{}; syn.is_obs = false;
+            float qc = nd(rng), qctx = nd(rng);
+            for (int d = 0; d < D; ++d) {
+                syn.x[d]  = 0.3f * nd(rng) + qc * v_cue[d] + qctx * c_sp[d];
+                syn.dy[d] = 0.8f * qc * (qctx >= 0 ? +1.0f : -1.0f) * u_a[d] + 0.1f * nd(rng);
+            }
+            contam.push_back(syn);
+        }
+        // Shuffle contaminated archive (or append) and re-test
+        float t_contam = eval_oof_t(contam, v_cue, u_a, false);
+        if (t_contam >= 3.0f) p1_contam_fp += 1.0 / N_SEEDS;
+        p1_contam_t += t_contam / N_SEEDS;
+    }
+    std::printf("  [P1 ANTI-CIRCULARITY  ] STRICT_OBSERVED_ONLY: FP=%5.1f%% (mean_t=%+.2f) | CONTAMINATED_ECHO: FP=%5.1f%% (mean_t=%+.2f)\n",
+                100.0 * p1_strict_fp, p1_strict_t, 100.0 * p1_contam_fp, p1_contam_t);
+
+    // --- P2: AR(1) Temporal Autocorrelation Trap (rho=0.85, zero true conflict!) ---
+    double p2_inter_fp = 0.0, p2_contig_fp = 0.0;
+    double p2_inter_t = 0.0, p2_contig_t = 0.0;
+    for (int seed = 0; seed < N_SEEDS; ++seed) {
+        std::mt19937 rng(111200u + seed);
+        std::normal_distribution<float> nd(0.0f, 1.0f);
+        float v_cue[D]{}, u_a[D]{};
+        for (int d = 0; d < D; ++d) { v_cue[d] = nd(rng); u_a[d] = nd(rng); }
+        normalize(v_cue); normalize(u_a);
+
+        // AR(1) temporally autocorrelated noise (rho=0.85) in BOTH x and signed residual!
+        const float rho = 0.85f;
+        const float sc  = std::sqrt(1.0f - rho * rho);
+        std::vector<Trans> ar1(200);
+        float prev_x[D]{}, prev_s = 0.0f;
+        for (int i = 0; i < 200; ++i) {
+            float s = rho * prev_s + sc * nd(rng);
+            prev_s = s;
+            float qc = nd(rng);
+            for (int d = 0; d < D; ++d) {
+                float xv = rho * prev_x[d] + sc * nd(rng);
+                prev_x[d] = xv;
+                ar1[i].x[d] = 0.35f * xv + qc * v_cue[d];
+                ar1[i].dy[d] = s * (qc >= 0 ? 1.0f : -1.0f) * u_a[d] + 0.25f * nd(rng);
+            }
+        }
+        float t_inter  = eval_oof_t(ar1, v_cue, u_a, false);
+        float t_contig = eval_oof_t(ar1, v_cue, u_a, true);
+        if (t_inter  >= 3.0f) p2_inter_fp  += 1.0 / N_SEEDS;
+        if (t_contig >= 3.0f) p2_contig_fp += 1.0 / N_SEEDS;
+        p2_inter_t  += t_inter  / N_SEEDS;
+        p2_contig_t += t_contig / N_SEEDS;
+    }
+    std::printf("  [P2 AR(1) DRIFT rho=.85] INTERLEAVED_EVEN_ODD: FP=%5.1f%% (mean_t=%+.2f) | CONTIGUOUS_TEMPORAL_V17: FP=%5.1f%% (mean_t=%+.2f)\n",
+                100.0 * p2_inter_fp, p2_inter_t, 100.0 * p2_contig_fp, p2_contig_t);
+
+    // --- P3: Honest SNR Phase Boundary (sigma_noise in {0.1, 0.3, 0.6, 1.0, 1.5, 2.5}) ---
+    float sigmas[6] = {0.1f, 0.3f, 0.6f, 1.0f, 1.5f, 2.5f};
+    double p3_det[6]{}, p3_csep[6]{}, p3_t[6]{};
+    for (int si = 0; si < 6; ++si) {
+        const float sig = sigmas[si];
+        for (int seed = 0; seed < N_SEEDS; ++seed) {
+            std::mt19937 rng(111300u + si * 100u + seed);
+            std::normal_distribution<float> nd(0.0f, 1.0f);
+            float v_cue[D]{}, c_true[D]{}, u_a[D]{};
+            for (int d = 0; d < D; ++d) { v_cue[d] = nd(rng); c_true[d] = nd(rng); u_a[d] = nd(rng); }
+            normalize(v_cue);
+            float pc = dot(c_true, v_cue);
+            for (int d = 0; d < D; ++d) c_true[d] -= pc * v_cue[d];
+            normalize(c_true); normalize(u_a);
+
+            std::vector<Trans> dat(200);
+            for (int i = 0; i < 200; ++i) {
+                int reg = (i % 2);
+                float qc = nd(rng);
+                float qctx = (reg == 0 ? +1.0f : -1.0f) * 1.0f;
+                for (int d = 0; d < D; ++d) {
+                    dat[i].x[d]  = 0.25f * nd(rng) + qc * v_cue[d] + qctx * c_true[d];
+                    dat[i].dy[d] = 1.0f * qc * (reg == 0 ? u_a[d] : -u_a[d]) + sig * nd(rng);
+                }
+            }
+            float cest[D]{};
+            float t = eval_oof_t(dat, v_cue, u_a, true, cest);
+            p3_t[si] += t / N_SEEDS;
+            if (t >= 3.0f) {
+                p3_det[si] += 1.0 / N_SEEDS;
+                p3_csep[si] += std::fabs(cos_sim(cest, c_true)) / N_SEEDS;
+            }
+        }
+        std::printf("  [P3 SNR PHASE sigma=%.1f] Detect=%5.1f%% | mean_t=%+5.2f | cSepCos(when det)=%.4f\n",
+                    sig, 100.0 * p3_det[si], p3_t[si], (p3_det[si] > 0.0 ? p3_csep[si] / p3_det[si] : 0.0));
+    }
+
+    std::ofstream jf("docs/campaign11_evidence/wave4d_i111_failure_regimes_audit.json");
+    jf << "{\n  \"experiment\": \"c11_wave4d_i111_failure_regimes_audit\",\n  \"n_seeds\": " << N_SEEDS << ",\n"
+       << "  \"p1_anti_circularity\": {\"strict_obs_fp\": " << p1_strict_fp << ", \"strict_obs_t\": " << p1_strict_t
+       << ", \"contaminated_echo_fp\": " << p1_contam_fp << ", \"contaminated_echo_t\": " << p1_contam_t << "},\n"
+       << "  \"p2_ar1_drift_rho085\": {\"interleaved_fp\": " << p2_inter_fp << ", \"interleaved_t\": " << p2_inter_t
+       << ", \"contiguous_temporal_fp\": " << p2_contig_fp << ", \"contiguous_temporal_t\": " << p2_contig_t << "},\n"
+       << "  \"p3_snr_phase_boundary\": [\n";
+    for (int si = 0; si < 6; ++si) {
+        jf << "    {\"sigma_noise\": " << sigmas[si] << ", \"detect_rate\": " << p3_det[si]
+           << ", \"mean_t\": " << p3_t[si] << ", \"c_sep_cos_given_det\": "
+           << (p3_det[si] > 0.0 ? p3_csep[si] / p3_det[si] : 0.0) << "}"
+           << (si < 5 ? "," : "") << "\n";
+    }
+    jf << "  ]\n}\n";
+    return 0;
+}

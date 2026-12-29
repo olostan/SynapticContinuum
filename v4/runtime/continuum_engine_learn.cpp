@@ -1624,6 +1624,20 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c09_blind_spot_score\":" << m.c09_blind_spot_score
        << ",\"c10_cf_hole_active\":" << m.c10_cf_hole_active
        << ",\"c10_geom_inquiries\":" << m.c10_geom_inquiries
+       << ",\"c11_refl_bifurcations\":" << m.c11_refl_bifurcations
+       << ",\"c11_refl_inadequacy\":" << m.c11_refl_inadequacy
+       << ",\"c11_refl_pred_hits\":" << m.c11_refl_pred_hits
+       << ",\"c11_refl_inquiries\":" << m.c11_refl_inquiries
+       << ",\"c11_novel_consolidations\":" << m.c11_novel_consolidations
+       << ",\"c11_readmission_turnover\":" << m.c11_readmission_turnover
+       << ",\"c11_metabolic_sweeps\":" << m.c11_metabolic_sweeps
+       << ",\"c11_earned_quiet_ticks\":" << m.c11_earned_quiet_ticks
+       << ",\"c11_migrated_from_v16\":" << m.c11_migrated_from_v16
+       << ",\"c11_depth2_bifurcations\":" << m.c11_depth2_bifurcations
+       << ",\"c11_productive_sweeps\":" << m.c11_productive_sweeps
+       << ",\"c11_qmc_reg_0\":" << m.c11_qmc_reg_0
+       << ",\"c11_qmc_reg_1\":" << m.c11_qmc_reg_1
+       << ",\"c11_qmc_reg_2\":" << m.c11_qmc_reg_2
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

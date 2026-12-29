@@ -282,6 +282,8 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     sigcfg.c08_calibrated_recon = cfg_.c08_calibrated_recon;
     sigcfg.c09_func_geom = cfg_.c09_func_geom;
     sigcfg.c09_op_sham = cfg_.c09_op_sham;
+    sigcfg.c11_reflective = cfg_.c11_reflective;
+    sigcfg.c11_allow_v16_migration = cfg_.c11_allow_v16_migration;
     sigcfg.sever_coupling = cfg_.c06_sever_coupling;
     sigcfg.freeze_disposition = cfg_.c06_freeze_disp || cfg_.freeze_learning;
     sigcfg.inhibit_silence = cfg_.c04_sig_inhibit_silence || cfg_.inhibit_endogenous_prop;
@@ -504,6 +506,10 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     current_sim_ms_.store(sim_clock_ms_, std::memory_order_relaxed);
     current_lifetime_ms_.store(lifetime_offset_ms_, std::memory_order_relaxed);
     last_step_elapsed_ms_ = 0ULL;
+    // E1: Restore prior real-observation lifetime watermark (0ULL at birth; >0ULL ONLY if prior real obs occurred!)
+    last_real_obs_lifetime_ms_ = (restored && significance_field_)
+                                     ? significance_field_->latest_real_obs_lifetime_ms()
+                                     : 0ULL;
 
     if (restored) {
         // Finding #3: Prospective transition ONLY when --world-split or --n-tracks was explicitly given.
@@ -566,11 +572,11 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
                 }
             }
         }
+        if (cfg_.world_reset_cursor && c02_world_ && c02_world_->loaded()) {
+            c02_world_->reset_cursor();
+            c02_world_->set_release_seq_floor(last_rel_seq_, sim_clock_ms_);
+        }
         if (!cfg_.fork_from_dir.empty()) {
-            if (cfg_.world_reset_cursor && c02_world_ && c02_world_->loaded()) {
-                c02_world_->reset_cursor();
-                c02_world_->set_release_seq_floor(last_rel_seq_, sim_clock_ms_);
-            }
             organ_hub_->abandon_inherited_waits();
             std::lock_guard<std::mutex> flk(frontiers_mu_);
             for (auto& fd : frontiers_) {
@@ -1051,8 +1057,9 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
     if (lane_alloc_->is_lane_paused(static_cast<size_t>(RuntimeLane::INGRESS))) return;
     if (c02_world_ && c02_world_->loaded()) {
         const bool in_sil = c02_world_->in_silence_window(sim_clock_ms_) ||
-                            (cfg_.c08_self_dev && last_real_obs_sim_ms_ > 0ULL &&
-                             sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL);
+                            (cfg_.c08_self_dev &&
+                             ((last_real_obs_sim_ms_ > 0ULL && sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL) ||
+                              (last_real_obs_lifetime_ms_ > 0ULL && lifetime_ms > last_real_obs_lifetime_ms_ + 4000ULL)));
         {
             std::lock_guard<std::mutex> lk(stats_mu_);
             metrics_.in_silence = in_sil;
@@ -2625,6 +2632,11 @@ ModelBankSnapshot ContinuumEngine::snapshot_published_models() const {
 bool ContinuumEngine::has_ready_work(uint64_t elapsed_ms) const {
     const uint64_t lifetime_ms = lifetime_offset_ms_ + elapsed_ms;
     if (has_any_inflight()) return true;
+    if (cfg_.c11_reflective && significance_field_ && significance_field_->enabled() &&
+        !inhibit_endogenous_prop_.load(std::memory_order_relaxed) &&
+        significance_field_->has_lawful_internal_work(lifetime_ms)) {
+        return true;
+    }
     std::lock_guard<std::mutex> flk(frontiers_mu_);
     for (const auto& fd : frontiers_) {
         if (fd.status == FrontierStatus::READY ||
@@ -2707,9 +2719,11 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         in_sil_now = (c02_world_ && c02_world_->loaded())
                          ? c02_world_->in_silence_window(sim_clock_ms_)
                          : world_->in_silence_window(sim_clock_ms_);
-        if (cfg_.c08_self_dev && last_real_obs_sim_ms_ > 0ULL &&
-            sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL) {
-            // C08: Intrinsic end-of-corpus silence detection (zero external silence flag required!)
+        if (cfg_.c08_self_dev &&
+            ((last_real_obs_sim_ms_ > 0ULL && sim_clock_ms_ > last_real_obs_sim_ms_ + 4000ULL) ||
+             (last_real_obs_lifetime_ms_ > 0ULL && lifetime_ms > last_real_obs_lifetime_ms_ + 4000ULL))) {
+            // C08/E1: Intrinsic end-of-corpus or restored-individual silence detection (same-domain physical clock;
+            // never triggers at birth because both watermarks are 0ULL until a genuine real observation occurs!)
             in_sil_now = true;
         }
         if (organ_hub_) organ_hub_->set_external_queries_enabled(!in_sil_now);
@@ -2725,6 +2739,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         if (metrics_.observed_ingested > last_obs_ingested_count_) {
             last_obs_ingested_count_ = metrics_.observed_ingested;
             last_real_obs_sim_ms_ = sim_clock_ms_;
+            last_real_obs_lifetime_ms_ = lifetime_ms;
         }
     }
     if (!cfg_.organ_hints_jsonl.empty()) {
@@ -3496,12 +3511,51 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
     }
 
     if (significance_field_ && significance_field_->enabled() &&
-        !inhibit_endogenous_prop_.load(std::memory_order_relaxed) &&
-        (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL)) {
-        last_sig_sweep_ms_ = lifetime_ms;
-        auto rev = significance_field_->maybe_retrograde_sweep(lifetime_ms, last_rel_seq_);
-        if (rev.revived) {
-            maybe_revive_dormant_endogenous(lifetime_ms, rev);
+        !inhibit_endogenous_prop_.load(std::memory_order_relaxed)) {
+        bool run_sig_sweep = false;
+        bool fast_lane_sweep = false;
+        if (cfg_.c11_reflective) {
+            // C11 (I105/B2): Work-driven real-time metabolism with per-bank eligibility!
+            // Fast-lane sweeps dispatch ONLY on eligible quiet banks; gentle 100ms heartbeat maintains baseline C08/C09.
+            const bool lawful = significance_field_->has_lawful_internal_work(lifetime_ms);
+            if (lawful) {
+                if (cfg_.c11_max_metabolic_hz == 0u) {
+                    run_sig_sweep = true;
+                    fast_lane_sweep = true;
+                } else {
+                    const uint64_t now_us = static_cast<uint64_t>(
+                        std::chrono::duration_cast<std::chrono::microseconds>(
+                            std::chrono::steady_clock::now().time_since_epoch()).count());
+                    const uint64_t min_gap_us = 1000000ULL / static_cast<uint64_t>(cfg_.c11_max_metabolic_hz);
+                    if (last_metabolic_sweep_us_ == 0ULL || now_us >= last_metabolic_sweep_us_ + min_gap_us) {
+                        last_metabolic_sweep_us_ = now_us;
+                        run_sig_sweep = true;
+                        fast_lane_sweep = true;
+                    }
+                }
+            } else {
+                // Only count genuine earned quiet during silence (never conflate active sensory-intake gating!)
+                {
+                    std::lock_guard<std::mutex> qlk(stats_mu_);
+                    if (metrics_.in_silence) metrics_.c11_earned_quiet_ticks += 1ULL;
+                }
+                if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL) {
+                    run_sig_sweep = true;
+                }
+            }
+        } else if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL) {
+            run_sig_sweep = true;
+        }
+        if (run_sig_sweep) {
+            last_sig_sweep_ms_ = lifetime_ms;
+            auto rev = significance_field_->maybe_retrograde_sweep(lifetime_ms, last_rel_seq_, fast_lane_sweep);
+            {
+                std::lock_guard<std::mutex> mlk(stats_mu_);
+                metrics_.c11_metabolic_sweeps += 1ULL;
+            }
+            if (rev.revived) {
+                maybe_revive_dormant_endogenous(lifetime_ms, rev);
+            }
         }
     }
 
@@ -3745,6 +3799,18 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c09_blind_spot_score = sfs.c09_blind_spot_score;
         metrics_.c10_cf_hole_active = sfs.c10_cf_hole_active;
         metrics_.c10_geom_inquiries = sfs.c10_geom_inquiries;
+        metrics_.c11_refl_bifurcations = sfs.c11_refl_bifurcations;
+        metrics_.c11_refl_inadequacy = sfs.c11_refl_inadequacy;
+        metrics_.c11_refl_pred_hits = sfs.c11_refl_pred_hits;
+        metrics_.c11_refl_inquiries = sfs.c11_refl_inquiries;
+        metrics_.c11_novel_consolidations = sfs.c11_novel_consolidations;
+        metrics_.c11_readmission_turnover = sfs.c11_readmission_turnover;
+        metrics_.c11_migrated_from_v16 = sfs.c11_migrated_from_v16;
+        metrics_.c11_depth2_bifurcations = sfs.c11_depth2_bifurcations;
+        metrics_.c11_productive_sweeps = sfs.c11_productive_sweeps;
+        metrics_.c11_qmc_reg_0 = sfs.c11_qmc_regime_hist[0];
+        metrics_.c11_qmc_reg_1 = sfs.c11_qmc_regime_hist[1];
+        metrics_.c11_qmc_reg_2 = sfs.c11_qmc_regime_hist[2];
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

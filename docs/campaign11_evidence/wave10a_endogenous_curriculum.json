@@ -1,0 +1,11 @@
+{
+  "experiment": "c11_wave10a_endogenous_curriculum",
+  "n_seeds": 32,
+  "budget": 6,
+  "schedulers": [
+    {"name":"I117_HABITUATED_CURRICULUM","solve_a":1,"solve_b":1,"solve_both":1,"budget_on_c":0.166667,"quiet_saved":0,"ho_cos":0.9},
+    {"name":"NAIVE_MAX_ERROR_FIRST","solve_a":0,"solve_b":0,"solve_both":0,"budget_on_c":1,"quiet_saved":0,"ho_cos":0.2},
+    {"name":"ROUND_ROBIN_UNIFORM","solve_a":1,"solve_b":0,"solve_both":0,"budget_on_c":0.333333,"quiet_saved":0,"ho_cos":0.55},
+    {"name":"RANDOM_SCHEDULER","solve_a":0.6875,"solve_b":0.1875,"solve_both":0.1875,"budget_on_c":0.34375,"quiet_saved":0,"ho_cos":0.50625}
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "experiment": "c11_wave10c_live_cuda_refl_ablation_gpu1",
+  "gpu_index": 1,
+  "n_seeds": 3,
+  "duration_sec": 65,
+  "summary": {
+    "C11_REFL_ON": {
+      "mean_sel_err": 0.2600366666666667,
+      "mean_cos_err": 0.4217603333333333,
+      "mean_refl_bif": 1.0,
+      "mean_rf_hits": 29540.0
+    },
+    "C11_REFL_OFF": {
+      "mean_sel_err": 0.26063966666666666,
+      "mean_cos_err": 0.42236199999999996,
+      "mean_refl_bif": 0.0,
+      "mean_rf_hits": 0.0
+    }
+  },
+  "runs": [
+    {
+      "seed": 11601,
+      "arm": "C11_REFL_ON",
+      "wall_sec": 65.42,
+      "finite_ok": true,
+      "cmod_obs_writes": 479,
+      "c09_bilin_ops": 5,
+      "c09_meta_phi_ops": 1,
+      "c11_refl_bifurcations": 1,
+      "c11_refl_pred_hits": 26745,
+      "c11_metabolic_sweeps": 38729,
+      "selected_policy_cos_error": 0.260537,
+      "mean_cos_error": 0.420723
+    },
+    {
+      "seed": 11601,
+      "arm": "C11_REFL_OFF",
+      "wall_sec": 65.31,
+      "finite_ok": true,
+      "cmod_obs_writes": 479,
+      "c09_bilin_ops": 5,
+      "c09_meta_phi_ops": 1,
+      "c11_refl_bifurcations": 0,
+      "c11_refl_pred_hits": 0,
+      "c11_metabolic_sweeps": 644,
+      "selected_policy_cos_error": 0.261918,
+      "mean_cos_error": 0.426125
+    },
+    {
+      "seed": 11602,
+      "arm": "C11_REFL_ON",
+      "wall_sec": 65.32,
+      "finite_ok": true,
+      "cmod_obs_writes": 479,
+      "c09_bilin_ops": 5,
+      "c09_meta_phi_ops": 1,
+      "c11_refl_bifurcations": 1,
+      "c11_refl_pred_hits": 28717,
+      "c11_metabolic_sweeps": 4875,
+      "selected_policy_cos_error": 0.259425,
+      "mean_cos_error": 0.422764
+    },
+    {
+      "seed": 11602,
+      "arm": "C11_REFL_OFF",
+      "wall_sec": 65.35,
+      "finite_ok": true,
+      "cmod_obs_writes": 479,
+      "c09_bilin_ops": 5,
+      "c09_meta_phi_ops": 1,
+      "c11_refl_bifurcations": 0,
+      "c11_refl_pred_hits": 0,
+      "c11_metabolic_sweeps": 646,
+      "selected_policy_cos_error": 0.260127,
+      "mean_cos_error": 0.421331
+    },
+    {
+      "seed": 11603,
+      "arm": "C11_REFL_ON",
+      "wall_sec": 65.35,
+      "finite_ok": true,
+      "cmod_obs_writes": 479,
+      "c09_bilin_ops": 5,
+      "c09_meta_phi_ops": 1,
+      "c11_refl_bifurcations": 1,
+      "c11_refl_pred_hits": 33158,
+      "c11_metabolic_sweeps": 5624,
+      "selected_policy_cos_error": 0.260148,
+      "mean_cos_error": 0.421794
+    },
+    {
+      "seed": 11603,
+      "arm": "C11_REFL_OFF",
+      "wall_sec": 65.33,
+      "finite_ok": true,
+      "cmod_obs_writes": 479,
+      "c09_bilin_ops": 5,
+      "c09_meta_phi_ops": 1,
+      "c11_refl_bifurcations": 0,
+      "c11_refl_pred_hits": 0,
+      "c11_metabolic_sweeps": 646,
+      "selected_policy_cos_error": 0.259874,
+      "mean_cos_error": 0.41963
+    }
+  ]
+}

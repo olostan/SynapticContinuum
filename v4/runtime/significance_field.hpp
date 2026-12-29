@@ -83,6 +83,8 @@ struct SignificanceConfig {
     bool       c09_func_geom      = false;               // C09 (I76+I77+I78): Active Functional Geometry — bilinear ops, Phi(x) lens, commutator J, sparse durable readout, async local rest & merge
     bool       c09_op_sham        = false;               // C09 causal control: random orthonormal sham bilinear operators & Phi(x) lens
     bool       c10_learned_epist_disp = false;           // C10 (I94): plastic 3-stance epistemic disposition (ASK_NOW / WAIT_INTERNAL / ABSTAIN_QUIET) with LC-NE surprise modulation
+    bool       c11_reflective         = false;           // C11 (I104+I105): endogenous predictive interference, physical-time SHY, novelty/turnover separation & work-driven earned quiet
+    bool       c11_allow_v16_migration = false;          // C11 (I107): explicit opt-in audited V4SF v16 -> v17 developmental migration (never silent!)
     bool       sever_coupling     = false; // C06 causal ablation: sever cross-assembly C_jk while keeping local m_k
     bool       freeze_disposition = false; // C06 causal ablation: freeze disposition updates post-fork
     float      expr_threshold     = 0.28f; // C06: native prelinguistic expressive event threshold (below => quiet)
@@ -214,6 +216,22 @@ struct SignificanceStats {
     uint64_t c10_epist_abstains      = 0;     // C10 (I94): learned ABSTAIN_QUIET epistemic abstentions
     float    c10_epist_ask_prob      = 1.0f;  // C10 (I94): current P(ASK_NOW) across active banks
     uint64_t max_public_release_seq  = 0;
+    // --- Campaign 11 (V4SF v17) tail fields: appended strictly after v16 ABI for audited v16->v17 migration! ---
+    uint32_t c11_refl_bifurcations   = 0u;    // C11 (I104): active endogenous predictive-interference mutual-transformation nodes (is_observed=0)
+    uint32_t c11_refl_inadequacy     = 0u;    // C11 (I104): 1 if unresolved bimodal conflict recognized as epistemic inadequacy (preserved alternatives)
+    uint64_t c11_refl_pred_hits      = 0;     // C11 (I104): foreground queries refined by bifurcated reflective operators
+    uint64_t c11_refl_inquiries      = 0;     // C11 (I104): native external inquiries originated from reflective epistemic inadequacy (origin=3)
+    uint64_t c11_novel_consolidations = 0;    // C11 (I103): SimHash-novel durable consolidations (distinct from re-admission churn)
+    uint64_t c11_readmission_turnover = 0;    // C11 (I103): durable re-admissions matching previously consolidated trace signatures
+    uint64_t c11_metabolic_sweeps    = 0;     // C11 (I105): total lawful internal metabolic sweeps executed
+    uint64_t c11_earned_quiet_checks = 0;     // C11 (I105): times field reported genuine earned quiet (no lawful pending work)
+    uint32_t c11_migrated_from_v16   = 0u;    // C11 (I107): 1 if restored via explicit audited V4SF v16 -> v17 migration
+    uint32_t c11_pad_stats           = 0u;    // V4SF v17 core-header alignment (preserved byte-exact for VC11 v1/v2 framing)
+    // Extension fields persisted inside "VC11" v2 trailer (NOT in core v17 header):
+    uint32_t c11_depth2_bifurcations = 0u;    // C11 (I118): endogenous Depth-2 recursive reflective bifurcations
+    uint64_t c11_productive_sweeps   = 0;     // C11 (I119): sweeps that produced actual state-changing work (vs empty attempts)
+    uint64_t c11_qmc_regime_hist[3]{};        // C11 (I119/B3): per-regime QMC selection histogram (detects QMC collapse!)
+    uint64_t c11_elig_reason_counts[5]{};     // C11 (I119/B2): 0=quiet/gated, 1=dirty_basis, 2=dirty_refl, 3=concern, 4=shy
 };
 
 // C06: Read-only diagnostic & microscope snapshot of the evoked disposition for a cue
@@ -255,7 +273,7 @@ struct NativeInquiryProposal {
     bool     wants_to_inquire = false;
     uint8_t  scope_bucket     = 0u;
     uint32_t time_domain_id   = 1u;
-    uint8_t  inquiry_origin   = 0u; // 0=C05_CONCERN, 1=I88_BLIND_SPOT, 2=I96_COUNTERFACTUAL_HOLE
+    uint8_t  inquiry_origin   = 0u; // 0=C05_CONCERN, 1=I88_BLIND_SPOT, 2=I96_COUNTERFACTUAL_HOLE, 3=I104_REFL_INADEQUACY
     uint8_t  epistemic_stance = 0u; // C10 (I94): 0=ASK_NOW, 1=WAIT_INTERNAL, 2=ABSTAIN_QUIET
     float    urgency          = 0.0f;
     float    tension          = 0.0f;
@@ -326,7 +344,7 @@ public:
                                      uint64_t lifetime_ms,
                                      uint64_t max_public_release_seq);
 
-    RetroRevivalResult maybe_retrograde_sweep(uint64_t lifetime_ms, uint64_t seq_cap);
+    RetroRevivalResult maybe_retrograde_sweep(uint64_t lifetime_ms, uint64_t seq_cap, bool fast_lane_only = false);
 
     // C05: Native, content-bearing inquiry proposal (returns wants_to_inquire=false for legitimate quiet).
     NativeInquiryProposal query_native_inquiry(uint64_t lifetime_ms,
@@ -501,6 +519,21 @@ public:
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
+    // C11 (I105/B2): Returns true when at least one eligible quiet bank has genuine executable internal work.
+    bool has_lawful_internal_work(uint64_t lifetime_ms) const;
+    // C11 (B3): Precision-safe 64-bit golden-ratio Weyl QMC sequence (zero float32 collapse at any tick!)
+    static float precision_safe_qmc(uint64_t tick) {
+        const uint64_t phase64 = tick * 0x9E3779B97F4A7C15ULL;
+        return static_cast<float>(phase64 >> 40) * (1.0f / 16777216.0f);
+    }
+    // C11 (I104): Surgical causal intervention — severs reflective mutual transformation while preserving
+    // Stage-1 bilin_ops, Meta-Phi, durable_bank, and archive intact!
+    bool ablate_reflective_interference(uint8_t scope_bucket = 1u, uint32_t time_domain_id = 1u);
+    bool ablate_depth2_reflective(uint8_t scope_bucket = 1u, uint32_t time_domain_id = 1u);
+    uint64_t latest_real_obs_lifetime_ms() const;
+    // C11 (I108): Read-only inspector returning the 256D-lifted reflective separating direction c_sep
+    // (or inadequacy direction if regime==2) for scientific evaluation of second-order inquiry geometry.
+    bool get_reflective_c_sep_256(uint8_t scope_bucket, uint32_t time_domain_id, float out_c256[V4_DIM]) const;
     bool export_device_snapshot(uint32_t time_domain_id,
                                 uint8_t scope_kind,
                                 DeviceSigBankSnapshot& out) const;
@@ -855,11 +888,54 @@ private:
         uint8_t                      pad_v13[3]{};
         // C07 (I56): Sustained Dormant Interests & Endogenous Predictive Reconsideration
         ReflectiveInterestField      recon{};
+        // C11 (I104+I105+I103): Endogenous Predictive Interference, Physical-Time SHY & Novelty Tracking
+        static constexpr size_t      kMaxReflNodes = 4u;
+        static constexpr size_t      kMaxSeenSigs  = 256u;
+        struct ReflectiveBifurcNode {
+            float    v_a[kCDim]{};
+            float    u_a[kCDim]{};
+            float    u_a_256[V4_DIM]{};
+            float    sigma_a        = 0.0f;
+            float    v_b[kCDim]{};
+            float    u_b[kCDim]{};
+            float    u_b_256[V4_DIM]{};
+            float    sigma_b        = 0.0f;
+            float    c_sep[kCDim]{};
+            float    c_mx[kCDim]{};     // C11 (B1): exact training-frame cue centroid for matched readout coordinates!
+            float    c_mean         = 0.0f;
+            float    c_std          = 1.0f;
+            float    t_oof          = 0.0f;
+            float    conflict_score = 0.0f;
+            uint64_t op_id          = 0ULL;
+            uint64_t parent_op_id   = 0ULL; // C11 (I118): parent op_id if depth==2 recursive reflective child
+            uint8_t  regime         = 0u;   // 1=INTERNAL_BIFURCATED, 2=INADEQUACY_PRESERVED
+            uint8_t  is_observed    = 0u;   // STRICT non-circularity invariant: ALWAYS 0!
+            uint8_t  active         = 0u;
+            uint8_t  depth          = 1u;   // C11 (I118): 1=Stage-1 lens split, 2=endogenous child split
+            uint8_t  settled        = 0u;   // C11 (I118): 1 once endogenous Depth-2/Regime-2 check finished -> earned quiet
+            uint8_t  parent_side    = 0u;   // C11 (I118): 0=pos branch, 1=neg branch of parent_op_id
+            uint8_t  pad[2]{};
+        };
+        ReflectiveBifurcNode         c11_refl_nodes[kMaxReflNodes]{};
+        uint32_t                     c11_refl_count              = 0u;
+        uint8_t                      c11_refl_dirty              = 0u;
+        uint8_t                      c11_refl_inadequacy_active  = 0u;
+        uint8_t                      c11_pad_r[2]{};
+        float                        c11_refl_inad_score         = 0.0f;
+        uint32_t                     c11_refl_revisits           = 0u;
+        uint64_t                     c11_refl_source_seq         = 0ULL;
+        uint64_t                     c11_refl_basis_gen          = 0ULL;
+        float                        c11_refl_query_256[V4_DIM]{};
+        uint64_t                     c11_last_shy_ms             = 0ULL;
+        uint64_t                     c11_seen_sigs[kMaxSeenSigs]{};
+        uint32_t                     c11_seen_sig_count          = 0u;
+        uint32_t                     c11_seen_sig_cursor         = 0u;
     };
 
     ContextBank* find_bank_locked(uint8_t sb, uint32_t td);
     const ContextBank* find_bank_locked(uint8_t sb, uint32_t td) const;
     ContextBank* get_or_create_bank_locked(uint8_t sb, uint32_t td);
+    bool bank_has_lawful_work_locked(const ContextBank& b, uint64_t lifetime_ms, uint8_t* out_reason = nullptr) const;
 
     static void update_mu(ContextBank& b, const float z[V4_DIM]);
     void proj_c(const ContextBank& b, const float z[V4_DIM], float out[kCDim]) const;
@@ -945,6 +1021,7 @@ private:
     mutable std::atomic<uint64_t> atomic_bilin_pred_hits_{0ULL};
     mutable std::atomic<uint64_t> atomic_durable_read_hits_{0ULL};
     mutable std::atomic<uint64_t> atomic_meta_phi_pred_hits_{0ULL};
+    mutable std::atomic<uint64_t> atomic_c11_refl_pred_hits_{0ULL};
     std::atomic<uint64_t>         bank_version_{1ULL}; // Wave 5: versioned device-resident GPU snapshot counter
 };
 

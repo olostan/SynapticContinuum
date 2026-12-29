@@ -1,0 +1,41 @@
+{
+  "wave": "16B",
+  "experiment": "e1_restored_zero_obs_silence_and_independent_telemetry_cadence",
+  "backend": "cpu",
+  "step1_active_25s": {
+    "observed_ingested": 83,
+    "cmod_obs_writes": 70,
+    "organ_queries_dispatched": 9,
+    "lifetime_ms": 24999,
+    "finite_ok": true
+  },
+  "step2_restored_zero_obs_25s": {
+    "observed_ingested": 0,
+    "in_silence": true,
+    "organ_queries_dispatched_cumulative": 9,
+    "new_organ_queries_during_restored_silence": 0,
+    "native_actions_dispatched_cumulative": 0,
+    "c11_earned_quiet_ticks": 22505,
+    "c11_metabolic_sweeps": 250,
+    "c11_productive_sweeps": 200,
+    "finite_ok": true,
+    "i119_microscope": {
+      "status": "OK",
+      "n_windows": 3,
+      "label_counts": {
+        "PRODUCTIVE_DEVELOPMENT": 3,
+        "GENUINE_EARNED_QUIET": 0,
+        "SCHEDULER_SPIN_PLATEAU": 0,
+        "QMC_DEGENERATION_COLLAPSE": 0,
+        "REPEATED_TURNOVER_CHURN": 0
+      },
+      "first_spin_sec": null,
+      "first_qmc_collapse_sec": null
+    }
+  },
+  "step3_birth_control_10s": {
+    "observed_ingested": 53,
+    "in_silence": false,
+    "finite_ok": true
+  }
+}

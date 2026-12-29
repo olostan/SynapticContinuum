@@ -1,0 +1,10 @@
+{
+  "experiment": "c11_wave2a_i105_realtime_metabolism",
+  "n_seeds": 16,
+  "physical_silence_sec": 4,
+  "arms": [
+    {"budget": "LOW_1x_4sw", "sweeps": 4, "decoupled": {"resolved_frac": 0.333333, "ho_cos": 0.283238, "mem_strength_4s": 0.818731, "active_sweeps": 4, "earned_quiet_frac": 0, "tv_fp": 0}, "naive_tick": {"resolved_frac": 0.333333, "ho_r2": 0.227576, "mem_strength_4s": 0.818731, "active_sweeps": 4, "earned_quiet_frac": 0, "tv_fp": 0}},
+    {"budget": "MED_4x_16sw", "sweeps": 16, "decoupled": {"resolved_frac": 1, "ho_cos": 0.850009, "mem_strength_4s": 0.818731, "active_sweeps": 14, "earned_quiet_frac": 0.125, "tv_fp": 0}, "naive_tick": {"resolved_frac": 1, "ho_r2": 0.487792, "mem_strength_4s": 0.449329, "active_sweeps": 16, "earned_quiet_frac": 0, "tv_fp": 0}},
+    {"budget": "HIGH_16x_64sw", "sweeps": 64, "decoupled": {"resolved_frac": 1, "ho_cos": 0.850009, "mem_strength_4s": 0.818731, "active_sweeps": 14, "earned_quiet_frac": 0.78125, "tv_fp": 0}, "naive_tick": {"resolved_frac": 1, "ho_r2": 0.0557519, "mem_strength_4s": 0.0407623, "active_sweeps": 64, "earned_quiet_frac": 0, "tv_fp": 0}}
+  ]
+}

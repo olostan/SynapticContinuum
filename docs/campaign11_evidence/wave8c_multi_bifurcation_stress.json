@@ -1,0 +1,5 @@
+{
+  "experiment": "c11_wave8c_multi_bifurcation_stress",
+  "era1_world_a": {"refl_bif":1,"dcos_refl":0.584464,"dcos_no_refl":0.583691},
+  "era2_world_a_and_b": {"refl_bif":2,"bops":5,"mphi":2,"world_a_dcos_refl":0.430035,"world_a_dcos_no_refl":0.426927,"world_b_dcos_refl":0.429511,"world_b_dcos_no_refl":0.426682}
+}

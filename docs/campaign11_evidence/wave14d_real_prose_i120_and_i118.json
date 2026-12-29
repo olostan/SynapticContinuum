@@ -1,0 +1,15 @@
+{
+  "experiment": "c11_wave14d_real_prose_i120_and_i118",
+  "part_a_real_prose_i120": {
+    "n_seeds": 16,
+    "twinA_lin_hist": {"beta_comp":0.487778,"alpha_rec":0.51847,"unseen_conj_ho_cos":0.535379},
+    "twinB_conj_hist": {"beta_comp":0.535243,"alpha_rec":0.472464,"unseen_conj_ho_cos":0.536216},
+    "law_l2_divergence": 0.0824297,
+    "shuf_null_gamma_rest": 0.409609
+  },
+  "part_b_live_v17_i118_cascade": {
+    "DEPTH2_WORLD": {"bops":3,"refl":2,"depth2":1,"sweeps_to_settle":13,"settled":true},
+    "DEPTH1_ONLY_CTRL": {"bops":3,"refl":2,"depth2":1,"sweeps_to_settle":11,"settled":true},
+    "PURE_NULL_CTRL": {"bops":0,"refl":0,"depth2":0,"sweeps_to_settle":2,"settled":true}
+  }
+}

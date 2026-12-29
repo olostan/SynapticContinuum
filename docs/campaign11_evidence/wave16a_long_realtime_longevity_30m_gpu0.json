@@ -1,0 +1,115 @@
+{
+  "wave": "16A",
+  "experiment": "post_fix_30min_realtime_longevity_and_i119_microscope",
+  "gpu_resource": "gpu0",
+  "eras": [
+    {
+      "era": "era1_story_3m",
+      "duration_target_s": 180.0,
+      "lifetime_ms": 179999,
+      "obs_ingested": 83,
+      "cmod_obs_writes": 70,
+      "c09_bilin_ops": 2,
+      "c11_refl_bifurcations": 0,
+      "c11_depth2_bifurcations": 0,
+      "c11_novel_consolidations": 112,
+      "c11_readmission_turnover": 0,
+      "c11_metabolic_sweeps": 1801,
+      "c11_productive_sweeps": 866,
+      "productive_sweep_ratio": 0.4808,
+      "c11_earned_quiet_ticks": 143993,
+      "c08_rest_ticks": 20,
+      "c08_rehearsals": 373,
+      "qmc_hist": [
+        144,
+        1103,
+        408
+      ],
+      "selected_policy_cos_error": 0.357884,
+      "vram_allocated_bytes": 49070256,
+      "all_finite": true,
+      "i119_microscope": {
+        "n_windows": 16,
+        "label_counts": {
+          "PRODUCTIVE_DEVELOPMENT": 14,
+          "GENUINE_EARNED_QUIET": 2,
+          "SCHEDULER_SPIN_PLATEAU": 0,
+          "QMC_DEGENERATION_COLLAPSE": 0,
+          "REPEATED_TURNOVER_CHURN": 0
+        },
+        "first_spin_sec": null,
+        "first_qmc_collapse_sec": null
+      }
+    },
+    {
+      "era": "era2_river_7m",
+      "duration_target_s": 420.0,
+      "lifetime_ms": 600327,
+      "obs_ingested": 108,
+      "cmod_obs_writes": 165,
+      "c09_bilin_ops": 2,
+      "c11_refl_bifurcations": 0,
+      "c11_depth2_bifurcations": 0,
+      "c11_novel_consolidations": 219,
+      "c11_readmission_turnover": 5,
+      "c11_metabolic_sweeps": 4206,
+      "c11_productive_sweeps": 2120,
+      "productive_sweep_ratio": 0.504,
+      "c11_earned_quiet_ticks": 160452,
+      "c08_rest_ticks": 20,
+      "c08_rehearsals": 728,
+      "qmc_hist": [
+        226,
+        3952,
+        1029
+      ],
+      "selected_policy_cos_error": 0.288879,
+      "vram_allocated_bytes": 49070256,
+      "all_finite": true,
+      "i119_microscope": {
+        "n_windows": 40,
+        "label_counts": {
+          "PRODUCTIVE_DEVELOPMENT": 30,
+          "GENUINE_EARNED_QUIET": 10,
+          "SCHEDULER_SPIN_PLATEAU": 0,
+          "QMC_DEGENERATION_COLLAPSE": 0,
+          "REPEATED_TURNOVER_CHURN": 0
+        },
+        "first_spin_sec": null,
+        "first_qmc_collapse_sec": null
+      }
+    },
+    {
+      "era": "era3_silence_20m",
+      "duration_target_s": 1200.0,
+      "lifetime_ms": 1800833,
+      "obs_ingested": 0,
+      "cmod_obs_writes": 165,
+      "c09_bilin_ops": 2,
+      "c11_refl_bifurcations": 0,
+      "c11_depth2_bifurcations": 0,
+      "c11_novel_consolidations": 245,
+      "c11_readmission_turnover": 50,
+      "c11_metabolic_sweeps": 11978,
+      "c11_productive_sweeps": 5627,
+      "productive_sweep_ratio": 0.4698,
+      "c11_earned_quiet_ticks": 0,
+      "c08_rest_ticks": 20,
+      "c08_rehearsals": 2042,
+      "qmc_hist": [
+        317,
+        10277,
+        3190
+      ],
+      "selected_policy_cos_error": null,
+      "vram_allocated_bytes": 49070256,
+      "all_finite": true,
+      "i119_microscope": {
+        "n_windows": 0,
+        "label_counts": {},
+        "first_spin_sec": null,
+        "first_qmc_collapse_sec": null
+      }
+    }
+  ]
+}
