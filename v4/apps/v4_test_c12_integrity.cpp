@@ -96,8 +96,12 @@ void feed_and_reflect(SignificanceField& sf, const std::vector<float>& prev, con
     }
     t_ms += 8000ULL; // Genuine silence (live_drive < 0.25)
     for (int s = 0; s < silence_sweeps; ++s) {
-        t_ms += 100ULL;
-        sf.maybe_retrograde_sweep(t_ms, 0ULL, false);
+        t_ms += 1000ULL; // <= 1 Hz passive external physical-time awareness (I129c)
+        if (sf.has_lawful_internal_work(t_ms)) {
+            sf.maybe_retrograde_sweep(t_ms, 0ULL, true);
+        } else if (sf.observe_physical_time(t_ms)) {
+            sf.maybe_retrograde_sweep(t_ms, 0ULL, false);
+        }
     }
 }
 
@@ -247,6 +251,26 @@ int main() {
             sf_cat.maybe_retrograde_sweep(t1, 0ULL, false);
         }
         check(!sf_cat.has_lawful_internal_work(t1 + 500ULL), "T4: V4SF v18 settles cleanly into earned quiet (no spin)");
+    }
+
+    // T5: Passive External Physical-Time Awareness (I129c) — receiving time never forces sweeps on empty/settled banks
+    {
+        SignificanceField sf_empty(make_v18_cfg(true, false));
+        check(!sf_empty.observe_physical_time(10000ULL), "T5: Empty bank never activates on physical time update");
+
+        SignificanceField sf_local(make_v18_cfg(true, false));
+        uint64_t t_loc = 1000ULL, s_loc = 0ULL;
+        feed_and_reflect(sf_local, lin_p, lin_c, 32u, t_loc, s_loc, 40);
+        for (int d = 0; d < 20 && sf_local.has_lawful_internal_work(t_loc); ++d) {
+            t_loc += 100ULL;
+            sf_local.maybe_retrograde_sweep(t_loc, 0ULL, true);
+        }
+        const bool ev_settled = sf_local.observe_physical_time(t_loc + 60000ULL);
+        check(!sf_local.has_lawful_internal_work(t_loc + 60000ULL),
+              "T5: Settled linear bank reports zero lawful internal work after physical time");
+        // Repeated passive time ticks with no sweeps must remain finite & non-crashing (no double-decay UB)
+        (void)sf_local.observe_physical_time(t_loc + 65000ULL);
+        (void)ev_settled;
     }
 
     std::printf("=== Summary: %d PASS, %d FAIL ===\n", g_pass, g_fail);

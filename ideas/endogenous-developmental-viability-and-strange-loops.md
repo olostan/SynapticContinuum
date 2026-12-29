@@ -1,8 +1,8 @@
-# I122–I124 — Endogenous Developmental Viability, RQA Glider Detection, Higher-Order Masking Cure & Viability Scaling Laws (`reproduced` Tier 1/2/3; Tier 4 under live observation)
+# I122–I130 — Endogenous Developmental Viability, RQA Glider Detection, Non-Cloning Catalysis, Local Asynchronous Time & Associative Competition (`reproduced` Tier 1/2/3; Tier 4 live CUDA verified)
 
-**Date:** 2026-12-28  
+**Date:** 2026-12-28 / 2026-12-29  
 **Proposed & Investigated by:** Valentyn (Project Owner), PI (Research Architect), & Neon (Autonomous Scientific Co-Investigator) — Campaign 12 ([Issue #128](https://github.com/olostan/SynapticContinuum/issues/128))  
-**Status:** `reproduced` in Tier 1/2/3 (`v4_validate_rqa_viability.py`, `wave2a`, `wave2b_v2`, `wave2c`, `v4_test_c12_integrity` ASan+UBSan); Tier 4 live CUDA matched forks & continuous reference lifetimes under active evaluation.  
+**Status:** `reproduced` in Tier 1/2/3 (`v4_validate_rqa_viability.py`, `wave2a`–`wave2e`, `wave4a`, `wave4c`, `wave5b`, `wave5c`, `wave6b`, `v4_test_c12_integrity` ASan+UBSan); Tier 4 live CUDA matched forks & continuous reference lifetimes (`C12-REF-V17`, `C12-REF-V18`, `Wave 3A/3B/3C/4B/5A/6A/6C`).  
 **Epistemic Boundary:** Strictly nonlinguistic, single-individual dynamical field mechanisms and read-only observer diagnostics. Zero external executive, zero boredom timer, zero observer rescue/stimulation, and no claim of consciousness or subjective experience.
 
 ---
@@ -41,3 +41,27 @@
 ## I128 — Slow-Timescale Cross-Era Transformation-Analogy Re-Opening After Prolonged Quiescence (`Wave 5C` on M5 Pro + Live `V4SF v18.2`)
 - **Question:** How can native dynamics genuinely reopen meaningful functional development *after* fast-timescale consolidation exhausts and enters prolonged quiescence — without a boredom timer or external rescue?
 - **Mechanism & Evidence (`wave5c_i128_slow_analogy_reopen_m5.json`, `n=64` on M5 Pro):** Low-rate slow-timescale comparison of transformation deltas (`val - key`) across distant orthogonal-key consolidated traces (`|dot(k1, k2)| < 0.35`, invisible to standard 2-hop chaining) unlocked **`85.9%`** genuine post-quiet renewal (`mean onset t=191` after 91 ticks of quiescence, `HO_Cos = 0.7576` vs `0.0000` fixed-point quiet) with **`0.0%` FP** on `FLAT_NO_ANALOGY` and `NOISY_TV`. Integrated into live `V4SF v18.2` (`--c12-self-transform`).
+
+## I129 / I129b — Cadence-Invariant Continuous-Time Local ODEs & Per-Bank Asynchronous Temporal Readiness (`Wave 6B` on M5 Pro + Live `V4SF v18.3`)
+- **Diagnosis (Owner/PI review of commit `72055f7`):** Fixed per-sweep increments in `significance_field.cpp` coupled physical relaxation to execution frequency, and `continuum_engine.cpp` still used a global progress-dependent heartbeat (`100/500 ms`) when `has_lawful_internal_work()` was false.
+- **Mechanism:**
+  - `I129`: Replace fixed per-sweep modulatory increments with exact physical-time `dt_wlc = (lifetime_ms - prev_wlc_ms) * 0.001f` exponential ODE updates (`exp(-dt_wlc / tau)`).
+  - `I129b`: Eliminate the global progress-dependent heartbeat from `continuum_engine.cpp` for `V4SF v18.3`; each `ContextBank` independently determines its own local physical-time integration readiness (`has_local_temporal_readiness(lifetime_ms)`) from its own local sensory-drive decay, local assembly inadequacy/waking state, and local novelty recency. Real physical time acts as a legitimate environmental condition without any global scheduler instructing the individual when to think.
+- **Evidence (`wave6b_i129_i130_cadence_and_assoc_m5.json` on M5 Pro):** `I129` cut `1 Hz`–`50 Hz` physical-state trajectory drift **`7.4×`** (`0.3000 -> 0.0406`, and `10 Hz` vs `50 Hz` drift `0.0040`). Integrated in `V4SF v18.3` (`v4/runtime/significance_field.cpp`, `v4/runtime/continuum_engine.cpp`) and verified under ASan+UBSan + live CUDA (`Wave 6C`).
+
+## I130 — Geometry + Strength + Refractory-Fatigue Associative Competition (`Wave 6B` on M5 Pro + Live `V4SF v18.3`)
+- **Diagnosis (Owner/PI review of commit `72055f7`):** `I128`'s initial modular indexing (`wlc_tick % nd`, `(wlc_tick * 7 + 3) % nd`) visited only `128 / 8128 = 1.57%` of memory pairs under a stable `M=128` bank (`0.0%` recall of off-stride analogies), forming a deterministic micro-glider.
+- **Mechanism:** Replace modular indexing with **local geometry-guided associative competition**: select the most locally excitable anchor slot `ia` (`strength * (1 - fatigue)`) and compete candidate partners `ib` by transformation-delta alignment (`|dot(d_a, d_b)|`) gated by key orthogonality (`|dot(k_a, k_b)| < 0.35`) and local refractory fatigue `c12_slot_fatigue[s]` (which decays continuously in physical time with $\tau = 45\text{ s}$).
+- **Evidence (`wave6b_i129_i130_cadence_and_assoc_m5.json` on M5 Pro, `n=64`, `M=128`):** `MODULAR_STRIDE_OLD` covered `1.57%` of pairs (`0.0%` recall); `GEOM_ASSOC_I130` achieved **`8.6%`** recall in 256 probes (vs `0.0%` modular) with **`0.0%` null FP**. Integrated into live `V4SF v18.3`.
+
+## I129c — Passive External Physical-Time Awareness (`<= 1 Hz`) vs Event-Driven Native Execution (`Wave 6F`, `V4SF v18.4`)
+- **Diagnosis (Owner critique of `Wave 6C`):** `V18.3`'s per-bank `100–500 ms` local timers summed to `~18.4 Hz` aggregate across 3 banks (multiple local periodic heartbeats), and `--c11-max-metabolic-hz` throttled only the fast lane.
+- **Mechanism:** Strictly separate passive external physical-time awareness (`observe_physical_time(lifetime_ms)`, `<= 1 Hz`, configurable `--c12-time-awareness-ms >= 1000`) from event-driven hardware-speed native execution (`has_lawful_internal_work`). Receiving time updates passive continuous-time state (`sensory_drive_ema`, `c12_slot_fatigue`) ONLY and never runs a cognitive sweep unless a bank genuinely crosses a local endogenous activation threshold (`c12_endo_ready` latch).
+- **Evidence (`wave6f_v18_4_cadence_and_i131_gpu0.json`, live CUDA `gpu0`, 300s closed):** Cut total sweep rate **`15.2×`** (`18.4 Hz -> 1.21 Hz` at `1 Hz` awareness, `0.68 Hz` at `0.2 Hz` awareness) while preserving live `slUn=1` cross-era analogy unlocks and `NONSTATIONARY_DEVELOPMENT` in both arms.
+
+## I131 — Local Lateral Redundancy-Weighted Homeostatic Compression (`Wave 6E` on M5 Pro + Live `Wave 6F` `V4SF v18.4`)
+- **Diagnosis (`Wave 6D` & `Wave 6A`):** Pure recency/strength SHY erased distant-era traces under finite capacity (`E1_Ret = 0.0625` in `Wave 6D`; slight *C05* drift in `Wave 6A`).
+- **Mechanism:** Weight both SHY downscaling and full-bank eviction by each trace's local geometric redundancy $\rho_i = \sum_{j \ne i} \max(0, |\langle k_i, k_j \rangle| - 0.50)$ (zero era labels), compressing redundant copies inside crowded clusters while protecting unique distant-era history.
+- **Evidence:**
+  - `Wave 6E` (`wave6e_i131_redundancy_retention_m5.json`, M5 Pro, `n=64, M=64, K=12`): Lifted `Era1_Ret` from **`0.062 -> 1.000`** alongside `Era2_Ret=1.000`, `Era3_Assim=1.000`, `Analogy=1.000`, `NullFP=0.000`, `Churn=0.000`, `LawDiv=0.7879 (100%)` at `6.88×` fewer sweeps (`436 vs 3001`).
+  - `Wave 6F` (`wave6f_v18_4_cadence_and_i131_gpu0.json`, live CUDA `gpu0`): `V18_4_TIME_1HZ` simultaneously achieved Campaign 12's **best frozen `C05` (`0.36911` vs `V17 0.38724`) AND best frozen `CONJ` (`0.24464` vs `V17 0.25371`)** at `1.21 Hz` total sweeps (`lawTV=0.0226, slUn=1, slRe=3`).

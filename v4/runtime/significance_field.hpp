@@ -529,6 +529,9 @@ public:
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
     // C11 (I105/B2): Returns true when at least one eligible quiet bank has genuine executable internal work.
     bool has_lawful_internal_work(uint64_t lifetime_ms) const;
+    // C12 (I129c): Passive external physical-time awareness (<= 1 Hz). Updates continuous-time environmental
+    // state only; returns true ONLY when a bank genuinely crosses a local endogenous activation threshold.
+    bool observe_physical_time(uint64_t lifetime_ms);
     // C11 (B3): Precision-safe 64-bit golden-ratio Weyl QMC sequence (zero float32 collapse at any tick!)
     static float precision_safe_qmc(uint64_t tick) {
         const uint64_t phase64 = tick * 0x9E3779B97F4A7C15ULL;
@@ -945,8 +948,12 @@ private:
         uint32_t                     c12_sloop_reopens           = 0u;
         float                        c12_subspace_drift_acc      = 0.0f;
         uint8_t                      c12_sloop_active            = 0u;
-        uint8_t                      c12_pad[3]{};
+        uint8_t                      c12_endo_ready              = 0u; // C12 (I129c): local endogenous threshold-crossing event latch
+        uint8_t                      c12_pad[2]{};
         uint64_t                     c12_last_novel_ms           = 0ULL; // C12 (I126): novelty-gated SHY watermark
+        uint64_t                     c12_last_wlc_ms             = 0ULL; // C12 (I129): physical continuous-time ODE timestamp (transient on reload)
+        uint64_t                     c12_last_fatigue_ms         = 0ULL; // C12 (I129c): dedicated slot-fatigue decay timestamp (prevents double-decay)
+        float                        c12_slot_fatigue[kMaxDurableTraces]{}; // C12 (I130): geometry-guided associative refractory fatigue (transient on reload)
     };
 
     ContextBank* find_bank_locked(uint8_t sb, uint32_t td);

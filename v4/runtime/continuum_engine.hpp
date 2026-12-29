@@ -141,7 +141,8 @@ struct EngineConfig {
     bool            c09_op_sham                 = false; // C09 causal control: random orthonormal sham bilinear ops & Phi(x)
     bool            c11_reflective              = false; // C11 (I104+I105): reflective interference, real-time work-driven metabolism & physical-time SHY
     bool            c12_self_transform          = false; // C12 (I121+I123): catalytic law propagation, Huber OOF, 256D c_sep_256, Regime-2 inadequacy & strange-loop re-opening
-    bool            c12_disable_catalysis       = false; // C12 causal ablation: disable I121 catalytic law propagation
+    bool            c12_disable_catalysis       = false; // C12 causal ablation: disable I121/I127 catalytic law propagation
+    uint64_t        c12_time_awareness_ms       = 1000ULL; // C12 (I129c): external physical-time awareness interval (>= 1000ms, <= 1 Hz)
     bool            c11_allow_v16_migration     = false; // C11 (I107): explicit opt-in audited V4SF v16 -> v17 migration
     uint32_t        c11_max_metabolic_hz        = 0u;    // C11 (I105): optional cap for controlled matched-wall-time metabolism tests (0 = unthrottled)
     bool            world_reset_cursor          = false; // C09: reset DevWorldC02 cursor to 0 on fork for full-corpus unseen-world transfer
@@ -753,10 +754,6 @@ private:
     std::unique_ptr<SignificanceField>    significance_field_;
     uint64_t                              last_sig_sweep_ms_ = 0;
     uint64_t                              last_metabolic_sweep_us_ = 0;
-    uint64_t                              c12_last_progress_ms_ = 0; // C12 (I126): adaptive earned-quiet heartbeat watermark
-    uint64_t                              c12_last_seen_novel_ = 0;
-    uint64_t                              c12_last_seen_struct_ = 0;
-    uint64_t                              c12_last_seen_obs_ = 0;
     uint64_t                              last_obs_ingested_count_ = 0;
     uint64_t                              last_real_obs_sim_ms_ = 0;
     uint64_t                              last_real_obs_lifetime_ms_ = 0;

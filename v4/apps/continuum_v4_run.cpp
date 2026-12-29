@@ -444,6 +444,7 @@ int main(int argc, char** argv) {
         else if (arg == "--c11-reflective") cfg.c11_reflective = true;
         else if (arg == "--c12-self-transform") { cfg.c11_reflective = true; cfg.c12_self_transform = true; }
         else if (arg == "--c12-disable-catalysis") cfg.c12_disable_catalysis = true;
+        else if (arg == "--c12-time-awareness-ms") cfg.c12_time_awareness_ms = std::max<uint64_t>(1000ULL, std::stoull(need("--c12-time-awareness-ms")));
         else if (arg == "--c11-allow-v16-migration") cfg.c11_allow_v16_migration = true;
         else if (arg == "--c11-max-metabolic-hz") cfg.c11_max_metabolic_hz = static_cast<uint32_t>(std::stoul(need("--c11-max-metabolic-hz")));
         else if (arg == "--c07-recon-law" && i + 1 < argc) {

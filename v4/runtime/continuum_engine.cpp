@@ -3541,26 +3541,19 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     std::lock_guard<std::mutex> qlk(stats_mu_);
                     if (metrics_.in_silence) metrics_.c11_earned_quiet_ticks += 1ULL;
                 }
-                // C12 (I126): Adaptive Earned-Quiet Heartbeat — when genuine novelty/structure has settled
-                // for >60s in closed silence with zero lawful work, smoothly relax 10 Hz -> 1 Hz (zero churn, 10x cheaper!)
-                uint64_t hb_ms = 100ULL;
                 if (cfg_.c12_self_transform) {
-                    const auto sfs = significance_field_->stats();
-                    const uint64_t cur_struct = static_cast<uint64_t>(sfs.c09_bilin_ops) +
-                                                static_cast<uint64_t>(sfs.c11_refl_bifurcations);
-                    const uint64_t cur_obs = metrics_.observed_ingested;
-                    if (sfs.c11_novel_consolidations != c12_last_seen_novel_ ||
-                        cur_struct != c12_last_seen_struct_ || cur_obs != c12_last_seen_obs_ ||
-                        c12_last_progress_ms_ == 0ULL) {
-                        c12_last_seen_novel_ = sfs.c11_novel_consolidations;
-                        c12_last_seen_struct_ = cur_struct;
-                        c12_last_seen_obs_ = cur_obs;
-                        c12_last_progress_ms_ = lifetime_ms;
-                    } else if (metrics_.in_silence && lifetime_ms > c12_last_progress_ms_ + 180000ULL) {
-                        hb_ms = 500ULL; // Gentle 2 Hz slow-timescale quiet (leaves I128 cross-era analogy viable without 10 Hz churn!)
+                    // C12 (I129c): External physical-time awareness strictly <= 1 Hz (default 1000ms,
+                    // configurable e.g. 5000ms = 0.2 Hz). Receiving time updates passive continuous-time
+                    // state ONLY and NEVER automatically triggers a sweep unless a local endogenous
+                    // activation threshold is genuinely crossed!
+                    const uint64_t ta_ms = std::max<uint64_t>(1000ULL, cfg_.c12_time_awareness_ms);
+                    if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + ta_ms) {
+                        last_sig_sweep_ms_ = lifetime_ms;
+                        if (significance_field_->observe_physical_time(lifetime_ms)) {
+                            run_sig_sweep = true;
+                        }
                     }
-                }
-                if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + hb_ms) {
+                } else if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL) {
                     run_sig_sweep = true;
                 }
             }

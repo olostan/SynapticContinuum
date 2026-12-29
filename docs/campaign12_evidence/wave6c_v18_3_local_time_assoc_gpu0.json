@@ -1,0 +1,483 @@
+{
+  "wave": "6C",
+  "experiment": "v4sf_v18_3_local_async_time_and_assoc_gpu0",
+  "ancestor_ckpt": "/mnt/work/v4_scratch/campaign12/ref_v17_gpu1/ckpt_e3",
+  "arms": {
+    "V18_3_LOCAL_TIME_FULL": {
+      "wall_sec": 602.5,
+      "closed_final": {
+        "in_silence": true,
+        "observed_ingested": 0,
+        "c11_metabolic_sweeps": 11020,
+        "c11_novel_consolidations": 317,
+        "c11_readmission_turnover": 8,
+        "c12_catalytic_transfers": 208,
+        "c12_sloop_reopens": 3,
+        "c12_sloop_unlocks": 1,
+        "c08_region_law_tv": 0.0294051,
+        "c08_cross_region_wakes": 29,
+        "finite_ok": true
+      },
+      "i122_rqa": {
+        "status": "OK",
+        "diagnostic_note": "Observer-only RQA viability hypothesis (Marwan et al., 2007). Not proof of capability or irreversibility.",
+        "n_windows": 38,
+        "total_duration_s": 570.13,
+        "regime_hypothesis": "NONSTATIONARY_DEVELOPMENT",
+        "stagnation_hazard": 0.15,
+        "termination_recommended": false,
+        "termination_reason": null,
+        "summary": {
+          "mean_sweep_hz": 18.462,
+          "total_obs": 0,
+          "total_nov": 18,
+          "total_turn": 4,
+          "total_struct_events": 18,
+          "early_struct_windows": 8,
+          "late_struct_windows": 5,
+          "net_novel_yield": 0.8182,
+          "longest_stasis_s": 120.0,
+          "law_tv_half_delta": 0.00592,
+          "spin_windows": 0,
+          "qmc_collapse_windows": 0
+        },
+        "rqa_primary_eps035": {
+          "n_points": 38,
+          "active_dims": 12,
+          "eps": 0.35,
+          "RR": 0.01138,
+          "DET": 0.0,
+          "L_mean": 0.0,
+          "L_max": 0,
+          "ENTR_bits": 0.0,
+          "LAM": 0.25,
+          "TT": 2.0,
+          "TREND": -0.03987,
+          "half_drift_l2": 0.7393
+        },
+        "rqa_sensitivity": {
+          "eps_020": {
+            "RR": 0.0,
+            "DET": 0.0,
+            "LAM": 0.0,
+            "TREND": 0.0
+          },
+          "eps_055": {
+            "RR": 0.04836,
+            "DET": 0.29412,
+            "LAM": 0.38235,
+            "TREND": -0.13961
+          }
+        },
+        "trace": "/mnt/work/v4_scratch/campaign12/wave6c_v18_3_gpu0/V18_3_LOCAL_TIME_FULL/telemetry.jsonl"
+      },
+      "i119": {
+        "status": "OK",
+        "diagnostic_note": "Labels are observer-only diagnostic hypotheses, not proven capabilities or universal compute fractions.",
+        "trace": "/mnt/work/v4_scratch/campaign12/wave6c_v18_3_gpu0/V18_3_LOCAL_TIME_FULL/telemetry.jsonl",
+        "n_windows": 38,
+        "label_counts": {
+          "PRODUCTIVE_DEVELOPMENT": 14,
+          "GENUINE_EARNED_QUIET": 24,
+          "SCHEDULER_SPIN_PLATEAU": 0,
+          "QMC_DEGENERATION_COLLAPSE": 0,
+          "REPEATED_TURNOVER_CHURN": 0
+        },
+        "first_spin_sec": null,
+        "first_qmc_collapse_sec": null,
+        "sample_windows": [
+          {
+            "row": 1,
+            "life_s": 17030.7,
+            "dt_s": 15.0,
+            "sweep_hz": 20.9,
+            "rest_frac": 0.47284,
+            "useful_ratio": 0.18211,
+            "qmc_entropy_bits": 0.9617,
+            "d_nov": 1,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 21,
+            "label": "PRODUCTIVE_DEVELOPMENT"
+          },
+          {
+            "row": 2,
+            "life_s": 17045.7,
+            "dt_s": 15.0,
+            "sweep_hz": 20.9,
+            "rest_frac": 0.47452,
+            "useful_ratio": 0.18153,
+            "qmc_entropy_bits": 0.8693,
+            "d_nov": 4,
+            "d_turn": 1,
+            "d_refl": 0,
+            "d_reh": 22,
+            "label": "PRODUCTIVE_DEVELOPMENT"
+          },
+          {
+            "row": 3,
+            "life_s": 17060.7,
+            "dt_s": 15.0,
+            "sweep_hz": 20.9,
+            "rest_frac": 0.46815,
+            "useful_ratio": 0.21656,
+            "qmc_entropy_bits": 0.9906,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 21,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 4,
+            "life_s": 17075.7,
+            "dt_s": 15.0,
+            "sweep_hz": 22.1,
+            "rest_frac": 0.45015,
+            "useful_ratio": 0.15408,
+            "qmc_entropy_bits": 0.8693,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 17,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 5,
+            "life_s": 17090.7,
+            "dt_s": 15.0,
+            "sweep_hz": 15.7,
+            "rest_frac": 0.62553,
+            "useful_ratio": 0.27234,
+            "qmc_entropy_bits": 0.9659,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 23,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 34,
+            "life_s": 17525.9,
+            "dt_s": 15.0,
+            "sweep_hz": 21.4,
+            "rest_frac": 0.46106,
+            "useful_ratio": 0.24922,
+            "qmc_entropy_bits": 1.0671,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 25,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 35,
+            "life_s": 17540.9,
+            "dt_s": 15.0,
+            "sweep_hz": 11.8,
+            "rest_frac": 0.83616,
+            "useful_ratio": 0.46328,
+            "qmc_entropy_bits": 1.046,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 33,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 36,
+            "life_s": 17555.9,
+            "dt_s": 15.0,
+            "sweep_hz": 12.2,
+            "rest_frac": 0.80874,
+            "useful_ratio": 0.43716,
+            "qmc_entropy_bits": 1.0442,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 17,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 37,
+            "life_s": 17570.9,
+            "dt_s": 15.0,
+            "sweep_hz": 11.9,
+            "rest_frac": 0.83146,
+            "useful_ratio": 0.41011,
+            "qmc_entropy_bits": 1.0709,
+            "d_nov": 0,
+            "d_turn": 1,
+            "d_refl": 0,
+            "d_reh": 25,
+            "label": "PRODUCTIVE_DEVELOPMENT"
+          },
+          {
+            "row": 38,
+            "life_s": 17585.9,
+            "dt_s": 15.0,
+            "sweep_hz": 12.1,
+            "rest_frac": 0.81768,
+            "useful_ratio": 0.43646,
+            "qmc_entropy_bits": 1.0397,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 23,
+            "label": "GENUINE_EARNED_QUIET"
+          }
+        ]
+      },
+      "frozen_c05": {
+        "observed_ingested": 83,
+        "selected_policy_cos_error": 0.37584,
+        "mean_cos_error": 0.468187,
+        "finite_ok": true
+      },
+      "frozen_conj": {
+        "observed_ingested": 350,
+        "selected_policy_cos_error": 0.255728,
+        "mean_cos_error": 0.375214,
+        "finite_ok": true
+      }
+    },
+    "V18_3_LOCAL_TIME_2HZ_CAP": {
+      "wall_sec": 602.3,
+      "closed_final": {
+        "in_silence": true,
+        "observed_ingested": 0,
+        "c11_metabolic_sweeps": 11341,
+        "c11_novel_consolidations": 317,
+        "c11_readmission_turnover": 6,
+        "c12_catalytic_transfers": 174,
+        "c12_sloop_reopens": 3,
+        "c12_sloop_unlocks": 1,
+        "c08_region_law_tv": 0.0290559,
+        "c08_cross_region_wakes": 33,
+        "finite_ok": true
+      },
+      "i122_rqa": {
+        "status": "OK",
+        "diagnostic_note": "Observer-only RQA viability hypothesis (Marwan et al., 2007). Not proof of capability or irreversibility.",
+        "n_windows": 38,
+        "total_duration_s": 570.14,
+        "regime_hypothesis": "NONSTATIONARY_DEVELOPMENT",
+        "stagnation_hazard": 0.15,
+        "termination_recommended": false,
+        "termination_reason": null,
+        "summary": {
+          "mean_sweep_hz": 18.967,
+          "total_obs": 0,
+          "total_nov": 18,
+          "total_turn": 2,
+          "total_struct_events": 18,
+          "early_struct_windows": 7,
+          "late_struct_windows": 4,
+          "net_novel_yield": 0.9,
+          "longest_stasis_s": 105.0,
+          "law_tv_half_delta": 0.00449,
+          "spin_windows": 0,
+          "qmc_collapse_windows": 0
+        },
+        "rqa_primary_eps035": {
+          "n_points": 38,
+          "active_dims": 12,
+          "eps": 0.35,
+          "RR": 0.01565,
+          "DET": 0.18182,
+          "L_mean": 2.0,
+          "L_max": 2,
+          "ENTR_bits": 0.0,
+          "LAM": 0.09091,
+          "TT": 2.0,
+          "TREND": -0.02961,
+          "half_drift_l2": 0.6888
+        },
+        "rqa_sensitivity": {
+          "eps_020": {
+            "RR": 0.00142,
+            "DET": 0.0,
+            "LAM": 0.0,
+            "TREND": 0.00556
+          },
+          "eps_055": {
+            "RR": 0.05832,
+            "DET": 0.29268,
+            "LAM": 0.46341,
+            "TREND": -0.11681
+          }
+        },
+        "trace": "/mnt/work/v4_scratch/campaign12/wave6c_v18_3_gpu0/V18_3_LOCAL_TIME_2HZ_CAP/telemetry.jsonl"
+      },
+      "i119": {
+        "status": "OK",
+        "diagnostic_note": "Labels are observer-only diagnostic hypotheses, not proven capabilities or universal compute fractions.",
+        "trace": "/mnt/work/v4_scratch/campaign12/wave6c_v18_3_gpu0/V18_3_LOCAL_TIME_2HZ_CAP/telemetry.jsonl",
+        "n_windows": 38,
+        "label_counts": {
+          "PRODUCTIVE_DEVELOPMENT": 12,
+          "GENUINE_EARNED_QUIET": 26,
+          "SCHEDULER_SPIN_PLATEAU": 0,
+          "QMC_DEGENERATION_COLLAPSE": 0,
+          "REPEATED_TURNOVER_CHURN": 0
+        },
+        "first_spin_sec": null,
+        "first_qmc_collapse_sec": null,
+        "sample_windows": [
+          {
+            "row": 1,
+            "life_s": 17707.3,
+            "dt_s": 15.0,
+            "sweep_hz": 21.1,
+            "rest_frac": 0.46835,
+            "useful_ratio": 0.19937,
+            "qmc_entropy_bits": 0.9279,
+            "d_nov": 3,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 30,
+            "label": "PRODUCTIVE_DEVELOPMENT"
+          },
+          {
+            "row": 2,
+            "life_s": 17722.3,
+            "dt_s": 15.0,
+            "sweep_hz": 20.8,
+            "rest_frac": 0.47756,
+            "useful_ratio": 0.20192,
+            "qmc_entropy_bits": 0.9359,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 30,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 3,
+            "life_s": 17737.3,
+            "dt_s": 15.0,
+            "sweep_hz": 20.8,
+            "rest_frac": 0.47436,
+            "useful_ratio": 0.22436,
+            "qmc_entropy_bits": 0.9962,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 23,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 4,
+            "life_s": 17752.3,
+            "dt_s": 15.0,
+            "sweep_hz": 21.7,
+            "rest_frac": 0.45399,
+            "useful_ratio": 0.18712,
+            "qmc_entropy_bits": 0.9542,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 21,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 5,
+            "life_s": 17767.3,
+            "dt_s": 15.0,
+            "sweep_hz": 15.3,
+            "rest_frac": 0.64629,
+            "useful_ratio": 0.28821,
+            "qmc_entropy_bits": 1.0471,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 20,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 34,
+            "life_s": 18202.4,
+            "dt_s": 15.0,
+            "sweep_hz": 12.1,
+            "rest_frac": 0.81768,
+            "useful_ratio": 0.43094,
+            "qmc_entropy_bits": 1.0341,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 21,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 35,
+            "life_s": 18217.4,
+            "dt_s": 15.0,
+            "sweep_hz": 12.7,
+            "rest_frac": 0.77487,
+            "useful_ratio": 0.43455,
+            "qmc_entropy_bits": 0.9984,
+            "d_nov": 1,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 37,
+            "label": "PRODUCTIVE_DEVELOPMENT"
+          },
+          {
+            "row": 36,
+            "life_s": 18232.4,
+            "dt_s": 15.0,
+            "sweep_hz": 22.0,
+            "rest_frac": 0.44848,
+            "useful_ratio": 0.23939,
+            "qmc_entropy_bits": 1.0594,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 24,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 37,
+            "life_s": 18247.4,
+            "dt_s": 15.0,
+            "sweep_hz": 20.9,
+            "rest_frac": 0.47284,
+            "useful_ratio": 0.2492,
+            "qmc_entropy_bits": 1.0308,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 23,
+            "label": "GENUINE_EARNED_QUIET"
+          },
+          {
+            "row": 38,
+            "life_s": 18262.4,
+            "dt_s": 15.0,
+            "sweep_hz": 20.2,
+            "rest_frac": 0.47195,
+            "useful_ratio": 0.22772,
+            "qmc_entropy_bits": 1.0401,
+            "d_nov": 0,
+            "d_turn": 0,
+            "d_refl": 0,
+            "d_reh": 23,
+            "label": "GENUINE_EARNED_QUIET"
+          }
+        ]
+      },
+      "frozen_c05": {
+        "observed_ingested": 83,
+        "selected_policy_cos_error": 0.384518,
+        "mean_cos_error": 0.480954,
+        "finite_ok": true
+      },
+      "frozen_conj": {
+        "observed_ingested": 350,
+        "selected_policy_cos_error": 0.263109,
+        "mean_cos_error": 0.379017,
+        "finite_ok": true
+      }
+    }
+  }
+}
