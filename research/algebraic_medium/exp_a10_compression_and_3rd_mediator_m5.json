@@ -1,0 +1,21 @@
+{
+  "experiment": "exp_a10_native_compression_and_third_mediator",
+  "seeds": 24,
+  "worlds": {
+    "THIRD_MEDIATOR": {
+      "LOCAL_COMPRESS_3WAY": {"grounded_units": 15.75, "merges_done": 1, "w1_found": 0.861111, "w2_3way_found": 0.208333, "w3_recur_found": 0, "auto_3way_mse": 0.313206, "fp_rate": 0},
+      "NO_COMPRESSION": {"grounded_units": 16, "merges_done": 0, "w1_found": 0.819444, "w2_3way_found": 0.0416667, "w3_recur_found": 0, "auto_3way_mse": 0.370583, "fp_rate": 0},
+      "BINARY_ONLY_NO_3WAY": {"grounded_units": 15.5, "merges_done": 1.20833, "w1_found": 0.833333, "w2_3way_found": 0.0833333, "w3_recur_found": 0, "auto_3way_mse": 0.374678, "fp_rate": 0}
+    },
+    "FLAT_SINGLE": {
+      "LOCAL_COMPRESS_3WAY": {"grounded_units": 1, "merges_done": 0.708333, "w1_found": 0.333333, "w2_3way_found": 0, "w3_recur_found": 0, "auto_3way_mse": 0.973102, "fp_rate": 0},
+      "NO_COMPRESSION": {"grounded_units": 10, "merges_done": 0, "w1_found": 0.333333, "w2_3way_found": 0, "w3_recur_found": 0, "auto_3way_mse": 0.584102, "fp_rate": 0.708333},
+      "BINARY_ONLY_NO_3WAY": {"grounded_units": 1, "merges_done": 0.708333, "w1_found": 0.333333, "w2_3way_found": 0, "w3_recur_found": 0, "auto_3way_mse": 0.973102, "fp_rate": 0}
+    },
+    "NOISY_TV": {
+      "LOCAL_COMPRESS_3WAY": {"grounded_units": 0, "merges_done": 0, "w1_found": 0, "w2_3way_found": 0, "w3_recur_found": 0, "auto_3way_mse": 0.335891, "fp_rate": 0},
+      "NO_COMPRESSION": {"grounded_units": 0, "merges_done": 0, "w1_found": 0, "w2_3way_found": 0, "w3_recur_found": 0, "auto_3way_mse": 0.335891, "fp_rate": 0},
+      "BINARY_ONLY_NO_3WAY": {"grounded_units": 0, "merges_done": 0, "w1_found": 0, "w2_3way_found": 0, "w3_recur_found": 0, "auto_3way_mse": 0.335891, "fp_rate": 0}
+    }
+  }
+}
