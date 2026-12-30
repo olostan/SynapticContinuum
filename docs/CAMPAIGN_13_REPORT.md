@@ -116,3 +116,68 @@ Compared to both V4 (which accumulated specialized subsystems and hit scheduler 
   - `/tmp/c13_build/cf_causal_suite --gpu 1 --seeds 8 --out docs/campaign13_evidence/c13_suite_a_final_gpu1.json`
   - `/tmp/c13_build/cf_adversarial_scale --gpu 0 --out docs/campaign13_evidence/c13_suite_b_v3_adversarial_gpu0.json`
   - `/tmp/c13_build/cf_long_life --gpu 1 --K 4096 --seed 133001 --out docs/campaign13_evidence/c13_long_life_v3_k4096_gpu1.json`
+
+---
+
+## 6. Critical Scientific Audit (PI Closeout Review Preparation)
+
+To support rigorous independent PI evaluation, the six distinctions below separate verified evidence from engineered scaffolding, bounded episodes, and open hypotheses:
+
+### 6.1 Endogenous Developmental Episodes vs. Sustained Independent Development (Wall Time vs. Advanced Passive Time)
+- **Actual execution duration:** Every Campaign 13 GPU run was a **short wall-clock execution** (`0.9 s` – `19.5 s` actual wall time; `~1,000`–`15,000` GPU event rounds), **not** a multi-hour or multi-day independent lifetime.
+- **Accelerated passive physical time:** The `+1h` (`3,600 s`) and `+24h` (`86,400 s`) quiet tests called `observe_physical_time(60.0f)` × `60` and `observe_physical_time(3600.0f)` × `24` in tight loops (milliseconds of wall time). They verify the *structural invariant* that passive physical-time updates decay `trace_err` continuously and never enqueue cognitive work (`wakeups = 0`), **not** sustained real-time independent development over hours or days.
+- **Bounded episodes, not open-ended closed-world development:** During each closed-silence interval, `Continuum-F` relaxes local spectral-resonance bridges and holonomy triangles over `~200–900` rounds, then settles to `q_curr_len == 0` (`0.000 Hz` earned quiet) until new experience arrives. Campaign 13 therefore demonstrates **discrete, bounded endogenous developmental episodes** during silence, **not** indefinite self-renewing closed-world development over weeks.
+
+### 6.2 Generative Developmental Phenomena vs. Explicitly Constructed Cognitive Mechanisms
+`Continuum-F` is **not** a single unspecialized equation from which every cognitive capability emerges unassisted. It is a compact 4-principle substrate in [`cf_kernels.cu`](../c13/core/cf_kernels.cu) with **explicitly constructed local laws** whose *interaction* yields emergent developmental phenomena:
+- **Explicitly constructed mechanisms:**
+  - Four explicit unit roles (`ROLE_FREE`, `ROLE_EMPIRICAL`, `ROLE_FIBER_TWIN`, `ROLE_INTERTWINER`).
+  - Explicit Oja-coherence bifurcation gate (`coh_ratio > 0.74`, `rms_e > 0.72`, `rho >= 20`) spawning a twin slot with symmetric `±0.85 * shift * axis` bias offset and explicit `twin_idx` link.
+  - Explicit logistic temporal context gate (`tanh(gate_w · h)`) on `primary = min(best, tw)`.
+  - Explicit 2-hop spectral-signature threshold (`sig_dist2 < 0.08`) for bridge spawning, explicit 3-bridge holonomy triangle lookup, and explicit stiffness branch (`kappa < 0.70` → retrospective pull vs. `kappa >= 0.70 && om2 > 0.20` → `doubt += 0.18`).
+  - Explicit metric weighting `(1 - 0.65 w) I + 4.5 w q q^T` and transport priority (`0.92×` via bridge vs. `0.45×` unbridged).
+- **Genuinely generative / emergent behaviors arising from their interaction:**
+  - Unlabeled domain separation (`emp = 1..16`, `0` fragmentation) and zero false positives across `FLAT`, `NOISY_TV`, and `IncompatNull` (`0/8` each).
+  - Unsupervised recovery of the 64D distinguishing axis (`InfoAln = 0.9994`) and `100%` 1-query disambiguation (`ActiveErr = 0.0000`) from competing twin fibers.
+  - Autonomous 64D Stiefel partial-isometry discovery (`BrErr: 1.0000 → 0.1447`, `8/8` seeds) in closed silence without correspondence hints.
+  - Hidden-context temporal resolution (`Acc: 0.906 → 0.992`) coupling held twin fibers to ISS state `h_t` with zero spatial margin in `x_t`.
+  - Orthogonal-subspace lens transport (`Q2-LensAlign: 0.708 vs 0.041`) from composing endogenous bridge discovery with pull-based parallel transport.
+
+### 6.3 Engineered Assumptions, Domain/Era Structure & Harness Scaffolding in Experimental Worlds
+- **Strict medium input hygiene:** `ContinuumF::observe(x, y)` receives only raw 64D float vectors `(x, y)` — zero domain IDs, era IDs, `hidden_branch` labels, or correspondence hints.
+- **Disclosed world & harness assumptions:**
+  1. **Well-separated sequential eras:** `MultiEraWorld64` and `cf_long_life.cpp` place era centers on spheres of radius `4.5–5.5` (inter-domain `dist2 ≈ 40–60` vs. intra-domain `≈ 10`), cleanly matched to `new_region_dist2 = 22.0`. Overlapping or drifting sensory manifolds were not tested.
+  2. **Exact shared spectra by construction:** Isomorphic domains `A1, A2, A3` share identical low-rank rotational spectra (`rot=0.90, diss=0.92`) on orthogonal 8D subspaces over identical `0.82 * I` background, making `sig_dist2 < 0.08` clean. Approximate/noisy real-world spectra remain untested.
+  3. **Clean rank-1 bimodal contradictions:** Era-3 / Family-C contradictions are rank-1 shifts (`±1.15 * v_struct`) alternating every 6 steps — favorable to Oja's principal coherence ratio. Multi-branch (`>= 3`) or high-rank contradictions were not tested.
+  4. **Explicit state injection in `test_holonomy_silence()` ([`cf_causal_suite.cpp:178-256`](../c13/runtime/cf_causal_suite.cpp)):** Unlike the end-to-end living trajectories, `test_holonomy_silence()` **did not acquire the 3 bridges organically from raw observations**. It injected 3 empirical charts (`A1, A2, A3`) and 3 bridge slots (`C12, C23, C13`, with `C12` rotated $90^\circ$ in the soft case and `C13 = -Q3 Q1^T` in the hard case) via a synthetic checkpoint and wired `nbrs[0*DEG+9] = 5; nbrs[1*DEG+9] = 4` before running `drain_sil(m, 300)`. Thus Soft/Hard Holonomy in Suite A is a **controlled Track-A kernel-level mechanistic verification**, not yet an organically emerged end-to-end 3-bridge holonomy event.
+  5. **Offline inquiry evaluation (`test_emergent_inquiry()`):** Extracts `y1 - y2` passively from `HostSnapshot` at `c3` and evaluates 1D noisy sensor disambiguation offline rather than running a live closed-loop world-organ inquiry protocol.
+  6. **Explicit cue cadence in `test_hidden_context_gate()`:** Alternated 1 cued step (`±1.4 * v_cue` in `x_0`) followed by 4 uncued steps (`±1.15 * v_out` in `y_t`).
+
+### 6.4 Causal Developmental Capability Change vs. Geometric Alignment in Lens Transport
+- **Suite A Era 4 (`WITH_SIL = 0.00138` vs `NO_SIL = 0.00132` vs `MoRNN = 0.00762`):** Era 3 and Era 4 shared the *same* ambient vector `v_struct`, so `NO_SIL` also inherited `v_struct` via unbridged donor copying (`0.45×`) at Era-4 spawn. Thus Suite A Era 4 demonstrates the **acquired-lens metric's** `5.52×` gain over `MoRNN`, **not** a causal effect of closed silence.
+- **Orthogonal-subspace causal contrast (`run_parallel_transport_causal()`, `Q1 ⊥ Q2`, `n=4` seeds, [`c13_long_life_v3_k4096_gpu1.json`](campaign13_evidence/c13_long_life_v3_k4096_gpu1.json)):** Closed silence produced a large **causal geometric alignment jump** (`Q2-LensAlign: 0.708` vs `0.041`, `17.3×`), **but** only a **modest downstream functional MSE improvement** on Era C (`0.00932` vs `0.00995`, `-6.3%`, `n=4`), because `C12` is only pinned up to its centralizer (`BrTens = 0.309`), mapping `v1` into `Q2` with residual rotation relative to `v2`.
+- **Honest verdict:** Campaign 13 establishes **strong causal geometric subspace transport during closed silence**, and **only weak/preliminary downstream functional capability gain** across orthogonal domains.
+
+### 6.5 Classification of Guarantees: Formally Justified vs. Empirically Supported vs. Architectural Hypotheses
+- **Formally justified (by construction):**
+  - *Stiefel partial-isometry bounds:* `orthonormalize_cols(Lk); orthonormalize_cols(Rk);` enforces $L^\top L = R^\top R = I_R$ (full-rank columns), guaranteeing $\sigma_1(C) = \dots = \sigma_R(C) = 1.000$ (impossible to collapse to `0` or blow up).
+  - *Temporal state ISS boundedness:* `phi_dissipative(z, R_max)` enforces $\|h_k(t)\| < R_{\max} = 4.0$ unconditionally for all $t \ge 0$.
+  - *Race-free pull-based endogenous updates & zero inactive drift:* `k_endo_event_step` mutates only thread-owned unit `k` (except atomic queue claiming); `k_commit_active_only` writes `(s, L, R_mat)` strictly where `dirty[k] == 1`.
+  - *Passive-time non-triggering & provenance hygiene:* `k_passive_physical_time` never modifies event queues; `k_endo_event_step` never sets `grounded[k] = 1` or increments `rho[k]`.
+- **Empirically supported (scoped to tested 16D/64D synthetic worlds):**
+  - Oja coherence ratio separation of rank-1 contradictions from isotropic noise & rank-8 transients (`0/8` `FLAT`/`NOISY_TV`, `5.68×` `ContraBoth` vs `MoRNN`).
+  - Stiefel cross-domain bridge convergence (`BrErr: 1.0000 → 0.1447`, `8/8` seeds, `0/8` `IncompatNull`).
+  - Shared-state hidden-context gating (`Acc: 0.906 → 0.992`, `8/8` seeds), `20×` passive cadence invariance (`max_diff = 1.937e-07`), `K=16,384` sparse work avoidance (`99.99%`, `0` inactive corrupted), and 16-era retention (`Era-0: 0.00600 → 0.00600`).
+  - *Calibration note:* `slr_spectral_cap` on empirical charts uses 4 power iterations (an *approximate/empirical* spectral cap, not an exact SVD proof).
+- **Architectural hypotheses (unproven / open):**
+  - Generalization to noisy real-world vision/language organ embeddings (`D=256+`, non-isotropic spectra, overlapping manifolds).
+  - Sustained multi-day independent development without saturating local bridge/holonomy opportunities.
+  - Organic (non-injected) end-to-end 3-bridge holonomy emergence, multi-branch (`>= 3`) contradictions, and redundancy-preserving compression when `N_eras > K`.
+
+### 6.6 Checkpoint Restoration & Consequential Developmental Trajectory Continuity
+- **Complete serialization in `save_checkpoint()` / `load_checkpoint()` ([`cf_medium.hpp:219-280`](../c13/core/cf_medium.hpp)):** Persists and restores **all 27 device buffers** (`s, L, R_mat, b, center, h, omega_dir, lens_q, lens_w, gate_w, anc_x, anc_y, kappa, rho, doubt, trace_err, tension, sig, twin_idx, anc_count, rel_src, rel_dst, nbrs, q_curr, role, grounded, d_rng`) plus `q_curr_len` and all 4 host counters (`elapsed_physical_sec, total_obs, total_endo_rounds, total_endo_active_updates`). Zero fatigue, trace, stiffness, or RNG state is reset on load (zero rejuvenation).
+- **Subsequent trajectory verification:** In `cf_long_life.cpp`, a cold-restarted twin loaded at Era 7 and run through **8 subsequent eras + 8 closed silences (Era 8 → Era 15)** matched the uninterrupted individual with `bit_mismatches = 0, max_diff = 0.000e+00`.
+- **Two honest verification caveats:**
+  1. **Checked-buffer scope:** `PassiveObservatory::count_bit_mismatches()` ([`cf_observatory.hpp:179-197`](../c13/observatory/cf_observatory.hpp)) explicitly diffed **14 float buffers** (`s, L, R_mat, b, center, h, omega_dir, lens_q, lens_w, kappa, rho, doubt, trace_err, tension`) and did **not** directly diff the other 13 serialized buffers (`gate_w, anc_x, anc_y, sig, twin_idx, anc_count, rel_src, rel_dst, nbrs, q_curr, role, grounded, rng`), though divergence in `nbrs/role/rng/sig` across 8 subsequent eras would propagate into the 14 checked float buffers.
+  2. **Settled vs. mid-cascade & separate-OS-process scope:** Both Era-3 and Era-7 checkpoint drills saved after `drain_sil` had settled (`q_curr_len == 0`) inside the same OS process. Mid-cascade (`q_curr_len > 0`) and separate-OS-process cold-restart drills remain to be verified before any multi-day reference run.
+
