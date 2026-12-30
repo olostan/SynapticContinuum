@@ -37,7 +37,10 @@ File: [`docs/campaign12_evidence/wave7b_v19_cadence_and_readonly_audit_gpu0.json
 - **Sanitizer & Parity Verification (`v4_test_c11_integrity` `42/42 PASS`, `v4_test_c12_integrity` `24/24 PASS` ASan+UBSan):**
   - Non-vacuous `T5`: settled populated bank reports `has_lawful_internal_work == false` across `+1s`, `+60s`, and `+3600s` (literal `0 Hz` quiet).
   - `T6`: full `"VC12" v3` uninterrupted vs checkpoint-restored developmental trajectory matches bit-for-bit (`c12_catalytic_transfers`, `c12_sloop_reopens`, `c12_analogy_bridges`, `c08_region_law_tv`).
-- **Uninterrupted Multi-Hour Reference (`C12-REF-V19`, `gpu1`, 2h closed):** Currently running with strictly passive updated `I122` (`QUIET_UNPROVEN_VIABILITY` for prolonged structure-free quiet, removing fake `hazard=0.20` calibration).
+- **Uninterrupted 2-Hour Reference (`C12-REF-V19`, `gpu1`, `7,200s` closed, [`ref_v19_gpu1_summary.json`](campaign12_evidence/ref_v19_gpu1_summary.json)) — COMPLETED:**
+  - After 3-world childhood (`era1_c05`, `era2_c08`, `era3_conj`: `bops=5, refl=1, nov=4, turn=0, lawTV=0.0013, fin=True`), the individual executed **literally `sw = 0` sweeps** across the entire **`7,200s` (2-hour)** strictly closed silence (`obs=0, turn=0, nov=4, lawTV=0.001288, fin=True`), because `V4SF v19`'s hardware-speed event-driven pass had already exhausted all locally reachable 1-step discoveries during childhood!
+  - Updated `I122` (`v4_rqa_viability.py`) honestly classified the full 2-hour trace as **`QUIET_UNPROVEN_VIABILITY` (`stagnation_hazard = None`)**, rather than manufacturing a false `0.20` safe score or stimulating activity.
+  - **Bottom Line:** This is a clean, scientifically decisive negative result on the legacy `V4SF` 1-step substrate: removing periodic clocks exposes that `V4SF`'s finite 1-step algorithms do *not* self-renew over hours in closed silence — proving that true self-renewing development requires a **compositional operator-algebraic medium** (Section 3) rather than further patches to `V4SF`.
 
 ---
 

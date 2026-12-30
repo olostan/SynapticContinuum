@@ -400,7 +400,7 @@ def diagnose_trajectory(win_meta: List[Dict], vectors: List[List[float]]) -> Dic
         "n_windows": n,
         "total_duration_s": round(total_dt, 2),
         "regime_hypothesis": regime,
-        "stagnation_hazard": round(hazard, 4),
+        "stagnation_hazard": round(hazard, 4) if hazard is not None else None,
         "termination_recommended": term_rec,
         "termination_reason": term_reason,
         "summary": {
