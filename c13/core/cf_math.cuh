@@ -96,14 +96,16 @@ CF_HD inline void slr_apply_T(float s, const float* L, const float* Rm, const fl
     }
 }
 
-// Smooth dissipative ISS state map: phi(z) = z / sqrt(1 + ||z||^2 / R_max^2)
+// Smooth saturating state map: phi(z) = z / sqrt(1 + ||z||^2 / R_max^2)
+// Bounds ||z|| < R_max unconditionally under finite arithmetic (norm bound, not a full ISS stability proof).
 CF_HD inline void phi_dissipative(float* z, float rmax) {
     float n2 = vec_norm2(z);
     float inv = rsqrtf(1.0f + n2 / (rmax * rmax));
     for (int i = 0; i < D; ++i) z[i] *= inv;
 }
 
-// Matrix-free spectral norm cap via 4 power iterations in O(D*R) (guarantees sigma_max <= max_sigma)
+// Approximate 4-iteration power-method spectral norm heuristic in O(D*R)
+// (empirical heuristic cap from fixed start vector, not a certified exact SVD upper bound).
 CF_HD inline void slr_spectral_cap(float& s, float* L, float* Rm, float max_sigma) {
     float v[D], u[D], w[D];
     const float inv_sq = rsqrtf((float)D);

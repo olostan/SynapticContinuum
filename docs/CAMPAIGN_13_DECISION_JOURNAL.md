@@ -26,6 +26,15 @@
    - *Mathematical breakthrough:* **Riemannian Stiefel-manifold descent** (`orthonormalize_cols(Lk); orthonormalize_cols(Rk);`) on exact rank-$R$ partial isometries (`σ_1..σ_R ≡ 1.000`) + bounded initial warmup (`kappa < 0.14`) → **`8/8` seeds achieved `BrErr = 0.090–0.190` (`mean 0.1447`)** in closed silence with **`0/8` `IncompatNull` FP**!
 
 5. **Decision 5 — Crack Hidden-Context Temporal Gating, Holonomy Saddle & Pull-Based Parallel Lens Transport:**
-   - Synchronized shared regional temporal state `h` across twin fibers → cracked C12 `Wave 2D`'s `0/16` hidden binary context barrier (**`Acc: 0.906 → 0.992`**, **`Doubt: 0.654 → 0.510`**).
-   - Diagnosed antipodal Stiefel saddle (`-Q2` collinear with `+Q2`) and stiffness boundary (`kappa < 0.70`) → Soft Holonomy retrospective reinterpretation dropped MSE **`0.0312 → 0.0002`** (`156×`) while Hard Holonomy ($H^1 \neq 0$) raised explicit doubt **`0.000 → 0.950`** purely in closed silence.
-   - Added strictly pull-based 2-hop bridge lookup (`nbrs[nb0 * DEG + 9]`) + geometric transport priority (`0.92×` vs `0.45×` unbridged) → **`17.3×` orthogonal-subspace `Q2-LensAlign` jump (`0.708 vs 0.041`)** synthesized purely during closed silence!
+   - Synchronized shared regional temporal state `h` across twin fibers → achieved `0.906 → 0.992` first-step conditional prequential gate accuracy (`Doubt: 0.654 → 0.510`) on alternating-cue hidden context.
+   - Diagnosed antipodal Stiefel saddle (`-Q2` collinear with `+Q2`) and stiffness boundary (`kappa < 0.70`) → injected-triangle soft path-composition repair dropped MSE `0.0312 → 0.0002` (`156×`) while stiff incompatible path-composition residual raised doubt `0.000 → 0.950`.
+   - Added strictly pull-based 2-hop bridge lookup (`nbrs[nb0 * DEG + 9]`) + geometric transport priority (`0.92×` vs `0.45×` unbridged) → `17.3×` orthogonal-subspace `Q2-LensAlign` jump (`0.708 vs 0.041`) under combined silence + passive-time treatment.
+
+6. **Decision 6 — Bounded PI Closeout Correctness Hardening (v2, Preserving `archive/c13-initial-research-04b1a2f` Unmodified):**
+   - Anchored original experimental tip `04b1a2f` as `archive/c13-initial-research-04b1a2f`; preserved all legacy `docs/campaign13_evidence/*.json` untouched.
+   - Fixed all 4 blocking PI correctness findings in `c13/` without expanding into a new campaign:
+     1. Full 2-phase barrier-separated staging (`*_next` + `spawn_*` + `spawn_claimed` CAS) for every cross-unit-visible field (`s, L, R_mat, lens_q, lens_w, kappa, doubt, tension, nbr4, nbr9`, and newly spawned bridges).
+     2. Lossless deduplicated `q_curr` / `in_curr_q` union queue across batched `observe()` calls with $O(1)$ pointer swap and `q_next_len == 0` boundary invariant.
+     3. Fail-closed slot capacity (`alloc_free_slot() -> -1`, `capacity_exhausted_events++`), eliminating silent aliasing and dangling twin/bridge references.
+     4. Hardened `"CF01" v2` checkpointing (persisting/verifying `MediumConfig`, checking flush/close/rename, validating `q_curr_len`/uniqueness/indices/EOF), full 18-buffer `all_finite`, full 27-buffer byte-exact `memcmp` diff, and fail-closed absent-pair handling in `test_emergent_inquiry`.
+   - Verified with bounded regression suite `cf_test_integrity` on `gpu1`: **`13/13 PASS`** (including separate-OS-process mid-queue `q_curr_len > 0` cold-restart with `0` byte mismatches across all 27 buffers). Calibrated all claims across report, idea record, and code comments.

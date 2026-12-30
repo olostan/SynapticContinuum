@@ -18,7 +18,7 @@ BUILD_DIR ?= /tmp/c13_build
 
 .PHONY: all clean
 
-all: $(BUILD_DIR)/cf_live_run $(BUILD_DIR)/cf_causal_suite $(BUILD_DIR)/cf_adversarial_scale $(BUILD_DIR)/cf_long_life
+all: $(BUILD_DIR)/cf_live_run $(BUILD_DIR)/cf_causal_suite $(BUILD_DIR)/cf_adversarial_scale $(BUILD_DIR)/cf_long_life $(BUILD_DIR)/cf_test_integrity
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
@@ -44,6 +44,11 @@ $(BUILD_DIR)/cf_adversarial_scale: c13/runtime/cf_adversarial_scale.cpp $(BUILD_
 $(BUILD_DIR)/cf_long_life: c13/runtime/cf_long_life.cpp $(BUILD_DIR)/cf_kernels.o \
                            c13/core/cf_medium.hpp c13/core/cf_types.hpp c13/core/cf_math.cuh \
                            c13/worlds/cf_world_gen.hpp c13/observatory/cf_observatory.hpp | $(BUILD_DIR)
+	$(NVCC) $(NVCCFLAGS) $< $(BUILD_DIR)/cf_kernels.o -o $@
+
+$(BUILD_DIR)/cf_test_integrity: c13/runtime/cf_test_integrity.cpp $(BUILD_DIR)/cf_kernels.o \
+                                c13/core/cf_medium.hpp c13/core/cf_types.hpp c13/core/cf_math.cuh \
+                                c13/worlds/cf_world_gen.hpp c13/observatory/cf_observatory.hpp | $(BUILD_DIR)
 	$(NVCC) $(NVCCFLAGS) $< $(BUILD_DIR)/cf_kernels.o -o $@
 
 clean:

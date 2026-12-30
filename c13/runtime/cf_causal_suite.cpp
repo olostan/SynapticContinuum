@@ -122,10 +122,11 @@ static HiddenCtxResult test_hidden_context_gate(int gpu_id, uint32_t seed) {
 // Helper: test Phenomenon 5 (Autonomous Open-World Inquiry using Emergent Information Need)
 // When doubt > 0.5 at c3, compare querying along delta_info = unit(y_twin1 - y_twin2) vs random probe!
 struct InquiryResult {
-    double active_info_gain = 0.0; // |cos(query, true_separator)| of medium's own emergent query
+    double active_info_gain = 0.0;
     double random_info_gain = 0.0;
-    double active_resolve_err = 0.0;
-    double random_resolve_err = 0.0;
+    double active_resolve_err = 1.0; // fail-closed default when no twin pair exists!
+    double random_resolve_err = 1.0;
+    int pair_found = 0;
 };
 
 static InquiryResult test_emergent_inquiry(const HostSnapshot& snap, const MultiEraWorld64& w, uint32_t seed) {
@@ -154,6 +155,7 @@ static InquiryResult test_emergent_inquiry(const HostSnapshot& snap, const Multi
 
     // Evaluate 1-query disambiguation accuracy (noisy 1D sensor projection along query vector!)
     if (k1 >= 0 && k2 >= 0) {
+        r.pair_found = 1;
         std::normal_distribution<float> noise(0.0f, 0.25f);
         int ok_act = 0, ok_rnd = 0;
         const int NQ = 64;
@@ -248,24 +250,26 @@ static HolonomySilenceResult test_holonomy_silence(uint32_t seed) {
             set_br(5, 0, 2, Q3, Q1, 0.88f, -1.0f);
         }
         sn.nbrs[0 * DEG + 9] = 5; sn.nbrs[1 * DEG + 9] = 4; // wire triangle locally!
-        sn.q_curr[0] = 3; sn.q_curr_len = 1;
+        sn.q_curr_prefix = {3}; sn.q_curr_len = 1;
 
-        // Load into GPU via checkpoint round-trip (cleanest zero-hack state injection!)
+        // Load into GPU via CF01 v2 checkpoint round-trip (Track-A kernel-level mechanistic verification)
         std::string tp = "/tmp/c13_hol_init.cf01";
         {
-            std::ofstream f(tp, std::ios::binary);
-            auto wr = [&](const void* p, size_t b) { f.write(reinterpret_cast<const char*>(p), b); };
+            std::ofstream f(tp, std::ios::binary | std::ios::trunc);
+            auto wr = [&](const void* p, size_t b) { if (b > 0) f.write(reinterpret_cast<const char*>(p), b); };
             auto wrv = [&](const auto& v) { wr(v.data(), v.size() * sizeof(v[0])); };
             uint32_t mg = CKPT_MAGIC, vr = CKPT_VERSION;
-            wr(&mg, 4); wr(&vr, 4); wr(&sn.K, 4); wr(&sn.q_curr_len, 4);
+            wr(&mg, 4); wr(&vr, 4); wr(&sn.cfg, sizeof(MediumConfig)); wr(&sn.q_curr_len, 4);
             wr(&sn.elapsed_physical_sec, 8); wr(&sn.total_obs, 8);
             wr(&sn.total_endo_rounds, 8); wr(&sn.total_endo_active_updates, 8);
+            wr(&sn.capacity_exhausted_events, 8);
             wrv(sn.s); wrv(sn.L); wrv(sn.R_mat); wrv(sn.b); wrv(sn.center); wrv(sn.h);
             wrv(sn.omega_dir); wrv(sn.lens_q); wrv(sn.lens_w); wrv(sn.gate_w);
             wrv(sn.anc_x); wrv(sn.anc_y); wrv(sn.kappa); wrv(sn.rho); wrv(sn.doubt);
             wrv(sn.trace_err); wrv(sn.tension); wrv(sn.sig);
             wrv(sn.twin_idx); wrv(sn.anc_count); wrv(sn.rel_src); wrv(sn.rel_dst);
-            wrv(sn.nbrs); wrv(sn.q_curr); wrv(sn.role); wrv(sn.grounded); wrv(sn.rng);
+            wrv(sn.nbrs); wrv(sn.role); wrv(sn.grounded); wrv(sn.rng);
+            wrv(sn.q_curr_prefix);
         }
         m.load_checkpoint(tp);
         HostSnapshot pre = m.snapshot_ro();
