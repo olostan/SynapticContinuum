@@ -1,0 +1,11 @@
+{
+  "experiment": "exp_a9_cuda_algebraic_field_scaling",
+  "d": 8,
+  "deg": 4,
+  "results": [
+    {"K": 64, "us_per_sweep": 2.8928, "ns_per_unit": 45.2, "sweeps_per_sec": 345686, "all_finite": true},
+    {"K": 256, "us_per_sweep": 3.10272, "ns_per_unit": 12.12, "sweeps_per_sec": 322298, "all_finite": true},
+    {"K": 1024, "us_per_sweep": 4.7831, "ns_per_unit": 4.671, "sweeps_per_sec": 209069, "all_finite": true},
+    {"K": 4096, "us_per_sweep": 11.5282, "ns_per_unit": 2.8145, "sweeps_per_sec": 86743.9, "all_finite": true}
+  ]
+}
