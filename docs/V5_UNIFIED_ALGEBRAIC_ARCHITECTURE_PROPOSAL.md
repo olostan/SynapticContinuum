@@ -1,9 +1,18 @@
 # SynapticContinuum — Toward a Unified Developmental Architecture (V5 Scientific & Architectural Proposal)
 
-**Status:** Exploratory Scientific & Architectural Proposal (`proposed` — NOT an approved V5 implementation charter, NOT a roadmap gate promotion, and NOT an authorization for week-long hardware runs).  
+**Status:** Exploratory Scientific & Architectural Proposal (`proposed` — **revised & calibrated by [`Exp B1–B6` Falsification Report](V5_FOUNDATIONAL_FALSIFICATION_REPORT.md)**; NOT an approved V5 implementation charter, NOT a roadmap gate promotion, and NOT an authorization for week-long hardware runs).  
 **Branch:** `feat/v4-c12-self-renewing` (preserving V4 `feat/v4-dev-campaign-12` at `e581632` and `main` completely untouched).  
 **Date:** 2026-12-29  
-**Evidence Basis:** Historical SO-01–SO-19 experiments (`experiments/EXP-0001..0012`), V4 Campaigns 01–12 (`docs/CAMPAIGN_05..12_REPORT.md`, `docs/CAMPAIGN_12_ARCHITECTURAL_DIAGNOSIS.md`), and exploratory reflexive algebraic experiments `A1–A14` (`research/algebraic_medium/`).
+**Evidence Basis:** Historical SO-01–SO-19 experiments (`experiments/EXP-0001..0012`), V4 Campaigns 01–12 (`docs/CAMPAIGN_05..12_REPORT.md`, `docs/CAMPAIGN_12_ARCHITECTURAL_DIAGNOSIS.md`), exploratory algebraic experiments `A1–A14`, and foundational falsification suite `B1–B6` (`research/algebraic_medium/`).
+
+> [!IMPORTANT]
+> **Post-Falsification Calibrations (`Exp B1–B6`, see [`V5_FOUNDATIONAL_FALSIFICATION_REPORT.md`](V5_FOUNDATIONAL_FALSIFICATION_REPORT.md)):**
+> 1. **§2.2 Symmetric decaying trace orthogonalization ($C_\perp$) is `REFUTED` (`Exp B1`):** Produced `74%` slow limit-cycle revisits, earlier stagnation (`lastT=918` vs `1193`), and `100%` contradiction suppression — **abandoned** as a developmental engine.
+> 2. **§2.1/§2.4 Non-strict $\sigma_{\max}(U) \le 1.00$ is `REFUTED` (`Exp B2`):** Temporal recurrence blows up linearly at $\rho=1.00$ (`max||h||=2000`) and coupled 3-way waves fail to damp (`vel=2.490`). **Revised invariant:** strict spectral contraction $\sigma_{\max}(U) \le \rho < 1$.
+> 3. **§2.1 Fixed-rank SLR single-unit collapse is `REFUTED` at depth `1..5` (`Exp B3`):** `SLR_r8` accumulates `84.95%` error on 5 skew rotations. **Revised design:** keep deep compositions **distributed across local SLR factor chains** (`DIST_SLR_CHAIN_r8`), collapsing only overlapping subspaces.
+> 4. **§4 `Exp A14` microbenchmark is `CALIBRATED` by `Exp B4` (`gpu0`):** Complete-runtime exact SLR (`U+T+staging+nbrs+16×16 Gram+2-phase commit`, all buffers finite, `0` inactive bytes corrupted) runs at **`749.83 us/wave` (`1,334 waves/s`, `530.3 MB` fp32)** for `D=64, K=65,536, 5%` active and **`3,079.92 us/wave` (`325 waves/s`, `2,104.7 MB` fp32)** for `D=256, K=65,536, 5%` active (`6.7–7.2×` slower than A14's heuristic kernel).
+> 5. **Global softmax sensory competition fails at $K=128$ (`Exp B5`):** Must be strictly local / sparse top-$m$ ($O(1)$-invariant in $K$).
+> 6. **Undirected $U_i U_j$ composition still exhausts even with unblocked enduring basis wiring (`Exp B6`):** Sustained closed-world development requires **structurally directed local tensions** (intertwiners, factorizations/compressions, commutators, counterfactual disambiguation), not undirected products.
 
 ---
 

@@ -1,0 +1,23 @@
+{
+  "experiment": "exp_b6_unblocked_endogenous_basis_wiring",
+  "K": 48,
+  "T_closed": 4000,
+  "seeds": 16,
+  "worlds": {
+    "NON_ABELIAN_RICH": {
+      "UNBLOCKED_ENDO_BASIS": {"world_dur": 4, "endo_dur": 16, "distinct_total": 32.375, "e1_frac": 0.901496, "late_e5_e8": 0.25, "max_depth": 3.3125, "last_disc_t": 1186.81, "fp_rate": 0},
+      "LOCKED_B1_BASE": {"world_dur": 4, "endo_dur": 16, "distinct_total": 33.1875, "e1_frac": 0.859731, "late_e5_e8": 1.9375, "max_depth": 2.9375, "last_disc_t": 1864.94, "fp_rate": 0},
+      "NO_CONSOL_BASE": {"world_dur": 4, "endo_dur": 0, "distinct_total": 29.4375, "e1_frac": 0.798221, "late_e5_e8": 2.5625, "max_depth": 3.1875, "last_disc_t": 2197.44, "fp_rate": 0}
+    },
+    "FINITE_ABELIAN_FLAT": {
+      "UNBLOCKED_ENDO_BASIS": {"world_dur": 0.9375, "endo_dur": 1, "distinct_total": 1.0625, "e1_frac": 0.875, "late_e5_e8": 0, "max_depth": 0.9375, "last_disc_t": 29.75, "fp_rate": 0.1875},
+      "LOCKED_B1_BASE": {"world_dur": 0.9375, "endo_dur": 1, "distinct_total": 1.0625, "e1_frac": 0.875, "late_e5_e8": 0, "max_depth": 0.9375, "last_disc_t": 29.75, "fp_rate": 0.1875},
+      "NO_CONSOL_BASE": {"world_dur": 0.9375, "endo_dur": 0, "distinct_total": 1.0625, "e1_frac": 0.875, "late_e5_e8": 0, "max_depth": 0.9375, "last_disc_t": 29.75, "fp_rate": 0.1875}
+    },
+    "NOISY_TV_NULL": {
+      "UNBLOCKED_ENDO_BASIS": {"world_dur": 0, "endo_dur": 0, "distinct_total": 0, "e1_frac": 0, "late_e5_e8": 0, "max_depth": 0, "last_disc_t": 0, "fp_rate": 0},
+      "LOCKED_B1_BASE": {"world_dur": 0, "endo_dur": 0, "distinct_total": 0, "e1_frac": 0, "late_e5_e8": 0, "max_depth": 0, "last_disc_t": 0, "fp_rate": 0},
+      "NO_CONSOL_BASE": {"world_dur": 0, "endo_dur": 0, "distinct_total": 0, "e1_frac": 0, "late_e5_e8": 0, "max_depth": 0, "last_disc_t": 0, "fp_rate": 0}
+    }
+  }
+}

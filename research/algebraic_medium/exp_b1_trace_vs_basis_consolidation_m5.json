@@ -1,0 +1,26 @@
+{
+  "experiment": "exp_b1_trace_orth_vs_endo_basis_consolidation",
+  "K": 48,
+  "T_closed": 4000,
+  "seeds": 16,
+  "worlds": {
+    "NON_ABELIAN_RICH": {
+      "TRACE_ORTH_ONLY": {"world_dur": 3.0625, "endo_dur": 0, "transient": 19.5, "distinct_total": 17.25, "e1_frac": 0.913143, "late_new_e5_e8": 0.1875, "slow_revisit_rate": 0.738794, "max_obs_depth": 2.5625, "mean_inter_disc": 39.4055, "last_disc_step": 917.75, "o3_auto_mse": 0.377636, "child_ret_mse": 0.450759, "contra_accept": 0, "fp_rate": 0},
+      "ENDO_BASIS_CONSOL": {"world_dur": 3.0625, "endo_dur": 12.875, "transient": 7, "distinct_total": 17.6875, "e1_frac": 0.932664, "late_new_e5_e8": 0.3125, "slow_revisit_rate": 0.672834, "max_obs_depth": 2.4375, "mean_inter_disc": 27.0696, "last_disc_step": 808.375, "o3_auto_mse": 0.40269, "child_ret_mse": 0.450759, "contra_accept": 1, "fp_rate": 0},
+      "COMBINED_ASYM_TRACE": {"world_dur": 3.0625, "endo_dur": 12.875, "transient": 6.8125, "distinct_total": 17.5625, "e1_frac": 0.929257, "late_new_e5_e8": 0.25, "slow_revisit_rate": 0.669419, "max_obs_depth": 2.4375, "mean_inter_disc": 25.5974, "last_disc_step": 720.875, "o3_auto_mse": 0.406428, "child_ret_mse": 0.450759, "contra_accept": 1, "fp_rate": 0},
+      "A13_MEMORYLESS_BASE": {"world_dur": 3.0625, "endo_dur": 0, "transient": 18.875, "distinct_total": 18.1875, "e1_frac": 0.87461, "late_new_e5_e8": 0.5625, "slow_revisit_rate": 0.735357, "max_obs_depth": 2.5625, "mean_inter_disc": 59.2132, "last_disc_step": 1193.38, "o3_auto_mse": 0.375176, "child_ret_mse": 0.450759, "contra_accept": 1, "fp_rate": 0}
+    },
+    "FINITE_ABELIAN_FLAT": {
+      "TRACE_ORTH_ONLY": {"world_dur": 0.8125, "endo_dur": 0, "transient": 0, "distinct_total": 0.8125, "e1_frac": 0.8125, "late_new_e5_e8": 0, "slow_revisit_rate": 0, "max_obs_depth": 0.8125, "mean_inter_disc": 0, "last_disc_step": 27.625, "o3_auto_mse": 0.641954, "child_ret_mse": 0.233289, "contra_accept": 0, "fp_rate": 0.1875},
+      "ENDO_BASIS_CONSOL": {"world_dur": 0.8125, "endo_dur": 0, "transient": 0, "distinct_total": 0.8125, "e1_frac": 0.8125, "late_new_e5_e8": 0, "slow_revisit_rate": 0, "max_obs_depth": 0.8125, "mean_inter_disc": 0, "last_disc_step": 27.625, "o3_auto_mse": 0.641954, "child_ret_mse": 0.233289, "contra_accept": 1, "fp_rate": 0.1875},
+      "COMBINED_ASYM_TRACE": {"world_dur": 0.8125, "endo_dur": 0, "transient": 0, "distinct_total": 0.8125, "e1_frac": 0.8125, "late_new_e5_e8": 0, "slow_revisit_rate": 0, "max_obs_depth": 0.8125, "mean_inter_disc": 0, "last_disc_step": 27.625, "o3_auto_mse": 0.641954, "child_ret_mse": 0.233289, "contra_accept": 1, "fp_rate": 0.1875},
+      "A13_MEMORYLESS_BASE": {"world_dur": 0.8125, "endo_dur": 0, "transient": 0, "distinct_total": 0.8125, "e1_frac": 0.8125, "late_new_e5_e8": 0, "slow_revisit_rate": 0, "max_obs_depth": 0.8125, "mean_inter_disc": 0, "last_disc_step": 27.625, "o3_auto_mse": 0.641954, "child_ret_mse": 0.233289, "contra_accept": 1, "fp_rate": 0.1875}
+    },
+    "NOISY_TV_NULL": {
+      "TRACE_ORTH_ONLY": {"world_dur": 0, "endo_dur": 0, "transient": 0, "distinct_total": 0, "e1_frac": 0, "late_new_e5_e8": 0, "slow_revisit_rate": 0, "max_obs_depth": 0, "mean_inter_disc": 0, "last_disc_step": 0, "o3_auto_mse": 0.325955, "child_ret_mse": 0.675338, "contra_accept": 0, "fp_rate": 0},
+      "ENDO_BASIS_CONSOL": {"world_dur": 0, "endo_dur": 0, "transient": 0, "distinct_total": 0, "e1_frac": 0, "late_new_e5_e8": 0, "slow_revisit_rate": 0, "max_obs_depth": 0, "mean_inter_disc": 0, "last_disc_step": 0, "o3_auto_mse": 0.325955, "child_ret_mse": 0.675338, "contra_accept": 1, "fp_rate": 0},
+      "COMBINED_ASYM_TRACE": {"world_dur": 0, "endo_dur": 0, "transient": 0, "distinct_total": 0, "e1_frac": 0, "late_new_e5_e8": 0, "slow_revisit_rate": 0, "max_obs_depth": 0, "mean_inter_disc": 0, "last_disc_step": 0, "o3_auto_mse": 0.325955, "child_ret_mse": 0.675338, "contra_accept": 1, "fp_rate": 0},
+      "A13_MEMORYLESS_BASE": {"world_dur": 0, "endo_dur": 0, "transient": 0, "distinct_total": 0, "e1_frac": 0, "late_new_e5_e8": 0, "slow_revisit_rate": 0, "max_obs_depth": 0, "mean_inter_disc": 0, "last_disc_step": 0, "o3_auto_mse": 0.325955, "child_ret_mse": 0.675338, "contra_accept": 1, "fp_rate": 0}
+    }
+  }
+}
