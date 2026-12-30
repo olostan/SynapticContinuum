@@ -1,0 +1,11 @@
+{
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "K": 16384, "D": 64, "r": 8, "M": 4, "deg": 8,
+  "vram_mb": 145.19,
+  "null_next_active": 0,
+  "init_active": 128, "peak_active": 586, "final_active": 503, "rounds_to_quiet": -1,
+  "init_rel_tens": 0.507711, "final_rel_tens": 0.067523, "final_e_rat": 1.008868, "final_kappa": 0.840195,
+  "total_ms": 112.976, "work_avoided_pct": 96.917,
+  "all_finite": true, "inact_max_err": 0.000000e+00,
+  "ckpt_save_ms": 66.858, "ckpt_load_ms": 51.940, "ckpt_mismatches": 0, "ckpt_max_diff": 0.000000e+00
+}

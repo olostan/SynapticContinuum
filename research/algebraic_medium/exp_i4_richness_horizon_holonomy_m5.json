@@ -1,0 +1,10 @@
+{
+  "D": 12, "n_seeds": 10, "worlds": {
+    "RICH_2DOM": {"t_last": 72, "disc": 2, "n1": 2, "nm": 0, "nh": 0, "n2": 0, "max_gap": 48.8, "holo_before": 0.0151346, "holo_after": 0.0151346, "unseen_1hop_mse": 0.0151346, "unseen_multihop_mse": 1, "unseen_2morph_mse": 1, "fp": 0},
+    "RICH_3DOM_CYCLE": {"t_last": 299, "disc": 6.8, "n1": 5.8, "nm": 0.1, "nh": 0.9, "n2": 0, "max_gap": 197.1, "holo_before": 0.0164479, "holo_after": 0.043276, "unseen_1hop_mse": 0.043276, "unseen_multihop_mse": 1, "unseen_2morph_mse": 1, "fp": 0},
+    "RICH_4DOM_2MORPH": {"t_last": 454.8, "disc": 10.2, "n1": 9.1, "nm": 0.3, "nh": 0.8, "n2": 0, "max_gap": 150.9, "holo_before": 0.0161157, "holo_after": 0.160968, "unseen_1hop_mse": 0.260968, "unseen_multihop_mse": 0.932269, "unseen_2morph_mse": 1, "fp": 0},
+    "INCOMPATIBLE_4DOM_NULL": {"t_last": 0, "disc": 0, "n1": 0, "nm": 0, "nh": 0, "n2": 0, "max_gap": 0, "holo_before": 0, "holo_after": 0, "unseen_1hop_mse": 1, "unseen_multihop_mse": 1, "unseen_2morph_mse": 1, "fp": 0},
+    "FLAT_SINGLE_NULL": {"t_last": 0, "disc": 0, "n1": 0, "nm": 0, "nh": 0, "n2": 0, "max_gap": 0, "holo_before": 0, "holo_after": 0, "unseen_1hop_mse": 1, "unseen_multihop_mse": 1, "unseen_2morph_mse": 1, "fp": 0},
+    "NOISY_TV_NULL": {"t_last": 0, "disc": 0, "n1": 0, "nm": 0, "nh": 0, "n2": 0, "max_gap": 0, "holo_before": 0, "holo_after": 0, "unseen_1hop_mse": 1, "unseen_multihop_mse": 1, "unseen_2morph_mse": 1, "fp": 0}
+  }
+}
