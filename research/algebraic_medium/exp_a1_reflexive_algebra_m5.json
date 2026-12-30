@@ -1,0 +1,24 @@
+{
+  "experiment": "exp_a1_reflexive_catalytic_algebra",
+  "seeds": 32,
+  "worlds": {
+    "CLOSED_ALGEBRAIC": {
+      "UNIFIED_I134": {"units": 4.96875, "max_order": 2, "analogy_found": 0.96875, "commutator_found": 1, "dom3_zero_shot_mse": 0.000305834, "diversity": 0.804832, "fp_rate": 0, "post_closure_events": 0},
+      "NO_REFLEXIVE_V4": {"units": 2, "max_order": 1, "analogy_found": 0, "commutator_found": 0, "dom3_zero_shot_mse": 0.249887, "diversity": 0.860399, "fp_rate": 0, "post_closure_events": 0},
+      "UNGROUNDED_ECHO": {"units": 24, "max_order": 4, "analogy_found": 0.96875, "commutator_found": 1, "dom3_zero_shot_mse": 0.000305834, "diversity": 0.829266, "fp_rate": 0, "post_closure_events": 100},
+      "NO_REPULSION": {"units": 17.9688, "max_order": 2, "analogy_found": 1, "commutator_found": 1, "dom3_zero_shot_mse": 0.000305834, "diversity": 0.719508, "fp_rate": 0, "post_closure_events": 0}
+    },
+    "FLAT_SINGLE_LAW": {
+      "UNIFIED_I134": {"units": 1, "max_order": 1, "analogy_found": 0, "commutator_found": 0, "dom3_zero_shot_mse": 0.248017, "diversity": 0, "fp_rate": 0, "post_closure_events": 0},
+      "NO_REFLEXIVE_V4": {"units": 1, "max_order": 1, "analogy_found": 0, "commutator_found": 0, "dom3_zero_shot_mse": 0.248017, "diversity": 0, "fp_rate": 0, "post_closure_events": 0},
+      "UNGROUNDED_ECHO": {"units": 1, "max_order": 1, "analogy_found": 0, "commutator_found": 0, "dom3_zero_shot_mse": 0.248017, "diversity": 0, "fp_rate": 0, "post_closure_events": 100},
+      "NO_REPULSION": {"units": 4, "max_order": 2, "analogy_found": 0, "commutator_found": 0, "dom3_zero_shot_mse": 0.248017, "diversity": 0.593253, "fp_rate": 1, "post_closure_events": 0}
+    },
+    "NOISY_TV": {
+      "UNIFIED_I134": {"units": 0, "max_order": 0, "analogy_found": 0, "commutator_found": 0, "dom3_zero_shot_mse": 0.250309, "diversity": 0, "fp_rate": 0, "post_closure_events": 0},
+      "NO_REFLEXIVE_V4": {"units": 0, "max_order": 0, "analogy_found": 0, "commutator_found": 0, "dom3_zero_shot_mse": 0.250309, "diversity": 0, "fp_rate": 0, "post_closure_events": 0},
+      "UNGROUNDED_ECHO": {"units": 24, "max_order": 4, "analogy_found": 0.3125, "commutator_found": 0, "dom3_zero_shot_mse": 0.239612, "diversity": 0.857044, "fp_rate": 1, "post_closure_events": 100},
+      "NO_REPULSION": {"units": 0, "max_order": 0, "analogy_found": 0, "commutator_found": 0, "dom3_zero_shot_mse": 0.250309, "diversity": 0, "fp_rate": 0, "post_closure_events": 0}
+    }
+  }
+}

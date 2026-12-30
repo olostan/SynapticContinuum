@@ -1,0 +1,8 @@
+{
+  "experiment": "exp_c2_decoupled_isometry_and_dissipative_stability",
+  "regimes": {
+    "STRICT_CONTRACTION_0.90": {"chain_norm_5": 0.393036, "chain_norm_15": 0.151008, "chain_norm_25": 0.0354592, "resonant_max_h": 10, "resonant_end_h": 10, "pop_max_norm": 0.479484, "pop_end_norm": 1.19172e-41, "pop_end_vel": 2.47299e-41},
+    "UNBOUNDED_ISOMETRIC_1.00": {"chain_norm_5": 1, "chain_norm_15": 1, "chain_norm_25": 1, "resonant_max_h": 5000, "resonant_end_h": 5000, "pop_max_norm": 0.527864, "pop_end_norm": 5.69159e-50, "pop_end_vel": 1.19331e-49},
+    "DECOUPLED_ISOM_DISSIPATIVE": {"chain_norm_5": 1, "chain_norm_15": 1, "chain_norm_25": 1, "resonant_max_h": 5.37643, "resonant_end_h": 5.37643, "pop_max_norm": 0.517151, "pop_end_norm": 1.04738e-49, "pop_end_vel": 2.22586e-49}
+  }
+}

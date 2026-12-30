@@ -1,0 +1,21 @@
+{
+  "experiment": "exp_a8_coexisting_singular_mediators",
+  "seeds": 24,
+  "worlds": {
+    "COEXIST_MULTIWAVE": {
+      "FULL_COEXIST": {"grounded_units": 11.2917, "w1_laws_found": 0.875, "w1_onset": 341.765, "w2_med_found": 0.1875, "w2_onset": 253.75, "unseen_auto_mse": 0.578793, "fp_rate": 0},
+      "NO_ENDO_MEDIATOR": {"grounded_units": 4.91667, "w1_laws_found": 0.736111, "w1_onset": 270.455, "w2_med_found": 0, "w2_onset": 0, "unseen_auto_mse": 0.881058, "fp_rate": 0},
+      "NO_CATALYSIS": {"grounded_units": 11.5417, "w1_laws_found": 0.861111, "w1_onset": 410.667, "w2_med_found": 0.166667, "w2_onset": 268.333, "unseen_auto_mse": 0.569516, "fp_rate": 0}
+    },
+    "FLAT_SINGLE": {
+      "FULL_COEXIST": {"grounded_units": 5.25, "w1_laws_found": 0.319444, "w1_onset": 0, "w2_med_found": 0, "w2_onset": 0, "unseen_auto_mse": 1.07439, "fp_rate": 0.625},
+      "NO_ENDO_MEDIATOR": {"grounded_units": 2.08333, "w1_laws_found": 0.319444, "w1_onset": 0, "w2_med_found": 0, "w2_onset": 0, "unseen_auto_mse": 1.22864, "fp_rate": 0.625},
+      "NO_CATALYSIS": {"grounded_units": 5, "w1_laws_found": 0.319444, "w1_onset": 0, "w2_med_found": 0, "w2_onset": 0, "unseen_auto_mse": 1.07119, "fp_rate": 0.625}
+    },
+    "NOISY_TV": {
+      "FULL_COEXIST": {"grounded_units": 0, "w1_laws_found": 0, "w1_onset": 0, "w2_med_found": 0, "w2_onset": 0, "unseen_auto_mse": 0.503784, "fp_rate": 0},
+      "NO_ENDO_MEDIATOR": {"grounded_units": 0, "w1_laws_found": 0, "w1_onset": 0, "w2_med_found": 0, "w2_onset": 0, "unseen_auto_mse": 0.503784, "fp_rate": 0},
+      "NO_CATALYSIS": {"grounded_units": 0, "w1_laws_found": 0, "w1_onset": 0, "w2_med_found": 0, "w2_onset": 0, "unseen_auto_mse": 0.503784, "fp_rate": 0}
+    }
+  }
+}

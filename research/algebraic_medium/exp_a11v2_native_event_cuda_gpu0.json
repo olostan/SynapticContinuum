@@ -1,0 +1,16 @@
+{
+  "experiment": "exp_a11v2_gpu_native_event_generation_bit_exact",
+  "K": 4096,
+  "d": 8,
+  "seed_active": 12,
+  "peak_active": 27,
+  "final_active": 0,
+  "rounds_to_settle": 62,
+  "total_ms": 1.38048,
+  "avg_us_per_round": 22.2658,
+  "total_unit_updates": 1343,
+  "work_avoided_pct": 99.4712,
+  "untouched_units": 4069,
+  "inactive_bit_corrupted": 0,
+  "all_finite": true
+}

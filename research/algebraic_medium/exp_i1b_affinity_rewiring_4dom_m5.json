@@ -1,0 +1,10 @@
+{
+  "experiment": "exp_i1_multistart_routing_and_marginal_contribution_4dom",
+  "D": 16, "SUB": 4, "K": 64, "seeds": 10,
+  "worlds": {
+    "RICH_4DOMAIN_CHAIN": {"obs_d1": 16.2, "obs_d2": 0, "obs_d3": 0, "obs_d4plus": 0, "max_depth": 1, "mse_base": 0.240948, "mse_1hop_d2": 0.272253, "mse_2hop_d3": 0.273777, "mse_3hop_d4": 0.240948, "child_ret_mse": 0.0364876, "fp_rate": 0},
+    "INCOMPATIBLE_4DOM": {"obs_d1": 16.1, "obs_d2": 0, "obs_d3": 0, "obs_d4plus": 0, "max_depth": 1, "mse_base": 0.200778, "mse_1hop_d2": 0.18827, "mse_2hop_d3": 0.21464, "mse_3hop_d4": 0.200778, "child_ret_mse": 0.0367691, "fp_rate": 0},
+    "FLAT_SINGLE": {"obs_d1": 2.5, "obs_d2": 0, "obs_d3": 0, "obs_d4plus": 0, "max_depth": 1, "mse_base": 0.202514, "mse_1hop_d2": 0.201428, "mse_2hop_d3": 0.210609, "mse_3hop_d4": 0.202514, "child_ret_mse": 0.0233791, "fp_rate": 0},
+    "NOISY_TV": {"obs_d1": 0, "obs_d2": 0, "obs_d3": 0, "obs_d4plus": 0, "max_depth": 0, "mse_base": 0.204893, "mse_1hop_d2": 0.207133, "mse_2hop_d3": 0.220821, "mse_3hop_d4": 0.204893, "child_ret_mse": 0.191217, "fp_rate": 0}
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "experiment": "exp_a13_closed_loop_self_renewal_vs_closure",
+  "K": 48,
+  "T_open": 280,
+  "T_closed": 3000,
+  "seeds": 16,
+  "worlds": {
+    "NON_ABELIAN_RICH": {
+      "CONT_PERSIST_RECIP": {"durable_end": 3.4375, "transient_end": 20.75, "distinct_total": 16.6875, "max_obs_depth": 2.75, "transient_dissolutions": 1183.31, "new_per_epoch": [15.125, 0.875, 0.1875, 0.1875, 0.1875, 0.125], "hit_o3_target": 0, "fp_rate": 0},
+      "UNCONDITIONAL_DURABLE": {"durable_end": 47.5, "transient_end": 0, "distinct_total": 10.25, "max_obs_depth": 2.3125, "transient_dissolutions": 0, "new_per_epoch": [10.25, 0, 0, 0, 0, 0], "hit_o3_target": 0, "fp_rate": 0}
+    },
+    "FINITE_ABELIAN_FLAT": {
+      "CONT_PERSIST_RECIP": {"durable_end": 0.9375, "transient_end": 0, "distinct_total": 0.9375, "max_obs_depth": 0.9375, "transient_dissolutions": 0, "new_per_epoch": [0.9375, 0, 0, 0, 0, 0], "hit_o3_target": 0, "fp_rate": 0.0625},
+      "UNCONDITIONAL_DURABLE": {"durable_end": 0.9375, "transient_end": 0, "distinct_total": 0.9375, "max_obs_depth": 0.9375, "transient_dissolutions": 0, "new_per_epoch": [0.9375, 0, 0, 0, 0, 0], "hit_o3_target": 0, "fp_rate": 0.0625}
+    },
+    "NOISY_TV_NULL": {
+      "CONT_PERSIST_RECIP": {"durable_end": 0, "transient_end": 0, "distinct_total": 0, "max_obs_depth": 0, "transient_dissolutions": 0, "new_per_epoch": [0, 0, 0, 0, 0, 0], "hit_o3_target": 0, "fp_rate": 0},
+      "UNCONDITIONAL_DURABLE": {"durable_end": 0, "transient_end": 0, "distinct_total": 0, "max_obs_depth": 0, "transient_dissolutions": 0, "new_per_epoch": [0, 0, 0, 0, 0, 0], "hit_o3_target": 0, "fp_rate": 0}
+    }
+  }
+}

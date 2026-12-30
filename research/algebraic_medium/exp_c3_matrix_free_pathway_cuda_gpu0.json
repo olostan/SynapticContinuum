@@ -1,0 +1,11 @@
+{
+  "experiment": "exp_c3_matrix_free_slr_pathway_tension_cuda",
+  "results": [
+    {"D": 64, "r": 8, "b_anchors": 8, "K": 4096, "active_units": 204, "complete_vram_mb_fp32": 18.1258, "us_per_wave": 69.5091, "waves_per_sec": 14386.6, "all_buffers_finite": true, "inactive_bit_corrupted": 0},
+    {"D": 64, "r": 8, "b_anchors": 8, "K": 16384, "active_units": 819, "complete_vram_mb_fp32": 69.5148, "us_per_wave": 228.803, "waves_per_sec": 4370.58, "all_buffers_finite": true, "inactive_bit_corrupted": 0},
+    {"D": 64, "r": 8, "b_anchors": 8, "K": 65536, "active_units": 3276, "complete_vram_mb_fp32": 275.059, "us_per_wave": 898.089, "waves_per_sec": 1113.48, "all_buffers_finite": true, "inactive_bit_corrupted": 0},
+    {"D": 256, "r": 8, "b_anchors": 8, "K": 4096, "active_units": 204, "complete_vram_mb_fp32": 71.5164, "us_per_wave": 378.716, "waves_per_sec": 2640.5, "all_buffers_finite": true, "inactive_bit_corrupted": 0},
+    {"D": 256, "r": 8, "b_anchors": 8, "K": 16384, "active_units": 819, "complete_vram_mb_fp32": 274.112, "us_per_wave": 1171.4, "waves_per_sec": 853.676, "all_buffers_finite": true, "inactive_bit_corrupted": 0},
+    {"D": 256, "r": 8, "b_anchors": 8, "K": 65536, "active_units": 3276, "complete_vram_mb_fp32": 1084.45, "us_per_wave": 4714.29, "waves_per_sec": 212.121, "all_buffers_finite": true, "inactive_bit_corrupted": 0}
+  ]
+}

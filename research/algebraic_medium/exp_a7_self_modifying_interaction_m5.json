@@ -1,0 +1,10 @@
+{
+  "experiment": "exp_a7_self_modifying_interaction_law",
+  "seeds": 32,
+  "worlds": {
+    "TWISTED_ORTH_M": {"accept_M_rate": 1, "cos_M_true": 0.99965, "zs_adapted_mse": 0.000739556, "zs_fixed_I_mse": 1.93837},
+    "PROJECTIVE_GATED_M": {"accept_M_rate": 1, "cos_M_true": 0.999284, "zs_adapted_mse": 0.000744881, "zs_fixed_I_mse": 0.508408},
+    "STANDARD_M_EYE": {"accept_M_rate": 0, "cos_M_true": 1, "zs_adapted_mse": 0, "zs_fixed_I_mse": 0},
+    "NOISY_TV_NULL": {"accept_M_rate": 0, "cos_M_true": 1, "zs_adapted_mse": 0, "zs_fixed_I_mse": 0}
+  }
+}

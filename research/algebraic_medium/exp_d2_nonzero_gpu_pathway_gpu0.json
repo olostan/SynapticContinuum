@@ -1,0 +1,8 @@
+{
+  "experiment": "exp_d2_nonzero_gradient_gpu_pathway_tension",
+  "K": 4096, "D": 64, "r": 8, "active_units": 204,
+  "init_rel_tens": 1.58882, "init_e_rat": 1,
+  "final_rel_tens": 0.103353, "final_e_rat": 0.96141,
+  "us_per_step": 78.3062, "steps_per_sec": 12770.4,
+  "all_buffers_finite": true, "inactive_bit_corrupted": 0
+}

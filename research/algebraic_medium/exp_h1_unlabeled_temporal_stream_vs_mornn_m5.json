@@ -1,0 +1,8 @@
+{
+  "experiment": "exp_h1_unlabeled_temporal_stream_vs_mixture_of_rnns",
+  "D": 8, "seeds": 16,
+  "worlds": {
+    "CONJUGATE_TEMPORAL_2DOM": {"alg_era1_mse": 0.00262186, "alg_era2_mse": 0.00179317, "alg_unseen_b3_mse": 0.57264, "alg_rel_cnt": 1.75, "alg_fp": 0, "mrnn_era1_mse": 0.00262186, "mrnn_era2_mse": 0.00179317, "mrnn_unseen_b3_mse": 0.766997},
+    "INCOMPATIBLE_TEMPORAL_NULL": {"alg_era1_mse": 0.00197752, "alg_era2_mse": 0.0155351, "alg_unseen_b3_mse": 0.599931, "alg_rel_cnt": 0, "alg_fp": 0, "mrnn_era1_mse": 0.00197752, "mrnn_era2_mse": 0.0155351, "mrnn_unseen_b3_mse": 0.599931}
+  }
+}

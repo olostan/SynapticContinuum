@@ -1,0 +1,13 @@
+{
+  "experiment": "exp_b5_viability_scaling_richness_K_topology",
+  "T_closed": 3000,
+  "seeds": 12,
+  "configs": {
+    "RICH_1_K48_SW6": {"K": 48, "n_gens": 1, "small_world": true, "world_dur": 1.75, "endo_dur": 10.5833, "distinct_total": 11.3333, "e1_frac": 0.804701, "late_new": 0.25, "max_depth": 2, "median_dt": 0, "p90_dt": 32.0833, "last_disc_t": 538.75},
+    "RICH_3_K48_SW6": {"K": 48, "n_gens": 3, "small_world": true, "world_dur": 2.58333, "endo_dur": 13.3333, "distinct_total": 14, "e1_frac": 0.798116, "late_new": 0.25, "max_depth": 2.5, "median_dt": 0, "p90_dt": 78.75, "last_disc_t": 626.25},
+    "RICH_6_K48_SW6": {"K": 48, "n_gens": 6, "small_world": true, "world_dur": 5.75, "endo_dur": 16, "distinct_total": 39.5833, "e1_frac": 0.765788, "late_new": 4, "max_depth": 3, "median_dt": 0, "p90_dt": 201.25, "last_disc_t": 2370.25},
+    "POP_K16_R3_SW6": {"K": 16, "n_gens": 3, "small_world": true, "world_dur": 5.33333, "endo_dur": 5, "distinct_total": 35.6667, "e1_frac": 0.666744, "late_new": 2.91667, "max_depth": 2.75, "median_dt": 5.83333, "p90_dt": 163.333, "last_disc_t": 2265.25},
+    "POP_K128_R3_SW6": {"K": 128, "n_gens": 3, "small_world": true, "world_dur": 1, "endo_dur": 7, "distinct_total": 1.5, "e1_frac": 0.833333, "late_new": 0, "max_depth": 1.16667, "median_dt": 0, "p90_dt": 5.83333, "last_disc_t": 34.1667},
+    "TOPO_RING4_K48": {"K": 48, "n_gens": 3, "small_world": false, "world_dur": 3.33333, "endo_dur": 14.6667, "distinct_total": 13.5833, "e1_frac": 0.892027, "late_new": 0, "max_depth": 2.41667, "median_dt": 0, "p90_dt": 93.3333, "last_disc_t": 372.417}
+  }
+}

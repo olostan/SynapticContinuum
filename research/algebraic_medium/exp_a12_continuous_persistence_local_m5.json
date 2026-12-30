@@ -1,0 +1,18 @@
+{
+  "experiment": "exp_a12_continuous_persistence_100pct_local",
+  "seeds": 24,
+  "worlds": {
+    "DEEP_RECURSIVE_MEDIATOR": {
+      "CONT_PERSIST_LOCAL": {"durable_units": 3.875, "transient_units": 11.875, "w1_found": 0.888889, "w2_3way_ever": 0.208333, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.461757, "fp_rate": 0},
+      "UNCONDITIONAL_DURABLE": {"durable_units": 13.4583, "transient_units": 0, "w1_found": 0.930556, "w2_3way_ever": 0.0416667, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.399227, "fp_rate": 0}
+    },
+    "FLAT_SINGLE": {
+      "CONT_PERSIST_LOCAL": {"durable_units": 1.08333, "transient_units": 1.16667, "w1_found": 0.333333, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.956316, "fp_rate": 0.0833333},
+      "UNCONDITIONAL_DURABLE": {"durable_units": 1.95833, "transient_units": 0, "w1_found": 0.333333, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.947624, "fp_rate": 0.0833333}
+    },
+    "NOISY_TV": {
+      "CONT_PERSIST_LOCAL": {"durable_units": 0, "transient_units": 0, "w1_found": 0, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.312055, "fp_rate": 0},
+      "UNCONDITIONAL_DURABLE": {"durable_units": 0, "transient_units": 0, "w1_found": 0, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.312055, "fp_rate": 0}
+    }
+  }
+}
