@@ -16,9 +16,9 @@
 
 When we stripped away **every** periodic heartbeat (global `10 Hz`, adaptive `10 Hz -> 1 Hz`, local `18.4 Hz`, and level-triggered `observe_physical_time()`), removed the hardcoded `c12_sloop_reopens < 3` cap, and built a **truly event-driven, hardware-speed `V4SF v19`** verified with **strictly zero-mutation `--probe-readonly` probes**, we uncovered a fundamental architectural truth about `V4SF`:
 
-> **Prior versions (`V17`, `V18.1`) appeared developmentally active for 25–60 minutes in closed silence largely because they rate-limited a small, finite Monte-Carlo stepper (`maybe_retrograde_sweep`) to `1–10 Hz`. Once decoupled from periodic clocks and executed asynchronously at hardware speed (`V4SF v19`, `Wave 7B`), the current 1-step operator/archive medium exhausts its locally reachable discoveries in `70–117` sweeps (seconds) and settles honestly to `0.000 Hz`.**
+> **Prior versions (`V17`, `V18.1`) appeared developmentally active for 25–60 minutes in closed silence largely because they rate-limited a small Monte-Carlo stepper (`maybe_retrograde_sweep`) to `1–10 Hz`. Once decoupled from periodic clocks and executed asynchronously at hardware speed (`V4SF v19`, `Wave 7B`), the current 1-step operator/archive medium exhausts its scheduler-eligible work under V4SF's own scheduling, fatigue, and eligibility laws in `70–117` sweeps (seconds) and settles honestly to `0.000 Hz`.**
 
-This is an honest, load-bearing scientific diagnosis — not a failure to manufacture activity, but proof that **true sustained endogenous development requires changing the generative mathematical space itself**, not tuning heartbeats or reopening allowances.
+This is an honest, load-bearing diagnostic result — not a failure to manufacture activity, and **not by itself proof of fundamental structural exhaustion of all meaningful developmental opportunities** — showing that removing periodic clocks exposes rapid exhaustion of *scheduler-eligible work* in the current `V4SF` pipeline, motivating both scrutiny of V4's eligibility/fatigue laws and exploration of alternative generative spaces.
 
 ---
 
@@ -43,20 +43,20 @@ File: [`docs/campaign12_evidence/wave7b_v19_cadence_and_readonly_audit_gpu0.json
   - Non-vacuous `T5`: settled populated bank reports `has_lawful_internal_work == false` across `+1s`, `+60s`, and `+3600s` (literal `0 Hz` quiet).
   - `T6`: full `"VC12" v3` uninterrupted vs checkpoint-restored developmental trajectory matches bit-for-bit (`c12_catalytic_transfers`, `c12_sloop_reopens`, `c12_analogy_bridges`, `c08_region_law_tv`).
 - **Uninterrupted 2-Hour Reference (`C12-REF-V19`, `gpu1`, `7,200s` closed, [`ref_v19_gpu1_summary.json`](campaign12_evidence/ref_v19_gpu1_summary.json)) — COMPLETED:**
-  - After 3-world childhood (`era1_c05`, `era2_c08`, `era3_conj`: `bops=5, refl=1, nov=4, turn=0, lawTV=0.0013, fin=True`), the individual executed **literally `sw = 0` sweeps** across the entire **`7,200s` (2-hour)** strictly closed silence (`obs=0, turn=0, nov=4, lawTV=0.001288, fin=True`), because `V4SF v19`'s hardware-speed event-driven pass had already exhausted all locally reachable 1-step discoveries during childhood!
+  - After 3-world childhood (`era1_c05`, `era2_c08`, `era3_conj`: `bops=5, refl=1, nov=4, turn=0, lawTV=0.0013, fin=True`), the individual executed **literally `sw = 0` sweeps** across the entire **`7,200s` (2-hour)** strictly closed silence (`obs=0, turn=0, nov=4, lawTV=0.001288, fin=True`), because `V4SF v19`'s hardware-speed event-driven pass had already exhausted all scheduler-eligible 1-step work during childhood under V4SF's eligibility and fatigue gates!
   - Updated `I122` (`v4_rqa_viability.py`) honestly classified the full 2-hour trace as **`QUIET_UNPROVEN_VIABILITY` (`stagnation_hazard = None`)**, rather than manufacturing a false `0.20` safe score or stimulating activity.
-  - **Bottom Line:** This is a clean, scientifically decisive negative result on the legacy `V4SF` 1-step substrate: removing periodic clocks exposes that `V4SF`'s finite 1-step algorithms do *not* self-renew over hours in closed silence — proving that true self-renewing development requires a **compositional operator-algebraic medium** (Section 3) rather than further patches to `V4SF`.
+  - **Bottom Line:** This is a clean negative diagnostic result on `V4SF v19`: removing periodic clocks exposes that `V4SF`'s current 1-step scheduling and eligibility machinery ceases endogenous activity in closed silence rather than self-renewing over hours. While this does **not** prove structural exhaustion of all possible internal opportunities (scheduler/eligibility starvation remains a distinct factor), it motivated the exploratory operator-algebraic investigations in Waves A–I (Section 3) as one candidate direction alongside future re-examination in Campaign 13.
 
 ---
 
-## 3. Why `V4SF` Still Exhausts in Closed Silence — And What Would Actually Make Development Self-Renewing
+## 3. Why `V4SF v19` Ceased Scheduler-Eligible Activity in Closed Silence — Candidate Hypotheses
 
-Our investigation isolates **two distinct reasons** why `V4SF v19` settles to `0.000 Hz` in seconds during closed silence:
+Our diagnosis highlights **two distinct factors** behind `V4SF v19` settling to `0.000 Hz` during closed silence (which should be separated from any claim of proven structural exhaustion):
 
-1. **Fundamental Information Bound of a Finite Static 1-Step Archive:**
-   A finite archive $\mathcal{E}$ of $N=256$ noisy transitions $(x_t, x_{t+1})$ contains strictly finite 1-step mutual information $I(X_t; X_{t+1})$. Any grounded OOF learner that refuses to hallucinate noise *must* exhaust 1-step prediction gains on $\mathcal{E}$ — and on a modern GPU, exhausting 256 samples takes seconds, not hours.
-2. **Architectural Limit of `V4SF` (Solvable in Next-Generation Design):**
-   `V4SF` only fits 1-step transformations $x_t \mapsto \Delta x_t$ over a small fixed ring buffer (`256` transitions) and a small fixed `durable_bank` (`128` key-val slots). It lacks three ingredients required for **deep, multi-order self-renewing internal development**:
+1. **Scheduler/Eligibility Starvation & Finite 1-Step Archive Bounds:**
+   Under `V4SF`'s current scheduling, fatigue, and eligibility laws operating over a finite archive $\mathcal{E}$ of $N=256$ noisy transitions $(x_t, x_{t+1})$, the grounded 1-step OOF learner rapidly exhausts scheduler-eligible 1-step prediction gains on $\mathcal{E}$ — and on a modern GPU, exhausting those eligible checks takes seconds, not hours.
+2. **Candidate Architectural Limitations of `V4SF` (Exploratory Hypotheses for Next-Generation Design):**
+   `V4SF` fits 1-step transformations $x_t \mapsto \Delta x_t$ over a small fixed ring buffer (`256` transitions) and a small fixed `durable_bank` (`128` key-val slots). Three candidate ingredients were subsequently explored in isolated mathematical laboratories (Waves A–I) to test whether richer relational spaces expand internal developmental opportunities:
    - **Compositional Operator Algebra ($A_k \circ \dots \circ A_1$):** Testing whether compositions of acquired operators commute (`[A_i, A_j] = 0`) or generate **internal path contradictions** ($A_i(A_j(x)) \neq A_j(A_i(x))$), creating genuinely new internal problems from acquired laws without external stimuli.
    - **Unified Operator-Coordinate Medium (Deleting Legacy Sidecar Tables):** Merging `op_nodes`, `bilin_ops`, `meta_phi`, `c11_refl_nodes`, and `durable_bank` into a **single** recursive operator-coordinate field where every verified operator immediately becomes a composable coordinate $\phi_m(x)$ for higher-order discovery (`Wave 7A` showed this unlocks Depth 1 $\to$ 4+ cleanly with `0.0%` Noisy-TV FP).
    - **Cross-Domain Structural Homomorphism Discovery:** Searching for graph/algebraic isomorphisms between operator sub-networks acquired in orthogonal eras (not just 1-step vector cosine alignment), coupled to **open, ongoing experience** so finite archives are continually enriched rather than sealed permanently.

@@ -21,8 +21,14 @@ To check out the exact runnable V19 tree without modifying `main`:
 ```bash
 git checkout archive/c12-v19-and-v5-foundations
 ```
-Or to inspect/apply the V19 runtime delta on top of `V4SF v18.4`:
+Or to apply the V19 runtime delta on top of `V4SF v18.4` (keeping the patch accessible after switching to the `archive/c12-v4sf-v18.4` tag):
 ```bash
+# Option A — directly from the archival tags (works from any checked-out branch):
 git checkout -b tmp/repro-v19 archive/c12-v4sf-v18.4
-git apply archive/c12_v19_experiment/v19_runtime.patch
+git diff archive/c12-v4sf-v18.4..archive/c12-v19-and-v5-foundations -- v4/ | git apply
+
+# Option B — using the archived patch file (extract to /tmp before checkout):
+cp archive/c12_v19_experiment/v19_runtime.patch /tmp/v19_runtime.patch
+git checkout -b tmp/repro-v19 archive/c12-v4sf-v18.4
+git apply /tmp/v19_runtime.patch
 ```
