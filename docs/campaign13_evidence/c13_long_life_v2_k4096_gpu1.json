@@ -1,0 +1,25 @@
+{
+  "experiment": "c13_long_life_16_eras",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti", "K": 4096, "wall_ms": 19155,
+  "parallel_transport_causal": {
+    "q2_lens_align_with_silence": 0.0409097,
+    "q2_lens_align_no_silence": 0.0409097,
+    "bridge_tens_post_silence": 0.309412,
+    "era_c_mse_with_silence": 0.00995206,
+    "era_c_mse_no_silence": 0.00995206
+  },
+  "long_life_16_eras": {
+    "empirical_charts": 16,
+    "fiber_twins": 4,
+    "intertwiners": 27,
+    "era0_ret_start": 0.00600157,
+    "era0_ret_end": 0.00600157,
+    "all16_cf_mse": 0.00299593,
+    "all16_mornn_mse": 0.00610712,
+    "era2_contra_cf_mse": 0.00218746,
+    "era2_contra_mornn_mse": 0.0144615,
+    "mid_ckpt_mismatches": 0,
+    "passive_24h_wakeups": 0,
+    "all_finite": true
+  }
+}

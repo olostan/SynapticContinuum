@@ -1,0 +1,52 @@
+{
+  "experiment": "c13_phase1_substrate_comparison",
+  "D": 16,
+  "K": 32,
+  "n_seeds": 16,
+  "results": {
+    "MoRNN_BASELINE": {
+      "era1_ret_mse": 0.0557066,
+      "contra_both_mse": 0.0561739,
+      "doubt_contrast": 0,
+      "info_need_align": 0,
+      "retro_before_mse": 0.0814749,
+      "retro_after_mse": 0.0814749,
+      "era4_meta_mse": 0.0274319,
+      "flat_null_fp": 0,
+      "noisy_tv_fp": 0
+    },
+    "V5_ALG_RECONCILE": {
+      "era1_ret_mse": 0.050747,
+      "contra_both_mse": 0.0530582,
+      "doubt_contrast": 0,
+      "info_need_align": 0,
+      "retro_before_mse": 0.0814749,
+      "retro_after_mse": 1.20315e-07,
+      "era4_meta_mse": 0.0302693,
+      "flat_null_fp": 0,
+      "noisy_tv_fp": 0
+    },
+    "P_DYN_PREDICTIVE": {
+      "era1_ret_mse": 0.0751865,
+      "contra_both_mse": 0.0150229,
+      "doubt_contrast": 0,
+      "info_need_align": 0.942179,
+      "retro_before_mse": 0.0814749,
+      "retro_after_mse": 0.0814749,
+      "era4_meta_mse": 0.0238644,
+      "flat_null_fp": 1,
+      "noisy_tv_fp": 1
+    },
+    "CONTINUUM_F_FIBERED": {
+      "era1_ret_mse": 0.0506395,
+      "contra_both_mse": 0.0160949,
+      "doubt_contrast": 0.584375,
+      "info_need_align": 0.685373,
+      "retro_before_mse": 0.0814749,
+      "retro_after_mse": 1.20315e-07,
+      "era4_meta_mse": 0.0160795,
+      "flat_null_fp": 0,
+      "noisy_tv_fp": 0
+    }
+  }
+}

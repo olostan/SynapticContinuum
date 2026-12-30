@@ -1,0 +1,8 @@
+{
+  "experiment": "c13_suite_b_adversarial_and_scale",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "test1_nonlinear": {"cf_mse": 0.00952851, "mornn_mse": 0.0273207, "spurious_twins": 0},
+  "test2_capacity_overflow": {"e1_before": 0.00266735, "e1_after": 0.0316761},
+  "test3_cadence_20x": {"max_diff": 1.93715e-07, "mismatches": 2, "wake_1hz": 0, "wake_005hz": 0},
+  "test4_scale_16k": {"K": 16384, "wall_ms": 784.666, "work_avoided_pct": 99.9875, "inactive_corrupted": 0}
+}
