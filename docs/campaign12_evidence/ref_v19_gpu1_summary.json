@@ -1,0 +1,125 @@
+{
+  "name": "C12-REF-V19",
+  "version": "V4SF v19 (pure event-driven, zero periodic heartbeat, zero <3 cap, I131v2, I132/I133, VC12 v3)",
+  "gpu": 1,
+  "closed_life_sec": 7200,
+  "final_latest": {
+    "in_silence": true,
+    "observed_ingested": 0,
+    "c11_metabolic_sweeps": 0,
+    "c11_novel_consolidations": 4,
+    "c11_readmission_turnover": 0,
+    "c12_catalytic_transfers": 33,
+    "c12_sloop_reopens": 1,
+    "c12_sloop_unlocks": 0,
+    "c12_analogy_bridges": 0,
+    "c08_region_law_tv": 0.00128785,
+    "finite_ok": true
+  },
+  "final_i122_full": {
+    "status": "OK",
+    "diagnostic_note": "Observer-only RQA viability hypothesis (Marwan et al., 2007). Not proof of capability or irreversibility.",
+    "n_windows": 238,
+    "total_duration_s": 7140.01,
+    "regime_hypothesis": "QUIET_UNPROVEN_VIABILITY",
+    "stagnation_hazard": null,
+    "termination_recommended": false,
+    "termination_reason": null,
+    "summary": {
+      "mean_sweep_hz": 0.0,
+      "total_obs": 0,
+      "total_nov": 0,
+      "total_turn": 0,
+      "total_struct_events": 0,
+      "early_struct_windows": 0,
+      "late_struct_windows": 0,
+      "net_novel_yield": null,
+      "longest_stasis_s": 7140.01,
+      "law_tv_half_delta": 0.0,
+      "spin_windows": 0,
+      "qmc_collapse_windows": 0
+    },
+    "rqa_primary_eps035": {
+      "n_points": 238,
+      "active_dims": 0,
+      "eps": 0.35,
+      "RR": 1.0,
+      "DET": 0.99996,
+      "L_mean": 119.5,
+      "L_max": 237,
+      "ENTR_bits": 7.8826,
+      "LAM": 0.99996,
+      "TT": 119.5,
+      "TREND": 0.0,
+      "half_drift_l2": 0.0
+    },
+    "rqa_sensitivity": {
+      "eps_020": {
+        "RR": 1.0,
+        "DET": 0.99996,
+        "LAM": 0.99996,
+        "TREND": 0.0
+      },
+      "eps_055": {
+        "RR": 1.0,
+        "DET": 0.99996,
+        "LAM": 0.99996,
+        "TREND": 0.0
+      }
+    },
+    "trace": "/mnt/work/v4_scratch/campaign12/ref_v19_gpu1/era4_closed_endogenous/telemetry.jsonl"
+  },
+  "final_i122_tail40": {
+    "status": "OK",
+    "diagnostic_note": "Observer-only RQA viability hypothesis (Marwan et al., 2007). Not proof of capability or irreversibility.",
+    "n_windows": 39,
+    "total_duration_s": 1170.0,
+    "regime_hypothesis": "LAMINAR_EARNED_QUIET",
+    "stagnation_hazard": 0.2,
+    "termination_recommended": false,
+    "termination_reason": null,
+    "summary": {
+      "mean_sweep_hz": 0.0,
+      "total_obs": 0,
+      "total_nov": 0,
+      "total_turn": 0,
+      "total_struct_events": 0,
+      "early_struct_windows": 0,
+      "late_struct_windows": 0,
+      "net_novel_yield": null,
+      "longest_stasis_s": 1170.0,
+      "law_tv_half_delta": 0.0,
+      "spin_windows": 0,
+      "qmc_collapse_windows": 0
+    },
+    "rqa_primary_eps035": {
+      "n_points": 39,
+      "active_dims": 0,
+      "eps": 0.35,
+      "RR": 1.0,
+      "DET": 0.99865,
+      "L_mean": 20.0,
+      "L_max": 38,
+      "ENTR_bits": 5.2095,
+      "LAM": 0.99865,
+      "TT": 20.0,
+      "TREND": 0.0,
+      "half_drift_l2": 0.0
+    },
+    "rqa_sensitivity": {
+      "eps_020": {
+        "RR": 1.0,
+        "DET": 0.99865,
+        "LAM": 0.99865,
+        "TREND": 0.0
+      },
+      "eps_055": {
+        "RR": 1.0,
+        "DET": 0.99865,
+        "LAM": 0.99865,
+        "TREND": 0.0
+      }
+    },
+    "trace": "/mnt/work/v4_scratch/campaign12/ref_v19_gpu1/era4_closed_endogenous/telemetry.jsonl"
+  }
+}

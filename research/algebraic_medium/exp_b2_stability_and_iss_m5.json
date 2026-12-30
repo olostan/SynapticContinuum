@@ -1,0 +1,19 @@
+{
+  "experiment": "exp_b2_temporal_iss_and_coupled_population_stability",
+  "temporal_iss": [
+    {"rho": 1.02, "max_h_norm": 7.93074e+18, "theory_bound": -1, "iss_bounded": false},
+    {"rho": 1, "max_h_norm": 2000, "theory_bound": -1, "iss_bounded": false},
+    {"rho": 0.99, "max_h_norm": 100, "theory_bound": 100, "iss_bounded": true},
+    {"rho": 0.95, "max_h_norm": 20, "theory_bound": 20, "iss_bounded": true},
+    {"rho": 0.85, "max_h_norm": 6.66667, "theory_bound": 6.66667, "iss_bounded": true},
+    {"rho": 0.7, "max_h_norm": 3.33333, "theory_bound": 3.33333, "iss_bounded": true}
+  ],
+  "coupled_population_3way": [
+    {"rho": 1, "jac_3rho2": 3, "vel_0pct": 1.03281e-07, "dev_ratio_0pct": 113.137, "vel_25pct": 2.49023, "dev_ratio_25pct": 106.374},
+    {"rho": 0.9, "jac_3rho2": 2.43, "vel_0pct": 8.09217e-17, "dev_ratio_0pct": 116.57, "vel_25pct": 1.24077e-15, "dev_ratio_25pct": 116.57},
+    {"rho": 0.75, "jac_3rho2": 1.6875, "vel_0pct": 4.19466e-17, "dev_ratio_0pct": 101.193, "vel_25pct": 3.32121e-16, "dev_ratio_25pct": 101.193},
+    {"rho": 0.6, "jac_3rho2": 1.08, "vel_0pct": 2.69319e-17, "dev_ratio_0pct": 82.899, "vel_25pct": 1.30759e-16, "dev_ratio_25pct": 82.899},
+    {"rho": 0.5, "jac_3rho2": 0.75, "vel_0pct": 2.04795e-17, "dev_ratio_0pct": 70.5806, "vel_25pct": 7.20037e-17, "dev_ratio_25pct": 70.5806},
+    {"rho": 0.4, "jac_3rho2": 0.48, "vel_0pct": 1.5354e-17, "dev_ratio_0pct": 58.1005, "vel_25pct": 3.83119e-17, "dev_ratio_25pct": 58.1005}
+  ]
+}

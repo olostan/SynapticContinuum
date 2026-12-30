@@ -1,0 +1,17 @@
+{
+  "experiment": "exp_a14_factored_slr_highd_cuda_scaling",
+  "results": [
+    {"D": 64, "r": 8, "K": 4096, "active_units": 4096, "active_frac": 1, "state_vram_mb_fp32": 16.0156, "us_per_step": 87.3882, "steps_per_sec": 11443.2, "all_finite": true},
+    {"D": 64, "r": 8, "K": 4096, "active_units": 204, "active_frac": 0.05, "state_vram_mb_fp32": 16.0156, "us_per_step": 7.87968, "steps_per_sec": 126909, "all_finite": true},
+    {"D": 64, "r": 8, "K": 16384, "active_units": 16384, "active_frac": 1, "state_vram_mb_fp32": 64.0625, "us_per_step": 339.451, "steps_per_sec": 2945.93, "all_finite": true},
+    {"D": 64, "r": 8, "K": 16384, "active_units": 819, "active_frac": 0.05, "state_vram_mb_fp32": 64.0625, "us_per_step": 34.0122, "steps_per_sec": 29401.2, "all_finite": true},
+    {"D": 64, "r": 8, "K": 65536, "active_units": 65536, "active_frac": 1, "state_vram_mb_fp32": 256.25, "us_per_step": 1251.21, "steps_per_sec": 799.226, "all_finite": true},
+    {"D": 64, "r": 8, "K": 65536, "active_units": 3276, "active_frac": 0.05, "state_vram_mb_fp32": 256.25, "us_per_step": 104.755, "steps_per_sec": 9546.07, "all_finite": true},
+    {"D": 256, "r": 8, "K": 4096, "active_units": 4096, "active_frac": 1, "state_vram_mb_fp32": 64.0156, "us_per_step": 455.025, "steps_per_sec": 2197.68, "all_finite": true},
+    {"D": 256, "r": 8, "K": 4096, "active_units": 204, "active_frac": 0.05, "state_vram_mb_fp32": 64.0156, "us_per_step": 52.2957, "steps_per_sec": 19122, "all_finite": true},
+    {"D": 256, "r": 8, "K": 16384, "active_units": 16384, "active_frac": 1, "state_vram_mb_fp32": 256.062, "us_per_step": 1674.06, "steps_per_sec": 597.352, "all_finite": true},
+    {"D": 256, "r": 8, "K": 16384, "active_units": 819, "active_frac": 0.05, "state_vram_mb_fp32": 256.062, "us_per_step": 160.466, "steps_per_sec": 6231.85, "all_finite": true},
+    {"D": 256, "r": 8, "K": 65536, "active_units": 65536, "active_frac": 1, "state_vram_mb_fp32": 1024.25, "us_per_step": 6324.11, "steps_per_sec": 158.125, "all_finite": true},
+    {"D": 256, "r": 8, "K": 65536, "active_units": 3276, "active_frac": 0.05, "state_vram_mb_fp32": 1024.25, "us_per_step": 460.985, "steps_per_sec": 2169.27, "all_finite": true}
+  ]
+}

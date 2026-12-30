@@ -1,0 +1,12 @@
+{
+  "experiment": "exp_c1_matrix_free_64d_slr_pathway_tension",
+  "D": 64,
+  "r": 8,
+  "seeds": 16,
+  "worlds": {
+    "MULTI_WAVE_3DOMAIN_64D": {"w2_c12_acc": 1, "w2_c23_acc": 1, "w2_rel_tens": 0.00648103, "w2_energy_ratio": 0.996859, "w3_unseen_d3_mse": 0.000435822, "w3_baseline_mse": 0.122137, "fp_rate": 0},
+    "INCOMPATIBLE_SPECTRA_64D": {"w2_c12_acc": 0, "w2_c23_acc": 0, "w2_rel_tens": 0.807479, "w2_energy_ratio": 0.611629, "w3_unseen_d3_mse": 0.122665, "w3_baseline_mse": 0.122665, "fp_rate": 0},
+    "FLAT_SINGLE_64D": {"w2_c12_acc": 0, "w2_c23_acc": 0, "w2_rel_tens": 0, "w2_energy_ratio": 0, "w3_unseen_d3_mse": 0.125, "w3_baseline_mse": 0.125, "fp_rate": 0},
+    "NOISY_TV_64D": {"w2_c12_acc": 0, "w2_c23_acc": 0, "w2_rel_tens": 0.335881, "w2_energy_ratio": 0.856736, "w3_unseen_d3_mse": 0.0134208, "w3_baseline_mse": 0.0134208, "fp_rate": 0}
+  }
+}

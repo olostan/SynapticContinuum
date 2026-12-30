@@ -1,0 +1,15 @@
+{
+  "experiment": "exp_a6_nonorth_projective_modulation",
+  "seeds": 32,
+  "part1_stability_and_info_loss": {
+    "raw_explode_frac": 0.03125, "raw_eff_rank": 1.89413,
+    "frob_vanish_frac": 1, "frob_eff_rank": 6,
+    "soft_spec_explode_frac": 0, "soft_spec_rot_rank": 6,
+    "soft_spec_proj_rank": 3, "noncomm_proj_eff_rank": 1.36206
+  },
+  "part2_native_projective_gating": {
+    "soft_spectral_auto_mse": 0.0133669, "orth_only_auto_mse": 0.241135,
+    "emergent_projector_idemp_err": 0.0728657, "emergent_eff_rank": 4.72289,
+    "noisy_tv_fp": 0.15625
+  }
+}

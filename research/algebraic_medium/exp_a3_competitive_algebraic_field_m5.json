@@ -1,0 +1,9 @@
+{
+  "experiment": "exp_a3_competitive_algebraic_field",
+  "seeds": 24,
+  "worlds": {
+    "CLOSED_3DOMAIN": {"grounded_units": 9.375, "found_A": 1, "found_B": 1, "found_D": 1, "found_AB": 0.541667, "found_C1": 0.541667, "found_C2": 0.208333, "found_C3": 0.5, "late_drift": 0.0648747, "fp_rate": 0},
+    "FLAT_SINGLE": {"grounded_units": 1, "found_A": 1, "found_B": 0, "found_D": 0, "found_AB": 0, "found_C1": 0, "found_C2": 0, "found_C3": 0, "late_drift": 0.000279112, "fp_rate": 0},
+    "NOISY_TV": {"grounded_units": 0, "found_A": 0, "found_B": 0, "found_D": 0, "found_AB": 0, "found_C1": 0, "found_C2": 0, "found_C3": 0, "late_drift": 0, "fp_rate": 0}
+  }
+}

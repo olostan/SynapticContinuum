@@ -1,0 +1,9 @@
+{
+  "experiment": "exp_a4_recursive_algebraic_closure",
+  "seeds": 24,
+  "worlds": {
+    "CLOSED_EXTRAP": {"grounded_units": 9.70833, "w1_AB_found": 1, "w1_onset": 35, "w2_C_found": 0.5, "w2_onset": 245, "w3_E_found": 0.0416667, "w3_onset": 30, "w3_E_zs_mse": 0.216159, "late_vel": 1.19054e-06, "fp_rate": 0},
+    "FLAT_SINGLE": {"grounded_units": 1, "w1_AB_found": 0, "w1_onset": 0, "w2_C_found": 0, "w2_onset": 0, "w3_E_found": 0.25, "w3_onset": 30, "w3_E_zs_mse": 0.268977, "late_vel": 1.11744e-05, "fp_rate": 0},
+    "NOISY_TV": {"grounded_units": 0, "w1_AB_found": 0, "w1_onset": 0, "w2_C_found": 0, "w2_onset": 0, "w3_E_found": 0, "w3_onset": 0, "w3_E_zs_mse": 0.357152, "late_vel": 0.000151954, "fp_rate": 0}
+  }
+}

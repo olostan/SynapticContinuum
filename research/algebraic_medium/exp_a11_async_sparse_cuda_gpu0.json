@@ -1,0 +1,11 @@
+{
+  "experiment": "exp_a11_async_sparse_local_cuda_3way",
+  "K": 4096,
+  "d": 8,
+  "results": [
+    {"active_units": 4096, "active_frac": 1, "us_per_event": 10.4029, "events_per_sec": 96126.9, "all_finite": true},
+    {"active_units": 1024, "active_frac": 0.25, "us_per_event": 4.49536, "events_per_sec": 222452, "all_finite": true},
+    {"active_units": 204, "active_frac": 0.05, "us_per_event": 3.00134, "events_per_sec": 333184, "all_finite": true},
+    {"active_units": 40, "active_frac": 0.01, "us_per_event": 2.92762, "events_per_sec": 341575, "all_finite": true}
+  ]
+}

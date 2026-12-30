@@ -1,0 +1,21 @@
+{
+  "experiment": "exp_a12v2_reciprocal_catalytic_persistence_100pct_local",
+  "seeds": 24,
+  "worlds": {
+    "DEEP_RECURSIVE_MEDIATOR": {
+      "RECIP_PERSIST_LOCAL": {"durable_units": 3.83333, "transient_units": 9.75, "w1_found": 0.944444, "w2_3way_ever": 0.333333, "w3_recur_ever": 0.0416667, "w3_recur_durable": 0.0416667, "auto_recur_mse": 0.397723, "fp_rate": 0},
+      "NO_RECIP_A12_BASE": {"durable_units": 3.83333, "transient_units": 12.0833, "w1_found": 0.916667, "w2_3way_ever": 0.208333, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.495551, "fp_rate": 0},
+      "UNCONDITIONAL_DURABLE": {"durable_units": 14.125, "transient_units": 0, "w1_found": 0.972222, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.397812, "fp_rate": 0}
+    },
+    "FLAT_SINGLE": {
+      "RECIP_PERSIST_LOCAL": {"durable_units": 1, "transient_units": 0, "w1_found": 0.333333, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.968957, "fp_rate": 0},
+      "NO_RECIP_A12_BASE": {"durable_units": 1.08333, "transient_units": 1.16667, "w1_found": 0.333333, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.969247, "fp_rate": 0.0833333},
+      "UNCONDITIONAL_DURABLE": {"durable_units": 2.04167, "transient_units": 0, "w1_found": 0.333333, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.95369, "fp_rate": 0.0833333}
+    },
+    "NOISY_TV": {
+      "RECIP_PERSIST_LOCAL": {"durable_units": 0, "transient_units": 0, "w1_found": 0, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.312055, "fp_rate": 0},
+      "NO_RECIP_A12_BASE": {"durable_units": 0, "transient_units": 0, "w1_found": 0, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.312055, "fp_rate": 0},
+      "UNCONDITIONAL_DURABLE": {"durable_units": 0, "transient_units": 0, "w1_found": 0, "w2_3way_ever": 0, "w3_recur_ever": 0, "w3_recur_durable": 0, "auto_recur_mse": 0.312055, "fp_rate": 0}
+    }
+  }
+}

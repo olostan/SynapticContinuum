@@ -1,0 +1,6 @@
+{
+  "experiment": "exp_i2_holonomy_self_correction_and_resident_2morphism",
+  "seeds": 16,
+  "part1_holonomy": {"tens_before": 1.18518, "tens_after": 0.00502041, "unseen_b2_mse_before": 0.654307, "unseen_b2_mse_after": 0.000171416},
+  "part2_resident_2morphism": {"base_mse": 0.257375, "resident_mse": 0.0616787}
+}
