@@ -59,7 +59,13 @@ Campaign 12 asked whether a finite, persistent, asynchronous, nonlinguistic sing
 - **`python3 v4/tools/test_gpu_lease.py`:** **`29/29 OK`**.
 
 ### Tier 4 — Living CUDA Engine Experiments (`continuum_v4_run`, `gpu0` & `gpu1`)
-| Experiment | GPU & Horizon | Arms / Protocol | Key Living-Engine Metrics | Frozen Read-Only Probes & I122 | Evidence File |
+
+> [!IMPORTANT]
+> **Post-Campaign Scientific Qualifications (2026-12-30 Closeout):**
+> 1. **Historical `--freeze-learning` probe caveat:** Subsequent diagnostic auditing (`Wave 7B` / V19 `--probe-readonly`, preserved in companion PR #130) discovered that `--freeze-learning` still allowed `SignificanceField` state mutations via `observe_transition()` during evaluation. Consequently, all historical "Frozen Read-Only Probes" values reported in this table (`Wave 3A`, `Wave 3C`, `Wave 5A`, `Wave 6A`, `Wave 6C`, `Wave 6F`, and `C12-REF-V18` post-4h eval) should be treated as **legacy `--freeze-learning` probe measurements, NOT strictly zero-mutation fixed-state evaluations**.
+> 2. **Checkpoint restoration & developmental continuity caveat:** `V4SF v18.4` intentionally resets consequential fatigue, timing, and readiness state on checkpoint restoration. Therefore, passing `v4_test_c12_integrity` checkpoint round-trip verification confirms serialization integrity of persisted fields, **not** complete developmental continuity across restarts.
+
+| Experiment | GPU & Horizon | Arms / Protocol | Key Living-Engine Metrics | Legacy `--freeze-learning` Probes (see caveat above) & I122 | Evidence File |
 |---|---|---|---|---|---|
 | **C12-REF-V17** | `gpu1` (5060 Ti), 3-era childhood + `3,665.6s` closed | Baseline `V4SF v17`, passive `I122` observer | Developed `0–25.5m` (`nov: 307->332`), froze at `333`, churned `turn: 28->42` | Terminated cleanly by predeclared `TURNOVER_CHURN_TRAP x3` at `61.1m` | [`ref_v17_gpu1_summary.json`](campaign12_evidence/ref_v17_gpu1_summary.json) |
 | **Wave 3A** | `gpu0` (3080 Ti), `600s` closed from `ckpt_e3` | `V17` vs `V18.0` vs `V18.0-noCat` | `V18.0`: `turn 7 vs 10 (-30%)`, `cat=179, slRe=3`, **but** `lawTV 0.0109 vs 0.0298` | `C05: 0.37502` (beat `V17 0.38724`, reverted to `0.38659` noCat); `CONJ: 0.25768 vs 0.25371` | [`wave3a_matched_forks_gpu0.json`](campaign12_evidence/wave3a_matched_forks_gpu0.json) |
@@ -81,7 +87,10 @@ Campaign 12 asked whether a finite, persistent, asynchronous, nonlinguistic sing
 3. **Cadence-Independence & Telemetry Caveats (`I129c`, `slUn`, `I122`):**
    - `observe_physical_time()` currently uses level-triggered activation (`max_inad > 0.35`, `recent_novel`, or `max_slot_exc > 0.72`), producing a `1.00 Hz` / `0.20 Hz` floor while those conditions persist rather than true zero-sweep edge-triggering; `dt_wlc` is clamped to `<= 2.0s` (causing `2.5×` slower physical-time decay at `0.2 Hz`), and `c12_sloop_unlocks` (`slUn`) counts both `I123`/`I128` reflective unlocks and `I130` durable-trace associative merges.
    - Eliminating churn (`I126`) prevents sterile turnover, but sustained multi-hour open-ended cascades on real prose corpora remain an active multi-campaign frontier.
-4. **No Roadmap Gate Promotion Claimed:** While Campaign 12 established observer-only RQA diagnostics (`I122`), diagnosed and cured `V17`'s live churn trap (`I126`), cured `LawTV` collapse (`I127`), demonstrated live cross-era analogy unlocking (`I128`/`I130`), introduced `I131` redundancy-protected retention, and separated `≤ 1 Hz` passive physical-time awareness from hardware-speed fast-lane execution (`I129c`), no roadmap gate is promoted automatically.
+4. **Legacy `--freeze-learning` Probe Mutation & Checkpoint Continuity Caveats (2026-12-30 Closeout):**
+   - Subsequent auditing (`Wave 7B` / V19 `--probe-readonly`, preserved in companion PR #130) revealed that `--freeze-learning` still permitted `SignificanceField` mutations via `observe_transition()`. Historical frozen-probe comparisons in this report (`Wave 3A`–`Wave 6F`, `C12-REF-V18`) are preserved verbatim as historical evidence, but must be qualified as legacy `--freeze-learning` evaluations rather than strictly zero-mutation read-only probes.
+   - `V4SF v18.4` intentionally resets consequential fatigue, timing, and readiness state upon checkpoint restoration; checkpoint round-trip tests therefore verify serialization integrity rather than complete developmental continuity across restarts.
+5. **No Roadmap Gate Promotion Claimed:** While Campaign 12 established observer-only RQA diagnostics (`I122`), diagnosed and cured `V17`'s live churn trap (`I126`), cured `LawTV` collapse (`I127`), demonstrated live cross-era analogy unlocking (`I128`/`I130`), introduced `I131` redundancy-protected retention, and separated `≤ 1 Hz` passive physical-time awareness from hardware-speed fast-lane execution (`I129c`), no roadmap gate is promoted automatically.
 
 ---
 
