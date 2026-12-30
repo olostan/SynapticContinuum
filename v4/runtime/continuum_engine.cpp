@@ -1153,7 +1153,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             }
 
             // Record temporal transition sample with live Gen-2 F2 features for native learning!
-            if (cp.track_hint != 0ULL) {
+            if (cp.track_hint != 0ULL && !cfg_.probe_readonly) {
                 auto it_prev = last_track_obs_.find(cp.track_hint);
                 if (it_prev != last_track_obs_.end()) {
                     const TrackObsSnap& prev_snap = it_prev->second;
@@ -1209,7 +1209,7 @@ void ContinuumEngine::ingest_world_packets(uint64_t lifetime_ms, std::string* er
             last_c02_item_idx_ = cp.item_idx;
             std::memcpy(last_c02_z256_, cp.z256, sizeof(last_c02_z256_));
             has_last_c02_z_ = true;
-            if (cp.has_revision && significance_field_ && significance_field_->enabled()) {
+            if (cp.has_revision && !cfg_.probe_readonly && significance_field_ && significance_field_->enabled()) {
                 const uint8_t sk = cp.has_scope ? static_cast<uint8_t>(cp.scope.kind) : 0u;
                 const float cred_sig = (cp.revision.kind == RevisionKind::CORROBORATE) ? 1.0f : -1.0f;
                 significance_field_->observe_epistemic_event(
@@ -3512,14 +3512,25 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         (void)activity_silent_->maybe_tension_sweep(lifetime_ms, last_rel_seq_);
     }
 
-    if (significance_field_ && significance_field_->enabled() &&
+    if (significance_field_ && significance_field_->enabled() && !cfg_.probe_readonly &&
         !inhibit_endogenous_prop_.load(std::memory_order_relaxed)) {
         bool run_sig_sweep = false;
         bool fast_lane_sweep = false;
         if (cfg_.c11_reflective) {
-            // C11 (I105/B2): Work-driven real-time metabolism with per-bank eligibility!
-            // Fast-lane sweeps dispatch ONLY on eligible quiet banks; gentle 100ms heartbeat maintains baseline C08/C09.
-            const bool lawful = significance_field_->has_lawful_internal_work(lifetime_ms);
+            // C12 (I129d): Passive external physical-time awareness (<= 1 Hz, default 1000ms).
+            // Quantized env_time updates passively; receiving a new timestamp NEVER triggers a sweep!
+            uint64_t eval_time_ms = lifetime_ms;
+            if (cfg_.c12_self_transform) {
+                const uint64_t ta_ms = std::max<uint64_t>(1000ULL, cfg_.c12_time_awareness_ms);
+                if (c12_env_time_ms_ == 0ULL || lifetime_ms >= c12_env_time_ms_ + ta_ms) {
+                    c12_env_time_ms_ = lifetime_ms;
+                }
+                eval_time_ms = c12_env_time_ms_;
+            }
+            // C11 (I105/B2) + C12 (I129d/I132): Pure event-driven real-time metabolism!
+            // Lawful internal work executes asynchronously at full hardware speed; when settled,
+            // V4SF v19 executes literally 0 sweeps (zero global or local periodic heartbeat!).
+            const bool lawful = significance_field_->has_lawful_internal_work(eval_time_ms);
             if (lawful) {
                 if (cfg_.c11_max_metabolic_hz == 0u) {
                     run_sig_sweep = true;
@@ -3541,19 +3552,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     std::lock_guard<std::mutex> qlk(stats_mu_);
                     if (metrics_.in_silence) metrics_.c11_earned_quiet_ticks += 1ULL;
                 }
-                if (cfg_.c12_self_transform) {
-                    // C12 (I129c): External physical-time awareness strictly <= 1 Hz (default 1000ms,
-                    // configurable e.g. 5000ms = 0.2 Hz). Receiving time updates passive continuous-time
-                    // state ONLY and NEVER automatically triggers a sweep unless a local endogenous
-                    // activation threshold is genuinely crossed!
-                    const uint64_t ta_ms = std::max<uint64_t>(1000ULL, cfg_.c12_time_awareness_ms);
-                    if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + ta_ms) {
-                        last_sig_sweep_ms_ = lifetime_ms;
-                        if (significance_field_->observe_physical_time(lifetime_ms)) {
-                            run_sig_sweep = true;
-                        }
-                    }
-                } else if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL) {
+                // Legacy V17 (c12_self_transform == false) retains its 100ms C11 heartbeat for baseline parity.
+                // V4SF v19 (c12_self_transform == true) runs ZERO sweeps when has_lawful_internal_work() is false!
+                if (!cfg_.c12_self_transform &&
+                    (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL)) {
                     run_sig_sweep = true;
                 }
             }
@@ -3562,7 +3564,8 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         }
         if (run_sig_sweep) {
             last_sig_sweep_ms_ = lifetime_ms;
-            auto rev = significance_field_->maybe_retrograde_sweep(lifetime_ms, last_rel_seq_, fast_lane_sweep);
+            const uint64_t sweep_time_ms = cfg_.c12_self_transform ? c12_env_time_ms_ : lifetime_ms;
+            auto rev = significance_field_->maybe_retrograde_sweep(sweep_time_ms, last_rel_seq_, fast_lane_sweep);
             {
                 std::lock_guard<std::mutex> mlk(stats_mu_);
                 metrics_.c11_metabolic_sweeps += 1ULL;
@@ -3829,6 +3832,7 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c12_sloop_reopens = sfs.c12_sloop_reopens;
         metrics_.c12_sloop_unlocks = sfs.c12_sloop_unlocks;
         metrics_.c12_regime2_inad_triggers = sfs.c12_regime2_inad_triggers;
+        metrics_.c12_analogy_bridges = sfs.c12_analogy_bridges;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

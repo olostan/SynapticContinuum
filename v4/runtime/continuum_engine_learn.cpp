@@ -1642,6 +1642,7 @@ std::string ContinuumEngine::telemetry_json(const std::string& wall_utc) const {
        << ",\"c12_sloop_reopens\":" << m.c12_sloop_reopens
        << ",\"c12_sloop_unlocks\":" << m.c12_sloop_unlocks
        << ",\"c12_regime2_inad_triggers\":" << m.c12_regime2_inad_triggers
+       << ",\"c12_analogy_bridges\":" << m.c12_analogy_bridges
        << ",\"endogenous_inhibited\":" << (m.endogenous_inhibited ? "true" : "false")
        << ",\"native_acq_revisions\":" << m.native_acq_revisions
        << ",\"native_acq_relations\":" << m.native_acq_relations

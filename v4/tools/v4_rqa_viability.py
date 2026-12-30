@@ -371,8 +371,13 @@ def diagnose_trajectory(win_meta: List[Dict], vectors: List[List[float]]) -> Dic
         regime = "NONSTATIONARY_DEVELOPMENT"
         hazard = max(0.05, min(0.35, 0.30 - 0.15 * min(1.0, late_struct_wins / 3.0) + max(0.0, trend)))
     elif mean_sweep_hz <= 25.0 and (lam >= 0.65 or mean_sweep_hz <= 2.0) and total_turn < 10:
-        regime = "LAMINAR_EARNED_QUIET"
-        hazard = 0.20
+        # S3: Distinguish prolonged structure-free quiet of unproven viability from short laminar quiet!
+        if max_stasis >= 1800.0 and late_struct_wins == 0:
+            regime = "QUIET_UNPROVEN_VIABILITY"
+            hazard = None
+        else:
+            regime = "LAMINAR_EARNED_QUIET"
+            hazard = 0.20
     elif mean_sweep_hz > 5.0 and late_struct_wins == 0 and det >= 0.65 and rr >= 0.08 and abs(trend) < 0.18 and drift < 0.55:
         regime = "PERIODIC_GLIDER_ATTRACTOR"
         hazard = 0.85

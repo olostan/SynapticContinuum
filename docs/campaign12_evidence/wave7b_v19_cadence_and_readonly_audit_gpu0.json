@@ -1,0 +1,211 @@
+{
+  "wave": "7B",
+  "experiment": "v4sf_v19_20x_cadence_and_readonly_audit_gpu0",
+  "ancestor_readonly_probes": {
+    "c05": {
+      "observed_ingested": 83,
+      "selected_policy_cos_error": 0.612592,
+      "mean_cos_error": 0.510264,
+      "c11_metabolic_sweeps_during_probe": 0,
+      "finite_ok": true
+    },
+    "riverbend": {
+      "observed_ingested": 165,
+      "selected_policy_cos_error": 0.648705,
+      "mean_cos_error": 0.537713,
+      "c11_metabolic_sweeps_during_probe": 0,
+      "finite_ok": true
+    },
+    "conj": {
+      "observed_ingested": 350,
+      "selected_policy_cos_error": 0.276822,
+      "mean_cos_error": 0.372358,
+      "c11_metabolic_sweeps_during_probe": 0,
+      "finite_ok": true
+    }
+  },
+  "arms": {
+    "V19_EVENT_1HZ": {
+      "wall_sec": 242.01,
+      "tail_sweep_hz": 0.0,
+      "closed_final": {
+        "c11_metabolic_sweeps": 117,
+        "c11_novel_consolidations": 298,
+        "c11_readmission_turnover": 3,
+        "c12_catalytic_transfers": 5,
+        "c12_sloop_reopens": 0,
+        "c12_sloop_unlocks": 0,
+        "c12_analogy_bridges": 0,
+        "c08_region_law_tv": 0.0233549,
+        "finite_ok": true
+      },
+      "i122_rqa": {
+        "status": "OK",
+        "diagnostic_note": "Observer-only RQA viability hypothesis (Marwan et al., 2007). Not proof of capability or irreversibility.",
+        "n_windows": 29,
+        "total_duration_s": 797.63,
+        "regime_hypothesis": "NONSTATIONARY_DEVELOPMENT",
+        "stagnation_hazard": 0.25,
+        "termination_recommended": false,
+        "termination_reason": null,
+        "summary": {
+          "mean_sweep_hz": 0.158,
+          "total_obs": 0,
+          "total_nov": 1,
+          "total_turn": 1,
+          "total_struct_events": 1,
+          "early_struct_windows": 0,
+          "late_struct_windows": 1,
+          "net_novel_yield": 0.5,
+          "longest_stasis_s": 210.0,
+          "law_tv_half_delta": 0.00315,
+          "spin_windows": 0,
+          "qmc_collapse_windows": 0
+        },
+        "rqa_primary_eps035": {
+          "n_points": 29,
+          "active_dims": 12,
+          "eps": 0.35,
+          "RR": 0.3867,
+          "DET": 0.98726,
+          "L_mean": 7.045,
+          "L_max": 13,
+          "ENTR_bits": 3.5503,
+          "LAM": 0.98726,
+          "TT": 7.045,
+          "TREND": -0.96052,
+          "half_drift_l2": 1.1919
+        },
+        "rqa_sensitivity": {
+          "eps_020": {
+            "RR": 0.3867,
+            "DET": 0.98726,
+            "LAM": 0.98726,
+            "TREND": -0.96052
+          },
+          "eps_055": {
+            "RR": 0.3867,
+            "DET": 0.98726,
+            "LAM": 0.98726,
+            "TREND": -0.96052
+          }
+        },
+        "trace": "/mnt/work/v4_scratch/campaign12/wave7b_v19_audit_gpu0/V19_EVENT_1HZ/telemetry.jsonl"
+      },
+      "readonly_probes": {
+        "c05": {
+          "observed_ingested": 83,
+          "selected_policy_cos_error": 0.611938,
+          "mean_cos_error": 0.508937,
+          "c11_metabolic_sweeps_during_probe": 0,
+          "finite_ok": true
+        },
+        "riverbend": {
+          "observed_ingested": 165,
+          "selected_policy_cos_error": 0.646315,
+          "mean_cos_error": 0.5373,
+          "c11_metabolic_sweeps_during_probe": 0,
+          "finite_ok": true
+        },
+        "conj": {
+          "observed_ingested": 350,
+          "selected_policy_cos_error": 0.26751,
+          "mean_cos_error": 0.368299,
+          "c11_metabolic_sweeps_during_probe": 0,
+          "finite_ok": true
+        }
+      }
+    },
+    "V19_EVENT_0_05HZ": {
+      "wall_sec": 242.03,
+      "tail_sweep_hz": 0.0,
+      "closed_final": {
+        "c11_metabolic_sweeps": 70,
+        "c11_novel_consolidations": 298,
+        "c11_readmission_turnover": 3,
+        "c12_catalytic_transfers": 5,
+        "c12_sloop_reopens": 0,
+        "c12_sloop_unlocks": 0,
+        "c12_analogy_bridges": 0,
+        "c08_region_law_tv": 0.0233409,
+        "finite_ok": true
+      },
+      "i122_rqa": {
+        "status": "OK",
+        "diagnostic_note": "Observer-only RQA viability hypothesis (Marwan et al., 2007). Not proof of capability or irreversibility.",
+        "n_windows": 14,
+        "total_duration_s": 210.0,
+        "regime_hypothesis": "LAMINAR_EARNED_QUIET",
+        "stagnation_hazard": 0.2,
+        "termination_recommended": false,
+        "termination_reason": null,
+        "summary": {
+          "mean_sweep_hz": 0.19,
+          "total_obs": 0,
+          "total_nov": 0,
+          "total_turn": 0,
+          "total_struct_events": 0,
+          "early_struct_windows": 0,
+          "late_struct_windows": 0,
+          "net_novel_yield": null,
+          "longest_stasis_s": 210.0,
+          "law_tv_half_delta": 0.0,
+          "spin_windows": 0,
+          "qmc_collapse_windows": 0
+        },
+        "rqa_primary_eps035": {
+          "n_points": 14,
+          "active_dims": 8,
+          "eps": 0.35,
+          "RR": 0.72527,
+          "DET": 0.98485,
+          "L_mean": 6.5,
+          "L_max": 11,
+          "ENTR_bits": 3.3219,
+          "LAM": 0.98485,
+          "TT": 6.5,
+          "TREND": -0.15067,
+          "half_drift_l2": 0.6397
+        },
+        "rqa_sensitivity": {
+          "eps_020": {
+            "RR": 0.72527,
+            "DET": 0.98485,
+            "LAM": 0.98485,
+            "TREND": -0.15067
+          },
+          "eps_055": {
+            "RR": 0.72527,
+            "DET": 0.98485,
+            "LAM": 0.98485,
+            "TREND": -0.15067
+          }
+        },
+        "trace": "/mnt/work/v4_scratch/campaign12/wave7b_v19_audit_gpu0/V19_EVENT_0_05HZ/telemetry.jsonl"
+      },
+      "readonly_probes": {
+        "c05": {
+          "observed_ingested": 83,
+          "selected_policy_cos_error": 0.612353,
+          "mean_cos_error": 0.510456,
+          "c11_metabolic_sweeps_during_probe": 0,
+          "finite_ok": true
+        },
+        "riverbend": {
+          "observed_ingested": 165,
+          "selected_policy_cos_error": 0.643548,
+          "mean_cos_error": 0.534576,
+          "c11_metabolic_sweeps_during_probe": 0,
+          "finite_ok": true
+        },
+        "conj": {
+          "observed_ingested": 350,
+          "selected_policy_cos_error": 0.277262,
+          "mean_cos_error": 0.371523,
+          "c11_metabolic_sweeps_during_probe": 0,
+          "finite_ok": true
+        }
+      }
+    }
+  }
+}

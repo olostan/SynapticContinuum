@@ -238,8 +238,9 @@ struct SignificanceStats {
     // Campaign 12 (V4SF v18, persisted inside "VC12" v1 trailer, zero change to V4SF v17 core or VC11 v2 framing!):
     uint64_t c12_catalytic_transfers = 0;     // C12 (I121): STC/RAF local catalytic law nudges across coupled assemblies
     uint64_t c12_sloop_reopens       = 0;     // C12 (I123): geometric-drift-triggered level-crossing reflection re-openings
-    uint64_t c12_sloop_unlocks       = 0;     // C12 (I123): endogenous reflective bifurcations unlocked via level-crossing reframed lens
+    uint64_t c12_sloop_unlocks       = 0;     // C12 (I123/I132): endogenous reflective bifurcations unlocked via reframed/reciprocal lens
     uint64_t c12_regime2_inad_triggers = 0;   // C12 (I104/R2): live Regime-2 bimodal epistemic inadequacy activations (origin=3)
+    uint64_t c12_analogy_bridges     = 0;     // C12 (I130/I132): cross-region associative analogy bridges (distinct from reflective splits!)
 };
 
 // C06: Read-only diagnostic & microscope snapshot of the evoked disposition for a cue
@@ -527,11 +528,9 @@ public:
     SignificanceStats stats() const;
     uint64_t last_sweep_ms() const;
     uint64_t bank_version() const { return bank_version_.load(std::memory_order_acquire); }
-    // C11 (I105/B2): Returns true when at least one eligible quiet bank has genuine executable internal work.
+    // C11 (I105/B2) + C12 (I129d/I132): Returns true ONLY when at least one eligible quiet bank has genuine
+    // event-driven lawful internal work (zero periodic heartbeat, zero level-triggered time driver!).
     bool has_lawful_internal_work(uint64_t lifetime_ms) const;
-    // C12 (I129c): Passive external physical-time awareness (<= 1 Hz). Updates continuous-time environmental
-    // state only; returns true ONLY when a bank genuinely crosses a local endogenous activation threshold.
-    bool observe_physical_time(uint64_t lifetime_ms);
     // C11 (B3): Precision-safe 64-bit golden-ratio Weyl QMC sequence (zero float32 collapse at any tick!)
     static float precision_safe_qmc(uint64_t tick) {
         const uint64_t phase64 = tick * 0x9E3779B97F4A7C15ULL;

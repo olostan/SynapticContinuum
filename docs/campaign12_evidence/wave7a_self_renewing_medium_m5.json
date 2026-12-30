@@ -1,0 +1,25 @@
+{
+  "wave": "7A",
+  "seeds": 64,
+  "worlds": {
+    "DEEP_4ORDER": {
+      "FINITE_PIPELINE_V18": {"mean_depth": 2, "reach4_frac": 0, "ho_mse": 0.0318355, "post_settle_sweeps": 600, "fp_rate": 0},
+      "UNBOUNDED_NO_OOF": {"mean_depth": 12, "reach4_frac": 1, "ho_mse": 0.0126443, "post_settle_sweeps": 600, "fp_rate": 0},
+      "I132_EVENT_1HZ": {"mean_depth": 3.82812, "reach4_frac": 0.6875, "ho_mse": 0.0214112, "post_settle_sweeps": 0, "fp_rate": 0},
+      "I132_EVENT_0_05HZ": {"mean_depth": 3.82812, "reach4_frac": 0.6875, "ho_mse": 0.0214112, "post_settle_sweeps": 0, "fp_rate": 0}
+    },
+    "FLAT_1ORDER": {
+      "FINITE_PIPELINE_V18": {"mean_depth": 2, "reach4_frac": 0, "ho_mse": 0.00679769, "post_settle_sweeps": 600, "fp_rate": 1},
+      "UNBOUNDED_NO_OOF": {"mean_depth": 12, "reach4_frac": 1, "ho_mse": 0.00678077, "post_settle_sweeps": 600, "fp_rate": 1},
+      "I132_EVENT_1HZ": {"mean_depth": 2.10938, "reach4_frac": 0, "ho_mse": 0.00674953, "post_settle_sweeps": 0, "fp_rate": 1},
+      "I132_EVENT_0_05HZ": {"mean_depth": 2.10938, "reach4_frac": 0, "ho_mse": 0.00674953, "post_settle_sweeps": 0, "fp_rate": 1}
+    },
+    "NOISY_TV": {
+      "FINITE_PIPELINE_V18": {"mean_depth": 0, "reach4_frac": 0, "ho_mse": 0.00633259, "post_settle_sweeps": 600, "fp_rate": 0},
+      "UNBOUNDED_NO_OOF": {"mean_depth": 12, "reach4_frac": 1, "ho_mse": 0.00668687, "post_settle_sweeps": 600, "fp_rate": 1},
+      "I132_EVENT_1HZ": {"mean_depth": 0, "reach4_frac": 0, "ho_mse": 0.00633259, "post_settle_sweeps": 0, "fp_rate": 0},
+      "I132_EVENT_0_05HZ": {"mean_depth": 0, "reach4_frac": 0, "ho_mse": 0.00633259, "post_settle_sweeps": 0, "fp_rate": 0}
+    }
+  },
+  "part_b_conflicting_keys": {"i131v1_key_only_retain": 0.515625, "i131v2_joint_retain": 1}
+}

@@ -142,7 +142,8 @@ struct EngineConfig {
     bool            c11_reflective              = false; // C11 (I104+I105): reflective interference, real-time work-driven metabolism & physical-time SHY
     bool            c12_self_transform          = false; // C12 (I121+I123): catalytic law propagation, Huber OOF, 256D c_sep_256, Regime-2 inadequacy & strange-loop re-opening
     bool            c12_disable_catalysis       = false; // C12 causal ablation: disable I121/I127 catalytic law propagation
-    uint64_t        c12_time_awareness_ms       = 1000ULL; // C12 (I129c): external physical-time awareness interval (>= 1000ms, <= 1 Hz)
+    uint64_t        c12_time_awareness_ms       = 1000ULL; // C12 (I129d): passive external physical-time awareness resolution (>= 1000ms, <= 1 Hz)
+    bool            probe_readonly              = false; // C12 (B2): strictly zero-mutation fixed-state predictive probe
     bool            c11_allow_v16_migration     = false; // C11 (I107): explicit opt-in audited V4SF v16 -> v17 migration
     uint32_t        c11_max_metabolic_hz        = 0u;    // C11 (I105): optional cap for controlled matched-wall-time metabolism tests (0 = unthrottled)
     bool            world_reset_cursor          = false; // C09: reset DevWorldC02 cursor to 0 on fork for full-corpus unseen-world transfer
@@ -562,6 +563,7 @@ struct EngineMetrics {
     uint64_t c12_sloop_reopens           = 0;
     uint64_t c12_sloop_unlocks           = 0;
     uint64_t c12_regime2_inad_triggers   = 0;
+    uint64_t c12_analogy_bridges         = 0;
 
     std::string backend_name;
     std::string device_name;
@@ -754,6 +756,7 @@ private:
     std::unique_ptr<SignificanceField>    significance_field_;
     uint64_t                              last_sig_sweep_ms_ = 0;
     uint64_t                              last_metabolic_sweep_us_ = 0;
+    uint64_t                              c12_env_time_ms_ = 0; // C12 (I129d): passive quantized external time (<= 1 Hz, never triggers sweeps)
     uint64_t                              last_obs_ingested_count_ = 0;
     uint64_t                              last_real_obs_sim_ms_ = 0;
     uint64_t                              last_real_obs_lifetime_ms_ = 0;
