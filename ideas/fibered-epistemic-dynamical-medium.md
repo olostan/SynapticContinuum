@@ -1,0 +1,14 @@
+# I133 — Fibered Epistemic-Dynamical Medium (`Continuum-F`): Dual-Response Obstruction Law, Stiefel Bridges & Parallel Lens Transport
+
+**Status:** `reproduced` (in 16D/64D synthetic continuous multi-era worlds on RTX 5060 Ti & RTX 3080 Ti; real-world organ grounding open)  
+**Origin:** Campaign 13 (`feat/c13-continuity-of-understanding`, [`CAMPAIGN_13_REPORT.md`](../docs/CAMPAIGN_13_REPORT.md))
+
+- **Question:** Can a small set of unified local geometric-dynamical principles support *holding* grounded contradictions (rather than averaging them away), endogenous cross-experience bridging, closed-silence retrospective reinterpretation vs. emergent doubt, hidden-context temporal resolution, and self-modifying significance metrics — without V4's subsystem sprawl or artificial clocks?
+- **Proposed mechanism:** Combine four local principles over affine SLR charts ($U_k = s_k I + L_k R_k^\top, b_k, c_k, h_k$):
+  1. **Dual-Response Obstruction Law:** Soft pathways ($\kappa < 0.70$) reconcile smoothly, whereas grounded coherent contradictions (detected via the **Oja Principal Residual Coherence Ratio** $C_k = \|\omega_k\|/\text{rms}_e$) bifurcate into competing twin fibers with shared temporal state $h_k$, explicit epistemic doubt, and emergent information need ($\Delta_{\text{info}} = \text{unit}(y_1 - y_2)$); hard incompatible holonomy cycles ($H^1 \neq 0$) raise explicit doubt in closed silence.
+  2. **Riemannian Stiefel-Projected Partial-Isometry Bridges:** Orthonormalized SLR bridges ($L^\top L = R^\top R = I_R$, $\sigma \equiv 1.000$) discovered via 2-hop spectral-resonance accessibility in closed silence.
+  3. **Acquired-Lens Metric & Parallel Transport:** Contradiction axes warp local significance metrics $M_k = (1-0.65w)I + 4.5w q q^\top$ and parallel-transport across resolved bridges ($q_{\text{dst}} = \text{unit}(C q_{\text{src}})$) via pull-based 2-hop lookups.
+  4. **Pull-Based Event-Driven GPU Physics:** Double-buffered active-only commits guaranteeing zero write races, bit-exact cold-restart, and literal `0 Hz` earned quiet under passive physical time.
+- **Nearest prior art:** Sheaf neural networks / cellular sheaves, Riemannian Stiefel optimization, Oja's rule, synaptic tagging and capture, and V4/V5 Waves A–I.
+- **Falsifier:** Fails if `FLAT`/`NOISY_TV`/`IncompatNull` trigger spurious splits or bridges, if `MoRNN` matches contradiction preservation or hidden-context gating, or if closed silence produces zero causal lens transport across orthogonal subspaces (`Q1 ⊥ Q2`).
+- **Evidence:** [`c13_suite_a_final_gpu1.json`](../docs/campaign13_evidence/c13_suite_a_final_gpu1.json), [`c13_suite_b_v3_adversarial_gpu0.json`](../docs/campaign13_evidence/c13_suite_b_v3_adversarial_gpu0.json), [`c13_long_life_v3_k4096_gpu1.json`](../docs/campaign13_evidence/c13_long_life_v3_k4096_gpu1.json).
