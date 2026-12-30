@@ -1,0 +1,24 @@
+{
+  "experiment": "exp_d1_unscheduled_coexisting_pathway_tension",
+  "D": 12,
+  "K": 32,
+  "seeds": 16,
+  "worlds": {
+    "UNLABELED_3DOMAIN": {
+      "FULL_COEXISTING_D1": {"w1_emp_units": 6.75, "w2_rel_units": 4.3125, "w3_meta_units": 1.5625, "w2_rate": 1, "w3_rate": 0.125, "mean_t_w2": 59, "mean_t_w3": 119, "w3_d3_auto_mse": 0.0903835, "w3_base_mse": 0.304244, "child_ret_mse": 0.000634581, "late_vel": 0.00841431, "fp_rate": 0},
+      "NO_W2_CONSOL_ABLATION": {"w1_emp_units": 6.75, "w2_rel_units": 0, "w3_meta_units": 0, "w2_rate": 0, "w3_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "w3_d3_auto_mse": 0.304244, "w3_base_mse": 0.304244, "child_ret_mse": 0.000634581, "late_vel": 0.00987086, "fp_rate": 0}
+    },
+    "INCOMPATIBLE_SPECTRA": {
+      "FULL_COEXISTING_D1": {"w1_emp_units": 6.375, "w2_rel_units": 0, "w3_meta_units": 0, "w2_rate": 0, "w3_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "w3_d3_auto_mse": 0.290274, "w3_base_mse": 0.290274, "child_ret_mse": 0.000445508, "late_vel": 0.00847564, "fp_rate": 0},
+      "NO_W2_CONSOL_ABLATION": {"w1_emp_units": 6.375, "w2_rel_units": 0, "w3_meta_units": 0, "w2_rate": 0, "w3_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "w3_d3_auto_mse": 0.290274, "w3_base_mse": 0.290274, "child_ret_mse": 0.000445508, "late_vel": 0.00847564, "fp_rate": 0}
+    },
+    "FLAT_SINGLE": {
+      "FULL_COEXISTING_D1": {"w1_emp_units": 1, "w2_rel_units": 0, "w3_meta_units": 0, "w2_rate": 0, "w3_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "w3_d3_auto_mse": 0.277434, "w3_base_mse": 0.277434, "child_ret_mse": 0.0123204, "late_vel": 9.6875e-10, "fp_rate": 0},
+      "NO_W2_CONSOL_ABLATION": {"w1_emp_units": 1, "w2_rel_units": 0, "w3_meta_units": 0, "w2_rate": 0, "w3_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "w3_d3_auto_mse": 0.277434, "w3_base_mse": 0.277434, "child_ret_mse": 0.0123204, "late_vel": 9.6875e-10, "fp_rate": 0}
+    },
+    "NOISY_TV": {
+      "FULL_COEXISTING_D1": {"w1_emp_units": 0, "w2_rel_units": 0, "w3_meta_units": 0, "w2_rate": 0, "w3_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "w3_d3_auto_mse": 0.261252, "w3_base_mse": 0.261252, "child_ret_mse": 0.269124, "late_vel": 1e-09, "fp_rate": 0},
+      "NO_W2_CONSOL_ABLATION": {"w1_emp_units": 0, "w2_rel_units": 0, "w3_meta_units": 0, "w2_rate": 0, "w3_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "w3_d3_auto_mse": 0.261252, "w3_base_mse": 0.261252, "child_ret_mse": 0.269124, "late_vel": 1e-09, "fp_rate": 0}
+    }
+  }
+}
