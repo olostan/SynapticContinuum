@@ -1,0 +1,13 @@
+{
+  "experiment": "exp_e1_level_free_unified_pathway_non_overlapping_bridge",
+  "D": 12,
+  "SUB": 3,
+  "K": 40,
+  "seeds": 16,
+  "worlds": {
+    "NON_OVERLAP_BRIDGE_3DOM": {"obs_w1": 9.8125, "obs_w2_dist": 3.875, "obs_w3_dist": 0.75, "w3_success_rate": 0.4375, "mean_t_w2": 131.857, "mean_t_w3": 839.857, "mse_base": 0.194097, "mse_w2_only": 0.176924, "mse_w3_full": 0.173766, "child_ret_mse": 0.0473334, "late_vel": 0.00664635, "fp_rate": 0},
+    "INCOMPATIBLE_SPECTRA": {"obs_w1": 7.875, "obs_w2_dist": 0, "obs_w3_dist": 0, "w3_success_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "mse_base": 0.210557, "mse_w2_only": 0.210557, "mse_w3_full": 0.210557, "child_ret_mse": 0.000930129, "late_vel": 0.00761241, "fp_rate": 0},
+    "FLAT_SINGLE": {"obs_w1": 1.5, "obs_w2_dist": 0, "obs_w3_dist": 0, "w3_success_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "mse_base": 0.217593, "mse_w2_only": 0.217593, "mse_w3_full": 0.217593, "child_ret_mse": 0.00405354, "late_vel": 1e-09, "fp_rate": 0},
+    "NOISY_TV": {"obs_w1": 0, "obs_w2_dist": 0, "obs_w3_dist": 0, "w3_success_rate": 0, "mean_t_w2": -1, "mean_t_w3": -1, "mse_base": 0.196445, "mse_w2_only": 0.196445, "mse_w3_full": 0.196445, "child_ret_mse": 0.200196, "late_vel": 1e-09, "fp_rate": 0}
+  }
+}

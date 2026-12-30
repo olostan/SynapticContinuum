@@ -1,0 +1,9 @@
+{
+  "experiment": "exp_e3_relations_transforming_relations_2morphism",
+  "D": 12, "SUB": 3, "seeds": 16,
+  "worlds": {
+    "FUNCTORIAL_2MORPHISM": {"accept_rate": 0.8125, "rel_tens": 0.0306711, "e_rat": 0.955746, "unseen_rel_mse": 0.0744561, "base_rel_mse": 0.237537, "fp_rate": 0},
+    "INCOMPATIBLE_RELATIONS": {"accept_rate": 0, "rel_tens": 0.727182, "e_rat": 0.51177, "unseen_rel_mse": 0.251487, "base_rel_mse": 0.251487, "fp_rate": 0},
+    "NOISY_TV": {"accept_rate": 0, "rel_tens": 0.214621, "e_rat": 0.693242, "unseen_rel_mse": 0.179505, "base_rel_mse": 0.179505, "fp_rate": 0}
+  }
+}

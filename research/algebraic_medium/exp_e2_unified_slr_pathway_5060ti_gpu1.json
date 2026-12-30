@@ -1,0 +1,10 @@
+{
+  "experiment": "exp_e2_rtx5060ti_large_scale_nonzero_slr_pathway",
+  "results": [
+    {"D": 64, "r": 8, "K": 4096, "active_units": 204, "vram_mb_fp32": 16.7999, "us_per_step": 119.539, "init_rel_tens": 1.13837, "final_rel_tens": 0.102835, "final_e_rat": 0.956292, "all_buffers_finite": true, "inactive_bit_corrupted": 0},
+    {"D": 64, "r": 8, "K": 65536, "active_units": 3276, "vram_mb_fp32": 268.812, "us_per_step": 1715.48, "init_rel_tens": 1.47708, "final_rel_tens": 0.161303, "final_e_rat": 0.932291, "all_buffers_finite": true, "inactive_bit_corrupted": 0},
+    {"D": 64, "r": 8, "K": 262144, "active_units": 13107, "vram_mb_fp32": 1075.25, "us_per_step": 6870.92, "init_rel_tens": 1.55721, "final_rel_tens": 0.116955, "final_e_rat": 0.974688, "all_buffers_finite": true, "inactive_bit_corrupted": 0},
+    {"D": 256, "r": 8, "K": 4096, "active_units": 204, "vram_mb_fp32": 67.1963, "us_per_step": 517.204, "init_rel_tens": 1.59404, "final_rel_tens": 0.149484, "final_e_rat": 0.924015, "all_buffers_finite": true, "inactive_bit_corrupted": 0},
+    {"D": 256, "r": 8, "K": 65536, "active_units": 3276, "vram_mb_fp32": 1075.21, "us_per_step": 7136.13, "init_rel_tens": 1.36498, "final_rel_tens": 0.0753281, "final_e_rat": 0.972135, "all_buffers_finite": true, "inactive_bit_corrupted": 0}
+  ]
+}
