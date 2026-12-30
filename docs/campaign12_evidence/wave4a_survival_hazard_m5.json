@@ -1,0 +1,34 @@
+{
+  "wave": "4A",
+  "host": "m5_apple_silicon",
+  "experiment": "i126_survival_hazard_vs_memory_capacity",
+  "n_seeds": 128,
+  "horizon": 1200,
+  "capacities": {
+    "M_16": {
+      "NO_SHY_FREEZE": {"churn_trap_prob": 0.00000, "mean_time_to_churn": -1.00000, "mean_era2_novel": 0.00000, "mean_era2_turnover": 0.00000, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 0.00000},
+      "UNCONDITIONAL_SHY_V17": {"churn_trap_prob": 0.96094, "mean_time_to_churn": 761.46341, "mean_era2_novel": 21.30469, "mean_era2_turnover": 93.65625, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 1.00000},
+      "NOVELTY_GATED_SHY_I126": {"churn_trap_prob": 0.00781, "mean_time_to_churn": 600.00000, "mean_era2_novel": 14.26562, "mean_era2_turnover": 38.35156, "mean_era2_sweeps": 512.71094, "mean_era3_assimilated": 1.00000}
+    },
+    "M_32": {
+      "NO_SHY_FREEZE": {"churn_trap_prob": 0.00000, "mean_time_to_churn": -1.00000, "mean_era2_novel": 0.00000, "mean_era2_turnover": 0.00000, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 0.00000},
+      "UNCONDITIONAL_SHY_V17": {"churn_trap_prob": 0.93750, "mean_time_to_churn": 750.50000, "mean_era2_novel": 21.34375, "mean_era2_turnover": 92.94531, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 1.00000},
+      "NOVELTY_GATED_SHY_I126": {"churn_trap_prob": 0.00781, "mean_time_to_churn": 180.00000, "mean_era2_novel": 13.25781, "mean_era2_turnover": 37.05469, "mean_era2_sweeps": 492.00781, "mean_era3_assimilated": 1.00000}
+    },
+    "M_64": {
+      "NO_SHY_FREEZE": {"churn_trap_prob": 0.00000, "mean_time_to_churn": -1.00000, "mean_era2_novel": 0.00000, "mean_era2_turnover": 0.00000, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 0.00000},
+      "UNCONDITIONAL_SHY_V17": {"churn_trap_prob": 0.93750, "mean_time_to_churn": 749.50000, "mean_era2_novel": 21.12500, "mean_era2_turnover": 93.04688, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 1.00000},
+      "NOVELTY_GATED_SHY_I126": {"churn_trap_prob": 0.02344, "mean_time_to_churn": 720.00000, "mean_era2_novel": 14.35938, "mean_era2_turnover": 38.29688, "mean_era2_sweeps": 516.56250, "mean_era3_assimilated": 1.00000}
+    },
+    "M_128": {
+      "NO_SHY_FREEZE": {"churn_trap_prob": 0.00000, "mean_time_to_churn": -1.00000, "mean_era2_novel": 0.00000, "mean_era2_turnover": 0.00000, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 0.00000},
+      "UNCONDITIONAL_SHY_V17": {"churn_trap_prob": 0.92969, "mean_time_to_churn": 792.10084, "mean_era2_novel": 21.22656, "mean_era2_turnover": 92.83594, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 1.00000},
+      "NOVELTY_GATED_SHY_I126": {"churn_trap_prob": 0.00000, "mean_time_to_churn": -1.00000, "mean_era2_novel": 13.89062, "mean_era2_turnover": 38.75000, "mean_era2_sweeps": 515.96094, "mean_era3_assimilated": 1.00000}
+    },
+    "M_256": {
+      "NO_SHY_FREEZE": {"churn_trap_prob": 0.00000, "mean_time_to_churn": -1.00000, "mean_era2_novel": 0.00000, "mean_era2_turnover": 0.00000, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 0.00000},
+      "UNCONDITIONAL_SHY_V17": {"churn_trap_prob": 0.90625, "mean_time_to_churn": 801.72414, "mean_era2_novel": 21.64062, "mean_era2_turnover": 92.32812, "mean_era2_sweeps": 1200.00000, "mean_era3_assimilated": 1.00000},
+      "NOVELTY_GATED_SHY_I126": {"churn_trap_prob": 0.02344, "mean_time_to_churn": 920.00000, "mean_era2_novel": 14.40625, "mean_era2_turnover": 38.28906, "mean_era2_sweeps": 518.57031, "mean_era3_assimilated": 1.00000}
+    }
+  }
+}

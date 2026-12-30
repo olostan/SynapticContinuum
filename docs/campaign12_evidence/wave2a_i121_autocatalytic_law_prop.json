@@ -1,0 +1,14 @@
+{
+  "wave": "2A",
+  "experiment": "i121_autocatalytic_law_propagation_and_parasite_stress",
+  "n_regions": 8,
+  "n_seeds": 32,
+  "arms": {
+    "ISOLATED_I120": {"s1_rescued_err": 0.26148, "s1_rescued_ap": 0.34808, "s2_solvable_err": 0.35557, "s2_noise_fp_rate": 0.00061, "s2_law_tv": 1.70356, "s3_parasite_fp_per_reg": 0.02232, "s3_infected_frac": 0.00000, "s4_quiet_frac": 0.65844},
+    "NAIVE_DIFFUSION": {"s1_rescued_err": 0.25429, "s1_rescued_ap": 0.34979, "s2_solvable_err": 0.28458, "s2_noise_fp_rate": 0.00009, "s2_law_tv": 0.00173, "s3_parasite_fp_per_reg": 0.08036, "s3_infected_frac": 0.00000, "s4_quiet_frac": 0.33844},
+    "GLOBAL_SHARED": {"s1_rescued_err": 0.25349, "s1_rescued_ap": 0.35027, "s2_solvable_err": 0.27598, "s2_noise_fp_rate": 0.00036, "s2_law_tv": 0.00000, "s3_parasite_fp_per_reg": 0.04464, "s3_infected_frac": 0.00000, "s4_quiet_frac": 0.33492},
+    "SHUFFLED_CATALYSIS": {"s1_rescued_err": 0.25308, "s1_rescued_ap": 0.35034, "s2_solvable_err": 0.34454, "s2_noise_fp_rate": 0.00086, "s2_law_tv": 0.14194, "s3_parasite_fp_per_reg": 0.04911, "s3_infected_frac": 0.00000, "s4_quiet_frac": 0.71891},
+    "I121_CATALYTIC_RAF": {"s1_rescued_err": 0.25197, "s1_rescued_ap": 0.34816, "s2_solvable_err": 0.30542, "s2_noise_fp_rate": 0.00089, "s2_law_tv": 1.54611, "s3_parasite_fp_per_reg": 0.03571, "s3_infected_frac": 0.00000, "s4_quiet_frac": 0.69281},
+    "UNGROUNDED_PARASITE_CTRL": {"s1_rescued_err": 0.24883, "s1_rescued_ap": 0.34856, "s2_solvable_err": 0.35710, "s2_noise_fp_rate": 0.00066, "s2_law_tv": 1.60026, "s3_parasite_fp_per_reg": 5.21429, "s3_infected_frac": 0.55804, "s4_quiet_frac": 0.65930}
+  }
+}

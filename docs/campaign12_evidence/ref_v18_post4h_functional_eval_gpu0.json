@@ -1,0 +1,223 @@
+{
+  "experiment": "c12_ref_v18_post4h_forensic_and_functional_eval",
+  "total_events": 26,
+  "late_events_after_1h": [
+    {
+      "lifetime_sec": 4028.8,
+      "sweeps": 5499,
+      "d_nov": 0,
+      "nov": 288,
+      "d_turn": 1,
+      "turn": 3,
+      "d_chain": 0,
+      "lawTV": 0.008685
+    },
+    {
+      "lifetime_sec": 4088.8,
+      "sweeps": 5559,
+      "d_nov": 0,
+      "nov": 288,
+      "d_turn": 0,
+      "turn": 3,
+      "d_chain": 0,
+      "lawTV": 0.008624
+    },
+    {
+      "lifetime_sec": 4178.8,
+      "sweeps": 5649,
+      "d_nov": 0,
+      "nov": 288,
+      "d_turn": 0,
+      "turn": 3,
+      "d_chain": 0,
+      "lawTV": 0.008703
+    },
+    {
+      "lifetime_sec": 5228.8,
+      "sweeps": 6698,
+      "d_nov": 0,
+      "nov": 288,
+      "d_turn": 1,
+      "turn": 4,
+      "d_chain": 0,
+      "lawTV": 0.008782
+    },
+    {
+      "lifetime_sec": 5258.8,
+      "sweeps": 6728,
+      "d_nov": 0,
+      "nov": 288,
+      "d_turn": 0,
+      "turn": 4,
+      "d_chain": 0,
+      "lawTV": 0.008707
+    },
+    {
+      "lifetime_sec": 5288.8,
+      "sweeps": 6758,
+      "d_nov": 0,
+      "nov": 288,
+      "d_turn": 0,
+      "turn": 4,
+      "d_chain": 0,
+      "lawTV": 0.00879
+    },
+    {
+      "lifetime_sec": 5438.9,
+      "sweeps": 7044,
+      "d_nov": 1,
+      "nov": 289,
+      "d_turn": 0,
+      "turn": 4,
+      "d_chain": 0,
+      "lawTV": 0.008171
+    },
+    {
+      "lifetime_sec": 5828.9,
+      "sweeps": 7997,
+      "d_nov": 1,
+      "nov": 290,
+      "d_turn": 1,
+      "turn": 5,
+      "d_chain": 1,
+      "lawTV": 0.007625
+    },
+    {
+      "lifetime_sec": 5888.9,
+      "sweeps": 8523,
+      "d_nov": 1,
+      "nov": 291,
+      "d_turn": 0,
+      "turn": 5,
+      "d_chain": 0,
+      "lawTV": 0.006838
+    },
+    {
+      "lifetime_sec": 5918.9,
+      "sweeps": 8823,
+      "d_nov": 0,
+      "nov": 291,
+      "d_turn": 0,
+      "turn": 5,
+      "d_chain": 0,
+      "lawTV": 0.006913
+    },
+    {
+      "lifetime_sec": 7569.0,
+      "sweeps": 10639,
+      "d_nov": 1,
+      "nov": 292,
+      "d_turn": 0,
+      "turn": 5,
+      "d_chain": 0,
+      "lawTV": 0.007379
+    },
+    {
+      "lifetime_sec": 7599.0,
+      "sweeps": 10939,
+      "d_nov": 0,
+      "nov": 292,
+      "d_turn": 0,
+      "turn": 5,
+      "d_chain": 0,
+      "lawTV": 0.007326
+    },
+    {
+      "lifetime_sec": 12069.3,
+      "sweeps": 15654,
+      "d_nov": 0,
+      "nov": 292,
+      "d_turn": 1,
+      "turn": 6,
+      "d_chain": 0,
+      "lawTV": 0.007757
+    },
+    {
+      "lifetime_sec": 12099.3,
+      "sweeps": 15684,
+      "d_nov": 0,
+      "nov": 292,
+      "d_turn": 0,
+      "turn": 6,
+      "d_chain": 0,
+      "lawTV": 0.007688
+    },
+    {
+      "lifetime_sec": 12219.3,
+      "sweeps": 15804,
+      "d_nov": 0,
+      "nov": 292,
+      "d_turn": 1,
+      "turn": 7,
+      "d_chain": 1,
+      "lawTV": 0.007379
+    },
+    {
+      "lifetime_sec": 12249.3,
+      "sweeps": 15834,
+      "d_nov": 0,
+      "nov": 292,
+      "d_turn": 0,
+      "turn": 7,
+      "d_chain": 0,
+      "lawTV": 0.00745
+    },
+    {
+      "lifetime_sec": 12279.3,
+      "sweeps": 15864,
+      "d_nov": 0,
+      "nov": 292,
+      "d_turn": 0,
+      "turn": 7,
+      "d_chain": 0,
+      "lawTV": 0.007519
+    }
+  ],
+  "frozen_pre_silence": {
+    "c05": {
+      "observed_ingested": 83,
+      "selected_policy_cos_error": 0.386882,
+      "mean_cos_error": 0.474161,
+      "finite_ok": true
+    },
+    "riverbend": {
+      "observed_ingested": 165,
+      "selected_policy_cos_error": 0.461459,
+      "mean_cos_error": 0.510832,
+      "finite_ok": true
+    },
+    "conj": {
+      "observed_ingested": 350,
+      "selected_policy_cos_error": 0.241453,
+      "mean_cos_error": 0.353264,
+      "finite_ok": true
+    }
+  },
+  "frozen_post_4h_silence": {
+    "c05": {
+      "observed_ingested": 83,
+      "selected_policy_cos_error": 0.386883,
+      "mean_cos_error": 0.488803,
+      "finite_ok": true
+    },
+    "riverbend": {
+      "observed_ingested": 165,
+      "selected_policy_cos_error": 0.459274,
+      "mean_cos_error": 0.506297,
+      "finite_ok": true
+    },
+    "conj": {
+      "observed_ingested": 350,
+      "selected_policy_cos_error": 0.261845,
+      "mean_cos_error": 0.368081,
+      "finite_ok": true
+    }
+  },
+  "live_wake_3m_riverbend": {
+    "observed_ingested": 165,
+    "c11_novel_consolidations": 396,
+    "c11_readmission_turnover": 8,
+    "selected_policy_cos_error": 0.463487,
+    "finite_ok": true
+  }
+}

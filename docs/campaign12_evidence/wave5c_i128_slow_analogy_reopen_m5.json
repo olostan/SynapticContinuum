@@ -1,0 +1,19 @@
+{
+  "wave": "5C",
+  "host": "m5_apple_silicon",
+  "n_seeds": 64,
+  "worlds": {
+    "MULTI_ERA_ANALOGY": {
+      "FIXED_POINT_QUIET": {"renewed_rate": 0.00000, "mean_onset_t": -1.00000, "ho_cos_after_renew": 0.00000, "false_reopen_rate": 0.00000},
+      "SLOW_ANALOGY_I128": {"renewed_rate": 0.85938, "mean_onset_t": 190.54545, "ho_cos_after_renew": 0.75765, "false_reopen_rate": 0.00000}
+    },
+    "FLAT_NO_ANALOGY": {
+      "FIXED_POINT_QUIET": {"renewed_rate": 0.00000, "mean_onset_t": -1.00000, "ho_cos_after_renew": 0.00000, "false_reopen_rate": 0.00000},
+      "SLOW_ANALOGY_I128": {"renewed_rate": 0.00000, "mean_onset_t": -1.00000, "ho_cos_after_renew": 0.00000, "false_reopen_rate": 0.00000}
+    },
+    "NOISY_TV": {
+      "FIXED_POINT_QUIET": {"renewed_rate": 0.00000, "mean_onset_t": -1.00000, "ho_cos_after_renew": 0.00000, "false_reopen_rate": 0.00000},
+      "SLOW_ANALOGY_I128": {"renewed_rate": 0.00000, "mean_onset_t": -1.00000, "ho_cos_after_renew": 0.00000, "false_reopen_rate": 0.00000}
+    }
+  }
+}

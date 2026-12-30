@@ -532,14 +532,16 @@ public:
             const size_t pool_bytes = pool_cursor * sizeof(float);
             slot_h2d_bytes_[slot] = hdr_bytes + pool_bytes;
 
-            cudaEventRecord(ev_start_[slot], stream_compute_);
+            const bool sample_timing = (slot_ticket_[slot] <= 4ULL || (slot_ticket_[slot] & 15ULL) == 0ULL);
+            slot_sampled_timing_[slot] = sample_timing;
+            if (sample_timing) cudaEventRecord(ev_start_[slot], stream_compute_);
             if (!cuda_ok(cudaMemcpyAsync(d_compact_items_[slot], h_compact_pinned_[slot], hdr_bytes,
                                          cudaMemcpyHostToDevice, stream_compute_), "H2D compact items", err)) return false;
             if (pool_bytes > 0u) {
                 if (!cuda_ok(cudaMemcpyAsync(d_inline_pool_[slot], h_inline_pinned_[slot], pool_bytes,
                                              cudaMemcpyHostToDevice, stream_compute_), "H2D inline pool", err)) return false;
             }
-            cudaEventRecord(ev_h2d_[slot], stream_compute_);
+            if (sample_timing) cudaEventRecord(ev_h2d_[slot], stream_compute_);
 
             cuda_detail::v4_batch_kernel_compact<<<n, cuda_detail::kBlockThreads, 0, stream_compute_>>>(
                 desc, view, d_slab_act_ids_, d_slab_z_fp16_,
@@ -554,10 +556,12 @@ public:
             telemetry_.host_prep_ms += std::chrono::duration<double, std::milli>(tp1 - tp0).count();
             slot_h2d_bytes_[slot] = h2d_bytes;
 
-            cudaEventRecord(ev_start_[slot], stream_compute_);
+            const bool sample_timing = (slot_ticket_[slot] <= 4ULL || (slot_ticket_[slot] & 15ULL) == 0ULL);
+            slot_sampled_timing_[slot] = sample_timing;
+            if (sample_timing) cudaEventRecord(ev_start_[slot], stream_compute_);
             if (!cuda_ok(cudaMemcpyAsync(d_items_[slot], h_items_pinned_[slot], h2d_bytes,
                                          cudaMemcpyHostToDevice, stream_compute_), "H2D items", err)) return false;
-            cudaEventRecord(ev_h2d_[slot], stream_compute_);
+            if (sample_timing) cudaEventRecord(ev_h2d_[slot], stream_compute_);
 
             cuda_detail::v4_batch_kernel<<<desc.ready_count, cuda_detail::kBlockThreads, 0, stream_compute_>>>(
                 desc, view, d_slab_act_ids_, d_slab_z_fp16_,
@@ -566,7 +570,7 @@ public:
                 d_out_items_[slot], d_eval_cands_[slot]);
         }
         if (!cuda_ok(cudaGetLastError(), "v4_batch_kernel launch", err)) return false;
-        cudaEventRecord(ev_kern_[slot], stream_compute_);
+        if (slot_sampled_timing_[slot]) cudaEventRecord(ev_kern_[slot], stream_compute_);
 
         if (!cuda_ok(cudaMemcpyAsync(h_out_pinned_[slot], d_out_items_[slot], d2h_bytes,
                                      cudaMemcpyDeviceToHost, stream_compute_), "D2H out_items", err)) return false;
@@ -752,10 +756,15 @@ private:
         float h2d_ms = 0.0f, kern_ms = 0.0f, d2h_ms = 0.0f, tot_ms = 0.0f;
         uint32_t stale_sum = 0u, nonfin_sum = 0u, eval_sum = 0u, prim_sum = 0u, alt_sum = 0u, park_sum = 0u;
         if (n > 0u) {
-            cudaEventElapsedTime(&h2d_ms, ev_start_[s], ev_h2d_[s]);
-            cudaEventElapsedTime(&kern_ms, ev_h2d_[s], ev_kern_[s]);
-            cudaEventElapsedTime(&d2h_ms, ev_kern_[s], ev_d2h_[s]);
-            cudaEventElapsedTime(&tot_ms, ev_start_[s], ev_d2h_[s]);
+            if (slot_sampled_timing_[s]) {
+                cudaEventElapsedTime(&h2d_ms, ev_start_[s], ev_h2d_[s]);
+                cudaEventElapsedTime(&kern_ms, ev_h2d_[s], ev_kern_[s]);
+                cudaEventElapsedTime(&d2h_ms, ev_kern_[s], ev_d2h_[s]);
+                cudaEventElapsedTime(&tot_ms, ev_start_[s], ev_d2h_[s]);
+                last_h2d_ms_ = h2d_ms; last_kern_ms_ = kern_ms; last_d2h_ms_ = d2h_ms; last_tot_ms_ = tot_ms;
+            } else {
+                h2d_ms = last_h2d_ms_; kern_ms = last_kern_ms_; d2h_ms = last_d2h_ms_; tot_ms = last_tot_ms_;
+            }
             const uint64_t d2h_b = static_cast<uint64_t>(n) * (sizeof(BatchOutputItem) + sizeof(uint32_t));
             telemetry_.h2d_ms            += h2d_ms;
             telemetry_.kernel_ms         += kern_ms;
@@ -867,6 +876,11 @@ private:
     cudaEvent_t  ev_h2d_[kNumAsyncSlots]{};
     cudaEvent_t  ev_kern_[kNumAsyncSlots]{};
     cudaEvent_t  ev_d2h_[kNumAsyncSlots]{};
+    bool         slot_sampled_timing_[kNumAsyncSlots]{};
+    float        last_h2d_ms_  = 0.0f;
+    float        last_kern_ms_ = 0.0f;
+    float        last_d2h_ms_  = 0.0f;
+    float        last_tot_ms_  = 0.0f;
 
     uint64_t*            d_slab_gen_slot_[kNumAsyncSlots]{};
     uint32_t*            d_slab_valid_len_slot_[kNumAsyncSlots]{};

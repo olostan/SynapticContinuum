@@ -1,0 +1,13 @@
+{
+  "wave": "2E",
+  "experiment": "i125_run_tumble_thermostat_and_coupled_metastability",
+  "n_regions": 12,
+  "n_seeds": 32,
+  "arms": {
+    "FIXED_LOW_TEMP": {"final_mean_err": 1.05379, "depth3_frac": 0.00000, "glider_trapped_frac": 0.74740, "local_retention": 0.00000, "solved_quiet_frac": 0.00000, "late_energy_cost": 0.03765},
+    "FIXED_HIGH_NOISE": {"final_mean_err": 1.02148, "depth3_frac": 0.05729, "glider_trapped_frac": 0.27344, "local_retention": 0.06848, "solved_quiet_frac": 0.00000, "late_energy_cost": 0.56272},
+    "BOREDOM_TIMER_KICK": {"final_mean_err": 0.66161, "depth3_frac": 0.27344, "glider_trapped_frac": 0.17969, "local_retention": 0.54974, "solved_quiet_frac": 0.00000, "late_energy_cost": 0.10022},
+    "RUN_TUMBLE_LOCAL": {"final_mean_err": 0.41899, "depth3_frac": 0.33073, "glider_trapped_frac": 0.03385, "local_retention": 1.00000, "solved_quiet_frac": 1.00000, "late_energy_cost": 0.00000},
+    "COUPLED_RUN_TUMBLE_I121": {"final_mean_err": 0.27791, "depth3_frac": 0.46094, "glider_trapped_frac": 0.00000, "local_retention": 0.75000, "solved_quiet_frac": 1.00000, "late_energy_cost": 0.00000}
+  }
+}

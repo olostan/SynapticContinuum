@@ -1,0 +1,112 @@
+{
+  "wave": "1A",
+  "experiment": "i122_rqa_developmental_viability_observer_validation",
+  "overall_accuracy": 1.0,
+  "total_hits": 96,
+  "total_traces": 96,
+  "synthetic_validation": {
+    "PERIODIC_GLIDER_ATTRACTOR": {
+      "expected": "PERIODIC_GLIDER_ATTRACTOR",
+      "accuracy": 1.0,
+      "hits": 16,
+      "n_seeds": 16,
+      "pred_hist": {
+        "PERIODIC_GLIDER_ATTRACTOR": 16
+      },
+      "mean_rqa": {
+        "RR": 0.1795,
+        "DET": 1.0,
+        "LAM": 0.0,
+        "TREND": 0.0,
+        "drift": 0.066,
+        "hazard": 0.85
+      }
+    },
+    "RANDOM_NOISE_JITTER": {
+      "expected": "RANDOM_NOISE_JITTER",
+      "accuracy": 1.0,
+      "hits": 16,
+      "n_seeds": 16,
+      "pred_hist": {
+        "RANDOM_NOISE_JITTER": 16
+      },
+      "mean_rqa": {
+        "RR": 0.0,
+        "DET": 0.0,
+        "LAM": 0.0,
+        "TREND": 0.0,
+        "drift": 0.296,
+        "hazard": 0.82
+      }
+    },
+    "LAMINAR_EARNED_QUIET": {
+      "expected": "LAMINAR_EARNED_QUIET",
+      "accuracy": 1.0,
+      "hits": 16,
+      "n_seeds": 16,
+      "pred_hist": {
+        "LAMINAR_EARNED_QUIET": 16
+      },
+      "mean_rqa": {
+        "RR": 0.0006,
+        "DET": 0.0,
+        "LAM": 0.0,
+        "TREND": 0.0002,
+        "drift": 0.3446,
+        "hazard": 0.2
+      }
+    },
+    "TURNOVER_CHURN_TRAP": {
+      "expected": "TURNOVER_CHURN_TRAP",
+      "accuracy": 1.0,
+      "hits": 16,
+      "n_seeds": 16,
+      "pred_hist": {
+        "TURNOVER_CHURN_TRAP": 16
+      },
+      "mean_rqa": {
+        "RR": 0.0001,
+        "DET": 0.0,
+        "LAM": 0.0,
+        "TREND": 0.0,
+        "drift": 0.3201,
+        "hazard": 0.88
+      }
+    },
+    "NONSTATIONARY_DEVELOPMENT": {
+      "expected": "NONSTATIONARY_DEVELOPMENT",
+      "accuracy": 1.0,
+      "hits": 16,
+      "n_seeds": 16,
+      "pred_hist": {
+        "NONSTATIONARY_DEVELOPMENT": 16
+      },
+      "mean_rqa": {
+        "RR": 0.033,
+        "DET": 0.4562,
+        "LAM": 0.4017,
+        "TREND": -0.1772,
+        "drift": 1.1996,
+        "hazard": 0.15
+      }
+    },
+    "RECOVERING_LOCAL_PROCESS": {
+      "expected": "NONSTATIONARY_DEVELOPMENT",
+      "accuracy": 1.0,
+      "hits": 16,
+      "n_seeds": 16,
+      "pred_hist": {
+        "NONSTATIONARY_DEVELOPMENT": 16
+      },
+      "mean_rqa": {
+        "RR": 0.2271,
+        "DET": 0.7741,
+        "LAM": 0.7986,
+        "TREND": -0.2715,
+        "drift": 1.1295,
+        "hazard": 0.15
+      }
+    }
+  },
+  "retrospective_c11_calibration": {}
+}

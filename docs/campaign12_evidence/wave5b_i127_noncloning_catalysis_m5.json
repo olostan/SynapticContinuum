@@ -1,0 +1,11 @@
+{
+  "wave": "5B",
+  "host": "m5_apple_silicon",
+  "n_seeds": 64,
+  "arms": {
+    "UNCOUPLED_RUN_TUMBLE": {"err": 0.44175, "d3_frac": 0.30990, "glider_frac": 0.03125, "d3_retain": 0.99740, "law_div": 1.09091},
+    "CLONING_PULL_I121": {"err": 0.24315, "d3_frac": 0.55990, "glider_frac": 0.00000, "d3_retain": 0.85938, "law_div": 0.04859},
+    "EXCITABILITY_CATALYSIS_I127": {"err": 0.32233, "d3_frac": 0.50911, "glider_frac": 0.01042, "d3_retain": 1.00000, "law_div": 1.09091},
+    "HYBRID_IMMUNE_PULL_I127": {"err": 0.32175, "d3_frac": 0.39323, "glider_frac": 0.00130, "d3_retain": 0.96875, "law_div": 1.09091}
+  }
+}

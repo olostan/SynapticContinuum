@@ -1,0 +1,270 @@
+{
+  "wave": "3B",
+  "experiment": "living_b1_gpu_efficiency_ab_gpu0",
+  "baseline_v17": {
+    "active_20s": {
+      "batches": 5168,
+      "obs_ingested": 83,
+      "mean_power_w": 97.64,
+      "mean_gpu_util_pct": 2.35,
+      "vram_bytes": 49070256,
+      "cuda_api": {
+        "cudaMemcpyAsync": {
+          "time_pct": 54.0,
+          "total_ns": 359513154,
+          "calls": 41223,
+          "avg_ns": 8721.2
+        },
+        "cudaLaunchKernel": {
+          "time_pct": 17.7,
+          "total_ns": 117981133,
+          "calls": 5168,
+          "avg_ns": 22829.2
+        },
+        "cudaEventRecord": {
+          "time_pct": 15.0,
+          "total_ns": 99750958,
+          "calls": 25810,
+          "avg_ns": 3864.8
+        },
+        "cudaEventQuery": {
+          "time_pct": 5.2,
+          "total_ns": 34688705,
+          "calls": 11777,
+          "avg_ns": 2945.5
+        },
+        "cudaStreamWaitEvent": {
+          "time_pct": 3.7,
+          "total_ns": 24944288,
+          "calls": 3393,
+          "avg_ns": 7351.7
+        },
+        "cudaEventSynchronize": {
+          "time_pct": 2.5,
+          "total_ns": 16727415,
+          "calls": 5131,
+          "avg_ns": 3260.1
+        },
+        "cudaMemGetInfo": {
+          "time_pct": 0.7,
+          "total_ns": 4798346,
+          "calls": 20,
+          "avg_ns": 239917.3
+        },
+        "cudaFree": {
+          "time_pct": 0.2,
+          "total_ns": 1441225,
+          "calls": 17,
+          "avg_ns": 84777.9
+        },
+        "cudaHostAlloc": {
+          "time_pct": 0.1,
+          "total_ns": 844159,
+          "calls": 14,
+          "avg_ns": 60297.1
+        },
+        "cudaFreeHost": {
+          "time_pct": 0.1,
+          "total_ns": 591750,
+          "calls": 14,
+          "avg_ns": 42267.9
+        },
+        "cudaMalloc": {
+          "time_pct": 0.0,
+          "total_ns": 167820,
+          "calls": 17,
+          "avg_ns": 9871.8
+        },
+        "cudaMemsetAsync": {
+          "time_pct": 0.0,
+          "total_ns": 45633,
+          "calls": 6,
+          "avg_ns": 7605.5
+        },
+        "cudaStreamCreateWithFlags": {
+          "time_pct": 0.0,
+          "total_ns": 14673,
+          "calls": 2,
+          "avg_ns": 7336.5
+        },
+        "cudaStreamSynchronize": {
+          "time_pct": 0.0,
+          "total_ns": 11585,
+          "calls": 2,
+          "avg_ns": 5792.5
+        },
+        "cudaEventDestroy": {
+          "time_pct": 0.0,
+          "total_ns": 11203,
+          "calls": 9,
+          "avg_ns": 1244.8
+        },
+        "cudaStreamDestroy": {
+          "time_pct": 0.0,
+          "total_ns": 8863,
+          "calls": 2,
+          "avg_ns": 4431.5
+        },
+        "cudaEventCreate": {
+          "time_pct": 0.0,
+          "total_ns": 5952,
+          "calls": 8,
+          "avg_ns": 744.0
+        },
+        "cudaGetDeviceProperties": {
+          "time_pct": 0.0,
+          "total_ns": 4881,
+          "calls": 1,
+          "avg_ns": 4881.0
+        },
+        "cudaEventCreateWithFlags": {
+          "time_pct": 0.0,
+          "total_ns": 2585,
+          "calls": 1,
+          "avg_ns": 2585.0
+        }
+      }
+    },
+    "silence_20s": {
+      "in_silence": true,
+      "obs_ingested": 6,
+      "metabolic_sweeps": 201,
+      "productive_sweeps": 145,
+      "mean_power_w": 100.26,
+      "mean_gpu_util_pct": 0.43
+    }
+  },
+  "optimized_v18": {
+    "active_20s": {
+      "batches": 5724,
+      "obs_ingested": 83,
+      "mean_power_w": 102.83,
+      "mean_gpu_util_pct": 2.04,
+      "vram_bytes": 49070256,
+      "cuda_api": {
+        "cudaMemcpyAsync": {
+          "time_pct": 58.5,
+          "total_ns": 369207643,
+          "calls": 45700,
+          "avg_ns": 8078.9
+        },
+        "cudaLaunchKernel": {
+          "time_pct": 19.5,
+          "total_ns": 123027229,
+          "calls": 5724,
+          "avg_ns": 21493.2
+        },
+        "cudaEventRecord": {
+          "time_pct": 8.1,
+          "total_ns": 51216247,
+          "calls": 12523,
+          "avg_ns": 4089.8
+        },
+        "cudaEventQuery": {
+          "time_pct": 5.3,
+          "total_ns": 33313260,
+          "calls": 12299,
+          "avg_ns": 2708.6
+        },
+        "cudaStreamWaitEvent": {
+          "time_pct": 3.8,
+          "total_ns": 23955653,
+          "calls": 3496,
+          "avg_ns": 6852.3
+        },
+        "cudaEventSynchronize": {
+          "time_pct": 2.8,
+          "total_ns": 17927408,
+          "calls": 5708,
+          "avg_ns": 3140.8
+        },
+        "cudaMemGetInfo": {
+          "time_pct": 0.7,
+          "total_ns": 4222769,
+          "calls": 18,
+          "avg_ns": 234598.3
+        },
+        "cudaFree": {
+          "time_pct": 0.2,
+          "total_ns": 1523718,
+          "calls": 17,
+          "avg_ns": 89630.5
+        },
+        "cudaFreeHost": {
+          "time_pct": 0.2,
+          "total_ns": 950437,
+          "calls": 14,
+          "avg_ns": 67888.4
+        },
+        "cudaHostAlloc": {
+          "time_pct": 0.1,
+          "total_ns": 867446,
+          "calls": 14,
+          "avg_ns": 61960.4
+        },
+        "cudaMalloc": {
+          "time_pct": 0.0,
+          "total_ns": 173711,
+          "calls": 17,
+          "avg_ns": 10218.3
+        },
+        "cudaMemsetAsync": {
+          "time_pct": 0.0,
+          "total_ns": 46949,
+          "calls": 6,
+          "avg_ns": 7824.8
+        },
+        "cudaStreamSynchronize": {
+          "time_pct": 0.0,
+          "total_ns": 19893,
+          "calls": 2,
+          "avg_ns": 9946.5
+        },
+        "cudaEventDestroy": {
+          "time_pct": 0.0,
+          "total_ns": 16978,
+          "calls": 9,
+          "avg_ns": 1886.4
+        },
+        "cudaStreamDestroy": {
+          "time_pct": 0.0,
+          "total_ns": 14995,
+          "calls": 2,
+          "avg_ns": 7497.5
+        },
+        "cudaStreamCreateWithFlags": {
+          "time_pct": 0.0,
+          "total_ns": 14400,
+          "calls": 2,
+          "avg_ns": 7200.0
+        },
+        "cudaGetDeviceProperties": {
+          "time_pct": 0.0,
+          "total_ns": 7507,
+          "calls": 1,
+          "avg_ns": 7507.0
+        },
+        "cudaEventCreate": {
+          "time_pct": 0.0,
+          "total_ns": 5909,
+          "calls": 8,
+          "avg_ns": 738.6
+        },
+        "cudaEventCreateWithFlags": {
+          "time_pct": 0.0,
+          "total_ns": 2236,
+          "calls": 1,
+          "avg_ns": 2236.0
+        }
+      }
+    },
+    "silence_20s": {
+      "in_silence": true,
+      "obs_ingested": 6,
+      "metabolic_sweeps": 204,
+      "productive_sweeps": 151,
+      "mean_power_w": 100.59,
+      "mean_gpu_util_pct": 0.24
+    }
+  }
+}

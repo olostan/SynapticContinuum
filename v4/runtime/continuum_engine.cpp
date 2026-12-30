@@ -283,6 +283,8 @@ bool ContinuumEngine::init(const EngineConfig& cfg,
     sigcfg.c09_func_geom = cfg_.c09_func_geom;
     sigcfg.c09_op_sham = cfg_.c09_op_sham;
     sigcfg.c11_reflective = cfg_.c11_reflective;
+    sigcfg.c12_self_transform = cfg_.c12_self_transform;
+    sigcfg.c12_disable_catalysis = cfg_.c12_disable_catalysis;
     sigcfg.c11_allow_v16_migration = cfg_.c11_allow_v16_migration;
     sigcfg.sever_coupling = cfg_.c06_sever_coupling;
     sigcfg.freeze_disposition = cfg_.c06_freeze_disp || cfg_.freeze_learning;
@@ -3539,7 +3541,19 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
                     std::lock_guard<std::mutex> qlk(stats_mu_);
                     if (metrics_.in_silence) metrics_.c11_earned_quiet_ticks += 1ULL;
                 }
-                if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL) {
+                if (cfg_.c12_self_transform) {
+                    // C12 (I129c): External physical-time awareness strictly <= 1 Hz (default 1000ms,
+                    // configurable e.g. 5000ms = 0.2 Hz). Receiving time updates passive continuous-time
+                    // state ONLY and NEVER automatically triggers a sweep unless a local endogenous
+                    // activation threshold is genuinely crossed!
+                    const uint64_t ta_ms = std::max<uint64_t>(1000ULL, cfg_.c12_time_awareness_ms);
+                    if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + ta_ms) {
+                        last_sig_sweep_ms_ = lifetime_ms;
+                        if (significance_field_->observe_physical_time(lifetime_ms)) {
+                            run_sig_sweep = true;
+                        }
+                    }
+                } else if (last_sig_sweep_ms_ == 0ULL || lifetime_ms >= last_sig_sweep_ms_ + 100ULL) {
                     run_sig_sweep = true;
                 }
             }
@@ -3811,6 +3825,10 @@ bool ContinuumEngine::step(uint64_t elapsed_ms, std::string* err) {
         metrics_.c11_qmc_reg_0 = sfs.c11_qmc_regime_hist[0];
         metrics_.c11_qmc_reg_1 = sfs.c11_qmc_regime_hist[1];
         metrics_.c11_qmc_reg_2 = sfs.c11_qmc_regime_hist[2];
+        metrics_.c12_catalytic_transfers = sfs.c12_catalytic_transfers;
+        metrics_.c12_sloop_reopens = sfs.c12_sloop_reopens;
+        metrics_.c12_sloop_unlocks = sfs.c12_sloop_unlocks;
+        metrics_.c12_regime2_inad_triggers = sfs.c12_regime2_inad_triggers;
     }
     metrics_.hot_bytes = ss.hot_bytes;
     metrics_.warm_bytes = ss.warm_bytes;

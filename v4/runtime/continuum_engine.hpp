@@ -140,6 +140,9 @@ struct EngineConfig {
     bool            c09_func_geom               = false; // C09 (I76+I77+I78): Active Functional Geometry — bilinear ops, Phi(x) lens, commutator J, sparse durable readout, async local rest & merge
     bool            c09_op_sham                 = false; // C09 causal control: random orthonormal sham bilinear ops & Phi(x)
     bool            c11_reflective              = false; // C11 (I104+I105): reflective interference, real-time work-driven metabolism & physical-time SHY
+    bool            c12_self_transform          = false; // C12 (I121+I123): catalytic law propagation, Huber OOF, 256D c_sep_256, Regime-2 inadequacy & strange-loop re-opening
+    bool            c12_disable_catalysis       = false; // C12 causal ablation: disable I121/I127 catalytic law propagation
+    uint64_t        c12_time_awareness_ms       = 1000ULL; // C12 (I129c): external physical-time awareness interval (>= 1000ms, <= 1 Hz)
     bool            c11_allow_v16_migration     = false; // C11 (I107): explicit opt-in audited V4SF v16 -> v17 migration
     uint32_t        c11_max_metabolic_hz        = 0u;    // C11 (I105): optional cap for controlled matched-wall-time metabolism tests (0 = unthrottled)
     bool            world_reset_cursor          = false; // C09: reset DevWorldC02 cursor to 0 on fork for full-corpus unseen-world transfer
@@ -555,6 +558,10 @@ struct EngineMetrics {
     uint64_t c11_qmc_reg_0               = 0;
     uint64_t c11_qmc_reg_1               = 0;
     uint64_t c11_qmc_reg_2               = 0;
+    uint64_t c12_catalytic_transfers     = 0;
+    uint64_t c12_sloop_reopens           = 0;
+    uint64_t c12_sloop_unlocks           = 0;
+    uint64_t c12_regime2_inad_triggers   = 0;
 
     std::string backend_name;
     std::string device_name;

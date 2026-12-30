@@ -1,0 +1,10 @@
+{
+  "wave": "6E",
+  "seeds": 64,
+  "arms": {
+    "V17_UNCOND_SHY": {"era1_ret": 0.4375, "era2_ret": 1, "era3_assim": 1, "analogy_unlock": 0, "null_fp": 0, "churn_trap": 1, "law_div": 0.787879, "sweeps": 3001},
+    "V18_3_RECENCY_SHY": {"era1_ret": 0.0625, "era2_ret": 1, "era3_assim": 1, "analogy_unlock": 1, "null_fp": 0, "churn_trap": 0, "law_div": 0.787879, "sweeps": 1682},
+    "V18_4_REDUNDANCY_I131": {"era1_ret": 1, "era2_ret": 1, "era3_assim": 1, "analogy_unlock": 1, "null_fp": 0, "churn_trap": 0, "law_div": 0.787879, "sweeps": 436.453},
+    "NO_SHY_FREEZE": {"era1_ret": 1, "era2_ret": 1, "era3_assim": 0, "analogy_unlock": 0, "null_fp": 0, "churn_trap": 0, "law_div": 0.787879, "sweeps": 3001}
+  }
+}

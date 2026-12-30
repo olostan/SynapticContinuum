@@ -1,0 +1,12 @@
+{
+  "wave": "6B",
+  "host": "m5_apple_silicon",
+  "part_a_i129_cadence_invariance": {
+    "PER_SWEEP_FIXED_INC": {"sat_1hz": 0.35000, "sat_10hz": 0.65000, "sat_50hz": 0.53000, "max_drift": 0.30000},
+    "CONTINUOUS_TIME_ODE": {"sat_1hz": 0.26130, "sat_10hz": 0.29789, "sat_50hz": 0.30191, "max_drift": 0.04061}
+  },
+  "part_b_i130_associative_competition": {
+    "MODULAR_GLIDER_7T_PLUS_3": {"unique_pairs_frac": 0.01575, "analogy_recall": 0.00000, "null_fp": 0.00000},
+    "GEOM_ASSOC_I130": {"unique_pairs_frac": 0.01672, "analogy_recall": 0.08594, "null_fp": 0.00000}
+  }
+}
