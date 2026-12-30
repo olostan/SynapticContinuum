@@ -1,0 +1,6 @@
+{
+  "experiment": "exp_g2_temporal_statefulness_vs_online_rnn",
+  "D": 8, "seeds": 16,
+  "UNIFIED_ALGEBRAIC": {"era1_ret_mse": 0.000116843, "era2_indist_mse": 0.000147629, "unseen_r3_mse": 0.0250556},
+  "ONLINE_RNN_BASE": {"era1_ret_mse": 0.810877, "era2_indist_mse": 0.552139, "unseen_r3_mse": 0.810626}
+}

@@ -1,0 +1,7 @@
+{
+  "experiment": "exp_g3_rtx5060ti_crash_safe_checkpoint_equivalence",
+  "K": 16384, "D": 64, "r": 8, "active_units": 819,
+  "ckpt_mb": 64.0625, "save_ms": 21.5975, "load_ms": 18.3279,
+  "total_floats_checked": 16793600,
+  "bit_exact_mismatches": 0, "max_abs_diff": 0
+}
