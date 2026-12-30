@@ -690,7 +690,10 @@ __global__ void k_commit_active_only(DeviceFieldSoA f) {
     if (k < 0 || k >= f.K) return;
 
     f.in_curr_q[k] = 0;
-    uint8_t dm = f.dirty[k];
+    // Never consume DIRTY_SPAWN in existing-unit commit: a ROLE_FREE slot may appear in q_curr
+    // in the same round it is claimed as a new bridge for publication by k_commit_spawns!
+    if (f.role[k] == ROLE_FREE) return;
+    uint8_t dm = f.dirty[k] & (uint8_t)(~DIRTY_SPAWN);
     if (dm == DIRTY_NONE) return;
 
     if (dm & DIRTY_OP) {
@@ -711,7 +714,7 @@ __global__ void k_commit_active_only(DeviceFieldSoA f) {
     }
     if (dm & DIRTY_NBR4) f.nbrs[k * DEG + 4] = f.nbr4_next[k];
     if (dm & DIRTY_NBR9) f.nbrs[k * DEG + 9] = f.nbr9_next[k];
-    f.dirty[k] = DIRTY_NONE;
+    f.dirty[k] &= DIRTY_SPAWN;
 }
 
 // 4b. Phase 2b — Publish newly spawned ROLE_INTERTWINER slots staged in q_next!

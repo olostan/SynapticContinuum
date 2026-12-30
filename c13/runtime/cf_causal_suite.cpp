@@ -291,7 +291,7 @@ static HolonomySilenceResult test_holonomy_silence(uint32_t seed) {
 int main(int argc, char** argv) {
     int gpu_id = 1;
     int N_SEEDS = 8;
-    std::string out_json = "docs/campaign13_evidence/c13_suite_a_causal_gpu1.json";
+    std::string out_json = "/tmp/c13_v2_suite_a_causal_gpu1.json";
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--gpu" && i + 1 < argc) gpu_id = std::atoi(argv[++i]);

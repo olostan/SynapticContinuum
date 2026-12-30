@@ -172,7 +172,7 @@ int main(int argc, char** argv) {
     int gpu_id = 1;
     int K = 4096;
     uint32_t seed = 133001u;
-    std::string out_json = "docs/campaign13_evidence/c13_long_life_k4096_gpu1.json";
+    std::string out_json = "/tmp/c13_v2_long_life_k4096_gpu1.json";
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--gpu" && i + 1 < argc) gpu_id = std::atoi(argv[++i]);

@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
     int gpu_id = 0;
     int K = 1024;
     uint32_t seed = 130001u;
-    std::string out_json = "docs/campaign13_evidence/c13_v01_living_gpu.json";
+    std::string out_json = "/tmp/c13_v2_living_gpu.json";
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];

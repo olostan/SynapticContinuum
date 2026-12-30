@@ -192,6 +192,72 @@ int main(int argc, char** argv) {
         CHECK(!m_good.load_checkpoint(trail_path), "T4c: rejects checkpoint with trailing bytes");
     }
 
+    // --- T5: Deterministic Staged-Spawn Publication When Selected FREE Slot Is Already in q_curr ---
+    {
+        MediumConfig cfg;
+        cfg.K = 32; cfg.seed = 139005u;
+        ContinuumF m(cfg);
+        // Feed two compatible domains (Era 1 & Era 2, 160 obs each) so both mature empirical charts
+        // (kappa >= 0.35, rho >= 15, matching sig_dist2 < 0.08) exist AND their ROLE_FREE neighbor
+        // slots are ALREADY queued in q_curr before step_endogenous()!
+        for (int t = 0; t < 160; ++t) m.observe(w.era1[t].x.v, w.era1[t].y.v);
+        for (int t = 0; t < 160; ++t) m.observe(w.era2[t].x.v, w.era2[t].y.v);
+        HostSnapshot pre = m.snapshot_ro();
+
+        // Find the exact first ROLE_FREE neighbor of chart 0 that is ALREADY in q_curr!
+        int emp0 = -1, emp1 = -1, queued_free_nb = -1;
+        for (int k = 0; k < pre.K; ++k) {
+            if (pre.role[k] == ROLE_EMPIRICAL) {
+                if (emp0 < 0) emp0 = k;
+                else if (emp1 < 0) emp1 = k;
+            }
+        }
+        if (emp0 >= 0) {
+            for (int j = 0; j < DEG; ++j) {
+                int nb = pre.nbrs[emp0 * DEG + j];
+                if (nb >= 0 && nb < pre.K && pre.role[nb] == ROLE_FREE) {
+                    queued_free_nb = nb;
+                    break;
+                }
+            }
+        }
+        bool pre_overlap = (emp0 >= 0 && emp1 >= 0 && queued_free_nb >= 0 && pre.in_curr_q[queued_free_nb] == 1);
+        CHECK(pre_overlap, "T5a: deterministic fixture has mature compatible charts + selected FREE neighbor already in q_curr");
+
+        // Execute exactly ONE endogenous round: emp0 must claim queued_free_nb and publish it in Phase 2!
+        int act = m.step_endogenous();
+        HostSnapshot post = m.snapshot_ro();
+        int q_next_len_dev = -1;
+        int claimed_dev = -1;
+        uint8_t dirty_dev = 255;
+        ck(cudaMemcpy(&q_next_len_dev, m.d.q_next_len, sizeof(int), cudaMemcpyDeviceToHost), "d2h q_next_len");
+        if (queued_free_nb >= 0) {
+            ck(cudaMemcpy(&claimed_dev, &m.d.spawn_claimed[queued_free_nb], sizeof(int), cudaMemcpyDeviceToHost), "d2h claim");
+            ck(cudaMemcpy(&dirty_dev, &m.d.dirty[queued_free_nb], sizeof(uint8_t), cudaMemcpyDeviceToHost), "d2h dirty");
+        }
+        bool spawned_ok = (act > 0 && queued_free_nb >= 0 &&
+                           post.role[queued_free_nb] == ROLE_INTERTWINER &&
+                           post.grounded[queued_free_nb] == 0 &&
+                           post.rel_src[queued_free_nb] == emp0 &&
+                           post.rel_dst[queued_free_nb] == emp1 &&
+                           post.nbrs[emp0 * DEG + 9] == queued_free_nb);
+        CHECK(spawned_ok, "T5b: overlapping queued FREE slot published as INTERTWINER with exact endpoints & source nbr9");
+        CHECK(queued_free_nb >= 0 && post.in_curr_q[queued_free_nb] == 1 && verify_queue_invariants(post),
+              "T5c: published bridge is pending in next q_curr with exact queue invariants");
+        CHECK(claimed_dev == 0 && dirty_dev == DIRTY_NONE && q_next_len_dev == 0,
+              "T5d: spawn_claimed, dirty, and q_next_len scratch cleanly cleared after publication");
+
+        // Verify post-spawn checkpoint & continuation has 0 byte mismatches (zero leaked staging!)
+        std::string sp_ckpt = "/tmp/c13_integrity_postspawn.cf01";
+        CHECK(m.save_checkpoint(sp_ckpt), "T5e: save checkpoint immediately after staged-spawn publication");
+        ContinuumF m_reloaded(cfg);
+        CHECK(m_reloaded.load_checkpoint(sp_ckpt), "T5f: reload post-spawn checkpoint");
+        for (int r = 0; r < 10; ++r) { m.step_endogenous(); m_reloaded.step_endogenous(); }
+        double sp_md = 0.0;
+        int sp_mm = PassiveObservatory::count_bit_mismatches(m.snapshot_ro(), m_reloaded.snapshot_ro(), sp_md);
+        CHECK(sp_mm == 0 && sp_md == 0.0, "T5g: post-spawn continuation matches uninterrupted run with 0 byte mismatches");
+    }
+
     std::printf("=== Integrity Regression Result: %d PASS, %d FAIL ===\n", g_pass, g_fail);
     return (g_fail == 0) ? 0 : 1;
 }

@@ -26,7 +26,7 @@ static double now_ms() {
 
 int main(int argc, char** argv) {
     int gpu_id = 0;
-    std::string out_json = "docs/campaign13_evidence/c13_suite_b_adversarial_gpu0.json";
+    std::string out_json = "/tmp/c13_v2_suite_b_adversarial_gpu0.json";
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--gpu" && i + 1 < argc) gpu_id = std::atoi(argv[++i]);
