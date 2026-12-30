@@ -1,0 +1,20 @@
+{
+  "experiment": "exp_a5_gauge_inquiry_and_deployment",
+  "seeds": 32,
+  "part1_equivalence_class_inquiry": {
+    "admissible_members": 2.75,
+    "member_diversity": 0.606038,
+    "peak_cf_variance": 0.727594,
+    "auto_mse_max_disagree": 0.205287,
+    "auto_mse_random": 0.219308,
+    "auto_mse_min_disagree": 0.22505
+  },
+  "part2_two_op_homomorphism_autonomous_deploy": {
+    "b3_hat_rel_err_mod_pmI": 8.93711e-06,
+    "auto_deploy_b3_mse": 6.65011e-05,
+    "no_transfer_pool_mse": 0.270077
+  },
+  "part3_incompatible_null": {
+    "false_admissible_members": 0
+  }
+}
