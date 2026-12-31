@@ -259,16 +259,17 @@ static HolonomySilenceResult test_holonomy_silence(uint32_t seed) {
             auto wr = [&](const void* p, size_t b) { if (b > 0) f.write(reinterpret_cast<const char*>(p), b); };
             auto wrv = [&](const auto& v) { wr(v.data(), v.size() * sizeof(v[0])); };
             uint32_t mg = CKPT_MAGIC, vr = CKPT_VERSION;
-            wr(&mg, 4); wr(&vr, 4); wr(&sn.cfg, sizeof(MediumConfig)); wr(&sn.q_curr_len, 4);
+            wr(&mg, 4); wr(&vr, 4); wr(&sn.cfg, sizeof(MediumConfig)); wr(&sn.q_curr_len, 4); wr(&sn.has_last_z, 4);
             wr(&sn.elapsed_physical_sec, 8); wr(&sn.total_obs, 8);
             wr(&sn.total_endo_rounds, 8); wr(&sn.total_endo_active_updates, 8);
-            wr(&sn.capacity_exhausted_events, 8);
+            wr(&sn.capacity_exhausted_events, 8); wr(&sn.retro_spawns, 8); wr(&sn.consolidations, 8);
             wrv(sn.s); wrv(sn.L); wrv(sn.R_mat); wrv(sn.b); wrv(sn.center); wrv(sn.h);
             wrv(sn.omega_dir); wrv(sn.lens_q); wrv(sn.lens_w); wrv(sn.gate_w);
             wrv(sn.anc_x); wrv(sn.anc_y); wrv(sn.kappa); wrv(sn.rho); wrv(sn.doubt);
-            wrv(sn.trace_err); wrv(sn.tension); wrv(sn.sig);
+            wrv(sn.trace_err); wrv(sn.tension); wrv(sn.refractory); wrv(sn.sig);
+            wrv(sn.src_claim_sign); wrv(sn.h_live); wrv(sn.last_z); wrv(sn.source_cred);
             wrv(sn.twin_idx); wrv(sn.anc_count); wrv(sn.rel_src); wrv(sn.rel_dst);
-            wrv(sn.nbrs); wrv(sn.role); wrv(sn.grounded); wrv(sn.rng);
+            wrv(sn.nbrs); wrv(sn.src_claim_id); wrv(sn.role); wrv(sn.grounded); wrv(sn.rng);
             wrv(sn.q_curr_prefix);
         }
         m.load_checkpoint(tp);

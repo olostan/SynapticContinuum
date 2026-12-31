@@ -1,0 +1,23 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "n_seeds": 12, "seed_base": 145001,
+  "e1_full_retro_rate": 0, "e1_nosil_retro_rate": 0,
+  "e1_pass_retro_rate": 0, "e1_noretro_retro_rate": 0,
+  "e1_full_pre_mse": 0.018573, "e1_nosil_pre_mse": 0.018573,
+  "e1_pass_pre_mse": 0.018573, "e1_noretro_pre_mse": 0.018573,
+  "e1_full_post_mse": 0.016789, "e1_nosil_post_mse": 0.0206723,
+  "e1_full_lens_cos": 0.169551, "e1_nosil_lens_cos": 0,
+  "e1_false_canyon": 0, "e1_false_clearing": 0,
+  "e1b_full_retro_rate": 0.166667, "e1b_noretro_retro_rate": 0,
+  "e1b_full_pre_mse": 0.0128789, "e1b_noretro_pre_mse": 0.0136567,
+  "e1b_pass_pre_mse": 0.0136567, "e1b_nosil_pre_mse": 0.0136567,
+  "e1b_full_lens_cos": 0.303609, "e1b_noretro_lens_cos": 0.164232,
+  "e2_cf_clear_ret": 0.00126307, "e2_gru_clear_ret": 0.00358605, "e2_ssm_clear_ret": 0.00847884,
+  "e2_cf_river_prosp": 0.0113982, "e2_gru_river_prosp": 0.0225322, "e2_ssm_river_prosp": 0.018022,
+  "e2_cf_river_cov": 0.0140046, "e2_gru_river_cov": 0.0323877, "e2_ssm_river_cov": 0.0372327,
+  "e2_cf_meadow_ret_cov": 0.0186264, "e2_gru_meadow_ret_cov": 0.023359, "e2_ssm_meadow_ret_cov": 0.0290075,
+  "e2_cf_orch_rev": 0.0107066, "e2_gru_orch_rev": 0.0186083, "e2_ssm_orch_rev": 0.0157216,
+  "e3_refrain_rate": 1, "e3_active_rate": 1, "e3_query_align": 0.867752,
+  "e3_unav_stop_nag_rate": 1, "e3_cred_truthful": 0.787776, "e3_cred_liar": 0.1625,
+  "e4_merges": 48, "e4_cons_exhaust": 0, "e4_fc_exhaust": 1920, "e4_twins_preserved": 12
+}
