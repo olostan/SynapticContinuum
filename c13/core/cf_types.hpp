@@ -94,7 +94,7 @@ struct MediumConfig {
     float bridge_sig_thresh = 0.14f; // Spectral-dynamical similarity threshold for bridge spawning
     float inq_urgency_thresh = 0.35f;// Minimum state-derived urgency to propose an inquiry (otherwise REFRAIN)
     bool enable_retro_silence = true;// Ablation toggle: retrospective episodic re-evaluation in silence
-    bool enable_consolidation = false;// Opt-in archival experimental slot recycling (DISABLED by default -> fail-closed!)
+    bool enable_consolidation = false;// Opt-in archival experimental slot recycling (DISABLED by default; UNSAFE for normal developmental use — does not clear all state/learned inbound links, no competence preservation established, defensive guards only)
     uint32_t seed = 140001u;
 };
 

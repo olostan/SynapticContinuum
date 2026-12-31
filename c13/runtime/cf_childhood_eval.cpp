@@ -155,12 +155,13 @@ static E1SeedResult run_e1_seed(uint32_t seed) {
 }
 
 struct E2SeedResult {
-    // Sealed prospective MAP MSE on Clearing (retention), Riverbank (delayed cue), Orchard Rev (adaptation)
+    // Streaming evaluation metrics (Orchard prequential, Riverbank replay target-blind, Clearing/Riverbank/Meadow oracle cov)
     double cf_clear_ret = 0, gru_clear_ret = 0, ssm_clear_ret = 0;
     double cf_river_prosp = 0, gru_river_prosp = 0, ssm_river_prosp = 0;
     double cf_river_cov = 0, gru_river_cov = 0, ssm_river_cov = 0;
     double cf_orch_rev_prosp = 0, gru_orch_rev_prosp = 0, ssm_orch_rev_prosp = 0;
     double cf_meadow_ret_cov = 0, gru_meadow_ret_cov = 0, ssm_meadow_ret_cov = 0;
+    int cf_valid_forecasts = 0, cf_total_forecasts = 0;
 };
 
 static E2SeedResult run_e2_seed(uint32_t seed) {
@@ -197,8 +198,10 @@ static E2SeedResult run_e2_seed(uint32_t seed) {
             gru.observe_stream(ep[t].z.v);
             ssm.observe_stream(ep[t].z.v);
         }
-        // Fail closed on missing CF forecasts (NAN rather than silently awarding 0.0 error!)
+        // Fail closed on missing CF forecasts (track valid/total counts and mark NaN!)
         if (cnt > 0) {
+            r.cf_valid_forecasts += cf_cnt;
+            r.cf_total_forecasts += cnt;
             cf_mse = (cf_cnt == cnt) ? (sc / cf_cnt) : std::numeric_limits<double>::quiet_NaN();
             gru_mse = sg / cnt;
             ssm_mse = ss / cnt;
@@ -492,6 +495,7 @@ int main(int argc, char** argv) {
     double e2_cf_riv_c = 0, e2_gru_riv_c = 0, e2_ssm_riv_c = 0;
     double e2_cf_orc = 0, e2_gru_orc = 0, e2_ssm_orc = 0;
     double e2_cf_mea = 0, e2_gru_mea = 0, e2_ssm_mea = 0;
+    int e2_cf_valid_fc = 0, e2_cf_total_fc = 0;
 
     int e3_ref = 0, e3_act = 0, e3_unav = 0;
     double e3_aln = 0, e3_ct = 0, e3_cl = 0;
@@ -533,6 +537,7 @@ int main(int argc, char** argv) {
         e2_cf_riv_c += r2.cf_river_cov; e2_gru_riv_c += r2.gru_river_cov; e2_ssm_riv_c += r2.ssm_river_cov;
         e2_cf_orc += r2.cf_orch_rev_prosp; e2_gru_orc += r2.gru_orch_rev_prosp; e2_ssm_orc += r2.ssm_orch_rev_prosp;
         e2_cf_mea += r2.cf_meadow_ret_cov; e2_gru_mea += r2.gru_meadow_ret_cov; e2_ssm_mea += r2.ssm_meadow_ret_cov;
+        e2_cf_valid_fc += r2.cf_valid_forecasts; e2_cf_total_fc += r2.cf_total_forecasts;
 
         e3_ref += r3.refrain_on_calm; e3_act += r3.active_on_contra; e3_unav += r3.unav_stopped_nag;
         e3_aln += r3.query_align; e3_ct += r3.cred_truthful; e3_cl += r3.cred_liar;
@@ -584,31 +589,47 @@ int main(int argc, char** argv) {
         (unsigned long long)e4_merges, (unsigned long long)e4_cexh, (unsigned long long)e4_fexh,
         e4_twins, n_seeds, e4_cmse/N, e4_fmse/N);
 
+    bool eval_failed = (e2_cf_valid_fc != e2_cf_total_fc) ||
+                       !std::isfinite(e2_cf_riv_p) || !std::isfinite(e2_cf_orc);
+    if (eval_failed) {
+        std::fprintf(stderr, "ERROR: E2 evaluation failed closed (valid_forecasts=%d/%d)\n",
+                     e2_cf_valid_fc, e2_cf_total_fc);
+    }
+
+    auto json_num = [](double v) -> std::string {
+        if (!std::isfinite(v)) return "null";
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "%.10g", v);
+        return std::string(buf);
+    };
+
     if (!out_json.empty()) {
         std::ofstream jf(out_json);
         jf << "{\n"
            << "  \"gpu\": \"" << prop.name << "\",\n"
            << "  \"n_seeds\": " << n_seeds << ", \"seed_base\": " << seed_base << ",\n"
-           << "  \"e1_full_retro_rate\": " << (e1_full_ret/N) << ", \"e1_nosil_retro_rate\": " << (e1_nosil_ret/N) << ",\n"
-           << "  \"e1_pass_retro_rate\": " << (e1_pass_ret/N) << ", \"e1_noretro_retro_rate\": " << (e1_noret_ret/N) << ",\n"
-           << "  \"e1_full_pre_mse\": " << (e1_f_pre/N) << ", \"e1_nosil_pre_mse\": " << (e1_n_pre/N) << ",\n"
-           << "  \"e1_pass_pre_mse\": " << (e1_p_pre/N) << ", \"e1_noretro_pre_mse\": " << (e1_r_pre/N) << ",\n"
-           << "  \"e1_full_post_mse\": " << (e1_f_post/N) << ", \"e1_nosil_post_mse\": " << (e1_n_post/N) << ",\n"
-           << "  \"e1_full_lens_cos\": " << (e1_f_cos/N) << ", \"e1_nosil_lens_cos\": " << (e1_n_cos/N) << ",\n"
+           << "  \"eval_failed\": " << (eval_failed ? "true" : "false") << ",\n"
+           << "  \"e2_valid_forecasts\": " << e2_cf_valid_fc << ", \"e2_total_forecasts\": " << e2_cf_total_fc << ",\n"
+           << "  \"e1_full_retro_rate\": " << json_num(e1_full_ret/N) << ", \"e1_nosil_retro_rate\": " << json_num(e1_nosil_ret/N) << ",\n"
+           << "  \"e1_pass_retro_rate\": " << json_num(e1_pass_ret/N) << ", \"e1_noretro_retro_rate\": " << json_num(e1_noret_ret/N) << ",\n"
+           << "  \"e1_full_pre_mse\": " << json_num(e1_f_pre/N) << ", \"e1_nosil_pre_mse\": " << json_num(e1_n_pre/N) << ",\n"
+           << "  \"e1_pass_pre_mse\": " << json_num(e1_p_pre/N) << ", \"e1_noretro_pre_mse\": " << json_num(e1_r_pre/N) << ",\n"
+           << "  \"e1_full_post_mse\": " << json_num(e1_f_post/N) << ", \"e1_nosil_post_mse\": " << json_num(e1_n_post/N) << ",\n"
+           << "  \"e1_full_lens_cos\": " << json_num(e1_f_cos/N) << ", \"e1_nosil_lens_cos\": " << json_num(e1_n_cos/N) << ",\n"
            << "  \"e1_false_canyon\": " << e1_fp_can << ", \"e1_false_clearing\": " << e1_fp_clr << ",\n"
-           << "  \"e1b_full_retro_rate\": " << (e1b_f_ret/N) << ", \"e1b_noretro_retro_rate\": " << (e1b_nr_ret/N) << ",\n"
-           << "  \"e1b_full_pre_mse\": " << (e1b_f_mse/N) << ", \"e1b_noretro_pre_mse\": " << (e1b_nr_mse/N) << ",\n"
-           << "  \"e1b_pass_pre_mse\": " << (e1b_p_mse/N) << ", \"e1b_nosil_pre_mse\": " << (e1b_ns_mse/N) << ",\n"
-           << "  \"e1b_full_lens_cos\": " << (e1b_f_cos/N) << ", \"e1b_noretro_lens_cos\": " << (e1b_nr_cos/N) << ",\n"
-           << "  \"e2_cf_clear_ret\": " << (e2_cf_clr/N) << ", \"e2_gru_clear_ret\": " << (e2_gru_clr/N) << ", \"e2_ssm_clear_ret\": " << (e2_ssm_clr/N) << ",\n"
-           << "  \"e2_cf_river_prosp\": " << (e2_cf_riv_p/N) << ", \"e2_gru_river_prosp\": " << (e2_gru_riv_p/N) << ", \"e2_ssm_river_prosp\": " << (e2_ssm_riv_p/N) << ",\n"
-           << "  \"e2_cf_river_cov\": " << (e2_cf_riv_c/N) << ", \"e2_gru_river_cov\": " << (e2_gru_riv_c/N) << ", \"e2_ssm_river_cov\": " << (e2_ssm_riv_c/N) << ",\n"
-           << "  \"e2_cf_meadow_ret_cov\": " << (e2_cf_mea/N) << ", \"e2_gru_meadow_ret_cov\": " << (e2_gru_mea/N) << ", \"e2_ssm_meadow_ret_cov\": " << (e2_ssm_mea/N) << ",\n"
-           << "  \"e2_cf_orch_rev\": " << (e2_cf_orc/N) << ", \"e2_gru_orch_rev\": " << (e2_gru_orc/N) << ", \"e2_ssm_orch_rev\": " << (e2_ssm_orc/N) << ",\n"
-           << "  \"e3_refrain_rate\": " << (e3_ref/N) << ", \"e3_active_rate\": " << (e3_act/N) << ", \"e3_query_align\": " << (e3_aln/N) << ",\n"
-           << "  \"e3_unav_stop_nag_rate\": " << (e3_unav/N) << ", \"e3_cred_truthful\": " << (e3_ct/N) << ", \"e3_cred_liar\": " << (e3_cl/N) << ",\n"
+           << "  \"e1b_full_retro_rate\": " << json_num(e1b_f_ret/N) << ", \"e1b_noretro_retro_rate\": " << json_num(e1b_nr_ret/N) << ",\n"
+           << "  \"e1b_full_pre_mse\": " << json_num(e1b_f_mse/N) << ", \"e1b_noretro_pre_mse\": " << json_num(e1b_nr_mse/N) << ",\n"
+           << "  \"e1b_pass_pre_mse\": " << json_num(e1b_p_mse/N) << ", \"e1b_nosil_pre_mse\": " << json_num(e1b_ns_mse/N) << ",\n"
+           << "  \"e1b_full_lens_cos\": " << json_num(e1b_f_cos/N) << ", \"e1b_noretro_lens_cos\": " << json_num(e1b_nr_cos/N) << ",\n"
+           << "  \"e2_cf_clear_ret\": " << json_num(e2_cf_clr/N) << ", \"e2_gru_clear_ret\": " << json_num(e2_gru_clr/N) << ", \"e2_ssm_clear_ret\": " << json_num(e2_ssm_clr/N) << ",\n"
+           << "  \"e2_cf_river_prosp\": " << json_num(e2_cf_riv_p/N) << ", \"e2_gru_river_prosp\": " << json_num(e2_gru_riv_p/N) << ", \"e2_ssm_river_prosp\": " << json_num(e2_ssm_riv_p/N) << ",\n"
+           << "  \"e2_cf_river_cov\": " << json_num(e2_cf_riv_c/N) << ", \"e2_gru_river_cov\": " << json_num(e2_gru_riv_c/N) << ", \"e2_ssm_river_cov\": " << json_num(e2_ssm_riv_c/N) << ",\n"
+           << "  \"e2_cf_meadow_ret_cov\": " << json_num(e2_cf_mea/N) << ", \"e2_gru_meadow_ret_cov\": " << json_num(e2_gru_mea/N) << ", \"e2_ssm_meadow_ret_cov\": " << json_num(e2_ssm_mea/N) << ",\n"
+           << "  \"e2_cf_orch_rev\": " << json_num(e2_cf_orc/N) << ", \"e2_gru_orch_rev\": " << json_num(e2_gru_orc/N) << ", \"e2_ssm_orch_rev\": " << json_num(e2_ssm_orc/N) << ",\n"
+           << "  \"e3_refrain_rate\": " << json_num(e3_ref/N) << ", \"e3_active_rate\": " << json_num(e3_act/N) << ", \"e3_query_align\": " << json_num(e3_aln/N) << ",\n"
+           << "  \"e3_unav_stop_nag_rate\": " << json_num(e3_unav/N) << ", \"e3_cred_truthful\": " << json_num(e3_ct/N) << ", \"e3_cred_liar\": " << json_num(e3_cl/N) << ",\n"
            << "  \"e4_merges\": " << e4_merges << ", \"e4_cons_exhaust\": " << e4_cexh << ", \"e4_fc_exhaust\": " << e4_fexh << ", \"e4_twins_preserved\": " << e4_twins << "\n"
            << "}\n";
     }
-    return 0;
+    return eval_failed ? 1 : 0;
 }

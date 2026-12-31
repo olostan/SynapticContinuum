@@ -5,7 +5,7 @@ This file preserves the verbatim stdout logs and private-fleet checkpoint checks
 **Provenance & Completeness Notes (PI Closeout Calibration):**
 - The original JSON/JSONL files in `docs/campaign14_evidence/` (`biography_child01.jsonl`, `c14_prospective_confirm_n12_gpu0.json`, `c14_boundary_and_fork_gpu0.json`) are preserved **unmodified** from `archive/c14-initial-research-24f76ea`.
 - Because all initial Campaign 14 code and evidence were committed in a single PR commit (`24f76ea`), the `n=12` confirmation seeds (`145001..145408`) are **documented disjoint seeds** (distinct from exploratory seeds `141001..141186`), not independently preregistered prior to implementation.
-- The original JSON files omitted certain fields (`E1a` `PASSIVE`/`NO_RETRO` post-MSE, per-seed rows, `E4` MSE, Part A / Exp 5b boundary arrays, and M5 ROC tables). The verbatim logs below supply those exact recorded outputs from `24f76ea`.
+- The original JSON files omitted certain fields (`E1a` `PASSIVE`/`NO_RETRO` post-MSE, per-seed rows, `E4` MSE, Part A / Exp 5b boundary arrays, and M5 ROC tables). The verbatim logs below supply the recorded aggregate outputs and per-seed summary lines (`pre-MSE`, `cos`, `RivCov`, `E3`, `E4`) from `24f76ea`; note that the raw logs do **not** record all per-seed post-return outcome fields.
 - After PI review `6568968379`, destructive slot-recycling consolidation was **disabled by default** (`enable_consolidation = false`) and defensive slot/queue guards plus fail-closed `pf.valid` evaluation were added. The logs below reflect the original `24f76ea` execution (where `E4` explicitly enabled `enable_consolidation = true` on its experimental arm).
 
 ---
@@ -36,8 +36,8 @@ Verbatim stdout:
 === CF3-Child-01 Childhood Complete | wall=903.5s | ckpt_load=1 | bit_mismatches=0 | max_diff=0.000e+00 ===
 ```
 
-### Private Fleet Checkpoint SHA-256 Manifest (`x299:/tmp/c14_child01/`)
-Binary `.cf01` checkpoints are retained on private fleet storage (`x299:/tmp/c14_child01/`) rather than committed to git:
+### Durable Private Fleet Checkpoint SHA-256 Manifest (`x299:/mnt/work/v4_scratch/campaign14/c14_child01/`)
+Binary `.cf01` checkpoints are retained in durable private fleet storage (`x299:/mnt/work/v4_scratch/campaign14/c14_child01/`, copied from `/tmp/c14_child01/` with verified identical SHA-256 checksums) rather than committed to git:
 - `child01_ch4_pre_silence.cf01`: `43940daedc53123d3e205ffbc1780e7e84e9e3731175068984932f9215657764`
 - `child01_ch5_post_silence.cf01`: `26250d6e3337f3103c9d3405866f0afff2d6b5b42543969a69ecb06811426c9b`
 - `child01_ch8_midlife.cf01`: `32164ce50642dfae6d03ab248c659fef7481f44f252a117317c2f2134b655378`
@@ -172,4 +172,44 @@ Verbatim stdout:
   N_ANC=48 nuis=0.14 (norm=1.12) | TP=500/500 (100.0%, cos=0.989) | TV_FP= 0/500 ( 0.0%) | FLAT_FP=0/500
   N_ANC=48 nuis=0.22 (norm=1.76) | TP=500/500 (100.0%, cos=0.972) | TV_FP= 0/500 ( 0.0%) | FLAT_FP=0/500
   N_ANC=48 nuis=0.32 (norm=2.56) | TP=500/500 (100.0%, cos=0.938) | TV_FP= 0/500 ( 0.0%) | FLAT_FP=0/500
+```
+
+---
+
+## 6. Post-Review Hardened Closeout GPU Integrity Verification (`gpu1` RTX 5060 Ti, Owner-Authorized)
+
+Executed under `rlease` on the final hardened closeout source (`enable_consolidation = false` default, protected-slot/queue/twin-ref defensive guards, fail-closed JSON `null` + nonzero exit in `cf_childhood_eval.cpp`, and corrected labels):
+
+```text
+=== Campaign 14 Continuum-F v3 Integrity Regression Suite (GPU 1) ===
+  [PASS] T1a: queue bitmap & uniqueness invariants hold
+  [PASS] T1b: consecutive observe() forms union (does NOT overwrite pending q_curr)
+  [PASS] T1c: interleaved step_endogenous() + observe() preserves exact queue invariant
+  [PASS] T2a: fail-closed capacity_exhausted_events incremented when full
+  [PASS] T2b: zero self-aliasing, valid refs, all float buffers finite
+  [PASS] T3a: mid-queue checkpoint has live pending work (q_curr_len > 0)
+  [PASS] T3b: CF01 v3 checkpoint save succeeds
+  [PASS] T3c: separate OS process cold-restart resumed and exited 0
+  [PASS] T3d: load child final snapshot for full v3 buffer byte diff
+  [PASS] T3e: separate-OS-process mid-queue continuation == 0 byte mismatches across ALL v3 buffers
+  [PASS] T4a: rejects checkpoint with mismatched MediumConfig
+  [PASS] T4b: rejects truncated checkpoint
+  [PASS] T4c: rejects checkpoint with trailing bytes
+  [PASS] T5a: deterministic fixture has mature compatible charts + selected FREE neighbor already in q_curr
+  [PASS] T5b: overlapping queued FREE slot published as INTERTWINER with exact endpoints & source nbr9
+  [PASS] T5c: published bridge is pending in next q_curr with exact queue invariants
+  [PASS] T5d: spawn_claimed, dirty, and q_next_len scratch cleanly cleared after publication
+  [PASS] T5e: save checkpoint immediately after staged-spawn publication
+  [PASS] T5f: reload post-spawn checkpoint
+  [PASS] T5g: post-spawn continuation matches uninterrupted run with 0 byte mismatches
+  [PASS] T6a: early nuisance-masked domain A remains single chart (no premature split)
+    [T6 diag] A(k=0): lw=0.720 anc=720 twin=126 inter=2 q_cos=0.911 opt_cos=0.911 s_bi=0.00 gap=0.000 trig=0
+  [PASS] T6b: closed silence spawns retrospective hypothesis twin with grounded==0 provenance
+  [PASS] T6c: post-retro-spawn queue invariants and full-buffer finiteness hold
+  [PASS] T7a: native inquiry emitted purely from committed state
+  [PASS] T7b: RESP_UNAVAILABLE preserves doubt while raising refractory (stops nagging)
+  [PASS] T7c: CF01 v3 checkpoint save succeeds
+  [PASS] T7d: CF01 v3 checkpoint load succeeds
+  [PASS] T7e: CF01 v3 full-state checkpoint has 0 byte mismatches
+=== Integrity Regression Result: 28 PASS, 0 FAIL ===
 ```
