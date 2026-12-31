@@ -188,7 +188,15 @@ Evidence: [`docs/campaign15_evidence/biography_curio_g01.jsonl`](campaign15_evid
 | **`Ch08_OS_Process_Restart`** | `210.0s / 220s` | `17 (1)` / `7(cf=1)` | `1` / `0/0/1` | `5 / 1` | `0.00006` | **`0.00163`** | `0.07381` | **Separate OS process restarted; `GlobalSpan` sibling forked** |
 | `Ch09–Ch11_Adult_Overcomplete` | `360.0s / 370s` | `17 (1)` / **`39`** | `1` / `0/0/1` | `6 / 0` | **`0.00006`** | **`0.00163`** | `0.07381` | **`|G|=39 > D=32` (overcomplete); `0.00000` Ch03/06 drift!** |
 | **`Ch14_LateLife_Silence_Fork`** | `435.1s / 445s` | `19 (2)` / `39` | **`2` / `1/0/1`** | `7 / 0` | `0.00006` | `0.00163` | `0.07381` | **LIVE FORK: `SparseOMP` exposes `M_late` (1) vs `GlobalSpan` ossifies (0)!** |
-| **`Ch16_Final_Audit_0Hz`** | `510.1s / 520s` | `19 (2)` / `39` | **`2` / `0/0/2`** | `8 /` **`0`** | **`0.00006`** | **`0.00163`** | `0.07381` | **0 Hz quiet; `0` hanging inquiries (`c0=0.74`); `0.00000` drift!** |
+| **`Ch16_Final_Audit_0Hz`** | `510.1s / 520s` | `19 (2)` / `39` | **`2` / `0/0/2`** | `8 /` **`0`** | **`0.00006`** | **`0.00163`** | `0.07381` | **0 Hz quiet; `0` hanging inquiries (`c0=0.74`); selected Ch03/06 skills intact** |
+
+> [!IMPORTANT]
+> **PI-Calibrated Scientific & Engineering Boundaries for Phase II (`Continuum-G` & `Curio-G-01`):**
+> 1. **Finite Cascades, Not Sustained Independent Development:** Across `510.1 s` wall / `520.0 s` physical time, `Curio-G-01` executed only **`8` endogenous rounds** (`Ch02: 1`, `Ch04: 2`, `Ch07: 2`, `Ch09: 1`, `Ch14: 1`, `Ch16: 1`). This demonstrates persistence, multi-wave finite cascades, and earned quiet — **not** sustained autonomous development over extended silence.
+> 2. **Controlled Overcomplete-Dictionary Intervention vs. Organic Lifelong Acquisition:** The `32` additional adult generators in `Ch09–Ch11` (`|G|: 7 -> 39`) were **directly registered by the experimental harness (`register_diff_generator`)** to isolate and test the Subspace Ossification Paradox under controlled overcomplete `|G| > D`, **not** organically acquired from raw lifelong experience.
+> 3. **Scoped Zero-Degradation Retention:** `0.00000` retroactive drift applies specifically to the two selected competencies (`Ent = 0.00006`, `SO3 = 0.00163`). Meanwhile, childhood exception `M_child` prediction **deteriorated** (`0.01901 -> 0.05322 -> 0.03709 -> 0.07381`) because `observe_physical_time` decays provisional `src_claim_sign`, grounded verification clears it, and without a learned contextual gate `pred_mean` reverts to the 50/50 branch average after the twin split.
+> 4. **Unifying Mathematical Principle, Not Yet a Unified Scalable Field:** `Continuum-G` (`c15/unified/`) validates a unifying mathematical principle (*Curiosity = Structured Residual Modulo Sparsely Active $\mathcal{G}$*), but its current implementation is **CPU-resident** with optional CUDA-assisted candidate scoring (`cg_gpu_ops.cu`), uses an **$O(M^4)$ quartic difference-discovery scan**, and has grown `cg_medium.hpp` to `765` lines. Before large-scale deployment, it must be refactored into modular, localized ($O(M \cdot \text{deg})$), GPU-native kernels.
+> 5. **Real Prose Scope:** Lab E's spectral analysis (`55.0%–88.7%` variance in top-8 directions) characterizes the geometry of cached `D=256` prose displacements; it does **not** demonstrate integrated real-world developmental competence on `Continuum-G`.
 
 ---
 
@@ -229,4 +237,13 @@ rlease acquire gpu0 && /tmp/c15_build/cf2_scale_profile --gpu 0; rlease release 
 g++ -O3 -std=c++17 c15/labs/lab_a_epistemic_4way.cpp -o /tmp/c15_lab_a && /tmp/c15_lab_a
 g++ -O3 -std=c++17 c15/labs/lab_b_regional_hierarchy.cpp -o /tmp/c15_lab_b && /tmp/c15_lab_b
 g++ -O3 -std=c++17 c15/labs/lab_c_compositional_laws.cpp -o /tmp/c15_lab_c && /tmp/c15_lab_c
+
+# 7. Phase II — Continuum-G (c15/unified/) Integrity, Ossification/SO(3)/Curiosity Suite & Curio-G-01
+make -f c15/Makefile /tmp/c15_build/cg_test_integrity /tmp/c15_build/cg_exp_ossification_and_so3 /tmp/c15_build/cg_curio_g01_longlife -j4
+/tmp/c15_build/cg_test_integrity
+/tmp/c15_build/cg_exp_ossification_and_so3 --out /tmp/c15_phase2_unified_discoveries.json
+/tmp/c15_build/cg_curio_g01_longlife --seed 152501 --silence-sec 75 --out-dir /tmp/c15_curio_g01 --bio /tmp/biography_curio_g01.jsonl
+g++ -O3 -std=c++17 -Ic15/unified c15/unified/lab_d_entangled_generators.cpp -o /tmp/c15_lab_d && /tmp/c15_lab_d
+g++ -O3 -std=c++17 -Ic15/unified c15/unified/lab_e_prose_generators.cpp -o /tmp/c15_lab_e && /tmp/c15_lab_e
+g++ -O3 -std=c++17 -Ic15/unified c15/unified/lab_f_curiosity_limits.cpp -o /tmp/c15_lab_f && /tmp/c15_lab_f
 ```
