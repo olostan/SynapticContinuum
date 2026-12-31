@@ -299,8 +299,9 @@ CF_HD inline RetroBimodalFit eval_retro_2d_bimodal(
     }
 
     // Partition FIRST HALF by u in Q_k -> estimate full 64D mean-difference axis,
-    // then apply subspace shrinkage toward Q_k*u (kills 56D out-of-subspace noise while preserving
-    // any out-of-subspace signal component; still strictly fit on FIRST HALF -> zero CV overfitting!)
+    // then apply heuristic subspace shrinkage toward Q_k*u (0.70*q_sub + 0.30*v_diff).
+    // Note: this is a split-half residual-axis heuristic with empirical null calibration
+    // (U_k/b_k and e_mean use all anchors; second-half signs/means are computed on the second half).
     float mp_e[D], mn_e[D];
     for (int i = 0; i < D; ++i) { mp_e[i] = 0.0f; mn_e[i] = 0.0f; }
     int np_e = 0, nn_e = 0;
@@ -326,7 +327,7 @@ CF_HD inline RetroBimodalFit eval_retro_2d_bimodal(
     if (ve_n < 1e-5f) return out;
     for (int i = 0; i < D; ++i) v_even[i] /= ve_n;
 
-    // Evaluate S_bimodal and gap on HELD-OUT SECOND HALF (half..n_anc-1, strictly unbiased!)
+    // Evaluate S_bimodal and gap on SECOND HALF (half..n_anc-1; split-half heuristic with empirical null calibration)
     int np_o = 0, nn_o = 0;
     float sp_o = 0.0f, sn_o = 0.0f;
     float p_odd[N_ANC];

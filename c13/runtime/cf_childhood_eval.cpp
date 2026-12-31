@@ -1,11 +1,11 @@
-// Campaign 14 — "The First Childhood" Causal Sibling, Recurrent Baseline, Native Inquiry & Capacity Suite
-// Runs 4 rigorous, matched-seed causal evaluations on Continuum-F v3:
-//   E1: Matched-Prefix Siblings on The Living Valley (FULL_V3 vs NO_SILENCE vs PASSIVE_ONLY vs NO_RETRO_ABLAT)
-//       measuring endogenous retrospective reinterpretation in pure silence (grounded=0 -> grounded=1 on return)
-//   E2: Genuine Streaming Prospective Prediction vs Matched-Capacity OnlineGRU64 & OnlineLinearSSM64
-//       (sealed forecasts BEFORE seeing z_{t+1}: retention, bimodal coverage, delayed cue, rule reversal)
-//   E3: Closed-Loop Native Epistemic Inquiry, Legitimate Refraining, Unavailable Refractory & Source Vigilance
-//   E4: Finite-Capacity Redundancy-Sensitive Consolidation vs Fail-Closed (rare-exception preservation)
+// Campaign 14 — "The First Childhood" Causal Sibling, Recurrent Comparator, Inquiry & Capacity Suite
+// Runs 4 matched-seed evaluations on Continuum-F v3:
+//   E1a/E1b: Deterministic sibling contrasts (FULL_V3 vs NO_SILENCE vs PASSIVE_ONLY vs NO_RETRO_ABLAT)
+//            testing silence transfer-assisted learning (E1a) and selective pre-return retro splits (E1b)
+//   E2: Streaming evaluation vs OnlineGRU64 (28,928p) & OnlineLinearSSM64 (12,416p) comparators
+//       (Orchard reversal = prequential; Riverbank last-80 = replay target-blind; Clearing/Meadow/Riverbank cov = oracle branch-coverage)
+//   E3: Harness-mediated source-feedback loop (snapshot-derived inquiry proposal, refractory, source credibility)
+//   E4: Opt-in experimental slot-recycling consolidation (disabled by default in MediumConfig) vs Fail-Closed
 
 #include "../core/cf_medium.hpp"
 #include "../observatory/cf_observatory.hpp"
@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <limits>
 #include <random>
 #include <string>
 #include <vector>
@@ -177,7 +178,7 @@ static E2SeedResult run_e2_seed(uint32_t seed) {
                       double& cf_mse, double& gru_mse, double& ssm_mse) {
         cf_m.mark_stream_break(); gru.mark_stream_break(); ssm.mark_stream_break();
         double sc = 0, sg = 0, ss = 0;
-        int cnt = 0;
+        int cnt = 0, cf_cnt = 0;
         for (size_t t = 0; t < ep.size(); ++t) {
             if (ep[t].new_ep) { cf_m.mark_stream_break(); gru.mark_stream_break(); ssm.mark_stream_break(); }
             if (score_prosp && t > 0 && !ep[t].new_ep) {
@@ -187,7 +188,7 @@ static E2SeedResult run_e2_seed(uint32_t seed) {
                 float pg[D], ps[D];
                 gru.forward_ro(ep[t - 1].z.v, pg);
                 ssm.forward_ro(ep[t - 1].z.v, ps);
-                if (pf.valid) sc += vec_dist2(pf.pred_map, ep[t].z.v) / (double)D;
+                if (pf.valid) { sc += vec_dist2(pf.pred_map, ep[t].z.v) / (double)D; cf_cnt++; }
                 sg += vec_dist2(pg, ep[t].z.v) / (double)D;
                 ss += vec_dist2(ps, ep[t].z.v) / (double)D;
                 cnt++;
@@ -196,7 +197,12 @@ static E2SeedResult run_e2_seed(uint32_t seed) {
             gru.observe_stream(ep[t].z.v);
             ssm.observe_stream(ep[t].z.v);
         }
-        if (cnt > 0) { cf_mse = sc / cnt; gru_mse = sg / cnt; ssm_mse = ss / cnt; }
+        // Fail closed on missing CF forecasts (NAN rather than silently awarding 0.0 error!)
+        if (cnt > 0) {
+            cf_mse = (cf_cnt == cnt) ? (sc / cf_cnt) : std::numeric_limits<double>::quiet_NaN();
+            gru_mse = sg / cnt;
+            ssm_mse = ss / cnt;
+        }
     };
 
     double d1, d2, d3;
@@ -204,7 +210,7 @@ static E2SeedResult run_e2_seed(uint32_t seed) {
     run_ep(w.ep_clearing, false, d1, d2, d3);
     run_ep(w.ep_river_contra, false, d1, d2, d3);
     drain_sil(cf_m, 900, 1.0f);
-    // Score prospective prediction on last 80 steps of a fresh Riverbank episode (post-learning delayed cue)
+    // Score target-blind replay prediction on last 80 steps of previously-trained ep_river_contra
     std::vector<StreamStep> river_tail(w.ep_river_contra.end() - 80, w.ep_river_contra.end());
     run_ep(river_tail, true, r.cf_river_prosp, r.gru_river_prosp, r.ssm_river_prosp);
 
@@ -561,19 +567,19 @@ int main(int argc, char** argv) {
         e1b_f_mse/N, e1b_nr_mse/N, e1b_p_mse/N, e1b_ns_mse/N, (e1b_nr_mse/N)/std::max(1e-6, e1b_f_mse/N));
     std::printf("  Refined |cos(lens_q, v1)|:   FULL=%.4f vs NO_RETRO=%.4f\n", e1b_f_cos/N, e1b_nr_cos/N);
 
-    std::printf("E2 Streaming Prospective Prediction vs Matched Recurrent/SSM Baselines (GRU=28928p, SSM=12544p):\n");
-    std::printf("  Clearing retention MSE:   CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_clr/N, e2_gru_clr/N, e2_ssm_clr/N);
-    std::printf("  Riverbank prosp MAP MSE:  CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_riv_p/N, e2_gru_riv_p/N, e2_ssm_riv_p/N);
-    std::printf("  Riverbank 2-branch cov:   CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_riv_c/N, e2_gru_riv_c/N, e2_ssm_riv_c/N);
-    std::printf("  Meadow retention cov:     CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_mea/N, e2_gru_mea/N, e2_ssm_mea/N);
-    std::printf("  Orchard reversal prosp:   CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_orc/N, e2_gru_orc/N, e2_ssm_orc/N);
+    std::printf("E2 Streaming Evaluation vs Recurrent/SSM Comparators (GRU=28928p, SSM=12416p):\n");
+    std::printf("  Clearing retention (oracle cov):  CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_clr/N, e2_gru_clr/N, e2_ssm_clr/N);
+    std::printf("  Riverbank replay target-blind:    CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_riv_p/N, e2_gru_riv_p/N, e2_ssm_riv_p/N);
+    std::printf("  Riverbank 2-branch (oracle cov):  CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_riv_c/N, e2_gru_riv_c/N, e2_ssm_riv_c/N);
+    std::printf("  Meadow retention (oracle cov):    CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_mea/N, e2_gru_mea/N, e2_ssm_mea/N);
+    std::printf("  Orchard reversal (prequential):   CF=%.5f | OnlineGRU=%.5f | OnlineSSM=%.5f\n", e2_cf_orc/N, e2_gru_orc/N, e2_ssm_orc/N);
 
     std::printf("E3 Native Epistemic Inquiry, Refraining & Fallible-Source Vigilance:\n");
     std::printf("  Refrain on calm/noisy=%d/%d | Active on contra=%d/%d (align=%.4f) | Unavail stops nag=%d/%d\n",
         e3_ref, n_seeds, e3_act, n_seeds, e3_aln/N, e3_unav, n_seeds);
     std::printf("  Learned Source Credibility: Truthful(src0)=%.3f vs Misleading(src2)=%.3f\n", e3_ct/N, e3_cl/N);
 
-    std::printf("E4 Finite-Capacity Redundancy-Sensitive Consolidation (K=8):\n");
+    std::printf("E4 Opt-In Experimental Slot-Recycling Consolidation vs Fail-Closed (K=8):\n");
     std::printf("  Safe merges=%llu | CapExhaust(Cons=%llu vs FailClosed=%llu) | RareTwinPreserved=%d/%d | ContraMSE(Cons=%.5f vs FC=%.5f)\n",
         (unsigned long long)e4_merges, (unsigned long long)e4_cexh, (unsigned long long)e4_fexh,
         e4_twins, n_seeds, e4_cmse/N, e4_fmse/N);

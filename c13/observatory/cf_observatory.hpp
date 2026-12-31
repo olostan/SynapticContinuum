@@ -141,8 +141,9 @@ public:
         return pf;
     }
 
-    // Extract native epistemic inquiry purely from committed medium state (zero host oracle!).
-    // Returns active=false (REFRAIN) when no chart has sufficient unresolved consequential ambiguity.
+    // Extract state-derived inquiry eligibility/proposal via global snapshot polling (read-only).
+    // Returns active=false (REFRAIN) when no chart pair meets doubt/refractory/gap thresholds.
+    // Note: snapshot-derived proposal, not yet a medium-originated persistent request event.
     static NativeInquiry extract_native_inquiry_ro(const HostSnapshot& h) {
         NativeInquiry inq;
         float best_urg = h.cfg.inq_urgency_thresh;

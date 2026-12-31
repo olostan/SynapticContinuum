@@ -26,16 +26,23 @@ __device__ inline void chart_predict_s(const DeviceFieldSoA& f, int k, const flo
     for (int i = 0; i < D; ++i) y_hat[i] = c[i] + udx[i] + b[i];
 }
 
-// Safe redundancy-sensitive consolidation: only recycles an UNREFERENCED, low-doubt,
-// non-twinned ROLE_EMPIRICAL chart that is redundant with a stiffer neighbor chart.
-// Strictly preserves rare exceptions, high-doubt charts, twins, and bridged charts!
-__device__ inline int try_consolidate_redundant(DeviceFieldSoA f, MediumConfig cfg) {
+// Opt-in archival experimental destructive approximate slot recycling (disabled by default!).
+// Protects active source/nearest/donor slots, live bridge endpoints, twins, high-doubt charts,
+// and slots currently queued in q_curr/q_next; discards victim model/anchors and adds rho to keeper.
+__device__ inline int try_consolidate_redundant(DeviceFieldSoA f, MediumConfig cfg,
+                                                int prot0, int prot1, int prot2) {
+    auto is_protected = [&](int idx) {
+        return idx == prot0 || idx == prot1 || idx == prot2 ||
+               f.in_curr_q[idx] != 0 || f.in_next_q[idx] != 0 || f.spawn_claimed[idx] != 0;
+    };
     int best_a = -1, best_b = -1;
     float best_score = 1e30f;
     for (int a = 0; a < f.K; ++a) {
         if (f.role[a] != ROLE_EMPIRICAL || f.twin_idx[a] >= 0 || f.doubt[a] > 0.25f) continue;
         for (int b = a + 1; b < f.K; ++b) {
             if (f.role[b] != ROLE_EMPIRICAL || f.twin_idx[b] >= 0 || f.doubt[b] > 0.25f) continue;
+            int cand_vict = (f.kappa[a] >= f.kappa[b]) ? b : a;
+            if (is_protected(cand_vict)) continue;
             float cd = vec_dist2(&f.center[a * D], &f.center[b * D]);
             if (cd > cfg.new_region_dist2 * 1.55f) continue;
             float sd = sig_dist2(&f.sig[a * SIG_DIM], &f.sig[b * SIG_DIM]);
@@ -45,12 +52,13 @@ __device__ inline int try_consolidate_redundant(DeviceFieldSoA f, MediumConfig c
         }
     }
     if (best_a < 0 || best_b < 0) return -1;
-    // Pick weaker (lower kappa) as victim; ensure zero active intertwiners reference victim
     int keep = (f.kappa[best_a] >= f.kappa[best_b]) ? best_a : best_b;
     int vict = (keep == best_a) ? best_b : best_a;
+    if (is_protected(vict)) return -1;
     for (int k = 0; k < f.K; ++k) {
         if (f.role[k] == ROLE_INTERTWINER && (f.rel_src[k] == vict || f.rel_dst[k] == vict))
             return -1;
+        if (f.twin_idx[k] == vict) return -1;
     }
     f.rho[keep] += f.rho[vict];
     f.role[vict] = ROLE_FREE;
@@ -62,10 +70,20 @@ __device__ inline int try_consolidate_redundant(DeviceFieldSoA f, MediumConfig c
     f.kappa[vict] = 0.0f;
     f.rho[vict] = 0.0f;
     f.doubt[vict] = 0.0f;
+    f.trace_err[vict] = 0.0f;
+    f.tension[vict] = 0.0f;
     f.lens_w[vict] = 0.0f;
     f.refractory[vict] = 0.0f;
     f.src_claim_id[vict] = -1;
     f.src_claim_sign[vict] = 0.0f;
+    for (int i = 0; i < D; ++i) {
+        f.b[vict * D + i] = 0.0f;
+        f.h[vict * D + i] = 0.0f;
+        f.omega_dir[vict * D + i] = 0.0f;
+        f.lens_q[vict * D + i] = 0.0f;
+        f.gate_w[vict * D + i] = 0.0f;
+    }
+    for (int j = 0; j < SIG_DIM; ++j) f.sig[vict * SIG_DIM + j] = 0.0f;
     (*f.d_consolidations)++;
     return vict;
 }
@@ -129,14 +147,14 @@ __global__ void k_sensory_step(DeviceFieldSoA f, MediumConfig cfg, int is_stream
         }
     }
 
-    auto alloc_free_slot = [&]() -> int {
+    auto alloc_free_slot = [&](int prot0, int prot1, int prot2) -> int {
         if (free_slot >= 0) {
             int s = free_slot;
             free_slot = -1;
             return s;
         }
         if (cfg.enable_consolidation) {
-            int c = try_consolidate_redundant(f, cfg);
+            int c = try_consolidate_redundant(f, cfg, prot0, prot1, prot2);
             if (c >= 0) return c;
         }
         (*f.d_cap_exhausted)++;
@@ -144,7 +162,7 @@ __global__ void k_sensory_step(DeviceFieldSoA f, MediumConfig cfg, int is_stream
     };
 
     if (best_center < 0 || best_cd > cfg.new_region_dist2) {
-        int s = alloc_free_slot();
+        int s = alloc_free_slot(best, best_center, best_lens_donor);
         if (s < 0) {
             if (best_center < 0) return;
             best = best_center;
@@ -211,8 +229,8 @@ __global__ void k_sensory_step(DeviceFieldSoA f, MediumConfig cfg, int is_stream
              lens_aligned_contra);
 
         if (is_grounded_contra) {
-            int s = alloc_free_slot();
-            if (s >= 0) {
+            int s = alloc_free_slot(best, best_center, best_lens_donor);
+            if (s >= 0 && s != best) {
                 float axis[D];
                 if (lens_aligned_contra) {
                     for (int i = 0; i < D; ++i) axis[i] = f.lens_q[best * D + i];

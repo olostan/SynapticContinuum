@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    std::printf("=== Campaign 13 Hardened v2 Integrity Regression Suite (GPU %d) ===\n", gpu_id);
+    std::printf("=== Campaign 14 Continuum-F v3 Integrity Regression Suite (GPU %d) ===\n", gpu_id);
 
     // --- T1: Lossless Deduplicated Union Queue ---
     {
@@ -134,7 +134,7 @@ int main(int argc, char** argv) {
         parent.step_endogenous(); // 1 round -> still live pending work in q_curr!
         HostSnapshot mid = parent.snapshot_ro();
         CHECK(mid.q_curr_len > 0 && verify_queue_invariants(mid), "T3a: mid-queue checkpoint has live pending work (q_curr_len > 0)");
-        CHECK(parent.save_checkpoint(ckpt_path), "T3b: CF01 v2 checkpoint save succeeds");
+        CHECK(parent.save_checkpoint(ckpt_path), "T3b: CF01 v3 checkpoint save succeeds");
 
         // Launch completely separate OS process to resume from ckpt_path and run identical tail!
         std::string cmd = std::string(argv[0]) + " --gpu " + std::to_string(gpu_id) +
@@ -153,10 +153,10 @@ int main(int argc, char** argv) {
         parent.observe_physical_time(15.0f);
 
         ContinuumF loaded_child(cfg);
-        CHECK(loaded_child.load_checkpoint(ref_path), "T3d: load child final snapshot for full 27-buffer byte diff");
+        CHECK(loaded_child.load_checkpoint(ref_path), "T3d: load child final snapshot for full v3 buffer byte diff");
         double max_diff = 0.0;
         int byte_mm = PassiveObservatory::count_bit_mismatches(parent.snapshot_ro(), loaded_child.snapshot_ro(), max_diff);
-        CHECK(byte_mm == 0 && max_diff == 0.0, "T3e: separate-OS-process mid-queue continuation == 0 byte mismatches across ALL 27 buffers");
+        CHECK(byte_mm == 0 && max_diff == 0.0, "T3e: separate-OS-process mid-queue continuation == 0 byte mismatches across ALL v3 buffers");
     }
 
     // --- T4: Fail-Closed CF01 v2 Checkpoint Validation ---

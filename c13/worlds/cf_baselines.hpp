@@ -2,7 +2,7 @@
 // Campaign 14 — Honest Matched-Capacity Online Recurrent & State-Space Baselines (64D)
 // Replaces Campaign 13's affine mixture comparator with genuine streaming sequence learners:
 //   1. OnlineGRU64: real Gated Recurrent Unit (H=64, 28,928 params) with online BPTT-1 SGD + residual skip
-//   2. OnlineLinearSSM64: real gated diagonal-plus-projection Linear State-Space Model (H=64, 12,544 params)
+//   2. OnlineLinearSSM64: real gated diagonal-plus-projection Linear State-Space Model (H=64, 12,416 params)
 // Both consume the EXACT same raw z_t stream and produce sealed prospective forecasts BEFORE seeing z_{t+1}!
 
 #include "../core/cf_math.cuh"
