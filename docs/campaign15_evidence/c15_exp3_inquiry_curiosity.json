@@ -1,0 +1,8 @@
+{
+  "experiment": "c15_exp3_inquiry_curiosity",
+  "n_seeds": 16,
+  "calm_refrain": 16, "noisy_refrain": 15, "sheet_emitted": 16,
+  "unavail_waited": 15, "ckpt_persisted": 16,
+  "mse_native": 0.00675954, "mse_random": 0.0391535, "mse_none": 0.0320033,
+  "cred_truth": 0.662281, "cred_mislead": 0.6125
+}

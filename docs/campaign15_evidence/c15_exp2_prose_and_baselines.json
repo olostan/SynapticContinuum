@@ -1,0 +1,19 @@
+{
+  "experiment": "c15_exp2_prose_and_baselines",
+  "D": 256,
+  "eras": [
+    {"era": "Era1_CONJ", "preq": {"pers": 0.616477, "cf2": 0.383498, "flat": 0.381428, "glob": 0.382786, "ssm": 0.490744, "gru": 0.485832}, "held": {"cf2": 0.344549, "flat": 0.351495, "glob": 0.338831, "ssm": 0.482498, "gru": 0.476583}, "trunks": 1, "charts": 12},
+    {"era": "Era2_LIN", "preq": {"pers": 0.687049, "cf2": 0.341471, "flat": 0.356816, "glob": 0.334799, "ssm": 0.537075, "gru": 0.537942}, "held": {"cf2": 0.293802, "flat": 0.304211, "glob": 0.278107, "ssm": 0.534967, "gru": 0.531133}, "trunks": 2, "charts": 25},
+    {"era": "Era3_HSTA", "preq": {"pers": 0.64845, "cf2": 0.217966, "flat": 0.222557, "glob": 0.212729, "ssm": 0.444604, "gru": 0.456549}, "held": {"cf2": 0.150017, "flat": 0.160715, "glob": 0.146987, "ssm": 0.398988, "gru": 0.399096}, "trunks": 3, "charts": 34},
+    {"era": "Era4_HSTB", "preq": {"pers": 0.585807, "cf2": 0.262784, "flat": 0.269835, "glob": 0.264681, "ssm": 0.481679, "gru": 0.489716}, "held": {"cf2": 0.219136, "flat": 0.219832, "glob": 0.218455, "ssm": 0.442132, "gru": 0.439442}, "trunks": 3, "charts": 38},
+    {"era": "Era5_SHUF", "preq": {"pers": 0.859436, "cf2": 0.465713, "flat": 0.493186, "glob": 0.4508, "ssm": 0.72501, "gru": 0.730469}, "held": {"cf2": 0.430535, "flat": 0.445914, "glob": 0.408056, "ssm": 0.700458, "gru": 0.700558}, "trunks": 3, "charts": 38}
+  ],
+  "wall_sec": 19.9739,
+  "era1_retention": {
+    "Continuum-F2_FULL": {"before": 0.344549, "after": 0.388803, "drift": 0.0442545},
+    "CF2_NO_TRUNKS_Flat": {"before": 0.351495, "after": 0.408672, "drift": 0.0571766},
+    "GlobalTrunk_Single": {"before": 0.338831, "after": 0.404447, "drift": 0.0656157},
+    "OnlineLinearSSM256": {"before": 0.482498, "after": 0.478346, "drift": -0.00415213},
+    "OnlineGRU256": {"before": 0.476583, "after": 0.476789, "drift": 0.000205355}
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "experiment": "c15_exp1_generative_causality",
+  "n_seeds": 16,
+  "regime_1a_additive_depth2": {
+    "FULL_CF2": {"mse_D": 4.24111e-05, "mse_E": 5.20532e-05, "comp_spawns": 2, "stage2_spawns": 1, "stage2_seeds": 16, "i50_confirmed": 2, "mean_rnds": 3, "final_q": 0},
+    "NO_COMP_REUSE": {"mse_D": 4.24111e-05, "mse_E": 0.00435562, "comp_spawns": 1, "stage2_spawns": 0, "stage2_seeds": 0, "i50_confirmed": 0, "mean_rnds": 1, "final_q": 0},
+    "NO_COMP_SILENCE": {"mse_D": 0.00232416, "mse_E": 0.00435562, "comp_spawns": 0, "stage2_spawns": 0, "stage2_seeds": 0, "i50_confirmed": 0, "mean_rnds": 1, "final_q": 0},
+    "PASSIVE_ONLY": {"mse_D": 0.00232416, "mse_E": 0.00435562, "comp_spawns": 0, "stage2_spawns": 0, "stage2_seeds": 0, "i50_confirmed": 0, "mean_rnds": 0, "final_q": 80},
+    "NO_SILENCE": {"mse_D": 0.00232416, "mse_E": 0.00435562, "comp_spawns": 0, "stage2_spawns": 0, "stage2_seeds": 0, "i50_confirmed": 0, "mean_rnds": 0, "final_q": 80}
+  },
+  "regime_1b_sequential_rot": {"nosil_mse": 0.00327918, "full_mse": 0.00328886, "discovered": 0, "seq_chosen": 0},
+  "calibrated_nulls": {
+    "NOISY_TV_NULL": {"false_comp": 0, "mean_rnds": 1, "final_q": 0},
+    "FLAT_NULL": {"false_comp": 0, "mean_rnds": 1, "final_q": 0},
+    "INCOMPAT_NONLINEAR_NULL": {"false_comp": 0, "mean_rnds": 1, "final_q": 0}
+  }
+}

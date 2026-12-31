@@ -1,0 +1,37 @@
+# Campaign 15 — Scientific Decision Journal (*The Origin of Curiosity*)
+
+**Branch:** `feat/c15-origin-of-curiosity` (from verified `main` `51ef3d69e0c641dd08158e329a6687c4eb77a303`)  
+**Role:** Neon (Autonomous Scientific Co-Investigator & Research Architect)
+
+---
+
+### D001 — Falsification-First Phase 1 Before CUDA Implementation
+- **Decision:** Before building `c15/`, run three 10-second Track-A math falsification labs in parallel across `m5` (Labs A, C) and `x299` CPU (Lab B) targeting the three hardest PI calibrations from Pre-C15 (`P3` `NONLINEAR_DET` 0/16 blind spot, `D=256` multi-era trunk drift, and `P2` `3.2×` retention trade-off + Calibration 3 curved $SO(3)$ manifolds).
+- **Evidence & Outcome:** All three labs exposed immediate, non-obvious mathematical failures that would have silently poisoned a premature CUDA implementation!
+
+### D002 — Lab A Pivot: Top-PC Projected Spatial Smoothness $R^2$ (Covariate-Free)
+- **What Failed (v1):** Computing leave-one-out spatial smoothness $R^2$ over all $D=16$ residual dimensions diluted a 1D nonlinear curvature signal across 15 isotropic noise dimensions (`NONLINEAR_CURV 1/32`, `spR2 = +0.11`).
+- **Pivot (v2):** Project residuals onto the first-half top residual PC $u$ *before* computing held-out leave-one-out $k$-NN spatial $R^2$ (with strict temporal gap $|j - t| > 3$ so temporal hysteresis cannot masquerade as spatial smoothness).
+- **Result:** Opened a `+0.40` to `+0.68` `spR2` separation (`NONLINEAR +0.20` vs `FLAT -0.20`, `SHEET -0.24`, `HYST -0.48`), reaching `83/128 (64.8%)` with **zero supplied path covariates**. Preserved the honest geometric caveat that linear maps in $D=16$ can interpolate 8 discrete spatial clusters.
+
+### D003 — Lab B Pivot: Falsification of Spatial-Only Trunk Routing $\to$ Causal Bayesian Posterior + Covariant Regional Mitosis
+- **What Failed (v1):** Spawning regional trunks by spatial distance on real `D=256` multi-era prose (`CONJ -> LIN -> HSTA -> HSTB -> SHUF`) **failed** (`Era-1 drift = +0.1222`, worse than `GlobalTrunk +0.0844` and `Flat +0.0580`), because `CONJ`, `LIN`, and `SHUF` share the *exact same* input embedding space (`X`), causing new era trunks to hijack Era-1 spatial queries!
+- **Pivot (v2 $\to$ v3):** Replaced spatial-only trunk selection with a strictly causal, target-blind **Bayesian streaming log-posterior** $P(p \mid z_{\le t})$ over regional trunks + **Covariant Regional Mitosis** (when a mature stiffened trunk faces sustained dynamical mismatch, clone its shared weights into a fresh plastic trunk while keeping the parent trunk frozen!).
+- **Result:** Cut Era-1 zero-replay forgetting drift by **`10.8×` vs. `GlobalTrunk`** (`+0.0059` vs `+0.0636`) and `9.8×` vs. `Flat` (`+0.0580`) on real `D=256` multi-era prose!
+
+### D004 — Lab C Pivot: Support-Gated Exact-Lagrange Affine Synthesis Beats Always-On Affine & Naive Sequential Jacobians
+- **Evidence:** Fixed `P2`'s Lagrange regularization bug (`A[M, M] = 0.0`) and gated affine synthesis by empirical chart support radius `r2_ema`. Result: **`1.00×` exact Early-Pair Retention** across all 3 regimes (curing `AlwaysAff`'s `3.02×` degradation on curved $SO(3)$!) while retaining **`104×` (R1), `101×` (R2), and `2.81×` (R3)** zero-shot MSE gain over `SW_CF`. Naive off-manifold Jacobian multiplication (`GatedSeq`) blew up (`0.56–0.71`) and was rejected.
+
+### D005 — Frame-Transported Fiber Operators (`eval_unit_op_frame`) & `__noinline__`
+- **What Failed (First GPU Integrity Run):** `T4` recorded `comp = 0` AND `nvcc` took 5m34s due to deep recursive inlining. Root mathematical cause: evaluating chart $A$'s operator at distant chart $D$'s anchor $x_D$ via $c_A + U_A(x_D - c_A)$ pulled $x_D$ halfway back toward $c_A$!
+- **Mathematical Fix:** Implemented **parallel-transported fiber action** $\mathcal{T}_{m \to k}(x) = c_k + b_m + U_m(x - c_k)$ (zero pull toward $c_m$!), added `__noinline__` (cutting compile time from 5m34s to **17s**), inherited parent trunk members on mitosis, and allowed iterative Stage-2 refinement guarded by cumulative `eval_tests[k]` alpha-spending.
+- **Result:** `cf2_test_integrity` immediately passed **`16/16`** including bit-exact mid-cascade separate-OS-process `"CF02"` cold-restart and organic Stage-1 $\to$ Stage-2 generative unlock in pure silence!
+
+### D006 — Breaking the `L = R = 0` SLR Saddle Point & Geometric Inquiry Alignment
+- **Diagnosis from First Exp 1–3 Run:**
+  1. Initializing `L = 0, R = 0` in `update_slr` created an exact zero-gradient saddle point (`0 * 0 = 0`), blocking rank-8 linear operator learning! Fixed with deterministic small orthogonal symmetry-breaking seeds (`0.025f`).
+  2. Inquiry response assimilation initially used raw slot sign rather than geometric direction alignment `<query_dir, b_primary - b_twin>` and lacked a credibility-weighted provisional prior in `forecast_from_snapshot_ro`. Fixed both $\implies$ `NATIVE_INQUIRY` dropped prospective HiddenSheet MSE **`4.73×`** vs `NO_INQUIRY` and **`5.79×`** vs `RANDOM_INQUIRY`.
+- **Honest Negative Preserved:** Even after breaking the `L = R = 0` saddle point, Regime 1B (`R_B o R_A` non-additive rotation) stayed `0/16` because 60 online SGD steps of rank-8 SLR in $D=64$ did not converge the 8-plane skew-symmetric rotation blocks accurately enough. Preserved honestly as a clear next-campaign target (local RLS / Cayley parameterization).
+
+### D007 — Unified Spatial + Bayesian Trunk Routing & `CF2-Curio-01` Ch07 Fragment Shadowing Discovery
+- **Observation:** On `CF2-Curio-01`'s first live run, restricting `forecast_from_snapshot_ro` strictly to `best_p` caused distant charts (`D`, `E`, `F`) to be hidden whenever `tr_log_post` shifted to another trunk. Unifying spatial distance + `-0.12 * tr_log_post` immediately stabilized zero-shot `F` (`0.00029 -> 0.00038`) and Stage-2 `E` (`0.00013`) through all 10 chapters and the mid-life OS-process restart, while exposing a clean remaining issue: `D`'s 4-obs pre-mitosis fragment (`k=3`) shadowed its mature `explained_by` chart (`k=4`) in Ch07. Documented honestly in the report for Campaign 16.

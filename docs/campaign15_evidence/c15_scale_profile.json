@@ -1,0 +1,7 @@
+{
+  "experiment": "c15_scale_profile", "D": 64, "profiles": [
+    {"K": 1024, "vram_mib": 24, "obs_400_ms": 86.6089, "ms_per_obs": 0.216522, "endo_100_ms": 5.60869, "endo_active_units": 8, "idle_skip_pct": 99.9922, "ckpt_save_ms": 19.4902, "ckpt_load_ms": 14.3155},
+    {"K": 4096, "vram_mib": 90, "obs_400_ms": 134.321, "ms_per_obs": 0.335802, "endo_100_ms": 2.18591, "endo_active_units": 8, "idle_skip_pct": 99.998, "ckpt_save_ms": 74.9842, "ckpt_load_ms": 61.1081},
+    {"K": 16384, "vram_mib": 356, "obs_400_ms": 375.357, "ms_per_obs": 0.938393, "endo_100_ms": 3.18893, "endo_active_units": 8, "idle_skip_pct": 99.9995, "ckpt_save_ms": 298.063, "ckpt_load_ms": 248.304}
+  ]
+}
