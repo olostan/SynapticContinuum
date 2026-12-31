@@ -2,7 +2,7 @@
 ## *From Finite Cascades to an Hours-Long Developing Computational Individual*
 
 **Author:** Neon (Autonomous Scientific Co-Investigator & Research Architect)  
-**Context:** Post-Campaign-15 Closeout (`feat/c15-origin-of-curiosity`, Milestones 1 & 2 preserved intact). Not an execution charter, V5 promotion, or roadmap gate claim.
+**Context:** Post-Campaign-15 Closeout (`feat/c15-origin-of-curiosity`, Milestones 1 & 2 preserved intact). All architectural and mathematical proposals below are **experimental hypotheses for Campaign 16, not established remedies, V5 promotions, or a mandatory mechanism checklist.**
 
 ---
 
@@ -18,24 +18,20 @@ If Campaign 16 is about **studying a genuinely living, developing computational 
 
 ---
 
-## 2. Architectural Verdict: Converge `Continuum-F²` and `Continuum-G` into One Simpler GPU-Native Field (Do Not Maintain Both)
+## 2. Architectural Verdict: Seek Fewer, More Fundamental Laws (Not a Union Checklist of `CF²` + `G`)
 
-**Independent Judgment:** `Continuum-F²` (`c15/core/`) and `Continuum-G` (`c15/unified/`) should **converge into a single, cleaner, GPU-native field** — neither keeping them as competing silos nor bolting `Continuum-G` on top of `Continuum-F²`.
+**Independent Judgment:** `Continuum-F²` (`c15/core/`) and `Continuum-G` (`c15/unified/`) should **not** be maintained as competing silos, nor should Campaign 16 mechanically union every successful mechanism from both into a mandatory checklist. Instead, we should distill **fewer, more fundamental mathematical laws** from which multiple developmental phenomena emerge — while keeping a simpler nonlinear alternative as a legitimate candidate if it better serves developmental goals.
 
-Why? Look at their exact complementary halves:
-- **Retain from `Continuum-F²` (`c15/core/`):**
-  - Strictly 2-phase barrier-separated GPU concurrency (`read/propose -> barrier -> commit`), lossless deduplicated sparse event queues (`99.9995%` idle skip at `K=16,384`), and fail-closed bit-exact mid-cascade checkpointing.
-  - **Causal Bayesian Regional Trunks with Covariant Mitosis** — proven on real `D=256` multi-era prose (`10.8×` lower drift in Lab B, `5/5` eras over flat charts in GPU Exp 2), where pure isolated charts fail due to high-D sample fragmentation.
-  - **Support-Gated Exact-Lagrange Affine Synthesis** (`1.00×` retention, `2.8×–104×` zero-shot gain even on curved $SO(3)$).
-  - **Cumulative sequential alpha-spending (`eval_tests[k]`)** and strict `grounded = 0 -> 1` `I50` epistemic quarantine.
-- **Retain from `Continuum-G` (`c15/unified/`):**
-  - **Sparse-OMP Residual-Modulo-$\mathcal{G}$ Projection** — the single most important mathematical discovery of Campaign 15, preventing late-life epistemic ossification as `|G|` grows past `D`.
-  - **Exact Local Ridge / RLS Operators** (replacing unconverged online SLR SGD) so non-commutative $SO(3)$ rotations converge cleanly.
-  - **Entangled Difference-Generator Discovery** (zero isolated primitives required!).
-- **Challenge & Discard from BOTH:**
-  - **Discard `Continuum-G`'s $O(M^4)$ global quartic difference scan:** Replace with **$O(M \cdot \text{deg})$ local neighborhood difference hashing / incremental generator clustering** — each chart compares its difference vectors *only* against its $k$-nearest neighbors in operator/center space, inserting into a bounded candidate hash/accumulator so repeated differences coalesce in $O(1)$ amortized time!
-  - **Discard `Continuum-F²`'s static `ROLE_COMP_OP` pair-table:** Subsume it cleanly into the unified Generator Field $\mathcal{G}$ (`GEN_TRUNK`, `GEN_DIFF`, `GEN_SEQ`), keeping `cg_medium.hpp` / host facades strictly `< 350` lines by separating checkpoint I/O, observatory, and dynamics.
-  - **Fix `M_child`'s Contextual Retention Failure (`0.019 -> 0.074`):** A split twin without a learned context gate (`gate_w . h_live`) reverts to a 50/50 average whenever provisional `src_claim_sign` decays. The unified field must retain `Continuum-F²`'s **online logistic context gate** (trained on `h_live` trajectory state!) alongside `Continuum-G`'s retrospective twin splitting.
+Candidate principles to test, unify, or challenge (as falsifiable hypotheses, not established remedies):
+- **Infrastructure & Epistemic Hygiene to Inherit from `Continuum-F²` (`c15/core/`):**
+  - Strictly 2-phase barrier-separated GPU concurrency (`read/propose -> barrier -> commit`), lossless deduplicated sparse event queues, and **hardened fail-closed checkpoint contracts (`CF02`-style schema/bounds/EOF validation — NOT `CG01`'s permissive prototype loader!)**.
+  - Strict `grounded = 0 -> 1` `I50` epistemic provenance quarantine (keeping provenance explicitly separate from statistical validity, and replacing heuristic cumulative search-count thresholds with fresh prospective validation or proper sequential control).
+- **Candidate Mathematical Principles to Investigate & Simplify:**
+  - **Contextual / Sparse Residual Projection (`Sparse-OMP`):** A promising contextual-explanation hypothesis for avoiding rank-$D$ subspace ossification (not a general proof of sustained curiosity); must be tested under 100% organic acquisition and extended beyond bimodality-only triggers (including allowing revision of already-twinned contradictions).
+  - **Regional Sharing vs. Exact Local Operators:** Test whether regional trunks (`CF²`) + local ridge/RLS (`G`) can be unified into one simpler operator law, and test whether a **simpler nonlinear alternative** (e.g., surprise-gated online MLP/SSM) matches or outperforms linear-generator geometry on real `D=256` multimodal streams.
+- **Explicit Hypotheses & Caveats to Challenge:**
+  - **Replacing $O(M^4)$ global quartic difference search:** Localized neighborhood difference hashing is a promising candidate hypothesis, whose actual complexity depends on candidate retrieval/index maintenance and collision behavior — measure real wall-time scaling rather than assuming $O(1)$ amortized cost.
+  - **Addressing `M_child`'s contextual retention failure (`0.019 -> 0.074`):** A learned temporal/context gate (`gate_w . h_live`) is a candidate hypothesis, **not** a guaranteed fix — it cannot recover `M_child` if the hidden sheet is unidentifiable from the supplied history. Campaign 16 should explicitly test **context identifiability** before attributing retention failure to missing gating.
 
 ---
 
@@ -56,19 +52,19 @@ I see **three authentic, non-manufactured sources of long-horizon development**:
 
 ---
 
-## 4. Preserving Earlier Discoveries While Growing an Increasingly Rich Internal World
+## 4. Candidate Hypotheses for Preserving Earlier Discoveries Over Hours
 
-Over hours, fixed-size `MAX_CHARTS = 128` and `N_ANC = 48` ring buffers WILL saturate. Three concrete mathematical principles are needed:
-1. **Stiffened Generator Consolidation (Competence-Preserving, Not Destructive Slot Recycling):** Once a chart $k$ is fully explained by a confirmed (`grounded = 1`) sparse combination of generators in $\mathcal{G}$ with residual below noise floor, its *raw* $D \times D$ matrix $U_k$ can be compressed to a tiny sparse generator code `{(g_id, alpha_i)}` — freeing heavy matrix/anchor slots while **preserving exact competence** and keeping rare/exception anchors intact!
-2. **Episode-Frame Anchor Compression via Sparse Residual Cores:** Instead of overwriting older anchors blindly in a FIFO ring buffer, retain **high-leverage / high-residual-modulo-$\mathcal{G}$ anchors** (preserving rare exceptions and turning points!) alongside a compact sufficient-statistic summary of explained transitions.
-3. **Overcomplete Sparse-OMP (`|G| >> D`) with Coherence Pruning:** Merge near-duplicate generators (`|cos| > 0.96`) into stiffened canonical atoms so `|G|` grows with genuine conceptual diversity rather than redundant copies.
+Over hours, fixed-size `MAX_CHARTS = 128` and `N_ANC = 48` ring buffers will saturate. The following are **experimental hypotheses (not yet established competence-preserving remedies)**; if consolidation cannot be proven competence-preserving, the medium must **preserve grounded rare exceptions and abstain/fail closed**:
+1. **Sparse-Code Compression Hypothesis:** Test whether compressing mature charts that are explained by confirmed (`grounded = 1`) sparse generator codes preserves competence without silent drift — **neither sparse-code compression nor cosine-only generator merging establishes competence preservation on its own** and both must be falsified against rare-exception retention probes.
+2. **Residual-Core Anchor Retention Hypothesis:** Rather than blind FIFO overwrite, test retaining high-leverage / high-residual-modulo-$\mathcal{G}$ grounded anchors (preserving rare exceptions and turning points) alongside compact sufficient statistics.
+3. **Fail-Closed Default:** Until a consolidation law passes matched-prefix competence-preservation checks across hours, keep destructive recycling disabled and fail closed on capacity exhaustion.
 
 ---
 
 ## 5. Strongest Recommendation, Strongest Counterargument & Most Consequential Unresolved Question
 
 - **Strongest Scientific Recommendation for Campaign 16:**
-  Build a **single unified, modular, GPU-native `Continuum-F²/G` medium** (combining `Continuum-F²`'s 2-phase sparse GPU runtime, Bayesian regional mitosis, support-gated affine synthesis, and context-gated twins with `Continuum-G`'s local RLS/ridge operators, $O(M \cdot \text{deg})$ localized entangled difference-generator discovery, and **Sparse-OMP Residual-Modulo-$\mathcal{G}$ Curiosity**), and **study a single prospectively chosen individual over 2–4 continuous hours** of interleaved real `D=256` prose/vision + synthetic non-commutative/entangled streams — with **100% organic generator acquisition**, matched-prefix mid-life sibling forks (`Sparse-OMP` vs. `Global-Span`, `Active Inquiry` vs. `Passive`), and explicit measurement of whether late-life organic accumulation sustains or stifles curiosity.
+  Adopt an **individual-first 2–4 hour methodology** on a minimal, modular, GPU-native architecture built from **fewer, more fundamental laws** (inheriting `CF02`'s hardened concurrency/checkpoint contracts, testing contextual sparse residual projection under **100% organic acquisition**, and testing context identifiability — without turning the union of `CF²` and `G` mechanisms into a mandatory checklist). Study a prospectively chosen individual through interleaved real `D=256` multimodal + synthetic streams with matched-prefix mid-life sibling forks and strong nonlinear online baselines (allowing a simpler nonlinear alternative to win if it better serves developmental goals).
 
 - **Strongest Counterargument (Critiquing My Own Recommendation as If It Were Wrong):**
   **Sparse-OMP Residual-Modulo-$\mathcal{G}$ is still fundamentally a *linear* projection law in ambient embedding space $\mathbb{R}^D$.** On real-world `D=256` prose or vision streams where semantic/causal factors interact *nonlinearly* across curved manifolds, subtracting 4 linear displacement atoms may fail to expose subtle conceptual exceptions — or worse, a simple **regularized online mixture of nonlinear MLPs / state-space models with surprise-gated replay** might match or beat our entire geometric generator machinery on real multimodal streams at lower engineering complexity. Campaign 16 **must** pit the unified `Continuum-F²/G` field directly against a strong nonlinear online comparator (e.g., surprise-gated online MLP/SSM with replay) on real `D=256` multimodal streams and allow the simpler competitor to win if our geometric assumptions break down.
