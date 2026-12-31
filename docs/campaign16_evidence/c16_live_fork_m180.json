@@ -1,0 +1,8 @@
+{"parent_ckpt":"/mnt/work/v4_scratch/c16_archive/ch_life01/ch_life01_m180.ch01","arms":[
+  {"arm":"SIB_FULL_CONTINUUM_H","parent_G":99,"final_G":99,"late_tp":1,"null_fp":0,"delta_buried":1,"mchild_id_mse":0.04486,"endo_rnds":1},
+  {"arm":"SIB_GLOBAL_SPAN","parent_G":99,"final_G":99,"late_tp":0,"null_fp":0,"delta_buried":0,"mchild_id_mse":0.04486,"endo_rnds":1},
+  {"arm":"SIB_RAW_OMP","parent_G":99,"final_G":99,"late_tp":1,"null_fp":0,"delta_buried":1,"mchild_id_mse":0.04486,"endo_rnds":1},
+  {"arm":"SIB_NO_EXC_PROMO","parent_G":99,"final_G":99,"late_tp":1,"null_fp":0,"delta_buried":1,"mchild_id_mse":0.04486,"endo_rnds":1},
+  {"arm":"SIB_NO_CTX_GATE","parent_G":99,"final_G":99,"late_tp":1,"null_fp":0,"delta_buried":1,"mchild_id_mse":0.42415,"endo_rnds":1},
+  {"arm":"SIB_NO_SILENCE","parent_G":99,"final_G":99,"late_tp":0,"null_fp":0,"delta_buried":0,"mchild_id_mse":0.04486,"endo_rnds":0}
+]}

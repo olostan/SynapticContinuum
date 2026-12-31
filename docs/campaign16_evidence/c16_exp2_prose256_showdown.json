@@ -1,0 +1,9 @@
+{"dim":256,"eras":[
+  {"era":"CONJ","persist":0.63322,"continuum_h":0.36703,"trunks":1,"global_lin":0.42395,"mlp_replay":0.44112},
+  {"era":"LIN","persist":0.71107,"continuum_h":0.32241,"trunks":2,"global_lin":0.39472,"mlp_replay":0.49285},
+  {"era":"HSTA","persist":0.63231,"continuum_h":0.12729,"trunks":3,"global_lin":0.20087,"mlp_replay":0.35457},
+  {"era":"HSTB","persist":0.58694,"continuum_h":0.20490,"trunks":4,"global_lin":0.25286,"mlp_replay":0.38072},
+  {"era":"SHUF","persist":0.85066,"continuum_h":0.51652,"trunks":6,"global_lin":0.57886,"mlp_replay":0.61519}
+],
+"era1_cold_return":{"continuum_h":0.38213,"drift_ch":0.01510,"global_lin":0.44031,"drift_gl":0.01636,"mlp_replay":0.40404,"drift_mlp":-0.03708},
+"era1_warm_return":{"continuum_h":0.38213,"drift_ch":0.01510,"global_lin":0.44031,"drift_gl":0.01636,"mlp_replay":0.40404,"drift_mlp":-0.03708}}

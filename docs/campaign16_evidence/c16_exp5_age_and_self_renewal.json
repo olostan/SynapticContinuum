@@ -1,0 +1,5 @@
+{"results":[
+  {"age":"Birth (t=0m, |G|=0)    ","start_G":0,"base_rounds":1,"base_levels":0,"self_rounds":3,"self_levels":2,"self_hyp_prom":3,"self_final_q":0,"null_rounds":2,"null_fp":0},
+  {"age":"Child (t=30m, |G|=37)  ","start_G":37,"base_rounds":1,"base_levels":3,"self_rounds":2,"self_levels":3,"self_hyp_prom":3,"self_final_q":0,"null_rounds":1,"null_fp":0},
+  {"age":"Adult (t=150m, |G|=94) ","start_G":94,"base_rounds":1,"base_levels":3,"self_rounds":2,"self_levels":3,"self_hyp_prom":3,"self_final_q":0,"null_rounds":1,"null_fp":0}
+]}
