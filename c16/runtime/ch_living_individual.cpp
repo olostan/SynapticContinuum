@@ -209,7 +209,10 @@ int main(int argc, char** argv) {
         cfg.new_chart_dist2 = 1.45f;
         cfg.dual_lambda = 0.25f;
         m.init(cfg, gpu_id);
-        m.save_checkpoint(out_dir + "/ch_life01_birth.ch01");
+        if (!m.save_checkpoint(out_dir + "/ch_life01_birth.ch01")) {
+            fprintf(stderr, "[CH-Life-01] ERROR: Failed atomic birth checkpoint save!\n");
+            return 3;
+        }
         printf("[CH-Life-01] Born on gpu=%d, K=%d, D=%d, seed=%u, target=%.0fs (%.2fh), prose=%s\n",
                gpu_id, K, D, seed, target_sec, target_sec / 3600.0, world.prose_loaded ? "YES(5 eras)" : "NO");
     }
@@ -249,7 +252,9 @@ int main(int argc, char** argv) {
             if (std::chrono::duration<double>(now - t_last_ckpt).count() >= ckpt_interval_sec) {
                 int min_mark = (int)(elapsed_s() / 60.0);
                 std::string cp = out_dir + "/ch_life01_m" + std::to_string(min_mark) + ".ch01";
-                m.save_checkpoint(cp);
+                if (!m.save_checkpoint(cp)) {
+                    fprintf(stderr, "[CH-Life-01] WARNING: Atomic checkpoint save failed for %s\n", cp.c_str());
+                }
                 t_last_ckpt = now;
                 auto st = m.stats_ro();
                 auto pm = evaluate_probes_ro(m, world);
@@ -407,7 +412,10 @@ int main(int argc, char** argv) {
 
     // Final atomic checkpoint & closeout log
     std::string final_ckpt = out_dir + "/ch_life01_final.ch01";
-    m.save_checkpoint(final_ckpt);
+    if (!m.save_checkpoint(final_ckpt)) {
+        fprintf(stderr, "[CH-Life-01] ERROR: Final atomic checkpoint save failed for %s\n", final_ckpt.c_str());
+        return 4;
+    }
     auto st = m.stats_ro();
     auto pm = evaluate_probes_ro(m, world);
     log_jsonl(bio, elapsed_s(), g_stop_requested.load() ? "stopped_graceful" : "final", active_endo_s, quiet_s, st, pm);

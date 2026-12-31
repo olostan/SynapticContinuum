@@ -447,19 +447,18 @@ public:
         bool spawned = false;
         if (best_c < 0 || best_d2 > cfg.new_chart_dist2) {
             int nc = find_free_chart();
-            if (nc >= 0) {
-                best_c = nc;
-                role[nc] = CHART_EMPIRICAL;
-                grounded[nc] = 1;
-                parent_trunk[nc] = bp;
-                std::memcpy(center.data() + (size_t)nc * D, x, sizeof(float) * D);
-                spawned = true;
+            if (nc < 0) {
+                // Fail-closed: NEVER fall back to mutating an incompatible established chart when capacity is exhausted!
+                std::memcpy(last_z, y, sizeof(float) * D);
+                has_last_z = 1;
+                return;
             }
-        }
-        if (best_c < 0) {
-            std::memcpy(last_z, y, sizeof(float) * D);
-            has_last_z = 1;
-            return;
+            best_c = nc;
+            role[nc] = CHART_EMPIRICAL;
+            grounded[nc] = 1;
+            parent_trunk[nc] = bp;
+            std::memcpy(center.data() + (size_t)nc * D, x, sizeof(float) * D);
+            spawned = true;
         }
 
         // 3. Fresh prospective I50 confirmation/refutation for ungrounded GEN_SEQ & answered Inquiries!
@@ -631,9 +630,11 @@ public:
 
         for (int k : q_curr) {
             eval_tests[k] += h_tdelta[k];
-            ep_class[k] = h_ep[k];
-            modg_sbi[k] = h_sbi[k];
-            modg_spr2[k] = h_spr2[k];
+            if (anc_count[k] >= 12) {
+                ep_class[k] = h_ep[k];
+                modg_sbi[k] = h_sbi[k];
+                modg_spr2[k] = h_spr2[k];
+            }
             last_gen_ver[k] = gen_version;
 
             if (!h_valid[k]) continue;
@@ -743,14 +744,30 @@ public:
                 st.retro_twins++;
             }
             for (int d = 0; d < D; ++d) {
-                if (!std::isfinite(center[(size_t)k * D + d]) || !std::isfinite(b_mean[(size_t)k * D + d]))
+                if (!std::isfinite(center[(size_t)k * D + d]) || !std::isfinite(b_mean[(size_t)k * D + d]) ||
+                    !std::isfinite(gate_w[(size_t)k * D + d]))
                     st.all_finite = false;
             }
+            int na = std::min(anc_count[k], N_ANC);
+            for (int s = 0; s < na; ++s) {
+                for (int d = 0; d < D; ++d) {
+                    if (!std::isfinite(alpha[((size_t)k * N_ANC + s) * D + d])) {
+                        st.all_finite = false; break;
+                    }
+                }
+            }
+        }
+        for (int p = 0; p < num_trunks && p < P_MAX; ++p) {
+            if (!trunks[p].active) continue;
+            for (int d = 0; d < D; ++d) if (!std::isfinite(trunks[p].b[d])) st.all_finite = false;
+            for (int i = 0; i < D * D; ++i) if (!std::isfinite(trunks[p].W[i])) { st.all_finite = false; break; }
         }
         if (st.empirical_charts > 0) st.mean_doubt = (float)(dsum / st.empirical_charts);
 
         st.total_gens = num_gens;
         for (int g = 0; g < num_gens; ++g) {
+            for (int d = 0; d < D; ++d)
+                if (!std::isfinite(gens[g].dc[d]) || !std::isfinite(gens[g].db[d])) st.all_finite = false;
             if (gens[g].kind == GEN_DIFF) st.diff_gens++;
             else if (gens[g].kind == GEN_SEQ) st.seq_gens++;
             else if (gens[g].kind == GEN_EXC) st.exc_gens++;
@@ -859,7 +876,33 @@ public:
         ok &= r.get(capacity_exhausted) && r.get(buried_exposed) && r.get(curv_exposed);
         ok &= r.get(twin_revisions_total) && r.get(exc_promoted) && r.get(inq_emitted);
         if (!ok || !r.at_eof()) return false;
-        if (num_trunks < 1 || num_trunks > P_MAX || num_gens < 0 || num_gens > MAX_GENS) return false;
+        if (cfg.K != K || num_trunks < 1 || num_trunks > P_MAX || num_gens < 0 || num_gens > MAX_GENS) return false;
+        // Fail-closed structural integrity validation (roles, references, queue membership, finiteness)
+        for (int k = 0; k < K; ++k) {
+            if (role[k] > CHART_RETRO_TWIN || anc_count[k] < 0) return false;
+            if (parent_trunk[k] < -1 || parent_trunk[k] >= num_trunks) return false;
+            if (twin_idx[k] < -1 || twin_idx[k] >= K) return false;
+            if (explained_by_gen[k] < -1 || explained_by_gen[k] >= num_gens) return false;
+            if (nbr_cnt[k] < 0 || nbr_cnt[k] > MAX_NBR) return false;
+            for (int m = 0; m < nbr_cnt[k]; ++m) {
+                int nb = nbr[(size_t)k * MAX_NBR + m];
+                if (nb < 0 || nb >= K) return false;
+            }
+        }
+        std::vector<uint8_t> seen_c(K, 0), seen_n(K, 0);
+        for (int k : q_curr) {
+            if (k < 0 || k >= K || seen_c[k] || !in_curr_q[k]) return false;
+            seen_c[k] = 1;
+        }
+        for (int k : q_next) {
+            if (k < 0 || k >= K || seen_n[k] || !in_next_q[k]) return false;
+            seen_n[k] = 1;
+        }
+        for (int k = 0; k < K; ++k) {
+            if ((in_curr_q[k] != 0) != (seen_c[k] != 0)) return false;
+            if ((in_next_q[k] != 0) != (seen_n[k] != 0)) return false;
+        }
+        if (!stats_ro().all_finite) return false;
         return true;
     }
 

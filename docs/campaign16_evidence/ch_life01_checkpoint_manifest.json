@@ -1,0 +1,104 @@
+{
+  "individual": "CH-Life-01",
+  "initial_tip_commit": "058b20c",
+  "initial_tip_tag": "archive/c16-initial-tip-058b20c",
+  "archive_dir": "/mnt/work/v4_scratch/c16_archive/ch_life01",
+  "count": 19,
+  "checkpoints": [
+    {
+      "file": "ch_life01_birth.ch01",
+      "bytes": 39425640,
+      "sha256": "13f6b88832bb3ea15e16ce9ef9fd693648d5e3999ef6171031f6aa53c7f931c1"
+    },
+    {
+      "file": "ch_life01_final.ch01",
+      "bytes": 39425640,
+      "sha256": "3f709ef357853247f2eaa13b954db592af6ba766c591353b6ca43824b0299070"
+    },
+    {
+      "file": "ch_life01_m105.ch01",
+      "bytes": 39425640,
+      "sha256": "b1c178d528ed81f809c407a6e7d097ff3c2a640cfd8033ee69d4c948ce72a6c8"
+    },
+    {
+      "file": "ch_life01_m120.ch01",
+      "bytes": 39425640,
+      "sha256": "0c91cd67fb1e49ae011af0a2256d42efafc7c0ecdbcb6a052b9fecc329ef8518"
+    },
+    {
+      "file": "ch_life01_m135.ch01",
+      "bytes": 39425640,
+      "sha256": "a0919a4424804672f05b819c7d5762ed3be68c3016fd06de4766bdc35384a8eb"
+    },
+    {
+      "file": "ch_life01_m15.ch01",
+      "bytes": 39425640,
+      "sha256": "98c0a90f9508fc8f18da04cc58c67ef10d20d9b7b478a84db08f067c989a0e9a"
+    },
+    {
+      "file": "ch_life01_m150.ch01",
+      "bytes": 39425640,
+      "sha256": "49c8a20e4d755557bb0d5fe53f006c17095bf95fd02fa076688cfe4ea2498fcf"
+    },
+    {
+      "file": "ch_life01_m165.ch01",
+      "bytes": 39425640,
+      "sha256": "9a95039b99d23f5be57196e501bf5215b28348ef79061827fb85875c8fab9f84"
+    },
+    {
+      "file": "ch_life01_m180.ch01",
+      "bytes": 39425640,
+      "sha256": "30c8556b75b321788e5f58d7011b86993785fd1e0eae0fb3b22ed4af6ed0525e"
+    },
+    {
+      "file": "ch_life01_m195.ch01",
+      "bytes": 39425640,
+      "sha256": "922ee0c2c4c337d708ce6ce8df1595fdea5d3d925a93281542f6be2715cdda0b"
+    },
+    {
+      "file": "ch_life01_m210.ch01",
+      "bytes": 39425640,
+      "sha256": "b21e4a792bf61d9213c8d35ac1ff4b64c0a007c2ecd46ccf05c1624020c86898"
+    },
+    {
+      "file": "ch_life01_m225.ch01",
+      "bytes": 39425640,
+      "sha256": "d1f2bd3be06fb6e66c78e837096da960e0077dd6c0438eaa20792e2cb3f8cdd5"
+    },
+    {
+      "file": "ch_life01_m240.ch01",
+      "bytes": 39425640,
+      "sha256": "27b13cc5c7ebede66e4129d9649a3579c2ae1817e7281a913398cf6093115c4d"
+    },
+    {
+      "file": "ch_life01_m255.ch01",
+      "bytes": 39425640,
+      "sha256": "12b56ed007f1f792eb53a1f541573334da5f8376662cfe1827e346308c9f6333"
+    },
+    {
+      "file": "ch_life01_m30.ch01",
+      "bytes": 39425640,
+      "sha256": "e967eea230af4e8021ba3249eeac0fd4ea3c85e1bc3badeef4685fe04f440478"
+    },
+    {
+      "file": "ch_life01_m45.ch01",
+      "bytes": 39425640,
+      "sha256": "7c345f79ecb64676367e861cb7aef236ed06f550286520c4b8e00d6a1de9fe50"
+    },
+    {
+      "file": "ch_life01_m60.ch01",
+      "bytes": 39425640,
+      "sha256": "30fb7ca7bb7670f1bca2572340fc7f332141a3bc2aa66d996c90596152f1944f"
+    },
+    {
+      "file": "ch_life01_m75.ch01",
+      "bytes": 39425640,
+      "sha256": "8a032ebb8d137857ea7e87a338519f78ff97061d1e784c4f7420f6aefdd36362"
+    },
+    {
+      "file": "ch_life01_m90.ch01",
+      "bytes": 39425640,
+      "sha256": "3d1fb598d86506ef4ac49c858c5bd4f6ed8a9e339710364a746d5ffa310cff64"
+    }
+  ]
+}

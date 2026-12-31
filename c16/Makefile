@@ -41,6 +41,9 @@ $(BUILD_DIR)/ch_exp5_age_and_self_renewal: c16/runtime/ch_exp5_age_and_self_rene
 $(BUILD_DIR)/ch_prose256_showdown: c16/runtime/ch_prose256_showdown.cpp $(CORE_DEPS) | $(BUILD_DIR)
 	$(CXX) $(CXX_FLAGS) -DCH_DIM=256 $< -o $@
 
+$(BUILD_DIR)/ch_test_closeout_hardening: c16/runtime/ch_test_closeout_hardening.cpp c16/core/ch_checkpoint.hpp c16/core/ch_types.hpp | $(BUILD_DIR)
+	$(CXX) $(CXX_FLAGS) -DCH_DIM=64 $< -o $@
+
 clean:
 	rm -rf $(BUILD_DIR)
 

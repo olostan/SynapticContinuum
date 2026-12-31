@@ -62,6 +62,14 @@ __global__ void k_endo_propose(int K, int q_len, const int* q_curr,
 
     stg_valid[k] = 0;
     stg_action[k] = 0;
+    stg_ep_class[k] = EP_UNKNOWN;
+    stg_sbi[k] = 0.0f;
+    stg_spr2[k] = -1.0f;
+    stg_shift[k] = 0.0f;
+    stg_gain[k] = 0.0f;
+    stg_src_a[k] = -1;
+    stg_src_b[k] = -1;
+    stg_depth[k] = 0;
     stg_tests_delta[k] = 0;
 
     int n = anc_count[k];
