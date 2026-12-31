@@ -144,11 +144,61 @@ Evidence: [`docs/campaign15_evidence/biography_curio01.jsonl`](campaign15_eviden
 
 ---
 
-## 7. Reproducibility Manifest & Archived Checkpoint Provenance
+## 7. Phase II — Unified Generator-Field (`Continuum-G`) & The Subspace Ossification Paradox
 
-- **Archived `"CF02"` Checkpoints (Private Fleet Storage on `x299`, not committed to git):**
+Following Milestone 1 (`archive/c15-milestone1-7b672a8`), we stepped back to critique `Continuum-F² v1` adversarially: it still relied on isolated primitive observations, failed `0/16` on non-commutative rotations, exhibited Ch07 pre-mitosis fragment shadowing on `CF2-Curio-01`, and accumulated five loosely coupled mechanisms.
+
+We asked a deeper unifying question: **can entangled factor extraction, non-commutative operator composition, retrospective reinterpretation, and curiosity emerge from ONE unified mathematical law — and what happens to curiosity as accumulated understanding grows over a long lifetime?**
+
+### 7.1 Unified Mathematical Law (`c15/unified/`, `Continuum-G`)
+1. **Exact Local Ridge Charts with Identity Prior & Support-Weighted Routing:** Replaces unconverged online SLR SGD with exact local ridge over frame-preserved raw anchors (`N_ANC=48`), converging coupled non-commutative $SO(3)$ rotations (`R_B o R_A != R_A o R_B`) while preventing low-count fragments from shadowing mature charts.
+2. **One Unified Generator Field $\mathcal{G}$:** Unsupervised difference-clustering (`GEN_DIFF`) extracts invariant generators `(dc, db)` from **100% entangled** experiences (zero isolated primitives!), while strict out-of-sample split-half CV discovers order-sensitive sequential compositions (`GEN_SEQ`: $U_B U_A$) and recursive depth-2+ compositions (`GEN_ADD`).
+3. **THE ORIGIN OF CURIOSITY — Residual-Modulo-Understanding:** Whenever $\mathcal{G}$ grows in silence, earlier preserved memories are re-projected modulo $\mathcal{G}$ (`r_t = (y_t - x_t) - Proj(y_t - x_t)`), stripping away newly understood background factors to expose previously invisible structured residuals (buried bimodal exceptions OR buried nonlinear curvature!).
+4. **THE SUBSPACE OSSIFICATION PARADOX (Key Theoretical & Empirical Discovery of Campaign 15):**
+   - If retrospective projection subtracts the **global linear span** of all acquired generators (`Proj_{span(G)}`), then as an individual lives longer and accumulates `|G| -> D` generators, `span(G)` saturates $\mathbb{R}^D$ and **accumulated understanding becomes a prison that permanently blinds the individual to all novel anomalies!**
+   - **Mathematical Cure — Sparse-OMP Local-Explanation Projection (`use_sparse_omp = true`, $s \ll D$):** Subtracting ONLY the top $s \le 4$ generators that genuinely explain each memory's variance (`>= 16%` remaining energy) preserves **100% curiosity even under an overcomplete adult dictionary (`|G| = 40 > D = 32`)** with `0%` false curiosity on nulls!
+
+### 7.2 Phase II Experimental Evidence (`docs/campaign15_evidence/c15_phase2_unified_discoveries.json`)
+- **Exp A — The Subspace Ossification Paradox (`D=32`, `|G| = 3..40`, `n=16` seeds):**
+  - `GlobalSpan`: `16/16` (`|G|=3`, `S_bi=273.7`) $\to$ `13/16` (`|G|=24`, `S_bi=64.4`) $\to$ **`0/16` (`|G|=32 & |G|=40`, `S_bi=0.0` — TOTAL EPISTEMIC OSSIFICATION!)**.
+  - **`SparseOMP(s=4)`:** **`16/16` (`100%`) at EVERY dictionary size up to overcomplete `|G|=40 > D=32`** (`S_bi=210.2`, query axis `|cos|=0.926`), **`0/96` (`0.0%`) null false positives**!
+- **Exp B — True Non-Commutative $SO(3)$ Composition (`R_B o R_A != R_A o R_B`, `n=16` seeds):**
+  - Cured Milestone 1's `0/16` failure: Stage-1 `R_B o R_A` discovered **`12/16`** (`D_MSE: 0.00618 -> 0.00436`, vs. `WrongOrder R_A o R_B = 0.01057`!), Stage-2 `R_C o (R_B o R_A)` unlocked **`4/16`** (`E_MSE=0.00492`) vs. **`0/16`** `NO_GEN_REUSE` (`E_MSE=0.00556`).
+- **Exp C — End-to-End Origin of Curiosity (Twin-History Dissociation, `n=16` seeds):**
+  - **Individual A (entangled history, ZERO isolated primitives):** **`16/16` buried exceptions exposed**, **`16/16` targeted inquiries**, `1.25×` better post-inquiry prospective MSE (`0.06366` vs `0.07950`).
+  - **Individual B (identical exposure to `M_ambig`, NO entangled history):** **`0/16` exposed**, **`0/16` inquiries**.
+- **Lab D, E, F Highlights:**
+  - **Lab D (`m5`, `n=16`):** Unsupervised entangled `GEN_DIFF` transport achieved **`5,983.9×` zero-shot MSE gain** (`0.18554 -> 0.00003`) with zero isolated primitives.
+  - **Lab E (`x299` real `D=256` prose):** Top-8 linear generators explain **`55.0%–88.7%`** of displacement variance across all 5 real `llama.cpp` prose worlds (`HIST_B 88.7%`, `HIST_A 81.7%`, `REAL_LIN 65.8%`, `REAL_CONJ 64.0%`, `REAL_SHUF 55.0%`).
+  - **Lab F (Adversarial Boundaries under overcomplete `|G|=40 > D=32`):** Sparse-OMP holds **`16/16`** up to non-orthogonal alignment `cos(v_exc, G_0) = 0.85` (`S_bi=53.0, |cos|=0.958`), holds **`16/16` (`0/80` null FPs)** up to dictionary coherence `0.92`, and generalizes beyond bimodal sheets to **buried nonlinear curvature** (`spR2: -1.108 -> +0.962`, `0/16 -> 16/16`)!
+- **Hardened Integrity (`cg_test_integrity`):** **`6/6 PASS`** — 0-byte observer neutrality and **0-byte bit-exact mid-cascade separate-OS-process `"CG01"` cold-restart**.
+
+### 7.3 Long-Lived Reference Individual: `Curio-G-01` (`seed=152501`, `510.1s` Wall / `520.0s` Physical Time)
+Evidence: [`docs/campaign15_evidence/biography_curio_g01.jsonl`](campaign15_evidence/biography_curio_g01.jsonl). Prospectively chosen seed, 16 chapters, 6 genuine real-time closed silences (`60s–75s` each), actual mid-life separate-OS-process `"CG01"` restart (`Ch07 -> Ch08`), AND live matched-prefix late-life ossification fork (`Ch14`):
+
+| Chapter | Wall / Phys | Charts (`tw`) / `G` | `bur` / `inq(o/w/r)` | `rnd` / `q` | Unseen `Ent` | `SO3` (`BA`) | `M_child` | Observed Developmental Event |
+|---|---:|---|---|---|---:|---:|---:|---|
+| `Ch01_Ambig_Childhood_Mem` | `0.0s / 0s` | `1 (0)` / `0` | `0` / `0/0/0` | `0 / 1` | `0.20241` | `0.01839` | `0.01901` | Encounters ambiguous `M_child` (buried exception masked) |
+| `Ch02_Early_Silence_NoG` | `60.0s / 60s` | `1 (0)` / `0` | `0` / `0/0/0` | `1 / 0` | `45.211` | `68.571` | `0.05322` | Legitimately blind before acquiring `G` $\to$ 0 Hz quiet |
+| `Ch03_Entangled_World` | `60.0s / 60s` | `11 (0)` / `0` | `0` / `0/0/0` | `1 / 10` | `0.20241` | `0.01839` | `0.05322` | 10 entangled pairs (ZERO isolated primitives!) |
+| **`Ch04_Sil_Curiosity_Awakens`** | `135.0s / 135s` | `12 (1)` / `6(df=6)` | **`1` / `1/0/0`** | `3 / 0` | **`0.00006`** | `0.26295` | `0.05322` | **`GEN_DIFF` extracted (`3,373×` zero-shot!) $\to$ `M_child` exposed!** |
+| `Ch05_Inquiry_Answered` | `135.0s / 145s` | `12 (1)` / `6` | `1` / `0/0/0` | `3 / 0` | `0.00006` | `0.26295` | **`0.03709`** | `Unavail->Waiting->Answered`; prospective `M_child` drops |
+| `Ch06_NonComm_SO3_Domain` | `135.0s / 145s` | `17 (1)` / `6` | `1` / `0/0/1` | `3 / 6` | `0.00006` | `0.01839` | `0.05322` | Inquiry **RESOLVED** (`c0=0.70`); coupled $SO(3)$ experienced |
+| **`Ch07_Sil_SO3_Unlock`** | `210.1s / 220s` | `17 (1)` / `7(sq=1)` | `1` / `0/0/1` | `5 / 0` | `0.00006` | **`0.00258`** | `0.07381` | **Non-commutative `R_B o R_A` unlocked (`7.1×`) $\to$ 0 Hz quiet** |
+| **`Ch08_OS_Process_Restart`** | `210.0s / 220s` | `17 (1)` / `7(cf=1)` | `1` / `0/0/1` | `5 / 1` | `0.00006` | **`0.00163`** | `0.07381` | **Separate OS process restarted; `GlobalSpan` sibling forked** |
+| `Ch09–Ch11_Adult_Overcomplete` | `360.0s / 370s` | `17 (1)` / **`39`** | `1` / `0/0/1` | `6 / 0` | **`0.00006`** | **`0.00163`** | `0.07381` | **`|G|=39 > D=32` (overcomplete); `0.00000` Ch03/06 drift!** |
+| **`Ch14_LateLife_Silence_Fork`** | `435.1s / 445s` | `19 (2)` / `39` | **`2` / `1/0/1`** | `7 / 0` | `0.00006` | `0.00163` | `0.07381` | **LIVE FORK: `SparseOMP` exposes `M_late` (1) vs `GlobalSpan` ossifies (0)!** |
+| **`Ch16_Final_Audit_0Hz`** | `510.1s / 520s` | `19 (2)` / `39` | **`2` / `0/0/2`** | `8 /` **`0`** | **`0.00006`** | **`0.00163`** | `0.07381` | **0 Hz quiet; `0` hanging inquiries (`c0=0.74`); `0.00000` drift!** |
+
+---
+
+## 8. Reproducibility Manifest & Archived Checkpoint Provenance
+
+- **Archived `"CF02"` & `"CG01"` Checkpoints (Private Fleet Storage on `x299`, not committed to git):**
   - `/mnt/work/v4_scratch/c15_archive/curio01_ch4_midlife.cf02` (`87 MiB`): `628043dba0042d3930009a4b26950152c6d7188fc7ff0fd986ac23eafbf3ce55`
   - `/mnt/work/v4_scratch/c15_archive/curio01_final.cf02` (`87 MiB`): `a1cb2ac160131d7ea08cd1964074319228c3041de6277f29a587b054a4c88ec9`
+  - `/mnt/work/v4_scratch/c15_archive/curio_g01_ch8_midlife.cg01` (`2.4 MiB`): `e397c7241f1bcbf9b4beec173d131e65b9f671b9b215726b070031d7b3d27967`
+  - `/mnt/work/v4_scratch/c15_archive/curio_g01_final.cg01` (`2.4 MiB`): `0c9b37996ff8c081b8b8405c90878d89ea313c236be558a9cfa6f90ac54b4b22`
 - **Cached Real `D=256` Prose Corpora:** `/mnt/work/v4_scratch/campaign09/real_prose_worlds/` (`conj/lin/shuf`) & `/mnt/work/v4_scratch/campaign10/real_prose_inquiry/` (`hist_a/hist_b`).
 
 ```bash

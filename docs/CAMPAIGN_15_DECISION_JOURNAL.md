@@ -35,3 +35,19 @@
 
 ### D007 — Unified Spatial + Bayesian Trunk Routing & `CF2-Curio-01` Ch07 Fragment Shadowing Discovery
 - **Observation:** On `CF2-Curio-01`'s first live run, restricting `forecast_from_snapshot_ro` strictly to `best_p` caused distant charts (`D`, `E`, `F`) to be hidden whenever `tr_log_post` shifted to another trunk. Unifying spatial distance + `-0.12 * tr_log_post` immediately stabilized zero-shot `F` (`0.00029 -> 0.00038`) and Stage-2 `E` (`0.00013`) through all 10 chapters and the mid-life OS-process restart, while exposing a clean remaining issue: `D`'s 4-obs pre-mitosis fragment (`k=3`) shadowed its mature `explained_by` chart (`k=4`) in Ch07. Documented honestly in the report for Campaign 16.
+
+---
+
+### Phase II — Challenging Our Own Architecture & Discovering the Subspace Ossification Paradox
+
+### D008 — Archiving Milestone 1 & Stepping Back from Engineered Mechanisms
+- **Trigger:** Owner challenge pointing out that `CF2-Curio-01` had only 5 endogenous rounds, 2 discoveries, unresolved open inquiries, and Ch07 `D` degradation — asking whether we were accumulating engineered subsystems rather than discovering a unified generative law.
+- **Action:** Tagged Milestone 1 immutably as `archive/c15-milestone1-7b672a8` and initiated a clean unified mathematical redesign (`c15/unified/`, `Continuum-G`) around ONE principle: **Entangled Generator Factorization ($\mathcal{G}$) $\implies$ Retrospective Residual-Modulo-$\mathcal{G}$ Projection $\implies$ Origin of Curiosity**.
+
+### D009 — Entangled Factorization (Zero Isolated Primitives) & Exact Local Ridge for Non-Commutative $SO(3)$
+- **Discovery (Lab D & Exp B/C):** Unsupervised difference-clustering (`c_j - c_i ≈ c_q - c_p` and `b_j - b_i ≈ b_q - b_p`) extracted reusable generators from 100% entangled pairs (`5,983.9×` zero-shot gain, `16/16` seeds). Replacing online SLR SGD with exact local ridge + strict out-of-sample split-half CV (after catching an initial in-sample overfitting bug where `U_D` was fit on all 14 anchors before scoring the second half!) cured Milestone 1's `0/16` rotation failure (`12/16` order-sensitive `R_B o R_A`, `4/16` Stage-2 `R_C o (R_B o R_A)` vs `0/16` `NO_GEN_REUSE`).
+
+### D010 — THE SUBSPACE OSSIFICATION PARADOX & Sparse-OMP Cure (Exp A, Lab F, & `Curio-G-01` Ch14 Fork)
+- **Theoretical Insight:** Asking *"when does accumulated understanding become a constraint on future development?"* revealed a sharp geometric phase transition: projecting memories modulo the **global span** of all acquired generators (`Proj_{span(G)}`) works brilliantly early in life (`16/16` at `|G|=3`), but as `|G| -> D`, `span(G)` saturates $\mathbb{R}^D$ and **permanently blinds the individual (`0/16` at `|G| >= 32`)**.
+- **Mathematical Cure:** **Sparse-OMP Local-Explanation Projection** (`s <= 4` active atoms explaining `>= 16%` remaining variance per memory) sustains **`16/16` (`100%`) curiosity even under an overcomplete dictionary `|G|=40 > D=32`** with `0/96` null FPs, holds up to `cos(v_exc, G_0) = 0.85` and coherence `0.92`, generalizes to **buried nonlinear curvature** (`spR2: -1.108 -> +0.962`, `16/16`), and was directly reproduced inside the 520s live individual **`Curio-G-01`** (`Ch14` live fork: `SparseOMP` exposed `M_late` while matched-prefix `GlobalSpan` sibling ossified at `|G|=39 > D=32`, with `0` hanging inquiries and `0.00000` drift on Ch03/Ch06 skills!).
+
