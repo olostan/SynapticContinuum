@@ -1,0 +1,13 @@
+{
+  "experiment": "c15_phase2_unified_discoveries",
+  "exp_a_ossification": [
+    {"num_gens": 3, "global_det": 16, "global_fp": 0, "global_sbi": 273.676, "omp_det": 16, "omp_fp": 0, "omp_sbi": 273.676, "omp_axis_cos": 0.995502},
+    {"num_gens": 8, "global_det": 16, "global_fp": 0, "global_sbi": 166.832, "omp_det": 16, "omp_fp": 0, "omp_sbi": 209.187, "omp_axis_cos": 0.966918},
+    {"num_gens": 16, "global_det": 16, "global_fp": 0, "global_sbi": 121.491, "omp_det": 16, "omp_fp": 0, "omp_sbi": 185.045, "omp_axis_cos": 0.943604},
+    {"num_gens": 24, "global_det": 13, "global_fp": 0, "global_sbi": 64.357, "omp_det": 16, "omp_fp": 0, "omp_sbi": 200.929, "omp_axis_cos": 0.929211},
+    {"num_gens": 32, "global_det": 0, "global_fp": 0, "global_sbi": 0.101473, "omp_det": 16, "omp_fp": 0, "omp_sbi": 174.344, "omp_axis_cos": 0.918053},
+    {"num_gens": 40, "global_det": 0, "global_fp": 0, "global_sbi": 0, "omp_det": 16, "omp_fp": 0, "omp_sbi": 210.207, "omp_axis_cos": 0.926486}
+  ],
+  "exp_b_noncommutative_so3": {"stage1_full": 12, "stage2_full": 4, "stage2_noreuse": 0, "d_mse_nosil": 0.00617802, "d_mse_full": 0.00436483, "wrong_order_mse": 0.0105725, "e_mse_full": 0.00491531, "e_mse_noreuse": 0.00556066},
+  "exp_c_origin_of_curiosity": {"indA_exposed": 16, "indB_exposed": 0, "indA_inq": 16, "indB_inq": 0, "mse_A": 0.0636626, "mse_B": 0.0795024}
+}
