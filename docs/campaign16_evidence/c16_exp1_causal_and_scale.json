@@ -1,0 +1,9 @@
+{
+"seeds":16,"debiased_tp":16,"debiased_fp":0,"raw_tp":16,"raw_fp":2,"g2_with_promo":16,"g2_without_promo":0,"so3_discovered":14,"so3_presil_mse":0.13452,"so3_postsil_mse":0.08133,"so3_wrong_order_mse":0.10491,
+"scale_profile":[
+  {"K":128,"active_charts":128,"obs_ms":10.38,"endo_ms":3.89,"endo_work":128},
+  {"K":512,"active_charts":240,"obs_ms":1.47,"endo_ms":4.46,"endo_work":240},
+  {"K":1024,"active_charts":240,"obs_ms":1.58,"endo_ms":7.00,"endo_work":240},
+  {"K":2048,"active_charts":240,"obs_ms":1.75,"endo_ms":12.35,"endo_work":240}
+]
+}
