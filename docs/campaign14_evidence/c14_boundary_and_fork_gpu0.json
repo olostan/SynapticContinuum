@@ -1,0 +1,8 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "fork_ok": true,
+  "fork_sil_cos": 0.00353982, "fork_nosil_cos": 0,
+  "fork_sil_post_mse": 0.0224938, "fork_nosil_post_mse": 0.0224595, "fork_pass_post_mse": 0.0135011,
+  "k16384_obs400_ms": 440.102, "k16384_endo_rounds": 300, "k16384_endo_ms": 324.591,
+  "k16384_ckpt_save_ms": 281.576, "k16384_ckpt_load_ms": 238.124
+}
