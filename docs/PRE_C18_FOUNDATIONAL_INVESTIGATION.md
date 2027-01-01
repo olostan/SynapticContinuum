@@ -1,122 +1,146 @@
 # Pre-Campaign-18 Foundational Investigation
-## *From Reactive Function Fitters to a Dual-Space Coupled Operator Field: Separating Speculation ($\mathcal{S}$) from Grounded Belief ($\mathcal{B}$)*
+## *Protected Speculative Construction, Intrinsic Trajectory Dynamics, & Locally Composable Continuous-Time Generators (Calibrated Closeout)*
 
-**Branch:** `research/pre-c18-foundational-dynamics` (strictly isolated from `feat/c17-questioning-individual` / PR #140, branched from verified `main` `47b0d09`)  
+**Branch:** `research/pre-c18-foundational-dynamics` (strictly isolated from `feat/c17-questioning-individual` / PR #140; branched from verified `main` `47b0d09`)  
 **Investigators:** Valentyn (Project Owner & Research Collaborator); Neon (Autonomous Scientific Co-Investigator, Antigravity / Gemini Neon).  
-**Resources Used:** CPU-only across `m5` (18c), `lenobox` (12c), and `x299` CPU (`0` GPU minutes used; zero modifications to `v4/`, `c13/`, `c15/`, `c16/`, `c17/`, or archived checkpoints).
+**Preserved Immutable Milestones:**
+- Wave 1 (`Exp F1–F7`): `archive/pre-c18-milestone1-80ee6c2` (`80ee6c2`)
+- Wave 2 (`Exp G1–G4`): `archive/pre-c18-milestone2-cd7a66d` (`cd7a66d`)
+- Wave 3 (`Exp H1–H2` initial commit): `archive/pre-c18-milestone3-2a0f98b` (`2a0f98b`)
+
+**Resources Used:** CPU-only across `m5` (18c), `lenobox` (12c), and `x299` CPU (`0` GPU minutes used; zero modifications to `v4/`, `c13/`, `c15/`, `c16/`, `c17/`, or archived checkpoints). All original `.cpp` sources and raw `.json` evidence files are preserved unchanged; this document reflects the **PI closeout documentation and provenance calibration** (`PRR_kwDOVUSs0M8AAAABiEBQPw`).
 
 ---
 
-## 1. Blunt Diagnosis: Why Our Living Individuals Stayed Reactive Across C13–C17
+## 1. Diagnosis: Why Living Individuals Remained Largely Reactive Across C13–C17
 
-Across Campaigns 13–17, we built increasingly sharp local mathematical laws — yet both `CH-Life-01` (4.5h, 1–2 rounds) and `CH-Life-02` (4.75h, `0` live Rashomon opens) remained **fundamentally reactive**. Challenging our entire approach honestly exposes **three root-cause flaws** in `Continuum-Q` (`c17/`):
+Across Campaigns 13–17, we built increasingly sharp local mathematical laws — yet both `CH-Life-01` and `CH-Life-02` (4.75h, `0` live Rashomon openings under original strided indexing) remained **largely reactive**. Challenging `Continuum-Q` (`c17/`) exposed three structural limitations:
 
-1. **We Split the Brain in Half Between `V4` and `C15–C17`:**
-   - `V4` possessed **coupled endogenous dynamics** (`SignificanceField`, Kuramoto CTC, cross-trajectory collisions, `ReflectiveInterestField`) where unresolved state remained dynamically active and coupled across memories — but lacked clean operator/counterfactual geometry, leading to complexity sprawl.
-   - `C15–C17` achieved clean operator/fiber geometry (Dual Woodbury, Debiased-OMP, Rashomon sets) — **but turned the medium into a passive database of isolated function fitters** that sit at 0 Hz unless `observe()` or the host harness explicitly enqueues them.
-2. **We Prematurely Conflated Hypothesis Generation with Hypothesis Validation:**
-   - Both `C16` (`GEN_HYP`) and `C17` (`DETF` Rashomon) demanded that a candidate hypothesis already pass retrospective fit validation *before* being allowed to exist. That prevents the individual from ever asking **"What if $A \to D$?"** (a possibility that may initially be wrong and cannot be validated on past data!).
-   - Conversely, architectures that propagate updates directly through shared parameters (Factor Graphs, Shared-Weight Neural World Models) **corrupt grounded understanding $\mathcal{B}$** whenever a speculative analogy turns out to be false!
-3. **Transformations Were Second-Class Citizens, Not First-Class Objects of Experience:**
-   - In `Continuum-Q`, sensory data $(x, y)$ lived in $\mathbb{R}^D$, while acquired operators $\tau_k$ lived in an inert lookup table. When new experience shifted $\tau_1 \to \tau_1 + \Delta \tau_1$, that shift could neither emit a physical perturbation into a coupled field nor be applied to another memory $\tau_2$ to construct a **never-before-seen hypothesis** $\tilde{\tau}_2 = \tau_2 + \Delta \tau_1$.
-
----
-
-## 2. The Core Mathematical Principle: Dual-Space Coupled Operator Field ($\mathcal{B} \leftrightarrow \mathcal{S}$)
-
-Our investigation tested whether **one structural separation + one coupled dynamical law** resolves all three flaws simultaneously:
-
-- **Two Strictly Separated Compartments:**
-  1. **Grounded Belief Manifold ($\mathcal{B}$, `grounded = 1`):** Protected by strict epistemic discipline (raw immutable anchors `anc_occ`, exact LOO $R^2$ gating, prospective validation only). **Speculation NEVER writes to $\mathcal{B}$.**
-  2. **Provisional Speculative Field ($\mathcal{S}$, `grounded = 0`, bounded energy & decay):** A coupled dynamical workspace where **acquired transformations $\tau_k$ and experienced operator shifts $\Delta \tau$ are first-class dynamical objects**.
-- **Intrinsic Coupled Energy Dynamics (Zero Host `enqueue`):**
-  - When experience shifts a grounded operator $\tau_{m_0} \to \tau_{m_0}'$, it emits a **Dual-Action Operator Perturbation** $(\Delta \tau_{\text{add}} = \tau' - \tau,\; R_{\text{mul}} = \tau' \tau^+)$ into Operator Space.
-  - Every structured memory $m$ (`LOO R^2 > 0.25`) receives continuous activation drive proportional to its **intrinsic subspace coupling** $C(\tau_m, \Delta \tau)$:
-    $$e_m(t+1) = \max\!\big(0,\; \alpha e_m(t) + \beta \sum_p C(\tau_m, \Delta \tau_p)\,a_p(t) - \gamma r_m(t)\big).$$
-  - Crossing threshold wakes $m$ intrinsically (zero host orchestration!), constructs genuinely novel speculative hypotheses in $\mathcal{S}$ ($\tilde{\tau}_m^{(\text{add})} = \tau_m + \Delta \tau_{\text{add}}$ and $\tilde{\tau}_m^{(\text{mul})} = R_{\text{mul}} \tau_m$) that **never existed as any acquired peer chart**, and exposes a concrete falsifiable counterfactual prediction.
-  - **Negative-direction suppression + passive energy decay** ensure that even an 85% false-speculation storm decays cleanly to **0 Hz earned quiet** with **0.000000 corruption of $\mathcal{B}$**.
+1. **Separation of Coupled Dynamics (`V4`) from Operator Geometry (`C15–C17`):**
+   - `V4` explored coupled endogenous dynamics (`SignificanceField`, Kuramoto CTC, cross-trajectory collisions, `ReflectiveInterestField`), but accumulated severe architectural complexity without clean operator/counterfactual geometry.
+   - `C15–C17` achieved modular GPU-native operator/fiber prototypes, but operated as passive chart tables sitting at 0 Hz unless `observe()` or the host harness explicitly enqueued work. Moreover, while `C17` structurally copied trunks/gates/twins/generators from `C16`, its prediction/update path did not functionally preserve those capabilities (see calibrated C17 report).
+2. **Premature Conflation of Hypothesis Generation with Validation:**
+   - Demanding retrospective fit validation *before* a candidate hypothesis may exist prevents the system from entertaining novel *"What if $A \to D$?"* possibilities that cannot be verified on past data.
+   - Conversely, propagating speculative updates destructively into shared parameters corrupts grounded beliefs whenever a speculative analogy is false.
+3. **Transformations as Inert Table Entries Rather Than First-Class Dynamical Objects:**
+   - Sensory states $(x, y)$ lived in $\mathbb{R}^D$, while acquired operators lived in an inert lookup table that could neither propagate perturbations to related contexts nor compose into novel activation trajectories.
 
 ---
 
-## 3. Executable Empirical Evidence & Honest Falsifications (`Exp F1`–`Exp F7`)
+## 2. Wave 1 — Dual-Space Operator Field Pilots (`Exp F1`–`Exp F7`)
 
-All sources live in [`research/pre_c18/`](../research/pre_c18/) with raw JSON evidence in [`docs/pre_c18_evidence/`](pre_c18_evidence/).
+*Preserved at `archive/pre-c18-milestone1-80ee6c2` | Sources: [`research/pre_c18/`](../research/pre_c18/) | Raw JSON: [`docs/pre_c18_evidence/`](pre_c18_evidence/)*
 
-| Exp & Host | Scientific Question | Key Quantitative Evidence | Honest Boundaries & Failures |
+### Implemented Mechanism vs. Conceptual Proposal
+- **Proposed Principle:** Separate grounded belief ($\mathcal{B}$) from a bounded, decaying speculative workspace ($\mathcal{S}$) where experienced operator shifts $(\Delta \tau_{\text{add}} = \tau' - \tau,\; R_{\text{mul}} = \tau'\tau^+)$ couple to related structured memories via intrinsic subspace overlap $C(\tau_m, \Delta \tau)$ to generate novel candidates $\tilde{\tau}_m^{(\text{add})} = \tau_m + \Delta \tau_{\text{add}}$ and $\tilde{\tau}_m^{(\text{mul})} = R_{\text{mul}}\tau_m$.
+- **What Was Actually Implemented in Wave 1 Fixtures:** Controlled CPU pilots on prespecified batches (`F1`, `F2`, `F4`, `F6`, `F7`) and cached stationary prose streams (`F3`, `F5`), using read-only/separate arrays for grounded baselines and fixed sweep loops (`40` sweeps in `F7`).
+
+### Wave 1 Empirical Record & Calibrated Limitations
+
+| Exp & Host | What Was Actually Tested | Observed Raw Metrics | Critical Scope, Confounds, & Invalidated Metrics |
 |---|---|---|---|
-| **Exp F1** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_f1_competing_principles.json)) | Competing principles for novel $A \to D$ (`C17 Peer` vs `RandSpec` vs `Dual-Space` vs `FactorGraph` vs `NeuralWM`) | `C17 Peer`: `0/24` wake, `MSE 0.8001`. `RandSpec`: `MSE 0.8957`. **`Dual-Space`:** `24/24` intrinsic wake, `cos=0.999`, `MSE=0.0049` (**`163×`** vs C17), **`+0.0000` False-Analogy $\mathcal{B}$ corruption**, `0/24` orthogonal FP. **`FactorGraph` & `NeuralWM`** suffered catastrophic $\mathcal{B}$ corruption (`+0.8043`, `+1.2786`) on false analogies! | Unregularized train-$R^2$ gave `2/24` `NoisyTV` FP in F1 (cured to `0/24` via exact LOO $R^2$ in F7). |
-| **Exp F2** (`lenobox`, `n=24`, [JSON](pre_c18_evidence/exp_f2_zero_error_speculation.json)) | Speculation with **zero error & zero contradiction** + Speculative-to-Speculative (S2S) chaining | 1-hop (`B3+M1`): `cos=0.9940` (`24/24` vs Rand `0.6261`). 2-hop (`B3+M1+M2`): **`cos=0.9903` (`24/24`)** vs **`0/24` without S2S** & Rand `0.4966`. Grounded $\mathcal{B}$ corruption: **`0.000000`** despite `>75%` false specs. | Tested on clean additive operator manifold; non-additive/real-world limits tested in F3–F5. |
-| **Exp F3** (`x299`, [JSON](pre_c18_evidence/exp_f3_real_prose_shifts.json)) | **Reality Check:** Additive temporal operator shifts on real `D=256` cached prose (5 streams) | **Honest Falsification:** `0/4` structured real prose streams improved (`CONJ 0.2934 vs 0.2933`, `HSTB 0.1860 vs 0.1855`). | Stationary prose streams have no temporal regime shift, so `tau_mid - tau_early` is finite-sample noise. |
-| **Exp F4** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_f4_dynamical_field.json)) | Continuous coupled field (`T=120`), 85% false-spec storm, & Additive vs Rotational algebraic boundary | Part A: `24/24` $M_1$ & $M_2$ wake (`cos=1.000`), `0/24` orth FP, `24/24` earned quiet. Part B (85% false storm): `0.000000` $\mathcal{B}$ corrupt, `0.175` repeat rate, `24/24` damped quiet. **Part C Algebraic Boundary:** Additive fails on rotations (`0.296` vs Mul `0.704`); Multiplicative fails on additive (`0.471` vs Add `1.000`)! | Proved a general Speculative Field must entertain BOTH additive and multiplicative/Lie tangent actions. *(Part A used oracle $B_{\text{ops}}$; removed in F7.)* |
-| **Exp F5** (`x299`, [JSON](pre_c18_evidence/exp_f5_prose_uncertainty_spec.json)) | **Reality Check 2:** Uncertainty-gated cross-story blending on real `D=256` prose (`n_init=24`) | **Honest Falsification:** All `4/4` structured prose streams (`CONJ`, `LIN`, `HSTA`, `HSTB`) selected `NONE` (`Delta = +0.0000`); only `SHUF` improved `-0.0086` via mean shrinkage. | Unrelated stationary prose narratives occupy disjoint subspaces of $\mathbb{R}^{256}$; honest abstention is the right outcome when no shared relational law exists! |
-| **Exp F6** (`lenobox`, `n=24`, [JSON](pre_c18_evidence/exp_f6_dynamic_significance.json)) | Dynamic significance & bounded speculative accessibility (`B_spec = 4/20` slots) | Consequential recall: `Uniform 0.250`, `MagnitudeNovelty 0.000` (hijacked by noisy high-norm distractors!), **`SignificanceCoupled 1.000`**, `24/24` history-dependent cluster flip. | Stylized candidate-pool model; demonstrates why significance (coherence × leverage × unresolved interest) must gate finite $\mathcal{S}$. |
-| **Exp F7** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_f7_end_to_end_autonomous_field.json)) | **End-to-End Autonomous Centerpiece:** 100% learned from noisy raw $(x, y)$, ZERO host enqueue, ONE unified law on BOTH Additive & Rotational novel $A \to D$! | **W1 Additive:** `24/24` wake, `0.7893 -> 0.0014` (**`574.9×`**). **W2 Rotational:** `24/24` wake, `1.1553 -> 0.4896` (**`2.4×`**). **W3 False Analogy:** `0.000000` $\mathcal{B}$ corrupt, **`0/24`** false adopt. **W4 Selective Quiet:** **`0/24`** orth FP, **`0/24`** `NoisyTV` FP! | Honest geometric bound on W2: $R_{\text{est}} = W_{1,\text{new}} W_1^+$ is identifiable only on $\text{Im}(W_1)$ (rank 8 of 16), explaining `0.4896` vs `0.0014`. |
+| **Exp F1** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_f1_competing_principles.json)) | Novel $A \to D$ candidate comparison: `C17 Peer`, `RandSpec`, `Dual-Space`, `FactorGraph`, `NeuralWM` | `C17 Peer`: `0/24` wake, `MSE 0.8001`. `RandSpec`: `0.8957`. `Dual-Space`: `24/24` wake, `cos=0.999`, `MSE=0.0049`, `0/24` orth FP, `2/24` `NoisyTV` FP (train-$R^2$). `FactorGraph`/`NeuralWM` destructive update: `+0.8043` / `+1.2786` corruption. | **Invalidated metric:** `Dual-Space`'s `0.0000` grounded corruption (`exp_f1_competing_principles.cpp` ~line 338) subtracts the same evaluation from itself (tautologically zero; isolation by construction, not an empirical state-integrity test). **Comparator confound:** `FactorGraph` and `NeuralWM` used direct destructive updates rather than shadow/reversible buffers; C18 must test shadow/reversible competitors fairly. |
+| **Exp F2** (`lenobox`, `n=24`, [JSON](pre_c18_evidence/exp_f2_zero_error_speculation.json)) | Candidate availability under zero prediction error (1-hop & 2-hop additive differences) | Best-of-set cosine vs constructed targets: 1-hop `0.9940` (`24/24` vs Rand `0.6261`); 2-hop `0.9903` (`24/24`) vs `0/24` without 2-hop & Rand `0.4966`. | **Scope:** Selects an externally specified base chart, enumerates pairwise differences and 2-hop candidates, and scores best-of-set cosine against constructed targets. Demonstrates **candidate availability**, NOT relevance-guided selection or native question generation. Grounded array is read-only by construction; false-candidate fraction (`>75%`) reflects the constructed harness pool. |
+| **Exp F3** (`x299`, [JSON](pre_c18_evidence/exp_f3_real_prose_shifts.json)) | Additive temporal operator shifts (`tau_mid - tau_early`) on 5 cached `D=256` prose streams | **Null/Negative:** `0/4` structured prose streams improved (`CONJ 0.2934 vs 0.2933`, `HSTB 0.1860 vs 0.1855`). | Shows naive additive temporal-window shifts did not improve held-out prediction on these stationary prose streams. Does **not** prove no transferable dynamics exist in real language. |
+| **Exp F4** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_f4_dynamical_field.json)) | Fixed-horizon (`T=120`) coupled sweep, 85% false-candidate storm, & Additive vs Multiplicative algebraic boundary | Part A: `24/24` $M_1, M_2$ wake (`cos=1.000`), `0/24` orth FP, `24/24` decay to quiet. Part B: `0.175` repeat rate, `24/24` damped quiet. Part C: Add fails on rotations (`0.296` vs Mul `0.704`); Mul fails on additive (`0.471` vs Add `1.000`). | Part A used oracle $B_{\text{ops}}$; grounded state is isolated by construction; Part B's 85% false-candidate ratio is harness-supplied. Part C cleanly illustrates why additive-only or multiplicative-only actions are algebraically incomplete. |
+| **Exp F5** (`x299`, [JSON](pre_c18_evidence/exp_f5_prose_uncertainty_spec.json)) | Uncertainty-gated cross-story blending on cached `D=256` prose (`n_init=24`) | **Null/Negative:** `4/4` structured streams (`CONJ`, `LIN`, `HSTA`, `HSTB`) selected `NONE` (`Delta = +0.0000`); only `SHUF` improved `-0.0086` via mean shrinkage. | Honest null for cross-story linear blending on these streams; does **not** prove unrelated prose subspaces are disjoint in general. |
+| **Exp F6** (`lenobox`, `n=24`, [JSON](pre_c18_evidence/exp_f6_dynamic_significance.json)) | Bounded candidate ranking (`B_spec = 4/20` slots) across supplied clusters | Recall of target cluster: `Uniform 0.250`, `MagnitudeNovelty 0.000`, `SignificanceCoupled 1.000`, `24/24` cluster flip. | **Scope:** Supplies coherence/leverage/interest clusters directly and scores using them — a **ranking fixture**, NOT organically acquired interests. |
+| **Exp F7** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_f7_end_to_end_autonomous_field.json)) | Batch-fitted Dual-Action field across 40 fixed host-wide sweeps with supplied pulse | **W1 Add:** `24/24` wake, `0.7893 -> 0.0014`. **W2 Rot:** `24/24` wake, `1.1553 -> 0.4896` (rank-limited on $\text{Im}(W_1)$). **W3 False Analogy:** `0/24` prospective false adopt. **W4 Quiet:** `0/24` orth FP, `0/24` `NoisyTV` FP (via conditional LOO $R^2$). | **Invalidated metric:** Grounded corruption (`0.000000`, `exp_f7_end_to_end_autonomous_field.cpp` ~line 296) literally subtracts the same evaluation from itself — tautologically zero, NOT empirical state-integrity verification (distinguish from the separate `0/24` prospective false-adoption check). **Scope:** Fits prespecified batches and runs 40 fixed host-wide sweeps with a supplied pulse and a single supplied probe selecting a candidate; avoids explicit destination `enqueue`, but is NOT a self-scheduling persistent field, native inquiry, or proof of recursively created opportunities. |
 
 ---
 
-## 4. Strongest Independent Recommendation Before Campaign 18
+## 3. Wave 2 — Intrinsic Trajectory-Shape Pilots (`Exp G1`–`Exp G4`)
 
-**Verdict:** Yes — **`Continuum-Q` (`c17/`) as a passive chart-lookup database is fundamentally incomplete.** Do **not** build Campaign 18 by simply bolting more mechanisms onto `c17/`. Instead, **reunite the two halves we accidentally separated** in a single clean, modular, VRAM-resident architecture:
+*Preserved at `archive/pre-c18-milestone2-cd7a66d` | Sources: [`research/pre_c18/wave2_flows/`](../research/pre_c18/wave2_flows/)*
 
-1. **Adopt the $\mathcal{B} \leftrightarrow \mathcal{S}$ Architecture (Grounded Manifold vs. Speculative Operator Field):**
-   - Preserve `C16–C17`'s **Grounded Belief Manifold $\mathcal{B}$** (Dual Woodbury fibers, exact LOO $R^2$, Debiased-OMP ossification immunity, immutable `anc_occ` anchors, calibrated abstention).
-   - Restore `V4`'s **continuously coupled endogenous dynamics** — NOT on raw noisy firing rates, but **in Operator Space $\mathcal{S}$** (where experienced operator shifts $\Delta \tau$, operator-space analogies $\tau_j - \tau_i$, and Dual-Action additive/multiplicative hypotheses propagate via intrinsic subspace coupling $C(\tau_m, \Delta \tau)$ with **zero host `enqueue`**!).
-2. **Enforce Strict Epistemic Hygiene Around Speculation:**
-   - Speculation in $\mathcal{S}$ (`grounded = 0`) is free to be bold, multi-hop (S2S chaining), and frequently wrong — **without ever mutating $\mathcal{B}$**.
-   - Prospective reality (either unsolicited attentional resonance on rare arriving events OR explicit counterfactual inquiry) is the **sole gatekeeper** promoting $\mathcal{S} \to \mathcal{B}$ or recording negative-direction suppression in $\mathcal{S}$.
----
+### Implemented Mechanism vs. Conceptual Proposal
+- **Proposed Principle:** Acquire trajectory-shape generators in a local orthonormal frame $(\hat{e}_1, \hat{e}_2, \hat{e}_3)$ (Frenet-Serret-like) to extrapolate patterns (e.g., `1,2,3,4 -> 11,12,13 -> 14`, arcs, spirals, helices) into unseen regions within one medium where observed states and speculative rollouts carry distinct provenance.
+- **Important Calibrations:** A discrete rank-limited Frenet-like frame has geometric degeneracies (zero velocity/curvature) and is equivariant under rigid transformations in the tested curve class, **not** universally coordinate-free. In `G2`/`G4`, operators/flows and resonant paths were preconstructed/planted rather than organically acquired.
 
-## 5. Wave 2 Extension — Intrinsic Trajectory-Shape Flows & Unified Provenance Medium (`Exp G1`–`Exp G4`)
+### Wave 2 Empirical Record & Calibrated Limitations
 
-*Milestone 1 (`Exp F1–F7`) is immutably preserved at tag `archive/pre-c18-milestone1-80ee6c2`.*
-
-To generalize beyond additive/multiplicative linear matrix maps and test Valentyn's trajectory-shape intuition (*acquiring the shape of an evolving activation trajectory — e.g., `1,2,3,4 -> 11,12,13 -> 14`, curved arcs, spirals, 3D helices — and applying it to unseen configurations inside ONE unified medium differentiated by epistemic provenance $\pi \in [0, 1]$*), we built and falsification-tested the **Intrinsic Flow-Shape Medium ($\mathcal{V}$-Field)** under [`research/pre_c18/wave2_flows/`](../research/pre_c18/wave2_flows/):
-
-### 5.1 Mathematical Generalization
-1. **Coordinate-Free Local Trajectory Geometry (Frenet-Serret Frame):** Expressing acquired flow generators in an intrinsic local orthonormal frame $(\hat{e}_1 = \text{unit velocity},\; \hat{e}_2 = \text{normal curvature},\; \hat{e}_3 = \text{binormal torsion})$ makes a transformation **invariant to ambient translation and orthogonal rotation in $\mathbb{R}^D$**.
-2. **One Unified Medium Differentiated by Provenance $\pi$ & Energy $e$:** Every activation packet carries $(z, \pi, e)$ where $\pi = 1$ (direct grounded experience) is immutable in silence, while speculative rollouts carry decaying provenance $\pi_{t+1} = \lambda_{\text{prov}} \pi_t < 1$ (preventing grounded corruption without requiring two separate physical architectures!).
-3. **Autonomous Relevance & Non-Exhaustive Guided Silence:** Flow relevance is discovered organically via **prefix-fit resonance** (zero predefined agenda), and closed-silence multi-hop rollouts are guided by **local subspace affinity** (avoiding exhaustive combinatorial enumeration).
-
-### 5.2 Wave 2 Empirical Results & Honest Controls
-
-| Exp & Host | Scientific Question | Key Quantitative Evidence | Honest Controls & Limits |
+| Exp & Host | What Was Actually Tested | Observed Raw Metrics | Critical Scope & Confounds |
 |---|---|---|---|
-| **Exp G1** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_g1_flow_shape_medium.json)) | Coordinate-free transfer of Linear Progression, Curved Arc, & Expanding Spiral to unseen regions/planes in $\mathbb{R}^{24}$ | **`VField`**: **`0.00000`** 2-step rollout MSE across all 3 geometries, **`24/24`** autonomous flow selection, **`0/24`** `NoisyTV` FP — vs. `MLP` exploding (`15.2–16.3`) and `Pers` (`0.067–0.113`). | Exact on constant-similarity curves; varying-curvature / noisy 3D stress test in G4. |
-| **Exp G2** (`lenobox`, `n=24`, [JSON](pre_c18_evidence/exp_g2_silence_resonance.json)) | Closed-silence 2-flow speculative chaining & unexpected resonance with distant grounded memory $M_{\text{distant}}$ | **`UnifiedFlowChain`**: **`24/24`** unexpected bridge discovery vs. **`0/24`** 1-flow & **`0/24`** random walk; **`0/24`** false bridges on 10 distractors; **`0.000000`** grounded ($\pi=1$) corruption across `964/1008` non-resonating paths. | Small 6-flow pool (`36` pairs); non-exhaustive `12/576` guided test in G4. |
-| **Exp G3 & G3b** (`x299`, [G3](pre_c18_evidence/exp_g3_prose_flow_check.json), [G3b](pre_c18_evidence/exp_g3b_prose_mean_control.json)) | **Reality Check + Confound Audit** on real `D=256` cached prose (`CONJ/LIN/HSTA/HSTB/SHUF`) | **Confound caught:** G3's raw drop on `SHUF` (`0.782 -> 0.512`) was regression-to-the-mean (`Mean3 = 0.505`). Yet against `Mean3`, 2-param `FrenetFlow` **beat `Mean3` on 3/4 structured prose streams** (`LIN 0.340 vs 0.399`, `HSTA 0.229 vs 0.277`, `HSTB 0.395 vs 0.426`) and **beat `GlobalMean` on `HSTA` (`0.229 vs 0.246`)** while failing on `SHUF` (`0.512 > 0.505`)! | `GlobalMean` still beat pure coordinate-free `FrenetFlow` on `CONJ`, `LIN`, `HSTB` — proving real-world cognition needs **both ambient grounded fibers AND intrinsic trajectory flows**. |
-| **Exp G4** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_g4_helix_and_guided_silence.json)) | Noisy 3D Helix (`sigma=0.04`) in unseen 3D subspace + Non-Exhaustive Guided Silence (`12` of `576` pairs) | **Noisy 3D Helix:** `Pers 0.0801` $\to$ `Frenet2D 0.0191` $\to$ **`Frenet3D_Torsion 0.0140`** (`5.7×`). **Guided 12/576 Silence:** `Uniform_12 = 0/24` vs. **`AffinityGuided_12 = 24/24`** (`0/24` distractor FP). | Demonstrates non-exhaustive affinity-guided silence resonance on structured subspaces; real multimodal generalization remains open. |
+| **Exp G1** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_g1_flow_shape_medium.json)) | Prefix extrapolation on presegmented linear, circular arc, & spiral curves in unseen regions/planes of $\mathbb{R}^{24}$ | `VField`: `0.00000` 2-step MSE across the 3 prescribed geometries, `24/24` prefix-fit match, `0/24` `NoisyTV` FP vs `MLP` (`15.2–16.3`) and `Pers` (`0.067–0.113`). | Supports intrinsic prefix extrapolation on clean prescribed constant-similarity curves from presegmented examples. Does **not** establish arbitrary distributed shapes, organic flow segmentation, or general nonlinear continuous-time closure. |
+| **Exp G2** (`lenobox`, `n=24`, [JSON](pre_c18_evidence/exp_g2_silence_resonance.json)) | 2-flow rollout chaining over 6 preconstructed flows toward a planted distant memory $M_{\text{distant}}$ | `UnifiedFlowChain`: `24/24` hit vs `0/24` 1-flow & `0/24` random walk; `0/24` false hits on 10 distractors; grounded array unwritten (`0.000000`). | Preconstructed flows and planted path in a small 36-pair pool; grounded array is read-only by construction. Not an organically acquired imagination engine. |
+| **Exp G3 & G3b** (`x299`, [G3](pre_c18_evidence/exp_g3_prose_flow_check.json), [G3b](pre_c18_evidence/exp_g3b_prose_mean_control.json)) | Local trajectory extrapolation vs `Mean3` and `GlobalMean` controls on cached `D=256` prose | **Confound caught:** `G3`'s drop on `SHUF` (`0.782 -> 0.512`) was regression-to-mean (`Mean3 = 0.505`). Against `Mean3`, 2-param `FrenetFlow` beat `Mean3` on `3/4` structured streams (`LIN 0.340 vs 0.399`, `HSTA 0.229 vs 0.277`, `HSTB 0.395 vs 0.426`) and beat `GlobalMean` on `1/4` (`HSTA 0.229 vs 0.246`), while `GlobalMean` beat `FrenetFlow` on `CONJ`, `LIN`, `HSTB`. | Valuable mean-control diagnostic showing ambient position baselines remain strong on stationary prose. Does **not** imply real-stream reflective speculation or broad real-world grounding. |
+| **Exp G4** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_g4_helix_and_guided_silence.json)) | Noisy 3D helix (`sigma=0.04`) extrapolation + affinity-guided 12/576 rollout selection on preconstructed flows | Noisy 3D helix: `Pers 0.0801`, `Frenet2D 0.0191`, `Frenet3D_Torsion 0.0140`. Guided `12/576`: `AffinityGuided_12 = 24/24` vs `Uniform_12 = 0/24` (`0/24` distractor FP). | Preconstructed flows and planted resonant path; illustrates support-guided pruning over exhaustive enumeration, not organic acquisition. |
 
 ---
 
-## 6. Wave 3 Extension — Distributed Activation Shapes, Frenet Stress-Test, & Continuous-Time Subspace-Localized Compositional Generators (`Exp H1`–`Exp H2`)
+## 4. Wave 3 — Conditional Distributed-Shape Composition & Blind Retrieval Pilots (`Exp H1`–`Exp H2`)
 
-*Milestone 2 (`Exp G1–G4`) is immutably preserved at tag `archive/pre-c18-milestone2-cd7a66d`.*
+*Preserved at `archive/pre-c18-milestone3-2a0f98b` | Sources: [`research/pre_c18/wave3_shapes/`](../research/pre_c18/wave3_shapes/)*
 
-Wave 3 directly challenged the discrete Frenet-Serret representation on the distinction between a *single point trajectory* and a *distributed activation shape* containing overlapping patterns, heterogeneous timescales, nonuniform temporal sampling, partial observation masking, and nonlinear coupling (`research/pre_c18/wave3_shapes/`).
+Wave 3 tested where discrete fixed-step Frenet breaks and piloted locally supported continuous-time generators integrated with RK2. **Critical distinction between what was implemented vs. proposed:**
 
-### 6.1 Where Discrete Frenet Breaks — and the More Fundamental Principle (`CT-Field`)
-1. **Honest Falsification of Discrete Frenet:** A discrete Frenet-Serret frame assumes uniform $\Delta t$ and a single dominant 1D curve. Under **nonuniform $\Delta t \in [0.25, 1.6]$** (`R1`), **unseen overlapping superpositions $A+B$** (`R2`), and **35% partial masking + observation noise** (`R3`), discrete Frenet degrades severely (`0.1115`, `0.0917`, `0.4544`).
-2. **Continuous-Time Subspace-Localized Compositional ODE Generators (`CT-Field`):** Instead of a discrete single-curve frame, each acquired transformation pattern $k$ is represented as a **continuous-time local vector-field generator** $\mathcal{L}_k(z) = U_k \big(A_k (U_k^\top z) + b_k\big)$ acting selectively on its acquired low-dimensional subspace $U_k \subset \mathbb{R}^D$, gated by local subspace affinity $g_k(z)$:
-   $$\dot{z} = \sum_k g_k(z)\,\mathcal{L}_k(z), \qquad z(t + \Delta t) = \text{RK2}\!\left(z(t), \Delta t\right).$$
-   - Because generators are **continuous-time**, arbitrary nonuniform $\Delta t$ is handled naturally by ODE integration.
-   - Because generators are **subspace-localized and additive in tangent space**, multiple acquired transformations act **selectively on overlapping parts** of a distributed activation shape and compose without cross-talk — even on combinations never experienced together (`A+B`).
-   - Because $\mathcal{L}_k$ is projected onto $U_k$, **partial masking and off-subspace noise** are naturally denoised rather than amplified.
+- **What `exp_h1_distributed_shapes_stress.cpp` Actually Implemented:**
+  - Fits dense affine rate matrices with **binary coordinate-axis masks** learned from velocity energy, using **separately supplied** `ZA`, `ZB`, and `ZNL` training trajectories on **disjoint fixed coordinate blocks** (`0..5`, `6..11`, etc.).
+  - It does **NOT** learn a generic orthonormal subspace $U_k$, does **NOT** discover factors in entangled mixtures, and does **NOT** establish equivariance under dense rotations.
+  - The nonlinear regime (`R4`) fits an **affine approximation** on the nonlinear trajectory — NOT a learned nonlinear generator.
+  - Composition in `R2` is **prefix-gated addition on disjoint coordinate support**, NOT genuine nonorthogonal interaction with interference.
+  - In `R3`, dimensions `6..15` (`10/24 ≈ 41.7%`) are masked out and error is scored **only on dimensions `0..5`** — NOT "35% arbitrary partial observation" and NOT reconstruction of missing components.
+  - **Comparator Confounds:** `GlobalDMD` concatenates separate trajectories into one sequence before fitting, introducing spurious cross-boundary derivative samples. The fixed-coefficient `Frenet2D` comparator ignores `dt` and is not a freshly optimized continuous-time/geometric baseline.
+- **What `exp_h2_blind_resonance_50mems.cpp` Actually Implemented:**
+  - Uses **12 hand-constructed** `LocalCT` generators (not acquired), an externally chosen `mems[0]` with active coordinate blocks `0` and `1`, and a planted `mems[1]` generated by `gens[0] + gens[2]` at `dt = 1.2` plus noise.
+  - Top-4 energy overlap necessarily includes both planted generators, then enumerates all `6` pairs × `2` durations (`12` rollouts) including the exact planted pair and duration; the `Random_15` comparator uses a different search space/time policy.
+  - The ranker receives **no target direction input** (a genuine positive property), but the experiment is **conditional support-guided retrieval on a deliberately realizable geometry** — NOT spontaneous initiation, learned generator discovery, scalable local resonance (it performs a full scan of all 49 memories per rollout), or an epistemically meaningful question. The grounded memory array is never written (zero corruption by construction), and random isotropic distractors are easy nulls.
 
-### 6.2 Wave 3 Empirical Results & Honest Competitors
+### Wave 3 Empirical Record (Historical Raw Values Preserved, Strictly Qualified)
 
-| Exp & Host | Scientific Question | Key Quantitative Evidence | Honest Competitors & Limits |
-|---|---|---|---|
-| **Exp H1** (`m5`, `n=24`, `D=24`, [JSON](pre_c18_evidence/exp_h1_distributed_shapes_stress.json)) | Stress-test `Persistence`, `Frenet2D`, `GlobalDMD`, and `CT_LocalField` across 5 regimes (`R1–R5`) | **`R1` Nonuniform $\Delta t$:** `Pers 0.1670`, `Frenet 0.1115`, **`GlobalDMD 0.0236`**, `CT_Local 0.0303`. **`R2` Unseen Overlap $A+B$:** `Pers 0.2269`, `Frenet 0.0917`, `GlobalDMD 0.1698`, **`CT_Local 0.0280`** (**`3.3×`** vs Frenet, **`6.1×`** vs GlobalDMD!). **`R3` 35% Partial Mask + Noise:** `Pers 1.0947`, `Frenet 0.4544`, `GlobalDMD 0.3013`, **`CT_Local 0.0850`** (**`5.3×`** vs Frenet, **`3.5×`** vs GlobalDMD!). **`R4` Nonlinear Tanh Oscillator:** `Pers 0.0341`, `Frenet 0.0264`, `GlobalDMD 0.1137` (blows up), **`CT_Local 0.0193`**. **`R5` NoisyTV FP:** **`0/24`**. | **Honest edge to simpler baseline:** On single-pattern nonuniform-$\Delta t$ orbit (`R1`), simpler **`GlobalDMD` (`0.0236`) slightly beat `CT_LocalField` (`0.0303`)** because global linear identification has lower variance when only one clean dynamics is present. `CT_LocalField` wins decisively once overlapping patterns, partial masking, or nonlinearity appear. |
-| **Exp H2** (`lenobox`, `n=24`, `D=24`, [JSON](pre_c18_evidence/exp_h2_blind_resonance_50mems.json)) | **Blind Closed-Silence Resonance** across **50 unlabeled grounded memories** (48 distractors + 1 hidden compositional bridge, ZERO target direction, 12 rollouts) | `SingleGen = 0/24`, `Random_15 = 2/24`, **`InteractingCT_12 = 24/24`** hidden bridge discovery; **`0/24`** false bridges across 48 distractors; **`0.000000`** grounded ($\pi=1$) corruption. | Synthetic 24D subspace structure; scaling to high-$D$ noisy real multimodal trajectories with learned (not orthogonalized) subspaces remains an open Campaign 18 challenge. |
+| Exp & Host | Observed Raw Metrics (Preserved Unchanged) | Calibrated Interpretation |
+|---|---|---|
+| **Exp H1** (`m5`, `n=24`, `D=24`, [JSON](pre_c18_evidence/exp_h1_distributed_shapes_stress.json)) | `R1` Nonuniform $\Delta t$: `Pers 0.1670`, `Frenet2D 0.1115`, `GlobalDMD 0.0236`, `CT_Local 0.0303`. `R2` Disjoint Overlap $A+B$: `Pers 0.2269`, `Frenet2D 0.0917`, `GlobalDMD 0.1698`, `CT_Local 0.0280`. `R3` Masked dims `6..15` (`10/24`), scored on `0..5`: `Pers 1.0947`, `Frenet2D 0.4544`, `GlobalDMD 0.3013`, `CT_Local 0.0850`. `R4` Nonlinear Tanh (affine approx): `Pers 0.0341`, `Frenet2D 0.0264`, `GlobalDMD 0.1137`, `CT_Local 0.0193`. `R5` NoisyTV FP: `0/24`. | **Conditional composition pilot only.** Superiority ratios are confounded by `GlobalDMD`'s cross-boundary concatenation and `Frenet2D`'s fixed-step assumption; **do not infer a decisive DMD falsification** (and note `GlobalDMD` still beat `CT_Local` on `R1`: `0.0236` vs `0.0303`). C18 must benchmark properly pooled within-episode transitions, matched capacity/regularization, Block/Mixture-DMD, and rotated/entangled overlapping supports with interference. |
+| **Exp H2** (`lenobox`, `n=24`, `D=24`, [JSON](pre_c18_evidence/exp_h2_blind_resonance_50mems.json)) | `SingleGen = 0/24`, `Random_15 = 2/24`, `InteractingCT_12 = 24/24`, `distractor_fp_48 = 0`, `grounded_corruption = 0`. | **Conditional support-guided retrieval** on hand-constructed generators and planted realizable geometry (no target direction supplied to ranker). Grounded corruption is zero by construction (array never written). Future controls require near-miss reachable distractors, false analogies, fair matched-budget priors, and prospective consequences. |
 
 ---
 
-## 7. Unified Synthesis & Handoff
+## 5. Reproducibility: Exact Compile/Run Commands & Data Provenance
 
-Across all three waves (`Exp F1–F7`, `Exp G1–G4`, `Exp H1–H2`), the evidence converges on **one integrated living medium** differentiated by epistemic provenance $\pi$ and energy $e$, combining:
-1. **Ambient Grounded Fibers ($\mathcal{B}$, $\pi = 1$):** Dual Woodbury local fibers + exact LOO $R^2$ + Debiased-OMP + immutable raw anchors (preserving `C16–C17` and handling stationary ambient structure where pure intrinsic flows lose to `GlobalMean`, as `Exp G3b` proved).
-2. **Continuous-Time Subspace-Localized Compositional Generators (`CT-Field`, $\pi < 1$):** Local ODE vector-field generators $\dot{z} = \sum_k g_k(z)\mathcal{L}_k(z)$ + operator-space perturbations $\Delta \tau$ (replacing discrete Frenet where nonuniform $\Delta t$, overlapping shapes, partial masking, and nonlinear composition matter).
-3. **Provenance-Gated Unified Dynamics $(z, \pi, e)$:** Allowing speculative trajectories and interacting transformations to coexist, compose, and trigger unexpected blind resonance with distant grounded memories during genuine closed silence — with **zero grounded corruption** and **earned 0 Hz quiet**.
+All 14 experiments are standalone C++17 CPU programs requiring only standard `<cmath>`, `<vector>`, `<random>`, `<fstream>`, `<algorithm>` (zero GPU or external library dependencies). From repository root:
 
-For the complete, self-contained **Campaign 18 Scientific Handoff** (full mathematical evolution, counterarguments, `V4` $\leftrightarrow$ `C15–C17` synthesis, taxonomy of prediction/imagination/speculation/questioning/understanding, alternative formulations, and concrete Campaign 18 architectural recommendation), see [`docs/CAMPAIGN_18_SCIENTIFIC_HANDOFF.md`](CAMPAIGN_18_SCIENTIFIC_HANDOFF.md).
+```bash
+# Wave 1 (m5 / lenobox / x299 CPU)
+g++ -O2 -std=c++17 research/pre_c18/exp_f1_competing_principles.cpp -o /tmp/exp_f1 && /tmp/exp_f1 docs/pre_c18_evidence/exp_f1_competing_principles.json
+g++ -O2 -std=c++17 research/pre_c18/exp_f2_zero_error_speculation.cpp -o /tmp/exp_f2 && /tmp/exp_f2 docs/pre_c18_evidence/exp_f2_zero_error_speculation.json
+g++ -O2 -std=c++17 research/pre_c18/exp_f3_real_prose_shifts.cpp -o /tmp/exp_f3 && /tmp/exp_f3 docs/pre_c18_evidence/exp_f3_real_prose_shifts.json
+g++ -O2 -std=c++17 research/pre_c18/exp_f4_dynamical_field.cpp -o /tmp/exp_f4 && /tmp/exp_f4 docs/pre_c18_evidence/exp_f4_dynamical_field.json
+g++ -O2 -std=c++17 research/pre_c18/exp_f5_prose_uncertainty_spec.cpp -o /tmp/exp_f5 && /tmp/exp_f5 docs/pre_c18_evidence/exp_f5_prose_uncertainty_spec.json
+g++ -O2 -std=c++17 research/pre_c18/exp_f6_dynamic_significance.cpp -o /tmp/exp_f6 && /tmp/exp_f6 docs/pre_c18_evidence/exp_f6_dynamic_significance.json
+g++ -O2 -std=c++17 research/pre_c18/exp_f7_end_to_end_autonomous_field.cpp -o /tmp/exp_f7 && /tmp/exp_f7 docs/pre_c18_evidence/exp_f7_end_to_end_autonomous_field.json
 
+# Wave 2 (m5 / lenobox / x299 CPU)
+g++ -O2 -std=c++17 research/pre_c18/wave2_flows/exp_g1_flow_shape_medium.cpp -o /tmp/exp_g1 && /tmp/exp_g1 docs/pre_c18_evidence/exp_g1_flow_shape_medium.json
+g++ -O2 -std=c++17 research/pre_c18/wave2_flows/exp_g2_silence_resonance.cpp -o /tmp/exp_g2 && /tmp/exp_g2 docs/pre_c18_evidence/exp_g2_silence_resonance.json
+g++ -O2 -std=c++17 research/pre_c18/wave2_flows/exp_g3_prose_flow_check.cpp -o /tmp/exp_g3 && /tmp/exp_g3 docs/pre_c18_evidence/exp_g3_prose_flow_check.json
+g++ -O2 -std=c++17 research/pre_c18/wave2_flows/exp_g3b_prose_mean_control.cpp -o /tmp/exp_g3b && /tmp/exp_g3b docs/pre_c18_evidence/exp_g3b_prose_mean_control.json
+g++ -O2 -std=c++17 research/pre_c18/wave2_flows/exp_g4_helix_and_guided_silence.cpp -o /tmp/exp_g4 && /tmp/exp_g4 docs/pre_c18_evidence/exp_g4_helix_and_guided_silence.json
+
+# Wave 3 (m5 / lenobox CPU)
+g++ -O2 -std=c++17 research/pre_c18/wave3_shapes/exp_h1_distributed_shapes_stress.cpp -o /tmp/exp_h1 && /tmp/exp_h1 docs/pre_c18_evidence/exp_h1_distributed_shapes_stress.json
+g++ -O2 -std=c++17 research/pre_c18/wave3_shapes/exp_h2_blind_resonance_50mems.cpp -o /tmp/exp_h2 && /tmp/exp_h2 docs/pre_c18_evidence/exp_h2_blind_resonance_50mems.json
+```
+
+### Real Prose Binary Data Provenance (`Exp F3`, `F5`, `G3`, `G3b` on `x299`)
+Cached `D=256` `float32` embedding streams from prior Campaigns 09–10 (`llama.cpp` cached prose worlds on `/mnt/work/v4_scratch/`):
+
+| Stream File | SHA-256 |
+|---|---|
+| `/mnt/work/v4_scratch/campaign09/real_prose_worlds/conj_prev.bin` | `176e63c3421f6441d5bafb7f80ce3aa8487976e3e3b25f4e3521a9717d3e3153` |
+| `/mnt/work/v4_scratch/campaign09/real_prose_worlds/conj_curr.bin` | `fdd89e30cd86b6d43301ff837bd63b9da5056dab93a43154016d8b165722e88f` |
+| `/mnt/work/v4_scratch/campaign09/real_prose_worlds/lin_prev.bin` | `176e63c3421f6441d5bafb7f80ce3aa8487976e3e3b25f4e3521a9717d3e3153` |
+| `/mnt/work/v4_scratch/campaign09/real_prose_worlds/lin_curr.bin` | `129993d465126c47cd5e750cc942e65cb1f7df441fdff4ebbe514331b9cfa1f9` |
+| `/mnt/work/v4_scratch/campaign09/real_prose_worlds/shuf_prev.bin` | `176e63c3421f6441d5bafb7f80ce3aa8487976e3e3b25f4e3521a9717d3e3153` |
+| `/mnt/work/v4_scratch/campaign09/real_prose_worlds/shuf_curr.bin` | `a7566a0ff660dbfb019cd8ae0a579064dc16bb209cf51e256f1ba0f80f9b0140` |
+| `/mnt/work/v4_scratch/campaign10/real_prose_inquiry/hist_a_prev.bin` | `30cb5588ef880baa6cec865c99469e652fbf51735f840fd6121e1313344f0a49` |
+| `/mnt/work/v4_scratch/campaign10/real_prose_inquiry/hist_a_curr.bin` | `811d5639ec2858cc4dedb89a2ed57aea5c1c1b47bea2cd58ff2367afd30b4c4f` |
+| `/mnt/work/v4_scratch/campaign10/real_prose_inquiry/hist_b_prev.bin` | `6edf39fb74f19f1cea690d5aa64900d8586b5ec0b901bdb2b2fb01f8c8e8b54f` |
+| `/mnt/work/v4_scratch/campaign10/real_prose_inquiry/hist_b_curr.bin` | `4c88f51a4732842214db749b59b52eb4671fd4ebc0532839c6dc79e902ed5a8b` |
+
+*(Note: `conj_prev.bin`, `lin_prev.bin`, and `shuf_prev.bin` share the identical base-context hash `176e63c3...`, as constructed in Campaign 09.)*
+
+---
+
+## 6. Durable Scientific Handoff
+
+For the complete, calibrated **Campaign 18 Scientific Handoff** — including the distinction between implemented pilots and proposed principles, honest counterarguments, `V4` $\leftrightarrow$ `C15–C17` heritage calibration, operational taxonomy of prediction/imagination/speculation/questioning/understanding, competitive alternatives, and Campaign 18 research priorities — see [`docs/CAMPAIGN_18_SCIENTIFIC_HANDOFF.md`](CAMPAIGN_18_SCIENTIFIC_HANDOFF.md).
