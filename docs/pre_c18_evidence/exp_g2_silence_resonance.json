@@ -1,0 +1,9 @@
+{
+  "exp": "pre_c18_exp_g2_silence_resonance",
+  "n_seeds": 24,
+  "hit_unified_chain": 24,
+  "hit_no_chain_1flow": 0,
+  "hit_random_walk": 0,
+  "distractor_fp": 0,
+  "grounded_corruption": 0
+}

@@ -1,0 +1,10 @@
+{
+  "exp": "pre_c18_exp_g1_flow_shape_medium",
+  "n_seeds": 24,
+  "regimes": [
+    {"name":"linear_prog","auto_select":24,"mse_pers":0.0666667,"mse_mlp":15.4652,"mse_vfield":1.04059e-13},
+    {"name":"curved_arc","auto_select":24,"mse_pers":0.0796572,"mse_mlp":15.2063,"mse_vfield":8.94951e-13},
+    {"name":"exp_spiral","auto_select":24,"mse_pers":0.11269,"mse_mlp":16.3116,"mse_vfield":1.44771e-12}
+  ],
+  "noisytv_fp": 0
+}

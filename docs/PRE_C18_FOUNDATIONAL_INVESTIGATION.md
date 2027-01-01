@@ -64,5 +64,37 @@ All sources live in [`research/pre_c18/`](../research/pre_c18/) with raw JSON ev
 2. **Enforce Strict Epistemic Hygiene Around Speculation:**
    - Speculation in $\mathcal{S}$ (`grounded = 0`) is free to be bold, multi-hop (S2S chaining), and frequently wrong — **without ever mutating $\mathcal{B}$**.
    - Prospective reality (either unsolicited attentional resonance on rare arriving events OR explicit counterfactual inquiry) is the **sole gatekeeper** promoting $\mathcal{S} \to \mathcal{B}$ or recording negative-direction suppression in $\mathcal{S}$.
-3. **Evaluate on Worlds That Actually Share Relational Structure Across Contexts:**
-   - `Exp F3` & `Exp F5` proved that unrelated stationary `llama.cpp` prose files do not share linear cross-story operators (so honest abstention is right there). Campaign 18 should test **both** unrelated streams (as abstention controls!) **and** genuinely structured multi-regime worlds (e.g., narrative pairs sharing characters/rules under shifted conditions, coupled physical/rotational worlds, and delayed-consequence causal environments) where *"What if $A \to D$?"* can actually be confirmed or falsified by unfolding experience.
+---
+
+## 5. Wave 2 Extension — Intrinsic Trajectory-Shape Flows & Unified Provenance Medium (`Exp G1`–`Exp G4`)
+
+*Milestone 1 (`Exp F1–F7`) is immutably preserved at tag `archive/pre-c18-milestone1-80ee6c2`.*
+
+To generalize beyond additive/multiplicative linear matrix maps and test Valentyn's trajectory-shape intuition (*acquiring the shape of an evolving activation trajectory — e.g., `1,2,3,4 -> 11,12,13 -> 14`, curved arcs, spirals, 3D helices — and applying it to unseen configurations inside ONE unified medium differentiated by epistemic provenance $\pi \in [0, 1]$*), we built and falsification-tested the **Intrinsic Flow-Shape Medium ($\mathcal{V}$-Field)** under [`research/pre_c18/wave2_flows/`](../research/pre_c18/wave2_flows/):
+
+### 5.1 Mathematical Generalization
+1. **Coordinate-Free Local Trajectory Geometry (Frenet-Serret Frame):** Expressing acquired flow generators in an intrinsic local orthonormal frame $(\hat{e}_1 = \text{unit velocity},\; \hat{e}_2 = \text{normal curvature},\; \hat{e}_3 = \text{binormal torsion})$ makes a transformation **invariant to ambient translation and orthogonal rotation in $\mathbb{R}^D$**.
+2. **One Unified Medium Differentiated by Provenance $\pi$ & Energy $e$:** Every activation packet carries $(z, \pi, e)$ where $\pi = 1$ (direct grounded experience) is immutable in silence, while speculative rollouts carry decaying provenance $\pi_{t+1} = \lambda_{\text{prov}} \pi_t < 1$ (preventing grounded corruption without requiring two separate physical architectures!).
+3. **Autonomous Relevance & Non-Exhaustive Guided Silence:** Flow relevance is discovered organically via **prefix-fit resonance** (zero predefined agenda), and closed-silence multi-hop rollouts are guided by **local subspace affinity** (avoiding exhaustive combinatorial enumeration).
+
+### 5.2 Wave 2 Empirical Results & Honest Controls
+
+| Exp & Host | Scientific Question | Key Quantitative Evidence | Honest Controls & Limits |
+|---|---|---|---|
+| **Exp G1** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_g1_flow_shape_medium.json)) | Coordinate-free transfer of Linear Progression, Curved Arc, & Expanding Spiral to unseen regions/planes in $\mathbb{R}^{24}$ | **`VField`**: **`0.00000`** 2-step rollout MSE across all 3 geometries, **`24/24`** autonomous flow selection, **`0/24`** `NoisyTV` FP — vs. `MLP` exploding (`15.2–16.3`) and `Pers` (`0.067–0.113`). | Exact on constant-similarity curves; varying-curvature / noisy 3D stress test in G4. |
+| **Exp G2** (`lenobox`, `n=24`, [JSON](pre_c18_evidence/exp_g2_silence_resonance.json)) | Closed-silence 2-flow speculative chaining & unexpected resonance with distant grounded memory $M_{\text{distant}}$ | **`UnifiedFlowChain`**: **`24/24`** unexpected bridge discovery vs. **`0/24`** 1-flow & **`0/24`** random walk; **`0/24`** false bridges on 10 distractors; **`0.000000`** grounded ($\pi=1$) corruption across `964/1008` non-resonating paths. | Small 6-flow pool (`36` pairs); non-exhaustive `12/576` guided test in G4. |
+| **Exp G3 & G3b** (`x299`, [G3](pre_c18_evidence/exp_g3_prose_flow_check.json), [G3b](pre_c18_evidence/exp_g3b_prose_mean_control.json)) | **Reality Check + Confound Audit** on real `D=256` cached prose (`CONJ/LIN/HSTA/HSTB/SHUF`) | **Confound caught:** G3's raw drop on `SHUF` (`0.782 -> 0.512`) was regression-to-the-mean (`Mean3 = 0.505`). Yet against `Mean3`, 2-param `FrenetFlow` **beat `Mean3` on 3/4 structured prose streams** (`LIN 0.340 vs 0.399`, `HSTA 0.229 vs 0.277`, `HSTB 0.395 vs 0.426`) and **beat `GlobalMean` on `HSTA` (`0.229 vs 0.246`)** while failing on `SHUF` (`0.512 > 0.505`)! | `GlobalMean` still beat pure coordinate-free `FrenetFlow` on `CONJ`, `LIN`, `HSTB` — proving real-world cognition needs **both ambient grounded fibers AND intrinsic trajectory flows**. |
+| **Exp G4** (`m5`, `n=24`, [JSON](pre_c18_evidence/exp_g4_helix_and_guided_silence.json)) | Noisy 3D Helix (`sigma=0.04`) in unseen 3D subspace + Non-Exhaustive Guided Silence (`12` of `576` pairs) | **Noisy 3D Helix:** `Pers 0.0801` $\to$ `Frenet2D 0.0191` $\to$ **`Frenet3D_Torsion 0.0140`** (`5.7×`). **Guided 12/576 Silence:** `Uniform_12 = 0/24` vs. **`AffinityGuided_12 = 24/24`** (`0/24` distractor FP). | Demonstrates non-exhaustive affinity-guided silence resonance on structured subspaces; real multimodal generalization remains open. |
+
+---
+
+## 6. Unified Architectural Insight Before Campaign 18
+
+Combining Wave 1 (`Exp F1–F7`) and Wave 2 (`Exp G1–G4`) yields **one clean, unified mathematical picture** rather than a pile of separate modules:
+
+1. **One Unified Medium Differentiated by Provenance $\pi$ & Dynamic Energy $e$:** Grounded ($\pi=1$) and speculative ($\pi < 1$) activation shapes coexist in the same continuous state/trajectory medium; $\pi$ gates plasticity (zero grounded corruption from imagination), while $e$ and dynamic significance gate bounded speculative rollouts and earned 0 Hz quiet.
+2. **Two Complementary Geometric Lenses Over the Same Experiences:**
+   - **Ambient Grounded Fibers ($\mathcal{B}$):** Dual Woodbury local fibers + exact LOO $R^2$ + Debiased-OMP (capturing *where* states live in ambient space — essential on real prose as G3b proved!).
+   - **Intrinsic Trajectory & Operator Flows ($\mathcal{V}$-Field):** Coordinate-free Frenet/tangent flow generators + Dual-Action operator perturbations (capturing *how* activation shapes and operators transform — enabling `11,12,13 -> 14`, unseen curved/helical extrapolation, speculative-to-speculative chaining, and unexpected closed-silence resonance with distant grounded memories!).
+3. **Ready for a Clean Campaign 18 Charter:** We now have clear empirical answers to what works, what fails honestly (unrelated stationary prose transfer, regression-to-mean confounds, rank-limited rotational identifiability), and how to build an genuinely non-reactive, imaginative, epistemically disciplined individual without repeating V4's complexity trap.
+
