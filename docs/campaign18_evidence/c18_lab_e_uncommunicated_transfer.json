@@ -1,0 +1,6 @@
+{
+  "lab": "C18-E_uncommunicated_imagination_transfer",
+  "n_seeds": 32,
+  "M3_1shot_cf_mse": {"ArmA_UncommImag": 0.000274, "ArmB_NoImag": 0.017317, "Direct1ShotRidge": 0.003916},
+  "ArmA_gt2x_wins": 32
+}

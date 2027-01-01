@@ -1,0 +1,61 @@
+{
+  "archive_dir": "/mnt/work/v4_scratch/c18_archive",
+  "count": 11,
+  "checkpoints": [
+    {
+      "file": "imagina01_final.ch03",
+      "bytes": 24026620,
+      "sha256": "31fda675643438f3a289866f165587cefdebe02f0c8bfbcf53922c58c24802cd"
+    },
+    {
+      "file": "imagina01_m00.ch03",
+      "bytes": 24026620,
+      "sha256": "c4ea2ea845e3754be41c590cc6e20822cd1952b65236b19cfc5ba0edb6974fb9"
+    },
+    {
+      "file": "imagina01_m015.ch03",
+      "bytes": 24026620,
+      "sha256": "25eedc4f33c90cddc52f8ce4c9fd68f77b1a6223bac348048ef134493bc106c0"
+    },
+    {
+      "file": "imagina01_m030.ch03",
+      "bytes": 24026620,
+      "sha256": "99ff2966cdc15ffffb18031447b5cdec3a9bf631a1e4c1c99c7481c00f41aea0"
+    },
+    {
+      "file": "imagina01_m060.ch03",
+      "bytes": 24026620,
+      "sha256": "262144f6834c0f1e7648f45ada272f89615c0edbdc63e9f0c7fcc9e1a8a84144"
+    },
+    {
+      "file": "imagina01_m090.ch03",
+      "bytes": 24026620,
+      "sha256": "e6dca8f4bfe7758359229c4fe44e8b6cad9c9c7c62652a1812743edfeeba2c80"
+    },
+    {
+      "file": "imagina01_m120.ch03",
+      "bytes": 24026620,
+      "sha256": "aeee4d3800f9f0c2cbd9b16d04668854cfebdef0c31d18af8f50c77f17bea881"
+    },
+    {
+      "file": "imagina01_m150.ch03",
+      "bytes": 24026620,
+      "sha256": "77f25585512110893a27e638a7750906fcdf24183e7509a553a057149f029520"
+    },
+    {
+      "file": "imagina01_m180.ch03",
+      "bytes": 24026620,
+      "sha256": "385ec745688190418530cb7b819eeb8c25aa3762b44f7c52e84c2ff25c16da46"
+    },
+    {
+      "file": "imagina01_m210.ch03",
+      "bytes": 24026620,
+      "sha256": "571f9135197a78a7dcde5eb631b89e49283f263f198d158c1f43a267c4cbe3a4"
+    },
+    {
+      "file": "imagina01_m240.ch03",
+      "bytes": 24026620,
+      "sha256": "9d6db022eb95545ff485eeabb995c3493f9eebec8dacf3ef3e01d4a9cffc50b7"
+    }
+  ]
+}

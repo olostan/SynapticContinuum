@@ -1,0 +1,11 @@
+{
+  "lab": "C18-C_real_prose_imagination",
+  "streams": [
+    {"name": "CONJ", "GlobalMean": 0.001537, "Mean3": 0.002213, "DualRidge": 0.001304, "MultiChartShadow": 0.001299, "LOO_R2": 0.161494, "switch_rate": 0.041667},
+    {"name": "LIN", "GlobalMean": 0.001033, "Mean3": 0.001573, "DualRidge": 0.000839, "MultiChartShadow": 0.000840, "LOO_R2": 0.149003, "switch_rate": 0.041667},
+    {"name": "HSTA", "GlobalMean": 0.000947, "Mean3": 0.001091, "DualRidge": 0.000587, "MultiChartShadow": 0.000581, "LOO_R2": 0.392304, "switch_rate": 0.074074},
+    {"name": "HSTB", "GlobalMean": 0.001364, "Mean3": 0.001667, "DualRidge": 0.000875, "MultiChartShadow": 0.000874, "LOO_R2": 0.386297, "switch_rate": 0.004630},
+    {"name": "SHUF", "GlobalMean": 0.001541, "Mean3": 0.002013, "DualRidge": 0.001596, "MultiChartShadow": 0.001596, "LOO_R2": -0.019665, "switch_rate": 0.000000},
+    {"name": "INTERLEAVED_4STORY", "GlobalMean": 0.002017, "Mean3": 0.001758, "DualRidge": 0.001504, "MultiChartShadow": 0.001266, "LOO_R2": 0.499352, "switch_rate": 0.661232}
+  ]
+}

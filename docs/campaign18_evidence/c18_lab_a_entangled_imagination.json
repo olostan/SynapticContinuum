@@ -1,0 +1,8 @@
+{
+  "lab": "C18-A_entangled_imagination",
+  "n_seeds": 24, "D": 24,
+  "R1_single_rotated": {"Pers": 0.013226, "PooledBlockDMD": 0.011382, "CT_AxisMask": 0.010196, "ShadowRNN": 0.012458, "KoopmanLie": 0.013105},
+  "R2_novel_overlap_AB": {"Pers": 0.032823, "PooledBlockDMD": 0.023027, "CT_AxisMask": 0.023867, "ShadowRNN": 0.024565, "KoopmanLie": 0.031939},
+  "R3_noncommutative_bracket": {"mean_abs_cos": 0.032685, "hits_gt_085": 0},
+  "R4_noisy_tv_fp": 0
+}
