@@ -1,0 +1,9 @@
+{
+  "exp": "pre_c18_exp_f1_competing_principles",
+  "n_seeds": 24,
+  "r1_mse": {"c17_peer":0.800075,"rand_spec":0.895675,"cand1_dual_space":0.00488631,"cand2_factor_graph":0.00171001,"cand3_neural":1.79488},
+  "r1_cos": {"c17_peer":0.7853,"rand_spec":0.765036,"cand1_dual_space":0.998889,"cand2_factor_graph":0.99963},
+  "r2_false_analogy_corruption": {"cand1_dual_space":0,"cand2_factor_graph":0.804344,"cand3_neural":1.27858},
+  "r3_unrelated_fp_wake": {"cand1":0,"cand2":0},
+  "r4_noisy_fp_spec": {"cand1":2,"cand2":0}
+}

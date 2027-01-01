@@ -1,0 +1,10 @@
+{
+  "exp": "pre_c18_exp_f5_prose_uncertainty_spec",
+  "streams": [
+    {"name":"CONJ","base_24":0.353941,"unc_gated_spec":0.353941,"best_peer":"NONE","delta":0},
+    {"name":"LIN","base_24":0.22828,"unc_gated_spec":0.22828,"best_peer":"NONE","delta":0},
+    {"name":"HSTA","base_24":0.163763,"unc_gated_spec":0.163763,"best_peer":"NONE","delta":0},
+    {"name":"HSTB","base_24":0.224421,"unc_gated_spec":0.224421,"best_peer":"NONE","delta":0},
+    {"name":"SHUF","base_24":0.416946,"unc_gated_spec":0.40838,"best_peer":"CONJ","delta":-0.00856638}
+  ]
+}

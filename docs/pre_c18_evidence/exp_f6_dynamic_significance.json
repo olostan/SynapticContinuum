@@ -1,0 +1,8 @@
+{
+  "exp": "pre_c18_exp_f6_dynamic_significance",
+  "n_seeds": 24,
+  "recall_uniform": 0.25,
+  "recall_magnitude_novelty": 0,
+  "recall_significance_coupled": 1,
+  "history_flip_ok": 24
+}

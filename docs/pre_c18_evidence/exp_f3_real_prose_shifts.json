@@ -1,0 +1,10 @@
+{
+  "exp": "pre_c18_exp_f3_real_prose_shifts",
+  "streams": [
+    {"name":"CONJ","base_early":0.293321,"spec_op_shift":0.293384,"spec_convex_blend":0.293321,"spec_rand":0.293321,"winner":"BaseEarly"},
+    {"name":"LIN","base_early":0.189959,"spec_op_shift":0.189959,"spec_convex_blend":0.189959,"spec_rand":0.189959,"winner":"BaseEarly"},
+    {"name":"HSTA","base_early":0.109006,"spec_op_shift":0.109006,"spec_convex_blend":0.109006,"spec_rand":0.109006,"winner":"BaseEarly"},
+    {"name":"HSTB","base_early":0.185494,"spec_op_shift":0.18602,"spec_convex_blend":0.185494,"spec_rand":0.185494,"winner":"BaseEarly"},
+    {"name":"SHUF","base_early":0.40866,"spec_op_shift":0.419109,"spec_convex_blend":0.405857,"spec_rand":0.40866,"winner":"ConvexBlend"}
+  ]
+}

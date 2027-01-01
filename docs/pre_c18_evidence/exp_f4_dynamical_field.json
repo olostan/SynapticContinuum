@@ -1,0 +1,7 @@
+{
+  "exp": "pre_c18_exp_f4_dynamical_field_and_boundary",
+  "n_seeds": 24,
+  "part_a": {"m1_woke":24,"m1_cos":1,"m2_woke":24,"m2_cos":1,"orth_fp":0,"earned_quiet":24},
+  "part_b": {"b_corrupt":0,"repeat_rate":0.175,"damped_quiet":24},
+  "part_c": {"add_on_add":1,"mul_on_add":0.470885,"add_on_rot":0.296087,"mul_on_rot":0.703953}
+}
