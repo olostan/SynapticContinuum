@@ -1,0 +1,12 @@
+{
+  "exp": "pre_c18_exp_f2_zero_error_speculation",
+  "n_seeds": 24,
+  "cos_1hop_op": 0.993975,
+  "cos_1hop_rand": 0.626099,
+  "hit_1hop_op": 24,
+  "cos_2hop_s2s": 0.990265,
+  "cos_2hop_rand": 0.496619,
+  "hit_2hop_s2s": 24,
+  "hit_2hop_no_s2s": 0,
+  "grounded_b_corruption": 0
+}

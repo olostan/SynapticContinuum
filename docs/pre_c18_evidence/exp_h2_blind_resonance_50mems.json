@@ -1,0 +1,9 @@
+{
+  "exp": "pre_c18_exp_h2_blind_resonance_50mems",
+  "n_seeds": 24,
+  "hit_single_gen": 0,
+  "hit_random_15": 2,
+  "hit_interacting_ct_12": 24,
+  "distractor_fp_48": 0,
+  "grounded_corruption": 0
+}

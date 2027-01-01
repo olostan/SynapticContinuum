@@ -1,0 +1,6 @@
+{
+  "exp": "pre_c18_exp_g4_helix_and_guided_silence",
+  "n_seeds": 24,
+  "part_a_helix": {"pers":0.080115,"frenet2d":0.0190865,"frenet3d_torsion":0.0139558},
+  "part_b_guided_12_of_576": {"uniform":0,"affinity_guided":24,"distractor_fp":0}
+}

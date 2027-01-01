@@ -1,0 +1,10 @@
+{
+  "exp": "pre_c18_exp_g3b_prose_mean_control",
+  "streams": [
+    {"name":"CONJ","pers":0.869171,"mean3":0.570524,"global_mean":0.392499,"frenet_flow":0.573385},
+    {"name":"LIN","pers":0.6945,"mean3":0.399149,"global_mean":0.26051,"frenet_flow":0.339452},
+    {"name":"HSTA","pers":0.58837,"mean3":0.276573,"global_mean":0.246037,"frenet_flow":0.228924},
+    {"name":"HSTB","pers":0.808245,"mean3":0.426017,"global_mean":0.342991,"frenet_flow":0.394962},
+    {"name":"SHUF","pers":0.782194,"mean3":0.5051,"global_mean":0.389702,"frenet_flow":0.512185}
+  ]
+}

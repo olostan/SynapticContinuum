@@ -1,0 +1,9 @@
+{
+  "exp": "pre_c18_exp_h1_distributed_shapes_stress",
+  "n_seeds": 24,
+  "r1_nonunif_dt": {"pers":0.167041,"frenet2d":0.111479,"dmd":0.0236465,"ct_local":0.0302908},
+  "r2_unseen_overlap": {"pers":0.226901,"frenet2d":0.0916941,"dmd":0.169834,"ct_local":0.027998},
+  "r3_partial_noisy": {"pers":1.09471,"frenet2d":0.454402,"dmd":0.301314,"ct_local":0.0849799},
+  "r4_nonlinear_tanh": {"pers":0.034117,"frenet2d":0.0263836,"dmd":0.113674,"ct_local":0.0192895},
+  "r5_noisytv_fp": 0
+}

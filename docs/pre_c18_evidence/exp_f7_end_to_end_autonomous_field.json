@@ -1,0 +1,8 @@
+{
+  "exp": "pre_c18_exp_f7_end_to_end_autonomous_field",
+  "n_seeds": 24,
+  "w1_additive": {"woke":24,"base_mse":0.789261,"auto_mse":0.00137286},
+  "w2_rotational": {"woke":24,"base_mse":1.15528,"auto_mse":0.489565},
+  "w3_false_analogy": {"b_corrupt":0,"false_adopt":0},
+  "w4_quiet": {"orth_fp":0,"noisy_fp":0}
+}

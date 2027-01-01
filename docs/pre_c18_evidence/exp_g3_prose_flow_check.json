@@ -1,0 +1,10 @@
+{
+  "exp": "pre_c18_exp_g3_prose_flow_check",
+  "streams": [
+    {"name":"CONJ","c1":-0.516426,"c2":0.287407,"mse_pers":0.869172,"mse_mom":2.62839,"mse_flow":0.573385},
+    {"name":"LIN","c1":-0.712661,"c2":0.131332,"mse_pers":0.6945,"mse_mom":2.37595,"mse_flow":0.339452},
+    {"name":"HSTA","c1":-0.499296,"c2":0.642143,"mse_pers":0.58837,"mse_mom":1.74871,"mse_flow":0.228924},
+    {"name":"HSTB","c1":-0.485741,"c2":0.530762,"mse_pers":0.808245,"mse_mom":2.45368,"mse_flow":0.394962},
+    {"name":"SHUF","c1":-0.523476,"c2":0.286114,"mse_pers":0.782194,"mse_mom":2.34402,"mse_flow":0.512185}
+  ]
+}
