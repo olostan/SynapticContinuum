@@ -129,10 +129,35 @@ inline bool validate_snapshot(const CQHostSnapshot& s, int expected_K, std::stri
     if (s.num_gens < 0 || s.num_gens > MAX_GENS) return fail("num_gens out of bounds");
     if (s.q_curr_len < 0 || s.q_curr_len > K) return fail("q_curr_len out of bounds");
     if (s.q_next_len < 0 || s.q_next_len > K) return fail("q_next_len out of bounds");
+    if (!std::isfinite(s.cfg.new_chart_dist2) || !(s.cfg.new_chart_dist2 > 0.0f) ||
+        !std::isfinite(s.cfg.ridge_lambda) || !(s.cfg.ridge_lambda > 0.0f) ||
+        !std::isfinite(s.cfg.rbf_beta) || s.cfg.rbf_beta < 0.0f ||
+        !std::isfinite(s.cfg.rbf_sigma) || !(s.cfg.rbf_sigma > 0.0f) ||
+        !std::isfinite(s.cfg.rashomon_fit_tol) || !std::isfinite(s.cfg.rashomon_disagree_min) ||
+        !std::isfinite(s.cfg.loo_r2_struct_min) || !std::isfinite(s.cfg.buried_var_thresh) ||
+        !std::isfinite(s.cfg.twin_cos_thresh) || !std::isfinite(s.cfg.claim_half_life_s) ||
+        !std::isfinite(s.cfg.h_decay_tau_s) || !(s.cfg.h_decay_tau_s > 0.0f))
+        return fail("invalid or non-finite CQConfig");
     if (!all_finite_f(s.h_live, D) || !all_finite_f(s.source_cred, MAX_SOURCES) || !all_finite_f(s.lsh_proj, 6 * D))
         return fail("non-finite scalar/context arrays");
 
-    if ((int)s.role.size() != K || (int)s.center.size() != K * D || (int)s.rivals.size() != K * MAX_RIVALS)
+    // Verify ALL vector sizes BEFORE indexing any element!
+    const size_t ksz = (size_t)K;
+    if (s.role.size() != ksz || s.kmode.size() != ksz || s.trunk_id.size() != ksz ||
+        s.twin_idx.size() != ksz || s.adopted_peer.size() != ksz ||
+        s.anc_count.size() != ksz || s.anc_head.size() != ksz ||
+        s.center.size() != ksz * D || s.b_mean.size() != ksz * D ||
+        s.anc_x.size() != ksz * N_ANC * D || s.anc_y.size() != ksz * N_ANC * D ||
+        s.anc_occ.size() != ksz * N_ANC ||
+        s.alpha.size() != ksz * N_ANC * D || s.Kinv.size() != ksz * N_ANC * N_ANC ||
+        s.train_mse.size() != ksz || s.loo_r2.size() != ksz ||
+        s.transfer_conf.size() != ksz || s.transfer_ref.size() != ksz ||
+        s.gate_w.size() != ksz * D || s.gate_bias.size() != ksz ||
+        s.rivals.size() != ksz * MAX_RIVALS ||
+        s.nbr_ids.size() != ksz * MAX_NBR || s.nbr_cnt.size() != ksz ||
+        s.q_curr.size() != ksz || s.q_next.size() != ksz || s.in_q_next.size() != ksz ||
+        s.trunks.size() != (size_t)P_MAX || s.gens.size() != (size_t)MAX_GENS ||
+        s.inq.size() != (size_t)MAX_INQ)
         return fail("vector size mismatch");
     if (!all_finite_f(s.center.data(), s.center.size()) || !all_finite_f(s.b_mean.data(), s.b_mean.size()) ||
         !all_finite_f(s.anc_x.data(), s.anc_x.size()) || !all_finite_f(s.anc_y.data(), s.anc_y.size()) ||
@@ -181,20 +206,29 @@ inline bool validate_snapshot(const CQHostSnapshot& s, int expected_K, std::stri
     }
 
     for (int p = 0; p < P_MAX; ++p) {
-        if (!all_finite_f(s.trunks[p].center, D) || !all_finite_f(s.trunks[p].b, D) ||
+        if (s.trunks[p].active > 1 || !std::isfinite(s.trunks[p].rho) || !std::isfinite(s.trunks[p].err_ema) ||
+            !all_finite_f(s.trunks[p].center, D) || !all_finite_f(s.trunks[p].b, D) ||
             !all_finite_f(s.trunks[p].W, D * D))
-            return fail("non-finite trunk");
+            return fail("invalid or non-finite trunk");
     }
     for (int g = 0; g < MAX_GENS; ++g) {
-        if (!all_finite_f(s.gens[g].dc, D) || !all_finite_f(s.gens[g].db, D) || !std::isfinite(s.gens[g].gain))
-            return fail("non-finite generator");
+        if (s.gens[g].kind > GEN_EXC || s.gens[g].grounded > 1 ||
+            s.gens[g].src_a < -1 || s.gens[g].src_a >= K || s.gens[g].src_b < -1 || s.gens[g].src_b >= K ||
+            !all_finite_f(s.gens[g].dc, D) || !all_finite_f(s.gens[g].db, D) ||
+            !std::isfinite(s.gens[g].gain) || !std::isfinite(s.gens[g].db_norm) || !std::isfinite(s.gens[g].created_ms))
+            return fail("invalid or non-finite generator");
     }
     for (int i = 0; i < MAX_INQ; ++i) {
         const auto& q = s.inq[i];
+        if (q.status > REQ_RESOLVED_INTERNALLY || q.origin > INQ_COMP_GAP) return fail("invalid inquiry enum");
         if (q.status != REQ_EMPTY) {
             if (q.chart_id < 0 || q.chart_id >= K) return fail("inquiry chart_id out of bounds");
-            if (!all_finite_f(q.query_x, D) || !all_finite_f(q.query_dir, D) || !all_finite_f(q.resp_y, D))
-                return fail("non-finite inquiry vectors");
+            if (q.rival_peer < -1 || q.rival_peer >= K) return fail("inquiry rival_peer out of bounds");
+            if (q.twin_id < -1 || q.twin_id >= K) return fail("inquiry twin_id out of bounds");
+            if (!std::isfinite(q.urgency) || !std::isfinite(q.doubt) ||
+                !std::isfinite(q.created_ms) || !std::isfinite(q.last_asked_ms) || !std::isfinite(q.resolved_ms) ||
+                !all_finite_f(q.query_x, D) || !all_finite_f(q.query_dir, D) || !all_finite_f(q.resp_y, D))
+                return fail("non-finite inquiry fields");
         }
     }
     return true;

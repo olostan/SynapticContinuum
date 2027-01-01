@@ -7,6 +7,7 @@
 #include "cq_types.hpp"
 #include "cq_math.cuh"
 #include "cq_checkpoint.hpp"
+#include "cq_inquiry_tx.hpp"
 #include <cuda_runtime.h>
 #include <algorithm>
 #include <cmath>
@@ -238,85 +239,84 @@ public:
         rashomon_opens_total += cnts[0];
         retro_refutes_total += cnts[1];
 
-        // Emit native inquiries ONLY when GPU commit opened a new Rashomon rival!
-        if (cnts[0] > 0) sync_new_inquiries_from_gpu(qlen);
+        // Sync host inquiries from actual GPU commit receipts (both new admissions AND internal refutations!)
+        if (cnts[0] > 0 || cnts[1] > 0) sync_inquiries_from_gpu(qlen);
         return qlen;
     }
 
     // Strictly honors the learner's chosen counterfactual query q* with true world observation y_resp!
-    // Resolves H1 vs H2, updates Beta transfer reliability, and triggers Cascading Epistemic Reopening!
+    // Post-review hardening: validates live device rival BEFORE mutating state (rejects stale/refuted answers
+    // with zero side effects), writes ONE verified anchor with a unique monotonic anc_occ ID.
     bool answer_inquiry(uint64_t req_id, const float* y_resp, int source_id = 0) {
-        int slot = -1;
+        if (!y_resp || !all_finite_f(y_resp, D)) return false;
+        int pre_slot = -1;
         for (int i = 0; i < MAX_INQ; ++i)
             if (inq[i].req_id == req_id && (inq[i].status == REQ_OPEN || inq[i].status == REQ_WAITING)) {
-                slot = i; break;
+                pre_slot = i; break;
             }
-        if (slot < 0) return false;
+        if (pre_slot < 0) return false;
+        int k = inq[pre_slot].chart_id;
+        int p = inq[pre_slot].rival_peer;
+        if (k < 0 || k >= cfg.K || p < 0 || p >= cfg.K) return false;
+
+        std::vector<RashomonRival> rvs(MAX_RIVALS);
+        cudaMemcpy(rvs.data(), &dev.rivals[k * MAX_RIVALS], MAX_RIVALS * sizeof(RashomonRival), cudaMemcpyDeviceToHost);
+        int slot = -1, rslot = -1;
+        if (!validate_live_inquiry_for_answer(req_id, cfg.K, inq, rvs.data(), slot, rslot)) {
+            return false; // Fail-closed: rival already refuted/resolved -> zero side effects!
+        }
+
         auto& q = inq[slot];
-        int k = q.chart_id;
-        int p = q.rival_peer;
         q.source_id = source_id;
         std::memcpy(q.resp_y, y_resp, D * sizeof(float));
         q.status = REQ_RESOLVED;
         q.resolved_ms = phys_time_s * 1000.0;
 
-        if (k >= 0 && k < cfg.K && p >= 0 && p < cfg.K) {
-            float yk[D], yp[D];
-            predict_chart_ro(k, q.query_x, yk);
-            predict_transported_ro(p, &h_center[k * D], &h_b_mean[k * D], q.query_x, yp);
-            float ek = vdist2(yk, y_resp), ep = vdist2(yp, y_resp);
+        float yk[D], yp[D];
+        predict_chart_ro(k, q.query_x, yk);
+        predict_transported_ro(p, &h_center[k * D], &h_b_mean[k * D], q.query_x, yp);
+        float ek = vdist2(yk, y_resp), ep = vdist2(yp, y_resp);
 
-            // Update peer's cross-context transfer reliability in VRAM!
-            float delta = 1.0f;
-            float cur_val = 0.0f;
-            if (ep < ek * 0.65f) {
-                h_adopted_peer[k] = p; // Adopt confirmed winning Rashomon hypothesis!
-                cudaMemcpy(&cur_val, &dev.transfer_conf[p], sizeof(float), cudaMemcpyDeviceToHost);
-                cur_val += delta;
-                cudaMemcpy(&dev.transfer_conf[p], &cur_val, sizeof(float), cudaMemcpyHostToDevice);
-            } else {
-                cudaMemcpy(&cur_val, &dev.transfer_ref[p], sizeof(float), cudaMemcpyDeviceToHost);
-                cur_val += delta;
-                cudaMemcpy(&dev.transfer_ref[p], &cur_val, sizeof(float), cudaMemcpyHostToDevice);
-            }
-
-            // Mark rival slot resolved on GPU
-            std::vector<RashomonRival> rvs(MAX_RIVALS);
-            cudaMemcpy(rvs.data(), &dev.rivals[k * MAX_RIVALS], MAX_RIVALS * sizeof(RashomonRival), cudaMemcpyDeviceToHost);
-            for (int r = 0; r < MAX_RIVALS; ++r) {
-                if (rvs[r].peer_chart == p && rvs[r].active) {
-                    rvs[r].active = 0; rvs[r].resolved = 1;
-                }
-            }
-            cudaMemcpy(&dev.rivals[k * MAX_RIVALS], rvs.data(), MAX_RIVALS * sizeof(RashomonRival), cudaMemcpyHostToDevice);
-
-            // Append verified counterfactual observation (q*, y_resp) to chart k (repeated 4x as verified anchor)
-            for (int rep = 0; rep < 4; ++rep) {
-                int aslot = h_anc_head[k];
-                h_anc_head[k] = (aslot + 1) % N_ANC;
-                if (h_anc_count[k] < N_ANC) h_anc_count[k]++;
-                cudaMemcpyAsync(&dev.anc_x[(k * N_ANC + aslot) * D], q.query_x, D * sizeof(float), cudaMemcpyHostToDevice, stream);
-                cudaMemcpyAsync(&dev.anc_y[(k * N_ANC + aslot) * D], y_resp, D * sizeof(float), cudaMemcpyHostToDevice, stream);
-            }
-            cudaMemcpyAsync(&dev.anc_count[k], &h_anc_count[k], sizeof(int), cudaMemcpyHostToDevice, stream);
-            cudaMemcpyAsync(&dev.anc_head[k], &h_anc_head[k], sizeof(int), cudaMemcpyHostToDevice, stream);
-            launch_cq_enqueue_one(dev, k, stream);
-
-            // CASCADING EPISTEMIC REOPENING: enqueue neighbor charts of k & p so the newly refined/confirmed
-            // operator can organically invade settled peer memories in closed silence!
-            int nbrs[MAX_NBR];
-            int ncnt = 0;
-            cudaMemcpy(&ncnt, &dev.nbr_cnt[k], sizeof(int), cudaMemcpyDeviceToHost);
-            if (ncnt > 0) {
-                cudaMemcpy(nbrs, &dev.nbr_ids[k * MAX_NBR], ncnt * sizeof(int), cudaMemcpyDeviceToHost);
-                for (int i = 0; i < ncnt && i < 6; ++i) {
-                    launch_cq_enqueue_one(dev, nbrs[i], stream);
-                    reopen_cascades_total++;
-                }
-            }
-            lineage.push_back({next_lineage_seq++, phys_time_s * 1000.0, k, p, -1, 3, ep / D, ek / D});
-            cudaStreamSynchronize(stream);
+        float delta = 1.0f, cur_val = 0.0f;
+        if (ep < ek * 0.65f) {
+            h_adopted_peer[k] = p;
+            cudaMemcpy(&cur_val, &dev.transfer_conf[p], sizeof(float), cudaMemcpyDeviceToHost);
+            cur_val += delta;
+            cudaMemcpy(&dev.transfer_conf[p], &cur_val, sizeof(float), cudaMemcpyHostToDevice);
+        } else {
+            cudaMemcpy(&cur_val, &dev.transfer_ref[p], sizeof(float), cudaMemcpyDeviceToHost);
+            cur_val += delta;
+            cudaMemcpy(&dev.transfer_ref[p], &cur_val, sizeof(float), cudaMemcpyHostToDevice);
         }
+
+        rvs[rslot].active = 0;
+        rvs[rslot].resolved = 1;
+        cudaMemcpy(&dev.rivals[k * MAX_RIVALS], rvs.data(), MAX_RIVALS * sizeof(RashomonRival), cudaMemcpyHostToDevice);
+
+        // Append ONE verified counterfactual observation (q*, y_resp) with unique monotonic occurrence ID!
+        obs_count++;
+        int aslot = h_anc_head[k];
+        h_anc_head[k] = (aslot + 1) % N_ANC;
+        if (h_anc_count[k] < N_ANC) h_anc_count[k]++;
+        cudaMemcpyAsync(&dev.anc_x[(k * N_ANC + aslot) * D], q.query_x, D * sizeof(float), cudaMemcpyHostToDevice, stream);
+        cudaMemcpyAsync(&dev.anc_y[(k * N_ANC + aslot) * D], y_resp, D * sizeof(float), cudaMemcpyHostToDevice, stream);
+        cudaMemcpyAsync(&dev.anc_occ[k * N_ANC + aslot], &obs_count, sizeof(uint64_t), cudaMemcpyHostToDevice, stream);
+        cudaMemcpyAsync(&dev.anc_count[k], &h_anc_count[k], sizeof(int), cudaMemcpyHostToDevice, stream);
+        cudaMemcpyAsync(&dev.anc_head[k], &h_anc_head[k], sizeof(int), cudaMemcpyHostToDevice, stream);
+        launch_cq_enqueue_one(dev, k, stream);
+
+        int nbrs[MAX_NBR];
+        int ncnt = 0;
+        cudaMemcpy(&ncnt, &dev.nbr_cnt[k], sizeof(int), cudaMemcpyDeviceToHost);
+        if (ncnt > 0) {
+            cudaMemcpy(nbrs, &dev.nbr_ids[k * MAX_NBR], ncnt * sizeof(int), cudaMemcpyDeviceToHost);
+            for (int i = 0; i < ncnt && i < 6; ++i) {
+                launch_cq_enqueue_one(dev, nbrs[i], stream);
+                reopen_cascades_total++;
+            }
+        }
+        lineage.push_back({next_lineage_seq++, phys_time_s * 1000.0, k, p, -1, 3, ep / D, ek / D});
+        cudaStreamSynchronize(stream);
         return true;
     }
 
@@ -494,7 +494,7 @@ public:
     }
 
 private:
-    void sync_new_inquiries_from_gpu(int qlen) {
+    void sync_inquiries_from_gpu(int qlen) {
         std::vector<int> qids(qlen);
         cudaMemcpy(qids.data(), dev.q_curr, qlen * sizeof(int), cudaMemcpyDeviceToHost);
         for (int idx = 0; idx < qlen; ++idx) {
@@ -502,29 +502,7 @@ private:
             if (k < 0 || k >= cfg.K) continue;
             ProposeStage sg;
             cudaMemcpy(&sg, &dev.stage[k], sizeof(ProposeStage), cudaMemcpyDeviceToHost);
-            if (!sg.has_rashomon || sg.rashomon_peer < 0) continue;
-            // Check duplicate active inquiry for (k, peer)
-            bool exists = false;
-            int free_slot = -1;
-            for (int i = 0; i < MAX_INQ; ++i) {
-                if (inq[i].status == REQ_EMPTY && free_slot < 0) free_slot = i;
-                if ((inq[i].status == REQ_OPEN || inq[i].status == REQ_WAITING) &&
-                    inq[i].chart_id == k && inq[i].rival_peer == sg.rashomon_peer)
-                    exists = true;
-            }
-            if (exists || free_slot < 0) continue;
-            auto& q = inq[free_slot];
-            q = InquiryRequest{};
-            q.req_id = next_req_id++;
-            q.chart_id = k;
-            q.rival_peer = sg.rashomon_peer;
-            q.origin = INQ_RASHOMON_CF;
-            q.status = REQ_OPEN;
-            q.urgency = sg.rashomon_dvoi;
-            q.doubt = sg.rashomon_dis;
-            q.created_ms = phys_time_s * 1000.0;
-            std::memcpy(q.query_x, sg.rashomon_q, D * sizeof(float));
-            lineage.push_back({next_lineage_seq++, q.created_ms, k, sg.rashomon_peer, -1, 1, sg.rashomon_fit, sg.rashomon_dis});
+            apply_commit_stage_to_inquiries(k, sg, phys_time_s, inq, next_req_id, lineage, next_lineage_seq);
         }
     }
 };

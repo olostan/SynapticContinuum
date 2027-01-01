@@ -189,6 +189,10 @@ struct ProposeStage {
     float loo_r2_lin = 0.0f;
     float loo_r2_rbf = 0.0f;
     uint8_t best_kmode = KERN_LINEAR;
+
+    // GPU Phase-2 commit receipts (VRAM scratch, zero CH02 format change)
+    int committed_rival_slot = -1;
+    int committed_retro_peer = -1;
 };
 
 // VRAM-resident authoritative state pointers (device memory!)

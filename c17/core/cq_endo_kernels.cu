@@ -69,6 +69,8 @@ __global__ void k_cq_fit_local(CQDeviceState st, CQConfig cfg) {
     sg.loo_r2_lin = 0.0f;
     sg.loo_r2_rbf = 0.0f;
     sg.best_kmode = KERN_LINEAR;
+    sg.committed_rival_slot = -1;
+    sg.committed_retro_peer = -1;
 
     if (st.role[k] != CHART_EMPIRICAL) return;
     int n = st.anc_count[k];
@@ -270,16 +272,20 @@ __global__ void k_cq_commit(CQDeviceState st) {
     int k = st.q_curr[qidx];
     if (k < 0 || k >= st.K || st.role[k] != CHART_EMPIRICAL) return;
 
-    const ProposeStage& sg = st.stage[k];
+    ProposeStage& sg = st.stage[k];
+    sg.committed_rival_slot = -1;
+    sg.committed_retro_peer = -1;
 
     // Commit internal retrospective refutation (zero external query!)
     if (sg.retro_refuted_slot >= 0 && sg.retro_refuted_slot < MAX_RIVALS) {
         RashomonRival& rv = st.rivals[k * MAX_RIVALS + sg.retro_refuted_slot];
         if (rv.active && !rv.resolved) {
+            int ref_peer = rv.peer_chart;
             rv.active = 0;
             rv.resolved = 1;
-            if (rv.peer_chart >= 0 && rv.peer_chart < st.K) {
-                atomicAdd(&st.transfer_ref[rv.peer_chart], 1.0f);
+            sg.committed_retro_peer = ref_peer; // Commit receipt for host inquiry retirement!
+            if (ref_peer >= 0 && ref_peer < st.K) {
+                atomicAdd(&st.transfer_ref[ref_peer], 1.0f);
             }
             atomicAdd(&st.dev_counters[1], 1);
         }
@@ -303,6 +309,7 @@ __global__ void k_cq_commit(CQDeviceState st) {
             rv.cf_disagree = sg.rashomon_dis;
             rv.dvoi_score = sg.rashomon_dvoi;
             for (int d = 0; d < D; ++d) rv.cf_query[d] = sg.rashomon_q[d];
+            sg.committed_rival_slot = slot; // Commit receipt for host inquiry publication!
             atomicAdd(&st.dev_counters[0], 1);
         }
     }

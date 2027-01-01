@@ -7,7 +7,7 @@ NVCC_FLAGS := -O3 -std=c++20 -gencode arch=compute_86,code=sm_86 -gencode arch=c
 CXX_FLAGS  := -O3 -std=c++20
 
 GPU_OBJS := $(BUILD_DIR)/cq_index_kernels.o $(BUILD_DIR)/cq_endo_kernels.o
-CORE_HDRS := c17/core/cq_types.hpp c17/core/cq_math.cuh c17/core/cq_checkpoint.hpp c17/core/cq_migration_ch01.hpp c17/core/cq_runtime.hpp
+CORE_HDRS := c17/core/cq_types.hpp c17/core/cq_math.cuh c17/core/cq_checkpoint.hpp c17/core/cq_inquiry_tx.hpp c17/core/cq_migration_ch01.hpp c17/core/cq_runtime.hpp
 
 .PHONY: all clean
 
@@ -45,6 +45,9 @@ $(BUILD_DIR)/cq_exp3_compact_index_fork: c17/runtime/cq_exp3_compact_index_fork.
 
 $(BUILD_DIR)/cq_living_individual: c17/runtime/cq_living_individual.cpp $(GPU_OBJS) $(CORE_HDRS) c17/world/questioning_world.hpp | $(BUILD_DIR)
 	$(NVCC) $(NVCC_FLAGS) $< $(GPU_OBJS) -o $@
+
+$(BUILD_DIR)/cq_test_closeout_hardening: c17/runtime/cq_test_closeout_hardening.cpp c17/core/cq_types.hpp c17/core/cq_checkpoint.hpp c17/core/cq_inquiry_tx.hpp | $(BUILD_DIR)
+	$(CXX) $(CXX_FLAGS) $< -o $@
 
 clean:
 	rm -rf $(BUILD_DIR)
