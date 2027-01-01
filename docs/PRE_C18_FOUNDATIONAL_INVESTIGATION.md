@@ -88,13 +88,35 @@ To generalize beyond additive/multiplicative linear matrix maps and test Valenty
 
 ---
 
-## 6. Unified Architectural Insight Before Campaign 18
+## 6. Wave 3 Extension — Distributed Activation Shapes, Frenet Stress-Test, & Continuous-Time Subspace-Localized Compositional Generators (`Exp H1`–`Exp H2`)
 
-Combining Wave 1 (`Exp F1–F7`) and Wave 2 (`Exp G1–G4`) yields **one clean, unified mathematical picture** rather than a pile of separate modules:
+*Milestone 2 (`Exp G1–G4`) is immutably preserved at tag `archive/pre-c18-milestone2-cd7a66d`.*
 
-1. **One Unified Medium Differentiated by Provenance $\pi$ & Dynamic Energy $e$:** Grounded ($\pi=1$) and speculative ($\pi < 1$) activation shapes coexist in the same continuous state/trajectory medium; $\pi$ gates plasticity (zero grounded corruption from imagination), while $e$ and dynamic significance gate bounded speculative rollouts and earned 0 Hz quiet.
-2. **Two Complementary Geometric Lenses Over the Same Experiences:**
-   - **Ambient Grounded Fibers ($\mathcal{B}$):** Dual Woodbury local fibers + exact LOO $R^2$ + Debiased-OMP (capturing *where* states live in ambient space — essential on real prose as G3b proved!).
-   - **Intrinsic Trajectory & Operator Flows ($\mathcal{V}$-Field):** Coordinate-free Frenet/tangent flow generators + Dual-Action operator perturbations (capturing *how* activation shapes and operators transform — enabling `11,12,13 -> 14`, unseen curved/helical extrapolation, speculative-to-speculative chaining, and unexpected closed-silence resonance with distant grounded memories!).
-3. **Ready for a Clean Campaign 18 Charter:** We now have clear empirical answers to what works, what fails honestly (unrelated stationary prose transfer, regression-to-mean confounds, rank-limited rotational identifiability), and how to build an genuinely non-reactive, imaginative, epistemically disciplined individual without repeating V4's complexity trap.
+Wave 3 directly challenged the discrete Frenet-Serret representation on the distinction between a *single point trajectory* and a *distributed activation shape* containing overlapping patterns, heterogeneous timescales, nonuniform temporal sampling, partial observation masking, and nonlinear coupling (`research/pre_c18/wave3_shapes/`).
+
+### 6.1 Where Discrete Frenet Breaks — and the More Fundamental Principle (`CT-Field`)
+1. **Honest Falsification of Discrete Frenet:** A discrete Frenet-Serret frame assumes uniform $\Delta t$ and a single dominant 1D curve. Under **nonuniform $\Delta t \in [0.25, 1.6]$** (`R1`), **unseen overlapping superpositions $A+B$** (`R2`), and **35% partial masking + observation noise** (`R3`), discrete Frenet degrades severely (`0.1115`, `0.0917`, `0.4544`).
+2. **Continuous-Time Subspace-Localized Compositional ODE Generators (`CT-Field`):** Instead of a discrete single-curve frame, each acquired transformation pattern $k$ is represented as a **continuous-time local vector-field generator** $\mathcal{L}_k(z) = U_k \big(A_k (U_k^\top z) + b_k\big)$ acting selectively on its acquired low-dimensional subspace $U_k \subset \mathbb{R}^D$, gated by local subspace affinity $g_k(z)$:
+   $$\dot{z} = \sum_k g_k(z)\,\mathcal{L}_k(z), \qquad z(t + \Delta t) = \text{RK2}\!\left(z(t), \Delta t\right).$$
+   - Because generators are **continuous-time**, arbitrary nonuniform $\Delta t$ is handled naturally by ODE integration.
+   - Because generators are **subspace-localized and additive in tangent space**, multiple acquired transformations act **selectively on overlapping parts** of a distributed activation shape and compose without cross-talk — even on combinations never experienced together (`A+B`).
+   - Because $\mathcal{L}_k$ is projected onto $U_k$, **partial masking and off-subspace noise** are naturally denoised rather than amplified.
+
+### 6.2 Wave 3 Empirical Results & Honest Competitors
+
+| Exp & Host | Scientific Question | Key Quantitative Evidence | Honest Competitors & Limits |
+|---|---|---|---|
+| **Exp H1** (`m5`, `n=24`, `D=24`, [JSON](pre_c18_evidence/exp_h1_distributed_shapes_stress.json)) | Stress-test `Persistence`, `Frenet2D`, `GlobalDMD`, and `CT_LocalField` across 5 regimes (`R1–R5`) | **`R1` Nonuniform $\Delta t$:** `Pers 0.1670`, `Frenet 0.1115`, **`GlobalDMD 0.0236`**, `CT_Local 0.0303`. **`R2` Unseen Overlap $A+B$:** `Pers 0.2269`, `Frenet 0.0917`, `GlobalDMD 0.1698`, **`CT_Local 0.0280`** (**`3.3×`** vs Frenet, **`6.1×`** vs GlobalDMD!). **`R3` 35% Partial Mask + Noise:** `Pers 1.0947`, `Frenet 0.4544`, `GlobalDMD 0.3013`, **`CT_Local 0.0850`** (**`5.3×`** vs Frenet, **`3.5×`** vs GlobalDMD!). **`R4` Nonlinear Tanh Oscillator:** `Pers 0.0341`, `Frenet 0.0264`, `GlobalDMD 0.1137` (blows up), **`CT_Local 0.0193`**. **`R5` NoisyTV FP:** **`0/24`**. | **Honest edge to simpler baseline:** On single-pattern nonuniform-$\Delta t$ orbit (`R1`), simpler **`GlobalDMD` (`0.0236`) slightly beat `CT_LocalField` (`0.0303`)** because global linear identification has lower variance when only one clean dynamics is present. `CT_LocalField` wins decisively once overlapping patterns, partial masking, or nonlinearity appear. |
+| **Exp H2** (`lenobox`, `n=24`, `D=24`, [JSON](pre_c18_evidence/exp_h2_blind_resonance_50mems.json)) | **Blind Closed-Silence Resonance** across **50 unlabeled grounded memories** (48 distractors + 1 hidden compositional bridge, ZERO target direction, 12 rollouts) | `SingleGen = 0/24`, `Random_15 = 2/24`, **`InteractingCT_12 = 24/24`** hidden bridge discovery; **`0/24`** false bridges across 48 distractors; **`0.000000`** grounded ($\pi=1$) corruption. | Synthetic 24D subspace structure; scaling to high-$D$ noisy real multimodal trajectories with learned (not orthogonalized) subspaces remains an open Campaign 18 challenge. |
+
+---
+
+## 7. Unified Synthesis & Handoff
+
+Across all three waves (`Exp F1–F7`, `Exp G1–G4`, `Exp H1–H2`), the evidence converges on **one integrated living medium** differentiated by epistemic provenance $\pi$ and energy $e$, combining:
+1. **Ambient Grounded Fibers ($\mathcal{B}$, $\pi = 1$):** Dual Woodbury local fibers + exact LOO $R^2$ + Debiased-OMP + immutable raw anchors (preserving `C16–C17` and handling stationary ambient structure where pure intrinsic flows lose to `GlobalMean`, as `Exp G3b` proved).
+2. **Continuous-Time Subspace-Localized Compositional Generators (`CT-Field`, $\pi < 1$):** Local ODE vector-field generators $\dot{z} = \sum_k g_k(z)\mathcal{L}_k(z)$ + operator-space perturbations $\Delta \tau$ (replacing discrete Frenet where nonuniform $\Delta t$, overlapping shapes, partial masking, and nonlinear composition matter).
+3. **Provenance-Gated Unified Dynamics $(z, \pi, e)$:** Allowing speculative trajectories and interacting transformations to coexist, compose, and trigger unexpected blind resonance with distant grounded memories during genuine closed silence — with **zero grounded corruption** and **earned 0 Hz quiet**.
+
+For the complete, self-contained **Campaign 18 Scientific Handoff** (full mathematical evolution, counterarguments, `V4` $\leftrightarrow$ `C15–C17` synthesis, taxonomy of prediction/imagination/speculation/questioning/understanding, alternative formulations, and concrete Campaign 18 architectural recommendation), see [`docs/CAMPAIGN_18_SCIENTIFIC_HANDOFF.md`](CAMPAIGN_18_SCIENTIFIC_HANDOFF.md).
 
