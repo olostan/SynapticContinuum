@@ -1,0 +1,21 @@
+{
+  "exp": "c17_exp2_internal_and_reopening",
+  "n_seeds": 16,
+  "part_a_retro_refutation": {
+    "no_bridge_seductive_invaded": 16,
+    "with_bridge_blocked_in_silence": 10
+  },
+  "part_b_epistemic_reopening": {
+    "full_reopened": 16,
+    "ablation_reopened": 0,
+    "m2_cf_mse_before": 0.506061,
+    "m2_cf_mse_after_full": 0.00610146,
+    "m2_cf_mse_after_ablation": 0.506061
+  },
+  "part_c_dispositions": {
+    "twin_a_doubt": 16,
+    "twin_a_tension": 0.465129,
+    "twin_b_doubt": 0,
+    "twin_b_tension": 0
+  }
+}

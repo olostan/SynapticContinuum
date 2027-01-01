@@ -1,0 +1,12 @@
+{
+  "lab": "c17_lab2_epistemic_reopening",
+  "n_seeds": 24,
+  "m2_reopened_full": 24,
+  "m2_reopened_ablation": 0,
+  "m2_cf_mse_before": 0.454409,
+  "m2_cf_mse_after_full": 0.110232,
+  "m2_cf_mse_after_ablation": 0.454409,
+  "quiet_when_resolved": 24,
+  "rel_transferable": 0.75,
+  "rel_seductive": 0.125
+}

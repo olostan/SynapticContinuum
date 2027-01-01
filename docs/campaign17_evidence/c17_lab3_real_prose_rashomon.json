@@ -1,0 +1,10 @@
+{
+  "lab": "c17_lab3_real_prose_rashomon",
+  "streams": [
+    {"name": "CONJ", "best_peer": "SHUF", "mse_passive": 0.306289, "mse_rand": 0.295514, "mse_postvar": 0.292634, "mse_rashomon_dis": 0.296781, "corr_rash_err": -0.154891, "corr_postvar_err": 0.238069},
+    {"name": "LIN", "best_peer": "SHUF", "mse_passive": 0.200193, "mse_rand": 0.192865, "mse_postvar": 0.191796, "mse_rashomon_dis": 0.196378, "corr_rash_err": 0.0634625, "corr_postvar_err": -0.154869},
+    {"name": "HSTA", "best_peer": "LIN", "mse_passive": 0.123496, "mse_rand": 0.110768, "mse_postvar": 0.106432, "mse_rashomon_dis": 0.112848, "corr_rash_err": -0.137073, "corr_postvar_err": 0.206161},
+    {"name": "HSTB", "best_peer": "CONJ", "mse_passive": 0.193508, "mse_rand": 0.185176, "mse_postvar": 0.189996, "mse_rashomon_dis": 0.187626, "corr_rash_err": -0.489826, "corr_postvar_err": -0.127563},
+    {"name": "SHUF", "best_peer": "CONJ", "mse_passive": 0.399088, "mse_rand": 0.402364, "mse_postvar": 0.396732, "mse_rashomon_dis": 0.403021, "corr_rash_err": 0.0103452, "corr_postvar_err": -0.0191486}
+  ]
+}

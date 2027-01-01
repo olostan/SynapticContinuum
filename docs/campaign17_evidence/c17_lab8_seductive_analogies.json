@@ -1,0 +1,9 @@
+{
+  "lab": "c17_lab8_seductive_analogies",
+  "n_seeds": 24,
+  "naive_selection_acc": 0.239583,
+  "beta_reliability_acc": 0.954861,
+  "full_detf_guard_acc": 0.975694,
+  "rho_transferable": 0.714088,
+  "rho_seductive": 0.256387
+}

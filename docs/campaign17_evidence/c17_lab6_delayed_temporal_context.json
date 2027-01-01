@@ -1,0 +1,10 @@
+{
+  "lab": "c17_lab6_delayed_temporal_context",
+  "n_seeds": 24,
+  "delays": [
+    {"delay":1,"single_trace":0.986458,"multi_trace":0.98125,"online_rnn":1,"unid_conf":0.297966},
+    {"delay":2,"single_trace":0.929167,"multi_trace":0.894792,"online_rnn":0.996875,"unid_conf":0.263925},
+    {"delay":4,"single_trace":0.741667,"multi_trace":0.758333,"online_rnn":0.802083,"unid_conf":0.223088},
+    {"delay":8,"single_trace":0.539583,"multi_trace":0.605208,"online_rnn":0.51875,"unid_conf":0.173329}
+  ]
+}

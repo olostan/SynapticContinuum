@@ -1,0 +1,42 @@
+{
+  "lab": "c17_lab1_doubt_without_error",
+  "n_seeds": 24,
+  "r1_cf_mse": {
+    "passive": 0.435444,
+    "residual_only": 0.435444,
+    "random_reachable": 0.407834,
+    "principle_a_rashomon": 0.00448664,
+    "principle_b_posterior_eig": 0.405758,
+    "principle_c_nonlin_ens": 0.522093
+  },
+  "r1_doubt_triggered": {
+    "residual_only": 0,
+    "principle_a_rashomon": 24,
+    "principle_b_posterior_eig": 24,
+    "principle_c_nonlin_ens": 24
+  },
+  "r2_identifiable_fp": {
+    "residual_only": 0,
+    "principle_a_rashomon": 0,
+    "principle_b_posterior_eig": 24,
+    "principle_c_nonlin_ens": 24
+  },
+  "r3_noisytv_fp": {
+    "residual_only": 0,
+    "principle_a_rashomon": 0,
+    "principle_b_posterior_eig": 24,
+    "principle_c_nonlin_ens": 24
+  },
+  "r4_unreachable_nullspace": {
+    "unconstrained_principle_b": 24,
+    "reachable_principle_a": 0
+  },
+  "r5_seductive_analogy": {
+    "naive_accept": 24,
+    "internal_retro_refuted": 24
+  },
+  "r6_nonlinear_mse": {
+    "linear_fiber": 0.475432,
+    "principle_c_nonlin_mlp": 0.441223
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "study": "c17_track1_ch_life01_continuity",
+  "source_checkpoint": "/mnt/work/v4_scratch/c16_archive/ch_life01/ch_life01_final.ch01",
+  "c1_zero_step_mse_trans": 0.675107,
+  "c1_zero_step_mse_unmod": 0.675107,
+  "c1_preserved_charts": 205,
+  "c1_preserved_gens": 109,
+  "c1_preserved_waiting_inq": 3,
+  "c2_closed_silence": {
+    "trans": {"rashomon_opens": 0, "retro_refutes": 0, "rbf_charts": 0, "tension": 0},
+    "unmod": {"rashomon_opens": 0, "retro_refutes": 0, "rbf_charts": 0, "tension": 0},
+    "targeted_ctrl": {"rashomon_opens": 0, "retro_refutes": 0, "rbf_charts": 0, "tension": 0},
+    "fresh_birth": {"rashomon_opens": 0, "retro_refutes": 0, "rbf_charts": 0, "tension": 0}
+  },
+  "c3_post_transition": {
+    "prose_mse_trans": 0.00544421, "res_trans": 2,
+    "prose_mse_unmod": 0.00544421, "res_unmod": 1,
+    "prose_mse_ctrl": 0.00544421, "res_ctrl": 2,
+    "prose_mse_fresh": 0.00544421, "res_fresh": 1
+  }
+}
