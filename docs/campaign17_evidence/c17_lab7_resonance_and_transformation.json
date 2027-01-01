@@ -1,0 +1,10 @@
+{
+  "lab": "c17_lab7_resonance_and_transformation",
+  "n_seeds": 24,
+  "rare_event_auroc": 1,
+  "post_resolve_tension_ratio": 0,
+  "passive_cf_mse": 0.438748,
+  "resonant_capture_cf_mse": 0,
+  "internal_transformed": 24,
+  "new_w_operator_cos": 0.904371
+}

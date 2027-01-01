@@ -1,0 +1,10 @@
+{
+  "lab": "c17_lab5_real_prose_detf",
+  "streams": [
+    {"name":"CONJ","loo_r2":0.172323,"sed_peers_rejected":4,"tot_peers":4,"mse_passive":0.306289,"mse_rand":0.295047,"mse_postvar":0.292038,"mse_aopt_leverage":0.292424},
+    {"name":"LIN","loo_r2":0.154786,"sed_peers_rejected":4,"tot_peers":4,"mse_passive":0.200193,"mse_rand":0.193249,"mse_postvar":0.190953,"mse_aopt_leverage":0.196742},
+    {"name":"HSTA","loo_r2":0.480712,"sed_peers_rejected":4,"tot_peers":4,"mse_passive":0.123496,"mse_rand":0.109899,"mse_postvar":0.107023,"mse_aopt_leverage":0.110843},
+    {"name":"HSTB","loo_r2":0.402175,"sed_peers_rejected":4,"tot_peers":4,"mse_passive":0.193508,"mse_rand":0.184759,"mse_postvar":0.183691,"mse_aopt_leverage":0.181598},
+    {"name":"SHUF","loo_r2":-0.114928,"sed_peers_rejected":4,"tot_peers":4,"mse_passive":0.399088,"mse_rand":0.401529,"mse_postvar":0.40324,"mse_aopt_leverage":0.400688}
+  ]
+}

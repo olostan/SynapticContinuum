@@ -1,0 +1,21 @@
+{
+  "exp": "c17_exp1_gpu_showdown",
+  "n_seeds": 16,
+  "m_conf1_cf_mse": {
+    "passive": 0.468972,
+    "random_reachable": 0.440646,
+    "detf_rashomon": 0.00462395
+  },
+  "doubt_triggered": 16,
+  "identifiable_fp": 0,
+  "noisytv_fp": 0,
+  "nonlinear_rbf_switched": 16,
+  "nonlinear_mse_linear": 1.00756,
+  "nonlinear_mse_adaptive_rbf": 0.742785,
+  "scale_profile": [
+    {"K": 128, "ms_per_obs": 0.0129911, "ms_per_endo_round": 43.1303},
+    {"K": 512, "ms_per_obs": 0.013341, "ms_per_endo_round": 19.9919},
+    {"K": 1024, "ms_per_obs": 0.013707, "ms_per_endo_round": 16.5831},
+    {"K": 2048, "ms_per_obs": 0.0142519, "ms_per_endo_round": 20.2108}
+  ]
+}

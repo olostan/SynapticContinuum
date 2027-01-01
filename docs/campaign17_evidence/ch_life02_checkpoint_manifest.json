@@ -1,0 +1,129 @@
+{
+  "ch_life02": {
+    "archive_dir": "/mnt/work/v4_scratch/c17_archive/ch_life02",
+    "checkpoints": [
+      {
+        "file": "ch_life02_birth.ch02",
+        "bytes": 49988721,
+        "sha256": "b52865fd744ad84aa8b1dd7cf4f769bfec29998c30d5ef90653a182e038a4d5a"
+      },
+      {
+        "file": "ch_life02_final.ch02",
+        "bytes": 49988721,
+        "sha256": "69e51b5a54481241a6276d9a4034297c9354cd8f7ed6ab0a8be6a38187bb783c"
+      },
+      {
+        "file": "ch_life02_m105.ch02",
+        "bytes": 49988721,
+        "sha256": "6d50e8b18b4f9a9d1c5c3ea3c7d52f58f00cb38f98a02922e71a75c1bafccb00"
+      },
+      {
+        "file": "ch_life02_m120.ch02",
+        "bytes": 49988721,
+        "sha256": "d970d16ed447420c6a5c3e7f3736415c03d40b4ff9c24e1f5e0a8ee4ca01ed0c"
+      },
+      {
+        "file": "ch_life02_m135.ch02",
+        "bytes": 49988721,
+        "sha256": "0f1d3db9f3c9a2c6d72001d4c1173acad3d27b0b33dfe98a042b60f7a2cf7f7e"
+      },
+      {
+        "file": "ch_life02_m15.ch02",
+        "bytes": 49988721,
+        "sha256": "5867e242746ff550bd037a88530000dc6631c10b31cada8489a24cb3cc6b641c"
+      },
+      {
+        "file": "ch_life02_m150.ch02",
+        "bytes": 49988721,
+        "sha256": "ee37b6002d8e013f55214350475acf689accb89e12638e8aff648e56f7b702ab"
+      },
+      {
+        "file": "ch_life02_m165.ch02",
+        "bytes": 49988721,
+        "sha256": "384b8eb47997885432a2d65110b7bb6155555b5b0d6f41c38daf8bfce0644351"
+      },
+      {
+        "file": "ch_life02_m180.ch02",
+        "bytes": 49988721,
+        "sha256": "748369f7f917a407ab86a04fc1efae973c5a63b440ca3a1a1776e0c077b8794d"
+      },
+      {
+        "file": "ch_life02_m195.ch02",
+        "bytes": 49988721,
+        "sha256": "f281af48cab0a9e1ebc1df80602bc4016936447a3c0ddafe1454eabfb0786b98"
+      },
+      {
+        "file": "ch_life02_m210.ch02",
+        "bytes": 49988721,
+        "sha256": "5ca8591d43cad066d65a459f37043aadd1c99cd64d8ec3ccdd796c68f1a6be0e"
+      },
+      {
+        "file": "ch_life02_m225.ch02",
+        "bytes": 49988721,
+        "sha256": "fbc55e3ab1a114a13b4fdd2923d4a5f54f55d8e9d8594cd9e4a769e179c8d5b3"
+      },
+      {
+        "file": "ch_life02_m240.ch02",
+        "bytes": 49988721,
+        "sha256": "dd1c9d0b66b98c3668376dd9a51e7f57c8dcf0dac2793c607cc11d66bb5b8dbb"
+      },
+      {
+        "file": "ch_life02_m255.ch02",
+        "bytes": 49988721,
+        "sha256": "3ba5c92b89eaefc64eebf8596602f798b4e726796982733bb3a8dcf680efef65"
+      },
+      {
+        "file": "ch_life02_m270.ch02",
+        "bytes": 49988721,
+        "sha256": "4adbed12e3a5401ffb1527806166fd58a4417dbd760dd4c149984c4f3080d9b5"
+      },
+      {
+        "file": "ch_life02_m285.ch02",
+        "bytes": 49988721,
+        "sha256": "69e51b5a54481241a6276d9a4034297c9354cd8f7ed6ab0a8be6a38187bb783c"
+      },
+      {
+        "file": "ch_life02_m30.ch02",
+        "bytes": 49988721,
+        "sha256": "5568a992de7b5e4a40d3f4a8fbd7d336f1c023690fad18ee3877875809ac2647"
+      },
+      {
+        "file": "ch_life02_m45.ch02",
+        "bytes": 49988721,
+        "sha256": "76f41e6160b944b58999fbe707f0dad8270b0686e3192b1a144214c5197fd2ed"
+      },
+      {
+        "file": "ch_life02_m60.ch02",
+        "bytes": 49988721,
+        "sha256": "50838032dc7eb25df346bbc9777d61e10fd0c0cdd8cdc78f29251ba324a2b674"
+      },
+      {
+        "file": "ch_life02_m75.ch02",
+        "bytes": 49988721,
+        "sha256": "f17c51dcb311ac7bb5b3138fccd8fbc7c67d1c319c5f2cf36fda242adde6d701"
+      },
+      {
+        "file": "ch_life02_m90.ch02",
+        "bytes": 49988721,
+        "sha256": "974fd19241fcdb495b0829849f2bee29039cce2784f18faeb12dfad7f1f35df6"
+      }
+    ],
+    "count": 21
+  },
+  "ch_life01_trans": {
+    "archive_dir": "/mnt/work/v4_scratch/c17_archive/ch_life01_trans",
+    "checkpoints": [
+      {
+        "file": "ch_life01_trans_post.ch02",
+        "bytes": 49988721,
+        "sha256": "ba288833b24f25af9428c075d97e2189b488aa467d99979085509d1c0bd00566"
+      },
+      {
+        "file": "ch_life01_trans_t0.ch02",
+        "bytes": 49988721,
+        "sha256": "fe66493a27bd63de6575d021f74c98711db1df91d67c22b1e81fae0c92174fe6"
+      }
+    ],
+    "count": 2
+  }
+}

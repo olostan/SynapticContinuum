@@ -1,0 +1,11 @@
+{
+  "checkpoint": "/mnt/work/v4_scratch/c17_archive/ch_life02/ch_life02_m210.ch02",
+  "parent_obs": 2520,
+  "parent_phys_s": 12600.1,
+  "arms": [
+    {"name":"SIB_FULL_DETF","cf_conf":0.00544527,"cf_nl":0.682987,"d_rash":2,"d_res":2,"rbf_charts":3,"noisy_fp":0},
+    {"name":"SIB_NO_RASHOMON","cf_conf":0.443509,"cf_nl":0.86865,"d_rash":0,"d_res":0,"rbf_charts":3,"noisy_fp":0},
+    {"name":"SIB_LINEAR_ONLY","cf_conf":0.00544527,"cf_nl":0.884833,"d_rash":2,"d_res":2,"rbf_charts":1,"noisy_fp":0},
+    {"name":"SIB_NO_SILENCE","cf_conf":1.00893,"cf_nl":0.93621,"d_rash":0,"d_res":0,"rbf_charts":1,"noisy_fp":0}
+  ]
+}

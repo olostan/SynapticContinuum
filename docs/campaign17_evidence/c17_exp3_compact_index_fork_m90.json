@@ -1,0 +1,6 @@
+{
+  "exp": "c17_exp3_compact_index_fork_m90",
+  "checkpoint": "/mnt/work/v4_scratch/c17_archive/ch_life02/ch_life02_m90.ch02",
+  "strided_k1024": {"sil_rash":0,"own_res":0,"conf2_pre":0.497104,"conf2_post":0.497104,"late_cf":0.373904,"late_res":1},
+  "compact_active_index": {"sil_rash":2,"own_res":2,"conf2_pre":0.497104,"conf2_post":0.412402,"late_cf":0.00298703,"late_res":2}
+}
