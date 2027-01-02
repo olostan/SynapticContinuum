@@ -1,14 +1,18 @@
 // Campaign 18 — Post-Review CPU-Only Closeout Hardening Suite (ZERO GPU execution!)
-// Verifies all four P0 integrity corrections requested in PI Review PRR_kwDOVUSs0M8AAAABiJ8PPA:
-//   H1 (P0-1): Contiguous anchor ring validity (early resonance before core full, core wrap, protected wrap)
-//   H2 (P0-2): Coherent committed fit-anchor basis across repeated observations & ring wraps between settles
-//   H3 (P0-3): Race-free staged depth_next atomicMin reduction (multi-source + concurrently current peer)
-//   H4 (P0-4): Legacy v1 reader compatibility on archived imagina01_final.ch03 (tagged format_version == 1)
-//   H5 (P0-4): Hardened CH03 v2 full-payload checksum, full state equality, & 8 adversarial corruption rejections
+// Note: H1–H3 are algorithmic CPU-model checks of the updated logic (not production GPU
+// kernel executions); H4–H5 exercise the actual production CH03 serializer and validator!
+//   H1 (P0-1): Algorithmic CPU model of contiguous anchor ring validity
+//   H2 (P0-2): Algorithmic CPU model of committed fit-anchor basis coherence across ring wrap
+//   H3 (P0-3): Algorithmic CPU model of race-free staged depth_next atomicMin reduction
+//   H4 (P0-4): Production legacy v1 reader compatibility on archived imagina01_final.ch03
+//   H5 (P0-4): Production CH03 v2 serializer/validator full-payload checksum, full state equality,
+//              & 14 adversarial corruption rejections (including res_head/res_count closure,
+//              inactive q_next, unconfirmed promoted_slot, and INT32_MAX overflow bounds)
 
 #include "../core/ci_types.hpp"
 #include "../core/ci_checkpoint.hpp"
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -170,12 +174,11 @@ int main() {
         if (ok) passed++;
     }
 
-    // H3 (P0-3): Race-free staged depth_next atomicMin reduction (multi-source + concurrently current peer)
+    // H3 (P0-3): Algorithmic CPU model of race-free staged depth_next atomicMin reduction
     {
         // Simulate 3 concurrent sources (depths 2, 0, 1) all targeting peer p=4,
         // while peer p=4 is ALSO in q_curr reading its own last_depth[4] == 3!
         int last_depth[6] = {2, 0, 1, 0, 3, 0};
-        int depth_next[6] = {0x7fffffff, 0x7fffffff, 0x7fffffff, 0x7fffffff, 0x7fffffff, 0x7fffffff};
         int peer_read_in_curr = last_depth[4]; // Must remain 3 regardless of source order!
 
         // Test all 6 permutations of source execution order (0,1,2)
@@ -226,15 +229,20 @@ int main() {
                    reloaded.q_next_n == orig.q_next_n &&
                    hash_snapshot(reloaded) == hash_snapshot(orig));
 
-        // 8 adversarial valid-format corruption checks
+        // 14 adversarial valid-format corruption checks (actual production validate_snapshot & load_ch03)
         auto rej = [&](CISnapshot bad) { std::string e; return !validate_snapshot(bad, &e); };
         CISnapshot b1 = orig; b1.core_head[0] = -1;                              // negative ring head
-        CISnapshot b2 = orig; b2.core_head[3] = 5; b2.res_count[3] = 1; b2.anc_count[3] = 6; // res before core full
+        CISnapshot b2 = orig; b2.core_head[3] = 5; b2.res_count[3] = 1; b2.res_head[3] = 1; b2.anc_count[3] = 6; // res before core full
         CISnapshot b3 = orig; b3.anc_count[0] = 26;                              // anc_count mismatch
         CISnapshot b4 = orig; b4.cov_local[17] = NAN;                            // NaN in cov_local
         CISnapshot b5 = orig; b5.anc_x[3] = INFINITY;                            // Inf in anc_x
         CISnapshot b6 = orig; b6.is_active[5] = 1;                               // n_active != sum(is_active)
         CISnapshot b7 = orig; b7.q_next[1] = 0;                                  // duplicate q_next entry
+        CISnapshot b8 = orig; b8.res_head[0] = 7;                                // hole-creating res_head=7 with res_count=3
+        CISnapshot b9 = orig; b9.res_head[0] = 0;                                // res_head=0 with res_count=3
+        CISnapshot b10 = orig; b10.q_next[1] = 5;                                // inactive chart (5) in q_next
+        CISnapshot b11 = orig; b11.promoted_slot[0] = 0;                         // promoted_slot pointing to HYP_EMPTY
+        CISnapshot b12 = orig; b12.core_head[0] = INT32_MAX;                     // exhausted core_head overflow risk
 
         // Bit-flip in serialized phys_time_s (previously unhashed in v1!)
         std::string raw;
@@ -261,9 +269,11 @@ int main() {
         bool rej_trail = !load_ch03(trail_path, tmp_s, &err);
 
         int adv_ok = (int)rej(b1) + (int)rej(b2) + (int)rej(b3) + (int)rej(b4) +
-                     (int)rej(b5) + (int)rej(b6) + (int)rej(b7) + (int)rej_flip + (int)rej_trail;
-        bool ok = (eq && adv_ok == 9);
-        std::printf("[H5] P0-4 CH03 v2 full-payload protection & adversarial rejections: %s (eq=%d, adv=%d/9)\n",
+                     (int)rej(b5) + (int)rej(b6) + (int)rej(b7) + (int)rej(b8) +
+                     (int)rej(b9) + (int)rej(b10) + (int)rej(b11) + (int)rej(b12) +
+                     (int)rej_flip + (int)rej_trail;
+        bool ok = (eq && adv_ok == 14);
+        std::printf("[H5] P0-4 CH03 v2 full-payload protection & adversarial rejections: %s (eq=%d, adv=%d/14)\n",
                     ok ? "PASS" : "FAIL", (int)eq, adv_ok);
         if (ok) passed++;
     }

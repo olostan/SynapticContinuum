@@ -14,6 +14,7 @@
 
 #include "ci_types.hpp"
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -190,21 +191,30 @@ inline bool validate_snapshot(const CISnapshot& s, std::string* err_out = nullpt
         if (s.is_structured[k] != 0 && s.is_structured[k] != 1) return fail("is_structured not 0/1");
         if (s.just_resolved[k] != 0 && s.just_resolved[k] != 1) return fail("just_resolved not 0/1");
         if (s.format_version >= CH03_VERSION) {
+            constexpr int RES_CAP = CI_MAX_ANC - CI_CORE_ANC;
+            if (s.core_head[k] == INT32_MAX || s.res_head[k] == INT32_MAX) return fail("exhausted ring head (overflow risk)");
+            if (s.res_count[k] != std::min(s.res_head[k], RES_CAP)) return fail("res_count != min(res_head, RES_CAP)");
             int expected_anc = std::min(s.core_head[k], CI_CORE_ANC) + s.res_count[k];
             if (s.anc_count[k] != expected_anc) return fail("anc_count inconsistent with core_head + res_count");
             if (s.res_count[k] > 0 && s.core_head[k] < CI_CORE_ANC) return fail("res_count > 0 before core full");
             if (s.fit_anc_count[k] < 0 || s.fit_anc_count[k] > CI_MAX_ANC) return fail("fit_anc_count out of range");
             if (s.depth_next[k] < 0) return fail("negative depth_next");
+            if (s.promoted_slot[k] >= 0) {
+                if (s.is_active[k] != 1) return fail("promoted_slot set on inactive chart");
+                int hs = k * CI_MAX_IMAG + s.promoted_slot[k];
+                if (s.hyp_status[hs] != HYP_CONFIRMED) return fail("promoted_slot does not point to HYP_CONFIRMED");
+            }
         }
     }
     if (active_sum != s.n_active) return fail("n_active != sum(is_active)");
 
-    // Queue bounds & uniqueness
+    // Queue bounds, uniqueness, & (for v2) active membership
     std::vector<uint8_t> seen_q(K, 0);
     for (int i = 0; i < s.q_next_n; ++i) {
         int qk = s.q_next[i];
         if (qk < 0 || qk >= K) return fail("q_next entry out of range");
         if (seen_q[qk]) return fail("duplicate q_next entry");
+        if (s.format_version >= CH03_VERSION && s.is_active[qk] != 1) return fail("inactive chart in q_next");
         seen_q[qk] = 1;
     }
 

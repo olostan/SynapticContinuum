@@ -485,15 +485,17 @@ public:
         //      early resonant ones) append contiguously to core_head without advancing res_head/res_count.
         //    - Once core ring is full (core_head >= CI_CORE_ANC), resonant events write into
         //      protected slots [CI_CORE_ANC..CI_MAX_ANC-1] and routine events wrap in [0..CI_CORE_ANC-1].
-        //    - Invariant: h_anc_count[k] == min(h_core_head[k], CI_CORE_ANC) + h_res_count[k].
+        //    - Overflow guard: wrap head back to [CAP .. 2*CAP-1] before INT32_MAX so modulo & min()
+        //      invariants (core_head >= CI_CORE_ANC, res_head >= RES_CAP) remain exact forever!
+        constexpr int RES_CAP = CI_MAX_ANC - CI_CORE_ANC;
         int slot = 0;
         if (is_resonant && h_core_head[k] >= CI_CORE_ANC) {
-            slot = CI_CORE_ANC + (h_res_head[k] % (CI_MAX_ANC - CI_CORE_ANC));
-            h_res_head[k]++;
-            if (h_res_count[k] < (CI_MAX_ANC - CI_CORE_ANC)) h_res_count[k]++;
+            slot = CI_CORE_ANC + (h_res_head[k] % RES_CAP);
+            h_res_head[k] = (h_res_head[k] >= (1 << 30)) ? (RES_CAP + ((h_res_head[k] + 1) % RES_CAP)) : (h_res_head[k] + 1);
+            if (h_res_count[k] < RES_CAP) h_res_count[k]++;
         } else {
             slot = h_core_head[k] % CI_CORE_ANC;
-            h_core_head[k]++;
+            h_core_head[k] = (h_core_head[k] >= (1 << 30)) ? (CI_CORE_ANC + ((h_core_head[k] + 1) % CI_CORE_ANC)) : (h_core_head[k] + 1);
         }
         h_anc_count[k] = std::min(h_core_head[k], CI_CORE_ANC) + h_res_count[k];
 
