@@ -1,0 +1,20 @@
+{
+  "lab": "P2-A3",
+  "n_seeds": 32,
+  "acquired_valid_ops_mean": 3.000000,
+  "noisy_tv_fp_total": 0,
+  "mse_sub_lin_d2": 0.073373,
+  "hits_sub_lin": 7,
+  "mse_sub_nl_d2": 0.073914,
+  "hits_sub_nl": 5,
+  "mse_bilin_a1_d2": 0.553172,
+  "hits_bilin": 0,
+  "mse_ctrl_no_operand": 0.159981,
+  "mse_ctrl_parallel_add": 0.240815,
+  "mse_ctrl_order_swap": 0.240815,
+  "mse_ctrl_linear": 0.365230,
+  "mse_t3_base": 0.174943,
+  "mse_t3_spec": 0.051752,
+  "old_mem_before": 0.092285,
+  "old_mem_after": 0.000303
+}

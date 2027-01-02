@@ -1,0 +1,26 @@
+{
+  "lab": "P2-C",
+  "part1": {
+    "n_seeds": 32,
+    "wrong_imag_verified": 32,
+    "rare_captured_with_wrong": 3.000000,
+    "rare_captured_passive": 0.000000,
+    "cf_mse_with_wrong": 0.000054,
+    "cf_mse_passive": 0.140625,
+    "rev_aba_overlay": 32,
+    "rev_aba_destructive": 0,
+    "rev_abc_overlay": 32,
+    "grounded_drift_overlay": 0.000000,
+    "grounded_drift_destructive": 3.247729,
+    "old_recall_mse_overlay": 0.000000,
+    "old_recall_mse_destructive": 0.160215
+  },
+  "part2_prose_loaded": true,
+  "part2_prose": [
+    {"name": "CONJ", "n_eval": 192, "global_mean": 0.001547, "mean3": 0.002215, "self_ridge": 0.001293, "cross_transport": 0.001540, "blend": 0.001352},
+    {"name": "LIN", "n_eval": 192, "global_mean": 0.001039, "mean3": 0.001581, "self_ridge": 0.000850, "cross_transport": 0.001045, "blend": 0.000896},
+    {"name": "HSTA", "n_eval": 192, "global_mean": 0.000947, "mean3": 0.001085, "self_ridge": 0.000583, "cross_transport": 0.000950, "blend": 0.000670},
+    {"name": "HSTB", "n_eval": 192, "global_mean": 0.001351, "mean3": 0.001661, "self_ridge": 0.000850, "cross_transport": 0.001344, "blend": 0.000955},
+    {"name": "SHUF", "n_eval": 192, "global_mean": 0.001559, "mean3": 0.002015, "self_ridge": 0.001573, "cross_transport": 0.001574, "blend": 0.001565}
+  ]
+}

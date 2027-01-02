@@ -1,0 +1,139 @@
+# Campaign 18 — Phase II: The Generative Continuum
+## Chronological Scientific Decision Journal & Autonomous Self-Reports
+
+**Charter:** [GitHub Issue #143](https://github.com/olostan/SynapticContinuum/issues/143)  
+**Branch:** `feat/c18-phase-ii-generative-continuum` (branched cleanly from verified merged `origin/main` commit `a9ce4234bd9ae3a4bb19bc31d42f790f7092da70`)  
+**Launch Time:** `2027-01-01 20:47 PST` (Authorized window: up to `10.0 h` elapsed; `x299 gpu0` max `4.0 h`, `x299 gpu1` max `6.0 h`)  
+**Investigator:** Autonomous Scientific Co-Investigator (Antigravity / Gemini Neon), with independent mathematical challenge via Hydrogen workers.  
+**Governance:** Strictly isolated under `c18_p2/`, `docs/CAMPAIGN_18_PHASE_II_JOURNAL.md`, and `docs/campaign18_p2_evidence/`. Zero modifications to `v4/`, `c13/`, `c15/`, `c16/`, `c17/`, `c18/`, `research/pre_c18/`, prior reports, evidence, checkpoints, or tags. No self-merge, no V5 promotion, no roadmap gate changes.
+
+---
+
+## Entry 000 — Initial Scientific Assessment & Research Self-Report (`T+0.0h`)
+
+### 1. Inventory of Prior Evidence, Constraints, & Local `.materials`
+- **Verified `origin/main`:** `a9ce4234bd9ae3a4bb19bc31d42f790f7092da70` (matches charter).
+- **Local `.materials` Inventory:** Recursively searched `/home/olostan/code/SynapticContinuum` and parent workspace roots (`/home/olostan/code`, `/home/olostan`, `/mnt/work`): **0 local `.materials` files present**. No private handoff documents or credentials exist in the workspace.
+- **Reviewed Prior Reports & Reviews:**
+  - [`docs/CAMPAIGN_18_REPORT.md`](CAMPAIGN_18_REPORT.md) and PR #142 PI reviews (`PRR_kwDOVUSs0M8AAAABiJ8PPA` & final archival review `6a0ed63`).
+  - [`docs/PRE_C18_FOUNDATIONAL_INVESTIGATION.md`](PRE_C18_FOUNDATIONAL_INVESTIGATION.md) and [`docs/CAMPAIGN_18_SCIENTIFIC_HANDOFF.md`](CAMPAIGN_18_SCIENTIFIC_HANDOFF.md).
+  - [`docs/CAMPAIGN_17_DECISION_JOURNAL.md`](CAMPAIGN_17_DECISION_JOURNAL.md), [`CURRENT_STATE.md`](../CURRENT_STATE.md), [`RESEARCH_FLEET.md`](../RESEARCH_FLEET.md).
+- **Calibrated Phase I Baseline:**
+  - Phase I demonstrated conditional underdetermined-direction selective capture (`5.0×` in `Exp 2`, `90.9–92.0×` in novel-locale forks) and suppression (`0/16` Ident/NoisyTV FP), plus conditional Lie/holonomy probes (`C18-A v2`, `C18-G`) and `C18-C` multi-chart prose switching.
+  - **Core Phase I Failures (Untreated):**
+    1. `Imagina-01` (4.5h) was **input-conditioned, not self-renewing**: `96/97` openings and `61/61` superpositions occurred by `677.76 s`; `0` openings/captures/endo rounds across all `645` zero-observation silent cycles; `0` confirmations/revocations/reverse renewals; `7` charts still tense at exit.
+    2. Candidates were grounded-peer rank-1 extrapolations ($H_a = W + \delta_a u^\top$) along **one** direction $u$, NOT resident imagined configurations acting as **operands** for further construction.
+    3. `Exp 2` / fork ablations (`NO_INTERACT`, `NO_RESONANCE`) confounded composition with disagreement gating and slot capacity (`24` vs `32`).
+    4. `Lab C18-E` used oracle `U[2]` + extra capacity + real answers; `C18-B v2` used simulator truth basis `V[1],V[2]` and offline top-$k$; `C18-G` used prepaired noisy maps and host-prescribed loop defect.
+
+### 2. Root Diagnosis: Why Previous Architectures Remained Reactive & Non-Generative
+The fundamental bottleneck is **architectural and mathematical**, not a missing hyperparameter:
+1. **Imaginations were dead leaves, not operands:** Representing a possibility as a rank-1 perturbation attached to a chart prevents $h_1 = T_1(x)$ from entering the same constructive medium $\mathcal{X}$ as grounded configurations $x$, where another transformation $T_2$ can act on $h_1$ to yield $h_2 = T_2(h_1)$, or where $h_1$ can interact with an old memory $x_{\text{old}}$.
+2. **Transformations were inert table entries, not first-class transferable/revisable objects:** Charts stored local input-output fits $W_k$, not reusable transformations $T_j$ that can be applied outside their experienced support $D_{T_j}$ and refined into **new transformations** $T'_j = T_j + \Delta T$ when an imagined consequence meets disconfirming or distinguishing experience (forming a richer native ontology rather than just adding edges).
+3. **Exhaustive/queue-driven sweeps instead of an implicit propensity-driven opportunity space:** A finite queue over grounded pairs exhausts in minutes. An open-ended generative medium needs an **implicit representation** (local propensities $\lambda_{ij}(t)$ / resumable continuations) modulated by developmental history $M_t$, where **local satisficing** yields earned quiet ($\Lambda \to 0$) while preserving intact capability to resume upon endogenous resonance or pertinent new experience.
+
+### 3. Competing Mathematical Hypotheses (Including Non-Charter Alternatives)
+- **H1 (Unified Operand-Transformation Reaction Continuum — *Compositional Coalgebra*):** Grounded and imagined activation configurations coexist in $\mathcal{X}$ with immutable provenance tags; acquired transformations $\{T_j\}$ live in $\mathcal{T}$ (learned local nonlinear/affine operators with support statistics, NOT hand-coded). Gillespie/propensity-governed local reactions $\lambda_{ij}(t) = \Phi(z_i, T_j, M_t, \mathcal{H}_t)$ construct $h = T_j(z_i)$ (allowing $z_i$ itself to be imagined!) and operator refinements $T^* = T + \Delta T$ from observed discrepancies. Local satiation drops $\lambda_{ij} \to 0$ without deleting the continuation.
+- **H2 (Modulated Continuous Energy/Flow Field — *No Explicit Discrete $(z_i, T_j)$ Pairs*):** Competing alternative where the medium is a continuous potential/flow field warped by modulatory state $M_t$, generating diverse speculative configurations via damped stochastic flow without discrete operator-operand pairing. Tests whether explicit compositional operators are actually necessary or if a continuous modulated field suffices.
+- **H3 (Residual-Coupled Associative Memory / Koopman Subspace Lifting — *Non-Charter Simpler Competitor*):** A simpler associative/Koopman predictor with a detached shadow buffer and top-$k$ beam selection. Tests whether our developmental claims collapse to ordinary linear extrapolation, replay, or beam search at matched compute and retention capacity.
+
+### 4. Critical Material Confounds to Guard Against From Day 1
+- **No oracle leakage:** Evaluator never supplies ground-truth relations, chart IDs, basis vectors, or target candidates to the learner.
+- **Strictly matched capacity & compute controls:** Isolate imagination-as-operand (`Ctrl_NoOperand` with identical slot count and total candidate budget), isolate history-sensitive modulation (`Ctrl_FrozenMod` / `Ctrl_ShuffledMod` with identical exposure), and isolate provenance protection (`Ctrl_Destructive` in a genuinely *mutable* medium, never read-only tautological subtraction).
+- **Alias & sign-flip hygiene:** Explicitly distinguish genuinely novel configurations from near-duplicates or sign-flipped aliases.
+- **Real-world grounding control:** Test acquired cross-context transformations on cached `D=256` real prose streams against `GlobalMean`, `Mean3`, `DualRidge`, and `MultiChartShadow`.
+
+### 5. Fleet & Resource Availability (Verified `2027-01-01 20:47 PST`)
+- **`m5` (`192.168.86.31`, Apple M5 Pro 18c `arm64`, load 1.59):** Online, ready for Track A CPU discovery.
+- **`lenobox` (Ryzen 5 PRO 12t `x86_64`, load 0.02):** Online, ready for Track A CPU discovery.
+- **`x299` (local i9-10920X 24t, 53 GiB free RAM, 687 GiB free `/mnt/work`):** Online, ready for Track A CPU discovery + real-prose tests.
+- **`x299` GPUs (`rlease` at `/home/olostan/.local/bin/rlease`):** `rlease status` reports `gpu0` (RTX 3080 Ti) `free`, `gpu1` (RTX 5060 Ti) `free`. **Important caveat observed:** `nvidia-smi` currently reports `Failed to initialize NVML: Driver/library version mismatch (NVML library version: 620.70; kernel NVRM 620.70.06)`. We will NOT touch system packages or bypass anything; we start on CPU (0 GPU minutes) as mandated by the charter, and will test actual CUDA runtime availability via a brief `rlease`-leased probe only when a mechanism earns GPU investigation. If CUDA runtime is blocked by the host driver/library mismatch, we will report it transparently and pivot to CPU/Metal on the fleet.
+
+### 6. Wave 1 Resource Allocation & First Chosen Direction (Track A, CPU-Only, `0` GPU min)
+Why this direction first: Before building a large runtime, we must **falsify or establish the three core primitives** that Phase I lacked — (1) imagination-as-operand + native transformation specialization, (2) propensity-driven implicit space with local satisficing quiet & resumption + history-sensitive modulation, and (3) mutable provenance/bidirectional revision + real-prose transfer:
+- **`m5` (`Lab P2-A`):** Native operator acquisition, out-of-domain transfer, **depth-2 imagination-as-operand** ($h_1 = T_1(x) \to h_2 = T_2(h_1)$), and **operator specialization + retrospective reinterpretation** ($T'_1 = T_1 + \Delta T$) vs strictly matched `Ctrl_NoOperand`, `Ctrl_GroundedOnly`, `Ctrl_RandomWalk`, and `Ctrl_LinearExtrap`.
+- **`lenobox` (`Lab P2-B`):** Competing implicit-space laws (`Propensity_Satisfice` vs `Modulated_Flow` vs `Ctrl_TopK_Beam` vs `Ctrl_NoveltyOnly` vs `Ctrl_FrozenMod`/`Ctrl_ShuffledMod`) testing local satisficing quiet, endogenous/pertinent resumption, delayed-significance retention, and history-dependent divergence under identical present input.
+- **`x299` CPU (`Lab P2-C`):** Mutable provenance integrity, wrong-imagination utility + bidirectional belief revision ($A \to B \to A/C$ without erasing ground truth), AND real `D=256` prose cross-context operator transfer test.
+- **Hydrogen Mathematical Challenger (Subagent):** Independent adversarial critique of H1/H2/H3 and design of competing mathematical laws / stronger falsifiers.
+
+Proceeding autonomously to build and execute Wave 1.
+
+---
+
+## Entry 001 — Wave 1 Results, Hydrogen Mathematical Challenge, & Wave 2 Redesign (`T+0.2h`)
+
+### 1. Wave 1 Raw Evidence (`0` GPU min; `m5` + `lenobox` + `x299` CPU)
+- **Lab P2-A (`m5`, `n=32, D=24`, [lab_p2a_operand_lineage.json](campaign18_p2_evidence/lab_p2a_operand_lineage.json)) — HONEST FAILURE & MATHEMATICAL CATCH:**
+  - `acquired_valid_ops = 1.78`, **`noisy_tv_fp = 30/32`**, `depth2_lineage_hits = 0/32`, `Full_Operand == Ctrl_NoOperand == 0.33670` (while true non-commuting world had `Ctrl_ParallelAdd* = 0.12222`, `Ctrl_OrderSwap* = 0.12222`).
+  - Retrospective reinterpretation still dropped `OldMem err` `2.48125 -> 0.05364` (`0.00000` payload drift).
+  - **Root Diagnosis:** Computing LOO $R^2$ on displacement $d = y - x$ yields a **tautological $R^2 \approx 0.50$ on pure white-noise `NoisyTV`** because $\operatorname{Var}(y - x) = 2\sigma^2$ while $\hat{d} = -x$ leaves residual $y$ of variance $\sigma^2$! Furthermore, farthest-first seeding on $x$ let high-norm `NoisyTV` points contaminate structured operator clusters.
+- **Lab P2-B (`lenobox`, `n=32, D=16`, [lab_p2b_propensity_quiet.json](campaign18_p2_evidence/lab_p2b_propensity_quiet.json)) — STYLIZED POSITIVE (NEEDS NATIVE VECTOR UPGRADE):**
+  - `Propensity+Diversity`: `32/32` quiet (mean `13.1` steps), `0` work during 50 quiet ticks, `0.0` NoisyTV steps (vs `38.5` `NoveltyOnly`), `32/32` irrelevant stayed quiet, `32/32` pertinent resumed, `32/32` endogenous cross-region wake, **`28/32` delayed-significance retention** (vs `0/32` `TopK_Beam` and `0/32` `ModulatedFlow`), and `0.7836` history-dependent TV divergence vs `0.2188` frozen (`0.8898` utility vs `0.4492` shuffled).
+  - **Self-Challenge:** P2-B used supplied scalar proxies for `coherence`, `pert_residual`, and `endo_resonance` — must be upgraded to native vector-space epistemic-vs-aleatoric signals in Wave 2.
+- **Lab P2-C (`x299` CPU, `n=32` + Real `D=256` Prose, [lab_p2c_provenance_and_prose.json](campaign18_p2_evidence/lab_p2c_provenance_and_prose.json)):**
+  - *Part 1 (Mutable Provenance):* Wrong imagination (`32/32` verified wrong) captured `3.0/3` rare events (`CF-MSE 0.00005` vs `0.14062` `PassiveFIFO`, `2,812×`). Bidirectional $A \to B \to A$: `Overlay 32/32` (`0.00000` drift) vs `Destructive 0/32` (`3.24773` drift, `0.16021` old recall MSE).
+  - *Part 2 (Real `D=256` Prose — HONEST NULL):* `SelfRidge` beat `GlobalMean` and `Mean3` on `4/4` structured streams (`CONJ 0.00129 vs 0.00155`, `LIN 0.00085 vs 0.00104`, `HSTA 0.00058 vs 0.00095`, `HSTB 0.00085 vs 0.00135`; `SHUF 0.00157 vs 0.00156`). Naive ambient `CrossTransport` matched `GlobalMean` (`0.00154`, `0.00105`, `0.00095`, `0.00134`) and hurt when blended — confirming off-manifold shrinkage across orthogonal story subspaces.
+
+### 2. Independent Mathematical Challenge (Hydrogen Worker `448a3a13`)
+The Hydrogen challenger identified three decisive mathematical issues and proposed two alternative formulations:
+1. **Off-Manifold Shrinkage & Affine Closure Risk:** Standard ridge erases $h_1$ components in $\ker(\Sigma_2)$; pure affine composition $T_2(T_1(x))$ collapses to $\operatorname{Aff}(\mathbb{R}^D)$.
+2. **Competing Formulation A1 (Single-Space Nonlinear Bilinear Tensor Algebra, $\tau, z \in \mathbb{R}^D$):** $T_\tau(z) = z + \sum_{k=1}^K \tanh((P_k \tau)^\top z)(R_k \tau)$ — states and transformations live in the **exact same $\mathbb{R}^D$** ($O(D)$ storage, rank up to $K$, natively nonlinear & non-commutative, enabling meta-operations $T_{\tau_{\text{meta}}}(\tau_1)$).
+3. **Competing Formulation A2 (Intrinsic Low-Rank Lie-Fiber Transport):** Preserves $z_\perp = (I - U_j U_j^\top)(z - \mu_j)$ exactly.
+4. **Formulations B1/B2 (Oracle-Free Epistemic-vs-Aleatoric & SPRT Stopping):** Split-sample epistemic disagreement $\hat{\sigma}^2_{\text{epi}} \to 0$ on `NoisyTV` even when total residual $\hat{\sigma}^2_{\text{tot}}$ stays high; pertinence-gated refractory trace $dR_{ij}/dt = -\gamma_{\text{pert}}\|U_j^\top \Delta\text{struct}_t\|_F R_{ij}$ resists high-norm orthogonal distractors while waking on tiny-amplitude pertinent cues.
+
+### 3. Wave 2 Plan (All 3 CPU Hosts in Parallel, `0` GPU min)
+- **`Lab P2-A2` (`m5`):** Fix LOO $R^2$ denominator to $\operatorname{Var}(y)$ + robust outlier-trimmed operator acquisition; pit **`ResidualAffine`** vs **Challenger A1 (`SingleSpace_Bilinear` $\tau, z \in \mathbb{R}^D$)** on a **genuinely nonlinear, non-commuting** world with `Ctrl_NoOperand`, `Ctrl_ParallelAdd`, `Ctrl_OrderSwap`, AND **third-operator generalization** $T_3(T'_1(x_{\text{test}}))$!
+- **`Lab P2-B2` (`lenobox`):** Full native vector-space **4-Phase Trap** (equal-variance `NoisyTV`, `500` silent cycles, high-norm orthogonal distractor burst, tiny-amplitude pertinent cue $\|\delta\| \ll \sigma_{\text{NoisyTV}}$) testing Challenger **B1 (Split-Sample Epistemic + Pertinence-Gated Refractory)** and **B2 (SPRT Compression-Gain)** vs `Ctrl_NoveltyOnly`, `Ctrl_TopK_Beam` (FLOP-matched), and `Ctrl_ShuffledMod`.
+- **`Lab P2-C2` (`x299` CPU):** (1) 100× Evidence-Flooding attack + `Ctrl_RandomPerturb` + `Ctrl_EpisodicSwitch`; (2) **Subspace-Aligned Transport ($P T P^\top$)** on real `D=256` prose with the strict Anti-Regression-to-Mean gate (`SHUF` + `Ctrl_PermutedOp`).
+
+---
+
+## Entry 002 — Wave 2 & Wave 3 Results: Local-Neighborhood Split-Half Consensus & 4-Phase Adversarial Trap (`T+0.4h`)
+
+### 1. Wave 2 & 3 Raw Evidence (`0` GPU min; `m5`, `lenobox`, `x299` CPU)
+- **Lab P2-B2 (`lenobox`, `n=32, D=16`, [lab_p2b2_native_4phase_trap.json](campaign18_p2_evidence/lab_p2b2_native_4phase_trap.json)) — DECISIVE NATIVE VECTOR WIN:**
+  - Zero supplied scalars; 100% native vector computation (Challenger Formulation B1).
+  - Native Split-Sample $R^2$: `Structured = +0.9760` vs `NoisyTV = -0.1048` (`sig_tot = 0.1547`, `sig_epi = 0.0211`).
+  - Phase 2 (`500` silent cycles): **`32/32` earned quiet**, **`0` post-quiet work**, **`0` NoisyTV fires** (vs `100/100` `NoveltyOnly`).
+  - Phase 3 (`||distractor|| = 5.0` orthogonal burst): **B1 stayed quiet `32/32`** vs `32/32` false wakes for `NoveltyOnly`.
+  - Phase 4 (`||cue|| = 0.15` tiny pertinent cue, `33×` smaller than distractor): **B1 woke target `R0` `32/32`** while **other `R1/R2` stayed quiet `32/32`**.
+- **Lab P2-C2 (`x299` CPU, `n=32` + Real `D=256` Prose, [lab_p2c2_flood_and_aligned_prose.json](campaign18_p2_evidence/lab_p2c2_flood_and_aligned_prose.json)):**
+  - *Part 1 (100× Flood & `Ctrl_RandomPerturb`):* Under 100× deceptive flooding in a shared mutable buffer, `Provenance_Overlay` held `0.00004` drift (`0.00044` old recall MSE, matching `Ctrl_EpisodicSwitch`), vs `0.28345` drift (`0.26292` recall MSE) for `Unprotected`. `WrongImag` (`0.00005` CF-MSE) beat matched-norm `Ctrl_RandomPerturb` (`0.09354`, `1,870×`).
+  - *Part 2 (Real `D=256` Prose `AlignedTransport` — HONEST NULL):* Even with top-8 PCA alignment, `AlignedTransport` matched `Ctrl_PermutedOp` and `GlobalMean` across all 5 streams (`CONJ 0.00154`, `LIN 0.00104`, `HSTA 0.00102`, `HSTB 0.00133`, `SHUF 0.00161`), while `SelfPCA8` beat `GlobalMean` on `4/4` structured streams and NOT `SHUF`. Preserved as an honest negative for cross-story linear operator transfer on short frozen prose streams.
+- **Lab P2-A2 -> P2-A3 (`m5`, `n=32, D=24`, [lab_p2a2](campaign18_p2_evidence/lab_p2a2_nonlinear_operand.json), [lab_p2a3](campaign18_p2_evidence/lab_p2a3_subspace_vs_bilinear.json)) — DIAGNOSIS & BREAKTHROUGH:**
+  - *P2-A2 Diagnosis:* Clamping `1 - h_ii` at `0.15` in `D=24, n≈25` overfit `NoisyTV` (`41/32` FP), and farthest-first k-means++ seeded clusters on high-norm `NoisyTV` outliers.
+  - *P2-A3 Fix (Local-Neighborhood Split-Half Consensus + Adaptive-Subspace Residual Operator):*
+    - **Exact unsupervised discovery (ZERO labels, ZERO chart IDs, ZERO fixed `K`):** `3.00000` acquired valid ops (target `3`) with **`0/32` NoisyTV FP**!
+    - **Unseen nonlinear non-commuting $h_2 = T_2(T_1(x_{\text{bird}}))$ MSE:** `SubspaceLin_D2 (A2) = 0.07337` vs `Ctrl_NoOperand = 0.15998` (`2.18×`), `Ctrl_ParallelAdd* = 0.24081` (`3.28×`), `Ctrl_OrderSwap* = 0.24081` (`3.28×`), `Ctrl_LinearExtrap = 0.36523` (`4.98×`).
+    - *Honest comparison:* Single-space `Bilinear_A1_D2` scored `0.55317` (`0/32` hits) due to `24`-DOF capacity bottleneck vs rank-10 rotated operators; `SubspaceOp` (Challenger A2, preserving $z_\perp$) decisively won.
+    - **Third-Operator Generalization ($T_3(T'_1(x_{\text{heldout}}))$):** `0.17494 -> 0.05175` (`3.38×`), proving $T_1$ itself was genuinely specialized into a reusable transformation $T'_1 = T_1 + \Delta T$.
+    - **Retrospective Reinterpretation of Immutable Old Memory:** `0.09229 -> 0.00030` (`307×`).
+
+### 2. Next Scientific Step: Synthesis of `Continuum-G` (Integrated Generative Continuum)
+Rather than accumulating more isolated labs, we now synthesize all verified primitives into **one clean, modular, inspectable substrate** (`c18_p2/core/continuum_g.hpp`) with:
+1. Unified configuration medium (immutable grounded payloads + mutable interpretation overlay + imagined configurations as first-class operands + exact causal lineage log + alias/sign-flip deduplication).
+2. Adaptive-rank (96% local variance) Subspace Residual Operators acquired organically via Local-Neighborhood Split-Half Consensus + non-destructive operator specialization ($T' = T + \Delta T$).
+3. Propensity-driven Gillespie reaction dynamics with epistemic-vs-aleatoric gating, pertinence-gated refractory trace (earned 0-work quiet + selective wakeup), diversity-preserving retention, and history-dependent modulation $M_t$.
+4. Parallel/GPU scaling evaluation (checking `x299` CUDA runtime status under `rlease` first).
+
+---
+
+## Entry 003 — Integrated `Continuum-G v2` (Post-Audit Hardened) & Dual-GPU `sm_86`/`sm_120` Parallel Scaling (`T+0.8h`)
+
+### 1. Independent Adversarial Code Audit (Hydrogen Worker `180f45ce`) & Resolution
+Before finalizing `Continuum-G`, an independent Hydrogen auditor inspected every line of `c18_p2/core/continuum_g.hpp` and `c18_p2/apps/cg_integrated_study.cpp` and caught **7 real issues**, all immediately fixed in `Continuum-G v2`:
+1. **`Ctrl_NoOperand` budget mismatch:** Implemented matched-budget grounded-only exploration so `Full` and `Ctrl_NoOperand` fire the **exact same reaction count** (`9.00000 == 9.00000`).
+2. **`Ctrl_OrderSwap* == Ctrl_ParallelAdd*`:** Added bidirectional coupling `8..11 -> 0..3` in `L1` so `T1(T2(x)) != T2(T1(x))` AND `T1(T2(x)) != h2_par` (`0.24792` vs `0.22606`).
+3. **Stage 1 `noisy_fp` tautology:** Permuted ground-truth `stream_src` with `perm` and audited every acquired operator's actual claimed indices (`True NoisyTV FP = 0/32`).
+4. **Stage 3 positive cue & selective node wakeup:** Added Stage 3b (`||TinyCue|| = 0.20`, `25×` smaller than distractor `5.0`) and restricted wakeup to nodes aligned with the cue's operator subspace (`3a = 32/32` quiet, `3b = 32/32` woke).
+5. **Stage 4 `x_heldout` quiet start, `delta` rank, D2 retention, conservative `split_r2_y`:** Set `x_heldout` `init_tension = 0.0` (truly quiet until Stage 4), decoupled `retention_priority` from `tension`, set `spec.split_r2_y = min(base, delta)`, and gave `dive_x` 48 samples. `Unseen T3(T1'(x_heldout))` dropped `0.23541 -> 0.04472` (`5.26×`), `OldMem Reinterpret` dropped `0.10156 -> 0.00009` (`1,128×`, `0.00000` drift).
+6. **Stage 5 experience-acquired twins & full `state_hash()`:** Twins now acquire `mod_weight` organically via `observe_modulatory_experience()` (`TV = 0.40625` vs `0.00000` frozen); `state_hash()` covers pool, overlays, refractory, tension, and operators (`32/32` bit-exact).
+7. **CV/deploy rank parity & signed cosine deduplication:** Enforced identical `max_r` across CV halves and final fit, switched to Cholesky SPD inversion + 2-pass MGS, and replaced `abs_cos` with signed cosine so antiparallel vectors are not conflated as aliases.
+
+### 2. GPU Parallel Self-Challenge & Compiler-Hoisting Bug Diagnosis (`x299 gpu0` + `gpu1`, `< 2 min` total leased)
+- **Diagnostic catch:** Initial `-O3` CUDA kernel hung while `-O1 -G` under `compute-sanitizer --tool memcheck` passed with `0` memory errors. Root cause: `nvcc -O3` hoisted `int n_cfg = cfg_cnt[b]` out of the `for (step)` loop for threads `1..63`, causing warp divergence across `__syncthreads()`.
+- **Fix & Optimization:** Broadcast `n_cfg` via `__shared__ int s_ncfg`, parallelized Gumbel-Max propensity evaluation across all 64 threads (1 thread per config slot!), and replaced shared reductions with `__shfl_down_sync` warp reductions.
+- **Measured Results (`D=64, M=16, >65K` implicit D2 space, bit-exact `sm_86` ↔ `sm_120` match):**
+  - **RTX 5060 Ti (`sm_120`, 32 MiB L2, 180W):** `B=1` `3.233 ms` → `B=256` **`4.480 ms` (`28.57M` ind-ticks/s, `1.43×` faster than RTX 3080 Ti's `6.414 ms` at half TDP due to L2 residency)**.
+  - **Causal `B=64` Study:** Unseen `D=64` $h_2 = T_1(T_0(x_0))$: **`0.00129` vs `0.01081` `Ctrl_NoOperand` (`8.38×`)**; Epoch 2 `||Distractor||=5.0` **`64/64` quiet**; Epoch 3 `||TinyCue||=0.15` **`64/64` woke**; Large-Space Twins **`TV = 0.9019`** (`FamA` share: `Twin A = 0.923` vs `Twin B = 0.023` vs `Frozen = 0.247`).
+- All GPU leases cleanly released (`rlease status`: `gpu0 free, gpu1 free`). Proceeding to final calibrated report and PR.

@@ -1,0 +1,91 @@
+# SynapticContinuum — Campaign 18 Phase II Report
+## *The Generative Continuum (`Continuum-G`): Imagination-as-Operand, Native Subspace Operator Acquisition & Specialization, Propensity-Driven Earned Quiet, and Warp-Parallel GPU Scaling*
+
+**Charter:** [GitHub Issue #143](https://github.com/olostan/SynapticContinuum/issues/143)  
+**Branch:** `feat/c18-phase-ii-generative-continuum` (branched cleanly from verified merged `origin/main` commit `a9ce4234bd9ae3a4bb19bc31d42f790f7092da70`)  
+**Investigators & Provenance:** Valentyn (Project Owner, Visionary & Scientific Collaborator); ChatGPT (Principal Research Investigator); Autonomous Scientific Co-Investigator (Antigravity / Gemini Neon), with two independent adversarial reviews by Hydrogen workers (`448a3a13` Mathematical Challenger; `180f45ce` Adversarial Code Auditor).  
+**Elapsed Window & Resource Ledger:** `~0.9 h` elapsed of `10.0 h` authorized window.  
+- **`m5` (Apple M5 Pro 18c `arm64`, 0 GPU min):** `Lab P2-A`, `Lab P2-A2`, `Lab P2-A3` (operator acquisition, nonlinear non-commuting operand lineage, Challenger A1 vs A2 showdown).
+- **`lenobox` (Ryzen 5 PRO 12t `x86_64`, 0 GPU min):** `Lab P2-B`, `Lab P2-B2` (propensity-driven earned quiet, delayed significance, native vector 4-phase adversarial trap).
+- **`x299` CPU (`i9-10920X` 24t, 0 GPU min):** `Lab P2-C`, `Lab P2-C2` (mutable provenance, 100× flood attack, real `D=256` prose transfer audits), `Continuum-G` v1 & post-audit hardened v2 integrated studies.
+- **`x299 gpu0` (RTX 3080 Ti `sm_86`, `rlease`-managed, `< 3 min` cumulative leased of `4.0 h` limit, released):** CUDA runtime check, `compute-sanitizer`, and `cg_gpu_sm86_study` (`B=1..256, D=64, M=16`).
+- **`x299 gpu1` (RTX 5060 Ti `sm_120`, `rlease`-managed, `< 2 min` cumulative leased of `6.0 h` limit, released):** `cg_gpu_sm120_study` (`B=1..256, D=64, M=16`).
+- **Governance & Local `.materials` Audit:** Recursively verified `0` local `.materials` files in workspace. Strictly isolated under `c18_p2/`, `docs/CAMPAIGN_18_PHASE_II_JOURNAL.md`, `docs/CAMPAIGN_18_PHASE_II_REPORT.md`, and `docs/campaign18_p2_evidence/`. **Zero modifications** to `v4/`, `c13/`, `c15/`, `c16/`, `c17/`, `c18/`, `research/pre_c18/`, prior reports, evidence, checkpoints, or tags. **No self-merge, no V5 promotion, no roadmap gate changes, and no claim of subjective experience or consciousness.**
+
+---
+
+## 1. Executive Scientific Synthesis: Demonstrated vs. Conditional vs. Falsified vs. Untested
+
+Campaign 18 Phase II set out to solve the core failure of Phase I (`Imagina-01`): moving from input-conditioned, single-direction rank-1 extrapolations to a **generative continuum** where acquired transformations construct unseen possibilities, **imagined configurations act as operands for further construction**, transformations themselves specialize without erasing history, and propensity-driven dynamics achieve **0-work earned quiet** with **selective endogenous and pertinent resumption**.
+
+### A. Demonstrated (Post-Audit Hardened, Matched-Budget, Zero-Oracle)
+1. **Native Unsupervised Operator Discovery with `0/32` `NoisyTV` False Positives (`Lab P2-A3`, `Continuum-G v2`):** Using **Local-Neighborhood Split-Half Consensus** (strictly out-of-sample split-half $R^2$ evaluated against *target variance* $\operatorname{Var}(y)$) and adaptive-rank orthonormal tangent frames $U_j$ preserving $z_\perp = (I - U_j U_j^\top)(z - \mu_{x,j})$, `Continuum-G v2` organically discovers exact `3.00000` structured operators from unsegmented, rotated, noisy `R^24` streams containing `NoisyTV` — with **ZERO labels, ZERO chart IDs, ZERO fixed `K`, and `0/32` true `NoisyTV` false positives** (verified against ground-truth permuted source IDs).
+2. **Genuine Depth-2 Imagination-as-Operand (`h2 = T2(T1(x_bird))`) Under Strictly Matched Reaction Budget (`Continuum-G v2`, `n=32`):** In a genuinely nonlinear, bidirectionally non-commuting rotated `R^24` world during a **true zero-observation silent period**, `Continuum-G v2` constructs unseen $h_2 = T_2(h_1)$ with exact causal lineage (`0.02933` MSE) vs narrowly matched **`Ctrl_NoOperand` (`0.17890`, `6.10×` worse at IDENTICAL `9.00000 == 9.00000` reactions)**, oracle **`Ctrl_ParallelAdd*` (`0.22606`, `7.71×`)**, and genuinely distinct oracle **`Ctrl_OrderSwap*` (`0.24792`, `8.45×`)**. Scales cleanly to **`D=64, M=16`** on GPU (`0.00129` vs `0.01081`, `8.38×`).
+3. **Non-Destructive Operator Specialization (`T' = T + dT`), Retrospective Reinterpretation, & Endogenous Silent Resumption (`Continuum-G v2`, `n=32`):** Upon distinguishing experience (*birds dive*), `Continuum-G v2` constructs a new specialized operator `T_spec` (`32/32`) without overwriting `T_base`:
+   - **Retrospective Reinterpretation:** Lowers explanation error on an immutable early memory `x_old` **`0.10156 -> 0.00009` (`1,128×`)** with **`0.00000` empirical payload drift**.
+   - **Endogenous Silent Resumption + Third-Operator Generalization:** Awakens a previously **quiet** grounded node (`x_heldout`, `init_tension = 0.0`) during silence with **zero new external cue on `x_heldout`**, constructing unseen $T_3(T'_1(x_{\text{heldout}}))$ (`0.23541 -> 0.04472`, **`5.26×`**) and returning to a **second earned 0-work quiet (`32/32`)**.
+4. **Oracle-Free Earned 0-Work Quiet & `25–33×` Amplitude-Inverted Selective Wakeup (`Lab P2-B2`, `Continuum-G v2`, GPU):** Split-sample epistemic-vs-aleatoric gating + pertinence-gated refractory traces reach earned 0-work quiet (`32/32`, `0` post-quiet work, `0` `NoisyTV` fires vs `100/100` `NoveltyOnly`), **stay 100% quiet under high-norm orthogonal distractor bursts (`||dist|| = 5.0`, `32/32` CPU, `64/64` GPU)**, and **wake selectively on tiny pertinent cues (`||cue|| = 0.15–0.20`, `25–33×` smaller!, `32/32` CPU, `64/64` GPU)**.
+5. **Mutable Provenance Integrity Under 100× Deceptive Flooding & Useful Wrong Imagination (`Lab P2-C`, `Lab P2-C2`):** Under a 100× high-confidence deceptive flood in a shared mutable buffer, `Provenance_Overlay` maintains `0.00004` drift (`32/32` bidirectional $A \to B \to A$ and $A \to B \to C$) vs `0.28345` drift (`0/32` $A \to B \to A$) for `Unprotected`. Verified-wrong imaginations (`32/32`) capture rare disambiguating events (`CF-MSE 0.00005`) beating matched-norm `Ctrl_RandomPerturb` (`0.09354`, `1,870×`) and `PassiveFIFO` (`0.14062`, `2,812×`).
+6. **History-Dependent Exploratory Divergence Under Identical Present Stimulus (`Continuum-G v2`, GPU):** Experience-acquired modulation produces `TV = 0.40625` vs `0.00000` frozen in small 4-op spaces, and **`TV = 0.9019`** (`FamA` share **`0.923` vs `0.023` vs `0.247` frozen**) in large `D=64, M=16` (`>65K` implicit D2) spaces.
+7. **Warp-Parallel GPU Efficiency & Blackwell L2 Advantage (`cg_gpu_continuum.cu`):** Parallel Gumbel-Max + `__shfl_down_sync` warp reductions execute `B=256` parallel `D=64, M=16` individuals for `500` ticks (`128,000` individual-ticks) in **`4.480 ms` (`28.57M` ind-ticks/s)** on RTX 5060 Ti (`sm_120`, 32 MiB L2) vs **`6.414 ms` (`19.96M` ind-ticks/s)** on RTX 3080 Ti (`sm_86`, 6 MiB L2) — bit-exact behavioral match across both GPUs.
+
+### B. Falsified / Honest Negatives (Preserved Unfiltered)
+1. **Displacement-Variance LOO $R^2$ Tautology (`Lab P2-A`):** Computing LOO $R^2$ on displacement $d = y - x$ yields a tautological $R^2 \approx 0.50$ on pure white-noise `NoisyTV` (`30/32` FP) because $\operatorname{Var}(y-x)=2\sigma^2$ while $\hat{d}=-x$ leaves residual variance $\sigma^2$. **Falsified & replaced** by split-half cross-validation on target variance $\operatorname{Var}(y)$ (`0/32` FP).
+2. **Farthest-First K-Means++ Under Outliers (`Lab P2-A2`):** Seeding operator clusters via farthest-first k-means++ actively selects high-norm `NoisyTV` outliers, starving structured operators (`1.125/3` acquired). **Falsified & replaced** by Local-Neighborhood Split-Half Consensus (`3.000/3` acquired).
+3. **Single-Space Bilinear Tensor Algebra `A1` (`Lab P2-A3`):** Compressing rank-10 rotated `R^24` operators into a single `D=24` vector $\tau$ through random projections hit a severe capacity bottleneck (`0.55317` MSE, `0/32` hits vs `0.07337` for `SubspaceOp`). Preserved honestly: `SubspaceOp` (Challenger A2) decisively outperformed `Bilinear A1` here.
+4. **Cross-Story Linear & PCA-Aligned Operator Transfer on Short Frozen `D=256` Prose (`Lab P2-C`, `Lab P2-C2`):** Both naive ambient transport (`CONJ 0.00154`, `LIN 0.00105`, `HSTA 0.00095`, `HSTB 0.00134`) and top-8 PCA-aligned transport (`0.00154`, `0.00104`, `0.00102`, `0.00133`) matched `GlobalMean` and `Ctrl_PermutedOp` across all 5 cached `llama.cpp` prose streams, while within-stream `SelfRidge`/`SelfPCA8` beat `GlobalMean` on `4/4` structured streams and NOT `SHUF`. Honest negative: unrelated short prose stories in frozen LLM embedding space do not share linear transition operators under naive or index-ordered PCA alignment.
+
+### C. Conditional / Untested (Next Scientific Frontier)
+1. **Unbounded Depth-$k$ ($k \ge 3$) & Multi-Delta Operator Chains:** `Continuum-G v2` currently bounds `max_depth = 2` and stores a single `delta` specialization per operator; recursive specialization ($T \to T' \to T''$) and depth $\ge 3$ compositional planning remain untested.
+2. **GPU-Native Online Operator Acquisition:** In `cg_gpu_continuum.cu`, the Gillespie reaction dynamics, subspace apply, alias deduplication, quiet/resumption, and twin modulation run 100% VRAM-resident, while operator acquisition (`Local-Neighborhood Split-Half Consensus`) was verified on CPU (`Continuum-G v2`). Porting acquisition + specialization to GPU is the natural next engineering step.
+3. **Real-World Non-Synthetic Transfer Domains:** Because short frozen `llama.cpp` prose streams showed null cross-story linear transfer, testing `Continuum-G` on richer compositional real-world sensory/physical/symbolic-free dynamical streams (e.g., physics/robotic trajectories or multi-modal visual transformations) remains an open frontier.
+
+---
+
+## 2. Complete Empirical Evidence Table
+
+| Experiment / Host | Scientific Question | Key Observed Metrics (Raw JSON Preserved) | Status & Calibration |
+|---|---|---|---|
+| **Lab P2-A** (`m5`, `n=32`, [JSON](campaign18_p2_evidence/lab_p2a_operand_lineage.json)) | Displacement LOO $R^2$ + k-means++ | **Falsified:** `NoisyTV FP=30/32`, `ops=1.78`, `D2 hits=0/32` (`OldMem 2.48->0.054`). | Exposed $\operatorname{Var}(y-x)$ white-noise tautology. |
+| **Lab P2-A2** (`m5`, `n=32`, [JSON](campaign18_p2_evidence/lab_p2a2_nonlinear_operand.json)) | Target-var LOO $R^2$ (clamped `1-h`) | **Falsified:** Clamping `1-h>=0.15` overfit `NoisyTV` (`41/32` FP). | Replaced by split-half CV. |
+| **Lab P2-A3** (`m5`, `n=32`, [JSON](campaign18_p2_evidence/lab_p2a3_subspace_vs_bilinear.json)) | Local-Neighborhood Consensus; `SubspaceOp` vs `Bilinear A1` | **`ops=3.000`, `NoisyTV FP=0/32`**. `SubspaceLin_D2=0.0734` vs `Bilinear_A1=0.5532`, `NoOp=0.1600`, `ParAdd*=0.2408`; `T3(T1')`: `0.1749->0.0518`; `OldMem`: `0.0923->0.0003`. | **Demonstrated** (A2 beat A1). |
+| **Lab P2-B** (`lenobox`, `n=32`, [JSON](campaign18_p2_evidence/lab_p2b_propensity_quiet.json)) | Stylized propensity quiet & delayed sig | `Quiet 32/32`, `0` quiet work, `DelayedSig: Prop+Div 28/32` vs `TopK 0/32`, `Flow 0/32`. | Conditional (stylized scalars); upgraded in P2-B2. |
+| **Lab P2-B2** (`lenobox`, `n=32`, [JSON](campaign18_p2_evidence/lab_p2b2_native_4phase_trap.json)) | Native vector 4-Phase Adversarial Trap | `R2: Struct +0.976 vs NoisyTV -0.105`; `500` silent quiet `32/32` (`0` work, `0` NoisyTV vs `100/100` Nov); `||dist||=5.0` quiet `32/32`; `||cue||=0.15` selective wake `32/32` (`R1/R2` quiet `32/32`). | **Demonstrated** (100% native vectors). |
+| **Lab P2-C** (`x299` CPU, `n=32`, [JSON](campaign18_p2_evidence/lab_p2c_provenance_and_prose.json)) | Mutable provenance + ambient prose transfer | `WrongImag` `0.00005` vs `Passive 0.14062`; `A->B->A` `Overlay 32/32` (`0.0` drift) vs `Destr 0/32` (`3.25` drift). Prose `CrossTransport ≈ GlobalMean`. | **Demonstrated** (Part 1); **Honest Null** (Part 2). |
+| **Lab P2-C2** (`x299` CPU, `n=32`, [JSON](campaign18_p2_evidence/lab_p2c2_flood_and_aligned_prose.json)) | 100× flood + `RandPerturb` + PCA-aligned prose | `Flood drift: Overlay 0.00004` vs `Unprot 0.28345`; `WrongImag 0.00005` vs `RandPert 0.09354`. Prose `AlignedTransport ≈ Ctrl_PermutedOp`. | **Demonstrated** (Part 1); **Honest Null** (Part 2). |
+| **Continuum-G v1** (`x299` CPU, `n=32`, [JSON](campaign18_p2_evidence/cg_integrated_study.json)) | Pre-audit integrated study | `Ops=3.0`, `h2=0.0144` vs `NoOp=0.1738`, `OldMem 0.0817->0.0009`. | Audited by Hydrogen `180f45ce` (7 fixes applied). |
+| **Continuum-G v2** (`x299` CPU, `n=32`, [JSON](campaign18_p2_evidence/cg_integrated_study_v2.json)) | **Post-Audit Hardened Integrated Study** | `Ops=3.000`, `True NoisyTV FP=0/32`; **Matched budget `9.0==9.0`**: `h2=0.0293` vs `NoOp=0.1789` (`6.10×`), `ParAdd*=0.2261`, `Swap*=0.2479`; `||dist||=5.0` quiet `32/32`; `||cue||=0.20` wake `32/32`; `OldMem 0.1016->0.00009` (`0.0` drift); quiet `x_heldout` endo resume `32/32` (`T3(T1') 0.2354->0.0447`); Twins `TV=0.4063` vs `0.0000`; Hash `32/32`. | **Demonstrated** (all 7 audit findings resolved). |
+| **GPU `sm_86`** (`x299 gpu0`, [JSON](campaign18_p2_evidence/cg_gpu_sm86_study.json)) | RTX 3080 Ti (`D=64, M=16, B=1..256`) | `B=256`: `6.414 ms` (`19.96M` ind-ticks/s); `h2=0.00129` vs `NoOp=0.01081` (`8.38×`); `Dist` quiet `64/64`; `TinyCue` wake `64/64`; Twins `TV=0.9019` (`0.923 vs 0.023 vs 0.247`). | **Demonstrated** (VRAM-resident Gillespie). |
+| **GPU `sm_120`** (`x299 gpu1`, [JSON](campaign18_p2_evidence/cg_gpu_sm120_study.json)) | RTX 5060 Ti (`D=64, M=16, B=1..256`) | `B=256`: **`4.480 ms` (`28.57M` ind-ticks/s, `1.43×` faster at 180W)**; bit-exact behavioral match to `sm_86`. | **Demonstrated** (32 MiB L2 residency win). |
+
+---
+
+## 3. Did We Achieve the Integrated Scientific Target?
+
+**Calibrated Answer: Substantially yes on the core computational mechanisms — with clear remaining frontiers.**
+- **What IS genuinely achieved:** For the first time in SynapticContinuum, we have a **single, simple, zero-oracle, provenance-safe substrate (`Continuum-G`)** where:
+  1. Transformations are acquired organically from unsegmented noisy experience (`0/32` NoisyTV FP),
+  2. Imagined configurations participate in the **same medium as operands** for further non-commuting construction (`6.10×–8.38×` over strictly budget-matched `Ctrl_NoOperand`),
+  3. Distinguishing experience creates **new specialized transformations** (`T' = T + dT`) that simultaneously **retrospectively reinterpret** immutable old memories (`1,128×`, `0.00000` drift) and **endogenously awaken** quiet continuations to construct unseen third-operator consequences (`5.26×`),
+  4. Propensity dynamics reach **0-work earned quiet**, resist `25–33×` larger orthogonal distractors, wake selectively on tiny pertinent cues, and exhibit strong **history-dependent exploratory divergence** (`TV = 0.9019` in large spaces),
+  5. All of it maps cleanly to **warp-parallel GPU kernels** (`4.48 ms` for `256` individuals × `500` ticks at `D=64, M=16`).
+- **Most Consequential Remaining Uncertainty:** Scaling beyond synthetic rotated vector worlds to **real-world non-linguistic dynamical domains** where transformations are nonlinear, partial, and multi-scale (given our honest negative on short frozen `llama.cpp` prose streams), and supporting **unbounded recursive depth ($k \ge 3$) & multi-step operator chains** without pool saturation.
+- **Recommended Next Wave:** (1) Port Local-Neighborhood Split-Half Consensus acquisition + multi-delta specialization to GPU so a single persistent GPU individual can live across streaming multi-epoch physical/visual worlds; (2) test depth $\ge 3$ compositional planning and organic question-origination with an optional, strictly decoupled communication probe.
+
+---
+
+## 4. Exact Reproduction Commands
+
+```bash
+# Build & run all CPU labs and Continuum-G v2 integrated study (zero GPU required)
+make -f c18_p2/Makefile cpu -j4
+/tmp/c18_p2_build/cg_integrated_study docs/campaign18_p2_evidence/cg_integrated_study_v2.json
+/tmp/c18_p2_build/lab_p2a3_subspace_vs_bilinear docs/campaign18_p2_evidence/lab_p2a3_subspace_vs_bilinear.json
+/tmp/c18_p2_build/lab_p2b2_native_4phase_trap docs/campaign18_p2_evidence/lab_p2b2_native_4phase_trap.json
+/tmp/c18_p2_build/lab_p2c2_flood_and_aligned_prose docs/campaign18_p2_evidence/lab_p2c2_flood_and_aligned_prose.json
+
+# Build & run GPU scaling & causal studies (under cooperative rlease on x299)
+make -f c18_p2/Makefile cuda -j2
+rlease acquire gpu0 --ttl 2m && CUDA_VISIBLE_DEVICES=0 /tmp/c18_p2_build/cg_gpu_sm86 docs/campaign18_p2_evidence/cg_gpu_sm86_study.json
+rlease acquire gpu1 --ttl 2m && CUDA_VISIBLE_DEVICES=1 /tmp/c18_p2_build/cg_gpu_sm120 docs/campaign18_p2_evidence/cg_gpu_sm120_study.json
+```

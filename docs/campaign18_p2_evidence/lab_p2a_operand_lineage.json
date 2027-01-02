@@ -1,0 +1,21 @@
+{
+  "lab": "P2-A",
+  "n_seeds": 32,
+  "dim": 24,
+  "acquired_valid_ops_mean": 1.781250,
+  "noisy_tv_fp_total": 30,
+  "depth2_lineage_hits": 0,
+  "mse_full_operand": 0.336696,
+  "mse_ctrl_no_operand": 0.336696,
+  "mse_ctrl_random_walk": 0.342706,
+  "mse_ctrl_linear_extrap": 0.502416,
+  "mse_ctrl_grounded_only": 0.342706,
+  "mse_ctrl_parallel_add": 0.122224,
+  "mse_ctrl_order_swap": 0.122224,
+  "mse_heldout_before_spec": 0.809145,
+  "mse_heldout_after_spec": 0.474966,
+  "mse_heldout_linear": 0.516332,
+  "old_mem_err_before": 2.481254,
+  "old_mem_err_after": 0.053641,
+  "old_mem_payload_drift": 0.000000
+}

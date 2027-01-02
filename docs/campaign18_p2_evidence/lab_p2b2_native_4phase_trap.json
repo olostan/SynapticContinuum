@@ -1,0 +1,15 @@
+{
+  "lab": "P2-B2",
+  "n_seeds": 32,
+  "r2_structured": 0.975988,
+  "r2_noisytv": -0.104790,
+  "sig_tot_noisytv": 0.154744,
+  "sig_epi_noisytv": 0.021093,
+  "quiet_reached_500": 32,
+  "silent_work_after_quiet": 0,
+  "noisytv_fires_B1": 0,
+  "noisytv_fires_nov": 100.000000,
+  "stayed_quiet_under_distractor_B1": 32,
+  "woke_on_tiny_pertinent_B1": 32,
+  "other_region_stayed_quiet_B1": 32
+}

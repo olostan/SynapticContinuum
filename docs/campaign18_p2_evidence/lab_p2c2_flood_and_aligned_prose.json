@@ -1,0 +1,19 @@
+{
+  "lab": "P2-C2",
+  "part1": {
+    "drift_overlay": 0.000036,
+    "drift_unprotected": 0.283454,
+    "recall_mse_overlay": 0.000435,
+    "recall_mse_episodic_switch": 0.000435,
+    "recall_mse_unprotected": 0.262915,
+    "cf_mse_wrong_imag": 0.000051,
+    "cf_mse_rand_perturb": 0.093538
+  },
+  "part2_aligned_prose": [
+    {"name": "CONJ", "global_mean": 0.001547, "self_pca8": 0.001432, "aligned_transport": 0.001538, "ctrl_permuted_op": 0.001545},
+    {"name": "LIN", "global_mean": 0.001039, "self_pca8": 0.000987, "aligned_transport": 0.001038, "ctrl_permuted_op": 0.001065},
+    {"name": "HSTA", "global_mean": 0.000947, "self_pca8": 0.000878, "aligned_transport": 0.001021, "ctrl_permuted_op": 0.000993},
+    {"name": "HSTB", "global_mean": 0.001351, "self_pca8": 0.001141, "aligned_transport": 0.001327, "ctrl_permuted_op": 0.001349},
+    {"name": "SHUF", "global_mean": 0.001559, "self_pca8": 0.001567, "aligned_transport": 0.001606, "ctrl_permuted_op": 0.001600}
+  ]
+}
