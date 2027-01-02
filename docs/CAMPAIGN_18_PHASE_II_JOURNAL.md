@@ -224,3 +224,16 @@ Following PI Review `6588754516` and Valentyn's foundational principle that no e
 3. **Final Zero-Rigging Wave 10A Results (`cg_v6_epistemic_structural_study.json`, `n=32`):**
    - **Demonstrated:** `0/640` lookalike false updates; online `SourceModel` `w_deceptive = 0.333` vs `w_independent = 0.667` (ZERO manual updates); `32/32` reversible recovery from 50× correlated spam vs `0/32` executed `BinaryOracle`; `5.78×` higher rank-1 capture precision (`54.2%` vs `9.4%` `Ctrl_ShuffledMod`); `25/32` asynchronous nonlinear `F1'` acquisition (`0.01852` vs `StatActive 0.05109` vs `Id 0.13397`).
    - **Honest Negative Preserved:** At strictly matched `best_e >= 0.04` & `k = 16`, unmodulated local k-NN (`NoMod / NoImag / Shuf / Full`) achieved identical `0.01852` structural `F1'` MSE, showing that rank-1 `M_vec` (`5.7%` recall) does not yet beat a 180-item novelty buffer on `6%`-frequency regimes.
+
+
+---
+
+## Entry 010 — Wave 11: Cumulative Integration (`Continuum-G v7`) & PSD Conflict Tensor $Q_t$ on Overlapping-Input Nonlinear Regimes (`T+4.8h`)
+
+Following PI Review `6589151532`:
+1. **Synthesized `Continuum-G v7`** (`c18_p2/core/continuum_g_v7.hpp`) restoring all cumulative capabilities (retrospective overlay, selective wakeup, compact continuation `materialize_recipe()` + generator-upgrade reopening, online `SourceModel` integrated into structural fitting, 3-level-safe lineage propagation & reopening, Trap A AND-context gate, Trap B content-based Sybil deduplication, populated `CGV7_V1` forward-fork checkpointing) AND replacing rank-1 $M_t$ with the **coordinate-covariant PSD conflict tensor $Q_t$** + branch-level lineage IDs.
+2. **Diagnostic Discovery:** First Wave 11A run had `Q_t EffRank = 0.47` because `acquire_base_operators_from_buf()`'s `0.08` inlier claim threshold let `F1` swallow `F2`/`F3` samples. Tightening inlier claim to `0.018` + enabling lifelong base-op discovery + scale-invariant $s_Q(r) = (r^\top Q_t r)/(\text{tr}(Q_t)\|r\|^2)$ immediately lifted organic `Q_t EffRank` to `2.69`.
+3. **Independent Hydrogen Audit (`19f65423`):** Caught 4 P0s (`update_source_reliability` dead code, `Ctrl_ReservoirStat` admission/`.back()` bug, 3-level/descendant bypass in `set_node_belief`, `nl==0` UB in `deserialize()`) and 4 P1s (double-buffering, `acq_thresh` asymmetry, Phase A stopping asymmetry, Trap A single-context falsification). All resolved and verified under ASan+UBSan (`5/5 PASS`).
+4. **Final Zero-Asymmetry Wave 11A (`cg_v7_unified_psd_study.json`, `n=32`, Equal Memory `212`, Overlapping Input $x$, `use_mod = false`):**
+   - **Regime A (`6%`):** `Full_v7_PSD` Precision/Recall `(78.1%, 38.3%)` vs spectrum-matched `ShufQ (14.0%, 12.5%)`; True `F1'` Acquired `6/32` vs `0/32` across all 4 controls; PURE Structural MSE **`0.05847`** vs strongest control `0.07204` (`-18.8%`).
+   - **Regime B (`2.5%`):** `Full_v7_PSD` Precision/Recall `(87.5%, 39.7%)` vs `ShufQ (5.3%, 7.7%)`; True `F1'` Acquired `4/32` vs `0/32` across all 4 controls; PURE Structural MSE **`0.06265`** vs strongest control `0.07151` (`-12.4%`).

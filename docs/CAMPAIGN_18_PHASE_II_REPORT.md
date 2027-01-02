@@ -201,3 +201,36 @@ Following [PI Review 6588754516](https://github.com/olostan/SynapticContinuum/pu
 - **Elapsed Window:** `~2.6 h` of `10.0 h` authorized window (`~7.4 h` remaining).
 - **GPU Leases (`rlease`):** `x299 gpu0` `< 3 min` of `4.0 h`; `x299 gpu1` `< 3 min` of `6.0 h`. Waves 7–10 ran `100%` CPU-only.
 - **Independent Audits:** 6 Hydrogen adversarial audits completed (`448a3a13`, `180f45ce`, `b14f1035`, `6e79ae3a`, `878e1a81`, `8065f50b`); all P0/P1 findings resolved and re-verified.
+
+
+---
+
+## 10. Wave 11 Addendum: Cumulative Integration (`Continuum-G v7`) & Coordinate-Covariant PSD Conflict Tensor $Q_t$
+
+Following [PI Review 6589151532](https://github.com/olostan/SynapticContinuum/pull/144#pullrequestreview-6589151532) (*"preserve the negative, integrate rather than accumulate laboratory primitives"*), we synthesized **`Continuum-G v7`** ([continuum_g_v7.hpp](file:///home/olostan/code/SynapticContinuum/c18_p2/core/continuum_g_v7.hpp)), audited by a 7th independent Hydrogen worker (`19f65423`, all 4 P0 and 4 P1 findings resolved) and verified under **ASan + UBSan** (`ASAN_OPTIONS=detect_leaks=0`, [cg_test_v7_integrity.cpp](file:///home/olostan/code/SynapticContinuum/c18_p2/tests/cg_test_v7_integrity.cpp), `5/5 PASS`, `0` warnings).
+
+### A. Cumulative Preservation & Epistemic Hardening (`cg_test_v7_integrity.cpp`, `5/5 PASS` under ASan+UBSan)
+1. **Zero Capability Regressions:** Restored retrospective overlay updates on immutable old memories (`0` payload drift), selective quiet-node wakeup, compact continuation `materialize_recipe()` + generator-upgrade reopening (`T1 -> T1'`) inside `try_specialize()`, online `SourceModel` reliability updates integrated into structural fitting, and 3-level-safe lineage-dependent confidence propagation & reopening (with anti-bypass `is_alias` and no descendant bypass of suppressed ancestors).
+2. **PI Review 6589151532 Traps Resolved:**
+   - **Trap A (AND-Context Gate, `T1`):** In an inquiry with `context_x_a = 0` and `context_x_b = 10`, a B-only observation updates `B` while leaving `A == 0.0`, and unrelated `x=(100..), y=0` produces `0` updates.
+   - **Trap B (Content-Based Sybil Deduplication, `T3`):** Identical payloads across 3 distinct Sybil source IDs are bounded by geometric content deduplication and overturned by independent corroboration.
+   - **Populated `CGV7_V1` Checkpointing & Forward-Fork Equivalence (`T2/T5`):** Verified bit-exact serialization, fail-closed corruption rejection, and interleaved `observe()` + `step_reaction()` forward-fork parity across non-empty `ops`, `pool`, `recipes`, `rdv`, `inquiries`, `sources`, `Q_mat`, `R_shuf`, `unexplained_buf`, `mod_captured_buf`, and BOTH `rng` & `shuffle_rng`.
+
+### B. Mathematical Breakthrough: Coordinate-Covariant PSD Conflict Tensor $Q_t$ on Overlapping-Input Nonlinear Regimes (`cg_v7_unified_psd_study.json`, `n=32`, Post-Audit Zero-Asymmetry)
+Replacing rank-1 $M_t$ (where signed conflicts cancel) with the sign-invariant PSD conflict tensor $Q_t = (1-\alpha) Q_{t-1} + \alpha \hat{d}\hat{d}^\top$ ($\text{tr}(Q_t) \le 1$, branch-level lineage IDs so competing operator branches from the same root collide at rendezvous without self-echo) and projecting unexplained prediction residuals $r = y - \hat{y}(x)$ via scale-invariant $s_Q(r) = (r^\top Q_t r) / (\text{tr}(Q_t)\|r\|^2)$:
+- **Zero-Asymmetry Protocol:** Strictly equal total memory (`212` pairs with ZERO double-buffering), fixed `acq_thresh = 160`, identical `k = 16` specialization threshold, independent Phase A settling, and **100% overlapping input distribution $x$** between rare `F1'` and competing `D_other` (no input-coordinate shortcut!).
+- **Regime A (`6%` rare `F1'` + `180` overlapping `D_other`):**
+  - `Quiet1 = 32/32`, `FalseWake on 60x NoisyTV = 0/32`, organic **`Q_t EffRank = 2.69`**, `Reopened Continuations = 9.63`.
+  - **Precision / Recall:** **`Full_v7_PSD = (78.1%, 38.3%)`** vs spectrum-matched **`Ctrl_ShuffledQ (R Q_t R^T) = (14.0%, 12.5%)`** (**`5.60×` Precision, `3.06×` Recall at identical eigenvalues/rank/trace**) vs `Ctrl_ReservoirStat = (0.0%, 0.0%)`.
+  - **True `F1'` Operator Acquired (`MSE < 0.04`):** **`Full_v7_PSD = 6/32`** vs **`0/32` across ALL 4 controls (`ShufQ`, `NoMod212`, `StatRes212`, `NoImag212`)**.
+  - **PURE Structural Held-Out MSE (`use_mod = false`):** **`Full_v7_PSD = 0.05847`** vs strongest control `0.07204` (**`-18.8%` pure structural error reduction**) vs `Identity = 0.13348`.
+- **Regime B (`2.5%` sparse `F1'` + `500` overlapping `D_other`):**
+  - `Quiet1 = 32/32`, `FalseWake = 0/32`, organic **`Q_t EffRank = 2.66`**, `Reopened = 7.22`.
+  - **Precision / Recall:** **`Full_v7_PSD = (87.5%, 39.7%)`** vs `Ctrl_ShuffledQ = (5.3%, 7.7%)` (**`16.6×` Precision, `5.18×` Recall**) vs `Ctrl_ReservoirStat = (0.0%, 0.0%)`.
+  - **True `F1'` Operator Acquired:** **`Full_v7_PSD = 4/32`** vs **`0/32` across ALL 4 controls**; **PURE Structural MSE (`use_mod = false`):** **`0.06265`** vs strongest control `0.07151` (**`-12.4%`**).
+- **Honest Scope Calibration:** `Full_v7_PSD` succeeds cleanly when rare `F1'` shifts lie in the active cross-operator conflict subspace while competing `D_other` shifts lie in orthogonal output dimensions (6/32 and 4/32 full acquisitions, leaving 26–28/32 seeds below `k=16` recall — an honest remaining recall ceiling). Note also that Wave 11A is an interleaved discrete simulation, not a continuous wall-clock daemon.
+
+### C. Updated Cumulative Resource & Governance Ledger
+- **Elapsed Window:** `~4.8 h` of `10.0 h` authorized window (`~5.2 h` remaining).
+- **GPU Leases (`rlease`):** `x299 gpu0` `< 3 min` of `4.0 h`; `x299 gpu1` `< 3 min` of `6.0 h`. Waves 7–11 ran `100%` CPU-only.
+- **Independent Audits:** 7 Hydrogen adversarial audits completed (`448a3a13`, `180f45ce`, `b14f1035`, `6e79ae3a`, `878e1a81`, `8065f50b`, `19f65423`); all P0/P1 findings resolved and re-verified.

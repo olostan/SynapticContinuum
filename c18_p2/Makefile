@@ -33,7 +33,9 @@ cpu: $(BUILD_DIR) \
 	$(BUILD_DIR)/cg_v5_zero_seed_loop \
 	$(BUILD_DIR)/cg_test_v5_integrity \
 	$(BUILD_DIR)/cg_v6_epistemic_structural_study \
-	$(BUILD_DIR)/cg_test_v6_integrity
+	$(BUILD_DIR)/cg_test_v6_integrity \
+	$(BUILD_DIR)/cg_v7_unified_psd_study \
+	$(BUILD_DIR)/cg_test_v7_integrity
 
 cuda: $(BUILD_DIR) $(BUILD_DIR)/cg_gpu_sm86 $(BUILD_DIR)/cg_gpu_sm120 $(BUILD_DIR)/cg_gpu_e2e
 
@@ -115,6 +117,12 @@ $(BUILD_DIR)/cg_v6_epistemic_structural_study: c18_p2/apps/cg_v6_epistemic_struc
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 $(BUILD_DIR)/cg_test_v6_integrity: c18_p2/tests/cg_test_v6_integrity.cpp c18_p2/core/continuum_g_v6.hpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/cg_v7_unified_psd_study: c18_p2/apps/cg_v7_unified_psd_study.cpp c18_p2/core/continuum_g_v7.hpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/cg_test_v7_integrity: c18_p2/tests/cg_test_v7_integrity.cpp c18_p2/core/continuum_g_v7.hpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 $(BUILD_DIR)/cg_gpu_sm86: c18_p2/cuda/cg_gpu_continuum.cu
