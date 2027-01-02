@@ -156,3 +156,19 @@ Rather than leaving open problems and Wave 1–3 falsifications merely documente
 4. **Solved End-to-End Online Acquired GPU Forks (`cg_gpu_e2e_online.cu`, `x299 gpu1` RTX 5060 Ti, [cg_gpu_e2e_online.json](campaign18_p2_evidence/cg_gpu_e2e_online.json)):**
    - ZERO pre-loaded operators: `3.00` ops/root acquired organically from raw noisy streams + `32/32` online specializations, uploaded to VRAM, running single-warp (`32`-thread, zero-`__syncthreads`) Gillespie kernels in **`1.925 ms`** total GPU active time!
    - Matched-prefix GPU causal forks (`B=32`): `Full_Operand` achieved **`h2 = 0.00181`** vs `Ctrl_NoOperand = 0.17675` (**`97.7×`**), `E1_quiet = 191.0/200`, `E3_resumed_reacts = 23.0`, and **`h3_after_spec = 0.05200`** vs `Ctrl_NoSpecialize = 0.24099` (`4.63×`, `0.0` resumed reactions).
+
+---
+
+## Entry 005 — Wave 6: Unified `Continuum-G v3` 7-Epoch Continuous Life & Independent Hydrogen Audit (`T+1.3h`)
+
+To close the single-runtime unification gap, we synthesized **`Continuum-G v3`** (`c18_p2/core/continuum_g_v3.hpp` + `c18_p2/apps/cg_v3_unified_life.cpp`) running ALL 7 developmental epochs in ONE continuous individual across `n=32` rotated $\mathbb{R}^{24}$ worlds.
+
+- **Independent Hydrogen Adversarial Audit (`b14f1035`):** Caught 4 concrete flaws in the initial v3 draft: (1) Epoch 4 used ground-truth op probes instead of native disagreement detection + streamed rare-event assimilation; (2) Epoch 7 used an in-memory C++ copy instead of real `serialize`/`deserialize`; (3) Epoch 5 woke untouched old ops on `x_heldout`, causing eviction of `T1'(x_heldout)` (`0.05563` MSE); (4) Epoch 2 had 3 grounded nodes in `cg` vs 1 in `fk_d2`/`fk_d1`.
+- **All 4 Audit Findings Resolved & Re-Verified ([cg_v3_unified_life.json](campaign18_p2_evidence/cg_v3_unified_life.json), `2.11 s`, `0` warnings):**
+  - **Epoch 1:** `Ops = 3.00000`, `True NoisyTV FP = 0/32`.
+  - **Epoch 2 (Matched Budget `19.9375 == 19.9375 == 19.9375`, symmetric pools):** `Earned Quiet = 32/32` (`0` post-quiet work); **`h2 = 0.00086`** vs `NoOp = 0.09494` (`110.4×`), `ParAdd* = 0.08951`, `Swap* = 0.09997`; **`h3 = 0.01990`** vs `D2Only = 0.08059` (`4.05×`), `D1Only = 0.17452` (`8.77×`).
+  - **Epoch 3:** `Dist(5.0)` quiet `32/32` | `TinyCue(0.20)` woke `32/32`.
+  - **Epoch 4 (100% native disagreement + 120-event rare-arrival stream + 50× flood):** `Q = 32/32`, `Refuted = 32/32`, `Cascaded = 32/32`, **Downstream $h_2$ MSE `0.41306 -> 0.10686` (`3.87×`)**; 50× flood drift `Protected = 0.00000` vs `Destructive = 5.42748`.
+  - **Epoch 5 (2-level $T \to T' \to T''$, retrospective reinterpretation, selective endogenous wakeup):** `Gen-2 T'' = 32/32` (coexisting `T = 0.00008`, `T' = 0.00080`, `T'' = 0.00073`); `OldMem 0.06316 -> 0.00008` (`0.00000` drift); **`Endo Resumed = 32/32`, `2ndQuiet = 32/32`**, quiet `x_heldout -> T1'(x_h)` **`0.26115 -> 0.00121` (`215.8×`!)**.
+  - **Epoch 6:** Experience-acquired Twins `TV = 0.43750` vs `0.00000` frozen.
+  - **Epoch 7:** Real stream `serialize()` → `deserialize()` into brand-new instance → **`32/32` exact full-state FNV-1a hash parity** across Epochs 5–6!

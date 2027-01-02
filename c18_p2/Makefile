@@ -19,7 +19,8 @@ cpu: $(BUILD_DIR) \
 	$(BUILD_DIR)/lab_p2d_meta_and_depth3 \
 	$(BUILD_DIR)/lab_p2e_closed_loop_inquiry \
 	$(BUILD_DIR)/lab_p2f_prose_solutions \
-	$(BUILD_DIR)/cg_integrated_study
+	$(BUILD_DIR)/cg_integrated_study \
+	$(BUILD_DIR)/cg_v3_unified_life
 
 cuda: $(BUILD_DIR) $(BUILD_DIR)/cg_gpu_sm86 $(BUILD_DIR)/cg_gpu_sm120 $(BUILD_DIR)/cg_gpu_e2e
 
@@ -59,6 +60,9 @@ $(BUILD_DIR)/lab_p2f_prose_solutions: c18_p2/labs/lab_p2f_prose_solutions.cpp c1
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 $(BUILD_DIR)/cg_integrated_study: c18_p2/apps/cg_integrated_study.cpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/cg_v3_unified_life: c18_p2/apps/cg_v3_unified_life.cpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 $(BUILD_DIR)/cg_gpu_sm86: c18_p2/cuda/cg_gpu_continuum.cu
