@@ -137,3 +137,22 @@ Before finalizing `Continuum-G`, an independent Hydrogen auditor inspected every
   - **RTX 5060 Ti (`sm_120`, 32 MiB L2, 180W):** `B=1` `3.233 ms` → `B=256` **`4.480 ms` (`28.57M` ind-ticks/s, `1.43×` faster than RTX 3080 Ti's `6.414 ms` at half TDP due to L2 residency)**.
   - **Causal `B=64` Study:** Unseen `D=64` $h_2 = T_1(T_0(x_0))$: **`0.00129` vs `0.01081` `Ctrl_NoOperand` (`8.38×`)**; Epoch 2 `||Distractor||=5.0` **`64/64` quiet**; Epoch 3 `||TinyCue||=0.15` **`64/64` woke**; Large-Space Twins **`TV = 0.9019`** (`FamA` share: `Twin A = 0.923` vs `Twin B = 0.023` vs `Frozen = 0.247`).
 - All GPU leases cleanly released (`rlease status`: `gpu0 free, gpu1 free`). Proceeding to final calibrated report and PR.
+
+---
+
+## Entry 004 — Wave 4 & Wave 5: Solving the Open Problems & Falsified Solutions (`T+1.1h`)
+
+Rather than leaving open problems and Wave 1–3 falsifications merely documented, we attacked all five directly across the fleet:
+
+1. **Solved Falsified Real `D=256` Prose Transfer (`Lab P2-F`, `x299` CPU, [lab_p2f_prose_solutions.json](campaign18_p2_evidence/lab_p2f_prose_solutions.json)):**
+   - Ambient & PCA8-index cross-story transfer failed because unrelated stories occupy orthogonal subspaces.
+   - **Solution — Coordinate-Free Intrinsic Dynamical Law Transfer ($\alpha$ learned on donor story only, zero target Y-transitions used):** Beat `GlobalMean` and `Mean3` on **`3/4` structured stories (`CONJ -9.96%`, `HSTB -8.63%`, `HSTA -2.38%`; `LIN +1.14%`)** while **passing the strict Anti-Regression-to-Mean Gate on `SHUF` (`+4.27%` worse)**. On `INTERLEAVED_4STORY`, `SingleSubspaceOp` (`0.00150`) beat `GlobalMean` (`0.00199`, `-24.6%`), while unsupervised multi-op discovery on short 48-step prose still merges into 1 op (honest limit preserved).
+2. **Solved Depth-3 Recursive Imagination, Multi-Delta Chains, & Zero-Shot Meta-Transport (`Lab P2-D`, `m5`, [lab_p2d_meta_and_depth3.json](campaign18_p2_evidence/lab_p2d_meta_and_depth3.json)):**
+   - **Depth-3 ($h_3 = T_3(T_2(T_1(x)))$, matched budget):** **`0.05365`** vs `Ctrl_Depth2Only = 0.11568` (`2.16×`) and `Ctrl_Depth1Only = 0.21755` (`4.05×`).
+   - **Multi-Delta Recursive Specialization ($T \to T' \to T''$, non-destructive):** `T_orig = 0.00007`, `T' = 0.00079`, `T'' = 0.05149 -> 0.00086` (`59.9×` drop, all 3 versions coexist!).
+   - **Meta-Transformation (Zero-Shot Transport of $\Delta T_1$ from $T_1$ onto $T_2 \to T^*_2$):** First attempt failed (`0.298 vs 0.230`) due to `mu_src` offset leak; transporting the **centered Jacobian action + intrinsic shift** immediately cut MSE **`0.11391 -> 0.07107` (`-37.6%` zero-shot)** vs matched-count `Ctrl_RandomDelta(8) = 0.24216` (`3.41×` worse).
+3. **Solved Closed-Loop Endogenous Disagreement → Native Inquiry → Cascading Lineage Revision (`Lab P2-E`, `lenobox`, [lab_p2e_closed_loop_inquiry.json](campaign18_p2_evidence/lab_p2e_closed_loop_inquiry.json)):**
+   - Native question originated `32/32` on Ambiguous (`0/32` Identifiable FP, `0/32` NoisyTV FP), captured rare disambiguating events `32/32`, refuted wrong lineage `32/32`, and **automatically invalidated & revised dependent downstream $h_2$ `32/32` (`MSE 2.78641 -> 0.00000` vs `Passive = 2.78641`)**.
+4. **Solved End-to-End Online Acquired GPU Forks (`cg_gpu_e2e_online.cu`, `x299 gpu1` RTX 5060 Ti, [cg_gpu_e2e_online.json](campaign18_p2_evidence/cg_gpu_e2e_online.json)):**
+   - ZERO pre-loaded operators: `3.00` ops/root acquired organically from raw noisy streams + `32/32` online specializations, uploaded to VRAM, running single-warp (`32`-thread, zero-`__syncthreads`) Gillespie kernels in **`1.925 ms`** total GPU active time!
+   - Matched-prefix GPU causal forks (`B=32`): `Full_Operand` achieved **`h2 = 0.00181`** vs `Ctrl_NoOperand = 0.17675` (**`97.7×`**), `E1_quiet = 191.0/200`, `E3_resumed_reacts = 23.0`, and **`h3_after_spec = 0.05200`** vs `Ctrl_NoSpecialize = 0.24099` (`4.63×`, `0.0` resumed reactions).

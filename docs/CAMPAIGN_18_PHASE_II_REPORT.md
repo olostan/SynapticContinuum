@@ -89,3 +89,17 @@ make -f c18_p2/Makefile cuda -j2
 rlease acquire gpu0 --ttl 2m && CUDA_VISIBLE_DEVICES=0 /tmp/c18_p2_build/cg_gpu_sm86 docs/campaign18_p2_evidence/cg_gpu_sm86_study.json
 rlease acquire gpu1 --ttl 2m && CUDA_VISIBLE_DEVICES=1 /tmp/c18_p2_build/cg_gpu_sm120 docs/campaign18_p2_evidence/cg_gpu_sm120_study.json
 ```
+
+---
+
+## 5. Wave 4–5 Addendum: Solutions to Open Problems & Previously Falsified Directions
+
+Following Wave 1–3 closeout, we explicitly attacked the remaining open problems and falsified directions across all 3 hosts and `gpu1` (all raw evidence preserved in `docs/campaign18_p2_evidence/`):
+
+| Open / Falsified Problem | Wave 4–5 Solution & Evidence | Result & Scope |
+|---|---|---|
+| **Falsified Real `D=256` Prose Cross-Story Transfer** (`P2-C`/`C2`) | **Coordinate-Free Intrinsic Dynamical Law Transfer** (`Lab P2-F`, `x299` CPU, [JSON](campaign18_p2_evidence/lab_p2f_prose_solutions.json)) | Beat `GlobalMean` & `Mean3` zero-shot on **`3/4` structured streams (`CONJ -9.96%`, `HSTB -8.63%`, `HSTA -2.38%`; `LIN +1.14%`)** while **passing the `SHUF` Anti-Regression-to-Mean Gate (`+4.27%` worse)**. `INTERLEAVED_4STORY` unsupervised multi-op splitting remains an honest limit (`1` op; `SingleSubspaceOp 0.00150` vs `GlobalMean 0.00199`). |
+| **Single-Delta Ceiling & Depth-2 Cap** (`Continuum-G v2`) | **Multi-Delta Chains ($T \to T' \to T''$) & Depth-3 Imagination ($h_3 = T_3(T_2(T_1(x)))$)** (`Lab P2-D`, `m5`, [JSON](campaign18_p2_evidence/lab_p2d_meta_and_depth3.json)) | **Depth-3:** `0.05365` vs `Ctrl_Depth2Only 0.11568` (`2.16×`) & `Ctrl_Depth1Only 0.21755` (`4.05×`). **Multi-Delta:** `T_orig = 0.00007`, `T' = 0.00079`, `T'' = 0.05149 -> 0.00086` (`59.9×`, all 3 coexist!). |
+| **Operators-as-Operands / Meta-Transport** (`Bilinear A1` falsified) | **Centered-Jacobian Subspace Transport ($T_2^* = T_2 + P \Delta T_1 P^\top$)** (`Lab P2-D Test 3`, `m5`, [JSON](campaign18_p2_evidence/lab_p2d_meta_and_depth3.json)) | Zero-shot transport of learned $\Delta T_1$ onto a *different* operator $T_2$ cut MSE **`0.11391 -> 0.07107` (`-37.6%`)** vs matched-count `Ctrl_RandomDelta(8) = 0.24216` (`3.41×`; conditional on graded-eigenvalue canonical frame alignment, best of $2^3=8$ sign candidates). |
+| **Closed-Loop Inquiry & Cascading Lineage Revision** | **Endogenous Disagreement → Attention → Refutation → Downstream Recompute** (`Lab P2-E`, `lenobox`, [JSON](campaign18_p2_evidence/lab_p2e_closed_loop_inquiry.json)) | `32/32` native questions (`0/32` Ident/NoisyTV FP), `32/32` rare captures, `32/32` refutations, **`32/32` automatic downstream $h_2$ revision (`2.78641 -> 0.00000`)**. |
+| **Pre-Loaded Operators in GPU Study** (`cg_gpu_continuum.cu`) | **End-to-End Online Acquired GPU Forks** (`cg_gpu_e2e_online.cu`, `x299 gpu1` RTX 5060 Ti, [JSON](campaign18_p2_evidence/cg_gpu_e2e_online.json)) | `3.00` ops/root acquired organically + `32/32` specializations; single-warp GPU forks (`1.925 ms` total): **`Full h2 = 0.00181` vs `NoOp 0.17675` (`97.7×`)**, **`h3 = 0.05200` vs `NoSpec 0.24099` (`4.63×`)**, `E1_quiet = 191/200`, `E3_resumed = 23.0`. |

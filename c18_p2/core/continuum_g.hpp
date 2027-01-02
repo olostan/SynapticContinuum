@@ -339,7 +339,7 @@ struct ContinuumG {
                     by.push_back(stream[dists[m].second].second);
                 }
                 SubspaceOperator cand;
-                if (cand.fit(bx, by, cfg.dim, 16, 0.96, 2e-2, 0.40) && cand.split_r2_y > best_r2) {
+                if (cand.fit(bx, by, cfg.dim, 16, 0.992, 2e-2, 0.40) && cand.split_r2_y > best_r2) {
                     best_r2 = cand.split_r2_y;
                     best_cand = std::move(cand);
                 }
@@ -356,7 +356,7 @@ struct ContinuumG {
                 }
             }
             SubspaceOperator refined;
-            if (!refined.fit(rx, ry, cfg.dim, 16, 0.96, 1e-2, 0.35)) break;
+            if (!refined.fit(rx, ry, cfg.dim, 16, 0.992, 1e-2, 0.35)) break;
             refined.id = (int)ops.size();
             refined.claimed_indices = newly_claimed;
             for (int idx : newly_claimed) claimed[idx] = true;

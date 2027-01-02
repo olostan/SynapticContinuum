@@ -1,0 +1,7 @@
+{
+  "device": "NVIDIA GeForce RTX 5060 Ti", "B": 32, "D": 24,
+  "acquired_ops_mean": 3.000000, "spec_created": 32,
+  "full": {"h2_mse": 0.001809, "h3_mse": 0.051998, "e1_quiet": 191.000000, "e3_reacts": 23.000000, "gpu_ms": 1.925088},
+  "ctrl_no_operand": {"h2_mse": 0.176752, "h3_mse": 0.060287, "gpu_ms": 0.497120},
+  "ctrl_no_specialize": {"h2_mse": 0.001809, "h3_mse": 0.240994, "e3_reacts": 0.000000, "gpu_ms": 0.901088}
+}

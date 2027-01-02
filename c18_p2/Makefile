@@ -16,9 +16,12 @@ cpu: $(BUILD_DIR) \
 	$(BUILD_DIR)/lab_p2b2_native_4phase_trap \
 	$(BUILD_DIR)/lab_p2c_provenance_and_prose \
 	$(BUILD_DIR)/lab_p2c2_flood_and_aligned_prose \
+	$(BUILD_DIR)/lab_p2d_meta_and_depth3 \
+	$(BUILD_DIR)/lab_p2e_closed_loop_inquiry \
+	$(BUILD_DIR)/lab_p2f_prose_solutions \
 	$(BUILD_DIR)/cg_integrated_study
 
-cuda: $(BUILD_DIR) $(BUILD_DIR)/cg_gpu_sm86 $(BUILD_DIR)/cg_gpu_sm120
+cuda: $(BUILD_DIR) $(BUILD_DIR)/cg_gpu_sm86 $(BUILD_DIR)/cg_gpu_sm120 $(BUILD_DIR)/cg_gpu_e2e
 
 all: cpu cuda
 
@@ -46,6 +49,15 @@ $(BUILD_DIR)/lab_p2c_provenance_and_prose: c18_p2/labs/lab_p2c_provenance_and_pr
 $(BUILD_DIR)/lab_p2c2_flood_and_aligned_prose: c18_p2/labs/lab_p2c2_flood_and_aligned_prose.cpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
+$(BUILD_DIR)/lab_p2d_meta_and_depth3: c18_p2/labs/lab_p2d_meta_and_depth3.cpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/lab_p2e_closed_loop_inquiry: c18_p2/labs/lab_p2e_closed_loop_inquiry.cpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/lab_p2f_prose_solutions: c18_p2/labs/lab_p2f_prose_solutions.cpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
 $(BUILD_DIR)/cg_integrated_study: c18_p2/apps/cg_integrated_study.cpp c18_p2/core/continuum_g.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
@@ -53,6 +65,9 @@ $(BUILD_DIR)/cg_gpu_sm86: c18_p2/cuda/cg_gpu_continuum.cu
 	$(NVCC) -O3 -arch=sm_86 $< -o $@
 
 $(BUILD_DIR)/cg_gpu_sm120: c18_p2/cuda/cg_gpu_continuum.cu
+	$(NVCC) -O3 -arch=sm_120 $< -o $@
+
+$(BUILD_DIR)/cg_gpu_e2e: c18_p2/cuda/cg_gpu_e2e_online.cu c18_p2/core/continuum_g.hpp
 	$(NVCC) -O3 -arch=sm_120 $< -o $@
 
 clean:
