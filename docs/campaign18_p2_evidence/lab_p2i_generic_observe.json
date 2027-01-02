@@ -1,0 +1,13 @@
+{
+  "lab": "P2-I", "n_seeds": 32, "wall_s": 2.153057,
+  "base_ops_mean": 3.000000,
+  "spec_ops_mean": 1.000000,
+  "quiet1_reached": 32,
+  "false_wake_on_distractors": 0,
+  "quiet2_reached": 32,
+  "mse_h2": 0.001403,
+  "mse_h3": 0.014600,
+  "mse_t1p_after_auto_spec": 0.015279,
+  "old_err_before": 0.077257,
+  "old_err_after": 0.000654
+}

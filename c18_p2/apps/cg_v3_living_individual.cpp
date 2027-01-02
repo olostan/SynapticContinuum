@@ -110,7 +110,7 @@ struct LivingWorld {
 
 double best_pool_mse(const ContinuumGV3& cg, const Vec& tgt) {
     double bm = 1e9;
-    for (const auto& n : cg.pool) if (n.status != 3) bm = std::min(bm, vmse(n.x, tgt));
+    for (const auto& n : cg.pool) if (!is_invalid_status(n.status)) bm = std::min(bm, vmse(n.x, tgt));
     return bm;
 }
 
@@ -285,9 +285,9 @@ int main(int argc, char** argv) {
 
         int d1_cnt = 0, d2_cnt = 0, d3_cnt = 0, ref_cnt = 0, rev_cnt = 0;
         for (const auto& n : cg.pool) {
-            if (n.status == 3) ref_cnt++;
+            if (is_invalid_status(n.status)) ref_cnt++;
             else {
-                if (n.status == 2) rev_cnt++;
+                if (n.ancestor_supported || n.status == ST_SUPPORTED_ROOT) rev_cnt++;
                 if (n.depth == 1) d1_cnt++;
                 else if (n.depth == 2) d2_cnt++;
                 else if (n.depth == 3) d3_cnt++;

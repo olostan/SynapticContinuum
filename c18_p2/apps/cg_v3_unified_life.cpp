@@ -229,7 +229,7 @@ LifeMetrics run_life(uint64_t seed) {
 
     auto best_mse = [](const ContinuumGV3& c, const Vec& tgt) {
         double bm = 1e18;
-        for (const auto& n : c.pool) if (n.status != 3) bm = std::min(bm, vmse(n.x, tgt));
+        for (const auto& n : c.pool) if (!is_invalid_status(n.status)) bm = std::min(bm, vmse(n.x, tgt));
         return bm;
     };
     m.mse_h2_full = best_mse(cg, h2_true);
@@ -266,7 +266,7 @@ LifeMetrics run_life(uint64_t seed) {
     int wrong_d2_idx = -1;
     double wrong_d2_mse = 0.0;
     for (size_t i = 0; i < cg.pool.size(); ++i) {
-        if (cg.pool[i].depth == 2 && cg.pool[i].status == 1 &&
+        if (cg.pool[i].depth == 2 && cg.pool[i].status == ST_PROVISIONAL_DERIVED &&
             (cg.pool[i].parent_cfg_id == qa_id || cg.pool[i].parent_cfg_id == qb_id)) {
             double e = vmse(cg.pool[i].x, h2_true);
             if (e > wrong_d2_mse) { wrong_d2_mse = e; wrong_d2_idx = (int)i; }
@@ -297,10 +297,11 @@ LifeMetrics run_life(uint64_t seed) {
                 m.e4_wrong_refuted = 1;
                 if (nrev > 0) {
                     m.e4_cascade_revised = 1;
-                    // Best confirmed revised D2 descendant MSE
+                    // Best ancestor-supported revised D2 descendant MSE (remains ST_PROVISIONAL_DERIVED!)
                     double best_rev = 1e18;
                     for (const auto& n : cg.pool)
-                        if (n.status == 2 && n.depth == 2) best_rev = std::min(best_rev, vmse(n.x, h2_true));
+                        if (n.status == ST_PROVISIONAL_DERIVED && n.ancestor_supported && n.depth == 2)
+                            best_rev = std::min(best_rev, vmse(n.x, h2_true));
                     if (best_rev < 1e17) m.e4_downstream_mse_after = best_rev;
                 }
                 break;

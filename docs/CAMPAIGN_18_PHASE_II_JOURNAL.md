@@ -172,3 +172,29 @@ To close the single-runtime unification gap, we synthesized **`Continuum-G v3`**
   - **Epoch 5 (2-level $T \to T' \to T''$, retrospective reinterpretation, selective endogenous wakeup):** `Gen-2 T'' = 32/32` (coexisting `T = 0.00008`, `T' = 0.00080`, `T'' = 0.00073`); `OldMem 0.06316 -> 0.00008` (`0.00000` drift); **`Endo Resumed = 32/32`, `2ndQuiet = 32/32`**, quiet `x_heldout -> T1'(x_h)` **`0.26115 -> 0.00121` (`215.8×`!)**.
   - **Epoch 6:** Experience-acquired Twins `TV = 0.43750` vs `0.00000` frozen.
   - **Epoch 7:** Real stream `serialize()` → `deserialize()` into brand-new instance → **`32/32` exact full-state FNV-1a hash parity** across Epochs 5–6!
+
+
+---
+
+## Entry 006 — Continuation Charter: Archive, P0 Integrity Hardening, & Wave 7 Breadth Labs (`T+1.5h`)
+
+After reviewing the PI Scientific Review of PR #144 (`pullrequestreview-6588518960`), the PI Continuation Charter (`issuecomment-8300632086`), and the Owner Vivarium Clarification (`issuecomment-8300839481`):
+1. **Immutable Archive:** Pushed tag `archive/c18-p2-wave1-6-9e744fc` at `9e744fc02055e3ed3d8e1d7d566f90d7df8babf1` before making any edits.
+2. **All 3 P0 Defects Fixed & Tested (`cg_test_p0_integrity.cpp`, `4/4 PASS`):** Safe in-flight parent snapshot + unified `evict_one_if_full` (`T1`), 5-state `EpistemicStatusV3` non-propagation (`T2`), exact IEEE-754 bit-level `state_hash()` (`T3`), and `CGV3_V2` fail-closed `deserialize()` rejecting `8/8` corruptions (`T4`).
+3. **Wave 7 Breadth-First Labs (0 GPU min):**
+   - `Lab P2-G` (`m5`, Frontier A): Compact resumable continuations beat byte-matched `FlatPool` `7.10×` after 500-item flush and `7.24×` on generator-upgraded `T3(T2(T1'))` without starving new discoveries like `PinnedPool`.
+   - `Lab P2-H` (`lenobox`, Frontiers C & D): Emergent moving-centroid `RendezvousField` + reciprocal content-dependent modulation $M_t$ (`0/32` self-confirm leaks).
+   - `Lab P2-I` (`x299` CPU, Frontiers B & E): Zero-phase-controller generic `observe(x, y)`. First draft failed (`Auto-Spec = 0/32`) because a naive modulo-18 tail slice mixed `NoisyTV` outliers; replacing with outlier-proof local k-NN (`k=28`) immediately reached `Auto-Spec = 1.000`, `FalseWake = 0/32`, `Quiet1/2 = 32/32`.
+
+---
+
+## Entry 007 — Wave 8: Unified `Continuum-G v4`, Live `v3 -> v4` Migration, Nonlinear Domain, Scaling, & Hydrogen Audit (`6e79ae3a`) (`T+1.9h`)
+
+1. **Synthesized `Continuum-G v4`** (`c18_p2/core/continuum_g_v4.hpp`) unifying compact continuations, emergent rendezvous, reciprocal modulation $M_t$, generic `observe(x, y)`, prospective self-selection, and explicit non-destructive `migrate_from_v3()`.
+2. **Real Scientific Bug Caught During Wave 8B (`v3 -> v4` Migration):** First migration run hit `FalseWake = 32/32` because `v3` damped refractory as `exp(-2.2*r)` while `v4` used `exp(-1.0*r)` with a different propensity multiplier. Adding explicit refractory unit conversion + quiet-preservation clamping in `migrate_from_v3()` dropped `FalseWake` from `32/32` to **`0/32`** while preserving `32/32` exact rollback and `8.66×` prospective `v4` gain on upgraded depth-3 continuations (`0.01724` vs `Control_v3 0.14927`).
+3. **Independent Hydrogen Adversarial Audit (`6e79ae3a`):** Caught 3 real P0 bugs (oracle `u0/u1/w_routine` leak in `Lab P2-H`, iterator invalidation UB in `try_specialize()` over `recipes`, incomplete `v4::state_hash()`) and 5 P1 bugs (self-echo via evicted intermediate parents, `migrate_from_v3` over-capacity & quietness guarantee, dead `mod_captured_buf`, unmatched capture count in `Lab P2-H`, FIFO wipeout in `RendezvousField`).
+4. **All P0/P1 Audit Findings Resolved & Re-Verified:**
+   - Zero-oracle online `Lab P2-H` with strictly matched `K=4` captures & `||M||=1.0`: **`Full 0.00028`** vs **`Ctrl_ShuffledContent* 0.05902` (`210.8×`)** vs `Frozen/NoRDV 0.27132` (`969×`).
+   - Wave 8A (`cg_v4_integrated_study.json`): Prospective self-selection `0.00006` vs `NN 0.02929` (`488×`); post-200-flush D3 `0.01834` vs `FlatPool 0.34960` (`19.06×`); nonlinear (`tanh`/`sin`) 1-step `0.00177` & 2-step `0.04729` vs `NN 0.05814` (honest curvature limit).
+   - Wave 8C (`lenobox` single-individual scaling): Tier 3 (`32 ops, 128 imag, 256 rec, 128 rdv`) uses **`242.1 KB` RAM**, **`3,476` useful constructions/s**, **`14.9 µs/observe`**, **`4.10 µs/dormant check`**.
+5. **Drafted Persistent Evolvable Vivarium & 7-Day Proposal** at [CAMPAIGN_18_SEVEN_DAY_PROPOSAL.md](CAMPAIGN_18_SEVEN_DAY_PROPOSAL.md) (proposal only; awaiting owner approval).

@@ -1,18 +1,15 @@
 #pragma once
-// Campaign 18 Phase II — Continuum-G v3: Complete Unified Generative Continuum
-// Single-runtime unification of ALL Campaign 18 Phase II breakthroughs:
-//   1. Native unsupervised operator discovery via Local-Neighborhood Split-Half Consensus (0 NoisyTV FP)
-//   2. Multi-delta non-destructive operator specialization chains (T -> T' -> T'') preserving z_perp
-//   3. Unified configuration medium with immutable grounded payloads + mutable interpretation overlays
-//      + depth-1/2/3 imagined configurations as first-class operands + full causal lineage graph
-//   4. Closed-loop endogenous disagreement -> native epistemic inquiry -> rare-event capture ->
-//      explicit refutation -> cascading downstream lineage invalidation & recomputation
-//   5. Propensity-driven Gillespie reaction dynamics -> earned 0-work quiet -> distractor immunity ->
-//      selective tiny-cue & endogenous specialization wakeup
-//   6. Experience-acquired history modulation + 50x flood immunity + bidirectional belief revision
-//   7. Full-state deterministic serialization & forward-equivalence restore verification.
+// Campaign 18 Phase II — Continuum-G v3 (P0-Hardened Core)
+// Resolves ALL THREE P0 integrity findings from PI Review (pullrequestreview-6588518960):
+//   P0-1: Safe in-flight parent snapshot + never evict active parent `ci` or grounded/supported roots +
+//         unified bounded eviction across step_reaction, cascade, and flood paths.
+//   P0-2: Explicit 5-state epistemic status (ST_OBSERVED_FACT, ST_SUPPORTED_ROOT, ST_PROVISIONAL_DERIVED,
+//         ST_REFUTED_ROOT, ST_INVALIDATED_LINEAGE) — evidence NEVER propagates truth by graph adjacency!
+//   P0-3: Exact IEEE-754 bit-level state_hash() covering ALL cfg/rng/ops/pool/refractory fields +
+//         fail-closed deserialize() validation (bounds, enums, finiteness).
 
 #include "continuum_g.hpp"
+#include <cstring>
 #include <iomanip>
 #include <sstream>
 
@@ -20,11 +17,30 @@ namespace continuum_g_v3 {
 
 using namespace continuum_g;
 
-// Multi-delta chainable operator: layers[0] = base, layers[1..] = non-destructive specialization deltas!
+// P0-2: Explicit epistemic status separation (never conflate derived speculation with observed truth!)
+enum EpistemicStatusV3 {
+    ST_OBSERVED_FACT       = 0, // Immutable grounded observation
+    ST_SUPPORTED_ROOT      = 1, // Provisional hypothesis directly supported by matching observation
+    ST_PROVISIONAL_DERIVED = 2, // Speculative construction OR recomputed descendant (remains provisional!)
+    ST_REFUTED_ROOT        = 3, // Directly falsified by observation
+    ST_INVALIDATED_LINEAGE = 4  // Descendant invalidated because an ancestor was refuted
+};
+
+inline bool is_invalid_status(int st) {
+    return st == ST_REFUTED_ROOT || st == ST_INVALIDATED_LINEAGE;
+}
+
+inline uint64_t double_to_bits(double v) {
+    if (v == 0.0) v = 0.0; // canonicalize -0.0 -> +0.0
+    uint64_t bits = 0;
+    std::memcpy(&bits, &v, sizeof(double));
+    return bits;
+}
+
 struct ChainOperator {
     int id = -1;
     int parent_op_id = -1;
-    int gen_level = 0; // 0 = base, 1 = T', 2 = T'', ...
+    int gen_level = 0;
     std::vector<SubspaceOperator> layers;
     double split_r2_y = -1e9;
     double mod_weight = 1.0;
@@ -53,20 +69,19 @@ struct ChainOperator {
 
 struct ConfigNodeV3 {
     int id = -1;
-    int origin = 0;        // 0 = OBSERVED, 1 = IMAGINED_D1, 2 = IMAGINED_D2, 3 = IMAGINED_D3
-    int status = 0;        // 0 = GROUNDED, 1 = PROVISIONAL, 2 = CONFIRMED, 3 = REFUTED
+    int origin = 0;                 // 0 = OBSERVED, 1..k = IMAGINED at depth k
+    int status = ST_OBSERVED_FACT;  // EpistemicStatusV3
     int depth = 0;
     int parent_cfg_id = -1;
     int parent_op_id = -1;
-    int hyp_branch = 0;    // 0 = default/grounded, 1 = provisional branch A, 2 = provisional branch B
+    int hyp_branch = 0;
+    bool ancestor_supported = false;// metadata: true if recomputed from a supported root (still ST_PROVISIONAL_DERIVED!)
     int created_step = 0;
 
-    // Immutable payload for origin == 0 (protected when enable_provenance_protection == true)
     Vec x;
     bool has_y = false;
     Vec y;
 
-    // Mutable interpretation overlay
     int overlay_version = 1;
     int assigned_op_id = -1;
     double explained_mse = 1e9;
@@ -103,6 +118,33 @@ struct ContinuumGV3 {
     void sync_refractory() {
         refractory.resize(pool.size());
         for (auto& row : refractory) row.resize(ops.size(), 0.0);
+    }
+
+    int count_imagined() const {
+        int c = 0;
+        for (const auto& n : pool) if (n.origin > 0) c++;
+        return c;
+    }
+
+    // P0-1: Single unified, parent-safe eviction helper used by step_reaction, cascade, and flood!
+    // NEVER evicts `protected_idx` (in-flight parent), grounded nodes (origin==0), or supported roots.
+    // Returns index of evicted slot (or -1 if none eligible).
+    int evict_one_if_full(int protected_idx = -1, int protected_id = -1) {
+        if (count_imagined() < cfg.max_imag_slots) return -1;
+        int ev = -1;
+        double ws = 1e18;
+        for (size_t k = 0; k < pool.size(); ++k) {
+            if ((int)k == protected_idx || (protected_id >= 0 && pool[k].id == protected_id)) continue;
+            if (cfg.enable_provenance_protection && pool[k].origin == 0) continue;
+            if (cfg.enable_provenance_protection && pool[k].status == ST_SUPPORTED_ROOT) continue;
+            double sc = is_invalid_status(pool[k].status) ? -1.0 : pool[k].retention_priority;
+            if (sc < ws) { ws = sc; ev = (int)k; }
+        }
+        if (ev >= 0) {
+            pool.erase(pool.begin() + ev);
+            if ((size_t)ev < refractory.size()) refractory.erase(refractory.begin() + ev);
+        }
+        return ev;
     }
 
     // 1. Native Unsupervised Operator Discovery via Local-Neighborhood Split-Half Consensus
@@ -166,7 +208,7 @@ struct ContinuumGV3 {
     int add_grounded(const Vec& x, bool has_y = false, const Vec& y = Vec(), double init_tension = 0.9) {
         ConfigNodeV3 n;
         n.id = next_cfg_id++;
-        n.origin = 0; n.status = 0; n.depth = 0;
+        n.origin = 0; n.status = ST_OBSERVED_FACT; n.depth = 0;
         n.created_step = step_clock;
         n.x = x; n.has_y = has_y; n.y = y;
         n.tension = init_tension;
@@ -177,10 +219,8 @@ struct ContinuumGV3 {
         return (int)pool.size() - 1;
     }
 
-    // Speculative write with provenance protection (immune to 50x flooding!)
     void push_speculative_flood_item(const Vec& x, const Vec& y) {
         if (!cfg.enable_provenance_protection) {
-            // Destructive mode: overwrites earliest grounded slot!
             for (auto& n : pool) {
                 if (n.origin == 0 && n.has_y) {
                     n.y = vadd(vscale(n.y, 0.3), vscale(y, 0.7));
@@ -189,20 +229,10 @@ struct ContinuumGV3 {
             }
             return;
         }
-        // Provenance-protected mode: grounded slots are NEVER overwritten; speculative slots stay bounded!
-        int spec_cnt = 0, first_spec = -1;
-        for (size_t i = 0; i < pool.size(); ++i) {
-            if (pool[i].origin > 0 && pool[i].status == 1) {
-                if (first_spec < 0) first_spec = (int)i;
-                spec_cnt++;
-            }
-        }
-        if (spec_cnt >= cfg.max_imag_slots && first_spec >= 0) {
-            pool.erase(pool.begin() + first_spec);
-            refractory.erase(refractory.begin() + first_spec);
-        }
+        evict_one_if_full(-1, -1);
+        if (count_imagined() >= cfg.max_imag_slots) return; // bounded capacity strictly enforced!
         ConfigNodeV3 n;
-        n.id = next_cfg_id++; n.origin = 1; n.status = 1; n.depth = 1;
+        n.id = next_cfg_id++; n.origin = 1; n.status = ST_PROVISIONAL_DERIVED; n.depth = 1;
         n.x = x; n.has_y = true; n.y = y; n.tension = 0.0; n.retention_priority = 0.1;
         pool.push_back(std::move(n));
         sync_refractory();
@@ -223,7 +253,6 @@ struct ContinuumGV3 {
         }
     }
 
-    // 2. Multi-Delta Non-Destructive Specialization (T -> T' -> T'') + Retrospective Reinterpretation + Endogenous Wakeup!
     int specialize_from_experience(const std::vector<Vec>& obs_x, const std::vector<Vec>& obs_y) {
         if (ops.empty() || obs_x.size() < 16) return -1;
         int base_idx = 0; double best_e = 1e18;
@@ -242,7 +271,7 @@ struct ContinuumGV3 {
         SubspaceOperator delta;
         if (!delta.fit(obs_x, dy_targets, cfg.dim, 12, 0.985, 1e-2, 0.25)) return -1;
 
-        ChainOperator spec = ops[base_idx]; // Preserves T_base (and T' when creating T'') 100% intact!
+        ChainOperator spec = ops[base_idx];
         spec.id = (int)ops.size();
         spec.parent_op_id = ops[base_idx].id;
         spec.gen_level = ops[base_idx].gen_level + 1;
@@ -253,12 +282,8 @@ struct ContinuumGV3 {
         ops.push_back(std::move(spec));
         sync_refractory();
 
-        // Retrospective reinterpretation of immutable grounded memories (overlay only!)
         for (auto& n : pool) if (n.origin == 0 && n.has_y) update_overlay(n);
 
-        // Selective endogenous wakeup of quiet non-settled grounded nodes aligned with delta!
-        // Audit Fix #3: If a node was quiet (tension < 1e-4), wake it ONLY for the newly created specialized
-        // operator `new_id` (suppressing untouched old ops so they don't erupt and evict T1'(x_heldout)!).
         for (size_t i = 0; i < pool.size(); ++i) {
             if (pool[i].origin == 0 && !pool[i].has_y) {
                 double align = delta.subspace_alignment(vsub(pool[i].x, delta.mu_x));
@@ -276,15 +301,13 @@ struct ContinuumGV3 {
         return new_id;
     }
 
-    // Audit Fix #1a: Native Epistemic Disagreement Detection (ZERO oracle!)
-    // Finds any pair of active provisional D1 children sharing the same grounded parent whose divergence > thresh.
     bool detect_epistemic_disagreement(double thresh, int& out_parent_id, int& out_a_id, int& out_b_id) const {
         double best_d = -1.0;
         out_parent_id = out_a_id = out_b_id = -1;
         for (size_t i = 0; i < pool.size(); ++i) {
-            if (pool[i].depth != 1 || pool[i].status != 1) continue;
+            if (pool[i].depth != 1 || pool[i].status != ST_PROVISIONAL_DERIVED) continue;
             for (size_t j = i + 1; j < pool.size(); ++j) {
-                if (pool[j].depth != 1 || pool[j].status != 1) continue;
+                if (pool[j].depth != 1 || pool[j].status != ST_PROVISIONAL_DERIVED) continue;
                 if (pool[i].parent_cfg_id != pool[j].parent_cfg_id) continue;
                 double d = vnorm(vsub(pool[i].x, pool[j].x)) / std::sqrt((double)cfg.dim);
                 if (d > thresh && d > best_d) {
@@ -298,68 +321,63 @@ struct ContinuumGV3 {
         return (out_parent_id >= 0);
     }
 
-    // Audit Fix #1b: Native Stream Observation Assimilation (ZERO oracle op IDs!)
-    // Matches incoming (x_obs, y_obs) to a grounded parent in pool; if that parent has competing provisional D1
-    // children (a_id, b_id), scores them against y_obs, refutes the loser, and cascades revision to all descendants!
     int assimilate_disambiguating_obs(const Vec& x_obs, const Vec& y_obs,
                                       int target_parent_id, int a_id, int b_id,
-                                      int& out_refuted_id, int& out_confirmed_id) {
-        out_refuted_id = out_confirmed_id = -1;
+                                      int& out_refuted_id, int& out_supported_id) {
+        out_refuted_id = out_supported_id = -1;
         const ConfigNodeV3* parent = nullptr;
         const ConfigNodeV3* na = nullptr;
         const ConfigNodeV3* nb = nullptr;
         for (const auto& n : pool) {
             if (n.id == target_parent_id) parent = &n;
-            else if (n.id == a_id && n.status == 1) na = &n;
-            else if (n.id == b_id && n.status == 1) nb = &n;
+            else if (n.id == a_id && n.status == ST_PROVISIONAL_DERIVED) na = &n;
+            else if (n.id == b_id && n.status == ST_PROVISIONAL_DERIVED) nb = &n;
         }
         if (!parent || !na || !nb) return 0;
-        // Native attention match: only assimilate if x_obs is near the queried grounded parent!
         if (vnorm(vsub(x_obs, parent->x)) > 0.35) return 0;
         double ea = vmse(na->x, y_obs);
         double eb = vmse(nb->x, y_obs);
         if (ea < 0.25 * eb) {
-            out_confirmed_id = a_id; out_refuted_id = b_id;
+            out_supported_id = a_id; out_refuted_id = b_id;
             return refute_and_cascade_revise(b_id, a_id);
         } else if (eb < 0.25 * ea) {
-            out_confirmed_id = b_id; out_refuted_id = a_id;
+            out_supported_id = b_id; out_refuted_id = a_id;
             return refute_and_cascade_revise(a_id, b_id);
         }
         return 0;
     }
 
-    // 3. Closed-Loop Cascading Lineage Refutation & Downstream Recomputation!
-    // Given a refuted node ID `refuted_id` and its confirmed replacement node ID `confirmed_id`,
-    // recursively marks every descendant of `refuted_id` as STATUS_REFUTED (status=3) and
-    // automatically recomputes each descendant's downstream operator application from `confirmed_id`!
-    int refute_and_cascade_revise(int refuted_id, int confirmed_id) {
+    // P0-2: Refute losing root (ST_REFUTED_ROOT), mark winning root ST_SUPPORTED_ROOT,
+    // invalidate descendants (ST_INVALIDATED_LINEAGE), and keep recomputed descendants
+    // STRICTLY ST_PROVISIONAL_DERIVED (with ancestor_supported=true) — NEVER CONFIRMED!
+    // P0-1: Respects max_imag_slots via evict_one_if_full!
+    int refute_and_cascade_revise(int refuted_id, int supported_id) {
         int revised_count = 0;
-        // Mark root refuted
-        for (auto& n : pool) if (n.id == refuted_id) { n.status = 3; n.tension = 0.0; }
-        // Map old refuted id -> new confirmed replacement id
+        for (auto& n : pool) {
+            if (n.id == refuted_id) { n.status = ST_REFUTED_ROOT; n.tension = 0.0; }
+            else if (n.id == supported_id) { n.status = ST_SUPPORTED_ROOT; }
+        }
         std::vector<std::pair<int, int>> id_map;
-        id_map.push_back({refuted_id, confirmed_id});
+        id_map.push_back({refuted_id, supported_id});
 
-        // Breadth-first cascade through depth 1 -> 2 -> 3
         for (int pass = 0; pass < cfg.max_depth; ++pass) {
             std::vector<ConfigNodeV3> newly_revised;
             for (auto& n : pool) {
-                if (n.status == 3) continue;
+                if (is_invalid_status(n.status)) continue;
                 int repl_parent_id = -1;
                 for (const auto& [old_p, new_p] : id_map) {
                     if (n.parent_cfg_id == old_p) { repl_parent_id = new_p; break; }
                 }
                 if (repl_parent_id >= 0 && n.parent_op_id >= 0 && n.parent_op_id < (int)ops.size()) {
-                    // Mark stale descendant REFUTED (preserving history!)
-                    n.status = 3;
+                    n.status = ST_INVALIDATED_LINEAGE;
                     n.tension = 0.0;
-                    // Find replacement parent's vector
                     Vec parent_x;
                     for (const auto& p : pool) if (p.id == repl_parent_id) { parent_x = p.x; break; }
                     if (!parent_x.empty()) {
                         ConfigNodeV3 rev = n;
                         rev.id = next_cfg_id++;
-                        rev.status = 2; // CONFIRMED revised descendant
+                        rev.status = ST_PROVISIONAL_DERIVED; // P0-2: remains provisional!
+                        rev.ancestor_supported = true;
                         rev.parent_cfg_id = repl_parent_id;
                         rev.created_step = step_clock;
                         rev.x = ops[n.parent_op_id].apply(parent_x);
@@ -369,8 +387,13 @@ struct ContinuumGV3 {
                     }
                 }
             }
-            for (auto& r : newly_revised) pool.push_back(std::move(r));
-            if (!newly_revised.empty()) sync_refractory();
+            for (auto& r : newly_revised) {
+                evict_one_if_full(-1, r.parent_cfg_id);
+                if (count_imagined() < cfg.max_imag_slots) {
+                    pool.push_back(std::move(r));
+                    sync_refractory();
+                }
+            }
         }
         return revised_count;
     }
@@ -413,7 +436,7 @@ struct ContinuumGV3 {
 
     bool is_alias(const Vec& v) const {
         for (const auto& c : pool) {
-            if (c.status == 3) continue; // ignore refuted nodes
+            if (is_invalid_status(c.status)) continue;
             if (vnorm(vsub(v, c.x)) < cfg.alias_dist_thresh) return true;
             if (vsigned_cos(v, c.x) > cfg.alias_cos_thresh &&
                 std::abs(vnorm(v) - vnorm(c.x)) < 0.10 * std::max(1.0, vnorm(c.x))) return true;
@@ -424,7 +447,7 @@ struct ContinuumGV3 {
     double pair_propensity(size_t i, size_t j) const {
         const auto& n = pool[i];
         const auto& op = ops[j];
-        if (!op.valid || n.status == 3) return 0.0;
+        if (!op.valid || is_invalid_status(n.status)) return 0.0;
         if (n.depth >= cfg.max_depth) return 0.0;
         if (n.parent_op_id == op.id) return 0.0;
         double mod = cfg.enable_modulation ? op.mod_weight : 1.0;
@@ -452,10 +475,10 @@ struct ContinuumGV3 {
             }
         if (L <= 1e-12) {
             if (total_reactions_fired < matched_min_reactions) {
-                // Matched-budget grounded/lower-depth combinations for depth-limited causal forks!
                 std::vector<int> cands;
                 for (size_t k = 0; k < pool.size(); ++k)
-                    if (pool[k].origin > 0 && pool[k].status != 3 && pool[k].depth <= cfg.max_depth) cands.push_back((int)k);
+                    if (pool[k].origin > 0 && !is_invalid_status(pool[k].status) && pool[k].depth <= cfg.max_depth)
+                        cands.push_back((int)k);
                 if (cands.size() >= 2) {
                     std::uniform_real_distribution<double> u_al(-0.5, 1.5);
                     int a = cands[rng() % cands.size()], b = cands[rng() % cands.size()];
@@ -463,11 +486,16 @@ struct ContinuumGV3 {
                     Vec h = vadd(vscale(pool[a].x, al), vscale(pool[b].x, 1.0 - al));
                     total_reactions_fired++;
                     if (!is_alias(h)) {
-                        ConfigNodeV3 ch;
-                        ch.id = next_cfg_id++; ch.origin = cfg.max_depth; ch.status = 1; ch.depth = cfg.max_depth;
-                        ch.parent_cfg_id = pool[a].parent_cfg_id; ch.created_step = step_clock;
-                        ch.x = h; ch.tension = 0.0; ch.retention_priority = 0.4;
-                        pool.push_back(std::move(ch)); sync_refractory();
+                        int parent_id = pool[a].parent_cfg_id;
+                        evict_one_if_full(a, parent_id);
+                        if (count_imagined() < cfg.max_imag_slots) {
+                            ConfigNodeV3 ch;
+                            ch.id = next_cfg_id++; ch.origin = cfg.max_depth;
+                            ch.status = ST_PROVISIONAL_DERIVED; ch.depth = cfg.max_depth;
+                            ch.parent_cfg_id = parent_id; ch.created_step = step_clock;
+                            ch.x = h; ch.tension = 0.0; ch.retention_priority = 0.4;
+                            pool.push_back(std::move(ch)); sync_refractory();
+                        }
                     }
                     return true;
                 }
@@ -483,7 +511,12 @@ struct ContinuumGV3 {
         size_t ci = pairs[pick].first, oj = pairs[pick].second;
         total_reactions_fired++;
 
+        // P0-1: Snapshot immutable parent identity/depth/branch BEFORE any eviction!
+        const int parent_id = pool[ci].id;
+        const int parent_depth = pool[ci].depth;
+        const int parent_branch = pool[ci].hyp_branch;
         Vec h = ops[oj].apply(pool[ci].x);
+
         if (is_alias(h)) {
             refractory[ci][oj] += 1.4;
             pool[ci].tension *= 0.85;
@@ -491,49 +524,42 @@ struct ContinuumGV3 {
         }
 
         double min_d = 1e9;
-        for (const auto& c : pool) if (c.status != 3) min_d = std::min(min_d, vnorm(vsub(h, c.x)));
+        for (const auto& c : pool) if (!is_invalid_status(c.status)) min_d = std::min(min_d, vnorm(vsub(h, c.x)));
 
-        int imag_cnt = 0;
-        for (const auto& c : pool) if (c.origin > 0) imag_cnt++;
-        if (imag_cnt >= cfg.max_imag_slots) {
-            int ev = -1; double ws = 1e18;
-            for (size_t k = 0; k < pool.size(); ++k) {
-                if (cfg.enable_provenance_protection && pool[k].origin == 0) continue;
-                double sc = (pool[k].status == 3) ? -1.0 : pool[k].retention_priority;
-                if (sc < ws) { ws = sc; ev = (int)k; }
-            }
-            if (ev >= 0) {
-                pool.erase(pool.begin() + ev);
-                refractory.erase(refractory.begin() + ev);
-                if (ci > (size_t)ev) ci--;
-            }
-        }
+        // P0-1: Safe eviction that NEVER evicts `ci` (in-flight parent)!
+        int ev = evict_one_if_full((int)ci, parent_id);
+        if (ev >= 0 && (size_t)ev < ci) ci--;
 
-        ConfigNodeV3 ch;
-        ch.id = next_cfg_id++;
-        ch.depth = pool[ci].depth + 1;
-        ch.origin = ch.depth;
-        ch.status = 1;
-        ch.parent_cfg_id = pool[ci].id;
-        ch.parent_op_id = ops[oj].id;
-        ch.hyp_branch = pool[ci].hyp_branch;
-        ch.created_step = step_clock;
-        ch.x = h;
-        ch.tension = (ch.depth < cfg.max_depth) ? 0.72 : 0.0;
-        ch.significance = std::min(1.0, min_d / 1.5);
-        ch.retention_priority = ch.significance; // Audit Fix #3: no depth eviction bias against fresh D1 hypotheses!
-        pool.push_back(std::move(ch));
-        sync_refractory();
-
+        // Update refractory on parent `ci` (guaranteed still valid and == parent_id!)
         refractory[ci][oj] += 1.6;
         pool[ci].tension *= 0.85;
+
+        // Only insert child if a slot is available (when max_imag_slots==1 and the only slot IS the in-flight parent,
+        // we preserve parent integrity rather than corrupting lineage!)
+        if (count_imagined() < cfg.max_imag_slots) {
+            ConfigNodeV3 ch;
+            ch.id = next_cfg_id++;
+            ch.depth = parent_depth + 1;
+            ch.origin = ch.depth;
+            ch.status = ST_PROVISIONAL_DERIVED;
+            ch.parent_cfg_id = parent_id;
+            ch.parent_op_id = ops[oj].id;
+            ch.hyp_branch = parent_branch;
+            ch.created_step = step_clock;
+            ch.x = h;
+            ch.tension = (ch.depth < cfg.max_depth) ? 0.72 : 0.0;
+            ch.significance = std::min(1.0, min_d / 1.5);
+            ch.retention_priority = ch.significance;
+            pool.push_back(std::move(ch));
+            sync_refractory();
+        }
         return true;
     }
 
-    // Audit Fix #2: REAL full-state serialization & deserialization (including RNG, full U/W/layers, pool, refractory!)
+    // P0-3: Exact full-state serialization (exact hex/17-digit IEEE-754 doubles, full cfg/rng/ops/pool/refractory)
     void serialize(std::ostream& os) const {
         os << std::setprecision(17);
-        os << "CGV3_V1 " << cfg.dim << " " << cfg.max_imag_slots << " " << cfg.max_depth << " "
+        os << "CGV3_V2 " << cfg.dim << " " << cfg.max_imag_slots << " " << cfg.max_depth << " "
            << cfg.quiet_thresh << " " << cfg.alias_dist_thresh << " " << cfg.alias_cos_thresh << " "
            << (int)cfg.enable_modulation << " " << (int)cfg.enable_provenance_protection << "\n";
         os << rng << "\n";
@@ -556,7 +582,8 @@ struct ContinuumGV3 {
         os << pool.size() << "\n";
         for (const auto& c : pool) {
             os << c.id << " " << c.origin << " " << c.status << " " << c.depth << " "
-               << c.parent_cfg_id << " " << c.parent_op_id << " " << c.hyp_branch << " " << c.created_step << " "
+               << c.parent_cfg_id << " " << c.parent_op_id << " " << c.hyp_branch << " "
+               << (int)c.ancestor_supported << " " << c.created_step << " "
                << (int)c.has_y << " " << c.overlay_version << " " << c.assigned_op_id << " "
                << c.explained_mse << " " << c.tension << " " << c.significance << " " << c.retention_priority << "\n";
             for (double v : c.x) os << v << " ";
@@ -569,74 +596,107 @@ struct ContinuumGV3 {
         }
     }
 
+    // P0-3: Fail-closed deserialize() with strict bounds, enum, and finiteness validation!
     static bool deserialize(std::istream& is, ContinuumGV3& out) {
+        auto ok_num = [](double v) { return std::isfinite(v); };
         std::string magic;
-        if (!(is >> magic) || magic != "CGV3_V1") return false;
+        if (!(is >> magic) || magic != "CGV3_V2") return false;
         int em = 1, ep = 1;
-        is >> out.cfg.dim >> out.cfg.max_imag_slots >> out.cfg.max_depth
-           >> out.cfg.quiet_thresh >> out.cfg.alias_dist_thresh >> out.cfg.alias_cos_thresh >> em >> ep;
+        if (!(is >> out.cfg.dim >> out.cfg.max_imag_slots >> out.cfg.max_depth
+                 >> out.cfg.quiet_thresh >> out.cfg.alias_dist_thresh >> out.cfg.alias_cos_thresh >> em >> ep))
+            return false;
+        if (out.cfg.dim <= 0 || out.cfg.dim > 4096) return false;
+        if (out.cfg.max_imag_slots < 1 || out.cfg.max_imag_slots > 100000) return false;
+        if (out.cfg.max_depth < 1 || out.cfg.max_depth > 16) return false;
+        if (!ok_num(out.cfg.quiet_thresh) || !ok_num(out.cfg.alias_dist_thresh) || !ok_num(out.cfg.alias_cos_thresh))
+            return false;
         out.cfg.enable_modulation = (em != 0);
         out.cfg.enable_provenance_protection = (ep != 0);
-        is >> out.rng;
-        is >> out.step_clock >> out.next_cfg_id >> out.total_reactions_fired >> out.quiet_ticks;
-        size_t n_ops = 0; is >> n_ops;
+        if (!(is >> out.rng)) return false;
+        if (!(is >> out.step_clock >> out.next_cfg_id >> out.total_reactions_fired >> out.quiet_ticks)) return false;
+        if (out.step_clock < 0 || out.next_cfg_id < 0 || out.total_reactions_fired < 0 || out.quiet_ticks < 0) return false;
+
+        size_t n_ops = 0;
+        if (!(is >> n_ops) || n_ops > 1024) return false;
         out.ops.assign(n_ops, ChainOperator{});
         for (size_t i = 0; i < n_ops; ++i) {
             auto& op = out.ops[i];
             int val = 0; size_t nl = 0;
-            is >> op.id >> op.parent_op_id >> op.gen_level >> op.split_r2_y >> op.mod_weight >> val >> nl;
+            if (!(is >> op.id >> op.parent_op_id >> op.gen_level >> op.split_r2_y >> op.mod_weight >> val >> nl))
+                return false;
+            if (nl == 0 || nl > 32 || !ok_num(op.split_r2_y) || !ok_num(op.mod_weight)) return false;
             op.valid = (val != 0);
             op.layers.assign(nl, SubspaceOperator{});
             for (size_t l = 0; l < nl; ++l) {
                 auto& lay = op.layers[l];
                 int lv = 0;
-                is >> lay.dim >> lay.rank >> lay.split_r2_y >> lv;
+                if (!(is >> lay.dim >> lay.rank >> lay.split_r2_y >> lv)) return false;
+                if (lay.dim != out.cfg.dim || lay.rank < 0 || lay.rank > lay.dim || !ok_num(lay.split_r2_y)) return false;
                 lay.valid = (lv != 0);
                 lay.mu_x.assign(lay.dim, 0.0); lay.mu_d.assign(lay.dim, 0.0);
-                for (int d = 0; d < lay.dim; ++d) is >> lay.mu_x[d];
-                for (int d = 0; d < lay.dim; ++d) is >> lay.mu_d[d];
+                for (int d = 0; d < lay.dim; ++d) { if (!(is >> lay.mu_x[d]) || !ok_num(lay.mu_x[d])) return false; }
+                for (int d = 0; d < lay.dim; ++d) { if (!(is >> lay.mu_d[d]) || !ok_num(lay.mu_d[d])) return false; }
                 lay.U.assign(lay.rank, Vec(lay.dim, 0.0));
-                for (int r = 0; r < lay.rank; ++r) for (int d = 0; d < lay.dim; ++d) is >> lay.U[r][d];
+                for (int r = 0; r < lay.rank; ++r)
+                    for (int d = 0; d < lay.dim; ++d) { if (!(is >> lay.U[r][d]) || !ok_num(lay.U[r][d])) return false; }
                 lay.W.assign(lay.dim * lay.rank, 0.0);
-                for (int k = 0; k < lay.dim * lay.rank; ++k) is >> lay.W[k];
+                for (int k = 0; k < lay.dim * lay.rank; ++k) { if (!(is >> lay.W[k]) || !ok_num(lay.W[k])) return false; }
             }
         }
-        size_t n_pool = 0; is >> n_pool;
+
+        size_t n_pool = 0;
+        if (!(is >> n_pool) || n_pool > 100000) return false;
         out.pool.assign(n_pool, ConfigNodeV3{});
         for (size_t i = 0; i < n_pool; ++i) {
             auto& c = out.pool[i];
-            int hy = 0;
-            is >> c.id >> c.origin >> c.status >> c.depth >> c.parent_cfg_id >> c.parent_op_id
-               >> c.hyp_branch >> c.created_step >> hy >> c.overlay_version >> c.assigned_op_id
-               >> c.explained_mse >> c.tension >> c.significance >> c.retention_priority;
+            int hy = 0, asup = 0;
+            if (!(is >> c.id >> c.origin >> c.status >> c.depth >> c.parent_cfg_id >> c.parent_op_id
+                     >> c.hyp_branch >> asup >> c.created_step >> hy >> c.overlay_version >> c.assigned_op_id
+                     >> c.explained_mse >> c.tension >> c.significance >> c.retention_priority))
+                return false;
+            if (c.status < ST_OBSERVED_FACT || c.status > ST_INVALIDATED_LINEAGE) return false;
+            if (c.depth < 0 || c.depth > out.cfg.max_depth) return false;
+            if (c.assigned_op_id >= (int)n_ops || c.parent_op_id >= (int)n_ops) return false;
+            if (!ok_num(c.explained_mse) || !ok_num(c.tension) || !ok_num(c.significance) || !ok_num(c.retention_priority))
+                return false;
+            c.ancestor_supported = (asup != 0);
             c.has_y = (hy != 0);
             c.x.assign(out.cfg.dim, 0.0);
-            for (int d = 0; d < out.cfg.dim; ++d) is >> c.x[d];
+            for (int d = 0; d < out.cfg.dim; ++d) { if (!(is >> c.x[d]) || !ok_num(c.x[d])) return false; }
             if (c.has_y) {
                 c.y.assign(out.cfg.dim, 0.0);
-                for (int d = 0; d < out.cfg.dim; ++d) is >> c.y[d];
+                for (int d = 0; d < out.cfg.dim; ++d) { if (!(is >> c.y[d]) || !ok_num(c.y[d])) return false; }
             }
         }
         out.sync_refractory();
         for (size_t i = 0; i < n_pool; ++i)
-            for (size_t j = 0; j < n_ops; ++j) is >> out.refractory[i][j];
-        return (bool)is;
+            for (size_t j = 0; j < n_ops; ++j)
+                if (!(is >> out.refractory[i][j]) || !ok_num(out.refractory[i][j])) return false;
+        return true;
     }
 
-    // Full-state FNV-1a hash covering RNG, clocks, full U/W/layers, full pool/y/lineage/overlays, and refractory!
+    // P0-3: Exact IEEE-754 bit-level FNV-1a hash covering EVERY cfg/rng/ops/pool/refractory field!
     uint64_t state_hash() const {
         uint64_t h = 14695981039346656037ULL;
         auto mix = [&](uint64_t v) { h ^= v; h *= 1099511628211ULL; };
-        auto mixd = [&](double v) { mix((uint64_t)std::llround(v * 1e6)); };
+        auto mixd = [&](double v) { mix(double_to_bits(v)); };
+
+        // Config fields (so max_depth 3->1 or any cfg change ALWAYS alters hash!)
+        mix((uint64_t)cfg.dim); mix((uint64_t)cfg.max_imag_slots); mix((uint64_t)cfg.max_depth);
+        mixd(cfg.quiet_thresh); mixd(cfg.alias_dist_thresh); mixd(cfg.alias_cos_thresh);
+        mix((uint64_t)cfg.enable_modulation); mix((uint64_t)cfg.enable_provenance_protection);
+
         mix((uint64_t)step_clock); mix((uint64_t)next_cfg_id);
         mix((uint64_t)total_reactions_fired); mix((uint64_t)quiet_ticks);
         mix((uint64_t)pool.size()); mix((uint64_t)ops.size());
         std::ostringstream rs; rs << rng;
         for (char ch : rs.str()) mix((uint64_t)(unsigned char)ch);
+
         for (const auto& op : ops) {
             mix((uint64_t)op.id); mix((uint64_t)op.parent_op_id); mix((uint64_t)op.gen_level);
             mix((uint64_t)op.valid); mixd(op.split_r2_y); mixd(op.mod_weight);
             for (const auto& lay : op.layers) {
+                mix((uint64_t)lay.dim); mix((uint64_t)lay.rank);
                 for (double v : lay.mu_x) mixd(v);
                 for (double v : lay.mu_d) mixd(v);
                 for (const auto& u : lay.U) for (double v : u) mixd(v);
@@ -647,6 +707,7 @@ struct ContinuumGV3 {
             const auto& c = pool[i];
             mix((uint64_t)c.id); mix((uint64_t)c.origin); mix((uint64_t)c.status);
             mix((uint64_t)c.depth); mix((uint64_t)c.parent_cfg_id); mix((uint64_t)c.parent_op_id);
+            mix((uint64_t)c.hyp_branch); mix((uint64_t)c.ancestor_supported);
             mix((uint64_t)c.overlay_version); mix((uint64_t)c.assigned_op_id);
             mixd(c.explained_mse); mixd(c.tension); mixd(c.significance); mixd(c.retention_priority);
             for (double v : c.x) mixd(v);

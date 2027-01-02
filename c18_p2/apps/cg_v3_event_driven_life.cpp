@@ -124,7 +124,7 @@ struct ExtEvent {
 
 double best_pool_mse(const ContinuumGV3& cg, const Vec& tgt) {
     double bm = 1e9;
-    for (const auto& n : cg.pool) if (n.status != 3) bm = std::min(bm, vmse(n.x, tgt));
+    for (const auto& n : cg.pool) if (!is_invalid_status(n.status)) bm = std::min(bm, vmse(n.x, tgt));
     return bm;
 }
 

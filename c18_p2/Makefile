@@ -22,7 +22,14 @@ cpu: $(BUILD_DIR) \
 	$(BUILD_DIR)/cg_integrated_study \
 	$(BUILD_DIR)/cg_v3_unified_life \
 	$(BUILD_DIR)/cg_v3_living_individual \
-	$(BUILD_DIR)/cg_v3_event_driven_life
+	$(BUILD_DIR)/cg_v3_event_driven_life \
+	$(BUILD_DIR)/cg_test_p0_integrity \
+	$(BUILD_DIR)/lab_p2g_compact_continuations \
+	$(BUILD_DIR)/lab_p2h_rendezvous_modulation \
+	$(BUILD_DIR)/lab_p2i_generic_observe \
+	$(BUILD_DIR)/cg_v4_integrated_study \
+	$(BUILD_DIR)/cg_v4_migration_study \
+	$(BUILD_DIR)/cg_v4_scaling_bench
 
 cuda: $(BUILD_DIR) $(BUILD_DIR)/cg_gpu_sm86 $(BUILD_DIR)/cg_gpu_sm120 $(BUILD_DIR)/cg_gpu_e2e
 
@@ -71,6 +78,27 @@ $(BUILD_DIR)/cg_v3_living_individual: c18_p2/apps/cg_v3_living_individual.cpp c1
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 $(BUILD_DIR)/cg_v3_event_driven_life: c18_p2/apps/cg_v3_event_driven_life.cpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/cg_test_p0_integrity: c18_p2/tests/cg_test_p0_integrity.cpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/lab_p2g_compact_continuations: c18_p2/labs/lab_p2g_compact_continuations.cpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/lab_p2h_rendezvous_modulation: c18_p2/labs/lab_p2h_rendezvous_modulation.cpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/lab_p2i_generic_observe: c18_p2/labs/lab_p2i_generic_observe.cpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/cg_v4_integrated_study: c18_p2/apps/cg_v4_integrated_study.cpp c18_p2/core/continuum_g_v4.hpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/cg_v4_migration_study: c18_p2/apps/cg_v4_migration_study.cpp c18_p2/core/continuum_g_v4.hpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/cg_v4_scaling_bench: c18_p2/apps/cg_v4_scaling_bench.cpp c18_p2/core/continuum_g_v4.hpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 $(BUILD_DIR)/cg_gpu_sm86: c18_p2/cuda/cg_gpu_continuum.cu

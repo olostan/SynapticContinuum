@@ -1,0 +1,18 @@
+{
+  "study": "cg_v4_migration_v3_to_v4", "n_seeds": 32, "wall_s": 1.661911,
+  "rollback_exact": 32,
+  "ledger_valid": 32,
+  "grounded_preserved": 32,
+  "pre_h3_v3": 0.018106,
+  "immediate_h3_migrated": 0.018106,
+  "immediate_h3_newborn": 0.393665,
+  "post_flush_h3_migrated": 0.018106,
+  "post_flush_h3_v3_ctrl": 0.051161,
+  "post_flush_h3_newborn": 0.393665,
+  "migrated_auto_spec": 32,
+  "migrated_false_wake": 0,
+  "upgraded_t1p_h3_migrated": 0.017237,
+  "upgraded_t1p_h3_v3_ctrl": 0.149270,
+  "old_mem_before_mig": 0.064175,
+  "old_mem_after_mig": 0.000161
+}

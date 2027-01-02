@@ -1,0 +1,8 @@
+{
+  "study": "cg_v4_single_individual_scaling",
+  "tiers": [
+    {"n_ops": 4, "max_imag": 32, "max_recipes": 64, "max_rdv": 32, "ram_bytes": 52760, "us_per_reaction": 18.080, "useful_constructions_per_sec": 52266.644, "us_per_observe_while_active": 5.827, "us_per_dormant_check": 0.193},
+    {"n_ops": 16, "max_imag": 64, "max_recipes": 128, "max_rdv": 64, "ram_bytes": 122312, "us_per_reaction": 60.477, "useful_constructions_per_sec": 16493.917, "us_per_observe_while_active": 9.001, "us_per_dormant_check": 1.143},
+    {"n_ops": 32, "max_imag": 128, "max_recipes": 256, "max_rdv": 128, "ram_bytes": 247912, "us_per_reaction": 287.688, "useful_constructions_per_sec": 3475.985, "us_per_observe_while_active": 14.851, "us_per_dormant_check": 4.097}
+  ]
+}

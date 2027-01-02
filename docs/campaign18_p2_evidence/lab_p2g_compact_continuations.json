@@ -1,0 +1,11 @@
+{
+  "lab": "P2-G", "n_seeds": 32, "ram_bytes_matched": 6144, "wall_s": 0.662612,
+  "mse_old_h3_compact": 0.024846,
+  "mse_old_h3_flat": 0.176437,
+  "mse_old_h3_pinned": 0.019540,
+  "mse_new_t1p_compact": 0.104926,
+  "mse_new_t1p_flat": 0.063175,
+  "mse_new_t1p_pinned": 0.250417,
+  "mse_reopened_ext_compact": 0.019409,
+  "mse_reopened_ext_flat": 0.140573
+}
