@@ -1,0 +1,15 @@
+{
+  "lab": "P2-D", "n_seeds": 32, "wall_s": 0.619542,
+  "acquired_ops_mean": 3.000000,
+  "mse_d3_full": 0.053650,
+  "d3_hits": 4,
+  "mse_d2_only": 0.115681,
+  "mse_d1_only": 0.217548,
+  "mse_T_orig_preserved": 0.000073,
+  "mse_Tp_preserved": 0.000794,
+  "mse_Tpp_before": 0.051492,
+  "mse_Tpp_after": 0.000858,
+  "mse_T2_unmodified": 0.113905,
+  "mse_T2_meta_transport": 0.071071,
+  "mse_T2_random_delta": 0.242158
+}

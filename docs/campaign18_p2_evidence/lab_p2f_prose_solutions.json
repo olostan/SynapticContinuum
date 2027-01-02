@@ -1,0 +1,17 @@
+{
+  "lab": "P2-F",
+  "alpha_conj": 0.383849, "alpha_hsta": 0.234982,
+  "part1_coord_free_transfer": [
+    {"name": "CONJ", "global_mean": 0.001547, "mean3": 0.002215, "coord_free_transfer": 0.001393, "delta_vs_gm_pct": -9.963181},
+    {"name": "LIN", "global_mean": 0.001039, "mean3": 0.001581, "coord_free_transfer": 0.001051, "delta_vs_gm_pct": 1.136905},
+    {"name": "HSTA", "global_mean": 0.000947, "mean3": 0.001085, "coord_free_transfer": 0.000925, "delta_vs_gm_pct": -2.378357},
+    {"name": "HSTB", "global_mean": 0.001351, "mean3": 0.001661, "coord_free_transfer": 0.001234, "delta_vs_gm_pct": -8.631444},
+    {"name": "SHUF", "global_mean": 0.001559, "mean3": 0.002015, "coord_free_transfer": 0.001626, "delta_vs_gm_pct": 4.267979}
+  ],
+  "part2_interleaved_4story": {
+    "discovered_ops": 1,
+    "global_mean": 0.001990,
+    "single_subspace_op": 0.001503,
+    "continuum_g_multi_op": 0.002494
+  }
+}

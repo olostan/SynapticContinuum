@@ -1,0 +1,19 @@
+{
+  "lab": "P2-B",
+  "n_seeds": 32,
+  "quiet_achieved": 32,
+  "steps_to_quiet_mean": 13.125000,
+  "quiet_work_total": 0,
+  "noisy_tv_steps_prop": 0.000000,
+  "noisy_tv_steps_novelty": 38.500000,
+  "irrelevant_stayed_quiet": 32,
+  "pertinent_resumed": 32,
+  "endo_cross_region_resumed": 32,
+  "delayed_found_prop": 28,
+  "delayed_found_flow": 0,
+  "delayed_found_topk": 0,
+  "twin_divergence_hist": 0.783594,
+  "twin_divergence_frozen": 0.218750,
+  "twin_utility_hist": 0.889844,
+  "twin_utility_shuffled": 0.449219
+}

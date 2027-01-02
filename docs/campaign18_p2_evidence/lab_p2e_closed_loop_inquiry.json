@@ -1,0 +1,12 @@
+{
+  "lab": "P2-E", "n_seeds": 32,
+  "question_originated_ambig": 32,
+  "fp_identifiable": 0,
+  "fp_noisytv": 0,
+  "rare_disambig_captured": 32,
+  "wrong_lineage_refuted": 32,
+  "downstream_h3_revised": 32,
+  "mse_h3_before_rev": 2.786407,
+  "mse_h3_after_rev": 0.000000,
+  "mse_h3_passive": 2.786407
+}

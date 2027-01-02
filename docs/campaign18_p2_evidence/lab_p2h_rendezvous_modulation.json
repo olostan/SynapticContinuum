@@ -1,0 +1,13 @@
+{
+  "lab": "P2-H_post_audit_zero_oracle", "n_seeds": 32, "wall_s": 0.036549,
+  "imag_created_rdv": 32,
+  "cross_lineage_rdv_hit": 32,
+  "sensory_collided_active_imag": 32,
+  "self_confirm_leak": 0,
+  "sensory_pred_mse_full": 0.000282,
+  "sensory_pred_mse_shuffled": 0.059023,
+  "sensory_pred_mse_frozen": 0.271322,
+  "sensory_pred_mse_no_rdv": 0.271322,
+  "future_imag_align_full": 0.886360,
+  "future_imag_align_shuffled": 0.131735
+}

@@ -1,0 +1,22 @@
+{
+  "study": "cg_v6_epistemic_structural_post_audit", "n_seeds": 32, "wall_s": 5.935210,
+  "lookalike_false_updates": 0,
+  "w_deceptive_online": 0.333333,
+  "w_independent_online": 0.666667,
+  "v6_recovered": 32,
+  "binary_oracle_recovered": 0,
+  "prec_full": 0.541667, "rec_full": 0.057292,
+  "prec_shuf": 0.093750, "rec_shuf": 0.005208,
+  "prec_stat": 0.339604, "rec_stat": 0.389323,
+  "f1p_acq_full": 25,
+  "f1p_acq_nomod": 25,
+  "f1p_acq_shuf": 25,
+  "f1p_acq_noim": 25,
+  "f1p_acq_stat": 23,
+  "mse_f1p_full": 0.018520,
+  "mse_f1p_nomod": 0.018520,
+  "mse_f1p_shuf": 0.018520,
+  "mse_f1p_noim": 0.018520,
+  "mse_f1p_stat": 0.051090,
+  "mse_f1p_id": 0.133966
+}

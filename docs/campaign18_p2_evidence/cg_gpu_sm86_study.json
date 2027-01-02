@@ -1,0 +1,14 @@
+{
+  "device": "NVIDIA GeForce RTX 3080 Ti", "sm": "sm_86",
+  "dim": 64, "m_ops": 16, "batch_causal": 64,
+  "scaling": [
+    {"B": 1, "gpu_ms": 5.285888, "ind_ticks_per_sec": 94591.482368, "mean_reacts": 141.000000, "mean_quiet_ticks": 359.000000},
+    {"B": 16, "gpu_ms": 5.355520, "ind_ticks_per_sec": 1493785.914573, "mean_reacts": 138.000000, "mean_quiet_ticks": 362.000000},
+    {"B": 64, "gpu_ms": 5.477376, "ind_ticks_per_sec": 5842213.514711, "mean_reacts": 137.671875, "mean_quiet_ticks": 362.328125},
+    {"B": 256, "gpu_ms": 6.414336, "ind_ticks_per_sec": 19955299.491415, "mean_reacts": 137.550781, "mean_quiet_ticks": 362.449219}
+  ],
+  "mse_h2_full": 0.001288, "mse_h2_ctrl_noop": 0.010810,
+  "mean_d2_created": 53,
+  "stayed_quiet_distractor": 64, "woke_tiny_pertinent": 64,
+  "twin_tv_AB": 0.901921, "famA_in_TwinA": 0.923411, "famA_in_TwinB": 0.022760, "famA_in_Frozen": 0.247293
+}

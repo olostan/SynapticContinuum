@@ -1,0 +1,14 @@
+{
+  "device": "NVIDIA GeForce RTX 5060 Ti", "sm": "sm_120",
+  "dim": 64, "m_ops": 16, "batch_causal": 64,
+  "scaling": [
+    {"B": 1, "gpu_ms": 3.233280, "ind_ticks_per_sec": 154641.728753, "mean_reacts": 141.000000, "mean_quiet_ticks": 359.000000},
+    {"B": 16, "gpu_ms": 3.159648, "ind_ticks_per_sec": 2531927.653932, "mean_reacts": 138.000000, "mean_quiet_ticks": 362.000000},
+    {"B": 64, "gpu_ms": 3.343040, "ind_ticks_per_sec": 9572125.999324, "mean_reacts": 137.671875, "mean_quiet_ticks": 362.328125},
+    {"B": 256, "gpu_ms": 4.479872, "ind_ticks_per_sec": 28572243.475314, "mean_reacts": 137.550781, "mean_quiet_ticks": 362.449219}
+  ],
+  "mse_h2_full": 0.001288, "mse_h2_ctrl_noop": 0.010810,
+  "mean_d2_created": 53,
+  "stayed_quiet_distractor": 64, "woke_tiny_pertinent": 64,
+  "twin_tv_AB": 0.901921, "famA_in_TwinA": 0.923411, "famA_in_TwinB": 0.022760, "famA_in_Frozen": 0.247293
+}
