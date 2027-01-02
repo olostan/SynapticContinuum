@@ -177,3 +177,27 @@ Directly answering the blocking negative result in [PI Review 6588685734](https:
 - **Elapsed Window:** `~2.3 h` of `10.0 h` authorized window (`~7.7 h` remaining).
 - **GPU Leases (`rlease`):** `x299 gpu0` `< 3 min` of `4.0 h`; `x299 gpu1` `< 3 min` of `6.0 h`. Waves 7–9 ran `100%` CPU-only.
 - **Independent Audits:** 5 Hydrogen adversarial audits completed (`448a3a13`, `180f45ce`, `b14f1035`, `6e79ae3a`, `878e1a81`); all P0/P1 findings resolved and re-verified.
+
+
+---
+
+## 9. Wave 10 Addendum: Epistemic Humility, Contextual Evidence, Online Source Reliability & Fair Asynchronous Nonlinear Structural Learning (`Continuum-G v6`)
+
+Following [PI Review 6588754516](https://github.com/olostan/SynapticContinuum/pull/144#pullrequestreview-6588754516) and Valentyn's foundational principle that **no external information source possesses absolute epistemic authority**, we implemented **`Continuum-G v6`** ([continuum_g_v6.hpp](file:///home/olostan/code/SynapticContinuum/c18_p2/core/continuum_g_v6.hpp)), audited by a 6th independent Hydrogen worker (`8065f50b`, all 5 P0 and 4 P1 findings resolved) and verified under **`-fsanitize=address,undefined` (ASan + UBSan)** ([cg_test_v6_integrity.cpp](file:///home/olostan/code/SynapticContinuum/c18_p2/tests/cg_test_v6_integrity.cpp), `4/4 PASS`, `0` warnings).
+
+### A. Demonstrated in Wave 10 (`cg_v6_epistemic_structural_study.json`, `n=32`, Post-Audit Zero-Rigging)
+1. **Epistemic Humility, Contextual Inquiry, Online `SourceModel`, & Reversible Belief (`Part 1`, ZERO manual reliability updates, real executed `BinaryOracle` control):**
+   - **Contextual Inquiry Gate:** Rejects `20/seed` unrelated lookalike outputs (`x_far`, `y = y_true`) with **`0/640` false belief updates** (including PI's exact `x=(100,...,100), y=0` trap in `T1`).
+   - **Online Prospective `SourceModel` & Convergent Geometric Anti-Echo (`pow(0.45, n_same_src)`):** Under **50 repeated deceptive copies** from a single biased source (`source_id=7`) followed by 3 independent corroborating sources (`1, 2, 3`), `Continuum-G v6` organically learns **`w_deceptive = 0.33333`** vs **`w_independent = 0.66667`** (ZERO manual oracle calls!) and achieves **`32/32` reversible belief reopening** without mutating historical records, vs **`0/32`** for the executed irreversible `BinaryOracle` control.
+   - **Complete Populated `CGV6_V1` Checkpointing & Eviction Protection (`T2`, `T4` under ASan+UBSan):** Preserves `rdv` (with monotonic `next_center_id`), `unexplained_buf`, `mod_captured_buf`, `sources`, `inquiries`, all 13 telemetry counters, and **BOTH `rng` and `shuffle_rng`** bit-for-bit; suppressed inquiry endpoints remain protected from pool eviction so they stay reopenable.
+2. **Asynchronous Interleaved Nonlinear Multi-Regime Learning & Pure Rank-1 Content Selectivity (`Part 2`, Matched `best_e >= 0.04` & `k = 16` across ALL 5 systems):**
+   - **Rank-1 `M_vec` Capture Precision/Recall on Rare `F1'`:** **`Full_v6 = (54.2% precision, 5.7% recall)`** vs **`Ctrl_ShuffledMod = (9.4% precision, 0.5% recall)`** (**`5.78×` higher precision, `11.0×` higher recall** at strictly matched rank-1 geometry) vs `Ctrl_StatActiveSelect = (34.0% precision, 38.9% recall)`.
+   - **Asynchronous Nonlinear Structural Acquisition (`use_mod = false` on unseen `F1'`):** `Continuum-G v6` organically acquires the sparse nonlinear `F1'` specialization on **`25/32` seeds** (`PURE Structural MSE = 0.01852` vs `Identity = 0.13397`, `7.23×`; vs `Ctrl_StatActiveSelect = 0.05109`, `23/32`).
+
+### B. Honest Negative & Self-Challenge Finding Preserved Unfiltered
+- **Matched-`k=16` Structural Acquisition Null Between `Full_v6` and Unmodulated Local k-NN (`0.01852 == 0.01852`):** During Wave 10 self-challenge + Hydrogen audit `8065f50b`, an earlier draft appeared to show a `3.25×` `Full_v6` structural win (`0.038` vs `0.123`), which we falsified ourselves: it was caused by `max` over 32 inquiry vectors saturating `> 0.22` combined with an asymmetric `k=12` vs `k=28` specialization threshold and `0.04` vs `0.08` capture gate. Once all gates were strictly equalized (`best_e >= 0.04`, `k=16`, pure rank-1 `M_vec`), unmodulated local k-NN (`NoMod / NoImag / Shuf / Full`) achieved identical `25/32` `F1'` acquisition (`0.01852`), while `Full_v6`'s rank-1 `M_vec` showed genuine `5.78×` capture precision over `Shuf` (`54.2%` vs `9.4%`) at too low a recall (`5.7%`) to overtake `unexplained_buf`. **Honest scientific conclusion:** Unmodulated local k-NN in a 180-item novelty buffer is already a strong structural learner for `~6%`-frequency nonlinear specializations; demonstrating a *structural* learning advantage for imaginative modulation over matched local k-NN remains an open scientific frontier (likely requiring either much sparser `<1%` long-horizon regimes where FIFO novelty buffers flush before `k=16` accumulates, or higher-recall subspace modulation that avoids isotropic multi-vector saturation).
+
+### C. Updated Cumulative Resource & Governance Ledger
+- **Elapsed Window:** `~2.6 h` of `10.0 h` authorized window (`~7.4 h` remaining).
+- **GPU Leases (`rlease`):** `x299 gpu0` `< 3 min` of `4.0 h`; `x299 gpu1` `< 3 min` of `6.0 h`. Waves 7–10 ran `100%` CPU-only.
+- **Independent Audits:** 6 Hydrogen adversarial audits completed (`448a3a13`, `180f45ce`, `b14f1035`, `6e79ae3a`, `878e1a81`, `8065f50b`); all P0/P1 findings resolved and re-verified.

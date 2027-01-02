@@ -212,3 +212,15 @@ After [PI Review 6588685734](https://github.com/olostan/SynapticContinuum/pull/1
    - Integrated circuit firing in the SAME individual: `CrossHits = 94.75`, `Inquiries Opened = 32.00`, `Resolved = 2.78`, `Cascades = 1.69`, `ModUpdates = 94.75`, `Epistemic Leaks = 0`.
    - Causal online capture: **`Full = 3.53`** vs **`Shuffled = 0.16` (`22.6×`)**.
    - 2-step prospective self-selection: **`Full = 0.04490`** vs `Full(noModInf)/NoMod/NoImag = 0.06362` (**paired delta `+0.01872 ± 0.01081`, 95% CI `> 0`**) vs `Shuf = 0.05067`.
+
+
+---
+
+## Entry 009 — Wave 10: Epistemic Humility, Contextual Evidence, Online SourceModel, & Honest Matched-Threshold Structural Learning (`Continuum-G v6`) (`T+2.6h`)
+
+Following PI Review `6588754516` and Valentyn's foundational principle that no external source holds absolute epistemic authority:
+1. **Invented `Continuum-G v6`** (`c18_p2/core/continuum_g_v6.hpp`): separated immutable provenance (`PROV_RAW_RECEIVED`, `PROV_DERIVED_PROTOTYPE`, `PROV_IMAGINED_DERIVATION`) from revisable continuous belief log-odds, added per-endpoint contextual inquiry gates `(context_x_a, context_x_b)`, convergent geometric anti-echo (`pow(0.45, n)`), online prospective `SourceModel` reliability learning inside `observe()`, protected suppressed inquiry endpoints, and complete `CGV6_V1` serialization/hashing (including `rdv`, `unexplained_buf`, `mod_captured_buf`, all 13 counters, `rng` AND `shuffle_rng`).
+2. **Self-Challenge + Independent Hydrogen Audit (`8065f50b`):** Caught and falsified an apparent `3.25×` structural learning win from our first Wave 10A run — caused by multi-vector `max` saturation (`65` vectors `> 0.22`), asymmetric `k=12` vs `k=28` thresholds, and `0.04` vs `0.08` capture gates — plus 5 P0 and 4 P1 code/test issues (mocked `BinaryOracle`, manual `SourceModel`, incomplete `CGV6_V1` IO). All resolved and verified under **`-fsanitize=address,undefined` (`4/4 PASS`)**.
+3. **Final Zero-Rigging Wave 10A Results (`cg_v6_epistemic_structural_study.json`, `n=32`):**
+   - **Demonstrated:** `0/640` lookalike false updates; online `SourceModel` `w_deceptive = 0.333` vs `w_independent = 0.667` (ZERO manual updates); `32/32` reversible recovery from 50× correlated spam vs `0/32` executed `BinaryOracle`; `5.78×` higher rank-1 capture precision (`54.2%` vs `9.4%` `Ctrl_ShuffledMod`); `25/32` asynchronous nonlinear `F1'` acquisition (`0.01852` vs `StatActive 0.05109` vs `Id 0.13397`).
+   - **Honest Negative Preserved:** At strictly matched `best_e >= 0.04` & `k = 16`, unmodulated local k-NN (`NoMod / NoImag / Shuf / Full`) achieved identical `0.01852` structural `F1'` MSE, showing that rank-1 `M_vec` (`5.7%` recall) does not yet beat a 180-item novelty buffer on `6%`-frequency regimes.
