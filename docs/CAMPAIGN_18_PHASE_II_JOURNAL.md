@@ -198,3 +198,17 @@ After reviewing the PI Scientific Review of PR #144 (`pullrequestreview-65885189
    - Wave 8A (`cg_v4_integrated_study.json`): Prospective self-selection `0.00006` vs `NN 0.02929` (`488×`); post-200-flush D3 `0.01834` vs `FlatPool 0.34960` (`19.06×`); nonlinear (`tanh`/`sin`) 1-step `0.00177` & 2-step `0.04729` vs `NN 0.05814` (honest curvature limit).
    - Wave 8C (`lenobox` single-individual scaling): Tier 3 (`32 ops, 128 imag, 256 rec, 128 rdv`) uses **`242.1 KB` RAM**, **`3,476` useful constructions/s**, **`14.9 µs/observe`**, **`4.10 µs/dormant check`**.
 5. **Drafted Persistent Evolvable Vivarium & 7-Day Proposal** at [CAMPAIGN_18_SEVEN_DAY_PROPOSAL.md](CAMPAIGN_18_SEVEN_DAY_PROPOSAL.md) (proposal only; awaiting owner approval).
+
+
+---
+
+## Entry 008 — Wave 9: Closing the Zero-Seed Integrated Imaginative Feedback Loop (`Continuum-G v5`) & Hydrogen Audit (`878e1a81`) (`T+2.3h`)
+
+After [PI Review 6588685734](https://github.com/olostan/SynapticContinuum/pull/144#pullrequestreview-6588685734) proved that `v4` had `0/32` nonempty pools and `0` cross-lineage hits when given only ordinary `observe(x, y)` without harness `add_grounded()`, and [Issue #143 comment 8301133667](https://github.com/olostan/SynapticContinuum/issues/143#issuecomment-8301133667) deferred the 7-day vivarium launch in favor of closing integrated imagination first:
+1. **Invented `Continuum-G v5`** (`c18_p2/core/continuum_g_v5.hpp`): zero-seed native grounding (crystallized law prototypes + cross-operator boundary states, bounded `max_grounded_slots=16`), persistent multi-hop `op_chain` & `lineage_root_id`, live-vs-retained rendezvous, integrated inquiry resolution + cascading revision, causal online $M_t$-gated capture, complete IEEE-754 `state_hash()`, and fail-closed `CGV5_V1` `serialize()`/`deserialize()`.
+2. **Independent Hydrogen Adversarial Audit (`878e1a81`):** Caught 3 P0 issues (refuted-recipe resurrection leak, `deserialize()` missing exact vector-length/invariant checks, and inference-time `mod_bonus` vs structural specialization confound) and 4 P1 issues (missing `InquiryRecordV5` hash fields, NoisyTV inquiry false-resolution risk, RNG desync in `shuffle_mod_control`, shallow `T4` test). All resolved and verified (`cg_test_v5_integrity`: `5/5 PASS`, `0` warnings).
+3. **Post-Audit Wave 9A (`cg_v5_zero_seed_loop.json`, `n=32`, PI seeds `190000..190031`, ZERO `add_grounded()`):**
+   - `NonEmpty = 32/32`, `PosProp = 32/32`, `Quiet1 = 32/32`, `Reactions = 243.28`, `FalseWake+Op on 60x NoisyTV = 0/32`.
+   - Integrated circuit firing in the SAME individual: `CrossHits = 94.75`, `Inquiries Opened = 32.00`, `Resolved = 2.78`, `Cascades = 1.69`, `ModUpdates = 94.75`, `Epistemic Leaks = 0`.
+   - Causal online capture: **`Full = 3.53`** vs **`Shuffled = 0.16` (`22.6×`)**.
+   - 2-step prospective self-selection: **`Full = 0.04490`** vs `Full(noModInf)/NoMod/NoImag = 0.06362` (**paired delta `+0.01872 ± 0.01081`, 95% CI `> 0`**) vs `Shuf = 0.05067`.
