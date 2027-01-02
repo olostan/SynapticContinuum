@@ -1,0 +1,7 @@
+{
+  "lab": "C18-I_nullspace_shadowing_cure",
+  "n_seeds": 24,
+  "Top1_GlobalPool": {"hits": 0, "mean_cos": 0.064679},
+  "TopR_Deflated": {"hits": 0, "mean_cos": 0.213727},
+  "AffinityWeighted_Pool": {"hits": 24, "mean_cos": 0.904178}
+}

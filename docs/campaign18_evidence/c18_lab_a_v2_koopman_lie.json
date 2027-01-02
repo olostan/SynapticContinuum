@@ -1,0 +1,8 @@
+{
+  "lab": "C18-A_v2_koopman_lie",
+  "n_seeds": 24, "D": 24,
+  "R1_single_rotated": {"Pers": 0.016595, "PooledDMD": 0.012892, "KoopmanLieV2": 0.004349},
+  "R2_novel_overlap_AB": {"Pers": 0.045940, "PooledDMD": 0.028377, "KoopmanLieV2": 0.009604},
+  "R3_noncommutative_bracket": {"mean_abs_cos": 0.777931, "hits_gt_085": 17},
+  "R4_noisy_tv_fp": 0
+}

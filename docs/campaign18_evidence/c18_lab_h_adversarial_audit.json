@@ -1,0 +1,17 @@
+{
+  "lab": "C18-H_adversarial_stress_audit",
+  "adv1_high_dim": [
+    {"D": 16, "TP": 16, "TP_ratio": 101.615735, "Ident_FP": 0, "Ident_ratio": 1.527174},
+    {"D": 32, "TP": 16, "TP_ratio": 96.455355, "Ident_FP": 0, "Ident_ratio": 1.532571},
+    {"D": 64, "TP": 16, "TP_ratio": 114.096524, "Ident_FP": 0, "Ident_ratio": 1.564436},
+    {"D": 128, "TP": 16, "TP_ratio": 95.340011, "Ident_FP": 0, "Ident_ratio": 2.024802}
+  ],
+  "adv2_oblique_confound": [
+    {"rho": 0.000000, "detected": 0, "mean_ratio": 1.582430},
+    {"rho": 0.700000, "detected": 0, "mean_ratio": 2.483263},
+    {"rho": 0.900000, "detected": 6, "mean_ratio": 6.230384},
+    {"rho": 0.950000, "detected": 16, "mean_ratio": 11.823868},
+    {"rho": 0.980000, "detected": 16, "mean_ratio": 20.396353}
+  ],
+  "adv3_sign_flip": {"revoked": 24, "re_confirmed": 24}
+}

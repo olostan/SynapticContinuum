@@ -1,0 +1,7 @@
+{
+  "lab": "C18-D_nonlinear_gated_imagination",
+  "n_seeds": 24, "D": 12,
+  "R1_nonlinear_basin": {"Pers": 0.069782, "AffineDMD": 0.024168, "ShadowMLP": 0.021521, "GatedNL": 0.020056},
+  "R2_unvisited_saddle": {"Pers": 0.056837, "AffineDMD": 0.012110, "ShadowMLP": 0.010860, "GatedNL": 0.010320},
+  "R3_noisy_tv_fp": 0
+}

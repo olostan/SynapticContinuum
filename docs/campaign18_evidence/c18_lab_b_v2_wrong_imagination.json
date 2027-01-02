@@ -1,0 +1,8 @@
+{
+  "lab": "C18-B_v2_wrong_imagination_resonance",
+  "n_seeds": 24,
+  "all_imag_wrong_verified": 24,
+  "rare_recall": {"Random": 0.015625, "WrongImag_Resonance": 1.000000},
+  "cf_mse": {"Passive": 0.040094, "Random": 0.046546, "SingleImag_NoInteract": 0.053722, "WrongImag_Resonance": 0.000009},
+  "satiation_ratio": 0.003205
+}

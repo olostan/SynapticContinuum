@@ -1,0 +1,10 @@
+{
+  "checkpoint": "/mnt/work/v4_scratch/c18_archive/imagina01_m030.ch03",
+  "base_obs": 3456, "base_active": 12,
+  "siblings": [
+    {"name": "SIB_FULL", "late_sup_mse": 0.000202, "late_wrong_mse": 0.000212, "late_false_mse": 0.004546, "late_noisy_fp": 0.000000, "delta_imag": 30, "delta_sup": 19, "delta_caps": 6, "delta_refuted": 6, "delta_satiated": 3},
+    {"name": "SIB_NO_IMAG", "late_sup_mse": 0.018400, "late_wrong_mse": 0.019080, "late_false_mse": 0.000122, "late_noisy_fp": 0.000000, "delta_imag": 0, "delta_sup": 0, "delta_caps": 0, "delta_refuted": 0, "delta_satiated": 0},
+    {"name": "SIB_NO_INTERACT", "late_sup_mse": 0.018400, "late_wrong_mse": 0.019080, "late_false_mse": 0.000122, "late_noisy_fp": 0.000000, "delta_imag": 8, "delta_sup": 0, "delta_caps": 0, "delta_refuted": 1, "delta_satiated": 0},
+    {"name": "SIB_NO_RESONANCE", "late_sup_mse": 0.018400, "late_wrong_mse": 0.019080, "late_false_mse": 0.000122, "late_noisy_fp": 0.000000, "delta_imag": 37, "delta_sup": 23, "delta_caps": 0, "delta_refuted": 7, "delta_satiated": 3}
+  ]
+}

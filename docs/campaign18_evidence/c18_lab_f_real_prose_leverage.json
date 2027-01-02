@@ -1,0 +1,11 @@
+{
+  "lab": "C18-F_real_prose_leverage",
+  "streams": [
+    {"name": "CONJ", "FIFO": 0.001406, "Random": 0.001431, "EpistemicLeverage": 0.001464},
+    {"name": "LIN", "FIFO": 0.000913, "Random": 0.000952, "EpistemicLeverage": 0.000917},
+    {"name": "HSTA", "FIFO": 0.000671, "Random": 0.000730, "EpistemicLeverage": 0.000701},
+    {"name": "HSTB", "FIFO": 0.001023, "Random": 0.001012, "EpistemicLeverage": 0.001032},
+    {"name": "SHUF", "FIFO": 0.001544, "Random": 0.001558, "EpistemicLeverage": 0.001568},
+    {"name": "INTERLEAVED_4STORY", "FIFO": 0.002646, "Random": 0.001486, "EpistemicLeverage": 0.002779}
+  ]
+}

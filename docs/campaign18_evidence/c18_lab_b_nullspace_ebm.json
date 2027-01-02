@@ -1,0 +1,8 @@
+{
+  "lab": "C18-B_nullspace_ebm_questioning",
+  "n_seeds": 24, "D": 16,
+  "R1_zero_peer_cf_mse": {"C17_PeerOnly": 0.061699, "C17_wake": 24, "ShadowFG": 0.007800, "EBM_Saddle": 0.014436, "EBM_wake": 17, "GrassmannNullspace": 0.000008, "Grassmann_wake": 24},
+  "R2_false_analogy_mutable": {"Grassmann_false_adopt": 0, "Grassmann_orig_delta": 0.000002, "EBM_false_adopt": 0, "EBM_orig_delta": 0.000003, "ShadowFG_orig_delta": 0.000003},
+  "R3_multicycle_Q1_to_Q2": {"Q1_open": 24, "Q2_after_Q1": 24, "Q2_mse_before": 0.058707, "Q2_mse_after": 0.000009},
+  "R4_earned_quiet_fp": {"Ident_Grass": 0, "Ident_EBM": 0, "NoisyTV_Grass": 0, "NoisyTV_EBM": 0}
+}

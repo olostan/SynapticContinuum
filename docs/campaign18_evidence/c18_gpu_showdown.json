@@ -1,0 +1,7 @@
+{
+  "n_seeds": 16, "D": 64,
+  "exp1_zero_peer_superposed": {"Full": 0.000125, "NoInteract": 0.000137, "NoImag": 0.000137},
+  "exp2_wrong_imag_resonance": {"Full": 0.003841, "NoResonance": 0.019234, "NoInteract": 0.019234, "mean_caps": 2.187500, "satiation_ratio": 0.303073},
+  "exp3_matched_info_renewal": {"ON_hits": 16, "ON_q2_tens": 1.232251, "OFF_hits": 0, "OFF_q2_tens": 0.000000},
+  "exp4_integrity_and_quiet": {"false_orig_delta": 0.000066, "false_cf_mse": 0.000474, "ident_fp": 0, "noisy_tv_fp": 0}
+}

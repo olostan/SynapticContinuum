@@ -1,0 +1,7 @@
+{
+  "lab": "C18-G_holonomy_curvature_imagination",
+  "n_seeds": 32,
+  "R1_curved_detected": 32, "R1_u_hol_cos": 0.999847,
+  "R2_flat_fp": 0, "R3_noisy_fp": 0,
+  "R4_prospective_mse": {"Passive": 0.122713, "RandProbe": 0.095938, "HolonomyProbe": 0.000013}
+}
