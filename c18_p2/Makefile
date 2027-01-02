@@ -21,7 +21,8 @@ cpu: $(BUILD_DIR) \
 	$(BUILD_DIR)/lab_p2f_prose_solutions \
 	$(BUILD_DIR)/cg_integrated_study \
 	$(BUILD_DIR)/cg_v3_unified_life \
-	$(BUILD_DIR)/cg_v3_living_individual
+	$(BUILD_DIR)/cg_v3_living_individual \
+	$(BUILD_DIR)/cg_v3_event_driven_life
 
 cuda: $(BUILD_DIR) $(BUILD_DIR)/cg_gpu_sm86 $(BUILD_DIR)/cg_gpu_sm120 $(BUILD_DIR)/cg_gpu_e2e
 
@@ -67,6 +68,9 @@ $(BUILD_DIR)/cg_v3_unified_life: c18_p2/apps/cg_v3_unified_life.cpp c18_p2/core/
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 $(BUILD_DIR)/cg_v3_living_individual: c18_p2/apps/cg_v3_living_individual.cpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD_DIR)/cg_v3_event_driven_life: c18_p2/apps/cg_v3_event_driven_life.cpp c18_p2/core/continuum_g_v3.hpp c18_p2/core/continuum_g.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 $(BUILD_DIR)/cg_gpu_sm86: c18_p2/cuda/cg_gpu_continuum.cu
