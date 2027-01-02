@@ -94,7 +94,8 @@ struct CIDeviceState {
     int32_t* res_head = nullptr;     // [K] ring head for [CI_CORE_ANC..CI_MAX_ANC-1]
     int32_t* res_count = nullptr;    // [K] number of resonance-captured anchors
     int32_t* dirty = nullptr;        // [K] needs grounded refit
-    int32_t* last_depth = nullptr;   // [K] renewal depth counter
+    int32_t* last_depth = nullptr;   // [K] committed renewal depth for current round (read-only during commit)
+    int32_t* depth_next = nullptr;   // [K] staged atomicMin depth proposals for next round (P0-3 race fix)
 
     float* anc_x = nullptr;          // [K * CI_MAX_ANC * CI_D]
     float* anc_y = nullptr;          // [K * CI_MAX_ANC * CI_D]

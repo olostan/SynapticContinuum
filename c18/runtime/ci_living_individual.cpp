@@ -112,7 +112,10 @@ int main(int argc, char** argv) {
     // Save initial m00 checkpoint
     {
         std::string err;
-        save_ch03_atomic(archive_dir + "/imagina01_m00.ch03", rt.export_snapshot(), &err);
+        if (!save_ch03_atomic(archive_dir + "/imagina01_m00.ch03", rt.export_snapshot(), &err)) {
+            std::fprintf(stderr, "ERROR: Failed to save m00 checkpoint: %s\n", err.c_str());
+            return 1;
+        }
     }
 
     int next_ckpt_min = 15;
@@ -242,6 +245,8 @@ int main(int argc, char** argv) {
                 std::printf("[Imagina-01] Saved atomic checkpoint %s (hash=%llu)\n",
                             buf, (unsigned long long)hash_snapshot(rt.export_snapshot()));
                 std::fflush(stdout);
+            } else {
+                std::fprintf(stderr, "[Imagina-01] WARNING: checkpoint save failed for %s: %s\n", buf, err.c_str());
             }
             next_ckpt_min += (next_ckpt_min < 30 ? 15 : 30);
         }
@@ -256,7 +261,10 @@ int main(int argc, char** argv) {
     {
         std::string fpath = archive_dir + "/imagina01_final.ch03", err;
         auto snap = rt.export_snapshot();
-        save_ch03_atomic(fpath, snap, &err);
+        if (!save_ch03_atomic(fpath, snap, &err)) {
+            std::fprintf(stderr, "ERROR: Failed to save final checkpoint %s: %s\n", fpath.c_str(), err.c_str());
+            return 1;
+        }
         double wall_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
         log_cycle(wall_s);
         std::printf("[Imagina-01] Finished cleanly at wall=%.1fs phys=%.1fs! Final checkpoint %s (hash=%llu)\n",

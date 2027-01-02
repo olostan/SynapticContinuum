@@ -90,7 +90,7 @@ static SiblingResult run_sibling(const CISnapshot& base_snap, const std::string&
     res.late_noisy_fp = (k_no >= 0 && rt.h_tension[k_no] > 0.05f) ? 1.0 : 0.0;
     res.delta_imag = st1.imag_opened - st0.imag_opened;
     res.delta_sup = st1.superposed - st0.superposed;
-    res.delta_caps = st1.resonance_captures;
+    res.delta_caps = st1.resonance_captures - st0.resonance_captures;
     res.delta_refuted = st1.refuted - st0.refuted;
     res.delta_satiated = st1.satiated - st0.satiated;
     return res;

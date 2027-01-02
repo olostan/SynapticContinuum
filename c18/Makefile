@@ -31,5 +31,8 @@ $(BUILD_DIR)/ci_living_individual: c18/runtime/ci_living_individual.cpp $(GPU_OB
 $(BUILD_DIR)/ci_fork_causal_probe: c18/runtime/ci_fork_causal_probe.cpp $(GPU_OBJS) $(CORE_HDRS) | $(BUILD_DIR)
 	$(NVCC) $(NVCC_FLAGS) $< $(GPU_OBJS) -o $@
 
+$(BUILD_DIR)/ci_test_closeout_hardening: c18/runtime/ci_test_closeout_hardening.cpp c18/core/ci_types.hpp c18/core/ci_checkpoint.hpp | $(BUILD_DIR)
+	$(CXX) $(CXX_FLAGS) $< -o $@
+
 clean:
 	rm -rf $(BUILD_DIR)

@@ -141,6 +141,13 @@ __global__ void k_ci_imagine_and_interact(CIDeviceState st, CIConfig cfg, uint64
             // Satiated! Previously had tension, now empirically resolved!
             atomicAdd((unsigned long long*)st.stat_satiated, 1ULL);
             ci_push_event(st, EVT_SATIATED_QUIET, k, -1, -1, -1, st.last_depth[k], ratio, cur_occ);
+            // Verified structural resolution along previously unresolved resonance direction:
+            // signal reverse-dependency renewal ONCE when transitioning tense -> satiated!
+            float rn = ci_norm2(res_k);
+            if (rn > 1e-4f) {
+                for (int d = 0; d < CI_D; ++d) st.last_resolved_u[k * CI_D + d] = res_k[d] / rn;
+                st.just_resolved[k] = 1;
+            }
         }
         st.tension[k] = 0.0f;
         for (int d = 0; d < CI_D; ++d) res_k[d] = 0.0f;
@@ -343,8 +350,9 @@ __global__ void k_ci_commit_and_renew(CIDeviceState st, CIConfig cfg, uint64_t c
         }
         if (p_var < 0.08f) {
             // Peer has an unresolved blind spot along the exact direction chart k just learned!
-            // Enqueue peer directly inside VRAM!
-            st.last_depth[peer] = depth + 1;
+            // Race-free staged depth proposal via atomicMin into depth_next (P0-3 fix):
+            // never mutates st.last_depth[peer] while peer may be reading it in the current round!
+            atomicMin(&st.depth_next[peer], depth + 1);
             if (ci_enqueue_next(st, peer)) {
                 atomicAdd((unsigned long long*)st.stat_reverse_renewals, 1ULL);
                 ci_push_event(st, EVT_REVERSE_RENEWAL, peer, k, -1, -1, depth + 1, p_var, cur_occ);
@@ -373,11 +381,23 @@ __global__ void k_ci_pool_within_cov(CIDeviceState st) {
     st.cov_global[idx] = (cnt > 0) ? (sum / (float)cnt) : 0.0f;
 }
 
+// Stage 0: Commit staged depth_next proposals into last_depth before current round reads them
+__global__ void k_ci_commit_staged_depths(CIDeviceState st) {
+    int k = blockIdx.x * blockDim.x + threadIdx.x;
+    if (k >= st.K) return;
+    int dn = st.depth_next[k];
+    if (dn < 0x7fffffff) {
+        st.last_depth[k] = dn;
+        st.depth_next[k] = 0x7fffffff;
+    }
+}
+
 // Launch wrappers (C++ linkage)
 void launch_ci_endo_round(CIDeviceState st, CIConfig cfg, uint64_t cur_occ, int n_curr) {
     if (n_curr <= 0) return;
     int threads = 64;
     int blocks = (n_curr + threads - 1) / threads;
+    k_ci_commit_staged_depths<<<(st.K + 63) / 64, 64>>>(st);
     k_ci_fit_grounded<<<blocks, threads>>>(st, cfg);
     k_ci_pool_within_cov<<<(CI_D * CI_D + 127) / 128, 128>>>(st);
     k_ci_imagine_and_interact<<<blocks, threads>>>(st, cfg, cur_occ);

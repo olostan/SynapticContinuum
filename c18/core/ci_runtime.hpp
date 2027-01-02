@@ -46,9 +46,12 @@ public:
     std::vector<float> h_mu_x;
     std::vector<float> h_mu_y;
     std::vector<float> h_anc_x;
+    std::vector<float> h_fit_anc_x;      // P0-2: committed grounded-fit anchor basis
+    std::vector<int32_t> h_fit_anc_count;// P0-2: committed grounded-fit anchor count
     std::vector<float> h_alpha;
     std::vector<float> h_res_vec;
     std::vector<float> h_tension;
+    std::vector<float> h_null_ratio;
     std::vector<float> h_loo_r2;
 
     std::vector<int32_t> h_hyp_status;
@@ -98,6 +101,7 @@ public:
         alloc_zero(dev.res_count, K);
         alloc_zero(dev.dirty, K);
         alloc_zero(dev.last_depth, K);
+        alloc_zero(dev.depth_next, K);
 
         alloc_zero(dev.anc_x, (size_t)K * CI_MAX_ANC * CI_D);
         alloc_zero(dev.anc_y, (size_t)K * CI_MAX_ANC * CI_D);
@@ -152,9 +156,11 @@ public:
         alloc_zero(dev.stat_reverse_renewals, 1);
         alloc_zero(dev.stat_commutators, 1);
 
-        // Init promoted_slot = -1
+        // Init promoted_slot = -1 and depth_next = INT32_MAX
         h_promoted_slot.assign(K, -1);
         CI_CUDA_CHECK(cudaMemcpy(dev.promoted_slot, h_promoted_slot.data(), K * sizeof(int32_t), cudaMemcpyHostToDevice));
+        std::vector<int32_t> init_dn(K, 0x7fffffff);
+        CI_CUDA_CHECK(cudaMemcpy(dev.depth_next, init_dn.data(), K * sizeof(int32_t), cudaMemcpyHostToDevice));
 
         h_n_active = 0;
         h_active_ids.assign(K, 0);
@@ -167,9 +173,12 @@ public:
         h_mu_x.assign((size_t)K * CI_D, 0.0f);
         h_mu_y.assign((size_t)K * CI_D, 0.0f);
         h_anc_x.assign((size_t)K * CI_MAX_ANC * CI_D, 0.0f);
+        h_fit_anc_x.assign((size_t)K * CI_MAX_ANC * CI_D, 0.0f);
+        h_fit_anc_count.assign(K, 0);
         h_alpha.assign((size_t)K * CI_MAX_ANC * CI_D, 0.0f);
         h_res_vec.assign((size_t)K * CI_D, 0.0f);
         h_tension.assign(K, 0.0f);
+        h_null_ratio.assign(K, 0.0f);
         h_loo_r2.assign(K, 0.0f);
         h_hyp_status.assign((size_t)K * CI_MAX_IMAG, HYP_EMPTY);
         h_hyp_origin.assign((size_t)K * CI_MAX_IMAG, ORIG_NONE);
@@ -192,7 +201,7 @@ public:
         auto f = [](auto*& p) { if (p) { cudaFree(p); p = nullptr; } };
         f(dev.active_ids); f(dev.n_active); f(dev.is_active);
         f(dev.anc_count); f(dev.core_head); f(dev.res_head); f(dev.res_count);
-        f(dev.dirty); f(dev.last_depth);
+        f(dev.dirty); f(dev.last_depth); f(dev.depth_next);
         f(dev.anc_x); f(dev.anc_y); f(dev.anc_occ);
         f(dev.mu_x); f(dev.mu_y); f(dev.alpha); f(dev.cov_local);
         f(dev.loo_r2); f(dev.train_mse); f(dev.is_structured);
@@ -235,9 +244,9 @@ public:
         return -1;
     }
 
-    // Read-only prediction on chart k (grounded + reversibly confirmed shadow hypothesis!)
+    // Read-only prediction on chart k using COHERENT committed grounded-fit basis (P0-2 fix!)
     void predict_chart_ro(int k, const float* x, float* y_out) const {
-        if (k < 0 || k >= cfg.K || !h_is_active[k] || h_anc_count[k] == 0) {
+        if (k < 0 || k >= cfg.K || !h_is_active[k] || h_fit_anc_count[k] == 0) {
             for (int d = 0; d < CI_D; ++d) y_out[d] = 0.0f;
             return;
         }
@@ -245,8 +254,8 @@ public:
         const float* muy = &h_mu_y[k * CI_D];
         for (int d = 0; d < CI_D; ++d) y_out[d] = muy[d];
 
-        int n = h_anc_count[k];
-        const float* ax = &h_anc_x[(size_t)k * CI_MAX_ANC * CI_D];
+        int n = h_fit_anc_count[k];
+        const float* ax = &h_fit_anc_x[(size_t)k * CI_MAX_ANC * CI_D];
         const float* al = &h_alpha[(size_t)k * CI_MAX_ANC * CI_D];
         for (int i = 0; i < n; ++i) {
             float kv = 0.0f;
@@ -254,11 +263,11 @@ public:
             for (int d = 0; d < CI_D; ++d) y_out[d] += kv * al[i * CI_D + d];
         }
 
-        // Apply reversibly confirmed shadow hypothesis ONLY while grounded anchors have not
-        // yet captured enough resonant evidence (res_count < 3) to fit u_null directly!
-        // Prevents 2x double-counting once W_grounded empirically absorbs the resolved direction.
+        // Apply reversibly confirmed shadow hypothesis ONLY while the chart's nullspace
+        // remains structurally unresolved (null_ratio >= thresh) — separates capture count
+        // from verified structural resolution (P0-2 fix!).
         int ps = h_promoted_slot[k];
-        if (ps >= 0 && ps < CI_MAX_IMAG && h_res_count[k] < 3) {
+        if (ps >= 0 && ps < CI_MAX_IMAG && h_null_ratio[k] >= cfg.nullspace_ratio_thresh) {
             int hs = k * CI_MAX_IMAG + ps;
             if (h_hyp_status[hs] == HYP_CONFIRMED) {
                 const float* u = &h_hyp_u_dir[hs * CI_D];
@@ -471,42 +480,22 @@ public:
             }
         }
 
-        // 6. Write immutable grounded anchor into ring:
-        //    - Resonant events go into protected slots [CI_CORE_ANC .. CI_MAX_ANC-1]!
-        //    - Routine events go into core slots [0 .. CI_CORE_ANC-1]!
+        // 6. Write immutable grounded anchor into contiguous ring (P0-1 fix: ZERO holes!):
+        //    - While core ring [0..CI_CORE_ANC-1] is not yet full, ALL observations (including
+        //      early resonant ones) append contiguously to core_head without advancing res_head/res_count.
+        //    - Once core ring is full (core_head >= CI_CORE_ANC), resonant events write into
+        //      protected slots [CI_CORE_ANC..CI_MAX_ANC-1] and routine events wrap in [0..CI_CORE_ANC-1].
+        //    - Invariant: h_anc_count[k] == min(h_core_head[k], CI_CORE_ANC) + h_res_count[k].
         int slot = 0;
-        if (is_resonant) {
+        if (is_resonant && h_core_head[k] >= CI_CORE_ANC) {
             slot = CI_CORE_ANC + (h_res_head[k] % (CI_MAX_ANC - CI_CORE_ANC));
             h_res_head[k]++;
             if (h_res_count[k] < (CI_MAX_ANC - CI_CORE_ANC)) h_res_count[k]++;
-            // When we capture >= 3 resonant natural events, mark chart k as having resolved its nullspace!
-            if (h_res_count[k] >= 3) {
-                belief_resolved_now = true;
-                // Copy current resonance direction (normalized)
-                float rn = 0.0f;
-                for (int d = 0; d < CI_D; ++d) rn += h_res_vec[k * CI_D + d] * h_res_vec[k * CI_D + d];
-                rn = std::sqrt(rn + 1e-12f);
-                if (rn > 1e-4f) {
-                    for (int d = 0; d < CI_D; ++d) resolved_dir[d] = h_res_vec[k * CI_D + d] / rn;
-                }
-            }
         } else {
             slot = h_core_head[k] % CI_CORE_ANC;
             h_core_head[k]++;
         }
-        if (slot + 1 > h_anc_count[k]) h_anc_count[k] = slot + 1;
-        // If we haven't filled core slots yet and jumped to resonant slot, keep compact count accurate:
-        // actually simpler: fill linearly up to CI_CORE_ANC, and only use [CI_CORE_ANC..31] when resonant!
-        // To keep Dual Ridge contiguous [0..anc_count-1], if core isn't full yet, put resonant at core_head too
-        // if core_head < CI_CORE_ANC!
-        if (is_resonant && h_core_head[k] < CI_CORE_ANC) {
-            slot = h_core_head[k]++;
-            if (slot + 1 > h_anc_count[k]) h_anc_count[k] = slot + 1;
-        } else if (is_resonant) {
-            // Core is full (24), so [0..23] are all valid and slot in [24..31] extends contiguous anc_count!
-            slot = CI_CORE_ANC + ((h_res_head[k] - 1) % (CI_MAX_ANC - CI_CORE_ANC));
-            if (slot + 1 > h_anc_count[k]) h_anc_count[k] = slot + 1;
-        }
+        h_anc_count[k] = std::min(h_core_head[k], CI_CORE_ANC) + h_res_count[k];
 
         size_t off = ((size_t)k * CI_MAX_ANC + slot) * CI_D;
         std::memcpy(&h_anc_x[off], x, CI_D * sizeof(float));
@@ -589,7 +578,11 @@ public:
         CI_CUDA_CHECK(cudaMemcpy(h_alpha.data(), dev.alpha, (size_t)K * CI_MAX_ANC * CI_D * sizeof(float), cudaMemcpyDeviceToHost));
         CI_CUDA_CHECK(cudaMemcpy(h_res_vec.data(), dev.res_vec, (size_t)K * CI_D * sizeof(float), cudaMemcpyDeviceToHost));
         CI_CUDA_CHECK(cudaMemcpy(h_tension.data(), dev.tension, K * sizeof(float), cudaMemcpyDeviceToHost));
+        CI_CUDA_CHECK(cudaMemcpy(h_null_ratio.data(), dev.null_ratio, K * sizeof(float), cudaMemcpyDeviceToHost));
         CI_CUDA_CHECK(cudaMemcpy(h_loo_r2.data(), dev.loo_r2, K * sizeof(float), cudaMemcpyDeviceToHost));
+        // Commit coherent grounded-fit anchor basis snapshot right after GPU fit (P0-2 fix!)
+        h_fit_anc_x = h_anc_x;
+        h_fit_anc_count = h_anc_count;
         CI_CUDA_CHECK(cudaMemcpy(h_hyp_status.data(), dev.hyp_status, (size_t)K * CI_MAX_IMAG * sizeof(int32_t), cudaMemcpyDeviceToHost));
         CI_CUDA_CHECK(cudaMemcpy(h_hyp_origin.data(), dev.hyp_origin, (size_t)K * CI_MAX_IMAG * sizeof(int32_t), cudaMemcpyDeviceToHost));
         CI_CUDA_CHECK(cudaMemcpy(h_hyp_ev_cnt.data(), dev.hyp_ev_cnt, (size_t)K * CI_MAX_IMAG * sizeof(int32_t), cudaMemcpyDeviceToHost));
@@ -652,6 +645,7 @@ public:
         d2h(s.res_count, dev.res_count, K);
         d2h(s.dirty, dev.dirty, K);
         d2h(s.last_depth, dev.last_depth, K);
+        d2h(s.depth_next, dev.depth_next, K);
         d2h(s.is_structured, dev.is_structured, K);
         d2h(s.promoted_slot, dev.promoted_slot, K);
         d2h(s.just_resolved, dev.just_resolved, K);
@@ -659,6 +653,8 @@ public:
         d2h(s.anc_x, dev.anc_x, (size_t)K * CI_MAX_ANC * CI_D);
         d2h(s.anc_y, dev.anc_y, (size_t)K * CI_MAX_ANC * CI_D);
         d2h(s.anc_occ, dev.anc_occ, (size_t)K * CI_MAX_ANC);
+        s.fit_anc_x = h_fit_anc_x;
+        s.fit_anc_count = h_fit_anc_count;
 
         d2h(s.mu_x, dev.mu_x, (size_t)K * CI_D);
         d2h(s.mu_y, dev.mu_y, (size_t)K * CI_D);
@@ -697,6 +693,7 @@ public:
         CI_CUDA_CHECK(cudaMemcpy(&s.stat_satiated, dev.stat_satiated, 8, cudaMemcpyDeviceToHost));
         CI_CUDA_CHECK(cudaMemcpy(&s.stat_reverse_renewals, dev.stat_reverse_renewals, 8, cudaMemcpyDeviceToHost));
         CI_CUDA_CHECK(cudaMemcpy(&s.stat_commutators, dev.stat_commutators, 8, cudaMemcpyDeviceToHost));
+        s.stat_resonance_captures = stat_resonance_captures;
         return s;
     }
 
@@ -716,6 +713,9 @@ public:
         h_anc_count = s.anc_count; h_core_head = s.core_head;
         h_res_head = s.res_head; h_res_count = s.res_count;
         h_anc_x = s.anc_x;
+        h_fit_anc_x = s.fit_anc_x;
+        h_fit_anc_count = s.fit_anc_count;
+        stat_resonance_captures = s.stat_resonance_captures;
 
         auto h2d = [](auto* dptr, const auto& vec) {
             CI_CUDA_CHECK(cudaMemcpy(dptr, vec.data(), vec.size() * sizeof(vec[0]), cudaMemcpyHostToDevice));
@@ -729,6 +729,7 @@ public:
         h2d(dev.res_count, s.res_count);
         h2d(dev.dirty, s.dirty);
         h2d(dev.last_depth, s.last_depth);
+        h2d(dev.depth_next, s.depth_next);
         h2d(dev.is_structured, s.is_structured);
         h2d(dev.promoted_slot, s.promoted_slot);
         h2d(dev.just_resolved, s.just_resolved);
@@ -763,6 +764,9 @@ public:
         CI_CUDA_CHECK(cudaMemcpy(dev.stat_commutators, &s.stat_commutators, 8, cudaMemcpyHostToDevice));
 
         sync_host_mirrors();
+        // Restore exact committed fit basis from snapshot (in case snapshot was taken with dirty un-settled anchors!)
+        h_fit_anc_x = s.fit_anc_x;
+        h_fit_anc_count = s.fit_anc_count;
     }
 };
 
